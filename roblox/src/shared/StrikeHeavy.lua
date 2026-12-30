@@ -131,7 +131,7 @@ local function band(s: any)
 		if kit.host.level() < (spec.From or 0) then continue end
 		local links = {}
 		local emission = if kit.isNight() then spec.Night or spec.Emission else spec.Emission
-		for i = 1, most do links[i] = kit.takeLink(kit.image(spec.Picture), spec.Tint, emission, spec.Z, 1) end
+		for i = 1, most do links[i] = kit.takeLink(kit.image(spec.Picture), if spec.Dull and kit.isNight() then spec.Tint:Lerp(Color3.new(), spec.Dull) else spec.Tint, emission, spec.Z, 1) end
 		table.insert(layers, { links = links, spec = spec })
 	end
 	local over: number? = nil

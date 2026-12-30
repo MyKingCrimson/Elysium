@@ -29,7 +29,7 @@ parts = ['local M = (function()\n' + read(HERE, 'mock.luau') + '\nend)()',
          'local loaded, sources = {}, {}',
          'env.require = function(m) local n = m.Name if loaded[n] == nil then local f = assert(loadstring(sources[n], "=" .. n)) '
          'local e = setmetatable({ script = m }, { __index = env }) loaded[n] = setfenv(f, e)() end return loaded[n] end']
-for name in ('ElysiumTheme', 'ObjectPool', 'LimbData', 'StrikeComboData', 'StrikeData', 'StrikeHeavy', 'StrikeStorm', 'StrikeFire', 'StrikeCombos', 'StrikeSchools', 'StrikeFX'):
+for name in ('ElysiumTheme', 'ObjectPool', 'LimbData', 'StrikeComboData', 'StrikeData', 'StrikeHeavy', 'StrikeStorm', 'StrikeFire', 'StrikeSea', 'StrikeHoly', 'StrikeCombos', 'StrikeSchools', 'StrikeFX'):
     parts.append('do local m = M.new("ModuleScript") m.Name = %r m.Parent = storage end sources[%r] = %s' % (name, name, quote(source(name))))
 if len(sys.argv) > 2:
     parts.append('do local m = M.new("ModuleScript") m.Name = "WorldTouch" m.Parent = storage end sources.WorldTouch = %s' % quote(read(sys.argv[2])))

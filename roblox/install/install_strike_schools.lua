@@ -201,6 +201,81 @@ return {
 		},
 	},
 
+	-- The sea as a heavy strike (owner's yes to the idea, Dec 30): a weight. StrikeSea draws it.
+	seaHeavy = {
+		Name = "Sea", Element = "SeaHeavy", OwnHit = true, NoSparks = true, NoDust = true, BigFrom = BigFrom,
+		Needs = { "SeaWave", "SeaWaveB", "SeaFlow", "SeaJet", "SeaPool", "SeaFront", "SeaBand" },
+		Cut = { Body = S.SeaPale, Rim = S.SeaFoam, Linger = { 0.05, 0.06 }, Width = 0.14, Emission = 0.1 },
+		Along = 1, Cap = { [0] = 1, 2, 3, 4 }, -- struck ones at once
+		Lasts = 2.6, Sinks = 0.5, Rejoin = 6, -- seconds after the last hit until the ground has swallowed it, how long that takes; studs they may walk before it starts anew
+		Limbs = { "UpperTorso", "LowerTorso", "RightLowerArm", "LeftLowerArm", "RightUpperArm", "LeftUpperArm", "RightUpperLeg", "LeftUpperLeg" },
+		Wake = { -- the water the blade drags
+			Element = "SeaWake", Cap = { [0] = 1, 2, 4, 6 }, Pieces = { [0] = 5, 8, 12, 16 }, Piece = 1.1, Picture = 9, Life = 0.2, Swell = 0.25, Clear = { 0.7, 2.4, 0.12 }, Lean = 0.5, Corner = 0.8,
+			Layers = { { Picture = "SeaBand", Tint = Color3.fromRGB(214, 224, 230), Dull = 0.5, Emission = 0, Wide = 2.5, Out = 0.12, Alpha = 0, Ends = 1, Z = 0, Flow = 0.5 } },
+		},
+		Shed = { [0] = 9, 3, 1.6, 1 }, -- studs of the cut per falling drop
+		Jets = { Count = { [0] = 1, 2, 3, 3 }, Size = { 0.7, 0.9, 1.15 }, -- out of their back: first, second, third hit
+			Tint = Color3.fromRGB(214, 224, 230), Night = 0.5, Speed = { 16, 24 }, Reach = 9, Fall = 58, Wide = { 1.1, 1.7 }, Long = 0.22, Lives = 0.8, Segments = { [0] = 5, 6, 8, 10 } }, -- studs a second; how fast it falls; studs; seconds of its flight that are in the air at once
+		Pool = {
+			Tint = Color3.fromRGB(205, 216, 222), Foam = Color3.fromRGB(214, 224, 228), Night = 0.62, NightFoam = 0.35, Alpha = 0.12, Size = { 2.4, 3.3, 4.3 }, Runs = 9, -- studs after the first, second, third hit; how fast it gets there
+			Out = 1.1, Flood = 10.5, Rush = 8, Stands = 0.7, Ebb = 4, -- before the wave; after it; how fast; seconds it stands; how fast it goes back
+		},
+		Wave = {
+			Waits = 0.06, Rise = 0.4, Hang = 0.35, Lets = 0.3, Pours = 0.42, -- seconds after the hit; until its lip is down; how much it slows at the top; from when its root lets go; how long it still pours
+			Root = { -2, 6.5 }, Lip = { 1.8, 2 }, High = { 15, 14 }, Lean = { 0.05, 0.22 }, -- studs from the striker and from the victim: along the attack, to the side; height of its curve; how far it leans over
+			Wide = { 6.5, 3.6 }, Segments = { [0] = 10, 14, 20, 26 }, Tint = Color3.fromRGB(196, 208, 214), Night = 0.5, Spray = { [0] = 0, 3, 6, 10 },
+			Layers = {
+				{ Picture = "SeaWave", From = 2, Late = 0.05, Wide = 0.92, Off = 1.6, Dark = 0.28, Alpha = 0.05, Z = -0.4 }, -- its far side
+				{ Picture = "SeaWave", From = 0, Late = 0, Wide = 1, Off = 0, Dark = 0, Alpha = 0, Z = 0 },
+				{ Picture = "SeaFlow", From = 1, Late = 0, Wide = 0.84, Off = 0, Dark = 0, Alpha = 0.35, Z = 0.15, Runs = 2.2, Tiles = 0.6 },
+			},
+		},
+		Crash = { Ring = { [0] = 4, 7, 10, 13 }, Size = { 0.95, 1.6 }, Late = 0.1, Drops = 2 },
+		Send = { Strength = 1, Length = 10, Half = 4, Seconds = 0.8 },
+		Drip = { 0.03, 0.12 }, Wet = 1.1, -- seconds between two drops at first and at last; how long they drip
+		Puffs = {
+			Drop = { Asset = "SeaStrikeDrop", Life = { 0.35, 0.65 }, Speed = { 7, 17 }, Spread = 40, Rise = -38, Size = { 0.16, 0.05 }, Alpha = { 0.05, 0.4 }, Emission = 0, Lit = 0.6, Velocity = true, Colors = { S.SeaFoam, S.SeaPale }, ZOffset = 0.4, Count = { [0] = 2, 4, 8, 12 } },
+			Run = { Asset = "SeaStrikeDrop", Life = { 0.3, 0.45 }, Speed = { 0.5, 2 }, Spread = 30, Rise = -38, Size = { 0.12, 0.05 }, Alpha = { 0.05, 0.3 }, Emission = 0, Lit = 0.6, Velocity = true, Colors = { S.SeaPale, S.SeaFoam }, ZOffset = 0.2, Count = { [0] = 1, 1, 1, 1 } },
+			Mist = { Asset = "Dust", Lit = true, Life = { 0.5, 0.85 }, Speed = { 3, 9 }, Spread = 70, Drag = 3, Rise = -2, Size = { 1.6, 3.6 }, Alpha = { 0.7, 0.95 }, Emission = 0, Colors = { S.SeaFoam }, ZOffset = 0.2, Count = { [0] = 0, 1, 2, 3 } },
+		},
+	},
+
+	-- Holy as a heavy strike (owner's yes to the idea, Dec 30): a judgement. StrikeHoly draws it. Pairs { day, night }.
+	holyHeavy = {
+		Name = "Holy", Element = "HolyHeavy", OwnHit = true, NoSparks = true, NoDust = true, BigFrom = BigFrom,
+		Needs = { "HolyLine", "HolyShaft", "HolyFall", "HolyPool", "HolyBand" },
+		Cut = { Body = S.HolyCore, Rim = S.Holy, Linger = { 0.05, 0.06 }, Width = 0.12, Emission = 0.3 },
+		Along = 1, Cap = { [0] = 1, 2, 3, 4 }, -- struck ones at once
+		Lasts = 1.6, Rejoin = 6, -- seconds the lines wait for another hit; studs they may walk before new ones start
+		Limbs = { "UpperTorso", "LowerTorso", "RightLowerArm", "LeftLowerArm", "RightUpperArm", "LeftUpperArm", "RightUpperLeg", "LeftUpperLeg" },
+		Wake = {
+			Element = "HolyWake", Cap = { [0] = 1, 2, 4, 6 }, Pieces = { [0] = 5, 8, 12, 16 }, Piece = 1.1, Picture = 9, Life = 0.22, Swell = 0, Clear = { 0.7, 2.4, 0.12 }, Lean = 0.5, Corner = 0.8,
+			Layers = { { Picture = "HolyBand", Tint = WHITE, Emission = 0.25, Night = 0.8, Wide = 2, Out = 0.1, Alpha = 0.05, Ends = 1, Z = 0, Flow = 0 } },
+		},
+		Line = { -- a cut that stays in the air round them
+			Tint = WHITE, Emission = { 0.1, 0.7 }, Bright = { 0.95, 1 }, Radius = 4, Behind = 0.7, Half = 1.35, Draws = 0.09, Wide = 1.05, Rests = 0.12, Apart = 0.75, Most = 4, -- radians: half its length, least angle between two
+			Segments = { [0] = 8, 12, 16, 20 },
+		},
+		Doom = { Closes = 0.2, Waits = 0.36, Press = 0.1, Radius = 2.2, Out = 6, Lasts = 0.6 }, -- the last hit: rings are shut; the light comes; it presses them flat; how tight; how far they run out over the ground; seconds
+		Fall = {
+			High = 34, Behind = 0.6, Hush = 0.2, Drops = 0.1, Stays = 0.55, Leaves = 0.4, Tint = WHITE,
+			Layers = {
+				{ Picture = "HolyShaft", From = 0, Wide = 8.5, Emission = { 0.06, 0.6 }, Bright = { 0.95, 0.9 }, Alpha = 0.05, Z = -1.2 },
+				{ Picture = "HolyFall", From = 1, Wide = 4.2, Emission = { 0.3, 1 }, Bright = { 1.2, 1 }, Alpha = 0.1, Z = -0.6, Runs = 3, Tiles = 3.5 },
+				{ Picture = "HolyShaft", From = 2, Wide = 4.5, Emission = { 0.2, 0.8 }, Bright = { 1, 0.8 }, Alpha = 0.72, Z = 2.2 }, -- a breath of it in front of them
+			},
+		},
+		Pool = { Tint = WHITE, Emission = { 0.08, 0.7 }, Bright = { 0.9, 0.8 }, Size = { 2.2, 3, 3.8 }, Alpha = 0.35, Out = 8.5, Lasts = 1.1 },
+		Rise = { Count = { [0] = 0, 5, 10, 16 }, For = 1 },
+		Light = { Color = S.HolyLight:Lerp(S.HolyCore, 0.45), Brightness = 2, Range = 18, Fade = 0.7, Rise = 0.05 },
+		Screen = { From = 1, Near = 35, Far = 70, Dark = { -0.14, 0.1, -0.12 }, DarkNight = { -0.03, 0.04, -0.1 }, Hard = { 0, 0, 0 }, HardNight = { 0, 0, 0 }, After = { 0, 0, 0 }, Tint = Color3.new(1, 0.95, 0.86) },
+		Send = { Strength = 1, Size = 4, Seconds = 0.8 },
+		Puffs = {
+			Glint = { Asset = "StrikeGlow", Velocity = true, Life = { 0.25, 0.55 }, Speed = { 6, 16 }, Spread = 45, Drag = 3, Rise = -4, Size = { 0.2, 0.05 }, Alpha = { 0, 0.4 }, Emission = 0.6, Bright = 1.6, Colors = { S.HolyCore, S.Holy }, ZOffset = 0.5, Count = { [0] = 1, 4, 7, 10 } },
+			Mote = { Asset = "StrikeGlow", Life = { 0.7, 1.2 }, Speed = { 0.8, 2.4 }, Spread = 20, Rise = 2.5, Size = { 0.16, 0.04 }, Alpha = { 0.05, 0.6 }, Emission = 0.7, Bright = 1.7, Colors = { S.HolyCore, S.Holy }, ZOffset = 0.5, Count = { [0] = 0, 1, 1, 2 } },
+		},
+	},
+
 	storm = {
 		Name = "Storm", Element = "StormDelay", OwnHit = true, NoSparks = true, NoDust = true, BigFrom = BigFrom,
 		Cut = { Body = S.Storm, Rim = S.StormCore, Linger = { 0.06, 0.08 }, Width = 0.28, Emission = 0.2 }, -- near silent
@@ -492,7 +567,7 @@ local function band(s: any)
 		if kit.host.level() < (spec.From or 0) then continue end
 		local links = {}
 		local emission = if kit.isNight() then spec.Night or spec.Emission else spec.Emission
-		for i = 1, most do links[i] = kit.takeLink(kit.image(spec.Picture), spec.Tint, emission, spec.Z, 1) end
+		for i = 1, most do links[i] = kit.takeLink(kit.image(spec.Picture), if spec.Dull and kit.isNight() then spec.Tint:Lerp(Color3.new(), spec.Dull) else spec.Tint, emission, spec.Z, 1) end
 		table.insert(layers, { links = links, spec = spec })
 	end
 	local over: number? = nil
@@ -1468,7 +1543,7 @@ return StrikeStorm
 ]=] })
 table.insert(NEW, { path = 'ReplicatedStorage.StrikeFire', class = 'ModuleScript', source = [=[
 --!strict
--- Purpose: the fire strike as a heavy one (client; owner, Dec 30: the feeling of Yamamoto's last sword, "fickle magic that burns uncontrolably", heat one can see, fire only on contact and behind the one who is hit). The blade chars and shows no flame, with every hit one cuneiform sign more burns through the coal; the air round it wavers. Every hit drives fire out of the victim's back. The last cut, with the script cut into it, stays in the air, draws all of it in, collapses and is gone.
+-- Purpose: the fire strike as a heavy one (client; owner, Dec 30: the feeling of Yamamoto's last sword, "fickle magic that burns uncontrolably", heat one can see, fire only on contact and behind the one who is hit). The blade chars and shows no flame, only live fire in its cracks; the air round it wavers. Every hit drives fire out of the victim's back. After the last one all of it turns round, is drawn back into them and goes out.
 -- Dependencies: StrikeHeavy (the pieces all heavy strikes share); StrikeSchools lends its beams, bursts, lights and loop (through StrikeCombos.install); numbers in StrikeComboData.fireHeavy; WorldTouch (optional).
 -- Public: element (start, feed, stop, hit), install(kit, helpers), stats(), stop(). Looks only: when a hit lands and what it does is the server's.
 
@@ -1618,7 +1693,7 @@ local function hold(row: any, body: Model, big: boolean)
 			blade.most = math.max(blade.most, heat)
 			coal.beam.Transparency = fromPoint(blade.most, 0.1, gone ^ 2)
 			lay(edge, p, q, B.Wide, B.Wide)
-			-- and in each charred quarter one sign burns through; when it lets go they die down from the hilt on, to a last dull glow
+			-- and in each charred quarter the cracks burn through; when it lets go they die down from the hilt on, to a last dull glow
 			edge.beam.Transparency = fromPoint(heat, 0.02, gone, if blade.most >= 0.97 then lerp(B.Dull, 1, gone) else nil, B.Cooled) -- the newest burns brightest
 			edge.beam.Brightness = lerp(B.Bright[1], B.Bright[2], heat) * flutter
 			if blade.still or gone > 0 then return true end
@@ -1957,6 +2032,580 @@ end
 
 return StrikeFire
 ]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.StrikeSea', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: the sea strike as a heavy one (client): a weight. Every cut drags water along and leaves more of it standing round the one who is hit; before the power hit it all runs out, then one wave comes over the striker's shoulder, buries them, spreads and is drawn back.
+-- Dependencies: StrikeHeavy (the pieces all heavy strikes share); StrikeSchools lends its beams, bursts and loop (through StrikeCombos.install); numbers in StrikeComboData.seaHeavy; WorldTouch (optional).
+-- Public: element (start, feed, stop, hit), install(kit, helpers), stats(), stop(). Looks only: when a hit lands and what it does is the server's.
+
+local UP = Vector3.yAxis
+local FLAT = Vector3.new(1, 0, 1)
+
+type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean }
+type Mark = { target: Model, hits: number, last: number, foot: Vector3, normal: Vector3, want: number, pace: number, clear: number, over: boolean, spent: boolean, touch: any }
+
+local StrikeHeavy = require((script.Parent :: Instance):WaitForChild("StrikeHeavy")) :: any
+local lerp, between, unit, around = StrikeHeavy.lerp, StrikeHeavy.between, StrikeHeavy.unit, StrikeHeavy.around
+local onGround, after, cutOf, limbOf = StrikeHeavy.onGround, StrikeHeavy.after, StrikeHeavy.cutOf, StrikeHeavy.limbOf
+
+local StrikeSea = {}
+local kit: any
+local help: any -- StrikeCombos' own helpers: groundUnder, onSlope, touch, isBig
+local marks: { [Model]: Mark } = setmetatable({}, { __mode = "k" }) :: any
+
+-- Water is paint, not light: it goes dark with the night.
+local function dull(c: Color3, night: number): Color3
+	return if kit.isNight() then c:Lerp(Color3.new(), night) else c
+end
+
+local function smooth(t: number): number
+	t = math.clamp(t, 0, 1)
+	return t * t * (3 - 2 * t)
+end
+
+---------------------------------------------------------------------------
+-- The water on the ground: one sheet and its foam edge, for the whole combo
+---------------------------------------------------------------------------
+local function lie(row: any, m: Mark)
+	local G = row.Pool
+	local size, last = 0.4, os.clock()
+	local function grow(_: number): number?
+		local now = os.clock()
+		size += (m.want - size) * math.min(1, (now - last) * m.pace)
+		last = now
+		if m.over and (size < 0.35 or m.clear >= 1) then return nil end
+		return size
+	end
+	onGround("SeaPool", dull(G.Tint, G.Night), 0, 1, 0, m.foot, m.normal, grow, function(_: number): number return lerp(G.Alpha, 1, m.clear) end)
+	onGround("SeaFront", dull(G.Foam, G.NightFoam), 0, 1, 0.05, m.foot, m.normal, function(_: number): number?
+		if m.over and (size < 0.35 or m.clear >= 1) then return nil end
+		return size * 1.015
+	end, function(_: number): number return lerp(0.05, 1, m.clear) end)
+end
+
+---------------------------------------------------------------------------
+-- Thrown water
+---------------------------------------------------------------------------
+type Way = { Vector3 } -- the four points of a Bezier curve, as a Beam draws it
+
+local function part(w: Way, from: number, to: number): Way
+	local function at(t: number): Vector3
+		local s = 1 - t
+		return w[1] * (s * s * s) + w[2] * (3 * s * s * t) + w[3] * (3 * s * t * t) + w[4] * (t * t * t)
+	end
+	local function slope(t: number): Vector3
+		local s = 1 - t
+		return (w[2] - w[1]) * (3 * s * s) + (w[3] - w[2]) * (6 * s * t) + (w[4] - w[3]) * (3 * t * t)
+	end
+	local a, b, k = at(from), at(to), (to - from) / 3
+	return { a, a + slope(from) * k, b - slope(to) * k, b }
+end
+
+local function draw(link: any, w: Way, wide0: number, wide1: number)
+	local x0, x1 = w[2] - w[1], w[4] - w[3]
+	local d0, d1 = unit(x0, UP), unit(x1, -UP)
+	link.a0.WorldCFrame, link.a1.WorldCFrame = CFrame.fromMatrix(w[1], d0, StrikeHeavy.aside(d0)), CFrame.fromMatrix(w[4], d1, StrikeHeavy.aside(d1))
+	link.beam.CurveSize0, link.beam.CurveSize1 = x0.Magnitude, x1.Magnitude
+	link.beam.Width0, link.beam.Width1 = wide0, wide1
+	link.beam.FaceCamera = true
+	link.beam.Enabled = true
+end
+
+-- One rope of water: every piece of it flies its own arc and lands.
+local function throw(row: any, m: Mark, at: Vector3, way: Vector3, size: number)
+	local J = row.Jets
+	local q = kit.host.level()
+	local speed = way * between(J.Speed) * math.sqrt(size)
+	local over = (speed * FLAT).Magnitude
+	if over > J.Reach then speed = Vector3.new(speed.X * J.Reach / over, speed.Y, speed.Z * J.Reach / over) end -- it falls back into its own water
+	local pull = -UP * J.Fall
+	local function where(t: number): Vector3 return at + speed * t + pull * (t * t / 2) end
+	-- until it is back on the ground
+	local drop = (at - m.foot):Dot(m.normal)
+	local lands = math.min(J.Lives, (speed.Y + math.sqrt(math.max(0, speed.Y * speed.Y + 2 * J.Fall * math.max(0, drop)))) / J.Fall)
+	local long, wide, t0 = J.Long * lerp(0.8, 1.25, math.random()), between(J.Wide) * size, os.clock()
+	local link = kit.takeLink(kit.image("SeaJet"), dull(J.Tint, J.Night), 0, 0.3, J.Segments[q])
+	kit.host.run({
+		step = function(now: number): boolean
+			local head = now - t0
+			local tail = math.max(0, head - long)
+			if tail >= lands - 0.02 then return false end
+			local from, to = where(tail), where(math.min(head, lands))
+			local k = (math.min(head, lands) - tail) / 3
+			if k < 0.004 then return true end
+			local swell = math.min(1, 0.4 + head * 4) * (1 - 0.65 * tail / lands)
+			draw(link, { from, from + (speed + pull * tail) * k, to - (speed + pull * math.min(head, lands)) * k, to }, wide * swell * 0.8, wide * swell)
+			link.beam.Transparency = NumberSequence.new(math.clamp((tail / lands - 0.6) / 0.4, 0, 1))
+			return true
+		end,
+		done = function() kit.giveAll({ link }) end,
+	})
+end
+
+-- A cut drives it out of the far side of them, as heavy as the water that is already there.
+local function outBehind(row: any, m: Mark, info: HitInfo, root: BasePart, away: Vector3, along: Vector3, n: number)
+	local J = row.Jets
+	local count = J.Count[kit.host.level()] + n
+	for i = 1, count do
+		after(0.04 * (i - 1) / count, function()
+			if not root:IsDescendantOf(workspace) then return end
+			local side = 2 * (i - 0.5) / count - 1
+			throw(row, m, root.Position + away * 0.8 + along * side * 0.6, unit(away + along * side * 0.8 + UP * lerp(0.35, 0.95, math.random()), away), J.Size[n] * lerp(0.75, 1.2, math.random()))
+		end)
+	end
+	kit.burst(row, { "Drop" }, info.position, unit(away + UP * 0.6, UP), Vector3.zero, 0.5 + 0.35 * n, 1)
+end
+
+-- It runs off whoever stood in it.
+local function drip(row: any, body: Model, seconds: number)
+	local t0, next_ = os.clock(), 0
+	kit.host.run({
+		step = function(now: number): boolean
+			local t = now - t0
+			if t > seconds or not body:IsDescendantOf(workspace) then return false end
+			if t >= next_ then
+				next_ = t + lerp(row.Drip[1], row.Drip[2], t / seconds)
+				local limb = limbOf(row, body)
+				if limb then kit.burst(row, { "Run" }, limb.Position + around(math.random() * 6.3) * 0.6, -UP, Vector3.zero, 1, 1) end
+			end
+			return true
+		end,
+		done = function() end,
+	})
+end
+
+---------------------------------------------------------------------------
+-- The wave: one body of water that jumps out of the ground behind the striker and comes down on the other side of the victim
+---------------------------------------------------------------------------
+local function crash(row: any, m: Mark, at: Vector3, fall: Vector3)
+	local C = row.Crash
+	local q = kit.host.level()
+	local turn = math.random() * 6
+	for i = 1, C.Ring[q] do
+		after(C.Late * math.random(), function()
+			local out = around(turn + 2 * math.pi * i / C.Ring[q])
+			local with = 0.65 + 0.35 * out:Dot(fall) -- most of it goes on the way the wave was going
+			throw(row, m, at + out * lerp(0.3, 1.2, math.random()), unit(out * lerp(0.3, 0.75, math.random()) + fall * 0.2 + UP * lerp(0.8, 1.6, math.random()), UP), between(C.Size) * (0.7 + 0.5 * with))
+		end)
+	end
+	kit.burst(row, { "Drop", "Mist" }, at + UP, UP, fall * 6, C.Drops, 1.4)
+end
+
+local function wave(row: any, m: Mark, info: HitInfo, root: BasePart, away: Vector3, along: Vector3)
+	local W = row.Wave
+	local q = kit.host.level()
+	local from = if info.attacker then kit.rootOf(info.attacker) else nil
+	local side = away:Cross(UP)
+	if along:Dot(side) > 0 then side = -side end -- it comes from where the blade came from
+	local start = ((if from then from.Position else root.Position - away * 4) + away * W.Root[1] + side * W.Root[2]) * FLAT
+	local stop = (root.Position + away * W.Lip[1] - side * W.Lip[2]) * FLAT
+	local foot0, foot1 = help.onSlope(m.foot, m.normal, start.X, start.Z), help.onSlope(m.foot, m.normal, stop.X, stop.Z)
+	local lean = foot1 - foot0
+	local way: Way = { foot0 - UP * 0.5, foot0 + UP * W.High[1] - lean * W.Lean[1], foot1 + UP * W.High[2] + lean * W.Lean[2], foot1 + UP * 0.3 }
+	-- its hollow side is painted on the right of the picture: seen from the other side it needs the mirrored one
+	local camera = workspace.CurrentCamera
+	local flip = camera ~= nil and lean:Dot(camera.CFrame.RightVector) < 0
+	local picture = if flip then "SeaWaveB" else "SeaWave"
+	local tint = dull(W.Tint, W.Night)
+	local layers = {}
+	for _, spec in W.Layers do
+		if q >= spec.From then
+			table.insert(layers, { spec = spec, link = kit.takeLink(kit.image(if spec.Picture == "SeaWave" then picture else spec.Picture), tint:Lerp(Color3.new(), spec.Dark), 0, spec.Z, W.Segments[q]) })
+		end
+	end
+	local t0 = os.clock()
+	local down, sprayed = false, 0
+	kit.host.run({
+		step = function(now: number): boolean
+			local t = now - t0
+			if t >= W.Rise + W.Pours + 0.1 then return false end
+			for _, layer in layers do
+				local spec, link = layer.spec, layer.link
+				local k = t - spec.Late
+				-- it climbs quickly, hangs for a breath at the top and comes down with all its weight
+				local u = math.clamp(k / W.Rise, 0, 1)
+				local head = u + W.Hang * math.sin(2 * math.pi * u) / (2 * math.pi)
+				local tail = smooth((k - W.Lets) / (W.Rise + W.Pours - W.Lets))
+				if k <= 0.01 or tail >= 0.97 then
+					link.beam.Enabled = false
+					continue
+				end
+				local thick = math.min(1, 0.35 + 1.3 * u) * (1 - 0.72 * tail ^ 1.5) * spec.Wide
+				local piece = part(way, math.min(tail, head - 0.02), math.max(head, 0.03))
+				for i = 1, 4 do piece[i] += spec.Off * away end
+				draw(link, piece, W.Wide[1] * thick, W.Wide[2] * thick)
+				if spec.Runs then
+					link.beam.TextureLength = 1 / spec.Tiles
+					link.beam:SetTextureOffset((spec.Runs * t) % 1)
+				end
+				-- where it has let go of the ground it thins out instead of ending in a cut
+				local clear = lerp(spec.Alpha, 1, math.max(0, (tail - 0.8) / 0.17))
+				link.beam.Transparency = if tail > 0.01
+					then NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, clear), NumberSequenceKeypoint.new(1, clear) })
+					else NumberSequence.new(clear)
+			end
+			-- foam torn off its crest
+			local u = math.clamp(t / W.Rise, 0, 1)
+			if u > 0.35 and u < 1 and sprayed < W.Spray[q] * (u - 0.35) / 0.65 then
+				sprayed += 1
+				local tip = part(way, 0, math.clamp(u + W.Hang * math.sin(2 * math.pi * u) / (2 * math.pi), 0.05, 1))
+				local go = unit(tip[4] - tip[3], UP)
+				kit.burst(row, { "Drop" }, tip[4] + UP * 0.3, go, Vector3.zero, 0.35, 1.1)
+			end
+			if u >= 0.97 and not down then
+				down = true
+				m.want, m.pace = row.Pool.Flood, row.Pool.Rush
+				m.touch = help.touch("Water", m.foot, { Direction = unit(lean * FLAT, away), Strength = row.Send.Strength, Length = row.Send.Length, Half = row.Send.Half, Seconds = row.Send.Seconds }) or m.touch
+				crash(row, m, foot1 + UP * 0.2, unit(lean * FLAT, away))
+				-- then it lets go of the ground and is drawn back to where it came from
+				after(row.Pool.Stands, function() m.want, m.pace = 0, row.Pool.Ebb end)
+				drip(row, info.target, row.Wet)
+			end
+			return true
+		end,
+		done = function()
+			local links = {}
+			for i, layer in layers do links[i] = layer.link end
+			kit.giveAll(links)
+			m.spent = true
+		end,
+	})
+end
+
+---------------------------------------------------------------------------
+-- What StrikeSchools calls
+---------------------------------------------------------------------------
+StrikeSea.element = {
+	start = function(s: any)
+		s.shed = 0
+		StrikeHeavy.band(s)
+	end,
+	feed = function(s: any, at: Vector3, base: Vector3)
+		local _, far = StrikeHeavy.feed(s, at, base)
+		-- drops fall off the water the blade drags
+		if far > s.shed then
+			s.shed = far + s.row.Shed[kit.host.level()]
+			if far > 2 then kit.burst(s.row, { "Run" }, at, UP, Vector3.zero, 1, 1.2) end
+		end
+	end,
+	stop = function(_: any) end,
+	hit = function(_: any, row: any, info: HitInfo)
+		local root = kit.rootOf(info.target)
+		if not root then return end
+		local now = os.clock()
+		local foot, normal = help.groundUnder(root.Position, if info.attacker then { info.target, info.attacker } else { info.target })
+		local from = if info.attacker then kit.rootOf(info.attacker) else nil
+		local away = unit((if from then root.Position - from.Position else info.blow) * FLAT, Vector3.xAxis)
+		local big = help.isBig(row, info)
+		local m = marks[info.target]
+		if m and (m.spent or m.over or ((m.foot - foot) * FLAT).Magnitude > row.Rejoin) then m = nil :: any end
+		if not m then
+			if not kit.claim(row) then return end
+			local made: Mark = { target = info.target, hits = 0, last = now, foot = foot, normal = normal, want = 0.4, pace = row.Pool.Runs, clear = 0, over = false, spent = false, touch = nil }
+			m = made
+			marks[info.target] = made
+			lie(row, made)
+			kit.host.run({
+				step = function(t: number): boolean
+					local left = made.last + row.Lasts - t
+					made.clear = 1 - math.clamp(left / row.Sinks, 0, 1)
+					if left < row.Sinks * 1.5 and not made.spent then made.want, made.pace = 0.2, row.Pool.Ebb end
+					return left > 0
+				end,
+				done = function()
+					made.over, made.clear = true, 1
+					if marks[made.target] == made then marks[made.target] = nil end
+					kit.release(row)
+				end,
+			})
+		end
+		m.hits += 1
+		m.last = now
+		local n = math.min(m.hits, 3)
+		local _, along = cutOf(info)
+		if big then
+			outBehind(row, m, info, root, away, along, 1)
+			-- the tide goes out first
+			m.want, m.pace = row.Pool.Out, row.Pool.Ebb * 2.5
+			after(row.Wave.Waits, function()
+				if root:IsDescendantOf(workspace) then wave(row, m, info, root, away, along) end
+			end)
+		else
+			m.want, m.pace = math.max(m.want, row.Pool.Size[n]), row.Pool.Runs
+			outBehind(row, m, info, root, away, along, n)
+			drip(row, info.target, 0.2 + 0.15 * n)
+			m.touch = help.touch("Water", foot, { Direction = away, Strength = 0.3 + 0.15 * n, Length = 3 + n, Half = 1.2, Seconds = 0.4 }) or m.touch
+		end
+	end,
+}
+
+function StrikeSea.install(lent: any, helpers: any)
+	kit, help = lent, helpers
+end
+
+function StrikeSea.stats(): { waters: number }
+	local n = 0
+	for _ in marks do n += 1 end
+	return { waters = n }
+end
+
+function StrikeSea.stop()
+	table.clear(marks)
+end
+
+return StrikeSea
+]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.StrikeHoly', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: the holy strike as a heavy one (client): a judgement. Every cut stays round the one who is hit as a line of light; the last one closes them into rings, there is a held breath, then the light comes straight down and presses the rings into the ground.
+-- Dependencies: StrikeHeavy (the pieces all heavy strikes share); StrikeSchools lends its beams, bursts and loop (through StrikeCombos.install); numbers in StrikeComboData.holyHeavy; WorldTouch (optional).
+-- Public: element (start, feed, stop, hit), install(kit, helpers), stats(), stop(). Looks only: when a hit lands and what it does is the server's.
+
+local UP = Vector3.yAxis
+local FLAT = Vector3.new(1, 0, 1)
+
+type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean }
+type Ring = { links: { any }, u: Vector3, v: Vector3, tilt: number, born: number, spin: number }
+type Mark = { target: Model, root: BasePart, rings: { Ring }, hits: number, last: number, foot: Vector3, normal: Vector3, away: Vector3, middle: Vector3, falls: number?, glow: number, gone: boolean, touch: any }
+
+local StrikeHeavy = require((script.Parent :: Instance):WaitForChild("StrikeHeavy")) :: any
+local lerp, unit = StrikeHeavy.lerp, StrikeHeavy.unit
+local onGround, after, cutOf, limbOf, aside = StrikeHeavy.onGround, StrikeHeavy.after, StrikeHeavy.cutOf, StrikeHeavy.limbOf, StrikeHeavy.aside
+local shades, grade, share = StrikeHeavy.shades, StrikeHeavy.grade, StrikeHeavy.share
+
+local StrikeHoly = {}
+local kit: any
+local help: any -- StrikeCombos' own helpers: groundUnder, onSlope, touch, isBig
+local marks: { [Model]: Mark } = setmetatable({}, { __mode = "k" }) :: any
+
+local function smooth(t: number): number
+	t = math.clamp(t, 0, 1)
+	return t * t * (3 - 2 * t)
+end
+
+-- By day light is mostly paint (added light over a pale sky always ends white), by night it is light.
+local function lit(pair: { number }): number
+	return if kit.isNight() then pair[2] else pair[1]
+end
+
+---------------------------------------------------------------------------
+-- The lines
+---------------------------------------------------------------------------
+-- One half of a ring round `middle`, from u towards v over `angle`.
+local function bow(link: any, middle: Vector3, u: Vector3, v: Vector3, r: number, angle: number, wide: number, bright: number, clear: number)
+	local a, b = middle + u * r, middle + (u * math.cos(angle) + v * math.sin(angle)) * r
+	local out, back = v, v * math.cos(angle) - u * math.sin(angle)
+	local k = 4 / 3 * math.tan(angle / 4) * r
+	local n = u:Cross(v)
+	link.a0.WorldCFrame, link.a1.WorldCFrame = CFrame.fromMatrix(a, out, n), CFrame.fromMatrix(b, back, n)
+	link.beam.CurveSize0, link.beam.CurveSize1 = k, k
+	link.beam.Width0, link.beam.Width1 = wide, wide
+	link.beam.Brightness = bright
+	link.beam.Transparency = NumberSequence.new(math.clamp(clear, 0, 1))
+	link.beam.FaceCamera = true
+	link.beam.Enabled = true
+end
+
+-- A cut that stays: it lies the way the blade went through them, on the side it came out of.
+local function hang(row: any, m: Mark, along: Vector3)
+	local L = row.Line
+	if #m.rings >= L.Most then return end
+	local side = m.away:Cross(UP)
+	local tilt = math.atan2(along.Y, along:Dot(side))
+	-- no two of them on top of each other
+	for _ = 1, 3 do
+		for _, other in m.rings do
+			local gap = (tilt - other.tilt + math.pi / 2) % math.pi - math.pi / 2
+			if math.abs(gap) < L.Apart then tilt = other.tilt + (if gap < 0 then -1 else 1) * L.Apart end
+		end
+	end
+	local links = {}
+	for i = 1, 2 do links[i] = kit.takeLink(kit.image("HolyLine"), L.Tint, lit(L.Emission), 0.4, L.Segments[kit.host.level()]) end
+	table.insert(m.rings, { links = links, u = m.away, v = side * math.cos(tilt) + UP * math.sin(tilt), tilt = tilt, born = os.clock(), spin = if #m.rings % 2 == 0 then 1 else -1 })
+end
+
+local function moveRings(row: any, m: Mark, now: number)
+	local L, D = row.Line, row.Doom
+	local since = if m.falls then now - m.falls else -1
+	for i, ring in m.rings do
+		local t = now - ring.born
+		local close = if since >= 0 then smooth(since / D.Closes) else 0
+		local press = if since >= 0 then smooth((since - D.Waits) / D.Press) else 0
+		local spread = math.max(0, since - D.Waits - D.Press * 0.6)
+		-- it swings slowly while it hangs, runs round them while it closes, is pressed flat by the light and runs out over the ground
+		local turn = ring.spin * (0.10 * t + 2.6 * close + 0.8 * spread)
+		local n = ring.u:Cross(ring.v)
+		if n.Y < 0 then n = -n end
+		local flat = unit(n:Lerp(m.normal, press), UP)
+		local u = unit(ring.u * math.cos(turn) + ring.v * math.sin(turn), UP)
+		u = unit(u - flat * u:Dot(flat), aside(flat))
+		local v = flat:Cross(u)
+		local middle = m.middle:Lerp(m.foot + m.normal * (0.25 + 0.08 * i), press)
+		local r = lerp(L.Radius, D.Radius + 0.25 * i, close) * (1 + 0.03 * math.sin(t * 5 + i)) + D.Out * (1 - math.exp(-3.2 * spread)) * (if i == 1 then 1.35 else 0.25 + 0.12 * i)
+		local half = lerp(L.Half * smooth(t / L.Draws), math.pi * 0.985, close)
+		local lasts = D.Lasts * (if i == 1 then 1 else 0.3 + 0.1 * i) -- one of them runs far, the others are used up near the light
+		local wide = L.Wide * (1 + 0.8 * math.max(0, 1 - t / 0.16)) * (1 + 0.2 * close) * math.max(0, 1 - spread / lasts)
+		local bright = lit(L.Bright) * (1 + 0.8 * math.max(0, 1 - t / 0.2) + 0.15 * close)
+		local clear = lerp(0, L.Rests, math.min(1, t / 0.5)) * (1 - close) + math.max(0, spread / lasts - 0.5)
+		if m.gone then clear = 1 end
+		bow(ring.links[1], middle, u, v, r, half, wide, bright, clear)
+		bow(ring.links[2], middle, u, -v, r, half, wide, bright, clear)
+	end
+end
+
+---------------------------------------------------------------------------
+-- The light from above
+---------------------------------------------------------------------------
+local function descend(row: any, m: Mark, info: HitInfo, much: number)
+	local F = row.Fall
+	local q = kit.host.level()
+	local links = {}
+	for i, spec in F.Layers do
+		if q >= spec.From then links[i] = kit.takeLink(kit.image(spec.Picture), F.Tint, lit(spec.Emission), spec.Z, 1) end
+	end
+	local at = m.foot + m.away * F.Behind
+	local t0 = os.clock() + F.Hush -- it goes dark first, softly
+	local b = if much > 0 then { dark = 0, hard = 0, ease = 0, look = row.Screen } else nil
+	if b then shades[m] = b end
+	local landed = false
+	kit.host.run({
+		step = function(now: number): boolean
+			local t = now - t0
+			if t > F.Drops + F.Stays + F.Leaves then return false end
+			local down = math.clamp(t / F.Drops, 0, 1) ^ 2
+			local out = math.max(0, (t - F.Drops - F.Stays) / F.Leaves)
+			local swell = 1 + 0.35 * math.max(0, 1 - math.max(0, t - F.Drops) / 0.12)
+			for i, link in links do
+				local spec = F.Layers[i]
+				local top = at + UP * F.High
+				local low = top:Lerp(at, down)
+				link.a0.WorldCFrame, link.a1.WorldCFrame = CFrame.fromMatrix(top, -UP, Vector3.xAxis), CFrame.fromMatrix(low - UP * 0.1, -UP, Vector3.xAxis)
+				link.beam.FaceCamera = true
+				link.beam.Brightness = lit(spec.Bright)
+				-- it goes the way it came: narrower and narrower, never just clearer
+				local wide = spec.Wide * swell * (1 - out) ^ 1.5
+				link.beam.Width0, link.beam.Width1 = wide * 0.8, wide
+				link.beam.Transparency = NumberSequence.new(lerp(spec.Alpha, 1, out * out))
+				if spec.Runs then
+					link.beam.TextureLength = 1 / spec.Tiles
+					link.beam:SetTextureOffset((spec.Runs * t) % 1)
+				end
+				link.beam.Enabled = t > 0.01 and out < 0.98
+			end
+			if b then
+				b.dark = much * smooth(t / F.Hush + 1) * (1 - out)
+				grade()
+			end
+			if not landed and t >= F.Drops then
+				landed = true
+				local P = row.Pool
+				onGround("HolyPool", P.Tint, lit(P.Emission), lit(P.Bright), 0.05, m.foot, m.normal, function(k: number): number?
+					local over = k / P.Lasts
+					return if over < 1 then P.Out * (1 - math.exp(-9 * k)) * (1 - 0.55 * smooth((over - 0.35) / 0.65)) else nil
+				end, function(k: number): number return smooth((k / P.Lasts - 0.55) / 0.45) end)
+				kit.shine(row, function(): Vector3? return if os.clock() - t0 < F.Drops + F.Stays then m.foot + UP * 4 else nil end, info.bright)
+				kit.burst(row, { "Glint" }, m.foot + UP * 0.4, UP, Vector3.zero, 1.6, 1)
+				m.touch = help.touch("Bless", m.foot, { Size = row.Send.Size, Strength = row.Send.Strength, Seconds = row.Send.Seconds }) or m.touch
+			end
+			return true
+		end,
+		done = function()
+			local all = {}
+			for _, link in links do table.insert(all, link) end
+			kit.giveAll(all)
+			if b then
+				shades[m] = nil
+				grade()
+			end
+		end,
+	})
+	-- what it leaves on them rises again
+	for i = 1, row.Rise.Count[q] do
+		after(F.Hush + F.Drops + 0.1 + row.Rise.For * i / row.Rise.Count[q], function()
+			local limb = limbOf(row, info.target)
+			if limb then kit.burst(row, { "Mote" }, limb.Position, UP, Vector3.zero, 1, 1) end
+		end)
+	end
+end
+
+---------------------------------------------------------------------------
+-- What StrikeSchools calls
+---------------------------------------------------------------------------
+StrikeHoly.element = {
+	start = function(s: any) StrikeHeavy.band(s) end,
+	feed = function(s: any, at: Vector3, base: Vector3) StrikeHeavy.feed(s, at, base) end,
+	stop = function(_: any) end,
+	hit = function(_: any, row: any, info: HitInfo)
+		local root = kit.rootOf(info.target)
+		if not root then return end
+		local now = os.clock()
+		local foot, normal = help.groundUnder(root.Position, if info.attacker then { info.target, info.attacker } else { info.target })
+		local from = if info.attacker then kit.rootOf(info.attacker) else nil
+		local away = unit((if from then root.Position - from.Position else info.blow) * FLAT, Vector3.xAxis)
+		local big = help.isBig(row, info)
+		local L, D, F = row.Line, row.Doom, row.Fall
+		local m = marks[info.target]
+		if m and (m.falls or m.gone or ((m.foot - foot) * FLAT).Magnitude > row.Rejoin) then m = nil :: any end
+		if not m then
+			if not kit.claim(row) then return end
+			local made: Mark = { target = info.target, root = root, rings = {}, hits = 0, last = now, foot = foot, normal = normal, away = away, middle = root.Position + away * L.Behind, falls = nil, glow = 0, gone = false, touch = nil }
+			m = made
+			marks[info.target] = made
+			local P = row.Pool
+			onGround("HolyPool", P.Tint, lit(P.Emission), lit(P.Bright), 0.03, foot, normal, function(_: number): number?
+				if made.gone or (made.falls and os.clock() - made.falls > D.Waits + F.Drops) then return nil end
+				made.glow += (P.Size[math.min(3, made.hits)] - made.glow) * 0.18
+				return math.max(0.1, made.glow)
+			end, function(t: number): number return P.Alpha + 0.06 * math.sin(t * 6) end)
+			kit.host.run({
+				step = function(t: number): boolean
+					local over = if made.falls then made.falls + D.Waits + D.Press + D.Lasts else made.last + row.Lasts
+					if made.root:IsDescendantOf(workspace) and not made.falls then made.middle = made.middle:Lerp(made.root.Position + made.away * L.Behind, 0.25) end
+					moveRings(row, made, t)
+					return t < over
+				end,
+				done = function()
+					made.gone = true
+					for _, ring in made.rings do kit.giveAll(ring.links) end
+					if marks[made.target] == made then marks[made.target] = nil end
+					kit.release(row)
+				end,
+			})
+		end
+		m.hits += 1
+		m.last = now
+		local _, along = cutOf(info)
+		hang(row, m, along)
+		kit.burst(row, { "Glint" }, info.position, along, Vector3.zero, if big then 0.8 else 0.5, 1)
+		if big then
+			m.falls = now
+			m.away = away
+			local much = share(row, m.foot, info)
+			after(D.Waits - F.Hush, function()
+				if m.root:IsDescendantOf(workspace) then descend(row, m, info, much) end
+			end)
+		else
+			m.touch = help.touch("Bless", foot, { Size = row.Send.Size * 0.4, Strength = 0.3, Seconds = 0.4 }) or m.touch
+		end
+	end,
+}
+
+function StrikeHoly.install(lent: any, helpers: any)
+	kit, help = lent, helpers
+end
+
+function StrikeHoly.stats(): { judged: number }
+	local n = 0
+	for _ in marks do n += 1 end
+	return { judged = n }
+end
+
+function StrikeHoly.stop()
+	table.clear(marks)
+end
+
+return StrikeHoly
+]=] })
 table.insert(NEW, { path = 'ReplicatedStorage.StrikeCombos', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: the school strikes drawn as whole combos (client): fire hungers outward from its victim, storm waits and then falls, sea trails the blade and rolls on when it stops, holy draws a sign line by line.
@@ -1967,6 +2616,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local StrikeHeavy = require((script.Parent :: Instance):WaitForChild("StrikeHeavy")) :: any
 local StrikeFire = require((script.Parent :: Instance):WaitForChild("StrikeFire")) :: any
+local StrikeSea = require((script.Parent :: Instance):WaitForChild("StrikeSea")) :: any
+local StrikeHoly = require((script.Parent :: Instance):WaitForChild("StrikeHoly")) :: any
 local StrikeStorm = require((script.Parent :: Instance):WaitForChild("StrikeStorm")) :: any
 
 local UP = Vector3.yAxis
@@ -3178,7 +3829,9 @@ function StrikeCombos.install(lent: any, elements: { [string]: any })
 	local helpers = { groundUnder = groundUnder, onSlope = onSlope, touch = touch, isBig = isBig }
 	StrikeStorm.install(lent, helpers)
 	StrikeFire.install(lent, helpers)
-	elements.StormHeavy, elements.FireHeavy = StrikeStorm.element, StrikeFire.element
+	StrikeSea.install(lent, helpers)
+	StrikeHoly.install(lent, helpers)
+	elements.StormHeavy, elements.FireHeavy, elements.SeaHeavy, elements.HolyHeavy = StrikeStorm.element, StrikeFire.element, StrikeSea.element, StrikeHoly.element
 	elements.FireHunger, elements.StormDelay, elements.SeaWeight, elements.HolyDrawing = fire, storm, sea, holy
 end
 
@@ -3200,6 +3853,8 @@ end
 function StrikeCombos.stop()
 	StrikeStorm.stop()
 	StrikeFire.stop()
+	StrikeSea.stop()
+	StrikeHoly.stop()
 	StrikeHeavy.stop()
 	if stonePool then stonePool:destroy() end
 	stonePool = nil
@@ -3274,6 +3929,20 @@ local StrikeData = {
 		FireEaten = 0, -- [fire_eaten.png] what it touched burns away like paper
 		FireDry = 0, -- [fire_dry.png] ground the heat has killed
 		FirePillar = 0, -- [fire_pillar.png] 4x4 flipbook: the fire gets out
+		-- The heavy sea strike, made by roblox/models/strikefx/sea_textures.py (out/heavy), all in their own colours. While one is 0 the sea keeps its combo look.
+		SeaWave = 0, -- [sea_wave.png] the wave from its root to its lip, hollow side right
+		SeaWaveB = 0, -- [sea_wave_b.png] the same mirrored, for those on its other side
+		SeaFlow = 0, -- [sea_flow.png] lines that run through it, tiles
+		SeaJet = 0, -- [sea_jet.png] a rope of thrown water that tears into strands and drops
+		SeaPool = 0, -- [sea_pool.png] water lying on the ground
+		SeaFront = 0, -- [sea_front.png] its foam edge
+		SeaBand = 0, -- [sea_band.png] the water a blade drags, tiles along it
+		-- The heavy holy strike, made by roblox/models/strikefx/holy_textures.py (out/heavy). While one is 0 holy keeps its combo look.
+		HolyLine = 0, -- [holy_line.png] a cut of light that stays in the air
+		HolyShaft = 0, -- [holy_shaft.png] the light that comes down
+		HolyFall = 0, -- [holy_fall.png] glints that run down it, tiles
+		HolyPool = 0, -- [holy_pool.png] its light on the ground
+		HolyBand = 0, -- [holy_band.png] what the blade leaves, tiles along it
 		BreathFrostCloud = 0, -- [breath_frost_cloud.png] 8x8 flipbook of curling fog, for a creature's cold breath (BreathData)
 	},
 
@@ -3693,7 +4362,7 @@ local swings: { [Model]: Swing } = setmetatable({}, { __mode = "k" }) :: any
 local flashTimes: { number } = {}
 local flashedAt: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
 local splashes: { any } = {}
-local WARM = { "StrikeCut", "FireStrikeFlame", "StrikeGlow", "StormStrikeBolt", "SeaStrikeWater", "SeaStrikeFoam", "SeaStrikeDrop", "HolyStrikeShaft", "BloodStrikeSplash", "Starburst", "Core", "Spark", "Dust", "FireStrikeLickA", "FireStrikeLickB", "FireStrikeGround", "SeaStrikeSkin", "HolyStrikeWedge", "HolyStrikeStar", "BreathFrostCloud", "StormBoltA", "StormBoltB", "StormBoltC", "StormArcA", "StormMark", "StormCutCloud", "StormCutVeins", "StormScorch", "StormChar", "StormRing", "StormBurst", "StormSmoke", "FireTongue", "FireBlade", "FireEdge", "FireWake", "FireEaten", "FireDry", "FirePillar" }
+local WARM = { "StrikeCut", "FireStrikeFlame", "StrikeGlow", "StormStrikeBolt", "SeaStrikeWater", "SeaStrikeFoam", "SeaStrikeDrop", "HolyStrikeShaft", "BloodStrikeSplash", "Starburst", "Core", "Spark", "Dust", "FireStrikeLickA", "FireStrikeLickB", "FireStrikeGround", "SeaStrikeSkin", "HolyStrikeWedge", "HolyStrikeStar", "BreathFrostCloud", "StormBoltA", "StormBoltB", "StormBoltC", "StormArcA", "StormMark", "StormCutCloud", "StormCutVeins", "StormScorch", "StormChar", "StormRing", "StormBurst", "StormSmoke", "FireTongue", "FireBlade", "FireEdge", "FireWake", "FireEaten", "FireDry", "FirePillar", "SeaWave", "SeaWaveB", "SeaFlow", "SeaJet", "SeaPool", "SeaFront", "SeaBand", "HolyLine", "HolyShaft", "HolyFall", "HolyPool", "HolyBand" }
 local WARM_AFTER, WARM_AGAIN = 2, 300 -- seconds after a spawn, and at least this long between two warm-ups
 local WARM_SECONDS, WARM_SIZE, WARM_COLUMNS, WARM_CLEAR = 12, 3, 5, 0.98 -- how long, studs per image, images side by side, how clear
 

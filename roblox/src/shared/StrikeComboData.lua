@@ -104,6 +104,81 @@ return {
 		},
 	},
 
+	-- The sea as a heavy strike (owner's yes to the idea, Dec 30): a weight. StrikeSea draws it.
+	seaHeavy = {
+		Name = "Sea", Element = "SeaHeavy", OwnHit = true, NoSparks = true, NoDust = true, BigFrom = BigFrom,
+		Needs = { "SeaWave", "SeaWaveB", "SeaFlow", "SeaJet", "SeaPool", "SeaFront", "SeaBand" },
+		Cut = { Body = S.SeaPale, Rim = S.SeaFoam, Linger = { 0.05, 0.06 }, Width = 0.14, Emission = 0.1 },
+		Along = 1, Cap = { [0] = 1, 2, 3, 4 }, -- struck ones at once
+		Lasts = 2.6, Sinks = 0.5, Rejoin = 6, -- seconds after the last hit until the ground has swallowed it, how long that takes; studs they may walk before it starts anew
+		Limbs = { "UpperTorso", "LowerTorso", "RightLowerArm", "LeftLowerArm", "RightUpperArm", "LeftUpperArm", "RightUpperLeg", "LeftUpperLeg" },
+		Wake = { -- the water the blade drags
+			Element = "SeaWake", Cap = { [0] = 1, 2, 4, 6 }, Pieces = { [0] = 5, 8, 12, 16 }, Piece = 1.1, Picture = 9, Life = 0.2, Swell = 0.25, Clear = { 0.7, 2.4, 0.12 }, Lean = 0.5, Corner = 0.8,
+			Layers = { { Picture = "SeaBand", Tint = Color3.fromRGB(214, 224, 230), Dull = 0.5, Emission = 0, Wide = 2.5, Out = 0.12, Alpha = 0, Ends = 1, Z = 0, Flow = 0.5 } },
+		},
+		Shed = { [0] = 9, 3, 1.6, 1 }, -- studs of the cut per falling drop
+		Jets = { Count = { [0] = 1, 2, 3, 3 }, Size = { 0.7, 0.9, 1.15 }, -- out of their back: first, second, third hit
+			Tint = Color3.fromRGB(214, 224, 230), Night = 0.5, Speed = { 16, 24 }, Reach = 9, Fall = 58, Wide = { 1.1, 1.7 }, Long = 0.22, Lives = 0.8, Segments = { [0] = 5, 6, 8, 10 } }, -- studs a second; how fast it falls; studs; seconds of its flight that are in the air at once
+		Pool = {
+			Tint = Color3.fromRGB(205, 216, 222), Foam = Color3.fromRGB(214, 224, 228), Night = 0.62, NightFoam = 0.35, Alpha = 0.12, Size = { 2.4, 3.3, 4.3 }, Runs = 9, -- studs after the first, second, third hit; how fast it gets there
+			Out = 1.1, Flood = 10.5, Rush = 8, Stands = 0.7, Ebb = 4, -- before the wave; after it; how fast; seconds it stands; how fast it goes back
+		},
+		Wave = {
+			Waits = 0.06, Rise = 0.4, Hang = 0.35, Lets = 0.3, Pours = 0.42, -- seconds after the hit; until its lip is down; how much it slows at the top; from when its root lets go; how long it still pours
+			Root = { -2, 6.5 }, Lip = { 1.8, 2 }, High = { 15, 14 }, Lean = { 0.05, 0.22 }, -- studs from the striker and from the victim: along the attack, to the side; height of its curve; how far it leans over
+			Wide = { 6.5, 3.6 }, Segments = { [0] = 10, 14, 20, 26 }, Tint = Color3.fromRGB(196, 208, 214), Night = 0.5, Spray = { [0] = 0, 3, 6, 10 },
+			Layers = {
+				{ Picture = "SeaWave", From = 2, Late = 0.05, Wide = 0.92, Off = 1.6, Dark = 0.28, Alpha = 0.05, Z = -0.4 }, -- its far side
+				{ Picture = "SeaWave", From = 0, Late = 0, Wide = 1, Off = 0, Dark = 0, Alpha = 0, Z = 0 },
+				{ Picture = "SeaFlow", From = 1, Late = 0, Wide = 0.84, Off = 0, Dark = 0, Alpha = 0.35, Z = 0.15, Runs = 2.2, Tiles = 0.6 },
+			},
+		},
+		Crash = { Ring = { [0] = 4, 7, 10, 13 }, Size = { 0.95, 1.6 }, Late = 0.1, Drops = 2 },
+		Send = { Strength = 1, Length = 10, Half = 4, Seconds = 0.8 },
+		Drip = { 0.03, 0.12 }, Wet = 1.1, -- seconds between two drops at first and at last; how long they drip
+		Puffs = {
+			Drop = { Asset = "SeaStrikeDrop", Life = { 0.35, 0.65 }, Speed = { 7, 17 }, Spread = 40, Rise = -38, Size = { 0.16, 0.05 }, Alpha = { 0.05, 0.4 }, Emission = 0, Lit = 0.6, Velocity = true, Colors = { S.SeaFoam, S.SeaPale }, ZOffset = 0.4, Count = { [0] = 2, 4, 8, 12 } },
+			Run = { Asset = "SeaStrikeDrop", Life = { 0.3, 0.45 }, Speed = { 0.5, 2 }, Spread = 30, Rise = -38, Size = { 0.12, 0.05 }, Alpha = { 0.05, 0.3 }, Emission = 0, Lit = 0.6, Velocity = true, Colors = { S.SeaPale, S.SeaFoam }, ZOffset = 0.2, Count = { [0] = 1, 1, 1, 1 } },
+			Mist = { Asset = "Dust", Lit = true, Life = { 0.5, 0.85 }, Speed = { 3, 9 }, Spread = 70, Drag = 3, Rise = -2, Size = { 1.6, 3.6 }, Alpha = { 0.7, 0.95 }, Emission = 0, Colors = { S.SeaFoam }, ZOffset = 0.2, Count = { [0] = 0, 1, 2, 3 } },
+		},
+	},
+
+	-- Holy as a heavy strike (owner's yes to the idea, Dec 30): a judgement. StrikeHoly draws it. Pairs { day, night }.
+	holyHeavy = {
+		Name = "Holy", Element = "HolyHeavy", OwnHit = true, NoSparks = true, NoDust = true, BigFrom = BigFrom,
+		Needs = { "HolyLine", "HolyShaft", "HolyFall", "HolyPool", "HolyBand" },
+		Cut = { Body = S.HolyCore, Rim = S.Holy, Linger = { 0.05, 0.06 }, Width = 0.12, Emission = 0.3 },
+		Along = 1, Cap = { [0] = 1, 2, 3, 4 }, -- struck ones at once
+		Lasts = 1.6, Rejoin = 6, -- seconds the lines wait for another hit; studs they may walk before new ones start
+		Limbs = { "UpperTorso", "LowerTorso", "RightLowerArm", "LeftLowerArm", "RightUpperArm", "LeftUpperArm", "RightUpperLeg", "LeftUpperLeg" },
+		Wake = {
+			Element = "HolyWake", Cap = { [0] = 1, 2, 4, 6 }, Pieces = { [0] = 5, 8, 12, 16 }, Piece = 1.1, Picture = 9, Life = 0.22, Swell = 0, Clear = { 0.7, 2.4, 0.12 }, Lean = 0.5, Corner = 0.8,
+			Layers = { { Picture = "HolyBand", Tint = WHITE, Emission = 0.25, Night = 0.8, Wide = 2, Out = 0.1, Alpha = 0.05, Ends = 1, Z = 0, Flow = 0 } },
+		},
+		Line = { -- a cut that stays in the air round them
+			Tint = WHITE, Emission = { 0.1, 0.7 }, Bright = { 0.95, 1 }, Radius = 4, Behind = 0.7, Half = 1.35, Draws = 0.09, Wide = 1.05, Rests = 0.12, Apart = 0.75, Most = 4, -- radians: half its length, least angle between two
+			Segments = { [0] = 8, 12, 16, 20 },
+		},
+		Doom = { Closes = 0.2, Waits = 0.36, Press = 0.1, Radius = 2.2, Out = 6, Lasts = 0.6 }, -- the last hit: rings are shut; the light comes; it presses them flat; how tight; how far they run out over the ground; seconds
+		Fall = {
+			High = 34, Behind = 0.6, Hush = 0.2, Drops = 0.1, Stays = 0.55, Leaves = 0.4, Tint = WHITE,
+			Layers = {
+				{ Picture = "HolyShaft", From = 0, Wide = 8.5, Emission = { 0.06, 0.6 }, Bright = { 0.95, 0.9 }, Alpha = 0.05, Z = -1.2 },
+				{ Picture = "HolyFall", From = 1, Wide = 4.2, Emission = { 0.3, 1 }, Bright = { 1.2, 1 }, Alpha = 0.1, Z = -0.6, Runs = 3, Tiles = 3.5 },
+				{ Picture = "HolyShaft", From = 2, Wide = 4.5, Emission = { 0.2, 0.8 }, Bright = { 1, 0.8 }, Alpha = 0.72, Z = 2.2 }, -- a breath of it in front of them
+			},
+		},
+		Pool = { Tint = WHITE, Emission = { 0.08, 0.7 }, Bright = { 0.9, 0.8 }, Size = { 2.2, 3, 3.8 }, Alpha = 0.35, Out = 8.5, Lasts = 1.1 },
+		Rise = { Count = { [0] = 0, 5, 10, 16 }, For = 1 },
+		Light = { Color = S.HolyLight:Lerp(S.HolyCore, 0.45), Brightness = 2, Range = 18, Fade = 0.7, Rise = 0.05 },
+		Screen = { From = 1, Near = 35, Far = 70, Dark = { -0.14, 0.1, -0.12 }, DarkNight = { -0.03, 0.04, -0.1 }, Hard = { 0, 0, 0 }, HardNight = { 0, 0, 0 }, After = { 0, 0, 0 }, Tint = Color3.new(1, 0.95, 0.86) },
+		Send = { Strength = 1, Size = 4, Seconds = 0.8 },
+		Puffs = {
+			Glint = { Asset = "StrikeGlow", Velocity = true, Life = { 0.25, 0.55 }, Speed = { 6, 16 }, Spread = 45, Drag = 3, Rise = -4, Size = { 0.2, 0.05 }, Alpha = { 0, 0.4 }, Emission = 0.6, Bright = 1.6, Colors = { S.HolyCore, S.Holy }, ZOffset = 0.5, Count = { [0] = 1, 4, 7, 10 } },
+			Mote = { Asset = "StrikeGlow", Life = { 0.7, 1.2 }, Speed = { 0.8, 2.4 }, Spread = 20, Rise = 2.5, Size = { 0.16, 0.04 }, Alpha = { 0.05, 0.6 }, Emission = 0.7, Bright = 1.7, Colors = { S.HolyCore, S.Holy }, ZOffset = 0.5, Count = { [0] = 0, 1, 1, 2 } },
+		},
+	},
+
 	storm = {
 		Name = "Storm", Element = "StormDelay", OwnHit = true, NoSparks = true, NoDust = true, BigFrom = BigFrom,
 		Cut = { Body = S.Storm, Rim = S.StormCore, Linger = { 0.06, 0.08 }, Width = 0.28, Emission = 0.2 }, -- near silent

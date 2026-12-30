@@ -63,6 +63,20 @@ local StrikeData = {
 		FireEaten = 0, -- [fire_eaten.png] what it touched burns away like paper
 		FireDry = 0, -- [fire_dry.png] ground the heat has killed
 		FirePillar = 0, -- [fire_pillar.png] 4x4 flipbook: the fire gets out
+		-- The heavy sea strike, made by roblox/models/strikefx/sea_textures.py (out/heavy), all in their own colours. While one is 0 the sea keeps its combo look.
+		SeaWave = 0, -- [sea_wave.png] the wave from its root to its lip, hollow side right
+		SeaWaveB = 0, -- [sea_wave_b.png] the same mirrored, for those on its other side
+		SeaFlow = 0, -- [sea_flow.png] lines that run through it, tiles
+		SeaJet = 0, -- [sea_jet.png] a rope of thrown water that tears into strands and drops
+		SeaPool = 0, -- [sea_pool.png] water lying on the ground
+		SeaFront = 0, -- [sea_front.png] its foam edge
+		SeaBand = 0, -- [sea_band.png] the water a blade drags, tiles along it
+		-- The heavy holy strike, made by roblox/models/strikefx/holy_textures.py (out/heavy). While one is 0 holy keeps its combo look.
+		HolyLine = 0, -- [holy_line.png] a cut of light that stays in the air
+		HolyShaft = 0, -- [holy_shaft.png] the light that comes down
+		HolyFall = 0, -- [holy_fall.png] glints that run down it, tiles
+		HolyPool = 0, -- [holy_pool.png] its light on the ground
+		HolyBand = 0, -- [holy_band.png] what the blade leaves, tiles along it
 		BreathFrostCloud = 0, -- [breath_frost_cloud.png] 8x8 flipbook of curling fog, for a creature's cold breath (BreathData)
 	},
 

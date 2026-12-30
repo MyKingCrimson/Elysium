@@ -1,5 +1,5 @@
 --!strict
--- Purpose: the fire strike as a heavy one (client; owner, Dec 30: the feeling of Yamamoto's last sword, "fickle magic that burns uncontrolably", heat one can see, fire only on contact and behind the one who is hit). The blade chars and shows no flame, with every hit one cuneiform sign more burns through the coal; the air round it wavers. Every hit drives fire out of the victim's back. The last cut, with the script cut into it, stays in the air, draws all of it in, collapses and is gone.
+-- Purpose: the fire strike as a heavy one (client; owner, Dec 30: the feeling of Yamamoto's last sword, "fickle magic that burns uncontrolably", heat one can see, fire only on contact and behind the one who is hit). The blade chars and shows no flame, only live fire in its cracks; the air round it wavers. Every hit drives fire out of the victim's back. After the last one all of it turns round, is drawn back into them and goes out.
 -- Dependencies: StrikeHeavy (the pieces all heavy strikes share); StrikeSchools lends its beams, bursts, lights and loop (through StrikeCombos.install); numbers in StrikeComboData.fireHeavy; WorldTouch (optional).
 -- Public: element (start, feed, stop, hit), install(kit, helpers), stats(), stop(). Looks only: when a hit lands and what it does is the server's.
 
@@ -149,7 +149,7 @@ local function hold(row: any, body: Model, big: boolean)
 			blade.most = math.max(blade.most, heat)
 			coal.beam.Transparency = fromPoint(blade.most, 0.1, gone ^ 2)
 			lay(edge, p, q, B.Wide, B.Wide)
-			-- and in each charred quarter one sign burns through; when it lets go they die down from the hilt on, to a last dull glow
+			-- and in each charred quarter the cracks burn through; when it lets go they die down from the hilt on, to a last dull glow
 			edge.beam.Transparency = fromPoint(heat, 0.02, gone, if blade.most >= 0.97 then lerp(B.Dull, 1, gone) else nil, B.Cooled) -- the newest burns brightest
 			edge.beam.Brightness = lerp(B.Bright[1], B.Bright[2], heat) * flutter
 			if blade.still or gone > 0 then return true end

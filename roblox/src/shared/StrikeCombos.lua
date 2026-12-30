@@ -7,6 +7,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local StrikeHeavy = require((script.Parent :: Instance):WaitForChild("StrikeHeavy")) :: any
 local StrikeFire = require((script.Parent :: Instance):WaitForChild("StrikeFire")) :: any
+local StrikeSea = require((script.Parent :: Instance):WaitForChild("StrikeSea")) :: any
+local StrikeHoly = require((script.Parent :: Instance):WaitForChild("StrikeHoly")) :: any
 local StrikeStorm = require((script.Parent :: Instance):WaitForChild("StrikeStorm")) :: any
 
 local UP = Vector3.yAxis
@@ -1218,7 +1220,9 @@ function StrikeCombos.install(lent: any, elements: { [string]: any })
 	local helpers = { groundUnder = groundUnder, onSlope = onSlope, touch = touch, isBig = isBig }
 	StrikeStorm.install(lent, helpers)
 	StrikeFire.install(lent, helpers)
-	elements.StormHeavy, elements.FireHeavy = StrikeStorm.element, StrikeFire.element
+	StrikeSea.install(lent, helpers)
+	StrikeHoly.install(lent, helpers)
+	elements.StormHeavy, elements.FireHeavy, elements.SeaHeavy, elements.HolyHeavy = StrikeStorm.element, StrikeFire.element, StrikeSea.element, StrikeHoly.element
 	elements.FireHunger, elements.StormDelay, elements.SeaWeight, elements.HolyDrawing = fire, storm, sea, holy
 end
 
@@ -1240,6 +1244,8 @@ end
 function StrikeCombos.stop()
 	StrikeStorm.stop()
 	StrikeFire.stop()
+	StrikeSea.stop()
+	StrikeHoly.stop()
 	StrikeHeavy.stop()
 	if stonePool then stonePool:destroy() end
 	stonePool = nil

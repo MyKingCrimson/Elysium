@@ -1,13 +1,13 @@
 """Pictures of the fire strike (StrikeFire.lua). All the fire is held in one burnt blade; what it touches turns to ash. In their own
 colours, because a particle has one tint. Never dark red (owner: no blood), no round feet, no pair of legs.
-out/heavy: fire_blade + fire_edge (laid over the blade: coal, and the signs that glow out of it), fire_wake (the air it cut), fire_eaten (what it
+out/heavy: fire_blade + fire_edge (laid over the blade: coal, and the live fire in its cracks), fire_wake (the air it cut), fire_eaten (what it
 touched burns away like paper), fire_dry (ground the heat killed), fire_scar (the line in the ground),
 fire_pillar (4x4, the fire gets out), fire_tongue (8x8, a lick that escapes).
 python3 fire_textures.py [names]"""
 import os
 import sys
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image
 from scipy import ndimage as nd
 
 OUT = 'out/heavy/'
@@ -140,51 +140,9 @@ def mix(a, b, k):
     return a + (b - a) * k[..., None]
 
 
-# ---- The script. The four signs of fire's approved seal (NE = fire, KI = earth, UD = sun, GISH = wood) and its middle: rising wedges with
-# embers (project files vfx-sigils/domain-symbols-approved.jpg). Signs from Noto Sans Cuneiform (SIL Open Font License), 1.4 MB, not in the repo:
-# https://raw.githubusercontent.com/google/fonts/main/ofl/notosanscuneiform/NotoSansCuneiform-Regular.ttf
-FONT = os.environ.get('CUNEIFORM', '/tmp/font/c.ttf')
-SIGNS = {'NE': chr(0x12248), 'KI': chr(0x121A0), 'UD': chr(0x12313), 'GISH': chr(0x12111)}
-
-
-def glyph(name, w, h, bold=0):
-    """One sign as a mask, stretched into w x h."""
-    f = ImageFont.truetype(FONT, 400); x0, y0, x1, y1 = f.getbbox(SIGNS[name])
-    im = Image.new('L', (x1 - x0 + 40, y1 - y0 + 40), 0); ImageDraw.Draw(im).text((20 - x0, 20 - y0), SIGNS[name], font=f, fill=255, stroke_width=bold)
-    return np.asarray(im.crop(im.getbbox()).resize((int(w), int(h)), Image.LANCZOS), float) / 255
-
-
-def flames(w, h, bold=1.0):
-    """The middle of fire's seal: five wedges that rise, four embers."""
-    k = 6; im = Image.new('L', (190 * k, 190 * k), 0); d = ImageDraw.Draw(im); at = lambda x, y: ((95 + x) * k, (95 + y) * k)
-
-    def wedge(x1, y1, x2, y2, hh, t):
-        hh, t = hh * bold, t * bold; L = np.hypot(x2 - x1, y2 - y1); c, s = (x2 - x1) / L, (y2 - y1) / L; n = min(24, L * .5); u = np.linspace(0, 1, 12)[:, None]
-        q = lambda a, b, e: (1 - u) ** 2 * np.array(a) + 2 * u * (1 - u) * np.array(b) + u ** 2 * np.array(e)
-        pts = np.concatenate([q((-3, -hh), (3, 0), (-3, hh)), q((-3, hh), (n * .45, t + 1.5), (n + 6, t)), [[L, t * .5], [L, -t * .5]], q((n + 6, -t), (n * .45, -t - 1.5), (-3, -hh))])
-        d.polygon([at(x1 + a * c - b * s, y1 + a * s + b * c) for a, b in pts], fill=255)
-    wedge(0, 72, 0, -80, 18, 6)
-    for m in (1, -1):
-        wedge(31 * m, 62, 17 * m, -50, 15, 5); wedge(58 * m, 46, 38 * m, -22, 13, 4.4)
-        for x, y, r in ((30, -64, 7), (56, -36, 6)): d.polygon([at(m * x, y - r), at(m * x + r * .72, y), at(m * x, y + r), at(m * x - r * .72, y)], fill=255)
-    return np.asarray(im.crop(im.getbbox()).resize((int(w), int(h)), Image.LANCZOS), float) / 255
-
-
-def put(m, g, cy, cx):
-    y, x = int(cy - g.shape[0] / 2), int(cx - g.shape[1] / 2); m[y:y + g.shape[0], x:x + g.shape[1]] = np.maximum(m[y:y + g.shape[0], x:x + g.shape[1]], g)
-
-
-def lit(m, reach=9, halo=0.5, white=1.0):
-    """A sign that glows from within: a pale heart, orange at its rim, and a narrow light round it."""
-    core = np.clip((nd.gaussian_filter(m, 2.2) - 0.45) * 2.2, 0, 1)
-    rgb = mix(np.broadcast_to(FIRE, m.shape + (3,)), np.array((255, 150, 52)) / 255, smooth(0.0, 0.45, core)); rgb = mix(rgb, WHITE, white * smooth(0.35, 0.95, core))
-    glow = np.clip(nd.gaussian_filter(m, reach) * 1.3, 0, 1)
-    return rgb, np.maximum(m, halo * glow)
-
-
 def blade():
-    """The blade that holds all the fire: burnt to coal, flaked and bitten at its sides (fire_blade), and the signs that burn through it from
-    within (fire_edge): each breaks the coal round it, no two alike in size or place. Upright, hilt at the top, point at the foot."""
+    """The blade that holds all the fire: burnt to coal, flaked and bitten at its sides (fire_blade), and the live fire in its
+    cracks (fire_edge), in patches, no two stretches alike. Upright, hilt at the top, point at the foot."""
     h, w = 1024, 256
     y, x = np.mgrid[0:h, 0:w].astype(float)
     v = y / h
@@ -197,20 +155,13 @@ def blade():
     rgb = mix(np.broadcast_to(COAL * 0.7, (h, w, 3)), ASH * 0.62, np.clip(0.24 + 0.16 * grain + 0.14 * plate + 0.05 * small + 0.18 * smooth(9, 2, e), 0, 1))
     rgb = rgb * (1 - 0.6 * smooth(4, 0.5, chips))[..., None]
     save('fire_blade.png', rgb, smooth(-1.5, 1.0, e) * 0.97 * smooth(0, 0.06, v))
-    m = np.zeros((h, w)); near = np.zeros((h, w))
-    r = np.random.default_rng(3)
-    for i, (name, long, wide, dx, dy, turn) in enumerate((('GISH', 128, 76, -5, 8, 3), ('UD', 150, 84, 6, -10, -5), ('KI', 132, 82, -4, 6, 4), ('NE', 160, 72, 2, -14, -2))): # a quarter each: those near the point come first
-        g = np.zeros((200, 120)); put(g, np.rot90(glyph(name, long, wide, 5), -1), 100, 60); g = np.clip(nd.rotate(g, turn, reshape=False, order=1), 0, 1)
-        cy = h * (0.045 + 0.2275 * (i + 0.5)) + dy; put(m, g, cy, w / 2 + dx)
-        near = np.maximum(near, np.exp(-((y - cy) / 78) ** 4))
-    # the coal splits round them: hair-thin, brighter the nearer
-    split = smooth(3.2, 0.6, chips) * near * smooth(0.0, 1.0, noise((h, w), (22, 16), 31) + 0.55) * (e > 3)
-    # eaten at their edges, so that they sit in the coal and not on it
-    m = np.clip((nd.gaussian_filter(m, 1.6) - 0.5 - 0.06 * noise((h, w), 3, 41)) * 5 + 0.5, 0, 1) * smooth(0, 3, e)
-    heart = np.clip((nd.gaussian_filter(m, 3.4) - 0.5) * 2.2, 0, 1)
-    rgb = mix(np.broadcast_to(FIRE * 0.92, (h, w, 3)), np.array((255, 160, 64)) / 255, smooth(0, 0.5, heart)); rgb = mix(rgb, WHITE, 0.8 * smooth(0.45, 1, heart))
-    glow = 0.34 * np.clip(nd.gaussian_filter(m, 9) * 1.5, 0, 1) * smooth(-2, 4, e)
-    save('fire_edge.png', rgb, np.clip(np.maximum(np.maximum(m, 0.85 * split), glow), 0, 1) * smooth(0.02, 0.1, v))
+    # live fire in the cracks between the plates, in patches, so that no two stretches are alike
+    live = smooth(-0.15, 0.75, noise((h, w), (46, 30), 31)); hot = smooth(0.3, 1.5, noise((h, w), (30, 22), 32))
+    line = smooth(1.5 + 2.6 * hot, 0.3, chips + 0.5 * small) * (0.25 + 0.75 * live) * (e > 1)
+    heart = smooth(0.35, 0.95, line) * (0.45 + 0.55 * hot)
+    rgb = mix(np.broadcast_to(FIRE * 0.92, (h, w, 3)), np.array((255, 160, 64)) / 255, smooth(0, 0.5, heart)); rgb = mix(rgb, WHITE, 0.7 * smooth(0.5, 1, heart))
+    glow = 0.42 * np.clip(nd.gaussian_filter(line, 7) * 1.7, 0, 1) * smooth(-2, 4, e)
+    save('fire_edge.png', rgb, np.clip(np.maximum(line, glow), 0, 1) * smooth(0.02, 0.1, v))
 
 
 def wake():

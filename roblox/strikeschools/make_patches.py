@@ -17,6 +17,8 @@ NEW = [
     ('ReplicatedStorage.StrikeHeavy', 'ModuleScript', 'roblox/src/shared/StrikeHeavy.lua'),
     ('ReplicatedStorage.StrikeStorm', 'ModuleScript', 'roblox/src/shared/StrikeStorm.lua'),
     ('ReplicatedStorage.StrikeFire', 'ModuleScript', 'roblox/src/shared/StrikeFire.lua'),
+    ('ReplicatedStorage.StrikeSea', 'ModuleScript', 'roblox/src/shared/StrikeSea.lua'),
+    ('ReplicatedStorage.StrikeHoly', 'ModuleScript', 'roblox/src/shared/StrikeHoly.lua'),
     ('ReplicatedStorage.StrikeCombos', 'ModuleScript', 'roblox/src/shared/StrikeCombos.lua'),
     ('ReplicatedStorage.StrikeData', 'ModuleScript', 'roblox/src/shared/StrikeData.lua'),
     ('ReplicatedStorage.StrikeSchools', 'ModuleScript', 'roblox/src/shared/StrikeSchools.lua'),
