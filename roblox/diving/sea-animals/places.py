@@ -53,16 +53,17 @@ def house(M,at,yaw,w=20,d=15,h=11,roof=9,P=None,RF=None):
         block(M,q(s*(w/2+.1),0,h-.3),(.5,d,.8),B,Z); block(M,q(s*(w/2+.12),0,h+roof*.42),(.5,.8,roof*.8),B,Z); block(M,q(s*(w/2+.1),0,h*.72),(.45,2.6,2.6),pt(ramp('#120d08','#1d150e'),.5,0),Z)
     W=lf('#4c5a1c','#8b9c35','#d3d977')
     for _ in range(16): x=U_(-w/2,w/2); leaf(M,q(x,-d/2-.8,h-.6),Z@V(U_(-.3,.3),-.15,-1),Z@V(1,0,0),U_(1.6,4),.8,W,cell=.4)
-def apple(M,at,s,LF=('#4c5a1c','#8b9c35','#dfe08a'),fruit='#e8913a'):
-    B=solid('#3f2e1c','#6e5434','#8f7448'); L=lf(*LF)
+def apple(M,at,s,LF=None,fruit='#e8913a'):
+    """a drowned apple tree: bare, weed hanging from it, a last few apples"""
+    B=pt(ramp('#2c2a22','#4d4838','#6f6a52','#8d8a6c'),.8,.2); L=lf('#33401f','#5f7038','#93a05c')
     def br(a,d,l,w,k):
-        m=a+d*l*.5+U_(-.08,.08,3)*l; e=a+d*l; tube(M,[(*a,w),(*m,w*.8),(*e,w*.62)],B,5,6,cell=.5)
+        m=a+d*l*.5+U_(-.10,.10,3)*l; e=a+d*l; tube(M,[(*a,w),(*m,w*.8),(*e,w*.55)],B,5,6,cell=.45)
+        if k<3 and U_(0,1)<.62:
+            for _ in range(2): leaf(M,m+(e-m)*U_(0,1),V(U_(-.25,.25)+.18,U_(-.2,.2),-1),V(1,.3,0),s*U_(.12,.30),s*.045,L,bend=.12,cell=.4)
         if k:
-            for _ in range(3 if k>1 else 2): br(e,unit(d+V(U_(-1,1),U_(-1,1),U_(-.15,.45))*.95),l*.74,w*.6,k-1)
-        else:
-            for _ in range(9): v=unit(U_(-1,1,3)+V(0,0,.2)); leaf(M,e+U_(-.6,.6,3)*s*.10,v,np.cross(v,V(.3,.2,1)),s*U_(.10,.17),s*.05,L,cell=.4)
-            if U_(0,1)<.55: lamp(M,e-V(0,0,s*.05),s*.034,fruit,'#ffc57a')
-    br(V(*at),unit(V(U_(-.15,.15),0,1)),s*.38,s*.065,3)
+            for _ in range(3 if k>1 else 2): br(e,unit(d+V(U_(-1,1),U_(-1,1),U_(-.2,.4))),l*.76,w*.55,k-1)
+        elif U_(0,1)<.16: lamp(M,e-V(0,0,s*.04),s*.036,fruit,'#ffc57a')
+    br(V(*at),unit(V(U_(-.22,.22),0,1)),s*.36,s*.07,3)
 def caskat(M,o,s,yaw=0,pitch=90,P=None):
     th=np.linspace(0,2*np.pi,14,endpoint=False); z=np.linspace(-1,1,9); r=.74-.13*z*z; R=turn(yaw,pitch); O=V(*o); Q=np.stack([r[:,None]*np.cos(th),r[:,None]*np.sin(th),z[:,None]*np.ones(14)],-1)*s; W=P or ramp('#3f2420','#6d4230','#9a6748','#c9976c')
     def f(p,x,n): q=(p-O)@R/s; a=np.arctan2(q[:,1],q[:,0])/(2*np.pi)*14; c=pal(.45+.25*np.modf(np.abs(np.sin(np.floor(a)*9.1))*7)[0]+.2*n[:,2],W); c[(a%1)<.07]*=.45; h=(np.abs(np.abs(q[:,2])-.62)<.075)|(np.abs(np.abs(q[:,2])-.93)<.05); c[h]=pal(.4+.3*n[h,2],IRON); return c,np.zeros(len(p))
@@ -73,9 +74,13 @@ def hull(M,Rm,at,L,B,D,P,lines=7,sheer=.28,holes=(),deck=True,wd=None,fine=2.6,c
     s=np.linspace(-1,1,34); v=np.linspace(-1,1,17); A=V(*at); S,Vv=np.meshgrid(s,v,indexing='ij'); full=(1-np.abs(S)**fine)**.75; y=B/2*np.sign(Vv)*np.abs(Vv)**.55*full; rail=D*(.5+sheer*np.abs(S)**2.2*2); z=-D*.5*full**.35+(rail+D*.5*full**.35)*np.abs(Vv)**2.1; Q=np.stack([S*L/2*(1+.05*np.abs(Vv)),y,z],-1)
     def f(p,x,n):
         a,b=x.T; k=np.abs(b)*lines; c=pal(np.clip(.45+.22*np.modf(np.abs(np.sin(np.floor(k)*7.3+np.floor(a*5+np.floor(k)*.37)*3.1))*9)[0]-.12+.14*wob(p,.4)+.12*n[:,2],0,1),P); c[(k%1)<.10]*=.42; c[np.abs(b)>.95]=pal(.2+.3*wob(p[np.abs(b)>.95],.5),WOOD); g=np.zeros(len(p))
-        for (hs,hv,r) in holes: g[np.hypot((a-hs)*L/2,(b-hv)*D*.9)<r*(1+.22*np.sin(np.arctan2(b-hv,a-hs)*5+hs*9))]=-1
+        for (hs,hv,r) in holes: kk=np.floor(np.abs(b)*lines); mid=(kk+.5)/(lines)*np.sign(b); q=np.clip(1-((mid-hv)*D*.9/r)**2,0,1)**.5; e1,e2=[.62+.75*np.modf(np.abs(np.sin(kk*7.7+hs*31+o_))*917)[0] for o_ in (0,4)]; w_=(a-hs)*L/2; fr=(np.abs(b)*lines)%1; sl=1.3*(fr-.5)+.9*np.abs(((fr*3+kk*.37)%1)-.5); g[(w_+sl<r*q*e1)&(w_+sl>-r*q*e2)&(q>0)]=-1; rim=(w_+sl<r*q*e1+.28)&(w_+sl>-r*q*e2-.28)&(q>0); c[rim]=pal(np.full(rim.sum(),.45),WOOD)
         return c,g
     M.grid(A+Q@Rm.T,np.stack([S,Vv],-1),f,both=True,cell=cell)
+    def surf(a,b): fu=(1-abs(a)**fine)**.75; rl=D*(.5+sheer*abs(a)**2.2*2); lo=-D*.5*fu**.35; return A+Rm@V(a*L/2*(1+.05*abs(b)),B/2*math.copysign(abs(b)**.55,b)*fu,lo+(rl-lo)*abs(b)**2.1)
+    for (hs,hv,r) in holes:                                                          # sprung planks still hanging over the hole
+        for i in range(6):
+            b=hv+U_(-.85,.85)*r/(D*.9); b=math.copysign(min(abs(b),.93),hv); e=1 if U_(0,1)<.5 else -1; a0=hs+e*r*U_(.8,1.25)*2/L; a1=a0-e*r*U_(.5,1.1)*2/L; p,q=surf(a0,b),surf(a1,b+U_(-.08,.08)); o=unit(Rm@V(0,math.copysign(1,hv),0)); q=q+o*U_(-.6,1.3); d=unit(q-p); s_=unit(np.cross(o,d)); block(M,(p+q)/2+o*.15,(np.linalg.norm(q-p),.28,D*U_(.07,.10)),pt(P,.8,.2,U_(-.15,.1)),np.stack([d,np.cross(s_,d),s_],1),.16,cell=.5)
     if deck:
         s2=np.linspace(-.93,.93,20); v2=np.linspace(-1,1,9); S2,V2=np.meshgrid(s2,v2,indexing='ij'); f2=(1-np.abs(S2)**fine)**.75; Q=np.stack([S2*L/2,V2*B/2*.93*f2,D*(.30+sheer*np.abs(S2)**2.2*2)],-1); W=wd or WOOD; M.grid(A+Q@Rm.T,np.stack([S2,V2],-1),lambda p,x,n:((lambda c,k:np.where((k[:,None]%1)<.12,c*.5,c))(pal(.45+.2*wob(p,.6),W),x[:,1]*6+9),np.zeros(len(p))),both=True,cell=cell)
     for q in (1,-1): 
@@ -106,7 +111,7 @@ def waterize(cols,dist,near=0,mist=None,cap=.97):
             if isinstance(q,(int,float)): n.inputs[i].default_value=q
             else: L.new(q,n.inputs[i])
         return n.outputs[0]
-    cd=N.new('ShaderNodeCameraData'); f=ma('MULTIPLY',ma('SUBTRACT',1.,ma('EXPONENT',ma('DIVIDE',ma('MAXIMUM',ma('SUBTRACT',cd.outputs['View Distance'],float(near)),0.),-float(dist)))),cap); tc=N.new('ShaderNodeTexCoord'); sp=N.new('ShaderNodeSeparateXYZ'); L.new(tc.outputs['Window'],sp.inputs[0]); rp=N.new('ShaderNodeValToRGB'); L.new(sp.outputs['Y'],rp.inputs[0]); e=rp.color_ramp.elements; n=len(cols)
+    cd=N.new('ShaderNodeCameraData'); z_=cd.outputs['View Distance']; st=lambda a:ma('MINIMUM',ma('MAXIMUM',ma('DIVIDE',ma('SUBTRACT',z_,near+dist*a),dist*.13),0.),1.); f=ma('MULTIPLY',ma('ADD',ma('ADD',ma('MULTIPLY',st(.0),.34),ma('MULTIPLY',st(.36),.33)),ma('MULTIPLY',st(.80),.33)),cap); tc=N.new('ShaderNodeTexCoord'); sp=N.new('ShaderNodeSeparateXYZ'); L.new(tc.outputs['Window'],sp.inputs[0]); rp=N.new('ShaderNodeValToRGB'); L.new(sp.outputs['Y'],rp.inputs[0]); e=rp.color_ramp.elements; n=len(cols)
     while len(e)<n: e.new(.5)
     for i,c in enumerate(cols[::-1]): e[i].position=i/(n-1); e[i].color=(*hx(c),1)
     def over(src,fac,col):
@@ -115,10 +120,14 @@ def waterize(cols,dist,near=0,mist=None,cap=.97):
         g=N.new('ShaderNodeNewGeometry'); s=N.new('ShaderNodeSeparateXYZ'); L.new(g.outputs['Position'],s.inputs[0]); w=ma('MULTIPLY',ma('ADD',ma('SINE',ma('MULTIPLY',s.outputs['X'],.17)),ma('SINE',ma('MULTIPLY',s.outputs['Y'],.23))),.7); h=ma('DIVIDE',ma('SUBTRACT',float(mist[1]),ma('ADD',s.outputs['Z'],w)),float(mist[2])); h=ma('MULTIPLY',ma('MINIMUM',ma('MAXIMUM',h,0.),1.),float(mist[3])); src=over(src,h,mist[0])
     L.new(over(src,f,rp.outputs[0]),out.inputs['Surface'])
 def srgb(c): c=np.clip(c,0,1); return np.where(c<=.0031308,c*12.92,1.055*c**(1/2.4)-.055)
+def calm(M,k,frm=0):
+    """take strength out of the scenery added since frm; what comes later, or was added before, keeps its full colour"""
+    for i in range(frm,len(M.C)):
+        c=np.asarray(M.C[i],float); m=(c@V(.25,.62,.13))[:,None]; g=np.asarray(M.G[i])[:,None]; M.C[i]=np.where(g>.2,c,np.maximum(m+(c-m)*k,0))
 def picture(key,cols,cam,look,lens,shafts=None,motes=None,vig=('#000000',.45),amb=.9,sun=3.,suncol='#fff3d8',rot=(38,0,24),top=None):
     sc=bpy.context.scene; w=sc.world.node_tree; w.nodes['Background'].inputs[1].default_value=amb; e=[n for n in w.nodes if n.type=='VALTORGB'][0].color_ramp.elements; e[0].color=(*hx(cols[-1])*.6+.12,1); e[1].color=(*hx(cols[0])*.7+.25,1); l=bpy.data.lights['s']; l.energy=sun; l.color=tuple(hx(suncol)); l.angle=.1; bpy.data.objects['s'].rotation_euler=[math.radians(a) for a in rot]
     W,H=int(1600*SC),int(1000*SC); sc.render.film_transparent=True; shoot(f'/tmp/sa/p_{key}.png',cam,look,lens,(W,H),14 if SC<.8 else 32); im=np.asarray(Image.open(f'/tmp/sa/p_{key}.png').convert('RGBA'),float)/255; al=im[...,3:]; im=im[...,:3]
-    v=np.linspace(0,1,H)[:,None]*(len(cols)-1); i=np.minimum(v.astype(int),len(cols)-2); c=np.array([hx(q) for q in cols]); g=srgb(c[i[:,0]]*(1-(v-i))+c[i[:,0]+1]*(v-i))[:,None,:]*np.ones((1,W,1)); a=g*(1-al)+im*al; m_=a.mean(-1,keepdims=True); a=np.clip(m_+(a-m_)*1.14,0,1); a=a+(a-.5)*.10*(1-np.abs(2*a-1)); y,x=np.mgrid[0:H,0:W]; u,vv=x/W,y/H; r=np.random.default_rng(ord(key))
+    v=np.linspace(0,1,H)[:,None]*(len(cols)-1); i=np.minimum(v.astype(int),len(cols)-2); c=np.array([hx(q) for q in cols]); g=srgb(c[i[:,0]]*(1-(v-i))+c[i[:,0]+1]*(v-i))[:,None,:]*np.ones((1,W,1)); a=g*(1-al)+im*al; m_=a.mean(-1,keepdims=True); a=np.clip(m_+(a-m_)*1.02,0,1); a=a+(a-.5)*.10*(1-np.abs(2*a-1)); y,x=np.mgrid[0:H,0:W]; u,vv=x/W,y/H; r=np.random.default_rng(ord(key))
     if shafts:
         k,n,lean=shafts; k=srgb(hx(k))
         for _ in range(n): x0,wd,s=r.uniform(-.2,1.1),r.uniform(.03,.10),r.uniform(.10,.30); d=np.abs(u-x0-vv*lean)/(wd*(1+vv)); q=(s*np.clip(1-d,0,1)**.45*np.clip(1-vv*1.05,0,1))[...,None]; a=a+(np.maximum(k,a)-a)*q
@@ -126,6 +135,8 @@ def picture(key,cols,cam,look,lens,shafts=None,motes=None,vig=('#000000',.45),am
     for p,col,rad,s in LAMPS:
         q=p-P; z=q@F
         if z<1: continue
+        L_=float(np.linalg.norm(q)); from mathutils import Vector
+        if L_>4 and sc.ray_cast(bpy.context.evaluated_depsgraph_get(),Vector(P),Vector(q/L_),distance=L_-2.6)[0]: continue      # something stands before it
         X,Y=W/2+(q@Rr)/z*f,H/2-(q@Uu)/z*f; d=np.hypot(x-X,y-Y)/(rad/z*f); a=a+(1-a)*(srgb(col)*(s*np.clip(1-d,0,1)**2.2)[...,None])
     if motes:
         k,n,big=motes; M_=Image.new('L',(W,H)); from PIL import ImageDraw; D=ImageDraw.Draw(M_)
