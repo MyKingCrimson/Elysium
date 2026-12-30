@@ -226,7 +226,7 @@ return {
 		Needs = { "NaturePetal", "NaturePetalStream", "NatureLeaf", "NatureLeafStream", "NatureNeedle", "NatureNeedleStream", "NatureSeed", "NatureSeedStream", "NatureBloom", "NatureBloomStream" },
 		Cut = { Body = S.Petal, Rim = S.PetalDeep, Linger = { 0.05, 0.06 }, Width = 0.12, Emission = 0.1 },
 		Along = 1, Cap = { [0] = 1, 2, 2, 3 }, Night = 0.4, -- struck ones at once; how much darker petals are at night
-		Lasts = 1.1, Loose = 1.1, -- seconds the storm waits for another hit; studs of the blade's way between two loose petals
+		Lasts = 1.5, Loose = 1.1, -- seconds the storm waits for another hit; studs of the blade's way between two loose petals
 		-- what flies: its shape (two pictures each, painted without colour), its three colours, how big single ones are, how fast they fall
 		Kinds = {
 			cherry = { Shape = "Petal", Tints = S.NatureCherry, Big = 1, Falls = 1 },
