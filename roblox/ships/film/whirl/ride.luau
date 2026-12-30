@@ -12,7 +12,7 @@ local w = World.new(Whirl.over({ height = function(x, z, t) return (Sea.height(x
 	function() return { x = 0.94, z = 0.34, strength = 1 } end, function(n, _, k) if n ~= "spawned" then event ..= n .. (n == "ring" and k or "") .. "+" end end)
 w.whirls = function(x, z) return Whirl.at(SC, x, z) end
 w:step(t0)
-local along = plan == "in" and 0.5 or 0
+local along = plan == "in" and 0.5 or plan == "down" and 1 or 0
 local s = w:spawn(hull, W.x + r0 * math.cos(a), W.z + r0 * math.sin(a), math.atan2(math.sin(a), -math.cos(a)) + along, t0, { owner = "A" })
 w:setHelm(s.id, "A")
 s.state.sail, s.input.sail, s.state.u = sail, sail, C.Hulls[hull].speed * C.Sails[sail].speed
@@ -30,6 +30,7 @@ for i = 0, secs * 30 do
 	if r and plan ~= "adrift" then
 		local want = plan == "good" and Whirl.course(sx, sz, f) or plan == "straight" and math.atan2(-(st.x - W.x), -(st.z - W.z)) or st.yaw
 		if plan == "in" then want = math.atan2(-(sx - sz * 0.45), -(sz + sx * 0.45)) end
+		if plan == "down" then want = math.atan2(-(sx - sz * 1.6), -(sz + sx * 1.6)) end
 		s.input.rudder = math.clamp(-Whirl.near(want, st.yaw) * 3, -1, 1)
 		s.input.sail = sail
 	end

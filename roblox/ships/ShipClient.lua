@@ -102,7 +102,7 @@ local function setFlags(ship: any, flags: number, at: number, new: boolean?)
 			local mast = ShipConfig.hull(ship.hull).mast
 			ShipFire.seat(ship.id, 0, mast.foot, mast.z) -- if she burns, it is seen to burn at the mast
 			if ship.id == mine then
-				UI.toast("shipMast", "The main mast is giving way", "Stand clear.", "warn", 2)
+				UI.toast("Ship", "The main mast is giving way", "Stand clear.", "warn", 2)
 			end
 		end
 	end
@@ -443,7 +443,7 @@ local function drawHud(now: number)
 			w0.gain += ((r - w0.r) / (now - w0.at) - w0.gain) * 0.4
 			w0.at, w0.r = now, r
 		end
-		if left <= 0 and not b then
+		if left <= 0 and not aiming then
 			state = w0.gain > 1.5 and "Winning clear" or w0.gain > -1.5 and "Holding her own" or "Losing ground"
 		end
 		blow = foam > 0.5 and "White water" or "Dark water"
@@ -678,7 +678,7 @@ function on.mast(id: number, side: number, at: number)
 		ship.view:mastDown(side, at)
 		ship.flags, ship.flagsFrom = bit32.bor(ship.flags, 2 + 4 + (side < 0 and 16 or 0)), at
 		if id == mine then
-			UI.toast("shipMast", "The main mast is gone", "It drags alongside until the crew has cut it loose.", "warn", 5)
+			UI.toast("Ship", "The main mast is gone", "It drags alongside until the crew has cut it loose.", "warn", 5)
 		end
 	end
 end
@@ -696,7 +696,7 @@ function on.taken(id: number, at: number)
 		ship.predict:fall(at)
 		if id == mine then
 			ShipClient.leaveHelm()
-			UI.toast("shipSinks", "The brim takes her", "Hold on to anything.", "warn", 6)
+			UI.toast("Ship", "The brim takes her", "Hold on to anything.", "warn", 6)
 		end
 	end
 end
@@ -710,7 +710,7 @@ function on.crippled(id: number)
 	if ship then
 		ship.crippled = true
 		if id ~= mine then
-			UI.toast("ship" .. id, "She is crippled", "Come alongside at the same speed and throw the lines.", nil, 5)
+			UI.toast("Ship", "She is crippled", "Come alongside at the same speed and throw the lines.", nil, 5)
 		end
 	end
 end
@@ -720,22 +720,22 @@ function on.sinking(id: number, at: number)
 		ship.sinkingAt = at
 		if id == mine then
 			ShipClient.leaveHelm()
-			UI.toast("shipSinks", "She is going down", "Get clear before the masts go under.", "warn", 6)
+			UI.toast("Ship", "She is going down", "Get clear before the masts go under.", "warn", 6)
 		end
 	end
 end
 function on.lashed(a: number, b: number)
 	if a == mine or b == mine then
-		UI.toast("shipLashed", "The lines hold", "Her crew still stands. Take the deck.", nil, 5)
+		UI.toast("Ship", "The lines hold", "Her crew still stands. Take the deck.", nil, 5)
 	end
 end
 function on.refused(what: string, why: string)
 	if what == "helm" and why == "taken" then
-		UI.toast("shipHelm", "The wheel is taken", "One captain at a time.", "warn", 3)
+		UI.toast("Ship", "The wheel is taken", "One captain at a time.", "warn", 3)
 	elseif what == "fire" and why == "no oil" then
-		UI.toast("shipOil", "No oil in the hold", "Bone and iron still fly.", "warn", 3)
+		UI.toast("Ship", "No oil in the hold", "Bone and iron still fly.", "warn", 3)
 	elseif what == "lash" and why ~= "gone" then
-		UI.toast("shipLash", "The lines fall short", why == "too fast" and "Match her speed." or "Come closer, side to side.", "warn", 3)
+		UI.toast("Ship", "The lines fall short", why == "too fast" and "Match her speed." or "Come closer, side to side.", "warn", 3)
 	end
 end
 

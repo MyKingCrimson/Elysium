@@ -378,7 +378,7 @@ function on.posts(shipId: number, at: { [string]: number })
 end
 
 function on.word(title: string, text: string, warn: boolean)
-	UI.toast("ShipWord", title, text, warn and "warn" or nil, 5)
+	UI.toast("On deck", title, text, warn and "warn" or nil, 5)
 end
 
 function on.order(kind: string, what: any)
@@ -397,23 +397,23 @@ function on.order(kind: string, what: any)
 	elseif kind == "mend" then
 		order, orderUntil = "The captain wants her mended", now + 6
 	elseif kind == "post" then
-		UI.toast("ShipOrder", "The captain sends you", Muster.Posts[what].name .. ". " .. Muster.Posts[what].does, nil, 6)
+		UI.toast("Orders", "The captain sends you", Muster.Posts[what].name .. ". " .. Muster.Posts[what].does, nil, 6)
 	end
 end
 
 function on.sighted(key: string, name: string, x: number, z: number, where: string, by: string?, warn: boolean, shipId: number?)
 	mark(key, name, x, z, Muster.Rules.MarkLives, shipId, nil)
-	UI.toast("ShipSight", name .. ", " .. where, (by or "The lookout") .. " calls it out.", warn and "warn" or nil, 5)
+	UI.toast("Lookout", name .. ", " .. where, (by or "The lookout") .. " calls it out.", warn and "warn" or nil, 5)
 end
 
 -- dive: they went on purpose (the attribute SeaDive of the diving code)
 function on.overboard(userId: number, name: string, where: string, dive: boolean?)
 	mark("p" .. userId, name, 0, 0, 180, nil, userId)
 	if dive then
-		UI.toast("ShipOver", name .. " goes down", "The mark shows where. Lie still for them.", nil, 5)
+		UI.toast("Overboard", name .. " goes down", "The mark shows where. Lie still for them.", nil, 5)
 		return
 	end
-	UI.toast("ShipOver", name .. " is overboard", "They are " .. where .. ". Take the way off her and let them climb.", "warn", 7)
+	UI.toast("Overboard", name .. " is overboard", "They are " .. where .. ". Take the way off her and let them climb.", "warn", 7)
 end
 
 function on.share(items: { [string]: number })
@@ -422,7 +422,7 @@ function on.share(items: { [string]: number })
 		table.insert(out, n .. " " .. (Items[id] and Items[id].name or id))
 	end
 	table.sort(out)
-	UI.toast("ShipShare", "Your share", table.concat(out, ", "), nil, 7)
+	UI.toast("Prize", "Your share", table.concat(out, ", "), nil, 7)
 end
 
 function on.signing(userId: number, name: string)
