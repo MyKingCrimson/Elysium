@@ -355,7 +355,7 @@ local function touch(self: World, a: Ship, b: Ship)
 	local t = a.state.t
 	if t - rammer.ramAt > 1.5 and closing > Combat.RamFrom and not a.lashed and not b.lashed then
 		rammer.ramAt = t
-		local dealt, back = ShipDamage.ram(closing, rammer.stats.ram or 1)
+		local dealt, back = ShipDamage.ram(closing, (rammer.stats.ram or 1) * (ShipConfig.hull(rammer.hull).ram or 1))
 		local section = at == 1 and "stern" or at == 3 and "bow" or "waist"
 		hurt(self, target, { amount = dealt, kind = "ram", section = section }, rammer.id)
 		hurt(self, rammer, { amount = back, kind = "ram", section = "bow" }, target.id)
@@ -651,7 +651,8 @@ function ShipWorld.push(self: World, id: number, ix: number, iy: number, iz: num
 		local ox, oz = x - s.x, z - s.z
 		s.r += clamp((oz * ix - ox * iz) * k * 0.0004, -0.6, 0.6)
 	end
-	s.vr += clamp((ix * -fz + iz * fx) * k * -Combat.PushRoll, -Combat.PushRollMost, Combat.PushRollMost)
+	local lean = max(k, math.sqrt(k)) -- a leviathan strikes a great hull high on her side: she leans more than she is shoved
+	s.vr += clamp((ix * -fz + iz * fx) * lean * -Combat.PushRoll, -Combat.PushRollMost, Combat.PushRollMost)
 	s.vp += clamp((ix * fx + iz * fz) * k * Combat.PushRoll * 0.25, -0.35, 0.35) -- struck on the bow or the stern she nods instead
 end
 

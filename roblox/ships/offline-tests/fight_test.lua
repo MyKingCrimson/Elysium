@@ -13,7 +13,7 @@ check("ship space and back", math.abs(x - 5) + math.abs(y - 6) + math.abs(z + 30
 -- port really is on the left of the bow
 local a = ShipSim.new("Jaeger", 0, 0, 0, 0)
 local v = Gun.volley(a, "port", math.pi / 2, 0, 1)
-check("port shoots to port", #v == 6 and v[1].vx < -200 and v[1].x < 0 and v[1].z < v[6].z, string.format("vx %.0f", v[1].vx))
+check("port shoots to port", #v == ShipConfig.Hulls.Jaeger.batteries.port.count and v[1].vx < -200 and v[1].x < 0 and v[1].z < v[#v].z, string.format("vx %.0f", v[1].vx))
 local st = Gun.volley(a, "starboard", -math.pi / 2, 0, 1); check("starboard shoots to starboard", st[1].vx > 200)
 check("no aim out of the arc", Gun.allowed("Jaeger", "port", math.pi / 2, 0) and not Gun.allowed("Jaeger", "port", 0, 0) and not Gun.allowed("Jaeger", "port", 0 / 0, 0))
 -- two Jaegers side by side in rough water, both firing when loaded
@@ -29,7 +29,7 @@ for _, gap in { 90, 160, 260 } do
 			-- aim as a player does: at the middle of the target
 			local dx, dz = q.x - p.x, q.z - p.z
 			local tof = gap / 235
-			local pitch = math.atan((0.5 * 62 * tof * tof + (q.y + 3 - p.y - 5.6)) / gap) 
+			local pitch = math.atan((0.5 * 62 * tof * tof + (q.y + 3 - p.y - ShipConfig.Hulls.Jaeger.batteries.port.y)) / gap) 
 			local yaw = math.atan2(-dx, -dz) - p.yaw
 			for _, sh in Gun.volley(p, "port", yaw, pitch, i) do table.insert(shots, sh); fired += 1 end
 			nextAt = p.t + ShipConfig.Weapons.RibBow.reload

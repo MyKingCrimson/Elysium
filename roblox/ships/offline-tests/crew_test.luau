@@ -103,9 +103,9 @@ ask(cy, "post", "sails") sheets[ann].ship.hands = 20 run(1.2)
 local side = math.pi / 2
 local n = #ShipService.world().shots
 ask(ann, "fire", "port", side, 0.05) check("the captain's volley to port becomes an order", #ShipService.world().shots == n and heard[bo].last_order[1] == "loose")
-ask(bo, "fire", "port", side, 0.05) check("Bo looses", #ShipService.world().shots == n + 6)
-ask(bo, "fire", "starboard", -side, 0.05) check("but only at his own bows", #ShipService.world().shots == n + 6)
-ask(ann, "fire", "starboard", -side, 0.05) check("the captain has the others with the hired hands", #ShipService.world().shots == n + 12)
+ask(bo, "fire", "port", side, 0.05) check("Bo looses", #ShipService.world().shots == n + 7)
+ask(bo, "fire", "starboard", -side, 0.05) check("but only at his own bows", #ShipService.world().shots == n + 7)
+ask(ann, "fire", "starboard", -side, 0.05) check("the captain has the others with the hired hands", #ShipService.world().shots == n + 14)
 for _ = 1, 4 do run(5) ask(ann, "fire", "port", side, 0.05) end
 check("a gunner who sleeps is relieved", m.at.port == nil and heard[bo].last_word[1] == "The hands take over")
 run(6) n = #ShipService.world().shots ask(ann, "fire", "port", side, 0.05) check("and the captain has those bows again", #ShipService.world().shots > n)

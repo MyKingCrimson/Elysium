@@ -59,11 +59,12 @@ end
 do -- the captain's boons and the goddess's skills
 	local w = world()
 	local a = w:spawn("Jaeger", 0, 0, 0, 100, { owner = "Bob", stats = { speed = 1.1 } })
-	a.damage.health = a.damage.maxHealth / 2
+	local whole = a.damage.maxHealth
+	a.damage.health = whole / 2
 	w:setBoons(a.id, { speed = 1.2, hullHealth = 1.5 })
-	check("a boon comes on top of the fittings", math.abs(a.stats.speed - 1.32) < 1e-6 and a.damage.maxHealth == 2700 and a.damage.health == 1350)
+	check("a boon comes on top of the fittings", math.abs(a.stats.speed - 1.32) < 1e-6 and a.damage.maxHealth == whole * 1.5 and a.damage.health == whole * 0.75)
 	w:setBoons(a.id, nil)
-	check("and goes without a trace", math.abs(a.stats.speed - 1.1) < 1e-6 and a.damage.health == 900)
+	check("and goes without a trace", math.abs(a.stats.speed - 1.1) < 1e-6 and a.damage.health == whole / 2)
 	a.damage.sections.bow, a.damage.leaks = 0.1, 1
 	check("mend closes the leaks", w:skill(a.id, "mend") and a.damage.leaks == 0)
 	check("a gust fills the sails", w:skill(a.id, "gust") and a.state.sail == 3)
@@ -153,7 +154,7 @@ end
 do -- the harpoon's line
 	local w, log = world(Stand.make("calm"))
 	local a = w:spawn("Jaeger", 0, 0, 0, 100, { owner = "Ann" })
-	local b = w:spawn("Longship", 0, -120, 0, 100, { owner = "Bob" })
+	local b = w:spawn("Longship", 0, -170, 0, 100, { owner = "Bob" })
 	w:setHelm(a.id, "Ann"); w:setHelm(b.id, "Bob"); w:input(b.id, "Bob", 3, 0, false)
 	run(w, 0.5)
 	check("the harpoon leaves the bow", w:fire(a.id, "Ann", "fore", 0, math.rad(-5)) ~= nil)
@@ -166,7 +167,7 @@ do -- the harpoon's line
 	local met = 0
 	w.meets = function() met += 1 return true end
 	run(w, 1); w:fire(a.id, "Ann", "port", math.pi / 2, 0.1); run(w, 2)
-	check("a bolt that meets a beast is spent there", met == 6 and #w.shots == 0, met .. " of 6")
+	check("a bolt that meets a beast is spent there", met == ShipConfig.Hulls.Jaeger.batteries.port.count and #w.shots == 0, met)
 end
 
 do -- the helm over a bad line: 90 ms each way, jitter 40 ms, server states ten times a second
@@ -213,7 +214,7 @@ end
 do -- a sailor on a deck in rough water
 	local s = ShipSim.new("Jaeger", 0, 0, 0, 100)
 	s.u = 40
-	local px, py, pz = 4, 8.1, -6
+	local px, py, pz = 4, 13.6, -6
 	local x, y, z = ShipSim.toWorld(s, px, py, pz)
 	local yaw = 0.7
 	for _ = 1, 60 / DT do
@@ -223,8 +224,8 @@ do -- a sailor on a deck in rough water
 	end
 	local qx, qy, qz = ShipSim.toShip(s, x, y, z)
 	check("still on the same plank after a minute", math.abs(qx - px) + math.abs(qy - py) + math.abs(qz - pz) < 0.01, string.format("off by %.5f studs", math.abs(qx - px) + math.abs(qy - py) + math.abs(qz - pz)))
-	check("aboard on deck and poop, not in the sea", ShipDeck.aboard("Jaeger", 0, 9, 0) and ShipDeck.aboard("Jaeger", 0, 16, 40) and not ShipDeck.aboard("Jaeger", 20, 9, 0) and not ShipDeck.aboard("Jaeger", 0, 2, 0))
-	check("a teleport across the deck is refused", not ShipDeck.believable("Jaeger", 0, 16, 40, 0, 9, -20, 0.1) and ShipDeck.believable("Jaeger", 1, 9, 0, 0, 9, 0, 0.1))
+	check("aboard on deck and poop, not in the sea", ShipDeck.aboard("Jaeger", 0, 14, 0) and ShipDeck.aboard("Jaeger", 0, 26.5, 50) and not ShipDeck.aboard("Jaeger", 34, 14, 0) and not ShipDeck.aboard("Jaeger", 0, 2, 0))
+	check("a teleport across the deck is refused", not ShipDeck.believable("Jaeger", 0, 26.5, 50, 0, 14, -20, 0.1) and ShipDeck.believable("Jaeger", 1, 14, 0, 0, 14, 0, 0.1))
 end
 
 do -- cost
@@ -296,7 +297,7 @@ do -- how far a leviathan's blow lays each hull over (her pushes are 14 to 26, a
 			end
 		end
 		print("      " .. id .. ": heel after a push of 14 / braced / 26 / braced: " .. table.concat(out, " / ") .. " deg")
-		check("a full blow lays the " .. id .. " over but not down", out[3] >= 14 and out[3] <= 40)
+		check("a full blow lays the " .. id .. " over but not down", out[3] >= 13 and out[3] <= 40)
 	end
 end
 

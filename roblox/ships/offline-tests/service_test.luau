@@ -57,7 +57,8 @@ check("with her fitted parts and hands", ship and ship.fit[1] == "RedLantern" an
 ok, line = ask("launch") check("only once", not ok, line)
 ok, line = ask("fit", { id = "RedLantern" }) check("no work on her while she is out", not ok, line)
 -- go aboard and sail
-local function follow() local x, y, z = require(storage.Ships.ShipSim).toWorld(ship.state, 0, 18, 30) root.CFrame = CFrame.new(x, y, z) storage.ShipRemotes.Rider.OnServerEvent:Fire(player, id, 0, 18, 30, 0) end
+local wheel = require(storage.Ships.ShipDeck).wheel("Jaeger")
+local function follow() local x, y, z = require(storage.Ships.ShipSim).toWorld(ship.state, wheel.x, wheel.y + 3, wheel.z) root.CFrame = CFrame.new(x, y, z) storage.ShipRemotes.Rider.OnServerEvent:Fire(player, id, wheel.x, wheel.y + 3, wheel.z, 0) end
 follow() storage.ShipRemotes.Ask.OnServerEvent:Fire(player, "helm", id)
 check("the wheel is hers to take", ship.helm == player)
 ask("lamp", {}) check("the lantern burns", sheet.ship.lamp and ship.lit ~= nil)

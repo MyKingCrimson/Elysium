@@ -282,7 +282,7 @@ class Ship:
         """A sail between four corners: head fore, head aft, foot aft, foot fore. bow: how far each edge (head, leech, foot, luff) swells out."""
         A, B, C, D = [V(*c) for c in corners]
         b = V(*belly)
-        self.sails.append(dict(name=name, head=(A, B), opens=opens, falls="MastMain" in self._over.values(), tint=tint, tex=tex, drop=float(np.linalg.norm(D - A)), belly=b))
+        self.sails.append(dict(name=name, head=(A, B), opens=opens, falls="MastMain" in self._over.values(), tint=tint, tex=tex, drop=float(np.linalg.norm(D - A)), belly=b, grid=(rows, cols)))
         g = []
         def out(p, q):
             d = (q - p) / (np.linalg.norm(q - p) + 1e-9)

@@ -118,6 +118,7 @@ Data.Ships = {
 	Cog = { hands = 12, hold = 72, posts = 4, gold = 860, items = { ShipTimber = 26, SailCanvas = 6 } },
 	Longship = { hands = 20, hold = 30, posts = 4, gold = 900, items = { ShipTimber = 18, SailCanvas = 6 } },
 	WhiteOak = { hands = 20, hold = 64, posts = 6, gold = 1600, items = { ShipTimber = 30, SailCanvas = 8, Bar_Iron = 6 } },
+	Ironside = { hands = 24, hold = 52, posts = 6, gold = 2400, items = { ShipTimber = 28, SailCanvas = 8, Bar_Iron = 30 } },
 	Jaeger = { hands = 28, hold = 80, posts = 7, gold = 3200, items = { ShipTimber = 24, SailCanvas = 12, WhaleBone = 20, WhaleSinew = 8 } },
 } :: { [string]: any }
 
@@ -135,7 +136,7 @@ Data.Harbours = {
 	},
 	ashenfell = {
 		name = "AshenFell", line = "Quiet people, seasoned hardwood, iron tempered in the volcano.", at = "ashenfell.harbour", x = 2870, z = -10263,
-		hulls = { "Skiff", "Coaster", "Lifter" }, levels = 4, repair = 0.8, bone = false, funeral = false, hand = 8,
+		hulls = { "Skiff", "Coaster", "Lifter", "Ironside" }, levels = 4, repair = 0.8, bone = false, funeral = false, hand = 8,
 		prices = { stores = 5, oil = 10, timber = 4, canvas = 6 },
 	},
 	stormwall = {

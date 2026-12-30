@@ -11,7 +11,7 @@ local ShipConfig = require("./ShipConfig")
 local ShipSim = require("./ShipSim")
 
 local REACH = ShipConfig.Net.DeckReach
-local HIGH = 70 -- masts are climbed: a sailor aloft still rides the ship
+local HIGH = 100 -- masts are climbed: a sailor aloft still rides the ship
 local FASTEST = 60 -- studs/s in ship space: a dash, a rope or a fall, not a teleport
 
 export type Floor = { x0: number, x1: number, z0: number, z1: number, y: number }
@@ -20,13 +20,12 @@ export type Stage = { x: number, y: number, z: number, side: number, length: num
 
 local ShipDeck = {}
 
--- Flat pieces to stand on, in ship space. The Jaeger's match the drawn deck, forecastle and poop.
+-- Flat pieces to stand on, in ship space. Measured on the models.
 local FLOORS: { [string]: { Floor } } = {
-	Jaeger = {
-		{ x0 = -11, x1 = 11, z0 = -27, z1 = 21, y = 8.1 },
-		{ x0 = -7.5, x1 = 7.5, z0 = -44, z1 = -27, y = 11.7 },
-		{ x0 = -9.5, x1 = 9.5, z0 = 21, z1 = 46, y = 15.4 },
-	},
+	WhiteOak = { { x0 = -16.5, x1 = 16.5, z0 = -31, z1 = 34, y = 11.8 }, { x0 = -9.5, x1 = 9.5, z0 = -56, z1 = -31, y = 20.1 }, { x0 = -12, x1 = 12, z0 = 34, z1 = 59, y = 22.2 } },
+	-- under the roof the whole length, a step at the stem to look over it, the captain's deck aft
+	Ironside = { { x0 = -15, x1 = 15, z0 = -46, z1 = 39, y = 9.95 }, { x0 = -9, x1 = 9, z0 = -58, z1 = -46, y = 9.95 }, { x0 = -3.5, x1 = 3.5, z0 = -65.4, z1 = -58, y = 13.5 }, { x0 = -8.5, x1 = 8.5, z0 = 39, z1 = 76, y = 26.1 } },
+	Jaeger = { { x0 = -17.5, x1 = 17.5, z0 = -46.8, z1 = 39, y = 13.6 }, { x0 = -9.5, x1 = 9.5, z0 = -70, z1 = -46.8, y = 20.9 }, { x0 = -14, x1 = 14, z0 = 39, z1 = 82, y = 26.1 } },
 	Skiff = { { x0 = -2.6, x1 = 2.6, z0 = -8.5, z1 = 10, y = 1.02 } },
 	Coaster = { { x0 = -5.6, x1 = 5.6, z0 = -12.7, z1 = 18, y = 1.9 }, { x0 = -2.4, x1 = 2.4, z0 = -17.2, z1 = -12.7, y = 3.95 } },
 	BellTender = { { x0 = -8.2, x1 = 8.2, z0 = -16, z1 = 21.5, y = 2.2 }, { x0 = -5, x1 = 5, z0 = -20, z1 = -16, y = 2.2 } },
@@ -41,7 +40,7 @@ local FLOORS: { [string]: { Floor } } = {
 }
 
 local WHEEL: { [string]: Wheel } = {
-	Jaeger = { x = 0, y = 15.4, z = 30.9 }, Skiff = { x = 0, y = 1.02, z = -0.8, yaw = math.pi }, Coaster = { x = 0, y = 1.9, z = 16 }, BellTender = { x = -1.8, y = 2.2, z = 18.6 },
+	WhiteOak = { x = 0, y = 22.2, z = 41.2 }, Ironside = { x = 0, y = 26.1, z = 49.1 }, Jaeger = { x = 0, y = 26.1, z = 49.3 }, Skiff = { x = 0, y = 1.02, z = -0.8, yaw = math.pi }, Coaster = { x = 0, y = 1.9, z = 16 }, BellTender = { x = -1.8, y = 2.2, z = 18.6 },
 	StormCutter = { x = 0, y = 3.51, z = 29.3 }, Lifter = { x = 0, y = 9.65, z = 33.8 }, Cog = { x = 0, y = 25.3, z = 42.2 }, Longship = { x = 2.7, y = 2.16, z = 36 },
 }
 
@@ -83,8 +82,12 @@ end
 
 -- The strip along the hull where stages hang.
 local function overside(hullId: string, x: number, y: number, z: number): boolean
-	local h = ShipConfig.hull(hullId)
-	return ShipDeck.stage(hullId) ~= nil and math.abs(x) <= h.beam / 2 + 4.5 and math.abs(z) <= h.length * 0.42 and y >= h.deck - 3 and y <= h.deck + HIGH
+	local h, plank = ShipConfig.hull(hullId), ShipDeck.stage(hullId)
+	-- a high hull's plank hangs far below her deck: whoever stands on it rides too
+	if plank and math.abs(x - plank.x) <= 3 and math.abs(z - plank.z) <= plank.length / 2 + 1 and y >= plank.y and y <= h.deck then
+		return true
+	end
+	return plank ~= nil and math.abs(x) <= h.beam / 2 + 4.5 and math.abs(z) <= h.length * 0.42 and y >= h.deck - 3 and y <= h.deck + HIGH
 end
 
 -- A place in ship space: does somebody there move with the ship?

@@ -1,6 +1,6 @@
 """Half breadths of every hull at her waterline and above it, for the water she throws (ShipConfig.Lines). python3 waterline.py <folder of game models>"""
 import sys, os, json, struct, re, numpy as np
-FILES = dict(Skiff='skiff', Coaster='coaster', BellTender='bellboat', StormCutter='cutter', Lifter='lifter', Cog='cog', Longship='longship')
+FILES = dict(Skiff='skiff', Coaster='coaster', BellTender='bellboat', StormCutter='cutter', Lifter='lifter', Cog='cog', Longship='longship', WhiteOak='whiteoak', Ironside='ironside', Jaeger='jaeger')
 cfg = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'ShipConfig.lua')).read()
 def tris(p):
     b = open(p, 'rb').read(); n = struct.unpack('<I', b[12:16])[0]; g = json.loads(b[20:20 + n]); B = b[28 + n:]; out = []
@@ -18,7 +18,8 @@ def cut(T, y, x0):
         A, B = T[:, a], T[:, b]; k = (A[:, 1] - y) * (B[:, 1] - y) < 0; f = ((y - A[k, 1]) / (B[k, 1] - A[k, 1]))[:, None]; pts.append(A[k] + (B[k] - A[k]) * f)
     P = np.concatenate(pts); P = P[P[:, 0] > x0 - .5]; return P[:, 0] - x0, P[:, 2]
 for name, f in FILES.items():
-    h = cfg[cfg.index('\n\t%s = {' % name):][:1600]; num = lambda k: float(re.search(r'\b%s = (-?[\d.]+)' % k, h).group(1)); T = tris(f'{sys.argv[1]}/{f}.glb')
+    if not os.path.exists(f'{sys.argv[1]}/{f}.glb'): continue
+    h = cfg[cfg.index('\n\t%s = {' % name):][:2600]; num = lambda k: float(re.search(r'\b%s = (-?[\d.]+)' % k, h).group(1)); T = tris(f'{sys.argv[1]}/{f}.glb')
     x0 = 16.2 if name == 'Lifter' else 0; y0 = (num('sit') if ' sit = ' in h.split('\n\t}')[0] else .43) * num('draft'); rows = []; ends = None
     for y in (y0, y0 + max(num('deck') * .5, num('beam') * .12)):
         x, z = cut(T, y, x0)
