@@ -105,41 +105,31 @@ return {
 	},
 
 	-- The sea as a heavy strike (owner, Dec 30: the pressure of the ocean, the weapon a whip of water): StrikeSea draws it.
-	seaHeavy = {
+	seaHeavy = { -- the weight of the deep (owner, Dec 30: no whip, no pool, nothing spilled on land; the power of the sea itself)
 		Name = "Sea", Element = "SeaHeavy", OwnHit = true, NoSparks = true, NoDust = true, BigFrom = BigFrom,
-		Needs = { "SeaWhip", "SeaLance", "SeaPool", "SeaFront", "SeaBand" },
+		Needs = { "SeaWhip", "SeaDeep", "SeaSkin", "SeaBand" },
 		Cut = { Body = S.SeaPale, Rim = S.SeaFoam, Linger = { 0.05, 0.06 }, Width = 0.1, Emission = 0.1 },
-		Along = 1, Cap = { [0] = 1, 2, 3, 4 }, -- struck ones at once
-		Lasts = 2.6, Sinks = 0.5, Rejoin = 6, -- seconds after the last hit until the ground has swallowed it, how long that takes; studs they may walk before it starts anew
-		Limbs = { "UpperTorso", "LowerTorso", "RightLowerArm", "LeftLowerArm", "RightUpperArm", "LeftUpperArm", "RightUpperLeg", "LeftUpperLeg" },
-		Wake = { -- a thin sheet of spray between the blade and its way
-			Element = "SeaWake", Cap = { [0] = 1, 2, 4, 6 }, Pieces = { [0] = 5, 8, 12, 16 }, Piece = 1.1, Picture = 9, Life = 0.14, Swell = 0.1, Clear = { 0.7, 2.4, 0.12 }, Lean = 0.5, Corner = 0.8,
-			Layers = { { Picture = "SeaBand", Tint = Color3.fromRGB(214, 224, 230), Dull = 0.5, Emission = 0, Wide = 0.9, Out = 0.12, Alpha = 0.35, Ends = 1, Z = 0, Flow = 0.5 } },
+		Along = 1, Cap = { [0] = 1, 2, 3, 4 }, Lasts = 1.5, -- struck ones at once; seconds a combo waits for its next hit
+		Wake = { -- one heavy body of water behind the blade, with a hard lip
+			Element = "SeaWake", Cap = { [0] = 1, 2, 4, 6 }, Pieces = { [0] = 5, 8, 12, 16 }, Piece = 1.1, Picture = 11, Life = 0.17, Swell = -0.3, Clear = { 0.7, 2.4, 0.12 }, Lean = 0.5, Corner = 0.8,
+			Layers = { { Picture = "SeaBand", Tint = WHITE, Dull = 0.5, Emission = 0, Wide = 2.3, Out = 0.35, Alpha = 0, Ends = 1, Z = 0, Flow = 0.6 } },
 		},
-		Whip = { -- a jet under pressure: the blade is its nozzle. It answers the blade at once, stands straight when it strikes, and is back in the steel as soon as the cut is over (owner, Dec 30: a spout of pressure, nothing that flows about)
-			Element = "SeaWhip", Cap = { [0] = 1, 2, 4, 6 }, Joints = { [0] = 6, 8, 10, 12 }, Reach = { 7, 8.5, 10, 13 }, Rest = 0.3, Late = 0.05, Snap = { Holds = 0.08, Ends = 0.09, Wide = 0.5, Long = 2.5 }, -- studs beyond the point after 0, 1, 2 hits, and between two cuts; seconds its end is behind the blade, always the same; the moment of the hit: seconds it stands straight, seconds until it gives again, that much thicker, studs longer
-			Grows = 0.045, After = 0.05, Stays = 0.75, Ebbs = 0.14, Near = { 6, 11.5 }, Smooth = 7, Wide = { 0.85, 1.25 }, Tail = 0.16, Core = { From = 1, Wide = 0.55, Tint = S.SeaFoam, Night = 0.3, Emission = 0 }, Tint = Color3.fromRGB(226, 234, 238), Night = 0.42, Emission = 0.05, Picture = 12, Runs = 130, -- seconds until it is out, stays long after the cut, stays on the blade for the next one, falls apart; studs from the eye where it is gone and whole; width at the hilt and at its end; studs of one picture; studs a second the water runs
-			Spray = { [0] = 0.08, 0.045, 0.028, 0.018 }, -- seconds between two drops torn off its end
+		Sleeve = { -- the water on the blade, rigid with it
+			Element = "SeaWhip", Cap = { [0] = 1, 2, 4, 6 }, Wide = { 0.7, 0.95, 1.2, 1.45 }, Over = 0.7, Alpha = 0, Grows = 14, Swell = 0.35, Settles = 0.25, Swells = 0.12, Stays = 0.8, Ebbs = 0.22, Picture = 9, Runs = 14, -- studs after 0 to 3 hits, beyond the point; how much it swells when water comes home, seconds; the wake that much wider per hit; seconds it stays, runs out
+			Tint = Color3.fromRGB(108, 136, 160), Night = 0.4, Emission = 0,
 		},
-		Lance = { -- the jet goes in as a needle and comes out as a cone
-			Long = { 9, 11.5, 14 }, Wide = 2.5, Shoots = 0.035, Holds = 0.07, Ends = 0.14, Side = 0.5, Second = 0.62, -- Side, Second: from quality 2 a second, shorter cone inside the first
-			 Tint = Color3.fromRGB(206, 218, 224), Night = 0.42, Emission = 0,
+		Deep = { -- the ball that shuts: Behind = how far behind them its middle starts (share of its radius); radius from where to where, seconds, by first, second, third hit and the last
+			Behind = 0.35, From = { 3.6, 4, 4.5, 6.6 }, To = { 2.1, 2.35, 2.6, 3.5 }, Shuts = { 0.05, 0.05, 0.055, 0.11 }, Holds = { 0.07, 0.08, 0.1, 0.3 }, Ends = 0.12, Gives = 0.07, Presses = 0.14,
+			Press = { 0.45, 0.6, 0.75, 1 }, Sinks = { 0.15, 0.25, 0.4, 0.9 }, Tint = WHITE, Night = 0.5,
+			Layers = { { Picture = "SeaDeep", Level = 1, Z = -1.6, Alpha = { 0.12, 0 }, Turns = 0.4 }, { Picture = "SeaSkin", Level = 0, Z = 1.8, Alpha = { 0.3, 0 }, Turns = -0.7 } }, -- the ball behind them, its skin in front
 		},
-		Pool = {
-			Tint = Color3.fromRGB(205, 216, 222), Foam = Color3.fromRGB(214, 224, 228), Night = 0.62, NightFoam = 0.35, Alpha = 0.12, Size = { 1.8, 2.5, 3.2 }, Runs = 9, -- studs after the first, second, third hit; how fast it gets there
-			Flood = 5.4, Rush = 12, Stands = 0.35, Ebb = 4, -- after the last hit; how fast; seconds it stands; how fast it goes back
-		},
-		Shock = { Tint = S.SeaFoam, Night = 0.35, Size = { 1.8, 2.3, 2.8, 5 }, Life = 0.16, Alpha = 0.1 }, -- a ring of pressed water where the jet goes in: studs, seconds
-		Furrow = { -- the last hit: the jet cuts the ground open behind them
-			Long = 15, Runs = 0.13, Holds = 0.12, Closes = 0.22, Wide = 2.4, Tint = S.SeaFoam, Night = 0.4, Walls = { [0] = 3, 4, 6, 8 }, High = { 4.5, 10.5 }, Lean = 0.75, Thick = 3.6, -- studs, seconds until it is open, stands, has closed; jets on either side, how high at its end and by them, how thick
-		},
-		Send = { Strength = 1, Length = 15, Half = 3, Seconds = 0.35 },
-		Drip = { 0.05, 0.14 }, Wet = 0.5, -- seconds between two drops at first and at last; how long they drip
+		Pressed = { N = { -30, 0, 0 }, W = { -16, 0, 0 }, RS = { 20, 0, -14 }, LS = { 20, 0, 14 }, RE = { 62, 0, 0 }, LE = { 62, 0, 0 } }, -- arms are pressed to the body, the head goes down
+		Home = { Count = { { [0] = 0, 1, 1, 2 }, { [0] = 0, 1, 2, 2 }, { [0] = 0, 1, 2, 3 }, { [0] = 1, 2, 4, 5 } }, Wide = { 0.6, 0.7, 0.8, 1.2 }, Seconds = 0.2, Apart = 0.02, Bow = 1.7 }, -- streams that go back into the blade
+		Air = { Most = { [0] = 0, 0, 3, 5 }, Beyond = 0.8, Rise = -1 },
+		Screen = { From = 1, Near = 35, Far = 70, Dark = { -0.13, 0.1, -0.2 }, DarkNight = { -0.03, 0.04, -0.15 }, Hard = { 0, 0, 0 }, HardNight = { 0, 0, 0 }, After = { 0, 0, 0 }, Tint = Color3.new(0.84, 0.95, 1) },
+		Send = { Strength = 1, Size = 6, Seconds = 0.5 },
 		Puffs = {
-			Drop = { Asset = "SeaStrikeDrop", Life = { 0.35, 0.65 }, Speed = { 7, 17 }, Spread = 40, Rise = -38, Size = { 0.16, 0.05 }, Alpha = { 0.05, 0.4 }, Emission = 0, Lit = 0.6, Velocity = true, Colors = { S.SeaFoam, S.SeaPale }, ZOffset = 0.4, Count = { [0] = 2, 4, 8, 12 } },
-			Hiss = { Asset = "SeaStrikeDrop", Life = { 0.12, 0.24 }, Speed = { 10, 24 }, Spread = 16, Rise = -20, Size = { 0.11, 0.03 }, Alpha = { 0.05, 0.5 }, Emission = 0, Lit = 0.6, Velocity = true, Colors = { S.SeaFoam }, ZOffset = 0.4, Count = { [0] = 1, 1, 1, 2 } },
-			Run = { Asset = "SeaStrikeDrop", Life = { 0.3, 0.45 }, Speed = { 0.5, 2 }, Spread = 30, Rise = -38, Size = { 0.12, 0.05 }, Alpha = { 0.05, 0.3 }, Emission = 0, Lit = 0.6, Velocity = true, Colors = { S.SeaPale, S.SeaFoam }, ZOffset = 0.2, Count = { [0] = 1, 1, 1, 1 } },
-			Mist = { Asset = "Dust", Lit = true, Life = { 0.5, 0.85 }, Speed = { 3, 9 }, Spread = 70, Drag = 3, Rise = -2, Size = { 1.6, 3.6 }, Alpha = { 0.7, 0.95 }, Emission = 0, Colors = { S.SeaFoam }, ZOffset = 0.2, Count = { [0] = 0, 1, 2, 3 } },
+			Bead = { Asset = "SeaStrikeDrop", Life = { 0.1, 0.2 }, Speed = { 10, 20 }, Spread = 180, Drag = 6, Rise = 0, Size = { 0.13, 0.03 }, Alpha = { 0.05, 0.5 }, Emission = 0, Lit = 0.6, Velocity = true, Colors = { S.SeaFoam }, ZOffset = 0.4, Count = { [0] = 1, 2, 4, 6 } }, -- the few drops that are pressed out
 		},
 	},
 
@@ -272,7 +262,7 @@ return {
 	-- Death (owner, Dec 30: no reaper, no hands, no door; the essence of death forced into a body until it comes apart, then one light and it drops). StrikeDeath draws it.
 	deathHeavy = {
 		Name = "Death", Element = "DeathHeavy", OwnHit = true, NoSparks = true, NoDust = true, BigFrom = BigFrom,
-		Needs = { "DeathBand", "DeathShard", "DeathRot", "DeathShred", "DeathFlash" },
+		Needs = { "DeathBand", "DeathBound", "DeathRot", "DeathShred", "DeathFlash" },
 		Cut = { Body = S.DeathDark, Rim = S.Death, Linger = { 0.05, 0.06 }, Width = 0.1, Emission = 0 },
 		Along = 1, Cap = { [0] = 1, 2, 2, 3 }, -- struck ones at once
 		Lasts = 1.5, -- seconds it goes on eating without another hit
@@ -281,18 +271,23 @@ return {
 			Element = "DeathWake", Cap = { [0] = 1, 2, 4, 6 }, Pieces = { [0] = 5, 8, 12, 16 }, Piece = 1.1, Picture = 8, Life = 0.2, Swell = -0.4, Clear = { 0.7, 2.4, 0.12 }, Lean = 0.5, Corner = 0.8,
 			Layers = { { Picture = "DeathBand", Tint = WHITE, Emission = 0, Night = 0.15, Wide = 1.9, Out = 0.1, Alpha = 0, Ends = 1, Z = 0, Flow = 0 } },
 		},
-		Splinter = { Count = { { [0] = 1, 3, 4, 5 }, { [0] = 1, 3, 5, 7 }, { [0] = 2, 4, 6, 9 }, { [0] = 3, 7, 13, 20 } }, Long = { { 1.8, 3 }, { 2.2, 3.6 }, { 2.6, 4.4 }, { 3.6, 6.4 } }, Wide = 0.2, Out = 2.2, Stands = 0.05, Drives = 0.09 }, -- studs; Wide = share of its length; studs before the body it stands, for how long, how fast it goes in
+		Bound = { -- straight lines through them: ruled on one side, in pieces on the other (owner, Dec 30: the primordials' bounds, entropy)
+			Count = { { [0] = 1, 1, 2, 2 }, { [0] = 1, 1, 2, 2 }, { [0] = 1, 2, 2, 3 }, { [0] = 2, 3, 5, 6 } }, Most = { [0] = 4, 7, 11, 13 }, -- new ones per hit; at once
+			Long = 18, Before = 7.5, Wide = 1.9, Picture = 29, Draws = 0.06, Up = 0.16, -- studs: whole, how much of it before them, picture; seconds to draw it; how much it climbs
+			Leans = { { 0.1, 0.15, 0 }, { -0.42, 0.3, 0.5 }, { 0.5, 0.45, -0.3 }, { -0.12, 0.85, 0.9 }, { 0.3, -0.2, -1 }, { -0.62, 0.2, 0.2 }, { 0.72, 0.5, 0.1 } }, -- up, behind them, studs higher
+			Runs = { 0.3, 2 }, Jumps = 0.1, Turns = 0.14, Snap = 0.1, Over = 0.12, -- how fast the disorder climbs (shares of its way a second, before and in the last blow), in jerks; seconds: they turn one way, are pulled through; the last ones come one after another
+		},
 		Rot = { Limbs = { 3, 6, 9, 11 }, Most = { [0] = 2, 5, 8, 11 }, Weight = { 0.3, 0.48, 0.66, 0.94 }, Over = 1.22, Picture = 4.2, Z = 0.7, Grows = 0.12, Every = { 0.1, 0.2 }, Leaves = 0.35 }, -- limbs by hit, how black the rest of them is; seconds between two jerks
 		Hide = { Fill = S.DeathDark, Edge = S.Death, Rim = 0.75, Flash = S.DeathPale },
 		Jerk = { N = 26, W = 12, RS = 24, LS = 24, RE = 30, LE = 30 }, -- degrees a joint is thrown about while it eats
 		End = { Waits = 0.36, Light = 0.2, Size = 15, Drops = 0.17, Sinks = 1.2, Quiet = 0.35, Still = 0.62, Rises = 0.3 }, -- seconds until everything is taken in; the one light and its studs; the body drops, how far; how long nothing moves; until they stand again
 		Limp = { N = { -52, 8, 0 }, W = { -26, 0, 4 }, RS = { 8, 0, 0 }, LS = { 4, 0, 0 }, RE = { 6, 0, 0 }, LE = { 6, 0, 0 } },
 		Light = { Color = S.Death, Brightness = 3, Range = 26, Fade = 0.2, Hard = 0.05, Rest = 0.8 },
-		Screen = { From = 1, Near = 35, Far = 70, Dark = { -0.09, 0.06, -0.7 }, DarkNight = { -0.03, 0.02, -0.6 }, Hard = { 0, 0, 0 }, HardNight = { 0, 0, 0 }, After = { 0, 0, 0 }, Tint = Color3.new(0.95, 0.94, 1) },
+		Screen = { From = 1, Near = 35, Far = 70, Dark = { -0.09, 0.08, -0.3 }, DarkNight = { -0.03, 0.03, -0.25 }, Hard = { 0, 0, 0 }, HardNight = { 0, 0, 0 }, After = { 0, 0, 0 }, Tint = Color3.new(0.95, 0.94, 1) },
 		Send = { Strength = 1, Size = 5, Seconds = 0.4 },
 		Puffs = {
-			Shred = { Asset = "DeathShred", Flipbook = 4, Life = { 0.35, 0.7 }, Speed = { 7, 16 }, Spread = 40, Drag = 5, Rise = 3, Size = { 1.05, 0.75 }, Alpha = { 0, 0 }, Hold = true, Emission = 0, Turn = 260, Colors = { WHITE }, ZOffset = 0.8, Count = { [0] = 1, 3, 6, 9 } },
-			Drawn = { Asset = "DeathShred", Flipbook = 4, Life = { 0.14, 0.2 }, Speed = { 2, 5 }, Spread = 180, Drag = 0, Rise = 0, Size = { 0.8, 0.5 }, Alpha = { 0, 0 }, Hold = true, Emission = 0, Turn = 260, Colors = { WHITE }, ZOffset = 0.8, Count = { [0] = 1, 1, 2, 2 } },
+			Shred = { Asset = "DeathShred", Flipbook = 4, Life = { 0.35, 0.7 }, Speed = { 9, 20 }, Spread = 9, Drag = 1.5, Rise = 0, Size = { 0.85, 0.5 }, Alpha = { 0, 0 }, Hold = true, Emission = 0, Turn = 260, Colors = { WHITE }, ZOffset = 0.8, Count = { [0] = 1, 3, 6, 9 } },
+			Drawn = { Asset = "DeathShred", Flipbook = 4, Life = { 0.2, 0.3 }, Speed = { 18, 30 }, Spread = 6, Drag = 0, Rise = 0, Size = { 0.8, 0.5 }, Alpha = { 0, 0 }, Hold = true, Emission = 0, Turn = 260, Colors = { WHITE }, ZOffset = 0.8, Count = { [0] = 1, 1, 2, 2 } },
 		},
 	},
 
@@ -310,12 +305,13 @@ return {
 		Air = { Most = { [0] = 0, 0, 5, 9 }, Beyond = 0.8, Rise = -1 }, -- glass that bends what is behind it (StrikeHeavy.waver)
 		Tint = WHITE, Night = 0.45, -- there is no light in it: it goes dark with the night
 		Knees = { 0.25, 0.42, 0.6, 1.15 }, KneesFor = 0.45, -- studs they sink under the first, second, third hit, the last one; seconds
-		Load = { Count = { { [0] = 0, 2, 4, 6 }, { [0] = 0, 2, 5, 8 }, { [0] = 0, 3, 6, 9 } }, Size = { { 0.25, 0.5 }, { 0.35, 0.75 }, { 0.5, 1.05 } }, Out = { 0.3, 0.85 }, Pace = { 11, 26 }, Turns = 1.6, Rises = 0.2, Slams = 0.05, Lasts = 1.6, Swells = 0.28 }, -- stones the blade draws to itself per hit; studs from it, how hard they follow it; its cut is that much wider per hit
+		Load = { Count = { { [0] = 0, 3, 6, 8 }, { [0] = 0, 3, 7, 10 }, { [0] = 0, 4, 8, 11 } }, Size = { { 0.5, 0.75 }, { 0.65, 1 }, { 0.85, 1.3 } }, Out = { 0.22, 0.42, 0.68 }, Along = { 0.62, 1.04 }, Rises = 0.34, Late = 0.012, Lifts = 1.6, Slams = 0.05, Breaks = 0.6, Lasts = 1.6, Swells = 0.28 }, -- stones the blade draws to itself per hit, their size, how far from the steel they lock and between which shares of it; seconds they take, how high they hang first; until the mass strikes the ground, until its pieces are gone; how long the weapon keeps them
+		Answers = { 0, 0.62, 0.85 }, -- how big the ground that rises is at the second and the third hit
 		Shove = { Count = { [0] = 1, 2, 3, 4 }, Far = { 4.5, 6, 7.5 }, Wide = { 3, 3.9, 4.8 }, Lasts = 0.26 }, -- a light hit: pressed air goes through them and on
 		Slam = { Falls = 0.05, Down = { [0] = 1, 2, 3, 4 }, Ahead = { [0] = 1, 1, 3, 3 }, Wide = 6.4, Far = 12, Lasts = 0.4, Dark = 0.45 }, -- the last hit: down with the blade, then away over the ground
 		Crater = { Size = { 2.4, 3.6, 4.8, 9.5 }, Alpha = 0.04, Pace = 26, Stays = 1.3, Heals = 0.6 },
 		Ring = { Size = { 3.6, 4.6, 5.6, 11 }, Seconds = { 0.24, 0.42 }, Alpha = 0.15 },
-		Blocks = { Rows = { { Out = 2.7, Big = 0.8, Count = { [0] = 0, 3, 5, 6 } }, { Out = 5, Big = 1.2, Count = { [0] = 0, 3, 5, 7 } }, { Out = 7.4, Big = 1.15, Count = { [0] = 0, 0, 4, 6 } } }, Fan = 2.5, Apart = 0.05, Most = { [0] = 0, 14, 32, 50 }, Size = { 1.2, 2.2 }, Lean = { 38, 62 }, Rises = 0.07, Color = S.ForceEarth, Dark = S.ForceDeep, Material = Enum.Material.SmoothPlastic, Rest = 0.8, Sinks = 0.45 },
+		Blocks = { Rows = { { Out = 2.7, Big = 0.8, Count = { [0] = 0, 3, 5, 6 } }, { Out = 5, Big = 1.2, Count = { [0] = 0, 3, 5, 7 } }, { Out = 7.4, Big = 1.15, Count = { [0] = 0, 0, 4, 6 } } }, Fan = 2.5, Apart = 0.05, Most = { [0] = 0, 18, 46, 72 }, Size = { 1.2, 2.2 }, Lean = { 38, 62 }, Rises = 0.07, Color = S.ForceEarth, Stone = S.ForceEarth:Lerp(Color3.fromRGB(128, 124, 118), 0.55), Dark = S.ForceDeep, Material = Enum.Material.SmoothPlastic, Rest = 0.8, Sinks = 0.45 },
 		Screen = { From = 1, Near = 35, Far = 70, Dark = { -0.08, 0.1, -0.3 }, DarkNight = { -0.02, 0.05, -0.2 }, Hard = { 0, 0, 0 }, HardNight = { 0, 0, 0 }, After = { 0, 0, 0 }, Tint = Color3.new(0.95, 0.97, 1) },
 		Send = { Strength = 1, Size = 7.5, Seconds = 1.2 },
 		Puffs = {
@@ -359,7 +355,7 @@ return {
 		Strand = { Parts = { [0] = 1, 1, 2, 3 }, Segments = { [0] = 5, 7, 8, 8 }, Rich = { 1.8, 1.8, 0.78 }, Rose = 0.5, Least = 0.15, Most = 4, Grows = 0.24, Dies = 0.45, Rise = 1.6, Swing = { 0.5, 1.3 }, Sheds = { [0] = 0.3, 0.16, 0.1, 0.07 } }, -- Rich: how much stronger the colour is in the air than on the body, and how bright at least
 		Drain = { Count = { { [0] = 1, 2, 3, 3 }, { [0] = 1, 2, 3, 4 }, { [0] = 2, 3, 4, 5 }, { [0] = 3, 5, 7, 9 } }, Long = { { 3.4, 4.6 }, { 4, 5.4 }, { 4.6, 6.4 }, { 6.5, 9.5 } }, Wide = { 1.3, 1.6, 1.9, 2.7 }, Holds = { 0.12, 0.12, 0.14, 0.34 } },
 		Ground = { Size = { 2.6, 3.8, 5, 8.5 }, Alpha = 0.04, Pace = 6, Stays = 1.5, Sinks = 0.8 },
-		Grey = { Weight = { 0.2, 0.34, 0.46, 0.64 }, Color = Color3.fromRGB(104, 100, 97), Late = 0.26, Leaves = 0.9 }, -- how much of their colour is gone after each hit; dim, never pale
+		Grey = { Weight = { 0.26, 0.44, 0.6, 0.82 }, Color = Color3.fromRGB(104, 100, 97), Late = 0.26, Leaves = 0.9 }, -- how much of their colour is gone after each hit; dim, never pale
 		Sad = { N = { -40, 0, 0 }, W = { -14, 0, 0 }, RS = { 6, 0, 0 }, LS = { 6, 0, 0 }, RE = { 10, 0, 0 }, LE = { 10, 0, 0 } }, SadBy = { 0.3, 0.45, 0.6, 1 }, SadFor = 0.9, -- the head hangs; how far, by hit; seconds
 		Fall = { Every = { [0] = 0.3, 0.16, 0.09, 0.06 }, For = 1.3 }, -- flakes that come down after it
 		Screen = { From = 1, Near = 35, Far = 70, Dark = { -0.06, 0.02, -0.85 }, DarkNight = { -0.02, -0.02, -0.7 }, Hard = { 0, 0, 0 }, HardNight = { 0, 0, 0 }, After = { 0, 0, 0 }, Tint = Color3.new(1, 1, 1) },

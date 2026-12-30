@@ -1,7 +1,7 @@
 """Pictures of the heavy death strike (StrikeDeath.lua): the essence of death. Black, with an edge like black light; nothing of a body, nothing red.
-out/heavy: death_band (upright, tiles, the blade's path on the right: a cut out of the world), death_shard (upright, its point at the foot: what is driven into them),
+out/heavy: death_band (upright, tiles, the blade's path on the right: a cut out of the world), death_bound (upright: a ruled line that loses its order towards the foot),
 death_rot (upright, tiles: how it breaks up whatever it lies on), death_shred (4x4: a piece that comes away and is less and less), death_flash (one light, from the front).
-python3 death_textures.py [band shard rot shred flash]"""
+python3 death_textures.py [band bound rot shred flash]"""
 import sys
 import numpy as np
 from scipy import ndimage as nd
@@ -40,12 +40,22 @@ def band():
     d = depth(a); save('death_band.png', black(d, 5), smooth(0, 1.6, d) * 0.98)
 
 
-def shard():
-    h, w = 1024, 256; y, x = np.mgrid[0:h, 0:w].astype(float); t = y / (h - 1); r = np.random.default_rng(9); X = np.abs(x - w / 2 - 14 * np.sin(t * 5) * (1 - t))
-    def side(seed):
-        q = np.random.default_rng(seed); k = np.sort(q.uniform(0.02, 0.98, 13)); v = q.uniform(0.45, 1, 13); return np.interp(t, np.concatenate([np.repeat(k, 2) + np.tile((-.004, .004), 13)]), np.repeat(v, 2) * np.tile((1, .7), 13))
-    half = np.where(x < w / 2, side(3), side(8)) * np.interp(t, (0, .05, .22, .7, 1), (0, 12, 62, 34, 0)); a = X < half; a[:4] = a[-3:] = False
-    d = nd.distance_transform_edt(a); save('death_shard.png', black(d, 7, 0.8), smooth(0, 1.6, d))
+def bound():
+    """A bound of the oldest law: ruled dead straight at the top, out of order from the middle on, nothing at the foot. 29 studs by 3 (StrikeComboData.deathHeavy.Bound)."""
+    h, w = 1024, 256; y, x = np.mgrid[0:h, 0:w].astype(float); L, W = 29.0, 3.0; Y = y / h * L; X = (x + 0.5) / w * W - W / 2; r = np.random.default_rng(17); best = np.full((h, w), -9.0)
+    def bar(cx, cy, lx, ly, a): # studs; how far inside
+        n = np.abs(Y - cy) < ly + 1
+        u = (X[n] - cx) * np.cos(a) + (Y[n] - cy) * np.sin(a); v = -(X[n] - cx) * np.sin(a) + (Y[n] - cy) * np.cos(a); best[n] = np.maximum(best[n], np.minimum(lx - np.abs(u), ly - np.abs(v)))
+    step = 0.5; k = int(L / step)
+    for q, thick, many in ((0, 0.075, 5), (-0.27, 0.022, 2), (0.31, 0.022, 2)): # one line and two hairs ruled beside it
+        bar(q, 0, thick, 11.2 if q == 0 else 9.6 + 3 * q, 0)
+        for i in range(int((22 if q == 0 else 19) * 0.5), k):
+            cy = i * step; t = np.clip((cy / L - 0.36) / 0.6, 0, 1); go = t ** 1.35
+            for _ in range(many):
+                if r.uniform() < 0.25 + 0.75 * t: continue
+                m = r.uniform(0.4, 1); bar(q + r.normal(0, 0.46) * go, cy + r.uniform(-0.5, 0.5) * step, (thick + 0.03) * (1 + 1.6 * go * r.uniform()) * (1 - 0.4 * t), step * 0.62 * m * (1 - 0.4 * t), r.normal(0, 0.95) * go)
+    best[(X < -W / 2 + 0.05) | (X > W / 2 - 0.05)] = -9; best[-6:] = -9
+    save('death_bound.png', black(best * 85, 3.4, 0.9), smooth(-0.012, 0.012, best))
 
 
 def rot():
@@ -75,5 +85,5 @@ def flash():
 
 
 if __name__ == '__main__':
-    for w in sys.argv[1:] or ['band', 'shard', 'rot', 'shred', 'flash']:
+    for w in sys.argv[1:] or ['band', 'bound', 'rot', 'shred', 'flash']:
         globals()[w]()

@@ -1,22 +1,25 @@
 --!strict
--- Purpose: the sea strike as a heavy one (client): the pressure of the ocean. The blade turns into a whip of water that lags behind it; every hit is driven through them and out of their back; the last one goes on behind them and tears the ground open, a wall of water on either side.
+-- Purpose: the sea strike as a heavy one (client): the weight of the deep. Dark water lies tight round the blade and goes with it as one mass; where it strikes, the deep shuts round them for a moment and crushes inwards; every drop goes back into the blade. Nothing is spilled on land.
 -- Dependencies: StrikeHeavy (the pieces all heavy strikes share); StrikeSchools lends its beams, bursts and loop (through StrikeCombos.install); numbers in StrikeComboData.seaHeavy; WorldTouch (optional).
--- Public: element (start, feed, stop, hit), install(kit, helpers), stats(), stop(). Looks only: when a hit lands and what it does is the server's.
+-- Public: element (start, feed, stop, hit), install(kit, helpers), stats(), stop(). Looks only: nobody is held by the water, the body is pressed on this client only; when a hit lands and what it does is the server's.
 
 local UP = Vector3.yAxis
 local FLAT = Vector3.new(1, 0, 1)
 
 type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean }
-type Mark = { target: Model, hits: number, last: number, foot: Vector3, normal: Vector3, want: number, pace: number, clear: number, over: boolean, spent: boolean, touch: any }
+type Mark = { target: Model, root: BasePart, away: Vector3, hits: number, last: number, busy: number, over: boolean }
+type Sleeve = { body: Model, hits: number, swing: any, ended: number?, swell: number }
 
 local StrikeHeavy = require((script.Parent :: Instance):WaitForChild("StrikeHeavy")) :: any
-local lerp, between, unit, around = StrikeHeavy.lerp, StrikeHeavy.between, StrikeHeavy.unit, StrikeHeavy.around
-local onGround, after, cutOf, limbOf = StrikeHeavy.onGround, StrikeHeavy.after, StrikeHeavy.cutOf, StrikeHeavy.limbOf
+local lerp, unit, aside = StrikeHeavy.lerp, StrikeHeavy.unit, StrikeHeavy.aside
+local after, waver = StrikeHeavy.after, StrikeHeavy.waver
+local shades, grade, share = StrikeHeavy.shades, StrikeHeavy.grade, StrikeHeavy.share
 
 local StrikeSea = {}
 local kit: any
 local help: any -- StrikeCombos' own helpers: groundUnder, onSlope, touch, isBig
 local marks: { [Model]: Mark } = setmetatable({}, { __mode = "k" }) :: any
+local sleeves: { [Model]: Sleeve } = setmetatable({}, { __mode = "k" }) :: any
 
 -- Water is paint, not light: it goes dark with the night.
 local function dull(c: Color3, night: number): Color3
@@ -29,281 +32,185 @@ local function smooth(t: number): number
 end
 
 ---------------------------------------------------------------------------
--- The water on the ground: one sheet and its foam edge, for the whole combo
+-- The water on the blade: held tight, rigid with the steel, heavier with every hit
 ---------------------------------------------------------------------------
-local function lie(row: any, m: Mark)
-	local G = row.Pool
-	local size, last = 0.4, os.clock()
-	local function grow(_: number): number?
-		local now = os.clock()
-		size += (m.want - size) * math.min(1, (now - last) * m.pace)
-		last = now
-		if m.over and (size < 0.35 or m.clear >= 1) then return nil end
-		return size
-	end
-	onGround("SeaPool", dull(G.Tint, G.Night), 0, 1, 0, m.foot, m.normal, grow, function(_: number): number return lerp(G.Alpha, 1, m.clear) end)
-	onGround("SeaFront", dull(G.Foam, G.NightFoam), 0, 1, 0.05, m.foot, m.normal, function(_: number): number?
-		if m.over and (size < 0.35 or m.clear >= 1) then return nil end
-		return size * 1.015
-	end, function(_: number): number return lerp(0.05, 1, m.clear) end)
+local function bladeOf(body: Model): (Attachment?, Attachment?)
+	local base, tip = body:FindFirstChild("TrailBase", true), body:FindFirstChild("TrailTip", true)
+	if base and tip and base:IsA("Attachment") and tip:IsA("Attachment") then return base, tip end
+	return nil, nil
 end
 
----------------------------------------------------------------------------
--- Thrown water
----------------------------------------------------------------------------
--- The jet itself where it leaves them: in as a needle, out as a cone of threads. Long and thin at first, then its tail runs out after its head.
-local function lance(row: any, from: Vector3, way: Vector3, long: number, wide: number, late: number)
-	local L = row.Lance
-	after(late, function()
-		local link = kit.takeLink(kit.image("SeaLance"), dull(L.Tint, L.Night), L.Emission, 0.4, 1)
-		local t0 = os.clock()
-		kit.host.run({
-			step = function(now: number): boolean
-				local t = now - t0
-				local out = math.clamp((t - L.Shoots - L.Holds) / L.Ends, 0, 1)
-				if out >= 1 then return false end
-				local head = math.min(1, t / L.Shoots + 0.25) + 0.25 * out
-				local tail = out ^ 1.4
-				local drop = -UP * (2.4 * out * out)
-				link.a0.WorldCFrame = CFrame.fromMatrix(from + way * long * tail + drop * tail, way, StrikeHeavy.aside(way))
-				link.a1.WorldCFrame = CFrame.fromMatrix(from + way * long * head + drop, way, StrikeHeavy.aside(way))
-				link.beam.FaceCamera = true
-				local w = wide * (0.55 + 0.45 * math.min(1, t / 0.09) + 0.35 * out)
-				link.beam.Width0, link.beam.Width1 = w, w
-				link.beam.Transparency = NumberSequence.new(out ^ 3)
-				link.beam.Enabled = true
-				return true
-			end,
-			done = function() kit.giveAll({ link }) end,
-		})
-	end)
-end
-
--- The jet that went in at the front comes out at the back, the same way it went in: one cone, longer and thicker with every hit.
-local function outBehind(row: any, info: HitInfo, root: BasePart, away: Vector3, along: Vector3, n: number)
-	local L = row.Lance
-	local from, way = root.Position + away * 0.3 + UP * 0.3, unit(away + along * 0.12 + UP * 0.04, away)
-	lance(row, from, way, L.Long[n], L.Wide * (0.7 + 0.15 * n), 0)
-	if kit.host.level() >= 2 then lance(row, from, way, L.Long[n] * L.Second, L.Wide * L.Side * (0.7 + 0.15 * n), 0.03) end
-	kit.burst(row, { "Drop" }, info.position + away * 1.2, way, Vector3.zero, 0.5 + 0.35 * n, 1)
-end
-
--- It runs off whoever stood in it.
-local function drip(row: any, body: Model, seconds: number)
-	local t0, next_ = os.clock(), 0
-	kit.host.run({
-		step = function(now: number): boolean
-			local t = now - t0
-			if t > seconds or not body:IsDescendantOf(workspace) then return false end
-			if t >= next_ then
-				next_ = t + lerp(row.Drip[1], row.Drip[2], t / seconds)
-				local limb = limbOf(row, body)
-				if limb then kit.burst(row, { "Run" }, limb.Position + around(math.random() * 6.3) * 0.6, -UP, Vector3.zero, 1, 1) end
-			end
-			return true
-		end,
-		done = function() end,
-	})
-end
-
----------------------------------------------------------------------------
--- The jet: out of the hilt, over the blade and on. Every point of it goes where the blade pointed a moment earlier, the further out the later, never by more than row.Whip.Late.
----------------------------------------------------------------------------
-type Whip = { body: Model, hits: number, swing: any, ending: number?, struck: number }
-local whips: { [Model]: Whip } = setmetatable({}, { __mode = "k" }) :: any
-
-local function lash(s: any)
+local function hold(s: any)
 	local row = s.row
-	local W = row.Whip
+	local V = row.Sleeve
 	local body: Model = s.body
-	local before = whips[body]
+	local before = sleeves[body]
 	if before then
-		-- the water of the last cut is still on the blade: it goes on
-		before.swing, before.ending = s, nil
+		before.swing, before.ended = s, nil
 		return
 	end
-	local base, tip = body:FindFirstChild("TrailBase", true), body:FindFirstChild("TrailTip", true)
-	if not base or not tip or not base:IsA("Attachment") or not tip:IsA("Attachment") or not kit.claim(W) then return end
-	local own: Whip = { body = body, hits = 0, swing = s, ending = nil, struck = -1 }
-	whips[body] = own
-	local joints = W.Joints[kit.host.level()]
-	local links, cores = {}, {}
-	local C = W.Core
-	for i = 1, joints do
-		links[i] = kit.takeLink(kit.image("SeaWhip"), dull(W.Tint, W.Night), W.Emission, 0.35, 5)
-		-- the water in the middle of it is pressed white
-		if kit.host.level() >= C.From then cores[i] = kit.takeLink(kit.image("SeaLance"), dull(C.Tint, C.Night), C.Emission, 0.5, 5) end
-	end
-	local times: { number }, hilts: { Vector3 }, points: { Vector3 } = {}, {}, {}
-	local t0, sprayed, sided, tail = os.clock(), 0, nil :: Vector3?, nil :: Vector3?
-	local reach, last = 0, os.clock()
-	local function was(at: number): (Vector3, Vector3)
-		local n = #times
-		while n > 1 and times[n - 1] > at do n -= 1 end
-		if n == 1 or at >= times[n] then return hilts[n], points[n] end
-		local f = math.clamp((at - times[n - 1]) / math.max(times[n] - times[n - 1], 1e-4), 0, 1)
-		return hilts[n - 1]:Lerp(hilts[n], f), points[n - 1]:Lerp(points[n], f)
-	end
+	local base, tip = bladeOf(body)
+	if not base or not tip or not kit.claim(V) then return end
+	local own: Sleeve = { body = body, hits = 0, swing = s, ended = nil, swell = 0 }
+	sleeves[body] = own
+	local link = kit.takeLink(kit.image("SeaWhip"), dull(V.Tint, V.Night), V.Emission, 0.35, 6)
+	local t0, thick, last = os.clock(), 0, os.clock()
 	kit.host.run({
 		step = function(now: number): boolean
 			if not tip:IsDescendantOf(workspace) then return false end
-			if own.swing.done and not own.ending then own.ending = now end
-			local over = if own.ending then now - own.ending - W.Stays else -1
-			if over >= W.Ebbs then return false end
-			table.insert(times, now)
-			table.insert(hilts, base.WorldPosition:Lerp(tip.WorldPosition, -0.6)) -- the trail's inner point sits half way up the blade
-			table.insert(points, tip.WorldPosition)
-			while #times > 3 and times[2] < now - W.Late - 0.05 do
-				table.remove(times, 1)
-				table.remove(hilts, 1)
-				table.remove(points, 1)
-			end
-			local steel = (tip.WorldPosition - base.WorldPosition).Magnitude * 1.6
-			local grown = smooth((now - t0) / W.Grows)
-			local lost = math.clamp(over / W.Ebbs, 0, 1)
-			-- it shoots out with a cut, hangs short between two of them
-			local cutting = not own.ending or now - own.ending < W.After
-			-- the moment it strikes: it stands straight, thicker and longer, then gives again
-			local hit = 1 - smooth((now - own.struck - W.Snap.Holds) / W.Snap.Ends)
-			if hit > 0.01 then cutting = true end
-			local want = if cutting then W.Reach[math.min(#W.Reach, own.hits + 1)] + W.Snap.Long * hit else W.Rest * (1 - lost)
-			reach += (want - reach) * (1 - math.exp(-(now - last) / (if cutting then W.Grows * 0.6 else W.Ebbs * 0.3)))
+			if own.swing.done and not own.ended then own.ended = now end
+			local lost = if own.ended then math.clamp((now - own.ended - V.Stays) / V.Ebbs, 0, 1) else 0
+			if lost >= 1 then return false end
+			local dt = math.min(now - last, 0.05)
 			last = now
-			local at = {}
-			local whole = steel + reach
-			for i = 0, joints do
-				local d = whole * i / joints
-				local out = math.max(0, d - steel) / math.max(reach, 0.01)
-				local a, b = was(now - W.Late * out ^ 1.5 * (1 - hit) * math.min(1, reach / W.Reach[1]))
-				at[i + 1] = a + unit(b - a, UP) * d
-			end
-			-- water does not bend at a corner: what leaves the steel is drawn into one curve
-			local stiff = math.max(2, math.ceil(joints * steel / whole))
-			for _ = 1, W.Smooth do
-				local before_ = at[stiff]
-				for i = stiff + 1, joints do
-					local own_ = at[i]
-					at[i] = own_ * 0.4 + (before_ + at[i + 1]) * 0.3
-					before_ = own_
-				end
-			end
-			local camera = workspace.CurrentCamera
-			local eye = if camera then camera.CFrame.Position else UP * 1000
-			local side: Vector3? = sided
-			local frames = {}
-			for i, p in at do
-				local run = unit((at[i + 1] or p) - (at[i - 1] or p), UP)
-				local over_ = unit(run:Cross(eye - p), StrikeHeavy.aside(run))
-				if side and over_:Dot(side) < 0 then over_ = -over_ end
-				if i == 1 then sided = over_ end
-				side = over_
-				frames[i] = CFrame.fromMatrix(p, run, over_)
-			end
-			local gone = 0
-			for i, link in links do
-				local long = (at[i + 1] - at[i]).Magnitude
-				local u0, u1 = (i - 1) / joints, i / joints
-				link.a0.WorldCFrame, link.a1.WorldCFrame = frames[i], frames[i + 1]
-				link.beam.FaceCamera = false
-				link.beam.CurveSize0, link.beam.CurveSize1 = long / 3, long / 3
-				-- it throbs: pressure is never quite even
-				-- narrow where it leaves the steel, wider the further it gets; between two cuts only a skin of it lies on the blade
-				local open = math.clamp(reach / W.Reach[1], 0, 1)
-				local function wide(u: number): number return lerp(W.Wide[1], W.Wide[2], u) * (0.55 + 0.45 * open) * (0.4 + 0.6 * grown) * (1 + 0.05 * math.sin(now * 70 - u * 14)) * (1 + W.Snap.Wide * hit) * (1 - 0.6 * lost) end
-				link.beam.Width0, link.beam.Width1 = wide(u0), wide(u1)
-				link.beam.TextureLength = math.max(long / W.Picture, 0.01)
-				link.beam:SetTextureOffset((gone / W.Picture - W.Runs * (now - t0) / W.Picture) % 1)
-				gone += long
-				-- at the hilt it comes out of the steel, at its end it is torn
-				local function clear(u: number, p: Vector3): number
-					return 1 - math.clamp(u / 0.06 + 0.25, 0, 1) * math.clamp((1 - u) / W.Tail, 0, 1) * (1 - lost ^ 2) * math.clamp(((p - eye).Magnitude - W.Near[1]) / (W.Near[2] - W.Near[1]), 0, 1)
-				end
-				link.beam.Transparency = NumberSequence.new(clear(u0, at[i]), clear(u1, at[i + 1]))
-				link.beam.Enabled = long > 0.02
-				local core = cores[i]
-				if core then
-					core.a0.WorldCFrame, core.a1.WorldCFrame = frames[i], frames[i + 1]
-					core.beam.FaceCamera = false
-					core.beam.CurveSize0, core.beam.CurveSize1 = long / 3, long / 3
-					core.beam.Width0, core.beam.Width1 = wide(u0) * C.Wide, wide(u1) * C.Wide
-					-- the picture is a jet from its root to its end: the whole whip is one
-					core.beam.TextureLength = 0.6 / joints
-					core.beam:SetTextureOffset(0.1 + 0.6 * u0)
-					core.beam.Transparency = link.beam.Transparency
-					core.beam.Enabled = long > 0.02
-				end
-			end
-			-- drops are torn off its end only, the way its end is thrown, and only while it moves
-			local loose = at[joints + 1]
-			if tail and cutting and grown > 0.5 and now - sprayed > W.Spray[kit.host.level()] and (loose - tail).Magnitude > 0.25 then
-				sprayed = now
-				kit.burst(row, { "Hiss" }, at[joints], unit(unit(loose - tail, UP) + unit(loose - at[joints], UP) * 0.6, UP), Vector3.zero, 1, 1.2)
-			end
-			tail = loose
-			return true
-		end,
-		done = function()
-			kit.giveAll(links)
-			for i = 1, joints do if cores[i] then kit.giveAll({ cores[i] }) end end
-			if whips[body] == own then whips[body] = nil end
-			kit.release(W)
-		end,
-	})
-end
-
----------------------------------------------------------------------------
--- The last hit: the jet is not stopped by them. It cuts on through the ground behind them, and the water stands up on both sides of the cut.
----------------------------------------------------------------------------
-local function furrow(row: any, m: Mark, from: Vector3, away: Vector3)
-	local F = row.Furrow
-	local q = kit.host.level()
-	local side = UP:Cross(away)
-	local count = F.Walls[q]
-	local function ground(d: number): Vector3
-		local at = m.foot + away * d
-		return help.onSlope(m.foot, m.normal, at.X, at.Z)
-	end
-	-- the cut itself, white water that runs along the ground
-	local link = kit.takeLink(kit.image("SeaLance"), dull(F.Tint, F.Night), 0, 0.12, 1)
-	local t0 = os.clock()
-	kit.host.run({
-		step = function(now: number): boolean
-			local t = now - t0
-			local out = math.clamp((t - F.Runs - F.Holds) / F.Closes, 0, 1)
-			if out >= 1 then return false end
-			local a, b = ground(lerp(0.6, F.Long, out ^ 1.5)) + m.normal * 0.12, ground(lerp(1, F.Long, math.min(1, t / F.Runs))) + m.normal * 0.12
-			local x = unit(b - a, away)
-			local y = m.normal:Cross(x)
-			link.a0.WorldCFrame, link.a1.WorldCFrame = CFrame.fromMatrix(a, x, y), CFrame.fromMatrix(b, x, y)
-			link.beam.FaceCamera = false
-			local wide = F.Wide * (1 - out ^ 2)
-			link.beam.Width0, link.beam.Width1 = wide, wide
-			link.beam.Transparency = NumberSequence.new(0)
+			own.swell = math.max(0, own.swell - dt / V.Settles)
+			thick += (V.Wide[math.min(#V.Wide, own.hits + 1)] - thick) * (1 - math.exp(-dt * V.Grows))
+			local head = tip.WorldPosition
+			local hilt = base.WorldPosition:Lerp(head, -0.6) -- the trail's inner point sits half way up the blade
+			local x = unit(head - hilt, UP)
+			local from, to = hilt + (head - hilt) * lost ^ 1.5, head + x * V.Over
+			link.a0.WorldCFrame, link.a1.WorldCFrame = CFrame.fromMatrix(from, x, aside(x)), CFrame.fromMatrix(to, x, aside(x))
+			link.beam.FaceCamera = true
+			local wide = thick * (1 + V.Swell * own.swell) * (1 - 0.7 * lost)
+			link.beam.Width0, link.beam.Width1 = wide * 0.8, wide
+			link.beam.TextureLength = (to - from).Magnitude / V.Picture
+			link.beam:SetTextureOffset((-V.Runs * (now - t0) / V.Picture) % 1)
+			link.beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.17, V.Alpha), NumberSequenceKeypoint.new(0.84, V.Alpha), NumberSequenceKeypoint.new(1, 1) })
 			link.beam.Enabled = true
 			return true
 		end,
-		done = function() kit.giveAll({ link }) end,
+		done = function()
+			kit.giveAll({ link })
+			if sleeves[body] == own then sleeves[body] = nil end
+			kit.release(V)
+		end,
 	})
-	for i = 1, count do
-		local d = lerp(1.6, F.Long, (i - 0.5) / count)
-		after(F.Runs * d / F.Long, function()
-			for _, s in { -1, 1 } do
-				local way = unit(side * (s * F.Lean) + away * 0.6 + UP, UP)
-				lance(row, ground(d) + side * (s * 0.2) - UP * 0.3, way, lerp(F.High[2], F.High[1], d / F.Long) * between({ 0.92, 1.08 }), F.Thick, 0)
-			end
-			if i % 2 == 1 then kit.burst(row, { "Drop", "Mist" }, ground(d) + UP * 0.6, unit(UP + away * 0.6, UP), Vector3.zero, 0.5, 1) end
-		end)
-	end
-	-- the jet between them and the ground
-	lance(row, from, unit(away - UP * 0.1, away), F.Long, row.Lance.Wide * 1.5, 0)
 end
 
--- Water that cannot give way: a ring of it stands square to the blow for a moment.
-local function shock(row: any, at: Vector3, away: Vector3, size: number)
-	local K = row.Shock
-	onGround("SeaFront", dull(K.Tint, K.Night), 0, 1, 0.5, at, -away, function(t: number): number?
-		return if t < K.Life then size * (0.2 + 0.8 * (1 - (1 - t / K.Life) ^ 3)) else nil
-	end, function(t: number): number return lerp(K.Alpha, 1, (t / K.Life) ^ 1.6) end)
+-- What has pressed them runs back into the blade, from the body to the steel and gone.
+local function home(row: any, root: BasePart, sleeve: Sleeve?, count: number, wide: number)
+	local H = row.Home
+	local body = if sleeve then sleeve.body else nil
+	if not body then return end
+	local base, tip = bladeOf(body)
+	if not base or not tip then return end
+	for i = 1, count do
+		local link = kit.takeLink(kit.image("SeaWhip"), dull(row.Sleeve.Tint, row.Sleeve.Night), row.Sleeve.Emission, 0.5, 10)
+		local t0 = os.clock() + H.Apart * (i - 1)
+		local a = 2 * math.pi * (i - 0.5) / count
+		kit.host.run({
+			step = function(now: number): boolean
+				local t = now - t0
+				if t < 0 then return true end
+				local u = t / H.Seconds
+				if u >= 1 or not tip:IsDescendantOf(workspace) then return false end
+				local goal = base.WorldPosition:Lerp(tip.WorldPosition, 0.25 + 0.6 * i / count)
+				local axis = unit(goal - root.Position, UP)
+				local n = aside(axis)
+				local bow = (n * math.cos(a) + axis:Cross(n) * math.sin(a)) * H.Bow
+				local start = root.Position + bow * 0.5
+				local function at(k: number): Vector3 return start:Lerp(goal, k) + bow * (4 * k * (1 - k) * 0.6) end
+				local head, tail = 1 - (1 - math.min(1, u / 0.55)) ^ 2, smooth((u - 0.3) / 0.7)
+				local p, q = at(tail), at(math.max(head, tail + 0.02))
+				local x0, x1 = unit(at(tail + 0.05) - at(tail - 0.05), axis), unit(at(head + 0.05) - at(head - 0.05), axis)
+				local long = (q - p).Magnitude
+				link.a0.WorldCFrame, link.a1.WorldCFrame = CFrame.fromMatrix(p, x0, aside(x0)), CFrame.fromMatrix(q, x1, aside(x1))
+				link.beam.CurveSize0, link.beam.CurveSize1 = long / 3, long / 3
+				link.beam.FaceCamera = true
+				link.beam.Width0, link.beam.Width1 = wide * (1 - 0.6 * u), wide * 0.6
+				link.beam.TextureLength = math.max(long / row.Sleeve.Picture, 0.01)
+				link.beam:SetTextureOffset((-t * 60 / row.Sleeve.Picture) % 1)
+				link.beam.Transparency = NumberSequence.new(0)
+				link.beam.Enabled = true
+				return true
+			end,
+			done = function()
+				kit.giveAll({ link })
+				if sleeve then sleeve.swell = 1 end
+			end,
+		})
+	end
+end
+
+---------------------------------------------------------------------------
+-- The deep: a ball of it shuts round them, inwards, and crushes
+---------------------------------------------------------------------------
+local function crush(row: any, m: Mark, n: number, sleeve: Sleeve?, much: number)
+	local D = row.Deep
+	local q = kit.host.level()
+	local from, to, shuts, holds = D.From[n], D.To[n], D.Shuts[n], D.Holds[n]
+	local links = {}
+	for i, spec in D.Layers do
+		if q >= spec.Level then links[i] = kit.takeLink(kit.image(spec.Picture), dull(D.Tint, D.Night), 0, spec.Z, 1) end
+	end
+	local b = if much > 0 then { dark = 0, hard = 0, ease = 0, look = row.Screen } else nil
+	if b then shades[m] = b end
+	local t0 = os.clock()
+	local shut = false
+	m.busy = t0
+	kit.host.run({
+		step = function(now: number): boolean
+			local t = now - t0
+			local out = (t - shuts - holds) / D.Ends
+			if out >= 1 or not m.root:IsDescendantOf(workspace) then return false end
+			-- it comes in from all sides at once, stops dead on them, gives a hand's breadth and presses on
+			local k = math.clamp(t / shuts, 0, 1)
+			local size = lerp(from, to, k ^ 3)
+			if k >= 1 then
+				local p = (t - shuts) / holds
+				size = to * (1 + D.Gives * math.sin(math.min(1, p * 2.5) * math.pi) * math.max(0, 1 - p) - D.Presses * math.clamp(p, 0, 1) ^ 2)
+			end
+			size *= 1 - smooth(out) ^ 1.3
+			local camera = workspace.CurrentCamera
+			if camera then
+				-- it rises behind them, clear of the one who strikes, and shuts on them; its skin gives a little, never round as glass
+				local middle = m.root.Position + m.away * (D.Behind * from * (1 - k ^ 2))
+				local bend = 0.035 * math.sin(now * 23) * (1 - 0.5 * k)
+				local up, right = camera.CFrame.UpVector, camera.CFrame.RightVector
+				for i, link in links do
+					local spec = D.Layers[i]
+					-- it is wound tighter as it shuts
+					local a = spec.Turns * (1 - (1 - k) ^ 2) + spec.Turns * 0.5 * math.max(0, t - shuts)
+					local v = up * math.cos(a) + right * math.sin(a)
+					local w = right * math.cos(a) - up * math.sin(a)
+					link.a0.WorldCFrame, link.a1.WorldCFrame = CFrame.fromMatrix(middle + v * size * (1 - bend), -v, w), CFrame.fromMatrix(middle - v * size * (1 - bend), -v, w)
+					link.beam.FaceCamera = true
+					link.beam.Width0, link.beam.Width1 = size * 2 * (1 + bend), size * 2 * (1 + bend)
+					link.beam.Transparency = NumberSequence.new(lerp(spec.Alpha[1], spec.Alpha[2], k))
+					link.beam.Enabled = true
+				end
+			end
+			if k >= 1 and not shut then
+				shut = true
+				kit.burst(row, { "Bead" }, m.root.Position, m.away, Vector3.zero, 0.5 + 0.3 * n, 1)
+				waver(row, function(): Vector3? return m.root.Position + m.away * 14 * (os.clock() - t0) end, to * 2.4, 0.3)
+			end
+			-- the body is pressed together: arms in, head down, knees give
+			local weight = D.Press[n] * k * (1 - smooth(out))
+			if m.busy == t0 then
+				for key, angles in row.Pressed do StrikeHeavy.pull(m.target, key, angles, weight) end
+				StrikeHeavy.buckle(m.target, D.Sinks[n] * k * (1 - smooth(out)))
+			end
+			if b then
+				b.dark = much * k * (1 - smooth(out))
+				grade()
+			end
+			return true
+		end,
+		done = function()
+			local all = {}
+			for _, link in links do table.insert(all, link) end
+			kit.giveAll(all)
+			if b then
+				shades[m] = nil
+				grade()
+			end
+			if m.busy == t0 then StrikeHeavy.letGo(m.target) end
+		end,
+	})
+	after(shuts + holds, function()
+		if m.root:IsDescendantOf(workspace) then home(row, m.root, sleeve, row.Home.Count[n][q], row.Home.Wide[n]) end
+	end)
 end
 
 ---------------------------------------------------------------------------
@@ -311,8 +218,10 @@ end
 ---------------------------------------------------------------------------
 StrikeSea.element = {
 	start = function(s: any)
+		local mine = sleeves[s.body]
+		s.wide = 1 + s.row.Sleeve.Swells * math.min(3, if mine then mine.hits else 0) -- the more hits, the more of the sea goes with the blade
 		StrikeHeavy.band(s)
-		lash(s)
+		hold(s)
 	end,
 	feed = function(s: any, at: Vector3, base: Vector3) StrikeHeavy.feed(s, at, base) end,
 	stop = function(_: any) end,
@@ -320,55 +229,37 @@ StrikeSea.element = {
 		local root = kit.rootOf(info.target)
 		if not root then return end
 		local now = os.clock()
-		local foot, normal = help.groundUnder(root.Position, if info.attacker then { info.target, info.attacker } else { info.target })
 		local from = if info.attacker then kit.rootOf(info.attacker) else nil
 		local away = unit((if from then root.Position - from.Position else info.blow) * FLAT, Vector3.xAxis)
 		local big = help.isBig(row, info)
 		local m = marks[info.target]
-		if m and (m.spent or m.over or ((m.foot - foot) * FLAT).Magnitude > row.Rejoin) then m = nil :: any end
-		if not m then
+		if not m or m.over then
 			if not kit.claim(row) then return end
-			local made: Mark = { target = info.target, hits = 0, last = now, foot = foot, normal = normal, want = 0.4, pace = row.Pool.Runs, clear = 0, over = false, spent = false, touch = nil }
+			local made: Mark = { target = info.target, root = root, away = away, hits = 0, last = now, busy = 0, over = false }
 			m = made
 			marks[info.target] = made
-			lie(row, made)
-			kit.host.run({
-				step = function(t: number): boolean
-					local left = made.last + row.Lasts - t
-					made.clear = 1 - math.clamp(left / row.Sinks, 0, 1)
-					if left < row.Sinks * 1.5 and not made.spent then made.want, made.pace = 0.2, row.Pool.Ebb end
-					return left > 0
-				end,
-				done = function()
-					made.over, made.clear = true, 1
+			after(row.Lasts, function()
+				local function free()
+					if os.clock() - made.last < row.Lasts then
+						after(row.Lasts - (os.clock() - made.last), free)
+						return
+					end
+					made.over = true
 					if marks[made.target] == made then marks[made.target] = nil end
 					kit.release(row)
-				end,
-			})
+				end
+				free()
+			end)
 		end
 		m.hits += 1
-		m.last = now
-		local n = math.min(m.hits, 3)
-		local whip = if info.attacker then whips[info.attacker] else nil
-		if whip then whip.hits, whip.struck = n, now end
-		local _, along = cutOf(info)
-		if big then
-			m.spent = true
-			outBehind(row, info, root, away, along, 3)
-			shock(row, info.position + away * 0.9, away, row.Shock.Size[4])
-			after(0.05, function() shock(row, info.position + away * 3, away, row.Shock.Size[4] * 0.6) end)
-			furrow(row, m, root.Position + away * 0.3, away)
-			m.want, m.pace = row.Pool.Flood, row.Pool.Rush
-			m.touch = help.touch("Water", m.foot, { Direction = away, Strength = row.Send.Strength, Length = row.Send.Length, Half = row.Send.Half, Seconds = row.Send.Seconds }) or m.touch
-			after(row.Pool.Stands, function() m.want, m.pace = 0, row.Pool.Ebb end)
-			drip(row, info.target, row.Wet)
-		else
-			m.want, m.pace = math.max(m.want, row.Pool.Size[n]), row.Pool.Runs
-			outBehind(row, info, root, away, along, n)
-			shock(row, info.position + away * 0.9, away, row.Shock.Size[n])
-			drip(row, info.target, 0.2 + 0.15 * n)
-			m.touch = help.touch("Water", foot, { Direction = away, Strength = 0.3 + 0.15 * n, Length = 3 + n, Half = 1.2, Seconds = 0.4 }) or m.touch
-		end
+		m.last, m.away = now, away
+		local n = if big then 4 else math.min(3, m.hits)
+		local sleeve = if info.attacker then sleeves[info.attacker] else nil
+		if sleeve then sleeve.hits = math.min(3, m.hits) end
+		crush(row, m, n, sleeve, if big then share(row, root.Position, info) else 0)
+		if big then m.hits = 0 end
+		local foot = help.groundUnder(root.Position, if info.attacker then { info.target, info.attacker } else { info.target })
+		after(row.Deep.Shuts[n], function() help.touch("Press", foot, { Size = row.Send.Size * n / 4, Strength = if big then row.Send.Strength else 0.25 + 0.1 * n, Seconds = row.Send.Seconds }) end)
 	end,
 }
 
@@ -384,7 +275,7 @@ end
 
 function StrikeSea.stop()
 	table.clear(marks)
-	table.clear(whips)
+	table.clear(sleeves)
 end
 
 return StrikeSea

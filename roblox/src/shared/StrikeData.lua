@@ -64,10 +64,9 @@ local StrikeData = {
 		FireDry = 0, -- [fire_dry.png] ground the heat has killed
 		FirePillar = 0, -- [fire_pillar.png] 4x4 flipbook: the fire gets out
 		-- The heavy sea strike, made by roblox/models/strikefx/sea_textures.py (out/heavy), all in their own colours. While one is 0 the sea keeps its combo look.
-		SeaWhip = 0, -- [sea_whip.png] water under pressure, tiles along it
-		SeaLance = 0, -- [sea_lance.png] what it drives through them, from a needle to a cone
-		SeaPool = 0, -- [sea_pool.png] water lying on the ground
-		SeaFront = 0, -- [sea_front.png] its foam edge
+		SeaWhip = 0, -- [sea_whip.png] water held tight, tiles along it
+		SeaDeep = 0, -- [sea_deep.png] the deep that closes on them, behind them
+		SeaSkin = 0, -- [sea_skin.png] its skin in front of them, lines of pressure
 		SeaBand = 0, -- [sea_band.png] the water a blade drags, tiles along it
 		-- The heavy holy strike, made by roblox/models/strikefx/holy_textures.py (out/heavy). While one is 0 holy keeps its combo look.
 		HolyChain = 0, -- [holy_chain.png] four links of a golden chain, tiles along it
@@ -94,7 +93,7 @@ local StrikeData = {
 		NatureBloomStream = 0, -- [nature_bloom_stream.png] a wind full of them, tiles along it
 		-- The death strike, made by roblox/models/strikefx/death_textures.py (out/heavy). While one is 0 its strikes are plain white.
 		DeathBand = 0, -- [death_band.png] a cut out of the world, tiles along it
-		DeathShard = 0, -- [death_shard.png] a splinter, its point at the foot
+		DeathBound = 0, -- [death_bound.png] a ruled line that loses its order towards the foot
 		DeathRot = 0, -- [death_rot.png] black that breaks up what it lies on, tiles
 		DeathShred = 0, -- [death_shred.png] 4x4 flipbook: a piece that is less and less
 		DeathFlash = 0, -- [death_flash.png] the one light at the end

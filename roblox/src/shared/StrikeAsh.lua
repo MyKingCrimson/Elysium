@@ -14,6 +14,12 @@ local lerp, unit, around, between = StrikeHeavy.lerp, StrikeHeavy.unit, StrikeHe
 local onGround = StrikeHeavy.onGround
 local shades, grade, share = StrikeHeavy.shades, StrikeHeavy.grade, StrikeHeavy.share
 
+-- Only the one who is struck sees the world lose its colour, never the one who strikes (owner, Dec 30).
+local function ownBody(body: Model): boolean
+	local me = game:GetService("Players").LocalPlayer
+	return me ~= nil and me.Character == body
+end
+
 local StrikeAsh = {}
 local kit: any
 local help: any -- StrikeCombos' own helpers: groundUnder, onSlope, touch, isBig
@@ -212,7 +218,7 @@ StrikeAsh.element = {
 			if not kit.claim(row) then return end
 			local ignore: { Instance } = if info.attacker then { info.target, info.attacker } else { info.target }
 			local under, normal = help.groundUnder(root.Position, ignore)
-			local made: Mark = { target = info.target, foot = under, normal = normal or UP, hits = 0, last = now, size = 0.3, want = 0.3, grey = 0, sad = 0, share = share(row, root.Position, info), colours = coloursOf(row, info.target), over = false, drained = false }
+			local made: Mark = { target = info.target, foot = under, normal = normal or UP, hits = 0, last = now, size = 0.3, want = 0.3, grey = 0, sad = 0, share = if ownBody(info.target) then share(row, root.Position, info) else 0, colours = coloursOf(row, info.target), over = false, drained = false }
 			m = made
 			marks[info.target] = made
 			wither(row, made)

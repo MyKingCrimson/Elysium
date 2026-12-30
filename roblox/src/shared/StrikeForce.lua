@@ -8,8 +8,8 @@ local MAX_DT = 0.05
 
 type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean }
 type Block = { part: Part, home: CFrame, high: number, late: number }
-type Stone = { part: Part, at: Vector3, from: Vector3, along: number, out: number, turn: number, pace: number, spin: Vector3, born: number, speed: Vector3 }
-type Load = { body: Model, hits: number, last: number, stones: { Stone }, slam: { at: Vector3, when: number }? }
+type Stone = { part: Part, at: Vector3, from: Vector3, along: number, out: number, turn: number, rises: number, seat: CFrame, home: boolean, loud: boolean, spin: Vector3, born: number, speed: Vector3 }
+type Load = { body: Model, hits: number, last: number, stones: { Stone }, slam: { at: Vector3, away: Vector3, when: number, broken: boolean }? }
 type Mark = {
 	target: Model, foot: Vector3, normal: Vector3, away: Vector3, hits: number, last: number, size: number, want: number, fallen: number?, over: boolean,
 	bent: number, sag: number, blocks: { Block },
@@ -49,15 +49,16 @@ local function newBlock(): Instance
 	return part
 end
 
-local function takeBlock(row: any, size: Vector3): Part?
+local function takeBlock(row: any, size: Vector3, stone: boolean?): Part?
 	local B = row.Blocks
 	if out >= B.Most[kit.host.level()] then return nil end
-	if not pool then pool = kit.pool(newBlock, 50) end
+	if not pool then pool = kit.pool(newBlock, 72) end
 	out += 1
 	local part = pool:take() :: Part
-	part.Shape = if math.random() < 0.6 then Enum.PartType.CornerWedge else Enum.PartType.Wedge
+	-- slabs of ground are wedges with an edge; stones are blunt, so that together they read as one boulder
+	part.Shape = if stone then (if math.random() < 0.5 then Enum.PartType.Block else Enum.PartType.Wedge) elseif math.random() < 0.6 then Enum.PartType.CornerWedge else Enum.PartType.Wedge
 	part.Size, part.Material, part.Transparency = size, B.Material, 0
-	part.Color = dull(B.Color:Lerp(B.Dark, math.random() * 0.6), row.Night * 0.6)
+	part.Color = dull((if stone then B.Stone else B.Color):Lerp(B.Dark, math.random() * 0.6), row.Night * 0.6)
 	part.Parent = kit.host.folder()
 	return part
 end
@@ -81,26 +82,45 @@ local function load(row: any, body: Model): Load?
 			local x = unit(axis:Cross(if math.abs(axis.Y) < 0.9 then UP else Vector3.xAxis), Vector3.xAxis)
 			local y = axis:Cross(x)
 			local slam = made.slam
+			if slam and now >= slam.when + L.Slams and not slam.broken then
+				slam.broken = true
+				for _, s in made.stones do s.speed = unit(slam.away * between({ 0.2, 1.3 }) + around(s.turn) * 0.75, slam.away) * between({ 7, 20 }) + UP * between({ 4, 17 }) end
+			end
 			local tired = now - made.last - L.Lasts
 			local parts: { BasePart }, frames: { CFrame } = {}, {}
 			for i, s in made.stones do
-				local t = now - s.born
-				if slam then
-					-- down with the blade, all in the same instant
-					s.at = s.at:Lerp(slam.at + around(s.turn) * s.out * 0.8, math.clamp((now - slam.when) / L.Slams, 0, 1))
+				local t = math.max(0, now - s.born)
+				if slam and s.speed ~= Vector3.zero then
+					-- the mass breaks on the ground, every stone its own way
+					s.speed -= UP * (70 * dt)
+					s.at += s.speed * dt
+					parts[i], frames[i] = s.part, CFrame.new(s.at) * CFrame.Angles(s.spin.X * t, s.spin.Y * t, s.spin.Z * t)
+					continue
 				elseif tired > 0 then
 					s.speed -= UP * (60 * dt)
 					s.at += s.speed * dt
 				else
-					local a = s.turn + now * L.Turns
+					-- out of the ground slowly, then home into its place on the blade: there it sits, rigid with the steel, one mass
+					local a = s.turn
 					local goal = hilt:Lerp(head, s.along) + (x * math.cos(a) + y * math.sin(a)) * s.out
-					local rise = smooth(t / L.Rises)
-					s.at = if rise < 1 then s.from:Lerp(goal, rise) + UP * (0.8 * math.sin(math.pi * rise)) else s.at:Lerp(goal, 1 - math.exp(-s.pace * dt))
+					local rise = math.clamp(t / s.rises, 0, 1)
+					if rise < 1 then
+						s.at = s.from:Lerp(goal, rise ^ 3) + UP * (L.Lifts * smooth(math.min(1, rise * 1.6)) * (1 - rise ^ 3))
+					else
+						-- the last blow: the whole mass goes on down into the ground, faster than the blade
+						s.at = if slam then goal + (slam.at - head) * math.clamp((now - slam.when) / L.Slams, 0, 1) ^ 2 else goal
+						if not s.home then
+							s.home = true
+							if s.loud then kit.burst(row, { "Grit" }, goal, UP, Vector3.zero, 0.3, 1) end
+						end
+						parts[i], frames[i] = s.part, CFrame.fromMatrix(s.at, x, axis) * s.seat
+						continue
+					end
 				end
 				parts[i], frames[i] = s.part, CFrame.new(s.at) * CFrame.Angles(s.spin.X * t, s.spin.Y * t, s.spin.Z * t)
 			end
 			if #parts > 0 then workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged) end
-			return if slam then now - slam.when < L.Slams else tired < 0.4
+			return if slam then now - slam.when < L.Breaks else tired < 0.4
 		end,
 		done = function()
 			for _, s in made.stones do
@@ -116,28 +136,34 @@ end
 
 local function gather(row: any, mine: Load, m: Mark, count: number, n: number)
 	local L = row.Load
-	for _ = 1, count do
+	for i = 1, count do
 		local size = between(L.Size[n])
-		local part = takeBlock(row, Vector3.new(size, size * between({ 0.5, 0.8 }), size * between({ 0.7, 1.2 })))
+		local part = takeBlock(row, Vector3.new(size * between({ 0.55, 0.8 }), size * between({ 0.9, 1.3 }), size * between({ 0.8, 1.2 })), true)
 		if not part then return end
-		local at = m.foot + around(math.random() * 2 * math.pi) * lerp(0.6, 2.2, math.random())
-		local from = help.onSlope(m.foot, m.normal, at.X, at.Z)
+		local at = m.foot + around(math.random() * 2 * math.pi) * lerp(0.8, 2.6, math.random())
+		local from = help.onSlope(m.foot, m.normal, at.X, at.Z) - UP * size
 		part.CFrame = CFrame.new(from)
-		table.insert(mine.stones, { part = part, at = from, from = from, along = lerp(0.42, 1.02, math.random()), out = between(L.Out), turn = math.random() * 6.3, pace = between(L.Pace), spin = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 5, born = os.clock() + math.random() * 0.06, speed = Vector3.zero })
+		local k = #mine.stones
+		-- packed from the point down, layer on layer: the golden angle leaves no gap twice
+		table.insert(mine.stones, {
+			part = part, at = from, from = from, turn = k * 2.39996, along = lerp(L.Along[2], L.Along[1], ((k * 0.618) % 1)), out = L.Out[n] * between({ 0.8, 1.1 }),
+			rises = L.Rises * lerp(0.75, 1, i / count), seat = CFrame.Angles(between({ -0.5, 0.5 }), math.random() * 6.3, between({ -0.5, 0.5 })), home = false, loud = i % 3 == 1,
+			spin = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 9, born = os.clock() + L.Late * (i - 1), speed = Vector3.zero,
+		})
 	end
 end
 
 -- Slabs of turf and earth, thrown up row after row in front of the blow; the further away the later, none in the way of the eye.
-local function tilt(row: any, m: Mark)
+local function tilt(row: any, m: Mark, rows: number, big: number)
 	local B = row.Blocks
 	local side0 = UP:Cross(m.away)
-	for line = 1, #B.Rows do
+	for line = 1, rows do
 		local R = B.Rows[line]
 		local count = R.Count[kit.host.level()]
 		for i = 1, count do
 			local angle = ((i - 0.5) / count - 0.5) * B.Fan + (math.random() - 0.5) * 0.25
 			local way = m.away * math.cos(angle) + side0 * math.sin(angle)
-			local size = lerp(B.Size[1], B.Size[2], math.random()) * R.Big * (1 - 0.35 * math.abs(angle) / B.Fan)
+			local size = lerp(B.Size[1], B.Size[2], math.random()) * R.Big * big * (1 - 0.35 * math.abs(angle) / B.Fan)
 			local part = takeBlock(row, Vector3.new(size * between({ 0.8, 1.2 }), size * between({ 0.6, 0.95 }), size * between({ 0.8, 1.2 })))
 			if not part then return end
 			local at = m.foot + way * (R.Out * between({ 0.88, 1.12 }))
@@ -261,7 +287,7 @@ local function slam(row: any, m: Mark, mine: Load?, info: HitInfo, much: number)
 			end,
 		})
 	end
-	if mine then mine.slam = { at = m.foot + m.away * 0.6, when = t0 } end
+	if mine then mine.slam = { at = m.foot + m.away * 1.6 + UP * 0.5, away = m.away, when = t0, broken = false } end
 	-- down with the blade first
 	local down = unit(m.away * 0.55 - UP, -UP)
 	for i = 1, S.Down[q] do shove(row, info.position + UP * (3.4 - 0.5 * i) - m.away * 0.6, down, 4.6, 0.16, S.Wide * (0.75 + 0.12 * i), 0.05 + 0.1 * i, 0.02 * (i - 1)) end
@@ -269,7 +295,7 @@ local function slam(row: any, m: Mark, mine: Load?, info: HitInfo, much: number)
 		local now = os.clock()
 		m.fallen, m.last = now, now
 		m.want, m.sag = row.Crater.Size[4], row.Knees[4]
-		tilt(row, m)
+		tilt(row, m, #row.Blocks.Rows, 1)
 		ring(row, m, row.Ring.Size[4], row.Ring.Seconds[2])
 		-- then along the ground, away from the one who struck
 		for i = 1, S.Ahead[q] do
@@ -335,6 +361,7 @@ StrikeForce.element = {
 		for i = 1, math.min(P.Count[kit.host.level()], n + 1) do shove(row, info.position - away * 0.4, way, P.Far[n] * (1 - 0.16 * (i - 1)), P.Lasts, P.Wide[n] * (1 - 0.14 * (i - 1)), 0.04 + 0.16 * (i - 1), 0.035 * (i - 1)) end
 		ring(row, m, row.Ring.Size[n], row.Ring.Seconds[1])
 		kit.burst(row, { "Dust", "Grit" }, m.foot + away * 1.2 + UP * 0.4, unit(away + UP * 0.25, UP), Vector3.zero, 0.8 + 0.5 * n, 0.7 + 0.2 * n)
+		if n >= 2 and n == m.hits then tilt(row, m, 1, row.Answers[n]) end -- the ground answers, higher every time
 		if mine then gather(row, mine, m, row.Load.Count[n][kit.host.level()], n) end
 		waver(row, function(): Vector3? return root.Position + away * (1 + P.Far[n] * 2 * (os.clock() - now)) end, P.Wide[n] * 1.1, 0.35)
 	end,

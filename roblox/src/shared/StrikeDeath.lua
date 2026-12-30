@@ -1,5 +1,5 @@
 --!strict
--- Purpose: the death strike as a heavy one (client): the essence of death, forced into a body. Every hit drives black splinters into them from all sides; what they touch breaks up in black pieces that are torn off, a little more with every hit. The last one takes everything in, there is one light, and then nothing: the body drops.
+-- Purpose: the death strike as a heavy one (client): entropy, the force death claims souls through. Every hit rules straight bounds through them that go in whole and come out in pieces; the body turns black and runs out along them, one way only; the last hit turns every bound the same way, all of it is taken in one light, and the body drops.
 -- Dependencies: StrikeHeavy (the pieces all heavy strikes share); StrikeSchools lends its beams, bursts and loop (through StrikeCombos.install); numbers in StrikeComboData.deathHeavy; WorldTouch (optional).
 -- Public: element (start, feed, stop, hit), install(kit, helpers), stats(), stop(). Looks only: the black lies over the body, no part of it is changed, and the one who drops is posed on this client only and never while they strike or guard; who dies is the server's.
 
@@ -9,7 +9,8 @@ local WHITE = Color3.new(1, 1, 1)
 
 type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean }
 type Rot = { limb: BasePart, link: any, born: number, start: number }
-type Mark = { target: Model, root: BasePart, away: Vector3, hits: number, last: number, weight: number, rots: { Rot }, ends: number?, share: number, over: boolean }
+type Bound = { link: any, way: Vector3, through: Vector3, level: Vector3, born: number, run: number }
+type Mark = { target: Model, root: BasePart, away: Vector3, course: Vector3, behind: number, bounds: { Bound }, hits: number, last: number, weight: number, rots: { Rot }, ends: number?, share: number, over: boolean }
 
 local StrikeHeavy = require((script.Parent :: Instance):WaitForChild("StrikeHeavy")) :: any
 local lerp, unit, between, after = StrikeHeavy.lerp, StrikeHeavy.unit, StrikeHeavy.between, StrikeHeavy.after
@@ -21,50 +22,57 @@ local help: any -- StrikeCombos' own helpers: groundUnder, onSlope, touch, isBig
 local marks: { [Model]: Mark } = setmetatable({}, { __mode = "k" }) :: any
 local lights: { Highlight } = {}
 
+local function cutAlong(info: HitInfo): Vector3
+	local _, along = StrikeHeavy.cutOf(info)
+	return along
+end
+
 local function smooth(t: number): number
 	t = math.clamp(t, 0, 1)
 	return t * t * (3 - 2 * t)
 end
 
 ---------------------------------------------------------------------------
--- A splinter: it stands in the air for a moment, points at them, and is gone into them
+-- The bounds: the oldest law, ruled dead straight through them. Each goes in whole on one side and comes out in pieces on the other, all of them the same way; the disorder climbs up the line.
 ---------------------------------------------------------------------------
-local function splinter(row: any, m: Mark, at: Vector3, way: Vector3, long: number, late: number)
-	local P = row.Splinter
-	local link = kit.takeLink(kit.image("DeathShard"), WHITE, 0, 0.9, 1)
-	local t0 = os.clock() + late
-	local off = at - m.root.Position
-	kit.host.run({
-		step = function(now: number): boolean
-			local t = now - t0
-			if t < 0 then return true end
-			local u = math.clamp((t - P.Stands) / P.Drives, 0, 1) ^ 2
-			if u >= 1 then return false end
-			local grown = math.min(1, t / 0.03)
-			local goal = m.root.Position + off
-			-- the point goes in first, the rest is swallowed
-			local point = goal - way * (P.Out * (1 - u) ^ 1.2 - 0.3 * u)
-			local rear = goal - way * lerp(P.Out + long * grown, 0, u * u)
-			local x = unit(point - rear, way)
-			link.a0.WorldCFrame, link.a1.WorldCFrame = CFrame.fromMatrix(rear, x, StrikeHeavy.aside(x)), CFrame.fromMatrix(point, x, StrikeHeavy.aside(x))
-			link.beam.FaceCamera = true
-			link.beam.Width0, link.beam.Width1 = P.Wide * long, P.Wide * long
-			link.beam.Transparency = NumberSequence.new(0)
-			link.beam.Enabled = true
-			return true
-		end,
-		done = function() kit.giveAll({ link }) end,
-	})
+local function draw(row: any, m: Mark, at: Vector3, count: number, over: number)
+	local B = row.Bound
+	local side = m.course:Cross(UP)
+	for i = 1, count do
+		if #m.bounds >= B.Most[kit.host.level()] then return end
+		local k = #m.bounds
+		-- each new one leans another way: over, under, from behind, never through the one who strikes
+		local lean = B.Leans[k % #B.Leans + 1]
+		local way = unit(m.course + UP * (lean[1] + between({ -0.05, 0.05 })) + side * lean[2] * m.behind, m.course)
+		local through = at:Lerp(m.root.Position, if k == 0 then 0.35 else 0.75) + UP * lean[3] - m.root.Position
+		table.insert(m.bounds, { link = kit.takeLink(kit.image("DeathBound"), WHITE, 0, 1.1, 8), way = way, through = through, born = os.clock() + over * (i - 1) / math.max(1, count), run = 0, level = UP * (((k * 0.618) % 1) * 3.4 - 1.9) + m.course * between({ -2.5, 2.5 }) })
+	end
 end
 
--- From all sides but the striker's: they stay in sight.
-local function drive(row: any, m: Mark, at: Vector3, count: number, long: { number }, over: number)
-	local side = m.away:Cross(UP)
-	local turn = math.random() * 6
-	for i = 1, count do
-		local a = turn + i * 2.39996
-		local out = unit(side * math.cos(a) + UP * (math.sin(a) + 0.15) + m.away * between({ 0.1, 0.9 }), UP)
-		splinter(row, m, at:Lerp(m.root.Position + UP * between({ -1.2, 1.4 }), 0.6), -out, between(long), over * (i - 1) / count)
+local function rule(row: any, m: Mark, now: number, dt: number, going: number)
+	local B = row.Bound
+	local close = if m.ends then smooth(1 - (m.ends - B.Snap - now) / B.Turns) else 0 -- the last blow turns them all one way
+	for _, b in m.bounds do
+		local age = now - b.born
+		local link = b.link
+		link.beam.Enabled = age > 0 and going < 1 and not (m.ends and now >= m.ends)
+		if not link.beam.Enabled then continue end
+		b.run = math.min(1, b.run + dt * (if m.ends then B.Runs[2] else B.Runs[1]))
+		local way = unit(b.way:Lerp(m.course, close), m.course)
+		local middle = m.root.Position + b.through:Lerp(b.level, close)
+		local long = B.Long * math.min(1, age / B.Draws)
+		-- at the very end they are pulled through and out
+		local slip = if m.ends then math.clamp((now - m.ends + B.Snap) / B.Snap, 0, 1) ^ 2 else 0
+		local from = middle + way * (-B.Before + (B.Before + 1) * slip)
+		local to = middle + way * (long - B.Before)
+		local x = unit(to - from, way)
+		link.a0.WorldCFrame, link.a1.WorldCFrame = CFrame.fromMatrix(from, x, StrikeHeavy.aside(x)), CFrame.fromMatrix(to, x, StrikeHeavy.aside(x))
+		link.beam.FaceCamera = true
+		link.beam.Width0, link.beam.Width1 = B.Wide, B.Wide
+		local span = (to - from).Magnitude / B.Picture
+		link.beam.TextureLength = span
+		link.beam:SetTextureOffset(math.min((1 - B.Long / B.Picture) * b.run + (from - middle + way * B.Before).Magnitude / B.Picture, 0.999 - span))
+		link.beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.12, going), NumberSequenceKeypoint.new(1, going) })
 	end
 end
 
@@ -118,7 +126,8 @@ local function decay(row: any, m: Mark)
 					local r = m.rots[math.random(math.max(1, #m.rots))]
 					if r then
 						r.start = math.random()
-						kit.burst(row, { if m.ends then "Drawn" else "Shred" }, r.limb.Position, unit(m.away + UP * between({ -0.1, 0.8 }) + StrikeHeavy.aside(m.away) * 0.6, UP), Vector3.zero, 1, 1)
+						kit.burst(row, { if m.ends then "Drawn" else "Shred" }, r.limb.Position, m.course, Vector3.zero, 1, 1)
+						for _, b in m.bounds do b.run += row.Bound.Jumps * math.random() end
 					end
 					for key, most in row.Jerk do jerk[key] = { (math.random() - 0.5) * most, (math.random() - 0.5) * most, (math.random() - 0.5) * most } end
 				end
@@ -127,6 +136,7 @@ local function decay(row: any, m: Mark)
 				light.FillTransparency = 1 - shown
 				light.OutlineTransparency = 1 - H.Rim * math.min(1, shown * 1.6)
 			end
+			rule(row, m, now, dt, going)
 			for _, r in m.rots do
 				local age = now - r.born
 				r.link.beam.Enabled = e < 0 and age > 0 and r.limb:IsDescendantOf(workspace)
@@ -183,6 +193,7 @@ local function decay(row: any, m: Mark)
 		end,
 		done = function()
 			for _, r in m.rots do kit.giveAll({ r.link }) end
+			for _, b in m.bounds do kit.giveAll({ b.link }) end
 			if flash then kit.giveAll({ flash }) end
 			light.Adornee = nil
 			light.FillTransparency, light.OutlineTransparency = 1, 1
@@ -225,7 +236,10 @@ StrikeDeath.element = {
 		end
 		if not m then
 			if not kit.claim(row) then return end
-			local made: Mark = { target = info.target, root = root, away = away, hits = 0, last = now, weight = 0, rots = {}, ends = nil, share = share(row, root.Position, info), over = false }
+			-- everything runs out the way the first blade went, across the fight
+			local across = away:Cross(UP)
+			local course = unit((if cutAlong(info):Dot(across) < 0 then -across else across) + UP * row.Bound.Up, across)
+			local made: Mark = { target = info.target, root = root, away = away, course = course, behind = if course:Cross(UP):Dot(away) > 0 then 1 else -1, bounds = {}, hits = 0, last = now, weight = 0, rots = {}, ends = nil, share = share(row, root.Position, info), over = false }
 			m = made
 			marks[info.target] = made
 			decay(row, made)
@@ -234,19 +248,19 @@ StrikeDeath.element = {
 		m.last = now
 		m.away = away
 		local n = math.min(m.hits, 3)
-		local P = row.Splinter
+		local B = row.Bound
 		if big then
 			m.hits = #row.Rot.Limbs
 			m.weight = row.Rot.Weight[4]
 			m.ends = now + row.End.Waits
 			spread(row, m)
-			drive(row, m, info.position, P.Count[4][q], P.Long[4], row.End.Waits - P.Stands - P.Drives)
+			draw(row, m, info.position, B.Count[4][q], B.Over)
 			after(row.End.Waits, function() help.touch("Bless", root.Position, { Size = row.Send.Size, Strength = row.Send.Strength, Seconds = row.Send.Seconds }) end)
 		else
 			m.weight = row.Rot.Weight[n]
 			spread(row, m)
-			drive(row, m, info.position, P.Count[n][q], P.Long[n], 0.03)
-			kit.burst(row, { "Shred" }, info.position, unit(away + UP * 0.3, UP), Vector3.zero, 1 + n, 1)
+			draw(row, m, info.position, B.Count[n][q], 0.05)
+			kit.burst(row, { "Shred" }, info.position, m.course, Vector3.zero, 1 + n, 1)
 		end
 	end,
 }
