@@ -62,6 +62,8 @@ ShipConfig.Sim = {
 	Glance = 0.12, Bed = 0.75, -- seconds before and after between which she feels the water move, and the share of her half length she feels it over
 	Carry = 0.85, CarryPitch = 0.7, -- share of the sea's own heave and tipping that takes her along; the rest she comes late for
 	Late = 0.85, LateFrom = 50, LateFull = 150, -- share of the tipping a long hull does not follow, and the lengths (studs) where that begins and is whole
+	Level = 0.34, -- how much a long hull, lying on more than one wave, is held level against the slope under her
+	SlamStop = 5, Shudder = 1.6, Shakes = 17, -- 1/s a blow stops the fall of a long hull's bow; how hard and how quickly she shudders after it
 	Stations = 4, -- pairs of buoyancy points along the hull
 	SlopePull = 1.05, -- how hard a wave face drags the ship down it: labouring up a great wave, surfing down its back
 	AirDrag = 0.25, -- drag left while most of the hull is out of the water
@@ -254,7 +256,7 @@ ShipConfig.Hulls = {
 			{ id = "bow", min = v(-13, -10.9, -73), max = v(13, 20, -48) },
 			{ id = "waist", min = v(-22, -10.9, -48), max = v(22, 26, 39) },
 			{ id = "stern", min = v(-17, -10.9, 39), max = v(17, 38, 73) },
-		}, beachable = false, oars = 0, craftable = true, nose = v(3, 2, -108), sit = 0.28, falls = 2,
+		}, beachable = false, oars = 0, craftable = true, nose = v(3, 2, -108), prow = v(0, 7, -78), sit = 0.28, falls = 2,
 	},
 	Jaeger = {
 		name = "Jaeger", lore = "The working fleet of Siren's End: a dark hull carried in the ribs of a dwarf whale, built by the bone-shipwrights.",
@@ -438,7 +440,7 @@ ShipConfig.Wash = {
 	Quick = 14, -- how soon a blow is felt
 	Parts = 13, -- parting a flat sea never throws harder than this: she has to fall into it
 	Cut = 1.5, Drop = 1.35, Flat = 0.5, Flare = 0.6, Most = 34, -- how hard parting the sea and falling into it push, a flat side, a flared one, the hardest throw
-	Great = 0.65, GreatFrom = 1.05, GreatFull = 1.35, Longer = 0.4, Veils = { 0.5, 1.4, 3.2 }, -- a hull longer than so many hundred studs falls into the sea with so much more weight, whole from the second length, and strikes it with more of her side; of what her lip loses, the share that hangs as fine spray, its size, at least and more
+	Great = 0.65, GreatFrom = 1.05, GreatFull = 1.35, Longer = 0.4, Veils = { 0.12, 1.2, 2.2 }, Burst = 62, BurstFrom = 3, BurstFull = 10, BurstLasts = 0.55, BurstTo = 0.3, Curtain = { 3.6, 1, 2.6 }, CurtainDrops = 2.2, -- a hull longer than so many hundred studs falls into the sea with so much more weight, whole from the second length, and strikes it with more of her side; of what her lip loses, the share that hangs as fine spray, its size, at least and more
 	Gap = { [0] = 5, 3.4, 2.2, 1.5 }, Points = { [0] = 8, 12, 18, 24 }, After = 1.9, Spills = { [0] = 8, 12, 20, 26 }, -- the wave she throws aside: studs between two slices, bits in one, how many times the stretch she throws along it lasts; places where a deck runs off
 	Tilts = 0.3, Uneven = 0.28, -- so much deeper on one side (in beams) counts as leaning hard; how much more that side throws
 	Over = 24, -- thrown harder than this, some of it comes down on her own deck
@@ -475,7 +477,7 @@ ShipConfig.Skirt = {
 ShipConfig.Water = {
 	Ships = { [0] = 1, 1, 2, 3 }, Range = 620, Others = 1, -- how many hulls by quality, from how near; every hull but the nearest gets at most this quality
 	Every = 1 / 30, Slices = 4, Wave = { [0] = 2, 2, 3, 4 }, -- how often the water is worked out; the foam's picture is painted in so many parts, one a frame; dots of the wave's picture between two corners
-	Dot = 16, -- dots across a drop's picture
+	Dot = 16, Spray = 48, -- dots across a drop's picture, and a patch of spray's
 	Tone = 0.86, Lighter = 1.35, -- the sea's bare colour under its painted strokes; thrown water lets light through
 }
 

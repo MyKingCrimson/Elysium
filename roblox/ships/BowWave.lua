@@ -26,6 +26,8 @@ local C = {
 	Leans = 0.22, -- a side she leans onto throws lower and wider
 	Tongues = 0.45, -- the outermost water of neighbouring slices flies so differently
 	Ripples = 0.26, -- no wave is even
+	Green = { 2, 5 }, -- studs over the sea where a heavy hull's throw begins to be white, and how many more until it is
+	Holes = 0.4, -- share of a great sheet that stays whole
 	Bays = 16, -- how deep it is torn in from its edge
 	Fans = 1.6, -- a great throw goes out as one broad fan, not in spikes
 }
@@ -137,7 +139,7 @@ function BowWave.step(self: any, dt: number, sea: Sea, touch: Touch, struck: Str
 	local E, H, VE, VH, VV, F, L = self.e, self.h, self.ve, self.vh, self.vv, self.fo, self.len
 	local fade = exp(-dt / (C.Lasts * slow))
 	local reach, lets = C.Reach * size, C.Lets * size
-	local low = self.low
+	local low, dense = self.low, min(self.heavy * 1.6, 1)
 	local fall, tears = C.Fall * (1 + C.Heavier[1] * self.heavy), 1 + C.Heavier[2] * self.heavy
 	local cling, sides = min(C.Clings / slow * dt, 0.4), min(C.Sides / slow * dt, 0.4)
 	local air, rest = exp(-C.Drag / slow * dt), exp(-C.Rest / slow * dt)
@@ -226,7 +228,12 @@ function BowWave.step(self: any, dt: number, sea: Sea, touch: Touch, struck: Str
 				local over = smooth((0.35 * L[o] - de) / L[o]) * smooth(h / (3 * size))
 				local thin = smooth((sqrt(de * de + dh * dh) / L[o] - C.Thin[1]) / (C.Thin[2] - C.Thin[1]))
 				f = min(f + max(over, thin * 0.7) * C.Breaks / slow * dt, 1)
-				if fly and f > 0.55 and vh < 3 * slow then
+				if fly and dense > 0 then -- a heavy throw frays all along its outer edge, from the moment it rises
+					local edge = i / n
+					if h > 4 * size and edge > 0.4 then
+						fly(ox + dx * e, self.base[o] + h, oz + dz * e, dx * ve, vh, dz * ve, edge * edge * dense)
+					end
+				elseif fly and f > 0.55 and vh < 3 * slow then
 					fly(ox + dx * e, self.base[o] + h, oz + dz * e, dx * ve, vh, dz * ve, f)
 				end
 			end
@@ -251,6 +258,7 @@ function BowWave.lay(self: any)
 	local n, w, slices = self.points, self.points + 1 + C.More, self.slices
 	local X, Y, Z, NX, NY, NZ, W, M, U, V = self.x, self.y, self.z, self.nx, self.ny, self.nz, self.white, self.much, self.u, self.v
 	local RIM, AGE = self.rim, self.age
+	local dense = min(self.heavy * 1.6, 1)
 	local E, H, base = self.e, self.h, self.base
 	local VV, size = self.vv, self.size
 	local PE, PH, PB, PV, PW, run = self.pe, self.ph, self.pb, self.pv, self.pw, self.run
@@ -295,7 +303,8 @@ function BowWave.lay(self: any)
 			X[c], Y[c], Z[c] = ox + dx * e, PB[k] + (PB[k + 1] - PB[k]) * t + h - C.Under * size * (1 - smooth(h / (0.6 * size))), oz + dz * e
 			U[c], V[c] = (self.born - back) * self.gap, PV[k] + (PV[k + 1] - PV[k]) * t
 			W[c] = max((PW[k] + (PW[k + 1] - PW[k]) * t) * (0.45 + 0.55 * smooth(h / (1.5 * size))), -- where it lies down again the foam on the sea takes over
-				 lip * smooth(1 - (most - e) / (C.Rim * size)) * smooth(h / size))
+				 lip * smooth(1 - (most - e) / (C.Rim * size)) * smooth(h / size),
+				 dense * smooth((h / size - C.Green[1]) / C.Green[2])) -- a great throw is white all through, green only low at her side
 			M[c] = smooth(h / (4 * size))
 			RIM[c], AGE[c] = max(most - e, 0) / size, age
 		end
@@ -401,13 +410,16 @@ function BowWave.paint(self: any, out: buffer, k: number, tone: { number })
 					-- gaps are cut into it from its outer edge, deeper the longer it flies: at 0 it is gone, up to 1 it thins
 					local cut = smooth((n2(along * 0.3 * often, 3 + rim * 0.06) * 0.72 + n2(along * 0.8 * often, 8 + rim * 0.2) * 0.28 - 0.3) / 0.36)
 					local rag = (n2(rim * 0.5, along * 0.7) - 0.5) * 3.2 + (n2(rim * 1.5 + 5, along * 1.7) - 0.5) * 1.8
-					local left = (rim - age * (1 + deep * cut * (0.4 + 0.6 * age)) + rag * frays * age) / 3.5 + 1 - age
+					local left = (rim - age * (1 + deep * cut * (0.4 + 0.6 * age)) + rag * frays * max(age, 0.6 * big)) / 3.5 + 1 - age
+					local v = V[a] * p1 + V[b] * p2 + V[c] * p3 + V[d] * p4
+					if big > 0 then -- and holes open all over it
+						left -= big * min(age * 1.3, 1) * max(n2(v * 0.3 + 20, along * 0.45 + 20) - C.Holes, 0) * 10
+					end
 					if left <= 0 then
 						writeu32(out, o + x * 4, none)
 						continue
 					end
 					local high, white = M[a] * p1 + M[b] * p2 + M[c] * p3 + M[d] * p4, W[a] * p1 + W[b] * p2 + W[c] * p3 + W[d] * p4
-					local v = V[a] * p1 + V[b] * p2 + V[c] * p3 + V[d] * p4
 					local px, py = v * 0.22 + rim * 0.55 + n2(v * 0.3, along * 0.3) * 3, along * 0.8
 					local a1, a2 = n2(px * 0.7, py * 0.45), n2(px * 1.9 + 7, py * 1.3 + 7)
 					local from = 0.98 - white * 0.8

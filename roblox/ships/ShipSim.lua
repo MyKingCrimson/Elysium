@@ -213,7 +213,7 @@ function ShipSim.step(s: State, input: Input, sea: Sea, wind: Wind, dt: number)
 	-- a light boat that flew off a great wave is caught over several steps, never in one
 	s.vy += min(g * (lift / points * C.Buoyancy - 1 - (hull.falls or C.AirWeight) * (1 - wet)) - (s.vy - rise) * C.HeaveDamping * (wet * 2 + deep), C.Catch) * dt
 	local inertia = 0.34 -- radius of gyration squared over half length squared
-	s.vp += (g * pitchPush / points / (halfL * inertia * 2.2) - (s.vp - tips * led * min(wet * 1.4, 1)) * C.PitchDamping * (0.35 + wet)) * dt
+	s.vp += (g * pitchPush / points / (halfL * inertia * 2.2) - (s.vp - tips * led * min(wet * 1.4, 1)) * C.PitchDamping * (0.35 + wet) - g * 0.74 / rest * late * C.Level * s.pitch) * dt
 	local windLean = 0
 	local offBow = math.acos(clamp(-(wind.x * fx + wind.z * fz), -1, 1))
 	local set = stage(s.sail, "set") * (mods.sails or 1)
@@ -228,7 +228,10 @@ function ShipSim.step(s: State, input: Input, sea: Sea, wind: Wind, dt: number)
 	s.u -= s.u * s.slam * C.SlamHold * dt -- she stands for a moment,
 	if s.vp > 0 then
 		s.vp *= exp(-s.slam * C.SlamDip * dt) -- and her bow stays down before it lifts
+	else
+		s.vp *= exp(-s.slam * late * C.SlamStop * dt) -- a great hull is stopped short by the sea she falls on,
 	end
+	s.vp += s.slam * late * C.Shudder * math.sin(t * C.Shakes) * dt -- and shudders from end to end
 	if bowSlam > C.SlamSpeed then
 		local hit = clamp((bowSlam - C.SlamSpeed) / C.SlamSpeed, 0, 1)
 		if hit > s.slam + 0.15 then

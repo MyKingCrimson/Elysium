@@ -18,7 +18,7 @@ local clamp, max, min = math.clamp, math.max, math.min
 
 -- A mesh of ours: what is written each step, corner by corner. normals, colors and alphas only where they change.
 type Skin = { mesh: EditableMesh, part: MeshPart, ids: any, at: { Vector3 }, normal: { Vector3 }?, color: { Color3 }?, alpha: { number }?, spot: { Vector2 }? }
-type Atlas = { image: EditableImage, wide: number, high: number, sheet: buffer, waves: { { x: number, y: number, w: number, h: number, dots: buffer } }, dropX: number, dropY: number }
+type Atlas = { image: EditableImage, wide: number, high: number, sheet: buffer, waves: { { x: number, y: number, w: number, h: number, dots: buffer } }, dropX: number, dropY: number, patchX: number, patchY: number }
 type Drawn = { wash: any, skirt: any, level: number, thrown: Skin?, strip: Skin?, foam: Skin?, atlas: Atlas?, lace: EditableImage?, dots: buffer?, dead: boolean, busy: boolean, wait: number, paints: boolean, part: number, tone: { number }, laid: boolean }
 
 local ShipSpray = {}
@@ -104,7 +104,8 @@ end
 -- One picture for all that flies: the deck's run-off, a drop and a puff beside it, the waves of her sides below.
 local function atlasOf(wash: any, level: number): Atlas?
 	local sheet, dot = wash.sheet, C.Dot
-	local waves, y, wide = {}, max(sheet.height, 2 * dot), sheet.width + dot + 2
+	local patch = C.Spray
+	local waves, y, wide = {}, max(sheet.height, 2 * dot + patch), sheet.width + patch + 2
 	for _, wave in wash.waves do
 		local w, h = wave:dots(C.Wave[level])
 		table.insert(waves, { x = 0, y = y, w = w, h = h, dots = buffer.create(w * h * 4) })
@@ -114,7 +115,7 @@ local function atlasOf(wash: any, level: number): Atlas?
 	if not image then
 		return nil
 	end
-	local atlas = { image = image, wide = wide, high = y, sheet = buffer.create(sheet.width * sheet.height * 4), waves = waves, dropX = sheet.width + 2 + dot / 2, dropY = dot / 2 }
+	local atlas = { image = image, wide = wide, high = y, sheet = buffer.create(sheet.width * sheet.height * 4), waves = waves, dropX = sheet.width + 2 + dot / 2, dropY = dot / 2, patchX = sheet.width + 2 + patch / 2, patchY = 2 * dot + patch / 2 }
 	local drops = buffer.create(dot * dot * 2 * 4)
 	for j = 0, 2 * dot - 1 do
 		for i = 0, dot - 1 do
@@ -125,6 +126,18 @@ local function atlasOf(wash: any, level: number): Atlas?
 		end
 	end
 	image:WritePixelsBuffer(Vector2.new(sheet.width + 2, 0), Vector2.new(dot, 2 * dot), drops)
+	local spray = buffer.create(patch * patch * 4)
+	for j = 0, patch - 1 do
+		for i = 0, patch - 1 do -- a ragged white patch that ends in single drops
+			local a, b = (i + 0.5) / patch * 2 - 1, (j + 0.5) / patch * 2 - 1
+			local r = math.sqrt(a * a + b * b)
+			local broad, fine = 0.5 + math.noise(a * 3.4, b * 1.8, 9.3), 0.5 + math.noise(a * 13, b * 8, 3.7)
+			local thick = clamp((broad * 0.5 + fine * 0.75 - 0.12 - r * 0.62) / 0.3, 0, 1) * clamp((1 - r) / 0.2, 0, 1) * 0.92
+			local white = math.floor(255 * clamp(0.84 + 0.3 * fine * broad, 0, 1))
+			buffer.writeu32(spray, (j * patch + i) * 4, white * 0x010101 + math.floor(255 * thick) * 0x1000000)
+		end
+	end
+	image:WritePixelsBuffer(Vector2.new(sheet.width + 2, 2 * dot), Vector2.new(patch, patch), spray)
 	return atlas
 end
 
@@ -229,7 +242,9 @@ local function move(d: Drawn, pose: any, eye: Vector3)
 		at[i] = Vector3.new(s.x[i] - x0, s.y[i] - y0, s.z[i] - z0)
 		alpha[i] = clamp(s.a[i], 0, 1)
 		local u, v = s.u[i], s.v[i]
-		if u < 0 then -- a loose drop, or a puff
+		if u < -4 then -- a patch of heavy spray
+			spot[i] = Vector2.new((atlas.patchX + (u + 6) * (C.Spray / 2 - 0.5)) / atlas.wide, (atlas.patchY + v * (C.Spray / 2 - 0.5)) / atlas.high)
+		elseif u < 0 then -- a loose drop, or a puff
 			spot[i] = Vector2.new((atlas.dropX + (u + 2) * (dot / 2 - 0.5)) / atlas.wide, (atlas.dropY + (s.a[i] < 0.95 and dot or 0) + v * (dot / 2 - 0.5)) / atlas.high)
 		else
 			spot[i] = Vector2.new(u * s.width / atlas.wide, v % 1 * s.height / atlas.high)

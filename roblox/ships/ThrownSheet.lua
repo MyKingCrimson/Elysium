@@ -19,7 +19,7 @@ local C = {
 	Pulls = 3.3, -- how many times its width a bit may be pulled before it tears
 	Apart = 1.5, -- how far the two skins part each second
 	Beads = 7, Sheds = 2.6, Bead = { 0.05, 0.2 }, -- from which throw it sheds loose drops, how many a second, their size in studs
-	Mist = 0.4, Puff = { 1.6, 3.4 }, Hangs = 1.1, Veil = 0.2, -- which share of them is a soft puff of fine spray, its size in studs, how long it hangs, how thick it is
+	Mist = 0.4, Puff = { 1.6, 3.4 }, Hangs = 1.1, Spray = 1.5, Veil = 0.2, -- which share of them is a soft puff of fine spray, its size in studs, how long it hangs, how long a patch of heavy spray lives, how thick it is
 	Milk = 0.5, Edge = 7, -- how white whole water is; how sharp its edges
 	Foot = 0.8, -- how torn it is where it goes into the sea
 	Haze = 0.3, -- how much fine spray hangs where a sheet has just torn
@@ -128,7 +128,7 @@ function ThrownSheet.new(shape: Shape)
 		-- bits of water, row by row
 		px = zeros(many), py = zeros(many), pz = zeros(many), vx = zeros(many), vy = zeros(many), vz = zeros(many), force = zeros(many), age = table.create(many, 99), down = table.create(many, 1), tear = table.create(many, 1), area = table.create(many, 1), ragged = zeros(many), reach = zeros(many),
 		row = 0, due = 0, born = 0, flying = false, placed = false,
-		drops = shape.drops, dx = zeros(shape.drops), dy = zeros(shape.drops), dz = zeros(shape.drops), dvx = zeros(shape.drops), dvy = zeros(shape.drops), dvz = zeros(shape.drops), dsize = zeros(shape.drops), dage = table.create(shape.drops, 99), dmist = table.create(shape.drops, false), nextDrop = 0, count = 0,
+		drops = shape.drops, dx = zeros(shape.drops), dy = zeros(shape.drops), dz = zeros(shape.drops), dvx = zeros(shape.drops), dvy = zeros(shape.drops), dvz = zeros(shape.drops), dsize = zeros(shape.drops), dage = table.create(shape.drops, 99), dspray = table.create(shape.drops, false), dmist = table.create(shape.drops, false), nextDrop = 0, count = 0,
 		windX = 0, windZ = 0,
 	}, ThrownSheet)
 end
@@ -139,13 +139,13 @@ function ThrownSheet.launch(self: any, strip: number, i: number, x: number, y: n
 	self.lx[c], self.ly[c], self.lz[c], self.lvx[c], self.lvy[c], self.lvz[c], self.lforce[c] = x, y, z, vx, vy, vz, force
 end
 
-function ThrownSheet.drop(self: any, x: number, y: number, z: number, vx: number, vy: number, vz: number, size: number, mist: boolean?)
+function ThrownSheet.drop(self: any, x: number, y: number, z: number, vx: number, vy: number, vz: number, size: number, mist: boolean?, spray: boolean?)
 	if self.drops == 0 then
 		return
 	end
 	local i = self.nextDrop % self.drops + 1
 	self.nextDrop = i
-	self.dx[i], self.dy[i], self.dz[i], self.dvx[i], self.dvy[i], self.dvz[i], self.dsize[i], self.dage[i], self.dmist[i] = x, y, z, vx, vy, vz, size, 0, mist == true
+	self.dx[i], self.dy[i], self.dz[i], self.dvx[i], self.dvy[i], self.dvz[i], self.dsize[i], self.dage[i], self.dmist[i], self.dspray[i] = x, y, z, vx, vy, vz, size, 0, mist == true, spray == true
 end
 
 function ThrownSheet.step(self: any, dt: number, surface: Surface, landed: Landed?, hold: Hold?)
@@ -241,11 +241,11 @@ function ThrownSheet.step(self: any, dt: number, surface: Surface, landed: Lande
 		end
 	end
 	for i = 1, self.drops do
-		if self.dage[i] < (self.dmist[i] and C.Hangs or 4) * slow then
+		if self.dage[i] < (self.dmist[i] and C.Hangs or self.dspray[i] and C.Spray or 4) * slow then
 			flying = true
 			self.dage[i] += dt
 			local mist = self.dmist[i]
-			local drag = C.Air / slow * dt * (mist and 6 or 1) -- fine spray is soon carried by the air alone
+			local drag = C.Air / slow * dt * (mist and 6 or self.dspray[i] and 3 or 1) -- fine spray is soon carried by the air alone
 			self.dvx[i] += (windX - self.dvx[i]) * drag
 			self.dvz[i] += (windZ - self.dvz[i]) * drag
 			self.dvy[i] -= fall * dt * (mist and 0.35 or 1) + self.dvy[i] * drag * 0.6
@@ -360,7 +360,8 @@ function ThrownSheet.lay(self: any, ex: number, ey: number, ez: number)
 		local lx, ly, lz = ex - x, ey - y, ez - z
 		local far = sqrt(lx * lx + ly * ly + lz * lz)
 		local mist = self.dmist[i]
-		local old = self.dage[i] / ((mist and C.Hangs or 4) * self.slow)
+		local spray = self.dspray[i]
+		local old = self.dage[i] / ((mist and C.Hangs or spray and C.Spray or 4) * self.slow)
 		local live = old < 1 and far > 14
 		if not live then
 			x, y, z = self.lx[1], self.ly[1] - 2 * self.size, self.lz[1]
@@ -370,15 +371,15 @@ function ThrownSheet.lay(self: any, ex: number, ey: number, ez: number)
 		local tx, ty, tz = vx / sp, vy / sp, vz / sp
 		local ax, ay, az = ty * lz - tz * ly, tz * lx - tx * lz, tx * ly - ty * lx
 		local m = max(sqrt(ax * ax + ay * ay + az * az), 1e-3)
-		local size = not live and 0 or mist and self.dsize[i] * (0.5 + old) or min(self.dsize[i], far * 0.007)
-		local veil = mist and C.Veil * min(old * 6, 1) * (1 - old) or 1
+		local size = not live and 0 or mist and self.dsize[i] * (0.5 + old) or spray and self.dsize[i] * (0.55 + 0.9 * old) or min(self.dsize[i], far * 0.007)
+		local veil = mist and C.Veil * min(old * 6, 1) * (1 - old) or spray and 1 - max(old - 0.45, 0) / 0.55 or 1
 		local wide = live and max(size, far * 0.0006) / m or 0
-		local long = mist and size * 1.15 or size * (1.2 + sp * 0.08)
+		local long = spray and size * 1.7 or mist and size * 1.15 or size * (1.2 + sp * 0.08)
 		for j = 0, 3 do
 			local e, d = j % 2 * 2 - 1, j < 2 and 1 or -1
 			local k = c + j + 1
 			X[k], Y[k], Z[k] = x + ax * wide * e + tx * long * d, y + ay * wide * e + ty * long * d, z + az * wide * e + tz * long * d
-			U[k], V[k], self.a[k] = -2 + e, d, veil
+			U[k], V[k], self.a[k] = spray and -6 + (i % 2 == 0 and e or -e) or -2 + e, spray and i % 4 < 2 and -d or d, veil -- a patch of spray is turned four ways
 		end
 	end
 end

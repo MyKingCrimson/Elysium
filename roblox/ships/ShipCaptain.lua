@@ -93,6 +93,12 @@ function ShipCaptain.new(world: any, opts: Opts?): (any, number) -> ()
 			steer(ship, wrap(s.yaw + yaw))
 			return
 		end
+		-- right behind her or bow to bow: a wise captain falls off and slackens sail, or the two lie locked for good
+		if math.cos(yaw) > 0.75 and gap < (ShipConfig.hull(ship.hull).length + ShipConfig.hull(foe.hull).length) * 0.62 then
+			ship.input.sail = 1
+			steer(ship, wrap(s.yaw + yaw - (yaw > 0 and 1 or -1) * 1.1))
+			return
+		end
 		-- alongside: the same course as the prey, edged in or out to keep the range
 		side = yaw > 0 and 1 or -1
 		local along = abs(wrap(f.yaw - s.yaw)) < pi / 2 and f.yaw or f.yaw + pi
