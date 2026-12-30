@@ -93,7 +93,7 @@ local function run(player, q)
 		local inputs = Recipes.inputs(rec, q.gem)
 		local k = S.data(player)
 		local lvl = S.level(player, rec.skill)
-		if lvl < Recipes.levelReq(rec, q.gem) then Q.stop(player, "level") return end
+		if Recipes.lacking(rec, q.gem, function(s) return S.level(player, s) end) then Q.stop(player, "level") return end
 		-- materials are consumed per item as it starts (journal in the save)
 		if not S.removeAll(player, inputs) then Q.stop(player, "materials") return end
 		k.bulkCur = { id = S.newOpId(), recipe = q.rid, gem = q.gem, inputs = inputs, station = q.station, t = os.time() }
@@ -115,9 +115,7 @@ local function run(player, q)
 		q.boxed += boxed
 		q.done += 1
 		if grade then q.grades[grade] = (q.grades[grade] or 0) + 1 end
-		local xp = Recipes.xp(rec, q.gem) * Recipes.bulkXPShare(rec)
-		q.xp += xp
-		S.addXP(player, rec.skill, xp)
+		q.xp += Recipes.award(rec, q.gem, Recipes.bulkXPShare(rec), function(skill, xp) S.addXP(player, skill, xp) end)
 		S.fire(player, "BulkItem", outId, grade, q.done, q.total)
 	end
 	if queues[player] == q and q.state == "running" then

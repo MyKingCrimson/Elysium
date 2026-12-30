@@ -272,7 +272,7 @@ local function buildList()
 				local name = Recipes.itemName(Recipes.previewId(rec))
 				local match = q == "" or (known and string.find(string.lower(name), q, 1, true) ~= nil)
 				local can = known and maxCraftable(rec) > 0
-				local pass = match and ((sel.filter == "all") or (sel.filter == "craftable" and can and lvl >= rec.levelReq) or (sel.filter == "missing" and known and not can))
+				local pass = match and ((sel.filter == "all") or (sel.filter == "craftable" and can and not Recipes.lacking(rec, nil, level)) or (sel.filter == "missing" and known and not can))
 				if pass and (known or (sel.filter == "all" and q == "")) then table.insert(shown, { rec = rec, known = known, name = name, can = can }) end
 			end
 			if #shown > 0 then
@@ -280,7 +280,7 @@ local function buildList()
 				for _, e in ipairs(shown) do
 					local b
 					if e.known then
-						local color = (lvl < e.rec.levelReq) and UI.Color.Muted or (e.can and UI.Color.Ink or UI.Color.InkSoft)
+						local color = Recipes.lacking(e.rec, nil, level) and UI.Color.Muted or (e.can and UI.Color.Ink or UI.Color.InkSoft)
 						b = rowButton(e.name .. (e.rec.outputQty > 1 and (" ×" .. e.rec.outputQty) or ""), "lvl " .. e.rec.levelReq, color,
 							function() showRecipe(e.rec) end, book.new[e.rec.id] == true)
 					else
@@ -426,6 +426,11 @@ showRecipe = function(rec)
 		info.Text = ("<font color='#%s'>Requires %s %d</font> (you: %d)\nXP %d single · %d bulk\nSingle craft: %s, %.0f s · difficulty %d/10\nBulk: %.1f s per item · made at the %s"):format(
 			(lvl >= req and UI.Color.Ink or UI.Color.Alarm):ToHex(), rec.skill, req, lvl, math.floor(xp + 0.5), math.floor(xp * Recipes.bulkXPShare(rec) + 0.5),
 			mg, secs, diff, rec.baseCraftTime, (st and st.name or stKind):lower())
+		if rec.also then
+			local have = level(rec.also.skill)
+			info.Text = ("<font color='#%s'>Also %s %d</font> (you: %d) · XP %d\n"):format(
+				(have >= rec.also.level and UI.Color.Ink or UI.Color.Alarm):ToHex(), rec.also.skill, rec.also.level, have, rec.also.xp) .. info.Text
+		end
 		if rec.minigame == "rhythm" and book.best[rec.id] then
 			info.Text ..= ("\nYour best: %d"):format(book.best[rec.id])
 		end

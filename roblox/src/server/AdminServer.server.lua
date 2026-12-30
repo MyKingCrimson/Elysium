@@ -641,6 +641,13 @@ handlers.Heal = function(player)
 	return { ok = true, msg = "Healed." }
 end
 
+-- [ElysiumCombat] shows your attacks as a fighter of this level would make them (nil = your own level). Looks only
+handlers.WeaponLevel = function(player, level)
+	if level ~= nil and (type(level) ~= "number" or level ~= level) then return { ok = false, msg = "Unknown level." } end
+	player:SetAttribute("WeaponLevelOverride", level and math.clamp(math.floor(level), 1, 99) or nil)
+	return { ok = true, msg = if level then "Attacks shown at weapon level " .. player:GetAttribute("WeaponLevelOverride") .. "." else "Attacks shown at your own level." }
+end
+
 -- [ElysiumMagic] spells go through the real spell service, so cast time and cooldown apply
 handlers.CastSpell = function(player, spellId)
 	local hook = ServerStorage:FindFirstChild("CastSpell")

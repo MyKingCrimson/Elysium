@@ -53,8 +53,8 @@ C.Ores = {
 C.OreOrder = { "Coal", "Copper", "Iron", "Lead", "Silver", "ColdIron", "Gold", "Amethyst", "Sapphire", "Obsidian",
 	"Emerald", "Ruby", "Platinum", "Diamond", "Mithral", "Adamante", "GlacialObsidian" }
 
--- Every metal that can be forged into armour: each has its own smithing look in three cuts
--- (Strength plate, Dexterity, Arcane; models in roblox/models/items/armour_forged.py and armour_styles.py).
+-- Every metal that can be forged into armour: each has its own smithing look in four cuts
+-- (Strength plate, medium, Dexterity, Arcane; models in roblox/models/items/armour_smith/irons/cast/noble.py and armour_cuts.py).
 local ARMOUR_METALS = { "Copper", "Iron", "Silver", "Steel", "ColdIron", "Gold", "Obsidian", "CrimsonSteel", "Platinum", "Mithral", "Adamantine" }
 
 -- Metals, alloys and gems as working materials (bars, cut gems, knapped glass).
@@ -337,6 +337,17 @@ C.Smithing = {
 			metals = ARMOUR_METALS, base = { Armor = 8, Poise = 5, Weight = 7, Slow = 0.5 } },
 		Sabatons = { name = "Sabatons", station = "Anvil", bars = 2, comps = { LeatherStrap = 1 }, lvl = 2, hits = 5, kind = "armor", slot = "Boots",
 			metals = ARMOUR_METALS, base = { Armor = 4, Poise = 2, Weight = 2.5 } },
+		-- The medium cut (armorCut = "Med"): a harness of fewer plates over a padded coat, between plate and the Duelist cut. (proposed)
+		MedHelm = { name = "Skirmisher's Helm", station = "Anvil", bars = 2, comps = { ClothWrap = 1 }, lvl = 4, hits = 5, kind = "armor", slot = "Helmet", armorCut = "Med",
+			metals = ARMOUR_METALS, base = { Armor = 4.8, Poise = 2.2, Weight = 2.2 } },
+		MedCuirass = { name = "Skirmisher's Cuirass", station = "Anvil", bars = 4, comps = { LeatherStrap = 2, ClothWrap = 1 }, lvl = 9, hits = 9, kind = "armor", slot = "Chest", armorCut = "Med",
+			metals = ARMOUR_METALS, base = { Armor = 12.8, Poise = 6.8, Weight = 9, Slow = 0.4 } },
+		MedGauntlets = { name = "Skirmisher's Gauntlets", station = "Anvil", bars = 1, comps = { ClothWrap = 1 }, lvl = 3, hits = 4, kind = "armor", slot = "Gloves", armorCut = "Med",
+			metals = ARMOUR_METALS, base = { Armor = 3.2, Poise = 1.5, Weight = 1.5 } },
+		MedGreaves = { name = "Skirmisher's Greaves", station = "Anvil", bars = 2, comps = { LeatherStrap = 1, ClothWrap = 1 }, lvl = 6, hits = 6, kind = "armor", slot = "Pants", armorCut = "Med",
+			metals = ARMOUR_METALS, base = { Armor = 6.4, Poise = 3.8, Weight = 5.2, Slow = 0.2 } },
+		MedBoots = { name = "Skirmisher's Boots", station = "Anvil", bars = 1, comps = { LeatherStrap = 1 }, lvl = 3, hits = 4, kind = "armor", slot = "Boots", armorCut = "Med",
+			metals = ARMOUR_METALS, base = { Armor = 3.2, Poise = 1.5, Weight = 1.8 } },
 		-- The Dexterity cut (armorCut = "Dex"): the same smithing cut down to its core over leather. Light, no slow. (proposed)
 		DexHelm = { name = "Duelist's Helm", station = "Anvil", bars = 1, comps = { LeatherStrap = 1 }, lvl = 5, hits = 5, kind = "armor", slot = "Helmet", armorCut = "Dex",
 			metals = ARMOUR_METALS, base = { Armor = 3.6, Poise = 1.5, Weight = 1.5 } },

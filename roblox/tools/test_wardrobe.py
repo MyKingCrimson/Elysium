@@ -36,7 +36,8 @@ local cost = W.repairCost(c, 0)
 check("cost half of half", cost[1][1] == "Comp_ClothWrap" and cost[1][2] == 2 and cost[2][2] == 1)
 check("repair", (W.repair(c, 0)) and c.equipment.Underarmor.dur == 100 and c.inv.bag[1].count == 8 and c.inv.bag[2] == false)
 check("broken linen repair (fallback)", W.repairCost(c, 1)[1][2] == 2)
-for i = 1, 30 do W.claim(c, "LinenShirt", 1) end
+check("wear update leaves the owned out", W.list(c, true).owned == nil and W.list(c, true).worn ~= nil)
+for i = 1, CFG.WardrobeSize + 6 do W.claim(c, "LinenShirt", 1) end
 check("wardrobe cap", #c.wardrobe == CFG.WardrobeSize)
 local p = W.pack(c) local c2 = { equipment = { Underarmor = {id="LinenShirt"} }, inv = { bag = {}, bar = {} } }
 W.unpack(c2, p)

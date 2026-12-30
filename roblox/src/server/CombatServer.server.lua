@@ -28,6 +28,7 @@ local MOVESETS = require(ReplicatedStorage:WaitForChild("Movesets"))
 local MODELS = require(ReplicatedStorage:WaitForChild("WeaponModels"))
 MODELS.ensure() -- part-built stand-ins for weapons without a mesh
 local WEAPONS = require(ReplicatedStorage:WaitForChild("WeaponData"))
+local TENDRILS = require(ReplicatedStorage:WaitForChild("KeeperAttacks")) -- [ElysiumKeeper]
 -- [ElysiumFight] limb damage and fist styles
 local LIMBS = require(ServerScriptService:WaitForChild("LimbService"))
 local STYLES = require(ReplicatedStorage:WaitForChild("FightingStyles"))
@@ -168,8 +169,8 @@ local function flash(f, kind) setTell(f, kind, 0.15) end
 -- Weapons in the hand
 ---------------------------------------------------------------------------
 local GRIP_OFFSET = KIN.GRIP
-local SHIELD_C0 = CFrame.new(-0.15, -0.3, 0.3) * CFrame.Angles(math.rad(-134), 0, 0) -- on the left forearm, face forward in the shield guard
-local SHEATH_C0 = CFrame.new(-0.95, 0.1, 0.15) * CFrame.Angles(math.rad(115), 0, 0) -- at the left hip, pointing back and down
+local SHIELD_C0 = CFrame.new(-0.15, -0.3, 0.3) * CFrame.Angles(math.rad(-134), 0, 0) * CFrame.new(0, 0, -0.5) -- strapped in front of the left forearm, face forward in the shield guard
+local SHEATH_C0 = CFrame.new(-0.8, 0.15, -0.72) * CFrame.Angles(math.rad(121), 0, math.rad(17)) -- through the belt at the left, mouth forward where the right hand can draw
 
 local function attach(char, model, name, part0, c0)
 	model.Name = name
@@ -272,6 +273,15 @@ local function publishBuild(f)
 	return b
 end
 
+-- WeaponLevel: how well the fighter knows the weapon in hand. Clients pick the look of its attacks from it
+-- (AnimConfig.Mastery); damage, frames and hits never read it. The skills system says the level when it has
+-- SKILLS.weaponLevel(player, weapon); WeaponLevelOverride (admin menu, tests) wins. None: a beginner.
+local function publishWeaponLevel(f)
+	local forced = f.char:GetAttribute("WeaponLevelOverride") or (f.player and f.player:GetAttribute("WeaponLevelOverride"))
+	local level = forced or (f.player and SKILLS.weaponLevel and skillsCall(SKILLS.weaponLevel, 1, f.player, f.weapon)) or 1
+	if f.char:GetAttribute("WeaponLevel") ~= level then f.char:SetAttribute("WeaponLevel", level) end
+end
+
 local function register(char, player)
 	local hum = char:WaitForChild("Humanoid")
 	local root = char:WaitForChild("HumanoidRootPart")
@@ -317,17 +327,29 @@ local function register(char, player)
 	f.weapon = CFG.DefaultWeapon
 	giveWeapon(char, f.weapon)
 	publishBuild(f)
+	publishWeaponLevel(f)
+	local onPlayer = {} -- connections on the player outlive the character: dropped with it below
 	if player then
 		for _, skill in ipairs({ "Strength", "Dexterity", "Magic" }) do
-			player:GetAttributeChangedSignal(skill .. "Level"):Connect(function()
+			table.insert(onPlayer, player:GetAttributeChangedSignal(skill .. "Level"):Connect(function()
 				if fighters[char] == f then publishBuild(f) end
-			end)
+			end))
 		end
-		player:GetAttributeChangedSignal("BuildOverride"):Connect(function()
+		table.insert(onPlayer, player:GetAttributeChangedSignal("BuildOverride"):Connect(function()
 			if fighters[char] == f then publishBuild(f) end
-		end)
+		end))
+		table.insert(onPlayer, player:GetAttributeChangedSignal("WeaponLevelOverride"):Connect(function()
+			if fighters[char] == f then publishWeaponLevel(f) end
+		end))
+		-- the weapon in hand or its class (light, medium, heavy) learned something
+		table.insert(onPlayer, player.AttributeChanged:Connect(function(name)
+			if fighters[char] == f and (name == "WeaponXP_" .. f.weapon or name == "LightLevel" or name == "MediumLevel" or name == "HeavyLevel") then
+				publishWeaponLevel(f)
+			end
+		end))
 	end
 	char:GetAttributeChangedSignal("BuildOverride"):Connect(function() publishBuild(f) end)
+	char:GetAttributeChangedSignal("WeaponLevelOverride"):Connect(function() publishWeaponLevel(f) end)
 
 	char:GetAttributeChangedSignal("CarrySlow"):Connect(function() updateSpeed(f) end)
 	char:GetAttributeChangedSignal("MoveMul"):Connect(function() updateSpeed(f) end) -- [ElysiumFight]
@@ -338,6 +360,8 @@ local function register(char, player)
 		if not parent then
 			fighters[char] = nil
 			npcPushes[f] = nil
+			for _, c in ipairs(onPlayer) do c:Disconnect() end
+			table.clear(onPlayer)
 		end
 	end)
 	return f
@@ -422,6 +446,7 @@ end
 
 -- Any stun: flinch, stagger, parried, guard broken. reaction names the clip clients play.
 local function stun(f, duration, tell, reaction, dir)
+	if f.state == "dead" then return end -- the blow that broke the guard also ended the fight
 	local t = now()
 	cancelSwing(f, "hit")
 	f.chain = 0
@@ -503,6 +528,19 @@ local function execute(f)
 	f.hum.Health = 0
 end
 
+-- A fighter that yields (SpawnDummy opts.yields) is out of the fight at 0 health:
+-- not downed, not executed, no death; whoever spawned it plays the ending and removes it.
+local function yield(f)
+	cancelSwing(f, "hit")
+	f.blocking, f.parryAt, f.dash, f.buffered, f.stateUntil, f.stateNext = false, nil, nil, nil, nil, nil
+	f.hum.Health = 1
+	f.hum:MoveTo(f.root.Position)
+	setState(f, "dead")
+	setTell(f, nil)
+	updateSpeed(f)
+	f.char:SetAttribute("Yielded", true)
+end
+
 -- [ElysiumSkills] attacker and attack go along for skill scaling, shields and XP.
 -- Creatures die at 0 instead of being downed.
 local function applyDamage(target, amount, attacker, atk)
@@ -513,8 +551,8 @@ local function applyDamage(target, amount, attacker, atk)
 		if before - amount <= 0 then
 			if target.creature then
 				target.hum.Health = 0
-			elseif target.state ~= "downed" then
-				down(target)
+			elseif target.state ~= "downed" and target.state ~= "dead" then
+				if target.yields then yield(target) else down(target) end
 				local defeat = attacker and ServerStorage:FindFirstChild("CombatDefeat") -- [ElysiumLore] feuds
 				if defeat then defeat:Fire(target.char, attacker.char) end
 			end
@@ -659,7 +697,7 @@ local function resolveHit(attacker, target, a, th)
 	if target.blocking and th >= target.blockFrom and facing(target, attacker, B.Arc) then
 		local heavy = HEAVY_KIND[kind] == true
 		applyDamage(target, atk.Damage * a.dmgMul * B.Chip, attacker, atk)
-		LIMBS.hit(target.char, attacker.char, atk, lk, 1, true) -- [ElysiumFight]
+		if not target.unhurt then LIMBS.hit(target.char, attacker.char, atk, lk, 1, true) end -- [ElysiumFight]
 		send("Blocked", target.char, attacker.char, heavy, ACFG.Feel.HitStop.block)
 		hitStop(a, ACFG.Feel.HitStop.block, attacker)
 		target.resolve = math.max(0, target.resolve - atk.Poise * B.StaminaPerPoise)
@@ -683,7 +721,7 @@ local function resolveHit(attacker, target, a, th)
 	if t < target.guardBrokenUntil then dmg *= B.GuardBreakBonus end
 	if grounded then dmg *= ACFG.React.GroundedDamage end
 	applyDamage(target, dmg, attacker, atk)
-	local region = LIMBS.hit(target.char, attacker.char, atk, lk, 1, false) -- [ElysiumFight]
+	local region = target.unhurt and "Torso" or LIMBS.hit(target.char, attacker.char, atk, lk, 1, false) -- [ElysiumFight]
 	local reaction = "flinch"
 	if target.state ~= "downed" and target.state ~= "dead" then
 		-- super armour: an armoured wind-up, a shoulder charge, or stagger immunity
@@ -705,7 +743,7 @@ local function resolveHit(attacker, target, a, th)
 			reaction = "grounded"
 		elseif armored then
 			reaction = "armor"
-		elseif move and move.knockdown then
+		elseif move and move.knockdown and not target.noKnockdown then
 			reaction = "knockdown"
 			knockdown(target, dir, (atk.Knockback or 20) * 0.2)
 		elseif atk.Knockback then
@@ -713,7 +751,7 @@ local function resolveHit(attacker, target, a, th)
 			stun(target, atk.Stun or ACFG.React.Stagger, "Stunned", "stagger", dir)
 			push(target, dir, atk.Knockback * 0.2, 14)
 			send("Pushed", target.char, attacker.char)
-		elseif HEAVY_KIND[kind] or kind == "sprint" then
+		elseif HEAVY_KIND[kind] or kind == "sprint" or (move and move.knockdown) then
 			reaction = "stagger"
 			stun(target, ACFG.React.Stagger * (target.char:GetAttribute("StunMul") or 1), "Stunned", "stagger", dir)
 			push(target, dir, ACFG.React.StaggerPush.dist, ACFG.React.StaggerPush.frames)
@@ -744,6 +782,11 @@ end
 local scratch = {}
 local function capsuleOf(target, pos)
 	local s = target.scale or 1
+	local body = target.hitBody
+	if body then -- a body larger than its rig (SpawnDummy opts.hit)
+		local mid = pos - target.root.CFrame.LookVector * body.back
+		return mid - Vector3.new(0, body.below, 0), mid + Vector3.new(0, body.above, 0), body.radius
+	end
 	if target.hitHalf then -- creatures: from their size
 		return pos - Vector3.new(0, target.hitHalf, 0), pos + Vector3.new(0, target.hitHalf, 0), target.hitRadius
 	end
@@ -757,6 +800,7 @@ end
 
 local function sweep(f, a, f0, f1, t)
 	local clip, move = a.clip, a.move
+	local path = clip.hit or clip -- a finished clip carries the path that wounds apart from what is shown
 	local rig = a.rig
 	local rootCF = f.root.CFrame
 	local reach = (a.wdef.Reach or 3) + 9
@@ -774,12 +818,21 @@ local function sweep(f, a, f0, f1, t)
 	end
 	if not cands then return end
 	local rewind = math.min(pingOf(f) + (f.player and ACFG.Net.InterpDelay or 0), ACFG.Net.MaxRewind)
+	if a.creature then -- [ElysiumKeeper] its arms, not a blade
+		for _, target in ipairs(cands) do
+			local q0, q1, radius = capsuleOf(target, rewind > 0.001 and posAt(target, t - rewind) or target.root.Position)
+			local fr = TENDRILS.touch(a.creature, f0, f1, rootCF, q0, q1, radius, f.scale)
+			if fr then queueHit(f, target, a, fr) end
+			if f.atk ~= a then return end -- parried
+		end
+		return
+	end
 	-- eight samples a frame: a great blade crosses its whole arc in a frame or two
 	local steps = math.clamp(math.ceil((f1 - f0) * 8), 1, 32)
 	local prevTip
 	for i = 0, steps do
 		local fr = f0 + (f1 - f0) * i / steps
-		local pose, roll, yaw = CLIPS.sample(clip, fr, scratch)
+		local pose, roll, yaw = CLIPS.sample(path, fr, scratch)
 		pose.yaw = yaw
 		local base, tip, blade = KIN.striker(rig, pose, a.wdef, move.src, roll)
 		pose.yaw = nil
@@ -849,6 +902,20 @@ local function simpleAttack(f, kind)
 	return true
 end
 
+-- [ElysiumKeeper] the FieldKeeper: its own three attacks (KeeperAttacks), then the same steps as every other
+local function creatureAttack(f, kind)
+	local c = TENDRILS.start(kind, f.lastCreatureMove)
+	f.lastCreatureMove = c.id
+	f.atk = { creature = c.id, move = c.move, clip = c.clip, atk = c.atk, kind = c.kind, slot = kind, wdef = WEAPONS[f.weapon],
+		t0 = now(), rate = 1, hits = {}, lastFrame = 0, dmgMul = 1, charge = 0 }
+	f.lastAttackAt = f.atk.t0
+	setState(f, "windup")
+	setTell(f, legacyKind(c.kind), c.atk.Windup)
+	updateSpeed(f)
+	send("Swing", f.char, f.weapon, legacyKind(c.kind), 1, c.atk.Windup, c.atk.Recovery, { creature = c.id, rate = 1 })
+	return true
+end
+
 function attack(f, kind)
 	local t = now()
 	if f.state ~= "idle" or f.blocking then
@@ -860,6 +927,7 @@ function attack(f, kind)
 	end
 	if f.customWeapon then return simpleAttack(f, kind) end
 	local wdef = styledWeapon(f)
+	if wdef and wdef.Creature then return creatureAttack(f, kind) end -- [ElysiumKeeper]
 	local set = movesetOf(f)
 	if not (wdef and set) then return false end
 	local slot, index = kind, 1
@@ -1082,11 +1150,12 @@ function blockEnd(f)
 end
 
 local function equip(f, name)
-	if not WEAPONS[name] or f.state ~= "idle" or f.blocking or name == f.weapon then return end
+	if not WEAPONS[name] or WEAPONS[name].Creature or f.state ~= "idle" or f.blocking or name == f.weapon then return end
 	f.weapon = name
 	f.chain = 0
 	giveWeapon(f.char, name)
 	publishBuild(f)
+	publishWeaponLevel(f)
 	updateSpeed(f)
 	send("Equip", f.char, name)
 end
@@ -1241,7 +1310,7 @@ equipHook.Name = "CombatEquip"
 local EQUIP_BUFFER = 1.5
 equipHook.OnInvoke = function(char, name)
 	local f = fighters[char]
-	if not f or not WEAPONS[name] then return false end
+	if not f or not WEAPONS[name] or WEAPONS[name].Creature then return false end
 	if f.weapon == name then return true end
 	f.equipToken = (f.equipToken or 0) + 1
 	local token = f.equipToken
@@ -1363,6 +1432,12 @@ local function spawnDummy(position, opts) -- [ElysiumAdmin] opts: mode (training
 	local f = register(model, nil)
 	f.provoked = {} -- [player fighter] = engaged until (now())
 	f.build = opts.build
+	f.noKnockdown = opts.knockdown == false
+	f.yields = opts.yields == true
+	if opts.hit then
+		f.unhurt = true -- blows land on the creature: the body it sits on takes no wounds
+		f.hitBody = { radius = opts.hit.radius or 1.35, below = opts.hit.below or 2.7, above = opts.hit.above or 2.2, back = opts.hit.back or 0 }
+	end
 	pcall(function() f.root:SetNetworkOwner(nil) end)
 	if opts.weapon and WEAPONS[opts.weapon] then
 		f.weapon = opts.weapon
@@ -1372,6 +1447,7 @@ local function spawnDummy(position, opts) -- [ElysiumAdmin] opts: mode (training
 	end
 	giveWeapon(model, f.weapon)
 	publishBuild(f)
+	publishWeaponLevel(f)
 	updateSpeed(f)
 	local title = ({ passive = "Punching Bag", wanderer = "Wanderer", bandit = "Bandit" })[opts.mode] or "Training Dummy"
 	model.Name = title
@@ -1443,11 +1519,13 @@ local function spawnDummy(position, opts) -- [ElysiumAdmin] opts: mode (training
 					f.hum:MoveTo(f.root.Position)
 					if not f.blocking then
 						local roll = math.random()
+						local beast = WEAPONS[f.weapon].Creature -- [ElysiumKeeper] no guard, one attack at a time
+						if beast then roll *= 0.7 end
 						if roll < 0.2 then
 							attack(f, "Heavy")
 						elseif roll < 0.7 then
 							-- a light combo: sometimes one hit, sometimes the full chain
-							local hits = math.random() < 0.5 and styledWeapon(f).Chain or math.random(1, 3)
+							local hits = beast and 1 or math.random() < 0.5 and styledWeapon(f).Chain or math.random(1, 3)
 							for _ = 1, hits do
 								if not attack(f, "Light") then break end
 								repeat task.wait(0.05) until not attacking(f)
@@ -1474,7 +1552,11 @@ local base = spawnPoint and spawnPoint.Position or Vector3.new(0, 5, 0)
 spawnDummy(base + Vector3.new(0, 3, -25))
 
 -- [ElysiumAdmin] for AdminServer and other scripts:
---   ServerStorage.SpawnDummy:Invoke(position, { mode = "training"|"passive"|"wanderer"|"bandit", weapon = "Sword", respawn = false }) -> model
+--   ServerStorage.SpawnDummy:Invoke(position, { mode = "training"|"passive"|"wanderer"|"bandit", weapon = "Sword", respawn = false,
+--     knockdown = false,  -- blows that would floor it only stagger it
+--     yields = true,      -- at 0 health it leaves the fight unharmed (attribute Yielded) instead of being downed
+--     hit = { radius = 1.8, below = 2.7, above = 5.2, back = 0.8 },  -- its body for blades, studs from the HumanoidRootPart
+--   }) -> model
 local dummyHook = ServerStorage:FindFirstChild("SpawnDummy") or Instance.new("BindableFunction")
 dummyHook.Name = "SpawnDummy"
 dummyHook.OnInvoke = function(position, opts) return spawnDummy(position, opts) end

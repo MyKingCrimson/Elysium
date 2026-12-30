@@ -11,6 +11,7 @@ from __future__ import annotations
 import math
 import os
 import sys
+import tempfile
 from pathlib import Path
 
 import bpy
@@ -100,7 +101,10 @@ def map_box(box: bpy.types.Object, part: str, side: int) -> None:
         for loop in poly.loop_indices:
             co = mesh.vertices[mesh.loops[loop].vertex_index].co
             if face is None:
-                uv.data[loop].uv = (0.01, 0.99)
+                # the ends inside a joint carry on the cloth of the strip they close
+                fx, fy, fw, fh = rects["front"]
+                end = top + (0.04 if n.z > 0 else 0.96) * (bottom - top)
+                uv.data[loop].uv = ((fx + (co.x + 0.5) * fw) / SHEET_W, 1 - (fy + end * fh) / SHEET_H)
                 continue
             fx, fy, fw, fh = rects[face]
             across = {"front": co.x + 0.5, "back": 0.5 - co.x, "right": 0.5 - co.y, "left": co.y + 0.5}[face]
@@ -110,7 +114,7 @@ def map_box(box: bpy.types.Object, part: str, side: int) -> None:
 
 def figure(style: str, helm: str | None, out: Path, tint, fallback: str, skin, base: str = "", pieces: str = "") -> list[bpy.types.Object]:
     """One dressed dummy. A style study only replaces some pieces; the rest come
-    from `fallback`. A piece named <Style><Piece>L is worn on the left side only."""
+    from `fallback`. A piece named <Style><Piece>L is worn on the left side only (+X: the figure faces -Y)."""
     x, scale, made = 0, 1.0, []
     modules = (armour_forged, armour_styles, armour_hide, armour_lore, armour_fantasy, armour_options, armour_gothic, armour_head, armour_body)
     known = {name for mod in modules for name in mod.ITEMS}
@@ -122,9 +126,9 @@ def figure(style: str, helm: str | None, out: Path, tint, fallback: str, skin, b
             continue
         name = style + piece if style + piece in known else fallback + piece
         left = name + "L" if name + "L" in known else name
-        wanted.append((name, part, (1,) if left != name else ((-1, 1) if part in SIDED else (1,))))
+        wanted.append((name, part, (-1,) if left != name else ((-1, 1) if part in SIDED else (1,))))
         if left != name:
-            wanted.append((left, part, (-1,)))
+            wanted.append((left, part, (1,)))
     if helm:
         wanted.append((helm, "Head", (1,)))
     for name, part, sides in wanted:
@@ -176,26 +180,34 @@ def grey_material() -> bpy.types.Material:
     bsdf.inputs["Base Color"].default_value = (0.5, 0.5, 0.5, 1)
     bsdf.inputs["Roughness"].default_value = 0.6
     return mat
-CLOTH_ANCHOR = {"Cape": "UpperTorso", "CoatSkirt": "LowerTorso", "Tabard": "LowerTorso", "BackTabard": "LowerTorso",
-                "SplitSkirtKnee": "LowerTorso", "SplitSkirt": "LowerTorso", "SplitSkirtLong": "LowerTorso"}
+CLOTH_ANCHOR = {"Cape": "UpperTorso", "FoldedCape": "UpperTorso", "CoatSkirt": "LowerTorso", "Tabard": "LowerTorso", "BackTabard": "LowerTorso",
+                "SplitSkirtKnee": "LowerTorso", "SplitSkirt": "LowerTorso", "SplitSkirtLong": "LowerTorso",
+                "ArmingSkirt": "LowerTorso", "ArmingSkirtLong": "LowerTorso", "FoldedTabard": "LowerTorso",
+                "ArmCloak": "UpperArm", "ArmCloakTorn": "UpperArm", "ArmCloakGilt": "UpperArm",
+                "TornCape": "UpperTorso", "ArmingSkirtCoins": "LowerTorso", "ArmingSkirtVine": "LowerTorso", "ArmingSkirtStep": "LowerTorso", "ArmingSkirtLace": "LowerTorso", "ArmingSkirtPleat": "LowerTorso", "GownSkirt": "LowerTorso", "SweptSkirt": "LowerTorso", "FinTrain": "LowerTorso", "CoatTails": "LowerTorso", "LadyGown": "LowerTorso"}
 
 
 def drapes(style: str, x: float, scale: float) -> list[bpy.types.Object]:
     """The set's flowing cloths (look.drapes in the game), shown hanging at rest from their real cloth meshes' grids."""
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "cloth"))
     import cloth_meshes  # noqa: E402
+    CLOTH_ANCHOR.update(getattr(sys.modules.get("panel_cloths"), "ANCHORS", {}))
     made = []
-    for mod in (armour_forged, armour_styles, armour_hide, armour_lore):
+    for mod in (*(sys.modules.get(f"armour_{m}") for m in ("raised", "cuts", "smith", "irons", "cast", "noble", "hunt", "legend", "realms", "second", "steelmaw", "lady", "road")), armour_forged, armour_styles, armour_hide, armour_lore):
+        if made or mod is None:
+            continue
         for kind, colour in getattr(mod, "DRAPES", {}).get(style, []):
             colour = "#B4B4B4" if GREY else colour  # the grey test shows the cloth's shape too (the critic's side view)
-            grid = cloth_meshes.KINDS[kind]()
+            skin = cloth_meshes.sheet(kind)
             _, (px, pz) = BODY[CLOTH_ANCHOR[kind]]
-            rows, cols = len(grid), len(grid[0])
-            verts = [(x + px + p[0] * scale, 300 + p[1] * scale, pz * scale + p[2] * scale) for row in grid for p in row]
-            split = {c for c in range(cols - 1) if math.dist(grid[0][c], grid[0][c + 1]) < 1e-6}  # vents: no cloth across them
-            faces = [(r * cols + c, r * cols + c + 1, (r + 1) * cols + c + 1, (r + 1) * cols + c) for r in range(rows - 1) for c in range(cols - 1) if c not in split]
+            verts = [(x + px + p[0] * scale, 300 + p[1] * scale, pz * scale + p[2] * scale) for p in skin["verts"]]
+            faces = skin["faces"]
             mesh = bpy.data.meshes.new(kind)
             mesh.from_pydata(verts, [], faces)
+            layer = mesh.uv_layers.new()
+            for loop in mesh.loops:
+                layer.data[loop.index].uv = skin["uvs"][loop.vertex_index]
+            mesh.polygons.foreach_set("use_smooth", [True] * len(faces))
             obj = bpy.data.objects.new(style + kind, mesh)
             bpy.context.scene.collection.objects.link(obj)
             solid = obj.modifiers.new("Solid", "SOLIDIFY")
@@ -204,6 +216,16 @@ def drapes(style: str, x: float, scale: float) -> list[bpy.types.Object]:
             mat.use_nodes = True
             mat.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = tuple((int(colour.lstrip("#")[k:k + 2], 16) / 255) ** 2.2 for k in (0, 2, 4)) + (1,)
             mat.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.9
+            if not GREY:  # the cloth's painted map, tinted as the game tints it
+                chart = Path(tempfile.mkdtemp()) / f"{kind}.png"
+                cloth_meshes.paint_map(chart, coat=kind in cloth_meshes.COATS, kind=kind)
+                nodes, links = mat.node_tree.nodes, mat.node_tree.links
+                tex, mix = nodes.new("ShaderNodeTexImage"), nodes.new("ShaderNodeVectorMath")
+                tex.image = bpy.data.images.load(str(chart))
+                mix.operation = "MULTIPLY"
+                mix.inputs[1].default_value = nodes["Principled BSDF"].inputs["Base Color"].default_value[:3]
+                links.new(tex.outputs["Color"], mix.inputs[0])
+                links.new(mix.outputs[0], nodes["Principled BSDF"].inputs["Base Color"])
             mesh.materials.append(mat)
             made.append(obj)
     return made

@@ -2,13 +2,17 @@
 
 Purpose: the owner wants every underarmour crafted from a recipe (Dec 17); there are about fifty, so the
 levels, materials and unlocks follow one rule from each item's rarity and cloth instead of fifty hand edits.
-Usage: python tools/make_underarmour_recipes.py  (reads install/body_cloth_items.lua.txt and src/shared/EquipmentData.lua)
+The drawn outfits (tools/make_wardrobe_items.py) follow their own rule: a metal's outfits take a little of that metal and are
+learned with its first bar, everyday clothes are cheap and learned with the first cloth, lore clothes are taught by the tailor.
+Usage: python tools/make_underarmour_recipes.py  (reads install/body_cloth_items.lua.txt, src/shared/EquipmentData.lua and the outfits)
 """
 from __future__ import annotations
 
 import re
 import zlib
 from pathlib import Path
+
+from make_wardrobe_items import outfits, rarity as rarity_of
 
 ROOT = Path(__file__).resolve().parent.parent
 LEVELS = {"common": (3, 12), "uncommon": (14, 32), "rare": (34, 62), "legendary": (66, 82)}
@@ -58,6 +62,41 @@ KEEP = {
 }
 
 
+# metal: its bar and the smithing level the metal asks (CraftConfig.Materials)
+BARS = {"Copper": ("Bar_Copper", 5), "Iron": ("Bar_Iron", 10), "Silver": ("Bar_Silver", 20), "Steel": ("Bar_Steel", 25), "Cold Iron": ("Bar_ColdIron", 35), "Gold": ("Bar_Gold", 40),
+        "Obsidian": ("Ore_Obsidian", 50), "Crimson": ("Bar_CrimsonSteel", 55), "Platinum": ("Bar_Platinum", 65), "Mithral": ("Bar_Mithral", 75), "Adamantine": ("Bar_Adamantine", 86)}
+# hunting outfits are trimmed with the animal's hide (SkillConfig.Materials) and learned with the first one
+HIDES = {"HareUnder": "HarePelt", "DeerUnder": "DeerHide", "BoarUnder": "BoarHide", "WolfUnder": "WolfPelt", "BearUnder": "BearPelt", "AlphaUnder": "AlphaWolfPelt", "MoonUnder": "MoonmarkedPelt", "Hunter": "DeerHide"}
+STEP = {"medium": 0, "light": 1, "heavy": 2, "mystic": 3}  # the four cuts of a metal come a level apart
+
+
+def outfit_row(o):
+    """(level, materials, unlock) of a drawn outfit."""
+    rare = rarity_of(o)
+    if o.group in BARS:
+        bar, level = BARS[o.group]
+        cloth = 4 + level // 15
+        extra = ("Comp_LeatherStrap", 4 if o.weight == "heavy" else 2)
+        return level + STEP[o.weight], [("Comp_ClothWrap", cloth + (2 if o.weight == "mystic" else 0)), extra, (bar, 2 if o.weight == "heavy" else 1)], f'{{ {{ type = "component", item = "{bar}" }} }}'
+    level = level_of(o.key + "Outfit", rare)
+    if o.group == "Hunting":
+        hide = HIDES[o.key]
+        return level, [("Comp_ClothWrap", 4), ("Comp_LeatherStrap", 2), (hide, 1)], f'{{ {{ type = "component", item = "{hide}" }} }}'
+    if o.group == "Lore":
+        return level, materials(rare, o.style), unlock(o.key, rare)
+    return level, materials(rare, o.style), '{ { type = "component", item = "Comp_ClothWrap" } }'
+
+
+def recipe(item, level, mats, how):
+    listed = ", ".join(f'{{ "{a}", {b} }}' for a, b in mats)
+    return (f'\t{{ output = "{item}", level = {level}, xp = {round(10 + 3.4 * level)}, category = "Underarmour",\n'
+            f'\t\tmaterials = {{ {listed} }}, unlock = {how} }},\n')
+
+
+def taught(item, level):
+    return f'\t\t\t{{ recipe = "Crafting:{item}", skill = "Crafting", level = {max(1, level - 5)} }},\n'
+
+
 def main():
     rows, teach = [], []
     for item, rarity, style in items():
@@ -65,11 +104,14 @@ def main():
             rows.append(KEEP[item])
             continue
         lvl = level_of(item, rarity)
-        mats = ", ".join(f'{{ "{a}", {b} }}' for a, b in materials(rarity, style))
-        rows.append(f'\t{{ output = "{item}", level = {lvl}, xp = {round(10 + 3.4 * lvl)}, category = "Underarmour",\n'
-                    f'\t\tmaterials = {{ {mats} }}, unlock = {unlock(item, rarity)} }},\n')
+        rows.append(recipe(item, lvl, materials(rarity, style), unlock(item, rarity)))
         if rarity in ("rare", "legendary"):
-            teach.append(f'\t\t\t{{ recipe = "Crafting:{item}", skill = "Crafting", level = {max(1, lvl - 5)} }},\n')
+            teach.append(taught(item, lvl))
+    for o in outfits():
+        lvl, mats, how = outfit_row(o)
+        rows.append(recipe(o.key + "Outfit", lvl, mats, how))
+        if '"npc"' in how:
+            teach.append(taught(o.key + "Outfit", lvl))
     path = ROOT / "craft/RecipeConfig.lua"
     text = path.read_text()
     block = BEGIN + "".join(rows) + END

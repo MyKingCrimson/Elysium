@@ -56,8 +56,8 @@ function F.check(player, kind, rid, gemId)
 		if not RS.knows(player, "Smithing:Gem_" .. gemId) then return nil, "Learn to cut that gem first." end
 	end
 	local lvl = S.level(player, rec.skill)
-	local req = Recipes.levelReq(rec, gemId)
-	if lvl < req then return nil, ("You need %s %d."):format(rec.skill, req) end
+	local skill, req = Recipes.lacking(rec, gemId, function(s) return S.level(player, s) end)
+	if skill then return nil, ("You need %s %d."):format(skill, req) end
 	return rec, Recipes.inputs(rec, gemId), lvl
 end
 
@@ -167,7 +167,7 @@ function F.finish(player, inputs)
 	local outId = Recipes.outputId(rec, grade, run.gem)
 	k.reserved = nil
 	local boxed = RS.giveOrBox(player, c, run.kind, outId, rec.outputQty)
-	S.addXP(player, rec.skill, Recipes.xp(rec, run.gem))
+	Recipes.award(rec, run.gem, 1, function(skill, xp) S.addXP(player, skill, xp) end)
 	RS.discover(player)
 	local out = { id = outId, count = rec.outputQty, boxed = boxed, grade = grade, score = math.floor(score + 0.5), recipe = rec.id }
 	-- personal best per recipe (kept in the book, so it saves with it)

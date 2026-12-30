@@ -1,0 +1,23 @@
+#!/usr/bin/env python3
+"""python3 hinges.py CREATURES_DIR FieldKeeper.json RIG.json : the model's file with the axis each plate opens about.
+
+CREATURES_DIR is roblox/models/creatures of the models branch: its field_keeper.py knows the line each plate hangs on, and its
+test_plates.py proves that no plate cuts another when they open about exactly these axes. Needs bpy and numpy."""
+import json, sys
+import numpy as np
+folder, *args = sys.argv[1:]
+sys.path.insert(0, folder)
+sys.argv = sys.argv[:1]  # test_plates.py reads its own
+import field_keeper as creature
+from test_plates import turn
+rig = json.load(open(args[0]))
+skin = creature.SKIN
+for i, a, b in skin.plates:
+    if i < creature.STIFF_ROWS: continue
+    x = (a + b) / 2
+    _, n, d, _ = skin.frame(np.array(skin.edges[i + 1]))
+    axis = skin.root(i, min(x + .1, 1)) - skin.root(i, max(x - .1, -1))
+    axis = axis / np.linalg.norm(axis)
+    if (turn(axis, 1) @ -d) @ -n < 0: axis = -axis  # outward is a positive turn
+    rig["parts"][creature.plate_name(i, a, b)]["hinge"] = [round(float(v), 4) for v in (-axis[0], axis[2], axis[1])]  # building axes -> Roblox
+json.dump(rig, open(args[1], "w"))

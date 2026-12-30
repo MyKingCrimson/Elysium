@@ -133,6 +133,32 @@ do
 	check("a split opens", gap > 0.6, string.format("hem gap %.2f studs", gap))
 end
 
+-- 9. a cape rests over a tail: every point beside or behind it ends on its far side, standing still and running
+do
+	local back = {}
+	for col = 1, cols do back[col] = vector.create(0, 0, 1) end
+	for _, speed in ipairs({ 0, 20 }) do
+		local c = Solver.new(rest(o), cols, rows, cfg)
+		local pierced, longestLink = 0, 0
+		for n = 1, 240 do
+			local at = o + vector.create(0, 0, -speed * n / 60)
+			local tail = Solver.tailBlocks(at + vector.create(0, -1.5, -0.1), vector.create(1, 0, 0), vector.create(0, 1, 0), vector.create(0, 0, 1),
+				vector.create(-0.3, -1.6, 0), vector.create(0.6, 0.1, 1.0))
+			Solver.step(c, pinsAt(at), 1 / 60, { wind = vector.zero, capsules = {}, flutter = 0.3, outward = back, inward = 0.08, boxes = tail })
+			if n > 60 then
+				for i = cols + 1, cols * rows do
+					for _, box in ipairs(tail) do
+						local rel = c.pos[i] - box.centre
+						if math.abs(rel.x) < box.half.x - 0.02 and math.abs(rel.y) < box.half.y - 0.02 and rel.z < box.half.z - 0.02 then pierced += 1 end
+					end
+				end
+				longestLink = math.max(longestLink, longest(c))
+			end
+		end
+		check(string.format("rests over a tail at %d studs/s", speed), pierced == 0, string.format("%d points on the wrong side, longest link x%.2f", pierced, longestLink))
+	end
+end
+
 local t0 = os.clock()
 for _ = 1, 6000 do Solver.step(cloth, pinsAt(o), 1 / 60, body) end
 print(string.format("cost: %.1f microseconds per cloth per frame (5x7, 3 passes, 1 capsule)", (os.clock() - t0) / 6000 * 1e6))

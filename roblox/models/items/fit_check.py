@@ -39,17 +39,21 @@ def inside(p, centre, size, margin):
     return all(abs(p[i] - centre[i]) < size[i] / 2 - margin for i in range(3))
 
 
-def check(name: str, builder, part: str) -> tuple[int, dict[str, int], int]:
+def check(name: str, builder, part: str, workshop=None) -> tuple[int, dict[str, int], int]:
     forge.reset()
-    objs = builder()
     size, (px, pz) = BODY[part]
+    objs = builder()
+    if workshop is not None:  # plate.py pieces: one mesh, modelled in studs instead of unit space
+        objs, scale = [workshop.finish(name, objs)], (1, 1, 1)
+    else:
+        scale = size
     verts = []
     for obj in objs:
         bpy.context.view_layer.update()
         m = obj.matrix_world
         for v in obj.data.vertices:
             w = m @ v.co
-            verts.append((w.x * size[0] + px, w.y * size[1], w.z * size[2] + pz))  # the right-hand copy (+X)
+            verts.append((w.x * scale[0] + px, w.y * scale[1], w.z * scale[2] + pz))  # the right-hand copy (+X)
     hits: dict[str, int] = {}
     own = 0
     for p in verts:
@@ -71,9 +75,10 @@ def main() -> int:
     failed = 0
     for module_name in names:
         module = importlib.import_module(module_name)
+        workshop = getattr(module, "WORKSHOP", None)
         for name, builder in module.ITEMS.items():
             part = module.UNIT_OF[name]
-            total, hits, own = check(name, builder, part)
+            total, hits, own = check(name, builder, part, workshop)
             bad = sum(hits.values())
             worst = ", ".join(f"{k} {v}" for k, v in sorted(hits.items(), key=lambda kv: -kv[1]))
             if bad > total * ALLOWED or own > total * OWN_ALLOWED:

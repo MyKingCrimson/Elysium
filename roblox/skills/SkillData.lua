@@ -41,6 +41,12 @@ D.XPTable = XP
 
 local function speed(skill) return K.Skills.Speed[skill] or 1 end
 
+-- [ElysiumMastery] a fighter's level with a weapon, from its own level and its class level
+function D.mastery(ownLevel, classLevel)
+	local own = K.Mastery.Own
+	return math.floor(own * ownLevel + (1 - own) * classLevel)
+end
+
 -- XP needed to reach level l in this skill
 function D.xpForLevel(skill, l)
 	l = math.clamp(l, 1, K.Skills.MaxLevel)
@@ -173,6 +179,7 @@ end
 -- forged armour type -> the skill that gates it: Strength cut, Dexterity cut, Arcane cut
 local ARMOUR_TYPES = {
 	Helm = "Strength", Cuirass = "Strength", Gauntlets = "Strength", Greaves = "Strength", Sabatons = "Strength",
+	MedHelm = "Strength", MedCuirass = "Strength", MedGauntlets = "Strength", MedGreaves = "Strength", MedBoots = "Strength",
 	DexHelm = "Dexterity", DexCuirass = "Dexterity", DexBracers = "Dexterity", DexGreaves = "Dexterity", DexBoots = "Dexterity",
 	ArcaneCrown = "Magic", ArcaneRobe = "Magic", ArcaneCuffs = "Magic", ArcaneLeggings = "Magic", ArcaneShoes = "Magic",
 }
