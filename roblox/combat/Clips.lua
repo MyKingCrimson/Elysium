@@ -130,6 +130,7 @@ function Clips.signature(move, guard, wdef)
 		end
 	end
 	for i = 1, 3 do eat(move.f[i]) end
+	if move.pause then eat(move.pause) eat(move.rest) end
 	eatPose(guard) eatPose(move.wind) eatPose(move.hit) eatPose(move.follow)
 	for _, list in ipairs({ move.pre or {}, move.post or {} }) do
 		for _, p in ipairs(list) do eat(p.at) eatPose(p.pose) end
@@ -455,7 +456,7 @@ local function solveEdge(clip, wdef, rig)
 		end
 		table.insert(keys, { sm[1], ang or 0, "lin" })
 	end
-	local windAt = round(clip.startup * CFG.Keying.WindAt)
+	local windAt = clip.windAt
 	local roll = { { 0, 0 }, { math.max(1, windAt - 2), 0 }, { math.max(windAt, s - 1), keys[1][2], "inout" } }
 	for _, k in ipairs(keys) do table.insert(roll, k) end
 	table.insert(roll, { e + CFG.Keying.FollowFrames, keys[#keys][2], "lin" })
@@ -592,7 +593,7 @@ local function solveThrustOnce(clip, wdef, rig, hitKey, followKey, straighten)
 			end
 		end
 	end
-	local windAt = round(clip.startup * CFG.Keying.WindAt)
+	local windAt = clip.windAt
 	local carry -- the bend found on the previous key: neighbours stay on the same side
 	for _, key in ipairs(clip.keys) do
 		if key.f >= windAt and key.f <= followKey.f then
@@ -800,13 +801,20 @@ local function solveFloor(clip, wdef, rig)
 end
 
 -- The part of a clip that is pure frame data: length, marks and the lunge in studs.
+-- The frame in which the wind-up pose is reached; it is then held until the blow. move.pause
+-- names that hold in frames, a move without it keeps the share every move had before.
+function Clips.windAt(move)
+	local su = move.f[1]
+	return math.max(2, move.pause and su - move.pause or round(su * CFG.Keying.WindAt))
+end
+
 function Clips.frameData(move)
 	local K = CFG.Keying
 	local su, ac, re = move.f[1], move.f[2], move.f[3]
 	local len = su + ac + re
 	local clip = {
 		id = move.id, kind = move.kind, type = move.type or "slash", src = move.src,
-		len = len, startup = su, active = ac, recovery = re,
+		len = len, startup = su, active = ac, recovery = re, windAt = Clips.windAt(move),
 		marks = {
 			HitStart = su, HitEnd = su + ac,
 			Cancel = su + ac + round(re * ((CFG.Input.DashCancelFromKind or {})[move.kind] or CFG.Input.DashCancelFrom)),
@@ -819,7 +827,7 @@ function Clips.frameData(move)
 	local lunge = move.lunge or 0
 	local retreat = move.retreat or 0
 	if lunge ~= 0 or retreat ~= 0 then
-		local from = round(su * (move.lungeFrom or 0.6))
+		local from = move.pause and su - 2 or round(su * (move.lungeFrom or 0.6))
 		clip.move = { { 0, 0 }, { from, 0 }, { su + ac, lunge, "inout" } }
 		if retreat ~= 0 then
 			table.insert(clip.move, { su + ac + K.FollowFrames, lunge })
@@ -844,7 +852,7 @@ function Clips.bake(move, guard, wdef)
 	local exag = move.exag or (move.legacy and (LEGACY_EXAG[move.kind] or LEGACY_EXAG.light)) or { 1, 1 }
 	local wind = scaleFrom(guard, move.wind, exag[1])
 	local follow = scaleFrom(move.hit, move.follow or move.hit, exag[2])
-	local windAt = math.max(2, round(su * K.WindAt))
+	local windAt = Clips.windAt(move)
 	local hitAt = su + math.max(1, round(ac * K.HitAt))
 	local followAt = su + ac + K.FollowFrames
 	local settleAt = su + ac + math.max(K.FollowFrames + 2, round(re * K.SettleAt))

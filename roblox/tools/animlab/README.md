@@ -13,6 +13,8 @@ measured and filmed without Studio. LUAU is a `luau` binary (github.com/luau-lan
 - `run.py LUAU SRC follow.luau GRADE` prints how many degrees each shown weapon is off the path it hits along, worst first.
 - `touch.py LUAU` tests where your own blow stops on your own screen (TouchGuess), for every weapon and move at three pings.
 - `run.py LUAU SRC scenes.luau SCENE WEAPON > x.json` records a scene (gait, walk, combo, react, ...); `feet.py x.json` measures sliding feet.
+- `run.py LUAU SRC scenes.luau duel WEAPON FOE_WEAPON "Light1:hit Light2:block Heavy:parry" [GAP]` records two fighters: each blow and what the other one does, with the game's hit-stop. Film it with `"cam":1` (the attacker's own camera) or `"cam":-1` (the defender's).
+- A move may name `pause` (frames the wind-up pose is held before the blow) and `rest` (frames the finished pose stays); without them it moves as it always did.
 - `node render.cjs out.mp4 '{"files":["before.json","after.json"], ...}'` films scenes side by side (needs THREE_DIR, and MODELS from `models.luau`).
 
 SRC is a `roblox` folder: a git worktree of an older commit gives the "before".

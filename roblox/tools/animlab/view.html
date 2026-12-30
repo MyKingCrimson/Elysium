@@ -11,6 +11,7 @@ const EXTRA={Sword:[['h',.18,.9,.18,0,-.3,0,'#40302a'],['g',1,.14,.2,0,.25,0,'#8
  Dagger:[['h',.16,.6,.16,0,-.1,0,'#40302a'],['g',.5,.1,.16,0,.25,0,'#8a7340'],['b',.24,1.15,.06,0,.85,0,'#d5dae2']],
  Spear:[['s',.15,8,.15,0,.6,0,'#70503a'],['b',.34,.8,.08,0,4.7,0,'#d5dae2']],
  Greataxe:[['s',.17,5.2,.17,0,.6,0,'#70503a'],['b',.95,1.1,.08,.5,2.75,0,'#c9ced6'],['b2',.95,1.1,.08,-.5,2.75,0,'#c9ced6']]};
+const FOE={...COL,W:'#4d5b6e',RS:'#4d5b6e',LS:'#3f4b5b',RH:'#5a4a3a',LH:'#4b3d30',RK:'#5a4a3a',LK:'#4b3d30'}; // the opponent of a duel
 let R,scenes=[],cam,W,H;
 const mat=(c,m)=>new T.MeshStandardMaterial({color:c,roughness:m?.35:.8,metalness:m?.5:0});
 function body(tint){const g=[];for(const k of ORDER){const s=P[k],n=['RE','LE','RK','LK'].includes(k)?.95:.985;const o=new T.Mesh(new RoundedBoxGeometry(s[0]*n,s[1]+(['RE','LE','RK','LK','RS','LS','RH','LH'].includes(k)?.1:0),s[2]*n,2,.09),mat(COL[k]));o.castShadow=o.receiveShadow=true;g.push(o)}
@@ -25,16 +26,18 @@ window.setup=(list,M,o)=>{W=o.w;H=o.h;const c=document.getElementById('c');R=new
   const cv=document.createElement('canvas');cv.width=cv.height=128;const x2=cv.getContext('2d');x2.fillStyle='#fff';x2.fillRect(0,0,128,128);x2.fillStyle='#d9d4c8';x2.fillRect(0,0,64,64);x2.fillRect(64,64,64,64);const tx=new T.CanvasTexture(cv);tx.wrapS=tx.wrapT=T.RepeatWrapping;tx.repeat.set(75,75);tx.anisotropy=8;const gm=mat('#6f6a5c');gm.map=tx;const gr=new T.Mesh(new T.PlaneGeometry(600,600).rotateX(-Math.PI/2),gm);gr.receiveShadow=true;s.add(gr);const gh=new T.GridHelper(600,300,'#4e4a40','#5a564a');gh.position.y=.01;s.add(gh);
   for(const q of d.props||[]){const m=new T.Mesh(new T.BoxGeometry(q[3],q[4],q[5]),mat('#8c8272'));m.position.set(q[0],q[1],q[2]);m.castShadow=m.receiveShadow=true;s.add(m)}
   const g=body();g.forEach(x=>s.add(x));const w=weapon(d.weapon,M),w2=weapon(d.off,M);s.add(w,w2);
+  let foe=null;if(d.foe){const h=body();h.forEach((x,i)=>{x.material.color.set(FOE[ORDER[i]]);s.add(x)});const a=weapon(d.foe.weapon,M),b=weapon(d.foe.off,M);s.add(a,b);foe=[...h,a,b]}
   // the path of the point
   const tg=new T.BufferGeometry();tg.setAttribute('position',new T.BufferAttribute(new Float32Array(3*2*14),3));const tr=new T.Mesh(tg,new T.MeshBasicMaterial({color:'#f2ead9',transparent:true,opacity:.35,side:T.DoubleSide,depthWrite:false}));const idx=[];for(let i=0;i<13;i++)idx.push(i*2,i*2+1,i*2+2,i*2+1,i*2+3,i*2+2);tg.setIndex(idx);tr.frustumCulled=false;if(o.reach)s.add(tr);
-  scenes.push({s,g,w,w2,l,d,tr})}
+  scenes.push({s,g,foe,w,w2,l,d,tr})}
  cam=new T.PerspectiveCamera(o.fov||38,W/H,.1,200)};
 const v=new T.Vector3();
 window.draw=(f,o)=>{scenes.forEach((S,i)=>{const F=S.d.frames[Math.min(f,S.d.frames.length-1)];const put=(m,k)=>{const j=k*7;m.position.set(F[j],F[j+1],F[j+2]);m.quaternion.set(F[j+4],F[j+5],F[j+6],F[j+3])};S.g.forEach((m,k)=>put(m,k));put(S.w,15);put(S.w2,16);
+  if(S.foe){const G=S.d.foe.frames[Math.min(f,S.d.foe.frames.length-1)];S.foe.forEach((m,k)=>{const j=k*7;m.position.set(G[j],G[j+1],G[j+2]);m.quaternion.set(G[j+4],G[j+5],G[j+6],G[j+3])})}
   if(o.reach){const a=S.tr.geometry.attributes.position;for(let t=0;t<14;t++){const G=S.d.frames[Math.max(0,Math.min(f,S.d.frames.length-1)-t)];const q=new T.Quaternion(G[109],G[110],G[111],G[108]);for(let e=0;e<2;e++){v.set(0,o.reach*(e?1:.45),0).applyQuaternion(q);a.setXYZ(t*2+e,G[105]+v.x,G[106]+v.y,G[107]+v.z)}}a.needsUpdate=true}
   const rx=F[0],rz=F[2];const a=(o.az??70)*Math.PI/180,el=(o.el??12)*Math.PI/180,D=o.dist||13;const cx=o.fixed?o.fixed[0]:rx,cz=o.fixed?o.fixed[1]:rz;const ty=(o.ty??2.7)+(o.rise?Math.max(0,F[1]-2.2):0);
   cam.position.set(cx+Math.sin(a)*Math.cos(el)*D,ty+Math.sin(el)*D,cz-Math.cos(a)*Math.cos(el)*D);cam.lookAt(cx,ty,cz);S.l.position.set(cx+(o.lightx??5),14,cz-6);S.l.target.position.set(cx,0,cz);
-  if(o.cam&&S.d.cams){const c=S.d.cams[Math.min(f,S.d.cams.length-1)],D=o.dist||12.5,e=(o.el??15)*Math.PI/180;cam.position.set(c[0]+Math.sin(c[3])*Math.cos(e)*D,c[1]+Math.sin(e)*D,c[2]+Math.cos(c[3])*Math.cos(e)*D);cam.lookAt(c[0],c[1],c[2])}
+  if(o.cam&&S.d.cams){let c=S.d.cams[Math.min(f,S.d.cams.length-1)];if(o.cam<0){const G=S.d.foe.frames[Math.min(f,S.d.foe.frames.length-1)];c=[c[0],c[1],o.fixed?o.fixed[1]:G[2],c[3]+Math.PI]}const back=o.cam<0?-1:1,D=o.dist||12.5,e=(o.el??15)*Math.PI/180;cam.position.set(c[0]+Math.sin(c[3])*Math.cos(e)*D,c[1]+Math.sin(e)*D,c[2]+Math.cos(c[3])*Math.cos(e)*D);cam.lookAt(c[0],c[1],c[2]);S.l.position.set(c[0]+6*back,13,c[2]+7*back);S.l.target.position.set(c[0],0,c[2]-2*back)}
   R.setViewport(i*W,0,W,H);R.setScissor(i*W,0,W,H);R.render(S.s,cam)});return true};
 window.shot=(f,o)=>{draw(f,o);return document.getElementById('c').toDataURL('image/jpeg',.92)};
 window.ready=1;

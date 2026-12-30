@@ -88,7 +88,7 @@ local function animate(name, wdef, set, move, take, final)
 	local su, ac, re = move.f[1], move.f[2], move.f[3]
 	local len = su + ac + re
 	local hitAt = su + math.max(1, round(ac * K.HitAt))
-	local windAt = math.max(2, round(su * K.WindAt))
+	local windAt = CLIPS.windAt(move)
 	local function at(f)
 		local o = {}
 		for k, v in pairs((CLIPS.sample(old, f, {}))) do o[k] = { v[1], v[2], v[3] } end
@@ -139,7 +139,7 @@ local function animate(name, wdef, set, move, take, final)
 			end
 			local pts = { { 0, g } }
 			for _, p in ipairs(keyed) do table.insert(pts, { p.f, comp(p.pose, key, c) }) end
-			local tw = clampn(windAt + 1 + heavy * 3 + o.wind * lead, 2, su - 3)
+			local tw = clampn(windAt + (move.pause and 0 or 1 + heavy * 3) + o.wind * lead, 2, su - 3)
 			-- the coil keeps drawing back until this part of the body lets go
 			local go = math.max(tw + 1, su - 0.6 + take.shift + o.go * lead)
 			table.insert(pts, { tw, w - (w - g) * 0.07 })
@@ -149,7 +149,7 @@ local function animate(name, wdef, set, move, take, final)
 			-- through the target and beyond: the follow pose is passed at speed, then runs out
 			local tf = su + ac + take.shift * 0.5 + 0.5 + o.follow * (0.8 + heavy * 0.4)
 			table.insert(pts, { tf, fo + (fo - h) * 0.12 })
-			local from = math.max(tf + 1, su + ac + re * (0.26 + o.back))
+			local from = math.max(tf + 1, su + ac + re * (0.26 + o.back), move.rest and su + ac + move.rest + re * o.back or 0)
 			local lastV = fo + (fo - h) * 0.03
 			for i, p in ipairs(posts) do
 				local pf = p.f + math.max(-1, o.follow * 0.5 - 1)
