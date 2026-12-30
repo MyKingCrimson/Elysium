@@ -409,6 +409,8 @@ function ShipSplash.lay(self: any, ex: number, ey: number, ez: number)
 			crown.x, crown.y, crown.z = s.x, s.y, s.z
 		end
 		local base = long * C.Crown.Wide
+		local gone = clamp(2.1 - age * g / max(up, 1), 0, 1) -- torn to nothing while it falls: it never lies down flat on the sea
+		local reach = min(age, 1.2 * up / g)
 		for leaf = 1, self.leaves do
 			local inner = leaf == 2
 			local inboard = inner and long > C.Crown.Over
@@ -421,13 +423,13 @@ function ShipSplash.lay(self: any, ex: number, ey: number, ez: number)
 					local rise = up * hand
 					local h = max(rise * age - g * age * age / 2, 0)
 					local face = 0.6 - 1.5 * a -- from ahead of the stem to a little aft of square
-					local out = (0.6 + rise * age * C.Crown.Out * (inboard and -0.35 or inner and 0.45 or 1) * k) * turn
-					local along = -a * base + sin(face) * rise * age * C.Crown.Out * 0.7 * k
+					local out = (0.6 + rise * reach * C.Crown.Out * (inboard and -0.35 or inner and 0.45 or 1) * k) * turn
+					local along = -a * base + sin(face) * rise * reach * C.Crown.Out * 0.7 * k
 					X[c] = crown.x + rx * out + fx * along
 					Y[c] = crown.y - 0.6 + (h + 0.6) * sin(k * 1.6) * 1.0004
 					Z[c] = crown.z + rz * out + fz * along
 					U[c], V[c] = a * C.Crown.Tile + 0.33 * leaf + 0.5 * q, 0.49 * (1 - k)
-					A[c] = clamp(h / (1.2 * size), 0, 1) * (1 - 0.35 * k * clamp(age * g / max(up, 1), 0, 1)) * clamp(age * 14, 0, 1) * (i == fan and 0 or i == 1 and 0.7 or 1) * (j == 0 and 0.35 or 1)
+					A[c] = clamp(h / (1.2 * size), 0, 1) * (1 - 0.35 * k * clamp(age * g / max(up, 1), 0, 1)) * gone * clamp(age * 14, 0, 1) * (i == fan and 0 or i == 1 and 0.7 or 1) * (j == 0 and 0.35 or 1)
 				end
 			end
 		end
