@@ -3,6 +3,9 @@
 Playtest file first. Studio in front, no other Studio window open, quality High. Frame times: `roblox/tools/bugfix/perf.lua`
 (standing) and `move_core.lua` (riding). Compare old and new in one session, old-new-old-new, because fps drifts down over time.
 
+0. Old map (the owner said yes on Dec 30, with a backup): save a full backup file and check that it opens. Search every script
+   of the open file for `OldElysiumMap`; if one names it, stop. Then delete only `ServerStorage.OldElysiumMap`, play, visit
+   Hearthholm and one city, and only then save. Playtest file first, then the main file.
 1. Save a copy, read it with `place_check.py`, make fresh `layers_fix.py` installers from it, run them. Look at Lumengard and
    Auramvale from a hill about 600 and 1,500 studs away, before and after. If it still shimmers from afar, raise `APART`.
 2. Long ride: 25 minutes Hearthholm, Brewham, Auramvale, Vessina and back. Every minute: fps, `Stats.InstanceCount`, memory.
