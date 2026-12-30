@@ -6,6 +6,8 @@
 local Theme = require((script.Parent :: Instance):WaitForChild("ElysiumTheme")) :: any
 local S = Theme.Strike
 
+local DEEP = S.StormLight:Lerp(Theme.Color.Bg, 0.72) -- the dark violet of a storm cloud: what the white stands out from
+local DUST = Theme.Color.Fog:Lerp(S.Cut, 0.7)
 local BigFrom = 0.75 -- strength from which a hit is a power move (heavy, skill, finisher): the school shows its last act
 
 return {
@@ -69,6 +71,68 @@ return {
 			Spark = { Asset = "Spark", Life = { 0.18, 0.4 }, Speed = { 5, 13 }, Spread = 75, Rise = -34, Size = { 0.12, 0.02 }, Alpha = { 0, 0.3 }, Emission = 1, Bright = 2, Velocity = true, Colors = { S.StormCore, S.Storm }, ZOffset = 1, Count = { [0] = 4, 8, 14, 20 } },
 			Mote = { Asset = "StrikeGlow", Life = { 0.22, 0.4 }, Speed = { 4, 8 }, Spread = 4, Size = { 0.1, 0.03 }, Alpha = { 0.1, 0.6 }, Emission = 1, Bright = 2, Colors = { S.StormCore }, ZOffset = 0.5, Count = { [0] = 0, 0, 1, 1 } },
 			Dust = { Asset = "Dust", Lit = true, Life = { 0.45, 0.75 }, Speed = { 8, 14 }, Spread = 12, Drag = 4, Rise = 1, Size = { 0.7, 2.3 }, Alpha = { 0.6, 0.85 }, Emission = 0, Colors = { Theme.Color.Fog }, ZOffset = 0, Count = { [0] = 0, 1, 2, 2 } },
+		},
+	},
+
+	-- The storm as a heavy strike (owner, Dec 30: "the strikes need heavy vfx work"): StrikeStorm draws it.
+	stormHeavy = {
+		Name = "Storm", Element = "StormHeavy", OwnHit = true, NoSparks = true, NoDust = true, BigFrom = BigFrom,
+		Needs = { "StormBoltA", "StormBoltB", "StormArcA", "StormArcB", "StormCutCloud", "StormCutVeins", "StormScorch", "StormChar", "StormRing", "StormBurst", "StormSmoke" },
+		Cut = { Body = S.StormCore, Rim = S.StormCore, Linger = { 0.1, 0.13 }, Width = 0.5, Emission = 0.5 }, -- the white cut every strike has; the cloud hangs under it
+		Light = { Color = S.StormLight:Lerp(S.StormCore, 0.35), Brightness = 3.4, Range = 30, Fade = 0.5, Hard = 0.034, Rest = 0.6, Flash = true },
+		Along = 1, Cap = { [0] = 1, 2, 2, 3 }, -- power moves at once
+		Tint = S.Storm:Lerp(S.StormGlow, 0.45), Bright = 2, GlowDay = 0.5, GlowNight = 1, -- violet at its edges; where it is thick it burns out to white by itself
+		ArcPictures = { "StormArcA", "StormArcB" }, Arcs = { [0] = 4, 14, 26, 40 }, -- arcs alive at once
+		Limbs = { "UpperTorso", "Head", "RightUpperArm", "LeftUpperArm", "RightHand", "LeftHand", "RightLowerLeg", "LeftLowerLeg", "LowerTorso" },
+		-- charge on the blade
+		Blade = { Stays = 0.8, Every = { [0] = 0, 0.12, 0.07, 0.05 }, Wide = 0.6, Bright = 1.8, Drip = 0.05 },
+		-- the cut
+		Wake = {
+			Element = "StormWake", Cap = { [0] = 0, 2, 4, 6 }, Pieces = { [0] = 0, 8, 12, 16 }, Piece = 1.1, Picture = 9, Life = 0.28, Swell = 0.35, Lean = 0.5, Corner = 0.8, -- Piece = studs each covers; Picture = studs one length of the picture covers; Swell = how much wider it hangs before it is gone
+			Layers = {
+				{ Picture = "StormCutCloud", Tint = DEEP, Emission = 0, Wide = 4, Out = 0.25, Alpha = 0.2, Ends = 1, Z = -0.1 },
+				{ Picture = "StormCutVeins", Tint = S.Storm:Lerp(S.StormGlow, 0.45), Emission = 0.6, Night = 1, Bright = 2.2, Wide = 2.7, Out = 0.05, Alpha = 0, Ends = 0.7, Z = 0.1, From = 1 },
+			},
+		},
+		Tendrils = { First = 1.5, Apart = { 1.3, 2.4 }, Count = { [0] = 0, 3, 6, 9 }, Long = { 1.4, 3 }, Wide = 0.75, Life = { 0.14, 0.24 } },
+		-- the hit
+		HitArcs = { [0] = 1, 3, 5, 7 }, BodyEvery = { [0] = 0.2, 0.09, 0.06, 0.045 }, DustRing = { [0] = 0, 3, 5, 6 },
+		Scorch = { Size = { 1.9, 2.5, 3.1, 8 }, Glow = { 0.6, 1.9 }, Stays = { 2, 6 }, Runs = 0.09, Bright = { 2, 3.2 }, Emission = 0.6, Char = Theme.Color.Bg:Lerp(DEEP, 0.4), CharAlpha = 0.25, CharFrom = 1 }, -- studs from the middle: first, second, third hit, power move
+		TouchSize = { 4.5, 5.5 },
+		-- stones
+		Stones = { [0] = 0, 8, 14, 20 }, StonesLight = { [0] = 0, 2, 4, 6 }, StoneMost = { [0] = 0, 16, 32, 48 }, Stone = { 0.22, 0.85 }, Around = { 1, 4.4 }, Lift = 3.4, Hang = 0.95, Fall = 95, Kick = 15, Rest = 1.5,
+		StoneColor = Theme.Color.Fog:Lerp(S.Cut, 0.2), StoneDark = Theme.Color.Fog:Lerp(Theme.Color.Bg, 0.45), Material = Enum.Material.SmoothPlastic,
+		Slabs = { Count = { [0] = 0, 5, 8, 11 }, Out = { 2.3, 3.4 }, Size = { 0.9, 1.7 }, Lean = { 25, 50 } },
+		-- the power move: the air charges, then the sky comes down
+		Power = { Wait = 0.3, Sky = 12.5, Clouds = { [0] = 0, 5, 9, 14 }, Drawn = { [0] = 0, 8, 14, 20 }, Every = { [0] = 0.2, 0.06, 0.04, 0.03 } }, -- Wait = looks only: the damage is the server's and already done
+		Bolt = {
+			High = 26, Slant = 2.5, Life = 0.55,
+			Layers = { -- Day, Night = how much is light and not paint; At, Lasts = seconds
+				{ Picture = "StormBoltA", Tint = DEEP, Day = 0, Night = 0, Bright = 1, Wide = 16, Alpha = 0.25, At = 0, Lasts = 0.4, Z = -0.6 }, -- a dark body behind it: without it white has nothing to stand out from by day
+				{ Picture = "StrikeGlow", Tint = S.StormLight, Day = 0.4, Night = 1, Bright = 1, Wide = 8, Alpha = 0.6, At = 0, Lasts = 0.5, Z = -0.3, From = 1 },
+				{ Picture = "StormBoltA", Tint = S.Storm:Lerp(S.StormGlow, 0.35), Day = 0.6, Night = 1, Bright = 1.6, Wide = 14, Alpha = 0, At = 0, Lasts = 0.17, Thin = 0.85, Z = 0.5 },
+				{ Picture = "StormBoltB", Tint = S.Storm:Lerp(S.StormGlow, 0.45), Day = 0.6, Night = 1, Bright = 1.6, Wide = 13, Alpha = 0, At = 0.07, Lasts = 0.24, Thin = 0.75, Z = 0.55 },
+				{ Picture = "StormArcA", Tint = S.Storm:Lerp(S.StormGlow, 0.6), Day = 0.6, Night = 1, Bright = 2, Wide = 6, Alpha = 0, At = 0.18, Lasts = 0.36, Thin = 0.3, Z = 0.6, From = 1 },
+			},
+		},
+		Nova = 2.3, RingWide = 12.5, WaveRing = { [0] = 0, 6, 9, 12 }, Plume = { [0] = 0, 2, 4, 6 },
+		Left = { Seconds = 1.3, Every = { [0] = 0.4, 0.12, 0.07, 0.045 } },
+		-- the screen, only near the fight: {brightness, contrast, saturation}. Hard is the one flash of the strike (left out with reduced flashing)
+		Screen = { From = 1, Near = 35, Far = 70, Dark = { -0.11, 0.1, -0.35 }, DarkNight = { -0.02, 0, -0.3 }, Hard = { -0.02, 1.2, -1 }, HardNight = { 0.24, 0.6, -1 }, After = { 0.16, 0.25, -0.3 }, Tint = Color3.new(0.86, 0.85, 1), HardFor = 0.034, AfterFor = 0.22, Back = 0.45 },
+		Puffs = {
+			Star = { Asset = "StormBurst", Flipbook = 4, Life = { 0.2, 0.24 }, Speed = { 0, 0 }, Spread = 0, Size = { 2.6, 3.4 }, Turn = 180, Alpha = { 0, 0 }, Emission = 0.6, Bright = 1.8, Colors = { S.StormCore, S.Storm:Lerp(S.StormGlow, 0.5) }, ZOffset = 1.6, Count = { [0] = 1, 1, 1, 1 } },
+			StarDark = { Asset = "StormBurst", Flipbook = 4, Life = { 0.24, 0.28 }, Speed = { 0, 0 }, Spread = 0, Size = { 3.5, 4.4 }, Turn = 180, Alpha = { 0.1, 0.3 }, Emission = 0, Colors = { DEEP }, ZOffset = 1.4, Count = { [0] = 0, 1, 1, 1 } },
+			Ring = { Asset = "StormRing", Life = { 0.16, 0.18 }, Speed = { 0, 0 }, Spread = 0, Size = { 0.8, 3.4 }, Turn = 180, Alpha = { 0.35, 0.85 }, Emission = 0.7, Bright = 1, Colors = { S.Storm:Lerp(S.StormGlow, 0.3) }, ZOffset = 1.5, Count = { [0] = 0, 1, 1, 1 } },
+			Core = { Asset = "StrikeGlow", Life = { 0.1, 0.12 }, Speed = { 0, 0 }, Spread = 0, Size = { 1.4, 0.6 }, Alpha = { 0.1, 0.4 }, Emission = 1, Bright = 1.2, Colors = { S.StormCore }, ZOffset = 1.7, Count = { [0] = 1, 1, 1, 1 } },
+			Splinter = { Asset = "Spark", Squash = 1.3, Life = { 0.16, 0.36 }, Speed = { 16, 46 }, Spread = 55, Drag = 6, Rise = -20, Size = { 0.42, 0.05 }, Alpha = { 0, 0.2 }, Emission = 0.8, Bright = 2.5, Velocity = true, Colors = { S.StormCore, S.Storm }, ZOffset = 1.5, Count = { [0] = 5, 10, 18, 26 } },
+			Drip = { Asset = "Spark", Squash = 0.7, Life = { 0.25, 0.45 }, Speed = { 0.5, 3 }, Spread = 80, Rise = -30, Size = { 0.13, 0.02 }, Alpha = { 0, 0.3 }, Emission = 1, Bright = 2.5, Velocity = true, Colors = { S.StormCore, S.Storm }, ZOffset = 0.4, Count = { [0] = 0, 0, 1, 2 } },
+			Drawn = { Asset = "Spark", Squash = 1.6, Life = { 0.16, 0.22 }, Speed = { 26, 34 }, Spread = 3, Size = { 0.34, 0.1 }, Alpha = { 0.1, 0 }, Emission = 0.8, Bright = 2.5, Velocity = true, Colors = { S.Storm, S.StormCore }, ZOffset = 0.5, Count = { [0] = 0, 1, 1, 1 } },
+			Rain = { Asset = "Spark", Squash = 1, Life = { 0.6, 1.2 }, Speed = { 14, 32 }, Spread = 50, Drag = 0.8, Rise = -55, Size = { 0.2, 0.03 }, Alpha = { 0, 0.2 }, Emission = 1, Bright = 2.5, Velocity = true, Colors = { S.StormCore, S.Storm, S.StormGlow }, ZOffset = 0.6, Count = { [0] = 0, 12, 24, 40 } },
+			Puff = { Asset = "StormSmoke", Flipbook = 4, Lit = 0.6, Life = { 0.45, 0.65 }, Speed = { 4, 7 }, Spread = 25, Drag = 4, Rise = 1, Size = { 1.1, 1.9 }, Turn = 40, Alpha = { 0.2, 0.35 }, Emission = 0, Colors = { S.StormGlow:Lerp(DEEP, 0.3), DEEP }, ZOffset = 0.2, Count = { [0] = 0, 1, 2, 2 } },
+			Dust = { Asset = "StormSmoke", Flipbook = 4, Lit = true, Life = { 0.45, 0.7 }, Speed = { 7, 11 }, Spread = 12, Drag = 5, Rise = 1, Size = { 1.1, 2.2 }, Turn = 40, Alpha = { 0.35, 0.5 }, Emission = 0, Colors = { DUST }, ZOffset = 0, Count = { [0] = 0, 1, 1, 1 } },
+			Wave = { Asset = "StormSmoke", Flipbook = 4, Lit = true, Life = { 0.6, 0.95 }, Speed = { 24, 36 }, Spread = 9, Drag = 4.2, Rise = 1.5, Size = { 1.3, 3.4 }, Turn = 40, Alpha = { 0.4, 0.62 }, Emission = 0, Colors = { DUST }, ZOffset = 0, Count = { [0] = 0, 1, 1, 2 } },
+			Plume = { Asset = "StormSmoke", Flipbook = 4, Lit = 0.5, Life = { 1.2, 2.1 }, Speed = { 2, 5 }, Spread = 25, Drag = 1, Rise = 1.5, Size = { 1.8, 3.8 }, Turn = 40, Alpha = { 0.15, 0.4 }, Emission = 0, Colors = { S.StormGlow, S.StormGlow:Lerp(DEEP, 0.6), DEEP, DEEP }, ZOffset = -0.3, Count = { [0] = 0, 1, 1, 1 } },
+			Cloud = { Asset = "StormSmoke", Flipbook = 4, Lit = 0.4, Life = { 0.95, 1.25 }, Speed = { 2, 5 }, Spread = 10, Drag = 1, Size = { 3.4, 5.6 }, Turn = 60, Hold = 0.6, Alpha = { 0.1, 0.25 }, Emission = 0, Colors = { DEEP:Lerp(S.StormGlow, 0.5), DEEP:Lerp(S.StormGlow, 0.2) }, ZOffset = -0.5, Count = { [0] = 0, 1, 1, 1 } },
 		},
 	},
 

@@ -15,10 +15,10 @@ local bursts = {}
 M.onEmit(function(e, count)
 	local c = frameOf(e.Parent)
 	local a = e.Acceleration or vec()
-	table.insert(bursts, string.format('{"n":%d,"p":[%s],"d":[%s],"tex":"%s","life":[%s,%s],"speed":[%s,%s],"spread":%s,"drag":%s,"acc":[%s],"size":%s,"alpha":%s,"col":%s,"em":%s,"z":%s,"flip":%d,"vel":%d,"br":%s,"lit":%s,"turn":%s}',
+	table.insert(bursts, string.format('{"n":%d,"p":[%s],"d":[%s],"tex":"%s","life":[%s,%s],"speed":[%s,%s],"spread":%s,"drag":%s,"acc":[%s],"size":%s,"alpha":%s,"col":%s,"em":%s,"z":%s,"flip":%d,"vel":%d,"br":%s,"lit":%s,"turn":%s,"sq":%s}',
 		count, v3(c.Position), v3(c.UpVector), e.Texture, n(e.Lifetime.Min), n(e.Lifetime.Max), n(e.Speed.Min), n(e.Speed.Max), n(e.SpreadAngle.X), n(e.Drag or 0), v3(a),
 		keys(e.Size, n), keys(e.Transparency, n), keys(e.Color, rgb), n(e.LightEmission), n(e.ZOffset or 0),
-		if e.FlipbookLayout then (if tostring(e.FlipbookLayout):find("8x8") then 8 elseif tostring(e.FlipbookLayout):find("4x4") then 4 else 2) else 0, if tostring(e.Orientation):find("VelocityParallel") then 1 else 0, n(e.Brightness or 1), n(e.LightInfluence), if e.Rotation then n(e.Rotation.Max) else "0"))
+		if e.FlipbookLayout then (if tostring(e.FlipbookLayout):find("8x8") then 8 elseif tostring(e.FlipbookLayout):find("4x4") then 4 else 2) else 0, if tostring(e.Orientation):find("VelocityParallel") then 1 else 0, n(e.Brightness or 1), n(e.LightInfluence), if e.Rotation then n(e.Rotation.Max) else "0", if e.Squash then n(e.Squash.Keypoints[1].Value) else "0"))
 end)
 
 return {
@@ -49,6 +49,21 @@ return {
 				table.insert(bones, string.format('{"mesh":"%s","col":[%s],"tr":%s,"tex":"%s","bones":[%s]}', d.Name, rgb(d.Color), n(d.Transparency or 0), d.TextureID or "", table.concat(list, ",")))
 			end
 		end
-		return string.format('{"t":%s,"beams":[%s],"lights":[%s],"bursts":[%s],"meshes":[%s],"stones":[%s],"ice":[%s],"mouth":%s}', n(t), table.concat(beams, ","), table.concat(lights, ","), table.concat(bursts, ","), table.concat(bones, ","), table.concat(stones, ","), table.concat(ice, ","), if mouth then "[" .. v3(mouth.WorldPosition) .. "," .. v3(mouth.WorldCFrame.LookVector) .. "]" else "null")
+		local high, cc = {}, "null"
+		for _, d in ws:GetDescendants() do
+			if d.d.ClassName == "Highlight" and d.Adornee and d.FillTransparency < 1 then
+				table.insert(high, string.format('{"who":"%s","a":%s,"col":[%s]}', d.Adornee.Name, n(1 - d.FillTransparency), rgb(d.FillColor)))
+			end
+		end
+		for _, d in ws.CurrentCamera:GetChildren() do
+			if d.d.ClassName == "ColorCorrectionEffect" and d.Enabled then cc = string.format("[%s,%s,%s,%s]", n(d.Brightness), n(d.Contrast), n(d.Saturation), rgb(d.TintColor)) end
+		end
+		local sent = {}
+		if TOUCHES then
+			for _, s in TOUCHES do table.insert(sent, string.format('{"kind":"%s","p":[%s],"size":%s}', s.kind, v3(s.p), n(s.size))) end
+			table.clear(TOUCHES)
+		end
+		local extra = string.format('"high":[%s],"cc":%s,"touch":[%s],', table.concat(high, ","), cc, table.concat(sent, ","))
+		return string.format('{"t":%s,' .. extra .. '"beams":[%s],"lights":[%s],"bursts":[%s],"meshes":[%s],"stones":[%s],"ice":[%s],"mouth":%s}', n(t), table.concat(beams, ","), table.concat(lights, ","), table.concat(bursts, ","), table.concat(bones, ","), table.concat(stones, ","), table.concat(ice, ","), if mouth then "[" .. v3(mouth.WorldPosition) .. "," .. v3(mouth.WorldCFrame.LookVector) .. "]" else "null")
 	end,
 }

@@ -42,6 +42,18 @@ local StrikeData = {
 		SeaStrikeSkin = 71975877322129, -- [sea_strike_skin.png] streaks and foam on the sheet of water; its clear parts show the mesh's colour
 		HolyStrikeWedge = 81938060510784, -- [holy_strike_wedge.png] one line of the Wholeness sign
 		HolyStrikeStar = 76613369251454, -- [holy_strike_star.png] the star in its middle
+		-- The heavy storm strike, made by roblox/models/strikefx/storm_textures.py (out/heavy). While one is 0 the storm keeps its combo look.
+		StormBoltA = 0, -- [storm_bolt_a.png] the whole branching bolt
+		StormBoltB = 0, -- [storm_bolt_b.png] a second shape of it
+		StormArcA = 0, -- [storm_arc_a.png] one arc with its side branches
+		StormArcB = 0, -- [storm_arc_b.png]
+		StormCutCloud = 0, -- [storm_cut_cloud.png] torn cloud behind the blade, tiles along it
+		StormCutVeins = 0, -- [storm_cut_veins.png] the lightning inside it
+		StormScorch = 0, -- [storm_scorch.png] the figure lightning leaves in the ground
+		StormChar = 0, -- [storm_char.png] burnt ground under it
+		StormRing = 0, -- [storm_ring.png] shock ring
+		StormBurst = 0, -- [storm_burst.png] 4x4 flipbook, a star of lightning
+		StormSmoke = 0, -- [storm_smoke.png] 4x4 flipbook, one billow in light and shade
 		BreathFrostCloud = 0, -- [breath_frost_cloud.png] 8x8 flipbook of curling fog, for a creature's cold breath (BreathData)
 	},
 
@@ -212,8 +224,8 @@ local StrikeData = {
 	Schools = {
 		Attribute = "StrikeSchool",
 		-- "combo" = the strikes redesigned as whole combos (owner, Dec 24; rows in StrikeComboData, drawn by StrikeCombos),
-		-- "classic" = the looks below, one strike at a time. A workspace attribute of the name LookAttribute wins, so the two can be compared in Play.
-		Look = "combo", LookAttribute = "StrikeLook", Combo = ComboRows,
+		-- "heavy" = StrikeStorm for the storm, the combos for the rest; "combo" = the quieter storm; "classic" = the looks below, one strike at a time. A workspace attribute of the name LookAttribute wins, so the two can be compared in Play.
+		Look = "heavy", LookAttribute = "StrikeLook", Combo = ComboRows,
 		-- schools whose new look is in the place but still waits for the owner's yes: they show the classic one unless the attribute says "combo"
 		Waiting = {} :: { [string]: boolean },
 		Order = { "fire", "storm", "sea", "holy", "blood" },

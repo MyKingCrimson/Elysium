@@ -45,7 +45,9 @@ local function fighter(name, at, look)
 	return { model = m, trail = trail, angle = angle }
 end
 
-ws:SetAttribute(DATA.Schools.LookAttribute, "combo") -- the new looks, also of schools that still wait for a yes
+local LOOK = if ONLY[1] == "heavy" then "heavy" else "combo"
+if LOOK == "heavy" then ONLY[1] = "storm" end
+ws:SetAttribute(DATA.Schools.LookAttribute, LOOK) -- the new looks, also of schools that still wait for a yes
 local peakBeams, peakLights = 0, 0
 local flashes = {}
 local function frame(dt)
@@ -58,7 +60,7 @@ local function frame(dt)
 		if d.d.ClassName == "PointLight" then
 			lights += 1
 			-- the hard flash is the storm light's, told apart by its colour: a fire's glow may be as bright but swells softly
-			local bolt = DATA.Schools.Rows.storm.Light
+			local bolt = (if LOOK == "heavy" then DATA.Schools.Combo.stormHeavy else DATA.Schools.Combo.storm).Light
 			if d.Color == bolt.Color and d.Brightness >= bolt.Brightness - 0.01 and not d.d.seen then
 				d.d.seen = true
 				table.insert(flashes, now)
@@ -134,12 +136,14 @@ for _, school in ONLY do
 end
 -- a school that waits for the owner's yes keeps the older look until the attribute asks for the new one
 ws:SetAttribute(DATA.Schools.LookAttribute, nil)
-for school in DATA.Schools.Combo do
+for school in DATA.Schools.Rows do
+	local combo = DATA.Schools.Combo[school .. "Heavy"] or DATA.Schools.Combo[school]
+	if not combo then continue end
 	a[1].model:SetAttribute("StrikeSchool", school)
 	local shown = Schools.rowOf(a[1].model)
-	assert(shown == (if DATA.Schools.Waiting[school] then DATA.Schools.Rows else DATA.Schools.Combo)[school], school .. ": wrong look")
+	assert(shown == (if DATA.Schools.Waiting[school] then DATA.Schools.Rows[school] else combo), school .. ": wrong look")
 end
-ws:SetAttribute(DATA.Schools.LookAttribute, "combo")
+ws:SetAttribute(DATA.Schools.LookAttribute, LOOK)
 -- reduced flashing: no storm flash at all
 me:SetAttribute("ReducedFlashing", true)
 for _, f in a do f.model:SetAttribute("StrikeSchool", "storm") end

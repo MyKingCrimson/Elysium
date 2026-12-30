@@ -1,0 +1,95 @@
+"""Films a strike in a real fight: the game's own fighters and animations, on Hearthholm's green, from the player's camera.
+Usage: python3 duel.py <school> <out folder> [--weapon Greatsword] [--look combo|heavy|classic] [--q 3] [--night] [--t 1.5,2,...] [--movie [--from s] [--to s]]
+Needs luau in $LUAU, a copy of tools/strikepreview/scene3d with three.js in $SCENE, and the green (green_p.bin, green_c.bin: triangles
+and colours cut from project file hearthholm-village-v4.glb round (-6900, 124.3, 4900)) in $GREEN."""
+import argparse, gzip, json, os, re, runpy, shutil, subprocess, sys, tempfile
+HERE = os.path.dirname(os.path.abspath(__file__)); RB = os.path.join(HERE, '..', '..'); T = os.path.join(HERE, '..', 'test'); SRC = os.path.join(RB, 'src', 'shared')
+a = argparse.ArgumentParser(); a.add_argument('school'); a.add_argument('out'); a.add_argument('--weapon', default='Greatsword'); a.add_argument('--look', default='heavy'); a.add_argument('--q', type=int, default=3)
+a.add_argument('--night', action='store_true'); a.add_argument('--t', default=''); a.add_argument('--movie', action='store_true'); a.add_argument('--from', dest='t0', type=float, default=0); a.add_argument('--to', dest='t1', type=float, default=99); a.add_argument('--step', type=int, default=1)
+a.add_argument('--cam', default='', help='a second look: side or close'); a.add_argument('--reduced', action='store_true'); a.add_argument('--stats', action='store_true')
+o = a.parse_args(); LUAU = os.environ.get('LUAU', '/tmp/luau/luau'); shared = os.environ.get('SCENE', '/tmp/fx3'); GREEN = os.environ.get('GREEN', '/tmp')
+read = lambda *p: open(os.path.join(*p), encoding='utf-8').read()
+D = json.load(gzip.open(os.path.join(HERE, 'duel', o.weapon + '.json.gz'))); W = json.load(open(os.path.join(HERE, 'duel', 'weapons.json')))
+for c in D['cams']: c[3] += .38 # the player looks a little past their own shoulder, as one does in a fight
+BLADE = {'Greatsword': (.8, 5.1), 'Katana': (.35, 3.62), 'Sword': (.35, 3.45)}[o.weapon]
+def source(name):
+    text, n = read(SRC, name + '.lua'), iter(range(900000001, 900000099))
+    return re.sub(r'(\t\w+ = )0(, -- \[\w+\.png\])', lambda m: m[1] + str(next(n)) + m[2], text) if name == 'StrikeData' else text
+def quote(s):
+    n = 1
+    while ']' + '=' * n + ']' in s: n += 1
+    return '[%s[\n%s]%s]' % ('=' * n, s, '=' * n)
+outs = os.path.join(RB, 'models', 'strikefx', 'out')
+skins = json.load(open(os.path.join(outs, 'blood', 'splashes.json'))); skins.update(json.load(open(os.path.join(outs, 'combo', 'sheet.json'))))
+# swings: where the trail is on (1-based frames), the hit in it
+groups = []
+for f in D['ons']:
+    if groups and f - groups[-1][-1] < 9: groups[-1].append(f)
+    else: groups.append([f])
+swings = []
+for g in groups:
+    hit = [h for h in D['hits'] if g[0] <= h[0] <= g[-1] + 9]
+    kind = hit[0][1] if hit else 'light'; wide, life = {'light': (.55, .11), 'heavy': (1, .22)}[kind]
+    swings.append('{from=%d,to=%d,hit=%d,kind="%s",life=%g,width=%g}' % (g[0], g[-1], hit[0][0] if hit else -1, kind, life, wide))
+lst = lambda rows: '{%s}' % ',\n'.join('{%s}' % ','.join('%g' % v for v in r) for r in rows)
+# the hit-stop holds the blade: the move's own clock stands still there
+clock, x = [], 0
+for i, F in enumerate(D['frames']):
+    if i and max(abs(p - q) for p, q in zip(F[105:112], D['frames'][i - 1][105:112])) > 1e-4: x += 1
+    clock.append(x)
+WAYCODE = '''local W = { now = 1, swing = nil } local CF, V = CFrame, Vector3
+local ME, CLOCK_, TIP, BASE = %s, {%s}, %g, %g
+local rows = {} for i, c in CLOCK_ do rows[c] = i end
+local function pose(i) local F = ME[i] local w, x, y, z = F[109], F[110], F[111], F[112]
+ return V.new(F[106] - F[1], F[107] - 3 - math.max(0, F[2] - 2.4), F[108] - F[3]), V.new(2 * (x * y - z * w), 1 - 2 * (x * x + z * z), 2 * (y * z + x * w)) end
+function W.frame() return CLOCK_[W.now] end
+function W.at(_, f) local a = rows[math.clamp(math.floor(f), 0, #rows)] local b = rows[math.clamp(math.ceil(f), 0, #rows)] or a
+ local p, u = pose(a) local q, v = pose(b) local k = f %% 1 local at, up = p:Lerp(q, k), u
+ local d = math.clamp(u:Dot(v), -1, 1) local th = math.acos(d) if th > 1e-3 and th < 3.1 then up = u * (math.sin((1 - k) * th) / math.sin(th)) + v * (math.sin(k * th) / math.sin(th)) end
+ local s = W.swing and W.swing.width or 1 return at + up * (TIP + (BASE - TIP) * s), at + up * TIP end
+function W.clip() local s = W.swing if not s then return nil, 0, 0 end return s, CLOCK_[s.from], CLOCK_[s.to] end
+return W''' % (lst(D['frames']), ','.join(map(str, clock)), BLADE[1], BLADE[0])
+TOUCH = 'local W = { sent = {} } function W.send(kind, p, o) local s = { kind = kind, p = p, size = o and o.Size or 1, n = #W.sent } table.insert(W.sent, s) return s end function W.reach() return 0 end function W.field() return 0 end return W'
+names = ['ElysiumTheme', 'ObjectPool', 'LimbData', 'StrikeComboData', 'StrikeData', 'StrikeStorm', 'StrikeCombos', 'StrikeSchools', 'StrikeFX']
+parts = ['local M = (function()\n' + read(T, 'mock.luau') + '\nend)()', 'local CLOCK = os.clock', 'local env = setmetatable(M.env, { __index = getfenv() }) env.CLOCK = CLOCK', 'local storage = M.service("ReplicatedStorage")', 'local loaded, sources = {}, {}',
+  'env.require = function(m) local n = m.Name if loaded[n] == nil then local f = assert(loadstring(sources[n], "=" .. n)) local e = setmetatable({ script = m }, { __index = env }) loaded[n] = setfenv(f, e)() end return loaded[n] end',
+  'local assets = M.new("Folder") assets.Name = "StrikeAssets" assets.Parent = storage']
+for name, m in skins.items(): parts.append('M.skinned(%r, {%s}, {%s}).Parent = assets' % (name, ','.join('"%s"' % b for b in m['bones']), ','.join('{%g,%g,%g}' % tuple(p) for p in m['rest'])))
+for name, text in [(n, source(n)) for n in names] + [('SwingWay', WAYCODE), ('WorldTouch', TOUCH)]:
+    parts.append('do local m = M.new("ModuleScript") m.Name = %r m.Parent = storage end sources[%r] = %s' % (name, name, quote(text)))
+rest = D['frames'][-1]
+parts += ['M.service("Players").LocalPlayer = M.new("Player") M.service("Players").LocalPlayer.CharacterAdded = M.signal()',
+  'local fx = env.require(storage:FindFirstChild("StrikeFX")) math.randomseed(5)',
+  'env.TOUCHES = env.require(storage:FindFirstChild("WorldTouch")).sent',
+  'local OPT = { quality=%d, clock=%d, school=%r, look=%r, reduced=%s, tip=%g, base=%g, swings={%s}, cams=%s, me=%s, foe=%s }' % (o.q, 23 if o.night else 12, o.school, o.look, 'env.require(storage:FindFirstChild("StrikeData")).Schools.Flash.Attribute' if o.reduced else 'nil', BLADE[1], BLADE[0], ','.join(swings), lst(D['cams']), lst(D['frames']), lst(D['foe']['frames'])),
+  'setfenv(assert(loadstring(%s, "=record")), env)(M, fx, OPT, env.require(storage:FindFirstChild("SwingWay")), setfenv(assert(loadstring(%s, "=frame")), env))' % (quote(read(HERE, 'record_duel.luau')), quote(read(HERE, 'frame.luau')))]
+SCENE = tempfile.mkdtemp(); f = os.path.join(SCENE, 'r.luau'); open(f, 'w').write('\n'.join(parts))
+r = subprocess.run([LUAU, f], capture_output=True, text=True); lines = [l for l in r.stdout.splitlines() if l.startswith('{"t"')]
+if len(lines) < len(D['frames']): sys.exit(r.stdout[-1500:] + r.stderr[-2500:])
+if o.stats:
+    F = [json.loads(l) for l in lines]; alive = []
+    for x in F:
+        n = sum(b['n'] for y in F for b in y['bursts'] if y['t'] <= x['t'] < y['t'] + b['life'][1]); alive.append(n)
+    print('q%d most beams %d, particles alive %d, stones %d, lights %d; %s (stand-in, not Roblox)' % (o.q, max(len(x['beams']) for x in F), max(alive), max(len(x['stones']) for x in F), max(len(x['lights']) for x in F), r.stdout.splitlines()[-1])); 
+    if not o.t and not o.movie: sys.exit()
+for x in os.listdir(shared):
+    if x.endswith('.js') or x == 'node_modules': os.symlink(os.path.join(shared, x), os.path.join(SCENE, x))
+for x in ('game.js', 'stage.js', 'stage.html', 'shot.js'):
+    p = os.path.join(SCENE, x)
+    if os.path.lexists(p): os.remove(p)
+shutil.copy(os.path.join(RB, 'tools', 'strikepreview', 'scene3d', 'game.js'), SCENE)
+for x in ('stage.js', 'stage.html'): shutil.copy(os.path.join(HERE, x), SCENE)
+for x in ('green_p.bin', 'green_c.bin'): shutil.copy(os.path.join(GREEN, x), SCENE)
+os.makedirs(os.path.join(SCENE, 'tex'))
+for d in (outs, os.path.join(outs, 'schools'), os.path.join(outs, 'combo'), os.path.join(outs, 'heavy')):
+    if os.path.isdir(d):
+        for x in os.listdir(d):
+            if x.endswith('.png'): shutil.copy(os.path.join(d, x), os.path.join(SCENE, 'tex'))
+json.dump(skins, open(os.path.join(SCENE, 'splashes.json'), 'w'))
+D['models'] = W; json.dump(D, open(os.path.join(SCENE, 'duel.json'), 'w'))
+ids = {'rbxassetid://' + i: n for i, n in re.findall(r'(\d{9,}), -- \[([\w.]+)', source('StrikeData'))}
+open(os.path.join(SCENE, 'g_duel.json'), 'w').write('{"fps":60,"stick":null,"tex":%s,"frames":[%s]}' % (json.dumps(ids), ',\n'.join(lines)))
+os.makedirs(o.out, exist_ok=True); name = '%s_%s_q%d_%s%s' % (o.school, o.look, o.q, 'night' if o.night else 'day', o.cam and '_' + o.cam)
+n = len(lines); ts = [i / 60 for i in range(max(0, int(o.t0 * 60)), min(n, int(o.t1 * 60)), o.step)] if o.movie else [float(v) for v in o.t.split(',')]
+subprocess.check_call(['node', os.path.join(HERE, 'shot_stage.js'), SCENE, '1' if o.night else '0', o.cam, os.path.join(o.out, name), 'movie' if o.movie else 'stills', ','.join('%.4f' % t for t in ts)])
+shutil.rmtree(SCENE)

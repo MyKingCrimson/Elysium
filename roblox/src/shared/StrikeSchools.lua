@@ -58,7 +58,7 @@ local swings: { [Model]: Swing } = setmetatable({}, { __mode = "k" }) :: any
 local flashTimes: { number } = {}
 local flashedAt: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
 local splashes: { any } = {}
-local WARM = { "StrikeCut", "FireStrikeFlame", "StrikeGlow", "StormStrikeBolt", "SeaStrikeWater", "SeaStrikeFoam", "SeaStrikeDrop", "HolyStrikeShaft", "BloodStrikeSplash", "Starburst", "Core", "Spark", "Dust", "FireStrikeLickA", "FireStrikeLickB", "FireStrikeGround", "SeaStrikeSkin", "HolyStrikeWedge", "HolyStrikeStar", "BreathFrostCloud" }
+local WARM = { "StrikeCut", "FireStrikeFlame", "StrikeGlow", "StormStrikeBolt", "SeaStrikeWater", "SeaStrikeFoam", "SeaStrikeDrop", "HolyStrikeShaft", "BloodStrikeSplash", "Starburst", "Core", "Spark", "Dust", "FireStrikeLickA", "FireStrikeLickB", "FireStrikeGround", "SeaStrikeSkin", "HolyStrikeWedge", "HolyStrikeStar", "BreathFrostCloud", "StormBoltA", "StormBoltB", "StormArcA", "StormArcB", "StormCutCloud", "StormCutVeins", "StormScorch", "StormChar", "StormRing", "StormBurst", "StormSmoke" }
 local WARM_AFTER, WARM_AGAIN = 2, 300 -- seconds after a spawn, and at least this long between two warm-ups
 local WARM_SECONDS, WARM_SIZE, WARM_COLUMNS, WARM_CLEAR = 12, 3, 5, 0.98 -- how long, studs per image, images side by side, how clear
 
@@ -272,6 +272,7 @@ local function emitterOf(node: Node, key: string, spec: any): ParticleEmitter?
 	e.EmissionDirection = Enum.NormalId.Top
 	if spec.Turn then e.Rotation = NumberRange.new(-spec.Turn, spec.Turn) end
 	e.Brightness = spec.Bright or 1
+	if spec.Squash then e.Squash = NumberSequence.new(spec.Squash) end -- above 0: longer and thinner
 	-- Hold: a flipbook that burns out by itself is only let in and out (a number: the moment it is let out, before its last frames)
 	e.Transparency = NumberSequence.new(if spec.Hold then {
 		NumberSequenceKeypoint.new(0, 1),
@@ -374,7 +375,7 @@ end
 type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean }
 type Element = {
 	start: ((s: Swing) -> ())?,
-	feed: ((s: Swing, at: Vector3) -> ())?,
+	feed: ((s: Swing, at: Vector3, base: Vector3) -> ())?,
 	stop: ((s: Swing) -> ())?,
 	hit: ((s: Swing?, row: any, info: HitInfo) -> ())?,
 }
@@ -388,7 +389,7 @@ elements.Fire = {
 		if not s.claimed then return end
 		shine(s.row, function(): Vector3? return if s.done then nil else s.last or s.points[1] end, true)
 	end,
-	feed = function(s: Swing, at: Vector3)
+	feed = function(s: Swing, at: Vector3, _: Vector3)
 		local step = s.row.Spacing[host.level()]
 		if not s.claimed or s.travelled < step then return end
 		-- a fast blade passes several steps in one frame: each gets its flame, or the cut burns in patches
@@ -1205,8 +1206,10 @@ end
 function StrikeSchools.rowOf(body: Model?): any
 	local id = body and body:GetAttribute(DATA.Attribute)
 	if type(id) ~= "string" then return nil end
-	local combo = COMBO[id]
-	if combo and (workspace:GetAttribute(DATA.LookAttribute) or (if DATA.Waiting[id] then "classic" else DATA.Look)) == "combo" and StrikeCombos.ready(combo) then return combo end
+	local look = workspace:GetAttribute(DATA.LookAttribute) or (if DATA.Waiting[id] then "classic" else DATA.Look)
+	local heavy, combo = COMBO[id .. "Heavy"], COMBO[id]
+	if heavy and look == "heavy" and StrikeCombos.ready(heavy) then return heavy end
+	if combo and look ~= "classic" and StrikeCombos.ready(combo) then return combo end
 	return ROWS[id]
 end
 
@@ -1240,7 +1243,7 @@ function StrikeSchools.feed(s: Swing, tip: Vector3, base: Vector3, dt: number)
 	s.last = at
 	table.insert(s.points, at)
 	local element = elements[s.row.Element]
-	if element.feed then element.feed(s, at) end
+	if element.feed then element.feed(s, at, base) end
 end
 
 function StrikeSchools.finish(s: Swing)

@@ -5,6 +5,8 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local StrikeStorm = require((script.Parent :: Instance):WaitForChild("StrikeStorm")) :: any
+
 local UP = Vector3.yAxis
 local FLAT = Vector3.new(1, 0, 1)
 local MAX_DT = 1 / 30
@@ -1210,6 +1212,8 @@ end
 
 function StrikeCombos.install(lent: any, elements: { [string]: any })
 	kit = lent
+	StrikeStorm.install(lent, { groundUnder = groundUnder, onSlope = onSlope, touch = touch, isBig = isBig })
+	elements.StormHeavy = StrikeStorm.element
 	elements.FireHunger, elements.StormDelay, elements.SeaWeight, elements.HolyDrawing = fire, storm, sea, holy
 end
 
@@ -1229,6 +1233,7 @@ function StrikeCombos.stats(): { fires: number, charges: number, waters: number,
 end
 
 function StrikeCombos.stop()
+	StrikeStorm.stop()
 	if stonePool then stonePool:destroy() end
 	stonePool = nil
 	for _, t in { fires, charges, waters, signs } :: { any } do table.clear(t) end
