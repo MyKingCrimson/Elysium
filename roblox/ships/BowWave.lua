@@ -18,6 +18,7 @@ local C = {
 	Thin = { 2.2, 4.6 }, -- drawn out so many times its length it begins to whiten, and is torn
 	Feeds = 1, -- so far from the planks the last bit may be before fresh water comes in behind it
 	Under = 0.35, -- where it lies flat it is drawn so far under the sea, which has it back
+	Evens = 3, -- times the slices are evened out against each other
 	Ripples = 0.26, -- no wave is even
 }
 
@@ -241,6 +242,19 @@ function BowWave.lay(self: any)
 			U[c], V[c] = (self.born - back) * self.gap, PV[k] + (PV[k + 1] - PV[k]) * t
 			W[c] = smooth((PS[k + 1] - C.Thin[1]) / (C.Thin[2] - C.Thin[1])) * smooth(h / (0.5 * size))
 			M[c] = i == w and 0 or 1
+		end
+	end
+	-- evened out along the hull, so that her lip is a line and not a row of teeth
+	for _, A in { X, Y, Z } do
+		for _ = 1, C.Evens do
+			for i = 1, w do
+				local before = A[i]
+				for c = i + w, i + (slices - 2) * w, w do
+					local now = A[c]
+					A[c] = before * 0.25 + now * 0.5 + A[c + w] * 0.25
+					before = now
+				end
+			end
 		end
 	end
 	for r = 0, slices - 1 do
