@@ -11,7 +11,7 @@ from __future__ import annotations
 import numpy as np
 
 import sculpt as S
-from npc_gear import _drop, _hug, _on, _round, _skirt
+from npc_gear import _drop, _hug, _on, _round, _skirt, shoe
 from npc_lumengard import _flame
 from npc_road import _belt, _head, _pouch
 from npc_villagers import WAIST, WAISTBAND, _arm_ring, _fish, _float, _sash, _waist
@@ -86,6 +86,108 @@ def _stole(families, half: float, low: float, paint, out: float = 0.0) -> list:
     return [strip(-1), strip(1)]
 
 
+MUD, MUD_WET, SOOT, LIME_DUST = "Cloth#6B5A45~s2~h0.6", "Cloth#43372B~s2~h0.4", "Cloth#241F1E~s2~h0.3", "Cloth#DDD8CB~s2.2~h1"
+
+
+def _soiled(make, first=MUD, second=MUD_WET, reach: float = 0.62, seed: int = 3, spots: float = 0.0):
+    """The same thing after a month in the camp: splashed from its lowest edge up to `reach` studs, and with `spots` (0..1) all over."""
+    def worn():
+        plain = S.skin
+
+        def skin(name, family, surf, us, vs, thick=0.0, relief=None, families=None, region=None, **more):
+            families = list(families or [family])
+            gu, gv = np.meshgrid(np.linspace(us[0], us[-1], 9), np.linspace(vs[0], vs[-1], 33), indexing="ij")
+            low = np.broadcast_to(surf(gu, gv)[2], gu.shape).min()
+
+            def dirty(u, v):
+                old = np.broadcast_to(region(u, v) if region else 0, np.broadcast(u, v).shape)
+                rise = (np.broadcast_to(surf(u, v)[2], old.shape) - low) / max(reach, 1e-3)
+                rough = 0.62 * S.noise(v * 26, u * 7, 1.0, seed) + 0.38 * S.noise(v * 60, u * 22, 1.0, seed + 1)
+                hem = rise < 0.25 + 1.0 * rough if reach else np.zeros(old.shape, bool)
+                wet = rise < 0.02 + 0.6 * rough if reach else hem
+                if spots:
+                    hem = hem | (S.noise(v * 13, u * 9, 1.0, seed + 5) * 0.7 + S.noise(v * 40, u * 30, 1.0, seed + 6) * 0.3 > 1 - 0.5 * spots)
+                return np.where(wet, len(families) + 1, np.where(hem, len(families), old)).astype(int)
+            return plain(name, family, surf, us, vs, thick, relief, families + [first, second], dirty, **more)
+        S.skin = skin
+        try:
+            return make()
+        finally:
+            S.skin = plain
+    worn.__doc__ = make.__doc__
+    return worn
+
+
+def _sleeve(ground, dark, patch):
+    """A heavy wool sleeve drawn over the shirt, the elbow patched, the edge let out twice. The same mesh serves both arms."""
+    def make():
+        def surf(u, v):
+            x, y, _ = _arm_ring(0, np.interp(u, (0, 0.1, 0.8, 1), (0.6, 0.575, 0.56, 0.545)))(-v)
+            return x, y, np.interp(u, (0, 1), (0.42, -0.47))
+        rib = lambda u, v: (u > 0.8) & (np.abs((v * 34) % 1 - 0.5) > 0.3)
+        at = lambda u, v: np.maximum(np.abs(((v + 0.5) % 1 - 0.5) / 0.105), np.abs((u - 0.3) / 0.25))  # the back of the elbow
+        stitch = lambda u, v: (np.abs(at(u, v) - 0.88) < 0.05) & (np.abs(((u * 26 + v * 60)) % 1 - 0.5) < 0.28)
+        weave = lambda u, v: np.abs((u * 24 + 0.3 * np.sin(v * 40)) % 1 - 0.5) > 0.43
+        return _on("LowerArm", [S.skin("Sleeve", "Cloth", surf, (0, 0.1, 0.5, 0.8, 1), np.linspace(0, 1, 17), 0.03, lambda u, v: 0.016 * (at(u, v) < 1) - 0.014 * rib(u, v) + 0.012 * ((u > 0.77) & (u < 0.8)), [ground, dark, patch, LINEN],
+                                       lambda u, v: np.where(stitch(u, v), 3, np.where(at(u, v) < 1, 2, (rib(u, v) | weave(u, v)).astype(int))), fine=(150, 340))])
+    return make
+
+
+def wrap_cuff():
+    """Strips of linen wound round the forearm against the cold, the end tucked in."""
+    def surf(u, v):
+        x, y, _ = _arm_ring(0, np.interp(u, (0, 0.06, 1), (0.555, 0.57, 0.54)))(-v)
+        return x, y, np.interp(u, (0, 1), (0.34, -0.47))
+    turn = lambda u, v: (u * 6 + v) % 1
+    return _on("LowerArm", [S.skin("Wrap", "Cloth", surf, (0, 0.06, 0.5, 1), np.linspace(0, 1, 17), 0.03, lambda u, v: 0.035 * turn(u, v), [LINEN, LINEN_DARK, "Cloth#9C8D72~s1.6"],
+                                   lambda u, v: np.where(turn(u, v) < 0.1, 1, np.where(S.noise(v * 14, u * 12, 1.0, 8) > 0.86, 2, 0)), fine=(170, 260))])
+
+
+def mitten():
+    """A knitted mitten, darned across the knuckles. The same mesh serves both hands."""
+    def surf(u, v):
+        a = 2 * np.pi * v
+        out = np.interp(u, (0, 0.2, 0.28, 0.72, 0.8, 1), (0.02, 0.5, 0.555, 0.56, 0.545, 0.585))
+        return out * _round(np.sin(a), 0.26), out * _round(np.cos(a), 0.26), np.interp(u, (0, 0.2, 0.28, 0.72, 0.8, 1), (-0.2, -0.2, -0.14, 0.22, 0.27, 0.46))
+    rib = lambda u, v: (np.abs((v * 44) % 1 - 0.5) > 0.32) & (u > 0.74)
+    row = lambda u, v: np.where(u < 0.26, np.abs((surf(u, v)[0] * 11) % 1 - 0.5) > 0.4, np.abs((u * 16) % 1 - 0.5) > 0.38) & (u < 0.74)
+    darn = lambda u, v: (np.abs(v - 0.5) < 0.09) & (u > 0.34) & (u < 0.52)
+    return _on("Hand", [S.skin("Mitten", "Cloth", surf, (0, 0.2, 0.28, 0.72, 0.8, 1), np.linspace(0, 1, 17), 0.03, lambda u, v: -0.014 * rib(u, v) - 0.006 * row(u, v), ["Cloth#6A6258~s1.7", "Cloth#4F4942~s1.7", "Cloth#8C6A4C~s1.8"], lambda u, v: np.where(darn(u, v), 2, (rib(u, v) | row(u, v)).astype(int)), fine=(140, 320))])
+
+
+def shin_wrap():
+    """Sacking and straw wound round the shin over whatever is underneath, held by a cord. The same mesh serves both legs."""
+    def surf(u, v):
+        x, y, _ = _arm_ring(0, np.interp(u, (0, 0.05, 0.5, 1), (0.545, 0.58, 0.57, 0.6)))(-v)
+        return x, y, np.interp(u, (0, 1), (0.46, -0.62))
+    turn = lambda u, v: (u * 7 + v) % 1
+    cord = lambda u, v: np.abs((u * 3.5 - v + 0.3) % 1 - 0.5) < 0.035
+    return _on("LowerLeg", [S.skin("Wrap", "Cloth", surf, (0, 0.05, 0.5, 1), np.linspace(0, 1, 17), 0.03, lambda u, v: 0.03 * turn(u, v) + 0.02 * cord(u, v), ["Cloth#A08C68~s2~h0.8", "Cloth#7A6848~s2~h0.8", ROPE],
+                                   lambda u, v: np.where(cord(u, v), 2, (turn(u, v) < 0.12).astype(int)), fine=(190, 260))])
+
+
+def gaiter():
+    """Felt gaiters over the trousers, laced at the side, stiff with last week's mud."""
+    def surf(u, v):
+        x, y, _ = _arm_ring(0, np.interp(u, (0, 0.06, 0.6, 1), (0.55, 0.565, 0.56, 0.585)))(-v)
+        return x, y, np.interp(u, (0, 1), (0.34, -0.62))
+    lace = lambda u, v: (np.abs(np.abs(v - 0.5) - 0.25) < 0.02) & (np.abs((u * 11) % 1 - 0.5) < 0.2)
+    hem = lambda u, v: (u < 0.06) | (np.abs(np.abs(v - 0.5) - 0.25) < 0.004)
+    return _on("LowerLeg", [S.skin("Gaiter", "Cloth", surf, (0, 0.06, 0.6, 1), np.linspace(0, 1, 17), 0.03, lambda u, v: 0.012 * hem(u, v) + 0.014 * lace(u, v), ["Cloth#4E4B49~s1.8~h0.7", "Cloth#35322F~s1.8", LINEN_DARK], lambda u, v: np.where(lace(u, v), 2, hem(u, v).astype(int)), fine=(150, 280))])
+
+
+def _short_cloak(ground, dark, lining):
+    """A short cloak of felted wool, pinned with a wooden peg; one corner is a different piece of cloth."""
+    def make():
+        edge = lambda u, v: _edge(u, v) < 0.035
+        piece = lambda u, v: (v > 0.6) & (v < 0.78) & (u > 0.62)
+        seam = lambda u, v: piece(u, v) & ((np.abs(v - 0.6) < 0.008) | (np.abs(v - 0.78) < 0.008) | (np.abs(u - 0.62) < 0.012))
+        cape = _cape("Cloak", [ground, dark, lining], -0.3, -0.78, 0.09, lambda u, v: np.where(edge(u, v) | seam(u, v), 1, np.where(piece(u, v), 2, 0)), lambda u, v: 0.014 * edge(u, v) + 0.012 * piece(u, v), 1.24, 5)
+        ring = lambda u: (0.7 * np.sin(2 * np.pi * u), 0.07 - 0.66 * np.cos(2 * np.pi * u), 0.9 - 0.18 * np.clip(np.cos(2 * np.pi * u), 0, 1) ** 2)
+        return _on("UpperTorso", [cape, S.loop("Neck", "Cloth", ring, (0.12, 0.1), 14, 5, side=(0, 0, 1), families=[dark]), _rod("Peg", (-0.24, -0.72, 0.62), (0.24, -0.74, 0.56), 0.05, WOOD, segs=6)])
+    return make
+
+
 def ration_band():
     """Undyed linen round the upper arm, stamped with seven strokes: who wears it eats from the common kitchens, whatever they pray to."""
     stroke = lambda u: (np.abs((u * 32) % 1 - 0.5) < 0.24) & (((u + 0.109375) % 0.25) < 0.21875)
@@ -156,11 +258,17 @@ def ringer_skirt():
 
 
 def ringer_ears():
-    """Two rolls of felt tied over the ears. He hears the shift change with his feet."""
-    band = S.loop("Band", "Cloth", lambda u: (0.7 * np.sin(2 * np.pi * u), 0.02 - 0.7 * np.cos(2 * np.pi * u), 0.42 + 0.05 * np.cos(2 * np.pi * u)), (0.06, 0.03), 18, 4, side=(0, 0, 1), square=4, families=[WHITE_DARK])
-    rolls = [S.turned(f"Roll{s}", "Cloth", [(0, 0.12), (0.15, 0.11), (0.23, 0.04), (0.23, -0.04), (0.15, -0.1), (0, -0.1)], 12, at=(0.77 * s, 0.03, 0.06), rot=(0, 90, 0), fine_family=WHITE) for s in (-1, 1)]
-    ties = [S.bar(f"Tie{s}", "Cloth", [(0.73 * s, 0.02, 0.44), (0.76 * s, 0.03, 0.24)], [(0.07, 0.02)] * 2, side=(0, 1, 0), fine_family=WHITE_DARK) for s in (-1, 1)]
-    return _on("Head", [band, rolls, ties])
+    """Felt folded over the ears and tied on with a long strip of cloth, the knot behind. He hears the shift change with his feet."""
+    def surf(u, v):
+        a = 2 * np.pi * v
+        r = np.interp(u, (0, 0.12, 0.88, 1), (0.665, 0.71, 0.73, 0.69))
+        ear = np.exp(-((np.abs(np.sin(a)) - 1) / 0.09) ** 2)
+        return -r * np.sin(a) * (1 + 0.05 * ear), 0.02 + r * np.cos(a), np.interp(u, (0, 1), (0.46, 0.2)) + 0.05 * np.cos(a) - 0.46 * ear * np.clip(u - 0.35, 0, 1)
+    fold = lambda u, v: np.abs((u * 3.2 + 0.25 * np.sin(v * 12)) % 1 - 0.5) > 0.42
+    band = S.skin("Band", "Cloth", surf, (0, 0.12, 0.5, 0.88, 1), np.linspace(0, 1, 33), 0.04, lambda u, v: -0.02 * fold(u, v), [WHITE, WHITE_DARK], lambda u, v: fold(u, v).astype(int), fine=(100, 420))
+    pads = [_box(f"Felt{s}", "Cloth", (0.09, 0.42, 0.5), (0.7 * s, 0.03, -0.04), "Cloth#8F8776~s1.8~h0.8", (0, 4 * s, 0)) for s in (-1, 1)]
+    knot = [S.turned("Knot", "Cloth", [(0, 0.1), (0.1, 0.05), (0.1, -0.05), (0, -0.1)], 8, at=(0, 0.8, 0.28), fine_family=WHITE)] + [S.bar(f"End{s}", "Cloth", [(0.04 * s, 0.82, 0.24), (0.13 * s, 0.9, -0.02), (0.17 * s, 0.88, -0.36)], [(0.07, 0.02)] * 3, side=(1, 0, 0), square=5, fine_family=WHITE) for s in (-1, 1)]
+    return _on("Head", [band, pads, knot])
 
 
 def beds_apron():
@@ -189,16 +297,12 @@ def beds_blanket():
 
 
 def flame_coat():
-    """A sleeveless coat of red felt, open, its collar standing against the heat; the flame cut out of hide over the heart."""
-    edge = lambda u, v: _edge(u, v) < 0.045
-    mantle = _cape("Mantle", [RED, RED_DARK], -0.72, -0.78, 0.13, lambda u, v: edge(u, v).astype(int), lambda u, v: 0.016 * edge(u, v), 1.17, 5)
-    ring = lambda u: 0.24 * np.pi + 2 * np.pi * 0.76 * u
-    def stand(u, v):
-        a = 0.26 * np.pi + (2 * np.pi - 0.52 * np.pi) * v
-        r = 0.66 + 0.16 * (1 - u)
-        return -r * np.sin(a), 0.06 - r * 0.92 * np.cos(a), 0.88 + 0.42 * (1 - u)
-    collar = S.skin("Collar", "Cloth", stand, (0, 0.5, 1), np.linspace(0, 1, 15), 0.05, lambda u, v: 0.014 * (u < 0.12), [RED, RED_DARK], lambda u, v: ((u < 0.14) | (np.minimum(v, 1 - v) < 0.025)).astype(int), fine=(90, 360))
-    return _on("UpperTorso", [mantle, collar])
+    """A mantle that has stood before the First Flame for years: scorched black from the hem up, dull red only where the collar kept the heat off."""
+    burnt = lambda v: 0.36 + 0.09 * np.sin(v * 23) + 0.06 * np.sin(v * 57)
+    mantle = _cape("Mantle", ["Cloth#7A4438~s1.6", "Cloth#3B3330~s1.8", "Cloth#8C5A44~s1.6", "Cloth#5B5551~s2~h0.8"], -0.62, -0.72, 0.1, lambda u, v: np.where(np.abs(u - burnt(v)) < 0.014, 2, np.where(u > burnt(v), np.where(S.noise(v * 22, u * 12, 1.0, 6) > 0.78, 3, 1), 0)), lambda u, v: 0.012 * (u > burnt(v)) * S.noise(v * 40, u * 30, 1.0, 2), 1.18, 4)
+    ring = lambda u: (0.8 * np.sin(2 * np.pi * u), 0.05 - 0.74 * np.cos(2 * np.pi * u), 0.86 - 0.16 * np.clip(np.cos(2 * np.pi * u), 0, 1) ** 2)
+    collar = S.loop("Collar", "Cloth", ring, (0.13, 0.09), 18, 5, side=(0, 0, 1), square=3, families=["Cloth#8A7F70~s1.6"])
+    return _on("UpperTorso", [mantle, collar, _patch("Flame", (0, -0.57, 0.12), 0.24, CHAR, "Cloth#C07A4A~s1.6", _flame)])
 
 
 def flame_skirt():
@@ -207,7 +311,7 @@ def flame_skirt():
     open_ = lambda u, v: np.abs(v - 0.5) < 0.05 + 0.05 * u
     char = lambda u, v: u > burnt(v)
     glow = lambda u, v: np.abs(u - burnt(v)) < 0.014
-    skirt = _skirt("Coat", (1.07, 0.59), (1.26, 0.98), 2.25, 6, [RED, CHAR, "Cloth#C8683A~s1.6", "Leather#3E3430~s3~h0.6"], lambda u, v: np.where(open_(u, v), 3, np.where(glow(u, v), 2, char(u, v).astype(int))), lambda u, v: -0.02 * open_(u, v) + 0.012 * glow(u, v))
+    skirt = _skirt("Coat", (1.07, 0.59), (1.26, 0.98), 2.25, 6, ["Cloth#6B3E34~s1.6", "Cloth#3B3330~s1.8", "Cloth#A8623E~s1.6", "Leather#3E3430~s3~h0.6"], lambda u, v: np.where(open_(u, v), 3, np.where(glow(u, v), 2, char(u, v).astype(int))), lambda u, v: -0.02 * open_(u, v) + 0.012 * glow(u, v))
     tongs = [_rod(f"Tong{s}", (0.78 + 0.03 * s, -0.68, 0.36), (0.8 - 0.09 * s, -0.86, -0.75), 0.03, IRON, "Iron", 5) for s in (-1, 1)]
     bow = S.loop("Bow", "Iron", lambda u: (0.79 + 0.09 * np.sin(2 * np.pi * u), -0.74 + 0 * u, 0.08 + 0.05 * np.cos(2 * np.pi * u)), (0.022, 0.022), 9, 4, families=[IRON_DARK])
     return _on("LowerTorso", [_waist(CHAR), skirt, _belt("Belt", 0.1, HIDE_DARK, CHAR, 0.13, 0.62), _buckle(0, 0.1, IRON, -0.67), tongs, bow])
@@ -577,6 +681,15 @@ ITEMS = {"NpcLuBand": ration_band, "NpcLuNoon": noon_cleric, "NpcLuNoonSkirt": n
          "NpcLuNet": netter, "NpcLuNetSkirt": netter_skirt, "NpcLuCradle": cradle, "NpcLuCradleSkirt": cradle_robe, "NpcLuSalt": salter, "NpcLuSaltApron": salter_apron}
 
 
+ITEMS |= {"NpcLuShoe": _soiled(shoe, reach=0.42), "NpcLuWoolCuff": _soiled(_sleeve("Cloth#7B6E5E~s1.8", "Cloth#5C5146~s1.8", BLUE_DARK), reach=0.2), "NpcLuPaleCuff": _soiled(_sleeve("Cloth#C9C0AE~s1.8", "Cloth#A2988A~s1.8", "Cloth#6E7276~s1.8"), reach=0.24), "NpcLuGreenCuff": _soiled(_sleeve("Cloth#6C7548~s1.8", "Cloth#4C5434~s1.8", "Cloth#8C7A40~s1.6"), reach=0.24),
+          "NpcLuWrapCuff": _soiled(wrap_cuff, reach=0.2), "NpcLuMitten": mitten, "NpcLuShin": _soiled(shin_wrap, reach=0.5), "NpcLuGaiterShin": _soiled(gaiter, reach=0.6, seed=12), "NpcLuRoadCloak": _soiled(_short_cloak("Cloth#66707A~s1.8", "Cloth#454D56~s1.8", "Cloth#7B6E5E~s1.8"), reach=0.3), "NpcLuSeaCloak": _soiled(_short_cloak("Cloth#4E6A6A~s1.8", "Cloth#33494B~s1.8", "Cloth#8A8166~s1.8"), LIME_DUST, "Cloth#8A8166~s1.8", 0.2)}
+for _name in ("NpcLuFlameSkirt", "NpcLuNailApron", "NpcLuNailScarf"):  # the forges
+    ITEMS[_name] = _soiled(ITEMS[_name], SOOT, SOOT, 0.3, 5, 0.42)
+for _name in ("NpcLuNoonSkirt", "NpcLuBellSkirt", "NpcLuBedsApron", "NpcLuTallySkirt", "NpcLuHealSkirt", "NpcLuGroomBelt", "NpcLuCutApron", "NpcLuWidowSkirt", "NpcLuLineSkirt", "NpcLuNetSkirt", "NpcLuCradleSkirt", "NpcLuKitchenApron"):
+    ITEMS[_name] = _soiled(ITEMS[_name], seed=len(_name), reach=0.62)
+ITEMS["NpcLuBell"] = _soiled(ITEMS["NpcLuBell"], MUD, "Cloth#8E8371~s1.6", 0.3, 9, 0.2)
+
+
 # --------------------------------------------------------------------------
 # What they hold and work on
 # --------------------------------------------------------------------------
@@ -672,6 +785,21 @@ def chisel():
     return _prop([_rod("Handle", (0, 0, 0.3), (0, 0, -0.1), 0.06, WOOD, segs=6), S.bar("Blade", "Iron", [(0, 0, -0.1), (0, 0, -0.62)], [(0.035, 0.03), (0.05, 0.01)], side=(1, 0, 0), square=8, fine_family=SILVER)])
 
 
+def long_chisel():
+    """A letter-cutter's chisel, iron from end to end with a leather grip. It points along -z and shows on both sides of the fist."""
+    return _prop([_rod("Head", (0, 0, 1.02), (0, 0, 0.86), 0.1, IRON, "Iron", 7), _rod("Shank", (0, 0, 0.9), (0, 0, -0.95), 0.062, IRON, "Iron", 6), _rod("Grip", (0, 0, 0.42), (0, 0, -0.42), 0.085, HIDE, "Leather", 7), S.bar("Blade", "Iron", [(0, 0, -0.9), (0, 0, -1.15), (0, 0, -1.42)], [(0.06, 0.05), (0.13, 0.035), (0.15, 0.008)], side=(1, 0, 0), square=8, fine_family=SILVER)])
+
+
+def stone_mallet():
+    """A stone-cutter's round mallet, dented all the way round. The head is at +z, the hand at (0, 0, 0)."""
+    return _prop([_rod("Handle", (0, 0, -0.78), (0, 0, 0.8), 0.075, WOOD, segs=7), S.turned("Mallet", "Timber", [(0, 1.5), (0.27, 1.48), (0.34, 1.36), (0.27, 0.84), (0.2, 0.74), (0, 0.74)], 12, fine_family="Cloth#8A6A46~s1"), S.loop("Hoop", "Iron", lambda u: (0.3 * np.sin(2 * np.pi * u), 0.3 * np.cos(2 * np.pi * u), 0.93 + 0 * u), (0.035, 0.02), 12, 4, side=(0, 0, 1), families=[IRON_DARK])])
+
+
+def long_brush():
+    """A sign-painter's brush with a long handle, pale at the tip."""
+    return _prop([_rod("Stick", (0, 0, 1.15), (0, 0, -0.75), 0.05, WOOD, segs=6), S.turned("Ferrule", "Iron", [(0.055, 0.12), (0.085, 0.08), (0.085, -0.1), (0.07, -0.12)], 8, at=(0, 0, -0.76), fine_family=SILVER), S.turned("Hair", "Cloth", [(0.08, 0.16), (0.12, 0), (0.07, -0.2), (0, -0.36)], 8, at=(0, 0, -1.0), fine_family=SLATE_CUT)])
+
+
 def paint_cup():
     """A small cup of pale paint."""
     return _prop([S.turned("Cup", "Bone", [(0, -0.2), (0.18, -0.2), (0.24, 0.14), (0.2, 0.15), (0.17, 0.06), (0, 0.06)], 10, fine_family="Bone#8A6A54~r1~h0.3"), S.turned("Paint", "Bone", [(0, 0.09), (0.19, 0.08), (0.19, 0.05)], 9, fine_family=SLATE_CUT)])
@@ -704,8 +832,8 @@ def fish_pole():
 
 
 PROPS = {"PropReservoir": reservoir, "PropBellRope": bell_rope, "PropBlankets": blankets, "PropEmberPot": ember_pot, "PropAnvil": anvil, "PropWheel": wheel, "PropHay": halter_hay, "PropMortar": mortar, "PropPestle": pestle,
-         "PropNameSlab": name_slab, "PropChisel": chisel, "PropPaintCup": paint_cup, "PropPaintBrush": brush, "PropPetition": petition, "PropFishPole": fish_pole}
-UNIT_OF = {n: "Head" if n.endswith(("Cap", "Scarf", "Hat")) else "LowerTorso" if n.endswith(("Apron", "Belt", "Skirt")) else "LowerArm" if n.endswith("Cuff") else "UpperArm" if n.endswith("Band") else "UpperTorso" for n in ITEMS}
+         "PropNameSlab": name_slab, "PropChisel": chisel, "PropLongChisel": long_chisel, "PropStoneMallet": stone_mallet, "PropLongBrush": long_brush, "PropPaintCup": paint_cup, "PropPaintBrush": brush, "PropPetition": petition, "PropFishPole": fish_pole}
+UNIT_OF = {n: "Head" if n.endswith(("Cap", "Scarf", "Hat")) else "LowerTorso" if n.endswith(("Apron", "Belt", "Skirt")) else "LowerArm" if n.endswith("Cuff") else "Hand" if n.endswith("Mitten") else "LowerLeg" if n.endswith("Shin") else "Foot" if n.endswith("Shoe") else "UpperArm" if n.endswith("Band") else "UpperTorso" for n in ITEMS}
 ITEMS |= PROPS
-MAP_SIZE = {name: 256 if name in PROPS or name.endswith(("Band", "Cuff")) else 512 for name in ITEMS}
+MAP_SIZE = {name: 256 if name in PROPS or name.endswith(("Band", "Cuff", "Mitten", "Shin", "Shoe")) else 512 for name in ITEMS}
 S.CAGE_OF.update({n: 0.09 if u == "LowerTorso" else 0.05 for n, u in UNIT_OF.items()})

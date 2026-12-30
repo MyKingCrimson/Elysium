@@ -19,6 +19,7 @@ from npc_villagers import WAIST, WAISTBAND, _sash, _waist
 from npc_waystations import _box, _buckle, _cape, _edge, _moved, _prop, _rod, _vest
 
 WORKSHOP = S
+MUD_PALE = "Cloth#8F8574~s2~h0.8"
 GREY, GREY_DARK, GREY_PALE = "Cloth#767A80~s1.5~h0.2", "Cloth#464A51~s1.5~h0.2", "Cloth#ABAFB4~s1.5~h0.2"
 ASH, STONE, STONE_DARK, LIME = "Cloth#8E8D8B~s1.8", "Bone#B9B4A8~r1.4~h0.5", "Bone#8F8A80~r1.4~h0.5", "Bone#E6E2D8~r1.5~h0.6"
 
@@ -27,19 +28,36 @@ SEATED = [False]  # while a robe is being made for somebody who sits
 
 
 def _lap(x, y, z):
-    """Over the thighs, down from the knees; what is behind lies on the seat."""
-    depth = np.clip(0.16 - z, 0, None)
-    ahead = np.clip((0.22 - y) / 0.6, 0, 1)
+    """Cloth over somebody who sits: it rises over the thighs, sinks between them, turns round the knee and falls in folds; what is behind stays on the seat."""
+    x, y, z = np.broadcast_arrays(*(np.asarray(n, float) for n in (x, y, z)))
+    along = np.clip(0.16 - z, 0, None)
+    ahead = np.clip((0.3 - y) / 0.62, 0, 1)
     ahead = ahead * ahead * (3 - 2 * ahead)
-    over = np.minimum(depth, 1.32)
-    lift = 0.3 * np.clip(depth / 0.25, 0, 1)
-    behind = np.where(z < -0.62, -0.62 + (z + 0.62) * 0.03, z)
-    return x, y + (np.minimum(y, -0.5 + 0.35 * (1 - ahead)) - over - y) * ahead, behind + (z + over + lift - behind) * ahead
+    top, bend = 0.92, 0.42  # how far the thigh is level, how round the knee is
+    turn = np.clip((along - top) / bend, 0, np.pi / 2)
+    fall = np.clip(along - top - bend * np.pi / 2, 0, None)
+    out = np.minimum(along, top) + bend * np.sin(turn)
+    down = bend * (1 - np.cos(turn)) + fall
+    level = 0.16 + 0.26 * np.clip(along / 0.25, 0, 1)
+    dip = np.exp(-(x / 0.24) ** 2) * np.clip(along / 0.5, 0, 1)
+    side = np.clip((np.abs(x) - 0.78) / 0.32, 0, 1) ** 2
+    narrow = np.clip(x, -1.06, 1.06) * (1 - 0.07 * np.clip(fall, 0, 1))
+    folds = 0.075 * np.sin(np.abs(x) * 11.5 - 0.6) * np.clip(fall / 0.5, 0, 1)
+    front = narrow, -0.5 - out + (0.03 * dip - 0.19) * np.clip(down / 0.4, 0, 1) + 0.08 * side * np.clip(fall / 0.4, 0, 1) + folds, level - down - 0.2 * dip * np.clip(1 - down / 0.6, 0, 1) - 0.16 * side * np.clip(1 - down / 0.6, 0, 1)
+    rest = np.clip(along / 0.5, 0, 1)
+    behind = x + (np.clip(x, -0.88, 0.88) - x) * rest, y + (np.clip(y, -0.55, 0.3) - y) * rest, np.where(z < -0.5, -0.5 + (z + 0.5) * 0.06, z)
+    return tuple(b + (f - b) * ahead for f, b in zip(front, behind))
 
 
 def _skirt(*args, **kwargs):
     if SEATED[0]:
-        kwargs |= {"rows": (0, 0.08, 0.2, 0.34, 0.5, 0.7, 1), "bend": _lap}
+        if kwargs.get("relief") or len(args) > 7:  # fine pleats would stand up along the bend
+            args = list(args)
+            lift = args[7] if len(args) > 7 else kwargs.pop("relief")
+            args[7:8] = [lambda u, v: 0.35 * lift(u, v)] if len(args) > 7 else []
+            if len(args) <= 7:
+                kwargs["relief"] = lambda u, v: 0.35 * lift(u, v)
+        kwargs |= {"rows": (0, 0.05, 0.12, 0.24, 0.35, 0.42, 0.5, 0.58, 0.72, 0.86, 1), "bend": _lap}
     return npc_gear._skirt(*args, **kwargs)
 
 
@@ -420,6 +438,14 @@ ITEMS = {"NpcInInit": initiate, "NpcInInitSkirt": initiate_skirt, "NpcInAgent": 
          "NpcMaMaster": master, "NpcMaMasterApron": master_apron, "NpcMaCap": cap, "NpcMaLime": lime, "NpcMaLimeApron": lime_apron, "NpcCaDriver": driver, "NpcCaDriverHat": driver_hat, "NpcCaLoad": loader, "NpcCaRun": runner}
 
 
+ITEMS |= {"NpcMaShoe": C._soiled(npc_gear.shoe, C.LIME_DUST, MUD_PALE, 0.42), "NpcMaShin": C._soiled(C.shin_wrap, C.LIME_DUST, "Cloth#A39B8A~s2~h0.8", 0.7), "NpcMaWrapCuff": C._soiled(C.wrap_cuff, C.LIME_DUST, C.LIME_DUST, 0.45), "NpcMaWoolCuff": C._soiled(C._sleeve("Cloth#8B7C68~s1.8", "Cloth#695C4C~s1.8", RED_DARK), C.LIME_DUST, C.LIME_DUST, 0.4), "NpcMaMitten": C._soiled(C.mitten, C.LIME_DUST, C.LIME_DUST, 0.2)}
+ITEMS["NpcMaMasterApron"] = C._soiled(master_apron, C.LIME_DUST, "Cloth#A39B8A~s2~h0.8", 0.8)
+ITEMS["NpcMaMaster"] = C._soiled(master, C.LIME_DUST, C.LIME_DUST, 0.12, 7, 0.4)
+ITEMS["NpcMaCap"] = C._soiled(cap, C.LIME_DUST, C.LIME_DUST, 0.0, 7, 0.5)
+ITEMS["NpcCaDriver"] = C._soiled(driver, reach=0.3)
+ITEMS["NpcCoWayBelt"], ITEMS["NpcCoWaySit"] = C._soiled(seat_way_belt, reach=0.45), C._soiled(_sat(seat_way_belt), reach=0.35)
+
+
 # --------------------------------------------------------------------------
 # What they hold, and the seven chairs. A chair's (0, 0, 0) = the middle of the seat's top; the floor is 1.5 below; its back is at +y.
 # --------------------------------------------------------------------------
@@ -557,8 +583,8 @@ def chair_grey():
 
 PROPS = {"PropHourglass": hourglass, "PropReports": reports, "PropAshHook": ash_hook, "PropPlan": plan, "PropBlock": block, "PropLimeTub": lime_tub, "PropLimeHoe": lime_hoe, "PropSack": sack,
          "PropSeatNoon": chair_noon, "PropSeatFlame": chair_flame, "PropSeatWay": chair_way, "PropSeatRoot": chair_root, "PropSeatDoor": chair_door, "PropSeatTide": chair_tide, "PropSeatGrey": chair_grey}
-UNIT_OF = {n: "Head" if n.endswith(("Cap", "Scarf", "Hat")) else "LowerTorso" if n.endswith(("Apron", "Belt", "Skirt", "Sit")) else "LowerArm" if n.endswith("Cuff") else "UpperTorso" for n in ITEMS}
+UNIT_OF = {n: "Head" if n.endswith(("Cap", "Scarf", "Hat")) else "LowerTorso" if n.endswith(("Apron", "Belt", "Skirt", "Sit")) else "LowerArm" if n.endswith("Cuff") else "Hand" if n.endswith("Mitten") else "LowerLeg" if n.endswith("Shin") else "Foot" if n.endswith("Shoe") else "UpperTorso" for n in ITEMS}
 ITEMS |= PROPS
-MAP_SIZE = {name: 256 if name in PROPS or name.endswith("Cuff") else 512 for name in ITEMS}
+MAP_SIZE = {name: 256 if name in PROPS or name.endswith(("Cuff", "Mitten", "Shin", "Shoe")) else 512 for name in ITEMS}
 S.CAGE_OF["PropSack"] = 0.12
 S.CAGE_OF.update({n: 0.15 if n.endswith("Sit") else 0.09 if u == "LowerTorso" else 0.05 for n, u in UNIT_OF.items()})
