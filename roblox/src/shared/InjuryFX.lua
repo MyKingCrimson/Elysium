@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 local LimbData = (require :: any)(ReplicatedStorage:WaitForChild("LimbData"))
 local BuildQueue = require(ReplicatedStorage:WaitForChild("BuildQueue"))
 local SpellFX = require(ReplicatedStorage:WaitForChild("SpellFX"))
+local SpellData = require(ReplicatedStorage:WaitForChild("SpellData"))
 
 local CFG = {
 	Tag = "LimbTracked",
@@ -309,6 +310,14 @@ function Injury.start()
 	if started then return end
 	started = true
 	SpellFX.setInjuriesShown(true)
+	-- the drawn sheets are fetched ahead, or the first bruise of a visit stays unseen for seconds
+	task.spawn(function()
+		local sheets: { string } = {}
+		for _, id in SpellData.Fx.Mend.Sheets do
+			if id ~= 0 then table.insert(sheets, "rbxassetid://" .. id) end
+		end
+		pcall(function() game:GetService("ContentProvider"):PreloadAsync(sheets) end)
+	end)
 	table.insert(connections, CollectionService:GetInstanceAddedSignal(CFG.Tag):Connect(track))
 	table.insert(connections, CollectionService:GetInstanceRemovedSignal(CFG.Tag):Connect(untrack))
 	for _, character in CollectionService:GetTagged(CFG.Tag) do

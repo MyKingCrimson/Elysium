@@ -1621,7 +1621,7 @@ local function wornAt(piece: BasePart, under: ArmourSurface.Surface?, spot: Vect
 			local grey = 0.299 * shown.R + 0.587 * shown.G + 0.114 * shown.B
 			-- torn red cloth reads as open flesh: its frayed edge shows the grey padding instead. Bare metal has next to no colour of its own.
 			local rule = MEND.Pieces.Spot
-			local red = shown.R - math.max(shown.G, shown.B)
+			local red = shown.R - math.max(shown.G, shown.B) - math.max(shown.G - shown.B, 0) -- brown leather is red too, but its green stands well over its blue
 			local pale = if kind == "metal" then rule.Metal elseif red > rule.Red then rule.Padding else 0
 			local toward = if kind == "metal" then Color3.new(grey, grey, grey) else rule.Pad
 			return if kind == "metal" then "plate" elseif style == "leather" then "leather" else "cloth", shown:Lerp(toward, pale)

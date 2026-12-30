@@ -13,9 +13,9 @@ for name, (meshes, unit, hinge) in sorted(models.items()):
     for key, skip in [(name, None)] + ([(name + '^', hinge)] if hinge else []):
         use = [m for m in meshes if m in paint and not (skip and '_' + skip in m)]
         if not use: continue
-        p = np.concatenate([paint[m][0] for m in use]); rgb = np.concatenate([paint[m][1] for m in use]).astype(float); met = np.concatenate([paint[m][2] for m in use]).astype(float); dyed = np.concatenate([np.full(1500, m.endswith('_Tint')) for m in use])
+        p = np.concatenate([paint[m][0] for m in use]); rgb = np.concatenate([paint[m][1] for m in use]).astype(float); met = np.concatenate([paint[m][2] for m in use]).astype(float); dyed = np.concatenate([np.full(len(paint[m][0]), m.endswith('_Tint')) for m in use])
         i, j, z = ((p[:, 1] + .5) * ny).astype(int), ((p[:, 0] + .5) * nx).astype(int), -p[:, 2]; ok = (i >= 0) & (i < ny) & (j >= 0) & (j < nx) & (z > 0); grid = {}
-        fi, fj = np.clip(((p[:, 1] + .5) * 24).astype(int), 0, 23), np.clip(((p[:, 0] + .5) * 24).astype(int), 0, 23); top = np.full((24, 24), -1.); np.maximum.at(top, (fi[ok], fj[ok]), z[ok]); ok &= z > top[fi, fj] - .05   # only the outermost layer is seen
+        fi, fj = np.clip(((p[:, 1] + .5) * 64).astype(int), 0, 63), np.clip(((p[:, 0] + .5) * 64).astype(int), 0, 63); top = np.full((64, 64), -1.); np.maximum.at(top, (fi[ok], fj[ok]), z[ok]); ok &= z > top[fi, fj] - .001   # only the outermost layer is seen
         for c in np.unique(i[ok] * nx + j[ok]):
             q = ok & (i * nx + j == c)
             if q.sum() < 4: continue

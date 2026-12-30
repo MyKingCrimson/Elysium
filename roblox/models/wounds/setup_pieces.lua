@@ -66,6 +66,15 @@ for moduleName, folderName in SETS do
 		part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = false, false, false, false
 		part.Color = Color3.new(1, 1, 1)
 		part.TextureID = ""
+		-- the importer of Dec 2026 leaves the root bone out: put it back where the drawing has it
+		for _, entry in data.Bones or {} do
+			if entry[1] == "Rest" and not part:FindFirstChild("Rest") then
+				local rest = Instance.new("Bone")
+				rest.Name = "Rest"
+				rest.CFrame = CFrame.new(Vector3.new(entry[2], entry[3], 0) - data.Middle)
+				rest.Parent = part
+			end
+		end
 		local off, bad = 0, 0
 		for _, entry in data.Bones or {} do
 			local bone = part:FindFirstChild(entry[1])
