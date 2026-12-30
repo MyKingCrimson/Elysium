@@ -122,7 +122,7 @@ def weather(path,C,D,R,pos,lens,c):
         n2=fbm(P[...,0]*.55+60,P[...,1]*.55+60,31,4); n3=fbm(P[...,0]*2.2+90,P[...,1]*2.2+90,32,4); a_=ss(1.95,1.0,e+1.1*(n2-.5))*ss(.30,.52,n3*.6+n2*.4+.22*ss(1.5,1.,e)); a_=np.maximum(a_,.7*ss(3.,1.4,e)*ss(.93,1.,1-np.abs(((e*2.2+1.4*n2)%1)*2-1))*ss(.45,.6,n3))*near*wat
         lat=P@R[:,0]; n4=fbm(lat*1.5+400,z_*.07+40,33,4); a2=near&~wat&(e<1.5)&(z_<hh); a2=a2*ss(hh,.0,z_+hh*.9*(fbm(lat*.6+400,z_*0+20,34,3)-.35))*ss(.46,.66,n4)*c.get('run',.6); a_=np.maximum(a_,a2)[...,None]
         C=C*(1-a_)+a_*lo*c.get('fw',1.05); fm=np.maximum(fm,near*c.get('mist',.62)*np.exp(-np.maximum(z_,0)/(hh*.42))*ss(2.9,.8,e)*(.45+1.1*fbm(P[...,0]*.12+P[...,2]*.1+10,P[...,1]*.12+P[...,2]*.16+10,35,4)))
-    dens=(1+lowk*np.exp(-z/Hh)*(1+2.2*mist)); f=1-np.exp(-np.maximum(np.minimum(d,3000)-D0,0)/DD*np.clip(dens,.05,None)); f=np.where(sky,0,f)[...,None]; f=f*np.exp(np.minimum(P[...,2]-c['pit'],0)/3*kr)[...,None] if 'pit' in c else f; F=air(np.maximum(el,.0)*.6)*c.get('fk',1.)
+    dens=(1+lowk*np.exp(-z/Hh)*(1+2.2*mist)); f=1-np.exp(-np.maximum(np.minimum(d,3000)-D0,0)/DD*np.clip(dens,.05,None)); f=np.where(sky,0,f)[...,None]; f=f*np.exp(np.minimum(P[...,2]-c['pit'],0)/3*kr)[...,None] if 'pit' in c else f; f=f*(1-.62*ss(12.9,12.0,np.hypot(P[...,0],P[...,1]))*ss(-3.6,-4.6,P[...,2])*(~sky))[...,None] if 'whirl' in c else f; F=air(np.maximum(el,.0)*.6)*c.get('fk',1.)
     f=1-(1-f)*(1-np.clip(fm,0,.9)[...,None]) if 'surf' in c else f
     lum=np.maximum(C.max(-1)-c.get('th',.55),0); br=C*(lum/(lum+.25))[...,None]*~sky[...,None]; out=np.where(sky[...,None],S,C*(1-f)+F*f)
     for s,k in ((H*.004,.5),(H*.018,.45),(H*.06,.55),(H*.16,.5)): out=out+np.stack([gf(br[...,i],s) for i in range(3)],-1)*k*c.get('bloom',1.)
