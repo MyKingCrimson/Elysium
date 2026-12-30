@@ -1,6 +1,6 @@
 --!strict
 -- Purpose: life in the sea that is only looked at: schools of fish and jellyfish that carry their own light, seen by divers and from a ship above.
--- Dependencies: DiveConfig.Life, DiveSites, ElysiumTheme.Dive.Life, QualityService, Sea, SeaClear.tone and SeaRender.below (optional: what a ship sees of it); ReplicatedStorage.DiveMeshes (Fish, JellyBell, JellyArms1..3). Client only.
+-- Dependencies: DiveConfig.Life, DiveSites, DivePlaces, ElysiumTheme.Dive.Life, QualityService, Sea, SeaClear.tone and SeaRender.below (optional: what a ship sees of it); ReplicatedStorage.DiveMeshes (Fish, JellyBell, JellyArms1..3). Client only.
 -- Public: step(dt, now, under), count() -> fish, jellies; fromAbove(colour, shines, x, y, z, under, now) -> the colour a ship sees; maths: beat(t, seed) -> draws together 0..1, pushed on; swim(school, k, t) -> position; hash(a, b), ride(y, bed, level); home(i, j) -> what lives in a square of the sea.
 
 local Lighting = game:GetService("Lighting")
@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local here = script.Parent :: any
 local Config = require(here:WaitForChild("DiveConfig")) :: any
 local Sites = require(here:WaitForChild("DiveSites")) :: any
+local Places = require(here:WaitForChild("DivePlaces")) :: any
 local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
 local Quality = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
@@ -32,7 +33,7 @@ function Life.home(i: number, j: number): Home
 	local cell = LIFE.Cell
 	local x, z = (i + 0.2 + 0.6 * hash(i, j)) * cell, (j + 0.2 + 0.6 * hash(j + 5, i)) * cell
 	local home: Home = { jellies = {}, bed = -math.huge }
-	if not Sea.covers(x, z) or Sites.kept(x, z, 20) then
+	if not Sea.covers(x, z) or Sites.kept(x, z, 20) or Places.on() and Places.near(x, z, 45) then -- a built place has its own fish
 		return home
 	end
 	local bed = Sites.floor(x, z, Sea.bed(x, z))

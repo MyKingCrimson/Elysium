@@ -193,11 +193,13 @@ function SeaAnimal.new(name: string, parent: Instance, size: number?): Animal?
 	local rig = mesh:FindFirstChild("Rig", true) :: Bone
 	local own = mesh.CFrame * CFrame.Angles(0, math.rad(tonumber(mesh:GetAttribute("Turn")) or 0), 0) -- the arranger saw whether the import turned it round
 	local origin = mesh.CFrame:ToObjectSpace(CFrame.new(rig.WorldPosition) * own.Rotation)
-	local bones: { Bone }, rest: { CFrame } = {}, {}
+	local bones: { [number]: Bone }, rest: { [number]: CFrame } = {}, {}
 	for i, bone in kind.data.names do
-		local b = mesh:FindFirstChild(bone, true) :: Bone
-		bones[i] = b
-		rest[i] = own:ToObjectSpace(b.WorldCFrame).Rotation
+		local b = mesh:FindFirstChild(bone, true) :: Bone?
+		if b then -- Studio leaves out a bone that moves nothing (the oars of the cask-breaker)
+			bones[i] = b
+			rest[i] = own:ToObjectSpace(b.WorldCFrame).Rotation
+		end
 	end
 	local back = origin:Inverse()
 	model.Parent = parent

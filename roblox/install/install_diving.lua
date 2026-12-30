@@ -98,7 +98,7 @@ Config.Climb = { Reach = 5, High = 11, ShipSpeed = 12, ShipReach = 14, Feel = { 
 Config.Flat = { Deep = 6, Seconds = 0.62, Drag = 0.9, Rise = 10, Turn = 7.5, From = 0.05 }
 
 -- The oil lamp burns amber under water until the oil is gone (Theme.Dive.Lamp and LampCast, like the ships' ShipConfig.LampCast): red light under water looks like blood.
-Config.Lamp = { Oil = 150, Range = 46, Brightness = 3.2, Seen = 260 } -- seconds a flask lasts; Seen = how far beasts notice it
+Config.Lamp = { Oil = 150, Range = 46, Brightness = 2.6, Seen = 260 } -- seconds a flask lasts; Seen = how far beasts notice it
 
 -- Kit works from the pack; the best of each kind counts.
 Config.Kit = {
@@ -1167,7 +1167,7 @@ Places.List = {
 		lamps = { { Vector3.new(26.847, 13.72, 2.148), hex("#ffc06a"), 19, 0.6 } }, -- where, tone, reach, strength
 		fish = { { at = Vector3.new(24, 31, -6), n = 26, spread = Vector3.new(7, 2, 3), back = hex("#f0c890"), belly = hex("#a06a6a"), long = 1.4, yaw = 3 } },
 		animals = { { kind = "kraken", at = CFrame.new(-15, 21, 3, 0.96863, -0.13613, -0.20791, 0.13917, 0.99027, 0, 0.20589, -0.02894, 0.97815), size = 1, drift = Vector3.new(-2.345, -0.118, -0.498) } },
-		film = { from = Vector3.new(12.986, 24, 64.666), to = Vector3.new(-9.654, 19.921, 50.756), look = Vector3.new(0, 15, -8), view = 40.493, swim = Vector3.new(9, 22, 12), drift = Vector3.new(-5.876, -0.627, 1.036) },
+		film = { from = Vector3.new(12.986, 24, 64.666), to = Vector3.new(-9.654, 19.921, 50.756), look = Vector3.new(0, 15, -8), view = 40.493, swim = Vector3.new(9, 27, 12), drift = Vector3.new(-5.876, -0.627, 1.036) },
 	},
 	{
 		id = "C", name = "The Pearl Gardens", x = 14420, y = -62, z = -7180, yaw = 0, sink = 2.137, site = "gardens",
@@ -1225,7 +1225,7 @@ Places.List = {
 		water = { near = 58, far = 125, tones = { hex("#dfe0b4"), hex("#a6bf98"), hex("#648f7a"), hex("#3a6358") }, light = 0.8, sun = 2.9, sunTone = hex("#fff3d8"), shaft = hex("#fff6c4"), shafts = 9, mote = hex("#fff7cf") },
 		fish = { { at = Vector3.new(24, 31, -22), n = 60, spread = Vector3.new(12, 3, 6), back = hex("#d9d0a0"), belly = hex("#8d9568"), long = 1.5, yaw = 2.9 }, { at = Vector3.new(-34, 42, -40), n = 36, spread = Vector3.new(8, 2.4, 5), back = hex("#d9d0a0"), belly = hex("#8d9568"), long = 1.4, yaw = 0.2 } },
 		animals = { { kind = "cobbleshark", at = CFrame.new(8, 1.4, 17, -0.92718, 0, 0.37461, 0, 1, 0, -0.37461, 0, -0.92718), size = 0.9, drift = Vector3.new(0, 0, 0) } },
-		film = { from = Vector3.new(9.889, 22, 63.882), to = Vector3.new(-11.625, 18.152, 48.271), look = Vector3.new(3, 14, -14), view = 41.112, swim = Vector3.new(-12, 18, 7), drift = Vector3.new(5.594, -0.752, 2.036) },
+		film = { from = Vector3.new(9.889, 22, 63.882), to = Vector3.new(-11.625, 18.152, 48.271), look = Vector3.new(3, 8, -14), view = 41.112, swim = Vector3.new(-12, 18, 7), drift = Vector3.new(5.594, -0.752, 2.036) },
 	},
 	{
 		id = "K", name = "The Storm Pillars", x = -19000, y = -120, z = -8000, yaw = 0.6, sink = 4.2,
@@ -1872,11 +1872,13 @@ function SeaAnimal.new(name: string, parent: Instance, size: number?): Animal?
 	local rig = mesh:FindFirstChild("Rig", true) :: Bone
 	local own = mesh.CFrame * CFrame.Angles(0, math.rad(tonumber(mesh:GetAttribute("Turn")) or 0), 0) -- the arranger saw whether the import turned it round
 	local origin = mesh.CFrame:ToObjectSpace(CFrame.new(rig.WorldPosition) * own.Rotation)
-	local bones: { Bone }, rest: { CFrame } = {}, {}
+	local bones: { [number]: Bone }, rest: { [number]: CFrame } = {}, {}
 	for i, bone in kind.data.names do
-		local b = mesh:FindFirstChild(bone, true) :: Bone
-		bones[i] = b
-		rest[i] = own:ToObjectSpace(b.WorldCFrame).Rotation
+		local b = mesh:FindFirstChild(bone, true) :: Bone?
+		if b then -- Studio leaves out a bone that moves nothing (the oars of the cask-breaker)
+			bones[i] = b
+			rest[i] = own:ToObjectSpace(b.WorldCFrame).Rotation
+		end
 	end
 	local back = origin:Inverse()
 	model.Parent = parent
@@ -1921,7 +1923,7 @@ local SHOW = {
 	Lamps = { [0] = 6, 12, 22, 36 }, Lights = { [0] = 0, 2, 4, 6 }, -- soft balls round the lamps; real lights among them
 	Fish = { [0] = 24, 60, 110, 170 }, Far = { [0] = 12, 20, 30, 60 }, -- fish in sight; pictures a second for animals beyond Near
 	Near = 90, Blow = { 14, 23 }, -- studs; seconds between two blows of an animal nobody fights
-	Flash = { 5, 11 },
+	Flash = { 5, 11 }, Day = 0.6, -- how much of a lamp the daylight of a bright place takes: two lights on pale sand burn it white
 	Guests = 3, Stays = 120, -- animals called by the F2 menu, and for how long
 	Mist = { [0] = 1, 2, 4, 6 }, -- soft puffs a second over the ground
 }
@@ -1968,7 +1970,7 @@ local function lamps(place: any, holder: BasePart, level: number)
 		e.Parent = a
 		if i <= SHOW.Lights[level] and l[3] > 2 then
 			local light = Instance.new("PointLight")
-			light.Color, light.Range, light.Brightness, light.Shadows = l[2], math.clamp(l[3] * 2, 8, 40), 1.6 * l[4], false
+			light.Color, light.Range, light.Brightness, light.Shadows = l[2], math.clamp(l[3] * 2, 8, 40), 1.6 * l[4] * (1 - SHOW.Day * place.water.light), false
 			light.Parent = a
 		end
 	end
@@ -2020,7 +2022,13 @@ end
 
 ---------------------------------------------------------------------- fish: one small mesh in two tones per shoal
 
+local kept: { [string]: BasePart } = {} -- one mesh for each pair of tones, made once
+
 local function fishMesh(back: Color3, belly: Color3): BasePart?
+	local key = tostring(back) .. "|" .. tostring(belly)
+	if kept[key] then
+		return kept[key]:Clone()
+	end
 	local mesh = AssetService:CreateEditableMesh()
 	if not mesh then
 		return nil
@@ -2038,6 +2046,12 @@ local function fishMesh(back: Color3, belly: Color3): BasePart?
 		end
 	end
 	mesh:SetFaceColors(mesh:AddTriangle(tail, high, low), { b, b, w })
+	-- a finished mesh of fixed size only costs the memory it uses; a growing one reserves the largest size, and others go without
+	local slimmed, slim = pcall(AssetService.CreateEditableMeshAsync, AssetService, Content.fromObject(mesh), { FixedSize = true })
+	if slimmed and slim then
+		mesh:Destroy()
+		mesh = slim
+	end
 	local ok, made = pcall(AssetService.CreateMeshPartAsync, AssetService, Content.fromObject(mesh), { CollisionFidelity = Enum.CollisionFidelity.Box })
 	if not ok then
 		warn("DivePlace: no fish:", made)
@@ -2046,7 +2060,8 @@ local function fishMesh(back: Color3, belly: Color3): BasePart?
 	local part = made :: MeshPart
 	part.Name, part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow, part.DoubleSided = "Fish", true, false, false, false, false, true
 	part.Material = Enum.Material.SmoothPlastic
-	return part
+	kept[key] = part
+	return part:Clone()
 end
 
 local function shoals(l: Live, level: number)
@@ -2819,7 +2834,6 @@ table.insert(NEW, { path = 'ReplicatedStorage.Diving.DiveLook', class = 'ModuleS
 -- Dependencies: DivePlace (a place's own water), DiveConfig, DiveRules (band), ElysiumTheme.Dive, QualityService, Sea. Client only. Takes the sky's Atmosphere away while the eye is under, because plain fog can close and air cannot.
 -- Public: start(), step(dt, under, depth, now), light() -> 0..1 share of daylight at the eye, shadow(seconds) (a leviathan comes).
 
-local AssetService = game:GetService("AssetService")
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
@@ -2835,7 +2849,7 @@ local Players = game:GetService("Players")
 local LOOK, BANDS = Config.Look, Config.Bands
 
 local Look = {}
-local WALL = { Sides = 24, Radius = 1000, Up = 60, Down = 700 }
+local WALL = { Sides = 8, Radius = 1000, High = 1100, Over = 6, Thick = 20 } -- its top stands this far over the water, whatever the depth
 local SHAFT = { Length = 90, Width = 20, Spread = 60, Again = 9, Layers = 4, Strong = 0.2 } -- a shaft is several strips, one inside the other: so its edges fade without a picture
 local ROOF = { Up = 9, Wide = 2040, Pale = 0.3 } -- a plate over the waves: studs above the water, its width, and how much paler than the fog it is. Without it the sky stands in every clear spot of the surface
 
@@ -2848,7 +2862,7 @@ local air: Atmosphere?
 local kept: { fogEnd: number, fogStart: number, fogColor: Color3 }?
 local colour: ColorCorrectionEffect?
 local muffle: EqualizerSoundEffect?
-local wall: MeshPart?
+local walls, stands, wallAt = {} :: { BasePart }, {} :: { CFrame }, {} :: { CFrame }
 local roof: Part?
 local motes: ParticleEmitter?
 local eyes: PointLight? -- so faint that it only gives shapes back
@@ -2858,34 +2872,23 @@ local ownWater: any, ownShare = nil, 0 -- the place whose water this is
 local painted: any, paintedShare = nil, -1 -- what the veil and the motes were last set to
 local shafts: { { strips: { Beam }, a: Attachment, b: Attachment, x: number, z: number, at: number } } = {}
 
--- A drum around the eye, closed below: beyond the fog the sky must not show.
-local function drum(): MeshPart?
-	local mesh = AssetService:CreateEditableMesh()
-	if not mesh then
-		return nil
+-- Walls around the eye and a plate below: beyond the fog the sky must not show. Plain blocks, not one round mesh:
+-- the engine leaves out what stands behind a block, and that is the whole land with all its forests.
+local function buildWalls()
+	local wide = 2 * WALL.Radius * math.tan(math.pi / WALL.Sides) + WALL.Thick
+	for i = 1, WALL.Sides + 1 do
+		local p = Instance.new("Part")
+		p.Name, p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = "DiveWall", true, false, false, false, false
+		p.Material = Enum.Material.SmoothPlastic
+		if i <= WALL.Sides then
+			p.Size = Vector3.new(wide, WALL.High, WALL.Thick)
+			stands[i] = CFrame.Angles(0, i / WALL.Sides * math.pi * 2, 0) * CFrame.new(0, WALL.Over - WALL.High / 2, -WALL.Radius)
+		else
+			p.Size = Vector3.new(2 * WALL.Radius, WALL.Thick, 2 * WALL.Radius)
+			stands[i] = CFrame.new(0, WALL.Over - WALL.High, 0)
+		end
+		walls[i], wallAt[i] = p, stands[i]
 	end
-	local rim: { { number } } = {}
-	for i = 1, WALL.Sides do
-		local a = i / WALL.Sides * math.pi * 2
-		local x, z = math.cos(a) * WALL.Radius, math.sin(a) * WALL.Radius
-		rim[i] = { mesh:AddVertex(Vector3.new(x, WALL.Up, z)), mesh:AddVertex(Vector3.new(x, -WALL.Down, z)) }
-	end
-	local middle = mesh:AddVertex(Vector3.new(0, -WALL.Down, 0))
-	for i = 1, WALL.Sides do
-		local a, b = rim[i], rim[i % WALL.Sides + 1]
-		mesh:AddTriangle(a[1], b[1], a[2])
-		mesh:AddTriangle(b[1], b[2], a[2])
-		mesh:AddTriangle(a[2], b[2], middle)
-	end
-	local ok, made = pcall(AssetService.CreateMeshPartAsync, AssetService, Content.fromObject(mesh), { CollisionFidelity = Enum.CollisionFidelity.Box })
-	if not ok then
-		warn("DiveLook: no wall:", made)
-		return nil
-	end
-	local part = made :: MeshPart
-	part.Name, part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = "DiveWall", true, false, false, false, false
-	part.DoubleSided, part.Material = true, Enum.Material.SmoothPlastic
-	return part
 end
 
 local function dive()
@@ -2895,8 +2898,8 @@ local function dive()
 		found.Parent = nil
 	end
 	kept = { fogEnd = Lighting.FogEnd, fogStart = Lighting.FogStart, fogColor = Lighting.FogColor }
-	if wall then
-		wall.Parent = workspace
+	for _, p in walls do
+		p.Parent = workspace
 	end
 	if roof then
 		roof.Parent = workspace
@@ -2918,8 +2921,8 @@ local function surface()
 		Lighting.FogEnd, Lighting.FogStart, Lighting.FogColor = kept.fogEnd, kept.fogStart, kept.fogColor
 		kept = nil
 	end
-	if wall then
-		wall.Parent = nil
+	for _, p in walls do
+		p.Parent = nil
 	end
 	if roof then
 		roof.Parent = nil
@@ -3059,10 +3062,11 @@ function Look.step(dt: number, under: boolean, depth: number, now: number)
 		sight += (ownWater.near + ownWater.far * VEIL.Full - sight) * ownShare
 	end
 	Lighting.FogColor, Lighting.FogStart, Lighting.FogEnd = fog, from, sight
-	if wall then
-		wall.Color = fog
-		wall.CFrame = CFrame.new(eye.X, eye.Y + math.min(0, depth - WALL.Up + 6), eye.Z)
+	local top = CFrame.new(eye.X, eye.Y + depth, eye.Z)
+	for i, p in walls do
+		p.Color, wallAt[i] = fog, top * stands[i]
 	end
+	workspace:BulkMoveTo(walls, wallAt, Enum.BulkMoveMode.FireCFrameChanged)
 	if roof then
 		roof.Color = fog:Lerp(Theme.Dive.Mote, ROOF.Pale * light)
 		roof.CFrame = CFrame.new(eye.X, eye.Y + depth + ROOF.Up, eye.Z)
@@ -3150,9 +3154,7 @@ function Look.start()
 	veil = { gui = g, line = line }
 	build(Quality.GetLevel())
 	Quality.OnChanged(build)
-	task.spawn(function()
-		wall = drum() -- made once, off the first frame
-	end)
+	buildWalls()
 end
 
 return Look
@@ -3160,7 +3162,7 @@ return Look
 table.insert(NEW, { path = 'ReplicatedStorage.Diving.DiveLife', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: life in the sea that is only looked at: schools of fish and jellyfish that carry their own light, seen by divers and from a ship above.
--- Dependencies: DiveConfig.Life, DiveSites, ElysiumTheme.Dive.Life, QualityService, Sea, SeaClear.tone and SeaRender.below (optional: what a ship sees of it); ReplicatedStorage.DiveMeshes (Fish, JellyBell, JellyArms1..3). Client only.
+-- Dependencies: DiveConfig.Life, DiveSites, DivePlaces, ElysiumTheme.Dive.Life, QualityService, Sea, SeaClear.tone and SeaRender.below (optional: what a ship sees of it); ReplicatedStorage.DiveMeshes (Fish, JellyBell, JellyArms1..3). Client only.
 -- Public: step(dt, now, under), count() -> fish, jellies; fromAbove(colour, shines, x, y, z, under, now) -> the colour a ship sees; maths: beat(t, seed) -> draws together 0..1, pushed on; swim(school, k, t) -> position; hash(a, b), ride(y, bed, level); home(i, j) -> what lives in a square of the sea.
 
 local Lighting = game:GetService("Lighting")
@@ -3169,6 +3171,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local here = script.Parent :: any
 local Config = require(here:WaitForChild("DiveConfig")) :: any
 local Sites = require(here:WaitForChild("DiveSites")) :: any
+local Places = require(here:WaitForChild("DivePlaces")) :: any
 local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
 local Quality = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
@@ -3192,7 +3195,7 @@ function Life.home(i: number, j: number): Home
 	local cell = LIFE.Cell
 	local x, z = (i + 0.2 + 0.6 * hash(i, j)) * cell, (j + 0.2 + 0.6 * hash(j + 5, i)) * cell
 	local home: Home = { jellies = {}, bed = -math.huge }
-	if not Sea.covers(x, z) or Sites.kept(x, z, 20) then
+	if not Sea.covers(x, z) or Sites.kept(x, z, 20) or Places.on() and Places.near(x, z, 45) then -- a built place has its own fish
 		return home
 	end
 	local bed = Sites.floor(x, z, Sea.bed(x, z))
@@ -4222,6 +4225,13 @@ local function sheet(n: number): Sheet?
 	end
 	for _, y in { -400, 100 } do -- two specks hold the box around every depth
 		mesh:AddTriangle(mesh:AddVertex(Vector3.new(0, y, 0)), mesh:AddVertex(Vector3.new(0.01, y, 0)), mesh:AddVertex(Vector3.new(0, y, 0.01)))
+	end
+	-- a finished mesh of fixed size only costs the memory it uses; a growing one reserves the largest size, and others go without
+	local slimmed, slim = pcall(AssetService.CreateEditableMeshAsync, AssetService, Content.fromObject(mesh), { FixedSize = true })
+	if slimmed and slim then
+		mesh:Destroy()
+		mesh = slim
+		s.mesh = mesh
 	end
 	local ok, part = pcall(AssetService.CreateMeshPartAsync, AssetService, Content.fromObject(mesh), { CollisionFidelity = Enum.CollisionFidelity.Box })
 	if not ok then

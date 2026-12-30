@@ -17,7 +17,7 @@ local SHOW = {
 	Lamps = { [0] = 6, 12, 22, 36 }, Lights = { [0] = 0, 2, 4, 6 }, -- soft balls round the lamps; real lights among them
 	Fish = { [0] = 24, 60, 110, 170 }, Far = { [0] = 12, 20, 30, 60 }, -- fish in sight; pictures a second for animals beyond Near
 	Near = 90, Blow = { 14, 23 }, -- studs; seconds between two blows of an animal nobody fights
-	Flash = { 5, 11 },
+	Flash = { 5, 11 }, Day = 0.6, -- how much of a lamp the daylight of a bright place takes: two lights on pale sand burn it white
 	Guests = 3, Stays = 120, -- animals called by the F2 menu, and for how long
 	Mist = { [0] = 1, 2, 4, 6 }, -- soft puffs a second over the ground
 }
@@ -64,7 +64,7 @@ local function lamps(place: any, holder: BasePart, level: number)
 		e.Parent = a
 		if i <= SHOW.Lights[level] and l[3] > 2 then
 			local light = Instance.new("PointLight")
-			light.Color, light.Range, light.Brightness, light.Shadows = l[2], math.clamp(l[3] * 2, 8, 40), 1.6 * l[4], false
+			light.Color, light.Range, light.Brightness, light.Shadows = l[2], math.clamp(l[3] * 2, 8, 40), 1.6 * l[4] * (1 - SHOW.Day * place.water.light), false
 			light.Parent = a
 		end
 	end
@@ -116,7 +116,13 @@ end
 
 ---------------------------------------------------------------------- fish: one small mesh in two tones per shoal
 
+local kept: { [string]: BasePart } = {} -- one mesh for each pair of tones, made once
+
 local function fishMesh(back: Color3, belly: Color3): BasePart?
+	local key = tostring(back) .. "|" .. tostring(belly)
+	if kept[key] then
+		return kept[key]:Clone()
+	end
 	local mesh = AssetService:CreateEditableMesh()
 	if not mesh then
 		return nil
@@ -134,6 +140,12 @@ local function fishMesh(back: Color3, belly: Color3): BasePart?
 		end
 	end
 	mesh:SetFaceColors(mesh:AddTriangle(tail, high, low), { b, b, w })
+	-- a finished mesh of fixed size only costs the memory it uses; a growing one reserves the largest size, and others go without
+	local slimmed, slim = pcall(AssetService.CreateEditableMeshAsync, AssetService, Content.fromObject(mesh), { FixedSize = true })
+	if slimmed and slim then
+		mesh:Destroy()
+		mesh = slim
+	end
 	local ok, made = pcall(AssetService.CreateMeshPartAsync, AssetService, Content.fromObject(mesh), { CollisionFidelity = Enum.CollisionFidelity.Box })
 	if not ok then
 		warn("DivePlace: no fish:", made)
@@ -142,7 +154,8 @@ local function fishMesh(back: Color3, belly: Color3): BasePart?
 	local part = made :: MeshPart
 	part.Name, part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow, part.DoubleSided = "Fish", true, false, false, false, false, true
 	part.Material = Enum.Material.SmoothPlastic
-	return part
+	kept[key] = part
+	return part:Clone()
 end
 
 local function shoals(l: Live, level: number)

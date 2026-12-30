@@ -73,6 +73,13 @@ local function sheet(n: number): Sheet?
 	for _, y in { -400, 100 } do -- two specks hold the box around every depth
 		mesh:AddTriangle(mesh:AddVertex(Vector3.new(0, y, 0)), mesh:AddVertex(Vector3.new(0.01, y, 0)), mesh:AddVertex(Vector3.new(0, y, 0.01)))
 	end
+	-- a finished mesh of fixed size only costs the memory it uses; a growing one reserves the largest size, and others go without
+	local slimmed, slim = pcall(AssetService.CreateEditableMeshAsync, AssetService, Content.fromObject(mesh), { FixedSize = true })
+	if slimmed and slim then
+		mesh:Destroy()
+		mesh = slim
+		s.mesh = mesh
+	end
 	local ok, part = pcall(AssetService.CreateMeshPartAsync, AssetService, Content.fromObject(mesh), { CollisionFidelity = Enum.CollisionFidelity.Box })
 	if not ok then
 		warn("DiveScene: no sea floor:", part)

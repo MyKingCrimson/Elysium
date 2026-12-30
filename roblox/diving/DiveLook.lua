@@ -3,7 +3,6 @@
 -- Dependencies: DivePlace (a place's own water), DiveConfig, DiveRules (band), ElysiumTheme.Dive, QualityService, Sea. Client only. Takes the sky's Atmosphere away while the eye is under, because plain fog can close and air cannot.
 -- Public: start(), step(dt, under, depth, now), light() -> 0..1 share of daylight at the eye, shadow(seconds) (a leviathan comes).
 
-local AssetService = game:GetService("AssetService")
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
@@ -19,7 +18,7 @@ local Players = game:GetService("Players")
 local LOOK, BANDS = Config.Look, Config.Bands
 
 local Look = {}
-local WALL = { Sides = 24, Radius = 1000, Up = 60, Down = 700 }
+local WALL = { Sides = 8, Radius = 1000, High = 1100, Over = 6, Thick = 20 } -- its top stands this far over the water, whatever the depth
 local SHAFT = { Length = 90, Width = 20, Spread = 60, Again = 9, Layers = 4, Strong = 0.2 } -- a shaft is several strips, one inside the other: so its edges fade without a picture
 local ROOF = { Up = 9, Wide = 2040, Pale = 0.3 } -- a plate over the waves: studs above the water, its width, and how much paler than the fog it is. Without it the sky stands in every clear spot of the surface
 
@@ -32,7 +31,7 @@ local air: Atmosphere?
 local kept: { fogEnd: number, fogStart: number, fogColor: Color3 }?
 local colour: ColorCorrectionEffect?
 local muffle: EqualizerSoundEffect?
-local wall: MeshPart?
+local walls, stands, wallAt = {} :: { BasePart }, {} :: { CFrame }, {} :: { CFrame }
 local roof: Part?
 local motes: ParticleEmitter?
 local eyes: PointLight? -- so faint that it only gives shapes back
@@ -42,34 +41,23 @@ local ownWater: any, ownShare = nil, 0 -- the place whose water this is
 local painted: any, paintedShare = nil, -1 -- what the veil and the motes were last set to
 local shafts: { { strips: { Beam }, a: Attachment, b: Attachment, x: number, z: number, at: number } } = {}
 
--- A drum around the eye, closed below: beyond the fog the sky must not show.
-local function drum(): MeshPart?
-	local mesh = AssetService:CreateEditableMesh()
-	if not mesh then
-		return nil
+-- Walls around the eye and a plate below: beyond the fog the sky must not show. Plain blocks, not one round mesh:
+-- the engine leaves out what stands behind a block, and that is the whole land with all its forests.
+local function buildWalls()
+	local wide = 2 * WALL.Radius * math.tan(math.pi / WALL.Sides) + WALL.Thick
+	for i = 1, WALL.Sides + 1 do
+		local p = Instance.new("Part")
+		p.Name, p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = "DiveWall", true, false, false, false, false
+		p.Material = Enum.Material.SmoothPlastic
+		if i <= WALL.Sides then
+			p.Size = Vector3.new(wide, WALL.High, WALL.Thick)
+			stands[i] = CFrame.Angles(0, i / WALL.Sides * math.pi * 2, 0) * CFrame.new(0, WALL.Over - WALL.High / 2, -WALL.Radius)
+		else
+			p.Size = Vector3.new(2 * WALL.Radius, WALL.Thick, 2 * WALL.Radius)
+			stands[i] = CFrame.new(0, WALL.Over - WALL.High, 0)
+		end
+		walls[i], wallAt[i] = p, stands[i]
 	end
-	local rim: { { number } } = {}
-	for i = 1, WALL.Sides do
-		local a = i / WALL.Sides * math.pi * 2
-		local x, z = math.cos(a) * WALL.Radius, math.sin(a) * WALL.Radius
-		rim[i] = { mesh:AddVertex(Vector3.new(x, WALL.Up, z)), mesh:AddVertex(Vector3.new(x, -WALL.Down, z)) }
-	end
-	local middle = mesh:AddVertex(Vector3.new(0, -WALL.Down, 0))
-	for i = 1, WALL.Sides do
-		local a, b = rim[i], rim[i % WALL.Sides + 1]
-		mesh:AddTriangle(a[1], b[1], a[2])
-		mesh:AddTriangle(b[1], b[2], a[2])
-		mesh:AddTriangle(a[2], b[2], middle)
-	end
-	local ok, made = pcall(AssetService.CreateMeshPartAsync, AssetService, Content.fromObject(mesh), { CollisionFidelity = Enum.CollisionFidelity.Box })
-	if not ok then
-		warn("DiveLook: no wall:", made)
-		return nil
-	end
-	local part = made :: MeshPart
-	part.Name, part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = "DiveWall", true, false, false, false, false
-	part.DoubleSided, part.Material = true, Enum.Material.SmoothPlastic
-	return part
 end
 
 local function dive()
@@ -79,8 +67,8 @@ local function dive()
 		found.Parent = nil
 	end
 	kept = { fogEnd = Lighting.FogEnd, fogStart = Lighting.FogStart, fogColor = Lighting.FogColor }
-	if wall then
-		wall.Parent = workspace
+	for _, p in walls do
+		p.Parent = workspace
 	end
 	if roof then
 		roof.Parent = workspace
@@ -102,8 +90,8 @@ local function surface()
 		Lighting.FogEnd, Lighting.FogStart, Lighting.FogColor = kept.fogEnd, kept.fogStart, kept.fogColor
 		kept = nil
 	end
-	if wall then
-		wall.Parent = nil
+	for _, p in walls do
+		p.Parent = nil
 	end
 	if roof then
 		roof.Parent = nil
@@ -243,10 +231,11 @@ function Look.step(dt: number, under: boolean, depth: number, now: number)
 		sight += (ownWater.near + ownWater.far * VEIL.Full - sight) * ownShare
 	end
 	Lighting.FogColor, Lighting.FogStart, Lighting.FogEnd = fog, from, sight
-	if wall then
-		wall.Color = fog
-		wall.CFrame = CFrame.new(eye.X, eye.Y + math.min(0, depth - WALL.Up + 6), eye.Z)
+	local top = CFrame.new(eye.X, eye.Y + depth, eye.Z)
+	for i, p in walls do
+		p.Color, wallAt[i] = fog, top * stands[i]
 	end
+	workspace:BulkMoveTo(walls, wallAt, Enum.BulkMoveMode.FireCFrameChanged)
 	if roof then
 		roof.Color = fog:Lerp(Theme.Dive.Mote, ROOF.Pale * light)
 		roof.CFrame = CFrame.new(eye.X, eye.Y + depth + ROOF.Up, eye.Z)
@@ -334,9 +323,7 @@ function Look.start()
 	veil = { gui = g, line = line }
 	build(Quality.GetLevel())
 	Quality.OnChanged(build)
-	task.spawn(function()
-		wall = drum() -- made once, off the first frame
-	end)
+	buildWalls()
 end
 
 return Look
