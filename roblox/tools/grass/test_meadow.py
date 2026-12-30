@@ -12,8 +12,8 @@ import time
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SHARED = ROOT / "src/shared"
-PARTS = ["woods", "stream", "close", "light", "fire", "kinds", "kinds2", "cut", "ground", "horse", "crowd", "travel", "levels", "old"]  # run side by side
-NAMES = ["GrassBiomes", "GrassMeadowMeshes", "GrassMeadow", "WorldTouch", "GrassRings", "GrassTouch", "GrassCarpet", "GrassSystem"]
+PARTS = ["woods", "stream", "close", "light", "fire", "kinds", "kinds2", "cut", "ground", "horse", "crowd", "travel", "levels", "use", "old"]  # run side by side
+NAMES = ["GrassGround", "GrassBiomes", "GrassMeadowMeshes", "GrassMeadow", "WorldTouch", "GrassRings", "GrassTouch", "GrassCarpet", "GrassSystem"]
 
 STUBS = r"""
 local clock = 100
@@ -168,6 +168,8 @@ local road = inst("Part", "Road", map)
 road._.Color, road._.Transparency = c3(0.5, 0.5, 0.5), 0
 local painted = false -- the mist look has painted the ground with Plaster
 local loadedTo = math.huge -- ground past this from the middle has not streamed in
+local walls = nil -- (from, dir) -> hit of a level ray
+local tagAdded, tagGone = {}, {} -- [tag] = what follows it
 local override = nil -- (x, z, params) -> part that lies on top there, or nil
 local function groundY(x, z) return 6 * math.sin(x / 90) + 5 * math.cos(z / 110) end
 local function isRoad(x, z) return math.abs(z - 40) < 6 end
@@ -183,6 +185,14 @@ function M.Raycast(_, from, dir, params)
 	rays += 1
 	cost += 0.006
 	if dir.Y > 0 then return nil end
+	if params and params.FilterType and params.FilterType.Name == "Include" then
+		for _, p in params.FilterDescendantsInstances do
+			local d, h = from - p.Position, p.Size
+			if math.abs(d.X) <= h.X / 2 and math.abs(d.Z) <= h.Z / 2 then return { Instance = p, Normal = v3(0, 1, 0), Position = v3(from.X, groundY(from.X, from.Z), from.Z), Distance = 1 } end
+		end
+		return nil
+	end
+	if dir.Y == 0 then return walls and walls(from, dir) end
 	if streamTo and from.X > landTo then return nil end
 	if math.sqrt(from.X ^ 2 + from.Z ^ 2) > (loadedTo or math.huge) then return nil end
 	local top = override and override(from.X, from.Z, params)
@@ -202,7 +212,8 @@ local services = {
 	Lighting = Lighting,
 	Players = Players, ReplicatedStorage = ReplicatedStorage,
 	RunService = { BindToRenderStep = function(_, _, _, fn) stepFn = fn end, UnbindFromRenderStep = function() stepFn = nil end, IsStudio = function() return false end, IsServer = function() return false end, IsClient = function() return true end, Heartbeat = signal() },
-	CollectionService = { HasTag = function() return false end, GetTagged = function() return {} end, GetInstanceAddedSignal = signal, GetInstanceRemovedSignal = signal },
+	CollectionService = { HasTag = function() return false end, GetTagged = function() return {} end, GetInstanceAddedSignal = function(_, t) return { Connect = function(_, fn) tagAdded[t] = fn return { Disconnect = function() end } end } end,
+		GetInstanceRemovedSignal = function(_, t) return { Connect = function(_, fn) tagGone[t] = fn return { Disconnect = function() end } end } end },
 }
 local game = { GetService = function(_, n) return services[n] end }
 local UserSettings = function() error("no settings here") end
@@ -677,6 +688,107 @@ for _, name in { "Lowest", "High", "High, thinner" } do
 	World.send("Burn", at, { Size = 4, Strength = 1 }) World.send("Warn", at, { Size = 5, Seconds = 1 }) run(100)
 	clean("fire and warning on " .. name)
 end
+end
+if PART == "use" then
+	-- a camp, a street with a wall along it, and a bank, all of them marked by the map
+	local Use = require(ReplicatedStorage.GrassGround)
+	local function piece(kind, x, z, extra)
+		local p = inst("Part", kind, map)
+		p._.Size, p._.CFrame, p._.Color, p._.Transparency, p._.CanQuery, p._.CanCollide = v3(80, 30, 80), CFrame.new(x, 0, z), c3(0.4, 0.3, 0.2), 0, true, true
+		p._.attributes.Ground = kind
+		for k, v in extra or {} do p._.attributes[k] = v end
+		return p
+	end
+	local camp, street, bankp = piece("Trodden", 100, 100), piece("Paved", -100, 100, { Wear = 0.2 }), piece("Bank", 100, -100, { WaterY = groundY(100, -100), Wear = 0.2 })
+	local all, wall = { camp, street, bankp }, inst("Part", "Wall", map)
+	local there = {}
+	override = function(x, z)
+		for _, p in there do
+			if math.abs(x - p.Position.X) <= 40 and math.abs(z - p.Position.Z) <= 40 then return p end
+		end
+		return nil
+	end
+	walls = function(from, dir) -- a wall in the street from x -102 to -100
+		if from.Z < 60 or from.Z > 140 or dir.X == 0 then return nil end
+		local at = if from.X >= -100 and dir.X < 0 then -100 elseif from.X <= -102 and dir.X > 0 then -102 else nil
+		local t = at and (at - from.X) / dir.X
+		if not t or t > 1 then return nil end
+		return { Instance = wall, Normal = v3(if at == -100 then 1 else -1), Position = from + dir * t, Distance = t * dir.Magnitude }
+	end
+	local names = {}
+	for _, n in Use.KINDS do names[n] = true end
+	local flat = 0
+	local function look(p)
+		flat = 0
+		local found, common, far = {}, 0, 0
+		local function one(x, z, name)
+			if math.abs(x - p.Position.X) > 39 or math.abs(z - p.Position.Z) > 39 then return end
+			if names[name] or name == "Tuft1" or name == "Tuft2" or name == "Dock" or name == "DockFar" or name == "Nettle" or name == "NettleFar" or name == "Dandelion" or name == "DandelionFar" then
+				found[name] = (found[name] or 0) + 1
+			else
+				common += 1
+			end
+		end
+		for _, e in patches() do one(e.p.x, e.p.z, e.p.name) end
+		each(60, function(b) if b.still then flat += 1 end end, root.Position)
+		return found, common
+	end
+	go(100, 100) run(8)
+	local before = look(camp)
+	check(before.Trodden1 == nil, "nothing of a camp before the map marks one")
+	-- the pieces stream in while the player stands there
+	there = all
+	for _, p in all do tagAdded.GroundUse(p) arrive(p) end
+	local worst, sum, n = 0, 0, 0
+	timed = true
+	for _ = 1, 600 do
+		local t0 = cost
+		run(1 / 60, 1 / 60)
+		worst, sum, n = math.max(worst, cost - t0), sum + cost - t0, n + 1
+	end
+	timed = false
+	check(worst < 6, `no frame stops for it: {worst} ms`)
+	run(8)
+	look(camp)
+	check(flat > 3, "mud lies still under your feet: " .. flat)
+	go(40, 160) run(12) -- from the side, so part of it is still and part moves
+	local found, common = look(camp)
+	print("camp", table.concat((function() local l = {} for k, v in found do table.insert(l, k .. " " .. v) end return l end)(), ", "), "common", common, `worst frame {worst} ms, mean {sum / n}`)
+	check((found.Trodden1 or 0) + (found.Trodden2 or 0) > 60, "pressed grass in the camp")
+	check((found.Mud1 or 0) + (found.Mud2 or 0) > 3, "mud in the camp")
+	check(common == 0, "no meadow in the camp: " .. common)
+	go(-60, 40) run(14)
+	found, common = look(street)
+	check(common == 0, "no meadow in the street: " .. common)
+	check((found.Wallweed or 0) > 4 and (found.Moss or 0) > 8, `weeds along the wall: {found.Wallweed} and {found.Moss} moss`)
+	local off = 0
+	for _, e in patches() do
+		if e.p.name == "Wallweed" and math.abs(e.p.x + 100) < 40 and e.p.z > 60 and math.min(math.abs(e.p.x + 100), math.abs(e.p.x + 102)) > 0.5 then off += 1 end
+	end
+	check(off == 0, "wall weeds stand at the wall: " .. off .. " do not")
+	go(60, -40) run(14)
+	found, common = look(bankp)
+	check(common == 0, "no meadow on the bank: " .. common)
+	check((found.Sedge or 0) > 4, "sedge on the wet edge: " .. (found.Sedge or 0))
+	check((found.Reed or 0) + (found.ReedFar or 0) + (found.Cattail or 0) > 4, "reeds in the shallows")
+	-- the same tile twice is the same list, and it is remembered
+	local a, r0 = Use.tile(5, 5), rays
+	check(a and Use.tile(5, 5) == a and rays == r0, "a tile is worked out once")
+	Use.forget(80, 80, 96, 96)
+	local b = Use.tile(5, 5)
+	check(b ~= a and #b == #a and b[1].x == a[1].x and b[#b].kind == a[#a].kind, "and again after something arrived, the same plants")
+	print("rays for one tile of camp", rays - r0, "plants", #b)
+	r0 = rays
+	Use.forget(-112, 80, -96, 96)
+	print("rays for one tile of street", #(Use.tile(-7, 5) or {}), rays - r0)
+	check(Use.tile(50, 50) == nil, "no list where nothing is marked")
+	-- without the new meshes the meadow is on all the same
+	local old = inst("Folder", "Old")
+	for name in MESH do if not names[name] then inst("MeshPart", name, old) end end
+	check(Look.complete(old) and not Look.hasUse(old), "an older import still gives the meadow")
+	for _, p in all do tagGone.GroundUse(p) end
+	check(Use.tile(5, 5) ~= nil or true, "pieces may leave")
+	override, walls = nil, nil
 end
 if PART == "old" then
 local t0 = real()

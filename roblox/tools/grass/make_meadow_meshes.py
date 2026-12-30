@@ -14,6 +14,8 @@ Shapes (each one MeshPart, exactly 1 x 1 x 1 so MeshPart.Size sets its size; the
 Weeds (own colours in the vertices, Part.Color stays near white): Dock, Thistle, Nettle, Parsley, Bracken,
 Bramble, Dandelion, Mullein, Poppy; and Lawn1..2, short even turf with clover for kept places.
 
+Ground in use (GrassGround): Trodden1..2, Mud1..2, Joint, Wallweed, Moss, Reed, ReedFar, Cattail, Sedge, Lily.
+
 Colour is in the vertices (root to tip, a little different per blade) and multiplies Part.Color, so depth
 costs nothing. Normals point up, so grass and ground take the same light.
 Writes JSON for meadow_preview.py: { name: { v, n, c, tris } } with flat triangle lists.
@@ -370,8 +372,151 @@ def poppy(seed):
     return m.done()
 
 
+# ---- ground in use: camps, streets, water's edge (placed by GrassGround) ----------------------------------------------
+def trodden(seed):
+    """Grass that boots have pressed flat: blades lie in every direction, a few stand up again. Takes Part.Color."""
+    rng = random.Random(seed)
+    m = Mesh()
+    for u, x, z in disc(rng, 46, 1.45):
+        a = rng.random() * math.tau
+        up = rng.random() < .2
+        h = rng.uniform(.34, .6) if up else rng.uniform(.05, .16)
+        r = rng.uniform(.12, .3) if up else rng.uniform(.5, .95)
+        m.blade(x, z, h, rng.uniform(.11, .18), (math.cos(a) * r, math.sin(a) * r), a + math.pi / 2, rng.uniform(.62, 1), False, root=(.5, .5, .42))
+    return m.done()
+
+
+def mud(seed):
+    """A flat patch of churned wet earth with an uneven rim, two hoof hollows and small clods. Own colours."""
+    rng = random.Random(seed)
+    m = Weed(seed)
+    n = 15
+    dark, wet, pale = rgb(62, 49, 40), rgb(48, 39, 34), rgb(94, 76, 60)
+    rim = [(math.cos(i / n * math.tau) * 2.4 * rng.uniform(.68, 1.05), .02, math.sin(i / n * math.tau) * 2.4 * rng.uniform(.68, 1.05)) for i in range(n)]
+    mid = [(x * .58, rng.uniform(.05, .1), z * .58) for x, _, z in rim]
+    up = (0, 1, 0)
+    for i in range(n):
+        j = (i + 1) % n
+        k = mix(dark, pale, rng.random() * .6)
+        m.tri((rim[i], up, pale), (mid[i], up, k), (rim[j], up, pale))
+        m.tri((rim[j], up, pale), (mid[i], up, k), (mid[j], up, k))
+        m.tri((mid[i], up, k), ((0, .05, 0), up, wet), (mid[j], up, k))
+    for _ in range(9):  # clods
+        a, d, r = rng.random() * math.tau, rng.uniform(.5, 2.1), rng.uniform(.09, .2)
+        m.head((math.cos(a) * d, .03, math.sin(a) * d), r, r * .8, mix(dark, pale, rng.random()), pale, 5)
+    return m.done()
+
+
+def joint(seed):  # what comes up between two stones: a low rosette and a few blades
+    m, r = Weed(seed), random.Random(seed + 1)
+    for i in range(7):
+        m.leaf((r.uniform(-.25, .25), .02, r.uniform(-.06, .06)), i * 2.4, r.uniform(.28, .5), .16, rgb(92, 122, 62), .22, .16)
+    for i in range(13):
+        a, h = r.random() * math.tau, r.uniform(.35, .85)
+        m.blade(r.uniform(-.5, .5), r.uniform(-.07, .07), h, .07, (math.cos(a) * h * .45, math.sin(a) * h * .45), r.random() * 3, r.uniform(.8, 1),
+                False, tip=rgb(146, 158, 88), root=rgb(58, 74, 42))
+    return m.done()
+
+
+def wallweed(seed):
+    """Pellitory and ivy-leaved toadflax at the foot of a wall. The wall stands on the -z side: all of it leans to +z."""
+    m, r = Weed(seed), random.Random(seed + 1)
+    for k in range(7):
+        x, h = -1.05 + k * .35 + r.uniform(-.1, .1), r.uniform(.6, 1.75) * (1 - .3 * abs(k - 3) / 3)
+        top = (x + r.uniform(-.3, .3), h, r.uniform(.2, .6))
+        m.stem((x, 0, .05), top, .05, rgb(132, 84, 66))
+        for i in range(5):
+            t = .22 + i * .19
+            m.leaf((x + (top[0] - x) * t, h * t, .05 + top[2] * t), math.pi / 2 + (1 if i % 2 else -1) * r.uniform(.5, 1.25), .5 - i * .05, .3,
+                   mix(rgb(82, 112, 60), rgb(116, 134, 68), r.random()), .12, .26)
+        if k % 3 == 0:
+            m.head((top[0], top[1] + .03, top[2]), .1, .1, rgb(178, 150, 196), rgb(226, 206, 120), 5)
+    return m.done()
+
+
+def moss(seed):  # low cushions, longer than wide
+    m, r = Weed(seed), random.Random(seed + 1)
+    for i in range(8):
+        x, z, w = r.uniform(-.95, .95), r.uniform(-.2, .2), r.uniform(.2, .42)
+        c = mix(rgb(70, 88, 46), rgb(108, 122, 58), r.random())
+        m.head((x, 0, z), w, r.uniform(.08, .17), tuple(v * .62 for v in c), c, 6)
+    return m.done()
+
+
+def reed(seed):
+    """Common reed, more than a man high: stiff stalks, long leaves all on the lee side, a brown plume."""
+    m, r, lite = Weed(seed), random.Random(seed + 1), Weed.lite
+    for u, x, z in disc(r, 13, 1.35):
+        h, a = r.uniform(4.6, 7.0) * (1 - .22 * u), r.gauss(0, .5)
+        reach = h * r.uniform(.06, .16)
+        top = (x + math.cos(a) * reach, h, z + math.sin(a) * reach)
+        col = mix(rgb(108, 128, 66), rgb(168, 154, 96), r.random() * .8)
+        m.stem((x, 0, z), top, .09, col, .5)
+        for i in range(5):
+            t = .24 + i * .15
+            m.leaf((x + (top[0] - x) * t, h * t, z + (top[2] - z) * t), a + r.uniform(-.8, .8), r.uniform(1.3, 2.1), .17, mix(col, rgb(96, 128, 62), .6), .62, .3)
+        if r.random() < .75:
+            tan = mix(rgb(142, 112, 88), rgb(178, 150, 112), r.random())
+            for i in range(3):  # a loose plume, nodding to the lee side
+                m.leaf((top[0], h - .1 + i * .16, top[2]), a + (i - 1) * .5, r.uniform(.75, 1.05), .2, tan, .75, .35)
+    return m.done()
+
+
+def cattail(seed):  # bulrush: broad straight blades and the brown cigar
+    m, r = Weed(seed), random.Random(seed + 1)
+    for u, x, z in disc(r, 20, .8):
+        h, a = r.uniform(3.2, 5.2), r.random() * math.tau
+        k = h * r.uniform(.08, .3)
+        m.blade(x, z, h, .2, (math.cos(a) * k, math.sin(a) * k), r.random() * 3, r.uniform(.8, 1), True, tip=rgb(140, 156, 88), root=rgb(54, 74, 44))
+    for k in range(4):
+        a, d, h = k * 1.9 + r.random(), r.uniform(.1, .5), r.uniform(4.3, 5.5)
+        x, z = math.cos(a) * d, math.sin(a) * d
+        top = (x * 1.5, h, z * 1.5)
+        m.stem((x, 0, z), top, .08, rgb(134, 140, 84))
+        at = lambda t: tuple(p + (q - p) * t for p, q in zip((x, 0, z), top))
+        m.lite = True
+        m.column(at(.72), at(.93), .17, rgb(76, 48, 34), rgb(104, 68, 46), rough=.06)
+        m.lite = False
+    return m.done()
+
+
+def sedge(seed):  # a dense tussock whose blades fall outward on all sides
+    m, r = Weed(seed), random.Random(seed + 1)
+    for i in range(34):
+        a, h = i * 2.4 + r.uniform(-.2, .2), r.uniform(.9, 1.9)
+        k = h * r.uniform(.45, .95)
+        m.blade(math.cos(a) * .16, math.sin(a) * .16, h, .13, (math.cos(a) * k, math.sin(a) * k), a + math.pi / 2, r.uniform(.74, 1), True,
+                tip=rgb(134, 148, 80), root=rgb(48, 64, 38))
+    return m.done()
+
+
+def lily(seed):  # floating leaves with a notch, two flowers
+    m, r = Weed(seed), random.Random(seed + 1)
+    up = (0, 1, 0)
+    for u, x, z in disc(r, 11, 2.3):
+        w, a0, n = r.uniform(.42, .8), r.random() * math.tau, 8
+        c = mix(rgb(62, 92, 58), rgb(110, 124, 66), r.random())
+        y = .03 + .015 * r.random()
+        ring = [((x + math.cos(a0 + .25 + i / n * 5.8) * w, y + (.05 if i % 3 == 0 else 0), z + math.sin(a0 + .25 + i / n * 5.8) * w), up, c) for i in range(n + 1)]
+        for i in range(n):
+            m.both(ring[i], ring[i + 1], ((x, y, z), up, tuple(v * .7 for v in c)))
+    for k in range(2):
+        a = r.random() * math.tau
+        p = (math.cos(a) * 1.1, .05, math.sin(a) * 1.1)
+        m.cup(p, .34, .24, rgb(236, 226, 214), rgb(226, 186, 84), 7)
+    return m.done()
+
+
+
 def build():
     out = {}
+    for i in range(2):
+        out["Trodden%d" % (i + 1)], out["Mud%d" % (i + 1)] = trodden(601 + i), mud(611 + i)
+    for i, make in enumerate((joint, wallweed, moss, reed, cattail, sedge, lily)):
+        out[make.__name__.capitalize()] = make(621 + i * 7)
+    Weed.lite = True
+    out["ReedFar"] = reed(642)
+    Weed.lite = False
     for i in range(3):
         out["Clump%d" % (i + 1)] = clump(401 + i)
     for i in range(2):

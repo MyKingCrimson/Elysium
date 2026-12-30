@@ -120,6 +120,12 @@ do
 		table.insert(mods, mod)
 	end
 	if Biomes and #mods == #names then Cover.Look, Cover.Rings, Cover.Touch = mods[1], mods[2], mods[3] end
+	-- camps, streets and wet edges the map has tagged "GroundUse" (Cover.Use is set once its meshes are installed)
+	local m = Cover.Look and ReplicatedStorage:FindFirstChild("GrassGround")
+	if m then
+		local ok, mod = pcall(require, m)
+		if ok then Cover.Ground = mod else warn("[GrassSystem] GrassGround failed to load:", mod) end
+	end
 end
 
 local Grass = {}
@@ -424,7 +430,11 @@ local KIND_PREFIXES = { "Tall", "Clover", "Reed", "Tuft", "Fern", "Cushion" }
 -- The meadow's meshes. True when all of them are there: then they are the grass.
 function Cover.loadMeadow()
 	local source = ReplicatedStorage:FindFirstChild("GrassMeadowParts")
-	if not (Cover.Look and source and Cover.Rings.load(source)) then return false end
+	if not (Cover.Look and source) then return false end
+	local ok, used = Cover.Rings.load(source)
+	if not ok then return false end
+	Cover.Use = if used then Cover.Ground else nil
+	Cover.Rings.Use = Cover.Use
 	Cover.meshOf, Cover.variantOf = {}, {}
 	for name, mesh in Cover.Look.mesh do
 		local part = source:FindFirstChild(name)
@@ -1119,6 +1129,18 @@ function Cover.growMeadow(data, upTo, topY)
 				end
 			end
 			data.plants = nil
+			local used = Cover.Use and Cover.Use.tile(data.cx, data.cz, function()
+				if os.clock() > growStopAt and coroutine.isyieldable() then coroutine.yield() end
+			end)
+			if used then
+				data.anyGround = true
+				for _, p in used do
+					local low = Look.FLAT[p.kind]
+					add(Vector3.new(p.x, if low then p.y + 0.1 else p.y, p.z), p.turn, p.w, p.h, Look.useColor(p), p.kind,
+						if MESH[p.kind .. "Far"] then p.kind .. "Far" else p.kind, p.tone * 40 % 6.283, nil)
+					data[data.n].still = low
+				end
+			end
 		end
 		local x, z = x0 + rng:NextNumber() * size, z0 + rng:NextNumber() * size
 		local pick, turn, tall, wide = rng:NextNumber(), rng:NextNumber(), rng:NextNumber(), rng:NextNumber()
@@ -1235,7 +1257,7 @@ end
 local function bladeCFrame(b, ax, az)
 	local mag = sqrt(ax * ax + az * az)
 	local base = CFrame.new(b.pos)
-	if mag < 1e-4 then
+	if mag < 1e-4 or b.still then -- still: mud, moss and lilies lie flat
 		return base * b.yaw * b.lift
 	end
 	local axis = Vector3.new(az / mag, 0, -ax / mag) -- UP x lean direction
@@ -1966,7 +1988,9 @@ function Cover.placeLate(p, now)
 	if hx * hz < 2 then return end
 	local here = Cover.here or cf.Position
 	-- more ground changes nothing where all the ground was there already; a road, a wall or a roof does
-	local onlyGround = isGround(p) and (groundKind(p) ~= nil or CFG.Ground.ByColour[p.Parent.Name] == true)
+	local use = Cover.Use and Cover.Use.USES[groundKind(p) or ""]
+	if Cover.Use and (use or not isGround(p)) then Cover.Use.forget(cf.X - hx, cf.Z - hz, cf.X + hx, cf.Z + hz) end
+	local onlyGround = not use and isGround(p) and (groundKind(p) ~= nil or CFG.Ground.ByColour[p.Parent.Name] == true)
 	local size = CFG.ChunkSize
 	local reach = CFG.LateReach
 	local x0, x1 = math.max(cf.X - hx, here.X - reach), math.min(cf.X + hx, here.X + reach)
@@ -2899,6 +2923,7 @@ function Grass.start()
 	local deps = { groundAt = groundAt, lookAt = Cover.look, edgeDistance = edgeDistance, folder = folder }
 	if Cover.carpet then Cover.carpet.setup(deps) end
 	if Cover.Rings then Cover.Rings.setup(deps) end
+	if Cover.Ground then Cover.Ground.start(rayParams) end
 	loadSprigs()
 	if Cover.Touch then Cover.startTouch() end -- it finds nothing to do while the meadow is not the grass
 	Cover.readLook()

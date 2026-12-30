@@ -46,6 +46,8 @@ local CFG = {
 	-- Pull by the facet's Ground kind; Grass is kept light so the approved meadow look stays.
 	BasePull = { Grass = 0.25, Earth = 0.86, Ash = 0.86, Sand = 0.9 },
 	TreeFolders = { "ForestPilot", "Forest", "Nature", "Trees", "Woods" }, -- under workspace.ElysiumMap
+	WoodFolders = { "Wood", "Forests" }, -- the same under any child of ElysiumMap: there one mesh is a whole tree
+	WholeTree = 14, -- studs a mesh in those is at least high to count as a tree
 	TreeTag = "WindTree",
 	IndexBudget = 0.25, -- ms per frame the tree index may spend
 	StartBudget = 1.5, -- ms per frame for the first StartTime seconds (index the forests before grass grows)
@@ -234,6 +236,7 @@ end
 local treeCells = {} -- [key] = weight (the finished index that forestAt reads)
 local building = {} -- the index being scanned
 local seen = {} -- instances already counted in this scan
+local whole = {} -- [folder] = true: what lies in it are whole trees
 local scan, sHead = {}, 1
 local tagged, taggedAt = {}, {} -- WindTree instances the client holds (array + index), kept by tag signals
 local conns = {}
@@ -279,9 +282,12 @@ local function visit(inst)
 	if inst:IsA("Model") and (CollectionService:HasTag(inst, CFG.TreeTag) or (inst.PrimaryPart ~= nil and inst.Name ~= "Chunk")) then
 		local pos = treeSpot(inst)
 		if pos then addTree(pos, 1) end
+	elseif whole[inst.Parent] and inst:IsA("BasePart") then
+		if inst.Size.Y >= CFG.WholeTree then addTree(inst.Position, 1) end
 	elseif inst:IsA("BasePart") then
 		addTree(inst.Position, 0.35) -- a loose part of a tree (trunk, crown): a few make one tree
 	elseif inst:IsA("Folder") or inst:IsA("Model") then
+		if whole[inst.Parent] then whole[inst] = true end
 		for _, child in inst:GetChildren() do table.insert(scan, child) end
 	end
 end
@@ -290,12 +296,22 @@ local function beginScan()
 	table.clear(scan)
 	sHead = 1
 	table.clear(seen)
+	table.clear(whole)
 	building = {}
 	local map = workspace:FindFirstChild("ElysiumMap")
 	if map then
 		for _, name in CFG.TreeFolders do
 			local f = map:FindFirstChild(name)
 			if f then table.insert(scan, f) end
+		end
+		for _, child in map:GetChildren() do
+			for _, name in CFG.WoodFolders do
+				local f = if child.Name == name then child else child:FindFirstChild(name)
+				if f and not f:IsA("BasePart") then
+					whole[f] = true
+					table.insert(scan, f)
+				end
+			end
 		end
 	end
 	table.move(tagged, 1, #tagged, #scan + 1, scan)

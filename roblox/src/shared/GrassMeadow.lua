@@ -33,9 +33,15 @@ local CFG = {
 	Bare = 0.45, -- ground thicker than this never shows bare holes, only shorter grass
 	WeedTries = 36, StandTries = 16, -- candidates per tile
 	Wind = Vector3.new(1, 0, 0.35), -- the prevailing wind, until WindField says otherwise
+	Shade = 1.1, -- under trees the grass is this share brighter, or the look's deep shadow swallows it (black in the playtest)
+	ShadeThin = 0.3, -- share of the grass that is missing there: fern and leaf litter take its place
 	WeedScale = 1.12, -- weeds in wild places are this much larger
 }
 Meadow.CFG = CFG
+-- the plants of GrassGround; FLAT = they lie on the ground, wind and feet do not move them
+local USED = { Trodden1 = true, Trodden2 = true, Mud1 = true, Mud2 = true, Joint = true, Wallweed = true, Moss = true, Reed = true,
+	ReedFar = true, Cattail = true, Sedge = true, Lily = true }
+Meadow.FLAT = { Mud1 = true, Mud2 = true, Moss = true, Lily = true }
 
 -- Colours per grass set of GrassBiomes: deep, fresh, dry, seed heads, shade. tall = height factor, stands = how many
 -- patches of tall seed grass, weeds = how many weeds.
@@ -271,13 +277,16 @@ function Meadow.spot(x, y, z, groundKind)
 		v += (cool - v) * dark
 		if k == 1 then out1 = v elseif k == 2 then out2 = v else out3 = v end
 	end
-	spot.color = toned(Color3.new(out1, out2, out3))
+	local lift = 1 + CFG.Shade * shade
+	local c1 = toned(Color3.new(out1, out2, out3))
+	local grey, soft = (c1.R + c1.G + c1.B) / 3, 0.4 * shade -- shade is soft light: a little greyer too
+	spot.color = Color3.new(math.min(1, (c1.R + (grey - c1.R) * soft) * lift), math.min(1, (c1.G + (grey - c1.G) * soft) * lift), math.min(1, (c1.B + (grey - c1.B) * soft) * lift))
 	spot.tall, spot.wild, spot.kept, spot.shade, spot.lawn = t, wild, kept, shade, kept > 0.5
 	local h = 0.72 + t
 	h += (0.56 - h) * kept
 	spot.height = h * (1 + 0.3 * ss(0.6, 1, wild)) * (1 - 0.3 * shade) * landTall * c.tall
 	if spot.lawn then spot.height *= 0.7 end
-	spot.density = m.density * (1 - c.thin)
+	spot.density = m.density * (1 - c.thin) * (1 - CFG.ShadeThin * shade)
 	spot.stands, spot.weeds = stands, weeds
 	return spot
 end
@@ -315,12 +324,13 @@ function Meadow.plants(cx, cz)
 		end
 		-- groups of one or two kinds with quiet grass between them
 		local quiet = ss(-0.12, 0.2, fbm(x / 48, z / 48, 81.6))
-		if quiet <= 0 then continue end
 		local drift = ss(0, 0.35, fbm(x / 17, z / 17, 66.2))
 		local far = ss(0.75, 0.95, wild)
 		local tame, rough = 0.02 + 0.5 * drift, 0.05 + 0.75 * drift * drift
-		if q > quiet * (tame + (rough - tame) * far) * (0.14 + 0.86 * ss(0.45, 0.9, wild)) then continue end
 		local shade = Biomes.forestAt(x, z)
+		-- a wood is never tame: fern stands in drifts under the trees, whatever the grass there is like
+		local many = math.max(quiet * (tame + (rough - tame) * far) * (0.14 + 0.86 * ss(0.45, 0.9, wild)), 0.5 * ss(0.3, 0.8, shade) * ss(-0.2, 0.25, fbm(x / 21, z / 21, 66.2)))
+		if q > many then continue end
 		local sort = floor(hash(floor(x / 12 + noise(x / 9, z / 9, 5.1)), floor(z / 12 + noise(x / 13, z / 13, 6.2)), if pick < 0.3 then 72 else 71) * 100)
 		local kinds = if shade > 0.4 then SHADE elseif wild > 0.75 then WILD else OPEN
 		table.insert(list, {
@@ -348,7 +358,7 @@ function Meadow.plantColor(p, s)
 		if not palette then prepare() end
 		return Meadow.lit(s.color:Lerp(toned(Color3.new(five[10], five[11], five[12])), if look then 0.6 else 0.35))
 	end
-	local v = (0.9 + 0.1 * p.roll) * (if look then LOOK.Weeds else 1)
+	local v = (0.9 + 0.1 * p.roll) * (if look then LOOK.Weeds + (1 - LOOK.Weeds) * s.shade else 1)
 	return Color3.new(v, v, v)
 end
 
@@ -374,9 +384,25 @@ function Meadow.complete(folder)
 	if not folder then return false end
 	for name in MESH do
 		local part = folder:FindFirstChild(name)
-		if not (part and part:IsA("MeshPart")) and string.sub(name, -6) ~= "Single" then return false end
+		if not (part and part:IsA("MeshPart")) and string.sub(name, -6) ~= "Single" and not USED[name] then return false end
 	end
 	return true
+end
+-- Whether the plants of camps, streets and wet edges (GrassGround) are there too: the meadow works without them.
+function Meadow.hasUse(folder)
+	for name in USED do
+		if not MESH[name] or not folder:FindFirstChild(name) then return false end
+	end
+	return true
+end
+-- The colour of one of GrassGround's plants: its own, or that of the grass there.
+function Meadow.useColor(p)
+	if p.own then
+		local v = math.min(1, p.tone * (if look then LOOK.Weeds else 1))
+		return Color3.new(v, v, v)
+	end
+	local c = Meadow.lit(Meadow.spot(p.x, p.y, p.z, "Grass").color)
+	return Color3.new(math.min(1, c.R * p.tone), math.min(1, c.G * p.tone), math.min(1, c.B * p.tone))
 end
 
 return Meadow

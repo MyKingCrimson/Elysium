@@ -200,6 +200,16 @@ local function placePlant(set, plant, topY)
 	})
 end
 
+-- One plant of GrassGround: it already knows its ground.
+local function placeUsed(set, p)
+	local name = if MESH[p.kind .. "Far"] then p.kind .. "Far" else p.kind
+	local mesh = MESH[name]
+	table.insert(set.patches, {
+		plane = CFrame.new(p.x, if Meadow.FLAT[p.kind] then p.y + 0.08 else p.y, p.z), turn = p.turn,
+		x = p.x, y = p.y, z = p.z, size = 2, plant = true, w = p.w, h = p.h, color = Meadow.useColor(p), name = name,
+	})
+end
+
 local function newSet(ring, tile)
 	return {
 		patches = {}, stack = {}, cell = 0, solid = false, missing = false, done = false, tries = 0, plants = nil,
@@ -215,6 +225,27 @@ local function growSet(ring, tile, set, topY, stopAt)
 			if os.clock() >= stopAt then return false end
 			set.cell += 1
 			placePlant(set, set.plants[set.cell], topY)
+		end
+		if Rings.Use then
+			-- camps, streets and wet edges: worked out in pieces, as the time allows
+			if not set.job then
+				set.job = coroutine.create(function()
+					for _, p in Rings.Use.tile(tile.cx, tile.cz, function()
+						if os.clock() >= set.stopAt then coroutine.yield() end
+					end) or {} do
+						placeUsed(set, p)
+						if os.clock() >= set.stopAt then coroutine.yield() end
+					end
+				end)
+			end
+			set.stopAt = stopAt
+			local ok, why = coroutine.resume(set.job)
+			if not ok then
+				warn("[GrassRings] GrassGround failed:", why)
+			elseif coroutine.status(set.job) ~= "dead" then
+				return false
+			end
+			set.job = nil
 		end
 		set.plants = nil
 		set.done = true
@@ -582,7 +613,7 @@ function Rings.load(source)
 		end
 	end
 	windYaw = Meadow.windYaw()
-	return true
+	return true, Meadow.hasUse(source)
 end
 
 -- near = how far the moving blades reach; r = { Sward, Plants, Broad, Horizon } in studs (0 = that ring is off).
