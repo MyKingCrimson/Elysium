@@ -352,8 +352,11 @@ ShipConfig.Combat = {
 ShipConfig.Whirl = {
 	Edge = 2400, Fade = 500, Throat = 190, -- the same as the sea's (SeaConfig.Whirls)
 	Free = 0.5, -- share of outward course up to which the stream slips along the hull
-	Grab = 44, GrabCalm = 0.55, GrabFoam = 0.9, GrabNear = 620, -- studs/s a ship across the stream is dragged inward, on dark and on white water, at full strength inside GrabNear
+	Grab = 54, GrabCalm = 0.55, GrabFoam = 0.9, GrabNear = 620, -- studs/s a ship across the stream is dragged inward, on dark and on white water, at full strength inside GrabNear
 	GrabLoad = 0.35, -- and how much harder with a full hold
+	Carried = 0.85, Heavy = 0.8, WallFull = 700, -- on the spinning wall: share of its slope that only holds her in the turn, how much later she answers the wheel, and studs from the middle where both are whole
+	Bite = 0.6, BiteWay = 28, BiteFrom = 260, BiteFull = 420, -- share of the pull a hull lying along the wall sheds, the way she needs for it (studs/s), and studs from the middle where her keel begins to bite and where it holds whole
+	Round = 0.65, -- share of the way round the hole that turns her head by itself; Shear does the rest
 	Shear = 0.35, -- share of the water's own twist that turns her head
 	SlantDark = 0.56, SlantFoam = 0.35, -- outward share of the best course
 	StrainFrom = 520, Strain = 0.014, BraceCut = 0.7, -- share of the hull a second at the brim; what a braced crew saves
@@ -364,7 +367,7 @@ ShipConfig.Whirl = {
 	Shun = 1500, -- studs from the middle at which a captain who is no player turns back
 	CallEvery = 14, -- seconds between two calls of dark water
 	Fall = { In = 30, Turn = 1, Slows = 0.9, Tips = 2.4, Steep = 1.15, Hangs = 1.3, Sag = 5, Heel = 0.35, Drop = 24, Rush = 2.4 }, -- studs/s inward, radians her bow is drawn round, 1/s, seconds until she stands on her head, radians, seconds she hangs on the edge, studs she sinks meanwhile, radians she rolls over, studs/s2 / 2, seconds until she falls no faster
-	Toss = { From = 1500, Calm = 0.3, Beat = 1.5, Heave = 24, Pitch = 2.2, Arm = 3, Roll = 2.2, Heel = 0.55 }, -- studs from the middle where the race takes hold of the hull; its share on dark water; radians/s of its beat for a hull of 100 studs; studs/s2, then radians/s2
+	Toss = { From = 1500, Calm = 0.3, Beat = 1.5, Heave = 24, Pitch = 2.2, Arm = 3, Roll = 1.1, Heel = 0.55, Bank = 0.5 }, -- studs from the middle where the race takes hold of the hull; its share on dark water; radians/s of its beat for a hull of 100 studs; studs/s2, then radians/s2
 	PerilFrom = 900, PerilFull = 450, -- studs from the middle at which the first of the crew takes hold of something, and the last
 	Swallow = 7, -- seconds from the brim until she is out of sight
 }

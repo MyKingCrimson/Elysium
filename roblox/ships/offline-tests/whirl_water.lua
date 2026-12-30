@@ -1,10 +1,10 @@
 --!strict
--- Purpose: a stand-in for the sea thread's great whirlpool, by the numbers of its commit cca689c7. Only for offline tests and films. Never installed.
+-- Purpose: a stand-in for the sea thread's great whirlpool, by the numbers of its commit 478cafc3. Only for offline tests and films. Never installed.
 -- Dependencies: none.
 -- Public: Water.over(sea, x, z, ease?) -> sea with height, current and whirl(x, z, t) -> r, foam, sx, sz, ease; Water.N the numbers.
 
 local Water = {}
-local N = { Edge = 2400, Fade = 500, Rim = 2000, Throat = 190, Depth = 330, Steep = 3.4, Wall = 120, WallWide = 110, Turn = 19000, Most = 70, Pull = 34, Swing = 0.5, Arms = 2, Lap = 44, Twist = 3, High = 13 }
+local N = { Edge = 2400, Fade = 500, Rim = 2000, Throat = 190, Depth = 520, Steep = 3.8, Wall = 60, WallWide = 110, Turn = 26000, Most = 95, Pull = 34, Swing = 0.5, Arms = 2, Lap = 44, Twist = 3, High = 13 }
 Water.N = N
 local clamp, sqrt, min, cos, log, atan2 = math.clamp, math.sqrt, math.min, math.cos, math.log, math.atan2
 

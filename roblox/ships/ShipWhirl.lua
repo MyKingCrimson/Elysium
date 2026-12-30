@@ -40,7 +40,7 @@ function ShipWhirl.toss(r: number, foam: number, atBow: number, sx: number, sz: 
 	local k = deep * (d.Calm + (1 - d.Calm) * foam)
 	local quick = d.Beat * sqrt(45 / half) -- a long hull answers slowly
 	local across = sx * -fz + sz * fx -- the stream against her side, from port when positive
-	return d.Heave * k * beat(t * quick), d.Pitch * k * beat(t * quick * 0.8 + 5) + d.Arm * deep * (atBow - foam), d.Roll * k * beat(t * quick * 0.7 + 9) + d.Heel * k * across
+	return d.Heave * k * beat(t * quick), d.Pitch * k * beat(t * quick * 0.8 + 5) + d.Arm * deep * (atBow - foam), d.Roll * k * beat(t * quick * 0.7 + 9) + d.Heel * k * across - d.Bank * deep * (fx * sx + fz * sz) -- her masts lean in over the hole
 end
 
 -- How hard her timbers shake, 0 to 1: a broad side, white water and the deep each add to it.
@@ -66,19 +66,28 @@ function ShipWhirl.over(sea: any, whirl: Whirl?): any
 		ground = function(x: number, z: number): number
 			return whirl(x, z, 0) and -1e5 or sea.ground(x, z)
 		end,
-		drag = function(x: number, z: number, t: number, fx: number, fz: number, load: number, half: number): (number, number, number, number, number, number)
+		drag = function(x: number, z: number, t: number, fx: number, fz: number, load: number, half: number, u: number): (number, number, number, number, number, number, number, number, number)
 			local r, foam, sx, sz, ease = whirl(x, z, t)
 			if not r then
-				return 0, 0, 0, 0, 0, 0
+				return 0, 0, 0, 0, 0, 0, 0, 0, 0
 			end
 			ease = ease or clamp((W.Edge - r) / W.Fade, 0, 1)
 			local dx, dz = ShipWhirl.drag(r, foam, sx, sz, ease, fx, fz, load)
 			local _, atBow = whirl(x + fx * half, z + fz * half, t)
 			local lift, pitch, roll = ShipWhirl.toss(r, foam, atBow, sx, sz, ease, fx, fz, t, half)
+			local hold = clamp((W.Toss.From - r) / (W.Toss.From - W.WallFull), 0, 1) * ease
+			-- the wall takes her head round with it, so a still wheel keeps her at one height and the helm steers her up or down
+			local mx, mz = current(x, z, t)
+			local with = fx * sx + fz * sz
+			local along = with * with -- all this helps a hull that lies along the wall; pointed up it she has the whole hill before her
+			local round = (mx * sx + mz * sz + u * with) / max(r, W.Throat)
+			-- lying along the wall with way on, her keel bites and most of the pull runs away under her; too near the hole nothing holds
+			local bite = W.Bite * (with > 0 and along or 0) * clamp(u / W.BiteWay, 0, 1) * clamp((r - W.BiteFrom) / (W.BiteFull - W.BiteFrom), 0, 1) * hold * max(mz * sx - mx * sz, 0)
+			dx, dz = dx + sz * bite, dz - sx * bite
 			-- the stream runs faster at the end nearer the middle, and that turns her
 			local ax, az = current(x + fx * half, z + fz * half, t)
 			local bx, bz = current(x - fx * half, z - fz * half, t)
-			return dx, dz, -((ax - bx) * -fz + (az - bz) * fx) / (2 * half) * W.Shear, lift, pitch, roll
+			return dx, dz, -((ax - bx) * -fz + (az - bz) * fx) / (2 * half) * W.Shear - round * W.Round * hold, lift, pitch, roll, W.Carried * hold * along, W.Heavy * hold, hold * along
 		end,
 	}
 end

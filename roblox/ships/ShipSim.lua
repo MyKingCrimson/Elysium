@@ -17,8 +17,8 @@ export type Sea = {
 	height: (x: number, z: number, t: number) -> number,
 	ground: (x: number, z: number) -> number,
 	current: ((x: number, z: number, t: number) -> (number, number))?,
-	-- a whirlpool's grip on this hull (ShipWhirl.over): studs/s, radians/s her head is turned, and pushes on heave, pitch and roll
-	drag: ((x: number, z: number, t: number, fx: number, fz: number, load: number, half: number) -> (number, number, number, number?, number?, number?))?,
+	-- a whirlpool's grip on this hull (ShipWhirl.over): studs/s, radians/s her head is turned, pushes on heave, pitch and roll, how much of the slope carries her, how much later she answers, how far the wind runs round with the water
+	drag: ((x: number, z: number, t: number, fx: number, fz: number, load: number, half: number, u: number) -> (number, number, number, number, number, number, number, number, number))?,
 }
 export type Wind = { x: number, z: number, strength: number } -- direction it blows TO, strength 0..1.5
 export type Input = { sail: number, rudder: number, brace: boolean }
@@ -111,6 +111,20 @@ function ShipSim.step(s: State, input: Input, sea: Sea, wind: Wind, dt: number)
 	s.rudder += (clamp(input.rudder, -1, 1) - s.rudder) * (1 - exp(-dt / hull.rudderLag))
 	s.brace = towards(s.brace, input.brace and 1 or 0, dt / ShipConfig.Combat.BraceFrom)
 
+	-- a whirlpool's hold on her, asked for once and used below
+	local gx, gz, twist, heave, tip, heel, carried, heavy, hold = 0, 0, 0, 0, 0, 0, 0, 0, 0
+	if sea.drag and not s.aground then
+		local ax, az = ShipSim.forward(s.yaw)
+		gx, gz, twist, heave, tip, heel, carried, heavy, hold = (sea.drag :: any)(s.x, s.z, t, ax, az, mods.load or 0, hull.length * 0.42, s.u)
+	end
+	local h0 = sea.height(s.x, s.z, t)
+	local sinks = 0 -- studs/s the water under her goes down the wall: she goes with it instead of dropping after it
+	if carried > 0 and sea.current then
+		local dx, dz = (sea.current :: any)(s.x, s.z, t)
+		sinks = (sea.height(s.x + (dx + gx) * 0.2, s.z + (dz + gz) * 0.2, t) - h0) * 5
+	end
+	local slide = 1 - carried -- on a wall of water that spins, most of the slope only holds her in the turn
+
 	-- the hull on the water: four pairs of points, each pushed up by how deep it sits
 	local halfL, halfB = hull.length * 0.42, hull.beam * 0.36
 	local n = C.Stations
@@ -132,8 +146,8 @@ function ShipSim.step(s: State, input: Input, sea: Sea, wind: Wind, dt: number)
 			local v = s.vy - s.vp * along * halfL + s.vr * side * halfB
 			if push > 0 then
 				wet += 1
-				if i == 1 and v < 0 and depth < rest * 1.4 then
-					bowSlam = max(bowSlam, -v)
+				if i == 1 and v < sinks and depth < rest * 1.4 then
+					bowSlam = max(bowSlam, sinks - v)
 				end
 			end
 			lift += push
@@ -148,8 +162,7 @@ function ShipSim.step(s: State, input: Input, sea: Sea, wind: Wind, dt: number)
 	s.wet = wet
 
 	-- damping works against the water, not against the world, so a ship rides a swell instead of dragging behind it
-	local h0 = sea.height(s.x, s.z, t)
-	local rise = (h0 - sea.height(s.x, s.z, t - dt)) / dt
+	local rise = (h0 - sea.height(s.x, s.z, t - dt)) / dt + sinks
 	local fx, fz = ShipSim.forward(s.yaw)
 	local rx, rz = -fz, fx
 	local ahead = sea.height(s.x + fx * halfL * 0.5, s.z + fz * halfL * 0.5, t)
@@ -184,7 +197,7 @@ function ShipSim.step(s: State, input: Input, sea: Sea, wind: Wind, dt: number)
 	s.u -= s.u * s.dig * C.DigDrag * dt
 
 	-- way: the wind's push against drag, plus the pull of the wave face
-	local power = hull.speed * stage(s.sail, "speed") * (hull.rowed and 1 or windShare(offBow) * (0.75 + 0.25 * min(wind.strength, 1.5)))
+	local power = hull.speed * stage(s.sail, "speed") * (hull.rowed and 1 or (windShare(offBow) * (1 - hold) + hold) * (0.75 + 0.25 * min(wind.strength, 1.5)))
 	if hull.rowed then -- she runs on in the pull and sinks back while the blades return; her bow lifts and drops with it
 		local beat = math.sin(t / ShipConfig.Oars.Round * 2 * math.pi) * min(s.sail, 1) * (1 - s.brace)
 		power *= 1 + ShipConfig.Oars.Surge * beat
@@ -198,19 +211,19 @@ function ShipSim.step(s: State, input: Input, sea: Sea, wind: Wind, dt: number)
 	-- a climb slows her to a crawl but never throws her back
 	local pull = slopeF > 0 and clamp(s.u / (hull.speed * 0.4), 0, 1) or 1
 	local along = slopeF > 0 and (mods.slope or 1) or C.Surf -- a good keel climbs easier; every hull runs
-	s.u -= slopeF * g * C.SlopePull * along * grip * pull * dt * 0.35
+	s.u -= slopeF * g * C.SlopePull * slide * along * grip * pull * dt * 0.35
 	s.u -= abs(s.r) * s.u * 0.22 * dt -- turning scrubs speed
 
 	-- rudder: needs way to bite; heavy to start, heavy to stop
 	local bite = clamp(s.u / (hull.speed * 0.22), -0.4, 1)
 	local turn = -s.rudder * hull.turn * stage(s.sail, "turn") * max(bite, 0.18) * (mods.turn or 1)
-	s.r += (turn - s.r) * (1 - exp(-dt / hull.turnLag))
+	s.r += (turn - s.r) * (1 - exp(-dt / (hull.turnLag * (1 + heavy))))
 	-- a wave on the quarter pushes the head round a little
 	local cross = (sea.height(s.x + rx * halfB, s.z + rz * halfB, t) - sea.height(s.x - rx * halfB, s.z - rz * halfB, t)) / (2 * halfB)
-	s.r += cross * 0.05 * dt * wet
+	s.r += cross * slide * 0.05 * dt * wet
 
 	-- in a turn the hull keeps some of its old way and slides
-	s.w += (s.u * s.r * 0.9 - cross * g * 0.10 - s.w * hull.sway) * dt
+	s.w += (s.u * s.r * 0.9 - cross * slide * g * 0.10 - s.w * hull.sway) * dt
 
 	-- sand: the keel drags; on a falling tide the ship is simply left there
 	s.aground = false
@@ -234,12 +247,11 @@ function ShipSim.step(s: State, input: Input, sea: Sea, wind: Wind, dt: number)
 		cz *= s.aground and 0 or 1
 	end
 	if sea.drag and not s.aground then
-		local gx, gz, twist, heave, tip, heel = (sea.drag :: any)(s.x, s.z, t, fx, fz, mods.load or 0, halfL)
 		cx, cz = cx + gx, cz + gz
 		s.yaw += twist * dt
-		s.vy += (heave or 0) * dt
-		s.vp += (tip or 0) * dt
-		s.vr += (heel or 0) * max(0, 1 - abs(s.roll) / C.HeelRoom) * dt -- the further over she lies, the less the race can add
+		s.vy += heave * dt
+		s.vp += tip * dt
+		s.vr += heel * max(0, 1 - abs(s.roll) / C.HeelRoom) * dt -- the further over she lies, the less the race can add
 	end
 	s.x += (fx * s.u + rx * s.w + cx) * dt
 	s.z += (fz * s.u + rz * s.w + cz) * dt
