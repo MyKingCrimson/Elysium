@@ -9,12 +9,15 @@ C.MaxHunts = 3 -- at once on one server
 
 C.Mark = {
 	Deep = 0.55, -- Sea.deepness from which she notices a captain
-	Need = 40, -- seconds out there before the hush begins
-	Quick = 18, -- the same for a captain she has refused, or one who is already marked
+	Need = 40, -- seconds in her own waters before the hush begins
+	Quick = 18, -- the same for a captain she has refused, one who is already marked, or one at the heart of her realm
+	Far = 150, -- the same in the open deep between the realms: time enough to cross a lane
+	Own = 0.3, -- Sea.deepness that is enough inside her own border
 	Reach = 700, -- ships this close belong to the same hunt as onlookers and witnesses
 }
 C.Stage = { hush = 16, mark = 12, shadow = 45, measure = 34, slack = 28, slackAgain = 40, carcass = 480 }
 C.Shelf = { Deep = 0.12, Longest = 240, Forget = 900 } -- hold the shelf until the tide turns, at most Longest
+C.Realm = { Border = 350, Chase = 1500, Turn = 40 } -- studs past the border before it counts as left; studs beyond it, and seconds out there, after which she turns back
 C.Notice = { Loud = 0.62, Quicken = 1.8 } -- noise that cuts the shadow short, and by how much
 
 C.Hit = {
@@ -42,7 +45,7 @@ C.Favour = {
 	Deed = { offering = 15, letgo = 80, words = 60, silent = -200, waste = -90, slain = 120, heart = 500, crossed = -20, name_returned = 10, offering_robbed = -60 },
 	OfferingRest = 1200, -- one offering counts in this time
 	Names = { Most = 6, Rest = 3600 }, -- this many returned names count in this time, so nobody farms them
-	Carry = { boon = 3, skill = 2, gift = 1 },
+	Carry = { boon = 3, skill = 2, leave = 1, trophy = 1, gift = 1 }, -- one of each from the leviathans, whoever gave it
 	LetGoPeace = 1800, -- seconds that sea leaves the captain alone
 	SlainPeace = 3600,
 }

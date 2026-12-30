@@ -13,7 +13,7 @@ local sin, cos, sqrt, min, max, clamp = math.sin, math.cos, math.sqrt, math.min,
 
 export type Ship = { id: number, x: number, z: number, yaw: number, speed: number, noise: number }
 export type Ctx = {
-	height: (number, number, number) -> number, deepness: (number, number) -> number, tide: (number) -> string,
+	realm: ((string, number, number) -> number)?, height: (number, number, number) -> number, deepness: (number, number) -> number, tide: (number) -> string,
 	ship: (number) -> (Ship?, string?), near: (number, number, number) -> { Ship },
 	strike: (number, any) -> (), push: (number, number, number, number) -> (), hold: (number, any, number, number) -> (),
 	disturb: (any) -> number?, calm: (number) -> (), emit: (string, any, ...any) -> (),
@@ -47,6 +47,9 @@ function Hunt.new(ctx: Ctx, kindId: string, ship: Ship, t: number, seed: number)
 		blow = nil :: any, nextBlow = t, last = "", asked = 0, given = false, anchor = nil :: any, decoy = nil :: any, shelf = nil :: any, waves = {},
 		shares = Config.Carcass.Shares, cuts = 0, spoken = nil :: any, heartGone = nil :: string?, over = nil :: string?,
 	}, Hunt)
+	-- begun in her own waters: then its border is a way out too
+	self.home = ctx.realm ~= nil and ctx.realm(kindId, ship.x, ship.z) > 0
+	self.beyond = 0
 	for _, z in kind.zones do
 		self.zone[z.id] = { def = z, hp = z.hp, broken = false }
 		table.insert(self.order, z.id)
@@ -435,6 +438,13 @@ function Hunt.step(self: Hunt, t: number)
 			end
 		else
 			self.shelf = nil
+		end
+		if self.home then
+			self.beyond = self.ctx.realm(self.kind.id, ship.x, ship.z) < -Config.Realm.Chase and self.beyond + dt or 0
+			if self.beyond > Config.Realm.Turn then
+				self:finish("escaped")
+				return
+			end
 		end
 	end
 

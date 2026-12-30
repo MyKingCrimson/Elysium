@@ -30,12 +30,15 @@ C.MaxHunts = 3 -- at once on one server
 
 C.Mark = {
 	Deep = 0.55, -- Sea.deepness from which she notices a captain
-	Need = 40, -- seconds out there before the hush begins
-	Quick = 18, -- the same for a captain she has refused, or one who is already marked
+	Need = 40, -- seconds in her own waters before the hush begins
+	Quick = 18, -- the same for a captain she has refused, one who is already marked, or one at the heart of her realm
+	Far = 150, -- the same in the open deep between the realms: time enough to cross a lane
+	Own = 0.3, -- Sea.deepness that is enough inside her own border
 	Reach = 700, -- ships this close belong to the same hunt as onlookers and witnesses
 }
 C.Stage = { hush = 16, mark = 12, shadow = 45, measure = 34, slack = 28, slackAgain = 40, carcass = 480 }
 C.Shelf = { Deep = 0.12, Longest = 240, Forget = 900 } -- hold the shelf until the tide turns, at most Longest
+C.Realm = { Border = 350, Chase = 1500, Turn = 40 } -- studs past the border before it counts as left; studs beyond it, and seconds out there, after which she turns back
 C.Notice = { Loud = 0.62, Quicken = 1.8 } -- noise that cuts the shadow short, and by how much
 
 C.Hit = {
@@ -63,7 +66,7 @@ C.Favour = {
 	Deed = { offering = 15, letgo = 80, words = 60, silent = -200, waste = -90, slain = 120, heart = 500, crossed = -20, name_returned = 10, offering_robbed = -60 },
 	OfferingRest = 1200, -- one offering counts in this time
 	Names = { Most = 6, Rest = 3600 }, -- this many returned names count in this time, so nobody farms them
-	Carry = { boon = 3, skill = 2, gift = 1 },
+	Carry = { boon = 3, skill = 2, leave = 1, trophy = 1, gift = 1 }, -- one of each from the leviathans, whoever gave it
 	LetGoPeace = 1800, -- seconds that sea leaves the captain alone
 	SlainPeace = 3600,
 }
@@ -294,7 +297,7 @@ local sin, cos, sqrt, min, max, clamp = math.sin, math.cos, math.sqrt, math.min,
 
 export type Ship = { id: number, x: number, z: number, yaw: number, speed: number, noise: number }
 export type Ctx = {
-	height: (number, number, number) -> number, deepness: (number, number) -> number, tide: (number) -> string,
+	realm: ((string, number, number) -> number)?, height: (number, number, number) -> number, deepness: (number, number) -> number, tide: (number) -> string,
 	ship: (number) -> (Ship?, string?), near: (number, number, number) -> { Ship },
 	strike: (number, any) -> (), push: (number, number, number, number) -> (), hold: (number, any, number, number) -> (),
 	disturb: (any) -> number?, calm: (number) -> (), emit: (string, any, ...any) -> (),
@@ -328,6 +331,9 @@ function Hunt.new(ctx: Ctx, kindId: string, ship: Ship, t: number, seed: number)
 		blow = nil :: any, nextBlow = t, last = "", asked = 0, given = false, anchor = nil :: any, decoy = nil :: any, shelf = nil :: any, waves = {},
 		shares = Config.Carcass.Shares, cuts = 0, spoken = nil :: any, heartGone = nil :: string?, over = nil :: string?,
 	}, Hunt)
+	-- begun in her own waters: then its border is a way out too
+	self.home = ctx.realm ~= nil and ctx.realm(kindId, ship.x, ship.z) > 0
+	self.beyond = 0
 	for _, z in kind.zones do
 		self.zone[z.id] = { def = z, hp = z.hp, broken = false }
 		table.insert(self.order, z.id)
@@ -717,6 +723,13 @@ function Hunt.step(self: Hunt, t: number)
 		else
 			self.shelf = nil
 		end
+		if self.home then
+			self.beyond = self.ctx.realm(self.kind.id, ship.x, ship.z) < -Config.Realm.Chase and self.beyond + dt or 0
+			if self.beyond > Config.Realm.Turn then
+				self:finish("escaped")
+				return
+			end
+		end
 	end
 
 	if self.stage == "hush" then
@@ -971,6 +984,79 @@ function Below.spots(kindId: string, back: { any }, zones: { [string]: any }, t:
 end
 
 return Below
+]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.Leviathans.LeviathanRealms', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: the waters each leviathan holds: where they lie, how they look on the chart, and the sign a sailor sees on crossing the border.
+-- Dependencies: none, so the server, the client, the chart and the offline tests read the same places.
+-- Public: Realms.Order, Realms.List[kindId], .inside(kindId, x, z) -> studs inside her border (below 0 = outside), .at(x, z) -> kindId?, studs, .heart(kindId, x, z) -> boolean.
+--
+-- A realm is a few stretches of water { x1, z1, x2, z2, r }: everything within r studs of the line between two places. Lanes of open sea lie between the realms.
+
+export type Realm = { name: string, line: string, sign: string, hearts: { { number } }, waters: { { number } }, hold: { number } }
+
+local Realms = {}
+Realms.Order = { "Kishar", "Lotan", "Shaqum", "Nuru", "Labbu" }
+Realms.List = {
+	Kishar = { -- the smallest, and the closest to land: she walks to and fro before the Orchard
+		name = "The Walking Shore", line = "A coast that is on no chart, and never in the same place twice.", sign = "A ring runs over the water. Then another, as slow as footsteps.",
+		hearts = { { -16200, 900 } }, waters = { { -18600, 300, -16200, 900, 1700 }, { -16200, 900, -14100, 100, 1700 } }, hold = { -15500, -3700 },
+	},
+	Lotan = { -- one long bend behind StormWall, as she lies in it
+		name = "The Thunder Road", line = "The weather comes from here. It has a spine.", sign = "Lightning strikes the same place three times.",
+		hearts = { { -24600, -400 } }, waters = { { -21700, -8200, -23600, -5600, 1900 }, { -23600, -5600, -24600, -2200, 1900 }, { -24600, -2200, -24600, 1400, 1900 }, { -24600, 1400, -23500, 4600, 1900 }, { -23500, 4600, -21400, 6900, 1900 } }, hold = { -18893, -4500 },
+	},
+	Shaqum = { -- a belt along the whole north coast: he is long enough to lie under all of it
+		name = "The Shut Ice", line = "He lies under all of it at once.", sign = "The wind drops. There is no sound left but yours.",
+		hearts = { { -2500, -19700 }, { 5700, -19550 } },
+		waters = { { -11600, -18300, -7500, -19300, 1900 }, { -7500, -19300, -2500, -19700, 1900 }, { -2500, -19700, 3000, -19700, 1900 }, { 3000, -19700, 8500, -19400, 1900 }, { 8500, -19400, 13200, -18300, 1900 } }, hold = { -998, -14825 },
+	},
+	Nuru = { -- three roads of lights, and no harbour at the end of any
+		name = "The False Roads", line = "Three harbours on a coast that has none.", sign = "Harbour lights ahead. The chart shows no harbour.",
+		hearts = { { 7300, 18300 } }, waters = { { 1200, 18000, 7300, 18300, 1500 }, { 7300, 18300, 13400, 17800, 1500 }, { 7300, 18300, 7200, 16300, 1500 } }, hold = { 7077, 13775 },
+	},
+	Labbu = { -- five rings that stand apart; she is under one of them
+		name = "The Five Rings", line = "Five rings of stone. Four are stone.", sign = "Standing stones break the water, in a ring too round to be rock.",
+		hearts = { { 20500, -12000 }, { 23800, -7600 }, { 25600, -2400 }, { 25400, 3000 }, { 22600, 7600 } },
+		waters = { { 20500, -12000, 20500, -12000, 1600 }, { 23800, -7600, 23800, -7600, 1600 }, { 25600, -2400, 25600, -2400, 1600 }, { 25400, 3000, 25400, 3000, 1600 }, { 22600, 7600, 22600, 7600, 1600 } }, hold = { 14420, -7180 },
+	},
+} :: { [string]: Realm }
+
+Realms.Heart = 700 -- this close to a heart of the realm she knows of you at once
+
+function Realms.inside(kindId: string, x: number, z: number): number
+	local best = -math.huge
+	local realm = Realms.List[kindId]
+	for _, c in realm and realm.waters or {} do
+		local ax, az = c[3] - c[1], c[4] - c[2]
+		local long = ax * ax + az * az
+		local along = long > 0 and math.clamp(((x - c[1]) * ax + (z - c[2]) * az) / long, 0, 1) or 0
+		best = math.max(best, c[5] - math.sqrt((x - c[1] - ax * along) ^ 2 + (z - c[2] - az * along) ^ 2))
+	end
+	return best
+end
+
+function Realms.at(x: number, z: number): (string?, number)
+	for _, id in Realms.Order do
+		local studs = Realms.inside(id, x, z)
+		if studs > 0 then
+			return id, studs
+		end
+	end
+	return nil, 0
+end
+
+function Realms.heart(kindId: string, x: number, z: number): boolean
+	local realm = Realms.List[kindId]
+	for _, h in realm and realm.hearts or {} do
+		if (x - h[1]) ^ 2 + (z - h[2]) ^ 2 < Realms.Heart ^ 2 then
+			return true
+		end
+	end
+	return false
+end
+
+return Realms
 ]=] })
 table.insert(NEW, { path = 'ReplicatedStorage.Leviathans.GoddessStage', class = 'ModuleScript', source = [=[
 --!strict
@@ -1868,12 +1954,12 @@ table.insert(NEW, { path = 'ReplicatedStorage.Leviathans.SeaFavour', class = 'Mo
 -- Dependencies: LeviathanConfig.
 -- Public: new, clean(saved), tier(state) -> index, tierInfo, deed(state, name) -> points, can(state, id), carry(state, id, on) -> ok, why,
 --   owed(state) -> a blessing waits, bless(state) -> what it opened,
---   get(state) -> { [stat] = mult }, peace(state, region, now, seconds), pass(state, kind, now, seconds?) -> left, left(state, region, now), giveGift; Boons, Order.
+--   earn(state, kindId, how) -> name?, get(state, realm?) -> { [stat] = mult }, peace(state, region, now, seconds), pass(state, kind, now, seconds?) -> left, left(state, region, now), giveGift; Boons, Order.
 local Config = require("./LeviathanConfig")
 local F = Config.Favour
 local CARRY: { [string]: number }, DEED: { [string]: number } = F.Carry :: any, F.Deed :: any
 
-export type Boon = { id: string, name: string, kind: string, tier: number, text: string, stats: { [string]: number }?, skill: string?, wait: number?, gift: string? }
+export type Boon = { id: string, name: string, kind: string, tier: number, text: string, stats: { [string]: number }?, skill: string?, wait: number?, gift: string?, whose: string?, by: string?, home: { [string]: number }? }
 export type State = { v: number, p: number, on: { string }, g: { [string]: boolean }, s: { [string]: number }, m: string?, r: { [string]: number }, w: { [string]: number }, b: number, h: { [string]: boolean }, o: number, n: number?, nt: number? }
 
 local Favour = {}
@@ -1898,12 +1984,42 @@ Favour.List = {
 	{ id = "hush", name = "Her hush", kind = "skill", tier = 6, text = "The sea around your ship falls flat.", skill = "calm", wait = 150 },
 	{ id = "ninth", name = "The ninth wave", kind = "skill", tier = 6, text = "One great wave rises and runs where you point.", skill = "wave", wait = 180 },
 	{ id = "carry", name = "Carry me back", kind = "skill", tier = 6, text = "Overboard, a wave returns you to your deck.", skill = "carry", wait = 1800 },
-	{ id = "reef", name = "Standing reef", kind = "gift", tier = 6, text = "Rock rises behind your ship and stays for twenty seconds.", skill = "reef", wait = 120, gift = "Kishar" },
-	{ id = "thunder", name = "Borrowed thunder", kind = "gift", tier = 6, text = "Your next hit within ten seconds calls a bolt on that spot.", skill = "thunder", wait = 120, gift = "Lotan" },
-	{ id = "echo", name = "No echo", kind = "gift", tier = 6, text = "For twelve seconds nothing at sea can hear your ship.", skill = "echo", wait = 120, gift = "Shaqum" },
-	{ id = "harbour", name = "False harbour", kind = "gift", tier = 6, text = "A lantern on the water that beasts and lookouts take for your ship.", skill = "harbour", wait = 120, gift = "Nuru" },
-	{ id = "ring", name = "The ring closes", kind = "gift", tier = 6, text = "A small whirlpool that drags at everything in it but you.", skill = "ring", wait = 120, gift = "Labbu" },
+	{ id = "reef", name = "Standing reef", kind = "gift", tier = 6, text = "Rock rises behind your ship and stays for twenty seconds.", skill = "reef", wait = 120, gift = "Kishar", whose = "Kishar" },
+	{ id = "thunder", name = "Borrowed thunder", kind = "gift", tier = 6, text = "Your next hit within ten seconds calls a bolt on that spot.", skill = "thunder", wait = 120, gift = "Lotan", whose = "Lotan" },
+	{ id = "echo", name = "No echo", kind = "gift", tier = 6, text = "For twelve seconds nothing at sea can hear your ship.", skill = "echo", wait = 120, gift = "Shaqum", whose = "Shaqum" },
+	{ id = "harbour", name = "False harbour", kind = "gift", tier = 6, text = "A lantern on the water that beasts and lookouts take for your ship.", skill = "harbour", wait = 120, gift = "Nuru", whose = "Nuru" },
+	{ id = "ring", name = "The ring closes", kind = "gift", tier = 6, text = "A small whirlpool that drags at everything in it but you.", skill = "ring", wait = 120, gift = "Labbu", whose = "Labbu" },
 } :: { Boon }
+-- What each leviathan gives by itself, without the goddess: its leave to a captain it let go, and a trophy to whoever killed it.
+-- Killing it ends its leave. `home` is worked in on top while the captain is in that leviathan's own waters.
+local OWN: { Boon } = {
+	{ id = "firm", name = "Firm ground", kind = "leave", tier = 1, whose = "Kishar", by = "letgo", text = "Waves hurt your hull 10% less, 30% less in her waters.", stats = { waveDamage = 0.9 }, home = { waveDamage = 0.78 } },
+	{ id = "shoreback", name = "Shore on your back", kind = "trophy", tier = 1, whose = "Kishar", by = "slain", text = "Hull +12%.", stats = { hullHealth = 1.12 } },
+	{ id = "runner", name = "Storm runner", kind = "leave", tier = 1, whose = "Lotan", by = "letgo", text = "Speed +4%, +12% in her waters.", stats = { speed = 1.04 }, home = { speed = 1.08 } },
+	{ id = "hand", name = "Thunder hand", kind = "trophy", tier = 1, whose = "Lotan", by = "slain", text = "Your crew reloads 10% faster.", stats = { reload = 0.9 } },
+	{ id = "held", name = "Held breath", kind = "leave", tier = 1, whose = "Shaqum", by = "letgo", text = "Heard 12% less, 35% less in his waters.", stats = { noise = 0.88 }, home = { noise = 0.74 } },
+	{ id = "jaw", name = "The shut trap", kind = "trophy", tier = 1, whose = "Shaqum", by = "slain", text = "Ramming +20%.", stats = { ram = 1.2 } },
+	{ id = "truelight", name = "True light", kind = "leave", tier = 1, whose = "Nuru", by = "letgo", text = "The crew's dread rises 15% slower, half as fast in her waters.", stats = { dread = 0.85 }, home = { dread = 0.6 } },
+	{ id = "shell", name = "Shell lungs", kind = "trophy", tier = 1, whose = "Nuru", by = "slain", text = "Under water breath lasts longer and depth presses 15% less.", stats = { breath = 0.87, press = 0.85 } },
+	{ id = "wayout", name = "The way out", kind = "leave", tier = 1, whose = "Labbu", by = "letgo", text = "Turns 6% better, 20% better in her waters.", stats = { turn = 1.06 }, home = { turn = 1.13 } },
+	{ id = "teeth", name = "Stone teeth", kind = "trophy", tier = 1, whose = "Labbu", by = "slain", text = "Bolts and harpoons +8% damage.", stats = { damage = 1.08 } },
+}
+do -- the list shows the goddess's own first, then each leviathan's three together
+	local gifts: { Boon } = {}
+	for i = #Favour.List, 1, -1 do
+		if Favour.List[i].gift then
+			table.insert(gifts, 1, table.remove(Favour.List, i) :: Boon)
+		end
+	end
+	for _, gift in gifts do
+		for _, b in OWN do
+			if b.whose == gift.whose then
+				table.insert(Favour.List, b)
+			end
+		end
+		table.insert(Favour.List, gift)
+	end
+end
 Favour.Boons = {} :: { [string]: Boon }
 for _, b in Favour.List do
 	Favour.Boons[b.id] = b
@@ -1939,6 +2055,8 @@ function Favour.can(state: State, id: string): (boolean, string?)
 	elseif b.gift then
 		-- the gift comes with the heart-bone, whatever the step: it was given back
 		return state.g[id] == true, "Give that leviathan's heart-bone back to the sea, then go down to her."
+	elseif b.by then
+		return state.g[id] == true, b.by == "letgo" and ("Answer %s's question and be let go."):format(b.whose :: string) or ("Kill %s."):format(b.whose :: string)
 	end
 	if Favour.tier(state) < b.tier then
 		return false, "Her favour does not reach that far yet."
@@ -1960,7 +2078,7 @@ function Favour.bless(state: State): { string }
 		if b.gift and state.h[b.id] then
 			state.g[b.id] = true
 			table.insert(names, b.name)
-		elseif not b.gift and b.tier > was and b.tier <= state.b then
+		elseif not b.whose and b.tier > was and b.tier <= state.b then
 			table.insert(names, b.name)
 		end
 	end
@@ -2031,15 +2149,38 @@ function Favour.deed(state: State, name: string, now: number?): number
 	return Favour.add(state, DEED[name])
 end
 
+-- A hunt has ended: its own boon for being let go or for the kill. A leviathan that was killed takes its leave back.
+function Favour.earn(state: State, kindId: string, how: string): string?
+	local name: string? = nil
+	for _, b in OWN do
+		if b.whose == kindId then
+			if b.by == how then
+				name = not state.g[b.id] and b.name or nil
+				state.g[b.id] = true
+			elseif how == "slain" then
+				state.g[b.id] = nil
+			end
+		end
+	end
+	settle(state)
+	return name
+end
+
 function Favour.giveGift(state: State, id: string)
 	state.g[id] = true
 end
 
-function Favour.get(state: State): { [string]: number }
+-- realm = the leviathan in whose waters the captain is now.
+function Favour.get(state: State, realm: string?): { [string]: number }
 	local out: { [string]: number } = {}
 	for _, id in state.on do
 		for stat, k in Favour.Boons[id].stats or {} do
 			out[stat] = (out[stat] or 1) * k
+		end
+		if realm and Favour.Boons[id].whose == realm then
+			for stat, k in Favour.Boons[id].home or {} do
+				out[stat] = (out[stat] or 1) * k
+			end
 		end
 	end
 	return out
@@ -2075,7 +2216,7 @@ function Favour.clean(raw: any): State
 	s.b = math.clamp(num(raw.b), 0, #F.Tiers)
 	s.m = type(raw.m) == "string" and raw.m or nil
 	for id in type(raw.g) == "table" and raw.g or {} do
-		if Favour.Boons[id] and Favour.Boons[id].gift then
+		if Favour.Boons[id] and Favour.Boons[id].whose then
 			s.g[id] = true
 		end
 	end
@@ -2112,7 +2253,7 @@ return Favour
 table.insert(NEW, { path = 'ReplicatedStorage.Leviathans.LeviathanClient', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: what a sailor sees and reads of a hunt: her shape under the water, her question, the warning and its place on the water, and the panel of the sea's favour.
--- Dependencies: ElysiumUI, ElysiumTheme, Sea, SeaRender (optional: paints what is below); LeviathanBelow, GoddessScene, SeaFavour (texts) and LeviathanData beside this module; ReplicatedStorage.LeviathanRemotes.
+-- Dependencies: ElysiumUI, ElysiumTheme, Sea, SeaRender (optional: paints what is below); LeviathanBelow, GoddessScene, SeaFavour (texts), LeviathanRealms and LeviathanData beside this module; ReplicatedStorage.LeviathanRemotes.
 -- Public: start(), toggle() opens or closes the favour panel.
 
 local Players = game:GetService("Players")
@@ -2126,6 +2267,7 @@ local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI")) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
 local Favour = require((script.Parent :: any):WaitForChild("SeaFavour")) :: any
 local Data = require((script.Parent :: any):WaitForChild("LeviathanData")) :: any
+local Realms = require((script.Parent :: any):WaitForChild("LeviathanRealms")) :: any
 local Below = require((script.Parent :: any):WaitForChild("LeviathanBelow")) :: any
 local Goddess = require((script.Parent :: any):WaitForChild("GoddessScene")) :: any
 
@@ -2148,7 +2290,7 @@ local LINES = {
 }
 local ENDS = {
 	letgo = "She lets you go. That is not approval. It is the absence of refusal.",
-	escaped = "The tide turns, and she with it. She remembers that you ran.",
+	escaped = "The sea lets go of you, for now. It remembers that you ran.",
 	taken = "The sea has your ship.",
 	slain = "The water closes over her.",
 }
@@ -2382,6 +2524,13 @@ function on.stage(_id, stage, kind, _ship, left, text)
 		say(LINES[stage] or "", nil, 7)
 	end
 end
+-- A border was crossed: the sign first, the name under it.
+function on.realm(_id, kindId)
+	local realm = kindId and Realms.List[kindId]
+	if realm then
+		say(realm.sign, realm.name .. ". " .. Data.Kinds[kindId].name .. " holds these waters.", 9)
+	end
+end
 function on.windup(id, _what, x, z, seconds, text, reach)
 	local t = workspace:GetServerTimeNow()
 	coming[id] = { from = t, till = t + seconds }
@@ -2507,8 +2656,15 @@ local function build()
 		AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), Parent = panel,
 	})
 	UI.list(list, 6)
+	local whose: string? = nil
 	for i, b in Favour.List do
-		local row = UI.new("Frame", { Size = UDim2.new(1, -8, 0, 78), BackgroundTransparency = 1, LayoutOrder = i, Parent = list })
+		if b.whose and b.whose ~= whose then -- a heading over each leviathan's three
+			whose = b.whose
+			local head = UI.new("Frame", { Size = UDim2.new(1, -8, 0, 60), BackgroundTransparency = 1, LayoutOrder = i * 2 - 1, Parent = list })
+			UI.text("Eyebrow", Realms.List[b.whose].name, { Position = UDim2.fromOffset(0, 14), Parent = head })
+			UI.text("CardTitle", b.whose, { Position = UDim2.fromOffset(0, 30), Parent = head })
+		end
+		local row = UI.new("Frame", { Size = UDim2.new(1, -8, 0, 78), BackgroundTransparency = 1, LayoutOrder = i * 2, Parent = list })
 		UI.text("CardTitle", b.name, { Size = UDim2.new(1, -170, 0, 22), Parent = row })
 		UI.text("Small", b.text, { Position = UDim2.fromOffset(0, 22), Size = UDim2.new(1, -170, 0, 38), TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Parent = row })
 		local mark = UI.text("Eyebrow", "Not yet", { Position = UDim2.fromOffset(0, 60), Size = UDim2.new(1, -170, 0, 14), Parent = row })
@@ -2569,6 +2725,7 @@ table.insert(NEW, { path = 'ServerScriptService.SeaFavourService', class = 'Modu
 -- Dependencies: ReplicatedStorage.Leviathans (SeaFavour, LeviathanConfig); SeaService and ShipService for skills; LeviathanService hands in its share.
 -- Public: init({ current, notify }), state(player), deed(player, name), get(player) -> { [stat] = mult }, carry(player, id, on), use(player, id) -> ok, why,
 --   bless(player) -> names, blessing[player] = server time until which she holds them,
+--   earn(player, kindId, how), realm[player] = the leviathan in whose waters they are (LeviathanService keeps it),
 --   pass(player, kindId, seconds?) -> seconds left, offer(player) -> ok, why, describe(player), setTier(player, i), onSkill[key] = fn(player, shipRecord) -> boolean, signal Skill (player, key, shipId), signal Changed (player).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -2588,6 +2745,7 @@ Service.Changed = changed.Event
 local game_: { current: (Player) -> any, notify: (Player, string) -> () }? = nil
 local cleaned: { [Player]: any } = {} -- the character table whose `sea` was checked, so a loaded save is cleaned once
 Service.blessing = {} :: { [Player]: number }
+Service.realm = {} :: { [Player]: string }
 local ready: { [Player]: { [string]: number } } = {}
 
 function Service.init(host: any)
@@ -2635,9 +2793,21 @@ function Service.deed(player: Player, name: string): number
 	return got
 end
 
+-- What a leviathan gives by itself when a hunt ends "letgo" or "slain".
+function Service.earn(player: Player, kindId: string, how: string)
+	local state = Service.state(player)
+	local name = state and Favour.earn(state, kindId, how)
+	if name then
+		say(player, ("%s: %s. Carry it from the sea's favour."):format(kindId, name))
+	end
+	if state then
+		changed:Fire(player)
+	end
+end
+
 function Service.get(player: Player): { [string]: number }
 	local state = Service.state(player)
-	local got = state and Favour.get(state) or {}
+	local got = state and Favour.get(state, Service.realm[player]) or {}
 	if (Service.blessing[player] or 0) > workspace:GetServerTimeNow() then
 		got.breath, got.cold, got.press = 0, 0, 0 -- in her keeping nobody drowns
 	end
@@ -2800,7 +2970,7 @@ function Service.setTier(player: Player, i: number): boolean
 end
 
 Players.PlayerRemoving:Connect(function(player)
-	cleaned[player], ready[player], Service.blessing[player] = nil, nil, nil
+	cleaned[player], ready[player], Service.blessing[player], Service.realm[player] = nil, nil, nil, nil
 end)
 
 return Service
@@ -2808,8 +2978,8 @@ return Service
 table.insert(NEW, { path = 'ServerScriptService.LeviathanService', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: leviathans in the world: finds captains who sailed too far out, runs each hunt on one clock, moves the hit parts, pays out carcass and favour.
--- Dependencies: ReplicatedStorage.Leviathans (LeviathanHunt, Data, Config, Items), Sea, SeaService, ShipService, SeaFavourService; optional ReputationService; hook GiveItem.
--- Public: start(), hit(id, zone, amount, kind, shipId?, player?) -> taken, pull(id) -> 0..1, begin(kindId, ship, player?) -> id?, near, lure, guard(kindId, x?, z?, radius?),
+-- Dependencies: ReplicatedStorage.Leviathans (LeviathanHunt, Data, Config, Items, Realms), Sea, SeaService, ShipService, SeaFavourService; optional ReputationService; hook GiveItem.
+-- Public: start(), hit(id, zone, amount, kind, shipId?, player?) -> taken, pull(id) -> 0..1, begin(kindId, ship, player?) -> id?, near, lure, guard(kindId, x?, z?, radius?), realm(x, z) -> kindId?, studs inside,
 --   signals Ended(kind, how, player, x, z, aboard), Slain(record), Stage(kind, stage, player, shipId, x, z).
 
 local CollectionService = game:GetService("CollectionService")
@@ -2824,6 +2994,7 @@ local Config = require(folder:WaitForChild("LeviathanConfig")) :: any
 local Data = require(folder:WaitForChild("LeviathanData")) :: any
 local Items = require(folder:WaitForChild("LeviathanItems")) :: any
 local Hunt = require(folder:WaitForChild("LeviathanHunt")) :: any
+local Realms = require(folder:WaitForChild("LeviathanRealms")) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
 local SeaService = require(ServerScriptService:WaitForChild("SeaService")) :: any
 local Ships = require(ServerScriptService:WaitForChild("ShipService")) :: any
@@ -2842,7 +3013,7 @@ local live: { [number]: Live } = {}
 local nextId = 0
 local ships: { [number]: any } = {}
 local sunk: { [number]: boolean } = {}
-local out: { [Player]: number } = {} -- seconds a captain has been in her open ocean
+local out: { [Player]: number } = {} -- how far she has come to noticing a captain, 0..1
 local quiet: { [number]: number } = {} -- ship id -> unheard until (No echo)
 local thunder: { [Player]: number } = {} -- Borrowed thunder until
 local asks: { [Player]: { left: number, at: number } } = {}
@@ -3104,6 +3275,7 @@ end
 ---------------------------------------------------------------------- what a hunt tells us
 
 local ctx = {
+	realm = Realms.inside,
 	height = Sea.height, deepness = Sea.deepness,
 	tide = function(t: number): string
 		local _, _, state = Sea.tide(t)
@@ -3166,6 +3338,7 @@ function on.slain(l)
 	end
 	for player in l.helpers do
 		Favour.deed(player, "slain")
+		Favour.earn(player, l.hunt.kind.id, "slain")
 		local state = Favour.state(player)
 		if state and #seen > 0 then
 			state.r[l.hunt.kind.id] = (state.r[l.hunt.kind.id] or 0) + 1 -- the Rolls of the Cradle
@@ -3181,6 +3354,7 @@ function on.ended(l, how)
 		Favour.deed(l.player, "silent")
 	elseif how == "letgo" and l.player then
 		Favour.deed(l.player, "letgo")
+		Favour.earn(l.player, kind.id, "letgo")
 	end
 	close(l.player, how, kind.region)
 	tell(l, "ended", how, kind.id)
@@ -3401,6 +3575,29 @@ local function returned()
 	end
 end
 
+-- Whose waters is this? For charts, crews, the sea and the music.
+function Service.realm(x: number, z: number): (string?, number)
+	return Realms.at(x, z)
+end
+
+-- Crossing a border: the sign is told once, and boons that are stronger at home start or stop.
+local function borders()
+	for _, player in Players:GetPlayers() do
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if root then
+			local x, z, was = root.Position.X, root.Position.Z, Favour.realm[player]
+			if not was or Realms.inside(was, x, z) < -Config.Realm.Border then
+				local is = Realms.at(x, z)
+				if is ~= was then
+					Favour.realm[player] = is
+					Favour.touch(player)
+					event:FireClient(player, "realm", 0, is)
+				end
+			end
+		end
+	end
+end
+
 -- Who has sailed too far out?
 local function watch(dt: number)
 	local n, taken = 0, {}
@@ -3411,13 +3608,14 @@ local function watch(dt: number)
 	for _, ship in ships do
 		local player = captainOf(ship)
 		if player and not taken[ship.id] and not hunted(player) then
-			local region = Sea.region(ship.x, ship.z)
-			local kind = Data.ofRegion(region)
+			local own = Realms.at(ship.x, ship.z)
+			local kind = own and Data.Kinds[own] or Data.ofRegion(Sea.region(ship.x, ship.z))
+			local region = kind and kind.region or ""
 			local state = kind and Favour.state(player)
-			if state and Sea.deepness(ship.x, ship.z) >= Config.Mark.Deep and (state.s[region] or 0) < os.time() then
-				out[player] = (out[player] or 0) + dt
-				local need = (state.m == region or state.p < 0) and Config.Mark.Quick or Config.Mark.Need
-				if out[player] >= need and n < Config.MaxHunts then
+			if state and Sea.deepness(ship.x, ship.z) >= (own and Config.Mark.Own or Config.Mark.Deep) and (state.s[region] or 0) < os.time() then
+				local need = (state.m == region or state.p < 0 or own and Realms.heart(own, ship.x, ship.z)) and Config.Mark.Quick or own and Config.Mark.Need or Config.Mark.Far
+				out[player] = (out[player] or 0) + dt / need -- a share, so that crossing a border keeps what she already knows
+				if out[player] >= 1 and n < Config.MaxHunts then
 					out[player] = nil
 					n += 1
 					Service.begin(kind.id, ship, player)
@@ -3443,6 +3641,7 @@ local function beat(dt: number)
 	end
 	if watching then
 		returned()
+		borders()
 		watch(sinceWatch)
 		called()
 		sinceWatch = 0
@@ -3516,10 +3715,16 @@ local function admin(op: string, player: Player, args: any): any
 		return { ok = Favour.setTier(player, a.tier), msg = "The sea has changed its mind about you." }
 	elseif op == "gifts" then
 		local state = Favour.state(player)
-		for _, id in Data.Order do
-			state.g[Data.Kinds[id].gift] = true
+		if not state then
+			return { ok = false, msg = "Play a character first." }
 		end
-		return { ok = true, msg = "All five gifts are yours." }
+		for _, b in require(folder.SeaFavour).List do
+			if b.whose and (not a.kind or b.whose == a.kind) then
+				state.g[b.id] = true
+			end
+		end
+		Favour.touch(player)
+		return { ok = true, msg = a.kind and ("Everything " .. a.kind .. " gives is yours.") or "All that the five give is yours." }
 	elseif op == "bless" then
 		if not Favour.state(player) then
 			return { ok = false, msg = "Play a character first." }
@@ -3681,17 +3886,18 @@ table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.AdminClient',
 	-- [ElysiumLeviathans] every leviathan in LeviathanData and every step of favour is listed here by itself
 	local okSea, sea = pcall(function()
 		local set = game:GetService("ReplicatedStorage"):FindFirstChild("Leviathans")
-		return { data = require(set.LeviathanData), config = require(set.LeviathanConfig) }
+		return { data = require(set.LeviathanData), realms = require(set.LeviathanRealms), config = require(set.LeviathanConfig) }
 	end)
 	if okSea then
 		local lt = addTab("Sea", 10)
 		local ll = scroller(lt, { Size = UDim2.fromScale(1, 1) })
 		for i, id in ipairs(sea.data.Order) do
 			local k = sea.data.Kinds[id]
-			row(ll, "Leviathan: " .. k.name, nil, string.upper(k.title) .. " · STAND ON A SHIP", {
+			row(ll, "Leviathan: " .. k.name, nil, string.upper(sea.realms.List[id].name) .. " · STAND ON A SHIP", {
 				{ text = "Mark me", variant = "primary", width = 96, onClick = function() call("Leviathan", "call", { kind = id }) end },
 				{ text = "Hunt", width = 70, onClick = function() call("Leviathan", "call", { kind = id, stage = "hunt" }) end },
 				{ text = "Dead", width = 70, onClick = function() call("Leviathan", "call", { kind = id, stage = "carcass" }) end },
+				{ text = "Boons", width = 76, onClick = function() call("Leviathan", "gifts", { kind = id }) end },
 			}, i)
 		end
 		row(ll, "The hunt", nil, "NEXT STAGE, BREAK WHAT IS OPEN, OR SEND HER AWAY", {
@@ -3707,7 +3913,7 @@ table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.AdminClient',
 		row(ll, "Her blessing", nil, "SHE SHOWS HERSELF ONLY FOR THIS. BEST UNDER WATER", {
 			{ text = "Receive", width = 90, onClick = function() call("Leviathan", "bless") end },
 		}, 39)
-		row(ll, "The five gifts", nil, "AS IF EVERY HEART-BONE WENT BACK TO THE SEA", {
+		row(ll, "All fifteen boons", nil, "EVERY LEAVE, TROPHY AND GIFT OF THE FIVE", {
 			{ text = "Give", width = 80, onClick = function() call("Leviathan", "gifts") end },
 			{ text = "Panel", width = 80, onClick = function() if _G.SeaFavourUI then _G.SeaFavourUI.toggle() end end },
 		}, 40)

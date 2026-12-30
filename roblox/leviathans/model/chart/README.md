@@ -1,0 +1,1 @@
+The sea chart and the boon sheet. Copy roblox/sea/src/shared (sea branch) as .luau files with plain requires into /tmp/T/sea, run sea_grid.luau there into hi.txt, then chart.py, page.py, shot.js. check_depth.luau: share of each realm that is deep enough.

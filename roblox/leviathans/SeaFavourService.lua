@@ -3,6 +3,7 @@
 -- Dependencies: ReplicatedStorage.Leviathans (SeaFavour, LeviathanConfig); SeaService and ShipService for skills; LeviathanService hands in its share.
 -- Public: init({ current, notify }), state(player), deed(player, name), get(player) -> { [stat] = mult }, carry(player, id, on), use(player, id) -> ok, why,
 --   bless(player) -> names, blessing[player] = server time until which she holds them,
+--   earn(player, kindId, how), realm[player] = the leviathan in whose waters they are (LeviathanService keeps it),
 --   pass(player, kindId, seconds?) -> seconds left, offer(player) -> ok, why, describe(player), setTier(player, i), onSkill[key] = fn(player, shipRecord) -> boolean, signal Skill (player, key, shipId), signal Changed (player).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -22,6 +23,7 @@ Service.Changed = changed.Event
 local game_: { current: (Player) -> any, notify: (Player, string) -> () }? = nil
 local cleaned: { [Player]: any } = {} -- the character table whose `sea` was checked, so a loaded save is cleaned once
 Service.blessing = {} :: { [Player]: number }
+Service.realm = {} :: { [Player]: string }
 local ready: { [Player]: { [string]: number } } = {}
 
 function Service.init(host: any)
@@ -69,9 +71,21 @@ function Service.deed(player: Player, name: string): number
 	return got
 end
 
+-- What a leviathan gives by itself when a hunt ends "letgo" or "slain".
+function Service.earn(player: Player, kindId: string, how: string)
+	local state = Service.state(player)
+	local name = state and Favour.earn(state, kindId, how)
+	if name then
+		say(player, ("%s: %s. Carry it from the sea's favour."):format(kindId, name))
+	end
+	if state then
+		changed:Fire(player)
+	end
+end
+
 function Service.get(player: Player): { [string]: number }
 	local state = Service.state(player)
-	local got = state and Favour.get(state) or {}
+	local got = state and Favour.get(state, Service.realm[player]) or {}
 	if (Service.blessing[player] or 0) > workspace:GetServerTimeNow() then
 		got.breath, got.cold, got.press = 0, 0, 0 -- in her keeping nobody drowns
 	end
@@ -234,7 +248,7 @@ function Service.setTier(player: Player, i: number): boolean
 end
 
 Players.PlayerRemoving:Connect(function(player)
-	cleaned[player], ready[player], Service.blessing[player] = nil, nil, nil
+	cleaned[player], ready[player], Service.blessing[player], Service.realm[player] = nil, nil, nil, nil
 end)
 
 return Service

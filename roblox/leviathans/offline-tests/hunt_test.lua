@@ -4,6 +4,7 @@ local Config = require("../LeviathanConfig")
 local Data = require("../LeviathanData")
 local Hunt = require("../LeviathanHunt")
 local Favour = require("../SeaFavour")
+local Realms = require("../LeviathanRealms")
 local fails = 0
 local function check(name, ok, note)
 	print((ok and "ok    " or "FAIL  ") .. name .. (note and ("  [" .. tostring(note) .. "]") or ""))
@@ -150,6 +151,31 @@ do -- favour
 	local names = 0; for i = 1, 9 do names += Favour.deed(s, "name_returned", 90000 + i) end; check("six returned names an hour count", names == 60 and Favour.deed(s, "name_returned", 94000) == 10, names)
 	Favour.add(s, -70); Favour.add(s, -900); check("what falls out of reach is laid down, the gift stays", #s.on == 1 and s.on[1] == "thunder", table.concat(s.on, ","))
 	local bad = Favour.clean({ p = 0 / 0, on = { "ninth", 4, "zzz" }, g = { follow = true, thunder = 1 }, s = { storm = "x" }, r = 3, m = 9 }); check("bad saves are cleaned", bad.p == 0 and #bad.on == 0 and bad.g.thunder and not bad.g.follow and bad.m == nil)
+end
+do -- realms: apart from each other, hearts inside, lanes between
+	for i, id in Realms.Order do
+		local r = Realms.List[id]
+		for _, h in r.hearts do assert(Realms.inside(id, h[1], h[2]) > 0, id) end
+		for j = i + 1, #Realms.Order do
+			local lane, other = math.huge, Realms.Order[j]
+			for _, w in r.waters do for k = 0, 20 do local x, z = w[1] + (w[3] - w[1]) * k / 20, w[2] + (w[4] - w[2]) * k / 20; lane = math.min(lane, -Realms.inside(other, x, z) - w[5]) end end
+			assert(lane > 1200, id .. Realms.Order[j] .. lane)
+		end
+	end
+	check("five realms, an open lane between any two", Realms.at(-16200, 700) == "Kishar" and Realms.at(0, 0) == nil and Realms.heart("Labbu", 25600, -2400) and not Realms.heart("Lotan", -21700, -8200))
+end
+do -- past her border she turns back; a hunt begun in the open sea has no border
+	local function flee(inside) local w = world(); w.ctx.realm = function(_, _, z) return z + (inside and 500 or -500) end; local h = Hunt.new(w.ctx, "Lotan", ship(w, 1, { hp = 1e9, speed = 46 }), 0, 5); h:step(0.1); h:force("hunt"); play(h, w, 200); return h end
+	local h = flee(true); check("over the border and away: she turns back", h.over == "escaped", ("%.0f s"):format(h.t)); check("in the open sea she keeps coming", flee(false).over == nil)
+end
+do -- what each of them gives
+	local n = {}; for _, b in Favour.List do if b.whose then n[b.whose] = (n[b.whose] or "") .. b.kind .. " " end end
+	for _, id in Data.Order do check(id .. " gives a leave, a trophy and a gift", n[id] == "leave trophy gift ", n[id]) end
+	local s = Favour.new(); check("nothing before a hunt", not Favour.carry(s, "runner", true)); check("let go: her leave, without the goddess", Favour.earn(s, "Lotan", "letgo") == "Storm runner" and Favour.earn(s, "Lotan", "letgo") == nil and Favour.carry(s, "runner", true))
+	check("stronger in her waters", Favour.get(s).speed == 1.04 and math.abs(Favour.get(s, "Lotan").speed - 1.04 * 1.08) < 1e-6 and Favour.get(s, "Kishar").speed == 1.04)
+	Favour.earn(s, "Kishar", "letgo"); check("one leave at a time", not Favour.carry(s, "firm", true))
+	check("killed: her leave is gone, the trophy is there", Favour.earn(s, "Lotan", "slain") == "Thunder hand" and #s.on == 0 and Favour.carry(s, "hand", true) and Favour.carry(s, "firm", true) and not Favour.carry(s, "runner", true))
+	local back = Favour.clean(s); check("saved and loaded", back.g.hand and back.g.firm and not back.g.runner and #back.on == 2); check("the goddess does not name them", #Favour.bless(s) == 0)
 end
 print(fails == 0 and "ALL OK" or (fails .. " FAILED"))
 if fails > 0 then error("tests failed") end

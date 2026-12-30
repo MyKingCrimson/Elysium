@@ -2,7 +2,7 @@ local fails = 0
 local function check(name, ok, note) print((ok and "ok    " or "FAIL  ") .. name .. (note ~= nil and ("  [" .. tostring(note) .. "]") or "")); if not ok then fails += 1 end end
 local RS, SSS, SS = services.ReplicatedStorage, services.ServerScriptService, services.ServerStorage
 local set = named("ModuleScript", "Leviathans", RS)
-for _, n in { "LeviathanConfig", "LeviathanData", "LeviathanItems", "LeviathanHunt", "LeviathanBelow", "SeaFavour", "LeviathanClient" } do module(n, set) end
+for _, n in { "LeviathanConfig", "LeviathanData", "LeviathanItems", "LeviathanHunt", "LeviathanBelow", "LeviathanRealms", "SeaFavour", "LeviathanClient" } do module(n, set) end
 module("GoddessScene", set, { play = function() return false end }) -- her models are not in the place: the darkness and the words must do
 
 -- the sea, the ships, standing, the bag
@@ -55,9 +55,13 @@ rawget(workspace, "d").CurrentCamera = { CFrame = CFrame.new(500, 50, 600) }
 local function count() return #rawget(world, "d").kids end
 local function ship(id, who, x) ships[id] = { id = id, hull = "Jaeger", x = x or 0, z = 0, yaw = 0, speed = 20, noise = 0.65, crew = { [who] = true }, owner = who } end
 
-ship(1, ME)
-run(30); check("half a minute out: nothing yet", count() == 0)
-run(20); check("then she is noticed", count() == 1, count())
+local Realms = require(set.LeviathanRealms); local lotans = Realms.List.Lotan.waters
+ship(1, ME); toasts = {}; run(60); check("the open sea between the realms: a minute and nothing yet", count() == 0 and Fav.realm[ME] == nil)
+Realms.List.Lotan.waters = { { 0, 0, 0, 0, 4000 } }; ships[1].x, ships[1].z = 0, 0; run(5)
+check("over the border: the sign is told once to each", Fav.realm[ME] == "Lotan" and Fav.realm[other] == "Lotan" and #toasts == 2 and toasts[1] == Realms.List.Lotan.sign, toasts[1])
+ships[1].x = 5000; run(5); check("and left again", Fav.realm[ME] == nil and L.realm(5000, 0) == nil and L.realm(0, 0) == "Lotan"); ships[1].x, ships[1].z = -900, -900; run(5); ships[1].x, ships[1].z = 0, 0
+run(2); check("half noticed: nothing yet", count() == 0)
+run(25); check("in her waters she notices sooner", count() == 1, count())
 run(20); check("the mark is on the captain and in the save", chars[ME].sea.m == "storm")
 check("parts are tagged with id and zone", next(tagged) and next(tagged):GetAttribute("LeviathanId") == 1)
 run(130); check("the hunt strikes", struck > 0, struck)
@@ -74,7 +78,7 @@ for _, id in { "Kishar", "Shaqum", "Nuru", "Labbu", "Lotan" } do
 	assert(call("call", { kind = id, stage = "hunt" }).ok); run(40); check("F2 calls " .. id .. ", one at a time", count() == 1)
 end
 local ends = {}; L.Ended:Connect(function(kind, how, who, x, z, list) table.insert(ends, { kind, how, who, list }) end)
-L.guard("lotan", 500, 700, 160); check("hunting: she leaves the place she holds", world:GetAttribute("GuardLotan") == nil)
+Realms.List.Lotan.waters = lotans; L.guard("lotan", 500, 700, 160); check("hunting: she leaves the place she holds", world:GetAttribute("GuardLotan") == nil)
 call("clear"); check("no hunt: her shadow is back", world:GetAttribute("GuardLotan") ~= nil and #ends == 1 and ends[1][4][1] == ME, #ends)
 run(1); check("divers see it circle", workspace:FindFirstChild("SeaShadow") ~= nil); L.guard("lotan"); run(1); check("place opened: she is gone", world:GetAttribute("GuardLotan") == nil and not workspace:FindFirstChild("SeaShadow"))
 check("leave to dive is saved and never cut short", Fav.pass(ME, "Lotan", 7200) > 7100 and Fav.pass(ME, "lotan", 60) > 7100 and Fav.pass(ME, "kishar") == 0 and chars[ME].sea.w.lotan ~= nil)
@@ -103,7 +107,7 @@ prompt("Cut"); prompt("Cut"); run(1); check("all shares gone and the heart given
 run(1); assert(call("call", { kind = "Lotan", stage = "hunt" }).ok); for p in tagged do id = p:GetAttribute("LeviathanId") end; run(1)
 for i = 1, 5 do L.hit(id, "limb" .. i .. "R", 900, "bolt", 2, ME) end
 call("stage"); L.hit(id, "heart", 3999, "bolt", 2, ME); heart = rawget(world, "d").kids[1]:FindFirstChild("heart")
-check("killed in the open: written in the Rolls", chars[ME].sea.r.Lotan == 1 and rep["bloc:sirens_end"] == 250, rep["bloc:sirens_end"])
+check("the kill gives her trophy", chars[ME].sea.g.hand == true); check("killed in the open: written in the Rolls", chars[ME].sea.r.Lotan == 1 and rep["bloc:sirens_end"] == 250, rep["bloc:sirens_end"])
 atHeart(ME); prompt("Siren"); check("heart to Siren's End", bag.LotanHeartBone == 1 and rep.h_pristane == 600); call("clear")
 
 -- her blessing: only in deep water, under the surface, away from every hunt

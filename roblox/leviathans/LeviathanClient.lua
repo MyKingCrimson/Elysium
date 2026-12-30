@@ -1,6 +1,6 @@
 --!strict
 -- Purpose: what a sailor sees and reads of a hunt: her shape under the water, her question, the warning and its place on the water, and the panel of the sea's favour.
--- Dependencies: ElysiumUI, ElysiumTheme, Sea, SeaRender (optional: paints what is below); LeviathanBelow, GoddessScene, SeaFavour (texts) and LeviathanData beside this module; ReplicatedStorage.LeviathanRemotes.
+-- Dependencies: ElysiumUI, ElysiumTheme, Sea, SeaRender (optional: paints what is below); LeviathanBelow, GoddessScene, SeaFavour (texts), LeviathanRealms and LeviathanData beside this module; ReplicatedStorage.LeviathanRemotes.
 -- Public: start(), toggle() opens or closes the favour panel.
 
 local Players = game:GetService("Players")
@@ -14,6 +14,7 @@ local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI")) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
 local Favour = require((script.Parent :: any):WaitForChild("SeaFavour")) :: any
 local Data = require((script.Parent :: any):WaitForChild("LeviathanData")) :: any
+local Realms = require((script.Parent :: any):WaitForChild("LeviathanRealms")) :: any
 local Below = require((script.Parent :: any):WaitForChild("LeviathanBelow")) :: any
 local Goddess = require((script.Parent :: any):WaitForChild("GoddessScene")) :: any
 
@@ -36,7 +37,7 @@ local LINES = {
 }
 local ENDS = {
 	letgo = "She lets you go. That is not approval. It is the absence of refusal.",
-	escaped = "The tide turns, and she with it. She remembers that you ran.",
+	escaped = "The sea lets go of you, for now. It remembers that you ran.",
 	taken = "The sea has your ship.",
 	slain = "The water closes over her.",
 }
@@ -270,6 +271,13 @@ function on.stage(_id, stage, kind, _ship, left, text)
 		say(LINES[stage] or "", nil, 7)
 	end
 end
+-- A border was crossed: the sign first, the name under it.
+function on.realm(_id, kindId)
+	local realm = kindId and Realms.List[kindId]
+	if realm then
+		say(realm.sign, realm.name .. ". " .. Data.Kinds[kindId].name .. " holds these waters.", 9)
+	end
+end
 function on.windup(id, _what, x, z, seconds, text, reach)
 	local t = workspace:GetServerTimeNow()
 	coming[id] = { from = t, till = t + seconds }
@@ -395,8 +403,15 @@ local function build()
 		AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), Parent = panel,
 	})
 	UI.list(list, 6)
+	local whose: string? = nil
 	for i, b in Favour.List do
-		local row = UI.new("Frame", { Size = UDim2.new(1, -8, 0, 78), BackgroundTransparency = 1, LayoutOrder = i, Parent = list })
+		if b.whose and b.whose ~= whose then -- a heading over each leviathan's three
+			whose = b.whose
+			local head = UI.new("Frame", { Size = UDim2.new(1, -8, 0, 60), BackgroundTransparency = 1, LayoutOrder = i * 2 - 1, Parent = list })
+			UI.text("Eyebrow", Realms.List[b.whose].name, { Position = UDim2.fromOffset(0, 14), Parent = head })
+			UI.text("CardTitle", b.whose, { Position = UDim2.fromOffset(0, 30), Parent = head })
+		end
+		local row = UI.new("Frame", { Size = UDim2.new(1, -8, 0, 78), BackgroundTransparency = 1, LayoutOrder = i * 2, Parent = list })
 		UI.text("CardTitle", b.name, { Size = UDim2.new(1, -170, 0, 22), Parent = row })
 		UI.text("Small", b.text, { Position = UDim2.fromOffset(0, 22), Size = UDim2.new(1, -170, 0, 38), TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Parent = row })
 		local mark = UI.text("Eyebrow", "Not yet", { Position = UDim2.fromOffset(0, 60), Size = UDim2.new(1, -170, 0, 14), Parent = row })

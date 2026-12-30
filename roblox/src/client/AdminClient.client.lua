@@ -604,17 +604,18 @@ local function build()
 	-- [ElysiumLeviathans] every leviathan in LeviathanData and every step of favour is listed here by itself
 	local okSea, sea = pcall(function()
 		local set = game:GetService("ReplicatedStorage"):FindFirstChild("Leviathans")
-		return { data = require(set.LeviathanData), config = require(set.LeviathanConfig) }
+		return { data = require(set.LeviathanData), realms = require(set.LeviathanRealms), config = require(set.LeviathanConfig) }
 	end)
 	if okSea then
 		local lt = addTab("Sea", 10)
 		local ll = scroller(lt, { Size = UDim2.fromScale(1, 1) })
 		for i, id in ipairs(sea.data.Order) do
 			local k = sea.data.Kinds[id]
-			row(ll, "Leviathan: " .. k.name, nil, string.upper(k.title) .. " · STAND ON A SHIP", {
+			row(ll, "Leviathan: " .. k.name, nil, string.upper(sea.realms.List[id].name) .. " · STAND ON A SHIP", {
 				{ text = "Mark me", variant = "primary", width = 96, onClick = function() call("Leviathan", "call", { kind = id }) end },
 				{ text = "Hunt", width = 70, onClick = function() call("Leviathan", "call", { kind = id, stage = "hunt" }) end },
 				{ text = "Dead", width = 70, onClick = function() call("Leviathan", "call", { kind = id, stage = "carcass" }) end },
+				{ text = "Boons", width = 76, onClick = function() call("Leviathan", "gifts", { kind = id }) end },
 			}, i)
 		end
 		row(ll, "The hunt", nil, "NEXT STAGE, BREAK WHAT IS OPEN, OR SEND HER AWAY", {
@@ -630,7 +631,7 @@ local function build()
 		row(ll, "Her blessing", nil, "SHE SHOWS HERSELF ONLY FOR THIS. BEST UNDER WATER", {
 			{ text = "Receive", width = 90, onClick = function() call("Leviathan", "bless") end },
 		}, 39)
-		row(ll, "The five gifts", nil, "AS IF EVERY HEART-BONE WENT BACK TO THE SEA", {
+		row(ll, "All fifteen boons", nil, "EVERY LEAVE, TROPHY AND GIFT OF THE FIVE", {
 			{ text = "Give", width = 80, onClick = function() call("Leviathan", "gifts") end },
 			{ text = "Panel", width = 80, onClick = function() if _G.SeaFavourUI then _G.SeaFavourUI.toggle() end end },
 		}, 40)

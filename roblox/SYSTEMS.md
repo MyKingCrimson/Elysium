@@ -375,16 +375,17 @@ Status Dec 24: written and tested offline only (`roblox/leviathans/offline-tests
 | --- | --- | --- | --- | --- |
 | Numbers and data | `leviathans/LeviathanConfig.lua`, `LeviathanData.lua` (`ReplicatedStorage.Leviathans.*`) | `Data.Order`, `Data.Kinds[id]`, `Data.ofRegion(region)` | none | all of it |
 | Salvage (data) | `leviathans/LeviathanItems.lua`, merged by ItemData | `Items`, `Fittings`, `share(kind, n)` | none | the module |
+| Whose waters (data, pure) | `leviathans/LeviathanRealms.lua` | `Realms.List[id]` (name, line, sign, hearts, waters, hold), `inside(id, x, z)` -> studs, `at(x, z)` -> id?, studs, `heart` | none | the module; how fast she notices in and between realms: `Config.Mark`, `Config.Realm` |
 | One hunt (pure) | `leviathans/LeviathanHunt.lua` | `new`, `step`, `hit`, `pull`, `give`, `lure`, `cut`, `words`, `heart`, `zones`, `along`, `force` | the `emit` it is given | `Stage`, `Shelf`, `Hit`, `Pull`, `Rage` |
 | Her shape under water (pure) | `leviathans/LeviathanBelow.lua`, painted by `SeaRender.below` | `spots(kindId, back, zones, t, warn)` | none | the module |
-| Favour (pure) | `leviathans/SeaFavour.lua` | `new`, `clean`, `tier`, `can`, `carry`, `owed`, `bless`, `get`, `deed`, `List`, `Boons` | none | `Favour` |
+| Favour (pure) | `leviathans/SeaFavour.lua` | `new`, `clean`, `tier`, `can`, `carry`, `owed`, `bless`, `get(state, realm?)`, `earn(state, kindId, how)`, `deed`, `List`, `Boons` (each leviathan's own three carry `whose`: leave, trophy, gift) | none | `Favour` |
 | Her blessing, the picture | `leviathans/GoddessScene.lua` (client, own ViewportFrames), motion from `GoddessStage.lua` (pure) and `GoddessPose.lua` (baked); models `ReplicatedStorage.SeaGoddess`, filed by `install_goddess_body.lua` | `ready`, `play(seconds)`, `stop` | none | `CFG` |
-| Leviathans (server) | `leviathans/LeviathanService.lua`, started by `LeviathanServer` | `start`, `begin`, `hit`, `pull`, `near`, `lure`, `guard`; hook `ServerStorage.LeviathanAdmin` | `Ended`, `Slain`, `Stage`; remotes in `ReplicatedStorage.LeviathanRemotes`: `Ask`, `Event` | `Mark`, `MaxHunts`, `Net`, `Bless` |
-| Favour (server) | `leviathans/SeaFavourService.lua`, `init` from GameServer | `state`, `deed`, `pass`, `owed`, `bless`, `blessing`, `get`, `carry`, `use`, `offer`, `setTier`, `onSkill` | `Skill`, `Changed` | `Favour`, `Offerings` |
+| Leviathans (server) | `leviathans/LeviathanService.lua`, started by `LeviathanServer` | `start`, `begin`, `hit`, `pull`, `near`, `lure`, `guard`, `realm(x, z)`; hook `ServerStorage.LeviathanAdmin` | `Ended`, `Slain`, `Stage`; remotes in `ReplicatedStorage.LeviathanRemotes`: `Ask`, `Event` | `Mark`, `MaxHunts`, `Net`, `Bless` |
+| Favour (server) | `leviathans/SeaFavourService.lua`, `init` from GameServer | `state`, `deed`, `pass`, `owed`, `bless`, `blessing`, `earn`, `realm[player]`, `get`, `carry`, `use`, `offer`, `setTier`, `onSkill` | `Skill`, `Changed` | `Favour`, `Offerings` |
 | Client | `leviathans/LeviathanClient.lua`, started by `LeviathanBoot` | `start`, `toggle` (key U) | none | `CFG` |
 
 - Saved per character in the field `sea` (GameServer): points, carried boons, gifts, the mark, peace per sea, kills in the Rolls. Cleaned on first use.
 - One clock: a single Heartbeat, ten thoughts a second, nothing while no ship is out and no hunt runs (one look for ships every two seconds).
-- F2: tab "Sea" (every leviathan in `Data.Order`, next stage, break, clear, favour steps, gifts). Salvage, heart-bones and ship parts are in the Items tab by themselves.
+- F2: tab "Sea" (every leviathan in `Data.Order`, next stage, break, clear, favour steps, the boons of one or of all five). Salvage, heart-bones and ship parts are in the Items tab by themselves.
 - Goddess effects are cold pale sea light, never gold.
 - Installer: `install/install_leviathans.lua`, built by `python3 roblox/loot/build_install.py --set leviathans`, after the sea and the ships.

@@ -40,6 +40,12 @@ She shows herself only while someone receives her blessing, and she never leaves
 - `SeaFavourService.get(player)`: `breath`, `cold`, `press`, all "how fast it runs", so 0.8 is better than 1.
 - `SeaFavourService.Skill(player, "light", shipId?)`: Drowning light, 15 seconds are yours to time; the cooldown is kept here.
 
+## Realms (Dec 30, the owner: "each should hold separate boons and territories around the sea")
+- `LeviathanService.realm(x, z) -> kindId?, studs` on the server, `ReplicatedStorage.Leviathans.LeviathanRealms` for charts and clients: `List[kindId].waters` = { { x1, z1, x2, z2, r } }, everything within r of the line. The sea, the sky and the music can take each realm's `sign` from there.
+- Inside her border she notices a captain in 40 seconds, at a heart of the realm or if refused or marked in 18, in the open deep between the realms in 150. A share is kept when a border is crossed.
+- A hunt that began in her waters ends ("escaped") when the ship is 1500 studs past the border for 40 seconds. One begun in the open sea does not.
+- Each leviathan has three boons of its own: a leave ("letgo"), a trophy ("slain", which ends the leave) and the gift (heart back to the sea, through the goddess). One of each kind is carried. A leave is stronger in that leviathan's own waters: `SeaFavourService.get` already has it worked in, and `Changed` fires on crossing the border.
+
 ## Ends of a hunt
 "letgo", "escaped", "taken", "slain", "lost" (the ship was removed; the mark stays with the captain).
 

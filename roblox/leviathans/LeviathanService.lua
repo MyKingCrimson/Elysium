@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: leviathans in the world: finds captains who sailed too far out, runs each hunt on one clock, moves the hit parts, pays out carcass and favour.
--- Dependencies: ReplicatedStorage.Leviathans (LeviathanHunt, Data, Config, Items), Sea, SeaService, ShipService, SeaFavourService; optional ReputationService; hook GiveItem.
--- Public: start(), hit(id, zone, amount, kind, shipId?, player?) -> taken, pull(id) -> 0..1, begin(kindId, ship, player?) -> id?, near, lure, guard(kindId, x?, z?, radius?),
+-- Dependencies: ReplicatedStorage.Leviathans (LeviathanHunt, Data, Config, Items, Realms), Sea, SeaService, ShipService, SeaFavourService; optional ReputationService; hook GiveItem.
+-- Public: start(), hit(id, zone, amount, kind, shipId?, player?) -> taken, pull(id) -> 0..1, begin(kindId, ship, player?) -> id?, near, lure, guard(kindId, x?, z?, radius?), realm(x, z) -> kindId?, studs inside,
 --   signals Ended(kind, how, player, x, z, aboard), Slain(record), Stage(kind, stage, player, shipId, x, z).
 
 local CollectionService = game:GetService("CollectionService")
@@ -16,6 +16,7 @@ local Config = require(folder:WaitForChild("LeviathanConfig")) :: any
 local Data = require(folder:WaitForChild("LeviathanData")) :: any
 local Items = require(folder:WaitForChild("LeviathanItems")) :: any
 local Hunt = require(folder:WaitForChild("LeviathanHunt")) :: any
+local Realms = require(folder:WaitForChild("LeviathanRealms")) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
 local SeaService = require(ServerScriptService:WaitForChild("SeaService")) :: any
 local Ships = require(ServerScriptService:WaitForChild("ShipService")) :: any
@@ -34,7 +35,7 @@ local live: { [number]: Live } = {}
 local nextId = 0
 local ships: { [number]: any } = {}
 local sunk: { [number]: boolean } = {}
-local out: { [Player]: number } = {} -- seconds a captain has been in her open ocean
+local out: { [Player]: number } = {} -- how far she has come to noticing a captain, 0..1
 local quiet: { [number]: number } = {} -- ship id -> unheard until (No echo)
 local thunder: { [Player]: number } = {} -- Borrowed thunder until
 local asks: { [Player]: { left: number, at: number } } = {}
@@ -296,6 +297,7 @@ end
 ---------------------------------------------------------------------- what a hunt tells us
 
 local ctx = {
+	realm = Realms.inside,
 	height = Sea.height, deepness = Sea.deepness,
 	tide = function(t: number): string
 		local _, _, state = Sea.tide(t)
@@ -358,6 +360,7 @@ function on.slain(l)
 	end
 	for player in l.helpers do
 		Favour.deed(player, "slain")
+		Favour.earn(player, l.hunt.kind.id, "slain")
 		local state = Favour.state(player)
 		if state and #seen > 0 then
 			state.r[l.hunt.kind.id] = (state.r[l.hunt.kind.id] or 0) + 1 -- the Rolls of the Cradle
@@ -373,6 +376,7 @@ function on.ended(l, how)
 		Favour.deed(l.player, "silent")
 	elseif how == "letgo" and l.player then
 		Favour.deed(l.player, "letgo")
+		Favour.earn(l.player, kind.id, "letgo")
 	end
 	close(l.player, how, kind.region)
 	tell(l, "ended", how, kind.id)
@@ -593,6 +597,29 @@ local function returned()
 	end
 end
 
+-- Whose waters is this? For charts, crews, the sea and the music.
+function Service.realm(x: number, z: number): (string?, number)
+	return Realms.at(x, z)
+end
+
+-- Crossing a border: the sign is told once, and boons that are stronger at home start or stop.
+local function borders()
+	for _, player in Players:GetPlayers() do
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if root then
+			local x, z, was = root.Position.X, root.Position.Z, Favour.realm[player]
+			if not was or Realms.inside(was, x, z) < -Config.Realm.Border then
+				local is = Realms.at(x, z)
+				if is ~= was then
+					Favour.realm[player] = is
+					Favour.touch(player)
+					event:FireClient(player, "realm", 0, is)
+				end
+			end
+		end
+	end
+end
+
 -- Who has sailed too far out?
 local function watch(dt: number)
 	local n, taken = 0, {}
@@ -603,13 +630,14 @@ local function watch(dt: number)
 	for _, ship in ships do
 		local player = captainOf(ship)
 		if player and not taken[ship.id] and not hunted(player) then
-			local region = Sea.region(ship.x, ship.z)
-			local kind = Data.ofRegion(region)
+			local own = Realms.at(ship.x, ship.z)
+			local kind = own and Data.Kinds[own] or Data.ofRegion(Sea.region(ship.x, ship.z))
+			local region = kind and kind.region or ""
 			local state = kind and Favour.state(player)
-			if state and Sea.deepness(ship.x, ship.z) >= Config.Mark.Deep and (state.s[region] or 0) < os.time() then
-				out[player] = (out[player] or 0) + dt
-				local need = (state.m == region or state.p < 0) and Config.Mark.Quick or Config.Mark.Need
-				if out[player] >= need and n < Config.MaxHunts then
+			if state and Sea.deepness(ship.x, ship.z) >= (own and Config.Mark.Own or Config.Mark.Deep) and (state.s[region] or 0) < os.time() then
+				local need = (state.m == region or state.p < 0 or own and Realms.heart(own, ship.x, ship.z)) and Config.Mark.Quick or own and Config.Mark.Need or Config.Mark.Far
+				out[player] = (out[player] or 0) + dt / need -- a share, so that crossing a border keeps what she already knows
+				if out[player] >= 1 and n < Config.MaxHunts then
 					out[player] = nil
 					n += 1
 					Service.begin(kind.id, ship, player)
@@ -635,6 +663,7 @@ local function beat(dt: number)
 	end
 	if watching then
 		returned()
+		borders()
 		watch(sinceWatch)
 		called()
 		sinceWatch = 0
@@ -708,10 +737,16 @@ local function admin(op: string, player: Player, args: any): any
 		return { ok = Favour.setTier(player, a.tier), msg = "The sea has changed its mind about you." }
 	elseif op == "gifts" then
 		local state = Favour.state(player)
-		for _, id in Data.Order do
-			state.g[Data.Kinds[id].gift] = true
+		if not state then
+			return { ok = false, msg = "Play a character first." }
 		end
-		return { ok = true, msg = "All five gifts are yours." }
+		for _, b in require(folder.SeaFavour).List do
+			if b.whose and (not a.kind or b.whose == a.kind) then
+				state.g[b.id] = true
+			end
+		end
+		Favour.touch(player)
+		return { ok = true, msg = a.kind and ("Everything " .. a.kind .. " gives is yours.") or "All that the five give is yours." }
 	elseif op == "bless" then
 		if not Favour.state(player) then
 			return { ok = false, msg = "Play a character first." }
