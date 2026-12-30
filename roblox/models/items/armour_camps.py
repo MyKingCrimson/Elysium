@@ -220,9 +220,9 @@ def furnace_bracer():
 
 
 def furnace_greave():
-    """Fire brick to the knee, and an iron plate over it."""
+    """Fire brick to the knee; a plate there would tear the apron at every step."""
     brick = F.courses(0.150, 0.30)
-    return G.greave(F.BRICK, brick["relief"], brick["layers"], FU_PITCH) + [G.knee_guard(F.IRON, "shield", foot=0.24, top=0.80, half=34, edge=lambda c: border(c, 0.034, 0.018, 0.012)[0])]
+    return G.greave(F.BRICK, brick["relief"], brick["layers"], FU_PITCH)
 
 
 # ===================================================================================== The bells (Asthopholes)
