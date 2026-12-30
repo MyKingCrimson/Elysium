@@ -40,6 +40,7 @@ Config.Net = { Folder = "OilFires", Prefix = "p" }
 -- What one screen draws, for quality 0 to 3.
 Config.Look = {
 	Flames = { 4, 8, 14, 24 }, -- full flames near the eye, beside the one pillar every patch has
+	Each = { 2, 3, 5, 5 }, AheadFrom = 40, AheadWide = 1.4, -- flames one fire gets before the next has its turn; what counts as in view: studs before the eye, share of the picture's width
 	Pillars = { 8, 10, 12, 12 }, -- patches that get their pillar; the rest are flares
 	Flares = 24, -- glows seen from afar
 	Marks = { 80, 160, 280, 420 }, -- strokes of burning oil on the water: solid shapes in one mesh, no see-through layer

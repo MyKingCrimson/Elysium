@@ -7,7 +7,7 @@
 local Config = require(script and script.Parent:WaitForChild("OilConfig") or "./OilConfig") :: any
 local OilField = require(script and script.Parent:WaitForChild("OilField") or "./OilField") :: any
 local LOOK, PATCH, MARK, SHEETS = Config.Look, Config.Patch, Config.Look.Mark, Config.Sheets
-local sqrt, min, max, clamp, sin, cos, floor, noise = math.sqrt, math.min, math.max, math.clamp, math.sin, math.cos, math.floor, math.noise
+local sqrt, min, max, clamp, sin, cos, floor, noise, abs = math.sqrt, math.min, math.max, math.clamp, math.sin, math.cos, math.floor, math.noise, math.abs
 local TAU = 2 * math.pi
 local SEATS = 40 -- numbers kept apart for the flames of one patch
 
@@ -105,6 +105,31 @@ local function seat(list: { any }, wanted: { [number]: any }, fill: (any, any) -
 	end
 end
 
+-- Where the flame of one seat stands and how big it is. Seat 0 is the pillar over the whole patch, 1 to 6 stand on the pools round it, the rest are low ones between them.
+local function place(row: any, s: number): (number, number, number, number)
+	local pools, n = row.pools, row.n
+	if s == 0 then
+		return pools[1], pools[2], PATCH.Radius * row.size * LOOK.Pillar * pools[4], 1
+	end
+	local i = if s <= 6 then s else (s - 6) % 7
+	if i >= n then
+		return 0, 0, 0, 0
+	end
+	local x, z, r, k = pools[i * 4 + 1], pools[i * 4 + 2], pools[i * 4 + 3], pools[i * 4 + 4]
+	if s <= 6 then
+		return x, z, r * LOOK.Wall * (0.8 + 0.4 * rnd(row.id, s + 20)), k
+	end
+	local a = rnd(row.id, s + 40) * TAU
+	return x + cos(a) * r * 0.7, z + sin(a) * r * 0.7, r * LOOK.Small * (0.7 + 0.6 * rnd(row.id, s + 60)), k
+end
+
+-- Can a flame there be seen, or soon? A wide view, so that a turn of the camera finds most of them standing.
+local function ahead(view: View, x: number, z: number): boolean
+	local dx, dz = x - view.x, z - view.z
+	local deep, side = dx * view.lx + dz * view.lz, abs(dz * view.lx - dx * view.lz)
+	return deep > LOOK.AheadFrom and side < deep * view.tan * view.wide * LOOK.AheadWide + LOOK.AheadFrom
+end
+
 local function choose(self: any, view: View)
 	local rows = self.rows
 	table.sort(rows, function(a, b)
@@ -122,22 +147,27 @@ local function choose(self: any, view: View)
 	for i, row in rows do
 		row.near = row.dist < (if row.near then LOOK.FlameOut else LOOK.FlameIn)
 	end
-	-- the nearest patch takes twice as many as the next, so that a wall of fire still has flames in all of it
-	local round = 0
-	while flames > 0 and round < 3 do
-		for _, row in rows do
-			if not row.near then
-				break
-			end
-			local from = round * 5
-			for s = from + 1, min(from + 5, 13) do
-				if flames > 0 then
-					flames -= 1
-					seats[row.id * SEATS + s] = { row = row, seat = s }
+	-- those that can be seen first, round by round, so that every fire near by gets some before one gets all; what is left stands ready behind the eye
+	for pass = 1, 2 do
+		for round = 1, 3 do
+			for _, row in rows do
+				if not row.near or flames <= 0 then
+					break
+				end
+				local most = min(LOOK.Each[n], flames)
+				for s = 1, 13 do
+					local key = row.id * SEATS + s
+					if most > 0 and not seats[key] then
+						local x, z, w = place(row, s)
+						if w > 0 and (pass == 2 or ahead(view, x, z)) then
+							flames -= 1
+							most -= 1
+							seats[key] = { row = row, seat = s }
+						end
+					end
 				end
 			end
 		end
-		round += 1
 	end
 	seat(self.cards, seats, function(c: Card, w)
 		c.pillar = w.seat == 0
@@ -158,24 +188,6 @@ local function choose(self: any, view: View)
 		lit[1] = nil
 	end
 	seat(self.lamps, lit, function() end)
-end
-
--- Where the flame of one seat stands and how big it is. Seat 0 is the pillar over the whole patch, 1 to 6 stand on the pools round it, the rest are low ones between them.
-local function place(row: any, s: number): (number, number, number, number)
-	local pools, n = row.pools, row.n
-	if s == 0 then
-		return pools[1], pools[2], PATCH.Radius * row.size * LOOK.Pillar * pools[4], 1
-	end
-	local i = if s <= 6 then s else (s - 6) % 7
-	if i >= n then
-		return 0, 0, 0, 0
-	end
-	local x, z, r, k = pools[i * 4 + 1], pools[i * 4 + 2], pools[i * 4 + 3], pools[i * 4 + 4]
-	if s <= 6 then
-		return x, z, r * LOOK.Wall * (0.8 + 0.4 * rnd(row.id, s + 20)), k
-	end
-	local a = rnd(row.id, s + 40) * TAU
-	return x + cos(a) * r * 0.7, z + sin(a) * r * 0.7, r * LOOK.Small * (0.7 + 0.6 * rnd(row.id, s + 60)), k
 end
 
 -- How much of an upright picture is there, from how deep in the view it is drawn (it is moved to the eye by the second number, see Toward):
