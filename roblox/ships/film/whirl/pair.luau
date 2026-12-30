@@ -23,7 +23,7 @@ for i = 0, secs * 30 do
 	local s = which == 1 and caught or friend
 	if not w.ships[s.id] then break end
 	if not friend.line and i > 30 and w.ships[caught.id] and not caught.gone then
-		w:tether(friend.id, caught.id, function() return 1 end, function() return caught.state.x, caught.state.z end)
+		w:tether(friend.id, caught.id, function() return 1 end, function() return caught.state.x, caught.state.z end, true)
 	end
 	local st = s.state
 	if i * 24 >= n * 30 then

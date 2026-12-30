@@ -111,7 +111,7 @@ do -- a line from a friend who lies outside the race
 			for i = 1, 150 / DT do
 				if line and not friend.line and not friend.gone and not caught.gone and w.ships[friend.id] and w.ships[caught.id] then
 					local id = caught.id
-					w:tether(friend.id, id, function() return 1 end, function() local p = w.ships[id] if not p then return nil, nil end return p.state.x, p.state.z end)
+					w:tether(friend.id, id, function() return 1 end, function() local p = w.ships[id] if not p then return nil, nil end return p.state.x, p.state.z end, true)
 				end
 				for _, s in { caught, friend } do if w.ships[s.id] and not s.gone then good(3)(s) end end
 				w:step(w.t + DT * 1.0001)
@@ -124,6 +124,37 @@ do -- a line from a friend who lies outside the race
 	end
 	print("      a coaster at 620, alone or on a Jaeger's line, wins clear " .. won[1] .. " / " .. won[2] .. " of 6")
 	check("a friend's line helps", won[2] > won[1])
+end
+do -- the hull works in the race instead of gliding, and the fall has weight
+	local function work(id, r0)
+		local sea = Water.over(Sea.make("rough"), 0, 0) sea = Whirl.over(sea, sea.whirl)
+		local s = Sim.new(id, r0, 0, math.pi, 0) s.y, s.sail, s.u = sea.height(r0, 0, 0), 3, 20
+		local sum, n, most = 0, 0, 0
+		for i = 1, 27 / DT do
+			local r, f, sx, sz = sea.whirl(s.x, s.z, s.t)
+			if r < C.Whirl.Throat then break end
+			Sim.step(s, { sail = 3, rudder = math.clamp(-Whirl.near(Whirl.course(sx, sz, f), s.yaw) * 3, -1, 1), brace = false }, sea, { x = 0, z = 1, strength = 1 }, DT)
+			if i > 60 then sum += s.vr ^ 2 + s.vp ^ 2 n += 1 most = math.max(most, math.abs(s.roll)) end
+		end
+		return math.deg(math.sqrt(sum / n)), math.deg(most)
+	end
+	local keep = table.clone(C.Whirl.Toss)
+	for _, id in C.HullOrder do
+		local on, most = work(id, 480)
+		for k in keep do if k ~= "From" and k ~= "Beat" then C.Whirl.Toss[k] = 0 end end
+		local still = work(id, 480)
+		for k, v in keep do C.Whirl.Toss[k] = v end
+		check(id .. " works in the black water and does not capsize", on > still * 1.05 and most < 50, string.format("%.1f against %.1f degrees a second, heels %.0f at most", on, still, most))
+	end
+	local p = { x = 0, y = 0, z = 0, yaw = 0, pitch = 0, roll = 0, over = 1, vx = 0, vz = -30, turn = 0 }
+	local _, y1 = Whirl.falling(p, 1) local _, y2, _, _, p2 = Whirl.falling(p, 2) local _, y4 = Whirl.falling(p, 4)
+	check("she hangs on the brim, then falls", y1 > -6 and y2 < y1 - 8 and y4 < y2 - 100 and p2 < -0.5, string.format("%.0f, %.0f, %.0f studs after 1, 2 and 4 seconds", y1, y2, y4))
+	local worst = 0
+	for i = 0, 700 do
+		local a, b = { Whirl.falling(p, i / 100) }, { Whirl.falling(p, i / 100 + 0.01) }
+		worst = math.max(worst, math.abs(a[2] - b[2]))
+	end
+	check("and never jumps", worst < 1.5, string.format("%.2f studs in a hundredth of a second", worst))
 end
 do
 	local a, k = Whirl.fate(0.5) local b = Whirl.fate(0.3)

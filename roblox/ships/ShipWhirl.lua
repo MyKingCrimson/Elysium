@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: what a great whirlpool does to a ship: it drags a broad side harder, turns her head, strains the hull, floats wrecks at her and swallows her. Pure rules, no instances.
 -- Dependencies: ShipConfig; the water itself (shape, stream, foam) belongs to the sea and comes in as `whirl`.
--- Public: ShipWhirl.over(sea, whirl) -> sea for ShipSim, .drag, .at(seaConfig, x, z), .ring(r), .strain(ship state, r, f, ...), .course(sx, sz, yaw, foam), .wreck(w, i, t), .fate(share, mast).
+-- Public: ShipWhirl.over(sea, whirl) -> sea for ShipSim, .drag, .toss, .shudder, .peril, .plunge, .falling, .at(seaConfig, x, z), .ring(r), .strain(ship state, r, f, ...), .course(sx, sz, yaw, foam), .wreck(w, i, t), .fate(share, mast).
 --
 -- whirl(x, z, t) -> r, foam, sx, sz, ease? (Sea.whirl); r nil outside every whirlpool. r: studs from the
 -- middle. foam: 0 on smooth dark water (weak pull) to 1 on white. sx, sz: the way the stream
@@ -26,6 +26,34 @@ function ShipWhirl.drag(r: number, foam: number, sx: number, sz: number, ease: n
 	return -ox * pull, -oz * pull, 0
 end
 
+-- What the race does to the hull itself: pushes on heave (studs/s2), pitch and roll (radians/s2), for ShipSim to work into her weight.
+-- The stream leans her over when it takes her from the side, a white arm lifts her bow as it comes, and the water in there boils without a beat.
+local function beat(a: number): number
+	return 0.5 * sin(a) + 0.35 * sin(a * 1.63 + 1.1) + 0.4 * sin(a * 0.43 + 2.7)
+end
+function ShipWhirl.toss(r: number, foam: number, atBow: number, sx: number, sz: number, ease: number, fx: number, fz: number, t: number, half: number): (number, number, number)
+	local d = W.Toss
+	local deep = clamp((d.From - r) / (d.From - W.Throat), 0, 1) * ease
+	if deep <= 0 then
+		return 0, 0, 0
+	end
+	local k = deep * (d.Calm + (1 - d.Calm) * foam)
+	local quick = d.Beat * sqrt(45 / half) -- a long hull answers slowly
+	local across = sx * -fz + sz * fx -- the stream against her side, from port when positive
+	return d.Heave * k * beat(t * quick), d.Pitch * k * beat(t * quick * 0.8 + 5) + d.Arm * deep * (atBow - foam), d.Roll * k * beat(t * quick * 0.7 + 9) + d.Heel * k * across
+end
+
+-- How hard her timbers shake, 0 to 1: a broad side, white water and the deep each add to it.
+function ShipWhirl.shudder(r: number, foam: number, sx: number, sz: number, fx: number, fz: number): number
+	local deep = clamp((W.Toss.From - r) / (W.Toss.From - W.Throat), 0, 1)
+	return deep * deep * (0.35 + 0.65 * foam) * (0.45 + 0.55 * abs(sz * fx - sx * fz))
+end
+
+-- How frightened a crew has reason to be, 0 to 1.
+function ShipWhirl.peril(r: number?): number
+	return r and clamp((W.PerilFrom - r) / (W.PerilFrom - W.PerilFull), 0, 1) or 0
+end
+
 -- The sea as a hull feels it. Without a whirlpool in it the sea is handed back as it is.
 function ShipWhirl.over(sea: any, whirl: Whirl?): any
 	if not whirl then
@@ -38,16 +66,19 @@ function ShipWhirl.over(sea: any, whirl: Whirl?): any
 		ground = function(x: number, z: number): number
 			return whirl(x, z, 0) and -1e5 or sea.ground(x, z)
 		end,
-		drag = function(x: number, z: number, t: number, fx: number, fz: number, load: number, half: number): (number, number, number)
+		drag = function(x: number, z: number, t: number, fx: number, fz: number, load: number, half: number): (number, number, number, number, number, number)
 			local r, foam, sx, sz, ease = whirl(x, z, t)
 			if not r then
-				return 0, 0, 0
+				return 0, 0, 0, 0, 0, 0
 			end
-			local dx, dz = ShipWhirl.drag(r, foam, sx, sz, ease or clamp((W.Edge - r) / W.Fade, 0, 1), fx, fz, load)
+			ease = ease or clamp((W.Edge - r) / W.Fade, 0, 1)
+			local dx, dz = ShipWhirl.drag(r, foam, sx, sz, ease, fx, fz, load)
+			local _, atBow = whirl(x + fx * half, z + fz * half, t)
+			local lift, pitch, roll = ShipWhirl.toss(r, foam, atBow, sx, sz, ease, fx, fz, t, half)
 			-- the stream runs faster at the end nearer the middle, and that turns her
 			local ax, az = current(x + fx * half, z + fz * half, t)
 			local bx, bz = current(x - fx * half, z - fz * half, t)
-			return dx, dz, -((ax - bx) * -fz + (az - bz) * fx) / (2 * half) * W.Shear
+			return dx, dz, -((ax - bx) * -fz + (az - bz) * fx) / (2 * half) * W.Shear, lift, pitch, roll
 		end,
 	}
 end
@@ -116,17 +147,22 @@ function ShipWhirl.plunge(sea: any, s: any): any
 	local d = W.Fall
 	local ix, iz = r and -sz or 0, r and sx or 0 -- towards the middle
 	return {
-		x = s.x, y = s.y, z = s.z, yaw = s.yaw, pitch = s.pitch, vx = fx * s.u + cx + ix * d.In, vz = fz * s.u + cz + iz * d.In,
+		x = s.x, y = s.y, z = s.z, yaw = s.yaw, pitch = s.pitch, roll = s.roll or 0, over = r and clamp((sx * -fz + sz * fx) * 1.4, -1, 1) or 0, vx = fx * s.u + cx + ix * d.In, vz = fz * s.u + cz + iz * d.In,
 		turn = r and clamp(ShipWhirl.near(math.atan2(-ix, -iz), s.yaw), -d.Turn, d.Turn) or 0,
 	}
 end
-function ShipWhirl.falling(p: any, k: number): (number, number, number, number, number)
+-- She hangs on the edge first, her stern coming up and all her weight on the brim, and only then goes, faster than she tipped.
+function ShipWhirl.falling(p: any, k: number): (number, number, number, number, number, number)
 	local d = W.Fall
 	local way = (1 - exp(-k * d.Slows)) / d.Slows
 	local tip = clamp(k / d.Tips, 0, 1)
-	tip = tip * tip * (3 - 2 * tip)
-	local drop = k < d.Rush and d.Drop * k * k or d.Drop * d.Rush * (2 * k - d.Rush)
-	return p.x + p.vx * way, p.y - drop, p.z + p.vz * way, p.yaw + p.turn * tip, p.pitch + (-d.Steep - p.pitch) * tip
+	tip = tip * tip * tip * (4 - 3 * tip) -- slow to start, then it runs away with her
+	local hang = min(k, d.Hangs)
+	local free = max(k - d.Hangs, 0)
+	local drop = d.Sag * (1 - cos(pi * hang / d.Hangs)) / 2 + (free < d.Rush and d.Drop * free * free or d.Drop * d.Rush * (2 * free - d.Rush))
+	local shake = exp(-((k - d.Hangs) / 0.5) ^ 2) -- the keel grinds over
+	local heel = p.over * d.Heel * tip
+	return p.x + p.vx * way, p.y - drop + 0.35 * shake * sin(k * 47), p.z + p.vz * way, p.yaw + p.turn * tip, p.pitch + (-d.Steep - p.pitch) * tip + 0.012 * shake * sin(k * 39), p.roll + (heel - p.roll) * tip + 0.015 * shake * sin(k * 53)
 end
 
 function ShipWhirl.near(a: number, b: number): number

@@ -197,7 +197,7 @@ function on.sinking(ship, by)
 	sunk:Fire(ship.id, ship.hull, ship.state.x, ship.state.z, by or lastHitBy[ship.id])
 end
 function on.tethered(ship, target)
-	tell(ship, "tethered", ship.id, target)
+	tell(ship, "tethered", ship.id, target, ship.line ~= nil and ship.line.ship == true)
 end
 function on.untethered(ship, target, cut)
 	tell(ship, "untethered", ship.id, target, cut)

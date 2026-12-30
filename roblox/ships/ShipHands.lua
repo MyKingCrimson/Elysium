@@ -119,6 +119,10 @@ local function one(ship: any, id: number, post: string, userId: number, now: num
 			what = SailorPose.mix(what, SailorPose.at("kick", now, phase), k)
 		end
 	end
+	local afraid = ShipCrew.fear(ship.crew.peril, phase, job)
+	if afraid > 0 then
+		what = SailorPose.mix(what, SailorPose.at("cling", now, phase, { { ship.crew.hole - p.yaw } }), afraid)
+	end
 	if ship.predict.input.brace and post ~= "helm" and not stage then
 		hand.down = math.min(hand.down + dt / 0.16, 1)
 	else

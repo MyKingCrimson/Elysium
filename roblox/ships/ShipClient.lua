@@ -4,6 +4,7 @@
 -- Public: ShipClient.start(), .stop(), .Wakes (array of { x, z, yaw, speed, length, beam, slam, dig, leanX, leanZ } for the sea), .aboard() -> ship id?, .atHelm() -> boolean; for ShipStation: .ship(), .byId(id), .send(what, ...), .readyAt(battery), .takeHelm(), .lookDelta(), .reading(), .book(), .stage(ship), .hold(x?, y, z, yaw).
 
 local Players = game:GetService("Players")
+local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -19,6 +20,7 @@ local ShipDeck = require(Ships:WaitForChild("ShipDeck")) :: any
 local ShipView = require(Ships:WaitForChild("ShipView")) :: any
 local ShipCamera = require(Ships:WaitForChild("ShipCamera")) :: any
 local ShipFire = require(Ships:WaitForChild("ShipFire")) :: any
+local ShipLine = require(Ships:WaitForChild("ShipLine")) :: any
 local ShipCrew = require(Ships:WaitForChild("ShipCrew")) :: any
 local ShipHands = require(Ships:WaitForChild("ShipHands")) :: any
 local ShipStation = require(Ships:WaitForChild("ShipStation")) :: any
@@ -145,6 +147,7 @@ local function drop(id: number)
 	end
 	ship.crew:destroy()
 	ShipFire.drop(id)
+	ShipLine.drop(id)
 	ship.view:destroy()
 	ships[id] = nil
 	if mine == id then
@@ -730,6 +733,46 @@ function on.mended(id: number, flags: number, at: number)
 		setFlags(ship, flags, at)
 	end
 end
+-- The harpoon holds: from the bow to the nearest rail of the other ship, or to the part of the beast it struck.
+function on.tethered(id: number, target: any, isShip: boolean?)
+	local ship = ships[id]
+	local fore = ship and ShipConfig.hull(ship.hull).batteries.fore
+	if not fore then
+		return
+	end
+	local function world(s: any, x: number, y: number, z: number): Vector3
+		return Vector3.new(ShipSim.toWorld(s.predict.pose, x, y, z))
+	end
+	local function own(): Vector3
+		return world(ship, 0, fore.y, fore.from)
+	end
+	local prey = isShip and ships[target]
+	if prey then
+		local h = ShipConfig.hull(prey.hull)
+		local at = own()
+		local x, _, z = ShipSim.toShip(prey.predict.pose, at.X, at.Y, at.Z)
+		x, z = math.clamp(x, -h.beam * 0.4, h.beam * 0.4), math.clamp(z, -h.length * 0.42, h.length * 0.42)
+		ShipLine.tie(id, own, function(): Vector3?
+			return ships[target] and world(prey, x, h.deck + 0.6, z) or nil
+		end)
+		return
+	end
+	local best, far = nil :: BasePart?, math.huge
+	for _, p in CollectionService:GetTagged("LeviathanZone") do
+		local d = p:GetAttribute("LeviathanId") == target and (p.Position - own()).Magnitude or math.huge
+		if d < far then
+			best, far = p, d
+		end
+	end
+	if best then
+		ShipLine.tie(id, own, function(): Vector3?
+			return best.Parent and best.Position or nil
+		end)
+	end
+end
+function on.untethered(id: number)
+	ShipLine.drop(id)
+end
 -- over the brim of the great whirlpool
 function on.taken(id: number, at: number)
 	local ship = ships[id]
@@ -811,6 +854,12 @@ local function frame(dt: number)
 			ship.view:clear(id == mine and sightFrom or nil, dt)
 			ShipFire.show(id, ship.hull, cf, ship.burning, ship.crippled, wind(), far)
 			local brace = ship.predict.input.brace
+			local r, _, sx, sz = nil, 0, 0, 0
+			if sea.whirl then
+				r, _, sx, sz = sea.whirl(pose.x, pose.z, now)
+			end
+			ship.crew.peril = ship.predict.gone and 1 or ShipWhirl.peril(r)
+			ship.crew.hole = r and math.atan2(sz, -sx) - pose.yaw or 0 -- the way to the middle, as somebody aboard turns to it
 			ship.crew.sail, ship.crew.rudder = s.sail, s.rudder -- a rower pulls as hard as she is told to go
 			ship.crew:pose(cf, brace and not ship.sinkingAt, now, ship.sinkingAt and math.huge or far, ship.mending, ShipClient.stage(ship))
 			if brace and not ship.called and id == mine then
@@ -834,6 +883,9 @@ local function frame(dt: number)
 	ShipView.frame(now)
 	ShipView.wrecks(ShipWhirl.at(SeaConfig, eye.X, eye.Z), now)
 	ShipFire.frame(now)
+	ShipLine.frame(now, function(x: number, z: number): number
+		return Sea.height(x, z, now)
+	end)
 	drawHud(now, dt)
 end
 
@@ -890,6 +942,7 @@ function ShipClient.start()
 		local level = player:GetAttribute("Quality") or 2
 		ShipView.setQuality(level)
 		ShipFire.setQuality(level)
+		ShipLine.setQuality(level)
 		ShipCrew.setQuality(level)
 	end
 	quality()

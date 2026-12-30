@@ -280,7 +280,7 @@ local function flyShots(self: World, t0: number, t1: number)
 									return nil, nil
 								end
 								return prey.state.x, prey.state.z
-							end)
+							end, true)
 						end
 						over = true
 						break
@@ -381,7 +381,10 @@ local function tow(self: World, ship: Ship, dt: number)
 	local dx, dz = x - s.x, z - s.z
 	local gap = sqrt(dx * dx + dz * dz)
 	local over = gap - Combat.LineLength
+	local apart = line.was and (gap - line.was) / dt or 0 -- studs/s they part with
+	line.was = gap
 	if over <= 0 then
+		line.taut = false
 		return
 	end
 	if over > Combat.LineBreak then
@@ -389,7 +392,11 @@ local function tow(self: World, ship: Ship, dt: number)
 		return
 	end
 	local force = clamp(over / Combat.LineBreak, 0, 1) * line.pull() * Combat.LinePull * dt
-	local prey = type(line.to) == "number" and self.ships[line.to] or nil
+	if not line.taut then -- the slack is out: it fetches up with a jerk that both of them feel
+		line.taut = true
+		force += clamp(apart, 0, Combat.JerkMost) * Combat.LineJerk
+	end
+	local prey = line.ship and self.ships[line.to] or nil
 	local own = ShipConfig.hull(ship.hull).mass
 	local share = prey and ShipConfig.hull(prey.hull).mass / (own + ShipConfig.hull(prey.hull).mass) or 1
 	local nx, nz = dx / gap, dz / gap
@@ -397,11 +404,13 @@ local function tow(self: World, ship: Ship, dt: number)
 	s.u += (nx * fx + nz * fz) * force * share
 	s.w += (nx * -fz + nz * fx) * force * share
 	s.r += (nx * -fz + nz * fx) * -0.012 * force * share
+	s.vp -= force * share * Combat.LineDip -- the line runs over her bow and pulls it down
 	if prey then
 		local p = prey.state
 		local gx, gz = ShipSim.forward(p.yaw)
 		p.u -= (nx * gx + nz * gz) * force * (1 - share)
 		p.w -= (nx * -gz + nz * gx) * force * (1 - share)
+		p.vr += (nx * -gz + nz * gx) * force * (1 - share) * Combat.LineDip -- and heels the other towards it
 	end
 end
 
@@ -464,7 +473,7 @@ local function stepShip(self: World, ship: Ship, wind: ShipSim.Wind, dt: number)
 	if ship.gone then
 		s.t += dt -- down the wall of water: nobody steers and nothing floats
 		s.u *= 1 - dt
-		s.x, s.y, s.z, s.yaw, s.pitch = ShipWhirl.falling(ship.plunge, s.t - ship.gone)
+		s.x, s.y, s.z, s.yaw, s.pitch, s.roll = ShipWhirl.falling(ship.plunge, s.t - ship.gone)
 		return
 	end
 	if ship.captain and not d.sinkingAt and not d.crippled then
@@ -661,10 +670,10 @@ function ShipWorld.release(self: World, id: number, holder: any)
 end
 
 -- A line from the keel harpoon. pull() says how hard the other end fights, 0..1; where() gives its place, or nil when it is gone.
-function ShipWorld.tether(self: World, id: number, target: any, pull: () -> number, where: () -> (number?, number?))
+function ShipWorld.tether(self: World, id: number, target: any, pull: () -> number, where: () -> (number?, number?), isShip: boolean?)
 	local ship = self.ships[id]
 	if ship then
-		ship.line = { to = target, pull = pull, where = where, till = ship.state.t + (ShipConfig.weapon("KeelHarpoon").hold or 0) }
+		ship.line = { to = target, pull = pull, where = where, ship = isShip == true, taut = false, was = nil, till = ship.state.t + (ShipConfig.weapon("KeelHarpoon").hold or 0) }
 		self.emit("tethered", ship, target)
 	end
 end

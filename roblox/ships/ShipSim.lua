@@ -17,8 +17,8 @@ export type Sea = {
 	height: (x: number, z: number, t: number) -> number,
 	ground: (x: number, z: number) -> number,
 	current: ((x: number, z: number, t: number) -> (number, number))?,
-	-- a whirlpool's grip on this hull (ShipWhirl.over): studs/s, and radians/s her head is turned
-	drag: ((x: number, z: number, t: number, fx: number, fz: number, load: number, half: number) -> (number, number, number))?,
+	-- a whirlpool's grip on this hull (ShipWhirl.over): studs/s, radians/s her head is turned, and pushes on heave, pitch and roll
+	drag: ((x: number, z: number, t: number, fx: number, fz: number, load: number, half: number) -> (number, number, number, number?, number?, number?))?,
 }
 export type Wind = { x: number, z: number, strength: number } -- direction it blows TO, strength 0..1.5
 export type Input = { sail: number, rudder: number, brace: boolean }
@@ -229,9 +229,12 @@ function ShipSim.step(s: State, input: Input, sea: Sea, wind: Wind, dt: number)
 		cz *= s.aground and 0 or 1
 	end
 	if sea.drag and not s.aground then
-		local gx, gz, twist = (sea.drag :: any)(s.x, s.z, t, fx, fz, mods.load or 0, halfL)
+		local gx, gz, twist, heave, tip, heel = (sea.drag :: any)(s.x, s.z, t, fx, fz, mods.load or 0, halfL)
 		cx, cz = cx + gx, cz + gz
 		s.yaw += twist * dt
+		s.vy += (heave or 0) * dt
+		s.vp += (tip or 0) * dt
+		s.vr += (heel or 0) * max(0, 1 - abs(s.roll) / C.HeelRoom) * dt -- the further over she lies, the less the race can add
 	end
 	s.x += (fx * s.u + rx * s.w + cx) * dt
 	s.z += (fz * s.u + rz * s.w + cz) * dt

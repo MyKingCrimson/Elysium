@@ -280,6 +280,29 @@ function JOBS.brace(t, ph)
 	}
 end
 
+-- In the race of a great whirlpool: low, legs wide, one fist closed on shroud or rail, the other arm out for balance; the eyes go back and back to the hole.
+-- grip = { { where the hole lies, radians to the left of the way they face } }
+function JOBS.cling(t, ph, grip)
+	local hole = grip and grip[1][1] or 0
+	hole = math.deg((hole + math.pi) % (2 * math.pi) - math.pi)
+	local s = hole < 0 and 1 or -1 -- the free arm is on the side of the hole
+	local round = 4.6
+	local c = t / round + ph
+	local u = (c - floor(c)) * round
+	local seek = ease(u / 0.35) * (1 - ease((u - 2.9) / 0.5)) -- they stare, then look to the hand that holds them
+	local slip = sin(math.pi * clamp((u - 3.3) / 0.7, 0, 1)) -- a foot goes from under them, and they haul themselves up again
+	local sway, shake = drift(t * 0.9, ph + 1), 0.03 * sin(t * 17 + ph * 9)
+	local low = 0.42 + 0.1 * sway + 0.5 * slip
+	local free = { s * (1.9 + 0.3 * slip), 3.3 + 0.5 * sway + 0.7 * slip, -0.7 + 0.35 * sway, 0 }
+	local hold = { -s * 1.25, 3.75 + shake, -1.25, 0 }
+	return {
+		R = s > 0 and free or hold, L = s > 0 and hold or free, ER = 0.6, EL = 0.6,
+		hip = { -s * (0.28 + 0.12 * sway), low, 0.1, clamp(hole, -60, 60) * 0.3 * seek }, UT = { 17 + 6 * sway + 10 * slip, -s * (6 + 5 * sway), clamp(hole, -90, 90) * 0.22 * seek },
+		HD = { -10 * seek + 8 * (1 - seek), 0, clamp(hole, -115, 115) * 0.5 * seek - (1 - seek) * s * -25 },
+		FL = { -0.95 - (s < 0 and 0.25 * slip or 0), 0, -0.35 }, FR = { 0.95 + (s > 0 and 0.25 * slip or 0), 0, 0.4 },
+	}
+end
+
 function SailorPose.at(job: string, t: number, phase: number, grip: Grip?): Pose
 	return (JOBS[job] or JOBS.stand)(t, phase, grip)
 end

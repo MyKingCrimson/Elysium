@@ -57,7 +57,7 @@ ShipConfig.Sim = {
 	LoadDeep = 0.12, -- a full hold sits her deeper by this share of her draft
 	HeelTurn = 0.062, HeelMost = 0.26, -- lean out of a turn, per stud/s of speed times rad/s of turn
 	HeelWind = 0.075, -- lean away from the wind under full sail
-	Capsize = 1.15, -- roll in radians the hull never passes
+	Capsize = 1.15, HeelRoom = 0.6, -- roll in radians the hull never passes
 	GroundGrip = 3.2, -- 1/s of speed lost per stud of keel in the sand
 }
 
@@ -286,6 +286,7 @@ ShipConfig.Combat = {
 	LineLength = 90, -- studs of harpoon line before it draws taut
 	LineBreak = 110, -- and how far past that it parts
 	LinePull = 26, -- studs/s2 on a ship at the end of a fully taut line
+	JerkMost = 24, LineJerk = 0.5, LineDip = 0.03, -- studs/s of parting that count when the slack runs out, the share of them the line takes away, radians/s of dip for each stud/s
 	SideHide = 150, -- widest distance at which a volley line is still drawn, in studs of travel (see ShipGunnery.preview)
 }
 
@@ -304,7 +305,9 @@ ShipConfig.Whirl = {
 	Holds = 0.35, FallKeeps = 0.6, -- share of the hull with which she survives the Falls, and what she keeps of it
 	Shun = 1500, -- studs from the middle at which a captain who is no player turns back
 	CallEvery = 14, -- seconds between two calls of dark water
-	Fall = { In = 30, Turn = 1, Slows = 0.9, Tips = 1.8, Steep = 1.15, Drop = 15, Rush = 3 }, -- studs/s inward, radians her bow is drawn round, 1/s, seconds until she stands on her head, radians, studs/s2 / 2, seconds until she falls no faster
+	Fall = { In = 30, Turn = 1, Slows = 0.9, Tips = 2.4, Steep = 1.15, Hangs = 1.3, Sag = 5, Heel = 0.35, Drop = 24, Rush = 2.4 }, -- studs/s inward, radians her bow is drawn round, 1/s, seconds until she stands on her head, radians, seconds she hangs on the edge, studs she sinks meanwhile, radians she rolls over, studs/s2 / 2, seconds until she falls no faster
+	Toss = { From = 1500, Calm = 0.3, Beat = 1.5, Heave = 24, Pitch = 2.2, Arm = 3, Roll = 2.2, Heel = 0.55 }, -- studs from the middle where the race takes hold of the hull; its share on dark water; radians/s of its beat for a hull of 100 studs; studs/s2, then radians/s2
+	PerilFrom = 900, PerilFull = 450, -- studs from the middle at which the first of the crew takes hold of something, and the last
 	Swallow = 7, -- seconds from the brim until she is out of sight
 }
 

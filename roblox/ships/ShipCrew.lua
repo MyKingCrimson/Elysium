@@ -112,6 +112,15 @@ function ShipCrew.phase(hullId: string, post: string): number
 	return 0
 end
 
+-- How far somebody has let the work go and holds on instead, 0 to 1. Not all at once: the steady ones stay longest, and whoever steers never does.
+function ShipCrew.fear(peril: number, phase: number, job: string): number
+	if peril <= 0 or job == "helm" or job == "tiller" or job == "row" then
+		return 0
+	end
+	local k = math.clamp((peril * 1.3 - phase * 0.618 % 1) / 0.3, 0, 1)
+	return k * k * (3 - 2 * k)
+end
+
 -- How somebody stands at what she is steered with: SailorPose's job.
 function ShipCrew.steering(hullId: string): string
 	local h = ShipConfig.hull(hullId)
@@ -126,7 +135,7 @@ function ShipCrew.new(hullId: string, parent: Instance): any
 	local places = ShipCrew.places(hullId)
 	local self = setmetatable({
 		hull = hullId, places = places, parent = parent, parts = {}, frames = {}, hands = 0, brace = false, called = -10, folder = Instance.new("Folder"), away = {}, holds = {},
-		rig = {}, rigged = false, lines = {} :: { any }, ropes = {}, ropeFrames = {}, frame = 0, was = nil :: CFrame?, sail = 0, rudder = 0,
+		rig = {}, rigged = false, lines = {} :: { any }, ropes = {}, ropeFrames = {}, frame = 0, was = nil :: CFrame?, sail = 0, rudder = 0, peril = 0, hole = 0,
 	}, ShipCrew)
 	self.folder.Name = "Crew"
 	return self
@@ -353,6 +362,10 @@ function ShipCrew.pose(self: any, cf: CFrame, brace: boolean, now: number, dista
 		end
 		local d = SailorData[at.who]
 		local pose = SailorPose.at(job, now, phase, job == "row" and ShipDeck.grip(self.hull, at, d.h, d.w, now, self.sail, self.rudder) or nil)
+		local afraid = ShipCrew.fear(self.peril, phase, job)
+		if afraid > 0 then
+			pose = SailorPose.mix(pose, SailorPose.at("cling", now, phase, { { self.hole - yaw } }), afraid)
+		end
 		if k > 0 then
 			pose = SailorPose.mix(pose, SailorPose.at("brace", now, phase), k)
 		end

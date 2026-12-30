@@ -11,7 +11,7 @@ local ShipConfig = require("./ShipConfig")
 local ShipSim = require("./ShipSim")
 local ShipWhirl = require("./ShipWhirl")
 
-local exp, abs, min, sqrt = math.exp, math.abs, math.min, math.sqrt
+local exp, abs, min, sqrt, sin = math.exp, math.abs, math.min, math.sqrt, math.sin
 local DT = ShipConfig.Sim.Step
 local Net = ShipConfig.Net
 local KEEP = 60 -- inputs remembered: two seconds
@@ -57,7 +57,7 @@ function ShipPredict.frame(self: Predict, now: number, dt: number): Pose
 	if self.gone then -- over the brim of a whirlpool: she falls, nothing carries her
 		local k = math.max(now - self.gone, 0)
 		local p = self.pose
-		p.x, p.y, p.z, p.yaw, p.pitch = ShipWhirl.falling(self.plunge, k)
+		p.x, p.y, p.z, p.yaw, p.pitch, p.roll = ShipWhirl.falling(self.plunge, k)
 		return p
 	end
 	local n = 0
@@ -74,13 +74,22 @@ function ShipPredict.frame(self: Predict, now: number, dt: number): Pose
 		off[f] *= fade
 		pose[f] = before[f] + (s[f] - before[f]) * a + off[f]
 	end
+	if self.sea.whirl then
+		local r, foam, sx, sz = self.sea.whirl(pose.x, pose.z, now)
+		if r then -- her timbers shake; for the eye alone
+			local k = ShipWhirl.shudder(r, foam, sx, sz, ShipSim.forward(pose.yaw))
+			pose.y += 0.16 * k * sin(now * 41) * (0.6 + 0.4 * sin(now * 5.3))
+			pose.pitch += 0.0035 * k * sin(now * 37 + 1)
+			pose.roll += 0.007 * k * sin(now * 46 + 2)
+		end
+	end
 	return pose
 end
 
 function ShipPredict.fall(self: Predict, at: number)
 	local p, s = self.pose, self.sim
 	-- as she is seen now, so that nothing jumps
-	self.gone, self.plunge = at, ShipWhirl.plunge(self.sea, { x = p.x, y = p.y, z = p.z, yaw = p.yaw, pitch = p.pitch, u = s.u, t = s.t })
+	self.gone, self.plunge = at, ShipWhirl.plunge(self.sea, { x = p.x, y = p.y, z = p.z, yaw = p.yaw, pitch = p.pitch, roll = p.roll, u = s.u, t = s.t })
 end
 
 -- The server's word. `lag`: seconds its input was behind ours when it wrote this state.

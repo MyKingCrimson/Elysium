@@ -3,6 +3,7 @@ GAIN, FOAM, FROM = 0, 1, 1000
 do local was = MODS.Sea MODS.Sea = function() local sea = type(was) == "function" and was() or was sea.whirl = function(_, _, t) return 700 + GAIN * (t - FROM), FOAM, -0.867, -0.497 end return sea end end
 local L = LAB
 local storage, uis = game:GetService("ReplicatedStorage"), game:GetService("UserInputService")
+require(storage.ShipView).burst = function() end -- the stub has no particles
 local ShipSim, Client = require(storage.ShipSim), require(storage.ShipClient)
 local folder = Instance.new("Folder", storage) folder.Name = "ShipRemotes"
 local sent = {}
