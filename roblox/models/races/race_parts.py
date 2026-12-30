@@ -149,6 +149,50 @@ def cuff_fur():
     return p
 
 
+def muzzle():
+    """A wolf's snout over the drawn one: bridge from between the eyes, whisker pads, lower jaw, wet black nose, two fangs."""
+    p = S.Part()
+    def skin(rows, dark):
+        # rows: (y, half width, bridge half width, z of the mouth line, z of the top); a closed loft from inside the head forward
+        R, C = [], []
+        for y, w, b, zm, zt in rows:
+            h = zt - zm
+            half = [(.45 * w, 0), (.86 * w, .02 * h), (w, .20 * h), (.95 * w, .42 * h), (max(b * 1.25, .62 * w), .56 * h), (b, .90 * h)]
+            tone = [dark, .50, 1.0, 1.0, .92, .50]
+            ring = [(0, zm, dark)] + [(x, zm + z, c) for (x, z), c in zip(half, tone)] + [(0, zt, .44)] + [(-x, zm + z, c) for (x, z), c in reversed(list(zip(half, tone)))]
+            R.append([(x, y, z) for x, z, _ in ring])
+            C.append([c for *_, c in ring])
+        p.loops("hair", R, C, base_cap=False)
+    # upper jaw, back to front
+    skin([(-.40, .300, .100, -.30, .15), (-.53, .280, .085, -.315, .10), (-.61, .240, .074, -.325, .015), (-.71, .196, .066, -.325, -.060),
+          (-.82, .166, .060, -.318, -.098), (-.91, .142, .054, -.305, -.118), (-.965, .100, .042, -.285, -.140)], .14)
+    # lower jaw: the same loft upside down, set back under the upper one
+    R, C = [], []
+    for y, w, zt, zb in ((-.38, .275, -.30, -.545), (-.52, .250, -.315, -.535), (-.63, .205, -.325, -.505), (-.74, .160, -.325, -.465), (-.82, .115, -.320, -.425), (-.85, .070, -.325, -.395)):
+        h = zb - zt
+        half = [(.8 * w, 0), (w, .28 * h), (.86 * w, .66 * h), (.45 * w, .94 * h)]
+        tone = [.14, .82, .92, .74]
+        ring = [(0, zt, .14)] + [(x, zt + z, c) for (x, z), c in zip(half, tone)] + [(0, zb, .66)] + [(-x, zt + z, c) for (x, z), c in reversed(list(zip(half, tone)))]
+        R.append([(x, y, z) for x, z, _ in ring])
+        C.append([c for *_, c in ring])
+    p.loops("hair", R, C, base_cap=False)
+    # nose: broad on top, narrow towards the lip
+    out = [(0, -.085), (.055, -.055), (.098, .015), (.082, .062), (.035, .078), (-.035, .078), (-.082, .062), (-.098, .015), (-.055, -.055)]
+    lit = [.05, .05, .07, .15, .22, .22, .15, .07, .05]
+    p.loops("hair", [[(x * k, y + z * .25, -.165 + z * k) for x, z in out] for y, k in ((-.92, .92), (-.975, 1.0), (-1.008, .82), (-1.018, .45))],
+            [[c * m for c in lit] for m in (.6, 1, 1.15, 1.25)], base_cap=False)
+    # fur that breaks the line of the cheeks, and a tuft under the chin
+    for side in (-1, 1):
+        for a, b, c, w in (((.18, -.58, -.25), (.30, -.53, -.33), (.42, -.38, -.47), .10),):
+            S.tuft(p, [np.array(q) * [side, 1, 1] for q in (a, b, c)], w, .035, (side * .4, -1, .1), rings=5, taper=.12, root=.9, shade=(1.0, .95, .85), point=1.05)
+    S.tuft(p, [(0, -.66, -.47), (0, -.67, -.56), (0, -.60, -.68)], .075, .05, (0, -1, 0), rings=4, shade=(.62, .85, 1.0))
+    for side in (-1, 1):
+        x = side * .108
+        ring = [(math.cos(t) * .023, math.sin(t) * .019) for t in np.linspace(0, 2 * math.pi, 6, endpoint=False)]
+        p.loops("fang", [[(x + a, -.895 + b, -.295) for a, b in ring], [(x + a * .8, -.900 + b * .8, -.345) for a, b in ring]], [[.8] * 6, [1.0] * 6], tip=(x * .97, -.895, -.40), tip_colour=1.0)
+    return p
+
+
 # --- Dwarf ---------------------------------------------------------------------------------------
 BEARD_LOCKS = (  # root, middle, tip, width: from the ear forward along the jaw, on the character's left
     ((.50, -.26, -.30), (.54, -.66, -.60), (.50, -.80, -.98), .20, 0), ((.30, -.40, -.46), (.38, -.80, -.80), (.31, -.88, -1.24), .20, 0),
@@ -385,7 +429,7 @@ def arm_graft():
 SHAPES = {
     "Horns_Ram": horns_ram, "Horns_Swept": horns_swept, "Horns_Bull": horns_bull, "Horns_Crown": horns_crown,
     "Ears_Point": ears_point, "Tail_Spade": tail_spade, "Tail_SpadeHung": tail_spade_hung,
-    "Ears_Wolf": ears_wolf, "Tail_Wolf": tail_wolf, "Ruff_Mane": mane, "Cuffs_Fur": cuff_fur,
+    "Ears_Wolf": ears_wolf, "Tail_Wolf": tail_wolf, "Ruff_Mane": mane, "Cuffs_Fur": cuff_fur, "Muzzle_Wolf": muzzle,
     "Beard_Full": beard_full, "Beard_Twin": beard_twin, "Beard_Plait": beard_plait, "Ears_Bat": ears_bat,
     "Ears_Long": ears_long, "Circlet_Seer": circlet_seer, "Ears_Droop": ears_droop, "Ears_Orc": ears_orc,
     "Tusks_Lip": tusks_lip, "Tusks_Boar": tusks_boar,
@@ -396,7 +440,7 @@ SHAPES = {
 # anchor: Head, Waist (back of the hips), LowerArms (both), LeftLowerArm
 PEOPLES = {
     "Tiefling": [("Horns", "Head", ["Horns_Ram", "Horns_Swept", "Horns_Bull", "Horns_Crown"]), ("Tail", "Waist", ["Tail_Spade"]), ("Ears", "Head", ["Ears_Point"])],
-    "Werewolf": [("Ears", "Head", ["Ears_Wolf"]), ("Tail", "Waist", ["Tail_Wolf"]), ("Ruff", "Head", ["Ruff_Mane"]), ("Cuffs", "LowerArms", ["Cuffs_Fur"])],
+    "Werewolf": [("Ears", "Head", ["Ears_Wolf"]), ("Tail", "Waist", ["Tail_Wolf"]), ("Ruff", "Head", ["Ruff_Mane"]), ("Cuffs", "LowerArms", ["Cuffs_Fur"]), ("Muzzle", "Head", ["Muzzle_Wolf"])],
     "Human": [],
     "Dwarf": [("Beard", "Head", ["Beard_Full", "Beard_Twin", "Beard_Plait"])],
     "Vampire": [("Ears", "Head", ["Ears_Bat"])],
@@ -409,11 +453,11 @@ PEOPLES = {
 # What a new character wears where that is not the first shape in the list (the order itself is fixed by saved looks).
 DEFAULTS = {"Tiefling": {"Horns": "Horns_Swept"}, "Orc": {"Tusks": "Tusks_Boar"}}
 # Slots a player may leave empty; the others always show one of their shapes.
-OPTIONAL = {("Tiefling", "Ears"), ("Werewolf", "Ruff"), ("Werewolf", "Cuffs"), ("HighElf", "Circlet"), ("Aesir", "Arm"), ("Vanir", "Ears")}
+OPTIONAL = {("Tiefling", "Ears"), ("Werewolf", "Ruff"), ("Werewolf", "Cuffs"), ("Werewolf", "Muzzle"), ("HighElf", "Circlet"), ("Aesir", "Arm"), ("Vanir", "Ears")}
 # What the character creator calls each shape.
 NAMES = {
     "Horns_Ram": "Grief", "Horns_Swept": "Longing", "Horns_Bull": "Rage", "Horns_Crown": "Pride", "Tail_Spade": "Spade", "Ears_Point": "Pointed",
-    "Ears_Wolf": "Wolf", "Tail_Wolf": "Brush", "Ruff_Mane": "Mane", "Cuffs_Fur": "Crest", "Ears_Bat": "Bat", "Ears_Long": "Long",
+    "Ears_Wolf": "Wolf", "Tail_Wolf": "Brush", "Ruff_Mane": "Mane", "Cuffs_Fur": "Crest", "Muzzle_Wolf": "Snout", "Ears_Bat": "Bat", "Ears_Long": "Long",
     "Circlet_Seer": "Seer's", "Ears_Droop": "Hanging", "Ears_Orc": "Notched", "Tusks_Lip": "Short", "Tusks_Boar": "Boar",
     "Growth_Leaves": "Leaves", "Growth_Blossom": "Blossom", "Ears_Leaf": "Leaf", "Graft_Antler": "Antler", "Arm_Graft": "Bone",
 }

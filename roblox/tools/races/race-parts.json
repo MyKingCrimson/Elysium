@@ -291,6 +291,49 @@
      ]
     }
    ]
+  },
+  {
+   "slot": "Muzzle",
+   "anchor": "Head",
+   "optional": true,
+   "shapes": [
+    {
+     "shape": "Muzzle_Wolf",
+     "name": "Snout",
+     "meshes": [
+      {
+       "name": "RacePart_Muzzle_Wolf_Hair",
+       "channel": "hair",
+       "size": [
+        0.84,
+        0.83,
+        0.6593
+       ],
+       "offset": [
+        0.0,
+        -0.265,
+        -0.7096
+       ],
+       "tris": 483
+      },
+      {
+       "name": "RacePart_Muzzle_Wolf_Fang",
+       "channel": "fang",
+       "size": [
+        0.262,
+        0.105,
+        0.0346
+       ],
+       "offset": [
+        0.0,
+        -0.3475,
+        -0.8959
+       ],
+       "tris": 44
+      }
+     ]
+    }
+   ]
   }
  ],
  "Human": [],

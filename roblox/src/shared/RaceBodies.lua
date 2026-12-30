@@ -47,7 +47,7 @@ RaceBodies.CFG = {
 	-- slots that stay in sight although the helmet hides the hair, and the cover key that says so:
 	-- OpenCap = the ears are free, OpenCrown = nothing stands where the horns grow
 	ShowUnderOpenCap = { Ears = "OpenCap", Horns = "OpenCrown", Growth = "OpenCrown", Graft = "OpenCrown" },
-	HideWhenCovered = { Tusks = true, Ruff = true },
+	HideWhenCovered = { Tusks = "Tusks", Ruff = "Ruff", Muzzle = "Tusks" }, -- slot -> the covered key that hides it: a mask over the mouth hides a snout too
 	ClothColliderSlots = { Tail = true },
 	-- parts on a limb hide while armour covers that body part (attribute HideUnder on each part);
 	-- setCovered leaves a character attribute, this plus the body part, so rebuilt parts follow it
@@ -98,9 +98,9 @@ RaceBodies.CFG = {
 	BrowDarkest = 0.3,
 	-- [ElysiumFaceGuard] FaceGuard (client) shows the first of these that is not the own face while a picture does not load
 	StandInFaces = { "Steady", "Gentle" },
-	FaceTag = "ElysiumDrawnFace",
 	StandInAttr = "StandIn", -- + layer: picture id
 	StandInColorAttr = "StandInColor", -- + layer: its dye
+	FaceTag = "ElysiumDrawnFace", -- [ElysiumFaceBake] on every drawn head, for FaceBake and FaceGuard
 	LitEye = 235 / 255, -- faces with lit = true lift the eye colour until its strongest channel is this
 	-- fallback face (old drawn eyes and brows) while the face images are not uploaded
 	Fallback = {
@@ -472,7 +472,6 @@ local function standInFace(head: BasePart, r: any, l: any)
 			head:SetAttribute(CFG.StandInColorAttr .. f.layer, layerColor(r, other, f.tint))
 		end
 	end
-	CollectionService:AddTag(head, CFG.FaceTag)
 end
 
 -- The old face: two eye parts and two brow parts, used until the images are uploaded
@@ -568,7 +567,7 @@ local function racePart(char: Model, slot: any, m: any, source: BasePart, color:
 	p.Material = CFG.MetalChannels[m.channel] and Enum.Material.Metal or Enum.Material.SmoothPlastic
 	p:SetAttribute("RaceSlot", slot.slot)
 	p:SetAttribute("HideUnderHelm", CFG.HideUnderHelm[slot.slot] == true)
-	p:SetAttribute("HideUnder", m.on or (if CFG.HideWhenCovered[slot.slot] then slot.slot else nil))
+	p:SetAttribute("HideUnder", m.on or CFG.HideWhenCovered[slot.slot])
 	p.Transparency = if isCovered(char, p) then 1 else 0
 	if CFG.ClothColliderSlots[slot.slot] then CollectionService:AddTag(p, CFG.ClothColliderTag) end
 	weld(p, body, base * CFrame.new(Vector3.new(m.offset[1], m.offset[2], m.offset[3]) * scale) * CFG.MeshTurn, holder)
@@ -697,6 +696,7 @@ function RaceBodies.decorate(char: Model, raceId: string?, look: any)
 		faceDecals(surface, r, l)
 		extraDecals(surface, l)
 		standInFace(surface, r, l) -- [ElysiumFaceGuard]
+		CollectionService:AddTag(surface, CFG.FaceTag) -- [ElysiumFaceBake]
 		eyeTargets(char, surface, r, l)
 	else
 		fallbackFace(char, head, r, l)

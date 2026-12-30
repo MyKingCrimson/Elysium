@@ -1,6 +1,6 @@
 -- Elysium: whole faces while a picture does not load (built by install/build_install_face_guard.py).
 -- Run once in Edit mode in Elysium Remake.rbxl. No uploads, no imports. Writes ReplicatedStorage.FaceGuard and
--- StarterPlayerScripts.FaceGuardClient and patches three places in RaceBodies; any order with the other installers.
+-- StarterPlayerScripts.FaceGuardClient and patches five places in RaceBodies; any order with the other installers.
 -- It checks everything first and changes nothing if a place looks different. A second run changes nothing.
 local RS = game:GetService("ReplicatedStorage")
 local race = RS:FindFirstChild("RaceBodies")
@@ -9,12 +9,18 @@ local EDITS = {
 	{ [==[
 	LitEye = 235 / 255,]==],
 [==[
+	FaceTag = "ElysiumDrawnFace", -- [ElysiumFaceBake] on every drawn head, for FaceBake and FaceGuard
+	LitEye = 235 / 255,]==] },
+	{ [==[
+	FaceTag = "ElysiumDrawnFace", -- [ElysiumFaceBake] on every drawn head, for FaceBake and FaceGuard
+]==],
+[==[
 	-- [ElysiumFaceGuard] FaceGuard (client) shows the first of these that is not the own face while a picture does not load
 	StandInFaces = { "Steady", "Gentle" },
-	FaceTag = "ElysiumDrawnFace",
 	StandInAttr = "StandIn", -- + layer: picture id
 	StandInColorAttr = "StandInColor", -- + layer: its dye
-	LitEye = 235 / 255,]==] },
+	FaceTag = "ElysiumDrawnFace", -- [ElysiumFaceBake] on every drawn head, for FaceBake and FaceGuard
+]==] },
 	{ [==[
 -- The old face: two eye parts]==],
 [==[
@@ -29,16 +35,22 @@ local function standInFace(head: BasePart, r: any, l: any)
 			head:SetAttribute(CFG.StandInColorAttr .. f.layer, layerColor(r, other, f.tint))
 		end
 	end
-	CollectionService:AddTag(head, CFG.FaceTag)
 end
 
 -- The old face: two eye parts]==] },
 	{ [==[
-		extraDecals(surface, l)
+		eyeTargets(char, surface, r, l)
 ]==],
 [==[
-		extraDecals(surface, l)
+		CollectionService:AddTag(surface, CFG.FaceTag) -- [ElysiumFaceBake]
+		eyeTargets(char, surface, r, l)
+]==] },
+	{ [==[
+		CollectionService:AddTag(surface, CFG.FaceTag) -- [ElysiumFaceBake]
+]==],
+[==[
 		standInFace(surface, r, l) -- [ElysiumFaceGuard]
+		CollectionService:AddTag(surface, CFG.FaceTag) -- [ElysiumFaceBake]
 ]==] },
 }
 local src, changed = string.gsub(race.Source, "\r", ""), 0

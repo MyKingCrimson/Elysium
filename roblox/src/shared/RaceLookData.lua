@@ -15,7 +15,7 @@
 -- covered: the meshes worn instead while the slot is covered (a tail under a cape or coat skirt, the antler under a brim).
 
 return {
-	Fixed = { gold = Color3.fromHex("#c9a85c"), iron = Color3.fromHex("#5a5e62"), gem = Color3.fromHex("#8a6bb8"), wood = Color3.fromHex("#5a4632"), bloom = Color3.fromHex("#d08aa0") },
+	Fixed = { gold = Color3.fromHex("#c9a85c"), iron = Color3.fromHex("#5a5e62"), gem = Color3.fromHex("#8a6bb8"), wood = Color3.fromHex("#5a4632"), bloom = Color3.fromHex("#d08aa0"), fang = Color3.fromHex("#e9dfc6") },
 	FaceStyles = {
 		{ id = "Steady", name = "Steady", grade = "Common" },
 		{ id = "Keen", name = "Keen", grade = "Common" },
@@ -295,6 +295,21 @@ return {
 							meshes = {
 								{ name = "RacePart_Cuffs_Fur_Hair", channel = "hair", size = { 0.5321, 1.045, 0.5155 }, offset = { -0.4443, 0.0425, 0.4478 }, on = "LeftLowerArm" },
 								{ name = "RacePart_Cuffs_Fur_Hair_R", channel = "hair", size = { 0.5321, 1.045, 0.5155 }, offset = { 0.4443, 0.0425, 0.4478 }, on = "RightLowerArm" },
+							},
+						},
+					},
+				},
+				{
+					slot = "Muzzle",
+					anchor = "Head",
+					optional = true,
+					shapes = {
+						{
+							shape = "Muzzle_Wolf",
+							name = "Snout",
+							meshes = {
+								{ name = "RacePart_Muzzle_Wolf_Hair", channel = "hair", size = { 0.84, 0.83, 0.6593 }, offset = { 0, -0.265, -0.7096 } },
+								{ name = "RacePart_Muzzle_Wolf_Fang", channel = "fang", size = { 0.262, 0.105, 0.0346 }, offset = { 0, -0.3475, -0.8959 } },
 							},
 						},
 					},

@@ -9,6 +9,7 @@ Dec 22 2026. `export.py` writes the meshes (`assets/races/parts/race_parts.fbx`)
 - `preview.py <out> <People> [new|old] views=25,205 tag=name Slot=Shape`: a picture of a people with face, hair and
   clothes. It needs `bpy` and `scipy`, the hair branch checked out at `/tmp/hairwt` and the armour branch at `/tmp/armwt`. `PREVIEW_ARMOUR=Steel` puts a set on.
 
+- `light_sheet.py <out.png> <People> [close] [Slot=Shape]`: male and female in Lumengard's evening light, same needs as `preview.py`.
 - `body_shape.py`: the female torso (studs, with the classic clothing layout); `export_body.py` writes it to
   `assets/races/bodies/female_torso.fbx`. `PREVIEW_BODY=female` shows it in `preview.py`.
 

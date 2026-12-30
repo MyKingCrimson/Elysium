@@ -179,7 +179,7 @@ for id, r in RB.Races do
 				RB.setCovered(char, { LeftLowerArm = true, RightLowerArm = true })
 				assert(p.Transparency == (m.on and 1 or 0), m.name .. " under a bracer")
 				RB.setCovered(char, { Tusks = true, Ruff = true })
-				assert(p.Transparency == ((slot.slot == "Tusks" or slot.slot == "Ruff") and 1 or 0), m.name .. " under a mask or collar")
+				assert(p.Transparency == ((slot.slot == "Tusks" or slot.slot == "Ruff" or slot.slot == "Muzzle") and 1 or 0), m.name .. " under a mask or collar")
 				RB.setCovered(char, {})
 				assert(p.Transparency == 0, m.name .. " shows again")
 			end
