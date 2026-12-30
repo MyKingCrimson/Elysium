@@ -194,7 +194,7 @@ for _, m in ipairs(list) do
 	c:move(m)
 end
 if ARGS[4] == "check" then CHECK = {} end
-c.quick = ARGS[4] == "legs"
+c.quick, c.polish = ARGS[4] == "legs", ARGS[4] == "polish"
 c:build(40)
 if CHECK then
 	for _, q in ipairs(CHECK) do

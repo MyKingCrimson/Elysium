@@ -413,7 +413,7 @@ function Choreo:build(tail)
 	local function near(i) local l = {} if i > 0 then table.insert(l, F[i - 1]) end if i < N then table.insert(l, F[i + 1]) end return l end
 	local function cost(i, x, by) local c = 0 for _, v in ipairs(F[i].resid(x or F[i].x, by or near(i))) do c += v * v end return c end
 	local function relax(i, iters) keep(F[i], settle(F[i].x, STEP, function(x) return F[i].resid(x, near(i)) end, iters)) end
-	for round = self.quick and 99 or WARM and 7 or 1, ROUNDS do
+	for round = (self.quick or self.polish) and 99 or WARM and 7 or 1, ROUNDS do
 		HARD, EASE = round > 7 and 60 or round > 3 and 25 or 9, round > 7 and 0.1 or 0.06 -- first the calm way, then no exceptions
 		for q = 0, N do
 			local i = round % 2 == 1 and N - q or q
@@ -434,10 +434,21 @@ function Choreo:build(tail)
 		self:edges(F, N)
 	end
 	if not self.quick then
-		self:mend(F, N, keep, cost, relax)
+		if not self.polish then self:mend(F, N, keep, cost, relax) end
 		-- the last tremble goes: every pose moves to the middle of its neighbours, and only where that touches something it is pushed back out
-		HARD, EASE, TIE = 60, 0.1, 4
-		for _ = 1, 8 do
+		HARD, EASE, TIE = 60, 0.1, 8
+		local function way(a, b) -- what both arms do between two frames
+			local out = {}
+			for _, side in ipairs({ "right", "left" }) do for _, k in ipairs({ "elbow", "up", "out" }) do table.insert(out, F[b][side][k] - F[a][side][k]) end end
+			return out
+		end
+		for _ = 1, 16 do
+			for i = 1, N - 1 do -- there and straight back again is never meant, not in a blow either
+				local go, back = way(i - 1, i), way(i, i + 1)
+				local twitch = false
+				for k, v in ipairs(go) do if v:Dot(back[k]) < 0 and math.min(v.Magnitude, back[k].Magnitude) > 0.15 then twitch = true end end
+				if twitch then local x = {} for k = 1, DIM do x[k] = (F[i - 1].x[k] + F[i + 1].x[k]) / 2 end keep(F[i], x) end
+			end
 			local new = {}
 			for i = 1, N - 1 do if not F[i].blow then
 				local x = {} for k = 1, DIM do x[k] = (F[i - 1].x[k] + 2 * F[i].x[k] + F[i + 1].x[k]) / 4 end new[i] = x
@@ -445,20 +456,35 @@ function Choreo:build(tail)
 			for i, x in pairs(new) do keep(F[i], x) end
 			for i = 0, N do
 				local with = cost(i) HARD = 0 local free = cost(i) HARD = 60
-				if with - free > 20 then relax(i, 2) end
+				if with - free > 45 then relax(i, 2) end
 			end
 		end
-		TIE = 1
 		self:edges(F, N)
 		for i = 0, N do -- what is still in contact, whatever else it costs
-			HARD = 60 local with = cost(i) HARD = 0 local free = cost(i) HARD = 250
-			if with - free > 20 then relax(i, 6) end
+			HARD = 60 local with = cost(i) HARD = 0 local free = cost(i) HARD = 120
+			if with - free > 110 then relax(i, 3) end
+		end
+		TIE = 1
+	end
+	for i = 0, N do
+		local R, L = F[i].right, F[i].left
+		F[i].rot = { RS = R.rot[1], RE = R.rot[2], RW = R.rot[3], LS = L.rot[1], LE = L.rot[2], LW = L.rot[3] }
+	end
+	-- a single frame in which an arm still jerks there and back takes the middle of its neighbours
+	local function turn(a, b) local _, t = (a:Inverse() * b):ToAxisAngle() return math.deg(math.abs(t)) end
+	for _ = 1, self.quick and 0 or 6 do
+		for i = 1, N - 1 do
+			local a, b, c = F[i - 1].rot, F[i].rot, F[i + 1].rot
+			for _, arm in ipairs({ { "RS", "RE", "RW" }, { "LS", "LE", "LW" } }) do
+				local jerk = false
+				for _, k in ipairs(arm) do local x, y = turn(a[k], b[k]), turn(b[k], c[k]) if math.min(x, y) > 10 and turn(a[k], c[k]) < 0.6 * math.max(x, y) then jerk = true end end
+				if jerk then for _, k in ipairs(arm) do b[k] = a[k]:Lerp(c[k], 0.5) end end
+			end
 		end
 	end
 	for i = 0, N do
 		local p, was = F[i], F[i - 1]
 		local R, L = p.right, p.left
-		p.rot = { RS = R.rot[1], RE = R.rot[2], RW = R.rot[3], LS = L.rot[1], LE = L.rot[2], LW = L.rot[3] }
 		if CHECK then -- how far the hands are from what was asked, and the fastest turn of a joint in this frame
 			local jump, who = 0, ""
 			for k, r in pairs(p.rot) do if was then local _, a = (was.rot[k]:Inverse() * r):ToAxisAngle() a = math.deg(math.abs(a)) if a > jump then jump, who = a, k end end end
