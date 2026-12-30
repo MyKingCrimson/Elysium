@@ -26,7 +26,7 @@ def smooth(a, b, x):
 
 def paint(t, lo=0.16):
     """Heat to colour in soft steps, so that it reads as painted: a thin deep edge, orange, gold, a pale heart."""
-    e, f, h, c = smooth(lo, lo + 0.06, t), smooth(lo + 0.03, lo + 0.13, t), smooth(0.4, 0.56, t), smooth(0.72, 0.92, t)
+    e, f, h, c = smooth(lo, lo + 0.06, t), smooth(lo + 0.05, lo + 0.27, t), smooth(0.55, 0.74, t), smooth(0.86, 1.04, t)
     rgb = DEEP + (FIRE - DEEP) * f[..., None]
     rgb = rgb + (HOT - rgb) * h[..., None]
     rgb = rgb + (CORE - rgb) * c[..., None]
@@ -111,34 +111,35 @@ def tongue():
     sheet(frames, 'fire_tongue.png')
 
 
-def burst():
+def burst(seed=4, name='fire_burst.png'):
     n = 256
     g = Gas(n, 11, 0.012, 0.1, 0.0035)
     cy, cx = n * 0.54, n * 0.5
     dx, dy = g.x - cx, g.y - cy
     d, a = np.hypot(dx, dy) + 1e-6, np.arctan2(dy, dx)
-    r = np.random.default_rng(4)
+    r = np.random.default_rng(seed)
     arms = np.zeros_like(a)
-    for k in range(46):
-        at, w, s = 2 * np.pi * (k + r.uniform(-0.45, 0.45)) / 46, r.uniform(0.035, 0.1), r.uniform(0.15, 1) ** 1.5
+    for k in range(21): # few, wide, of very different length; the longest go up
+        at, w = 2 * np.pi * (k + r.uniform(-0.6, 0.6)) / 21, r.uniform(0.06, 0.2)
+        s = r.uniform(0.15, 1) ** 1.6 * (0.8 - 0.35 * np.sin(at))
         arms = np.maximum(arms, s * np.exp(-(np.angle(np.exp(1j * (a - at))) / w) ** 2))
     grain = noise((n, n), 3, 9)
     g.t = smooth(n * 0.16, n * 0.09, d - n * 0.13 * arms + 3 * grain) * (0.95 + 0.12 * grain)
     push = np.clip(d / (n * 0.1), 0, 1.4) * (0.1 + 0.8 * arms) * smooth(n * 0.4, n * 0.1, d)
-    g.u, g.v = dx / d * push + noise((n, n), 9, 1) * 0.5, dy / d * push + noise((n, n), 9, 2) * 0.5
+    g.u, g.v = dx / d * push + noise((n, n), 10, seed + 50) * 1.1, dy / d * push + noise((n, n), 10, seed + 90) * 1.1
     eat = noise((n, n), 11, 8) * 0.55 + noise((n, n), 4, 7) * 0.3
     frames, size = [], 1.0
     for i in range(64):
         for s in range(2):
-            g.curl = 0.14 + 0.14 * smooth(10, 30, i)
+            g.curl = 0.3
             g.step()
             z = 1 + 0.055 * np.exp(-(i + s / 2) / 6) # burning gas takes more room: fast at first
             c = [(g.y - cy) / z + cy, (g.x - cx) / z + cx]
             g.t, g.u, g.v = (nd.map_coordinates(q, c, order=o, mode='constant') for q, o in ((g.t, 3), (g.u, 1), (g.v, 1)))
         # it eats itself from the inside: holes open near its heart and run outward
-        gone = smooth(4, 62, i) * 3.3 - 1.75 - (d / (n * 0.5)) * 0.55
-        frames.append(np.clip(g.t, 0, 1.1) - 1.1 * smooth(-0.25, 0.3, gone + eat * 0.8))
-    sheet([np.clip(f, 0, 1.2) for f in frames], 'fire_burst.png')
+        gone = smooth(2, 56, i) * 3.3 - 1.75 - (d / (n * 0.5)) * 0.55
+        frames.append(np.clip(g.t, 0, 1.1) - 1.1 * smooth(-0.25, 0.3, gone + eat * 0.8) - smooth(4, 26, i) * 0.34 * smooth(0.05, 0.5, d / n + 0.05 * eat))
+    sheet([np.clip(f, 0, 1.2) for f in frames], name)
 
 
 def warp(shape, seed, scale, amount):
@@ -178,57 +179,71 @@ def ring_heat(n, seed, r0, rough):
 
 
 def rim():
-    """The front that eats over the ground, from above: hot line outside, licks that lean inward over what is burnt."""
+    """The edge that eats on, from above: a thin line of embers, broken and uneven, with here and there a lick over what is burnt."""
     n = 1024
-    q = ring_heat(n, 31, 0.4, 0.02)
+    q = ring_heat(n, 31, 0.4, 0.028) + 5 * noise((n, n), 5, 41)
     y, x = np.mgrid[0:n, 0:n].astype(float)
     a = np.arctan2(y - n / 2, x - n / 2)
     r = np.random.default_rng(6)
-    deep = np.zeros_like(q) + 10.0
-    for k in range(90):
-        at, wd, s = r.uniform(-np.pi, np.pi), r.uniform(0.02, 0.06), r.uniform(0.1, 1) ** 2 * 85
-        deep = np.maximum(deep, 10 + s * np.exp(-(np.angle(np.exp(1j * (a - at - (q + 30) * 0.0016))) / wd) ** 2))
-    t = np.where(q > 0, 1.05 - q / 7, 1.05 + q / deep * 0.95) + 0.1 * noise((n, n), 5, 40)
+    deep, live = np.zeros_like(q) + 5.0, np.zeros_like(q)
+    for k in range(46):
+        at, wd, s = r.uniform(-np.pi, np.pi), r.uniform(0.02, 0.07), r.uniform(0.2, 1) ** 2
+        near = np.exp(-(np.angle(np.exp(1j * (a - at - (q + 30) * 0.0016))) / wd) ** 2)
+        deep, live = np.maximum(deep, 5 + 46 * s * near), np.maximum(live, near * (0.45 + 0.55 * s))
+    t = np.where(q > 0, 1 - q / 4.5, 1 + q / deep) * (0.3 + 0.62 * live) + 0.09 * noise((n, n), 4, 40) - 0.06
+    t = np.where(live < 0.22 + 0.16 * noise((n, n), 14, 42), 0, t) # out in many places
     im, al = paint(t, 0.2)
-    al = np.maximum(al, 0)
-    f = 2
-    pre = (im * al[..., None]).reshape(n // f, f, n // f, f, 3).mean((1, 3)); al = al.reshape(n // f, f, n // f, f).mean((1, 3))
+    pre = (im * al[..., None]).reshape(n // 2, 2, n // 2, 2, 3).mean((1, 3)); al = al.reshape(n // 2, 2, n // 2, 2).mean((1, 3))
     save('fire_rim.png', np.where(al[..., None] > 1e-3, pre / np.maximum(al[..., None], 1e-3), HOT), al)
 
 
 def char():
-    """Burnt ground: black, grey ash in flakes, ragged at the edge."""
-    n = 512
-    q = ring_heat(n, 31, 0.4, 0.02)
-    ash = noise((n, n), 3, 51) * 0.6 + noise((n, n), 11, 52)
-    g = 0.075 + 0.05 * smooth(-0.5, 1.5, ash) + 0.28 * smooth(1.35, 1.9, ash)
-    a = smooth(3, -22, q + 9 * noise((n, n), 4, 53)) * (0.86 + 0.1 * noise((n, n), 9, 54))
-    save('fire_char.png', np.dstack([g * 1.05, g, g * 0.96]), a)
+    """Burnt grass: matt, ragged, thin at the edge where single blades caught; charred blades still stand, ash lies in the hollows."""
+    from PIL import ImageDraw
+    n = 1024
+    q = ring_heat(n, 31, 0.4, 0.028)
+    soil = noise((n, n), 14, 51) * 0.5 + noise((n, n), 4, 52) * 0.35 + noise((n, n), 1.5, 55) * 0.3
+    g = 0.085 + 0.022 * soil
+    a = smooth(6, -60, q + 26 * noise((n, n), 7, 53) + 12 * noise((n, n), 3, 56)) * 0.93
+    rgb = np.dstack([g * 1.18, g, g * 0.86])
+    ash = smooth(1.15, 2.1, noise((n, n), 22, 57) * 0.75 + noise((n, n), 3, 58) * 0.6) * smooth(0, -40, q) * 0.8
+    rgb += (np.array([0.42, 0.4, 0.385]) - rgb) * ash[..., None]
+    im = Image.fromarray((np.dstack([np.clip(rgb, 0, 1), np.clip(a, 0, 1)]) * 255).astype('uint8'), 'RGBA')
+    d = ImageDraw.Draw(im); r = np.random.default_rng(59)
+    for _ in range(2300): # blades, bent any way, dark ones and a few burnt grey; past the edge too, singed
+        t, m = r.uniform(0, 2 * np.pi), np.sqrt(r.uniform(0, 1)) * 0.455 * n
+        x, y = n / 2 + np.cos(t) * m, n / 2 + np.sin(t) * m
+        if q[int(y), int(x)] > 16 and r.random() < 0.8: continue
+        w, l, b = r.uniform(-0.9, 0.9) - np.pi / 2, r.uniform(9, 30), r.uniform(-0.7, 0.7)
+        k = r.uniform(0.02, 0.07) if r.random() < 0.8 else r.uniform(0.16, 0.26)
+        c = tuple(int(255 * v) for v in (k * 1.2, k, k * 0.85)) + (int(r.uniform(190, 255)),)
+        p1 = (x + np.cos(w) * l * 0.55, y + np.sin(w) * l * 0.55); p2 = (p1[0] + np.cos(w + b) * l * 0.5, p1[1] + np.sin(w + b) * l * 0.5)
+        nx, ny = -np.sin(w) * 1.9, np.cos(w) * 1.9
+        d.polygon([(x - nx, y - ny), (p1[0] - nx * .7, p1[1] - ny * .7), p2, (p1[0] + nx * .7, p1[1] + ny * .7), (x + nx, y + ny)], fill=c)
+    o = np.asarray(im.resize((n // 2, n // 2), Image.LANCZOS), float) / 255
+    save('fire_char.png', o[..., :3], o[..., 3])
 
 
 def veins():
-    """Embers in the cracks between burnt plates (cells); each plate edge glows by its own measure."""
-    n = 512
+    """Embers scattered in the ash: small, uneven, most of them the end of a burnt blade."""
+    from PIL import ImageDraw
+    n = 1024
+    q = ring_heat(n, 31, 0.4, 0.028)
     r = np.random.default_rng(61)
-    m = 110
-    p = [r.uniform(0, n, 2)]
-    while len(p) < m: # no two plates too close: their gap would be a pool of light
-        q = r.uniform(0, n, (24, 2))
-        p.append(q[np.argmax([min(np.hypot(*(w - o)) for o in p) for w in q])])
-    y, x = warp((n, n), 62, 9, 5)
-    d = np.full((2, n, n), 1e9)
-    for py, px in p:
-        e = np.hypot(y - py, x - px)
-        d[1] = np.where(e < d[0], d[0], np.minimum(d[1], e)); d[0] = np.minimum(d[0], e)
-    gap = d[1] - d[0]
-    q = ring_heat(n, 31, 0.4, 0.02)
-    heat = 0.75 + 0.35 * noise((n, n), 30, 63)
-    t = heat * (1.15 - gap / 4.2)
-    glow = np.clip(heat, 0, 1) * np.exp(-gap / 9) * 0.45
-    rgb, a = paint(t, 0.2)
-    al = np.maximum(a, glow)
-    rgb = np.where((a > glow)[..., None], rgb, FIRE)
-    save('fire_veins.png', rgb, al * smooth(0, -14, q))
+    im = Image.new('L', (n, n)); d = ImageDraw.Draw(im)
+    where = noise((n, n), 34, 63) # they lie in nests
+    for _ in range(5200):
+        x, y = r.uniform(0, n, 2)
+        if q[int(y), int(x)] > -14 or where[int(y), int(x)] < r.uniform(0.2, 2.6): continue
+        w, l = r.uniform(0, np.pi), r.uniform(2, 9) * r.uniform(0.4, 1.2)
+        h = int(255 * r.uniform(0.35, 1) ** 1.3); s = r.uniform(1, 2.6)
+        d.line([(x, y), (x + np.cos(w) * l, y + np.sin(w) * l)], fill=h, width=int(s + 0.5))
+    m = np.asarray(im, float) / 255
+    t = nd.gaussian_filter(m, 0.8) * 1.15; glow = np.clip(nd.gaussian_filter(m, 7) * 2.6, 0, 0.4)
+    rgb, a = paint(t, 0.15)
+    al = np.maximum(a, glow); rgb = np.where((a > glow)[..., None], rgb, FIRE)
+    pre = (rgb * al[..., None]).reshape(n // 2, 2, n // 2, 2, 3).mean((1, 3)); al = al.reshape(n // 2, 2, n // 2, 2).mean((1, 3))
+    save('fire_veins.png', np.where(al[..., None] > 1e-3, pre / np.maximum(al[..., None], 1e-3), FIRE), al)
 
 
 if __name__ == '__main__':

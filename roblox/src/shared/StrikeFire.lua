@@ -125,7 +125,8 @@ local function ground(row: any, f: Fire)
 	end
 	onGround("FireRim", G.Tint, if kit.isNight() then 0.7 else 0.25, G.Bright, G.Under + 0.2, foot + f.normal * 0.04, f.normal, far, function(): number
 		local starve = math.clamp((f.want - f.reach) / math.max(f.want, 0.1) * 6, 0, 1) -- hot while it still eats
-		return 1 - math.clamp(math.max(starve, f.heat), 0, 1) ^ 0.7 * (if f.breath > 0 then 1 - 0.7 * f.breath else 1)
+		local live = if f.fed then math.max(starve, f.heat - 0.55) else math.max(starve, f.heat)
+		return 1 - math.clamp(live, 0, 1) ^ 0.7 * (if f.breath > 0 then 1 - 0.7 * f.breath else 1)
 	end, f.way)
 end
 
@@ -175,6 +176,9 @@ local function burn(row: any, f: Fire)
 				local eye = if camera then camera.CFrame.Position else f.foot + UP * 1000
 				local striker = if f.from then kit.rootOf(f.from) else nil
 				local count = row.Edge.Count[q] * math.clamp(f.reach / row.Reach[4], 0.25, 1)
+				-- once it has fed the flames are down to embers within a second: burnt ground does not hurt and must not look as if
+				local spent = if f.fed then math.clamp((now - (f.fed :: number) - row.Edge.Full) / row.Edge.Dies, 0, 1) else 0
+				count *= 1 - spent
 				for i, t in f.edge do
 					if i > count then break end
 					if now < t.next then continue end
@@ -190,7 +194,7 @@ local function burn(row: any, f: Fire)
 					size *= lerp(1, row.Edge.Before, before)
 					if hides(at, eye, root) or hides(at, eye, striker) then size = math.min(size, row.Edge.Before) end
 					if striker and ((striker.Position - at) * FLAT).Magnitude < row.Clear then size *= 0.5 end -- it eats the victim, not the one who struck
-					flame(row, "Ground", at, size)
+					flame(row, "Ground", at, size * (1 - 0.6 * spent))
 					if math.random() < 0.35 then kit.burst(row, { "Fly" }, at + UP * 0.4, UP, Vector3.zero, 1, 1) end
 				end
 			end
@@ -200,6 +204,7 @@ local function burn(row: any, f: Fire)
 				local a, d = math.random() * 6.28, f.reach * math.sqrt(math.random())
 				local at = help.onSlope(f.foot, f.normal, f.foot.X + math.cos(a) * d, f.foot.Z + math.sin(a) * d)
 				kit.burst(row, { "Ash", "Fly" }, at + UP * 0.2, UP, Vector3.zero, 1, 1)
+				if math.random() < 0.3 then kit.burst(row, { "Smoke" }, at + UP * 0.5, UP, Vector3.zero, 1, 0.55) end
 				if root and math.random() < 0.35 then kit.burst(row, { "Smoke" }, root.Position + UP * 1.2 + around(a) * 0.5, UP, Vector3.zero, 1, 0.6) end
 			end
 			return f.heat > 0 or since < 0.5
@@ -253,13 +258,17 @@ local function feedOn(row: any, info: HitInfo, f: Fire, s: any)
 	local own = if kit.isMe(info.target) then row.OwnSize else 1 -- whoever burns must still see the one who struck
 	kit.burst(row, { "Bloom" }, heart + away * 1.8 + UP * 0.6, UP, Vector3.zero, 1, own)
 	kit.burst(row, { "Molten" }, heart, UP, Vector3.zero, 2, 1.4)
-	-- flames thrown out of them on all sides but up most of all
+	-- a few broad flames thrown out of them, no two alike, away from the blow and up
 	local count = row.Thrown[q]
 	local across = away:Cross(UP)
+	local lean = info.blow:Dot(across)
 	for i = 1, count do
-		local a = lerp(-1.75, 1.75, (i - 0.5 + (math.random() - 0.5) * 0.8) / count)
-		local way = unit(UP * math.cos(a) + across * math.sin(a) + away * 0.35, UP)
-		kit.burst(row, { "Thrown" }, heart + way * 1.6 + away * 0.8 - UP * 0.8, way, Vector3.zero, 1, lerp(0.6, 1.25, math.random() ^ 1.4) * own)
+		local a = lerp(-1.35, 1.35, (i - 0.5 + (math.random() - 0.5) * 0.9) / count) + lean * 0.5
+		local way = unit(UP * math.cos(a) + across * math.sin(a) + away * 0.45, UP)
+		local size = lerp(0.35, 1.45, ((i * 0.618) % 1) ^ 1.5)
+		after(0.02 + 0.09 * math.random(), function()
+			kit.burst(row, { "Thrown" }, heart + way * 1.4 + away * 1.2 - UP, way, Vector3.zero, 1, size * own)
+		end)
 	end
 	-- it stands tall behind them for a moment
 	for i, side in { 0, -1, 1, -1.9, 1.9 } do
@@ -309,6 +318,8 @@ local function inhale(row: any, info: HitInfo, root: BasePart, f: Fire)
 	local t0 = os.clock()
 	local coal = kit.takeLink(kit.image("StrikeGlow"), P.Coal, if kit.isNight() then 1 else 0.7, 1.1, 1)
 	local drawn, turn = 0, math.random() * 6
+	local striker = if info.attacker then kit.rootOf(info.attacker) else nil
+	local clear = unit(((if striker then root.Position - striker.Position else info.blow)) * FLAT, Vector3.xAxis)
 	kit.host.run({
 		step = function(now: number): boolean
 			local t = now - t0
@@ -322,15 +333,26 @@ local function inhale(row: any, info: HitInfo, root: BasePart, f: Fire)
 				drawn += 1
 				turn += 2.4
 				-- off the burning ground and out of the air, in one bend to the heart
-				local from = f.foot + around(turn) * lerp(3.2, 6.5, math.random()) + UP * lerp(0.3, 4.5, math.random())
+				-- from the sides and from behind them: nothing crosses the one who struck
+				local out = around(turn)
+				if clear:Dot(out) < 0.25 then out = unit(out - clear * (2 * clear:Dot(out)) + clear * 0.3, clear) end
+				local from = f.foot + out * lerp(3.2, 6.5, math.random()) + UP * lerp(0.3, 4.5, math.random())
 				local way = heart - from
 				local far = way.Magnitude
 				local speed = far / 0.2
-				kit.burst(row, { if drawn % 3 == 0 then "Pulled" else "Drawn" }, from, unit(way + UP:Cross(way) * 0.25, UP), Vector3.zero, 1, lerp(0.8, 1.2, math.random()) * speed / 25)
+				kit.burst(row, { if drawn % 3 == 0 then "Pulled" else "Drawn" }, from, unit(way + UP:Cross(way) * (if turn % 2 < 1 then 0.12 else -0.12), UP), Vector3.zero, 1, lerp(0.8, 1.2, math.random()) * speed / 25)
 			end
 			-- the coal: it swells, and just before it lets go it is small and white hot
 			local size = if t < P.Hush then lerp(0.6, P.CoalSize, u) * (1 + 0.12 * math.sin(now * 38)) else P.CoalSize * lerp(0.8, 0.35, (t - P.Hush) / (P.Wait - P.Hush))
-			local x = if workspace.CurrentCamera then workspace.CurrentCamera.CFrame.RightVector else Vector3.xAxis
+			local camera = workspace.CurrentCamera
+			local x = if camera then camera.CFrame.RightVector else Vector3.xAxis
+			if striker and camera then
+				-- behind the back of the one who struck it would be lost: it shows past their shoulder
+				local eye = camera.CFrame.Position
+				local to = unit((heart - eye) * FLAT, x)
+				local past = ((heart - striker.Position) * FLAT):Dot(x)
+				if (striker.Position - eye):Dot(to) < (heart - eye):Dot(to) and math.abs(past) < P.Past then heart += x * (if past < 0 then -P.Past - past else P.Past - past) end
+			end
 			coal.a0.WorldCFrame, coal.a1.WorldCFrame = CFrame.fromMatrix(heart - x * size, x, UP), CFrame.fromMatrix(heart + x * size, x, UP)
 			coal.beam.FaceCamera = true
 			coal.beam.CurveSize0, coal.beam.CurveSize1 = 0, 0
