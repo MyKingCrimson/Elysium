@@ -272,7 +272,7 @@ end
 local function shine(x: number, y: number, z: number, nx: number, ny: number, nz: number): (number, number)
 	local held, open = OilLook.held(x, z, eyeX, eyeZ)
 	local e = OilLook.shineAt(look.shine, x, y, z, nx, ny, nz) * held
-	if e > 0 then
+	if e > 0.01 then -- too dark to see is not worth breaking up
 		e *= OilLook.glintAt(x, z, look.whirl, clock)
 	end
 	local burn = OilLook.burnAt(look.burns, x, z, hulls) * open

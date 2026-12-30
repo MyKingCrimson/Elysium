@@ -523,6 +523,18 @@ local function shine(self: any)
 			far = max(far, sqrt((c.pools[j * 4 + 1] - c.x) ^ 2 + (c.pools[j * 4 + 2] - c.z) ^ 2) + c.pools[j * 4 + 3])
 		end
 		c.reach2 = far * far
+		local spots = c.spots
+		if not spots then
+			spots = {}
+			c.spots = spots
+		end
+		for j = 0, c.n - 1 do
+			local o, heat, r = j * 4, c.pools[j * 4 + 4], c.pools[j * 4 + 3]
+			spots[o + 1], spots[o + 2], spots[o + 3], spots[o + 4] = c.pools[o + 1] - c.x, c.pools[o + 2] - c.z, heat / (r * r), heat
+		end
+		for j = #spots, c.n * 4 + 1, -1 do
+			spots[j] = nil
+		end
 		local w, p = c.whirl, c.patch
 		local sx, sz = if w then w.z - c.z else p.hx, if w then c.x - w.x else p.hz
 		local long = sqrt(sx * sx + sz * sz)
@@ -533,6 +545,7 @@ end
 
 -- Asked by the sea hundreds of times a frame, so everything that is the same for every corner is worked out once, here.
 local S = LOOK.Shine
+local ALONG, ACROSS = 1 / LOOK.Shine.TornLong, 1 / LOOK.Shine.TornWide
 local REACH, WIDE, DIFFUSE, FACING, FULL = 1 / (S.Reach * S.Reach), S.Wide * S.Wide, S.Power * (1 - S.Slope), S.Power * S.Slope * 3, S.Full
 function OilLook.shineAt(list: { number }, x: number, y: number, z: number, nx: number, ny: number, nz: number): number
 	local sum = 0
@@ -574,19 +587,25 @@ function OilLook.burnAt(burns: { any }, x: number, z: number, hulls: { number }?
 	for _, c in burns do
 		local ox, oz = x - c.x, z - c.z
 		if ox * ox + oz * oz < c.reach2 then
-			local pools, heat = c.pools, 0
-			for i = 0, c.n - 1 do
-				local dx, dz, r = x - pools[i * 4 + 1], z - pools[i * 4 + 2], pools[i * 4 + 3]
-				heat = max(heat, (1 - (dx * dx + dz * dz) / (r * r)) * pools[i * 4 + 4])
+			-- four numbers a pool, from the patch's middle: place, share of the heat lost per square stud, heat
+			local spots, heat = c.spots, most
+			for i = 1, #spots, 4 do
+				local dx, dz = ox - spots[i], oz - spots[i + 1]
+				local h = spots[i + 3] - (dx * dx + dz * dz) * spots[i + 2]
+				if h > heat then
+					heat = h
+				end
 			end
 			if heat > most then
 				-- the streaks belong to the patch and travel with it
-				local along, across = ox * c.sx + oz * c.sz, ox * c.sz - oz * c.sx
-				most = max(most, heat * smooth(heat * 1.6 - S.Hold + S.Torn * noise(along / S.TornLong, across / S.TornWide, c.id * 0.37)))
+				local k = heat * 1.6 - S.Hold + S.Torn * noise((ox * c.sx + oz * c.sz) * ALONG, (ox * c.sz - oz * c.sx) * ACROSS, c.id * 0.37)
+				if k > 0 then
+					most = max(most, if k < 1 then heat * k * k * (3 - 2 * k) else heat)
+				end
 			end
 		end
 	end
-	if most > 0 and hulls then
+	if most > 0.01 and hulls then
 		for i = 1, #hulls, 6 do
 			local ax, az, fx, fz = x - hulls[i], z - hulls[i + 1], hulls[i + 2], hulls[i + 3]
 			most *= smooth(max(abs(ax * fx + az * fz) - hulls[i + 4], abs(ax * fz - az * fx) - hulls[i + 5]) / S.HullFree)
