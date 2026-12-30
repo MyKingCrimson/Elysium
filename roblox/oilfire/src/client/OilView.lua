@@ -28,11 +28,12 @@ local patches: { [number]: any } = {}
 local folder: Folder? = nil
 local look: any, flames: { Flame }, flares: { Flame }, lamps: { { at: Attachment, light: PointLight } } = nil, {}, {}, {}
 local mesh: EditableMesh?, meshPart: MeshPart?, verts, spots = nil, nil, {} :: { number }, {} :: { Vector3 }
-local Sea: any, SeaRender: any = nil, nil
+local Sea: any, SeaRender: any, Ships: any = nil, nil, nil
 local whirls: { any } = {}
 local links: { RBXScriptConnection } = {}
 local beat: RBXScriptConnection? = nil
 local clock = 0
+local hulls: { number } = {}
 local eyeX, eyeZ = 0, 0
 
 local function whirlAt(x: number, z: number): any
@@ -209,7 +210,8 @@ local function drawFlames()
 			g.image.ImageRectOffset = Vector2.new(if c.flip then x + sheet.w else x, y)
 			g.image.ImageRectSize = Vector2.new(if c.flip then -sheet.w else sheet.w, sheet.h)
 		end
-		g.at.Position = Vector3.new(c.x, c.y + c.h * (0.5 - LOOK.Foot), c.z)
+		g.at.Position = Vector3.new(c.cx, c.cy, c.cz)
+		g.image.Rotation = -math.deg(c.tilt)
 		g.gui.Size = UDim2.fromScale(c.w, c.h)
 		-- nearer to the eye by a little, or the next wave would cut its feet
 		g.gui.StudsOffset = Vector3.new(0, 0, c.pull)
@@ -268,8 +270,13 @@ end
 
 -- For the sea's own shading pass: how red a corner of the water is, and the foam on it.
 local function shine(x: number, y: number, z: number, nx: number, ny: number, nz: number): (number, number)
-	local e = OilLook.shineAt(look.shine, x, y, z, nx, ny, nz) * OilLook.held(x, z, eyeX, eyeZ)
-	return e * LOOK.Shine.Water, e * LOOK.Shine.Foam
+	local held, open = OilLook.held(x, z, eyeX, eyeZ)
+	local e = OilLook.shineAt(look.shine, x, y, z, nx, ny, nz) * held
+	if e > 0 then
+		e *= OilLook.glintAt(x, z, look.whirl, clock)
+	end
+	local burn = OilLook.burnAt(look.burns, x, z, hulls) * open
+	return e * LOOK.Shine.Water + burn * LOOK.Shine.Burn, e * LOOK.Shine.Foam + burn * LOOK.Shine.BurnFoam
 end
 
 local function sleep()
@@ -281,6 +288,17 @@ local function sleep()
 		SeaRender.shine(nil)
 	end
 	clean()
+end
+
+-- Where the ships are, six numbers each, from the list the sea already reads.
+local function hullsNow(): { number }
+	table.clear(hulls)
+	for _, w in (Ships and Ships.Wakes) or {} do
+		for _, v in { w.x, w.z, -math.sin(w.yaw), -math.cos(w.yaw), w.length / 2, w.beam / 2 } do
+			table.insert(hulls, v)
+		end
+	end
+	return hulls
 end
 
 local function step(dt: number)
@@ -302,7 +320,7 @@ local function step(dt: number)
 	end
 	look:step(math.min(dt, 0.1), clock, patches, {
 		x = at.X, y = at.Y, z = at.Z, fx = focus.X, fy = focus.Y, fz = focus.Z, lx = way.X, lz = way.Z, ly = cf.LookVector.Y, lh = math.sqrt(math.max(1 - cf.LookVector.Y ^ 2, 0)),
-		tan = math.tan(math.rad(camera.FieldOfView / 2)), wide = screen.X / math.max(screen.Y, 1),
+		tan = math.tan(math.rad(camera.FieldOfView / 2)), wide = screen.X / math.max(screen.Y, 1), hulls = hullsNow(),
 	}, height, whirlAt)
 	eyeX, eyeZ = at.X, at.Z
 	drawFlames()
@@ -351,6 +369,9 @@ function OilView.start()
 	Sea = sea and require(sea) :: any
 	local render = Players.LocalPlayer:WaitForChild("PlayerScripts"):FindFirstChild("SeaRender", true)
 	SeaRender = render and require(render) :: any
+	local ships = ReplicatedStorage:FindFirstChild("Ships")
+	local client = ships and ships:FindFirstChild("ShipClient")
+	Ships = client and require(client) :: any
 	local net = ReplicatedStorage:WaitForChild(NET.Folder)
 	table.insert(links, net.AttributeChanged:Connect(function(name)
 		take(net, name)

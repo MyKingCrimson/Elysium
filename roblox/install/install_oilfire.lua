@@ -70,24 +70,24 @@ Config.Look = {
 	EyeNear = 0.25, EyeFull = 0.75, EyeLeast = 60, -- a flame less deep in the picture than this share of its width would fill the screen and is not drawn, from the second share on it is whole; reckoned with this width at least
 	Bob = { 1, 4 }, -- every how many frames a flame near by and one far off takes its height from the water
 	NearBob = 500,
-	Pillar = 3.5, Wall = 2.9, Small = 1.6, Foot = 0.07, Toward = 0.3, TowardMost = 60, TowardShare = 0.4, -- widths as shares of the patch's and the pool's radius; how deep a flame stands in the water; how far it is moved to the eye, as a share of its width, at most so many studs and such a share of the way, so that no wave cuts its foot
+	Line = 1.12, LineTall = { 1.5, 2.9 }, Wall = 2.9, Small = 1.6, Foot = 0.06, TiltMost = 0.6, Sink = 0.55, Sunk = 0.3, HullRoom = 0.45, HideReach = 900, HideLow = 0.3, HideSoft = 0.12, Toward = 0.3, TowardMost = 60, TowardShare = 0.4, -- Line and LineTall: the long wall over a whole patch, over its seen length and the radius; Wall, Small: widths as shares of the pool's radius; Tilt: steepest foot; Sink: seconds in which a flame sinks into its patch, Sunk: its size then; Hull and Hide: room round a hull, how far ships are kept in sight, how low a flame before one gets, how softly; how deep a flame stands in the water; how far it is moved to the eye, as a share of its width, at most so many studs and such a share of the way, so that no wave cuts its foot
 	Glow = 5.5, GlowMin = 0.05, GlowClear = 0.62, GlowOut = 0.45, -- the flare: width as a share of the radius, least width as a share of the distance, its transparency by night, and how it thins close by
-	-- what the sea paints into its own corners: how strongly a fire shines on the water, how far, how much of it comes from the slope that faces it; how much of it the dark water and the white foam take; Swap = studs over which the farthest of them fades for the next; Dark = share of it left beside the camera, growing to all of it between DarkFrom and DarkTo studs, so that the water round your own ship stays black
-	Shine = { Fires = { 5, 7, 9, 12 }, Swap = 150, Power = 1.5, Wide = 1.1, Reach = 1500, Slope = 0.55, Full = 0.75, Water = 1.0, Foam = 2.6, Dark = 0.28, DarkFrom = 90, DarkTo = 750 },
+	-- what the sea paints into its own corners: how strongly a fire shines on the water, how far, how much of it comes from the slope that faces it; how much of it the dark water and the white foam take; Burn, BurnFoam = the burning oil itself, Torn = how ragged it is, TornLong, TornWide = its streaks along and across the stream, BurnDark = share of it left beside the camera, where a broad red floor would hide the water, all of it between BurnFrom and BurnTo studs; the light on the water is broken into glints: studs across one, how many round a whirlpool, studs along one elsewhere, light left between them, light in them, how sparse they are, how fast they change, Hold = how much of a pool stays black between them, HullFree = studs round a hull that has pushed the oil aside; Swap = studs over which the farthest of them fades for the next; Dark = share of it left beside the camera, growing to all of it between DarkFrom and DarkTo studs, so that the water round your own ship stays black
+	Shine = { Fires = { 5, 7, 9, 12 }, Swap = 150, Power = 1.5, Wide = 1.1, Reach = 1500, Slope = 0.55, Full = 0.75, Water = 1.0, Foam = 2.6, Burn = 3.2, BurnFoam = 1.2, Torn = 3.4, TornLong = 120, TornWide = 13, Hold = 1.0, BurnDark = 0.55, BurnFrom = 60, BurnTo = 340, GlintWide = 15, GlintRound = 6, GlintLong = 130, GlintLow = 0.12, GlintHigh = 6, GlintHold = 0, GlintDrift = 0.25, HullFree = 30, Dark = 0.25, DarkFrom = 90, DarkTo = 750 },
 	LampRange = 120, LampUp = 34, LampPower = 5, LampReach = 520, -- engine's longest light
 	FillAt = 60, FillEye = 0.6, FillUp = 34, FillPower = 8, -- the lamp that stands between what the camera looks at (your ship) and the nearest fires, so that hull and sails are lit from the right side however far the fire; FillEye = how much of its way goes to the eye instead, so that the sides you see are the lit ones
 	Flicker = 0.10, FlickerRate = 2.1,
 	Mark = {
-		Oil = 0.55, -- share of the strokes that are burning oil inside a pool; the rest draw its burning edge
+		Oil = 0.65, -- share of the strokes that are burning oil inside a pool; the rest draw its burning edge
 		Life = { 0.6, 1.15 }, Lift = 0.4, Rise = 0.004, -- seconds; studs over the water, and more by this share of the distance, because the drawn sea is coarser far off
-		OilLong = { 5, 20 }, OilWide = 0.13, RimLong = { 6, 15 }, RimWide = 0.12, Most = 0.032, Wide = 0.0045, -- a stroke is never longer than Most of its distance to the eye, never thinner than Wide of it
+		OilLong = { 5, 20 }, OilWide = 0.13, RimLong = { 6, 15 }, RimWide = 0.12, Most = 0.07, Wide = 0.0034, -- a stroke is never longer than Most of its distance to the eye, never thinner than Wide of it
 		Tries = 4, Seen = 0.62, EyeNear = 170, -- places tried to find one in view, cosine of half the view's width, no stroke nearer to the eye than this: close by they would read as sparks, and the flames show the edge there
 	},
 }
 
 -- The pictures: columns and rows, width and height of one frame in pixels, frames, frames a second, height over width on the water. image 0 = not uploaded yet, a plain glow stands in.
 Config.Sheets = {
-	pillar = { image = 0, cols = 7, rows = 7, w = 146, h = 146, frames = 48, rate = 15, tall = 0.92 },
+	pillar = { image = 0, cols = 5, rows = 10, w = 204, h = 102, frames = 48, rate = 15, tall = 0.5 },
 	wall = { image = 0, cols = 6, rows = 8, w = 170, h = 128, frames = 48, rate = 17, tall = 0.75 },
 	glow = { image = 0 },
 }
@@ -480,14 +480,15 @@ table.insert(NEW, { path = 'ReplicatedStorage.OilFire.OilLook', class = 'ModuleS
 local Config = require(script and script.Parent:WaitForChild("OilConfig") or "./OilConfig") :: any
 local OilField = require(script and script.Parent:WaitForChild("OilField") or "./OilField") :: any
 local LOOK, PATCH, MARK, SHEETS = Config.Look, Config.Patch, Config.Look.Mark, Config.Sheets
+-- math.noise repeats every 256 and rounds large numbers off, so the server clock is always folded to 256 before it goes in.
 local sqrt, min, max, clamp, sin, cos, floor, noise, abs = math.sqrt, math.min, math.max, math.clamp, math.sin, math.cos, math.floor, math.noise, math.abs
 local TAU = 2 * math.pi
 local SEATS = 40 -- numbers kept apart for the flames of one patch
 
 -- x, y, z = the eye; fx, fy, fz = what the camera looks at; lx, lz = the level way it looks, one long; tan = tangent of half the field of view, wide = width over height of the screen.
-export type View = { x: number, y: number, z: number, fx: number, fy: number, fz: number, lx: number, lz: number, ly: number, lh: number, tan: number, wide: number }
+export type View = { x: number, y: number, z: number, fx: number, fy: number, fz: number, lx: number, lz: number, ly: number, lh: number, tan: number, wide: number, hulls: { number }? }
 -- One standing flame: its foot in the water at x, y, z; w, h in studs; clear 0..1 how much of it is there; frame counted from 0.
-export type Card = { key: number, want: boolean, on: number, x: number, y: number, z: number, w: number, h: number, clear: number, frame: number, flip: boolean, pillar: boolean, dist: number, pull: number, turn: number }
+export type Card = { key: number, want: boolean, on: number, x: number, y: number, z: number, w: number, h: number, clear: number, frame: number, flip: boolean, pillar: boolean, dist: number, pull: number, turn: number, tilt: number, slope: number, sunk: number, cx: number, cy: number, cz: number }
 export type Flare = { key: number, on: number, want: boolean, x: number, y: number, z: number, w: number, clear: number, pull: number }
 -- A stroke on the water: middle, half its length as a vector, half its thickness as a vector.
 export type Mark = { kind: number, born: number, life: number, x: number, y: number, z: number, ax: number, ay: number, az: number, bx: number, bz: number, up: number, open: number }
@@ -510,7 +511,7 @@ function OilLook.new(level: number): any
 	local n = level + 1
 	local cards, flares, marks, lamps = {}, {}, {}, {}
 	for i = 1, LOOK.Flames[n] + LOOK.Pillars[n] do
-		cards[i] = { key = 0, want = false, on = 0, x = 0, y = 0, z = 0, w = 0, h = 0, clear = 0, frame = 0, flip = false, pillar = false, dist = 0, pull = 0, turn = i }
+		cards[i] = { key = 0, want = false, on = 0, x = 0, y = 0, z = 0, w = 0, h = 0, clear = 0, frame = 0, flip = false, pillar = false, dist = 0, pull = 0, turn = i, tilt = 0, slope = 0, sunk = 0, cx = 0, cy = 0, cz = 0 }
 	end
 	for i = 1, LOOK.Flares do
 		flares[i] = { key = 0, on = 0, want = false, x = 0, y = 0, z = 0, w = 0, clear = 0, pull = 0 }
@@ -525,7 +526,7 @@ function OilLook.new(level: number): any
 	end
 	return setmetatable({
 		n = n, cards = cards, flares = flares, marks = marks, lamps = lamps, due = 0, fit = 1, fitBig = 1, fitGlow = 1, tick = 0, turn = 0, seed = 0,
-		shine = table.create(LOOK.Shine.Fires[n] * 5, 0) :: { number }, fires = LOOK.Shine.Fires[n], rows = {} :: { any }, byId = {} :: { [number]: any }, stats = { flames = 0, area = 0 },
+		shine = table.create(LOOK.Shine.Fires[n] * 5, 0) :: { number }, fires = LOOK.Shine.Fires[n], rows = {} :: { any }, burns = {} :: { any }, byId = {} :: { [number]: any }, stats = { flames = 0, area = 0 },
 	}, OilLook)
 end
 
@@ -578,12 +579,22 @@ local function seat(list: { any }, wanted: { [number]: any }, fill: (any, any) -
 	end
 end
 
--- Where the flame of one seat stands and how big it is. Seat 0 is the pillar over the whole patch, 1 to 6 stand on the pools round it, the rest are low ones between them.
+-- Seat 0: one long burning wall over the whole patch, as long as the patch looks from the eye, so that patches in a line close up into one wall.
+local function line(row: any, view: View): (number, number, number, number)
+	local pools, ex, ez = row.pools, row.x - view.x, row.z - view.z
+	local e = max(sqrt(ex * ex + ez * ez), 1)
+	local px, pz, lo, hi, k = -ez / e, ex / e, math.huge, -math.huge, 0
+	for i = 0, row.n - 1 do
+		local at, r = (pools[i * 4 + 1] - row.x) * px + (pools[i * 4 + 2] - row.z) * pz, pools[i * 4 + 3]
+		lo, hi, k = min(lo, at - r), max(hi, at + r), max(k, pools[i * 4 + 4])
+	end
+	local mid = (lo + hi) / 2
+	return row.x + px * mid, row.z + pz * mid, (hi - lo) * LOOK.Line, k
+end
+
+-- Where the flame of one seat stands and how big it is: 1 to 6 stand on the pools round the patch, the rest are low ones between them.
 local function place(row: any, s: number): (number, number, number, number)
 	local pools, n = row.pools, row.n
-	if s == 0 then
-		return pools[1], pools[2], PATCH.Radius * row.size * LOOK.Pillar * pools[4], 1
-	end
 	local i = if s <= 6 then s else (s - 6) % 7
 	if i >= n then
 		return 0, 0, 0, 0
@@ -672,6 +683,28 @@ local function depth(view: View, dx: number, dz: number, rise: number, w: number
 	return smooth((deep / max(w, LOOK.EyeLeast) - LOOK.EyeNear) / (LOOK.EyeFull - LOOK.EyeNear)), pull
 end
 
+-- 0 to 1: may a flame stand there as far as the ships go? Not on a hull (it pushes the oil aside), and low when it would hide a ship behind it.
+local function off(view: View, dx: number, dz: number, w: number): number
+	local hulls, least = view.hulls, 1
+	if not hulls then
+		return 1
+	end
+	local deep, side = dx * view.lx + dz * view.lz, dz * view.lx - dx * view.lz
+	for i = 1, #hulls, 6 do
+		local hx, hz, fx, fz, half, wide = hulls[i] - view.x, hulls[i + 1] - view.z, hulls[i + 2], hulls[i + 3], hulls[i + 4], hulls[i + 5]
+		local ax, az = dx - hx, dz - hz
+		local away = max(abs(ax * fx + az * fz) - half, abs(ax * fz - az * fx) - wide)
+		least = min(least, smooth(away / (w * LOOK.HullRoom)))
+		local far = hx * view.lx + hz * view.lz
+		if deep > 1 and far > deep and far < LOOK.HideReach then
+			-- both as they stand in the picture, in shares of the distance
+			local gap = abs(side / deep - (hz * view.lx - hx * view.lz) / far) - w * 0.45 / deep - half * 0.5 / far
+			least = min(least, LOOK.HideLow + (1 - LOOK.HideLow) * smooth(gap / LOOK.HideSoft))
+		end
+	end
+	return least
+end
+
 local function flames(self: any, dt: number, now: number, view: View, height: any)
 	local area, tick = 0, self.tick
 	local screen = 4 * view.tan * view.tan * view.wide
@@ -688,7 +721,12 @@ local function flames(self: any, dt: number, now: number, view: View, height: an
 		if not row or row.n == 0 or c.on <= 0 then
 			continue
 		end
-		local x, z, w, k = place(row, s)
+		local x, z, w, k
+		if s == 0 then
+			x, z, w, k = line(row, view)
+		else
+			x, z, w, k = place(row, s)
+		end
 		if w <= 0 or k <= 0 then
 			continue
 		end
@@ -696,20 +734,28 @@ local function flames(self: any, dt: number, now: number, view: View, height: an
 		local dist = sqrt(dx * dx + dz * dz)
 		if c.dist == 0 or (tick + c.turn) % (if dist < LOOK.NearBob then LOOK.Bob[1] else LOOK.Bob[2]) == 0 or c.x == 0 then
 			c.y = height(x, z)
+			-- its foot lies along the slope of the water: no wave may cut it off in a straight line
+			local e = max(dist, 1)
+			local ox, oz = -dz / e * w * 0.35, dx / e * w * 0.35
+			c.slope = clamp((height(x + ox, z + oz) - height(x - ox, z - oz)) / (w * 0.7), -LOOK.TiltMost, LOOK.TiltMost)
 		end
 		local sheet = if c.pillar then SHEETS.pillar else SHEETS.wall
 		-- flames breathe a little; never fast, never by much
-		local breath = 1 + 0.12 * noise(now * 0.7, id * 3.7 + s, 0.5)
-		if c.pillar then
-			w *= 0.8 + 0.4 * rnd(id, 81) -- no two fires far off may look like the same stamp
-		end
-		local tall = sheet.tall * w * row.flare * breath * (if c.pillar then 0.62 + 0.85 * rnd(id, 80) else 0.75 + 0.5 * rnd(id, s + 80))
+		local breath = 1 + 0.12 * noise(now * 0.7 % 256, id * 3.7 + s, 0.5)
+		local tall = if c.pillar
+			then PATCH.Radius * row.size * (LOOK.LineTall[1] + (LOOK.LineTall[2] - LOOK.LineTall[1]) * rnd(id, 80)) * row.flare * breath
+			else sheet.tall * w * row.flare * breath * (0.75 + 0.5 * rnd(id, s + 80))
 		c.x, c.z, c.w, c.h, c.dist = x, z, w, tall, dist
 		local there
 		there, c.pull = depth(view, dx, dz, c.y + tall * 0.43 - view.y, w)
 		-- a dying fire gets smaller, not glassy
 		w, tall = w * sqrt(k), tall * sqrt(k)
-		local clear = c.on * smooth(k * 4) * there
+		-- near the camera, on a hull, or before a ship it sinks into its burning patch instead of turning to glass
+		there = min(there, off(view, dx, dz, w))
+		c.sunk += clamp(there - c.sunk, -dt / LOOK.Sink, dt / LOOK.Sink)
+		there = min(c.sunk, there)
+		w, tall = w * (LOOK.Sunk + (1 - LOOK.Sunk) * there), tall * (LOOK.Sunk * 0.6 + (1 - LOOK.Sunk * 0.6) * there)
+		local clear = c.on * smooth(k * 4) * smooth(there * 1.15)
 		-- the whole of the oil may cover only so much of the screen: a flame right before the eye is drawn smaller, then all the lesser ones together
 		if clear > 0.02 then
 			local one = 0.62 * w * tall / max(screen * dist * dist, 1)
@@ -724,6 +770,12 @@ local function flames(self: any, dt: number, now: number, view: View, height: an
 			end
 			c.w, c.h = w * fit, tall * fit
 			area += one * fit * fit
+			-- the slope as the eye sees it, and the middle of the picture above its foot
+			local e = max(dist, 1)
+			local level = max(1 - c.pull / e, 0.1)
+			c.tilt = math.atan2(c.slope * view.lh, 1) * smooth(level * 2)
+			local half = c.h * (0.5 - LOOK.Foot)
+			c.cx, c.cy, c.cz = x + dz / e * sin(c.tilt) * half, c.y + cos(c.tilt) * half, z - dx / e * sin(c.tilt) * half
 		end
 		c.clear = if clear > 0.02 then clear else 0
 		c.frame = floor(now * sheet.rate * (0.92 + 0.16 * rnd(id, s + 5)) + rnd(id, s + 6) * sheet.frames) % sheet.frames
@@ -892,7 +944,7 @@ local function lamps(self: any, dt: number, now: number, view: View, height: any
 		end
 		local row = if l.key == 1 then nil else self.byId[l.key - 1]
 		l.on = clamp(l.on + (if l.want and (l.key == 1 or row) then dt else -dt) / LOOK.Fade, 0, 1)
-		local shake = 1 + LOOK.Flicker * noise(now * LOOK.FlickerRate, l.key * 5.3, 0.5) * 2
+		local shake = 1 + LOOK.Flicker * noise(now * LOOK.FlickerRate % 256, l.key * 5.3, 0.5) * 2
 		if l.key == 1 then
 			local d = sqrt(dx * dx + dz * dz)
 			if d > 0.0001 then
@@ -932,6 +984,24 @@ local function shine(self: any)
 	for i = n * 5 + 1, #out do
 		out[i] = 0
 	end
+	self.whirl = if self.rows[1] then self.rows[1].whirl else nil
+	local burns = self.burns
+	table.clear(burns)
+	for i = 1, min(#self.rows, most) do
+		local c, far = self.rows[i], 0
+		if c.dist > LOOK.MarkReach then
+			break
+		end
+		for j = 0, c.n - 1 do
+			far = max(far, sqrt((c.pools[j * 4 + 1] - c.x) ^ 2 + (c.pools[j * 4 + 2] - c.z) ^ 2) + c.pools[j * 4 + 3])
+		end
+		c.reach2 = far * far
+		local w, p = c.whirl, c.patch
+		local sx, sz = if w then w.z - c.z else p.hx, if w then c.x - w.x else p.hz
+		local long = sqrt(sx * sx + sz * sz)
+		c.sx, c.sz = if long > 0 then sx / long else 1, if long > 0 then sz / long else 0
+		burns[i] = c
+	end
 end
 
 -- Asked by the sea hundreds of times a frame, so everything that is the same for every corner is worked out once, here.
@@ -958,10 +1028,50 @@ function OilLook.shineAt(list: { number }, x: number, y: number, z: number, nx: 
 	return sum / (1 + FULL * sum)
 end
 
--- Share of the light the water shows at this place: black beside the eye, all of it far off.
-function OilLook.held(x: number, z: number, ex: number, ez: number): number
+-- Rough water breaks a fire's light into glints: thin ones round a whirlpool, along its stream, and across the waves anywhere else.
+function OilLook.glintAt(x: number, z: number, whirl: any, now: number): number
+	local v
+	if whirl then
+		local dx, dz = x - whirl.x, z - whirl.z
+		local r = max(sqrt(dx * dx + dz * dz), 1)
+		v = noise(r / S.GlintWide + now * S.GlintDrift % 256, dx / r * S.GlintRound, dz / r * S.GlintRound)
+	else
+		v = noise(x / S.GlintLong, z / S.GlintWide, now * S.GlintDrift % 256)
+	end
+	return S.GlintLow + S.GlintHigh * smooth(v * 2.2 + S.GlintHold)
+end
+
+-- 0 to 1: how much of the water there is burning oil itself, torn at its edge. The sea paints it into its own corners, so it lies on every wave.
+function OilLook.burnAt(burns: { any }, x: number, z: number, hulls: { number }?): number
+	local most = 0
+	for _, c in burns do
+		local ox, oz = x - c.x, z - c.z
+		if ox * ox + oz * oz < c.reach2 then
+			local pools, heat = c.pools, 0
+			for i = 0, c.n - 1 do
+				local dx, dz, r = x - pools[i * 4 + 1], z - pools[i * 4 + 2], pools[i * 4 + 3]
+				heat = max(heat, (1 - (dx * dx + dz * dz) / (r * r)) * pools[i * 4 + 4])
+			end
+			if heat > most then
+				-- the streaks belong to the patch and travel with it
+				local along, across = ox * c.sx + oz * c.sz, ox * c.sz - oz * c.sx
+				most = max(most, heat * smooth(heat * 1.6 - S.Hold + S.Torn * noise(along / S.TornLong, across / S.TornWide, c.id * 0.37)))
+			end
+		end
+	end
+	if most > 0 and hulls then
+		for i = 1, #hulls, 6 do
+			local ax, az, fx, fz = x - hulls[i], z - hulls[i + 1], hulls[i + 2], hulls[i + 3]
+			most *= smooth(max(abs(ax * fx + az * fz) - hulls[i + 4], abs(ax * fz - az * fx) - hulls[i + 5]) / S.HullFree)
+		end
+	end
+	return most
+end
+
+-- Shares of the light on the water, and of the burning oil in it, that show at this place: little beside the eye, all of it far off.
+function OilLook.held(x: number, z: number, ex: number, ez: number): (number, number)
 	local d = sqrt((x - ex) * (x - ex) + (z - ez) * (z - ez))
-	return S.Dark + (1 - S.Dark) * smooth((d - S.DarkFrom) / (S.DarkTo - S.DarkFrom))
+	return S.Dark + (1 - S.Dark) * smooth((d - S.DarkFrom) / (S.DarkTo - S.DarkFrom)), S.BurnDark + (1 - S.BurnDark) * smooth((d - S.BurnFrom) / (S.BurnTo - S.BurnFrom))
 end
 
 -- patches = by id; view = the eye; height(x, z, ahead?) = the water there now, or so many seconds from now; whirlAt(x, z) = the whirlpool that carries oil born there, or nil.
@@ -1035,11 +1145,12 @@ local patches: { [number]: any } = {}
 local folder: Folder? = nil
 local look: any, flames: { Flame }, flares: { Flame }, lamps: { { at: Attachment, light: PointLight } } = nil, {}, {}, {}
 local mesh: EditableMesh?, meshPart: MeshPart?, verts, spots = nil, nil, {} :: { number }, {} :: { Vector3 }
-local Sea: any, SeaRender: any = nil, nil
+local Sea: any, SeaRender: any, Ships: any = nil, nil, nil
 local whirls: { any } = {}
 local links: { RBXScriptConnection } = {}
 local beat: RBXScriptConnection? = nil
 local clock = 0
+local hulls: { number } = {}
 local eyeX, eyeZ = 0, 0
 
 local function whirlAt(x: number, z: number): any
@@ -1216,7 +1327,8 @@ local function drawFlames()
 			g.image.ImageRectOffset = Vector2.new(if c.flip then x + sheet.w else x, y)
 			g.image.ImageRectSize = Vector2.new(if c.flip then -sheet.w else sheet.w, sheet.h)
 		end
-		g.at.Position = Vector3.new(c.x, c.y + c.h * (0.5 - LOOK.Foot), c.z)
+		g.at.Position = Vector3.new(c.cx, c.cy, c.cz)
+		g.image.Rotation = -math.deg(c.tilt)
 		g.gui.Size = UDim2.fromScale(c.w, c.h)
 		-- nearer to the eye by a little, or the next wave would cut its feet
 		g.gui.StudsOffset = Vector3.new(0, 0, c.pull)
@@ -1275,8 +1387,13 @@ end
 
 -- For the sea's own shading pass: how red a corner of the water is, and the foam on it.
 local function shine(x: number, y: number, z: number, nx: number, ny: number, nz: number): (number, number)
-	local e = OilLook.shineAt(look.shine, x, y, z, nx, ny, nz) * OilLook.held(x, z, eyeX, eyeZ)
-	return e * LOOK.Shine.Water, e * LOOK.Shine.Foam
+	local held, open = OilLook.held(x, z, eyeX, eyeZ)
+	local e = OilLook.shineAt(look.shine, x, y, z, nx, ny, nz) * held
+	if e > 0 then
+		e *= OilLook.glintAt(x, z, look.whirl, clock)
+	end
+	local burn = OilLook.burnAt(look.burns, x, z, hulls) * open
+	return e * LOOK.Shine.Water + burn * LOOK.Shine.Burn, e * LOOK.Shine.Foam + burn * LOOK.Shine.BurnFoam
 end
 
 local function sleep()
@@ -1288,6 +1405,17 @@ local function sleep()
 		SeaRender.shine(nil)
 	end
 	clean()
+end
+
+-- Where the ships are, six numbers each, from the list the sea already reads.
+local function hullsNow(): { number }
+	table.clear(hulls)
+	for _, w in (Ships and Ships.Wakes) or {} do
+		for _, v in { w.x, w.z, -math.sin(w.yaw), -math.cos(w.yaw), w.length / 2, w.beam / 2 } do
+			table.insert(hulls, v)
+		end
+	end
+	return hulls
 end
 
 local function step(dt: number)
@@ -1309,7 +1437,7 @@ local function step(dt: number)
 	end
 	look:step(math.min(dt, 0.1), clock, patches, {
 		x = at.X, y = at.Y, z = at.Z, fx = focus.X, fy = focus.Y, fz = focus.Z, lx = way.X, lz = way.Z, ly = cf.LookVector.Y, lh = math.sqrt(math.max(1 - cf.LookVector.Y ^ 2, 0)),
-		tan = math.tan(math.rad(camera.FieldOfView / 2)), wide = screen.X / math.max(screen.Y, 1),
+		tan = math.tan(math.rad(camera.FieldOfView / 2)), wide = screen.X / math.max(screen.Y, 1), hulls = hullsNow(),
 	}, height, whirlAt)
 	eyeX, eyeZ = at.X, at.Z
 	drawFlames()
@@ -1358,6 +1486,9 @@ function OilView.start()
 	Sea = sea and require(sea) :: any
 	local render = Players.LocalPlayer:WaitForChild("PlayerScripts"):FindFirstChild("SeaRender", true)
 	SeaRender = render and require(render) :: any
+	local ships = ReplicatedStorage:FindFirstChild("Ships")
+	local client = ships and ships:FindFirstChild("ShipClient")
+	Ships = client and require(client) :: any
 	local net = ReplicatedStorage:WaitForChild(NET.Folder)
 	table.insert(links, net.AttributeChanged:Connect(function(name)
 		take(net, name)

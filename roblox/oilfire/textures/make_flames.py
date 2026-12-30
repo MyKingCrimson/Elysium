@@ -51,7 +51,7 @@ def save(out, name):
 def window(w, h):
     """Nothing of a flame or its smoke may reach the border of its cell: it would show as a straight edge."""
     x = (np.arange(w) + .5) / w; y = (np.arange(h) + .5) / h
-    return (ss(.0, .11, x) * ss(.0, .11, 1 - x) * ss(.0, .12, y)[:, None] * ss(.0, .035, 1 - y)[:, None])[..., None]
+    return (ss(.0, .11, x) * ss(.0, .11, 1 - x) * ss(.0, .12, y)[:, None] * np.stack([ss(.01 + .05 * v, .10 + .16 * v, 1 - y) for v in .5 + .5 * np.sin(x * 23 + 2 * np.sin(x * 9))], 1))[..., None]
 def sheet(name, cols, rows, cw, ch, cell):
     out = np.zeros((rows * ch, cols * cw, 4), np.float32); soft = window(cw - 4, ch - 4)
     for f in range(48):
@@ -59,14 +59,14 @@ def sheet(name, cols, rows, cw, ch, cell):
     save(out, name)
 WALL, TOWER, TOWER2 = film('wall2'), film('tower'), film('tower2')
 def field(f):
-    """A whole burning patch in one picture: two walls of fire side by side, one pillar and a lower one behind them."""
-    to = np.zeros((640, 720, 4), np.float32)
-    lay(to, small(paint(frame(TOWER, f + 9), .10, 11), 400, 600), 330, 24)
-    lay(to, small(paint(frame(TOWER2, f + 31), .10, 13), 300, 420)[:, ::-1], 515, 16)
-    lay(to, small(paint(frame(WALL, f + 20), .10, 3), 400, 262), 212, 14)
-    lay(to, small(paint(frame(WALL, f + 41), .10, 7), 420, 236)[:, ::-1], 500, 6)
+    """A long burning wall: five flames of uneven height side by side, each at another moment, smoke of two pillars behind them, gaps between."""
+    to = np.zeros((408, 816, 4), np.float32)
+    lay(to, small(paint(frame(TOWER, f + 9), .10, 11), 230, 396), 300, 12)
+    lay(to, small(paint(frame(TOWER2, f + 31), .10, 13), 210, 330)[:, ::-1], 590, 12)
+    for at, w, h, turn, seed, y in ((130, 270, 175, 20, 3, 8), (300, 300, 262, 3, 5, 4), (455, 250, 170, 41, 7, 10), (585, 300, 232, 29, 9, 2), (705, 230, 140, 12, 15, 9)):
+        p = small(paint(frame(WALL, f + turn), .10, seed), w, h); lay(to, p[:, ::-1] if seed % 4 == 1 else p, at, y)
     return to
-sheet('field', 7, 7, 146, 146, field)
+sheet('field', 5, 10, 204, 102, field)
 sheet('wall', 6, 8, 170, 128, lambda f: paint(frame(WALL, f), .10, 3))
 n = 256; g = np.linspace(-1, 1, n); r = np.hypot(*np.meshgrid(g, g)); a = np.clip(1 - r, 0, 1); al = .75 * a ** 2.6 + .25 * np.exp(-(r / .10) ** 2) * (r < 1)
 c = np.array([1, .13, .035]) + (np.array([1, .45, .12]) - np.array([1, .13, .035])) * (np.exp(-(r / .10) ** 2))[..., None]
