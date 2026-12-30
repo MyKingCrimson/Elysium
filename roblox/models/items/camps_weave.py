@@ -55,14 +55,15 @@ def netted(step=0.26, thick=0.018, over=None):
     return dict(relief=lambda c: 0.020 * lines(c)[0] + 0.012 * lines(c)[1] * lines(c)[0], layers=lambda c, h: [(lines(c)[0], ROPE)])
 
 
-def tin(wide=0.23, high=0.17):
+def tin(wide=0.23, high=0.17, x=None, y=None):
     """dict(relief=, layers=): old tin cut into plates and nailed on in rows, each row over the next like shingles on a boat house."""
     def at(c):
-        row = np.floor(c.eb / high)
-        px = (c.x / wide + 0.5 * (row % 2)) % 1 - 0.5
-        t = c.eb / high - row  # 0 at the foot of a plate
+        across, up = c.x if x is None else x(c), c.eb if y is None else y(c)
+        row = np.floor(up / high)
+        px = (across / wide + 0.5 * (row % 2)) % 1 - 0.5
+        t = up / high - row  # 0 at the foot of a plate
         round_ = 0.42 * (np.abs(px) * 2) ** 2.6
-        return px, t, round_, (np.sin(np.floor(c.x / wide + 0.5 * (row % 2)) * 12.9 + row * 78.2) * 43758.5) % 1
+        return px, t, round_, (np.sin(np.floor(across / wide + 0.5 * (row % 2)) * 12.9 + row * 78.2) * 43758.5) % 1
     inside = lambda c: smooth(-0.05, 0.05, at(c)[1] - at(c)[2]) * smooth(0.5, 0.46, np.abs(at(c)[0]))
     return dict(relief=lambda c: 0.030 * inside(c) * (1 - 0.7 * at(c)[1]) + 0.007 * at(c)[3], layers=lambda c, h: [(0.85 * (1 - inside(c)), flat("#2B3338")), (0.22 * (at(c)[3] > 0.75), flat("#7A6A58")), (0.45 * smooth(0.20, 0.05, at(c)[1] - at(c)[2]) * inside(c), flat("#CFDADE"))])
 
