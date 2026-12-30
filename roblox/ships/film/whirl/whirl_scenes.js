@@ -10,14 +10,14 @@ module.exports={
  // the film: in from the race, out again, and over the brim
  f1:{...WH,ships:[seen(J(1000,1,'down',2,100,60))],at:10.5},
  f2:{...DAY,ships:[J(620,1,'good',4,100,60)],at:3,beside:[-150,46,-90,16,10],fov:58},
- f3:{...DAY,ships:[J(300,1,'adrift',3,100,60)],at:1.2,post:[4.1,190,120,30],fov:62},
+ f3:{...DAY,ships:[J(300,1,'adrift',3,100,60)],at:1.4,post:[4.3,135,200,25],fov:62},
  // straight down, under the chart
  chart:{...DAY,ships:[J(720,1,'good',3,100,2)],eye:[0,4600,1],aim:[0,0,0],fov:44,mid:[9770,2260],shade:200,o:{...DAY.o,haze:[9000,90000]},g:{lamp:[.62,.64,.72],sunC:[.40,.37,.36]},bare:1},
  arrive:{...WH,ships:[seen(J(1000,1,'down',2,100,60))],at:13.5},
  white:{...WH,ships:[seen(J(720,1,'good',3,100,90))],at:22},
  dark:{...WH,ships:[seen(J(720,1,'good',3,100,90))],at:30},
- line:{...DAY,ships:[{file:'fleet/coaster.glb',scale:.72,ride:['pair',1,620,A0,'-','-',100,80],hull:[13,5,2],dress:{crew:[]}},{...J(0),ride:['pair',2,620,A0,'-','-',100,80]}],line:[[0,9,46],[0,5,-11]],at:AT0,both:[165,62,22,2],fov:64},
+ line:{...DAY,ships:[{file:'fleet/coaster.glb',scale:.72,ride:['pair',1,620,A0,'-','-',100,80],hull:[13,5,2],dress:{crew:[]}},{...J(0),ride:['pair',2,620,A0,'-','-',100,80]}],line:[[0,9,46],[0,5,-11]],at:AT0,both:[165,120,22,2],wake:1,fov:64},
  race:{...DAY,ships:[J(620,1,'good',4,100,60)],at:6,beside:[-150,46,-90,16,10],fov:58},
  edge:{...DAY,ships:[J(330,1,'adrift',3,100,60)],at:3,beside:[-150,60,-120,-10,0],fov:60},
- brim:{...DAY,ships:[J(260,1,'adrift',3,100,60)],at:3,beside:[-110,75,70,-5,0],fov:62},
+ brim:{...DAY,ships:[J(300,1,'adrift',3,100,60)],at:4,post:[4.3,135,200,25],fov:62},
 };

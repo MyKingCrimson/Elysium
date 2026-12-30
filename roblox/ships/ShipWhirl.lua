@@ -33,7 +33,11 @@ function ShipWhirl.over(sea: any, whirl: Whirl?): any
 	end
 	local current = sea.current
 	return {
-		height = sea.height, ground = sea.ground, current = current, whirl = whirl,
+		height = sea.height, current = current, whirl = whirl,
+		-- its slope lies far below the sea bed round it, and there is no floor to strike in there
+		ground = function(x: number, z: number): number
+			return whirl(x, z, 0) and -1e5 or sea.ground(x, z)
+		end,
 		drag = function(x: number, z: number, t: number, fx: number, fz: number, load: number, half: number): (number, number, number)
 			local r, foam, sx, sz, ease = whirl(x, z, t)
 			if not r then
@@ -101,6 +105,28 @@ end
 -- Over the edge: does ship and crew arrive together, and how does she look?
 function ShipWhirl.fate(share: number): (boolean, number)
 	return share > W.Holds, share * W.FallKeeps
+end
+
+-- Over the brim: her bow is drawn in and tips first, the stern rises, then all of her goes. The server and every client
+-- work it out from the same moment: plunge() keeps how she came to the edge, falling() says where she is k seconds later.
+function ShipWhirl.plunge(sea: any, s: any): any
+	local fx, fz = -sin(s.yaw), -cos(s.yaw)
+	local cx, cz = sea.current(s.x, s.z, s.t)
+	local r, _, sx, sz = sea.whirl(s.x, s.z, s.t)
+	local d = W.Fall
+	local ix, iz = r and -sz or 0, r and sx or 0 -- towards the middle
+	return {
+		x = s.x, y = s.y, z = s.z, yaw = s.yaw, pitch = s.pitch, vx = fx * s.u + cx + ix * d.In, vz = fz * s.u + cz + iz * d.In,
+		turn = r and clamp(ShipWhirl.near(math.atan2(-ix, -iz), s.yaw), -d.Turn, d.Turn) or 0,
+	}
+end
+function ShipWhirl.falling(p: any, k: number): (number, number, number, number, number)
+	local d = W.Fall
+	local way = (1 - exp(-k * d.Slows)) / d.Slows
+	local tip = clamp(k / d.Tips, 0, 1)
+	tip = tip * tip * (3 - 2 * tip)
+	local drop = k < d.Rush and d.Drop * k * k or d.Drop * d.Rush * (2 * k - d.Rush)
+	return p.x + p.vx * way, p.y - drop, p.z + p.vz * way, p.yaw + p.turn * tip, p.pitch + (-d.Steep - p.pitch) * tip
 end
 
 function ShipWhirl.near(a: number, b: number): number

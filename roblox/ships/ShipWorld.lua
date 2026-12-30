@@ -24,6 +24,7 @@ export type Ship = {
 	boons: { [string]: number }?, lit: number?, -- noise a burning lantern adds
 	ring: number?, calledAt: number?, foamy: boolean?, wreckAt: number?, -- in a whirlpool: how far in, the last call of dark water, white water under her, the last wreck she met
 	gone: number?, -- over the brim since then
+	plunge: any?, -- and how she came to it (ShipWhirl.plunge)
 	fit: { string }, -- fitted parts, for those who draw her
 	hands: { [string]: number }, -- what the state of the crew does just now (Company.crew)
 	posts: { [string]: Who }?, -- batteries a player holds: only that player looses them
@@ -417,7 +418,7 @@ local function inWhirl(self: World, ship: Ship, dt: number)
 		return
 	end
 	if ring == #Maelstrom.Rings then
-		ship.gone = s.t
+		ship.gone, ship.plunge = s.t, ShipWhirl.plunge(self.sea, s)
 		self:setHelm(ship.id, nil)
 		self:unlash(ship.id)
 		self:untether(ship.id, false)
@@ -463,8 +464,7 @@ local function stepShip(self: World, ship: Ship, wind: ShipSim.Wind, dt: number)
 	if ship.gone then
 		s.t += dt -- down the wall of water: nobody steers and nothing floats
 		s.u *= 1 - dt
-		s.y -= 30 * dt * min(s.t - ship.gone, 3)
-		s.pitch = max(s.pitch - 0.25 * dt, -0.8)
+		s.x, s.y, s.z, s.yaw, s.pitch = ShipWhirl.falling(ship.plunge, s.t - ship.gone)
 		return
 	end
 	if ship.captain and not d.sinkingAt and not d.crippled then

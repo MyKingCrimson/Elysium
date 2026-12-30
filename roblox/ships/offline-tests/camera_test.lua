@@ -69,4 +69,22 @@ do
 	check("rises above a wave the sails hide, never to the side, and comes down slowly", aside < 1e-6 and far > 15 and fastest < 45 and gone > 9 and math.abs(last) < 2, string.format("%.0f studs, %.0f a second at most, still %.0f after one second", far, fastest, gone))
 end
 
+-- down the slope of a whirlpool: the camera rises with the falling bow, looks down with it, stays in the middle, and comes back when she is out
+do
+	local cam = ShipCamera.new(0, 0)
+	local pose = { x = 0, y = 0, z = 0, yaw = 0, roll = 0, pitch = -0.3 }
+	local view = { pose = pose, hull = "Jaeger", sail = 2, look = { yaw = 0, pitch = -0.2 }, aiming = false, foe = nil, aspect = 16 / 9, sea = function() return -100 end, whirl = 700 }
+	local x0, y0 = ShipCamera.frame(cam, 0, 1 / 60, view)
+	local aside, fastest, last, y, pitch = math.abs(x0), 0, y0, 0, 0
+	for i = 1, 60 * 5 do
+		local x
+		x, y, _, _, pitch = ShipCamera.frame(cam, i / 60, 1 / 60, view)
+		aside, fastest, last = math.max(aside, math.abs(x)), math.max(fastest, math.abs(y - last) * 60), y
+	end
+	check("on the slope it leans with the ship, in the middle, without haste", aside < 1e-6 and y - y0 > 30 and pitch < -0.55 and fastest < 60, string.format("%.0f studs higher, %.2f rad down, %.0f a second", y - y0, pitch, fastest))
+	view.whirl, pose.pitch = nil, 0
+	for i = 1, 60 * 6 do _, y, _, _, pitch = ShipCamera.frame(cam, 5 + i / 60, 1 / 60, view) end
+	check("and stands as before when she is clear", math.abs(y - y0) < 1.5 and math.abs(pitch + 0.2) < 0.01)
+end
+
 print(fails == 0 and "ALL OK" or fails .. " FAILED")

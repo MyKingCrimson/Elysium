@@ -1,6 +1,6 @@
 --!strict
 -- Purpose: the helm's own copy of the ship: moves at once, takes the server's word, never jumps for the eye.
--- Dependencies: ShipConfig, ShipSim.
+-- Dependencies: ShipConfig, ShipSim, ShipWhirl.
 -- Public: ShipPredict.new(state, sea, wind), :steer(input), :frame(now, dt) -> pose, :server(packed, mods, inputLag), :fall(at).
 --
 -- The server's state is older than ours by half a round trip. We start again from
@@ -9,6 +9,7 @@
 
 local ShipConfig = require("./ShipConfig")
 local ShipSim = require("./ShipSim")
+local ShipWhirl = require("./ShipWhirl")
 
 local exp, abs, min, sqrt = math.exp, math.abs, math.min, math.sqrt
 local DT = ShipConfig.Sim.Step
@@ -55,9 +56,9 @@ function ShipPredict.frame(self: Predict, now: number, dt: number): Pose
 	local s = self.sim
 	if self.gone then -- over the brim of a whirlpool: she falls, nothing carries her
 		local k = math.max(now - self.gone, 0)
-		self.pose.y = self.fellFrom - (k < 3 and 15 * k * k or 135 + 90 * (k - 3))
-		self.pose.pitch = math.max(self.pose.pitch - 0.25 * dt, -0.8)
-		return self.pose
+		local p = self.pose
+		p.x, p.y, p.z, p.yaw, p.pitch = ShipWhirl.falling(self.plunge, k)
+		return p
 	end
 	local n = 0
 	while s.t < now and n < ShipConfig.Sim.MaxSteps do
@@ -77,7 +78,9 @@ function ShipPredict.frame(self: Predict, now: number, dt: number): Pose
 end
 
 function ShipPredict.fall(self: Predict, at: number)
-	self.gone, self.fellFrom = at, self.pose.y
+	local p, s = self.pose, self.sim
+	-- as she is seen now, so that nothing jumps
+	self.gone, self.plunge = at, ShipWhirl.plunge(self.sea, { x = p.x, y = p.y, z = p.z, yaw = p.yaw, pitch = p.pitch, u = s.u, t = s.t })
 end
 
 -- The server's word. `lag`: seconds its input was behind ours when it wrote this state.

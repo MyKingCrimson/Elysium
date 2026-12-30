@@ -378,7 +378,7 @@ Status Dec 24: written and tested offline only (`roblox/ships/offline-tests/`). 
 | Gunnery (pure) | `ships/ShipGunnery.lua` | `aim`, `allowed`, `volley`, `at`, `lay`, `preview`, `hitShip`, `mounts` | none | `ShipConfig.Weapons` |
 | Damage (pure) | `ships/ShipDamage.lua` | `new`, `hit`, `weakPoint`, `wave`, `ram`, `tick`, `mend`, `repair`, `flags`, `mods` | none | `ShipConfig.Combat` |
 | The rules of a fight (pure) | `ships/ShipWorld.lua` | `spawn`, `setHelm`, `input`, `fire`, `step`, `near`, `strike`, `push`, `hold`, `repair`, `lash`, `claim`, `ownerLeft`, `ownerBack` | the `emit` function it is given | `ShipConfig.Combat`, `.Net` |
-| Whirlpool rules for ships (pure) | `ships/ShipWhirl.lua` | `over(sea, whirl)` (the sea with a whirlpool's grip on a hull, for ShipSim), `drag`, `ring`, `strain`, `course`, `wreck(w, i, t)`, `fate(share)` | `ring`, `lull`, `wreck`, `taken` from ShipWorld | `ShipConfig.Whirl` |
+| Whirlpool rules for ships (pure) | `ships/ShipWhirl.lua` | `over(sea, whirl)` (the sea with a whirlpool's grip on a hull, for ShipSim), `drag`, `ring`, `strain`, `course`, `wreck(w, i, t)`, `plunge(sea, state)` + `falling(plunge, seconds)` (over the brim, the same sums on server and client), `fate(share)` | `ring`, `lull`, `wreck`, `taken` from ShipWorld | `ShipConfig.Whirl` |
 | NPC captains (pure) | `ships/ShipCaptain.lua` | `new(world, opts)` | none | `opts` |
 | Decks (pure) | `ships/ShipDeck.lua` | `floors`, `aboard`, `carry`, `wheel`, `believable` | none | `ShipConfig.Net.DeckReach` |
 | Helm prediction (pure) | `ships/ShipPredict.lua` | `new`, `steer`, `frame`, `server` | none | `ShipConfig.Net` |

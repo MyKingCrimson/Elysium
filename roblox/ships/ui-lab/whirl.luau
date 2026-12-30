@@ -1,6 +1,6 @@
 -- Purpose: what the captain reads in the great whirlpool: the same wheel as helm.luau, with a whirlpool in the stub's sea. GAIN: studs/s outward, FOAM: white water under her.
 GAIN, FOAM, FROM = 0, 1, 1000
-do local was = MODS.Sea MODS.Sea = function() local sea = type(was) == "function" and was() or was sea.whirl = function(_, _, t) return 700 + GAIN * (t - FROM), FOAM, 1, 0 end return sea end end
+do local was = MODS.Sea MODS.Sea = function() local sea = type(was) == "function" and was() or was sea.whirl = function(_, _, t) return 700 + GAIN * (t - FROM), FOAM, -0.867, -0.497 end return sea end end
 local L = LAB
 local storage, uis = game:GetService("ReplicatedStorage"), game:GetService("UserInputService")
 local ShipSim, Client = require(storage.ShipSim), require(storage.ShipClient)
@@ -27,7 +27,7 @@ Client.start()
 local FRAME
 local s = ShipSim.new("Jaeger", 0, 0, 0, CLOCK)
 local ev = folder.Event.OnClientEvent
-ev:Fire("spawned", { id = 1, hull = "Jaeger", owner = 7, helm = 0, health = 1500, maxHealth = 1800, flags = 0, state = ShipSim.pack(s), fit = { "RedLantern", "StormCanvas", "AshBowArms" } })
+ev:Fire("spawned", { id = 1, hull = "Jaeger", owner = 7, helm = 0, health = 1800, maxHealth = 1800, flags = 0, state = ShipSim.pack(s), fit = { "RedLantern", "StormCanvas", "AshBowArms" } })
 local function frames(n) for _ = 1, n do CLOCK += 1 / 60 for _, fn in BOUND do fn(1 / 60) end end end
 local x, y, z = ShipSim.toWorld(s, 0, 18.4, 30)
 root.CFrame = CFrame.new(x, y, z)
@@ -37,15 +37,16 @@ ev:Fire("helm", 1, 7) assert(Client.atHelm(), "helm")
 local cas = game:GetService("ContextActionService")
 local B, E = Enum.UserInputState.Begin, Enum.UserInputState.End
 local key = { UserInputType = Enum.UserInputType.Keyboard }
-for _ = 1, 3 do cas.BOUND.ShipSailUp("ShipSailUp", B, key) end
+for _ = 1, 2 do cas.BOUND.ShipSailUp("ShipSailUp", B, key) end
 local function hud(name, gain, foam, title, text, warn)
 	GAIN, FOAM, FROM = gain, foam, CLOCK
 	if title then require(storage.ElysiumUI).toast("On deck", title, text, warn and "warn" or nil, 5) end
-	folder.State.OnClientEvent:Fire(1, ShipSim.pack(s), 0, 1620, 0.95, 0, 1, 1, 1, 1, 0, 1, 1, 0.3, 3, 0, false, 64)
+	folder.State.OnClientEvent:Fire(1, ShipSim.pack(s), 0, 1800, 0.95, 0, 1, 1, 1, 1, 0, 1, 1, 0.3, 3, 0, false, 64)
 	frames(100)
 	L.shot(name)
 end
 hud("40-race", -8, 1, "She's in the race", "Never show the stream her side. Slant out along it, with every sail that holds.", true)
+cas.BOUND.ShipSailUp("ShipSailUp", B, key)
 CLOCK += 8 hud("41-white", -4, 1)
 CLOCK += 8 hud("42-dark", 9, 0, "Dark water", "The pull slackens. Gain what you can.")
 print("whirl: all ok")

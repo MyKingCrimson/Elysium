@@ -289,6 +289,7 @@ ShipConfig.Whirl = {
 	Holds = 0.35, FallKeeps = 0.6, -- share of the hull with which she survives the Falls, and what she keeps of it
 	Shun = 1500, -- studs from the middle at which a captain who is no player turns back
 	CallEvery = 14, -- seconds between two calls of dark water
+	Fall = { In = 30, Turn = 1, Slows = 0.9, Tips = 1.8, Steep = 1.15, Drop = 15, Rush = 3 }, -- studs/s inward, radians her bow is drawn round, 1/s, seconds until she stands on her head, radians, studs/s2 / 2, seconds until she falls no faster
 	Swallow = 7, -- seconds from the brim until she is out of sight
 }
 
@@ -1062,7 +1063,11 @@ function ShipWhirl.over(sea: any, whirl: Whirl?): any
 	end
 	local current = sea.current
 	return {
-		height = sea.height, ground = sea.ground, current = current, whirl = whirl,
+		height = sea.height, current = current, whirl = whirl,
+		-- its slope lies far below the sea bed round it, and there is no floor to strike in there
+		ground = function(x: number, z: number): number
+			return whirl(x, z, 0) and -1e5 or sea.ground(x, z)
+		end,
 		drag = function(x: number, z: number, t: number, fx: number, fz: number, load: number, half: number): (number, number, number)
 			local r, foam, sx, sz, ease = whirl(x, z, t)
 			if not r then
@@ -1132,6 +1137,28 @@ function ShipWhirl.fate(share: number): (boolean, number)
 	return share > W.Holds, share * W.FallKeeps
 end
 
+-- Over the brim: her bow is drawn in and tips first, the stern rises, then all of her goes. The server and every client
+-- work it out from the same moment: plunge() keeps how she came to the edge, falling() says where she is k seconds later.
+function ShipWhirl.plunge(sea: any, s: any): any
+	local fx, fz = -sin(s.yaw), -cos(s.yaw)
+	local cx, cz = sea.current(s.x, s.z, s.t)
+	local r, _, sx, sz = sea.whirl(s.x, s.z, s.t)
+	local d = W.Fall
+	local ix, iz = r and -sz or 0, r and sx or 0 -- towards the middle
+	return {
+		x = s.x, y = s.y, z = s.z, yaw = s.yaw, pitch = s.pitch, vx = fx * s.u + cx + ix * d.In, vz = fz * s.u + cz + iz * d.In,
+		turn = r and clamp(ShipWhirl.near(math.atan2(-ix, -iz), s.yaw), -d.Turn, d.Turn) or 0,
+	}
+end
+function ShipWhirl.falling(p: any, k: number): (number, number, number, number, number)
+	local d = W.Fall
+	local way = (1 - exp(-k * d.Slows)) / d.Slows
+	local tip = clamp(k / d.Tips, 0, 1)
+	tip = tip * tip * (3 - 2 * tip)
+	local drop = k < d.Rush and d.Drop * k * k or d.Drop * d.Rush * (2 * k - d.Rush)
+	return p.x + p.vx * way, p.y - drop, p.z + p.vz * way, p.yaw + p.turn * tip, p.pitch + (-d.Steep - p.pitch) * tip
+end
+
 function ShipWhirl.near(a: number, b: number): number
 	return (a - b + pi) % (2 * pi) - pi
 end
@@ -1165,6 +1192,7 @@ export type Ship = {
 	boons: { [string]: number }?, lit: number?, -- noise a burning lantern adds
 	ring: number?, calledAt: number?, foamy: boolean?, wreckAt: number?, -- in a whirlpool: how far in, the last call of dark water, white water under her, the last wreck she met
 	gone: number?, -- over the brim since then
+	plunge: any?, -- and how she came to it (ShipWhirl.plunge)
 	fit: { string }, -- fitted parts, for those who draw her
 	hands: { [string]: number }, -- what the state of the crew does just now (Company.crew)
 	posts: { [string]: Who }?, -- batteries a player holds: only that player looses them
@@ -1558,7 +1586,7 @@ local function inWhirl(self: World, ship: Ship, dt: number)
 		return
 	end
 	if ring == #Maelstrom.Rings then
-		ship.gone = s.t
+		ship.gone, ship.plunge = s.t, ShipWhirl.plunge(self.sea, s)
 		self:setHelm(ship.id, nil)
 		self:unlash(ship.id)
 		self:untether(ship.id, false)
@@ -1604,8 +1632,7 @@ local function stepShip(self: World, ship: Ship, wind: ShipSim.Wind, dt: number)
 	if ship.gone then
 		s.t += dt -- down the wall of water: nobody steers and nothing floats
 		s.u *= 1 - dt
-		s.y -= 30 * dt * min(s.t - ship.gone, 3)
-		s.pitch = max(s.pitch - 0.25 * dt, -0.8)
+		s.x, s.y, s.z, s.yaw, s.pitch = ShipWhirl.falling(ship.plunge, s.t - ship.gone)
 		return
 	end
 	if ship.captain and not d.sinkingAt and not d.crippled then
@@ -2173,7 +2200,7 @@ return ShipDeck
 table.insert(NEW, { path = 'ReplicatedStorage.Ships.ShipPredict', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: the helm's own copy of the ship: moves at once, takes the server's word, never jumps for the eye.
--- Dependencies: ShipConfig, ShipSim.
+-- Dependencies: ShipConfig, ShipSim, ShipWhirl.
 -- Public: ShipPredict.new(state, sea, wind), :steer(input), :frame(now, dt) -> pose, :server(packed, mods, inputLag), :fall(at).
 --
 -- The server's state is older than ours by half a round trip. We start again from
@@ -2182,6 +2209,7 @@ table.insert(NEW, { path = 'ReplicatedStorage.Ships.ShipPredict', class = 'Modul
 
 local ShipConfig = require(script.Parent:WaitForChild("ShipConfig")) :: any
 local ShipSim = require(script.Parent:WaitForChild("ShipSim")) :: any
+local ShipWhirl = require(script.Parent:WaitForChild("ShipWhirl")) :: any
 
 local exp, abs, min, sqrt = math.exp, math.abs, math.min, math.sqrt
 local DT = ShipConfig.Sim.Step
@@ -2228,9 +2256,9 @@ function ShipPredict.frame(self: Predict, now: number, dt: number): Pose
 	local s = self.sim
 	if self.gone then -- over the brim of a whirlpool: she falls, nothing carries her
 		local k = math.max(now - self.gone, 0)
-		self.pose.y = self.fellFrom - (k < 3 and 15 * k * k or 135 + 90 * (k - 3))
-		self.pose.pitch = math.max(self.pose.pitch - 0.25 * dt, -0.8)
-		return self.pose
+		local p = self.pose
+		p.x, p.y, p.z, p.yaw, p.pitch = ShipWhirl.falling(self.plunge, k)
+		return p
 	end
 	local n = 0
 	while s.t < now and n < ShipConfig.Sim.MaxSteps do
@@ -2250,7 +2278,9 @@ function ShipPredict.frame(self: Predict, now: number, dt: number): Pose
 end
 
 function ShipPredict.fall(self: Predict, at: number)
-	self.gone, self.fellFrom = at, self.pose.y
+	local p, s = self.pose, self.sim
+	-- as she is seen now, so that nothing jumps
+	self.gone, self.plunge = at, ShipWhirl.plunge(self.sea, { x = p.x, y = p.y, z = p.z, yaw = p.yaw, pitch = p.pitch, u = s.u, t = s.t })
 end
 
 -- The server's word. `lag`: seconds its input was behind ours when it wrote this state.
@@ -2313,16 +2343,18 @@ local CFG = {
 	Wider = 0.14, -- how much further back she stands meanwhile
 	Ahead = 1.4, WaveFrom = 5, WaveFull = 18, -- a wave that stands this much higher, this many ship lengths ahead, is one the captain must see past the sails
 	PeekUp = 0.2, PeekMax = 26, PeekOut = 1.3, PeekBack = 0.45, -- ship lengths up, studs at most, and how quickly there and back (1/s). Never to the side: the captain stays in the middle
+	SteepFrom = 1500, SteepFull = 1000, SteepEase = 1.6, SteepLift = 0.1, SteepMost = 0.35, -- on a whirlpool's slope (studs from its middle) the camera leans with the ship and a little higher, so deck, crew and the course over the stern stay in the picture (1/s, then parts of its distance, radians)
 	Kick = 1.3, KickRoll = 0.022, KickEase = 11, -- studs, radians, 1/s: one push, no shaking
 }
 
 export type Look = { yaw: number, pitch: number }
 export type View = {
-	pose: { x: number, y: number, z: number, yaw: number, roll: number }, hull: string, sail: number, look: Look, aiming: boolean,
+	pose: { x: number, y: number, z: number, yaw: number, roll: number, pitch: number? }, hull: string, sail: number, look: Look, aiming: boolean,
 	foe: { x: number, z: number }?, aspect: number, sea: (number, number) -> number,
+	whirl: number?, -- studs from the middle of a whirlpool she is in
 }
 export type Cam = {
-	yaw: number, y: number, hold: number, wide: number, kick: number, side: number, peek: number,
+	yaw: number, y: number, hold: number, wide: number, kick: number, side: number, peek: number, steep: number, tilt: number,
 	foeId: number?, foeTill: number, touchedAt: number,
 }
 
@@ -2333,7 +2365,7 @@ local function wrap(a: number): number
 end
 
 function ShipCamera.new(yaw: number, y: number): Cam
-	return { yaw = yaw, y = y, hold = -1, wide = 0, kick = 0, side = 1, peek = 0, foeId = nil, foeTill = -1, touchedAt = -1 }
+	return { yaw = yaw, y = y, hold = -1, wide = 0, kick = 0, side = 1, peek = 0, steep = 0, tilt = 0, foeId = nil, foeTill = -1, touchedAt = -1 }
 end
 
 -- weight 0 to 1. Blows that arrive together make one kick, not a rattle.
@@ -2373,12 +2405,19 @@ function ShipCamera.frame(c: Cam, now: number, dt: number, v: View): (number, nu
 	local peek = cos(look.yaw) > 0.7 and not v.aiming and clamp((wave - CFG.WaveFrom) / (CFG.WaveFull - CFG.WaveFrom), 0, 1) or 0
 	c.peek += (peek - c.peek) * (1 - exp(-dt * (peek > c.peek and CFG.PeekOut or CFG.PeekBack)))
 
+	local r = v.whirl
+	local steep = r and not v.aiming and clamp((CFG.SteepFrom - r) / (CFG.SteepFrom - CFG.SteepFull), 0, 1) or 0
+	local slow = 1 - exp(-dt * CFG.SteepEase)
+	c.steep += (steep - c.steep) * slow
+	c.tilt += (clamp(pose.pitch or 0, -CFG.SteepMost, CFG.SteepMost) - c.tilt) * slow
+	local lean = (c.tilt - CFG.SteepLift) * c.steep * math.max(cos(look.yaw), 0)
+
 	local function stand(): (number, number, number)
 		local yaw = c.yaw + look.yaw
 		local broad = abs(sin(look.yaw))
 		local back = (hull.length * 0.62 + CFG.Back + ShipSim.stage(v.sail, "cameraBack")) * (1 - 0.35 * broad) * (v.aiming and CFG.AimZoom or 1) * (1 + CFG.Wider * c.wide)
 		local up = (CFG.Up + (CFG.SideUp - CFG.Up) * broad) * math.max(hull.length / 100, 0.4)
-		return pose.x + sin(yaw) * back, c.y + up + math.min(hull.length * CFG.PeekUp, CFG.PeekMax) * c.peek, pose.z + cos(yaw) * back
+		return pose.x + sin(yaw) * back, c.y + up + math.min(hull.length * CFG.PeekUp, CFG.PeekMax) * c.peek - back * math.tan(lean), pose.z + cos(yaw) * back
 	end
 
 	local x, y, z = stand()
@@ -2399,7 +2438,7 @@ function ShipCamera.frame(c: Cam, now: number, dt: number, v: View): (number, nu
 	x += cos(pose.yaw) * shove
 	z -= sin(pose.yaw) * shove
 	y = math.max(y, v.sea(x, z) + CFG.AboveSea)
-	return x, y, z, yaw, look.pitch, pose.roll * CFG.RollShare * cos(look.yaw) + c.side * c.kick * CFG.KickRoll, fov
+	return x, y, z, yaw, look.pitch + lean, pose.roll * CFG.RollShare * cos(look.yaw) + c.side * c.kick * CFG.KickRoll, fov
 end
 
 return ShipCamera
@@ -4726,21 +4765,49 @@ local ACTIONS: { { any } } = {
 }
 local PRIORITY = 3000 -- over walking and fighting: at the wheel these keys belong to the ship
 
+local PLATE = { Whirl = 2, WhirlTouch = 1.3, Beside = 210, Up = -90, Arrow = 72, Turn = 6 } -- in a whirlpool: how much larger the plate is, points beside the middle of the screen and above its foot, the arrow and how quickly it turns (1/s)
+
+local function buildPlate(name: string, k: number, props: any): any
+	local at = UI.isTouch() and UDim2.new(0, 16, 0, 64) or props.Position
+	local plate = UI.panel({ Name = name, Size = UDim2.fromOffset(props.Width, 80 * k), Position = props.whirl and at or props.Position, AnchorPoint = props.whirl and UI.isTouch() and Vector2.zero or props.AnchorPoint, Parent = props.Parent }, { plate = true })
+	UI.padding(plate, 10 * k, 14 * k)
+	local left = props.whirl and (PLATE.Arrow + 14) or 0
+	local function line(kind: string, x: number, wide: number, y: number, more: any?): any
+		local label = UI.text(kind, "", { Size = UDim2.new(wide, -left * wide, 0, 18 * k), Position = UDim2.new(x, left * (1 - x), 0, y * k), Parent = plate })
+		label.TextSize *= k
+		for key, value in more or {} do
+			label[key] = value
+		end
+		return label
+	end
+	return {
+		frame = plate, title = line("HudValue", 0, 1, 0),
+		bar = UI.bar(UI.Color.Ink, 6 * k, { Size = UDim2.new(1, -left, 0, 6 * k), Position = UDim2.fromOffset(left, 24 * k), Parent = plate }),
+		note = line("HudLabel", 0, 0.6, 38), blow = line("HudLabel", 0.6, 0.4, 38, { TextXAlignment = Enum.TextXAlignment.Right }),
+	}
+end
+
+-- an arrow of three strokes; it turns as one
+local function buildArrow(parent: Instance): any
+	local arrow = UI.new("Frame", { Name = "WayOut", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0, 0.5), Size = UDim2.fromOffset(PLATE.Arrow, PLATE.Arrow), Parent = parent })
+	for _, stroke in { { 0, 0, 60, 0 }, { -11, -18, 32, 40 }, { 11, -18, 32, -40 } } do
+		UI.new("Frame", { BorderSizePixel = 0, BackgroundColor3 = UI.Color.Alarm, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, stroke[1], 0.5, stroke[2]), Size = UDim2.fromOffset(6, stroke[3]), Rotation = stroke[4], Parent = arrow })
+	end
+	return arrow
+end
+
 local function buildHud()
-	local C = UI.Color
 	local screen, gui = UI.screen("ShipHud", 6)
-	local plate = UI.panel({ Name = "Ship", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -140), Size = UDim2.fromOffset(348, 80), Parent = screen }, { plate = true })
-	UI.padding(plate, 10, 14)
-	local title = UI.text("HudValue", "", { Size = UDim2.new(1, 0, 0, 18), Parent = plate })
-	local back = UI.bar(C.Ink, 6, { Position = UDim2.fromOffset(0, 24), Parent = plate })
-	local note = UI.text("HudLabel", "", { Size = UDim2.new(0.6, 0, 0, 18), Position = UDim2.fromOffset(0, 38), Parent = plate })
-	local blow = UI.text("HudLabel", "", { Size = UDim2.new(0.4, 0, 0, 18), Position = UDim2.new(0.6, 0, 0, 38), TextXAlignment = Enum.TextXAlignment.Right, Parent = plate })
-	hud = { gui = gui, title = title, bar = back, note = note, blow = blow, shown = "" }
+	local k = UI.isTouch() and PLATE.WhirlTouch or PLATE.Whirl
+	local calm = buildPlate("Ship", 1, { Width = 348, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -140), Parent = screen })
+	local race = buildPlate("Whirlpool", k, { whirl = true, Width = 300 * k, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(0.5, -PLATE.Beside, 1, PLATE.Up), Parent = screen })
+	race.arrow, race.turned, race.frame.Visible = buildArrow(race.frame), 0, false
+	hud = { gui = gui, calm = calm, race = race, shown = "" }
 	gui.Enabled = false
 end
 
 -- texts change on events, not every frame: only when what they say changes
-local function drawHud(now: number)
+local function drawHud(now: number, dt: number)
 	local ship = mine and ships[mine]
 	hud.gui.Enabled = helm
 	if not helm or not ship then
@@ -4757,12 +4824,14 @@ local function drawHud(now: number)
 	local p, w = ship.predict.pose, wind()
 	local along = -(w.x * math.sin(p.yaw) + w.z * math.cos(p.yaw)) -- 1: it blows where she goes
 	local blow = along > 0.6 and "Wind behind" or along > -0.35 and "Wind on the beam" or "Into the wind"
-	local r, foam = nil, 0
+	local r, foam, sx, sz = nil, 0, 0, 0
 	if sea.whirl then
-		r, foam = sea.whirl(p.x, p.z, now)
+		r, foam, sx, sz = sea.whirl(p.x, p.z, now)
 	end
+	local plate, tone, lost = hud.calm, UI.Color.InkSoft, false
 	if r then
-		-- in a whirlpool the captain needs two things: is she winning, and what lies under her
+		-- in a whirlpool the captain needs three things: is she winning, what lies under her, and which way is out
+		plate = hud.race
 		local w0 = hud.whirl
 		if not w0 or now - w0.at > 3 then
 			w0 = { at = now, r = r, gain = 0 }
@@ -4774,17 +4843,27 @@ local function drawHud(now: number)
 		if left <= 0 and not aiming then
 			state = w0.gain > 1.5 and "Winning clear" or w0.gain > -1.5 and "Holding her own" or "Losing ground"
 		end
+		lost = w0.gain <= -1.5
 		blow = foam > 0.5 and "White water" or "Dark water"
+		if lost then
+			local turn = -math.deg(ShipWhirl.near(ShipWhirl.course(sx, sz, foam), cam.yaw + look.yaw)) -- up: straight ahead in the picture
+			hud.race.turned += ((turn - hud.race.turned + 180) % 360 - 180) * (1 - math.exp(-PLATE.Turn * dt))
+			hud.race.arrow.Rotation = math.round(hud.race.turned)
+		end
 	end
-	local key = set .. state .. blow .. math.round(ship.health)
+	if state == "Losing ground" then
+		tone = UI.Color.Alarm
+	end
+	local key = set .. state .. blow .. math.round(ship.health) .. (r and "w" or "") .. (lost and "l" or "")
 	if key == hud.shown then
 		return
 	end
 	hud.shown = key
-	hud.title.Text = ShipConfig.hull(ship.hull).name .. "  ·  " .. set
-	hud.note.Text = state
-	hud.blow.Text = blow
-	hud.bar.set(ship.health / ship.maxHealth)
+	hud.calm.frame.Visible, hud.race.frame.Visible, hud.race.arrow.Visible = not r, r ~= nil, lost
+	plate.title.Text = ShipConfig.hull(ship.hull).name .. "  ·  " .. set
+	plate.note.Text, plate.note.TextColor3 = state, tone
+	plate.blow.Text = blow
+	plate.bar.set(ship.health / ship.maxHealth)
 end
 
 local cameraWas: Enum.CameraType? = nil
@@ -4806,6 +4885,7 @@ local function camera(now: number, dt: number)
 	seen.pose, seen.hull, seen.sail, seen.aiming = ship.predict.pose, ship.hull, ship.predict.sim.sail, aiming
 	seen.foe = foe and foeAt or nil
 	seen.aspect = lens.ViewportSize.X / math.max(lens.ViewportSize.Y, 1)
+	seen.whirl = Sea.whirl and Sea.whirl(seen.pose.x, seen.pose.z, now) or nil
 	seen.sea = seen.sea or function(x: number, z: number): number
 		return Sea.height(x, z, workspace:GetServerTimeNow())
 	end
@@ -5120,7 +5200,7 @@ local function frame(dt: number)
 	ShipView.frame(now)
 	ShipView.wrecks(ShipWhirl.at(SeaConfig, eye.X, eye.Z), now)
 	ShipFire.frame(now)
-	drawHud(now)
+	drawHud(now, dt)
 end
 
 function ShipClient.aboard(): number?

@@ -268,6 +268,7 @@ ShipConfig.Whirl = {
 	Holds = 0.35, FallKeeps = 0.6, -- share of the hull with which she survives the Falls, and what she keeps of it
 	Shun = 1500, -- studs from the middle at which a captain who is no player turns back
 	CallEvery = 14, -- seconds between two calls of dark water
+	Fall = { In = 30, Turn = 1, Slows = 0.9, Tips = 1.8, Steep = 1.15, Drop = 15, Rush = 3 }, -- studs/s inward, radians her bow is drawn round, 1/s, seconds until she stands on her head, radians, studs/s2 / 2, seconds until she falls no faster
 	Swallow = 7, -- seconds from the brim until she is out of sight
 }
 

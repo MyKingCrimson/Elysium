@@ -22,6 +22,7 @@ local function node(n, flow, out)
 		css("position", "absolute") css("left", len(pos[1], pos[2])) css("top", len(pos[3], pos[4]))
 		if anchor.X ~= 0 or anchor.Y ~= 0 then css("transform", ("translate(%.1f%%,%.1f%%)"):format(-anchor.X * 100, -anchor.Y * 100)) end
 	end
+	if (n.Rotation or 0) ~= 0 then css("transform", (flow and "" or ("translate(%.1f%%,%.1f%%) "):format(-anchor.X * 100, -anchor.Y * 100)) .. ("rotate(%ddeg)"):format(n.Rotation)) end
 	if not autoX(n) then css("width", len(size[1], size[2])) else css("min-width", len(size[1], size[2])) end
 	css(auto(n) and "min-height" or "height", len(size[3], size[4]))
 	if n.BackgroundColor3 and (n.BackgroundTransparency or 0) < 1 then css("background", rgba(n.BackgroundColor3, n.BackgroundTransparency)) end
