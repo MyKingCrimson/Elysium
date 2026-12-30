@@ -133,6 +133,9 @@ PANELS = {
     "ShedSkirt": Cloth(4, tails(lo=36, hi=178, left=1.40, right=1.40, grow=1.18, flare=0.25, cols=4, look="wyrm", dye="#5E3024", thread="#D08A54")),
     # his Wall Paladin: a quilted surcoat to the ankle, open in front beside its own tabard, the Wall's sun low on that
     "SunSurcoat": Cloth(6, (*tails(lo=44, hi=178, left=1.78, right=1.78, grow=1.18, flare=0.28, cols=4, look="sun", dye="#C8BC9C", thread="#B8903A", pleats=(0.17, 0.38)), Panel(-30, 30, 1.66, 1.66, grow=1.08, flare=0.24, cols=3, look="sun", dye="#D2C7A8", thread="#B8903A"))),
+    # his Wall of Names (Lumengard, the keepers of Thanatos): a violet skirt to the shin and four slate tablets hung over it, their lowest rows ruled but empty
+    "NamesSkirt": Cloth(6, (*pair(lo=26, hi=100, left=1.74, right=1.76, grow=1.12, flare=0.30, cols=4, look="tabletcloth", dye="#4C3668", thread="#ABA4BC"), *pair(lo=98, hi=162, left=1.76, right=1.80, grow=1.16, flare=0.34, cols=4, look="plain", dye="#4C3668", thread="#33244E", folds=4, depth=0.05), Panel(150, 210, 1.52, 1.52, grow=1.0, flare=0.38, out=0.09, cols=3, look="tablet", dye="#565264", thread="#ABA4BC"),
+                           Panel(-34, 34, 1.46, 1.46, grow=1.0, flare=0.36, out=0.09, cols=3, look="tablet", dye="#565264", thread="#ABA4BC"))),
     # his Inquisitor: the coat of the seal, lined in red, a row of iron buttons down each pleat
     "OathCoat": Cloth(6, tails(lo=34, hi=178, left=1.92, right=1.92, grow=1.18, flare=0.25, cols=4, look="seal", dye="#26232A", thread="#7E2430", pleats=(0.17, 0.38))),
     # his Viatic Pilgrim: a coat to the shin, every coin of the road stitched to its hem
@@ -1107,6 +1110,47 @@ def cell(p: Panel, ring: Ring) -> np.ndarray:
         field = np.where(over, 0.86 + 0.34 * np.clip(1 - (t - lip * 0.55) / 0.5, 0, 1), 0.42) * (0.90 + 0.20 * (np.sin(np.floor(x / 0.17 + 0.5 * (k % 2)) * 3.1 + k * 5.3) * 0.5 + 0.5))
         field = field * np.where(np.abs(np.abs(px) - 0.5) < 0.035, 0.6, 1)
         ink = np.maximum(band(foot, 0.030, 0.030), 0.0)
+    elif p.look in ("runebands", "wedgebands"):
+        tall = long / 4
+        k = np.floor(foot / tall)
+        t = foot - k * tall
+        rim_ = np.minimum(np.minimum(t, tall - t), side)
+        field = np.where(rim_ < 0.012, 0.35, 1.0) * np.where(k % 2 == 0, 1.0, 1.22)
+        ink = band(rim_, 0.040, 0.014)
+        cell_ = 0.170 if p.look == "wedgebands" else 0.115
+        i_ = np.floor(x / cell_)
+        px, py = (x / cell_ - i_ - 0.5) * cell_, t - tall / 2
+        h1, h2 = np.sin(i_ * 12.9 + k * 78.2) * 43758.5 % 1, np.sin(i_ * 39.3 + k * 11.1) * 24634.6 % 1
+        if p.look == "wedgebands":
+            marks = wedge_signs(px, py, i_ * 12.9 + k * 78.2)
+        else:
+            stem = np.abs(px + 0.024)
+            arm = np.where(h1 < 0.33, np.abs(py - 0.03 - 0.8 * (px + 0.024)), np.where(h1 < 0.66, np.abs(np.abs(py) - (0.036 - (px + 0.024))), np.abs(py + 0.02 + 0.8 * (px + 0.024))))
+            arm = np.where((px > -0.024) & (px < 0.028), arm * 0.75, 9)
+            stem2 = np.where(h2 > 0.6, np.abs(px - 0.026), 9)
+            marks = np.clip((0.0095 - np.minimum(np.minimum(stem, stem2), arm)) / 0.004, 0, 1) * (np.abs(py) < 0.068)
+        ink = np.maximum(ink, marks * (side > 0.09))
+    elif p.look == "tabletcloth":  # a tablet laid on the cloth in one sheet, so two layers can never flicker through each other
+        slate = replace(p, look="tablet", dye="#565264", wide=0.50, left=1.36, right=1.36, tip=0.0, folds=0)
+        stone_ = cell(slate, ring)
+        front = -1 if p.lo < 180 else 1  # the edge toward the middle of the body
+        at = front * (wide / 2 - 0.38)
+        base = rgb(p.dye) * ((0.80 + 0.24 * y / long) * (0.80 + 0.26 * np.abs(np.cos((x / wide + 0.5) * np.pi * 4))))[..., None]
+        near_ = np.maximum(np.abs(x - at) - 0.25, y - 1.36)
+        base = base * (1 - 0.55 * np.clip(1 - near_ / 0.07, 0, 1) ** 1.5)[..., None]  # its shadow on the cloth
+        q0, q1 = np.clip(((y / 1.36) * stone_.shape[0]).astype(int), 0, stone_.shape[0] - 1), np.clip((((x - at) / 0.50 + 0.5) * stone_.shape[1]).astype(int), 0, stone_.shape[1] - 1)
+        return np.where((near_ < 0)[..., None], stone_[q0, q1], base)
+    elif p.look == "tablet":
+        tall, cell_ = 0.170, 0.130
+        k = np.floor((y - 0.07) / tall)
+        i_ = np.floor(x / cell_)
+        named = (y > 0.07) & (y < 0.07 + tall * np.floor((long - 0.14) / tall * 0.66))
+        marks = wedge_signs(((x / cell_) % 1 - 0.5) * cell_ * 1.06, (((y - 0.07) / tall) % 1 - 0.5) * tall * 1.0, i_ * 12.9 + k * 78.2)
+        short = x < wide / 2 - 0.09 - 0.16 * (np.sin(k * 39.3 + wide * 7) * 0.5 + 0.5)  # lines of names end where they end
+        ink = marks * named * short * (side > 0.075)
+        rule = np.clip(1 - np.abs(((y - 0.07) / tall) % 1 - 0.02) * tall / 0.007, 0, 1) * (side > 0.06) * (y > 0.05) * (foot > 0.06)
+        grain = np.asarray(Image.fromarray((rng.random((max(h // 26, 2), max(w // 60, 2))) * 255).astype(np.uint8)).resize((w, h), Image.BICUBIC)).astype(float) / 255
+        field = (0.90 + 0.20 * grain) * (1 - 0.34 * rule) * np.where(edge < 0.022, 1.42, np.where(edge < 0.044, 0.60, 1.0))
     elif p.look in ("runebands", "wedgebands"):
         tall = long / 4
         k = np.floor(foot / tall)
