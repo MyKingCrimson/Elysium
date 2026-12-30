@@ -52,7 +52,7 @@ return {
 	-- The fire as a heavy strike (owner, Dec 30: the feeling of Yamamoto's last sword, "fickle magic that burns uncontrolably"): StrikeFire draws it.
 	fireHeavy = {
 		Name = "Fire", Element = "FireHeavy", OwnHit = true, NoSparks = true, NoDust = true, BigFrom = BigFrom,
-		Needs = { "FireTongue", "FireBlade", "FireEdge", "FireWake", "FireEaten", "FireDry", "FireSlash", "FireWhite", "FirePillar" },
+		Needs = { "FireTongue", "FireBlade", "FireEdge", "FireWake", "FireEaten", "FireDry", "FirePillar" },
 		Cut = { Body = S.FireCore, Rim = S.FireHot, Linger = { 0.1, 0.14 }, Width = 0.12, Emission = 0.8 },
 		Light = { Color = S.FireHot, Brightness = 4, Day = 0.75, Range = 30, Fade = 0.6 },
 		Along = 1, Cap = { [0] = 1, 2, 3, 4 }, -- struck ones at once
@@ -89,11 +89,9 @@ return {
 				{ At = 0.12, Away = 8.6, Wide = 6.6, Size = { 9, 14 }, Count = { [0] = 1, 3, 5, 7 } },
 			},
 		},
-		Last = {
-			Opens = 0.07, Turns = { 0.4, 0.78 }, Dark = 0.55, Falls = 1.15, In = 0.26, Draws = 0.3, -- seconds: it stands as a flame; from when to when it turns white hot, from the middle outward; the world goes dark; it starts to fall in; how long that takes; how long before it everything is dragged in
-			Half = 6.8, Wide = 3.4, Swell = 2.6, Tilt = 0.45, Behind = 1.4, Up = 0.7, Strip = 5, Segments = { [0] = 6, 10, 14, 18 }, Tint = WHITE, Glow = S.Fire, Emission = 0.35,
-			Halo = { Emission = 1, Clear = 0.6, Wide = 1.6 }, -- its glow on the air
-			Count = { [0] = 5, 12, 20, 30 }, HazeEvery = { [0] = 0.5, 0.2, 0.12, 0.08 }, Shakes = { [0] = 1, 2, 4, 6 },
+		Last = { -- the fire is drawn back into them
+			Falls = 0.62, In = 0.4, Dim = 0.75, Behind = 1.1, Reach = 9, -- seconds until it turns round, how long it takes; how much of the dark; studs behind them; studs away it still catches fire
+			Flames = { [0] = 4, 10, 18, 26 }, Count = { [0] = 5, 10, 16, 24 }, Shakes = { [0] = 1, 2, 4, 6 },
 			Light = { Color = S.Fire:Lerp(S.FireHot, 0.3), Brightness = 6, Range = 22, Fade = 0.2 },
 		},
 		Pool = { Tint = S.Fire:Lerp(S.FireHot, 0.2), Emission = 0.7, Bright = 0.8, Alpha = 0.58, Size = 18, Rises = 0.24, Lives = 1 }, -- light on the grass
@@ -101,6 +99,7 @@ return {
 		Puffs = {
 			Jet = { Asset = "FireTongue", Flipbook = 8, Velocity = true, Squash = 0.25, Life = { 0.26, 0.42 }, Speed = { 9, 17 }, Spread = 10, Drag = 4, Size = { 2.6, 3.4 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.12, Bright = 1.2, Colors = { WHITE }, ZOffset = 0.2, Count = { [0] = 1, 1, 1, 1 } },
 			Ember = { Asset = "Spark", Squash = 1.5, Life = { 0.15, 0.19 }, Speed = { 23, 27 }, Spread = 4, Size = { 0.17, 0.05 }, Alpha = { 0, 0 }, Emission = 0.8, Bright = 2.4, Velocity = true, Colors = { S.Fire, S.FireHot }, ZOffset = 0.5, Count = { [0] = 1, 1, 1, 1 } },
+			Back = { Asset = "FireTongue", Flipbook = 8, Velocity = true, Squash = 0.35, Life = { 0.2, 0.26 }, Speed = { 24, 30 }, Spread = 3, Drag = 0, Size = { 3.2, 1.2 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.12, Bright = 1.25, Colors = { WHITE }, ZOffset = 0.3, Count = { [0] = 1, 1, 1, 1 } },
 			Pillar = { Asset = "FirePillar", Flipbook = 4, Upright = true, Life = { 0.62, 0.85 }, Speed = { 0.5, 1.5 }, Spread = 3, Size = { 10, 11 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.15, Bright = 1.15, Colors = { WHITE }, ZOffset = 0, Count = { [0] = 1, 1, 1, 1 } },
 		},
 	},

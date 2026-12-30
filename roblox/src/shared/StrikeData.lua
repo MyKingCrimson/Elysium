@@ -62,8 +62,6 @@ local StrikeData = {
 		FireWake = 0, -- [fire_wake.png] the air it cut, tiles along it
 		FireEaten = 0, -- [fire_eaten.png] what it touched burns away like paper
 		FireDry = 0, -- [fire_dry.png] ground the heat has killed
-		FireSlash = 0, -- [fire_slash.png] the last cut as it leaves the fire: one flame of it
-		FireWhite = 0, -- [fire_white.png] the same cut and signs a moment later, white with heat
 		FirePillar = 0, -- [fire_pillar.png] 4x4 flipbook: the fire gets out
 		BreathFrostCloud = 0, -- [breath_frost_cloud.png] 8x8 flipbook of curling fog, for a creature's cold breath (BreathData)
 	},

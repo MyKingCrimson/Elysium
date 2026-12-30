@@ -149,7 +149,7 @@ return {
 	-- The fire as a heavy strike (owner, Dec 30: the feeling of Yamamoto's last sword, "fickle magic that burns uncontrolably"): StrikeFire draws it.
 	fireHeavy = {
 		Name = "Fire", Element = "FireHeavy", OwnHit = true, NoSparks = true, NoDust = true, BigFrom = BigFrom,
-		Needs = { "FireTongue", "FireBlade", "FireEdge", "FireWake", "FireEaten", "FireDry", "FireSlash", "FireWhite", "FirePillar" },
+		Needs = { "FireTongue", "FireBlade", "FireEdge", "FireWake", "FireEaten", "FireDry", "FirePillar" },
 		Cut = { Body = S.FireCore, Rim = S.FireHot, Linger = { 0.1, 0.14 }, Width = 0.12, Emission = 0.8 },
 		Light = { Color = S.FireHot, Brightness = 4, Day = 0.75, Range = 30, Fade = 0.6 },
 		Along = 1, Cap = { [0] = 1, 2, 3, 4 }, -- struck ones at once
@@ -186,11 +186,9 @@ return {
 				{ At = 0.12, Away = 8.6, Wide = 6.6, Size = { 9, 14 }, Count = { [0] = 1, 3, 5, 7 } },
 			},
 		},
-		Last = {
-			Opens = 0.07, Turns = { 0.4, 0.78 }, Dark = 0.55, Falls = 1.15, In = 0.26, Draws = 0.3, -- seconds: it stands as a flame; from when to when it turns white hot, from the middle outward; the world goes dark; it starts to fall in; how long that takes; how long before it everything is dragged in
-			Half = 6.8, Wide = 3.4, Swell = 2.6, Tilt = 0.45, Behind = 1.4, Up = 0.7, Strip = 5, Segments = { [0] = 6, 10, 14, 18 }, Tint = WHITE, Glow = S.Fire, Emission = 0.35,
-			Halo = { Emission = 1, Clear = 0.6, Wide = 1.6 }, -- its glow on the air
-			Count = { [0] = 5, 12, 20, 30 }, HazeEvery = { [0] = 0.5, 0.2, 0.12, 0.08 }, Shakes = { [0] = 1, 2, 4, 6 },
+		Last = { -- the fire is drawn back into them
+			Falls = 0.62, In = 0.4, Dim = 0.75, Behind = 1.1, Reach = 9, -- seconds until it turns round, how long it takes; how much of the dark; studs behind them; studs away it still catches fire
+			Flames = { [0] = 4, 10, 18, 26 }, Count = { [0] = 5, 10, 16, 24 }, Shakes = { [0] = 1, 2, 4, 6 },
 			Light = { Color = S.Fire:Lerp(S.FireHot, 0.3), Brightness = 6, Range = 22, Fade = 0.2 },
 		},
 		Pool = { Tint = S.Fire:Lerp(S.FireHot, 0.2), Emission = 0.7, Bright = 0.8, Alpha = 0.58, Size = 18, Rises = 0.24, Lives = 1 }, -- light on the grass
@@ -198,6 +196,7 @@ return {
 		Puffs = {
 			Jet = { Asset = "FireTongue", Flipbook = 8, Velocity = true, Squash = 0.25, Life = { 0.26, 0.42 }, Speed = { 9, 17 }, Spread = 10, Drag = 4, Size = { 2.6, 3.4 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.12, Bright = 1.2, Colors = { WHITE }, ZOffset = 0.2, Count = { [0] = 1, 1, 1, 1 } },
 			Ember = { Asset = "Spark", Squash = 1.5, Life = { 0.15, 0.19 }, Speed = { 23, 27 }, Spread = 4, Size = { 0.17, 0.05 }, Alpha = { 0, 0 }, Emission = 0.8, Bright = 2.4, Velocity = true, Colors = { S.Fire, S.FireHot }, ZOffset = 0.5, Count = { [0] = 1, 1, 1, 1 } },
+			Back = { Asset = "FireTongue", Flipbook = 8, Velocity = true, Squash = 0.35, Life = { 0.2, 0.26 }, Speed = { 24, 30 }, Spread = 3, Drag = 0, Size = { 3.2, 1.2 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.12, Bright = 1.25, Colors = { WHITE }, ZOffset = 0.3, Count = { [0] = 1, 1, 1, 1 } },
 			Pillar = { Asset = "FirePillar", Flipbook = 4, Upright = true, Life = { 0.62, 0.85 }, Speed = { 0.5, 1.5 }, Spread = 3, Size = { 10, 11 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.15, Bright = 1.15, Colors = { WHITE }, ZOffset = 0, Count = { [0] = 1, 1, 1, 1 } },
 		},
 	},
@@ -1816,46 +1815,15 @@ local function fan(row: any, info: HitInfo, root: BasePart, m: Mark, along: Vect
 end
 
 ---------------------------------------------------------------------------
--- The last cut stays in the air, draws everything into itself and is gone
+-- The last breath: the fire that broke out of them is drawn back in and is gone
 ---------------------------------------------------------------------------
--- A bow between two points that swells toward `away`.
-local function bow(link: any, middle: Vector3, along: Vector3, away: Vector3, half: number, swell: number, wide: number)
-	local a, c = middle - along * half - away * swell * 0.5, middle + along * half - away * swell * 0.5
-	local x0, x1 = unit(along * half + away * swell * 1.9, along), unit(along * half - away * swell * 1.9, along)
-	local up = unit(along:Cross(away), UP)
-	link.a0.WorldCFrame, link.a1.WorldCFrame = CFrame.fromMatrix(a, x0, up:Cross(x0)), CFrame.fromMatrix(c, x1, up:Cross(x1))
-	link.beam.FaceCamera = true
-	link.beam.CurveSize0, link.beam.CurveSize1 = half * 0.7, half * 0.7
-	link.beam.Width0, link.beam.Width1 = wide, wide
-	link.beam.Enabled = true
-end
-
--- how clear a beam is along its length while something spreads through it from the middle (0 nowhere, 1 everywhere)
-local function spread(k: number): NumberSequence
-	if k >= 1 then return NumberSequence.new(0) end
-	local reach, soft = 0.62 * k, 0.12
-	local function at(x: number): number return math.clamp((math.abs(x - 0.5) - reach) / soft + 1, 0, 1) end
-	local keys = {}
-	for i = 0, 10 do table.insert(keys, NumberSequenceKeypoint.new(i / 10, at(i / 10))) end
-	return NumberSequence.new(keys)
-end
-
-local function lastCut(row: any, info: HitInfo, root: BasePart, m: Mark, along: Vector3, seen: number)
+local function lastBreath(row: any, info: HitInfo, root: BasePart, m: Mark, along: Vector3, seen: number)
 	local P = row.Last
 	local q = kit.host.level()
 	local away = awayFrom(info, root)
 	local across = unit(away:Cross(UP), Vector3.xAxis)
 	if across:Dot(along) < 0 then across = -across end
-	-- it keeps the slope of the blow, but never stands on end
-	local line = unit(across + UP * math.clamp(along.Y / math.max(0.3, math.abs(along:Dot(across))), -P.Tilt, P.Tilt), across)
-	local middle = Vector3.new(root.Position.X, math.max(info.position.Y, m.foot.Y + 2.6) + P.Up, root.Position.Z) + away * P.Behind
-	local segments = P.Segments[q]
-	-- the signs in it stand upright for this player, whichever way the blow went
-	local camera = workspace.CurrentCamera
-	if camera and line:Dot(camera.CFrame.RightVector) < 0 then line = -line end
-	local body, glow = kit.takeLink(kit.image("FireSlash"), P.Tint, P.Emission, 0.6, segments), kit.takeLink(kit.image("StrikeGlow"), P.Glow, P.Halo.Emission, 0.4, segments)
-	local white = kit.takeLink(kit.image("FireWhite"), P.Tint, P.Emission, 0.66, segments)
-	local strip = kit.takeLink(kit.image("StrikeGlow"), P.Glow, if kit.isNight() then 1 else 0.7, 0.06, 1)
+	local middle = Vector3.new(root.Position.X, math.max(info.position.Y, m.foot.Y + 2.6), root.Position.Z) + away * P.Behind
 	local b = if info.attacker then blades[info.attacker] else nil
 	if b then b.still, b.want = true, 1 end
 	local s = { dark = 0, hard = 0, ease = 0, look = row.Screen }
@@ -1864,63 +1832,42 @@ local function lastCut(row: any, info: HitInfo, root: BasePart, m: Mark, along: 
 	m.dry = row.Dry.Size[4]
 	m.touch = help.touch("Burn", m.foot + away * 4, { Size = row.TouchSize, Strength = 1, Seconds = 1.2, Id = m }) or m.touch
 	local t0 = os.clock()
-	kit.shine(P, function(): Vector3? return if os.clock() - t0 < P.Falls then middle else nil end, true)
-	local hazeAt, drawn, gone = P.Dark + 0.3, 0, false
+	kit.shine(P, function(): Vector3? return if os.clock() - t0 < P.Falls + P.In then middle else nil end, true)
+	local drawn, embers, gone = 0, 0, false
 	kit.host.run({
 		step = function(now: number): boolean
 			local t = now - t0
 			if t >= P.Falls + P.In + row.Screen.AfterFor then return false end
-			-- the fire dies, the world goes dark, and only the cut is left
-			local dim = math.clamp((t - P.Dark) / 0.16, 0, 1) * (1 - math.clamp((t - P.Falls - P.In) / row.Screen.AfterFor, 0, 1))
-			s.dark = seen * dim
+			-- it takes the light with it
+			s.dark = seen * P.Dim * math.clamp((t - P.Falls) / P.In, 0, 1) * (1 - math.clamp((t - P.Falls - P.In) / row.Screen.AfterFor, 0, 1))
 			grade()
-			if b and t > 0.1 then b.want = 0 end -- it has let go of all of it: the blade is only coal now
-			if t < P.Falls + P.In then
-				local open = eased(t / P.Opens)
-				local w = math.clamp((t - P.Falls) / P.In, 0, 1)
-				-- it holds its breath and swells a little, then falls into its own middle, faster and faster
-				local ready = math.clamp((t - (P.Falls - 0.14)) / 0.14, 0, 1)
-				local half = P.Half * open * (1 + 0.05 * ready) * (1 - w ^ 1.7)
-				local wide = P.Wide * open * (1 + 0.12 * math.sin(t * 23) * (1 - w)) * lerp(1, 0.55, ready) * (1 + 0.7 * math.sin(math.pi * w)) * (1 - w ^ 4)
-				local drift = middle + away * 0.5 * t + UP * (0.25 * math.sin(t * 3))
-				bow(body, drift, line, away, math.max(0.05, half), P.Swell * (1 - w), wide)
-				bow(glow, drift, line, away, math.max(0.05, half * 1.04), P.Swell * (1 - w), wide * P.Halo.Wide)
-				-- hotter than fire: the white eats its way through the flame from the middle to both ends
-				local hot = math.clamp((t - P.Turns[1]) / (P.Turns[2] - P.Turns[1]), 0, 1)
-				bow(white, drift, line, away, math.max(0.05, half), P.Swell * (1 - w), wide)
-				white.beam.Enabled, white.beam.Brightness = hot > 0, lerp(1.7, 3, math.max(ready, w))
-				white.beam.Transparency = spread(hot)
-				body.beam.Brightness, glow.beam.Brightness = lerp(1.7, 3, math.max(ready, w)), 1.1 + w
-				body.beam.Transparency, glow.beam.Transparency = NumberSequence.new(eased(math.clamp(hot * 4 - 3, 0, 1))), NumberSequence.new(lerp(P.Halo.Clear, 0.3, w))
-				local low = UP * (drift.Y - m.foot.Y - 0.14)
-				lay(strip, drift - low - across * half, drift - low + across * half, P.Strip, P.Strip, m.normal:Cross(across))
-				strip.beam.Transparency = NumberSequence.new(lerp(1, 0.4, dim))
-				-- everything that still burns or drifts near it is dragged in
-				if t > P.Falls - P.Draws and drawn < P.Count[q] then
-					local due = math.min(P.Count[q], math.ceil(P.Count[q] * (t - P.Falls + P.Draws) / (P.Draws + P.In * 0.5)))
-					while drawn < due do
-						drawn += 1
-						local from = drift + line * ((math.random() * 2 - 1) * 6) + away * lerp(-0.5, 5, math.random()) + UP * lerp(-2, 3.5, math.random())
-						local way = drift - from
-						kit.burst(row, { "Ember" }, from, unit(way, UP), Vector3.zero, 1, math.clamp(way.Magnitude / 4, 0.5, 1.6))
-					end
+			local w = (t - P.Falls) / P.In
+			if w < 0 then return true end
+			if w < 1 then
+				-- what is still burning turns round and runs back, from further away first, faster and faster
+				while drawn < math.ceil(P.Flames[q] * math.min(1, w / 0.7)) do
+					drawn += 1
+					local far = lerp(P.Reach, 2.5, w) * lerp(0.7, 1.1, math.random())
+					local side = math.random() * 2 - 1
+					local from = middle + away * far * (1 - 0.4 * side * side) + across * side * far * 0.8 + UP * lerp(-1.4, 0.55 * far, math.random())
+					kit.burst(row, { "Back" }, from, unit(middle - from, -away), Vector3.zero, 1, lerp(1.15, 0.5, w) * math.clamp(far / 6, 0.6, 1.3))
 				end
-				if t > hazeAt then
-					hazeAt = t + P.HazeEvery[q]
-					local at = drift + line * ((math.random() - 0.5) * 1.5 * half) + UP * 0.6
-					waver(row, function(): Vector3? return at end, 3.4, 0.7)
+				while embers < math.ceil(P.Count[q] * w) do
+					embers += 1
+					local from = middle + across * ((math.random() * 2 - 1) * 5) + away * lerp(0, 6, math.random()) + UP * lerp(-2, 4, math.random())
+					local way = middle - from
+					kit.burst(row, { "Ember" }, from, unit(way, UP), Vector3.zero, 1, math.clamp(way.Magnitude / 4, 0.5, 1.6))
 				end
 				return true
 			end
 			if not gone then
 				gone = true
-				body.beam.Enabled, white.beam.Enabled, glow.beam.Enabled, strip.beam.Enabled = false, false, false, false
-				local at = middle + away * 0.5 * t
+				if b then b.want = 0 end -- it has let go of all of it: the blade is only coal now
 				-- nothing flies out of it but heat: air that shakes
 				for i = 1, P.Shakes[q] do
-					local way = line * (2 * i / (P.Shakes[q] + 1) - 1)
+					local way = across * (2 * i / (P.Shakes[q] + 1) - 1)
 					local born = os.clock()
-					waver(row, function(): Vector3? return at + UP + way * (1 + 5 * eased((os.clock() - born) / 0.8)) end, lerp(5, 7.5, math.random()), 1.2)
+					waver(row, function(): Vector3? return middle + UP + way * (1 + 5 * eased((os.clock() - born) / 0.8)) end, lerp(5, 7.5, math.random()), 1.2)
 				end
 			end
 			return true
@@ -1928,7 +1875,6 @@ local function lastCut(row: any, info: HitInfo, root: BasePart, m: Mark, along: 
 		done = function()
 			shades[s] = nil
 			grade()
-			kit.giveAll({ body, glow, strip })
 			if b then b.still, b.want = false, 0 end
 			m.spent = true
 		end,
@@ -1975,7 +1921,7 @@ StrikeFire.element = {
 		cutLine(row, info.position, along, if big then 1.4 else 0.75 + 0.25 * n)
 		eat(row, m, info, root, along, if big then 1.4 else 0.7 + 0.2 * n)
 		if big then
-			lastCut(row, info, root, m, along, share(row, m.foot, info))
+			lastBreath(row, info, root, m, along, share(row, m.foot, info))
 		else
 			m.dry = math.max(m.dry, row.Dry.Size[n])
 			-- its light falls on their whole side and on the grass, further with every hit
@@ -3327,8 +3273,6 @@ local StrikeData = {
 		FireWake = 0, -- [fire_wake.png] the air it cut, tiles along it
 		FireEaten = 0, -- [fire_eaten.png] what it touched burns away like paper
 		FireDry = 0, -- [fire_dry.png] ground the heat has killed
-		FireSlash = 0, -- [fire_slash.png] the last cut as it leaves the fire: one flame of it
-		FireWhite = 0, -- [fire_white.png] the same cut and signs a moment later, white with heat
 		FirePillar = 0, -- [fire_pillar.png] 4x4 flipbook: the fire gets out
 		BreathFrostCloud = 0, -- [breath_frost_cloud.png] 8x8 flipbook of curling fog, for a creature's cold breath (BreathData)
 	},
