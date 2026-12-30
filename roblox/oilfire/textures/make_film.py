@@ -1,0 +1,16 @@
+"""The picture on the film of burning oil: a tile of 512, veins of fire with black water between. Usage: python3 make_film.py"""
+import os,numpy as np
+from PIL import Image
+N=512
+def tn(per,seed):
+    r=np.random.default_rng(seed); g=r.random((per,per)); y,x=np.mgrid[0:N,0:N]/N*per; i,j=y.astype(int),x.astype(int); f,h=y-i,x-j; f,h=f*f*(3-2*f),h*h*(3-2*h)
+    q=lambda a,b:g[a%per,b%per]; return (q(i,j)*(1-f)+q(i+1,j)*f)*(1-h)+(q(i,j+1)*(1-f)+q(i+1,j+1)*f)*h
+def fb(p,s,o=5): return sum(tn(p*2**k,s+k)*.5**k for k in range(o))/sum(.5**k for k in range(o))
+def warp(a,dx,dy): y,x=np.mgrid[0:N,0:N]; return a[(y+dy*N).astype(int)%N,(x+dx*N).astype(int)%N]
+ss=lambda a,b,x:np.clip((x-a)/(b-a),0,1)**2*(3-2*np.clip((x-a)/(b-a),0,1))
+wx,wy=(fb(3,1)-.5)*.35,(fb(3,9)-.5)*.35
+a=warp(fb(9,20,6),wx,wy); r=np.clip(1-abs(warp(fb(11,40,5),wy,wx)-.5)*6,0,1); r2=np.clip(1-abs(warp(fb(23,60,4),wx,wy)-.5)*5,0,1)
+a=(a-a.mean())/a.std(); body=ss(-.9,1.5,a)
+f=np.clip(.72*body**1.1+.62*r**1.6*ss(-1.,.5,a)+.35*r2**2*ss(-.8,.6,a)-.06,0,1)**1.15
+c=np.stack([.03+.97*(1-np.exp(-3.4*f**1.25)),.02+.98*f**1.7,.015+.98*f**2.6],-1)
+Image.fromarray((c.clip(0,1)*255).astype(np.uint8)).save(os.path.join(os.path.dirname(os.path.abspath(__file__)),'oil_film.png'))

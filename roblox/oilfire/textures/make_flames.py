@@ -1,4 +1,4 @@
-"""The flame pictures for the game: 48 frames that run in a circle, colour and cover baked in, one PNG each.
+"""Shared helpers for the pictures of the fire, and the flare (oil_glow.png).
 Usage: python3 make_flames.py <folder with fire_<name>.bin>   (made by the gas simulation, project files skybox/sunless-fire/tool/sim.py + pack.py)"""
 import sys, os, numpy as np
 from PIL import Image
@@ -57,17 +57,7 @@ def sheet(name, cols, rows, cw, ch, cell):
     for f in range(48):
         r, q = divmod(f, cols); out[r * ch + 2:(r + 1) * ch - 2, q * cw + 2:(q + 1) * cw - 2] = small(cell(f), cw - 4, ch - 4) * soft
     save(out, name)
-WALL, TOWER, TOWER2 = film('wall2'), film('tower'), film('tower2')
-def field(f):
-    """A long burning wall: five flames of uneven height side by side, each at another moment, smoke of two pillars behind them, gaps between."""
-    to = np.zeros((408, 816, 4), np.float32)
-    lay(to, small(paint(frame(TOWER, f + 9), .10, 11), 230, 396), 300, 12)
-    lay(to, small(paint(frame(TOWER2, f + 31), .10, 13), 210, 330)[:, ::-1], 590, 12)
-    for at, w, h, turn, seed, y in ((130, 270, 175, 20, 3, 8), (300, 300, 262, 3, 5, 4), (455, 250, 170, 41, 7, 10), (585, 300, 232, 29, 9, 2), (705, 230, 140, 12, 15, 9)):
-        p = small(paint(frame(WALL, f + turn), .10, seed), w, h); lay(to, p[:, ::-1] if seed % 4 == 1 else p, at, y)
-    return to
-sheet('field', 5, 10, 204, 102, field)
-sheet('wall', 6, 8, 170, 128, lambda f: paint(frame(WALL, f), .10, 3))
+# --- the flare ---
 n = 256; g = np.linspace(-1, 1, n); r = np.hypot(*np.meshgrid(g, g)); a = np.clip(1 - r, 0, 1); al = .75 * a ** 2.6 + .25 * np.exp(-(r / .10) ** 2) * (r < 1)
 c = np.array([1, .13, .035]) + (np.array([1, .45, .12]) - np.array([1, .13, .035])) * (np.exp(-(r / .10) ** 2))[..., None]
 Image.fromarray((np.concatenate([c, al[..., None]], -1).clip(0, 1) * 255 + .5).astype(np.uint8)).save(f'{OUT}/oil_glow.png', optimize=True)

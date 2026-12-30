@@ -81,6 +81,60 @@ do
 		if v <= 30 then ok("wall closes at " .. v, gap == 0, gap) end
 	end
 end
+-- 3b. the film of oil: the way back, the front, and that harm follows what is drawn
+do
+	local Sheet = require("../src/shared/OilSheet")
+	local worst = 0
+	for _, r0 in { 2380, 2200, 1900, 1200, 600 } do
+		for _, s in { 0.5, 8, 40, 90 } do
+			local x, z = W.x + r0 * 0.6, W.z + r0 * 0.8
+			local cx, cz, r = Field.carry(W, x, z, s)
+			if r > 60 then
+				local bx, bz = Field.back(W, cx, cz, s)
+				worst = math.max(worst, math.sqrt((bx - x) ^ 2 + (bz - z) ^ 2))
+			end
+		end
+	end
+	ok("back undoes carry", worst < 1.5, worst)
+	local p = Field.new(3, 0, W.x + 900, W.z, 0, 1, 1, 0)
+	ok("dark oil hurts nobody", Field.heat(p, W.x + 900, W.z, 1.5, W) == 0)
+	local cx, cz = Field.carry(W, W.x + 900, W.z, 3)
+	ok("the middle burns first", Field.heat(p, cx, cz, 3, W) > 0.9)
+	local ex, ez = Field.carry(W, W.x + 900, W.z + 95, 3)
+	ok("the front has not come to the end yet", Field.heat(p, ex, ez, 3, W) == 0)
+	-- every corner that is drawn as burning must burn, every one that dives must not
+	local v = vector.create
+	local sheet = Sheet.new(3, { dark = v(0, 0, 0), sheen = v(0, 0, 0), first = v(0, 0, 0), young = v(1, 1, 1), hot = v(1, 1, 1), oil = v(1, 1, 1), low = v(1, 1, 1) })
+	local view = { x = W.x + 900, y = 60, z = W.z - 200, lx = 0, lz = 1, tan = 0.7, wide = 1.78 }
+	local wrong, seen, jump, before, spent = 0, 0, 0, nil, 0
+	for f = 0, 1500 do
+		local t = f / 60
+		local row = { id = 3, patch = p, whirl = W, n = 7, dist = 200, x = 0, z = 0 }
+		row.x, row.z = Field.carry(W, p.x, p.z, t)
+		view.x, view.z = row.x, row.z - 200
+		local c0 = os.clock()
+		sheet:step(1 / 60, t, { row }, view, function() return 0 end, {})
+		spent += os.clock() - c0
+		local slot
+		for _, s in sheet.slots do if s.open then slot = s end end
+		if f > 1 then ok("sheet open", slot ~= nil) end
+		if slot then
+			for i = 1, sheet.count do
+				local at = slot.at[i]
+				if before then jump = math.max(jump, math.abs(at.y - before[i].y)) end
+				if f % 60 == 0 then
+					seen += 1
+					local h = Field.heat(p, at.x, at.z, t, W)
+					if (slot.tone[i].x > 0.5 and h < 0.05) or (at.y < -0.8 and h > 0.3) then wrong += 1 end
+				end
+			end
+			before = table.clone(slot.at)
+		end
+	end
+	ok("harm follows the drawn oil", wrong / seen < 0.02, wrong / seen)
+	ok("the sheet glides", jump < 0.6, jump)
+	print(string.format("film of oil: %.2f%% of the corners differ from the harm, biggest rise in a frame %.2f, %.3f ms a frame for one patch", wrong / seen * 100, jump, spent / 1501 * 1000))
+end
 -- 4. the store and its limits
 do
 	local changes = 0

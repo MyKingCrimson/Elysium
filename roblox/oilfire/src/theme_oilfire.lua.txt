@@ -4,5 +4,7 @@ UI.OilFire = {
 	hot = { hex("#FF9A45"), hex("#FF6A20") },
 	glint = { hex("#C4260C"), hex("#F0400F") },
 	lamp = hex("#FF4A1C"),
+	-- the film of oil on the water: before the fire, the light on it, the blue lip of the front, just caught, its pale rim, burning, its last glow
+	film = { dark = Color3.new(0.012, 0.007, 0.008), sheen = Color3.new(1, 0.23, 0.07), first = Color3.new(0.08, 0.2, 0.6), young = Color3.new(1, 0.85, 0.35), hot = Color3.new(1, 0.75, 0.22), oil = Color3.new(1, 0.36, 0.05), low = Color3.new(0.3, 0.03, 0.006) },
 	water = Color3.new(1, 0.13, 0.035),
 }

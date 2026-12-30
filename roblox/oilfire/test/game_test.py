@@ -3,7 +3,7 @@ Usage: python3 roblox/oilfire/test/game_test.py <luau>"""
 import os, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, '..', 'src')
-MODULES = {'OilConfig': 'shared', 'OilField': 'shared', 'OilStore': 'shared', 'OilLook': 'shared', 'OilView': 'client', 'OilService': 'server'}
+MODULES = {'OilConfig': 'shared', 'OilField': 'shared', 'OilStore': 'shared', 'OilLook': 'shared', 'OilSheet': 'shared', 'OilView': 'client', 'OilService': 'server'}
 out = [open(os.path.join(HERE, 'stand_in.luau'), encoding='utf-8').read()]
 for name, where in MODULES.items():
     parent = 'ServerScriptService' if where == 'server' else 'OilFire'

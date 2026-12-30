@@ -14,7 +14,18 @@ Config.Patch = {
 	Blots = 7, BlotAt = 0.62, Blot = 0.52, Main = 1.3, -- pools it consists of: one in the middle, the rest at this share of the radius, each this share wide; the middle one, and the first and last of a wake, are Main times as wide
 	Edge = 0.18, -- share of a pool's radius over which the fire's strength rises from nothing
 	Gone = 70, -- this near to a whirlpool's middle the throat has swallowed a pool
-	Flare = 1.6, FlareFor = 2.2, -- the first seconds after the cask bursts: flames this much taller
+	Flare = 1.6, FlareFor = 2.8, -- the first seconds after the oil has caught: flames this much taller
+}
+
+-- The sheet of oil itself, the same for the eye and for the harm: a dark film first, then the fire runs over it from the cask outwards, tears it into islands, and it goes out from its edges.
+Config.Sheet = {
+	Full = 0.95, -- how far it reaches, in the patch's radius
+	Bay = 62, Bays = 0.44, Tongue = 21, Tongues = 0.26, -- its ragged edge: size of the bays and tongues in studs, and how deep they cut, as shares of its reach
+	Edge = 0.10, -- share of its reach over which the fire rises from the edge
+	Ignite = 1.6, Front = 32, FrontWide = 18, FrontRagged = 26, -- seconds until the cask's fire takes the oil; studs a second the front runs; studs over which the fire rises behind it; how uneven it runs, in studs
+	Grow = 3.2, Low = 0.3, -- seconds a flame needs to stand up after the front has passed, its size at the front
+	TearFrom = 14, TearFor = 30, Tear = 46, Tears = 0.95, TearWide = 7, -- it tears open: from when, how long that takes, how far the gaps lie apart, how deep they cut, how thin they are (more is thinner)
+	Reach = 1.25, -- nothing of it lies farther from the middle than this share of the pools' own reach
 }
 
 Config.Limits = {
@@ -54,7 +65,10 @@ Config.Look = {
 	EyeNear = 0.25, EyeFull = 0.75, EyeLeast = 60, -- a flame less deep in the picture than this share of its width would fill the screen and is not drawn, from the second share on it is whole; reckoned with this width at least
 	Bob = { 1, 4 }, -- every how many frames a flame near by and one far off takes its height from the water
 	NearBob = 500,
-	Tall = 1.5, Line = 1.12, LineTall = { 2.0, 3.7 }, Wall = 2.9, Small = 1.6, Foot = 0.06, TiltMost = 0.6, Sink = 0.55, Sunk = 0.3, HullRoom = 0.45, HideReach = 900, HideLow = 0.3, HideSoft = 0.12, Toward = 0.3, TowardMost = 60, TowardShare = 0.4, -- Tall: a flame near by against its picture; Line and LineTall: the long wall over a whole patch, over its seen length and the radius; Wall, Small: widths as shares of the pool's radius; Tilt: steepest foot; Sink: seconds in which a flame sinks into its patch, Sunk: its size then; Hull and Hide: room round a hull, how far ships are kept in sight, how low a flame before one gets, how softly; how deep a flame stands in the water; how far it is moved to the eye, as a share of its width, at most so many studs and such a share of the way, so that no wave cuts its foot
+	Sheets = { 2, 3, 4, 5 }, Spokes = { 16, 20, 24, 30 }, Rings = { 4, 5, 6, 8 }, SheetTurn = 0.25, SheetReach = 1100, -- patches near the eye whose film of oil is drawn, corners round it and from the middle out; seconds between two sums of one sheet, between them it glides; how far off it is still drawn
+	SheetLift = 0.3, SheetRise = 0.003, SheetSunk = 1.6, SheetTile = 105, -- studs over the water, more by this share of the distance; where the oil has torn it dives this deep and the sea closes over it; studs one picture covers
+	Embers = { 1, 2, 3, 4 }, EmberRate = { 12, 24, 42, 64 }, EmberLife = { 1.6, 3.6 }, EmberUp = 34, EmberWind = 26, EmberReach = 700, -- fires that throw sparks, sparks a second each, seconds they live, studs a second up and with the wind
+	Tall = 1.5, Line = 1.12, LineTall = { 2.0, 3.7 }, Steep = 0.72, Great = 6, Wall = 2.5, Small = 1.5, Foot = 0.06, TiltMost = 0.6, Sink = 0.55, Sunk = 0.3, HullRoom = 0.45, HideReach = 900, HideLow = 0.3, HideSoft = 0.12, Toward = 0.3, TowardMost = 60, TowardShare = 0.4, -- Tall: a flame near by against its picture; Line and LineTall: the long wall over a whole patch, over its seen length and the radius; Steep: a flame is never taller than this share of its width; Great: seats that hold a big flame; Wall, Small: widths of a big and a small one as shares of the patch's radius; Tilt: steepest foot; Sink: seconds in which a flame sinks into its patch, Sunk: its size then; Hull and Hide: room round a hull, how far ships are kept in sight, how low a flame before one gets, how softly; how deep a flame stands in the water; how far it is moved to the eye, as a share of its width, at most so many studs and such a share of the way, so that no wave cuts its foot
 	Glow = 5.5, GlowMin = 0.05, GlowClear = 0.62, GlowOut = 0.45, -- the flare: width as a share of the radius, least width as a share of the distance, its transparency by night, and how it thins close by
 	-- what the sea paints into its own corners: how strongly a fire shines on the water, how far, how much of it comes from the slope that faces it; how much of it the dark water and the white foam take; Burn, BurnFoam = the glow of water with burning oil on it, BurnDark = share of it left beside the camera, all of it between BurnFrom and BurnTo studs, HullFree = studs round a hull that has pushed the oil aside; Swap = studs over which the farthest of them fades for the next; Dark = share of it left beside the camera, growing to all of it between DarkFrom and DarkTo studs, so that the water round your own ship stays black
 	Shine = { Fires = { 5, 7, 9, 12 }, Swap = 150, Power = 1.5, Wide = 1.1, Reach = 1500, Slope = 0.55, Full = 0.75, Water = 1.0, Foam = 2.6, Burn = 0.8, BurnFoam = 1.6, BurnDark = 0.55, BurnFrom = 60, BurnTo = 340, HullFree = 30, Dark = 0.1, DarkFrom = 120, DarkTo = 1000 },
@@ -64,17 +78,17 @@ Config.Look = {
 	Mark = { -- the burning oil itself: solid slivers with black water between them
 		Each = 30, Slots = 32, Hot = 0.12, Oil = 0.28, -- streaks one patch gets, room for them in a key, share of the pale ones, of the red ones; the rest are glints of its light on the black water
 		HotOut = 0.5, OilOut = 0.98, -- how far from a pool's middle they lie, in its radius
-		GlintFrom = 70, GlintTo = 900, GlintSide = 1.15, GlintLife = { 1.2, 2.6 }, GlintLeast = 0.03, GlintFull = 0.1, -- a glint opens somewhere before the eye, between these distances and this share of the picture's width; seconds it lasts; light the water must get there, light at which it is whole
-		OilLong = { 16, 62 }, OilWide = 0.075, GlintLong = { 20, 75 }, GlintWide = 0.08, Most = 0.15, Wide = 0.008, Twin = 2.6, -- half length in studs, half width as a share of it; never longer than Most of the distance to the eye, never thinner than Wide of it; every streak is a pair, Twin of its widths apart
+		GlintFrom = 150, GlintTo = 900, GlintSide = 1.15, GlintLife = { 1.2, 2.6 }, GlintLeast = 0.03, GlintFull = 0.1, -- a glint opens somewhere before the eye, between these distances and this share of the picture's width; seconds it lasts; light the water must get there, light at which it is whole
+		OilLong = { 16, 62 }, OilWide = 0.075, GlintLong = { 10, 44 }, GlintWide = 0.05, Most = 0.15, PathWide = 1.5, PathElse = 0.12, Wide = 0.0045, Slim = 0.22, Twin = 2.6, -- half length in studs, half width as a share of it; never longer than Most of the distance to the eye, PathWide: width of the path of light before a fire in its radius, PathElse: glints outside of it; never thinner than Wide of it, and Slim of that when it points at the eye; every streak is a pair, Twin of its widths apart
 		Lift = 0.4, Layers = 12, Apart = 0.07, Rise = 0.004, -- studs over the water, heights they are spread over so that none fight for one place, and more by this share of the distance, because the drawn sea is coarser far off
 		EyeNear = 45, HullFree = 6, GapMost = 1.2, Past = 1.25, -- gone this near to the eye, whole at twice that; studs a hull keeps free; seconds at most between two questions to the sea, how far one answer may be drawn on
 	},
 }
 
--- The pictures: columns and rows, width and height of one frame in pixels, frames, frames a second, height over width on the water. image 0 = not uploaded yet, a plain glow stands in.
+-- The pictures: columns and rows, width and height of one frame in pixels, frames, frames a second, height over width on the water. soft = from this quality on one picture melts into the next (two layers); image2, image3 = the frames that follow on the first sheet's; film = the burning oil on the water, a tile. image 0 = not uploaded yet, a plain glow stands in.
 Config.Sheets = {
-	pillar = { image = 0, cols = 5, rows = 10, w = 204, h = 102, frames = 48, rate = 15, tall = 0.5 },
-	wall = { image = 0, cols = 6, rows = 8, w = 170, h = 128, frames = 48, rate = 17, tall = 0.75 },
+	great = { image = 0, image2 = 0, image3 = 0, cols = 2, rows = 4, w = 512, h = 256, frames = 24, rate = 9, tall = 0.5, soft = 2 },
+	film = { image = 0 },
 	glow = { image = 0 },
 }
 

@@ -1,6 +1,6 @@
 --!strict
--- Purpose: draws what OilLook has chosen: upright flame pictures, far glows, one mesh of burning strokes, a few lamps. Makes everything once, then only moves it.
--- Dependencies: OilConfig, OilField, OilLook, QualityService, ElysiumTheme, Sea, SeaRender and SeaMesh (each used when there). Client only.
+-- Purpose: draws what OilLook and OilSheet have chosen: the film of oil on the water, upright flame pictures, far glows, one mesh of burning strokes, sparks, a few lamps. Makes everything once, then only moves it.
+-- Dependencies: OilConfig, OilField, OilLook, OilSheet, QualityService, ElysiumTheme, Sea, SeaRender and SeaMesh (each used when there). Client only.
 -- Public: start(), stop(), stats().
 
 local AssetService = game:GetService("AssetService")
@@ -12,6 +12,7 @@ local here = script.Parent :: any
 local Config = require(here:WaitForChild("OilConfig")) :: any
 local OilField = require(here:WaitForChild("OilField")) :: any
 local OilLook = require(here:WaitForChild("OilLook")) :: any
+local OilSheet = require(here:WaitForChild("OilSheet")) :: any
 local Quality = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
 local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
 local LOOK, SHEETS, NET = Config.Look, Config.Sheets, Config.Net
@@ -23,10 +24,14 @@ local PLAIN = "rbxasset://textures/particles/sparkles_main.dds" -- stands in unt
 
 local OilView = {}
 
-type Flame = { at: Attachment, gui: BillboardGui, image: ImageLabel, sheet: any, frame: number, flip: boolean, clear: number }
+type Flame = { at: Attachment, gui: BillboardGui, image: ImageLabel, next: ImageLabel?, mix: number, sheet: any, frame: number, flip: boolean, clear: number }
 
 local patches: { [number]: any } = {}
 local folder: Folder? = nil
+-- one patch's film of oil: its own mesh, with a corner and a colour for every number OilSheet gives
+type Film = { mesh: EditableMesh, part: MeshPart, verts: { number }, colors: { number }, uvs: { number }, spots: { Vector3 }, tones: { Color3 }, tiles: { Vector2 }, key: number, last: number }
+local sheet: any, films: { Film } = nil, {}
+local embers: { { at: Attachment, throw: ParticleEmitter, key: number, half: number } } = {}
 local look: any, flames: { Flame }, flares: { Flame }, lamps: { { at: Attachment, light: PointLight } } = nil, {}, {}, {}
 local mesh: EditableMesh?, meshPart: MeshPart?, verts, spots = nil, nil, {} :: { number }, {} :: { Vector3 }
 local Sea: any, SeaRender: any, Ships: any = nil, nil, nil
@@ -34,6 +39,7 @@ local whirls: { any } = {}
 local links: { RBXScriptConnection } = {}
 local beat: RBXScriptConnection? = nil
 local clock = 0
+local waking = false
 local hulls: { number } = {}
 local eyeX, eyeZ = 0, 0
 
@@ -67,19 +73,28 @@ local function holder(parent: Instance): Part
 	return p
 end
 
-local function picture(parent: Part, z: number): Flame
+local function label(gui: BillboardGui): ImageLabel
+	local image = Instance.new("ImageLabel")
+	image.BackgroundTransparency = 1
+	image.Size = UDim2.fromScale(1, 1)
+	image.Parent = gui
+	return image
+end
+
+local function picture(parent: Part, z: number, melts: boolean): Flame
 	local at = Instance.new("Attachment")
 	local gui = Instance.new("BillboardGui")
 	gui.LightInfluence, gui.Enabled, gui.ZIndexBehavior = 0, false, Enum.ZIndexBehavior.Sibling
 	gui.ClipsDescendants = false
 	gui.StudsOffset = Vector3.new(0, 0, z)
-	local image = Instance.new("ImageLabel")
-	image.BackgroundTransparency = 1
-	image.Size = UDim2.fromScale(1, 1)
-	image.Parent = gui
+	local image = label(gui)
+	local over = if melts then label(gui) else nil
+	if over then
+		over.ZIndex = 2
+	end
 	gui.Parent = at
 	at.Parent = parent
-	return { at = at, gui = gui, image = image, sheet = nil, frame = -1, flip = false, clear = -1 }
+	return { at = at, gui = gui, image = image, next = over, mix = 0, sheet = nil, frame = -1, flip = false, clear = -1 }
 end
 
 local function asset(id: number): string
@@ -136,7 +151,65 @@ local function strokes(parent: Instance, count: number)
 	mesh, meshPart, verts, spots = m, part, list.verts, table.create(count * 8, AWAY)
 end
 
+-- The films of oil: each a net of corners that OilSheet moves. Without room for them the streaks still show where the oil lies.
+local function filmFor(parent: Instance): Film?
+	local m = AssetService:CreateEditableMesh()
+	if not m then
+		return nil
+	end
+	local normal = m:AddNormal(Vector3.yAxis)
+	local list, colors, uvs = {}, {}, {}
+	for i = 1, sheet.count do
+		list[i], colors[i], uvs[i] = m:AddVertex(AWAY), m:AddColor(Color3.new(), 1), m:AddUV(Vector2.zero)
+	end
+	for _, t in sheet.faces do
+		local f = m:AddTriangle(list[t[1]], list[t[2]], list[t[3]])
+		m:SetFaceNormals(f, { normal, normal, normal })
+		m:SetFaceColors(f, { colors[t[1]], colors[t[2]], colors[t[3]] })
+		m:SetFaceUVs(f, { uvs[t[1]], uvs[t[2]], uvs[t[3]] })
+	end
+	for _, side in { -1, 1 } do
+		local v = {}
+		for k = 0, 2 do
+			v[k + 1] = m:AddVertex(Vector3.new(side * BOX, side * BOX / 4, side * BOX) + Vector3.new(k % 2, 0, k // 2) * 0.01)
+		end
+		m:AddTriangle(v[1], v[2], v[3])
+	end
+	local part = AssetService:CreateMeshPartAsync(Content.fromObject(m))
+	part.Name, part.Material = "OilFilm", Enum.Material.Neon
+	part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = true, false, false, false, false
+	if SHEETS.film.image ~= 0 then
+		part.TextureID = asset(SHEETS.film.image)
+	end
+	part.Parent = parent
+	return { mesh = m, part = part, verts = list, colors = colors, uvs = uvs, spots = table.create(sheet.count, AWAY), tones = table.create(sheet.count, Color3.new()), tiles = table.create(sheet.count, Vector2.zero), key = 0, last = -1 }
+end
+
+local function sparks(parent: Part)
+	local n = Quality.GetLevel() + 1
+	for i = 1, LOOK.Embers[n] do
+		local at = Instance.new("Attachment")
+		local e = Instance.new("ParticleEmitter")
+		e.Texture, e.Enabled, e.Rate = PLAIN, false, LOOK.EmberRate[n]
+		e.Lifetime = NumberRange.new(LOOK.EmberLife[1], LOOK.EmberLife[2])
+		e.Speed, e.SpreadAngle = NumberRange.new(LOOK.EmberUp * 0.6, LOOK.EmberUp * 1.5), Vector2.new(38, 38)
+		e.Acceleration = Vector3.new(LOOK.EmberWind * 0.6, 0, LOOK.EmberWind * 0.8)
+		e.Orientation, e.LightInfluence, e.LightEmission = Enum.ParticleOrientation.VelocityParallel, 0, 1
+		e.Size, e.Squash = NumberSequence.new(1.1, 0.3), NumberSequence.new(2)
+		e.Color = ColorSequence.new(TONES.hot[1], TONES.oil[2])
+		e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.75, 0), NumberSequenceKeypoint.new(1, 1) })
+		e.Parent = at
+		at.Parent = parent
+		embers[i] = { at = at, throw = e, key = 0, half = 0 }
+	end
+end
+
 local function clean()
+	for _, f in films do
+		f.part:Destroy() -- hidden ones have no parent to go with
+		f.mesh:Destroy()
+	end
+	table.clear(films)
 	if folder then
 		folder:Destroy()
 		folder = nil
@@ -145,6 +218,7 @@ local function clean()
 		mesh:Destroy()
 	end
 	mesh, meshPart = nil, nil
+	table.clear(embers)
 	table.clear(flames)
 	table.clear(flares)
 	table.clear(lamps)
@@ -153,15 +227,20 @@ end
 local function build()
 	clean()
 	look = OilLook.new(Quality.GetLevel())
+	local tones = {}
+	for name, c in TONES.film do
+		tones[name] = Vector3.new(c.R, c.G, c.B)
+	end
+	sheet = OilSheet.new(Quality.GetLevel(), tones)
 	local f = Instance.new("Folder")
 	f.Name = "OilView"
 	folder = f
 	local part = holder(f)
 	for i in look.cards do
-		flames[i] = picture(part, 0)
+		flames[i] = picture(part, 0, Quality.GetLevel() >= SHEETS.great.soft)
 	end
 	for i in look.flares do
-		local g = picture(part, 0)
+		local g = picture(part, 0, false)
 		g.image.Image = asset(SHEETS.glow.image)
 		flares[i] = g
 	end
@@ -174,6 +253,14 @@ local function build()
 		lamps[i] = { at = at, light = light }
 	end
 	strokes(f, #look.marks)
+	for _ in sheet.slots do
+		local film = filmFor(f)
+		if not film then
+			break
+		end
+		table.insert(films, film)
+	end
+	sparks(part)
 	f.Parent = workspace
 end
 
@@ -193,6 +280,22 @@ local function fade(g: Flame, clear: number)
 	end
 end
 
+-- One picture of the great fire; its frames run on over three sheets.
+local function show(image: ImageLabel, frame: number, flip: boolean)
+	local s = SHEETS.great
+	local each = s.cols * s.rows
+	local page = asset(if frame < each then s.image elseif frame < each * 2 then s.image2 else s.image3)
+	if image.Image ~= page then
+		image.Image = page
+	end
+	if s.image ~= 0 then
+		local at = frame % each
+		local x, y = at % s.cols * s.w, at // s.cols * s.h
+		image.ImageRectOffset = Vector2.new(if flip then x + s.w else x, y)
+		image.ImageRectSize = Vector2.new(if flip then -s.w else s.w, s.h)
+	end
+end
+
 local function drawFlames()
 	for i, c in look.cards do
 		local g = flames[i]
@@ -200,23 +303,26 @@ local function drawFlames()
 			hide(g)
 			continue
 		end
-		local sheet = if c.pillar then SHEETS.pillar else SHEETS.wall
-		if g.sheet ~= sheet then
-			g.sheet, g.frame = sheet, -1
-			g.image.Image = asset(sheet.image)
-		end
-		if sheet.image ~= 0 and (g.frame ~= c.frame or g.flip ~= c.flip) then
+		if g.frame ~= c.frame or g.flip ~= c.flip then
 			g.frame, g.flip = c.frame, c.flip
-			local x, y = c.frame % sheet.cols * sheet.w, c.frame // sheet.cols * sheet.h
-			g.image.ImageRectOffset = Vector2.new(if c.flip then x + sheet.w else x, y)
-			g.image.ImageRectSize = Vector2.new(if c.flip then -sheet.w else sheet.w, sheet.h)
+			show(g.image, c.frame, c.flip)
+			if g.next then
+				show(g.next, (c.frame + 1) % SHEETS.great.frames, c.flip)
+			end
 		end
 		g.at.Position = Vector3.new(c.cx, c.cy, c.cz)
 		g.image.Rotation = -math.deg(c.tilt)
 		g.gui.Size = UDim2.fromScale(c.w, c.h)
 		-- nearer to the eye by a little, or the next wave would cut its feet
 		g.gui.StudsOffset = Vector3.new(0, 0, c.pull)
-		fade(g, c.clear)
+		if g.next then
+			-- the next picture comes over the old one, then the old one goes: the fire never thins on the way
+			g.next.ImageTransparency = 1 - c.clear * math.min(c.mix * 2, 1)
+			g.next.Rotation = g.image.Rotation
+			fade(g, c.clear * math.min(2 - c.mix * 2, 1))
+		else
+			fade(g, c.clear)
+		end
 	end
 	for i, c in look.flares do
 		local g = flares[i]
@@ -261,6 +367,55 @@ local function drawStrokes(eye: Vector3)
 	end
 	part.CFrame = CFrame.new(home)
 	m:BatchSetValues(verts, spots)
+end
+
+local function drawFilms()
+	for i, f in films do
+		local slot = sheet.slots[i]
+		if not slot.open then
+			if f.key ~= 0 then
+				f.key = 0
+				f.part.Parent = nil
+			end
+			continue
+		end
+		if f.key ~= slot.key then
+			f.key, f.last = slot.key, -1
+			f.part.Parent = folder
+		end
+		local mid = slot.at[1]
+		local home = Vector3.new(mid.X, 0, mid.Z)
+		for k = 1, sheet.count do
+			f.spots[k] = slot.at[k] - home
+			local c = slot.tone[k]
+			f.tones[k] = Color3.new(math.min(c.X, 1), math.min(c.Y, 1), math.min(c.Z, 1))
+		end
+		f.part.CFrame = CFrame.new(home)
+		f.mesh:BatchSetValues(f.verts, f.spots)
+		f.mesh:BatchSetValues(f.colors, f.tones)
+		if f.last ~= slot.last then
+			f.last = slot.last
+			for k = 1, sheet.count do
+				f.tiles[k] = Vector2.new(slot.uv[k].X, slot.uv[k].Y)
+			end
+			f.mesh:BatchSetValues(f.uvs, f.tiles)
+		end
+	end
+end
+
+local function drawSparks()
+	for i, g in embers do
+		local e = look.embers[i]
+		if e then
+			-- they rise from all over the fire: the emitter wanders within it
+			local a = clock * 7.3 % (2 * math.pi)
+			g.at.Position = Vector3.new(e.x + math.cos(a) * e.half * 0.7, e.y + 12, e.z + math.sin(a * 1.7) * e.half * 0.7)
+			g.throw.Rate = LOOK.EmberRate[Quality.GetLevel() + 1] * e.power
+		end
+		if g.throw.Enabled ~= (e ~= nil) then
+			g.throw.Enabled = e ~= nil
+		end
+	end
 end
 
 local function drawLamps()
@@ -324,12 +479,16 @@ local function step(dt: number)
 			patches[id] = nil
 		end
 	end
-	look:step(math.min(dt, 0.1), clock, patches, {
+	local view = {
 		x = at.X, y = at.Y, z = at.Z, fx = focus.X, fy = focus.Y, fz = focus.Z, lx = way.X, lz = way.Z, ly = cf.LookVector.Y, lh = math.sqrt(math.max(1 - cf.LookVector.Y ^ 2, 0)),
 		tan = math.tan(math.rad(camera.FieldOfView / 2)), wide = screen.X / math.max(screen.Y, 1), hulls = hullsNow(),
-	}, height, whirlAt)
+	}
+	look:step(math.min(dt, 0.1), clock, patches, view, height, whirlAt)
+	sheet:step(math.min(dt, 0.1), clock, look.rows, view, height, look.shine)
 	eyeX, eyeZ = at.X, at.Z
+	drawFilms()
 	drawFlames()
+	drawSparks()
 	drawStrokes(at)
 	drawLamps()
 	if not alive then
@@ -339,10 +498,13 @@ end
 
 -- Nothing exists and nothing runs until the first cask burns.
 local function wake()
-	if beat then
+	if beat or waking then
 		return
 	end
+	-- the engine takes a moment to make the meshes: a second cask in that moment must not build all of it again
+	waking = true
 	build()
+	waking = false
 	if SeaRender and SeaRender.shine then
 		SeaRender.shine(shine)
 	end

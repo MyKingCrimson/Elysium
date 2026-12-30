@@ -11,7 +11,11 @@ vec.__add = function(a, b) return V(a.X + b.X, a.Y + b.Y, a.Z + b.Z) end
 vec.__sub = function(a, b) return V(a.X - b.X, a.Y - b.Y, a.Z - b.Z) end
 vec.__mul = function(a, b) return V(a.X * b, a.Y * b, a.Z * b) end
 local Vector3 = { new = V, one = V(1, 1, 1), yAxis = V(0, 1, 0), zAxis = V(0, 0, 1) }
-local Vector2 = { new = function(x, y) return { X = x, Y = y } end }
+local vector = { create = V, zero = V() } -- in the engine a Vector3 is this very type
+local Vector2 = { new = function(x, y) return { X = x, Y = y } end, zero = { X = 0, Y = 0 } }
+local Color3 = { new = function(r, g, b) return { R = r or 0, G = g or 0, B = b or 0 } end }
+local function plain(...) return { ... } end
+local NumberRange, NumberSequence, NumberSequenceKeypoint, ColorSequence = { new = plain }, { new = plain }, { new = plain }, { new = plain }
 local UDim2 = { fromScale = function(x, y) return { X = x, Y = y } end }
 local CFrame = { new = function(p) return { Position = p } end, identity = { Position = V() } }
 local any = setmetatable({}, { __index = function(_, k) return setmetatable({}, { __index = function(_, j) return k .. j end }) end })
@@ -110,6 +114,8 @@ function AssetService:CreateEditableMesh()
 	function m:AddTriangle() return 1 end
 	function m:SetFaceNormals() end
 	function m:SetFaceColors() end
+	function m:AddUV() return 1 end
+	function m:SetFaceUVs() end
 	function m:BatchSetValues(ids, spots) assert(#ids == #spots, "ids and places differ") MESH.moved += 1 end
 	function m:Destroy() end
 	return m

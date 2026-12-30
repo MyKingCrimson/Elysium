@@ -47,7 +47,7 @@ function OilStore.pools(self: any, p: Patch, t: number): any
 			local dx, dz = c.pools[i * 4 + 1] - x, c.pools[i * 4 + 2] - z
 			far = math.max(far, math.sqrt(dx * dx + dz * dz) + c.pools[i * 4 + 3])
 		end
-		c.x, c.z, c.far = x, z, far
+		c.x, c.z, c.far = x, z, far * Config.Sheet.Reach
 	end
 	return c
 end
@@ -182,7 +182,7 @@ function OilStore.heat(self: any, x: number, z: number, t: number): number
 	for _, p in self.list do
 		local c = self:pools(p, t)
 		if (c.x - x) ^ 2 + (c.z - z) ^ 2 < c.far * c.far then
-			most = math.max(most, OilField.heatIn(c.pools, c.n, x, z))
+			most = math.max(most, OilField.heat(p, x, z, t, self:whirl(p)))
 		end
 	end
 	return most

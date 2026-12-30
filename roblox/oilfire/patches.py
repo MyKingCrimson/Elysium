@@ -36,6 +36,7 @@ NEW = [
 	("ReplicatedStorage.OilFire.OilField", "ModuleScript", FOLDER + "shared/OilField.lua"),
 	("ReplicatedStorage.OilFire.OilStore", "ModuleScript", FOLDER + "shared/OilStore.lua"),
 	("ReplicatedStorage.OilFire.OilLook", "ModuleScript", FOLDER + "shared/OilLook.lua"),
+	("ReplicatedStorage.OilFire.OilSheet", "ModuleScript", FOLDER + "shared/OilSheet.lua"),
 	("ReplicatedStorage.OilFire.OilView", "ModuleScript", FOLDER + "client/OilView.lua"),
 	("ServerScriptService.OilService", "ModuleScript", FOLDER + "server/OilService.lua"),
 	("ServerScriptService.OilServer", "Script", FOLDER + "server/OilServer.server.lua"),
