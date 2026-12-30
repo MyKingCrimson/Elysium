@@ -358,6 +358,7 @@ local function register(char, player)
 	char:GetAttributeChangedSignal("CarrySlow"):Connect(function() updateSpeed(f) end)
 	char:GetAttributeChangedSignal("MoveMul"):Connect(function() updateSpeed(f) end) -- [ElysiumFight]
 	char:GetAttributeChangedSignal("NoSprint"):Connect(function() updateSpeed(f) end)
+	char:GetAttributeChangedSignal("WadeMul"):Connect(function() updateSpeed(f) end) -- [ElysiumDeep] slower in deep water, set by DiveService
 	char:GetAttributeChangedSignal("SkillRunMul"):Connect(function() updateSpeed(f) end) -- [ElysiumSkills] Dexterity run speed
 	char:GetAttributeChangedSignal("HeldMul"):Connect(function() updateSpeed(f) end) -- [ElysiumCreatures]
 	char:GetAttributeChangedSignal("CastMoveMul"):Connect(function() updateSpeed(f) end) -- [ElysiumMagic] slowed while casting
@@ -404,6 +405,7 @@ function updateSpeed(f)
 		local speed = math.max(4, (f.walkSpeed or (w and w.WalkSpeed) or CFG.WalkSpeed) * (f.char:GetAttribute("MoveMul") or 1) * (f.char:GetAttribute("SkillRunMul") or 1) -- [ElysiumFight] hurt legs, [ElysiumSkills] Dexterity
 			+ ((f.sprinting and s == "idle" and not f.char:GetAttribute("NoSprint")) and CFG.SprintBonus or 0)
 			- (f.char:GetAttribute("CarrySlow") or 0)) -- set by GameServer when over the carry limit
+		speed *= f.char:GetAttribute("WadeMul") or 1 -- [ElysiumDeep] deep water holds the legs, set by DiveService
 		if f.atk and not f.atk.freed then speed *= ACFG.Input.AttackMove end
 		speed *= f.char:GetAttribute("HeldMul") or 1 -- [ElysiumCreatures] something sits on its back
 		speed *= f.char:GetAttribute("CastMoveMul") or 1 -- [ElysiumMagic] set by MagicService while a spell is being cast

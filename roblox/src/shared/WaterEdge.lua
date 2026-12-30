@@ -2,7 +2,7 @@
 -- Purpose: how a body goes from water to ground and back: hauling out over an edge, the first steps out of the crawl, wading, the flat dive. Pure maths, no instances.
 -- Dependencies: none. DiveClient moves the root by it and plants hands and feet with WeaponAnims.armTo / legTo; Locomotion reads `Wade`.
 -- Public: WaterEdge.climb(from, lip, yaw, stand, pitch) -> Climb; .step(c, dt, run) -> Shape; .seconds(rise) -> number;
---   .wade(depth) -> Wade; .flat(t, down) -> (weight, pitch); .FLAT, .stand(t) -> (lying, fade); .CFG
+--   .wade(depth, cost?) -> Wade; .flat(t, down) -> (weight, pitch); .FLAT, .stand(t) -> (lying, fade); .CFG
 
 local WaterEdge = {}
 
@@ -13,7 +13,7 @@ WaterEdge.CFG = {
 	Run = 15, -- studs/s the body leaves the edge with when the player goes on forward
 	Hands = 0.72, HandIn = 0.28, FootIn = 1.0, FootSide = 0.42, Ankle = 0.42, -- studs: hands apart and behind the edge, the foot behind the edge, beside the middle, its ankle over the ground
 	StandSeconds = 0.42, -- from lying in the crawl to running on the ground
-	WadeFrom = 0.7, WadeFull = 3.4, WadeSlow = 0.4, -- studs of water over the ground; share of the speed the deepest wading costs (proposed, server's to apply)
+	WadeFrom = 0.7, WadeFull = 3.4, WadeSlow = 0.4, -- studs of water over the ground; share of the speed the deepest wading costs (the server applies it: DiveService sets WadeMul; ReplicatedStorage attribute WadeSlow overrides it, 0 = off)
 	FlatSpeed = 13, FlatFrom = 0.34, FlatHigh = 9, -- a sprint into the water becomes a flat dive: studs/s, seconds before the water, highest fall
 }
 local C = WaterEdge.CFG
@@ -139,11 +139,11 @@ function WaterEdge.stand(t: number): (number, number)
 	return 1 - smooth(t / C.StandSeconds), 1 - smooth((t - 0.06) / (C.StandSeconds * 0.9))
 end
 
--- Walking and running in water this deep (over the ground): `deep` 0..1, `lift` 0..1 how far the knees come out of it (only while that is possible), `slow` the share of the speed that is left.
-function WaterEdge.wade(depth: number): Wade
+-- Walking and running in water this deep (over the ground): `deep` 0..1, `lift` 0..1 how far the knees come out of it (only while that is possible), `slow` the share of the speed that is left (cost: what the deepest takes).
+function WaterEdge.wade(depth: number, cost: number?): Wade
 	local deep = math.clamp((depth - C.WadeFrom) / (C.WadeFull - C.WadeFrom), 0, 1)
 	local lift = smooth(depth / 0.9) * (1 - smooth((depth - 1.6) / 1.2))
-	return { deep = deep, lift = lift, slow = 1 - C.WadeSlow * smooth(deep) }
+	return { deep = deep, lift = lift, slow = 1 - (cost or C.WadeSlow) * smooth(deep) }
 end
 
 -- A sprint into deep water: arms ahead, body in one line. t: seconds until the water (negative: in it), down: studs/s it falls, over: studs/s it goes forward.

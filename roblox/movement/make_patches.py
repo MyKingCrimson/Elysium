@@ -163,6 +163,25 @@ path, x, y = MENU
 old = (live / f"{path}.lua").read_text(encoding="utf-8").replace("\r\n", "\n")
 assert old.count(x) == 1 and y not in old, path
 patches.append([path, [(x, y)]])
+# The two rules of the sea (F2 menu, Tools) and the speed they change: the pieces marked [ElysiumDeep], as they stand in the repo, before the line that follows them there.
+def marked(file):
+    rows = (root / file).read_text(encoding="utf-8").splitlines(True); out, i = [], 0
+    while i < len(rows):
+        if "[ElysiumDeep]" not in rows[i]: i += 1; continue
+        j = i + 1
+        if rows[i].lstrip().startswith("--"): # a whole piece: up to the next remark that begins at the same depth
+            deep = rows[i][:len(rows[i]) - len(rows[i].lstrip())]
+            while not rows[j].startswith(deep + "--"): j += 1
+        out.append((rows[j], "".join(rows[i:j + 1]))); i = j
+    return out
+for path, file in {"ServerScriptService.CombatServer": "src/server/CombatServer.server.lua", "ServerScriptService.AdminServer": "src/server/AdminServer.server.lua",
+        "StarterPlayer.StarterPlayerScripts.AdminClient": "src/client/AdminClient.client.lua"}.items():
+    old = (live / f"{path}.lua").read_text(encoding="utf-8").replace("\r\n", "\n"); hs = marked(file)
+    assert hs and all(old.count(a) == 1 and b not in old for a, b in hs), (path, [old.count(a) for a, _ in hs])
+    row = next((p for p in patches if p[0] == path), None)
+    if row: row[1] += hs
+    else: patches.append([path, hs])
+    print(path, len(hs), "pieces for the rules of the sea")
 (here / "patches.json").write_text(json.dumps(patches, indent=0), encoding="utf-8")
 
 kicks = []

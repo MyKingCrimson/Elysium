@@ -680,6 +680,19 @@ handlers.Heal = function(player)
 	return { ok = true, msg = "Healed." }
 end
 
+-- [ElysiumDeep] the two rules of the sea that can be switched: sliding down a steep deck (on = true or false), and the share of the speed that the deepest wading costs
+handlers.SeaRule = function(_, which, value)
+	local RS = game:GetService("ReplicatedStorage")
+	if which == "slide" and type(value) == "boolean" then
+		RS:SetAttribute("DeckSlide", value)
+		return { ok = true, msg = if value then "A steep deck makes you slide." else "Nobody slides on a deck." }
+	elseif which == "wade" and type(value) == "number" and value == value then
+		RS:SetAttribute("WadeSlow", math.clamp(value, 0, 0.6))
+		return { ok = true, msg = ("Deep water costs %d%% of the speed."):format(math.round(RS:GetAttribute("WadeSlow") * 100)) }
+	end
+	return { ok = false, msg = "Unknown rule." }
+end
+
 -- [ElysiumCombat] shows your attacks as a fighter of this level would make them (nil = your own level). Looks only
 handlers.WeaponLevel = function(player, level)
 	if level ~= nil and (type(level) ~= "number" or level ~= level) then return { ok = false, msg = "Unknown level." } end

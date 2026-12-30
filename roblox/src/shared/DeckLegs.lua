@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: how a body stands, walks, braces and slides on a deck that moves. Pure maths, no instances; everything in ship space
 --   (planks: x to starboard, z aft), so feet stay on their plank however the ship sails.
--- Dependencies: none. CombatClient fills `Deck` from ShipClient.deck; Locomotion poses from `State`; ShipClient.carry adds `slide`.
+-- Dependencies: none. CombatClient fills `Deck` from ShipClient.deck; Locomotion poses from `State`; DeckStand.slip asks `slide` for ShipClient.carry.
 -- Public: DeckLegs.new() -> State; .step(s, dt, deck) -> State; .ground(s) -> (x, z, y) -> (number, Vector3);
 --   .grab(s, right, shoulder, rest, holds, speed, dt) -> (Vector3?, number); .slide(s, slopeX, slopeZ, wantX, wantZ, free, x, z, floor, dt) -> (dx, dz); .CFG
 
@@ -21,7 +21,7 @@ DeckLegs.CFG = {
 	HoldNear = 1.86, HoldRough = 0.3, HoldIn = 9, HoldOut = 7, -- a hand finds a rail or rope this near when the sea is this rough
 	HoldLean = 9, HoldHip = 0.16, -- degrees and studs the body goes out to its hold
 	HoldMoving = 5, -- studs/s: faster than this nobody holds on, except while bracing or sliding
-	-- the rule (proposed; the sailing thread owns when it is asked): too steep to stand
+	-- the rule: too steep to stand (switch: ReplicatedStorage attribute DeckSlide, see DeckStand.slip)
 	SlideFrom = math.rad(22), SlideTo = math.rad(12), SlideAfter = 0.4, -- radians of felt slope, and how long it has to last
 	SlidePull = 34, SlideMost = 13, SlideSteer = 0.45, SlideGrip = 30, -- studs/s2, studs/s, share of the player's own speed that still steers, how fast it stops
 	SlideEdge = 0.1, -- studs from the rail at which it catches you

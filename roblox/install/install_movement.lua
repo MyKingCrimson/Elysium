@@ -527,7 +527,7 @@ table.insert(NEW, { path = 'ReplicatedStorage.DeckLegs', class = 'ModuleScript',
 --!strict
 -- Purpose: how a body stands, walks, braces and slides on a deck that moves. Pure maths, no instances; everything in ship space
 --   (planks: x to starboard, z aft), so feet stay on their plank however the ship sails.
--- Dependencies: none. CombatClient fills `Deck` from ShipClient.deck; Locomotion poses from `State`; ShipClient.carry adds `slide`.
+-- Dependencies: none. CombatClient fills `Deck` from ShipClient.deck; Locomotion poses from `State`; DeckStand.slip asks `slide` for ShipClient.carry.
 -- Public: DeckLegs.new() -> State; .step(s, dt, deck) -> State; .ground(s) -> (x, z, y) -> (number, Vector3);
 --   .grab(s, right, shoulder, rest, holds, speed, dt) -> (Vector3?, number); .slide(s, slopeX, slopeZ, wantX, wantZ, free, x, z, floor, dt) -> (dx, dz); .CFG
 
@@ -547,7 +547,7 @@ DeckLegs.CFG = {
 	HoldNear = 1.86, HoldRough = 0.3, HoldIn = 9, HoldOut = 7, -- a hand finds a rail or rope this near when the sea is this rough
 	HoldLean = 9, HoldHip = 0.16, -- degrees and studs the body goes out to its hold
 	HoldMoving = 5, -- studs/s: faster than this nobody holds on, except while bracing or sliding
-	-- the rule (proposed; the sailing thread owns when it is asked): too steep to stand
+	-- the rule: too steep to stand (switch: ReplicatedStorage attribute DeckSlide, see DeckStand.slip)
 	SlideFrom = math.rad(22), SlideTo = math.rad(12), SlideAfter = 0.4, -- radians of felt slope, and how long it has to last
 	SlidePull = 34, SlideMost = 13, SlideSteer = 0.45, SlideGrip = 30, -- studs/s2, studs/s, share of the player's own speed that still steers, how fast it stops
 	SlideEdge = 0.1, -- studs from the rail at which it catches you
@@ -774,7 +774,7 @@ table.insert(NEW, { path = 'ReplicatedStorage.WaterEdge', class = 'ModuleScript'
 -- Purpose: how a body goes from water to ground and back: hauling out over an edge, the first steps out of the crawl, wading, the flat dive. Pure maths, no instances.
 -- Dependencies: none. DiveClient moves the root by it and plants hands and feet with WeaponAnims.armTo / legTo; Locomotion reads `Wade`.
 -- Public: WaterEdge.climb(from, lip, yaw, stand, pitch) -> Climb; .step(c, dt, run) -> Shape; .seconds(rise) -> number;
---   .wade(depth) -> Wade; .flat(t, down) -> (weight, pitch); .FLAT, .stand(t) -> (lying, fade); .CFG
+--   .wade(depth, cost?) -> Wade; .flat(t, down) -> (weight, pitch); .FLAT, .stand(t) -> (lying, fade); .CFG
 
 local WaterEdge = {}
 
@@ -785,7 +785,7 @@ WaterEdge.CFG = {
 	Run = 15, -- studs/s the body leaves the edge with when the player goes on forward
 	Hands = 0.72, HandIn = 0.28, FootIn = 1.0, FootSide = 0.42, Ankle = 0.42, -- studs: hands apart and behind the edge, the foot behind the edge, beside the middle, its ankle over the ground
 	StandSeconds = 0.42, -- from lying in the crawl to running on the ground
-	WadeFrom = 0.7, WadeFull = 3.4, WadeSlow = 0.4, -- studs of water over the ground; share of the speed the deepest wading costs (proposed, server's to apply)
+	WadeFrom = 0.7, WadeFull = 3.4, WadeSlow = 0.4, -- studs of water over the ground; share of the speed the deepest wading costs (the server applies it: DiveService sets WadeMul; ReplicatedStorage attribute WadeSlow overrides it, 0 = off)
 	FlatSpeed = 13, FlatFrom = 0.34, FlatHigh = 9, -- a sprint into the water becomes a flat dive: studs/s, seconds before the water, highest fall
 }
 local C = WaterEdge.CFG
@@ -911,11 +911,11 @@ function WaterEdge.stand(t: number): (number, number)
 	return 1 - smooth(t / C.StandSeconds), 1 - smooth((t - 0.06) / (C.StandSeconds * 0.9))
 end
 
--- Walking and running in water this deep (over the ground): `deep` 0..1, `lift` 0..1 how far the knees come out of it (only while that is possible), `slow` the share of the speed that is left.
-function WaterEdge.wade(depth: number): Wade
+-- Walking and running in water this deep (over the ground): `deep` 0..1, `lift` 0..1 how far the knees come out of it (only while that is possible), `slow` the share of the speed that is left (cost: what the deepest takes).
+function WaterEdge.wade(depth: number, cost: number?): Wade
 	local deep = math.clamp((depth - C.WadeFrom) / (C.WadeFull - C.WadeFrom), 0, 1)
 	local lift = smooth(depth / 0.9) * (1 - smooth((depth - 1.6) / 1.2))
-	return { deep = deep, lift = lift, slow = 1 - C.WadeSlow * smooth(deep) }
+	return { deep = deep, lift = lift, slow = 1 - (cost or C.WadeSlow) * smooth(deep) }
 end
 
 -- A sprint into deep water: arms ahead, body in one line. t: seconds until the water (negative: in it), down: studs/s it falls, over: studs/s it goes forward.
@@ -934,7 +934,7 @@ table.insert(NEW, { path = 'ReplicatedStorage.DeckStand', class = 'ModuleScript'
 --!strict
 -- Purpose: where a character stands when that is not plain ground: on a ship's planks, or in water over its feet. Gives CombatClient what Locomotion needs for it. Client only, looks only.
 -- Dependencies: DeckLegs, WaterEdge, WeaponAnims, CharacterLayers; ReplicatedStorage.Ships (ShipClient, ShipSim) and Sea + SeaClock when they are in the place. Without them everything here answers nil.
--- Public: DeckStand.legs(char) -> DeckLegs.State (for ShipClient.carry, which adds DeckLegs.slide); .frame(char, root, stand, grounded, dt) -> Stand?;
+-- Public: DeckStand.legs(char) -> DeckLegs.State; .slip(char, free, floors, dt) -> dx, dz (ShipClient.carry adds it to my place on the planks); .frame(char, root, stand, grounded, dt) -> Stand?;
 --   .ground(stand, fn) / .onFoot(stand, fn): the same functions in the space of the planks; .hands(char, root, joints, stand, freeR, freeL, dt); .wade(char, root, stand); .HOLDS
 --
 -- A foot that stands still on a deck moves through the world with the ship. So the walk is worked out in ship space, where the plank stands still too.
@@ -949,6 +949,7 @@ local Layers = require(ReplicatedStorage:WaitForChild("CharacterLayers")) :: any
 local DeckStand = {}
 
 local CFG = {
+	BodyWide = 0.9, BodyLong = 1.1, -- studs from the middle of a body to the rail that catches it, and to a cabin wall or mast in the way
 	SlidesBy = 5, -- studs/s somebody else moves over the planks beyond their own walking: they are sliding
 	Shoulder = Vector3.new(1, 0.56, 0), -- where an arm begins, from the middle of the chest
 	Rest = Vector3.new(1.25, -0.1, -1.1), -- where a hand looks for a hold
@@ -957,6 +958,7 @@ local CFG = {
 type Hold = { ax: number, ay: number, az: number, bx: number, by: number, bz: number }
 -- What hands find along each hull, in ship space: its rail as a line from point to point, and its shrouds. A hull without a list offers nothing.
 DeckStand.HOLDS = {} :: { [string]: { Hold } }
+local RAILS: { [string]: { { number } } } = {}
 local function both(hull: string, rail: { { number } }, shrouds: { { number } })
 	local list: { Hold } = {}
 	for _, side in { -1, 1 } do
@@ -968,7 +970,7 @@ local function both(hull: string, rail: { { number } }, shrouds: { { number } })
 			table.insert(list, { ax = side * r[1], ay = r[2], az = r[3], bx = side * r[4], by = r[5], bz = r[6] })
 		end
 	end
-	DeckStand.HOLDS[hull] = list
+	DeckStand.HOLDS[hull], RAILS[hull] = list, rail
 end
 -- Measured on the models (tools/animlab/holds.py): the rail as { z, x, top }, each shroud from its foot to a place 8 studs higher.
 both("Skiff", { { -9.6, 1.52, 3.83 }, { -7.4, 2.21, 3.41 }, { -5.2, 2.77, 3.13 }, { -3.0, 3.15, 2.96 }, { -0.8, 3.32, 2.90 }, { 1.4, 3.31, 2.91 }, { 3.6, 3.19, 2.96 }, { 5.8, 2.94, 3.06 }, { 8.0, 2.57, 3.20 }, { 10.2, 2.13, 3.39 } },
@@ -987,6 +989,7 @@ both("Longship", { { -44.8, 3.49, 9.40 }, { -34.5, 5.96, 7.49 }, { -24.3, 7.81, 
 export type Stand = {
 	root: { CFrame: CFrame, AssemblyLinearVelocity: Vector3 }, -- the body in the space of the planks
 	legs: any, pose: any, hull: string, floor: number, tall: number, y: number, fresh: boolean, pace: number,
+	grounded: boolean, wantX: number, wantZ: number, feltX: number, feltZ: number,
 }
 type Seen = { legs: any, stand: Stand?, x: number, y: number, z: number, last: { [string]: number }, hull: string }
 local seen: { [Model]: Seen } = setmetatable({}, { __mode = "k" }) :: any
@@ -1037,7 +1040,7 @@ function DeckStand.frame(char: Model, root: BasePart, tall: number, grounded: bo
 	local stand = s.stand
 	local fresh = not stand or s.hull ~= deck.hull
 	if fresh or not stand then
-		stand = { root = { CFrame = CFrame.identity, AssemblyLinearVelocity = Vector3.zero }, legs = s.legs, pose = pose, hull = deck.hull, floor = y, tall = tall, y = y, fresh = true, pace = 0 }
+		stand = { root = { CFrame = CFrame.identity, AssemblyLinearVelocity = Vector3.zero }, legs = s.legs, pose = pose, hull = deck.hull, floor = y, tall = tall, y = y, fresh = true, pace = 0, grounded = false, wantX = 0, wantZ = 0, feltX = 0, feltZ = 0 }
 		s.stand, s.hull, s.x, s.y, s.z = stand, deck.hull, x, y, z
 		s.legs.seen = false
 		s.legs.slidX, s.legs.slidZ = 0, 0
@@ -1081,7 +1084,8 @@ function DeckStand.frame(char: Model, root: BasePart, tall: number, grounded: bo
 	local look = root.CFrame.LookVector
 	local yaw = math.atan2(-look.X, -look.Z) - pose.yaw
 	stand.pace = math.sqrt(wx * wx + wz * wz)
-	DeckLegs.step(legs, dt, { x = x, z = z, yaw = yaw, upX = ax - oy, upZ = az - oy, feltX = -math.sin(deck.slope), feltZ = az - oy, vx = wx, vz = wz,
+	stand.grounded, stand.wantX, stand.wantZ, stand.feltX, stand.feltZ = grounded, wx, wz, -math.sin(deck.slope), az - oy
+	DeckLegs.step(legs, dt, { x = x, z = z, yaw = yaw, upX = ax - oy, upZ = az - oy, feltX = stand.feltX, feltZ = stand.feltZ, vx = wx, vz = wz,
 		liftX = lx * c - lz * n, liftY = ly, liftZ = lx * n + lz * c, brace = deck.brace == true, grounded = grounded })
 	local up = if grounded then 0 else at.Y - oy - tall
 	stand.root.CFrame = CFrame.new(x - legs.slidX, stand.floor + tall + up, z - legs.slidZ) * CFrame.Angles(0, yaw, 0)
@@ -1119,6 +1123,68 @@ local function after(base: CFrame, joint: any): CFrame
 		c0, c1 = joint.Attachment0.CFrame, joint.Attachment1.CFrame
 	end
 	return base * c0 * joint.Transform * c1:Inverse()
+end
+
+-- how far out the rail stands at z
+local function railAt(hull: string, z: number): number
+	local rail = RAILS[hull]
+	if not rail then
+		return math.huge
+	end
+	for i = 1, #rail - 1 do
+		local p, q = rail[i], rail[i + 1]
+		if z <= q[1] or i == #rail - 1 then
+			return p[2] + (q[2] - p[2]) * math.clamp((z - p[1]) / (q[1] - p[1]), 0, 1)
+		end
+	end
+	return math.huge
+end
+
+local bumps = RaycastParams.new()
+bumps.FilterType, bumps.RespectCanCollide = Enum.RaycastFilterType.Exclude, true
+local edge: DeckLegs.Floor = { x0 = 0, x1 = 0, z0 = 0, z1 = 0, y = 0 }
+
+-- My own slide down a steep deck, in ship space, for this frame. free: not at a wheel, a post or a repair. floors: ShipDeck.floors of the hull.
+-- ReplicatedStorage attribute DeckSlide = false switches the rule off for everybody.
+function DeckStand.slip(char: Model, free: boolean, floors: { DeckLegs.Floor }, dt: number): (number, number)
+	local s = seen[char]
+	local stand = s and s.stand
+	if not s or not stand then
+		return 0, 0
+	end
+	local legs = s.legs
+	local under: DeckLegs.Floor? = nil
+	for _, f in floors do
+		if s.x >= f.x0 - 1 and s.x <= f.x1 + 1 and s.z >= f.z0 - 1 and s.z <= f.z1 + 1 and math.abs(f.y - stand.floor) < 2 then
+			under = f
+			break
+		end
+	end
+	free = free and under ~= nil and stand.grounded and char:GetAttribute("Parkour") == nil and ReplicatedStorage:GetAttribute("DeckSlide") ~= false
+	if not free and not legs.sliding and legs.slideVX == 0 and legs.slideVZ == 0 then
+		legs.steepFor = 0
+		return 0, 0
+	end
+	if legs.sliding then -- a cabin or a mast in the way stops me as the rail does
+		local at, way = stand.root.CFrame, Vector3.new(legs.slideVX, 0, legs.slideVZ)
+		local root = char:FindFirstChild("HumanoidRootPart") :: BasePart?
+		local Sim = lazy("ShipSim", "Ships")
+		if root and Sim and way.Magnitude > 1 then
+			local to = Vector3.new(s.x, at.Position.Y, s.z) + way.Unit * CFG.BodyLong
+			local target = Vector3.new(Sim.toWorld(stand.pose, to.X, to.Y, to.Z))
+			local from = Vector3.new(Sim.toWorld(stand.pose, s.x, to.Y, s.z))
+			bumps.FilterDescendantsInstances = { char }
+			if workspace:Raycast(from, target - from, bumps) then
+				legs.caught = if way.Magnitude > 3 then 1 else legs.caught
+				legs.sliding, legs.steepFor, legs.slideVX, legs.slideVZ = false, -DeckLegs.CFG.SlideAfter, 0, 0
+				return 0, 0
+			end
+		end
+	end
+	local f = under or floors[1]
+	local rail = railAt(stand.hull, s.z) - CFG.BodyWide
+	edge.x0, edge.x1, edge.z0, edge.z1, edge.y = math.max(f.x0, -rail), math.min(f.x1, rail), f.z0, f.z1, f.y
+	return DeckLegs.slide(legs, stand.feltX, stand.feltZ, stand.wantX, stand.wantZ, free, s.x, s.z, edge, dt)
 end
 
 -- After every joint has its pose: a free hand near a rail or a shroud takes it.
@@ -1163,7 +1229,7 @@ function DeckStand.wade(char: Model, root: BasePart, tall: number): any
 		return nil
 	end
 	local depth = Sea.height(p.X, p.Z, Clock.now()) - (p.Y - tall)
-	return if depth > 0.1 then WaterEdge.wade(depth) else nil
+	return if depth > 0.1 then WaterEdge.wade(depth) else nil -- (looks only; the slower walk comes from the server)
 end
 
 return DeckStand
@@ -5396,6 +5462,16 @@ end
 ]=], [=[
 		if action == "Heavy" then f.heavyHeld = arg == true end
 		if type(arg2) == "boolean" then f.saysAir = arg2 end
+]=] }, { [=[
+	char:GetAttributeChangedSignal("SkillRunMul"):Connect(function() updateSpeed(f) end) -- [ElysiumSkills] Dexterity run speed
+]=], [=[
+	char:GetAttributeChangedSignal("WadeMul"):Connect(function() updateSpeed(f) end) -- [ElysiumDeep] slower in deep water, set by DiveService
+	char:GetAttributeChangedSignal("SkillRunMul"):Connect(function() updateSpeed(f) end) -- [ElysiumSkills] Dexterity run speed
+]=] }, { [=[
+		if f.atk and not f.atk.freed then speed *= ACFG.Input.AttackMove end
+]=], [=[
+		speed *= f.char:GetAttribute("WadeMul") or 1 -- [ElysiumDeep] deep water holds the legs, set by DiveService
+		if f.atk and not f.atk.freed then speed *= ACFG.Input.AttackMove end
 ]=] } } })
 table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.MenuClient', hunks = { { [=[
 	UI.choice("Menu camera", { { "Drift", true }, { "Still", false } }, UI.Settings.MenuMotion, function(v)
@@ -5411,6 +5487,39 @@ table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.MenuClient', 
 			UI.setSetting("TravelCamera", v)
 		end, { LayoutOrder = 12, Parent = side })
 	end
+]=] } } })
+table.insert(PATCHES, { path = 'ServerScriptService.AdminServer', hunks = { { [=[
+-- [ElysiumCombat] shows your attacks as a fighter of this level would make them (nil = your own level). Looks only
+]=], [=[
+-- [ElysiumDeep] the two rules of the sea that can be switched: sliding down a steep deck (on = true or false), and the share of the speed that the deepest wading costs
+handlers.SeaRule = function(_, which, value)
+	local RS = game:GetService("ReplicatedStorage")
+	if which == "slide" and type(value) == "boolean" then
+		RS:SetAttribute("DeckSlide", value)
+		return { ok = true, msg = if value then "A steep deck makes you slide." else "Nobody slides on a deck." }
+	elseif which == "wade" and type(value) == "number" and value == value then
+		RS:SetAttribute("WadeSlow", math.clamp(value, 0, 0.6))
+		return { ok = true, msg = ("Deep water costs %d%% of the speed."):format(math.round(RS:GetAttribute("WadeSlow") * 100)) }
+	end
+	return { ok = false, msg = "Unknown rule." }
+end
+
+-- [ElysiumCombat] shows your attacks as a fighter of this level would make them (nil = your own level). Looks only
+]=] } } })
+table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.AdminClient', hunks = { { [=[
+	-- [ElysiumMagic] every spell in SpellData is listed here by itself
+]=], [=[
+	-- [ElysiumDeep] rules of the sea, for everybody on this server until it closes
+	row(tl, "Sliding on a steep deck", nil, "WITHOUT A HOLD YOU SLIP TO THE RAIL", {
+		{ text = "On", width = 64, onClick = function() call("SeaRule", "slide", true) end },
+		{ text = "Off", width = 64, onClick = function() call("SeaRule", "slide", false) end },
+	}, 5)
+	row(tl, "Slower in deep water", nil, "WHAT WADING UP TO THE CHEST COSTS", {
+		{ text = "Off", width = 64, onClick = function() call("SeaRule", "wade", 0) end },
+		{ text = "20%", width = 64, onClick = function() call("SeaRule", "wade", 0.2) end },
+		{ text = "40%", width = 64, onClick = function() call("SeaRule", "wade", 0.4) end },
+	}, 6)
+	-- [ElysiumMagic] every spell in SpellData is listed here by itself
 ]=] } } })
 
 -- 1. work out every patched source first; any missing anchor stops the whole install

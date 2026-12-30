@@ -676,6 +676,14 @@
 [
 "\t\tif action == \"Heavy\" then f.heavyHeld = arg == true end\n",
 "\t\tif action == \"Heavy\" then f.heavyHeld = arg == true end\n\t\tif type(arg2) == \"boolean\" then f.saysAir = arg2 end\n"
+],
+[
+"\tchar:GetAttributeChangedSignal(\"SkillRunMul\"):Connect(function() updateSpeed(f) end) -- [ElysiumSkills] Dexterity run speed\n",
+"\tchar:GetAttributeChangedSignal(\"WadeMul\"):Connect(function() updateSpeed(f) end) -- [ElysiumDeep] slower in deep water, set by DiveService\n\tchar:GetAttributeChangedSignal(\"SkillRunMul\"):Connect(function() updateSpeed(f) end) -- [ElysiumSkills] Dexterity run speed\n"
+],
+[
+"\t\tif f.atk and not f.atk.freed then speed *= ACFG.Input.AttackMove end\n",
+"\t\tspeed *= f.char:GetAttribute(\"WadeMul\") or 1 -- [ElysiumDeep] deep water holds the legs, set by DiveService\n\t\tif f.atk and not f.atk.freed then speed *= ACFG.Input.AttackMove end\n"
 ]
 ]
 ],
@@ -685,6 +693,24 @@
 [
 "\tUI.choice(\"Menu camera\", { { \"Drift\", true }, { \"Still\", false } }, UI.Settings.MenuMotion, function(v)\n\t\tUI.setSetting(\"MenuMotion\", v)\n\tend, { LayoutOrder = 12, Parent = side })\n",
 "\tUI.choice(\"Menu camera\", { { \"Drift\", true }, { \"Still\", false } }, UI.Settings.MenuMotion, function(v)\n\t\tUI.setSetting(\"MenuMotion\", v)\n\tend, { LayoutOrder = 12, Parent = side })\n\t-- read by TravelCam: the view opens up while you roam, never in a fight\n\tif game:GetService(\"Lighting\"):GetAttribute(\"TravelCam\") == 1 then\n\t\tUI.choice(\"Roaming camera\", { { \"Wide\", true }, { \"Close\", false } }, UI.Settings.TravelCamera ~= false, function(v)\n\t\t\tUI.setSetting(\"TravelCamera\", v)\n\t\tend, { LayoutOrder = 12, Parent = side })\n\tend\n"
+]
+]
+],
+[
+"ServerScriptService.AdminServer",
+[
+[
+"-- [ElysiumCombat] shows your attacks as a fighter of this level would make them (nil = your own level). Looks only\n",
+"-- [ElysiumDeep] the two rules of the sea that can be switched: sliding down a steep deck (on = true or false), and the share of the speed that the deepest wading costs\nhandlers.SeaRule = function(_, which, value)\n\tlocal RS = game:GetService(\"ReplicatedStorage\")\n\tif which == \"slide\" and type(value) == \"boolean\" then\n\t\tRS:SetAttribute(\"DeckSlide\", value)\n\t\treturn { ok = true, msg = if value then \"A steep deck makes you slide.\" else \"Nobody slides on a deck.\" }\n\telseif which == \"wade\" and type(value) == \"number\" and value == value then\n\t\tRS:SetAttribute(\"WadeSlow\", math.clamp(value, 0, 0.6))\n\t\treturn { ok = true, msg = (\"Deep water costs %d%% of the speed.\"):format(math.round(RS:GetAttribute(\"WadeSlow\") * 100)) }\n\tend\n\treturn { ok = false, msg = \"Unknown rule.\" }\nend\n\n-- [ElysiumCombat] shows your attacks as a fighter of this level would make them (nil = your own level). Looks only\n"
+]
+]
+],
+[
+"StarterPlayer.StarterPlayerScripts.AdminClient",
+[
+[
+"\t-- [ElysiumMagic] every spell in SpellData is listed here by itself\n",
+"\t-- [ElysiumDeep] rules of the sea, for everybody on this server until it closes\n\trow(tl, \"Sliding on a steep deck\", nil, \"WITHOUT A HOLD YOU SLIP TO THE RAIL\", {\n\t\t{ text = \"On\", width = 64, onClick = function() call(\"SeaRule\", \"slide\", true) end },\n\t\t{ text = \"Off\", width = 64, onClick = function() call(\"SeaRule\", \"slide\", false) end },\n\t}, 5)\n\trow(tl, \"Slower in deep water\", nil, \"WHAT WADING UP TO THE CHEST COSTS\", {\n\t\t{ text = \"Off\", width = 64, onClick = function() call(\"SeaRule\", \"wade\", 0) end },\n\t\t{ text = \"20%\", width = 64, onClick = function() call(\"SeaRule\", \"wade\", 0.2) end },\n\t\t{ text = \"40%\", width = 64, onClick = function() call(\"SeaRule\", \"wade\", 0.4) end },\n\t}, 6)\n\t-- [ElysiumMagic] every spell in SpellData is listed here by itself\n"
 ]
 ]
 ]

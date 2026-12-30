@@ -16,7 +16,7 @@ measured and filmed without Studio. LUAU is a `luau` binary (github.com/luau-lan
 - `node render.cjs out.mp4 '{"files":["before.json","after.json"], ...}'` films scenes side by side (needs THREE_DIR, and MODELS from `models.luau`).
 - `run.py LUAU SRC travelcam.luau` walks the roaming camera through a made-up trip; `room.luau` puts the fight view beside walls, in a passage and under a low ceiling.
 - `run.py LUAU SRC evenrun.luau` sprints over folded ground with the engine's whole physics steps and a wobbling clock: in how many pictures body and view jump, bare and with TravelCam's `steady`.
-- `run.py LUAU SRC deckwalk.luau` walks a sailor over a heeling ship (needs the sailing branch's ship modules, see its header), `aboard.luau` holds the ship under them; `holds.py` reads the rails and shrouds for `DeckStand.HOLDS` from the ship models.
+- `run.py LUAU SRC deckwalk.luau` walks a sailor over a heeling ship (needs the sailing branch's ship modules, see its header), `aboard.luau` holds the ship under them; `slip.luau` (with `water.py`) checks the slide rule as the game asks it: rail, cabin, bracing, posts, the switch; `holds.py` reads the rails and shrouds for `DeckStand.HOLDS` from the ship models.
 - `run.py LUAU SRC shore.luau` = swim, climb out, run, flat dive (needs the diving modules): the reference for how DiveClient uses `WaterEdge`; `climbout.luau` is the climb alone, `bay.luau` places it in the bay for the film.
 
 SRC is a `roblox` folder: a git worktree of an older commit gives the "before".
