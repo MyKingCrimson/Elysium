@@ -20,6 +20,8 @@ WorkplaceModels.CFG = {
 	-- meshes that shine by themselves: Neon in this colour, no pictures
 	Shine = { Furnace_Glow = Color3.fromHex("#c8501a"), Furnace_Heart = Color3.fromHex("#ffc060"), Crucible_Glow = Color3.fromHex("#ffb040") } :: { [string]: Color3 },
 	-- a vein is "Vein<Ore>" and these pieces, all on one origin (item-textures/ores/README.md)
+	-- ores with a light in their foot that shines through them; coal, iron, lead and the copper seams have none
+	Fire = { Copper = true, Silver = true, ColdIron = true, Gold = true, Amethyst = true, Sapphire = true, Obsidian = true, Emerald = true, Ruby = true, Platinum = true, Diamond = true, Mithral = true, Adamante = true, GlacialObsidian = true } :: { [string]: boolean },
 	Pieces = { "A", "B", "C", "Glow", "Crack", "Broken" },
 	-- the light in the gap, by ore: full strength; VeinLook dims it while the vein is whole
 	VeinGlow = {
@@ -190,6 +192,11 @@ function WorkplaceModels.vein(model: Model, rock: BasePart, oreId: string, origi
 		end
 	end })
 	model:SetAttribute("Shine", glow)
+	if CFG.Fire[kind or oreId] then
+		model:SetAttribute("Fire", true)
+	elseif light then
+		light.Transparency = 1 -- shown by VeinLook once the vein cracks open
+	end
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic -- the stages need all seven meshes at once
 	return light
 end

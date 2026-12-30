@@ -17,6 +17,7 @@ from mathutils import Matrix, Vector
 import forge
 import ore_goods as G
 import ores as O
+import painted as P
 import sculpt as S
 import smithy as W
 
@@ -37,6 +38,7 @@ def main() -> None:
     names = list(O.ITEMS) if asked == "all" else list(W.ITEMS) if asked == "smithy" else ["OreGoods"] if asked == "goods" else ["Vein" + n if "Vein" + n in items else n for n in asked.split(",")]
     for name in names:
         forge.reset()
+        P.FIRE = None  # only ores.vein() lights one
         item = S.finish(name, items[name]())
         S.bake(item, out, (O.MAP_SIZE | G.MAP_SIZE | W.MAP_SIZE)[name])
         objects = forge.split_meshes(item)

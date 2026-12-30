@@ -171,6 +171,14 @@ do -- the five stages, played through at once: tweens land immediately
 	Color3.new = function() return colour("k") end
 	local TS = { Create = function(_, part, _, goal) return { Play = function() for k, v in goal do part[k] = v end end } end }
 	game = setmetatable({}, { __index = function(_, k) if k == "GetService" then return function(_, n) return n == "TweenService" and TS or realGet(dm, n) end end return dm[k] end })
+	NumberRange = { new = function(...) return { ... } end }
+	NumberSequence, NumberSequenceKeypoint, ColorSequence, Vector2 = NumberRange, NumberRange, NumberRange, NumberRange
+	CFrame.lookAlong = function(at) return CFrame.new(at) end
+	CFrame.Angles = function() return CFrame.identity end
+	local emitted = 0
+	M.Emit = function(_, n) emitted += n end
+	local players = dm:GetService("Players")
+	players.LocalPlayer = players.LocalPlayer or new("Folder", "LocalPlayer", players)
 	local VL = loadstring(RS:FindFirstChild("VeinLook").Source)()
 	local W = world_of(S.CraftWorld.Source)
 	local v = W.makeVein("s", "Copper", "active", 1, CFrame.new(0, 0, 0), Random.new(3))
@@ -188,10 +196,24 @@ do -- the five stages, played through at once: tweens land immediately
 	assert(by.A.CFrame.Position.Y < home.A.Y, "the first piece falls")
 	for _, f in delayed do f() end delayed = {}
 	is("Stone - B C Glow - -", "3/4")
-	VL.burst(v) is("- - - - - - Broken", "burst")
+	for _, d in v:GetDescendants() do if d:IsA("SurfaceAppearance") and d.Parent.Name ~= "Broken" then assert(d.EmissiveStrength == VL.CFG.Fire[3], "the light in the foot grows") end end
+	VL.burst(v)
+	local parts = #world:FindFirstChild("Terrain"):GetChildren()
+	assert(emitted == 2 + VL.CFG.Sparks[2] and parts == 1 + VL.CFG.Splinters[3], "star, sparks and splinters")
+	is("- - - - - - Broken", "burst")
 	VL.hide(v) is("- - - - - - Broken", "still broken")
 	VL.whole(v) is("Stone A B C Glow - -", "grown back")
 	for p, at in home do assert((by[p].CFrame.Position - at).Magnitude < 0.01, p .. " is not back in its place") end
+	for _ = 1, 5 do VL.burst(v) VL.whole(v) end
+	assert(#world:FindFirstChild("Terrain"):GetChildren() == parts, "the effects are made once and used again")
+	do -- a plain ore shows no light until it cracks open
+		local iron = W.makeVein("s", "Iron", "active", 2, CFrame.new(40, 0, 0), Random.new(3))
+		local glow
+		for _, d in iron:GetChildren() do if d:GetAttribute("Piece") == "Glow" then glow = d end end
+		assert(glow.Transparency == 1 and not iron:GetAttribute("Fire"))
+		VL.stage(iron, 1) assert(glow.Transparency == 1)
+		VL.stage(iron, 2) assert(glow.Transparency == 0)
+	end
 	task = realTask
 	game = dm
 end
@@ -224,6 +246,16 @@ S.CraftServer.Source = "nothing here"
 local before = S.CraftWorld.Source
 run(INSTALL)
 assert(S.CraftWorld.Source == before, "when one script does not fit, none may change")
+do -- the light pictures, once they have been uploaded
+	for n in S do S[n].Source = LIVE[n] end
+	Content = { fromAssetId = function(id) return "content " .. id end }
+	run((string.gsub(INSTALL, "VeinCopper = 0", "VeinCopper = 77")))
+	local store = dm:GetService("ServerStorage"):FindFirstChild("WorkplaceMeshes")
+	for name, want in { VeinCopper = "content 77", VeinCopper_A = "content 77", VeinCopper_Broken = "content 77" } do
+		assert(store:FindFirstChild(name):FindFirstChildOfClass("SurfaceAppearance").EmissiveMaskContent == want, name)
+	end
+	for _, name in { "VeinCopper_Glow", "VeinIron", "VeinCopperWall" } do assert(store:FindFirstChild(name):FindFirstChildOfClass("SurfaceAppearance").EmissiveMaskContent == nil, name) end
+end
 print("ok")
 '''
 config = (Path(scripts) / "ReplicatedStorage.Craft.CraftConfig.lua").read_text()

@@ -172,11 +172,11 @@ def mine_frame():
     """Pit props that have carried the mountain for a hundred years: bowed posts, a cracked cap, wedges, iron, one new brace. Opening 8 wide, 9.6 tall."""
     parts = []
     for s in (-1, 1):
-        parts += [block(OAK, (s * 4.92, 0, 1.9), (0.62, 0.62, 2.55), (0, -s * 1.5, 0), (0.94, 0.94), 0.12, 3 + s, low(1.6, -1)), block(OAK, (s * 4.78, 0.03, 6.9), (0.58, 0.58, 2.95), (0, -s * 2.2, 0), (0.95, 0.95), 0.12, 7 + s)]
+        parts += [block(OAK + "~t0.9~y1", (s * 4.92, 0, 1.9), (0.62, 0.62, 2.55), (0, -s * 1.5, 0), (0.94, 0.94), 0.12, 3 + s, low(1.6, -1)), block(OAK + "~t0.9~y1", (s * 4.78, 0.03, 6.9), (0.58, 0.58, 2.95), (0, -s * 2.2, 0), (0.95, 0.95), 0.12, 7 + s)]
         parts += [block(IRON, (s * 4.86, 0, 4.25), (0.7, 0.7, 0.24), (0, -s * 2, 0), chip=0.05, seed=9)] + [rivet((s * 4.86 + q, -0.73, 4.25), r=0.13) for q in (-0.36, 0.36)]
-        parts += [block(OAK_DARK, (s * 4.9, 0, -0.1), (0.95, 0.9, 0.4), chip=0.1, seed=12 + s, root=FOOT), beam(OAK_PALE if s > 0 else OAK_DARK, (s * 4.55, -0.02, 7.7), (s * 3.0, -0.02, 10.0), 0.27, 0.32, 0.06, 16 + s)]
+        parts += [block(OAK_DARK + "~t0.9~y1", (s * 4.9, 0, -0.1), (0.95, 0.9, 0.4), chip=0.1, seed=12 + s, root=FOOT), beam(OAK_PALE if s > 0 else OAK_DARK + "~t0.9~y1", (s * 4.55, -0.02, 7.7), (s * 3.0, -0.02, 10.0), 0.27, 0.32, 0.06, 16 + s)]
         parts += [block(BARE, (s * 4.72, -0.12, 10.0), (0.5, 0.42, 0.11), (0, s * 7, 0), chip=0.04, seed=20 + s)]
-        parts += [block(OAK_DARK, (s * 2.75, 0, 10.62 - 0.02), (3.2, 0.66, 0.56), (0, s * 1.3, 0), (0.98, 0.94), 0.14, 24 + s)]
+        parts += [block(OAK_DARK + "~t0.9~y2", (s * 2.75, 0, 10.62 - 0.02), (3.2, 0.66, 0.56), (0, s * 1.3, 0), (0.98, 0.94), 0.14, 24 + s)]
     parts += [block(IRON, (0.25, 0, 10.66), (0.42, 0.76, 0.66), chip=0.06, seed=30)] + [rivet((0.25 + x, -0.79, 10.66 + z), r=0.13) for x in (-0.24, 0.24) for z in (-0.38, 0.38)]
     parts += [coil("Paint#8E7C5E~r0.95~e0.25~d0.5~t0.6", 0.34, 0.22, 0.24, 10, (4.75, -0.76, 6.6), (90, 0, 0)), beam(IRON, (4.75, -0.5, 7.0), (4.75, -0.95, 7.08), 0.07, chip=0.02)]  # a coil of line on its nail
     return parts

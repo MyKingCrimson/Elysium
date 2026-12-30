@@ -3,6 +3,8 @@
 Purpose: the bolder shapes and their painted surface (user, Dec 30: "more stylized"). Our own designs; no game's models.
 A family "Paint#hex" keeps its colour, "PaintTint" becomes the pale "_Tint" mesh the game colours, "Glow" a neon piece.
 Options after "~": r roughness, m metalness, e edge light, d how dark the root gets, g wood grain up the piece, t dirt and grain in stone,
+y = drying splits in old timber (1 upright, 2 along x), w = one hard gleam across the piece, c = cut-gem fire (hard-edged reflections, colour in the edges), f = light running along the edges,
+FIRE = the light that stands in the foot of a vein: it colours what is near and goes to the "Emissive" picture; None = no light.
 i icy pale edges, b soft round edges (studs), h dents, q wet patches, k wreck wood (1) or rope (2) from the islands' own pictures, s salt line and damp foot, o rust, v green copper.
 Dependencies: forge.py, sculpt.py. Public API: material, facet, crystal, blade, block, spread.
 """
@@ -23,6 +25,8 @@ import sculpt as S
 SURFACES = Path(__file__).parent / "surfaces"  # wood, rope, copper: the same pictures the islands below use
 TILE = 14.0  # studs one surface picture covers
 EDGE = 0.075  # studs: width of the painted light along an edge
+FIRE: dict | None = None  # {"at": (x, y, z), "reach": studs up, "wide": studs aside, "hex": colour, "ore": 0-1, "stone": 0-1, "period": studs between copies baked aside}
+GLEAM = (0.0, 0.0, 0.0, 1.0)  # the plane x*a + z*b = c the gleam lies on, and half its width
 COLD = (0.30, 0.33, 0.50, 1)  # shadows lean to blue
 
 
@@ -32,7 +36,7 @@ def material(key: str):
         return bpy.data.materials[key]
     head, *options = key.partition("@")[0].split("~")
     name, _, dye = head.partition("#")
-    v = {"r": 0.8, "m": 0.0, "e": 0.5, "d": 0.8, "g": 0.0, "t": 0.0, "i": 0.0, "q": 0.0, "k": 0.0, "s": 0.0, "o": 0.0, "v": 0.0, "b": 0.05, "h": 0.0}
+    v = {"r": 0.8, "m": 0.0, "e": 0.5, "d": 0.8, "g": 0.0, "t": 0.0, "i": 0.0, "q": 0.0, "k": 0.0, "s": 0.0, "o": 0.0, "v": 0.0, "b": 0.05, "h": 0.0, "y": 0.0, "w": 0.0, "c": 0.0, "f": 0.0}
     v.update({o[0]: float(o[1:] or 1) for o in options})
     rgb = [(int(dye[i:i + 2], 16) / 255) ** 2.2 for i in (0, 2, 4)] if dye else [0.66] * 3
     mat = bpy.data.materials.new(key)
@@ -60,7 +64,7 @@ def material(key: str):
     geo, coord = node("ShaderNodeNewGeometry"), node("ShaderNodeTexCoord").outputs["Object"]
     color = node("ShaderNodeRGB").outputs[0]
     color.default_value = (*rgb, 1)
-    metal, rough = v["m"], v["r"]
+    metal, rough, shine = v["m"], v["r"], 0.0
     if name != "Glow":
         up = node("ShaderNodeSeparateXYZ", {0: geo.outputs["Normal"]}).outputs["Z"]
         stretch = node("ShaderNodeMapping", {"Vector": coord, "Scale": (7, 7, 0.55) if v["g"] else (0.9, 0.9, 1.6)}).outputs[0]
@@ -93,6 +97,23 @@ def material(key: str):
             color = mix(color, mix(color, (0.34, 0.33, 0.40, 1), 1.0, "MULTIPLY"), calc("MULTIPLY", calc("MULTIPLY", calc("SUBTRACT", grit, 0.47), 5.0), 0.7 * v["t"]))
             pits = node("ShaderNodeTexVoronoi", {"Vector": coord, "Scale": 1.6}).outputs[0]
             color = mix(color, mix(color, (1.35, 1.3, 1.22, 1), 1.0, "MULTIPLY"), calc("MULTIPLY", calc("SUBTRACT", 0.32, pits), 1.4 * v["t"]))
+        if v["c"]:  # what a cut stone throws back: hard-edged planes from deep blue to white
+            turned = node("ShaderNodeMapping", {"Vector": coord, "Rotation": (0.5, 0.35, 0.6), "Scale": (0.95, 0.95, 0.6)}).outputs[0]
+            chance = node("ShaderNodeSeparateColor", {0: node("ShaderNodeTexVoronoi", {"Vector": turned, "Scale": 1.0, "Randomness": 0.9}).outputs["Color"]}).outputs
+            fire = node("ShaderNodeValToRGB", {0: chance[0]}).outputs
+            ramp = fire[0].node.color_ramp
+            ramp.interpolation = "CONSTANT"
+            ramp.elements[0].color, ramp.elements[1].position, ramp.elements[1].color = (0.03, 0.12, 0.28, 1), 0.91, (0.95, 1.0, 1.0, 1)
+            for at_, tone_ in ((0.24, (0.11, 0.33, 0.52, 1)), (0.48, (0.27, 0.56, 0.72, 1)), (0.72, (0.52, 0.80, 0.90, 1))):
+                ramp.elements.new(at_).color = tone_
+            color = mix(color, fire[0], 0.7 * v["c"])
+            shine = calc("MULTIPLY", calc("GREATER_THAN", chance[0], 0.91), 0.55)
+        if v["y"]:
+            along = (1.5, 1.5, 0.10) if v["y"] == 1 else (0.10, 1.5, 1.5)
+            drift = node("ShaderNodeTexNoise", {"Vector": node("ShaderNodeMapping", {"Vector": coord, "Scale": along}).outputs[0], "Scale": 1.0, "Detail": 2.5}).outputs[0]
+            split = calc("SUBTRACT", 1.0, node("ShaderNodeMath", {0: node("ShaderNodeMath", {0: node("ShaderNodeMath", {0: drift, 1: 0.5}, operation="SUBTRACT").outputs[0]}, operation="ABSOLUTE").outputs[0], 1: 70.0}, operation="MULTIPLY").outputs[0])
+            some = calc("MULTIPLY", calc("SUBTRACT", node("ShaderNodeTexNoise", {"Vector": coord, "Scale": 0.45, "Detail": 0.0}).outputs[0], 0.44), 12.0)
+            color = mix(color, (0.012, 0.008, 0.006, 1), calc("MULTIPLY", calc("MULTIPLY", split, 1.6), some))
         level = node("ShaderNodeAttribute", attribute_name="root").outputs["Fac"]
         root, tip = calc("POWER", calc("ADD", level, 0.0), 0.75), calc("MULTIPLY", level, -1.0)
         color = mix(color, (0.50, 0.80, 1.0, 1) if v["i"] else (*[min(1.0, 0.25 + 1.1 * c) for c in rgb], 1), calc("MULTIPLY", tip, 0.75))
@@ -125,7 +146,23 @@ def material(key: str):
             color = mix(color, mix(color, (0.36, 0.42, 0.40, 1), 1.0, "MULTIPLY"), wet)
             color = mix(color, (0.46, 0.47, 0.44, 1), calc("MULTIPLY", calc("MULTIPLY", calc("SUBTRACT", crust, 0.40), 5.0), calc("ADD", calc("MULTIPLY", line, 0.75), calc("MULTIPLY", bloom, 0.16))))
             rough = calc("SUBTRACT", rough, calc("MULTIPLY", wet, 0.4))
-        color = mix(color, (*pale, 1), calc("MULTIPLY", edge, calc("MULTIPLY", v["e"], calc("SUBTRACT", 1.0, calc("MULTIPLY", root, 0.75)))))
+        rim = (*pale, 1)
+        if v["c"]:  # white light broken into its colours along the edges
+            hue = node("ShaderNodeMath", {0: node("ShaderNodeSeparateXYZ", {0: coord}).outputs["Z"], 1: 0.55}, operation="MULTIPLY").outputs[0]
+            hue = node("ShaderNodeMath", {0: node("ShaderNodeMath", {0: hue, 1: node("ShaderNodeSeparateXYZ", {0: coord}).outputs["X"]}, operation="ADD").outputs[0]}, operation="FRACT").outputs[0]
+            rim = mix((1, 1, 1, 1), node("ShaderNodeCombineColor", {0: hue, 1: 0.9, 2: 1.0}, mode="HSV").outputs[0], 0.8)
+            edge = calc("MULTIPLY", edge, 1.8)
+        if v["w"]:  # one hard gleam, as if a lamp stood in a polished wall
+            place = node("ShaderNodeVectorMath", {0: _home(node, coord), 1: (GLEAM[0], 0.0, GLEAM[1])}, operation="DOT_PRODUCT").outputs["Value"]
+            away = node("ShaderNodeMath", {0: node("ShaderNodeMath", {0: place, 1: GLEAM[2]}, operation="SUBTRACT").outputs[0]}, operation="ABSOLUTE").outputs[0]
+            thin = node("ShaderNodeMath", {0: node("ShaderNodeMath", {0: node("ShaderNodeMath", {0: place, 1: GLEAM[2] - 1.9 * GLEAM[3]}, operation="SUBTRACT").outputs[0]}, operation="ABSOLUTE").outputs[0], 1: 0.28 * GLEAM[3]}, operation="LESS_THAN").outputs[0]
+            band = calc("MULTIPLY", calc("ADD", calc("LESS_THAN", away, GLEAM[3]), thin), v["w"])
+            color, shine = mix(color, (1, 1, 1, 1), calc("MULTIPLY", band, 0.9)), calc("MAXIMUM", shine, calc("MULTIPLY", band, 0.8))
+        if v["f"]:
+            shine = calc("MAXIMUM", shine, calc("MULTIPLY", calc("MULTIPLY", edge, edge), 0.75 * v["f"]))
+        color = mix(color, rim, calc("MULTIPLY", edge, calc("MULTIPLY", v["e"], calc("SUBTRACT", 1.0, calc("MULTIPLY", root, 0.75)))))
+        if FIRE:
+            color, shine = _firelight(node, calc, mix, coord, geo, color, shine, bool(v["t"]))
     bsdf = node("ShaderNodeBsdfPrincipled", {"Base Color": color, "Roughness": rough, "Metallic": metal})
     if name == "Glow":
         nt.links.new(color, bsdf.inputs["Emission Color"])
@@ -138,13 +175,44 @@ def material(key: str):
         nt.links.new(normal, bsdf.inputs["Normal"])
     nt.links.new(bsdf.outputs[0], node("ShaderNodeOutputMaterial", name="Material Output").inputs["Surface"])
     node("ShaderNodeEmission", name="ChannelEmit")
-    for label, value in (("Color", color), ("Roughness", rough), ("Metalness", metal)):
+    for label, value in (("Color", color), ("Roughness", rough), ("Metalness", metal), ("Emissive", shine)):
         hold = node("NodeReroute", name="Channel" + label)
         nt.links.new(value if isinstance(value, bpy.types.NodeSocket) else node("ShaderNodeValue").outputs[0], hold.inputs[0])
         if not isinstance(value, bpy.types.NodeSocket):
             hold.inputs[0].links[0].from_socket.default_value = value
     node("ShaderNodeTexImage", name="BakeTarget")
     return mat
+
+
+def _home(node, coord):
+    """Where a point would lie on the whole vein: the copies baked aside stand a whole period further along x."""
+    if not FIRE or not FIRE.get("period"):
+        return coord
+    p = node("ShaderNodeSeparateXYZ", {0: coord}).outputs
+    lap = node("ShaderNodeMath", {0: node("ShaderNodeMath", {0: p["X"], 1: FIRE["period"]}, operation="DIVIDE").outputs[0]}, operation="ROUND").outputs[0]
+    x = node("ShaderNodeMath", {0: p["X"], 1: node("ShaderNodeMath", {0: lap, 1: FIRE["period"]}, operation="MULTIPLY").outputs[0]}, operation="SUBTRACT").outputs[0]
+    return node("ShaderNodeCombineXYZ", {0: x, 1: p["Y"], 2: p["Z"]}).outputs[0]
+
+
+def _firelight(node, calc, mix, coord, geo, color, shine, stone: bool):
+    """The light in the foot: on crystal it stands inside and climbs, on stone it falls only on the sides turned to it. Off for the copies baked aside."""
+    raw = lambda op, a, b=0.0: node("ShaderNodeMath", {0: a, 1: b}, operation=op).outputs[0]
+    place = _home(node, coord)
+    x, y, z = (node("ShaderNodeSeparateXYZ", {0: place}).outputs[k] for k in "XYZ")
+    cx, cy, cz = FIRE["at"]
+    aside = raw("SQRT", raw("ADD", raw("POWER", raw("SUBTRACT", x, cx), 2.0), raw("POWER", raw("SUBTRACT", y, cy), 2.0)))
+    flick = node("ShaderNodeTexNoise", {"Vector": coord, "Scale": 0.9, "Detail": 2.0}).outputs[0]
+    climb = calc("POWER", calc("SUBTRACT", raw("ADD", 0.86, raw("MULTIPLY", flick, 0.28)), raw("DIVIDE", raw("SUBTRACT", z, cz), FIRE["reach"])), 1.35)
+    near = calc("SUBTRACT", 1.25, raw("DIVIDE", aside, FIRE["wide"]))
+    toward = node("ShaderNodeVectorMath", {0: node("ShaderNodeVectorMath", {0: (cx, cy, cz + 0.4), 1: place}, operation="SUBTRACT").outputs[0]}, operation="NORMALIZE").outputs[0]
+    facing = calc("ADD", node("ShaderNodeVectorMath", {0: toward, 1: geo.outputs["Normal"]}, operation="DOT_PRODUCT").outputs["Value"], 0.12)
+    here = calc("MULTIPLY", climb, near)
+    if FIRE.get("period"):
+        here = calc("MULTIPLY", here, calc("LESS_THAN", node("ShaderNodeSeparateXYZ", {0: coord}).outputs["X"], FIRE["period"] / 2))
+    power = calc("MULTIPLY", here, calc("MULTIPLY", facing, FIRE["stone"]) if stone else calc("MULTIPLY", calc("ADD", calc("MULTIPLY", facing, 0.45), 0.6), FIRE["ore"]))
+    hue = tuple((int(FIRE["hex"][i:i + 2], 16) / 255) ** 2.2 for i in (0, 2, 4))
+    lit = (*hue, 1) if stone else mix((*hue, 1), (*[0.45 + 0.55 * c for c in hue], 1), calc("POWER", power, 3.0))
+    return mix(color, lit, calc("MULTIPLY", power, 0.62 if stone else 0.92)), calc("MAXIMUM", shine, calc("MULTIPLY", power, 0.45 if stone else 0.95))
 
 
 # --------------------------------------------------------------------------

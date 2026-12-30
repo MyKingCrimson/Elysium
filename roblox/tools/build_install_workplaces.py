@@ -7,6 +7,7 @@ Usage: python roblox/tools/build_install_workplaces.py [--patch-repo]   (--patch
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -26,6 +27,8 @@ def before(anchor: str, added: str) -> tuple[str, str]:
 
 
 GLASS = '''Material = Enum.Material.Neon, Transparency = 0.15, CanCollide = false, Parent = parent })\n'''
+_ids = ROOT / "models/items/workplaces.pictures.json"  # asset ids of the grey "Vein<Ore>_Emissive" pictures, filled in after their upload
+PICTURES = json.loads(_ids.read_text()) if _ids.exists() else {}
 SIZES = json.loads((ROOT / "models/items/workplaces.sizes.json").read_text())
 GOODS = sorted(n for n in SIZES if n.startswith("OreGoods_"))  # carried pieces: filed with the other item meshes
 SWAPS: dict[str, list[tuple[str, str]]] = {
@@ -309,6 +312,24 @@ if #trouble == 0 then
 		end
 	end
 end
+-- the light that shines through an ore: one grey picture a vein, shared by its stone and its pieces
+local PICTURES = {
+%PICTURES%}
+local dark = {}
+if store and #trouble == 0 then
+	for _, mesh in ipairs(store:GetChildren()) do
+		local vein, piece = string.match(mesh.Name, "^(Vein%a+)_?(%a*)$")
+		local skin = vein and piece ~= "Glow" and piece ~= "Crack" and mesh:FindFirstChildOfClass("SurfaceAppearance")
+		local picture = vein and PICTURES[vein]
+		if skin and picture then
+			if picture > 0 then
+				skin.EmissiveMaskContent, skin.EmissiveStrength, skin.EmissiveTint = Content.fromAssetId(picture), 1, Color3.new(1, 1, 1)
+			elseif piece == "" then
+				table.insert(dark, vein)
+			end
+		end
+	end
+end
 if #trouble > 0 then
 	print("Workplaces: nothing changed. " .. table.concat(trouble, "; "))
 else
@@ -332,6 +353,7 @@ else
 		if not (store:FindFirstChild(name) or (carried and carried:FindFirstChild(name))) then table.insert(absent, name) end
 	end
 	print(("Workplaces: %d places changed, %d meshes filed, %d still missing (those keep the plain look) %s"):format(changed, filed, #absent, table.concat(absent, " ")))
+	if #dark > 0 then print("Workplaces: light picture missing: " .. table.concat(dark, " ")) end
 	if #off > 0 then print("Workplaces: wrong size, left alone: " .. table.concat(off, "; ")) end
 end
 '''
@@ -366,7 +388,9 @@ def rows(flip: bool) -> str:
 def main() -> None:
     size_rows = "".join(f'\t["{n}"] = {{ size = {vec(m["size"])}, centre = {vec(m["centre"])} }},\n' for n, m in sorted(SIZES.items()))
     module = (ROOT / "src/server/WorkplaceModels.lua").read_text()
-    body = INSTALL_BODY.replace("%SIZES%", size_rows).replace("%MODULE%", module).replace("%LOOK%", (ROOT / "src/shared/VeinLook.lua").read_text())
+    fire = re.search(r"Fire = \{(.*?)\} ::", module).group(1)
+    pictures = "".join(f"\tVein{n} = {PICTURES.get('Vein' + n, 0)},\n" for n in re.findall(r"(\w+) = true", fire))
+    body = INSTALL_BODY.replace("%PICTURES%", pictures).replace("%SIZES%", size_rows).replace("%MODULE%", module).replace("%LOOK%", (ROOT / "src/shared/VeinLook.lua").read_text())
     for name, title, flip, tail in (("install_workplaces", "Modelled mines, smithies, stalls and loot bags", False, body), ("undo_workplaces", "Mines, smithies, stalls and loot bags back to plain parts", True, UNDO_BODY)):
         text = SCRIPT.replace("%TITLE%", title).replace("%SWAPS%", rows(flip)).replace("%BODY%", tail)
         (ROOT / f"install/{name}.lua").write_text(text)

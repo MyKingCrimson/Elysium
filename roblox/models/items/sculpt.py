@@ -568,12 +568,17 @@ def finish(name: str, parts: list):
     return item
 
 
+EMISSIVE: set[str] = set()  # items that also get a grey picture of what shines by itself (painted.py)
+
+
 def heal(paths: dict[str, Path]) -> None:
     """Repairs what the bake rays got wrong. No swatch is perfectly glossy, so roughness 0 marks texels no ray reached;
     a normal pointing into the surface (blue below the middle) comes from a ray that met a back side, and renders black."""
     from scipy.ndimage import distance_transform_edt
     missed = np.asarray(Image.open(paths["Roughness"]).convert("L")) < 6
     for channel, path in paths.items():
+        if channel == "Emissive":  # half the size; a missed texel there is only dark
+            continue
         pixels = np.asarray(Image.open(path).convert("RGB")).copy()
         if channel == "Normal":
             wrong = pixels[..., 2] < 136
@@ -602,7 +607,7 @@ def bake(item, out: Path, size: int = forge.MAP_SIZE) -> dict[str, Path]:
     item.select_set(True)
     bpy.context.view_layer.objects.active = item
     paths = {}
-    for channel in ("Color", "Roughness", "Metalness", "Normal"):
+    for channel in ("Color", "Roughness", "Metalness", "Normal") + (("Emissive",) if item.name in EMISSIVE else ()):
         image = bpy.data.images.new(f"{item.name}_{channel}", size * SUPER, size * SUPER, alpha=False)
         image.colorspace_settings.name = "sRGB" if channel == "Color" else "Non-Color"
         for slot in item.material_slots:
@@ -623,7 +628,7 @@ def bake(item, out: Path, size: int = forge.MAP_SIZE) -> dict[str, Path]:
         image.filepath_raw, image.file_format = str(path), "PNG"
         image.save()
         with Image.open(path) as large:
-            small = large.convert("RGB").resize((size, size), Image.BOX)
+            small = large.convert("RGB").resize((size, size), Image.BOX) if channel != "Emissive" else large.convert("L").resize((size // 2, size // 2), Image.BOX)
         small.save(path)
         paths[channel] = path
     if HEAL:
