@@ -14,6 +14,8 @@ measured and filmed without Studio. LUAU is a `luau` binary (github.com/luau-lan
 - `touch.py LUAU` tests where your own blow stops on your own screen (TouchGuess), for every weapon and move at three pings.
 - `run.py LUAU SRC scenes.luau SCENE WEAPON > x.json` records a scene (gait, walk, combo, react, ...); `feet.py x.json` measures sliding feet.
 - `run.py LUAU SRC scenes.luau duel WEAPON FOE_WEAPON "Light1:hit Light2:block Heavy:parry" [GAP]` records two fighters: each blow and what the other one does, with the game's hit-stop. Film it with `"cam":1` (the attacker's own camera) or `"cam":-1` (the defender's).
+- `run.py LUAU SRC fights.luau WEAPON chain|heavy|crit|fail|poses Sword [check]` records the proposed styles, one per weapon (Dagger, Katana, Greatsword). A film only: the game reads none of it. `choreo.luau` turns fist, blade and foot goals into joints; its first lines list the fields. The first mark says MISSED when a blow does not touch (expected in `poses`, where the foe has been pushed away); `check` prints hands off the hilt and fast joints.
+- Extra film options: `alone` hides the defender, `ahead` shifts the side camera, `holds` prints "held pause", `names`/`namesize` label stills, `nomarks` and `markrow` place the move names.
 - A move may name `pause` (frames the wind-up pose is held before the blow) and `rest` (frames the finished pose stays); without them it moves as it always did.
 - `node render.cjs out.mp4 '{"files":["before.json","after.json"], ...}'` films scenes side by side (needs THREE_DIR, and MODELS from `models.luau`).
 

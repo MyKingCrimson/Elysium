@@ -34,6 +34,7 @@ p = pathlib.Path(script)
 if p.name in ("audit.luau", "animate.luau"): s += (here / "score.luau").read_text()
 s += (here / "body.luau").read_text() if (here / "body.luau").exists() else ""
 if p.name in ("animate.luau", "stances.luau"): s += "\n" + (here / "unclip.luau").read_text() + "\n" + (here / "master.luau").read_text() + "\n" + (here / "techniques.luau").read_text()
+if p.name == "fights.luau": s += "\n" + (here / "choreo.luau").read_text()
 if p.name == "moves_author.luau": s += "\n" + (here / "moveplan.luau").read_text()
 s += "\n" + (p if p.exists() else here / script).read_text()
 with tempfile.NamedTemporaryFile("w", suffix=".luau", delete=False) as f: f.write(s)
