@@ -426,16 +426,16 @@ ShipConfig.Splash = {
 	Cut = 0.66, Drop = 0.85, Flare = 0.55, -- how hard the bow parting the sea, and the side falling into it, push water up; the share a side without flare still pushes
 	From = 2.4, -- less than this only laps at the planks of a hull of 100 studs
 	Most = { 9, 0.33 }, -- fastest throw: so much, and so much more for each stud of her length
-	Run = 0.6, -- share of her way with which the sheets run off aft
+	Run = 0.6, Thin = 0.35, -- share of her way with which the sheets run off aft, and the share of their length over which they fade out there
 	Out = 0.42, Lean = 0.7, -- how far a sheet stands off the hull as it rises
 	Tile = 0.62, -- length of the torn picture in lengths of the ship
 	Burst = 9, Mist = 13, Again = 0.45, -- a throw as hard as this tears into drops, into mist; seconds until the next from the same side
 	Drain = 3.6, Scuppers = { -0.3, -0.12, 0.08, 0.27 }, Stream = 1.5, -- seconds a flooded deck runs dry, where along the hull, and how wide each stream is for a hull of 100 studs
 	Picture = { 512, 128 },
-	Along = { 0, 0.1, 0.2 }, Wide = 1.1, Carry = 0.85, -- where along the hull a strike tears (shares of her length aft of it), how far outwards against upwards drops and mist fly, and how much of the ship's way they keep
+	Along = { 0, 0.1, 0.2 }, Wide = 1.5, Patch = 7, Carry = 0.85, -- where along the hull a strike tears (shares of her length aft of it), how far outwards against upwards drops and mist fly, how wide the patch is they rise from (studs, hull of 100), and how much of the ship's way they keep
 	-- what tears off a hard throw, for a hull of 100 studs: pieces by quality, studs/s as a share of the throw, seconds, studs across at birth and at the end, how see-through at most (mist comes up out of nothing), fall in studs/s2, degrees of spread
 	Drops = { Count = { [0] = 0, 5, 12, 22 }, Speed = { 0.6, 1.4 }, Life = { 0.6, 1.3 }, Size = { 2.6, 0.9 }, Clear = 0, Fall = 46, Spread = 24 },
-	Haze = { Count = { [0] = 0, 1, 3, 5 }, Speed = { 0.35, 0.8 }, Life = { 0.8, 1.7 }, Size = { 7, 26 }, Clear = 0.68, Fall = 16, Spread = 32 },
+	Haze = { Count = { [0] = 0, 1, 3, 5 }, Speed = { 0.35, 0.8 }, Life = { 0.8, 1.7 }, Size = { 9, 28 }, Clear = 0.8, Fall = 16, Spread = 40 },
 }
 
 -- What the captain calls the stage she is under.
@@ -3110,7 +3110,7 @@ function ShipSplash.lay(self: any)
 					Z[c] = side.wz[i] + rz * out - fz * h * 0.35 * k
 					U[c] = (self.z[i] - self.run) * tile * (1 + 0.27 * far) + 0.37 * far + 0.21 * q
 					V[c] = 1 - k
-					A[c] = clamp((h - 0.15 * size) / (0.9 * size), 0, 1) * (1 - 0.25 * far) * ((i == n or i == 1) and 0 or 1) * (j == 0 and 0.2 or 1) -- the foot melts into the foam
+					A[c] = clamp((h - 0.15 * size) / (0.9 * size), 0, 1) * (1 - 0.25 * far) * (i == 1 and 0 or min((n - i) / (n * C.Thin), 1)) * (j == 0 and 0.2 or 1) -- the foot melts into the foam
 				end
 			end
 		end
@@ -3281,6 +3281,7 @@ local function throw(kind: any, e: any, big: number)
 	local part = pool:take() :: BasePart
 	local emitter = part:FindFirstChildOfClass("ParticleEmitter") :: ParticleEmitter
 	local from = Vector3.new(e.x, e.y + 0.6, e.z)
+	part.Size = Vector3.new(C.Patch * big, C.Patch * big, 0.5) -- the face they leave from, so they never rise from one point
 	part.CFrame = CFrame.lookAt(from, from + Vector3.new(e.vx, e.vy, e.vz))
 	part.Parent = folder
 	emitter.Speed = NumberRange.new(e.speed * kind.Speed[1], e.speed * kind.Speed[2])

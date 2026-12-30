@@ -405,7 +405,7 @@ ShipConfig.Splash = {
 	Cut = 0.66, Drop = 0.85, Flare = 0.55, -- how hard the bow parting the sea, and the side falling into it, push water up; the share a side without flare still pushes
 	From = 2.4, -- less than this only laps at the planks of a hull of 100 studs
 	Most = { 9, 0.33 }, -- fastest throw: so much, and so much more for each stud of her length
-	Run = 0.6, -- share of her way with which the sheets run off aft
+	Run = 0.6, Thin = 0.35, -- share of her way with which the sheets run off aft, and the share of their length over which they fade out there
 	Out = 0.42, Lean = 0.7, -- how far a sheet stands off the hull as it rises
 	Tile = 0.62, -- length of the torn picture in lengths of the ship
 	Burst = 9, Mist = 13, Again = 0.45, -- a throw as hard as this tears into drops, into mist; seconds until the next from the same side

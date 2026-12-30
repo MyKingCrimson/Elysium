@@ -197,7 +197,7 @@ function ShipSplash.lay(self: any)
 					Z[c] = side.wz[i] + rz * out - fz * h * 0.35 * k
 					U[c] = (self.z[i] - self.run) * tile * (1 + 0.27 * far) + 0.37 * far + 0.21 * q
 					V[c] = 1 - k
-					A[c] = clamp((h - 0.15 * size) / (0.9 * size), 0, 1) * (1 - 0.25 * far) * ((i == n or i == 1) and 0 or 1) * (j == 0 and 0.2 or 1) -- the foot melts into the foam
+					A[c] = clamp((h - 0.15 * size) / (0.9 * size), 0, 1) * (1 - 0.25 * far) * (i == 1 and 0 or min((n - i) / (n * C.Thin), 1)) * (j == 0 and 0.2 or 1) -- the foot melts into the foam
 				end
 			end
 		end
