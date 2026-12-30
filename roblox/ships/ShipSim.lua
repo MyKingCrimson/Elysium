@@ -181,6 +181,13 @@ function ShipSim.step(s: State, input: Input, sea: Sea, wind: Wind, dt: number)
 			lowest = min(lowest, wy - floor)
 		end
 	end
+	local prow = hull.prow
+	if prow then -- what stands out ahead of her planks goes under last and is lifted like the rest
+		local wx, wy, wz = ShipSim.toWorld(s, 0, prow.y, prow.z)
+		local push = clamp((sea.height(wx, wz, t) - wy) / rest, 0, C.Most) * C.Prow
+		lift += push
+		pitchPush -= push * prow.z / halfL
+	end
 	local points = 2 * n
 	wet /= points
 	s.wet = wet

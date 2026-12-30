@@ -104,7 +104,7 @@ module.exports={
  // peak: where she is and what the sea's clock says when her bow strikes hardest (found by sailing her round, scan in film/fleet/moments.luau); the scene starts `lead` seconds before
  const go=(k,helm,at,v,[yaw,t,x,z],w={},o={})=>{const d=v*(o.lead||2.3);return{...E[k],...w,helm,at,stick:.3,fov:o.fov||56,long:5,t:t-(o.lead||2.3),ship:{yaw,v,x:x-Math.cos(yaw)*d,z:z+Math.sin(yaw)*d}}};
  E.wet_skiff=go('one_skiff',[-25,6,-14,2.5],[5,0],13,[2.506,47.7,-14929,1733],{...ROUGH,rough:.9},{lead:1});
- E.wet_coaster=go('one_coaster',[-46,9,-27,5],[9,0],24,[2.506,47.5,-14992,1686],{...ROUGH,rough:1.1});
+ E.wet_coaster=go('one_coaster',[-88,30,-70,8],[6,0],24,[2.899,71.2,-15574,1612],{...STORM,grey:0,n:120,c:6.4/3,gl:null,g:{}});
  E.wet_cutter=go('one_cutter',[-84,11,-46,10],[12,0],30,[3.292,101,-16657,2065],{...STORM,hull:{...E.one_cutter.hull,low:2.8}});
  E.wet_cog=go('one_cog',[-96,14,56,14],[14,0],20,[2.506,49,-14992,1686],STORM);
  E.wet_longship=go('one_longship',[-104,12,-54,9],[16,0],24,[3.292,48.2,-15043,1821],STORM);
@@ -112,7 +112,7 @@ module.exports={
  // the same from the captain's own place (ShipCamera)
  E.wet_wheel=go('see_longship',E.see_longship.helm,E.see_longship.at,24,[3.292,48.2,-15043,1821],{...STORM,az:75,el:44},{fov:70});E.wet_wheel.stick=.75;
  // the same seas from the wheel of each great hull
- for(const [k,m] of [['jaeger',[2.899,78.8,-15826,1550]],['whiteoak',[2.506,72.4,-15474,1330]],['ironside',[2.506,72.5,-15476,1329]]]){const f='see_'+k,q='wheel_'+k;E[q]=go(f,E[f].helm,E[f].at,k=='jaeger'?26:24,m,STORM,{fov:70});E[q].stick=.75;E['deck_'+k]={...E[q],helm:[-70,78,-46,6],at:[30,0],stick:.9,fov:60}}
+ for(const [k,m] of [['jaeger',[2.899,71.2,-15636,1597]],['whiteoak',[2.506,72.4,-15474,1330]],['ironside',[2.506,72.5,-15476,1329]]]){const f='see_'+k,q='wheel_'+k;E[q]=go(f,E[f].helm,E[f].at,k=='jaeger'?26:24,m,{...STORM,az:300},{fov:70});E[q].stick=.75;E['deck_'+k]={...E[q],helm:[-70,78,-46,6],at:[30,0],stick:.9,fov:60}}
  // the longship alone, her bow close by (30 pictures a second, a second of it four times slower), and from the captain's place
  const fine={n:120,c:6.4/3,gl:null,g:{}};
  E.wash_bow={...go('one_longship',[-74,20,-52,1],[38,0],24,[3.292,48.2,-15043,1821],STORM,{lead:3.4,fov:56}),...fine,pace:[4,1,62,182]};

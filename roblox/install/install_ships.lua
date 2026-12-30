@@ -47,6 +47,8 @@ export type Hull = {
 	ram: number?, -- how hard she rams against other hulls of her weight and way
 	rowed: boolean?, -- oars instead of sails: no wind, no mast to lose, no cloth to tear
 	sit: number?, -- how deep she rides, where Sim.Sit would put a small boat's boards under water
+	nose: Vec?, -- the foremost of her that stands out over the sea (x: half as wide as it is there): it strikes the water before her stem does
+	prow: Vec?, -- the middle of what stands out ahead of her planks and floats too (a skull): she cannot bury it for long
 	falls: number?, -- instead of Sim.AirWeight: a great hull drops off a crest and lies in the sea again at once
 	bank: Bank?, -- a sailing ship's oars
 	oarlock: Vec?, tiller: Vec?, -- the place the oars turn on (starboard; port is its mirror), and the place of the tiller's post
@@ -77,6 +79,10 @@ ShipConfig.Sim = {
 	HeaveDamping = 1.5, -- 1/s against the water's own rise and fall
 	PitchDamping = 1.9,
 	RollDamping = 1.25,
+	Prow = 1.5, Reserve = 0.9, ReserveFrom = 1.1, ReserveDraft = 5, Most = 4, -- how hard what stands out ahead of her lifts; lift beyond her draft (whole from a draft of 5 studs): from so many drafts, how fast it grows, the most of it
+	Glance = 0.12, Bed = 0.75, -- seconds before and after between which she feels the water move, and the share of her half length she feels it over
+	Carry = 0.85, CarryPitch = 0.7, -- share of the sea's own heave and tipping that takes her along; the rest she comes late for
+	Late = 0.85, LateFrom = 50, LateFull = 150, -- share of the tipping a long hull does not follow, and the lengths (studs) where that begins and is whole
 	Stations = 4, -- pairs of buoyancy points along the hull
 	SlopePull = 1.05, -- how hard a wave face drags the ship down it: labouring up a great wave, surfing down its back
 	AirDrag = 0.25, -- drag left while most of the hull is out of the water
@@ -189,7 +195,7 @@ ShipConfig.Hulls = {
 			{ id = "bow", min = v(-6.6, -4.8, -36), max = v(6.6, 7.6, -14) },
 			{ id = "waist", min = v(-9, -4.8, -14), max = v(9, 5.8, 14) },
 			{ id = "stern", min = v(-8.4, -4.8, 14), max = v(8.4, 7, 41) },
-		}, beachable = false, oars = 0, craftable = true, sit = 0,
+		}, beachable = false, oars = 0, craftable = true, nose = v(1, 9, -50), sit = 0,
 	},
 	Lifter = {
 		name = "Breaker's lifter", lore = "Two old hulls and a gantry between them. What she has pulled up is nailed to her, so that buyers may look before they ask.",
@@ -217,7 +223,7 @@ ShipConfig.Hulls = {
 			{ id = "bow", min = v(-13, -7.3, -50), max = v(13, 24, -29) },
 			{ id = "waist", min = v(-17, -7.3, -29), max = v(17, 13, 19) },
 			{ id = "stern", min = v(-14.5, -7.3, 19), max = v(14.5, 26, 46) },
-		}, beachable = false, oars = 0, craftable = true, sit = 0.3,
+		}, beachable = false, oars = 0, craftable = true, nose = v(6, 24, -60), sit = 0.3,
 	},
 	Longship = {
 		name = "Dalbry longship", lore = "Built on the fjords of Dalbry: shallow, quick, rowed when the wind dies, run up any beach.",
@@ -232,7 +238,7 @@ ShipConfig.Hulls = {
 			{ id = "bow", min = v(-8, -2.6, -52), max = v(8, 7.5, -18) },
 			{ id = "waist", min = v(-11, -2.6, -18), max = v(11, 6, 18) },
 			{ id = "stern", min = v(-8, -2.6, 18), max = v(8, 7.5, 52) },
-		}, beachable = true, oars = 20, craftable = true, sit = -0.25, tiller = v(4.86, 5.94, 41.04),
+		}, beachable = true, oars = 20, craftable = true, nose = v(1, 20, -62), sit = -0.25, tiller = v(4.86, 5.94, 41.04),
 		bank = { Ahead = 0.26, Astern = 0.26, Rest = 0.168, Back = 0.13, Pull = 0.33, Inboard = 6.3, Blade = 15.5, Seat = 1.55, drawn = 7, locks = {
 			v(7.52, 3.92, -33.08), v(8.58, 3.92, -27.68), v(9.4, 3.92, -22.28), v(10, 3.92, -16.88), v(10.42, 3.92, -11.48), v(10.64, 3.92, -6.08), v(10.71, 3.92, -0.68), v(10.67, 3.92, 4.73), v(10.49, 3.92, 10.12), v(10.12, 3.92, 15.53),
 		} },
@@ -252,7 +258,7 @@ ShipConfig.Hulls = {
 			{ id = "bow", min = v(-16, -9.9, -66), max = v(16, 26, -31) },
 			{ id = "waist", min = v(-20.2, -9.9, -31), max = v(20.2, 18, 34) },
 			{ id = "stern", min = v(-16, -9.9, 34), max = v(16, 36, 66) },
-		}, beachable = false, oars = 0, craftable = true, sit = 0.4, falls = 2,
+		}, beachable = false, oars = 0, craftable = true, nose = v(2, 25, -76), sit = 0.28, falls = 2,
 	},
 	Ironside = {
 		name = "Ashen ironside", lore = "Hardwood under iron tempered in the volcano. A roof of plates keeps the ash off her crew, and everything else.",
@@ -269,7 +275,7 @@ ShipConfig.Hulls = {
 			{ id = "bow", min = v(-13, -10.9, -73), max = v(13, 20, -48) },
 			{ id = "waist", min = v(-22, -10.9, -48), max = v(22, 26, 39) },
 			{ id = "stern", min = v(-17, -10.9, 39), max = v(17, 38, 73) },
-		}, beachable = false, oars = 0, craftable = true, sit = 0.5, falls = 2,
+		}, beachable = false, oars = 0, craftable = true, nose = v(3, 2, -108), sit = 0.28, falls = 2,
 	},
 	Jaeger = {
 		name = "Jaeger", lore = "The working fleet of Siren's End: a dark hull carried in the ribs of a dwarf whale, built by the bone-shipwrights.",
@@ -289,7 +295,7 @@ ShipConfig.Hulls = {
 			{ id = "bow", min = v(-16, -11.2, -80), max = v(16, 28, -46) },
 			{ id = "waist", min = v(-21.2, -11.2, -46), max = v(21.2, 21, 39) },
 			{ id = "stern", min = v(-18, -11.2, 39), max = v(18, 38, 83) },
-		}, beachable = false, oars = 0, craftable = true, sit = 0.45, falls = 2,
+		}, beachable = false, oars = 0, craftable = true, nose = v(5, 21, -128), prow = v(0, 8, -104), sit = 0.28, falls = 2,
 	},
 } :: { [string]: Hull }
 -- Not here on purpose: Titans (six survive, one per house, none may be built without a
@@ -439,9 +445,9 @@ ShipConfig.Lines = {
 	Lifter = { x = 16.2, y = 1.14, up = 5.40, bow = -42.7, stern = 42.5, low = { 2.0, 3.9, 5.6, 6.2, 6.2, 6.2, 5.7, 4.9, 2.2 }, high = { 2.2, 4.5, 5.3, 5.7, 5.7, 5.7, 5.4, 4.0, 1.6 } },
 	Cog = { x = 0, y = 2.19, up = 4.32, bow = -42.5, stern = 40.6, low = { 7.1, 11.8, 15.6, 16.4, 16.6, 16.5, 15.9, 13.3, 7.2 }, high = { 8.6, 14.2, 15.6, 16.4, 16.6, 16.5, 15.9, 14.9, 9.1 } },
 	Longship = { x = 0, y = -0.65, up = 2.64, bow = -51.4, stern = 51.4, low = { 1.0, 4.0, 5.9, 6.9, 7.0, 6.9, 6.0, 4.1, 1.0 }, high = { 3.0, 7.1, 9.3, 10.5, 10.5, 10.5, 9.6, 7.2, 3.0 } },
-	WhiteOak = { x = 0, y = 3.95, up = 5.85, bow = -65.9, stern = 66.9, low = { 8.2, 14.1, 18.4, 20.4, 20.7, 20.5, 18.8, 15.5, 8.3 }, high = { 9.7, 15.7, 18.5, 19.6, 19.8, 19.7, 18.9, 16.1, 10.6 } },
-	Ironside = { x = 0, y = 5.45, up = 5.27, bow = -79.1, stern = 76.8, low = { 8.3, 15.4, 19.1, 20.6, 20.8, 20.7, 19.8, 17.9, 16.0 }, high = { 4.3, 12.6, 16.0, 17.7, 17.9, 17.8, 16.6, 14.3, 11.9 } },
-	Jaeger = { x = 0, y = 5.04, up = 4.75, bow = -78.3, stern = 82.4, low = { 8.7, 15.8, 19.5, 21.5, 21.6, 21.5, 20.9, 19.1, 14.9 }, high = { 10.5, 16.8, 19.7, 21.0, 21.0, 20.9, 20.5, 20.1, 17.4 } },
+	WhiteOak = { x = 0, y = 2.77, up = 5.85, bow = -65.4, stern = 66.4, low = { 7.5, 14.4, 17.9, 19.9, 20.0, 19.7, 18.2, 14.6, 7.9 }, high = { 9.6, 15.5, 18.9, 20.1, 20.2, 20.1, 19.3, 15.7, 11.1 } },
+	Ironside = { x = 0, y = 3.05, up = 5.27, bow = -81.6, stern = 76.1, low = { 9.8, 16.2, 20.1, 21.5, 21.7, 21.6, 20.9, 19.1, 17.5 }, high = { 4.8, 13.8, 17.4, 19.1, 19.3, 19.2, 18.2, 16.0, 13.9 } },
+	Jaeger = { x = 0, y = 3.14, up = 6.75, bow = -77.1, stern = 81.7, low = { 8.6, 14.5, 19.3, 21.0, 21.1, 21.0, 20.1, 18.8, 13.8 }, high = { 10.4, 16.8, 19.6, 20.8, 20.9, 20.9, 20.5, 20.0, 17.4 } },
 } :: { [string]: { x: number, y: number, up: number, bow: number, stern: number, low: { number }, high: { number } } }
 
 -- The water round a hull (ShipWash). Studs, seconds, studs/s; sizes are for a hull of 100 studs.
@@ -453,15 +459,27 @@ ShipConfig.Wash = {
 	Quick = 14, -- how soon a blow is felt
 	Parts = 13, -- parting a flat sea never throws harder than this: she has to fall into it
 	Cut = 1.5, Drop = 1.35, Flat = 0.5, Flare = 0.6, Most = 34, -- how hard parting the sea and falling into it push, a flat side, a flared one, the hardest throw
-	Great = 1.1, GreatFrom = 1.15, -- a hull longer than this many hundred studs falls into the sea with so much more weight for every hundred more
+	Great = 0.65, GreatFrom = 1.05, GreatFull = 1.35, Longer = 0.4, Veils = { 0.5, 1.4, 3.2 }, -- a hull longer than so many hundred studs falls into the sea with so much more weight, whole from the second length, and strikes it with more of her side; of what her lip loses, the share that hangs as fine spray, its size, at least and more
 	Gap = { [0] = 5, 3.4, 2.2, 1.5 }, Points = { [0] = 8, 12, 18, 24 }, After = 1.9, Spills = { [0] = 8, 12, 20, 26 }, -- the wave she throws aside: studs between two slices, bits in one, how many times the stretch she throws along it lasts; places where a deck runs off
 	Tilts = 0.3, Uneven = 0.28, -- so much deeper on one side (in beams) counts as leaning hard; how much more that side throws
+	Over = 24, -- thrown harder than this, some of it comes down on her own deck
 	Laps = 0.8, Pile = 0.012, PileMost = 6, Broad = 10, Off = 3, Rises = 16, -- slower than this nothing moves; the sea piling up at her side: how much for the square of a throw, most, breadth, how far out, how fast
 	Froth = 0.05, Drags = 0.55, -- how much rubbing at the planks foams, how it is shoved aside
 	Rings = 1.1, Again = 0.35, Bits = 3, Crumbs = 1.3, -- a bit that strikes the sea: the ring it raises, how often it splashes once more
 	Blade = { 2.6, 0.7 }, -- an oar's blade: how wide it foams, how much
 	Lands = 0.42, Mark = 4, Slides = 0.45, -- a bit of water coming down: its foam, how wide, share of its way it goes on
 	Rail = 0.04, Aboard = 0.005, Drain = 3.6, Runs = { 0.28, 0.8, 3.5 }, -- bulwark over the deck in beams, water a bit brings on deck, seconds until a flooded deck is dry, where along her it runs off and every how many places there is a gap
+}
+
+-- Green water on deck (DeckWash). Studs, seconds.
+ShipConfig.Deck = {
+	Shortest = 70, -- a smaller hull shakes it off before anyone sees it run
+	Rows = { [0] = 10, 14, 22, 32 }, Across = { [0] = 8, 8, 9, 11 }, -- by quality: places along her deck and across it (8 at least)
+	Fills = 7, Most = 5, Rush = 20, -- how soon it stands as high as the sea outside, the deepest it stands (for 100 studs of hull), how fast it comes aft
+	Fall = 40, Rubs = 0.5, Fastest = 55, -- studs/s2 down the slope of her deck, 1/s it is held by planks and gear, studs/s
+	Drains = 2.6, Leans = 5, Clears = 5, -- seconds until most has run out, how much sooner when she leans, until its foam is gone
+	Pours = 0.16, Poured = 1.6, -- how much of what is thrown over the rail stays, and the deepest that alone makes it
+	Tips = 0.5, Rough = 0.45, Awash = 1.2, -- share of her lean at which it heaps up, how uneven it runs, depth from which it hides the planks
 }
 
 -- The strip of finer sea round a hull (ShipSkirt). Studs from the planks outwards (inside them below zero), by quality.
@@ -633,6 +651,12 @@ local function towards(from: number, to: number, most: number): number
 	return from + clamp(to - from, -most, most)
 end
 
+-- The sea under her whole length, not under one point: the height it carries her at and how it tips her. A long hull bridges what a skiff climbs.
+local function bed(sea: Sea, x: number, z: number, dx: number, dz: number, t: number): (number, number)
+	local a, b, c = sea.height(x + dx, z + dz, t), sea.height(x, z, t), sea.height(x - dx, z - dz, t)
+	return (a + b + c) / 3, a - c
+end
+
 -- One fixed step. Changes s in place; makes no tables.
 function ShipSim.step(s: State, input: Input, sea: Sea, wind: Wind, dt: number)
 	local hull = ShipConfig.Hulls[s.hull]
@@ -666,6 +690,7 @@ function ShipSim.step(s: State, input: Input, sea: Sea, wind: Wind, dt: number)
 	local n = C.Stations
 	local lift, pitchPush, rollPush, wet, bowSlam, bowDeep = 0, 0, 0, 0, 0, 0
 	local rest = hull.draft
+	local reserve = C.Reserve * min(rest / C.ReserveDraft, 1) -- a skiff is no deeper than a bucket: she has none
 	local foot = -rest * (1 - (hull.sit or C.Sit) - C.LoadDeep * (mods.load or 0))
 	local lowest = math.huge
 	for i = 1, n do
@@ -675,7 +700,8 @@ function ShipSim.step(s: State, input: Input, sea: Sea, wind: Wind, dt: number)
 			local px = side * halfB
 			local wx, wy, wz = ShipSim.toWorld(s, px, foot, pz)
 			local depth = sea.height(wx, wz, t) - wy
-			local push = clamp(depth / rest, 0, 2.6)
+			local push = max(depth / rest, 0)
+			push = min(push + reserve * max(push - C.ReserveFrom, 0) ^ 2, C.Most) -- her side widens upwards: the deeper she is pressed, the harder the sea lifts
 			if i == 1 then
 				bowDeep = max(bowDeep, depth / rest)
 			end
@@ -693,23 +719,39 @@ function ShipSim.step(s: State, input: Input, sea: Sea, wind: Wind, dt: number)
 			lowest = min(lowest, wy - floor)
 		end
 	end
+	local prow = hull.prow
+	if prow then -- what stands out ahead of her planks goes under last and is lifted like the rest
+		local wx, wy, wz = ShipSim.toWorld(s, 0, prow.y, prow.z)
+		local push = clamp((sea.height(wx, wz, t) - wy) / rest, 0, C.Most) * C.Prow
+		lift += push
+		pitchPush -= push * prow.z / halfL
+	end
 	local points = 2 * n
 	wet /= points
 	s.wet = wet
 
-	-- damping works against the water, not against the world, so a ship rides a swell instead of dragging behind it
-	local rise = (h0 - sea.height(s.x, s.z, t - dt)) / dt + sinks
+	-- The water moves, and she is part of it: it carries her up, over and down the far side, and only what is left over
+	-- works on her springs and her damping. Without that a heavy hull lags behind each wave and runs under it.
 	local fx, fz = ShipSim.forward(s.yaw)
 	local rx, rz = -fz, fx
-	local ahead = sea.height(s.x + fx * halfL * 0.5, s.z + fz * halfL * 0.5, t)
-	local astern = sea.height(s.x - fx * halfL * 0.5, s.z - fz * halfL * 0.5, t)
-	local slopeF = (ahead - astern) / halfL
-	rise += slopeF * s.u -- the ship runs into the slope
+	local q, reach = C.Glance, halfL * C.Bed
+	local ox, oz = (fx * s.u + rx * s.w) * q, (fz * s.u + rz * s.w) * q
+	local m0, p0 = bed(sea, s.x - ox, s.z - oz, fx * reach, fz * reach, t - q)
+	local m1, p1 = bed(sea, s.x, s.z, fx * reach, fz * reach, t)
+	local m2, p2 = bed(sea, s.x + ox, s.z + oz, fx * reach, fz * reach, t + q)
+	local rise = (m2 - m0) / (2 * q) + sinks
+	local slopeF = p1 / (2 * reach)
+	local tips = (p2 - p0) / (2 * q) / (2 * reach) / (1 + slopeF * slopeF) -- radians/s the sea under her turns
+	local late = clamp((hull.length - C.LateFrom) / (C.LateFull - C.LateFrom), 0, 1) -- a long hull is slow to tip: her bow hangs over the far side of a crest, then drives into the next
+	local small = min(hull.length / C.LateFrom, 1) ^ 2 -- a skiff is quick enough by herself
+	local led = small * (1 - late * C.Late) -- how much of the sea's tipping takes her along
 	local deep = s.vy < rise and max(lift / points - C.DeepFrom, 0) * C.Deep or 0
+	s.vy += (m2 - 2 * m1 + m0) / (q * q) * C.Carry * small * wet * dt
+	s.vp += (p2 - 2 * p1 + p0) / (q * q) / (2 * reach) * C.CarryPitch * led * wet * dt
 	-- a light boat that flew off a great wave is caught over several steps, never in one
 	s.vy += min(g * (lift / points * C.Buoyancy - 1 - (hull.falls or C.AirWeight) * (1 - wet)) - (s.vy - rise) * C.HeaveDamping * (wet * 2 + deep), C.Catch) * dt
 	local inertia = 0.34 -- radius of gyration squared over half length squared
-	s.vp += (g * pitchPush / points / (halfL * inertia * 2.2) - s.vp * C.PitchDamping * (0.35 + wet)) * dt
+	s.vp += (g * pitchPush / points / (halfL * inertia * 2.2) - (s.vp - tips * led * min(wet * 1.4, 1)) * C.PitchDamping * (0.35 + wet)) * dt
 	local windLean = 0
 	local offBow = math.acos(clamp(-(wind.x * fx + wind.z * fz), -1, 1))
 	local set = stage(s.sail, "set") * (mods.sails or 1)
@@ -3802,13 +3844,177 @@ end
 
 return WashWindow
 ]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.Ships.DeckWash', class = 'ModuleScript', source = [=[
+--!strict
+--!native
+--!optimize 2
+-- Purpose: green water on a ship's deck: a sea that comes over her rail runs along the planks, down a step, to the side she leans to, and out through the gaps in her bulwark. Plain numbers, no instances.
+-- Dependencies: ShipConfig (Deck), ShipSim, ShipDeck (floors), BowWave (its picture is painted the same way, so whoever draws those waves draws this one too).
+-- Public: DeckWash.new(hullId, level, rail) -> wash, or nil for a hull too small; :step(state, sea, dt) with sea(x, z) -> height; :pour(z, much) = thrown water lands there; :lay() and the fields of a BowWave to draw it; .full 0..1 = how much of her deck is awash.
+
+local ShipConfig = require(script.Parent:WaitForChild("ShipConfig")) :: any
+local ShipSim = require(script.Parent:WaitForChild("ShipSim")) :: any
+local ShipDeck = require(script.Parent:WaitForChild("ShipDeck")) :: any
+local BowWave = require(script.Parent:WaitForChild("BowWave")) :: any
+local C = ShipConfig.Deck
+local clamp, max, min, abs, sin, exp, noise, sqrt = math.clamp, math.max, math.min, math.abs, math.sin, math.exp, math.noise, math.sqrt
+
+local DeckWash = { dots = BowWave.dots, paint = BowWave.paint }
+DeckWash.__index = DeckWash
+
+local function smooth(a: number): number
+	a = clamp(a, 0, 1)
+	return a * a * (3 - 2 * a)
+end
+
+function DeckWash.new(id: string, level: number, rail: number): any
+	local hull, line = ShipConfig.hull(id), ShipConfig.lines(id)
+	if hull.length < C.Shortest or line.x > 0 then
+		return nil
+	end
+	local floors = ShipDeck.floors(id)
+	local fore, aft = math.huge, -math.huge
+	for _, f in floors do
+		fore = min(fore, f.z0)
+		if f.z0 < 0 then -- the captain's deck stays dry: what gets that far runs under it
+			aft = max(aft, f.z1)
+		end
+	end
+	local rows, cols = C.Rows[level], C.Across[level]
+	local gap = (aft - fore) / (rows - 1)
+	local z, y, half = {}, {}, {}
+	for r = 1, rows do
+		z[r] = fore + gap * (r - 1)
+		y[r], half[r] = -math.huge, 1
+		for _, f in floors do
+			if z[r] >= f.z0 - 0.01 and z[r] <= f.z1 + 0.01 and f.y > y[r] and f.z0 < 0 then
+				y[r], half[r] = f.y, max(abs(f.x0), abs(f.x1))
+			end
+		end
+		if y[r] == -math.huge then
+			y[r], half[r] = y[r - 1], half[r - 1]
+		end
+	end
+	local many = rows * cols
+	local faces = {}
+	for r = 0, rows - 2 do
+		for i = 1, cols - 1 do
+			local a = r * cols + i
+			table.insert(faces, { a, a + 1, a + cols })
+			table.insert(faces, { a + 1, a + cols + 1, a + cols })
+		end
+	end
+	local function zeros(n: number): { number }
+		return table.create(n, 0)
+	end
+	return setmetatable({
+		-- as a BowWave counts them: a slice is a row across the deck
+		slices = rows, points = cols - 7, corners = many, faces = faces, gap = gap, size = hull.length / 100, seed = 5.3, live = rows,
+		x = zeros(many), y = zeros(many), z = zeros(many), nx = zeros(many), ny = table.create(many, 1), nz = zeros(many),
+		white = zeros(many), much = zeros(many), rim = table.create(many, 99), age = zeros(many), u = zeros(many), v = zeros(many),
+		rows = rows, cols = cols, at = z, floor = y, half = half, rail = rail, deep = zeros(rows), way = zeros(rows), foam = zeros(rows), flux = zeros(rows + 1), run = 0, time = 0, full = 0, s = nil :: any,
+	}, DeckWash)
+end
+
+-- Thrown water comes down on her deck at a place along her.
+function DeckWash.pour(self: any, z: number, much: number)
+	local r = math.floor((z - self.at[1]) / self.gap + 0.5) + 1
+	for q = max(r - 1, 1), min(r + 1, self.rows) do
+		if self.deep[q] < C.Poured * self.size then
+			self.deep[q] += much * C.Pours * self.size
+			self.foam[q] = 1
+		end
+	end
+end
+
+function DeckWash.step(self: any, s: any, sea: (number, number) -> number, dt: number)
+	self.s = s
+	self.time += dt
+	local rows, gap, H, V, F, Q = self.rows, self.gap, self.deep, self.way, self.foam, self.flux
+	local tilt = sin(s.pitch or 0) -- bow up: she sheds it aft
+	local lean = abs(sin(s.roll or 0))
+	local most, sum = C.Most * self.size, 0
+	-- what comes over the rail: the sea stands higher than her bulwark there
+	for r = 1, rows do
+		local x, y, z = ShipSim.toWorld(s, 0, self.floor[r] + self.rail, self.at[r])
+		local over = sea(x, z) - y
+		if over > 0 then
+			local fill = min(over + self.rail * 0.6, most)
+			if H[r] < fill then
+				H[r] += (fill - H[r]) * min(C.Fills * dt, 1)
+				F[r] = 1
+				V[r] += (C.Rush * sqrt(self.size) - V[r]) * min(dt * 3, 1) -- the ship runs into it, so it comes aft over her
+			end
+		end
+	end
+	-- it runs downhill: along the slope of the deck and off its own back
+	for r = 1, rows do
+		local a, b = max(r - 1, 1), min(r + 1, rows)
+		local heap = (H[b] - H[a]) / ((b - a) * gap)
+		V[r] = (V[r] + C.Fall * (tilt - heap * 0.6) * dt) * exp(-C.Rubs * dt)
+		V[r] = H[r] < 0.02 and 0 or clamp(V[r], -C.Fastest, C.Fastest)
+	end
+	for q = 2, rows do -- between row q - 1 and row q
+		local v = (V[q - 1] + V[q]) * 0.5
+		local up = self.floor[q] - self.floor[q - 1]
+		local from = v > 0 and q - 1 or q
+		local step = v > 0 and up or -up
+		local passes = step > 0.5 and max(H[from] - step, 0) or H[from] -- it falls down a step, but climbs none
+		Q[q] = clamp(v * passes * dt / gap, -0.45 * H[q], 0.45 * H[q - 1])
+	end
+	Q[1], Q[rows + 1] = 0, 0
+	for r = 1, rows do
+		H[r] = max(H[r] + Q[r] - Q[r + 1], 0) * exp(-dt * (1 + C.Leans * lean) / C.Drains)
+		if H[r] < 0.01 then
+			H[r] = 0
+		end
+		local carried = V[r] > 0 and F[max(r - 1, 1)] or F[min(r + 1, rows)]
+		F[r] = clamp(F[r] + (carried - F[r]) * min(abs(V[r]) * dt / gap, 0.6), 0, 1) * exp(-dt / C.Clears)
+		sum += min(H[r] / C.Awash, 1)
+	end
+	self.run += (V[math.ceil(rows / 2)] or 0) * dt
+	self.full = sum / rows
+end
+
+function DeckWash.lay(self: any)
+	local s = self.s
+	if not s then
+		return
+	end
+	local rows, cols = self.rows, self.cols
+	local X, Y, Z, NX, NY, NZ, W, M, U, V = self.x, self.y, self.z, self.nx, self.ny, self.nz, self.white, self.much, self.u, self.v
+	local lean = math.tan(clamp(s.roll or 0, -0.6, 0.6)) * C.Tips
+	local x0, y0, z0 = ShipSim.toWorld(s, 0, 0, 0)
+	local ux, uy, uz = ShipSim.toWorld(s, 0, 1, 0)
+	ux, uy, uz = ux - x0, uy - y0, uz - z0
+	for r = 1, rows do
+		local h = self.deep[r]
+		for i = 1, cols do
+			local c = (r - 1) * cols + i
+			local side = (i - 1) / (cols - 1) * 2 - 1
+			local across = side * self.half[r]
+			-- it lies level while she leans, heaps up against her low side, and is never smooth
+			local deep = h > 0 and h - clamp(across * lean, -1.6 * h, 1.6 * h) or 0
+			deep *= 1 + C.Rough * noise(self.at[r] * 0.16 - self.run * 0.16, across * 0.21, self.time * 0.9) * 2
+			deep = max(deep, 0)
+			X[c], Y[c], Z[c] = ShipSim.toWorld(s, across, self.floor[r] + (deep > 0.03 and deep + 0.08 or -0.6), self.at[r])
+			NX[c], NY[c], NZ[c] = ux, uy, uz
+			M[c] = smooth(deep / C.Awash)
+			W[c] = clamp(self.foam[r] * (0.7 + 1.1 * noise(across * 0.13, self.at[r] * 0.1 - self.run * 0.1, 7.7)) + 0.35 * smooth(1 - deep / C.Awash) * self.foam[r], 0, 1)
+			U[c], V[c] = self.at[r] - self.run, across * 1.4
+		end
+	end
+end
+
+return DeckWash
+]=] })
 table.insert(NEW, { path = 'ReplicatedStorage.Ships.BowWave', class = 'ModuleScript', source = [=[
 --!strict
 --!native
 --!optimize 2
 -- Purpose: the wave a hull throws aside, as one unbroken skin of water. The sea ahead of her is cut into upright slices that stand still in the world; her planks push the water of every slice up and outwards, it rises as a smooth swell, leans over, thins at its lip, falls on its own arc and strikes the sea. Plain numbers, no instances.
 -- Dependencies: none. Lengths grow with size (1 = something of 100 studs), times and speeds with its square root.
--- Public: new(slices, points, gap, size) -> wave (one side of a hull); :birth(x, z, outX, outZ); :step(dt, sea, touch, struck) with sea(x, z) -> height, touch(x, z, slice) -> how far out the plank stands (nil: she is past or out of the water), push in studs/s, struck(x, z, vx, vz, blow) and fly(x, y, z, vx, vy, vz, white) for bits of a breaking lip; :lay() fills .x .y .z .nx .ny .nz .white (0 clear, 1 broken) .much (0 on the sea, 1 high over it) .u .v .rim (studs from its outer edge, for a hull of 100) .age (0 whole, 1 torn) of .faces; .live slices are in use; :dots(k) and :paint(out, k, tone) make its picture for the game.
+-- Public: new(slices, points, gap, size) -> wave (one side of a hull); :birth(x, z, outX, outZ); :step(dt, sea, touch, struck) with sea(x, z) -> height, touch(x, z, slice) -> how far out the plank stands (nil: she is past or out of the water), push in studs/s, struck(x, z, vx, vz, blow) and fly(x, y, z, vx, vy, vz, white) for bits of a breaking lip; :lay() fills .x .y .z .nx .ny .nz .white (0 clear, 1 broken) .much (0 on the sea, 1 high over it) .u .v .rim (studs from its outer edge, for a hull of 100) .age (0 whole, 1 torn, more: the last of it goes) of .faces; .live slices are in use; :dots(k) and :paint(out, k, tone) make its picture for the game.
 
 local clamp, max, min, floor, sqrt, exp, noise = math.clamp, math.max, math.min, math.floor, math.sqrt, math.exp, math.noise
 
@@ -3816,7 +4022,7 @@ local C = {
 	Fall = 31, -- studs/s2
 	Near = 0.55, Grows = 1.1, More = 6, -- studs between the first two bits of a slice, each next one so many times farther; corners more than bits
 	Reach = 3.4, Quick = 22, -- how far into the water her push is felt; how soon the water follows it
-	Up = 0.95, Out = 0.62, Lets = 10, -- the way it is thrown; so high over the sea it is free of her
+	Up = 0.95, Out = 0.62, Lets = 10, Hard = { 18, 12 }, Wide = 0.5, Tall = 0.35, Beaten = 0.55, Heavier = { 0.8, 1.2 }, -- the way it is thrown; so high over the sea it is free of her; a push harder than the first throws it as much higher for every so many studs/s more, wider and taller, and beats it white; how much sooner a heavy hull's water falls and tears
 	Clings = 3, Sides = 7, -- how strongly water keeps up with the water next to it, across and along
 	Drag = 0.12, Rest = 2.6, -- of the air; how soon water that lies on the sea again loses its way
 	Hits = 5, Back = 0.2, Keeps = 0.45, -- falling faster than this it splashes; the share it bounces, the share of its way it keeps
@@ -3825,7 +4031,7 @@ local C = {
 	Under = 0.35, -- where it lies flat it is drawn so far under the sea, which has it back
 	Breaks = 3, Churned = 0.42, Lasts = 1.3, -- how fast a lip turns white, how white water leaves the planks, seconds until it has cleared again
 	Rim = 4.5, -- studs of its outer edge
-	Whole = 0.1, Torn = 0.9, -- seconds it stays whole once it stands, seconds until it is torn through
+	Whole = 0.1, Torn = 0.9, Goes = 0.7, -- seconds it stays whole once it stands, seconds until it is torn through, how fast what is left of a broad one goes after that
 	Body = 0.86, -- how much whole water hides
 	Evens = 3, -- times the slices are evened out against each other
 	Leans = 0.22, -- a side she leans onto throws lower and wider
@@ -3874,7 +4080,8 @@ function BowWave.new(slices: number, points: number, gap: number, size: number)
 		-- every slice: where it stands, which way is out, where the plank is; every bit in it: how far out, how high over the sea, its speeds
 		ox = zeros(slices), oz = zeros(slices), dx = zeros(slices), dz = zeros(slices), at = zeros(slices), hold = table.create(slices, false), base = zeros(many),
 		e = zeros(many), h = zeros(many), ve = zeros(many), vh = zeros(many), high = zeros(slices),
-		seed = 0, low = 0, newest = 0, born = 0, live = 0,
+		seed = 0, low = 0, heavy = 0, -- heavy: over 0 for a hull whose blows count for more
+		 newest = 0, born = 0, live = 0,
 	}, BowWave)
 end
 
@@ -3940,6 +4147,7 @@ function BowWave.step(self: any, dt: number, sea: Sea, touch: Touch, struck: Str
 	local fade = exp(-dt / (C.Lasts * slow))
 	local reach, lets = C.Reach * size, C.Lets * size
 	local low = self.low
+	local fall, tears = C.Fall * (1 + C.Heavier[1] * self.heavy), 1 + C.Heavier[2] * self.heavy
 	local cling, sides = min(C.Clings / slow * dt, 0.4), min(C.Sides / slow * dt, 0.4)
 	local air, rest = exp(-C.Drag / slow * dt), exp(-C.Rest / slow * dt)
 	for back = 0, self.live - 1 do
@@ -3966,6 +4174,9 @@ function BowWave.step(self: any, dt: number, sea: Sea, touch: Touch, struck: Str
 		local next_ = back > 0 and (s % self.slices) * n or row
 		local wild = 1 + C.Ripples * noise((self.born - back) * self.gap / size * 0.12, 3.7, 0) * 2 + C.Ripples * noise((self.born - back) * self.gap / size * 0.31, 9.1, 0)
 		push *= wild
+		local hard = max(push / slow - C.Hard[1], 0) / C.Hard[2] * self.heavy
+		local lets, wide = lets * (1 + hard), C.Out + C.Wide * min(hard, 1.5)
+		local tall, beaten = C.Up + C.Tall * min(hard, 1.5), C.Beaten * min(hard, 1.5)
 		local tongue = noise((self.born - back) * self.gap / size * 0.21, 41.3, self.seed) * 1.6 + noise((self.born - back) * self.gap / size * 0.55, 77.1, self.seed) * 0.9
 		for i = 1, n do
 			local o = row + i
@@ -3985,10 +4196,13 @@ function BowWave.step(self: any, dt: number, sea: Sea, touch: Touch, struck: Str
 				if push > 0 and h < lets then
 					local felt = exp(-d / reach) * (1 - h / lets)
 					local k = min(C.Quick / slow * dt, 1)
-					local up, out = push * C.Up * (1 - C.Leans * low) * felt, max(push * C.Out * (1 + 1.6 * C.Leans * low), moved) * felt
+					local up, out = push * tall * (1 - C.Leans * low) * felt, max(push * wide * (1 + 1.6 * C.Leans * low), moved) * felt
 					-- the first water out, which becomes the lip, goes in tongues
 					local t = 1 + C.Tongues * tongue * smooth((VV[o] + 2 * size) / (3 * size))
 					up, out = up * t, out * t
+					if beaten > 0 and felt > 0.2 then
+						F[o] = max(F[o], min(beaten * wild * (0.6 + 0.8 * t * felt), 0.95))
+					end
 					if vh < up then
 						vh += (up - vh) * k
 					end
@@ -3998,7 +4212,7 @@ function BowWave.step(self: any, dt: number, sea: Sea, touch: Touch, struck: Str
 				end
 			end
 			if h > 0 or vh > 0 then
-				vh = vh * air - C.Fall * dt
+				vh = vh * air - fall * dt
 				h += vh * dt
 				ve *= air
 				if h <= 0 then
@@ -4036,7 +4250,7 @@ function BowWave.step(self: any, dt: number, sea: Sea, touch: Touch, struck: Str
 			self.base[row + i] = a * (1 - t) * (1 - 2 * t) + 4 * b * t * (1 - t) + c * t * (2 * t - 1)
 		end
 		if top > 1.6 * size or self.high[s] > 0 then
-			self.high[s] += dt -- since it stood up; the longer in the air, the more it is torn
+			self.high[s] += dt * tears -- since it stood up; the longer in the air, the more it is torn
 		end
 	end
 end
@@ -4074,7 +4288,8 @@ function BowWave.lay(self: any)
 				foot = PE[i]
 			end
 		end
-		local age = smooth((self.high[s] / self.slow - C.Whole) / C.Torn)
+		local stood = (self.high[s] / self.slow - C.Whole) / C.Torn
+		local age = smooth(stood) + max(stood - 1, 0) * C.Torn * C.Goes
 		local lip = foot and smooth((most - foot - size) / (C.Rim * size)) or 0
 		local k, all = 1, run[n + 1]
 		for i = 1, w do
@@ -4219,14 +4434,15 @@ return BowWave
 table.insert(NEW, { path = 'ReplicatedStorage.Ships.ShipWash', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: the water round one hull as water: the sea's own surface piles up at her bow and runs off to the sides, it leans over and falls back, and the foam it leaves drifts into her wake. Pure maths, no instances.
--- Dependencies: ShipConfig (Lines, Wash), ShipSim, BowWave (the wave she throws aside), ThrownSheet (drops, and what runs off her deck), WashWindow (what lies on the sea); the sea is passed in as sea(x, z) -> height, rest x, rest z (where that bit of water lies when no wave moves it).
--- Public: ShipWash.new(hullId, level) -> wash; wash:step(state, sea, dt); wash:dip(x, y, z, power) = a blade goes in; .waves (one a side), .sheet and .window to draw; .port .star 0..1 = water falling back on each side, .fore = how far forward of her middle she touches the sea, .deck 0..1 = water on deck; .sheet.windX .windZ.
+-- Dependencies: ShipConfig (Lines, Wash), ShipSim, BowWave (the wave she throws aside), ThrownSheet (drops, and what runs off her deck), WashWindow (what lies on the sea), DeckWash (what comes aboard); the sea is passed in as sea(x, z) -> height, rest x, rest z (where that bit of water lies when no wave moves it).
+-- Public: ShipWash.new(hullId, level) -> wash; wash:step(state, sea, dt); wash:dip(x, y, z, power) = a blade goes in; .waves (one a side, then the water on deck), .sheet and .window to draw; .port .star 0..1 = water falling back on each side, .fore = how far forward of her middle she touches the sea, .deck 0..1 = water on deck; .sheet.windX .windZ.
 
 local ShipConfig = require(script.Parent:WaitForChild("ShipConfig")) :: any
 local ShipSim = require(script.Parent:WaitForChild("ShipSim")) :: any
 local BowWave = require(script.Parent:WaitForChild("BowWave")) :: any
 local ThrownSheet = require(script.Parent:WaitForChild("ThrownSheet")) :: any
 local WashWindow = require(script.Parent:WaitForChild("WashWindow")) :: any
+local DeckWash = require(script.Parent:WaitForChild("DeckWash")) :: any
 local C = ShipConfig.Wash
 local clamp, max, min, sin, cos, floor, sqrt, exp, noise, abs = math.clamp, math.max, math.min, math.sin, math.cos, math.floor, math.sqrt, math.exp, math.noise, math.abs
 
@@ -4256,24 +4472,38 @@ function ShipWash.new(id: string, level: number)
 			table.insert(sides, { turn = turn, middle = middle })
 		end
 	end
-	-- what never changes: where water leaves her, how bluntly she parts it there, how her side leans out
-	local z, share, wide, flare = {}, {}, {}, {}
+	local size = hull.length / 100
+	local heavy = 1 + C.Great * smooth((size - C.GreatFrom) / (C.GreatFull - C.GreatFrom))
+	-- what never changes: where water leaves her, how bluntly she parts it there, how her side leans out. What stands out over the sea before her stem counts from there (a share below 0)
+	local reach = C.Reach * (1 + C.Longer * (heavy - 1))
+	local z, share, wide, flare, y, half = {}, {}, {}, {}, {}, {}
+	local nose = hull.nose
+	local front = nose and min((nose.z - line.bow) / long, 0) or 0
+	if front < 0 then
+		n = math.ceil(n * (1 - 0.5 * front / reach))
+	end
 	for i = 1, n do
-		local k = C.Reach * ((i - 1) / (n - 1)) ^ C.Crowd
+		local k = front + (reach - front) * ((i - 1) / (n - 1)) ^ C.Crowd
+		y[i] = k < 0 and line.y + (nose.y - line.y) * k / front or line.y
+		half[i] = k < 0 and nose.x + (at(line.low, 0) - nose.x) * (1 - k / front) ^ 3 or at(line.low, k)
 		share[i], z[i] = k, line.bow + long * k
 		local grow = (at(line.low, k + 0.05) - at(line.low, k - 0.05)) / ((k + 0.05 - max(k - 0.05, 0)) * long)
 		wide[i] = max(grow, 0) / sqrt(1 + grow * grow)
 		flare[i] = clamp((at(line.high, k) - at(line.low, k)) / line.up, 0, 1)
 	end
-	local size = hull.length / 100
 	local all = #sides * n
 	local waves, gap = {}, C.Gap[level] * size
 	for q = 1, #sides do
-		waves[q] = BowWave.new(math.ceil(long * C.Reach * C.After / gap), C.Points[level], gap, size)
+		waves[q] = BowWave.new(math.ceil(long * (reach * C.After - front) / gap), C.Points[level], gap, size)
 		waves[q].seed = q * 17.3 -- the two sides are never alike
+		waves[q].heavy = heavy - 1
+	end
+	local green = DeckWash.new(id, level, C.Rail * hull.beam)
+	if green then
+		table.insert(waves, green) -- last, after one a side: whoever draws the waves draws the water on deck
 	end
 	return setmetatable({
-		id = id, hull = hull, line = line, long = long, n = n, sides = sides, z = z, share = share, wide = wide, flare = flare, size = size, slow = sqrt(size),
+		id = id, hull = hull, line = line, long = long, n = n, sides = sides, z = z, share = share, wide = wide, flare = flare, y = y, half = half, front = front, heavy = heavy, reach = reach, green = green, size = size, slow = sqrt(size),
 		sheet = ThrownSheet.new({ strips = 2, points = C.Spills[level], rows = C.Rows[level], fine = C.Fine[level], skins = 1, drops = C.Drops[level], size = hull.length, gap = long * (C.Runs[2] - C.Runs[1]) / C.Spills[level], ends = 0.7 }),
 		window = WashWindow.new(C.Cells[level], C.Foam[level], C.Window, hull.length),
 		sunk = table.create(all, 0), into = table.create(all, 0), push = table.create(all, 0), wet = table.create(all, false), px = table.create(all, 0), pz = table.create(all, 0), waves = waves, low = table.create(#sides, 0), gap = gap, lastX = 0, lastZ = 0, -- how deep the plank lies at each place, how fast it goes down, how hard it throws
@@ -4310,8 +4540,9 @@ function ShipWash.step(self: any, s: any, sea: SeaAt, dt: number)
 	self.s, self.sea = s, sea
 	self.time += dt
 	local n, line, hull, sheet, window, slow = self.n, self.line, self.hull, self.sheet, self.window, self.slow
+	local reach = self.reach
 	local fx, fz, rx, rz = -sin(s.yaw), -cos(s.yaw), cos(s.yaw), -sin(s.yaw)
-	local way, heavy = max(s.u, 0), 1 + C.Great * max(self.size - C.GreatFrom, 0)
+	local way, heavy = max(s.u, 0), self.heavy
 	local _, mx, mz = sea(s.x, s.z)
 	window:move(mx - fx * C.Astern, mz - fz * C.Astern)
 	local rail = hull.deck - line.y + C.Rail * hull.beam
@@ -4329,41 +4560,44 @@ function ShipWash.step(self: any, s: any, sea: SeaAt, dt: number)
 		for i = 1, n do
 			local c = (q - 1) * n + i
 			local k = self.share[i]
-			local kx, ky, kz = ShipSim.toWorld(s, side.middle + side.turn * at(line.low, k), line.y, self.z[i])
+			local kx, ky, kz = ShipSim.toWorld(s, side.middle + side.turn * self.half[i], self.y[i], self.z[i])
 			local level, ax, az = sea(kx, kz)
 			local up = window:rise(ax, az)
 			local sunk = level - ky
-			local into = self.first and 0 or clamp((sunk - self.sunk[c]) / dt, -60, 60)
+			local into = self.first and 0 or clamp((sunk - self.sunk[c]) / dt, -90, 90)
 			self.sunk[c] = sunk
 			self.into[c] += (into - self.into[c]) * min(dt * C.Quick, 1)
 			local high = clamp(sunk + max(up, 0), -line.up, rail)
-			local b = breadth(self, k, high)
-			local x, _, z = ShipSim.toWorld(s, side.middle + side.turn * b, line.y + high, self.z[i])
+			local b = k < 0 and self.half[i] or breadth(self, k, high)
+			local x, _, z = ShipSim.toWorld(s, side.middle + side.turn * b, self.y[i] + high, self.z[i])
 			self.px[c], self.pz[c] = x, z
-			over = max(over, sunk - rail)
+			over = k < 0 and over or max(over, sunk - rail)
 			if sunk > -0.15 * hull.draft then
 				fore = max(fore, -self.z[i])
 			end
 			local wet = smooth((sunk + 0.35 * hull.draft) / (0.5 * hull.draft))
-			local p = (min(way * self.wide[i] * C.Cut, C.Parts * slow) + max(self.into[c], 0) * (C.Flat + C.Flare * self.flare[i]) * C.Drop * heavy) * (1 - 0.4 * smooth(k / C.Reach)) * (1 - smooth((k / C.Reach - 0.55) / 0.45)) * wet
-			p = min(p, C.Most * slow * (1 + 0.5 * (heavy - 1))) * (1 + C.Uneven * low)
+			local p = (min(way * self.wide[i] * C.Cut, C.Parts * slow) + max(self.into[c], 0) * (C.Flat + C.Flare * self.flare[i]) * C.Drop * heavy ^ 1.7) * (1 - 0.4 * smooth(k / reach)) * (1 - smooth((k / reach - 0.55) / 0.45)) * wet
+			p = min(p, C.Most * slow * heavy ^ 1.2) * (1 + C.Uneven * low)
 			p = self.push[c] + (p - self.push[c]) * min(dt * (p > self.push[c] and 22 + 12 * low or 9), 1)
-			if i > 1 then
+			if i > 1 and self.share[i - 1] >= 0 then
 				p = min(p, self.push[c - 1] * 1.1 + 2 * slow) -- the stem cuts in first, the blow runs aft along her side
 			end
 			self.push[c], self.wet[c] = p, wet > 0.05
+			if self.green and k > 0 and p > C.Over * slow then
+				self.green:pour(self.z[i], (p / slow - C.Over) * dt) -- the wind throws some of it over her rail
+			end
 			-- the sea about her piles up (less where it stands at her rail already), foams and is shoved aside
 			if p > C.Laps * slow then
 				_, ax, az = sea(x, z) -- where it really touches her now, not where it does when she lies still
 				local px, pz, wide = ax + ox * C.Off * self.size, az + oz * C.Off * self.size, C.Broad * self.size
 				window:raise(px, pz, wide, min(p * p * C.Pile + 0.05 * p, C.PileMost * self.size) * (1 - 0.3 * smooth(sunk / rail)), min(dt * C.Rises, 1))
-				window:froth(px, pz, wide * 0.6, p * C.Froth * dt)
+				window:froth(px, pz, wide * 0.6 * heavy, p * C.Froth * dt)
 				window:shove(px, pz, wide * 0.8, ox * p * C.Drags, oz * p * C.Drags, min(dt * 6, 1))
 			end
 		end
 	end
 	-- the wave itself: slices of sea stand still while she cuts through them
-	local stemX, _, stemZ = ShipSim.toWorld(s, 0, line.y, line.bow)
+	local stemX, _, stemZ = ShipSim.toWorld(s, 0, line.y, line.bow + self.front * self.long)
 	local gone = (stemX - self.lastX) * fx + (stemZ - self.lastZ) * fz
 	if self.first then
 		self.lastX, self.lastZ, gone = stemX - fx * self.gap, stemZ - fz * self.gap, self.gap -- one slice at once, or the skin has no place yet
@@ -4388,14 +4622,14 @@ function ShipWash.step(self: any, s: any, sea: SeaAt, dt: number)
 		local ox, oz = rx * side.turn, rz * side.turn
 		self.waves[q].low = self.low[q]
 		self.waves[q]:step(dt, level, function(x: number, z: number): (number?, number, number)
-			local k = -((x - stemX) * fx + (z - stemZ) * fz) / self.long
-			if k >= C.Reach then
+			local k = self.front - ((x - stemX) * fx + (z - stemZ) * fz) / self.long
+			if k >= reach then
 				return nil, 0, 1
-			elseif k < 0 then
+			elseif k < self.front then
 				return nil, 0, 0
 			end
 			-- between two of the places worked out above
-			local p = (k / C.Reach) ^ (1 / C.Crowd) * (n - 1) + 1
+			local p = ((k - self.front) / (reach - self.front)) ^ (1 / C.Crowd) * (n - 1) + 1
 			local i = clamp(floor(p), 1, n - 1)
 			local c, f = (q - 1) * n + i, p - i
 			if not (self.wet[c] or self.wet[c + 1]) then
@@ -4406,10 +4640,10 @@ function ShipWash.step(self: any, s: any, sea: SeaAt, dt: number)
 		end, function(x: number, z: number, vx: number, vz: number, blow: number)
 			-- it strikes the sea: a low ring runs out, a second, small splash goes up, foam stays
 			local top, ax, az = sea(x, z)
-			local hit = min(blow / 22, 1.3)
+			local hit = min(blow / 22, 1.3 * heavy)
 			fell[side.turn > 0 and 2 or 1] += hit
 			window:raise(ax, az, C.Mark * self.size, C.Rings * hit * self.size, 0.3)
-			window:land(ax, az, C.Mark * self.size * (0.8 + 0.5 * hit), C.Lands * hit, vx * C.Slides, vz * C.Slides)
+			window:land(ax, az, C.Mark * self.size * (0.8 + 0.5 * hit), C.Lands * hit * heavy, vx * C.Slides, vz * C.Slides)
 			self.count += 1
 			local n1 = roll(self.count, 1)
 			for j = 1, n1 < C.Again * hit and C.Bits or 0 do
@@ -4420,7 +4654,9 @@ function ShipWash.step(self: any, s: any, sea: SeaAt, dt: number)
 			-- the lip crumbles: a few drops go on by themselves
 			self.count += 1
 			local n1, n2 = roll(self.count, 5), roll(self.count, 6)
-			if n1 < C.Crumbs * white * dt then
+			if heavy > 1 and n2 < C.Veils[1] and n1 < C.Crumbs * white * heavy * dt then
+				sheet:drop(x, y, z, vx, vy + 3 * slow, vz, (C.Veils[2] + C.Veils[3] * roll(self.count, 7)) * self.size, true)
+			elseif n1 < C.Crumbs * white * heavy * dt then
 				sheet:drop(x, y, z, vx * (1 + 0.25 * n2), vy + (1 + 5 * n2) * slow, vz * (1 + 0.25 * n2), (0.07 + 0.42 * n2 ^ 4) * self.size, n2 > 0.8)
 			end
 		end)
@@ -4443,6 +4679,12 @@ function ShipWash.step(self: any, s: any, sea: SeaAt, dt: number)
 		window:froth(ax, az, C.Mark * self.size * 0.7, 0.05)
 	end)
 	window:step(dt)
+	if self.green then
+		self.green:step(s, function(x: number, z: number): number
+			return (sea(x, z))
+		end, dt)
+		self.deck = max(self.deck, self.green.full)
+	end
 	self.port = max(self.port * exp(-dt / 0.9), clamp(fell[1] / n, 0, 1))
 	self.star = max(self.star * exp(-dt / 0.9), clamp(fell[2] / n, 0, 1))
 	self.deck = max(self.deck - dt / C.Drain, clamp(over / (hull.beam * 0.2) + max((s.dig or 0) - 0.5, 0), 0, 1))

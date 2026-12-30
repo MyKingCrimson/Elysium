@@ -3,7 +3,7 @@
 --!optimize 2
 -- Purpose: the wave a hull throws aside, as one unbroken skin of water. The sea ahead of her is cut into upright slices that stand still in the world; her planks push the water of every slice up and outwards, it rises as a smooth swell, leans over, thins at its lip, falls on its own arc and strikes the sea. Plain numbers, no instances.
 -- Dependencies: none. Lengths grow with size (1 = something of 100 studs), times and speeds with its square root.
--- Public: new(slices, points, gap, size) -> wave (one side of a hull); :birth(x, z, outX, outZ); :step(dt, sea, touch, struck) with sea(x, z) -> height, touch(x, z, slice) -> how far out the plank stands (nil: she is past or out of the water), push in studs/s, struck(x, z, vx, vz, blow) and fly(x, y, z, vx, vy, vz, white) for bits of a breaking lip; :lay() fills .x .y .z .nx .ny .nz .white (0 clear, 1 broken) .much (0 on the sea, 1 high over it) .u .v .rim (studs from its outer edge, for a hull of 100) .age (0 whole, 1 torn) of .faces; .live slices are in use; :dots(k) and :paint(out, k, tone) make its picture for the game.
+-- Public: new(slices, points, gap, size) -> wave (one side of a hull); :birth(x, z, outX, outZ); :step(dt, sea, touch, struck) with sea(x, z) -> height, touch(x, z, slice) -> how far out the plank stands (nil: she is past or out of the water), push in studs/s, struck(x, z, vx, vz, blow) and fly(x, y, z, vx, vy, vz, white) for bits of a breaking lip; :lay() fills .x .y .z .nx .ny .nz .white (0 clear, 1 broken) .much (0 on the sea, 1 high over it) .u .v .rim (studs from its outer edge, for a hull of 100) .age (0 whole, 1 torn, more: the last of it goes) of .faces; .live slices are in use; :dots(k) and :paint(out, k, tone) make its picture for the game.
 
 local clamp, max, min, floor, sqrt, exp, noise = math.clamp, math.max, math.min, math.floor, math.sqrt, math.exp, math.noise
 
@@ -20,7 +20,7 @@ local C = {
 	Under = 0.35, -- where it lies flat it is drawn so far under the sea, which has it back
 	Breaks = 3, Churned = 0.42, Lasts = 1.3, -- how fast a lip turns white, how white water leaves the planks, seconds until it has cleared again
 	Rim = 4.5, -- studs of its outer edge
-	Whole = 0.1, Torn = 0.9, -- seconds it stays whole once it stands, seconds until it is torn through
+	Whole = 0.1, Torn = 0.9, Goes = 0.7, -- seconds it stays whole once it stands, seconds until it is torn through, how fast what is left of a broad one goes after that
 	Body = 0.86, -- how much whole water hides
 	Evens = 3, -- times the slices are evened out against each other
 	Leans = 0.22, -- a side she leans onto throws lower and wider
@@ -277,7 +277,8 @@ function BowWave.lay(self: any)
 				foot = PE[i]
 			end
 		end
-		local age = smooth((self.high[s] / self.slow - C.Whole) / C.Torn)
+		local stood = (self.high[s] / self.slow - C.Whole) / C.Torn
+		local age = smooth(stood) + max(stood - 1, 0) * C.Torn * C.Goes
 		local lip = foot and smooth((most - foot - size) / (C.Rim * size)) or 0
 		local k, all = 1, run[n + 1]
 		for i = 1, w do

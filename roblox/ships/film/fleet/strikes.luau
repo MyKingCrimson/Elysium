@@ -30,6 +30,6 @@ for _, b in best do
 	if new then
 		table.insert(shown, b)
 		print(("%s force %.0f yaw %.3f t %.1f x %.0f z %.0f deep %.1f bow was out %s"):format(id, b[1], b[2], b[3], b[4], b[5], b[6], tostring(b[7] > 0)))
-		if #shown > 5 then break end
+		if #shown > 11 then break end
 	end
 end

@@ -27,6 +27,7 @@ export type Hull = {
 	rowed: boolean?, -- oars instead of sails: no wind, no mast to lose, no cloth to tear
 	sit: number?, -- how deep she rides, where Sim.Sit would put a small boat's boards under water
 	nose: Vec?, -- the foremost of her that stands out over the sea (x: half as wide as it is there): it strikes the water before her stem does
+	prow: Vec?, -- the middle of what stands out ahead of her planks and floats too (a skull): she cannot bury it for long
 	falls: number?, -- instead of Sim.AirWeight: a great hull drops off a crest and lies in the sea again at once
 	bank: Bank?, -- a sailing ship's oars
 	oarlock: Vec?, tiller: Vec?, -- the place the oars turn on (starboard; port is its mirror), and the place of the tiller's post
@@ -57,7 +58,7 @@ ShipConfig.Sim = {
 	HeaveDamping = 1.5, -- 1/s against the water's own rise and fall
 	PitchDamping = 1.9,
 	RollDamping = 1.25,
-	Reserve = 0.9, ReserveFrom = 1.1, ReserveDraft = 5, Most = 4, -- lift beyond her draft (whole from a draft of 5 studs): from so many drafts, how fast it grows, the most of it
+	Prow = 1.5, Reserve = 0.9, ReserveFrom = 1.1, ReserveDraft = 5, Most = 4, -- how hard what stands out ahead of her lifts; lift beyond her draft (whole from a draft of 5 studs): from so many drafts, how fast it grows, the most of it
 	Glance = 0.12, Bed = 0.75, -- seconds before and after between which she feels the water move, and the share of her half length she feels it over
 	Carry = 0.85, CarryPitch = 0.7, -- share of the sea's own heave and tipping that takes her along; the rest she comes late for
 	Late = 0.85, LateFrom = 50, LateFull = 150, -- share of the tipping a long hull does not follow, and the lengths (studs) where that begins and is whole
@@ -273,7 +274,7 @@ ShipConfig.Hulls = {
 			{ id = "bow", min = v(-16, -11.2, -80), max = v(16, 28, -46) },
 			{ id = "waist", min = v(-21.2, -11.2, -46), max = v(21.2, 21, 39) },
 			{ id = "stern", min = v(-18, -11.2, 39), max = v(18, 38, 83) },
-		}, beachable = false, oars = 0, craftable = true, nose = v(5, 21, -128), sit = 0.28, falls = 2,
+		}, beachable = false, oars = 0, craftable = true, nose = v(5, 21, -128), prow = v(0, 8, -104), sit = 0.28, falls = 2,
 	},
 } :: { [string]: Hull }
 -- Not here on purpose: Titans (six survive, one per house, none may be built without a
