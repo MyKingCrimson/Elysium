@@ -14,3 +14,8 @@ for o in bpy.data.objects:
     if o.type=='MESH':
         for k in o.material_slots: k.material=m
 view('/tmp/m/d_size.png',(0,-900,5),(0,0,5),116,(1800,1420),12)
+from mathutils import Vector
+bpy.context.view_layer.update()
+with open('/tmp/m/ext.txt','w') as f:                                                       # true extents in studs, and where each stands in the picture
+    for n in ('l','k','shq','n','b'):
+        o=bpy.data.objects[n]; c=[o.matrix_world@v.co for v in o.data.vertices]; r=[(min(q[i] for q in c),max(q[i] for q in c)) for i in range(3)]; f.write(n+' size '+' '.join('%d'%((b-a)*30) for a,b in r)+'  x %.0f %.0f z %.0f %.0f\n'%(*r[0],*r[2]))
