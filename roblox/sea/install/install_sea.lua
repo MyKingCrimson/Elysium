@@ -321,6 +321,7 @@ Config.Beasts = {
 	Look = { Own = 0.35, Dark = 0.46 }, -- share of the water she lifts that keeps its colour, how much darker the smooth water over her back is
 	Ring = { Speed = 84, Life = 26, Half = 900 }, -- a wave from where she came through: how fast, how long, where it has lost half its height
 	Boil = { Before = 5, Rest = 16, Dome = 0.24, Hole = 0.3, White = 2.2, Heave = 5, Speed = 62, Run = 9, Last = 0.75 }, -- seconds the sea rises before her, seconds it stays white after her, height of the dome as a share of her thickness, depth of the hole as a share of half of it, how far the white reaches, studs it seethes up and down, speed and seconds of the white belt that runs out after the wave, height of the last wave as a share of the first
+	Throw = { Early = 0.9, Lasts = 2.6, Up = 128, Low = 0.55, Out = { 26, 48 }, Boil = 34 }, -- water in the air: seconds before her nose is out, seconds the blow lasts, speed up of the inner ring, share of it for the outer, speed outward of both, speed at which it goes on boiling
 	Fall = { Cell = 58, Every = 1.7, Dry = 7, High = 620 }, -- water that runs off her and lands: studs between two strikes, seconds from one to the next, seconds until she is dry, height from which nothing whole comes down
 	-- shows = depths of her back between which the surface begins to tell of her, reach = how far from her way anything happens; breach, plunge and wave = height of the rings when she comes out and goes in, and half their width;
 	-- length = nose to tail, thick = her thickest, girth = shares of it from nose to tail in equal steps, calm = share of the waves that die over her back, suck = depth of the trough behind her, drag = speed of the water that goes with her.
@@ -1559,7 +1560,7 @@ return SeaWhirl
 --!native
 -- Purpose: what a leviathan does to the sea: swell before her, a hump over her back, wake, trough, boiling water and waves where she breaks through.
 -- Dependencies: SeaConfig.Beasts. Pure numbers; Sea puts them into its height, so ships, swimmers and the drawn water get the same.
--- Public: build(record) -> Beast?, at(beast, x, z, t) -> rise, white water, calm (1 = the waves as they are), dark; pull(beast, x, z, t) -> vx, vz; head(beast, t) -> x, y, z, spine(beast, t, behind) -> x, y, z.
+-- Public: build(record) -> Beast?, at(beast, x, z, t) -> rise, white water, calm (1 = the waves as they are), dark; pull(beast, x, z, t) -> vx, vz; head(beast, t) -> x, y, z, throw(beast, gate, t, sheet, surface) feeds the water she throws into the air; spine(beast, t, behind) -> x, y, z.
 --
 -- A record is { who, path = { { t, x, z, y, open? }, ... }, feet = { { x, z, t, strength }, ... }? }: the way the middle of her body goes, y above still water
 -- (below 0 while she is under it), open 0..1 for a mouth that drinks, and where a walking one has set down her feet. Her body follows her head along that very curve,
@@ -1840,6 +1841,32 @@ local function gate(b: Beast, g: Gate, x: number, z: number, t: number): (number
 		end
 	end
 	return y, foam
+end
+
+local THROW = ALL.Throw
+-- The water she throws up where she breaks through or goes in. sheet: the ships' ThrownSheet, two strips, each a closed ring of points; call it before every step of the sheet.
+-- The inner ring is thrown high, the outer one low and wide; while the rest of her follows, both go on boiling. False once nothing more is thrown.
+function SeaBeast.throw(b: Beast, g: Gate, t: number, sheet: any, surface: (number, number) -> number): boolean
+	local age, n = t - g.t + THROW.Early, sheet.points
+	local R = max(girth(b.kind, b.head - g.s), b.kind.thick * 0.2)
+	local blow = smooth(age / 0.9) * (1 - smooth((age - THROW.Early - 0.6) / THROW.Lasts))
+	local boil = THROW.Boil * smooth((age - THROW.Early) / 2) * (1 - smooth((t - g.gone + 1) / 2))
+	local live = age > 0 and t < g.gone + 1
+	for q = 1, 2 do
+		local up = if q == 1 then THROW.Up else THROW.Up * THROW.Low
+		local out = if g.out then THROW.Out[q] else THROW.Out[q] * 1.35
+		local far = R * (if q == 1 then 1.05 else 1.6) + 6
+		for i = 1, n do
+			local a = (i - 1) % (n - 1) / (n - 1) * TAU -- the last point is the first
+			local c, e = cos(a), sin(a)
+			local tongue = 0.95 + 1.1 * math.noise(c * 1.5 + g.s, e * 1.5, t * 0.35 + q * 5) + 0.22 * math.noise(c * 4, e * 4 + g.s, t * 0.9)
+			local force = if live then clamp(tongue, 0.25, 1.4) * (up * blow + boil * max(0, 0.6 + 2.2 * math.noise(c * 3, e * 3, t * 0.8 + q))) else 0
+			local x, z = g.x + c * far, g.z + e * far
+			local side = out * (0.35 + 0.65 * blow) * (0.8 + 0.4 * tongue)
+			sheet:launch(q, i, x, surface(x, z), z, c * side, force, e * side, force)
+		end
+	end
+	return live
 end
 
 function SeaBeast.at(b: Beast, x: number, z: number, t: number): (number, number, number, number)
