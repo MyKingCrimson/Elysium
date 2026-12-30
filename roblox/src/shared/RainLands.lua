@@ -30,7 +30,7 @@ local CFG = {
 		Soft = { "Grass", "LeafyGrass", "Sand", "Ground", "Mud", "Snow", "Water", "Glacier" }, -- drinks the water
 	},
 	Drips = { Most = { [0] = 0, 8, 16, 26 }, Rate = 14, Pour = 110, Full = { 0.52, 0.74 }, Soak = 4, Picks = 5, Life = 0.85, Stay = 3.5, Range = 60, Every = 0.1, Tag = "RainDrip", Size = 0.2, Fall = 80, Wide = 6, Shed = 0.8 },
-	Mist = { Rate = { [0] = 0, 8, 18, 32 }, From = 0.62, Across = 90, Ahead = 34, Size = { 7, 17 }, Life = { 1.6, 2.8 }, Transparency = 0.78, Texture = "rbxasset://textures/particles/smoke_main.dds" },
+	Mist = { Rate = { [0] = 0, 8, 18, 32 }, From = 0.62, Across = 90, Ahead = 34, Fast = 12, Most = 45, Turn = 0.4, Size = { 7, 17 }, Life = { 1.6, 2.8 }, Transparency = 0.78, Texture = "rbxasset://textures/particles/smoke_main.dds" },
 	Shine = { Most = { [0] = 0, 24, 60, 110 }, Add = 0.2, Wet = 4, Dry = 14, Step = 0.02, Already = 0.2 }, -- seconds to get wet and to dry
 	Bodies = { Rate = 7, Range = 45, Scale = 0.13, Spots = { { "Head", 0.6, 0.45 }, { "UpperTorso", 0.9, 0.85 }, { "Torso", 0.9, 0.95 } } }, -- part, studs aside, studs up
 	PerFrame = 6, -- parts made in one frame
@@ -59,6 +59,7 @@ local ground = 0 -- height of the last landings near the eye
 local wetOnes: { [BasePart]: { was: number, wet: number, set: number, seen: number } } = {}
 local wetCount = 0
 local moved: { BasePart }, frames: { CFrame } = {}, {}
+local mistEye, flight = Vector3.zero, Vector3.zero -- where the eye was, and how it flies (studs a second)
 local soaked = 0 -- how much water runs off things: the rain of the last seconds
 local clock, owed, runAt, dripAt, bodyOwed, shineAt = 0, 0, 0, 0, 0, 0
 local generation = 0
@@ -564,11 +565,32 @@ local function stepDrips(eye: Vector3, raining: boolean)
 	end
 end
 
-local function stepMist(eye: Vector3, look: Vector3)
+-- A puff must be gone before a fast ship carries the eye through it, or it vanishes from the whole view in one frame:
+-- the faster the eye flies, the further ahead of its flight they are born.
+local function mistPlace(dt: number, eye: Vector3, look: Vector3): Vector3
+	local M = CFG.Mist
+	local step = (eye - mistEye) / max(dt, 1 / 240)
+	mistEye = eye
+	step = Vector3.new(step.X, 0, step.Z)
+	if step.Magnitude > M.Most * 3 then -- a jump of the camera, not a flight
+		step = Vector3.zero
+	end
+	flight = flight:Lerp(step, min(dt / M.Turn, 1))
+	local speed = flight.Magnitude
+	local near = eye + Vector3.new(look.X, 0, look.Z) * M.Ahead
+	if speed < 1 then
+		return near
+	end
+	local clear = M.Across / 2 + M.Size[2] / 2 + min(speed, M.Most) * M.Life[2]
+	return near:Lerp(eye + flight / speed * clear, min(speed / M.Fast, 1))
+end
+
+local function stepMist(dt: number, eye: Vector3, look: Vector3)
 	local e, p = mist, mistPart
 	if not e or not p then
 		return
 	end
+	local at = mistPlace(dt, eye, look)
 	local on = RainAir.here() > CFG.Mist.From and abs(eye.Y - ground) < 120
 	if e.Enabled ~= on then
 		e.Enabled = on
@@ -576,7 +598,7 @@ local function stepMist(eye: Vector3, look: Vector3)
 	if on then
 		local fall = RainAir.fall()
 		e.Acceleration = Vector3.new(fall.X * 0.4, 0, fall.Z * 0.4)
-		move(p, CFrame.new(eye.X + look.X * CFG.Mist.Ahead, ground + 1.5, eye.Z + look.Z * CFG.Mist.Ahead))
+		move(p, CFrame.new(at.X, ground + 1.5, at.Z))
 	end
 end
 
@@ -627,7 +649,7 @@ function RainLands.step(dt: number, eye: Vector3)
 	stepPatches(dt)
 	stepRuns(dt)
 	stepDrips(eye, here > 0.1)
-	stepMist(eye, look)
+	stepMist(dt, eye, look)
 	stepShine(here > 0)
 	if #moved > 0 then
 		workspace:BulkMoveTo(moved, frames, Enum.BulkMoveMode.FireCFrameChanged)

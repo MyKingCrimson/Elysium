@@ -24,7 +24,7 @@ local CFG = {
 	Fine = { Seed = 11, Box = 24, Drops = 340, Long = { 1.4, 2.8 }, Wide = { 0.055, 0.1 }, Alpha = { 0.4, 1 } },
 	Thin = { Seed = 12, Box = 24, Drops = 150, Long = { 1.5, 2.7 }, Wide = { 0.09, 0.14 }, Alpha = { 0.5, 1 } }, -- Fine for weaker devices
 	Hard = { Seed = 17, Box = 24, Drops = 900, Long = { 1.6, 3.2 }, Wide = { 0.05, 0.09 }, Alpha = { 0.3, 0.9 } }, -- what a downpour adds
-	Near = { Seed = 13, Box = 11, Drops = 11, Long = { 0.8, 1.5 }, Wide = { 0.08, 0.18 }, Alpha = { 0.4, 1 } }, -- large blurred drops before the eye
+	Near = { Seed = 13, Box = 11, Drops = 11, Long = { 0.8, 1.5 }, Wide = { 0.05, 0.1 }, Alpha = { 0.4, 1 } }, -- large blurred drops before the eye
 	Lamp = { Seed = 14, Radius = 1, Drops = 130, Long = { 0.14, 0.32 }, Wide = { 0.012, 0.022 }, Fade = 1.1 }, -- fades from its middle outward
 	-- splashes: three sizes, most only a dull fleck, few bright. Share, height, width, strength. Clumps: they strike in handfuls
 	Sizes = {
