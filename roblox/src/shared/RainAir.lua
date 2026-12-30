@@ -18,37 +18,38 @@ local CFG = {
 	Fall = { 58, 112 }, -- studs a second: a drizzle, a downpour
 	Lean = 0.8, LocalLean = 1, -- share of the wind a drop takes; the second where a place has a wind of its own (the whirlpool)
 	Turn = 0.35, -- seconds a drop takes to answer a change in the wind
+	-- Hollow: from this quality level on the large ones stay away from the eye, where their drops would look like beams; smaller ones fall there
 	-- depths: mesh, its size (Scale x 24 studs), boxes along each side, from which quality level, how strong, the least rain that shows it
 	Depths = {
 		{ Kind = "Near", Box = 11, Scale = 1, Side = 2, Level = 2, Alpha = 0.13, From = 0.45 },
 		{ Kind = "Fine", Box = 24, Scale = 0.8, Side = 3, Level = 2, Alpha = 0.8, From = 0 },
-		{ Kind = "Fine", Box = 24, Scale = 1.9, Side = 3, Level = 0, Alpha = 0.72, From = 0 },
-		{ Kind = "Fine", Box = 24, Scale = 4.6, Side = 3, Level = 1, Alpha = 0.5, From = 0.35 },
-		{ Kind = "Fine", Box = 24, Scale = 1.3, Side = 3, Level = 2, Alpha = 0.8, From = 0.95 }, -- only a downpour fills this one
+		{ Kind = "Fine", Box = 24, Scale = 1.9, Side = 3, Level = 0, Alpha = 0.72, From = 0, Hollow = 2 },
+		{ Kind = "Fine", Box = 24, Scale = 4.6, Side = 3, Level = 1, Alpha = 0.5, From = 0.35, Hollow = 1 },
+		{ Kind = "Hard", Box = 24, Scale = 1.3, Side = 3, Level = 2, Alpha = 0.9, From = 1.1 }, -- only a downpour fills this one
 	},
 	Weak = "Thin", -- used in place of Fine at quality level 0 and 1
 	Step = 0.03, -- a part's transparency is only written when it changes by this much
 	-- squalls: the rain is never even. Cells of thicker rain wander with the wind; far ones are seen as grey curtains, near ones drench you
 	Squall = {
 		Seed = 5, Cell = 430, Chance = 0.62, Radius = { 90, 200 }, Speed = 0.85, -- Speed: share of the wind
-		Between = 0.72, -- rain left between two squalls, in a storm
+		Between = 0.8, -- rain left between two squalls, in a storm
 		Even = 0.75, -- the same in quiet rain (rain below Calm has no squalls to speak of)
 		Calm = 0.5,
 		Curtains = { [0] = 2, 4, 7, 10 }, Near = 130, Far = 900, Tall = { 230, 340 }, Wide = 2.1, Alpha = 0.8, Sink = 40, Dark = 0.38, -- Dark: darker than the sky behind it, paler than the sea
 	},
-	-- sheets: in a gust the rain comes in flying curtains, dozens of studs wide, that pass in half a second
-	Sheets = { Most = { [0] = 2, 5, 9, 14 }, From = 0.55, Reach = { 24, 110 }, Wide = { 0.8, 1.5 }, Tall = 1.15, Life = { 0.45, 0.85 }, Sink = 0.45, Alpha = 0.27, Ahead = 1.1 }, -- Wide, Tall: per stud of distance
+	-- sheets: in a gust the rain comes in flying curtains, dozens of studs wide, that pass in a second
+	Sheets = { Most = { [0] = 2, 5, 9, 14 }, From = 0.55, Reach = { 42, 120 }, Wide = { 0.8, 1.5 }, Tall = 1.15, Life = { 1, 1.6 }, Fade = 0.36, Sink = 0.45, Alpha = 0.22, Ground = 14, Near = 0.5, Ahead = 1.1 }, -- Wide, Tall: per stud of distance; Fade: seconds to come and to go; Near: share left where the eye is this close (Ground) over a floor or a deck
 	Gust = { Every = 2.6, Share = 0.28 }, -- a pulse in the rain, and how much of it
-	Fog = { Density = 0.42, Haze = 2.6, Weight = 0.55, From = 0.3 }, -- the horizon drowns in the rain
+	Fog = { Density = 0.5, Haze = 2.8, Weight = 0.7, From = 0.4 }, -- the horizon drowns in the rain
 	Flash = { Alpha = 0.9, Tone = 0.8 }, -- lightning behind the rain: how much stronger and paler it shows
 	-- cover: a drop box under a roof is not drawn
-	Cover = { Cell = 8, High = 90, Rays = { [0] = 2, 3, 5, 8 }, Keep = 1.6, Flat = 0.25, Most = 900 },
+	Cover = { Cell = 8, High = 90, Rays = { [0] = 2, 3, 5, 8 }, Keep = 1.6, Fade = 0.3, Flat = 0.25, Most = 900 },
 	Lamps = { Tag = "RainLamp", Most = { [0] = 0, 1, 3, 5 }, Range = 170, Radius = 8, Period = 0.34, Alpha = 0.95, Look = 0.7, Halo = 15, Glow = 0.4 },
 	PerFrame = 6, -- parts made in one frame
 }
 RainAir.CFG = CFG
 
-type Box = { part: BasePart, depth: number, i: number, j: number, k: number, shown: number }
+type Box = { part: BasePart, depth: number, i: number, j: number, k: number, shown: number, cover: number }
 type Curtain = { part: BasePart, shown: number, cell: number } -- cell: the squall it stands for, 0 = free
 type Sheet = { part: BasePart, at: Vector3, size: Vector3, t: number, life: number, alpha: number, shown: number }
 type Light = { a: BasePart, b: BasePart, halo: BasePart, lamp: any, turnA: number, turnB: number, wasA: number, wasB: number }
@@ -268,7 +269,7 @@ local function build()
 					for k = 0, d.Side - 1 do
 						if not add(kind, function(p)
 							p.Size *= d.Scale
-							table.insert(boxes, { part = p, depth = n, i = i, j = j, k = k, shown = 0 })
+							table.insert(boxes, { part = p, depth = n, i = i, j = j, k = k, shown = 0, cover = 1 })
 						end) then
 							return
 						end
@@ -328,10 +329,11 @@ local function along(at: Vector3, way: Vector3?): CFrame
 	return CFrame.fromMatrix(at, side, up)
 end
 
-local function stepBoxes(eye: Vector3, flash: number)
+local function stepBoxes(dt: number, eye: Vector3, flash: number)
 	local stand = along(Vector3.zero)
 	local light = 1 + CFG.Flash.Alpha * flash
 	local turning = WindField.localShare(eye.X, eye.Z) > 0
+	local level = QualityService.GetLevel()
 	for _, b in boxes do
 		local d = CFG.Depths[b.depth]
 		local c = d.Box * d.Scale
@@ -347,8 +349,15 @@ local function stepBoxes(eye: Vector3, flash: number)
 		if edge > 0 and amount > 0 then
 			local strong = if d.Scale > 3 then thick(at.X, at.Z) else hereNow
 			alpha = d.Alpha * smooth(edge) * smooth((strong - d.From * 0.5) / (1 - d.From * 0.5) * 1.5) * light
-			if alpha > 0 and d.Scale < 3 and not RainAir.open(at.X, at.Y, at.Z) then
-				alpha = 0
+			if d.Scale < 3 then
+				-- under a roof it fades, never switches; one that has just come in round the edge may start as it is
+				local soon = at + flight * CFG.Cover.Fade -- so that it is gone when it gets there
+				local free = if RainAir.open(at.X, at.Y, at.Z) and RainAir.open(soon.X, soon.Y, soon.Z) then 1 else 0
+				b.cover = if edge < 0.2 then free else b.cover + clamp(free - b.cover, -dt / CFG.Cover.Fade, dt / CFG.Cover.Fade)
+				alpha *= b.cover
+			end
+			if d.Hollow and level >= d.Hollow then
+				alpha *= smooth((sqrt(x * x + y * y + z * z) / c - 0.55) / 0.4)
 			end
 		end
 		show(b, alpha)
@@ -456,13 +465,21 @@ local function stepSheets(dt: number, eye: Vector3, flash: number)
 			q.t, q.life = 0, S.Life[1] + (S.Life[2] - S.Life[1]) * math.random()
 			q.at = eye + Vector3.new(cos(turn) * far, far * (0.35 * math.random() + look.Y * 0.8), sin(turn) * far) - flight * (q.life * 0.5 * S.Sink)
 			q.size = Vector3.new(far * (S.Wide[1] + (S.Wide[2] - S.Wide[1]) * math.random()), far * S.Tall, 0.05)
-			q.alpha = if RainAir.open(q.at.X, q.at.Y, q.at.Z) then S.Alpha * (0.5 + 0.5 * math.random()) else 0
+			q.alpha = S.Alpha * (0.5 + 0.5 * math.random())
+			if rays then
+				-- nothing solid may cut it with a straight edge: no sheet behind or through a wall, weak ones over a floor
+				if workspace:Raycast(eye, (q.at - eye) * 1.15, rays) then
+					q.alpha = 0
+				elseif workspace:Raycast(eye, Vector3.yAxis * -S.Ground, rays) then
+					q.alpha *= S.Near
+				end
+			end
 			show(q, 0)
 			q.part.Size = q.size
 		end
 		local u = q.t / q.life
 		q.at += Vector3.new(flight.X, flight.Y * S.Sink, flight.Z) * dt
-		show(q, q.alpha * wild * smooth(u * 2.5) * smooth((1 - u) * 2.5) * (1 + CFG.Flash.Alpha * flash))
+		show(q, q.alpha * wild * smooth(q.t / S.Fade) * smooth((q.life - q.t) / S.Fade) * (1 + CFG.Flash.Alpha * flash))
 		if q.shown > 0 then
 			local up = -flight.Unit
 			local side = up:Cross(eye - q.at)
@@ -578,7 +595,7 @@ function RainAir.step(dt: number, eye: Vector3, rain: number, flash: number)
 	end
 	table.clear(moved)
 	table.clear(frames)
-	stepBoxes(eye, flash)
+	stepBoxes(dt, eye, flash)
 	stepCurtains(eye, flash)
 	stepSheets(dt, eye, flash)
 	stepLamps(eye)

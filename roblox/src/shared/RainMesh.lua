@@ -15,24 +15,33 @@ RainMesh.SIZE = SIZE
 -- where each drawing lies in the picture: x0, y0, x1, y1 in pixels
 local SPOT = {
 	Fine = { 0, 0, 32, 128 }, Soft = { 32, 0, 64, 128 }, Halo = { 0, 128, 64, 192 }, Ring = { 64, 128, 128, 192 },
-	Burst1 = { 64, 0, 128, 64 }, Burst2 = { 128, 0, 192, 64 }, Burst3 = { 64, 64, 128, 128 }, Burst4 = { 128, 64, 192, 128 },
+Fleck = { 64, 0, 128, 64 }, Crown1 = { 128, 0, 192, 64 }, Crown2 = { 64, 64, 128, 128 }, Crown3 = { 128, 64, 192, 128 },
 	Runs = { 192, 0, 256, 256 }, Veil = { 256, 0, 512, 256 },
 }
 
 local CFG = {
 	RowsAFrame = 12, -- rows of the picture painted before the next frame
-	Fine = { Seed = 11, Box = 24, Drops = 340, Long = { 1.4, 2.8 }, Wide = { 0.07, 0.12 }, Alpha = { 0.4, 1 } },
+	Fine = { Seed = 11, Box = 24, Drops = 340, Long = { 1.4, 2.8 }, Wide = { 0.055, 0.1 }, Alpha = { 0.4, 1 } },
 	Thin = { Seed = 12, Box = 24, Drops = 150, Long = { 1.5, 2.7 }, Wide = { 0.09, 0.14 }, Alpha = { 0.5, 1 } }, -- Fine for weaker devices
+	Hard = { Seed = 17, Box = 24, Drops = 900, Long = { 1.6, 3.2 }, Wide = { 0.05, 0.09 }, Alpha = { 0.3, 0.9 } }, -- what a downpour adds
 	Near = { Seed = 13, Box = 11, Drops = 11, Long = { 0.8, 1.5 }, Wide = { 0.08, 0.18 }, Alpha = { 0.4, 1 } }, -- large blurred drops before the eye
 	Lamp = { Seed = 14, Radius = 1, Drops = 130, Long = { 0.14, 0.32 }, Wide = { 0.012, 0.022 }, Fade = 1.1 }, -- fades from its middle outward
-	Land = { Seed = 15, Across = 9, Drops = 58, Tall = { 0.15, 0.5 }, Wide = { 0.25, 0.58 }, Flat = { 0.2, 0.55 }, FlatAs = "Halo", FlatAlpha = { 0.25, 0.6 } },
-	Water = { Seed = 16, Across = 12, Drops = 40, Tall = { 0.25, 0.7 }, Wide = { 0.35, 0.75 }, Flat = { 0.4, 0.95 }, FlatAs = "Ring", FlatAlpha = { 0.04, 0.16 } }, -- on the sea: faint rings
+	-- splashes: three sizes, most only a dull fleck, few bright. Share, height, width, strength. Clumps: they strike in handfuls
+	Sizes = {
+		{ Share = 0.7, Tall = { 0.08, 0.16 }, Wide = { 0.18, 0.36 }, Alpha = { 0.3, 0.6 }, Draw = { "Fleck" } },
+		{ Share = 0.24, Tall = { 0.13, 0.25 }, Wide = { 0.32, 0.58 }, Alpha = { 0.5, 0.85 }, Draw = { "Crown1", "Crown2" } },
+		{ Share = 0.06, Tall = { 0.22, 0.38 }, Wide = { 0.42, 0.68 }, Alpha = { 0.7, 0.95 }, Draw = { "Crown3" } },
+	},
+	Lean = 0.4, -- how far a splash leans with the wind, as a share of its height
+	Land = { Seed = 15, Across = 12, Drops = 210, Clumps = 26, Flat = { 0.16, 0.42 }, FlatAs = "Halo", FlatAlpha = { 0.12, 0.35 } },
+	Water = { Seed = 16, Across = 12, Drops = 80, Clumps = 11, Flat = { 0.4, 0.95 }, FlatAs = "Ring", FlatAlpha = { 0.03, 0.12 } }, -- on the sea: faint rings
 }
 RainMesh.CFG = CFG
-RainMesh.KINDS = { "Fine", "Thin", "Near", "Lamp", "Land", "Water", "Runs", "Veil", "Halo" }
+RainMesh.KINDS = { "Fine", "Thin", "Hard", "Near", "Lamp", "Land", "Water", "Runs", "Veil", "Halo" }
 
 export type Shape = { at: { Vector3 }, uv: { Vector2 }, alpha: { number }, faces: { { number } }, size: Vector3 } -- size: of the part, its middle at 0, 0, 0
 
+local clamp = math.clamp
 local floor, sqrt, exp, cos, sin, abs, max, min = math.floor, math.sqrt, math.exp, math.cos, math.sin, math.abs, math.max, math.min
 local TAU = 2 * math.pi
 
@@ -86,28 +95,27 @@ local PAINT: { [string]: (number, number) -> number } = {
 	end,
 }
 
--- A drop striking, four ways: thin jets thrown up unevenly from a low mound, beads flying off, no two sides alike; v runs down.
-for k = 1, 4 do
-	local rng = Random.new(40 + k)
-	local jets = {}
-	for n = 1, 6 do
-		local way = (n - 3.5) * 0.36 + rng:NextNumber(-0.17, 0.17)
-		jets[n] = { way = way, tall = rng:NextNumber(0.25, 0.92) * (1 - 0.35 * abs(way)), bend = rng:NextNumber(0.1, 0.5) * way, thick = rng:NextNumber(0.045, 0.085), bead = rng:NextNumber(0, 1) > 0.35 }
-	end
-	PAINT["Burst" .. k] = function(u, v)
+PAINT.Fleck = function(u, v) -- a low smear of broken water, hardly a shape
+	local x, y = (u - 0.5) * 2, 1 - v
+	local ragged = 0.75 + 0.5 * math.noise(u * 7, v * 3, 2.7)
+	return clamp(bump(x / 0.75) * ease(0.85, 0.1, y) * ragged, 0, 1) * ease(1, 0.9, abs(x))
+end
+-- A crown seen from the side: a low torn wall of water, open at the top, its rim uneven and higher to the lee; beads fly off the rim.
+for k, look in { { 0.5, 0.5 }, { 0.62, 0.35 }, { 0.85, 0.8 } } do -- height of the rim, how torn it is
+	PAINT["Crown" .. k] = function(u, v)
 		local x, y = (u - 0.5) * 2, 1 - v
-		local a = 0.6 * bump(x / 0.6) * ease(0.24, 0, y)
-		for _, j in jets do
-			local mid = j.way * y * 0.95 + j.bend * y * y
-			if y < j.tall then
-				a = max(a, bump((x - mid) / j.thick) * ease(1.05, 0.2, y / j.tall))
-			end
-			if j.bead then
-				local top = j.tall + 0.07
-				a = max(a, 0.9 * bump(sqrt((x - j.way * top * 0.95 - j.bend * top * top) ^ 2 + (y - top) ^ 2) / 0.07))
-			end
+		local out = 0.42 + 0.42 * y -- the wall opens as it rises
+		local torn = math.noise(x * 5.3, k * 7.1) * look[2] + 0.45 * math.noise(x * 13, k * 3.3) * look[2]
+		local rim = look[1] * (0.7 + 0.22 * x + torn)
+		local side = abs(x) / out
+		local wall = ease(1.12, 0.9, side) * (0.4 + 0.6 * ease(0.45, 0.95, side)) -- thin in the middle, thick at its edges
+		local a = wall * ease(rim + 0.05, rim - 0.1, y) * (0.55 + 0.45 * ease(rim - 0.3, rim, y))
+		for n = 1, 4 do
+			local bx = (n - 2.6) * 0.42 + 0.13 * sin(n * 5.7 + k)
+			local by = rim * 0.6 + look[1] * (0.55 + 0.25 * sin(n * 3.1 + k * 2))
+			a = max(a, 0.75 * bump(sqrt((x - bx) ^ 2 + (y - by) ^ 2) / 0.065))
 		end
-		return a * ease(1, 0.88, abs(x)) * ease(1, 0.94, y)
+		return clamp(a, 0, 1) * ease(1, 0.88, abs(x)) * ease(1, 0.92, y)
 	end
 end
 
@@ -186,24 +194,40 @@ end
 local function splashes(c: any): Shape
 	local rng = Random.new(c.Seed)
 	local s, sheet = maker()
-	for k = 1, c.Drops do
-		local a = (k + rng:NextNumber(0, 0.7)) / c.Drops * TAU
-		local r = c.Across / 2 * sqrt((k * 0.618) % 1)
-		local at = Vector3.new(cos(a) * r, 0, sin(a) * r)
+	local half = c.Across / 2
+	local clumps = {}
+	for n = 1, c.Clumps do
+		local a, r = rng:NextNumber(0, TAU), half * sqrt(rng:NextNumber())
+		clumps[n] = { x = cos(a) * r, z = sin(a) * r, wide = rng:NextNumber(0.4, 1.5) }
+	end
+	for _ = 1, c.Drops do
+		local from = clumps[rng:NextInteger(1, #clumps)]
+		local a, r = rng:NextNumber(0, TAU), from.wide * rng:NextNumber()
+		local at = Vector3.new(clamp(from.x + cos(a) * r, -half, half), 0, clamp(from.z + sin(a) * r, -half, half))
+		local pick, size = rng:NextNumber(), CFG.Sizes[1]
+		for _, q in CFG.Sizes do
+			size = q
+			pick -= q.Share
+			if pick <= 0 then
+				break
+			end
+		end
+		local alpha = between(rng, size.Alpha)
 		local flat = between(rng, c.Flat) / 2
 		sheet(c.FlatAs, at, Vector3.xAxis * flat, Vector3.zAxis * -flat, between(rng, c.FlatAlpha))
-		local turn, big = rng:NextNumber(0, TAU), rng:NextNumber() ^ 1.7 -- many small ones, few tall
-		local tall, wide = (c.Tall[1] + (c.Tall[2] - c.Tall[1]) * big) / 2, (c.Wide[1] + (c.Wide[2] - c.Wide[1]) * big) / 2
-		sheet("Burst" .. rng:NextInteger(1, 4), at + Vector3.yAxis * tall, Vector3.new(cos(turn), 0, sin(turn)) * wide, Vector3.yAxis * tall, rng:NextNumber(0.5, 1))
+		local tall, wide, turn = between(rng, size.Tall) / 2, between(rng, size.Wide) / 2, rng:NextNumber(-1.1, 1.1)
+		-- the part's own x points where the wind blows: every splash leans that way
+		local up = Vector3.new(tall * CFG.Lean, tall, 0)
+		sheet(size.Draw[rng:NextInteger(1, #size.Draw)], at + up, Vector3.new(cos(turn), 0, sin(turn)) * wide, up, alpha)
 	end
-	return boxed(s, Vector3.new(c.Across + c.Flat[2], c.Tall[2] * 2, c.Across + c.Flat[2]))
+	return boxed(s, Vector3.new(c.Across + 2, 1.1, c.Across + 2))
 end
 
 function RainMesh.shape(kind: string): Shape
 	local c = (CFG :: any)[kind]
 	if kind == "Near" then
 		return shower(c, "Soft")
-	elseif kind == "Fine" or kind == "Thin" then
+	elseif kind == "Fine" or kind == "Thin" or kind == "Hard" then
 		return shower(c, "Fine")
 	elseif kind == "Land" or kind == "Water" then
 		return splashes(c)

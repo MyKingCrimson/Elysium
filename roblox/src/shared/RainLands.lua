@@ -15,32 +15,32 @@ local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
 local RainLands = {}
 
 local CFG = {
-	Rate = { [0] = 34, 90, 190, 340 }, -- landings a second in the hardest rain; each is a patch of over forty drops
-	Life = 0.27,
+	Rate = { [0] = 110, 200, 300, 500 }, -- landings a second in the hardest rain; each is a patch of a hundred drops
+	Life = 0.17,
 	Pool = 1.25, -- parts kept, as a share of what lives at once
 	Reach = { 4, 62 }, Ahead = 0.8, Spread = 0.75, Near = 1.9, -- studs from the eye; share that lands where the player looks; radians to each side of it; how strongly near places are favoured
 	Grow = { 14, 2.1 }, -- from this far on a patch is drawn larger, up to so many times
-	Alpha = 0.95, Small = 0.45, -- Small: size and strength of a splash in the lightest rain
+	Alpha = 0.95, Small = 0.45, Clump = 17, Bare = 0.55, Turn = 0.9, Calm = 8, -- Clump, Bare: gusts pass over the ground in patches this wide and leave so much less between them; Turn: radians a splash strays from the wind, any way at all in wind below Calm; Small: size and strength of a splash in the lightest rain
 	From = 60, Long = 190, -- a landing is sought along the rain, from this far above the eye
 	Steep = 0.45, -- ground steeper than this (its normal's Y) only sheds water
 	SeaLift = { [0] = 0.7, 0.55, 0.4, 0.25 }, SeaReach = 120, Awash = 4, -- Awash: a deck this far under a wave still counts as deck; over the drawn sea, which is a coarser net on weaker devices (agreed with the sea)
 	Runs = {
 		Most = { [0] = 0, 4, 9, 16 }, Every = 0.12, Range = 34, Flat = 0.6, Wide = { 3, 5 }, Long = { 6, 10 }, Life = { 1.5, 2.6 },
-		Speed = { 1.4, 9 }, Alpha = 0.42, Lift = 0.09, Apart = 4, Far = 7, -- Speed: on level ground, and more per unit of slope; Far: studs it runs at most
+		Speed = { 1.4, 9 }, Alpha = 0.6, Lift = 0.09, Apart = 4, Far = 7, -- Speed: on level ground, and more per unit of slope; Far: studs it runs at most
 		Soft = { "Grass", "LeafyGrass", "Sand", "Ground", "Mud", "Snow", "Water", "Glacier" }, -- drinks the water
 	},
-	Drips = { Most = { [0] = 0, 6, 12, 22 }, Rate = 20, Life = 0.85, Stay = 3.5, Range = 75, Every = 0.14, Tag = "RainDrip", Size = 0.2, Fall = 80, Wide = 6, Shed = 0.8 },
-	Mist = { Rate = { [0] = 0, 6, 13, 22 }, From = 0.55, Across = 90, Ahead = 34, Size = { 9, 22 }, Life = { 1.6, 2.8 }, Transparency = 0.82, Texture = "rbxasset://textures/particles/smoke_main.dds" },
+	Drips = { Most = { [0] = 0, 8, 16, 26 }, Rate = 14, Pour = 110, Full = { 0.52, 0.74 }, Soak = 4, Picks = 5, Life = 0.85, Stay = 3.5, Range = 60, Every = 0.1, Tag = "RainDrip", Size = 0.2, Fall = 80, Wide = 6, Shed = 0.8 },
+	Mist = { Rate = { [0] = 0, 8, 18, 32 }, From = 0.62, Across = 90, Ahead = 34, Size = { 7, 17 }, Life = { 1.6, 2.8 }, Transparency = 0.78, Texture = "rbxasset://textures/particles/smoke_main.dds" },
 	Shine = { Most = { [0] = 0, 24, 60, 110 }, Add = 0.2, Wet = 4, Dry = 14, Step = 0.02, Already = 0.2 }, -- seconds to get wet and to dry
 	Bodies = { Rate = 7, Range = 45, Scale = 0.13, Spots = { { "Head", 0.6, 0.45 }, { "UpperTorso", 0.9, 0.85 }, { "Torso", 0.9, 0.95 } } }, -- part, studs aside, studs up
 	PerFrame = 6, -- parts made in one frame
-	RaysAFrame = 14, -- never more, however long the frame was
+	RaysAFrame = 16, -- never more, however long the frame was
 }
 RainLands.CFG = CFG
 
 type Patch = { part: BasePart, on: BasePart?, at: CFrame, t: number, size: Vector3, stage: number, alpha: number, base: Vector3, vx: number, vz: number }
 type Run = { part: BasePart, on: BasePart?, at: CFrame, slide: Vector3, t: number, life: number, alpha: number, shown: number }
-type Drip = { holder: BasePart, emitter: ParticleEmitter, on: BasePart?, at: Vector3, ends: number }
+type Drip = { holder: BasePart, emitter: ParticleEmitter, on: BasePart?, at: Vector3, edge: Vector3?, ends: number }
 
 local sqrt, cos, sin, abs, max, min, clamp = math.sqrt, math.cos, math.sin, math.abs, math.max, math.min, math.clamp
 local TAU = 2 * math.pi
@@ -59,6 +59,7 @@ local ground = 0 -- height of the last landings near the eye
 local wetOnes: { [BasePart]: { was: number, wet: number, set: number, seen: number } } = {}
 local wetCount = 0
 local moved: { BasePart }, frames: { CFrame } = {}, {}
+local soaked = 0 -- how much water runs off things: the rain of the last seconds
 local clock, owed, runAt, dripAt, bodyOwed, shineAt = 0, 0, 0, 0, 0, 0
 local generation = 0
 local connection: RBXScriptConnection? = nil
@@ -135,8 +136,9 @@ local function dripEmitter(into: BasePart): ParticleEmitter
 	local D = CFG.Drips
 	local e = Instance.new("ParticleEmitter")
 	e.Texture, e.Color, e.LightInfluence = CFG.Mist.Texture, ColorSequence.new(Theme.Sky.Rain.Drop), 1
+	e.Enabled = false
 	e.Rate, e.Lifetime, e.Speed = 0, NumberRange.new(D.Life * 0.7, D.Life), NumberRange.new(1, 3)
-	e.EmissionDirection, e.Orientation, e.Squash = Enum.NormalId.Bottom, Enum.ParticleOrientation.VelocityParallel, NumberSequence.new(1.4)
+	e.EmissionDirection, e.Orientation, e.Squash = Enum.NormalId.Bottom, Enum.ParticleOrientation.VelocityParallel, NumberSequence.new(2.2)
 	e.Size = NumberSequence.new(D.Size)
 	e.Transparency = NumberSequence.new(0.25, 0.6)
 	e.Parent = into
@@ -224,6 +226,22 @@ local function standing(at: Vector3, up: Vector3, turn: number): CFrame
 	return CFrame.fromMatrix(at, side, up)
 end
 
+-- Which way a splash is turned: its own x, the side it leans to, lies along the wind.
+local function lean(): number
+	local fall = RainAir.fall()
+	if fall.X * fall.X + fall.Z * fall.Z < CFG.Calm * CFG.Calm then
+		return rng:NextNumber(0, TAU)
+	end
+	return math.atan2(fall.X, -fall.Z) + rng:NextNumber(-CFG.Turn, CFG.Turn)
+end
+
+-- How hard the gusts strike this spot just now, 0..1: patches that run over the ground with the wind.
+local function struck(x: number, z: number): number
+	local fall, c = RainAir.fall(), CFG.Clump
+	local n = math.noise((x - clock * fall.X * 0.6) / c, (z - clock * fall.Z * 0.6) / c, clock * 0.4)
+	return 1 - CFG.Bare * smooth(0.5 - n * 1.6)
+end
+
 local function place(kind: string, on: BasePart?, at: CFrame, scale: number, alpha: number, vx: number, vz: number)
 	local pool = pools[kind]
 	local s = pool[(nextOf :: any)[kind]]
@@ -267,15 +285,16 @@ local function lowerEdge(part: BasePart, at: Vector3, normal: Vector3): Vector3
 	return p + d * clamp(far, 0, 80)
 end
 
-local function dripFrom(part: BasePart, at: Vector3, eye: Vector3)
+local function dripFrom(part: BasePart, at: Vector3, eye: Vector3, edge: Vector3?)
 	local d = drips[dripTurn]
 	if not d or d.ends > clock or (part.CFrame:PointToWorldSpace(at) - eye).Magnitude > CFG.Drips.Range then
 		dripTurn = dripTurn % max(#drips, 1) + 1
 		return
 	end
 	dripTurn = dripTurn % #drips + 1
+	d.edge = edge
 	d.on, d.at, d.ends = part, at, clock + CFG.Drips.Stay * rng:NextNumber(0.6, 1.4)
-	d.emitter.Rate = CFG.Drips.Rate * RainAir.here()
+	d.emitter.Rate = CFG.Drips.Rate * soaked + CFG.Drips.Pour * smooth((soaked - CFG.Drips.Full[1]) / (CFG.Drips.Full[2] - CFG.Drips.Full[1])) -- in a downpour the eaves run
 end
 
 -- Sails, yards and awnings: the water leaves at the lower of their long edges.
@@ -284,22 +303,34 @@ local function dripTagged(eye: Vector3)
 	if #list == 0 then
 		return
 	end
-	local part = list[rng:NextInteger(1, #list)]
-	if not part:IsA("BasePart") then
+	-- a few tries for one that is near: a town has hundreds
+	local part: BasePart? = nil
+	for _ = 1, CFG.Drips.Picks do
+		local one = list[rng:NextInteger(1, #list)]
+		if one:IsA("BasePart") and (one.Position - eye).Magnitude < CFG.Drips.Range + one.Size.Magnitude / 2 then
+			part = one
+			break
+		end
+	end
+	if not part then
 		return
 	end
-	local half, lowest, best = part.Size / 2, math.huge, Vector3.zero
+	local half, lowest, best, edge = part.Size / 2, math.huge, Vector3.zero, Vector3.xAxis
 	local across = rng:NextNumber(-0.9, 0.9)
-	for _, y in { -1, 1 } do
-		for _, z in { -1, 1 } do
-			local at = Vector3.new(across * half.X, y * half.Y * 0.96, z * half.Z * 0.96)
-			local high = part.CFrame:PointToWorldSpace(at).Y
-			if high < lowest then
-				lowest, best = high, at
+	-- its four edges along x and its four along z: the lowest one drips
+	for _, y in { -0.96, 1 } do
+		for _, side in { -0.98, 0.98 } do
+			for _, lengthwise in { true, false } do
+				local middle = if lengthwise then Vector3.new(0, y * half.Y, side * half.Z) else Vector3.new(side * half.X, y * half.Y, 0)
+				local high = part.CFrame:PointToWorldSpace(middle).Y
+				if high < lowest - 0.05 then
+					lowest, edge = high, if lengthwise then Vector3.xAxis else Vector3.zAxis
+					best = middle + edge * (across * (if lengthwise then half.X else half.Z))
+				end
 			end
 		end
 	end
-	dripFrom(part, best, eye)
+	dripFrom(part, best, eye, edge)
 end
 
 local function runOver(hit: RaycastResult, eye: Vector3)
@@ -359,6 +390,9 @@ local function land(eye: Vector3, look: Vector3, level: number)
 	local turn = if rng:NextNumber() < CFG.Ahead then math.atan2(look.Z, look.X) + rng:NextNumber(-CFG.Spread, CFG.Spread) else rng:NextNumber(0, TAU)
 	local far = CFG.Reach[1] + (CFG.Reach[2] - CFG.Reach[1]) * rng:NextNumber() ^ CFG.Near
 	local x, z = eye.X + cos(turn) * far, eye.Z + sin(turn) * far
+	if rng:NextNumber() > struck(x, z) then
+		return
+	end
 	local way = fall / -fall.Y
 	local hit = workspace:Raycast(Vector3.new(x, eye.Y, z) - way * CFG.From, way * CFG.Long, params)
 	local grow = 1 + (CFG.Grow[2] - 1) * smooth((far - CFG.Grow[1]) / (CFG.Reach[2] - CFG.Grow[1]))
@@ -378,7 +412,7 @@ local function land(eye: Vector3, look: Vector3, level: number)
 				local a, b = Sea.height(sx + 2, sz, t), Sea.height(sx, sz + 2, t)
 				local up = Vector3.new(high - a, 2, high - b).Unit
 				local vx, vz = Sea.current(sx, sz, t)
-				place("Water", nil, standing(Vector3.new(sx, high, sz) + up * CFG.SeaLift[level], up, rng:NextNumber(0, TAU)), grow, alpha, vx, vz)
+				place("Water", nil, standing(Vector3.new(sx, high, sz) + up * CFG.SeaLift[level], up, lean()), grow, alpha, vx, vz)
 				ground += (high - ground) * 0.1
 			end
 			return
@@ -390,7 +424,7 @@ local function land(eye: Vector3, look: Vector3, level: number)
 	local on = if hit.Instance:IsA("Terrain") then nil else hit.Instance :: BasePart
 	ground += (hit.Position.Y - ground) * 0.1
 	if hit.Material == Enum.Material.Water then
-		place("Water", nil, standing(hit.Position + Vector3.yAxis * 0.1, Vector3.yAxis, rng:NextNumber(0, TAU)), grow, alpha, 0, 0)
+		place("Water", nil, standing(hit.Position + Vector3.yAxis * 0.1, Vector3.yAxis, lean()), grow, alpha, 0, 0)
 		return
 	end
 	if on then
@@ -411,7 +445,7 @@ local function land(eye: Vector3, look: Vector3, level: number)
 		grow = if small < 1 then small else min(grow, min(on.Size.X, on.Size.Z) / across)
 		spot = inside(on, spot, hit.Normal, across * grow / 2)
 	end
-	place("Land", on, standing(spot + hit.Normal * 0.06, hit.Normal, rng:NextNumber(0, TAU)), grow, alpha, 0, 0)
+	place("Land", on, standing(spot + hit.Normal * 0.06, hit.Normal, lean()), grow, alpha, 0, 0)
 	if hit.Normal.Y > CFG.Runs.Flat and far < CFG.Runs.Range and clock > runAt and not soft[hit.Material] then
 		runAt = clock + CFG.Runs.Every
 		runOver(hit, eye)
@@ -512,7 +546,10 @@ local function stepDrips(eye: Vector3, raining: boolean)
 	local pull = Vector3.new(fall.X * 0.5, -D.Fall, fall.Z * 0.5)
 	for _, d in drips do
 		if d.on and d.on.Parent and d.ends > clock and raining then
-			move(d.holder, CFrame.new(d.on.CFrame:PointToWorldSpace(d.at)))
+			local at = d.on.CFrame:PointToWorldSpace(d.at)
+			local along = if d.edge then d.on.CFrame:PointToWorldSpace(d.at + d.edge) - at else Vector3.xAxis
+			local back = along:Cross(Vector3.yAxis)
+			move(d.holder, if back.Magnitude > 0.1 then CFrame.fromMatrix(at, along, back.Unit:Cross(along)) else CFrame.new(at))
 			if not d.emitter.Enabled then
 				d.emitter.Acceleration = pull
 				d.emitter.Enabled = true
@@ -574,6 +611,7 @@ function RainLands.step(dt: number, eye: Vector3)
 	end
 	clock += dt
 	local here = RainAir.here()
+	soaked += (here - soaked) * min(dt / CFG.Drips.Soak, 1)
 	local level = QualityService.GetLevel()
 	local look = workspace.CurrentCamera.CFrame.LookVector
 	table.clear(moved)
