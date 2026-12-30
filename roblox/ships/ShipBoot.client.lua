@@ -4,7 +4,7 @@
 -- Public: none.
 local Ships = game:GetService("ReplicatedStorage"):WaitForChild("Ships")
 -- Every module must have arrived before the first require: a require that fails once stays failed for the whole visit.
-for _, name in { "ShipConfig", "ShipSim", "ShipGunnery", "ShipDamage", "ShipWorld", "ShipCaptain", "ShipDeck", "ShipPredict", "ShipCamera", "ShipFire", "ShipLine", "SailorData", "SailorPose", "ShipCrew", "ShipHands", "ShipView", "ShipClient", "Muster", "CompanyData", "Company", "ShipItems", "ShipStation", "MusterClient", "CompanyClient" } do
+for _, name in { "ShipConfig", "ShipSim", "ShipGunnery", "ShipDamage", "ShipWorld", "ShipCaptain", "ShipDeck", "ShipPredict", "ShipCamera", "ShipFire", "ShipLine", "SailorData", "SailorPose", "CrewWatch", "ShipCrew", "ShipHands", "ShipView", "ShipClient", "Muster", "CompanyData", "Company", "ShipItems", "ShipStation", "MusterClient", "CompanyClient" } do
 	Ships:WaitForChild(name)
 end
 local ShipClient = require(Ships:WaitForChild("ShipClient")) :: any

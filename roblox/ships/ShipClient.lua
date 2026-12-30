@@ -41,6 +41,7 @@ local CFG = {
 	Bind = "ElysiumShipHelm",
 	Ahead = 0.5, -- cosine of how far aside one may look and still have the sails see-through
 	FarStep = 900, -- studs beyond which a ship is drawn at a third of the frames
+	CrewSees = 200, -- studs within which her hands watch for a sea coming aboard
 }
 
 local ShipClient = {}
@@ -901,6 +902,13 @@ local function frame(dt: number)
 			ship.crew.peril = ship.predict.gone and 1 or ShipWhirl.peril(r)
 			ship.crew.hole = r and math.atan2(sz, -sx) - pose.yaw or 0 -- the way to the middle, as somebody aboard turns to it
 			ship.crew.sail, ship.crew.rudder = s.sail, s.rudder -- a rower pulls as hard as she is told to go
+			if far < CFG.CrewSees and now >= (ship.looked or 0) then
+				ship.looked = now + 0.1
+				ship.crew.looms = ShipSim.looms(s, sea) -- the hands see the wave before it is aboard
+			elseif far >= CFG.CrewSees then
+				ship.crew.looms = 0
+			end
+			ship.crew.wet = math.clamp(math.max(s.dig, s.slam * 0.8), 0, 1)
 			ship.crew:pose(cf, brace and not ship.sinkingAt, now, ship.sinkingAt and math.huge or far, ship.mending, ShipClient.stage(ship))
 			if brace and not ship.called and id == mine then
 				ship.crew:shout()
