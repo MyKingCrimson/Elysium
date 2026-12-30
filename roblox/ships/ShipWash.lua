@@ -74,7 +74,7 @@ function ShipWash.new(id: string, level: number)
 		id = id, hull = hull, line = line, long = long, n = n, sides = sides, z = z, share = share, wide = wide, flare = flare, y = y, half = half, front = front, heavy = heavy, reach = reach, green = green, size = size, slow = sqrt(size),
 		sheet = ThrownSheet.new({ strips = 2, points = C.Spills[level], rows = C.Rows[level], fine = C.Fine[level], skins = 1, drops = math.floor(C.Drops[level] * (1 + (C.CurtainDrops - 1) * (heavy - 1) / C.Great)), size = hull.length, gap = long * (C.Runs[2] - C.Runs[1]) / C.Spills[level], ends = 0.7 }),
 		window = WashWindow.new(C.Cells[level], C.Foam[level], C.Window * max(1, math.ceil(hull.length / 200)), hull.length),
-		sunk = table.create(all, 0), into = table.create(all, 0), push = table.create(all, 0), wet = table.create(all, false), px = table.create(all, 0), pz = table.create(all, 0), waves = waves, blow = table.create(#sides, 0), owed = table.create(#sides, 0), level = level, low = table.create(#sides, 0), gap = gap, lastX = 0, lastZ = 0, -- how deep the plank lies at each place, how fast it goes down, how hard it throws
+		sunk = table.create(all, 0), into = table.create(all, 0), push = table.create(all, 0), wet = table.create(all, false), px = table.create(all, 0), pz = table.create(all, 0), waves = waves, blow = table.create(#sides, 0), owed = table.create(#sides, 0), dug = table.create(#sides, 0), high = table.create(all, -1e9), level = level, low = table.create(#sides, 0), gap = gap, lastX = 0, lastZ = 0, -- how deep the plank lies at each place, how fast it goes down, how hard it throws
 		deck = 0, port = 0, star = 0, fore = 0, first = true, time = 0, count = 0, s = nil :: any, sea = nil :: any,
 	}, ShipWash)
 end
@@ -125,7 +125,7 @@ function ShipWash.step(self: any, s: any, sea: SeaAt, dt: number)
 	for q, side in self.sides do
 		local ox, oz = rx * side.turn, rz * side.turn
 		self.blow[q] *= exp(-dt / (C.BurstLasts * slow))
-		local blow, fresh = self.blow[q], 0
+		local blow, fresh, digs = self.blow[q], 0, 0
 		local low = side.turn < 0 and tilt or -tilt -- 1: she leans onto this side, which throws wider and heavier; the other throws less and later
 		self.low[q] += (low - self.low[q]) * min(dt * 4, 1)
 		for i = 1, n do
@@ -150,6 +150,9 @@ function ShipWash.step(self: any, s: any, sea: SeaAt, dt: number)
 			local p = (min(way * self.wide[i] * C.Cut, C.Parts * slow) + max(self.into[c], 0) * (C.Flat + C.Flare * self.flare[i]) * C.Drop * heavy ^ 1.7) * (1 - 0.4 * smooth(k / reach)) * (1 - smooth((k / reach - 0.55) / 0.45)) * wet
 			if weight > 0 and k < C.BurstTo then -- a great bow that falls in bursts the sea from her foremost point aft, all at once
 				fresh = max(fresh, smooth((self.into[c] / slow - C.BurstFrom) / (C.BurstFull - C.BurstFrom)) * wet)
+				if k < C.Falls[3] then -- only where a bow that comes down itself meets the sea with its very front, not a crest that runs under it
+					digs = max(digs, fresh * smooth(((self.high[c] - ky) / dt / slow + C.Falls[1]) / (C.Falls[1] + C.Falls[2])))
+				end
 				p = max(p, blow * weight * C.Burst * slow * (1 - 0.5 * smooth(k / C.BurstTo)) * wet)
 			end
 			p = min(p, C.Most * slow * heavy ^ 1.2, C.Farthest * (1 + C.Walls * self.blunt)) * (1 + C.Uneven * low)
@@ -158,6 +161,7 @@ function ShipWash.step(self: any, s: any, sea: SeaAt, dt: number)
 				p = min(p, self.push[c - 1] * 1.1 + 2 * slow) -- the stem cuts in first, the blow runs aft along her side
 			end
 			self.push[c], self.wet[c] = p, wet > 0.05
+			self.high[c] = ky
 			if self.green and k > 0 and p > C.Over * slow then
 				self.green:pour(self.z[i], (p / slow - C.Over) * dt) -- the wind throws some of it over her rail
 			end
@@ -172,7 +176,8 @@ function ShipWash.step(self: any, s: any, sea: SeaAt, dt: number)
 		end
 		self.blow[q] = max(self.blow[q], fresh)
 		-- and where she digs in, white water goes up over her rail; some of it falls back on her deck
-		local hard = max(self.blow[q] - C.Plume[9], 0) / (1 - C.Plume[9]) * weight
+		self.dug[q] = max(self.dug[q] * exp(-dt / (C.BurstLasts * slow)), digs)
+		local hard = max(self.dug[q] - C.Plume[9], 0) / (1 - C.Plume[9]) * weight
 		self.owed[q] = hard > 0 and self.owed[q] + C.Plume[1] * hard * C.Drops[self.level] / C.Drops[3] * dt or 0
 		while self.owed[q] >= 1 do
 			self.owed[q] -= 1
