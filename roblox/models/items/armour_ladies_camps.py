@@ -51,7 +51,7 @@ def hewn(empty=0, seed=1, high=HIGH, field=None, **kw):
     return dict(relief=lambda c: bare(c) + (made["relief"](c) - bare(c)) * field(c), layers=lambda c, h: [(m * field(c), tone) for m, tone in paint(c, h)])
 
 
-def standing(name, t, half, foot, tall, off, tone, seed, point=0.0, lean=0.14, **kw):
+def standing(name, t, half, foot, tall, off, tone, seed, point=0.0, lean=0.26, empty=0, **kw):
     """A slab standing upright on the brow, turned to face away from the head at angle t; point = studs its middle rises over its shoulders."""
     a = math.radians(t)
     root = W.skin(np.array(float(t)), np.array(foot), off)
@@ -64,21 +64,23 @@ def standing(name, t, half, foot, tall, off, tone, seed, point=0.0, lean=0.14, *
         s = 2 * u - 1
         z = np.minimum(v, knee) * whole + np.maximum(v - knee, 0) * whole * (1 - np.abs(s))
         return root + (s * half)[..., None] * across + z[..., None] * way
-    made = hewn(0, seed, 0.17, margin=0.040, top=0.030, field=lambda c: 1.0 * (c.v < knee + 0.01))
+    made = hewn(empty, seed, 0.17, margin=0.040, top=0.030, field=lambda c: 1.0 * (c.v < knee + 0.01))
     return K.surface(name, base, 3, [0, knee, 1] if point else 2, tone, thick=0.060, rims="btlr", back=True, **made, **kw)
 
 
 def names_helm():
     """A close violet hood drawn up to a point, and the wall of names across her brow: a pointed tablet in the middle, two low wings."""
-    pleat = lambda c: 0.016 * np.abs(np.sin(c.u * math.pi * 14)) * smooth(0.02, 0.16, c.eb) + 0.008 * (noise(c.x, c.y, 2.2, 5) - 0.5)
+    pleat = lambda c: 0.016 * np.abs(np.sin(c.u * math.pi * 14)) * smooth(0.06, 0.34, c.eb) + 0.008 * (noise(c.x, c.y, 2.2, 5) - 0.5)
     side = to_cheeks(limb("Hood", [(-0.80, 0.860, 0.850), (-0.56, 0.790, 0.768), (-0.40, 0.740, 0.700), (-0.20, 0.730, 0.690)], (52, 308), 2.4, us=21, vs=5, tone=VIOLET, at=SNUG, rims="blr", back=True, thick=0.045, relief=pleat))
     chin = limb("Chin", [(-0.70, 0.680, 0.690), (-0.57, 0.660, 0.665), (-0.46, 0.645, 0.645)], (-66, 66), 2.2, us=11, vs=3, tone=VIOLET, rims="btlr", back=True, thick=0.035, relief=lambda c: 0.012 * np.abs(np.sin(c.v * 7)), high=lambda th: 0.10 * smooth(30, 60, near(th, 0)))
     # one cloth from the peak down to the nape; at the brow it is cut away for the face
     low = lambda th: 0.03 - 0.86 * smooth(47, 60, near(th, 0)) - 0.10 * smooth(110, 180, near(th, 0))
     top = limb("Crown", [(0.215, 0.778, 0.725), (0.46, 0.764, 0.712), (0.66, 0.640, 0.600), (0.86, 0.445, 0.430), (1.06, 0.255, 0.250), (1.24, 0.075, 0.075), (1.27, 0.004, 0.004)], FULL, 2.3, us=[-180, -158, -136, -114, -92, -75, -61, -46, -30, -15, 0, 15, 30, 46, 61, 75, 92, 114, 136, 158, 180], vs=[0, 0.30, 0.52, 0.66, 0.80, 0.94, 1], tone=VIOLET, at=SNUG, rims="b", back=True, thick=0.045, low=low, relief=pleat)
-    wall = [standing("Middle", 0, 0.300, 0.250, 0.54, 0.048, SLATE, 3, point=0.26)]
+    wall = [standing("Middle", 0, 0.300, 0.250, 0.54, 0.030, SLATE, 3, point=0.26)]
     for s in (-1, 1):
-        wall.append(standing(f"Wing{s}", s * 43, 0.255, 0.235, 0.40, 0.036, DARK, 5 + s))
+        wall.append(standing(f"Wing{s}", s * 43, 0.255, 0.235, 0.41, 0.046, DARK, 5 + s, lean=0.16))
+    # and the wall goes on behind her: three tablets down the back of the hood
+    wall += [standing(f"Behind{i}", 180, 0.245, 0.215 - 0.285 * i, 0.255, 0.050, (SLATE, DARK, SLATE)[i], 31 + i, lean=0.0, empty=i // 2) for i in range(3)]
     return [side, chin, top, *wall]
 
 
@@ -98,8 +100,7 @@ def names_torso():
     parts += C.wall_stone(L.chest(0, 0.44, 0.075), (0, -1, 0.05), 0.135)
     parts += [Y.yoke(VIOLET), Y.ring("Belt", -0.62, 0.20, 0.092, PITCH, lip=0.0, rims="bt", back=True, relief=lambda c: 0.010 * rim_of(c, 0.022, "bt"))]
     # the mason's chisel and her small mallet, short and blunt, in a loop at the left hip
-    x = 0.62
-    a = np.array(body(x, -0.60, 0.150))
+    a = np.array(body(0.80, -0.60, 0.150))
     parts.append(roll("Chisel", [tuple(a + (-0.07, 0, 0.17)), tuple(a + (-0.07, 0, 0.13)), tuple(a + (-0.07, 0, -0.02)), tuple(a + (-0.07, 0, -0.16))], lambda u: np.interp(u, [0, 0.10, 0.5, 1], [0.040, 0.032, 0.028, 0.034]), IRON, us=5, sides=6))
     parts.append(roll("Haft", [tuple(a + (0.08, 0, 0.12)), tuple(a + (0.08, 0, -0.18))], 0.024, WOOD, us=3, sides=6))
     parts.append(roll("Mallet", [tuple(a + (-0.03, 0, 0.18)), tuple(a + (0.19, 0, 0.18))], 0.062, WOOD, us=3, sides=8))
@@ -352,7 +353,7 @@ def nets_helm():
 
 def nets_torso():
     """The cooper's half of the harbour: from the breast down she wears a barrel, staves and hoops, and the city's steel above it. A coil of line rides on her back."""
-    parts = [Y.bodice(TEAL), Y.neck(TEAL, 0.86), *high_steel(), L.fitted("Barrel", V.OAK, 0.078, -0.46, 0.20, rims="bt", **V.staves(0.185))]
+    parts = [Y.bodice(TEAL), Y.neck(TEAL, 0.86), *high_steel(), L.fitted("Barrel", V.OAK, 0.078, -0.46, 0.20, rims="bt", **V.staves(0.185, x=lambda c: np.arctan2(c.P[..., 0], -c.P[..., 1]) * 0.78))]
     for i, z in enumerate((0.08, -0.32)):
         parts.append(L.fitted(f"Hoop{i}", IRON, 0.098, z, z + 0.085, rims="bt", back=True, thick=0.025, relief=lambda c: 0.006 * rim_of(c, 0.018, "bt")))
     parts.append(L.soft_collar(TEAL, 0.095, 0.930, 0.63))

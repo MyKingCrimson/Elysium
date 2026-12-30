@@ -67,10 +67,10 @@ def tin(wide=0.23, high=0.17):
     return dict(relief=lambda c: 0.030 * inside(c) * (1 - 0.7 * at(c)[1]) + 0.007 * at(c)[3], layers=lambda c, h: [(0.85 * (1 - inside(c)), flat("#2B3338")), (0.22 * (at(c)[3] > 0.75), flat("#7A6A58")), (0.45 * smooth(0.20, 0.05, at(c)[1] - at(c)[2]) * inside(c), flat("#CFDADE"))])
 
 
-def staves(wide=0.19, along="x"):
-    """dict(relief=, layers=): oak boards side by side, each its own shade, grain running along them. along = "x": upright boards."""
+def staves(wide=0.19, along="x", x=None):
+    """dict(relief=, layers=): oak boards side by side, each its own shade, grain running along them. along = "x": upright boards. x(c) = own place across."""
     def at(c):
-        a, b = (c.x, c.y) if along == "x" else (c.y, c.x)
+        a, b = (c.x if x is None else x(c), c.y) if along == "x" else (c.y, c.x)
         k = np.floor(a / wide)
         t = a / wide - k
         return np.minimum(t, 1 - t) * wide, (np.sin(k * 12.9 + 4.1) * 43758.5) % 1, noise(a * 3.2 + k * 1.7, b * 0.55, 5, 4)
