@@ -1734,6 +1734,50 @@ local function overlaid(host: BasePart, axes: { Vector3 }, def: any, pieces: { B
 	return hits / (rule.Steps * 2 + 1) + uneven
 end
 
+-- Where each held injury was put, so that it is healed on the same spot although hoods and straps have moved since. Goes with the character.
+-- lines: where its torn pieces lie while they are on the body, for the region beside it.
+type Line = { middle: Vector3, along: Vector3, wide: number }
+local settled: { [Model]: { [string]: { seed: number?, shift: Vector3, lines: { Line }? } } } = setmetatable({}, { __mode = "k" }) :: any
+
+-- The torn pieces of an injury as thick lines, seen from the front or back of the character. Only for regions that lie against another (SpellData: Beside).
+local function linesOf(character: Model, regionId: string, recipe: any, vary: Vector3): { Line }?
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if not MEND.Pieces.Beside[regionId] or not root or not root:IsA("BasePart") then return nil end
+	local names = LimbData.Parts[regionId]
+	local lines: { Line } = {}
+	for _, def in recipe.Marks do
+		local host = character:FindFirstChild(def.host or names[math.min(def.part or 1, #names)])
+		local axes = FACES[def.face]
+		if not def.piece or not axes or not host or not host:IsA("BasePart") then continue end
+		local turn = math.rad((def.turn or 0) + vary.Z)
+		local rel = root.CFrame:ToObjectSpace(host.CFrame)
+		local half = longOf(host, axes, def) / 2
+		table.insert(lines, { middle = rel * (spotOf(host, axes, def, vary) + axes[1] * (math.abs(axes[1]:Dot(host.Size)) / 2)),
+			along = rel:VectorToWorldSpace(axes[2] * math.cos(turn) + axes[3] * math.sin(turn)) * half, wide = WoundPieces.tall(def.piece) * half })
+	end
+	return lines
+end
+
+-- How much of one injury lies over the one beside it, 0 to 1.
+local function crossing(mine: { Line }, theirs: { Line }): number
+	local most = 0
+	for _, a in mine do
+		for _, b in theirs do
+			if a.middle.Z * b.middle.Z < 0 then continue end -- one in front, one behind
+			local over = 0
+			for step = -2, 2 do
+				local at = a.middle + a.along * (step / 2)
+				local long = b.along.Magnitude
+				local t = math.clamp((at - b.middle):Dot(b.along) / math.max(long * long, 1e-6), -1, 1)
+				local off = (at - b.middle - b.along * t) * Vector3.new(1, 1, 0)
+				if off.Magnitude < a.wide + b.wide then over += 1 / 5 end
+			end
+			most = math.max(most, over)
+		end
+	end
+	return most
+end
+
 -- The shift that takes an injury off straps and buckles and out from under other layers (SpellData: Clear); its own when nothing is in the way.
 local function clearOf(character: Model, regionId: string, recipe: any, armour: { [string]: { BasePart } }, vary: Vector3): Vector3
 	local places = MEND.Clear[groupOf(regionId)]
@@ -1745,9 +1789,13 @@ local function clearOf(character: Model, regionId: string, recipe: any, armour: 
 	for hostName, hanging in MEND.Pieces.Overlaid.Hang do
 		if armour[hostName] and armour[hanging] then all[hostName] = table.move(armour[hanging], 1, #armour[hanging], #armour[hostName] + 1, table.clone(armour[hostName])) end
 	end
+	local beside = MEND.Pieces.Beside[regionId]
+	local near = beside and settled[character] and settled[character][beside]
+	local theirs = near and near.lines
 	for index, place in places do
 		local moved = vary + Vector3.new(place[1], place[2], 0)
 		local most = 0
+		if theirs then most = crossing(linesOf(character, regionId, recipe, moved) or {}, theirs) * MEND.Pieces.Overlaid.Cross end
 		for _, def in recipe.Marks do
 			local hostName = def.host or names[math.min(def.part or 1, #names)]
 			local pieces, axes = armour[hostName], FACES[def.face]
@@ -1766,15 +1814,12 @@ local function clearOf(character: Model, regionId: string, recipe: any, armour: 
 	return best
 end
 
--- Where each held injury was put, so that it is healed on the same spot although hoods and straps have moved since. Goes with the character.
-local settled: { [Model]: { [string]: { seed: number?, shift: Vector3 } } } = setmetatable({}, { __mode = "k" }) :: any
-
 local wetBodies: { [Model]: string? } = setmetatable({}, { __mode = "k" }) :: any -- see Fx.setWet
 
-local function settle(character: Model, regionId: string, seed: number?, shift: Vector3)
+local function settle(character: Model, regionId: string, seed: number?, shift: Vector3, lines: { Line }?)
 	local list = settled[character] or {}
 	settled[character] = list
-	list[regionId] = { seed = seed, shift = shift }
+	list[regionId] = { seed = seed, shift = shift, lines = lines }
 end
 
 local function settledShift(character: Model, regionId: string, seed: number?): Vector3?
@@ -2218,7 +2263,8 @@ function Fx.hold(character: Model, regionId: string, severity: number | string, 
 	local marks: { LiveMark } = {}
 	local armour = armourOf(character)
 	local vary = clearOf(character, regionId, recipe, armour, varyOf(regionId, seed))
-	settle(character, regionId, seed, vary)
+	local lines = linesOf(character, regionId, recipe, vary)
+	settle(character, regionId, seed, vary, lines)
 	for _, def in recipe.Marks do
 		if (def.min or 0) <= quality and def.t[1] <= at and at < def.t[3] and heldAlive < (MEND.MaxHeld[quality] or 0) then
 			local mark = makeMark(character, regionId, def, armour, vary, false)
@@ -2238,6 +2284,8 @@ function Fx.hold(character: Model, regionId: string, severity: number | string, 
 	return function()
 		if gone then return end
 		gone = true
+		local was = settled[character] and settled[character][regionId]
+		if was and was.lines == lines then was.lines = nil end -- closed: the region beside it is free again
 		heldAlive -= #marks
 		for _, mark in marks do
 			dropMark(mark)

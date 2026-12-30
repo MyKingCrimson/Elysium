@@ -8,6 +8,7 @@ place, out = sys.argv[1:3]
 WHOLE = ['InjuryFX', 'LimbMend', 'ObjectPool', 'SpellData', 'SpellFX', 'WoundPieceData', 'WoundPieces']
 NEW = ['BuildQueue', 'ArmourSurface', 'ArmourSurfaceData', 'ArmourSurfaceData1', 'ArmourSurfaceData2', 'ArmourSurfaceData3', 'ArmourPaintData']
 SMALL = [
+    ('ServerScriptService.AdminServer', '\tif heal then heal:Invoke(player.Character) end -- start from a whole body so the result is the same every time\n', '\tlocal hurt = false\n\tfor region in pairs(INJURY_MIX) do hurt = hurt or (player.Character:GetAttribute("Limb_" .. region) or 100) < 100 end\n\tif heal then heal:Invoke(player.Character) end -- start from a whole body so the result is the same every time\n\tif heal and hurt then -- the old marks close first; healed and hurt in one step is no change for the players\' screens\n\t\ttask.wait(2.4)\n\t\tif not player.Character then return { ok = false, msg = "You have no character." } end\n\tend\n'),
     ('ServerScriptService.AdminServer', 'local INJURY_CAUSES = { cut = true, pierce = true, blunt = true }', 'local INJURY_CAUSES = { cut = true, pierce = true, blunt = true, claw = true, bite = true }'),
     ('StarterPlayer.StarterPlayerScripts.AdminClient', '{ "blunt", "Blunt" } }) do', '{ "blunt", "Blunt" }, { "claw", "Claw" }, { "bite", "Bite" } }) do'),
 ]
@@ -40,6 +41,7 @@ local function total(s)
 	return h
 end
 local lines, ready = {}, {}
+local fresh: { [string]: string } = {}
 for _, job in jobs do
 	local at = find(job[1])
 	local now = at and (string.gsub(at.Source, "\\r", ""))
@@ -50,10 +52,12 @@ for _, job in jobs do
 end
 for _, job in small do
 	local at = find(job[1])
-	local now = at and (string.gsub(at.Source, "\\r", "")) or ""
+	local now = fresh[job[1]] or at and (string.gsub(at.Source, "\\r", "")) or "" -- a script can have several patches
 	local from, to = string.find(now, job[2], 1, true)
 	if string.find(now, job[3], 1, true) then table.insert(lines, "already new " .. job[1])
-	elseif from and not string.find(now, job[2], to + 1, true) then table.insert(ready, { job[1], at, string.sub(now, 1, from - 1) .. job[3] .. string.sub(now, to + 1) })
+	elseif from and not string.find(now, job[2], to + 1, true) then
+		fresh[job[1]] = string.sub(now, 1, from - 1) .. job[3] .. string.sub(now, to + 1)
+		table.insert(ready, { job[1], at, fresh[job[1]] })
 	else table.insert(lines, "CHANGED IN THE PLACE " .. job[1]) end
 end
 local bad = false

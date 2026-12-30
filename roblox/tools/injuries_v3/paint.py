@@ -139,7 +139,9 @@ def bowl(c, seed, rx, ry, deep):
     folds = np.clip(np.sin(t * 5 + (noise(seed + 2, 60) - .5) * 4), 0, 1) ** 3 * step(r, .45, .85) * step(r, 1.25, .95)     # a few soft creases at the rim
     h = blur(-15 * step(r, 1.15, 0) + .8 * np.exp(-((r - 1.1) / .13) ** 2) + 1.1 * folds, 2)
     gy, gx = np.gradient(h, 1 / S); light = gy * .92 + gx * .3; near = step(r, 1.35, 1.05)     # y runs down: a wall that falls away from the light above is dark
-    c.paint((30, 28, 34), blur(step(r, 1.05, .2), 2) * .2 * deep); c.paint((30, 28, 34), step(-light, .04, .62) * near * .8 * deep); c.paint((255, 255, 255), step(light, .1, .75) * near * .62 * deep)
+    # steel only bends: its shadow stays grey and wide, the lit wall below and the raised edge above carry the shape. A small black heart reads as soot.
+    c.paint((70, 74, 84), blur(step(r, 1.08, .25), 2) * .2 * deep); c.paint((40, 43, 52), step(-light, .03, .9) * near * .74 * deep); c.paint((255, 255, 255), step(light, .06, .6) * near * .85 * deep)
+    c.paint((255, 255, 255), blur(np.exp(-((r - 1.12) / .07) ** 2) * step(-Y / ry, .15, .8), .8) * .6 * deep)
     rng = np.random.default_rng(seed + 1)
     for i in range(5):
         x, y = rng.normal() * rx * .28, rng.normal() * ry * .28; c.paint((255, 255, 255) if i % 2 else (30, 28, 34), line(bow(x - 7, y + 2, x + 6 + 6 * rng.random(), y - 2, .6), .9) * .3)
