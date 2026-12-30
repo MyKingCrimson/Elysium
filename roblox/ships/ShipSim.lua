@@ -279,7 +279,7 @@ function ShipSim.step(s: State, input: Input, sea: Sea, wind: Wind, dt: number)
 	s.z += (fz * s.u + rz * s.w + cz) * dt
 	s.y += s.vy * dt
 	s.yaw += s.r * dt
-	s.vp = clamp(s.vp, -C.PitchMost, C.PitchMost)
+	s.vp, s.vr = clamp(s.vp, -C.TipMost, C.TipMost), clamp(s.vr, -C.TipMost, C.TipMost)
 	s.pitch = clamp(s.pitch + s.vp * dt, -1, 1)
 	s.roll = clamp(s.roll + s.vr * dt, -C.Capsize, C.Capsize)
 end
