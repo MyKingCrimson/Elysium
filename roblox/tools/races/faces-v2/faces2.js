@@ -402,6 +402,12 @@ const MARKS = {
     const half = [[[30, -150], [58, -176], [74, -206]], [[70, -140], [56, -60], [64, 26]], [[76, 78], [140, 78], [186, 132]], [[214, 166], [222, 206], [246, 236]], [[222, 236], [208, 238], [196, 236]], [[204, 262], [206, 278], [214, 300]], [[190, 298], [166, 296], [146, 288]], [[128, 338], [72, 392], [0, 396]]];
     c.beginPath(); c.moveTo(0, -112); for (const q of half) c.bezierCurveTo(...q.flat()); c.lineTo(0, -112); c.closePath(); c.fillStyle = F; c.fill();
     c.save(); c.scale(-1, 1); c.beginPath(); c.moveTo(-1.5, -112); for (const q of half) c.bezierCurveTo(...q.flat()); c.lineTo(-1.5, 386); c.closePath(); c.fill(); c.restore();
+    // loose strokes along the edge of the bridge and the cheeks, so the coat thins out into the skin
+    const strands = [[62, -128, 26, -30, 7], [60, -84, 24, -22, 6], [58, -36, 22, -8, 6], [66, 34, 40, 6, 8], [84, 66, 52, 10, 9], [112, 78, 60, 14, 10], [140, 92, 66, 20, 11], [164, 112, 72, 30, 11], [186, 134, 74, 42, 12], [204, 160, 70, 50, 11], [220, 188, 62, 56, 11], [234, 214, 52, 60, 10], [214, 250, 44, 54, 10], [196, 282, 40, 44, 9]];
+    for (const s of [-1, 1]) strands.forEach(([x, y, dx, dy, w], i) => {
+      const k = i % 2 ? 0.72 : 1, L = (u) => [s * (x - dx * 0.25 + dx * 1.25 * k * u), y - dy * 0.25 + dy * 1.25 * k * u + Math.sin(u * Math.PI) * 6];
+      ink(c, L, prof([[0, w], [0.35, w * 0.8], [1, 0.5]]), F);
+    });
     // the bridge's shaded sides give the muzzle its length
     for (const s of [-1, 1]) ink(c, bez([s * 34, -66], [s * 48, -10], [s * 52, 40], [s * 88, 92]), prof([[0, 0.5], [0.6, 13], [1, 0.5]]), D);
   },

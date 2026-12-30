@@ -89,7 +89,7 @@ def mane():
     for locks, width, thick, shade in ((under, .24, .11, (.40, .56, .70)), (over, .22, .12, (.66, .92, 1.0))):
         for k, lock in enumerate(locks):
             pts = [place(*q) for q in lock]
-            S.tuft(p, pts, width * (1.0, .92, 1.08, 1.0)[k], thick, [place(q[0], 1, up) for q, up in zip(lock, (.5, .6, .4))], rings=7, taper=.16, root=.9, shade=shade, point=1.15)
+            S.tuft(p, pts, width * (1.0, .92, 1.08, 1.0)[k], thick, [place(q[0], 1, up) for q, up in zip(lock, (.5, .6, .4))], rings=8, taper=.38, root=.12, shade=shade, point=1.15)
     p.both()
     S.tuft(p, [(0, -.50, -.46), (0, -.66, -.58), (0, -.70, -.76)], .13, .08, (0, -1, .4), rings=5, taper=.16, root=.9, shade=(.46, .66, .8), point=1.15)
     return p
@@ -182,9 +182,10 @@ def muzzle():
     p.loops("hair", [[(x * k, y + z * .25, -.165 + z * k) for x, z in out] for y, k in ((-.92, .92), (-.975, 1.0), (-1.008, .82), (-1.018, .45))],
             [[c * m for c in lit] for m in (.6, 1, 1.15, 1.25)], base_cap=False)
     # fur that breaks the line of the cheeks, and a tuft under the chin
-    for side in (-1, 1):
-        for a, b, c, w in (((.18, -.58, -.25), (.30, -.53, -.33), (.42, -.38, -.47), .10),):
-            S.tuft(p, [np.array(q) * [side, 1, 1] for q in (a, b, c)], w, .035, (side * .4, -1, .1), rings=5, taper=.12, root=.9, shade=(1.0, .95, .85), point=1.05)
+    for side in (-1, 1):  # roots hidden inside the snout, points lying along the cheek into the ruff
+        for a, b, c, w in (((.08, -.56, -.15), (.30, -.565, -.20), (.53, -.40, -.30), .070), ((.08, -.56, -.25), (.28, -.555, -.32), (.49, -.38, -.46), .075),
+                           ((.06, -.52, -.38), (.22, -.535, -.47), (.37, -.38, -.63), .070)):
+            S.tuft(p, [np.array(q) * [side, 1, 1] for q in (a, b, c)], w, .030, (side * .4, -1, .1), rings=7, taper=.10, root=.8, shade=(.9, 1.0, .85), point=.95)
     S.tuft(p, [(0, -.66, -.47), (0, -.67, -.56), (0, -.60, -.68)], .075, .05, (0, -1, 0), rings=4, shade=(.62, .85, 1.0))
     for side in (-1, 1):
         x = side * .108

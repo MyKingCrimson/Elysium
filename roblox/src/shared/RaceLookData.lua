@@ -279,7 +279,7 @@ return {
 							shape = "Ruff_Mane",
 							name = "Mane",
 							meshes = {
-								{ name = "RacePart_Ruff_Mane_Hair", channel = "hair", size = { 2.1128, 1.1954, 1.5599 }, offset = { 0, -0.4023, 0.0554 } },
+								{ name = "RacePart_Ruff_Mane_Hair", channel = "hair", size = { 2.1128, 1.1633, 1.5664 }, offset = { 0, -0.4184, 0.0587 } },
 							},
 						},
 					},
@@ -308,7 +308,7 @@ return {
 							shape = "Muzzle_Wolf",
 							name = "Snout",
 							meshes = {
-								{ name = "RacePart_Muzzle_Wolf_Hair", channel = "hair", size = { 0.84, 0.83, 0.6593 }, offset = { 0, -0.265, -0.7096 } },
+								{ name = "RacePart_Muzzle_Wolf_Hair", channel = "hair", size = { 1.06, 0.83, 0.6593 }, offset = { 0, -0.265, -0.7096 } },
 								{ name = "RacePart_Muzzle_Wolf_Fang", channel = "fang", size = { 0.262, 0.105, 0.0346 }, offset = { 0, -0.3475, -0.8959 } },
 							},
 						},

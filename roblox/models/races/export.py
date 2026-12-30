@@ -1,6 +1,6 @@
 """Exports the race parts for the game: one FBX with vertex colours, and where each mesh sits.
 
-Usage: python export.py [<Shape> <out.fbx>]   (needs bpy; with a shape: only its own new meshes, for a small import; else writes roblox/assets/races/parts/race_parts.fbx and
+Usage: python export.py [<Shape>[,<Shape>] <out.fbx>]   (needs bpy; with shapes: only their own new meshes, for a small import; else writes roblox/assets/races/parts/race_parts.fbx and
 roblox/tools/races/race-parts.json, which export.cjs puts into RaceLookData.lua)
 Dependencies: bpy, race_parts.py. Every mesh is named RacePart_<Shape>_<Channel>, one MeshPart each in Studio; parts
 on both forearms have a second, mirrored mesh for the right arm (_R).
@@ -92,7 +92,7 @@ def main():
     only = sys.argv[1:3]
     if only:
         for ob in bpy.context.scene.objects:
-            ob.select_set(ob.name.startswith(f"RacePart_{only[0]}_"))
+            ob.select_set(ob.name.startswith(tuple(f"RacePart_{o}_" for o in only[0].split(","))))
     target = Path(only[1]).resolve() if only else FBX
     target.parent.mkdir(parents=True, exist_ok=True)
     bpy.ops.export_scene.fbx(filepath=str(target), use_selection=True, mesh_smooth_type="FACE", bake_space_transform=True,

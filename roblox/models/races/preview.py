@@ -231,10 +231,10 @@ def build(people, which, picks):
             for side in ((-1, 1) if part in mannequin.SIDED else (1,)):
                 bpy.ops.mesh.primitive_cube_add(size=1, location=(px * side, 0, pz))
                 o = bpy.context.object
-                o.scale = [s * .995 for s in size]
+                o.scale = list(size)
                 mannequin.map_box(o, part, side)
                 b = o.modifiers.new("b", "BEVEL")
-                b.width, b.segments = .02, 2
+                b.width, b.segments = .008, 1
                 o.data.materials.append(cloth)
                 boxes.append(o)
         pivot((0, 0, 0), (w, d, h), boxes)

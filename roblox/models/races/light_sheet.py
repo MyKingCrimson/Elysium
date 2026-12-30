@@ -1,5 +1,5 @@
 """One people, male and female side by side, in Lumengard's evening light (low warm sun, cool haze, pale stone behind).
-Run: python light_sheet.py <out.png> <People> [close] [Slot=Shape ...]; env LIGHT=court|night. Needs what preview.py needs."""
+Run: python light_sheet.py <out.png> <People> [close] [side] [Slot=Shape ...]; env LIGHT=court|night. Needs what preview.py needs."""
 from __future__ import annotations
 
 import math
@@ -58,6 +58,7 @@ def stone(name, a, b, scale, haze, k, bricks=True):
 def main():
     out, people = Path(sys.argv[1]), sys.argv[2]
     close = "close" in sys.argv
+    turn = (78, -78) if "side" in sys.argv else (30, -12)
     picks = dict(a.split("=") for a in sys.argv[3:] if "=" in a)
     power, sun, sky, strength, haze = LIGHTS[os.environ.get("LIGHT", "court")]
     sc = R.scene()
@@ -74,7 +75,7 @@ def main():
         P.LOOKS[people] = (*look[:4], hair, *look[5:])
         _, root = P.build(people, "new", picks | ({"Beard": "none"} if body == "female" else {}))
         root.location.x = (i - .5) * 2 * (apart if not close else 3.0 if people in ("HighElf", "WoodElf", "Vanir") else 2.5) * .5
-        root.rotation_euler = (0, 0, math.radians((30, -12)[i]))
+        root.rotation_euler = (0, 0, math.radians(turn[i]))
     R.scene = fresh
     sc.render.threads = int(os.environ.get("PREVIEW_THREADS", 2))
     bg = sc.world.node_tree.nodes["Background"]
