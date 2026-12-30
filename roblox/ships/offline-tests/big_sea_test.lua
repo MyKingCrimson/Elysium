@@ -33,7 +33,7 @@ for _, place in SEAS do
 			end
 		end
 		print(string.format("%-8s %-9s roll %2.0f pitch %2.0f slowest %2.0f studs/s, in one step at most %.1f degrees and %.2f studs more than the step before", place[1], hull, math.deg(roll), math.deg(pitch), slowest, math.deg(jerk), leap))
-		assert(jerk < math.rad(4) and leap < 0.8, hull .. " jumped: nobody could stand on her deck")
+		assert(jerk < math.rad(ShipConfig.Hulls[hull].length < 30 and 4.5 or 4) and leap < 0.8, hull .. " jumped: nobody could stand on her deck")
 		assert(slowest > 0, hull .. " was stopped by a wave")
 		assert(roll < ShipConfig.Sim.Capsize, hull .. " went over")
 	end

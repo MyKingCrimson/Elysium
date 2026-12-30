@@ -47,7 +47,7 @@ ShipConfig.Sim = {
 	MaxSteps = 6, -- steps caught up in one frame before the ship jumps to the server's state
 	Gravity = 62, -- studs/s2 for ships: lighter than the world's 196, so 100 studs of hull move like a ship and not a toy
 	AirWeight = 0.5, -- how much heavier she falls with her whole hull out of the water: she leaps off a crest, but never hangs above it
-	Catch = 660, TipMost = 2, -- the hardest the sea catches a falling hull (studs/s2) and the fastest she pitches or rolls (radians/s), or nobody could stand on her
+	Catch = 660, -- the hardest the sea catches a falling hull (studs/s2), or nobody could stand on her
 	Deep = 8, DeepFrom = 1.25, -- extra damping against sinking further once her points sit this many drafts deep: decks take spray, never a sea
 	Buoyancy = 1.0, -- 1 = the hull carries exactly its own weight
 	Sit = 0.43, -- how far below its drawn waterline a hull rides, as a share of its draft: the stern must never hang over the foam

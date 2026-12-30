@@ -193,6 +193,22 @@ end
 
 ---------------------------------------------------------------------- the deck under my feet
 
+-- DeckStand comes with the movement installer; without it nobody slides. It is asked for in a thread of its own, so a frame never waits.
+local standing: any = nil
+local function deckStand(): any
+	if standing == nil then
+		local m = ReplicatedStorage:FindFirstChild("DeckStand")
+		if m then
+			standing = false
+			task.spawn(function()
+				local ok, got = pcall(require :: any, m)
+				standing = ok and got.slip and got or false
+			end)
+		end
+	end
+	return standing or nil
+end
+
 local before = {} -- the pose my ship had in the last frame
 local function carry(now: number, dt: number)
 	local r = root()
@@ -234,6 +250,14 @@ local function carry(now: number, dt: number)
 			r.CFrame, r.AssemblyLinearVelocity = CFrame.new(x, y, z) * CFrame.Angles(0, yaw, 0), Vector3.zero
 			if pin.release and math.abs(pin.x - px) + math.abs(pin.y + 3 - py) + math.abs(pin.z - pz) < 0.6 then
 				pin = nil
+			end
+		end
+		local stand = not pin and deckStand()
+		if stand then -- too steep to stand: I slide to the rail (the movement thread's rule)
+			local dx, dz = stand.slip(r.Parent :: Model, not helm and ShipStation.post() == nil, ShipDeck.floors(ship.hull), dt)
+			if dx ~= 0 or dz ~= 0 then
+				px, pz = px + dx, pz + dz
+				r.CFrame = CFrame.new(ShipSim.toWorld(pose, px, py, pz)) * r.CFrame.Rotation
 			end
 		end
 		if not ShipDeck.aboard(ship.hull, px, py - 3, pz) then
