@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: one drawn lightning bolt: a crooked channel with branches that stands for an instant and fades smoothly (no flicker).
 -- Dependencies: ElysiumTheme.Sky.Lightning, ObjectPool, QualityService, RunService. Client only.
--- Public: LightningBolt.path(top, ground, seed, joints, wild) -> points (pure), LightningBolt.strike(top, ground, seed), LightningBolt.CFG
+-- Public: LightningBolt.path(top, ground, seed, joints, wild) -> points (pure), LightningBolt.strike(top, ground, seed), LightningBolt.warm(), LightningBolt.CFG
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -23,6 +23,7 @@ local CFG = {
 	Halo = { Wide = 5, Transparency = 0.86 }, -- a pale sleeve round the channel, from quality 1
 	Hold = 0.07, -- seconds at full strength
 	Fade = 0.34, -- seconds until it is gone
+	WarmStep = 8, -- parts laid by in one call of warm()
 	PoolCap = 160, -- spare parts kept
 }
 local LightningBolt = { CFG = CFG }
@@ -58,6 +59,13 @@ local pool = ObjectPool.new(function(): Instance
 	p.Color = Theme.Sky.Lightning.Bolt
 	return p
 end, CFG.PoolCap)
+
+-- Makes a few spare parts ahead of time, up to the pool's cap.
+function LightningBolt.warm()
+	for _ = 1, math.min(CFG.WarmStep, CFG.PoolCap - pool:size()) do
+		pool:give(pool._make())
+	end
+end
 
 local function step(dt: number)
 	for i = #live, 1, -1 do

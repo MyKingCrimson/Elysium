@@ -128,7 +128,9 @@ for q = 0, 3 do
 	table.clear(bursts) table.clear(flashes) thunder = 0
 	slow, total, frames = 0, 0, 0
 	look(W.x + 600, 10, W.z)
-	frame(1 / 60)
+	local before, jump = alive, 0
+	for _ = 1, 90 do local was = alive frame(1 / 60) jump = math.max(jump, alive - was) end
+	assert(jump <= 90, jump .. " instances made in one frame")
 	slow, total, frames = 0, 0, 0
 	local most, flecks = 0, 0
 	for i = 1, 60 * 120 do
@@ -165,11 +167,11 @@ print("ok\n" .. table.concat(report, "\n"))
 """
 
 RECORD = r"""
-clockNow, level = T0 - 3, LEVEL
+clockNow, level = T0 - 5, LEVEL
 if SUN then Lighting.GetSunDirection = function() return v3(math.cos(math.rad(SUN)), 0.5, math.sin(math.rad(SUN))).Unit end end
 look(table.unpack(CAMS[1]))
 WhirlStorm.start(Sky, FX)
-for _ = 1, 72 do frame(1 / 24) end -- flecks are in the air when the film begins
+for _ = 1, 120 do frame(1 / 24) end -- flecks are in the air when the film begins
 table.clear(flashes)
 local function n(v) return string.format("%.4g", v) end
 local function place(p)

@@ -18,6 +18,8 @@ local CFG = {
 	Weather = "Storm", -- the WeatherData state that stands over the hole
 	Full = 1800, -- studs from the middle: inside this the storm is whole
 	Edge = 3200, -- outside this there is none of it
+	Keep = 400, -- studs past the edge before its pieces are thrown away, so that a ship on the edge does not build them again and again
+	PerFrame = 10, -- pieces made in one frame at most: all at once would be a stutter
 	Wind = { Round = 62, In = 16, Rim = 0.55, Gust = 0.3, GustEvery = 4 }, -- studs/s round with the water and inward; Rim = share left at the edge; Gust = how much it swells and drops
 	-- long streaks further out than WeatherFX's drops: veils of rain across the hole
 	Rain = {
@@ -57,6 +59,7 @@ local CFG = {
 	},
 	Lightning = {
 		Seed = 1998, -- another number, another run of strikes
+		Spare = 12, -- times LightningBolt.warm lays parts by, so that the first strike makes none
 		Slot = 7, -- at most one strike in every so many seconds
 		Bolt = 0.42, Sheet = 0.4, -- share of the slots with a bolt, and with a flash inside the clouds alone; the rest stay dark
 		From = 700, To = 2100, -- studs from the middle where a bolt comes down
@@ -126,6 +129,7 @@ local cards: { Card } = {}
 local slotSeen = -1
 local waiting: Strike? = nil
 local built = -1 -- quality level the pieces were made for
+local toBuild: { () -> () } = {} -- pieces still to be made, last one first
 local rng = Random.new()
 local blown = Vector3.zero -- how far the wind has carried the rain so far
 local hiddenNow = true
@@ -147,22 +151,26 @@ local function clear()
 	table.clear(rainFrames)
 	table.clear(jets)
 	table.clear(cards)
+	table.clear(toBuild)
 	built, jetTurn = -1, 1
 end
 
 local function buildRain(level: number, into: Instance)
 	local R = CFG.Rain
 	for i = 1, R.Count[level] do
-		local box = if i % 2 == 1 then 1 else 2
-		local fall = R.Fall[1] + (R.Fall[2] - R.Fall[1]) * hash(i, 4)
-		local p = plain("Streak")
-		p.Material = Enum.Material.SmoothPlastic
-		p.Color = Theme.Sky.Rain.Drop
-		p.Transparency = R.Transparency[box]
-		p.Size = Vector3.new(R.Wide[box], R.Wide[box], fall * R.Long)
-		p.Parent = into
-		streaks[i] = { part = p, box = R.Box[box], x = hash(i, 1), y = hash(i, 2), z = hash(i, 3), fall = fall }
-		rainParts[i], rainFrames[i] = p, CFrame.identity
+		table.insert(toBuild, function()
+			local box = if i % 2 == 1 then 1 else 2
+			local fall = R.Fall[1] + (R.Fall[2] - R.Fall[1]) * hash(i, 4)
+			local p = plain("Streak")
+			p.Material = Enum.Material.SmoothPlastic
+			p.Color = Theme.Sky.Rain.Drop
+			p.Transparency = R.Transparency[box]
+			p.Size = Vector3.new(R.Wide[box], R.Wide[box], fall * R.Long)
+			p.Parent = into
+			table.insert(streaks, { part = p, box = R.Box[box], x = hash(i, 1), y = hash(i, 2), z = hash(i, 3), fall = fall })
+			table.insert(rainParts, p)
+			table.insert(rainFrames, CFrame.identity)
+		end)
 	end
 end
 
@@ -173,23 +181,25 @@ local function buildTorn(level: number, into: Instance)
 	holder.CFrame = CFrame.new(whirl.x, 0, whirl.z)
 	holder.Parent = into
 	for i = 1, T.Emitters[level] do
-		local at = Instance.new("Attachment")
-		at.Parent = holder
-		local e = Instance.new("ParticleEmitter")
-		e.Enabled = false
-		e.Texture = T.Texture
-		e.Color = ColorSequence.new(Theme.Sea.foam)
-		e.LightInfluence = 1
-		e.Orientation = Enum.ParticleOrientation.VelocityParallel -- drawn out along its flight
-		e.Squash = NumberSequence.new(T.Squash)
-		e.EmissionDirection = Enum.NormalId.Front
-		e.SpreadAngle = Vector2.new(9, 9)
-		e.Lifetime = NumberRange.new(T.Life[1], T.Life[2])
-		e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, T.Size[1]), NumberSequenceKeypoint.new(1, T.Size[2]) })
-		e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.25, T.Transparency), NumberSequenceKeypoint.new(1, 1) })
-		e.Acceleration = Vector3.new(0, -T.Fall, 0)
-		e.Parent = at
-		jets[i] = { at = at, emitter = e }
+		table.insert(toBuild, function()
+			local at = Instance.new("Attachment")
+			at.Parent = holder
+			local e = Instance.new("ParticleEmitter")
+			e.Enabled = false
+			e.Texture = T.Texture
+			e.Color = ColorSequence.new(Theme.Sea.foam)
+			e.LightInfluence = 1
+			e.Orientation = Enum.ParticleOrientation.VelocityParallel -- drawn out along its flight
+			e.Squash = NumberSequence.new(T.Squash)
+			e.EmissionDirection = Enum.NormalId.Front
+			e.SpreadAngle = Vector2.new(9, 9)
+			e.Lifetime = NumberRange.new(T.Life[1], T.Life[2])
+			e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, T.Size[1]), NumberSequenceKeypoint.new(1, T.Size[2]) })
+			e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.25, T.Transparency), NumberSequenceKeypoint.new(1, 1) })
+			e.Acceleration = Vector3.new(0, -T.Fall, 0)
+			e.Parent = at
+			table.insert(jets, { at = at, emitter = e })
+		end)
 	end
 end
 
@@ -200,30 +210,32 @@ local function buildLid(level: number, into: Instance)
 		return
 	end
 	for i = 1, L.Cards[level] do
-		local wide = L.Width[1] + (L.Width[2] - L.Width[1]) * hash(i, 11)
-		local p = plain("WheelingCloud")
-		p.Transparency = 1
-		p.Size = Vector3.new(wide, wide * L.Aspect, 0.05)
-		local gui = Instance.new("SurfaceGui")
-		gui.Face = Enum.NormalId.Front
-		gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
-		gui.CanvasSize = Vector2.new(512, 256)
-		gui.LightInfluence = 0 -- the sky's colour lights it, as with CloudCards
-		gui.MaxDistance = CFG.Edge * 2
-		gui.Parent = p
-		local label = Instance.new("ImageLabel")
-		label.BackgroundTransparency = 1
-		label.Size = UDim2.fromScale(1, 1)
-		label.Image = images[(i - 1) % #images + 1]
-		label.ImageTransparency = 1
-		label.Parent = gui
-		p.Parent = into
-		cards[i] = {
-			part = p, image = label,
-			turn = (i + hash(i, 12) * 0.6) / L.Cards[level] * TAU,
-			radius = L.Radius[1] + (L.Radius[2] - L.Radius[1]) * ((i * 0.618) % 1),
-			height = L.Height[1] + (L.Height[2] - L.Height[1]) * hash(i, 13),
-		}
+		table.insert(toBuild, function()
+			local wide = L.Width[1] + (L.Width[2] - L.Width[1]) * hash(i, 11)
+			local p = plain("WheelingCloud")
+			p.Transparency = 1
+			p.Size = Vector3.new(wide, wide * L.Aspect, 0.05)
+			local gui = Instance.new("SurfaceGui")
+			gui.Face = Enum.NormalId.Front
+			gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
+			gui.CanvasSize = Vector2.new(512, 256)
+			gui.LightInfluence = 0 -- the sky's colour lights it, as with CloudCards
+			gui.MaxDistance = CFG.Edge * 2
+			gui.Parent = p
+			local label = Instance.new("ImageLabel")
+			label.BackgroundTransparency = 1
+			label.Size = UDim2.fromScale(1, 1)
+			label.Image = images[(i - 1) % #images + 1]
+			label.ImageTransparency = 1
+			label.Parent = gui
+			p.Parent = into
+			table.insert(cards, {
+				part = p, image = label,
+				turn = (i + hash(i, 12) * 0.6) / L.Cards[level] * TAU,
+				radius = L.Radius[1] + (L.Radius[2] - L.Radius[1]) * ((i * 0.618) % 1),
+				height = L.Height[1] + (L.Height[2] - L.Height[1]) * hash(i, 13),
+			})
+		end)
 	end
 end
 
@@ -236,6 +248,9 @@ local function build(level: number)
 	buildRain(level, f)
 	buildTorn(level, f)
 	buildLid(level, f)
+	for _ = 1, CFG.Lightning.Spare do
+		table.insert(toBuild, LightningBolt.warm)
+	end
 	built = level
 end
 
@@ -366,7 +381,7 @@ end
 local function step(dt: number)
 	local r, eye = away()
 	local share = WhirlStorm.share(r)
-	if share <= 0 then
+	if share <= 0 and (hiddenNow or r > CFG.Edge + CFG.Keep) then
 		if not hiddenNow then
 			hiddenNow = true
 			clear() -- nothing of it is kept for those who are elsewhere
@@ -378,11 +393,16 @@ local function step(dt: number)
 	if built ~= level then
 		build(level)
 	end
+	for _ = 1, min(#toBuild, CFG.PerFrame) do
+		(table.remove(toBuild) :: () -> ())()
+	end
 	local now = SeaClock.now()
 	stepRain(eye, WindField.vector(eye.X, eye.Z), dt, share)
 	stepTorn(eye, now, dt, share)
 	stepLid(eye, now, share)
-	stepLightning(eye, now, share)
+	if share > 0 then
+		stepLightning(eye, now, share)
+	end
 end
 
 -- Sky = SkySystem, weatherFX = WeatherFX. false when this place has no such sea, or the new sea still sleeps there.
