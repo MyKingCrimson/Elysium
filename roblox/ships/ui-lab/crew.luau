@@ -56,7 +56,7 @@ L.Client.open("posts") frames(1) L.shot("35-the-posts", L.toasts)
 -- over the side: a player at the repairs stands on the plank beside a hired hand, and comes back over the rail
 do
 	local Deck, Crew = require(storage.ShipDeck), require(storage.ShipCrew)
-	for _, hull in { "Coaster", "Longship", "WhiteOak", "Jaeger" } do
+	for _, hull in { "Skiff", "Coaster", "BellTender", "Longship", "WhiteOak", "Jaeger" } do
 		local cf = CFrame.new(10, 4, -20)
 		local crew = Crew.new(hull, Instance.new("Folder", workspace))
 		local stage = Deck.stage(hull)

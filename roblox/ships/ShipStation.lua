@@ -505,6 +505,7 @@ local function promptOf(ship: any)
 	if not place then
 		return show(nil, "", {})
 	end
+	local title = Muster.name(ship.hull, place.id)
 	local def, holder = Muster.Posts[place.id], roll and roll.at[place.id]
 	near = { id = place.id, holder = holder } :: any
 	if not roll then
@@ -513,16 +514,16 @@ local function promptOf(ship: any)
 			near = nil
 			return show(nil, "", {})
 		end
-		return show(def.name, "", { { "E", "Take it" } })
+		return show(title, "", { { "E", "Take it" } })
 	elseif not rankOf() then
-		return show(def.name, "You are not one of this crew.", { { "E", "Ask to sign on" } })
+		return show(title, "You are not one of this crew.", { { "E", "Ask to sign on" } })
 	elseif holder and not (place.id == "helm" and roll.captain == me()) then
-		return show(def.name, nameOf(holder) .. " stands here.", {})
+		return show(title, nameOf(holder) .. " stands here.", {})
 	elseif def.mate and rankOf() == "hand" then
 		near = nil
-		return show(def.name, "For the captain and the mate.", {})
+		return show(title, "For the captain and the mate.", {})
 	end
-	return show(def.name, def.does, { { "E", holder and "Take it back" or "Take the post" } })
+	return show(title, def.does, { { "E", holder and "Take it back" or "Take the post" } })
 end
 
 -- To work is to stand at the post: whoever takes one walks the last steps by themselves, and any step of their own lets them go again.

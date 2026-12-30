@@ -100,7 +100,7 @@ for _, t in { { "ship", { id = "Coaster" } }, { "fill" }, { "level" }, { "dread"
 end
 rawset(player.Character, "PivotTo", function(_, cf) root.CFrame = cf end)
 -- F2 "Sail": from anywhere to the wheel of each hull, wind on the quarter
-for _, id in { "Coaster", "Longship", "WhiteOak", "Jaeger" } do
+for _, id in require(storage.Ships.ShipConfig).HullOrder do
 	CLOCK += 1 local r = server.ShipAdmin.OnInvoke("sail", player, { id = id })
 	local newest for _, s in w.ships do if not newest or s.id > newest.id then newest = s end end
 	local a = math.rad(storage:GetAttribute("W_WindAngle") or 20)

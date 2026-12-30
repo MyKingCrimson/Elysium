@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: people as a ship's crew: which posts a deck has, who may hold them, who is signed on, what an empty or a held post does, and how spoils are shared. Pure rules, no instances.
 -- Dependencies: ShipConfig, ShipDeck.
--- Public: .Posts, .Order, .Rules, .list(hullId), .post(hullId, id), .new(captain), .mayTake, .take, .leave, .postOf, .ask, .answer, .rank, .dismiss, .effects, .serve, .split, .bearing.
+-- Public: .Posts, .Order, .Rules, .list(hullId), .post(hullId, id), .name(hullId, id), .new(captain), .mayTake, .take, .leave, .postOf, .ask, .answer, .rank, .dismiss, .effects, .serve, .split, .bearing.
 --
 -- One rule runs through all of it: a post held by a player does exactly what it does with hired hands on it.
 -- The hands step aside when a player comes and step back in when the player goes, falls overboard or loses the connection.
@@ -61,6 +61,13 @@ Muster.Ranks = { captain = "Captain", mate = "Mate", hand = "Crew" } :: { [strin
 
 local lists: { [string]: { Place } } = {}
 
+-- Boats are too full for the general rule below: every place by hand. A rower sits with the face to the stern.
+local PLACES: { [string]: { { any } } } = {
+	Skiff = { { "helm", 0, -0.8, math.pi }, { "mend", 0, 4.4, 0 } },
+	Coaster = { { "helm", 0, 16, 0 }, { "sails", 1.6, -2.2, 0 }, { "fore", 0, -15.2, 0 }, { "mend", -4.6, 1.4, math.pi / 2 }, { "watch", 4.4, -5.6, -0.6 } },
+	BellTender = { { "helm", 0, 16.6, 0 }, { "sails", 1.8, -10.4, 0 }, { "fore", 0, -17.4, 0 }, { "mend", -6.6, 3.2, math.pi / 2 }, { "watch", 6.2, -11, -0.6 } },
+}
+
 local function floorAt(hullId: string, x: number, z: number): number
 	for _, f in ShipDeck.floors(hullId) do
 		if x >= f.x0 and x <= f.x1 and z >= f.z0 and z <= f.z1 then
@@ -86,6 +93,13 @@ function Muster.list(hullId: string): { Place }
 	local function add(id: string, x: number, z: number, yaw: number)
 		table.insert(list, { id = id, x = x, y = floorAt(hullId, x, z), z = z, yaw = yaw })
 	end
+	if PLACES[hullId] then
+		for _, p in PLACES[hullId] do
+			add(p[1], p[2], p[3], p[4])
+		end
+		lists[hullId] = list
+		return list
+	end
 	local wheel = ShipDeck.wheel(hullId)
 	table.insert(list, { id = "helm", x = wheel.x, y = wheel.y, z = wheel.z, yaw = 0 })
 	add("sails", hull.beam * 0.14, hull.mast.z + hull.length * 0.05, 0)
@@ -105,6 +119,11 @@ function Muster.list(hullId: string): { Place }
 	end
 	lists[hullId] = list
 	return list
+end
+
+-- What a post is called on this ship.
+function Muster.name(hullId: string, id: string): string
+	return id == "helm" and ShipConfig.helmName(hullId) or Muster.Posts[id].name
 end
 
 function Muster.post(hullId: string, id: string): Place?

@@ -116,7 +116,7 @@ function ShipSim.step(s: State, input: Input, sea: Sea, wind: Wind, dt: number)
 	local n = C.Stations
 	local lift, pitchPush, rollPush, wet, bowSlam, bowDeep = 0, 0, 0, 0, 0, 0
 	local rest = hull.draft
-	local foot = -rest * (1 - C.Sit - C.LoadDeep * (mods.load or 0))
+	local foot = -rest * (1 - (hull.sit or C.Sit) - C.LoadDeep * (mods.load or 0))
 	local lowest = math.huge
 	for i = 1, n do
 		local along = -1 + 2 * (i - 1) / (n - 1) -- -1 at the bow
@@ -162,7 +162,7 @@ function ShipSim.step(s: State, input: Input, sea: Sea, wind: Wind, dt: number)
 	local windLean = 0
 	local offBow = math.acos(clamp(-(wind.x * fx + wind.z * fz), -1, 1))
 	local set = stage(s.sail, "set") * (mods.sails or 1)
-	windLean = (wind.x * rx + wind.z * rz) * C.HeelWind * set * wind.strength
+	windLean = (wind.x * rx + wind.z * rz) * C.HeelWind * set * wind.strength * (hull.rowed and 0 or 1)
 	local lean = -windLean + clamp(s.u * s.r * C.HeelTurn, -C.HeelMost, C.HeelMost) * -1
 	-- roll is softer than pitch: the points give the wave's slope, the lean moves the rest position
 	local list = (mods.list or 0) * (g / (rest * 2.4) + 0.77) -- the push that holds a flooded hull at that angle
@@ -184,7 +184,7 @@ function ShipSim.step(s: State, input: Input, sea: Sea, wind: Wind, dt: number)
 	s.u -= s.u * s.dig * C.DigDrag * dt
 
 	-- way: the wind's push against drag, plus the pull of the wave face
-	local power = hull.speed * stage(s.sail, "speed") * windShare(offBow) * (0.75 + 0.25 * min(wind.strength, 1.5))
+	local power = hull.speed * stage(s.sail, "speed") * (hull.rowed and 1 or windShare(offBow) * (0.75 + 0.25 * min(wind.strength, 1.5)))
 	power *= (mods.speed or 1) * (mods.sails or 1)
 	power *= 1 - (1 - ShipConfig.Combat.BraceSpeed) * s.brace
 	local grip = wet > 0.4 and 1 or C.AirDrag

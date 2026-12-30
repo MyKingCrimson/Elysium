@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: how a hand on deck moves at each kind of work, and where the eleven pieces of the figure go for it.
 -- Dependencies: SailorData.
--- Public: SailorPose.Pieces, .joints(pose, h, w, side?, fore?) -> the joints of any figure (ShipHands moves players with them), .at(job, t, phase) -> pose, .mix(a, b, k) -> pose, .place(who, pose, feet: CFrame, out, n, side?, fore?) -> n (writes one CFrame for each piece; side, fore = how far
+-- Public: SailorPose.Pieces, .joints(pose, h, w, side?, fore?) -> the joints of any figure (ShipHands moves players with them), .at(job, t, phase, grip?) -> pose (grip = { left, right }: where the hands of a rower or of whoever steers by a tiller are, figure space), .mix(a, b, k) -> pose, .place(who, pose, feet: CFrame, out, n, side?, fore?) -> n (writes one CFrame for each piece; side, fore = how far
 --   the deck leans under the figure, radians), .rope(who) -> x, z of the rope a hauler pulls on, .run(t, phase) -> how much of it has come down, .fist(who, side) -> the fist in the forearm's own space.
 --
 -- Hands and feet are given as places and stay there; hips, trunk and head move above them, and elbows and knees follow (that is what keeps a figure from looking like a puppet).
@@ -74,7 +74,8 @@ end
 
 ---------------------------------------------------------------------- the work
 
-local JOBS: { [string]: (number, number) -> Pose } = {}
+export type Grip = { { number } }
+local JOBS: { [string]: (number, number, Grip?) -> Pose } = {}
 
 -- One halyard, one beat: they reach up one hand after the other, then all throw their weight on it together.
 function JOBS.haul(t, ph)
@@ -212,6 +213,28 @@ function JOBS.helm(t, ph)
 	}
 end
 
+-- On the thwart with the face to the stern: legs braced, the back swings with the oars, the arms only finish the stroke.
+function JOBS.row(t, ph, grip)
+	local l, r = grip and grip[1] or { -0.6, 2.5, -1.4 }, grip and grip[2] or { 0.6, 2.5, -1.4 }
+	local reach = clamp((-(l[3] + r[3]) / 2 - 0.45) / 2.1, 0, 1) -- 1 at the catch, 0 at the finish
+	local breath = sin(t * 1.5 + ph)
+	return {
+		L = { l[1], l[2], l[3], 0 }, R = { r[1], r[2], r[3], 0 }, EL = 0.3, ER = 0.3,
+		hip = { 0, 1.55, 0.05, 0 }, UT = { -9 + 33 * reach + breath, 0, 0 }, HD = { 3 - 6 * reach, 0, 24 * glance(t, ph + 2, 4.2) },
+		FL = { -0.55, 0.12, -2.15 }, FR = { 0.55, 0.12, -2.15 },
+	}
+end
+
+-- One hand behind the back on the tiller, the other on the hip or the rail, eyes ahead.
+function JOBS.tiller(t, ph, grip)
+	local h = grip and grip[2] or { 0.75, 2.9, 0.5 }
+	local side, look = drift(t * 0.3, ph + 1), glance(t, ph + 3, 2.9)
+	return {
+		R = { h[1], h[2], h[3], 0 }, L = { -1.5, 2.95, -0.25, 1 }, ER = 0.55, EL = 0.95,
+		hip = { 0.12 * side + 0.12 * (h[1] - 0.75), 0.06, 0, -10 }, UT = { 3 + side, -2 * side, -10 }, HD = { -2, 0, 18 + 20 * look }, FL = { -0.72, 0, -0.35 }, FR = { 0.72, 0, 0.35 },
+	}
+end
+
 -- Behind a mounted bow: cheek to the stock, the front hand under it, the weight ready for the throw of it.
 function JOBS.aim(t, ph)
 	local a, b = drift(t * 0.5, ph + 1), sin(t * 1.5 + ph)
@@ -257,8 +280,8 @@ function JOBS.brace(t, ph)
 	}
 end
 
-function SailorPose.at(job: string, t: number, phase: number): Pose
-	return (JOBS[job] or JOBS.stand)(t, phase)
+function SailorPose.at(job: string, t: number, phase: number, grip: Grip?): Pose
+	return (JOBS[job] or JOBS.stand)(t, phase, grip)
 end
 
 function SailorPose.mix(a: Pose, b: Pose, k: number): Pose

@@ -448,15 +448,15 @@ local function drawHud(now: number, dt: number)
 	end
 	local b = battery()
 	local left = b and math.max(0, (ready[b] or 0) - now) or 0
-	local set = ShipConfig.Sails[want.sail].name
+	local set = ShipConfig.stageName(ship.hull, want.sail)
 	local every = want.sail == ShipConfig.MostSail
 	if every and ship.predict.sim.sail < ShipConfig.MostSail - 1 + 0.05 then
-		set = ShipConfig.Sails[ShipConfig.MostSail - 1].name -- she only carries it out of a fight, with enough hands
+		set = ShipConfig.stageName(ship.hull, ShipConfig.MostSail - 1) -- she only carries it out of a fight, with enough hands
 	end
-	local state = not b and "Look to port or starboard to aim" or left > 0 and string.format("Loading %.0f", math.ceil(left)) or "Ready"
+	local state = not next(ShipConfig.hull(ship.hull).batteries) and "No bows aboard" or not b and "Look to port or starboard to aim" or left > 0 and string.format("Loading %.0f", math.ceil(left)) or "Ready"
 	local p, w = ship.predict.pose, wind()
 	local along = -(w.x * math.sin(p.yaw) + w.z * math.cos(p.yaw)) -- 1: it blows where she goes
-	local blow = along > 0.6 and "Wind behind" or along > -0.35 and "Wind on the beam" or "Into the wind"
+	local blow = ShipConfig.hull(ship.hull).rowed and "Two oars" or along > 0.6 and "Wind behind" or along > -0.35 and "Wind on the beam" or "Into the wind"
 	local r, foam, sx, sz = nil, 0, 0, 0
 	if sea.whirl then
 		r, foam, sx, sz = sea.whirl(p.x, p.z, now)
@@ -587,7 +587,7 @@ local function helmTaken(id: number)
 	end
 	helm, bookOpen = true, false
 	local wheel = ShipDeck.wheel(ships[id].hull)
-	ShipClient.hold(wheel.x, wheel.y, wheel.z, 0)
+	ShipClient.hold(wheel.x, wheel.y, wheel.z, wheel.yaw or 0)
 	local s = ships[id].predict
 	want.sail, want.rudder, want.brace = math.round(s.sim.sail), 0, false
 	look.yaw, look.pitch = 0, -0.2
@@ -772,7 +772,7 @@ function on.lashed(a: number, b: number)
 end
 function on.refused(what: string, why: string)
 	if what == "helm" and why == "taken" then
-		UI.toast("Ship", "The wheel is taken", "One captain at a time.", "warn", 3)
+		UI.toast("Ship", (mine and ShipConfig.helmName(ships[mine].hull) or "The wheel") .. (mine and ShipConfig.hull(ships[mine].hull).rowed and " are taken" or " is taken"), "One captain at a time.", "warn", 3)
 	elseif what == "fire" and why == "no oil" then
 		UI.toast("Ship", "No oil in the hold", "Bone and iron still fly.", "warn", 3)
 	elseif what == "lash" and why ~= "gone" then
@@ -807,10 +807,11 @@ local function frame(dt: number)
 			if ship.sinkingAt then
 				pose.y = Sea.height(pose.x, pose.z, now) - sinkOffset(ship, now)
 			end
-			local cf = ship.view:pose(pose, s, now)
+			local cf = ship.view:pose(pose, s, now, far)
 			ship.view:clear(id == mine and sightFrom or nil, dt)
 			ShipFire.show(id, ship.hull, cf, ship.burning, ship.crippled, wind(), far)
 			local brace = ship.predict.input.brace
+			ship.crew.sail, ship.crew.rudder = s.sail, s.rudder -- a rower pulls as hard as she is told to go
 			ship.crew:pose(cf, brace and not ship.sinkingAt, now, ship.sinkingAt and math.huge or far, ship.mending, ShipClient.stage(ship))
 			if brace and not ship.called and id == mine then
 				ship.crew:shout()

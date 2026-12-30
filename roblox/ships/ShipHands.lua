@@ -100,11 +100,18 @@ local function one(ship: any, id: number, post: string, userId: number, now: num
 		return true
 	end
 	local job = ShipHands.JOBS[post]
+	local hum = char:FindFirstChildOfClass("Humanoid")
 	if post == "mend" and not ship.mending then
 		job = "stand"
 	end
 	local phase = ShipCrew.phase(ship.hull, post)
-	local what = SailorPose.at(job, now, phase)
+	local grip = nil
+	if post == "helm" then
+		job = ShipCrew.steering(ship.hull)
+		local tall = (hum and hum.HipHeight > 0 and root.Size.Y / 2 + hum.HipHeight or CFG.Tall) / 3
+		grip = ShipDeck.grip(ship.hull, p, tall, tall, now, ship.predict.sim.sail, ship.predict.sim.rudder)
+	end
+	local what = SailorPose.at(job, now, phase, grip)
 	if job == "aim" then
 		local since = now - (kicks[id .. post] or -10)
 		if since < CFG.Kick then
@@ -123,7 +130,6 @@ local function one(ship: any, id: number, post: string, userId: number, now: num
 	end
 	-- the body stands upright on its own two feet; the work is where the leaning deck is
 	local tall = CFG.Tall
-	local hum = char:FindFirstChildOfClass("Humanoid")
 	if hum and hum.HipHeight > 0 then
 		tall = root.Size.Y / 2 + hum.HipHeight
 	end

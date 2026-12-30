@@ -1,10 +1,11 @@
 """Purpose: the parts every ship of the fleet is put together from: hull lines, planking, decks, masts, sails, rigging, houses, lanterns.
 Dependencies: meshkit.py, numpy.
-Public: Ship(name, **lines) with .hull, .deck, .bulkhead, .house, .mast, .square, .sheet, .shrouds, .line, .oars, .lantern, .barrel, .wheel, .windows, .ribs, .meshes.
+Public: Ship(name, **lines) with .hull, .deck, .bulkhead, .house, .mast, .square, .sheet, .shrouds, .line, .oars, .lantern, .barrel, .wheel, .windows, .ribs, .meshes; and for the game (game.py): .falling(), .turning(name, at), .sails, .post, .places.
 
 Ship space as in ShipConfig: X starboard, Y up from the waterline, Z aft, one unit = one stud.
 """
 import math
+from contextlib import contextmanager
 import numpy as np
 from meshkit import Mesh, V, bez, rng, rotx, roty, rotz
 
@@ -28,14 +29,31 @@ class Ship:
         self.name = name
         self.__dict__.update({**self.LINES, **k})
         self.meshes, self.tints = {}, {}
+        self.sails, self.places, self.post, self._over = [], {}, None, {}
 
     def m(self, name, tex, smooth=30, tint=None):
         """The mesh of that name, made the first time it is asked for."""
+        name = self._over.get(name, name)
         if name not in self.meshes:
             self.meshes[name] = Mesh(name, tex, smooth)
             if tint is not None:
                 self.meshes[name].tint = tint
         return self.meshes[name]
+
+    @contextmanager
+    def falling(self):
+        """What is drawn in here goes over the side with the broken main mast; its ropes part and are gone."""
+        was, self._over = self._over, {"Masts": "MastMain", "Iron": "IronMain", "Rope": "RopeStay"}
+        yield
+        self._over = was
+
+    @contextmanager
+    def turning(self, name, at):
+        """What is drawn in here is one mesh that turns about `at`: a tiller, an oar."""
+        was, self._over = self._over, {k: name for k in ("Hull", "Deck", "Iron")}
+        self.m(name, "wood_deck", 35).pivot = V(*at)
+        yield
+        self._over = was
 
     wood = property(lambda s: s.m("Hull", "wood_hull", 25))
     planks = property(lambda s: s.m("Deck", "wood_deck", 20))
@@ -214,10 +232,18 @@ class Ship:
         t.tube([p + V(0, h, 0) for p in P], r * 1.7, 4, twist=PI / 4)
 
     # ---------------------------------------------------------------- masts, sails, rigging
-    def mast(self, z, y0, h, r, rake=.04, mesh=None, x=0, bands=5, xrake=0):
+    def mast(self, z, y0, h, r, rake=.04, mesh=None, x=0, bands=5, xrake=0, breaks=None):
+        """breaks: how far above its foot it snaps; the stump under that stays."""
         w = mesh or self.m("Masts", "wood_hull", 40)
         at = lambda y: V(x + xrake * (y - y0), y, z + rake * (y - y0))
-        w.tube([at(y0 + h * k) for k in np.linspace(0, 1, 6)], [r * (1 - .62 * k) for k in np.linspace(0, 1, 6)], 8, up=(0, 0, 1), s=.09)
+        b = (breaks or 0) / h
+        w.tube([at(y0 + h * k) for k in np.linspace(b, 1, 6)], [r * (1 - .62 * k) for k in np.linspace(b, 1, 6)], 8, up=(0, 0, 1), s=.09)
+        if breaks:
+            q = self.m("Stump", "wood_hull", 40)
+            q.tube([at(y0), at(y0 + breaks)], [r, r * (1 - .62 * b)], 8, up=(0, 0, 1), s=.09)
+            for i in range(6):  # torn wood, hidden inside the mast until it goes
+                a = i * 1.05; d = V(math.cos(a), 0, math.sin(a)) * r * .55; q.tube([at(y0 + breaks - r) + d, at(y0 + breaks + r * (1.2 + .9 * (i * 7 % 3))) + d * .7], [r * .3, .01], 3, up=(1, 0, 0), cap=False)
+            self.post = dict(z=float(at(y0 + breaks)[2]), foot=y0 + breaks, top=y0 + h)
         for k in np.linspace(.12, .8, bands):
             y, rr = y0 + h * k, r * (1 - .62 * k) * 1.09
             self.iron.loft([ring(at(y - r * .2), rr, 8), ring(at(y + r * .2), rr, 8)], capends=False)
@@ -247,10 +273,11 @@ class Ship:
         m.quadgrid(rows, lambda i, j: (j / (n - 1) * .98 + .01, 1 - i / (k - 1) * .98 - .01))
         return put(c)
 
-    def sheet(self, name, corners, belly=(1, 0, 0), tint=(1, 1, 1), rows=8, cols=8, battens=0, br=.2, tex="canvas", bow=(0, 0, 0, 0), bmesh=None):
+    def sheet(self, name, corners, belly=(1, 0, 0), tint=(1, 1, 1), rows=8, cols=8, battens=0, br=.2, tex="canvas", bow=(0, 0, 0, 0), bmesh=None, opens=(0, 1)):
         """A sail between four corners: head fore, head aft, foot aft, foot fore. bow: how far each edge (head, leech, foot, luff) swells out."""
         A, B, C, D = [V(*c) for c in corners]
         b = V(*belly)
+        self.sails.append(dict(name=name, head=(A, B), opens=opens, falls="MastMain" in self._over.values(), tint=tint, tex=tex, drop=float(np.linalg.norm(D - A)), belly=b))
         g = []
         def out(p, q):
             d = (q - p) / (np.linalg.norm(q - p) + 1e-9)
@@ -352,7 +379,10 @@ class Ship:
 
     def grow(self, k):
         """Her whole body k times as large; people stay as they are."""
-        for m in self.meshes.values(): m.v = [p * k for p in m.v]
+        for m in self.meshes.values(): m.v, m.pivot = [p * k for p in m.v], m.pivot * k
+        for s in self.sails: s["head"], s["drop"] = tuple(p * k for p in s["head"]), s["drop"] * k
+        self.places = {n: V(*p) * k for n, p in self.places.items()}
+        if self.post: self.post = {n: q * k for n, q in self.post.items()}
         self.size = k
         return self
 

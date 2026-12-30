@@ -1,5 +1,5 @@
 """Purpose: paints the fleet's pictures and writes a ship as a model file, with the shade of her corners baked into the vertices.
-Dependencies: numpy, Pillow, bpy, fleet.py. Public: python3 finish.py <out folder> <ship,ship...>  ->  <ship>.glb, <ship>.json; paint(folder) -> the pictures.
+Dependencies: numpy, Pillow, bpy, fleet.py. Public: python3 finish.py <out folder> <ship,ship...>  ->  <ship>.glb, <ship>.json; paint(folder), pictures(folder) -> the pictures.
 """
 import json, math, os, sys
 import numpy as np
@@ -46,10 +46,10 @@ def paint(out):
 
 def write(ship, out, tex, bake=True):
     import bpy
-    from mathutils import Vector
+    from mathutils import Matrix, Vector
     from mathutils.bvhtree import BVHTree
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    solid = [m for m in ship.meshes.values() if m.f and not m.name.startswith(("Sail", "Rope", "Glow", "Lamp", "Panes", "Seam", "Pennant", "Awning"))]
+    solid = [m for m in ship.meshes.values() if m.f and not m.name.startswith(("Sail", "Rope", "Glow", "Lamp", "Panes", "Seam", "Pennant", "Awning", "Furled"))]
     vs, fs = [], []
     for m in solid: b = len(vs); vs += [tuple(p) for p in m.v]; fs += [[i + b for i in f] for f in m.f]
     tree = BVHTree.FromPolygons(vs, fs); r = np.random.default_rng(3); dirs = r.normal(size=(28, 3)); dirs /= np.linalg.norm(dirs, axis=1)[:, None]; dirs = [Vector(d) for d in dirs]
@@ -68,13 +68,13 @@ def write(ship, out, tex, bake=True):
         for f, uv in zip(m.f, m.uv):
             q = [idx[i] for i in f]; keep = [i for i in range(len(q)) if q[i] != q[i - 1]]; q, t = [q[i] for i in keep], [uv[i] for i in keep]
             if len(set(q)) == len(q) >= 3: faces.append(q); uvs.append(t)
-        me = bpy.data.meshes.new(m.name); me.from_pydata(pts, [], faces)
+        me = bpy.data.meshes.new(m.name); R = getattr(m, "turn", np.eye(3)); me.from_pydata([tuple((np.array(p) - m.pivot) @ R) for p in pts], [], faces)
         if len(me.polygons) != len(faces): raise SystemExit("lost faces in " + m.name)
         me.uv_layers.new(name="UVMap").data.foreach_set("uv", [c for t in uvs for p in t for c in p])
         me.polygons.foreach_set("use_smooth", [True] * len(faces)); me.update(); me.set_sharp_from_angle(angle=math.radians(m.smooth))
         col = me.color_attributes.new("Color", "BYTE_COLOR", "CORNER"); tint = getattr(m, "tint", (1, 1, 1)); shade = bake and m in solid
         for po in me.polygons:
-            n = Vector(po.normal); c0 = Vector(po.center)
+            n = Vector(R @ np.array(po.normal)); c0 = Vector(R @ np.array(po.center) + m.pivot)
             for li in po.loop_indices:
                 sh = 1.0
                 if shade:
@@ -86,16 +86,21 @@ def write(ship, out, tex, bake=True):
                             if tree.ray_cast(o, d, reach)[0] is not None: hit += w
                     sh = 1 - .70 * (hit / max(tot, 1e-6)) ** 1.1
                 col.data[li].color_srgb = tuple(min(1, sh * q) for q in tint) + (1,)
-        me.materials.append(material(m.tex)); ob = bpy.data.objects.new(m.name, me); bpy.context.collection.objects.link(ob)
+        me.materials.append(material(m.tex)); ob = bpy.data.objects.new(m.name, me); ob.matrix_world = Matrix([[*R[i], m.pivot[i]] for i in range(3)] + [[0, 0, 0, 1]]); bpy.context.collection.objects.link(ob)
         t = sum(len(f) - 2 for f in faces); info["meshes"][m.name] = t; info["total"] += t
     json.dump(info, open(f"{out}/{ship.name}.json", "w"), indent=1)
     bpy.ops.export_scene.gltf(filepath=f"{out}/{ship.name}.glb", export_format="GLB", export_yup=False, export_vertex_color="ACTIVE", export_all_vertex_colors=False)
     print(ship.name, info["total"])
+    return info["meshes"]
+
+def pictures(out):
+    """Paints the fleet's own pictures into the folder; returns where each picture lies."""
+    base = "/mnt/project-files/ships/model/tex/"
+    os.makedirs(out, exist_ok=True); paint(out)
+    return dict(wood_hull=base + "ship wood hull.png", wood_deck=out + "/shipdeck.png", bone=base + "ship bone.png", iron=base + "ship rusty iron.png", rope=base + "ship rope.png", glow=base + "ship lantern glow.png", canvas=base + "ship sail cloth grey.png",
+                **{n: f"{out}/{n}.png" for n in ("ghostwood", "frostcloth", "copper", "ashdeck")})
 
 if __name__ == "__main__":
     import fleet
-    out, base = sys.argv[1], "/mnt/project-files/ships/model/tex/"
-    os.makedirs(out, exist_ok=True); paint(out)
-    tex = dict(wood_hull=base + "ship wood hull.png", wood_deck=out + "/shipdeck.png", bone=base + "ship bone.png", iron=base + "ship rusty iron.png", rope=base + "ship rope.png", glow=base + "ship lantern glow.png", canvas=base + "ship sail cloth grey.png",
-               **{n: f"{out}/{n}.png" for n in ("ghostwood", "frostcloth", "copper", "ashdeck")})
-    for n in sys.argv[2].split(","): write(fleet.build(n), out, tex)
+    tex = pictures(sys.argv[1])
+    for n in sys.argv[2].split(","): write(fleet.build(n), sys.argv[1], tex)

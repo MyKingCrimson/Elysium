@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: every number and every fact about ships: hulls, weapons, upgrades, sail stages. No logic.
 -- Dependencies: none (plain numbers, so the offline tests run the same file).
--- Public: ShipConfig.Hulls, .Weapons, .Upgrades, .Sails, .Sim, .Combat, .Net, .hull(id), .weapon(id).
+-- Public: ShipConfig.Hulls, .Weapons, .Upgrades, .Sails, .Sim, .Combat, .Net, .hull(id), .weapon(id), .stageName(hullId, stage), .helmName(hullId).
 --
 -- Lore: the sourcebook has no gunpowder, so nothing here burns powder. Ship weapons
 -- are sprung with leviathan sinew over bone, and fire is dwarf whale oil, which burns
@@ -19,6 +19,9 @@ export type Hull = {
 	mast: { z: number, foot: number, top: number },
 	batteries: { [string]: { weapon: string, count: number, from: number, to: number, y: number } },
 	weakPoints: { Vec }, sections: { Box }, beachable: boolean, oars: number, craftable: boolean,
+	rowed: boolean?, -- oars instead of sails: no wind, no mast to lose, no cloth to tear
+	sit: number?, -- how deep she rides, where Sim.Sit would put a small boat's boards under water
+	oarlock: Vec?, tiller: Vec?, -- the place the oars turn on (starboard; port is its mirror), and the place of the tiller's post
 }
 export type Weapon = {
 	name: string, kind: string, arc: number, reload: number, stagger: number,
@@ -66,6 +69,7 @@ ShipConfig.Sails = {
 	[3] = { name = "Full sail", speed = 1.0, turn = 0.58, set = 1.0, cameraBack = 16 },
 	[4] = { name = "Every sail", speed = 1.38, turn = 0.34, set = 1.12, cameraBack = 34 }, -- for the long way: nobody fights like this
 }
+ShipConfig.Strokes = { [0] = "Oars in", "Slow stroke", "Steady stroke", "Hard stroke", "Every breath" } -- the same stages on a boat that is rowed
 ShipConfig.SailLag = 1.3 -- seconds for the crew to work one stage
 ShipConfig.MostSail = 4
 ShipConfig.EverySail = { Quiet = 20, Set = 2.9 } -- seconds since the last blow or volley, and the stage she must have reached, before every sail goes up
@@ -101,18 +105,42 @@ ShipConfig.Weapons = {
 } :: { [string]: Weapon }
 
 ShipConfig.Hulls = {
-	Coaster = {
-		name = "Coaster", lore = "A fishing boat of the Orchard harbours. It pays its prayer-toll and keeps to the shelf.",
-		tier = 1, length = 26, beam = 8.5, draft = 1.6, deck = 1.8, mass = 1, crew = { min = 1, max = 3 },
-		speed = 38, accel = 0.62, drag = 0.55, sway = 2.4, turn = 0.62, turnLag = 0.45, rudderLag = 0.25,
-		hullHealth = 260, sailHealth = 90, batteries = {
-			swivel = { weapon = "RailBow", count = 1, from = -9, to = -9, y = 3.2 },
-		},
-		mast = { z = -1, foot = 5, top = 24 }, -- where the main mast breaks, and its top
+	Skiff = {
+		name = "Harbour skiff", lore = "Two oars, a rope and three lobster pots. Every captain began in one, and most would rather not say so.",
+		tier = 1, length = 27, beam = 7.8, draft = 0.75, deck = 1.02, mass = 0.5, crew = { min = 1, max = 2 },
+		speed = 24, accel = 0.8, drag = 0.7, sway = 2.8, turn = 0.8, turnLag = 0.3, rudderLag = 0.2,
+		hullHealth = 120, sailHealth = 40, batteries = {},
+		mast = { z = 0, foot = 1.5, top = 4 }, -- she has none: this is where she burns
 		weakPoints = {}, sections = {
-			{ id = "bow", min = v(-4.2, -1.6, -13), max = v(4.2, 2.6, -3) },
-			{ id = "stern", min = v(-4.2, -1.6, -3), max = v(4.2, 2.6, 13) },
-		}, beachable = true, oars = 2, craftable = true,
+			{ id = "bow", min = v(-3.9, -0.8, -13.5), max = v(3.9, 3, -2) },
+			{ id = "stern", min = v(-3.9, -0.8, -2), max = v(3.9, 3, 13.5) },
+		}, beachable = true, oars = 2, craftable = true, rowed = true, sit = 0.05, oarlock = v(3.6, 2.94, 0.74),
+	},
+	Coaster = {
+		name = "Orchard coaster", lore = "A fishing boat of the Orchard harbours. It pays its prayer-toll and keeps to the shelf.",
+		tier = 1, length = 45, beam = 14.4, draft = 2.3, deck = 1.9, mass = 1.6, crew = { min = 1, max = 3 },
+		speed = 40, accel = 0.55, drag = 0.5, sway = 2.3, turn = 0.54, turnLag = 0.5, rudderLag = 0.28,
+		hullHealth = 320, sailHealth = 110, batteries = {
+			swivel = { weapon = "RailBow", count = 1, from = -17.4, to = -17.4, y = 8.4 },
+		},
+		mast = { z = -4.7, foot = 6.75, top = 38.3 }, -- where the main mast breaks, and its top
+		weakPoints = {}, sections = {
+			{ id = "bow", min = v(-6, -2.3, -22.5), max = v(6, 5.2, -5) },
+			{ id = "stern", min = v(-7.2, -2.3, -5), max = v(7.2, 4.6, 22.5) },
+		}, beachable = true, oars = 0, craftable = true, sit = 0.3, tiller = v(0, 6.2, 22.3),
+	},
+	BellTender = {
+		name = "Bell tender", lore = "A squat hull with a diving bell over the stern. She goes slowly to where the others will not go at all.",
+		tier = 1, length = 51, beam = 20.4, draft = 2.6, deck = 2.2, mass = 2.6, crew = { min = 1, max = 4 },
+		speed = 30, accel = 0.42, drag = 0.5, sway = 2.4, turn = 0.42, turnLag = 0.65, rudderLag = 0.32,
+		hullHealth = 460, sailHealth = 90, batteries = {
+			swivel = { weapon = "RailBow", count = 1, from = -20, to = -20, y = 7.2 },
+		},
+		mast = { z = -12.3, foot = 7, top = 30.5 },
+		weakPoints = {}, sections = {
+			{ id = "bow", min = v(-9, -2.6, -25.5), max = v(9, 5, -8) },
+			{ id = "stern", min = v(-10.2, -2.6, -8), max = v(10.2, 4.5, 25.5) },
+		}, beachable = false, oars = 0, craftable = true, sit = 0.3, tiller = v(0, 5, 23.6),
 	},
 	Longship = {
 		name = "Dalbry longship", lore = "Built on the fjords of Dalbry: shallow, quick, rowed when the wind dies, run up any beach.",
@@ -170,12 +198,13 @@ ShipConfig.Hulls = {
 -- Not here on purpose: Titans (six survive, one per house, none may be built without a
 -- leviathan rite) and ghostwood (eleven hulls exist). They are the houses' ships, met at sea.
 
-ShipConfig.HullOrder = { "Coaster", "Longship", "WhiteOak", "Jaeger" }
+ShipConfig.HullOrder = { "Skiff", "Coaster", "BellTender", "Longship", "WhiteOak", "Jaeger" }
 
 -- Where her lanterns throw their light from: over the stern, and at the prow when a deep-water lantern is fitted.
 ShipConfig.Lamps = {
 	Jaeger = { stern = v(0, 27, 48), prow = v(0, 19.5, -74) }, WhiteOak = { stern = v(0, 22.7, 40), prow = v(0, 16.4, -62) },
-	Longship = { stern = v(0, 9, 30), prow = v(0, 9, -33) }, Coaster = { stern = v(0, 6, 11), prow = v(0, 6, -12) },
+	Longship = { stern = v(0, 9, 30), prow = v(0, 9, -33) }, 
+	Skiff = { stern = v(0, 5, 11.2), prow = v(0, 6.2, -14.9) }, Coaster = { stern = v(2.6, 8.9, 20), prow = v(0, 12.2, -23.8) }, BellTender = { stern = v(7.8, 9.3, 18.9), prow = v(0, 12, -27.7) },
 } :: { [string]: { stern: Vec, prow: Vec } }
 
 -- Where new planks go on when the hull is mended at sea, one place per repair: starboard is +x, turn follows the bend of the side.
@@ -190,12 +219,19 @@ ShipConfig.Boards = {
 }
 -- The first is where the plank for the menders hangs (ShipDeck.stage).
 ShipConfig.Planks = {
+	Skiff = { { x = -3.91, y = 1.76, z = -2, turn = -0.07 }, { x = 3.94, y = 1.76, z = 2.4, turn = -0.03 }, { x = -3.77, y = 1.76, z = 5.2, turn = 0.09 }, { x = 3.43, y = 1.76, z = -5.4, turn = 0.21 } },
+	Coaster = { { x = -6.87, y = 2.7, z = -2.4, turn = -0.04 }, { x = 6.91, y = 2.7, z = 2.2, turn = -0.01 }, { x = -6.67, y = 2.7, z = 8, turn = 0.07 }, { x = 6.19, y = 2.7, z = -8.6, turn = 0.19 }, { x = -6.14, y = 2.7, z = 13.5, turn = 0.12 }, { x = 5.18, y = 2.7, z = -12.6, turn = 0.31 } },
+	BellTender = { { x = -9.56, y = 2.7, z = -2.6, turn = -0.01 }, { x = 9.55, y = 2.7, z = 2.6, turn = -0.01 }, { x = -9.35, y = 2.7, z = 9.5, turn = 0.05 }, { x = 9.21, y = 2.7, z = -9, turn = 0.12 }, { x = -8.83, y = 2.7, z = 16.5, turn = 0.09 }, { x = 8.04, y = 2.7, z = -14.5, turn = 0.32 } },
 	Jaeger = { { x = -11.7, y = 11.5, z = -4.3, turn = 0 }, { x = 11.7, y = 11.5, z = 4.3, turn = 0 }, { x = -10.8, y = 11.5, z = 20.2, turn = -0.06 }, { x = 11.2, y = 11.5, z = -12.4, turn = 0.08 }, { x = 10, y = 11.5, z = 28.6, turn = -0.09 }, { x = -8.6, y = 11.5, z = -28.4, turn = -0.24 } },
 	WhiteOak = { { x = -9.8, y = 9.7, z = -3.6, turn = 0 }, { x = 9.8, y = 9.7, z = 3.6, turn = 0 }, { x = -9.1, y = 9.7, z = 17, turn = -0.06 }, { x = 9.4, y = 9.7, z = -10.4, turn = 0.08 }, { x = 8.4, y = 9.7, z = 24, turn = -0.09 }, { x = -7.2, y = 9.7, z = -23.9, turn = -0.24 } },
 } :: { [string]: { { x: number, y: number, z: number, turn: number } } }
 
+-- How large the boards of a repair are on her: a skiff is not mended with a Jaeger's planking.
+ShipConfig.BoardSize = { Skiff = 0.34, Coaster = 0.52, BellTender = 0.52 } :: { [string]: number }
+
 -- The colour of the sails. Their picture is undyed cloth (ShipMeshes.Pale); a fitted set of sails brings its own.
 ShipConfig.Cloth = "#551523"
+ShipConfig.Cloths = { Coaster = "#A8845F", BellTender = "#A98C5C" } :: { [string]: string } -- working boats: tan bark and ochre
 
 -- What a fitted part does to how she looks, besides its own mesh Fit_<id> (ShipMeshes.<hull>Fits): cloth and bow colours, and the light.
 ShipConfig.Looks = {
@@ -283,6 +319,17 @@ ShipConfig.Net = {
 	ClimbSpeed = 12, -- studs/s above which nobody gets a hold
 	DeckReach = 1.5, -- studs outside the deck boxes at which a sailor still rides the ship
 }
+
+-- What the captain calls the stage she is under.
+function ShipConfig.stageName(id: string, sail: number): string
+	return ShipConfig.hull(id).rowed and ShipConfig.Strokes[sail] or ShipConfig.Sails[sail].name
+end
+
+-- What she is steered with.
+function ShipConfig.helmName(id: string): string
+	local h = ShipConfig.hull(id)
+	return h.rowed and "The oars" or h.tiller and "The tiller" or "The wheel"
+end
 
 function ShipConfig.hull(id: string): Hull
 	return assert(ShipConfig.Hulls[id], "no such hull: " .. id)

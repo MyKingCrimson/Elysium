@@ -332,7 +332,7 @@ function on.orders(ship, sail: number, sailBefore: number)
 	local c = crewed[ship.id]
 	local p = c and c.m.at.sails and byId(c.m.at.sails)
 	if p and sail ~= sailBefore then
-		ShipService.send(p, "order", "sail", ShipConfig.Sails[sail].name)
+		ShipService.send(p, "order", "sail", ShipConfig.stageName(ship.hull, sail))
 	end
 end
 

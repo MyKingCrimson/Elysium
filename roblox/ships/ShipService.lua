@@ -731,7 +731,7 @@ local function setSail(player: Player, root: BasePart, id: string): any
 			task.wait(SAIL.Every)
 		end
 	end)
-	return { ok = true, msg = hull.name .. ": you are aboard. Press E at the wheel, then make sail." }
+	return { ok = true, msg = ("%s: you are aboard. Press E at %s, then %s."):format(hull.name, string.lower(ShipConfig.helmName(id)), hull.rowed and "row" or "make sail") }
 end
 
 -- F2 menu: ServerStorage.ShipAdmin:Invoke("catalog" | "spawn" | "sail" | "whirl" | "hit" | "mend" | "clear", player, args) -> { ok, msg } or the list

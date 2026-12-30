@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: the hired hands of a ship at their work: on the halyards, at the bows, at the lookout, on a plank over the side while they mend her, all down together at "Brace".
 -- Dependencies: ShipConfig, ShipDeck, ShipGunnery, Muster, SailorData, SailorPose, ElysiumTheme, ElysiumUI; ReplicatedStorage.ShipMeshes.Sailors (<who>_<piece>, see README; without it plain figures stand in). Client only; decoration, never part of the rules.
--- Public: ShipCrew.places(hullId) -> { { x, y, z, yaw, post, job, who } }, .new(hullId, parent) -> crew; crew:pose(cf, brace, now, distance, mending, stage?), crew:held({ post = userId }) (the hand there steps aside), crew:shout(), crew:destroy(); ShipCrew.setQuality(level), .Apart, .phase(hullId, post).
+-- Public: ShipCrew.places(hullId) -> { { x, y, z, yaw, post, job, who } }, .new(hullId, parent) -> crew; crew:pose(cf, brace, now, distance, mending, stage?), crew:held({ post = userId }) (the hand there steps aside), crew:shout(), crew:destroy(); ShipCrew.setQuality(level), .Apart, .phase(hullId, post), .steering(hullId) -> job; crew.sail, crew.rudder: what a hired rower goes by.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -34,7 +34,7 @@ local quality = 2
 local PHASE = 0.37 -- no two hands move alike
 
 -- Who does which work. The rest of the crew is dealt out in turn.
-local AT_POST = { sails = { "BoatAesir", "haul" }, mend = { "SeWright", "rail" }, watch = { "SeCaller", "look" }, oil = { "BayMender", "lamp" }, fore = { "Fisher", "rail" } }
+local AT_POST = { sails = { "BoatAesir", "haul" }, mend = { "SeWright", "rail" }, watch = { "SeCaller", "look" }, oil = { "BayMender", "lamp" }, fore = { "Fisher", "rail" }, helm = { "Fisher", "row" } }
 local OTHERS = { "SeMender", "BoatWoman", "Fisher", "BayMender", "BoatAesir" }
 local PIECES: { string } = SailorPose.Pieces
 
@@ -48,7 +48,14 @@ local AWAY = CFrame.new(0, -5000, 0) -- below the world: cheaper than making and
 -- Where they stand: one at every post but the wheel, then one behind each bow. Facing outboard.
 function ShipCrew.places(hullId: string): { { x: number, y: number, z: number, yaw: number, post: string?, job: string, who: string } }
 	local list: { any } = {}
+	local rowed = ShipConfig.hull(hullId).rowed
 	for _, p in Muster.list(hullId) do
+		if rowed then -- one pair of oars, one hand: whoever comes to row sends them ashore
+			if p.id == "helm" then
+				table.insert(list, { x = p.x, y = p.y, z = p.z, yaw = p.yaw, post = "helm", who = AT_POST.helm[1], job = "row" })
+			end
+			continue
+		end
 		if p.id ~= "helm" and p.id ~= "port" and p.id ~= "starboard" then
 			table.insert(list, { x = p.x, y = p.y, z = p.z, yaw = p.yaw, post = p.id, who = AT_POST[p.id][1], job = AT_POST[p.id][2] })
 		end
@@ -66,6 +73,9 @@ function ShipCrew.places(hullId: string): { { x: number, y: number, z: number, y
 		if y then
 			table.insert(list, { x = x, y = y, z = z, yaw = yaw, post = x < 0 and "port" or "starboard", who = OTHERS[#list % #OTHERS + 1], job = "rail" })
 		end
+	end
+	if rowed then
+		return list
 	end
 	local hull = ShipConfig.hull(hullId)
 	local wheel, mast = ShipDeck.wheel(hullId), hull.mast
@@ -102,6 +112,12 @@ function ShipCrew.phase(hullId: string, post: string): number
 	return 0
 end
 
+-- How somebody stands at what she is steered with: SailorPose's job.
+function ShipCrew.steering(hullId: string): string
+	local h = ShipConfig.hull(hullId)
+	return h.rowed and "row" or h.tiller and "tiller" or "helm"
+end
+
 function ShipCrew.setQuality(level: number)
 	quality = math.clamp(level, 0, 3)
 end
@@ -110,7 +126,7 @@ function ShipCrew.new(hullId: string, parent: Instance): any
 	local places = ShipCrew.places(hullId)
 	local self = setmetatable({
 		hull = hullId, places = places, parent = parent, parts = {}, frames = {}, hands = 0, brace = false, called = -10, folder = Instance.new("Folder"), away = {}, holds = {},
-		rig = {}, rigged = false, lines = {} :: { any }, ropes = {}, ropeFrames = {}, frame = 0, was = nil :: CFrame?,
+		rig = {}, rigged = false, lines = {} :: { any }, ropes = {}, ropeFrames = {}, frame = 0, was = nil :: CFrame?, sail = 0, rudder = 0,
 	}, ShipCrew)
 	self.folder.Name = "Crew"
 	return self
@@ -335,7 +351,8 @@ function ShipCrew.pose(self: any, cf: CFrame, brace: boolean, now: number, dista
 				k = 0
 			end
 		end
-		local pose = SailorPose.at(job, now, phase)
+		local d = SailorData[at.who]
+		local pose = SailorPose.at(job, now, phase, job == "row" and ShipDeck.grip(self.hull, at, d.h, d.w, now, self.sail, self.rudder) or nil)
 		if k > 0 then
 			pose = SailorPose.mix(pose, SailorPose.at("brace", now, phase), k)
 		end

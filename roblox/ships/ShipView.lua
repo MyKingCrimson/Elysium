@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: draws one ship: the hull's meshes or a plain stand-in, sails that fill, tear and furl, the mast that breaks, bolts in the air, the aiming line, spray.
--- Dependencies: ReplicatedStorage.ShipMeshes (one Model per hull, <hull>Fits with the parts one can fit, a SurfaceAppearance "Pale" for dyed cloth; see roblox/ships/README.md), ShipConfig, ShipSim, ShipGunnery, ShipDeck, ObjectPool, ElysiumTheme.
--- Public: ShipView.new(id, hullId) -> view; view:pose(pose, sim, now), view:creak(at?), view:mastDown(side, at), view:mastUp(), view:cutLoose(at), view:tear(share), view:fit(ids), view:lantern(lit), view:planks(planks, holes), view:clear(eye?, dt), view:destroy(); ShipView.volley(shots), .frame(now), .aim(points, n), .hideAim(), .burst(kind, position), .wrecks(whirl?, now), .setQuality(level).
+-- Dependencies: ReplicatedStorage.ShipMeshes (one Model per hull, <hull>Fits with the parts one can fit, <hull>Far for a distance, <hull>Wreck in two halves, a SurfaceAppearance "Pale" for dyed cloth; see roblox/ships/README.md), ShipConfig, ShipSim, ShipGunnery, ShipDeck, ObjectPool, ElysiumTheme.
+-- Public: ShipView.new(id, hullId) -> view; view:pose(pose, sim, now, distance?), view:creak(at?), view:mastDown(side, at), view:mastUp(), view:cutLoose(at), view:tear(share), view:fit(ids), view:lantern(lit), view:planks(planks, holes), view:clear(eye?, dt), view:destroy(); ShipView.volley(shots), .frame(now), .aim(points, n), .hideAim(), .burst(kind, position), .wrecks(whirl?, now), .setQuality(level).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -22,6 +22,7 @@ local CFG = {
 	Burst = { [0] = 4, 10, 18, 28 }, -- particles per splash or hit
 	Lamp = { [0] = 0, 1.2, 1.8, 2.4 }, -- brightness of the lantern's light by quality; level 0 keeps only the glowing glass
 	LampRange = 60,
+	Far = 700, FarBack = 620, -- studs from the camera at which the light version takes over, and at which she is drawn whole again
 	SailStep = 0.012, BreathStep = 0.03, -- the smallest change of a sail that is drawn
 	SailSwing = 0.09, -- how much a full sail breathes
 	MastFlat = 1.86, -- radians the broken mast has turned when its top lies in the water
@@ -125,16 +126,30 @@ local function standIn(hullId: string): Model
 	board("Rail", dark, last.x0, last.x1, last.y, last.y + STAND.Rail, last.z1, last.z1 + 0.6, false)
 	board("Foredeck", wood, first.x0, first.x1, first.y - 0.8, first.y, nose.min.z, first.z0, false)
 	board("Afterdeck", wood, last.x0, last.x1, last.y - 0.8, last.y, last.z1, tail.max.z, false)
-	-- the wheel, and a block where each great bow of the broadside stands
+	-- the wheel, if that is what she has, and a block where each great bow of the broadside stands
 	local w = ShipDeck.wheel(hullId)
-	board("WheelPost", dark, w.x - 0.3, w.x + 0.3, w.y, w.y + 3, w.z - 1, w.z - 0.4, false)
-	board("Wheel", wood, w.x - 1.5, w.x + 1.5, w.y + 1.6, w.y + 4.6, w.z - 0.4, w.z - 0.1, false)
+	if not hull.oarlock and not hull.tiller then
+		board("WheelPost", dark, w.x - 0.3, w.x + 0.3, w.y, w.y + 3, w.z - 1, w.z - 0.4, false)
+		board("Wheel", wood, w.x - 1.5, w.x + 1.5, w.y + 1.6, w.y + 4.6, w.z - 0.4, w.z - 0.1, false)
+	end
 	for side, key in { [-1] = "port", [1] = "starboard" } do
 		local battery = hull.batteries[key]
 		for i = 1, battery and battery.count or 0 do
 			local z = battery.from + (battery.to - battery.from) * (battery.count > 1 and (i - 1) / (battery.count - 1) or 0)
 			board("BowBlock", wood, side * hull.beam / 2 - 1, side * hull.beam / 2 + 1, battery.y - 0.6, battery.y + 0.6, z - 1.8, z + 1.8, false)
 		end
+	end
+	-- oars where she is rowed, a tiller where she has one
+	if hull.oarlock then
+		local o = hull.oarlock
+		for side, name in { [-1] = "OarPort", [1] = "OarStarboard" } do
+			local oar = plain(Vector3.new(12, 0.25, 0.25), wood, name)
+			oar.CFrame, oar.Parent = CFrame.new(side * (o.x + 3), o.y, o.z), m
+		end
+		return m
+	elseif hull.tiller then
+		local bar = plain(Vector3.new(0.4, 0.4, 5.5), wood, "Tiller")
+		bar.CFrame, bar.Parent = CFrame.new(0, hull.tiller.y + 0.3, hull.tiller.z - 2.7), m
 	end
 	-- the main mast with one plain sail, so that the breaking is seen on it too
 	local at = hull.mast
@@ -197,6 +212,17 @@ function ShipView.new(id: number, hullId: string): any
 			end
 		end
 	end
+	-- what turns on its own: oars and tiller; and the stays, which part when the mast goes
+	local turning, stays = {}, {}
+	for i, p in parts do
+		if string.find(p.Name, "^Oar") then
+			table.insert(turning, { index = i, side = p.Name == "OarPort" and -1 or 1 })
+		elseif p.Name == "Tiller" then
+			table.insert(turning, { index = i, side = 0 })
+		elseif p.Name == "RopeStay" then
+			table.insert(stays, p)
+		end
+	end
 	-- which sail is shot away first: the high ones, and those of the main mast last, because they go with it
 	table.sort(sails, function(a, b)
 		if a.falls ~= b.falls then
@@ -213,7 +239,7 @@ function ShipView.new(id: number, hullId: string): any
 	model.Parent = folder
 	return setmetatable({
 		id = id, hull = hullId, model = model, parts = parts, rel = rel, frames = table.create(#parts), sails = sails, sprayAt = 0,
-		spars = spars, loose = loose, mast = nil :: any, bare = #parts, glass = {}, lit = false, dyed = {}, cloth = cloth, hiding = hiding, cleared = false, planked = 0, holed = 0,
+		spars = spars, loose = loose, mast = nil :: any, bare = #parts, glass = {}, lit = false, dyed = {}, cloth = cloth, hiding = hiding, cleared = false, planked = 0, holed = 0, turning = turning, stays = stays, distant = nil :: any, isFar = false,
 	}, ShipView)
 end
 
@@ -247,7 +273,7 @@ function ShipView.fit(self: any, ids: { string })
 	local meshes = ReplicatedStorage:FindFirstChild("ShipMeshes")
 	local source = meshes and meshes:FindFirstChild(self.hull .. "Fits")
 	local color, at = "Alarm", "stern"
-	local wear = ShipConfig.Cloth
+	local wear = ShipConfig.Cloths[self.hull] or ShipConfig.Cloth
 	for _, id in ids do
 		for _, tail in { "", "Dark", "Light", "Edge" } do
 			local mesh = source and source:FindFirstChild("Fit_" .. id .. tail) :: BasePart?
@@ -277,6 +303,11 @@ function ShipView.fit(self: any, ids: { string })
 	end
 	for _, p in self.cloth do
 		dye(self, p, p.Name == "Pennant" and ShipConfig.Cloth or wear)
+	end
+	self.wear = wear
+	if self.distant then
+		self.distant.model:Destroy()
+		self.distant = nil
 	end
 	local hull = self.model:FindFirstChild("Lamp", true) or self.parts[1]
 	if self.lamp then
@@ -327,19 +358,20 @@ function ShipView.planks(self: any, planks: number, holes: number)
 		end
 	end
 	self.planked, self.holed = planks, holes
+	local size = ShipConfig.BoardSize[self.hull] or 1
 	for i = 1, planks + holes do
 		local s, new = spots[i], i <= planks
 		local at, side = CFrame.new(s.x, s.y, s.z) * CFrame.Angles(0, s.turn, 0), math.sign(s.x)
 		for row, b in ShipConfig.Boards[i % 2 + 1] do
 			if new then
-				local board = at * CFrame.new(side * (0.1 + b[5]), b[1], b[2]) * CFrame.Angles(math.rad(b[4]), 0, 0)
-				sideBoard(self, Vector3.new(0.62, 1.15, b[3]), NEW, board)
+				local board = at * CFrame.new(side * (0.1 + b[5]) * size, b[1] * size, b[2] * size) * CFrame.Angles(math.rad(b[4]), 0, 0)
+				sideBoard(self, Vector3.new(0.62, 1.15, b[3]) * size, NEW, board)
 				if quality > 0 then -- an iron nail head near each end
-					sideBoard(self, Vector3.new(0.74, 0.26, 0.26), NAIL, board * CFrame.new(0, 0.2, b[3] / 2 - 0.55))
-					sideBoard(self, Vector3.new(0.74, 0.26, 0.26), NAIL, board * CFrame.new(0, -0.15, 0.6 - b[3] / 2))
+					sideBoard(self, Vector3.new(0.74, 0.26, 0.26) * size, NAIL, board * CFrame.new(0, 0.2 * size, (b[3] / 2 - 0.55) * size))
+					sideBoard(self, Vector3.new(0.74, 0.26, 0.26) * size, NAIL, board * CFrame.new(0, -0.15 * size, (0.6 - b[3] / 2) * size))
 				end
 			else
-				sideBoard(self, Vector3.new(0.2, 1.05, 2.2 + (row + i) % 2 * 1.9), Theme.Color.Bg, at * CFrame.new(0, b[1], b[2]))
+				sideBoard(self, Vector3.new(0.2, 1.05, 2.2 + (row + i) % 2 * 1.9) * size, Theme.Color.Bg, at * CFrame.new(0, b[1] * size, b[2] * size))
 			end
 		end
 	end
@@ -354,9 +386,15 @@ function ShipView.lantern(self: any, lit: boolean)
 	for _, p in self.glass do
 		p.Material = lit and Enum.Material.Neon or Enum.Material.SmoothPlastic
 	end
+	if self.distant and self.distant.FarLamp then
+		self.distant.FarLamp.Material = lit and Enum.Material.Neon or Enum.Material.SmoothPlastic
+	end
 end
 
 local function showSpars(self: any, shown: boolean)
+	for _, p in self.stays do
+		p.Transparency = shown and 0 or 1
+	end
 	for _, s in self.spars do
 		s.part.Transparency = shown and s.clear or 1
 	end
@@ -371,6 +409,9 @@ end
 function ShipView.mastDown(self: any, side: number, at: number)
 	if not self.mast then
 		self.mast = { side = side, at = at, landed = workspace:GetServerTimeNow() - at > ShipConfig.Combat.MastFall + 1, cutAt = nil, gone = false }
+		for _, p in self.stays do
+			p.Transparency = 1
+		end
 	end
 end
 
@@ -467,12 +508,71 @@ function ShipView.cframe(p: any): CFrame
 	return CFrame.new(p.x, p.y, p.z) * CFrame.fromEulerAnglesYXZ(p.pitch, p.yaw, p.roll)
 end
 
+-- Far off she is four plain meshes (<hull>Far: FarHull, FarMast, FarSail, FarLamp). True while they stand in for her.
+local function fromAfar(self: any, cf: CFrame, sim: any, distance: number): boolean
+	local far = distance > (self.isFar and CFG.FarBack or CFG.Far)
+	if far and not self.distant then
+		local meshes = ReplicatedStorage:FindFirstChild("ShipMeshes")
+		local source = meshes and meshes:FindFirstChild(self.hull .. "Far")
+		if not source then
+			return false
+		end
+		local d: any = { model = source:Clone(), parts = {}, rel = {}, frames = {} }
+		for _, p in d.model:GetChildren() do
+			if p:IsA("BasePart") then
+				p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, false, false, false, false
+				d[p.Name] = p
+				table.insert(d.parts, p)
+				table.insert(d.rel, p.CFrame)
+			end
+		end
+		self.distant = d
+		if d.FarSail then
+			dye(self, d.FarSail, self.wear or ShipConfig.Cloth)
+		end
+		ShipView.lantern(self, self.lit)
+	end
+	if far ~= self.isFar then
+		self.isFar = far
+		self.model.Parent = if far then nil else folder
+		self.distant.model.Parent = if far then folder else nil
+	end
+	if far then
+		local d = self.distant
+		for i, r in d.rel do
+			d.frames[i] = cf * r
+		end
+		workspace:BulkMoveTo(d.parts, d.frames, Enum.BulkMoveMode.FireCFrameChanged)
+		if d.FarMast then
+			d.FarMast.Transparency = self.mast and 1 or 0
+		end
+		if d.FarSail then
+			d.FarSail.Transparency = (self.mast or sim.sail < 0.5) and 1 or 0
+		end
+	end
+	return far
+end
+
 -- Every part of a ship moves in one BulkMoveTo call; sails also change size.
-function ShipView.pose(self: any, pose: any, sim: any, now: number): CFrame
+function ShipView.pose(self: any, pose: any, sim: any, now: number, distance: number?): CFrame
 	local cf = ShipView.cframe(pose)
+	if fromAfar(self, cf, sim, distance or 0) then
+		return cf
+	end
 	local frames = self.frames
 	for i, r in self.rel do
 		frames[i] = cf * r
+	end
+	for _, k in self.turning do
+		local hull = ShipConfig.hull(self.hull)
+		if k.side == 0 then
+			local at = CFrame.new(0, hull.tiller.y, hull.tiller.z)
+			frames[k.index] = cf * at * CFrame.Angles(0, ShipDeck.TillerTurn * sim.rudder, 0) * at:Inverse() * self.rel[k.index]
+		else
+			local sweep, dip = ShipDeck.stroke(now, sim.sail, sim.rudder, k.side)
+			local at = CFrame.new(k.side * hull.oarlock.x, hull.oarlock.y, hull.oarlock.z)
+			frames[k.index] = cf * at * CFrame.Angles(0, k.side * sweep, 0) * CFrame.Angles(0, 0, -k.side * dip) * at:Inverse() * self.rel[k.index]
+		end
 	end
 	local broken = mastFrame(self, cf, now)
 	if broken then
@@ -529,6 +629,9 @@ end
 
 function ShipView.destroy(self: any)
 	self.model:Destroy()
+	if self.distant then
+		self.distant.model:Destroy()
+	end
 end
 
 function ShipView.setQuality(level: number)
@@ -587,6 +690,7 @@ end
 
 -- The wrecks that circle in a great whirlpool: broken hulls, half under, turning slowly. One part list per wreck, reused.
 local wrecks: { Model } = {}
+local WRECKED = { "Coaster", "BellTender" } -- small enough for the race to carry
 local function brokenHull(i: number): Model
 	local m = Instance.new("Model")
 	m.Name = "Wreck"
@@ -598,6 +702,18 @@ local function brokenHull(i: number): Model
 	local keel = Instance.new("Part")
 	keel.Name, keel.Transparency, keel.Anchored, keel.CanCollide, keel.CanQuery, keel.CanTouch, keel.Size, keel.CFrame, keel.Parent = "Middle", 1, true, false, false, false, Vector3.one, CFrame.identity, m
 	m.PrimaryPart = keel
+	local meshes = ReplicatedStorage:FindFirstChild("ShipMeshes")
+	local source = meshes and meshes:FindFirstChild(WRECKED[i % #WRECKED + 1] .. "Wreck")
+	if source then -- one half of a real one: bow or stern in turn
+		for _, p in source:GetChildren() do
+			if p:IsA("BasePart") and string.find(p.Name, i % 2 == 0 and "Fore$" or "Aft$") then
+				local q = p:Clone()
+				q.Anchored, q.CanCollide, q.CanTouch, q.CanQuery = true, false, false, false
+				q.CFrame, q.Parent = p.CFrame * CFrame.new(0, -3, 0), m
+			end
+		end
+		return m
+	end
 	beam(Vector3.new(1.4, 1.6, 26), CFrame.new(0, -2, 0))
 	for k = 1, 5 + i % 3 do -- ribs, the far ones broken short
 		for side = -1, 1, 2 do

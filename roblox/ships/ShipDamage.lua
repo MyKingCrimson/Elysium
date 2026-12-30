@@ -65,7 +65,7 @@ local function lose(d: Damage, amount: number, t: number, slowly: boolean?)
 	if not d.crippled and d.health <= d.maxHealth * C.Crippled then
 		d.crippled = true
 	end
-	if d.mast and (d.health <= d.maxHealth * C.MastHealth or d.sails <= d.maxSails * C.MastSails) then
+	if d.mast and not ShipConfig.hull(d.hull).rowed and (d.health <= d.maxHealth * C.MastHealth or d.sails <= d.maxSails * C.MastSails) then
 		if slowly then
 			d.creak = d.creak or t + C.MastCreak -- so that nobody wonders why it falls
 		else
@@ -74,6 +74,13 @@ local function lose(d: Damage, amount: number, t: number, slowly: boolean?)
 	end
 	if d.health <= 0 and not d.sinkingAt then
 		d.sinkingAt = t
+	end
+end
+
+-- A boat that is rowed has no cloth to lose.
+local function tear(d: Damage, amount: number)
+	if not ShipConfig.hull(d.hull).rowed then
+		d.sails = max(0, d.sails - amount)
 	end
 end
 
@@ -89,7 +96,7 @@ function ShipDamage.hit(d: Damage, hit: Hit, t: number): number
 		d.sections[section] = max(0, d.sections[section] - taken / (d.maxHealth * d.share))
 		countLeaks(d)
 	end
-	d.sails = max(0, d.sails - (hit.sail or 0) * (1 - cut))
+	tear(d, (hit.sail or 0) * (1 - cut))
 	d.burning = max(d.burning, hit.burn or 0)
 	d.lastHit = t
 	if hit.side and hit.side ~= 0 then
@@ -148,7 +155,7 @@ function ShipDamage.tick(d: Damage, dt: number, t: number)
 	end
 	if d.burning > 0 then
 		d.burning = max(0, d.burning - dt)
-		d.sails = max(0, d.sails - 4 * dt)
+		tear(d, 4 * dt)
 		lose(d, 12 * dt, t, true)
 	end
 	if d.leaks > 0 then
@@ -164,7 +171,7 @@ end
 -- Shares of hull and sails lost to working timbers and overdriven canvas. No blow: it neither ends "out of a fight" nor frightens anyone.
 function ShipDamage.strain(d: Damage, hull: number, sails: number, t: number)
 	if not d.sinkingAt then
-		d.sails = max(0, d.sails - d.maxSails * sails)
+		tear(d, d.maxSails * sails)
 		lose(d, d.maxHealth * hull, t, true)
 	end
 end
@@ -228,7 +235,7 @@ function ShipDamage.set(d: Damage, hull: number, sails: number)
 	end
 	countLeaks(d)
 	d.crippled = d.health <= d.maxHealth * C.Crippled
-	d.mast = d.health > d.maxHealth * C.MastHealth and d.sails > d.maxSails * C.MastSails
+	d.mast = ShipConfig.hull(d.hull).rowed or d.health > d.maxHealth * C.MastHealth and d.sails > d.maxSails * C.MastSails
 end
 
 -- What everyone can see of it, as one number for the wire: 1 burning, 2 mast gone, 4 the wreck hangs alongside, 8 dead in the water, 16 it fell to port, 32 it groans and will fall.
