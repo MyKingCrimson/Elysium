@@ -2,7 +2,7 @@
 
 Purpose: the bolder shapes and their painted surface (user, Dec 30: "more stylized"). Our own designs; no game's models.
 A family "Paint#hex" keeps its colour, "PaintTint" becomes the pale "_Tint" mesh the game colours, "Glow" a neon piece.
-Options after "~": r roughness, m metalness, e edge light, d how dark the root gets, g wood grain up the piece.
+Options after "~": r roughness, m metalness, e edge light, d how dark the root gets, g wood grain up the piece, t dirt and grain in stone.
 Dependencies: forge.py, sculpt.py. Public API: material, facet, crystal, blade, block, spread.
 """
 from __future__ import annotations
@@ -28,7 +28,7 @@ def material(key: str):
         return bpy.data.materials[key]
     head, *options = key.partition("@")[0].split("~")
     name, _, dye = head.partition("#")
-    v = {"r": 0.8, "m": 0.0, "e": 0.5, "d": 0.8, "g": 0.0}
+    v = {"r": 0.8, "m": 0.0, "e": 0.5, "d": 0.8, "g": 0.0, "t": 0.0}
     v.update({o[0]: float(o[1:] or 1) for o in options})
     rgb = [(int(dye[i:i + 2], 16) / 255) ** 2.2 for i in (0, 2, 4)] if dye else [0.66] * 3
     mat = bpy.data.materials.new(key)
@@ -64,6 +64,13 @@ def material(key: str):
         deep = 0.5 if v["g"] else 0.28
         value = calc("ADD", calc("MULTIPLY", calc("ADD", calc("MULTIPLY", up, 0.5), 0.5), 0.3), calc("ADD", calc("MULTIPLY", brush, deep), 0.72 - deep / 2))
         color = mix(node("ShaderNodeMix", {0: 1.0, 6: color, 7: COLD}, data_type="RGBA", blend_type="MULTIPLY").outputs[2], color, value)
+        if v["t"]:
+            wide = node("ShaderNodeTexNoise", {"Vector": coord, "Scale": 0.35, "Detail": 2.0}).outputs[0]
+            color = mix(color, mix(color, (1.0, 0.66, 0.42, 1), 1.0, "MULTIPLY"), calc("MULTIPLY", calc("MULTIPLY", calc("SUBTRACT", wide, 0.46), 6.0), 0.55 * v["t"]))
+            grit = node("ShaderNodeTexNoise", {"Vector": coord, "Scale": 3.2, "Detail": 6.0, "Roughness": 0.7}).outputs[0]
+            color = mix(color, mix(color, (0.34, 0.33, 0.40, 1), 1.0, "MULTIPLY"), calc("MULTIPLY", calc("MULTIPLY", calc("SUBTRACT", grit, 0.47), 5.0), 0.7 * v["t"]))
+            pits = node("ShaderNodeTexVoronoi", {"Vector": coord, "Scale": 1.6}).outputs[0]
+            color = mix(color, mix(color, (1.35, 1.3, 1.22, 1), 1.0, "MULTIPLY"), calc("MULTIPLY", calc("SUBTRACT", 0.32, pits), 1.4 * v["t"]))
         level = node("ShaderNodeAttribute", attribute_name="root").outputs["Fac"]
         root, tip = calc("POWER", calc("ADD", level, 0.0), 0.75), calc("MULTIPLY", level, -1.0)
         color = mix(color, (*[min(1.0, 0.25 + 1.1 * c) for c in rgb], 1), calc("MULTIPLY", tip, 0.75))
@@ -196,6 +203,86 @@ def blade(family: str, at, way, bend, wide: float, thick: float, tall: float, st
     bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 3])
     start = Vector(at)
     return _piece(bm, family, lambda co: 1 - ((co - start).dot(way) / (tall * dark)), weight)
+
+
+def sheet(family: str, at, lean: float, curl: float, wide: float, tall: float, thick: float, seed: int, turn: float = 0.0, cut: float = 0.16, dark: float = 0.6, reach: float = 1.0, shift: float = 0.0, weight: float = 1.0) -> list:
+    """A broad curved sheet of volcanic glass that bends over to the right, snapped off across the top, chipped along its keen edges.
+    lean = degrees at the foot, curl = degrees more at the top, cut = how slanted the break is, reach / shift = a shorter, sideways copy (the light between sheets)."""
+    rng = np.random.default_rng(seed)
+    rows = np.array([0, 0.2, 0.42, 0.62, 0.8, 1.0])
+    left = np.array([-0.62, -0.84, -0.97, -1.0, -0.9, -0.74]) + np.r_[0, rng.uniform(-0.09, 0.09, 5)]
+    right = np.array([0.6, 0.8, 0.95, 1.0, 0.88, 0.66]) + np.r_[0, rng.uniform(-0.09, 0.09, 5)]
+    il, ir = left * rng.uniform(0.45, 0.78, 6), right * rng.uniform(0.45, 0.78, 6)
+    ground = Matrix.Translation(at) @ Matrix.Rotation(math.radians(turn), 4, "Z")
+
+    def spot(u, v, d):
+        v = v * reach
+        a0, k = math.radians(lean), math.radians(curl)
+        n, x, z = 14, 0.0, 0.0
+        for i in range(n):  # walk along the curve
+            q = a0 + k * ((i + 0.5) / n * v) ** 1.5
+            x, z = x + math.sin(q) * v * tall / n, z + math.cos(q) * v * tall / n
+        q = a0 + k * v ** 1.5
+        u = (u + shift) * wide
+        return ground @ Vector((x + math.cos(q) * u, d, z - math.sin(q) * u))
+    bm, grid, level = bmesh.new(), [], {}
+    for i, v in enumerate(rows):
+        t = thick * (1 - 0.45 * v) / 2
+        ring = []
+        for u, d in ((left[i], 0.12), (il[i], -1), (ir[i], -1), (right[i], 0.12), (ir[i], 1), (il[i], 1)):
+            h = v - (cut * (u + 1) / 2 if i == 5 else 0) + (0 if i in (0, 5) else rng.uniform(-0.03, 0.03))
+            vert = bm.verts.new(spot(u, h, d * t))
+            level[vert] = h
+            ring.append(vert)
+        grid.append(ring)
+    for a, b in zip(grid, grid[1:]):
+        for j in range(6):
+            k = (j + 1) % 6
+            bm.faces.new((a[j], a[k], b[k]))
+            bm.faces.new((a[j], b[k], b[j]))
+    bmesh.ops.triangulate(bm, faces=[bm.faces.new(grid[0][::-1]), bm.faces.new(grid[-1])])
+    heights = {tuple(round(c, 3) for c in v.co): h for v, h in level.items()}
+    return _piece(bm, family, lambda co: 1 - heights[tuple(round(c, 3) for c in co)] / dark, weight)
+
+
+def kernel(family: str, at, way, radius: float, tall: float, start: float = 0.1, end: float = 0.62, spin: float = 0.0, side: int = 4, flare: float = 0.74, fat: float = 0.13) -> list:
+    """Light breaking out of a crystal along one of its long edges: thin at both ends."""
+    move = Matrix.Translation(at) @ aim(way)
+    a = 2 * math.pi * side / 6 + spin
+    out, across = Vector((math.cos(a), math.sin(a), 0)), Vector((-math.sin(a), math.cos(a), 0))
+    wall = lambda t: radius * (flare + (1 - flare) * (t + 0.12) / 0.78)
+    points = []
+    for t, k in ((start, 0.0), (start + (end - start) * 0.3, 1.0), (start + (end - start) * 0.62, 0.8), (end, 0.0)):
+        centre = out * wall(t) * 0.97 + Vector((0, 0, t * tall))
+        points += [centre - out * wall(t) * 0.04] if k == 0 else [centre + out * 0.05 * radius, centre + across * radius * fat * k - out * 0.02 * radius, centre - across * radius * fat * k - out * 0.02 * radius, centre - out * radius * 0.3]
+    return _piece(_hull([move @ p for p in points], 2), family)
+
+
+def crack(family: str, onto, start, path, wide: float = 0.12) -> list:
+    """A jagged line of light laid on the pieces in `onto`: path = (dx, dz) steps from start, thrown onto the stone along +Y."""
+    from mathutils.bvhtree import BVHTree
+    trees = [BVHTree.FromPolygons([v.co.copy() for v in o.data.vertices], [tuple(p.vertices) for p in o.data.polygons]) for o in S._flat(onto) if o["layer"] == "lo"]
+
+    def hit(x, z, y0):
+        found = [h for h in (t.ray_cast(Vector((x, y0, z)), Vector((0, 1, 0)), 40) for t in trees) if h[0]]
+        return min(found, key=lambda h: h[3])[:2] if found else None
+    x, y0, z = start
+    spots = [hit(x, z, y0)]
+    for dx, dz in path:
+        for k in (0.5, 1.0):
+            spots.append(hit(x + dx * k, z + dz * k, y0))
+        x, z = x + dx, z + dz
+    bm, total = bmesh.new(), len(spots)
+    for i, (a, b) in enumerate(zip(spots, spots[1:])):
+        if not a or not b or (a[0] - b[0]).length > 2.4:
+            continue
+        run = b[0] - a[0]
+        side_a, side_b = run.cross(a[1]).normalized(), run.cross(b[1]).normalized()
+        wa, wb = wide * (1 - i / total) + 0.015, wide * (1 - (i + 1) / total) + 0.015
+        quad = [bm.verts.new(p) for p in (a[0] + a[1] * 0.03 - side_a * wa, a[0] + a[1] * 0.03 + side_a * wa, b[0] + b[1] * 0.03 + side_b * wb, b[0] + b[1] * 0.03 - side_b * wb)]
+        bm.faces.new(quad)
+    bmesh.ops.triangulate(bm, faces=bm.faces)
+    return S.solid(forge._object("Crack", bm, family))
 
 
 def block(family: str, at, half, rot=(0, 0, 0), taper=(1.0, 1.0), chip: float = 0.07, seed: int = 0, root=None, weight: float = 1.0, shear=(0, 0)) -> list:
