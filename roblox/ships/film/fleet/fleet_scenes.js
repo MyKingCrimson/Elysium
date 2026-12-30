@@ -86,10 +86,11 @@ module.exports={
 {const E=module.exports,go=(k,v,o={})=>({...E[k],...o,long:5,ship:{...E[k].ship,v}});
  E.film_skiff=go('one_skiff',12);E.film_coaster=go('one_coaster',24);E.film_bell=go('one_bell',15);E.film_cutter=go('one_cutter',26);E.film_lifter=go('one_lifter',15);E.film_cog=go('one_cog',17);E.film_longship=go('one_longship',24);E.film_row=go('row_longship',14)}
 // ships meeting the water, small to large, calm to storm: what ShipSplash throws up. STORM is the sea thread's gale.
-{const E=module.exports,STORM={sky:'MistCloudyDay',storm:1,az:215,el:38,hour:12,grey:1,rough:1.4,hemi:4.2,sunCol:'#dfe3ea',foam:[.80,.84,.88],o:{haze:[90,1700],dim:.86,toward:'#c9c3c0',away:'#6f7288',nodisc:1,warm:.35}},ROUGH={rough:.95};
- const go=(k,helm,at,v,w={},o={})=>({...E[k],...w,helm,at,fov:o.fov||56,long:5,ship:{...E[k].ship,v,...o.ship},t:o.t||E[k].t});
- E.wet_skiff=go('one_skiff',[-19,5,-13,2.5],[1,0],13,{rough:.7});
- E.wet_coaster=go('one_coaster',[-36,8,-22,5],[4,0],24,ROUGH);
- E.wet_cutter=go('one_cutter',[-88,9,-52,8],[14,0],30,STORM);
- E.wet_cog=go('one_cog',[-104,12,-62,14],[14,0],20,STORM);
- E.wet_longship=go('one_longship',[-112,10,-58,9],[16,0],30,STORM);}
+{const E=module.exports,STORM={sky:'MistCloudyDay',storm:1,az:215,el:38,hour:12,grey:1,rough:1.4,hemi:4.2,sunCol:'#dfe3ea',foam:[.93,.95,.96],o:{haze:[90,1700],dim:.86,toward:'#c9c3c0',away:'#6f7288',nodisc:1,warm:.35}},ROUGH={rough:.95};
+ // peak: where she is and what the sea's clock says when her bow strikes hardest (found by sailing her round, scan in film/fleet/moments.luau); the scene starts `lead` seconds before
+ const go=(k,helm,at,v,[yaw,t,x,z],w={},o={})=>{const d=v*(o.lead||2.3);return{...E[k],...w,helm,at,fov:o.fov||56,long:5,t:t-(o.lead||2.3),ship:{yaw,v,x:x-Math.cos(yaw)*d,z:z+Math.sin(yaw)*d}}};
+ E.wet_skiff=go('one_skiff',[-25,6,-14,2.5],[5,0],13,[2.506,47.7,-14929,1733],{...ROUGH,rough:.9});
+ E.wet_coaster=go('one_coaster',[-46,9,-27,5],[9,0],24,[2.506,47.5,-14992,1686],{...ROUGH,rough:1.1});
+ E.wet_cutter=go('one_cutter',[-82,11,-46,9],[14,0],30,[3.292,101,-16657,2065],{...STORM,hull:{...E.one_cutter.hull,low:2.8}});
+ E.wet_cog=go('one_cog',[-96,14,56,14],[14,0],20,[2.506,49,-14992,1686],STORM);
+ E.wet_longship=go('one_longship',[-104,12,-54,9],[16,0],24,[3.292,48.2,-15043,1821],STORM);}

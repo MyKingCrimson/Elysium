@@ -36,7 +36,7 @@ local function ready(): boolean
 	askAt = os.clock() + 5
 	local scripts = Players.LocalPlayer:FindFirstChild("PlayerScripts")
 	local module = scripts and scripts:FindFirstChild("SeaMesh", true)
-	if not module then
+	if not module or not Theme.Sea then
 		return false
 	end
 	local size = Vector2.new(C.Picture[1], C.Picture[2])
@@ -75,7 +75,7 @@ local function build(splash: any, reach: number): Sheet?
 	if not fixed or not part then
 		return nil
 	end
-	part.Name, part.DoubleSided, part.TextureContent = "Splash", true, picture :: Content
+	part.Name, part.DoubleSided, part.TextureContent, part.Material = "Splash", true, picture :: Content, Enum.Material.SmoothPlastic
 	return { mesh = fixed, part = part, verts = verts, colors = colors, uvs = uvs, at = table.create(n, Vector3.zero), alpha = table.create(n, 0), spot = table.create(n, Vector2.zero) }
 end
 
@@ -89,7 +89,7 @@ local pool = ObjectPool.new(function(): Instance
 	e.EmissionDirection = Enum.NormalId.Front
 	e.Parent = p
 	return p
-end, 12)
+end, 24)
 
 local function throw(kind: any, e: any, big: number)
 	local count = kind.Count[quality]
@@ -99,17 +99,17 @@ local function throw(kind: any, e: any, big: number)
 	local part = pool:take() :: BasePart
 	local emitter = part:FindFirstChildOfClass("ParticleEmitter") :: ParticleEmitter
 	local from = Vector3.new(e.x, e.y + 0.6, e.z)
-	part.CFrame = CFrame.lookAt(from, from + Vector3.new(e.ox * 0.55, 1, e.oz * 0.55))
+	part.CFrame = CFrame.lookAt(from, from + Vector3.new(e.vx, e.vy, e.vz))
 	part.Parent = folder
 	emitter.Speed = NumberRange.new(e.speed * kind.Speed[1], e.speed * kind.Speed[2])
 	emitter.Lifetime = NumberRange.new(kind.Life[1], kind.Life[2])
 	emitter.SpreadAngle = Vector2.new(kind.Spread, kind.Spread)
 	emitter.Size = NumberSequence.new(kind.Size[1] * big, kind.Size[2] * big)
-	emitter.Transparency = NumberSequence.new(kind.Clear, 1)
 	local wind = workspace.GlobalWind
 	emitter.Acceleration = Vector3.new(wind.X * 0.4, -kind.Fall, wind.Z * 0.4)
 	-- drops are drawn out along their way, mist is round
 	local drops = kind == C.Drops
+	emitter.Transparency = drops and NumberSequence.new(kind.Clear, 1) or NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.25, kind.Clear), NumberSequenceKeypoint.new(1, 1) })
 	emitter.Orientation = drops and Enum.ParticleOrientation.VelocityParallel or Enum.ParticleOrientation.FacingCamera
 	emitter.Squash = NumberSequence.new(drops and -1.2 or 0)
 	emitter:Emit(math.ceil(count * (0.4 + 0.6 * e.share)))
@@ -201,7 +201,7 @@ function ShipSpray.frame(now: number, dt: number, eye: Vector3, ships: { [number
 			s:step(pose, function(x: number, z: number): number
 				return Sea.height(x, z, now)
 			end, now, step)
-			local big = math.sqrt(ShipConfig.hull(ship.hull).length / 100)
+			local big = (ShipConfig.hull(ship.hull).length / 100) ^ 0.9
 			for _, e in s.events do
 				throw(C.Drops, e, big)
 				if e.mist then

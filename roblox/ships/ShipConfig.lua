@@ -401,18 +401,20 @@ ShipConfig.Splash = {
 	Ships = { [0] = 0, 1, 2, 4 }, Columns = { [0] = 0, 12, 17, 24 }, Rows = { [0] = 0, 3, 4, 5 }, Layers = { [0] = 0, 1, 2, 2 }, -- by quality: hulls at once, and how finely their sheets are cut
 	Range = 620, Every = 1 / 30, -- studs from the eye, seconds between two steps
 	Fall = 46, -- studs/s2 with which thrown water comes down
-	Cut = 0.62, Drop = 0.85, Flare = 0.55, -- how hard the bow parting the sea, and the side falling into it, push water up; the share a side without flare still pushes
-	From = 2.4, -- less than this only laps at the planks
+	Small = 0.35, -- a small hull is all bow: hulls under 100 studs throw harder for their size, by this power
+	Cut = 0.66, Drop = 0.85, Flare = 0.55, -- how hard the bow parting the sea, and the side falling into it, push water up; the share a side without flare still pushes
+	From = 2.4, -- less than this only laps at the planks of a hull of 100 studs
 	Most = { 9, 0.33 }, -- fastest throw: so much, and so much more for each stud of her length
-	Run = 0.85, -- share of her way with which the sheets run off aft
+	Run = 0.6, -- share of her way with which the sheets run off aft
 	Out = 0.42, Lean = 0.7, -- how far a sheet stands off the hull as it rises
 	Tile = 0.62, -- length of the torn picture in lengths of the ship
-	Burst = 11, Mist = 17, Again = 0.45, -- a throw as hard as this tears into drops, into mist; seconds until the next from the same side
+	Burst = 9, Mist = 13, Again = 0.45, -- a throw as hard as this tears into drops, into mist; seconds until the next from the same side
 	Drain = 3.6, Scuppers = { -0.3, -0.12, 0.08, 0.27 }, Stream = 1.5, -- seconds a flooded deck runs dry, where along the hull, and how wide each stream is for a hull of 100 studs
 	Picture = { 512, 128 },
-	-- what tears off a hard throw, for a hull of 100 studs: pieces by quality, studs/s as a share of the throw, seconds, studs across at birth and at the end, how see-through at birth, fall in studs/s2, degrees of spread
-	Drops = { Count = { [0] = 0, 8, 16, 26 }, Speed = { 0.7, 1.45 }, Life = { 0.55, 1.1 }, Size = { 0.9, 0.35 }, Clear = 0.15, Fall = 46, Spread = 24 },
-	Haze = { Count = { [0] = 0, 2, 4, 7 }, Speed = { 0.25, 0.6 }, Life = { 1.1, 2.1 }, Size = { 5, 17 }, Clear = 0.72, Fall = 7, Spread = 34 },
+	Along = { 0, 0.1, 0.2 }, Wide = 1.1, Carry = 0.85, -- where along the hull a strike tears (shares of her length aft of it), how far outwards against upwards drops and mist fly, and how much of the ship's way they keep
+	-- what tears off a hard throw, for a hull of 100 studs: pieces by quality, studs/s as a share of the throw, seconds, studs across at birth and at the end, how see-through at most (mist comes up out of nothing), fall in studs/s2, degrees of spread
+	Drops = { Count = { [0] = 0, 5, 12, 22 }, Speed = { 0.6, 1.4 }, Life = { 0.6, 1.3 }, Size = { 2.6, 0.9 }, Clear = 0, Fall = 46, Spread = 24 },
+	Haze = { Count = { [0] = 0, 1, 3, 5 }, Speed = { 0.35, 0.8 }, Life = { 0.8, 1.7 }, Size = { 7, 26 }, Clear = 0.68, Fall = 16, Spread = 32 },
 }
 
 -- What the captain calls the stage she is under.

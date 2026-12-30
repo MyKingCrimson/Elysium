@@ -1,5 +1,5 @@
 -- The ship of a film scene on the game's own floating code, as film/night/ride.luau, and the water she throws up (ShipSplash). Run from the folder that holds run/ (the sea) and ships/.
--- args: x z yaw speed t0 seconds rough [hull] [quality] -> lines: P frame y rise dip slam dig port star wash | C corners (x y z u v a each, from the start of the scene) | E seconds x y z ox oz speed share mist | F faces | T w h picture as hex
+-- args: x z yaw speed t0 seconds rough [hull] [quality] -> lines: P frame y rise dip slam dig port star wash | C corners (x y z u v a each, from the start of the scene) | E seconds x y z vx vy vz share mist | F faces | T w h picture as hex
 local v = {} for i, s in { ... } do v[i] = tonumber(s) or s end
 local Sea = require("./run/Sea") local Sim = require("./ships/ShipSim") local Splash = require("./ships/ShipSplash") local C = require("./ships/ShipConfig").Splash
 Sea.setClock(0, 1) Sea.setRough(v[7], v[7], 0, 1)
@@ -24,7 +24,7 @@ for f = -early * 24, v[6] * 24 + 24 do
 	water:step(s, function(x, z) return (Sea.height(x, z, s.t)) end, s.t, 1 / 24)
 	print(("P %d %.4f %.5f %.5f %.3f %.3f %.3f %.3f %.3f"):format(f, y0, p, -math.asin(math.clamp((right - y0) / math.cos(p), -1, 1)), s.slam, s.dig, water.port, water.star, water.wash))
 	for _, e in water.events do
-		print(("E %.4f %.2f %.2f %.2f %.3f %.3f %.2f %.3f %d"):format(f / 24, e.x - v[1], e.y, e.z - v[2], e.ox, e.oz, e.speed, e.share, e.mist and 1 or 0))
+		print(("E %.4f %.2f %.2f %.2f %.2f %.2f %.2f %.3f %d"):format(f / 24, e.x - v[1], e.y, e.z - v[2], e.vx, e.vy, e.vz, e.share, e.mist and 1 or 0))
 	end
 	if f >= 0 then
 		water:lay()

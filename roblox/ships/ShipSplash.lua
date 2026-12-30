@@ -12,7 +12,7 @@ type Side = {
 	turn: number, middle: number, -- +1 starboard, -1 port; where her keel lies
 	h: { number }, v: { number }, o: { number }, q: { number }, -- of each column of water: height, its speed, how far out it stands, how fast it goes there
 	sunk: { number }, sea: { number }, wx: { number }, wz: { number }, -- how deep the plank there lies, the surface beside it, and where that is
-	wait: number, fell: number,
+	wait: number, last: number, -- until the next burst of drops, and how hard the last one was
 }
 
 local ShipSplash = {}
@@ -45,7 +45,7 @@ function ShipSplash.new(id: string, level: number)
 	for _, middle in line.x > 0 and { line.x, -line.x } or { 0 } do
 		for turn = -1, 1, 2 do
 			table.insert(sides, {
-				turn = turn, middle = middle, wait = 0, fell = 0,
+				turn = turn, middle = middle, wait = 0, last = 0,
 				h = table.create(n, 0), v = table.create(n, 0), o = table.create(n, 0), q = table.create(n, 0),
 				sunk = table.create(n, 0), sea = table.create(n, 0), wx = table.create(n, 0), wz = table.create(n, 0),
 			})
@@ -84,6 +84,7 @@ function ShipSplash.new(id: string, level: number)
 		id = id, hull = hull, line = line, n = n, rows = rows, layers = layers, gap = long / (n - 1), most = C.Most[1] + C.Most[2] * hull.length,
 		sides = sides, z = z, low = low, wide = wide, flare = flare, faces = faces, corners = corners,
 		x = table.clone(zero), y = table.clone(zero), z3 = table.clone(zero), u = table.clone(zero), v = table.clone(zero), a = zero,
+		size = sqrt(hull.length / 100), eager = (100 / hull.length) ^ C.Small, from = C.From * sqrt(hull.length / 100),
 		run = 0, slip = 0, wash = 0, port = 0, star = 0, busy = false, first = true, s = nil :: any, t = 0, events = {} :: { any },
 	}, ShipSplash)
 end
@@ -116,7 +117,8 @@ function ShipSplash.step(self: any, s: any, height: (number, number) -> number, 
 			local sea = height(wx, wz)
 			local sunk = sea - wy
 			local into = self.first and 0 or clamp((sunk - side.sunk[i]) / dt, -60, 60) -- the plank goes down into the sea, or the sea comes up at it
-			side.sunk[i], side.sea[i], side.wx[i], side.wz[i] = sunk, sea, wx, wz
+			side.sunk[i], side.wx[i], side.wz[i] = sunk, wx, wz
+			side.sea[i] = min(sea, wy + deck) -- the drawn sea is pressed down under her rail, and the sheets stand on what is drawn
 			over = max(over, sunk - deck)
 			-- fall
 			if h[i] > 0 or v[i] > 0 then
@@ -131,9 +133,9 @@ function ShipSplash.step(self: any, s: any, height: (number, number) -> number, 
 			-- throw
 			if sunk > -0.4 * self.hull.draft and sunk < deck + self.hull.draft then
 				local gust = 0.72 + 0.6 * noise(i * 0.55 + q * 9, t * 1.7, q * 3.1) -- no two hands of water alike
-				local push = (max(into, 0) * C.Drop * (C.Flare + self.flare[i]) + max(s.u, 0) * self.wide[i] * C.Cut) * gust
+				local push = (max(into, 0) * C.Drop * (C.Flare + self.flare[i]) * self.eager + max(s.u, 0) * self.wide[i] * C.Cut) * gust
 				local throw = min(push, self.most)
-				if throw > C.From and v[i] < throw and h[i] < throw * throw / (2 * fall) then
+				if throw > self.from and v[i] < throw and h[i] < throw * throw / (2 * fall) then
 					v[i] = throw
 					w[i] = max(w[i], throw * C.Out * (0.6 + 0.6 * self.flare[i]))
 					if throw > best then
@@ -144,10 +146,19 @@ function ShipSplash.step(self: any, s: any, height: (number, number) -> number, 
 			alive = alive or h[i] > 0.05
 		end
 		side.wait = max(side.wait - dt, 0)
-		if best > C.Burst * sqrt(self.hull.length / 100) and side.wait <= 0 then
-			side.wait = C.Again
-			local cy, sy = cos(s.yaw) * side.turn, -sin(s.yaw) * side.turn
-			table.insert(self.events, { x = side.wx[bestAt], y = side.sea[bestAt], z = side.wz[bestAt], ox = cy, oz = sy, speed = best, share = best / self.most, mist = best > C.Mist * sqrt(self.hull.length / 100), turn = side.turn })
+		-- a hard throw tears into drops and mist, at the strike and a little further aft; a harder one doesn't wait for the last
+		if best > C.Burst * self.size and (side.wait <= 0 or best > side.last * 1.35) then
+			side.wait, side.last = C.Again, best
+			local ox, oz = cos(s.yaw) * side.turn, -sin(s.yaw) * side.turn
+			local way, off = max(s.u, 0) * C.Carry, self.hull.beam * 0.08
+			for _, on in C.Along do
+				local p = min(bestAt + floor(on * n + 0.5), n)
+				local up = v[p]
+				if up > C.Burst * self.size * 0.6 then
+					local vx, vz = ox * up * C.Wide - sin(s.yaw) * way, oz * up * C.Wide - cos(s.yaw) * way
+					table.insert(self.events, { x = side.wx[p] + ox * off, y = side.sea[p], z = side.wz[p] + oz * off, vx = vx, vy = up, vz = vz, speed = sqrt(vx * vx + up * up + vz * vz), share = up / self.most, mist = up > C.Mist * self.size })
+				end
+			end
 		end
 		local hit = clamp(landed / (n * 2.2), 0, 1)
 		if side.turn > 0 then
@@ -157,7 +168,7 @@ function ShipSplash.step(self: any, s: any, height: (number, number) -> number, 
 		end
 	end
 	-- green water over the rail fills the deck, and it pours off again
-	self.wash = max(self.wash - dt / C.Drain, clamp(over / (self.hull.beam * 0.2) + max((s.dig or 0) - 0.5, 0), 0, 1))
+	self.wash = max(self.wash - dt / C.Drain, clamp((over - self.hull.beam * 0.05) / (self.hull.beam * 0.2) + max((s.dig or 0) - 0.5, 0), 0, 1))
 	self.busy, self.first = alive or self.wash > 0.02, false
 end
 
@@ -168,7 +179,7 @@ function ShipSplash.lay(self: any)
 	local c = 0
 	local rx, rz, fx, fz = cos(s.yaw), -sin(s.yaw), -sin(s.yaw), -cos(s.yaw)
 	local tile = 1 / (C.Tile * self.hull.length)
-	local lap, slip = 1 / sin(1.75), self.slip
+	local lap, slip, size = 1 / sin(1.75), self.slip, self.size
 	for layer = 1, self.layers do
 		local far = layer - 1 -- the second sheet stands further out, lower and thinner
 		for q, side in self.sides :: { Side } do
@@ -186,7 +197,7 @@ function ShipSplash.lay(self: any)
 					Z[c] = side.wz[i] + rz * out - fz * h * 0.35 * k
 					U[c] = (self.z[i] - self.run) * tile * (1 + 0.27 * far) + 0.37 * far + 0.21 * q
 					V[c] = 1 - k
-					A[c] = clamp((h - 0.15) / 0.9, 0, 1) * (0.95 - 0.3 * far) * (i == n and 0 or 1)
+					A[c] = clamp((h - 0.15 * size) / (0.9 * size), 0, 1) * (1 - 0.25 * far) * ((i == n or i == 1) and 0 or 1) * (j == 0 and 0.2 or 1) -- the foot melts into the foam
 				end
 			end
 		end
@@ -200,7 +211,8 @@ function ShipSplash.lay(self: any)
 			local lower = 1 + clamp(-(s.roll or 0) * turn * 3, -0.8, 0.6) -- more on the side she leans to
 			local flow = clamp(self.wash * lower * (0.75 + 0.5 * noise(p * 3.3, self.t * 1.1, turn)), 0, 1)
 			local x, y, z = ShipSim.toWorld(s, px, self.hull.deck, pz)
-			local drop = max(y - (s.y - 0.5), 0.5)
+			local below = self.sides[turn < 0 and 1 or 2] -- it ends where the sea stands beside her there
+			local drop = max(y - at(below.sea, k) + 0.3, 0.3)
 			for j = 0, 3 do
 				local d = j / 3
 				local out = turn * sqrt(d) * drop * 0.28 * flow
@@ -209,7 +221,7 @@ function ShipSplash.lay(self: any)
 					local w = wide * (0.5 + 0.5 * flow) * (1 + 0.5 * d) * e / 2
 					X[c], Y[c], Z[c] = x + rx * out + fx * w, y - drop * d, z + rz * out + fz * w
 					U[c], V[c] = p * 0.23 + turn * 0.11 + e * 0.035, 0.62 + 0.3 * d -- the solid foot of the picture
-					A[c] = flow > 0.06 and flow * (0.85 - 0.35 * d) or 0
+					A[c] = flow > 0.06 and drop > 0.8 and flow * (0.85 - 0.35 * d) or 0
 				end
 			end
 		end
@@ -236,12 +248,12 @@ function ShipSplash.paint(w: number, h: number): buffer
 		local v = 1 - y / h
 		for x = 0, w - 1 do
 			local lean = x / w + 0.05 * v
-			local n = 0.36 * grain(lean * 14, v * 1.6, 14, 3) + 0.34 * grain(lean * 42, v * 5, 42, 4) + 0.3 * grain(lean * 110, v * 13, 110, 5)
-			local torn = n - 0.1 - 0.6 * v
+			local n = 0.36 * grain(lean * 14, v * 3, 14, 3) + 0.34 * grain(lean * 42, v * 11, 42, 4) + 0.3 * grain(lean * 110, v * 34, 110, 5)
+			local torn = n - 0.02 - 0.58 * v
 			local drop = grain(x / w * 128, v * 32, 128, 9)
-			local a = max(clamp(torn * 9, 0, 1), drop > 0.8 and torn > -0.16 and clamp((drop - 0.8) * 14, 0, 1) or 0)
-			a *= 0.66 + 0.34 * grain(lean * 90, v * 3, 90, 6)
-			local shade = 196 + 59 * clamp(grain(lean * 64, v * 4, 64, 8) * 2.2 - 0.55 + 0.35 * v, 0, 1)
+			local a = max(clamp(torn * 11, 0, 1), drop > 0.8 and torn > -0.16 and clamp((drop - 0.8) * 14, 0, 1) or 0)
+			a *= 0.8 + 0.2 * grain(lean * 90, v * 3, 90, 6)
+			local shade = 222 + 33 * clamp(0.5 + 1.1 * (grain(lean * 30, v * 8, 30, 8) - 0.5) + 1.1 * (grain(lean * 110, v * 30, 110, 7) - 0.5), 0, 1)
 			local i = (y * w + x) * 4
 			buffer.writeu8(out, i, floor(shade - 8))
 			buffer.writeu8(out, i + 1, floor(shade))

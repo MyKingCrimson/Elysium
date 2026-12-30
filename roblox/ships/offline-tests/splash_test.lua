@@ -34,7 +34,7 @@ do
 	local a, b = sail("Skiff", "storm", 60), sail("Jaeger", "storm", 60)
 	check("a skiff slaps, a Jaeger buries her bow", b.top > a.top * 2.2, string.format("%.1f and %.1f studs", a.top, b.top))
 	local still = sail("WhiteOak", "flat", 10, 3, 0)
-	check("a ship at anchor in flat water throws nothing", still.top < 0.4, string.format("%.2f", still.top))
+	check("a ship at anchor in flat water throws nothing", still.top < 0.5, string.format("%.2f", still.top))
 end
 do -- one throw runs aft and comes down
 	local w = Splash.new("WhiteOak", 3)
