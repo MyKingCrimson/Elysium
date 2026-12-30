@@ -743,6 +743,7 @@ RunService.PreSimulation:Connect(function(dt)
 			joint.Transform = LAYERS.apply(char, key, joint, result) -- [ElysiumFight]
 		end
 
+		if DIVE and DIVE.plant and root then DIVE.plant(char, root, r.joints, r.loco, dt) end -- [ElysiumDiving]
 		if LOCO.skirt then LOCO.skirt(char, r.joints, dt) end -- a long gown shortens the steps
 
 		-- two-handed weapons: the left hand finds the shaft --------------------------

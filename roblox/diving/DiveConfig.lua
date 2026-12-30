@@ -47,7 +47,7 @@ Config.Weight = {
 
 Config.Move = {
 	Enter = 4.2, Leave = 3.4, -- depth at which feet lose the ground, and find it again (as SeaConfig.Swim)
-	Float = 1.1, FloatBreast = 0.65, FloatLying = 0.3, -- the middle rides this far under the surface: upright, in the breaststroke, lying in the crawl
+	Float = 1.1, FloatBreast = 0.65, FloatLying = 0.64, CrawlLie = 1.27, -- the middle rides this far under the surface: upright, in the breaststroke, lying in the crawl; how far the crawl lies forward (radians): head and shoulders out, hips and legs under
 	Gulp = 0.6, -- a mouth less far under than this still gets its breath between the strokes
 	Head = 1.7, -- the mouth is this far above the middle of the root
 	Surface = 13, Crawl = 19, Under = 14, Strong = 21, Kick = 31, KickEvery = 1.1,
@@ -68,7 +68,10 @@ Config.Move = {
 Config.Wave = { Height = 13, Steep = 0.34, Under = 12, Seconds = 1.7, Down = 15, Push = 24, Again = 5 }
 
 -- Climbing out: onto a deck, a quay, a rock.
-Config.Climb = { Reach = 5, High = 11, Seconds = 0.75, ShipSpeed = 12, ShipReach = 14 }
+-- How long it takes and how it looks: WaterEdge.CFG. Feel = where the edge of a leaning rock is felt for, Room = how far the body comes over it.
+Config.Climb = { Reach = 5, High = 11, ShipSpeed = 12, ShipReach = 14, Feel = { 0.1, 0.45, 0.8, 1.1 }, Room = 2.4 }
+-- A sprint off an edge into water this deep: arms ahead, in one line, and up again. High and speed: WaterEdge.CFG.
+Config.Flat = { Deep = 6, Seconds = 0.62, Drag = 0.9, Rise = 10, Turn = 7.5, From = 0.05 }
 
 -- The oil lamp burns dark red under water until the oil is gone (sourcebook, Siren's End). What it throws on stone is amber (Theme.Dive.LampCast, the ships' ShipConfig.LampCast): red light on pale stone looks like blood.
 Config.Lamp = { Oil = 150, Range = 46, Brightness = 3.2, Seen = 260 } -- seconds a flask lasts; Seen = how far beasts notice it

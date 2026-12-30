@@ -63,6 +63,19 @@ local function neighbour(name: string): any
 	return found or nil
 end
 
+local function neighbourShared(name: string): any
+	local found = cache[name]
+	if found == nil then
+		local m = ReplicatedStorage:FindFirstChild(name)
+		if not m then
+			return nil
+		end
+		found = (require :: any)(m)
+		cache[name] = found
+	end
+	return found
+end
+
 local function say(player: Player, text: string)
 	if host then
 		host.notify(player, text)
@@ -244,6 +257,12 @@ local function swim(player: Player, dt: number, now: number)
 	if afloat and ships and ships.riderAt(player) then
 		afloat = false
 	end
+	-- wading: the deeper, the slower (CombatServer reads WadeMul); in steps, so that a wave does not send a word every look
+	local cost = ReplicatedStorage:GetAttribute("WadeSlow")
+	local edge = neighbourShared("WaterEdge") -- comes with the movement installer
+	local left = if edge and not afloat and not d.human.Sit and feet < surface and not (ships and ships.riderAt(player)) then edge.wade(deep, if type(cost) == "number" then cost else nil).slow else 1
+	attribute(d.char, "WadeMul", if left < 0.975 then math.round(left * 20) / 20 else nil)
+
 	local s, env = d.rules, d.env
 	if not afloat then
 		if d.wet then

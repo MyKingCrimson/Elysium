@@ -21,6 +21,8 @@ The user's words (24 December): "a proper swimming and diving mechanic that lets
 A swimmer moves with the speed of the water below and swims only on top of it (`state.rise`), so nobody hangs over a trough. Lying in the crawl the body rides higher than upright (`FloatLying`, `Float`). Somebody who leaps in gets the character attribute `SeaDive` before `SeaSwim`: the crew then hears of a dive, not of a man overboard.
 
 ## Taking a find
+The edge of the water is `DiveEdge` with `WaterEdge` (the movement thread's sums, the same file in both installers): Space at an edge hauls out with both hands on it and a foot over it, on a moving deck too; in the shallows the crawler gets up while running on; an edge left at a sprint over deep water becomes a flat dive. The server decides nothing new there, except slower wading (`WadeMul`).
+
 Holding the prompt brings the diver to the find, always at the same arm's length (`DiveMove.facing`, `DiveMove.take`, pose `take` in `SwimPose`): the head stays over the rim, only a hand goes in, lifts it out and holds it for a second. Chests and clams are taken from the side they open to (`hand`, `front` in `DiveSites.Kinds`). Swimming on lets go at once. Numbers: `Config.Move.Take`; `film/reach.py` measures the gaps. The server knows nothing of it: what is given is still decided by `DiveService`.
 
 ## Triangles of the models

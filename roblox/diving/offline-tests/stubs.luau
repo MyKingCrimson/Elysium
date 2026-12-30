@@ -53,6 +53,7 @@ function CF.Inverse(a)
 	local r, u, b, p = a.RightVector, a.UpVector, a.back, a.Position
 	return frame(Vector3.new(-p:Dot(r), -p:Dot(u), -p:Dot(b)), Vector3.new(r.X, u.X, b.X), Vector3.new(r.Y, u.Y, b.Y), Vector3.new(r.Z, u.Z, b.Z))
 end
+function CF.Lerp(a, b, t) return if t < 0.5 then a else b end -- (enough to see that somebody asked)
 function CF.ToObjectSpace(a, b) return a:Inverse() * b end
 function CF.VectorToWorldSpace(a, v) return a.RightVector * v.X + a.UpVector * v.Y + a.back * v.Z end
 function CFrame.lookAt(a, b, up) local back = (a - b).Unit local right = (up or Y):Cross(back) right = if right.Magnitude > 0.01 then right.Unit else X return frame(a, right, back:Cross(right), back) end

@@ -7,6 +7,7 @@ table.insert(NEW, 'ReplicatedStorage.Diving.DiveConfig')
 table.insert(NEW, 'ReplicatedStorage.Diving.DiveRules')
 table.insert(NEW, 'ReplicatedStorage.Diving.DiveMove')
 table.insert(NEW, 'ReplicatedStorage.Diving.SwimPose')
+table.insert(NEW, 'ReplicatedStorage.Diving.DiveEdge')
 table.insert(NEW, 'ReplicatedStorage.Diving.DivePlaces')
 table.insert(NEW, 'ReplicatedStorage.Diving.SeaAnimalMoves')
 table.insert(NEW, 'ReplicatedStorage.Diving.SeaAnimal')
@@ -23,6 +24,7 @@ table.insert(NEW, 'ReplicatedStorage.Diving.DiveHud')
 table.insert(NEW, 'ReplicatedStorage.Diving.DiveClient')
 table.insert(NEW, 'ReplicatedStorage.MorayMotion')
 table.insert(NEW, 'ReplicatedStorage.MorayRig')
+table.insert(NEW, 'ReplicatedStorage.WaterEdge')
 table.insert(NEW, 'ServerScriptService.DiveService')
 table.insert(NEW, 'ServerScriptService.DiveServer')
 table.insert(NEW, 'StarterPlayer.StarterPlayerScripts.SeaSwim')
@@ -278,6 +280,9 @@ local DIVE = ReplicatedStorage:FindFirstChild("Diving") and require(ReplicatedSt
 ]=], [=[
  and ((weights.full or 0) < 0.5 or dryW > 0.5) -- [ElysiumDiving]
 ]=] }, { [=[
+		if LOCO.skirt then LOCO.skirt(char, r.joints, dt) end]=], [=[
+		if DIVE and DIVE.plant and root then DIVE.plant(char, root, r.joints, r.loco, dt) end -- [ElysiumDiving]
+		if LOCO.skirt then LOCO.skirt(char, r.joints, dt) end]=] }, { [=[
 char:GetAttribute("Parkour") opts.lean = char:GetAttribute("TraverseLean")
 ]=], [=[
 char:GetAttribute("Parkour") opts.lean = char:GetAttribute("TraverseLean")

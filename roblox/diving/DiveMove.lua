@@ -205,7 +205,7 @@ function Move.step(s: State, input: Input, env: Env, dt: number): (number, numbe
 	elseif mode == "tread" then
 		lie = 0.1
 	elseif mode == "crawl" then
-		lie = 1.5
+		lie = M.CrawlLie
 	elseif mode == "breast" then
 		lie = 1.18 + 0.14 * math.sin(s.phase * 2 * math.pi)
 	elseif mode == "sink" then

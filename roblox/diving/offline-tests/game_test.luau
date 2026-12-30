@@ -2,8 +2,8 @@
 LEVELS = {}
 local RS, SSS, SS = services.ReplicatedStorage, services.ServerScriptService, services.ServerStorage
 local set = make("Folder", "Diving", RS)
-for _, n in { "DiveConfig", "DiveRules", "DiveMove", "SwimPose", "DivePlaces", "SeaAnimalMoves", "SeaAnimal", "DivePlace", "DiveFilm", "DiveSites", "DiveItems", "DiveLook", "DiveLife", "DiveBeasts", "DiveEel", "DiveScene", "DiveHud", "DiveClient" } do place(n, set) end
-for _, n in { "Sea", "SeaConfig", "SeaField", "SeaBedData", "SeaShoreData", "SeaClear", "SeaWhirl" } do if MODS[n] then place(n, RS) end end
+for _, n in { "DiveConfig", "DiveRules", "DiveMove", "SwimPose", "DiveEdge", "DivePlaces", "SeaAnimalMoves", "SeaAnimal", "DivePlace", "DiveFilm", "DiveSites", "DiveItems", "DiveLook", "DiveLife", "DiveBeasts", "DiveEel", "DiveScene", "DiveHud", "DiveClient" } do place(n, set) end place("WaterEdge", RS)
+for _, n in { "Sea", "SeaConfig", "SeaField", "SeaBedData", "SeaShoreData", "SeaClear", "SeaWhirl", "SeaBeast", "SeaChurn" } do if MODS[n] then place(n, RS) end end
 local Sea = lib("Sea") Sea.setClock(0, 1)
 place("SeaClock", RS, { now = function() return clock end })
 place("QualityService", RS, { GetLevel = function() return LEVEL or 3 end, OnChanged = function(fn) table.insert(LEVELS, fn) end })
@@ -436,4 +436,99 @@ do
 	check(next(Place.all()) == nil, "every place is gone")
 	for class, n in before do check(KEEPS[class] <= n + (if class == "MeshPart" then 40 else 12), ("left over: %s %d, was %d"):format(class, KEEPS[class], n)) end
 	char:Destroy() ME.Character = nil
+end
+do -- out over an edge, on a moving deck too, up from the crawl, and in flat from a run
+	local Edge, Water = lib("DiveEdge"), lib("WaterEdge")
+	local at, yaw = Vector3.new(6120, 0, -3890), 0
+	local quay = make("Part", "Quay", workspace) quay.CFrame = CFrame.new(at.X, 0, at.Z - 14)
+	local EDGE, TOP, RISE, WALL, LEAN = at.Z - 4, 3, 2, 1e9, 0
+	local function edge() return EDGE + (quay.CFrame.Position.Z - (at.Z - 14)) end
+	GROUND = function(from, by)
+		if math.abs(by.Y) < 0.01 then -- level
+			local face = if from.Y < TOP then edge() else edge() - WALL
+			local d = from.Z - face
+			if by.Z < 0 and d >= 0 and d <= -by.Z then return { Position = Vector3.new(from.X, from.Y, face), Normal = Vector3.new(0, 0, 1), Distance = d, Instance = quay } end
+			return nil
+		end
+		local floor = if from.Z < edge() then TOP - LEAN * math.clamp(1 - (edge() - from.Z), 0, 1) else -60
+		if from.Y > floor and from.Y + by.Y < floor then return { Position = Vector3.new(from.X, floor, from.Z), Normal = Vector3.yAxis, Distance = from.Y - floor, Instance = quay } end
+	end
+	local function gone() rawget(ME, "d").CharacterRemoving:Fire(char) char:Destroy() end
+	local function wet()
+		gone() char, root, human = body(at.X, Sea.height(at.X, at.Z, clock) - 1.2, at.Z) human.Health = 100
+		LOOKAT = Vector3.new(0, 0, -1)
+		human.MoveDirection = Vector3.zero go(1.5)
+		check(Client.isSwimming(), "in the water before the quay")
+		root.CFrame = CFrame.new(at.X, root.Position.Y, edge() + 2.2) human.MoveDirection = Vector3.new(0, 0, -1) go(0.1)
+		TOP = Sea.height(at.X, at.Z, clock) + RISE
+	end
+	local function joint() return { C0 = CFrame.new(0, -1, 0), C1 = CFrame.new(0, -0.2, 0), Transform = CFrame.identity, IsA = function() return true end } end
+	local function joints() local j = {} for _, k in { "R", "W", "RS", "RE", "LS", "LE", "RH", "RK" } do j[k] = joint() end return j end
+	local asked = {}
+	place("WeaponAnims", RS, { armTo = function(_, right, spot) asked[if right then "R" else "L"] = spot return CFrame.identity, CFrame.identity end, legTo = function(_, _, spot) asked.foot = spot return CFrame.identity, CFrame.identity end })
+	local function out(run, sail)
+		wet()
+		services.UserInputService.InputBegan:Fire({ KeyCode = Enum.KeyCode.Space, UserInputType = "" }, false)
+		if not run then human.MoveDirection = Vector3.zero end
+		local last, seconds, far, loco = root.Position, 0, 0, { phase = 0 }
+		table.clear(asked) local seen = {}
+		while Client.isSwimming() do
+			if sail then quay.CFrame += Vector3.new(0, 0, sail / 60) end
+			frame(1 / 60) seconds += 1 / 60
+			Client.plant(char, root, joints(), loco, 1 / 60)
+			local step = (root.Position - last).Magnitude last = root.Position
+			far = math.max(far, step)
+			check(seconds < 3, ("the climb ends: %.2f %.2f top %.2f sea %.2f %s"):format(root.Position.Y, root.Position.Z - edge(), TOP, Sea.height(at.X, at.Z, clock), tostring(root.AssemblyLinearVelocity.Z)))
+			for _, side in { "R", "L" } do local h = asked[side] seen[side] = seen[side] or h asked[side] = nil if h and Client.isSwimming() then check(math.abs(h.Z - edge()) < 0.8 + LEAN * 0.3 and h.Y < TOP + 0.4, ("the palm is on the edge: %.2f %.2f"):format(h.Z - edge(), h.Y)) end end
+		end
+		check(seen.R and seen.L and asked.foot, "both hands and a foot")
+		check(far < 0.75, ("no leap in the climb: %.2f"):format(far))
+		return seconds, loco
+	end
+	local s, loco = out(true)
+	check(math.abs(root.Position.Y - (TOP + 3)) < 0.45 and root.Position.Z < edge() - 1.5, ("stands on the quay: %.2f %.2f"):format(root.Position.Y, root.Position.Z - edge()))
+	check(root.AssemblyLinearVelocity.Z < -10 and loco.phase == math.pi, "and is running")
+	local quick = s
+	out(false) check(math.abs(root.AssemblyLinearVelocity.Z) < 3 and root.Position.Z > edge() - 2.2, "whoever holds still stands at the edge")
+	RISE = 6.5 s = out(true) check(s > quick and s < 1.6, ("a higher wall takes longer: %.2f"):format(s)) RISE = 2
+	WALL = 2 out(true) check(root.Position.Z > edge() - 1.6, "a house behind the edge is not climbed into: " .. root.Position.Z - edge()) WALL = 1e9
+	LEAN = 1.2 out(true) LEAN = 0
+	out(true, -9) check(root.Position.Z < edge() - 1.3 and root.Position.Z > edge() - 3.4, ("a deck under way takes its climber along: %.2f"):format(root.Position.Z - edge()))
+	quay.CFrame = CFrame.new(at.X, 0, at.Z - 14)
+	-- the lying that is left goes over into the pose: the same body, seen, from one frame to the next
+	local move = { yaw = 0, pitch = 1.2 }
+	Edge.settle(1.2, 0.2)
+	local j, base = joints(), CFrame.new(4, 5, 6) * CFrame.Angles(0, 0.7, 0) local part = make("Part", "R", char) part.CFrame = base
+	local rested_ = base * j.R.C0 * j.R.C1:Inverse()
+	local want = base * CFrame.Angles(-1.2, 0, 0) * CFrame.Angles(0, 0.2, 0) * base:Inverse() * rested_
+	Edge.plant(1e-6, part, j, nil, false)
+	local got = base * j.R.C0 * j.R.Transform * j.R.C1:Inverse()
+	check((got.Position - want.Position).Magnitude < 0.01 and (got.UpVector - want.UpVector).Magnitude < 0.01, "lies as it lay in the water")
+	for _ = 1, 30 do j = joints() Edge.plant(1 / 60, part, j, nil, false) end check(j.R.Transform.UpVector.Y > 0.9999, "and stands")
+	-- a sprint off the quay, the other way
+	local function jump(speed, up)
+		Edge.clear()
+		TOP = Sea.height(at.X, at.Z, clock) + 2
+		gone() char, root, human = body(at.X, TOP + 3, edge() + 0.6) human.FloorMaterial = Enum.Material.Air
+		LOOKAT = Vector3.new(0, 0, 1) root.CFrame *= CFrame.Angles(0, math.pi, 0)
+		local v, flat, deepest, t = Vector3.new(0, up, speed), 0, 1e9, 0
+		root.AssemblyLinearVelocity = v
+		clock += 1
+		while not Client.isSwimming() and t < 3 do
+			local dt = 1 / 60 t += dt
+			v = Vector3.new(0, v.Y - 196 * dt, speed) root.CFrame += v * dt root.AssemblyLinearVelocity = v
+			tick(dt) Client.step(dt) local pose = Client.pose(char, root, dt) if pose then flat = Edge.lying() end
+		end
+		check(Client.isSwimming(), "in the water") local diving = Edge.diving()
+		if diving then check(root.CFrame.UpVector.Y < 0.8, "the root lies as the body lay") end
+		for _ = 1, 90 do frame(1 / 60) deepest = math.min(deepest, root.Position.Y - Sea.height(root.Position.X, root.Position.Z, clock)) end
+		check(Client.isSwimming() and not Edge.diving() and Edge.lying() == 0, "and swims on")
+		return flat, diving, deepest
+	end
+	human.MoveDirection = Vector3.zero
+	local flat, diving, deepest = jump(22, 30) check(diving and flat > 1, ("a flat dive: %.2f"):format(flat)) check(deepest < -1.5 and deepest > -9, "shallow: " .. deepest)
+	flat, diving = jump(6, 0) check(not diving and flat == 0, "a step off the edge is no dive")
+	human.FloorMaterial = nil
+	GROUND = nil quay:Destroy() RS:FindFirstChild("WeaponAnims"):Destroy()
+	gone() ME.Character = nil
 end

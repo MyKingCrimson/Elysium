@@ -8,7 +8,8 @@ def module(name, path): return 'MODS["%s"] = function(script, require)\n%s\nend\
 own = [n for n in sorted(os.listdir(SET)) if re.fullmatch(r'(Dive\w+|SwimPose|SeaAnimal\w*)\.lua', n)]
 out = 'MODS = {}\n' + read(os.path.join(HERE, 'stubs.luau'))
 out += ''.join(module(n[:-4], os.path.join(SET, n)) for n in own)
-out += ''.join(module(os.path.splitext(n)[0], os.path.join(SEA, n)) for n in sorted(os.listdir(SEA)) if re.fullmatch(r'Sea(Config|Field|BedData|ShoreData|Clear|Whirl|)\.luau?', n))
+out += ''.join(module(os.path.splitext(n)[0], os.path.join(SEA, n)) for n in sorted(os.listdir(SEA)) if re.fullmatch(r'Sea(Config|Field|BedData|ShoreData|Clear|Whirl|Beast|Churn|)\.luau?', n))
+out += module('WaterEdge', os.path.join(SET, '..', 'src', 'shared', 'WaterEdge.lua'))
 out += 'function THEME(UI, hex)\n%s\nend\n' % read(os.path.join(SET, 'theme_dive.lua.txt'))
 out += 'FIXTURE = (function()\n%s\nend)()\n' % read(os.path.join(HERE, 'motion_fixture.luau'))
 code = 0

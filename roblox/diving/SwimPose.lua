@@ -6,7 +6,7 @@
 export type Input = {
 	mode: string, phase: number, speed: number, -- DiveMove's state
 	turn: number, -- how hard the body is turning, -1..1
-	climb: number?, -- 0..1 through hauling out, else nil
+	given: { [string]: Angles }?, -- somebody else's pose, taken as it is and only eased in: WaterEdge's climb and flat dive
 	strain: number, -- 0 calm, 1 out of breath
 	armed: boolean?, stone: boolean?,
 	lift: number?, -- mode take: 0 both hands at the find, 1 it is held up before the face
@@ -99,7 +99,7 @@ end
 local function flutter(w: { [string]: Angles }, u: number, most: number)
 	for i, side in { "R", "L" } do
 		local a = u * TAU * 3 + (i - 1) * math.pi
-		set(w, side .. "H", most * math.sin(a), 0, if i == 1 then 3 else -3)
+		set(w, side .. "H", most * math.sin(a) - 7, 0, if i == 1 then 3 else -3) -- (a little back: the feet stay near the surface behind the lower hips)
 		set(w, side .. "K", -8 - most * 0.9 * (1 + math.sin(a - 1.1)) * 0.5, 0, 0)
 		set(w, side .. "A", -42 + 12 * math.sin(a - 1.6), 0, 0)
 	end
@@ -234,48 +234,22 @@ local function tumble(w: { [string]: Angles }, t: number)
 	end
 end
 
--- Hands on the edge, the chest over it, one knee up, stand.
-local CLIMB = {
-	S = { { 0, 158 }, { 0.3, 118 }, { 0.6, 34 }, { 0.85, 14 }, { 1, 0 } }, E = { { 0, 12 }, { 0.3, 74 }, { 0.6, 30 }, { 1, 8 } },
-	W = { { 0, 8 }, { 0.35, -14 }, { 0.65, -36 }, { 1, 0 } }, N = { { 0, 34 }, { 0.5, 22 }, { 1, 0 } },
-	RH = { { 0, 0 }, { 0.35, 24 }, { 0.6, 96 }, { 0.82, 60 }, { 1, 0 } }, RK = { { 0, -14 }, { 0.35, -46 }, { 0.6, -108 }, { 0.82, -64 }, { 1, 0 } },
-	LH = { { 0, -4 }, { 0.5, 6 }, { 0.75, 34 }, { 1, 0 } }, LK = { { 0, -18 }, { 0.5, -30 }, { 0.75, -62 }, { 1, 0 } },
-}
-local function track(keys: { Angles }, u: number): number
-	for i = 1, #keys - 1 do
-		if u <= keys[i + 1][1] then
-			return keys[i][2] + (keys[i + 1][2] - keys[i][2]) * smooth((u - keys[i][1]) / (keys[i + 1][1] - keys[i][1]))
-		end
-	end
-	return keys[#keys][2]
-end
-local function climb(w: { [string]: Angles }, u: number)
-	set(w, "R", 0, 0, 0)
-	set(w, "W", track(CLIMB.W, u), 0, 0)
-	set(w, "N", track(CLIMB.N, u), 0, 0)
-	pair(w, "S", track(CLIMB.S, u), 0, 10)
-	pair(w, "E", track(CLIMB.E, u), 0, 0)
-	pair(w, "W", 0, 0, 0)
-	set(w, "RH", track(CLIMB.RH, u), 0, 6)
-	set(w, "RK", track(CLIMB.RK, u), 0, 0)
-	set(w, "LH", track(CLIMB.LH, u), 0, -5)
-	set(w, "LK", track(CLIMB.LK, u), 0, 0)
-	pair(w, "A", -10, 0, 0)
-end
-
 -- how quickly the body goes over into each way of moving
-local EASE = { tread = 7, breast = 12, crawl = 20, under = 12, strong = 14, glide = 4.5, sink = 4.5, tumble = 13, leap = 9, climb = 22, take = 7, fight = 13 }
+local EASE = { tread = 7, breast = 12, crawl = 20, under = 12, strong = 14, glide = 4.5, sink = 4.5, tumble = 13, leap = 9, edge = 22, take = 7, fight = 13 }
 
 function SwimPose.update(s: State, dt: number, input: Input): { [string]: Angles }
 	s.time += dt
 	local w, t, u = s.want, s.time + s.seed, input.phase
-	local mode = if input.climb then "climb" else input.mode
+	local mode = if input.given then "edge" else input.mode
 	if mode ~= s.mode then
 		s.mode, s.since = mode, 0
 	end
 	s.since += dt
-	if mode == "climb" then
-		climb(w, input.climb :: number)
+	if input.given then
+		for _, j in JOINTS do
+			local g = input.given[j]
+			set(w, j, g[1], g[2], g[3])
+		end
 	elseif mode == "tread" then
 		tread(w, u, t, input.strain)
 	elseif mode == "breast" then
@@ -283,7 +257,7 @@ function SwimPose.update(s: State, dt: number, input: Input): { [string]: Angles
 	elseif mode == "crawl" then
 		crawlArm(w, "R", u)
 		crawlArm(w, "L", u + 0.5)
-		flutter(w, u, 19)
+		flutter(w, u, 12)
 		local roll = math.sin(u * TAU + 0.5)
 		set(w, "R", 0, 20 * roll, 0)
 		set(w, "W", 7, 9 * roll, 0)
@@ -305,7 +279,7 @@ function SwimPose.update(s: State, dt: number, input: Input): { [string]: Angles
 	else
 		glide(w, t, input.speed)
 	end
-	if mode ~= "climb" and mode ~= "tumble" and mode ~= "fight" then
+	if mode ~= "edge" and mode ~= "tumble" and mode ~= "fight" then
 		-- the body bends into a turn, chest and hips after the head
 		w.W[2] += input.turn * 16
 		w.W[3] -= input.turn * 9

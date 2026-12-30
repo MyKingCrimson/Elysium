@@ -61,13 +61,14 @@ PATCHES = [
         line(K, "				local cw = combatW\n", "				local cw = math.max(combatW, dryW) -- [ElysiumDiving]\n"),
         line(K, "((riding and key == \"R\") and 1 or upperMove)\n", "((riding and key == \"R\") and 1 or upperMove) * (1 - dryW) -- [ElysiumDiving]\n"),
         line(K, " and (weights.full or 0) < 0.5\n", " and ((weights.full or 0) < 0.5 or dryW > 0.5) -- [ElysiumDiving]\n"),
+        hunk(K, "		if LOCO.skirt then LOCO.skirt(char, r.joints, dt) end", "		if DIVE and DIVE.plant", ONE, False),
         hunk(K, 'char:GetAttribute("Parkour") opts.lean = char:GetAttribute("TraverseLean")\n', "			opts.swim = ", ONE),
     ]),
 ]
-CHILDREN = ["DiveConfig", "DiveRules", "DiveMove", "SwimPose", "DivePlaces", "SeaAnimalMoves", "SeaAnimal", "DivePlace", "DiveFilm", "DiveSites", "DiveItems", "DiveLook", "DiveLife", "DiveBeasts", "DiveEel", "DiveScene", "DiveHud", "DiveClient"]
+CHILDREN = ["DiveConfig", "DiveRules", "DiveMove", "SwimPose", "DiveEdge", "DivePlaces", "SeaAnimalMoves", "SeaAnimal", "DivePlace", "DiveFilm", "DiveSites", "DiveItems", "DiveLook", "DiveLife", "DiveBeasts", "DiveEel", "DiveScene", "DiveHud", "DiveClient"]
 NEW = [("ReplicatedStorage.Diving", "ModuleScript", "roblox/diving/Diving.lua")]
 NEW += [("ReplicatedStorage.Diving." + n, "ModuleScript", "roblox/diving/%s.lua" % n) for n in CHILDREN]
-NEW += [("ReplicatedStorage." + n, "ModuleScript", "roblox/src/shared/%s.lua" % n) for n in ("MorayMotion", "MorayRig")]  # the animation thread's
+NEW += [("ReplicatedStorage." + n, "ModuleScript", "roblox/src/shared/%s.lua" % n) for n in ("MorayMotion", "MorayRig", "WaterEdge")]  # the animation thread's; WaterEdge the movement thread's, whose installer brings the same file
 NEW += [
     ("ServerScriptService.DiveService", "ModuleScript", "roblox/diving/DiveService.lua"),
     ("ServerScriptService.DiveServer", "Script", "roblox/diving/DiveServer.server.lua"),

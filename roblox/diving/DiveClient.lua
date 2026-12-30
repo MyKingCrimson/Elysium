@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: your own body in the water: reads keys, pad and touch, asks DiveMove how to move, drives the root; and the swimming pose of every swimmer.
--- Dependencies: DiveMove, DiveRules, SwimPose, DiveSites, DiveLook, DiveScene, DiveHud, DiveFilm, Sea, SeaClock, Parkour.Local, DiveRemote. Called by the sea's SeaClient.
--- Public: start(), step(dt), isSwimming(), reaching() -> hands at a find?, pose(char, root, dt) -> pose? (CombatClient, for Locomotion), view (what the screen parts read).
+-- Dependencies: DiveMove, DiveRules, SwimPose, DiveEdge, WaterEdge, DiveSites, DiveLook, DiveScene, DiveHud, DiveFilm, Sea, SeaClock, Parkour.Local, DiveRemote. Called by the sea's SeaClient.
+-- Public: start(), step(dt), isSwimming(), reaching() -> hands at a find?, pose(char, root, dt) -> pose? (CombatClient, for Locomotion), plant(char, root, joints, loco, dt) (CombatClient, last of all), view (what the screen parts read).
 
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
@@ -13,6 +13,7 @@ local Config = require(here:WaitForChild("DiveConfig")) :: any
 local Rules = require(here:WaitForChild("DiveRules")) :: any
 local Move = require(here:WaitForChild("DiveMove")) :: any
 local Pose = require(here:WaitForChild("SwimPose")) :: any
+local Edge = require(here:WaitForChild("DiveEdge")) :: any
 local Sites = require(here:WaitForChild("DiveSites")) :: any
 local Look = require(here:WaitForChild("DiveLook")) :: any
 local Scene = require(here:WaitForChild("DiveScene")) :: any
@@ -20,7 +21,8 @@ local Hud = require(here:WaitForChild("DiveHud")) :: any
 local Film = require(here:WaitForChild("DiveFilm")) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
 local SeaClock = require(ReplicatedStorage:WaitForChild("SeaClock")) :: any
-local M, CLIMB = Config.Move, Config.Climb
+local EDGE = (require(ReplicatedStorage:WaitForChild("WaterEdge")) :: any).CFG
+local M, FLAT = Config.Move, Config.Flat
 
 local Client = {}
 
@@ -41,7 +43,7 @@ local taking: { at: Vector3, yaw: number, got: number? }? -- the find under the 
 local env = { y = 0, surface = 0, level = 0, slope = 0, slopeX = 0, slopeZ = 0, cx = 0, cz = 0, hx = 0, hz = 0, floor = -1e3, load = 0, armour = 0, extra = 0, speed = 1, stone = false }
 
 local driver: { force: LinearVelocity, turn: AlignOrientation, at: Attachment, human: Humanoid, root: BasePart }?
-local climb: { from: Vector3, to: Vector3, t: number, yaw: number }?
+local climbing = false
 local kickAsked, jumpAsked = false, false
 local strongLatch = false -- pad and touch switch it, keys hold it
 local rested = 0 -- after a leap the water does not take the body back at once
@@ -73,11 +75,16 @@ local function leave(launch: Vector3?)
 	if not d then
 		return
 	end
-	driver, climb, taking = nil, nil, nil
+	driver, climbing, taking = nil, false, nil
 	d.force:Destroy()
 	d.turn:Destroy()
 	d.at:Destroy()
 	view.swimming = false
+	if d.human.Sit or d.human.Health <= 0 then
+		Edge.clear()
+	else
+		Edge.settle(move.pitch, move.roll)
+	end
 	if not d.human.Parent then
 		return
 	end
@@ -125,7 +132,15 @@ local function enter(human: Humanoid, root: BasePart, surface: number)
 	local v = root.AssemblyLinearVelocity
 	local _, yaw = root.CFrame:ToOrientation()
 	move.yaw, move.vx, move.vy, move.vz = yaw, v.X, v.Y, v.Z
-	if v.Y < -26 then
+	local lie = Edge.lying()
+	if lie <= FLAT.From then
+		Edge.clear()
+	end
+	if lie > FLAT.From then
+		root.CFrame = CFrame.new(root.Position) * CFrame.Angles(0, yaw, 0) * CFrame.Angles(-lie, 0, 0) -- it lay in the air already, only the root did not
+		move.pitch = lie
+		Edge.dive(v)
+	elseif v.Y < -26 then
 		-- from a height the body goes in head first and carries on down
 		move.plunge, move.pitch = 0.2, 2.4
 		local p = parkour()
@@ -230,35 +245,52 @@ end
 
 ---------------------------------------------------------------------- hauling out
 
-local function findLedge(root: BasePart, surface: number): Vector3?
-	local ahead = Vector3.new(-math.sin(move.yaw), 0, -math.cos(move.yaw))
-	local from = Vector3.new(root.Position.X, surface + 0.5, root.Position.Z)
-	local wall = workspace:Raycast(from, ahead * CLIMB.Reach, rays)
-	if not wall or math.abs(wall.Normal.Y) > 0.6 then
-		return nil
-	end
-	local over = wall.Position + ahead * 1.4 + Vector3.new(0, CLIMB.High, 0)
-	local top = workspace:Raycast(over, Vector3.new(0, -CLIMB.High - 1, 0), rays)
-	if not top or top.Normal.Y < 0.6 or top.Distance < 4 then
-		return nil
-	end
-	return top.Position
+-- How much the player wants to go on over the edge: 0..1.
+local function onward(human: Humanoid): number
+	return math.clamp(human.MoveDirection:Dot(Vector3.new(-math.sin(move.yaw), 0, -math.cos(move.yaw))) * 1.5, 0, 1)
 end
 
 local function stepClimb(dt: number)
-	local c, d = climb, driver
-	if not c or not d then
+	local d = driver
+	if not d then
 		return
 	end
-	c.t = math.min(1, c.t + dt / CLIMB.Seconds)
-	local up, over = math.clamp(c.t / 0.65, 0, 1), math.clamp((c.t - 0.5) / 0.5, 0, 1)
-	up, over = up * up * (3 - 2 * up), over * over * (3 - 2 * over)
-	local at = Vector3.new(c.from.X + (c.to.X - c.from.X) * over, c.from.Y + (c.to.Y - c.from.Y) * up, c.from.Z + (c.to.Z - c.from.Z) * over)
-	d.root.CFrame = CFrame.new(at) * CFrame.Angles(0, c.yaw, 0) * CFrame.Angles(-0.35 * math.sin(c.t * math.pi), 0, 0)
-	d.force.VectorVelocity = Vector3.zero
-	move.pitch = 0
-	if c.t >= 1 then
+	local s = Edge.step(dt, onward(d.human))
+	local v = s.way * s.speed
+	d.root.CFrame = s.root + v * -dt -- (the step of the physics still to come brings it there)
+	d.force.VectorVelocity = v
+	d.root.AssemblyLinearVelocity = v
+	if s.done then
+		move.yaw, move.pitch, move.roll = math.atan2(-s.way.X, -s.way.Z), s.lean, 0
 		leave()
+		d.root.AssemblyLinearVelocity = v
+	end
+end
+
+---------------------------------------------------------------------- in from a run
+
+-- Off an edge at a sprint, deep water ahead: the body stretches out before it is in.
+local function stepAir(dt: number, human: Humanoid, root: BasePart)
+	local v = root.AssemblyLinearVelocity
+	local over = math.sqrt(v.X * v.X + v.Z * v.Z)
+	local high = root.Position.Y - 0.5 - env.surface
+	local far: number? = nil
+	if over > EDGE.FlatSpeed and high > 0 and high < EDGE.FlatHigh and rested <= 0 and env.surface - env.floor > FLAT.Deep and human.FloorMaterial == Enum.Material.Air then
+		local p = parkour()
+		if not (p and p.state) and not workspace:Raycast(root.Position, Vector3.new(0, -high - 1, 0), rays) then -- (no quay and no deck below)
+			far = high
+		end
+	end
+	Edge.air(dt, far, -v.Y, over)
+end
+
+local function stepDive(dt: number)
+	local d = driver :: any
+	local v, lie, over = Edge.sink(dt, env.surface - d.root.Position.Y)
+	d.force.VectorVelocity = v
+	d.turn.CFrame = CFrame.Angles(0, move.yaw, 0) * CFrame.Angles(-lie, 0, 0)
+	if over then
+		move.pitch, move.vx, move.vy, move.vz = lie, v.X, v.Y, v.Z
 	end
 end
 
@@ -356,16 +388,18 @@ function Client.step(dt: number)
 	end
 	if not char or not human or not root or human.Health <= 0 or human.Sit or root.Anchored then
 		leave()
+		Edge.clear()
 		Hud.step(dt, view)
 		return
 	end
-	if climb then
+	if climbing then
 		stepClimb(dt)
 		return
 	end
 	local p = root.Position
 	if not Sea.covers(p.X, p.Z) then
 		leave()
+		Edge.air(dt, nil, 0, 0)
 		feel(dt, p, Vector3.yAxis, false)
 		Hud.step(dt, view)
 		return
@@ -381,6 +415,8 @@ function Client.step(dt: number)
 		local feet = p.Y - root.Size.Y / 2 - human.HipHeight
 		if rested <= 0 and env.surface - feet > M.Enter and p.Y < env.surface + 1 then
 			enter(human, root, env.surface)
+		else
+			stepAir(dt, human, root)
 		end
 		feel(dt, p, Vector3.yAxis, false)
 		Hud.step(dt, view)
@@ -400,6 +436,14 @@ function Client.step(dt: number)
 		human:ChangeState(Enum.HumanoidStateType.Physics)
 	end
 
+	if Edge.diving() then
+		stepDive(dt)
+		jumpAsked, kickAsked = false, false
+		feel(dt, p, root.CFrame.UpVector, true)
+		Hud.step(dt, view)
+		return
+	end
+
 	local top = env.surface - p.Y < M.Float + 2.2
 	local site = Sites.near(p.X, p.Z, 80)
 	view.held = heldBy(site, now)
@@ -415,9 +459,10 @@ function Client.step(dt: number)
 			remote:FireServer("stone")
 			env.stone = false
 		elseif top then
-			local ledge = findLedge(root, env.surface)
+			local ledge = Edge.ledge(root, env.surface, move.yaw, rays)
 			if ledge then
-				climb = { from = p, to = ledge + Vector3.new(0, human.HipHeight + root.Size.Y / 2, 0), t = 0, yaw = move.yaw }
+				Edge.climb(root, human, ledge, move, onward(human))
+				climbing = true
 				return
 			elseif Scene.shipNear(p) then
 				leave()
@@ -461,7 +506,7 @@ end
 
 type Seen = { pose: any, phase: number, turn: number, yaw: number, mode: string, at: number }
 local seen: { [Model]: Seen } = setmetatable({}, { __mode = "k" }) :: any
-local poseInput = { mode = "tread", phase = 0, speed = 0, turn = 0, strain = 0, stone = false, climb = nil :: number?, lift = nil :: number? }
+local poseInput = { mode = "tread", phase = 0, speed = 0, turn = 0, strain = 0, stone = false, given = nil :: any, lift = nil :: number? }
 
 -- Others only send where their body is and how it lies: the stroke is read from that.
 local function guess(root: BasePart, surface: number, stone: boolean): string
@@ -482,7 +527,8 @@ function Client.pose(char: Model, root: BasePart, dt: number): any
 	if own and Film.running() then
 		return Film.pose(dt)
 	end
-	if own and not driver or not own and char:GetAttribute("SeaSwim") ~= true then -- your own body needs no word from the server
+	local given = own and Edge.pose() or nil -- at the edge of the water WaterEdge has the word
+	if own and not driver and not given or not own and char:GetAttribute("SeaSwim") ~= true then -- your own body needs no word from the server
 		return nil
 	end
 	local s = seen[char]
@@ -493,7 +539,7 @@ function Client.pose(char: Model, root: BasePart, dt: number): any
 	local speed = root.AssemblyLinearVelocity.Magnitude
 	if own then
 		s.mode, s.phase = move.mode, move.phase
-		poseInput.climb, poseInput.lift = climb and climb.t or nil, input.lift
+		poseInput.given, poseInput.lift = given, input.lift
 		poseInput.strain = if view.under then math.clamp(1 - view.breath / view.full / Config.Breath.Low, 0, 1) else 0
 	else
 		s.at -= dt
@@ -505,7 +551,7 @@ function Client.pose(char: Model, root: BasePart, dt: number): any
 			s.mode, s.at = "fight", 0
 		end
 		s.phase = (s.phase + ((M.Cycle :: any)[s.mode] or 0.35) * dt) % 1
-		poseInput.climb, poseInput.strain, poseInput.lift = nil, 0, nil
+		poseInput.given, poseInput.strain, poseInput.lift = nil, 0, nil
 	end
 	local _, yaw = root.CFrame:ToOrientation()
 	local rate = ((yaw - s.yaw + math.pi) % (2 * math.pi) - math.pi) / math.max(dt, 1e-3)
@@ -514,6 +560,13 @@ function Client.pose(char: Model, root: BasePart, dt: number): any
 	poseInput.mode, poseInput.phase, poseInput.speed, poseInput.turn = s.mode, s.phase, speed, s.turn
 	poseInput.stone = char:GetAttribute("DiveStone") == true
 	return Pose.update(s.pose, dt, poseInput)
+end
+
+-- After every joint has its pose: hands on the edge, the foot over it, and the lying that the root no longer shows. Your own body only.
+function Client.plant(char: Model, root: BasePart, joints: { [string]: any }, loco: any, dt: number)
+	if char == player.Character and not Film.running() then
+		Edge.plant(dt, root, joints, loco, driver ~= nil)
+	end
 end
 
 ---------------------------------------------------------------------- start
@@ -597,7 +650,8 @@ function Client.start()
 		end)
 	end)
 	player.CharacterRemoving:Connect(function()
-		driver, climb, taking = nil, nil, nil
+		driver, climbing, taking = nil, false, nil
+		Edge.clear()
 		view.swimming, view.under, view.taken = false, false, 0
 		hold(false)
 	end)
