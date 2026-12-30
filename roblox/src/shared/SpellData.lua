@@ -658,7 +658,7 @@ local MEND = {
 		Spare = 24, -- unused copies kept of each piece
 		Warm = { InjuryInkLine = 12, InjuryInkDot = 6, GoldStitch = 24, GoldRing = 4, TornClothEdge = 6, TornClothHole = 6, TornClothFlap = 6, TornLeatherEdge = 6, TornLeatherHole = 6, TornLeatherFlap = 4, SplitPlateEdge = 4, StabbedPlate = 3 }, -- copies made ahead, one a quiet frame
 	},
-	Sheets = { 75559387983694, 77843934621131, 136346363578823, 87304621428924, 80978553325741, 79570692131571, 119083019224869, 85729940060808, 91453866744016, 75701506839037 },
+	Sheets = { 75559387983694, 77843934621131, 136346363578823, 87304621428924, 80978553325741, 79570692131571, 119083019224869, 85729940060808, 91453866744016, 97762661832342 },
 	Images = {
 		BlackEye1_Closing = { 1, 0, 0 }, BlackEye1_Fresh = { 1, 1, 0 }, BlackEye1_Healed = { 1, 2, 0 }, BlackEye2_Closing = { 1, 3, 0 },
 		BlackEye2_Fresh = { 1, 0, 1 }, BlackEye2_Healed = { 1, 1, 1 }, Bruise1_Closing = { 1, 2, 1 }, Bruise1_Fresh = { 1, 3, 1 },
@@ -699,7 +699,7 @@ local MEND = {
 		Egg1_Fresh = { 9, 0, 3, 0.415 }, Egg1_Closing = { 9, 1, 3, 0.415 }, Ribs1_Fresh = { 9, 2, 3, 0.769 }, Ribs1_Closing = { 9, 3, 3, 0.769 },
 		Ribs2_Fresh = { 10, 0, 0, 0.775 }, Ribs2_Closing = { 10, 1, 0, 0.775 }, Flank1_Fresh = { 10, 2, 0, 0.715 }, Flank1_Closing = { 10, 3, 0, 0.715 },
 		Graze1_Fresh = { 10, 0, 1, 0.517 }, Graze1_Closing = { 10, 1, 1, 0.517 }, Graze2_Fresh = { 10, 2, 1, 0.599 }, Graze2_Closing = { 10, 3, 1, 0.599 },
-		Closed1 = { 10, 0, 2, 0.678 }, Dent1 = { 10, 1, 2, 0.424 }, DentCrack1 = { 10, 2, 2, 0.438 }, Scuff1 = { 10, 3, 2, 0.579 },
+		Closed1 = { 10, 0, 2, 0.678 }, Dent1 = { 10, 1, 2, 0.481 }, DentCrack1 = { 10, 2, 2, 0.498 }, Scuff1 = { 10, 3, 2, 0.579 },
 		Crush1 = { 10, 0, 3, 0.467 },
 	} :: { [string]: { number } },
 	-- body parts whose visible surface is another part of the character: marks are laid on that one when it is there
