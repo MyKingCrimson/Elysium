@@ -572,6 +572,7 @@ local weightsOut = { move = 0, travel = 0, run = 0, air = 0, full = 0, carry = 0
 --     quiet = 0..1, how far a clip owns the hips and legs; upper = share of this pose the torso keeps;
 --     ground = fn(x, z, y) -> how much higher than y (its root) the body would stand there, normal; nil: flat floor (near characters only);
 --     onFoot = fn(side, x, z, y, "step" | "push" | "land" | "skid" | "slide", strength 0..1), world studs, y as a root height;
+--     deck = a DeckLegs State, on a moving ship: balance, stagger, brace, slide; wade = WaterEdge.wade(depth), standing in water;
 --     skirt = bool (a long stiff skirt: see L.skirt);
 --     guard = bool (ready stance: a light bounce, no gestures), scale = leg length over a stock body's }
 -- Returns pose { key = { x, y, z } }, rootDrop (studs), weights
@@ -622,6 +623,8 @@ function L.update(st, dt, root, grounded, opts)
 	fr.ground, fr.onFoot = full_.ground, onFoot
 	local deck = full_.deck -- a moving deck underfoot (DeckLegs): balance, brace, slide
 	fr.tilts = deck ~= nil
+	local wade = full_.wade -- water over the ground (WaterEdge.wade): { deep, lift }
+	if wade and wade.deep <= 0 and wade.lift <= 0 then wade = nil end
 	FOOT.weight(fw, dt, fr)
 	local WT = LC.Weight
 
@@ -689,6 +692,11 @@ function L.update(st, dt, root, grounded, opts)
 	-- small steps when creeping, sideways and backwards
 	local short = lerp(1, SF.stride, sa * sa) * lerp(1, BP.stride, back) * lerp(0.5, 1, smooth(st.speed / LC.Gaits.walk.speed))
 	if deck then short *= deck.short end
+	if wade then
+		-- in the shallows the feet come clear of the water; deeper they push through it in shorter steps
+		short *= 1 - 0.24 * wade.deep
+		g.lift += 0.62 * wade.lift * math.clamp(st.speed / 4, 0, 1)
+	end
 	local len = g.stride / cadMul * short
 	local contact = math.min(len * g.duty, LC.MaxContact * lerp(1, 0.62, sa * sa))
 	local duty = contact / len
@@ -776,6 +784,17 @@ function L.update(st, dt, root, grounded, opts)
 		add(pose, "LS", 10 * out - 8 * deck.crouch, 0, -(38 * out - 26 * hi * out + 42 * math.max(0, fl) - 14 * math.min(0, fl)), lArm)
 		add(pose, "RE", 26 * out + 30 * deck.crouch, 0, 0, rArm)
 		add(pose, "LE", 26 * out + 30 * deck.crouch, 0, 0, lArm)
+	end
+	if wade then
+		-- the body leans into the water and turns from the hips; the arms are kept out of it, bent, and row along
+		local on = wade.deep * (1 - st.air) * (1 - dw)
+		local row = 14 * aR * w
+		add(pose, "R", -7 * on * w, 0, 0, 1)
+		add(pose, "W", -5 * on * w, 8 * aR * on * w, 0, 1)
+		add(pose, "RS", 24 * on + (armAmp * aR * 0.6 + row) * on, 0, 46 * on, rArm)
+		add(pose, "LS", 24 * on - (armAmp * aR * 0.6 + row) * on, 0, -46 * on, lArm)
+		add(pose, "RE", 22 * on, 0, 0, rArm)
+		add(pose, "LE", 22 * on, 0, 0, lArm)
 	end
 	-- they are the last to hear of a start or a stop
 	local tuck = pushF * pushF / WT.LeanMost

@@ -31,14 +31,17 @@ function Aboard:step(dt, pose, felt, ask, free)
 	if self.vy ~= 0 or self.up > 0 then
 		self.up += self.vy * dt
 		self.vy -= 196.2 * dt
-		if self.up <= 0 then self.up, self.vy = 0, 0 end
+		if self.up <= 0 and not ask.over then self.up, self.vy = 0, 0 end
 	end
-	local onDeck = self.up <= 0
+	local onDeck = self.up <= 0 and not ask.over
 	local wx, wz = self.vx, self.vz
 	local dx, dz = LEGS.slide(s, feltX, upZ, wx, wz, free ~= false and onDeck, self.x, self.z, self.floor, dt)
 	self.x += wx * dt + dx
 	self.z += wz * dt + dz
-	if onDeck then self.x = math.clamp(self.x, self.floor.x0 + 0.35, self.floor.x1 - 0.35) end
+	if onDeck then
+		self.z = math.clamp(self.z, self.floor.z0 + 0.35, self.floor.z1 - 0.35)
+		self.x = math.clamp(self.x, self.floor.x0 + 0.35, self.floor.x1 - 0.35)
+	end
 	ox, oy, oz = SIM.toWorld(pose, self.x, self.floor.y, self.z)
 	local c, n = math.cos(pose.yaw), math.sin(pose.yaw)
 	local last = self.last or { ox, oy, oz }

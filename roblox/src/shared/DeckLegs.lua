@@ -13,7 +13,7 @@ DeckLegs.CFG = {
 	LeanRate = 7.5, LeanDamp = 0.5, LeanMost = 0.3, -- the body finds its balance: radians/s, 1 = no swing past it, radians at most
 	DragRate = 13, DragDamp = 0.5, Drag = 1.1, DragMost = 0.4, -- first the hips are left behind: studs per share of gravity
 	Rough = 1.4, RoughOut = 0.55, -- how quickly a rough sea is noticed, and forgotten (per second)
-	Wide = 0.27, Sink = 0.24, Short = 0.18, Arms = 0.8, -- in a rough sea: each foot further out, lower hips (studs), shorter strides, arms out
+	Wide = 0.27, Sink = 0.1, Short = 0.18, Arms = 0.8, -- in a rough sea: each foot further out, lower hips (studs), shorter strides, arms out
 	Uphill = 0.35, -- share of the slope the body leans against while walking up or down it
 	Stagger = 0.105, StaggerAgain = 1.5, StaggerTime = 0.62, StaggerFar = 0.72, -- out of balance by this (radians) costs a catching step: seconds until the next, seconds it lasts, studs
 	BraceIn = 11, BraceOut = 5, BraceWide = 0.36, BraceSink = 0.6, BraceLean = 13,
@@ -23,7 +23,8 @@ DeckLegs.CFG = {
 	SlideFrom = math.rad(22), SlideTo = math.rad(15), SlideAfter = 0.4, -- radians of felt slope, and how long it has to last
 	SlidePull = 46, SlideMost = 15, SlideSteer = 0.45, SlideGrip = 30, -- studs/s2, studs/s, share of the player's own speed that still steers, how fast it stops
 	SlideEdge = 0.35, -- studs from the rail at which it catches you
-	SlideSink = 0.72, SlideLean = 0.36, SlideSplit = 0.62, SlideIn = 9, SlideOut = 5,
+	TiltMost = 17, TiltSlide = 24, -- degrees the body leans at most, on its feet and sliding
+	SlideSink = 0.5, SlideLean = 0.12, SlideSplit = 0.62, SlideIn = 9, SlideOut = 5,
 }
 local C = DeckLegs.CFG
 
@@ -145,8 +146,10 @@ function DeckLegs.step(s: State, dt: number, d: Deck): State
 	local deg = math.deg
 	s.tiltR = deg(leanR + upR * lean) + stagR * step * 9
 	s.tiltF = deg(leanB + upB * lean) + stagB * step * 9 - C.BraceLean * brace
-	s.hipX = dragR + stagR * step * 0.34 + upR * 0.35
-	s.hipZ = dragB + stagB * step * 0.34 + upB * 0.35
+	local most = C.TiltMost
+	s.tiltR, s.tiltF = short(s.tiltR, s.tiltF, most + (C.TiltSlide - most) * slide)
+	s.hipX = dragR + stagR * step * 0.34 + upR * 0.22
+	s.hipZ = dragB + stagB * step * 0.34 + upB * 0.22
 	s.stepX, s.stepZ = stagR * step * C.StaggerFar, stagB * step * C.StaggerFar
 	s.sideR = select(1, own(d.upX, d.upZ))
 	local calm = s.rough * (1 - 0.35 * moving)
@@ -204,7 +207,7 @@ function DeckLegs.slide(s: State, slopeX: number, slopeZ: number, wantX: number,
 	local held = not free or s.brace > 0.5 or s.holdR + s.holdL > 0.8
 	s.steepFor = if steep > math.sin(C.SlideFrom) and not held then s.steepFor + dt else 0
 	if s.steepFor > C.SlideAfter then s.sliding = true end
-	local atRail = x < floor.x0 + C.SlideEdge and slopeX > 0.05 or x > floor.x1 - C.SlideEdge and slopeX < -0.05
+	local atRail = x < floor.x0 + C.SlideEdge + 0.05 and slopeX > 0.05 or x > floor.x1 - C.SlideEdge - 0.05 and slopeX < -0.05
 	if s.sliding and (steep < math.sin(C.SlideTo) or held or atRail) then
 		if atRail and s.slideVX * s.slideVX + s.slideVZ * s.slideVZ > 9 then s.caught = 1 end
 		s.sliding, s.steepFor = false, -C.SlideAfter
@@ -225,7 +228,8 @@ function DeckLegs.slide(s: State, slopeX: number, slopeZ: number, wantX: number,
 		dz -= wantZ * (1 - C.SlideSteer) * dt
 	end
 	local nx = math.clamp(x + dx, math.min(x, floor.x0 + C.SlideEdge), math.max(x, floor.x1 - C.SlideEdge))
-	dx = nx - x
+	local nz = math.clamp(z + dz, math.min(z, floor.z0 + C.SlideEdge), math.max(z, floor.z1 - C.SlideEdge))
+	dx, dz = nx - x, nz - z
 	s.slidX += dx
 	s.slidZ += dz
 	return dx, dz
