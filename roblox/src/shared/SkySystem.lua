@@ -280,7 +280,7 @@ local CFG = {
 		},
 	},
 	-- lightning's light: safe for people sensitive to flashing (never more than PerSecond brightenings in any second)
-	Flash = { PerSecond = 3, Window = 1.05, Fade = 0.3, DirectFade = 0.14, Most = 1.5, Reduced = 0.33 }, -- Window: the second PerSecond counts in, with a frame or two to spare; Fade: seconds from full to dark; Reduced: share under the player's reduced-motion setting
+	Flash = { PerSecond = 3, Window = 1.05, Fade = 0.3, DirectFade = 0.3, Most = 1.5, Reduced = 0.33 }, -- Window: the second PerSecond counts in, with a frame or two to spare; Fade: seconds from full to dark; Reduced: share under the player's reduced-motion setting
 	SkyTint = 0.4, -- share of the painted sky's haze colour in the outdoor light under a fully grey weather
 	GreyDesaturate = 0.28, -- saturation a fully grey weather takes off the grade
 	SkyDrift = { DegreesPerMinute = 0.6, Step = 0.02, North = -math.pi / 2 }, -- Step: smallest turn (degrees) worth writing; North: from the world's -Z to the painting's (measured on photos, Dec 24)

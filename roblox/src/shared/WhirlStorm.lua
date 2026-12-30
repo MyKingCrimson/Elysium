@@ -21,27 +21,30 @@ local CFG = {
 	Wind = { Round = 62, In = 16, Rim = 0.55, Gust = 0.3, GustEvery = 4 }, -- studs/s round with the water and inward; Rim = share left at the edge; Gust = how much it swells and drops
 	-- long streaks further out than WeatherFX's drops: veils of rain across the hole
 	Rain = {
-		Count = { [0] = 0, 90, 180, 320 },
+		Count = { [0] = 0, 110, 220, 400 },
 		Box = { 170, 380 }, -- half of the streaks fall in the small box round the eye, the rest in the large one (studs across)
 		High = 0.7, -- height of a box as a share of its width
 		Near = 34, -- none closer to the eye than this: WeatherFX rains there
 		Fall = { 160, 215 }, -- studs a second
-		Long = 0.045, -- seconds of its fall that a streak shows
-		Wide = { 0.09, 0.2 }, -- studs, small and large box
-		Transparency = { 0.68, 0.76 },
+		Long = 0.06, -- seconds of its fall that a streak shows
+		Wide = { 0.12, 0.26 }, -- studs, small and large box
+		Transparency = { 0.52, 0.6 },
 	},
 	-- water the wind tears off the white arms and carries round the wall
 	Torn = {
 		Emitters = { [0] = 3, 8, 14, 22 },
-		Burst = { [0] = 1, 2, 3, 4 }, -- flecks a burst
-		Every = 0.3, -- seconds in which each emitter jumps once
-		Tries = 6, -- places looked at for one jump
+		Burst = { [0] = 1, 1, 2, 3 }, -- flecks a burst: more of them in one place are a puff of smoke, not torn water
+		Every = 0.17, -- seconds in which each emitter jumps once
+		AtOnce = 5, -- jumps in one frame at most
+		Tries = 10, -- places looked at for one jump
 		From = 230, To = 1500, -- studs from the middle
-		Reach = 0.75, -- radians round the wall to each side of the eye
+		Reach = { 1, 480 }, -- round the eye: radians along the wall to each side, studs up and down it
+		View = 0.35, -- only where the eye looks (the cosine to its line of sight): nobody sees the rest
 		Foam = 0.45, -- only off water at least this white
 		Near = 60, -- studs from the eye: closer, a fleck would cover the picture
-		Life = { 1.1, 1.9 }, Size = { 3, 15 }, Up = 14, Over = 22, -- thrown up this fast; blown this much faster than the stream
-		Fall = 13, Transparency = 0.72,
+		Life = { 1.1, 1.9 }, Size = { 7, 34 }, Up = 7, Over = 22, -- thrown up this fast; blown this much faster than the stream
+		Fall = 8, Transparency = 0.76,
+		Squash = 1, -- above 0: drawn out along the flight, thin across it
 		Texture = "rbxasset://textures/particles/smoke_main.dds",
 	},
 	-- low torn clouds that wheel above the hole, the way the water turns
@@ -49,16 +52,17 @@ local CFG = {
 		Cards = { [0] = 0, 5, 8, 12 },
 		Radius = { 620, 1750 }, Height = { 330, 620 }, Width = { 620, 1050 }, Aspect = 0.42,
 		Turn = 210, -- seconds for one round
-		Opacity = 0.62, Tone = 0.62, -- darker than the sky's own cloud colour, as a share of it
+		Opacity = 0.45, Tone = 0.62, -- darker than the sky's own cloud colour, as a share of it
 		Fade = 340, -- studs from the eye within which a card fades: from below, a flat card gives itself away
 	},
 	Lightning = {
+		Seed = 1998, -- another number, another run of strikes
 		Slot = 7, -- at most one strike in every so many seconds
 		Bolt = 0.42, Sheet = 0.4, -- share of the slots with a bolt, and with a flash inside the clouds alone; the rest stay dark
 		From = 700, To = 2100, -- studs from the middle where a bolt comes down
 		Aside = 0.9, -- radians to each side of the light's own direction, so that waves and bolt agree
 		High = 760, -- studs above still water where it leaves the clouds
-		Power = { 1, 0.45 }, Direct = { 2.6, 0.9 }, -- flash of a bolt and of a sheet: over everything, and from the light's side (Sky.flash)
+		Power = { 0.7, 0.35 }, Direct = { 1.1, 0.45 }, -- flash of a bolt and of a sheet: over everything, and from the light's side (Sky.flash)
 	},
 }
 local WhirlStorm = { CFG = CFG }
@@ -96,7 +100,7 @@ export type Strike = { at: number, bolt: boolean, x: number, z: number, seed: nu
 -- lightTurn = the direction (atan2(z, x)) the sun or moon stands in.
 function WhirlStorm.strike(n: number, lightTurn: number): Strike?
 	local L = CFG.Lightning
-	n %= 100000 -- keeps the sine's precision
+	n = n % 100000 + L.Seed -- the rest of 100,000 keeps the sine's precision
 	local kind = hash(n, 1)
 	if kind > L.Bolt + L.Sheet then
 		return nil
@@ -177,6 +181,7 @@ local function buildTorn(level: number, into: Instance)
 		e.Color = ColorSequence.new(Theme.Sea.foam)
 		e.LightInfluence = 1
 		e.Orientation = Enum.ParticleOrientation.VelocityParallel -- drawn out along its flight
+		e.Squash = NumberSequence.new(T.Squash)
 		e.EmissionDirection = Enum.NormalId.Front
 		e.SpreadAngle = Vector2.new(9, 9)
 		e.Lifetime = NumberRange.new(T.Life[1], T.Life[2])
@@ -263,7 +268,11 @@ end
 local function stepTorn(eye: Vector3, now: number, dt: number, share: number)
 	local T = CFG.Torn
 	jetWait += dt
-	if #jets == 0 or jetWait < T.Every / #jets then
+	if #jets == 0 then
+		return
+	end
+	local jumps = min(floor(jetWait * #jets / T.Every), T.AtOnce)
+	if jumps == 0 then
 		return
 	end
 	jetWait = 0
@@ -271,15 +280,17 @@ local function stepTorn(eye: Vector3, now: number, dt: number, share: number)
 	if share < 0.5 or dx * dx + dz * dz > (T.To + 400) ^ 2 then
 		return
 	end
-	local side = math.atan2(dz, dx)
-	for _ = 1, T.Tries do
-		local turn = side + rng:NextNumber(-T.Reach, T.Reach)
-		local r = T.From + (T.To - T.From) * rng:NextNumber() ^ 1.5 -- more of them low on the wall
+	local side, out0 = math.atan2(dz, dx), sqrt(dx * dx + dz * dz)
+	local sight = workspace.CurrentCamera.CFrame.LookVector
+	for _ = 1, T.Tries * jumps do
+		local turn = side + rng:NextNumber(-T.Reach[1], T.Reach[1])
+		local r = clamp(out0 + rng:NextNumber(-T.Reach[2], T.Reach[2]), T.From, T.To)
 		local x, z = whirl.x + cos(turn) * r, whirl.z + sin(turn) * r
 		local _, foam = SeaWhirl.shape(whirl, x, z, now)
 		if foam >= T.Foam then
 			local from = Vector3.new(x, Sea.height(x, z, now) + 1.5, z)
-			if (from - eye).Magnitude > T.Near then
+			local to = from - eye
+			if to.Magnitude > T.Near and to:Dot(sight) > T.View * to.Magnitude then
 				local speed = min(whirl.stream / r, whirl.streamMost) + T.Over
 				local out = Vector3.new(-sin(turn) * speed, T.Up, cos(turn) * speed) -- along the stream
 				local jet = jets[jetTurn]
@@ -287,7 +298,10 @@ local function stepTorn(eye: Vector3, now: number, dt: number, share: number)
 				jet.at.WorldCFrame = CFrame.lookAt(from, from + out)
 				jet.emitter.Speed = NumberRange.new(out.Magnitude * 0.85, out.Magnitude * 1.1)
 				jet.emitter:Emit(T.Burst[built])
-				return
+				jumps -= 1
+				if jumps == 0 then
+					return
+				end
 			end
 		end
 	end

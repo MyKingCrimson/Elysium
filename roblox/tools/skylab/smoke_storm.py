@@ -1,7 +1,7 @@
 """Runs the whirlpool's real storm (WhirlStorm, LightningBolt, WeatherData, WindField) outside Roblox over the real sea and checks it.
 
     SEA=<folder with the sea's shared modules> python3 roblox/tools/skylab/smoke_storm.py            # the checks
-    SEA=... python3 roblox/tools/skylab/smoke_storm.py cams.json out.json [t0] [level]              # what stands where, frame by frame
+    SEA=... python3 roblox/tools/skylab/smoke_storm.py cams.json out.json [t0] [level] [sun]             # what stands where, frame by frame
 
 cams.json = [[x, y, z, yaw, pitch], ...] at 24 a second. out.json holds every streak, bolt, fleck and cloud the game's code placed.
 """
@@ -166,6 +166,7 @@ print("ok\n" .. table.concat(report, "\n"))
 
 RECORD = r"""
 clockNow, level = T0 - 3, LEVEL
+if SUN then Lighting.GetSunDirection = function() return v3(math.cos(math.rad(SUN)), 0.5, math.sin(math.rad(SUN))).Unit end end
 look(table.unpack(CAMS[1]))
 WhirlStorm.start(Sky, FX)
 for _ = 1, 72 do frame(1 / 24) end -- flecks are in the air when the film begins
@@ -189,7 +190,8 @@ for f, c in CAMS do
 	for _, k in WhirlStorm._cards() do
 		table.insert(cloud, string.format("[%.1f,%.1f,%.1f,%.1f,%.1f,%s,%d]", k.part.CFrame.Position.X, k.part.CFrame.Position.Y, k.part.CFrame.Position.Z, k.part.Size.X, k.part.Size.Y, n(1 - k.image.ImageTransparency), k.which))
 	end
-	print(string.format('{"rain":[%s],"bolt":[%s],"cloud":[%s]}', table.concat(rain, ","), table.concat(bolt, ","), table.concat(cloud, ",")))
+	local wind = WindField.vector(c[1], c[3])
+	print(string.format('{"wind":[%s,%s],"rain":[%s],"bolt":[%s],"cloud":[%s]}', n(wind.X), n(wind.Z), table.concat(rain, ","), table.concat(bolt, ","), table.concat(cloud, ",")))
 end
 local list = {}
 for _, b in bursts do
@@ -239,7 +241,8 @@ if __name__ == "__main__":
         sys.exit()
     cams = json.load(open(sys.argv[1]))
     t0, level = (sys.argv[3:] + ["1000", "3"][len(sys.argv) - 3:])[:2]
-    head = "local CAMS = {%s}\nlocal T0, LEVEL = %s, %s\n" % (",".join("{%s}" % ",".join("%.4f" % v for v in c[:5]) for c in cams), t0, level)
+    sun = sys.argv[5] if len(sys.argv) > 5 else "nil"
+    head = "local CAMS = {%s}\nlocal T0, LEVEL, SUN = %s, %s, %s\n" % (",".join("{%s}" % ",".join("%.4f" % v for v in c[:5]) for c in cams), t0, level, sun)
     lines = [json.loads(x) for x in run(bundle(head + RECORD)).splitlines()]
     json.dump({"frames": lines[:-2], "torn": lines[-2], "flash": lines[-1]}, open(sys.argv[2], "w"))
     print(len(lines) - 2, "frames,", len(lines[-2]), "bursts, flashes", lines[-1])
