@@ -1,0 +1,5 @@
+{"orchardOld": {"x": 1840, "z": -2776, "R": 35, "d": 8, "age": 1, "way": 36, "like": "meadow", "prints": 8},
+ "vineyardPond": {"x": -5184, "z": 1944, "R": 33, "d": 7, "age": 2, "way": 100, "like": "shore", "prints": 6},
+ "brewhamOld": {"x": -7296, "z": -4200, "R": 38, "d": 9, "age": 1, "way": 161, "like": "meadow", "prints": 10},
+ "sirensEndOld": {"x": 3600, "z": -2952, "R": 30, "d": 9, "age": 1, "way": 73, "like": "basalt", "prints": 10},
+ "roadPond": {"x": 736, "z": -2056, "R": 34, "d": 7, "age": 2, "way": 28, "like": "forest", "prints": 6}}

@@ -1,0 +1,121 @@
+-- The six boulder crabs on the creature base, offline: run.py.
+local BD, SITE, WAYS, INFO, BRIG = require({ __mod = "BoulderData" }), require({ __mod = "BoulderSites" }), require({ __mod = "BoulderWay" }), require({ __mod = "BoulderClips" }).Info, require({ __mod = "BoulderRig" })
+require({ __mod = "BoulderTracks" })
+local wake = ss:FindFirstChild("WakeBoulder")
+
+local function find(kind) for _, m in folder.kids do if m:GetAttribute("Kind") == kind then return m end end return nil end
+local function of(tag) local n = 0 for _, m in workspace.kids do if m.Name == tag then n += 1 end end return n end
+
+-- where the foot of a leg is drawn: the root as the server has it, the weld, the bones
+local function tipOf(model, who, leg)
+	local skin = model:FindFirstChild("Boulder" .. who)
+	local mesh = skin:FindFirstChild("Limbs")
+	local cf, before = model:FindFirstChild("HumanoidRootPart").CFrame * mesh:FindFirstChild("ToRoot").C0, Vector3.zero
+	for _, name in { "Body", leg .. "_1", leg .. "_2", leg .. "_3" } do
+		local pivot = BRIG[who].Body[name].pivot
+		cf = cf * CFrame.new(pivot - before) * mesh:FindFirstChild(name).Transform
+		before = pivot
+	end
+	return cf * (BRIG[who].Feet[leg] - before)
+end
+local function frame() run(1 / 60) services.RunService.PreAnimation:Fire(1 / 60) end
+
+-- One wakes at its site and walks all the way into the sea, somebody walking along beside it
+function PARTS.life()
+	local site = string.split(ARGS[1], ":")[2]
+	for _ = 1, 30 do frame() end
+	local place = SITE.Places[site]
+	local who, k = SITE.Who[place.kind], find(place.kind)
+	assert(k and k:GetAttribute("Mode") == "asleep", "it sleeps there") assert(SERVICE.count() == 6 and of("BoulderHusk") == 6 and of("BoulderSolid") == 6, "all six lie there")
+	local info, way, root = INFO[who], WAYS.of(site), k:FindFirstChild("HumanoidRootPart")
+	local cam = workspace.CurrentCamera
+	local function look() local at = root.Position cam.CFrame = CFrame.lookAt(at + Vector3.new(60, 40, 120), at) end
+	look() for _ = 1, 60 do frame() end
+	local limbs = k:FindFirstChild(place.kind):FindFirstChild("Limbs") assert(limbs.Transparency == 1, "asleep nothing of its legs shows")
+	assert(wake:Invoke(site) == site) assert(wake:Invoke(site) == nil, "only once")
+	local hung = 0
+	local slide, off, jump, stretched, n, worstAt, last, was, stood = 0, 0, 0, 0, 0, "", {}, {}, {}
+	local t0, set = T, nil
+	while k.Parent and T - t0 < 1200 do
+		look() frame()
+		if not k.Parent then break end
+		if k:GetAttribute("Mode") == "waking" and T - t0 > 1 then assert(limbs.Transparency == 0, "its legs show") end
+		if k:GetAttribute("Mode") == "walking" then
+			set = set or T
+			local since = T - k:GetAttribute("At") - BD.Life.Set
+			local gone = way:gone(since)
+			for leg, f in info.feet do
+				local tip = tipOf(k, who, leg)
+				local at = f + gone / info.stride
+				if last[leg] then jump = math.max(jump, (tip - last[leg]).Magnitude) end
+				last[leg] = tip
+				if since > 0 and at % 1 > info.swing then
+					local turn = math.floor(at)
+					if was[leg] ~= turn then was[leg], stood[leg] = turn, tip end
+					local s = (tip - stood[leg]).Magnitude
+					if gone < place.sea then
+						if s > slide then slide, worstAt = s, string.format("%s at %d studs", leg, gone) end
+						n += 1 if s > 1 then stretched += 1 end
+						local gap = math.abs(tip.Y + 0.5 - LAND(tip.X, tip.Z)) off = math.max(off, gap) if gap > 3 then hung += 1 end
+					end
+				end
+			end
+		end
+	end
+	assert(not k.Parent, "it is gone") assert(SERVICE.count() == 5) assert(of("BoulderHusk") == 6 and of("BoulderSolid") == 5, "its stone lies there, its rock does not")
+	print(string.format("%s (%s): %.0f s from waking to gone; a standing foot slides %.2f studs at most (%s), more than one stud in %.2f%% of the pictures; off the ground at most %.2f, more than 3 in %.2f%%; biggest step of a foot in one picture %.2f; puffs %d, rays %d", who, site, T - t0, slide, worstAt, 100 * stretched / n, off, 100 * hung / n, jump, PUFFS, RAYS))
+	-- its prints are there for whoever comes later
+	cam.CFrame = CFrame.lookAt(way:at(way.sea * 0.5).Position + Vector3.new(0, 20, 0), way:at(way.sea * 0.5 + 50).Position) for _ = 1, 40 do frame() end
+	local prints = of("BoulderPrint") print("prints round the camera: " .. prints) assert(prints > 8)
+	cam.CFrame = CFrame.new(0, 5000, 0) for _ = 1, 40 do frame() end assert(of("BoulderPrint") == 0)
+	assert(stretched / n < 0.04, "feet slide") assert(jump < 6, "a foot jumps")
+end
+
+-- One from the F2 menu, on flat ground: sleeps, wakes, walks off, is gone with all it left; and beside a sleeper it wakes that one
+function PARTS.menu()
+	WHERE = {} frame()
+	for _, kind in BD.Order do
+		local k = assert(spawnHook:Invoke(kind, Vector3.new(3000, 3, 3000)), kind)
+		workspace.CurrentCamera.CFrame = CFrame.new(3000, 60, 3200)
+		for _ = 1, 60 do frame() end assert(k:GetAttribute("Mode") == "asleep")
+		for _ = 1, 60 * 60 * 2 do frame() if not k.Parent then break end end
+		assert(not k.Parent, kind .. " goes") assert(of("BoulderHusk") == 6 and of("BoulderSolid") == 6, "nothing of it stays")
+	end
+	local at = SITE.Places.Hearthholm.way[1] local n = SERVICE.count()
+	spawnHook:Invoke("BoulderYoung", Vector3.new(at[1] + 60, at[2], at[3])) for _ = 1, 60 do frame() end
+	assert(SERVICE.count() == n and find("BoulderYoung"):GetAttribute("Mode") == "waking", "the sleeper wakes instead")
+	-- cleared away: sleepers come back
+	SERVICE.clear() for _ = 1, 60 * (BD.Life.Again + 4) do frame() end
+	assert(SERVICE.count() == 5, "five sleep again: " .. SERVICE.count())
+	SERVICE.clear()
+end
+
+-- what a picture costs on this machine: six asleep; one that walks
+function PARTS.cost()
+	for _ = 1, 30 do frame() end
+	local k = find("BoulderForest") local root = k:FindFirstChild("HumanoidRootPart")
+	local function measure() local c = CLOCK() for _ = 1, 600 do T += 1 / 60 services.RunService.PreAnimation:Fire(1 / 60) end return (CLOCK() - c) / 600 * 1000 end
+	workspace.CurrentCamera.CFrame = CFrame.lookAt(root.Position + Vector3.new(0, 30, 150), root.Position)
+	print(string.format("asleep: %.4f ms a picture", measure()))
+	wake:Invoke("OldWarWood") for _ = 1, 60 * 45 do frame() end
+	workspace.CurrentCamera.CFrame = CFrame.lookAt(root.Position + Vector3.new(0, 30, 150), root.Position) assert(mode(k) == "walking")
+	print(string.format("one walking close by: %.3f ms a picture", measure()))
+	SERVICE.clear()
+end
+
+-- The poses the game plays, for check.py
+function PARTS.look()
+	local out = {}
+	for who, info in INFO do
+		local books = require({ __mod = "BoulderClips" }).of(who)
+		for id, frames in info.frames do
+			for _, u in { 0, 0.13, 0.31, 0.5, 0.77, 1 } do
+				local pose, f = {}, math.floor(frames * u)
+				books[if id == "Break" then "husk" else "body"]:sample(id, f, pose)
+				for name, cf in pose do local x, y, z = cf:VectorToWorldSpace(Vector3.new(1, 0, 0)), cf:VectorToWorldSpace(Vector3.new(0, 1, 0)), cf:VectorToWorldSpace(Vector3.new(0, 0, 1)) table.insert(out, string.format("P %s %s %d %s %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f", who, id, f, name, cf.Position.X, cf.Position.Y, cf.Position.Z, x.X, y.X, z.X, x.Y, y.Y, z.Y, x.Z, y.Z, z.Z)) end
+			end
+		end
+	end
+	print(table.concat(out, "\n"))
+	SERVICE.clear()
+end

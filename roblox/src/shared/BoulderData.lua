@@ -1,0 +1,57 @@
+--!strict
+-- Purpose: the six boulder crabs' rows for CreatureData.Kinds, when they wake, and the numbers of how they look.
+-- Dependencies: none.
+-- Public: Kinds[kind], Order, Who[kind] = the crab's name in BoulderRig and BoulderClips, Life, Look.
+--
+-- A boulder crab sleeps on land for generations, and people build on it. One morning it stands up, walks to the sea and is gone. It hurts nobody and hardly notices anybody.
+local BoulderData = {}
+
+BoulderData.Life = {
+	Dawn = 0.04, -- the chance, every dawn, that one of them has slept enough
+	Menu = 6, -- seconds one from the F2 menu lies still before it wakes
+	Same = 260, -- studs: the F2 menu wakes the one of its kind that sleeps this near, instead of making a second
+	Heal = 60, -- seconds until whatever was done to it is mended
+	Set = 2.6, -- seconds its feet take to find their first step
+	Again = 60, -- seconds until a sleeper that was cleared away lies there again
+}
+
+BoulderData.Look = {
+	Far = 1500, -- studs up to which it is drawn
+	Close = 260, Way = 700, -- studs up to which it moves on every picture (NearHz of CreatureData.View), and at WayHz
+	WayHz = 30, FarHz = 12, SleepHz = 2,
+	Mix = { waking = 0, idle = 0.7, walking = 0.9 }, -- seconds from one movement into the next
+	Upright = 2, -- seconds until it leans as the ground does
+	Low = { Forest = -1.5, Moor = 0.6, Meadow = 0.6 }, -- studs it carries itself lower on the road (or higher), so that its legs reach the ground in a hollow and are not cramped on a hump
+	Dust = 420, -- studs up to which its steps raise dust
+	Fire = Color3.fromRGB(255, 176, 88), -- lamps in the windows, the beacon
+	Under = 6, -- seconds before the end of its road in which the water closes over it
+}
+
+type Row = { [string]: any }
+local function row(name: string, desc: string, middle: number, radius: number, wide: number): Row
+	return {
+		name = name, desc = desc, mind = "Boulder", body = "",
+		health = 9000, speed = 0, stroll = 0, notice = 0, giveUp = 0,
+		root = Vector3.new(12, 6, 12), float = 4, height = 0, rooted = true, remains = 20, fades = 8, room = wide + 20, wide = wide,
+		bodies = { { from = Vector3.new(0, middle, -4), to = Vector3.new(0, middle, 4), radius = radius } }, -- its stone, over the heads of the people
+		attacks = {}, own = {},
+	}
+end
+
+BoulderData.Kinds = {
+	BoulderMeadow = row("Meadow Boulder Crab", "A mossy boulder with a cottage on it. It has been there since your grandparents were small. One morning it is gone.", 34, 26, 80),
+	BoulderShore = row("Cliff Boulder Crab", "A piece of sea cliff with a beacon on top. Of all six it goes the fastest, and sideways.", 36, 26, 96),
+	BoulderMoor = row("Moor Boulder Crab", "A standing stone nobody ever set up. It leans on its one great claw when it walks.", 40, 20, 66),
+	BoulderForest = row("Forest Boulder Crab", "A knoll with six trees and a hut. The trees sway when it shuffles off.", 32, 26, 70),
+	BoulderBasalt = row("Basalt Boulder Crab", "Black columns with a tower grown into them, on the longest legs of all.", 42, 22, 84),
+	BoulderYoung = row("Young Boulder Crab", "It has only begun to collect: stones, ore, a jar, a cart wheel. It hides behind its claw, and thinks you cannot see it.", 13, 8, 28),
+} :: { [string]: any }
+
+BoulderData.Order = { "BoulderMeadow", "BoulderShore", "BoulderMoor", "BoulderForest", "BoulderBasalt", "BoulderYoung" }
+BoulderData.Who = {} :: { [string]: string }
+for _, kind in BoulderData.Order do
+	BoulderData.Kinds[kind].body = kind
+	BoulderData.Who[kind] = string.sub(kind, 8)
+end
+
+return BoulderData
