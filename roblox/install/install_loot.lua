@@ -15,7 +15,7 @@ table.insert(NEW, { path = 'ReplicatedStorage.LootConfig', class = 'ModuleScript
 --!strict
 -- Purpose: every number and look for loot bags on the ground (dropped items, death pouches), read by server and client.
 -- Dependencies: ElysiumTheme (colours, through the world tone).
--- Public: the config table: Reach, Seconds, MaxEntries, MaxBags, MergeRadius, RateLimit, Look, Prompt, Marks, Remote, Folder, Tag.
+-- Public: the config table: Reach, Seconds, MaxEntries, MaxBags, MergeRadius, RateLimit, Look, Prompt, Remote, Folder, Tag.
 
 local Theme = require(script.Parent:WaitForChild("ElysiumTheme"))
 
@@ -54,14 +54,6 @@ local LootConfig = {
 		MaxActivationDistance = 9,
 		KeyboardKeyCode = Enum.KeyCode.E,
 		GamepadKeyCode = Enum.KeyCode.ButtonX,
-	},
-
-	-- what marks a sack for players near it (LootMarks, client): an outline on the nearest one in reach,
-	-- and how many items it holds over each of the nearest few. Seconds = how often the nearest are found.
-	Marks = {
-		OutlineRange = 24, CountRange = 40, MaxCounts = 6, Seconds = 0.2,
-		Outline = Theme.Color.Ink, DeathOutline = Theme.Color.Wine, OutlineFill = 0.88,
-		BadgeHeight = 2.6, -- studs over the sack's top
 	},
 
 	-- the bag model: a tied sack in four anchored parts, no collision, no shadow.
@@ -236,12 +228,9 @@ end
 
 local function refreshLabel(bag: Bag)
 	local prompt = bag.model.PrimaryPart and bag.model.PrimaryPart:FindFirstChild("LootPrompt")
-	local n = 0
-	for _, s in ipairs(bag.items) do n += s.count end
-	-- the count clients show over the sack from further away than the prompt (LootMarks)
-	bag.model:SetAttribute("Items", n)
-	bag.model:SetAttribute("Death", bag.kind == "Death")
 	if prompt and prompt:IsA("ProximityPrompt") then
+		local n = 0
+		for _, s in ipairs(bag.items) do n += s.count end
 		prompt.ObjectText = ("%s's %s (%d)"):format(bag.ownerName, bag.kind == "Death" and "pouch" or "bag", n)
 	end
 	bag.model:SetAttribute("Entries", #bag.items)
@@ -1012,7 +1001,7 @@ for _, n in ipairs(NEW) do
 		s.Name = name
 		s.Parent = parent
 	end
-	if s:IsA("LuaSourceContainer") then s.Source = n.source end
+	s.Source = n.source
 	log(("wrote %s (%d chars)"):format(n.path, #n.source))
 end
 -- 4. patches
