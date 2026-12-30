@@ -35,3 +35,6 @@ Turning back at the whirlpool, last point sure from every side at full sail (eve
 ## Next, in this order
 1. The user's word on round 2 (also: earn one of the eleven ghostwood ships, or finish a twelfth) and the critic's on round 3.
 2. After the user's yes: fits and exchangeable parts, damage and wrecks, levels of detail, ShipConfig (hulls, posts, decks, harbour depth); tell the leviathan thread the final lengths.
+
+## Class two: outlines and colours (Dec 30)
+`film/fleet/class_two.py` draws the sheet. Storm cutter (StormWall): storm grey, warning yellow sails, green copper. Lifter (the Breaker's yards): rust orange, black edge, brown patched sails. Cog (Orchard harbours): cream with an apple-green band, green sail. Longship (Dalbry): honey oak, fjord-blue sail, cream and sea-green shields. The hulls have a pale paint and get their colour from the sheet; paint pictures of their own come with the full models, after the owner's word on class one.

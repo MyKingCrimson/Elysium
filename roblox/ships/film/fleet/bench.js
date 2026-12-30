@@ -24,7 +24,7 @@ const s = JSON.parse(fs.readFileSync(process.argv[3], 'utf8'));
         if (/^Lamp|Glow$|Light$/.test(n)) m.material.emissive = new T.Color(i.glow || '#ff9a48'), m.material.emissiveMap = m.material.map, m.material.emissiveIntensity = .9;
         if ((i.only && !re(i.only).test(n)) || (i.hide && re(i.hide).test(n))) m.visible = false;
         if (i.ghost && re(i.ghost).test(n)) m.material.transparent = true, m.material.opacity = .16, m.material.depthWrite = false, m.castShadow = false;
-        for (const [k, c] of Object.entries(i.tint || {})) if (re(k).test(n)) m.material.color.setRGB(...c);
+        for (const [k, c] of Object.entries(i.tint || {})) if (re(k + "$|" + k + "[A-Z]").test(n)) m.material.color.setRGB(...c);
         if (/^Sail/.test(n) && i.sails !== undefined) { if (i.sails < .03) m.visible = false; else { m.scale.y = i.sails; m.scale.z = i.sails } }
         if (/^Furled/.test(n) && !(i.sails < .35)) m.visible = false;
         if (i.turn?.[n]) m.rotation.set(...i.turn[n]);

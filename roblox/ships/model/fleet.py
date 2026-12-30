@@ -151,7 +151,7 @@ def bellboat():
 def cutter():
     """StormWall's pilot cutter: scouting. Low, narrow, one enormous sail, a copper rod that takes the lightning."""
     s = Ship("cutter", L=25, B=6.6, D=3.6, R=4.2, sf=2.6, sa=1.6, ea=1.9, eb=.95, rb=.36, stem=((0, -3), (.35, 0), (1, 1.0)), stern=((0, 0), (1, 5.5)), kup=(3.5, 3.5), fine=(1.6, 2.2))
-    s.hull(8, .15, ((.74, .26), (.985, .3)), 21)
+    s.hull(8, .15, ((.74, .26), (.985, .3)), 21, paint="paintpale")
     s.m("Copper", "copper", 25, VERDIGRIS)
     for side in (1, -1):  # copper on her bottom, green with age
         g = [[(side * (s.hp(q, u)[0] + .22), *s.hp(q, u)[1:]) for q in np.linspace(-.97, .97, 20)] for u in np.linspace(.04, .52, 5)]
@@ -180,7 +180,7 @@ def cutter():
 def lifter():
     """Salvage: two slim hulls and the space between them, a gantry with a great drum, and what the sea gave back."""
     s = Ship("lifter", L=31, B=4.6, D=2.8, R=5.2, sf=2.0, sa=1.2, ea=2.6, eb=.75, double=True, ra=2.8, rb=.75, stem=((0, 0), (1, 2.2)), stern=((0, 0), (1, 1.6)), kup=(3, 2.6), fine=(1.2, 1.2))
-    s.hull(7, .16, ((.72, .28), (.98, .34)), 17)
+    s.hull(7, .16, ((.72, .28), (.98, .34)), 17, paint="paintpale")
     s.deck(-27, 27, 4.2, 8, .35)
     for m in s.meshes.values():  # one hull, twice
         n = len(m.v)
@@ -226,7 +226,7 @@ def lifter():
 def cog():
     """Orchard cog: cargo. Round as a barrel, straight stem, one broad sail, a wooden fort at each end."""
     s = Ship("cog", L=29, B=12.4, D=5.4, R=9.2, sf=4.6, sa=4.0, ea=2.7, eb=.62, double=True, ra=2.9, rb=.62, stem=((0, 0), (1, 9)), stern=((0, 0), (1, 4)), kup=(4, 4), ub=.62, bq=.55, fine=(.9, .9))
-    s.hull(9, .3, ((.62, .55), (.985, .55)), 21)
+    s.hull(9, .3, ((.62, .55), (.985, .55)), 21, paint="paintpale", band=(6,))
     s.deck(-27, 28, 6.4, 10, .7)
     for z in (-14, -4, 6, 16): s.wood.tube([(-s.inside(z, 8) - 1.4, 8, z), (s.inside(z, 8) + 1.4, 8, z)], .62, 4, twist=PI / 4)  # beam ends through the planking
     for z0, z1, y, w in ((-40, -25, 17.4, 5.4), (15, 34, 18.4, 8.0)):  # the two forts, standing on posts
@@ -252,7 +252,7 @@ def cog():
 def longship():
     """Dalbry longship: shallow and quick, thirty oars, up any river and any beach."""
     s = Ship("longship", L=39, B=8.0, D=1.9, R=4.4, sf=4.2, sa=3.8, pf=3.4, pa=3.4, ea=2.3, eb=.95, double=True, ra=2.3, rb=.95, stem=((0, 0), (1, 3)), stern=((0, 0), (1, 3)), kup=(3.0, 3.0), ub=.66, bq=.8, fine=(.8, .8), kb=(.6, .6))
-    s.hull(7, .2, ((.985, .3),), 25)
+    s.hull(7, .2, ((.985, .3),), 25, paint="paintpale")
     s.deck(-34, 34, 1.6, 10, .4)
     for sg in (-1, 1):  # both ends rise; the bow carries a wolf's head, the stern curls
         P = bez([(0, -.4, sg * 33), (0, 6, sg * 40.5), (0, 13, sg * 43.4), (0, 20.5, sg * 43.2), (0, 23.4, sg * 40.4), (0, 21.8, sg * 38.2) if sg > 0 else (0, 24.6, sg * 43.4)], 17)
