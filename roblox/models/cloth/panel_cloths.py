@@ -43,6 +43,7 @@ class Panel:
     back: int = 0  # 1 or -1: the end that is the back edge of a coat tail; it hangs straight and draws away from the split
     quilt: bool = False
     wide: float = 0.0  # studs across, for a cloth that does not hang from the hips
+    tablets: tuple = ()  # stone sewn on the cloth: (from, to across -1..1, how many, how many carry a name, their seed); one between every two bone rows, so the cloth bends and the stone doesn't
 
 
 @dataclass(frozen=True)
@@ -133,9 +134,11 @@ PANELS = {
     "ShedSkirt": Cloth(4, tails(lo=36, hi=178, left=1.40, right=1.40, grow=1.18, flare=0.25, cols=4, look="wyrm", dye="#5E3024", thread="#D08A54")),
     # his Wall Paladin: a quilted surcoat to the ankle, open in front beside its own tabard, the Wall's sun low on that
     "SunSurcoat": Cloth(6, (*tails(lo=44, hi=178, left=1.78, right=1.78, grow=1.18, flare=0.28, cols=4, look="sun", dye="#C8BC9C", thread="#B8903A", pleats=(0.17, 0.38)), Panel(-30, 30, 1.66, 1.66, grow=1.08, flare=0.24, cols=3, look="sun", dye="#D2C7A8", thread="#B8903A"))),
-    # his Wall of Names (Lumengard, the keepers of Thanatos): a violet skirt to the shin and four slate tablets hung over it, their lowest rows ruled but empty
-    "NamesSkirt": Cloth(6, (*pair(lo=26, hi=100, left=1.74, right=1.76, grow=1.12, flare=0.30, cols=4, look="tabletcloth", dye="#4C3668", thread="#ABA4BC"), *pair(lo=98, hi=162, left=1.76, right=1.80, grow=1.16, flare=0.34, cols=4, look="plain", dye="#4C3668", thread="#33244E", folds=4, depth=0.05), Panel(150, 210, 1.52, 1.52, grow=1.0, flare=0.38, out=0.09, cols=3, look="tablet", dye="#565264", thread="#ABA4BC"),
-                           Panel(-34, 34, 1.46, 1.46, grow=1.0, flare=0.36, out=0.09, cols=3, look="tablet", dye="#565264", thread="#ABA4BC"))),
+    # his Wall of Names (Lumengard, the keepers of Thanatos): a violet skirt to the shin, short tablets of slate sewn on it in four hanging rows, the lowest still empty
+    "NamesSkirt": Cloth(6, (*(replace(q, tablets=((-0.94, -0.24, 4, 2, 5),) if q.lo < 180 else ((0.24, 0.94, 4, 2, 6),)) for q in pair(lo=26, hi=100, left=1.74, right=1.76, grow=1.12, flare=0.30, cols=4, look="plain", dye="#4C3668", thread="#33244E")),
+                           *pair(lo=98, hi=162, left=1.76, right=1.80, grow=1.16, flare=0.34, cols=4, look="plain", dye="#4C3668", thread="#33244E", folds=4, depth=0.05),
+                           Panel(152, 208, 1.62, 1.62, grow=1.0, flare=0.38, out=0.09, cols=2, look="plain", dye="#4C3668", thread="#33244E", tablets=((-0.90, 0.90, 5, 3, 7),)),
+                           Panel(-34, 34, 1.56, 1.56, grow=1.0, flare=0.36, out=0.09, cols=2, look="plain", dye="#4C3668", thread="#33244E", tablets=((-0.90, 0.90, 5, 3, 8),)))),
     # his Inquisitor: the coat of the seal, lined in red, a row of iron buttons down each pleat
     "OathCoat": Cloth(6, tails(lo=34, hi=178, left=1.92, right=1.92, grow=1.18, flare=0.25, cols=4, look="seal", dye="#26232A", thread="#7E2430", pleats=(0.17, 0.38))),
     # his Viatic Pilgrim: a coat to the shin, every coin of the road stitched to its hem
@@ -526,6 +529,40 @@ def pelt_point(q: Pelt, a: float, t: float):
     return q.side + a * wide, q.off + fold_at(q.drawing, a, t, q.depth) + q.flare * t - q.bow * a * a * (1 - 0.5 * t), q.lift - long * t - 0.10 * a * a * (1 - t)
 
 
+TABLET_GAP, TABLET_OUT, SLATE_DYE = 0.09, 0.095, "#565264"  # share of a step left open between two tablets; studs one stands off its cloth
+
+
+def tablet_boxes(p: Panel, rows: int, at, start: int, first: int):
+    """The tablets of a panel as flat boxes, every corner tied to the bones of the cloth behind it: (verts, places on the panel, weights, faces)."""
+    verts, places, weights, faces = [], [], [], []
+
+    def tie(a, t):
+        q, r = (a + 1) / 2 * (p.cols - 1), t * (rows - 1)
+        c, k = min(int(q), p.cols - 2), min(int(r), rows - 2)
+        tc, tr = q - c, r - k
+        return {(start + c, k): (1 - tc) * (1 - tr), (start + c + 1, k): tc * (1 - tr), (start + c, k + 1): (1 - tc) * tr, (start + c + 1, k + 1): tc * tr}
+    for a0, a1, count, _, _ in p.tablets:
+        for k in range(count):
+            t0, t1 = (k + TABLET_GAP / 2) / (rows - 1), (k + 1 - TABLET_GAP / 2) / (rows - 1)
+            corners = [(a0, t0), (a1, t0), (a1, t1), (a0, t1)]
+            foot = np.array([at(a, t) for a, t in corners])
+            out = np.cross(foot[1] - foot[0], foot[3] - foot[0])
+            out = out / np.linalg.norm(out) * (1 if out[:2] @ foot[:, :2].mean(0) > 0 else -1)
+            front, back = foot + out * TABLET_OUT, foot - out * 0.01
+            for quad, sunk in [((0, 1, 2, 3), (0, 0, 0, 0))] + [((i, i, (i + 1) % 4, (i + 1) % 4), (0, 1, 1, 0)) for i in range(4)]:  # its own corners for every side, so the edges stay sharp
+                m = len(verts)
+                n = first + m
+                for i, deep in zip(quad, sunk):
+                    verts.append(tuple(back[i] if deep else front[i]))
+                    a, t = corners[i]
+                    places.append((a + (0.03 if a == a0 else -0.03) * deep, t + (0.004 if t == t0 else -0.004) * deep))
+                    weights.append(tie(a, t))
+                turn = np.cross(np.subtract(verts[m + 1], verts[m]), np.subtract(verts[m + 3], verts[m]))
+                mid = np.mean(verts[m:m + 4], axis=0) - foot.mean(0) - out * (TABLET_OUT * 0.4)
+                faces.append((n, n + 1, n + 2, n + 3) if turn @ mid > 0 else (n + 3, n + 2, n + 1, n))
+    return verts, places, weights, faces
+
+
 def sheet(kind: str) -> dict:
     ring = rings()
     if kind == "ScarfCape":
@@ -568,6 +605,12 @@ def sheet(kind: str) -> dict:
                 weights.append({(start + c, r): (1 - tc) * (1 - tr), (start + c + 1, r): tc * (1 - tr), (start + c, r + 1): (1 - tc) * tr, (start + c + 1, r + 1): tc * tr})
         w = across + 1
         faces += [(first + i * w + j, first + i * w + j + 1, first + (i + 1) * w + j + 1, first + (i + 1) * w + j) for i in range(DOWN) for j in range(across)]
+        if p.tablets:
+            more, places, ties, quads = tablet_boxes(p, rows, at, start, len(verts))
+            verts += more
+            uvs += [((k + 0.5 + 0.485 * a) / len(jobs), 1 - t) for a, t in places]
+            weights += ties
+            faces += quads
     for (p, _), (q, _), c in zip(jobs, jobs[1:], seams[1:]):  # neighbours share their pinned point: that is a split
         if abs(q.lo - p.hi) < 6:
             grid[0][c - 1] = grid[0][c] = tuple((a + b) / 2 for a, b in zip(grid[0][c - 1], grid[0][c]))
@@ -592,6 +635,38 @@ def wedge_signs(px, py, key):
              ((0.000, -0.004, *down, 0.064), (-0.046, -0.044, *right, 0.092)))
     which = np.floor(np.sin(key) * 43758.5 % 1 * len(signs))
     return np.max([(which == n) * np.max([stroke(*q) for q in sign], axis=0) for n, sign in enumerate(signs)], axis=0)
+
+
+def slate_cells(p: Panel, rows: int, out: np.ndarray) -> np.ndarray:
+    """Draws the tablets of a panel on its cloth: split slate, one row of names on each, the lowest still empty."""
+    h, w = out.shape[:2]
+    a, t = np.meshgrid((np.arange(w) + 0.5) / w * 2 - 1, (np.arange(h) + 0.5) / h)
+    a, t = a / 0.97, t * (rows - 1)
+    wide, step = w / STUD / 2 * 0.97, h / STUD / (rows - 1)  # studs per unit of a, and per tablet
+    rng = np.random.default_rng(11)
+    noise = lambda sx, sy: np.asarray(Image.fromarray((rng.random((max(int(h / STUD * sy), 2), max(int(w / STUD * sx), 2))) * 255).astype(np.uint8)).resize((w, h), Image.BICUBIC)).astype(float) / 255
+    coarse, fine = noise(5, 5), noise(18, 18)
+    for a0, a1, count, named, seed in p.tablets:
+        k = np.floor(t)
+        x, y = (a - (a0 + a1) / 2) * wide, (t - k - 0.5) * step
+        half, tall = (a1 - a0) / 2 * wide, step * (1 - TABLET_GAP) / 2
+        edge = np.minimum(half - np.abs(x), tall - np.abs(y))
+        on = (k < count) & (edge > -0.012)
+        near = (k < count) & (edge > -0.05)
+        torn = edge + 0.030 * (coarse - 0.5) + 0.010 * (fine - 0.5)
+        shade = (0.70 + 0.16 * coarse + 0.06 * fine) * np.where(torn < 0.014, 1.34, np.where(torn < 0.030, 1.14, np.where(torn < 0.036, 0.74, 1.0)))
+        i_ = np.floor(x / 0.130 + 0.5)
+        size = 1.12
+        cut = np.maximum(wedge_signs((x / 0.130 + 0.5 - i_ - 0.5) * 0.130 / size, (y + 0.004) / size, i_ * 12.9 + k * 78.2 + seed), 0)
+        reach = half - 0.07 - 0.20 * (np.sin(k * 39.3 + seed * 7.0) * 0.5 + 0.5) * (half > 0.2)
+        ink = cut * (k < named) * (x < reach) * (x > -half + 0.055)
+        rule = np.clip((0.007 - np.abs(np.abs(y) - tall + 0.045)) / 0.004, 0, 1) * (half - np.abs(x) > 0.05) * (y > 0)
+        stone = rgb(SLATE_DYE) * (shade * (1 - 0.45 * rule))[..., None]
+        dark = np.asarray(Image.fromarray((np.clip(ink, 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(5))).astype(float)[..., None] / 255
+        stone = stone * (1 - 0.55 * dark)
+        stone = stone + (rgb("#CFC8DE") - stone) * np.clip(ink, 0, 1)[..., None]
+        out = np.where(on[..., None], stone, np.where(near[..., None], out * 0.62, out))
+    return out
 
 
 def cell(p: Panel, ring: Ring) -> np.ndarray:
@@ -1130,16 +1205,6 @@ def cell(p: Panel, ring: Ring) -> np.ndarray:
             stem2 = np.where(h2 > 0.6, np.abs(px - 0.026), 9)
             marks = np.clip((0.0095 - np.minimum(np.minimum(stem, stem2), arm)) / 0.004, 0, 1) * (np.abs(py) < 0.068)
         ink = np.maximum(ink, marks * (side > 0.09))
-    elif p.look == "tabletcloth":  # a tablet laid on the cloth in one sheet, so two layers can never flicker through each other
-        slate = replace(p, look="tablet", dye="#565264", wide=0.50, left=1.36, right=1.36, tip=0.0, folds=0)
-        stone_ = cell(slate, ring)
-        front = -1 if p.lo < 180 else 1  # the edge toward the middle of the body
-        at = front * (wide / 2 - 0.38)
-        base = rgb(p.dye) * ((0.80 + 0.24 * y / long) * (0.80 + 0.26 * np.abs(np.cos((x / wide + 0.5) * np.pi * 4))))[..., None]
-        near_ = np.maximum(np.abs(x - at) - 0.25, y - 1.36)
-        base = base * (1 - 0.55 * np.clip(1 - near_ / 0.07, 0, 1) ** 1.5)[..., None]  # its shadow on the cloth
-        q0, q1 = np.clip(((y / 1.36) * stone_.shape[0]).astype(int), 0, stone_.shape[0] - 1), np.clip((((x - at) / 0.50 + 0.5) * stone_.shape[1]).astype(int), 0, stone_.shape[1] - 1)
-        return np.where((near_ < 0)[..., None], stone_[q0, q1], base)
     elif p.look == "tablet":
         tall, cell_ = 0.170, 0.130
         k = np.floor((y - 0.07) / tall)
@@ -1278,7 +1343,7 @@ def paint(path: Path, kind: str) -> None:
     out = np.zeros((h, w, 3))
     for k, p in enumerate(panels):
         x0, x1 = k * w // len(panels), (k + 1) * w // len(panels)
-        out[:, x0:x1] = np.asarray(Image.fromarray(np.clip(cell(p, ring), 0, 255).astype(np.uint8)).resize((x1 - x0, h), Image.LANCZOS)).astype(float)
+        out[:, x0:x1] = np.asarray(Image.fromarray(np.clip(slate_cells(p, PANELS[kind].rows, cell(p, ring)) if p.tablets else cell(p, ring), 0, 255).astype(np.uint8)).resize((x1 - x0, h), Image.LANCZOS)).astype(float)
     rng = np.random.default_rng(7)
     weave = 1 + 0.025 * rng.standard_normal((h, w, 1)) + 0.04 * (np.asarray(Image.fromarray((rng.random((9, 40)) * 255).astype(np.uint8)).resize((w, h), Image.BICUBIC)).astype(float)[..., None] / 127.5 - 1)
     Image.fromarray(np.clip(out * weave, 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.4)).save(path)
