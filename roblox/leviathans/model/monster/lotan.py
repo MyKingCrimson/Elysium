@@ -67,7 +67,9 @@ def head(M,X,gape=26,gaze=(0,0,0),legs=1.):
         # loose gill skin behind the skull, as on a frilled eel
         gs=[]
         for i,(z,dz,L) in enumerate(((.95,.30,3.0),(.35,.02,3.7),(-.35,-.30,3.9),(-1.0,-.62,3.5),(-1.45,-1.05,2.7))): c=ray(X((-.9-.12*i,s*(1.25+.42*math.sin(math.pi*(i+.6)/5.2)),z)),X.d(unit(V(-.75,s*.95,dz))),X.d(V(0,s,0)),L*1.12*X.k,.15*X.k,.45); limb(M,c,lambda p,u,h,n:(tone(FIN,.15+.4*u),np.zeros(len(p))),12,6,.12); gs.append(curve(c,22)[:,:3])
-        for i in range(4): web(M,gs[i][:21],gs[i+1][:21],lambda p,u,v,uu,i=i:(tone(FIN,.20+.50*uu-.22*(tri(v*4+.4*wob(p,.9))>.78)+.30*(u>.9)),np.zeros(len(p))),10,7,.30,s*.75*X.k,.12,torn=lambda p,u,v,i=i:(u>.90+.10*np.sin(v*11+i*3))&(np.abs(v-.5)<.42))
+        for i in range(4): web(M,gs[i][:21],gs[i+1][:21],lambda p,u,v,uu,i=i:(tone(FIN,.20+.50*uu-.22*(tri(v*4+.4*wob(p,.9))>.78)+.30*(u>.9)),np.zeros(len(p))),10,7,.30,s*.75*X.k,.12,torn=lambda p,u,v,i=i:(u>.66+.22*np.sin(v*9+i*2.3)*np.sin(v*21+i)+.10*np.sin(v*47))|((wob(p,1.1,i*1.7)>.72)&(u>.25)&(np.abs(v-.5)<.42)))
+    slime=lambda p,u,h,n:(np.tile(hx('#a9b0b8'),(len(p),1)),np.zeros(len(p)))
+    for s in (1,-1): strands(M,np.array([X((x,s*np.interp(x,[.5,2.6,5.0],[1.30,.98,.45]),-.75)) for x in (.6,1.6,2.6,3.6,4.6)]),np.array([J((x,s*np.interp(x,[0,2.6,5.3],[1.1,.95,.36]),.05)) for x in (.4,1.4,2.4,3.4,4.4)]),9,.045*X.k,.10,7+s,slime)
     # a second pair of jaws, deep in the throat, thrown forward when the first have closed (a moray's)
     T2=Xf(X((.75,0,-1.05)),X.R@rot(0,-gape*.42),X.k); limb(M,[(*T2((-1.,0,0)),.62*X.k),(*T2((.2,0,.02)),.55*X.k),(*T2((1.2,0,0)),.50*X.k),(*T2((1.9,0,0)),.40*X.k)],lambda p,u,h,n:(tone(FIN,.62-.22*(tri(u*7)>.7)),np.zeros(len(p))),12,9,.09)
     for q in (1,-1):
@@ -91,7 +93,7 @@ def paddle(M,T,s0,side,spread=1.,L=15.):
     """a bracing fin: shoulder of muscle, three thick fingers, skin between"""
     P,t,N,S,r=T.at(s0); S=S*side; b=P+S*r*.95-N*r*.25; dirs=[unit(S*1.0+N*.45*spread-t*.42),unit(S*.95-N*.10+t*.28),unit(S*.72-N*.55*spread+t*.85)]; fs=[]
     for k,(d,l,q) in enumerate(zip(dirs,(1.0,.92,.70),(1.25,1.0,.85))): c=ray(b+t*(k-1)*1.1,d,-t if k<2 else t,L*l,q,.35); limb(M,c,lambda p,u,h,n:(tone(SK,.12+.30*(h>.5)+.12*(tri(u*7)>.75)+.55*ss(.80,.97,u)),np.zeros(len(p))),16,9,.13); fs.append(curve(c,24)[:,:3])
-    for k in range(2): web(M,fs[k][:22],fs[k+1][:22],finpaint(k),12,8,.26,side*1.0,.13)
+    for k in range(2): web(M,fs[k][:22],fs[k+1][:22],finpaint(k),20,14,.26,side*1.0,.13,torn=lambda p,u,v,k=k:(u>.58+.26*np.sin(v*8+k*2+side)*np.sin(v*19+k)+.09*np.sin(v*43))|((wob(p,.8,k*2.1)>.74)&(u>.22)&(np.abs(v-.5)<.40)))
     C=Clay((-3.6,-2.6,-2.6),(3.6,3.4,2.6),.18); C.ball((0,-.2,0),(2.6,1.5,1.7),.5); C.cone((-1.6,.2,.6),(.4,2.0,.1),.85,.7,.4); C.cone((1.5,.2,-.2),(.4,2.0,0),.85,.6,.4); B=np.stack([t,S,N],1); put(M,C,520,Xf(b-S*.5,B,1.),lambda q,n,sh:(tone(SK,.40-.18*(tri(q[:,0]*.7+.4*q[:,1])>.72)-.1*n[:,2])*(1-.7*sh)[:,None],np.zeros(len(q))),.13)
 def fluke(M,T):
     """tail: two swept blades that take and give the lightning"""
@@ -110,6 +112,13 @@ def build(M,ctl,gaze,head_dir=None,gape=26,HS=1.75,pads=1.,rows=241):
     for i,s in enumerate((7.5,11.5,16,21,26.5,33,40,49,60,72,86,100)):
         P,t,N,S,r=T.at(s); L=(25,22,28,24,21,24,18,17,15,13,10,8)[i]
         for sd in (1,-1): L_=L*(1+.18*math.sin(i*3.1+sd)); o=unit(N+S*sd*(.85+.3*math.sin(i*2.2+sd))); crook(M,T.skin(s,sd*.62)-o*.5,o*.86+t*(.42+.25*math.sin(i*1.7+sd*2)),-t*.55+N*.75,L_,.85*(L_/22)**.6,.35*math.sin(i*2.7+sd))
+    fr=[]                                                                                 # a ragged sail along the hind body, half of it torn off
+    for i,s in enumerate(np.arange(84,152,3.4)):
+        P,t,N,S,r=T.at(s); L=(8.5+2.5*math.sin(i*1.9))*(.45 if i%5==3 else 1)*np.interp(s,[84,98,152],[.5,1,.45]); U=V(0,0,1)-t*t[2]; U=unit(U+N*1e-3) if np.linalg.norm(U)>.25 else N; c=ray(P+U*r*.85,U*.9+t*.55+np.cross(t,U)*.12*math.sin(i*2.7),t,L,.42,.45); limb(M,c,rodpaint,12,7,.14); fr.append(curve(c,20)[:,:3])
+    for i in range(len(fr)-1): web(M,fr[i][:18],fr[i+1][:18],finpaint(i),16,8,.30,.2*(-1)**i,.13,torn=lambda p,u,v,i=i:(u>.62+.30*math.sin(i*1.7)+.16*np.sin(v*9+i*2)*np.sin(v*23)+.06*np.sin(v*41))|((wob(p,1.1,i*1.1)>.72)&(u>.2)))
+    rw=np.random.default_rng(12)
+    for i in range(70):                                                                     # weed and old rope hanging from the arch
+        s=rw.uniform(60,140); P,t,N,S,r=T.at(s); U=V(0,0,1)-t*t[2]; U=unit(U+N*1e-3); Sd=np.cross(t,U); a=rw.uniform(1.3,2.6)*rw.choice([-1,1]); b=P+(U*math.cos(a)+Sd*math.sin(a))*r*.95; L=rw.uniform(2,7); w=rw.uniform(.06,.16); limb(M,[(*b,w),(*(b+V(rw.normal()*.3,rw.normal()*.3,-L*.5)),w*.8),(*(b+V(rw.normal()*.5,rw.normal()*.5,-L)),.02)],lambda p,u,h,n:(tone(SK,.05+.12*u),np.zeros(len(p))),6,4,.2)
     fluke(M,T); return T,X
 HUNT=[(16,-1,33),(11,-.6,36.6),(4,0,37.5),(-4,.4,33.5),(-9.5,1,25.5),(-10.5,1.5,16),(-6.5,2,7),(-3.5,3,-3),(3,14,-9),(13,26,-7),(22,33,2),(30,35,6.6),(38,33,3),(44,28,-5),(51,22,-9),(58,17,-4),(61,15,6),(60,15,15)]
 GRIP=[(4,-9,22),(-1,-8.5,26),(-8,-6,27),(-14,-3.5,22.5),(-14.5,-1.2,15.5)]+[(-9.5+12*a/6.283,-7.3*math.sin(a),1.2+7.9*math.cos(a)) for a in np.linspace(0,9.1,15)]+[(13,4,-8),(21,9,-7),(29,9,-1),(34,7,8),(35,5,17)]

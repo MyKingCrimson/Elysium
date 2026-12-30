@@ -14,7 +14,7 @@ class Dark(Mesh):
         sat,lo,k,g=s.o
         def f(p,x,n):
             c,gl=paint(p,x,n); c=np.broadcast_to(c,(len(p),3)).astype(float); gl=np.broadcast_to(gl,(len(p),)).astype(float).copy(); L=np.maximum(c@V(.3,.59,.11),1e-4); hue=c/L[:,None]
-            l=lo+k*L**g; pa=wob(p,.55,3)+.6*wob(p,1.6,1); cr=(pa>.30)&(wob(p,7.5,2)+.8*wob(p,13.,5)>.35); l=np.where(cr,l*1.0+.017*s.crust,l); st=wob(p*V(1.7,1.7,.10),1.,4)+.5*wob(p*V(4.1,4.1,.2),1.,1); l=l*np.where(st>.55,.55,1.)*(1+.16*wob(p,4.2,6))
+            l=lo+k*L**g; pa=wob(p,.55,3)+.6*wob(p,1.6,1); U_,V_=p[:,0]+.61*p[:,2]+400,p[:,1]-.47*p[:,2]+400; n1=fbm(U_*1.1,V_*1.1,41,4); n2=fbm(U_*5.,V_*5.,42,3); cr=(pa>.10)&(n1*.5+n2*.6>.545); ck=np.abs(fbm(U_*.42,V_*.42,43,5)-.485)<.0055+.004*n2; sc_=(np.abs(((U_*.31+V_*.12+.9*n1)%1)-.5)<.012)&(fbm(U_*.10,V_*.10,44,2)>.42); l=np.where(cr,l*.92+.013*s.crust*(.6+1.1*n2),l); l=np.where(ck,l*.38,l); l=np.where(sc_,l*1.35+.006,l); st=wob(p*V(1.7,1.7,.10),1.,4)+.5*wob(p*V(4.1,4.1,.2),1.,1); l=l*np.where(st>.55,.55,1.)*(1+.16*wob(p,4.2,6))
             o=np.clip(l,.002,1)[:,None]*(s.t*(1-sat)+hue*sat); on=gl>0
             if on.any():
                 m,kk=(np.zeros(len(p),bool),1.) if s.keep is None else s.keep(gl,p); o=np.where((on&m)[:,None],c*np.reshape(kk,(-1,1) if np.ndim(kk) else (1,1)),o); gl[on&~m]=0; gl[on&m]=1
@@ -105,12 +105,12 @@ def weather(path,C,D,R,pos,lens,c):
         cu,cv=np.cos(th+L*1.9)*r_,np.sin(th+L*1.9)*r_; n1=fbm(cu*.10+30,cv*.10+30,21,4); n2=fbm(u*.55+60,v*.55+60,22,4); n3=fbm(u*1.8+90,v*1.8+90,23,3)
         def tr(x): return 1-np.abs(((x)%1)*2-1)
         a_=np.maximum(ss(.80,.97,tr(q*3+L*1.8+.55*(n1-.5)))*ss(.42,.72,n2*.6+n3*.45),.55*ss(.82,1.,tr(q*7+L*4.2+.8*(n1-.5)))*ss(.50,.72,n2*.55+n3*.45)); a_=np.maximum(a_,.9*ss(hc+2.6,hc,r_+2.2*(n2-.5))*ss(.35,.6,n3)); a_=a_*ss(75,24,r_)*on*flat
-        C=C*(1-a_[...,None]*.9)+np.array([.30,.30,.285])*a_[...,None]*.55
+        C=C*(1-a_[...,None]*.9)+np.array([.30,.30,.285])*a_[...,None]*.55; zt=c.get('rim',-3.); ff=ss(13.6,12.6,r_)*ss(8.2,9.6,r_)*ss(-13,-5,P[...,2])*(P[...,2]<zt)*(1-flat)*ss(.42,.56,fbm(th*9+40,P[...,2]*.05+40,51,4))*ss(.30,.55,fbm(th*34+90,P[...,2]*.30+40,52,4)); C=C*(1-ff[...,None]*.8)+np.array([.26,.25,.235])*ff[...,None]*.7
     fm=0.
     for (cx,cy,rx,ry,hh) in c.get('surf',()):                                              # where a body breaks the sea: foam, water running off, mist at the foot
         ux,uy=(P[...,0]-cx)/rx,(P[...,1]-cy)/ry; e=np.hypot(ux,uy); z_=P[...,2]; zw=swell(P[...,0],P[...,1],c['sea'])/(1+(d/170)**2); wat=(np.abs(z_-zw)<.30)&(flat>.5); near=(e<3.2)&~sky; th=np.arctan2(uy,ux)
         n2=fbm(P[...,0]*.55+60,P[...,1]*.55+60,31,4); n3=fbm(P[...,0]*2.2+90,P[...,1]*2.2+90,32,4); a_=ss(1.95,1.0,e+1.1*(n2-.5))*ss(.30,.52,n3*.6+n2*.4+.22*ss(1.5,1.,e)); a_=np.maximum(a_,.7*ss(3.,1.4,e)*ss(.93,1.,1-np.abs(((e*2.2+1.4*n2)%1)*2-1))*ss(.45,.6,n3))*near*wat
-        n4=fbm(th*rx*2.6+40,z_*.10+P[...,0]*.02+40,33,4); a2=near&~wat&(e<1.5)&(z_<hh); a2=a2*ss(hh,.0,z_+hh*.9*(fbm(th*rx*.9+20,z_*0+20,34,3)-.35))*ss(.46,.66,n4)*c.get('run',.6); a_=np.maximum(a_,a2)[...,None]
+        lat=P@R[:,0]; n4=fbm(lat*1.5+400,z_*.07+40,33,4); a2=near&~wat&(e<1.5)&(z_<hh); a2=a2*ss(hh,.0,z_+hh*.9*(fbm(lat*.6+400,z_*0+20,34,3)-.35))*ss(.46,.66,n4)*c.get('run',.6); a_=np.maximum(a_,a2)[...,None]
         C=C*(1-a_)+a_*lo*c.get('fw',1.05); fm=np.maximum(fm,near*c.get('mist',.62)*np.exp(-np.maximum(z_,0)/(hh*.42))*ss(2.9,.8,e)*(.45+1.1*fbm(P[...,0]*.12+P[...,2]*.1+10,P[...,1]*.12+P[...,2]*.16+10,35,4)))
     dens=(1+lowk*np.exp(-z/Hh)*(1+2.2*mist)); f=1-np.exp(-np.maximum(np.minimum(d,3000)-D0,0)/DD*np.clip(dens,.05,None)); f=np.where(sky,0,f)[...,None]; f=f*np.exp(np.minimum(P[...,2]-c['pit'],0)/3*kr)[...,None] if 'pit' in c else f; F=air(np.maximum(el,.0)*.6)*c.get('fk',1.)
     f=1-(1-f)*(1-np.clip(fm,0,.9)[...,None]) if 'surf' in c else f
@@ -135,7 +135,7 @@ def scene(who,view_,k):
         M.build('lotan'); water('#05080c #0a1118 #131d27 #253340 #aebac4',E,T_,1.35,[(-4.5,2.5,5.6,4.8),(20.6,32,4.6,4.4),(40.4,31.4,4.6,4.4),(59.5,16,3.0,2.8)]); boat(*B,205,1.35,E,heel=9)
     if who=='kishar':
         import kishar; lk.EYEK=.25; M=Dark('#6a6459',.25,.004,.17,1.2,lambda gl,p:(np.abs(gl-.5)<.02,.45),1.3)
-        c=dict(lo='#8d8b84',hi='#2c2f33',glow='#cfc6b2',glowdir=(-.5,1,.16),top=.6,gk=.45,gp=10,gw=.35,sea=1.1,surf=[(19.7,-16.7,5.4,5.0,8),(16.6,16.7,5.4,5,8),(-16.9,-16.7,5.4,5,8),(-13.5,16.7,5.4,5,8)],fog=(57,150,13,1.7),ck=.5,cs=1.3,seed=11,exp=1.05,rain=[(260,.03,1,.05,.1)]); heaven('#8b8a86','#3a3d42',(20,0),0.,amb=.30); bpy.data.objects['s'].data.energy=0; sun(20,-155,2.6,(1.,.95,.86)); sun(30,40,1.5,(.9,.92,1.))
+        c=dict(lo='#8d8b84',hi='#2c2f33',glow='#cfc6b2',glowdir=(-.5,1,.16),top=.6,gk=.45,gp=10,gw=.35,sea=1.1,surf=[(19.7,-16.7,5.4,5.0,8),(16.6,16.7,5.4,5,8),(-16.9,-16.7,5.4,5,8),(-13.5,16.7,5.4,5,8)],fog=(51,155,13,1.7),ck=.5,cs=1.3,seed=11,exp=1.05,rain=[(260,.03,1,.05,.1)]); heaven('#8b8a86','#3a3d42',(20,0),0.,amb=.30); bpy.data.objects['s'].data.energy=0; sun(20,-155,2.6,(1.,.95,.86)); sun(30,40,1.5,(.9,.92,1.))
         N=[(24,0,22.5),(31,-3,24),(38,-8,24),(43.5,-14,20.5)]; E,T_,ln=((36,-68,2.0),(26,-6,17.5),27) if view_=='hero' else ((33,-53,14),(47.5,-19,18),33)
         kishar.build(M,(60,-52,3),N,36); M.build('kishar'); water('#070a0a #0f1515 #1b2423 #37423f #b9bcb2',E,T_,1.1,[(19.7,-16.7,5.4,5.0),(16.6,16.7,5.4,5),(-16.9,-16.7,5.4,5),(-13.5,16.7,5.4,5)]); boat(38,-37,200,1.1,E,heel=5)
     if who=='shaqum':
@@ -144,20 +144,27 @@ def scene(who,view_,k):
         E,T_,ln=((44,-64,1.8),(9,-2,25),26) if view_=='hero' else ((31,-42,33),(12,-5,37),34)
         shaqum.build(M,shaqum.UP,(.93,-.36,-.06)); M.build('shaqum'); water('#070b0f #0f161c #1a242c #35444e #c3ced4',E,T_,.55,[(-1.6,0,8.6,8.2)]); boat(24,-25,205,.55,E,heel=3); shaqum.WH=ramp('#1d242a #333c43 #59636a #7f8a90 #9ea8ac #b2babd #c2c8ca'); shaqum.floes(E,[(-16,-8,5.5),(-13,9,6),(9,14,5),(-24,-24,7),(44,-5,6),(40,24,9),(-30,14,8),(8,40,10),(60,10,8),(-6,-20,2.4)])
     if who=='nuru':
-        import nuru; lk.EYEK=.9; M=Dark('#5b5560',.24,.003,.20,1.2,lambda gl,p:((gl>.99)|(np.abs(gl-.5)<.02),np.where(gl>.99,2.6,.35)),1.2)
+        import nuru; lk.EYEK=.95; lk.WET=1; M=Dark('#5b5560',.24,.003,.20,1.2,lambda gl,p:((gl>.99)|(np.abs(gl-.5)<.02),np.where(gl>.99,2.6,.20)),1.2)
         c=dict(lo='#2f3440',hi='#07080c',glow='#4f6470',glowdir=(-.4,1,.06),top=.5,gk=.25,gp=9,gw=.35,sea=.8,fw=1.3,surf=[(0,1,15,9,8),(18,-22,4,4,6),(50,-10,4.4,3.4,7),(20,-6,9,8,5)],fog=(50,210,12,1.8),ck=.6,cs=1.4,seed=8,exp=1.35,th=.8,bloom=1.25); heaven('#30353f','#0d0e13',(20,0),0.,amb=.30); bpy.data.objects['s'].data.energy=0; sun(16,-160,1.3,(.75,.86,1.))
-        E,T_,ln=((44,-70,2.6),(17,-4,20),24) if view_=='hero' else ((38,-44,13),(9,-7,12.5),34); g=hx('#a9f2d8')
-        A=[(a,r*1.12) for a,r in nuru.ARMS]; A[0]=([(27,-13,3),(34,-22,14),(35,-27,27),(29,-28,36),(23,-24,35)],2.7); A[4]=([(34,-8,-2),(47,-12,1),(56,-19,12),(57,-25,25),(51,-27,33)],2.7); nuru.LAMPS[0]=([(12,-9,28),(15,-20,39),(24,-26,40),(31,-28,31)],1.7); nuru.build(M,(-3,2,17),-31,0,A,nuru.LAMPS,(44,-50,2)); M.build('nuru')
+        E,T_,ln=((44,-70,2.6),(17,-4,20),24) if view_=='hero' else ((29,-28,23),(8,-4,7.5),28); g=hx('#a9f2d8')
+        A=[(a,r*1.12) for a,r in nuru.ARMS]; A[0]=([(27,-13,3),(34,-22,14),(35,-27,27),(29,-28,36),(23,-24,35)],2.7); A[4]=([(34,-8,-2),(47,-12,1),(56,-19,12),(57,-25,25),(51,-27,33)],2.7); nuru.LAMPS[0]=([(12,-9,28),(15,-20,39),(24,-26,40),(31,-28,31)],1.7); pass
+        if view_=='hero': nuru.build(M,(-3,2,17),-31,0,A,nuru.LAMPS,(44,-50,2)); M.build('nuru')
+        else:                                                                               # straight into the beak: the arms opened to both sides
+            at=V(-3,2,21); W=rot(-31,0); H=at+W@V(9.5,0,-10.2); Fw,Ri=W@V(1,0,0),W@V(0,1,0); q=lambda a,b,z:tuple(H+Fw*a+Ri*b+V(0,0,z)); A=[]
+            for i in range(7): s=1 if i%2 else -1; w=(1,1,.86,.86,.7,.7,.95)[i]; zz=(1.5,2.5,-4,-3,-9,-8,-12)[i]; A.append(([q(4,s*5*w,-5+zz*.3),q(9,s*13*w,-6+zz*.7),q(13,s*19*w,-3+zz),q(13,s*(21+3*math.sin(i*2))*w,5+zz),q(9,s*20*w,11+zz)],2.3-.1*i))
+            nuru.LAMPS[:]=[([q(-2,-6,12),q(6,-10,17),q(13,-11,15),q(16,-10,11)],1.5),([q(-3,6,12),q(4,12,18),q(9,16,17),q(11,17,13)],1.2)]; E=tuple(H+Fw*32-Ri*17+V(0,0,-1.5)); T_=tuple(H+Fw*3.5+V(0,0,-1.5)); ln=32; nuru.build(M,tuple(at),-31,0,A,nuru.LAMPS,E); M.build('nuru')
         for (a,r) in nuru.LAMPS: q=V(*a[-1])+V(0,0,-r*1.75); lamp(q+V(0,0,-r*2.6),9000 if r>1.5 else 6500,g,1.); lamp(q+V(-4,-4,-2),2500,g,1.)
-        if view_=='face': lamp((25,-34,20),9000,g,1.5)
+        if view_=='face': lamp(H+Fw*17+Ri*-15+V(0,0,13),4200,g,1.2)
         water('#04060a #0a0e14 #141b24 #26323c #9fb4b2',E,T_,.8,[(0,1,15,9),(18,-22,4,4),(50,-10,4.4,3.4),(20,-6,9,8)]); boat(38,-33,200,.8,E,heel=4)
     if who=='labbu':
         import labbu; labbu.BARE=1; lk.EYEK=.6; M=Dark('#645e57',.24,.003,.19,1.25,lambda gl,p:(((np.abs(gl-.7)<.02)&(p[:,2]>-20))|(np.abs(gl-.5)<.02),np.where(np.abs(gl-.7)<.02,.16,.12)),1.1); hero=view_=='hero'
         A8=[(17.6*math.cos(labbu.ang(i)),17.6*math.sin(labbu.ang(i)),3.3,3.3,4.5) for i in range(8)]
         c=dict(lo='#5b5a55',hi='#1b1e21',glow='#a39a86',glowdir=(-.1,1,.10),top=.6,gk=.5,gp=6,gw=.4,sea=.05,surf=A8 if hero else [],mist=.12,run=.4,fw=.6,fog=(36,130,6,1.0) if hero else (47,110,5,.8),ck=.6,cs=1.3,seed=3,exp=1.2,rain=RAIN[:2]); heaven('#76756f','#33373b',(20,0),0.,amb=.32); bpy.data.objects['s'].data.energy=0; sun(24,-165,2.2,(1.,.94,.85)); sun(52,30,2.4,(.85,.92,1.))
         E,T_,ln=LABCAM if hero else ((12,-34,34),(0,2,-1),30); labbu.build(M,(10,-24,8)); M.build('labbu'); bpy.data.objects['labbu'].location.z=-6.6 if hero else -4.2; lamp((0,0,-12 if hero else -14),16000 if hero else 7000,hx('#ffa27c'),2.)
-        c.update(dict(pit=-7.,pitk=8.,whirl=(8.,15.,15.)) if hero else dict(pit=-3.,pitk=5.))
+        c.update(dict(exp=.95,lo='#4a4944',hi='#121417',glow='#8f8878',run=.25,pit=-9.,pitk=6.,whirl=(8.,15.,15.)) if hero else dict(pit=-3.,pitk=5.,exp=.72,lo='#45443f',hi='#141618',glow='#6f6a5d'))
         if hero: water('#060a0b #0d1516 #182324 #31403f #b4bab0',E,T_,.5,[],hole=(0,0,8.,15.,11.5),px=.0050); q=V(3.9,-13.7); z=-8*math.exp(-(np.hypot(*q)/15)**1.4); longship((*q,z+.05),205,14,L=SHIP)
+    if view_=='face': c.pop('surf',0)
+    if who=='nuru' and view_=='face': c['exp']*=.62
     if view_=='face': c['exp']=c.get('exp',1.)*1.4; sun(30,E[0]and math.degrees(math.atan2(E[0]-T_[0],-(E[1]-T_[1])))+35,1.4,(.9,.95,1.))
     print('triangles',M.tris); cine(f'/tmp/m/d_{who}_{view_}.png',E,T_,ln,res(1920,1080) if view_=='hero' else res(1200,800),c)
 if __name__=='__main__': t0=time.time(); scene(sys.argv[1],sys.argv[2],float(sys.argv[3])); print(round(time.time()-t0))

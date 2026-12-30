@@ -23,7 +23,7 @@ def head(M,X):
     """a goblin shark's face behind a blade of a snout: sunken, all bone, skin drawn tight over eye pits that have closed; X = where she listens"""
     E_=X; X=X.then((.9,0,-.1),np.eye(3),1.5)
     C=Clay((-3.2,-3.0,-3.0),(7.3,3.0,3.4),.115); C.ball((-1.0,0,.35),(2.0,1.75,2.05),.5); C.cone((0,0,.95),(3.1,0,.80),1.40,.92,.6,sq=(1,.95,1.0)); C.cone((2.6,0,.85),(6.9,0,.60),.95,.10,.7,sq=(1,.95,.62)); C.cone((-.8,0,2.15),(3.2,0,1.50),.26,.12,.22)
-    C.cone((-.6,0,-.35),(2.9,0,-.45),1.45,.98,.7,sq=(1,.98,1.0))
+    C.cone((-.6,0,-.35),(2.6,0,-.05),1.45,.62,.7,sq=(1,.98,1.0))
     for s in (1,-1):
         C.cone((-.9,s*1.55,1.45),(2.2,s*.72,1.30),.30,.14,.45); C.cone((-.9,s*1.50,.10),(2.6,s*.86,.0),.34,.16,.55)                  # brow and cheekbone stand out
         C.ball((.75,s*1.42,.78),(1.0,.52,.50),.30,cut=True); C.ball((-.35,s*1.70,-.70),(.75,.30,.45),.40,cut=True); C.cone((2.6,s*.92,.45),(4.2,s*.60,.50),.11,.05,.2,cut=True)
@@ -34,12 +34,12 @@ def head(M,X):
         cr=(n[:,2]>.35)&(w+.5*w2>.12)&(x<4.6); c[cr]=tone(WH,.46+.10*w2)[cr]; lp=(z<-.42+.10*w2)&(x>.1); c[lp]=tone(EAR,.36+.10*w-.18*(tri(x*2.4+.3*w)>.72))[lp]; un=(n[:,2]<-.6)&(z<-.8); c[un]=EAR[0]*.55; return c*(1-.72*sh**1.05)[:,None],np.zeros(len(q))
     put(M,C,3600,X,f,.14); sf=lambda p,u,v,uu=0:(tone(EAR,.52-.25*(tri(u*3.5+.3*wob(p,1.))>.72)-.12*np.abs(v-.5)),np.zeros(len(p)))
     # the jaws: thrown forward out of the face on their own arch of gristle
-    up_=X.then((.6,0,-1.0),rot(0,-3),1.); lo_=X.then((.4,0,-1.55),rot(0,-46),1.)
+    up_=X.then((1.25,0,-1.62),rot(0,-9),1.); lo_=X.then((.75,0,-2.0),rot(0,-52),1.)
     for G,q,LX in ((up_,1,3.5),(lo_,-1,3.3)):
         D=Clay((-1.4,-1.7,-1.0),(4.6,1.7,1.0),.10)
-        for s in (1,-1): D.cone((-.8,s*1.10,0),(1.6,s*.92,0),.34,.34,.2,sq=(1,1,1.15)); D.cone((1.6,s*.92,0),(LX,s*.20,q*.08),.36,.30,.25)
+        for s in (1,-1): D.cone((-.8,s*1.10,0),(1.6,s*.92,0),.24,.26,.2,sq=(1,1,1.1)); D.cone((1.6,s*.92,0),(LX,s*.20,q*.08),.27,.22,.25)
         D.ball((1.2,0,q*.30),(2.2,.95,.24),.3)
-        if q>0: D.cone((-.9,0,.30),(2.9,0,.22),1.05,.45,.45,sq=(1,1,.7))                                  # the palate grows out of the skull
+        if q>0: D.cone((-.9,0,.10),(2.7,0,.05),.95,.40,.35,sq=(1,1,.35))                                  # the palate grows out of the skull
         for s in (1,-1):
             for i in range(9): x=LX+.10-.40*i; y=s*float(np.interp(x,[0,1.6,LX+.12],[1.10,1.0,.24])); D.cone((x,y,-q*.10),(x-.10,y*.90,q*.34),.15,.05,.09)          # roots of the teeth show through the gum
         def jf(q_,n,sh,q=q): x,y,z=q_.T; w=wob(q_,1.4); t=.70+.07*w-.18*(tri(x*1.5+.3*w)>.80); c=tone(WH,t); g=(z*q<-.02+.05*np.sin(x*9)); c[g]=tone(EAR,.30+.10*w)[g]; r=(np.abs(y)<.55)&(z*q<.12)&(n[:,2]*q<0); c[r]=EAR[0]*.6; return c*(1-.7*sh)[:,None],np.zeros(len(q_))
@@ -48,7 +48,11 @@ def head(M,X):
             for i in range(9): x=LX+.12-.40*i; y=s*float(np.interp(x,[0,1.6,LX+.12],[1.02,.92,.12])); L=(1.7,1.05,1.9,1.2,1.5,.9,1.15,.7,.6)[i]*(1. if q>0 else .92); tooth(M,G((x,y,-q*.10)),G.d(V(.34 if i<3 else .10,s*(.10 if i%2 else .22),-q)),L*X.k,.095*X.k,HORN[4],HORN[2],G.d(V(-.22,0,0)),.08)
     for s in (1,-1):                                                                      # torn folds from the cheek to the thrown jaws
         a=np.array([X((.1+.35*i,s*(1.50-.05*i),-.55-.10*i)) for i in range(5)]); b=np.array([up_((-.6+.55*i,s*1.16,-.05)) for i in range(5)]); d_=np.array([lo_((-.7+.52*i,s*1.12,.10)) for i in range(5)])
-        web(M,a,b,sf,7,5,-.10,s*.05*X.k,.12); web(M,b,d_,sf,9,7,.30,s*.22*X.k,.11,torn=lambda p,u,v:(u>.42+.20*np.sin(v*13)+.14*np.sin(v*29))&(np.abs(v-.5)<.36))
+        web(M,a,b,sf,12,14,-.10,s*.05*X.k,.12,torn=lambda p,u,v:(u>.16+.14*np.sin(v*17)+.10*np.sin(v*41))&(u<.84+.10*np.sin(v*23))&(np.sin(v*31+u*3)<.80)); web(M,b,d_,sf,9,7,.30,s*.22*X.k,.11,torn=lambda p,u,v:(u>.42+.20*np.sin(v*13)+.14*np.sin(v*29))&(np.abs(v-.5)<.36))
+    sn=lambda p,u,h,n:(tone(WH,.72-.30*(tri(u*9)>.7)),np.zeros(len(p)))
+    for s in (1,-1):
+        strands(M,np.array([X((x,s*(1.30-.16*x),-.75)) for x in (.2,1.,1.8,2.5)]),np.array([up_((x,s*np.interp(x,[0,1.6,3.5],[1.1,.95,.3]),.22)) for x in (.0,.9,1.8,2.7)]),20,.075*X.k,-.02,31+s,sn)          # sinew that throws the jaw forward
+        strands(M,np.array([up_((x,s*np.interp(x,[0,1.6,3.5],[1.0,.88,.3]),-.15)) for x in (-.4,.6,1.6,2.6)]),np.array([lo_((x,s*np.interp(x,[0,1.6,3.5],[1.0,.88,.3]),.15)) for x in (-.4,.6,1.6,2.6)]),10,.045*X.k,.08,41+s,lambda p,u,h,n:(tone(WH,.8+.0*u),np.zeros(len(p))))
     G=Clay((-.6,-1.2,-2.4),(1.4,1.2,-.4),.1); G.ball((.35,0,-1.4),(.45,.95,.75),.1); put(M,G,160,X,lambda q,n,sh:(np.tile(EAR[0]*.32,(len(q),1)),np.zeros(len(q))),.16)     # the dark of the throat
     F_=X; X=E_
     # the ear: two layered dishes of stiff rays with folded skin between, open toward the sound

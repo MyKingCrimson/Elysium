@@ -104,6 +104,11 @@ def head(M,X,gape,gaze):
         for i in range(26):                                                                 # the throat of a leatherback: spines, all pointing in
             x=2.9-.17*i; q=abs(math.sin(i*2.4)); tooth(M,X((x,s*np.interp(x,[-1.5,0,3.0],[1.25,1.15,.55])*(.35+.65*q),-.66)),X.d((-.75,-s*.10,-.75)),(.55+.65*abs(math.sin(i*1.7)))*X.k,.10*X.k,HORN[4],HORN[2],X.d((-.3,0,0)),.1); tooth(M,J((x-.1,s*np.interp(x,[-1.5,0,3.2],[1.3,1.2,.5])*(.3+.7*q),-.42)),J.d((-.75,-s*.10,.85)),(.55+.65*abs(math.sin(i*1.3+1)))*X.k,.10*X.k,HORN[4],HORN[2],J.d((-.3,0,0)),.1)
         for i,(x,y,z,l,up) in enumerate(((1.7,1.15,1.18,1.25,.30),(.75,1.55,1.40,2.3,.36),(-.4,1.85,1.45,3.0,.40))): plate(M,X((x,s*y,z-.15)),X.d((-.75,s*.50,up)),X.d((-.2,s*.3,1)),l*X.k,.62*l*X.k,.30*X.k,rock,shape=(.8,1.,.80,.50,.10),cell=.17)
+        rg=np.random.default_rng(50+s)
+        for i in range(46):                                                                 # barnacles and mussels settled on brow, cheek and beak
+            p_,n_=hitc(C,V(rg.uniform(-1.4,3.6),0,rg.uniform(.0,.7)),unit(V(rg.uniform(-.25,.25),s,rg.uniform(.0,1.1)))); l=rg.uniform(.10,.27)
+            limb(M,[(*X(p_-n_*.06),l*X.k),(*X(p_+n_*l*.6),l*.72*X.k),(*X(p_+n_*l*1.05),l*.34*X.k)],lambda p,u,h,n:(tone(HORN,np.where(u>.9,.02,.55+.3*u-.2*(tri(h*3)>.7))),np.zeros(len(p))),4,6,.08)
+        strands(M,np.array([X((x,s*np.interp(x,[0,3.0,4.2],[1.4,.75,.35]),-.75)) for x in (.4,1.4,2.4,3.6)]),np.array([J((x,s*np.interp(x,[0,3.0,4.4],[1.4,.8,.3]),-.1)) for x in (.3,1.3,2.3,3.4)]),8,.05*X.k,.10,61+s,lambda p,u,h,n:(tone(HORN,.6+0*u),np.zeros(len(p))))
         for i in range(15):                                                                 # a beard of weed
             x=3.5-.33*i; y=np.interp(x,[-1,3.2,4.6],[1.75,.75,.1]); L=(1.5+1.3*abs(math.sin(i*1.9)))*(1.25 if i>4 else .95); plate(M,J((x,s*y,-.62)),V(-.10,.05*s,-1),X.d((0,s,0)),L*X.k,.42*X.k,.05*X.k,lambda u,v,p:(tone(MOSS,.30+.45*u+.2*(np.abs(v)<.2)-.15*(tri(u*5)>.8)),np.zeros(len(u))),shape=(.6,1.,.8,.5,.05),bend=.12*s*math.sin(i*2.2),cell=.16)
     for i,(x,L,W) in enumerate(((-.9,3.8,3.0),(-1.7,4.4,3.6),(-2.5,4.6,3.8))):               # her crest: three slabs swept back over the neck like a landslide

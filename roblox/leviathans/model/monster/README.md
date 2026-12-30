@@ -18,8 +18,18 @@ The owner found the first set too colourful and too small. Same five animals, no
 - `tune.py`: new weather on a picture already drawn, in seconds: `python3 tune.py kishar hero "dict(fog=(57,170,13,1.7))" 2.2`. The delivered Kishar hero uses exactly that. Nuru face: `dict(exp=c.get('exp',1.)*.55)`. Labbu hero: `dict(exp=1.2,lo='#4f4e49',glow='#7d7768',pit=-5.,pitk=7.,whirl=(8.,15.,15.))`. Labbu face: `dict(pit=-3.,pitk=5,exp=1.25,lo='#45443f',hi='#141618',glow='#6f6a5d',fog=(47,110,5,.8))`.
 - `size.py`: the five outlines beside the ship at one scale. `sheet2.py` + `shot3.js`: the sheets.
 
-## Round 6: the critic's four repairs (Dec 30, the current pictures)
+## Round 6: the critic's four repairs (Dec 30)
 
 - The ship is the Dalbry longship, 105 studs: copy `ships/fleet/class-1-and-2/models/longship.glb` (project files) to `/tmp/m`. `boat` seats it on the nearest crest the camera can see.
 - `surf` in a scene's settings: foam, water running off and mist where a body breaks the sea. `whirl` and `pit`: Labbu's foam and dark gullet.
 - The retouch lines under round 5 are outdated. Drawn as is, except Labbu: hero `dict(exp=.95,lo='#4a4944',hi='#121417',glow='#8f8878',run=.25,pit=-9.,pitk=6.,whirl=(8.,15.,15.))`, face `dict(pit=-3.,pitk=5.,exp=1.0,lo='#45443f',hi='#141618',glow='#6f6a5d')`.
+
+## Round 7: closer and rougher (Dec 30, the current pictures)
+
+The owner approved the look and size of round 6 and asked for more of it. No `tune.py` step is needed any more, all weather is in `dread.py`.
+
+- `lk.strands`: slime and sinew between two rows of points. `lk.WET`: a wet edge on the eye.
+- Lotan: torn gills and flap, ragged sail and weed on the hind body. Shaqum: jaws pushed forward out of the skull on sinew. Kishar: barnacles on the head. Nuru: open beak with two rings of hooks, the close-up has its own pose. Labbu: the sea falls into the throat.
+- A Clay body is inside where its value is below 0: shoot `hitc` from inside outward, or what you seat on the skin floats.
+- `DET` used: heroes nuru and lotan 1.35, kishar and shaqum 1.3, labbu 1.6; faces 1.1 to 1.2.
+- `export_lotan.py`: Lotan stretched out straight, for the sea thread's water.
