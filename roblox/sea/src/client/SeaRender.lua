@@ -2,7 +2,7 @@
 --!native
 -- Purpose: puts SeaSurface's numbers on the screen: clear water round the camera, four closed meshes further out, foam lace, flat far sea.
 -- Dependencies: SeaSurface, SeaFar, SeaLight, SeaClear, SeaConfig, SeaClock, SeaPaint, SeaMesh, ElysiumTheme.Sea, QualityService, AssetService's editable meshes.
--- Public: start() -> boolean, stop(), step(dt), stats(), useShips(client), below(owner, spots), hearts(owner, list). One step a frame; every ring is worked out in slices.
+-- Public: start() -> boolean, stop(), step(dt), stats(), useShips(client), raise(fn?), below(owner, spots), hearts(owner, list). One step a frame; every ring is worked out in slices.
 
 local AssetService = game:GetService("AssetService")
 local Lighting = game:GetService("Lighting")
@@ -404,6 +404,11 @@ end
 -- lean = how much her deck rises per stud towards +X and +Z; without it she counts as level.
 function SeaRender.useShips(client: any)
 	ships = client
+end
+
+-- How much higher the drawn water stands at a rest place close to the camera (the wave a bow pushes up); nil = nobody pushes. Called for some thousand corners a frame: keep it cheap.
+function SeaRender.raise(fn: ((number, number) -> number)?)
+	surface.raise = fn
 end
 
 -- What swims or glows below, seen from afar: { x, y, z, radius, colour, strength, light } each, colour as Color3 or "#RRGGBB".

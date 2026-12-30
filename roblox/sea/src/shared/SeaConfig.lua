@@ -315,7 +315,8 @@ Config.Beasts = {
 	Step = 100, Cuts = 8, Points = 200, Keys = 40, Feet = 6, Most = 2, After = 30,
 	Look = { Own = 0.35, Dark = 0.46 }, -- share of the water she lifts that keeps its colour, how much darker the smooth water over her back is
 	Ring = { Speed = 84, Life = 26, Half = 900 }, -- a wave from where she came through: how fast, how long, where it has lost half its height
-	Boil = { Before = 5, Rest = 16, Dome = 0.3, Hole = 0.3, White = 2.2 }, -- seconds the sea rises before her, seconds it stays white after her, height and depth as shares of half her thickness, how far the white reaches
+	Boil = { Before = 5, Rest = 16, Dome = 0.24, Hole = 0.3, White = 2.2, Heave = 5, Speed = 62, Run = 9, Last = 0.75 }, -- seconds the sea rises before her, seconds it stays white after her, height of the dome as a share of her thickness, depth of the hole as a share of half of it, how far the white reaches, studs it seethes up and down, speed and seconds of the white belt that runs out after the wave, height of the last wave as a share of the first
+	Fall = { Cell = 58, Every = 1.7, Dry = 7, High = 620 }, -- water that runs off her and lands: studs between two strikes, seconds from one to the next, seconds until she is dry, height from which nothing whole comes down
 	-- shows = depths of her back between which the surface begins to tell of her, reach = how far from her way anything happens; breach, plunge and wave = height of the rings when she comes out and goes in, and half their width;
 	-- length = nose to tail, thick = her thickest, girth = shares of it from nose to tail in equal steps, calm = share of the waves that die over her back, suck = depth of the trough behind her, drag = speed of the water that goes with her.
 	Kinds = {

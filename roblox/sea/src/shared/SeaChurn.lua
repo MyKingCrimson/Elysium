@@ -2,7 +2,8 @@
 --!native
 -- Purpose: the broken white water where a wave that a hull threw up has fallen back: it lies on the sea, drifts with it and dies.
 -- Dependencies: Sea (its stream), SeaConfig.Churn
--- Public: SeaChurn.new() -> churn; churn:step(now, ships) with each ship's port and star (0..1, how much falls back on that side now; nil = 0); churn:at(x, z) -> white 0..1
+-- Public: SeaChurn.new() -> churn; churn:step(now, ships) with each ship's port and star (0..1, how much falls back on that side now; nil = 0); churn:land(x, z, radius, strength, now): water that comes down anywhere;
+-- churn:at(x, z) -> white 0..1
 
 local here = script.Parent :: any
 local Sea = require(here:WaitForChild("Sea"))
@@ -78,6 +79,14 @@ function SeaChurn.step(self: any, now: number, ships: { any }?)
 			p.white = LOOK.White * (0.45 + 0.55 * p.power) * (1 - smooth(age))
 		end
 	end
+end
+
+-- Thrown or falling water comes down here: a round patch of its own, wherever it came from.
+function SeaChurn.land(self: any, x: number, z: number, radius: number, strength: number, now: number)
+	if #self.patches >= LOOK.Most then
+		table.remove(self.patches, 1)
+	end
+	table.insert(self.patches, { x = x, z = z, ax = 1, az = 0, side = 1, born = now, power = math.clamp(strength, 0, 1), low = 1, long = radius, beam = radius / LOOK.Out, reach = 0, white = 0, wide = 0 })
 end
 
 -- It breaks open from the edge inwards as it ages.

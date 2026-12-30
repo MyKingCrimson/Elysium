@@ -135,6 +135,7 @@ function SeaSurface.new(layout: Layout, palette: Palette)
 		cx = 0, cz = 0, gx = gx, gz = gz, east = east, west = west, south = south, north = north,
 		ships = nil :: { any }?, -- set by the client: { x, z, yaw, speed, length, beam, slam } per ship near by
 		churn = nil :: any, -- set by the client: SeaChurn, the white water that fell back beside the hulls
+		raise = nil :: ((number, number) -> number)?, -- set by the client: studs the water stands higher at a rest place, near by only (the wave a bow pushes up)
 		ground = nil :: ((number, number) -> number?)?, -- set by the client: height of the true ground at x, z
 		places = table.create(count) :: { any }, looks = table.create(count) :: { any }, known = {} :: { [number]: any },
 		ids = table.create(count, 0), edge = edge, tones = tones, tall = tall, palette = palette,
@@ -269,7 +270,7 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 	self.time = t
 	local places, looks = self.places, self.looks
 	local foamTone, sandTone, lightTone = self.palette.foam, self.palette.sand, self.palette.light
-	local edge, ships, churn = self.edge, self.ships, self.churn
+	local edge, ships, churn, raise = self.edge, self.ships, self.churn, self.raise
 	for i = a, z1 do
 		local place = places[i]
 		local x, z = cx + gx[i], cz + gz[i]
@@ -291,6 +292,8 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 				y = place.bed + still + (y - place.bed - still) * rim
 				foam *= rim
 			end
+			local up = if raise and self.level[i] <= 2 then raise(x, z) * rim else 0
+			y += up
 			X[i], Y[i], Z[i] = x + ox, y, z + oz
 			local look = looks[i]
 			-- shallow water is pale, the shelf is clear, the deep is dark
@@ -299,7 +302,7 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 			local s2 = 1 - smooth((thick - CLEAR) / CLEAR_W)
 			local wet = 1 - smooth(depth / 3.2)
 			local gloom = 1 - 0.55 * smooth(lift / (GREAT * 0.55)) -- the great wave comes in dark
-			local rise = y - place.bed - still - hers * BEAST.Own -- above or below the still water; what a leviathan lifts is her shape and not a crest
+			local rise = y - place.bed - still - hers * BEAST.Own - up * 0.6 -- above or below the still water; what a leviathan lifts is her shape and not a crest
 			local r, arm = Sea.whirl(x, z, t)
 			local turning = 0 -- how much of the whirlpool there is here
 			if r then

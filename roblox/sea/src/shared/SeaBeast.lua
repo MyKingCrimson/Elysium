@@ -213,6 +213,26 @@ local function ring(r: number, age: number, high: number, wide: number): (number
 	return high * fall * (exp(-s * s) - 0.5 * exp(-(s + 1.7) ^ 2)), fall * exp(-(s - 0.25) ^ 2 * 5)
 end
 
+local FALL = ALL.Fall
+-- Falling water where it lands: each cell of the sea is struck again and again, a white burst that opens to a ring and drifts apart. force 0..1 = how much comes down.
+local function landing(x: number, z: number, t: number, force: number): number
+	if force < 0.02 then
+		return 0
+	end
+	local i, k = floor(x / FALL.Cell), floor(z / FALL.Cell)
+	local n = (sin(i * 127.1 + k * 311.7) * 43758.5453) % 1
+	local beat = t / (FALL.Every * (0.75 + 0.5 * n)) + n * 7
+	local age, blow = beat % 1, floor(beat)
+	local m = (sin(i * 269.5 + k * 183.3 + blow * 77.7) * 24634.6345) % 1
+	if m > force * 1.6 then
+		return 0
+	end
+	local px, pz = (i + 0.35 + 0.3 * m) * FALL.Cell, (k + 0.35 + 0.3 * ((m * 9.7) % 1)) * FALL.Cell
+	local r = sqrt((x - px) ^ 2 + (z - pz) ^ 2) / (FALL.Cell * (0.2 + 0.36 * sqrt(age)))
+	local torn = math.noise(x / 13, z / 13, blow * 3.1)
+	return smooth((1.05 - r + torn * 0.9) * 1.8) * (1 - 0.75 * smooth((0.75 - r) * 2) * smooth(age * 2)) * smooth(age * 9) * (1 - age * age) * min(0.45 + force, 1)
+end
+
 local BOIL = ALL.Boil
 -- The spot where her body comes through the surface: it domes up before her, boils round her and sinks in when she is gone.
 local function gate(b: Beast, g: Gate, x: number, z: number, t: number): (number, number)
@@ -225,16 +245,22 @@ local function gate(b: Beast, g: Gate, x: number, z: number, t: number): (number
 	local r = sqrt((x - g.x) ^ 2 + (z - g.z) ^ 2)
 	local high = if g.out then kind.breach else kind.plunge
 	local y, foam = ring(r, age, high, kind.wave)
-	local y2, f2 = ring(r, t - g.gone, high * 0.55, kind.wave * 0.8) -- the hole she leaves closes with a blow
+	local y2, f2 = ring(r, t - g.gone, high * BOIL.Last, kind.wave * 0.8) -- the hole she leaves closes with a blow
 	y, foam = y + y2, max(foam, f2)
 	local q = r / R
+	if g.out and r < kind.thick * 3 and t < g.gone + 5 then
+		-- the sea swells into a dome over what comes, white veins open on its top, then it hangs round her like a collar
+		local lift = smooth(1 + age / BOIL.Before) ^ 2 * (1 - 0.65 * smooth(age / 3)) * (1 - smooth((t - g.gone) / 5))
+		y += kind.thick * BOIL.Dome * lift * exp(-(r / (kind.thick * 0.85)) ^ 2)
+		if age > -2.4 and age < 3 then
+			local open = smooth((age + 2.4) / 2) * (1 - smooth(age / 3))
+			local vein = 1 - abs(math.noise(x / 70, z / 70, g.s)) * 5 + math.noise(x / 24, z / 24, t * 0.7)
+			foam = max(foam, smooth((vein - 1.3 + 2.1 * open * exp(-(r / (kind.thick * 0.75)) ^ 2)) / 0.5) * smooth(open * 3))
+		end
+	end
 	if q < 7 then
 		local left = 1 - smooth((t - g.gone) / BOIL.Rest)
-		if g.out then
-			-- the sea is lifted by what comes, then hangs round her like a collar
-			local lift = smooth(1 + age / BOIL.Before) * (1 - 0.6 * smooth(age / 4)) * (1 - smooth((t - g.gone) / 5))
-			y += R * BOIL.Dome * lift * exp(-(q / 1.9) ^ 2)
-		else
+		if not g.out then
 			-- she drags the sea down after her, a rim round the hole
 			local drag = smooth(age / 3) * (1 - smooth((t - g.gone - 3) / 7))
 			y -= R * BOIL.Hole * drag * (exp(-(q / 1.6) ^ 2) - 0.45 * exp(-(q - 2.7) ^ 2))
@@ -244,6 +270,17 @@ local function gate(b: Beast, g: Gate, x: number, z: number, t: number): (number
 		local wide = BOIL.White * (0.55 + 0.45 * smooth(age / 9))
 		local belt = smooth(age / 0.8 + 1) * left * (1 - smooth((q - 1.1) / wide))
 		foam = max(foam, smooth((hole + 1.5 * belt - 0.42) / 0.35) * smooth(belt * 4))
+		y += BOIL.Heave * hole * belt -- it seethes
+	end
+	-- the first white belt lets go of her and runs out after the wave, drawn into threads and thinner on its way
+	if age > 0 and age < BOIL.Run then
+		local out = R * 0.9 + BOIL.Speed * age
+		local band = exp(-((r - out) / (R * 0.5 + 9 * age)) ^ 2) * (1 - smooth(age / BOIL.Run))
+		if band > 0.02 then
+			local n = max(r, 1)
+			local torn = math.noise((x - g.x) / n * 7, (z - g.z) / n * 7, (r - out) / 90 + g.s) + 0.6 * math.noise(x / 21, z / 21, t * 0.3)
+			foam = max(foam, smooth((torn + 1.5 * band - 0.5) / 0.4))
+		end
 	end
 	return y, foam
 end
@@ -290,13 +327,14 @@ function SeaBeast.at(b: Beast, x: number, z: number, t: number): (number, number
 		-- two arms of white water that open from her head
 		if u > 0 and kind.arms then
 			local a = kind.arms
-			local arm = w * 1.1 + u * a.open
-			local wide = a.wide + u * 0.03
-			local gone = 1 - smooth(u / a.long)
-			local k = near * gone * smooth(u / R) * exp(-((d - arm) / wide) ^ 2)
+			local thin = smooth(u / a.long)
+			local arm = w * 1.1 + u * a.open + a.wide * 1.1 * math.noise(s / 210, side * 0.002, 9.3)
+			local wide = a.wide * (1 - 0.6 * thin) + u * 0.02
+			local k = near * (1 - thin) * smooth(u / R) * exp(-((d - arm) / wide) ^ 2)
 			y += a.high * k
-			local torn = math.noise(s / 60, side / 24, 2.7) + 0.5 * math.noise(s / 22, side / 13, 7.1)
-			foam = max(foam, smooth((torn + 1.9 * k * a.white - 0.75) / 0.4))
+			-- long threads that lie the way she swims, torn off one from another
+			local torn = math.noise(s / 230, side / 15, 2.7) + 0.7 * math.noise(s / 95, side / 9, 7.1) + 0.35 * math.noise(x / 24, z / 24, 4.4)
+			foam = max(foam, smooth((torn * 1.25 + 1.55 * k * a.white - 0.62 - 0.25 * thin) / 0.45) * smooth(k * 5))
 		end
 		-- over her back the small waves die: the sea lies smooth and dark as oil
 		local quiet = near * smooth(u / (kind.thick * 1.7) + 0.7) * (1 - smooth((u - kind.length) / (kind.trail * 0.5))) * (1 - smooth((d - w * 1.1) / (w * 0.9)))
@@ -306,6 +344,16 @@ function SeaBeast.at(b: Beast, x: number, z: number, t: number): (number, number
 		if back > 0 and u > 0 and u < kind.length then
 			local torn = math.noise(x / 34, z / 34, t * 0.5) + 0.5 * math.noise(x / 14, z / 14, t * 0.8)
 			foam = max(foam, body * smooth(back / 25) * smooth((torn + 1.7 * (1 - smooth(abs(d - R) / (R * 0.55))) - 0.8) / 0.35))
+		end
+		-- what runs off her strikes the sea under her
+		if back > R and u > 0 then
+			for _, g in b.gates do
+				local gone = b.head - g.s
+				if g.out and gone > u then
+					local wet = exp(-(t - g.t) * (1 - u / gone) / FALL.Dry) * smooth((back - R) / 60) * (1 - smooth((back - R) / FALL.High))
+					foam = max(foam, landing(x, z, t, wet * (1 - smooth((d - R * 0.8) / (R * 1.1)))) * smooth(near * 2))
+				end
+			end
 		end
 		if kind.hush then -- she listens, and the sea holds its breath in a wide circle round her head
 			local r = sqrt(d * d + u * u)
