@@ -1,0 +1,53 @@
+"""Puts each leviathan together from stand-in pieces an importer has turned at random and checks every joint on screen against the clip. python3 body_test.py path/to/luau"""
+import pathlib,subprocess,sys,tempfile
+H=pathlib.Path(__file__).parent.parent; strip=lambda s:s.replace('--!strict','').replace('export type','type'); WHO=['Lotan','Kishar','Shaqum','Nuru','Labbu']; fn=lambda f:'function(script)\n'+strip((H/f).read_text())+'\nend'
+t='''
+local V={}; V.__index=function(a,k) if k=="Magnitude" then return math.sqrt(a.X^2+a.Y^2+a.Z^2) end end; local function vec(x,y,z) return setmetatable({X=x or 0,Y=y or 0,Z=z or 0},V) end; V.__add=function(a,b) return vec(a.X+b.X,a.Y+b.Y,a.Z+b.Z) end; V.__sub=function(a,b) return vec(a.X-b.X,a.Y-b.Y,a.Z-b.Z) end
+local Vector3={new=vec}
+local C={}; local function cf(p,m) return setmetatable({Position=p,m=m},C) end; local ID={1,0,0,0,1,0,0,0,1}
+local function ap(m,v) return vec(m[1]*v.X+m[2]*v.Y+m[3]*v.Z,m[4]*v.X+m[5]*v.Y+m[6]*v.Z,m[7]*v.X+m[8]*v.Y+m[9]*v.Z) end
+local function mm(a,b) local o={} for r=0,2 do for c=1,3 do o[r*3+c]=a[r*3+1]*b[c]+a[r*3+2]*b[3+c]+a[r*3+3]*b[6+c] end end return o end
+C.__index=function(a,k) if k=="Rotation" then return cf(vec(),a.m) elseif k=="Inverse" then return function(s) local m=s.m; local n={m[1],m[4],m[7],m[2],m[5],m[8],m[3],m[6],m[9]}; local p=ap(n,s.Position); return cf(vec(-p.X,-p.Y,-p.Z),n) end end end
+C.__mul=function(a,b) if getmetatable(b)==V then return ap(a.m,b)+a.Position end return cf(ap(a.m,b.Position)+a.Position,mm(a.m,b.m)) end
+local CFrame={Angles=function(x,y,z) local cx,sx,cy,sy,cz,sz=math.cos(x),math.sin(x),math.cos(y),math.sin(y),math.cos(z),math.sin(z); return cf(vec(),mm(mm({1,0,0,0,cx,-sx,0,sx,cx},{cy,0,sy,0,1,0,-sy,0,cy}),{cz,-sz,0,sz,cz,0,0,0,1})) end}
+CFrame.new=function(x,y,z,a,b,c,w) if type(x)=="table" then return cf(x,ID) end; if not a then return cf(vec(x,y,z),ID) end return cf(vec(x,y,z),{1-2*(b*b+c*c),2*(a*b-c*w),2*(a*c+b*w),2*(a*b+c*w),1-2*(a*a+c*c),2*(b*c-a*w),2*(a*c-b*w),2*(b*c+a*w),1-2*(a*a+b*b)}) end
+local Enum=setmetatable({},{__index=function(_,k) return setmetatable({},{__index=function(_,j) return j end}) end}); local Color3={new=function() return 0 end}
+local I={}; I.__index=I; function I:GetChildren() return self.kids end; function I:IsA(k) return self.Class==k end; function I:GetAttribute(k) return self.at[k] end; function I:FindFirstChild(n) for _,k in self.kids do if k.Name==n then return k end end end; function I:WaitForChild(n) return self:FindFirstChild(n) end; function I:Destroy() self.dead=true end
+local function inst(class,name,kids,at) return setmetatable({Class=class,Name=name,kids=kids or {},at=at or {}},I) end; function I:Clone() local k={} for _,c in self.kids do table.insert(k,c:Clone()) end; local o=inst(self.Class,self.Name,k,self.at); o.CFrame=self.CFrame; return o end
+local Instance={new=function(c) return inst(c,"") end}; local beat; local clock=100; local MODS={}; local MOVED={}
+local meshes=inst("Folder","LeviathanMeshes"); local RS=inst("RS","RS",{meshes,inst("M","Sea")}); local world=inst("Folder","Leviathans"); local eye=vec(0,60,0)
+local workspace=inst("W","W",{world}); workspace.CurrentCamera={CFrame={Position=eye}}; function workspace:GetServerTimeNow() return clock end; function workspace:BulkMoveTo(p,f) for i,x in p do x.CFrame=f[i] end end
+local game={GetService=function(_,n) return n=="ReplicatedStorage" and RS or {PreRender={Connect=function(_,f) beat=f return {Disconnect=function() beat=nil end} end}} end}
+'''
+t+='local clipMods={}\n'
+for w in WHO:
+    for i in range(1,9):
+        f=H/'clips'/f'Clip{w}{i if i>1 else ""}.lua'
+        if f.exists(): t+=f'do local m=inst("M","{f.stem}"); m.run={fn("clips/"+f.name)}; table.insert(clipMods,m) end\n'
+t+='''local P=inst("F","L",{inst("M","LeviathanMotion"),inst("F","Clips",clipMods)}); local cache={}
+P:FindFirstChild("LeviathanMotion").run='''+fn('LeviathanMotion.lua')+'''
+local function require(m) if m.Name=="Sea" then return {level=function() return 3 end} end; if not cache[m] then cache[m]=m.run(m) end return cache[m] end
+local Body=('''+fn('LeviathanBody.lua')+''')({Parent=P}); local Motion=require(P:FindFirstChild("LeviathanMotion")); local rnd=Random and Random.new(1)
+local seed=7; local function r24() seed=seed*16807%2147483647; return CFrame.Angles(seed%4*math.pi/2,0,0)*CFrame.Angles(0,seed//4%4*math.pi/2,0)*CFrame.Angles(0,0,seed//16%4*math.pi/2) end
+for wi,w in {"Lotan","Kishar","Shaqum","Nuru","Labbu"} do
+ local books={}; for i=1,3 do local m=P:FindFirstChild("Clips"):FindFirstChild("Clip"..w..(i>1 and i or "")); if m then table.insert(books,require(m)) end end; local clip=Motion.read(books); local store=inst("Folder",w); table.insert(meshes.kids,store)
+ for ti,tr in clip.tracks do if ti<=2 then for _,d in {"Near","Mid","Far"} do local S,r0=r24(),r24(); local off=vec(seed%90,40,-seed%70); local part=inst("MeshPart","Lev",nil,{Piece=ti==2 and "Middle" or "Front",Detail=d}); local made={}; local root=inst("Bone","Root"); root.CFrame=CFrame.new(off)*S*r0; table.insert(part.kids,root)
+  for n,name in tr.names do if n%3~=0 or true then local h=tr.rest[n]; local k=tr.parent[n]; local g=k>0 and tr.rest[k] or {0,0,0}; local b=inst("Bone",name); local rel=vec(h[1]-g[1],h[2]-g[2],h[3]-g[3]); b.CFrame=cf(r0:Inverse()*rel,ID); made[n]=b; table.insert((k>0 and made[k] or root).kids,b) end end; table.insert(store.kids,part) end end end
+ local model=inst("Folder",w..wi,nil,{At=vec(500,.7,-900)}); table.insert(world.kids,model); clock=100; Body.stage(wi,"measure",w); for _=1,60*7 do clock+=1/60; beat(1/60) end; if w~="Labbu" then Body.windup(wi,({Lotan="ram",Kishar="claw",Shaqum="sickles",Nuru="arms"})[w],500,300,3) end; for _=1,110 do clock+=1/60; beat(1/60) end
+ local worst,count,shown=0,0,nil
+ for _,f in workspace.kids do end
+ -- the joints on screen: part, rest frames with the bend of this moment
+ local dir=Motion.new(w,clip); dir:stage("measure",100); local s; local t=100; for _=1,60*7 do t+=1/60; s=dir:step(t,500,-900,.7,0) end; if w~="Labbu" then dir:windup(({Lotan="ram",Kishar="claw",Shaqum="sickles",Nuru="arms"})[w],500,300,3,t) end; for _=1,110 do t+=1/60; s=dir:step(t,500,-900,.7,0) end
+ local origin=CFrame.new(s.x,3-s.lower,s.z)*CFrame.Angles(0,s.yaw,0)
+ for _,part in BUILT do if part.Parent then shown=part.at.Detail; local tr=clip.tracks[part.at.Piece=="Middle" and 2 or 1]; if part.at.Piece~="Middle" or not SEEN then
+   local p,q={}, {}; Motion.pose(clip,tr,s.at,p); if s.k<1 then Motion.pose(clip,tr,s.from,q); Motion.mix(p,q,s.k) end; local at={}; for n,name in tr.names do local o=(n-1)*7; local h=tr.rest[n]; local k=tr.parent[n]; local g=k>0 and tr.rest[k] or {0,0,0}; at[n]=(k>0 and at[k] or origin)*CFrame.new(h[1]-g[1],h[2]-g[2],h[3]-g[3])*CFrame.new(p[o+5],p[o+6],p[o+7],p[o+1],p[o+2],p[o+3],p[o+4]) end
+   local num={}; for n,name in tr.names do num[name]=n end
+   local function walk(node,f) for _,b in node.kids do local x=f*b.CFrame*(b.Transform or CFrame.new(0,0,0)); if num[b.Name] then worst=math.max(worst,(x.Position-at[num[b.Name]].Position).Magnitude); count+=1 end; walk(b,x) end end; walk(part,part.CFrame); if part.at.Piece=="Middle" then SEEN=true end end end end
+ SEEN=nil; print(string.format("ok    %s: %d joints on screen (%s) lie where the clip puts them, worst %.3f studs",w,count,tostring(shown),worst)); assert(count>40 and worst<.05,w)
+ Body.ended(wi); for _=1,600 do clock+=1/60; if beat then beat(1/60) end end; assert(beat==nil,"not cleaned up"); table.clear(BUILT)
+end
+print("ALL OK")
+'''
+t=t.replace('function I:Clone()','BUILT={}; SEEN=nil; function I:Clone()').replace('o.CFrame=self.CFrame; return o end','o.CFrame=self.CFrame; if self.Class=="MeshPart" then table.insert(BUILT,o) end return o end')
+with tempfile.NamedTemporaryFile('w',suffix='.luau',delete=False) as f: f.write(t)
+r=subprocess.run([sys.argv[1],f.name],capture_output=True,text=True); print((r.stdout+r.stderr)[-2500:]); sys.exit(r.returncode)

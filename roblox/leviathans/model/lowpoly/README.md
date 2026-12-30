@@ -7,3 +7,4 @@ Films: `python3 film.py WHO pre "1,3.5,8"` draws stills, `K=.5 python3 film.py W
 `move_WHO.py` holds how each of them moves; run alone it checks itself: turns, slipping feet, how near two parts come. `common.py` = the ship. `pre.py` puts stills on one sheet.
 Lotan rises, looms, strikes past the ship and pours after her head. Kishar walks with planted feet, then the claw. Shaqum: feelers in a crack, the ice breaks, the sickles shut. Nuru: two harbour lights, then the arms close. Labbu: eight stones rise shut like a bud, lean back, the sea falls into the mouth.
 `fbx.py OUT` writes the import files (three lengths of detail, glow meshes, bone Root).
+`bake.py OUT` turns the movements into `clips/Clip<Who>.lua` for the game (and checks for `offline-tests/motion_test.py`); `build_bodies.py` writes the installer that files the imported meshes.

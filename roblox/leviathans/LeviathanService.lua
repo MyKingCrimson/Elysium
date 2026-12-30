@@ -109,6 +109,7 @@ local function build(l: Live)
 end
 
 local function move(l: Live)
+	l.model:SetAttribute("At", Vector3.new(l.hunt.x, l.hunt.yaw, l.hunt.z)) -- her body on the clients follows this
 	local list, frames = {}, {}
 	for _, z in l.hunt:zones() do
 		local p = l.parts[z.id]

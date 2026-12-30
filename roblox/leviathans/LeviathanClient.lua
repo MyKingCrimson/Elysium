@@ -16,6 +16,8 @@ local Favour = require((script.Parent :: any):WaitForChild("SeaFavour")) :: any
 local Data = require((script.Parent :: any):WaitForChild("LeviathanData")) :: any
 local Realms = require((script.Parent :: any):WaitForChild("LeviathanRealms")) :: any
 local Below = require((script.Parent :: any):WaitForChild("LeviathanBelow")) :: any
+local bodyModule = (script.Parent :: any):FindFirstChild("LeviathanBody") -- comes with the models, may be missing
+local Body = bodyModule and require(bodyModule) :: any
 local Goddess = require((script.Parent :: any):WaitForChild("GoddessScene")) :: any
 
 local CFG = {
@@ -261,7 +263,10 @@ local function say(text: string, small: string?, seconds: number)
 end
 
 local on: { [string]: (...any) -> () } = {}
-function on.stage(_id, stage, kind, _ship, left, text)
+function on.stage(id, stage, kind, _ship, left, text)
+	if Body then
+		Body.stage(id, stage, kind)
+	end
 	local name = Data.Kinds[kind] and Data.Kinds[kind].name or ""
 	offer.Visible = stage == "hush" or stage == "mark" or stage == "shadow" or stage == "measure"
 	if stage == "measure" then
@@ -285,7 +290,10 @@ end
 function on.passage()
 	say(Realms.Passage.sign, Realms.Passage.name .. ". " .. Realms.Passage.line, 9)
 end
-function on.windup(id, _what, x, z, seconds, text, reach)
+function on.windup(id, what, x, z, seconds, text, reach)
+	if Body then
+		Body.windup(id, what, x, z, seconds)
+	end
 	local t = workspace:GetServerTimeNow()
 	coming[id] = { from = t, till = t + seconds }
 	ring(x, z, reach, seconds)
@@ -311,6 +319,9 @@ function on.reef(_id, x, z, seconds)
 	ring(x, z, 45, seconds)
 end
 function on.ended(id, how)
+	if Body then
+		Body.ended(id)
+	end
 	coming[id] = nil
 	offer.Visible = false
 	if ENDS[how] then

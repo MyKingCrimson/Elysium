@@ -62,6 +62,7 @@ if __name__=='__main__':
     pre=mode=='pre'; k=.25 if pre else float(os.environ.get('K','.6667')); st=mv.stage(k)            # light, weather, eye, ship
     L=Live(who); sea=Sea(st['pal'],st['E'],st['T'],st['h']); SPR=st.get('spray',(.62,.68,.76)); sp=Spray(); drops=Drops(st['drops']); out=f'/tmp/g/f_{who}'; os.makedirs(out,exist_ok=True); n=int(mv.DUR*FPS)
     fr=[int(float(a)*FPS) for a in sys.argv[3].split(',')] if pre else range(int(sys.argv[2]),n,int(sys.argv[3]))
+    if os.environ.get('ONE'): bpy.context.scene.render.threads_mode='FIXED'; bpy.context.scene.render.threads=1
     for i in fr:
         p=f'{out}/{"p" if pre else "f"}{i:04d}.png'
         if not pre and os.path.exists(p): continue
