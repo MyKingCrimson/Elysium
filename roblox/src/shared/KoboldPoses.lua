@@ -1,0 +1,182 @@
+--!strict
+-- Purpose: how a kobold looks at a moment on this client: stands, walks, runs as fast as it goes, looks at whom it hunts, strikes, is struck, falls; its glowing crack or lamp.
+-- Dependencies: KoboldData, KoboldRig, KoboldClips, CreatureClips, ObjectPool, QualityService. CreaturePoses.Kobold<Name> are made here.
+-- Public: of(kind) -> { Parts, new, update, show, drop } as CreaturePoses describes them.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local DATA = require(ReplicatedStorage:WaitForChild("KoboldData")) :: any
+local RIG = require(ReplicatedStorage:WaitForChild("KoboldRig")) :: any
+local BOOKS = require(ReplicatedStorage:WaitForChild("KoboldClips")) :: any
+local CLIPS = require(ReplicatedStorage:WaitForChild("CreatureClips")) :: any
+local POOL = require(ReplicatedStorage:WaitForChild("ObjectPool")) :: any
+local QualityService = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
+
+local CFG = {
+	Ease = { Idle = 0.28, Walk = 0.22, Run = 0.18, Strike = 0.12, Hit = 0.05, Die = 0.06 }, -- seconds into each clip
+	Follow = 9, -- how fast its steps follow how fast it goes
+	Away = 1.6, -- studs a second: faster than this, and it forgets the blow
+	Go = 0.7, Stop = 0.4, -- studs a second from which on it walks, and under which it stands again
+	Trot = 1.75, Slow = 1.45, -- times its walking pace from which on it runs, and under which it walks again
+	Turning = 0.9, -- studs a second its feet go for every radian a second it turns on the spot
+	Look = { Most = 0.95, Speed = 7, Down = 0.4 }, -- radians its neck turns at most, how fast it follows, radians up or down
+	Shine = { Crack = 0.9, Lamp = 1 }, -- how clearly the light shows
+	Out = { Crack = { 1.7, 2.6 } }, -- seconds into its death in which that light goes; a lamp goes on burning
+	Lamp = { Range = 11, Brightness = 1.1, Far = 70, From = 1 }, -- a small light, up to so many studs away, from this quality level on
+}
+local NECK = { "Neck1", "Neck2", "Head" }
+local PLAYS = { strike = "Strike", stunned = "Hit", dying = "Die" } -- the clip that belongs to a mode
+
+local lamps = POOL.new(function(): Instance
+	local at = Instance.new("Attachment")
+	at.Name = "KoboldLamp"
+	local light = Instance.new("PointLight")
+	light.Range, light.Brightness, light.Color, light.Shadows = CFG.Lamp.Range, CFG.Lamp.Brightness, DATA.Glow.Lamp, false
+	light.Parent = at
+	return at
+end, 8)
+
+local KoboldPoses = {}
+
+-- Which way it goes on its feet now, with a gap between two paces so that it never flutters between them.
+local function gait(was: string, pace: number, walk: number): string
+	if pace < (if was == "Idle" then CFG.Go else CFG.Stop) then return "Idle" end
+	return if pace > walk * (if was == "Run" then CFG.Slow else CFG.Trot) then "Run" else "Walk"
+end
+
+function KoboldPoses.of(kind: string): any
+	local who = DATA.Who[kind]
+	local parts = RIG[who]
+	local Looks = { Parts = parts }
+
+	-- the bones from the ground to its lamp
+	local chain: { string } = {}
+	local link = if parts.Lamp then "Lamp" else nil
+	while link do
+		table.insert(chain, 1, link)
+		link = parts[link].parent
+	end
+
+	function Looks.new(seed: number): any
+		return { pose = {}, mix = CLIPS.mix(), clips = BOOKS.of(who), clip = "", at = nil, step = seed * 0.37 % 1, idle = seed * 137 % 480, look = 0, nod = 0 }
+	end
+
+	function Looks.update(body: any, dt: number, since: number): ({ [string]: CFrame }, CFrame, any, number?, number?)
+		local own, state, model = body.own, body.state, body.model
+		local clips: any, pose, only = state.clips, state.pose, own.only
+		local frames = clips.frames
+		local dying = body.hum.Health <= 0
+		local place = body.root.CFrame * CFrame.new(0, -body.lift, 0)
+
+		-- how fast it goes, from where it is drawn
+		local was = own.place
+		if was and dt > 0 then
+			local way = was:PointToObjectSpace(place.Position)
+			local _, about = was:ToObjectSpace(place):ToEulerAnglesYXZ()
+			local pace = math.clamp(-way.Z / dt, -14, 20) + math.abs(math.clamp(about / dt, -5, 5)) * CFG.Turning
+			own.pace += (pace - own.pace) * (1 - math.exp(-CFG.Follow * dt))
+		else
+			own.pace = own.pace or 0
+		end
+		own.place = place
+
+		local mode = model:GetAttribute("Mode")
+		local clip = if dying then PLAYS.dying else PLAYS[mode]
+		-- struck: it finishes what the blow began, unless it has to go somewhere or strikes
+		if mode == "stunned" and not dying then
+			own.struck, own.struckAt = since, model:GetAttribute("At")
+		elseif own.struck then
+			own.struck += dt
+			if clip or own.pace > CFG.Away or own.struck * 60 >= frames.Hit then own.struck = nil else clip, since = "Hit", own.struck end
+		end
+		if clip and not dying and since * 60 >= frames[clip] then clip = nil end
+		local played = clip ~= nil
+		clip = clip or gait(state.clip, own.pace, clips.walk)
+		local key = if clip == "Hit" then own.struckAt elseif played then model:GetAttribute("At") else nil
+		if clip ~= state.clip or key ~= state.at then
+			CLIPS.start(state.mix, CFG.Ease[clip])
+			state.clip, state.at = clip, key
+		end
+
+		if played then
+			clips.book:sample(clip, math.min(since * 60, frames[clip]), pose, only) -- a dead one keeps the last picture
+		elseif clip == "Idle" then
+			state.idle = (state.idle + dt * 60) % frames.Idle
+			clips.book:sample("Idle", state.idle, pose, only)
+		else -- its feet hold the ground: the clip goes on by the way it has gone
+			state.step = (state.step + own.pace / (if clip == "Walk" then clips.walk else clips.run) * dt * 60 / frames[clip]) % 1
+			clips.book:sample(clip, state.step * frames[clip], pose, only)
+		end
+
+		-- its neck follows whom it hunts, except while a clip has the word
+		local head = body.prey and body.prey:FindFirstChild("Head")
+		local want, bend = 0, 0
+		if head and not played then
+			local to = place:PointToObjectSpace(head.Position) - parts.Head.pivot
+			want = math.clamp(math.atan2(-to.X, -to.Z), -CFG.Look.Most, CFG.Look.Most)
+			bend = math.clamp(math.atan2(to.Y, Vector3.new(to.X, 0, to.Z).Magnitude), -CFG.Look.Down, CFG.Look.Down) * 0.6
+		end
+		local ease = 1 - math.exp(-CFG.Look.Speed * dt)
+		state.look += (want - state.look) * ease
+		state.nod += (bend - state.nod) * ease
+		if math.abs(state.look) > 0.002 or math.abs(state.nod) > 0.002 then
+			local turn = CFrame.Angles(0, state.look / #NECK, 0) * CFrame.Angles(state.nod / #NECK, 0, 0)
+			for _, name in NECK do
+				local cf = pose[name]
+				if cf then pose[name] = turn * cf.Rotation + cf.Position end
+			end
+		end
+
+		CLIPS.apply(state.mix, pose, dt)
+		own.since = since
+		return pose, place
+	end
+
+	local function lampOf(pose: { [string]: CFrame }): CFrame
+		local cf, before = CFrame.identity, Vector3.zero
+		for _, name in chain do
+			local pivot = parts[name].pivot
+			cf = cf * CFrame.new(pivot - before) * (pose[name] or CFrame.identity)
+			before = pivot
+		end
+		return cf * CFrame.new(0, -0.4, 0)
+	end
+
+	function Looks.show(body: any, _dt: number, _now: number, dist: number, dark: number, faded: number)
+		local own = body.own
+		local shape = body.meshes.shapes[""]
+		if shape then
+			for _, piece in shape.sets[shape.detail].pieces do
+				local glows = piece:GetAttribute("Glows")
+				if not glows then continue end
+				local out = (CFG.Out :: any)[glows]
+				local value = (CFG.Shine :: any)[glows] * (1 - math.max(dark, faded))
+				if out and body.hum.Health <= 0 then value *= 1 - math.clamp((own.since - out[1]) / (out[2] - out[1]), 0, 1) end
+				local shown = math.floor(value * 20 + 0.5) / 20
+				if own.shown ~= shown or own.piece ~= piece or piece.Transparency == 0 then
+					own.shown, own.piece = shown, piece
+					piece.Color, piece.Transparency = DATA.Glow[glows], 1 - shown
+				end
+			end
+			-- the bones of the mesh for this distance, for the next picture
+			own.only = if next(shape.sets[shape.detail].bones) then shape.sets[shape.detail].bones else nil
+		end
+		if #chain == 0 then return end
+		local lit = dist < CFG.Lamp.Far and faded < 0.5 and QualityService.GetLevel() >= CFG.Lamp.From
+		if lit and not own.lamp then
+			own.lamp = lamps:take()
+			own.lamp.Parent = body.root
+		elseif not lit and own.lamp then
+			lamps:give(own.lamp)
+			own.lamp = nil
+		end
+		if own.lamp then own.lamp.CFrame = body.root.CFrame:ToObjectSpace(own.place * lampOf(body.state.pose)) end
+	end
+
+	function Looks.drop(body: any)
+		if body.own.lamp then lamps:give(body.own.lamp) end
+		body.own.lamp = nil
+	end
+
+	return Looks
+end
+
+return KoboldPoses
