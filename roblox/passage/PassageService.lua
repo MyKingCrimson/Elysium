@@ -208,6 +208,7 @@ function PassageService.register(id: string, folder: Instance, given: any?): boo
 	end
 	for _, d in folder:GetDescendants() do
 		if d:IsA("ProximityPrompt") and d.Name == "Lever" then
+			d.RequiresLineOfSight = false -- in a cabin the camera stands behind a wall, and the lever would never show
 			d.Triggered:Connect(function(player)
 				if way.guard and not way.guard(player) then
 					return

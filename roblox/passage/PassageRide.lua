@@ -74,6 +74,9 @@ function PassageRide.step(self: Ride, dt: number, seen: Seen): string?
 	if not there then
 		want = math.clamp(want * left / (set.length / 2), math.min(set.slow, want), want)
 	end
+	if there then
+		want = math.min(want, math.max(math.sqrt(2 * 7 * left), 1.5)) -- brakes before the end, so the shaft never stops dead
+	end
 	self.speed += math.clamp(want - self.speed, -8 * dt, 8 * dt) -- gently, nobody is thrown about
 	self.gone = seen.gone or self.gone + self.speed * dt
 	local last = set.length - set.slow -- as long as the end is not there, the shaft simply goes on

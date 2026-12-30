@@ -287,7 +287,7 @@ end
 do
 	local W, S, heard = lift("lift, slow machine", { ann = 0.05, bob = 0.1 }, { kind = "Cabin", length = 130, shortest = 8 }, { loadAt = { bob = { twin = 6, exit = 25 } } })
 	local t0, early, slowest = Sim.now, false, 99
-	while S.way:GetAttribute("Open") ~= "B" and Sim.now < 90 do W.frame(1 / 60) local v = S.way:GetAttribute("Speed") if v > 0 and Sim.now - t0 > 4 then slowest = math.min(slowest, v) end end
+	while S.way:GetAttribute("Open") ~= "B" and Sim.now < 90 do W.frame(1 / 60) local v = S.way:GetAttribute("Speed") if v > 0 and Sim.now - t0 > 4 and Sim.now < 25 then slowest = math.min(slowest, v) end end
 	check("lift, slow machine: longer, never empty, never stopped", Sim.now >= 25 and Sim.now < 32 and slowest >= 5.5, ("open at %.0f s, loaded at 25 s, slowest %.1f"):format(Sim.now, slowest))
 end
 do

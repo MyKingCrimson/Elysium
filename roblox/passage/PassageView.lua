@@ -15,7 +15,7 @@ local Core = require(script.Parent:WaitForChild("PassageCore")) :: any
 
 local PassageView = {}
 
-type Near = { id: string, parts: number, radius: number, ends: { [string]: Vector3 }, counts: { [string]: number }, level: { [string]: number }, rings: number, path: { Vector3 }?, length: number }
+type Near = { id: string, parts: number, radius: number, ends: { [string]: Vector3 }, counts: { [string]: number }, level: { [string]: number }, rings: number, speed: number, path: { Vector3 }?, length: number }
 type Cover = { root: BasePart, delta: CFrame, shown: CFrame, vel: Vector3, stop: number, raw: CFrame?, set: CFrame?, near: number }
 
 local player = Players.LocalPlayer
@@ -286,12 +286,16 @@ local function slide(dt: number)
 	local now = near
 	local folder = now and folderOf(now.id)
 	local speed = folder and folder:GetAttribute("Speed")
-	if not (now and folder and typeof(speed) == "number" and speed ~= 0 and folder:GetAttribute("Kind") == "Cabin") then
+	if not (now and folder and typeof(speed) == "number" and folder:GetAttribute("Kind") == "Cabin") then
+		return
+	end
+	now.speed += (speed - now.speed) * math.min(dt * 8, 1) -- the server speaks ten times a second, the eye sees sixty
+	if math.abs(now.speed) < 0.05 then
 		return
 	end
 	local gap = Config.Ride.Rings
 	local before = now.rings
-	now.rings = (before + speed * dt) % gap
+	now.rings = (before + now.speed * dt) % gap
 	for _, side in { "A", "B" } do
 		local model = folder:FindFirstChild(side)
 		local rings = model and model:FindFirstChild("Rings")
@@ -308,7 +312,7 @@ function PassageView.start()
 	event.OnClientEvent:Connect(function(kind: string, ...: any)
 		if kind == "near" then
 			local id, parts, radius, ends, counts = ...
-			near = { id = id, parts = parts, radius = radius, ends = ends, counts = counts, level = { A = 0, B = 0 }, rings = 0, path = nil, length = 0 }
+			near = { id = id, parts = parts, radius = radius, ends = ends, counts = counts, level = { A = 0, B = 0 }, rings = 0, speed = 0, path = nil, length = 0 }
 			look()
 		elseif kind == "far" then
 			near = nil
