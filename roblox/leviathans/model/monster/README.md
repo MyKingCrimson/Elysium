@@ -35,3 +35,12 @@ The owner approved the look and size of round 6 and asked for more of it. No `tu
 - `export_lotan.py`: Lotan stretched out straight, for the sea thread's water.
 - After the critic: `lk.sinews` (rooted strands of uneven thickness, some snapped or forked) replaces `strands` for Shaqum's jaw and Nuru's slime; Nuru's `beak` is a wedge of horn with a chipped edge; `dread.pour` is the sea bending into Labbu's throat; `labbu.SKIP` leaves out the mouth leg in front of the ship.
 - Coarse tests (`DET` 1.9, scale .6) can run three at a time, finals one at a time.
+
+## Round 8: the owner's changes (Dec 30, the current pictures)
+
+Nuru and Labbu are approved as they stand in round 7. The other three changed on the owner's word:
+
+- `kishar.py`: a giant crab and lobster (eight arched legs, door mouth, crusher and cutter, lobster tail) with the ruined town on the back. She is built facing +x and turned as an object in `dread.py` (`YAW`, `AT`). `kishar_turtle.py` is the old turtle; only its houses, trees and colours are still used.
+- `shaqum.py`: an arctic bobbit worm, `RING` units long each ring, `bristles` on both sides, five banded feelers, the goblin shark's jaw thrown further out. The old ear, tusk and arms are gone.
+- `lotan.py`: a moray's head painted with the body's own `hide`, one low fin from nape to sail. The old skull, crest and back plates are gone.
+- Coarse tests side by side: `DET=2.6`, scale .55, three at a time.

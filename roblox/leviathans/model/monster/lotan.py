@@ -1,9 +1,8 @@
-"""Lotan, the Thunder's Coil. She hunts by rearing over a ship, striking down and winding round it: a python's thick neck behind a
-hammer of a skull, deep chest and two paddles to brace her when she stands, a lightning sail that charges before she strikes."""
+"""Lotan, the Thunder's Coil. She hunts by rearing over a ship, striking down and winding round it: a moray's head that is only the end of the body, deep chest and two paddles to brace her when she stands, a lightning sail that charges before she strikes."""
 from lk import *
 SK=ramp('#0f0e1c #1f1d38 #353457 #55587e #8288a3 #b9bcc6 #e6e3dd'); MASK=ramp('#1a1626 #3f3a4c #847d80 #b9b0a4 #ddd3bf #f0e8d6 #fdfaf0'); INK=hx('#0d0b18'); FIN=ramp('#17142b #332b57 #5b4a86 #8f7aa8 #cdb9c6'); BOLT=hx('#c9d4ff'); BRASS=hx('#a98452'); HORN=ramp('#14121f #2a2636 #57505c #a0958c #e4d8c2')
 LEN=160
-def R(s): return np.interp(s,[0,3,8,15,22,32,50,80,110,135,150,160],[2.1,2.35,3.1,4.6,4.3,3.6,4.1,4.0,3.3,2.5,1.75,1.25])
+def R(s): return np.interp(s,[0,3,8,15,22,32,50,80,110,135,150,160],[4.0,4.15,4.45,4.75,4.6,4.15,4.2,4.0,3.3,2.5,1.75,1.25])
 def sec(a,s):
     c,n=np.cos(a),np.sin(a); w=1+.22*np.exp(-((s-15)/6)**2)-.10*ss(110,150,s); ab=np.abs(np.where(a>np.pi,2*np.pi-a,a))
     m=1+.15*np.exp(-(ab/.24)**2)+.055*np.exp(-((ab-.85)/.28)**2)+.05*np.exp(-((ab-1.75)/.22)**2)-.06*np.exp(-((ab-1.35)/.13)**2)-.05*np.exp(-((ab-.45)/.12)**2)
@@ -35,55 +34,52 @@ def ray(b,d,out,L,r,hook=.5,n=24):
     """one conductor limb: thick root, a knuckle, a second bone, a hooked point"""
     d,out=unit(d),unit(out); u=np.array([0,.22,.42,.50,.72,.90,1.]); rr=r*np.array([1.15,.95,.72,.90,.55,.28,.02]); off=np.array([0,.10,.17,.17,.10,-.02,-.12])*hook*L; return np.c_[b+d*(u*L)[:,None]+out*off[:,None],rr]
 def head(M,X,gape=26,gaze=(0,0,0),legs=1.):
-    """skull in its own space: X forward, about 7 long"""
-    C=Clay((-2.6,-2.3,-1.7),(6.6,2.3,2.4),.10); C.ball((-.2,0,.15),(1.9,1.55,1.25),.5); C.cone((.6,0,.30),(4.9,0,-.02),1.22,.62,.4,sq=(1,.95,.86)); C.cone((4.7,0,.05),(5.7,0,-.10),.58,.40,.3); C.cone((5.5,0,-.05),(5.95,0,-1.15),.40,.05,.2)
-    C.cone((1.0,0,1.25),(4.9,0,.58),.30,.16,.25)                                              # keel of the nose
+    """a moray's: no horn, no plate, no neck. The body simply opens. One hide runs from the back over the skull to a blunt wet snout;
+    the hinge sits far behind the eye, the throat hangs in a bag, one round gill hole on each side"""
+    skin=hide(None)
+    def paint(mouth):
+        def f(q,n,sh):
+            x,y,z=q.T; a=np.abs(y); w=wob(q,1.1); w2=wob(q,2.8,2); ab=np.arctan2(a*1.05,z+.35); s_=10.5-1.75*x; v=np.clip(ab/(2*np.pi),0,.5); c,g=skin(q*1.75,np.stack([s_,v],1),n); c=c.copy(); g=np.zeros(len(q))
+            pl=ss(.2,3.6,x+.5*w)*ss(2.0,.9,ab)*.62; c=mixc(c,tone(SK,.52+.10*w+.05*w2),pl)                                      # the face pales toward the snout, like a drowned thing
+            sp_=(wob(q,2.1,5)+.5*w2>.62)&(ab<1.9); c[sp_]=tone(SK,.20+.1*w2)[sp_]; fo=(tri(np.hypot(x+1.6,(z+.2)*.8)*1.35+.25*w)>.80)&(x<1.3)&(ab>.7); c[fo]*=.55                       # folds round the hinge
+            lip=(np.abs(z+.62)<.24+.05*w2) if mouth>0 else (np.abs(z-.05)<.22+.05*w2); lip&=(x>-1.2)&(np.abs(n[:,2])<.8); c[lip]=tone(MASK,.40+.1*w-.18*(tri(x*3.1+.4*w)>.75))[lip]
+            un=(n[:,2]*mouth<-.45)&(np.abs(z+(.62 if mouth>0 else -.05))<.55)&(x>-1.5); c[un]=hx('#33222c')*(.8+.25*w[un])[:,None]
+            if mouth>0: gh=np.hypot((x+3.05)/.62,(z+.55)/.50); c[gh<1.]=INK*.6; rg=(gh>1.)&(gh<1.38); c[rg]=tone(SK,.44+.1*w2)[rg]; ey=np.hypot((x-2.75)/.62,(z-.62)/.44)<1; c[ey&(a>.5)]*=.45
+            sc=(np.abs(np.sin(1.15*x-2.3*z+1.4*w))<.028)&(w2>.1)&(ab<1.8); c[sc]=tone(MASK,.52+0*w)[sc]; return c*(1-.74*sh**1.08)[:,None],g
+        return f
+    C=Clay((-5.4,-3.2,-3.4),(6.2,3.2,3.4),.12); C.cone((-4.6,0,-.05),(-1.5,0,.12),2.42,2.42,.6,sq=(1,.98,1.02)); C.cone((-1.5,0,.12),(1.6,0,.42),2.36,1.72,.9,sq=(1,.95,1.)); C.cone((1.6,0,.42),(4.5,0,.12),1.62,.92,.8,sq=(1,.92,.92)); C.ball((4.75,0,.10),(.95,.82,.72),.5)
+    C.cone((-2.6,0,2.2),(1.5,0,1.9),.62,.30,.7)                                                 # muscle over the skull
     for s in (1,-1):
-        C.cone((-1.2,s*1.42,1.02),(2.9,s*.80,.88),.42,.20,.18); C.ball((-.5,s*1.38,-.35),(1.35,.62,.95),.35); C.cone((.3,s*1.45,-.25),(4.6,s*.62,-.38),.36,.20,.22); C.ball((1.75,s*1.28,.42),(.80,.42,.36),.15,cut=True); C.ball((4.95,s*.50,.30),(.26,.12,.12),.08,cut=True); C.cone((2.6,s*.98,.30),(4.3,s*.62,.16),.10,.05,.15,cut=True)
-        for i in range(4): C.cone((-1.6+.5*i,s*1.9,-.9),(-1.35+.5*i,s*1.62,.30),.05,.02,.08,cut=True)
-    C.F=np.maximum(C.F,-(C.X[...,2]+.62+.10*np.sin(C.X[...,0]*2.4)+.7*ss(5.0,5.4,C.X[...,0]))*np.where(C.X[...,0]>-.6,1,.0)-np.where(C.X[...,0]>-.6,0,9)).astype('f')
-    def skull(q,n,sh):
-        x,y,z=q.T; a=np.abs(y); w=wob(q,1.5); w2=wob(q,3.6,2); t=.80+.07*w+.05*w2-.12*(z<-.05)-.16*(np.abs(z-.02-.12*np.sin(x*2))<.05)*(x>2)*(x<5); t[(np.hypot(x-5.0,(z-.28)*1.6)<.22)&(a>.3)]=.05; t-=.5*ss(-.5,-1.5,x+.4*w); crown=(a<.20+.20*tri(x/1.3))&(z>.4)&(x<4.3); t[crown]-=.42
-        st=(np.abs(z-.42-.30*(1.6-x))<.17*np.clip((x+1.6)/2.6,0,1)+.04)&(x<1.5)&(a>.7); t[st]=.12; tear=(np.abs(z-.18+.10*(x-2))<.10*np.clip(1-(x-2)/2.4,0,1))&(x>2)&(a>.5); t[tear]=.12; soc=np.hypot((x-1.75)/1.05,(z-.42)/.55)<1; t[soc&(a>.7)]=.05
-        cr=(np.abs(np.sin(x*2.7+3*z+2.2*w))<.045)&(x<4.6); t[cr]-=.16; c=tone(MASK,t); un=n[:,2]<-.6; c[un&(z<-.4)]=hx('#4a2f3a'); return c*(1-.72*sh**1.1)[:,None],np.zeros(len(q))
-    put(M,C,3200,X,skull,.10)
-    J=X.then((-.5,0,-.55),rot(0,-gape),1.)                                                    # jaw turns on its hinge
-    D=Clay((-1.4,-2.0,-1.5),(6.4,2.0,1.1),.10)
-    for s in (1,-1): D.cone((0,s*1.18,-.10),(2.6,s*1.02,-.42),.52,.46,.3); D.cone((2.6,s*1.02,-.42),(5.3,s*.32,-.30),.46,.36,.3); D.cone((-.3,s*1.2,.1),(-1.0,s*1.1,-.15),.42,.18,.2)
-    D.ball((2.4,0,-.62),(2.7,.95,.30),.35); D.cone((5.3,0,-.38),(5.75,0,-.02),.36,.12,.2); D.cone((4.9,0,-.6),(4.3,0,-1.35),.34,.05,.25); D.cone((3.4,0,-.7),(2.8,0,-1.2),.28,.05,.25)
-    def jaw(q,n,sh):
-        x,y,z=q.T; w=wob(q,1.5); inn=(n[:,2]>.45)&(np.abs(y)<np.interp(x,[0,2.6,5.3],[1.0,.85,.25])); t=.62+.07*w-.40*ss(.8,-.8,x)-.22*(z<-.55); st=(tri(x/.95+.8*z)>.72)&(z<-.25)&(x<4.6); t[st]-=.22; c=tone(MASK,t); c[inn]=hx('#4a2f3a')*(.8+.2*w[inn])[:,None]; return c*(1-.72*sh**1.1)[:,None],np.zeros(len(q))
-    put(M,D,1900,J,jaw,.10); th=hx('#efe6cf'); rt=hx('#8a7258')
+        C.ball((-1.0,s*1.72,-.25),(1.9,.95,1.5),.7); C.cone((1.5,s*1.05,1.10),(3.6,s*.62,.86),.40,.22,.35); C.cone((.6,s*1.55,-.40),(4.9,s*.62,-.42),.34,.24,.30)                          # jaw muscle, brow, lip
+        C.ball((2.75,s*1.22,.62),(.52,.34,.32),.15,cut=True); C.ball((-3.05,s*2.45,-.55),(.60,.55,.48),.25,cut=True); C.ball((5.35,s*.42,.42),(.16,.16,.12),.06,cut=True)
+    X_=C.X[...,0]; C.F=np.maximum(C.F,-(C.X[...,2]+.66+.10*np.sin(X_*1.9)-.16*ss(3.6,5.4,X_)-3.2*ss(-1.2,-2.1,X_)*0)-np.where(X_>-1.7,0,9)).astype('f'); put(M,C,4200,X,paint(1),.10)
+    J=X.then((-1.5,0,-.75),rot(0,-gape),1.); D=Clay((-2.6,-3.0,-3.6),(7.2,3.0,1.5),.12)
+    for s in (1,-1): D.cone((-.4,s*1.55,-.35),(3.4,s*1.12,-.50),.80,.60,.5); D.cone((3.4,s*1.12,-.50),(6.15,s*.34,-.30),.60,.46,.45)
+    D.ball((2.9,0,-.95),(3.5,1.25,.46),.6); D.cone((-1.0,0,-1.2),(2.4,0,-1.25),1.75,1.0,.9,sq=(1,1.05,.80)); D.ball((6.2,0,-.32),(.52,.55,.46),.3); put(M,D,2300,J,paint(-1),.10)
+    # the bag of the throat and the skin of the cheeks: tie the jaw to the body, so nothing hangs on a hinge
+    A_=lambda s,m:np.array([X((x,s*y,z)) for x,y,z in m]); up=[(-2.0,2.15,-.9),(-.6,2.20,-.72),(.7,1.72,-.66),(1.9,1.38,-.62)]; lo=[(-1.2,1.75,-.5),(.2,1.95,-.12),(1.5,1.62,-.05),(2.7,1.36,-.02)]
     for s in (1,-1):
-        for x,L,r in ((5.0,1.25,.20),(4.35,.75,.16),(3.75,1.75,.27),(3.1,.65,.15),(2.55,1.0,.19),(2.0,.55,.14),(1.45,.8,.16),(.95,.5,.13)): y=s*np.interp(x,[.5,2.6,5.0],[1.38,.98,.42]); tooth(M,X((x,y,-.55)),X.d((-.14,s*.10,-1)),L*X.k,r*X.k,th,rt,X.d((-.22,0,0)),.08)
-        for x,L,r in ((5.05,1.15,.19),(4.4,.6,.14),(3.85,.9,.17),(3.2,1.35,.23),(2.6,.55,.14),(2.0,.8,.16),(1.4,.5,.13)): y=s*np.interp(x,[0,2.6,5.3],[1.18,.98,.36]); tooth(M,J((x,y,-.15)),J.d((-.10,s*.16,1)),L*X.k,r*X.k,th,rt,J.d((-.2,0,0)),.08)
-        for i in range(22):
-            x=.4+.235*i; k_=.55+1.1*abs(math.sin(i*2.7+s)); y=s*(np.interp(x,[.5,2.6,5.0,5.7],[1.50,1.10,.52,.30])); tooth(M,X((x,y,-.50)),X.d((-.10+.25*math.sin(i*1.9),s*(.35+.3*math.sin(i)),-1)),1.25*k_*X.k,.11*X.k,th,rt,X.d((-.30,0,0)),.08)
-            if x<5.3: y=s*np.interp(x,[0,2.6,5.3],[1.30,1.10,.44]); tooth(M,J((x,y,-.12)),J.d((.05+.25*math.sin(i*2.3),s*(.40+.3*math.sin(i*1.3)),1)),1.25*k_*X.k,.11*X.k,th,rt,J.d((-.30,0,0)),.08)
-        eye(M,X((1.62,s*1.13,.42)),X.d((.30,s*1,.12)),X.d((1,-s*.25,-.10)),.50*X.k,hx('#b9a8ff'),gaze,MASK[1],INK,.62,1.6)
-        scl=lambda u,v,p:(tone(MASK,np.where(u>.55+.2*np.abs(v),.95,.42+.2*u)),np.zeros(len(u)))
-        for i,(x,y,z,l) in enumerate(((2.5,.80,1.04,.95),(1.75,.92,1.20,1.15),(.9,1.08,1.34,1.3),(0,1.25,1.42,1.45),(-.9,1.40,1.40,1.6))): plate(M,X((x,s*y,z-.12)),X.d((-1,s*.14,.20+.05*i)),X.d((.1,s*.45,1)),l*X.k,.62*l*X.k,.20*X.k,scl,cell=.09)
-        for i,(x,z,l) in enumerate(((1.5,-.30,.8),(.7,-.34,1.0),(-.2,-.35,1.25),(-1.1,-.2,1.5))): plate(M,X((x,s*np.interp(x,[-1,1.5],[1.82,1.42]),z)),X.d((-1,s*.34,-.18)),X.d((.1,s,.1)),l*X.k,.55*l*X.k,.18*X.k,scl,cell=.09)
-        # loose gill skin behind the skull, as on a frilled eel
-        gs=[]
-        for i,(z,dz,L) in enumerate(((.95,.30,3.0),(.35,.02,3.7),(-.35,-.30,3.9),(-1.0,-.62,3.5),(-1.45,-1.05,2.7))): c=ray(X((-.9-.12*i,s*(1.25+.42*math.sin(math.pi*(i+.6)/5.2)),z)),X.d(unit(V(-.75,s*.95,dz))),X.d(V(0,s,0)),L*1.12*X.k,.15*X.k,.45); limb(M,c,lambda p,u,h,n:(tone(FIN,.15+.4*u),np.zeros(len(p))),12,6,.12); gs.append(curve(c,22)[:,:3])
-        for i in range(4): web(M,gs[i][:21],gs[i+1][:21],lambda p,u,v,uu,i=i:(tone(FIN,.20+.50*uu-.22*(tri(v*4+.4*wob(p,.9))>.78)+.30*(u>.9)),np.zeros(len(p))),10,7,.30,s*.75*X.k,.12,torn=lambda p,u,v,i=i:(u>.66+.22*np.sin(v*9+i*2.3)*np.sin(v*21+i)+.10*np.sin(v*47))|((wob(p,1.1,i*1.7)>.72)&(u>.25)&(np.abs(v-.5)<.42)))
+        U,Lw=A_(s,up),np.array([J((x,s*y,z)) for x,y,z in lo]); web(M,np.array([U[0]*(1-t)+Lw[0]*t for t in np.linspace(0,1,8)]),np.array([U[3]*(1-t)+Lw[3]*t for t in np.linspace(0,1,8)]),lambda p,u,v,uu:(tone(FIN,.16+.10*wob(p,.9)+.16*(tri(u*3+.3*wob(p,.7))>.74)-.06*v),np.zeros(len(p))),12,14,0.,-s*.42*X.k,.10,torn=lambda p,u,v:(v>.70+.10*np.sin(u*13)+.05*np.sin(u*31))&(np.abs(u-.5)<.40))
+    th=hx('#e2dac6'); rt=hx('#6e5c4c')
+    for s in (1,-1):
+        for i in range(25):                                                                 # needles of glass, no two alike, the longest in front
+            x=5.35-.235*i; big=(1.9 if i in (1,4,8) else 1.)*(1.25 if i<9 else .8); l=(.55+.75*abs(math.sin(i*2.7+s)))*big; y=s*float(np.interp(x,[-.4,1.6,4.9,5.5],[1.80,1.36,.62,.34])); tooth(M,X((x,y,-.56)),X.d((-.22+.2*math.sin(i*1.9),s*(.16+.2*math.sin(i)),-1)),l*X.k,(.10+.035*(big>1.5))*X.k,th,rt,X.d((-.34,0,0)),.08)
+            x=6.3-.25*i; l=(.5+.7*abs(math.sin(i*2.1+s*2)))*(1.8 if i in (0,3,7) else 1.)*(1.15 if i<9 else .75); y=s*float(np.interp(x,[0,3.4,6.0,6.5],[1.62,1.18,.52,.25])); tooth(M,J((x,y,-.02)),J.d((-.12+.2*math.sin(i*2.3),s*(.18+.2*math.sin(i*1.3)),1)),l*X.k,(.10+.03*(i in (0,3,7)))*X.k,th,rt,J.d((-.34,0,0)),.08)
+        for i in range(7): x=4.2-.62*i; tooth(M,X((x,s*.28,-.50)),X.d((-.45,0,-1)),(.75+.35*(i%2))*X.k,.10*X.k,th,rt,X.d((-.2,0,0)),.09)      # a third row on the palate
+        eye(M,X((2.75,s*1.16,.62)),X.d((.36,s*1,.10)),X.d((1,-s*.22,-.06)),.40*X.k,hx('#b9a8ff'),gaze,SK[2],INK,.80,1.25,'round')
+        fr=[]
+        for i,(z,dz,L) in enumerate(((.35,.10,1.5),(-.35,-.15,2.1),(-1.0,-.40,2.3),(-1.55,-.8,1.8))): c=ray(X((-3.35-.10*i,s*2.28*math.cos(max(0,-z-.3)*.45),z-.1)),X.d(unit(V(-1.,s*.42,dz))),X.d(V(0,s,0)),L*X.k,.10*X.k,.35); limb(M,c,lambda p,u,h,n:(tone(FIN,.15+.35*u),np.zeros(len(p))),9,6,.12); fr.append(curve(c,18)[:,:3])                       # rags behind the gill hole
+        for i in range(3): web(M,fr[i][:17],fr[i+1][:17],lambda p,u,v,uu:(tone(FIN,.18+.40*uu-.16*(tri(v*3+.4*wob(p,.9))>.78)),np.zeros(len(p))),9,7,.30,s*.3*X.k,.12,torn=lambda p,u,v,i=i:(u>.62+.24*np.sin(v*9+i*2.3)*np.sin(v*21+i)))
     slime=lambda p,u,h,n:(np.tile(hx('#a9b0b8'),(len(p),1)),np.zeros(len(p)))
-    for s in (1,-1): strands(M,np.array([X((x,s*np.interp(x,[.5,2.6,5.0],[1.30,.98,.45]),-.75)) for x in (.6,1.6,2.6,3.6,4.6)]),np.array([J((x,s*np.interp(x,[0,2.6,5.3],[1.1,.95,.36]),.05)) for x in (.4,1.4,2.4,3.4,4.4)]),9,.045*X.k,.10,7+s,slime)
+    for s in (1,-1): sinews(M,[X((x,s*float(np.interp(x,[-.4,1.6,4.9],[1.7,1.3,.6])),-.70)) for x in (0.,1.2,2.4,3.6,4.8)],[J((x,s*float(np.interp(x,[0,3.4,6.0],[1.55,1.12,.5])),.05)) for x in (1.0,2.2,3.4,4.6,5.8)],[(u,v,r_*X.k,sg,k_) for u,v,r_,sg,k_ in ((.06,.10,.045,.10,0),(.17,.14,.02,.2,2),(.30,.36,.035,.12,1),(.44,.40,.016,.2,0),(.58,.66,.03,.13,0),(.74,.70,.04,.1,1),(.90,.92,.02,.16,0))],slime,bury=.05)
     # a second pair of jaws, deep in the throat, thrown forward when the first have closed (a moray's)
     T2=Xf(X((.75,0,-1.05)),X.R@rot(0,-gape*.42),X.k); limb(M,[(*T2((-1.,0,0)),.62*X.k),(*T2((.2,0,.02)),.55*X.k),(*T2((1.2,0,0)),.50*X.k),(*T2((1.9,0,0)),.40*X.k)],lambda p,u,h,n:(tone(FIN,.62-.22*(tri(u*7)>.7)),np.zeros(len(p))),12,9,.09)
     for q in (1,-1):
         limb(M,[(*T2((1.5,0,q*.20)),.42*X.k),(*T2((2.3,0,q*.46)),.36*X.k),(*T2((3.05,0,q*.50)),.24*X.k),(*T2((3.4,0,q*.22)),.03)],lambda p,u,h,n:(tone(MASK,.55+.35*u),np.zeros(len(p))),9,8,.08)
         for s in (1,-1):
             for x,l in ((2.1,.40),(2.55,.55),(2.98,.42)): tooth(M,T2((x,s*.20,q*.30)),T2.d(V(-.15,s*.12,-q)),l*X.k,.10*X.k,th,rt,cell=.07)
-    # crest: one webbed fin swept back into hooked points, as the goddess wears it
-    pts=[]
-    for a,L,rr in ((0,8.6,.52),(34,7.6,.46),(-34,7.6,.46),(66,6.3,.42),(-66,6.3,.42),(98,4.6,.36),(-98,4.6,.36)):
-        A=math.radians(a); o=V(0,math.sin(A),math.cos(A)); b=V(-1.2+.4*abs(math.sin(A)),1.25*math.sin(A),.35+.85*math.cos(A)); d=unit(V(-1,0,0)*.86+o*(.62 if abs(a)<90 else .5)); r_=ray(X(b),X.d(d),X.d(o),L*X.k,rr*X.k,.55); limb(M,r_,rodpaint,15,8,.14); pts.append((a,curve(r_,24)[:,:3]))
-    pts.sort(key=lambda q:q[0])
-    for (a,A),(b,B) in zip(pts[:-1],pts[1:]): web(M,A[:20],B[:20],finpaint(a),14,9,.38,-.5,.14,torn=lambda p,u,v,a=a:(u>.62+.30*np.sin(v*9+a)*np.sin(v*23+a*2))|((wob(p,1.6,a*.1)>.80)&(u>.3)))
-    for s in (1,-1):
-        fl=[X((4.7,s*.42,-.05)),X((6.6,s*1.6,.2)),X((8.6,s*3.2,-1.6)),X((9.0,s*4.6,-4.6)),X((7.4,s*5.4,-7.6)),X((6.6,s*5.0,-10.2))]; limb(M,[(*q,r*X.k) for q,r in zip(fl,(.24,.13,.11,.09,.06,.01))],lambda p,u,h,n:(tone(HORN,.12+.7*(u>.9)+.25*(tri(u*14)>.86)),np.zeros(len(p))),26,6,.12)
+    for s in (1,-1):                                                                          # nostril feelers, soft and long
+        fl=[X((5.35,s*.40,.40)),X((6.6,s*1.2,.9)),X((8.3,s*2.6,-.6)),X((9.0,s*4.0,-3.4)),X((7.8,s*4.9,-6.6)),X((7.0,s*4.6,-9.4))]; limb(M,[(*q,r*X.k) for q,r in zip(fl,(.20,.12,.10,.08,.055,.01))],lambda p,u,h,n:(tone(SK,.10+.35*(u>.9)+.18*(tri(u*14)>.86)),np.zeros(len(p))),26,6,.12)
 def crook(M,b,d,o,L,r,lean=0.):
     """a long crooked limb: up from the back, bent at a knuckle, three claws hanging"""
     d,o=unit(d),unit(o); sd=np.cross(d,o); e=b+d*L*.40+o*L*.10; w=e+unit(d*.62-o*.55+sd*lean)*L*.38; m=lambda a,c,k:a*(1-k)+c*k; P_=lambda p,u,h,n:(tone(HORN,.10+.25*u+.10*(h<.3)),np.zeros(len(p)))
@@ -102,13 +98,13 @@ def fluke(M,T):
         A=math.radians(a); d=t*math.cos(A)+N*math.sin(A); c=ray(P+t*.4,d,t,l,.55,.45); limb(M,c,rodpaint,13,7,.14); rs.append(curve(c,20)[:,:3])
     for i in range(5): web(M,rs[i][:18],rs[i+1][:18],finpaint(i),10,6,.42 if i==2 else .22,.0,.14)
 def build(M,ctl,gaze,head_dir=None,gape=26,HS=1.75,pads=1.,rows=241):
-    T=Trunk(ctl,rows,28,R,sec); T.draw(M,hide(T),.13); P,t,N,S,r=T.at(0); f=unit(-t if head_dir is None else V(*head_dir)); up=unit(N-f*(N@f)); X=Xf(P+f*1.6,np.stack([f,np.cross(up,f),up],1),HS,(1.28,.95,.90)); head(M,X,gape,gaze)
+    T=Trunk(ctl,rows,28,R,sec); T.draw(M,hide(T),.13); P,t,N,S,r=T.at(0); f=unit(-t if head_dir is None else V(*head_dir)); up=unit(N-f*(N@f)); X=Xf(P+f*4.6-up*.1,np.stack([f,np.cross(up,f),up],1),HS,(1.16,.98,.98)); head(M,X,gape,gaze)
     for side in (1,-1): paddle(M,T,17,side,pads)
-    # overlapping back plates, two-toned
-    edge=lambda u,v,p:(tone(SK,np.where(u>.60+.22*np.abs(v),.80,.10+.10*u)),np.zeros(len(u)))
-    for i,s in enumerate(np.arange(4,142,2.1)):
-        P,t,N,S,r=T.at(s); k=(1.25 if s<40 else 1.)*np.interp(s,[0,15,80,142],[1,1.2,1.,.45])
-        for a in ((0,) if i%2 else (.52,-.52)): o=N*math.cos(a)+S*math.sin(a); plate(M,T.skin(s,a)-o*.10,t*1.0+o*.34,o,3.1*k,2.5*k,.36*k,edge,cell=.14)
+    # one long low fin from the nape to the ragged sail, as on a moray: it ripples, it is torn, it has no thorns
+    ry=[]
+    for i,s in enumerate(np.arange(-1.5,90,1.9)):
+        q=max(s,0); P,t,N,S,r=T.at(q); P=P-t*(q-s) if s<0 else P; L=np.interp(s,[-1.5,4,14,40,88],[.9,2.6,4.2,3.6,4.0])*(1+.16*math.sin(i*1.7))*(.55 if i%9==6 else 1.); d=unit(N+t*.62+S*.20*math.sin(i*.62)); c=ray(P+N*r*.92,d,t,L,.13,.35); limb(M,c,lambda p,u,h,n:(tone(FIN,.10+.30*u),np.zeros(len(p))),8,5,.14); ry.append(curve(c,16)[:,:3])
+    for i in range(len(ry)-1): web(M,ry[i][:15],ry[i+1][:15],lambda p,u,v,uu:(tone(FIN,.10+.42*uu+.08*wob(p,.6)-.10*(tri(v*2)>.86)),np.zeros(len(p))),9,5,.14,.15*(-1)**i,.13,torn=lambda p,u,v,i=i:(u>.80+.22*math.sin(i*1.3)+.10*np.sin(v*9+i*2)+.05*np.sin(v*27))|((wob(p,1.2,i*1.1)>.86)&(u>.3)))
     for i,s in enumerate((7.5,11.5,16,21,26.5,33,40,49,60,72,86,100)):
         P,t,N,S,r=T.at(s); L=(25,22,28,24,21,24,18,17,15,13,10,8)[i]
         for sd in (1,-1): L_=L*(1+.18*math.sin(i*3.1+sd)); o=unit(N+S*sd*(.85+.3*math.sin(i*2.2+sd))); crook(M,T.skin(s,sd*.62)-o*.5,o*.86+t*(.42+.25*math.sin(i*1.7+sd*2)),-t*.55+N*.75,L_,.85*(L_/22)**.6,.35*math.sin(i*2.7+sd))
