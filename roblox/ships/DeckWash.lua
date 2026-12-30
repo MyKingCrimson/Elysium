@@ -29,7 +29,7 @@ function DeckWash.new(id: string, level: number, rail: number): any
 	local fore, aft = math.huge, -math.huge
 	for _, f in floors do
 		fore = min(fore, f.z0)
-		if f.z0 < 0 then -- the captain's deck stays dry: what gets that far runs under it
+		if f.z0 < 0 and f.x0 * f.x1 < 0 then -- the captain's deck stays dry: what gets that far runs under it
 			aft = max(aft, f.z1)
 		end
 	end
@@ -40,7 +40,7 @@ function DeckWash.new(id: string, level: number, rail: number): any
 		z[r] = fore + gap * (r - 1)
 		y[r], half[r] = -math.huge, 1
 		for _, f in floors do
-			if z[r] >= f.z0 - 0.01 and z[r] <= f.z1 + 0.01 and f.y > y[r] and f.z0 < 0 then
+			if z[r] >= f.z0 - 0.01 and z[r] <= f.z1 + 0.01 and f.y > y[r] and f.z0 < 0 and f.x0 * f.x1 < 0 then -- not the walks along her walls
 				y[r], half[r] = f.y, max(abs(f.x0), abs(f.x1))
 			end
 		end

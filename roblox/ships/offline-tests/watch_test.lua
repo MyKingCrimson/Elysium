@@ -55,13 +55,29 @@ do -- water over the bow: down, wet, shaken off, dry again
 	local w = Watch.new(10)
 	local soaked, shaking = 0, 0
 	local wet = function(t) return t > 4 and t < 4.6 and 0.9 or 0 end
-	run(w, 0, 6.5, hump(4, 0.95), wet, function() for _, h in w.hands do soaked = math.max(soaked, h.soaked) if h.soaked > 0.05 and h.duck > 0.62 then shaking += 1 end end end)
+	run(w, 0, 10, hump(4, 0.95), wet, function() for _, h in w.hands do soaked = math.max(soaked, h.soaked) if h.soaked > 0.05 and h.duck > 0.62 then shaking += 1 end end end)
 	check("wet hands shake it off", soaked > 0.6, ("%.2f"):format(soaked))
 	check("but not while they are down", shaking == 0)
-	run(w, 6.5, 14, dry, dry)
+	run(w, 10, 16, dry, dry)
 	local left = 0
 	for _, h in w.hands do left = math.max(left, h.soaked, h.duck) end
 	check("and are dry after it", left < 0.02)
+end
+do -- they stay down until the water has gone, one by one get up, one slips and is caught in time
+	local w = Watch.new(10)
+	local ups, caught, step, was = {}, true, 0, 0
+	local wet = function(t) return t > 4 and t < 4.6 and 0.9 or 0 end
+	run(w, 0, 14, hump(4, 0.95), wet, function(t)
+		for i, h in w.hands do if t > 5 and h.duck < 0.3 and not ups[i] then ups[i] = t end end
+		if w.slip > 0.98 and t > 5.6 and w.catch < 0.9 then caught = false end
+		step = math.max(step, math.abs(w.slip - was)) was = w.slip
+	end)
+	local first, last = math.huge, 0
+	for i = 1, 10 do first, last = math.min(first, ups[i]), math.max(last, ups[i]) end
+	check("nobody is up before the water has run off", first > 4.6 + 1.4, ("%.2f s"):format(first))
+	check("and not all at once", last - first > 1, ("%.2f s"):format(last - first))
+	check("who slips is caught", caught and w.slip == 0 and w.catch == 0)
+	check("no jump in the slip", step < 0.12, ("%.3f"):format(step))
 end
 do -- the body follows the deck, late, to the low side, and comes to rest
 	local w, peak = Watch.new(4), 0

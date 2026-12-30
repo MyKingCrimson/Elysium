@@ -174,7 +174,11 @@ local function standIn(hullId: string): Model
 		local battery = hull.batteries[key]
 		for i = 1, battery and battery.count or 0 do
 			local z = battery.from + (battery.to - battery.from) * (battery.count > 1 and (i - 1) / (battery.count - 1) or 0)
-			board("BowBlock", wood, side * hull.beam / 2 - 1, side * hull.beam / 2 + 1, battery.y - 0.6, battery.y + 0.6, z - 1.8, z + 1.8, false)
+			local y = battery.y
+			if battery.spots then
+				z, y = battery.spots[i][1], battery.spots[i][2]
+			end
+			board("BowBlock", wood, side * hull.beam / 2 - 1, side * hull.beam / 2 + 1, y - 0.6, y + 0.6, z - 1.8, z + 1.8, false)
 		end
 	end
 	-- oars where she is rowed, a tiller where she has one

@@ -64,7 +64,7 @@ local function turn(work: any, joints: any, deck: CFrame, tall: number)
 	for _, s in { "R", "L" } do
 		local upper, lower, thigh, shin = at("UpperArm" .. s), at("LowerArm" .. s), at("UpperLeg" .. s), at("LowerLeg" .. s)
 		t[s .. "S"], t[s .. "E"], t[s .. "W"] = back:Inverse() * upper, upper:Inverse() * lower, CFrame.identity
-		t[s .. "H"], t[s .. "K"], t[s .. "A"] = hip:Inverse() * thigh, thigh:Inverse() * shin, shin:Inverse() * deck.Rotation
+		t[s .. "H"], t[s .. "K"], t[s .. "A"] = hip:Inverse() * thigh, thigh:Inverse() * shin, shin:Inverse() * at("Foot" .. s)
 	end
 end
 

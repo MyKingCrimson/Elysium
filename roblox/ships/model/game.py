@@ -28,10 +28,10 @@ def furl(s):
         if y[1] < 0: z, y = -z, -y
         m = s.meshes[q["name"]]; m.pivot, m.turn = A.copy(), np.array([x, y, z]).T
         f = s.m("Furled" + q["name"][4:], q["tex"], 50, q["tint"]); L = np.linalg.norm(B - A); r = .035 * q["drop"] + .14
-        P = [A + x * L * k - y * (r * .8 + .32 * r * abs(math.sin(k * L * .55))) for k in np.linspace(.02, .98, 13)]
-        f.tube(P, [r * (.55 + .45 * math.sin(k * PI) ** .5 + .13 * math.sin(k * 23)) for k in np.linspace(.02, .98, 13)], 7, up=(1, 0, 0), s=.14)
+        P = [p + q["side"] * r * .8 for p in q["path"]] if "path" in q else [A + x * L * k - y * (r * .8 + .32 * r * abs(math.sin(k * L * .55))) for k in np.linspace(.02, .98, 13)]
+        f.tube(P, [r * (.55 + .45 * math.sin(k * PI) ** .5 + .13 * math.sin(k * 23)) for k in np.linspace(.02, .98, len(P))], 7, up=(1, 0, 0), s=.14)
         for k in np.linspace(.12, .88, max(3, int(L / 2.6))):  # the gaskets that hold it
-            c = A + x * L * k - y * r * .9
+            c = A + x * L * k - y * r * .9 if "path" not in q else P[round(k * (len(P) - 1))]
             f.loft([[c + x * d + (y * math.cos(a) + z * math.sin(a)) * r * 1.12 for a in np.linspace(0, 2 * PI, 8)[:-1]] for d in (-.09, .09)], capends=False)
         q["furled"] = f.name
 
@@ -123,8 +123,11 @@ def far(id):
     if not s.double: h.poly([(x * q, yy, z) for x, yy, z in (s.hp(1, 0), s.hp(1, .5), s.hp(1, 1)) for q in (1,)] + [(-x, yy, z) for x, yy, z in (s.hp(1, 1), s.hp(1, .5))], [(0, 0), (0, .5), (0, 1), (1, 1), (1, .5)]); h.facing(len(h.f) - 1, lambda p: (0, 0, 1))
     if getattr(s, "twin", 0): v, f, uv, n = list(h.v), list(h.f), list(h.uv), len(h.v); h.v = [p - V(s.twin, 0, 0) for p in v] + [p + V(s.twin, 0, 0) for p in v]; h.f = f + [[i + n for i in q] for q in f]; h.uv = uv + uv
     w = o.m("FarHull" if s.paint is None else "FarWood", "wood_hull", 40)
-    for c, z in getattr(s, "solids", ()): w.box(c, z)
-    for a, b, r in getattr(s, "beams", ()): w.tube([a, b], r, 4, up=(1, 0, 0), cap=False)
+    of = lambda e: o.m("Far" + e[0][0], e[0][1], 40, e[0][2]) if e else w  # great ships say what a block is made of: (name, picture, colour)
+    for c, z, *e in getattr(s, "solids", ()):
+        if len(e) > 1: of(e).loft([[V(*c) + V(x * z[0] / 2 * q, y * z[1] / 2, x2 * z[2] / 2 * q) for x, x2 in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for y, q in ((-1, 1), (1, e[1]))])  # a roof: narrower above
+        else: of(e).box(c, z)
+    for a, b, r, *e in getattr(s, "beams", ()): of(e).tube([a, b], r, 4, up=(1, 0, 0), cap=False)
     box = lambda m, name: (np.min(full.meshes[name].v, 0) / k, np.max(full.meshes[name].v, 0) / k)
     for name, mesh in (("Roof", h), ("Bell", h)):
         if name in full.meshes and not getattr(s, "solids", ()):
@@ -140,33 +143,61 @@ def far(id):
     for q in full.sails:
         m = o.cloth("FarSail", q["tint"], q["tex"]); a, b = q.get("grid", (8, 8)); v = np.array(full.meshes[q["name"]].v).reshape(a, b, 3) / k
         m.quadgrid(v[[0, a // 2, a - 1]][:, [0, b // 2, b - 1]], lambda i, j: (j / 2, 1 - i / 2))
-    lo, hi = box(h, "Lamp"); o.m("FarLamp", "glow", 20).box((lo + hi) / 2, (hi - lo) * 1.2)  # a light at sea is seen before the ship
+    lo, hi = box(h, "Lamp")
+    if fleet.FLEET[id][0] == 4: c = V(*s.places["lamp"]); lo, hi = c - V(2.4, 3, 2.4), c + V(2.4, 3, 2.4)  # hers hang far apart: the highest one
+    o.m("FarLamp", "glow", 20).box((lo + hi) / 2, (hi - lo) * 1.2)  # a light at sea is seen before the ship
     o.sails = []
     return o.grow(k)
 
 
 # ---------------------------------------------------------------- on the sea bed
-RELICS = {"whiteoak": ("Fern", 75, 1), "ironside": ("PlatesWorn", 60, .55), "jaeger": ("Bone", 48, .62)}  # what one knows her by, still on her: mesh, no higher than, share of the small pieces that stayed
+RELICS = {"whiteoak": ("Fern", 75, 1), "ironside": ("PlatesWorn", 60, .55), "jaeger": ("Bone", 48, .62), "bulwark": ("Bastion", 45, .8), "drakewing": ("Bone", 100, .55)}  # what one knows her by, still on her: mesh, no higher than, share of the small pieces that stayed
+
+
+def pieces(m):
+    """The faces of a mesh, sorted into the pieces that hang together."""
+    up = list(range(len(m.v)))
+    def root(i):
+        while up[i] != i: up[i] = up[up[i]]; i = up[i]
+        return i
+    for f in m.f:
+        for i in f[1:]: up[root(i)] = root(f[0])
+    out = {}
+    for n, f in enumerate(m.f): out.setdefault(root(f[0]), []).append(n)
+    return out.values()
+
+
+def toppled(id, k, o, q):
+    """What stood highest lies beside her: the bulwark's keep over on its side, one of the drake's wings spread on the sand without its hide."""
+    if id not in ("bulwark", "drakewing"): return
+    full = ready(id).meshes; L = lines(id).L
+    for src in {"bulwark": ("Keep", "Roof", "Frames", "HullTrim"), "drakewing": ("Bone",)}[id]:
+        m, w = full[src], None
+        for n in pieces(m):
+            v = np.array([m.v[i] for j in n for i in m.f[j]]) / k; a, b = v.min(0), v.max(0)
+            if id == "bulwark": ok = a[1] > 55.5 and a[2] > 40 and (src != "Frames" or q.random() < .62) and (src != "HullTrim" or q.random() < .8)
+            else: ok = a[0] > 2 and (b[1] > 60) and (b - a).max() > 6
+            if not ok: continue
+            w = w or o.m(src + "Fallen", m.tex, 30, tuple(c * e for c, e in zip(getattr(m, "tint", None) or (1, 1, 1), (.66, .74, .66)))); at = {}
+            for j in n:
+                for i in m.f[j]:
+                    if i not in at:
+                        x, y, z = np.array(m.v[i]) / k; at[i] = len(w.v)
+                        w.v.append(V(40 + y - 56, 17.0 - x * .98 - .06 * (y - 56), z - 4) if id == "bulwark" else V(26 + (y - 14) * .62 + z * .78, 59 - x - .32 * max(0, 133 - y), (y - 14) * .78 - z * .62 - 40))
+                w.f.append([at[i] for i in m.f[j]]); w.uv.append(m.uv[j])
 
 
 def relics(id, k, broke, q):
     """Her fern, plates or bones as they lie with each half: whole pieces of the ready ship, the small ones thinned out."""
     if id not in RELICS: return
     name, top, stay = RELICS[id]; full = ready(id).meshes
-    for src in {"ironside": (name, "Plates"), "jaeger": (name, "Socket")}.get(id, (name,)):
-        m = full[src]; up = list(range(len(m.v)))
-        def root(i):
-            while up[i] != i: up[i] = up[up[i]]; i = up[i]
-            return i
-        for f in m.f:
-            for i in f[1:]: up[root(i)] = root(f[0])
-        piece = {}
-        for n, f in enumerate(m.f): piece.setdefault(root(f[0]), []).append(n)
-        for n in piece.values():
+    for src in {"ironside": (name, "Plates"), "jaeger": (name, "Socket"), "bulwark": (name, "Caps"), "drakewing": (name, "Socket", "Scutes")}.get(id, (name,)):
+        m = full[src]
+        for n in pieces(m):
             v = np.array([m.v[i] for j in n for i in m.f[j]]); mid, size = (v.min(0) + v.max(0)) / 2, (v.max(0) - v.min(0)).max()
             if v[:, 1].max() > top or (id == "whiteoak" and mid[2] > 0): continue
-            if (id == "ironside" and v[:, 1].min() > 18) or (id == "jaeger" and mid[2] > 80) or (id == "jaeger" and src == name and size < 9 and mid[2] > -75 and (v[:, 1].min() > 22 or q.random() < .6)): continue  # nothing to lie on
-            if src != "Socket" and q.random() > (stay if size < 40 or id == "jaeger" and abs(mid[2]) < 60 else 1) or (id == "whiteoak" and size < 6 and n[0] % 3): continue
+            if (id == "ironside" and v[:, 1].min() > 18) or (id == "jaeger" and mid[2] > 80) or (id == "bulwark" and mid[1] > 72 and size > 30) or (id == "drakewing" and src == name and (mid[2] > 95 or v[:, 1].min() > 44 and mid[2] > -70)) or (id in ("jaeger", "drakewing") and src == name and size < 9 and mid[2] > -75 and (v[:, 1].min() > 22 or q.random() < .6)): continue  # nothing to lie on
+            if src != "Socket" and q.random() > (stay if size < 40 or id in ("jaeger", "drakewing") and abs(mid[2]) < 60 else 1) or (id == "whiteoak" and size < 6 and n[0] % 3): continue
             yield m, n, mid[2] / k < broke
 def wreck(id):
     """She lies in two halves, her ribs bare where she broke. Each half stands on its own keel at y 0 and falls to its own side."""
@@ -211,6 +242,7 @@ def wreck(id):
         # lay her down: on the turn of her bilge, broken end lower
         c, sn = math.cos(lean), math.sin(lean); R = np.array([[c, -sn, 0], [sn, c, 0], [0, 0, 1]]) @ rotx(.07 if half == "Fore" else -.05); all_ = [p for m in (h, r, d) for p in m.v]; mid = np.array(all_).mean(0) * V(0, 0, 1); low = min((R @ (p - mid))[1] for p in all_)
         for m in (h, r, d, *kept.values()): m.v = [R @ (p - mid) - V(0, low + s.D * .95, 0) + V(0, 0, mid[2] + (-s.L * .16 if half == "Fore" else s.L * .12)) for p in m.v]
+    toppled(id, k, o, q)
     if s.post:  # her mast beside her
         a, b = V(s.B * 1.5, .3, -s.L * .55), V(s.B * 2.2, .1, s.L * .75); o.m("RibsFore", "wood_hull", 30).tube([a + (b - a) * e for e in np.linspace(0, 1, 5)], [.45, .42, .36, .28, .18], 6, up=(0, 1, 0))
     return o.grow(k)

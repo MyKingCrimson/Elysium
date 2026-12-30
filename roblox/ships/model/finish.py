@@ -117,7 +117,7 @@ def write(ship, out, tex, bake=True):
                 if m.name == "HullPaint" and bake:  # weed and wet below, ragged at its edge
                     p = pts[me.loops[li].vertex_index]; wet = max(0, min(1, ((.55 + .35 * math.sin(p[2] * .9) + .25 * math.sin(p[2] * 2.3 + 1)) * ship.size - p[1]) / (.9 * ship.size) + .25)); T = PAINT[m.tex]; L = .3 * tint[0] * T[0] + .55 * tint[1] * T[1] + .15 * tint[2] * T[2]
                     salt = .62 * max(0, min(1, 1.25 - (p[1] / ship.size) / (3.4 + .7 * math.sin(p[2] * .5) + .5 * math.sin(p[2] * 1.7 + 2)))) if m.tex != "painttar" else 0  # dried spray takes the colour out of her, most near the water
-                    col.data[li].color_srgb = tuple(min(1, sh * ((q * (1 - salt) + min(1, L / t) * salt) * (1 - wet) + g * wet)) for q, g, t in zip(tint, (.40, .47, .30), T)) + (1,); continue
+                    col.data[li].color_srgb = tuple(min(1, sh * ((q * (1 - salt) + min(1, L / t) * salt) * (1 - wet) + g * wet)) for q, g, t in zip(tint, [getattr(ship, "weed", 1) * q for q in (.40, .47, .30)], T)) + (1,); continue
                 col.data[li].color_srgb = tuple(min(1, sh * q) for q in tint) + (1,)
         me.materials.append(material(m.tex)); ob = bpy.data.objects.new(m.name, me); ob.matrix_world = Matrix([[*R[i], m.pivot[i]] for i in range(3)] + [[0, 0, 0, 1]]); bpy.context.collection.objects.link(ob)
         t = sum(len(f) - 2 for f in faces); info["meshes"][m.name] = t; info["total"] += t

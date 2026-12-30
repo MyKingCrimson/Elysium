@@ -61,7 +61,7 @@ do
 		local crew = Crew.new(hull, Instance.new("Folder", workspace))
 		local stage = Deck.stage(hull)
 		for f = 1, 40 do crew:pose(cf, f > 20 and f < 30, CLOCK + f / 60, f % 2 == 0 and 60 or 300, f < 15 or f > 33, (f < 15 or f > 33) and stage or nil) end
-		assert(#crew.parts == crew.hands * 11 and #crew.frames == #crew.parts, hull .. ": eleven pieces each")
+		assert(#crew.parts == crew.hands * 13 and #crew.frames == #crew.parts, hull .. ": thirteen pieces each")
 		for _, p in crew.parts do local at = p.CFrame.Position assert(at.X == at.X and math.abs(at.X) < 90 and math.abs(at.Z) < 120, hull .. ": a piece went astray") end
 				assert((#crew.rig == 6) == (stage ~= nil), hull .. ": the plank")
 		crew:pose(cf, false, CLOCK + 4, 40, false, nil) -- everybody back at work
@@ -71,7 +71,7 @@ do
 			if line then
 				local near = math.huge -- one hand may just be reaching up
 				for piece, side in { [5] = -1, [7] = 1 } do
-					local on = line.part.CFrame:PointToObjectSpace(crew.parts[(i - 1) * 11 + piece].CFrame * require(storage.SailorPose).fist(at.who, side))
+					local on = line.part.CFrame:PointToObjectSpace(crew.parts[(i - 1) * 13 + piece].CFrame * require(storage.SailorPose).fist(at.who, side))
 					near = math.min(near, math.sqrt(on.X ^ 2 + on.Y ^ 2))
 				end
 				assert(near < 0.6, ("%s: the fist is %.1f off the rope"):format(hull, near))

@@ -92,6 +92,14 @@ function ShipCamera.frame(c: Cam, now: number, dt: number, v: View): (number, nu
 	local function stand(): (number, number, number)
 		local yaw = c.yaw + look.yaw
 		local broad = abs(sin(look.yaw))
+		local eye = hull.eye
+		if eye then -- what stands behind her wheel is too high to look over: from just in front of it, and out past her side when one looks round
+			local k = clamp((broad - 0.35) / 0.65, 0, 1)
+			k = k * k * (3 - 2 * k)
+			local away = (eye.back + (eye.side - eye.back) * k) * (1 + CFG.Wider * c.wide * k)
+			local over = eye.up + (hull.length * CFG.SideUp / 100 - eye.up) * k
+			return pose.x + sin(yaw) * away, c.y + over + math.min(hull.length * CFG.PeekUp, CFG.PeekMax) * c.peek - away * math.tan(lean), pose.z + cos(yaw) * away
+		end
 		local back = (hull.length * 0.62 + CFG.Back * clamp(hull.length / CFG.SmallShip, 0.4, 1) + ShipSim.stage(v.sail, "cameraBack")) * (1 - 0.35 * broad) * (v.aiming and CFG.AimZoom or 1) * (1 + CFG.Wider * c.wide)
 		local up = (CFG.Up + (CFG.SideUp - CFG.Up) * broad) * math.max(hull.length / 100, 0.3)
 		return pose.x + sin(yaw) * back, c.y + up + math.min(hull.length * CFG.PeekUp, CFG.PeekMax) * c.peek - back * math.tan(lean), pose.z + cos(yaw) * back

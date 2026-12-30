@@ -45,7 +45,8 @@ function ShipGunnery.mounts(hullId: string, battery: string): { { x: number, y: 
 		elseif battery == "fore" and b.count > 1 then
 			x = (i == 1 and -1 or 1) * 2.4
 		end
-		list[i] = { x = x, y = b.y, z = z }
+		local spot = b.spots and b.spots[i]
+		list[i] = { x = x, y = spot and spot[2] or b.y, z = spot and spot[1] or z }
 	end
 	return list
 end

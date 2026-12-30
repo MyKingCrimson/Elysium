@@ -1,6 +1,6 @@
 """Half breadths of every hull at her waterline and above it, for the water she throws (ShipConfig.Lines). python3 waterline.py <folder of game models>"""
 import sys, os, json, struct, re, numpy as np
-FILES = dict(Skiff='skiff', Coaster='coaster', BellTender='bellboat', StormCutter='cutter', Lifter='lifter', Cog='cog', Longship='longship', WhiteOak='whiteoak', Ironside='ironside', Jaeger='jaeger')
+FILES = dict(Skiff='skiff', Coaster='coaster', BellTender='bellboat', StormCutter='cutter', Lifter='lifter', Cog='cog', Longship='longship', WhiteOak='whiteoak', Ironside='ironside', Jaeger='jaeger', Bulwark='bulwark', Drakewing='drakewing')
 cfg = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'ShipConfig.lua')).read()
 def tris(p):
     b = open(p, 'rb').read(); n = struct.unpack('<I', b[12:16])[0]; g = json.loads(b[20:20 + n]); B = b[28 + n:]; out = []

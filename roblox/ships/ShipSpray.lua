@@ -280,7 +280,7 @@ local function wrap(d: Drawn, ship: any, pose: any)
 	end
 	local x0, y0, z0 = pose.x, pose.y, pose.z
 	local at, over, normal, color, spot, alpha = strip.at, foam.at, strip.normal :: { Vector3 }, strip.color :: { Color3 }, foam.spot :: { Vector2 }, foam.alpha :: { number }
-	local tone, studs, r, g, b = C.Tone, ShipConfig.Wash.Window, 0, 0, 0
+	local tone, studs, r, g, b = C.Tone, d.wash.window.studs, 0, 0, 0
 	-- the picture repeats itself: count from a whole number of windows near her, or single precision tears it far out at sea
 	local whole = Vector2.new(math.floor(x0 / studs), math.floor(z0 / studs))
 	for i = 1, skirt.corners do

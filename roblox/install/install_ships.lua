@@ -41,7 +41,8 @@ export type Hull = {
 	turn: number, turnLag: number, rudderLag: number,
 	hullHealth: number, sailHealth: number,
 	mast: { x: number?, z: number, foot: number, top: number }, -- x: where the one that breaks does not stand in the middle
-	batteries: { [string]: { weapon: string, count: number, from: number, to: number, y: number } },
+	batteries: { [string]: { weapon: string, count: number, from: number, to: number, y: number, spots: { { number } }? } }, -- spots: { z, y } of each, where they do not stand in one row
+	eye: { back: number, up: number, side: number }?, -- the captain's camera where her stern stands too high to look over: studs behind her middle, above her, and out to the side
 	weakPoints: { Vec }, sections: { Box }, beachable: boolean, oars: number, craftable: boolean,
 	net: { Vec }?, -- the two ends of the boom a net swings from
 	ram: number?, -- how hard she rams against other hulls of her weight and way
@@ -308,15 +309,51 @@ ShipConfig.Hulls = {
 			{ id = "stern", min = v(-18, -11.2, 39), max = v(18, 38, 83) },
 		}, beachable = false, oars = 0, craftable = true, nose = v(5, 21, -128), prow = v(0, 8, -104), sit = 0.28, falls = 2,
 	},
+	Bulwark = {
+		name = "Sovereign's bulwark", lore = "A piece of StormWall that was asked to leave the harbour. Wall, towers, keep and all, and the rods to take the lightning.",
+		tier = 5, length = 273, beam = 84, draft = 21.7, deck = 31.2, mass = 84, crew = { min = 1, max = 12 },
+		speed = 40, accel = 0.11, drag = 0.2, sway = 1.35, turn = 0.135, turnLag = 2.3, rudderLag = 0.9,
+		hullHealth = 5200, sailHealth = 640, batteries = {
+			port = { weapon = "RibBow", count = 12, from = -96.1, to = 38.8, y = 50, spots = { { -96.1, 61.8 }, { -78.4, 50.1 }, { -69.8, 36.6 }, { -65.4, 50.1 }, { -43.4, 61.8 }, { -26.4, 50.1 }, { -17.1, 36.6 }, { -13.3, 50.1 }, { 9.3, 61.8 }, { 25.7, 50.1 }, { 32.6, 36.6 }, { 38.8, 50.1 } } },
+			starboard = { weapon = "RibBow", count = 12, from = -96.1, to = 38.8, y = 50, spots = { { -96.1, 61.8 }, { -78.4, 50.1 }, { -69.8, 36.6 }, { -65.4, 50.1 }, { -43.4, 61.8 }, { -26.4, 50.1 }, { -17.1, 36.6 }, { -13.3, 50.1 }, { 9.3, 61.8 }, { 25.7, 50.1 }, { 32.6, 36.6 }, { 38.8, 50.1 } } },
+			swivel = { weapon = "RailBow", count = 2, from = -114, to = -114, y = 59.6 },
+			aft = { weapon = "OilCask", count = 1, from = 142, to = 142, y = 44 },
+		},
+		mast = { z = 3.1, foot = 57.4, top = 223.2 },
+		weakPoints = { v(42, 12, -70), v(42, 12, 0), v(42, 12, 70), v(-42, 12, -70), v(-42, 12, 0), v(-42, 12, 70) }, sections = {
+			{ id = "bow", min = v(-38, -21.7, -140), max = v(38, 92, -102) },
+			{ id = "waist", min = v(-42, -21.7, -102), max = v(42, 57, 59) },
+			{ id = "stern", min = v(-40, -21.7, 59), max = v(40, 170, 141) },
+		}, beachable = false, oars = 0, craftable = true, nose = v(12, 30, -148), sit = 0.28, falls = 2, eye = { back = 69, up = 114, side = 190 },
+	},
+	Drakewing = {
+		name = "Drakewing", lore = "The great hunter of Siren's End. The drake she is built from chased ships for ninety years, and nobody has managed to break it of the habit.",
+		tier = 5, length = 255, beam = 57.2, draft = 16.9, deck = 19.5, mass = 46, crew = { min = 1, max = 12 },
+		speed = 62, accel = 0.18, drag = 0.22, sway = 1.4, turn = 0.175, turnLag = 1.8, rudderLag = 0.7,
+		hullHealth = 3700, sailHealth = 520, batteries = {
+			port = { weapon = "RibBow", count = 8, from = -65, to = 44.2, y = 23.9, spots = { { -65, 23.9 }, { -51.4, 23.9 }, { -37.7, 23.9 }, { -24.1, 23.9 }, { -10.4, 23.9 }, { 16.9, 23.9 }, { 30.6, 23.9 }, { 44.2, 23.9 } } },
+			starboard = { weapon = "RibBow", count = 8, from = -65, to = 44.2, y = 23.9, spots = { { -65, 23.9 }, { -51.4, 23.9 }, { -37.7, 23.9 }, { -24.1, 23.9 }, { -10.4, 23.9 }, { 16.9, 23.9 }, { 30.6, 23.9 }, { 44.2, 23.9 } } },
+			swivel = { weapon = "RailBow", count = 2, from = 67.6, to = 67.6, y = 49.9 },
+			fore = { weapon = "KeelHarpoon", count = 1, from = -94.9, to = -94.9, y = 39.3 },
+			aft = { weapon = "OilCask", count = 1, from = 136, to = 136, y = 24 },
+		},
+		mast = { z = -59.5, foot = 36.4, top = 178.1 },
+		weakPoints = { v(28, 8, -52), v(28.4, 8, 6), v(27, 8, 56), v(-28, 8, -52), v(-28.4, 8, 6), v(-27, 8, 56) }, sections = {
+			{ id = "bow", min = v(-22, -16.9, -150), max = v(22, 64, -78) },
+			{ id = "waist", min = v(-28.6, -16.9, -78), max = v(28.6, 32, 52) },
+			{ id = "stern", min = v(-25, -16.9, 52), max = v(25, 62, 140) },
+		}, beachable = false, oars = 0, craftable = true, nose = v(16, 32, -205), prow = v(0, 14, -146), sit = 0.28, falls = 2, eye = { back = 122, up = 84, side = 185 },
+	},
 } :: { [string]: Hull }
 -- Not here on purpose: Titans (six survive, one per house, none may be built without a
 -- leviathan rite) and ghostwood (eleven hulls exist). They are the houses' ships, met at sea.
 
-ShipConfig.HullOrder = { "Skiff", "Coaster", "BellTender", "StormCutter", "Lifter", "Cog", "Longship", "WhiteOak", "Ironside", "Jaeger" }
+ShipConfig.HullOrder = { "Skiff", "Coaster", "BellTender", "StormCutter", "Lifter", "Cog", "Longship", "WhiteOak", "Ironside", "Jaeger", "Bulwark", "Drakewing" }
 
 -- Where her lanterns throw their light from: over the stern, and at the prow when a deep-water lantern is fitted.
 ShipConfig.Lamps = {
 	Jaeger = { stern = v(0, 41.1, 104), prow = v(0, 44.6, -100.1) }, WhiteOak = { stern = v(-8.3, 33, 67.6), prow = v(16.2, 37.1, -62.5) }, Ironside = { stern = v(-9.6, 35.9, 78.7), prow = v(0, 30.6, -74.4) },
+	Bulwark = { stern = v(0, 206.2, 103.9), prow = v(0, 73.8, -150.1) }, Drakewing = { stern = v(0, 107.9, 130), prow = v(0, 66.3, -163.9) },
 	StormCutter = { stern = v(0, 13.2, 39.2), prow = v(0, 14.4, -38.4) }, Lifter = { stern = v(16.2, 16.7, 35.1), prow = v(16.2, 13.3, -47.1) },
 	Cog = { stern = v(3, 34.8, 46.2), prow = v(0, 28.5, -57.4) }, Longship = { stern = v(0, 20.3, 51.6), prow = v(0, 17.9, -60.7) },
 	Skiff = { stern = v(0, 5, 11.2), prow = v(0, 6.2, -14.9) }, Coaster = { stern = v(2.6, 8.9, 20), prow = v(0, 12.2, -23.8) }, BellTender = { stern = v(7.8, 9.3, 18.9), prow = v(0, 12, -27.7) },
@@ -344,14 +381,16 @@ ShipConfig.Planks = {
 	WhiteOak = { { x = -19.35, y = 12.6, z = -5.2, turn = -0.02 }, { x = 19.37, y = 12.6, z = 4.6, turn = -0.01 }, { x = -18.76, y = 12.6, z = 20.8, turn = 0.08 }, { x = 18.62, y = 12.6, z = -19.5, turn = 0.09 }, { x = 17.55, y = 12.6, z = 31.2, turn = -0.16 }, { x = -17.23, y = 12.6, z = -29.9, turn = -0.17 } },
 	Ironside = { { x = -20.05, y = 7.02, z = -5.8, turn = -0.01 }, { x = 20.05, y = 7.02, z = 5.1, turn = -0.01 }, { x = -19.38, y = 7.02, z = 23.3, turn = 0.06 }, { x = 19.53, y = 7.02, z = -21.8, turn = 0.07 }, { x = 18.37, y = 7.02, z = 34.9, turn = -0.1 }, { x = -18.33, y = 7.02, z = -33.5, turn = -0.14 } },
 	Jaeger = { { x = -21.02, y = 10.66, z = -6.2, turn = -0.02 }, { x = 21.05, y = 10.66, z = 5.5, turn = -0.01 }, { x = -20.69, y = 10.66, z = 25, turn = 0.03 }, { x = 20.16, y = 10.66, z = -23.4, turn = 0.09 }, { x = 20.12, y = 10.66, z = 37.4, turn = -0.06 }, { x = -18.53, y = 10.66, z = -35.9, turn = -0.17 } },
+	Bulwark = { { x = -42.07, y = 16.66, z = -17.0, turn = -0.00 }, { x = 42.07, y = 16.66, z = -17.0, turn = 0.00 }, { x = -41.19, y = 16.80, z = 71.7, turn = 0.03 }, { x = 41.33, y = 16.77, z = -69.7, turn = 0.05 }, { x = 40.40, y = 17.05, z = 93.8, turn = -0.04 }, { x = -41.33, y = 16.77, z = -69.7, turn = -0.05 } },
+	Drakewing = { { x = -28.41, y = 7.27, z = -16.9, turn = -0.04 }, { x = 28.56, y = 7.40, z = 19.5, turn = -0.02 }, { x = -27.50, y = 8.45, z = 50.0, turn = 0.06 }, { x = 24.87, y = 8.43, z = -55.7, turn = 0.14 }, { x = 27.01, y = 8.88, z = 58.1, turn = -0.07 }, { x = -24.01, y = 8.75, z = -61.2, turn = -0.16 } },
 } :: { [string]: { { x: number, y: number, z: number, turn: number } } }
 
 -- How large the boards of a repair are on her: a skiff is not mended with a Jaeger's planking.
-ShipConfig.BoardSize = { Skiff = 0.34, Coaster = 0.52, BellTender = 0.52, StormCutter = 0.6, Lifter = 0.6, Cog = 0.95, Longship = 0.62, WhiteOak = 1.2, Ironside = 1.2, Jaeger = 1.25 } :: { [string]: number }
+ShipConfig.BoardSize = { Skiff = 0.34, Coaster = 0.52, BellTender = 0.52, StormCutter = 0.6, Lifter = 0.6, Cog = 0.95, Longship = 0.62, WhiteOak = 1.2, Ironside = 1.2, Jaeger = 1.25, Bulwark = 1.7, Drakewing = 1.45 } :: { [string]: number }
 
 -- The colour of the sails, all of one colour. Their picture is undyed cloth (ShipMeshes.Pale); a fitted set of sails brings its own.
 ShipConfig.Cloth = "#551523"
-ShipConfig.Cloths = { Coaster = "#EBE0C9", BellTender = "#C6CAC8", StormCutter = "#DECFAB", Lifter = "#A89685", Cog = "#808C69", Longship = "#6B8599", WhiteOak = "#F2EBDC", Ironside = "#9C7258" } :: { [string]: string } -- plain cloth, no sign on any sail
+ShipConfig.Cloths = { Coaster = "#EBE0C9", BellTender = "#C6CAC8", StormCutter = "#DECFAB", Lifter = "#A89685", Cog = "#808C69", Longship = "#6B8599", WhiteOak = "#F2EBDC", Ironside = "#9C7258", Bulwark = "#CCDBE0", Drakewing = "#A1756E" } :: { [string]: string } -- plain cloth, no sign on any sail
 
 -- What a fitted part does to how she looks, besides its own mesh Fit_<id> (ShipMeshes.<hull>Fits): cloth and bow colours, and the light.
 ShipConfig.Looks = {
@@ -470,6 +509,8 @@ ShipConfig.Lines = {
 	WhiteOak = { x = 0, y = 2.77, up = 5.85, bow = -65.4, stern = 66.4, low = { 7.5, 14.4, 17.9, 19.9, 20.0, 19.7, 18.2, 14.6, 7.9 }, high = { 9.6, 15.5, 18.9, 20.1, 20.2, 20.1, 19.3, 15.7, 11.1 } },
 	Ironside = { x = 0, y = 3.05, up = 5.27, bow = -81.6, stern = 76.1, low = { 9.8, 16.2, 20.1, 21.5, 21.7, 21.6, 20.9, 19.1, 17.5 }, high = { 4.8, 13.8, 17.4, 19.1, 19.3, 19.2, 18.2, 16.0, 13.9 } },
 	Jaeger = { x = 0, y = 3.14, up = 6.75, bow = -77.1, stern = 81.7, low = { 8.6, 14.5, 19.3, 21.0, 21.1, 21.0, 20.1, 18.8, 13.8 }, high = { 10.4, 16.8, 19.6, 20.8, 20.9, 20.9, 20.5, 20.0, 17.4 } },
+	Bulwark = { x = 0, y = 6.08, up = 15.60, bow = -136.5, stern = 139.0, low = { 29.5, 39.4, 41.3, 41.6, 41.6, 41.5, 41.0, 39.9, 38.8 }, high = { 29.8, 40.5, 42.1, 42.3, 42.3, 42.3, 41.9, 40.9, 40.2 } },
+	Drakewing = { x = 0, y = 4.73, up = 9.75, bow = -127.9, stern = 132.1, low = { 9.9, 18.6, 25.5, 28.0, 28.4, 28.2, 27.0, 23.2, 15.1 }, high = { 12.0, 21.9, 25.8, 27.9, 28.2, 28.1, 27.3, 26.0, 20.6 } },
 } :: { [string]: { x: number, y: number, up: number, bow: number, stern: number, low: { number }, high: { number } } }
 
 -- The water round a hull (ShipWash). Studs, seconds, studs/s; sizes are for a hull of 100 studs.
@@ -934,7 +975,8 @@ function ShipGunnery.mounts(hullId: string, battery: string): { { x: number, y: 
 		elseif battery == "fore" and b.count > 1 then
 			x = (i == 1 and -1 or 1) * 2.4
 		end
-		list[i] = { x = x, y = b.y, z = z }
+		local spot = b.spots and b.spots[i]
+		list[i] = { x = x, y = spot and spot[2] or b.y, z = spot and spot[1] or z }
 	end
 	return list
 end
@@ -2660,6 +2702,12 @@ local FLOORS: { [string]: { Floor } } = {
 	-- under the roof the whole length, a step at the stem to look over it, the captain's deck aft
 	Ironside = { { x0 = -15, x1 = 15, z0 = -46, z1 = 39, y = 9.95 }, { x0 = -9, x1 = 9, z0 = -58, z1 = -46, y = 9.95 }, { x0 = -3.5, x1 = 3.5, z0 = -65.4, z1 = -58, y = 13.5 }, { x0 = -8.5, x1 = 8.5, z0 = 39, z1 = 76, y = 26.1 } },
 	Jaeger = { { x0 = -17.5, x1 = 17.5, z0 = -46.8, z1 = 39, y = 13.6 }, { x0 = -9.5, x1 = 9.5, z0 = -70, z1 = -46.8, y = 20.9 }, { x0 = -14, x1 = 14, z0 = 39, z1 = 82, y = 26.1 } },
+	-- her yard behind the walls, the foredeck over the gate, the deck the keep stands on, the walk inside each wall and the captain's gallery on the keep
+	Bulwark = {
+		{ x0 = -27.2, x1 = 27.2, z0 = -102, z1 = 59, y = 31.5 }, { x0 = -31, x1 = 31, z0 = -120, z1 = -102, y = 47 }, { x0 = -36, x1 = 36, z0 = 59, z1 = 139, y = 50.2 },
+		{ x0 = 27.2, x1 = 38.8, z0 = -93, z1 = 58, y = 44 }, { x0 = -38.8, x1 = -27.2, z0 = -93, z1 = 58, y = 44 }, { x0 = -23, x1 = 23, z0 = 45.5, z1 = 74.4, y = 87.9 },
+	},
+	Drakewing = { { x0 = -24, x1 = 24, z0 = -78, z1 = 52, y = 19.9 }, { x0 = -13, x1 = 13, z0 = -110, z1 = -78, y = 32.8 }, { x0 = -21, x1 = 21, z0 = 52, z1 = 134, y = 36.8 } },
 	Skiff = { { x0 = -2.6, x1 = 2.6, z0 = -8.5, z1 = 10, y = 1.02 } },
 	Coaster = { { x0 = -5.6, x1 = 5.6, z0 = -12.7, z1 = 18, y = 1.9 }, { x0 = -2.4, x1 = 2.4, z0 = -17.2, z1 = -12.7, y = 3.95 } },
 	BellTender = { { x0 = -8.2, x1 = 8.2, z0 = -16, z1 = 21.5, y = 2.2 }, { x0 = -5, x1 = 5, z0 = -20, z1 = -16, y = 2.2 } },
@@ -2674,6 +2722,7 @@ local FLOORS: { [string]: { Floor } } = {
 }
 
 local WHEEL: { [string]: Wheel } = {
+	Bulwark = { x = 0, y = 87.9, z = 55.9 }, Drakewing = { x = 0, y = 36.8, z = 63.9 },
 	WhiteOak = { x = 0, y = 22.2, z = 41.2 }, Ironside = { x = 0, y = 26.1, z = 49.1 }, Jaeger = { x = 0, y = 26.1, z = 49.3 }, Skiff = { x = 0, y = 1.02, z = -0.8, yaw = math.pi }, Coaster = { x = 0, y = 1.9, z = 16 }, BellTender = { x = -1.8, y = 2.2, z = 18.6 },
 	StormCutter = { x = 0, y = 3.51, z = 29.3 }, Lifter = { x = 0, y = 9.65, z = 33.8 }, Cog = { x = 0, y = 25.3, z = 42.2 }, Longship = { x = 2.7, y = 2.16, z = 36 },
 }
@@ -3067,6 +3116,14 @@ function ShipCamera.frame(c: Cam, now: number, dt: number, v: View): (number, nu
 	local function stand(): (number, number, number)
 		local yaw = c.yaw + look.yaw
 		local broad = abs(sin(look.yaw))
+		local eye = hull.eye
+		if eye then -- what stands behind her wheel is too high to look over: from just in front of it, and out past her side when one looks round
+			local k = clamp((broad - 0.35) / 0.65, 0, 1)
+			k = k * k * (3 - 2 * k)
+			local away = (eye.back + (eye.side - eye.back) * k) * (1 + CFG.Wider * c.wide * k)
+			local over = eye.up + (hull.length * CFG.SideUp / 100 - eye.up) * k
+			return pose.x + sin(yaw) * away, c.y + over + math.min(hull.length * CFG.PeekUp, CFG.PeekMax) * c.peek - away * math.tan(lean), pose.z + cos(yaw) * away
+		end
 		local back = (hull.length * 0.62 + CFG.Back * clamp(hull.length / CFG.SmallShip, 0.4, 1) + ShipSim.stage(v.sail, "cameraBack")) * (1 - 0.35 * broad) * (v.aiming and CFG.AimZoom or 1) * (1 + CFG.Wider * c.wide)
 		local up = (CFG.Up + (CFG.SideUp - CFG.Up) * broad) * math.max(hull.length / 100, 0.3)
 		return pose.x + sin(yaw) * back, c.y + up + math.min(hull.length * CFG.PeekUp, CFG.PeekMax) * c.peek - back * math.tan(lean), pose.z + cos(yaw) * back
@@ -4074,7 +4131,7 @@ function DeckWash.new(id: string, level: number, rail: number): any
 	local fore, aft = math.huge, -math.huge
 	for _, f in floors do
 		fore = min(fore, f.z0)
-		if f.z0 < 0 then -- the captain's deck stays dry: what gets that far runs under it
+		if f.z0 < 0 and f.x0 * f.x1 < 0 then -- the captain's deck stays dry: what gets that far runs under it
 			aft = max(aft, f.z1)
 		end
 	end
@@ -4085,7 +4142,7 @@ function DeckWash.new(id: string, level: number, rail: number): any
 		z[r] = fore + gap * (r - 1)
 		y[r], half[r] = -math.huge, 1
 		for _, f in floors do
-			if z[r] >= f.z0 - 0.01 and z[r] <= f.z1 + 0.01 and f.y > y[r] and f.z0 < 0 then
+			if z[r] >= f.z0 - 0.01 and z[r] <= f.z1 + 0.01 and f.y > y[r] and f.z0 < 0 and f.x0 * f.x1 < 0 then -- not the walks along her walls
 				y[r], half[r] = f.y, max(abs(f.x0), abs(f.x1))
 			end
 		end
@@ -4729,7 +4786,7 @@ function ShipWash.new(id: string, level: number)
 	return setmetatable({
 		id = id, hull = hull, line = line, long = long, n = n, sides = sides, z = z, share = share, wide = wide, flare = flare, y = y, half = half, front = front, heavy = heavy, reach = reach, green = green, size = size, slow = sqrt(size),
 		sheet = ThrownSheet.new({ strips = 2, points = C.Spills[level], rows = C.Rows[level], fine = C.Fine[level], skins = 1, drops = math.floor(C.Drops[level] * (1 + (C.CurtainDrops - 1) * (heavy - 1) / C.Great)), size = hull.length, gap = long * (C.Runs[2] - C.Runs[1]) / C.Spills[level], ends = 0.7 }),
-		window = WashWindow.new(C.Cells[level], C.Foam[level], C.Window, hull.length),
+		window = WashWindow.new(C.Cells[level], C.Foam[level], C.Window * max(1, math.ceil(hull.length / 200)), hull.length),
 		sunk = table.create(all, 0), into = table.create(all, 0), push = table.create(all, 0), wet = table.create(all, false), px = table.create(all, 0), pz = table.create(all, 0), waves = waves, blow = table.create(#sides, 0), low = table.create(#sides, 0), gap = gap, lastX = 0, lastZ = 0, -- how deep the plank lies at each place, how fast it goes down, how hard it throws
 		deck = 0, port = 0, star = 0, fore = 0, first = true, time = 0, count = 0, s = nil :: any, sea = nil :: any,
 	}, ShipWash)
@@ -5388,7 +5445,7 @@ local function wrap(d: Drawn, ship: any, pose: any)
 	end
 	local x0, y0, z0 = pose.x, pose.y, pose.z
 	local at, over, normal, color, spot, alpha = strip.at, foam.at, strip.normal :: { Vector3 }, strip.color :: { Color3 }, foam.spot :: { Vector2 }, foam.alpha :: { number }
-	local tone, studs, r, g, b = C.Tone, ShipConfig.Wash.Window, 0, 0, 0
+	local tone, studs, r, g, b = C.Tone, d.wash.window.studs, 0, 0, 0
 	-- the picture repeats itself: count from a whole number of windows near her, or single precision tears it far out at sea
 	local whole = Vector2.new(math.floor(x0 / studs), math.floor(z0 / studs))
 	for i = 1, skirt.corners do
@@ -5725,11 +5782,13 @@ return {
 		UpperArmL = { -1.875, 3.001, -0.022 },
 		LowerArmL = { -1.875, 2.267, -0.029 },
 		UpperLegL = { -0.625, 1.710, 0.000 },
-		LowerLegL = { -0.648, 0.614, -0.082 },
+		LowerLegL = { -0.625, 0.680, -0.000 },
+		FootL = { -0.648, 0.225, -0.082 },
 		UpperArmR = { 1.879, 3.285, -0.029 },
 		LowerArmR = { 1.879, 2.425, -0.591 },
 		UpperLegR = { 0.625, 1.710, 0.000 },
-		LowerLegR = { 0.648, 0.614, -0.082 },
+		LowerLegR = { 0.625, 0.680, -0.000 },
+		FootR = { 0.648, 0.225, -0.082 },
 	} },
 	SeCaller = { h = 1.0, w = 1.0, parts = {
 		LowerTorso = { 0.000, 2.120, -0.027 },
@@ -5738,11 +5797,13 @@ return {
 		UpperArmL = { -1.501, 4.120, -0.023 },
 		LowerArmL = { -1.501, 3.047, -0.014 },
 		UpperLegL = { -0.500, 2.130, 0.000 },
-		LowerLegL = { -0.521, 0.763, -0.069 },
+		LowerLegL = { -0.500, 0.860, -0.000 },
+		FootL = { -0.521, 0.270, -0.069 },
 		UpperArmR = { 1.501, 4.120, -0.023 },
 		LowerArmR = { 1.501, 3.047, -0.014 },
 		UpperLegR = { 0.500, 2.130, 0.000 },
-		LowerLegR = { 0.521, 0.763, -0.069 },
+		LowerLegR = { 0.500, 0.860, -0.000 },
+		FootR = { 0.521, 0.270, -0.069 },
 	} },
 	SeMender = { h = 1.0, w = 1.0, parts = {
 		LowerTorso = { 0.000, 2.942, -0.029 },
@@ -5751,11 +5812,13 @@ return {
 		UpperArmL = { -1.500, 3.875, -0.021 },
 		LowerArmL = { -1.500, 2.821, -0.033 },
 		UpperLegL = { -0.505, 1.852, -0.113 },
-		LowerLegL = { -0.523, 0.766, -0.069 },
+		LowerLegL = { -0.502, 0.863, -0.000 },
+		FootL = { -0.523, 0.273, -0.069 },
 		UpperArmR = { 1.500, 3.875, -0.021 },
 		LowerArmR = { 1.500, 2.821, -0.033 },
 		UpperLegR = { 0.466, 1.852, -0.113 },
-		LowerLegR = { 0.523, 0.766, -0.069 },
+		LowerLegR = { 0.502, 0.863, -0.000 },
+		FootR = { 0.523, 0.273, -0.069 },
 	} },
 	BoatAesir = { h = 1.06, w = 1.05, parts = {
 		LowerTorso = { 0.000, 2.219, 0.000 },
@@ -5764,24 +5827,28 @@ return {
 		UpperArmL = { -1.574, 4.113, -0.024 },
 		LowerArmL = { -1.624, 2.997, -0.000 },
 		UpperLegL = { -0.525, 2.256, 0.000 },
-		LowerLegL = { -0.547, 0.808, -0.069 },
+		LowerLegL = { -0.525, 0.914, -0.000 },
+		FootL = { -0.547, 0.284, -0.069 },
 		UpperArmR = { 1.574, 4.119, -0.019 },
 		LowerArmR = { 1.574, 2.995, -0.030 },
 		UpperLegR = { 0.525, 2.256, 0.000 },
-		LowerLegR = { 0.547, 0.808, -0.069 },
+		LowerLegR = { 0.525, 0.914, -0.000 },
+		FootR = { 0.547, 0.284, -0.069 },
 	} },
 	BoatWoman = { h = 0.98, w = 1.02, parts = {
 		LowerTorso = { 0.000, 2.050, -0.209 },
 		UpperTorso = { 0.000, 3.656, 0.000 },
-		Head = { -0.000, 5.306, 0.079 },
+		Head = { 0.000, 5.306, 0.079 },
 		UpperArmL = { -1.530, 3.793, -0.017 },
 		LowerArmL = { -1.530, 2.766, -0.030 },
 		UpperLegL = { -0.510, 2.088, 0.000 },
-		LowerLegL = { -0.532, 0.749, -0.069 },
+		LowerLegL = { -0.510, 0.842, -0.000 },
+		FootL = { -0.532, 0.266, -0.069 },
 		UpperArmR = { 1.530, 3.793, -0.017 },
 		LowerArmR = { 1.530, 2.766, -0.030 },
 		UpperLegR = { 0.510, 2.088, 0.000 },
-		LowerLegR = { 0.532, 0.749, -0.069 },
+		LowerLegR = { 0.510, 0.842, -0.000 },
+		FootR = { 0.532, 0.266, -0.069 },
 	} },
 	BoatCaptain = { h = 1.05, w = 1.0, parts = {
 		LowerTorso = { -0.000, 2.187, 0.037 },
@@ -5790,11 +5857,13 @@ return {
 		UpperArmL = { -1.506, 4.156, -0.003 },
 		LowerArmL = { -1.506, 2.290, -0.027 },
 		UpperLegL = { -0.500, 2.235, 0.000 },
-		LowerLegL = { -0.521, 0.801, -0.070 },
+		LowerLegL = { -0.500, 0.905, -0.000 },
+		FootL = { -0.521, 0.281, -0.070 },
 		UpperArmR = { 1.500, 4.128, -0.030 },
 		LowerArmR = { 1.500, 2.278, -0.030 },
 		UpperLegR = { 0.500, 2.235, 0.000 },
-		LowerLegR = { 0.521, 0.801, -0.070 },
+		LowerLegR = { 0.500, 0.905, -0.000 },
+		FootR = { 0.521, 0.281, -0.070 },
 	} },
 	BayMender = { h = 1.0, w = 1.02, parts = {
 		LowerTorso = { 0.000, 2.952, -0.005 },
@@ -5803,11 +5872,13 @@ return {
 		UpperArmL = { -1.530, 3.870, -0.021 },
 		LowerArmL = { -1.530, 2.821, -0.033 },
 		UpperLegL = { -0.475, 1.847, -0.068 },
-		LowerLegL = { -0.612, 0.766, -0.070 },
+		LowerLegL = { -0.512, 0.863, -0.000 },
+		FootL = { -0.612, 0.333, -0.070 },
 		UpperArmR = { 1.530, 3.870, -0.021 },
 		LowerArmR = { 1.530, 2.821, -0.033 },
 		UpperLegR = { 0.515, 1.847, -0.084 },
-		LowerLegR = { 0.533, 0.766, -0.070 },
+		LowerLegR = { 0.512, 0.863, -0.000 },
+		FootR = { 0.533, 0.273, -0.070 },
 	} },
 	Fisher = { h = 1.0, w = 1.0, parts = {
 		LowerTorso = { 0.000, 2.154, -0.233 },
@@ -5816,24 +5887,26 @@ return {
 		UpperArmL = { -1.500, 3.919, -0.047 },
 		LowerArmL = { -1.500, 2.824, -0.083 },
 		UpperLegL = { -0.503, 2.181, 0.017 },
-		LowerLegL = { -0.524, 0.812, -0.047 },
+		LowerLegL = { -0.503, 0.908, 0.028 },
+		FootL = { -0.524, 0.321, -0.047 },
 		UpperArmR = { 1.500, 3.919, -0.047 },
 		LowerArmR = { 1.500, 2.824, -0.083 },
 		UpperLegR = { 0.503, 1.929, -0.026 },
-		LowerLegR = { 0.524, 0.814, -0.063 },
+		LowerLegR = { 0.503, 0.913, -0.006 },
+		FootR = { 0.524, 0.321, -0.063 },
 	} },
 } :: { [string]: { h: number, w: number, parts: { [string]: { number } } } }
 ]=] })
 table.insert(NEW, { path = 'ReplicatedStorage.Ships.SailorPose', class = 'ModuleScript', source = [=[
 --!strict
--- Purpose: how a hand on deck moves at each kind of work, and where the eleven pieces of the figure go for it.
+-- Purpose: how a hand on deck moves at each kind of work, and where the thirteen pieces of the figure go for it.
 -- Dependencies: SailorData.
 -- Public: SailorPose.Pieces, .joints(pose, h, w, side?, fore?) -> the joints of any figure (ShipHands moves players with them), .at(job, t, phase, grip?) -> pose (grip = { left, right }: where the hands of a rower or of whoever steers by a tiller are, figure space), .mix(a, b, k) -> pose, .place(who, pose, feet: CFrame, out, n, side?, fore?) -> n (writes one CFrame for each piece; side, fore = how far
---   the deck leans under the figure, radians), .sea(pose, k, swayX, swayZ), .heed(pose, k, bow, calls) -> the same work in rough water, or with an eye on a wave, .come(t), .Round, .Off (a line of haulers: its beat, and how far before them their rope runs), .rope(who) -> x, z of the rope a hauler pulls on, .run(t, phase) -> how much of it has come down, .fist(who, side) -> the fist in the forearm's own space.
+--   the deck leans under the figure, radians), .sea(pose, k, swayX, swayZ), .heed(pose, k, bow, calls) -> the same work in rough water, or with an eye on a wave, .come(t), .Round, .Off, .Wait, .hauling(t, come, work) (a line of haulers: its beat, how far before them their rope runs, where their fists are on it), .rope(who) -> x, z of the rope a hauler pulls on, .run(t, phase) -> how much of it has come down, .fist(who, side) -> the fist in the forearm's own space.
 --
 -- Hands and feet are given as places and stay there; hips, trunk and head move above them, and elbows and knees follow (that is what keeps a figure from looking like a puppet).
 -- Lengths are in body heights of the model (x in widths): hips at 3, shoulders at 4.35, reach 2. Front is -Z.
--- hip = { x, drop, z, turn }, UT = trunk { bow, lean, turn }, HD = head { nod, tilt, turn } in degrees (turn + = to the left), FL, FR = foot { x, lift, z },
+-- hip = { x, drop, z, turn }, UT = trunk { bow, lean, turn }, HD = head { nod, tilt, turn } in degrees (turn + = to the left), FL, FR = foot { x, lift, z, turn },
 -- L, R = hand { x, y, z, free }: free 0 = held to that place on the ship, 1 = carried along by the trunk. EL, ER = elbow, 0 down to 1 out.
 
 local SailorData = require(script.Parent:WaitForChild("SailorData")) :: any
@@ -5841,14 +5914,15 @@ local SailorData = require(script.Parent:WaitForChild("SailorData")) :: any
 export type Pose = { [string]: any }
 
 local SailorPose = {}
-SailorPose.Pieces = { "LowerTorso", "UpperTorso", "Head", "UpperArmL", "LowerArmL", "UpperArmR", "LowerArmR", "UpperLegL", "LowerLegL", "UpperLegR", "LowerLegR" }
+SailorPose.Pieces = { "LowerTorso", "UpperTorso", "Head", "UpperArmL", "LowerArmL", "UpperArmR", "LowerArmR", "UpperLegL", "LowerLegL", "FootL", "UpperLegR", "LowerLegR", "FootR" }
 
 local REST: Pose = {
 	hip = { 0, 0.03, 0, 0 }, UT = { 2, 0, 0 }, HD = { 0, 0, 0 }, FL = { -0.62, 0, 0 }, FR = { 0.62, 0, 0 },
 	L = { -1.62, 2.42, -0.12, 1 }, R = { 1.62, 2.42, -0.12, 1 }, EL = 0.35, ER = 0.35,
 }
 local ROPE = { 0.62, -1.25 } -- the rope a hauler pulls on, x and z: beside the face, not in front of it
-local UPPER, LOWER, THIGH, SHIN, SOLE = 0.85, 1.15, 1.1, 1.5, 0.5 -- SOLE = half the width of a boot
+local UPPER, LOWER, THIGH, SHIN, ANKLE = 0.85, 1.15, 1.1, 1.08, 0.42 -- ANKLE = how high it is above the sole
+local FLEX, TOE = math.rad(38), 0.5 -- an ankle bends so far, then the boot tips on its edge; how far that edge is from the ankle
 local sin, cos, floor, clamp = math.sin, math.cos, math.floor, math.clamp
 
 ---------------------------------------------------------------------- time
@@ -5856,8 +5930,8 @@ local sin, cos, floor, clamp = math.sin, math.cos, math.floor, math.clamp
 local function mix(a: any, b: any, k: number): any
 	if type(a) == "table" then
 		local out = table.create(#a)
-		for i, v in a do
-			out[i] = v + (b[i] - v) * k
+		for i, v in #a >= #b and a or b do
+			out[i] = (a[i] or 0) + ((b[i] or 0) - (a[i] or 0)) * k
 		end
 		return out
 	end
@@ -6137,27 +6211,38 @@ end
 -- They stand side-on, the rope before the chest: that is how a line of people pulls, and nobody has the rope through the body.
 -- t = seconds since the order; grip = { { where the pull comes from (1 = their right), height of the rope (body heights), how far it comes each time (widths), 0 to 1: waiting or pulling } }.
 local ROUND, OFF = 2.9, 1.55
-local AHEAD, NEAR = 1.22, 0.35 -- where the fists take the rope, towards the pull
-function JOBS.heave(t, ph, grip)
-	local g = grip and grip[1] or { 1, 2.9, 1.35, 1 }
-	local s, high, come, work = g[1], g[2], g[3], g[4]
+local AHEAD, NEAR, WAIT = 1.15, 0.3, 0.75 -- where the fists take the rope, towards the pull; where the one is that waits
+
+-- Along the rope, towards the pull: where the far and the near fist are, widths; how tight it is, 0 to 1; and how far each fist has let go of it.
+function SailorPose.hauling(t: number, come: number, work: number): (number, number, number, number, number)
 	local u = t % ROUND
-	local pull = keys(u, { 0, 0, 0.28, 0, 0.4, -0.08, 1.05, 1, 1.5, 0.96, 2.75, 0, ROUND, 0 }) :: number
 	-- the rope moves only while they throw themselves back: the fists that hold it go with it to the hair, then come ahead one after the other
 	local ran = SailorPose.come(t)
 	local far = u < 1.5 and ran or 1 - ease((u - 1.5) / 0.5)
 	local near = u < 2.0 and ran or 1 - ease((u - 2.0) / 0.5)
-	local swingF, swingN = sin(math.pi * clamp((u - 1.5) / 0.5, 0, 1)), sin(math.pi * clamp((u - 2.0) / 0.5, 0, 1))
+	local tight = keys(u, { 0, 0.2, 0.3, 0.12, 0.42, 1, 1.12, 1, 1.6, 0.4, 2.2, 0.12, ROUND, 0.2 }) :: number
+	return WAIT + (AHEAD - come * far - WAIT) * work, WAIT + (NEAR - come * near - WAIT) * work, tight * work,
+		sin(math.pi * clamp((u - 1.5) / 0.5, 0, 1)), sin(math.pi * clamp((u - 2.0) / 0.5, 0, 1))
+end
+
+function JOBS.heave(t, ph, grip)
+	local g = grip and grip[1] or { 1, 2.9, 1.1, 1 }
+	local s, high, come, work = g[1], g[2], g[3], g[4]
+	local u = t % ROUND
+	local pull = keys(u, { 0, 0, 0.28, 0, 0.4, -0.08, 1.05, 1, 1.5, 0.96, 2.75, 0, ROUND, 0 }) :: number
+	local far, near, _, swingF, swingN = SailorPose.hauling(t, come, 1)
 	local strain = sin(math.pi * clamp((u - 0.4) / 1.1, 0, 1))
+	local shake = 0.012 * strain * sin(t * 37 + ph * 9)
 	-- a hand that lets go comes back towards the chest and over the other
-	local ahead = { s * (AHEAD - come * far), high + 0.2 * swingF, -OFF + 0.28 * swingF, 0 }
-	local back = { s * (NEAR - come * near), high + 0.12 * swingN, -OFF + 0.28 * swingN, 0 }
-	local front, rear = { s * 1.2, 0, -0.22 }, { -s * 1.18, 0, 0.2 }
+	local ahead = { s * far, high + 0.2 * swingF, -OFF + 0.28 * swingF, 0 }
+	local back = { s * near, high + 0.12 * swingN, -OFF + 0.28 * swingN, 0 }
+	local front, rear = { s * 1.15, 0, -0.35, -s * 38 }, { -s * 1.02, 0, 0.15, s * 8 }
+	-- the whole body goes back over the rear leg, the arms are only the end of the rope
 	local pulling: Pose = {
 		L = s > 0 and back or ahead, R = s > 0 and ahead or back, EL = 0.05, ER = 0.05,
-		hip = { s * (0.42 - 0.8 * pull), 0.36 + 0.3 * pull + 0.05 * strain, 0.1, 0 },
-		UT = { 12 - 4 * pull, s * (9 - 27 * pull - 3 * strain), -s * (8 - 6 * pull + 5 * (swingF - swingN)) },
-		HD = { -4 + 6 * strain, s * 8 * pull, -s * (40 - 8 * strain) },
+		hip = { s * (0.4 - 1.12 * pull), 0.34 + 0.42 * pull + 0.05 * strain + shake, 0.12, -s * 10 * pull },
+		UT = { 9 - 3 * pull, s * (10 - 41 * pull - 3 * strain), -s * (8 + 16 * pull + 5 * (swingF - swingN)) },
+		HD = { -4 + 9 * strain, s * 16 * pull, -s * (40 - 16 * pull) },
 		FL = s > 0 and rear or front, FR = s > 0 and front or rear,
 	}
 	if work >= 1 then
@@ -6165,7 +6250,7 @@ function JOBS.heave(t, ph, grip)
 	end
 	-- waiting: one fist stays on the rope, the other rests, they look aloft and at each other
 	local look, sway = glance(t, ph + 3, 2.7), drift(t * 0.3, ph + 1)
-	local hold, idle = { s * 0.75, high, -OFF, 0 }, { -s * 1.5, 2.5, -0.2, 1 }
+	local hold, idle = { s * WAIT, high, -OFF, 0 }, { -s * 1.5, 2.5, -0.2, 1 }
 	return SailorPose.mix({
 		L = s > 0 and idle or hold, R = s > 0 and hold or idle, EL = 0.45, ER = 0.45,
 		hip = { 0.14 * sway, 0.07, 0.05, -s * 10 }, UT = { 6 + 1.2 * sin(t * 1.4 + ph * 6), -3 * sway, -s * 6 }, HD = { -6 - 6 * sway, 0, -s * 14 + 26 * look },
@@ -6173,7 +6258,7 @@ function JOBS.heave(t, ph, grip)
 	}, pulling, work)
 end
 
-SailorPose.Off = OFF -- how far before them the rope runs, body heights
+SailorPose.Off, SailorPose.Wait = OFF, WAIT -- how far before them the rope runs, body heights
 SailorPose.Round = ROUND
 -- How much of one round's rope has come in, 0 to 1.
 function SailorPose.come(t: number): number
@@ -6257,7 +6342,7 @@ function JOBS.duck(t, ph, grip)
 	local shake = (0.015 + 0.035 * water) * sin(t * 23 + ph * 9)
 	local wood = grip and grip[2] or WOOD
 	local hold = rail > 0 and { s * wood[1] * 0.75, wood[2] - 0.4, wood[3], 0 } or { s * 0.95, 0.75, -1.25, 0 }
-	local over = { -s * 0.12, 3.42 - 0.2 * water, -1.28 + shake, 0 }
+	local over = { -s * 0.15, 5.6, -0.8 + shake, 1 } -- goes with the head, whatever the ship does
 	return {
 		L = s < 0 and hold or over, R = s < 0 and over or hold, EL = s < 0 and 0.4 or 1, ER = s < 0 and 1 or 0.4,
 		hip = { 0.1 * s, 1.18 + 0.16 * water + shake, 0.42 + 0.33 * rail, -s * 14 * (1 - rail) }, UT = { 44 - 14 * rail + 9 * water, s * 5, -s * 12 }, HD = { 26, 0, s * 14 },
@@ -6270,7 +6355,7 @@ function JOBS.low(t, ph, grip)
 	local g = grip and grip[1] or { 1, 0.7, 2.9, -OFF, 0 }
 	local s, water = g[1], g[5]
 	local shake = (0.015 + 0.035 * water) * sin(t * 23 + ph * 9)
-	local hold, over = { g[2], g[3], g[4], 0 }, { -s * 0.35, 4.5 - 0.15 * water, -0.85 + shake, 0 }
+	local hold, over = { g[2], g[3], g[4], 0 }, { -s * 0.2, 5.65, -0.75 + shake, 1 }
 	return {
 		L = s < 0 and hold or over, R = s < 0 and over or hold, EL = s < 0 and 0.2 or 1, ER = s < 0 and 1 or 0.2,
 		hip = { 0.05 * s, 1.12 + 0.12 * water + shake, 0.55, 0 }, UT = { 6 + 4 * water, s * 5, 0 }, HD = { 24, 0, -s * 16 },
@@ -6278,14 +6363,64 @@ function JOBS.low(t, ph, grip)
 	}
 end
 
--- Wet through: up again, the head flung from side to side, a hand down the face. t = seconds since the water.
+-- Wet through: up again, the head flung from side to side, a hand down the face. t = seconds since they got up.
 function JOBS.soaked(t, ph)
-	local fling = math.exp(-math.max(t - 0.75, 0) * 3.2) * clamp((t - 0.55) / 0.2, 0, 1)
-	local wag = sin((t + ph * 0.13) * 21) * fling
-	local wipe = ease((t - 1.0) / 0.25) * (1 - ease((t - 1.55) / 0.3))
+	local fling = math.exp(-math.max(t - 1.05, 0) * 3.2) * clamp((t - 0.7) / 0.25, 0, 1)
+	local wag = sin((t + ph * 0.13) * 19) * fling
+	local wipe = ease((t - 1.5) / 0.35) * (1 - ease((t - 2.2) / 0.4))
 	return {
 		L = { -1.65, 2.3, -0.55 + 0.1 * wag, 0.8 }, R = mix({ 1.65, 2.3, -0.55 - 0.1 * wag, 0.8 }, { 0.22, 4.55 - 0.5 * wipe, -0.98, 1 }, wipe), EL = 0.6, ER = 0.75,
 		hip = { 0.06 * wag, 0.3, 0.05, 0 }, UT = { 19 - 6 * wipe, 5 * wag, 9 * wag }, HD = { 16 - 14 * wipe, 8 * wag, 30 * wag }, FL = { -0.85, 0, -0.3 }, FR = { 0.85, 0, 0.35 },
+	}
+end
+
+-- One fist stays on the wood while the other hand goes slowly down the face, twice; the eyes come up last. grip as for the rail.
+function JOBS.wipe(t, ph, grip)
+	local wood = grip and grip[2]
+	local at = ease((t - 0.35) / 0.4) * (1 - ease((t - 2.1) / 0.5))
+	local down = keys(clamp(t, 0, 2.4), { 0, 0, 0.75, 0, 1.25, 1, 1.5, 0.15, 2.1, 1, 2.4, 1 }) :: number
+	return {
+		L = wood and { -wood[1], wood[2], wood[3], 0 } or { -1.55, 2.4, -0.4, 0.8 }, R = mix({ 1.5, 2.7, -0.7, 0.9 }, { 0.2, 4.95 - 0.75 * down, -0.95, 1 }, at), EL = 0.45, ER = 0.85,
+		hip = { -0.1, 0.42 - 0.2 * ease((t - 0.8) / 1.5), 0.12, 6 }, UT = { 22 - 10 * ease((t - 1.4) / 0.8), -3, 4 }, HD = { 20 - 24 * ease((t - 1.7) / 0.7), 4 * sin(t * 5 + ph), 0 },
+		FL = { -0.85, 0, -0.3 }, FR = { 0.85, 0, 0.35 },
+	}
+end
+
+-- Not letting go yet: both fists on the wood, head down between the arms, the water runs off; then one look up.
+function JOBS.grasp(t, ph, grip)
+	local wood = grip and grip[2] or WOOD
+	local up, breath = ease((t - 1.2) / 1.2), sin(t * 4.5 + ph)
+	return {
+		R = { wood[1], wood[2], wood[3], 0 }, L = { -wood[1], wood[2], wood[3], 0 }, ER = 0.55, EL = 0.55,
+		hip = { 0, 0.62 - 0.35 * up + 0.03 * breath, 0.35 - 0.2 * up, 0 }, UT = { 32 - 18 * up + 2 * breath, 0, 0 }, HD = { 26 - 36 * up, 0, 10 * up }, FL = { -0.95, 0, -0.15 }, FR = { 0.95, 0, 0.4 },
+	}
+end
+
+-- A foot goes from under one of the haulers: they hang from the rope by one fist, the other hand goes out to the next, who has them.
+-- grip = { { which side the next one is on: -1 left, 1 right, how far they are gone or held, 0 to 1 }, the place of the fist on the rope, the place where the hands meet }
+function JOBS.slide(t, ph, grip)
+	local m = grip and grip[1][1] or 1
+	local rope, meet = grip and grip[2] or { -m * WAIT, 2.6, -OFF }, grip and grip[3] or { m * 1.2, 3, -OFF }
+	local fist, out = { rope[1], rope[2], rope[3], 0 }, { meet[1], meet[2], meet[3], 0 }
+	local kick = sin(t * 9 + ph)
+	local near, far = { m * 0.35, 0, -0.55, -m * 20 }, { -m * 1.75, 0.22 + 0.06 * kick, 0.35, m * 30 }
+	return {
+		L = m > 0 and fist or out, R = m > 0 and out or fist, EL = 0.3, ER = 0.3,
+		hip = { -m * 0.15, 1.28 + 0.03 * kick, 0.1, -m * 14 }, UT = { 10, m * 16, -m * 12 }, HD = { -20, 0, -m * 26 },
+		FL = m > 0 and far or near, FR = m > 0 and near or far,
+	}
+end
+
+-- The one who holds them: low over the near leg, one fist on the rope, the other closed round their arm.
+function JOBS.catch(t, ph, grip)
+	local m = grip and grip[1][1] or 1
+	local rope, meet = grip and grip[2] or { -m * WAIT, 2.9, -OFF }, grip and grip[3] or { m * 1.2, 3, -OFF }
+	local fist, out = { rope[1], rope[2], rope[3], 0 }, { meet[1], meet[2], meet[3], 0 }
+	local strain = 0.02 * sin(t * 26 + ph)
+	return {
+		L = m > 0 and fist or out, R = m > 0 and out or fist, EL = 0.3, ER = 0.3,
+		hip = { m * 0.3, 0.72 + strain, 0.05, -m * 12 }, UT = { 14, m * 12, -m * 14 }, HD = { 8, 0, -m * 30 },
+		FL = { m > 0 and -1.15 or -0.95, 0, m > 0 and 0.45 or -0.35, 12 }, FR = { m > 0 and 0.95 or 1.15, 0, m > 0 and -0.35 or 0.45, -12 },
 	}
 end
 
@@ -6357,18 +6492,20 @@ function SailorPose.joints(pose: Pose, h: number, w: number, side: number?, fore
 	for _ = 1, 2 do
 		for _, k in { "L", "R" } do
 			local hand = get(k)
-			if hand[4] ~= 0 then
+			local loose = hand[4] -- a hand on its way to or from the wood pulls less and less
+			if loose >= 1 then
 				continue
 			end
 			local way = Vector3.new(hand[1] * w, hand[2] * h, hand[3] * h) - back * Vector3.new((k == "L" and -1.45 or 1.45) * w, 1.35 * h, 0)
 			local over = way.Magnitude - (UPPER + LOWER) * 0.99 * h
 			if over > 0 then
-				hip += way.Unit * over
-				back += way.Unit * over
+				hip += way.Unit * (over * (1 - loose))
+				back += way.Unit * (over * (1 - loose))
 			end
 		end
 	end
-	out.hip, out.back = hip, back
+	-- the hips lean a part of the way with the trunk, or the belt would gape
+	out.hip, out.back = hip * CFrame.Angles(-rad(UT[1]) * 0.35, 0, -rad(UT[2]) * 0.45), back
 	-- the head keeps level: half of what the trunk does is taken back
 	out.head = back * CFrame.new(0, 1.75 * h, 0) * CFrame.Angles(rad(UT[1]) * 0.5 - rad(HD[1]) + sz * 0.3, rad(HD[3]), rad(UT[2]) * 0.5 - rad(HD[2]) - sx * 0.3)
 	local worn = back * CFrame.new(0, -3 * h, 0) -- figure space as the trunk carries it
@@ -6388,12 +6525,16 @@ function SailorPose.joints(pose: Pose, h: number, w: number, side: number?, fore
 		local s = k == "L" and -1 or 1
 		local foot = get("F" .. k)
 		local root, sole, knee = hip * Vector3.new(s * 0.5 * w, -0.4 * h, 0), Vector3.new(foot[1] * w, foot[2] * h, foot[3] * h), hip:VectorToWorldSpace(Vector3.new(s * 0.18, 0.1, -1))
-		local thigh, shin = reach(root, sole, THIGH * h, SHIN * h, knee, true)
-		-- there is no ankle: a slanting shin stands on the edge of its sole, not through the planks
-		local dip = SOLE * (w * math.abs(shin.RightVector.Y) + h * math.abs(shin.LookVector.Y))
-		if dip > 0.05 then
-			thigh, shin = reach(root, sole + Vector3.new(0, dip, 0), THIGH * h, SHIN * h, knee, true)
+		local boot = CFrame.Angles(0, rad(foot[4] or -s * 6), 0)
+		local thigh, shin = reach(root, sole + Vector3.new(0, ANKLE * h, 0), THIGH * h, SHIN * h, knee, true)
+		-- the whole sole lies on the planks; where the shin slants too far for an ankle, the boot stands on its edge
+		local tip = math.acos(clamp(shin.UpVector.Y, -1, 1)) - FLEX
+		if tip > 0 then
+			boot = CFrame.fromAxisAngle(Vector3.yAxis:Cross(shin.UpVector).Unit, tip) * boot
+			thigh, shin = reach(root, sole + Vector3.new(0, (ANKLE * cos(tip) + TOE * sin(tip)) * h, 0), THIGH * h, SHIN * h, knee, true)
 		end
+		local ankle = shin * Vector3.new(0, -SHIN * h, 0)
+		out["Foot" .. k] = CFrame.new(ankle) * boot
 		out["UpperLeg" .. k], out["LowerLeg" .. k] = thigh, shin
 	end
 	return out
@@ -6403,7 +6544,7 @@ end
 local HANGS: { [string]: { any } } = {
 	LowerTorso = { "hip", 0, 3 }, UpperTorso = { "back", 0, 3 }, Head = { "head", 0, 4.75 },
 	UpperArmL = { "UpperArmL", -1.45, 4.35 }, LowerArmL = { "LowerArmL", -1.5, 3.5 }, UpperArmR = { "UpperArmR", 1.45, 4.35 }, LowerArmR = { "LowerArmR", 1.5, 3.5 },
-	UpperLegL = { "UpperLegL", -0.5, 2.6 }, LowerLegL = { "LowerLegL", -0.5, 1.5 }, UpperLegR = { "UpperLegR", 0.5, 2.6 }, LowerLegR = { "LowerLegR", 0.5, 1.5 },
+	UpperLegL = { "UpperLegL", -0.5, 2.6 }, LowerLegL = { "LowerLegL", -0.5, 1.5 }, FootL = { "FootL", -0.5, ANKLE }, UpperLegR = { "UpperLegR", 0.5, 2.6 }, LowerLegR = { "LowerLegR", 0.5, 1.5 }, FootR = { "FootR", 0.5, ANKLE },
 }
 
 function SailorPose.place(who: string, pose: Pose, feet: CFrame, out: { CFrame }, n: number, side: number?, fore: number?): number
@@ -6421,9 +6562,9 @@ return SailorPose
 ]=] })
 table.insert(NEW, { path = 'ReplicatedStorage.Ships.CrewWatch', class = 'ModuleScript', source = [=[
 --!strict
--- Purpose: what the hands on deck notice of the sea: who sees the wave coming, who ducks and how late, who shakes off the water, how the deck throws them about.
+-- Purpose: what the hands on deck notice of the sea: who sees the wave coming, who ducks and how late, what each does when the water has gone over, how the deck throws them about.
 -- Dependencies: none. Pure sums, client only, decoration: nothing here is a rule of the game.
--- Public: CrewWatch.new(count) -> watch; watch:step(now, looms, wet, leanX, leanZ) (once a frame; lean = the world's up as the ship feels it); watch.hands[i] = { heed, duck, soaked, since }, watch.caller, watch.rough, .swayX, .swayZ (ship space).
+-- Public: CrewWatch.new(count) -> watch; watch:step(now, looms, wet, leanX, leanZ) (once a frame; lean = the world's up as the ship feels it); watch.hands[i] = { heed, duck, soaked, since, role }, watch.caller, watch.slip, watch.catch (0 to 1: one of a line of haulers loses a foot, the next holds on to them), watch.rough, .swayX, .swayZ (ship space).
 
 local CFG = {
 	See = 0.35, -- how certain the wave is (ShipSim.looms, 0 to 1) when the first heads turn
@@ -6431,13 +6572,16 @@ local CFG = {
 	Quick = 0.06, Slow = 0.5, -- seconds after which the first and the last of them react
 	Bold = 0.24, -- the share that only turns the shoulder to it, another share every time
 	Rest = 6, -- seconds before the same hand ducks again, unless the water really comes
-	Wet = 0.4, Hold = 0.7, Drip = 1.7, -- so much water over the bow comes aboard; seconds they stay down after it; seconds of shaking it off
-	Down = 7, Up = 3.2, Turn = 5, -- 1/s: how fast they go down, come up, turn the head
+	Wet = 0.4, Hold = 1.5, Late = 1.2, Long = 1.3, Drip = 3.2, -- so much water over the bow comes aboard; seconds until it has run off; the last gets up so much after the first, whoever clings so much after that; seconds of shaking it off
+	Slip = 0.5, Fall = 0.3, Catch = 0.6, Stand = 2.1, Rise = 1.3, New = 4, -- seconds after the water: a foot goes, is gone, a hand has them, they are pulled up; how long that takes; dry seconds before water counts as another wave
+	Down = 10, Up = 3.4, Turn = 5, -- 1/s: how fast they go down, come up (both start and end softly), turn the head
 	Swing = 4.2, Damp = 0.4, Give = 1.9, -- radians/s and damping of a body hanging from one hand; how much of the deck's lean it shows
 	RoughFrom = 0.07, RoughFull = 0.24, Forget = 5, -- lean of the deck at which feet go wide and at which everybody holds on; seconds the legs remember it
 }
 
-export type Hand = { heed: number, duck: number, soaked: number, since: number, at: number, last: number, bold: boolean, down: boolean }
+export type Hand = { heed: number, duck: number, soaked: number, since: number, at: number, last: number, bold: boolean, down: boolean, wet: boolean, role: string, go: number }
+
+local ROLES = { "wipe", "cling", "shake" } -- what they do about the water: a hand down the face, both fists on the rail a while longer, the head flung about
 
 local CrewWatch = {}
 CrewWatch.__index = CrewWatch
@@ -6446,12 +6590,17 @@ local function chance(n: number): number
 	return math.sin(n * 127.1 + 3.7) * 43758.5453 % 1
 end
 
+local function ease(u: number): number
+	u = math.clamp(u, 0, 1)
+	return u * u * (3 - 2 * u)
+end
+
 function CrewWatch.new(count: number): any
 	local hands: { Hand } = {}
 	for i = 1, count do
-		hands[i] = { heed = 0, duck = 0, soaked = 0, since = 99, at = math.huge, last = -99, bold = false, down = false }
+		hands[i] = { heed = 0, duck = 0, soaked = 0, since = 99, at = math.huge, last = -99, bold = false, down = false, wet = false, role = ROLES[i % 3 + 1], go = 0 }
 	end
-	return setmetatable({ hands = hands, caller = 1, rough = 0, swayX = 0, swayZ = 0, goX = 0, goZ = 0, wave = 0, coming = false, wetAt = -99, now = nil :: number? }, CrewWatch)
+	return setmetatable({ hands = hands, caller = 1, rough = 0, swayX = 0, swayZ = 0, goX = 0, goZ = 0, wave = 0, coming = false, wetAt = -99, hit = -99, slip = 0, catch = 0, now = nil :: number? }, CrewWatch)
 end
 
 function CrewWatch.step(self: any, now: number, looms: number, wet: number, leanX: number, leanZ: number)
@@ -6476,9 +6625,16 @@ function CrewWatch.step(self: any, now: number, looms: number, wet: number, lean
 		self.coming = false
 	end
 	if wet > CFG.Wet then
+		if now - self.wetAt > CFG.New then
+			self.hit = now
+		end
 		self.wetAt = now
 	end
 	local water = now - self.wetAt < CFG.Hold
+	local fell = now - self.hit
+	local up = 1 - ease((fell - CFG.Stand) / CFG.Rise)
+	self.slip = ease((fell - CFG.Slip) / CFG.Fall) * up
+	self.catch = ease((fell - CFG.Slip - CFG.Fall * 0.5) / (CFG.Catch - CFG.Fall * 0.5)) * up
 
 	for i, h in self.hands do
 		local late = CFG.Quick + (CFG.Slow - CFG.Quick) * chance(i * 5.1 + self.wave * 1.7)
@@ -6487,20 +6643,29 @@ function CrewWatch.step(self: any, now: number, looms: number, wet: number, lean
 			h.at = now + late
 			h.bold = not water and chance(i * 2.3 + self.wave * 9.7) < CFG.Bold
 			h.last = now
+			h.role = ROLES[(i + self.wave) % 3 + 1]
 		end
 		if now >= h.at then
 			h.at, h.down = math.huge, true
 		end
-		if h.down and looms < CFG.Clear and not water and now - h.last > late + 0.35 then
-			h.down = false -- it broke short or went under her: up again, from wherever they had got to
-		end
 		if water and h.duck > 0.3 then
+			h.wet = true
+		end
+		local stay = h.wet and CFG.Hold + CFG.Late * chance(i * 3.7 + self.wave * 5.3) + (h.role == "cling" and CFG.Long or 0) or 0
+		if h.down and looms < CFG.Clear and now - self.wetAt > stay and now - h.last > late + 0.35 then
+			h.down = false -- the water has run off, or it broke short: up again, one after the other
+		end
+		if h.wet and h.down then
 			h.since = 0
+		elseif h.since > CFG.Drip then
+			h.wet = false
 		end
 		local to = h.down and (h.bold and 0.32 or 1) or 0
-		h.duck += (to - h.duck) * (1 - math.exp(-dt * (to > h.duck and CFG.Down or CFG.Up)))
+		local fast = h.down and CFG.Down or CFG.Up
+		h.go += ((to - h.duck) * fast * fast - 2 * fast * h.go) * dt
+		h.duck = math.clamp(h.duck + h.go * dt, 0, 1)
 		h.since = math.min(h.since + dt, 99)
-		h.soaked = (1 - math.clamp((h.since - CFG.Drip + 0.4) / 0.4, 0, 1)) * (1 - math.clamp(h.duck * 1.6, 0, 1))
+		h.soaked = (1 - ease((h.since - CFG.Drip + 0.7) / 0.7)) * (1 - math.clamp(h.duck * 1.6, 0, 1))
 		local sees = self.coming and looms > CFG.See and now - h.last > -1 and 1 or 0
 		h.heed += (sees - h.heed) * (1 - math.exp(-dt * CFG.Turn * (0.5 + chance(i * 7.9))))
 	end
@@ -6535,8 +6700,10 @@ local CFG = {
 	Shout = 0.9, -- seconds the call is read
 	Rope = Vector3.new(0.13, 0.13, 1), -- the ropes of the plank over the side
 	RopeUp = 8.2, -- studs from the plank to the rail
-	Halyard = { Thick = 0.16, Aloft = 0.62, Grip = 4.2 }, -- the rope a hauler pulls on, how far up the mast it leads, and at what height the fists hold it
-	Fall = { High = 2.95, Travel = 1.25, Up = 0.75, Coil = 2.8 }, -- the deck rope a line of hands hauls on: studs above the planks, how far it comes each time, how far up the mast it leads, and where it lies down behind the last
+	Halyard = { Thick = 0.16, Aloft = 0.62, Grip = 4.2, Low = 2.6 }, -- the rope a hauler pulls on, how far up the mast it leads, at what height the fists hold it, and below what height it hangs loose
+	Fall = { High = 2.95, Travel = 1.1, Up = 0.75, Coil = 3.2, Dip = 0.4 }, -- the deck rope a line of hands hauls on: studs above the planks, how far it comes each time, how far up the mast it leads, where it lies down behind the last, how far it gives when one hangs from it
+	Slack = { Sag = 0.17, Pieces = { [0] = 8, 12, 18, 20 }, Tail = 9, Hum = 0.07 }, -- a rope nobody pulls on: how deep it hangs (share of the way between two fists), pieces along the deck by quality, pieces from the last fist to the planks, how far it quivers when it snaps tight
+	Coil = { Rings = { [0] = 1, 2, 4, 5 }, Sides = 8, Wide = 0.95, Turn = 1.7, Stow = 14 }, -- where the rope goes: rings by quality, pieces of each, studs, rope to a ring, seconds after which somebody clears it away
 	Order = 4, Trim = 2, Every = 47, -- rounds they haul when the captain wants another sail, rounds now and then to keep her trimmed, seconds between those
 	Sail = 0.12, -- so much more or less sail is an order
 	Marks = 4, Mark = Vector3.new(0.24, 0.24, 0.5), -- dark whippings on it: they are what shows that it runs
@@ -6550,10 +6717,12 @@ local PHASE = 0.37 -- no two hands move alike
 
 -- Who does which work. The rest of the crew is dealt out in turn.
 local AT_POST = { sails = { "BoatAesir", "haul" }, mend = { "SeWright", "rail" }, watch = { "SeCaller", "look" }, oil = { "BayMender", "lamp" }, fore = { "Fisher", "rail" }, helm = { "Fisher", "row" } }
-local OTHERS = { "SeMender", "BoatWoman", "Fisher", "BayMender", "BoatAesir" }
+local OTHERS = { "SeMender", "BoatWoman", "Fisher", "BoatAesir", "BayMender" }
 local PIECES: { string } = SailorPose.Pieces
 -- Decks too full for the general rule: where the other hands stand, { x, z, yaw, where their fists lie on her side: how far apart from the middle, up from the planks, out from the chest (studs) }.
 local SPOTS: { [string]: { { number } } } = {
+	Bulwark = { { 33.4, 32.2, -math.pi / 2 }, { -33.4, 32.2, math.pi / 2 }, { -33.4, -72.4, math.pi / 2 }, { 33.4, -72.4, -math.pi / 2 }, { -7.8, -107.4, 0 }, { 22.6, -10.4, -math.pi / 2 }, { 5, -52, 0.5 }, { -20, 92, math.pi / 2 }, { -8, 30, 0.4 }, { 24, -96, -0.4 } },
+	Drakewing = { { -23.2, -58, math.pi / 2 }, { 23.2, -44.6, -math.pi / 2 }, { 23.2, -17, -math.pi / 2 }, { -23.2, 37.4, math.pi / 2 }, { -11.7, -88.4, 0 }, { 5, 14, math.pi }, { -5.6, -45, 0.4 }, { -15, 76, math.pi / 2 }, { 9.6, 62, 0.2 } },
 	StormCutter = { { -4.9, 15, math.pi / 2 }, { 4.6, 24, -math.pi / 2 }, { -4.6, -9, math.pi / 2 } },
 	Lifter = { { 18.4, 5, -math.pi / 2 }, { 8, 30, -0.4 }, { -18.2, -10, math.pi / 2 }, { -5, -24, 0.3 } },
 	Cog = { { 12.1, -8.9, -math.pi / 2, 1.1, 3.9, 1.7 }, { -11.7, -15.1, math.pi / 2, 1.1, 3.9, 1.65 }, { -7.3, 34.4, math.pi / 2, 0.9, 3.6, 1.9 } },
@@ -6566,12 +6735,24 @@ local HOLDS: { [string]: { [string]: { number } } } = {
 local GANGS: { [string]: { rope: number, z: { number } } } = {
 	Cog = { rope = -1.6, z = { -8, -11.4, -14.8 } }, -- between the two beams across her deck; the hatch lies aft of the mast
 }
-local GANG = { "SeMender", "BoatWoman", "BoatAesir" }
+-- Planks that are laid in a curve and stand higher than the flat floor people walk on: the floor it is for, how high amidships, how much lower towards the sides (times x * x).
+local CURVED: { [string]: { floor: number, high: number, falls: number } } = { Cog = { floor = 8.64, high = 8.98, falls = 0.0017 } }
+local GANG = { "SeMender", "BoatWoman", "Fisher" }
+
+local function planks(hullId: string, list: { any }): { any }
+	local c = CURVED[hullId]
+	for _, p in c and list or {} do
+		if math.abs(p.y - c.floor) < 0.1 then
+			p.y = c.high - c.falls * p.x * p.x
+		end
+	end
+	return list
+end
 
 -- The stand-in for a piece whose mesh is missing: { size, colour }.
 local PLAIN: { [string]: { any } } = {
 	LowerTorso = { Vector3.new(1.9, 0.5, 1), "Fog" }, UpperTorso = { Vector3.new(1.9, 1.6, 1), "InkSoft" }, Head = { Vector3.new(1.15, 1.2, 1.15), "Ink" },
-	UpperArm = { Vector3.new(0.9, 1.2, 0.9), "InkSoft" }, LowerArm = { Vector3.new(0.85, 1.3, 0.85), "Ink" }, UpperLeg = { Vector3.new(0.95, 1.2, 0.95), "Fog" }, LowerLeg = { Vector3.new(0.95, 1.5, 0.95), "Fog" },
+	UpperArm = { Vector3.new(0.9, 1.2, 0.9), "InkSoft" }, LowerArm = { Vector3.new(0.85, 1.3, 0.85), "Ink" }, UpperLeg = { Vector3.new(0.95, 1.2, 0.95), "Fog" }, LowerLeg = { Vector3.new(0.9, 1.2, 0.9), "Fog" }, Foot = { Vector3.new(1.1, 0.5, 1.25), "Ink" },
 }
 local AWAY = CFrame.new(0, -5000, 0) -- below the world: cheaper than making and destroying a figure at every change of posts
 
@@ -6607,7 +6788,7 @@ function ShipCrew.places(hullId: string): { { x: number, y: number, z: number, y
 		end
 	end
 	if rowed then
-		return list
+		return planks(hullId, list)
 	end
 	local hull = ShipConfig.hull(hullId)
 	if hull.bank then -- the rest sit to the oars, from amidships outward, a pair at a time
@@ -6619,7 +6800,7 @@ function ShipCrew.places(hullId: string): { { x: number, y: number, z: number, y
 				table.insert(list, { x = side * (lock.x - hull.bank.Inboard + 0.6), y = hull.deck, z = lock.z - hull.bank.Seat, yaw = math.pi, oar = oar, post = side < 0 and "port" or "starboard", who = OTHERS[i % #OTHERS + 1], job = "row" })
 			end
 		end
-		return list
+		return planks(hullId, list)
 	elseif SPOTS[hullId] then
 		for _, p in SPOTS[hullId] do
 			add(p[1], p[2], p[3], p[4] and { p[4], p[5], p[6] })
@@ -6633,7 +6814,7 @@ function ShipCrew.places(hullId: string): { { x: number, y: number, z: number, y
 				table.insert(list, { x = x, y = y, z = z, yaw = aft * side * math.pi / 2, who = who, job = "heave", side = side, rope = gang.rope })
 			end
 		end
-		return list
+		return planks(hullId, list)
 	end
 	local wheel, mast = ShipDeck.wheel(hullId), hull.mast
 	if hull.crew.max >= 10 then -- a second pair of arms on the halyards, and an officer beside the wheel
@@ -6656,7 +6837,7 @@ function ShipCrew.places(hullId: string): { { x: number, y: number, z: number, y
 			add(side * hull.beam * 0.26, hull.length * (-0.26 + 0.085 * i), -side * math.pi / 2)
 		end
 	end
-	return list
+	return planks(hullId, list)
 end
 
 -- The beat somebody at a post works to, hired or not: the rope runs to the same one.
@@ -6706,6 +6887,22 @@ function ShipCrew.down(self: any, i: number, job: string, now: number, phase: nu
 	return SailorPose.at("duck", now, phase, { { fist, job == "rail" and 1 or 0, self.wet }, ShipCrew.wood(at) })
 end
 
+-- Water on deck takes a foot from under the second of a line, and the next one has their arm before they are gone.
+function ShipCrew.stumble(self: any, i: number, pose: any, now: number, phase: number): any
+	local watch, gang = self.watch, self.gang
+	local k = i == gang[2] and watch.slip or i == gang[3] and watch.catch or 0
+	if k <= 0 or gang[3] > self.hands or self.away[gang[2]] or self.away[gang[3]] then
+		return pose
+	end
+	local at, one, two = self.places[i], self.places[gang[2]], self.places[gang[3]]
+	local d, falls = SailorData[at.who], i == gang[2]
+	local me = CFrame.new(at.x, at.y, at.z) * CFrame.Angles(0, at.yaw, 0)
+	local towards = me:PointToObjectSpace(Vector3.new(one.rope, 0, falls and two.z or one.z)).X > 0 and 1 or -1
+	local meet = me:PointToObjectSpace(Vector3.new(one.rope, at.y + CFG.Fall.High + (falls and 0.35 or 0.15), one.z + (two.z - one.z) * (falls and 0.5 or 0.36)))
+	local rope = { -towards * SailorPose.Wait, (CFG.Fall.High - (falls and CFG.Fall.Dip or 0)) / d.h, -SailorPose.Off }
+	return SailorPose.mix(pose, SailorPose.at(falls and "slide" or "catch", now, phase, { { towards }, rope, { meet.X / d.w, meet.Y / d.h, meet.Z / d.h } }), k)
+end
+
 -- The same work in rough water and under a breaking sea: wide feet or a fist on the rail, a look at the wave, down, and the water shaken off.
 function ShipCrew.weather(self: any, i: number, pose: any, job: string, yaw: number, now: number, phase: number): any
 	local watch = self.watch
@@ -6724,13 +6921,18 @@ function ShipCrew.weather(self: any, i: number, pose: any, job: string, yaw: num
 		pose = SailorPose.sea(pose, watch.rough, x, -z)
 	end
 	pose = SailorPose.heed(pose, hand.heed * (1 - hand.duck), -yaw, i == watch.caller and job ~= "heave")
-	if hand.soaked > 0 then
-		pose = SailorPose.mix(pose, SailorPose.at("soaked", hand.since, phase), hand.soaked)
+	if hand.soaked > 0 and job ~= "heave" then -- whoever has a rope in hand goes straight back to it
+		local after = rail and hand.role == "cling" and "grasp" or hand.role == "wipe" and "wipe" or "soaked"
+		pose = SailorPose.mix(pose, SailorPose.at(after, hand.since, phase, rail and { {}, ShipCrew.wood(self.places[i]) } or nil), hand.soaked)
 	end
 	if hand.duck > 0.005 then
 		pose = SailorPose.mix(pose, ShipCrew.down(self, i, job, now, phase, fist), hand.duck)
+		-- the arm that goes over the head goes round before the face, not through the shoulder
+		local held = job == "haul" and 1 or job == "heave" and self.places[i].side or fist
+		local over = pose[held < 0 and "R" or "L"]
+		over[3] -= 3.6 * hand.duck * (1 - hand.duck)
 	end
-	return pose
+	return ShipCrew.stumble(self, i, pose, now, phase)
 end
 
 function ShipCrew.new(hullId: string, parent: Instance): any
@@ -6738,9 +6940,14 @@ function ShipCrew.new(hullId: string, parent: Instance): any
 	local self = setmetatable({
 		hull = hullId, places = places, parent = parent, parts = {}, frames = {}, hands = 0, brace = false, called = -10, folder = Instance.new("Folder"), away = {}, holds = {},
 		rig = {}, rigged = false, lines = {} :: { any }, ropes = {}, ropeFrames = {}, frame = 0, was = nil :: CFrame?, sail = 0, rudder = 0, peril = 0, hole = 0,
-		looms = 0, wet = 0, watch = CrewWatch.new(#places), order = nil :: number?, rounds = 0, ran = 0, pull = 0, set = nil :: number?, fall = nil :: any,
+		looms = 0, wet = 0, watch = CrewWatch.new(#places), order = nil :: number?, rounds = 0, ran = 0, pull = 0, coil = 0, hauled = -99, gang = {} :: { number }, beatAt = 0, set = nil :: number?, fall = nil :: any,
 	}, ShipCrew)
 	self.folder.Name = "Crew"
+	for i, at in places do
+		if at.job == "heave" then
+			table.insert(self.gang, i)
+		end
+	end
 	return self
 end
 
@@ -6813,7 +7020,41 @@ local function rig(self: any, cf: CFrame, stage: any)
 	self.rig[6].CFrame = at * CFrame.new(stage.side * 0.4, 3.6, 0.7 - stage.length / 2)
 end
 
--- One rope for everybody who hauls, from the planks through their fists to the mast. It is part of the ship, so it only rides along.
+-- A piece of rope from a on towards b. Its length is made once, so it may reach a little past b.
+local function strand(a: Vector3, b: Vector3, long: number): CFrame
+	local way = (b - a).Unit
+	return CFrame.lookAt(a + way * (long / 2), a + way * long)
+end
+
+-- u from 0 to 1 along a loose end that leaves the fist at a, hangs, and lies down at b.
+local function loose(a: Vector3, b: Vector3, u: number): Vector3
+	local mid = Vector3.new(a.X + (b.X - a.X) * 0.35, b.Y, a.Z + (b.Z - a.Z) * 0.35)
+	return a:Lerp(mid, u):Lerp(mid:Lerp(b, u), u)
+end
+
+-- Ring `n` of a coil round `middle`: no ring lies quite on the one below.
+local function ring(middle: Vector3, n: number, side: number): Vector3
+	local C = CFG.Coil
+	local a, wide = side / C.Sides * 2 * math.pi + n * 0.4, C.Wide * (1 - 0.07 * (n * 1.7 % 3))
+	return middle + Vector3.new(wide * math.cos(a) + 0.09 * math.sin(n * 2.3), (n - 0.5) * CFG.Halyard.Thick * 0.85, wide * math.sin(a) + 0.09 * math.cos(n * 3.1))
+end
+
+local function cord(name: string, long: number, color: Color3, parent: { BasePart }): BasePart
+	local p = Instance.new("Part")
+	p.Name, p.Color, p.Material, p.Size = name, color, Enum.Material.Fabric, Vector3.new(CFG.Halyard.Thick, CFG.Halyard.Thick, long)
+	still(p)
+	table.insert(parent, p)
+	return p
+end
+
+local function coil(name: string, rings: number, parent: { BasePart })
+	for _ = 1, rings * CFG.Coil.Sides do
+		cord(name, 2 * CFG.Coil.Wide * math.sin(math.pi / CFG.Coil.Sides) * 1.12, Theme.Color.InkFaint, parent)
+	end
+end
+
+-- One rope for everybody who hauls, from the mast to their fists, and loose from there to a coil on the planks. It is part of the ship, so it only rides along.
+local LOOSE = 4 -- pieces of the loose end
 local function halyards(self: any, cf: CFrame, now: number)
 	local mast = ShipConfig.hull(self.hull).mast
 	local ropes, frames, count = self.ropes, self.ropeFrames, 0
@@ -6833,18 +7074,23 @@ local function halyards(self: any, cf: CFrame, now: number)
 			local grip = CFrame.new(at.x, at.y, at.z) * CFrame.Angles(0, at.yaw, 0) * Vector3.new(x, CFG.Halyard.Grip * SailorData[at.who].h, z)
 			local top = Vector3.new(mast.x and mast.x * 0.98 or at.x, mast.foot + (mast.top - mast.foot) * CFG.Halyard.Aloft, mast.z)
 			local way = (top - grip).Unit
-			local foot = grip - way * ((grip.Y - at.y) / way.Y) -- straight through the fists and on to the planks
-			local p = Instance.new("Part")
-			p.Name, p.Color, p.Material = "Halyard", Theme.Color.InkFaint, Enum.Material.Fabric
-			p.Size = Vector3.new(CFG.Halyard.Thick, CFG.Halyard.Thick, (top - foot).Magnitude)
-			still(p)
-			line = { part = p, at = CFrame.lookAt((foot + top) / 2, top), foot = CFrame.lookAt(foot, top), marks = {}, all = { p }, who = at.who }
+			local foot = grip - way * ((grip.Y - at.y - CFG.Halyard.Low * SailorData[at.who].h) / way.Y) -- straight through the fists to just below the lower one
+			local all, aside = {}, CFrame.Angles(0, at.yaw, 0) * Vector3.new(1.5, 0, -0.5)
+			local part = cord("Halyard", (top - foot).Magnitude, Theme.Color.InkFaint, all)
+			line = { part = part, at = CFrame.lookAt((foot + top) / 2, top), foot = CFrame.lookAt(foot, top), marks = {}, all = all, who = at.who, tail = {}, ring = {}, from = foot, middle = Vector3.new(foot.X, at.y, foot.Z) + aside }
 			for _ = 1, CFG.Marks do
-				local m = Instance.new("Part")
-				m.Name, m.Color, m.Material, m.Size = "Whipping", Theme.Color.Ink, Enum.Material.Fabric, CFG.Mark
-				still(m)
+				local m = cord("Whipping", CFG.Mark.Z, Theme.Color.Ink, all)
+				m.Size = CFG.Mark
 				table.insert(line.marks, m)
-				table.insert(line.all, m)
+			end
+			line.lies = ring(line.middle, 1, CFG.Coil.Sides / 2)
+			for n = 1, LOOSE do
+				table.insert(line.tail, cord("Halyard", (loose(foot, line.lies, n / LOOSE) - loose(foot, line.lies, (n - 1) / LOOSE)).Magnitude * 1.06, Theme.Color.InkFaint, all))
+			end
+			coil("Halyard", 1, line.ring)
+			for n, p in line.ring do
+				table.insert(all, p)
+				line.ring[n] = { p, strand(ring(line.middle, 1, n), ring(line.middle, 1, n + 1), p.Size.Z) }
 			end
 			self.lines[i] = line
 		end
@@ -6856,6 +7102,16 @@ local function halyards(self: any, cf: CFrame, now: number)
 		for n, m in line.marks do
 			count += 1
 			ropes[count], frames[count] = m, cf * line.foot * CFrame.new(0, 0, -(((n * apart - ran) % (CFG.Marks * apart))))
+		end
+		local swing = Vector3.new(0.16 * math.sin(now * 2.7), 0, 0.16 * math.cos(now * 2.1))
+		for n, p in line.tail do
+			local a, b = (n - 1) / LOOSE, n / LOOSE
+			count += 1
+			ropes[count], frames[count] = p, cf * strand(loose(line.from, line.lies, a) + swing * (4 * a * (1 - a)), loose(line.from, line.lies, b) + swing * (4 * b * (1 - b)), p.Size.Z)
+		end
+		for _, r in line.ring do
+			count += 1
+			ropes[count], frames[count] = r[1], cf * r[2]
 		end
 		if line.part.Parent ~= self.folder then
 			for _, p in line.all do
@@ -6896,21 +7152,39 @@ local function beat(self: any, now: number, dt: number)
 	self.beatAt = self.order and math.max(since, 0) or 0
 	local come = self.order and since > 0 and math.floor(since / SailorPose.Round) + SailorPose.come(since) or 0
 	if come > 0 then
-		self.ran += math.max(come - (self.come or 0), 0) * CFG.Fall.Travel
+		local more = math.max(come - (self.come or 0), 0) * CFG.Fall.Travel
+		self.ran += more
+		self.coil = math.min(self.coil + more / CFG.Coil.Turn, CFG.Coil.Rings[quality] + 0.99)
+		self.hauled = now
+	elseif now - self.hauled > CFG.Coil.Stow then
+		self.coil = math.max(self.coil - dt * 0.8, 0)
 	end
 	self.come = come
 end
 
--- The rope they pull: down the mast, round a block, along the deck through every fist, and down on to the planks behind the last.
+-- How far the rope hangs below the fists at z: tight between them while they pull, in a bow when nobody does. held = every place where a fist has it, { z, how far it is pulled down there }.
+local function sag(held: { { number } }, z: number, tight: number, hum: number): number
+	for i = 2, #held do
+		local a, b = held[i - 1], held[i]
+		if (z - a[1]) * (z - b[1]) <= 0 then
+			local gap = math.max(math.abs(b[1] - a[1]), 0.01)
+			local u = math.abs(z - a[1]) / gap
+			return a[2] + (b[2] - a[2]) * u + 4 * u * (1 - u) * (CFG.Slack.Sag * gap * (1 - tight) + hum * math.min(gap / 3, 1))
+		end
+	end
+	return held[#held][2]
+end
+
+-- The rope they pull: down the mast, round a block, along the deck through every fist, and in a loose bow to the coil behind the last.
 local function fall(self: any, cf: CFrame)
-	local first, last = nil :: any, nil :: any
-	for i, at in self.places do
-		if at.job == "heave" and i <= self.hands then
-			first, last = first or at, at
+	local first, last = self.places[self.gang[1] or 0], nil :: any
+	for _, i in self.gang do
+		if i <= self.hands then
+			last = self.places[i]
 		end
 	end
 	local rope = self.fall
-	if not first or self.brace then
+	if not last then
 		if rope then
 			for _, p in rope.parts do
 				p.Parent = nil
@@ -6918,48 +7192,87 @@ local function fall(self: any, cf: CFrame)
 		end
 		return
 	end
+	local F, S, C, mast = CFG.Fall, CFG.Slack, CFG.Coil, ShipConfig.hull(self.hull).mast
+	local aft = first.z > mast.z and 1 or -1
+	local block = Vector3.new(first.rope, first.y + F.High, mast.z + aft * 1.2)
+	if rope and rope.rings ~= C.Rings[quality] then
+		for _, p in rope.parts do
+			p:Destroy()
+		end
+		rope = nil
+	end
 	if not rope then
-		local F, mast = CFG.Fall, ShipConfig.hull(self.hull).mast
-		local y, aft = first.y + F.High, first.z > mast.z and 1 or -1
-		local spots = {
-			Vector3.new(mast.x or 0, mast.foot + (mast.top - mast.foot) * F.Up, mast.z), Vector3.new(first.rope, y, mast.z + aft * 1.2),
-			Vector3.new(first.rope, y, last.z + aft * 1.8), Vector3.new(first.rope + 0.2, last.y + 0.12, last.z + aft * F.Coil), Vector3.new(first.rope + 1.6, last.y + 0.12, last.z + aft * F.Coil),
-		}
-		rope = { parts = {}, at = {}, lines = {} }
-		local function add(name: string, size: Vector3, color: Color3): BasePart
-			local p = Instance.new("Part")
-			p.Name, p.Color, p.Material, p.Size = name, color, Enum.Material.Fabric, size
-			still(p)
-			table.insert(rope.parts, p)
-			return p
+		local top = Vector3.new(mast.x or 0, mast.foot + (mast.top - mast.foot) * F.Up, mast.z)
+		rope = { parts = {}, aloft = CFrame.lookAt((top + block) / 2, block), along = S.Pieces[quality], rings = C.Rings[quality], middle = Vector3.new(last.rope + 0.5, last.y, last.z + aft * F.Coil) }
+		local ink = Theme.Color.InkFaint
+		cord("Fall", (block - top).Magnitude + 0.1, ink, rope.parts)
+		for _ = 1, rope.along do
+			cord("Fall", (math.abs(last.z - block.Z) + 0.2) / rope.along * 1.08, ink, rope.parts)
 		end
-		for i = 2, #spots do
-			local a, b = spots[i - 1], spots[i]
-			add("Fall", Vector3.new(CFG.Halyard.Thick, CFG.Halyard.Thick, (b - a).Magnitude + 0.1), Theme.Color.InkFaint)
-			table.insert(rope.at, CFrame.lookAt((a + b) / 2, b))
-			rope.lines[i - 1] = { from = CFrame.lookAt(a, b), long = (b - a).Magnitude }
+		for _ = 1, S.Tail do
+			cord("Fall", 3.6 / S.Tail, ink, rope.parts)
 		end
-		for _ = 1, CFG.Marks + 1 do
-			add("Whipping", CFG.Mark, Theme.Color.Ink)
+		coil("Fall", rope.rings, rope.parts)
+		for _ = 1, CFG.Marks do
+			cord("Whipping", CFG.Mark.Z, Theme.Color.Ink, rope.parts).Size = CFG.Mark
 		end
 		self.fall = rope
 	end
-	local along = rope.lines[2] -- the whippings run where the hands are; they come out of the block and vanish in the coil
-	local n = #rope.at
-	local frames = table.create(#rope.parts)
-	for i, at in rope.at do
-		frames[i] = cf * at
+	-- where the fists are
+	local held, tight, watch = { { block.Z, 0 } }, 0, self.watch
+	for n, i in self.gang do
+		if i > self.hands then
+			break
+		end
+		local at, hand = self.places[i], watch.hands[i]
+		local w = SailorData[at.who].w
+		local far, near, pulls = SailorPose.hauling(self.beatAt, F.Travel / w, self.pull)
+		far, near, tight = far + (SailorPose.Wait - far) * hand.duck, near + (SailorPose.Wait - near) * hand.duck, math.max(pulls, n == 2 and watch.slip * 0.8 or 0)
+		local down = n == 2 and F.Dip * watch.slip or 0
+		table.insert(held, { at.z - aft * far * w, down })
+		table.insert(held, { at.z - aft * near * w, down })
 	end
-	for i = n + 1, #rope.parts do
-		local gap = along.long / (CFG.Marks + 1)
-		frames[i] = cf * along.from * CFrame.new(0, 0, -((i * gap + self.ran) % along.long))
+	local since = self.beatAt % SailorPose.Round - 0.42
+	local hum = since > 0 and self.pull > 0 and S.Hum * self.pull * math.sin(since * 70) * math.exp(-since * 7) or 0
+	local finish = held[#held][1]
+	local function on(u: number): Vector3
+		local z = block.Z + (finish - block.Z) * u
+		return Vector3.new(block.X, block.Y - sag(held, z, tight, hum), z)
 	end
-	if rope.parts[1].Parent ~= self.folder then
-		for _, p in rope.parts do
+	local parts, frames = rope.parts, table.create(#rope.parts)
+	frames[1] = cf * rope.aloft
+	local n, a = 1, on(0)
+	for k = 1, rope.along do
+		n += 1
+		local b = on(k / rope.along)
+		frames[n] = cf * strand(a, b, parts[n].Size.Z)
+		a = b
+	end
+	local lies = ring(rope.middle, math.floor(self.coil) + 1, C.Sides * 0.6)
+	local from = a
+	for k = 1, S.Tail do
+		n += 1
+		local b = loose(from, lies, k / S.Tail)
+		frames[n] = cf * strand(a, b, parts[n].Size.Z)
+		a = b
+	end
+	for k = 1, rope.rings do
+		for side = 1, C.Sides do
+			n += 1
+			frames[n] = (k == 1 or k + (side - 1) / C.Sides <= self.coil + 1) and cf * strand(ring(rope.middle, k, side), ring(rope.middle, k, side + 1), parts[n].Size.Z) or AWAY
+		end
+	end
+	for k = 1, CFG.Marks do -- the whippings come out of the block and vanish in the coil
+		n += 1
+		local u = (k / CFG.Marks + self.ran / math.abs(finish - block.Z)) % 1
+		frames[n] = cf * strand(on(u), on(u + 0.01), CFG.Mark.Z)
+	end
+	if parts[1].Parent ~= self.folder then
+		for _, p in parts do
 			p.Parent = self.folder
 		end
 	end
-	workspace:BulkMoveTo(rope.parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
+	workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
 end
 
 local function strike(self: any)
@@ -7229,7 +7542,7 @@ local function turn(work: any, joints: any, deck: CFrame, tall: number)
 	for _, s in { "R", "L" } do
 		local upper, lower, thigh, shin = at("UpperArm" .. s), at("LowerArm" .. s), at("UpperLeg" .. s), at("LowerLeg" .. s)
 		t[s .. "S"], t[s .. "E"], t[s .. "W"] = back:Inverse() * upper, upper:Inverse() * lower, CFrame.identity
-		t[s .. "H"], t[s .. "K"], t[s .. "A"] = hip:Inverse() * thigh, thigh:Inverse() * shin, shin:Inverse() * deck.Rotation
+		t[s .. "H"], t[s .. "K"], t[s .. "A"] = hip:Inverse() * thigh, thigh:Inverse() * shin, shin:Inverse() * at("Foot" .. s)
 	end
 end
 
@@ -7531,7 +7844,11 @@ local function standIn(hullId: string): Model
 		local battery = hull.batteries[key]
 		for i = 1, battery and battery.count or 0 do
 			local z = battery.from + (battery.to - battery.from) * (battery.count > 1 and (i - 1) / (battery.count - 1) or 0)
-			board("BowBlock", wood, side * hull.beam / 2 - 1, side * hull.beam / 2 + 1, battery.y - 0.6, battery.y + 0.6, z - 1.8, z + 1.8, false)
+			local y = battery.y
+			if battery.spots then
+				z, y = battery.spots[i][1], battery.spots[i][2]
+			end
+			board("BowBlock", wood, side * hull.beam / 2 - 1, side * hull.beam / 2 + 1, y - 0.6, y + 0.6, z - 1.8, z + 1.8, false)
 		end
 	end
 	-- oars where she is rowed, a tiller where she has one
@@ -9415,6 +9732,8 @@ local PLACES: { [string]: { { any } } } = {
 	WhiteOak = { { "helm", 0, 41.2, 0 }, { "sails", 3.6, -12.6, 0 }, { "port", -14.2, 14, math.pi / 2 }, { "starboard", 14.2, 14, -math.pi / 2 }, { "fore", 0, -48.4, 0 }, { "mend", -7.8, 2, math.pi / 2 }, { "watch", 5.4, -38, -0.6 } },
 	Ironside = { { "helm", 0, 49.1, 0 }, { "sails", 4, 14.6, 0 }, { "port", -13.6, -7.8, math.pi / 2 }, { "starboard", 13.6, -7.8, -math.pi / 2 }, { "fore", 0, -61, 0 }, { "oil", 3.4, 72.6, math.pi }, { "mend", -8.6, 24, math.pi / 2 }, { "watch", -6.6, 42.4, 0.3 } },
 	Jaeger = { { "helm", 0, 49.3, 0 }, { "sails", 4.4, 5.4, 0 }, { "port", -16, 3.4, math.pi / 2 }, { "starboard", 16, 14.6, -math.pi / 2 }, { "fore", 0, -59, 0 }, { "oil", 12.8, 70, math.pi }, { "mend", -9.4, 20, math.pi / 2 }, { "watch", 6, -52, -0.5 } },
+	Bulwark = { { "helm", 0, 55.9, 0 }, { "sails", 7.6, 13.4, 0 }, { "port", -33.5, -19.8, math.pi / 2 }, { "starboard", 33.5, -19.8, -math.pi / 2 }, { "fore", 7.8, -107.4, 0 }, { "oil", 33.4, 128, math.pi }, { "mend", -21, -7, math.pi / 2 }, { "watch", 17, 49.5, -0.3 } },
+	Drakewing = { { "helm", 0, 63.9, 0 }, { "sails", 5.6, -51.6, 0 }, { "port", -23.2, -17, math.pi / 2 }, { "starboard", 23.2, 37.4, -math.pi / 2 }, { "fore", 11.7, -88.4, 0 }, { "oil", 10, 130, math.pi }, { "mend", -15.4, -11.6, math.pi / 2 }, { "watch", -10, -83.6, 0.5 } },
 }
 
 local function floorAt(hullId: string, x: number, z: number): number
@@ -9884,6 +10203,8 @@ Data.Ships = {
 	WhiteOak = { hands = 20, hold = 64, posts = 6, gold = 1600, items = { ShipTimber = 30, SailCanvas = 8, Bar_Iron = 6 } },
 	Ironside = { hands = 24, hold = 52, posts = 6, gold = 2400, items = { ShipTimber = 28, SailCanvas = 8, Bar_Iron = 30 } },
 	Jaeger = { hands = 28, hold = 80, posts = 7, gold = 3200, items = { ShipTimber = 24, SailCanvas = 12, WhaleBone = 20, WhaleSinew = 8 } },
+	Bulwark = { hands = 44, hold = 150, posts = 7, gold = 5600, items = { ShipTimber = 64, SailCanvas = 18, Bar_Copper = 40, Bar_Iron = 30 } },
+	Drakewing = { hands = 40, hold = 110, posts = 7, gold = 6400, items = { ShipTimber = 44, SailCanvas = 24, WhaleBone = 45, WhaleSinew = 20 } },
 } :: { [string]: any }
 
 Data.HarbourOrder = { "hearthholm", "dalbry", "ashenfell", "stormwall", "sirens_end" }
@@ -9905,12 +10226,12 @@ Data.Harbours = {
 	},
 	stormwall = {
 		name = "StormWall", line = "Granite, green copper and weather. They read the sky for a fee and never look up to do it.", at = "stormwall.harbour", x = -17223, z = -4866,
-		hulls = { "Skiff", "Coaster", "BellTender", "StormCutter" }, levels = 3, repair = 1, bone = false, funeral = false, hand = 7,
+		hulls = { "Skiff", "Coaster", "BellTender", "StormCutter", "Bulwark" }, levels = 3, repair = 1, bone = false, funeral = false, hand = 7,
 		prices = { stores = 4, oil = 11, timber = 6, canvas = 3 },
 	},
 	sirens_end = {
 		name = "Siren's End", line = "Piers on the thigh-bones of leviathans. Loud at every hour, loudest for the dead.", at = "sirens_end.quay", x = 4390, z = -2950,
-		hulls = { "Skiff", "Coaster", "BellTender", "Jaeger" }, levels = 5, repair = 0.9, bone = true, funeral = true, hand = 9,
+		hulls = { "Skiff", "Coaster", "BellTender", "Jaeger", "Drakewing" }, levels = 5, repair = 0.9, bone = true, funeral = true, hand = 9,
 		prices = { stores = 5, oil = 6, timber = 6, canvas = 5 },
 	},
 } :: { [string]: Harbour }

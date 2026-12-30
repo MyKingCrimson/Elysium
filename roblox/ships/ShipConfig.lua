@@ -20,7 +20,8 @@ export type Hull = {
 	turn: number, turnLag: number, rudderLag: number,
 	hullHealth: number, sailHealth: number,
 	mast: { x: number?, z: number, foot: number, top: number }, -- x: where the one that breaks does not stand in the middle
-	batteries: { [string]: { weapon: string, count: number, from: number, to: number, y: number } },
+	batteries: { [string]: { weapon: string, count: number, from: number, to: number, y: number, spots: { { number } }? } }, -- spots: { z, y } of each, where they do not stand in one row
+	eye: { back: number, up: number, side: number }?, -- the captain's camera where her stern stands too high to look over: studs behind her middle, above her, and out to the side
 	weakPoints: { Vec }, sections: { Box }, beachable: boolean, oars: number, craftable: boolean,
 	net: { Vec }?, -- the two ends of the boom a net swings from
 	ram: number?, -- how hard she rams against other hulls of her weight and way
@@ -287,15 +288,51 @@ ShipConfig.Hulls = {
 			{ id = "stern", min = v(-18, -11.2, 39), max = v(18, 38, 83) },
 		}, beachable = false, oars = 0, craftable = true, nose = v(5, 21, -128), prow = v(0, 8, -104), sit = 0.28, falls = 2,
 	},
+	Bulwark = {
+		name = "Sovereign's bulwark", lore = "A piece of StormWall that was asked to leave the harbour. Wall, towers, keep and all, and the rods to take the lightning.",
+		tier = 5, length = 273, beam = 84, draft = 21.7, deck = 31.2, mass = 84, crew = { min = 1, max = 12 },
+		speed = 40, accel = 0.11, drag = 0.2, sway = 1.35, turn = 0.135, turnLag = 2.3, rudderLag = 0.9,
+		hullHealth = 5200, sailHealth = 640, batteries = {
+			port = { weapon = "RibBow", count = 12, from = -96.1, to = 38.8, y = 50, spots = { { -96.1, 61.8 }, { -78.4, 50.1 }, { -69.8, 36.6 }, { -65.4, 50.1 }, { -43.4, 61.8 }, { -26.4, 50.1 }, { -17.1, 36.6 }, { -13.3, 50.1 }, { 9.3, 61.8 }, { 25.7, 50.1 }, { 32.6, 36.6 }, { 38.8, 50.1 } } },
+			starboard = { weapon = "RibBow", count = 12, from = -96.1, to = 38.8, y = 50, spots = { { -96.1, 61.8 }, { -78.4, 50.1 }, { -69.8, 36.6 }, { -65.4, 50.1 }, { -43.4, 61.8 }, { -26.4, 50.1 }, { -17.1, 36.6 }, { -13.3, 50.1 }, { 9.3, 61.8 }, { 25.7, 50.1 }, { 32.6, 36.6 }, { 38.8, 50.1 } } },
+			swivel = { weapon = "RailBow", count = 2, from = -114, to = -114, y = 59.6 },
+			aft = { weapon = "OilCask", count = 1, from = 142, to = 142, y = 44 },
+		},
+		mast = { z = 3.1, foot = 57.4, top = 223.2 },
+		weakPoints = { v(42, 12, -70), v(42, 12, 0), v(42, 12, 70), v(-42, 12, -70), v(-42, 12, 0), v(-42, 12, 70) }, sections = {
+			{ id = "bow", min = v(-38, -21.7, -140), max = v(38, 92, -102) },
+			{ id = "waist", min = v(-42, -21.7, -102), max = v(42, 57, 59) },
+			{ id = "stern", min = v(-40, -21.7, 59), max = v(40, 170, 141) },
+		}, beachable = false, oars = 0, craftable = true, nose = v(12, 30, -148), sit = 0.28, falls = 2, eye = { back = 69, up = 114, side = 190 },
+	},
+	Drakewing = {
+		name = "Drakewing", lore = "The great hunter of Siren's End. The drake she is built from chased ships for ninety years, and nobody has managed to break it of the habit.",
+		tier = 5, length = 255, beam = 57.2, draft = 16.9, deck = 19.5, mass = 46, crew = { min = 1, max = 12 },
+		speed = 62, accel = 0.18, drag = 0.22, sway = 1.4, turn = 0.175, turnLag = 1.8, rudderLag = 0.7,
+		hullHealth = 3700, sailHealth = 520, batteries = {
+			port = { weapon = "RibBow", count = 8, from = -65, to = 44.2, y = 23.9, spots = { { -65, 23.9 }, { -51.4, 23.9 }, { -37.7, 23.9 }, { -24.1, 23.9 }, { -10.4, 23.9 }, { 16.9, 23.9 }, { 30.6, 23.9 }, { 44.2, 23.9 } } },
+			starboard = { weapon = "RibBow", count = 8, from = -65, to = 44.2, y = 23.9, spots = { { -65, 23.9 }, { -51.4, 23.9 }, { -37.7, 23.9 }, { -24.1, 23.9 }, { -10.4, 23.9 }, { 16.9, 23.9 }, { 30.6, 23.9 }, { 44.2, 23.9 } } },
+			swivel = { weapon = "RailBow", count = 2, from = 67.6, to = 67.6, y = 49.9 },
+			fore = { weapon = "KeelHarpoon", count = 1, from = -94.9, to = -94.9, y = 39.3 },
+			aft = { weapon = "OilCask", count = 1, from = 136, to = 136, y = 24 },
+		},
+		mast = { z = -59.5, foot = 36.4, top = 178.1 },
+		weakPoints = { v(28, 8, -52), v(28.4, 8, 6), v(27, 8, 56), v(-28, 8, -52), v(-28.4, 8, 6), v(-27, 8, 56) }, sections = {
+			{ id = "bow", min = v(-22, -16.9, -150), max = v(22, 64, -78) },
+			{ id = "waist", min = v(-28.6, -16.9, -78), max = v(28.6, 32, 52) },
+			{ id = "stern", min = v(-25, -16.9, 52), max = v(25, 62, 140) },
+		}, beachable = false, oars = 0, craftable = true, nose = v(16, 32, -205), prow = v(0, 14, -146), sit = 0.28, falls = 2, eye = { back = 122, up = 84, side = 185 },
+	},
 } :: { [string]: Hull }
 -- Not here on purpose: Titans (six survive, one per house, none may be built without a
 -- leviathan rite) and ghostwood (eleven hulls exist). They are the houses' ships, met at sea.
 
-ShipConfig.HullOrder = { "Skiff", "Coaster", "BellTender", "StormCutter", "Lifter", "Cog", "Longship", "WhiteOak", "Ironside", "Jaeger" }
+ShipConfig.HullOrder = { "Skiff", "Coaster", "BellTender", "StormCutter", "Lifter", "Cog", "Longship", "WhiteOak", "Ironside", "Jaeger", "Bulwark", "Drakewing" }
 
 -- Where her lanterns throw their light from: over the stern, and at the prow when a deep-water lantern is fitted.
 ShipConfig.Lamps = {
 	Jaeger = { stern = v(0, 41.1, 104), prow = v(0, 44.6, -100.1) }, WhiteOak = { stern = v(-8.3, 33, 67.6), prow = v(16.2, 37.1, -62.5) }, Ironside = { stern = v(-9.6, 35.9, 78.7), prow = v(0, 30.6, -74.4) },
+	Bulwark = { stern = v(0, 206.2, 103.9), prow = v(0, 73.8, -150.1) }, Drakewing = { stern = v(0, 107.9, 130), prow = v(0, 66.3, -163.9) },
 	StormCutter = { stern = v(0, 13.2, 39.2), prow = v(0, 14.4, -38.4) }, Lifter = { stern = v(16.2, 16.7, 35.1), prow = v(16.2, 13.3, -47.1) },
 	Cog = { stern = v(3, 34.8, 46.2), prow = v(0, 28.5, -57.4) }, Longship = { stern = v(0, 20.3, 51.6), prow = v(0, 17.9, -60.7) },
 	Skiff = { stern = v(0, 5, 11.2), prow = v(0, 6.2, -14.9) }, Coaster = { stern = v(2.6, 8.9, 20), prow = v(0, 12.2, -23.8) }, BellTender = { stern = v(7.8, 9.3, 18.9), prow = v(0, 12, -27.7) },
@@ -323,14 +360,16 @@ ShipConfig.Planks = {
 	WhiteOak = { { x = -19.35, y = 12.6, z = -5.2, turn = -0.02 }, { x = 19.37, y = 12.6, z = 4.6, turn = -0.01 }, { x = -18.76, y = 12.6, z = 20.8, turn = 0.08 }, { x = 18.62, y = 12.6, z = -19.5, turn = 0.09 }, { x = 17.55, y = 12.6, z = 31.2, turn = -0.16 }, { x = -17.23, y = 12.6, z = -29.9, turn = -0.17 } },
 	Ironside = { { x = -20.05, y = 7.02, z = -5.8, turn = -0.01 }, { x = 20.05, y = 7.02, z = 5.1, turn = -0.01 }, { x = -19.38, y = 7.02, z = 23.3, turn = 0.06 }, { x = 19.53, y = 7.02, z = -21.8, turn = 0.07 }, { x = 18.37, y = 7.02, z = 34.9, turn = -0.1 }, { x = -18.33, y = 7.02, z = -33.5, turn = -0.14 } },
 	Jaeger = { { x = -21.02, y = 10.66, z = -6.2, turn = -0.02 }, { x = 21.05, y = 10.66, z = 5.5, turn = -0.01 }, { x = -20.69, y = 10.66, z = 25, turn = 0.03 }, { x = 20.16, y = 10.66, z = -23.4, turn = 0.09 }, { x = 20.12, y = 10.66, z = 37.4, turn = -0.06 }, { x = -18.53, y = 10.66, z = -35.9, turn = -0.17 } },
+	Bulwark = { { x = -42.07, y = 16.66, z = -17.0, turn = -0.00 }, { x = 42.07, y = 16.66, z = -17.0, turn = 0.00 }, { x = -41.19, y = 16.80, z = 71.7, turn = 0.03 }, { x = 41.33, y = 16.77, z = -69.7, turn = 0.05 }, { x = 40.40, y = 17.05, z = 93.8, turn = -0.04 }, { x = -41.33, y = 16.77, z = -69.7, turn = -0.05 } },
+	Drakewing = { { x = -28.41, y = 7.27, z = -16.9, turn = -0.04 }, { x = 28.56, y = 7.40, z = 19.5, turn = -0.02 }, { x = -27.50, y = 8.45, z = 50.0, turn = 0.06 }, { x = 24.87, y = 8.43, z = -55.7, turn = 0.14 }, { x = 27.01, y = 8.88, z = 58.1, turn = -0.07 }, { x = -24.01, y = 8.75, z = -61.2, turn = -0.16 } },
 } :: { [string]: { { x: number, y: number, z: number, turn: number } } }
 
 -- How large the boards of a repair are on her: a skiff is not mended with a Jaeger's planking.
-ShipConfig.BoardSize = { Skiff = 0.34, Coaster = 0.52, BellTender = 0.52, StormCutter = 0.6, Lifter = 0.6, Cog = 0.95, Longship = 0.62, WhiteOak = 1.2, Ironside = 1.2, Jaeger = 1.25 } :: { [string]: number }
+ShipConfig.BoardSize = { Skiff = 0.34, Coaster = 0.52, BellTender = 0.52, StormCutter = 0.6, Lifter = 0.6, Cog = 0.95, Longship = 0.62, WhiteOak = 1.2, Ironside = 1.2, Jaeger = 1.25, Bulwark = 1.7, Drakewing = 1.45 } :: { [string]: number }
 
 -- The colour of the sails, all of one colour. Their picture is undyed cloth (ShipMeshes.Pale); a fitted set of sails brings its own.
 ShipConfig.Cloth = "#551523"
-ShipConfig.Cloths = { Coaster = "#EBE0C9", BellTender = "#C6CAC8", StormCutter = "#DECFAB", Lifter = "#A89685", Cog = "#808C69", Longship = "#6B8599", WhiteOak = "#F2EBDC", Ironside = "#9C7258" } :: { [string]: string } -- plain cloth, no sign on any sail
+ShipConfig.Cloths = { Coaster = "#EBE0C9", BellTender = "#C6CAC8", StormCutter = "#DECFAB", Lifter = "#A89685", Cog = "#808C69", Longship = "#6B8599", WhiteOak = "#F2EBDC", Ironside = "#9C7258", Bulwark = "#CCDBE0", Drakewing = "#A1756E" } :: { [string]: string } -- plain cloth, no sign on any sail
 
 -- What a fitted part does to how she looks, besides its own mesh Fit_<id> (ShipMeshes.<hull>Fits): cloth and bow colours, and the light.
 ShipConfig.Looks = {
@@ -449,6 +488,8 @@ ShipConfig.Lines = {
 	WhiteOak = { x = 0, y = 2.77, up = 5.85, bow = -65.4, stern = 66.4, low = { 7.5, 14.4, 17.9, 19.9, 20.0, 19.7, 18.2, 14.6, 7.9 }, high = { 9.6, 15.5, 18.9, 20.1, 20.2, 20.1, 19.3, 15.7, 11.1 } },
 	Ironside = { x = 0, y = 3.05, up = 5.27, bow = -81.6, stern = 76.1, low = { 9.8, 16.2, 20.1, 21.5, 21.7, 21.6, 20.9, 19.1, 17.5 }, high = { 4.8, 13.8, 17.4, 19.1, 19.3, 19.2, 18.2, 16.0, 13.9 } },
 	Jaeger = { x = 0, y = 3.14, up = 6.75, bow = -77.1, stern = 81.7, low = { 8.6, 14.5, 19.3, 21.0, 21.1, 21.0, 20.1, 18.8, 13.8 }, high = { 10.4, 16.8, 19.6, 20.8, 20.9, 20.9, 20.5, 20.0, 17.4 } },
+	Bulwark = { x = 0, y = 6.08, up = 15.60, bow = -136.5, stern = 139.0, low = { 29.5, 39.4, 41.3, 41.6, 41.6, 41.5, 41.0, 39.9, 38.8 }, high = { 29.8, 40.5, 42.1, 42.3, 42.3, 42.3, 41.9, 40.9, 40.2 } },
+	Drakewing = { x = 0, y = 4.73, up = 9.75, bow = -127.9, stern = 132.1, low = { 9.9, 18.6, 25.5, 28.0, 28.4, 28.2, 27.0, 23.2, 15.1 }, high = { 12.0, 21.9, 25.8, 27.9, 28.2, 28.1, 27.3, 26.0, 20.6 } },
 } :: { [string]: { x: number, y: number, up: number, bow: number, stern: number, low: { number }, high: { number } } }
 
 -- The water round a hull (ShipWash). Studs, seconds, studs/s; sizes are for a hull of 100 studs.

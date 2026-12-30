@@ -297,7 +297,7 @@ do -- how far a leviathan's blow lays each hull over (her pushes are 14 to 26, a
 			end
 		end
 		print("      " .. id .. ": heel after a push of 14 / braced / 26 / braced: " .. table.concat(out, " / ") .. " deg")
-		check("a full blow lays the " .. id .. " over but not down", out[3] >= 13 and out[3] <= 40)
+		check("a full blow lays the " .. id .. " over but not down", out[3] >= (ShipConfig.hull(id).tier > 4 and 8 or 13) and out[3] <= 40) -- a great ship leans less, nobody aboard stands through it unmoved
 	end
 end
 
