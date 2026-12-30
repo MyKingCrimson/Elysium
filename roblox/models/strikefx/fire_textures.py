@@ -151,13 +151,13 @@ def blade():
     n1, n2 = noise((h, w), (26, 7), 5), noise((h, w), (3, 2), 6)
     rgb = mix(np.broadcast_to(COAL, (h, w, 3)), SOOT, np.clip(0.4 + 0.35 * n1 + 0.2 * n2, 0, 1))
     rgb = mix(rgb, ASH, 0.55 * smooth(1.5, 2.3, n2 + 0.6 * n1))
-    save('fire_blade.png', rgb, smooth(-1.5, 1.5, e) * smooth(0, 0.06, v))
+    save('fire_blade.png', rgb, smooth(-1.5, 1.5, e) * np.clip(0.8 + 0.3 * n1 + 0.12 * n2, 0.35, 0.97) * smooth(0, 0.06, v))
     live = np.clip(0.75 + 0.4 * noise((h, w), (30, 60), 11), 0.12, 1.2)
     line = np.exp(-((e - 1) / 2.6) ** 2)
     halo = np.exp(-(np.abs(e) / 17) ** 1.2) * 0.16
     c = np.abs(noise((h, w), (17, 6), 21) + 0.35 * noise((h, w), (4, 3), 22))
-    crack = smooth(0.09, 0.0, c) * smooth(0.7, 1.4, noise((h, w), (40, 18), 23)) * (e > 0)
-    t = np.clip(line * live * 1.15 + 0.75 * crack, 0, 1.2)
+    crack = smooth(0.13, 0.0, c) * smooth(-0.1, 0.7, noise((h, w), (40, 18), 23)) * (e > 0)
+    t = np.clip(line * np.clip(live - 0.25, 0.05, 1.2) + 1.05 * crack, 0, 1.2)
     rgb = mix(np.broadcast_to(FIRE, (h, w, 3)), HOT, smooth(0.35, 0.7, t)); rgb = mix(rgb, CORE, smooth(0.7, 1.0, t))
     save('fire_edge.png', rgb, np.clip(np.maximum(t, halo * live), 0, 1) * smooth(0.02, 0.14, v))
 
@@ -193,12 +193,12 @@ def eaten():
     dx, dy = (x - n / 2) / 0.46, (y - n / 2) / 1.0 # long, as the cut that made it
     d = np.hypot(dx, dy) - n * 0.36 - 17 * noise((n, n), 26, 3) - 7 * noise((n, n), 7, 4) - 2.5 * noise((n, n), 2.5, 5)
     fine = noise((n, n), 3, 6); big = noise((n, n), 16, 7)
-    rgb = mix(np.broadcast_to(COAL, (n, n, 3)), ASH, 0.75 * smooth(0.1, 1.5, big + 0.5 * fine) * smooth(-8, -45, d))
+    rgb = mix(np.broadcast_to(COAL, (n, n, 3)), ASH, 0.4 * smooth(0.6, 1.8, big + 0.5 * fine) * smooth(-30, -70, d))
     crack = smooth(4, 0.5, cells(n, 70, 9)) * smooth(-10, -40, d)
     rgb = mix(rgb, COAL * 0.5, 0.8 * crack)
     live = np.clip(0.8 + 0.4 * noise((n, n), 22, 12), 0.15, 1.2)
-    rim = np.exp(-((d + 4) / 3.4) ** 2) * live
-    glow = np.exp(-(np.abs(d + 5) / 11) ** 1.3) * live
+    rim = np.exp(-((d + 7) / 7) ** 2) * live
+    glow = np.exp(-(np.abs(d + 9) / 24) ** 1.3) * live
     rgb = mix(rgb, FIRE, np.clip(glow, 0, 1)); rgb = mix(rgb, HOT, smooth(0.35, 0.65, rim)); rgb = mix(rgb, CORE, smooth(0.75, 1.0, rim))
     a = np.maximum(smooth(1.5, -1.5, d), 0.6 * np.clip(glow, 0, 1) * smooth(16, 2, d))
     save('fire_eaten.png', rgb, a * smooth(0, 10, np.minimum(np.minimum(x, n - x), np.minimum(y, n - y))))
@@ -284,6 +284,15 @@ def scar():
     save('fire_scar.png', np.rot90(rgb, -1), np.rot90(np.maximum(body, 0.92 * lick) * smooth(1, 0.94, m), -1))
 
 
+def flame(t, height, u):
+    """Colour by heat and height: white only at the foot, orange, deep orange, and smoke at the tips. No outline."""
+    h = np.clip(t, 0, 1.15) * (1.12 - 0.72 * smooth(0.02, 0.62, height)) - 0.22 * smooth(0.45, 0.95, u)
+    stops = [(0.0, (58, 36, 30)), (0.14, (128, 44, 14)), (0.3, (214, 78, 12)), (0.52, (250, 118, 22)), (0.76, (255, 166, 62)), (0.97, (255, 236, 214)), (1.12, (255, 251, 244))]
+    rgb = np.stack([np.interp(h, [s[0] for s in stops], [s[1][c] / 255 for s in stops]) for c in range(3)], -1)
+    thin = 0.1 + 0.14 * smooth(0.25, 0.8, height) # the tips are torn smoke, not cut paper
+    return rgb, smooth(0.1, 0.1 + thin, t) * (1 - 0.3 * smooth(0.45, 0.9, height) * smooth(0.7, 0.2, t))
+
+
 def pillar():
     """4x4, large: fire that was held too long gets out of a line in the ground. Up in one breath, no two tongues alike, then cut off below."""
     n, c = 512, 256
@@ -313,7 +322,7 @@ def pillar():
         low = 1.05 * smooth(0.5, 1.02, u)
         t -= 1.5 * smooth(low + 0.05, low - 0.09, V + 0.05 * risen(B, far)) * (u > 0.45)
         t -= 0.8 * smooth(0.035, 0.0, V + 0.006 * B[:n]) # ragged foot
-        rgb, a = paint(np.clip(t, 0, 1.2), 0.14)
+        rgb, a = flame(np.clip(t, 0, 1.2), V, u)
         pre = (rgb * a[..., None]).reshape(c, 2, c, 2, 3).mean((1, 3)); q = a.reshape(c, 2, c, 2).mean((1, 3))
         j, k = divmod(i, 4)
         big[j * c:(j + 1) * c, k * c:(k + 1) * c] = np.dstack([np.where(q[..., None] > 1e-3, pre / np.maximum(q[..., None], 1e-3), FIRE), q * e])
