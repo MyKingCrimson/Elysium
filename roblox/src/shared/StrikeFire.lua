@@ -114,16 +114,16 @@ local function ground(row: any, f: Fire)
 	local q = kit.host.level()
 	local foot = f.foot
 	if q >= G.CharFrom then
-		onGround("FireChar", G.Tint, 0, 1, 0, foot, f.normal, far, function(): number return lerp(G.CharAlpha, 1, left() ^ 3) end, f.way)
+		onGround("FireChar", G.Tint, 0, 1, G.Under, foot, f.normal, far, function(): number return lerp(G.CharAlpha, 1, left() ^ 3) end, f.way)
 	end
 	if q >= G.VeinsFrom then
-		onGround("FireVeins", G.Tint, if kit.isNight() then 0.8 else 0.35, 1, 0.03, foot + f.normal * 0.02, f.normal, far, function(): number
+		onGround("FireVeins", G.Tint, if kit.isNight() then 0.8 else 0.35, 1, G.Under + 0.1, foot + f.normal * 0.02, f.normal, far, function(): number
 			-- embers breathe, and go out long before the char does
 			local heat = math.clamp(f.heat, 0, 1) ^ 1.6
 			return 1 - heat * G.Embers * (0.85 + 0.15 * math.sin(os.clock() * 7))
 		end, f.way)
 	end
-	onGround("FireRim", G.Tint, if kit.isNight() then 0.7 else 0.25, G.Bright, 0.06, foot + f.normal * 0.04, f.normal, far, function(): number
+	onGround("FireRim", G.Tint, if kit.isNight() then 0.7 else 0.25, G.Bright, G.Under + 0.2, foot + f.normal * 0.04, f.normal, far, function(): number
 		local starve = math.clamp((f.want - f.reach) / math.max(f.want, 0.1) * 6, 0, 1) -- hot while it still eats
 		return 1 - math.clamp(math.max(starve, f.heat), 0, 1) ^ 0.7 * (if f.breath > 0 then 1 - 0.7 * f.breath else 1)
 	end, f.way)
@@ -185,7 +185,10 @@ local function burn(row: any, f: Fire)
 					local at = help.onSlope(f.foot, f.normal, f.foot.X + math.cos(t.a) * r, f.foot.Z + math.sin(t.a) * r)
 					t.a += (math.random() - 0.5) * 0.25
 					local size = t.tall * lerp(row.Edge.Low, 1, math.clamp(gap / math.max(f.want, 1) * 3, 0, 1)) * math.clamp(f.heat * 1.6, 0.45, 1)
-					if hides(at, eye, root) or hides(at, eye, striker) then size = math.min(size, row.Edge.Low) end
+					-- low where it burns between this player's eye and the fight, tall behind it
+					local before = math.clamp(((f.foot - eye) * FLAT).Magnitude - ((at - eye) * FLAT).Magnitude, 0, 3) / 3
+					size *= lerp(1, row.Edge.Before, before)
+					if hides(at, eye, root) or hides(at, eye, striker) then size = math.min(size, row.Edge.Before) end
 					if striker and ((striker.Position - at) * FLAT).Magnitude < row.Clear then size *= 0.5 end -- it eats the victim, not the one who struck
 					flame(row, "Ground", at, size)
 					if math.random() < 0.35 then kit.burst(row, { "Fly" }, at + UP * 0.4, UP, Vector3.zero, 1, 1) end

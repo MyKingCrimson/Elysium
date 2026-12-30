@@ -76,8 +76,8 @@ return {
 		-- the ground
 		Foot = 0.3, Rejoin = 6, Clear = 2.4,
 		Reach = { 1.2, 1.9, 2.6, 8 }, PerHit = 0.08, Pace = { 5, 2.6 }, -- studs eaten after the first, second, third hit, a power move (a longer combo feeds it more); how fast it gets there
-		Edge = { Count = { [0] = 8, 14, 22, 30 }, Again = { 0.3, 0.44 }, Low = 0.75 },
-		Ground = { Picture = 1.25, Tint = WHITE, CharAlpha = 0.08, Embers = 0.75, CharFrom = 0, VeinsFrom = 1, Bright = 1.15, Stays = 3.2 }, -- Picture = its edge lies at 0.8 of the picture
+		Edge = { Count = { [0] = 8, 14, 22, 30 }, Again = { 0.3, 0.44 }, Low = 0.75, Before = 0.42 },
+		Ground = { Picture = 1.25, Tint = WHITE, CharAlpha = 0.08, Embers = 0.75, CharFrom = 0, VeinsFrom = 1, Bright = 1.15, Stays = 3.2, Under = 0 }, -- Picture = its edge lies at 0.8 of the picture; Under = how far toward the eye it is drawn: below 0 it sinks into the ground, and the flames on it must stay well above it (0.8) or the two swap places from frame to frame
 		AshEvery = { [0] = 0.4, 0.12, 0.07, 0.05 },
 		-- the power move: it draws in its breath, then it feeds. Looks only: the damage is the server's and already done
 		Power = { Wait = 0.44, Hush = 0.35, Drawn = { [0] = 4, 10, 18, 26 }, Coal = S.Fire:Lerp(S.FireHot, 0.5), CoalHot = S.FireCore, CoalSize = 1.7 },
@@ -91,7 +91,7 @@ return {
 			Tower = { Asset = "FireTongue", Flipbook = 8, Upright = true, Life = { 0.6, 0.85 }, Speed = { 1, 2 }, Spread = 4, Size = { 9, 10.5 }, Squash = 0.25, Alpha = { 0, 0 }, Hold = true, Emission = 0.12, Bright = 1.1, Colors = { WHITE }, ZOffset = -1.5, Count = { [0] = 1, 1, 1, 1 } },
 			LickS = { Asset = "FireTongue", Flipbook = 8, Upright = true, Life = { 0.36, 0.5 }, Speed = { 0.8, 1.8 }, Spread = 14, Rise = 3, Size = { 1.7, 2 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.12, Bright = 1.1, Colors = { WHITE }, ZOffset = 0.1, Count = { [0] = 1, 1, 1, 1 } },
 			LickL = { Asset = "FireTongue", Flipbook = 8, Upright = true, Life = { 0.42, 0.62 }, Speed = { 0.8, 2 }, Spread = 12, Rise = 3, Size = { 2.8, 3.4 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.12, Bright = 1.1, Colors = { WHITE }, ZOffset = -0.9, Count = { [0] = 1, 1, 1, 1 } },
-			Ground = { Asset = "FireTongue", Flipbook = 8, Upright = true, Life = { 0.42, 0.62 }, Speed = { 0, 0.3 }, Spread = 6, Size = { 4, 3.4 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.12, Bright = 1.1, Colors = { WHITE }, ZOffset = 0, Count = { [0] = 1, 1, 1, 1 } },
+			Ground = { Asset = "FireTongue", Flipbook = 8, Upright = true, Life = { 0.42, 0.62 }, Speed = { 0, 0.3 }, Spread = 6, Size = { 4, 3.4 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.12, Bright = 1.1, Colors = { WHITE }, ZOffset = 0.8, Count = { [0] = 1, 1, 1, 1 } },
 			Loose = { Asset = "FireTongue", Flipbook = 8, Velocity = true, Squash = 0.7, Life = { 0.24, 0.38 }, Speed = { 2, 4.5 }, Spread = 16, Rise = 5, Drag = 2, Size = { 1.2, 0.7 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.12, Bright = 1.1, Colors = { WHITE }, ZOffset = 0.3, Count = { [0] = 1, 1, 1, 1 } },
 			Pulled = { Asset = "FireTongue", Flipbook = 8, Velocity = true, Squash = 0.7, Life = { 0.18, 0.22 }, Speed = { 23, 27 }, Spread = 3, Size = { 1.9, 1 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.12, Bright = 1.1, Colors = { WHITE }, ZOffset = 0.3, Count = { [0] = 1, 1, 1, 1 } },
 			Drawn = { Asset = "Spark", Squash = 1.6, Life = { 0.18, 0.22 }, Speed = { 23, 27 }, Spread = 3, Size = { 0.34, 0.12 }, Alpha = { 0, 0 }, Emission = 0.8, Bright = 2.2, Velocity = true, Colors = { S.Fire, S.FireHot }, ZOffset = 0.5, Count = { [0] = 1, 1, 1, 1 } },
