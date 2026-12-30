@@ -122,8 +122,8 @@ ShipConfig.Weapons = {
 		speed = 150, gravity = 62, damage = 60, sailDamage = 30, spread = 5, pitch = { min = 38, max = 62 }, radius = 14, burn = 8,
 	},
 	OilCask = { -- lit and rolled over a rail: bursts and burns on the water and under it; leviathans turn to it (the book's decoy). What the burning sea does to a hull is Combat.Oil
-		name = "Oil casks", kind = "drop", arc = 100, reload = 12, stagger = 0,
-		speed = 0, gravity = 62, damage = 30, sailDamage = 10, spread = 0, pitch = { min = -90, max = 90 }, radius = 16, burn = 8,
+		name = "Oil casks", kind = "drop", arc = 100, reload = 6, stagger = 0,
+		speed = 0, gravity = 62, damage = 30, sailDamage = 10, spread = 0, pitch = { min = -90, max = 90 }, radius = 75, burn = 8,
 		lasts = 180, falls = 1, out = 11, rail = 3.6,
 	},
 } :: { [string]: Weapon }
@@ -384,7 +384,7 @@ ShipConfig.Combat = {
 		Wet = 0.5, Brace = 0.4, -- how much of it a wet deck keeps off, and how much sooner braced hands have it out
 		Dries = 14, Soaks = 0.35, -- seconds a deck stays wet once the bow has been this far under
 		Quiet = 5, -- seconds out of the fire before the crew calls it out again
-		Blame = 110, Keeps = 32, -- studs round a cask in which what burns is its owner's work, casks remembered
+		Blame = 200, Keeps = 32, -- studs round a cask in which what burns is its owner's work, casks remembered
 	},
 	PushRoll = 0.052, PushRollMost = 1.15, -- how far a leviathan's blow lays a hull over: radians a second for each stud/s of push
 	WaveFrom = 0.62, -- slope of a breaking wave on the beam that hurts an unbraced ship

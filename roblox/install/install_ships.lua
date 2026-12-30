@@ -143,8 +143,8 @@ ShipConfig.Weapons = {
 		speed = 150, gravity = 62, damage = 60, sailDamage = 30, spread = 5, pitch = { min = 38, max = 62 }, radius = 14, burn = 8,
 	},
 	OilCask = { -- lit and rolled over a rail: bursts and burns on the water and under it; leviathans turn to it (the book's decoy). What the burning sea does to a hull is Combat.Oil
-		name = "Oil casks", kind = "drop", arc = 100, reload = 12, stagger = 0,
-		speed = 0, gravity = 62, damage = 30, sailDamage = 10, spread = 0, pitch = { min = -90, max = 90 }, radius = 16, burn = 8,
+		name = "Oil casks", kind = "drop", arc = 100, reload = 6, stagger = 0,
+		speed = 0, gravity = 62, damage = 30, sailDamage = 10, spread = 0, pitch = { min = -90, max = 90 }, radius = 75, burn = 8,
 		lasts = 180, falls = 1, out = 11, rail = 3.6,
 	},
 } :: { [string]: Weapon }
@@ -405,7 +405,7 @@ ShipConfig.Combat = {
 		Wet = 0.5, Brace = 0.4, -- how much of it a wet deck keeps off, and how much sooner braced hands have it out
 		Dries = 14, Soaks = 0.35, -- seconds a deck stays wet once the bow has been this far under
 		Quiet = 5, -- seconds out of the fire before the crew calls it out again
-		Blame = 110, Keeps = 32, -- studs round a cask in which what burns is its owner's work, casks remembered
+		Blame = 200, Keeps = 32, -- studs round a cask in which what burns is its owner's work, casks remembered
 	},
 	PushRoll = 0.052, PushRollMost = 1.15, -- how far a leviathan's blow lays a hull over: radians a second for each stud/s of push
 	WaveFrom = 0.62, -- slope of a breaking wave on the beam that hurts an unbraced ship
@@ -2431,10 +2431,12 @@ export type Opts = {
 }
 
 local FIRE = 0.06 -- hotter than this and no captain steers there
-local STRIDE, SEES, BERTH = 24, 6, 16 -- studs between two looks at the water, seconds of way she looks ahead, studs she keeps between hull and fire
+local STRIDE, SEES, BERTH = 16, 8, 28 -- studs between two looks at the water, seconds of way she looks ahead, studs she keeps between hull and fire
+local TURNS = 0.6 -- share of her best turning she counts on
 local ROLLS = { 0, 0.8, -0.8 } -- astern, over the starboard rail, over the port rail
 local CROWD = 0.55 -- share of her usual distance when there is fire on the prey's other side
 local SOON = 7 -- seconds in which the prey must reach the oil
+local LEAVES = 20 -- studs a second she must make herself: slower, and the oil spreads under her own keel
 local LOOKS = { 0.3, -0.3, 0.6, -0.6, 1, -1, 1.5, -1.5, 2.2, -2.2 } -- radians off the wanted course, the nearest first
 
 local ShipCaptain = {}
@@ -2454,14 +2456,18 @@ function ShipCaptain.new(world: any, opts: Opts?): (any, number) -> ()
 	local prey: number? = nil
 	local casks, veer = o.casks or 4, 0
 
-	-- How hot the sea is along a course: a look every few studs, by turns ahead of her port side, her keel and her starboard side.
-	local function heatOn(s: any, yaw: number, reach: number, half: number): number
-		local fx, fz = -math.sin(yaw), -math.cos(yaw)
+	-- How hot the sea is on the way she would really take to a course, turning as slowly as she does: a look every few studs,
+	-- by turns ahead of her port side, her keel and her starboard side.
+	local function heatOn(s: any, yaw: number, reach: number, half: number, bend: number): number
 		local n = math.ceil(reach / STRIDE)
-		local worst = 0
+		local x, z, head, worst = s.x, s.z, s.yaw, 0
 		for i = 1, n do
-			local d, out = reach * i / n, (i % 3 - 1) * half
-			worst = math.max(worst, world.heat(s.x + fx * d - fz * out, s.z + fz * d + fx * out) * (1.2 - 0.6 * i / n))
+			head += clamp(wrap(yaw - head), -bend, bend)
+			local fx, fz = -math.sin(head), -math.cos(head)
+			x += fx * STRIDE
+			z += fz * STRIDE
+			local out = (i % 3 - 1) * half
+			worst = math.max(worst, world.heat(x - fz * out, z + fx * out) * (1.2 - 0.6 * i / n))
 		end
 		return worst
 	end
@@ -2470,8 +2476,10 @@ function ShipCaptain.new(world: any, opts: Opts?): (any, number) -> ()
 	-- Once she has chosen a side she keeps to it while the fire lies in her way.
 	local function clear(ship: any, want: number): number
 		local s, hull = ship.state, ShipConfig.hull(ship.hull)
-		local reach, half = hull.length * 0.6 + 40 + math.max(math.abs(s.u), hull.speed * 0.6) * SEES, hull.beam * 0.5 + BERTH
-		local best, cool = want, heatOn(s, want, reach, half)
+		local way = math.max(math.abs(s.u), hull.speed * 0.6)
+		local reach, half = hull.length * 0.6 + 40 + way * SEES, hull.beam * 0.5 + BERTH
+		local bend = STRIDE / way * hull.turn * TURNS
+		local best, cool = want, heatOn(s, want, reach, half, bend)
 		if cool < FIRE then
 			veer = 0
 			return want
@@ -2480,7 +2488,7 @@ function ShipCaptain.new(world: any, opts: Opts?): (any, number) -> ()
 			local from = veer
 			for _, off in LOOKS do
 				if from == 0 or off * from * (turn == 1 and 1 or -1) > 0 then
-					local hot = heatOn(s, want + off, reach, half)
+					local hot = heatOn(s, want + off, reach, half, bend)
 					if hot < FIRE then
 						veer = off < 0 and -1 or 1
 						return want + off
@@ -2518,7 +2526,7 @@ function ShipCaptain.new(world: any, opts: Opts?): (any, number) -> ()
 	-- A cask over the rail where the prey is about to sail: right behind when it follows her, off the quarter when it cuts past.
 	local function roll(ship: any, foe: any, t: number)
 		local b = ShipConfig.hull(ship.hull).batteries.aft
-		if casks < 1 or not b or t < (ship.ready.aft or 0) then
+		if casks < 1 or not b or ship.state.u < LEAVES or t < (ship.ready.aft or 0) then
 			return
 		end
 		local s, f = ship.state, foe.state

@@ -26,14 +26,15 @@ local function world()
 		table.insert(log[name], { ... })
 		if name == "splash" then
 			local x, z, shot, t = ...
-			if ShipConfig.weapon(shot.weapon).lasts then table.insert(fields, { x = x, z = z, r = 26, till = t + 180 }) end
+			if ShipConfig.weapon(shot.weapon).lasts then table.insert(fields, { x = x, z = z, r = 75, born = t }) end
 		end
 	end)
 	w.heat = function(x, z)
 		local hot = 0
 		for _, f in fields do
-			local d = math.sqrt((x - f.x) ^ 2 + (z - f.z) ^ 2) / f.r
-			hot = math.max(hot, math.clamp(1.4 - d, 0, 1))
+			local r = f.born and f.r * math.clamp((w.t - f.born) / 5, 0.2, 1) or f.r -- a cask's oil spreads for some seconds
+			local d = math.sqrt((x - f.x) ^ 2 + (z - f.z) ^ 2) / r
+			hot = math.max(hot, d < 1 and math.min(1.4 - d, 1) or 0)
 		end
 		return hot
 	end
@@ -103,7 +104,7 @@ do -- the sight at the wheel is the flight on the server
 	check("the line shown is the way it falls", math.abs(pts[n][1] - x) + math.abs(pts[n][3] - z) < 0.01)
 	w:fire(a.id, nil, "aft", math.pi, 0)
 	local _, why = w:fire(a.id, nil, "aft", math.pi, 0)
-	check("the next one takes its time", why == "loading" and ShipConfig.weapon("OilCask").reload == 12, why)
+	check("the next one takes its time", why == "loading" and ShipConfig.weapon("OilCask").reload == 6, why)
 end
 
 do -- what the fire costs
@@ -151,6 +152,7 @@ do -- whose fire it was
 end
 
 do -- captains and fire
+	for _, wall in { { gap = 44, z = -330, r = 26 }, { gap = 100, z = -420, r = 75 } } do
 	local touched, went = 0, 0
 	for k = 1, 8 do
 		math.randomseed(k)
@@ -158,12 +160,13 @@ do -- captains and fire
 		local a = w:spawn("WhiteOak", 0, 0, 0, 100, { captain = ShipCaptain.new(w, { casks = 0, home = { x = 0, z = -600, radius = 300 } }) })
 		local prey = w:spawn("Longship", (k - 4.5) * 40, -800, 0, 100, { owner = "Ann" })
 		prey.still = true
-		for i = -2, 2 do table.insert(fields, { x = (k - 4.5) * 12 + i * 44, z = -330, r = 26 }) end
+		for i = -2, 2 do table.insert(fields, { x = (k - 4.5) * 12 + i * wall.gap, z = wall.z, r = wall.r }) end
 		run(w, 40)
 		touched += a.scorchedAt and 1 or 0
 		went += a.state.z < -400 and 1 or 0
 	end
-	check("a captain sails round a wall of fire and still reaches her prey", touched <= 1 and went >= 7, ("%d of 8 touched it, %d got past"):format(touched, went))
+	check("a captain sails round a wall of fire " .. wall.gap * 4 + wall.r * 2 .. " studs wide and still reaches her prey", touched <= 1 and went >= 7, ("%d of 8 touched it, %d got past"):format(touched, went))
+	end
 
 	local n, own, theirs, most = 0, 0, 0, 0
 	for k = 1, 8 do
