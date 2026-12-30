@@ -1,0 +1,244 @@
+--!strict
+-- Purpose: how a body climbs a ship's shrouds: swings round them from the deck, goes up rung by rung, keeps a lookout at the masthead, slides down the ropes. Pure maths, no instances; everything in ship space.
+-- Dependencies: none. Whoever moves the body places the root by `Shape`, poses it and plants hands and feet with WeaponAnims.armTo / legTo.
+-- Public: RigClimb.ladder(fore, aft, top) -> Ladder; .new(ladder, from, yaw, way?) -> State; .step(s, dt, ask) -> Shape; .CFG
+
+local RigClimb = {}
+
+RigClimb.CFG = {
+	Rung = 1.35, -- studs between two ratlines
+	Up = 11, UpFast = 15, Down = 9, Gain = 5, -- studs/s along the ropes, and how quickly the body gets there (per second)
+	Slide = 30, SlidePull = 34, SlideBrake = 62, -- studs/s, studs/s2: letting go, and catching oneself before the rail
+	SwingSeconds = 0.66, OffSeconds = 0.56, -- round the shrouds from the deck, and back
+	First = 2.7, Last = 5.4, -- the body's middle over the foot of the ropes at the lowest place, and under their top at the highest
+	Out = 1.5, OutSlide = 1.62, Lift = 0.22, -- studs from the ropes to the middle of the body, and how much taller it stands than its rungs
+	Hand = 0.62, Foot = 0.42, -- half the width between the hands and between the feet, where the ropes leave room
+	Turn = math.rad(82), -- how far the lookout opens away from the ropes
+}
+local C = RigClimb.CFG
+
+export type Ladder = { foot: Vector3, top: Vector3, long: number, half: number, up: Vector3, along: Vector3, out: Vector3, side: number, first: number, last: number }
+export type State = {
+	ladder: Ladder, mode: string, t: number, s: number, v: number, from: Vector3, yaw: number, way: Vector3,
+	look: number, slide: number, sway: number, swayV: number, brake: number, aft: number, done: boolean,
+}
+-- climb: -1..1; fast; slide: let go and glide down; look: keep a lookout (only at rest); roll: how far the ropes lean out over the water (radians, + away from the ship)
+export type Ask = { climb: number, fast: boolean?, slide: boolean?, look: boolean?, off: boolean?, roll: number? }
+export type Shape = {
+	root: CFrame, pose: { [string]: { number } }, handR: Vector3, handL: Vector3, footR: Vector3, footL: Vector3,
+	onHandR: number, onHandL: number, onFootR: number, onFootL: number, done: boolean, mode: string,
+}
+
+local function smooth(t: number): number
+	t = math.clamp(t, 0, 1)
+	return t * t * (3 - 2 * t)
+end
+local function mix(a: number, b: number, t: number): number
+	return a + (b - a) * t
+end
+
+-- fore, aft: where the first and the last rope of the set are made fast; top: where they meet
+function RigClimb.ladder(fore: Vector3, aft: Vector3, top: Vector3): Ladder
+	local foot = (fore + aft) * 0.5
+	local up = (top - foot).Unit
+	local along = (aft - fore)
+	along = (along - up * along:Dot(up)).Unit
+	local side = if foot.X < 0 then -1 else 1
+	local out = up:Cross(along) * 1
+	if out.X * side < 0 then out = -out end
+	local long = (top - foot).Magnitude
+	local last = C.First + math.floor((long - C.Last - C.First) / C.Rung) * C.Rung
+	return { foot = foot, top = top, long = long, half = (aft - fore).Magnitude * 0.5, up = up, along = along, out = out, side = side, first = C.First, last = last }
+end
+
+-- way: studs/s the body still has over the deck when it takes hold
+function RigClimb.new(l: Ladder, from: Vector3, yaw: number, way: Vector3?): State
+	return { ladder = l, mode = "on", t = 0, s = l.first, v = 0, from = from, yaw = yaw, way = way or Vector3.zero, look = 0, slide = 0, sway = 0, swayV = 0, brake = 0, aft = 0, done = false }
+end
+
+-- a place on the ropes: s studs up, x to the climber's right, out from them
+local function spot(l: Ladder, right: Vector3, s: number, x: number, out: number): Vector3
+	return l.foot + l.up * s + right * x + l.out * out
+end
+local function room(l: Ladder, s: number): number
+	return l.half * (1 - s / l.long)
+end
+
+-- One hand or foot on its rungs. low: how high over the body's middle it lets go. off: half a cycle for the other diagonal. Returns its height along the ropes and how far it is off them.
+local function limb(s: number, low: number, off: number): (number, number)
+	local cycle = 2 * C.Rung
+	local q = s / cycle + off
+	local k, p = math.floor(q), q % 1
+	local base = (k - off) * cycle + low -- the rung it leaves; on it for the second half of the last cycle
+	if p < 0.5 then
+		local u = smooth(p / 0.46)
+		return base + cycle * u, math.sin(math.pi * math.clamp(p / 0.46, 0, 1))
+	end
+	return base + cycle, 0
+end
+
+local POSE = { "R", "W", "N", "RS", "RE", "RW", "LS", "LE", "LW", "RH", "RK", "RA", "LH", "LK", "LA" }
+
+local function climbing(s: State, ask: Ask): Shape
+	local l = s.ladder
+	local right = -l.along * l.side -- facing the ropes from outside
+	local q = s.s / (2 * C.Rung)
+	local wave = math.sin(q * 2 * math.pi) -- +: the right hand and left foot are carrying
+	local on = 1 - s.slide
+	local look = s.look
+	local moving = math.clamp(math.abs(s.v) / 6, 0, 1) * on
+	local up = s.s + C.Lift + 0.13 * math.sin(q * 4 * math.pi + 0.6) * on -- each pull is a push of the legs, then a short glide
+	local half = room(l, s.s)
+	local aft = s.aft * half * 0.5 * -l.side -- sliding: between the middle rope and the last
+	local out = mix(C.Out, C.OutSlide + 0.3 * s.brake, s.slide) + s.sway + 0.12 * math.abs(math.cos(q * 2 * math.pi)) * moving + 0.15 * look
+	local open = l.side * look -- the lookout opens towards the bow: to the right on starboard, to the left on port
+	local x = aft + 0.13 * wave * on * (1 - look) + 0.85 * open
+	local middle = spot(l, right, up - 0.25 * s.brake * s.slide, x, out)
+	-- the body: back a little away from the ropes, hips and shoulders against each other
+	local back = -l.out
+	local face = CFrame.fromMatrix(middle, right, l.up, -back)
+	local lean = mix(0.06 + 0.04 * moving, 0.2 + 0.22 * s.brake, s.slide)
+	local root = face * CFrame.Angles(lean, 0, -0.16 * open) * CFrame.Angles(0, -open * C.Turn, 0) * CFrame.Angles(0, 0, -0.07 * wave * moving)
+	local pose: { [string]: { number } } = {}
+	for _, k in POSE do pose[k] = { 0, 0, 0 } end
+	pose.R = { 0, 7 * wave * moving, 0 }
+	pose.W = { mix(-8, -14 - 8 * s.brake, s.slide) - 4 * look, -13 * wave * moving - 8 * open, 5 * wave * moving }
+	pose.N = { mix(if s.v < -1 then -16 else 20 * (1 - look), -24, s.slide) - 6 * look, 20 * l.side * s.slide - 14 * open, 0 }
+	pose.RS, pose.LS = { 50, 0, 30 }, { 50, 0, -30 }
+	pose.RE, pose.LE = { 70, 0, 0 }, { 70, 0, 0 }
+	pose.RH, pose.LH, pose.RK, pose.LK = { 50, 0, 8 }, { 50, 0, -8 }, { -70, 0, 0 }, { -70, 0, 0 }
+	pose.RA, pose.LA = { -8, 0, 0 }, { -8, 0, 0 }
+	local free, hold = if l.side > 0 then "R" else "L", if l.side > 0 then "L" else "R"
+	if look > 0 then -- one hand over the eyes, the leg on that side hangs free
+		local function to(k: string, a: number, b: number, c: number)
+			local p = pose[k]
+			pose[k] = { mix(p[1], a, look), mix(p[2], b, look), mix(p[3], c, look) }
+		end
+		to(free .. "S", 70, 0, 62 * l.side)
+		to(free .. "E", 122, 0, 0)
+		to(free .. "H", 14, 0, 12 * l.side)
+		to(free .. "K", -38, 0, 0)
+		to(free .. "A", -26, 0, 0)
+		to(hold .. "S", 40, 0, -60 * l.side)
+	end
+	-- hands and feet
+	local hR, oR = limb(s.s, C.Rung, 0)
+	local hL, oL = limb(s.s, C.Rung, 0.5)
+	local fL, pL = limb(s.s, -2 * C.Rung, 0)
+	local fR, pR = limb(s.s, -2 * C.Rung, 0.5)
+	local function grip(h: number, off: number, sg: number, wide: number, glide: number): Vector3
+		local s1 = mix(h, s.s + glide, s.slide)
+		local w = mix(math.min(wide, math.max(room(l, s1), 0.12)), math.max(room(l, s1) * 0.5, 0.14), s.slide)
+		return spot(l, right, s1, sg * w + (s.aft * room(l, s1) * 0.5 * -l.side), (0.12 + 0.34 * off) * on + 0.1 * s.slide)
+	end
+	local brow = (root * CFrame.new(0.72 * l.side, 1.72, -0.78)).Position -- the edge of the hand over the eyes
+	local handR, handL = grip(hR, oR, 1, C.Hand, 2.5 + 0.5 * s.brake), grip(hL, oL, -1, C.Hand, 1.95 + 0.5 * s.brake)
+	if free == "R" then handR = handR:Lerp(brow, look) else handL = handL:Lerp(brow, look) end
+	return {
+		root = root, pose = pose, handR = handR, handL = handL,
+		-- (an ankle stands over the rung and a little outside it)
+		footR = grip(fR, pR, 1, C.Foot, -2.95) + l.up * 0.34 + l.out * 0.34, footL = grip(fL, pL, -1, C.Foot, -2.6) + l.up * 0.34 + l.out * 0.34,
+		onHandR = 1, onHandL = 1,
+		onFootR = if free == "R" then 1 - look else 1, onFootL = if free == "L" then 1 - look else 1, done = false, mode = s.mode,
+	}
+end
+
+-- Round the last rope from the deck to the outside, one foot on the rail; u from 0 (on the deck) to 1 (on the rungs).
+local function round(s: State, u: number, ask: Ask, deckY: number): Shape
+	local l = s.ladder
+	local to = climbing(s, ask)
+	local rope = l.foot + l.along * l.half -- the last rope, made fast to the rail
+	local rail = rope.Y
+	local p, q = s.from, to.root.Position
+	-- three places the body goes through: beside the rope on the deck, on the rail past the rope, on the rungs
+	local over = Vector3.new(rope.X + l.side * 0.55, rail + 2.75, rope.Z + 1.15)
+	local k = smooth(u)
+	local a, b = p:Lerp(over, k), over:Lerp(q, k)
+	local at = a:Lerp(b, k) + Vector3.new(0, 0.55 * math.sin(math.pi * k) * (1 - k), 0)
+	if s.mode == "on" then at += s.way * (s.t * math.exp(-9 * s.t) * (1 - k)) end
+	-- it turns about the rope: from where it looked, past the open sea, to face the ropes
+	local endYaw = math.atan2(-to.root.LookVector.X, -to.root.LookVector.Z)
+	local turn = (endYaw - s.yaw) * l.side % (2 * math.pi) * l.side -- always towards the rope it holds
+	if math.abs(turn) > 1.85 * math.pi then turn -= 2 * math.pi * l.side end
+	local flat = CFrame.new(at) * CFrame.Angles(0, s.yaw + turn * smooth((u - 0.12) / 0.8), 0) * CFrame.Angles(-0.3 * math.sin(math.pi * u), 0, l.side * 0.34 * math.sin(math.pi * u))
+	local late = smooth((u - 0.72) / 0.28)
+	local pose: { [string]: { number } } = {}
+	local swing = math.sin(math.pi * u)
+	local near, far = if l.side > 0 then "L" else "R", if l.side > 0 then "R" else "L"
+	local sg = l.side
+	pose.R, pose.W, pose.N = { 0, 0, 0 }, { -10 * swing, 18 * sg * swing, 0 }, { 6, 24 * sg * swing, 0 }
+	pose[near .. "S"], pose[near .. "E"], pose[near .. "W"] = { 95, 0, -20 * sg }, { 18, 0, 0 }, { 0, 0, 0 }
+	pose[far .. "S"], pose[far .. "E"], pose[far .. "W"] = { 20 + 70 * u, 0, 34 * sg * swing }, { 30, 0, 0 }, { 0, 0, 0 }
+	pose[near .. "H"], pose[near .. "K"], pose[near .. "A"] = { 60 * swing, 0, 0 }, { -50 * swing - 8, 0, 0 }, { 0, 0, 0 }
+	pose[far .. "H"], pose[far .. "K"], pose[far .. "A"] = { -26 * math.sin(math.pi * math.min(1, u * 1.3)) + 45 * late, 0, 12 * sg * swing }, { -30 - 30 * late, 0, 0 }, { -18, 0, 0 }
+	for _, key in POSE do
+		local x, y = pose[key], to.pose[key]
+		pose[key] = { mix(x[1], y[1], late), mix(x[2], y[2], late), mix(x[3], y[3], late) }
+	end
+	local hold = rope + (l.top - rope).Unit * 3.6 -- the hand it swings from
+	local step = Vector3.new(rope.X, rail + 0.42, rope.Z + 0.75)
+	local grab, stand = smooth((u - 0.06) / 0.16), smooth((u - 0.16) / 0.16) * (1 - smooth((u - 0.66) / 0.16))
+	local nearHand, farHand = (to :: any)["hand" .. near], (to :: any)["hand" .. far]
+	local shape: any = {
+		root = flat:Lerp(to.root, late), pose = pose, done = false, mode = s.mode,
+		["hand" .. near] = hold:Lerp(nearHand, smooth((u - 0.74) / 0.26)), ["onHand" .. near] = grab,
+		["hand" .. far] = farHand, ["onHand" .. far] = smooth((u - 0.6) / 0.24),
+		["foot" .. near] = step:Lerp((to :: any)["foot" .. near], smooth((u - 0.7) / 0.3)), ["onFoot" .. near] = math.max(stand, smooth((u - 0.72) / 0.2)),
+		["foot" .. far] = (to :: any)["foot" .. far], ["onFoot" .. far] = smooth((u - 0.7) / 0.26),
+	}
+	return shape
+end
+
+function RigClimb.step(s: State, dt: number, ask: Ask): Shape
+	local l = s.ladder
+	s.t += dt
+	local deckY = s.from.Y - 3
+	-- the ship leans: ropes that hang out over the water let the body swing away from them, and back against them
+	local want = math.clamp((ask.roll or 0) * 0.9, -0.22, 0.42)
+	s.swayV += ((want - s.sway) * 46 - s.swayV * 7) * dt
+	s.sway += s.swayV * dt
+	if s.mode == "on" then
+		local u = s.t / C.SwingSeconds
+		if u < 1 then return round(s, u, ask, deckY) end
+		s.mode, s.t = "climb", 0
+	elseif s.mode == "off" then
+		local u = 1 - s.t / C.OffSeconds
+		local shape = round(s, math.max(u, 0), ask, deckY)
+		shape.done = u <= 0
+		return shape
+	end
+	local rest = math.abs(s.v) < 0.4 and s.slide < 0.05
+	if ask.slide and s.mode == "climb" and s.s > l.first + 6 then s.mode = "slide" end
+	if s.mode == "slide" then
+		local left = s.s - l.first
+		local most = math.sqrt(2 * C.SlideBrake * math.max(left, 0)) -- what can still be caught before the rail
+		local fall = math.min(-s.v + C.SlidePull * smooth(s.slide * 1.6) * dt, C.Slide, most)
+		s.brake += ((if fall >= most - 0.01 then 1 else 0) - s.brake) * (1 - math.exp(-16 * dt))
+		s.v = -fall
+		s.s = math.max(l.first, s.s + s.v * dt)
+		if left < 0.05 then s.mode, s.v = "climb", 0 end
+	else
+		s.brake += -s.brake * (1 - math.exp(-7 * dt))
+		local go = math.clamp(ask.climb, -1, 1)
+		local speed = if go > 0 then (if ask.fast then C.UpFast else C.Up) else C.Down
+		if math.abs(go) > 0.05 and s.look < 0.4 then
+			s.v += (go * speed - s.v) * (1 - math.exp(-C.Gain * dt))
+		else -- finish the step: come to rest where every hand and foot is on its rung
+			local ahead = s.s + s.v * 0.16
+			local goal = math.clamp(math.round(ahead / C.Rung) * C.Rung, l.first, l.last)
+			local w = 9
+			s.v += ((goal - s.s) * w * w - 2 * w * s.v) * dt
+		end
+		s.s += s.v * dt
+		if s.s >= l.last then s.s, s.v = l.last, math.min(s.v, 0) end
+		if s.s <= l.first then s.s, s.v = l.first, math.max(s.v, 0) end
+		if ask.off and rest and s.s <= l.first + 0.1 then s.mode, s.t = "off", 0 end
+	end
+	local gliding = if s.mode == "slide" then 1 else 0
+	s.slide += (gliding - s.slide) * (1 - math.exp(-(if gliding == 1 then 11 else 9) * dt))
+	s.aft += (gliding - s.aft) * (1 - math.exp(-8 * dt))
+	s.look += ((if ask.look and rest and s.mode == "climb" then 1 else 0) - s.look) * (1 - math.exp(-6 * dt))
+	return climbing(s, ask)
+end
+
+return RigClimb
