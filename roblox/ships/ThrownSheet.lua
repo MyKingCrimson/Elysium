@@ -235,7 +235,7 @@ function ThrownSheet.step(self: any, dt: number, surface: Surface, landed: Lande
 				if hash(g, 1, 3) < dt / slow * C.Sheds * self.drops / 200 then
 					local s = slow * 6
 					local mist = hash(g, 6, 3) < C.Mist
-					self:drop(px[o], py[o], pz[o], vx[o] + (hash(g, 2, 3) - 0.5) * s, vy[o] + (hash(g, 3, 3) - 0.4) * s, vz[o] + (hash(g, 4, 3) - 0.5) * s, (mist and C.Puff[1] + C.Puff[2] * hash(g, 5, 3) or C.Bead[1] + C.Bead[2] * hash(g, 5, 3) ^ 3) * self.size, mist)
+					self:drop(px[o], py[o], pz[o], vx[o] + (hash(g, 2, 3) - 0.5) * s, vy[o] + (hash(g, 3, 3) - 0.4) * s, vz[o] + (hash(g, 4, 3) - 0.5) * s, (mist and C.Puff[1] + C.Puff[2] * hash(g, 5, 3) or C.Bead[1] + C.Bead[2] * hash(g, 5, 3) ^ 3) * self.size * (mist and self.size > 1.5 and 0.5 or 1), mist and self.size <= 1.5, mist and self.size > 1.5) -- at a great side fine spray would hang there like smoke
 				end
 			end
 		end

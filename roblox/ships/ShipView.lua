@@ -320,6 +320,9 @@ end
 
 -- Dyed cloth or other bow wood: the pale picture in the wanted colour over the part's own.
 local function dye(self: any, part: BasePart, color: string)
+	if color == "own" then -- hide, not cloth: it keeps the picture it came with
+		return
+	end
 	local meshes = ReplicatedStorage:FindFirstChild("ShipMeshes")
 	local pale = meshes and meshes:FindFirstChild("Pale")
 	if pale then

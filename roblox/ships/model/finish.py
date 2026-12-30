@@ -67,6 +67,29 @@ def paint(out):
     # forged plate: grey iron without any joint, hammer marks, cloudy, ash and a little rust run down it by the rain; tinted by the mesh
     c = mix((.52, .53, .55), (.93, .93, .92), np.clip(.45 * noise(70, 91) + .30 * noise(16, 92) + .32 * noise(9, 93, (.6, 8)) - .05, 0, 1)); g = np.clip((noise(12, 94, (.6, 10)) * .7 + noise(50, 95) * .5 - .72) * 3.5, 0, 1)
     save("plate", c * (1 - .55 * g[..., None]) + np.array((.60, .40, .27)) * .55 * g[..., None])
+    # old bone, smooth from handling and weather: soft clouds of ivory and tea, a few hairline cracks, pores where it was light and spongy
+    c = mix((.70, .65, .55), (.86, .82, .72), np.clip(.55 * noise(128, 101) + .35 * noise(52, 102) + .16 * noise(20, 103) - .02, 0, 1)); from PIL import ImageDraw
+    n = c.shape[0]; dark = Image.new("L", (n * 2, n * 2), 0); pen = ImageDraw.Draw(dark); r = np.random.default_rng(104)
+    def crack(x, y, a, long, wide):  # it runs with the bone, wanders a little, forks and thins out; never a ring
+        while long > 0 and wide > .5:
+            a += r.normal(0, .22) - .12 * a; b = (x + 11 * np.sin(a), y + 11 * np.cos(a))
+            for ox in (-2 * n, 0, 2 * n):
+                for oy in (-2 * n, 0, 2 * n): pen.line((x + ox, y + oy, b[0] + ox, b[1] + oy), fill=int(min(60 + 60 * wide, 210)), width=max(int(wide), 1))
+            if r.random() < .06: crack(*b, a + r.choice((-.6, .6)), long * .4, wide * .7)
+            x, y = b; long -= 11; wide *= .985
+    for _ in range(9): crack(r.random() * 2 * n, r.random() * 2 * n, r.normal(0, .3), (.15 + .4 * r.random()) * 2 * n, 1.2 + 1.6 * r.random())
+    c *= (1 - .55 * np.asarray(dark.resize((n, n), Image.LANCZOS)) / 255)[..., None]
+    c *= (1 - .30 * np.clip((noise(5, 108) - .86) * 9, 0, 1) * np.clip((noise(70, 109) - .5) * 4, 0, 1))[..., None]; save("oldbone", c)
+    # a drake's wing, cured in smoke: ochre where the light falls through the thin middle, brown towards the fingers (x = 0 and 1) and the wrist (y = 0), veins that leave the fingers and fork towards the free edge
+    c = mix((.29, .275, .22), (.70, .635, .45), np.clip(.30 * noise(110, 111) + .22 * noise(34, 112) + .10 * noise(9, 113) + .62 * np.sin(np.pi * xx) ** .8 * (.45 + .55 * yy) - .04, 0, 1)); g = np.clip((noise(64, 114) - .5) * 2.4, 0, 1) * .34
+    c = c * (1 - g[..., None]) + np.array((.36, .41, .33)) * g[..., None]; from PIL import ImageDraw
+    im = Image.new("L", (N * 2, N * 2), 0); d = ImageDraw.Draw(im); r = np.random.default_rng(115)
+    def vein(x, y, a, w, n):
+        for i in range(n):
+            x1, y1 = x + math.cos(a) * 15, y + math.sin(a) * 15; d.line((x, y, x1, y1), fill=int(min(255, 70 + 34 * w)), width=max(1, round(w))); x, y = x1, y1; a += r.normal() * .10 + (1.25 - a if a < 1.57 else 1.89 - a) * .035; w *= .965
+            if w > 1.6 and r.random() < .13: vein(x, y, a + r.choice((-1, 1)) * (.45 + .3 * r.random()), w * .62, int((n - i) * .7))
+    for q in np.linspace(.04, .86, 8): vein(0, q * 2 * N, .55 + .2 * r.random(), 6, 60); vein(2 * N, (q + .05) * 2 * N, PI - .55 - .2 * r.random(), 6, 60)
+    ve = np.asarray(im.resize((N, N), Image.LANCZOS), float) / 255; c *= (1 - .60 * ve)[..., None]; save("hide", c)
     # what the boats are painted with: chalk blue, apple green, tar; and a pale paint for rims and bands, tinted by the mesh
     save("paintblue", painted((.37, .45, .495), (.44, .42, .39), .50, 31)); save("paintgreen", painted((.42, .46, .33), (.36, .29, .21), .36, 41)); save("painttar", painted((.17, .175, .19), (.42, .41, .39), .30, 51, .05)); save("paintpale", painted((.80, .78, .73), (.42, .38, .33), .35, 61))
     # old bronze, cast in one piece: smooth, brown-gold, verdigris running down from every edge
@@ -118,6 +141,7 @@ def write(ship, out, tex, bake=True):
                     p = pts[me.loops[li].vertex_index]; wet = max(0, min(1, ((.55 + .35 * math.sin(p[2] * .9) + .25 * math.sin(p[2] * 2.3 + 1)) * ship.size - p[1]) / (.9 * ship.size) + .25)); T = PAINT[m.tex]; L = .3 * tint[0] * T[0] + .55 * tint[1] * T[1] + .15 * tint[2] * T[2]
                     salt = .62 * max(0, min(1, 1.25 - (p[1] / ship.size) / (3.4 + .7 * math.sin(p[2] * .5) + .5 * math.sin(p[2] * 1.7 + 2)))) if m.tex != "painttar" else 0  # dried spray takes the colour out of her, most near the water
                     col.data[li].color_srgb = tuple(min(1, sh * ((q * (1 - salt) + min(1, L / t) * salt) * (1 - wet) + g * wet)) for q, g, t in zip(tint, [getattr(ship, "weed", 1) * q for q in (.40, .47, .30)], T)) + (1,); continue
+                if hasattr(m, "dusk"): sh *= m.dusk(np.array(pts[me.loops[li].vertex_index]) / ship.size)  # hollows the light does not reach
                 col.data[li].color_srgb = tuple(min(1, sh * q) for q in tint) + (1,)
         me.materials.append(material(m.tex)); ob = bpy.data.objects.new(m.name, me); ob.matrix_world = Matrix([[*R[i], m.pivot[i]] for i in range(3)] + [[0, 0, 0, 1]]); bpy.context.collection.objects.link(ob)
         t = sum(len(f) - 2 for f in faces); info["meshes"][m.name] = t; info["total"] += t
@@ -134,7 +158,7 @@ def pictures(out):
     for x0, x1, y0, y1, d in ((.055, .225, .06, .245, 1 / 3), (.68, .875, .70, .94, -1 / 3)): a[q(y0):q(y1), q(x0):q(x1)] = a[q(y0):q(y1), q(x0 + d):q(x0 + d) + q(x1) - q(x0)]
     Image.fromarray(a).save(out + "/plaincloth.png")
     return dict(wood_hull=base + "ship wood hull.png", wood_deck=out + "/shipdeck.png", bone=base + "ship bone.png", iron=base + "ship rusty iron.png", rope=base + "ship rope.png", glow=base + "ship lantern glow.png", canvas=out + "/plaincloth.png",
-                **{n: f"{out}/{n}.png" for n in ("ghostwood", "frostcloth", "copper", "ashdeck", "paintblue", "paintgreen", "painttar", "paintpale", "bronze", "plate")})
+                **{n: f"{out}/{n}.png" for n in ("ghostwood", "frostcloth", "copper", "ashdeck", "paintblue", "paintgreen", "painttar", "paintpale", "bronze", "plate", "oldbone", "hide")})
 
 if __name__ == "__main__":
     import fleet

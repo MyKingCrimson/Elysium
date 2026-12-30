@@ -74,7 +74,7 @@ function ShipWash.new(id: string, level: number)
 		id = id, hull = hull, line = line, long = long, n = n, sides = sides, z = z, share = share, wide = wide, flare = flare, y = y, half = half, front = front, heavy = heavy, reach = reach, green = green, size = size, slow = sqrt(size),
 		sheet = ThrownSheet.new({ strips = 2, points = C.Spills[level], rows = C.Rows[level], fine = C.Fine[level], skins = 1, drops = math.floor(C.Drops[level] * (1 + (C.CurtainDrops - 1) * (heavy - 1) / C.Great)), size = hull.length, gap = long * (C.Runs[2] - C.Runs[1]) / C.Spills[level], ends = 0.7 }),
 		window = WashWindow.new(C.Cells[level], C.Foam[level], C.Window * max(1, math.ceil(hull.length / 200)), hull.length),
-		sunk = table.create(all, 0), into = table.create(all, 0), push = table.create(all, 0), wet = table.create(all, false), px = table.create(all, 0), pz = table.create(all, 0), waves = waves, blow = table.create(#sides, 0), low = table.create(#sides, 0), gap = gap, lastX = 0, lastZ = 0, -- how deep the plank lies at each place, how fast it goes down, how hard it throws
+		sunk = table.create(all, 0), into = table.create(all, 0), push = table.create(all, 0), wet = table.create(all, false), px = table.create(all, 0), pz = table.create(all, 0), waves = waves, blow = table.create(#sides, 0), owed = table.create(#sides, 0), level = level, low = table.create(#sides, 0), gap = gap, lastX = 0, lastZ = 0, -- how deep the plank lies at each place, how fast it goes down, how hard it throws
 		deck = 0, port = 0, star = 0, fore = 0, first = true, time = 0, count = 0, s = nil :: any, sea = nil :: any,
 	}, ShipWash)
 end
@@ -152,7 +152,7 @@ function ShipWash.step(self: any, s: any, sea: SeaAt, dt: number)
 				fresh = max(fresh, smooth((self.into[c] / slow - C.BurstFrom) / (C.BurstFull - C.BurstFrom)) * wet)
 				p = max(p, blow * weight * C.Burst * slow * (1 - 0.5 * smooth(k / C.BurstTo)) * wet)
 			end
-			p = min(p, C.Most * slow * heavy ^ 1.2, C.Farthest) * (1 + C.Uneven * low)
+			p = min(p, C.Most * slow * heavy ^ 1.2, C.Farthest * (1 + C.Walls * self.blunt)) * (1 + C.Uneven * low)
 			p = self.push[c] + (p - self.push[c]) * min(dt * (p > self.push[c] and 22 + 12 * low or 9), 1)
 			if i > 1 and self.share[i - 1] >= 0 then
 				p = min(p, self.push[c - 1] * 1.1 + 2 * slow) -- the stem cuts in first, the blow runs aft along her side
@@ -171,6 +171,19 @@ function ShipWash.step(self: any, s: any, sea: SeaAt, dt: number)
 			end
 		end
 		self.blow[q] = max(self.blow[q], fresh)
+		-- and where she digs in, white water goes up over her rail; some of it falls back on her deck
+		local hard = max(self.blow[q] - C.Plume[9], 0) / (1 - C.Plume[9]) * weight
+		self.owed[q] = hard > 0 and self.owed[q] + C.Plume[1] * hard * C.Drops[self.level] / C.Drops[3] * dt or 0
+		while self.owed[q] >= 1 do
+			self.owed[q] -= 1
+			self.count += 1
+			local r1, r2, r3, r4 = roll(self.count, 21), roll(self.count, 22), roll(self.count, 23), roll(self.count, 24)
+			local k = C.Plume[7] * r1 * r1
+			local b = (side.middle + side.turn * breadth(self, k, 0)) * (r1 < 0.3 * self.blunt and r2 or 1)
+			local x, _, z = ShipSim.toWorld(s, b, line.y, line.bow + self.long * k)
+			local out = (r4 < C.Plume[8] and -0.8 or 0.4 + r2) * C.Plume[4] * slow
+			sheet:drop(x + ox, (sea(x, z)), z + oz, ox * out + fx * way * 0.8, (C.Plume[2] + C.Plume[3] * r3 * hard) * slow, oz * out + fz * way * 0.8, (C.Plume[5] + C.Plume[6] * r4 * r4) * self.grain, false, true)
+		end
 	end
 	if self.blunt > 0 then -- between her two corners a wall of a bow pushes one long swell ahead of it
 		local first = 1

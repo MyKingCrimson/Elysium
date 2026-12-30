@@ -196,7 +196,7 @@ def relics(id, k, broke, q):
         for n in pieces(m):
             v = np.array([m.v[i] for j in n for i in m.f[j]]); mid, size = (v.min(0) + v.max(0)) / 2, (v.max(0) - v.min(0)).max()
             if v[:, 1].max() > top or (id == "whiteoak" and mid[2] > 0): continue
-            if (id == "ironside" and v[:, 1].min() > 18) or (id == "jaeger" and mid[2] > 80) or (id == "bulwark" and mid[1] > 72 and size > 30) or (id == "drakewing" and src == name and (mid[2] > 95 or v[:, 1].min() > 44 and mid[2] > -70)) or (id in ("jaeger", "drakewing") and src == name and size < 9 and mid[2] > -75 and (v[:, 1].min() > 22 or q.random() < .6)): continue  # nothing to lie on
+            if (id == "ironside" and v[:, 1].min() > 18) or (id == "jaeger" and mid[2] > 80) or (id == "bulwark" and mid[1] > 72 and size > 30) or (id == "drakewing" and src == name and (mid[2] > -60 and size < 60 or mid[2] > 95 or v[:, 1].min() > 44 and mid[2] > -70)) or (id in ("jaeger", "drakewing") and src == name and size < 9 and mid[2] > -75 and (v[:, 1].min() > 22 or q.random() < .6)): continue  # nothing to lie on
             if src != "Socket" and q.random() > (stay if size < 40 or id in ("jaeger", "drakewing") and abs(mid[2]) < 60 else 1) or (id == "whiteoak" and size < 6 and n[0] % 3): continue
             yield m, n, mid[2] / k < broke
 def wreck(id):

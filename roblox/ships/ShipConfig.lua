@@ -303,7 +303,7 @@ ShipConfig.Hulls = {
 			{ id = "bow", min = v(-38, -21.7, -140), max = v(38, 92, -102) },
 			{ id = "waist", min = v(-42, -21.7, -102), max = v(42, 57, 59) },
 			{ id = "stern", min = v(-40, -21.7, 59), max = v(40, 170, 141) },
-		}, beachable = false, oars = 0, craftable = true, nose = v(12, 30, -148), sit = 0.28, falls = 2, eye = { back = 69, up = 114, side = 190 },
+		}, beachable = false, oars = 0, craftable = true, nose = v(12, 30, -148), sit = 0.42, falls = 2, eye = { back = 69, up = 114, side = 190 },
 	},
 	Drakewing = {
 		name = "Drakewing", lore = "The great hunter of Siren's End. The drake she is built from chased ships for ninety years, and nobody has managed to break it of the habit.",
@@ -321,7 +321,7 @@ ShipConfig.Hulls = {
 			{ id = "bow", min = v(-22, -16.9, -150), max = v(22, 64, -78) },
 			{ id = "waist", min = v(-28.6, -16.9, -78), max = v(28.6, 32, 52) },
 			{ id = "stern", min = v(-25, -16.9, 52), max = v(25, 62, 140) },
-		}, beachable = false, oars = 0, craftable = true, nose = v(16, 32, -205), prow = v(0, 14, -146), sit = 0.28, falls = 2, eye = { back = 122, up = 84, side = 185 },
+		}, beachable = false, oars = 0, craftable = true, nose = v(16, 32, -205), prow = v(0, 14, -146), sit = 0.38, falls = 2, eye = { back = 122, up = 84, side = 185 },
 	},
 } :: { [string]: Hull }
 -- Not here on purpose: Titans (six survive, one per house, none may be built without a
@@ -367,9 +367,9 @@ ShipConfig.Planks = {
 -- How large the boards of a repair are on her: a skiff is not mended with a Jaeger's planking.
 ShipConfig.BoardSize = { Skiff = 0.34, Coaster = 0.52, BellTender = 0.52, StormCutter = 0.6, Lifter = 0.6, Cog = 0.95, Longship = 0.62, WhiteOak = 1.2, Ironside = 1.2, Jaeger = 1.25, Bulwark = 1.7, Drakewing = 1.45 } :: { [string]: number }
 
--- The colour of the sails, all of one colour. Their picture is undyed cloth (ShipMeshes.Pale); a fitted set of sails brings its own.
+-- The colour of the sails, all of one colour. Their picture is undyed cloth (ShipMeshes.Pale); "own" = they keep the picture of their mesh (a drake's hide); a fitted set of sails brings its own.
 ShipConfig.Cloth = "#551523"
-ShipConfig.Cloths = { Coaster = "#EBE0C9", BellTender = "#C6CAC8", StormCutter = "#DECFAB", Lifter = "#A89685", Cog = "#808C69", Longship = "#6B8599", WhiteOak = "#F2EBDC", Ironside = "#9C7258", Bulwark = "#CCDBE0", Drakewing = "#A1756E" } :: { [string]: string } -- plain cloth, no sign on any sail
+ShipConfig.Cloths = { Coaster = "#EBE0C9", BellTender = "#C6CAC8", StormCutter = "#DECFAB", Lifter = "#A89685", Cog = "#808C69", Longship = "#6B8599", WhiteOak = "#F2EBDC", Ironside = "#9C7258", Bulwark = "#CCDBE0", Drakewing = "own" } :: { [string]: string } -- plain cloth, no sign on any sail
 
 -- What a fitted part does to how she looks, besides its own mesh Fit_<id> (ShipMeshes.<hull>Fits): cloth and bow colours, and the light.
 ShipConfig.Looks = {
@@ -488,8 +488,8 @@ ShipConfig.Lines = {
 	WhiteOak = { x = 0, y = 2.77, up = 5.85, bow = -65.4, stern = 66.4, low = { 7.5, 14.4, 17.9, 19.9, 20.0, 19.7, 18.2, 14.6, 7.9 }, high = { 9.6, 15.5, 18.9, 20.1, 20.2, 20.1, 19.3, 15.7, 11.1 } },
 	Ironside = { x = 0, y = 3.05, up = 5.27, bow = -81.6, stern = 76.1, low = { 9.8, 16.2, 20.1, 21.5, 21.7, 21.6, 20.9, 19.1, 17.5 }, high = { 4.8, 13.8, 17.4, 19.1, 19.3, 19.2, 18.2, 16.0, 13.9 } },
 	Jaeger = { x = 0, y = 3.14, up = 6.75, bow = -77.1, stern = 81.7, low = { 8.6, 14.5, 19.3, 21.0, 21.1, 21.0, 20.1, 18.8, 13.8 }, high = { 10.4, 16.8, 19.6, 20.8, 20.9, 20.9, 20.5, 20.0, 17.4 } },
-	Bulwark = { x = 0, y = 6.08, up = 15.60, bow = -131.8, stern = 139.0, low = { 31.8, 39.4, 41.4, 41.6, 41.6, 41.5, 41.0, 39.9, 38.8 }, high = { 29.8, 40.5, 42.1, 42.3, 42.3, 42.3, 41.9, 40.9, 40.2 } },
-	Drakewing = { x = 0, y = 4.73, up = 9.75, bow = -127.9, stern = 132.1, low = { 9.9, 18.6, 25.5, 28.0, 28.4, 28.2, 27.0, 23.2, 15.1 }, high = { 12.0, 21.9, 25.8, 27.9, 28.2, 28.1, 27.3, 26.0, 20.6 } },
+	Bulwark = { x = 0, y = 9.11, up = 15.60, bow = -132.6, stern = 139.3, low = { 29.5, 40.3, 42.0, 42.1, 42.1, 42.0, 41.6, 40.6, 38.3 }, high = { 30.7, 40.3, 42.4, 42.5, 42.5, 42.5, 42.1, 41.1, 39.1 } },
+	Drakewing = { x = 0, y = 6.42, up = 9.75, bow = -128.8, stern = 132.7, low = { 10.7, 20.3, 25.0, 28.7, 28.9, 28.8, 26.9, 24.1, 16.2 }, high = { 12.3, 20.1, 24.8, 28.1, 28.2, 28.1, 26.7, 24.8, 20.4 } },
 } :: { [string]: { x: number, y: number, up: number, bow: number, stern: number, low: { number }, high: { number } } }
 
 -- The water round a hull (ShipWash). Studs, seconds, studs/s; sizes are for a hull of 100 studs.
@@ -502,11 +502,12 @@ ShipConfig.Wash = {
 	Parts = 13, -- parting a flat sea never throws harder than this: she has to fall into it
 	Cut = 1.5, Drop = 1.35, Flat = 0.5, Flare = 0.6, Most = 34, -- how hard parting the sea and falling into it push, a flat side, a flared one, the hardest throw
 	Great = 0.65, GreatFrom = 1.05, GreatFull = 1.35, Longer = 0.4, Veils = { 0.12, 1.2, 2.2 }, Burst = 62, BurstFrom = 3, BurstFull = 10, BurstLasts = 0.55, BurstTo = 0.3, Curtain = { 3.6, 1, 2.6 }, CurtainDrops = 2.2, -- a hull longer than so many hundred studs falls into the sea with so much more weight, whole from the second length, and strikes it with more of her side; of what her lip loses, the share that hangs as fine spray, its size, at least and more
+	Plume = { 420, 26, 36, 15, 2, 3.2, 0.2, 0.4, 0.65 }, -- white water that bursts up where a great bow digs in: patches a second, how fast up at least and more, how fast out, their size at least and more, the share of her length it comes from, how many of them fall back over her deck, from how hard a blow on
 	Gap = { [0] = 5, 3.4, 2.2, 1.5 }, Points = { [0] = 8, 12, 18, 24 }, After = 1.9, Spills = { [0] = 8, 12, 20, 26 }, -- the wave she throws aside: studs between two slices, bits in one, how many times the stretch she throws along it lasts; places where a deck runs off
 	Tilts = 0.3, Uneven = 0.28, -- so much deeper on one side (in beams) counts as leaning hard; how much more that side throws
 	Over = 24, -- thrown harder than this, some of it comes down on her own deck
 	Laps = 0.8, Pile = 0.012, PileMost = 6, Broad = 10, Off = 3, Rises = 16, -- slower than this nothing moves; the sea piling up at her side: how much for the square of a throw, most, breadth, how far out, how fast
-	Farthest = 58, Tame = { 0.85, 1.6, 0.6 }, -- no throw is harder, whatever her size; from so many hundred studs on, over so many more, the rubbing foams that much less
+	Farthest = 62, Walls = 0.35, Tame = { 0.85, 1.6, 0.6 }, -- no throw is harder, whatever her size, but that of a wall of a bow by so much; from so many hundred studs on, over so many more, the rubbing foams that much less
 	Ahead = 2.5, -- how far before a wall of a bow the swell stands
 	Blunt = { 0.5, 0.3, 0.08 }, -- a stem wider than this share of her half beam is a wall, how much wider makes a full one, the share of her length it works on
 	Rubs = { 8, 2, 0.012, 7 }, -- foam a great hull drags along: patches a step, their breadth, how much for each stud a second, how far out

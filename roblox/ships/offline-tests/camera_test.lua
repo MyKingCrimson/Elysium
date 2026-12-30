@@ -1,5 +1,6 @@
 -- Purpose: the camera at the wheel after a hit: both ships stay in the picture while ours turns and rolls. Run from roblox/ships: luau offline-tests/camera_test.lua
 local ShipCamera = require("../ShipCamera")
+local ShipConfig = require("../ShipConfig")
 
 local fails = 0
 local function check(name, ok, note)
@@ -85,6 +86,18 @@ do
 	view.whirl, pose.pitch = nil, 0
 	for i = 1, 60 * 6 do _, y, _, _, pitch = ShipCamera.frame(cam, 5 + i / 60, 1 / 60, view) end
 	check("and stands as before when she is clear", math.abs(y - y0) < 1.5 and math.abs(pitch + 0.2) < 0.01)
+end
+
+-- a hull with a tower behind her wheel: the tower's face never tips through the camera, however she pitches
+for _, id in { "Bulwark", "Drakewing" } do
+	local eye, least = ShipConfig.hull(id).eye, math.huge
+	for deg = -20, 20, 2 do
+		local a = math.rad(deg)
+		local pose = { x = 0, y = 0, z = 0, yaw = 0, roll = 0, pitch = a }
+		local _, _, z = ShipCamera.frame(ShipCamera.new(0, 0), 0, 1 / 60, { pose = pose, hull = id, sail = 2, look = { yaw = 0, pitch = -0.2 }, aiming = false, foe = nil, aspect = 16 / 9, sea = function() return -100 end })
+		least = math.min(least, eye.back * math.cos(a) + eye.up * math.sin(a) - z + 6)
+	end
+	check(id .. ": what stands behind her wheel never tips through the camera", least > 0, string.format("%.1f studs to spare", least))
 end
 
 print(fails == 0 and "ALL OK" or fails .. " FAILED")

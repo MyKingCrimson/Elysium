@@ -324,7 +324,7 @@ ShipConfig.Hulls = {
 			{ id = "bow", min = v(-38, -21.7, -140), max = v(38, 92, -102) },
 			{ id = "waist", min = v(-42, -21.7, -102), max = v(42, 57, 59) },
 			{ id = "stern", min = v(-40, -21.7, 59), max = v(40, 170, 141) },
-		}, beachable = false, oars = 0, craftable = true, nose = v(12, 30, -148), sit = 0.28, falls = 2, eye = { back = 69, up = 114, side = 190 },
+		}, beachable = false, oars = 0, craftable = true, nose = v(12, 30, -148), sit = 0.42, falls = 2, eye = { back = 69, up = 114, side = 190 },
 	},
 	Drakewing = {
 		name = "Drakewing", lore = "The great hunter of Siren's End. The drake she is built from chased ships for ninety years, and nobody has managed to break it of the habit.",
@@ -342,7 +342,7 @@ ShipConfig.Hulls = {
 			{ id = "bow", min = v(-22, -16.9, -150), max = v(22, 64, -78) },
 			{ id = "waist", min = v(-28.6, -16.9, -78), max = v(28.6, 32, 52) },
 			{ id = "stern", min = v(-25, -16.9, 52), max = v(25, 62, 140) },
-		}, beachable = false, oars = 0, craftable = true, nose = v(16, 32, -205), prow = v(0, 14, -146), sit = 0.28, falls = 2, eye = { back = 122, up = 84, side = 185 },
+		}, beachable = false, oars = 0, craftable = true, nose = v(16, 32, -205), prow = v(0, 14, -146), sit = 0.38, falls = 2, eye = { back = 122, up = 84, side = 185 },
 	},
 } :: { [string]: Hull }
 -- Not here on purpose: Titans (six survive, one per house, none may be built without a
@@ -388,9 +388,9 @@ ShipConfig.Planks = {
 -- How large the boards of a repair are on her: a skiff is not mended with a Jaeger's planking.
 ShipConfig.BoardSize = { Skiff = 0.34, Coaster = 0.52, BellTender = 0.52, StormCutter = 0.6, Lifter = 0.6, Cog = 0.95, Longship = 0.62, WhiteOak = 1.2, Ironside = 1.2, Jaeger = 1.25, Bulwark = 1.7, Drakewing = 1.45 } :: { [string]: number }
 
--- The colour of the sails, all of one colour. Their picture is undyed cloth (ShipMeshes.Pale); a fitted set of sails brings its own.
+-- The colour of the sails, all of one colour. Their picture is undyed cloth (ShipMeshes.Pale); "own" = they keep the picture of their mesh (a drake's hide); a fitted set of sails brings its own.
 ShipConfig.Cloth = "#551523"
-ShipConfig.Cloths = { Coaster = "#EBE0C9", BellTender = "#C6CAC8", StormCutter = "#DECFAB", Lifter = "#A89685", Cog = "#808C69", Longship = "#6B8599", WhiteOak = "#F2EBDC", Ironside = "#9C7258", Bulwark = "#CCDBE0", Drakewing = "#A1756E" } :: { [string]: string } -- plain cloth, no sign on any sail
+ShipConfig.Cloths = { Coaster = "#EBE0C9", BellTender = "#C6CAC8", StormCutter = "#DECFAB", Lifter = "#A89685", Cog = "#808C69", Longship = "#6B8599", WhiteOak = "#F2EBDC", Ironside = "#9C7258", Bulwark = "#CCDBE0", Drakewing = "own" } :: { [string]: string } -- plain cloth, no sign on any sail
 
 -- What a fitted part does to how she looks, besides its own mesh Fit_<id> (ShipMeshes.<hull>Fits): cloth and bow colours, and the light.
 ShipConfig.Looks = {
@@ -509,8 +509,8 @@ ShipConfig.Lines = {
 	WhiteOak = { x = 0, y = 2.77, up = 5.85, bow = -65.4, stern = 66.4, low = { 7.5, 14.4, 17.9, 19.9, 20.0, 19.7, 18.2, 14.6, 7.9 }, high = { 9.6, 15.5, 18.9, 20.1, 20.2, 20.1, 19.3, 15.7, 11.1 } },
 	Ironside = { x = 0, y = 3.05, up = 5.27, bow = -81.6, stern = 76.1, low = { 9.8, 16.2, 20.1, 21.5, 21.7, 21.6, 20.9, 19.1, 17.5 }, high = { 4.8, 13.8, 17.4, 19.1, 19.3, 19.2, 18.2, 16.0, 13.9 } },
 	Jaeger = { x = 0, y = 3.14, up = 6.75, bow = -77.1, stern = 81.7, low = { 8.6, 14.5, 19.3, 21.0, 21.1, 21.0, 20.1, 18.8, 13.8 }, high = { 10.4, 16.8, 19.6, 20.8, 20.9, 20.9, 20.5, 20.0, 17.4 } },
-	Bulwark = { x = 0, y = 6.08, up = 15.60, bow = -131.8, stern = 139.0, low = { 31.8, 39.4, 41.4, 41.6, 41.6, 41.5, 41.0, 39.9, 38.8 }, high = { 29.8, 40.5, 42.1, 42.3, 42.3, 42.3, 41.9, 40.9, 40.2 } },
-	Drakewing = { x = 0, y = 4.73, up = 9.75, bow = -127.9, stern = 132.1, low = { 9.9, 18.6, 25.5, 28.0, 28.4, 28.2, 27.0, 23.2, 15.1 }, high = { 12.0, 21.9, 25.8, 27.9, 28.2, 28.1, 27.3, 26.0, 20.6 } },
+	Bulwark = { x = 0, y = 9.11, up = 15.60, bow = -132.6, stern = 139.3, low = { 29.5, 40.3, 42.0, 42.1, 42.1, 42.0, 41.6, 40.6, 38.3 }, high = { 30.7, 40.3, 42.4, 42.5, 42.5, 42.5, 42.1, 41.1, 39.1 } },
+	Drakewing = { x = 0, y = 6.42, up = 9.75, bow = -128.8, stern = 132.7, low = { 10.7, 20.3, 25.0, 28.7, 28.9, 28.8, 26.9, 24.1, 16.2 }, high = { 12.3, 20.1, 24.8, 28.1, 28.2, 28.1, 26.7, 24.8, 20.4 } },
 } :: { [string]: { x: number, y: number, up: number, bow: number, stern: number, low: { number }, high: { number } } }
 
 -- The water round a hull (ShipWash). Studs, seconds, studs/s; sizes are for a hull of 100 studs.
@@ -523,11 +523,12 @@ ShipConfig.Wash = {
 	Parts = 13, -- parting a flat sea never throws harder than this: she has to fall into it
 	Cut = 1.5, Drop = 1.35, Flat = 0.5, Flare = 0.6, Most = 34, -- how hard parting the sea and falling into it push, a flat side, a flared one, the hardest throw
 	Great = 0.65, GreatFrom = 1.05, GreatFull = 1.35, Longer = 0.4, Veils = { 0.12, 1.2, 2.2 }, Burst = 62, BurstFrom = 3, BurstFull = 10, BurstLasts = 0.55, BurstTo = 0.3, Curtain = { 3.6, 1, 2.6 }, CurtainDrops = 2.2, -- a hull longer than so many hundred studs falls into the sea with so much more weight, whole from the second length, and strikes it with more of her side; of what her lip loses, the share that hangs as fine spray, its size, at least and more
+	Plume = { 420, 26, 36, 15, 2, 3.2, 0.2, 0.4, 0.65 }, -- white water that bursts up where a great bow digs in: patches a second, how fast up at least and more, how fast out, their size at least and more, the share of her length it comes from, how many of them fall back over her deck, from how hard a blow on
 	Gap = { [0] = 5, 3.4, 2.2, 1.5 }, Points = { [0] = 8, 12, 18, 24 }, After = 1.9, Spills = { [0] = 8, 12, 20, 26 }, -- the wave she throws aside: studs between two slices, bits in one, how many times the stretch she throws along it lasts; places where a deck runs off
 	Tilts = 0.3, Uneven = 0.28, -- so much deeper on one side (in beams) counts as leaning hard; how much more that side throws
 	Over = 24, -- thrown harder than this, some of it comes down on her own deck
 	Laps = 0.8, Pile = 0.012, PileMost = 6, Broad = 10, Off = 3, Rises = 16, -- slower than this nothing moves; the sea piling up at her side: how much for the square of a throw, most, breadth, how far out, how fast
-	Farthest = 58, Tame = { 0.85, 1.6, 0.6 }, -- no throw is harder, whatever her size; from so many hundred studs on, over so many more, the rubbing foams that much less
+	Farthest = 62, Walls = 0.35, Tame = { 0.85, 1.6, 0.6 }, -- no throw is harder, whatever her size, but that of a wall of a bow by so much; from so many hundred studs on, over so many more, the rubbing foams that much less
 	Ahead = 2.5, -- how far before a wall of a bow the swell stands
 	Blunt = { 0.5, 0.3, 0.08 }, -- a stem wider than this share of her half beam is a wall, how much wider makes a full one, the share of her length it works on
 	Rubs = { 8, 2, 0.012, 7 }, -- foam a great hull drags along: patches a step, their breadth, how much for each stud a second, how far out
@@ -3127,7 +3128,10 @@ function ShipCamera.frame(c: Cam, now: number, dt: number, v: View): (number, nu
 			k = k * k * (3 - 2 * k)
 			local away = (eye.back + (eye.side - eye.back) * k) * (1 + CFG.Wider * c.wide * k)
 			local over = eye.up + (hull.length * CFG.SideUp / 100 - eye.up) * k
-			return pose.x + sin(yaw) * away, c.y + over + math.min(hull.length * CFG.PeekUp, CFG.PeekMax) * c.peek - away * math.tan(lean), pose.z + cos(yaw) * away
+			-- it goes with her as she pitches, or what stands behind it would tip through it; only the horizon stays level
+			local tip = clamp(pose.pitch or 0, -0.5, 0.5) * (1 - k)
+			away = away * cos(tip) + eye.up * sin(tip)
+			return pose.x + sin(yaw) * away, c.y + over - eye.back * sin(tip) * 0.6 + math.min(hull.length * CFG.PeekUp, CFG.PeekMax) * c.peek - away * math.tan(lean), pose.z + cos(yaw) * away
 		end
 		local back = (hull.length * 0.62 + CFG.Back * clamp(hull.length / CFG.SmallShip, 0.4, 1) + ShipSim.stage(v.sail, "cameraBack")) * (1 - 0.35 * broad) * (v.aiming and CFG.AimZoom or 1) * (1 + CFG.Wider * c.wide)
 		local up = (CFG.Up + (CFG.SideUp - CFG.Up) * broad) * math.max(hull.length / 100, 0.3)
@@ -3548,7 +3552,7 @@ function ThrownSheet.step(self: any, dt: number, surface: Surface, landed: Lande
 				if hash(g, 1, 3) < dt / slow * C.Sheds * self.drops / 200 then
 					local s = slow * 6
 					local mist = hash(g, 6, 3) < C.Mist
-					self:drop(px[o], py[o], pz[o], vx[o] + (hash(g, 2, 3) - 0.5) * s, vy[o] + (hash(g, 3, 3) - 0.4) * s, vz[o] + (hash(g, 4, 3) - 0.5) * s, (mist and C.Puff[1] + C.Puff[2] * hash(g, 5, 3) or C.Bead[1] + C.Bead[2] * hash(g, 5, 3) ^ 3) * self.size, mist)
+					self:drop(px[o], py[o], pz[o], vx[o] + (hash(g, 2, 3) - 0.5) * s, vy[o] + (hash(g, 3, 3) - 0.4) * s, vz[o] + (hash(g, 4, 3) - 0.5) * s, (mist and C.Puff[1] + C.Puff[2] * hash(g, 5, 3) or C.Bead[1] + C.Bead[2] * hash(g, 5, 3) ^ 3) * self.size * (mist and self.size > 1.5 and 0.5 or 1), mist and self.size <= 1.5, mist and self.size > 1.5) -- at a great side fine spray would hang there like smoke
 				end
 			end
 		end
@@ -4794,7 +4798,7 @@ function ShipWash.new(id: string, level: number)
 		id = id, hull = hull, line = line, long = long, n = n, sides = sides, z = z, share = share, wide = wide, flare = flare, y = y, half = half, front = front, heavy = heavy, reach = reach, green = green, size = size, slow = sqrt(size),
 		sheet = ThrownSheet.new({ strips = 2, points = C.Spills[level], rows = C.Rows[level], fine = C.Fine[level], skins = 1, drops = math.floor(C.Drops[level] * (1 + (C.CurtainDrops - 1) * (heavy - 1) / C.Great)), size = hull.length, gap = long * (C.Runs[2] - C.Runs[1]) / C.Spills[level], ends = 0.7 }),
 		window = WashWindow.new(C.Cells[level], C.Foam[level], C.Window * max(1, math.ceil(hull.length / 200)), hull.length),
-		sunk = table.create(all, 0), into = table.create(all, 0), push = table.create(all, 0), wet = table.create(all, false), px = table.create(all, 0), pz = table.create(all, 0), waves = waves, blow = table.create(#sides, 0), low = table.create(#sides, 0), gap = gap, lastX = 0, lastZ = 0, -- how deep the plank lies at each place, how fast it goes down, how hard it throws
+		sunk = table.create(all, 0), into = table.create(all, 0), push = table.create(all, 0), wet = table.create(all, false), px = table.create(all, 0), pz = table.create(all, 0), waves = waves, blow = table.create(#sides, 0), owed = table.create(#sides, 0), level = level, low = table.create(#sides, 0), gap = gap, lastX = 0, lastZ = 0, -- how deep the plank lies at each place, how fast it goes down, how hard it throws
 		deck = 0, port = 0, star = 0, fore = 0, first = true, time = 0, count = 0, s = nil :: any, sea = nil :: any,
 	}, ShipWash)
 end
@@ -4872,7 +4876,7 @@ function ShipWash.step(self: any, s: any, sea: SeaAt, dt: number)
 				fresh = max(fresh, smooth((self.into[c] / slow - C.BurstFrom) / (C.BurstFull - C.BurstFrom)) * wet)
 				p = max(p, blow * weight * C.Burst * slow * (1 - 0.5 * smooth(k / C.BurstTo)) * wet)
 			end
-			p = min(p, C.Most * slow * heavy ^ 1.2, C.Farthest) * (1 + C.Uneven * low)
+			p = min(p, C.Most * slow * heavy ^ 1.2, C.Farthest * (1 + C.Walls * self.blunt)) * (1 + C.Uneven * low)
 			p = self.push[c] + (p - self.push[c]) * min(dt * (p > self.push[c] and 22 + 12 * low or 9), 1)
 			if i > 1 and self.share[i - 1] >= 0 then
 				p = min(p, self.push[c - 1] * 1.1 + 2 * slow) -- the stem cuts in first, the blow runs aft along her side
@@ -4891,6 +4895,19 @@ function ShipWash.step(self: any, s: any, sea: SeaAt, dt: number)
 			end
 		end
 		self.blow[q] = max(self.blow[q], fresh)
+		-- and where she digs in, white water goes up over her rail; some of it falls back on her deck
+		local hard = max(self.blow[q] - C.Plume[9], 0) / (1 - C.Plume[9]) * weight
+		self.owed[q] = hard > 0 and self.owed[q] + C.Plume[1] * hard * C.Drops[self.level] / C.Drops[3] * dt or 0
+		while self.owed[q] >= 1 do
+			self.owed[q] -= 1
+			self.count += 1
+			local r1, r2, r3, r4 = roll(self.count, 21), roll(self.count, 22), roll(self.count, 23), roll(self.count, 24)
+			local k = C.Plume[7] * r1 * r1
+			local b = (side.middle + side.turn * breadth(self, k, 0)) * (r1 < 0.3 * self.blunt and r2 or 1)
+			local x, _, z = ShipSim.toWorld(s, b, line.y, line.bow + self.long * k)
+			local out = (r4 < C.Plume[8] and -0.8 or 0.4 + r2) * C.Plume[4] * slow
+			sheet:drop(x + ox, (sea(x, z)), z + oz, ox * out + fx * way * 0.8, (C.Plume[2] + C.Plume[3] * r3 * hard) * slow, oz * out + fz * way * 0.8, (C.Plume[5] + C.Plume[6] * r4 * r4) * self.grain, false, true)
+		end
 	end
 	if self.blunt > 0 then -- between her two corners a wall of a bow pushes one long swell ahead of it
 		local first = 1
@@ -8028,6 +8045,9 @@ end
 
 -- Dyed cloth or other bow wood: the pale picture in the wanted colour over the part's own.
 local function dye(self: any, part: BasePart, color: string)
+	if color == "own" then -- hide, not cloth: it keeps the picture it came with
+		return
+	end
 	local meshes = ReplicatedStorage:FindFirstChild("ShipMeshes")
 	local pale = meshes and meshes:FindFirstChild("Pale")
 	if pale then

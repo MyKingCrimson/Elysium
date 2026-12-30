@@ -98,7 +98,10 @@ function ShipCamera.frame(c: Cam, now: number, dt: number, v: View): (number, nu
 			k = k * k * (3 - 2 * k)
 			local away = (eye.back + (eye.side - eye.back) * k) * (1 + CFG.Wider * c.wide * k)
 			local over = eye.up + (hull.length * CFG.SideUp / 100 - eye.up) * k
-			return pose.x + sin(yaw) * away, c.y + over + math.min(hull.length * CFG.PeekUp, CFG.PeekMax) * c.peek - away * math.tan(lean), pose.z + cos(yaw) * away
+			-- it goes with her as she pitches, or what stands behind it would tip through it; only the horizon stays level
+			local tip = clamp(pose.pitch or 0, -0.5, 0.5) * (1 - k)
+			away = away * cos(tip) + eye.up * sin(tip)
+			return pose.x + sin(yaw) * away, c.y + over - eye.back * sin(tip) * 0.6 + math.min(hull.length * CFG.PeekUp, CFG.PeekMax) * c.peek - away * math.tan(lean), pose.z + cos(yaw) * away
 		end
 		local back = (hull.length * 0.62 + CFG.Back * clamp(hull.length / CFG.SmallShip, 0.4, 1) + ShipSim.stage(v.sail, "cameraBack")) * (1 - 0.35 * broad) * (v.aiming and CFG.AimZoom or 1) * (1 + CFG.Wider * c.wide)
 		local up = (CFG.Up + (CFG.SideUp - CFG.Up) * broad) * math.max(hull.length / 100, 0.3)
