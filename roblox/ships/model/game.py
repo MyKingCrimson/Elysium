@@ -178,7 +178,7 @@ def wreck(id):
         if half == "Fore" and s.post: r.tube([(0, 1.2, s.post["z"]), (0, s.post["foot"], s.post["z"]), (.2, s.post["foot"] + .9, s.post["z"])], [.5, .42, .04], 6, up=(0, 0, 1))
         # lay her down: on the turn of her bilge, broken end lower
         c, sn = math.cos(lean), math.sin(lean); R = np.array([[c, -sn, 0], [sn, c, 0], [0, 0, 1]]) @ rotx(.07 if half == "Fore" else -.05); all_ = [p for m in (h, r, d) for p in m.v]; mid = np.array(all_).mean(0) * V(0, 0, 1); low = min((R @ (p - mid))[1] for p in all_)
-        for m in (h, r, d): m.v = [R @ (p - mid) - V(0, low + s.D * .22, 0) + V(0, 0, mid[2] + (-s.L * .16 if half == "Fore" else s.L * .12)) for p in m.v]
+        for m in (h, r, d): m.v = [R @ (p - mid) - V(0, low + s.D * .95, 0) + V(0, 0, mid[2] + (-s.L * .16 if half == "Fore" else s.L * .12)) for p in m.v]
     if s.post:  # her mast beside her
         a, b = V(s.B * 1.5, .3, -s.L * .55), V(s.B * 2.2, .1, s.L * .75); o.m("RibsFore", "wood_hull", 30).tube([a + (b - a) * e for e in np.linspace(0, 1, 5)], [.45, .42, .36, .28, .18], 6, up=(0, 1, 0))
     return o.grow(k)

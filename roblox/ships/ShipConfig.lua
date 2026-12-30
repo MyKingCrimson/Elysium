@@ -257,7 +257,7 @@ ShipConfig.HullOrder = { "Skiff", "Coaster", "BellTender", "StormCutter", "Lifte
 ShipConfig.Lamps = {
 	Jaeger = { stern = v(0, 27, 48), prow = v(0, 19.5, -74) }, WhiteOak = { stern = v(0, 22.7, 40), prow = v(0, 16.4, -62) },
 	StormCutter = { stern = v(0, 13.2, 39.2), prow = v(0, 14.4, -38.4) }, Lifter = { stern = v(16.2, 16.7, 35.1), prow = v(16.2, 13.3, -47.1) },
-	Cog = { stern = v(3, 34.8, 46.2), prow = v(0, 28.5, -57.4) }, Longship = { stern = v(0, 27.5, 51.8), prow = v(0, 17.9, -60.7) },
+	Cog = { stern = v(3, 34.8, 46.2), prow = v(0, 28.5, -57.4) }, Longship = { stern = v(0, 20.3, 51.6), prow = v(0, 17.9, -60.7) },
 	Skiff = { stern = v(0, 5, 11.2), prow = v(0, 6.2, -14.9) }, Coaster = { stern = v(2.6, 8.9, 20), prow = v(0, 12.2, -23.8) }, BellTender = { stern = v(7.8, 9.3, 18.9), prow = v(0, 12, -27.7) },
 } :: { [string]: { stern: Vec, prow: Vec } }
 
@@ -289,7 +289,7 @@ ShipConfig.BoardSize = { Skiff = 0.34, Coaster = 0.52, BellTender = 0.52, StormC
 
 -- The colour of the sails, all of one colour. Their picture is undyed cloth (ShipMeshes.Pale); a fitted set of sails brings its own.
 ShipConfig.Cloth = "#551523"
-ShipConfig.Cloths = { Coaster = "#FFF0CC", BellTender = "#C6CAC8", StormCutter = "#FFD680", Lifter = "#C2A180", Cog = "#A3BA70", Longship = "#618FB2" } :: { [string]: string } -- plain cloth, no sign on any sail
+ShipConfig.Cloths = { Coaster = "#EBE0C9", BellTender = "#C6CAC8", StormCutter = "#DECFAB", Lifter = "#A89685", Cog = "#808C69", Longship = "#6B8599" } :: { [string]: string } -- plain cloth, no sign on any sail
 
 -- What a fitted part does to how she looks, besides its own mesh Fit_<id> (ShipMeshes.<hull>Fits): cloth and bow colours, and the light.
 ShipConfig.Looks = {

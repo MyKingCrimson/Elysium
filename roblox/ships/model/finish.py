@@ -17,6 +17,8 @@ def noise(cell, seed, stretch=(1, 1)):
 def mix(a, b, k): return np.array(a)[None, None] * (1 - k[..., None]) + np.array(b)[None, None] * k[..., None]
 line = lambda d, w: np.exp(-(d / w) ** 2)
 
+PAINT = dict(paintblue=(.37, .45, .495), paintgreen=(.42, .46, .33), painttar=(.17, .175, .19), paintpale=(.80, .78, .73))  # the middle colour of each picture
+
 def painted(base, bare, worn, seed, streak=.12):
     """Four boards of old paint to the picture, running along x: chalky, thin at the edges, gone down to the grey wood where hands, ropes and stones have been."""
     v = yy * 4; k = np.floor(v).astype(int); fr = v - k; edge = np.minimum(fr, 1 - fr); tone = np.random.default_rng(seed).random(4)[np.clip(k, 0, 3)]
@@ -63,7 +65,7 @@ def paint(out):
     c = mix((.62, .60, .58), (1.0, 1.0, .98), np.clip(.5 * noise(40, 9) + .5 * noise(9, 10, (.6, 5)), 0, 1)); c *= (1 - .5 * np.maximum(line(ex, .02), line(ey, .025)))[..., None]
     save("copper", c)
     # what the boats are painted with: chalk blue, apple green, tar; and a pale paint for rims and bands, tinted by the mesh
-    save("paintblue", painted((.35, .46, .525), (.44, .42, .39), .50, 31)); save("paintgreen", painted((.42, .49, .20), (.36, .29, .21), .36, 41)); save("painttar", painted((.17, .175, .19), (.42, .41, .39), .30, 51, .05)); save("paintpale", painted((.80, .78, .73), (.42, .38, .33), .35, 61))
+    save("paintblue", painted((.37, .45, .495), (.44, .42, .39), .50, 31)); save("paintgreen", painted((.42, .46, .33), (.36, .29, .21), .36, 41)); save("painttar", painted((.17, .175, .19), (.42, .41, .39), .30, 51, .05)); save("paintpale", painted((.80, .78, .73), (.42, .38, .33), .35, 61))
     # old bronze, cast in one piece: smooth, brown-gold, verdigris running down from every edge
     c = mix((.56, .40, .19), (.88, .67, .34), np.clip(.55 * noise(90, 81) + .30 * noise(22, 82) + .15 * noise(4, 83), 0, 1)); g = np.clip((noise(14, 84, (.6, 9)) * .7 + noise(40, 85, (1, 3)) * .45 - .58) * 4.5, 0, 1) * (.45 + .55 * noise(6, 86, (.7, 4)))
     save("bronze", c * (1 - .82 * g[..., None]) + np.array((.42, .72, .60)) * .82 * g[..., None])
@@ -110,7 +112,9 @@ def write(ship, out, tex, bake=True):
                             if tree.ray_cast(o, d, reach)[0] is not None: hit += w
                     sh = 1 - .70 * (hit / max(tot, 1e-6)) ** 1.1
                 if m.name == "HullPaint" and bake:  # weed and wet below, ragged at its edge
-                    p = pts[me.loops[li].vertex_index]; wet = max(0, min(1, ((.55 + .35 * math.sin(p[2] * .9) + .25 * math.sin(p[2] * 2.3 + 1)) * ship.size - p[1]) / (.9 * ship.size) + .25)); col.data[li].color_srgb = tuple(min(1, sh * (q * (1 - wet) + g * wet)) for q, g in zip(tint, (.40, .47, .30))) + (1,); continue
+                    p = pts[me.loops[li].vertex_index]; wet = max(0, min(1, ((.55 + .35 * math.sin(p[2] * .9) + .25 * math.sin(p[2] * 2.3 + 1)) * ship.size - p[1]) / (.9 * ship.size) + .25)); T = PAINT[m.tex]; L = .3 * tint[0] * T[0] + .55 * tint[1] * T[1] + .15 * tint[2] * T[2]
+                    salt = .62 * max(0, min(1, 1.25 - (p[1] / ship.size) / (3.4 + .7 * math.sin(p[2] * .5) + .5 * math.sin(p[2] * 1.7 + 2)))) if m.tex != "painttar" else 0  # dried spray takes the colour out of her, most near the water
+                    col.data[li].color_srgb = tuple(min(1, sh * ((q * (1 - salt) + min(1, L / t) * salt) * (1 - wet) + g * wet)) for q, g, t in zip(tint, (.40, .47, .30), T)) + (1,); continue
                 col.data[li].color_srgb = tuple(min(1, sh * q) for q in tint) + (1,)
         me.materials.append(material(m.tex)); ob = bpy.data.objects.new(m.name, me); ob.matrix_world = Matrix([[*R[i], m.pivot[i]] for i in range(3)] + [[0, 0, 0, 1]]); bpy.context.collection.objects.link(ob)
         t = sum(len(f) - 2 for f in faces); info["meshes"][m.name] = t; info["total"] += t

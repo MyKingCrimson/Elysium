@@ -52,25 +52,26 @@ module.exports={
  ccoas:C('coaster',1.35,47,12.6,1.4,{hull:{l:22,b:8,low:-3}}),ccut:C('cutter',1.35,112,20,2.6),cjae:C('jaeger',1.3,243,35,20),
  // class one on her own ShipSim (rides), people at the game's posts
  one_skiff:O('skiff','Skiff',{helm:[-20,9,-24,3.4],at:[0,0],fov:48,dress:{row:ROW,crew:[A('Fisher',0,1.02,-.8,P,'row',{hold:{hull:'Skiff',...ROW,rudder:0}})]}}),
- one_coaster:O('coaster','Coaster',{helm:[-31,10,-38,14.5],at:[1,0],fov:62,dress:{net:1,spray:{z:-23.5,b:1.2,n:34},crew:[A('BoatWoman',0,1.9,16,0,'tiller',{hold:{hull:'Coaster',sail:3,rudder:0}}),A('Fisher',4.4,1.9,-5.6,-.6,'look'),A('BayMender',0,3.95,-15.2,.1,'look',{ph:.4})]}}),
- one_bell:O('bellboat','BellTender',{helm:[-40,9,-44,13],at:[2,0],fov:56,dress:{spray:{z:-26,b:2.2,s:3.4,n:34},crew:[A('BoatCaptain',-1.8,2.2,18.6,0,'tiller',{hold:{hull:'BellTender',sail:1,rudder:0}}),A('SeWright',-6.6,2.2,3.2,P/2,'rail'),A('SeCaller',0,2.2,-17.4,0,'look')]}}),
+ one_coaster:O('coaster','Coaster',{helm:[-31,10,-38,14.5],at:[1,0],fov:62,dress:{net:1,spray:{z:-23.5,b:1.2},crew:[A('BoatWoman',0,1.9,16,0,'tiller',{hold:{hull:'Coaster',sail:3,rudder:0}}),A('Fisher',4.4,1.9,-5.6,-.6,'look'),A('BayMender',0,3.95,-15.2,.1,'look',{ph:.4})]}}),
+ one_bell:O('bellboat','BellTender',{helm:[-40,9,-44,13],at:[2,0],fov:56,dress:{spray:{z:-26,b:2.2,s:3.4},crew:[A('BoatCaptain',-1.8,2.2,18.6,0,'tiller',{hold:{hull:'BellTender',sail:1,rudder:0}}),A('SeWright',-6.6,2.2,3.2,P/2,'rail'),A('SeCaller',0,2.2,-17.4,0,'look')]}}),
  // parts and damage, on the sea
  fit_coaster:O('coaster','Coaster',{helm:[-33,11,-40,16],at:[1,0],fov:62,dress:{furled:1,net:1,fit:['IronBeak','PaintedEyes','IronStrakes','RedLantern','ShodRudder','DeepKeel'],crew:[A('BoatWoman',0,1.9,16,0,'tiller',{hold:{hull:'Coaster',sail:0,rudder:0}})]}}),
  fit_bell:O('bellboat','BellTender',{helm:[-42,10,-48,15],at:[-2,0],fov:58,dress:{fit:['DrakeSkull','HidePlating','DrownedLantern'],fitLight:'#ffd9a0',crew:[A('BoatCaptain',-1.8,2.2,18.6,0,'tiller',{hold:{hull:'BellTender',sail:1,rudder:0}}),A('SeWright',-6.6,2.2,3.2,P/2,'rail')]}}),
  lost_coaster:O('coaster','Coaster',{helm:[-40,24,-46,4],at:[2,-14],fov:58,dress:{net:1,fallen:{foot:6.75,z:-4.71,turn:-1.78,parts:['MastMain','IronMain','SailLug']},crew:[A('BoatWoman',0,1.9,16,0,'tiller',{hold:{hull:'Coaster',sail:0,rudder:0}}),A('Fisher',-4.6,1.9,1.4,P/2,'rail')]}}),
  // the same three from the captain's own place, straight behind (ShipCamera)
  see_skiff:see('skiff','Skiff',27,-.8,1.02,{row:ROW,crew:[A('BoatWoman',0,1.02,-.8,P,'row',{hold:{hull:'Skiff',...ROW,rudder:0}})]}),
- see_coaster:see('coaster','Coaster',45,16,1.9,{net:1,spray:{z:-23.5,b:1.2,n:34},crew:[A('BoatWoman',0,1.9,16,0,'tiller',{hold:{hull:'Coaster',sail:3,rudder:0}}),A('Fisher',-4.6,1.9,1.4,P/2,'rail'),A('BayMender',0,3.95,-15.2,.1,'look')]}),
- see_bell:see('bellboat','BellTender',51,18.6,2.2,{spray:{z:-26,b:2.2,s:3.4,n:34},crew:[A('BoatWoman',-1.8,2.2,18.6,0,'tiller',{hold:{hull:'BellTender',sail:1,rudder:0}}),A('SeWright',-6.6,2.2,3.2,P/2,'rail'),A('SeCaller',0,2.2,-17.4,0,'look')]}),
+ see_coaster:see('coaster','Coaster',45,16,1.9,{net:1,spray:{z:-23.5,b:1.2},crew:[A('BoatWoman',0,1.9,16,0,'tiller',{hold:{hull:'Coaster',sail:3,rudder:0}}),A('Fisher',-4.6,1.9,1.4,P/2,'rail'),A('BayMender',0,3.95,-15.2,.1,'look')]}),
+ see_bell:see('bellboat','BellTender',51,18.6,2.2,{spray:{z:-26,b:2.2,s:3.4},crew:[A('BoatWoman',-1.8,2.2,18.6,0,'tiller',{hold:{hull:'BellTender',sail:1,rudder:0}}),A('SeWright',-6.6,2.2,3.2,P/2,'rail'),A('SeCaller',0,2.2,-17.4,0,'look')]}),
  // class two, people at the game's posts (Muster, ShipCrew)
- one_cutter:O('cutter','StormCutter',{shade:110,helm:[-52,12,-46,27],at:[-3,0],fov:70,dress:{spray:{z:-34,b:2,s:4.4,n:40},crew:CUT}}),
- one_lifter:O('lifter','Lifter',{shade:110,helm:[-58,19,-60,19],at:[-2,0],fov:62,dress:{spray:{z:-41,b:9,s:3.6,n:30},crew:LIFT}}),
- one_cog:O('cog','Cog',{shade:110,helm:[-70,15,-52,30],at:[-2,0],fov:66,dress:{spray:{z:-44,b:5,s:5,n:36},crew:COG}}),
- one_longship:O('longship','Longship',{shade:120,helm:[-92,13,-50,21],at:[-4,0],fov:62,dress:{bank:BANK(3),helm:0,spray:{z:-44,b:2,s:3.6,n:34},crew:LONG(3)}}),
+ one_cutter:O('cutter','StormCutter',{shade:110,helm:[-74,14,-74,35],at:[4,0],fov:62,dress:{spray:{z:-34,b:2,s:4.4},crew:CUT}}),
+ one_lifter:O('lifter','Lifter',{shade:110,helm:[-70,20,-74,28],at:[-2,0],fov:60,dress:{spray:{z:-41,b:1.6,s:3.4,twin:16.2},crew:LIFT}}),
+ one_cog:O('cog','Cog',{shade:110,helm:[-88,17,-72,36],at:[0,0],fov:60,dress:{spray:{z:-44,b:5,s:5},crew:COG}}),
+ one_longship:O('longship','Longship',{shade:120,helm:[-92,13,-50,21],at:[-4,0],fov:62,dress:{bank:BANK(3),helm:0,spray:{z:-44,b:2,s:3.6},crew:LONG(3)}}),
  row_longship:O('longship','Longship',{shade:120,helm:[-26,17,-62,8],at:[0,4],fov:60,dress:{bank:BANK(1),furled:1,crew:LONG(1)}}),
- fit_cutter:O('cutter','StormCutter',{shade:110,helm:[-66,13,-58,24],at:[-14,0],fov:58,dress:{sails:[.37,.42,.45],fit:['IronBeak','PaintedEyes','SeamLantern','IronStrakes'],fitLight:'#bfe6f4',spray:{z:-34,b:2,s:4.4,n:40},crew:CUT}}),
- lost_lifter:O('lifter','Lifter',{shade:110,helm:[-62,30,-78,8],at:[4,-14],fov:60,dress:{fallen:{foot:11.61,x:18.9,z:-26.09,turn:-1.78,parts:['MastMain','IronMain','SailStarboard']},crew:LIFT.slice(0,1).concat(LIFT.slice(3))}}),
- see_cutter:see('cutter','StormCutter',78,29.3,3.51,{spray:{z:-34,b:2,s:4.4,n:40},crew:CUT}),
+ fit_cutter:O('cutter','StormCutter',{shade:110,helm:[-74,14,-74,35],at:[4,0],fov:62,dress:{sails:[.37,.42,.45],fit:['IronBeak','PaintedEyes','SeamLantern','IronStrakes'],fitLight:'#bfe6f4',spray:{z:-34,b:2,s:4.4},crew:CUT}}),
+ trade_lifter:O('lifter','Lifter',{shade:110,helm:[-84,20,-58,27],at:[4,0],fov:54,dress:{furled:1,crew:LIFT}}),
+ lost_lifter:O('lifter','Lifter',{shade:110,helm:[-74,32,-90,14],at:[4,-8],fov:62,dress:{fallen:{foot:11.61,x:18.9,z:-26.09,turn:-1.78,parts:['MastMain','IronMain','SailStarboard']},crew:LIFT.slice(0,1).concat(LIFT.slice(3))}}),
+ see_cutter:see('cutter','StormCutter',78,29.3,3.51,{spray:{z:-34,b:2,s:4.4},crew:CUT}),
  see_lifter:see('lifter','Lifter',89,33.8,9.65,{crew:LIFT}),
  see_cog:see('cog','Cog',97,42.2,25.3,{crew:COG}),
  see_longship:see('longship','Longship',105,36,2.16,{bank:BANK(3),crew:LONG(3)}),
@@ -80,7 +81,7 @@ module.exports={
 
 {const E=module.exports,near=(k,from,helm,at,fov)=>{E[k]={...E[from],helm,at,fov}};
  near('near_skiff','one_skiff',[15,10,-11,2],[0,0],48);near('near_coaster','one_coaster',[-36,10,-19,6],[11,0],44);near('near_bell','one_bell',[-6,13,-30,5],[2,0],50);
- near('near_cutter','one_cutter',[-58,13,-24,8],[31,0],44);near('near_lifter','one_lifter',[66,34,-34,13],[4,3],48);near('near_cog','one_cog',[74,30,-46,19],[-22,0],46);near('near_longship','one_longship',[-78,24,-26,23],[45,0],44)}
+ near('near_cutter','one_cutter',[-58,13,-24,8],[31,0],44);near('near_lifter','trade_lifter',[-22,40,-58,14],[2,3],50);near('near_cog','one_cog',[74,30,-46,19],[-22,0],46);near('near_longship','one_longship',[-82,20,-26,19],[46,0],42)}
 // films of class one: N=120 frames, five seconds; two strokes, and the coaster going past
 {const E=module.exports,go=(k,v,o={})=>({...E[k],...o,long:5,ship:{...E[k].ship,v}});
  E.film_skiff=go('one_skiff',12);E.film_coaster=go('one_coaster',24);E.film_bell=go('one_bell',15);E.film_cutter=go('one_cutter',26);E.film_lifter=go('one_lifter',15);E.film_cog=go('one_cog',17);E.film_longship=go('one_longship',24);E.film_row=go('row_longship',14)}

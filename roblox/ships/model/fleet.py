@@ -12,7 +12,7 @@ from yard import PI, Ship, ring
 TAN, CREAM, WINE = (.72, .60, .49), (1.0, .97, .90), (.33, .085, .14)
 VERDIGRIS, SLATE, FROST, OCHRE = (.42, .60, .54), (.42, .46, .50), (.97, .98, .97), (.74, .61, .43)
 SALT = (.93, .97, .98)
-YELLOW, PATCHED, GREEN, FJORD = (1, .84, .50), (.76, .63, .50), (.64, .73, .44), (.38, .56, .70)  # plain sails: no sign and no picture on any (the user, Dec 30)
+YELLOW, PATCHED, GREEN, FJORD = (.87, .81, .67), (.66, .59, .52), (.50, .55, .41), (.42, .52, .60)  # plain sails: no sign and no picture on any (the user, Dec 30)
 q_ = lambda w: w * .125
 
 
@@ -73,13 +73,13 @@ def coaster():
     with s.falling():
         a = s.mast(-3.6, 1.4, 27, .48, .03, bands=3, breaks=3.6)
         s.spar((.5, 21, -8.4), (.5, 28.4, 6.0), .3)
-        s.sheet("SailLug", [(.5, 20.6, -8.2), (.5, 27.8, 5.8), (.8, 6.6, 9.4), (.5, 5.6, -7.6)], (2.4, 0, 0), (1, .94, .80), bow=(0, .6, .6, 0), opens=(.1, .95))
+        s.sheet("SailLug", [(.5, 20.6, -8.2), (.5, 27.8, 5.8), (.8, 6.6, 9.4), (.5, 5.6, -7.6)], (2.4, 0, 0), (.92, .88, .79), bow=(0, .6, .6, 0), opens=(.1, .95))
         s.shrouds(a, 20, -3.4, 2, 1.8, r=.08, steps=0)
         s.line(a(27), (0, 6.6, -15.2), .08)
         s.line((.7, 6.4, 9.3), (2.2, 3.4, 12.4), .07)  # the sheet that holds the sail
     s.mast(10.4, 1.4, 16, .3, .05, bands=2, mesh=s.m("MastMizzen", "wood_hull", 40))
     miz = s.m("MastMizzen", "wood_hull", 40)
-    s.sheet("SailMizzen", [(0, 16.4, 11.4), (0, 14.4, 15.2), (0, 6.2, 18.4), (0, 5.6, 11.2)], (1.1, 0, 0), (1, .94, .80), tex="canvas", opens=(0, .34))
+    s.sheet("SailMizzen", [(0, 16.4, 11.4), (0, 14.4, 15.2), (0, 6.2, 18.4), (0, 5.6, 11.2)], (1.1, 0, 0), (.92, .88, .79), tex="canvas", opens=(0, .34))
     s.spar((0, 5.4, 10.6), (0, 6.0, 19.6), .2, miz); s.spar((0, 16.8, 10.8), (0, 14.2, 15.8), .14, miz)
     # the net boom over the side, on a post of its own so that it stays when the mast goes; net and cork floats
     s.wood.tube([(3.5, 1.4, -2.2), (3.5, 9.4, -2.2)], .24, 6, up=(0, 0, 1))
@@ -171,7 +171,7 @@ def bellboat():
 def cutter():
     """StormWall's pilot cutter: scouting. Low, narrow, one enormous sail, a copper rod that takes the lightning, a storm bird under the bowsprit."""
     s = Ship("cutter", L=25, B=6.6, D=3.6, R=4.2, sf=2.6, sa=1.6, ea=1.9, eb=.95, rb=.36, stem=((0, -3), (.35, 0), (1, 1.0)), stern=((0, 0), (1, 5.5)), kup=(1.6, 3.0), fine=(1.6, 2.2))
-    s.hull(8, .15, ((.74, .26), (.985, .3)), 21, paint="paintpale", tone=(.60, .66, .72), trim=(.92, .74, .38))
+    s.hull(8, .15, ((.74, .26), (.985, .3)), 21, paint="paintpale", tone=(.60, .65, .69), trim=(.71, .65, .51))
     cu = s.m("Copper", "copper", 25, VERDIGRIS)
     for side in (1, -1):  # copper on her bottom, green with age, and a shoe of it up the stem
         g = [[(side * (s.hp(q, u)[0] + .22), *s.hp(q, u)[1:]) for q in np.linspace(-.97, .97, 20)] for u in np.linspace(.04, .52, 5)]
@@ -183,10 +183,10 @@ def cutter():
     for z in np.linspace(-19, 25, 14):  # her frames stand through the rail, a lifeline between them
         for sd in (1, -1): x = s.inside(z, 4.6); y = s.rail(z / s.L); s.wood.tube([(sd * (x - .25), y - .6, z), (sd * (x - .3), y + 1.0, z)], [.2, .14], 4, up=(0, 0, 1))
     for sd in (1, -1): s.rope.tube([(sd * (s.inside(z, 4.6) - .3), s.rail(z / s.L) + .85 - .18 * (i % 2), z) for i, z in enumerate(np.linspace(-19, 25, 27))], .07, 4, cap=False)
-    bs = [(0, 6, -21), (0, 9.4, -36), (0, 12.4, -50)]
+    bs = [(0, 6, -21), (0, 8.7, -32), (0, 10.9, -42)]
     s.m("Bowsprit", "wood_hull").tube(bs, [.55, .5, .22], 7, up=(1, 0, 0)); s.iron.tube([bs[1], (0, 1.6, -25.6)], .11, 4, up=(1, 0, 0))
     # a net under the bowsprit, for whoever takes in the jib
-    e = [[V(sd * w, y, z) for sd, w in ((-1, 1.9 * k), (-.5, 1.0 * k), (.5, 1.0 * k), (1, 1.9 * k))] for y, z, k in ((5.6, -23.6, 1), (6.4, -28, .9), (7.4, -32.5, .65), (8.6, -36.5, .2))]
+    e = [[V(sd * w, y, z) for sd, w in ((-1, 1.9 * k), (-.5, 1.0 * k), (.5, 1.0 * k), (1, 1.9 * k))] for y, z, k in ((5.6, -23.6, 1), (6.2, -26.4, .9), (6.9, -29.4, .65), (7.7, -32, .2))]
     for r in e: s.rope.tube([r[0], r[1] - V(0, .5, 0), r[2] - V(0, .5, 0), r[3]], .05, 3, cap=False)
     for i in range(4): s.rope.tube([r[i] - V(0, .5 if i in (1, 2) else 0, 0) for r in e], .05, 3, cap=False)
     # the storm bird: carved head, wings laid back along both bows
@@ -204,9 +204,9 @@ def cutter():
         s.sheet("SailTop", [a(61), a(61) + V(0, -.4, .6), (0, 60.6, 17.2), a(44.4) + V(0, 0, 1)], (1.8, 0, 0), YELLOW, opens=(.75, 1))
         # the two headsails roll up along their stays
         s.sheet("SailStay", [(0, 7.4, -23), a(43.6) + V(0, 0, -.4), (0, 8.4, -7.8), (0, 8.2, -8.2)], (2.4, 0, 0), YELLOW, opens=(0, .35))
-        s.sheet("SailJib", [(0, 11.4, -46), a(50) + V(0, 0, -.5), (0, 12.8, -14), (0, 12.6, -14.4)], (3.0, 0, 0), YELLOW, opens=(.4, .9))
+        s.sheet("SailJib", [(0, 10.4, -39), a(50) + V(0, 0, -.5), (0, 12.8, -14), (0, 12.6, -14.4)], (3.0, 0, 0), YELLOW, opens=(.4, .9))
         s.shrouds(a, 43, -4.4, 3, 1.7, r=.1)
-        for q, y in ((-49.5, 60), (-36, 50), (-24, 44)): s.line((0, float(np.interp(-q, [21, 36, 50], [6, 9.4, 12.4])), q), a(y), .09)
+        for q, y in ((-41.5, 60), (-32, 50), (-24, 44)): s.line((0, float(np.interp(-q, [21, 32, 42], [6, 8.7, 10.9])), q), a(y), .09)
         s.line((0, 60, 17.6), a(60), .07); s.line((0, 10.0, 31), (0, 6.6, 28), .1)
     s.hatch(-10.5, 2.6, 3, 3); s.coil((-3.4, 2.6, -7), .9); s.coil((2.8, 2.6, 13), 1.0, 4)
     for sd in (1, -1): s.anchor(-.74, .85, sd, .86); s.fender(.1, .55, 1.6, sd); s.fender(.5, .5, 1.6, sd)
@@ -221,7 +221,7 @@ def cutter():
 def lifter():
     """Salvage: two slim hulls and the space between them, a gantry with a great drum, patched with whatever the sea gave back."""
     s = Ship("lifter", L=31, B=4.6, D=2.8, R=5.2, sf=2.0, sa=1.2, ea=2.6, eb=.75, double=True, ra=2.8, rb=.75, stem=((0, 0), (1, 2.2)), stern=((0, 0), (1, 1.6)), kup=(1.0, 1.4), fine=(1.2, 1.2))
-    s.hull(7, .16, ((.72, .28), (.98, .34)), 17, paint="paintpale", tone=(.74, .47, .31), trim=(.30, .29, .29))
+    s.hull(7, .16, ((.72, .28), (.98, .34)), 17, paint="paintpale", tone=(.57, .475, .42), trim=(.30, .29, .29))
     s.deck(-27, 27, 4.2, 8, .35)
     s.plates([(-.62, .55, 3.4, 1.7, 1), (.12, .40, 4.2, 2.0, 1), (.52, .62, 3.0, 1.5, 1), (-.30, .45, 3.8, 1.8, -1), (.36, .60, 3.2, 1.6, -1)]); s.mended([(-.25, .74, 4.0, 1), (.32, .78, 3.4, 1), (-.62, .7, 3.4, -1), (.05, .76, 4.2, -1)])
     s.iron.tube([V(0, *s.hp(-1, u)[1:]) for u in (.12, .4, .7, 1.0)], .55, 4, 1, up=(1, 0, 0), twist=PI / 4)
@@ -248,17 +248,27 @@ def lifter():
     g.box((0, 35.2, 0), (4.6, 1.8, 19)); g.box((0, 37, 0), (2.4, 1.6, 12))
     for z in (-3, 3):
         s.iron.tube([(-1.2, 32.8, z), (1.2, 32.8, z)], 1.7, 10)
-        for x in (-.7, .7): s.line((x, 32, z), (x * 2.6, 14.6, z * 1.3), .16)
     w.tube([(-6, 10, 19), (6, 10, 19)], 1.7, 10); s.rope.tube([(-4.4, 10, 19), (4.4, 10, 19)], 2.3, 10)
     for sd in (1, -1):
         w.box((sd * 6.4, 9, 19), (.8, 4.8, 3)); s.line((sd * 1.2, 11.5, 18), (sd * .8, 34, 3), .14)
         for a in np.arange(0, 6, PI / 3): s.iron.tube([V(sd * 7.2, 10, 19), V(sd * 7.2, 10 + 3.2 * math.sin(a), 19 + 3.2 * math.cos(a))], .16, 4)
     # the catch: the broken bow of an old wreck, slung between the hulls
-    q = [(-6, 0, 8.6), (-2, 2.4, 8.0), (3, 4.4, 6), (7, 2.6, 3)]; e = []
-    for z, r, h in q: e.append([V(r * math.sin(a), 9.4 - h * .55 - (1 + math.cos(a)) * h * .55 + 1.5, z) for a in np.linspace(-1.9, 1.9, 9)])
-    wreck = s.m("Wreck", "wood_hull", 25, (.55, .66, .62)); wreck.quadgrid(e, lambda i, j: (i * .4, j * .25)); wreck.quadgrid(e[::-1], lambda i, j: (i * .4, j * .25))
-    wreck.tube([(0, 0, -6.6), (0, 6, -7.6), (0, 14, -10)], [.7, .7, .3], 5, up=(1, 0, 0))
-    for z in (-2.6, 3.4): s.iron.tube([V(5.0 * math.sin(a), 6.6 - 6.4 * math.cos(a), z) for a in np.linspace(-2.1, 2.1, 11)], .16, 4, up=(0, 0, 1))
+    # A fishing boat's bow, planks sprung and ribs bare where she broke, hung high enough to see daylight under her keel.
+    wreck, ribs, weed, rnd = s.m("Wreck", "paintpale", 25, (.62, .66, .66)), s.m("WreckRibs", "wood_deck", 30, (.62, .60, .54)), s.m("WreckWeed", "canvas", 40, (.30, .38, .24)), np.random.default_rng(5)
+    def at(e, u, sd, out=0.0): c = 1.45 * u; b = 5.7 * e ** .62 + .12 + out; return V(sd * b * math.sin(c), 7.0 + .8 * (1 - e) ** 2 + (6.4 + 2.2 * (1 - e)) * (1 - math.cos(c)) / .88, -8.5 + 15 * e)
+    for sd in (1, -1):
+        for row in range(6):
+            end = .70 + .30 * rnd.random(); cut = .35 + .2 * rnd.random() if row in (2, 4) and sd > 0 else None
+            for e0, e1 in (((0, end),) if cut is None else ((0, cut), (cut + .14, end))):
+                E = np.linspace(e0, e1, 7)
+                for o, f in ((.0, 1), (-.22, -1)):
+                    n0 = len(wreck.f); wreck.quadgrid([[at(e, (row + k) / 6, sd, o + (.1 if k == .04 else 0)) for e in E] for k in (.04, .96)], lambda a, b_: (E[b_] * 1.4 + row * .3, row * .25 + a * .24)); wreck.facing(n0, lambda p, f=f, sd=sd: (sd * f, 0, 0))
+        for e in (.16, .30, .44, .58, .72, .86, 1.0): ribs.tube([at(e, u, sd, -.5) for u in np.linspace(.02, 1.0 + .16 * rnd.random() - (.35 if e == 1.0 and sd > 0 else 0), 7)], [.34, .32, .3, .28, .26, .22, .12], 4, up=(0, 0, 1))
+        for e, u, l in ((.25, .55, 3.0), (.52, .3, 3.6), (.66, .8, 4.2), (.9, .45, 3.2)):  # weed that came up with her
+            p = at(e, u, sd, .12); weed.poly([p + V(0, .3, -.7), p + V(0, .3, .7), p + V(sd * .1, -l * .7, .5), p + V(0, -l, -.1), p + V(sd * .1, -l * .6, -.5)], [(0, 0), (1, 0), (1, .7), (.5, 1), (0, .6)]); weed.poly([p + V(0, .3, .7), p + V(0, .3, -.7), p + V(sd * .1, -l * .6, -.5), p + V(0, -l, -.1), p + V(sd * .1, -l * .7, .5)], [(0, 0), (1, 0), (1, .7), (.5, 1), (0, .6)])
+    ribs.tube([at(1.04, 0, 1), at(.5, 0, 1), at(0, 0, 1), V(0, 11.5, -9.4), V(0, 17.4, -10.4)], [.4, .42, .45, .42, .3], 5, up=(1, 0, 0))
+    for e, z in ((.30, -3.4), (.76, 3.4)):  # two slings under her, up to the blocks
+        L = [at(e, u, -1, .22) for u in np.linspace(1, .1, 6)] + [at(e, u, 1, .22) for u in np.linspace(.1, 1, 6)]; s.rope.tube([V(-.9, 32, z), *L, V(.9, 32, z)], .24, 5, up=(0, 0, 1), cap=False)
     # what else came up: an old figurehead on the port side, a wheel, an anchor too large for her, chain
     f = s.m("Carving", "wood_deck", 35, (.66, .74, .66)); c = V(-9.0, 7.1, -20)
     f.loft([ring(c + V(0, y, z), r, 7, "y") for y, z, r in ((0, 0, .8), (1.2, -.2, .95), (2.4, -.6, .62), (3.0, -.7, .85), (3.9, -.9, .7), (4.4, -.9, .3), (4.9, -.8, .44), (5.6, -.8, .5), (6.2, -.7, .2))]); s.line(c + V(0, 3, 0), (-9, 7, -15.6), .1); s.line(c + V(0, 3, 0), (-11.6, 7, -21.6), .1)
@@ -280,7 +290,7 @@ def lifter():
     for sd in (1, -1): s.stairs(sd * 10.4, 4.3, 7.1, 9.2, 3.2, 2.2); s.stairs(sd * 10.4, 4.3, 7.1, -9.8, -3.2, 2.2)  # from the hulls up to the platforms
     s.wheel(23.4, 7.1, .8); s.lantern(12, 11, 26, .8, (12, 7, 26)); s.places["lamp"] = (12, 12.4, 26); s.lantern(-12, 11, -26, .8, (-12, 7, -26))
     s.wood.tube([(0, 7.1, -22), (0, 10.4, -22.2)], [.45, .34], 6, up=(0, 0, 1)); s.bow((0, 10.6, -22.4), 0, .62, s.m("RibBow", "wood_deck", 40))
-    s.solids = [((0, 6.9, -18), (27, .6, 10)), ((0, 6.9, 19.6), (27, .6, 14.6)), ((-10.4, 10.4, 22.2), (6, 7, 6.4)), ((0, 35.8, 0), (4, 2.6, 18)), ((0, 5.8, 2), (7, 8, 10))]
+    s.solids = [((0, 6.9, -18), (27, .6, 10)), ((0, 6.9, 19.6), (27, .6, 14.6)), ((-10.4, 10.4, 22.2), (6, 7, 6.4)), ((0, 35.8, 0), (4, 2.6, 18)), ((0, 11, 0), (8, 7, 13))]
     s.beams = [((sd * 14.6, 5.4, z), (sd * 2.6, 35, z * .55), .85) for z in (-12.5, 12.5) for sd in (1, -1)]
     return s
 
@@ -288,8 +298,8 @@ def lifter():
 def cog():
     """Orchard cog: cargo. Round as a barrel, straight stem, one broad sail, a carved wooden fort at each end."""
     s = Ship("cog", L=29, B=12.4, D=5.4, R=9.2, sf=4.6, sa=4.0, ea=2.7, eb=.62, double=True, ra=2.9, rb=.62, stem=((0, 0), (1, 9)), stern=((0, 0), (1, 4)), kup=(2.4, 2.6), ub=.62, bq=.55, fine=(.9, .9))
-    green = (.48, .60, .30)
-    s.hull(9, .3, ((.62, .55), (.985, .55)), 21, paint="paintpale", tone=(1, .95, .80), trim=green, band=(6,))
+    green = (.39, .45, .30)
+    s.hull(9, .3, ((.62, .55), (.985, .55)), 21, paint="paintpale", tone=(.90, .87, .79), trim=green, band=(6,))
     s.deck(-27, 28, 6.4, 10, .7); trim, oak = s.m("HullTrim", "paintpale", 25), s.m("Carving", "wood_deck", 35, (.98, .80, .58))
     s.dentils(.84, 34, (.4, .9, .55), oak, -.88, .90, .2)
     for z in (-14, -4, 6, 16): s.wood.tube([(-s.inside(z, 8) - 1.4, 8, z), (s.inside(z, 8) + 1.4, 8, z)], .62, 4, twist=PI / 4)  # beam ends through the planking
@@ -298,13 +308,16 @@ def cog():
     for z0, z1, y, w in ((-37.4, -22, 17.0, 6.6), (14, 33.5, 18.4, 9.0)):  # the two forts: they grow out of the hull on carved knees
         Z = np.linspace(z0, z1, 6); b = [min(w, max(2.6, s.inside(z, s.rail(float(np.clip(z / s.L, -1, 1))) - .3) + 1.3)) for z in Z]
         for yy, up in ((y + .3, 1), (y - .3, -1)): n0 = len(s.planks.f); s.planks.quadgrid([[(k * q, yy, z) for k in (-1, 0, 1)] for z, q in zip(Z, b)], lambda i, j: (j * q_(w), i * .4)); s.planks.facing(n0, lambda p, up=up: (0, up, 0))
+        low = lambda p: z0 > 0 and p[2] > z1 - .1
         edge = [V(-q, y, z) for z, q in zip(Z, b)][::-1] + [V(q, y, z) for z, q in zip(Z, b)]; edge.append(edge[0])
-        for h, r in ((.0, .5), (3.7, .4)): s.wood.tube([p + V(0, h, 0) for p in edge], r, 4, 1, twist=PI / 4)
+        for h, r in ((.0, .5), (3.7, .4)): s.wood.tube([p + V(0, 1.5 if h and low(p) else h, 0) for p in edge], r, 4, 1, twist=PI / 4)
         n0 = len(s.wood.f)
-        for f in (1, -1): s.wood.quadgrid([[p + V(0, h, 0) for p in edge] for h in ((0, 3.6) if f > 0 else (3.6, 0))], lambda i, j: (j * .9, i * .5))
+        for f in (1, -1): s.wood.quadgrid([[p + V(0, 1.4 if h and low(p) else h, 0) for p in edge] for h in ((0, 3.6) if f > 0 else (3.6, 0))], lambda i, j: (j * .9, i * .5))
         for p, q in zip(edge[:-1], edge[1:]):  # painted boards between the posts, a merlon on each
             m, e = (p + q) / 2, q - p; L = float(np.linalg.norm(e)); R = roty(math.atan2(e[0], e[2])); o = m - V(0, 0, (z0 + z1) / 2); o[1] = 0; o /= np.linalg.norm(o) + 1e-9
-            s.wood.box(p + V(0, 1.9, 0), (.8, 4.2, .8)); trim.box(m + V(0, 1.95, 0) + o * .12, (.34, 2.1, L * .72), R); trim.box(m + V(0, 4.6, 0), (.5, 1.5, L * .5), R)
+            s.wood.box(p + V(0, .8 if low(p) else 1.9, 0), (.8, 2.0 if low(p) else 4.2, .8))
+            if low(p) or low(q): continue
+            trim.box(m + V(0, 1.95, 0) + o * .12, (.34, 2.1, L * .72), R); trim.box(m + V(0, 4.6, 0), (.5, 1.5, L * .5), R)
         for z, q in zip(Z, b):
             rr = s.rail(float(np.clip(z / s.L, -1, 1))); i = max(.4, s.inside(z, rr - .2))
             for sd in (1, -1): s.wood.tube([(sd * i, min(rr - 1.4, y - 1), z), (sd * (i + .25), (rr + y) / 2, z), (sd * q * .96, y - .2, z)], [.5, .42, .5], 4, up=(0, 0, 1), twist=PI / 4)
@@ -335,26 +348,37 @@ def cog():
 def longship():
     """Dalbry longship: shallow and quick, thirty oars, up any river and any beach."""
     s = Ship("longship", L=39, B=8.0, D=1.9, R=4.4, sf=4.2, sa=3.8, pf=3.4, pa=3.4, ea=2.3, eb=.95, double=True, ra=2.3, rb=.95, stem=((0, 0), (1, 3)), stern=((0, 0), (1, 3)), kup=(1.6, 1.6), ub=.66, bq=.8, fine=(.8, .8), kb=(.6, .6))
-    s.hull(7, .2, ((.985, .3),), 25, paint="paintpale", tone=(.88, .69, .46), trim=(.30, .47, .60))
+    s.hull(7, .2, ((.985, .3),), 25, paint="paintpale", tone=(.71, .65, .56), trim=(.34, .45, .53))
     s.deck(-34, 34, 1.6, 10, .4); oak = s.m("Carving", "wood_deck", 35, (1.0, .78, .50))
     ends = {}
     for sg in (-1, 1):  # both ends rise; the bow carries a wolf's head, the stern curls
-        P = bez([(0, -.4, sg * 33), (0, 6, sg * 40.5), (0, 13, sg * 43.4), (0, 20.5, sg * 43.2), (0, 23.4, sg * 40.4), (0, 21.8, sg * 38.2) if sg > 0 else (0, 24.6, sg * 43.4)], 17); W = np.interp(np.linspace(0, 1, 17), [0, .5, .85, 1], [1.1, 1.0, .75, .3 if sg > 0 else .9]); ends[sg] = P
+        P = bez([(0, -.4, sg * 33), (0, 5.6, sg * 40.2), (0, 10.4, sg * 42.6), (0, 15.6, sg * 42.4), (0, 17.8, sg * 40.0), (0, 16.4, sg * 38.0) if sg > 0 else (0, 18.6, sg * 41.6)], 17); W = np.interp(np.linspace(0, 1, 17), [0, .5, .85, 1], [1.1, 1.0, .75, .3 if sg > 0 else .9]); ends[sg] = P
         s.wood.tube(P, list(W), 6, 1.1, up=(1, 0, 0))
         for o in (0, PI):  # two carved ribbons that wind about each other up the neck, over and under
             T = []
             for q in np.linspace(.22, .84, 40):
                 i = q * 16; k = int(i); c = P[k] + (P[min(k + 1, 16)] - P[k]) * (i - k); t = P[min(k + 1, 16)] - P[max(k - 1, 0)]; t = t / np.linalg.norm(t); n = np.cross(t, V(1, 0, 0)); r = float(np.interp(i, range(17), W)) * 1.06; ph = q * 34 + o; T.append(c + V(1, 0, 0) * math.cos(ph) * r + n * math.sin(ph) * r)
             oak.tube(T, .17, 4, up=(1, 0, 0))
-    h = V(0, 24.4, -43.6)
-    s.wood.loft([[h + V(x * w, dy + y * t, -dz) for x, y in ((-1, -1), (-1, .5), (-.5, 1), (.5, 1), (1, .5), (1, -1))] for dz, dy, w, t in ((-2.2, -.4, 1.0, 1.3), (0, .2, 1.3, 1.6), (2.2, .1, 1.0, 1.2), (4.6, -.4, .6, .7), (6.2, -.5, .35, .4))])
-    s.wood.loft([[h + V(x * w, dy + y * .35, -dz) for x, y in ((-1, -1), (-1, 1), (1, 1), (1, -1))] for dz, dy, w in ((.4, -1.7, .9), (3, -2.1, .6), (5.4, -2.0, .3))])
-    bone = s.m("Teeth", "wood_deck", 30, (1, .97, .88))
+    h, g = V(0, 19.4, -42.4), 1.22; H = lambda x, y, z: h + V(x, y, -z) * g  # x aside, y up, z towards the nose
+    six = lambda z, y, w, t, top=.62: [H(x * w, y + e * t, z) for x, e in ((-.62, -1), (-1, -.25), (-top, 1), (top, 1), (1, -.25), (.62, -1))]
+    s.wood.loft([six(*q) for q in ((-2.6, -.5, 1.15, 1.3), (-1.4, .05, 1.65, 1.65), (.2, .2, 1.72, 1.7), (1.25, .15, 1.45, 1.45, .7), (1.75, -.35, 1.0, .95, .7), (3.0, -.55, .82, .74, .7), (4.0, -.62, .70, .62, .7), (4.25, -.66, .45, .42, .7))])  # broad skull, a clear step at the brow, short muzzle
+    s.wood.loft([six(*q) for q in ((.2, -1.55, 1.15, .5), (1.6, -1.95, .82, .36), (3.0, -2.2, .62, .28), (3.6, -2.2, .4, .2))])  # the jaw hangs open
+    s.iron.loft([[H(x * w, -.18 + e * w * .8, z) for x, e in ((-1, -.6), (-1, .5), (1, .5), (1, -.6))] for z, w in ((3.7, .42), (4.45, .34))])  # nose
+    bone = s.m("Teeth", "wood_deck", 30, (.96, .93, .86))
     for sd in (1, -1):
-        s.wood.tube([h + V(sd * .9, 1.4, 1.2), h + V(sd * 1.1, 3.4, 2.4)], [.55, .05], 4, up=(1, 0, 0)); s.iron.loft([ring(h + V(sd * q, .75, -1.6), r, 7, "x") for q, r in ((.85, .36), (1.16, .26))])
-        oak.tube([h + V(sd * 1.0, 1.35, .4), h + V(sd * 1.1, 1.3, -1.6), h + V(sd * .7, .75, -3.4)], [.1, .24, .08], 4, up=(0, 1, 0))
-        for i in range(5): bone.tube([h + V(sd * (.72 - .09 * i), -.75, -2.0 - i * .85), h + V(sd * (.70 - .09 * i), -1.4, -2.1 - i * .85)], [.16, .02], 4, up=(0, 0, 1))
-        for i in range(4): oak.loft([[h + V(sd * (1.2 - .1 * i) + sd * x, .4 - i * .75 + y, 1.6 + i * .5 + z) for x, y, z in ((0, .5, 0), (.25, 0, .3), (0, -.7, 1.3), (-.2, 0, .3))] for _ in (0,)] + [[h + V(sd * (1.2 - .1 * i), -.3 - i * .75, 2.9 + i * .5)] * 4])  # the mane
+        ear = [H(sd * .35, 1.55, -.9), H(sd * 1.45, 1.2, -.9), H(sd * 1.35, 1.2, -.1), H(sd * .5, 1.55, .1)]; tip = H(sd * 1.25, 4.3, -.8); s.wood.loft([ear, [p + (tip - p) * .55 + V(sd * .1, 0, 0) for p in ear], [p + (tip - p) * .97 for p in ear]])
+        oak.loft([[H(sd * x, y, z) for x, y, z in ((.62, 1.75, .13), (1.22, 1.5, -.02), (1.2, 1.55, .1))], [tip + V(0, -.5, -.1)] * 3])  # inside of the ear
+        oak.tube([H(sd * .25, .75, 2.0), H(sd * .85, 1.35, 1.5), H(sd * 1.6, 1.0, .5)], [.2, .34, .12], 5, up=(0, 1, 0))  # brow
+        s.iron.loft([ring(H(sd * q, .55, 1.25), r, 7, "x") for q, r in ((.75, .40), (1.32, .26))]); bone.loft([ring(H(sd * q, .55, 1.34), r, 6, "x") for q, r in ((1.2, .20), (1.44, .11))])
+        for i in range(4): bone.tube([H(sd * (.72 - .05 * i), -1.1, 3.7 - i * .62), H(sd * (.70 - .05 * i), -1.1 - (1.0 if i == 0 else .5), 3.65 - i * .62)], [.17, .02], 4, up=(0, 0, 1))
+        bone.tube([H(sd * .5, -2.0, 3.2), H(sd * .5, -1.2, 3.25)], [.15, .02], 4, up=(0, 0, 1))
+        for i, (y, z, l) in enumerate(((.5, -1.0, 1.7), (-.4, -.7, 2.0), (-1.2, -.6, 1.9))): oak.loft([[H(sd * (1.5 + a), y + b, z + c) for a, b, c in ((0, .5, .2), (.28, 0, .1), (0, -.5, .2), (-.3, 0, -.1))], [H(sd * 2.25, y - .45 * l, z - l)] * 4])  # cheeks
+    P = ends[-1]  # a thick ruff, lock over lock, down the first third of the neck
+    for row, q in enumerate((14.4, 13.2, 12.0, 10.8, 9.6)):
+        k = int(q); c = P[k] + (P[k + 1] - P[k]) * (q - k); t = P[k + 1] - P[k - 1]; t = t / np.linalg.norm(t); n = np.cross(t, V(1, 0, 0)); w = 2.15 - .13 * row
+        for e in range(9):
+            a = (e + .5 * (row % 2)) * 2 * PI / 9; o = V(1, 0, 0) * math.cos(a) + n * math.sin(a); u = np.cross(t, o); l = 2.7 - .15 * row
+            (oak if (e + row) % 3 else s.wood).loft([[c + o * w * .45 + u * .5, c + o * w * .8, c + o * w * .45 - u * .5], [c + o * w * 1.05 + u * .55 - t * l * .45, c + o * w * 1.32 - t * l * .4, c + o * w * 1.05 - u * .55 - t * l * .45], [c + o * w * 1.22 - t * l] * 3])
     s.scales(.86, 34, .62, oak, -.86, .86, .16)
     s.bank = [(s.inside(z, 2.9) + .1, 2.9, z) for z in np.linspace(-24.5, 11.5, 10)]  # where each oar turns; one mesh a side, the game sets out the rest
     for sd, n in ((1, "OarStarboard"), (-1, "OarPort")):
@@ -366,7 +390,7 @@ def longship():
     for x, y, z in s.bank:
         for sd in (1, -1): s.iron.box((sd * (x + .02), y, z), (.3, .85, .95)); s.planks.box((sd * 2.9, 2.35, z - 1.15), (3.8, .25, 1.0)); (s.wood if int(z) % 3 else s.planks).box((sd * 5.4, 2.05, z + .9), (1.3, .9, 1.0))  # port, bench, the rower's own chest
     zs = np.linspace(-25, 25, 15)
-    sh = s.m("Shields", "paintpale", 30, (1, .96, .86)); sr = s.m("ShieldsB", "paintpale", 30, (.30, .52, .72))
+    sh = s.m("Shields", "paintpale", 30, (1, .96, .86)); sr = s.m("ShieldsB", "paintpale", 30, (.36, .48, .58))
     for i, z in enumerate(zs[:-1] + 1.8):
         for sd in (1, -1):
             c = V(sd * (s.inside(z, 4.2) + .55), 4.6, z)
@@ -374,7 +398,7 @@ def longship():
     with s.falling():
         a = s.mast(1, 1.6, 45, .95, 0, bands=4, breaks=4)
         s.square("SailMain", a, 44, 15.5, 17, 28, 6, FJORD, opens=(.05, .95))
-        s.shrouds(a, 43, 2, 3, 2.0, r=.11, steps=0); s.line(a(46), (0, 19, -43), .12); s.line(a(46), (0, 19, 43), .12)
+        s.shrouds(a, 43, 2, 3, 2.0, r=.11, steps=0); s.line(a(46), (0, 14.6, -42.6), .12); s.line(a(46), (0, 14.6, 42.6), .12)
     # a tent of hides over the stern benches, a cauldron, a sledge to pull her over land
     t = s.m("Hides", "canvas", 50, (.62, .50, .38)); g = [[V(sd * w, y + .25 * math.sin(z * 1.4), z) for sd, w, y in ((-1, 5.0, 3.6), (-1, 2.6, 6.0), (0, 0, 7.6), (1, 2.6, 6.0), (1, 5.0, 3.6))] for z in np.linspace(15, 24, 6)]; t.quadgrid(g, lambda i, j: (i * .2, j * .25)); t.quadgrid(g[::-1], lambda i, j: (i * .2, j * .25))
     for z in (15, 24): s.wood.tube([(-5.2, 2, z), (.3, 8.4, z)], .16, 4, up=(0, 0, 1)); s.wood.tube([(5.2, 2, z), (-.3, 8.4, z)], .16, 4, up=(0, 0, 1))
@@ -384,9 +408,9 @@ def longship():
     s.places["tiller"] = (3.6, 4.4, 30.4)
     for p in ((-1.4, 2.7, -10), (1.2, 2.7, 10)): s.barrel(p)
     s.coil((1.8, 1.7, -27), 1.0); s.mended([(-.30, .52, 5, 1), (.36, .5, 4.4, -1), (.12, .56, 4.6, 1)])
-    s.lantern(0, 19, 38.4, .8, (0, 23, 41.4)); s.places["lamp"] = (0, 20.4, 38.4)
+    s.lantern(0, 13.6, 38.2, .8, (0, 17.4, 41.0)); s.places["lamp"] = (0, 15, 38.2)
     s.wood.tube([(0, 1.6, -30), (0, 7.4, -30.2)], [.4, .3], 6, up=(0, 0, 1)); s.bow((0, 7.6, -30.4), 0, .62, s.m("RibBow", "wood_deck", 40))
-    s.beams = [(ends[-1][k], ends[-1][k + 4], .9) for k in (4, 8, 12)] + [(ends[1][k], ends[1][k + 4], .8) for k in (4, 8, 12)] + [((0, 24.4, -42), (0, 24, -49), 1)]
+    s.beams = [(ends[-1][k], ends[-1][k + 4], .9) for k in (4, 8, 12)] + [(ends[1][k], ends[1][k + 4], .8) for k in (4, 8, 12)] + [((0, 19.4, -41), (0, 18.8, -47.4), 1.4)]
     return s
 
 # ==================================================================== Class III: ships. Decks above decks, a crew with ranks.

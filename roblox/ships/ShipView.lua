@@ -651,7 +651,7 @@ function ShipView.pose(self: any, pose: any, sim: any, now: number, distance: nu
 		local over = s.falls and self.mast ~= nil
 		if s.torn or over then
 			-- shot away; on the broken mast it hangs in a heap until the sea has it
-			k = s.torn and 0 or self.mast.gone and 0 or math.max(k * 0.4, 0.15)
+			k = s.torn and 0 or self.mast.gone and 0 or math.max(k * 0.8, 0.3)
 		end
 		local base = s.falls and broken or cf
 		local shown = k > 0.03
