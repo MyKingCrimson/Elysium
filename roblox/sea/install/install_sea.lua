@@ -2096,8 +2096,10 @@ function SeaStrokes.update(self: any, t: number, ex: number, ey: number, ez: num
 			long, wide = long * 2.4, wide * 0.4
 		end
 		if torn then
-			wide *= 1.7
+			wide *= 1.3
 		end
+		long = min(long, 0.9 * sqrt(max(r0 * r0 - sink * now, 400))) -- close to the hole a long one would show its corners
+		wide = min(wide, 0.07 * long)
 		local base = (i - 1) * points
 		for j = 1, joints do
 			local k = (j - 1) / (joints - 1)
@@ -2109,7 +2111,7 @@ function SeaStrokes.update(self: any, t: number, ex: number, ey: number, ez: num
 			local d = sqrt((px - ex) ^ 2 + (y - ey) ^ 2 + (pz - ez) ^ 2)
 			y += look.lift + d * look.liftFar
 			-- a brush laid down round, dragged and lifted off thin; it only paints where the water is white, and the stream draws it out
-			local touch = if torn then 0.85 * (1 - smooth((r - w.armFrom) / (w.armTo - w.armFrom))) elseif lonely then 0.9 * (1 - smooth((d - 700) / 400)) else look.calm + (1 - look.calm) * smooth((white - 0.12) / 0.45)
+			local touch = if torn then 0.55 * (1 - smooth((r - w.armFrom) / (w.armTo - w.armFrom))) elseif lonely then 0.9 * (1 - smooth((d - 700) / 400)) else look.calm + (1 - look.calm) * smooth((white - 0.12) / 0.45)
 			local half = wide * (0.35 + 0.65 * r / r0) * grown * touch * min(k * 3.2, 1) ^ 0.6 * (1 - k) ^ 0.7 * 0.5
 			local o = base + j * 2 - 1
 			X[o], Y[o], Z[o] = px - ca * half, y, pz - sa * half
@@ -2962,9 +2964,9 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 			local minL = self.cell * 2 ^ (self.level[i] - 1) * 2.5
 			local y, ox, oz, foam, depth, fold, lift, still = Sea.surface(place, x, z, t, minL)
 			if ships and self.level[i] <= 3 then
-				foam = max(foam, wakeAt(ships, x, z))
+				foam = max(foam, wakeAt(ships, x + ox, z + oz)) -- where the corner is drawn, not where it rests
 				if churn then
-					foam = max(foam, churn:at(x, z))
+					foam = max(foam, churn:at(x + ox, z + oz))
 				end
 			end
 			local rim = edge[i]

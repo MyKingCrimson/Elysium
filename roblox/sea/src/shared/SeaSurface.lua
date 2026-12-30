@@ -277,9 +277,9 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 			local minL = self.cell * 2 ^ (self.level[i] - 1) * 2.5
 			local y, ox, oz, foam, depth, fold, lift, still = Sea.surface(place, x, z, t, minL)
 			if ships and self.level[i] <= 3 then
-				foam = max(foam, wakeAt(ships, x, z))
+				foam = max(foam, wakeAt(ships, x + ox, z + oz)) -- where the corner is drawn, not where it rests
 				if churn then
-					foam = max(foam, churn:at(x, z))
+					foam = max(foam, churn:at(x + ox, z + oz))
 				end
 			end
 			local rim = edge[i]
