@@ -509,7 +509,7 @@ ShipConfig.Lines = {
 	WhiteOak = { x = 0, y = 2.77, up = 5.85, bow = -65.4, stern = 66.4, low = { 7.5, 14.4, 17.9, 19.9, 20.0, 19.7, 18.2, 14.6, 7.9 }, high = { 9.6, 15.5, 18.9, 20.1, 20.2, 20.1, 19.3, 15.7, 11.1 } },
 	Ironside = { x = 0, y = 3.05, up = 5.27, bow = -81.6, stern = 76.1, low = { 9.8, 16.2, 20.1, 21.5, 21.7, 21.6, 20.9, 19.1, 17.5 }, high = { 4.8, 13.8, 17.4, 19.1, 19.3, 19.2, 18.2, 16.0, 13.9 } },
 	Jaeger = { x = 0, y = 3.14, up = 6.75, bow = -77.1, stern = 81.7, low = { 8.6, 14.5, 19.3, 21.0, 21.1, 21.0, 20.1, 18.8, 13.8 }, high = { 10.4, 16.8, 19.6, 20.8, 20.9, 20.9, 20.5, 20.0, 17.4 } },
-	Bulwark = { x = 0, y = 6.08, up = 15.60, bow = -136.5, stern = 139.0, low = { 29.5, 39.4, 41.3, 41.6, 41.6, 41.5, 41.0, 39.9, 38.8 }, high = { 29.8, 40.5, 42.1, 42.3, 42.3, 42.3, 41.9, 40.9, 40.2 } },
+	Bulwark = { x = 0, y = 6.08, up = 15.60, bow = -131.8, stern = 139.0, low = { 31.8, 39.4, 41.4, 41.6, 41.6, 41.5, 41.0, 39.9, 38.8 }, high = { 29.8, 40.5, 42.1, 42.3, 42.3, 42.3, 41.9, 40.9, 40.2 } },
 	Drakewing = { x = 0, y = 4.73, up = 9.75, bow = -127.9, stern = 132.1, low = { 9.9, 18.6, 25.5, 28.0, 28.4, 28.2, 27.0, 23.2, 15.1 }, high = { 12.0, 21.9, 25.8, 27.9, 28.2, 28.1, 27.3, 26.0, 20.6 } },
 } :: { [string]: { x: number, y: number, up: number, bow: number, stern: number, low: { number }, high: { number } } }
 
@@ -527,6 +527,10 @@ ShipConfig.Wash = {
 	Tilts = 0.3, Uneven = 0.28, -- so much deeper on one side (in beams) counts as leaning hard; how much more that side throws
 	Over = 24, -- thrown harder than this, some of it comes down on her own deck
 	Laps = 0.8, Pile = 0.012, PileMost = 6, Broad = 10, Off = 3, Rises = 16, -- slower than this nothing moves; the sea piling up at her side: how much for the square of a throw, most, breadth, how far out, how fast
+	Farthest = 58, Tame = { 0.85, 1.6, 0.6 }, -- no throw is harder, whatever her size; from so many hundred studs on, over so many more, the rubbing foams that much less
+	Ahead = 2.5, -- how far before a wall of a bow the swell stands
+	Blunt = { 0.5, 0.3, 0.08 }, -- a stem wider than this share of her half beam is a wall, how much wider makes a full one, the share of her length it works on
+	Rubs = { 8, 2, 0.012, 7 }, -- foam a great hull drags along: patches a step, their breadth, how much for each stud a second, how far out
 	Froth = 0.05, Drags = 0.55, -- how much rubbing at the planks foams, how it is shoved aside
 	Rings = 1.1, Again = 0.35, Bits = 3, Crumbs = 1.3, -- a bit that strikes the sea: the ring it raises, how often it splashes once more
 	Blade = { 2.6, 0.7 }, -- an oar's blade: how wide it foams, how much
@@ -549,6 +553,7 @@ ShipConfig.Deck = {
 ShipConfig.Skirt = {
 	Rows = { [0] = { -3, -0.4, 3, 11 }, { -3, -0.4, 1.5, 4.5, 11, 20 }, { -3, -0.4, 0.8, 2.6, 5.2, 11, 22, 38 }, { -3, -0.4, 0.5, 1.4, 2.6, 4.2, 6.6, 11, 17, 26, 38 } },
 	Along = { [0] = 10, 16, 28, 40 }, Fan = { [0] = 1, 2, 3, 4 }, -- places along a side, steps round the stem and the stern
+	Wall = 20, -- an end broader than twice this is a wall
 	Solid = 11, -- so far out it is water; beyond that it only carries foam
 	Tries = 2, Under = 5, Over = 1, -- how often it looks for the plank the sea stands at, how far its inner edge hangs down, how high over her deck the water beside her may reach inside
 	Press = 8.5, Lower = 3, -- the sea's own corners closer than this go down by so much
@@ -4763,13 +4768,14 @@ function ShipWash.new(id: string, level: number)
 	if front < 0 then
 		n = math.ceil(n * (1 - 0.5 * front / reach))
 	end
+	local blunt = clamp((at(line.low, 0) / (0.5 * hull.beam) - C.Blunt[1]) / C.Blunt[2], 0, 1) -- a straight wall of a bow pushes the sea ahead of it over its whole width
 	for i = 1, n do
 		local k = front + (reach - front) * ((i - 1) / (n - 1)) ^ C.Crowd
 		y[i] = k < 0 and line.y + (nose.y - line.y) * k / front or line.y
 		half[i] = k < 0 and nose.x + (at(line.low, 0) - nose.x) * (1 - k / front) ^ 3 or at(line.low, k)
 		share[i], z[i] = k, line.bow + long * k
 		local grow = (at(line.low, k + 0.05) - at(line.low, k - 0.05)) / ((k + 0.05 - max(k - 0.05, 0)) * long)
-		wide[i] = max(grow, 0) / sqrt(1 + grow * grow)
+		wide[i] = max(max(grow, 0) / sqrt(1 + grow * grow), k >= 0 and blunt * (1 - k / C.Blunt[3]) or 0)
 		flare[i] = clamp((at(line.high, k) - at(line.low, k)) / line.up, 0, 1)
 	end
 	local all = #sides * n
@@ -4784,6 +4790,7 @@ function ShipWash.new(id: string, level: number)
 		table.insert(waves, green) -- last, after one a side: whoever draws the waves draws the water on deck
 	end
 	return setmetatable({
+		blunt = blunt, tame = 1 - C.Tame[1] * smooth((size - C.Tame[2]) / C.Tame[3]), grain = min(size, C.Tame[2]), -- the greatest hulls rub so much sea at once that it would all turn white; drops stay drops
 		id = id, hull = hull, line = line, long = long, n = n, sides = sides, z = z, share = share, wide = wide, flare = flare, y = y, half = half, front = front, heavy = heavy, reach = reach, green = green, size = size, slow = sqrt(size),
 		sheet = ThrownSheet.new({ strips = 2, points = C.Spills[level], rows = C.Rows[level], fine = C.Fine[level], skins = 1, drops = math.floor(C.Drops[level] * (1 + (C.CurtainDrops - 1) * (heavy - 1) / C.Great)), size = hull.length, gap = long * (C.Runs[2] - C.Runs[1]) / C.Spills[level], ends = 0.7 }),
 		window = WashWindow.new(C.Cells[level], C.Foam[level], C.Window * max(1, math.ceil(hull.length / 200)), hull.length),
@@ -4865,7 +4872,7 @@ function ShipWash.step(self: any, s: any, sea: SeaAt, dt: number)
 				fresh = max(fresh, smooth((self.into[c] / slow - C.BurstFrom) / (C.BurstFull - C.BurstFrom)) * wet)
 				p = max(p, blow * weight * C.Burst * slow * (1 - 0.5 * smooth(k / C.BurstTo)) * wet)
 			end
-			p = min(p, C.Most * slow * heavy ^ 1.2) * (1 + C.Uneven * low)
+			p = min(p, C.Most * slow * heavy ^ 1.2, C.Farthest) * (1 + C.Uneven * low)
 			p = self.push[c] + (p - self.push[c]) * min(dt * (p > self.push[c] and 22 + 12 * low or 9), 1)
 			if i > 1 and self.share[i - 1] >= 0 then
 				p = min(p, self.push[c - 1] * 1.1 + 2 * slow) -- the stem cuts in first, the blow runs aft along her side
@@ -4879,11 +4886,27 @@ function ShipWash.step(self: any, s: any, sea: SeaAt, dt: number)
 				_, ax, az = sea(x, z) -- where it really touches her now, not where it does when she lies still
 				local px, pz, wide = ax + ox * C.Off * self.size, az + oz * C.Off * self.size, C.Broad * self.size
 				window:raise(px, pz, wide, min(p * p * C.Pile + 0.05 * p, C.PileMost * self.size) * (1 - 0.3 * smooth(sunk / rail)), min(dt * C.Rises, 1))
-				window:froth(px, pz, wide * 0.6 * heavy, p * C.Froth * dt)
+				window:froth(px, pz, wide * 0.6 * heavy, p * C.Froth * self.tame * dt)
 				window:shove(px, pz, wide * 0.8, ox * p * C.Drags, oz * p * C.Drags, min(dt * 6, 1))
 			end
 		end
 		self.blow[q] = max(self.blow[q], fresh)
+	end
+	if self.blunt > 0 then -- between her two corners a wall of a bow pushes one long swell ahead of it
+		local first = 1
+		while self.share[first] < 0 do
+			first += 1
+		end
+		local wide, b = C.Broad * self.size, self.half[first]
+		for j = -2, 2 do
+			local p = (self.push[first] * (2 - j) + self.push[n + first] * (2 + j)) / 4 * self.blunt
+			if p > C.Laps * slow then
+				local x, _, z = ShipSim.toWorld(s, j / 2.5 * b, line.y, line.bow - C.Ahead * self.size)
+				local _, ax, az = sea(x, z)
+				window:raise(ax, az, wide, min(p * p * C.Pile + 0.05 * p, C.PileMost * self.size), min(dt * C.Rises, 1))
+				window:froth(ax, az, wide * 0.6, p * C.Froth * self.tame * dt)
+			end
+		end
 	end
 	-- the wave itself: slices of sea stand still while she cuts through them
 	local stemX, _, stemZ = ShipSim.toWorld(s, 0, line.y, line.bow + self.front * self.long)
@@ -4944,16 +4967,25 @@ function ShipWash.step(self: any, s: any, sea: SeaAt, dt: number)
 			self.count += 1
 			local n1, n2 = roll(self.count, 5), roll(self.count, 6)
 			if heavy > 1 and n2 < C.Veils[1] and n1 < C.Crumbs * white * heavy * dt then
-				sheet:drop(x, y, z, vx, vy + 3 * slow, vz, (C.Veils[2] + C.Veils[3] * roll(self.count, 7)) * self.size, true)
+				sheet:drop(x, y, z, vx, vy + 3 * slow, vz, (C.Veils[2] + C.Veils[3] * roll(self.count, 7)) * self.grain, true)
 			elseif heavy > 1 and n1 < C.Curtain[1] * white * weight * dt then -- the white mass falls apart into a curtain of heavy drops
 				local n3 = roll(self.count, 7)
-				sheet:drop(x + (n3 - 0.5) * 3, y, z + (n2 - 0.5) * 3, vx * (0.8 + 0.5 * n2), vy + (4 * n3 - 1) * slow, vz * (0.8 + 0.5 * n2), (C.Curtain[2] + C.Curtain[3] * n3 * n3) * self.size, false, true)
+				sheet:drop(x + (n3 - 0.5) * 3, y, z + (n2 - 0.5) * 3, vx * (0.8 + 0.5 * n2), vy + (4 * n3 - 1) * slow, vz * (0.8 + 0.5 * n2), (C.Curtain[2] + C.Curtain[3] * n3 * n3) * self.grain, false, true)
 			elseif n1 < C.Crumbs * white * heavy * dt then
-				sheet:drop(x, y, z, vx * (1 + 0.25 * n2), vy + (1 + 5 * n2) * slow, vz * (1 + 0.25 * n2), (0.07 + 0.42 * n2 ^ 4) * self.size, n2 > 0.8)
+				sheet:drop(x, y, z, vx * (1 + 0.25 * n2), vy + (1 + 5 * n2) * slow, vz * (1 + 0.25 * n2), (0.07 + 0.42 * n2 ^ 4) * self.grain, n2 > 0.8)
 			end
 		end)
 	end
 	self.fore = fore
+	-- a great hull drags foam along her whole waterline and leaves a road of it astern, on a quiet sea too
+	for j = 1, weight > 0 and C.Rubs[1] or 0 do
+		self.count += 1
+		local k, turn = roll(self.count, 11) ^ 0.7 * 1.04, j % 2 * 2 - 1
+		local out = breadth(self, k, 0) * (k > 1 and roll(self.count, 12) or 1) + C.Rubs[4] * roll(self.count, 13)
+		local x, _, z = ShipSim.toWorld(s, turn * (line.x + out), line.y, line.bow + self.long * k)
+		local _, ax, az = sea(x, z)
+		window:froth(ax, az, C.Rubs[2] * self.size * (0.5 + roll(self.count, 14)), min(way * C.Rubs[3], 1.4) * weight * dt)
+	end
 	-- a flooded deck runs dry over her low side, through the gaps between the planks and the rail
 	for turn = -1, 1, 2 do
 		local q = turn < 0 and 1 or 2
@@ -5013,13 +5045,19 @@ end
 function ShipSkirt.new(id: string, level: number)
 	local line, hull = ShipConfig.lines(id), ShipConfig.hull(id)
 	local rows, along, fan = C.Rows[level], C.Along[level], C.Fan[level]
+	local fore, aft = line.low[1] > C.Wall, line.low[#line.low] > C.Wall -- an end like a wall: the ring walks along it before it turns the corner
+	fan *= (fore or aft) and 3 or 1
 	-- once round the hull: down one side and back up the other, with a fan at the stem and at the stern
-	local ring: { { k: number, side: number, share: number, ends: number } } = {}
+	local ring: { { k: number, side: number, share: number, ends: number, walk: number } } = {}
 	for _, side in { 1, -1 } do
 		for j = 0, along + 2 * fan do
 			local i = side > 0 and j or along + 2 * fan - j
 			local share = i < fan and i / fan or i > along + fan and (along + 2 * fan - i) / fan or 1
-			table.insert(ring, { k = 0.5 - 0.5 * cos(math.pi * clamp((i - fan) / along, 0, 1)), side = side, share = share, ends = i <= fan and -1 or 1 })
+			local walk = 1
+			if share < 1 and (i < fan and fore or i > fan and aft) then
+				walk, share = min(share * 1.5, 1), max(share * 3 - 2, 0)
+			end
+			table.insert(ring, { k = 0.5 - 0.5 * cos(math.pi * clamp((i - fan) / along, 0, 1)), side = side, share = share, ends = i <= fan and -1 or 1, walk = walk })
 		end
 	end
 	local m, middles = #ring, line.x > 0 and { line.x, -line.x } or { 0 }
@@ -5077,7 +5115,7 @@ function ShipSkirt.lay(self: any, pose: any, drawn: Drawn, rise: Rise): boolean
 			local px, pz, b = 0, 0, 1
 			-- where the sea stands against this plank: the higher, the broader she is there. Last time's height is close already
 			for _ = 1, C.Tries do
-				b = breadth(line, k, up)
+				b = breadth(line, k, up) * p.walk
 				local off = middle + side * b
 				px, pz = x0 + ax * off + ux * up + bx * along, z0 + az * off + uz * up + bz * along
 				local y, qx, qz = drawn(px, pz)
@@ -7699,7 +7737,7 @@ local CFG = {
 	Far = 700, FarBack = 620, -- studs from the camera at which the light version takes over, and at which she is drawn whole again
 	SailStep = 0.012, BreathStep = 0.03, -- the smallest change of a sail that is drawn
 	SailSwing = 0.09, -- how much a full sail breathes
-	MastFlat = 1.86, -- radians the broken mast has turned when its top lies in the water
+	MastFlat = 1.86, MastDips = 0.8, -- radians the broken mast has turned when its top lies in the water; a mast that stands high over the sea turns on until this share of it reaches down
 	MastGone = 5, -- seconds a mast that was cut loose is still seen going down
 	MastDrop = 1.6, -- studs/s2 it sinks with
 	ClearSail = 0.78, ClearMast = 0.6, ClearEase = 6, ClearStep = 0.02, ClearRoom = 5, -- how see-through what hides the bow or the horizon from the wheel becomes, how fast (1/s), the smallest change drawn, studs of free sight above the horizon
@@ -7890,8 +7928,13 @@ local function standIn(hullId: string): Model
 end
 
 -- How far a mast has turned `age` seconds after the crack: it hangs, tips, then comes down in a rush.
-local function fallen(age: number): number
-	return math.min(CFG.MastFlat, 0.05 * (math.exp(1.62 * math.max(age, 0)) - 1))
+local function flat(hullId: string): number
+	local m = ShipConfig.hull(hullId).mast
+	return math.max(CFG.MastFlat, math.pi / 2 + math.asin(math.clamp((m.foot - ShipConfig.lines(hullId).y) / ((m.top - m.foot) * CFG.MastDips), 0, 0.6)))
+end
+
+local function fallen(age: number, most: number): number
+	return math.min(most, 0.05 * (math.exp(1.62 * math.max(age, 0)) - 1))
 end
 
 function ShipView.new(id: number, hullId: string): any
@@ -8220,12 +8263,13 @@ local function mastFrame(self: any, cf: CFrame, now: number): CFrame?
 		local sway = 0.045 * grow * math.sin((now - self.creakAt) * 9)
 		return cf * CFrame.new(off, at.foot, at.z) * CFrame.Angles(0, 0, sway) * CFrame.new(-off, -at.foot, -at.z)
 	end
-	local turn = fallen(now - m.at)
-	if turn >= CFG.MastFlat then
+	local most = flat(self.hull)
+	local turn = fallen(now - m.at, most)
+	if turn >= most then
 		turn += 0.03 * math.sin(now * 1.3) -- the water lifts its top
 	end
 	local down = CFrame.new(off, at.foot, at.z) * CFrame.Angles(0, 0, -m.side * turn)
-	if not m.landed and turn >= CFG.MastFlat then
+	if not m.landed and turn >= most then
 		m.landed = true
 		for _, k in { 0.45, 0.72, 1 } do
 			ShipView.burst("splash", cf * down * Vector3.new(0, (at.top - at.foot) * k, 0))
@@ -9732,7 +9776,7 @@ local PLACES: { [string]: { { any } } } = {
 	WhiteOak = { { "helm", 0, 41.2, 0 }, { "sails", 3.6, -12.6, 0 }, { "port", -14.2, 14, math.pi / 2 }, { "starboard", 14.2, 14, -math.pi / 2 }, { "fore", 0, -48.4, 0 }, { "mend", -7.8, 2, math.pi / 2 }, { "watch", 5.4, -38, -0.6 } },
 	Ironside = { { "helm", 0, 49.1, 0 }, { "sails", 4, 14.6, 0 }, { "port", -13.6, -7.8, math.pi / 2 }, { "starboard", 13.6, -7.8, -math.pi / 2 }, { "fore", 0, -61, 0 }, { "oil", 3.4, 72.6, math.pi }, { "mend", -8.6, 24, math.pi / 2 }, { "watch", -6.6, 42.4, 0.3 } },
 	Jaeger = { { "helm", 0, 49.3, 0 }, { "sails", 4.4, 5.4, 0 }, { "port", -16, 3.4, math.pi / 2 }, { "starboard", 16, 14.6, -math.pi / 2 }, { "fore", 0, -59, 0 }, { "oil", 12.8, 70, math.pi }, { "mend", -9.4, 20, math.pi / 2 }, { "watch", 6, -52, -0.5 } },
-	Bulwark = { { "helm", 0, 55.9, 0 }, { "sails", 7.6, 13.4, 0 }, { "port", -33.5, -19.8, math.pi / 2 }, { "starboard", 33.5, -19.8, -math.pi / 2 }, { "fore", 7.8, -107.4, 0 }, { "oil", 33.4, 128, math.pi }, { "mend", -21, -7, math.pi / 2 }, { "watch", 17, 49.5, -0.3 } },
+	Bulwark = { { "helm", 0, 55.9, 0 }, { "sails", 7.6, 13.4, 0 }, { "port", -33.5, -19.8, math.pi / 2 }, { "starboard", 33.5, -19.8, -math.pi / 2 }, { "fore", 7.8, -107.4, 0 }, { "oil", 33.4, 128, math.pi }, { "mend", -21, -7, math.pi / 2 }, { "watch", 33.4, -50, -0.6 } },
 	Drakewing = { { "helm", 0, 63.9, 0 }, { "sails", 5.6, -51.6, 0 }, { "port", -23.2, -17, math.pi / 2 }, { "starboard", 23.2, 37.4, -math.pi / 2 }, { "fore", 11.7, -88.4, 0 }, { "oil", 10, 130, math.pi }, { "mend", -15.4, -11.6, math.pi / 2 }, { "watch", -10, -83.6, 0.5 } },
 }
 

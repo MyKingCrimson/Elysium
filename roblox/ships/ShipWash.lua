@@ -48,13 +48,14 @@ function ShipWash.new(id: string, level: number)
 	if front < 0 then
 		n = math.ceil(n * (1 - 0.5 * front / reach))
 	end
+	local blunt = clamp((at(line.low, 0) / (0.5 * hull.beam) - C.Blunt[1]) / C.Blunt[2], 0, 1) -- a straight wall of a bow pushes the sea ahead of it over its whole width
 	for i = 1, n do
 		local k = front + (reach - front) * ((i - 1) / (n - 1)) ^ C.Crowd
 		y[i] = k < 0 and line.y + (nose.y - line.y) * k / front or line.y
 		half[i] = k < 0 and nose.x + (at(line.low, 0) - nose.x) * (1 - k / front) ^ 3 or at(line.low, k)
 		share[i], z[i] = k, line.bow + long * k
 		local grow = (at(line.low, k + 0.05) - at(line.low, k - 0.05)) / ((k + 0.05 - max(k - 0.05, 0)) * long)
-		wide[i] = max(grow, 0) / sqrt(1 + grow * grow)
+		wide[i] = max(max(grow, 0) / sqrt(1 + grow * grow), k >= 0 and blunt * (1 - k / C.Blunt[3]) or 0)
 		flare[i] = clamp((at(line.high, k) - at(line.low, k)) / line.up, 0, 1)
 	end
 	local all = #sides * n
@@ -69,6 +70,7 @@ function ShipWash.new(id: string, level: number)
 		table.insert(waves, green) -- last, after one a side: whoever draws the waves draws the water on deck
 	end
 	return setmetatable({
+		blunt = blunt, tame = 1 - C.Tame[1] * smooth((size - C.Tame[2]) / C.Tame[3]), grain = min(size, C.Tame[2]), -- the greatest hulls rub so much sea at once that it would all turn white; drops stay drops
 		id = id, hull = hull, line = line, long = long, n = n, sides = sides, z = z, share = share, wide = wide, flare = flare, y = y, half = half, front = front, heavy = heavy, reach = reach, green = green, size = size, slow = sqrt(size),
 		sheet = ThrownSheet.new({ strips = 2, points = C.Spills[level], rows = C.Rows[level], fine = C.Fine[level], skins = 1, drops = math.floor(C.Drops[level] * (1 + (C.CurtainDrops - 1) * (heavy - 1) / C.Great)), size = hull.length, gap = long * (C.Runs[2] - C.Runs[1]) / C.Spills[level], ends = 0.7 }),
 		window = WashWindow.new(C.Cells[level], C.Foam[level], C.Window * max(1, math.ceil(hull.length / 200)), hull.length),
@@ -150,7 +152,7 @@ function ShipWash.step(self: any, s: any, sea: SeaAt, dt: number)
 				fresh = max(fresh, smooth((self.into[c] / slow - C.BurstFrom) / (C.BurstFull - C.BurstFrom)) * wet)
 				p = max(p, blow * weight * C.Burst * slow * (1 - 0.5 * smooth(k / C.BurstTo)) * wet)
 			end
-			p = min(p, C.Most * slow * heavy ^ 1.2) * (1 + C.Uneven * low)
+			p = min(p, C.Most * slow * heavy ^ 1.2, C.Farthest) * (1 + C.Uneven * low)
 			p = self.push[c] + (p - self.push[c]) * min(dt * (p > self.push[c] and 22 + 12 * low or 9), 1)
 			if i > 1 and self.share[i - 1] >= 0 then
 				p = min(p, self.push[c - 1] * 1.1 + 2 * slow) -- the stem cuts in first, the blow runs aft along her side
@@ -164,11 +166,27 @@ function ShipWash.step(self: any, s: any, sea: SeaAt, dt: number)
 				_, ax, az = sea(x, z) -- where it really touches her now, not where it does when she lies still
 				local px, pz, wide = ax + ox * C.Off * self.size, az + oz * C.Off * self.size, C.Broad * self.size
 				window:raise(px, pz, wide, min(p * p * C.Pile + 0.05 * p, C.PileMost * self.size) * (1 - 0.3 * smooth(sunk / rail)), min(dt * C.Rises, 1))
-				window:froth(px, pz, wide * 0.6 * heavy, p * C.Froth * dt)
+				window:froth(px, pz, wide * 0.6 * heavy, p * C.Froth * self.tame * dt)
 				window:shove(px, pz, wide * 0.8, ox * p * C.Drags, oz * p * C.Drags, min(dt * 6, 1))
 			end
 		end
 		self.blow[q] = max(self.blow[q], fresh)
+	end
+	if self.blunt > 0 then -- between her two corners a wall of a bow pushes one long swell ahead of it
+		local first = 1
+		while self.share[first] < 0 do
+			first += 1
+		end
+		local wide, b = C.Broad * self.size, self.half[first]
+		for j = -2, 2 do
+			local p = (self.push[first] * (2 - j) + self.push[n + first] * (2 + j)) / 4 * self.blunt
+			if p > C.Laps * slow then
+				local x, _, z = ShipSim.toWorld(s, j / 2.5 * b, line.y, line.bow - C.Ahead * self.size)
+				local _, ax, az = sea(x, z)
+				window:raise(ax, az, wide, min(p * p * C.Pile + 0.05 * p, C.PileMost * self.size), min(dt * C.Rises, 1))
+				window:froth(ax, az, wide * 0.6, p * C.Froth * self.tame * dt)
+			end
+		end
 	end
 	-- the wave itself: slices of sea stand still while she cuts through them
 	local stemX, _, stemZ = ShipSim.toWorld(s, 0, line.y, line.bow + self.front * self.long)
@@ -229,16 +247,25 @@ function ShipWash.step(self: any, s: any, sea: SeaAt, dt: number)
 			self.count += 1
 			local n1, n2 = roll(self.count, 5), roll(self.count, 6)
 			if heavy > 1 and n2 < C.Veils[1] and n1 < C.Crumbs * white * heavy * dt then
-				sheet:drop(x, y, z, vx, vy + 3 * slow, vz, (C.Veils[2] + C.Veils[3] * roll(self.count, 7)) * self.size, true)
+				sheet:drop(x, y, z, vx, vy + 3 * slow, vz, (C.Veils[2] + C.Veils[3] * roll(self.count, 7)) * self.grain, true)
 			elseif heavy > 1 and n1 < C.Curtain[1] * white * weight * dt then -- the white mass falls apart into a curtain of heavy drops
 				local n3 = roll(self.count, 7)
-				sheet:drop(x + (n3 - 0.5) * 3, y, z + (n2 - 0.5) * 3, vx * (0.8 + 0.5 * n2), vy + (4 * n3 - 1) * slow, vz * (0.8 + 0.5 * n2), (C.Curtain[2] + C.Curtain[3] * n3 * n3) * self.size, false, true)
+				sheet:drop(x + (n3 - 0.5) * 3, y, z + (n2 - 0.5) * 3, vx * (0.8 + 0.5 * n2), vy + (4 * n3 - 1) * slow, vz * (0.8 + 0.5 * n2), (C.Curtain[2] + C.Curtain[3] * n3 * n3) * self.grain, false, true)
 			elseif n1 < C.Crumbs * white * heavy * dt then
-				sheet:drop(x, y, z, vx * (1 + 0.25 * n2), vy + (1 + 5 * n2) * slow, vz * (1 + 0.25 * n2), (0.07 + 0.42 * n2 ^ 4) * self.size, n2 > 0.8)
+				sheet:drop(x, y, z, vx * (1 + 0.25 * n2), vy + (1 + 5 * n2) * slow, vz * (1 + 0.25 * n2), (0.07 + 0.42 * n2 ^ 4) * self.grain, n2 > 0.8)
 			end
 		end)
 	end
 	self.fore = fore
+	-- a great hull drags foam along her whole waterline and leaves a road of it astern, on a quiet sea too
+	for j = 1, weight > 0 and C.Rubs[1] or 0 do
+		self.count += 1
+		local k, turn = roll(self.count, 11) ^ 0.7 * 1.04, j % 2 * 2 - 1
+		local out = breadth(self, k, 0) * (k > 1 and roll(self.count, 12) or 1) + C.Rubs[4] * roll(self.count, 13)
+		local x, _, z = ShipSim.toWorld(s, turn * (line.x + out), line.y, line.bow + self.long * k)
+		local _, ax, az = sea(x, z)
+		window:froth(ax, az, C.Rubs[2] * self.size * (0.5 + roll(self.count, 14)), min(way * C.Rubs[3], 1.4) * weight * dt)
+	end
 	-- a flooded deck runs dry over her low side, through the gaps between the planks and the rail
 	for turn = -1, 1, 2 do
 		local q = turn < 0 and 1 or 2

@@ -73,7 +73,7 @@ local PLACES: { [string]: { { any } } } = {
 	WhiteOak = { { "helm", 0, 41.2, 0 }, { "sails", 3.6, -12.6, 0 }, { "port", -14.2, 14, math.pi / 2 }, { "starboard", 14.2, 14, -math.pi / 2 }, { "fore", 0, -48.4, 0 }, { "mend", -7.8, 2, math.pi / 2 }, { "watch", 5.4, -38, -0.6 } },
 	Ironside = { { "helm", 0, 49.1, 0 }, { "sails", 4, 14.6, 0 }, { "port", -13.6, -7.8, math.pi / 2 }, { "starboard", 13.6, -7.8, -math.pi / 2 }, { "fore", 0, -61, 0 }, { "oil", 3.4, 72.6, math.pi }, { "mend", -8.6, 24, math.pi / 2 }, { "watch", -6.6, 42.4, 0.3 } },
 	Jaeger = { { "helm", 0, 49.3, 0 }, { "sails", 4.4, 5.4, 0 }, { "port", -16, 3.4, math.pi / 2 }, { "starboard", 16, 14.6, -math.pi / 2 }, { "fore", 0, -59, 0 }, { "oil", 12.8, 70, math.pi }, { "mend", -9.4, 20, math.pi / 2 }, { "watch", 6, -52, -0.5 } },
-	Bulwark = { { "helm", 0, 55.9, 0 }, { "sails", 7.6, 13.4, 0 }, { "port", -33.5, -19.8, math.pi / 2 }, { "starboard", 33.5, -19.8, -math.pi / 2 }, { "fore", 7.8, -107.4, 0 }, { "oil", 33.4, 128, math.pi }, { "mend", -21, -7, math.pi / 2 }, { "watch", 17, 49.5, -0.3 } },
+	Bulwark = { { "helm", 0, 55.9, 0 }, { "sails", 7.6, 13.4, 0 }, { "port", -33.5, -19.8, math.pi / 2 }, { "starboard", 33.5, -19.8, -math.pi / 2 }, { "fore", 7.8, -107.4, 0 }, { "oil", 33.4, 128, math.pi }, { "mend", -21, -7, math.pi / 2 }, { "watch", 33.4, -50, -0.6 } },
 	Drakewing = { { "helm", 0, 63.9, 0 }, { "sails", 5.6, -51.6, 0 }, { "port", -23.2, -17, math.pi / 2 }, { "starboard", 23.2, 37.4, -math.pi / 2 }, { "fore", 11.7, -88.4, 0 }, { "oil", 10, 130, math.pi }, { "mend", -15.4, -11.6, math.pi / 2 }, { "watch", -10, -83.6, 0.5 } },
 }
 

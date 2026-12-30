@@ -25,13 +25,19 @@ end
 function ShipSkirt.new(id: string, level: number)
 	local line, hull = ShipConfig.lines(id), ShipConfig.hull(id)
 	local rows, along, fan = C.Rows[level], C.Along[level], C.Fan[level]
+	local fore, aft = line.low[1] > C.Wall, line.low[#line.low] > C.Wall -- an end like a wall: the ring walks along it before it turns the corner
+	fan *= (fore or aft) and 3 or 1
 	-- once round the hull: down one side and back up the other, with a fan at the stem and at the stern
-	local ring: { { k: number, side: number, share: number, ends: number } } = {}
+	local ring: { { k: number, side: number, share: number, ends: number, walk: number } } = {}
 	for _, side in { 1, -1 } do
 		for j = 0, along + 2 * fan do
 			local i = side > 0 and j or along + 2 * fan - j
 			local share = i < fan and i / fan or i > along + fan and (along + 2 * fan - i) / fan or 1
-			table.insert(ring, { k = 0.5 - 0.5 * cos(math.pi * clamp((i - fan) / along, 0, 1)), side = side, share = share, ends = i <= fan and -1 or 1 })
+			local walk = 1
+			if share < 1 and (i < fan and fore or i > fan and aft) then
+				walk, share = min(share * 1.5, 1), max(share * 3 - 2, 0)
+			end
+			table.insert(ring, { k = 0.5 - 0.5 * cos(math.pi * clamp((i - fan) / along, 0, 1)), side = side, share = share, ends = i <= fan and -1 or 1, walk = walk })
 		end
 	end
 	local m, middles = #ring, line.x > 0 and { line.x, -line.x } or { 0 }
@@ -89,7 +95,7 @@ function ShipSkirt.lay(self: any, pose: any, drawn: Drawn, rise: Rise): boolean
 			local px, pz, b = 0, 0, 1
 			-- where the sea stands against this plank: the higher, the broader she is there. Last time's height is close already
 			for _ = 1, C.Tries do
-				b = breadth(line, k, up)
+				b = breadth(line, k, up) * p.walk
 				local off = middle + side * b
 				px, pz = x0 + ax * off + ux * up + bx * along, z0 + az * off + uz * up + bz * along
 				local y, qx, qz = drawn(px, pz)

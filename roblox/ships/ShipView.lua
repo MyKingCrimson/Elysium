@@ -29,7 +29,7 @@ local CFG = {
 	Far = 700, FarBack = 620, -- studs from the camera at which the light version takes over, and at which she is drawn whole again
 	SailStep = 0.012, BreathStep = 0.03, -- the smallest change of a sail that is drawn
 	SailSwing = 0.09, -- how much a full sail breathes
-	MastFlat = 1.86, -- radians the broken mast has turned when its top lies in the water
+	MastFlat = 1.86, MastDips = 0.8, -- radians the broken mast has turned when its top lies in the water; a mast that stands high over the sea turns on until this share of it reaches down
 	MastGone = 5, -- seconds a mast that was cut loose is still seen going down
 	MastDrop = 1.6, -- studs/s2 it sinks with
 	ClearSail = 0.78, ClearMast = 0.6, ClearEase = 6, ClearStep = 0.02, ClearRoom = 5, -- how see-through what hides the bow or the horizon from the wheel becomes, how fast (1/s), the smallest change drawn, studs of free sight above the horizon
@@ -220,8 +220,13 @@ local function standIn(hullId: string): Model
 end
 
 -- How far a mast has turned `age` seconds after the crack: it hangs, tips, then comes down in a rush.
-local function fallen(age: number): number
-	return math.min(CFG.MastFlat, 0.05 * (math.exp(1.62 * math.max(age, 0)) - 1))
+local function flat(hullId: string): number
+	local m = ShipConfig.hull(hullId).mast
+	return math.max(CFG.MastFlat, math.pi / 2 + math.asin(math.clamp((m.foot - ShipConfig.lines(hullId).y) / ((m.top - m.foot) * CFG.MastDips), 0, 0.6)))
+end
+
+local function fallen(age: number, most: number): number
+	return math.min(most, 0.05 * (math.exp(1.62 * math.max(age, 0)) - 1))
 end
 
 function ShipView.new(id: number, hullId: string): any
@@ -550,12 +555,13 @@ local function mastFrame(self: any, cf: CFrame, now: number): CFrame?
 		local sway = 0.045 * grow * math.sin((now - self.creakAt) * 9)
 		return cf * CFrame.new(off, at.foot, at.z) * CFrame.Angles(0, 0, sway) * CFrame.new(-off, -at.foot, -at.z)
 	end
-	local turn = fallen(now - m.at)
-	if turn >= CFG.MastFlat then
+	local most = flat(self.hull)
+	local turn = fallen(now - m.at, most)
+	if turn >= most then
 		turn += 0.03 * math.sin(now * 1.3) -- the water lifts its top
 	end
 	local down = CFrame.new(off, at.foot, at.z) * CFrame.Angles(0, 0, -m.side * turn)
-	if not m.landed and turn >= CFG.MastFlat then
+	if not m.landed and turn >= most then
 		m.landed = true
 		for _, k in { 0.45, 0.72, 1 } do
 			ShipView.burst("splash", cf * down * Vector3.new(0, (at.top - at.foot) * k, 0))

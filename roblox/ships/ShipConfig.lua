@@ -488,7 +488,7 @@ ShipConfig.Lines = {
 	WhiteOak = { x = 0, y = 2.77, up = 5.85, bow = -65.4, stern = 66.4, low = { 7.5, 14.4, 17.9, 19.9, 20.0, 19.7, 18.2, 14.6, 7.9 }, high = { 9.6, 15.5, 18.9, 20.1, 20.2, 20.1, 19.3, 15.7, 11.1 } },
 	Ironside = { x = 0, y = 3.05, up = 5.27, bow = -81.6, stern = 76.1, low = { 9.8, 16.2, 20.1, 21.5, 21.7, 21.6, 20.9, 19.1, 17.5 }, high = { 4.8, 13.8, 17.4, 19.1, 19.3, 19.2, 18.2, 16.0, 13.9 } },
 	Jaeger = { x = 0, y = 3.14, up = 6.75, bow = -77.1, stern = 81.7, low = { 8.6, 14.5, 19.3, 21.0, 21.1, 21.0, 20.1, 18.8, 13.8 }, high = { 10.4, 16.8, 19.6, 20.8, 20.9, 20.9, 20.5, 20.0, 17.4 } },
-	Bulwark = { x = 0, y = 6.08, up = 15.60, bow = -136.5, stern = 139.0, low = { 29.5, 39.4, 41.3, 41.6, 41.6, 41.5, 41.0, 39.9, 38.8 }, high = { 29.8, 40.5, 42.1, 42.3, 42.3, 42.3, 41.9, 40.9, 40.2 } },
+	Bulwark = { x = 0, y = 6.08, up = 15.60, bow = -131.8, stern = 139.0, low = { 31.8, 39.4, 41.4, 41.6, 41.6, 41.5, 41.0, 39.9, 38.8 }, high = { 29.8, 40.5, 42.1, 42.3, 42.3, 42.3, 41.9, 40.9, 40.2 } },
 	Drakewing = { x = 0, y = 4.73, up = 9.75, bow = -127.9, stern = 132.1, low = { 9.9, 18.6, 25.5, 28.0, 28.4, 28.2, 27.0, 23.2, 15.1 }, high = { 12.0, 21.9, 25.8, 27.9, 28.2, 28.1, 27.3, 26.0, 20.6 } },
 } :: { [string]: { x: number, y: number, up: number, bow: number, stern: number, low: { number }, high: { number } } }
 
@@ -506,6 +506,10 @@ ShipConfig.Wash = {
 	Tilts = 0.3, Uneven = 0.28, -- so much deeper on one side (in beams) counts as leaning hard; how much more that side throws
 	Over = 24, -- thrown harder than this, some of it comes down on her own deck
 	Laps = 0.8, Pile = 0.012, PileMost = 6, Broad = 10, Off = 3, Rises = 16, -- slower than this nothing moves; the sea piling up at her side: how much for the square of a throw, most, breadth, how far out, how fast
+	Farthest = 58, Tame = { 0.85, 1.6, 0.6 }, -- no throw is harder, whatever her size; from so many hundred studs on, over so many more, the rubbing foams that much less
+	Ahead = 2.5, -- how far before a wall of a bow the swell stands
+	Blunt = { 0.5, 0.3, 0.08 }, -- a stem wider than this share of her half beam is a wall, how much wider makes a full one, the share of her length it works on
+	Rubs = { 8, 2, 0.012, 7 }, -- foam a great hull drags along: patches a step, their breadth, how much for each stud a second, how far out
 	Froth = 0.05, Drags = 0.55, -- how much rubbing at the planks foams, how it is shoved aside
 	Rings = 1.1, Again = 0.35, Bits = 3, Crumbs = 1.3, -- a bit that strikes the sea: the ring it raises, how often it splashes once more
 	Blade = { 2.6, 0.7 }, -- an oar's blade: how wide it foams, how much
@@ -528,6 +532,7 @@ ShipConfig.Deck = {
 ShipConfig.Skirt = {
 	Rows = { [0] = { -3, -0.4, 3, 11 }, { -3, -0.4, 1.5, 4.5, 11, 20 }, { -3, -0.4, 0.8, 2.6, 5.2, 11, 22, 38 }, { -3, -0.4, 0.5, 1.4, 2.6, 4.2, 6.6, 11, 17, 26, 38 } },
 	Along = { [0] = 10, 16, 28, 40 }, Fan = { [0] = 1, 2, 3, 4 }, -- places along a side, steps round the stem and the stern
+	Wall = 20, -- an end broader than twice this is a wall
 	Solid = 11, -- so far out it is water; beyond that it only carries foam
 	Tries = 2, Under = 5, Over = 1, -- how often it looks for the plank the sea stands at, how far its inner edge hangs down, how high over her deck the water beside her may reach inside
 	Press = 8.5, Lower = 3, -- the sea's own corners closer than this go down by so much

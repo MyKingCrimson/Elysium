@@ -716,7 +716,7 @@ def boat(s, c, L=9.0, B=2.6, mesh=None, turn=0.0):
 
 def bulwark():
     """StormWall: a town wall that sails. Slate-blue planks under a limewashed battlement, green copper on every roof and on her bottom, bastions along her sides, a gate for a bow, one great keep over the stern. Rods of copper on everything that stands."""
-    s = Ship("bulwark", L=88, B=27, D=14, R=31, sf=.6, sa=.6, ea=5.0, eb=.5, rb=.10, stem=((0, 3), (.3, 0), (1, -1)), stern=((0, 0), (1, 3)), kup=(6, 6), ub=.46, flare=.02, fine=(1, 1))
+    s = Ship("bulwark", L=88, B=27, D=14, R=31, sf=.6, sa=.6, ea=5.0, eb=.5, rb=.10, stem=((0, 0), (.3, -3), (1, -3.6)), stern=((0, 0), (1, 3)), kup=(6, 6), ub=.46, flare=.02, fine=(1, 1))
     s.weed = .55; lime, slate, cu = (.80, .82, .81), (.47, .55, .63), "copper"
     s.hull(17, .42, ((.36, 1.2), (.56, 1.2), (.985, 1.4)), 31, paint="paintpale", tone=slate, trim=lime, band=(14, 15, 16))
     D0, D1 = 20, 32
@@ -845,18 +845,18 @@ def bulwark():
         fr.box((x, (GY + D1) / 2, 30.5), (1.8, GY - D1, 1.8)); fr.box((x, D1 + .6, 30.5), (3, 1.2, 3)); fr.tube([(x, GY - 11, 31), (x * .5, GY - 1, 31)], .7, 5, up=(0, 0, 1)); fr.tube([(x, GY - 11, 31), (x, GY - 1, 42)], .7, 5, up=(1, 0, 0))
         s.stairs(x * 1.42, D1, GY, 62, -24, 5); s.balusters([(x * 1.60, D1, 62), (x * 1.60, GY, 38)], 3.2, 2.2, r=.2); s.spar((x * 1.42, D1 - .4, 63), (x * 1.42, GY - 1, 38), .9, fr)
     s.balusters([(-15, GY + .7, 38), (-15, GY + .7, 29.4), (15, GY + .7, 29.4), (15, GY + .7, 38)], 3, 1.6, r=.2)
-    q = V(9.4, GY + .7, 32.4); w.tube([q, q + V(0, 3, 0)], .6, 6, up=(0, 0, 1)); s.glow.loft([ring(q + V(0, 3.0 + y, 0), r, 9) for y, r in ((0, .9), (1.6, 1.0))]); rod.loft([ring(q + V(0, 3.0 + y, 0), r, 9) for y, r in ((1.6, 1.25), (2.0, 1.25), (2.8, .2))])  # the weather-reader's glass
+    q = V(-14, GY + .7, 37.2); w.tube([q, q + V(0, 3, 0)], .6, 6, up=(0, 0, 1)); s.glow.loft([ring(q + V(0, 3.0 + y, 0), r, 9) for y, r in ((0, .9), (1.6, 1.0))]); rod.loft([ring(q + V(0, 3.0 + y, 0), r, 9) for y, r in ((1.6, 1.25), (2.0, 1.25), (2.8, .2))])  # the weather-reader's glass
     # two masts and no more, each with one sail as broad as a barn door is tall, and a small one over it
     G = (.80, .86, .88)
     for n, (z, h, k) in enumerate(((-46, 112, 1.0), (2, 124, 1.12))):
         def rig():
             was, s._over = s._over, {**s._over, "Iron": "MastIronMain" if n else "MastIron"}  # bands of their own: the captain looks through them too
             a = s.mast(z, D0, h, 3.8 * k, .0, bands=9, breaks=17 if n else None); s._over = was; t = D0 + h; M = s.m("Masts", "wood_hull", 40)
-            rr = s.m("MastRod", cu, 40, (.86, .62, .42)); rr.tube([a(t - 1), a(t + 8), a(t + 17)], [.5, .4, .05], 5, up=(1, 0, 0)); knob(rr, a(t + 3), .9)
+            rr = s.m("MastRodMain" if n else "MastRod", cu, 40, (.86, .62, .42)); rr.tube([a(t - 1), a(t + 8), a(t + 17)], [.5, .4, .05], 5, up=(1, 0, 0)); knob(rr, a(t + 3), .9)
             s.square("Sail%d0" % n, a, t - 8, 27 * k, 33 * k, 25 * k, 6 * k, G, opens=((.5, .85), (.7, 1))[n]); s.square("Sail%d1" % n, a, t - 38 * k, 36 * k, 37 * k, 30 * k, 7 * k, G, opens=((0, .5), (.15, .7))[n])
             N = a(t - 38 * k + 6); M.loft([ring(N + V(0, d, 0), r, 12) for d, r in ((-1.4, 4), (0, 5.4), (3.4, 6), (3.4, 5.2), (.6, 4.6))])
             for j in range(0, 12, 2): a_ = j * PI / 6; M.box(N + V(5.6 * math.cos(a_), 4.4, 5.6 * math.sin(a_)), (1.6, 2.2, 1.6), roty(-a_))
-            s.shrouds(a, D0 + h * .62, z + 3, 6, 3.0, r=.22, steps=22)
+            s.shrouds(a, D0 + h * (.40 if n else .62), z + 3, 6, 3.0, r=.22, steps=15 if n else 22)  # hers end under the captain's eye: seen along its edge a ladder is a black bar
             for y in (D0 + 3.4, D0 + 4.4, D0 + 5.4) if not n else (): s.rope.tube([a(y) + V(4.1 * math.cos(q), 0, 4.1 * math.sin(q)) for q in np.linspace(0, 2 * PI, 12)], .4, 4, up=(0, 1, 0), cap=False)
         if n:
             with s.falling(): rig(); s.line((0, 138, 2), (0, 122, -46), .24); s.line((0, 138, 2), (0, 98, kz - 20), .24)
@@ -959,7 +959,7 @@ def drakewing():
                 s.sails.append(dict(name=m.name, head=(prev[0], prev[-1]), opens=((.70, 1), (.45, .85), (.2, .65), (0, .45))[i - 1], falls=False, tint=HIDE, tex="canvas", drop=float(np.linalg.norm(side)) * .62, belly=n_ * 9, grid=(11, 8), path=prev, side=side / np.linalg.norm(side)))
             prev = F
         for z in (-10, 6, 20): s.line(wr, (sd * s.inside(2 + z, 21), 23, 2 + z), .22)
-        s.line(el, (sd * 14, 28, 28), .22); s.line(tips[4], (sd * 16, 38, 64), .18)
+        s.line(el, (sd * 14, 28, 28), .22); s.line(tips[4], el, .18)
         # the rail's inner row of vertebrae along the after deck, where hands lie on it
         for z in np.linspace(46, 92, 14): p = V(sd * (s.inside(z, s.rail(z / 98) - .4) - .7), s.rail(z / 98) + 9.6, z + 2); K = 1.5 - .5 * abs(z - 60) / 60; b.loft([[p + V(K * math.cos(a), K * math.sin(a), h) for a in np.linspace(0, 2 * PI, 8)[:-1]] for h in (-1.1 * K, 1.1 * K)]); b.tube([p, p + V(0, 2.4 * K, .6)], [.6 * K, .1], 4, .6, up=(1, 0, 0))
         s.anchor(-.66, 2.4, sd, .60, .3)
@@ -973,7 +973,7 @@ def drakewing():
     with s.falling():
         was, s._over = s._over, {**s._over, "Iron": "MastIronMain"}; M = s.mast(-46, 15, 122, 3.0, .02, bands=8, breaks=13); s._over = was; ym = s.m("YardsMain", "bone", 50)
         for i, (h, wt, wb, d) in enumerate(((64, 24, 27, 30), (94, 19, 24, 27), (122, 12, 18, 24))): s.square("SailFore%d" % i, M, h, wt, wb, d, 8, HIDE, yard=ym, r=.05 * wt, opens=((.1, .5), (.4, .8), (.8, 1))[i])
-        s.shrouds(M, 78, -44, 6, 2.6, r=.2, steps=22); s.line(M(134), (0, 53, -100), .22); s.line(M(134), (0, 40, 112), .22); s.line(M(80), (0, 28, -68), .2)
+        s.shrouds(M, 78, -44, 6, 2.6, r=.2, steps=22); s.line(M(134), (0, 53, -100), .22); [s.line(M(134), (sd * 17, 33, 22), .22) for sd in (1, -1)]; s.line(M(80), (0, 28, -68), .2)
         s.m("Masts", "wood_hull", 40).loft([ring(M(76) + V(0, dy, 0), r, 10) for dy, r in ((-.8, 3.2), (.2, 4.6), (3.8, 5), (3.8, 4.5), (.6, 3.8))])
         s.sheet("SailJib", [M(118) + V(0, 0, -6), M(117), (0, 40, -64), (0, 58, -98)], (7, 0, 0), HIDE, opens=(.3, .7))
     # aft: the hunters' hall, over it the lookout's house, over that the tail with its light
