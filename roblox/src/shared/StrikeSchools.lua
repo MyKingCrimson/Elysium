@@ -58,7 +58,7 @@ local swings: { [Model]: Swing } = setmetatable({}, { __mode = "k" }) :: any
 local flashTimes: { number } = {}
 local flashedAt: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
 local splashes: { any } = {}
-local WARM = { "StrikeCut", "FireStrikeFlame", "StrikeGlow", "StormStrikeBolt", "SeaStrikeWater", "SeaStrikeFoam", "SeaStrikeDrop", "HolyStrikeShaft", "BloodStrikeSplash", "Starburst", "Core", "Spark", "Dust", "FireStrikeLickA", "FireStrikeLickB", "FireStrikeGround", "SeaStrikeSkin", "HolyStrikeWedge", "HolyStrikeStar", "BreathFrostCloud", "StormBoltA", "StormBoltB", "StormBoltC", "StormArcA", "StormMark", "StormCutCloud", "StormCutVeins", "StormScorch", "StormChar", "StormRing", "StormBurst", "StormSmoke", "FireTongue", "FireBlade", "FireEdge", "FireWake", "FireEaten", "FireDry", "FirePillar", "SeaWhip", "SeaLance", "SeaJet", "SeaPool", "SeaFront", "SeaBand", "HolyChain", "HolyCuff", "HolyShaft", "HolyFall", "HolyPool", "HolyBand", "BloodBand", "BloodThread", "BloodCoat", "NatureVine", "NatureDry", "NatureBloom", "NatureLeaf", "NatureEarth", "NatureBand", "DeathDoor", "DeathLeaf", "DeathMist", "DeathShade", "DeathWisp", "DeathBand", "PlainBand", "PlainLine", "PlainGrass", "ForceFall", "ForceCap", "ForceRing", "ForceCrater", "ForceBand", "AshBillow", "AshGround", "AshBand" }
+local WARM = { "StrikeCut", "FireStrikeFlame", "StrikeGlow", "StormStrikeBolt", "SeaStrikeWater", "SeaStrikeFoam", "SeaStrikeDrop", "HolyStrikeShaft", "BloodStrikeSplash", "Starburst", "Core", "Spark", "Dust", "FireStrikeLickA", "FireStrikeLickB", "FireStrikeGround", "SeaStrikeSkin", "HolyStrikeWedge", "HolyStrikeStar", "BreathFrostCloud", "StormBoltA", "StormBoltB", "StormBoltC", "StormArcA", "StormMark", "StormCutCloud", "StormCutVeins", "StormScorch", "StormChar", "StormRing", "StormBurst", "StormSmoke", "FireTongue", "FireBlade", "FireEdge", "FireWake", "FireEaten", "FireDry", "FirePillar", "SeaWhip", "SeaLance", "SeaJet", "SeaPool", "SeaFront", "SeaBand", "HolyChain", "HolyCuff", "HolyShaft", "HolyFall", "HolyPool", "HolyBand", "BloodBand", "BloodThread", "BloodCoat", "NatureBloom", "NatureLeaf", "NatureBand", "NatureStream", "NaturePetal", "NatureDaisy", "NaturePoppy", "NatureBell", "NatureLotus", "NatureLotusTorn", "NatureMeadow", "DeathDoor", "DeathLeaf", "DeathMist", "DeathShade", "DeathWisp", "DeathBand", "PlainBand", "PlainLine", "PlainGrass", "ForceCap", "ForceRing", "ForceCrater", "ForceBand", "AshBillow", "AshGround", "AshBand" }
 local WARM_AFTER, WARM_AGAIN = 2, 300 -- seconds after a spawn, and at least this long between two warm-ups
 local WARM_SECONDS, WARM_SIZE, WARM_COLUMNS, WARM_CLEAR = 12, 3, 5, 0.98 -- how long, studs per image, images side by side, how clear
 
@@ -1043,6 +1043,10 @@ elements.Blood = {
 		local centre = start + away * (2.5 * size) + UP * size
 		for _, skin in skins do skin.part.CFrame = CFrame.new(centre) end -- the engine culls a mesh by its part's box
 		local loose = own -- drops come off once, not on the victim's own screen
+		-- row.Cling: what was thrown stops in the air and lays itself on the side of the body it came out of; the body carries it from then on
+		local C = row.Cling
+		local outward = root.CFrame:VectorToObjectSpace(away)
+		local spot = if C then Vector3.new(lerp(-1, 1, (turnOf * 0.382) % 1) * C.Spread, lerp(C.High[1], C.High[2], (turnOf * 0.618) % 1), 0) else Vector3.zero
 
 		local splash = { target = info.target, attacker = info.attacker, last = now, knock = -math.huge, backAt = if info.finisher then now + row.Return.After else nil :: number? }
 		table.insert(splashes, splash)
@@ -1066,11 +1070,29 @@ elements.Blood = {
 				local creep = 1 + row.Creep * math.min(age, 2) -- it never quite stops
 				local at: { Vector3 } = {}
 				local drawn = 1
+				local held = if C then smooth(C.From, C.From + C.Takes, age) else 0
+				local torso = if held > 0 then splash.target:FindFirstChild("UpperTorso") or rootOf(splash.target) else nil -- the torso leans, the root does not
+				local carrier = if torso and torso:IsA("BasePart") then torso else nil
+				if not carrier then held = 0 end
+				local side_, out_ = Vector3.xAxis, away
+				if carrier then
+					out_ = carrier.CFrame:VectorToWorldSpace(outward)
+					side_ = UP:Cross(out_)
+					side_ = if side_.Magnitude > 1e-3 then side_.Unit else Vector3.xAxis
+				end
 				for k, joint in joints do
 					local w, rest = joint.at, joint.rest
 					local p = start + (away * rest.X + up * rest.Y + cut * rest.Z) * (size * thrown * creep) + UP * ((row.Lift * rest.X + 0.5 * w * w) * size * thrown)
 					local r = t * row.SwayRate + joint.finger * 2.4
-					p += Vector3.new(math.sin(r - w * 2.2), 1.2 * math.sin(r * 0.85 - w * 3 + 1), math.sin(r * 1.1 - w * 2 + 4)) * (flow * (0.2 + 0.8 * w))
+					p += Vector3.new(math.sin(r - w * 2.2), 1.2 * math.sin(r * 0.85 - w * 3 + 1), math.sin(r * 1.1 - w * 2 + 4)) * (flow * (0.2 + 0.8 * w) * (1 - 0.85 * held))
+					if carrier then
+						-- its fingers spread over their back, the ends hang and grow longer
+						local angle = joint.finger * 2.4 + joint.seed * 0.05
+						local long = C.Long * (0.7 + 0.3 * math.sin(joint.finger * 5.1)) * w * size
+						local down = (C.Hangs + C.Runs * math.min(age, 3)) * w * w
+						local lies = carrier.Position + side_ * (spot.X + math.cos(angle) * long) + UP * (spot.Y + math.sin(angle) * long * 0.9 - down) + out_ * (C.Off + 0.16 * math.sin(r * 1.3 + w * 3) * w)
+						p = p:Lerp(lies, held)
+					end
 					local out = p - centre
 					if out.Magnitude > 1e-3 then p += out.Unit * ripple end
 					if over then
@@ -1092,6 +1114,9 @@ elements.Blood = {
 					end
 				end
 				local alpha = 1 - smooth(0, 0.04, age) * (1 - fade) * (1 - clear) * (1 - smooth(0.25, 0.75, drawn))
+				if carrier then
+					for _, skin in skins do skin.part.CFrame = CFrame.new(carrier.Position + UP) end -- the engine culls it by its part
+				end
 				for k, joint in joints do
 					local a, b = neighbours(k)
 					local frame = facing(at[k], if k == 1 then at[2 + 3 * (fingers // 2)] - at[1] else at[b] - at[a], up)

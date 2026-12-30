@@ -214,27 +214,25 @@ return {
 			Layers = { { Picture = "SeaBand", Tint = Color3.fromRGB(214, 224, 230), Dull = 0.5, Emission = 0, Wide = 1.3, Out = 0.12, Alpha = 0.25, Ends = 1, Z = 0, Flow = 0.5 } },
 		},
 		Whip = { -- the blade becomes this, and it goes on where the blade ends
-			Element = "SeaWhip", Cap = { [0] = 1, 2, 4, 6 }, Joints = { [0] = 5, 7, 10, 13 }, Reach = { 5, 6, 7 }, Rest = 1.6, Late = 0.13, -- studs beyond the point after 0, 1, 2 hits, and between two cuts; seconds its end is behind the blade
-			Grows = 0.07, After = 0.12, Stays = 0.75, Ebbs = 0.22, Near = { 6, 11.5 }, Wide = { 1.35, 0.6 }, Tint = Color3.fromRGB(226, 234, 238), Night = 0.42, Emission = 0.05, Picture = 8, Runs = 30, -- seconds until it is out, stays long after the cut, stays on the blade for the next one, falls apart; studs from the eye where it is gone and whole; width at the hilt and at its end; studs of one picture; studs a second the water runs
+			Element = "SeaWhip", Cap = { [0] = 1, 2, 4, 6 }, Joints = { [0] = 6, 8, 10, 12 }, Reach = { 6, 7.5, 9, 12 }, Rest = 1.6, Late = 0.16, -- studs beyond the point after 0, 1, 2 hits, and between two cuts; seconds its end is behind the blade
+			Grows = 0.07, After = 0.12, Stays = 0.75, Ebbs = 0.22, Near = { 6, 11.5 }, Smooth = 6, Wide = { 1.7, 0.9 }, Core = { From = 1, Wide = 0.4, Tint = S.SeaFoam, Night = 0.3, Emission = 0 }, Tint = Color3.fromRGB(226, 234, 238), Night = 0.42, Emission = 0.05, Picture = 9, Runs = 75, -- seconds until it is out, stays long after the cut, stays on the blade for the next one, falls apart; studs from the eye where it is gone and whole; width at the hilt and at its end; studs of one picture; studs a second the water runs
 			Spray = { [0] = 0.09, 0.05, 0.03, 0.02 },
 		},
 		Lance = { -- the jet goes in as a needle and comes out as a cone
-			Count = { [0] = 1, 1, 2, 3 }, Long = { 7, 8.5, 10 }, Wide = 3.4, Shoots = 0.05, Holds = 0.07, Ends = 0.2, Fan = 0.32, Tint = Color3.fromRGB(206, 218, 224), Night = 0.42, Emission = 0,
+			Count = { [0] = 1, 1, 2, 3 }, Long = { 8.5, 10.5, 12.5 }, Wide = 3.1, Shoots = 0.04, Holds = 0.06, Ends = 0.18, Fan = 0.32, Tint = Color3.fromRGB(206, 218, 224), Night = 0.42, Emission = 0,
 		},
 		Shed = { [0] = 9, 5, 3, 2 }, -- studs of the cut per falling drop
 		Jets = { Count = { [0] = 0, 1, 1, 1 }, Size = { 0.6, 0.75, 0.9 }, -- ropes of water that fall behind them: first, second, third hit
 			Tint = Color3.fromRGB(214, 224, 230), Night = 0.5, Speed = { 16, 24 }, Reach = 9, Fall = 58, Wide = { 1.1, 1.7 }, Long = 0.22, Lives = 0.8, Segments = { [0] = 5, 6, 8, 10 } }, -- studs a second; how fast it falls; studs; seconds of its flight that are in the air at once
 		Pool = {
 			Tint = Color3.fromRGB(205, 216, 222), Foam = Color3.fromRGB(214, 224, 228), Night = 0.62, NightFoam = 0.35, Alpha = 0.12, Size = { 2.4, 3.3, 4.3 }, Runs = 9, -- studs after the first, second, third hit; how fast it gets there
-			Out = 1.4, Flood = 9.5, Rush = 9, Stands = 0.6, Ebb = 4, -- while it is drawn up; after the burst; how fast; seconds it stands; how fast it goes back
+			Flood = 6.5, Rush = 12, Stands = 0.35, Ebb = 4, -- after the last hit; how fast; seconds it stands; how fast it goes back
 		},
-		Press = { -- the last hit: the whip winds round them, tightens like the deep, and gives way
-			Waits = 0.05, Winds = 0.12, Tightens = 0.3, Holds = 0.09, Coils = { [0] = 2, 3, 4, 4 }, From = 3.3, To = 1.55, Low = -2.3, Step = 1.25, Turns = 9, Wide = { 1.7, 1.35 }, Segments = { [0] = 8, 12, 16, 20 }, -- seconds; studs; radians it turns
-			Deep = { Tint = Color3.fromRGB(16, 44, 66), Alpha = 0.12, Size = { 12, 6 } }, -- the dark water between the coils
+		Shock = { Tint = S.SeaFoam, Night = 0.35, Size = { 1.8, 2.3, 2.8, 5 }, Life = 0.16, Alpha = 0.1 }, -- a ring of pressed water where the jet goes in: studs, seconds
+		Furrow = { -- the last hit: the jet cuts the ground open behind them
+			Long = 15, Runs = 0.13, Holds = 0.12, Closes = 0.22, Wide = 2.4, Tint = S.SeaFoam, Night = 0.4, Walls = { [0] = 3, 4, 6, 8 }, High = { 4.5, 9.5 }, Thick = 3.2, -- studs, seconds until it is open, stands, has closed; jets on either side, how high at its end and by them, how thick
 		},
-		Burst = { Lances = { [0] = 4, 6, 9, 12 }, Long = { 7, 12.5 }, Ropes = { [0] = 2, 4, 6, 8 }, Size = { 0.9, 1.5 }, Late = 0.05, Drops = 2 },
-		Screen = { From = 1, Near = 35, Far = 70, Dark = { -0.1, 0.08, -0.15 }, DarkNight = { -0.03, 0.04, -0.1 }, Hard = { 0, 0, 0 }, HardNight = { 0, 0, 0 }, After = { 0, 0, 0 }, Tint = Color3.new(0.84, 0.94, 1) },
-		Send = { Strength = 1, Length = 8, Half = 4, Seconds = 0.8 },
+		Send = { Strength = 1, Length = 15, Half = 3, Seconds = 0.35 },
 		Drip = { 0.03, 0.12 }, Wet = 1.1, -- seconds between two drops at first and at last; how long they drip
 		Puffs = {
 			Drop = { Asset = "SeaStrikeDrop", Life = { 0.35, 0.65 }, Speed = { 7, 17 }, Spread = 40, Rise = -38, Size = { 0.16, 0.05 }, Alpha = { 0.05, 0.4 }, Emission = 0, Lit = 0.6, Velocity = true, Colors = { S.SeaFoam, S.SeaPale }, ZOffset = 0.4, Count = { [0] = 2, 4, 8, 12 } },
@@ -258,7 +256,7 @@ return {
 		},
 		Chain = {
 			Tint = WHITE, Emission = { 0.05, 0.3 }, Bright = { 1, 1.1 }, Wide = 0.85, Picture = 3.4, High = 30, -- studs: its width, one picture of four links, how far up it hangs
-			Falls = 0.1, Shuts = 0.1, Trembles = 0.16, Leaves = 0.28, Cuff = { 0.8, 1.45 }, Most = { [0] = 4, 4, 5, 5 }, -- seconds: down from the sky, the shackle shuts, it shakes; it is gone; its length and width
+			Falls = 0.07, Shuts = 0.06, Trembles = 0.12, Leaves = 0.2, Cuff = { 0.8, 1.45 }, Most = { [0] = 4, 4, 5, 5 }, -- seconds: down from the sky, the shackle shuts, it shakes; it is gone; its length and width
 			-- which limb, which way the last blow drags it (right, up, forward of the one who is hit), where from in the sky, the joints it drags (WeaponAnims' angles), how far along the limb
 			Holds = {
 				{ Limb = "RightLowerArm", Out = Vector3.new(15, 8, 1), Sky = Vector3.new(4, 0, -5), Pose = { RS = { 0, 0, 112 }, RE = { 0, 0, 0 }, RW = { 0, 0, 0 } }, At = -0.3 },
@@ -269,17 +267,17 @@ return {
 			},
 			Tug = 0.45, -- how far a limb is jerked towards that pose when the shackle shuts
 		},
-		Doom = { Waits = 0.36, Wrench = 0.09, Holds = 0.5 }, -- the last hit: the light comes; its blow drags every chain its own way; they hold, then the shackles break
+		Doom = { Waits = 0.17, Wrench = 0.07, Holds = 0.24 }, -- the last hit: the light comes; its blow drags every chain its own way; they hold, then the shackles break
 		Fall = {
-			High = 34, Behind = 0.6, Hush = 0.2, Drops = 0.1, Stays = 0.45, Leaves = 0.4, Tint = WHITE,
+			High = 34, Behind = 0.6, Hush = 0.12, Drops = 0.07, Stays = 0.2, Leaves = 0.22, Tint = WHITE,
 			Layers = {
 				{ Picture = "HolyShaft", From = 0, Wide = 8.5, Emission = { 0.06, 0.6 }, Bright = { 0.95, 0.9 }, Alpha = 0.05, Z = -1.2 },
 				{ Picture = "HolyFall", From = 1, Wide = 4.2, Emission = { 0.3, 1 }, Bright = { 1.2, 1 }, Alpha = 0.1, Z = -0.6, Runs = 3, Tiles = 0.3 },
 				{ Picture = "HolyShaft", From = 2, Wide = 4.5, Emission = { 0.2, 0.8 }, Bright = { 1, 0.8 }, Alpha = 0.72, Z = 2.2 }, -- a breath of it in front of them
 			},
 		},
-		Pool = { Tint = WHITE, Emission = { 0.08, 0.7 }, Bright = { 0.9, 0.8 }, Size = { 2.2, 3, 3.8 }, Alpha = 0.35, Out = 8.5, Lasts = 1.1 },
-		Rise = { Count = { [0] = 0, 5, 10, 16 }, For = 1 },
+		Pool = { Tint = WHITE, Emission = { 0.08, 0.7 }, Bright = { 0.9, 0.8 }, Size = { 2.2, 3, 3.8 }, Alpha = 0.35, Out = 8.5, Lasts = 0.6 },
+		Rise = { Count = { [0] = 0, 5, 10, 16 }, For = 0.5 },
 		Light = { Color = S.HolyLight:Lerp(S.HolyCore, 0.45), Brightness = 2, Range = 18, Fade = 0.7, Rise = 0.05 },
 		Screen = { From = 1, Near = 35, Far = 70, Dark = { -0.14, 0.1, -0.12 }, DarkNight = { -0.03, 0.04, -0.1 }, Hard = { 0, 0, 0 }, HardNight = { 0, 0, 0 }, After = { 0, 0, 0 }, Tint = Color3.new(1, 0.95, 0.86) },
 		Send = { Strength = 1, Size = 4, Seconds = 0.8 },
@@ -293,44 +291,53 @@ return {
 	-- StrikeData.Schools.Rows.blood, the approved look.
 	bloodHeavy = {
 		Element = "BloodHeavy", NoSparks = true, BigFrom = BigFrom,
-		Needs = { "BloodBand", "BloodThread", "BloodCoat" },
+		Needs = { "BloodBand", "BloodThread", "BloodCoat" }, -- a key that is not here comes from Schools.Rows.blood
 		Along = 1,
 		Wake = { -- the liquid the blade drags
 			Element = "BloodWake", Cap = { [0] = 1, 2, 4, 6 }, Pieces = { [0] = 5, 8, 12, 16 }, Piece = 1.1, Picture = 8, Life = 0.24, Swell = 0.1, Clear = { 0.7, 2.4, 0.12 }, Lean = 0.5, Corner = 0.8,
 			Layers = { { Picture = "BloodBand", Tint = WHITE, Dull = 0.35, Emission = 0, Wide = 1.25, Out = 0.08, Alpha = 0, Ends = 1, Z = 0, Flow = 0.35 } },
 		},
-		Leash = {
-			Element = "BloodLeash", Cap = { [0] = 1, 2, 3, 4 }, Most = { [0] = 1, 2, 3, 3 }, Segments = { [0] = 8, 12, 16, 20 },
-			Tint = WHITE, Night = 0.35, Behind = 1.6, Up = 1.4, High = 3.4, Taut = 0.9, Apart = 0.7, Wide = 0.42, Swells = 1.7, Tiles = 0.6, -- studs behind and over the victim's middle where it is tied; how high it rides slack and pulled
-			Reaches = 0.16, Lasts = 1.4, Lets = 0.35, -- seconds until it reaches the blade; how long it waits for another hit; how it lets go
-			Waits = 0.1, Tight = 0.12, Runs = 0.42, -- after the power blow: seconds until it is pulled, is tight, has run home
+		Life = 2.4, -- seconds after the last hit before what is on their back runs off
+		Reach = { 1, 1.3 }, -- how big a splash is, light to heavy
+		Cling = { From = 0.26, Takes = 0.24, Spread = 0.45, High = { -0.6, 0.35 }, Long = 1.15, Off = 0.74, Hangs = 0.35, Runs = 0.2 }, -- seconds in the air, until it lies on them; studs: how far apart two splashes lie, how high, how long a finger is, how far off the body's middle, how far its ends hang, studs a second they go on running
+		Drink = { Element = "BloodDrink", Cap = { [0] = 1, 2, 3, 4 }, After = 0.42, Tint = WHITE, Night = 0.3, Wide = 0.85, Comes = 0.16, Stays = 0.28, Soaks = 0.3 },
+		Take = { -- from the hilt up the arm into the chest; looks only, it heals nobody
+			After = 0.26, Threads = { [0] = 1, 2, 3, 4 }, Tint = WHITE, Night = 0.3, Wide = 0.5, Runs = 0.2, Sinks = 0.22, Heart = Vector3.new(0, 0.55, -0.3), -- seconds; where the chest is, seen from the body's middle
+			BeatFrom = 1, Beats = 0.3, Beat = S.BloodEdge, Deep = 0.4, -- the body takes its colour once
 		},
-		Drink = { After = 0.42, Tint = WHITE, Night = 0.3, Wide = 0.85, Comes = 0.16, Stays = 0.45, Soaks = 0.5 },
 	},
 
-	-- Nature (owner's yes to the idea, Dec 30): growth, a thorn briar. StrikeNature draws it.
+	-- Nature (owner, Dec 30: cuter, more beautiful, flowers, petals): a storm of petals over a meadow in flower. StrikeNature draws it.
 	natureHeavy = {
-		Name = "Nature", Element = "NatureHeavy", OwnHit = true, NoSparks = true, BigFrom = BigFrom,
-		Needs = { "NatureVine", "NatureDry", "NatureBloom", "NatureLeaf", "NatureEarth", "NatureBand" },
-		Cut = { Body = S.LeafPale, Rim = S.Leaf, Linger = { 0.05, 0.06 }, Width = 0.12, Emission = 0.05 },
-		Along = 1, Cap = { [0] = 1, 2, 2, 3 }, -- struck ones at once
-		Lasts = 1.4, Rejoin = 5, -- seconds what is planted waits for another hit; studs they may walk before a new place is planted
+		Name = "Nature", Element = "NatureHeavy", OwnHit = true, NoSparks = true, NoDust = true, BigFrom = BigFrom,
+		Needs = { "NatureBand", "NatureStream", "NaturePetal", "NatureLeaf", "NatureBloom", "NatureDaisy", "NaturePoppy", "NatureBell", "NatureLotus", "NatureLotusTorn", "NatureMeadow" },
+		Cut = { Body = S.Petal, Rim = S.PetalDeep, Linger = { 0.05, 0.06 }, Width = 0.12, Emission = 0.1 },
+		Along = 1, Cap = { [0] = 1, 2, 2, 3 }, Night = 0.4, -- struck ones at once; how much darker petals are at night
+		Lasts = 1.2, Rejoin = 6, -- seconds the storm waits for another hit; studs they may walk before a new meadow begins
+		Loose = 1.3, -- studs of the blade's way between two loose petals
 		Wake = {
-			Element = "NatureWake", Cap = { [0] = 1, 2, 4, 6 }, Pieces = { [0] = 5, 8, 12, 16 }, Piece = 1.1, Picture = 8, Life = 0.24, Swell = 0.1, Clear = { 0.7, 2.4, 0.12 }, Lean = 0.5, Corner = 0.8,
-			Layers = { { Picture = "NatureBand", Tint = WHITE, Dull = 0.45, Emission = 0, Wide = 2.1, Out = 0.1, Alpha = 0, Ends = 1, Z = 0, Flow = 0.4 } },
+			Element = "NatureWake", Cap = { [0] = 1, 2, 4, 6 }, Pieces = { [0] = 5, 8, 12, 16 }, Piece = 1.1, Picture = 6.5, Life = 0.34, Swell = 0.4, Clear = { 0.7, 2.4, 0.12 }, Lean = 0.6, Corner = 0.8,
+			Layers = { { Picture = "NatureBand", Tint = WHITE, Dull = 0.4, Emission = 0.12, Wide = 3, Out = 0.1, Alpha = 0, Ends = 1, Z = 0, Flow = 0.4 } },
 		},
-		Vine = { Parts = { [0] = 1, 2, 3, 3 }, Segments = { [0] = 6, 7, 8, 10 }, Picture = 7, Night = 0.5, -- studs one picture is long
-			Lives = 1.05, Dries = 0.4, Sinks = 0.45, Dead = Color3.fromRGB(150, 128, 100) }, -- after the power blow: seconds it stands, withers, is drawn back into the ground
-		Sprout = { Count = { [0] = 1, 2, 2, 3 }, High = { 1.8, 2.7, 3.6 }, Far = 1.1, Curl = 0.9, Spread = 3.2, Wide = 1.5, Grows = 0.3 }, -- light hits
-		Briar = { Waits = 0.06, Count = { [0] = 3, 4, 6, 8 }, Coils = { [0] = 1, 1, 2, 2 }, High = { 4, 9 }, Far = { 3.2, 6 }, Curl = { 1.6, 3.4 }, Spread = 3.9, Wide = 3.5, Grows = 0.34, Blooms = 0.38, Hold = 4.2, Near = 1.75 },
-		Bloom = { 0.42, 0.7 },
-		Earth = { Size = { 1.6, 2.2, 2.8 }, Out = 5.2, Night = 0.45 },
+		Wind = { Most = { [0] = 1, 2, 3, 3 }, Parts = { [0] = 2, 3, 4, 4 }, Segments = { [0] = 5, 6, 8, 10 }, Picture = 9, Emission = 0, -- studs one picture is long
+			High = { 2.4, 4.3, 1.1 }, Tilt = { 0.7, -0.8, -0.35 }, Far = { 2.4, 2, 2.9 }, Half = 2.25, Wide = 2.5, Speed = 7, Comes = 0.22, Dies = 0.35 }, -- half the arc in radians; studs a second
+		Gale = { Most = { [0] = 1, 2, 3, 4 }, High = { 0.9, 2.4, 1.6, 3.6 }, Tilt = { 0.5, -1.2, 1.4, -0.5 }, Far = { 4.6, 6, 3.4, 4.6 }, Rises = 3.4, Wide = 4.6, Picture = 14, Speed = 18, Comes = 0.1, Lives = 0.75 }, -- the petals of the blossom as it flies apart
+		Bud = { Waits = 0.06, Shuts = 0.16, Petals = { { [0] = 4, 5, 6, 8 }, { [0] = 0, 0, 4, 5 } }, Long = { 8.4, 5.6 }, Wide = { 0.46, 0.5 }, Front = 0.34, Segments = { [0] = 6, 8, 10, 12 }, Emission = 0,
+			Tints = { Color3.fromRGB(240, 208, 220), Color3.fromRGB(232, 178, 196) }, Shut = { 0.75, -0.75 }, Open = { 1.05, 0.75 }, -- radians a petal leans out at its root and at its lip
+			Grows = 0.13, Holds = 0.15, Opens = 0.16, Breaks = 0.46, Ends = 0.72 },
+		Flowers = { Kinds = { "Daisy", "Poppy", "Bell" }, Count = { { [0] = 1, 3, 4, 6 }, { [0] = 1, 3, 5, 8 }, { [0] = 2, 4, 6, 9 }, { [0] = 3, 6, 11, 16 } }, Far = { 1.2, 3 }, Out = { 2, 4.6 }, Round = 4.6, Wound = { [0] = 0, 1, 2, 3 } },
+		Meadow = { Size = { 1.9, 2.6, 3.2, 5.2 }, Lives = 1.1 },
 		Send = { Strength = 1, Size = 4, Seconds = 0.8 },
 		Puffs = {
-			Leaf = { Asset = "NatureLeaf", Flipbook = 4, Life = { 0.6, 1.1 }, Speed = { 5, 12 }, Spread = 50, Drag = 3.5, Rise = -5, Size = { 0.6, 0.5 }, Alpha = { 0, 0 }, Hold = true, Emission = 0, Lit = 0.8, Turn = 120, Colors = { WHITE }, ZOffset = 0.4, Count = { [0] = 2, 4, 6, 9 } },
-			Falling = { Asset = "NatureLeaf", Flipbook = 4, Life = { 0.8, 1.3 }, Speed = { 1, 3 }, Spread = 180, Drag = 2, Rise = -7, Size = { 0.6, 0.5 }, Alpha = { 0, 0.1 }, Hold = true, Emission = 0, Lit = 0.8, Turn = 120, Colors = { Color3.fromRGB(214, 190, 140) }, ZOffset = 0.4, Count = { [0] = 0, 1, 2, 3 } },
-			Bloom = { Asset = "NatureBloom", Flipbook = 4, Life = { 1.05, 1.15 }, Speed = { 0, 0 }, Spread = 0, Size = { 2, 1.8 }, Alpha = { 0, 0 }, Hold = true, Emission = 0, Lit = 0.7, Colors = { WHITE }, ZOffset = 0.8, Count = { [0] = 1, 1, 1, 1 } },
-			Soil = { Asset = "Dust", Lit = true, Life = { 0.4, 0.8 }, Speed = { 4, 11 }, Spread = 55, Drag = 3.5, Rise = -9, Size = { 0.9, 2.4 }, Alpha = { 0.45, 1 }, Emission = 0, Colors = { S.Soil }, ZOffset = 0.2, Count = { [0] = 1, 2, 4, 6 } },
+			Petal = { Asset = "NaturePetal", Flipbook = 4, Life = { 0.7, 1.2 }, Speed = { 6, 15 }, Spread = 48, Drag = 4, Rise = -4, Size = { 0.62, 0.5 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.1, Lit = 0.7, Turn = 160, Colors = { S.Petal, WHITE, S.PetalDeep }, ZOffset = 0.4, Count = { [0] = 4, 8, 13, 18 } },
+			Loose = { Asset = "NaturePetal", Flipbook = 4, Life = { 0.5, 0.9 }, Speed = { 0.5, 2 }, Spread = 180, Drag = 2, Rise = -3, Size = { 0.5, 0.4 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.1, Lit = 0.7, Turn = 160, Colors = { S.Petal, WHITE }, ZOffset = 0.3, Count = { [0] = 0, 1, 1, 2 } },
+			Storm = { Asset = "NaturePetal", Flipbook = 4, Life = { 0.8, 1.35 }, Speed = { 9, 24 }, Spread = 75, Drag = 4.2, Rise = -6, Size = { 0.75, 0.6 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.1, Lit = 0.7, Turn = 200, Colors = { S.Petal, WHITE, S.PetalDeep, WHITE }, ZOffset = 0.5, Count = { [0] = 10, 20, 34, 50 } },
+			Leaf = { Asset = "NatureLeaf", Flipbook = 4, Life = { 0.6, 1.1 }, Speed = { 5, 13 }, Spread = 55, Drag = 3.5, Rise = -5, Size = { 0.6, 0.5 }, Alpha = { 0, 0 }, Hold = true, Emission = 0, Lit = 0.8, Turn = 120, Colors = { WHITE }, ZOffset = 0.4, Count = { [0] = 1, 2, 4, 6 } },
+			Whole = { Asset = "NatureBloom", Flipbook = 4, Life = { 0.9, 1.3 }, Speed = { 7, 16 }, Spread = 65, Drag = 3.6, Rise = -7, Size = { 1.1, 0.9 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.05, Lit = 0.7, Turn = 90, Colors = { WHITE }, ZOffset = 0.6, Count = { [0] = 1, 3, 5, 8 } },
+			Bloom = { Asset = "NatureBloom", Flipbook = 4, Life = { 0.8, 1 }, Speed = { 0, 0 }, Spread = 0, Size = { 1, 1 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.05, Lit = 0.7, Colors = { WHITE }, ZOffset = 0.7, Count = { [0] = 1, 1, 1, 1 } },
+			Daisy = { Asset = "NatureDaisy", Flipbook = 4, Life = { 1.25, 1.4 }, Speed = { 0, 0 }, Spread = 0, Size = { 1.5, 1.5 }, Alpha = { 0, 0 }, Hold = true, Emission = 0, Lit = 0.75, Colors = { WHITE }, ZOffset = 0.8, Count = { [0] = 1, 1, 1, 1 } },
+			Poppy = { Asset = "NaturePoppy", Flipbook = 4, Life = { 1.25, 1.4 }, Speed = { 0, 0 }, Spread = 0, Size = { 1.4, 1.4 }, Alpha = { 0, 0 }, Hold = true, Emission = 0, Lit = 0.75, Colors = { WHITE }, ZOffset = 0.8, Count = { [0] = 1, 1, 1, 1 } },
+			Bell = { Asset = "NatureBell", Flipbook = 4, Life = { 1.25, 1.4 }, Speed = { 0, 0 }, Spread = 0, Size = { 1.9, 1.9 }, Alpha = { 0, 0 }, Hold = true, Emission = 0, Lit = 0.75, Colors = { WHITE }, ZOffset = 0.8, Count = { [0] = 1, 1, 1, 1 } },
 		},
 	},
 
@@ -2266,7 +2273,7 @@ return StrikeFire
 ]=] })
 table.insert(NEW, { path = 'ReplicatedStorage.StrikeSea', class = 'ModuleScript', source = [=[
 --!strict
--- Purpose: the sea strike as a heavy one (client): the pressure of the ocean. The blade turns into a whip of water that lags behind it; every hit is driven through them and out of their back; the last one winds round them, tightens like the deep, and gives way in all directions.
+-- Purpose: the sea strike as a heavy one (client): the pressure of the ocean. The blade turns into a whip of water that lags behind it; every hit is driven through them and out of their back; the last one goes on behind them and tears the ground open, a wall of water on either side.
 -- Dependencies: StrikeHeavy (the pieces all heavy strikes share); StrikeSchools lends its beams, bursts and loop (through StrikeCombos.install); numbers in StrikeComboData.seaHeavy; WorldTouch (optional).
 -- Public: element (start, feed, stop, hit), install(kit, helpers), stats(), stop(). Looks only: when a hit lands and what it does is the server's.
 
@@ -2449,11 +2456,16 @@ local function lash(s: any)
 	local own: Whip = { body = body, hits = 0, swing = s, ending = nil }
 	whips[body] = own
 	local joints = W.Joints[kit.host.level()]
-	local links = {}
-	for i = 1, joints do links[i] = kit.takeLink(kit.image("SeaWhip"), dull(W.Tint, W.Night), W.Emission, 0.35, 5) end
+	local links, cores = {}, {}
+	local C = W.Core
+	for i = 1, joints do
+		links[i] = kit.takeLink(kit.image("SeaWhip"), dull(W.Tint, W.Night), W.Emission, 0.35, 5)
+		-- the water in the middle of it is pressed white
+		if kit.host.level() >= C.From then cores[i] = kit.takeLink(kit.image("SeaLance"), dull(C.Tint, C.Night), C.Emission, 0.5, 5) end
+	end
 	local times: { number }, hilts: { Vector3 }, points: { Vector3 } = {}, {}, {}
 	local t0, sprayed, sided = os.clock(), 0, nil :: Vector3?
-	local reach, last = 0, os.clock()
+	local reach, last, cracked = 0, os.clock(), true
 	local function was(at: number): (Vector3, Vector3)
 		local n = #times
 		while n > 1 and times[n - 1] > at do n -= 1 end
@@ -2488,8 +2500,18 @@ local function lash(s: any)
 			for i = 0, joints do
 				local d = whole * i / joints
 				local out = math.max(0, d - steel) / math.max(reach, 0.01)
-				local a, b = was(now - W.Late * out ^ 1.2 * (if reach > 0.05 then 1 else 0))
+				local a, b = was(now - W.Late * out ^ 1.4 * (if reach > 0.05 then 1 else 0))
 				at[i + 1] = a + unit(b - a, UP) * d - UP * ((if cutting then 0.35 else 0.9) * out * out)
+			end
+			-- water does not bend at a corner: what leaves the steel is drawn into one curve
+			local stiff = math.max(2, math.ceil(joints * steel / whole))
+			for _ = 1, W.Smooth do
+				local before_ = at[stiff]
+				for i = stiff + 1, joints do
+					local own_ = at[i]
+					at[i] = own_ * 0.4 + (before_ + at[i + 1]) * 0.3
+					before_ = own_
+				end
 			end
 			local camera = workspace.CurrentCamera
 			local eye = if camera then camera.CFrame.Position else UP * 1000
@@ -2522,6 +2544,25 @@ local function lash(s: any)
 				end
 				link.beam.Transparency = NumberSequence.new(clear(u0, at[i]), clear(u1, at[i + 1]))
 				link.beam.Enabled = long > 0.02
+				local core = cores[i]
+				if core then
+					core.a0.WorldCFrame, core.a1.WorldCFrame = frames[i], frames[i + 1]
+					core.beam.FaceCamera = false
+					core.beam.CurveSize0, core.beam.CurveSize1 = long / 3, long / 3
+					core.beam.Width0, core.beam.Width1 = wide(u0) * C.Wide, wide(u1) * C.Wide
+					-- the picture is a jet from its root to its end: the whole whip is one
+					core.beam.TextureLength = 0.6 / joints
+					core.beam:SetTextureOffset(0.1 + 0.6 * u0)
+					core.beam.Transparency = link.beam.Transparency
+					core.beam.Enabled = long > 0.02
+				end
+			end
+			-- its end cracks when the blade has stopped
+			if cutting and not own.ending then cracked = false end
+			if not cracked and own.ending and now - own.ending > W.Late * 0.5 then
+				cracked = true
+				local run = unit(at[joints + 1] - at[joints], UP)
+				kit.burst(row, { "Hiss", "Mist" }, at[joints + 1], run, Vector3.zero, 4, 1)
 			end
 			if now - sprayed > W.Spray[kit.host.level()] and grown > 0.5 then
 				sprayed = now
@@ -2532,6 +2573,7 @@ local function lash(s: any)
 		end,
 		done = function()
 			kit.giveAll(links)
+			for i = 1, joints do if cores[i] then kit.giveAll({ cores[i] }) end end
 			if whips[body] == own then whips[body] = nil end
 			kit.release(W)
 		end,
@@ -2539,119 +2581,58 @@ local function lash(s: any)
 end
 
 ---------------------------------------------------------------------------
--- The last hit: the whip and all the water on the ground wind round them, tighten, and give way
+-- The last hit: the jet is not stopped by them. It cuts on through the ground behind them, and the water stands up on both sides of the cut.
 ---------------------------------------------------------------------------
--- Half a turn of the coil round `middle`, from u towards v, climbing by `rise`.
-local function bow(link: any, middle: Vector3, u: Vector3, v: Vector3, r: number, rise: Vector3, wide: number)
-	local k = 4 / 3 * r
-	local go, come = unit(v * math.pi * r + rise, v), unit(-v * math.pi * r + rise, -v)
-	link.a0.WorldCFrame, link.a1.WorldCFrame = CFrame.fromMatrix(middle + u * r, go, unit(u:Cross(go), UP)), CFrame.fromMatrix(middle - u * r + rise, come, unit(u:Cross(come), UP))
-	link.beam.CurveSize0, link.beam.CurveSize1 = k, k
-	link.beam.Width0, link.beam.Width1 = wide, wide
-	link.beam.FaceCamera = true
-	link.beam.Enabled = true
-end
-
-local function burst(row: any, m: Mark, root: BasePart, away: Vector3)
-	local B = row.Burst
+local function furrow(row: any, m: Mark, from: Vector3, away: Vector3)
+	local F = row.Furrow
 	local q = kit.host.level()
-	local middle = root.Position
-	local count = B.Lances[q]
-	local turn = math.random() * 6
-	for i = 1, count do
-		local out = around(turn + 2 * math.pi * (i + 0.35 * math.random()) / count)
-		local with = out:Dot(away)
-		if with < -0.75 then out = unit(out + StrikeHeavy.unit(away:Cross(UP), out) * 1.2, out) end -- never over the one who strikes
-		lance(row, middle + out * 0.7 + UP * lerp(-1.2, 1, math.random()), unit(out + UP * lerp(-0.05, 0.75, math.random()), UP), lerp(B.Long[1], B.Long[2], math.random()) * (0.85 + 0.2 * with), row.Lance.Wide * lerp(0.9, 1.35, math.random()), B.Late * math.random())
+	local side = UP:Cross(away)
+	local count = F.Walls[q]
+	local function ground(d: number): Vector3
+		local at = m.foot + away * d
+		return help.onSlope(m.foot, m.normal, at.X, at.Z)
 	end
-	for i = 1, B.Ropes[q] do
-		after(B.Late * math.random(), function()
-			local out = around(turn + 1 + 2 * math.pi * i / B.Ropes[q])
-			throw(row, m, middle + out * 0.8 - UP * 0.6, unit(out * lerp(0.4, 0.9, math.random()) + away * 0.25 + UP * lerp(0.7, 1.5, math.random()), UP), between(B.Size))
-		end)
-	end
-	kit.burst(row, { "Drop", "Mist" }, middle, UP, away * 5, B.Drops, 1.3)
-end
-
-local function press(row: any, m: Mark, info: HitInfo, root: BasePart, away: Vector3, along: Vector3, much: number)
-	local P = row.Press
-	local q = kit.host.level()
-	local coils = P.Coils[q]
-	local links = {}
-	for i = 1, coils * 2 do links[i] = kit.takeLink(kit.image("SeaWhip"), dull(row.Whip.Tint, row.Whip.Night), row.Whip.Emission, if i % 2 == 0 then 0.9 else -0.9, P.Segments[q]) end
-	local deep = if q >= 1 then kit.takeLink(kit.image("StrikeGlow"), P.Deep.Tint, 0, -0.5, 1) else nil
-	for _, link in links do link.beam.Transparency = NumberSequence.new(0) end
-	local spin = if along:Dot(away:Cross(UP)) > 0 then 1 else -1 -- the way the blade was going
-	local shade = if much > 0 then { dark = 0, hard = 0, ease = 0, look = row.Screen } else nil
-	if shade then StrikeHeavy.shades[m] = shade end
+	-- the cut itself, white water that runs along the ground
+	local link = kit.takeLink(kit.image("SeaLance"), dull(F.Tint, F.Night), 0, 0.12, 1)
 	local t0 = os.clock()
-	local opened = false
 	kit.host.run({
 		step = function(now: number): boolean
 			local t = now - t0
-			local ends = P.Winds + P.Tightens + P.Holds
-			if not root:IsDescendantOf(workspace) or t > ends + 0.25 then return false end
-			local after_ = math.max(0, t - ends)
-			local tight = math.clamp((t - P.Winds * 0.5) / (P.Winds * 0.5 + P.Tightens), 0, 1)
-			tight = tight * tight * (3 - 2 * tight)
-			for i = 1, coils do
-				local a, b = links[2 * i - 1], links[2 * i]
-				local came = t - P.Winds * (i - 1) / coils
-				if after_ > 0 or came <= 0 then
-					a.beam.Enabled, b.beam.Enabled = false, false
-					continue
-				end
-				local angle = spin * P.Turns * t * (1 + tight)
-				local lean = unit(UP + around(1.3 + 2 * t) * lerp(0.3, 0.1, tight), UP)
-				local u = around(angle)
-				u = unit(u - lean * u:Dot(lean), u)
-				local v = lean:Cross(u) * spin
-				-- held at the end it still trembles, a hair tighter with every moment
-				local r = lerp(P.From, P.To, tight) * (1 + 0.03 * math.sin(now * 90)) * (1 - 0.08 * math.clamp((t - P.Winds - P.Tightens) / P.Holds, 0, 1))
-				local wide = lerp(P.Wide[1], P.Wide[2], tight) * math.min(1, came / 0.06)
-				local step = P.Step * lerp(1.2, 0.95, tight)
-				local middle = root.Position + away * (1.1 * (1 - tight)) + lean * (P.Low + step * (i - 1))
-				bow(a, middle, u, v, r, lean * (step / 2), wide)
-				bow(b, middle + lean * (step / 2), -u, -v, r, lean * (step / 2), wide)
-				for k, link in { a, b } do
-					link.beam.TextureLength = math.pi * r / row.Whip.Picture
-					link.beam:SetTextureOffset((k * 0.5 - row.Whip.Runs * t / row.Whip.Picture) % 1)
-				end
-			end
-			if deep then
-				local D = P.Deep
-				local far = lerp(D.Size[1], D.Size[2], tight) / 2
-				local at = root.Position
-				deep.a0.WorldCFrame, deep.a1.WorldCFrame = CFrame.fromMatrix(at + UP * far, -UP, Vector3.xAxis), CFrame.fromMatrix(at - UP * far, -UP, Vector3.xAxis)
-				deep.beam.Width0, deep.beam.Width1 = far * 2, far * 2
-				deep.beam.FaceCamera = true
-				deep.beam.Transparency = NumberSequence.new(lerp(1, D.Alpha, smooth(t / P.Winds)))
-				deep.beam.Enabled = after_ == 0
-			end
-			if shade then
-				shade.dark = much * tight * (1 - smooth(after_ / 0.2))
-				StrikeHeavy.grade()
-			end
-			if after_ > 0 and not opened then
-				opened = true
-				m.want, m.pace = row.Pool.Flood, row.Pool.Rush
-				m.touch = help.touch("Water", m.foot, { Direction = away, Strength = row.Send.Strength, Length = row.Send.Length, Half = row.Send.Half, Seconds = row.Send.Seconds }) or m.touch
-				burst(row, m, root, away)
-				after(row.Pool.Stands, function() m.want, m.pace = 0, row.Pool.Ebb end)
-				drip(row, info.target, row.Wet)
-			end
+			local out = math.clamp((t - F.Runs - F.Holds) / F.Closes, 0, 1)
+			if out >= 1 then return false end
+			local a, b = ground(lerp(0.6, F.Long, out ^ 1.5)) + m.normal * 0.12, ground(lerp(1, F.Long, math.min(1, t / F.Runs))) + m.normal * 0.12
+			local x = unit(b - a, away)
+			local y = m.normal:Cross(x)
+			link.a0.WorldCFrame, link.a1.WorldCFrame = CFrame.fromMatrix(a, x, y), CFrame.fromMatrix(b, x, y)
+			link.beam.FaceCamera = false
+			local wide = F.Wide * (1 - out ^ 2)
+			link.beam.Width0, link.beam.Width1 = wide, wide
+			link.beam.Transparency = NumberSequence.new(0)
+			link.beam.Enabled = true
 			return true
 		end,
-		done = function()
-			kit.giveAll(links)
-			if deep then kit.giveAll({ deep }) end
-			if shade then
-				StrikeHeavy.shades[m] = nil
-				StrikeHeavy.grade()
-			end
-			m.spent = true
-		end,
+		done = function() kit.giveAll({ link }) end,
 	})
+	for i = 1, count do
+		local d = lerp(1.6, F.Long, (i - 0.5) / count)
+		after(F.Runs * d / F.Long, function()
+			for _, s in { -1, 1 } do
+				local way = unit(side * (s * between({ 0.5, 1.15 })) + away * between({ 0.3, 0.7 }) + UP, UP)
+				lance(row, ground(d) + side * (s * 0.2) - UP * 0.3, way, lerp(F.High[2], F.High[1], d / F.Long) * between({ 0.75, 1.15 }), F.Thick * between({ 0.8, 1.2 }), 0)
+			end
+			if i % 2 == 1 then kit.burst(row, { "Drop", "Mist" }, ground(d) + UP * 0.6, unit(UP + away * 0.6, UP), Vector3.zero, 0.5, 1) end
+		end)
+	end
+	-- the jet between them and the ground
+	lance(row, from, unit(away - UP * 0.1, away), F.Long, row.Lance.Wide * 1.5, 0)
+end
+
+-- Water that cannot give way: a ring of it stands square to the blow for a moment.
+local function shock(row: any, at: Vector3, away: Vector3, size: number)
+	local K = row.Shock
+	onGround("SeaFront", dull(K.Tint, K.Night), 0, 1, 0.5, at, -away, function(t: number): number?
+		return if t < K.Life then size * (0.2 + 0.8 * (1 - (1 - t / K.Life) ^ 3)) else nil
+	end, function(t: number): number return lerp(K.Alpha, 1, (t / K.Life) ^ 1.6) end)
 end
 
 ---------------------------------------------------------------------------
@@ -2709,16 +2690,19 @@ StrikeSea.element = {
 		if whip then whip.hits = n end
 		local _, along = cutOf(info)
 		if big then
-			outBehind(row, m, info, root, away, along, 1)
-			-- all the water there is goes into the coils first
-			m.want, m.pace = row.Pool.Out, row.Pool.Ebb * 2.5
-			local much = StrikeHeavy.share(row, m.foot, info)
-			after(row.Press.Waits, function()
-				if root:IsDescendantOf(workspace) then press(row, m, info, root, away, along, much) end
-			end)
+			m.spent = true
+			outBehind(row, m, info, root, away, along, 3)
+			shock(row, info.position + away * 0.9, away, row.Shock.Size[4])
+			after(0.05, function() shock(row, info.position + away * 3, away, row.Shock.Size[4] * 0.6) end)
+			furrow(row, m, root.Position + away * 0.3, away)
+			m.want, m.pace = row.Pool.Flood, row.Pool.Rush
+			m.touch = help.touch("Water", m.foot, { Direction = away, Strength = row.Send.Strength, Length = row.Send.Length, Half = row.Send.Half, Seconds = row.Send.Seconds }) or m.touch
+			after(row.Pool.Stands, function() m.want, m.pace = 0, row.Pool.Ebb end)
+			drip(row, info.target, row.Wet)
 		else
 			m.want, m.pace = math.max(m.want, row.Pool.Size[n]), row.Pool.Runs
 			outBehind(row, m, info, root, away, along, n)
+			shock(row, info.position + away * 0.9, away, row.Shock.Size[n])
 			drip(row, info.target, 0.2 + 0.15 * n)
 			m.touch = help.touch("Water", foot, { Direction = away, Strength = 0.3 + 0.15 * n, Length = 3 + n, Half = 1.2, Seconds = 0.4 }) or m.touch
 		end
@@ -3041,24 +3025,21 @@ return StrikeHoly
 ]=] })
 table.insert(NEW, { path = 'ReplicatedStorage.StrikeBlood', class = 'ModuleScript', source = [=[
 --!strict
--- Purpose: the blood strike as a heavy one (client): a leash. The splash behind the victim is the one the owner likes (StrikeSchools draws it); here every hit also ties a thread from it to the blade, the last blow pulls them tight, and the blade drinks.
+-- Purpose: the blood strike as a heavy one (client): the blade drinks. Every hit throws a splash out behind them that stops and lays itself on their back (StrikeSchools draws it, row.Cling); the last blow calls all of it home into the blade, and from the hilt into the one who holds it.
 -- Dependencies: StrikeHeavy (the pieces all heavy strikes share); StrikeSchools lends its beams, bursts, loop and its own blood splash (through StrikeCombos.install); numbers in StrikeComboData.bloodHeavy.
--- Public: element (start, feed, stop, hit), install(kit, helpers, elements), stats(), stop(). Looks only: when a hit lands and what it does is the server's.
+-- Public: element (start, feed, stop, hit), install(kit, helpers, elements), stop(). Looks only: when a hit lands and what it does is the server's.
 
 local UP = Vector3.yAxis
-local FLAT = Vector3.new(1, 0, 1)
 
 type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean }
-type Tie = { attacker: Model, hits: number, last: number, pulled: number?, away: Vector3, over: boolean }
 
 local StrikeHeavy = require((script.Parent :: Instance):WaitForChild("StrikeHeavy")) :: any
-local lerp, unit = StrikeHeavy.lerp, StrikeHeavy.unit
+local unit, after = StrikeHeavy.unit, StrikeHeavy.after
 
 local StrikeBlood = {}
 local kit: any
 local help: any -- StrikeCombos' own helpers: groundUnder, onSlope, touch, isBig
 local schools: { [string]: any } -- StrikeSchools' elements: its Blood throws the splash and draws it back
-local ties: { [Model]: Tie } = setmetatable({}, { __mode = "k" }) :: any
 
 local function smooth(t: number): number
 	t = math.clamp(t, 0, 1)
@@ -3068,69 +3049,6 @@ end
 -- Liquid is paint: it goes dark with the night, but never so far that its edge is lost.
 local function dull(c: Color3, night: number): Color3
 	return if kit.isNight() then c:Lerp(Color3.new(), night) else c
-end
-
----------------------------------------------------------------------------
--- The leash
----------------------------------------------------------------------------
-local function bind(row: any, tie: Tie, target: Model)
-	local L = row.Leash
-	local q = kit.host.level()
-	local links: { any } = {}
-	local born: { number } = {}
-	local from = Vector3.zero
-	kit.host.run({
-		step = function(now: number): boolean
-			local home = kit.homeOf(tie.attacker)
-			local root = kit.rootOf(target)
-			if root then from = root.Position + tie.away * L.Behind + UP * L.Up end
-			local late = if tie.pulled then now - tie.pulled else -1
-			local loose = if tie.pulled then 0 else math.clamp((now - tie.last - L.Lasts) / L.Lets, 0, 1)
-			if not home or loose >= 1 or late > L.Tight + L.Runs then return false end
-			-- one more thread with every hit
-			while #links < math.min(tie.hits, L.Most[q]) do
-				table.insert(links, kit.takeLink(kit.image("BloodThread"), dull(L.Tint, L.Night), 0, 0.35, L.Segments[q]))
-				table.insert(born, now)
-			end
-			local tight = smooth(late / L.Tight)
-			local tail = math.clamp((late - L.Tight) / L.Runs, 0, 1) ^ 1.6
-			local span = home - from
-			local side = unit(span:Cross(UP), Vector3.xAxis)
-			for i, link in links do
-				local t = now - born[i]
-				local front = smooth(t / L.Reaches)
-				local s = i * 2.1
-				-- slack it rides in the air over their shoulder and sways; pulled it is a string, and it trembles
-				local high = lerp((L.High + 0.7 * (i - 2) + 0.35 * math.sin(now * 2.3 + s)) * math.clamp(span.Magnitude / 6, 0.35, 1), L.Taut, tight)
-				local out = lerp((i - 2) * L.Apart + 0.4 * math.sin(now * 1.7 + s * 2), 0.14 * math.sin(now * 70 + s) * (1 - tail), tight)
-				local x0, x1 = span * 0.18 + UP * high * 1.25 + side * out, -span * 0.3 + UP * high * 0.55 + side * out
-				local d0, d1 = unit(x0, UP), unit(-x1, UP)
-				link.a0.WorldCFrame = CFrame.fromMatrix(from, d0, StrikeHeavy.aside(d0))
-				link.a1.WorldCFrame = CFrame.fromMatrix(home, d1, StrikeHeavy.aside(d1))
-				link.beam.CurveSize0, link.beam.CurveSize1 = x0.Magnitude, x1.Magnitude
-				link.beam.FaceCamera = true
-				local wide = L.Wide * (0.8 + 0.2 * i) * lerp(1, L.Swells, tight)
-				link.beam.Width0, link.beam.Width1 = wide * 1.5, wide * 0.7
-				link.beam.TextureLength = L.Tiles
-				link.beam:SetTextureOffset((i * 0.37 - (0.5 * t + (if late > 0 then 5 * late else 0))) % 1)
-				-- it reaches the blade first; when it is drawn in its end follows
-				local function seen(u: number): number
-					return 1 - (1 - loose) * math.clamp((front * 1.15 - u) / 0.15, 0, 1) * math.clamp((u - tail * 1.15 + 0.15) / 0.15, 0, 1)
-				end
-				local keys = {}
-				for k = 0, 8 do keys[k + 1] = NumberSequenceKeypoint.new(k / 8, seen(k / 8)) end
-				link.beam.Transparency = NumberSequence.new(keys)
-				link.beam.Enabled = true
-			end
-			return true
-		end,
-		done = function()
-			kit.giveAll(links)
-			tie.over = true
-			if ties[target] == tie then ties[target] = nil end
-			kit.release(L)
-		end,
-	})
 end
 
 ---------------------------------------------------------------------------
@@ -3171,6 +3089,68 @@ local function drink(row: any, body: Model)
 end
 
 ---------------------------------------------------------------------------
+-- And from the hilt into the one who holds it: threads wind up the arm, sink into the chest, and the body beats once
+---------------------------------------------------------------------------
+local function take(row: any, body: Model)
+	local T = row.Take
+	local base = body:FindFirstChild("TrailBase", true)
+	local root = kit.rootOf(body)
+	if not base or not base:IsA("Attachment") or not root then return end
+	local links = {}
+	for i = 1, T.Threads[kit.host.level()] do links[i] = kit.takeLink(kit.image("BloodThread"), dull(T.Tint, T.Night), 0, 0.5, 10) end
+	local light: Highlight? = nil
+	if kit.host.level() >= T.BeatFrom then
+		local made = Instance.new("Highlight")
+		made.Name = "StrikeBlood"
+		made.OutlineTransparency, made.FillTransparency = 1, 1
+		made.DepthMode = Enum.HighlightDepthMode.Occluded
+		made.FillColor = T.Beat
+		made.Adornee = body
+		made.Parent = kit.host.folder()
+		light = made
+	end
+	local t0 = os.clock()
+	kit.host.run({
+		step = function(now: number): boolean
+			local t = now - t0
+			if t > T.Runs + T.Sinks + T.Beats or not base:IsDescendantOf(workspace) or not root:IsDescendantOf(workspace) then return false end
+			local hilt, heart = base.WorldPosition, root.CFrame:PointToWorldSpace(T.Heart)
+			local way = heart - hilt
+			local front, tail = smooth(t / T.Runs) * 1.2, smooth((t - T.Runs * 0.6) / T.Sinks) * 1.2
+			for i, link in links do
+				-- wound round the arm: every thread stands off to its own side and comes in from there
+				local turn = i * 2 * math.pi / #links + t * 7
+				local side = unit(way:Cross(UP), Vector3.xAxis)
+				local off = side * math.cos(turn) + unit(side:Cross(way), UP) * math.sin(turn)
+				local x0, x1 = unit(way + off * way.Magnitude * 0.9, UP), unit(way - off * way.Magnitude * 0.6, UP)
+				link.a0.WorldCFrame, link.a1.WorldCFrame = CFrame.fromMatrix(hilt, x0, StrikeHeavy.aside(x0)), CFrame.fromMatrix(heart, x1, StrikeHeavy.aside(x1))
+				link.beam.CurveSize0, link.beam.CurveSize1 = way.Magnitude * 0.7, way.Magnitude * 0.6
+				link.beam.FaceCamera = true
+				link.beam.Width0, link.beam.Width1 = T.Wide, T.Wide * 0.55
+				link.beam.TextureLength = 0.5
+				link.beam:SetTextureOffset((i * 0.37 - 3 * t) % 1)
+				local keys = {}
+				for k = 0, 8 do
+					local u = k / 8
+					keys[k + 1] = NumberSequenceKeypoint.new(u, 1 - math.clamp((front - u) / 0.2, 0, 1) * (1 - math.clamp((tail - u) / 0.2, 0, 1)))
+				end
+				link.beam.Transparency = NumberSequence.new(keys)
+				link.beam.Enabled = tail < 1.2
+			end
+			if light then
+				local b = (t - T.Runs) / (T.Sinks + T.Beats)
+				light.FillTransparency = 1 - (if b > 0 then T.Deep * math.sin(math.pi * math.min(1, b) ^ 0.55) else 0)
+			end
+			return true
+		end,
+		done = function()
+			kit.giveAll(links)
+			if light then light:Destroy() end
+		end,
+	})
+end
+
+---------------------------------------------------------------------------
 -- What StrikeSchools calls
 ---------------------------------------------------------------------------
 StrikeBlood.element = {
@@ -3182,29 +3162,15 @@ StrikeBlood.element = {
 		local home = table.clone(info)
 		home.finisher = big -- the power blow calls it home, a combo's last blow or not
 		schools.Blood.hit(s, row, home)
-		local root, from = kit.rootOf(info.target), kit.rootOf(info.attacker)
-		if not root or not from or not info.attacker then return end
-		local now = os.clock()
-		local tie = ties[info.target]
-		if tie and (tie.over or tie.pulled or tie.attacker ~= info.attacker) then tie = nil :: any end
-		if not tie then
-			if ties[info.target] and not big then return end
-			if not kit.claim(row.Leash) then return end
-			tie = { attacker = info.attacker, hits = 0, last = now, pulled = nil, away = Vector3.zero, over = false }
-			ties[info.target] = tie
-			bind(row, tie, info.target)
-		end
-		tie.hits += 1
-		tie.last = now
-		tie.away = unit((root.Position - from.Position) * FLAT, Vector3.xAxis)
-		if big then
-			tie.hits += 1
-			tie.pulled = now + row.Leash.Waits
-			local attacker = info.attacker
-			StrikeHeavy.after(row.Leash.Waits + row.Drink.After, function()
-				if attacker:IsDescendantOf(workspace) then drink(row, attacker) end
-			end)
-		end
+		local attacker = info.attacker
+		if not big or not attacker or not kit.claim(row.Drink) then return end
+		after(row.Drink.After, function()
+			if attacker:IsDescendantOf(workspace) then drink(row, attacker) end
+		end)
+		after(row.Drink.After + row.Take.After, function()
+			kit.release(row.Drink)
+			if attacker:IsDescendantOf(workspace) then take(row, attacker) end
+		end)
 	end,
 }
 
@@ -3212,21 +3178,13 @@ function StrikeBlood.install(lent: any, helpers: any, elements: { [string]: any 
 	kit, help, schools = lent, helpers, elements
 end
 
-function StrikeBlood.stats(): { ties: number }
-	local n = 0
-	for _ in ties do n += 1 end
-	return { ties = n }
-end
-
-function StrikeBlood.stop()
-	table.clear(ties)
-end
+function StrikeBlood.stop() end
 
 return StrikeBlood
 ]=] })
 table.insert(NEW, { path = 'ReplicatedStorage.StrikeNature', class = 'ModuleScript', source = [=[
 --!strict
--- Purpose: the nature strike as a heavy one (client): growth. Every hit plants something under the one who is hit; the last one tears a thorn briar out of the ground that holds them, blooms, withers and goes back into the earth.
+-- Purpose: the nature strike as a heavy one (client): a storm of petals. The blade's edge comes apart into them; every hit leaves more of them circling the one who is hit and a meadow in flower at their feet; the last one folds the storm into a bud round them that opens as one great blossom and flies apart.
 -- Dependencies: StrikeHeavy (the pieces all heavy strikes share); StrikeSchools lends its beams, bursts and loop (through StrikeCombos.install); numbers in StrikeComboData.natureHeavy; WorldTouch (optional).
 -- Public: element (start, feed, stop, hit), install(kit, helpers), stats(), stop(). Looks only: it holds nobody; when a hit lands and what it does is the server's.
 
@@ -3235,20 +3193,19 @@ local FLAT = Vector3.new(1, 0, 1)
 local WHITE = Color3.new(1, 1, 1)
 
 type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean }
-type Path = (u: number) -> Vector3
-type Vine = { path: Path, links: { any }, born: number, grows: number, wide: number, long: number, start: number, blooms: number?, dry: boolean }
-type Mark = { target: Model, root: BasePart, foot: Vector3, normal: Vector3, away: Vector3, hits: number, last: number, vines: { Vine }, earth: number, wantEarth: number, burst: number?, over: boolean, touch: any }
+type Stream = { links: { any }, born: number, high: number, tilt: number, turn: number, far: number, flies: number? }
+type Mark = { target: Model, root: BasePart, foot: Vector3, normal: Vector3, away: Vector3, hits: number, last: number, streams: { Stream }, size: number, want: number, burst: number?, over: boolean }
 
 local StrikeHeavy = require((script.Parent :: Instance):WaitForChild("StrikeHeavy")) :: any
 local lerp, between, unit = StrikeHeavy.lerp, StrikeHeavy.between, StrikeHeavy.unit
-local onGround, after, aside = StrikeHeavy.onGround, StrikeHeavy.after, StrikeHeavy.aside
+local onGround, after = StrikeHeavy.onGround, StrikeHeavy.after
 
 local StrikeNature = {}
 local kit: any
 local help: any -- StrikeCombos' own helpers: groundUnder, onSlope, touch, isBig
 local marks: { [Model]: Mark } = setmetatable({}, { __mode = "k" }) :: any
 
--- Wood and leaves are lit by the world: dark at night.
+-- Petals are lit by the world: darker at night, never black.
 local function dull(c: Color3, night: number): Color3
 	return if kit.isNight() then c:Lerp(Color3.new(), night) else c
 end
@@ -3258,100 +3215,167 @@ local function smooth(t: number): number
 	return t * t * (3 - 2 * t)
 end
 
--- Fast out of the ground, a little too far, then it settles.
-local function sprung(t: number): number
-	if t >= 1 then return 1 end
-	return 1 + 2.2 * (t - 1) ^ 3 + 1.2 * (t - 1) ^ 2
+-- A way round them, as an angle from straight behind them.
+local function way(m: Mark, angle: number): Vector3
+	return m.away * math.cos(angle) + m.away:Cross(UP) * math.sin(angle)
 end
 
 ---------------------------------------------------------------------------
--- A vine: a path out of the ground, drawn as far as it has grown
+-- The wind: petals that keep circling whoever was hit. Each stream is an arc behind them, open toward the one who strikes; its petals fly along it.
 ---------------------------------------------------------------------------
--- An arm of the briar: out and up from the root, its end curls over.
-local function arm(m: Mark, angle: number, high: number, far: number, curl: number): Path
-	local out = m.away * math.cos(angle) + m.away:Cross(UP) * math.sin(angle)
-	local side = out:Cross(UP)
-	local lean, seed = (math.random() - 0.5) * 1.6, math.random() * 6
-	local foot = m.foot - m.normal * 0.5
-	return function(u: number): Vector3
-		local rise = math.sin(math.min(1, u / 0.78) * math.pi / 2)
-		local over = math.max(0, u - 0.55) / 0.45
-		return foot + out * (0.9 + far * math.max(0, u) ^ 1.3 + curl * 0.35 * math.sin(over * math.pi))
-			+ UP * (high * rise - curl * over * over)
-			+ side * (lean * math.sin(u * 3.4) + 0.35 * math.sin(u * 7 + seed) * u)
+local function blow(row: any, m: Mark)
+	local W = row.Wind
+	local q = kit.host.level()
+	if #m.streams >= W.Most[q] then return end
+	local n = #m.streams + 1
+	local links = {}
+	for i = 1, W.Parts[q] do links[i] = kit.takeLink(kit.image("NatureStream"), dull(WHITE, row.Night), W.Emission, 0.6 + 0.1 * n, W.Segments[q]) end
+	table.insert(m.streams, { links = links, born = os.clock(), high = W.High[n], tilt = W.Tilt[n], turn = math.random(), far = W.Far[n] })
+end
+
+-- The blossom has flown apart: its petals go round and up behind them in a gale, then are lost in the air.
+local function gale(row: any, m: Mark)
+	local G = row.Gale
+	local q = kit.host.level()
+	for i = 1, G.Most[q] do
+		local links = {}
+		for k = 1, row.Wind.Parts[q] do links[k] = kit.takeLink(kit.image("NatureStream"), dull(WHITE, row.Night), row.Wind.Emission, 0.6 + 0.1 * i, row.Wind.Segments[q]) end
+		table.insert(m.streams, { links = links, born = os.clock(), high = G.High[i], tilt = G.Tilt[i], turn = math.random(), far = G.Far[i], flies = i / G.Most[q] })
 	end
 end
 
--- A tendril that has them: round and round, up to the chest.
-local function coil(m: Mark, angle: number, high: number, turns: number, near: number): Path
-	local out = m.away * math.cos(angle) + m.away:Cross(UP) * math.sin(angle)
-	local across = out:Cross(UP)
-	return function(u: number): Vector3
-		local a = u * turns * 2 * math.pi
-		local r = lerp(near * 1.35, near, math.min(1, u * 2)) * (1 - 0.25 * u)
-		return m.foot + UP * (-0.4 + (high + 0.4) * math.max(0, u) ^ 0.9) + (out * math.cos(a) + across * math.sin(a)) * r
+local function drawStream(row: any, m: Mark, s: Stream, now: number): boolean
+	local W = row.Wind
+	local t = now - s.born
+	-- the last blow draws the wind tight and lifts it; what has nothing left to turn round flies apart
+	local G = row.Gale
+	local fly = if s.flies then math.clamp(t / G.Lives, 0, 1) else 0
+	local out = 1 - (1 - fly) ^ 2
+	local pull = if m.burst and not s.flies then smooth((now - m.burst) / row.Bud.Shuts) else 0
+	if pull >= 1 or fly >= 1 then return false end
+	local calm = if s.flies then smooth((fly - 0.35) / 0.65) else math.clamp((now - m.last - row.Lasts) / W.Dies, 0, 1)
+	if calm >= 1 then return false end
+	local came = math.max(0.02, smooth(t / (if s.flies then G.Comes else W.Comes)))
+	local n = #s.links
+	local reach = W.Half * came
+	local centre = (if s.flies then m.foot * FLAT else m.root.Position * FLAT) + UP * (m.foot.Y + s.high + out * G.Rises * (s.flies or 0) + pull * 1.2 + 0.12 * math.sin(now * 2.1 + s.turn * 6))
+	local function at(angle: number): Vector3
+		local far = s.far * (1 - 0.5 * pull) * (if s.flies then lerp(0.45, 1, out) else 1 + 0.5 * calm) + 0.18 * math.sin(angle * 3 + now * 3 + s.turn * 6)
+		return centre + way(m, angle) * far + UP * (math.sin(angle) * s.tilt + 0.16 * math.sin(angle * 2 - now * 2.6))
 	end
-end
-
-local function drawVine(row: any, m: Mark, v: Vine, now: number): boolean
-	local V = row.Vine
-	local t = now - v.born
-	if t < 0 then return true end
-	local grown = sprung(t / v.grows)
-	local dryAt = m.burst and m.burst + V.Lives
-	local dying = if dryAt then math.max(0, now - dryAt) elseif m.over then 9 else 0
-	local dry = smooth(dying / V.Dries)
-	local back = smooth((dying - V.Dries * 0.7) / V.Sinks)
-	if back >= 1 then return false end
-	if dry >= 0.5 and not v.dry then
-		-- the leaves let go: what is left is the bare stem
-		v.dry = true
-		for _, link in v.links do link.beam.Texture = kit.image("NatureDry") end
-		kit.burst(row, { "Falling" }, v.path(0.6 * grown), UP, Vector3.zero, 1, 1)
-	end
-	local head = math.max(0.04, grown * (1 - back))
-	local n = #v.links
-	local tint = dull(WHITE:Lerp(V.Dead, dry * 0.7), V.Night)
-	local s0 = v.start
-	for i, link in v.links do
-		local u0, u1 = head * (i - 1) / n, head * i / n
-		local a, b = v.path(u0), v.path(u1)
+	local picture = if s.flies then G.Picture else W.Picture
+	local long = 2 * reach * s.far
+	local flow = (s.turn - now * (if s.flies then G.Speed else W.Speed) / picture) % 1
+	for i, link in s.links do
+		local a0, a1 = -reach + 2 * reach * (i - 1) / n, -reach + 2 * reach * i / n
+		local p0, p1 = at(a0), at(a1)
 		local e = 0.02
-		local ta, tb = (v.path(u0 + e) - v.path(u0 - e)) / (2 * e) * (u1 - u0) / 3, (v.path(u1 + e) - v.path(u1 - e)) / (2 * e) * (u1 - u0) / 3
-		local xa, xb = unit(ta, UP), unit(tb, UP)
-		link.a0.WorldCFrame, link.a1.WorldCFrame = CFrame.fromMatrix(a, xa, aside(xa)), CFrame.fromMatrix(b, xb, aside(xb))
-		link.beam.CurveSize0, link.beam.CurveSize1 = ta.Magnitude, tb.Magnitude
+		local t0, t1 = (at(a0 + e) - at(a0 - e)) / (2 * e) * (a1 - a0) / 3, (at(a1 + e) - at(a1 - e)) / (2 * e) * (a1 - a0) / 3
+		local x0, x1 = unit(t0, UP), unit(t1, UP)
+		link.a0.WorldCFrame, link.a1.WorldCFrame = CFrame.fromMatrix(p0, x0, unit(UP - x0 * x0.Y, UP)), CFrame.fromMatrix(p1, x1, unit(UP - x1 * x1.Y, UP))
+		link.beam.CurveSize0, link.beam.CurveSize1 = t0.Magnitude, t1.Magnitude
 		link.beam.FaceCamera = true
-		-- thick at the root, thin at the growing end; it swells while it grows
-		local function wide(u: number): number return v.wide * (1 - 0.35 * (u / head) ^ 2) * math.min(1, (head - u) * v.long / 2.2 + 0.03) * (1 - 0.3 * dry) end
-		link.beam.Width0, link.beam.Width1 = wide(u0), wide(u1)
-		local length = (u1 - u0) * v.long
-		link.beam.TextureLength = math.max(0.05, length / V.Picture)
-		link.beam:SetTextureOffset((s0 / V.Picture) % 1)
-		s0 += length
-		link.beam.Color = ColorSequence.new(tint)
-		link.beam.Transparency = NumberSequence.new(0)
+		local wide = if s.flies then G.Wide * lerp(0.6, 1.15, out) else W.Wide * (0.4 + 0.6 * came) * (1 - 0.3 * pull)
+		link.beam.Width0, link.beam.Width1 = wide, wide
+		link.beam.TextureLength = long / n / picture
+		link.beam:SetTextureOffset((flow + (i - 1) * long / n / picture) % 1)
+		-- the ends of the arc: petals come out of nothing and are lost again
+		local function clear(k: number): number
+			return 1 - math.clamp(math.min(k, n - k) / n * 3.2, 0, 1) * (1 - calm)
+		end
+		link.beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, clear(i - 1)), NumberSequenceKeypoint.new(0.33, clear(i - 0.67)), NumberSequenceKeypoint.new(1, clear(i)) })
 		link.beam.Enabled = true
-	end
-	-- a flower at its end
-	if v.blooms and now >= v.blooms then
-		v.blooms = nil
-		kit.burst(row, { "Bloom" }, v.path(math.min(1, head) * 0.97), UP, Vector3.zero, 1, between(row.Bloom))
 	end
 	return true
 end
 
-local function plant(row: any, m: Mark, path: Path, wide: number, grows: number, late: number, blooms: number?)
-	local V = row.Vine
-	local long, last = 0, path(0)
-	for i = 1, 12 do
-		local p = path(i / 12)
-		long += (p - last).Magnitude
-		last = p
+---------------------------------------------------------------------------
+-- The great blossom: the wind folds into a bud round them, the bud opens, and every petal of it comes apart into small ones
+---------------------------------------------------------------------------
+type Leafy = { link: any, angle: number, long: number, wide: number, inner: boolean, late: number, torn: boolean }
+
+local function blossom(row: any, m: Mark, foot: Vector3)
+	local B = row.Bud
+	local q = kit.host.level()
+	local petals: { Leafy } = {}
+	for ring = 1, 2 do
+		local count = B.Petals[ring][q]
+		for i = 1, count do
+			local angle = ((i - 0.5 + (ring - 1) * 0.5) / count) * 2 * math.pi
+			local front = 0.5 - 0.5 * math.cos(angle) -- 1 = toward the one who struck: those stay low, both fighters stay in sight
+			local shade = 0.86 + 0.14 * math.cos(angle * 2 + ring)
+			local tint = B.Tints[ring]
+			local link = kit.takeLink(kit.image("NatureLotus"), dull(Color3.new(tint.R * shade, tint.G * shade, tint.B * shade), row.Night), B.Emission, 0.3 + 0.1 * ring, B.Segments[q])
+			table.insert(petals, { link = link, angle = angle, long = B.Long[ring] * lerp(1, B.Front, front) * lerp(0.93, 1.07, math.random()), wide = B.Wide[ring], inner = ring == 2, late = 0.03 * math.random() + 0.02 * front, torn = false })
+		end
 	end
-	local links = {}
-	for i = 1, V.Parts[kit.host.level()] do links[i] = kit.takeLink(kit.image("NatureVine"), dull(WHITE, V.Night), 0, 0.2, V.Segments[kit.host.level()]) end
-	table.insert(m.vines, { path = path, links = links, born = os.clock() + late, grows = grows, wide = wide, long = long, start = math.random() * V.Picture, blooms = blooms and os.clock() + late + blooms, dry = false })
+	local t0 = os.clock()
+	local burst = false
+	kit.host.run({
+		step = function(now: number): boolean
+			local t = now - t0
+			if t >= B.Ends then return false end
+			if not burst and t >= B.Breaks then
+				burst = true
+				local middle = foot + UP * 2.4
+				gale(row, m)
+				kit.burst(row, { "Storm" }, middle, unit(m.away * 0.7 + UP, UP), Vector3.zero, 1, 1)
+				kit.burst(row, { "Leaf", "Whole" }, middle, unit(m.away + UP, UP), Vector3.zero, 1, 1)
+			end
+			for _, p in petals do
+				local u = t - p.late
+				local grown = smooth(u / B.Grows)
+				local open = smooth((u - B.Holds) / B.Opens)
+				open += 0.10 * math.sin(math.pi * math.clamp((u - B.Holds - B.Opens * 0.6) / (B.Opens * 1.2), 0, 1)) -- a little too far, then back
+				local gone = math.clamp((t - B.Breaks) / (B.Ends - B.Breaks), 0, 1)
+				if gone > 0 and not p.torn then
+					p.torn = true
+					p.link.beam.Texture = kit.image("NatureLotusTorn")
+				end
+				-- a petal is an arc: how far it leans out at its root and at its lip
+				local lean0 = lerp(B.Shut[1], if p.inner then B.Open[1] * 0.75 else B.Open[1], open)
+				local lean1 = lerp(B.Shut[2], if p.inner then B.Open[2] * 0.6 else B.Open[2], open) + 0.5 * gone
+				local out = way(m, p.angle)
+				local across = out:Cross(UP)
+				local long = p.long * math.max(grown, 0.05) * (1 + 0.12 * gone)
+				local function dir(a: number): Vector3 return out * math.sin(a) + UP * math.cos(a) end
+				local bend = lean1 - lean0
+				local root = foot + out * (0.55 + 0.9 * gone) - UP * 0.15 + UP * 0.9 * gone
+				local tip = if math.abs(bend) < 1e-3 then root + dir(lean0) * long else root + (out * (math.cos(lean0) - math.cos(lean1)) + UP * (math.sin(lean1) - math.sin(lean0))) * (long / bend)
+				local d0, d1 = dir(lean1), dir(lean0) -- the beam runs from the lip down to the root
+				p.link.a0.WorldCFrame, p.link.a1.WorldCFrame = CFrame.fromMatrix(tip, -d0, across), CFrame.fromMatrix(root, -d1, across)
+				local handle = long / 3 * (1 + bend * bend / 24)
+				p.link.beam.CurveSize0, p.link.beam.CurveSize1 = handle, handle
+				p.link.beam.FaceCamera = false
+				local wide = p.wide * long * (0.75 + 0.25 * open)
+				p.link.beam.Width0, p.link.beam.Width1 = wide, wide
+				p.link.beam.TextureLength = 1
+				p.link.beam:SetTextureOffset(0)
+				p.link.beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, math.clamp(gone * 1.7, 0, 1)), NumberSequenceKeypoint.new(1, math.clamp(gone * 1.7 - 0.5, 0, 1)) }) -- the lip goes first
+				p.link.beam.Enabled = grown > 0
+			end
+			return true
+		end,
+		done = function()
+			for _, p in petals do kit.giveAll({ p.link }) end
+		end,
+	})
+end
+
+-- Flowers come up out of the grass round them, mostly behind.
+local function sow(row: any, m: Mark, foot: Vector3, normal: Vector3, count: number, far: { number })
+	local F = row.Flowers
+	local first = math.random(#F.Kinds)
+	for i = 1, count do
+		local angle = ((i - 0.5) / count - 0.5) * F.Round + (math.random() - 0.5) * 0.5
+		local kind = F.Kinds[(first + i) % #F.Kinds + 1]
+		local size = lerp(0.75, 1.2, math.random())
+		local out = way(m, angle) * between(far)
+		local spot = help.onSlope(foot, normal, foot.X + out.X, foot.Z + out.Z)
+		after(0.035 * (i - 1), function()
+			kit.burst(row, { kind }, spot + UP * (row.Puffs[kind].Size[1] * size / 2 - 0.05), UP, Vector3.zero, 1, size)
+		end)
+	end
 end
 
 ---------------------------------------------------------------------------
@@ -3359,7 +3383,14 @@ end
 ---------------------------------------------------------------------------
 StrikeNature.element = {
 	start = function(s: any) StrikeHeavy.band(s) end,
-	feed = function(s: any, at: Vector3, base: Vector3) StrikeHeavy.feed(s, at, base) end,
+	feed = function(s: any, at: Vector3, base: Vector3)
+		local row = s.row
+		local before, along = StrikeHeavy.feed(s, at, base)
+		-- the edge comes apart: single petals stay in the air where it passed
+		if before and s.row.Loose and math.floor(along / row.Loose) > math.floor(before / row.Loose) then
+			kit.burst(row, { "Loose" }, at:Lerp(base, 0.25 * math.random()), UP, Vector3.zero, 1, 1)
+		end
+	end,
 	stop = function(_: any) end,
 	hit = function(_: any, row: any, info: HitInfo)
 		local root = kit.rootOf(info.target)
@@ -3370,39 +3401,39 @@ StrikeNature.element = {
 		local from = if info.attacker then kit.rootOf(info.attacker) else nil
 		local away = unit((if from then root.Position - from.Position else info.blow) * FLAT, Vector3.xAxis)
 		local big = help.isBig(row, info)
+		local M = row.Meadow
 		local m = marks[info.target]
 		if m and (m.burst or m.over or ((m.foot - foot) * FLAT).Magnitude > row.Rejoin) then m = nil :: any end
 		if not m then
 			if not kit.claim(row) then return end
-			local made: Mark = { target = info.target, root = root, foot = foot, normal = normal, away = away, hits = 0, last = now, vines = {}, earth = 0.2, wantEarth = 0.2, burst = nil, over = false, touch = nil }
+			local made: Mark = { target = info.target, root = root, foot = foot, normal = normal, away = away, hits = 0, last = now, streams = {}, size = 0.2, want = 0.2, burst = nil, over = false }
 			m = made
 			marks[info.target] = made
-			local E = row.Earth
-			onGround("NatureEarth", dull(WHITE, E.Night), 0, 1, 0, foot, normal, function(_: number): number?
-				made.earth += (made.wantEarth - made.earth) * 0.22
-				return if made.over and made.earth < 0.3 then nil else made.earth
-			end, function(_: number): number return if made.earth < 1 then 1 - made.earth else 0.04 end)
+			onGround("NatureMeadow", dull(WHITE, row.Night), 0, 1, 0.1, foot, normal, function(_: number): number?
+				made.size += (made.want - made.size) * 0.16
+				return if made.over and made.size < 0.3 then nil else made.size
+			end, function(_: number): number return if made.size < 1 then 1 - made.size else 0 end)
 			kit.host.run({
 				step = function(t: number): boolean
-					if not made.burst and t - made.last > row.Lasts then made.burst = t - row.Vine.Lives end -- nothing came of it: it withers
 					local alive = false
-					for _, v in made.vines do
-						if v.links[1] then
-							if drawVine(row, made, v, t) then
+					for _, s in made.streams do
+						if s.links[1] then
+							if drawStream(row, made, s, t) then
 								alive = true
 							else
-								kit.giveAll(v.links)
-								v.links = {}
+								kit.giveAll(s.links)
+								s.links = {}
 							end
 						end
 					end
-					if not alive then made.wantEarth = 0.2 end
-					return alive or made.earth > 0.35
+					local ends = if made.burst then made.burst + M.Lives else made.last + row.Lasts
+					if t > ends then made.want = 0 end
+					return alive or made.size > 0.35 or t < ends
 				end,
 				done = function()
 					made.over = true
-					made.wantEarth = 0
-					for _, v in made.vines do kit.giveAll(v.links) end
+					made.want = 0
+					for _, s in made.streams do kit.giveAll(s.links) end
 					if marks[made.target] == made then marks[made.target] = nil end
 					kit.release(row)
 				end,
@@ -3412,33 +3443,24 @@ StrikeNature.element = {
 		m.last = now
 		m.away = away
 		local n = math.min(m.hits, 3)
-		kit.burst(row, { "Leaf" }, info.position, unit(away + UP * 0.5, UP), Vector3.zero, if big then 1.6 else 0.5 + 0.25 * n, 1)
 		if not big then
-			m.wantEarth = math.max(m.wantEarth, row.Earth.Size[n])
-			local S = row.Sprout
-			for i = 1, S.Count[q] do
-				local angle = ((i - 0.5) / S.Count[q] - 0.5) * S.Spread + (n - 2) * 0.5 + (math.random() - 0.5) * 0.4
-				plant(row, m, arm(m, angle, S.High[n] * lerp(0.8, 1.2, math.random()), S.Far * lerp(0.7, 1.3, math.random()), S.Curl), S.Wide * (0.8 + 0.2 * n), S.Grows, 0.05 * (i - 1), nil)
+			-- the cut lets petals out behind them; blossoms open on the wound; the ground answers
+			m.want = math.max(m.want, M.Size[n])
+			kit.burst(row, { "Petal", "Leaf" }, info.position, unit(away + UP * 0.45, UP), Vector3.zero, 0.6 + 0.25 * n, 1)
+			for _ = 1, row.Flowers.Wound[q] do
+				kit.burst(row, { "Bloom" }, info.position + away * 0.5 + Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 1.3, UP, Vector3.zero, 1, lerp(0.7, 1.15, math.random()))
 			end
-			kit.burst(row, { "Soil" }, foot + UP * 0.2, UP, Vector3.zero, 0.5, 0.7)
-			m.touch = help.touch("Bless", foot, { Size = 1.2 + 0.4 * n, Strength = 0.4, Seconds = 0.6 }) or m.touch
+			sow(row, m, foot, normal, row.Flowers.Count[n][q], row.Flowers.Far)
+			blow(row, m)
+			help.touch("Bless", foot, { Size = 1.2 + 0.4 * n, Strength = 0.4, Seconds = 0.6 })
 			return
 		end
-		-- the ground gives way
-		local B = row.Briar
-		m.burst = now + B.Waits
-		m.wantEarth = row.Earth.Out
-		after(B.Waits, function() kit.burst(row, { "Soil" }, foot + UP * 0.3, UP, Vector3.zero, 2, 1.3) end)
-		local count = B.Count[q]
-		for i = 1, count do
-			local angle = ((i - 0.5) / count - 0.5) * B.Spread + (math.random() - 0.5) * 0.35
-			local tall = 1 - 0.45 * math.abs(angle) / (B.Spread / 2)
-			plant(row, m, arm(m, angle, lerp(B.High[1], B.High[2], tall) * lerp(0.85, 1.12, math.random()), between(B.Far), between(B.Curl)), B.Wide * lerp(0.8, 1.15, tall), B.Grows * lerp(0.85, 1.2, math.random()), B.Waits + 0.12 * math.random(), B.Blooms + 0.3 * math.random())
-		end
-		for i = 1, B.Coils[q] do
-			plant(row, m, coil(m, math.pi * i, B.Hold * lerp(0.8, 1.05, i / 2), 1.6, B.Near), B.Wide * 0.55, B.Grows * 1.3, B.Waits + 0.08 * i, nil)
-		end
-		m.touch = help.touch("Bless", foot, { Size = row.Send.Size, Strength = row.Send.Strength, Seconds = row.Send.Seconds }) or m.touch
+		m.burst = now
+		m.want = M.Size[4]
+		kit.burst(row, { "Petal" }, info.position, unit(away + UP * 0.4, UP), Vector3.zero, 1, 1)
+		after(row.Bud.Waits, function() blossom(row, m, foot) end)
+		after(row.Bud.Waits + row.Bud.Holds, function() sow(row, m, foot, normal, row.Flowers.Count[4][q], row.Flowers.Out) end)
+		help.touch("Bless", foot, { Size = row.Send.Size, Strength = row.Send.Strength, Seconds = row.Send.Seconds })
 	end,
 }
 
@@ -3446,10 +3468,10 @@ function StrikeNature.install(lent: any, helpers: any)
 	kit, help = lent, helpers
 end
 
-function StrikeNature.stats(): { briars: number }
+function StrikeNature.stats(): { meadows: number }
 	local n = 0
 	for _ in marks do n += 1 end
-	return { briars = n }
+	return { meadows = n }
 end
 
 function StrikeNature.stop()
@@ -5827,12 +5849,17 @@ local StrikeData = {
 		BloodThread = 0, -- [blood_thread.png] one thread of the leash, tiles
 		BloodCoat = 0, -- [blood_coat.png] what lies over the blade that has drunk
 		-- The nature strike, made by roblox/models/strikefx/nature_textures.py (out/heavy), in their own colours. While one is 0 its strikes are plain white.
-		NatureVine = 0, -- [nature_vine.png] stem, thorns and leaves, tiles along it
-		NatureDry = 0, -- [nature_dry.png] the same stem, withered
-		NatureBloom = 0, -- [nature_bloom.png] 4x4 flipbook: bud, flower, withered flower
-		NatureLeaf = 0, -- [nature_leaf.png] 4x4 flipbook: a leaf that turns as it falls
-		NatureEarth = 0, -- [nature_earth.png] ground a root broke open
-		NatureBand = 0, -- [nature_band.png] what the blade drags, tiles along it
+		NatureBand = 0, -- [nature_band.png] the blade's edge as it comes apart into petals, tiles along it
+		NatureStream = 0, -- [nature_stream.png] petals in a wind, tiles along it
+		NaturePetal = 0, -- [nature_petal.png] 4x4 flipbook: a petal that tumbles
+		NatureLeaf = 0, -- [nature_leaf.png] 4x4 flipbook: a leaf that tumbles
+		NatureBloom = 0, -- [nature_bloom.png] 4x4 flipbook: a blossom opens and closes
+		NatureDaisy = 0, -- [nature_daisy.png] 4x4 flipbook: a flower comes up, opens, goes back
+		NaturePoppy = 0, -- [nature_poppy.png] the same, a pink one
+		NatureBell = 0, -- [nature_bell.png] the same, bluebells
+		NatureLotus = 0, -- [nature_lotus.png] one petal of the great blossom
+		NatureLotusTorn = 0, -- [nature_lotus_torn.png] the same, coming apart
+		NatureMeadow = 0, -- [nature_meadow.png] ground: grass and small flowers
 		-- The death strike, made by roblox/models/strikefx/death_textures.py (out/heavy). While one is 0 its strikes are plain white.
 		DeathDoor = 0, -- [death_door.png] the arch and the dark in it
 		DeathLeaf = 0, -- [death_leaf.png] one leaf of the door, hinge on the left
@@ -6283,7 +6310,7 @@ local swings: { [Model]: Swing } = setmetatable({}, { __mode = "k" }) :: any
 local flashTimes: { number } = {}
 local flashedAt: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
 local splashes: { any } = {}
-local WARM = { "StrikeCut", "FireStrikeFlame", "StrikeGlow", "StormStrikeBolt", "SeaStrikeWater", "SeaStrikeFoam", "SeaStrikeDrop", "HolyStrikeShaft", "BloodStrikeSplash", "Starburst", "Core", "Spark", "Dust", "FireStrikeLickA", "FireStrikeLickB", "FireStrikeGround", "SeaStrikeSkin", "HolyStrikeWedge", "HolyStrikeStar", "BreathFrostCloud", "StormBoltA", "StormBoltB", "StormBoltC", "StormArcA", "StormMark", "StormCutCloud", "StormCutVeins", "StormScorch", "StormChar", "StormRing", "StormBurst", "StormSmoke", "FireTongue", "FireBlade", "FireEdge", "FireWake", "FireEaten", "FireDry", "FirePillar", "SeaWhip", "SeaLance", "SeaJet", "SeaPool", "SeaFront", "SeaBand", "HolyChain", "HolyCuff", "HolyShaft", "HolyFall", "HolyPool", "HolyBand", "BloodBand", "BloodThread", "BloodCoat", "NatureVine", "NatureDry", "NatureBloom", "NatureLeaf", "NatureEarth", "NatureBand", "DeathDoor", "DeathLeaf", "DeathMist", "DeathShade", "DeathWisp", "DeathBand", "PlainBand", "PlainLine", "PlainGrass", "ForceFall", "ForceCap", "ForceRing", "ForceCrater", "ForceBand", "AshBillow", "AshGround", "AshBand" }
+local WARM = { "StrikeCut", "FireStrikeFlame", "StrikeGlow", "StormStrikeBolt", "SeaStrikeWater", "SeaStrikeFoam", "SeaStrikeDrop", "HolyStrikeShaft", "BloodStrikeSplash", "Starburst", "Core", "Spark", "Dust", "FireStrikeLickA", "FireStrikeLickB", "FireStrikeGround", "SeaStrikeSkin", "HolyStrikeWedge", "HolyStrikeStar", "BreathFrostCloud", "StormBoltA", "StormBoltB", "StormBoltC", "StormArcA", "StormMark", "StormCutCloud", "StormCutVeins", "StormScorch", "StormChar", "StormRing", "StormBurst", "StormSmoke", "FireTongue", "FireBlade", "FireEdge", "FireWake", "FireEaten", "FireDry", "FirePillar", "SeaWhip", "SeaLance", "SeaJet", "SeaPool", "SeaFront", "SeaBand", "HolyChain", "HolyCuff", "HolyShaft", "HolyFall", "HolyPool", "HolyBand", "BloodBand", "BloodThread", "BloodCoat", "NatureBloom", "NatureLeaf", "NatureBand", "NatureStream", "NaturePetal", "NatureDaisy", "NaturePoppy", "NatureBell", "NatureLotus", "NatureLotusTorn", "NatureMeadow", "DeathDoor", "DeathLeaf", "DeathMist", "DeathShade", "DeathWisp", "DeathBand", "PlainBand", "PlainLine", "PlainGrass", "ForceFall", "ForceCap", "ForceRing", "ForceCrater", "ForceBand", "AshBillow", "AshGround", "AshBand" }
 local WARM_AFTER, WARM_AGAIN = 2, 300 -- seconds after a spawn, and at least this long between two warm-ups
 local WARM_SECONDS, WARM_SIZE, WARM_COLUMNS, WARM_CLEAR = 12, 3, 5, 0.98 -- how long, studs per image, images side by side, how clear
 
@@ -7268,6 +7295,10 @@ elements.Blood = {
 		local centre = start + away * (2.5 * size) + UP * size
 		for _, skin in skins do skin.part.CFrame = CFrame.new(centre) end -- the engine culls a mesh by its part's box
 		local loose = own -- drops come off once, not on the victim's own screen
+		-- row.Cling: what was thrown stops in the air and lays itself on the side of the body it came out of; the body carries it from then on
+		local C = row.Cling
+		local outward = root.CFrame:VectorToObjectSpace(away)
+		local spot = if C then Vector3.new(lerp(-1, 1, (turnOf * 0.382) % 1) * C.Spread, lerp(C.High[1], C.High[2], (turnOf * 0.618) % 1), 0) else Vector3.zero
 
 		local splash = { target = info.target, attacker = info.attacker, last = now, knock = -math.huge, backAt = if info.finisher then now + row.Return.After else nil :: number? }
 		table.insert(splashes, splash)
@@ -7291,11 +7322,29 @@ elements.Blood = {
 				local creep = 1 + row.Creep * math.min(age, 2) -- it never quite stops
 				local at: { Vector3 } = {}
 				local drawn = 1
+				local held = if C then smooth(C.From, C.From + C.Takes, age) else 0
+				local torso = if held > 0 then splash.target:FindFirstChild("UpperTorso") or rootOf(splash.target) else nil -- the torso leans, the root does not
+				local carrier = if torso and torso:IsA("BasePart") then torso else nil
+				if not carrier then held = 0 end
+				local side_, out_ = Vector3.xAxis, away
+				if carrier then
+					out_ = carrier.CFrame:VectorToWorldSpace(outward)
+					side_ = UP:Cross(out_)
+					side_ = if side_.Magnitude > 1e-3 then side_.Unit else Vector3.xAxis
+				end
 				for k, joint in joints do
 					local w, rest = joint.at, joint.rest
 					local p = start + (away * rest.X + up * rest.Y + cut * rest.Z) * (size * thrown * creep) + UP * ((row.Lift * rest.X + 0.5 * w * w) * size * thrown)
 					local r = t * row.SwayRate + joint.finger * 2.4
-					p += Vector3.new(math.sin(r - w * 2.2), 1.2 * math.sin(r * 0.85 - w * 3 + 1), math.sin(r * 1.1 - w * 2 + 4)) * (flow * (0.2 + 0.8 * w))
+					p += Vector3.new(math.sin(r - w * 2.2), 1.2 * math.sin(r * 0.85 - w * 3 + 1), math.sin(r * 1.1 - w * 2 + 4)) * (flow * (0.2 + 0.8 * w) * (1 - 0.85 * held))
+					if carrier then
+						-- its fingers spread over their back, the ends hang and grow longer
+						local angle = joint.finger * 2.4 + joint.seed * 0.05
+						local long = C.Long * (0.7 + 0.3 * math.sin(joint.finger * 5.1)) * w * size
+						local down = (C.Hangs + C.Runs * math.min(age, 3)) * w * w
+						local lies = carrier.Position + side_ * (spot.X + math.cos(angle) * long) + UP * (spot.Y + math.sin(angle) * long * 0.9 - down) + out_ * (C.Off + 0.16 * math.sin(r * 1.3 + w * 3) * w)
+						p = p:Lerp(lies, held)
+					end
 					local out = p - centre
 					if out.Magnitude > 1e-3 then p += out.Unit * ripple end
 					if over then
@@ -7317,6 +7366,9 @@ elements.Blood = {
 					end
 				end
 				local alpha = 1 - smooth(0, 0.04, age) * (1 - fade) * (1 - clear) * (1 - smooth(0.25, 0.75, drawn))
+				if carrier then
+					for _, skin in skins do skin.part.CFrame = CFrame.new(carrier.Position + UP) end -- the engine culls it by its part
+				end
 				for k, joint in joints do
 					local a, b = neighbours(k)
 					local frame = facing(at[k], if k == 1 then at[2 + 3 * (fingers // 2)] - at[1] else at[b] - at[a], up)
@@ -9468,7 +9520,7 @@ UI.Strike = {
 	SeaDeep = hex("#1A476B"), Sea = hex("#3D8AAD"), SeaPale = hex("#9ED6E6"), SeaFoam = hex("#F0F7F5"),
 	Frost = hex("#8CC4DC"), FrostPale = hex("#DCF0F7"), -- a creature's cold breath and its ice
 	Holy = UI.Color.CastGold, HolyLight = hex("#FFA63D"), HolyCore = hex("#FFF0CC"), -- the light it throws (orange, or grass turns olive), the hot middle
-	Leaf = hex("#3C7A4E"), LeafPale = hex("#D8F0DC"), Soil = hex("#6B5236"), -- nature: a thorn briar
+	Leaf = hex("#57A05C"), LeafPale = hex("#D8F0DC"), Soil = hex("#6B5236"), Petal = hex("#FFD9E3"), PetalDeep = hex("#F5A9C0"), -- nature: petals over a meadow
 	Death = hex("#8FA6C9"), DeathPale = hex("#E6EEFA"), DeathDark = hex("#1E2839"), -- death: cold slate, light only on the edges
 	Grass = hex("#98A652"), -- blades a blow tears up
 	Force = hex("#EFEDE7"), ForceEarth = hex("#836B50"), ForceDeep = hex("#3A2C20"), -- force: no colour of its own, only bent air and broken ground

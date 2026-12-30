@@ -1,22 +1,19 @@
 --!strict
--- Purpose: the blood strike as a heavy one (client): a leash. The splash behind the victim is the one the owner likes (StrikeSchools draws it); here every hit also ties a thread from it to the blade, the last blow pulls them tight, and the blade drinks.
+-- Purpose: the blood strike as a heavy one (client): the blade drinks. Every hit throws a splash out behind them that stops and lays itself on their back (StrikeSchools draws it, row.Cling); the last blow calls all of it home into the blade, and from the hilt into the one who holds it.
 -- Dependencies: StrikeHeavy (the pieces all heavy strikes share); StrikeSchools lends its beams, bursts, loop and its own blood splash (through StrikeCombos.install); numbers in StrikeComboData.bloodHeavy.
--- Public: element (start, feed, stop, hit), install(kit, helpers, elements), stats(), stop(). Looks only: when a hit lands and what it does is the server's.
+-- Public: element (start, feed, stop, hit), install(kit, helpers, elements), stop(). Looks only: when a hit lands and what it does is the server's.
 
 local UP = Vector3.yAxis
-local FLAT = Vector3.new(1, 0, 1)
 
 type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean }
-type Tie = { attacker: Model, hits: number, last: number, pulled: number?, away: Vector3, over: boolean }
 
 local StrikeHeavy = require((script.Parent :: Instance):WaitForChild("StrikeHeavy")) :: any
-local lerp, unit = StrikeHeavy.lerp, StrikeHeavy.unit
+local unit, after = StrikeHeavy.unit, StrikeHeavy.after
 
 local StrikeBlood = {}
 local kit: any
 local help: any -- StrikeCombos' own helpers: groundUnder, onSlope, touch, isBig
 local schools: { [string]: any } -- StrikeSchools' elements: its Blood throws the splash and draws it back
-local ties: { [Model]: Tie } = setmetatable({}, { __mode = "k" }) :: any
 
 local function smooth(t: number): number
 	t = math.clamp(t, 0, 1)
@@ -26,69 +23,6 @@ end
 -- Liquid is paint: it goes dark with the night, but never so far that its edge is lost.
 local function dull(c: Color3, night: number): Color3
 	return if kit.isNight() then c:Lerp(Color3.new(), night) else c
-end
-
----------------------------------------------------------------------------
--- The leash
----------------------------------------------------------------------------
-local function bind(row: any, tie: Tie, target: Model)
-	local L = row.Leash
-	local q = kit.host.level()
-	local links: { any } = {}
-	local born: { number } = {}
-	local from = Vector3.zero
-	kit.host.run({
-		step = function(now: number): boolean
-			local home = kit.homeOf(tie.attacker)
-			local root = kit.rootOf(target)
-			if root then from = root.Position + tie.away * L.Behind + UP * L.Up end
-			local late = if tie.pulled then now - tie.pulled else -1
-			local loose = if tie.pulled then 0 else math.clamp((now - tie.last - L.Lasts) / L.Lets, 0, 1)
-			if not home or loose >= 1 or late > L.Tight + L.Runs then return false end
-			-- one more thread with every hit
-			while #links < math.min(tie.hits, L.Most[q]) do
-				table.insert(links, kit.takeLink(kit.image("BloodThread"), dull(L.Tint, L.Night), 0, 0.35, L.Segments[q]))
-				table.insert(born, now)
-			end
-			local tight = smooth(late / L.Tight)
-			local tail = math.clamp((late - L.Tight) / L.Runs, 0, 1) ^ 1.6
-			local span = home - from
-			local side = unit(span:Cross(UP), Vector3.xAxis)
-			for i, link in links do
-				local t = now - born[i]
-				local front = smooth(t / L.Reaches)
-				local s = i * 2.1
-				-- slack it rides in the air over their shoulder and sways; pulled it is a string, and it trembles
-				local high = lerp((L.High + 0.7 * (i - 2) + 0.35 * math.sin(now * 2.3 + s)) * math.clamp(span.Magnitude / 6, 0.35, 1), L.Taut, tight)
-				local out = lerp((i - 2) * L.Apart + 0.4 * math.sin(now * 1.7 + s * 2), 0.14 * math.sin(now * 70 + s) * (1 - tail), tight)
-				local x0, x1 = span * 0.18 + UP * high * 1.25 + side * out, -span * 0.3 + UP * high * 0.55 + side * out
-				local d0, d1 = unit(x0, UP), unit(-x1, UP)
-				link.a0.WorldCFrame = CFrame.fromMatrix(from, d0, StrikeHeavy.aside(d0))
-				link.a1.WorldCFrame = CFrame.fromMatrix(home, d1, StrikeHeavy.aside(d1))
-				link.beam.CurveSize0, link.beam.CurveSize1 = x0.Magnitude, x1.Magnitude
-				link.beam.FaceCamera = true
-				local wide = L.Wide * (0.8 + 0.2 * i) * lerp(1, L.Swells, tight)
-				link.beam.Width0, link.beam.Width1 = wide * 1.5, wide * 0.7
-				link.beam.TextureLength = L.Tiles
-				link.beam:SetTextureOffset((i * 0.37 - (0.5 * t + (if late > 0 then 5 * late else 0))) % 1)
-				-- it reaches the blade first; when it is drawn in its end follows
-				local function seen(u: number): number
-					return 1 - (1 - loose) * math.clamp((front * 1.15 - u) / 0.15, 0, 1) * math.clamp((u - tail * 1.15 + 0.15) / 0.15, 0, 1)
-				end
-				local keys = {}
-				for k = 0, 8 do keys[k + 1] = NumberSequenceKeypoint.new(k / 8, seen(k / 8)) end
-				link.beam.Transparency = NumberSequence.new(keys)
-				link.beam.Enabled = true
-			end
-			return true
-		end,
-		done = function()
-			kit.giveAll(links)
-			tie.over = true
-			if ties[target] == tie then ties[target] = nil end
-			kit.release(L)
-		end,
-	})
 end
 
 ---------------------------------------------------------------------------
@@ -129,6 +63,68 @@ local function drink(row: any, body: Model)
 end
 
 ---------------------------------------------------------------------------
+-- And from the hilt into the one who holds it: threads wind up the arm, sink into the chest, and the body beats once
+---------------------------------------------------------------------------
+local function take(row: any, body: Model)
+	local T = row.Take
+	local base = body:FindFirstChild("TrailBase", true)
+	local root = kit.rootOf(body)
+	if not base or not base:IsA("Attachment") or not root then return end
+	local links = {}
+	for i = 1, T.Threads[kit.host.level()] do links[i] = kit.takeLink(kit.image("BloodThread"), dull(T.Tint, T.Night), 0, 0.5, 10) end
+	local light: Highlight? = nil
+	if kit.host.level() >= T.BeatFrom then
+		local made = Instance.new("Highlight")
+		made.Name = "StrikeBlood"
+		made.OutlineTransparency, made.FillTransparency = 1, 1
+		made.DepthMode = Enum.HighlightDepthMode.Occluded
+		made.FillColor = T.Beat
+		made.Adornee = body
+		made.Parent = kit.host.folder()
+		light = made
+	end
+	local t0 = os.clock()
+	kit.host.run({
+		step = function(now: number): boolean
+			local t = now - t0
+			if t > T.Runs + T.Sinks + T.Beats or not base:IsDescendantOf(workspace) or not root:IsDescendantOf(workspace) then return false end
+			local hilt, heart = base.WorldPosition, root.CFrame:PointToWorldSpace(T.Heart)
+			local way = heart - hilt
+			local front, tail = smooth(t / T.Runs) * 1.2, smooth((t - T.Runs * 0.6) / T.Sinks) * 1.2
+			for i, link in links do
+				-- wound round the arm: every thread stands off to its own side and comes in from there
+				local turn = i * 2 * math.pi / #links + t * 7
+				local side = unit(way:Cross(UP), Vector3.xAxis)
+				local off = side * math.cos(turn) + unit(side:Cross(way), UP) * math.sin(turn)
+				local x0, x1 = unit(way + off * way.Magnitude * 0.9, UP), unit(way - off * way.Magnitude * 0.6, UP)
+				link.a0.WorldCFrame, link.a1.WorldCFrame = CFrame.fromMatrix(hilt, x0, StrikeHeavy.aside(x0)), CFrame.fromMatrix(heart, x1, StrikeHeavy.aside(x1))
+				link.beam.CurveSize0, link.beam.CurveSize1 = way.Magnitude * 0.7, way.Magnitude * 0.6
+				link.beam.FaceCamera = true
+				link.beam.Width0, link.beam.Width1 = T.Wide, T.Wide * 0.55
+				link.beam.TextureLength = 0.5
+				link.beam:SetTextureOffset((i * 0.37 - 3 * t) % 1)
+				local keys = {}
+				for k = 0, 8 do
+					local u = k / 8
+					keys[k + 1] = NumberSequenceKeypoint.new(u, 1 - math.clamp((front - u) / 0.2, 0, 1) * (1 - math.clamp((tail - u) / 0.2, 0, 1)))
+				end
+				link.beam.Transparency = NumberSequence.new(keys)
+				link.beam.Enabled = tail < 1.2
+			end
+			if light then
+				local b = (t - T.Runs) / (T.Sinks + T.Beats)
+				light.FillTransparency = 1 - (if b > 0 then T.Deep * math.sin(math.pi * math.min(1, b) ^ 0.55) else 0)
+			end
+			return true
+		end,
+		done = function()
+			kit.giveAll(links)
+			if light then light:Destroy() end
+		end,
+	})
+end
+
+---------------------------------------------------------------------------
 -- What StrikeSchools calls
 ---------------------------------------------------------------------------
 StrikeBlood.element = {
@@ -140,29 +136,15 @@ StrikeBlood.element = {
 		local home = table.clone(info)
 		home.finisher = big -- the power blow calls it home, a combo's last blow or not
 		schools.Blood.hit(s, row, home)
-		local root, from = kit.rootOf(info.target), kit.rootOf(info.attacker)
-		if not root or not from or not info.attacker then return end
-		local now = os.clock()
-		local tie = ties[info.target]
-		if tie and (tie.over or tie.pulled or tie.attacker ~= info.attacker) then tie = nil :: any end
-		if not tie then
-			if ties[info.target] and not big then return end
-			if not kit.claim(row.Leash) then return end
-			tie = { attacker = info.attacker, hits = 0, last = now, pulled = nil, away = Vector3.zero, over = false }
-			ties[info.target] = tie
-			bind(row, tie, info.target)
-		end
-		tie.hits += 1
-		tie.last = now
-		tie.away = unit((root.Position - from.Position) * FLAT, Vector3.xAxis)
-		if big then
-			tie.hits += 1
-			tie.pulled = now + row.Leash.Waits
-			local attacker = info.attacker
-			StrikeHeavy.after(row.Leash.Waits + row.Drink.After, function()
-				if attacker:IsDescendantOf(workspace) then drink(row, attacker) end
-			end)
-		end
+		local attacker = info.attacker
+		if not big or not attacker or not kit.claim(row.Drink) then return end
+		after(row.Drink.After, function()
+			if attacker:IsDescendantOf(workspace) then drink(row, attacker) end
+		end)
+		after(row.Drink.After + row.Take.After, function()
+			kit.release(row.Drink)
+			if attacker:IsDescendantOf(workspace) then take(row, attacker) end
+		end)
 	end,
 }
 
@@ -170,14 +152,6 @@ function StrikeBlood.install(lent: any, helpers: any, elements: { [string]: any 
 	kit, help, schools = lent, helpers, elements
 end
 
-function StrikeBlood.stats(): { ties: number }
-	local n = 0
-	for _ in ties do n += 1 end
-	return { ties = n }
-end
-
-function StrikeBlood.stop()
-	table.clear(ties)
-end
+function StrikeBlood.stop() end
 
 return StrikeBlood

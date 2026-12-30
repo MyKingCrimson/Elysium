@@ -117,15 +117,20 @@ local function share(row: any, at: Vector3, info: HitInfo): number
 end
 
 ---------------------------------------------------------------------------
--- The cut: a band of pictures behind the blade (row.Wake)
+-- The cut: a band of pictures behind the blade (row.Wake). W.Crescent = pointed at both ends, and its tail runs after its head when the blade has passed.
 ---------------------------------------------------------------------------
-local function band(s: any)
-	local row = s.row
+-- Through four points in a row: the way between the middle two.
+local function flow(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, f: number): Vector3
+	return p1 + ((p2 - p0) * f + (p0 * 2 - p1 * 5 + p2 * 4 - p3) * (f * f) + (p1 * 3 - p0 - p2 * 3 + p3) * (f * f * f)) * 0.5
+end
+
+local function band(cut: any)
+	local row = cut.row
 	local W = row.Wake
 	local most = W.Pieces[kit.host.level()]
 	if most == 0 or not kit.claim(W) then return end
 	local tips: { Vector3 }, insides: { Vector3 }, along: { number } = {}, {}, {}
-	s.tips, s.insides, s.along = tips, insides, along
+	cut.tips, cut.insides, cut.along = tips, insides, along
 	local start = math.random()
 	local layers: { { links: { any }, spec: any } } = {}
 	for _, spec in W.Layers do
@@ -139,14 +144,14 @@ local function band(s: any)
 	local t0 = os.clock()
 	kit.host.run({
 		step = function(now: number): boolean
-			if s.done and not over then over = now end
+			if cut.done and not over then over = now end
 			local u = if over then (now - over) / W.Life else 0
 			if u >= 1 then return false end
 			local n = #tips
 			if n < 3 then return over == nil end
 			local camera = workspace.CurrentCamera
 			local eye = if camera then camera.CFrame.Position else tips[n] + UP * 100
-			local own = kit.rootOf(s.body)
+			local own = kit.rootOf(cut.body)
 			local sight = if own then own.Position + UP * 0.6 - eye else nil
 			-- even pieces over the whole way, however many points it has
 			local total = along[n]
@@ -156,7 +161,8 @@ local function band(s: any)
 				local want = total * k / shown
 				while at < n - 1 and along[at + 1] < want do at += 1 end
 				local f = math.clamp((want - along[at]) / math.max(along[at + 1] - along[at], 1e-4), 0, 1)
-				frames[k + 1] = { tip = tips[at]:Lerp(tips[at + 1], f), inside = insides[at]:Lerp(insides[at + 1], f) }
+				local b0, b3 = math.max(1, at - 1), math.min(n, at + 2)
+				frames[k + 1] = { tip = flow(tips[b0], tips[at], tips[at + 1], tips[b3], f), inside = flow(insides[b0], insides[at], insides[at + 1], insides[b3], f) }
 				s0s[k + 1] = want
 			end
 			-- a blade that swings back before it cuts makes a sharp corner: the band begins after it
@@ -165,6 +171,7 @@ local function band(s: any)
 				local x, y = frames[k].tip - frames[k - 1].tip, frames[k + 1].tip - frames[k].tip
 				if unit(x, UP):Dot(unit(y, UP)) < W.Corner then from = s0s[k] end
 			end
+			if W.Crescent then from = lerp(from, total, 0.85 * u ^ 1.5) end
 			for _, layer in layers do
 				local spec = layer.spec
 				local gone = math.clamp(u / spec.Ends, 0, 1)
@@ -185,18 +192,25 @@ local function band(s: any)
 						inn = unit(inn:Lerp(if side:Dot(inn) < 0 then -side else side, W.Lean), inn)
 						-- thin where the cut began, full behind the blade
 						local full = math.clamp((s - from) / math.max(total - from, 1e-3) / 0.4, 0, 1) * math.clamp((total - s) / 0.8 + 0.35, 0, 1)
+						if W.Crescent then
+							local k = math.clamp((s - from) / math.max(total - from, 1e-3), 0, 1)
+							full = 1.42 * k * math.sqrt(math.max(0, 1 - k * k)) * 1.4
+							full = math.min(1, full)
+						end
 						-- thin where it would lie over the one who cuts, as this player sees them
 						if sight then
 							local reach = p.tip + inn * 0.8 - eye
 							local f = reach:Dot(sight) / sight:Dot(sight)
 							full *= math.clamp(((reach / math.max(f, 0.1) - sight).Magnitude - W.Clear[1]) / (W.Clear[2] - W.Clear[1]), W.Clear[3], 1)
 						end
-						local wide = spec.Wide * (0.08 + 0.92 * full) * grown
+						local wide = spec.Wide * (cut.wide or 1) * (0.08 + 0.92 * full) * grown
 						return CFrame.fromMatrix(p.tip + inn * (wide / 2 - spec.Out * grown), x, inn), wide, full
 					end
 					local c0, w0, f0 = lay(a, x0, s0s[i])
 					local c1, w1, f1 = lay(b, x1, s0s[i + 1])
 					link.a0.WorldCFrame, link.a1.WorldCFrame = c0, c1
+					local bow = (b.tip - a.tip).Magnitude / 3
+					link.beam.CurveSize0, link.beam.CurveSize1 = bow, bow
 					link.beam.FaceCamera = false
 					link.beam.Brightness = spec.Bright or 1
 					link.beam.Width0, link.beam.Width1 = w0, w1

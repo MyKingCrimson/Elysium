@@ -82,12 +82,17 @@ local StrikeData = {
 		BloodThread = 0, -- [blood_thread.png] one thread of the leash, tiles
 		BloodCoat = 0, -- [blood_coat.png] what lies over the blade that has drunk
 		-- The nature strike, made by roblox/models/strikefx/nature_textures.py (out/heavy), in their own colours. While one is 0 its strikes are plain white.
-		NatureVine = 0, -- [nature_vine.png] stem, thorns and leaves, tiles along it
-		NatureDry = 0, -- [nature_dry.png] the same stem, withered
-		NatureBloom = 0, -- [nature_bloom.png] 4x4 flipbook: bud, flower, withered flower
-		NatureLeaf = 0, -- [nature_leaf.png] 4x4 flipbook: a leaf that turns as it falls
-		NatureEarth = 0, -- [nature_earth.png] ground a root broke open
-		NatureBand = 0, -- [nature_band.png] what the blade drags, tiles along it
+		NatureBand = 0, -- [nature_band.png] the blade's edge as it comes apart into petals, tiles along it
+		NatureStream = 0, -- [nature_stream.png] petals in a wind, tiles along it
+		NaturePetal = 0, -- [nature_petal.png] 4x4 flipbook: a petal that tumbles
+		NatureLeaf = 0, -- [nature_leaf.png] 4x4 flipbook: a leaf that tumbles
+		NatureBloom = 0, -- [nature_bloom.png] 4x4 flipbook: a blossom opens and closes
+		NatureDaisy = 0, -- [nature_daisy.png] 4x4 flipbook: a flower comes up, opens, goes back
+		NaturePoppy = 0, -- [nature_poppy.png] the same, a pink one
+		NatureBell = 0, -- [nature_bell.png] the same, bluebells
+		NatureLotus = 0, -- [nature_lotus.png] one petal of the great blossom
+		NatureLotusTorn = 0, -- [nature_lotus_torn.png] the same, coming apart
+		NatureMeadow = 0, -- [nature_meadow.png] ground: grass and small flowers
 		-- The death strike, made by roblox/models/strikefx/death_textures.py (out/heavy). While one is 0 its strikes are plain white.
 		DeathDoor = 0, -- [death_door.png] the arch and the dark in it
 		DeathLeaf = 0, -- [death_leaf.png] one leaf of the door, hinge on the left
@@ -100,7 +105,6 @@ local StrikeData = {
 		PlainLine = 0, -- [plain_line.png] half of the line that snaps
 		PlainGrass = 0, -- [plain_grass.png] a torn blade of grass
 		-- The force strike, made by roblox/models/strikefx/force_textures.py (out/heavy). While one is 0 its strikes are plain white.
-		ForceFall = 0, -- [force_fall.png] air that is pressed down, tiles
 		ForceCap = 0, -- [force_cap.png] the front of the weight, seen from the side
 		ForceRing = 0, -- [force_ring.png] the shock that runs out over the ground
 		ForceCrater = 0, -- [force_crater.png] ground that has given way, its cracks

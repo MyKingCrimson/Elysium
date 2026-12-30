@@ -1,7 +1,7 @@
 """Pictures of the heavy force strike (StrikeForce.lua): weight without a light of its own. Pale lines where air is pressed together, broken earth.
-out/heavy: force_fall (air pressed down, tiles), force_cap (the front of the weight from the side, its belly at the foot), force_ring (the shock
-over the ground), force_crater (ground that has given way), force_band (the cut, its path on the right, tiles).
-python3 force_textures.py [fall cap ring crater band]"""
+out/heavy: force_cap (the front of the weight from the side, its belly at the foot), force_ring (the shock
+over the ground), force_crater (ground that was shoved away, towards the top of the picture), force_band (the cut, its path on the right, tiles).
+python3 force_textures.py [cap ring crater band]"""
 import sys
 import numpy as np
 from scipy import ndimage as nd
@@ -13,16 +13,6 @@ AIR, SHADE = (np.array(c, float) / 255 for c in ((244, 243, 238), (96, 108, 124)
 
 def air(k):
     k = np.clip(k, 0, 1)[..., None]; return SHADE * (1 - k) + AIR * k
-
-
-def fall():
-    """Streaks of pressed air, dense and short at the sides, a few in the middle; the sides themselves are only a torn line here and there."""
-    h, w = 1024, 512; X = np.mgrid[0:h, 0:w][1] / (w - 1) * 2 - 1; q = np.abs(X)
-    S, F, L = lines(h, w, 5, 120, 2.2, True), lines(h, w, 6, 60, 1.5, True), lines(h, w, 7, 200, 12, True); broken = noise((h, 4), (46, 1), 9, True)[:, [0]] * (X < 0) + noise((h, 4), (46, 1), 10, True)[:, [0]] * (X >= 0)
-    edge = 0.86 + 0.035 * noise((h, 1), (90, 0), 11, True); wall = np.exp(-((q - edge) / 0.022) ** 2) * smooth(-0.1, 1.1, broken)
-    dens = 0.18 + 0.82 * smooth(0.2, 0.85, q); st = np.maximum(smooth(2.1 - 1.1 * dens, 3 - 1.0 * dens, S), 0.7 * smooth(2.3 - 1.0 * dens, 3.1 - 1.0 * dens, F)) * (0.45 + 0.55 * dens)
-    veil = (0.10 + 0.13 * smooth(0.3, 0.9, q)) * (1 + 0.45 * L); a = np.clip(np.maximum(np.maximum(st * 0.8, wall * 0.6), veil), 0, 1) * smooth(1, 0.84, q)
-    save('force_fall.png', air(0.42 + 0.8 * np.maximum(st, wall)), a)
 
 
 def cap():
@@ -53,7 +43,7 @@ def crater():
             crack[sl] = np.maximum(crack[sl], smooth(w0 + 1.2, w0 - 0.6, np.hypot(xx[sl] - x0 - u * (x1 - x0), yy[sl] - y0 - u * (y1 - y0))))
     arms = []
     for i in range(11):
-        A = 2 * np.pi * i / 11 + g.normal(0, 0.14); R = g.uniform(300, 495); jag = np.cumsum(g.normal(0, 1, 14)); jag -= np.linspace(0, jag[-1], 14); t = np.linspace(0.05, 1, 14)
+        A = 2 * np.pi * i / 11 + g.normal(0, 0.14); ahead = 0.5 - 0.5 * np.sin(A); R = g.uniform(0.85, 1.0) * (170 + 325 * ahead ** 1.2); jag = np.cumsum(g.normal(0, 1, 14)); jag -= np.linspace(0, jag[-1], 14); t = np.linspace(0.05, 1, 14)
         p = [(512 + R * k * np.cos(A) - 13 * j * np.sin(A), 512 + R * k * np.sin(A) + 13 * j * np.cos(A)) for k, j in zip(t, jag)]; arms.append(p); road(p, np.linspace(9, 0.6, 13))
         for k in (5, 8, 10):
             if g.random() < 0.75:
@@ -68,18 +58,18 @@ def crater():
     E0, E1, E2 = (np.array(c, float) / 255 for c in ((23, 17, 12), (84, 66, 48), (150, 126, 96)))
     k = np.clip(0.52 + 0.13 * earth + 0.10 * fine - 0.22 * bowl, 0, 1)[..., None]; rgb = np.where(k < 0.5, E0 + (E1 - E0) * k * 2, E1 + (E2 - E1) * (k - 0.5) * 2)
     lip = np.clip(np.roll(nd.gaussian_filter(crack, 1.2), (3, 3), (0, 1)) - crack, 0, 1)[..., None]; rgb = rgb * (1 - 0.7 * lip) + E2 * 1.15 * 0.7 * lip; rgb = rgb * (1 - crack[..., None]) + E0 * 0.6 * crack[..., None]
-    al = smooth(0.10, 0.42, 0.72 + 0.11 * earth + 0.05 * fine - r) # a torn edge
+    up = np.clip(-(yy - 512) / 512, -1, 1); al = smooth(0.10, 0.42, 0.72 + 0.11 * earth + 0.05 * fine - np.hypot((xx - 512) / 512 * (1.25 - 0.25 * up), (yy - 512) / 512 * np.where(up > 0, 0.95, 1.9))) # a torn edge
     save('force_crater.png', np.clip(rgb, 0, 1), np.clip(np.maximum(al * 0.96, crack), 0, 1) * smooth(1, 0.97, r))
 
 
 def band():
     h, w = 1024, 256; x = np.mgrid[0:h, 0:w][1] / w; q = 1 - x
     S = lines(h, w, 61, 150, 3, True); a = np.exp(-((q - 0.05) / 0.018) ** 2) * 0.85
-    for c, s_, k in ((0.20, 0.016, 0.5), (0.42, 0.020, 0.32), (0.70, 0.026, 0.18)): a = np.maximum(a, k * np.exp(-((q - c - 0.012 * noise((h, 1), (90, 0), int(c * 100), True)) / s_) ** 2))
-    a = np.maximum(a, 0.10 * smooth(1, 0, q)) + 0.18 * smooth(1.2, 2, S) * smooth(1, 0.1, q)
+    for c, s_, k in ((0.17, 0.020, 0.7), (0.34, 0.024, 0.5), (0.55, 0.030, 0.34), (0.78, 0.034, 0.2)): a = np.maximum(a, k * np.exp(-((q - c - 0.016 * noise((h, 1), (90, 0), int(c * 100), True)) / s_) ** 2))
+    a = np.maximum(a, 0.34 * smooth(1, 0, q) * (1 + 0.35 * lines(h, w, 62, 220, 9, True))) + 0.30 * smooth(0.9, 2, S) * smooth(1, 0.1, q)
     save('force_band.png', air(0.4 + 0.9 * a), np.clip(a, 0, 1) * smooth(0, 0.02, q) * smooth(1, 0.95, q))
 
 
 if __name__ == '__main__':
-    for w in sys.argv[1:] or ['fall', 'cap', 'ring', 'crater', 'band']:
+    for w in sys.argv[1:] or ['cap', 'ring', 'crater', 'band']:
         globals()[w]()
