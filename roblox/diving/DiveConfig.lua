@@ -103,8 +103,15 @@ Config.Eel = { Sees = 17, Shows = 0.75, Arrives = 0.2167, Reach = 12.2, Least = 
 -- Finds and beasts exist while a diver is this near the edge of a site, and Quiet seconds longer.
 Config.Awake = { Reach = 260, Quiet = 60 }
 
--- Places a leviathan holds. Answered, she lets that crew pass; slain, the place stands open for everybody.
-Config.Guard = { Pass = 7200, Open = 2400, Told = 20 } -- seconds; Told = seconds between warnings
+-- Places a leviathan holds. Nothing shuts them: whoever goes in is heard, and in the end she comes. Answered, she lets that crew pass; slain, the place is quiet for everybody.
+-- How much she has heard goes from 0 to 1. A share a second: Swim, Strong (strong strokes), Lamp (a lamp that burns, on top); Still and Out take away; Take and Hoard at once, for every find.
+Config.Guard = {
+	Pass = 7200, Open = 2400, Inside = 0.85, -- seconds; the share of a place's radius she listens to
+	Swim = 1 / 75, Strong = 1 / 26, Lamp = 1 / 90, Still = 1 / 35, Out = 1 / 12, Take = 0.14, Hoard = 0.4,
+	Stirs = 0.4, Turns = 0.75, -- from here she is said to listen, and to come
+	Warns = 2.6, Aims = 0.9, Wide = 13, -- seconds from the last warning to the blow; so long before it she has chosen the spot; studs around it that are struck
+	Bite = 0.6, Shove = 46, ShoveSeconds = 1.3, After = 0.5, -- share of full health; studs/s outward; what she still remembers afterwards
+}
 
 -- Names given back need water this deep.
 Config.Names = { Depth = 30 }
@@ -124,6 +131,7 @@ Config.Look = {
 	EyesRange = 60, EyesNight = 0.35, -- how far that faint light reaches; how much of it is added by night in every water
 	Range = 320, -- finds, weed and eels are only drawn this near
 	LightUpTo = 1, -- quality levels 0 to this one stand the light version of a place (<model>_Low), where there is one
+	Shade = 0.3, ShadeGoes = 1.4, -- how much darker it gets as a leviathan comes for the diver, seconds until that is gone
 	Fade = 0.35, -- seconds for the eye to change between air and water
 }
 

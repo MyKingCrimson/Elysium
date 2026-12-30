@@ -38,8 +38,8 @@ end
 local function warning(v: any): string
 	if os.clock() < saidUntil then
 		return said
-	elseif v.held then
-		return ("The water pushes you out. %s is still here."):format(v.held)
+	elseif v.held and v.heed >= Config.Guard.Turns then
+		return ("%s has heard you. Lie still, or get out."):format(v.held)
 	elseif v.under and v.breath <= 0 then
 		return "Up. Now."
 	elseif v.turn then
@@ -48,6 +48,8 @@ local function warning(v: any): string
 		return "Your ribs are giving way."
 	elseif v.under and v.breath < v.full * Config.Breath.Low then
 		return "Your chest is burning."
+	elseif v.held and v.heed >= Config.Guard.Stirs then
+		return ("%s is listening. She hears strokes, light, and taking."):format(v.held)
 	elseif v.squeezed > 0 then
 		return "The sea leans on you. Every breath is shorter here."
 	elseif v.cold >= 1 then

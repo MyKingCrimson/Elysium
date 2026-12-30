@@ -2,11 +2,11 @@
 -- Purpose: what the water does to a body: breath, cold, pressure, weight, the measure of what is given. Pure numbers, no instances.
 -- Dependencies: DiveConfig.
 -- Public: way(state, env) and pain(state, env) = what the way up costs in breath and in health; new(vigor), step(state, env, dt) -> harm (share of full health lost), band(depth) -> index, share; limit(kit), kit(counts) -> Kit,
---   drift(depth, load, armour, extra) -> studs/s, tumbled(state), struck(state), kick(state) -> boolean, full(state),
+--   drift(depth, load, armour, extra) -> studs/s, tumbled(state), struck(state), heard(heed, inside, safe, effort, lamp, dt) -> heed, kick(state) -> boolean, full(state),
 --   way(state, env) -> breath the way up to the air costs from here.
 
 local Config = require((script.Parent :: any):WaitForChild("DiveConfig")) :: any
-local B, P, C, W = Config.Breath, Config.Pressure, Config.Cold, Config.Weight
+local B, P, C, W, G = Config.Breath, Config.Pressure, Config.Cold, Config.Weight, Config.Guard
 
 export type Kit = { press: number, cold: number, pry: number }
 export type Env = {
@@ -145,6 +145,15 @@ end
 
 function Rules.tumbled(s: State)
 	s.breath = math.max(0, s.breath - B.Tumbled)
+end
+
+-- How much the leviathan of a place has heard, after dt more. inside = in the place she holds; safe = in air under a roof, where she can't reach.
+function Rules.heard(heed: number, inside: boolean, safe: boolean, effort: number, lamp: boolean, dt: number): number
+	local rate = if not inside then -G.Out elseif safe or effort <= 0 then -G.Still elseif effort >= 2 then G.Strong else G.Swim
+	if inside and lamp and not safe then
+		rate += G.Lamp
+	end
+	return math.clamp(heed + rate * dt, 0, 1)
 end
 
 function Rules.struck(s: State)

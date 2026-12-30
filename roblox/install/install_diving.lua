@@ -127,8 +127,15 @@ Config.Eel = { Sees = 17, Shows = 0.75, Arrives = 0.2167, Reach = 12.2, Least = 
 -- Finds and beasts exist while a diver is this near the edge of a site, and Quiet seconds longer.
 Config.Awake = { Reach = 260, Quiet = 60 }
 
--- Places a leviathan holds. Answered, she lets that crew pass; slain, the place stands open for everybody.
-Config.Guard = { Pass = 7200, Open = 2400, Told = 20 } -- seconds; Told = seconds between warnings
+-- Places a leviathan holds. Nothing shuts them: whoever goes in is heard, and in the end she comes. Answered, she lets that crew pass; slain, the place is quiet for everybody.
+-- How much she has heard goes from 0 to 1. A share a second: Swim, Strong (strong strokes), Lamp (a lamp that burns, on top); Still and Out take away; Take and Hoard at once, for every find.
+Config.Guard = {
+	Pass = 7200, Open = 2400, Inside = 0.85, -- seconds; the share of a place's radius she listens to
+	Swim = 1 / 75, Strong = 1 / 26, Lamp = 1 / 90, Still = 1 / 35, Out = 1 / 12, Take = 0.14, Hoard = 0.4,
+	Stirs = 0.4, Turns = 0.75, -- from here she is said to listen, and to come
+	Warns = 2.6, Aims = 0.9, Wide = 13, -- seconds from the last warning to the blow; so long before it she has chosen the spot; studs around it that are struck
+	Bite = 0.6, Shove = 46, ShoveSeconds = 1.3, After = 0.5, -- share of full health; studs/s outward; what she still remembers afterwards
+}
 
 -- Names given back need water this deep.
 Config.Names = { Depth = 30 }
@@ -148,6 +155,7 @@ Config.Look = {
 	EyesRange = 60, EyesNight = 0.35, -- how far that faint light reaches; how much of it is added by night in every water
 	Range = 320, -- finds, weed and eels are only drawn this near
 	LightUpTo = 1, -- quality levels 0 to this one stand the light version of a place (<model>_Low), where there is one
+	Shade = 0.3, ShadeGoes = 1.4, -- how much darker it gets as a leviathan comes for the diver, seconds until that is gone
 	Fade = 0.35, -- seconds for the eye to change between air and water
 }
 
@@ -196,11 +204,11 @@ table.insert(NEW, { path = 'ReplicatedStorage.Diving.DiveRules', class = 'Module
 -- Purpose: what the water does to a body: breath, cold, pressure, weight, the measure of what is given. Pure numbers, no instances.
 -- Dependencies: DiveConfig.
 -- Public: way(state, env) and pain(state, env) = what the way up costs in breath and in health; new(vigor), step(state, env, dt) -> harm (share of full health lost), band(depth) -> index, share; limit(kit), kit(counts) -> Kit,
---   drift(depth, load, armour, extra) -> studs/s, tumbled(state), struck(state), kick(state) -> boolean, full(state),
+--   drift(depth, load, armour, extra) -> studs/s, tumbled(state), struck(state), heard(heed, inside, safe, effort, lamp, dt) -> heed, kick(state) -> boolean, full(state),
 --   way(state, env) -> breath the way up to the air costs from here.
 
 local Config = require((script.Parent :: any):WaitForChild("DiveConfig")) :: any
-local B, P, C, W = Config.Breath, Config.Pressure, Config.Cold, Config.Weight
+local B, P, C, W, G = Config.Breath, Config.Pressure, Config.Cold, Config.Weight, Config.Guard
 
 export type Kit = { press: number, cold: number, pry: number }
 export type Env = {
@@ -341,6 +349,15 @@ function Rules.tumbled(s: State)
 	s.breath = math.max(0, s.breath - B.Tumbled)
 end
 
+-- How much the leviathan of a place has heard, after dt more. inside = in the place she holds; safe = in air under a roof, where she can't reach.
+function Rules.heard(heed: number, inside: boolean, safe: boolean, effort: number, lamp: boolean, dt: number): number
+	local rate = if not inside then -G.Out elseif safe or effort <= 0 then -G.Still elseif effort >= 2 then G.Strong else G.Swim
+	if inside and lamp and not safe then
+		rate += G.Lamp
+	end
+	return math.clamp(heed + rate * dt, 0, 1)
+end
+
 function Rules.struck(s: State)
 	s.breath = math.max(0, s.breath - B.Struck)
 end
@@ -376,7 +393,7 @@ export type Env = {
 	surface: number, level: number, -- the water here now, and without its waves
 	slope: number, slopeX: number, slopeZ: number, -- how steep the water stands, and which way it falls
 	cx: number, cz: number, -- the sea's stream
-	hx: number, hz: number, -- the stream out of a place a leviathan holds: no depth weakens it, no stroke beats it
+	hx: number, hz: number, -- thrown by a leviathan's blow: no stroke beats it
 	floor: number, -- the ground below
 	load: number, armour: number, extra: number, speed: number, stone: boolean,
 }
@@ -1296,6 +1313,116 @@ function Places.floor(x: number, z: number, bed: number): number
 end
 
 return Places
+]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.Diving.DivePlaceFinds', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: what can be taken in each of the new places under the sea, where an eel waits and where air is caught (data only, written by game-places/lay_finds.py from the models themselves).
+-- Dependencies: none.
+-- Public: [letter of DivePlaces] = { finds, eels, air, ground }, in the place's own space: y above its middle, as its model has it.
+--   ground = its height every 8 studs, a letter each (byte - 80 studs; "!" = nothing there), 30 to a row from x -116, rows from z 43 backwards.
+
+local function f(kind: string, x: number, y: number, z: number): any
+	return { kind = kind, x = x, y = y, z = z }
+end
+
+return {
+	A = {
+		ground = "!RRRSTSQQQRRRQPPQRRQPQRSSRRRS!!RRRSSSQQQRRQPPPRRRQQQRSSRRRS!!SRRSSRQQQRRQPPPQRRQQQRSSRRRS!!SSRRRRRRRRQQQPPQQRQRRRRRRRSS!!SSSRRRRRRQQQQPPQPQRRRRRRSSSS!!TTSRQRRSRQPQQPPPPQRSRRQRSSSS!!TTSRQQRSRQPQQPPPPQRRRRQRSSSS!!SSSRRRRRRQQQQPPQQQRRRRRRRSSS!!RSRRSRRQRRQQQPPPRQQQRRRRRRSS!!RRRSSRRQQRRRQPPQRRQQQRSSRRRS!!RRRSSSQQQRRRQPPQRRQQQRSSRRRS!!RRRSSRRQQRRQQPPQQRQQQRSSRRRS!!SSSRRRRRRQQQQPPQQQRRRRRRSRSS!!SSSRRRRRRQPQQPPQQQRRRRQRSSSS!!TTSRQRSSRQPQQPPPPQRSRQQRSSSS!!TSSRRRRSRQQQQPPPPQRSRRQRSSSS!!SSSRRRRRRQQQPPPQQQQRRRRRRSSS!!RRRSSRRQQRRQPPPQRRQQQRSSRRRS!!RRRSSSQQQRRRPPPQRRQPQRSSRRRS!!RRRSSSRQQRRRQPPQRRQQQRSSRQRS!!SRRSSRRQQRRQQPQQRRQQRRSRRRSS!!SSSRRRRRRQQQQPPQQQQRRRRRRSSS!!STSRRRRSRQPPQPPPPQRRRRQRSTSS!",
+		finds = { f("amphorae", -13, 1.37, -8), f("amphorae", 13, 0.33, -72), f("iron", 12, 0.74, 14), f("silver", -46, 1.36, -48), f("clam", 56, 1.69, -34), f("chest", 46, 1, -92), f("name", 4, 0, -113) },
+		eels = { { x = -44, y = 1.95, z = -20, yaw = 1.57 } },
+		air = {},
+	},
+	B = {
+		ground = "QQQQQQQPPQQQQQQQPPPQQQQQQQPPPQQRRRQQPPPPQRRRQQPOPQQRRRQPOPPPQRRRQQPPPPQRRRQPPOPPRRRRQPOOPQQQQQQQPPQQQQQQQPQPQQQQQQQQPPQQQPPPQQQRRQQPPPQQRRRQQPPPQQRQQQQPOPPQRRRQQPOOPQRRRQPPOPQRRRRQQPPPPQRRRQPPPPQQRRRQPPOPQQRRRQQQQPQQQQQQQQQQQSRRQQQPPQQQQQQQQQRRQQPPPQQQRRQPPPPQQQQQQPPPPQQRRRQQPOPPQRRRQPPOPPRRRRQPOOPPQRRRQQPPPPQRRRQQPOPQQRRRQPPPPQQQQQQQQQPQQQQQQQQQPQQQQQQQQQQQQPPPPQRRQQQPPPQQRRQQQPPPQQRRQQPPOPPQRRRQPPOPPQRRRQPPOPQQRRRQQPPPPQRRRQPPPPPQRRRQQPPPQQRRRQQQQQQQQQQQQQQQQQQQQQQQPQQQQQQQQRRRQQPPPQQRRQQQPPPQQRRQQPPPPQQRSRQPPOPPQRRRQPOOPPRRRRQPPOPPQRRRQQPPPPQRRRQPPPPQQRRRQQPPPQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQPPPPQQQRRQQPPPPQRRRQPPPPQQRRRQQPOOPQRRRQPPOPQQRRRQPPOPPRRRRQQPPPPQRRRQQPPPPQQRRQPPOPPQRRRQ",
+		finds = { f("amphorae", -18, -0.46, 4), f("amphorae", 15, 1.67, 11), f("amphorae", -15, 17.73, -20), f("cask", 3, 0.73, 13), f("oak", -38, 0.69, -34), f("iron", 50, 0.39, -14), f("bell", 6, 12.83, -13), f("name", 52, 0.09, 8) },
+		eels = { { x = -22, y = 2.66, z = -32, yaw = 0 } },
+		air = {},
+	},
+	C = {
+		ground = "QQQQQRRRQQQQQQQQRRRRQQQQQQQQRRPPPPPQQQPPPPPPPPQQQQPPPPPPPQQQQQQQRRRRQRQQQQQRRRRRQQQQQQQRRRPPPPPQQQQPPSPPPPQRSQQPPPPPPQQQQQQQQRRRRQQQQQQRRRRRQQQQQQQRRRPPPPPQQQQRQPPPPQQQQQQQPPPPPQQQPPPQQQQQQRRQPPQQQQQSRQPPPQQQQRPPPPQQQQQPPPPQQPQQQQPPPPPPPQQQPPPPQQQQQPPPPRPQRRQQQPPPPPQQQQPPPQQQQRTRPPPPQRQQQQQQRPPPQQQQPPPPPQQQQPPPPPPQQQQQQQPPPPPQQQQPQQQRQRRQQQQQRRRRQRRQQPQQQQQRPPPPPQQQPPPPPPPPQQQQPPPPPPPQQQQQQQRRRRRQQQQQQRRRRRRQQQQQRRRRPPPPPQQQPPPPPPPPQQQQPPPOPPPPQQPPPPPPQQPPPPOPPPQQQPPPPPPPPQQQPOPPPPQPPPPPOPPPPQQPPPPOOPPPPQPOPPPPPPPPPOOPPPPQPPPPOOPPPPQPOPPPPPQQPPPOOPPPPQQPPPPOPPPPQQOPPPPQQQPPPOOOPPPQQPPPOOPPPPQQOOPPPPQPPPPPOPPPPQQQPPPPPPPPQQPOPPPQQPPPPOOPPPQPQPPPPOPPPPPQOOPPPPQQPPPPOPPPPQQPPPOOPPPPQQ",
+		finds = { f("clam", 16, 2.06, -8), f("clam", -25.25, -0.62, -16.3), f("clam", 47, -0.15, -17), f("clam", -6.5, 0.28, -22), f("clam", 6, 0.24, 19), f("red", -54, 0.49, -20), f("red", 36, 1.5, 24), f("red", 74, -0.11, -30), f("dark_clam", -72, 0.55, -90), f("dark_clam", 72, -0.69, -92), f("hoard", 8, 0.32, -94), f("name", 34, 0.3, -94) },
+		eels = { { x = 24, y = 1.01, z = -30, yaw = 3.14 }, { x = -62, y = 0.71, z = -18, yaw = 3.14 } },
+		air = {},
+	},
+	D = {
+		ground = "PPOOPPQQRRRRQPPOOPPQQRRRQQQPPOPPPOPPQQRRRQQPPPPPPQQRRRQQPPPOQPPPPPQQRQQQQQPPPPQQQRQQQQPPPPQQQQQQQQQQQQQQQQQQQQQQPQQQQQQQQQQQQQQPPPPPQQQRRRQQPPPPPPQQQRQRRRRQQPPOPPQQRRRRQQPPOOPQQRRRQRRRRQQPPPPPQQRRRRQQPPPPPPQRRRQQQQQQQQPQQPQQQRTQQQQPPPPQQQQQQQQPQQQQQQQQQQQQQQQQQQQQQQQQPPQPPPPPQQRRRQQQPPPPPQQQQRQQPPPPPPOOPPQRRRRQQPPOOPPQQRRRRQPPOOPPPPPPQQRRRRQPPPPPPQQRRRQQQPPOQPPPPPQQQQQQQQPPPPQQQQQQQQQPPPQQQQQQQQPPPQQQQQQQQQPQQPQQQQQQQQRRQQQPPPPPQQQRRRQQPPPPPPQQRRQRRRRQQPOOOPPQRRRRQQPPOPPQQRRRQRRRRQQPPPPPQQQRRRQQPPOPPPQQRRQQQQQQQPPPPPQQQQQQQQQPPPPQQQQQQQQPPQQQQQQQQQPPPQQQQQQQQQQPPPPPPPPPQQRRRQQQPPPPPQQQRRQQPPPPPPOOPPQQRRRRQPPOOPPQQRRRRQPPPOQPPOPPQQRRRQQPPPPPPQQRRRQQQPPPQPPPQQQQQQQQQQPPPPPQQQQQQQQQPP",
+		finds = { f("chest", -0.5, 1.73, -8), f("iron", -31, -0.37, -8), f("cask", 13.5, 1.55, -8), f("cask", 26, 0.48, -22), f("copper", 44, -0.02, -2), f("bell", 62, 0.16, -15), f("oak", -54, 0.57, -20), f("name", 21.5, 1.35, -8), f("name", -18, 0.42, -22) },
+		eels = { { x = -10, y = 1.61, z = 3, yaw = 3.14 }, { x = 34, y = 0.61, z = -32, yaw = 0 } },
+		air = { { x = 59, y = 15.6, z = -15, r = 4 } },
+	},
+	E = {
+		ground = "!PPQQQPPPPPQQQQPPPPPQQQQPPPPP!!PQQQQPPOPPQRQQPPPPPQQQQPPPPQ!!PQQQQPPPPPQQQQPPPPQQQQQPPPPQ!!PQQQPPPPPPQQQQPPPPPQQQPPPPPQ!!QPPPPQQQQPPPPPQQQQPPPPPQQQQP!!QPOPPQQQQQPPPPQQQQPPOPPQQQQP!!PPPPPPQQQPPPPPQQQQPPPPPQQQQP!!PPPPPPQQQPPPPPQSQQPPPPPQQQQP!!PQQQQPPPPPQQQQPPPPQQQQQPPPPP!!PQQQQPPPPP[[[^^[[[PQQQQPPPPQ!!PQQQQPPPPPQQQQPPPPQQQQPPPPPQ!!PPQPQPPPPPQQQPPPPPQQQQPPPPPP!!PPPPPQQQQPPPPPQQQQPPPPPQQQQP!!PPOPPQQQQQPOPPQQQQPPOPPQQQQP!!QPPPPPQQQPPPPPQQQQPPPPPQQQQP!!QPPPQQQPQPPPPPPQQPPPPPPQQQQP!!PQQQQPPPPQQQQQPPPPQQQQPPPPPQ!!PQQQQPPOPPQQQQPPPPPQQQQPOPPQ!!PQQQQPPPPPQQQQPPPPQQQQQPPPPQ!!PQPPPPPPPPPQPQPPQPPPPQPPQPPP!!QPPPPQQQQPPPPPQQQQPPPPPQQQQP!!QPPPPQQQQQPOPPQQQQPPOPPQQQQP!!QPPPPQQQQQPPPPQQQQPPPPQQQQQP!",
+		finds = { f("hoard", 0, 0.21, -20), f("amphorae", -22, 0.78, -20), f("amphorae", 22, 0.1, -20), f("amphorae", -10, -0.52, -2), f("cask", 40, 0.25, -14), f("chest", 8, -0.39, -38), f("dark_clam", -46, 0.96, -8), f("dark_clam", 56, -0.32, 8), f("red", -34, 0.33, 24), f("oak", -42, -0.15, -28), f("name", 14, 1.37, 0), f("name", -14, 1.24, -36) },
+		eels = { { x = -40, y = 0.26, z = -20, yaw = 1.57 } },
+		air = { { x = 0, y = 16, z = -16, r = 4 } },
+	},
+	F = {
+		ground = "RRRQPOOOPQRRRRQPPOOPQRRRRQQPOORRRQPPOOPQQRRRQPPOOPQQRRRQQPOORRQQQPPPQQQQRQQQPPPPQQRQQQQPPPQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQPPPPQRRRQQPPPPQQRRRQQPPPPPQQRROOPPQRRRQQPOOPPQRRRRQPOOPPQRRROOPPQRRRQQPOOPPQRRRQQPOOPPQRRRPPPQQQQQQPPPPPQQQRRQQPPPPPQQQRQQQQQPPQQQQQQQQQQQQQQQQQQQQQQQRRQQPPPPPQQRRRQPPPPPQQRRRQPPPPRRRQPOOOPQRRRRQPPOOPQQRRRQQOOORRRQPPOPPQQRRRQPPOOPQQRRRQPPOOQRQQPPPPPQQQQQQQPPPPQQQQQQQPPPPPQQQRQQQQQQPQQQQQQQQQPQPQQQQQPOPPQRRRQQPPPPPQQRRQQPPPPPQRRROOPQQRRRRQPOOPPQRRRRQPPQOPQRRROPPPQRRRQQPOOPPQRRRQQPPPPPQRRRPPPQQQQQQQPPPPQQQQQQQQPPPQQQQQQQQQQPPPQQQQQQQQPPPQQQQQQQQQQQRRQQPPOPPQRRRRQPPOPPQQRRRQQPPPRRRQPOOOPQRRRRQPPOOPQQRRRRPPOORRRQPPOPPQRRRRQPPPPPQQRRRQQPOOQQQQQPPPQQQQQQQQPPPPQQQQQQQPPP",
+		finds = { f("glass", 16, 2.12, 6), f("glass", -34, -0.41, -2), f("glass", 52, 0.17, 4), f("copper", -10, -0.3, 2), f("copper", 26, 2.26, 0), f("chest", 10, 13.06, -19), f("chest", 62, 12.16, -76), f("silver", -55, 11.87, -68), f("hoard", 4, 0.01, -40), f("name", -6, 13.79, -17), f("name", 60, 1.21, -50) },
+		eels = { { x = -44, y = 1.07, z = -30, yaw = 1.57 } },
+		air = { { x = -29.5, y = 12.6, z = -22, r = 3.6 } },
+	},
+	G = {
+		ground = "QQRRQPPOPPQQRRQPOOPPQRRQQPOOPPQQQQQPPPPPQQRQQPPPPPQQQQQPPPPPQQQQQQPPPPQQQQQPPPPPQQQQQPPPPPQPPPPQQQQQPPPPPQQQQQPPPPPQQQQQPPPPPQQQQQPPPPPQQRQQPPPPPQQQQQPPOOPQQRRQPPOPPQRRRQPPOPQQRRQQPPOPPQQRRQPPOOPQQRQQPOOPPQRRQQQPPPPQQQQQPPPPPQQQQQPPPPPQQQQQQPPPPQQQQQPQPPPQPPQQQPQPPQQQQPPQQQQPPPPPQQQQQPPPPQQQQQPPPPPPQQRRQPPPPPQQRQQPPOPPQRRQQPPOPPQQRRQPPOPPQQRQQPPOPPQRRQQPOOOPQQRQQPOPPPQQRQQPPPPPQQRQQPOPPPQQQQQQPPPPQQQQQPPPPPQQQQQPPPPPPPPPPQQQPPPPPQPQQQQQPPPPQPQQQQPPPPPQQQQQPPPPPQQQQQPPPPQQQQQQPPOPPQRRRQPPPPPQRRQQPOOPPQRRQQPPOOPQQRRQPPOPPQQRQQPPOPPQRRRQPPOPPQQQQQPPPPPQQQQQPPPPPQQQQQQPPPPQQQQPPPPPPPQQQPQPPPPQQQQQQQQQQPPPPPQQQQQPPPPQQQQQQPPPPPQQRQQPPOOPQQRQQPPPPPQQQQQPPPPPQQRRQPPOPPQQRRQPPOOPQQRQQPPOPP",
+		finds = { f("hoard", -8, 0.65, -24), f("oak", -42, 0.36, 14), f("oak", 22, 1.57, -8), f("silver", 14, 1.38, 8), f("silver", -20, 0.42, 20), f("iron", 38, 0.48, 10), f("name", -12, -0.69, -9), f("name", 18, -0.14, -30), f("name", -4, 0.49, -36) },
+		eels = {},
+		air = { { x = 4, y = 15.5, z = -2, r = 4.5 } },
+	},
+	H = {
+		ground = "QQPPPOPPPQQRQQQPPOOPPPQQRRQQPPQQPPOOOPQQRRRQQPPOOOPPQRRRRQPPQQPPPOPPQQQRRQQPPPPPPPQQRRQQPPQPPPPPPPQQQQQQQQPPQQPPQPQQPPQPPQQQQQQQQPPPPPPQQQQQQQPPPPPPQQPPQRRRQQQPOOOPPQRRRRQQPPOOPPQQPPQQRRQQQPOPQQUURRUQQQPPOOPPQQPPQQQQQQPPPPPPPQQQUQQQPPPPPQQQQQQPPPPPQQQQQQQPPPUPPQQQQQQQQPQQPPOPOPQQRRRQQPPPPPPPQRRRQQPPQQPPOOOPQQRRRQQPPPPOPPQRRRRQPPQQPPPPPQQQQQQQQPPPPPPQRQQQQQPPPPQQQQQQPPPQPPQQQPUQQQQPPPQPPQPPQQQRQQQPPPPPPQQRUQQQPPPPPPQQPPQQRRRQPPOOOPPQRRRRQQPOOOPPQQPPQQRRQQQPPOOPPQQRRQQQPOOOPPQQPPQQQQQQQQPPPPPQQQQQQQPPPPPPQQQQPPPPPPQQQQQQQPPPPPPQQQQQQPQPQQPPOOOPQQRRRQQPPOOOPPQRRRQQPPQQPPOOOPQQRRRQQPPOOOPQQRRRQQPPQQPPPPPPQQQQQQQPPPPPPPQQQQQQPPPPQQQQQQPPPPPPPQQQQQQPPPPPPPQQPPQQRRRQPPPOOPPQQRRRQQPPOOPPQQ",
+		finds = { f("toll", 8, 1.11, 10), f("toll", -13, -0.61, 4), f("toll", 28, 1.55, 7), f("idol", 0, 32.4, -33.5), f("hoard", 2, 0.82, -72), f("dark_clam", 70, -0.29, -10), f("dark_clam", -72, 1.23, -8), f("red", 38, 0.84, 20) },
+		eels = { { x = -38, y = 1.72, z = -30, yaw = 1.57 } },
+		air = { { x = 0, y = 37, z = -33.5, r = 3.4 } },
+	},
+	J = {
+		ground = "!PPPQQPQPQPQPPPPPPPQPPPPPPQPQ!!PPPPPPQPQQQPPPPQQQPPPPPPPQPP!!PPPQQQPPPPPPPQQQPPPPPPQPPPPP!!QQQQQPPPPQQQQQPPPPPQQQQPPPPP!!QQQPPPPQQQQQPPPPPQQPPPQPPQQP!!PPPPPQQQQPPPPQQQQPPPQPPPQQQP!!TTTWWWTWWWUWWWWWVUVWWUWWWUUS!!WWWWWWWWWWWWWWWWWWWWWWWWWWWW!!WWWWWWWWWWWWWXYWWWWWWWWWWWWW!!]]]]]]]]]]]]]]]]]]]]]]]]]]]]!!]]]]]]]]]]]]]]]]]]]]]]]]]]]]!!^___abc__cd_bca_bc`dbda`c_^^!!ddccdddddddccdddddddcddddddd!!ddddddddddddddddddddddddddcd!!jjjjjjjjjjjjjjjjjgjjjjjjjjjj!!jjjjjjjjjjjjjjjjjjjjjjjjjjjj!!jjjjjjjjjjjjjjjmjjjkjkjjjjjj!!ppqqqpqppppppqpppppqpqpppppp!!qqqqpqppppqqpppqqppqpppppppq!!rstvvwwtwwwuvwvvvwwwvvswwurq!!wwwwwwwwwwwwwwwwwwwwwwwwwwww!!wwwwwwwwwwwwwwwwwwwwwwwwwwww!!|}}}}}}}}}}}}}}}}}|}}}}}}}}}!",
+		finds = { f("amphorae", -20, 0.34, 5), f("amphorae", 30, 7.06, -17), f("amphorae", -30, 13.29, -39), f("cask", 56, 0.22, 5), f("chest", -44, 32.33, -104), f("silver", 21.3, 32.71, -92.75), f("clam", -96, 6.34, -14), f("oak", 50, 19.35, -61.5), f("name", -4, 7.11, -15), f("name", 84, 13.1, -38) },
+		eels = { { x = -24, y = 0.33, z = 24, yaw = 3.14 } },
+		air = {},
+	},
+	K = {
+		ground = "PPPOONNNOOPPPPOONNNNOPPPPPONNNPPPOONNNNOOPPPOONNNOOOPPPOONNNPPPOOOOOOOOPPPOOOONOOOPOOOOONNOOOOOOOOOOOOOPQQOQOOOOOOOOOOOONNOOOPPPOOONNOQOPPPOOONNNOOPPPNNNOOPPPPOO[NRSPPPPPOONNNOOPPPNNNOOPPPOONNNNOPQRPPONNNNOOPPPNNOOOOPOOOONOOOPRQPOOOONNOOOPPOOOOOOOOOOOOPPOSPQOOOOOOOOOOOOPPPOONNNOOPPPPOQPNNOOOPPPPOONNPPPOONNNOOPPPPQOPNNOOPPPPPONNNPPPONNNNOOPPPPOOONNNOOPPPOONNNOPOOOONOOOOOPOOOOONOOOOOOOOOONOOOOOOOOOOOOOOOOOQOOOOOOOOOOOONNNOOPPPOONNNOQPPPPPOONNNOOPPPNNNOOPPPPONNNNOPPPPPONNNNOOPPPNNOOOPPPOONNNNOPQRPPOONNNOOPPPOOOOOPOOOOOOOOQOPPPOOOONOOOOOOOOOOOOOOOOOOOOPOOOOOOOOOOOOOOOPPPOONNNOOPPPPOONNNOOPPPPOONNNPPPOONNNOOPPQPOONNNOOOPPPPONNNPPPOONNNOOPPPPOONNNNOPPPPOOONNOOOOOOOOOOOOPOOOOOOOOOOPOOOONO",
+		finds = { f("copper", 1.3, -1, -36.75), f("copper", 18.6, 0.78, -43.5), f("glass", -2, -0.79, 38), f("glass", 20, 0.02, -72), f("glass", -11.4, -0.55, -101.5), f("chest", 0.5, -0.91, -53.4), f("iron", 13.25, 2.27, -28.7), f("dark_clam", -5.3, 0.55, -86.75), f("name", -52, -1.36, 30), f("name", 9.3, -0.82, -64.75) },
+		eels = {},
+		air = {},
+	},
+	L = {
+		ground = "SRRQQQRNPSUNOTRRSMNRQRRSSSSRRQSRRQQQROOSUPMTRRSNMSRRRSSSSRRRRRRRRRRPOTRTMPTRSOMTRRRRRRRRRRRRRRRRRRNSRTNLTRSQMTRRRRRRRRRRRRRSSSSTNRQRSLOTSUNTRRRQQQQRRRQRRSSSSSNSQQSNLUSTNQSRRQQQQRRSQRRSSSSSNPSQQSLOTTOOTRRQQQQRRSRRRRSSSRPNRQQTNLTSSNSRRRQRRRRSRRRRRRRRSNSRRRTLPSTMOSRRRRRRRRRRRRRRRRSPQSSRTNMSRQMTRRSSRRRRSRRQQQRRRSOTSSTOLTQSMPSSSSSRRQSRRQQQQRRSORSSSSKPQQQMTSSSSRRQSRRQQQRORRSOTSRTKNSQSMPTSSSRRRRRRRRRRRRRSOPSRTLMTRRRNSRRRRRRRRRRRRRRRRRRNSRTMMTRRTMPSRRRRRRRRRSSSRRRQROPRTOMTSRSOMSQRRRRQRRSSSSRRRQRQNRSPMUSRRSLSQQRRSQRRSSSSRRRQQRMSSRMSURRSLOQRRRSRRRSSSRRRRRQRNQTUMPVRRSMNSRRRRRRRRRRRRRRRRROOSTMNTRRSOMSRRRRRRRRRRRRRRRRSQNSSOLTRRSPMSRRRRRRRQQQQRRRSSSSNRRSKOSRSRNTSRRQSRRQQQQQRRSSSTORRSMKTRSTNTSRRQ",
+		finds = { f("iron", -20.75, 3.05, 12.7), f("silver", -12, -4.03, 20), f("oak", 58, 2.07, 24), f("chest", -19.5, 4.42, -52), f("cask", -70, 2.26, -16), f("dark_clam", 64, 2.27, -30), f("glass", 100, 2.15, -60), f("name", 13.5, -3.45, -72), f("name", -78, 2.13, 20) },
+		eels = { { x = -44, y = 3.25, z = 32, yaw = 3.14 } },
+		air = {},
+	},
+	M = {
+		ground = "QQRQQPPPPPQQRQQPPPPPQQQQQPPPPPQQRRQPPOOPQQRQQPOOPPQQRQQPOOPQQQQQQPPPPPQQQQQPPPPPQQRQQPPPPPPQQQQPPPQQQQQQPPPQSPQQQQQPPPPPPPPPPQQQQQPPPPPPQRTPPPPPPQQQQQPPOPPQQRRQPIGHIIJJJPPPOPPQRRQQPPOOPQQRQQP9//00113JPOOPPQQRQQPPPPPQQQQQP2)))))*+HPPPPPQQQQQQQQQQPPPPPQ3)))((()IQQQQQPPPPPQQRRQPPOPPQ3*))((((IQQRQQPPOPPQQRRQPPOPPQ4*))(''(HQRRQQPOOPPQQQQQPPPPQP3)))((((HQRQQQPPPPPQPPPPQQQQQP2)()()))IQPQQQQQQQQPPPPPQQRQQP1((())))IPPPPQQQQQQPPOOPQRRQQP1'(()**+IPOOPQQRRQQPPOPPQQRQQP2'(()))*IPPPPPQRQQQQPPPQQQQQQP2()())))IQPQPPQQQQQQQQQQPPPPPP3)))((((HQQQQQPPPPPQQRRQPPOPPQ3*))('')IQRRQQPPOPPQQRRQPPOOPQ4*))(('(HQQRQQPPOPPQQQQQPPPPPQ3)))((((IQQQQQPPPPPQPPPPQQQQQP2((())))HPPPPQQQQQPPPPOPQQRQQP2'(())**IPPOPPQQRQQ",
+		finds = { f("red", -6, 0.55, 22), f("red", 44, 0.94, 36), f("red", -64, 0.37, 20), f("clam", 8, -0.21, 30), f("clam", -76, 0.8, -4), f("clam", 76, 0.37, 16), f("dark_clam", 6, -39.29, -60), f("dark_clam", -6, -39.88, -80), f("chest", 2, -39.75, -40), f("silver", 14, -40.86, -34), f("name", -10, -38.81, -30), f("name", 100, -0.46, -44) },
+		eels = { { x = -20, y = 1.83, z = 36, yaw = 3.14 } },
+		air = {},
+	},
+	N = {
+		ground = "RQQQPPOPPQQQQQQPPOPPPQQQQQPPPORRQQPOOOPPQRRQQPPOOPPQQRQQPPOOQQQQPPPPPQQQRQQPPOPPPQQQQQPPPPQPPQQPPPPPPQQQPPPPPPPQPQPPPPPPPPPPQQQQQPPPPPPQQQQQPPPPPPQQQQOOPPQQRQQPPOOPPQQRQQPPOOPPQQRROOPPQQQQQPPOOPPQQQQQPPPOPPQQRQPPPPQQQQPQQPQPQPQQQQPPPPPPPQQQQQQQPPPPPPQPQQRPPPPPPQQQQQPPPPQRQQPOOPPNNNfNPPPPPPQRRNNQPPOORRRNPOOPPPNNNNQPPOOPNNNNNQPPOOQQNNPPPPPPQQQQQPPPPPNPNQQQPPPPPPPPPPQQQPPPPPPPPPPPPPQPPPQQQP!!bvvvv}vycccccccccdvvxvtcvcc!!!wwvvxvvvvvvvqdwvvvvvvvvvv!!wvvvvvvvzvuvvvv!!vv!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!",
+		finds = { f("amphorae", 10, 1.12, -4), f("amphorae", -36, -0.32, 6), f("amphorae", 30, 0.23, -16), f("silver", -10, 0.02, 12), f("chest", 24, -0.1, -20), f("idol", -56, 0.83, -12), f("red", -80, 1.23, -4), f("dark_clam", 72, -0.76, -2), f("name", 50, 0.32, 14), f("name", -20, 0.94, 24) },
+		eels = { { x = -70, y = 0.57, z = -18, yaw = 3.14 } },
+		air = {},
+	},
+	O = {
+		ground = "QOPPPQPQQQRQRQQQPPOPPOQPRRQRQRPPQPQPQQQRQQRQQPQPPQOQQPRQRQQQPQPQQPQQQQPQQQPQQPQPQQPQPQQPQPQQQQPRPQQPQPQQPQPRQQRPQPPQPQPQQQRQRQQQPQOPQPQPRRQRQRQPQOPOPQQRQRQQQPQOPPOQQQQQRQRQQQOPOOPPRQRQRRPQPPPOPPQQQRRRQQQPPPOPOQQRQRRQQPQPOPPQQPRQRQQRPQPPPOQPQQQQPQPQQPQPQQPQQQQQQPQPPQPQPPQPQPQQPQPRQQQPQQQQPQPQQPQQQQPQPPPPQPQPQRQRQQQPQOPPPQPQQQRQRQPPOPOPQPRQRRQRQQPOPOQPPQQRQRRQQOPPOPPQQQRQRQQQPPPPPOQQQRQRQQPOPOPPPQQRRRRQQPPPPPPQQPRQRRQRPQPPQPQPQRQRQQQQQPPPPQPQQQRQQQQQPQPQQPQPQQPQPQQPQPQPPQPQPQQPQQRQQQPQPPQPQPQQPRQQQPQPQPPQPQQRRQRQQPPQOPPPQQRQRRQRPQPOPOPPRRQRQRQPQOPOPPPQQRRQRQQQOPOPPPQQRQRQQQOPOPPOQQQRQRQRQPQOPPOQPRQRQQQPQOPPOQPQRQRQRQPQPPPOQPQPRQQRPQPPQPQPPQPRQQQPQPQPPQPQPPQPQPQQPQPQQPQPQPPQPQPQQPQPQQ",
+		finds = { f("iron", -20, -0.82, -16), f("iron", 20, 0.5, -18), f("iron", 72, 0.42, -52), f("iron", -58.5, 0.46, -46), f("copper", 8, 1.56, 6), f("bell", -14, 1.15, -40), f("oak", 12, 0.89, -70), f("cask", 50, 1.81, -14), f("chest", -60, 0.3, -92), f("name", 6, 0.89, -82), f("name", 44, -0.57, -60) },
+		eels = { { x = -44, y = 0.27, z = 8, yaw = 1.57 } },
+		air = {},
+	},
+	P = {
+		ground = "RQQQPPPPPQQQRQQPPPPPQQRQQQQPPPRQQQPPPPPQQQQQQPPPPPPQRQQQPPPPQQQQPPPPPQQQQQQPPPPPQQQQQQPPPPQQQQQQQQQQQPQQQQQQQQQQPQQQQQQQPPPQQQQQQPPPQPQQQQQQQPPPPPQQQQPPPPQQRQQPPPPPPQQRQQQPPPPPQQRRPPPQQRQQQQPPPPQQQRRQQPPPPPQQQRPPPQQQQQQQQPPPPQQQQQQPPPPQQQQQQQQQPQPQPQQQQQQQQPPQQQQQQQQQPPQQQQPPPPPQQQQQQQPPPPQQQQQQPPPPRQQQPPPPPQQQRQQPPPPPQQQRQQPPPPQRQQPPPPPQQQQQQPPPPPQQQRQQQPPPQQQQQPPPPQQQQQQPPPPQQQQQQQPPPPPPQQQQQQQQQQQQQQQQQQQQQPQQQQQQPPPPQQQQQQPPPPPQQQQQQPPPPPQQQRPPPPQQRRQQPPPPPQQRQQQPPPPPQQQRPPPQQQQQQQPPPPPQQQQQQPPPPPQQQQQPPQQQQQQPPPPPPQQQQQQPQPPPQQQQQQQQPPPPQQQQQQQQPPPPQQQQQQPPPPQQQQPPPPPQQQQQQPPPPPQQQQQQPPPPRQQQPPOPPQQQQQQPPPPPQQQQQQPPPPRQQQPPPPPQQQQQQPPPPPQQQQQQQPPPQQQQQPPPQQQQQQQPQPPPPQQQQQPQPP",
+		finds = { f("cask", -4, 0.35, 6), f("iron", 18, 1.53, -6), f("silver", 28, 0.26, -22), f("amphorae", -44.5, 0.61, -4), f("clam", 50, 0.48, 12), f("chest", -28, 1.27, -46), f("name", 20, -0.15, -44) },
+		eels = {},
+		air = {},
+	},
+	Q = {
+		ground = "SSRRQQRRSVNLPVSRRQQRRRSSSSSSRRSSRRRRRRSUTLLSURRRRRRSSSSSSSRRSRRRRRRRSSVOKMUSRRRRRRRSSSSSRRRSRSSSSSRRRUNKNUSSSSSRRRRRRRSSRRSSSSSSRRRRTLKPVSSSSSRRRRRRSSRRSSSSSSRRRQSRKKSVTSSRRRQQRRSSRRSSSSSSRRRQRUPKMVTSSRRRRRRRSSRRSSSSSSRRRRRRUOLNVSSRRRRRRRSSRRRRSRSRRRRRRSSUMKOVSRRRRRRRRSSRRRRRRRSSSSSSRTSKJRURSSSSSSRRSSRRRRRRRSSSSSSRUOJLUSSSSSSSRRSSRRRQRRRSSSSSSRRTLJNVSSTSSSRRSRRRRRRRRSSSSSSRRTQKKSTSSSSSRRSRRRRRRRSSSSSSRRRRUNKNVSSSSSRRRSRRRSRSRRRRRRRSSSURKLTTRRRRRSRRSSSSSSRRRRRRRSSSSVLKNURRRRRSRRSSSSSSSRRQRRRSSSSVPKLURRRRSSRRSSSSSSRRRQRRRSSSSUSLKQSRRRSSRRSSSSSSRRRRRRRSSSSTVLJNURRRSSRRRSSSSRRRRRRRRRSRSSVOKLUSRRRSSRRRRRRRRSSSSSRRRRRRTRLLSUSSRRSSRRRRRRRSSSSSSRRRRRRUMLPWSSRRSSRRRQRRSSSSSSSRRRQRRUOLMWTSRR",
+		finds = { f("dark_clam", -40, 2.38, 22), f("dark_clam", -42, 2.47, -30), f("dark_clam", 60, 2.03, 14), f("glass", -70, 1.84, -56), f("glass", 34, -6.53, -40), f("chest", 20, -5.37, -28), f("bell", -16, 3.02, -52), f("silver", -13.25, -0.92, 32.7), f("name", 40, -3.55, -68), f("name", -80, 2.39, -20) },
+		eels = {},
+		air = {},
+	},
+} :: { [string]: any }
 ]=] })
 table.insert(NEW, { path = 'ReplicatedStorage.Diving.SeaAnimalMoves', class = 'ModuleScript', source = [=[
 --!strict
@@ -2397,23 +2524,24 @@ return Film
 table.insert(NEW, { path = 'ReplicatedStorage.Diving.DiveSites', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: the eight dive sites: where they lie, who holds them, what stands there, what can be taken, where air is caught and where eels wait (data only).
--- Dependencies: DivePlaces (the ground under the new places). Heights follow Sea.bed, so the sea's own numbers stay true. The site models are built from this same list (diving/model/).
--- Public: .Sites, .ById, .Kinds (finds), .near(x, z, reach) -> Site?, .place(site, x, z) -> world x, z; .floor(x, z, bed) -> y; .held(site) -> studs, .stream(site, x, z) -> vx, vz (held places); .air(site, x, y, z) -> boolean
+-- Dependencies: DiveConfig, DivePlaces (the ground under the new places), DivePlaceFinds (what lies in them). Heights follow Sea.bed, so the sea's own numbers stay true. The site models are built from this same list (diving/model/).
+-- Public: .Sites, .ById, .Kinds (finds), .near(x, z, reach) -> Site?, .place(site, x, z) -> world x, z; .floor(x, z, bed) -> y; .ground(x, z, bed) -> y (the same, but with the hills and terraces of the new places); .inside(site, x, z) -> boolean (does the leviathan of a held place hear you there?); .air(site, x, y, z) -> boolean
 
 export type Find = { kind: string, x: number, y: number, z: number } -- studs from the middle of the site; y above its floor
 export type Site = {
-	id: string, name: string, line: string, region: string,
+	id: string, name: string, line: string?, region: string?,
 	x: number, z: number, yaw: number, floor: number, radius: number,
-	guard: string?, -- the leviathan that keeps it shut until she lets go or is slain (LeviathanData ids)
+	guard: string?, -- the leviathan that comes for whoever is heard there, until she lets go or is slain (LeviathanData ids)
+	laid: boolean?, -- one of the new places: heights are counted from its own middle, not from the levelled ground
 	model: string, finds: { Find }, air: { { x: number, y: number, z: number, r: number } }, eels: { { x: number, y: number, z: number, yaw: number } },
 	glow: { { x: number, y: number, z: number, tint: number } }?, -- where the reef's living light is strongest (tint of ElysiumTheme.Dive.Life.Glow); printed by model/build.py
 }
 
+local Config = require((script.Parent :: any):WaitForChild("DiveConfig")) :: any
 local Places = require((script.Parent :: any):WaitForChild("DivePlaces")) :: any
+local Laid = require((script.Parent :: any):WaitForChild("DivePlaceFinds")) :: any
 
 local Sites = {}
-Sites.Held = { Edge = 0.78, Clear = 45, Soft = 30, Push = 40 }
--- the stream begins at this share of the radius, but at least Clear studs from the last find: a diver sees the place and cannot reach it; Soft = studs until it is at its strongest
 Sites.Edge = 120 -- studs over which the levelled ground runs out into the sea's own
 
 -- hold = seconds to work it loose; sealed = a diver's hook helps; hand = where a hand takes it, in the model's own space (front = it opens towards its -Z); items = id, least, most, chance
@@ -2497,7 +2625,29 @@ for _, site in Sites.Sites do
 	Sites.ById[site.id] = site
 end
 
+-- Once the new places stand in the game, finds, eels and air lie as their models have them, and the nine that never were a site become one.
+local settled = false
+local function settle()
+	settled = true
+	for _, place in Places.List do
+		local has = Laid[place.id]
+		if has then
+			local site = place.site and Sites.ById[place.site]
+			if not site then
+				site = { id = place.id, name = place.name, x = place.x, z = place.z, yaw = place.yaw, floor = 0, radius = 0, model = "", finds = {}, air = {}, eels = {} } :: Site
+				Sites.ById[place.id] = site
+				table.insert(Sites.Sites, site)
+			end
+			site.laid, site.floor, site.radius = true, place.y, Places.Radius
+			site.finds, site.eels, site.air = has.finds, has.eels, has.air
+		end
+	end
+end
+
 function Sites.near(x: number, z: number, reach: number): Site?
+	if not settled and Places.on() then
+		settle()
+	end
 	for _, site in Sites.Sites do
 		local r = site.radius + reach
 		if (x - site.x) ^ 2 + (z - site.z) ^ 2 < r * r then
@@ -2533,30 +2683,27 @@ function Sites.floor(x: number, z: number, bed: number): number
 	return bed + (site.floor - bed) * k
 end
 
-local keeps: { [string]: number } = {}
-for _, site in Sites.Sites do
-	local most = 0
-	for _, find in site.finds do
-		most = math.max(most, math.sqrt(find.x * find.x + find.z * find.z))
+local GRID = { Cell = 8, Wide = 30, Deep = 23, X = -120, Z = 47, Zero = 80 } -- how game-places/lay_finds.py wrote it
+function Sites.ground(x: number, z: number, bed: number): number
+	local place = Places.on() and Places.near(x, z, 0)
+	local map = place and Laid[place.id]
+	if place and map then
+		local c, s, dx, dz = math.cos(place.yaw), math.sin(place.yaw), x - place.x, z - place.z
+		local i, j = math.floor((dx * c - dz * s - GRID.X) / GRID.Cell), math.floor((GRID.Z - dx * s - dz * c) / GRID.Cell)
+		if i >= 0 and i < GRID.Wide and j >= 0 and j < GRID.Deep then
+			local letter = string.byte(map.ground, j * GRID.Wide + i + 1)
+			if letter > 33 then
+				return place.y + letter - GRID.Zero
+			end
+		end
 	end
-	keeps[site.id] = most
+	return Sites.floor(x, z, bed)
 end
 
--- How far from its middle a held place starts to push.
-function Sites.held(site: Site): number
-	return math.max(site.radius * Sites.Held.Edge, keeps[site.id] + Sites.Held.Clear)
-end
-
--- A held place breathes out: the water streams away from it faster than anyone swims. Returns the push there.
-function Sites.stream(site: Site, x: number, z: number): (number, number)
-	local dx, dz = x - site.x, z - site.z
-	local far = math.sqrt(dx * dx + dz * dz)
-	local edge = Sites.held(site)
-	if far > edge or far < 0.01 then
-		return 0, 0
-	end
-	local k = Sites.Held.Push * math.clamp((edge - far) / Sites.Held.Soft, 0, 1) / far
-	return dx * k, dz * k
+-- Is this inside the part of a held place that its leviathan listens to?
+function Sites.inside(site: Site, x: number, z: number): boolean
+	local r = site.radius * Config.Guard.Inside
+	return (x - site.x) ^ 2 + (z - site.z) ^ 2 < r * r
 end
 
 -- Air caught under a deck or a vault: a mouth inside it breathes.
@@ -2655,7 +2802,7 @@ table.insert(NEW, { path = 'ReplicatedStorage.Diving.DiveLook', class = 'ModuleS
 --!strict
 -- Purpose: what the eye sees and the ear hears below the surface: fog that closes, colour that goes, light from above, motes, muffled sound.
 -- Dependencies: DivePlace (a place's own water), DiveConfig, DiveRules (band), ElysiumTheme.Dive, QualityService, Sea. Client only. Takes the sky's Atmosphere away while the eye is under, because plain fog can close and air cannot.
--- Public: start(), step(dt, under, depth, now), light() -> 0..1 share of daylight at the eye.
+-- Public: start(), step(dt, under, depth, now), light() -> 0..1 share of daylight at the eye, shadow(seconds) (a leviathan comes).
 
 local AssetService = game:GetService("AssetService")
 local Lighting = game:GetService("Lighting")
@@ -2680,6 +2827,7 @@ local VEIL = { Bright = 0.26, Dark = 0.34, Full = 1, Level = 2.2, Turn = 0.5 } -
 
 local shown = 0 -- 0 air, 1 water
 local light = 1
+local shade = { at = -math.huge, long = 1 } -- a leviathan going over: when it is there, how long it takes to come
 local air: Atmosphere?
 local kept: { fogEnd: number, fogStart: number, fogColor: Color3 }?
 local colour: ColorCorrectionEffect?
@@ -2810,6 +2958,18 @@ local function toneAhead(place: any): Color3
 	return place.tones[i]:Lerp(place.tones[i + 1], at - i)
 end
 
+-- Something larger than the place passes between the eye and the light: darker until it is there, light again behind it.
+function Look.shadow(seconds: number)
+	shade.at, shade.long = os.clock() + seconds, seconds
+end
+
+local function shaded(): number
+	local left = shade.at - os.clock()
+	local k = if left > 0 then 1 - left / shade.long else 1 + left / LOOK.ShadeGoes
+	k = math.clamp(k, 0, 1)
+	return k * k * LOOK.Shade
+end
+
 function Look.light(): number
 	return light
 end
@@ -2848,6 +3008,7 @@ function Look.step(dt: number, under: boolean, depth: number, now: number)
 		colour.TintColor = colour.TintColor:Lerp(Color3.new(1, 1, 1), ownShare)
 		colour.Brightness *= 1 - ownShare
 		colour.Contrast *= 1 - ownShare
+		colour.Brightness -= shaded() * k
 	end
 	if muffle then
 		muffle.Enabled = true
@@ -4589,8 +4750,8 @@ end
 local function warning(v: any): string
 	if os.clock() < saidUntil then
 		return said
-	elseif v.held then
-		return ("The water pushes you out. %s is still here."):format(v.held)
+	elseif v.held and v.heed >= Config.Guard.Turns then
+		return ("%s has heard you. Lie still, or get out."):format(v.held)
 	elseif v.under and v.breath <= 0 then
 		return "Up. Now."
 	elseif v.turn then
@@ -4599,6 +4760,8 @@ local function warning(v: any): string
 		return "Your ribs are giving way."
 	elseif v.under and v.breath < v.full * Config.Breath.Low then
 		return "Your chest is burning."
+	elseif v.held and v.heed >= Config.Guard.Stirs then
+		return ("%s is listening. She hears strokes, light, and taking."):format(v.held)
 	elseif v.squeezed > 0 then
 		return "The sea leans on you. Every breath is shorter here."
 	elseif v.cold >= 1 then
@@ -4715,15 +4878,15 @@ local Film = require(here:WaitForChild("DiveFilm")) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
 local SeaClock = require(ReplicatedStorage:WaitForChild("SeaClock")) :: any
 local EDGE = (require(ReplicatedStorage:WaitForChild("WaterEdge")) :: any).CFG
-local M, FLAT = Config.Move, Config.Flat
+local M, FLAT, GUARD = Config.Move, Config.Flat, Config.Guard
 
 local Client = {}
 
 export type View = {
 	swimming: boolean, under: boolean, depth: number, breath: number, full: number, cold: number, squeezed: number,
-	taken: number, turn: boolean, broken: boolean, byShip: boolean, held: string?, rules: any, mode: string,
+	taken: number, turn: boolean, broken: boolean, byShip: boolean, held: string?, heed: number, rules: any, mode: string,
 }
-local view: View = { swimming = false, under = false, depth = 0, breath = 1, full = 1, cold = 0, squeezed = 0, taken = 0, turn = false, broken = false, byShip = false, held = nil, rules = nil, mode = "tread" }
+local view: View = { swimming = false, under = false, depth = 0, breath = 1, full = 1, cold = 0, squeezed = 0, taken = 0, turn = false, broken = false, byShip = false, held = nil, heed = 0, rules = nil, mode = "tread" }
 Client.view = view
 
 local player = Players.LocalPlayer
@@ -4742,6 +4905,7 @@ local strongLatch = false -- pad and touch switch it, keys hold it
 local rested = 0 -- after a leap the water does not take the body back at once
 local touched = { up = false, down = false }
 local slow = 0
+local thrown = { x = 0, z = 0, at = -math.huge }
 
 local OFF = { Enum.HumanoidStateType.Freefall, Enum.HumanoidStateType.Running, Enum.HumanoidStateType.GettingUp, Enum.HumanoidStateType.Landed, Enum.HumanoidStateType.Jumping, Enum.HumanoidStateType.Swimming }
 
@@ -5012,6 +5176,18 @@ local function heldBy(site: any, now: number): string?
 	return site.guard
 end
 
+-- Her blow has gone by: the water throws whoever it struck outward, over and over.
+local function throw(x: number, z: number)
+	local d = driver
+	if not d then
+		return
+	end
+	local away = (d.root.Position - Vector3.new(x, d.root.Position.Y, z))
+	local to = if away.Magnitude > 1 then away.Unit * GUARD.Shove else Vector3.new(GUARD.Shove, 0, 0)
+	thrown.x, thrown.z, thrown.at = to.X, to.Z, SeaClock.now()
+	move.tumble = GUARD.ShoveSeconds
+end
+
 local function water(p: Vector3, now: number)
 	local x, z = p.X, p.Z
 	env.y = p.Y
@@ -5140,10 +5316,8 @@ function Client.step(dt: number)
 	local top = env.surface - p.Y < M.Float + 2.2
 	local site = Sites.near(p.X, p.Z, 80)
 	view.held = heldBy(site, now)
-	env.hx, env.hz = 0, 0
-	if view.held then
-		env.hx, env.hz = Sites.stream(site, p.X, p.Z)
-	end
+	local left = math.max(0, 1 - (now - thrown.at) / GUARD.ShoveSeconds)
+	env.hx, env.hz = thrown.x * left, thrown.z * left
 	readInput(char, human, top)
 	stepTaking(dt, p)
 	if jumpAsked then
@@ -5283,10 +5457,16 @@ local function heard(what: string, a: any, ...: any)
 		rules.breath, rules.cold, rules.greased, rules.wort, rules.vigor = a.breath, a.cold, a.greased, a.wort, a.vigor
 		ruleEnv.kit, ruleEnv.byShip = a.kit, a.byShip
 		ruleEnv.breath, ruleEnv.cold, ruleEnv.press = a.boons[1], a.boons[2], a.boons[3]
-		view.taken = a.taken
+		view.taken, view.heed = a.taken, a.heed
 		Scene.kit(a.kit)
 	elseif what == "film" then
 		film(a)
+	elseif what == "comes" then
+		local seconds = ...
+		Hud.warn(("%s comes. Swim!"):format(a))
+		Look.shadow(seconds or GUARD.Warns)
+	elseif what == "thrown" then
+		throw(a, (...))
 	elseif what == "bite" then
 		Hud.warn("It let go. This time.")
 	end
@@ -5775,7 +5955,7 @@ table.insert(NEW, { path = 'ServerScriptService.DiveService', class = 'ModuleScr
 -- Dependencies: Sea, SeaClock, SeaService (SeaServer), GameServer's hooks; ShipService, SeaFavourService and LeviathanService when present.
 -- Public: init({ current, notify, carry }), start(), handles(def), use(player, list, index) (GameServer.useItem), state(player), sink(position) (LootService),
 --   admin(op, player, arg) -> { ok, msg }. Character attributes: SeaSwim, Swim ("top" | "under"), SeaDive (went in with a leap), CarryShare, DiveLamp (server time it goes out), DiveStone. Player attribute DivePass_<Leviathan>,
---   ReplicatedStorage attribute DiveOpen_<Leviathan>: server time until which her place stands open for that player, or for everybody.
+--   ReplicatedStorage attribute DiveOpen_<Leviathan>: server time until which she leaves that player alone in her place, or for everybody.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -5794,7 +5974,7 @@ local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
 local SeaClock = require(ReplicatedStorage:WaitForChild("SeaClock")) :: any
 local SeaConfig = require(ReplicatedStorage:WaitForChild("SeaConfig")) :: any
 local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
-local NET, MOVE, LIFT, EEL = Config.Net, Config.Move, Config.Lift, Config.Eel
+local NET, MOVE, LIFT, EEL, GUARD = Config.Net, Config.Move, Config.Lift, Config.Eel, Config.Guard
 
 local Service = {}
 
@@ -5804,6 +5984,7 @@ type Diver = {
 	under: boolean, wet: boolean, depth: number, region: string,
 	stone: boolean, lamp: number, taken: number, dry: number, packAt: number, tellAt: number, lureAt: number, leapt: number,
 	last: Vector3, tokens: number, holding: { [any]: number },
+	heed: number, blow: { at: number, spot: Vector3?, site: any }?, -- what the leviathan of the place has heard; her blow on its way
 	spared: number?, -- while a film is made (F2) the water does no harm until then
 }
 type Eel = { x: number, y: number, z: number, part: BasePart, at: number, ready: number, aim: Vector3, reach: number }
@@ -5883,7 +6064,12 @@ local function isNight(): boolean
 end
 
 local function floorAt(x: number, z: number): number
-	return Sites.floor(x, z, Sea.bed(x, z))
+	return Sites.ground(x, z, Sea.bed(x, z))
+end
+
+-- What the heights of a site are counted from, there.
+local function baseOf(site: any, x: number, z: number): number
+	return if site.laid then site.floor else floorAt(x, z)
 end
 
 ---------------------------------------------------------------------- one swimmer
@@ -5925,7 +6111,7 @@ local function follow(player: Player): Diver?
 		char = char, root = root :: BasePart, human = human, rules = Rules.new(vigor),
 		env = { under = false, wet = false, depth = 0, effort = 0, region = "", night = false, byShip = false, kit = Rules.kit(function() return false end), breath = 1, cold = 1, press = 1, extra = 0 },
 		under = false, wet = false, depth = 0, region = "", stone = false, lamp = 0, taken = 0, dry = 0, packAt = 0, tellAt = 0, lureAt = 0, leapt = -math.huge,
-		last = (root :: BasePart).Position, tokens = NET.Burst, holding = {},
+		last = (root :: BasePart).Position, tokens = NET.Burst, holding = {}, heed = 0,
 	}
 	divers[player] = made
 	readPasses(player)
@@ -5965,7 +6151,7 @@ local function tell(player: Player, d: Diver)
 		local s = d.rules
 		remote:FireClient(player, "state", {
 			breath = s.breath, cold = s.cold, greased = s.greased, wort = s.wort, vigor = s.vigor,
-			kit = d.env.kit, boons = { d.env.breath, d.env.cold, d.env.press }, taken = d.taken, byShip = d.env.byShip,
+			kit = d.env.kit, boons = { d.env.breath, d.env.cold, d.env.press }, taken = d.taken, byShip = d.env.byShip, heed = d.heed,
 		})
 	end
 end
@@ -6092,9 +6278,9 @@ local function swim(player: Player, dt: number, now: number)
 	end
 end
 
----------------------------------------------------------------------- finds
+---------------------------------------------------------------------- finds, and who keeps them
 
--- Who may enter: her own place opens to a crew she let go, and to everybody once she is slain.
+-- Is she still there for them? Not for a crew she let go, and for nobody once she is slain.
 local function held(player: Player?, site: any): boolean
 	if not site.guard then
 		return false
@@ -6144,7 +6330,7 @@ local function onSlain(record: any)
 			end
 		end)
 		for _, player in Players:GetPlayers() do
-			say(player, ("%s is dead. Nothing holds %s any more."):format(record.kind, site.name))
+			say(player, ("%s is dead. Nothing listens at %s any more."):format(record.kind, site.name))
 		end
 	end
 end
@@ -6161,7 +6347,52 @@ local function onEnded(kindId: string, how: string, player: Player?, _: number?,
 	end
 	for _, who in crew do
 		letPass(who, site.guard, Config.Guard.Pass)
-		say(who, ("%s will let you into %s."):format(kindId, site.name))
+		say(who, ("%s lets you be at %s."):format(kindId, site.name))
+	end
+end
+
+-- She hears whoever swims, takes and carries a light in her place, and forgets whoever lies still. When she has heard enough she comes: a warning, a spot she has chosen, the blow.
+local function listen(player: Player, d: Diver, dt: number, now: number)
+	local p = d.root.Position
+	local site = d.wet and Sites.near(p.X, p.Z, 0) or nil
+	local beasts = neighbour("LeviathanService")
+	local there = site ~= nil and site.guard ~= nil and beasts ~= nil and Sites.inside(site, p.X, p.Z) and held(player, site) and os.clock() > (d.spared or 0)
+	local mouth = p + d.root.CFrame.UpVector * MOVE.Head
+	local safe = site ~= nil and Sites.air(site, mouth.X, mouth.Y, mouth.Z)
+	local full = d.heed >= 1 -- a find just taken may have been the last straw
+	d.heed = Rules.heard(d.heed, there, safe, d.env.effort, d.lamp > 0, dt)
+	local b = d.blow
+	if not b then
+		if there and not safe and (full or d.heed >= 1) then
+			d.blow = { at = now + GUARD.Warns, site = site }
+			if remote then
+				remote:FireClient(player, "comes", (site :: any).guard, GUARD.Warns)
+			end
+			if beasts.strike then -- the leviathans draw her on her way
+				beasts.strike((site :: any).guard, p, now + GUARD.Warns)
+			end
+		end
+		return
+	end
+	if not b.spot and now >= b.at - GUARD.Aims then
+		b.spot = p
+	end
+	if now < b.at then
+		return
+	end
+	d.blow, d.heed = nil, GUARD.After
+	local spot = b.spot or p
+	for who, o in divers do
+		local at = o.root.Position
+		local head = at + o.root.CFrame.UpVector * MOVE.Head
+		if o.wet and (at - spot).Magnitude < GUARD.Wide and os.clock() > (o.spared or 0) and held(who, b.site) and not Sites.air(b.site, head.X, head.Y, head.Z) then
+			o.human.Health -= GUARD.Bite * o.human.MaxHealth
+			Rules.struck(o.rules)
+			tell(who, o)
+			if remote then
+				remote:FireClient(who, "thrown", b.site.x, b.site.z)
+			end
+		end
 	end
 end
 
@@ -6236,10 +6467,6 @@ local function take(player: Player, a: Awake, index: number, kindId: string)
 	if (d.root.Position - model:GetPivot().Position).Magnitude > Config.Finds.Reach + Config.Finds.Slack then
 		return
 	end
-	if held(player, a.site) then
-		say(player, ("%s has not let go of this place."):format(a.site.guard))
-		return
-	end
 	local need = kind.hold * (if kind.sealed then d.env.kit.pry else 1)
 	local began = d.holding[model]
 	d.holding[model] = nil
@@ -6254,6 +6481,9 @@ local function take(player: Player, a: Awake, index: number, kindId: string)
 	end
 	model:Destroy()
 	spent[a.site.id .. ":" .. index] = Config.Finds.Tides
+	if a.site.guard and held(player, a.site) then
+		d.heed = math.min(1, d.heed + (if kindId == "hoard" then GUARD.Hoard else GUARD.Take))
+	end
 	if kind.robbed then
 		deed(player, "offering_robbed")
 		say(player, "The water goes still.")
@@ -6270,7 +6500,7 @@ end
 local function lay(a: Awake, index: number, find: any)
 	local site = a.site
 	local x, z = Sites.place(site, find.x, find.z)
-	local at = CFrame.new(x, floorAt(x, z) + find.y, z) * CFrame.Angles(0.08, site.yaw + index * 2.1, 0.12)
+	local at = CFrame.new(x, baseOf(site, x, z) + find.y, z) * CFrame.Angles(0.08, site.yaw + index * 2.1, 0.12)
 	local model = look(find.kind, at)
 	local kind = Sites.Kinds[find.kind]
 	model.Name = kind.name
@@ -6349,8 +6579,8 @@ local function eelStep(a: Awake, eel: Eel, now: number)
 	end
 end
 
-local function burrow(a: Awake, x: number, z: number, out: Vector3)
-	local y = floorAt(x, z) + 0.2
+local function burrow(a: Awake, x: number, z: number, out: Vector3, up: number)
+	local y = baseOf(a.site, x, z) + up
 	local part = plain(Vector3.one, CFrame.new(x, y, z), Theme.Dive.Finds.DarkShell, "Block", folder)
 	part.Name, part.Transparency = "DiveEel", 1
 	table.insert(a.eels, { x = x, y = y, z = z, part = part, at = 0, ready = 0, aim = out, reach = EEL.Least })
@@ -6366,7 +6596,7 @@ local function wake(site: any): Awake
 	end
 	for _, spot in site.eels do
 		local x, z = Sites.place(site, spot.x, spot.z)
-		burrow(a, x, z, CFrame.Angles(0, site.yaw + spot.yaw, 0).LookVector)
+		burrow(a, x, z, CFrame.Angles(0, site.yaw + spot.yaw, 0).LookVector, spot.y)
 	end
 	return a
 end
@@ -6700,7 +6930,7 @@ function ADMIN.eel(_, d)
 	awake.admin = a
 	a.seen = os.clock() + 600
 	local p = d.root.Position + d.root.CFrame.LookVector * 11
-	burrow(a, p.X, p.Z, -d.root.CFrame.LookVector)
+	burrow(a, p.X, p.Z, -d.root.CFrame.LookVector, 0.2)
 	return "An eel has its burrow ahead of you."
 end
 function ADMIN.life(_, d)
@@ -6758,9 +6988,17 @@ function ADMIN.guard(player, _, args)
 		ReplicatedStorage:SetAttribute("DiveOpen_" .. kind, nil)
 		circle(siteOf(kind), true)
 		player:SetAttribute("DivePass_" .. kind, nil)
-		return kind .. " holds her place again."
+		return kind .. " listens at her place again."
 	end
-	return siteOf(kind).name .. " is open."
+	return siteOf(kind).name .. " is quiet."
+end
+function ADMIN.heed(player, d, share)
+	local site = Sites.near(d.root.Position.X, d.root.Position.Z, 0)
+	if not site or not site.guard or not held(player, site) then
+		return "No leviathan listens here."
+	end
+	d.heed = math.clamp(tonumber(share) or 1, 0, 1)
+	return if d.heed >= 1 then site.guard .. " comes for you." else "She has heard half of you."
 end
 function ADMIN.breath(_, d, share)
 	d.rules.breath = Rules.full(d.rules) * math.clamp(tonumber(share) or 1, 0, 1)
@@ -6831,6 +7069,10 @@ function Service.start()
 		local now = SeaClock.now()
 		for _, player in Players:GetPlayers() do
 			swim(player, step, now)
+			local d = divers[player]
+			if d then
+				listen(player, d, step, now)
+			end
 		end
 		sites(now)
 		liftsStep(now)
@@ -7042,6 +7284,7 @@ table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.AdminClient',
 		for kind in pairs(dives.Config.Beasts.Kinds) do table.insert(beasts, { text = kind:sub(1, 1):upper() .. kind:sub(2), width = 70, onClick = function() call("Dive", "beast", kind) end }) end
 		table.sort(beasts, function(a, b) return a.text < b.text end)
 		row(dl, "Large sea animals", nil, "ONE GOES ROUND AHEAD OF YOU", beasts, 7)
+		row(dl, "The leviathan of a held place", nil, "SHE HEARS YOU · GO TO A PLACE THAT IS HELD FIRST", { { text = "Listens", width = 80, onClick = function() call("Dive", "heed", 0.5) end }, { text = "Comes", width = 70, onClick = function() call("Dive", "heed", 1) end } }, 9)
 		local films = { { text = "All, 5 min", width = 90, onClick = function() call("Dive", "film", "all") end } }
 		row(dl, "Film the places under the sea", nil, "13 SECONDS EACH · FRAME RATES IN THE OUTPUT · BACKSPACE STOPS", films, 8)
 		for i, place in ipairs(dives.Places.List) do
@@ -7119,12 +7362,54 @@ local WAS = { { 'StarterPlayer.StarterPlayerScripts.AdminClient', [=[
 		for kind in pairs(dives.Config.Beasts.Kinds) do table.insert(beasts, { text = kind:sub(1, 1):upper() .. kind:sub(2), width = 70, onClick = function() call("Dive", "beast", kind) end }) end
 		table.sort(beasts, function(a, b) return a.text < b.text end)
 		row(dl, "Large sea animals", nil, "ONE GOES ROUND AHEAD OF YOU", beasts, 7)
+		local films = { { text = "All, 5 min", width = 90, onClick = function() call("Dive", "film", "all") end } }
+		row(dl, "Film the places under the sea", nil, "13 SECONDS EACH · FRAME RATES IN THE OUTPUT · BACKSPACE STOPS", films, 8)
+		for i, place in ipairs(dives.Places.List) do
+			row(dl, place.name, nil, ("PLACE %s · %d STUDS DOWN"):format(place.id, -place.y), {
+				{ text = "Go", width = 56, onClick = function() call("Dive", "place", place.id) end },
+				{ text = "Film", width = 64, onClick = function() call("Dive", "film", place.id) end },
+			}, 100 + i)
+		end
+		local swimmers = {}
+		for kind, moves in pairs(dives.Animals) do table.insert(swimmers, { kind, moves.called }) end
+		table.sort(swimmers, function(a, b) return a[2] < b[2] end)
+		for i, s in ipairs(swimmers) do
+			row(dl, s[2], nil, "SEA ANIMAL · SWIMS AND STRIKES AHEAD OF YOU", { { text = "Spawn", onClick = function() call("Dive", "animal", s[1]) end } }, 130 + i)
+		end
 ]=], [=[
 		row(dl, "Glowing fish and jellyfish", nil, "A SCHOOL AND THREE JELLYFISH AHEAD OF YOU", { { text = "Spawn", onClick = function() call("Dive", "life") end } }, 6)
 		local beasts = {}
 		for kind in pairs(dives.Config.Beasts.Kinds) do table.insert(beasts, { text = kind:sub(1, 1):upper() .. kind:sub(2), width = 70, onClick = function() call("Dive", "beast", kind) end }) end
 		table.sort(beasts, function(a, b) return a.text < b.text end)
 		row(dl, "Large sea animals", nil, "ONE GOES ROUND AHEAD OF YOU", beasts, 7)
+		row(dl, "The leviathan of a held place", nil, "SHE HEARS YOU · GO TO A PLACE THAT IS HELD FIRST", { { text = "Listens", width = 80, onClick = function() call("Dive", "heed", 0.5) end }, { text = "Comes", width = 70, onClick = function() call("Dive", "heed", 1) end } }, 9)
+		local films = { { text = "All, 5 min", width = 90, onClick = function() call("Dive", "film", "all") end } }
+		row(dl, "Film the places under the sea", nil, "13 SECONDS EACH · FRAME RATES IN THE OUTPUT · BACKSPACE STOPS", films, 8)
+		for i, place in ipairs(dives.Places.List) do
+			row(dl, place.name, nil, ("PLACE %s · %d STUDS DOWN"):format(place.id, -place.y), {
+				{ text = "Go", width = 56, onClick = function() call("Dive", "place", place.id) end },
+				{ text = "Film", width = 64, onClick = function() call("Dive", "film", place.id) end },
+			}, 100 + i)
+		end
+		local swimmers = {}
+		for kind, moves in pairs(dives.Animals) do table.insert(swimmers, { kind, moves.called }) end
+		table.sort(swimmers, function(a, b) return a[2] < b[2] end)
+		for i, s in ipairs(swimmers) do
+			row(dl, s[2], nil, "SEA ANIMAL · SWIMS AND STRIKES AHEAD OF YOU", { { text = "Spawn", onClick = function() call("Dive", "animal", s[1]) end } }, 130 + i)
+		end
+]=] }, { 'StarterPlayer.StarterPlayerScripts.AdminClient', [=[
+		row(dl, "Glowing fish and jellyfish", nil, "A SCHOOL AND THREE JELLYFISH AHEAD OF YOU", { { text = "Spawn", onClick = function() call("Dive", "life") end } }, 6)
+		local beasts = {}
+		for kind in pairs(dives.Config.Beasts.Kinds) do table.insert(beasts, { text = kind:sub(1, 1):upper() .. kind:sub(2), width = 70, onClick = function() call("Dive", "beast", kind) end }) end
+		table.sort(beasts, function(a, b) return a.text < b.text end)
+		row(dl, "Large sea animals", nil, "ONE GOES ROUND AHEAD OF YOU", beasts, 7)
+]=], [=[
+		row(dl, "Glowing fish and jellyfish", nil, "A SCHOOL AND THREE JELLYFISH AHEAD OF YOU", { { text = "Spawn", onClick = function() call("Dive", "life") end } }, 6)
+		local beasts = {}
+		for kind in pairs(dives.Config.Beasts.Kinds) do table.insert(beasts, { text = kind:sub(1, 1):upper() .. kind:sub(2), width = 70, onClick = function() call("Dive", "beast", kind) end }) end
+		table.sort(beasts, function(a, b) return a.text < b.text end)
+		row(dl, "Large sea animals", nil, "ONE GOES ROUND AHEAD OF YOU", beasts, 7)
+		row(dl, "The leviathan of a held place", nil, "SHE HEARS YOU · GO TO A PLACE THAT IS HELD FIRST", { { text = "Listens", width = 80, onClick = function() call("Dive", "heed", 0.5) end }, { text = "Comes", width = 70, onClick = function() call("Dive", "heed", 1) end } }, 9)
 		local films = { { text = "All, 5 min", width = 90, onClick = function() call("Dive", "film", "all") end } }
 		row(dl, "Film the places under the sea", nil, "13 SECONDS EACH · FRAME RATES IN THE OUTPUT · BACKSPACE STOPS", films, 8)
 		for i, place in ipairs(dives.Places.List) do
@@ -7147,6 +7432,7 @@ local WAS = { { 'StarterPlayer.StarterPlayerScripts.AdminClient', [=[
 		for kind in pairs(dives.Config.Beasts.Kinds) do table.insert(beasts, { text = kind:sub(1, 1):upper() .. kind:sub(2), width = 70, onClick = function() call("Dive", "beast", kind) end }) end
 		table.sort(beasts, function(a, b) return a.text < b.text end)
 		row(dl, "Large sea animals", nil, "ONE GOES ROUND AHEAD OF YOU", beasts, 7)
+		row(dl, "The leviathan of a held place", nil, "SHE HEARS YOU · GO TO A PLACE THAT IS HELD FIRST", { { text = "Listens", width = 80, onClick = function() call("Dive", "heed", 0.5) end }, { text = "Comes", width = 70, onClick = function() call("Dive", "heed", 1) end } }, 9)
 		local films = { { text = "All, 5 min", width = 90, onClick = function() call("Dive", "film", "all") end } }
 		row(dl, "Film the places under the sea", nil, "13 SECONDS EACH · FRAME RATES IN THE OUTPUT · BACKSPACE STOPS", films, 8)
 		for i, place in ipairs(dives.Places.List) do

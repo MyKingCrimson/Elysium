@@ -3,7 +3,7 @@
 -- Dependencies: Sea, SeaClock, SeaService (SeaServer), GameServer's hooks; ShipService, SeaFavourService and LeviathanService when present.
 -- Public: init({ current, notify, carry }), start(), handles(def), use(player, list, index) (GameServer.useItem), state(player), sink(position) (LootService),
 --   admin(op, player, arg) -> { ok, msg }. Character attributes: SeaSwim, Swim ("top" | "under"), SeaDive (went in with a leap), CarryShare, DiveLamp (server time it goes out), DiveStone. Player attribute DivePass_<Leviathan>,
---   ReplicatedStorage attribute DiveOpen_<Leviathan>: server time until which her place stands open for that player, or for everybody.
+--   ReplicatedStorage attribute DiveOpen_<Leviathan>: server time until which she leaves that player alone in her place, or for everybody.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -22,7 +22,7 @@ local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
 local SeaClock = require(ReplicatedStorage:WaitForChild("SeaClock")) :: any
 local SeaConfig = require(ReplicatedStorage:WaitForChild("SeaConfig")) :: any
 local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
-local NET, MOVE, LIFT, EEL = Config.Net, Config.Move, Config.Lift, Config.Eel
+local NET, MOVE, LIFT, EEL, GUARD = Config.Net, Config.Move, Config.Lift, Config.Eel, Config.Guard
 
 local Service = {}
 
@@ -32,6 +32,7 @@ type Diver = {
 	under: boolean, wet: boolean, depth: number, region: string,
 	stone: boolean, lamp: number, taken: number, dry: number, packAt: number, tellAt: number, lureAt: number, leapt: number,
 	last: Vector3, tokens: number, holding: { [any]: number },
+	heed: number, blow: { at: number, spot: Vector3?, site: any }?, -- what the leviathan of the place has heard; her blow on its way
 	spared: number?, -- while a film is made (F2) the water does no harm until then
 }
 type Eel = { x: number, y: number, z: number, part: BasePart, at: number, ready: number, aim: Vector3, reach: number }
@@ -111,7 +112,12 @@ local function isNight(): boolean
 end
 
 local function floorAt(x: number, z: number): number
-	return Sites.floor(x, z, Sea.bed(x, z))
+	return Sites.ground(x, z, Sea.bed(x, z))
+end
+
+-- What the heights of a site are counted from, there.
+local function baseOf(site: any, x: number, z: number): number
+	return if site.laid then site.floor else floorAt(x, z)
 end
 
 ---------------------------------------------------------------------- one swimmer
@@ -153,7 +159,7 @@ local function follow(player: Player): Diver?
 		char = char, root = root :: BasePart, human = human, rules = Rules.new(vigor),
 		env = { under = false, wet = false, depth = 0, effort = 0, region = "", night = false, byShip = false, kit = Rules.kit(function() return false end), breath = 1, cold = 1, press = 1, extra = 0 },
 		under = false, wet = false, depth = 0, region = "", stone = false, lamp = 0, taken = 0, dry = 0, packAt = 0, tellAt = 0, lureAt = 0, leapt = -math.huge,
-		last = (root :: BasePart).Position, tokens = NET.Burst, holding = {},
+		last = (root :: BasePart).Position, tokens = NET.Burst, holding = {}, heed = 0,
 	}
 	divers[player] = made
 	readPasses(player)
@@ -193,7 +199,7 @@ local function tell(player: Player, d: Diver)
 		local s = d.rules
 		remote:FireClient(player, "state", {
 			breath = s.breath, cold = s.cold, greased = s.greased, wort = s.wort, vigor = s.vigor,
-			kit = d.env.kit, boons = { d.env.breath, d.env.cold, d.env.press }, taken = d.taken, byShip = d.env.byShip,
+			kit = d.env.kit, boons = { d.env.breath, d.env.cold, d.env.press }, taken = d.taken, byShip = d.env.byShip, heed = d.heed,
 		})
 	end
 end
@@ -320,9 +326,9 @@ local function swim(player: Player, dt: number, now: number)
 	end
 end
 
----------------------------------------------------------------------- finds
+---------------------------------------------------------------------- finds, and who keeps them
 
--- Who may enter: her own place opens to a crew she let go, and to everybody once she is slain.
+-- Is she still there for them? Not for a crew she let go, and for nobody once she is slain.
 local function held(player: Player?, site: any): boolean
 	if not site.guard then
 		return false
@@ -372,7 +378,7 @@ local function onSlain(record: any)
 			end
 		end)
 		for _, player in Players:GetPlayers() do
-			say(player, ("%s is dead. Nothing holds %s any more."):format(record.kind, site.name))
+			say(player, ("%s is dead. Nothing listens at %s any more."):format(record.kind, site.name))
 		end
 	end
 end
@@ -389,7 +395,52 @@ local function onEnded(kindId: string, how: string, player: Player?, _: number?,
 	end
 	for _, who in crew do
 		letPass(who, site.guard, Config.Guard.Pass)
-		say(who, ("%s will let you into %s."):format(kindId, site.name))
+		say(who, ("%s lets you be at %s."):format(kindId, site.name))
+	end
+end
+
+-- She hears whoever swims, takes and carries a light in her place, and forgets whoever lies still. When she has heard enough she comes: a warning, a spot she has chosen, the blow.
+local function listen(player: Player, d: Diver, dt: number, now: number)
+	local p = d.root.Position
+	local site = d.wet and Sites.near(p.X, p.Z, 0) or nil
+	local beasts = neighbour("LeviathanService")
+	local there = site ~= nil and site.guard ~= nil and beasts ~= nil and Sites.inside(site, p.X, p.Z) and held(player, site) and os.clock() > (d.spared or 0)
+	local mouth = p + d.root.CFrame.UpVector * MOVE.Head
+	local safe = site ~= nil and Sites.air(site, mouth.X, mouth.Y, mouth.Z)
+	local full = d.heed >= 1 -- a find just taken may have been the last straw
+	d.heed = Rules.heard(d.heed, there, safe, d.env.effort, d.lamp > 0, dt)
+	local b = d.blow
+	if not b then
+		if there and not safe and (full or d.heed >= 1) then
+			d.blow = { at = now + GUARD.Warns, site = site }
+			if remote then
+				remote:FireClient(player, "comes", (site :: any).guard, GUARD.Warns)
+			end
+			if beasts.strike then -- the leviathans draw her on her way
+				beasts.strike((site :: any).guard, p, now + GUARD.Warns)
+			end
+		end
+		return
+	end
+	if not b.spot and now >= b.at - GUARD.Aims then
+		b.spot = p
+	end
+	if now < b.at then
+		return
+	end
+	d.blow, d.heed = nil, GUARD.After
+	local spot = b.spot or p
+	for who, o in divers do
+		local at = o.root.Position
+		local head = at + o.root.CFrame.UpVector * MOVE.Head
+		if o.wet and (at - spot).Magnitude < GUARD.Wide and os.clock() > (o.spared or 0) and held(who, b.site) and not Sites.air(b.site, head.X, head.Y, head.Z) then
+			o.human.Health -= GUARD.Bite * o.human.MaxHealth
+			Rules.struck(o.rules)
+			tell(who, o)
+			if remote then
+				remote:FireClient(who, "thrown", b.site.x, b.site.z)
+			end
+		end
 	end
 end
 
@@ -464,10 +515,6 @@ local function take(player: Player, a: Awake, index: number, kindId: string)
 	if (d.root.Position - model:GetPivot().Position).Magnitude > Config.Finds.Reach + Config.Finds.Slack then
 		return
 	end
-	if held(player, a.site) then
-		say(player, ("%s has not let go of this place."):format(a.site.guard))
-		return
-	end
 	local need = kind.hold * (if kind.sealed then d.env.kit.pry else 1)
 	local began = d.holding[model]
 	d.holding[model] = nil
@@ -482,6 +529,9 @@ local function take(player: Player, a: Awake, index: number, kindId: string)
 	end
 	model:Destroy()
 	spent[a.site.id .. ":" .. index] = Config.Finds.Tides
+	if a.site.guard and held(player, a.site) then
+		d.heed = math.min(1, d.heed + (if kindId == "hoard" then GUARD.Hoard else GUARD.Take))
+	end
 	if kind.robbed then
 		deed(player, "offering_robbed")
 		say(player, "The water goes still.")
@@ -498,7 +548,7 @@ end
 local function lay(a: Awake, index: number, find: any)
 	local site = a.site
 	local x, z = Sites.place(site, find.x, find.z)
-	local at = CFrame.new(x, floorAt(x, z) + find.y, z) * CFrame.Angles(0.08, site.yaw + index * 2.1, 0.12)
+	local at = CFrame.new(x, baseOf(site, x, z) + find.y, z) * CFrame.Angles(0.08, site.yaw + index * 2.1, 0.12)
 	local model = look(find.kind, at)
 	local kind = Sites.Kinds[find.kind]
 	model.Name = kind.name
@@ -577,8 +627,8 @@ local function eelStep(a: Awake, eel: Eel, now: number)
 	end
 end
 
-local function burrow(a: Awake, x: number, z: number, out: Vector3)
-	local y = floorAt(x, z) + 0.2
+local function burrow(a: Awake, x: number, z: number, out: Vector3, up: number)
+	local y = baseOf(a.site, x, z) + up
 	local part = plain(Vector3.one, CFrame.new(x, y, z), Theme.Dive.Finds.DarkShell, "Block", folder)
 	part.Name, part.Transparency = "DiveEel", 1
 	table.insert(a.eels, { x = x, y = y, z = z, part = part, at = 0, ready = 0, aim = out, reach = EEL.Least })
@@ -594,7 +644,7 @@ local function wake(site: any): Awake
 	end
 	for _, spot in site.eels do
 		local x, z = Sites.place(site, spot.x, spot.z)
-		burrow(a, x, z, CFrame.Angles(0, site.yaw + spot.yaw, 0).LookVector)
+		burrow(a, x, z, CFrame.Angles(0, site.yaw + spot.yaw, 0).LookVector, spot.y)
 	end
 	return a
 end
@@ -928,7 +978,7 @@ function ADMIN.eel(_, d)
 	awake.admin = a
 	a.seen = os.clock() + 600
 	local p = d.root.Position + d.root.CFrame.LookVector * 11
-	burrow(a, p.X, p.Z, -d.root.CFrame.LookVector)
+	burrow(a, p.X, p.Z, -d.root.CFrame.LookVector, 0.2)
 	return "An eel has its burrow ahead of you."
 end
 function ADMIN.life(_, d)
@@ -986,9 +1036,17 @@ function ADMIN.guard(player, _, args)
 		ReplicatedStorage:SetAttribute("DiveOpen_" .. kind, nil)
 		circle(siteOf(kind), true)
 		player:SetAttribute("DivePass_" .. kind, nil)
-		return kind .. " holds her place again."
+		return kind .. " listens at her place again."
 	end
-	return siteOf(kind).name .. " is open."
+	return siteOf(kind).name .. " is quiet."
+end
+function ADMIN.heed(player, d, share)
+	local site = Sites.near(d.root.Position.X, d.root.Position.Z, 0)
+	if not site or not site.guard or not held(player, site) then
+		return "No leviathan listens here."
+	end
+	d.heed = math.clamp(tonumber(share) or 1, 0, 1)
+	return if d.heed >= 1 then site.guard .. " comes for you." else "She has heard half of you."
 end
 function ADMIN.breath(_, d, share)
 	d.rules.breath = Rules.full(d.rules) * math.clamp(tonumber(share) or 1, 0, 1)
@@ -1059,6 +1117,10 @@ function Service.start()
 		local now = SeaClock.now()
 		for _, player in Players:GetPlayers() do
 			swim(player, step, now)
+			local d = divers[player]
+			if d then
+				listen(player, d, step, now)
+			end
 		end
 		sites(now)
 		liftsStep(now)

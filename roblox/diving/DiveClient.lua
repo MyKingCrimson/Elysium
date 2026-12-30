@@ -22,15 +22,15 @@ local Film = require(here:WaitForChild("DiveFilm")) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
 local SeaClock = require(ReplicatedStorage:WaitForChild("SeaClock")) :: any
 local EDGE = (require(ReplicatedStorage:WaitForChild("WaterEdge")) :: any).CFG
-local M, FLAT = Config.Move, Config.Flat
+local M, FLAT, GUARD = Config.Move, Config.Flat, Config.Guard
 
 local Client = {}
 
 export type View = {
 	swimming: boolean, under: boolean, depth: number, breath: number, full: number, cold: number, squeezed: number,
-	taken: number, turn: boolean, broken: boolean, byShip: boolean, held: string?, rules: any, mode: string,
+	taken: number, turn: boolean, broken: boolean, byShip: boolean, held: string?, heed: number, rules: any, mode: string,
 }
-local view: View = { swimming = false, under = false, depth = 0, breath = 1, full = 1, cold = 0, squeezed = 0, taken = 0, turn = false, broken = false, byShip = false, held = nil, rules = nil, mode = "tread" }
+local view: View = { swimming = false, under = false, depth = 0, breath = 1, full = 1, cold = 0, squeezed = 0, taken = 0, turn = false, broken = false, byShip = false, held = nil, heed = 0, rules = nil, mode = "tread" }
 Client.view = view
 
 local player = Players.LocalPlayer
@@ -49,6 +49,7 @@ local strongLatch = false -- pad and touch switch it, keys hold it
 local rested = 0 -- after a leap the water does not take the body back at once
 local touched = { up = false, down = false }
 local slow = 0
+local thrown = { x = 0, z = 0, at = -math.huge }
 
 local OFF = { Enum.HumanoidStateType.Freefall, Enum.HumanoidStateType.Running, Enum.HumanoidStateType.GettingUp, Enum.HumanoidStateType.Landed, Enum.HumanoidStateType.Jumping, Enum.HumanoidStateType.Swimming }
 
@@ -319,6 +320,18 @@ local function heldBy(site: any, now: number): string?
 	return site.guard
 end
 
+-- Her blow has gone by: the water throws whoever it struck outward, over and over.
+local function throw(x: number, z: number)
+	local d = driver
+	if not d then
+		return
+	end
+	local away = (d.root.Position - Vector3.new(x, d.root.Position.Y, z))
+	local to = if away.Magnitude > 1 then away.Unit * GUARD.Shove else Vector3.new(GUARD.Shove, 0, 0)
+	thrown.x, thrown.z, thrown.at = to.X, to.Z, SeaClock.now()
+	move.tumble = GUARD.ShoveSeconds
+end
+
 local function water(p: Vector3, now: number)
 	local x, z = p.X, p.Z
 	env.y = p.Y
@@ -447,10 +460,8 @@ function Client.step(dt: number)
 	local top = env.surface - p.Y < M.Float + 2.2
 	local site = Sites.near(p.X, p.Z, 80)
 	view.held = heldBy(site, now)
-	env.hx, env.hz = 0, 0
-	if view.held then
-		env.hx, env.hz = Sites.stream(site, p.X, p.Z)
-	end
+	local left = math.max(0, 1 - (now - thrown.at) / GUARD.ShoveSeconds)
+	env.hx, env.hz = thrown.x * left, thrown.z * left
 	readInput(char, human, top)
 	stepTaking(dt, p)
 	if jumpAsked then
@@ -590,10 +601,16 @@ local function heard(what: string, a: any, ...: any)
 		rules.breath, rules.cold, rules.greased, rules.wort, rules.vigor = a.breath, a.cold, a.greased, a.wort, a.vigor
 		ruleEnv.kit, ruleEnv.byShip = a.kit, a.byShip
 		ruleEnv.breath, ruleEnv.cold, ruleEnv.press = a.boons[1], a.boons[2], a.boons[3]
-		view.taken = a.taken
+		view.taken, view.heed = a.taken, a.heed
 		Scene.kit(a.kit)
 	elseif what == "film" then
 		film(a)
+	elseif what == "comes" then
+		local seconds = ...
+		Hud.warn(("%s comes. Swim!"):format(a))
+		Look.shadow(seconds or GUARD.Warns)
+	elseif what == "thrown" then
+		throw(a, (...))
 	elseif what == "bite" then
 		Hud.warn("It let go. This time.")
 	end

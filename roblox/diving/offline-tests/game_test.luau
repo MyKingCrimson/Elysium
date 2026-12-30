@@ -2,7 +2,7 @@
 LEVELS = {}
 local RS, SSS, SS = services.ReplicatedStorage, services.ServerScriptService, services.ServerStorage
 local set = make("Folder", "Diving", RS)
-for _, n in { "DiveConfig", "DiveRules", "DiveMove", "SwimPose", "DiveEdge", "DivePlaces", "SeaAnimalMoves", "SeaAnimal", "DivePlace", "DiveFilm", "DiveSites", "DiveItems", "DiveLook", "DiveLife", "DiveBeasts", "DiveEel", "DiveScene", "DiveHud", "DiveClient" } do place(n, set) end place("WaterEdge", RS)
+for _, n in { "DiveConfig", "DiveRules", "DiveMove", "SwimPose", "DiveEdge", "DivePlaces", "DivePlaceFinds", "SeaAnimalMoves", "SeaAnimal", "DivePlace", "DiveFilm", "DiveSites", "DiveItems", "DiveLook", "DiveLife", "DiveBeasts", "DiveEel", "DiveScene", "DiveHud", "DiveClient" } do place(n, set) end place("WaterEdge", RS)
 for _, n in { "Sea", "SeaConfig", "SeaField", "SeaBedData", "SeaShoreData", "SeaClear", "SeaWhirl", "SeaBeast", "SeaChurn" } do if MODS[n] then place(n, RS) end end
 local Sea = lib("Sea") Sea.setClock(0, 1)
 place("SeaClock", RS, { now = function() return clock end })
@@ -172,9 +172,18 @@ char, root, human = body(toll.x, -100, toll.z)
 tick(0.2) tick(0.2)
 check(Service.state(ME).wet, "at the Toll Fleet")
 local before = count("StormGlass")
-grab("glass") check(count("StormGlass") == before and said[#said]:find("Lotan"), "Lotan does not let go")
-ended:Fire("Lotan", "escaped", ME, 0, 0, { ME }) grab("glass") check(count("StormGlass") == before, "running away opens nothing")
-ended:Fire("Lotan", "letgo", ME, 0, 0, { ME }) grab("glass") check(count("StormGlass") > before, "she lets her crew pass")
+local st = Service.state(ME)
+grab("glass") check(count("StormGlass") > before and st.heed > 0.1, "everything can be taken, and is heard: " .. st.heed)
+do -- she comes: warned, chosen, struck; and past whoever got away
+	local came, spot = 0, root.CFrame
+	rawget(RS:FindFirstChild("DiveRemote"), "d").OnClientEvent:Connect(function(what) if what == "comes" then came += 1 end end)
+	local function blow(away) human.Health = 100 st.rules.breath = 40 root.CFrame = spot SS:FindFirstChild("DiveAdmin"):Invoke("heed", ME, 1) local t0 = clock tick(0.2) check(human.Health > 95, "first the warning") for _ = 1, 20 do st.rules.breath = 40 tick(0.2) if away and clock - t0 > 2.2 then root.CFrame = spot + Vector3.new(20, 0, 0) end end return human.Health end
+	local left = blow(false) check(left < 45 and left > 20, "the blow: " .. left) check(came == 1 and st.heed < 0.6, "once: " .. came)
+	check(blow(true) > 90, "and past whoever swam clear") root.CFrame = spot
+	SS:FindFirstChild("DiveAdmin"):Invoke("heed", ME, 0.5) st.rules.breath = 40 for _ = 1, 100 do tick(0.2) st.rules.breath = 40 end check(st.heed < 0.1, "whoever lies still is forgotten: " .. st.heed) human.Health = 100
+end
+ended:Fire("Lotan", "escaped", ME, 0, 0, { ME }) check(not ME:GetAttribute("DivePass_Lotan"), "running away calms nobody")
+ended:Fire("Lotan", "letgo", ME, 0, 0, { ME }) st.heed = 0 grab("glass") check(st.heed == 0, "she lets her crew take in peace")
 check(passes.Lotan == 7200, "kept with the character")
 SS:FindFirstChild("DiveAdmin"):Invoke("guard", ME, { kind = "Lotan", how = "hold" })
 passes.Lotan = nil
@@ -385,6 +394,7 @@ do
 	local Look, L, cam = lib("DiveLook"), services.Lighting, workspace.CurrentCamera
 	local before = { MeshPart = KEEPS.MeshPart, Beam = KEEPS.Beam, ParticleEmitter = KEEPS.ParticleEmitter, PointLight = KEEPS.PointLight, Attachment = KEEPS.Attachment, Model = KEEPS.Model }
 	-- the film: every place comes, stands, is filmed, goes
+	rawget(ME, "d").CharacterRemoving:Fire()
 	char, root, human = body(6120, 40, -3890)
 	human.Health = 100
 	go(3)
@@ -436,6 +446,33 @@ do
 	check(next(Place.all()) == nil, "every place is gone")
 	for class, n in before do check(KEEPS[class] <= n + (if class == "MeshPart" then 40 else 12), ("left over: %s %d, was %d"):format(class, KEEPS[class], n)) end
 	char:Destroy() ME.Character = nil
+end
+do -- what lies in the new places: every one wakes, lies on its own ground, can be taken, and can be breathed at
+	local Places, Sites = lib("DivePlaces"), lib("DiveSites")
+	check(#Sites.Sites == 16 and Sites.ById.J and Sites.ById.toll.radius == Places.Radius, "sixteen sites: " .. #Sites.Sites)
+	rawget(ME, "d").CharacterRemoving:Fire()
+	local seen, near = 0, 0
+	for _, site in Sites.Sites do
+		check(site.laid, site.id)
+		local where = {}
+		for _, find in site.finds do
+			check(Sites.Kinds[find.kind], find.kind) check(math.sqrt(find.x ^ 2 + find.z ^ 2) < Places.Radius, site.id .. " " .. find.kind .. " outside")
+			local x, z = Sites.place(site, find.x, find.z)
+			local up = site.floor + find.y - Sites.ground(x, z, Sea.bed(x, z)) seen += 1 if math.abs(up) < 3 then near += 1 end
+			check(site.floor + find.y < -8, site.id .. ": under the lowest water") table.insert(where, { x, site.floor + find.y, z, find.kind })
+		end
+		if ME.Character then ME.Character:Destroy() end
+		char, root, human = body(where[1][1], where[1][2] + 3, where[1][3]) human.Health = 100 SS:FindFirstChild("DiveAdmin"):Invoke("finds", ME)
+		for _ = 1, 3 do tick(0.2) end
+		for _, w in where do
+			local best = 1e9 for _, c in workspace:FindFirstChild("DiveFinds"):GetChildren() do if c:GetAttribute("DiveFind") == w[4] then local p = c:GetPivot().Position best = math.min(best, (p - Vector3.new(w[1], w[2], w[3])).Magnitude) end end
+			check(best < 3, ("%s: a %s where the model has room for it: %.1f"):format(site.id, w[4], best))
+		end
+		for _, pocket in site.air do local x, z = Sites.place(site, pocket.x, pocket.z) check(Sites.air(site, x, site.floor + pocket.y, z), "air at " .. site.id) end
+	end
+	check(near > seen * 0.85, ("the server knows the ground: %d of %d"):format(near, seen))
+	local J = Sites.ById.J local x, z = Sites.place(J, -44, -104) local sunk = Service.sink(Vector3.new(x, J.floor + 40, z))
+	check(sunk.Y > J.floor + 29, "a pack sinks onto the terrace, not into it: " .. sunk.Y - J.floor)
 end
 do -- out over an edge, on a moving deck too, up from the crawl, and in flat from a run
 	local Edge, Water = lib("DiveEdge"), lib("WaterEdge")

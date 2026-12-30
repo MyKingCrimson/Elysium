@@ -18,7 +18,7 @@ export type Env = {
 	surface: number, level: number, -- the water here now, and without its waves
 	slope: number, slopeX: number, slopeZ: number, -- how steep the water stands, and which way it falls
 	cx: number, cz: number, -- the sea's stream
-	hx: number, hz: number, -- the stream out of a place a leviathan holds: no depth weakens it, no stroke beats it
+	hx: number, hz: number, -- thrown by a leviathan's blow: no stroke beats it
 	floor: number, -- the ground below
 	load: number, armour: number, extra: number, speed: number, stone: boolean,
 }

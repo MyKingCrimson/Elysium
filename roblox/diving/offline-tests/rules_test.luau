@@ -1,5 +1,5 @@
 -- The numbers of diving, checked the way a player would feel them.
-do local set = make("Folder", "Diving") for _, n in { "DiveConfig", "DiveRules", "DiveMove", "DivePlaces", "DiveSites", "DiveItems" } do place(n, set) end end
+do local set = make("Folder", "Diving") for _, n in { "DiveConfig", "DiveRules", "DiveMove", "DivePlaces", "DivePlaceFinds", "DiveSites", "DiveItems" } do place(n, set) end end
 local Config, Rules, Move, Sites, Items = lib("DiveConfig"), lib("DiveRules"), lib("DiveMove"), lib("DiveSites"), lib("DiveItems")
 local function env(over)
 	local e = { under = true, wet = true, depth = 10, effort = 1, region = "orchard", night = false, byShip = false, kit = Rules.kit(function() return false end), breath = 1, cold = 1, press = 1, extra = 0 }
@@ -70,21 +70,16 @@ do -- a crest rolls the swimmer at the surface and passes over a diver
 	local s, e = Move.new(), sea({ y = 14, surface = 16, slope = 0.5, slopeX = 1 }) Move.step(s, inp(), e, 1 / 60) check(s.mode == "tumble", "rolled")
 	local d, f = Move.new(), sea({ y = 0, surface = 16, slope = 0.5, slopeX = 1 }) Move.step(d, inp(), f, 1 / 60) check(d.mode ~= "tumble", "passes overhead")
 end
-for _, site in Sites.Sites do -- nobody swims into a held place, not even with every burst, but everyone may see it
-	if not site.guard then continue end
-	local last = 0
-	for _, find in site.finds do last = math.max(last, math.sqrt(find.x ^ 2 + find.z ^ 2)) end
-	local s, e = Move.new(), sea({ y = -60, level = 0, surface = 0 })
-	local x = site.x - site.radius * 1.6
-	local nearest = math.huge
-	for n = 1, 60 * 40 do
-		e.hx, e.hz = Sites.stream(site, x, site.z)
-		local vx = Move.step(s, inp({ x = 1, strong = true, kick = true }), e, 1 / 60)
-		x += vx / 60 e.y = -60
-		nearest = math.min(nearest, site.x - x)
-	end
-	check(nearest > last + 15, site.id .. " held: came within " .. nearest .. ", last find at " .. last)
-	check(nearest < site.radius, site.id .. " can be seen from where the stream stops a diver")
+do -- what a leviathan hears: open to everybody, and longer for the careful
+	local G = lib("DiveConfig").Guard
+	local function until_(inside, safe, effort, lamp, from) local h, t = from or 0, 0 while h < 1 and t < 600 do h = Rules.heard(h, inside, safe, effort, lamp, 0.2) t += 0.2 end return t end
+	local calm, wild = until_(true, false, 1, false), until_(true, false, 2, true)
+	check(calm > 60 and calm < 90, "a calm swimmer has over a minute: " .. calm) check(wild > 12 and wild < 30, "a wild one with a lamp has not: " .. wild)
+	check(until_(true, false, 0, false) == until_(false, false, 2, true) and until_(true, false, 0, true) >= 600, "whoever lies still or is elsewhere is not found")
+	check(until_(true, true, 2, true) >= 600, "nor who breathes under a roof") check(Rules.heard(1, true, false, 0, false, 40) == 0, "she forgets")
+	check(G.Stirs < G.Turns and G.Turns < 1 and G.Bite < 1 and G.Aims < G.Warns, "warned twice, and one blow alone kills nobody in full health")
+	check(lib("DiveConfig").Move.Strong * G.Aims > G.Wide, "strong strokes get out from under the blow")
+	for _, site in Sites.Sites do if site.guard then check(Sites.inside(site, site.x, site.z) and not Sites.inside(site, site.x + site.radius, site.z), site.id) for _, find in site.finds do local x, z = Sites.place(site, find.x, find.z) check(Sites.inside(site, x, z), "every find lies where she hears") end end end
 end
 do -- whoever comes from behind the lid is brought round to the opening
 	local front = Vector3.new(0, 0, 1)

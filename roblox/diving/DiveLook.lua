@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: what the eye sees and the ear hears below the surface: fog that closes, colour that goes, light from above, motes, muffled sound.
 -- Dependencies: DivePlace (a place's own water), DiveConfig, DiveRules (band), ElysiumTheme.Dive, QualityService, Sea. Client only. Takes the sky's Atmosphere away while the eye is under, because plain fog can close and air cannot.
--- Public: start(), step(dt, under, depth, now), light() -> 0..1 share of daylight at the eye.
+-- Public: start(), step(dt, under, depth, now), light() -> 0..1 share of daylight at the eye, shadow(seconds) (a leviathan comes).
 
 local AssetService = game:GetService("AssetService")
 local Lighting = game:GetService("Lighting")
@@ -26,6 +26,7 @@ local VEIL = { Bright = 0.26, Dark = 0.34, Full = 1, Level = 2.2, Turn = 0.5 } -
 
 local shown = 0 -- 0 air, 1 water
 local light = 1
+local shade = { at = -math.huge, long = 1 } -- a leviathan going over: when it is there, how long it takes to come
 local air: Atmosphere?
 local kept: { fogEnd: number, fogStart: number, fogColor: Color3 }?
 local colour: ColorCorrectionEffect?
@@ -156,6 +157,18 @@ local function toneAhead(place: any): Color3
 	return place.tones[i]:Lerp(place.tones[i + 1], at - i)
 end
 
+-- Something larger than the place passes between the eye and the light: darker until it is there, light again behind it.
+function Look.shadow(seconds: number)
+	shade.at, shade.long = os.clock() + seconds, seconds
+end
+
+local function shaded(): number
+	local left = shade.at - os.clock()
+	local k = if left > 0 then 1 - left / shade.long else 1 + left / LOOK.ShadeGoes
+	k = math.clamp(k, 0, 1)
+	return k * k * LOOK.Shade
+end
+
 function Look.light(): number
 	return light
 end
@@ -194,6 +207,7 @@ function Look.step(dt: number, under: boolean, depth: number, now: number)
 		colour.TintColor = colour.TintColor:Lerp(Color3.new(1, 1, 1), ownShare)
 		colour.Brightness *= 1 - ownShare
 		colour.Contrast *= 1 - ownShare
+		colour.Brightness -= shaded() * k
 	end
 	if muffle then
 		muffle.Enabled = true

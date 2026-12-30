@@ -1,22 +1,23 @@
 --!strict
 -- Purpose: the eight dive sites: where they lie, who holds them, what stands there, what can be taken, where air is caught and where eels wait (data only).
--- Dependencies: DivePlaces (the ground under the new places). Heights follow Sea.bed, so the sea's own numbers stay true. The site models are built from this same list (diving/model/).
--- Public: .Sites, .ById, .Kinds (finds), .near(x, z, reach) -> Site?, .place(site, x, z) -> world x, z; .floor(x, z, bed) -> y; .held(site) -> studs, .stream(site, x, z) -> vx, vz (held places); .air(site, x, y, z) -> boolean
+-- Dependencies: DiveConfig, DivePlaces (the ground under the new places), DivePlaceFinds (what lies in them). Heights follow Sea.bed, so the sea's own numbers stay true. The site models are built from this same list (diving/model/).
+-- Public: .Sites, .ById, .Kinds (finds), .near(x, z, reach) -> Site?, .place(site, x, z) -> world x, z; .floor(x, z, bed) -> y; .ground(x, z, bed) -> y (the same, but with the hills and terraces of the new places); .inside(site, x, z) -> boolean (does the leviathan of a held place hear you there?); .air(site, x, y, z) -> boolean
 
 export type Find = { kind: string, x: number, y: number, z: number } -- studs from the middle of the site; y above its floor
 export type Site = {
-	id: string, name: string, line: string, region: string,
+	id: string, name: string, line: string?, region: string?,
 	x: number, z: number, yaw: number, floor: number, radius: number,
-	guard: string?, -- the leviathan that keeps it shut until she lets go or is slain (LeviathanData ids)
+	guard: string?, -- the leviathan that comes for whoever is heard there, until she lets go or is slain (LeviathanData ids)
+	laid: boolean?, -- one of the new places: heights are counted from its own middle, not from the levelled ground
 	model: string, finds: { Find }, air: { { x: number, y: number, z: number, r: number } }, eels: { { x: number, y: number, z: number, yaw: number } },
 	glow: { { x: number, y: number, z: number, tint: number } }?, -- where the reef's living light is strongest (tint of ElysiumTheme.Dive.Life.Glow); printed by model/build.py
 }
 
+local Config = require((script.Parent :: any):WaitForChild("DiveConfig")) :: any
 local Places = require((script.Parent :: any):WaitForChild("DivePlaces")) :: any
+local Laid = require((script.Parent :: any):WaitForChild("DivePlaceFinds")) :: any
 
 local Sites = {}
-Sites.Held = { Edge = 0.78, Clear = 45, Soft = 30, Push = 40 }
--- the stream begins at this share of the radius, but at least Clear studs from the last find: a diver sees the place and cannot reach it; Soft = studs until it is at its strongest
 Sites.Edge = 120 -- studs over which the levelled ground runs out into the sea's own
 
 -- hold = seconds to work it loose; sealed = a diver's hook helps; hand = where a hand takes it, in the model's own space (front = it opens towards its -Z); items = id, least, most, chance
@@ -100,7 +101,29 @@ for _, site in Sites.Sites do
 	Sites.ById[site.id] = site
 end
 
+-- Once the new places stand in the game, finds, eels and air lie as their models have them, and the nine that never were a site become one.
+local settled = false
+local function settle()
+	settled = true
+	for _, place in Places.List do
+		local has = Laid[place.id]
+		if has then
+			local site = place.site and Sites.ById[place.site]
+			if not site then
+				site = { id = place.id, name = place.name, x = place.x, z = place.z, yaw = place.yaw, floor = 0, radius = 0, model = "", finds = {}, air = {}, eels = {} } :: Site
+				Sites.ById[place.id] = site
+				table.insert(Sites.Sites, site)
+			end
+			site.laid, site.floor, site.radius = true, place.y, Places.Radius
+			site.finds, site.eels, site.air = has.finds, has.eels, has.air
+		end
+	end
+end
+
 function Sites.near(x: number, z: number, reach: number): Site?
+	if not settled and Places.on() then
+		settle()
+	end
 	for _, site in Sites.Sites do
 		local r = site.radius + reach
 		if (x - site.x) ^ 2 + (z - site.z) ^ 2 < r * r then
@@ -136,30 +159,27 @@ function Sites.floor(x: number, z: number, bed: number): number
 	return bed + (site.floor - bed) * k
 end
 
-local keeps: { [string]: number } = {}
-for _, site in Sites.Sites do
-	local most = 0
-	for _, find in site.finds do
-		most = math.max(most, math.sqrt(find.x * find.x + find.z * find.z))
+local GRID = { Cell = 8, Wide = 30, Deep = 23, X = -120, Z = 47, Zero = 80 } -- how game-places/lay_finds.py wrote it
+function Sites.ground(x: number, z: number, bed: number): number
+	local place = Places.on() and Places.near(x, z, 0)
+	local map = place and Laid[place.id]
+	if place and map then
+		local c, s, dx, dz = math.cos(place.yaw), math.sin(place.yaw), x - place.x, z - place.z
+		local i, j = math.floor((dx * c - dz * s - GRID.X) / GRID.Cell), math.floor((GRID.Z - dx * s - dz * c) / GRID.Cell)
+		if i >= 0 and i < GRID.Wide and j >= 0 and j < GRID.Deep then
+			local letter = string.byte(map.ground, j * GRID.Wide + i + 1)
+			if letter > 33 then
+				return place.y + letter - GRID.Zero
+			end
+		end
 	end
-	keeps[site.id] = most
+	return Sites.floor(x, z, bed)
 end
 
--- How far from its middle a held place starts to push.
-function Sites.held(site: Site): number
-	return math.max(site.radius * Sites.Held.Edge, keeps[site.id] + Sites.Held.Clear)
-end
-
--- A held place breathes out: the water streams away from it faster than anyone swims. Returns the push there.
-function Sites.stream(site: Site, x: number, z: number): (number, number)
-	local dx, dz = x - site.x, z - site.z
-	local far = math.sqrt(dx * dx + dz * dz)
-	local edge = Sites.held(site)
-	if far > edge or far < 0.01 then
-		return 0, 0
-	end
-	local k = Sites.Held.Push * math.clamp((edge - far) / Sites.Held.Soft, 0, 1) / far
-	return dx * k, dz * k
+-- Is this inside the part of a held place that its leviathan listens to?
+function Sites.inside(site: Site, x: number, z: number): boolean
+	local r = site.radius * Config.Guard.Inside
+	return (x - site.x) ^ 2 + (z - site.z) ^ 2 < r * r
 end
 
 -- Air caught under a deck or a vault: a mouth inside it breathes.

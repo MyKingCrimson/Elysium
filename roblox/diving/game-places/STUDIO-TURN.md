@@ -15,4 +15,4 @@ Playtest file only, never main. Needs the user's yes to `UPLOADS.md` and a free 
 8. Quality Lowest: film again for the readings if time is left.
 
 Not proven until then: real frame rates, how the import turns files (the arranger handles both), emissive masks on a skinned mesh, memory with all pictures loaded, ScaleTo on bones.
-The finds of the older sites lie where the older models had them; they must be laid anew for the new models before the places go to players.
+The finds are laid for the new models (`DivePlaceFinds.lua`, 155 in sixteen places) and take over by themselves once `ReplicatedStorage.DivePlaces` is there. Look at ten of them in Play: on the ground, not in it, and within an arm's reach.

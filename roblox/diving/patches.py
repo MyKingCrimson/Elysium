@@ -65,7 +65,7 @@ PATCHES = [
         hunk(K, 'char:GetAttribute("Parkour") opts.lean = char:GetAttribute("TraverseLean")\n', "			opts.swim = ", ONE),
     ]),
 ]
-CHILDREN = ["DiveConfig", "DiveRules", "DiveMove", "SwimPose", "DiveEdge", "DivePlaces", "SeaAnimalMoves", "SeaAnimal", "DivePlace", "DiveFilm", "DiveSites", "DiveItems", "DiveLook", "DiveLife", "DiveBeasts", "DiveEel", "DiveScene", "DiveHud", "DiveClient"]
+CHILDREN = ["DiveConfig", "DiveRules", "DiveMove", "SwimPose", "DiveEdge", "DivePlaces", "DivePlaceFinds", "SeaAnimalMoves", "SeaAnimal", "DivePlace", "DiveFilm", "DiveSites", "DiveItems", "DiveLook", "DiveLife", "DiveBeasts", "DiveEel", "DiveScene", "DiveHud", "DiveClient"]
 NEW = [("ReplicatedStorage.Diving", "ModuleScript", "roblox/diving/Diving.lua")]
 NEW += [("ReplicatedStorage.Diving." + n, "ModuleScript", "roblox/diving/%s.lua" % n) for n in CHILDREN]
 NEW += [("ReplicatedStorage." + n, "ModuleScript", "roblox/src/shared/%s.lua" % n) for n in ("MorayMotion", "MorayRig", "WaterEdge")]  # the animation thread's; WaterEdge the movement thread's, whose installer brings the same file
@@ -80,8 +80,14 @@ def tab(start, end):
     return ADMIN[ADMIN.rindex("\t\trow(dl", 0, ADMIN.index(start)):ADMIN.index(end)]
 BEASTS, FILMS, SITES = "\t\tlocal beasts = {}\n", "\t\tlocal films = {", "\t\tfor i, site in ipairs(dives.Sites.Sites) do"
 # What the playtest already holds, of Dec 24 or its second round (the newer first): brought up to date by a second run of the installer.
+def before_heed(text):  # the row "The leviathan of a held place" came last
+    lines = text.split("\n")
+    kept = [l for l in lines if 'call("Dive", "heed"' not in l]
+    assert len(kept) == len(lines) - 1
+    return "\n".join(kept)
 WAS = [
-    ("StarterPlayer.StarterPlayerScripts.AdminClient", tab(BEASTS, FILMS), tab(BEASTS, SITES)),
+    ("StarterPlayer.StarterPlayerScripts.AdminClient", before_heed(tab(BEASTS, SITES)), tab(BEASTS, SITES)),
+    ("StarterPlayer.StarterPlayerScripts.AdminClient", before_heed(tab(BEASTS, FILMS)), tab(BEASTS, SITES)),
     ("StarterPlayer.StarterPlayerScripts.AdminClient", tab(BEASTS, BEASTS), tab(BEASTS, SITES)),
     ("ReplicatedStorage.ElysiumTheme", 'fog = hex("#143A5A"), tint = hex("#6E93A6")', 'fog = hex("#1F5676"), tint = hex("#7F9FB0")'),
     ("ReplicatedStorage.ElysiumTheme", 'fog = hex("#080F26"), tint = hex("#4C6478")', 'fog = hex("#20425C"), tint = hex("#7E97A8")'),
