@@ -575,12 +575,12 @@ def ironside():
 
 BONE = lambda s: s.m("Bone", "bone", 50)
 
-def rib(s, z, sd, tall, r=1.0, lean=2.0, curl=1.0, u0=.12):
+def rib(s, z, sd, tall, r=1.0, lean=2.0, curl=1.0, u0=.12, out=1.0):
     """One rib of the beast: out of the keel, round the hull, free above the rail and bent inwards."""
     q = z / s.L
     P = [(sd * (s.hp(q, u)[0] + r * .5), *s.hp(q, u)[1:]) for u in np.linspace(u0, 1, 6)]
     x, y, zz = s.hp(q, 1)
-    P += [(sd * (x + dx * r * 1.4), y + tall * k, zz + lean * k * k) for dx, k in ((1.3, .25), (1.4, .5), (.2, .76), (-2.6 * curl, 1.0))]
+    P += [(sd * (x + dx * r * 1.4), y + tall * k, zz + lean * k * k) for dx, k in ((1.3 * out, .25), (1.4 * out, .5), (.2 * out, .76), (-2.6 * curl, 1.0))]
     C = bez(P, 19)
     BONE(s).tube(C, [r * v for v in np.interp(np.linspace(0, 1, 19), [0, .3, .6, .85, 1], [.55, .95, 1.15, .75, .12])], 7, 1.25, up=(sd, 0, 0), s=.07)
     for u in (.60, .985): p = s.hp(q, u); s.iron.box((sd * (p[0] + r * .9), p[1], p[2]), (r, r * .7, r * 3))
@@ -595,7 +595,7 @@ def beak(s, z, y, k=1.0, open_=1.0, horns=True):
     b.loft([oval(*q) for q in ((-38, 13.6, 4.2, 3.2, 1.2), (-41, 14.0, 5.4, 3.9, 1.35), (-44.0, 14.6, 6.0, 4.3, 1.5), (-48.0, 14.7, 5.5, 4.0, 1.4), (-51.5, 14.0, 4.0, 2.9, 1.1), (-55.0, 13.0, 2.7, 1.9, .8), (-59.5, 12.2, 1.95, 1.35, .75), (-64.0, 12.0, 1.45, 1.05, .8), (-69, 12.6, 1.0, .8, .9), (-73, 13.6, .3, .3, 1))])
     for sd in (1, -1):
         b.tube(bez([T(p) for p in ((sd * 3.2, 19.8, -41), (sd * 5.8, 19, -45.6), (sd * 5.7, 17.0, -49.4), (sd * 3.0, 15.6, -53.4), (sd * 1.4, 14.2, -58))], 10), [k * q for q in (.6, 1.3, 1.2, .75, .4, .35, .3, .22, .2, .1)], 7)
-        s.iron.loft([[T((sd * (5.05 + dx), 15 + 1.55 * math.sin(a), -47.6 + 1.9 * math.cos(a))) for a in np.linspace(0, 2 * PI, 9)[:-1]] for dx in (-.2, .62)])
+        s.m("Socket", "painttar", 40, (.62, .5, .5)).loft([[T((sd * (5.05 + dx), 15 + 1.55 * math.sin(a), -47.6 + 1.9 * math.cos(a))) for a in np.linspace(0, 2 * PI, 9)[:-1]] for dx in (-.2, .62)])
         s.glow.loft([[T((sd * (5.6 + dx), 15 + .5 * math.sin(a), -47.6 + .5 * math.cos(a))) for a in np.linspace(0, 2 * PI, 7)[:-1]] for dx in (0, .14)])
         J = bez([T(p) for p in ((sd * 7.2, 12.6, -38), (sd * 6.8, 8.2 - open_, -43.5), (sd * 4.8, 6.2 - 2 * open_, -51), (sd * 2.7, 6.4 - 2.4 * open_, -59.5), (sd * .7, 8.4 - 2.2 * open_, -67.5))], 15)
         b.tube(J, [k * q for q in np.interp(np.linspace(0, 1, 15), [0, .15, .5, 1], [1.5, 1.4, .95, .35])], 7, .8)
@@ -607,31 +607,66 @@ def beak(s, z, y, k=1.0, open_=1.0, horns=True):
 
 
 def jaeger():
-    """Siren's End: the working hunter, three masts, carried in a dwarf whale's ribs."""
+    """Siren's End: the working hunter, three masts, carried in a dwarf whale's ribs. Harpoon at the bow, a gate in her side where the catch comes in, try-pots amidships."""
     s = Ship("jaeger", L=60, B=16.4, D=8.6, R=15.6, sf=9, sa=4, ea=2.4, eb=.8, rb=.26, stem=((0, 0), (1, 11)), stern=((0, 0), (1, 8)), kup=(12, 5), fine=(1.2, 1.7))
-    s.hull(12, .36, ((.60, .75), (.985, .8)), 27)
+    s.hull(12, .36, ((.60, .75), (.985, .8)), 27, paint="painttar", tone=(1.45, 1.02, 1.10), trim=(.44, .22, .26), band=(8,))
+    b, oak = BONE(s), s.m("Carving", "wood_deck", 35, (.80, .62, .48))
     s.deck(-36, 30, 10.4, 12, .9); s.deck(-62, -36, 16, 7, .9); s.deck(30, 64, 20, 6, 1.4, wall=False)
     s.castle(.5, 9, n=7, rows=4, thick=.7); s.bulkhead(-36, 10.4, 16, 1); s.bulkhead(30, 10.4, 20, -1, inset=1.2)
     s.house(0, 56, 17, 13, 20, 7.5, .55, ridge="x", lit=(1, 1, 0, 1), eave=1.0)
     for sd in (1, -1):
         s.stairs(sd * 9, 10.4, 20, 21, 9); s.stairs(sd * 8, 10.4, 16, -30, -6)
-        for n, z in enumerate(np.linspace(-40, 40, 11)): rib(s, z, sd, 13.5 * (1 - .3 * abs(z / 60) ** 2) * (1 if z < 24 else .62), 1.35, 3.0, 1.0 if z < 24 else .4)
-    s.balusters([(-7, 20, 30.6), (7, 20, 30.6)], 3.2, 1.4, BONE(s), .22)
+        for n, z in enumerate(np.linspace(-40, 40, 11)):
+            C = rib(s, z, sd, 13.5 * (1 - .3 * abs(z / 60) ** 2) * (1 if z < 24 else .62), 1.35, 3.0, 1.0 if z < 24 else .4, out=.35)
+            for i in (9, 11):  # bound to the rail with whale-sinew, a cord of teeth on every second rib
+                for d in (-.5, 0, .5): t = C[i + 1] - C[i]; t /= np.linalg.norm(t); s.rope.tube([C[i] + t * d + V(math.cos(a) * 1.72, 0, math.sin(a) * 1.72) for a in np.linspace(0, 2 * PI, 9)], .22, 4, up=(0, 1, 0), cap=False)
+    # vertebrae laid along her rail between the ribs, the smallest at the ends
+    for sd in (1, -1):
+        for z in np.linspace(-46, 25, 27):
+            if min(abs(z - q) for q in np.linspace(-40, 40, 11)) < 1.7 or (sd > 0 and -8 < z < 6): continue
+            p, R = s.at(z / 60, .985, sd, -.1); k = 1.0 - .35 * abs(z / 50) ** 2; p = p + V(0, 1.1, 0)
+            b.loft([[p + R @ V(k * 1.0 * math.cos(a), k * 1.0 * math.sin(a), h) for a in np.linspace(0, 2 * PI, 8)[:-1]] for h in (-.8 * k, .8 * k)]); b.tube([p + V(0, .6 * k, 0), p + V(0, 2.1 * k, .5 * k)], [.42 * k, .12 * k], 4, .6, up=(1, 0, 0))
+        s.scales(.735, 44, .8, oak, -.88, .92, .34)
+    s.balusters([(-7, 20, 30.6), (7, 20, 30.6)], 3.2, 1.4, b, .22)
     beak(s, -58, 21.4, 1.36, .5)
-    M = [s.mast(-31, 10.4, 86, 1.9, .03), s.mast(6, 10.4, 108, 2.3, .045), s.mast(44, 20, 68, 1.6, .07)]
-    y = BONE(s)
-    for n, (at, rows) in enumerate(((M[0], ((57, 19, 21, 30, 8), (80, 13.5, 17.6, 21, 5.4), (92, 8.4, 12, 11, 3))), (M[1], ((62, 22, 24, 33, 9.4), (89, 16, 20.4, 25, 6.4), (108, 9.6, 14.6, 17, 3.6))), (M[2], ((58, 13, 15, 18, 5), (77, 9, 12.2, 17, 3.6))))):
-        for i, (h, wt, wb, d, b) in enumerate(rows): s.square("Sail%s%d" % ("ABC"[n], i), at, h, wt, wb, d, b, WINE, yard=y, r=.045 * wt)
-    s.shrouds(M[0], 60, -30, 5, 2.2, r=.17, steps=18); s.shrouds(M[1], 66, 8, 6, 2.2, r=.17, steps=20); s.shrouds(M[2], 62, 46, 4, 2.0, y=26, r=.15, steps=14)
-    for a, b in ((M[0](94), (0, 22, -98)), (M[0](62), (0, 28, -70)), (M[1](112), M[0](92)), (M[1](66), (0, 18, -30)), (M[2](84), M[1](66))): s.line(a, b, .18)
-    s.sheet("SailJib", [M[0](88) + V(0, 0, -2), M[0](87), (0, 34, -40), (0, 27, -88)], (4, 0, 0), WINE); s.sheet("SailJib2", [M[0](62) + V(0, 0, -2), M[0](61), (0, 28, -37), (0, 31, -64)], (3, 0, 0), WINE)
+    # the gate: a bone-shod ramp in her starboard side, a hoist over it; the catch comes in here
+    for z in (-6.6, 4.6): s.wood.box((14.9, 16.4, z), (1.5, 6.5, 1.1)); s.iron.box((15.2, 14, z), (1.7, .8, 1.3))
+    p = V(15.4, 15.2, -1); s.planks.box(p + V(1.5, -5.0, 0), (.6, 9.4, 9.6), rotz(.20))
+    for z in (-4.4, -1, 2.4): s.iron.box(p + V(1.85, -5.0, z + 1), (.35, 9.6, .7), rotz(.20))
+    for z in (-6.2, 4.2): s.line((15.2, 18.6, z), (18.2, 6.4, z * .8), .16)
+    s.spar((4, 12, 1.5), (19, 33, -1), .62, s.wood); s.line((19, 33, -1), (18.6, 14, -1), .16); s.iron.tube([(18.6, 14, -1), (18.6, 12.4, -1), (19.6, 11.6, -1), (20.3, 12.8, -1)], [.3, .34, .3, .05], 5, up=(0, 0, 1)); s.line((19, 33, -1), (6.2, 34, 6), .13)
+    # try-pots in a brick hearth: here the oil is boiled that lights the whole city
+    s.m("Hearth", "paintpale", 25, (.50, .40, .36)).box((-4.4, 12.4, -4), (7.4, 4.0, 5.2)); s.glow.box((-4.4, 11.7, -6.65), (4.2, 1.3, .2))
+    for x in (-6.1, -2.7): s.iron.loft([ring((x, 14 + y, -4), r, 11) for y, r in ((-.4, 1.0), (.6, 1.6), (1.6, 1.72), (1.6, 1.5), (.9, 1.35))]); s.m("Oil", "painttar", 40, (.7, .35, .3)).loft([ring((x, 15.1, -4), 1.36, 11), ring((x, 15.14, -4), 1.3, 11)])
+    s.iron.tube([(-8.6, 10.4, -4), (-8.6, 18.6, -4)], .7, 7, up=(1, 0, 0))
+    for i, p in enumerate(((-9.4, 11.6, 3), (-9.4, 11.6, 5.4), (-9.2, 13.9, 4.2), (-9.4, 11.6, 7.8), (-9.2, 13.9, 6.6), (9.8, 11.6, 13), (9.6, 11.6, 15.4), (-8.6, 17.2, -41), (-6.4, 17.2, -42))): s.barrel(p, 1.1, 2.6)
+    for sd in (1, -1):  # harpoons racked under the forward stairs, spare ones lashed to the shrouds
+        for i in range(4): h = V(sd * (4.6 + i * .8), 10.6, -34.4); s.wood.tube([h, h + V(0, 9.4, -.6)], .13, 4, up=(0, 0, 1)); b.loft([[h + V(x * w, y, -.6) for x in (-1, 1)] + [h + V(0, y, -.6 + w * .5)] for y, w in ((9.2, .14), (10.0, .5), (11.6, .03))])
+        s.anchor(-.63, 1.7, sd, .88)
+        for a_ in (-.32, .30, .56): s.fender(a_, 1.05, 3.8, sd, .97)
+    y = b
+    with s.falling():
+        a = s.mast(6, 10.4, 108, 2.3, .045, bands=8, breaks=10)
+        for i, (h, wt, wb, d, q) in enumerate(((62, 22, 24, 33, 9.4), (89, 16, 20.4, 25, 6.4), (108, 9.6, 14.6, 17, 3.6))): s.square("SailB%d" % i, a, h, wt, wb, d, q, WINE, yard=s.m("YardsMain", "bone", 50), r=.045 * wt, opens=((.05, .4), (.35, .75), (.75, 1))[i])
+        s.shrouds(a, 66, 8, 6, 2.2, r=.17, steps=20); s.line(a(112), (0, 91, -33), .18); s.line(a(66), (0, 18, -30), .18)
+        s.m("Masts", "wood_hull", 40).loft([ring(a(68) + V(0, dy, 0), r, 10) for dy, r in ((-.6, 2.4), (.2, 3.4), (3, 3.8), (3, 3.4), (.4, 2.8))])
+    M = [s.mast(-31, 10.4, 86, 1.9, .03), s.mast(44, 20, 68, 1.6, .07)]
+    for n, (at, rows) in enumerate(((M[0], ((57, 19, 21, 30, 8), (80, 13.5, 17.6, 21, 5.4), (92, 8.4, 12, 11, 3))), (M[1], ((58, 13, 15, 18, 5), (77, 9, 12.2, 17, 3.6))))):
+        for i, (h, wt, wb, d, q) in enumerate(rows): s.square("Sail%s%d" % ("AC"[n], i), at, h, wt, wb, d, q, WINE, yard=y, r=.045 * wt, opens=((.15, .5), (.45, .8), (.8, 1))[i])
+    s.shrouds(M[0], 60, -30, 5, 2.2, r=.17, steps=18); s.shrouds(M[1], 62, 46, 4, 2.0, y=26, r=.15, steps=14)
+    for q, e in ((M[0](94), (0, 22, -98)), (M[0](62), (0, 28, -70)), (M[1](84), (0, 66, 9))): s.line(q, e, .18)
+    s.sheet("SailJib", [M[0](88) + V(0, 0, -2), M[0](87), (0, 34, -40), (0, 27, -88)], (4, 0, 0), WINE, opens=(.5, .9)); s.sheet("SailJib2", [M[0](62) + V(0, 0, -2), M[0](61), (0, 28, -37), (0, 31, -64)], (3, 0, 0), WINE, opens=(0, .4))
     for sd in (1, -1):
         P = bez([(sd * 3, 34, 73), (sd * 9, 36, 76), (sd * 17, 42, 78), (sd * 22, 51, 76)], 8); y.tube(P, [2.2, 2.6, 2.8, 2.6, 2.1, 1.5, .8, .1], 7, .4, up=(0, 0, 1))  # the fluke over the stern
-        for z in np.linspace(-26, 24, 7): s.bow((sd * 14.4, 13.4, z), -sd * PI / 2, .8, y)
+        for z in np.linspace(-26, 24, 7):
+            if sd < 0 or not -9 < z < 7: s.bow((sd * 14.4, 13.4, z), -sd * PI / 2, .8, y)
         s.lantern(sd * 11, 32, 74, 1.4, (sd * 10, 31, 69))
-    s.windows(17, 5, 3.6, 5.0); s.windows(25, 4, 2.8, 3.6, tilt=.25)
-    s.hatch(-14, 10.4, 9, 10); s.hatch(20, 10.4, 7, 6); s.wheel(35, 20, 1.15, y); s.rudder(6.4, 1.2); s.bow((0, 19.6, -50), 0, 1.4, y); s.lantern(0, 40, 77, 2.0, (0, 32, 72))
+    s.windows(17, 5, 3.6, 5.0); s.windows(25, 4, 2.8, 3.6, tilt=.25); s.fan(11.2, 4.6, oak, 11, .7)
+    s.hatch(-18, 10.4, 7, 7); s.hatch(20, 10.4, 7, 6); s.coil((5, 10.5, 12), 1.4); s.coil((-3, 16.1, -46), 1.6, 4)
+    s.mended([(-.36, .50, 8, 1), (.22, .66, 7, 1), (.50, .50, 6.4, 1), (-.16, .52, 7, -1), (.40, .54, 7, -1)], (.52, .44, .42))
+    s.wheel(35, 20, 1.15, y); s.rudder(6.4, 1.2); s.bow((0, 19.6, -50), 0, 1.4, y); s.lantern(0, 40, 77, 2.0, (0, 32, 72)); s.places["lamp"] = (0, 43.4, 77)
     s.lantern(0, 30, -106, 2.2, (0, 24, -92))
+    s.solids = [((0, 23.7, 56), (17, 7.5, 13)), ((0, 22.4, -68), (13, 10, 20)), ((0, 21, -88), (6, 5, 24))]; s.beams = []
     return s
 
 
