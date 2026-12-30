@@ -493,7 +493,7 @@ local SKIN = {
 	Head = {
 		cut = { { { "Nick", 1, 0.55, 0, 0, -12 } }, { { "Lac", 2, 0.5, 0, 0, -10, true } }, { { "Skull", 1, 0.62, 0, 0, -8, true } } },
 		pierce = { { { "Slit", 1, 0.18, 0.2, -0.64, -32, false, FACE_STAB } }, { { "Slit", 1, 0.34, 0.2, -0.64, -32, true, FACE_STAB } }, { { "Skull", 2, 0.62, 0, 0, 30, true } } },
-		blunt = { { { "Egg", 1, 0.5, 0, 0, 0 } }, { { "Egg", 1, 0.5, 0, 0, 0 }, { "Split", 1, 0.4, 0, 0, -6, true } }, { { "Skull", 3, 0.66, 0, 0, 0, true } } },
+		blunt = { { { "Egg", 1, 0.56, 0, -0.14, 0 } }, { { "Egg", 1, 0.56, 0, -0.14, 0 }, { "Split", 1, 0.4, 0, 0, -6, true } }, { { "Skull", 3, 0.66, 0, 0, 0, true } } },
 	},
 	Eyes = {
 		cut = { { { "Nick", 1, 0.5, 0, 0.15, -8 } }, { { "BlackEye", 1, 0.54, 0, -0.02, 0 }, { "Lac", 2, 0.3, 0, 0.15, -8, true } }, { { "Swollen", 1, 0.62, 0, -0.03, 0 } } },
@@ -646,8 +646,10 @@ local MEND = {
 		Lamps = 6, LampFrom = 2, LampRange = 4, LampLight = 0.3, Needle = 0.035, NeedleSoft = 0.35, NeedleUp = 0.07, -- lights alive at once on this client, all without shadows; studs
 		Lift = 0.012, -- studs off the surface
 		CoverLeast = 0.35, -- half width a worn piece needs, as a share of the damage's length, to be what is torn
-		Overlaid = { Steps = 3, Under = 0.06, Rough = 0.04, RoughShare = 0.6, Away = 0.01, --[[ Rough = studs a point of the armour may stand off the line between its neighbours before it counts in full, RoughShare = and as how much of a strap; Away = what each further place of Clear costs ]] Hang = { UpperTorso = "Head" } }, -- Hang = pieces of another body part that hang over this one (the cape of a hood); points looked at each side of the middle of a tear for a strap on top; studs a piece may lie below the torn one and still count
+		Overlaid = { Steps = 3, Under = 0.06, Rough = 0.04, RoughShare = 0.4, RoughMost = 5, Bare = 4, Proud = 2.5, Other = 0.8, Unlike = 0.3, Away = 0.003, Tall = 0.2, Enough = 0.12, Smaller = { 0.82, 0.66 }, --[[ Rough = studs a point of the armour may stand off the line between its neighbours before it counts, RoughMost = how many times it can count (a gem more than a seam), RoughShare = as how much of a strap; Bare = what a spot past the armour's edge counts, Proud = what the highest thing under it counts, per stud; Other = what a spot of another material or colour counts, Unlike = how different that colour is (red, green and blue together); Away = what each further place of Clear costs; Tall = studs to each side from which a mark is looked at in five rows; Enough = share in the way that is let be, else the mark is made Smaller ]] Hang = { UpperTorso = "Head" } }, -- Hang = pieces of another body part that hang over this one (the cape of a hood); points looked at each side of the middle of a tear for a strap on top; studs a piece may lie below the torn one and still count
 		DrawnShade = 0.28, -- drawn garments and painted armour are darker than their tint (the drawing has its own shading): torn edges on them are taken this far to black
+		-- damage takes the colour of the armour where it lies (ArmourSurface.skin). Red cloth frays grey (Red = how much redder than its other colours, Padding = how far to Pad), or it would look like open flesh; Metal = how grey bare metal is; what shows through is the piece's own colour taken Inside to Dark
+		Spot = { Red = 0.1, Padding = 0.7, Pad = Color3.fromRGB(126, 118, 108), Metal = 0.7, Dark = Color3.fromRGB(20, 19, 21), Inside = 0.86 },
 		CurveRound = 6, -- how square armour meshes are across: 2 = a round tube, more = a flat front with rounded sides (fitted to the blocky bodies)
 		CurveMost = 0.95, -- how near the side of a curved piece damage still follows it (share of its half width)
 		Flip = { Core = true, RightArm = true, LeftLeg = true }, -- regions whose split metal lies the other way round, so that neighbours do not show one outline twice; not for pieces with a Flap, which would hang upward
@@ -690,14 +692,14 @@ local MEND = {
 	-- Softer bruises, swellings, grazes and dents (tools/injuries_v3/paint.py writes these lines). Used instead of the drawing of the same name as soon as
 	-- their sheets are uploaded (Sheets 9 and 10, 0 until then). The fourth number = size of the cell beside the old ones: these fill theirs. Two stages: the second fades.
 	Better = {
-		Bruise1_Fresh = { 9, 0, 0, 0.593 }, Bruise1_Closing = { 9, 1, 0, 0.593 }, Bruise2_Fresh = { 9, 2, 0, 0.529 }, Bruise2_Closing = { 9, 3, 0, 0.529 },
-		Bruise3_Fresh = { 9, 0, 1, 0.519 }, Bruise3_Closing = { 9, 1, 1, 0.519 }, BlackEye1_Fresh = { 9, 2, 1, 0.457 }, BlackEye1_Closing = { 9, 3, 1, 0.457 },
-		BlackEye2_Fresh = { 9, 0, 2, 0.473 }, BlackEye2_Closing = { 9, 1, 2, 0.473 }, Swollen1_Fresh = { 9, 2, 2, 0.504 }, Swollen1_Closing = { 9, 3, 2, 0.504 },
-		Egg1_Fresh = { 9, 0, 3, 0.483 }, Egg1_Closing = { 9, 1, 3, 0.483 }, Ribs1_Fresh = { 9, 2, 3, 0.810 }, Ribs1_Closing = { 9, 3, 3, 0.810 },
-		Ribs2_Fresh = { 10, 0, 0, 0.849 }, Ribs2_Closing = { 10, 1, 0, 0.849 }, Flank1_Fresh = { 10, 2, 0, 0.758 }, Flank1_Closing = { 10, 3, 0, 0.758 },
-		Graze1_Fresh = { 10, 0, 1, 0.535 }, Graze1_Closing = { 10, 1, 1, 0.535 }, Graze2_Fresh = { 10, 2, 1, 0.599 }, Graze2_Closing = { 10, 3, 1, 0.599 },
-		Closed1 = { 10, 0, 2, 0.717 }, Dent1 = { 10, 1, 2, 0.543 }, DentCrack1 = { 10, 2, 2, 0.512 }, Scuff1 = { 10, 3, 2, 0.579 },
-		Crush1 = { 10, 0, 3, 0.535 },
+		Bruise1_Fresh = { 9, 0, 0, 0.500 }, Bruise1_Closing = { 9, 1, 0, 0.500 }, Bruise2_Fresh = { 9, 2, 0, 0.438 }, Bruise2_Closing = { 9, 3, 0, 0.438 },
+		Bruise3_Fresh = { 9, 0, 1, 0.479 }, Bruise3_Closing = { 9, 1, 1, 0.479 }, BlackEye1_Fresh = { 9, 2, 1, 0.459 }, BlackEye1_Closing = { 9, 3, 1, 0.459 },
+		BlackEye2_Fresh = { 9, 0, 2, 0.475 }, BlackEye2_Closing = { 9, 1, 2, 0.475 }, Swollen1_Fresh = { 9, 2, 2, 0.469 }, Swollen1_Closing = { 9, 3, 2, 0.469 },
+		Egg1_Fresh = { 9, 0, 3, 0.415 }, Egg1_Closing = { 9, 1, 3, 0.415 }, Ribs1_Fresh = { 9, 2, 3, 0.769 }, Ribs1_Closing = { 9, 3, 3, 0.769 },
+		Ribs2_Fresh = { 10, 0, 0, 0.775 }, Ribs2_Closing = { 10, 1, 0, 0.775 }, Flank1_Fresh = { 10, 2, 0, 0.715 }, Flank1_Closing = { 10, 3, 0, 0.715 },
+		Graze1_Fresh = { 10, 0, 1, 0.517 }, Graze1_Closing = { 10, 1, 1, 0.517 }, Graze2_Fresh = { 10, 2, 1, 0.599 }, Graze2_Closing = { 10, 3, 1, 0.599 },
+		Closed1 = { 10, 0, 2, 0.678 }, Dent1 = { 10, 1, 2, 0.424 }, DentCrack1 = { 10, 2, 2, 0.438 }, Scuff1 = { 10, 3, 2, 0.579 },
+		Crush1 = { 10, 0, 3, 0.467 },
 	} :: { [string]: { number } },
 	-- body parts whose visible surface is another part of the character: marks are laid on that one when it is there
 	Shells = { Head = "ElysiumHeadShell" }, -- RaceBodies hides the real Head and draws the face on this shell
@@ -782,8 +784,9 @@ local MEND = {
 	-- Damage does not run across a strap, a buckle or another layer: when something lies on top of its place it moves to the first of
 	-- these that is free (shares of the face, from its own place), else to the one with the least on it. Regions left out stay put.
 	Clear = {
-		Torso = { { 0, 0 }, { 0, -0.2 }, { 0.32, -0.18 }, { 0.36, 0.06 }, { -0.08, 0.16 }, { 0.32, 0.2 } },
-		Core = { { 0, 0 }, { 0, 0.1 }, { -0.3, 0 }, { 0.12, 0.04 }, { -0.42, 0.06 } },
+		-- up and towards the left shoulder (minus is the body's left): the other side low down belongs to Core
+		Torso = { { 0, 0 }, { 0, -0.2 }, { -0.08, 0.16 }, { -0.08, -0.05 }, { -0.18, 0.06 }, { -0.18, -0.08 }, { -0.12, -0.18 }, { -0.2, 0.18 }, { 0.32, 0.22 }, { 0.42, 0.18 }, { -0.24, 0 }, { -0.24, -0.2 }, { -0.2, 0 } },
+		Core = { { 0, 0 }, { 0, 0.1 }, { -0.3, 0 }, { 0.12, 0.04 }, { -0.42, 0.06 }, { 0.1, 0.14 }, { -0.36, 0.14 } },
 		Arm = { { 0, 0 }, { 0, 0.15 }, { 0, -0.15 }, { 0.12, 0 }, { -0.12, 0 }, { 0, 0.28 }, { 0, -0.28 } },
 		Leg = { { 0, 0 }, { 0, 0.15 }, { 0, -0.15 }, { 0.12, 0 }, { -0.12, 0 }, { 0, 0.28 }, { 0, -0.28 } },
 		Head = { { 0, 0 }, { -0.16, 0 }, { 0.16, 0 }, { 0, 0.15 }, { 0, -0.15 }, { -0.3, 0.08 }, { -0.16, 0.2 } },

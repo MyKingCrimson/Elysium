@@ -1,6 +1,7 @@
 """Step 2: writes src/shared/ArmourSurfaceData.lua, the height of every worn armour model's front over its body part.
 python3 bake.py PLACE.rbxl GEODIR RBX.PY    Needs numpy, lz4, zstandard; RBX.PY = tools/smooth/rbx.py (reads a saved place).
 Which mesh belongs to which model, its size and its seat come from the place itself, so a pack that was never imported is left out.
+Or: python3 bake.py LOADED.pkl    with what dress.py saved of them.
 Run it again whenever armour comes in: a model that is not in the table falls back to the rougher fit in SpellFX.coverAt."""
 import glob, importlib.util, itertools, os, pickle, re, sys, warnings
 import numpy as np
@@ -36,10 +37,12 @@ def front(T, nx, ny, ext=.5):
     return h.reshape(ny, nx)
 
 def cells(T, unit, q=4):
-    """The highest point in each cell, so that what is laid on it is never buried; a cell counts as covered when half of it is."""
+    """The height in the middle of each cell, raised by whatever stands proud of the cell's own slope, so that what is laid on it is neither buried
+    nor held off a slanted plate by the highest corner of each cell; a cell counts as covered when half of it is."""
     nx, ny = GRID[unit]
     B = front(T, nx * q, ny * q).reshape(ny, q, nx, q).transpose(0, 2, 1, 3).reshape(ny, nx, q * q)
-    G = np.nanmax(B, 2); G[np.isfinite(B).mean(2) < .5] = np.nan
+    g = (np.arange(q) + .5) / q - .5; A = np.stack([np.ones(q * q), np.tile(g, q), np.repeat(g, q)], 1); full = np.where(np.isfinite(B), B, np.nanmean(B, 2)[..., None])
+    fit = np.nan_to_num(full) @ np.linalg.pinv(A).T; proud = np.nanmax(B - fit @ A.T, 2); G = np.minimum(np.nanmax(B, 2), fit[..., 0] + proud); G[np.isfinite(B).mean(2) < .5] = np.nan
     return G
 
 def pack(G):
@@ -73,7 +76,7 @@ def load(place, geo_dir, rbx):
     return models, good
 
 if __name__ == '__main__':
-    models, good = load(*sys.argv[1:4])
+    models, good = pickle.load(open(sys.argv[1], 'rb')) if sys.argv[1].endswith('.pkl') else load(*sys.argv[1:4])
     rows, missing, texts = [], [], {}
     for name in sorted(models):
         unit, hinge = models[name][1], models[name][2]

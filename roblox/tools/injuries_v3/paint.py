@@ -74,16 +74,16 @@ def stipple(c, seed, density, count, small=.45, large=1.15, colour=CORE, alpha=.
 def spread(seed, rx, ry, ragged=.5):
     """How deep the blood lies, 0..1: one irregular pool whose rim is pulled about, never circles stuck together."""
     wx, wy = (noise(seed + 1, 46) - .5) * 58 * ragged, (noise(seed + 2, 46) - .5) * 58 * ragged; fx, fy = (noise(seed + 3, 13) - .5) * 15 * ragged, (noise(seed + 4, 13) - .5) * 15 * ragged
-    r = np.hypot((X + wx + fx) / rx, (Y + wy + fy) / ry); return clip(1 - r) * step(np.hypot(X / (rx * 1.35), Y / (ry * 1.35)), 1, .8)
+    r = np.hypot((X + wx + fx) / rx, (Y + wy + fy) / ry); return clip(1 - r) * step(np.hypot(X / rx, Y / ry), 1.12, .62)
 def wash(c, seed, f, stage, strength=1.0, dots=1100, heart=1.0):
     """Paints a pool: a wide haze, plum over it, blue-black in uneven clouds; later only olive with a brownish heart."""
-    big, mid, fine = noise(seed + 5, 34), noise(seed + 6, 15), noise(seed + 7, 5); grain = .82 + .36 * (fine - .5)
+    big, mid, fine = noise(seed + 5, 34), noise(seed + 6, 15), noise(seed + 7, 5); grain = .9 + .14 * (fine - .5)
     f = blur(f, 1.2); f = np.where(f > .004, f, 0); there = step(f, 0, .1)
     if stage == 0:
         c.paint(HAZE, step(f, .0, .42) * .46 * strength * grain)
-        c.paint(PLUM, step(f + (big - .5) * .34 + (mid - .5) * .18, .2, .58) * .6 * strength * grain * there)
-        c.paint(CORE, step(f + (big - .5) * .62 + (mid - .5) * .4, .42, .84) * .62 * strength * heart * grain * there)
-        stipple(c, seed + 8, step(f, .1, .34) * (1 - .4 * step(f, .4, .8)) * (.04 + mid ** 3), int(dots * strength), .35, .9, alpha=.42)
+        c.paint(PLUM, step(f + (big - .5) * .34 + (mid - .5) * .12, .16, .62) * .6 * strength * grain * there)
+        c.paint(CORE, step(f + (big - .5) * .62 + (mid - .5) * .26, .38, .9) * .62 * strength * heart * grain * there)
+        stipple(c, seed + 8, step(f, .1, .34) * (1 - .4 * step(f, .4, .8)) * (.04 + mid ** 3), int(dots * .5 * strength), .35, .85, alpha=.3)
     else:
         c.paint(OLIVE, step(f, .0, .36) * .34 * strength * grain)
         c.paint(OLIVE_DEEP, step(f + (big - .5) * .5, .28, .75) * .26 * strength * grain)
@@ -100,14 +100,16 @@ def bruise3(c, s): wash(c, 330, np.maximum(spread(330, 40, 50), .8 * spread(338,
 def flank(c, s): # long, and sunk downwards as blood does
     f = np.maximum(spread(440, 96, 46, .75), .75 * spread(451, 70, 66, .9) * step(Y, -20, 30)); wash(c, 440, f, s, 1, 1900)
 def ribs(c, s, broken):
-    f = spread(550 + broken, 92, 62, .7); bands = np.zeros((N, N), np.float32); wob = (noise(556, 40) - .5) * 16
+    f = spread(550 + broken, 98, 64, .62); bands = np.zeros((N, N), np.float32); wob = (noise(556, 40) - .5) * 16
     for i in range(-2, 3): bands = np.maximum(bands, np.exp(-((Y - i * 25 - X * X * .0021 + X * .1 + wob) / 8.5) ** 2))
     wash(c, 550 + broken, clip(f * (.42 + 1.05 * bands) + .1 * step(f, 0, .3)), s, 1, 1700, .8 + .3 * broken)
     if broken and s == 0: # the rib has given: a shallow step, lit above, shaded below
         for sgn, col, a in ((-1, PALE, .3), (1, INK, .5)): c.paint(col, blur(line(bow(-26, 6 + sgn * 3, 30, -4 + sgn * 3, 5), 6), 1.8) * a)
 def egg(c, s):
     wash(c, 660, spread(660, 54, 46, .32), s, .85, 700, .8)
-    if s == 0: dome(c, 0, 0, 40, 34, 1.0); stipple(c, 668, step(np.hypot(X / 24, (Y + 4) / 17), 1, .2) * noise(669, 4) ** 3, 260, .4, .9, INK, .5)
+    if s == 0: # a soft bump: one light side, the other falls into shade, no ring
+        r = np.hypot(X / 44, Y / 38); side = (X * .55 + Y) / 34; body = step(r, 1.05, .3)
+        c.paint(INK, blur(body * step(side, .05, 1.1), 5) * .5); c.paint(PALE, blur(body * step(-side, .05, .95) * step(r, .95, .4), 4) * .5)
 def eye_pool(seed, heavy):
     under = step(Y, -26, 14); r = np.hypot((X + (noise(seed, 30) - .5) * 14) / 50, (Y - 7 + (noise(seed + 1, 30) - .5) * 12) / 38); return clip(1.12 - r) * (.4 + .6 * under + .1 * heavy) * (1 - .93 * step(np.hypot(X / 23, (Y + 3) / 14), 1.25, .8))
 def blackeye(c, s, heavy):
@@ -133,16 +135,14 @@ def graze(c, s, seed):
     if s == 0: stipple(c, seed + 5, step(np.hypot(X / 52, Y / 17), 1, .3), 240, .4, 1.2, INK, .6)
 def bowl(c, seed, rx, ry, deep):
     """A hollow beaten into a hard surface: a height field with the metal crumpled round it, lit from above. No drawn outline, or it reads as a lens of glass."""
-    t = np.arctan2(Y / ry, X / rx); wob = 1 + (noise(seed, 70, 2) - .5) * .36; r = np.hypot(X / rx, Y / ry) * wob
-    folds = np.abs(np.sin(t * 2 + (noise(seed + 2, 40) - .5) * 5 + seed)) ** .5 * step(r, .25, .8) * step(r, 1.3, .9)     # creases run from the rim inwards
-    facets = np.abs(noise(seed + 4, 26, 2) - .5) * 2
-    h = blur(-15 * step(r, 1.05, .15) + 1.7 * np.exp(-((r - 1.06) / .09) ** 2) + 1.5 * folds * step(r, 1.25, .8) + .7 * facets * step(r, 1.1, .6), .7)
-    gy, gx = np.gradient(h, 1 / S); light = -(gy * .9 + gx * .35) * -1     # y runs down: a wall that falls away from the light above is dark
-    lit, dark = clip(light * 1.25), clip(-light * 1.25); near = step(r, 1.5, 1.15)
-    c.paint((30, 28, 34), blur(step(r, 1.1, .4), 2) * .16 * deep); c.paint((30, 28, 34), step(dark, 0, .95) * near * .78 * deep); c.paint((255, 255, 255), step(lit, .12, .95) * near * .95 * deep)
+    r = np.hypot(X / rx, Y / ry) * (1 + (noise(seed, 80, 2) - .5) * .3); t = np.arctan2(Y / ry, X / rx)
+    folds = np.clip(np.sin(t * 5 + (noise(seed + 2, 60) - .5) * 4), 0, 1) ** 3 * step(r, .45, .85) * step(r, 1.25, .95)     # a few soft creases at the rim
+    h = blur(-15 * step(r, 1.15, 0) + .8 * np.exp(-((r - 1.1) / .13) ** 2) + 1.1 * folds, 2)
+    gy, gx = np.gradient(h, 1 / S); light = gy * .92 + gx * .3; near = step(r, 1.35, 1.05)     # y runs down: a wall that falls away from the light above is dark
+    c.paint((30, 28, 34), blur(step(r, 1.05, .2), 2) * .2 * deep); c.paint((30, 28, 34), step(-light, .04, .62) * near * .8 * deep); c.paint((255, 255, 255), step(light, .1, .75) * near * .62 * deep)
     rng = np.random.default_rng(seed + 1)
-    for i in range(8):
-        x, y = rng.normal() * rx * .3, rng.normal() * ry * .3; c.paint((255, 255, 255) if i % 2 else (30, 28, 34), line(bow(x - 7, y + 2, x + 6 + 6 * rng.random(), y - 2, .6), .9) * .4)
+    for i in range(5):
+        x, y = rng.normal() * rx * .28, rng.normal() * ry * .28; c.paint((255, 255, 255) if i % 2 else (30, 28, 34), line(bow(x - 7, y + 2, x + 6 + 6 * rng.random(), y - 2, .6), .9) * .3)
 def dent(c, s): bowl(c, 1100, 46, 38, 1)
 def dentcrack(c, s):
     bowl(c, 1200, 47, 39, 1); rng = np.random.default_rng(1207)
@@ -155,10 +155,11 @@ def scuff(c, s): # the surface rubbed up: short pale fibres one way, a little gr
     for i in range(120):
         y = rng.normal() * 12; x = rng.normal() * 27; ln = 4 + 15 * rng.random(); lit = rng.random() < .62
         c.paint((255, 255, 255) if lit else (40, 36, 38), line(bow(x - ln / 2, y + 1, x + ln / 2, y - 1.5, rng.normal(), 5), .7 + .8 * rng.random()) * (.14 + .3 * rng.random()))
-def crush(c, s): # pressed in and creased: each fold shaded above, lit below
-    f = spread(1400, 62, 42, .4); c.paint((40, 36, 38), step(f, 0, .7) * .5); rng = np.random.default_rng(1403)
-    for x0, y0, x1, y1, sag, w in ((-46, -4, 34, -17, 9, 3.2), (-27, 12, 45, 3, 7, 3.6), (-33, 24, 12, 22, 4, 2), (4, -27, 34, -30, 3, 1.8), (-44, 5, -18, 9, -3, 1.8), (22, 15, 42, 13, 2, 1.6)):
-        p = bow(x0, y0, x1, y1, sag, 18, .22, rng); c.paint((255, 255, 255), blur(line([(x, y + 2.8, q) for x, y, q in p], w * 1.5), 1.3) * .5); c.paint((26, 23, 25), blur(line([(x, y - 1.8, q) for x, y, q in p], w * 2.6), 2) * .6); c.paint((20, 18, 20), line(p, w * .4) * .8)
+def crush(c, s): # one shallow hollow pressed into something soft, with a few creases drawn towards it
+    r = np.hypot(X / 56, Y / 40) * (1 + (noise(1401, 70, 2) - .5) * .4); h = blur(-13 * step(r, 1.05, .05) + 1.2 * np.exp(-((r - 1.02) / .14) ** 2), 1.5); gy, gx = np.gradient(h, 1 / S); light = gy * .9 + gx * .35
+    c.paint((40, 36, 38), step(r, 1.05, .1) * .22); c.paint((26, 23, 25), step(-light, .02, .8) * .72); c.paint((255, 255, 255), step(light, .1, .9) * .5)
+    for x0, y0, x1, y1, sag, w in ((-50, -6, 14, 2, 5, 3), (-8, 5, 50, -8, 4, 3), (-22, 26, 24, 15, -4, 2.4)):
+        p = bow(x0, y0, x1, y1, sag, 18); c.paint((26, 23, 25), blur(line([(x, y - 1.2, q) for x, y, q in p], w * 2.2), 1.6) * .6); c.paint((255, 255, 255), blur(line([(x, y + 2.4, q) for x, y, q in p], w * 1.5), 1.2) * .36)
 
 TWO = [('Bruise1', bruise1), ('Bruise2', bruise2), ('Bruise3', bruise3), ('BlackEye1', lambda c, s: blackeye(c, s, 0)), ('BlackEye2', lambda c, s: blackeye(c, s, 1)), ('Swollen1', swollen), ('Egg1', egg), ('Ribs1', lambda c, s: ribs(c, s, 0)), ('Ribs2', lambda c, s: ribs(c, s, 1)), ('Flank1', flank), ('Graze1', lambda c, s: graze(c, s, 1500)), ('Graze2', lambda c, s: graze(c, s, 1610))]
 ONE = [('Closed1', closed), ('Dent1', dent), ('DentCrack1', dentcrack), ('Scuff1', scuff), ('Crush1', crush)]

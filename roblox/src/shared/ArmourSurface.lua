@@ -1,13 +1,14 @@
 --!strict
 -- Purpose: where the front of a worn armour piece really is, so that damage lies on it instead of on its box.
--- Dependencies: ArmourSurfaceData (written by tools/wounds3d/surface/bake.py from the armour's own meshes).
+-- Dependencies: ArmourSurfaceData, ArmourPaintData (written by tools/wounds3d/surface/bake.py and bake_paint.py from the armour's own meshes and textures).
 -- Public API: ArmourSurface.of(piece, host) -> Surface?; surface.at(x, y) -> studs out from the middle of the host, or nil where the armour leaves it bare;
---   surface.near(x, y) -> the same, but where it is bare the nearest height. x, y = studs from the host's middle, along its own X and Y.
+--   surface.near(x, y) -> the same, but where it is bare the nearest height; surface.skin(x, y) -> "metal" or "soft", and its colour there (nil = the dye of the item), or nil when unknown. x, y = studs from the host's middle, along its own X and Y.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Data = require(ReplicatedStorage:WaitForChild("ArmourSurfaceData"))
+local Paint = require(ReplicatedStorage:WaitForChild("ArmourPaintData"))
 
-export type Surface = { at: (x: number, y: number) -> number?, near: (x: number, y: number) -> number }
+export type Surface = { at: (x: number, y: number) -> number?, near: (x: number, y: number) -> number, skin: (x: number, y: number) -> (string?, Color3?) }
 type Shape = { nx: number, ny: number, mirrored: boolean, real: { boolean }, high: { number } }
 
 local CFG = {
@@ -78,7 +79,8 @@ function ArmourSurface.of(piece: BasePart, host: BasePart): Surface?
 	local scale = model and model:GetAttribute(CFG.Scale)
 	if not model or typeof(scale) ~= "Vector3" then return nil end
 	local part = string.gsub(string.gsub(host.Name, "^Left", ""), "^Right", "")
-	local shape = if Data.Models[model.Name .. "^"] and swung(model, host) then shapeOf(model.Name .. "^", part) else nil
+	local open = Data.Models[model.Name .. "^"] ~= nil and swung(model, host)
+	local shape = if open then shapeOf(model.Name .. "^", part) else nil
 	shape = shape or shapeOf(model.Name, part)
 	if not shape then return nil end
 	local nx, ny, high, real = shape.nx, shape.ny, shape.high, shape.real
@@ -98,6 +100,23 @@ function ArmourSurface.of(piece: BasePart, host: BasePart): Surface?
 	end
 	return {
 		near = near,
+		skin = function(x: number, y: number): (string?, Color3?)
+			local index = Paint.Models[model.Name .. (if open then "^" else "")]
+			local flip = false
+			if not index and string.sub(model.Name, -1) == "L" then
+				index, flip = Paint.Models[string.sub(model.Name, 1, -2)], true
+			end
+			if not index then return nil, nil end
+			local across = x / scale.X
+			if flip then across = -across end
+			local col = math.clamp(math.floor((across + 0.5) * Paint.Columns), 0, Paint.Columns - 1)
+			local row = math.clamp(math.floor((y / scale.Y + 0.5) * Paint.Rows), 0, Paint.Rows - 1)
+			local sign = string.byte(Paint.Cells[index], row * Paint.Columns + col + 1)
+			if sign == 32 then return nil, nil end
+			local number = (if sign > 92 then sign - 1 else sign) - Paint.First
+			if number < 2 then return if number == 1 then "metal" else "soft", nil end
+			return if number - 2 >= Paint.Soft then "metal" else "soft", Color3.fromHex(Paint.Colours[number - 1])
+		end,
 		at = function(x: number, y: number): number?
 			local cx, cy = cell(x, y)
 			return if real[math.round(cy) * nx + math.round(cx) + 1] then near(x, y) else nil

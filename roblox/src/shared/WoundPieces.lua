@@ -21,6 +21,7 @@ export type Options = {
 	host: BasePart, -- what it is welded to
 	parent: Instance,
 	tint: Color3, -- the worn material's colour
+	inside: Color3?, -- what shows through a hole in a known piece of armour
 	skin: Color3, -- what shows through the hole
 	quality: number,
 	turn: number, -- degrees, as placed: only read to follow a Curve
@@ -228,7 +229,7 @@ function Wounds.new(options: Options): Wound
 	local bent: { Piece } = {} -- pieces with bones: edge and hole
 	local edge = if kind.Edge then take(kind.Edge, even, options, worn:Lerp(Color3.new(1, 1, 1), kind.Lighten or 0), material) else nil
 	if edge then table.insert(bent, edge) end
-	if kind.Hole then table.insert(bent, take(kind.Hole, even, options, kind.Inside or options.skin:Lerp(options.tint, CFG.HoleCloth):Lerp(Color3.new(0, 0, 0), CFG.HoleShade), Enum.Material.SmoothPlastic)) end
+	if kind.Hole then table.insert(bent, take(kind.Hole, even, options, options.inside or kind.Inside or options.skin:Lerp(options.tint, CFG.HoleCloth):Lerp(Color3.new(0, 0, 0), CFG.HoleShade), Enum.Material.SmoothPlastic)) end
 	local flap = if kind.Flap and quality >= CFG.FlapFrom then take(kind.Flap, even, options, worn, material) else nil
 	local seam: { { number } }? = if kind.Edge then Data[kind.Edge].Seam else nil
 	local rows: { { { number } } }? = if kind.Edge or kind.Ink then Data[kind.Edge or kind.Ink].Rows else nil -- several seams: one per claw or jaw

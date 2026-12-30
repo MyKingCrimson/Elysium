@@ -1,4 +1,4 @@
-<!doctype html><html><body style="margin:0"><script type="importmap">{"imports":{"three":"../inj/node_modules/three/build/three.module.js","three/addons/":"../inj/node_modules/three/examples/jsm/"}}</script><script src="pieces.data.js"></script><script src="armour.js"></script>
+<!doctype html><html><body style="margin:0"><script type="importmap">{"imports":{"three":"../inj/node_modules/three/build/three.module.js","three/addons/":"../inj/node_modules/three/examples/jsm/"}}</script><script>document.write(`<script src="${new URLSearchParams(location.search).get('frames') === 'old' ? 'pieces.old' : 'pieces.data'}.js"><\/script>`)</script><script src="armour.js"></script>
 <script>document.write(`<script src="${new URLSearchParams(location.search).get('frames') || 'new'}.js"><\/script>`)</script><script type="module">
 // Damage on the game's real armour with its own textures (test/run_check.py --dressed, surface/dress.py + textured.py), as the game's code puts it. renderAt([scene names], frame, view); ?w=&h=
 import * as THREE from 'three';

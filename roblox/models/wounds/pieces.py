@@ -273,11 +273,11 @@ def creature_pieces():
     ps = [raked('InjuryClawInk', claw_line), raked('InjuryClawHairline', lambda k: claw_line(k, 20, .42)), bite_ink('InjuryBiteInk'),
         raked('ClawedClothEdge', lambda k: lips('', cloth(k), .02, .03, .9)), raked('ClawedClothHole', lambda k: hole('', cloth(k))),
         raked('ClawedLeatherEdge', lambda k: lips('', hide(k), .021, .026, .4)), raked('ClawedLeatherHole', lambda k: hole('', hide(k))),
-        raked('ClawedPlateEdge', lambda k: facets(lips('', steel(k), .017, .018, .5, floor=True))),
+        raked('ClawedPlateEdge', lambda k: facets(lips('', steel(k), .011, .018, .6, floor=True))),
         bitten('BittenClothEdge', .015, .02, .6, 'edge', 1.5), bitten('BittenClothHole', .015, .02, .6, 'hole', 1.5),
         bitten('BittenLeatherEdge', .014, .016, .45, 'edge', 1.35), bitten('BittenLeatherHole', .014, .016, .45, 'hole', 1.35),
         raked('ClawedMailEdge', mail), bitten_mail('BittenMailEdge'),
-        facets(bitten('BittenPlateEdge', .022, .03, .22, 'edge', 1.3, n=8, floor=True))]
+        facets(bitten('BittenPlateEdge', .007, .016, .42, 'edge', 1.3, n=8, floor=True))]
     for p in ps: p.set = 'Creature'; p.rows = rows_of('bite' if 'Bit' in p.name else 'claw') if p.name.endswith(('Edge', 'Ink')) else None
     return ps
 
@@ -289,7 +289,7 @@ def pieces():
     stitch = [(-.05 * math.sin(math.tau * (i / 20 - .5)) + .05 * math.cos(math.pi * (i / 20 - .5)), -.5 + i / 20, .02 + .11 * math.sin(math.pi * i / 20) ** .7) for i in range(21)]
     return [lips('TornClothEdge', cloth, .042, .05, .5), hole('TornClothHole', cloth), flap('TornClothFlap', cloth),
         lips('TornLeatherEdge', hide, .036, .035, .3), hole('TornLeatherHole', hide), flap('TornLeatherFlap', hide),
-        facets(lips('SplitPlateEdge', plate, .04, .035, .4, floor=True, corner=0.0585)), puncture('StabbedPlate'), ink_line('InjuryInkLine'), ink_dot('InjuryInkDot'),
+        facets(lips('SplitPlateEdge', plate, .026, .035, .5, floor=True, corner=.02)), puncture('StabbedPlate'), ink_line('InjuryInkLine'), ink_dot('InjuryInkDot'),
         tube(Piece('GoldStitch'), stitch, .018), tube(Piece('GoldRing'), [(math.cos(a) * .5, math.sin(a) * .5, 0) for a in np.linspace(0, math.tau, 48, endpoint=False)], .02, closed=True)], \
         {'TornClothEdge': cloth, 'TornLeatherEdge': hide, 'SplitPlateEdge': plate}
 

@@ -1588,6 +1588,30 @@ local function pieceColor(piece: BasePart): Color3
 	return if typeof(told) == "Color3" then told:Lerp(Color3.new(0, 0, 0), MEND.Pieces.DrawnShade) else piece.Color
 end
 
+-- What is torn at a spot (studs from the host's middle) and its colour there: a known surface tells it for that very spot, else the item does.
+local function wornAt(piece: BasePart, under: ArmourSurface.Surface?, spot: Vector3): (string, Color3)
+	local style = materialOf(piece)
+	if under then
+		local kind, seen = under.skin(spot.X, spot.Y)
+		if kind then
+			local shown = seen or pieceColor(piece)
+			local grey = 0.299 * shown.R + 0.587 * shown.G + 0.114 * shown.B
+			-- torn red cloth reads as open flesh: its frayed edge shows the grey padding instead. Bare metal has next to no colour of its own.
+			local rule = MEND.Pieces.Spot
+			local red = shown.R - math.max(shown.G, shown.B)
+			local pale = if kind == "metal" then rule.Metal elseif red > rule.Red then rule.Padding else 0
+			local toward = if kind == "metal" then Color3.new(grey, grey, grey) else rule.Pad
+			return if kind == "metal" then "plate" elseif style == "leather" then "leather" else "cloth", shown:Lerp(toward, pale)
+		end
+	end
+	return style, pieceColor(piece)
+end
+
+-- Where a mark lies on its body part, from the part's middle.
+local function spotOf(host: BasePart, axes: { Vector3 }, def: any, vary: Vector3): Vector3
+	return axes[2] * ((def.at[1] + vary.X) * math.abs(axes[2]:Dot(host.Size))) + axes[3] * ((def.at[2] + vary.Y) * math.abs(axes[3]:Dot(host.Size)))
+end
+
 -- The colour of the drawn garment over a body part (Shirt or Pants tint), or nil where the part is bare.
 local function clothOver(character: Model, host: BasePart): Color3?
 	for class, names in MEND.Clothing :: { [string]: any } do
@@ -1615,31 +1639,50 @@ local function varyOf(regionId: string, seed: number?): Vector3
 end
 
 -- How much of a tear's length has something else lying on the piece it is in, 0 to 1. Pieces are read as the boxes they are, turned as they are.
-local function overlaid(host: BasePart, axes: { Vector3 }, def: any, pieces: { BasePart }, over: { BasePart }, vary: Vector3): number
+local function overlaid(host: BasePart, axes: { Vector3 }, def: any, pieces: { BasePart }, over: { BasePart }, vary: Vector3, share: number?): number
 	local top, torn, under = coverAt(host, axes, def, pieces, vary)
 	if not top or not torn then return 0 end
 	local out, across, up = axes[1], axes[2], axes[3]
-	local spot = across * ((def.at[1] + vary.X) * math.abs(across:Dot(host.Size))) + up * ((def.at[2] + vary.Y) * math.abs(up:Dot(host.Size)))
+	local spot = spotOf(host, axes, def, vary)
+	local long = def.long * (share or 1)
 	local turn = math.rad((def.turn or 0) + vary.Z)
 	local along = across * math.cos(turn) + up * math.sin(turn)
 	local rule = MEND.Pieces.Overlaid
-	local hits = 0
+	local hits, worst = 0, 0
 	if under then
 		-- ledges, folds and gaps in the armour under the tear count too, over its whole width: it lies best where the piece is calm
 		local beside = up * math.cos(turn) - across * math.sin(turn)
-		local gap, tall = def.long / 2 / rule.Steps, WoundPieces.tall(def.piece) * def.long / 2
-		for row = -1, 1 do
+		local gap, tall = long / 2 / rule.Steps, WoundPieces.tall(def.piece) * long / 2
+		local rows = if tall > rule.Tall then 2 else 1 -- a wide mark is looked at in five rows, a narrow one in three
+		local high, low = spot + beside * tall, spot - beside * tall
+		local kind, colour = under.skin(spot.X, spot.Y)
+		local lean = (under.near(high.X, high.Y) - under.near(low.X, low.Y)) / 2 -- the whole mark is seated at this slant
+		for row = -rows, rows do
 			for step = -rule.Steps, rule.Steps do
-				local at = spot + along * (step * gap) + beside * (row * tall)
+				local at = spot + along * (step * gap) + beside * (row / rows * tall)
 				local before, after = at - along * gap, at + along * gap
 				local height = under.at(at.X, at.Y)
 				-- bones bend with the surface from one to the next; what they cannot follow is a break between them
-				hits += (if height then math.min(1, math.abs((under.near(before.X, before.Y) + under.near(after.X, after.Y)) / 2 - height) / rule.Rough) * rule.RoughShare else 1) / 3
+				local broken = height and math.abs((under.near(before.X, before.Y) + under.near(after.X, after.Y)) / 2 - height)
+				if height and row ~= 0 then
+					-- across its width it is stiff: where the armour falls away from that slant or bulges through it, it would stand off
+					local centre = at - beside * (row / rows * tall)
+					broken = math.max(broken, math.abs(height - under.near(centre.X, centre.Y) - lean * row / rows))
+				end
+				hits += (if broken then math.min(rule.RoughMost, broken / rule.Rough) * rule.RoughShare else rule.Bare) / (rows * 2 + 1)
+				if broken then worst = math.max(worst, broken) end
+				-- a buckle, a gem, a strap or another cloth: made of something else than what is torn
+				local other, seen = under.skin(at.X, at.Y)
+				if other ~= kind then
+					hits += rule.Other / (rows * 2 + 1)
+				elseif colour and seen then
+					hits += rule.Other * math.clamp((math.abs(colour.R - seen.R) + math.abs(colour.G - seen.G) + math.abs(colour.B - seen.B)) / rule.Unlike - 0.5, 0, 1) / (rows * 2 + 1)
+				end
 			end
 		end
 	end
 	for step = -rule.Steps, rule.Steps do
-		local at = spot + along * (step / rule.Steps * def.long / 2)
+		local at = spot + along * (step / rule.Steps * long / 2)
 		for _, piece in over do
 			if piece == torn or piece.Transparency >= 1 or (under and piece.Parent == torn.Parent) then continue end -- a known surface has all of its model in it
 			local rel = host.CFrame:ToObjectSpace(piece.CFrame)
@@ -1652,7 +1695,7 @@ local function overlaid(host: BasePart, axes: { Vector3 }, def: any, pieces: { B
 			end
 		end
 	end
-	return hits / (rule.Steps * 2 + 1)
+	return hits / (rule.Steps * 2 + 1) + math.max(0, worst - rule.Rough) * rule.Proud -- one gem that sticks through is worse than many shallow folds
 end
 
 -- The shift that takes an injury off straps and buckles and out from under other layers (SpellData: Clear); its own when nothing is in the way.
@@ -1673,8 +1716,8 @@ local function clearOf(character: Model, regionId: string, recipe: any, armour: 
 			local pieces, axes = armour[hostName], FACES[def.face]
 			local host = character:FindFirstChild(hostName)
 			if def.wear and def.piece and pieces and axes and host and host:IsA("BasePart") then
-				local _, torn = coverAt(host, axes, def, pieces, moved)
-				if torn and materialOf(torn) == def.wear then most = math.max(most, overlaid(host, axes, def, pieces, all[hostName] or pieces, moved)) end
+				local _, torn, under = coverAt(host, axes, def, pieces, moved)
+				if torn and wornAt(torn, under, spotOf(host, axes, def, moved)) == def.wear then most = math.max(most, overlaid(host, axes, def, pieces, all[hostName] or pieces, moved)) end
 			end
 		end
 		if most == 0 and index == 1 then return moved end
@@ -1851,17 +1894,22 @@ local function makeMark(character: Model, regionId: string, def: any, armour: { 
 	end
 	local ends = if def.wrap then wrapEnds(host, def, armour[hostName], (def.at[2] + vary.Y) * host.Size.Y) else nil
 	if def.wrap and not ends then return nil end
-	local cover, piece, under = coverAt(host, axes, def, armour[hostName], vary)
+	local pieces = armour[hostName]
+	local cover, piece, under = coverAt(host, axes, def, pieces, vary)
 	if def.still and not def.wrap and not cover then
 		-- the wedge lies on the band, so as deep as the body is there
 		cover = math.abs(axes[1]:Dot(host.Size)) / 2 - sunkAt(host, axes[1], Vector3.new(0, (def.at[2] + vary.Y) * host.Size.Y, 0))
 	end
-	local hard = piece ~= nil and pieceLook(piece) == "plate"
+	local made: string?, shown: Color3 = nil, host.Color
+	if piece then
+		made, shown = wornAt(piece, under, spotOf(host, axes, def, vary))
+	end
+	local hard = piece ~= nil and (if under then made == "plate" else pieceLook(piece) == "plate")
 	-- soft armour tears like cloth, in its own colour; else the drawn garment, if any
-	local cloth = if hard then nil elseif piece then piece.Color else clothOver(character, host)
+	local cloth = if hard then nil elseif piece then (if under then shown else piece.Color) else clothOver(character, host)
 	-- anatomical marks: what covers the spot decides which drawings show (SpellData: anatomy)
 	local garment = if piece then nil else clothOver(character, host)
-	if def.wear and def.wear ~= (if piece then materialOf(piece) elseif garment then "cloth" else nil) then return nil end
+	if def.wear and def.wear ~= (if piece then made elseif garment then "cloth" else nil) then return nil end
 	if def.on == "bare" and (piece or garment) then return nil end
 	if def.on == "open" and piece then return nil end
 	if def.on == "plate" and not hard then return nil end
@@ -1878,9 +1926,18 @@ local function makeMark(character: Model, regionId: string, def: any, armour: { 
 		local rule = MEND.Pieces
 		local over = rule.Flip[regionId] and rule.Kinds[def.piece].Edge and not rule.Kinds[def.piece].Flap
 		local turn = -((def.turn or 0) + live.dturn) + (if over then 180 else 0)
+		-- where even the best spot is uneven the damage is smaller, so that it ends beside a buckle or a ledge instead of crossing it
+		local share = 1
+		if under and piece and pieces then
+			for _, smaller in rule.Overlaid.Smaller do
+				if overlaid(host, axes, def, pieces, pieces, vary, share) <= rule.Overlaid.Enough then break end
+				share = smaller
+			end
+		end
 		local curve = curveUnder(live, piece, under)
-		local wound = WoundPieces.new({ kind = def.piece, length = def.long, host = host, parent = fxFolder(),
-			tint = if garment then garment:Lerp(Color3.new(0, 0, 0), MEND.Pieces.DrawnShade) elseif piece then pieceColor(piece) else host.Color, skin = host.Color,
+		local wound = WoundPieces.new({ kind = def.piece, length = def.long * share, host = host, parent = fxFolder(),
+			tint = if garment then garment:Lerp(Color3.new(0, 0, 0), MEND.Pieces.DrawnShade) elseif piece then shown else host.Color, skin = host.Color,
+			inside = if under and piece then shown:Lerp(MEND.Pieces.Spot.Dark, MEND.Pieces.Spot.Inside) else nil,
 			quality = level(), turn = turn, healing = healing, curve = curve, wet = wetBodies[character] })
 		local spot, across, top, out = seat(live, MEND.Pieces.Lift)
 		wound.place(CFrame.fromMatrix(spot, -across, top, out) * CFrame.Angles(0, 0, math.rad(turn)))
@@ -1898,9 +1955,9 @@ local function makeMark(character: Model, regionId: string, def: any, armour: { 
 		elseif def.tint == "piece" and piece then
 			tint = piece.Color:Lerp(Color3.new(1, 1, 1), MEND.Armour.BurrLighten)
 		elseif def.tint == "worn" and piece and better then
-			tint = pieceColor(piece):Lerp(Color3.new(1, 1, 1), MEND.Armour.BurrLighten) -- its lights are the beaten metal itself, as bright as a torn edge
+			tint = shown:Lerp(Color3.new(1, 1, 1), MEND.Armour.BurrLighten) -- its lights are the beaten metal itself, as bright as a torn edge
 		elseif def.tint == "worn" and piece then
-			local own, cool = pieceColor(piece):Lerp(Color3.new(1, 1, 1), MEND.Armour.WornLighten), MEND.Armour.WornCool
+			local own, cool = shown:Lerp(Color3.new(1, 1, 1), MEND.Armour.WornLighten), MEND.Armour.WornCool
 			tint = Color3.new(own.R * cool.R, own.G * cool.G, own.B * cool.B)
 		elseif def.tint == "worn" and garment then
 			-- a tear in cloth shows the dark layer under it: the garment's own colour darkened, never lightened

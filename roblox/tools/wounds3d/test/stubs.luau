@@ -64,7 +64,7 @@ CFrame.identity = CFrame.new()
 C3.__index = C3
 local function rgb(r, g, b) return setmetatable({ R = r, G = g, B = b }, C3) end
 C3.Lerp = function(a, b, t) return rgb(a.R + (b.R - a.R) * t, a.G + (b.G - a.G) * t, a.B + (b.B - a.B) * t) end
-local Color3 = { new = function(r, g, b) return rgb(r or 0, g or 0, b or 0) end, fromRGB = function(r, g, b) return rgb(r / 255, g / 255, b / 255) end }
+local Color3 = { new = function(r, g, b) return rgb(r or 0, g or 0, b or 0) end, fromRGB = function(r, g, b) return rgb(r / 255, g / 255, b / 255) end, fromHex = function(h) return rgb(tonumber(string.sub(h, 1, 2), 16) / 255, tonumber(string.sub(h, 3, 4), 16) / 255, tonumber(string.sub(h, 5, 6), 16) / 255) end }
 local any = { new = function(...) return { ... } end, fromScale = function(x, y) return { x, y } end }
 local UDim2, NumberSequence, NumberSequenceKeypoint, ColorSequence, NumberRange = any, any, any, any, any
 local Enum = setmetatable({}, { __index = function(_, k) return setmetatable({}, { __index = function(_, v) return k .. "." .. v end }) end })
