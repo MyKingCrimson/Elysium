@@ -1,0 +1,229 @@
+"""Painted look for mining and smithing: big clean planes, pale edges, dark roots and bright tips.
+
+Purpose: the bolder shapes and their painted surface (user, Dec 30: "more stylized"). Our own designs; no game's models.
+A family "Paint#hex" keeps its colour, "PaintTint" becomes the pale "_Tint" mesh the game colours, "Glow" a neon piece.
+Options after "~": r roughness, m metalness, e edge light, d how dark the root gets, g wood grain up the piece.
+Dependencies: forge.py, sculpt.py. Public API: material, facet, crystal, blade, block, spread.
+"""
+from __future__ import annotations
+
+import json
+import math
+
+import bmesh
+import bpy
+import numpy as np
+from mathutils import Matrix, Vector
+
+import forge
+import sculpt as S
+
+EDGE = 0.075  # studs: width of the painted light along an edge
+COLD = (0.30, 0.33, 0.50, 1)  # shadows lean to blue
+
+
+def material(key: str):
+    """A plain painted surface with the same bake channels as forge.family_material."""
+    if key in bpy.data.materials:
+        return bpy.data.materials[key]
+    head, *options = key.partition("@")[0].split("~")
+    name, _, dye = head.partition("#")
+    v = {"r": 0.8, "m": 0.0, "e": 0.5, "d": 0.8, "g": 0.0}
+    v.update({o[0]: float(o[1:] or 1) for o in options})
+    rgb = [(int(dye[i:i + 2], 16) / 255) ** 2.2 for i in (0, 2, 4)] if dye else [0.66] * 3
+    mat = bpy.data.materials.new(key)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+
+    def node(kind, inputs=(), **props):
+        n = nt.nodes.new(kind)
+        for k, value in props.items():
+            setattr(n, k, value)
+        for k, value in dict(inputs).items():
+            if isinstance(value, bpy.types.NodeSocket):
+                nt.links.new(value, n.inputs[k])
+            else:
+                n.inputs[k].default_value = value
+        return n
+
+    def calc(op, a, b=0.0):
+        return node("ShaderNodeMath", {0: a, 1: b}, operation=op, use_clamp=True).outputs[0]
+
+    def mix(a, b, f, blend="MIX"):
+        return node("ShaderNodeMix", {0: f, 6: a, 7: b}, data_type="RGBA", blend_type=blend).outputs[2]
+
+    geo, coord = node("ShaderNodeNewGeometry"), node("ShaderNodeTexCoord").outputs["Object"]
+    color = node("ShaderNodeRGB").outputs[0]
+    color.default_value = (*rgb, 1)
+    metal, rough = v["m"], v["r"]
+    if name != "Glow":
+        up = node("ShaderNodeSeparateXYZ", {0: geo.outputs["Normal"]}).outputs["Z"]
+        stretch = node("ShaderNodeMapping", {"Vector": coord, "Scale": (7, 7, 0.55) if v["g"] else (0.9, 0.9, 1.6)}).outputs[0]
+        brush = node("ShaderNodeTexNoise", {"Vector": stretch, "Scale": 1.0, "Detail": 3.0 if v["g"] else 1.0}).outputs[0]
+        deep = 0.5 if v["g"] else 0.28
+        value = calc("ADD", calc("MULTIPLY", calc("ADD", calc("MULTIPLY", up, 0.5), 0.5), 0.3), calc("ADD", calc("MULTIPLY", brush, deep), 0.72 - deep / 2))
+        color = mix(node("ShaderNodeMix", {0: 1.0, 6: color, 7: COLD}, data_type="RGBA", blend_type="MULTIPLY").outputs[2], color, value)
+        level = node("ShaderNodeAttribute", attribute_name="root").outputs["Fac"]
+        root, tip = calc("POWER", calc("ADD", level, 0.0), 0.75), calc("MULTIPLY", level, -1.0)
+        color = mix(color, (*[min(1.0, 0.25 + 1.1 * c) for c in rgb], 1), calc("MULTIPLY", tip, 0.75))
+        color = mix(color, node("ShaderNodeMix", {0: 1.0, 6: color, 7: (0.035, 0.035, 0.075, 1)}, data_type="RGBA", blend_type="MULTIPLY").outputs[2], calc("MULTIPLY", root, v["d"]))
+        ao = node("ShaderNodeAmbientOcclusion", {"Distance": 0.45}, samples=16).outputs["AO"]
+        color = mix(mix(color, (0.34, 0.34, 0.44, 1), 1.0, "MULTIPLY"), color, calc("ADD", calc("MULTIPLY", ao, 1.25), -0.1))
+        bevel = node("ShaderNodeBevel", {"Radius": EDGE}, samples=16).outputs[0]
+        dot = node("ShaderNodeVectorMath", {0: bevel, 1: geo.outputs["Normal"]}, operation="DOT_PRODUCT").outputs["Value"]
+        soft = node("ShaderNodeBevel", {"Radius": EDGE * 3.2}, samples=16).outputs[0]
+        far = node("ShaderNodeVectorMath", {0: soft, 1: geo.outputs["Normal"]}, operation="DOT_PRODUCT").outputs["Value"]
+        dabs = node("ShaderNodeTexNoise", {"Vector": coord, "Scale": 1.7, "Detail": 2.0}).outputs[0]
+        press = calc("MULTIPLY", calc("SUBTRACT", dabs, 0.3), 2.6)  # the brush lifts here and there, so no edge reads as a wire
+        edge = calc("ADD", calc("MULTIPLY", calc("MULTIPLY", calc("SUBTRACT", 1.0, dot), 7.0), press), calc("MULTIPLY", calc("SUBTRACT", 1.0, far), 2.2))
+        edge = calc("MULTIPLY", edge, calc("MULTIPLY", calc("SUBTRACT", ao, 0.62), 4.0))  # only edges that stand out, never the joints
+        pale = [min(1.0, 0.45 + 0.75 * c) for c in rgb] if name == "Paint" else [1.0] * 3
+        color = mix(color, (*pale, 1), calc("MULTIPLY", edge, calc("MULTIPLY", v["e"], calc("SUBTRACT", 1.0, calc("MULTIPLY", root, 0.75)))))
+    bsdf = node("ShaderNodeBsdfPrincipled", {"Base Color": color, "Roughness": rough, "Metallic": metal})
+    if name == "Glow":
+        nt.links.new(color, bsdf.inputs["Emission Color"])
+        bsdf.inputs["Emission Strength"].default_value = 1.6
+    else:
+        nt.links.new(node("ShaderNodeBevel", {"Radius": 0.05}, samples=8).outputs[0], bsdf.inputs["Normal"])
+    nt.links.new(bsdf.outputs[0], node("ShaderNodeOutputMaterial", name="Material Output").inputs["Surface"])
+    node("ShaderNodeEmission", name="ChannelEmit")
+    for label, value in (("Color", color), ("Roughness", rough), ("Metalness", metal)):
+        hold = node("NodeReroute", name="Channel" + label)
+        nt.links.new(value if isinstance(value, bpy.types.NodeSocket) else node("ShaderNodeValue").outputs[0], hold.inputs[0])
+        if not isinstance(value, bpy.types.NodeSocket):
+            hold.inputs[0].links[0].from_socket.default_value = value
+    node("ShaderNodeTexImage", name="BakeTarget")
+    return mat
+
+
+# --------------------------------------------------------------------------
+# Shapes: every one is drawn the same in the light mesh and in the source of the maps
+# --------------------------------------------------------------------------
+def _piece(bm: bmesh.types.BMesh, family: str, root=None, weight: float = 1.0) -> list:
+    """root(co) -> 1 dark root, 0 plain, -1 bright tip."""
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    if bm.calc_volume(signed=True) < 0:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces)
+    if root:
+        layer = bm.verts.layers.float.new("root")
+        for v in bm.verts:
+            v[layer] = min(1.0, max(-1.0, root(v.co)))
+    return S.solid(forge._object("Piece", bm, family), weight)
+
+
+def low(top: float, bottom: float):
+    """Darker towards the ground."""
+    return lambda co: (top - co.z) / (top - bottom)
+
+
+def _hull(points, merge: float = 14) -> bmesh.types.BMesh:
+    bm = bmesh.new()
+    for p in points:
+        bm.verts.new(p)
+    done = bmesh.ops.convex_hull(bm, input=bm.verts)
+    bmesh.ops.delete(bm, geom=list({v for v in done["geom_interior"] + done["geom_unused"] if isinstance(v, bmesh.types.BMVert)}), context="VERTS")
+    bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(merge), verts=bm.verts, edges=bm.edges)
+    bmesh.ops.triangulate(bm, faces=bm.faces)
+    return bm
+
+
+def facet(family: str, at, half, seed: int, planes: int = 13, rot=(0, 0, 0), top: float = 0.7, root=None, weight: float = 1.0, squash: float = 0.35) -> list:
+    """A stone cut by a few planes, like a rough gem: every side is one clean face. top = how much narrower it is above."""
+    from scipy.spatial import HalfspaceIntersection
+    rng = np.random.default_rng(seed)
+    i = np.arange(planes) + 0.5
+    z, a = 1 - 2 * i / planes, math.pi * (1 + 5 ** 0.5) * i + rng.uniform(0, 6.3)
+    n = np.stack([np.sqrt(1 - z * z) * np.cos(a), np.sqrt(1 - z * z) * np.sin(a), z], 1) + rng.normal(scale=0.17, size=(planes, 3))
+    n /= np.linalg.norm(n, axis=1)[:, None]
+    sides = np.concatenate([n, np.eye(3), -np.eye(3)])
+    far = np.concatenate([rng.uniform(1 - squash, 1.0, planes), rng.uniform(0.9, 1.0, 6)])
+    points = HalfspaceIntersection(np.c_[sides, -far], np.zeros(3)).intersections
+    points = points[np.isfinite(points).all(1)]
+    points = np.clip(points, -1.15, 1.15)
+    points[:, :2] *= (1 + (top - 1) * (points[:, 2:] + 1) / 2)
+    move = Matrix.Translation(at) @ forge_turn(rot)
+    return _piece(_hull([move @ Vector(p * np.array(half)) for p in points]), family, root, weight)
+
+
+def forge_turn(rot) -> Matrix:
+    from mathutils import Euler
+    return Euler([math.radians(a) for a in rot]).to_matrix().to_4x4()
+
+
+def aim(way) -> Matrix:
+    return Vector(way).normalized().to_track_quat("Z", "Y").to_matrix().to_4x4()
+
+
+def crystal(family: str, at, way, radius: float, tall: float, sides: int = 6, spin: float = 0.0, tip: float = 0.34, chisel: float = 0.45, flare: float = 0.74, dark: float = 0.6, weight: float = 1.0) -> list:
+    """One big crystal: narrow at the root, widest at the shoulder, with a slanted point."""
+    move = Matrix.Translation(at) @ aim(way)
+    rings = [(-0.12 * tall, flare), (tall * (1 - tip), 1.0)]
+    points = []
+    for k, (z, r) in enumerate(rings):
+        for j in range(sides):
+            a = 2 * math.pi * j / sides + spin
+            points.append((r * radius * math.cos(a), r * radius * math.sin(a), z + (k * chisel * radius * math.cos(a))))
+    points.append((0.28 * radius, 0.12 * radius, tall))
+    back = move.inverted()
+    return _piece(_hull([move @ Vector(p) for p in points], 4), family, lambda co: 1 - ((back @ co).z / (tall * dark)), weight)
+
+
+def blade(family: str, at, way, bend, wide: float, thick: float, tall: float, steps: int = 4, dark: float = 0.55, weight: float = 1.0, edge: float = 0.0) -> list:
+    """A long shard, thin as glass, bending over towards its tip. way = where it grows, bend = where the tip hangs."""
+    way, bend = Vector(way).normalized(), Vector(bend)
+    across = way.cross(bend).normalized()
+    bm, rows = bmesh.new(), []
+    for i in range(steps + 1):
+        t = i / steps
+        c = Vector(at) + way * tall * (t * 1.05 - 0.05) + bend * (t * t)
+        ahead = (way * tall + bend * (2 * t)).normalized()
+        out = across.cross(ahead).normalized()
+        w, h = wide * (0.55 + 0.5 * t - 1.05 * t ** 5), thick * (1 - 0.75 * t)
+        if i == steps:
+            rows.append([bm.verts.new(c)])
+        else:  # keen along the curve, a ridge down each broad side
+            rows.append([bm.verts.new(c + v) for v in (-out * w, across * h + out * w * 0.42, out * w * (1 - edge), -across * h - out * w * 0.3)])
+    for a, b in zip(rows, rows[1:]):
+        for j in range(4):
+            k = (j + 1) % 4
+            if len(b) == 1:
+                bm.faces.new((a[j], a[k], b[0]))
+            else:
+                bm.faces.new((a[j], a[k], b[k]))
+                bm.faces.new((a[j], b[k], b[j]))
+    bm.faces.new(rows[0][::-1])
+    bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 3])
+    start = Vector(at)
+    return _piece(bm, family, lambda co: 1 - ((co - start).dot(way) / (tall * dark)), weight)
+
+
+def block(family: str, at, half, rot=(0, 0, 0), taper=(1.0, 1.0), chip: float = 0.07, seed: int = 0, root=None, weight: float = 1.0, shear=(0, 0)) -> list:
+    """A hand-hewn block: corners not quite square, one or two of them knocked off."""
+    rng = np.random.default_rng(seed)
+    x, y, z = half
+    points = []
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            for sz in (-1, 1):
+                k = (taper[0], taper[1]) if sz > 0 else (1, 1)
+                c = Vector((sx * x * k[0] + (shear[0] if sz > 0 else 0), sy * y * k[1] + (shear[1] if sz > 0 else 0), sz * z))
+                c += Vector(rng.uniform(-1, 1, 3) * chip * 0.5)
+                if seed and rng.random() < 0.22:
+                    cut = chip * rng.uniform(2.2, 3.6)
+                    points += [c - Vector((sx * cut, 0, 0)), c - Vector((0, sy * cut, 0)), c - Vector((0, 0, sz * cut))]
+                else:
+                    points.append(c)
+    move = Matrix.Translation(at) @ forge_turn(rot)
+    return _piece(_hull([move @ Vector(p) for p in points], 9), family, root, weight)
+
+
+_family_material = forge.family_material
+
+
+def _route(family: str, seam: str | None = None):
+    return material(family) if family.startswith(("Paint", "Glow")) else _family_material(family, seam)
+
+
+forge.family_material = _route  # sculpt.py asks forge for every surface; painted ones are made here
+forge.TINTED.add("PaintTint")
