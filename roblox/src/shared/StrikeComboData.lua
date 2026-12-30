@@ -52,18 +52,18 @@ return {
 	-- The fire as a heavy strike (owner, Dec 30: the feeling of Yamamoto's last sword, "fickle magic that burns uncontrolably"): StrikeFire draws it.
 	fireHeavy = {
 		Name = "Fire", Element = "FireHeavy", OwnHit = true, NoSparks = true, NoDust = true, BigFrom = BigFrom,
-		Needs = { "FireTongue", "FireBlade", "FireEdge", "FireWake", "FireEaten", "FireAsh", "FireDry", "FireSlash", "FirePillar", "StormSmoke" },
+		Needs = { "FireTongue", "FireBlade", "FireEdge", "FireWake", "FireEaten", "FireDry", "FireSeal", "FireSlash", "FireScript", "FirePillar", "StormSmoke" },
 		Cut = { Body = S.FireCore, Rim = S.FireHot, Linger = { 0.1, 0.14 }, Width = 0.12, Emission = 0.8 },
 		Light = { Color = S.FireHot, Brightness = 4, Day = 0.75, Range = 30, Fade = 0.6 },
 		Along = 1, Cap = { [0] = 1, 2, 3, 4 }, -- struck ones at once
 		Lasts = 2.4, Rejoin = 6, TouchSize = 7, -- seconds after the last hit until it lets go of them; studs they may walk before it starts anew
 		-- the air it cut: a hair of heat and soot
 		Wake = {
-			Element = "FireWake", Cap = { [0] = 1, 2, 4, 6 }, Pieces = { [0] = 5, 8, 12, 16 }, Piece = 1.1, Picture = 10, Life = 0.3, Swell = 0.12, Clear = { 0.7, 2.4, 0.12 }, Lean = 0.5, Corner = 0.8,
+			Element = "FireWake", Cap = { [0] = 1, 2, 4, 6 }, Pieces = { [0] = 5, 8, 12, 16 }, Piece = 1.1, Picture = 10, Life = 0.2, Swell = 0.12, Clear = { 0.7, 2.4, 0.12 }, Lean = 0.5, Corner = 0.8,
 			Layers = { { Picture = "FireWake", Tint = WHITE, Emission = 0.05, Night = 0.25, Wide = 2.8, Out = 0.15, Alpha = 0, Ends = 1, Z = 0, Flow = 0.35, Bright = 1.3 } },
 		},
 		Blade = {
-			Tint = WHITE, Cool = S.Fire, Emission = 0.7, Bright = { 0.9, 2.2 }, Wide = 1.1, Chars = { 0.35, 1 }, Shown = 0.55, Most = 6, Stays = 1.7, Leaves = 0.5, -- Shown = share of the blade the trail of a light cut covers
+			Tint = WHITE, Emission = 0.7, Bright = { 1.2, 1.7 }, Dull = 0.62, Wide = 1.1, Shown = 0.55, Most = 6, Stays = 1.7, Leaves = 0.5, -- Shown = share of the blade the trail of a light cut covers
 			Heat = { 0.25, 0.5, 0.75, 1 }, HazeEvery = { [0] = 0.4, 0.22, 0.14, 0.1 }, -- how hot it is before the first hit, after the first, second, third
 		},
 		Glow = { -- what the hot cut lights: first, second, third hit
@@ -75,37 +75,34 @@ return {
 		Jets = { Count = { [0] = 2, 3, 4, 6 }, Size = { 0.8, 1.05, 1.3 }, Haze = { [0] = 0, 1, 2, 3 } }, -- out of their back: first, second, third hit
 		Line = { Core = WHITE, Glow = S.Fire, Emission = 0.9, Long = 2.6, Wide = 0.2, Holds = 0.08, Life = 0.24 },
 		Hole = {
-			White = 0.42, Cut = 0.3, AshFrom = 0.14, AshFor = 0.12, -- seconds the cut in them stays white hot, studs it is wide; the ash comes after it
-			Most = 4, Size = 0.85, Grows = 0.55, Glows = 0.9, Cools = 0.8, Leaves = 0.5, Tint = WHITE, Cold = Color3.new(0.55, 0.5, 0.48), Emission = 0.1, Bright = 2.1, Ash = { [0] = 2, 3, 5, 7 },
+			White = 0.42, Cut = 0.3, -- seconds the cut in them stays white hot, studs it is wide
+			Most = 4, Size = 0.85, Grows = 0.55, Glows = 0.9, Cools = 0.8, Leaves = 0.5, Tint = WHITE, Cold = Color3.new(0.55, 0.5, 0.48), Emission = 0.1, Bright = 2.1, 
 			Limbs = { "UpperTorso", "LowerTorso", "RightUpperArm", "LeftUpperArm", "RightUpperLeg", "LeftUpperLeg" },
 		},
-		Dry = { Size = { 2.6, 3.8, 5, 8.5 }, Strong = 0.85, Tint = Color3.new(0.82, 0.8, 0.78), Stays = 2.5 },
+		Dry = { Size = { 2.6, 3.8, 5, 9.5 }, Strong = 0.85, Tint = Color3.new(0.82, 0.8, 0.78), Stays = 2.5 },
 		-- the power move. Looks only: the damage is the server's and already done
 		Fan = {
-			Air = { Most = { [0] = 0, 0, 9, 16 }, Beyond = 0.8, Rise = 1.1 }, -- glass that bends what is behind it: how many at once, studs beyond what burns, studs a second
-		Jets = { [0] = 4, 6, 9, 12 }, JetSize = 2, Foot = 0.42, Own = 0.6, Before = 0.4, Close = 26, Leans = 9, Haze = { [0] = 0, 3, 6, 9 },
+			Jets = { [0] = 4, 6, 9, 12 }, JetSize = 2, Foot = 0.42, Own = 0.6, Before = 0.4, Close = 26, Leans = 9, Haze = { [0] = 0, 3, 6, 9 },
 			Rows = { -- seconds, studs behind them, studs to either side
-				{ At = 0, Away = 2.6, Wide = 1.8, Size = { 6, 8 }, Count = { [0] = 1, 2, 3, 3 } },
-				{ At = 0.05, Away = 5.2, Wide = 4, Size = { 8, 11 }, Count = { [0] = 1, 3, 4, 5 } },
-				{ At = 0.12, Away = 8.6, Wide = 6.6, Size = { 9, 14 }, Count = { [0] = 1, 3, 5, 7 } },
+				{ At = 0, Away = 2.8, Wide = 2.4, Size = { 6, 8 }, Count = { [0] = 1, 2, 2, 2 } },
+				{ At = 0.05, Away = 5.2, Wide = 4, Size = { 9, 11 }, Count = { [0] = 1, 2, 3, 3 } },
+				{ At = 0.12, Away = 8.6, Wide = 6.6, Size = { 11, 15 }, Count = { [0] = 1, 2, 3, 4 } },
 			},
 		},
 		Last = {
-			Opens = 0.07, Dark = 0.55, Falls = 1.05, In = 0.26, Draws = 0.3, -- seconds: it stands; the world goes dark; it starts to fall in; how long that takes; how long before it everything is dragged in
-			Half = 6.8, Wide = 2.7, Swell = 2.6, Tilt = 0.45, Behind = 1.4, Strip = 5, Segments = { [0] = 6, 10, 14, 18 }, Tint = WHITE, Glow = S.Fire, Emission = 0.35,
-			Count = { [0] = 5, 12, 20, 30 }, HazeEvery = { [0] = 0.5, 0.2, 0.12, 0.08 }, Vapour = { [0] = 3, 6, 10, 15 }, Shakes = { [0] = 1, 2, 4, 6 },
+			Opens = 0.07, Bares = { 0.42, 0.74 }, Dark = 0.54, Falls = 0.98, Each = 0.11, Alone = 0.18, In = 0.16, -- seconds: it stands; its fire burns off; the world goes dark; the first pair of signs goes out, then a pair every ...; the middle one is alone; it falls in
+			Half = 7.6, Wide = 4, Swell = 1.5, Tilt = 0.32, Behind = 1.4, Up = 0.6, Floats = 3, Clears = 3.8, Strip = 5, Tint = WHITE, Glow = S.Fire, Emission = 0.35, Bright = { 1, 1.8 },
+			Runs = { [0] = 1, 2, 3, 4 }, HazeEvery = { [0] = 0.5, 0.2, 0.12, 0.08 }, Vapour = { [0] = 1, 3, 4, 5 }, Vapours = 1.6, Shakes = { [0] = 1, 2, 4, 6 },
 			Light = { Color = S.Fire:Lerp(S.FireHot, 0.3), Brightness = 6, Range = 22, Fade = 0.2 },
 		},
+		Seal = { Size = 4.8, Behind = 4.6, Hot = S.Fire:Lerp(S.FireHot, 0.35), Warm = S.Fire, Dying = S.Fire:Lerp(Theme.Color.Bg, 0.5), Coal = Theme.Color.Bg, Bright = 1.8, Glows = 1, Stays = 3.2, Leaves = 0.8, Strong = 0.85 }, -- fire's sign as approved for its seal; studs from its middle to its edge, studs behind the one who was struck
 		Pool = { Tint = S.Fire:Lerp(S.FireHot, 0.2), Emission = 0.7, Bright = 0.8, Alpha = 0.58, Size = 18, Rises = 0.24, Lives = 1 }, -- light on the grass
-		Screen = { From = 1, Near = 35, Far = 70, Dark = { -0.2, 0.18, -0.55 }, DarkNight = { -0.05, 0.08, -0.4 }, Hard = { 0, 0, 0 }, HardNight = { 0, 0, 0 }, After = { 0.03, 0.12, 0.12 }, Tint = Color3.new(1, 0.93, 0.84), AfterFor = 0.4 },
+		Screen = { From = 1, Near = 35, Far = 70, Dark = { -0.2, 0.18, -0.2 }, DarkNight = { -0.05, 0.08, -0.15 }, Hard = { 0, 0, 0 }, HardNight = { 0, 0, 0 }, After = { 0.03, 0.12, 0.12 }, Tint = Color3.new(1, 0.93, 0.84), AfterFor = 0.4 },
 		Puffs = {
-			Steam = { Asset = "StormSmoke", Flipbook = 4, Lit = 0.7, Velocity = true, Squash = 1.5, Life = { 0.45, 0.85 }, Speed = { 2.5, 5 }, Spread = 10, Drag = 1, Rise = 2, Size = { 0.35, 0.9 }, Alpha = { 0.62, 0.9 }, Emission = 0, Colors = { WHITE, SOOT }, ZOffset = 0.2, Count = { [0] = 1, 1, 1, 1 } },
-			Last = { Asset = "Spark", Squash = 1.4, Life = { 0.25, 0.6 }, Speed = { 2, 8 }, Spread = 180, Drag = 3, Rise = 3, Size = { 0.14, 0.03 }, Alpha = { 0, 0.2 }, Emission = 0.8, Bright = 2.2, Velocity = true, Colors = { S.FireHot, S.Fire }, ZOffset = 0.6, Count = { [0] = 2, 5, 8, 12 } },
+			Steam = { Asset = "StormSmoke", Flipbook = 4, Lit = 0.7, Velocity = true, Squash = 1.5, Life = { 0.5, 0.8 }, Speed = { 3, 5 }, Spread = 10, Drag = 1, Rise = 2, Size = { 0.35, 0.9 }, Alpha = { 0.62, 0.9 }, Emission = 0, Colors = { WHITE, SOOT }, ZOffset = 0.2, Count = { [0] = 1, 1, 1, 1 } },
 			Jet = { Asset = "FireTongue", Flipbook = 8, Velocity = true, Squash = 0.25, Life = { 0.26, 0.42 }, Speed = { 9, 17 }, Spread = 10, Drag = 4, Size = { 2.6, 3.4 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.12, Bright = 1.2, Colors = { WHITE }, ZOffset = 0.2, Count = { [0] = 1, 1, 1, 1 } },
-			Ash = { Asset = "FireAsh", Flipbook = 8, Lit = 0.7, Turn = 180, Life = { 0.4, 0.7 }, Speed = { 9, 26 }, Spread = 34, Drag = 1.8, Rise = 0.6, Size = { 2, 3 }, Alpha = { 0, 0 }, Hold = true, Emission = 0, Bright = 1.3, Colors = { WHITE }, ZOffset = 0.5, Count = { [0] = 1, 1, 1, 1 } },
-			Ember = { Asset = "Spark", Squash = 1.5, Life = { 0.15, 0.19 }, Speed = { 23, 27 }, Spread = 4, Size = { 0.3, 0.1 }, Alpha = { 0, 0 }, Emission = 0.8, Bright = 2.4, Velocity = true, Colors = { S.Fire, S.FireHot }, ZOffset = 0.5, Count = { [0] = 1, 1, 1, 1 } },
-			Molten = { Asset = "Spark", Squash = 1.6, Life = { 0.3, 0.75 }, Speed = { 12, 34 }, Spread = 30, Drag = 3, Rise = -30, Size = { 0.12, 0.03 }, Alpha = { 0, 0.1 }, Emission = 0.7, Bright = 2.4, Velocity = true, Colors = { S.FireCore, S.FireHot, S.Fire }, ZOffset = 1, Count = { [0] = 1, 2, 3, 4 } },
-			Pillar = { Asset = "FirePillar", Flipbook = 4, Upright = true, Life = { 0.62, 0.85 }, Speed = { 0.5, 1.5 }, Spread = 3, Size = { 10, 11 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.15, Bright = 1.15, Colors = { WHITE }, ZOffset = 0, Count = { [0] = 1, 1, 1, 1 } },
+			Ember = { Asset = "Spark", Squash = 1.5, Life = { 0.15, 0.19 }, Speed = { 23, 27 }, Spread = 2, Size = { 0.13, 0.04 }, Alpha = { 0, 0 }, Emission = 0.8, Bright = 2.4, Velocity = true, Colors = { S.Fire, S.FireHot }, ZOffset = 0.5, Count = { [0] = 1, 1, 1, 1 } },
+			Pillar = { Asset = "FirePillar", Flipbook = 4, Upright = true, Life = { 0.52, 0.7 }, Speed = { 0.5, 1.5 }, Spread = 3, Size = { 10, 11 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.15, Bright = 1.15, Colors = { WHITE }, ZOffset = 0, Count = { [0] = 1, 1, 1, 1 } },
 		},
 	},
 
