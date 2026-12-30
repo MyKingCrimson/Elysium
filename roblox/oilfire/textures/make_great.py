@@ -1,4 +1,4 @@
-"""The great fire: a field of burning oil 24 pictures long, built from about forty pieces of the gas simulation, three sheets of 1024.
+"""The great fire: a field of burning oil 24 pictures long, built from seventeen pieces of the gas simulation, three sheets of 1024.
 Usage: python3 make_great.py <folder with fire_*.bin>"""
 import sys,re,numpy as np
 from PIL import Image
@@ -8,46 +8,49 @@ src=open(os.path.join(HERE,'make_flames.py')).read()
 exec(src[:src.index("# --- the flare")])   # its helpers: film, frame, noise, lay, save
 WALL,WALL1,TOWER,TOWER2=film('wall2'),film('wall'),film('tower'),film('tower2')
 SIM=[WALL,TOWER,TOWER2,WALL1]
-RAMP=[(0,(0,0,0)),(.22,(.20,.008,.004)),(.45,(.72,.045,.014)),(.65,(1,.17,.03)),(.85,(1,.42,.085)),(1,(1,.74,.30))]
-def piece(k,f,w,h,foot,seed,hot_gain,lit,thick=1.):
-    a=frame(SIM[k],int(f)); H,W=a.shape[:2]
-    a=small(a,w,h); H,W=h,w; y=np.linspace(1,0,H)[:,None]; x=np.linspace(0,1,W)[None]
-    q=max(10,w//7); na=noise(H,W,seed,q,q)*.5+noise(H,W,seed+1,max(5,q//2),max(5,q//2))*.3
-    j=.05*na
-    edge=ss(.02,.24,x+j)*ss(.98,.76,x+j)*ss(1.,.66,y+j*1.4)
-    edge=edge*ss(0,foot+.02,y-foot*(abs(x-.5)*2)**2.4*.9+j)
-    heat,smoke,cover=a[...,0],a[...,1],a[...,3]
-    m=edge
-    hot=(heat**.86)*(1.-(.28*y if k in(0,3) else .62*ss(.30,.95,y)))*hot_gain
-    ht=np.exp(-((y-.17)/.17)**2)*np.clip(1-(abs(x-.5)*2)**2,0,1); hot=np.clip(hot*.80+ht*.20*ss(.45,.95,hot),0,.97)
-    hot=hot*(.30+.70*ss(0,.75,m))                       # where a flame ends it cools to red, it never turns into brown glass
-    c=np.stack([np.interp(hot,[q[0] for q in RAMP],[q[1][i] for q in RAMP]) for i in range(3)],-1)
-    al=np.clip(np.maximum(cover*.98*thick,ss(.12,.42,hot)),0,1)*ss(0,.55,m)
-    under=np.exp(-y*1.5)
-    sm=(smoke*(1-ss(.1,.5,hot)))[...,None]*np.array([.85,.060,.016])*lit*under[...,None]+np.array([.012,.006,.006])
-    return np.concatenate([(c+sm)*al[...,None],al[...,None]],-1)
-def over(to,p,x,y): lay(to,p,x,y)
+RAMP=[(0,(0,0,0)),(.16,(.22,.012,.004)),(.32,(.80,.075,.014)),(.48,(1,.25,.035)),(.66,(1,.47,.085)),(.84,(1,.72,.24)),(1,(1,.92,.62))]
+def piece(k,f,w,h,foot,seed,gain):
+    """One flame of the simulation as heat, smoke light and cover, its sides and foot softened."""
+    a=frame(SIM[k],int(f)); a=small(a,w,h); y=np.linspace(1,0,h)[:,None]; x=np.linspace(0,1,w)[None]
+    q=max(10,w//7); j=.06*(noise(h,w,seed,q,q)*.5+noise(h,w,seed+1,max(5,q//2),max(5,q//2))*.3)
+    m=ss(.0,.34,x+j)*ss(1.,.66,x+j)*ss(1.,.55,y+j*1.6)*ss(0,foot+.04,y-foot*(abs(x-.5)*2)**2.4*.9+j)
+    return np.stack([np.clip(a[...,0],0,1)*gain*m,a[...,1]*m,np.clip(a[...,3],0,1)*m],-1)
+def put(to,p,x,y,fn):
+    H,W=to.shape[:2]; h,w=p.shape[:2]; x0=int(x-w/2); y1=int(H-y); y0=y1-h
+    a,b,c,d=max(0,x0),min(W,x0+w),max(0,y0),min(H,y1)
+    if b>a and d>c: to[c:d,a:b]=fn(to[c:d,a:b],p[c-y0:d-y0,a-x0:b-x0])
+def calm(out,ao):
+    """Pale fire seen through smoke or fading out must not turn olive: no colour holds more yellow than the ramp gives a flame as red as it, and thin fire is red."""
+    c=out/np.maximum(ao,1e-3); R=c[...,0]; k=ss(.25,.85,ao[...,0])
+    for i in (1,2):
+        lim=np.interp(R,[0,.22,.80,.97,1.],[0,RAMP[1][1][i],RAMP[2][1][i],RAMP[3][1][i],1.]); c[...,i]=np.minimum(c[...,i],lim*k+np.interp(R,[0,.8,1.],[0,RAMP[2][1][i],RAMP[3][1][i]])*(1-k))
+    return np.concatenate([c*ao,ao],-1).astype(np.float32)
 def great(f,W=1024,H=512,seed=7):
-    """A field of burning oil seen from a ship: five rows deep, towers of smoke behind, tongues in front."""
-    r=np.random.default_rng(seed); to=np.zeros((H,W,4),np.float32)
-    env=lambda x:np.clip(np.sin(np.pi*np.clip(x,0,1))**.8,0,1)
-    L=[]
-    # big smoke rolling behind and over everything, its bellies red
-    for i,(x,w,h,y) in enumerate([(.30,.42,.80,.18),(.66,.40,.74,.17),(.48,.50,.80,.20),(.17,.30,.56,.13),(.83,.30,.54,.12)]): L.append((0,1+i%2,x,y,w,h,.62,1.5))
-    for i,(x,w,h) in enumerate([(.34,.36,.92),(.62,.34,.86),(.17,.26,.62),(.83,.25,.58),(.48,.30,.70)]): L.append((1,2-i%2,x,.09,w,h,1.05,1.2))
-    for row,(n,y0,w0,h0,g) in enumerate([(6,.11,.32,.56,1.04),(8,.08,.27,.42,1.06),(9,.05,.21,.27,1.06),(12,.02,.15,.17,1.08)]):
-        for i in range(n):
-            x=(i+.5+(r.random()-.5)*.8)/n; e=env(x); s=.45+1.05*r.random()**1.5; L.append((row+2,0 if r.random()<.6 else 3,.07+.86*x,y0*e+.012*r.random(),w0*(.7+.6*r.random()),h0*s*(.35+.65*e),g*(.86+.18*r.random()),1.))
-    for i,(row,k,x,y,w,h,g,l) in enumerate(L):
-        ph=int(np.random.default_rng(seed*100+i).integers(0,48)); p=piece(k,f+ph,max(24,int(w*W)),max(24,int(h*H)),.10,i*3+1,g*1.13,l,1. if row<2 else .16)
-        if i%2: p=p[:,::-1]
-        over(to,p,x*W,y*H)
-    # pale fire seen through smoke must not turn olive: no colour holds more yellow than the ramp gives a flame of that red
-    al=np.maximum(to[...,3:],1e-3); c=to[...,:3]/al; R=c[...,0]
-    G=np.interp(R,[0,.2,.72,.97,1.],[0,.009,.05,.17,.80]); B=np.interp(R,[0,.2,.72,.97,1.],[0,.004,.015,.03,.32])
-    hot=ss(.90,1.,R); c[...,1]=np.minimum(c[...,1],np.maximum(G,hot*c[...,1])); c[...,2]=np.minimum(c[...,2],np.maximum(B,hot*c[...,2]))
-    to[...,:3]=c*to[...,3:]
-    return to
+    """A field of burning oil seen from a ship. The heat of all flames is joined first and coloured once, so they melt into one body of fire instead of lying over each other like cards."""
+    # columns: heat, smoke light, smoke cover
+    back=np.zeros((H,W,3),np.float32); fire=back.copy(); front=back.copy()
+    def flame(to,p):                                      # a nearer flame hides a part of the farther one and adds its own heat
+        q=to.copy(); hide=p[...,2]*.55; q[...,0]=to[...,0]*(1-hide)+p[...,0]*(1-.35*to[...,0]*(1-hide)); q[...,1]=np.maximum(to[...,1],p[...,1]); q[...,2]=1-(1-to[...,2])*(1-p[...,2]); return q
+    def smoke(to,p):
+        q=to.copy(); q[...,1]=to[...,1]*(1-p[...,2])+p[...,1]*p[...,2]; q[...,2]=1-(1-to[...,2])*(1-p[...,2]); return q
+    n=[0]
+    def add(to,k,x,y,w,h,g,fn):
+        i=n[0]; n[0]+=1; ph=int(np.random.default_rng(seed*100+i).integers(0,48))
+        p=piece(k,f+ph,int(w*W),int(h*H),.10,i*3+1,g); put(to,p[:,::-1] if i%2 else p,x*W,y*H,fn)
+    for i,(x,w,h,y) in enumerate([(.34,.56,.80,.20),(.66,.50,.76,.20),(.18,.36,.52,.14),(.84,.32,.50,.14)]): add(back,1+i%2,x,y,w,h,1.,smoke)
+    for k,x,w,h,y,g in ((1,.52,.60,.90,.05,1.),(2,.28,.50,.70,.04,1.),(1,.75,.46,.66,.04,1.),(0,.46,.80,.50,.02,.8),(3,.16,.40,.38,.02,.85),(0,.85,.36,.36,.02,.85),(3,.62,.62,.32,.01,.8),(0,.34,.60,.26,.0,.8),(3,.80,.38,.18,.0,.8),(0,.17,.34,.16,.0,.8)): add(fire,k,x,y,w,h,g,flame)
+    for i,(x,w,h,y) in enumerate([(.40,.48,.56,.44),(.70,.40,.46,.40),(.22,.34,.36,.32)]): add(front,2-i%2,x,y,w,h,1.,smoke)
+    y=np.linspace(1,0,H)[:,None]
+    hot=fire[...,0]*(1.12-.95*ss(.05,.95,y)); hot=np.clip(.90*hot/(1+.10*hot),0,1); hot=ss(.06,1.05,hot)*.45+hot*.55
+    c=np.stack([np.interp(hot,[q[0] for q in RAMP],[q[1][i] for q in RAMP]) for i in range(3)],-1)
+    al=np.clip(np.maximum(ss(.05,.26,hot),fire[...,2]*.7*ss(.02,.16,hot)),0,1)[...,None]
+    tint=np.array([1.0,.075,.018])
+    def lit(s,g): return s[...,1:2]*tint*g*np.exp(-y*1.6)[...,None]+np.array([.030,.004,.003])
+    ab=(ss(.30,.72,back[...,2]*(1-.35*ss(.5,.0,y)))*.94)[...,None]; out=lit(back,1.3)*ab
+    out=c*al+out*(1-al); ao=1-(1-ab)*(1-al)
+    af=(ss(.30,.70,front[...,2]*ss(.28,.62,y)*(1-.75*ss(.30,.60,hot)))*.80)[...,None]
+    out=lit(front,1.5)*af+out*(1-af); ao=1-(1-ao)*(1-af)
+    return calm(out,ao)
 
 if __name__=='__main__':
     from concurrent.futures import ProcessPoolExecutor as Q
@@ -60,6 +63,21 @@ if __name__=='__main__':
         for j in range(8):
             g=fr[s0*8+j]; H,W=g.shape[:2]
             y=np.linspace(1,0,H)[:,None]; x=(np.arange(W)+.5)[None]/W
-            win=(ss(0,.10,x+.05*NZ)*ss(1,.90,x+.05*NZ)*ss(1.,.93,y)*ss(0,.012,y))[...,None]; g=g*win
+            win=(ss(0,.20,x+.09*NZ)*ss(1,.80,x+.09*NZ)*ss(1.,.93,y)*ss(0,.012,y))[...,None]; g=g*win; g=calm(g[...,:3],g[...,3:])
             g=g.reshape(256,2,512,2,4).mean((1,3)); sheet[j//2*256:j//2*256+256,j%2*512:j%2*512+512]=g
         save(sheet,'great%d'%(s0+1))
+
+    # the low flame: one short life in sixteen moments, two pictures of it; its foot dissolves into the oil
+    for name,kinds in (('lick',((3,.38,.60,.58,5),(0,.64,.54,.44,9),(3,.52,.80,.30,13))),('lick2',((1,.56,.44,.72,21),(3,.34,.50,.40,25),(0,.60,.76,.26,33)))):
+        sheet=np.zeros((1024,1024,4),np.float32)
+        for j in range(16):
+            t=(j+.5)/16; e=np.sin(np.pi*t**.75); g=np.zeros((256,256,3),np.float32)
+            for k,x,w,h,sd in kinds:
+                p=piece(k,sd*3+j*1.5,int(w*256),max(12,int(h*256*(.15+.85*e))),.10,sd,1.05); put(g,p,x*256,14,lambda a,b:np.maximum(a,b))
+            y=np.linspace(1,0,256)[:,None]; x=(np.arange(256)+.5)[None]/256; wob=noise(256,256,900,16,16)*.04
+            hot=np.clip(g[...,0]*(1.15-1.*ss(.05,.60,y))*(.25+.85*e)*(.45+.55*ss(.04,.20,y+wob)),0,1)
+            c=np.stack([np.interp(hot,[q[0] for q in RAMP],[q[1][i] for q in RAMP]) for i in range(3)],-1)
+            al=(ss(.07,.30,hot)*ss(.04,.36,x+wob)*ss(.96,.64,x+wob)*ss(1,.9,y)*ss(.04,.22,y+wob))[...,None]
+            foot=ss(.0,.9,al); c=c*foot+np.array([.8,.075,.014])*(1-foot)
+            cell=calm(c*al,al); sheet[j//4*256:j//4*256+256,j%4*256:j%4*256+256]=cell[:,::-1] if name=='lick2' else cell
+        save(sheet,name)

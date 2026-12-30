@@ -100,11 +100,11 @@ do
 	ok("dark oil hurts nobody", Field.heat(p, W.x + 900, W.z, 1.5, W) == 0)
 	local cx, cz = Field.carry(W, W.x + 900, W.z, 3)
 	ok("the middle burns first", Field.heat(p, cx, cz, 3, W) > 0.9)
-	local ex, ez = Field.carry(W, W.x + 900, W.z + 95, 3)
-	ok("the front has not come to the end yet", Field.heat(p, ex, ez, 3, W) == 0)
+	local ex, ez = Field.carry(W, W.x + 900, W.z + 190, 2.2)
+	ok("the front has not come to the end yet", Field.heat(p, ex, ez, 2.2, W) == 0)
 	-- every corner that is drawn as burning must burn, every one that dives must not
 	local v = vector.create
-	local sheet = Sheet.new(3, { dark = v(0, 0, 0), sheen = v(0, 0, 0), first = v(0, 0, 0), young = v(1, 1, 1), hot = v(1, 1, 1), oil = v(1, 1, 1), low = v(1, 1, 1) })
+	local sheet = Sheet.new(3, { dark = v(0, 0, 0), sheen = v(0, 0, 0), lantern = v(0, 0, 0), first = v(0, 0, 0), young = v(1, 1, 1), hot = v(1, 1, 1), oil = v(1, 1, 1), low = v(1, 1, 1) })
 	local view = { x = W.x + 900, y = 60, z = W.z - 200, lx = 0, lz = 1, tan = 0.7, wide = 1.78 }
 	local wrong, seen, jump, before, spent = 0, 0, 0, nil, 0
 	for f = 0, 1500 do

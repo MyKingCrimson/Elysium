@@ -2,7 +2,7 @@
 --!native
 -- Purpose: where burning oil lies and how hard it burns, worked out from time alone, the same on the server and on every screen.
 -- Dependencies: OilConfig; the whirlpool's numbers are passed in (SeaConfig.Whirls), so the sums run anywhere.
--- Public: carry(whirl, x, z, seconds) -> x, z, r; back(whirl, x, z, seconds) -> x, z; left(p, t), size(p, t), strength(p, t), lit(p, t); pools(p, t, whirl?, out) -> count; oil(p, along, aside, t, size) -> film; fire(p, along, aside, t) -> 0..1, seconds; reach(p, way x, way z, t, size) -> studs; heat(p, x, z, t, whirl?); feed(p, casks, t); pack(p), read(id, text).
+-- Public: carry(whirl, x, z, seconds) -> x, z, r; back(whirl, x, z, seconds) -> x, z; left(p, t), size(p, t), strength(p, t), lit(p, t); pools(p, t, whirl?, out) -> count; oil(p, along, aside, t, size) -> film; fire(p, along, aside, t) -> 0..1, seconds; heart(p, along, aside, size) -> 0..1; reach(p, way x, way z, t, size) -> studs; heat(p, x, z, t, whirl?); feed(p, casks, t); pack(p), read(id, text).
 
 local Config = require(script and script.Parent:WaitForChild("OilConfig") or "./OilConfig") :: any
 local P, F = Config.Patch, Config.Sheet
@@ -113,25 +113,25 @@ end
 
 -- 0 to 1: how far the whole patch has caught.
 function OilField.lit(p: Patch, t: number): number
-	return smooth((t - p.born - F.Ignite) / F.Grow)
+	return smooth((t - p.born - F.Ignite) / F.LightGrow)
 end
 
 local function along(p: Patch): number
-	return if p.hx ~= 0 or p.hz ~= 0 then P.Long else 1
+	return if p.hx ~= 0 or p.hz ~= 0 then F.Long else 1
 end
 
 local function ragged(p: Patch, u: number, v: number): number
 	local s = p.id * 7.31 % 97
-	return noise(u / F.Bay, v / F.Bay, s) * F.Bays + noise(u / F.Tongue, v / F.Tongue, s + 11.7) * F.Tongues
+	return noise(u / F.Bay[1], v / F.Bay[2], s) * F.Bays + noise(u / F.Tongue[1], v / F.Tongue[2], s + 11.7) * F.Tongues
 end
 
 -- The film of oil at a place of the patch as it lay when the cask burst (along her course, aside of it): above 0 there is oil, below 0 open water; 0.1 is a tenth of its reach from the edge.
 function OilField.oil(p: Patch, u: number, v: number, t: number, size: number): number
 	local far = sqrt((u / along(p)) ^ 2 + v * v) / (P.Radius * F.Full * max(size, 0.01))
 	local film = 1 - far + ragged(p, u, v)
-	local tear = smooth((t - p.born - F.TearFrom) / F.TearFor) * F.Tears
+	local tear = F.TearFirst + (F.Tears - F.TearFirst) * smooth((t - p.born - F.TearFrom) / F.TearFor)
 	if tear > 0 and film > 0 then
-		film -= tear * max(1 - abs(noise(u / F.Tear, v / F.Tear, p.id * 3.17 % 89 + 40.5)) * F.TearWide, 0)
+		film -= tear * max(1 - abs(noise(u / F.Tear[1], v / F.Tear[2], p.id * 3.17 % 89 + 40.5)) * F.TearWide, 0)
 	end
 	return film
 end
@@ -146,9 +146,15 @@ function OilField.reach(p: Patch, wu: number, wv: number, size: number): number
 	return e
 end
 
+-- 0 to 1: is this the heart, where the tall fire stands, or the thin film round it that only burns low?
+function OilField.heart(p: Patch, u: number, v: number, size: number): number
+	local far = sqrt((u / along(p)) ^ 2 + v * v) / (P.Radius * F.Full * max(size, 0.01))
+	return 1 - smooth((far - F.Heart) / F.HeartEdge)
+end
+
 -- The fire on it: 0 before the front has come, 1 behind it; and how many seconds ago the front passed (less than 0: it is still to come).
 function OilField.fire(p: Patch, u: number, v: number, t: number): (number, number)
-	local lead = (t - p.born - F.Ignite) * F.Front - sqrt(u * u + v * v) - noise(u / F.Bay, v / F.Bay, p.id * 5.9 % 83 + 20.5) * F.FrontRagged
+	local lead = (t - p.born - F.Ignite) * F.Front - sqrt(u * u + v * v) - noise(u / F.Bay[1], v / F.Bay[2], p.id * 5.9 % 83 + 20.5) * F.FrontRagged
 	return smooth(lead / F.FrontWide), lead / F.Front
 end
 
@@ -201,8 +207,9 @@ function OilField.heat(p: Patch, x: number, z: number, t: number, whirl: Whirl?)
 	local moving = p.hx ~= 0 or p.hz ~= 0
 	local hx, hz = if moving then p.hx else 1, p.hz
 	local u, v = dx * hx + dz * hz, dz * hx - dx * hz
-	local film = OilField.oil(p, u, v, t, OilField.size(p, t))
-	return if film > 0 then smooth(film / F.Edge) * OilField.fire(p, u, v, t) * strong else 0
+	local size = OilField.size(p, t)
+	local film = OilField.oil(p, u, v, t, size)
+	return if film > 0 then smooth(film / F.Edge) * OilField.fire(p, u, v, t) * strong * (F.Thin + (1 - F.Thin) * OilField.heart(p, u, v, size)) else 0
 end
 
 -- More oil into a burning patch: its place and drift stay, it burns longer and grows from the size it has. Oil is never lost below MostBurn.

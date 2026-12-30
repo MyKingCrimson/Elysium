@@ -17,7 +17,14 @@ local Color3 = { new = function(r, g, b) return { R = r or 0, G = g or 0, B = b 
 local function plain(...) return { ... } end
 local NumberRange, NumberSequence, NumberSequenceKeypoint, ColorSequence = { new = plain }, { new = plain }, { new = plain }, { new = plain }
 local UDim2 = { fromScale = function(x, y) return { X = x, Y = y } end }
-local CFrame = { new = function(p) return { Position = p } end, identity = { Position = V() } }
+local frame = {}
+frame.__mul = function(a) return a end
+local CFrame = {
+	new = function(x, y, z) return setmetatable({ Position = if y then V(x, y, z) else x }, frame) end,
+	fromRotationBetweenVectors = function() return setmetatable({ Position = V() }, frame) end,
+	identity = setmetatable({ Position = V() }, frame),
+}
+local THROWN = 0
 local any = setmetatable({}, { __index = function(_, k) return setmetatable({}, { __index = function(_, j) return k .. j end }) end })
 local Enum = any
 local Content = { fromObject = function(o) return o end }
@@ -50,6 +57,7 @@ local count, alive = 0, 0
 local WRITES = 0
 local Instance = {}
 local class = {}
+function class.Emit(_, k) THROWN += k end
 class.__index = function(self, k)
 	local own = rawget(class, k)
 	if own then return own end

@@ -1,5 +1,5 @@
 --!strict
--- Purpose: draws what OilLook and OilSheet have chosen: the film of oil on the water, upright flame pictures, far glows, one mesh of burning strokes, sparks, a few lamps. Makes everything once, then only moves it.
+-- Purpose: draws what OilLook and OilSheet have chosen: the film of oil on the water, upright flame pictures, far glows, one mesh of burning strokes, sparks, low flames on the film, a few lamps. Makes everything once, then only moves it.
 -- Dependencies: OilConfig, OilField, OilLook, OilSheet, QualityService, ElysiumTheme, Sea, SeaRender and SeaMesh (each used when there). Client only.
 -- Public: start(), stop(), stats().
 
@@ -16,7 +16,7 @@ local OilSheet = require(here:WaitForChild("OilSheet")) :: any
 local Quality = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
 local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
 local LOOK, SHEETS, NET = Config.Look, Config.Sheets, Config.Net
-local TWIN = Config.Look.Mark.Twin
+local TWIN, MARKBEND = Config.Look.Mark.Twin, Config.Look.Mark.Bend
 local TONES = Theme.OilFire
 local AWAY = Vector3.new(0, -250, 0)
 local BOX = 1020 -- half the stroke mesh's box: the engine's parts end at 2048 studs
@@ -31,6 +31,7 @@ local folder: Folder? = nil
 -- one patch's film of oil: its own mesh, with a corner and a colour for every number OilSheet gives
 type Film = { mesh: EditableMesh, part: MeshPart, verts: { number }, colors: { number }, uvs: { number }, spots: { Vector3 }, tones: { Color3 }, tiles: { Vector2 }, key: number, last: number }
 local sheet: any, films: { Film } = nil, {}
+local licks: { { at: Attachment, throw: ParticleEmitter } } = {}
 local embers: { { at: Attachment, throw: ParticleEmitter, key: number, half: number } } = {}
 local look: any, flames: { Flame }, flares: { Flame }, lamps: { { at: Attachment, light: PointLight } } = nil, {}, {}, {}
 local mesh: EditableMesh?, meshPart: MeshPart?, verts, spots = nil, nil, {} :: { number }, {} :: { Vector3 }
@@ -41,7 +42,7 @@ local beat: RBXScriptConnection? = nil
 local clock = 0
 local waking = false
 local hulls: { number } = {}
-local eyeX, eyeZ = 0, 0
+local eyeX, eyeY, eyeZ = 0, 0, 0
 
 local function whirlAt(x: number, z: number): any
 	for _, w in whirls do
@@ -195,12 +196,30 @@ local function sparks(parent: Part)
 		e.Speed, e.SpreadAngle = NumberRange.new(LOOK.EmberUp * 0.6, LOOK.EmberUp * 1.5), Vector2.new(38, 38)
 		e.Acceleration = Vector3.new(LOOK.EmberWind * 0.6, 0, LOOK.EmberWind * 0.8)
 		e.Orientation, e.LightInfluence, e.LightEmission = Enum.ParticleOrientation.VelocityParallel, 0, 1
-		e.Size, e.Squash = NumberSequence.new(1.1, 0.3), NumberSequence.new(2)
+		e.Size, e.Squash = NumberSequence.new(0.6, 0.2), NumberSequence.new(2)
 		e.Color = ColorSequence.new(TONES.hot[1], TONES.oil[2])
 		e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.75, 0), NumberSequenceKeypoint.new(1, 1) })
 		e.Parent = at
 		at.Parent = parent
 		embers[i] = { at = at, throw = e, key = 0, half = 0 }
+	end
+end
+
+-- The low flames: sixteen moments in one picture that the particles play once from birth to death. They are thrown by hand, one where and when OilSheet says.
+local function lowFlames(parent: Part)
+	for i = 1, LOOK.LickWays do
+		local at = Instance.new("Attachment")
+		local e = Instance.new("ParticleEmitter")
+		e.Texture, e.Enabled = asset(if i % 2 == 0 then SHEETS.lick.image2 else SHEETS.lick.image), false
+		if SHEETS.lick.image ~= 0 then
+			e.FlipbookLayout, e.FlipbookMode = Enum.ParticleFlipbookLayout.Grid4x4, Enum.ParticleFlipbookMode.OneShot
+		end
+		e.Lifetime = NumberRange.new(LOOK.LickLife[1], LOOK.LickLife[2])
+		e.EmissionDirection, e.SpreadAngle = Enum.NormalId.Top, Vector2.zero
+		e.LightInfluence, e.LightEmission, e.ZOffset, e.Transparency = 0, 0, SHEETS.lick.pull, NumberSequence.new(0)
+		e.Parent = at
+		at.Parent = parent
+		licks[i] = { at = at, throw = e }
 	end
 end
 
@@ -219,6 +238,7 @@ local function clean()
 	end
 	mesh, meshPart = nil, nil
 	table.clear(embers)
+	table.clear(licks)
 	table.clear(flames)
 	table.clear(flares)
 	table.clear(lamps)
@@ -261,6 +281,7 @@ local function build()
 		table.insert(films, film)
 	end
 	sparks(part)
+	lowFlames(part)
 	f.Parent = workspace
 end
 
@@ -351,11 +372,14 @@ local function drawStrokes(eye: Vector3)
 				-- its two broad corners stand apart along it: a torn sliver, not a lozenge
 				local a, b = Vector3.new(s.ax, s.ay, s.az) * math.sqrt(s.open), Vector3.new(s.bx, 0, s.bz) * s.open
 				local askew = a * s.skew
-				spots[n], spots[n + 1], spots[n + 2], spots[n + 3] = mid - a, mid + a, mid + b + askew, mid - b - askew
+				-- both broad corners lie to one side: it bends with the wave
+				local bend = b * (if i % 2 == 0 then MARKBEND else -MARKBEND)
+				spots[n], spots[n + 1], spots[n + 2], spots[n + 3] = mid - a, mid + a, mid + b + askew + bend, mid - b - askew + bend
 				-- its twin: shorter, thinner, a little ahead
 				local by = mid + b * TWIN + a * s.skew
 				a, b, askew = a * 0.6, b * 0.6, askew * -0.6
-				spots[n + 4], spots[n + 5], spots[n + 6], spots[n + 7] = by - a, by + a, by + b + askew, by - b - askew
+				bend *= -0.6
+				spots[n + 4], spots[n + 5], spots[n + 6], spots[n + 7] = by - a, by + a, by + b + askew + bend, by - b - askew + bend
 				continue
 			end
 		end
@@ -418,6 +442,23 @@ local function drawSparks()
 	end
 end
 
+local function drawLicks()
+	for i, born in sheet.licks do
+		local g = licks[i]
+		if not g then
+			break
+		end
+		-- it goes with the water: thrown along the stream, as fast as the stream
+		local way = Vector3.new(born.vx, born.vy, born.vz)
+		local fast = way.Magnitude
+		g.at.CFrame = CFrame.new(born.x, born.y + born.half * SHEETS.lick.up, born.z) * (if fast > 0.1 then CFrame.fromRotationBetweenVectors(Vector3.yAxis, way.Unit) else CFrame.identity)
+		g.throw.Speed = NumberRange.new(fast)
+		g.throw.Size = NumberSequence.new(born.half)
+		g.throw.Squash = NumberSequence.new(-born.flat)
+		g.throw:Emit(1)
+	end
+end
+
 local function drawLamps()
 	for i, l in look.lamps do
 		local g = lamps[i]
@@ -435,7 +476,8 @@ end
 -- For the sea's own shading pass: how red a corner of the water is, and the foam on it.
 local function shine(x: number, y: number, z: number, nx: number, ny: number, nz: number): (number, number)
 	local held, open = OilLook.held(x, z, eyeX, eyeZ)
-	local e = OilLook.shineAt(look.shine, x, y, z, nx, ny, nz) * held
+	local e, path = OilLook.shineAt(look.shine, x, y, z, nx, ny, nz, eyeX, eyeY, eyeZ)
+	e = e * held + path * LOOK.Shine.Path
 	local burn = OilLook.burnAt(look.burns, x, z, hulls) * open
 	return e * LOOK.Shine.Water + burn * LOOK.Shine.Burn, e * LOOK.Shine.Foam + burn * LOOK.Shine.BurnFoam
 end
@@ -485,10 +527,11 @@ local function step(dt: number)
 	}
 	look:step(math.min(dt, 0.1), clock, patches, view, height, whirlAt)
 	sheet:step(math.min(dt, 0.1), clock, look.rows, view, height, look.shine)
-	eyeX, eyeZ = at.X, at.Z
+	eyeX, eyeY, eyeZ = at.X, at.Y, at.Z
 	drawFilms()
 	drawFlames()
 	drawSparks()
+	drawLicks()
 	drawStrokes(at)
 	drawLamps()
 	if not alive then
