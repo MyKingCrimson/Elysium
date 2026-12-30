@@ -139,6 +139,21 @@ PANELS = {
                            *pair(lo=98, hi=162, left=1.76, right=1.80, grow=1.16, flare=0.34, cols=4, look="plain", dye="#4C3668", thread="#33244E", folds=4, depth=0.05),
                            Panel(152, 208, 1.62, 1.62, grow=1.0, flare=0.38, out=0.09, cols=2, look="plain", dye="#4C3668", thread="#33244E", tablets=((-0.90, 0.90, 5, 3, 7),)),
                            Panel(-34, 34, 1.56, 1.56, grow=1.0, flare=0.36, out=0.09, cols=2, look="plain", dye="#4C3668", thread="#33244E", tablets=((-0.90, 0.90, 5, 3, 8),)))),
+    # his Furnace (Agni): a scorched hide apron in front, fire tiles sewn on leather at the sides and behind
+    "ForgeApron": Cloth(6, (Panel(-42, 42, 1.62, 1.62, grow=1.05, flare=0.30, out=0.07, cols=4, look="scorched", dye="#86301F", thread="#D08A6A"), *pair(lo=44, hi=112, left=1.02, right=1.06, grow=1.10, flare=0.28, cols=3, look="firetiles", dye="#4A231A", thread="#A65C42"), *pair(lo=110, hi=179, left=1.34, right=1.34, grow=1.10, flare=0.30, cols=3, look="firetiles", dye="#4A231A", thread="#A65C42"))),
+    # his Bells (Asthopholes): white cloth in even folds under the plates, a stole with the bell on it before and behind
+    "BellSkirt": Cloth(6, (*pair(lo=18, hi=98, left=1.52, right=1.52, grow=1.20, flare=0.42, cols=4, look="bellhem", dye="#D9D5CA", thread="#5F6F86", folds=6, depth=0.045), *pair(lo=96, hi=162, left=1.52, right=1.52, grow=1.20, flare=0.42, cols=4, look="bellhem", dye="#D9D5CA", thread="#5F6F86", folds=5, depth=0.045),
+                          Panel(-22, 22, 1.74, 1.74, grow=1.05, flare=0.46, out=0.10, cols=3, tip=0.10, look="bellhem", dye="#E2DED3", thread="#5F6F86"), Panel(154, 206, 1.74, 1.74, grow=1.05, flare=0.46, out=0.10, cols=3, tip=0.10, look="bellhem", dye="#E2DED3", thread="#5F6F86"))),
+    # his Wheel (the Warden of the Way): a road coat, open in front and split behind for the saddle, bound in leather
+    "RoadCoat": Cloth(6, tails(lo=15, hi=178, left=1.72, right=1.76, grow=1.18, flare=0.30, cols=5, look="bound", dye="#35548C", thread="#CDB184", pleats=(0.17, 0.38))),
+    # his Garden (Aranyi): furrowed green all round, before and behind a narrow tabard with the browplate's diamond
+    "FurrowSkirt": Cloth(6, (*pair(lo=16, hi=98, left=1.60, right=1.64, grow=1.20, flare=0.40, cols=4, look="furrows", dye="#48692F", thread="#6E8E4C", folds=4, depth=0.04), *pair(lo=96, hi=164, left=1.64, right=1.64, grow=1.20, flare=0.40, cols=4, look="furrows", dye="#48692F", thread="#6E8E4C", folds=4, depth=0.04),
+                           Panel(-23, 23, 1.70, 1.70, grow=1.05, flare=0.44, out=0.10, cols=3, tip=0.14, look="browdiamond", dye="#35522B", thread="#CDBB8A"), Panel(154, 206, 1.70, 1.70, grow=1.05, flare=0.44, out=0.10, cols=3, tip=0.14, look="browdiamond", dye="#35522B", thread="#CDBB8A"))),
+    # his Nets (Thalasys): sailcloth sewn from strips, a net hung over the left thigh
+    "SailSkirt": Cloth(6, (Panel(-94, -4, 1.60, 1.56, grow=1.20, flare=0.36, cols=4, look="sailseams", dye="#BDB08F", thread="#6E6044", folds=3, depth=0.035), Panel(4, 94, 1.56, 1.60, grow=1.20, flare=0.36, cols=4, look="netted", dye="#BDB08F", thread="#4A3A28", folds=3, depth=0.035),
+                         Panel(92, 268, 1.60, 1.60, grow=1.20, flare=0.40, cols=8, look="sailseams", dye="#BDB08F", thread="#6E6044", folds=6, depth=0.035))),
+    # his Keep (the Inquisition of Lumengard): a grey coat closed like a wall, two lines at the hem and nothing else
+    "KeepCoat": Cloth(6, (*pair(lo=1, hi=92, left=1.86, right=1.86, grow=1.08, flare=0.20, cols=4, look="hemline", dye="#54565B", thread="#83868C", folds=3, depth=0.03), *pair(lo=90, hi=179, left=1.86, right=1.86, grow=1.10, flare=0.26, cols=4, look="hemline", dye="#54565B", thread="#83868C", folds=3, depth=0.03))),
     # his Inquisitor: the coat of the seal, lined in red, a row of iron buttons down each pleat
     "OathCoat": Cloth(6, tails(lo=34, hi=178, left=1.92, right=1.92, grow=1.18, flare=0.25, cols=4, look="seal", dye="#26232A", thread="#7E2430", pleats=(0.17, 0.38))),
     # his Viatic Pilgrim: a coat to the shin, every coin of the road stitched to its hem
@@ -1205,6 +1220,42 @@ def cell(p: Panel, ring: Ring) -> np.ndarray:
             stem2 = np.where(h2 > 0.6, np.abs(px - 0.026), 9)
             marks = np.clip((0.0095 - np.minimum(np.minimum(stem, stem2), arm)) / 0.004, 0, 1) * (np.abs(py) < 0.068)
         ink = np.maximum(ink, marks * (side > 0.09))
+    elif p.look == "firetiles":
+        tall, cell_ = 0.150, 0.270
+        k = np.floor((y - 0.03) / tall)
+        px = (x / cell_ + 0.5 * (k % 2)) % 1
+        one = np.sin(np.floor(x / cell_ + 0.5 * (k % 2)) * 12.9 + k * 78.2) * 43758.5 % 1
+        d = np.minimum(np.minimum(px, 1 - px) * cell_, np.minimum(((y - 0.03) / tall) % 1, 1 - ((y - 0.03) / tall) % 1) * tall)
+        tile = (y > 0.03) & (edge > 0.035) & (k % 3 != 2)  # every third course is bare hide: there the quilt bends, never the brick
+        ink = np.clip((d - 0.019) / 0.006, 0, 1) * tile * (0.86 + 0.14 * np.clip(d / 0.05, 0, 1)) * np.where(one > 0.82, 0.62, 0.84 + 0.20 * one)
+        field = np.where((d < 0.019) & (k % 3 != 2), 0.62, 1.0)
+    elif p.look == "scorched":
+        ink = 0.75 * band(edge, 0.05, 0.008) * (np.abs((x + y) / 0.05 % 1 - 0.5) < 0.32)
+        ragged = 0.05 * np.sin(x * 9 + 1) + 0.03 * np.sin(x * 23) + 0.02 * np.sin(x * 51 + 2)
+        burn = np.clip((0.40 + ragged - foot * np.interp(x, [-wide / 2, wide / 2], [p.left, p.right]) / long) / 0.26, 0, 1)
+        field = (0.92 + 0.10 * np.sin(x * 14 + 1.5 * np.sin(y * 4))) * (1 - 0.88 * burn)
+        ink = ink * (1 - burn)
+    elif p.look == "furrows":
+        n = max(round(wide / 0.17), 2)
+        ridge = np.abs(np.sin(np.pi * (x / wide + 0.5) * n))
+        ink = 0.95 * np.clip((ridge - 0.86) / 0.06, 0, 1) * (foot > 0.10)
+        field = 0.62 + 0.50 * ridge
+        ink = np.maximum(ink, 0.8 * band(foot, 0.055, 0.020))
+    elif p.look == "netted":
+        step = 0.25
+        net = long * 0.70 + 0.05 * np.sin(x * 5)  # how far down the net hangs
+        a_, b_ = (x + y) / step, (x - y) / step
+        da, db = np.abs(a_ - np.round(a_)) * step * 0.7071, np.abs(b_ - np.round(b_)) * step * 0.7071
+        cord_ = np.clip((0.017 - np.minimum(da, db)) / 0.006, 0, 1)
+        cord_ = np.maximum(cord_, np.clip((0.034 - np.hypot(da, db)) / 0.008, 0, 1)) * (y < net)
+        cord_ = np.maximum(cord_, np.clip((0.028 - np.abs(y - net)) / 0.008, 0, 1))
+        shadow = np.clip((0.045 - np.minimum(da, db)) / 0.040, 0, 1) * (y < net)
+        base = rgb(p.dye) * ((0.88 + 0.16 * np.cos(x * 16)) * (1 - 0.35 * shadow) * np.where(foot < 0.05, 0.6, 1.0))[..., None]
+        base = base * (1 - cord_[..., None]) + rgb(p.thread) * (0.84 + 0.22 * np.sin((x + y) * 130) ** 2)[..., None] * cord_[..., None]
+        px = (x / 0.24) % 1 - 0.5
+        r_ = np.hypot(px * 0.24, (y - net) * 0.95)
+        ball = np.clip((0.078 - r_) / 0.008, 0, 1)
+        return base * (1 - ball[..., None]) + rgb("#C07A42") * (1.12 - 0.60 * (r_ / 0.078) ** 2 + 0.10 * np.sin(x * 70) * np.sin(y * 90))[..., None] * ball[..., None]
     elif p.look == "tablet":
         tall, cell_ = 0.170, 0.130
         k = np.floor((y - 0.07) / tall)
@@ -1236,6 +1287,24 @@ def cell(p: Panel, ring: Ring) -> np.ndarray:
             stem2 = np.where(h2 > 0.6, np.abs(px - 0.026), 9)
             marks = np.clip((0.0095 - np.minimum(np.minimum(stem, stem2), arm)) / 0.004, 0, 1) * (np.abs(py) < 0.068)
         ink = np.maximum(ink, marks * (side > 0.09))
+    elif p.look in ("bellhem", "hemline", "browdiamond", "sailseams"):  # two lines over the hem; on the narrow cloth in front and behind the camp's own sign
+        ink = np.maximum(band(foot, 0.085, 0.022), 0.8 * band(foot, 0.150, 0.008))
+        if p.look == "bellhem" and p.hi - p.lo < 64:
+            t = (foot - 0.30) / 0.42  # a bell: lip, waist, shoulder, loop and clapper
+            half = 0.42 * np.interp(t, [0.0, 0.08, 0.20, 0.55, 0.80, 0.90], [0.36, 0.36, 0.26, 0.20, 0.13, 0.0])
+            sign = np.clip((half - np.abs(x)) / 0.006 + 0.5, 0, 1) * (t > 0) * (t < 0.90)
+            sign = np.maximum(sign, np.clip((0.045 - np.hypot(x, foot - 0.29)) / 0.006, 0, 1))
+            sign = np.maximum(sign, np.clip((0.013 - np.abs(np.hypot(x, foot - 0.705) - 0.035)) / 0.006, 0, 1))
+            ink = np.maximum(ink, sign * (1 - 0.8 * band(t, 0.17, 0.02)))
+            ink = np.maximum(ink, 0.8 * band(side, 0.045, 0.010))
+        if p.look == "browdiamond":  # the diamond of a browplate, one in another
+            d = np.abs(x) / 0.17 + np.abs(foot - 0.52) / 0.30
+            ink = np.maximum(np.maximum(ink, np.clip((1 - d) / 0.05, 0, 1) * (d > 0.62)), np.maximum(d < 0.36, 0.8 * band(side, 0.045, 0.010)))
+        if p.look == "sailseams":  # cloths of a sail, sewn side to side with two rows of thread
+            n = max(round(wide / 0.40), 2)
+            near = np.abs(((x / wide + 0.5) * n + 0.5) % 1 - 0.5) * wide / n
+            ink = np.maximum(ink, 0.9 * band(near, 0.028, 0.007) * (np.abs(y / 0.06 % 1 - 0.5) < 0.30))
+            field = 0.86 + 0.14 * np.clip(near / 0.035, 0, 1)
     elif p.look == "fell":
         ink = np.maximum(band(edge, 0.030, 0.012), 0.85 * band(np.abs(x), wide * 0.16, 0.006))
         field = 0.94 + 0.06 * np.sin(x * 160) * np.sin(y * 160)
