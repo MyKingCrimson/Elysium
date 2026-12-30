@@ -89,8 +89,10 @@ module.exports={
 {const E=module.exports,STORM={sky:'MistCloudyDay',storm:1,az:215,el:38,hour:12,grey:1,rough:1.4,hemi:4.2,sunCol:'#dfe3ea',foam:[.93,.95,.96],o:{haze:[90,1700],dim:.86,toward:'#c9c3c0',away:'#6f7288',nodisc:1,warm:.35}},ROUGH={rough:.95};
  // peak: where she is and what the sea's clock says when her bow strikes hardest (found by sailing her round, scan in film/fleet/moments.luau); the scene starts `lead` seconds before
  const go=(k,helm,at,v,[yaw,t,x,z],w={},o={})=>{const d=v*(o.lead||2.3);return{...E[k],...w,helm,at,fov:o.fov||56,long:5,t:t-(o.lead||2.3),ship:{yaw,v,x:x-Math.cos(yaw)*d,z:z+Math.sin(yaw)*d}}};
- E.wet_skiff=go('one_skiff',[-25,6,-14,2.5],[5,0],13,[2.506,47.7,-14929,1733],{...ROUGH,rough:.9});
+ E.wet_skiff=go('one_skiff',[-25,6,-14,2.5],[5,0],13,[2.506,47.7,-14929,1733],{...ROUGH,rough:.9},{lead:1});
  E.wet_coaster=go('one_coaster',[-46,9,-27,5],[9,0],24,[2.506,47.5,-14992,1686],{...ROUGH,rough:1.1});
- E.wet_cutter=go('one_cutter',[-82,11,-46,9],[14,0],30,[3.292,101,-16657,2065],{...STORM,hull:{...E.one_cutter.hull,low:2.8}});
+ E.wet_cutter=go('one_cutter',[-98,12,-54,9],[19,0],30,[3.292,101,-16657,2065],{...STORM,hull:{...E.one_cutter.hull,low:2.8}});
  E.wet_cog=go('one_cog',[-96,14,56,14],[14,0],20,[2.506,49,-14992,1686],STORM);
- E.wet_longship=go('one_longship',[-104,12,-54,9],[16,0],24,[3.292,48.2,-15043,1821],STORM);}
+ E.wet_longship=go('one_longship',[-104,12,-54,9],[16,0],24,[3.292,48.2,-15043,1821],STORM);
+ // the same from the captain's own place (ShipCamera)
+ E.wet_wheel=go('see_longship',E.see_longship.helm,E.see_longship.at,24,[3.292,48.2,-15043,1821],{...STORM,az:75,el:44},{fov:70});}

@@ -99,6 +99,7 @@ local function throw(kind: any, e: any, big: number)
 	local part = pool:take() :: BasePart
 	local emitter = part:FindFirstChildOfClass("ParticleEmitter") :: ParticleEmitter
 	local from = Vector3.new(e.x, e.y + 0.6, e.z)
+	part.Size = Vector3.new(C.Patch * big, C.Patch * big, 0.5) -- the face they leave from, so they never rise from one point
 	part.CFrame = CFrame.lookAt(from, from + Vector3.new(e.vx, e.vy, e.vz))
 	part.Parent = folder
 	emitter.Speed = NumberRange.new(e.speed * kind.Speed[1], e.speed * kind.Speed[2])
