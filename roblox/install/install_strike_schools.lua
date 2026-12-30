@@ -422,7 +422,7 @@ return {
 		Puff = { Count = { [0] = 2, 4, 6, 8 }, Size = { 2.4, 3.1, 3.9 }, Out = { 1, 4.2 }, Life = 0.95 }, -- a light hit: billows out of their back
 		Mountain = {
 			Count = { [0] = 7, 12, 20, 28 }, Wide = 6.4, High = 9.5, Size = { 3.6, 6.2 }, Grows = 0.3, Behind = 1.6, -- studs: half its foot, its top; a billow
-			Holds = 0.34, Parts = 0.1, Gap = 2.7, Clear = 0.5, Falls = 0.85, -- seconds until your cut opens it, how quickly, studs to each side, how long one sees through it, until it has slumped
+			Holds = 0.34, Parts = 0.1, Slope = 0.6, Gap = 3.1, Clear = 0.5, Falls = 0.85, -- seconds until your cut opens it, how quickly, its slope in radians, how wide in studs, how long one sees through it, until it has slumped
 		},
 		Line = { Tint = WHITE, Wide = 0.55, Life = 0.16 },
 		Ground = { Size = { 2.4, 3.4, 4.4, 9.5 }, Alpha = 0.08, Pace = 7, Stays = 2.6, Sinks = 1 },
@@ -4166,9 +4166,11 @@ local function bury(row: any, m: Mark, info: HitInfo, root: BasePart, away: Vect
 	-- your cut: a slot from edge to edge, straight through them
 	local camera = workspace.CurrentCamera
 	local look = if camera then unit(root.Position - camera.CFrame.Position, away) else away
-	local line = unit(along - look * along:Dot(look), side)
-	if math.abs(line.Y) > 0.8 then line = unit(line * 0.6 + side * 0.6, side) end
-	if math.abs(line.Y) < 0.3 then line = unit(line + UP * 0.45, side) end -- never level with the ground: it would hide in the grass
+	-- always a slope as this player sees it: upright it would hide behind the one who cuts, level it would hide in the grass
+	local right = unit(look:Cross(UP), side)
+	local above = right:Cross(look).Unit
+	local rise = if along:Dot(right) * along:Dot(above) < 0 then -M.Slope else M.Slope
+	local line = right * math.cos(rise) + above * math.sin(rise)
 	local across = look:Cross(line).Unit
 	local cut = kit.takeLink(kit.image("StrikeGlow"), dull(row.Line.Tint, row.Night * 0.5), 0.2, 2, 1)
 	table.insert(links, cut)

@@ -325,7 +325,7 @@ return {
 		Puff = { Count = { [0] = 2, 4, 6, 8 }, Size = { 2.4, 3.1, 3.9 }, Out = { 1, 4.2 }, Life = 0.95 }, -- a light hit: billows out of their back
 		Mountain = {
 			Count = { [0] = 7, 12, 20, 28 }, Wide = 6.4, High = 9.5, Size = { 3.6, 6.2 }, Grows = 0.3, Behind = 1.6, -- studs: half its foot, its top; a billow
-			Holds = 0.34, Parts = 0.1, Gap = 2.7, Clear = 0.5, Falls = 0.85, -- seconds until your cut opens it, how quickly, studs to each side, how long one sees through it, until it has slumped
+			Holds = 0.34, Parts = 0.1, Slope = 0.6, Gap = 3.1, Clear = 0.5, Falls = 0.85, -- seconds until your cut opens it, how quickly, its slope in radians, how wide in studs, how long one sees through it, until it has slumped
 		},
 		Line = { Tint = WHITE, Wide = 0.55, Life = 0.16 },
 		Ground = { Size = { 2.4, 3.4, 4.4, 9.5 }, Alpha = 0.08, Pace = 7, Stays = 2.6, Sinks = 1 },

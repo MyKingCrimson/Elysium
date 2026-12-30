@@ -111,9 +111,11 @@ local function bury(row: any, m: Mark, info: HitInfo, root: BasePart, away: Vect
 	-- your cut: a slot from edge to edge, straight through them
 	local camera = workspace.CurrentCamera
 	local look = if camera then unit(root.Position - camera.CFrame.Position, away) else away
-	local line = unit(along - look * along:Dot(look), side)
-	if math.abs(line.Y) > 0.8 then line = unit(line * 0.6 + side * 0.6, side) end
-	if math.abs(line.Y) < 0.3 then line = unit(line + UP * 0.45, side) end -- never level with the ground: it would hide in the grass
+	-- always a slope as this player sees it: upright it would hide behind the one who cuts, level it would hide in the grass
+	local right = unit(look:Cross(UP), side)
+	local above = right:Cross(look).Unit
+	local rise = if along:Dot(right) * along:Dot(above) < 0 then -M.Slope else M.Slope
+	local line = right * math.cos(rise) + above * math.sin(rise)
 	local across = look:Cross(line).Unit
 	local cut = kit.takeLink(kit.image("StrikeGlow"), dull(row.Line.Tint, row.Night * 0.5), 0.2, 2, 1)
 	table.insert(links, cut)
