@@ -387,7 +387,7 @@ One cask on the water is a flare, several are a wall of fire. Offline tested onl
 - Server: `ServerScriptService.OilService`: `start()`, `spill(x, z, casks, shipId?, dirX?, dirZ?) -> id?, why`, `heat(x, z) -> 0..1`, `count()`, `clear()`; events `Touched(shipId, share, x, z)` twice a second, `Spilled(x, z, seconds)`. Listens to `ShipService.OilDropped`; what fire costs a hull is decided in ShipService (`Combat.Oil`). Burns swimmers itself.
 - Network: one string attribute per patch on `ReplicatedStorage.OilFires` (under 90 bytes), written when a cask bursts, is fed, or is gone. Nothing while it burns.
 - Client: `OilFire.OilView`: `start()`, `stop()`, `stats()`. Pooled BillboardGuis (pictures stepped by ImageRectOffset, no particle flipbooks), one Neon EditableMesh of strokes, 1 to 3 PointLights without shadows. Exists only while something burns.
-- Sea hook (agreed, not built yet): `SeaRender.shine(fn?)`, `fn(x, y, z, nx, ny, nz) -> water, foam`, called inside the sea's own shading pass. Without it the flames still show and the water stays dark.
+- Sea hook (built by the sea thread, PR of the sea, commit 81b0bec3): `SeaRender.shine(fn?)`, `fn(x, y, z, nx, ny, nz) -> water, foam`, called inside the sea's own shading pass. Without it the flames still show and the water stays dark.
 - Colours: `ElysiumTheme.OilFire`. Pictures: `oilfire/textures/*.png`, ids in `OilConfig.Sheets` (0 = not uploaded, a plain glow stands in).
 - F2: Tools tab, row "Burning whale oil" (Drop, Put out) through `ServerStorage.OilAdmin`.
 - Tests: `luau oilfire/test/oil_test.luau`, `python3 oilfire/test/game_test.py <luau>`. Installer: `python3 roblox/loot/build_install.py --set oilfire`.

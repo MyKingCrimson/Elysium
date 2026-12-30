@@ -55,8 +55,8 @@ Config.Look = {
 	NearBob = 500,
 	Pillar = 3.5, Wall = 2.9, Small = 1.6, Foot = 0.07, Toward = 0.3, TowardMost = 60, -- widths as shares of the patch's and the pool's radius; how deep a flame stands in the water; how far it is moved to the eye, as a share of its width, so that no wave cuts its foot
 	Glow = 5.5, GlowMin = 0.05, GlowClear = 0.62, GlowOut = 0.45, -- the flare: width as a share of the radius, least width as a share of the distance, its transparency by night, and how it thins close by
-	-- what the sea paints into its own corners: how strongly a fire shines on the water, how far, how much of it comes from the slope that faces it; how much of it the dark water and the white foam take
-	Shine = { Fires = 12, Power = 1.5, Wide = 1.1, Reach = 1500, Slope = 0.55, Full = 0.75, Water = 1.0, Foam = 2.6 },
+	-- what the sea paints into its own corners: how strongly a fire shines on the water, how far, how much of it comes from the slope that faces it; how much of it the dark water and the white foam take; Swap = studs over which the farthest of them fades for the next
+	Shine = { Fires = { 5, 7, 9, 12 }, Swap = 150, Power = 1.5, Wide = 1.1, Reach = 1500, Slope = 0.55, Full = 0.75, Water = 1.0, Foam = 2.6 },
 	LampRange = 120, LampUp = 34, LampPower = 5, LampReach = 520, -- engine's longest light
 	FillAt = 60, FillEye = 0.6, FillUp = 34, FillPower = 8, -- the lamp that stands between what the camera looks at (your ship) and the nearest fires, so that hull and sails are lit from the right side however far the fire; FillEye = how much of its way goes to the eye instead, so that the sides you see are the lit ones
 	Flicker = 0.10, FlickerRate = 2.1,

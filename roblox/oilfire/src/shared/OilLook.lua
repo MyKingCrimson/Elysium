@@ -52,7 +52,7 @@ function OilLook.new(level: number): any
 	end
 	return setmetatable({
 		n = n, cards = cards, flares = flares, marks = marks, lamps = lamps, due = 0, fit = 1, fitBig = 1, fitGlow = 1, tick = 0, turn = 0, seed = 0,
-		shine = table.create(LOOK.Shine.Fires * 5, 0) :: { number }, rows = {} :: { any }, byId = {} :: { [number]: any }, stats = { flames = 0, area = 0 },
+		shine = table.create(LOOK.Shine.Fires[n] * 5, 0) :: { number }, fires = LOOK.Shine.Fires[n], rows = {} :: { any }, byId = {} :: { [number]: any }, stats = { flames = 0, area = 0 },
 	}, OilLook)
 end
 
@@ -417,13 +417,16 @@ end
 
 -- The nearest fires as the sea needs them, five numbers each: x, y, z, radius, power.
 local function shine(self: any)
-	local out, n = self.shine, 0
+	local out, n, most = self.shine, 0, self.fires
+	-- the last of them fades as the next one comes as near, so that they can change places unseen
+	local nextOne = self.rows[most + 1]
+	local cut = if nextOne then min(nextOne.dist, LOOK.MarkReach) else LOOK.MarkReach
 	for _, c in self.rows do
-		if n == LOOK.Shine.Fires or c.dist > LOOK.MarkReach then
+		if n == most or c.dist > LOOK.MarkReach then
 			break
 		end
 		local i = n * 5
-		out[i + 1], out[i + 2], out[i + 3], out[i + 4], out[i + 5] = c.x, c.y or 0, c.z, PATCH.Radius * c.size, c.strong * c.flare
+		out[i + 1], out[i + 2], out[i + 3], out[i + 4], out[i + 5] = c.x, c.y or 0, c.z, PATCH.Radius * c.size, c.strong * c.flare * smooth((cut - c.dist) / LOOK.Shine.Swap)
 		n += 1
 	end
 	for i = n * 5 + 1, #out do
@@ -431,22 +434,28 @@ local function shine(self: any)
 	end
 end
 
+-- Asked by the sea hundreds of times a frame, so everything that is the same for every corner is worked out once, here.
+local S = LOOK.Shine
+local REACH, WIDE, DIFFUSE, FACING, FULL = 1 / (S.Reach * S.Reach), S.Wide * S.Wide, S.Power * (1 - S.Slope), S.Power * S.Slope * 3, S.Full
 function OilLook.shineAt(list: { number }, x: number, y: number, z: number, nx: number, ny: number, nz: number): number
-	local S, sum = LOOK.Shine, 0
+	local sum = 0
 	for i = 1, #list, 5 do
 		local power = list[i + 4]
 		if power <= 0 then
 			break
 		end
-		local dx, dy, dz, r = list[i] - x, list[i + 1] + list[i + 3] * 0.7 - y, list[i + 2] - z, list[i + 3] * S.Wide
-		local d2 = dx * dx + dy * dy + dz * dz
-		if d2 < S.Reach * S.Reach then
-			local d = sqrt(d2) + 1
-			local face = max((dx * nx + dy * ny + dz * nz) / d, 0)
-			sum += power * S.Power * r * r / (r * r + d2) * (1 - S.Slope + S.Slope * 3 * face) * (1 - d2 / (S.Reach * S.Reach))
+		local dx, dz = list[i] - x, list[i + 2] - z
+		local flat = dx * dx + dz * dz
+		if flat * REACH < 1 then
+			local r = list[i + 3]
+			local dy = list[i + 1] + r * 0.7 - y
+			local d2, rr = flat + dy * dy, r * r * WIDE
+			local face = dx * nx + dy * ny + dz * nz
+			local share = if face > 0 then DIFFUSE + FACING * face / (sqrt(d2) + 1) else DIFFUSE
+			sum += power * share * rr / (rr + d2) * max(1 - d2 * REACH, 0)
 		end
 	end
-	return sum / (1 + S.Full * sum)
+	return sum / (1 + FULL * sum)
 end
 
 -- patches = by id; view = the eye; height(x, z, ahead?) = the water there now, or so many seconds from now; whirlAt(x, z) = the whirlpool that carries oil born there, or nil.
