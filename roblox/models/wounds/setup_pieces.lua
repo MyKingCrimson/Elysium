@@ -1,10 +1,19 @@
 -- Studio, once after importing out/fbx/*.fbx with the 3D Importer: moves the pieces into the folders the game expects:
 -- WoundPieceData's into ReplicatedStorage.WoundPieceMeshes, MendPieceData's (models/mend) into ReplicatedStorage.MendPieceMeshes.
+-- A freshly imported piece replaces the one the folder has; the old one goes to ServerStorage.WoundPiecesBefore.
 -- Can be run again after more files are imported; it says what is still missing and what does not match the data.
 local RS = game:GetService("ReplicatedStorage")
 local SETS = { WoundPieceData = "WoundPieceMeshes", MendPieceData = "MendPieceMeshes" }
 local lines = {}
 local missing = 0
+local wanted: { [string]: boolean } = {}
+for moduleName in SETS do
+	for name in require((assert(RS:FindFirstChild(moduleName), "install the game code first: ReplicatedStorage." .. moduleName .. " is missing")):Clone()) do wanted[name] = true end
+end
+local fresh: { [string]: MeshPart } = {} -- just imported, still in the workspace
+for _, found in workspace:GetDescendants() do
+	if wanted[found.Name] and found:IsA("MeshPart") then fresh[found.Name] = found end
+end
 local shells: { [Instance]: boolean } = {} -- the importer's own models, empty once their pieces have moved
 for moduleName, folderName in SETS do
 	local module = assert(RS:FindFirstChild(moduleName), "install the game code first: ReplicatedStorage." .. moduleName .. " is missing")
@@ -14,13 +23,14 @@ for moduleName, folderName in SETS do
 	for name, data in Data do
 		local part = folder:FindFirstChild(name)
 		local source = nil
-		if not part then
-			for _, found in workspace:GetDescendants() do
-				if found:IsA("MeshPart") and found.Name == name then
-					part, source = found, found
-					break
-				end
+		if fresh[name] then
+			if part then
+				local before = game:GetService("ServerStorage"):FindFirstChild("WoundPiecesBefore") or Instance.new("Folder")
+				before.Name = "WoundPiecesBefore"
+				before.Parent = game:GetService("ServerStorage")
+				part.Parent = before
 			end
+			part, source = fresh[name], fresh[name]
 		end
 		if not part then
 			missing += 1
