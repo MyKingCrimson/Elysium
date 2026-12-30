@@ -134,11 +134,33 @@ local function place(row: any, s: number): (number, number, number, number)
 	return x + cos(a) * r * 0.7, z + sin(a) * r * 0.7, r * LOOK.Small * (0.7 + 0.6 * rnd(row.id, s + 60)), k
 end
 
--- Can a flame there be seen, or soon? A wide view, so that a turn of the camera finds most of them standing.
-local function ahead(view: View, x: number, z: number): boolean
+-- 0 to 1: may a flame stand there as far as the ships go? Not on a hull (it pushes the oil aside), and low when it would hide a ship behind it.
+local function off(view: View, dx: number, dz: number, w: number): number
+	local hulls, least = view.hulls, 1
+	if not hulls then
+		return 1
+	end
+	local deep, side = dx * view.lx + dz * view.lz, dz * view.lx - dx * view.lz
+	for i = 1, #hulls, 6 do
+		local hx, hz, fx, fz, half, wide = hulls[i] - view.x, hulls[i + 1] - view.z, hulls[i + 2], hulls[i + 3], hulls[i + 4], hulls[i + 5]
+		local ax, az = dx - hx, dz - hz
+		local away = max(abs(ax * fx + az * fz) - half, abs(ax * fz - az * fx) - wide)
+		least = min(least, smooth(away / (w * LOOK.HullRoom)))
+		local far = hx * view.lx + hz * view.lz
+		if deep > 1 and far > deep and far < LOOK.HideReach then
+			-- both as they stand in the picture, in shares of the distance
+			local gap = abs(side / deep - (hz * view.lx - hx * view.lz) / far) - w * 0.45 / deep - half * 0.5 / far
+			least = min(least, LOOK.HideLow + (1 - LOOK.HideLow) * smooth(gap / LOOK.HideSoft))
+		end
+	end
+	return least
+end
+
+-- Can a flame there be seen, or soon? A wide view, so that a turn of the camera finds most of them standing. Not one so close, or so near a ship, that it would lie sunk.
+local function ahead(view: View, x: number, z: number, w: number): boolean
 	local dx, dz = x - view.x, z - view.z
 	local deep, side = dx * view.lx + dz * view.lz, abs(dz * view.lx - dx * view.lz)
-	return deep > LOOK.AheadFrom and side < deep * view.tan * view.wide * LOOK.AheadWide + LOOK.AheadFrom
+	return deep > max(w, LOOK.EyeLeast) * LOOK.AheadDeep and side < deep * view.tan * view.wide * LOOK.AheadWide + LOOK.AheadFrom and off(view, dx, dz, w) > LOOK.AheadOff
 end
 
 local function choose(self: any, view: View)
@@ -170,7 +192,7 @@ local function choose(self: any, view: View)
 					local key = row.id * SEATS + s
 					if most > 0 and not seats[key] then
 						local x, z, w = place(row, s)
-						if w > 0 and (pass == 2 or ahead(view, x, z)) then
+						if w > 0 and (pass == 2 or ahead(view, x, z, w)) then
 							flames -= 1
 							most -= 1
 							seats[key] = { row = row, seat = s }
@@ -208,28 +230,6 @@ local function depth(view: View, dx: number, dz: number, rise: number, w: number
 	local pull = min(w * LOOK.Toward, LOOK.TowardMost, whole * LOOK.TowardShare)
 	local deep = ((dx * view.lx + dz * view.lz) * view.lh + rise * view.ly) * (1 - pull / max(whole, 1))
 	return smooth((deep / max(w, LOOK.EyeLeast) - LOOK.EyeNear) / (LOOK.EyeFull - LOOK.EyeNear)), pull
-end
-
--- 0 to 1: may a flame stand there as far as the ships go? Not on a hull (it pushes the oil aside), and low when it would hide a ship behind it.
-local function off(view: View, dx: number, dz: number, w: number): number
-	local hulls, least = view.hulls, 1
-	if not hulls then
-		return 1
-	end
-	local deep, side = dx * view.lx + dz * view.lz, dz * view.lx - dx * view.lz
-	for i = 1, #hulls, 6 do
-		local hx, hz, fx, fz, half, wide = hulls[i] - view.x, hulls[i + 1] - view.z, hulls[i + 2], hulls[i + 3], hulls[i + 4], hulls[i + 5]
-		local ax, az = dx - hx, dz - hz
-		local away = max(abs(ax * fx + az * fz) - half, abs(ax * fz - az * fx) - wide)
-		least = min(least, smooth(away / (w * LOOK.HullRoom)))
-		local far = hx * view.lx + hz * view.lz
-		if deep > 1 and far > deep and far < LOOK.HideReach then
-			-- both as they stand in the picture, in shares of the distance
-			local gap = abs(side / deep - (hz * view.lx - hx * view.lz) / far) - w * 0.45 / deep - half * 0.5 / far
-			least = min(least, LOOK.HideLow + (1 - LOOK.HideLow) * smooth(gap / LOOK.HideSoft))
-		end
-	end
-	return least
 end
 
 local function flames(self: any, dt: number, now: number, view: View, height: any)

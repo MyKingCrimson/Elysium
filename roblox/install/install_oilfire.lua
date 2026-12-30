@@ -56,7 +56,7 @@ Config.Net = { Folder = "OilFires", Prefix = "p" }
 -- What one screen draws, for quality 0 to 3.
 Config.Look = {
 	Flames = { 4, 8, 14, 24 }, -- full flames near the eye, beside the one pillar every patch has
-	Each = { 2, 3, 5, 5 }, AheadFrom = 40, AheadWide = 1.4, -- flames one fire gets before the next has its turn; what counts as in view: studs before the eye, share of the picture's width
+	Each = { 2, 3, 5, 5 }, AheadFrom = 40, AheadWide = 1.4, AheadDeep = 0.55, AheadOff = 0.4, -- flames one fire gets before the next has its turn; what counts as in view: studs past the picture's edge, share of its width, depth as a share of the flame's width, how free of ships
 	Pillars = { 8, 10, 12, 12 }, -- patches that get their pillar; the rest are flares
 	Flares = 24, -- glows seen from afar
 	Marks = { 80, 160, 280, 420 }, -- strokes of burning oil on the water: solid shapes in one mesh, no see-through layer
@@ -70,7 +70,7 @@ Config.Look = {
 	EyeNear = 0.25, EyeFull = 0.75, EyeLeast = 60, -- a flame less deep in the picture than this share of its width would fill the screen and is not drawn, from the second share on it is whole; reckoned with this width at least
 	Bob = { 1, 4 }, -- every how many frames a flame near by and one far off takes its height from the water
 	NearBob = 500,
-	Line = 1.12, LineTall = { 1.5, 2.9 }, Wall = 2.9, Small = 1.6, Foot = 0.06, TiltMost = 0.6, Sink = 0.55, Sunk = 0.3, HullRoom = 0.45, HideReach = 900, HideLow = 0.3, HideSoft = 0.12, Toward = 0.3, TowardMost = 60, TowardShare = 0.4, -- Line and LineTall: the long wall over a whole patch, over its seen length and the radius; Wall, Small: widths as shares of the pool's radius; Tilt: steepest foot; Sink: seconds in which a flame sinks into its patch, Sunk: its size then; Hull and Hide: room round a hull, how far ships are kept in sight, how low a flame before one gets, how softly; how deep a flame stands in the water; how far it is moved to the eye, as a share of its width, at most so many studs and such a share of the way, so that no wave cuts its foot
+	Line = 1.12, LineTall = { 2.0, 3.7 }, Wall = 2.9, Small = 1.6, Foot = 0.06, TiltMost = 0.6, Sink = 0.55, Sunk = 0.3, HullRoom = 0.45, HideReach = 900, HideLow = 0.3, HideSoft = 0.12, Toward = 0.3, TowardMost = 60, TowardShare = 0.4, -- Line and LineTall: the long wall over a whole patch, over its seen length and the radius; Wall, Small: widths as shares of the pool's radius; Tilt: steepest foot; Sink: seconds in which a flame sinks into its patch, Sunk: its size then; Hull and Hide: room round a hull, how far ships are kept in sight, how low a flame before one gets, how softly; how deep a flame stands in the water; how far it is moved to the eye, as a share of its width, at most so many studs and such a share of the way, so that no wave cuts its foot
 	Glow = 5.5, GlowMin = 0.05, GlowClear = 0.62, GlowOut = 0.45, -- the flare: width as a share of the radius, least width as a share of the distance, its transparency by night, and how it thins close by
 	-- what the sea paints into its own corners: how strongly a fire shines on the water, how far, how much of it comes from the slope that faces it; how much of it the dark water and the white foam take; Burn, BurnFoam = the burning oil itself, Torn = how ragged it is, TornLong, TornWide = its streaks along and across the stream, BurnDark = share of it left beside the camera, where a broad red floor would hide the water, all of it between BurnFrom and BurnTo studs; the light on the water is broken into glints: studs across one, how many round a whirlpool, studs along one elsewhere, light left between them, light in them, how sparse they are, how fast they change, Hold = how much of a pool stays black between them, HullFree = studs round a hull that has pushed the oil aside; Swap = studs over which the farthest of them fades for the next; Dark = share of it left beside the camera, growing to all of it between DarkFrom and DarkTo studs, so that the water round your own ship stays black
 	Shine = { Fires = { 5, 7, 9, 12 }, Swap = 150, Power = 1.5, Wide = 1.1, Reach = 1500, Slope = 0.55, Full = 0.75, Water = 1.0, Foam = 2.6, Burn = 3.2, BurnFoam = 1.2, Torn = 3.4, TornLong = 120, TornWide = 13, Hold = 1.0, BurnDark = 0.55, BurnFrom = 60, BurnTo = 340, GlintWide = 15, GlintRound = 6, GlintLong = 130, GlintLow = 0.12, GlintHigh = 6, GlintHold = 0, GlintDrift = 0.25, HullFree = 30, Dark = 0.25, DarkFrom = 90, DarkTo = 750 },
@@ -607,11 +607,33 @@ local function place(row: any, s: number): (number, number, number, number)
 	return x + cos(a) * r * 0.7, z + sin(a) * r * 0.7, r * LOOK.Small * (0.7 + 0.6 * rnd(row.id, s + 60)), k
 end
 
--- Can a flame there be seen, or soon? A wide view, so that a turn of the camera finds most of them standing.
-local function ahead(view: View, x: number, z: number): boolean
+-- 0 to 1: may a flame stand there as far as the ships go? Not on a hull (it pushes the oil aside), and low when it would hide a ship behind it.
+local function off(view: View, dx: number, dz: number, w: number): number
+	local hulls, least = view.hulls, 1
+	if not hulls then
+		return 1
+	end
+	local deep, side = dx * view.lx + dz * view.lz, dz * view.lx - dx * view.lz
+	for i = 1, #hulls, 6 do
+		local hx, hz, fx, fz, half, wide = hulls[i] - view.x, hulls[i + 1] - view.z, hulls[i + 2], hulls[i + 3], hulls[i + 4], hulls[i + 5]
+		local ax, az = dx - hx, dz - hz
+		local away = max(abs(ax * fx + az * fz) - half, abs(ax * fz - az * fx) - wide)
+		least = min(least, smooth(away / (w * LOOK.HullRoom)))
+		local far = hx * view.lx + hz * view.lz
+		if deep > 1 and far > deep and far < LOOK.HideReach then
+			-- both as they stand in the picture, in shares of the distance
+			local gap = abs(side / deep - (hz * view.lx - hx * view.lz) / far) - w * 0.45 / deep - half * 0.5 / far
+			least = min(least, LOOK.HideLow + (1 - LOOK.HideLow) * smooth(gap / LOOK.HideSoft))
+		end
+	end
+	return least
+end
+
+-- Can a flame there be seen, or soon? A wide view, so that a turn of the camera finds most of them standing. Not one so close, or so near a ship, that it would lie sunk.
+local function ahead(view: View, x: number, z: number, w: number): boolean
 	local dx, dz = x - view.x, z - view.z
 	local deep, side = dx * view.lx + dz * view.lz, abs(dz * view.lx - dx * view.lz)
-	return deep > LOOK.AheadFrom and side < deep * view.tan * view.wide * LOOK.AheadWide + LOOK.AheadFrom
+	return deep > max(w, LOOK.EyeLeast) * LOOK.AheadDeep and side < deep * view.tan * view.wide * LOOK.AheadWide + LOOK.AheadFrom and off(view, dx, dz, w) > LOOK.AheadOff
 end
 
 local function choose(self: any, view: View)
@@ -643,7 +665,7 @@ local function choose(self: any, view: View)
 					local key = row.id * SEATS + s
 					if most > 0 and not seats[key] then
 						local x, z, w = place(row, s)
-						if w > 0 and (pass == 2 or ahead(view, x, z)) then
+						if w > 0 and (pass == 2 or ahead(view, x, z, w)) then
 							flames -= 1
 							most -= 1
 							seats[key] = { row = row, seat = s }
@@ -681,28 +703,6 @@ local function depth(view: View, dx: number, dz: number, rise: number, w: number
 	local pull = min(w * LOOK.Toward, LOOK.TowardMost, whole * LOOK.TowardShare)
 	local deep = ((dx * view.lx + dz * view.lz) * view.lh + rise * view.ly) * (1 - pull / max(whole, 1))
 	return smooth((deep / max(w, LOOK.EyeLeast) - LOOK.EyeNear) / (LOOK.EyeFull - LOOK.EyeNear)), pull
-end
-
--- 0 to 1: may a flame stand there as far as the ships go? Not on a hull (it pushes the oil aside), and low when it would hide a ship behind it.
-local function off(view: View, dx: number, dz: number, w: number): number
-	local hulls, least = view.hulls, 1
-	if not hulls then
-		return 1
-	end
-	local deep, side = dx * view.lx + dz * view.lz, dz * view.lx - dx * view.lz
-	for i = 1, #hulls, 6 do
-		local hx, hz, fx, fz, half, wide = hulls[i] - view.x, hulls[i + 1] - view.z, hulls[i + 2], hulls[i + 3], hulls[i + 4], hulls[i + 5]
-		local ax, az = dx - hx, dz - hz
-		local away = max(abs(ax * fx + az * fz) - half, abs(ax * fz - az * fx) - wide)
-		least = min(least, smooth(away / (w * LOOK.HullRoom)))
-		local far = hx * view.lx + hz * view.lz
-		if deep > 1 and far > deep and far < LOOK.HideReach then
-			-- both as they stand in the picture, in shares of the distance
-			local gap = abs(side / deep - (hz * view.lx - hx * view.lz) / far) - w * 0.45 / deep - half * 0.5 / far
-			least = min(least, LOOK.HideLow + (1 - LOOK.HideLow) * smooth(gap / LOOK.HideSoft))
-		end
-	end
-	return least
 end
 
 local function flames(self: any, dt: number, now: number, view: View, height: any)
