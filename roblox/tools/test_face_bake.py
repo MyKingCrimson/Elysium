@@ -118,10 +118,32 @@ local log = table.concat(baked(a).TextureContent.made, " ")
 assert(string.find(log, "id2%*Multiplybrown id3%*Multiplyblue id4$"), "bottom layer first, dyed: " .. log)
 assert(images == 0, "working pictures freed")
 
+-- the hand-over: at every moment the layers or the finished picture show, and a change in the middle wins
+local h, _, hb = head()
+added.fire(h)
+local overlap = false
+for _ = 1, 60 do
+	run(0.05)
+	assert(layersShown(h) or baked(h), "never an empty face")
+	if layersShown(h) and baked(h) then overlap = true end
+end
+assert(overlap and drawn(h) == 1, "picture first, then the layers go")
+hb.Color3 = Color3.new("green")
+repeat run(0.05) until baked(h)
+hb.Color3 = Color3.new("brown")
+run(0.1)
+assert(layersShown(h) and not baked(h), "changed during the hand-over")
+run(2)
+assert(drawn(h) == 1)
+removed.fire(h)
+flush()
+painted, FaceBake.CFG.KeepUnused = 1, 24
+local had = FaceBake.stats().pictures
+
 local b = head()
 added.fire(b)
 run(2)
-assert(baked(b) and painted == 1 and FaceBake.stats().pictures == 1, "the same look is painted once")
+assert(baked(b) and painted == 1 and FaceBake.stats().pictures == had, "the same look is painted once")
 
 -- a face that changes shows its layers at once and is painted again
 brows.Color3 = Color3.new("red")

@@ -57,6 +57,7 @@ FaceBake.CFG = {
 	Size = 512, -- pixels of the one picture; a head fills about 120 lines of a 1440p screen at 10 studs
 	Rest = 0.5, -- seconds a face must stay unchanged before it is painted (a character is built in steps)
 	Gap = 0.1, -- seconds between two faces, so a crowd arriving never costs one long frame
+	Overlap = 0.25, -- seconds the finished picture already lies over its layers before they go, so a face never blinks
 	KeepUnused = 24, -- finished pictures kept for faces that may come back
 	MaxFailures = 3, -- after so many failures in a row this client leaves all faces as layers
 	Retry = 20, -- seconds before the next try after a failure
@@ -168,11 +169,12 @@ local function show(head: Head, key: string, picture: Picture)
 	local d = Instance.new("Decal")
 	d.Name = CFG.Name
 	d.Face = Enum.NormalId.Front
-	d.ZIndex = #RACE.FaceOrder;
+	d.ZIndex = #RACE.FaceOrder + 1;
 	(d :: any).TextureContent = picture.content
 	d.Parent = head.surface
 	head.baked = d
-	hide(head, true)
+	task.wait(CFG.Overlap)
+	if head.baked == d then hide(head, true) end -- else it changed meanwhile
 end
 
 -- the nearest face that has come to rest
