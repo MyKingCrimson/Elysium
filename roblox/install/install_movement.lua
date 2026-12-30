@@ -837,7 +837,7 @@ function WaterEdge.climb(from: Vector3, lip: Vector3, yaw: number, stand: number
 	local dx, dz = from.X - lip.X, from.Z - lip.Z
 	local up = from.Y - lip.Y
 	local low = -up <= C.Low + 1.1
-	local wall = math.max(0, -up - 3.6)
+	local wall = if low then 0 else -up + KEYS[1][2] -- all the way up to hanging: a wall just too high for one go must not be jumped
 	local long = (if low then C.SecondsLow else C.Seconds)
 	return { lip = lip, yaw = yaw, stand = stand, t = 0, wall = wall / C.Grip * C.GripSeconds, long = long, low = low,
 		fromUp = up, fromBack = dx * s + dz * c, fromSide = dx * c - dz * s, pitch = pitch, speed = 0 }
