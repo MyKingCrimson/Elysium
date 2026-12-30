@@ -591,9 +591,9 @@ local MEND = {
 	-- shows the sheet mirrored.
 	-- DarkSkin: bare skin below this luminance gets its marks tinted by Tint, scaled down with the skin (darker, desaturated) so wounds,
 	-- bruises and scars darken dark skin instead of reading as pink or bright lines (VFX critic, Dec 17).
-	-- Layer = studs each further drawing lies higher. A drawing follows the surface: where that bends by more than Bend studs under it, it is laid as Strips
-	-- side by side (by quality level). Drawn = share of its cell a drawing fills, MostProud = studs a strip may rise to clear a ledge.
-	Drawn = { Lift = 0.018, Layer = 0.012, Bend = 0.012, Strips = { [0] = 1, 3, 5, 5 }, Drawn = 0.7, MostProud = 0.025, Thick = 0.02, Fade = 0.08, Grid = 4, FlipU = false, FlipV = false,
+	-- Layer = studs each further drawing lies higher. A drawing follows the surface: where that bends by more than Bend studs under it, it is cut into
+	-- at most Strips by Rows tiles (by quality level). Drawn = share of its cell a drawing fills, MostProud = studs a strip may rise to clear a ledge.
+	Drawn = { Lift = 0.016, Layer = 0.004, Bend = 0.012, Strips = { [0] = 1, 3, 4, 5 }, Rows = { [0] = 1, 2, 3, 4 }, Drawn = 0.7, MostProud = 0.018, Thick = 0.02, Fade = 0.08, Grid = 4, FlipU = false, FlipV = false,
 		DarkSkin = { Below = 0.5, Tint = Color3.fromRGB(150, 128, 124), Better = Color3.fromRGB(168, 138, 186) },
 		-- every other skin mark is multiplied by this: keeps the ink marks grey-plum, never tan
 		SkinTint = Color3.fromRGB(214, 204, 214) },
@@ -642,11 +642,11 @@ local MEND = {
 			under = { Cloth = 0.72, Shine = 0, Ink = 0.72, Float = 0.95 },
 			soaked = { Cloth = 0.6, Shine = 0.04, Ink = 0.82, Float = 0 },
 		} :: { [string]: any },
-		FlapFrom = 1, FlapTurn = 2.9, FlapLift = 0.08, -- Turn in radians
+		FlapFrom = 1, FlapTurn = 2.9, FlapLift = 0.03, -- Turn in radians
 		Lamps = 6, LampFrom = 2, LampRange = 4, LampLight = 0.3, Needle = 0.035, NeedleSoft = 0.35, NeedleUp = 0.07, -- lights alive at once on this client, all without shadows; studs
 		Lift = 0.012, -- studs off the surface
 		CoverLeast = 0.35, -- half width a worn piece needs, as a share of the damage's length, to be what is torn
-		Overlaid = { Steps = 3, Under = 0.06, Rough = 0.04, RoughShare = 0.4, RoughMost = 5, Bare = 4, Proud = 2.5, Other = 0.8, Unlike = 0.3, Away = 0.003, Tall = 0.2, Enough = 0.12, Smaller = { 0.82, 0.66 }, --[[ Rough = studs a point of the armour may stand off the line between its neighbours before it counts, RoughMost = how many times it can count (a gem more than a seam), RoughShare = as how much of a strap; Bare = what a spot past the armour's edge counts, Proud = what the highest thing under it counts, per stud; Other = what a spot of another material or colour counts, Unlike = how different that colour is (red, green and blue together); Away = what each further place of Clear costs; Tall = studs to each side from which a mark is looked at in five rows; Enough = share in the way that is let be, else the mark is made Smaller ]] Hang = { UpperTorso = "Head" } }, -- Hang = pieces of another body part that hang over this one (the cape of a hood); points looked at each side of the middle of a tear for a strap on top; studs a piece may lie below the torn one and still count
+		Overlaid = { Steps = 5, Under = 0.06, Rough = 15, Skin = 1.2, Hidden = 1.6, Bare = 4, Proud = 4, Other = 0.8, Unlike = 0.3, Away = 0.003, Tall = 0.2, Enough = 0.8, Smaller = { 0.85, 0.7 }, --[[ Rough = what armour that is not one flat plane under the mark counts, per stud it is off on average; Skin = what a place on bare skin between armour counts, Hidden = what is added if the armour covers all of the mark there, Bare = what a spot past the armour's edge counts, Proud = what the one highest or deepest spot counts, per stud; Other = what a spot of another material or colour counts, Unlike = how different that colour is (red, green and blue together); Away = what each further place of Clear costs; Tall = studs to each side from which a mark is looked at in five rows; Enough = share in the way that is let be, else the mark is made Smaller ]] Hang = { UpperTorso = "Head" } }, -- Hang = pieces of another body part that hang over this one (the cape of a hood); points looked at each side of the middle of a tear for a strap on top; studs a piece may lie below the torn one and still count
 		DrawnShade = 0.28, -- drawn garments and painted armour are darker than their tint (the drawing has its own shading): torn edges on them are taken this far to black
 		-- damage takes the colour of the armour where it lies (ArmourSurface.skin). Red cloth frays grey (Red = how much redder than its other colours, Padding = how far to Pad), or it would look like open flesh; Metal = how grey bare metal is; what shows through is the piece's own colour taken Inside to Dark
 		Spot = { Red = 0.1, Padding = 0.7, Pad = Color3.fromRGB(126, 118, 108), Metal = 0.7, Dark = Color3.fromRGB(20, 19, 21), Inside = 0.86 },
@@ -723,7 +723,9 @@ local MEND = {
 		Materials = { cloth = "cloth", leather = "leather", mail = "mail", plate = "plate" },
 		Slots = { Underarmor = "soft" },
 		Default = "plate",
-		Close = 0.012, -- the same where the piece's own shape is known (ArmourSurface): its heights are already the highest near each point
+		OpenNear = 0.13, -- studs round a small mark that are looked at for it
+		OpenMost = 0.2, -- share of a mark that may lie over an opening in the armour; more, and it lies on the skin behind it
+		Close = 0.004, -- the same where the piece's own shape is known (ArmourSurface): its heights are already the highest near each point
 		Gap = 0.025, -- studs a mark sits off a piece (0.01 z-fought with the piece at a distance: the flicker)
 		WornLighten = 0.1, -- dents, scrapes and scuffs drawn on a piece: its own colour, this much lighter
 		WornCool = Color3.new(0.9, 0.99, 1), -- those drawings are a little warm (measured on steel); this takes them back to grey
@@ -785,7 +787,7 @@ local MEND = {
 	-- these that is free (shares of the face, from its own place), else to the one with the least on it. Regions left out stay put.
 	Clear = {
 		-- up and towards the left shoulder (minus is the body's left): the other side low down belongs to Core
-		Torso = { { 0, 0 }, { 0, -0.2 }, { -0.08, 0.16 }, { -0.08, -0.05 }, { -0.18, 0.06 }, { -0.18, -0.08 }, { -0.12, -0.18 }, { -0.2, 0.18 }, { 0.32, 0.22 }, { 0.42, 0.18 }, { -0.24, 0 }, { -0.24, -0.2 }, { -0.2, 0 } },
+		Torso = { { 0, 0 }, { -0.1, -0.12 }, { -0.08, 0.16 }, { -0.08, -0.05 }, { -0.18, 0.06 }, { -0.18, -0.08 }, { -0.12, -0.18 }, { -0.2, 0.18 }, { -0.24, 0.1 }, { 0.32, 0.22 }, { 0.42, 0.18 }, { -0.24, 0 }, { -0.24, -0.2 }, { -0.2, 0 } },
 		Core = { { 0, 0 }, { 0, 0.1 }, { -0.3, 0 }, { 0.12, 0.04 }, { -0.42, 0.06 }, { 0.1, 0.14 }, { -0.36, 0.14 } },
 		Arm = { { 0, 0 }, { 0, 0.15 }, { 0, -0.15 }, { 0.12, 0 }, { -0.12, 0 }, { 0, 0.28 }, { 0, -0.28 } },
 		Leg = { { 0, 0 }, { 0, 0.15 }, { 0, -0.15 }, { 0.12, 0 }, { -0.12, 0 }, { 0, 0.28 }, { 0, -0.28 } },

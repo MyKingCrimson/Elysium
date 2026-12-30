@@ -501,8 +501,8 @@ elseif DUMP == "wounds" or DUMP == "creature" or DUMP == "dressed" then
 						for image, cell in ALL_IMAGES do
 							if face.Texture == "rbxassetid://" .. SpellData.Fx.Mend.Sheets[cell[1]] and face:GetAttribute("Col") == cell[2] and face:GetAttribute("Row") == cell[3] then
 								local weld = part:FindFirstChild("Hold")
-								table.insert(rows, string.format('{"n":"card","img":"%s","m":%s,"s":[%.4f,%.4f,%.4f],"c":%s,"o":%.3f,"uv":[%.4f,%.4f]%s}', image, mat(weld.Part0.CFrame * weld.C0), part.Size.X, part.Size.Y, part.Size.Z, hex(face.Color3), 1 - face.Transparency,
-									face.OffsetStudsU / face.StudsPerTileU * 4 - cell[2], part.Size.X / face.StudsPerTileU * 4, on(weld.Part0)))
+								table.insert(rows, string.format('{"n":"card","img":"%s","m":%s,"s":[%.4f,%.4f,%.4f],"c":%s,"o":%.3f,"uv":[%.4f,%.4f,%.4f,%.4f]%s}', image, mat(weld.Part0.CFrame * weld.C0), part.Size.X, part.Size.Y, part.Size.Z, hex(face.Color3), 1 - face.Transparency,
+									face.OffsetStudsU / face.StudsPerTileU * 4 - cell[2], part.Size.X / face.StudsPerTileU * 4, face.OffsetStudsV / face.StudsPerTileV * 4 - cell[3], part.Size.Y / face.StudsPerTileV * 4, on(weld.Part0)))
 							end
 						end
 					end

@@ -19,8 +19,8 @@ def surface(name, part, size):
     return at
 def posed(p):
     if p.get('img'):
-        w, h, t = p['s']; g = np.linspace(-.35 if p.get('n1', 1) == 1 else -.5, .35 if p.get('n1', 1) == 1 else .5, 9)
-        q = np.array([[a * w, b * h, -t / 2] for a in g for b in np.linspace(-.3, .3, 9)])
+        w, h, t = p['s']; g = np.linspace(-.5, .5, 9)  # a tile of a drawing
+        q = np.array([[a * w, b * h, -t / 2] for a in g for b in g])
     else:
         d = PIECES[p['n']]; v = np.array(d['v'], float); k = np.array(p['s']) / np.maximum(v.max(0) - v.min(0), 1e-4); mid = (v.max(0) + v.min(0)) / 2; o = v.copy()
         for i, w in enumerate(d.get('w') or []):

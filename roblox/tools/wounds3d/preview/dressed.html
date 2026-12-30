@@ -48,7 +48,7 @@ function body(cover, under) {
 }
 function draw(p) {
   const c = new THREE.Color().setRGB(...p.c, THREE.SRGBColorSpace); let mesh;
-  if (p.img) { const card = new THREE.PlaneGeometry(p.s[0], p.s[1]), U = card.attributes.uv; for (let i = 0; i < U.count; i++) U.setX(i, p.uv[0] + U.getX(i) * p.uv[1]); mesh = new THREE.Mesh(card.rotateY(Math.PI).translate(0, 0, -p.s[2] / 2), new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, map: CARDS[p.img], color: c, transparent: true, depthWrite: false, opacity: p.o, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -1 })); }
+  if (p.img) { const card = new THREE.PlaneGeometry(p.s[0], p.s[1]), U = card.attributes.uv; for (let i = 0; i < U.count; i++) U.setXY(i, p.uv[0] + U.getX(i) * p.uv[1], 1 - (p.uv[2] ?? 0) - (1 - U.getY(i)) * (p.uv[3] ?? 1)); mesh = new THREE.Mesh(card.rotateY(Math.PI).translate(0, 0, -p.s[2] / 2), new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, map: CARDS[p.img], color: c, transparent: true, depthWrite: false, opacity: p.o, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -1 })); }
   else {
     const d = window.PIECES[p.n], metal = /Metal/.test(p.mat);
     const m = p.neon ? new THREE.MeshBasicMaterial({ color: c }) : new THREE.MeshStandardMaterial({ color: c, roughness: metal ? 0.4 : p.r ? 0.62 : 0.9, metalness: metal ? 0.55 : 0, envMap: ENV, envMapIntensity: metal ? 1 : p.r ? 0.35 : 0.2, vertexColors: !!d }); if (p.o < 1) { m.transparent = true; m.opacity = p.o; }
