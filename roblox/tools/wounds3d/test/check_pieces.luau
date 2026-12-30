@@ -1,3 +1,7 @@
+if BETTER then SpellData.Fx.Mend.Sheets[9], SpellData.Fx.Mend.Sheets[10] = 9, 10 end
+local ALL_IMAGES = {}
+for name, cell in SpellData.Fx.Mend.Images do ALL_IMAGES[name] = cell end
+for name, cell in SpellData.Fx.Mend.Better or {} do ALL_IMAGES["v3/" .. name] = cell end
 -- Runs the game's own SpellFX and WoundPieces on a stub body: every look on every cover and quality level, held and healed,
 -- by itself and by a Mend. Checks for errors, leftovers and lost pieces. With DUMP it prints what is on the body, for render.html.
 local fails = 0
@@ -47,6 +51,22 @@ local function body(cover)
 	local humanoid = Instance.new("Humanoid") humanoid.Sit = false humanoid.Parent = char
 	if cover == "garment" then
 		for class, name in { Shirt = "ElysiumShirt", Pants = "ElysiumPants" } do local g = Instance.new(class) g.Name = name g.Color3 = LINEN g.Parent = char end
+	elseif type(cover) == "table" then -- a real set, seated as ItemModels.wear does it
+		local armour = Instance.new("Model") armour.Name = "ElysiumArmor" armour.Parent = char
+		local PAD = { Head = 0.025, UpperTorso = 0.04, UpperArm = 0.075, LowerArm = 0.035, Hand = 0.025, UpperLeg = 0.02, LowerLeg = 0.035, Foot = 0.025 }
+		for _, worn in cover.pieces do
+			local host = char:FindFirstChild(worn.part)
+			local scale = host.Size + vec(1, 1, 1) * (2 * PAD[string.gsub(string.gsub(worn.part, "Left", ""), "Right", "")])
+			local model = Instance.new("Model") model.Name = worn.name model:SetAttribute("UnitScale", scale)
+			for _, m in worn.meshes do
+				local piece = Instance.new("MeshPart")
+				piece.Name, piece.Size, piece.Color, piece.Transparency = m[1], m[2] * scale, COVER[cover.style], 0
+				piece.CFrame = host.CFrame * CFrame.new(m[3] * scale)
+				piece:SetAttribute("BodyPart", worn.part) piece:SetAttribute("ArmorStyle", cover.style)
+				piece.Parent = model
+			end
+			model.Parent = armour
+		end
 	elseif cover ~= "bare" then
 		local armour = Instance.new("Model") armour.Name = "ElysiumArmor" armour.Parent = char
 		for name, b in BODY do
@@ -356,6 +376,44 @@ local function crowds()
 		char:SetAttribute("Limb_Torso", 100)
 		for _ = 1, 300 do tick(1 / 60) end
 	end
+	-- armour goes on, its visor up, and off again: the marks lie on what is worn, on the skin, on what is worn
+	do
+		local char = body("bare")
+		tagged[#tagged + 1] = char
+		InjuryFX._track(char)
+		char:SetAttribute("LimbHurt_Torso", "blunt") char:SetAttribute("Limb_Torso", 40)
+		char:SetAttribute("LimbHurt_Eyes", "blunt") char:SetAttribute("Limb_Eyes", 40)
+		local host = char:FindFirstChild("UpperTorso")
+		local function furthest()
+			local most, count = 0, 0
+			for _, f in workspace._kids do
+				for _, part in f.ClassName == "Folder" and f:GetDescendants() or {} do
+					local weld = part:FindFirstChild("Hold")
+					if weld and weld.Part0 == host and part.Transparency < 1 or part.Name == "FxCard" and weld and weld.Part0 == host then most, count = math.max(most, -weld.C0.Position.Z - host.Size.Z / 2), count + 1 end
+				end
+			end
+			return most, count
+		end
+		for _ = 1, 130 do tick(1 / 60) end
+		local bare, some = furthest()
+		local armour = Instance.new("Model") armour.Name = "ElysiumArmor"
+		local scale = host.Size + vec(0.08, 0.08, 0.08)
+		local model = Instance.new("Model") model.Name = "SteelTorso" model:SetAttribute("UnitScale", scale) model.Parent = armour
+		local plate = Instance.new("MeshPart") plate.Name = "SteelTorso" plate.Size = vec(1.1, 1, 1.3) * scale plate.Transparency = 0 plate.Color = COVER.plate plate.CFrame = host.CFrame
+		plate:SetAttribute("ArmorStyle", "plate") plate:SetAttribute("BodyPart", "UpperTorso") plate.Parent = model
+		armour.Parent = char
+		for _ = 1, 60 do tick(1 / 60) end
+		local worn = furthest()
+		local eyes = InjuryFX._held(char, "Eyes")
+		char:SetAttribute("FaceCoverOpen", true)
+		for _ = 1, 60 do tick(1 / 60) end
+		check(eyes and InjuryFX._held(char, "Eyes") and InjuryFX._held(char, "Eyes") ~= eyes, "a visor swung up lays the face anew")
+		armour.Parent = nil
+		for _ = 1, 60 do tick(1 / 60) end
+		local off = furthest()
+		print(string.format("marks stand %.3f studs off the chest bare, %.3f with a breastplate on, %.3f once it is off", bare, worn, off))
+		check(some > 0 and bare < 0.09 and worn > 0.1 and math.abs(off - bare) < 0.02, "marks follow armour on and off")
+	end
 	-- gone while waiting
 	for _, char in tagged do for _, region in { "LeftArm", "RightLeg" } do SpellFX.regrow(char, region, 0) end char:SetAttribute("Limb_Torso", 40) char.Parent = nil InjuryFX._untrack(char) end
 	for _ = 1, 60 do tick(1 / 60) end
@@ -423,12 +481,15 @@ if not DUMP then
 	limbs()
 	crowds()
 	print(string.format("pieces check: %d failures", fails))
-elseif DUMP == "wounds" or DUMP == "creature" then
+elseif DUMP == "wounds" or DUMP == "creature" or DUMP == "dressed" then
 	install()
 	quality = 3
 	local function hex(c) return string.format("[%.4f,%.4f,%.4f]", c.R, c.G, c.B) end
 	local function mat(c) local p, x, y, z = c.Position, c.XVector, c.YVector, c.ZVector
 		return string.format("[%.4f,%.4f,%.4f,0,%.4f,%.4f,%.4f,0,%.4f,%.4f,%.4f,0,%.4f,%.4f,%.4f,1]", x.X, x.Y, x.Z, y.X, y.Y, y.Z, z.X, z.Y, z.Z, p.X, p.Y, p.Z) end
+	local function on(host) -- which body part it is fixed to, for surface/gaps.py
+		return string.format(',"part":"%s","host":%s,"size":[%.3f,%.3f,%.3f]', host.Name, mat(host.CFrame), host.Size.X, host.Size.Y, host.Size.Z)
+	end
 	local function show(char, since)
 		local rows = {}
 		for _, f in workspace._kids do
@@ -437,10 +498,11 @@ elseif DUMP == "wounds" or DUMP == "creature" then
 				if part.Name == "FxCard" and part.Parent then -- a drawing: which cell of which sheet, for creature.html
 					for _, face in part:GetChildren() do
 						if face.ClassName ~= "Texture" or face.Transparency >= 1 then continue end
-						for image, cell in SpellData.Fx.Mend.Images do
+						for image, cell in ALL_IMAGES do
 							if face.Texture == "rbxassetid://" .. SpellData.Fx.Mend.Sheets[cell[1]] and face:GetAttribute("Col") == cell[2] and face:GetAttribute("Row") == cell[3] then
 								local weld = part:FindFirstChild("Hold")
-								table.insert(rows, string.format('{"n":"card","img":"%s","m":%s,"s":[%.4f,%.4f,%.4f],"c":%s,"o":%.3f}', image, mat(weld.Part0.CFrame * weld.C0), part.Size.X, part.Size.Y, part.Size.Z, hex(face.Color3), 1 - face.Transparency))
+								table.insert(rows, string.format('{"n":"card","img":"%s","m":%s,"s":[%.4f,%.4f,%.4f],"c":%s,"o":%.3f,"uv":[%.4f,%.4f]%s}', image, mat(weld.Part0.CFrame * weld.C0), part.Size.X, part.Size.Y, part.Size.Z, hex(face.Color3), 1 - face.Transparency,
+									face.OffsetStudsU / face.StudsPerTileU * 4 - cell[2], part.Size.X / face.StudsPerTileU * 4, on(weld.Part0)))
 							end
 						end
 					end
@@ -451,11 +513,30 @@ elseif DUMP == "wounds" or DUMP == "creature" then
 				local bones = {}
 				for _, b in part._kids do if b.ClassName == "Bone" then local t = b.CFrame.Rotation * b.Transform.Position table.insert(bones, string.format('"%s":[%.4f,%.4f]', b.Name, t.Y, t.Z)) end end
 				local light = part:FindFirstChild("Light")
-				table.insert(rows, string.format('{"n":"%s","m":%s,"s":[%.4f,%.4f,%.4f],"c":%s,"o":%.3f,"neon":%s,"mat":"%s","b":{%s},"l":%.3f,"r":%.3f}', part.Name, mat(at), part.Size.X, part.Size.Y, part.Size.Z, hex(part.Color), 1 - part.Transparency,
-					tostring(part.Material == "Material.Neon"), part.Material, table.concat(bones, ","), light and light.Brightness or 0, part.Reflectance or 0))
+				table.insert(rows, string.format('{"n":"%s","m":%s,"s":[%.4f,%.4f,%.4f],"c":%s,"o":%.3f,"neon":%s,"mat":"%s","b":{%s},"l":%.3f,"r":%.3f%s}', part.Name, mat(at), part.Size.X, part.Size.Y, part.Size.Z, hex(part.Color), 1 - part.Transparency,
+					tostring(part.Material == "Material.Neon"), part.Material, table.concat(bones, ","), light and light.Brightness or 0, part.Reflectance or 0, on(weld.Part0)))
 			end
 		end
 		print("@" .. string.format('{"t":%.3f,"p":[%s]}', since, table.concat(rows, ",")))
+	end
+	if DUMP == "dressed" then
+		local covers = table.clone(DRESSED)
+		table.insert(covers, 1, "bare") table.insert(covers, 1, "dark")
+		for _, cover in covers do
+			SKIN = if cover == "dark" then Color3.fromRGB(62, 42, 34) else Color3.fromRGB(184, 128, 94)
+			for _, look in { "cut2", "cut3", "pierce3", "claw3", "bite3", "blunt1", "blunt2", "blunt3" } do
+				for seed = 5, if type(cover) == "table" then 5 else 6 do
+					local char = body(if cover == "dark" then "bare" else cover)
+					print(string.format('#{"cover":"%s","cause":"%s","wet":"%s"}', if type(cover) == "table" then cover.name else cover, look, if seed == 5 then "dry" else "seed" .. seed))
+					local drops = {}
+					for _, region in { "Head", "Torso", "LeftArm", "RightLeg", "Eyes", "Core" } do table.insert(drops, SpellFX.hold(char, region, look, seed) or function() end) end
+					show(char, -1)
+					for _, drop in drops do drop() end
+					char.Parent = nil
+				end
+			end
+		end
+		return
 	end
 	if DUMP == "creature" then
 		-- what claws and teeth leave, on every surface, dry and wet, open and as it closes

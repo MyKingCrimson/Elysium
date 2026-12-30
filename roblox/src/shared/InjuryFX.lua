@@ -29,6 +29,10 @@ local CFG = {
 	Swimming = "SeaSwim",
 	Depth = "Swim",
 	DryAfter = 45, -- seconds out of the water until clothes are dry
+	-- a visor swung up or down (FaceCoverServer): what lies on the head is laid anew once it has settled
+	FaceCover = "FaceCoverOpen",
+	FaceRegions = { "Head", "Eyes" },
+	Settle = 0.1, -- seconds
 	-- Anatomical looks (Dec 17): a region wears SpellData.Fx.Mend.Anatomy[group]["<cause><tier>"], one look that
 	-- covers bare skin, drawn garments and every armour material. false = the numbered Looks above.
 	Anatomy = true,
@@ -55,7 +59,7 @@ type Body = {
 	wet: string?, -- "under", "soaked" or nil, as its marks show it now
 	dries: number, -- when it is dry again (os.clock)
 	changed: RBXScriptConnection,
-	dressed: RBXScriptConnection,
+	dressed: { RBXScriptConnection },
 }
 
 type Spot = { body: Body, distance: number }
@@ -127,6 +131,14 @@ local function showSoon(body: Body, regionId: string)
 		body.waiting[regionId] = nil
 		if bodies[body.character] == body and body.near then show(body, regionId) end
 	end)
+end
+
+-- Lays what these regions wear anew on what is worn there now.
+local function relay(body: Body, regions: { string })
+	if bodies[body.character] ~= body or not body.near then return end
+	for _, regionId in regions do
+		showSoon(body, regionId)
+	end
 end
 
 -- Marks of a body that went under, came out or dried are made anew, a few a frame.
@@ -213,7 +225,9 @@ local function untrack(character: Instance)
 	if not body then return end
 	bodies[character :: Model] = nil
 	body.changed:Disconnect()
-	body.dressed:Disconnect()
+	for _, connection in body.dressed do
+		connection:Disconnect()
+	end
 	body.near = false
 	for regionId in body.waiting do
 		unwait(body, regionId)
@@ -240,19 +254,19 @@ local function track(character: Instance)
 		token = {},
 		changed = character.AttributeChanged:Connect(function(name: string)
 			local regionId = string.match(name, "^Limb_(.+)$") or string.match(name, "^LimbBroken_(.+)$")
-			if regionId and LimbData.Parts[regionId] then update(body, regionId) end
+			if regionId and LimbData.Parts[regionId] then
+				update(body, regionId)
+			elseif name == CFG.FaceCover then
+				task.delay(CFG.Settle, relay, body, CFG.FaceRegions)
+			end
 		end),
-		-- armour put on or taken off: marks move onto or off the new pieces
-		dressed = character.ChildAdded:Connect(function(child: Instance)
-			if not table.find(armourModels, child.Name) then return end
-			task.defer(function()
-				if bodies[character] ~= body or not body.near then return end
-				for _, regionId in LimbData.Regions do
-					showSoon(body, regionId)
-				end
-			end)
-		end),
+		dressed = {},
 	}
+	-- armour put on or taken off: marks move onto or off the pieces, or they would hang in the air where the armour was
+	local function dress(child: Instance)
+		if table.find(armourModels, child.Name) then task.defer(relay, body, LimbData.Regions) end
+	end
+	body.dressed = { character.ChildAdded:Connect(dress), character.ChildRemoved:Connect(dress) }
 	bodies[character] = body
 end
 

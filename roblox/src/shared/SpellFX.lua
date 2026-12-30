@@ -15,6 +15,7 @@ local ObjectPool = require(ReplicatedStorage:WaitForChild("ObjectPool"))
 local SigilFX = require(ReplicatedStorage:WaitForChild("SigilFX"))
 local MendBody = require(ReplicatedStorage:WaitForChild("MendBody"))
 local WoundPieces = require(ReplicatedStorage:WaitForChild("WoundPieces"))
+local ArmourSurface = require(ReplicatedStorage:WaitForChild("ArmourSurface"))
 local LimbMend = require(ReplicatedStorage:WaitForChild("LimbMend"))
 local Layers = (require :: any)(ReplicatedStorage:WaitForChild("CharacterLayers"))
 local LimbData = (require :: any)(ReplicatedStorage:WaitForChild("LimbData"))
@@ -1128,7 +1129,9 @@ local marksAlive = 0
 local heldAlive = 0
 local injuriesShown = false
 
-type LiveMark = { part: Part, host: BasePart, axes: { Vector3 }, def: any, alpha: number, shade: Color3, shadeTo: Color3?, cover: number?, dx: number, dy: number, dturn: number, cardW: number?, measure: BasePart?, sunk: number?, weld: Weld?, wound: WoundPieces.Wound?, hiding: RBXScriptConnection?, ends: { Vector3 }? }
+type LiveMark = { part: Part, host: BasePart, axes: { Vector3 }, def: any, alpha: number, shade: Color3, shadeTo: Color3?, cover: number?, dx: number, dy: number, dturn: number, cardW: number?, measure: BasePart?, sunk: number?, weld: Weld?, wound: WoundPieces.Wound?, hiding: RBXScriptConnection?, ends: { Vector3 }?, strips: { Strip }?, zoom: number? }
+type Strip = { part: Part, rel: CFrame, wide: number, tall: number, index: number, count: number, weld: Weld? } -- one slice of a drawing
+type Curve = (x: number, y: number) -> number
 
 -- Puts a mark at `rel` in its host's space. A welded mark moves with the body inside the engine's own step;
 -- setting a world CFrame from a script lands a frame behind a moving limb, so the mark slid and shimmered.
@@ -1141,21 +1144,44 @@ local function place(live: LiveMark, rel: CFrame)
 	end
 end
 
-local function attach(live: LiveMark)
+local function hold(part: Part, host: BasePart): Weld
 	local weld = Instance.new("Weld")
 	weld.Name = "Hold"
-	weld.Part0 = live.host
-	weld.Part1 = live.part
-	weld.C0 = live.host.CFrame:ToObjectSpace(live.part.CFrame)
-	weld.Parent = live.part
-	live.part.Anchored = false
-	live.weld = weld
+	weld.Part0 = host
+	weld.Part1 = part
+	weld.C0 = host.CFrame:ToObjectSpace(part.CFrame)
+	weld.Parent = part
+	part.Anchored = false
+	return weld
+end
+
+local function attach(live: LiveMark)
+	if live.strips then
+		for _, strip in live.strips do
+			strip.part.CFrame = live.host.CFrame * strip.rel
+			local weld = hold(strip.part, live.host)
+			weld.C0 = strip.rel
+			strip.weld = weld
+		end
+		return
+	end
+	live.weld = hold(live.part, live.host)
 end
 
 local function detach(part: Part)
 	part.Anchored = true
 	local weld = part:FindFirstChild("Hold")
 	if weld then weld:Destroy() end
+end
+
+local function eachPart(live: LiveMark, run: (part: Part) -> ())
+	if not live.strips then
+		run(live.part)
+		return
+	end
+	for _, strip in live.strips do
+		run(strip.part)
+	end
 end
 
 -- The camera hides a player's own body in first person; a mark goes and comes back with the part it lies on.
@@ -1167,10 +1193,12 @@ local function followHiding(live: LiveMark)
 			live.wound.hide(amount)
 			return
 		end
-		live.part.LocalTransparencyModifier = amount
-		for _, child in live.part:GetChildren() do
-			if child:IsA("Decal") then child.LocalTransparencyModifier = amount end
-		end
+		eachPart(live, function(part: Part)
+			part.LocalTransparencyModifier = amount
+			for _, child in part:GetChildren() do
+				if child:IsA("Decal") then child.LocalTransparencyModifier = amount end
+			end
+		end)
 	end
 	live.hiding = host:GetPropertyChangedSignal("LocalTransparencyModifier"):Connect(follow)
 	if host.LocalTransparencyModifier > 0 then follow() end
@@ -1182,12 +1210,14 @@ local function dropMark(live: LiveMark)
 		live.wound.cleanup()
 		return
 	end
-	detach(live.part)
-	live.part.LocalTransparencyModifier = 0
-	for _, child in live.part:GetChildren() do
-		if child:IsA("Decal") then child.LocalTransparencyModifier = 0 end
-	end
-	giveMark(live.part)
+	eachPart(live, function(part: Part)
+		detach(part)
+		part.LocalTransparencyModifier = 0
+		for _, child in part:GetChildren() do
+			if child:IsA("Decal") then child.LocalTransparencyModifier = 0 end
+		end
+		giveMark(part)
+	end)
 end
 
 local function shadeOf(key: string, host: BasePart): Color3
@@ -1196,12 +1226,16 @@ local function shadeOf(key: string, host: BasePart): Color3
 	return if value ~= nil then colour(value) else Color3.new(1, 1, 1)
 end
 
--- Where a drawing sits: its sheet's asset and its cell (column, row), or nil while the sheets are not uploaded.
-local function imageOf(def: any, stage: string?): (string?, number, number)
-	local cell = MEND.Images[def.draw .. tostring(def.variant or 1) .. (if stage then "_" .. stage else "")]
-	local id = cell and MEND.Sheets[cell[1]]
-	if not cell or not id or id == 0 then return nil, 0, 0 end
-	return "rbxassetid://" .. tostring(id), cell[2], cell[3]
+-- Where a drawing sits: its sheet's asset, its cell (column, row) and that cell's size beside the old ones, or nil while the sheets are
+-- not uploaded. The better drawing (SpellData: Better) goes first once its sheet is there.
+local function imageOf(def: any, stage: string?): (string?, number, number, number?)
+	local name = def.draw .. tostring(def.variant or 1) .. (if stage then "_" .. stage else "")
+	for _, images in { MEND.Better, MEND.Images } do
+		local cell = images[name]
+		local id = cell and MEND.Sheets[cell[1]]
+		if id and id ~= 0 then return "rbxassetid://" .. tostring(id), cell[2], cell[3], cell[4] end
+	end
+	return nil, 0, 0, nil
 end
 
 -- True once the drawn sheets are uploaded; until then the old block marks stand in.
@@ -1210,15 +1244,18 @@ local function drawnReady(): boolean
 	return id ~= nil and id ~= 0
 end
 
--- Shows one cell of its sheet on a card face w studs wide.
-local function showCell(texture: Texture, w: number)
+-- Shows one cell of its sheet on a strip's face, or the slice of it that this strip carries.
+local function showCell(texture: Texture, strip: Strip)
 	local grid = MEND.Drawn.Grid
 	local col = texture:GetAttribute("Col") or 0
 	local row = texture:GetAttribute("Row") or 0
-	texture.StudsPerTileU = w * grid
-	texture.StudsPerTileV = w * grid
-	texture.OffsetStudsU = w * (if MEND.Drawn.FlipU then grid - 1 - col else col)
-	texture.OffsetStudsV = w * (if MEND.Drawn.FlipV then grid - 1 - row else row)
+	local cellW = strip.wide * strip.count -- the cell as wide as this strip stretches it
+	-- the face is seen from outside, where the card's own right is on the left: slices count from the other end
+	local slice = (strip.count - strip.index) / strip.count
+	texture.StudsPerTileU = cellW * grid
+	texture.StudsPerTileV = strip.tall * grid
+	texture.OffsetStudsU = cellW * ((if MEND.Drawn.FlipU then grid - 1 - col else col) + slice)
+	texture.OffsetStudsV = strip.tall * (if MEND.Drawn.FlipV then grid - 1 - row else row)
 end
 
 -- Where a mark of the anatomical recipes lies on its body part, `lift` studs off the surface: flat on a face, carried round the curve of a round head.
@@ -1261,52 +1298,47 @@ end
 
 -- A drawn mark: fresh while it lasts, the closing drawing between t[2] and t[3], the healed one fading out by t[4].
 local function drawCard(live: LiveMark, u: number)
-	local def, host, part = live.def, live.host, live.part
+	local def = live.def
 	local t = def.t
-	local fresh = part:FindFirstChild("Fresh") :: Texture
-	local closing = part:FindFirstChild("Closing") :: Texture
-	local healed = part:FindFirstChild("Healed") :: Texture
-	if u < t[1] or u >= t[4] then
-		fresh.Transparency, closing.Transparency, healed.Transparency = 1, 1, 1
-		return
+	local fresh, closing, healed = 1, 1, 1
+	if u >= t[1] and u < t[4] then
+		local fade = MEND.Drawn.Fade
+		local shown = span(u, t[1], t[1] + fade)
+		if def.single then
+			-- torn cloth, rents and dents have one drawing: it stays until the wound under it has closed
+			fresh = 1 - shown * (1 - span(u, t[3], t[4]))
+		elseif def.faint then
+			-- a faint bruise has one drawing and only ever fades: three drawings crossing would lighten and darken again
+			fresh = 1 - def.faint * shown * (1 - span(u, t[2], t[4]))
+		elseif live.zoom then
+			-- a better drawing has two stages: the second one only fades
+			local toClosing = span(u, t[2], t[2] + fade)
+			fresh = 1 - shown * (1 - toClosing)
+			closing = 1 - toClosing * (1 - span(u, t[3], t[4]))
+		else
+			local toClosing = span(u, t[2], t[2] + fade)
+			local toHealed = span(u, t[3], t[3] + fade)
+			fresh = 1 - shown * (1 - toClosing)
+			closing = 1 - toClosing * (1 - toHealed)
+			healed = 1 - toHealed * (1 - span(u, t[3] + fade, t[4]))
+		end
 	end
-	local w = def.size[1] * math.abs(live.axes[2]:Dot((live.measure or host).Size))
-	local fade = MEND.Drawn.Fade
-	local shown = span(u, t[1], t[1] + fade)
-	if def.single then
-		-- torn cloth, rents and dents have one drawing: it stays until the wound under it has closed
-		fresh.Transparency = 1 - shown * (1 - span(u, t[3], t[4]))
-		closing.Transparency, healed.Transparency = 1, 1
-	elseif def.faint then
-		-- a faint bruise has one drawing and only ever fades: three drawings crossing would lighten and darken again
-		fresh.Transparency = 1 - def.faint * shown * (1 - span(u, t[2], t[4]))
-		closing.Transparency, healed.Transparency = 1, 1
-	else
-		local toClosing = span(u, t[2], t[2] + fade)
-		local toHealed = span(u, t[3], t[3] + fade)
-		fresh.Transparency = 1 - shown * (1 - toClosing)
-		closing.Transparency = 1 - toClosing * (1 - toHealed)
-		healed.Transparency = 1 - toHealed * (1 - span(u, t[3] + fade, t[4]))
+	local seated = live.cardW ~= nil
+	live.cardW = 1
+	for _, strip in live.strips :: { Strip } do
+		local part = strip.part
+		local a, b, c = part:FindFirstChild("Fresh") :: Texture, part:FindFirstChild("Closing") :: Texture, part:FindFirstChild("Healed") :: Texture
+		a.Transparency, b.Transparency, c.Transparency = fresh, closing, healed
+		if not seated then
+			part.Size = Vector3.new(strip.wide, strip.tall, MEND.Drawn.Thick)
+			showCell(a, strip)
+			showCell(b, strip)
+			showCell(c, strip)
+			if strip.weld then strip.weld.C0 = strip.rel else part.CFrame = live.host.CFrame * strip.rel end
+		end
 	end
-	if live.cardW ~= w then
-		-- the cell windows follow the card's size; it only changes when the host part is resized
-		live.cardW = w
-		part.Size = Vector3.new(w, w, MEND.Drawn.Thick)
-		showCell(fresh, w)
-		showCell(closing, w)
-		showCell(healed, w)
-	end
-	local spot, across, up, out = seat(live, MEND.Drawn.Lift * (1 + (def.layer or 0)))
-	if def.hang then
-		-- a run of blood: its card hangs straight down from the spot, whatever the wound's turn (its image runs from the top edge)
-		spot -= up * (w / 2)
-		place(live, CFrame.fromMatrix(spot, across, up, out))
-		return
-	end
-	place(live, CFrame.fromMatrix(spot, across, up, out) * CFrame.Angles(0, 0, math.rad((def.turn or 0) + live.dturn)))
 end
 
--- A mark that changes colour as it heals; one that glowed stops glowing on the way, as the bands round a limb do.
 local function cool(live: LiveMark, u: number)
 	if not live.shadeTo then return end
 	local far = span(u, live.def.shift[1], live.def.shift[2])
@@ -1426,14 +1458,16 @@ end
 -- is its box. A mesh is curved: its box's top is only reached in the middle, so taking it everywhere stood marks
 -- off the stone near a piece's edges. A mesh is taken as round about the limb's length (a sleeve, a cuirass, a
 -- greave), its surface falling off across the face like a circle.
-local function coverAt(host: BasePart, axes: { Vector3 }, def: any, pieces: { BasePart }?, vary: Vector3): (number?, BasePart?)
-	if not pieces then return nil, nil end
+local function coverAt(host: BasePart, axes: { Vector3 }, def: any, pieces: { BasePart }?, vary: Vector3): (number?, BasePart?, ArmourSurface.Surface?)
+	if not pieces then return nil, nil, nil end
 	local out, across, up = axes[1], axes[2], axes[3]
 	local size = host.Size
 	local surface = math.abs(out:Dot(size)) / 2
 	local spot = across * ((def.at[1] + vary.X) * math.abs(across:Dot(size))) + up * ((def.at[2] + vary.Y) * math.abs(up:Dot(size)))
 	local best: number? = nil
 	local over: BasePart? = nil
+	local under: ArmourSurface.Surface? = nil
+	local models: { [Instance]: ArmourSurface.Surface | false } = {} -- the meshes of one model share its surface
 	-- a buckle or a stud under a long tear says nothing about what is torn: only pieces about as wide as the damage count, if there are any
 	local least = if def.long then def.long * MEND.Pieces.CoverLeast else 0
 	local wide = false
@@ -1444,7 +1478,22 @@ local function coverAt(host: BasePart, axes: { Vector3 }, def: any, pieces: { Ba
 			if math.abs(offset:Dot(across)) <= reach(rel, piece.Size, across) and math.abs(offset:Dot(up)) <= reach(rel, piece.Size, up) then
 				local lift = piece:GetAttribute("InjuryLift")
 				local top
-				if type(lift) == "number" then
+				local shape: ArmourSurface.Surface? = nil
+				local model = piece.Parent
+				if out.Z < -0.5 and model and type(lift) ~= "number" then
+					local known = models[model]
+					if known == nil then
+						known = ArmourSurface.of(piece, host) or false
+						models[model] = known
+					end
+					shape = known or nil
+				end
+				if shape then
+					-- its true height there; where the armour leaves the body bare nothing is torn
+					local height = shape.at(spot.X, spot.Y)
+					if not height then continue end
+					top = height
+				elseif type(lift) == "number" then
 					top = surface + lift
 				elseif piece:IsA("MeshPart") then
 					local side = offset:Dot(across) / math.max(reach(rel, piece.Size, across), 1e-3)
@@ -1453,15 +1502,16 @@ local function coverAt(host: BasePart, axes: { Vector3 }, def: any, pieces: { Ba
 					top = rel.Position:Dot(out) + reach(rel, piece.Size, out)
 				end
 				local fits = reach(rel, piece.Size, across) >= least
-				if top > surface and (not best or (fits and not wide) or (fits == wide and top > best)) then
+				if (shape or top > surface) and (not best or (fits and not wide) or (fits == wide and top > best)) then
 					best = top
 					over = piece
 					wide = fits
+					under = shape
 				end
 			end
 		end
 	end
-	return if best then best + MEND.Armour.Gap else nil, over
+	return if best then best + (if under then MEND.Armour.Close else MEND.Armour.Gap) else nil, over, under
 end
 
 -- The lower edge of the belt over a body part, as a share of its height; nil without one. Straps and buckles in the same slot are too narrow to count.
@@ -1489,7 +1539,11 @@ local function wrapEnds(host: BasePart, def: any, pieces: { BasePart }?, y: numb
 	local share = y / host.Size.Y
 	local function off(face: string): (number, boolean)
 		local axes = FACES[face]
-		local cover = coverAt(host, axes, { at = { 0, share } }, pieces, Vector3.zero)
+		local cover = nil
+		for _, x in if face == "Front" then WRAP.Look else WRAP.Middle do -- the highest point the band goes over
+			local there = coverAt(host, axes, { at = { x, share } }, pieces, Vector3.zero)
+			if there and (not cover or there > cover) then cover = there end
+		end
 		return cover or (math.abs(axes[1]:Dot(half)) + lift), cover ~= nil
 	end
 	local front, worn = off("Front")
@@ -1562,7 +1616,7 @@ end
 
 -- How much of a tear's length has something else lying on the piece it is in, 0 to 1. Pieces are read as the boxes they are, turned as they are.
 local function overlaid(host: BasePart, axes: { Vector3 }, def: any, pieces: { BasePart }, over: { BasePart }, vary: Vector3): number
-	local top, torn = coverAt(host, axes, def, pieces, vary)
+	local top, torn, under = coverAt(host, axes, def, pieces, vary)
 	if not top or not torn then return 0 end
 	local out, across, up = axes[1], axes[2], axes[3]
 	local spot = across * ((def.at[1] + vary.X) * math.abs(across:Dot(host.Size))) + up * ((def.at[2] + vary.Y) * math.abs(up:Dot(host.Size)))
@@ -1570,10 +1624,19 @@ local function overlaid(host: BasePart, axes: { Vector3 }, def: any, pieces: { B
 	local along = across * math.cos(turn) + up * math.sin(turn)
 	local rule = MEND.Pieces.Overlaid
 	local hits = 0
+	if under then
+		-- ledges, folds and gaps in the armour under the tear count too: it lies best where the piece is calm
+		local middle = under.near(spot.X, spot.Y)
+		for step = -rule.Steps, rule.Steps do
+			local at = spot + along * (step / rule.Steps * def.long / 2)
+			local height, other = under.at(at.X, at.Y), under.near(2 * spot.X - at.X, 2 * spot.Y - at.Y)
+			hits += if height then math.min(1, math.abs((height + other) / 2 - middle) / rule.Rough) * rule.RoughShare else 1
+		end
+	end
 	for step = -rule.Steps, rule.Steps do
 		local at = spot + along * (step / rule.Steps * def.long / 2)
 		for _, piece in over do
-			if piece == torn or piece.Transparency >= 1 then continue end
+			if piece == torn or piece.Transparency >= 1 or (under and piece.Parent == torn.Parent) then continue end -- a known surface has all of its model in it
 			local rel = host.CFrame:ToObjectSpace(piece.CFrame)
 			if rel.Position:Dot(out) + reach(rel, piece.Size, out) < top - rule.Under then continue end -- it lies below what is torn
 			-- straight through the piece's own middle, so that only its outline counts and not its height
@@ -1645,6 +1708,110 @@ local function recipeFor(regionId: string, severity: number | string): any
 	return set and set[key]
 end
 
+-- How far the surface falls away beside the middle of a mark, in the frame seat() gives: x along -across (a piece's own right), y up.
+local function curveUnder(live: LiveMark, piece: BasePart?, under: ArmourSurface.Surface?): Curve
+	local host, axes, def, cover = live.host, live.axes, live.def, live.cover
+	local size = (live.measure or host).Size
+	local middle = axes[2] * ((def.at[1] + live.dx) * math.abs(axes[2]:Dot(size))) + axes[3] * ((def.at[2] + live.dy) * math.abs(axes[3]:Dot(size)))
+	if under then
+		-- the armour's own shape
+		local top = under.near(middle.X, middle.Y)
+		return function(x: number, y: number): number
+			local at = middle - axes[2] * x + axes[3] * y
+			return top - under.near(at.X, at.Y)
+		end
+	elseif cover and piece and piece:IsA("MeshPart") then
+		-- a curved piece falls away to the sides (the same curve coverAt reads): the damage follows it down
+		local rel = host.CFrame:ToObjectSpace(piece.CFrame)
+		local wide, deep = math.max(reach(rel, piece.Size, axes[2]), 1e-3), reach(rel, piece.Size, axes[1])
+		local x0 = middle:Dot(axes[2]) - rel.Position:Dot(axes[2])
+		local round = if def.piece then MEND.Pieces.CurveRound else 2 -- as coverAt has it
+		local function top(x: number): number
+			return deep * bulge(math.clamp(x / wide, -MEND.Pieces.CurveMost, MEND.Pieces.CurveMost), round)
+		end
+		return function(x: number): number
+			return top(x0) - top(x0 - x)
+		end
+	elseif cover then
+		return function(): number
+			return 0
+		end
+	elseif MEND.Round[host.Name] and math.abs(axes[1].Y) < 0.5 then
+		-- round about its height, as seat() reads it: what lies beside the middle lies further back
+		local radius = math.abs(axes[1]:Dot(size)) / 2 * MEND.Round[host.Name]
+		return function(x: number): number
+			return radius - math.sqrt(math.max(0, radius * radius - x * x))
+		end
+	end
+	-- the bare body itself may fall away under a long mark
+	local deep = sunkAt(host, axes[1], middle)
+	return function(x: number, y: number): number
+		return sunkAt(host, axes[1], middle - axes[2] * x + axes[3] * y) - deep
+	end
+end
+
+-- Lays a drawing on the surface under it: one card where that is flat, else strips side by side that share their edges, each showing its own slice.
+local function layCard(live: LiveMark, curve: Curve)
+	local def = live.def
+	local rule = MEND.Drawn
+	local w = def.size[1] * math.abs(live.axes[2]:Dot((live.measure or live.host).Size)) * (live.zoom or 1)
+	local spot, across, up, out = seat(live, 0)
+	local lift = rule.Lift + rule.Layer * (def.layer or 0)
+	local turn = math.rad((def.turn or 0) + live.dturn)
+	if def.hang then
+		-- a run of blood hangs straight down from the spot, whatever the wound's turn (its image runs from the top edge)
+		spot -= up * (w / 2)
+		turn = 0
+	end
+	local function point(u: number, v: number): Vector3 -- on the surface, u and v along the card's own sides
+		local x, y = u * math.cos(turn) - v * math.sin(turn), u * math.sin(turn) + v * math.cos(turn)
+		return spot + across * x + up * y - out * curve(-x, y)
+	end
+	local half = w / 2 * (if live.zoom then 1 else rule.Drawn) -- an old drawing fills only the middle of its cell
+	local bent = 0
+	for step = -2, 2 do
+		bent = math.max(bent, math.abs(curve(-half * step / 2 * math.cos(turn), half * step / 2 * math.sin(turn))), math.abs(curve(half * step / 2 * math.sin(turn), half * step / 2 * math.cos(turn))))
+	end
+	local count = if bent < rule.Bend then 1 else rule.Strips[level()] or 1
+	local edges: { Vector3 }, slopes: { Vector3 } = {}, {}
+	for index = 0, count do
+		local u = (index / count - 0.5) * w
+		local side = (point(u, half) - point(u, -half)).Unit
+		local along = (point(u + half * 0.1, 0) - point(u - half * 0.1, 0)).Unit
+		local normal = along:Cross(side)
+		if normal:Dot(out) < 0 then normal = -normal end
+		-- high enough that nothing under this edge comes through
+		local proud = 0
+		for step = -2, 2 do
+			proud = math.max(proud, (point(u, half * step / 2) - point(u, 0) - side * (half * step / 2)):Dot(normal))
+		end
+		edges[index + 1] = point(u, 0) + normal * (lift + math.min(proud, rule.MostProud))
+		slopes[index + 1] = side
+	end
+	local strips = live.strips :: { Strip }
+	for index = 1, count do
+		local part = live.part
+		if index > 1 then
+			part = cardPool:take() :: Part
+			part.Parent = live.part.Parent
+			for _, stage in CARD_STAGES do
+				local own, first = part:FindFirstChild(stage) :: Texture, live.part:FindFirstChild(stage) :: Texture
+				own.Texture, own.Color3, own.Transparency = first.Texture, first.Color3, 1
+				own:SetAttribute("Col", first:GetAttribute("Col"))
+				own:SetAttribute("Row", first:GetAttribute("Row"))
+			end
+		end
+		local a, b = edges[index], edges[index + 1]
+		local right = (b - a).Unit
+		local normal = right:Cross(slopes[index] + slopes[index + 1])
+		normal = (if normal:Dot(out) < 0 then -normal else normal).Unit
+		local top = normal:Cross(right).Unit
+		if top:Dot(up * math.cos(turn) - across * math.sin(turn)) < 0 then top = -top end
+		strips[index] = { part = part, rel = CFrame.fromMatrix((a + b) / 2 - normal * (rule.Thick / 2), right, top, -normal), wide = (b - a).Magnitude, tall = w, index = index, count = count }
+	end
+	live.cardW = nil
+end
+
 -- Takes a block from the pool and dresses it as this mark on this character, or nil when its part is missing.
 -- healing: the piece will be sewn shut now, so it takes its thread with it (WoundPieces).
 local function makeMark(character: Model, regionId: string, def: any, armour: { [string]: { BasePart } }, vary: Vector3, healing: boolean): LiveMark?
@@ -1678,7 +1845,7 @@ local function makeMark(character: Model, regionId: string, def: any, armour: { 
 	end
 	local ends = if def.wrap then wrapEnds(host, def, armour[hostName], (def.at[2] + vary.Y) * host.Size.Y) else nil
 	if def.wrap and not ends then return nil end
-	local cover, piece = coverAt(host, axes, def, armour[hostName], vary)
+	local cover, piece, under = coverAt(host, axes, def, armour[hostName], vary)
 	if def.still and not def.wrap and not cover then
 		-- the wedge lies on the band, so as deep as the body is there
 		cover = math.abs(axes[1]:Dot(host.Size)) / 2 - sunkAt(host, axes[1], Vector3.new(0, (def.at[2] + vary.Y) * host.Size.Y, 0))
@@ -1705,34 +1872,7 @@ local function makeMark(character: Model, regionId: string, def: any, armour: { 
 		local rule = MEND.Pieces
 		local over = rule.Flip[regionId] and rule.Kinds[def.piece].Edge and not rule.Kinds[def.piece].Flap
 		local turn = -((def.turn or 0) + live.dturn) + (if over then 180 else 0)
-		local curve -- its x runs along the piece's own right, which is -across
-		if cover and piece and piece:IsA("MeshPart") then
-			-- a curved piece falls away to the sides (the same curve coverAt reads): the damage follows it down
-			local rel = host.CFrame:ToObjectSpace(piece.CFrame)
-			local wide, deep = math.max(reach(rel, piece.Size, axes[2]), 1e-3), reach(rel, piece.Size, axes[1])
-			local x0 = (def.at[1] + live.dx) * math.abs(axes[2]:Dot((measure or host).Size)) - rel.Position:Dot(axes[2])
-			local function top(x: number): number
-				return deep * bulge(math.clamp(x / wide, -MEND.Pieces.CurveMost, MEND.Pieces.CurveMost), MEND.Pieces.CurveRound)
-			end
-			curve = function(x: number): number
-				return top(x0) - top(x0 - x)
-			end
-		elseif not cover and not MEND.Round[host.Name] then
-			-- the bare body itself may fall away under a long tear
-			local size = (measure or host).Size
-			local middle = axes[2] * ((def.at[1] + live.dx) * math.abs(axes[2]:Dot(size))) + axes[3] * ((def.at[2] + live.dy) * math.abs(axes[3]:Dot(size)))
-			local deep = sunkAt(host, axes[1], middle)
-			curve = function(x: number, y: number): number
-				return sunkAt(host, axes[1], middle - axes[2] * x + axes[3] * y) - deep
-			end
-		end
-		if not cover and MEND.Round[host.Name] then
-			-- round about its height, as seat() reads it: what lies beside the middle lies further back
-			local radius = math.abs(axes[1]:Dot((measure or host).Size)) / 2 * MEND.Round[host.Name]
-			curve = function(x: number): number
-				return radius - math.sqrt(math.max(0, radius * radius - x * x))
-			end
-		end
+		local curve = curveUnder(live, piece, under)
 		local wound = WoundPieces.new({ kind = def.piece, length = def.long, host = host, parent = fxFolder(),
 			tint = if garment then garment:Lerp(Color3.new(0, 0, 0), MEND.Pieces.DrawnShade) elseif piece then pieceColor(piece) else host.Color, skin = host.Color,
 			quality = level(), turn = turn, healing = healing, curve = curve, wet = wetBodies[character] })
@@ -1766,18 +1906,23 @@ local function makeMark(character: Model, regionId: string, def: any, armour: { 
 			local light = 0.299 * skin.R + 0.587 * skin.G + 0.114 * skin.B
 			tint = if light < dark.Below then Color3.new(0, 0, 0):Lerp(dark.Tint, (light / dark.Below) ^ 2) else MEND.Drawn.SkinTint
 		end
+		local size: number? = nil
 		for _, stage in CARD_STAGES do
 			local decal = card:FindFirstChild(stage) :: Decal
-			local image, col, row = imageOf(def, if def.single then nil else stage)
+			decal.Transparency = 1
+			if size and stage == "Healed" then break end -- a better drawing has none
+			local image, col, row, zoom = imageOf(def, if def.single then nil else stage)
+			size = zoom
 			decal.Texture = image or ""
 			decal:SetAttribute("Col", col)
 			decal:SetAttribute("Row", row)
 			decal.Color3 = tint
-			decal.Transparency = 1
 			if def.single then break end
 		end
-		return { part = card, host = host, axes = axes, def = def, alpha = 0, shade = tint, shadeTo = nil, cover = cover, measure = measure,
-			dx = vary.X, dy = vary.Y, dturn = vary.Z }
+		local live: LiveMark = { part = card, host = host, axes = axes, def = def, alpha = 0, shade = tint, shadeTo = nil, cover = cover, measure = measure,
+			dx = vary.X, dy = vary.Y, dturn = vary.Z, strips = {}, zoom = size }
+		layCard(live, curveUnder(live, piece, under))
+		return live
 	end
 	local shade: Color3
 	if def.shade == "Cloth" and cloth then
@@ -1855,7 +2000,9 @@ function Fx.mend(character: Model, regionId: string, severity: number | string, 
 		local tint, done = SigilFX.woundTint(landed[character], now - land)
 		settled = done
 		for _, mark in live do
-			if mark.def.draw and not mark.def.single then (mark.part:FindFirstChild("Closing") :: Texture).Color3 = tint end
+			if mark.strips and not mark.def.single then
+				for _, strip in mark.strips do (strip.part:FindFirstChild("Closing") :: Texture).Color3 = tint end
+			end
 		end
 	end
 

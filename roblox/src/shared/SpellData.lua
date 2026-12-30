@@ -433,7 +433,7 @@ local function anatomy(group: string, skin: { { any } }, worn: { [string]: { { a
 				min = 1, healing = true })
 		end
 		if k[1] then mark(marks, { face = face, at = at, size = { size }, turn = k[6], shade = "Skin", draw = k[1], variant = k[2], single = SINGLE[k[1]],
-			layer = 3 + index, t = T_WOUND, part = part, on = if CLOSED[k[1]] then "bare" else "open", square = true, flat = built ~= nil, faint = (k :: any).faint }) end
+			layer = if CLOSED[k[1]] then index - 1 else 3 + index, t = T_WOUND, part = part, on = if CLOSED[k[1]] then "bare" else "open", square = true, flat = built ~= nil, faint = (k :: any).faint }) end
 		if k[7] then
 			-- two runs of blood hang from the lower lip, one long, one short; quality 1 and up
 			for run = 1, 2 do
@@ -587,11 +587,13 @@ local MEND = {
 	-- Drawn injuries (roblox/assets/injuries, made by roblox/tools/injuries): the drawings are packed into
 	-- sheets of Grid x Grid cells (atlas.py); Sheets holds the uploaded sheets' asset ids and Images says where
 	-- each drawing sits (sheet, column, row from the top left). While Sheets[1] is 0 the block marks stand in.
-	-- Lift = studs a card floats off the surface, per layer (0.012 z-fought with the skin a few studs away). FlipU / FlipV turn the cell walk round if a face
+	-- Lift = studs the lowest card lies off the surface. FlipU / FlipV turn the cell walk round if a face
 	-- shows the sheet mirrored.
 	-- DarkSkin: bare skin below this luminance gets its marks tinted by Tint, scaled down with the skin (darker, desaturated) so wounds,
 	-- bruises and scars darken dark skin instead of reading as pink or bright lines (VFX critic, Dec 17).
-	Drawn = { Lift = 0.022, Thick = 0.02, Fade = 0.08, Grid = 4, FlipU = false, FlipV = false,
+	-- Layer = studs each further drawing lies higher. A drawing follows the surface: where that bends by more than Bend studs under it, it is laid as Strips
+	-- side by side (by quality level). Drawn = share of its cell a drawing fills, MostProud = studs a strip may rise to clear a ledge.
+	Drawn = { Lift = 0.018, Layer = 0.012, Bend = 0.012, Strips = { [0] = 1, 3, 5, 5 }, Drawn = 0.7, MostProud = 0.05, Thick = 0.02, Fade = 0.08, Grid = 4, FlipU = false, FlipV = false,
 		DarkSkin = { Below = 0.5, Tint = Color3.fromRGB(150, 128, 124) },
 		-- every other skin mark is multiplied by this: keeps the ink marks grey-plum, never tan
 		SkinTint = Color3.fromRGB(214, 204, 214) },
@@ -644,7 +646,7 @@ local MEND = {
 		Lamps = 6, LampFrom = 2, LampRange = 4, LampLight = 0.3, Needle = 0.035, NeedleSoft = 0.35, NeedleUp = 0.07, -- lights alive at once on this client, all without shadows; studs
 		Lift = 0.012, -- studs off the surface
 		CoverLeast = 0.35, -- half width a worn piece needs, as a share of the damage's length, to be what is torn
-		Overlaid = { Steps = 3, Under = 0.06, Hang = { UpperTorso = "Head" } }, -- Hang = pieces of another body part that hang over this one (the cape of a hood); points looked at each side of the middle of a tear for a strap on top; studs a piece may lie below the torn one and still count
+		Overlaid = { Steps = 3, Under = 0.06, Rough = 0.12, RoughShare = 0.6, --[[ studs a point of the armour may stand off the calm line before it counts in full, and as how much of a strap ]] Hang = { UpperTorso = "Head" } }, -- Hang = pieces of another body part that hang over this one (the cape of a hood); points looked at each side of the middle of a tear for a strap on top; studs a piece may lie below the torn one and still count
 		DrawnShade = 0.28, -- drawn garments and painted armour are darker than their tint (the drawing has its own shading): torn edges on them are taken this far to black
 		CurveRound = 6, -- how square armour meshes are across: 2 = a round tube, more = a flat front with rounded sides (fitted to the blocky bodies)
 		CurveMost = 0.95, -- how near the side of a curved piece damage still follows it (share of its half width)
@@ -653,7 +655,7 @@ local MEND = {
 		Spare = 24, -- unused copies kept of each piece
 		Warm = { InjuryInkLine = 12, InjuryInkDot = 6, GoldStitch = 24, GoldRing = 4, TornClothEdge = 6, TornClothHole = 6, TornClothFlap = 6, TornLeatherEdge = 6, TornLeatherHole = 6, TornLeatherFlap = 4, SplitPlateEdge = 4, StabbedPlate = 3 }, -- copies made ahead, one a quiet frame
 	},
-	Sheets = { 75559387983694, 77843934621131, 136346363578823, 87304621428924, 80978553325741, 79570692131571, 119083019224869, 85729940060808 },
+	Sheets = { 75559387983694, 77843934621131, 136346363578823, 87304621428924, 80978553325741, 79570692131571, 119083019224869, 85729940060808, 0, 0 },
 	Images = {
 		BlackEye1_Closing = { 1, 0, 0 }, BlackEye1_Fresh = { 1, 1, 0 }, BlackEye1_Healed = { 1, 2, 0 }, BlackEye2_Closing = { 1, 3, 0 },
 		BlackEye2_Fresh = { 1, 0, 1 }, BlackEye2_Healed = { 1, 1, 1 }, Bruise1_Closing = { 1, 2, 1 }, Bruise1_Fresh = { 1, 3, 1 },
@@ -685,6 +687,18 @@ local MEND = {
 		Swollen1_Fresh = { 7, 0, 3 }, Swollen1_Healed = { 7, 1, 3 }, Tear1 = { 7, 2, 3 }, Tear2 = { 7, 3, 3 },
 		TearHole1 = { 8, 0, 0 },
 	} :: { [string]: { number } },
+	-- Softer bruises, swellings, grazes and dents (tools/injuries_v3/paint.py writes these lines). Used instead of the drawing of the same name as soon as
+	-- their sheets are uploaded (Sheets 9 and 10, 0 until then). The fourth number = size of the cell beside the old ones: these fill theirs. Two stages: the second fades.
+	Better = {
+		Bruise1_Fresh = { 9, 0, 0, 0.593 }, Bruise1_Closing = { 9, 1, 0, 0.593 }, Bruise2_Fresh = { 9, 2, 0, 0.531 }, Bruise2_Closing = { 9, 3, 0, 0.531 },
+		Bruise3_Fresh = { 9, 0, 1, 0.521 }, Bruise3_Closing = { 9, 1, 1, 0.521 }, BlackEye1_Fresh = { 9, 2, 1, 0.457 }, BlackEye1_Closing = { 9, 3, 1, 0.457 },
+		BlackEye2_Fresh = { 9, 0, 2, 0.473 }, BlackEye2_Closing = { 9, 1, 2, 0.473 }, Swollen1_Fresh = { 9, 2, 2, 0.506 }, Swollen1_Closing = { 9, 3, 2, 0.506 },
+		Egg1_Fresh = { 9, 0, 3, 0.483 }, Egg1_Closing = { 9, 1, 3, 0.483 }, Ribs1_Fresh = { 9, 2, 3, 0.812 }, Ribs1_Closing = { 9, 3, 3, 0.812 },
+		Ribs2_Fresh = { 10, 0, 0, 0.849 }, Ribs2_Closing = { 10, 1, 0, 0.849 }, Flank1_Fresh = { 10, 2, 0, 0.760 }, Flank1_Closing = { 10, 3, 0, 0.760 },
+		Graze1_Fresh = { 10, 0, 1, 0.535 }, Graze1_Closing = { 10, 1, 1, 0.535 }, Graze2_Fresh = { 10, 2, 1, 0.599 }, Graze2_Closing = { 10, 3, 1, 0.599 },
+		Closed1 = { 10, 0, 2, 0.717 }, Dent1 = { 10, 1, 2, 0.531 }, DentCrack1 = { 10, 2, 2, 0.436 }, Scuff1 = { 10, 3, 2, 0.579 },
+		Crush1 = { 10, 0, 3, 0.535 },
+	} :: { [string]: { number } },
 	-- body parts whose visible surface is another part of the character: marks are laid on that one when it is there
 	Shells = { Head = "ElysiumHeadShell" }, -- RaceBodies hides the real Head and draws the face on this shell
 	-- parts that are round, not boxes: marks on their sides are wrapped onto the curve (value = radius as a share of half the part's depth)
@@ -693,7 +707,7 @@ local MEND = {
 	-- bands round a broken trunk: Round = studs they run on along each side, Inner = where the front stops being flat (share of its half width),
 	-- Belt = armour slot they keep clear of, BeltLeast = how wide a piece in it must be (share of the body), Room = least share left under it,
 	-- Pair = studs under it that two bands need
-	Wrap = { Round = 0.3, Inner = 0.55, Belt = "Belt", BeltLeast = 0.5, Room = 0.25, Pair = 0.3 },
+	Wrap = { Round = 0.3, Inner = 0.55, Belt = "Belt", BeltLeast = 0.5, Room = 0.25, Pair = 0.3, Look = { -0.36, -0.18, 0, 0.18, 0.36 }, Middle = { 0 } }, -- Look = where along the front the highest point is looked for
 	MaxMarks = 128, -- marks alive at once on this client; further recipes wait out
 	-- Worn armour, found on any character without naming a single item. A piece is any BasePart inside one of
 	-- Models that carries the attribute BodyPart (the body part it is fixed to). What it is made of is read, in
@@ -707,6 +721,7 @@ local MEND = {
 		Materials = { cloth = "cloth", leather = "leather", mail = "mail", plate = "plate" },
 		Slots = { Underarmor = "soft" },
 		Default = "plate",
+		Close = 0.012, -- the same where the piece's own shape is known (ArmourSurface): its heights are already the highest near each point
 		Gap = 0.025, -- studs a mark sits off a piece (0.01 z-fought with the piece at a distance: the flicker)
 		WornLighten = 0.1, -- dents, scrapes and scuffs drawn on a piece: its own colour, this much lighter
 		WornCool = Color3.new(0.9, 0.99, 1), -- those drawings are a little warm (measured on steel); this takes them back to grey

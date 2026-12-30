@@ -2,6 +2,7 @@
 local clock = 100
 local V3, CF, C3 = {}, {}, {}
 local function vec(x, y, z) assert(x == x and y == y and z == z, "NaN vector") return setmetatable({ X = x, Y = y, Z = z }, V3) end
+local function typeof(v) return if type(v) == "table" and getmetatable(v) == V3 then "Vector3" else type(v) end
 V3.__index = function(v, k) if k == "Magnitude" then return math.sqrt(v:Dot(v)) elseif k == "Unit" then return v / v.Magnitude end return V3[k] end
 V3.__add = function(a, b) return vec(a.X + b.X, a.Y + b.Y, a.Z + b.Z) end
 V3.__sub = function(a, b) return vec(a.X - b.X, a.Y - b.Y, a.Z - b.Z) end
@@ -74,7 +75,7 @@ Inst.__index = function(self, k)
 	if k == "Parent" then return rawget(self, "_parent") end
 	if k == "LocalTransparencyModifier" then return rawget(self, "_hidden") or 0 end
 	if k == "AttributeChanged" then if not rawget(self, "_told") then rawset(self, "_told", signal()) end return self._told end
-	if k == "ChildAdded" then return { Connect = function() return { Disconnect = function() end } end } end
+	if k == "ChildAdded" or k == "ChildRemoved" then local key = "_on" .. k if not rawget(self, key) then rawset(self, key, signal()) end return rawget(self, key) end
 	return Inst[k]
 end
 Inst.__newindex = function(self, k, v)
@@ -83,6 +84,8 @@ Inst.__newindex = function(self, k, v)
 		if old then table.remove(old._kids, table.find(old._kids, self)) end
 		rawset(self, "_parent", v)
 		if v then table.insert(v._kids, self) end
+		if old and old ~= v and rawget(old, "_onChildRemoved") then for _, fn in table.clone(old._onChildRemoved.fns) do fn(self) end end
+		if v and old ~= v and rawget(v, "_onChildAdded") then for _, fn in table.clone(v._onChildAdded.fns) do fn(self) end end
 	else
 		if k == "Transparency" and type(v) == "number" then assert(v >= -1e-6 and v <= 1 + 1e-6, k .. " out of range " .. v) end
 		if k == "Size" and getmetatable(v) == V3 then assert(v.X >= 0 and v.Y >= 0 and v.Z >= 0, "negative size") end
@@ -133,7 +136,7 @@ rawset(workspace, "CurrentCamera", { CFrame = CFrame.new(0, 3, 12) })
 rawset(workspace, "BulkMoveTo", function(_, parts, frames) for i, p in parts do p.CFrame = frames[i] end end)
 rawset(workspace, "Terrain", Instance.new("Terrain"))
 local later = {}
-local task = { spawn = function(fn) fn() end, delay = function(wait, fn) table.insert(later, { clock + wait, fn }) end, defer = function(fn) fn() end }
+local task = { spawn = function(fn, ...) fn(...) end, delay = function(wait, fn, ...) local with = table.pack(...) table.insert(later, { clock + wait, function() fn(table.unpack(with)) end }) end, defer = function(fn, ...) fn(...) end }
 local Collection = { GetTagged = function() return {} end, GetInstanceAddedSignal = signal, GetInstanceRemovedSignal = signal }
 local warn = function(text) error(text) end
 local game = { GetService = function(_, name) if name == "RunService" then return Run elseif name == "ReplicatedStorage" then return ReplicatedStorage elseif name == "CollectionService" then return Collection end return setmetatable({}, { __index = function() return function() end end }) end }
