@@ -1,8 +1,9 @@
-"""Pictures of the heavy fire strike (StrikeFire.lua), simulated: a gas that burns, rises and tears. In their own colours, because a
-particle has one tint and a flame has four tones. Never dark red (owner: no blood), no round feet, no pair of legs.
-out/heavy: fire_tongue (8x8, a lick torn off upward), fire_burst (8x8, a blaze that opens and is eaten from inside), fire_band (tiles
-along the cut), fire_rim (the burning edge on the ground), fire_char (what it leaves), fire_veins (embers in the ash), fire_rope (a flame that leaps, tiles).
-python3 fire_textures.py [tongue burst band rim char veins rope]"""
+"""Pictures of the fire strike (StrikeFire.lua). All the fire is held in one burnt blade; what it touches turns to ash. In their own
+colours, because a particle has one tint. Never dark red (owner: no blood), no round feet, no pair of legs.
+out/heavy: fire_blade + fire_edge (laid over the blade: coal, and what glows out of it), fire_wake (the air it cut), fire_eaten (what it
+touched burns away like paper), fire_ash (8x8 flakes), fire_dry (ground the heat killed), fire_scar (the line in the ground),
+fire_pillar (4x4, the fire gets out), fire_tongue (8x8, a lick that escapes).
+python3 fire_textures.py [names]"""
 import sys
 import numpy as np
 from PIL import Image
@@ -115,165 +116,210 @@ def tongue():
     sheet(frames, 'fire_tongue.png')
 
 
-def burst(seed=4, name='fire_burst.png'):
-    n = 256
-    g = Gas(n, 11, 0.012, 0.1, 0.0035)
-    cy, cx = n * 0.54, n * 0.5
-    dx, dy = g.x - cx, g.y - cy
-    d, a = np.hypot(dx, dy) + 1e-6, np.arctan2(dy, dx)
-    r = np.random.default_rng(seed)
-    arms = np.zeros_like(a)
-    for k in range(21): # few, wide, of very different length; the longest go up
-        at, w = 2 * np.pi * (k + r.uniform(-0.6, 0.6)) / 21, r.uniform(0.06, 0.2)
-        s = r.uniform(0.15, 1) ** 1.6 * (0.8 - 0.35 * np.sin(at))
-        arms = np.maximum(arms, s * np.exp(-(np.angle(np.exp(1j * (a - at))) / w) ** 2))
-    grain = noise((n, n), 3, 9)
-    g.t = smooth(n * 0.16, n * 0.09, d - n * 0.13 * arms + 3 * grain) * (0.95 + 0.12 * grain)
-    push = np.clip(d / (n * 0.1), 0, 1.4) * (0.1 + 0.8 * arms) * smooth(n * 0.4, n * 0.1, d)
-    g.u, g.v = dx / d * push + noise((n, n), 10, seed + 50) * 1.1, dy / d * push + noise((n, n), 10, seed + 90) * 1.1
-    eat = noise((n, n), 11, 8) * 0.55 + noise((n, n), 4, 7) * 0.3
-    frames, size = [], 1.0
-    for i in range(64):
-        for s in range(2):
-            g.curl = 0.3
-            g.step()
-            z = 1 + 0.055 * np.exp(-(i + s / 2) / 6) # burning gas takes more room: fast at first
-            c = [(g.y - cy) / z + cy, (g.x - cx) / z + cx]
-            g.t, g.u, g.v = (nd.map_coordinates(q, c, order=o, mode='constant') for q, o in ((g.t, 3), (g.u, 1), (g.v, 1)))
-        # it eats itself from the inside: holes open near its heart and run outward
-        gone = smooth(2, 56, i) * 3.3 - 1.75 - (d / (n * 0.5)) * 0.55
-        frames.append(np.clip(g.t, 0, 1.1) - 1.1 * smooth(-0.25, 0.3, gone + eat * 0.8) - smooth(4, 26, i) * 0.34 * smooth(0.05, 0.5, d / n + 0.05 * eat))
-    sheet([np.clip(f, 0, 1.2) for f in frames], name)
-
-
 def warp(shape, seed, scale, amount):
     y, x = np.mgrid[0:shape[0], 0:shape[1]].astype(float)
     return y + noise(shape, scale, seed, True) * amount, x + noise(shape, scale, seed + 1, True) * amount
 
 
-def band():
-    """The flames a cut drags behind it: the top edge is the blade's way, licks hang back from it. Drawn along x, saved upright, tiles."""
-    h, w = 256, 1024
+def cells(n, count, seed):
+    """Distance to the nearest border between random cells: cracks. Tiles."""
+    r = np.random.default_rng(seed); p = r.uniform(0, n, (count, 2))
+    y, x = np.mgrid[0:n, 0:n].astype(float)
+    y, x = y + 5 * noise((n, n), 9, seed + 1, True), x + 5 * noise((n, n), 9, seed + 2, True)
+    d = np.stack([np.hypot((y - q[0] + n / 2) % n - n / 2, (x - q[1] + n / 2) % n - n / 2) for q in p])
+    d.partition(1, axis=0)
+    return d[1] - d[0]
+
+
+COAL, SOOT, ASH = (np.array(c, float) / 255 for c in ((30, 25, 23), (52, 45, 42), (150, 142, 134)))
+
+
+def mix(a, b, k):
+    return a + (b - a) * k[..., None]
+
+
+def blade():
+    """The blade that holds all the fire: burnt black, flaking (fire_blade), and what glows out of it: a hair-thin edge on both sides
+    and a few cracks (fire_edge). Upright, hilt at the top, point at the foot; not tiled."""
+    h, w = 1024, 256
     y, x = np.mgrid[0:h, 0:w].astype(float)
     v = y / h
-    r = np.random.default_rng(21)
-    t = np.zeros((h, w))
-    for k in range(64):
-        at, long, wide = r.uniform(0, w), r.uniform(0.22, 0.95) ** 1.3, r.uniform(12, 34)
-        # each lick leans back along the cut and is drawn to a point
-        lean = 130 * v ** 1.4 + 14 * np.sin(v * 9 + k)
-        off = (x - at + lean + w / 2) % w - w / 2
-        u = np.clip(v / long, 0, 1.3)
-        t = np.maximum(t, (1.12 - 0.55 * u) * (1 - (off / (wide * np.clip(1 - u, 0.001, 1) ** 0.8 + 1)) ** 2) * (u < 1))
-    t = np.maximum(t, 1.15 * (1 - (v / 0.13) ** 2))
-    wy, wx = warp((h, w), 5, 16, 7)
-    wy2, wx2 = warp((h, w), 9, 5, 2.2)
-    t = nd.map_coordinates(np.clip(t, 0, 1.2), [np.clip(wy + wy2 - y, 0, h - 1), wx + wx2 - x], order=1, mode='grid-wrap')
-    t += 0.13 * noise((h, w), (5, 14), 12, True) * smooth(0.02, 0.2, v) * smooth(0.1, 0.4, t)
-    t *= smooth(0, 0.03, v)
-    rgb, a = paint(t, 0.2)
-    a = a * smooth(1, 0.94, v)
-    save('fire_band.png', np.rot90(rgb, -1), np.rot90(a, -1)) # upright: the blade's way on the right, the newest end at the foot
+    half = 58 * np.minimum(1, ((1 - v) / 0.09 + 0.02) ** 0.75) + 2.2 * noise((h, w), (9, 2), 3) * smooth(1, 0.95, v)
+    # bitten out here and there
+    half = half - 13 * np.maximum(0, noise((h, 1), (13, 0), 8) - 1.1)
+    e = half - np.abs(x - w / 2)
+    n1, n2 = noise((h, w), (26, 7), 5), noise((h, w), (3, 2), 6)
+    rgb = mix(np.broadcast_to(COAL, (h, w, 3)), SOOT, np.clip(0.4 + 0.35 * n1 + 0.2 * n2, 0, 1))
+    rgb = mix(rgb, ASH, 0.55 * smooth(1.5, 2.3, n2 + 0.6 * n1))
+    save('fire_blade.png', rgb, smooth(-1.5, 1.5, e) * smooth(0, 0.06, v))
+    live = np.clip(0.75 + 0.4 * noise((h, w), (30, 60), 11), 0.12, 1.2)
+    line = np.exp(-((e - 1) / 2.6) ** 2)
+    halo = np.exp(-(np.abs(e) / 17) ** 1.2) * 0.16
+    c = np.abs(noise((h, w), (17, 6), 21) + 0.35 * noise((h, w), (4, 3), 22))
+    crack = smooth(0.09, 0.0, c) * smooth(0.7, 1.4, noise((h, w), (40, 18), 23)) * (e > 0)
+    t = np.clip(line * live * 1.15 + 0.75 * crack, 0, 1.2)
+    rgb = mix(np.broadcast_to(FIRE, (h, w, 3)), HOT, smooth(0.35, 0.7, t)); rgb = mix(rgb, CORE, smooth(0.7, 1.0, t))
+    save('fire_edge.png', rgb, np.clip(np.maximum(t, halo * live), 0, 1) * smooth(0.02, 0.14, v))
 
 
-def rope():
-    """A flame that leaps: a hot core with licks torn back on both sides. Drawn along x, saved upright, tiles."""
+def wake():
+    """Where it cut the air: a hair of white heat on the right, and the air behind it burnt to soot. Drawn along x, saved upright, tiles."""
     h, w = 256, 1024
     y, x = np.mgrid[0:h, 0:w].astype(float)
-    c = h / 2 + 16 * np.sin(x / w * 4 * np.pi) + 9 * np.sin(x / w * 10 * np.pi + 1)
-    v = np.abs(y - c) / (h / 2)
-    r = np.random.default_rng(33)
-    t = 1.1 * (1 - (v / 0.3) ** 2)
-    for k in range(74):
-        at, long, wide, side = r.uniform(0, w), 0.2 + 0.72 * r.uniform(0, 1) ** 1.6, r.uniform(16, 44), r.choice([-1, 1])
-        lean = 230 * v ** 1.3 + 12 * np.sin(v * 9 + k)
-        off = (x - at + lean + w / 2) % w - w / 2
-        u = np.clip(v / long, 0, 1.3)
-        t = np.maximum(t, (1.05 - 0.62 * u) * (1 - (off / (wide * np.clip(1 - u, 0.001, 1) ** 0.8 + 1)) ** 2) * (u < 1) * ((y - c) * side > -4))
-    wy, wx = warp((h, w), 5, 16, 8)
-    wy2, wx2 = warp((h, w), 9, 5, 2.5)
-    t = nd.map_coordinates(np.clip(t, 0, 1.2), [np.clip(wy + wy2 - y, 0, h - 1), wx + wx2 - x], order=1, mode='grid-wrap')
-    t += 0.13 * noise((h, w), (5, 14), 12, True) * smooth(0.1, 0.4, t)
-    rgb, a = paint(t, 0.2)
-    a = a * smooth(1, 0.93, np.abs(y - h / 2) / (h / 2))
-    save('fire_rope.png', np.rot90(rgb, -1), np.rot90(a, -1)) # a beam runs down its picture: the head is at the foot
+    wy, wx = warp((h, w), 7, 24, 7)
+    v = (y + 0.5 * (wy - y)) / h
+    edge = 0.055 + 0.006 * noise((1, w), (0, 30), 3, True)
+    streak = nd.map_coordinates(noise((h, w), (5, 60), 4, True), [np.clip(wy, 0, h - 1), wx], order=1, mode='grid-wrap')
+    fine = nd.map_coordinates(noise((h, w), (2, 22), 14, True), [np.clip(wy, 0, h - 1), wx], order=1, mode='grid-wrap')
+    soot = smooth(0.15, 1.0, 1.15 - 1.5 * (v - edge) + 0.42 * streak + 0.2 * fine) * (v > edge) * smooth(1, 0.6, v)
+    line = np.exp(-((v - edge) / 0.011) ** 2)
+    warm = np.exp(-np.clip(v - edge, 0, 1) / 0.05) * (v > edge) * np.clip(0.8 + 0.5 * fine, 0, 1)
+    r = np.random.default_rng(5); spark = np.zeros((h, w))
+    for _ in range(90):
+        cy, cx, s = 20 + 200 * r.uniform() ** 1.7, r.uniform(0, w), r.uniform(1.0, 2.6)
+        dx = (x - cx + w / 2) % w - w / 2
+        spark = np.maximum(spark, np.exp(-((y - cy) / s) ** 2 - (dx / (s * r.uniform(1, 5))) ** 2) * r.uniform(0.6, 1))
+    rgb = mix(np.broadcast_to(COAL, (h, w, 3)), SOOT, np.clip(0.4 + 0.4 * fine, 0, 1))
+    rgb = mix(rgb, FIRE, np.clip(1.1 * warm, 0, 1)); hot = np.maximum(line, spark)
+    rgb = mix(rgb, HOT, smooth(0.2, 0.6, hot)); rgb = mix(rgb, CORE, smooth(0.6, 0.95, line))
+    a = np.maximum(np.maximum(0.72 * soot, 0.8 * warm), smooth(0.15, 0.55, hot))
+    save('fire_wake.png', np.rot90(rgb, -1), np.rot90(a, -1))
 
 
-def ring_heat(n, seed, r0, rough):
-    """A closed ragged line round the middle: distance to it, positive outside."""
+def eaten():
+    """What the edge has touched burns away as paper does: ash in the middle, coal round it, and a thin live rim that eats on."""
+    n = 512
     y, x = np.mgrid[0:n, 0:n].astype(float)
-    dx, dy = x - n / 2, y - n / 2
-    return np.hypot(dx, dy) - n * r0 - noise((n, n), n * 0.045, seed) * n * rough - noise((n, n), n * 0.014, seed + 1) * n * rough * 0.45
+    dx, dy = (x - n / 2) / 0.46, (y - n / 2) / 1.0 # long, as the cut that made it
+    d = np.hypot(dx, dy) - n * 0.36 - 17 * noise((n, n), 26, 3) - 7 * noise((n, n), 7, 4) - 2.5 * noise((n, n), 2.5, 5)
+    fine = noise((n, n), 3, 6); big = noise((n, n), 16, 7)
+    rgb = mix(np.broadcast_to(COAL, (n, n, 3)), ASH, 0.75 * smooth(0.1, 1.5, big + 0.5 * fine) * smooth(-8, -45, d))
+    crack = smooth(4, 0.5, cells(n, 70, 9)) * smooth(-10, -40, d)
+    rgb = mix(rgb, COAL * 0.5, 0.8 * crack)
+    live = np.clip(0.8 + 0.4 * noise((n, n), 22, 12), 0.15, 1.2)
+    rim = np.exp(-((d + 4) / 3.4) ** 2) * live
+    glow = np.exp(-(np.abs(d + 5) / 11) ** 1.3) * live
+    rgb = mix(rgb, FIRE, np.clip(glow, 0, 1)); rgb = mix(rgb, HOT, smooth(0.35, 0.65, rim)); rgb = mix(rgb, CORE, smooth(0.75, 1.0, rim))
+    a = np.maximum(smooth(1.5, -1.5, d), 0.6 * np.clip(glow, 0, 1) * smooth(16, 2, d))
+    save('fire_eaten.png', rgb, a * smooth(0, 10, np.minimum(np.minimum(x, n - x), np.minimum(y, n - y))))
 
 
-def rim():
-    """The edge that eats on, from above: a thin line of embers, broken and uneven, with here and there a lick over what is burnt."""
-    n = 1024
-    q = ring_heat(n, 31, 0.4, 0.028) + 5 * noise((n, n), 5, 41)
+def ash():
+    """8x8: a handful of flakes that were something a moment ago; their live edges die, they tumble and crumble."""
+    n, up = CELL, 3
+    m = n * up
+    r = np.random.default_rng(4)
+    flakes = [dict(p=r.normal(0, 0.1, 2), v=r.normal(0, 0.24, 2), s=0.014 * r.uniform(1, 4.6) ** 1.0 * m, a=r.uniform(0, 6.28), w=r.uniform(-3, 3), f=r.uniform(3, 9), h=r.uniform(0, 6.28), k=r.uniform(0.45, 0.95), sh=[(o, r.uniform(0, 6.28), r.uniform(0.1, 0.34) / o ** 0.55) for o in (1, 2, 3, 5, 8)]) for _ in range(24)]
+    y, x = np.mgrid[0:m, 0:m].astype(float)
+    grain = noise((m, m), 2.5, 3)
+    big = np.zeros((CELL * 8, CELL * 8, 4))
+    for i in range(64):
+        u = i / 63; rgb = np.zeros((m, m, 3)); al = np.zeros((m, m))
+        for f in flakes:
+            cx, cy = m / 2 + m * (f['p'][0] + f['v'][0] * (1 - (1 - u) ** 2)), m / 2 + m * (f['p'][1] + f['v'][1] * (1 - (1 - u) ** 2) + 0.05 * u * u)
+            t = f['a'] + f['w'] * u; c, s = np.cos(t), np.sin(t)
+            X, Y = (x - cx) * c + (y - cy) * s, -(x - cx) * s + (y - cy) * c
+            thin = 0.16 + 0.84 * abs(np.sin(f['h'] + f['f'] * u))
+            Y = Y / thin
+            a = np.arctan2(Y, X); size = f['s'] * (1 - 0.9 * smooth(f['k'] - 0.3, f['k'] + 0.05, u))
+            e = size * (1 + sum(q * np.sin(o * a + z) for o, z, q in f['sh'])) - np.hypot(X, Y) + 1.2 * grain
+            heat = 1 - smooth(0, (0.75 if f['k'] > 0.87 else 0.3) * f['k'], u) # most are cold at once, a few stay alive
+            body = mix(np.broadcast_to(COAL, (m, m, 3)), ASH, np.clip(0.18 + 0.55 * u + 0.12 * grain, 0, 1))
+            rim = np.exp(-(e / (1.5 + 2.2 * heat)) ** 2) * heat * smooth(-0.35, 0.8, np.cos(a - f['h'] - 2 * u)) # it eats in from one side, never an outline
+            body = mix(body, FIRE, np.clip(1.3 * rim, 0, 1)); body = mix(body, HOT, smooth(0.45, 0.9, rim))
+            q = smooth(-0.8, 0.8, e)
+            rgb = mix(rgb, body, q); al = np.maximum(al, q)
+        pre = (rgb * al[..., None]).reshape(n, up, n, up, 3).mean((1, 3)); q = al.reshape(n, up, n, up).mean((1, 3))
+        j, k = divmod(i, 8)
+        big[j * n:(j + 1) * n, k * n:(k + 1) * n] = np.dstack([np.where(q[..., None] > 1e-3, pre / np.maximum(q[..., None], 1e-3), SOOT), q])
+    e = np.minimum(np.arange(n), np.arange(n)[::-1]) / 4.0; e = np.tile(np.clip(np.minimum.outer(e, e), 0, 1), (8, 8))
+    save('fire_ash.png', big[..., :3], big[..., 3] * e)
+
+
+def dry():
+    """Ground the heat alone has killed: grass gone to straw, earth to dust, with fine cracks. No glow in it."""
+    n = 512
     y, x = np.mgrid[0:n, 0:n].astype(float)
+    d = np.hypot(x - n / 2, y - n / 2) / (n / 2)
     a = np.arctan2(y - n / 2, x - n / 2)
-    r = np.random.default_rng(6)
-    deep, live = np.zeros_like(q) + 5.0, np.zeros_like(q)
-    for k in range(46):
-        at, wd, s = r.uniform(-np.pi, np.pi), r.uniform(0.02, 0.07), r.uniform(0.2, 1) ** 2
-        near = np.exp(-(np.angle(np.exp(1j * (a - at - (q + 30) * 0.0016))) / wd) ** 2)
-        deep, live = np.maximum(deep, 5 + 46 * s * near), np.maximum(live, near * (0.45 + 0.55 * s))
-    t = np.where(q > 0, 1 - q / 4.5, 1 + q / deep) * (0.3 + 0.62 * live) + 0.09 * noise((n, n), 4, 40) - 0.06
-    t = np.where(live < 0.22 + 0.16 * noise((n, n), 14, 42), 0, t) # out in many places
-    im, al = paint(t, 0.2)
-    pre = (im * al[..., None]).reshape(n // 2, 2, n // 2, 2, 3).mean((1, 3)); al = al.reshape(n // 2, 2, n // 2, 2).mean((1, 3))
-    save('fire_rim.png', np.where(al[..., None] > 1e-3, pre / np.maximum(al[..., None], 1e-3), HOT), al)
+    big, fine = noise((n, n), 24, 2), noise((n, n), 2.2, 3)
+    straw, dust = np.array((178, 146, 88)) / 255, np.array((132, 104, 74)) / 255
+    rgb = mix(np.broadcast_to(straw, (n, n, 3)), dust, np.clip(0.5 + 0.35 * big + 0.12 * fine + 0.5 * smooth(0.55, 0.1, d), 0, 1))
+    c = cells(n, 46, 6)
+    crack = smooth(3.6, 0.6, c + 1.4 * np.abs(noise((n, n), 5, 9)) - 0.6) * smooth(0.72, 0.35, d + 0.1 * big)
+    rgb = mix(rgb, np.array((58, 42, 32)) / 255, 0.85 * crack)
+    # ash where it was hottest; the straws lie as they fell, singed, never outward like a sun
+    lobe = 0.6 + 0.16 * noise((n, n), 60, 5) + 0.07 * noise((n, n), 18, 6) + 0.05 * noise((n, n), 5, 7)
+    rgb = mix(rgb, ASH * 0.8, 0.6 * smooth(0.1, 1.3, big + 0.4 * fine + 0.9 * (0.5 - d)))
+    r = np.random.default_rng(8)
+    alpha = 0.88 * smooth(lobe, lobe - 0.34, d)
+    for _ in range(520):
+        q, at, long, wide = r.uniform(0, np.pi), r.normal(0, 0.27, 2), r.uniform(8, 24), r.uniform(0.8, 1.5)
+        cx, cy = n / 2 * (1 + at[0]), n / 2 * (1 + at[1])
+        x0, x1, y0, y1 = int(max(0, cx - 28)), int(min(n, cx + 28)), int(max(0, cy - 28)), int(min(n, cy + 28))
+        if x1 - x0 < 5 or y1 - y0 < 5: continue
+        X, Y = x[y0:y1, x0:x1] - cx, y[y0:y1, x0:x1] - cy
+        t, o = X * np.cos(q) + Y * np.sin(q), Y * np.cos(q) - X * np.sin(q)
+        k = smooth(wide, wide - 1.1, np.abs(o + 0.012 * t * t)) * smooth(long, long * 0.6, np.abs(t))
+        tone = (np.array((60, 46, 36)) + np.array((136, 122, 76)) * r.uniform(0, 1) ** 0.7) / 255
+        rgb[y0:y1, x0:x1] = mix(rgb[y0:y1, x0:x1], np.broadcast_to(tone, k.shape + (3,)), k)
+        alpha[y0:y1, x0:x1] = np.maximum(alpha[y0:y1, x0:x1], 0.85 * k * smooth(0.95, 0.7, np.hypot(*at) + 0.1))
+    save('fire_dry.png', rgb, alpha * smooth(1, 0.9, d))
 
 
-def char():
-    """Burnt grass: matt, ragged, thin at the edge where single blades caught; charred blades still stand, ash lies in the hollows."""
-    from PIL import ImageDraw
-    n = 1024
-    q = ring_heat(n, 31, 0.4, 0.028)
-    soil = noise((n, n), 14, 51) * 0.5 + noise((n, n), 4, 52) * 0.35 + noise((n, n), 1.5, 55) * 0.3
-    g = 0.085 + 0.022 * soil
-    a = smooth(6, -60, q + 26 * noise((n, n), 7, 53) + 12 * noise((n, n), 3, 56)) * 0.93
-    rgb = np.dstack([g * 1.18, g, g * 0.86])
-    ash = smooth(1.15, 2.1, noise((n, n), 22, 57) * 0.75 + noise((n, n), 3, 58) * 0.6) * smooth(0, -40, q) * 0.8
-    rgb += (np.array([0.42, 0.4, 0.385]) - rgb) * ash[..., None]
-    im = Image.fromarray((np.dstack([np.clip(rgb, 0, 1), np.clip(a, 0, 1)]) * 255).astype('uint8'), 'RGBA')
-    d = ImageDraw.Draw(im); r = np.random.default_rng(59)
-    for _ in range(2300): # blades, bent any way, dark ones and a few burnt grey; past the edge too, singed
-        t, m = r.uniform(0, 2 * np.pi), np.sqrt(r.uniform(0, 1)) * 0.455 * n
-        x, y = n / 2 + np.cos(t) * m, n / 2 + np.sin(t) * m
-        if q[int(y), int(x)] > 16 and r.random() < 0.8: continue
-        w, l, b = r.uniform(-0.9, 0.9) - np.pi / 2, r.uniform(9, 30), r.uniform(-0.7, 0.7)
-        k = r.uniform(0.02, 0.07) if r.random() < 0.8 else r.uniform(0.16, 0.26)
-        c = tuple(int(255 * v) for v in (k * 1.2, k, k * 0.85)) + (int(r.uniform(190, 255)),)
-        p1 = (x + np.cos(w) * l * 0.55, y + np.sin(w) * l * 0.55); p2 = (p1[0] + np.cos(w + b) * l * 0.5, p1[1] + np.sin(w + b) * l * 0.5)
-        nx, ny = -np.sin(w) * 1.9, np.cos(w) * 1.9
-        d.polygon([(x - nx, y - ny), (p1[0] - nx * .7, p1[1] - ny * .7), p2, (p1[0] + nx * .7, p1[1] + ny * .7), (x + nx, y + ny)], fill=c)
-    o = np.asarray(im.resize((n // 2, n // 2), Image.LANCZOS), float) / 255
-    save('fire_char.png', o[..., :3], o[..., 3])
+def scar():
+    """The line it leaves: earth burnt to coal, frayed, with ash in it. Drawn along x, saved upright, tiles."""
+    h, w = 256, 1024
+    y, x = np.mgrid[0:h, 0:w].astype(float)
+    m = np.abs(y - h / 2 - 6 * noise((1, w), (0, 60), 2, True)) / (h / 2)
+    r = np.random.default_rng(6); lick = np.zeros((h, w))
+    for _ in range(150): # blades burnt black that lie away from it
+        at, long, wide, side, lean = r.uniform(0, w), r.uniform(0.35, 0.95), r.uniform(3, 9), r.choice([-1, 1]), r.uniform(-50, 50)
+        off = (x - at - lean * m + w / 2) % w - w / 2
+        lick = np.maximum(lick, (np.abs(off) < wide * np.clip(1 - m / long, 0, 1)) * ((y - h / 2) * side > 0) * 1.0)
+    lick = nd.gaussian_filter(lick, 0.8, mode='wrap')
+    big, fine = noise((h, w), (12, 24), 3, True), noise((h, w), 2, 4, True)
+    body = smooth(0.03, -0.03, m - 0.42 - 0.07 * big - 0.03 * fine)
+    rgb = mix(np.broadcast_to(COAL * 0.8, (h, w, 3)), ASH, 0.7 * smooth(0.6, 1.8, big + 0.7 * fine) * smooth(0.45, 0.1, m))
+    save('fire_scar.png', np.rot90(rgb, -1), np.rot90(np.maximum(body, 0.92 * lick) * smooth(1, 0.94, m), -1))
 
 
-def veins():
-    """Embers scattered in the ash: small, uneven, most of them the end of a burnt blade."""
-    from PIL import ImageDraw
-    n = 1024
-    q = ring_heat(n, 31, 0.4, 0.028)
-    r = np.random.default_rng(61)
-    im = Image.new('L', (n, n)); d = ImageDraw.Draw(im)
-    where = noise((n, n), 34, 63) # they lie in nests
-    for _ in range(5200):
-        x, y = r.uniform(0, n, 2)
-        if q[int(y), int(x)] > -14 or where[int(y), int(x)] < r.uniform(0.2, 2.6): continue
-        w, l = r.uniform(0, np.pi), r.uniform(2, 9) * r.uniform(0.4, 1.2)
-        h = int(255 * r.uniform(0.35, 1) ** 1.3); s = r.uniform(1, 2.6)
-        d.line([(x, y), (x + np.cos(w) * l, y + np.sin(w) * l)], fill=h, width=int(s + 0.5))
-    m = np.asarray(im, float) / 255
-    t = nd.gaussian_filter(m, 0.8) * 1.15; glow = np.clip(nd.gaussian_filter(m, 7) * 2.6, 0, 0.4)
-    rgb, a = paint(t, 0.15)
-    al = np.maximum(a, glow); rgb = np.where((a > glow)[..., None], rgb, FIRE)
-    pre = (rgb * al[..., None]).reshape(n // 2, 2, n // 2, 2, 3).mean((1, 3)); al = al.reshape(n // 2, 2, n // 2, 2).mean((1, 3))
-    save('fire_veins.png', np.where(al[..., None] > 1e-3, pre / np.maximum(al[..., None], 1e-3), FIRE), al)
+def pillar():
+    """4x4, large: fire that was held too long gets out of a line in the ground. Up in one breath, no two tongues alike, then cut off below."""
+    n, c = 512, 256
+    y, x = np.mgrid[0:n, 0:n].astype(float)
+    X, V = x / n - 0.5, 1 - y / n # V = height
+    r = np.random.default_rng(12)
+    tongues = [(o, r.uniform(0.045, 0.085), h, r.uniform(0, 0.16), r.uniform(-0.12, 0.12), r.uniform(0, 6.28)) for o, h in
+               ((-0.27, 0.42), (-0.2, 0.68), (-0.12, 0.5), (-0.05, 0.93), (0.03, 0.62), (0.09, 0.8), (0.17, 0.47), (0.24, 0.7), (0.3, 0.36))]
+    A, B, C, G = (noise((n * 3, n), q, k, True) for q, k in ((38, 1), (15, 2), (6, 3), (9, 4)))
+    def risen(m, far): # the pattern of the air, carried up
+        return m[(y + far).astype(int) % (n * 3), x.astype(int)]
+    big = np.zeros((1024, 1024, 4)); e = np.minimum(np.arange(c), np.arange(c)[::-1]) / 8.0; e = np.clip(np.minimum.outer(e, e), 0, 1)
+    for i in range(16):
+        u = i / 18; far = 1150 * u
+        wx = X + (0.045 * risen(A, far * 0.8) + 0.02 * risen(B, far) + 0.007 * risen(C, far * 1.15)) * smooth(0.02, 0.5, V)
+        wy = V + 0.05 * risen(B, far + 300) * smooth(0.05, 0.4, V)
+        t = np.zeros((n, n))
+        for o, w, h, late, lean, ph in tongues:
+            k = np.clip((u - late * 0.5) / 0.3, 0, 1); k = 1 - (1 - k) ** 2.6
+            H = max(h * k * (1 + 0.07 * np.sin(u * 19 + ph)), 0.03)
+            q = np.clip((wy - 0.03) / H, 0, 1.4)
+            off = wx - o - lean * q ** 1.5 * h - 0.018 * np.sin(q * 6 + ph - u * 15)
+            t = np.maximum(t, (1.32 - 0.8 * q) * (1 - (off / (w * (1.25 + 0.25 * k) * np.clip(1 - q, 0.001, 1) ** 0.75)) ** 2) * (q < 1))
+        t += 0.17 * risen(G, far) * smooth(0.1, 0.5, t) * smooth(0.02, 0.3, V)
+        # it burns itself hollow, and is cut off from below
+        t -= smooth(0.42, 0.95, u) * (0.75 + 0.42 * risen(B, far * 0.9)) * smooth(0, 0.3, t)
+        low = 1.05 * smooth(0.5, 1.02, u)
+        t -= 1.5 * smooth(low + 0.05, low - 0.09, V + 0.05 * risen(B, far)) * (u > 0.45)
+        t -= 0.8 * smooth(0.035, 0.0, V + 0.006 * B[:n]) # ragged foot
+        rgb, a = paint(np.clip(t, 0, 1.2), 0.14)
+        pre = (rgb * a[..., None]).reshape(c, 2, c, 2, 3).mean((1, 3)); q = a.reshape(c, 2, c, 2).mean((1, 3))
+        j, k = divmod(i, 4)
+        big[j * c:(j + 1) * c, k * c:(k + 1) * c] = np.dstack([np.where(q[..., None] > 1e-3, pre / np.maximum(q[..., None], 1e-3), FIRE), q * e])
+    save('fire_pillar.png', big[..., :3], big[..., 3])
 
 
 if __name__ == '__main__':
-    for w in sys.argv[1:] or ['tongue', 'burst', 'band', 'rim', 'char', 'veins', 'rope']:
+    for w in sys.argv[1:] or ['tongue', 'blade', 'wake', 'eaten', 'ash', 'dry', 'scar', 'pillar']:
         globals()[w]()
