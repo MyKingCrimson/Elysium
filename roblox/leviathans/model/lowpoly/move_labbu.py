@@ -38,18 +38,18 @@ class Curtain:
         s.me.vertices.foreach_set('co',np.stack([r*np.cos(T),r*np.sin(T),z],-1).astype('f').ravel()); s.col.data.foreach_set('color',np.dstack([C,al]).astype('f').ravel()); s.me.update()
 def boat(t):
     """rides in slow circles, is drawn along the rim, goes bow first over it and hangs"""
-    k=hump(t,7.0,3.6); a=math.radians(-28-51*hump(t,4.5,6.0)-.8*max(t-10.5,0)); r=11.9-.7*k; hd=(1-hump(t,8.3,3.0))*(math.degrees(a)-90)+hump(t,8.3,3.0)*(152-360); x,y=r*math.cos(a),r*math.sin(a); p=hump(t,8.6,2.8); return x,y,hd,zw(r,t)*(1-.2*p)+.25*p,-1.9*p,-.18*p+.10*math.sin(1.3*t)*p
+    k=hump(t,7.0,3.6); a=math.radians(-128+65*hump(t,2.5,7.6)+.8*max(t-10.5,0)); r=11.9-.7*k; hd=(1-hump(t,8.1,3.0))*(math.degrees(a)+90)+hump(t,8.1,3.0)*168; x,y=r*math.cos(a),r*math.sin(a); p=hump(t,8.6,2.8); return x,y,hd,zw(r,t)*(1-.2*p)+.25*p,-1.9*p,-.18*p+.10*math.sin(1.3*t)*p
 def stage(k):
     import dread; from dread import heaven,sun,lamp; from common import ship_on
     lk.EYEK=.6; heaven('#76756f','#33373b',(20,0),0.,amb=.32); bpy.data.objects['s'].data.energy=0; sun(24,-165,2.2,(1.,.94,.85)); sun(52,30,2.4,(.85,.92,1.)); old=set(bpy.data.objects); lamp((0,0,-12),23000,hx('#ffa27c'),2.); L=[o for o in bpy.data.objects if o not in old and o.type=='LIGHT']
-    c=dict(lo='#4a4944',hi='#121417',glow='#8f8878',glowdir=(-.1,1,.10),top=.6,gk=.5,gp=6,gw=.4,sea=.05,mist=.12,run=.25,fw=.6,fog=(36,130,6,1.0),ck=.6,cs=1.3,seed=3,exp=.95,rain=dread.RAIN[:2]); pal='#060a0b #0d1516 #182324 #31403f #b4bab0'; E,T_,ln=dread.LABCAM; cur=Curtain(ramp(pal)); ride=ship_on(E,.5,boat,rings,40); e0=[l.data.energy for l in L]
+    c=dict(lo='#4a4944',hi='#121417',glow='#8f8878',glowdir=(-.1,1,.10),top=.6,gk=.5,gp=6,gw=.4,sea=.05,mist=.12,run=.25,fw=.42,fog=(36,130,6,1.0),ck=.6,cs=1.3,seed=3,exp=.95,rain=dread.RAIN[:2]); pal='#060a0b #0d1516 #182324 #31403f #b4bab0'; E,T_,ln=dread.LABCAM; cur=Curtain(ramp(pal)); ride=ship_on(E,.5,boat,rings,40); e0=[l.data.energy for l in L]
     def ship(t):
         ride(t); cur.set(t); g=hump(t,OPEN,2.2)*(1+.10*math.sin(1.0*t)+.05*math.sin(2.7*t))
         for l,e in zip(L,e0): l.data.energy=e*g
     dr=[(UP[i]+.15,2.4,900,(lambda a:lambda t:(17*math.cos(a),17*math.sin(a)))(labbu.ang(i)),3.6,4.2,1.2,.05) for i in range(8)]
     return dict(pal=pal,E=E,T=T_,h=.5,c=c,ship=ship,drops=dr,amb=.32,spray=(.42,.44,.42))
 def weather_at(t,cur,c):
-    c['surf']=[(17.6*math.cos(labbu.ang(i)),17.6*math.sin(labbu.ang(i)),3.3,3.3,4.5+3*(1-hump(t,UP[i]+3,3))) for i in range(8) if t>UP[i]+.1]; w=well(t)
+    c['surf']=[(17.6*math.cos(labbu.ang(i)),17.6*math.sin(labbu.ang(i)),1.2+1.0*hump(t,UP[i],2.),1.2+1.0*hump(t,UP[i],2.),4.5) for i in range(8) if t>UP[i]+.1]; w=well(t)
     if t>OPEN-.5: c.update(whirl=(w[0],15.,15.),wk=hump(t,OPEN-.5,2.)); 
     if w[3]>2: c.update(pit=-9.,pitk=6.)
     k=hump(t,1.2,5.5); E=V(6,-37,8.0)+V(.12*math.sin(.5*t),0,.16*math.sin(.7*t)-3.2*(1-k)); Tg=V(3.5,0,1.8)*(1-k)+V(-.5,0,4.6)*k; sh=sum(.05*math.exp(-((t-a-1.2)/.9)**2) for a in UP); Tg=Tg+V(math.sin(t*61),0,math.cos(t*53))*sh; c['roll']=.5*math.sin(.6*t); return c,tuple(E),tuple(Tg),21.

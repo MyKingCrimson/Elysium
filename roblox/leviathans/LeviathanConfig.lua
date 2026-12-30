@@ -13,7 +13,7 @@ C.Mark = {
 	Quick = 18, -- the same for a captain she has refused, one who is already marked, or one at the heart of her realm
 	Far = 150, -- the same in the open deep between the realms: time enough to cross a lane
 	Own = 0.3, -- Sea.deepness that is enough inside her own border
-	Reach = 700, -- ships this close belong to the same hunt as onlookers and witnesses
+	Reach = 1600, -- ships this close belong to the same hunt as onlookers and witnesses
 }
 C.Stage = { hush = 16, mark = 12, shadow = 45, measure = 34, slack = 28, slackAgain = 40, carcass = 480 }
 C.Shelf = { Deep = 0.12, Longest = 240, Forget = 900 } -- hold the shelf until the tide turns, at most Longest
@@ -29,6 +29,8 @@ C.Hit = {
 	Edge = 0.7, -- share of a blow lost at the edge of its reach
 	Longest = 4000, -- more than this in one hit is a mistake or a cheat
 }
+C.Low = 3.5 -- seconds a blow leaves her down at the water, where bows reach her
+C.Lure = 2400 -- studs from which she turns to a light, a sound or burning oil
 C.Pull = { hunt = 0.7, slack = 0.12, other = 0.35 } -- how hard she hauls on a harpoon line, 0..1
 C.Rage = { { left = 0.33, rest = 0.62 }, { left = 0.66, rest = 0.8 } } -- the less heart left, the shorter her rests
 
@@ -59,6 +61,6 @@ C.Bless = {
 C.Standing = { heart = 400, pristane = 600, witnessed = 250 } -- with the bloc sirens_end and House Pristane
 C.Offerings = { "PathCoin", "Ration", "WhaleOil" } -- what the sea takes, first one carried
 C.Rail = { Hold = 2.5, Reach = 45 } -- seconds to cut a share, studs from the heart
-C.Net = { Asks = 4, Interest = 1600 }
+C.Net = { Asks = 4, Interest = 6000 }
 
 return C

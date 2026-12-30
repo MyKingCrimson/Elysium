@@ -23,7 +23,7 @@ local CFG = {
 	Rings = 6, -- places on the water shown at once
 	Cold = Color3.fromHex("#A9D6DE"), -- her light is cold and pale, never gold
 	Fade = 0.6,
-	Shadow = { Seen = 900, Deep = 34, Size = Vector3.new(46, 14, 250), Speed = 16, Clear = 0.35 }, -- her shape circling a place she holds
+	Shadow = { Seen = 3500, Deep = 150, Size = Vector3.new(260, 60, 1500), Speed = 45, Clear = 0.35 }, -- her shape circling a place she holds
 	Paint = 0.1, -- seconds between two pictures of her under the water
 	Dark = { Tint = Color3.fromHex("#5E8790"), Brightness = -0.32, In = 2.5, Out = 3 }, -- the sea while she holds you
 	Width = 400, Height = 620,

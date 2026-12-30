@@ -34,7 +34,7 @@ C.Mark = {
 	Quick = 18, -- the same for a captain she has refused, one who is already marked, or one at the heart of her realm
 	Far = 150, -- the same in the open deep between the realms: time enough to cross a lane
 	Own = 0.3, -- Sea.deepness that is enough inside her own border
-	Reach = 700, -- ships this close belong to the same hunt as onlookers and witnesses
+	Reach = 1600, -- ships this close belong to the same hunt as onlookers and witnesses
 }
 C.Stage = { hush = 16, mark = 12, shadow = 45, measure = 34, slack = 28, slackAgain = 40, carcass = 480 }
 C.Shelf = { Deep = 0.12, Longest = 240, Forget = 900 } -- hold the shelf until the tide turns, at most Longest
@@ -50,6 +50,8 @@ C.Hit = {
 	Edge = 0.7, -- share of a blow lost at the edge of its reach
 	Longest = 4000, -- more than this in one hit is a mistake or a cheat
 }
+C.Low = 3.5 -- seconds a blow leaves her down at the water, where bows reach her
+C.Lure = 2400 -- studs from which she turns to a light, a sound or burning oil
 C.Pull = { hunt = 0.7, slack = 0.12, other = 0.35 } -- how hard she hauls on a harpoon line, 0..1
 C.Rage = { { left = 0.33, rest = 0.62 }, { left = 0.66, rest = 0.8 } } -- the less heart left, the shorter her rests
 
@@ -80,7 +82,7 @@ C.Bless = {
 C.Standing = { heart = 400, pristane = 600, witnessed = 250 } -- with the bloc sirens_end and House Pristane
 C.Offerings = { "PathCoin", "Ration", "WhaleOil" } -- what the sea takes, first one carried
 C.Rail = { Hold = 2.5, Reach = 45 } -- seconds to cut a share, studs from the heart
-C.Net = { Asks = 4, Interest = 1600 }
+C.Net = { Asks = 4, Interest = 6000 }
 
 return C
 ]=] })
@@ -90,18 +92,20 @@ table.insert(NEW, { path = 'ReplicatedStorage.Leviathans.LeviathanData', class =
 -- Dependencies: none. Zone places are studs behind the head (at), to starboard (side) and above the water (up).
 -- Public: Data.Order, Data.Kinds[id], Data.ofRegion(region) -> kind?
 --
--- A zone is open "always", "slack" (while she lies tired on the surface), "strike" (while she winds up a blow) or
+-- length and girth are hers in full; real = studs of a very long body that exist as parts, the rest is only the shadow under the water or the ice.
+-- room = how far off she keeps from the ship; every distance of a hunt grows with it.
+-- A zone is open "always", "slack" (while she lies tired on the surface), "strike" (while she winds up a blow, and the seconds after it while she is still down) or
 -- after `needs` zones of the group `after` are broken. `heart` zones kill. body: "serpent" follows its own head,
 -- "island" is one stiff piece, "ring" never leaves its place.
 
-export type Zone = { id: string, group: string, at: number, side: number, up: number, size: { number }, hp: number, open: string, after: string?, needs: number?, heart: boolean?, weak: { [string]: number }? }
+export type Zone = { id: string, group: string, at: number, side: number, up: number, down: number?, size: { number }, hp: number, open: string, after: string?, needs: number?, heart: boolean?, weak: { [string]: number }? }
 export type Attack = { id: string, kind: string, near: number, far: number, windup: number, rest: number, reach: number, amount: number, push: number?, hold: number?, wave: { kind: string, radius: number, height: number, speed: number?, spin: number? }?, group: string?, tell: string }
-export type Kind = { id: string, name: string, title: string, region: string, length: number, body: string, girth: number, speed: number, turn: number, depth: number, ride: number, question: string, ask: { [string]: any }, zones: { Zone }, attacks: { Attack }, gift: string, parts: { string }, bone: string }
+export type Kind = { id: string, name: string, title: string, region: string, length: number, body: string, girth: number, real: number?, room: number, speed: number, turn: number, depth: number, ride: number, question: string, ask: { [string]: any }, zones: { Zone }, attacks: { Attack }, gift: string, parts: { string }, bone: string }
 
-local function pairsOf(list: { Zone }, id: string, group: string, n: number, from: number, step: number, side: number, up: number, size: { number }, hp: number, weak: any?)
+local function pairsOf(list: { Zone }, id: string, group: string, n: number, from: number, step: number, side: number, up: number, size: { number }, hp: number, weak: any?, down: number?)
 	for i = 1, n do
 		for _, s in { 1, -1 } do
-			table.insert(list, { id = id .. i .. (s > 0 and "R" or "L"), group = group, at = from + (i - 1) * step, side = side * s, up = up, size = size, hp = hp, open = "always", weak = weak })
+			table.insert(list, { id = id .. i .. (s > 0 and "R" or "L"), group = group, at = from + (i - 1) * step, side = side * s, up = up, down = down, size = size, hp = hp, open = "always", weak = weak })
 		end
 	end
 end
@@ -112,87 +116,92 @@ local function ring(list: { Zone }, id: string, group: string, n: number, radius
 	end
 end
 
+-- Places are measured on the approved game models as she stands over a ship. Her head is hundreds of studs up then, so
+-- what bows can reach is where she leaves the water, and what she brings down: `down` is the height for the seconds after a blow and while she lies tired.
 local lotan: { Zone } = {}
-pairsOf(lotan, "limb", "limb", 6, 90, 56, 16, 62, { 14, 120, 14 }, 260)
-pairsOf(lotan, "mouth", "mouth", 2, -18, 16, 12, 14, { 12, 30, 24 }, 340)
-table.insert(lotan, { id = "seam", group = "seam", at = 210, side = 0, up = 26, size = { 40, 14, 190 }, hp = 900, open = "strike" })
-table.insert(lotan, { id = "heart", group = "heart", at = 170, side = 0, up = 30, size = { 26, 18, 40 }, hp = 1900, open = "slack", after = "limb", needs = 5, heart = true })
+pairsOf(lotan, "limb", "limb", 6, 620, 90, 200, 62, { 60, 150, 60 }, 260)
+pairsOf(lotan, "mouth", "mouth", 2, -160, 170, 90, 700, { 70, 120, 130 }, 340, nil, 45)
+table.insert(lotan, { id = "seam", group = "seam", at = 320, side = 0, up = 760, down = 150, size = { 160, 70, 420 }, hp = 900, open = "strike" })
+table.insert(lotan, { id = "heart", group = "heart", at = 860, side = 0, up = 420, down = 90, size = { 140, 110, 180 }, hp = 1900, open = "slack", after = "limb", needs = 5, heart = true })
 
 local kishar: { Zone } = {}
-pairsOf(kishar, "knee", "knee", 4, 110, 130, 170, 40, { 60, 90, 60 }, 420, { ram = 1.5 })
-table.insert(kishar, { id = "crest", group = "face", at = -10, side = 0, up = 120, size = { 90, 60, 60 }, hp = 700, open = "always" })
-table.insert(kishar, { id = "tower", group = "tower", at = 330, side = 20, up = 210, size = { 40, 120, 40 }, hp = 1200, open = "always", weak = { fire = 1.3 } })
-table.insert(kishar, { id = "heart", group = "heart", at = 330, side = 0, up = 120, size = { 40, 40, 40 }, hp = 3600, open = "always", after = "tower", needs = 1, heart = true })
+pairsOf(kishar, "knee", "knee", 4, 60, 520, 1080, 60, { 140, 260, 140 }, 420, { ram = 1.5 }) -- the shins, where they leave the water
+table.insert(kishar, { id = "crest", group = "face", at = 40, side = 0, up = 620, down = 150, size = { 240, 170, 160 }, hp = 700, open = "always" })
+table.insert(kishar, { id = "claw", group = "claw", at = -900, side = -60, up = 960, down = 90, size = { 260, 180, 460 }, hp = 1200, open = "always", weak = { fire = 1.3 } })
+table.insert(kishar, { id = "heart", group = "heart", at = 520, side = 0, up = 560, down = 130, size = { 220, 160, 260 }, hp = 3600, open = "strike", after = "claw", needs = 1, heart = true })
 
 local shaqum: { Zone } = {}
-pairsOf(shaqum, "leg", "leg", 7, 0, 18, 42, 30, { 22, 90, 18 }, 210)
-table.insert(shaqum, { id = "tusk", group = "tusk", at = -70, side = 0, up = 40, size = { 24, 24, 130 }, hp = 800, open = "always", weak = { ram = 1.5 } })
-table.insert(shaqum, { id = "dish", group = "dish", at = 60, side = 0, up = 190, size = { 110, 90, 30 }, hp = 900, open = "always", weak = { fire = 2 } })
-table.insert(shaqum, { id = "heart", group = "heart", at = 150, side = 0, up = 110, size = { 50, 40, 60 }, hp = 2100, open = "slack", after = "dish", needs = 1, heart = true })
+pairsOf(shaqum, "leg", "leg", 7, 840, 50, 130, 40, { 70, 60, 40 }, 210) -- the bristled feet of the rings that stand in the ice
+pairsOf(shaqum, "sickle", "sickle", 1, -110, 0, 140, 760, { 90, 130, 300 }, 400, { ram = 1.5 }, 40)
+for i = 1, 5 do -- he is blind and hears with these
+	table.insert(shaqum, { id = "feeler" .. i, group = "feeler", at = -420, side = (i - 3) * 190, up = 640, down = 24, size = { 60, 60, 260 }, hp = 180, open = "always", weak = { fire = 2 } })
+end
+table.insert(shaqum, { id = "heart", group = "heart", at = 330, side = 0, up = 1000, down = 80, size = { 130, 110, 200 }, hp = 2100, open = "slack", after = "feeler", needs = 4, heart = true })
 
 local nuru: { Zone } = {}
-pairsOf(nuru, "lantern", "lantern", 1, -120, 0, 90, 60, { 30, 40, 30 }, 480)
-pairsOf(nuru, "eye", "eye", 1, 10, 0, 46, 80, { 26, 26, 26 }, 420)
-table.insert(nuru, { id = "shell", group = "shell", at = 150, side = 0, up = 150, size = { 90, 80, 60 }, hp = 1600, open = "always", weak = { fire = 1.25 } })
-table.insert(nuru, { id = "heart", group = "heart", at = 190, side = 0, up = 110, size = { 44, 40, 50 }, hp = 3400, open = "always", after = "shell", needs = 1, heart = true })
+pairsOf(nuru, "lantern", "lantern", 1, -780, 0, 620, 1100, { 150, 190, 150 }, 480, nil, 90)
+pairsOf(nuru, "eye", "eye", 1, 66, 0, 200, 190, { 60, 110, 110 }, 420, nil)
+pairsOf(nuru, "arm", "arm", 3, -240, -190, 300, 50, { 150, 150, 190 }, 240) -- where they leave the water
+table.insert(nuru, { id = "shell", group = "shell", at = 420, side = 0, up = 230, size = { 700, 460, 620 }, hp = 1600, open = "always", weak = { fire = 1.25 } })
+table.insert(nuru, { id = "heart", group = "heart", at = 330, side = 0, up = 200, size = { 260, 220, 260 }, hp = 3400, open = "always", after = "shell", needs = 1, heart = true })
 
 local labbu: { Zone } = {}
-ring(labbu, "stone", "stone", 13, 118, 70, { 34, 150, 34 }, 300, "always", { ram = 1.6 })
-ring(labbu, "feeler", "feeler", 5, 260, 8, { 26, 18, 120 }, 260, "always", nil)
-table.insert(labbu, { id = "throat", group = "heart", at = 0, side = 0, up = -10, size = { 110, 40, 110 }, hp = 3800, open = "strike", heart = true, weak = { fire = 1.6 } })
+ring(labbu, "stone", "stone", 8, 520, 120, { 150, 420, 150 }, 480, "always", { ram = 1.6 })
+ring(labbu, "feeler", "feeler", 8, 400, 20, { 60, 70, 190 }, 165, "always", nil) -- the legs of her mouth
+table.insert(labbu, { id = "throat", group = "heart", at = 0, side = 0, up = -40, size = { 640, 120, 640 }, hp = 3800, open = "strike", heart = true, weak = { fire = 1.6 } })
 
 local Data = {}
 Data.Order = { "Kishar", "Lotan", "Shaqum", "Nuru", "Labbu" }
 Data.Kinds = {
 	Kishar = {
-		id = "Kishar", name = "Kishar", title = "The Drowned Shore", region = "orchard", length = 750, body = "island", girth = 260, speed = 34, turn = 0.10, depth = 170, ride = 0,
+		id = "Kishar", name = "Kishar", title = "The Drowned Shore", region = "orchard", length = 4300, body = "island", girth = 1100, room = 760, speed = 85, turn = 0.14, depth = 900, ride = 0,
 		question = "What will you take?", ask = { kind = "give" }, zones = kishar, gift = "reef", bone = "KisharHeartBone",
 		parts = { "ShoreShellPlating", "DrownedBell" },
 		attacks = {
-			{ id = "stamp", kind = "wave", near = 0, far = 420, windup = 3.4, rest = 7, reach = 260, amount = 190, push = 16, group = "knee", wave = { kind = "ring", radius = 60, height = 16, speed = 60 }, tell = "A leg as thick as a tower lifts out of the water." },
-			{ id = "tilt", kind = "wave", near = 0, far = 600, windup = 4.2, rest = 9, reach = 340, amount = 230, push = 22, wave = { kind = "hollow", radius = 240, height = 20 }, tell = "The whole shore leans towards you." },
-			{ id = "feelers", kind = "grip", near = 0, far = 260, windup = 2.6, rest = 8, reach = 110, amount = 120, hold = 0.5, tell = "Roots crawl out from under the beach." },
+			{ id = "stamp", kind = "wave", near = 0, far = 1500, windup = 3.4, rest = 7, reach = 420, amount = 190, push = 18, group = "knee", wave = { kind = "ring", radius = 130, height = 22, speed = 80 }, tell = "A leg as thick as a tower lifts out of the water." },
+			{ id = "tilt", kind = "wave", near = 0, far = 1600, windup = 4.2, rest = 9, reach = 560, amount = 230, push = 24, wave = { kind = "hollow", radius = 480, height = 30 }, tell = "The whole shore leans towards you." },
+			{ id = "claw", kind = "ram", near = 0, far = 1500, windup = 3.8, rest = 8, reach = 230, amount = 300, push = 26, group = "claw", wave = { kind = "ring", radius = 150, height = 26, speed = 85 }, tell = "The great claw opens over the masts." },
 		},
 	},
 	Lotan = {
-		id = "Lotan", name = "Lotan", title = "The Thunder's Coil", region = "storm", length = 1200, body = "serpent", girth = 52, speed = 74, turn = 0.42, depth = 112, ride = 12,
+		id = "Lotan", name = "Lotan", title = "The Thunder's Coil", region = "storm", length = 6000, body = "serpent", girth = 350, real = 3000, room = 480, speed = 110, turn = 0.30, depth = 420, ride = 0,
 		question = "Will you turn?", ask = { kind = "headon", need = 6, angle = 28 }, zones = lotan, gift = "thunder", bone = "LotanHeartBone",
 		parts = { "StormLimbBows", "CoilKeel" },
 		attacks = {
-			{ id = "bolt", kind = "fire", near = 0, far = 520, windup = 2.8, rest = 6, reach = 45, amount = 210, group = "limb", tell = "Her raised limbs drink the lightning." },
-			{ id = "coil", kind = "grip", near = 0, far = 240, windup = 3.0, rest = 9, reach = 90, amount = 130, hold = 0.65, tell = "Her back rises on both sides of the ship." },
-			{ id = "ram", kind = "ram", near = 160, far = 700, windup = 2.4, rest = 7, reach = 60, amount = 260, push = 26, tell = "Her crest folds flat and she comes straight at you." },
-			{ id = "tail", kind = "tail", near = 0, far = 420, windup = 2.6, rest = 6, reach = 100, amount = 170, push = 18, wave = { kind = "ring", radius = 45, height = 12, speed = 70 }, tell = "Her tail stands out of the sea behind you." },
+			{ id = "bolt", kind = "fire", near = 0, far = 1400, windup = 2.8, rest = 6, reach = 70, amount = 210, group = "limb", tell = "Her raised limbs drink the lightning." },
+			{ id = "coil", kind = "grip", near = 0, far = 900, windup = 3.4, rest = 9, reach = 115, amount = 130, hold = 0.65, tell = "Her back rises on both sides of the ship." },
+			{ id = "ram", kind = "ram", near = 0, far = 1600, windup = 3.0, rest = 7, reach = 120, amount = 270, push = 28, wave = { kind = "ring", radius = 120, height = 22, speed = 85 }, tell = "Her sails fold flat and her head goes back." },
+			{ id = "tail", kind = "tail", near = 0, far = 1100, windup = 2.8, rest = 6, reach = 115, amount = 170, push = 20, wave = { kind = "ring", radius = 90, height = 16, speed = 80 }, tell = "Her tail stands out of the sea behind you." },
 		},
 	},
 	Shaqum = {
-		id = "Shaqum", name = "Shaqum", title = "The White Silence", region = "north", length = 730, body = "serpent", girth = 80, speed = 58, turn = 0.30, depth = 140, ride = 0,
+		id = "Shaqum", name = "Shaqum", title = "The White Silence", region = "north", length = 22000, body = "serpent", girth = 250, real = 3000, room = 460, speed = 95, turn = 0.28, depth = 330, ride = 0,
 		question = "Can you be quiet?", ask = { kind = "quiet", need = 16, noise = 0.45 }, zones = shaqum, gift = "echo", bone = "ShaqumHeartBone",
 		parts = { "SilentTusk", "HushHideSails" },
 		attacks = {
-			{ id = "tusk", kind = "ram", near = 100, far = 640, windup = 3.0, rest = 8, reach = 70, amount = 300, push = 24, group = "tusk", tell = "The tusk lies level with the water, pointing at the last sound." },
-			{ id = "breach", kind = "wave", near = 0, far = 360, windup = 3.6, rest = 9, reach = 220, amount = 210, push = 26, wave = { kind = "ring", radius = 70, height = 20, speed = 62 }, tell = "The ice lifts." },
-			{ id = "legs", kind = "grip", near = 0, far = 220, windup = 2.4, rest = 7, reach = 90, amount = 140, hold = 0.45, group = "leg", tell = "Fourteen pale legs open under the bow." },
+			{ id = "sickles", kind = "ram", near = 0, far = 1500, windup = 3.0, rest = 8, reach = 170, amount = 310, push = 24, group = "sickle", tell = "The sickles open, turned towards the last sound." },
+			{ id = "breach", kind = "wave", near = 0, far = 1200, windup = 3.6, rest = 9, reach = 420, amount = 210, push = 26, wave = { kind = "ring", radius = 150, height = 24, speed = 80 }, tell = "The ice lifts." },
+			{ id = "feelers", kind = "grip", near = 0, far = 900, windup = 2.6, rest = 7, reach = 190, amount = 140, hold = 0.45, group = "feeler", tell = "Pale feelers come up on both sides of the hull." },
 		},
 	},
 	Nuru = {
-		id = "Nuru", name = "Nuru", title = "The Drowning Lantern", region = "south", length = 710, body = "island", girth = 120, speed = 40, turn = 0.24, depth = 200, ride = 0,
+		id = "Nuru", name = "Nuru", title = "The Drowning Lantern", region = "south", length = 1900, body = "island", girth = 900, room = 620, speed = 72, turn = 0.18, depth = 700, ride = 0,
 		question = "What are you following?", ask = { kind = "away", need = 12, angle = 100 }, zones = nuru, gift = "harbour", bone = "NuruHeartBone",
 		parts = { "DrownedLantern", "ShellRudder" },
 		attacks = {
-			{ id = "arms", kind = "grip", near = 0, far = 330, windup = 2.6, rest = 7, reach = 110, amount = 150, hold = 0.6, tell = "Lights run up the arms beside you." },
-			{ id = "drown", kind = "wave", near = 0, far = 420, windup = 3.8, rest = 9, reach = 230, amount = 200, push = 14, wave = { kind = "hollow", radius = 200, height = 26 }, tell = "The harbour lights go out." },
-			{ id = "lure", kind = "tail", near = 80, far = 560, windup = 2.2, rest = 6, reach = 90, amount = 160, push = 14, group = "lantern", tell = "One lantern swings back like a mace." },
+			{ id = "arms", kind = "grip", near = 0, far = 1400, windup = 2.8, rest = 7, reach = 210, amount = 150, hold = 0.6, group = "arm", tell = "Lights run up the arms beside you." },
+			{ id = "drown", kind = "wave", near = 0, far = 1500, windup = 3.8, rest = 9, reach = 480, amount = 200, push = 16, wave = { kind = "hollow", radius = 420, height = 36 }, tell = "The harbour lights go out." },
+			{ id = "lure", kind = "tail", near = 0, far = 1500, windup = 2.6, rest = 6, reach = 180, amount = 160, push = 18, group = "lantern", tell = "One lantern swings back like a mace." },
 		},
 	},
 	Labbu = {
-		id = "Labbu", name = "Labbu", title = "The Ring of Stones", region = "reefs", length = 300, body = "ring", girth = 0, speed = 0, turn = 0, depth = 60, ride = 0,
-		question = "Will you leave in time?", ask = { kind = "leave", radius = 420, time = 20 }, zones = labbu, gift = "ring", bone = "LabbuHeartBone",
+		id = "Labbu", name = "Labbu", title = "The Ring of Stones", region = "reefs", length = 1500, body = "ring", girth = 0, room = 900, speed = 0, turn = 0, depth = 460, ride = 0,
+		question = "Will you leave in time?", ask = { kind = "leave", radius = 1400, time = 30 }, zones = labbu, gift = "ring", bone = "LabbuHeartBone",
 		parts = { "WhirlKeel", "StandingTooth" },
 		attacks = {
-			{ id = "drink", kind = "jaw", near = 0, far = 520, windup = 6.5, rest = 8, reach = 130, amount = 320, wave = { kind = "hollow", radius = 320, height = 34, spin = 2.2 }, tell = "She drinks. The sea turns towards her." },
-			{ id = "stones", kind = "jaw", near = 0, far = 190, windup = 2.6, rest = 6, reach = 150, amount = 220, group = "stone", tell = "The stones bend inwards." },
-			{ id = "feeler", kind = "tail", near = 120, far = 460, windup = 2.4, rest = 5, reach = 90, amount = 130, push = 16, hold = 0.35, group = "feeler", tell = "A feeler as long as the ship lifts out of the reef." },
+			{ id = "drink", kind = "jaw", near = 0, far = 1700, windup = 6.5, rest = 8, reach = 520, amount = 320, wave = { kind = "hollow", radius = 1000, height = 70, spin = 2.2 }, tell = "She drinks. The sea turns towards her." },
+			{ id = "stones", kind = "jaw", near = 0, far = 620, windup = 2.8, rest = 6, reach = 560, amount = 220, group = "stone", tell = "The stones bend inwards." },
+			{ id = "feeler", kind = "tail", near = 0, far = 1200, windup = 2.6, rest = 5, reach = 170, amount = 130, push = 16, hold = 0.35, group = "feeler", tell = "A leg as long as the ship reaches over the rim." },
 		},
 	},
 } :: { [string]: Kind }
@@ -254,7 +263,7 @@ part("ShoreShellPlating", "Shore-shell Plating", "Kishar", "plating", { hullHeal
 part("DrownedBell", "Drowned Bell", "Kishar", "figurehead", { waveDamage = 0.80 }, "#7FB09A", "It rings by itself before a great wave. Waves hurt the hull 20% less.")
 part("StormLimbBows", "Storm-limb Bows", "Lotan", "bows", { reload = 0.85, damage = 1.08 }, "#86A0AA", "Bow arms from the limbs that drank lightning. Reload 15% faster, damage +8%.")
 part("CoilKeel", "Coil Keel", "Lotan", "keel", { turn = 1.14, slopePull = 0.85 }, "#39422F", "A keel cut from her back. Turns 14% better, loses less speed uphill.")
-part("SilentTusk", "Silent Tusk", "Shaqum", "ram", { ram = 1.35 }, "#E7EEF0", "It goes in without a sound. Ramming +35%.")
+part("SilentTusk", "Silent Sickle", "Shaqum", "ram", { ram = 1.35 }, "#E7EEF0", "It goes in without a sound. Ramming +35%.")
 part("HushHideSails", "Hush-hide Sails", "Shaqum", "sails", { noise = 0.60 }, "#C9CED2", "White sails that do not flap. Heard 40% less.")
 part("DrownedLantern", "Drowned Lantern", "Nuru", "lantern", { brace = 1.15, noise = 0.85 }, "#E0C08A", "One of her harbour lights. The crew braces 15% better by it.")
 part("ShellRudder", "Shell Rudder", "Nuru", "rudder", { turn = 1.20 }, "#A3826F", "It remembers which way the water goes. Turns 20% better.")
@@ -308,14 +317,16 @@ export type Hunt = any
 local Hunt = {}
 Hunt.__index = Hunt
 
-local GAP = 12 -- studs between two points of the trail her body follows
+local GAP = 24 -- studs between two points of the trail her body follows
+local OLD = 190 -- the room the distances below were first drawn for: each grows with the leviathan's own `room`
 local FOLLOW = { hush = false, mark = false, shadow = true, measure = true, hunt = true, slack = true }
 
 function Hunt.new(ctx: Ctx, kindId: string, ship: Ship, t: number, seed: number): Hunt
 	local kind = Data.Kinds[kindId]
 	assert(kind, "no such leviathan: " .. tostring(kindId))
 	local fx, fz = -sin(ship.yaw), -cos(ship.yaw)
-	local gap = kind.body == "ring" and 300 or 620
+	local big = kind.room / OLD
+	local gap = kind.body == "ring" and 1.6 * kind.room or 3.2 * kind.room
 	-- ahead if that is deep water, else the first deep side
 	for turn = 0, 7 do
 		local a = ship.yaw + turn * math.pi / 4
@@ -326,7 +337,7 @@ function Hunt.new(ctx: Ctx, kindId: string, ship: Ship, t: number, seed: number)
 	end
 	local self = setmetatable({
 		ctx = ctx, kind = kind, ship = ship.id, seen = ship, t = t, stage = "", since = t, left = 0, rng = seed % 2147483647 + 1,
-		x = ship.x + fx * gap, z = ship.z + fz * gap, yaw = ship.yaw + math.pi, speed = 0, depth = kind.depth, wantDepth = kind.depth,
+		big = big, low = 0, x = ship.x + fx * gap, z = ship.z + fz * gap, yaw = ship.yaw + math.pi, speed = 0, depth = kind.depth, wantDepth = kind.depth,
 		trail = {}, zone = {} :: { [string]: ZoneState }, order = {}, broken = {} :: { [string]: number }, tired = 0, line = -10, slacks = 0,
 		blow = nil :: any, nextBlow = t, last = "", asked = 0, given = false, anchor = nil :: any, decoy = nil :: any, shelf = nil :: any, waves = {},
 		shares = Config.Carcass.Shares, cuts = 0, spoken = nil :: any, heartGone = nil :: string?, over = nil :: string?,
@@ -339,7 +350,7 @@ function Hunt.new(ctx: Ctx, kindId: string, ship: Ship, t: number, seed: number)
 		table.insert(self.order, z.id)
 	end
 	local bx, bz = -sin(self.yaw), -cos(self.yaw)
-	for i = 0, math.ceil(kind.length / GAP) do
+	for i = 0, math.ceil((kind.real or kind.length) / GAP) do
 		table.insert(self.trail, { self.x - bx * i * GAP, self.z - bz * i * GAP })
 	end
 	self:force("hush")
@@ -379,24 +390,24 @@ end
 
 -- Also the F2 menu's way to jump to a stage.
 function Hunt.force(self: Hunt, stage: string)
-	local kind, ship = self.kind, self.seen
+	local kind, ship, big = self.kind, self.seen, self.big
 	self.stage, self.since, self.left, self.blow, self.asked = stage, self.t, S[stage] or math.huge, nil, 0
-	self.wantDepth = kind.depth
+	self.wantDepth, self.low = kind.depth, 0
 	local fx, fz = -sin(ship.yaw), -cos(ship.yaw)
 	if stage == "hush" then
-		wave(self, { kind = "hush", x = ship.x, z = ship.z, radius = 1100, strength = 1 }, S.hush + S.mark + 8)
+		wave(self, { kind = "hush", x = ship.x, z = ship.z, radius = 1100 * max(1, big / 2), strength = 1 }, S.hush + S.mark + 8)
 	elseif stage == "shadow" and kind.body == "ring" then
-		self:place(ship.x + fx * 420, ship.z + fz * 420)
+		self:place(ship.x + fx * 1.4 * kind.room, ship.z + fz * 1.4 * kind.room)
 	elseif stage == "measure" then
 		self.wantDepth, self.left = -kind.ride, kind.ask.time or S.measure
 		-- she rises where the captain has to do something about her: abeam, dead ahead for the lantern, ahead for the ring
 		if kind.ask.kind == "away" then
-			self.anchor = { ship.x + fx * 460, ship.z + fz * 460, fx, fz }
+			self.anchor = { ship.x + fx * 2.1 * kind.room, ship.z + fz * 2.1 * kind.room, fx, fz }
 			self:place(self.anchor[1], self.anchor[2]) -- she is still far under; only her lights are at the surface
 		elseif kind.body == "ring" then
-			self:place(ship.x + fx * 260, ship.z + fz * 260)
+			self:place(ship.x + fx * 0.9 * kind.room, ship.z + fz * 0.9 * kind.room)
 		elseif kind.ask.kind == "headon" then
-			self.anchor = { ship.x - fz * 420 + fx * 120, ship.z + fx * 420 + fz * 120 }
+			self.anchor = { ship.x - fz * 420 * big + fx * 120 * big, ship.z + fx * 420 * big + fz * 120 * big }
 		else
 			self.anchor = nil
 		end
@@ -474,7 +485,7 @@ local function swim(self: Hunt, tx: number, tz: number, speed: number, dt: numbe
 	local want = math.atan2(-(tx - self.x), -(tz - self.z))
 	local turn = (want - self.yaw + math.pi) % (2 * math.pi) - math.pi
 	local gap = away(tx, tz, self.x, self.z)
-	self.speed += clamp(min(speed, gap * 0.8) - self.speed, -30 * dt, 22 * dt)
+	self.speed += clamp(min(speed, gap * 0.8) - self.speed, -30 * self.big * dt, 22 * self.big * dt)
 	self.yaw += clamp(turn, -kind.turn * dt, kind.turn * dt)
 	local nx, nz = self.x - sin(self.yaw) * self.speed * dt, self.z - cos(self.yaw) * self.speed * dt
 	if self.ctx.deepness(nx, nz) < Shelf.Deep and self.ctx.deepness(nx, nz) < self.ctx.deepness(self.x, self.z) then
@@ -517,7 +528,7 @@ end
 
 function Hunt.where(self: Hunt, id: string): (number, number, number, number)
 	local z = self.zone[id].def
-	return self:along(z.at, z.side, z.up)
+	return self:along(z.at, z.side, self:height(z))
 end
 
 function Hunt.open(self: Hunt, id: string): boolean
@@ -526,7 +537,12 @@ function Hunt.open(self: Hunt, id: string): boolean
 	if s.broken or (z.after and (self.broken[z.after] or 0) < (z.needs or 1)) then
 		return false
 	end
-	return z.open == "always" or (z.open == "slack" and self.stage == "slack") or (z.open == "strike" and (self.blow ~= nil or self.stage == "slack"))
+	return z.open == "always" or (z.open == "slack" and self.stage == "slack") or (z.open == "strike" and (self.blow ~= nil or self.low > self.t or self.stage == "slack"))
+end
+
+-- Height of a zone now: up on her raised front, or down at the water for a while after a blow and while she is tired.
+function Hunt.height(self: Hunt, z: any): number
+	return z.down and (self.stage == "slack" or self.stage == "carcass" or self.low > self.t) and z.down or z.up
 end
 
 -- For the shell: every zone with its place and whether a blow counts there now.
@@ -628,6 +644,7 @@ local function land(self: Hunt)
 	local a, x, z = self.blow.def, self.blow.x, self.blow.z
 	local k = max(0.35, strength(self, a.group))
 	self.blow, self.last, self.nextBlow = nil, a.id, self.t + a.rest * rage(self)
+	self.low = self.t + Config.Low
 	self.ctx.emit("blow", self, a.id, x, z)
 	if a.wave and a.id ~= "drink" then -- her whirlpool began with the warning
 		wave(self, { kind = a.wave.kind, x = x, z = z, radius = a.wave.radius, height = a.wave.height, speed = a.wave.speed, spin = a.wave.spin }, 7)
@@ -659,10 +676,10 @@ local function fight(self: Hunt, ship: Ship, dt: number)
 		return
 	end
 	-- circles the ship, always a little ahead of where it goes
-	local a = self.t * 0.16
-	swim(self, ship.x + cos(a) * 190 - sin(ship.yaw) * 60, ship.z + sin(a) * 190 - cos(ship.yaw) * 60, self.kind.speed, dt)
-	if self.kind.body == "ring" and away(self.x, self.z, ship.x, ship.z) > 700 and self.t >= self.nextBlow then
-		self:place(ship.x - sin(ship.yaw) * 380, ship.z - cos(ship.yaw) * 380)
+	local a, room, lead = self.t * 0.16 / self.big * 1.4, self.kind.room, 60 * self.big
+	swim(self, ship.x + cos(a) * room - sin(ship.yaw) * lead, ship.z + sin(a) * room - cos(ship.yaw) * lead, self.kind.speed, dt)
+	if self.kind.body == "ring" and away(self.x, self.z, ship.x, ship.z) > 1.8 * self.kind.room and self.t >= self.nextBlow then
+		self:place(ship.x - sin(ship.yaw) * self.kind.room, ship.z - cos(ship.yaw) * self.kind.room)
 		self.nextBlow = self.t + 7
 		self.ctx.emit("moved", self)
 		return
@@ -702,7 +719,7 @@ function Hunt.step(self: Hunt, t: number)
 			table.remove(self.waves, i)
 		end
 	end
-	self.depth += clamp(self.wantDepth - self.depth, -26 * dt, 26 * dt)
+	self.depth += clamp(self.wantDepth - self.depth, -26 * self.big * dt, 26 * self.big * dt)
 	if self.stage == "carcass" then
 		if self.left <= 0 or self.shares <= 0 and self.heartGone then
 			self:finish("slain")
@@ -756,13 +773,14 @@ function Hunt.step(self: Hunt, t: number)
 		if ship.noise > Config.Notice.Loud then
 			self.left -= dt * (Config.Notice.Quicken - 1)
 		end
-		local a = t * 0.12
-		swim(self, prey.x + cos(a) * 110, prey.z + sin(a) * 110, max(self.kind.speed * 0.7, prey.speed * 1.15), dt)
+		local a, near = t * 0.12 / self.big, 110 * self.big
+		swim(self, prey.x + cos(a) * near, prey.z + sin(a) * near, max(self.kind.speed * 0.7, prey.speed * 1.15), dt)
 		if self.left <= 0 then
 			self:force("measure")
 		end
 	elseif self.stage == "measure" then
-		local ax, az = ship.x + cos(ship.yaw) * 150 - sin(ship.yaw) * 40, ship.z - sin(ship.yaw) * 150 - cos(ship.yaw) * 40
+		local abeam, ahead = 150 * self.big, 40 * self.big
+		local ax, az = ship.x + cos(ship.yaw) * abeam - sin(ship.yaw) * ahead, ship.z - sin(ship.yaw) * abeam - cos(ship.yaw) * ahead
 		if self.anchor then
 			local a = self.anchor
 			if a[3] then -- harbour lights keep their distance from whoever follows them
@@ -839,27 +857,32 @@ export type Spot = { x: number, y: number, z: number, radius: number, colour: st
 local MOST = 16
 local DARK, PALE = "#05171F", "#6F8F98" -- they tint the water (the sea's own agreed dark blue-green, never black); every other colour here shines
 local LIGHTS = { first = 0.12, last = 0.72, eye = 0.82, rise = 0.12, radius = 19, eyeRadius = 24, strength = 0.5 } -- shares of the warning
--- Lotan's outline: studs behind the nose, half width there, strength. Measured on the sculpt from straight above (project file leviathans/models/lotan-from-above).
-local LOTAN = {
-	line = { { 0, 12, 1 }, { 90, 19, 1 }, { 190, 24, 0.97 }, { 300, 30, 0.92 }, { 440, 28, 0.86 }, { 580, 24, 0.78 }, { 740, 18, 0.7 }, { 900, 11, 0.62 }, { 1080, 3, 0.55 } },
-	snout = 30, -- the first piece of her back lies this far behind her nose; without it the head swims ahead of its own dark
-	shines = { first = 190, apart = 170, side = 15, radius = 26, strength = 0.2 }, -- four soft gleams along one flank, so she is a body and not a stripe
-	sway = 62, wave = 0.0062, beat = 0.785, -- one bend about as long as she is, eight seconds from head to tail
-	lights = 5, first = 70, apart = 130, eye = 34,
+-- The two long ones: studs behind the nose, half width there, strength. Only their first 2,000 studs are drawn, sinking away into the dark: nobody sees where they end.
+local LONG = {
+	Lotan = {
+		line = { { 0, 70, 1 }, { 230, 120, 1 }, { 470, 155, 0.97 }, { 710, 175, 0.92 }, { 950, 178, 0.84 }, { 1190, 176, 0.74 }, { 1430, 172, 0.62 }, { 1670, 168, 0.48 }, { 1910, 160, 0.3 } },
+		snout = 88, sway = 130, wave = 0.0021, beat = 0.6,
+	},
+	Shaqum = {
+		line = { { 0, 60, 0.9 }, { 230, 110, 1 }, { 470, 125, 1 }, { 710, 125, 0.94 }, { 950, 125, 0.86 }, { 1190, 125, 0.76 }, { 1430, 125, 0.64 }, { 1670, 125, 0.5 }, { 1910, 125, 0.32 } },
+		snout = 60, sway = 170, wave = 0.0031, beat = 0.5,
+	},
 }
+local SHINES = { first = 480, apart = 360, side = 80, radius = 70, strength = 0.2 } -- four soft gleams along Lotan's flank, so she is a body and not a stripe
 local Below = {}
 
 local function woken(warn: number, at: number): number
 	return math.clamp((warn - at) / LIGHTS.rise, 0, 1)
 end
 
-local function row(add, places: { Place }, warn: number, colour: string, eye: Place?, lamps: boolean?)
+local function row(add, places: { Place }, warn: number, colour: string, eye: Place?, lamps: boolean?, big: number?)
+	local k = big or 1
 	for i, p in places do
 		local at = LIGHTS.first + (LIGHTS.last - LIGHTS.first) * (i - 1) / math.max(#places - 1, 1)
-		add(p, LIGHTS.radius * (0.85 + 0.3 * math.sin(i * 2.4)), colour, LIGHTS.strength * woken(warn, at), nil, lamps)
+		add(p, k * LIGHTS.radius * (0.85 + 0.3 * math.sin(i * 2.4)), colour, LIGHTS.strength * woken(warn, at), nil, lamps)
 	end
 	if eye then
-		add(eye, LIGHTS.eyeRadius, colour, 0.8 * woken(warn, LIGHTS.eye))
+		add(eye, k * LIGHTS.eyeRadius, colour, 0.8 * woken(warn, LIGHTS.eye))
 	end
 end
 
@@ -903,81 +926,79 @@ end
 
 local draw: { [string]: (any, { Place }, { [string]: Place }, number, number) -> () } = {}
 
--- her true outline, eight strokes from the nose to the tail and four gleams on her flank, with one slow bend running through it
+-- a true outline, eight strokes from the nose backwards with one slow bend running through it; gives back the places along it
+local function outline(add, back: { Place }, who: any, t: number): (number, number) -> Place
+	local function at(far: number, side: number): Place
+		return along(back, far - who.snout, side + who.sway * (0.2 + 0.8 * math.min(far / 1500, 1)) * math.sin(t * who.beat - far * who.wave))
+	end
+	for i = 1, #who.line - 1 do
+		local a, b = who.line[i], who.line[i + 1]
+		local q = at(b[1], 0)
+		add(at(a[1], 0), a[2], DARK, a[3], { x = q.X, z = q.Z, radius = b[2] })
+	end
+	return at
+end
+
 function draw.Lotan(add, back, _zones, t, warn)
 	if #back < 2 then
 		return
 	end
-	local function at(far: number, side: number): Place
-		return along(back, far - LOTAN.snout, side + LOTAN.sway * (0.25 + 0.75 * math.min(far / 1000, 1)) * math.sin(t * LOTAN.beat - far * LOTAN.wave))
-	end
-	for i = 1, #LOTAN.line - 1 do
-		local a, b = LOTAN.line[i], LOTAN.line[i + 1]
-		local q = at(b[1], 0)
-		add(at(a[1], 0), a[2], DARK, a[3], { x = q.X, z = q.Z, radius = b[2] })
-	end
-	local gleam = LOTAN.shines
+	local at = outline(add, back, LONG.Lotan, t)
 	for i = 0, 3 do
-		add(at(gleam.first + i * gleam.apart, gleam.side), gleam.radius, PALE, gleam.strength)
+		add(at(SHINES.first + i * SHINES.apart, SHINES.side), SHINES.radius, PALE, SHINES.strength)
 	end
 	local flank = {}
-	for i = 0, LOTAN.lights - 1 do
-		table.insert(flank, at(LOTAN.first + i * LOTAN.apart, 20))
+	for i = 0, 4 do
+		table.insert(flank, at(300 + i * 260, 110))
 	end
-	row(add, flank, warn, "#C9D2FF", at(LOTAN.eye, 9), true)
+	row(add, flank, warn, "#C9D2FF", at(150, 60), true, 2.6)
 end
 
--- the sea goes dark over a whole hill, its shore lights up
+-- the sea goes dark over a whole hill, the edge of her back lights up
 function draw.Kishar(add, back, _zones, _t, warn)
-	hill(add, back, 5, 150, 0.8)
+	hill(add, back, 5, 520, 0.8)
 	if #back >= 2 then
 		local shore = {}
 		for i = 1, 7 do
-			table.insert(shore, along(back, i * 40, 95))
+			table.insert(shore, along(back, i * 190, 470))
 		end
-		row(add, shore, warn, "#BFE6DD", along(back, 6, 20))
+		row(add, shore, warn, "#BFE6DD", along(back, 20, 60), nil, 3)
 	end
 end
 
--- a paler patch straight below that grows; a ring of lights closes round it
-function draw.Shaqum(add, back, zones, _t, warn)
-	local dish = zones.dish or back[1]
-	if dish then
-		add(dish, 105, DARK, 0.6)
-		add(dish, 50 + 30 * warn, PALE, 0.25 + 0.25 * warn)
-		local ring = {}
-		for i = 1, 10 do
-			local a = i / 10 * 2 * math.pi
-			table.insert(ring, { X = dish.X + math.cos(a) * 62, Y = dish.Y, Z = dish.Z + math.sin(a) * 62 })
-		end
-		row(add, ring, warn, "#9FD8E8", dish)
+-- one dark line under the ice without an end; before a blow the five feelers show, pale, and then the place where the sickles are
+function draw.Shaqum(add, back, zones, t, warn)
+	if #back < 2 then
+		return
 	end
+	outline(add, back, LONG.Shaqum, t)
+	row(add, some(zones, "feeler", 1, 5, 1), warn, "#9FD8E8", back[1], nil, 2.4)
 end
 
 -- two lamps, as if a harbour lay down there. They go out first; then the arms show where they are.
 function draw.Nuru(add, back, zones, t, warn)
 	for i, id in { "lantern1L", "lantern1R" } do
 		if zones[id] then
-			add(zones[id], 28, "#7FE6D8", (0.42 + 0.06 * math.sin(t * 0.7 + i * 2)) * math.clamp(1.2 - warn * 4, 0, 1))
+			add(zones[id], 95, "#7FE6D8", (0.42 + 0.06 * math.sin(t * 0.7 + i * 2)) * math.clamp(1.2 - warn * 4, 0, 1))
 		end
 	end
-	hill(add, back, 4, 80, 0.35 + 0.55 * warn)
+	hill(add, back, 4, 380, 0.35 + 0.55 * warn)
 	local arms = {}
-	for i = 1, #back, math.max(1, math.floor(#back / 7)) do
-		if #arms < 7 then
-			table.insert(arms, back[i])
+	for i = 1, 3 do
+		for _, s in { "L", "R" } do
+			table.insert(arms, zones["arm" .. i .. s])
 		end
 	end
-	row(add, arms, warn, "#7FE6D8", nil)
+	row(add, arms, warn, "#7FE6D8", nil, nil, 3)
 end
 
--- the water darkens in a ring round the ship; every second stone lights up in turn, the throat last
+-- the water darkens in a ring; every second stone lights up in turn, the throat last
 function draw.Labbu(add, _back, zones, _t, warn)
 	local waking = warn > LIGHTS.first
-	for _, p in some(zones, "stone", 1, 13, waking and 2 or 1) do
-		add(p, waking and 44 or 34, DARK, 0.75)
+	for _, p in some(zones, "stone", 1, 8, waking and 2 or 1) do
+		add(p, waking and 170 or 130, DARK, 0.75)
 	end
-	row(add, some(zones, "stone", 2, 13, 2), warn, "#C9F2E6", zones.throat)
+	row(add, some(zones, "stone", 2, 8, 2), warn, "#C9F2E6", zones.throat, nil, 3.4)
 end
 
 function Below.spots(kindId: string, back: { any }, zones: { [string]: any }, t: number, warn: number): { Spot }
@@ -2334,7 +2355,7 @@ local CFG = {
 	Rings = 6, -- places on the water shown at once
 	Cold = Color3.fromHex("#A9D6DE"), -- her light is cold and pale, never gold
 	Fade = 0.6,
-	Shadow = { Seen = 900, Deep = 34, Size = Vector3.new(46, 14, 250), Speed = 16, Clear = 0.35 }, -- her shape circling a place she holds
+	Shadow = { Seen = 3500, Deep = 150, Size = Vector3.new(260, 60, 1500), Speed = 45, Clear = 0.35 }, -- her shape circling a place she holds
 	Paint = 0.1, -- seconds between two pictures of her under the water
 	Dark = { Tint = Color3.fromHex("#5E8790"), Brightness = -0.32, In = 2.5, Out = 3 }, -- the sea while she holds you
 	Width = 400, Height = 620,
@@ -3066,14 +3087,14 @@ local Ships = require(ServerScriptService:WaitForChild("ShipService")) :: any
 local Favour = require(ServerScriptService:WaitForChild("SeaFavourService")) :: any
 
 local EVERYWHERE = 1e6 -- radius that takes in the whole sea
-local SEGMENT = 60 -- studs of back per stand-in part
+local SEGMENTS = 30 -- stand-in parts at most for one back
 local BOLT = 420 -- borrowed thunder
 
 local Service = {}
 local ended, slain, staged = Instance.new("BindableEvent"), Instance.new("BindableEvent"), Instance.new("BindableEvent")
 Service.Ended, Service.Slain, Service.Stage = ended.Event, slain.Event, staged.Event
 
-type Live = { id: number, hunt: any, player: Player?, model: Folder, parts: { [string]: BasePart }, back: { BasePart }, helpers: { [Player]: boolean }, prompts: { ProximityPrompt }, climb: boolean }
+type Live = { id: number, hunt: any, player: Player?, model: Folder, parts: { [string]: BasePart }, back: { BasePart }, helpers: { [Player]: boolean }, prompts: { ProximityPrompt }, climb: boolean, step: number }
 local live: { [number]: Live } = {}
 local nextId = 0
 local ships: { [number]: any } = {}
@@ -3142,8 +3163,11 @@ local function build(l: Live)
 		l.parts[z.id] = part(l, z.id, Vector3.new(z.size[1], z.size[2], z.size[3]), z.id, PALE)
 	end
 	if kind.girth > 0 then
-		for i = 1, math.floor(kind.length / SEGMENT) do
-			table.insert(l.back, part(l, "Back" .. i, Vector3.new(kind.girth, 40, SEGMENT + 6), "hide", HIDE))
+		local long = kind.real or kind.length
+		local n = math.clamp(math.floor(long / (kind.girth * 0.5)), 4, SEGMENTS)
+		l.step = long / n
+		for i = 1, n do
+			table.insert(l.back, part(l, "Back" .. i, Vector3.new(kind.girth * 0.8, kind.girth * 0.5, l.step * 1.08), "hide", HIDE))
 		end
 	end
 end
@@ -3160,7 +3184,7 @@ local function move(l: Live)
 		table.insert(frames, CFrame.new(z.x, z.y, z.z) * CFrame.Angles(0, z.yaw, 0))
 	end
 	for i, p in l.back do
-		local x, y, z, yaw = l.hunt:along((i - 0.5) * SEGMENT, 0, -10)
+		local x, y, z, yaw = l.hunt:along((i - 0.5) * l.step, 0, -0.18 * l.hunt.kind.girth)
 		table.insert(list, p)
 		table.insert(frames, CFrame.new(x, y, z) * CFrame.Angles(0, yaw, 0))
 	end
@@ -3440,7 +3464,7 @@ function Service.begin(kindId: string, ship: any, player: Player?): number?
 	local model = Instance.new("Folder")
 	model.Name = kindId .. id
 	model.Parent = world
-	local l: any = { id = id, player = player, model = model, parts = {}, back = {}, helpers = {}, prompts = {}, climb = false }
+	local l: any = { id = id, player = player, model = model, parts = {}, back = {}, helpers = {}, prompts = {}, climb = false, step = 0 }
 	local c = table.clone(ctx)
 	c.emit = function(name: string, hunt: any, ...)
 		l.hunt = hunt
@@ -3486,9 +3510,9 @@ local function lureAll(x: number, z: number, seconds: number, reach: number)
 	end
 end
 
--- A light or a sound that draws the hunting beasts within reach (default 700 studs).
+-- A light or a sound that draws the hunting beasts within reach (default Config.Lure).
 function Service.lure(x: number, z: number, seconds: number, reach: number?)
-	lureAll(x, z, seconds, reach or 700)
+	lureAll(x, z, seconds, reach or Config.Lure)
 end
 
 -- The place a leviathan holds, once per site: her shadow circles there while she hunts nobody. Without a place she leaves it.
@@ -3498,7 +3522,7 @@ function Service.guard(kindId: string, x: number?, z: number?, radius: number?)
 			if x and z and Realms.sovereign(x, z) > 0 then
 				x = nil -- none of them keeps anything in his water
 			end
-			guards[id] = (x and z) and Vector3.new(x, radius or 160, z) or nil :: any
+			guards[id] = (x and z) and Vector3.new(x, radius or 900, z) or nil :: any
 			showGuard(id)
 		end
 	end
@@ -3875,7 +3899,7 @@ function Service.start()
 		end)
 	end)
 	Ships.OilDropped:Connect(function(x, z, _depth, seconds)
-		lureAll(x, z, seconds, 700)
+		lureAll(x, z, seconds, Config.Lure)
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		out[player], thunder[player], asks[player] = nil, nil, nil

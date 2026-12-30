@@ -3,18 +3,20 @@
 -- Dependencies: none. Zone places are studs behind the head (at), to starboard (side) and above the water (up).
 -- Public: Data.Order, Data.Kinds[id], Data.ofRegion(region) -> kind?
 --
--- A zone is open "always", "slack" (while she lies tired on the surface), "strike" (while she winds up a blow) or
+-- length and girth are hers in full; real = studs of a very long body that exist as parts, the rest is only the shadow under the water or the ice.
+-- room = how far off she keeps from the ship; every distance of a hunt grows with it.
+-- A zone is open "always", "slack" (while she lies tired on the surface), "strike" (while she winds up a blow, and the seconds after it while she is still down) or
 -- after `needs` zones of the group `after` are broken. `heart` zones kill. body: "serpent" follows its own head,
 -- "island" is one stiff piece, "ring" never leaves its place.
 
-export type Zone = { id: string, group: string, at: number, side: number, up: number, size: { number }, hp: number, open: string, after: string?, needs: number?, heart: boolean?, weak: { [string]: number }? }
+export type Zone = { id: string, group: string, at: number, side: number, up: number, down: number?, size: { number }, hp: number, open: string, after: string?, needs: number?, heart: boolean?, weak: { [string]: number }? }
 export type Attack = { id: string, kind: string, near: number, far: number, windup: number, rest: number, reach: number, amount: number, push: number?, hold: number?, wave: { kind: string, radius: number, height: number, speed: number?, spin: number? }?, group: string?, tell: string }
-export type Kind = { id: string, name: string, title: string, region: string, length: number, body: string, girth: number, speed: number, turn: number, depth: number, ride: number, question: string, ask: { [string]: any }, zones: { Zone }, attacks: { Attack }, gift: string, parts: { string }, bone: string }
+export type Kind = { id: string, name: string, title: string, region: string, length: number, body: string, girth: number, real: number?, room: number, speed: number, turn: number, depth: number, ride: number, question: string, ask: { [string]: any }, zones: { Zone }, attacks: { Attack }, gift: string, parts: { string }, bone: string }
 
-local function pairsOf(list: { Zone }, id: string, group: string, n: number, from: number, step: number, side: number, up: number, size: { number }, hp: number, weak: any?)
+local function pairsOf(list: { Zone }, id: string, group: string, n: number, from: number, step: number, side: number, up: number, size: { number }, hp: number, weak: any?, down: number?)
 	for i = 1, n do
 		for _, s in { 1, -1 } do
-			table.insert(list, { id = id .. i .. (s > 0 and "R" or "L"), group = group, at = from + (i - 1) * step, side = side * s, up = up, size = size, hp = hp, open = "always", weak = weak })
+			table.insert(list, { id = id .. i .. (s > 0 and "R" or "L"), group = group, at = from + (i - 1) * step, side = side * s, up = up, down = down, size = size, hp = hp, open = "always", weak = weak })
 		end
 	end
 end
@@ -25,87 +27,92 @@ local function ring(list: { Zone }, id: string, group: string, n: number, radius
 	end
 end
 
+-- Places are measured on the approved game models as she stands over a ship. Her head is hundreds of studs up then, so
+-- what bows can reach is where she leaves the water, and what she brings down: `down` is the height for the seconds after a blow and while she lies tired.
 local lotan: { Zone } = {}
-pairsOf(lotan, "limb", "limb", 6, 90, 56, 16, 62, { 14, 120, 14 }, 260)
-pairsOf(lotan, "mouth", "mouth", 2, -18, 16, 12, 14, { 12, 30, 24 }, 340)
-table.insert(lotan, { id = "seam", group = "seam", at = 210, side = 0, up = 26, size = { 40, 14, 190 }, hp = 900, open = "strike" })
-table.insert(lotan, { id = "heart", group = "heart", at = 170, side = 0, up = 30, size = { 26, 18, 40 }, hp = 1900, open = "slack", after = "limb", needs = 5, heart = true })
+pairsOf(lotan, "limb", "limb", 6, 620, 90, 200, 62, { 60, 150, 60 }, 260)
+pairsOf(lotan, "mouth", "mouth", 2, -160, 170, 90, 700, { 70, 120, 130 }, 340, nil, 45)
+table.insert(lotan, { id = "seam", group = "seam", at = 320, side = 0, up = 760, down = 150, size = { 160, 70, 420 }, hp = 900, open = "strike" })
+table.insert(lotan, { id = "heart", group = "heart", at = 860, side = 0, up = 420, down = 90, size = { 140, 110, 180 }, hp = 1900, open = "slack", after = "limb", needs = 5, heart = true })
 
 local kishar: { Zone } = {}
-pairsOf(kishar, "knee", "knee", 4, 110, 130, 170, 40, { 60, 90, 60 }, 420, { ram = 1.5 })
-table.insert(kishar, { id = "crest", group = "face", at = -10, side = 0, up = 120, size = { 90, 60, 60 }, hp = 700, open = "always" })
-table.insert(kishar, { id = "tower", group = "tower", at = 330, side = 20, up = 210, size = { 40, 120, 40 }, hp = 1200, open = "always", weak = { fire = 1.3 } })
-table.insert(kishar, { id = "heart", group = "heart", at = 330, side = 0, up = 120, size = { 40, 40, 40 }, hp = 3600, open = "always", after = "tower", needs = 1, heart = true })
+pairsOf(kishar, "knee", "knee", 4, 60, 520, 1080, 60, { 140, 260, 140 }, 420, { ram = 1.5 }) -- the shins, where they leave the water
+table.insert(kishar, { id = "crest", group = "face", at = 40, side = 0, up = 620, down = 150, size = { 240, 170, 160 }, hp = 700, open = "always" })
+table.insert(kishar, { id = "claw", group = "claw", at = -900, side = -60, up = 960, down = 90, size = { 260, 180, 460 }, hp = 1200, open = "always", weak = { fire = 1.3 } })
+table.insert(kishar, { id = "heart", group = "heart", at = 520, side = 0, up = 560, down = 130, size = { 220, 160, 260 }, hp = 3600, open = "strike", after = "claw", needs = 1, heart = true })
 
 local shaqum: { Zone } = {}
-pairsOf(shaqum, "leg", "leg", 7, 0, 18, 42, 30, { 22, 90, 18 }, 210)
-table.insert(shaqum, { id = "tusk", group = "tusk", at = -70, side = 0, up = 40, size = { 24, 24, 130 }, hp = 800, open = "always", weak = { ram = 1.5 } })
-table.insert(shaqum, { id = "dish", group = "dish", at = 60, side = 0, up = 190, size = { 110, 90, 30 }, hp = 900, open = "always", weak = { fire = 2 } })
-table.insert(shaqum, { id = "heart", group = "heart", at = 150, side = 0, up = 110, size = { 50, 40, 60 }, hp = 2100, open = "slack", after = "dish", needs = 1, heart = true })
+pairsOf(shaqum, "leg", "leg", 7, 840, 50, 130, 40, { 70, 60, 40 }, 210) -- the bristled feet of the rings that stand in the ice
+pairsOf(shaqum, "sickle", "sickle", 1, -110, 0, 140, 760, { 90, 130, 300 }, 400, { ram = 1.5 }, 40)
+for i = 1, 5 do -- he is blind and hears with these
+	table.insert(shaqum, { id = "feeler" .. i, group = "feeler", at = -420, side = (i - 3) * 190, up = 640, down = 24, size = { 60, 60, 260 }, hp = 180, open = "always", weak = { fire = 2 } })
+end
+table.insert(shaqum, { id = "heart", group = "heart", at = 330, side = 0, up = 1000, down = 80, size = { 130, 110, 200 }, hp = 2100, open = "slack", after = "feeler", needs = 4, heart = true })
 
 local nuru: { Zone } = {}
-pairsOf(nuru, "lantern", "lantern", 1, -120, 0, 90, 60, { 30, 40, 30 }, 480)
-pairsOf(nuru, "eye", "eye", 1, 10, 0, 46, 80, { 26, 26, 26 }, 420)
-table.insert(nuru, { id = "shell", group = "shell", at = 150, side = 0, up = 150, size = { 90, 80, 60 }, hp = 1600, open = "always", weak = { fire = 1.25 } })
-table.insert(nuru, { id = "heart", group = "heart", at = 190, side = 0, up = 110, size = { 44, 40, 50 }, hp = 3400, open = "always", after = "shell", needs = 1, heart = true })
+pairsOf(nuru, "lantern", "lantern", 1, -780, 0, 620, 1100, { 150, 190, 150 }, 480, nil, 90)
+pairsOf(nuru, "eye", "eye", 1, 66, 0, 200, 190, { 60, 110, 110 }, 420, nil)
+pairsOf(nuru, "arm", "arm", 3, -240, -190, 300, 50, { 150, 150, 190 }, 240) -- where they leave the water
+table.insert(nuru, { id = "shell", group = "shell", at = 420, side = 0, up = 230, size = { 700, 460, 620 }, hp = 1600, open = "always", weak = { fire = 1.25 } })
+table.insert(nuru, { id = "heart", group = "heart", at = 330, side = 0, up = 200, size = { 260, 220, 260 }, hp = 3400, open = "always", after = "shell", needs = 1, heart = true })
 
 local labbu: { Zone } = {}
-ring(labbu, "stone", "stone", 13, 118, 70, { 34, 150, 34 }, 300, "always", { ram = 1.6 })
-ring(labbu, "feeler", "feeler", 5, 260, 8, { 26, 18, 120 }, 260, "always", nil)
-table.insert(labbu, { id = "throat", group = "heart", at = 0, side = 0, up = -10, size = { 110, 40, 110 }, hp = 3800, open = "strike", heart = true, weak = { fire = 1.6 } })
+ring(labbu, "stone", "stone", 8, 520, 120, { 150, 420, 150 }, 480, "always", { ram = 1.6 })
+ring(labbu, "feeler", "feeler", 8, 400, 20, { 60, 70, 190 }, 165, "always", nil) -- the legs of her mouth
+table.insert(labbu, { id = "throat", group = "heart", at = 0, side = 0, up = -40, size = { 640, 120, 640 }, hp = 3800, open = "strike", heart = true, weak = { fire = 1.6 } })
 
 local Data = {}
 Data.Order = { "Kishar", "Lotan", "Shaqum", "Nuru", "Labbu" }
 Data.Kinds = {
 	Kishar = {
-		id = "Kishar", name = "Kishar", title = "The Drowned Shore", region = "orchard", length = 750, body = "island", girth = 260, speed = 34, turn = 0.10, depth = 170, ride = 0,
+		id = "Kishar", name = "Kishar", title = "The Drowned Shore", region = "orchard", length = 4300, body = "island", girth = 1100, room = 760, speed = 85, turn = 0.14, depth = 900, ride = 0,
 		question = "What will you take?", ask = { kind = "give" }, zones = kishar, gift = "reef", bone = "KisharHeartBone",
 		parts = { "ShoreShellPlating", "DrownedBell" },
 		attacks = {
-			{ id = "stamp", kind = "wave", near = 0, far = 420, windup = 3.4, rest = 7, reach = 260, amount = 190, push = 16, group = "knee", wave = { kind = "ring", radius = 60, height = 16, speed = 60 }, tell = "A leg as thick as a tower lifts out of the water." },
-			{ id = "tilt", kind = "wave", near = 0, far = 600, windup = 4.2, rest = 9, reach = 340, amount = 230, push = 22, wave = { kind = "hollow", radius = 240, height = 20 }, tell = "The whole shore leans towards you." },
-			{ id = "feelers", kind = "grip", near = 0, far = 260, windup = 2.6, rest = 8, reach = 110, amount = 120, hold = 0.5, tell = "Roots crawl out from under the beach." },
+			{ id = "stamp", kind = "wave", near = 0, far = 1500, windup = 3.4, rest = 7, reach = 420, amount = 190, push = 18, group = "knee", wave = { kind = "ring", radius = 130, height = 22, speed = 80 }, tell = "A leg as thick as a tower lifts out of the water." },
+			{ id = "tilt", kind = "wave", near = 0, far = 1600, windup = 4.2, rest = 9, reach = 560, amount = 230, push = 24, wave = { kind = "hollow", radius = 480, height = 30 }, tell = "The whole shore leans towards you." },
+			{ id = "claw", kind = "ram", near = 0, far = 1500, windup = 3.8, rest = 8, reach = 230, amount = 300, push = 26, group = "claw", wave = { kind = "ring", radius = 150, height = 26, speed = 85 }, tell = "The great claw opens over the masts." },
 		},
 	},
 	Lotan = {
-		id = "Lotan", name = "Lotan", title = "The Thunder's Coil", region = "storm", length = 1200, body = "serpent", girth = 52, speed = 74, turn = 0.42, depth = 112, ride = 12,
+		id = "Lotan", name = "Lotan", title = "The Thunder's Coil", region = "storm", length = 6000, body = "serpent", girth = 350, real = 3000, room = 480, speed = 110, turn = 0.30, depth = 420, ride = 0,
 		question = "Will you turn?", ask = { kind = "headon", need = 6, angle = 28 }, zones = lotan, gift = "thunder", bone = "LotanHeartBone",
 		parts = { "StormLimbBows", "CoilKeel" },
 		attacks = {
-			{ id = "bolt", kind = "fire", near = 0, far = 520, windup = 2.8, rest = 6, reach = 45, amount = 210, group = "limb", tell = "Her raised limbs drink the lightning." },
-			{ id = "coil", kind = "grip", near = 0, far = 240, windup = 3.0, rest = 9, reach = 90, amount = 130, hold = 0.65, tell = "Her back rises on both sides of the ship." },
-			{ id = "ram", kind = "ram", near = 160, far = 700, windup = 2.4, rest = 7, reach = 60, amount = 260, push = 26, tell = "Her crest folds flat and she comes straight at you." },
-			{ id = "tail", kind = "tail", near = 0, far = 420, windup = 2.6, rest = 6, reach = 100, amount = 170, push = 18, wave = { kind = "ring", radius = 45, height = 12, speed = 70 }, tell = "Her tail stands out of the sea behind you." },
+			{ id = "bolt", kind = "fire", near = 0, far = 1400, windup = 2.8, rest = 6, reach = 70, amount = 210, group = "limb", tell = "Her raised limbs drink the lightning." },
+			{ id = "coil", kind = "grip", near = 0, far = 900, windup = 3.4, rest = 9, reach = 115, amount = 130, hold = 0.65, tell = "Her back rises on both sides of the ship." },
+			{ id = "ram", kind = "ram", near = 0, far = 1600, windup = 3.0, rest = 7, reach = 120, amount = 270, push = 28, wave = { kind = "ring", radius = 120, height = 22, speed = 85 }, tell = "Her sails fold flat and her head goes back." },
+			{ id = "tail", kind = "tail", near = 0, far = 1100, windup = 2.8, rest = 6, reach = 115, amount = 170, push = 20, wave = { kind = "ring", radius = 90, height = 16, speed = 80 }, tell = "Her tail stands out of the sea behind you." },
 		},
 	},
 	Shaqum = {
-		id = "Shaqum", name = "Shaqum", title = "The White Silence", region = "north", length = 730, body = "serpent", girth = 80, speed = 58, turn = 0.30, depth = 140, ride = 0,
+		id = "Shaqum", name = "Shaqum", title = "The White Silence", region = "north", length = 22000, body = "serpent", girth = 250, real = 3000, room = 460, speed = 95, turn = 0.28, depth = 330, ride = 0,
 		question = "Can you be quiet?", ask = { kind = "quiet", need = 16, noise = 0.45 }, zones = shaqum, gift = "echo", bone = "ShaqumHeartBone",
 		parts = { "SilentTusk", "HushHideSails" },
 		attacks = {
-			{ id = "tusk", kind = "ram", near = 100, far = 640, windup = 3.0, rest = 8, reach = 70, amount = 300, push = 24, group = "tusk", tell = "The tusk lies level with the water, pointing at the last sound." },
-			{ id = "breach", kind = "wave", near = 0, far = 360, windup = 3.6, rest = 9, reach = 220, amount = 210, push = 26, wave = { kind = "ring", radius = 70, height = 20, speed = 62 }, tell = "The ice lifts." },
-			{ id = "legs", kind = "grip", near = 0, far = 220, windup = 2.4, rest = 7, reach = 90, amount = 140, hold = 0.45, group = "leg", tell = "Fourteen pale legs open under the bow." },
+			{ id = "sickles", kind = "ram", near = 0, far = 1500, windup = 3.0, rest = 8, reach = 170, amount = 310, push = 24, group = "sickle", tell = "The sickles open, turned towards the last sound." },
+			{ id = "breach", kind = "wave", near = 0, far = 1200, windup = 3.6, rest = 9, reach = 420, amount = 210, push = 26, wave = { kind = "ring", radius = 150, height = 24, speed = 80 }, tell = "The ice lifts." },
+			{ id = "feelers", kind = "grip", near = 0, far = 900, windup = 2.6, rest = 7, reach = 190, amount = 140, hold = 0.45, group = "feeler", tell = "Pale feelers come up on both sides of the hull." },
 		},
 	},
 	Nuru = {
-		id = "Nuru", name = "Nuru", title = "The Drowning Lantern", region = "south", length = 710, body = "island", girth = 120, speed = 40, turn = 0.24, depth = 200, ride = 0,
+		id = "Nuru", name = "Nuru", title = "The Drowning Lantern", region = "south", length = 1900, body = "island", girth = 900, room = 620, speed = 72, turn = 0.18, depth = 700, ride = 0,
 		question = "What are you following?", ask = { kind = "away", need = 12, angle = 100 }, zones = nuru, gift = "harbour", bone = "NuruHeartBone",
 		parts = { "DrownedLantern", "ShellRudder" },
 		attacks = {
-			{ id = "arms", kind = "grip", near = 0, far = 330, windup = 2.6, rest = 7, reach = 110, amount = 150, hold = 0.6, tell = "Lights run up the arms beside you." },
-			{ id = "drown", kind = "wave", near = 0, far = 420, windup = 3.8, rest = 9, reach = 230, amount = 200, push = 14, wave = { kind = "hollow", radius = 200, height = 26 }, tell = "The harbour lights go out." },
-			{ id = "lure", kind = "tail", near = 80, far = 560, windup = 2.2, rest = 6, reach = 90, amount = 160, push = 14, group = "lantern", tell = "One lantern swings back like a mace." },
+			{ id = "arms", kind = "grip", near = 0, far = 1400, windup = 2.8, rest = 7, reach = 210, amount = 150, hold = 0.6, group = "arm", tell = "Lights run up the arms beside you." },
+			{ id = "drown", kind = "wave", near = 0, far = 1500, windup = 3.8, rest = 9, reach = 480, amount = 200, push = 16, wave = { kind = "hollow", radius = 420, height = 36 }, tell = "The harbour lights go out." },
+			{ id = "lure", kind = "tail", near = 0, far = 1500, windup = 2.6, rest = 6, reach = 180, amount = 160, push = 18, group = "lantern", tell = "One lantern swings back like a mace." },
 		},
 	},
 	Labbu = {
-		id = "Labbu", name = "Labbu", title = "The Ring of Stones", region = "reefs", length = 300, body = "ring", girth = 0, speed = 0, turn = 0, depth = 60, ride = 0,
-		question = "Will you leave in time?", ask = { kind = "leave", radius = 420, time = 20 }, zones = labbu, gift = "ring", bone = "LabbuHeartBone",
+		id = "Labbu", name = "Labbu", title = "The Ring of Stones", region = "reefs", length = 1500, body = "ring", girth = 0, room = 900, speed = 0, turn = 0, depth = 460, ride = 0,
+		question = "Will you leave in time?", ask = { kind = "leave", radius = 1400, time = 30 }, zones = labbu, gift = "ring", bone = "LabbuHeartBone",
 		parts = { "WhirlKeel", "StandingTooth" },
 		attacks = {
-			{ id = "drink", kind = "jaw", near = 0, far = 520, windup = 6.5, rest = 8, reach = 130, amount = 320, wave = { kind = "hollow", radius = 320, height = 34, spin = 2.2 }, tell = "She drinks. The sea turns towards her." },
-			{ id = "stones", kind = "jaw", near = 0, far = 190, windup = 2.6, rest = 6, reach = 150, amount = 220, group = "stone", tell = "The stones bend inwards." },
-			{ id = "feeler", kind = "tail", near = 120, far = 460, windup = 2.4, rest = 5, reach = 90, amount = 130, push = 16, hold = 0.35, group = "feeler", tell = "A feeler as long as the ship lifts out of the reef." },
+			{ id = "drink", kind = "jaw", near = 0, far = 1700, windup = 6.5, rest = 8, reach = 520, amount = 320, wave = { kind = "hollow", radius = 1000, height = 70, spin = 2.2 }, tell = "She drinks. The sea turns towards her." },
+			{ id = "stones", kind = "jaw", near = 0, far = 620, windup = 2.8, rest = 6, reach = 560, amount = 220, group = "stone", tell = "The stones bend inwards." },
+			{ id = "feeler", kind = "tail", near = 0, far = 1200, windup = 2.6, rest = 5, reach = 170, amount = 130, push = 16, hold = 0.35, group = "feeler", tell = "A leg as long as the ship reaches over the rim." },
 		},
 	},
 } :: { [string]: Kind }

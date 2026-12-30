@@ -2,3 +2,8 @@
 Works beside the concept kit (`../monster`, expected in /tmp/m) in /tmp/g. `python3 WHO_g.py` draws the approved concept again as a light model: pieces under 20,000 triangles and
 2,048 studs, four bones a point, one 1024 picture a piece plus a glow picture. Out: `out/WHO/*.npz, *.png, bones.json` (studs, +X ahead, +Z up).
 `bash cmp.sh WHO .5` draws approved picture (left) beside game model (right) into `v.png`. `pose.py` bends them the way the game will: `solve` (Lotan's back on a curve), `chain` (an arm on a curve).
+
+Films: `python3 film.py WHO pre "1,3.5,8"` draws stills, `K=.5 python3 film.py WHO START STEP` draws every STEP-th picture at 24 a second (a small painted sea, spray, the ship as in the concept).
+`move_WHO.py` holds how each of them moves; run alone it checks itself: turns, slipping feet, how near two parts come. `common.py` = the ship. `pre.py` puts stills on one sheet.
+Lotan rises, looms, strikes past the ship and pours after her head. Kishar walks with planted feet, then the claw. Shaqum: feelers in a crack, the ice breaks, the sickles shut. Nuru: two harbour lights, then the arms close. Labbu: eight stones rise shut like a bud, lean back, the sea falls into the mouth.
+`fbx.py OUT` writes the import files (three lengths of detail, glow meshes, bone Root).

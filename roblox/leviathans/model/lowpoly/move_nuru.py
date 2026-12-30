@@ -2,7 +2,7 @@
 import sys; sys.path[:0]=['/tmp/g','/tmp/m']; from pose import *; import nuru as N_
 J=json.load(open('/tmp/g/out/nuru/bones.json')); DUR=14.; NAMES=[b['n'] for b in J['bones']]; H0={b['n']:np.array(b['h'])/SC for b in J['bones']}
 HERO=[a for a,r in N_.ARMS]; HERO[0]=[(27,-13,3),(34,-22,14),(35,-27,27),(29,-28,36),(23,-24,35)]; HERO[4]=[(34,-8,-2),(47,-12,1),(56,-19,12),(57,-25,25),(51,-27,33)]
-CLOSE=[list(a) for a in HERO]; CLOSE[0]=[(26,-13,3),(30,-23,15),(34,-30,25),(39,-35,25),(42,-39,17)]; CLOSE[4]=[(34,-8,-2),(48,-12,2),(57,-20,13),(56,-29,22),(48,-34,21)]; CLOSE[2]=[(20,-17,-3),(20,-30,3),(20,-39,11),(24,-45,17),(30,-48,16)]; CLOSE[1]=[(30,8,4),(39,10,15),(45,5,26),(45,-4,33),(41,-10,32)]
+CLOSE=[list(a) for a in HERO]; CLOSE[0]=[(27,-14,3),(31,-21,14),(36,-27,22),(41,-31,19.5),(41,-33,10.5)]; CLOSE[4]=[(34,-8,-2),(48,-12,2),(57,-20,13),(56,-29,22),(48,-34,21)]; CLOSE[2]=[(20,-17,-3),(20,-30,3),(20,-39,11),(24,-45,17),(30,-48,16)]; CLOSE[1]=[(30,8,4),(39,10,15),(45,5,26),(45,-4,33),(41,-10,32)]
 LAMP=[[(12,-9,28),(15,-20,39),(24,-26,40),(31,-28,31)],[(19,8,25),(30,14,26),(38,17,36),(46,14,43),(54,8,41),(57,6,36)]]
 QUAY=[[(13,-9,3),(17,-17,12),(23,-22,16.5),(29,-24,11.)],[(19,8,2),(30,13,3),(39,15,11),(47,13,17),(53,9,16.5),(56,7,12.5)]]
 RISE=[6.3,5.2,7.1,5.8,6.0,7.6,6.8]; SHUT=[9.6,9.9,10.2,10.4,9.7,10.6,10.5]; HIT=6.35
@@ -49,14 +49,14 @@ def rings(t): return [(x,y,1.+4.2*(t-a),.55*min((t-a)*4,1)*math.exp(-(t-a)/1.2))
 def stage(k):
     import dread; from dread import heaven,sun; from common import ship_on
     lk.EYEK=.95; heaven('#30353f','#0d0e13',(20,0),0.,amb=.30); bpy.data.objects['s'].data.energy=0; sun(16,-160,1.3,(.75,.86,1.))
-    c=dict(lo='#2f3440',hi='#07080c',glow='#4f6470',glowdir=(-.4,1,.06),top=.5,gk=.25,gp=9,gw=.35,sea=.8,fw=1.3,fog=(50,210,12,1.8),ck=.6,cs=1.4,seed=8,exp=1.35,th=.8,bloom=1.25); E=(44,-72,5.4); g=hx('#a9f2d8'); L=[]
+    c=dict(lo='#2f3440',hi='#07080c',glow='#4f6470',glowdir=(-.4,1,.06),top=.5,gk=.25,gp=9,gw=.35,sea=.8,fw=1.3,fog=(50,210,12,1.8),ck=.6,cs=1.4,seed=8,exp=1.35,th=.5,bloom=1.25); E=(44,-72,5.4); g=hx('#a9f2d8'); L=[]
     for i,(w,r) in enumerate(((9000,1.7),(6500,1.35))): l=bpy.data.lights.new('q','POINT'); l.energy=w; l.color=tuple(g); l.shadow_soft_size=1.; o=bpy.data.objects.new('q',l); bpy.context.collection.objects.link(o); L.append((o,r))
-    ride=ship_on(E,.8,lambda t:(36.5+.16*t,-34.6+.12*t,200+1.2*t)+(0,0,.5*math.sin(2.1*t)*hump(t,6,2)),rings,60)
+    ride=ship_on(E,.5,lambda t:(36.5+.16*t,-34.6+.12*t,200+1.2*t)+(0,0,.5*math.sin(2.1*t)*hump(t,6,2)),rings,170)
     def ship(t):
         ride(t)
         for i,(o,r) in enumerate(L): o.location=tuple(lamp(i,t)[-1]+V(0,0,-r*1.75-r*2.6))
     dr=[(a-.05,.9,1500,(lambda x,y:lambda t:(x,y))(x,y),2.,8.,2.6,.06) for a,x,y,i in firsts()]+[(a+.8,2.6,900,(lambda x,y:lambda t:(x,y))(x,y),2.,2.6,.9,.04) for a,x,y,i in firsts()]
-    return dict(pal='#04060a #0a0e14 #141b24 #26323c #9fb4b2',E=E,T=(17,-4,18),h=.8,c=c,ship=ship,drops=dr,amb=.30,spray=(.40,.47,.50))
+    return dict(pal='#04060a #0a0e14 #141b24 #26323c #9fb4b2',E=E,T=(17,-4,18),h=.5,c=c,ship=ship,drops=dr,amb=.30,spray=(.40,.47,.50))
 def weather_at(t,cur,c):
     S=[(x,y,1.9*r,1.7*r,5.) for x,y,r,i in breaks(cur)][:9]; dz=body(t)[0][2]
     if dz>-19: S.append((0,1,13,8.5,8))

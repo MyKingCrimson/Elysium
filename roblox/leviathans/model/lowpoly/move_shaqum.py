@@ -64,7 +64,7 @@ def stage(k):
     return dict(pal='#070b0f #0f161c #1a242c #35444e #c3ced4',E=E,T=T_,h=.45,c=c,ship=ship,drops=dr,amb=.30,spray=(.56,.60,.63))
 def weather_at(t,T,c):
     e=t-HIT; b=t-BREAK; X=[h for h in Q_.crossings(T)][:3]; S=[(h[0],h[1],6.3,6.3,(17 if i==0 else 11)) for i,h in enumerate(X) if t>BREAK and (i==0 or t>OTHER)]
-    if e>-.05: S=[(*SPOT,4.6+1.2*max(e,0),4.2+1.2*max(e,0),11*math.exp(-max(e,0)/1.7))]+S
+    if e>-.05: S=[(*SPOT,3.0+.8*max(e,0),2.6+.8*max(e,0),4.5*math.exp(-max(e,0)/1.5))]+S
     c['surf']=S; sh=(.40*math.exp(-b/.6) if b>0 else .05*ss(1.4,2.5,t))+(.35*math.exp(-e/.45) if e>0 else 0)+(.18*math.exp(-(t-OTHER)/.5) if t>OTHER else 0); E=V(46,-66,4.6)+V(0,0,.12*math.sin(.8*t)); k=ss(1.5,4.,t); Tg=V(11,-12,8.5)*(1-k)+V(14,-5,17.4)*k+V(3*ss(8.8,9.8,t),0,-3.5*ss(8.8,9.8,t))+V(math.sin(t*61),0,math.cos(t*53))*sh; c['roll']=.6*math.sin(.7*t); return c,tuple(E),tuple(Tg),24.
 if __name__=='__main__':
     for t in np.arange(0,DUR,.6): D,_,T=at(t); print(round(t,1),'head',T.P[0].round(1),'crossings',[tuple(np.round(a[:2],1)) for a in Q_.crossings(T)][:4])

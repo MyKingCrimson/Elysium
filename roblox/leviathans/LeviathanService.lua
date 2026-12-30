@@ -23,14 +23,14 @@ local Ships = require(ServerScriptService:WaitForChild("ShipService")) :: any
 local Favour = require(ServerScriptService:WaitForChild("SeaFavourService")) :: any
 
 local EVERYWHERE = 1e6 -- radius that takes in the whole sea
-local SEGMENT = 60 -- studs of back per stand-in part
+local SEGMENTS = 30 -- stand-in parts at most for one back
 local BOLT = 420 -- borrowed thunder
 
 local Service = {}
 local ended, slain, staged = Instance.new("BindableEvent"), Instance.new("BindableEvent"), Instance.new("BindableEvent")
 Service.Ended, Service.Slain, Service.Stage = ended.Event, slain.Event, staged.Event
 
-type Live = { id: number, hunt: any, player: Player?, model: Folder, parts: { [string]: BasePart }, back: { BasePart }, helpers: { [Player]: boolean }, prompts: { ProximityPrompt }, climb: boolean }
+type Live = { id: number, hunt: any, player: Player?, model: Folder, parts: { [string]: BasePart }, back: { BasePart }, helpers: { [Player]: boolean }, prompts: { ProximityPrompt }, climb: boolean, step: number }
 local live: { [number]: Live } = {}
 local nextId = 0
 local ships: { [number]: any } = {}
@@ -99,8 +99,11 @@ local function build(l: Live)
 		l.parts[z.id] = part(l, z.id, Vector3.new(z.size[1], z.size[2], z.size[3]), z.id, PALE)
 	end
 	if kind.girth > 0 then
-		for i = 1, math.floor(kind.length / SEGMENT) do
-			table.insert(l.back, part(l, "Back" .. i, Vector3.new(kind.girth, 40, SEGMENT + 6), "hide", HIDE))
+		local long = kind.real or kind.length
+		local n = math.clamp(math.floor(long / (kind.girth * 0.5)), 4, SEGMENTS)
+		l.step = long / n
+		for i = 1, n do
+			table.insert(l.back, part(l, "Back" .. i, Vector3.new(kind.girth * 0.8, kind.girth * 0.5, l.step * 1.08), "hide", HIDE))
 		end
 	end
 end
@@ -117,7 +120,7 @@ local function move(l: Live)
 		table.insert(frames, CFrame.new(z.x, z.y, z.z) * CFrame.Angles(0, z.yaw, 0))
 	end
 	for i, p in l.back do
-		local x, y, z, yaw = l.hunt:along((i - 0.5) * SEGMENT, 0, -10)
+		local x, y, z, yaw = l.hunt:along((i - 0.5) * l.step, 0, -0.18 * l.hunt.kind.girth)
 		table.insert(list, p)
 		table.insert(frames, CFrame.new(x, y, z) * CFrame.Angles(0, yaw, 0))
 	end
@@ -397,7 +400,7 @@ function Service.begin(kindId: string, ship: any, player: Player?): number?
 	local model = Instance.new("Folder")
 	model.Name = kindId .. id
 	model.Parent = world
-	local l: any = { id = id, player = player, model = model, parts = {}, back = {}, helpers = {}, prompts = {}, climb = false }
+	local l: any = { id = id, player = player, model = model, parts = {}, back = {}, helpers = {}, prompts = {}, climb = false, step = 0 }
 	local c = table.clone(ctx)
 	c.emit = function(name: string, hunt: any, ...)
 		l.hunt = hunt
@@ -443,9 +446,9 @@ local function lureAll(x: number, z: number, seconds: number, reach: number)
 	end
 end
 
--- A light or a sound that draws the hunting beasts within reach (default 700 studs).
+-- A light or a sound that draws the hunting beasts within reach (default Config.Lure).
 function Service.lure(x: number, z: number, seconds: number, reach: number?)
-	lureAll(x, z, seconds, reach or 700)
+	lureAll(x, z, seconds, reach or Config.Lure)
 end
 
 -- The place a leviathan holds, once per site: her shadow circles there while she hunts nobody. Without a place she leaves it.
@@ -455,7 +458,7 @@ function Service.guard(kindId: string, x: number?, z: number?, radius: number?)
 			if x and z and Realms.sovereign(x, z) > 0 then
 				x = nil -- none of them keeps anything in his water
 			end
-			guards[id] = (x and z) and Vector3.new(x, radius or 160, z) or nil :: any
+			guards[id] = (x and z) and Vector3.new(x, radius or 900, z) or nil :: any
 			showGuard(id)
 		end
 	end
@@ -832,7 +835,7 @@ function Service.start()
 		end)
 	end)
 	Ships.OilDropped:Connect(function(x, z, _depth, seconds)
-		lureAll(x, z, seconds, 700)
+		lureAll(x, z, seconds, Config.Lure)
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		out[player], thunder[player], asks[player] = nil, nil, nil

@@ -24,14 +24,16 @@ export type Hunt = any
 local Hunt = {}
 Hunt.__index = Hunt
 
-local GAP = 12 -- studs between two points of the trail her body follows
+local GAP = 24 -- studs between two points of the trail her body follows
+local OLD = 190 -- the room the distances below were first drawn for: each grows with the leviathan's own `room`
 local FOLLOW = { hush = false, mark = false, shadow = true, measure = true, hunt = true, slack = true }
 
 function Hunt.new(ctx: Ctx, kindId: string, ship: Ship, t: number, seed: number): Hunt
 	local kind = Data.Kinds[kindId]
 	assert(kind, "no such leviathan: " .. tostring(kindId))
 	local fx, fz = -sin(ship.yaw), -cos(ship.yaw)
-	local gap = kind.body == "ring" and 300 or 620
+	local big = kind.room / OLD
+	local gap = kind.body == "ring" and 1.6 * kind.room or 3.2 * kind.room
 	-- ahead if that is deep water, else the first deep side
 	for turn = 0, 7 do
 		local a = ship.yaw + turn * math.pi / 4
@@ -42,7 +44,7 @@ function Hunt.new(ctx: Ctx, kindId: string, ship: Ship, t: number, seed: number)
 	end
 	local self = setmetatable({
 		ctx = ctx, kind = kind, ship = ship.id, seen = ship, t = t, stage = "", since = t, left = 0, rng = seed % 2147483647 + 1,
-		x = ship.x + fx * gap, z = ship.z + fz * gap, yaw = ship.yaw + math.pi, speed = 0, depth = kind.depth, wantDepth = kind.depth,
+		big = big, low = 0, x = ship.x + fx * gap, z = ship.z + fz * gap, yaw = ship.yaw + math.pi, speed = 0, depth = kind.depth, wantDepth = kind.depth,
 		trail = {}, zone = {} :: { [string]: ZoneState }, order = {}, broken = {} :: { [string]: number }, tired = 0, line = -10, slacks = 0,
 		blow = nil :: any, nextBlow = t, last = "", asked = 0, given = false, anchor = nil :: any, decoy = nil :: any, shelf = nil :: any, waves = {},
 		shares = Config.Carcass.Shares, cuts = 0, spoken = nil :: any, heartGone = nil :: string?, over = nil :: string?,
@@ -55,7 +57,7 @@ function Hunt.new(ctx: Ctx, kindId: string, ship: Ship, t: number, seed: number)
 		table.insert(self.order, z.id)
 	end
 	local bx, bz = -sin(self.yaw), -cos(self.yaw)
-	for i = 0, math.ceil(kind.length / GAP) do
+	for i = 0, math.ceil((kind.real or kind.length) / GAP) do
 		table.insert(self.trail, { self.x - bx * i * GAP, self.z - bz * i * GAP })
 	end
 	self:force("hush")
@@ -95,24 +97,24 @@ end
 
 -- Also the F2 menu's way to jump to a stage.
 function Hunt.force(self: Hunt, stage: string)
-	local kind, ship = self.kind, self.seen
+	local kind, ship, big = self.kind, self.seen, self.big
 	self.stage, self.since, self.left, self.blow, self.asked = stage, self.t, S[stage] or math.huge, nil, 0
-	self.wantDepth = kind.depth
+	self.wantDepth, self.low = kind.depth, 0
 	local fx, fz = -sin(ship.yaw), -cos(ship.yaw)
 	if stage == "hush" then
-		wave(self, { kind = "hush", x = ship.x, z = ship.z, radius = 1100, strength = 1 }, S.hush + S.mark + 8)
+		wave(self, { kind = "hush", x = ship.x, z = ship.z, radius = 1100 * max(1, big / 2), strength = 1 }, S.hush + S.mark + 8)
 	elseif stage == "shadow" and kind.body == "ring" then
-		self:place(ship.x + fx * 420, ship.z + fz * 420)
+		self:place(ship.x + fx * 1.4 * kind.room, ship.z + fz * 1.4 * kind.room)
 	elseif stage == "measure" then
 		self.wantDepth, self.left = -kind.ride, kind.ask.time or S.measure
 		-- she rises where the captain has to do something about her: abeam, dead ahead for the lantern, ahead for the ring
 		if kind.ask.kind == "away" then
-			self.anchor = { ship.x + fx * 460, ship.z + fz * 460, fx, fz }
+			self.anchor = { ship.x + fx * 2.1 * kind.room, ship.z + fz * 2.1 * kind.room, fx, fz }
 			self:place(self.anchor[1], self.anchor[2]) -- she is still far under; only her lights are at the surface
 		elseif kind.body == "ring" then
-			self:place(ship.x + fx * 260, ship.z + fz * 260)
+			self:place(ship.x + fx * 0.9 * kind.room, ship.z + fz * 0.9 * kind.room)
 		elseif kind.ask.kind == "headon" then
-			self.anchor = { ship.x - fz * 420 + fx * 120, ship.z + fx * 420 + fz * 120 }
+			self.anchor = { ship.x - fz * 420 * big + fx * 120 * big, ship.z + fx * 420 * big + fz * 120 * big }
 		else
 			self.anchor = nil
 		end
@@ -190,7 +192,7 @@ local function swim(self: Hunt, tx: number, tz: number, speed: number, dt: numbe
 	local want = math.atan2(-(tx - self.x), -(tz - self.z))
 	local turn = (want - self.yaw + math.pi) % (2 * math.pi) - math.pi
 	local gap = away(tx, tz, self.x, self.z)
-	self.speed += clamp(min(speed, gap * 0.8) - self.speed, -30 * dt, 22 * dt)
+	self.speed += clamp(min(speed, gap * 0.8) - self.speed, -30 * self.big * dt, 22 * self.big * dt)
 	self.yaw += clamp(turn, -kind.turn * dt, kind.turn * dt)
 	local nx, nz = self.x - sin(self.yaw) * self.speed * dt, self.z - cos(self.yaw) * self.speed * dt
 	if self.ctx.deepness(nx, nz) < Shelf.Deep and self.ctx.deepness(nx, nz) < self.ctx.deepness(self.x, self.z) then
@@ -233,7 +235,7 @@ end
 
 function Hunt.where(self: Hunt, id: string): (number, number, number, number)
 	local z = self.zone[id].def
-	return self:along(z.at, z.side, z.up)
+	return self:along(z.at, z.side, self:height(z))
 end
 
 function Hunt.open(self: Hunt, id: string): boolean
@@ -242,7 +244,12 @@ function Hunt.open(self: Hunt, id: string): boolean
 	if s.broken or (z.after and (self.broken[z.after] or 0) < (z.needs or 1)) then
 		return false
 	end
-	return z.open == "always" or (z.open == "slack" and self.stage == "slack") or (z.open == "strike" and (self.blow ~= nil or self.stage == "slack"))
+	return z.open == "always" or (z.open == "slack" and self.stage == "slack") or (z.open == "strike" and (self.blow ~= nil or self.low > self.t or self.stage == "slack"))
+end
+
+-- Height of a zone now: up on her raised front, or down at the water for a while after a blow and while she is tired.
+function Hunt.height(self: Hunt, z: any): number
+	return z.down and (self.stage == "slack" or self.stage == "carcass" or self.low > self.t) and z.down or z.up
 end
 
 -- For the shell: every zone with its place and whether a blow counts there now.
@@ -344,6 +351,7 @@ local function land(self: Hunt)
 	local a, x, z = self.blow.def, self.blow.x, self.blow.z
 	local k = max(0.35, strength(self, a.group))
 	self.blow, self.last, self.nextBlow = nil, a.id, self.t + a.rest * rage(self)
+	self.low = self.t + Config.Low
 	self.ctx.emit("blow", self, a.id, x, z)
 	if a.wave and a.id ~= "drink" then -- her whirlpool began with the warning
 		wave(self, { kind = a.wave.kind, x = x, z = z, radius = a.wave.radius, height = a.wave.height, speed = a.wave.speed, spin = a.wave.spin }, 7)
@@ -375,10 +383,10 @@ local function fight(self: Hunt, ship: Ship, dt: number)
 		return
 	end
 	-- circles the ship, always a little ahead of where it goes
-	local a = self.t * 0.16
-	swim(self, ship.x + cos(a) * 190 - sin(ship.yaw) * 60, ship.z + sin(a) * 190 - cos(ship.yaw) * 60, self.kind.speed, dt)
-	if self.kind.body == "ring" and away(self.x, self.z, ship.x, ship.z) > 700 and self.t >= self.nextBlow then
-		self:place(ship.x - sin(ship.yaw) * 380, ship.z - cos(ship.yaw) * 380)
+	local a, room, lead = self.t * 0.16 / self.big * 1.4, self.kind.room, 60 * self.big
+	swim(self, ship.x + cos(a) * room - sin(ship.yaw) * lead, ship.z + sin(a) * room - cos(ship.yaw) * lead, self.kind.speed, dt)
+	if self.kind.body == "ring" and away(self.x, self.z, ship.x, ship.z) > 1.8 * self.kind.room and self.t >= self.nextBlow then
+		self:place(ship.x - sin(ship.yaw) * self.kind.room, ship.z - cos(ship.yaw) * self.kind.room)
 		self.nextBlow = self.t + 7
 		self.ctx.emit("moved", self)
 		return
@@ -418,7 +426,7 @@ function Hunt.step(self: Hunt, t: number)
 			table.remove(self.waves, i)
 		end
 	end
-	self.depth += clamp(self.wantDepth - self.depth, -26 * dt, 26 * dt)
+	self.depth += clamp(self.wantDepth - self.depth, -26 * self.big * dt, 26 * self.big * dt)
 	if self.stage == "carcass" then
 		if self.left <= 0 or self.shares <= 0 and self.heartGone then
 			self:finish("slain")
@@ -472,13 +480,14 @@ function Hunt.step(self: Hunt, t: number)
 		if ship.noise > Config.Notice.Loud then
 			self.left -= dt * (Config.Notice.Quicken - 1)
 		end
-		local a = t * 0.12
-		swim(self, prey.x + cos(a) * 110, prey.z + sin(a) * 110, max(self.kind.speed * 0.7, prey.speed * 1.15), dt)
+		local a, near = t * 0.12 / self.big, 110 * self.big
+		swim(self, prey.x + cos(a) * near, prey.z + sin(a) * near, max(self.kind.speed * 0.7, prey.speed * 1.15), dt)
 		if self.left <= 0 then
 			self:force("measure")
 		end
 	elseif self.stage == "measure" then
-		local ax, az = ship.x + cos(ship.yaw) * 150 - sin(ship.yaw) * 40, ship.z - sin(ship.yaw) * 150 - cos(ship.yaw) * 40
+		local abeam, ahead = 150 * self.big, 40 * self.big
+		local ax, az = ship.x + cos(ship.yaw) * abeam - sin(ship.yaw) * ahead, ship.z - sin(ship.yaw) * abeam - cos(ship.yaw) * ahead
 		if self.anchor then
 			local a = self.anchor
 			if a[3] then -- harbour lights keep their distance from whoever follows them

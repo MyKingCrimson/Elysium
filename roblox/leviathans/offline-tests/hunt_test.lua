@@ -118,7 +118,7 @@ do -- shut heart, broken limb, nonsense amounts
 	local _, r = h:hit("limb1R", 300, "bolt"); check("a limb breaks", r == "broke"); local a, r2 = h:hit("limb1R", 300, "bolt"); check("and only once", r2 == "broken" and a == 0)
 end
 do -- firing first
-	local w = world(); local h = Hunt.new(w.ctx, "Shaqum", ship(w, 1), 0, 5); play(h, w, 40); local was = h.stage; h:hit("dish", 34, "bolt")
+	local w = world(); local h = Hunt.new(w.ctx, "Shaqum", ship(w, 1), 0, 5); play(h, w, 40); local was = h.stage; h:hit("feeler3", 34, "bolt")
 	check("firing first starts the hunt", was == "shadow" and h.stage == "hunt")
 end
 do -- the shelf

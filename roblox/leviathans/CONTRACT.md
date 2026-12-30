@@ -35,7 +35,7 @@ She shows herself only while someone receives her blessing, and she never leaves
 - `LeviathanService.guard(kindId, x, z, radius)`: once per held dive site. Her shadow circles it (drawn on the client) while she hunts nobody. `guard(kindId)` without a place: she leaves it.
 - `LeviathanService.Ended(kind, how, player, x, z, aboard)`: `aboard` is everyone on that ship and the captain. "letgo" and "slain" open her site, the other ends do not.
 - `SeaFavourService.pass(player, kindId, seconds?)` -> seconds left. Her leave to dive there, saved with the character in real time. A shorter leave never cuts a longer one.
-- `LeviathanService.lure(x, z, seconds, reach?)`: hunting beasts within 700 studs turn to it, as to a burning cask.
+- `LeviathanService.lure(x, z, seconds, reach?)`: hunting beasts within 2,400 studs turn to it, as to a burning cask.
 - `SeaFavourService.deed(player, "name_returned")` gives 10 points (six an hour count, after that it returns 0), `"offering_robbed"` takes 60.
 - `SeaFavourService.get(player)`: `breath`, `cold`, `press`, all "how fast it runs", so 0.8 is better than 1.
 - `SeaFavourService.Skill(player, "light", shipId?)`: Drowning light, 15 seconds are yours to time; the cooldown is kept here.
@@ -65,3 +65,21 @@ She shows herself only while someone receives her blessing, and she never leaves
 
 ## Standing
 Heart-bone to Siren's End: 400 with `bloc:sirens_end`, 600 more with `h_pristane`. A kill seen by the master of another house: 250 with the bloc for everyone who fought. Player attribute `House` decides who is of another house.
+
+## Sizes (Dec 30, the approved bodies)
+| | length | thick | keeps off the ship | swims |
+|---|---|---|---|---|
+| Lotan | 6,000 | 350 | 480 | 110 a second |
+| Kishar | 4,300 | back 1,100 | 760 | 85 |
+| Shaqum | 22,000 | 250 | 460 | 95 |
+| Nuru | 1,900, shell 1,000 | 900 | 620 | 72 |
+| Labbu | mouth 1,500 | | 900 | stays |
+
+- Only the first 3,000 studs of Lotan and Shaqum exist as parts (`real` in LeviathanData); the rest is the shadow under water or ice.
+- They stand hundreds of studs up. What a crew can shoot is where she leaves the water, and what she brings down: for `Config.Low` seconds after a blow, and while she lies tired, a zone sits at its `down` height. "strike" zones are open in those seconds too. So: dodge, then shoot.
+- `LeviathanService.guard` without a radius: she circles 900 studs round the place.
+- `LeviathanBelow.spots` draws only the first 2,000 studs of the two long ones, with strokes of 240 studs.
+- Shaqum has no tusk and no ear any more: `sickle1L`, `sickle1R` and `feeler1` to `feeler5` (he is blind and hears with them). Kishar: `claw` instead of `tower`. Labbu: eight stones, eight mouth legs.
+
+## Model files (not uploaded)
+`model/lowpoly/fbx.py OUT` writes `Lev_<Who>_<Piece>[Mid|Far|Glow].fbx` and `Leviathans.json`. Every mesh carries the bone `Root` at the model's own zero. What shines is a small mesh of its own.

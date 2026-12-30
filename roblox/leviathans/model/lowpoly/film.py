@@ -39,7 +39,7 @@ class Sea:
         for (x,y,r,a) in rings: d=np.hypot(s.X-x,s.Y-y); Z=Z+a*np.exp(-((d-r)/(1.6+.12*r))**2)
         if hasattr(mv,'well'):
             hd,hr,hc,dr=mv.well(t); rr=np.hypot(s.X,s.Y); Z=Z*ss(9,24,rr)-hd*np.exp(-(rr/hr)**1.4)-np.where(rr<hc,dr,0)
-        X0,Y0=s.X.copy(),s.Y.copy(); dx=t*.35; pts=lambda sx,sy:np.stack([(X0+dx).ravel()*sx,(Y0+.4*dx).ravel()*sy,np.full(X0.size,t*.06)],1); a=wob(pts(.12,.34),1.).reshape(Z.shape); b=wob(pts(.5,1.2),1.,2).reshape(Z.shape); c_=wob(pts(1.5,3.4),1.,4).reshape(Z.shape)*ss(110,30,s.R); z=Z/h/calm(s.R) if not hasattr(mv,'well') else seaz(s.X,s.Y,t,s.h)/h; P=s.P
+        X0,Y0=s.X.copy(),s.Y.copy(); dx=t*.35; pts=lambda sx,sy:np.stack([(X0+dx).ravel()*sx,(Y0+.4*dx).ravel()*sy,np.full(X0.size,t*.06)],1); a=wob(pts(.12,.34),1.).reshape(Z.shape); b=wob(pts(.5,1.2),1.,2).reshape(Z.shape); c_=wob(pts(1.5,3.4),1.,4).reshape(Z.shape)*ss(110,30,s.R); z=Z/h/calm(s.R) if not hasattr(mv,'well') else .72*seaz(s.X,s.Y,t,s.h)/h; P=s.P
         col=tone(P[:-1],(.30+.16*a+.13*b+.10*c_+.22*np.clip(z,-1,1)).ravel()).reshape(Z.shape+(3,)); fa=(ss(0,.42,z-.72-.3*b-.1*c_)*ss(.52,.95,tri((Y0+.4*dx)*1.1-(X0+dx)*.35+.9*b+.4*c_))*(.7+.3*np.clip(c_,-1,1)))[...,None]; col=col*(1-fa)+P[-1]*.62*fa
         s.me.vertices.foreach_set('co',np.stack([s.X,s.Y,Z],-1).astype('f').ravel()); s.col.data.foreach_set('color',np.dstack([col,np.ones(Z.shape)]).astype('f').ravel()); s.me.update()
 class Spray:
