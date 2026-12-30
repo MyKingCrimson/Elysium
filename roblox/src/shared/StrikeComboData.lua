@@ -91,7 +91,7 @@ return {
 		},
 		Last = {
 			Opens = 0.07, Bares = { 0.42, 0.74 }, Dark = 0.54, Falls = 0.98, Each = 0.11, Alone = 0.18, In = 0.16, -- seconds: it stands; its fire burns off; the world goes dark; the first pair of signs goes out, then a pair every ...; the middle one is alone; it falls in
-			Half = 7.6, Wide = 4, Swell = 1.5, Tilt = 0.32, Behind = 1.4, Up = 0.6, Floats = 3, Clears = 3.8, Strip = 5, Tint = WHITE, Glow = S.Fire, Emission = 0.35, Bright = { 1, 1.8 },
+			Half = 7.6, Wide = 4, Swell = 1.5, Tilt = 0.32, Behind = 1.4, Up = 0.6, Floats = 3, Clears = 3.8, Strip = 5, Tint = WHITE, Glow = S.Fire, Emission = 0.3, Bright = { 0.95, 1.12 },
 			Runs = { [0] = 1, 2, 3, 4 }, HazeEvery = { [0] = 0.5, 0.2, 0.12, 0.08 }, Vapour = { [0] = 1, 3, 4, 5 }, Vapours = 1.6, Shakes = { [0] = 1, 2, 4, 6 },
 			Light = { Color = S.Fire:Lerp(S.FireHot, 0.3), Brightness = 6, Range = 22, Fade = 0.2 },
 		},
