@@ -2,7 +2,7 @@ import sys; sys.path.insert(0,'/tmp/mg'); from post import finish
 from PIL import Image,ImageDraw,ImageFont
 import numpy as np,os
 w=sys.argv[1]
-if w=='1': finish('/tmp/mg/s1','/tmp/mg/s1.jpg',(.035,.05,.09),26,75,.55,1.4,dust=260,floor=.75)
+if w=='1': finish('/tmp/mg/s1','/tmp/mg/s1.jpg',(.035,.05,.09),26,75,.55,1.02,dust=260,floor=.75,contrast=1.2,sat=1.08,vign=.55)
 if w=='3':
     finish('/tmp/mg/s3','/tmp/mg/s3.jpg',(.05,.05,.075),24,60,.4,1.2,dust=200,dustc=(1,.7,.45),sparks=[(.655,.60,-.35,-1,150,(2.4,1.3,.45),.75,.13),(.37,.60,.1,-1,45,(2.0,.9,.3),.35,.22)])
 if w=='2':
