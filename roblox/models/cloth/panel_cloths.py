@@ -46,6 +46,9 @@ class Panel:
     tablets: tuple = ()  # stone sewn on the cloth: (from, to across -1..1, how many, how many carry a name, their seed); one between every two bone rows, so the cloth bends and the stone doesn't
 
 
+BRICK = -1  # as the number of names of a tablet: fire brick instead of slate
+
+
 @dataclass(frozen=True)
 class Cloth:
     rows: int
@@ -140,20 +143,21 @@ PANELS = {
                            Panel(152, 208, 1.62, 1.62, grow=1.0, flare=0.38, out=0.09, cols=2, look="plain", dye="#4C3668", thread="#33244E", tablets=((-0.90, 0.90, 5, 3, 7),)),
                            Panel(-34, 34, 1.56, 1.56, grow=1.0, flare=0.36, out=0.09, cols=2, look="plain", dye="#4C3668", thread="#33244E", tablets=((-0.90, 0.90, 5, 3, 8),)))),
     # his Furnace (Agni): a scorched hide apron in front, fire tiles sewn on leather at the sides and behind
-    "ForgeApron": Cloth(6, (Panel(-42, 42, 1.62, 1.62, grow=1.05, flare=0.30, out=0.07, cols=4, look="scorched", dye="#86301F", thread="#D08A6A"), *pair(lo=44, hi=112, left=1.02, right=1.06, grow=1.10, flare=0.28, cols=3, look="firetiles", dye="#4A231A", thread="#A65C42"), *pair(lo=110, hi=179, left=1.34, right=1.34, grow=1.10, flare=0.30, cols=3, look="firetiles", dye="#4A231A", thread="#A65C42"))),
+    "ForgeApron": Cloth(6, (Panel(-42, 42, 1.62, 1.62, grow=1.05, flare=0.30, out=0.07, cols=4, look="scorched", dye="#86301F", thread="#D08A6A"), *pair(lo=44, hi=112, left=1.10, right=1.14, grow=1.14, flare=0.30, cols=3, look="plain", dye="#4E3226", thread="#35211A", tablets=((-0.95, -0.03, 5, BRICK, 1), (0.03, 0.95, 5, BRICK, 2))),
+                          Panel(113, 247, 1.24, 1.24, grow=1.16, flare=0.34, cols=5, look="plain", dye="#4E3226", thread="#35211A", tablets=((-0.97, -0.52, 5, BRICK, 4), (-0.48, -0.02, 5, BRICK, 5), (0.02, 0.48, 5, BRICK, 6), (0.52, 0.97, 5, BRICK, 7))))),
     # his Bells (Asthopholes): white cloth in even folds under the plates, a stole with the bell on it before and behind
     "BellSkirt": Cloth(6, (*pair(lo=18, hi=98, left=1.52, right=1.52, grow=1.20, flare=0.42, cols=4, look="bellhem", dye="#D9D5CA", thread="#5F6F86", folds=6, depth=0.045), *pair(lo=96, hi=162, left=1.52, right=1.52, grow=1.20, flare=0.42, cols=4, look="bellhem", dye="#D9D5CA", thread="#5F6F86", folds=5, depth=0.045),
                           Panel(-22, 22, 1.74, 1.74, grow=1.05, flare=0.46, out=0.10, cols=3, tip=0.10, look="bellhem", dye="#E2DED3", thread="#5F6F86"), Panel(154, 206, 1.74, 1.74, grow=1.05, flare=0.46, out=0.10, cols=3, tip=0.10, look="bellhem", dye="#E2DED3", thread="#5F6F86"))),
-    # his Wheel (the Warden of the Way): a road coat, open in front and split behind for the saddle, bound in leather
-    "RoadCoat": Cloth(6, tails(lo=15, hi=178, left=1.72, right=1.76, grow=1.18, flare=0.30, cols=5, look="bound", dye="#35548C", thread="#CDB184", pleats=(0.17, 0.38))),
+    # his Wheel (the Warden of the Way): a road coat, open in front, one closed cloth behind, bound in leather
+    "RoadCoat": Cloth(6, (*pair(lo=15, hi=97, left=1.72, right=1.76, grow=1.16, flare=0.30, cols=4, look="bound", dye="#35548C", thread="#CDB184", folds=2, depth=0.03), Panel(95, 265, 1.76, 1.76, grow=1.18, flare=0.34, cols=8, look="bound", dye="#35548C", thread="#CDB184", folds=5, depth=0.045))),
     # his Garden (Aranyi): furrowed green all round, before and behind a narrow tabard with the browplate's diamond
-    "FurrowSkirt": Cloth(6, (*pair(lo=16, hi=98, left=1.60, right=1.64, grow=1.20, flare=0.40, cols=4, look="furrows", dye="#48692F", thread="#6E8E4C", folds=4, depth=0.04), *pair(lo=96, hi=164, left=1.64, right=1.64, grow=1.20, flare=0.40, cols=4, look="furrows", dye="#48692F", thread="#6E8E4C", folds=4, depth=0.04),
-                           Panel(-23, 23, 1.70, 1.70, grow=1.05, flare=0.44, out=0.10, cols=3, tip=0.14, look="browdiamond", dye="#35522B", thread="#CDBB8A"), Panel(154, 206, 1.70, 1.70, grow=1.05, flare=0.44, out=0.10, cols=3, tip=0.14, look="browdiamond", dye="#35522B", thread="#CDBB8A"))),
+    "FurrowSkirt": Cloth(6, (*pair(lo=16, hi=98, left=1.60, right=1.64, grow=1.20, flare=0.40, cols=4, look="furrows", dye="#46593A", thread="#5F7547", folds=4, depth=0.04), *pair(lo=96, hi=164, left=1.64, right=1.64, grow=1.20, flare=0.40, cols=4, look="furrows", dye="#46593A", thread="#5F7547", folds=4, depth=0.04),
+                           Panel(-23, 23, 1.70, 1.70, grow=1.05, flare=0.44, out=0.10, cols=3, tip=0.14, look="browdiamond", dye="#33432A", thread="#CDBB8A"), Panel(154, 206, 1.70, 1.70, grow=1.05, flare=0.44, out=0.10, cols=3, tip=0.14, look="browdiamond", dye="#33432A", thread="#CDBB8A"))),
     # his Nets (Thalasys): sailcloth sewn from strips, a net hung over the left thigh
     "SailSkirt": Cloth(6, (Panel(-94, -4, 1.60, 1.56, grow=1.20, flare=0.36, cols=4, look="sailseams", dye="#BDB08F", thread="#6E6044", folds=3, depth=0.035), Panel(4, 94, 1.56, 1.60, grow=1.20, flare=0.36, cols=4, look="netted", dye="#BDB08F", thread="#4A3A28", folds=3, depth=0.035),
                          Panel(92, 268, 1.60, 1.60, grow=1.20, flare=0.40, cols=8, look="sailseams", dye="#BDB08F", thread="#6E6044", folds=6, depth=0.035))),
     # his Keep (the Inquisition of Lumengard): a grey coat closed like a wall, two lines at the hem and nothing else
-    "KeepCoat": Cloth(6, (*pair(lo=1, hi=92, left=1.86, right=1.86, grow=1.08, flare=0.20, cols=4, look="hemline", dye="#54565B", thread="#83868C", folds=3, depth=0.03), *pair(lo=90, hi=179, left=1.86, right=1.86, grow=1.10, flare=0.26, cols=4, look="hemline", dye="#54565B", thread="#83868C", folds=3, depth=0.03))),
+    "KeepCoat": Cloth(6, (*pair(lo=1, hi=92, left=1.86, right=1.86, grow=1.08, flare=0.20, cols=4, look="hemline", dye="#26282C", thread="#5E6166", folds=3, depth=0.03), *pair(lo=90, hi=179, left=1.86, right=1.86, grow=1.10, flare=0.26, cols=4, look="hemline", dye="#26282C", thread="#5E6166", folds=3, depth=0.03))),
     # his Inquisitor: the coat of the seal, lined in red, a row of iron buttons down each pleat
     "OathCoat": Cloth(6, tails(lo=34, hi=178, left=1.92, right=1.92, grow=1.18, flare=0.25, cols=4, look="seal", dye="#26232A", thread="#7E2430", pleats=(0.17, 0.38))),
     # his Viatic Pilgrim: a coat to the shin, every coin of the road stitched to its hem
@@ -188,6 +192,24 @@ PANELS = {
     "GrudgeSkirt": Cloth(4, (*pair(lo=5, hi=90, left=0.86, right=0.78, grow=1.14, flare=0.30, look="quilt", dye="#4A4238", thread="#8A6A48"), *pair(lo=94, hi=179, left=0.80, right=0.88, grow=1.14, flare=0.30, look="quilt", dye="#4A4238", thread="#8A6A48"))),
     # her Mourner: long grey linen, the hem burnt
     "AshRobe": Cloth(7, (*pair(lo=6, hi=90, left=1.78, right=1.74, grow=1.12, flare=0.26, look="burnt", dye="#6E6A66", thread="#1C1A18", folds=3, depth=0.04), *pair(lo=92, hi=146, left=1.70, right=1.50, grow=1.06, flare=0.14, look="burnt", dye="#6E6A66", thread="#1C1A18", folds=3, depth=0.04))),
+    # her Furnace: small fire tiles sewn in courses on leather to the knee, and over them a smith's apron cut away to her right, its foot scorched black
+    "FurnaceLadySkirt": Cloth(6, (Panel(-56, 32, 1.74, 1.16, grow=1.06, flare=0.30, out=0.06, cols=4, tip=0.06, look="scorched", dye="#86301F", thread="#D08A6A", folds=2, depth=0.03),
+                                  *pair(lo=49, hi=113, left=1.16, right=1.20, grow=1.18, flare=0.34, cols=3, look="plain", dye="#4E3226", thread="#35211A", tablets=((-0.95, -0.03, 5, BRICK, 1), (0.03, 0.95, 5, BRICK, 2))), Panel(27, 50, 1.14, 1.16, grow=1.16, flare=0.32, cols=2, look="plain", dye="#4E3226", thread="#35211A", tablets=((-0.90, 0.90, 5, BRICK, 3),)),
+                                  Panel(114, 246, 1.22, 1.22, grow=1.20, flare=0.40, cols=5, look="plain", dye="#4E3226", thread="#35211A", tablets=((-0.97, -0.52, 5, BRICK, 4), (-0.48, -0.02, 5, BRICK, 5), (0.02, 0.48, 5, BRICK, 6), (0.52, 0.97, 5, BRICK, 7))))),
+    # her Garden: a skirt ploughed in green furrows, open over the shins, and a pale seed pouch before it
+    "GardenLadySkirt": Cloth(7, (Panel(-36, 36, 0.86, 0.86, grow=0.92, flare=0.46, out=0.10, cols=4, tip=0.16, look="bound", dye="#D8CCAE", thread="#8E7A54", folds=2, depth=0.03), *pair(lo=24, hi=92, left=1.66, right=1.78, grow=1.22, flare=0.42, cols=5, look="furrows", dye="#46593A", thread="#5F7547", folds=4, depth=0.04), Panel(90, 270, 1.78, 1.78, grow=1.22, flare=0.46, cols=9, look="furrows", dye="#46593A", thread="#5F7547", folds=7, depth=0.04))),
+    # her Nets: sea-green wool, a net thrown over it with corks along its edge
+    "NetsLadySkirt": Cloth(7, (*pair(lo=5, hi=92, left=1.60, right=1.76, grow=1.18, flare=0.40, cols=5, look="netted", dye="#256F68", thread="#C9AE78", folds=3, depth=0.04), Panel(90, 270, 1.76, 1.76, grow=1.20, flare=0.44, cols=9, look="netted", dye="#256F68", thread="#C9AE78", folds=5, depth=0.04))),
+    # her Wheel: a waggoner's blue skirt, and over both hips the canvas of the cover, tier on tier on its hoops
+    "WayLadySkirt": Cloth(7, (*pair(lo=2, hi=46, left=1.72, right=1.74, grow=1.16, flare=0.36, cols=3, look="plain", dye="#35548C", thread="#22365C", folds=2, depth=0.04), *pair(lo=42, hi=100, left=1.30, right=1.34, grow=1.14, flare=0.40, out=0.05, cols=4, look="hooped", dye="#9A8A68", thread="#6E4A2A"), *pair(lo=95, hi=182, left=1.80, right=1.80, grow=1.20, flare=0.44, cols=5, look="plain", dye="#35548C", thread="#22365C", folds=5, depth=0.05))),
+    # her Bells: white wool to the ankle, a cloister of pointed windows round the hem between two bands of silver, the ends of the stole before it
+    "BellsLadySkirt": Cloth(7, (Panel(-27, 27, 1.02, 1.02, grow=0.96, flare=0.30, out=0.10, cols=3, look="bells", dye="#E4E3DC", thread="#5F82B4"), *pair(lo=6, hi=92, left=1.84, right=1.88, grow=1.24, flare=0.46, cols=5, look="cloister", dye="#DAD9D3", thread="#6F8FBC", folds=3, depth=0.03), Panel(90, 270, 1.88, 1.88, grow=1.26, flare=0.50, cols=9, look="cloister", dye="#DAD9D3", thread="#6F8FBC", folds=5, depth=0.03))),
+    # her Keep: the Inquisition's long grey coat, shut down the front with the last six of its twelve clasps
+    "KeepLadyCoat": Cloth(7, (Panel(-30, 30, 1.84, 1.84, grow=1.16, flare=0.36, out=0.06, cols=4, look="clasped", dye="#494B50", thread="#8E9196"), *pair(lo=24, hi=92, left=1.84, right=1.86, grow=1.20, flare=0.40, cols=4, look="coathem", dye="#5C5E63", thread="#34363A", folds=2, depth=0.03), *pair(lo=90, hi=181, left=1.86, right=1.88, grow=1.22, flare=0.42, cols=5, look="coathem", dye="#5C5E63", thread="#34363A", folds=3, depth=0.04))),
+    # her Wall of Names: tablets of slate hung from the belt, before, at both hips and behind, over violet cloth to the ankle; their lowest rows have no name yet
+    "NamesLadySkirt": Cloth(7, (Panel(-25, 25, 1.76, 1.76, grow=1.02, flare=0.34, out=0.06, cols=2, look="plain", dye="#4C3668", thread="#33244E", tablets=((-0.92, 0.92, 6, 4, 11),)), *pair(lo=22, hi=40, left=1.88, right=1.88, grow=1.20, flare=0.34, cols=2, look="plain", dye="#4C3668", thread="#33244E", folds=2, depth=0.04),
+                               *(replace(q, tablets=((-0.92, 0.92, 6, 4, 12 + (q.lo > 180)),)) for q in pair(lo=37, hi=68, left=1.36, right=1.36, grow=1.02, flare=0.30, out=0.06, cols=2, look="plain", dye="#4C3668", thread="#33244E")), *pair(lo=65, hi=154, left=1.88, right=1.92, grow=1.20, flare=0.42, cols=5, look="plain", dye="#4C3668", thread="#33244E", folds=6, depth=0.05),
+                               Panel(150, 210, 1.80, 1.80, grow=1.02, flare=0.44, out=0.06, cols=2, look="plain", dye="#4C3668", thread="#33244E", tablets=((-0.90, 0.90, 6, 4, 14),)))),
     # her Appointed Hour: a straight coat to the ankle, ruled like a ledger
     "HourCoat": Cloth(7, (*pair(lo=2, hi=90, left=1.90, right=1.90, grow=1.02, flare=0.12, look="ruled", dye="#242226", thread="#A9ACB4"), *pair(lo=91, hi=179, left=1.90, right=1.90, grow=1.03, flare=0.16, look="ruled", dye="#242226", thread="#A9ACB4"))),
     # her Drowning Light: fins opening one over the other from the front to a long tail behind, each edged with pearls
@@ -675,6 +697,13 @@ def slate_cells(p: Panel, rows: int, out: np.ndarray) -> np.ndarray:
         cut = np.maximum(wedge_signs((x / 0.130 + 0.5 - i_ - 0.5) * 0.130 / size, (y + 0.004) / size, i_ * 12.9 + k * 78.2 + seed), 0)
         reach = half - 0.07 - 0.20 * (np.sin(k * 39.3 + seed * 7.0) * 0.5 + 0.5) * (half > 0.2)
         ink = cut * (k < named) * (x < reach) * (x > -half + 0.055)
+        if named == BRICK:  # one course of fire tiles, the joints moved over in every other row
+            at_ = (x + half) / (2 * half) * 2 + 0.5 * (k % 2)
+            joint = np.clip((0.013 - np.abs(at_ - np.round(at_)) * half) / 0.005, 0, 1) * (half - np.abs(x) > 0.02)
+            one = (np.sin(np.round(at_ - 0.5) * 12.9 + k * 78.2 + seed * 3.7) * 43758.5) % 1
+            clay = rgb("#99513A") * ((0.84 + 0.22 * coarse + 0.10 * fine) * np.where(one > 0.80, 0.62, 0.88 + 0.20 * one) * np.where(edge < 0.014, 1.18, 1.0) * (1 - 0.70 * joint))[..., None]
+            out = np.where(on[..., None], clay, np.where(near[..., None], out * 0.62, out))
+            continue
         rule = np.clip((0.007 - np.abs(np.abs(y) - tall + 0.045)) / 0.004, 0, 1) * (half - np.abs(x) > 0.05) * (y > 0)
         stone = rgb(SLATE_DYE) * (shade * (1 - 0.45 * rule))[..., None]
         dark = np.asarray(Image.fromarray((np.clip(ink, 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(5))).astype(float)[..., None] / 255
@@ -1200,6 +1229,82 @@ def cell(p: Panel, ring: Ring) -> np.ndarray:
         field = np.where(over, 0.86 + 0.34 * np.clip(1 - (t - lip * 0.55) / 0.5, 0, 1), 0.42) * (0.90 + 0.20 * (np.sin(np.floor(x / 0.17 + 0.5 * (k % 2)) * 3.1 + k * 5.3) * 0.5 + 0.5))
         field = field * np.where(np.abs(np.abs(px) - 0.5) < 0.035, 0.6, 1)
         ink = np.maximum(band(foot, 0.030, 0.030), 0.0)
+    elif p.look == "furrows":
+        n = max(round(wide / 0.27), 2)
+        ridge = np.abs(np.sin(np.pi * ((x / wide + 0.5) * n + 0.22 * np.sin(x * 5.3 + 1) + 0.05 * np.sin(y * 4 + x * 3))))  # no two rows quite the same width
+        ink = 0.80 * np.clip((ridge - 0.62) / 0.20, 0, 1) * (foot > 0.10)
+        field = 0.72 + 0.34 * ridge
+        ink = np.maximum(ink, 0.8 * band(foot, 0.055, 0.020))
+    elif p.look == "netted":
+        step = 0.25
+        net = long * 0.70 + 0.05 * np.sin(x * 5)  # how far down the net hangs
+        a_, b_ = (x + y) / step, (x - y) / step
+        da, db = np.abs(a_ - np.round(a_)) * step * 0.7071, np.abs(b_ - np.round(b_)) * step * 0.7071
+        cord_ = np.clip((0.017 - np.minimum(da, db)) / 0.006, 0, 1)
+        cord_ = np.maximum(cord_, np.clip((0.034 - np.hypot(da, db)) / 0.008, 0, 1)) * (y < net)
+        cord_ = np.maximum(cord_, np.clip((0.028 - np.abs(y - net)) / 0.008, 0, 1))
+        shadow = np.clip((0.045 - np.minimum(da, db)) / 0.040, 0, 1) * (y < net)
+        base = rgb(p.dye) * ((0.88 + 0.16 * np.cos(x * 16)) * (1 - 0.35 * shadow) * np.where(foot < 0.05, 0.6, 1.0))[..., None]
+        base = base * (1 - cord_[..., None]) + rgb(p.thread) * (0.84 + 0.22 * np.sin((x + y) * 130) ** 2)[..., None] * cord_[..., None]
+        px = (x / 0.24) % 1 - 0.5
+        r_ = np.hypot(px * 0.24, (y - net) * 0.95)
+        ball = np.clip((0.078 - r_) / 0.008, 0, 1)
+        return base * (1 - ball[..., None]) + rgb("#C07A42") * (1.12 - 0.60 * (r_ / 0.078) ** 2 + 0.10 * np.sin(x * 70) * np.sin(y * 90))[..., None] * ball[..., None]
+    elif p.look == "hooped":  # canvas stretched over bent hoops, puffed out between them
+        tall = long / 3
+        t = (y / tall) % 1
+        hoop = np.clip((0.036 - np.abs(t - 0.93) * tall) / 0.008, 0, 1)
+        field = (0.74 + 0.36 * np.sin(np.pi * np.clip(t / 0.93, 0, 1)) ** 0.7) * np.where(t > 0.97, 0.72, 1.0) * (0.96 + 0.05 * np.sin(x * 22 + 2 * np.sin(y * 5)))
+        ink = hoop * (1.0 - 0.35 * np.abs(t - 0.915) * tall / 0.036)
+    elif p.look in ("cloister", "bells"):
+        silver_ = np.zeros_like(x)
+        if p.look == "cloister":
+            bay = wide / max(round(wide / 0.36), 1)
+            px = ((x / bay) % 1 - 0.5) * bay
+            for q0, q1 in ((0.05, 0.115), (0.175, 0.215)):
+                silver_ = np.maximum(silver_, np.clip((np.minimum(foot - q0, q1 - foot)) / 0.006 + 0.5, 0, 1))
+            base_, spring_, rise_ = 0.26, 0.52, 0.30
+            in_ = np.minimum(bay * 0.36 * (1 - np.clip((foot - spring_) / rise_, 0, 1.2) ** 1.9) - np.abs(px), foot - base_)
+            ink = np.maximum(np.clip((0.013 - np.abs(in_)) / 0.005, 0, 1), 0.34 * np.clip(in_ / 0.02 - 1, 0, 1))
+        else:
+            px = np.abs(np.abs(x) - wide * 0.25)
+            split_ = np.clip((0.016 - np.abs(x)) / 0.006, 0, 1)
+            bell = np.minimum(np.interp(foot, [0.20, 0.24, 0.34, 0.42, 0.46], [0.085, 0.070, 0.048, 0.030, 0.0]) - px, foot - 0.20)
+            tongue = 0.022 - np.hypot(px, foot - 0.185)
+            ink = np.maximum(np.clip(np.maximum(bell, tongue) / 0.005 + 0.5, 0, 1), np.clip((0.010 - np.abs(np.abs(foot - 0.10) - 0.02)) / 0.005, 0, 1))
+            silver_ = np.clip((0.045 - foot) / 0.006, 0, 1)
+            ink = np.maximum(ink * (1 - split_), 0.6 * split_)
+        field = 0.92 + 0.10 * np.cos(x * 15)
+        base = (rgb(p.dye) * field[..., None]) * (1 - ink[..., None]) + rgb(p.thread) * ink[..., None]
+        return base * (1 - silver_[..., None]) + rgb("#A9B2BA") * (0.92 + 0.10 * np.sin(x * 11))[..., None] * silver_[..., None]
+    elif p.look == "clasped":
+        n = 6
+        t = ((y - 0.02) / (long - 0.10)) * n
+        d = np.maximum(np.abs(x) - 0.125, np.abs(t % 1 - 0.5) * (long - 0.10) / n - 0.050)
+        plate_ = np.clip(-d / 0.006 + 0.5, 0, 1)
+        slot = np.clip((0.010 - np.abs(x)) / 0.004, 0, 1) + np.clip((0.018 - np.hypot(np.abs(x) - 0.085, np.abs(t % 1 - 0.5) * (long - 0.10) / n)) / 0.004, 0, 1)
+        field = (0.90 + 0.10 * np.cos(x * 9)) * np.where(side < 0.030, 0.72, 1.0) * (1 - 0.45 * np.clip(1 - d / 0.05, 0, 1) * (d > 0))
+        lit = 1.10 - 0.35 * (t % 1 - 0.32) / 0.36 * (np.abs(t % 1 - 0.5) < 0.25)
+        base = rgb(p.dye) * field[..., None]
+        return base * (1 - plate_[..., None]) + rgb(p.thread) * (lit * (1 - 0.6 * np.clip(slot, 0, 1)))[..., None] * plate_[..., None]
+    elif p.look == "coathem":
+        field = 0.92 + 0.10 * np.cos(x * 10 + 0.6 * np.sin(y * 3))
+        ink = np.maximum(0.65 * np.clip((0.13 - foot) / 0.008, 0, 1), 0.8 * band(foot, 0.175, 0.010))
+    elif p.look == "firetiles":
+        tall, cell_ = 0.150, 0.270
+        k = np.floor((y - 0.03) / tall)
+        px = (x / cell_ + 0.5 * (k % 2)) % 1
+        one = np.sin(np.floor(x / cell_ + 0.5 * (k % 2)) * 12.9 + k * 78.2) * 43758.5 % 1
+        d = np.minimum(np.minimum(px, 1 - px) * cell_, np.minimum(((y - 0.03) / tall) % 1, 1 - ((y - 0.03) / tall) % 1) * tall)
+        tile = (y > 0.03) & (edge > 0.035) & (k % 3 != 2)  # every third course is bare hide: there the quilt bends, never the brick
+        ink = np.clip((d - 0.019) / 0.006, 0, 1) * tile * (0.86 + 0.14 * np.clip(d / 0.05, 0, 1)) * np.where(one > 0.82, 0.62, 0.84 + 0.20 * one)
+        field = np.where((d < 0.019) & (k % 3 != 2), 0.62, 1.0)
+    elif p.look == "scorched":
+        ink = 0.75 * band(edge, 0.05, 0.008) * (np.abs((x + y) / 0.05 % 1 - 0.5) < 0.32)
+        ragged = 0.05 * np.sin(x * 9 + 1) + 0.03 * np.sin(x * 23) + 0.02 * np.sin(x * 51 + 2)
+        burn = np.clip((0.40 + ragged - foot * np.interp(x, [-wide / 2, wide / 2], [p.left, p.right]) / long) / 0.26, 0, 1)
+        field = (0.92 + 0.10 * np.sin(x * 14 + 1.5 * np.sin(y * 4))) * (1 - 0.88 * burn)
+        ink = ink * (1 - burn)
     elif p.look in ("runebands", "wedgebands"):
         tall = long / 4
         k = np.floor(foot / tall)
@@ -1220,53 +1325,6 @@ def cell(p: Panel, ring: Ring) -> np.ndarray:
             stem2 = np.where(h2 > 0.6, np.abs(px - 0.026), 9)
             marks = np.clip((0.0095 - np.minimum(np.minimum(stem, stem2), arm)) / 0.004, 0, 1) * (np.abs(py) < 0.068)
         ink = np.maximum(ink, marks * (side > 0.09))
-    elif p.look == "firetiles":
-        tall, cell_ = 0.150, 0.270
-        k = np.floor((y - 0.03) / tall)
-        px = (x / cell_ + 0.5 * (k % 2)) % 1
-        one = np.sin(np.floor(x / cell_ + 0.5 * (k % 2)) * 12.9 + k * 78.2) * 43758.5 % 1
-        d = np.minimum(np.minimum(px, 1 - px) * cell_, np.minimum(((y - 0.03) / tall) % 1, 1 - ((y - 0.03) / tall) % 1) * tall)
-        tile = (y > 0.03) & (edge > 0.035) & (k % 3 != 2)  # every third course is bare hide: there the quilt bends, never the brick
-        ink = np.clip((d - 0.019) / 0.006, 0, 1) * tile * (0.86 + 0.14 * np.clip(d / 0.05, 0, 1)) * np.where(one > 0.82, 0.62, 0.84 + 0.20 * one)
-        field = np.where((d < 0.019) & (k % 3 != 2), 0.62, 1.0)
-    elif p.look == "scorched":
-        ink = 0.75 * band(edge, 0.05, 0.008) * (np.abs((x + y) / 0.05 % 1 - 0.5) < 0.32)
-        ragged = 0.05 * np.sin(x * 9 + 1) + 0.03 * np.sin(x * 23) + 0.02 * np.sin(x * 51 + 2)
-        burn = np.clip((0.40 + ragged - foot * np.interp(x, [-wide / 2, wide / 2], [p.left, p.right]) / long) / 0.26, 0, 1)
-        field = (0.92 + 0.10 * np.sin(x * 14 + 1.5 * np.sin(y * 4))) * (1 - 0.88 * burn)
-        ink = ink * (1 - burn)
-    elif p.look == "furrows":
-        n = max(round(wide / 0.17), 2)
-        ridge = np.abs(np.sin(np.pi * (x / wide + 0.5) * n))
-        ink = 0.95 * np.clip((ridge - 0.86) / 0.06, 0, 1) * (foot > 0.10)
-        field = 0.62 + 0.50 * ridge
-        ink = np.maximum(ink, 0.8 * band(foot, 0.055, 0.020))
-    elif p.look == "netted":
-        step = 0.25
-        net = long * 0.70 + 0.05 * np.sin(x * 5)  # how far down the net hangs
-        a_, b_ = (x + y) / step, (x - y) / step
-        da, db = np.abs(a_ - np.round(a_)) * step * 0.7071, np.abs(b_ - np.round(b_)) * step * 0.7071
-        cord_ = np.clip((0.017 - np.minimum(da, db)) / 0.006, 0, 1)
-        cord_ = np.maximum(cord_, np.clip((0.034 - np.hypot(da, db)) / 0.008, 0, 1)) * (y < net)
-        cord_ = np.maximum(cord_, np.clip((0.028 - np.abs(y - net)) / 0.008, 0, 1))
-        shadow = np.clip((0.045 - np.minimum(da, db)) / 0.040, 0, 1) * (y < net)
-        base = rgb(p.dye) * ((0.88 + 0.16 * np.cos(x * 16)) * (1 - 0.35 * shadow) * np.where(foot < 0.05, 0.6, 1.0))[..., None]
-        base = base * (1 - cord_[..., None]) + rgb(p.thread) * (0.84 + 0.22 * np.sin((x + y) * 130) ** 2)[..., None] * cord_[..., None]
-        px = (x / 0.24) % 1 - 0.5
-        r_ = np.hypot(px * 0.24, (y - net) * 0.95)
-        ball = np.clip((0.078 - r_) / 0.008, 0, 1)
-        return base * (1 - ball[..., None]) + rgb("#C07A42") * (1.12 - 0.60 * (r_ / 0.078) ** 2 + 0.10 * np.sin(x * 70) * np.sin(y * 90))[..., None] * ball[..., None]
-    elif p.look == "tablet":
-        tall, cell_ = 0.170, 0.130
-        k = np.floor((y - 0.07) / tall)
-        i_ = np.floor(x / cell_)
-        named = (y > 0.07) & (y < 0.07 + tall * np.floor((long - 0.14) / tall * 0.66))
-        marks = wedge_signs(((x / cell_) % 1 - 0.5) * cell_ * 1.06, (((y - 0.07) / tall) % 1 - 0.5) * tall * 1.0, i_ * 12.9 + k * 78.2)
-        short = x < wide / 2 - 0.09 - 0.16 * (np.sin(k * 39.3 + wide * 7) * 0.5 + 0.5)  # lines of names end where they end
-        ink = marks * named * short * (side > 0.075)
-        rule = np.clip(1 - np.abs(((y - 0.07) / tall) % 1 - 0.02) * tall / 0.007, 0, 1) * (side > 0.06) * (y > 0.05) * (foot > 0.06)
-        grain = np.asarray(Image.fromarray((rng.random((max(h // 26, 2), max(w // 60, 2))) * 255).astype(np.uint8)).resize((w, h), Image.BICUBIC)).astype(float) / 255
-        field = (0.90 + 0.20 * grain) * (1 - 0.34 * rule) * np.where(edge < 0.022, 1.42, np.where(edge < 0.044, 0.60, 1.0))
     elif p.look in ("runebands", "wedgebands"):
         tall = long / 4
         k = np.floor(foot / tall)
