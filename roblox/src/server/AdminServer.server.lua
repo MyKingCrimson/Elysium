@@ -667,7 +667,7 @@ local INJURY_DAMAGE = { Bruise = 40, Wound = 80, Break = 1000 }
 local INJURY_MIX = { Head = "Wound", Eyes = "Break", Torso = "Break", Core = "Wound", LeftArm = "Bruise", RightArm = "Break", LeftLeg = "Wound", RightLeg = "Bruise" }
 local INJURY_BY = { Head = "blunt", Eyes = "cut", Torso = "cut", Core = "pierce", LeftArm = "pierce", RightArm = "cut", LeftLeg = "blunt", RightLeg = "cut" }
 -- [ElysiumWounds] optional cause for every region at once, to see each wound on skin, cloth and every armour material
-local INJURY_CAUSES = { cut = true, pierce = true, blunt = true }
+local INJURY_CAUSES = { cut = true, pierce = true, blunt = true, claw = true, bite = true }
 handlers.Injure = function(player, kind, by)
 	if by ~= nil and not INJURY_CAUSES[by] then return { ok = false, msg = "Unknown cause." } end
 	local hook = ServerStorage:FindFirstChild("DamageLimb")

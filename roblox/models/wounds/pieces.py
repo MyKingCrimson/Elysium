@@ -164,6 +164,147 @@ def facets(p):
         shade = sum(c[i] for i in q) / 3; p.f.append(tuple(p.point(v[i], shade, w[i]) for i in q))
     return p
 
+class Rake(Tear):
+    """One claw's tear: it bites in deep, then runs out thin."""
+    def __init__(self, seed, low, rag, bow, slices=26):
+        super().__init__(seed, low, low * .5, (-.75, -.5, .3), rag, bow, slices); self.stations = [-.72, -.25, .4]
+    def taper(self, u): return min(1, max(0, (u + 1) / .22)) ** .7 * max(0, (1 - u) / 1.78) ** .62 if u > -1 else 0
+
+# where the four claws went: middle x, y, length, seed. The outer ones caught later and let go sooner, so no two are alike.
+RAKES = ((-.03, .245, .74, 4), (.0, .075, 1.0, 9), (.02, -.1, .9, 15), (-.1, -.262, .52, 23))
+
+def join(name, parts, hard=False):
+    """Several damages in one mesh. parts: piece, bone prefix, place(x, y) -> (x, y), x scale."""
+    p = Piece(name); p.hard = hard; p.bones = [('Rest', (0, 0, 0), 0, 0)]
+    for q, prefix, place in parts:
+        n = len(p.v); call = lambda b: b if b == 'Rest' else prefix + b
+        p.v += [(*place(x, y), z) for x, y, z in q.v]; p.c += q.c; p.f += [tuple(i + n for i in f) for f in q.f]
+        p.w += [[(call(b), k) for b, k in w] for w in q.w]; p.bones += [(call(b), (*place(at[0], at[1]), 0), shut, high) for b, at, shut, high in q.bones if b != 'Rest']
+    if len(p.bones) == 1: p.bones, p.w = [], [[] for _ in p.v]
+    return p
+
+def raked(name, make):
+    """make(seed) -> one claw's damage; laid out as the four claws ran, a little fanned."""
+    return join(name, [(make(seed), 'ABCD'[k], lambda x, y, x0=x0, y0=y0, long=long: (x0 + x * long, y0 + y + .1 * (y0 * x * long))) for k, (x0, y0, long, seed) in enumerate(RAKES)], getattr(make(4), 'hard', False))
+
+def claw_line(seed, n=30, wide=1):
+    """One claw on skin: a flat ink line, broad where it caught, a hair where it left."""
+    p = Piece(''); rows = []
+    for i in range(n + 1):
+        u = i / n * 2 - 1; w = .0165 * wide * (min(1, (u + 1) / .16) ** .6 * max(0, (1 - u) / 1.84) ** .75) * (1 + .5 * ragged(u * 4, seed)); y = .035 * (1 - u * u) + .014 * noise(u * 3, seed + 2) + .005 * noise(u * 11, seed + 4)
+        k = min(1.999, max(0, u + 1)); b = int(k); ws = clean([('K%d' % (b + 1), 1 - k + b), ('K%d' % (b + 2), k - b)]) # three bones, only to follow a round head or chest
+        rows.append([p.point((u / 2, y + s_ * w, .004 * (s_ == 0)), 1, ws) for s_ in (-1, 0, 1)])
+    p.bones = [('Rest', (0, 0, 0), 0, 0)] + [('K%d' % (i + 1), ((i - 1) / 2, 0, 0), 0, 0) for i in range(3)]
+    p.grid(rows); return p
+
+def teeth():
+    """Two jaws: (x, y, half width, half length, degrees, jaw). The corner teeth went deepest; one of the upper row is missing."""
+    out = []
+    for jaw, (first, last, count, tall) in enumerate(((24, 156, 8, .37), (-150, -30, 7, .33))):
+        for i in range(count):
+            if (jaw, i) == (0, 5): continue
+            a = first + (last - first) * i / (count - 1) + 3.5 * noise(i * 1.7, 31 + jaw); fang = 1.55 if i in (1, count - 2) else 1.1 if i in (0, count - 1) else .85
+            k = fang * (1 + .22 * noise(i * 2.3, 40 + jaw)); r = math.radians(a)
+            out.append((math.cos(r) * .47, math.sin(r) * tall, .021 * k, .036 * k, a - 90 + 9 * noise(i * 3.1, 50 + jaw), jaw))
+    return out
+
+def bite_ink(name):
+    """A bite on skin: a flat ink mark for each tooth, drawn out towards the middle where it dragged."""
+    p = Piece(name); p.bones = [('Rest', (0, 0, 0), 0, 0)]
+    for k, (x, y, w, h, turn, _) in enumerate(teeth()):
+        bone = 'T%d' % (k + 1); p.bones.append((bone, (x, y, 0), 0, 0)); ws = [(bone, 1)]
+        c, s_ = math.cos(math.radians(turn)), math.sin(math.radians(turn)); hub = p.point((x, y, .004), 1, ws); ring = []
+        for i in range(14):
+            a = i / 14 * math.tau; drag = 1.75 if math.sin(a) < 0 else 1; r = 1 + .2 * noise(i * 1.3, k * 7)
+            u, v = math.cos(a) * w * r * (1 if math.sin(a) > 0 else max(.12, 1 + .75 * math.sin(a))), math.sin(a) * h * r * drag
+            ring.append(p.point((x + u * c - v * s_, y + u * s_ + v * c, 0), 1, ws))
+        p.f += [(hub, ring[i], ring[(i + 1) % 14]) for i in range(14)]
+    return p
+
+def bitten(name, lip, roll, rag, part, size=1.5, n=14, floor=None):
+    """What the teeth did to something worn. part: 'edge' the raised borders, 'hole' what is seen through them. Each hole has a bone above and one below."""
+    p = Piece(name); p.bones = [('Rest', (0, 0, 0), 0, 0)]
+    for k, (x, y, w, h, turn, _) in enumerate(teeth()):
+        w, h = w * size, h * size; c, s_ = math.cos(math.radians(turn)), math.sin(math.radians(turn)); names = 'T%dU' % (k + 1), 'T%dL' % (k + 1)
+        def at(i, out, z, shade):
+            a = i / n * math.tau; r = 1 + rag * (.7 * noise(i * 1.31 % 9, k * 5 + 1) + .5 * noise(i * 2.9, k * 5 + 2)); drag = 1.35 if math.sin(a) < 0 else 1
+            u, v = math.cos(a) * (w * r + out), math.sin(a) * (h * r * drag + out); X, Y = u * c - v * s_, u * s_ + v * c; up = min(1, max(0, .5 + Y / (h * 1.2)))
+            return p.point((x + X, y + Y, z), shade, clean([(names[0], up), (names[1], 1 - up)]))
+        p.bones += [(names[0], (x, y + h * .8, 0), -h * .8, lip), (names[1], (x, y - h * .8, 0), h * .8, lip)]
+        if part == 'edge' or floor:
+            if floor: hub = p.point((x, y, .003), .04, [(names[0], .5), (names[1], .5)]); ring = [at(i, 0, .003, .04) for i in range(n)]; p.f += [(hub, ring[i], ring[(i + 1) % n]) for i in range(n)]
+            rows = []
+            for i in range(n + 1):
+                j = i % n; tall = lip * (1 + .5 * noise(j * 1.9, k + 60)) * (1.25 if math.sin(j / n * math.tau) < 0 else .8) # pulled up on the side the jaw dragged to
+                rows.append([at(j, o, z, q) for o, z, q in ((-.002, .002, .12), (.002, tall * .75, .36), (.005, tall, 1), (.01, tall * .8, .97), (.01 + roll * .45, tall * .35, .88), (.01 + roll, .001, .94))])
+            p.grid(rows, flip=True)
+        else:
+            hub = p.point((x, y, .005), .96, [(names[0], .5), (names[1], .5)]); ring = [at(i, .001, .004, .55 if math.sin(i / n * math.tau) > .2 else .9) for i in range(n)]
+            p.f += [(hub, ring[i], ring[(i + 1) % n]) for i in range(n)]
+    return p
+
+def burst_rings(name, places):
+    """Mail that burst: rings standing open along the damage, each twisted its own way. places: (x, y, degrees, weights)"""
+    p = Piece(name)
+    for k, (x, y, turn, ws) in enumerate(places):
+        a0, gap, R = math.radians(turn + 50 * noise(k * 1.7, 3)), 1.1 + .9 * chance(k + 5), .021 * (1 + .18 * noise(k * 2.1, 9)); tilt = .55 * noise(k * 3.3, 14); rows = []
+        for i in range(9):
+            a = a0 + gap / 2 + (math.tau - gap) * i / 8; c, s_ = math.cos(a), math.sin(a); mid = np.array((x + c * R, y + s_ * R, .011 + R * .6 * tilt * s_ + .01 * abs(i - 4) / 4)); out = np.array((c, s_, 0))
+            rows.append([p.point(tuple(mid + (out * math.cos(q) + np.array((0, 0, 1)) * math.sin(q)) * .0052), .62 + .38 * max(0, math.sin(q)), ws) for q in (0, math.tau / 3, math.tau * 2 / 3, math.tau)])
+        p.grid(rows)
+    return p
+
+def rows_of(kind):
+    """Where the thread runs: one row per claw, or one per jaw. { x, y, up, down }"""
+    if kind == 'claw':
+        out = []
+        for x0, y0, long, seed in RAKES:
+            t = Rake(seed, .03, .5, .035); out.append([(x0 + u / 2 * long, y0 + t.centre(u) + .1 * y0 * u / 2 * long, t.half(u, 0), t.half(u, 1)) for u in np.linspace(-.85, .7, 9)])
+        return out
+    return [sorted((x, y, h * 1.2, h * 1.2) for x, y, w, h, _, j in teeth() if j == jaw) for jaw in (0, 1)]
+
+def shallow(t):
+    """The skin right behind torn cloth: lit, with the edge's thin shadow along the top. Never a dark trench."""
+    return lambda u, v: .97 - .5 * ramp(v, .72, 1) - .16 * ramp(-v, -.12, 0)
+
+def strands_loose(p, t):
+    """Short broken threads at the edges of a claw's tear."""
+    for k in range(7):
+        u = -.8 + 1.45 * k / 6 + .06 * noise(k * 1.9, t.seed); lower = k % 2; sign = -1 if lower else 1; w = t.half(u, lower)
+        a = np.array((u / 2, t.centre(u) + sign * (w + .006), .014)); b = a + np.array((.028 * noise(k * 2.7, t.seed + 1), -sign * w * (.7 + .7 * chance(k + t.seed)), -.004)); q = Piece('')
+        tube(q, [tuple(a + (b - a) * i / 4 + np.array((.008 * math.sin(i * 1.4), 0, .008 * math.sin(math.pi * i / 4)))) for i in range(5)], .0042, sides=3)
+        n = len(p.v); p.v += q.v; p.c += [1] * len(q.v); p.f += [tuple(i + n for i in f) for f in q.f]; p.w += [clean(t.weights(u, 'UL'[lower]))] * len(q.v)
+    return p
+
+def mail(seed):
+    t = Rake(seed, .03, .45, .035); places = []
+    for k in range(18):
+        lower = k % 2; u = -.93 + 1.7 * (k // 2) / 8 + .05 * noise(k * 1.3, seed); w = t.half(u, lower); sign = -1 if lower else 1
+        places.append((u / 2, t.centre(u) + sign * (w + .012), 90 * -sign, clean(t.weights(u, 'UL'[lower]))))
+    p = burst_rings('', places); p.bones = t.bones(.01); return p
+
+def bitten_mail(name):
+    places, bones = [], [('Rest', (0, 0, 0), 0, 0)]
+    for k, (x, y, w, h, turn, _) in enumerate(teeth()):
+        w, h = w * 1.35, h * 1.35; names = 'T%dU' % (k + 1), 'T%dL' % (k + 1); bones += [(names[0], (x, y + h * .8, 0), -h * .8, .01), (names[1], (x, y - h * .8, 0), h * .8, .01)]
+        for i in range(4):
+            a = i / 4 * math.tau + .5 + k; places.append((x + math.cos(a) * (w + .012), y + math.sin(a) * (h + .01), math.degrees(a) + 180, [(names[0 if math.sin(a) > 0 else 1], 1)]))
+    p = burst_rings(name, places); p.bones = bones; return p
+
+def creature_pieces():
+    """Claws and teeth. Their own set: the game shows cuts and stabs in their place until these are in the place too."""
+    cloth, hide = (lambda k: Rake(k, .034, .75, .035)), (lambda k: Rake(k, .027, .4, .035)); steel = lambda k: Rake(k, .021, .3, .02, slices=12)
+    ps = [raked('InjuryClawInk', claw_line), raked('InjuryClawHairline', lambda k: claw_line(k, 20, .42)), bite_ink('InjuryBiteInk'),
+        raked('ClawedClothEdge', lambda k: strands_loose(lips('', cloth(k), .02, .03, .9), cloth(k))), raked('ClawedClothHole', lambda k: hole('', cloth(k), shade=shallow(cloth(k)))),
+        raked('ClawedLeatherEdge', lambda k: lips('', hide(k), .021, .026, .4)), raked('ClawedLeatherHole', lambda k: hole('', hide(k), shade=shallow(hide(k)))),
+        raked('ClawedPlateEdge', lambda k: facets(lips('', steel(k), .017, .018, .5, floor=True))),
+        bitten('BittenClothEdge', .015, .02, .6, 'edge', 1.5), bitten('BittenClothHole', .015, .02, .6, 'hole', 1.5),
+        bitten('BittenLeatherEdge', .014, .016, .45, 'edge', 1.35), bitten('BittenLeatherHole', .014, .016, .45, 'hole', 1.35),
+        raked('ClawedMailEdge', mail), bitten_mail('BittenMailEdge'),
+        facets(bitten('BittenPlateEdge', .022, .03, .22, 'edge', 1.3, n=8, floor=True))]
+    for p in ps: p.set = 'Creature'; p.rows = rows_of('bite' if 'Bit' in p.name else 'claw') if p.name.endswith(('Edge', 'Ink')) else None
+    return ps
+
 def pieces():
     cloth = Tear(6, .042, .2, (-.34, .1, .5), .8, .04)
     hide = Tear(21, .036, .125, (-.42, -.08, .3), .42, .035)
@@ -196,11 +337,13 @@ def centred(p):
 def lua(ps, tears):
     r = lambda x: ('%.4f' % x).rstrip('0').rstrip('.').replace('-0.', '-0.') if abs(x) > 5e-5 else '0'
     out = ['--!strict', '-- Purpose: shapes of the damage pieces (made by roblox/models/wounds/pieces.py, do not edit): size, middle, bones, where stitches cross.',
-        '-- Dependencies: none.', '-- Public: WoundPieceData[piece] = { Size, Middle, Bones = { { name, x, y, shut, high } }, Seam = { { x, y, up, down } }, Flap = { x, y, shut } }.',
+        '-- Dependencies: none.', '-- Public: WoundPieceData[piece] = { Size, Middle, Bones = { { name, x, y, shut, high } }, Seam = { { x, y, up, down } }, Flap = { x, y, shut }, Set = the pieces that came in together (none = the first), Rows = several seams: one per claw or jaw }.',
         '-- Studs for a tear one stud long; x along it, y up, z out. shut = how far a bone moves along y to close the tear there, high = how far the edge stands up.', '', 'return {']
     for p in ps:
         mid, size = centred(p); out.append('\t%s = {' % p.name)
         out.append('\t\tSize = Vector3.new(%s), Middle = Vector3.new(%s),' % (', '.join(map(r, size)), ', '.join(map(r, mid))))
+        if getattr(p, 'set', None): out.append('\t\tSet = "%s",' % p.set)
+        if getattr(p, 'rows', None): out.append('\t\tRows = {'); out += ['\t\t\t{ %s },' % ', '.join('{ %s }' % ', '.join(map(r, q)) for q in row) for row in p.rows]; out.append('\t\t},')
         if p.bones:
             out.append('\t\tBones = {'); out += ['\t\t\t{ "%s", %s, %s, %s, %s },' % (n, r(q[0]), r(q[1]), r(s), r(h)) for n, q, s, h in p.bones]; out.append('\t\t},')
         t = tears.get(p.name)
@@ -212,7 +355,7 @@ def lua(ps, tears):
 
 # The importer turns Blender's (x, y, z) into (-x, z, y), and reads a Blender metre as 100 studs without this scale.
 STUDIO_SCALE = 0.01
-SOLO = ('TornClothEdge', 'TornClothHole', 'TornLeatherEdge', 'TornLeatherHole', 'SplitPlateEdge', 'StabbedPlate') # each has its own bones, so its own file
+SOLO = ('TornClothEdge', 'TornClothHole', 'TornLeatherEdge', 'TornLeatherHole', 'SplitPlateEdge', 'StabbedPlate', 'ClawedClothEdge', 'ClawedClothHole', 'ClawedLeatherEdge', 'ClawedLeatherHole', 'ClawedPlateEdge', 'BittenClothEdge', 'BittenClothHole', 'BittenLeatherEdge', 'BittenLeatherHole', 'BittenPlateEdge', 'ClawedMailEdge', 'BittenMailEdge', 'InjuryClawInk', 'InjuryClawHairline', 'InjuryBiteInk') # each has its own bones, so its own file
 
 def fbx(data, solo=SOLO):
     """One file per piece with bones, one for the rest. Vertex colours carry the grey shading, so there is no image to upload."""
@@ -245,7 +388,7 @@ def fbx(data, solo=SOLO):
         bpy.ops.export_scene.fbx(filepath=os.path.join(out, name + '.fbx'), use_selection=True, add_leaf_bones=False, bake_anim=False, global_scale=STUDIO_SCALE, mesh_smooth_type='FACE', colors_type='SRGB')
 
 if __name__ == '__main__':
-    os.makedirs(OUT, exist_ok=True); ps, tears = pieces(); data = {}
+    os.makedirs(OUT, exist_ok=True); ps, tears = pieces(); ps += creature_pieces(); data = {}
     for p in ps:
         n = normals(p); data[p.name] = {'v': np.round(p.v, 4).tolist(), 'n': np.round(n, 3).tolist(), 'c': [round(max(0, min(1, c)), 3) for c in p.c], 'f': [list(map(int, t)) for t in p.f],
             'w': [[[b, round(k, 3)] for b, k in w] for w in p.w] if p.bones else None, 'b': [[n_, list(q), s] for n_, q, s, _ in p.bones]}

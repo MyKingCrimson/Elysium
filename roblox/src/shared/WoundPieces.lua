@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: damage with real depth on hurt bodies (torn cloth and leather, split plate, a flat ink line on skin) and the golden thread that sews it shut (client).
 -- Dependencies: ElysiumTheme, ObjectPool, SpellData (Fx.Mend.Pieces), WoundPieceData, the MeshParts in ReplicatedStorage.WoundPieceMeshes (made by the installer).
--- Public: ready() -> boolean, warm(later), new(options) -> Wound { place(rel), draw(since?), light(color, settle), hide(amount), cleanup(), parts }, pooled().
+-- Public: ready(set?) -> boolean, has(kind) -> boolean, warm(later), new(options) -> Wound { place(rel), draw(since?), light(color, settle), hide(amount), cleanup(), parts }, pooled().
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -26,6 +26,7 @@ export type Options = {
 	turn: number, -- degrees, as placed: only read to follow a Curve
 	healing: boolean, -- false = it is only shown open: no thread is taken from the pool
 	curve: Curve?,
+	wet: string?, -- a key of CFG.Wet; nil = dry
 }
 export type Wound = {
 	place: (rel: CFrame) -> (),
@@ -64,16 +65,27 @@ end
 ---------------------------------------------------------------------------
 -- Pieces
 ---------------------------------------------------------------------------
--- True once every mesh is in the place; until then the drawn sheets of SpellData stand in.
-function Wounds.ready(): boolean
-	if folder and folder.Parent then return true end
-	local found = ReplicatedStorage:FindFirstChild(CFG.Folder)
-	if not found then return false end
-	for name in Data do
-		if not found:FindFirstChild(name) then return false end
+local complete: { [string]: boolean } = {}
+-- True once every mesh of a set is in the place (WoundPieceData: Set; none = the first set). Until then the drawn sheets of
+-- SpellData stand in for the first set, and cuts and stabs for the marks of creatures.
+function Wounds.ready(set: string?): boolean
+	if not folder or not folder.Parent then
+		table.clear(complete)
+		folder = ReplicatedStorage:FindFirstChild(CFG.Folder)
+		if not folder then return false end
 	end
-	folder = found
+	local key = set or "First"
+	if complete[key] then return true end
+	for name, data in Data do
+		if data.Set == set and not (folder :: Instance):FindFirstChild(name) then return false end
+	end
+	complete[key] = true
 	return true
+end
+
+-- Whether the pieces of one kind of damage (a key of CFG.Kinds) are there.
+function Wounds.has(kindName: string): boolean
+	return Wounds.ready(CFG.Kinds[kindName].Set)
 end
 
 local function poolOf(name: string): any
@@ -197,27 +209,42 @@ function Wounds.new(options: Options): Wound
 	local settle: Color3 = lit(CFG.Settle)
 	local color, hot, glows = settle, settle, false -- gold light belongs to Mend: a wound that heals by itself gets the plain thread
 	local material: Enum.Material = kind.Material or Enum.Material.SmoothPlastic
+	local wet = if options.wet then CFG.Wet[options.wet] else nil
+	local inkDark = CFG.InkDark * (if wet then wet.Ink else 1)
+	local skin = options.skin
+	local light = 0.299 * skin.R + 0.587 * skin.G + 0.114 * skin.B
+	local inkColour: Color3 = lit(CFG.Ink):Lerp(Color3.new(0, 0, 0), CFG.InkBlack.Share * math.clamp(1 - light / CFG.InkBlack.Below, 0, 0.5) * 2)
+	local worn: Color3 = if wet and not kind.Material then options.tint:Lerp(Color3.new(0, 0, 0), 1 - wet.Cloth) else options.tint -- metal does not darken
+	local floats: number = if wet then wet.Float else 0
+	local shine: number = if wet and not kind.Material then wet.Shine else 0
 
 	local bent: { Piece } = {} -- pieces with bones: edge and hole
-	local edge = if kind.Edge then take(kind.Edge, even, options, options.tint:Lerp(Color3.new(1, 1, 1), kind.Lighten or 0), material) else nil
+	local edge = if kind.Edge then take(kind.Edge, even, options, worn:Lerp(Color3.new(1, 1, 1), kind.Lighten or 0), material) else nil
 	if edge then table.insert(bent, edge) end
 	if kind.Hole then table.insert(bent, take(kind.Hole, even, options, kind.Inside or options.skin:Lerp(Color3.new(0, 0, 0), CFG.HoleShade), Enum.Material.SmoothPlastic)) end
-	local flap = if kind.Flap and quality >= CFG.FlapFrom then take(kind.Flap, even, options, options.tint, material) else nil
+	local flap = if kind.Flap and quality >= CFG.FlapFrom then take(kind.Flap, even, options, worn, material) else nil
 	local seam: { { number } }? = if kind.Edge then Data[kind.Edge].Seam else nil
+	local rows: { { { number } } }? = if kind.Edge or kind.Ink then Data[kind.Edge or kind.Ink].Rows else nil -- several seams: one per claw or jaw
 	local flapAt: { number }? = if kind.Edge then Data[kind.Edge].Flap else nil
+
+	-- shared pieces keep nothing of the last body they were on
+	for _, piece in { edge or false, flap or false } do
+		if piece then piece.part.Reflectance = shine end
+	end
 
 	-- the flat ink on skin, bare or seen through the hole
 	local ink: Piece? = nil
 	local inkRel = CFrame.identity
 	if kind.Ink and quality >= (if kind.Edge then CFG.FlapFrom else 0) then
 		local share: number = kind.InkShare or 1
-		ink = take(kind.Ink, Vector3.new(length * share, length * share * (kind.InkTall or 1), 1), options, options.skin:Lerp(lit(CFG.Ink), CFG.InkDark), Enum.Material.SmoothPlastic)
+		ink = take(kind.Ink, Vector3.new(length * share, length * share * (kind.InkTall or 1), 1), options, skin:Lerp(inkColour, inkDark), Enum.Material.SmoothPlastic)
+		if kind.Edge and not flapAt then inkRel = CFrame.new(0, 0, CFG.InkBehind * length) end -- the same claws or teeth, seen through the holes they tore
 		if kind.Edge and flapAt then inkRel = CFrame.new(flapAt[1] * length, (flapAt[2] + kind.InkUp) * length, CFG.InkLift) * CFrame.Angles(0, 0, math.rad(8)) end
 	end
 
 	local stitches: { Piece } = {}
-	local count = if options.healing and kind.Stitches then CFG.Stitches[quality] or 0 else 0
-	if kind.Stitches then count = math.min(count, math.max(2, math.ceil(length / CFG.StitchGap))) end
+	local count = if options.healing and kind.Stitches then math.ceil((CFG.Stitches[quality] or 0) * (kind.Stitch or 1)) else 0
+	if kind.Stitches then count = math.min(count, math.max(2, math.ceil(length * (kind.Stitch or 1) / CFG.StitchGap))) end
 	local thin = math.clamp(length / 0.8, 0.55, 1.25) -- a small cut is sewn with a finer thread
 	for _ = 1, count do
 		local stitch = take("GoldStitch", even, options, color, Enum.Material.SmoothPlastic)
@@ -247,10 +274,15 @@ function Wounds.new(options: Options): Wound
 		end
 	end
 
+	-- flat ink with bones lies down on a round head or chest; it never moves again
+	for _, rest in if ink then ink.rests else {} do
+		rest.bone.Transform = CFrame.new(rest.back * Vector3.new(0, 0, fall(rest.x * length, rest.y * length)))
+	end
+
 	local function fold(shut: number)
 		if not flap or not flapAt then return end
 		local x, y = flapAt[1] * length, (flapAt[2] + flapAt[3] * shut) * length
-		local hinge = CFrame.new(x, y, fall(x, y) + CFG.FlapLift * length * shut) * CFrame.Angles(-CFG.FlapTurn * shut, 0, 0)
+		local hinge = CFrame.new(x, y, fall(x, y) + CFG.FlapLift * length * shut) * CFrame.Angles(-CFG.FlapTurn * shut - floats * (1 - shut), 0, 0)
 		flap.weld.C0 = base * hinge * CFrame.new(flap.middle)
 	end
 
@@ -315,7 +347,7 @@ function Wounds.new(options: Options): Wound
 				ink.part.Transparency = span(since, 0, TIME.Shut[2] / 2)
 			else
 				-- bare skin: the line pales into a faint scar, then nothing
-				ink.part.Color = options.skin:Lerp(lit(CFG.Ink), CFG.InkDark * (1 - closed)):Lerp(Color3.new(1, 1, 1), CFG.Scar * closed)
+				ink.part.Color = skin:Lerp(inkColour, inkDark * (1 - closed)):Lerp(Color3.new(1, 1, 1), CFG.Scar * closed)
 				ink.part.Transparency = 0.45 * closed + 0.55 * span(since, TIME.Sink[1], TIME.Sink[2])
 			end
 		end
@@ -330,9 +362,17 @@ function Wounds.new(options: Options): Wound
 			local at = (index - 0.5) / count
 			local x = (at - 0.5) * CFG.StitchSpread
 			local y, up, down = 0, kind.Reach or 0.05, kind.Reach or 0.05
-			if seam then y, up, down = seamAt(seam, x) end
+			if rows then
+				-- the needle goes from seam to seam as it runs along; each holds its own share of the stitches
+				local row = rows[(index - 1) % #rows + 1]
+				x = row[1][1] + (row[#row][1] - row[1][1]) * (math.floor((index - 1) / #rows) + 0.5) / math.ceil(count / #rows)
+				y, up, down = seamAt(row, x)
+			elseif seam then
+				y, up, down = seamAt(seam, x)
+			end
 			local k = shut(x)
-			local top, bottom = up * (1 - k) + CFG.StitchOver, down * (1 - k) + CFG.StitchOver
+			local over: number = kind.Over or CFG.StitchOver
+			local top, bottom = up * (1 - k) + over, down * (1 - k) + over
 			local tall = (top + bottom) * length * (1 + CFG.StitchVary * uneven(index, 1))
 			local middle = (y + (top - bottom) / 2) * length
 			if head * count >= index - 1 then tipX, tipY = x * length, middle + tall * (0.5 - (head * count - index + 1)) * (if index % 2 == 0 then -1 else 1) end

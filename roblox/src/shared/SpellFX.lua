@@ -1614,6 +1614,8 @@ end
 -- Where each held injury was put, so that it is healed on the same spot although hoods and straps have moved since. Goes with the character.
 local settled: { [Model]: { [string]: { seed: number?, shift: Vector3 } } } = setmetatable({}, { __mode = "k" }) :: any
 
+local wetBodies: { [Model]: string? } = setmetatable({}, { __mode = "k" }) :: any -- see Fx.setWet
+
 local function settle(character: Model, regionId: string, seed: number?, shift: Vector3)
 	local list = settled[character] or {}
 	settled[character] = list
@@ -1630,6 +1632,9 @@ local function recipeFor(regionId: string, severity: number | string): any
 	local key = groupOf(regionId)
 	if type(severity) == "string" then
 		local group = MEND.Anatomy and MEND.Anatomy[key]
+		-- what claws and teeth leave needs meshes of its own: a cut or stab until they are in the place
+		local cause = string.sub(severity, 1, -2)
+		if MEND.Creature[cause] and not WoundPieces.ready("Creature") then severity = MEND.Creature[cause] .. string.sub(severity, -1) end
 		return group and group[severity]
 	end
 	local set = MEND[SEVERITY[severity] or ""]
@@ -1640,7 +1645,7 @@ end
 -- healing: the piece will be sewn shut now, so it takes its thread with it (WoundPieces).
 local function makeMark(character: Model, regionId: string, def: any, armour: { [string]: { BasePart } }, vary: Vector3, healing: boolean): LiveMark?
 	-- the flat drawings that pieces with real depth replace, and the pieces themselves while their meshes are not in the place
-	local built = WoundPieces.ready()
+	local built = WoundPieces.ready() and (def.piece == nil or WoundPieces.has(def.piece))
 	if (def.flat and built) or (def.piece and not built) or (def.healing and not healing) then return nil end
 	local names = LimbData.Parts[regionId]
 	local side = LimbData.Side[regionId] or 0
@@ -1717,9 +1722,16 @@ local function makeMark(character: Model, regionId: string, def: any, armour: { 
 				return sunkAt(host, axes[1], middle - axes[2] * x + axes[3] * y) - deep
 			end
 		end
+		if not cover and MEND.Round[host.Name] then
+			-- round about its height, as seat() reads it: what lies beside the middle lies further back
+			local radius = math.abs(axes[1]:Dot((measure or host).Size)) / 2 * MEND.Round[host.Name]
+			curve = function(x: number): number
+				return radius - math.sqrt(math.max(0, radius * radius - x * x))
+			end
+		end
 		local wound = WoundPieces.new({ kind = def.piece, length = def.long, host = host, parent = fxFolder(),
 			tint = if garment then garment:Lerp(Color3.new(0, 0, 0), MEND.Pieces.DrawnShade) elseif piece then pieceColor(piece) else host.Color, skin = host.Color,
-			quality = level(), turn = turn, healing = healing, curve = curve })
+			quality = level(), turn = turn, healing = healing, curve = curve, wet = wetBodies[character] })
 		local spot, across, top, out = seat(live, MEND.Pieces.Lift)
 		wound.place(CFrame.fromMatrix(spot, -across, top, out) * CFrame.Angles(0, 0, math.rad(turn)))
 		wound.draw(nil)
@@ -2023,6 +2035,11 @@ function Fx.setInjuriesShown(on: boolean)
 		LimbMend.warm(BuildQueue.idle)
 	end
 	injuriesShown = on
+end
+
+-- A body in the water ("under"), or out of it with its clothes still wet ("soaked"); nil = dry. Read when marks are made: InjuryFX makes them anew.
+function Fx.setWet(character: Model, state: string?)
+	wetBodies[character] = state
 end
 
 function Fx.holdShare(): number

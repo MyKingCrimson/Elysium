@@ -4,8 +4,9 @@ local fails = 0
 local function check(ok, what) if not ok then fails += 1 if fails <= 20 then print("FAIL " .. what) end end end
 local templates = Instance.new("Folder")
 templates.Name = "WoundPieceMeshes"
-local function install()
+local function install(without)
 	for name, data in WoundPieceData do
+		if data.Set and data.Set == without then continue end
 		local part = Instance.new("MeshPart")
 		part.Name = name
 		part.Size = data.Size
@@ -67,7 +68,7 @@ local function body(cover)
 	return char
 end
 local LOOKS = {}
-for _, cause in { "cut", "pierce", "blunt" } do for tier = 1, 3 do table.insert(LOOKS, cause .. tier) end end
+for _, cause in { "cut", "pierce", "blunt", "claw", "bite" } do for tier = 1, 3 do table.insert(LOOKS, cause .. tier) end end
 local REGIONS = { "Head", "Eyes", "Torso", "Core", "LeftArm", "RightLeg" }
 local function fxParts() local f = workspace:FindFirstChild("ElysiumFx") or workspace:FindFirstChild("SpellFX") if f then return #f._kids end local n = 0 for _, k in workspace._kids do if k.ClassName == "Folder" then n += #k._kids end end return n end
 -- a mesh in a left-handed frame is inside out: only its far side is drawn (seen in Studio, Dec 22)
@@ -335,6 +336,26 @@ local function crowds()
 	for _ = 1, 400 do tick(1 / 60) end
 	check(parts() == 0 and next(moved) == nil, "and nothing is left")
 	for _, char in tagged do check(not hiddenPart(char), "no limb stays hidden") end
+	-- into the sea and out again: the marks are made anew, dry ones look as before
+	do
+		local char = tagged[1] -- a drawn garment
+		local function shade() for _, f in workspace._kids do if f.ClassName == "Folder" then for _, p in f:GetDescendants() do if string.find(p.Name, "Edge") then return p.Color.R, p.Reflectance end end end end return 0, 0 end
+		for _, other in tagged do if other ~= char then InjuryFX._untrack(other) end end
+		char:SetAttribute("LimbHurt_Torso", "claw") char:SetAttribute("Limb_Torso", 40)
+		for _ = 1, 90 do tick(1 / 60) end
+		local dry = shade()
+		char:SetAttribute("SeaSwim", true) char:SetAttribute("Swim", "under")
+		for _ = 1, 90 do tick(1 / 60) end
+		local under, matte = shade()
+		char:SetAttribute("SeaSwim", nil) char:SetAttribute("Swim", nil)
+		for _ = 1, 90 do tick(1 / 60) end
+		local soaked, shine = shade()
+		for _ = 1, 46 * 60 do tick(1 / 60) end
+		local again, dull = shade()
+		check(dry > under and under > soaked and shine > 0 and matte == 0 and again == dry and dull == 0, string.format("wet edges: dry %.2f, under %.2f, soaked %.2f, dried %.2f", dry, under, soaked, again))
+		char:SetAttribute("Limb_Torso", 100)
+		for _ = 1, 300 do tick(1 / 60) end
+	end
 	-- gone while waiting
 	for _, char in tagged do for _, region in { "LeftArm", "RightLeg" } do SpellFX.regrow(char, region, 0) end char:SetAttribute("Limb_Torso", 40) char.Parent = nil InjuryFX._untrack(char) end
 	for _ = 1, 60 do tick(1 / 60) end
@@ -343,6 +364,9 @@ local function crowds()
 end
 if not DUMP then
 	sweep("drawings only", 3)
+	install("Creature")
+	sweep("without the creatures' meshes", 3)
+	for _, kid in templates:GetChildren() do kid.Parent = nil end
 	install()
 	for level = 0, 3 do sweep("pieces", level) end
 	-- a strap over the usual place: the tear moves off it, and is healed where it was held
@@ -399,7 +423,7 @@ if not DUMP then
 	limbs()
 	crowds()
 	print(string.format("pieces check: %d failures", fails))
-elseif DUMP == "wounds" then
+elseif DUMP == "wounds" or DUMP == "creature" then
 	install()
 	quality = 3
 	local function hex(c) return string.format("[%.4f,%.4f,%.4f]", c.R, c.G, c.B) end
@@ -410,17 +434,55 @@ elseif DUMP == "wounds" then
 		for _, f in workspace._kids do
 			if f.ClassName ~= "Folder" then continue end
 			for _, part in f:GetDescendants() do
+				if part.Name == "FxCard" and part.Parent then -- a drawing: which cell of which sheet, for creature.html
+					for _, face in part:GetChildren() do
+						if face.ClassName ~= "Texture" or face.Transparency >= 1 then continue end
+						for image, cell in SpellData.Fx.Mend.Images do
+							if face.Texture == "rbxassetid://" .. SpellData.Fx.Mend.Sheets[cell[1]] and face:GetAttribute("Col") == cell[2] and face:GetAttribute("Row") == cell[3] then
+								local weld = part:FindFirstChild("Hold")
+								table.insert(rows, string.format('{"n":"card","img":"%s","m":%s,"s":[%.4f,%.4f,%.4f],"c":%s,"o":%.3f}', image, mat(weld.Part0.CFrame * weld.C0), part.Size.X, part.Size.Y, part.Size.Z, hex(face.Color3), 1 - face.Transparency))
+							end
+						end
+					end
+				end
 				if (part.ClassName ~= "MeshPart" and part.Name ~= "Needle") or part.Transparency >= 1 then continue end
 				local weld = part:FindFirstChild("Hold")
 				local at = weld.Part0.CFrame * weld.C0
 				local bones = {}
 				for _, b in part._kids do if b.ClassName == "Bone" then local t = b.CFrame.Rotation * b.Transform.Position table.insert(bones, string.format('"%s":[%.4f,%.4f]', b.Name, t.Y, t.Z)) end end
 				local light = part:FindFirstChild("Light")
-				table.insert(rows, string.format('{"n":"%s","m":%s,"s":[%.4f,%.4f,%.4f],"c":%s,"o":%.3f,"neon":%s,"mat":"%s","b":{%s},"l":%.3f}', part.Name, mat(at), part.Size.X, part.Size.Y, part.Size.Z, hex(part.Color), 1 - part.Transparency,
-					tostring(part.Material == "Material.Neon"), part.Material, table.concat(bones, ","), light and light.Brightness or 0))
+				table.insert(rows, string.format('{"n":"%s","m":%s,"s":[%.4f,%.4f,%.4f],"c":%s,"o":%.3f,"neon":%s,"mat":"%s","b":{%s},"l":%.3f,"r":%.3f}', part.Name, mat(at), part.Size.X, part.Size.Y, part.Size.Z, hex(part.Color), 1 - part.Transparency,
+					tostring(part.Material == "Material.Neon"), part.Material, table.concat(bones, ","), light and light.Brightness or 0, part.Reflectance or 0))
 			end
 		end
 		print("@" .. string.format('{"t":%.3f,"p":[%s]}', since, table.concat(rows, ",")))
+	end
+	if DUMP == "creature" then
+		-- what claws and teeth leave, on every surface, dry and wet, open and as it closes
+		local sets = {}
+		for _, cause in { "claw", "bite" } do
+			for _, cover in { "bare", "dark", "garment", "leather", "mail", "plate" } do table.insert(sets, { cover, cause, "dry" }) end
+			for _, cover in { "bare", "garment", "leather" } do for _, wet in { "under", "soaked" } do table.insert(sets, { cover, cause, wet }) end end
+		end
+		for _, wet in { "dry", "under", "soaked" } do table.insert(sets, { "garment", "cut", wet }) end
+		for _, set in sets do
+			local cover, cause, wet = set[1], set[2], set[3]
+			SKIN = if cover == "dark" then Color3.fromRGB(62, 42, 34) else Color3.fromRGB(184, 128, 94)
+			local char = body(if cover == "dark" then "bare" else cover)
+			SpellFX.setWet(char, if wet == "dry" then nil else wet)
+			print(string.format('#{"cover":"%s","cause":"%s","wet":"%s"}', cover, cause, wet))
+			local tiers = { Torso = 3, LeftArm = 2, RightLeg = 2, RightArm = 1, Head = 1 }
+			local drops = {}
+			for region, tier in tiers do table.insert(drops, SpellFX.hold(char, region, cause .. tier, 5)) end
+			show(char, -1)
+			for _, drop in drops do drop() end
+			for region, tier in tiers do SpellFX.mend(char, region, cause .. tier, 0, SpellFX.holdShare(), 5) end
+			strandsLand(char, 0.3)
+			for i = 1, 78 do tick(1 / 30) if i % 3 == 0 then show(char, i / 30 - 0.3) end end
+			for _ = 1, 30 do tick(1 / 30) end
+			char.Parent = nil
+		end
+		return
 	end
 	for _, cover in { "bare", "garment", "leather", "plate" } do
 		local char = body(cover)

@@ -391,6 +391,10 @@ local PIECE_WORN = {
 	plate = { cut = { nil :: any, { "Plate", 1 }, { "Plate", 1.25 } }, pierce = { nil :: any, { "PlateHole", 0.34 }, { "PlateHole", 0.46 } } },
 	mail = { cut = { nil :: any, { "Mail", 0.9 }, { "Mail", 1.15 } }, pierce = { nil :: any, { "Mail", 0.36 }, { "Mail", 0.48 } } },
 }
+for material, name in { cloth = "Cloth", leather = "Leather", plate = "Plate", mail = "Mail" } do
+	PIECE_WORN[material].claw = { { "Claw" .. name, 0.75 }, { "Claw" .. name, 1.1 }, { "Claw" .. name, 1.35 } }
+	PIECE_WORN[material].bite = { { "Bite" .. name, 0.6 }, { "Bite" .. name, 0.8 }, { "Bite" .. name, 1 } }
+end
 -- how damage lies on each region: share of its torso length, degrees
 local PIECE_FIT = { Head = { 0.55, 14 }, Eyes = { 0.4, 10 }, Torso = { 1, 24 }, Core = { 0.55, -8 }, Arm = { 0.6, -30 }, Leg = { 0.62, 26 } }
 -- skin drawings that become a flat ink line or dot: { kind, length as a share of the drawing's width }
@@ -424,12 +428,12 @@ local function anatomy(group: string, skin: { { any } }, worn: { [string]: { { a
 		if built then
 			mark(marks, { face = face, at = at, size = { 1 }, turn = k[6], shade = "Skin", piece = built[1], long = math.min(k[3], studs) * built[2], t = T_WOUND, part = part,
 				on = "bare", square = true })
-		elseif PIECE_RING[k[1]] then
+		elseif PIECE_RING[k[1]] and (k :: any).ring ~= false then
 			mark(marks, { face = face, at = at, size = { 1 }, shade = "Skin", piece = "Ring", long = math.min(k[3], studs) * 0.8, t = T_WOUND, part = part, on = "bare", square = true,
 				min = 1, healing = true })
 		end
-		mark(marks, { face = face, at = at, size = { size }, turn = k[6], shade = "Skin", draw = k[1], variant = k[2], single = SINGLE[k[1]],
-			layer = 3 + index, t = T_WOUND, part = part, on = if CLOSED[k[1]] then "bare" else "open", square = true, flat = built ~= nil })
+		if k[1] then mark(marks, { face = face, at = at, size = { size }, turn = k[6], shade = "Skin", draw = k[1], variant = k[2], single = SINGLE[k[1]],
+			layer = 3 + index, t = T_WOUND, part = part, on = if CLOSED[k[1]] then "bare" else "open", square = true, flat = built ~= nil }) end
 		if k[7] then
 			-- two runs of blood hang from the lower lip, one long, one short; quality 1 and up
 			for run = 1, 2 do
@@ -518,6 +522,31 @@ SKIN.Leg = {
 	blunt = { { { "Bruise", 2, 0.55, 0, 0, 0 }, { "Graze", 2, 0.6, 0, 0.05, 80 } }, SKIN.Arm.blunt[2], SKIN.Arm.blunt[3] },
 }
 
+-- Claws and teeth: one flat ink mark at { studs long, across, up, degrees }, with a bruise under the worst bite. No drawing stands behind them.
+local CREATURE = {
+	Head = { claw = { 0.7, 0.18, -0.55, -62 }, bite = { 0.52, 0.2, -0.68, -12 } },
+	Eyes = { claw = { 0.62, -0.02, -0.12, 62 }, bite = { 0.46, -0.06, -0.42, 14 } },
+	Torso = { claw = { 1.15, 0.12, 0, 28 }, bite = { 0.95, 0.12, 0, 14 } },
+	Core = { claw = { 1, 0, 0, -20 }, bite = { 0.85, 0, 0, -8 } },
+	Arm = { claw = { 0.85, 0, 0, 62 }, bite = { 0.72, 0, 0, 82 } },
+	Leg = { claw = { 0.9, 0, 0, 58 }, bite = { 0.76, 0, 0, 84 } },
+}
+local BY_TIER = { 0.72, 0.88, 1 } -- how large, for tiers 1..3
+WORN.claw, WORN.bite = WORN.cut, WORN.pierce
+for group, list in CREATURE do
+	for cause, k in list do
+		local tiers = {}
+		for tier = 1, 3 do
+			local long = k[1] * BY_TIER[tier]
+			-- one piece as long as given: { drawing (none), variant, studs, across, up, degrees, blood, piece }
+			local skin = { { false, 1, long, k[2], k[3], k[4], false, { if cause == "claw" then "ClawSkin" else "BiteSkin", 1 } } } :: { any }
+			if tier == 3 and cause == "bite" and group ~= "Eyes" then table.insert(skin, 1, { "Bruise", 1, long * 1.7, k[2], k[3], 0, ring = false }) end -- the jaws pressed; one ring heals both
+			tiers[tier] = skin
+		end
+		(SKIN :: any)[group][cause] = tiers
+	end
+end
+
 local function anatomyAll(): { [string]: { [string]: Recipe } }
 	local all: { [string]: { [string]: Recipe } } = {}
 	for group, causes in SKIN do
@@ -534,6 +563,7 @@ end
 
 local MEND = {
 	-- shades: a key of ElysiumTheme.Color, a Color3, or "Skin" (the part's own colour)
+	Creature = { claw = "cut", bite = "pierce" }, -- causes whose marks need the meshes of the set "Creature", and what they are shown as without them
 	Shades = {
 		Bone = Color3.fromRGB(226, 216, 196),
 		Muscle = "Health",
@@ -582,14 +612,31 @@ local MEND = {
 			Line = { Ink = "InjuryInkLine", Stitches = true, Reach = 0.035 },
 			Dot = { Ink = "InjuryInkDot", Stitches = true, Reach = 0.25 },
 			Ring = { Ring = true },
+			-- what claws and teeth leave. Set = the meshes that came in together, Stitch = share of the usual number of stitches, Over = how far one reaches past the edge
+			ClawCloth = { Set = "Creature", Edge = "ClawedClothEdge", Hole = "ClawedClothHole", Ink = "InjuryClawHairline", Stitches = true, Stitch = 1.5, Over = 0.035 },
+			ClawLeather = { Set = "Creature", Edge = "ClawedLeatherEdge", Sink = 1.4, Hole = "ClawedLeatherHole", Ink = "InjuryClawHairline", Stitches = true, Stitch = 1.5, Over = 0.035 },
+			ClawMail = { Set = "Creature", Edge = "ClawedMailEdge", Sink = 1.4, Hole = "ClawedLeatherHole", Inside = Color3.fromRGB(30, 27, 28), Stitches = true, Stitch = 1.5, Over = 0.035 },
+			ClawPlate = { Set = "Creature", Edge = "ClawedPlateEdge", Sink = 1.35, Material = Enum.Material.Metal, Lighten = 0.25, Stitches = true, Stitch = 1.5, Over = 0.035 },
+			ClawSkin = { Set = "Creature", Ink = "InjuryClawInk", Stitches = true, Stitch = 1.5, Over = 0.035 },
+			BiteCloth = { Set = "Creature", Edge = "BittenClothEdge", Hole = "BittenClothHole", Stitches = true, Stitch = 1.5, Over = 0.02 },
+			BiteLeather = { Set = "Creature", Edge = "BittenLeatherEdge", Sink = 1.4, Hole = "BittenLeatherHole", Stitches = true, Stitch = 1.5, Over = 0.02 },
+			BiteMail = { Set = "Creature", Edge = "BittenMailEdge", Sink = 1.4, Hole = "BittenLeatherHole", Inside = Color3.fromRGB(30, 27, 28), Stitches = true, Stitch = 1.5, Over = 0.02 },
+			BitePlate = { Set = "Creature", Edge = "BittenPlateEdge", Sink = 1.35, Material = Enum.Material.Metal, Lighten = 0.25, Stitches = true, Stitch = 1.5, Over = 0.02 },
+			BiteSkin = { Set = "Creature", Ink = "InjuryBiteInk", Ring = true }, -- drawn together by one ring: a thread per tooth would be a comb
 		} :: { [string]: any },
 		Time = { -- seconds after the thread lands
 			Run = 0.42, Shut = { 0.12, 0.62 }, Flash = 0.68, FlashWide = 0.12, Cool = { 0.72, 0.98 }, Sink = { 1.15, 1.7 }, Gone = { 0.85, 1.25 }, HoleGone = { 0.5, 0.64 }, FlapGone = { 0.5, 0.75 }, Ring = { 0.05, 0.85 },
 		},
 		Settle = "Verdigris", HotWhite = 0.25,
-		Ink = Color3.fromRGB(38, 24, 28), InkDark = 0.85, InkLift = 0.014, Scar = 0.22, HoleShade = 0.15, EdgeSink = 0.85,
+		Ink = Color3.fromRGB(38, 24, 28), InkDark = 0.85, InkBehind = 0.012, InkBlack = { Below = 0.4, Share = 0.85 }, -- on skin darker than Below the ink goes this far to black, or it is lost there
+		 InkLift = 0.014, Scar = 0.22, HoleShade = 0.15, EdgeSink = 0.85,
 		Stitches = { [0] = 3, 5, 6, 8 }, StitchGap = 0.1, StitchSpread = 0.84, StitchOver = 0.07, StitchThick = 0.021, StitchWide = 0.082, StitchLean = 10, StitchVary = 0.15, -- Gap, Thick and Wide in studs: short damage gets fewer
 		SinkDeep = 0.03, -- studs
+		-- in the sea and just out of it: worn edges go dark (share left of their colour) and shine a little, ink on skin is washed out (share left), a flap floats out (radians)
+		Wet = {
+			under = { Cloth = 0.72, Shine = 0, Ink = 0.72, Float = 0.95 },
+			soaked = { Cloth = 0.6, Shine = 0.04, Ink = 0.82, Float = 0 },
+		} :: { [string]: any },
 		FlapFrom = 1, FlapTurn = 2.9, FlapLift = 0.08, -- Turn in radians
 		Lamps = 6, LampFrom = 2, LampRange = 4, LampLight = 0.3, Needle = 0.035, NeedleSoft = 0.35, NeedleUp = 0.07, -- lights alive at once on this client, all without shadows; studs
 		Lift = 0.012, -- studs off the surface

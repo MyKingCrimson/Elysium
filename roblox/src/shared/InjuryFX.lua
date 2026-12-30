@@ -22,7 +22,13 @@ local CFG = {
 		cut = { { 1 }, { 2 }, { 2, 1 } },
 		pierce = { { 1 }, { 4 }, { 4, 1 } },
 		blunt = { { 1 }, { 5 }, { 5 } },
+		claw = { { 1 }, { 2 }, { 2, 1 } },
+		bite = { { 1 }, { 4 }, { 4, 1 } },
 	},
+	-- wet wounds: SeaSwim (true while afloat) and Swim ("under" below the surface) are written by the sea and diving clients
+	Swimming = "SeaSwim",
+	Depth = "Swim",
+	DryAfter = 45, -- seconds out of the water until clothes are dry
 	-- Anatomical looks (Dec 17): a region wears SpellData.Fx.Mend.Anatomy[group]["<cause><tier>"], one look that
 	-- covers bare skin, drawn garments and every armour material. false = the numbered Looks above.
 	Anatomy = true,
@@ -46,6 +52,8 @@ type Body = {
 	looks: { [string]: { number | string } }, -- what each region wears now, so it closes as what it was
 	seed: { [string]: number }, -- sets one injury apart from the next (SpellFX Vary)
 	token: { [string]: number }, -- bumped per region so a late redraw of an older state is dropped
+	wet: string?, -- "under", "soaked" or nil, as its marks show it now
+	dries: number, -- when it is dry again (os.clock)
 	changed: RBXScriptConnection,
 	dressed: RBXScriptConnection,
 }
@@ -119,6 +127,25 @@ local function showSoon(body: Body, regionId: string)
 		body.waiting[regionId] = nil
 		if bodies[body.character] == body and body.near then show(body, regionId) end
 	end)
+end
+
+-- Marks of a body that went under, came out or dried are made anew, a few a frame.
+local function wetness(body: Body)
+	local character, now = body.character, os.clock()
+	local state: string? = nil
+	if character:GetAttribute(CFG.Swimming) == true then
+		state = if character:GetAttribute(CFG.Depth) == "under" then "under" else "soaked"
+		body.dries = now + CFG.DryAfter
+	elseif now < body.dries then
+		state = "soaked"
+	end
+	if state == body.wet then return end
+	body.wet = state
+	SpellFX.setWet(character, state)
+	if not body.near then return end
+	for regionId in body.held do
+		showSoon(body, regionId)
+	end
 end
 
 -- A region's state changed. Worse: the new marks appear. Better: the old marks close in view, then what is left shows.
@@ -203,6 +230,8 @@ local function track(character: Instance)
 		character = character,
 		near = false,
 		distance = 0,
+		wet = nil,
+		dries = 0,
 		waiting = {},
 		tiers = {},
 		held = {},
@@ -237,6 +266,7 @@ local function checkRange()
 		local root = character:FindFirstChild("HumanoidRootPart")
 		local distance = if root and root:IsA("BasePart") then (root.Position - eye).Magnitude else math.huge
 		body.distance = distance
+		wetness(body)
 		if distance <= CFG.Range then
 			table.insert(inRange, { body = body, distance = distance })
 		else

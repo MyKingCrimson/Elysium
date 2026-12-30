@@ -1,5 +1,5 @@
-"""Runs the game's SpellFX + WoundPieces in the Luau CLI (path in LUAU). python3 run_check.py [--dump frames.js | --limb frames.js]
---dump draws wounds sewn (heal.html), --limb a broken arm and leg mending (limb.html)."""
+"""Runs the game's SpellFX + WoundPieces in the Luau CLI (path in LUAU). python3 run_check.py [--dump frames.js | --limb frames.js | --creature frames.js]
+--dump draws wounds sewn (heal.html), --limb a broken arm and leg mending (limb.html), --creature claws and teeth, dry and wet (creature.html)."""
 import os, re, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.abspath(os.path.join(HERE, '..', '..', '..', 'src', 'shared'))
@@ -21,9 +21,9 @@ sigil = 'local SigilFX = { ready = function() return true end, landTime = functi
 waist = 'local WAIST = false\nlocal RaceBodies = { sunk = function(part, face, x, y) return if WAIST and part.Name == "UpperTorso" then 0.15 * (1 - math.min(1, math.abs(y) * 2)) else 0 end }\n'
 injury = read(os.path.join(SHARED, 'InjuryFX.lua')).replace('\nreturn Injury\n', '\nInjury._track, Injury._untrack = track, untrack\nreturn Injury\n')
 injury = re.sub(r'local function quality\(\): number.*?\nend\n', 'local function quality(): number return 3 end\n', injury, flags=re.S)
-dump = sys.argv[2] if '--dump' in sys.argv or '--limb' in sys.argv else None
+dump = sys.argv[2] if len(sys.argv) > 2 else None
 limb = 'local LimbData = { Regions = { "Head", "Eyes", "Torso", "Core", "LeftArm", "RightArm", "LeftLeg", "RightLeg" }, condition = function(hp, broken) return { id = if broken or hp <= 0 then "broken" elseif hp >= 76 then "healthy" elseif hp >= 41 then "bruised" else "wounded" } end, Side = { LeftArm = -1, RightArm = 1, LeftLeg = -1, RightLeg = 1 }, Parts = {' + re.search(r'^L\.Parts = \{(.*?)^\}', read(os.path.join(SHARED, 'LimbData.lua')), flags=re.S | re.M).group(1) + '} }\n'
-code = read(os.path.join(HERE, 'stubs.luau')) + 'local quality = 3\nlocal strandsLand\nlocal DUMP = %s\n' % (('"limb"' if '--limb' in sys.argv else '"wounds"') if dump else 'nil') + theme + limb + 'local moved = {}\nlocal CharacterLayers = { move = function(_, owner, add) moved[owner] = add end, get = function() return {} end }\n' + sigil + waist \
+code = read(os.path.join(HERE, 'stubs.luau')) + 'local quality = 3\nlocal strandsLand\nlocal DUMP = %s\n' % ('"%s"' % {'--limb': 'limb', '--creature': 'creature'}.get(sys.argv[1], 'wounds') if dump else 'nil') + theme + limb + 'local moved = {}\nlocal CharacterLayers = { move = function(_, owner, add) moved[owner] = add end, get = function() return {} end }\n' + sigil + waist \
     + ''.join(module(n) for n in ('ObjectPool', 'BuildQueue', 'SpellData', 'WoundPieceData', 'WoundPieces', 'MendBody', 'MendPieceData', 'LimbMend')) + module('SpellFX', fx) + module('InjuryFX', injury) + read(os.path.join(HERE, 'check_pieces.luau'))
 with tempfile.NamedTemporaryFile('w', suffix='.luau', delete=False) as f: f.write(code)
 out = subprocess.run([os.environ.get('LUAU', 'luau'), f.name], capture_output=True, text=True)
