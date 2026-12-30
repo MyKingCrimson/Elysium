@@ -69,6 +69,13 @@ Config.Weight = {
 	Stone = 21, -- with a diving stone in the arms
 }
 
+-- The sack that hangs from the right hand of one who sinks under a load (DiveSack). The pose of sinking needs it: without a load a body in plate only treads on the way down.
+Config.Sack = {
+	From = 0.5, -- share of the carry limit, as Weight.PackFrom: from here on the pack pulls
+	Fall = 4, Still = 5, -- others are seen sinking when they fall this fast and hardly swim (studs a second)
+	Rope = 0.6, Trail = 0.09, TrailMost = 0.6, Follow = 5, Fade = 0.25, -- studs; how far it trails for each stud a second; how quickly it follows; seconds it takes to come and go
+}
+
 Config.Move = {
 	Enter = 4.2, Leave = 3.4, -- depth at which feet lose the ground, and find it again (as SeaConfig.Swim)
 	Float = 1.1, FloatBreast = 0.65, FloatLying = 0.64, CrawlLie = 1.27, -- the middle rides this far under the surface: upright, in the breaststroke, lying in the crawl; how far the crawl lies forward (radians): head and shoulders out, hips and legs under
@@ -700,10 +707,10 @@ end
 local LONG_X = { { 0, 178 }, { 0.2, 176 }, { 0.3, 148 }, { 0.39, 96 }, { 0.47, 46 }, { 0.55, 6 }, { 0.68, 0 }, { 0.78, 34 }, { 0.86, 112 }, { 0.95, 174 } }
 local LONG_Z = { { 0, -4 }, { 0.2, -2 }, { 0.3, 38 }, { 0.39, 54 }, { 0.47, 30 }, { 0.55, 8 }, { 0.68, 9 }, { 0.78, -2 }, { 0.86, -9 }, { 0.95, -5 } }
 local LONG_E = { { 0, 3 }, { 0.2, 6 }, { 0.3, 26 }, { 0.39, 78 }, { 0.47, 62 }, { 0.55, 12 }, { 0.68, 8 }, { 0.78, 108 }, { 0.86, 104 }, { 0.95, 12 } }
-local LONG_HIP = { { 0, -7 }, { 0.2, -2 }, { 0.42, -12 }, { 0.54, 13 }, { 0.66, -6 }, { 0.72, 0 }, { 0.82, 46 }, { 0.89, 18 }, { 0.95, -9 } }
-local LONG_OUT = { { 0, 2 }, { 0.66, 3 }, { 0.82, 30 }, { 0.89, 35 }, { 0.96, 3 } }
-local LONG_KNEE = { { 0, -5 }, { 0.2, -10 }, { 0.4, -14 }, { 0.5, -40 }, { 0.6, -6 }, { 0.7, -20 }, { 0.82, -114 }, { 0.89, -38 }, { 0.95, -4 } }
-local LONG_FOOT = { { 0, -56 }, { 0.5, -34 }, { 0.6, -58 }, { 0.74, -20 }, { 0.84, 18 }, { 0.93, -34 } }
+local LONG_HIP = { { 0, -7 }, { 0.2, -2 }, { 0.42, -12 }, { 0.54, 13 }, { 0.64, -6 }, { 0.8, 62 }, { 0.87, 40 }, { 0.94, -9 } }
+local LONG_OUT = { { 0, 1 }, { 0.64, 3 }, { 0.79, 36 }, { 0.87, 54 }, { 0.945, 1 } } -- the knees open, the feet are thrown wide, then both snap together
+local LONG_KNEE = { { 0, -5 }, { 0.2, -10 }, { 0.4, -14 }, { 0.5, -40 }, { 0.6, -6 }, { 0.68, -24 }, { 0.8, -128 }, { 0.87, -36 }, { 0.94, -14 }, { 0.98, -3 } }
+local LONG_FOOT = { { 0, -56 }, { 0.5, -34 }, { 0.6, -58 }, { 0.72, -20 }, { 0.8, 22 }, { 0.92, 16 }, { 0.985, -62 } } -- the feet push until the legs are shut, then flick out last
 local HIPS = { { 0, 9 }, { 0.18, -2 }, { 0.38, -14 }, { 0.54, 11 }, { 0.68, -3 }, { 0.82, -12 }, { 0.93, 15 } }
 local CHEST = { { 0.02, -7 }, { 0.2, 2 }, { 0.36, 9 }, { 0.5, 2 }, { 0.6, -5 }, { 0.72, 5 }, { 0.84, 7 }, { 0.95, -6 } }
 local HEAD = { { 0.02, 9 }, { 0.2, 15 }, { 0.38, 31 }, { 0.55, 20 }, { 0.7, 24 }, { 0.86, 26 }, { 0.96, 6 } }
@@ -721,8 +728,8 @@ local function long(w: { [string]: Angles }, u: number, t: number)
 		set(w, side .. "W", 14 * cycle({ { 0.24, 0 }, { 0.4, 1 }, { 0.56, -1 }, { 0.72, 0 } }, v), 0, 0)
 		local q = u - (2 - i) * late -- the legs start with the other side
 		set(w, side .. "H", cycle(LONG_HIP, q), 0, s * cycle(LONG_OUT, q))
-		set(w, side .. "K", cycle(LONG_KNEE, q - 0.01), 0, 0)
-		set(w, side .. "A", cycle(LONG_FOOT, q - 0.03), 0, 0)
+		set(w, side .. "K", cycle(LONG_KNEE, q), 0, 0)
+		set(w, side .. "A", cycle(LONG_FOOT, q), 0, 0)
 	end
 end
 
@@ -755,17 +762,17 @@ end
 local function dolphin(w: { [string]: Angles }, u: number, t: number)
 	local a = u * TAU * 2
 	local own = math.sin(t * 0.9)
-	set(w, "R", 13 * math.sin(a), 3 * own, 0)
-	set(w, "W", -16 * math.sin(a + 0.9), -3 * own, 0)
-	set(w, "N", 16 + 9 * math.sin(a + 0.6), 0, 0)
+	set(w, "R", 27 * math.sin(a), 3 * own, 0)
+	set(w, "W", -38 * math.sin(a + 0.8), -3 * own, 0)
+	set(w, "N", 18 + 20 * math.sin(a + 0.4), 0, 0)
 	for i, side in { "R", "L" } do
 		local s, late = (if i == 1 then 1 else -1), (i - 1) * 0.16
-		set(w, side .. "S", 176 + 7 * math.sin(a + 1.4 - late), 0, -5 * s)
-		set(w, side .. "E", 6 + 4 * math.sin(a + 0.8 - late), 0, 0)
-		set(w, side .. "W", 9 * math.sin(a + 1 - late), 0, 0)
-		set(w, side .. "H", 5 + 27 * math.sin(a - 0.8 - late), 0, 2.5 * s)
-		set(w, side .. "K", -24 - 27 * math.sin(a - 1.9 - late), 0, 0)
-		set(w, side .. "A", -46 + 20 * math.sin(a - 2.5 - late), 0, 0)
+		set(w, side .. "S", 172 + 20 * math.sin(a + 1.6 - late), 0, -5 * s)
+		set(w, side .. "E", 9 + 8 * math.sin(a + 0.8 - late), 0, 0)
+		set(w, side .. "W", 16 * math.sin(a + 1 - late), 0, 0)
+		set(w, side .. "H", 12 + 46 * math.sin(a - 0.8 - late), 0, 2.5 * s)
+		set(w, side .. "K", -44 - 42 * math.sin(a - 1.9 - late), 0, 0)
+		set(w, side .. "A", -42 + 26 * math.sin(a - 2.5 - late), 0, 0)
 	end
 end
 
@@ -811,6 +818,7 @@ local function glide(w: { [string]: Angles }, t: number, speed: number)
 	end
 end
 
+local LEAN = 24 -- degrees the load pulls the body over
 local function sink(w: { [string]: Angles }, t: number, stone: boolean)
 	local own = math.sin(t * 1.4)
 	set(w, "R", 0, 0, 2 * own)
@@ -823,23 +831,24 @@ local function sink(w: { [string]: Angles }, t: number, stone: boolean)
 		pair(w, "H", -6 + 5 * own, 0, 3)
 		pair(w, "K", -12 - 6 * own, 0, 0)
 		pair(w, "A", -40, 0, 0)
-	else -- pulled down by the weight: the arms float up over the head and are pushed down again to brake, never both at once; the legs tread slowly, the body leans and turns with them
-		local a = t * 1.7
-		local slow = math.sin(a * 0.5)
-		set(w, "R", 7 * math.sin(a - 0.6), 11 * slow, 9 * math.sin(a * 0.5 + 0.8))
-		set(w, "W", 7 + 7 * math.sin(a + 0.4), -17 * slow, -8 * math.sin(a * 0.5 + 0.8))
-		set(w, "N", -12 + 8 * math.sin(a * 0.5 + 2), 16 * math.sin(a * 0.5 - 0.9), 0)
+	else -- the load hangs from the right hand and drags that side down: the body lies crooked over it, the left arm hauls at the water, the legs kick hard and get nowhere
+		local a = t * 3
+		local haul = math.sin(a + 0.5 * math.sin(a)) -- up slowly with a hanging hand, down quicker with a flat one
+		local lag, jerk = math.sin(a - 0.9), math.sin(a - 0.5)
+		set(w, "R", 10 + 7 * jerk, 12 + 8 * lag, -LEAN - 6 * jerk)
+		set(w, "W", 13 - 9 * haul, -16 - 9 * lag, -13 + 9 * haul)
+		set(w, "N", -20 + 7 * lag, 20 + 7 * math.sin(a * 0.5), 14 + 5 * haul)
+		set(w, "RS", 14 + 6 * lag, 0, 6 + LEAN * 0.8 + 4 * jerk) -- straight down, whatever the body does
+		set(w, "RE", 5 + 3 * jerk, 0, 0)
+		set(w, "RW", 0, 0, 0)
+		set(w, "LS", 106 + 58 * haul, 0, -46 - 22 * math.sin(a - 0.5))
+		set(w, "LE", 38 - 32 * lag, 0, 0)
+		set(w, "LW", -30 * lag, 0, 0)
 		for i, side in { "R", "L" } do
-			local s, b = (if i == 1 then 1 else -1), a + (i - 1) * 2.3
-			-- up slowly with a hanging hand, down quicker with a flat one
-			local up = math.sin(b + 0.35 * math.sin(b))
-			local lag = math.sin(b - 0.9)
-			set(w, side .. "S", 82 + 46 * up, 0, s * (50 + 16 * math.sin(b - 0.5)))
-			set(w, side .. "E", 34 - 24 * lag, 0, 0)
-			set(w, side .. "W", -26 * lag, 0, 0)
-			set(w, side .. "H", 24 + 26 * math.sin(b + 1.2), 0, s * (9 + 4 * up))
-			set(w, side .. "K", -46 - 26 * math.sin(b + 0.3), 0, 0)
-			set(w, side .. "A", -30 + 16 * math.sin(b - 0.6), 0, 0)
+			local s, b = (if i == 1 then 1 else -1), a + (i - 1) * math.pi
+			set(w, side .. "H", 34 + 38 * math.sin(b), 0, s * (8 + 5 * math.cos(b)))
+			set(w, side .. "K", -58 - 38 * math.sin(b - 0.9), 0, 0)
+			set(w, side .. "A", -26 + 24 * math.sin(b - 1.5), 0, 0)
 		end
 	end
 end
@@ -989,6 +998,158 @@ function SwimPose.update(s: State, dt: number, input: Input): { [string]: Angles
 end
 
 return SwimPose
+]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.Diving.DiveSack', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: the sack a laden diver drags down: hangs on a rope from the right hand, points straight down and trails a little behind the hand.
+-- Dependencies: DiveConfig.Sack, ElysiumTheme.Dive. Client only.
+-- Public: start(), hang(char, wanted, dt) (each frame a body is posed), drop(char).
+local AssetService = game:GetService("AssetService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require((script.Parent :: any):WaitForChild("DiveConfig")) :: any
+local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
+local S = Config.Sack
+
+type Hung = { sack: BasePart, rope: BasePart, sackWeld: Weld, ropeWeld: Weld, size: Vector3, shown: number, trail: Vector3, last: Vector3 }
+
+local Sack = {}
+local hung: { [Model]: Hung } = {}
+local pattern: BasePart? = nil
+
+-- radius and height of its outline from the bottom to the frilled mouth; the neck (NECK) is where the rope is tied
+local OUTLINE = { { 0.42, -0.98 }, { 0.66, -0.72 }, { 0.72, -0.4 }, { 0.6, -0.02 }, { 0.36, 0.3 }, { 0.14, 0.5 }, { 0.24, 0.72 } }
+local BOTTOM, NECK, SIDES = -1.02, 0.5, 12
+
+local function build(): BasePart?
+	local mesh = AssetService:CreateEditableMesh()
+	if not mesh then
+		return nil
+	end
+	local tone = mesh:AddColor(Theme.Dive.Finds.Rust, 1)
+	local function face(a: number, b: number, c: number)
+		mesh:SetFaceColors(mesh:AddTriangle(a, b, c), { tone, tone, tone })
+	end
+	local rings: { { number } } = {}
+	for r, o in OUTLINE do
+		rings[r] = {}
+		for i = 1, SIDES do
+			local a = i / SIDES * 2 * math.pi
+			local lump = o[1] * (1 + 0.07 * math.sin(5 * a + o[2] * 4) + 0.06 * math.sin(3 * a - o[2] * 7)) -- full of hard things
+			rings[r][i] = mesh:AddVertex(Vector3.new(math.cos(a) * lump, o[2], math.sin(a) * lump * 0.86))
+		end
+	end
+	local foot = mesh:AddVertex(Vector3.new(0, BOTTOM, 0))
+	for i = 1, SIDES do
+		local j = i % SIDES + 1
+		face(foot, rings[1][i], rings[1][j])
+		for r = 1, #rings - 1 do
+			face(rings[r][i], rings[r + 1][i], rings[r + 1][j])
+			face(rings[r][i], rings[r + 1][j], rings[r][j])
+		end
+	end
+	-- a finished mesh of fixed size only costs the memory it uses
+	local slimmed, slim = pcall(AssetService.CreateEditableMeshAsync, AssetService, Content.fromObject(mesh), { FixedSize = true })
+	if slimmed and slim then
+		mesh:Destroy()
+		mesh = slim
+	end
+	local ok, made = pcall(AssetService.CreateMeshPartAsync, AssetService, Content.fromObject(mesh), { CollisionFidelity = Enum.CollisionFidelity.Box })
+	if not ok then
+		warn("DiveSack: no sack:", made)
+		return nil
+	end
+	local part = made :: MeshPart
+	part.DoubleSided, part.Material = true, Enum.Material.Fabric
+	return part
+end
+
+local function loose(p: BasePart, name: string)
+	p.Name, p.Anchored, p.Massless = name, false, true
+	p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = false, false, false, false
+end
+
+local function weld(hand: BasePart, p: BasePart): Weld
+	local w = Instance.new("Weld")
+	w.Part0, w.Part1, w.Parent = hand, p, p
+	return w
+end
+
+local function tie(char: Model, hand: BasePart): Hung?
+	if not pattern then
+		return nil
+	end
+	for old in hung do -- bodies that are gone took their sack with them
+		if not old.Parent then
+			hung[old] = nil
+		end
+	end
+	local sack = pattern:Clone()
+	loose(sack, "DiveSack")
+	local rope = Instance.new("Part")
+	loose(rope, "Rope")
+	rope.Size, rope.Color, rope.Material = Vector3.new(0.09, S.Rope, 0.09), Theme.Dive.Bladder, Enum.Material.Fabric
+	rope.Parent = sack
+	local h: Hung = { sack = sack, rope = rope, sackWeld = weld(hand, sack), ropeWeld = weld(hand, rope), size = sack.Size, shown = 0, trail = Vector3.zero, last = hand.Position }
+	sack.Parent = char
+	hung[char] = h
+	return h
+end
+
+function Sack.drop(char: Model)
+	local h = hung[char]
+	hung[char] = nil
+	if h then
+		h.sack:Destroy()
+	end
+end
+
+function Sack.hang(char: Model, wanted: boolean, dt: number)
+	local h = hung[char]
+	if not h and not wanted then
+		return
+	end
+	local hand = char:FindFirstChild("RightHand")
+	if not (hand and hand:IsA("BasePart")) or h and not h.sack.Parent then
+		Sack.drop(char)
+		return
+	end
+	h = h or tie(char, hand)
+	if not h then
+		return
+	end
+	h.shown = math.clamp(h.shown + (if wanted then dt else -dt) / S.Fade, 0, 1)
+	if h.shown <= 0 then
+		Sack.drop(char)
+		return
+	end
+	local at = hand.Position
+	local speed = (at - h.last) / math.max(dt, 1e-3)
+	h.last = at
+	local drag = Vector3.new(-speed.X, 0, -speed.Z) * S.Trail
+	if drag.Magnitude > S.TrailMost then
+		drag = drag.Unit * S.TrailMost
+	end
+	h.trail = h.trail:Lerp(drag, 1 - math.exp(-S.Follow * dt))
+	-- down = where it points, seen from the hand; the hand turns, the sack does not
+	local down = (h.trail - Vector3.yAxis).Unit
+	local side = down:Cross(Vector3.zAxis).Unit
+	local turn = hand.CFrame.Rotation:Inverse() * CFrame.fromMatrix(Vector3.zero, side, -down)
+	local palm = CFrame.new(0, -0.12, 0) * turn
+	local k = h.shown
+	h.rope.Size = Vector3.new(0.09, S.Rope * k, 0.09)
+	h.ropeWeld.C0 = palm * CFrame.new(0, -S.Rope * k / 2, 0)
+	h.sack.Size = h.size * k
+	h.sackWeld.C0 = palm * CFrame.new(0, -S.Rope * k - (h.size.Y / 2 - (0.72 - NECK)) * k, 0)
+end
+
+function Sack.start()
+	task.spawn(function()
+		pattern = build()
+	end)
+end
+
+return Sack
 ]=] })
 table.insert(NEW, { path = 'ReplicatedStorage.Diving.DiveEdge', class = 'ModuleScript', source = [=[
 --!strict
@@ -5005,7 +5166,7 @@ return Hud
 table.insert(NEW, { path = 'ReplicatedStorage.Diving.DiveClient', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: your own body in the water: reads keys, pad and touch, asks DiveMove how to move, drives the root; and the swimming pose of every swimmer.
--- Dependencies: DiveMove, DiveRules, SwimPose, DiveEdge, WaterEdge, DiveSites, DiveLook, DiveScene, DiveHud, DiveFilm, Sea, SeaClock, Parkour.Local, DiveRemote. Called by the sea's SeaClient.
+-- Dependencies: DiveMove, DiveRules, SwimPose, DiveSack, DiveEdge, WaterEdge, DiveSites, DiveLook, DiveScene, DiveHud, DiveFilm, Sea, SeaClock, Parkour.Local, DiveRemote. Called by the sea's SeaClient.
 -- Public: start(), step(dt), isSwimming(), reaching() -> hands at a find?, pose(char, root, dt) -> pose? (CombatClient, for Locomotion), plant(char, root, joints, loco, dt) (CombatClient, last of all), view (what the screen parts read).
 
 local Players = game:GetService("Players")
@@ -5018,6 +5179,7 @@ local Config = require(here:WaitForChild("DiveConfig")) :: any
 local Rules = require(here:WaitForChild("DiveRules")) :: any
 local Move = require(here:WaitForChild("DiveMove")) :: any
 local Pose = require(here:WaitForChild("SwimPose")) :: any
+local Sack = require(here:WaitForChild("DiveSack")) :: any
 local Edge = require(here:WaitForChild("DiveEdge")) :: any
 local Sites = require(here:WaitForChild("DiveSites")) :: any
 local Look = require(here:WaitForChild("DiveLook")) :: any
@@ -5547,6 +5709,9 @@ local function guess(root: BasePart, surface: number, stone: boolean): string
 	if stone then
 		return "sink"
 	end
+	if v.Y < -Config.Sack.Fall and flat < Config.Sack.Still then
+		return "sink"
+	end
 	local speed = v.Magnitude
 	return if speed < 4 then "glide" elseif speed > (M.Under + M.Strong) / 2 then "strong" else "under"
 end
@@ -5554,10 +5719,12 @@ end
 function Client.pose(char: Model, root: BasePart, dt: number): any
 	local own = char == player.Character
 	if own and Film.running() then
+		Sack.drop(char)
 		return Film.pose(dt)
 	end
 	local given = own and Edge.pose() or nil -- at the edge of the water WaterEdge has the word
 	if own and not driver and not given or not own and char:GetAttribute("SeaSwim") ~= true then -- your own body needs no word from the server
+		Sack.hang(char, false, dt)
 		return nil
 	end
 	local s = seen[char]
@@ -5586,8 +5753,12 @@ function Client.pose(char: Model, root: BasePart, dt: number): any
 	local rate = ((yaw - s.yaw + math.pi) % (2 * math.pi) - math.pi) / math.max(dt, 1e-3)
 	s.yaw = yaw
 	s.turn += (math.clamp(rate / 2.5, -1, 1) - s.turn) * (1 - math.exp(-5 * dt))
-	poseInput.mode, poseInput.phase, poseInput.speed, poseInput.turn = s.mode, s.phase, speed, s.turn
-	poseInput.stone = char:GetAttribute("DiveStone") == true
+	local stone = char:GetAttribute("DiveStone") == true
+	local falling = s.mode == "sink" and not stone and not given
+	local laden = falling and (tonumber(char:GetAttribute("CarryShare")) or 0) > Config.Sack.From
+	Sack.hang(char, laden, dt)
+	poseInput.mode = if falling and not laden then "tread" else s.mode -- plate alone pulls no arm down
+	poseInput.phase, poseInput.speed, poseInput.turn, poseInput.stone = s.phase, speed, s.turn, stone
 	poseInput.blow = if s.mode == "fight" then blowOf(s, char, dt) else nil
 	return Pose.update(s.pose, dt, poseInput)
 end
@@ -5640,6 +5811,7 @@ function Client.start()
 	remote.OnClientEvent:Connect(heard)
 	Look.start()
 	Scene.start()
+	Sack.start()
 	Hud.start({
 		up = function(on: boolean)
 			touched.up = on

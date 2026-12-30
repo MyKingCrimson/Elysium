@@ -45,6 +45,13 @@ Config.Weight = {
 	Stone = 21, -- with a diving stone in the arms
 }
 
+-- The sack that hangs from the right hand of one who sinks under a load (DiveSack). The pose of sinking needs it: without a load a body in plate only treads on the way down.
+Config.Sack = {
+	From = 0.5, -- share of the carry limit, as Weight.PackFrom: from here on the pack pulls
+	Fall = 4, Still = 5, -- others are seen sinking when they fall this fast and hardly swim (studs a second)
+	Rope = 0.6, Trail = 0.09, TrailMost = 0.6, Follow = 5, Fade = 0.25, -- studs; how far it trails for each stud a second; how quickly it follows; seconds it takes to come and go
+}
+
 Config.Move = {
 	Enter = 4.2, Leave = 3.4, -- depth at which feet lose the ground, and find it again (as SeaConfig.Swim)
 	Float = 1.1, FloatBreast = 0.65, FloatLying = 0.64, CrawlLie = 1.27, -- the middle rides this far under the surface: upright, in the breaststroke, lying in the crawl; how far the crawl lies forward (radians): head and shoulders out, hips and legs under

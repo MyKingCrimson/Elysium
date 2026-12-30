@@ -23,6 +23,7 @@ function V.Cross(a, b) return Vector3.new(a.Y * b.Z - a.Z * b.Y, a.Z * b.X - a.X
 function V.Lerp(a, b, t) return a + (b - a) * t end
 Vector3 = { new = function(x, y, z) x, y, z = x or 0, y or 0, z or 0 assert(x == x and y == y and z == z, "NaN vector") return setmetatable({ X = x, Y = y, Z = z }, V) end }
 Vector3.zero, Vector3.one, Vector3.yAxis = Vector3.new(), Vector3.new(1, 1, 1), Vector3.new(0, 1, 0)
+Vector3.xAxis, Vector3.zAxis = Vector3.new(1, 0, 0), Vector3.new(0, 0, 1)
 Vector2 = { new = function(x, y) return { X = x, Y = y } end }
 -- frames: a place and three axes
 local CF = {}
@@ -43,6 +44,7 @@ function CFrame.Angles(x, y, z)
 	local o = Vector3.zero
 	return frame(o, X, Vector3.new(0, cx, sx), Vector3.new(0, -sx, cx)) * frame(o, Vector3.new(cy, 0, -sy), Y, Vector3.new(sy, 0, cy)) * frame(o, Vector3.new(cz, sz, 0), Vector3.new(-sz, cz, 0), Z)
 end
+function CFrame.fromMatrix(p, x, y, z) return frame(p, x, y, z or x:Cross(y)) end
 CFrame.identity = CFrame.new(0, 0, 0)
 function CFrame.fromAxisAngle(a, r)
 	local c, s = math.cos(r), math.sin(r)

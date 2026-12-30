@@ -1,6 +1,6 @@
 --!strict
 -- Purpose: your own body in the water: reads keys, pad and touch, asks DiveMove how to move, drives the root; and the swimming pose of every swimmer.
--- Dependencies: DiveMove, DiveRules, SwimPose, DiveEdge, WaterEdge, DiveSites, DiveLook, DiveScene, DiveHud, DiveFilm, Sea, SeaClock, Parkour.Local, DiveRemote. Called by the sea's SeaClient.
+-- Dependencies: DiveMove, DiveRules, SwimPose, DiveSack, DiveEdge, WaterEdge, DiveSites, DiveLook, DiveScene, DiveHud, DiveFilm, Sea, SeaClock, Parkour.Local, DiveRemote. Called by the sea's SeaClient.
 -- Public: start(), step(dt), isSwimming(), reaching() -> hands at a find?, pose(char, root, dt) -> pose? (CombatClient, for Locomotion), plant(char, root, joints, loco, dt) (CombatClient, last of all), view (what the screen parts read).
 
 local Players = game:GetService("Players")
@@ -13,6 +13,7 @@ local Config = require(here:WaitForChild("DiveConfig")) :: any
 local Rules = require(here:WaitForChild("DiveRules")) :: any
 local Move = require(here:WaitForChild("DiveMove")) :: any
 local Pose = require(here:WaitForChild("SwimPose")) :: any
+local Sack = require(here:WaitForChild("DiveSack")) :: any
 local Edge = require(here:WaitForChild("DiveEdge")) :: any
 local Sites = require(here:WaitForChild("DiveSites")) :: any
 local Look = require(here:WaitForChild("DiveLook")) :: any
@@ -542,6 +543,9 @@ local function guess(root: BasePart, surface: number, stone: boolean): string
 	if stone then
 		return "sink"
 	end
+	if v.Y < -Config.Sack.Fall and flat < Config.Sack.Still then
+		return "sink"
+	end
 	local speed = v.Magnitude
 	return if speed < 4 then "glide" elseif speed > (M.Under + M.Strong) / 2 then "strong" else "under"
 end
@@ -549,10 +553,12 @@ end
 function Client.pose(char: Model, root: BasePart, dt: number): any
 	local own = char == player.Character
 	if own and Film.running() then
+		Sack.drop(char)
 		return Film.pose(dt)
 	end
 	local given = own and Edge.pose() or nil -- at the edge of the water WaterEdge has the word
 	if own and not driver and not given or not own and char:GetAttribute("SeaSwim") ~= true then -- your own body needs no word from the server
+		Sack.hang(char, false, dt)
 		return nil
 	end
 	local s = seen[char]
@@ -581,8 +587,12 @@ function Client.pose(char: Model, root: BasePart, dt: number): any
 	local rate = ((yaw - s.yaw + math.pi) % (2 * math.pi) - math.pi) / math.max(dt, 1e-3)
 	s.yaw = yaw
 	s.turn += (math.clamp(rate / 2.5, -1, 1) - s.turn) * (1 - math.exp(-5 * dt))
-	poseInput.mode, poseInput.phase, poseInput.speed, poseInput.turn = s.mode, s.phase, speed, s.turn
-	poseInput.stone = char:GetAttribute("DiveStone") == true
+	local stone = char:GetAttribute("DiveStone") == true
+	local falling = s.mode == "sink" and not stone and not given
+	local laden = falling and (tonumber(char:GetAttribute("CarryShare")) or 0) > Config.Sack.From
+	Sack.hang(char, laden, dt)
+	poseInput.mode = if falling and not laden then "tread" else s.mode -- plate alone pulls no arm down
+	poseInput.phase, poseInput.speed, poseInput.turn, poseInput.stone = s.phase, speed, s.turn, stone
 	poseInput.blow = if s.mode == "fight" then blowOf(s, char, dt) else nil
 	return Pose.update(s.pose, dt, poseInput)
 end
@@ -635,6 +645,7 @@ function Client.start()
 	remote.OnClientEvent:Connect(heard)
 	Look.start()
 	Scene.start()
+	Sack.start()
 	Hud.start({
 		up = function(on: boolean)
 			touched.up = on

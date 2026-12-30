@@ -97,10 +97,10 @@ end
 local LONG_X = { { 0, 178 }, { 0.2, 176 }, { 0.3, 148 }, { 0.39, 96 }, { 0.47, 46 }, { 0.55, 6 }, { 0.68, 0 }, { 0.78, 34 }, { 0.86, 112 }, { 0.95, 174 } }
 local LONG_Z = { { 0, -4 }, { 0.2, -2 }, { 0.3, 38 }, { 0.39, 54 }, { 0.47, 30 }, { 0.55, 8 }, { 0.68, 9 }, { 0.78, -2 }, { 0.86, -9 }, { 0.95, -5 } }
 local LONG_E = { { 0, 3 }, { 0.2, 6 }, { 0.3, 26 }, { 0.39, 78 }, { 0.47, 62 }, { 0.55, 12 }, { 0.68, 8 }, { 0.78, 108 }, { 0.86, 104 }, { 0.95, 12 } }
-local LONG_HIP = { { 0, -7 }, { 0.2, -2 }, { 0.42, -12 }, { 0.54, 13 }, { 0.66, -6 }, { 0.72, 0 }, { 0.82, 46 }, { 0.89, 18 }, { 0.95, -9 } }
-local LONG_OUT = { { 0, 2 }, { 0.66, 3 }, { 0.82, 30 }, { 0.89, 35 }, { 0.96, 3 } }
-local LONG_KNEE = { { 0, -5 }, { 0.2, -10 }, { 0.4, -14 }, { 0.5, -40 }, { 0.6, -6 }, { 0.7, -20 }, { 0.82, -114 }, { 0.89, -38 }, { 0.95, -4 } }
-local LONG_FOOT = { { 0, -56 }, { 0.5, -34 }, { 0.6, -58 }, { 0.74, -20 }, { 0.84, 18 }, { 0.93, -34 } }
+local LONG_HIP = { { 0, -7 }, { 0.2, -2 }, { 0.42, -12 }, { 0.54, 13 }, { 0.64, -6 }, { 0.8, 62 }, { 0.87, 40 }, { 0.94, -9 } }
+local LONG_OUT = { { 0, 1 }, { 0.64, 3 }, { 0.79, 36 }, { 0.87, 54 }, { 0.945, 1 } } -- the knees open, the feet are thrown wide, then both snap together
+local LONG_KNEE = { { 0, -5 }, { 0.2, -10 }, { 0.4, -14 }, { 0.5, -40 }, { 0.6, -6 }, { 0.68, -24 }, { 0.8, -128 }, { 0.87, -36 }, { 0.94, -14 }, { 0.98, -3 } }
+local LONG_FOOT = { { 0, -56 }, { 0.5, -34 }, { 0.6, -58 }, { 0.72, -20 }, { 0.8, 22 }, { 0.92, 16 }, { 0.985, -62 } } -- the feet push until the legs are shut, then flick out last
 local HIPS = { { 0, 9 }, { 0.18, -2 }, { 0.38, -14 }, { 0.54, 11 }, { 0.68, -3 }, { 0.82, -12 }, { 0.93, 15 } }
 local CHEST = { { 0.02, -7 }, { 0.2, 2 }, { 0.36, 9 }, { 0.5, 2 }, { 0.6, -5 }, { 0.72, 5 }, { 0.84, 7 }, { 0.95, -6 } }
 local HEAD = { { 0.02, 9 }, { 0.2, 15 }, { 0.38, 31 }, { 0.55, 20 }, { 0.7, 24 }, { 0.86, 26 }, { 0.96, 6 } }
@@ -118,8 +118,8 @@ local function long(w: { [string]: Angles }, u: number, t: number)
 		set(w, side .. "W", 14 * cycle({ { 0.24, 0 }, { 0.4, 1 }, { 0.56, -1 }, { 0.72, 0 } }, v), 0, 0)
 		local q = u - (2 - i) * late -- the legs start with the other side
 		set(w, side .. "H", cycle(LONG_HIP, q), 0, s * cycle(LONG_OUT, q))
-		set(w, side .. "K", cycle(LONG_KNEE, q - 0.01), 0, 0)
-		set(w, side .. "A", cycle(LONG_FOOT, q - 0.03), 0, 0)
+		set(w, side .. "K", cycle(LONG_KNEE, q), 0, 0)
+		set(w, side .. "A", cycle(LONG_FOOT, q), 0, 0)
 	end
 end
 
@@ -152,17 +152,17 @@ end
 local function dolphin(w: { [string]: Angles }, u: number, t: number)
 	local a = u * TAU * 2
 	local own = math.sin(t * 0.9)
-	set(w, "R", 13 * math.sin(a), 3 * own, 0)
-	set(w, "W", -16 * math.sin(a + 0.9), -3 * own, 0)
-	set(w, "N", 16 + 9 * math.sin(a + 0.6), 0, 0)
+	set(w, "R", 27 * math.sin(a), 3 * own, 0)
+	set(w, "W", -38 * math.sin(a + 0.8), -3 * own, 0)
+	set(w, "N", 18 + 20 * math.sin(a + 0.4), 0, 0)
 	for i, side in { "R", "L" } do
 		local s, late = (if i == 1 then 1 else -1), (i - 1) * 0.16
-		set(w, side .. "S", 176 + 7 * math.sin(a + 1.4 - late), 0, -5 * s)
-		set(w, side .. "E", 6 + 4 * math.sin(a + 0.8 - late), 0, 0)
-		set(w, side .. "W", 9 * math.sin(a + 1 - late), 0, 0)
-		set(w, side .. "H", 5 + 27 * math.sin(a - 0.8 - late), 0, 2.5 * s)
-		set(w, side .. "K", -24 - 27 * math.sin(a - 1.9 - late), 0, 0)
-		set(w, side .. "A", -46 + 20 * math.sin(a - 2.5 - late), 0, 0)
+		set(w, side .. "S", 172 + 20 * math.sin(a + 1.6 - late), 0, -5 * s)
+		set(w, side .. "E", 9 + 8 * math.sin(a + 0.8 - late), 0, 0)
+		set(w, side .. "W", 16 * math.sin(a + 1 - late), 0, 0)
+		set(w, side .. "H", 12 + 46 * math.sin(a - 0.8 - late), 0, 2.5 * s)
+		set(w, side .. "K", -44 - 42 * math.sin(a - 1.9 - late), 0, 0)
+		set(w, side .. "A", -42 + 26 * math.sin(a - 2.5 - late), 0, 0)
 	end
 end
 
@@ -208,6 +208,7 @@ local function glide(w: { [string]: Angles }, t: number, speed: number)
 	end
 end
 
+local LEAN = 24 -- degrees the load pulls the body over
 local function sink(w: { [string]: Angles }, t: number, stone: boolean)
 	local own = math.sin(t * 1.4)
 	set(w, "R", 0, 0, 2 * own)
@@ -220,23 +221,24 @@ local function sink(w: { [string]: Angles }, t: number, stone: boolean)
 		pair(w, "H", -6 + 5 * own, 0, 3)
 		pair(w, "K", -12 - 6 * own, 0, 0)
 		pair(w, "A", -40, 0, 0)
-	else -- pulled down by the weight: the arms float up over the head and are pushed down again to brake, never both at once; the legs tread slowly, the body leans and turns with them
-		local a = t * 1.7
-		local slow = math.sin(a * 0.5)
-		set(w, "R", 7 * math.sin(a - 0.6), 11 * slow, 9 * math.sin(a * 0.5 + 0.8))
-		set(w, "W", 7 + 7 * math.sin(a + 0.4), -17 * slow, -8 * math.sin(a * 0.5 + 0.8))
-		set(w, "N", -12 + 8 * math.sin(a * 0.5 + 2), 16 * math.sin(a * 0.5 - 0.9), 0)
+	else -- the load hangs from the right hand and drags that side down: the body lies crooked over it, the left arm hauls at the water, the legs kick hard and get nowhere
+		local a = t * 3
+		local haul = math.sin(a + 0.5 * math.sin(a)) -- up slowly with a hanging hand, down quicker with a flat one
+		local lag, jerk = math.sin(a - 0.9), math.sin(a - 0.5)
+		set(w, "R", 10 + 7 * jerk, 12 + 8 * lag, -LEAN - 6 * jerk)
+		set(w, "W", 13 - 9 * haul, -16 - 9 * lag, -13 + 9 * haul)
+		set(w, "N", -20 + 7 * lag, 20 + 7 * math.sin(a * 0.5), 14 + 5 * haul)
+		set(w, "RS", 14 + 6 * lag, 0, 6 + LEAN * 0.8 + 4 * jerk) -- straight down, whatever the body does
+		set(w, "RE", 5 + 3 * jerk, 0, 0)
+		set(w, "RW", 0, 0, 0)
+		set(w, "LS", 106 + 58 * haul, 0, -46 - 22 * math.sin(a - 0.5))
+		set(w, "LE", 38 - 32 * lag, 0, 0)
+		set(w, "LW", -30 * lag, 0, 0)
 		for i, side in { "R", "L" } do
-			local s, b = (if i == 1 then 1 else -1), a + (i - 1) * 2.3
-			-- up slowly with a hanging hand, down quicker with a flat one
-			local up = math.sin(b + 0.35 * math.sin(b))
-			local lag = math.sin(b - 0.9)
-			set(w, side .. "S", 82 + 46 * up, 0, s * (50 + 16 * math.sin(b - 0.5)))
-			set(w, side .. "E", 34 - 24 * lag, 0, 0)
-			set(w, side .. "W", -26 * lag, 0, 0)
-			set(w, side .. "H", 24 + 26 * math.sin(b + 1.2), 0, s * (9 + 4 * up))
-			set(w, side .. "K", -46 - 26 * math.sin(b + 0.3), 0, 0)
-			set(w, side .. "A", -30 + 16 * math.sin(b - 0.6), 0, 0)
+			local s, b = (if i == 1 then 1 else -1), a + (i - 1) * math.pi
+			set(w, side .. "H", 34 + 38 * math.sin(b), 0, s * (8 + 5 * math.cos(b)))
+			set(w, side .. "K", -58 - 38 * math.sin(b - 0.9), 0, 0)
+			set(w, side .. "A", -26 + 24 * math.sin(b - 1.5), 0, 0)
 		end
 	end
 end

@@ -2,7 +2,7 @@
 LEVELS = {}
 local RS, SSS, SS = services.ReplicatedStorage, services.ServerScriptService, services.ServerStorage
 local set = make("Folder", "Diving", RS)
-for _, n in { "DiveConfig", "DiveRules", "DiveMove", "SwimPose", "DiveEdge", "DivePlaces", "DivePlaceFinds", "SeaAnimalMoves", "SeaAnimal", "DivePlace", "DiveFilm", "DiveSites", "DiveItems", "DiveLook", "DiveLife", "DiveBeasts", "DiveEel", "DiveScene", "DiveHud", "DiveClient" } do place(n, set) end place("WaterEdge", RS)
+for _, n in { "DiveConfig", "DiveRules", "DiveMove", "SwimPose", "DiveSack", "DiveEdge", "DivePlaces", "DivePlaceFinds", "SeaAnimalMoves", "SeaAnimal", "DivePlace", "DiveFilm", "DiveSites", "DiveItems", "DiveLook", "DiveLife", "DiveBeasts", "DiveEel", "DiveScene", "DiveHud", "DiveClient" } do place(n, set) end place("WaterEdge", RS)
 for _, n in { "Sea", "SeaConfig", "SeaField", "SeaBedData", "SeaShoreData", "SeaClear", "SeaWhirl", "SeaBeast", "SeaChurn" } do if MODS[n] then place(n, RS) end end
 local Sea = lib("Sea") Sea.setClock(0, 1)
 place("SeaClock", RS, { now = function() return clock end })
@@ -37,7 +37,7 @@ rawget(ME, "d").CharacterRemoving = signal()
 local function body(x, y, z)
 	local char = make("Model", "Body", workspace)
 	local root = make("Part", "HumanoidRootPart", char) root.Size, root.CFrame = Vector3.new(2, 2, 1), CFrame.new(x, y, z)
-	char.PrimaryPart = root make("Part", "Head", char) make("Part", "LeftHand", char)
+	char.PrimaryPart = root make("Part", "Head", char) make("Part", "LeftHand", char) make("Part", "RightHand", char).CFrame = root.CFrame
 	local human = make("Humanoid", "Humanoid", char)
 	ME.Character = char
 	return char, root, human
@@ -331,6 +331,20 @@ do
 		go(3)
 		check(Client.isSwimming() and Service.state(ME).wet and char:GetAttribute("SeaSwim") == true, "both sides know the swimmer")
 		check(Client.pose(char, root, 1 / 30) ~= nil, "a pose")
+	end
+	do -- a full pack drags a sack down with the right hand, plate alone does not, and it goes when the diver swims on
+		local function sink(load, armour) -- lets the diver hang still in deep water
+			human.MoveDirection = Vector3.zero
+			for _ = 1, 90 do char:SetAttribute("CarryShare", load) char:SetAttribute("GearArmor", armour) root.CFrame = CFrame.new(root.Position.X, -60, root.Position.Z) frame(1 / 30) end
+			return char:FindFirstChild("DiveSack")
+		end
+		hook:Invoke("site", ME, "offering") go(2)
+		check(not sink(0, 0), "no sack without a load")
+		local sack = sink(1.2, 0) check(sack, "a full pack: the sack hangs there")
+		local at = sack:FindFirstChildOfClass("Weld").C0
+		check(at.Position.Y < -0.9 and at.UpVector.Y > 0.9, "straight down")
+		check(not sink(0, 60), "plate alone: no sack") check(not char:FindFirstChild("DiveSack"), "and the old one is gone")
+		char:SetAttribute("CarryShare", 0) char:SetAttribute("GearArmor", 0)
 	end
 	for k = 0, 3 do -- wading in: the body rises the moment the feet lose the ground, so the server never sees them deep
 		root.CFrame, root.AssemblyLinearVelocity = CFrame.new(0, 400, 0), Vector3.zero go(4) root.AssemblyLinearVelocity = Vector3.zero
