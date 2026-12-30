@@ -26,6 +26,7 @@ local function body(name)
 	for i, part in ORDER do
 		local p = new("Part")
 		p.Name, p.Size = part, SIZE[i]
+		p.Color = M.env.Color3.fromHex(if part:find("Torso") then "#7E3F33" elseif part:find("Upper") then (if part:find("Arm") then "#7E3F33" else "#3E2C1F") elseif part:find("Leg") or part:find("Foot") then "#3E2C1F" else "#D6A27C")
 		p.Parent = m
 	end
 	m.Parent = ws
@@ -62,6 +63,7 @@ trail.Parent = blade
 me.Character = hero
 me:SetAttribute("Quality", OPT.quality)
 ws:SetAttribute("StrikeLook", OPT.look)
+if OPT.kind ~= "" then ws:SetAttribute("StrikeNature", OPT.kind) end
 if OPT.reduced then me:SetAttribute(OPT.reduced, true) end
 M.service("Lighting").ClockTime = OPT.clock
 local function camera(c)
@@ -96,6 +98,20 @@ function drag(m, f)
 	local any = s.drop > 0.002
 	if any then
 		for i, part in ORDER do m[part].CFrame = m[part].CFrame - vec(0, s.drop, 0) end
+	end
+	-- waist and neck lean about their foot; what hangs on them goes along
+	for _, l in { { "W", "UpperTorso", { "Head", "RightUpperArm", "RightLowerArm", "RightHand", "LeftUpperArm", "LeftLowerArm", "LeftHand" }, "LowerTorso" }, { "N", "Head", {}, "UpperTorso" } } do
+		local o, w = s.over[l[1]], s.overW[l[1]] or 0
+		if not o or w < 0.002 then continue end
+		any = true
+		local own, base = m[l[2]].CFrame, m[l[4]].CFrame
+		local aim = (base - base.Position) * CFrame.Angles(math.rad(o[1]), math.rad(o[2]), math.rad(o[3]))
+		local pivot = own * vec(0, -m[l[2]].Size.Y / 2, 0)
+		local turned = near(own - own.Position, aim, math.min(1, w))
+		local now_ = turned + pivot + turned * vec(0, m[l[2]].Size.Y / 2, 0)
+		local move = now_ * own:Inverse()
+		m[l[2]].CFrame = now_
+		for _, k in l[3] do m[k].CFrame = move * m[k].CFrame end
 	end
 	for _, c in CHAINS do
 		if (s.overW[c[2][1]] or 0) < 0.002 then continue end

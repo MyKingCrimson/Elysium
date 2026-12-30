@@ -51,49 +51,6 @@ end
 ---------------------------------------------------------------------------
 -- Thrown water
 ---------------------------------------------------------------------------
-type Way = { Vector3 } -- the four points of a Bezier curve, as a Beam draws it
-
-local function draw(link: any, w: Way, wide0: number, wide1: number)
-	local x0, x1 = w[2] - w[1], w[4] - w[3]
-	local d0, d1 = unit(x0, UP), unit(x1, -UP)
-	link.a0.WorldCFrame, link.a1.WorldCFrame = CFrame.fromMatrix(w[1], d0, StrikeHeavy.aside(d0)), CFrame.fromMatrix(w[4], d1, StrikeHeavy.aside(d1))
-	link.beam.CurveSize0, link.beam.CurveSize1 = x0.Magnitude, x1.Magnitude
-	link.beam.Width0, link.beam.Width1 = wide0, wide1
-	link.beam.FaceCamera = true
-	link.beam.Enabled = true
-end
-
--- One rope of water: every piece of it flies its own arc and lands.
-local function throw(row: any, m: Mark, at: Vector3, way: Vector3, size: number)
-	local J = row.Jets
-	local q = kit.host.level()
-	local speed = way * between(J.Speed) * math.sqrt(size)
-	local over = (speed * FLAT).Magnitude
-	if over > J.Reach then speed = Vector3.new(speed.X * J.Reach / over, speed.Y, speed.Z * J.Reach / over) end -- it falls back into its own water
-	local pull = -UP * J.Fall
-	local function where(t: number): Vector3 return at + speed * t + pull * (t * t / 2) end
-	-- until it is back on the ground
-	local drop = (at - m.foot):Dot(m.normal)
-	local lands = math.min(J.Lives, (speed.Y + math.sqrt(math.max(0, speed.Y * speed.Y + 2 * J.Fall * math.max(0, drop)))) / J.Fall)
-	local long, wide, t0 = J.Long * lerp(0.8, 1.25, math.random()), between(J.Wide) * size, os.clock()
-	local link = kit.takeLink(kit.image("SeaJet"), dull(J.Tint, J.Night), 0, 0.3, J.Segments[q])
-	kit.host.run({
-		step = function(now: number): boolean
-			local head = now - t0
-			local tail = math.max(0, head - long)
-			if tail >= lands - 0.02 then return false end
-			local from, to = where(tail), where(math.min(head, lands))
-			local k = (math.min(head, lands) - tail) / 3
-			if k < 0.004 then return true end
-			local swell = math.min(1, 0.4 + head * 4) * (1 - 0.65 * tail / lands)
-			draw(link, { from, from + (speed + pull * tail) * k, to - (speed + pull * math.min(head, lands)) * k, to }, wide * swell * 0.8, wide * swell)
-			link.beam.Transparency = NumberSequence.new(math.clamp((tail / lands - 0.6) / 0.4, 0, 1))
-			return true
-		end,
-		done = function() kit.giveAll({ link }) end,
-	})
-end
-
 -- The jet itself where it leaves them: in as a needle, out as a cone of threads. Long and thin at first, then its tail runs out after its head.
 local function lance(row: any, from: Vector3, way: Vector3, long: number, wide: number, late: number)
 	local L = row.Lance
@@ -122,25 +79,13 @@ local function lance(row: any, from: Vector3, way: Vector3, long: number, wide: 
 	end)
 end
 
--- A cut drives it out of the far side of them, as heavy as the water that is already there.
-local function outBehind(row: any, m: Mark, info: HitInfo, root: BasePart, away: Vector3, along: Vector3, n: number)
-	local J = row.Jets
-	local count = J.Count[kit.host.level()] + n
-	for i = 1, count do
-		after(0.04 * (i - 1) / count, function()
-			if not root:IsDescendantOf(workspace) then return end
-			local side = 2 * (i - 0.5) / count - 1
-			throw(row, m, root.Position + away * 0.8 + along * side * 0.6, unit(away + along * side * 0.8 + UP * lerp(0.35, 0.95, math.random()), away), J.Size[n] * lerp(0.75, 1.2, math.random()))
-		end)
-	end
-	-- the jet that went in at the front comes out here, a little apart along the cut
+-- The jet that went in at the front comes out at the back, the same way it went in: one cone, longer and thicker with every hit.
+local function outBehind(row: any, info: HitInfo, root: BasePart, away: Vector3, along: Vector3, n: number)
 	local L = row.Lance
-	local jets = math.min(L.Count[kit.host.level()], n)
-	for i = 1, jets do
-		local apart = if jets > 1 then 2 * (i - 1) / (jets - 1) - 1 else 0
-		lance(row, root.Position + away * 0.3 + along * apart * 0.4 + UP * 0.3, unit(away + along * apart * L.Fan + UP * 0.06, away), L.Long[n], L.Wide * (0.7 + 0.15 * n), 0.02 * (i - 1))
-	end
-	kit.burst(row, { "Drop" }, info.position, unit(away + UP * 0.6, UP), Vector3.zero, 0.5 + 0.35 * n, 1)
+	local from, way = root.Position + away * 0.3 + UP * 0.3, unit(away + along * 0.12 + UP * 0.04, away)
+	lance(row, from, way, L.Long[n], L.Wide * (0.7 + 0.15 * n), 0)
+	if kit.host.level() >= 2 then lance(row, from, way, L.Long[n] * L.Second, L.Wide * L.Side * (0.7 + 0.15 * n), 0.03) end
+	kit.burst(row, { "Drop" }, info.position + away * 1.2, way, Vector3.zero, 0.5 + 0.35 * n, 1)
 end
 
 -- It runs off whoever stood in it.
@@ -162,9 +107,9 @@ local function drip(row: any, body: Model, seconds: number)
 end
 
 ---------------------------------------------------------------------------
--- The whip: from the hilt over the blade and on. Every point of it goes where the blade pointed a little earlier, the further out the later.
+-- The jet: out of the hilt, over the blade and on. Every point of it goes where the blade pointed a moment earlier, the further out the later, never by more than row.Whip.Late.
 ---------------------------------------------------------------------------
-type Whip = { body: Model, hits: number, swing: any, ending: number? }
+type Whip = { body: Model, hits: number, swing: any, ending: number?, struck: number }
 local whips: { [Model]: Whip } = setmetatable({}, { __mode = "k" }) :: any
 
 local function lash(s: any)
@@ -179,7 +124,7 @@ local function lash(s: any)
 	end
 	local base, tip = body:FindFirstChild("TrailBase", true), body:FindFirstChild("TrailTip", true)
 	if not base or not tip or not base:IsA("Attachment") or not tip:IsA("Attachment") or not kit.claim(W) then return end
-	local own: Whip = { body = body, hits = 0, swing = s, ending = nil }
+	local own: Whip = { body = body, hits = 0, swing = s, ending = nil, struck = -1 }
 	whips[body] = own
 	local joints = W.Joints[kit.host.level()]
 	local links, cores = {}, {}
@@ -190,8 +135,8 @@ local function lash(s: any)
 		if kit.host.level() >= C.From then cores[i] = kit.takeLink(kit.image("SeaLance"), dull(C.Tint, C.Night), C.Emission, 0.5, 5) end
 	end
 	local times: { number }, hilts: { Vector3 }, points: { Vector3 } = {}, {}, {}
-	local t0, sprayed, sided = os.clock(), 0, nil :: Vector3?
-	local reach, last, cracked = 0, os.clock(), true
+	local t0, sprayed, sided, tail = os.clock(), 0, nil :: Vector3?, nil :: Vector3?
+	local reach, last = 0, os.clock()
 	local function was(at: number): (Vector3, Vector3)
 		local n = #times
 		while n > 1 and times[n - 1] > at do n -= 1 end
@@ -218,16 +163,19 @@ local function lash(s: any)
 			local lost = math.clamp(over / W.Ebbs, 0, 1)
 			-- it shoots out with a cut, hangs short between two of them
 			local cutting = not own.ending or now - own.ending < W.After
-			local want = if cutting then W.Reach[math.min(#W.Reach, own.hits + 1)] else W.Rest * (1 - lost)
-			reach += (want - reach) * (1 - math.exp(-(now - last) / (if cutting then W.Grows * 0.6 else W.Ebbs * 0.35)))
+			-- the moment it strikes: it stands straight, thicker and longer, then gives again
+			local hit = 1 - smooth((now - own.struck - W.Snap.Holds) / W.Snap.Ends)
+			if hit > 0.01 then cutting = true end
+			local want = if cutting then W.Reach[math.min(#W.Reach, own.hits + 1)] + W.Snap.Long * hit else W.Rest * (1 - lost)
+			reach += (want - reach) * (1 - math.exp(-(now - last) / (if cutting then W.Grows * 0.6 else W.Ebbs * 0.3)))
 			last = now
 			local at = {}
 			local whole = steel + reach
 			for i = 0, joints do
 				local d = whole * i / joints
 				local out = math.max(0, d - steel) / math.max(reach, 0.01)
-				local a, b = was(now - W.Late * out ^ 1.4 * (if reach > 0.05 then 1 else 0))
-				at[i + 1] = a + unit(b - a, UP) * d - UP * ((if cutting then 0.35 else 0.9) * out * out)
+				local a, b = was(now - W.Late * out ^ 1.5 * (1 - hit) * math.min(1, reach / W.Reach[1]))
+				at[i + 1] = a + unit(b - a, UP) * d
 			end
 			-- water does not bend at a corner: what leaves the steel is drawn into one curve
 			local stiff = math.max(2, math.ceil(joints * steel / whole))
@@ -259,14 +207,16 @@ local function lash(s: any)
 				link.beam.FaceCamera = false
 				link.beam.CurveSize0, link.beam.CurveSize1 = long / 3, long / 3
 				-- it throbs: pressure is never quite even
-				local function wide(u: number): number return lerp(W.Wide[1], W.Wide[2], u ^ 0.8) * (0.4 + 0.6 * grown) * (1 + 0.10 * math.sin(now * 60 - u * 14)) * (1 - 0.6 * lost) end
+				-- narrow where it leaves the steel, wider the further it gets; between two cuts only a skin of it lies on the blade
+				local open = math.clamp(reach / W.Reach[1], 0, 1)
+				local function wide(u: number): number return lerp(W.Wide[1], W.Wide[2], u) * (0.55 + 0.45 * open) * (0.4 + 0.6 * grown) * (1 + 0.05 * math.sin(now * 70 - u * 14)) * (1 + W.Snap.Wide * hit) * (1 - 0.6 * lost) end
 				link.beam.Width0, link.beam.Width1 = wide(u0), wide(u1)
 				link.beam.TextureLength = math.max(long / W.Picture, 0.01)
 				link.beam:SetTextureOffset((gone / W.Picture - W.Runs * (now - t0) / W.Picture) % 1)
 				gone += long
 				-- at the hilt it comes out of the steel, at its end it is torn
 				local function clear(u: number, p: Vector3): number
-					return 1 - math.clamp(u / 0.06 + 0.25, 0, 1) * math.clamp((1 - u) / 0.05, 0, 1) * (1 - lost ^ 2) * math.clamp(((p - eye).Magnitude - W.Near[1]) / (W.Near[2] - W.Near[1]), 0, 1)
+					return 1 - math.clamp(u / 0.06 + 0.25, 0, 1) * math.clamp((1 - u) / W.Tail, 0, 1) * (1 - lost ^ 2) * math.clamp(((p - eye).Magnitude - W.Near[1]) / (W.Near[2] - W.Near[1]), 0, 1)
 				end
 				link.beam.Transparency = NumberSequence.new(clear(u0, at[i]), clear(u1, at[i + 1]))
 				link.beam.Enabled = long > 0.02
@@ -283,18 +233,13 @@ local function lash(s: any)
 					core.beam.Enabled = long > 0.02
 				end
 			end
-			-- its end cracks when the blade has stopped
-			if cutting and not own.ending then cracked = false end
-			if not cracked and own.ending and now - own.ending > W.Late * 0.5 then
-				cracked = true
-				local run = unit(at[joints + 1] - at[joints], UP)
-				kit.burst(row, { "Hiss", "Mist" }, at[joints + 1], run, Vector3.zero, 4, 1)
-			end
-			if now - sprayed > W.Spray[kit.host.level()] and grown > 0.5 then
+			-- drops are torn off its end only, the way its end is thrown, and only while it moves
+			local loose = at[joints + 1]
+			if tail and cutting and grown > 0.5 and now - sprayed > W.Spray[kit.host.level()] and (loose - tail).Magnitude > 0.25 then
 				sprayed = now
-				local k = math.random(math.ceil(joints * 0.45), joints)
-				kit.burst(row, { if over > 0 then "Run" else "Hiss" }, at[k], unit(at[k + 1] - at[k], UP), Vector3.zero, 1, 1.2)
+				kit.burst(row, { "Hiss" }, at[joints], unit(unit(loose - tail, UP) + unit(loose - at[joints], UP) * 0.6, UP), Vector3.zero, 1, 1.2)
 			end
+			tail = loose
 			return true
 		end,
 		done = function()
@@ -343,8 +288,8 @@ local function furrow(row: any, m: Mark, from: Vector3, away: Vector3)
 		local d = lerp(1.6, F.Long, (i - 0.5) / count)
 		after(F.Runs * d / F.Long, function()
 			for _, s in { -1, 1 } do
-				local way = unit(side * (s * between({ 0.5, 1.15 })) + away * between({ 0.3, 0.7 }) + UP, UP)
-				lance(row, ground(d) + side * (s * 0.2) - UP * 0.3, way, lerp(F.High[2], F.High[1], d / F.Long) * between({ 0.75, 1.15 }), F.Thick * between({ 0.8, 1.2 }), 0)
+				local way = unit(side * (s * F.Lean) + away * 0.6 + UP, UP)
+				lance(row, ground(d) + side * (s * 0.2) - UP * 0.3, way, lerp(F.High[2], F.High[1], d / F.Long) * between({ 0.92, 1.08 }), F.Thick, 0)
 			end
 			if i % 2 == 1 then kit.burst(row, { "Drop", "Mist" }, ground(d) + UP * 0.6, unit(UP + away * 0.6, UP), Vector3.zero, 0.5, 1) end
 		end)
@@ -366,18 +311,10 @@ end
 ---------------------------------------------------------------------------
 StrikeSea.element = {
 	start = function(s: any)
-		s.shed = 0
 		StrikeHeavy.band(s)
 		lash(s)
 	end,
-	feed = function(s: any, at: Vector3, base: Vector3)
-		local _, far = StrikeHeavy.feed(s, at, base)
-		-- drops fall off the water the blade drags
-		if far > s.shed then
-			s.shed = far + s.row.Shed[kit.host.level()]
-			if far > 2 then kit.burst(s.row, { "Run" }, at, UP, Vector3.zero, 1, 1.2) end
-		end
-	end,
+	feed = function(s: any, at: Vector3, base: Vector3) StrikeHeavy.feed(s, at, base) end,
 	stop = function(_: any) end,
 	hit = function(_: any, row: any, info: HitInfo)
 		local root = kit.rootOf(info.target)
@@ -413,11 +350,11 @@ StrikeSea.element = {
 		m.last = now
 		local n = math.min(m.hits, 3)
 		local whip = if info.attacker then whips[info.attacker] else nil
-		if whip then whip.hits = n end
+		if whip then whip.hits, whip.struck = n, now end
 		local _, along = cutOf(info)
 		if big then
 			m.spent = true
-			outBehind(row, m, info, root, away, along, 3)
+			outBehind(row, info, root, away, along, 3)
 			shock(row, info.position + away * 0.9, away, row.Shock.Size[4])
 			after(0.05, function() shock(row, info.position + away * 3, away, row.Shock.Size[4] * 0.6) end)
 			furrow(row, m, root.Position + away * 0.3, away)
@@ -427,7 +364,7 @@ StrikeSea.element = {
 			drip(row, info.target, row.Wet)
 		else
 			m.want, m.pace = math.max(m.want, row.Pool.Size[n]), row.Pool.Runs
-			outBehind(row, m, info, root, away, along, n)
+			outBehind(row, info, root, away, along, n)
 			shock(row, info.position + away * 0.9, away, row.Shock.Size[n])
 			drip(row, info.target, 0.2 + 0.15 * n)
 			m.touch = help.touch("Water", foot, { Direction = away, Strength = 0.3 + 0.15 * n, Length = 3 + n, Half = 1.2, Seconds = 0.4 }) or m.touch

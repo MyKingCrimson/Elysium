@@ -80,7 +80,17 @@ local function colour(r, g, b)
 	return setmetatable({ R = r, G = g, B = b, kind = "Color3" }, K)
 end
 K.__index = { Lerp = function(a, b, t) return colour(a.R + (b.R - a.R) * t, a.G + (b.G - a.G) * t, a.B + (b.B - a.B) * t) end }
-local Color3 = { new = colour, fromRGB = function(r, g, b) return colour(r / 255, g / 255, b / 255) end,
+K.__index.ToHSV = function(c)
+	local hi, lo = math.max(c.R, c.G, c.B), math.min(c.R, c.G, c.B)
+	local d = hi - lo
+	local h = if d == 0 then 0 elseif hi == c.R then ((c.G - c.B) / d) % 6 elseif hi == c.G then (c.B - c.R) / d + 2 else (c.R - c.G) / d + 4
+	return h / 6, if hi == 0 then 0 else d / hi, hi
+end
+local function fromHSV(h, s, v)
+	local function f(n) local k = (n + h * 6) % 6 return v - v * s * math.max(0, math.min(k, 4 - k, 1)) end
+	return colour(f(5), f(3), f(1))
+end
+local Color3 = { new = colour, fromHSV = fromHSV, fromRGB = function(r, g, b) return colour(r / 255, g / 255, b / 255) end,
 	fromHex = function(s) s = s:gsub("#", "") return colour(tonumber(s:sub(1, 2), 16) / 255, tonumber(s:sub(3, 4), 16) / 255, tonumber(s:sub(5, 6), 16) / 255) end }
 
 local function keypoint(t, v)
@@ -112,6 +122,7 @@ local function new(class)
 	local inst = setmetatable({ kind = "Instance", d = { ClassName = class, Name = class }, kids = {}, attrs = {}, changed = {} }, I)
 	made[class] = (made[class] or 0) + 1
 	if IS[class] then inst.d.Size, inst.d.CFrame = vec(1, 1, 1), CFrame.identity end
+	if IS[class] then inst.d.Color = colour(0.64, 0.64, 0.65) end
 	if class == "Trail" then inst.d.Enabled = false end
 	if class == "Highlight" then inst.d.Adornee = nil end
 	return inst

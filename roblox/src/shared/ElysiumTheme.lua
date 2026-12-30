@@ -64,7 +64,20 @@ UI.Strike = {
 	Frost = hex("#8CC4DC"), FrostPale = hex("#DCF0F7"), -- a creature's cold breath and its ice
 	Holy = UI.Color.CastGold, HolyLight = hex("#FFA63D"), HolyCore = hex("#FFF0CC"), -- the light it throws (orange, or grass turns olive), the hot middle
 	Leaf = hex("#57A05C"), LeafPale = hex("#D8F0DC"), Soil = hex("#6B5236"), Petal = hex("#FFD9E3"), PetalDeep = hex("#F5A9C0"), -- nature: petals over a meadow
-	Death = hex("#8FA6C9"), DeathPale = hex("#E6EEFA"), DeathDark = hex("#1E2839"), -- death: cold slate, light only on the edges
+	-- what the nature strike throws, by place and season: three colours each
+	NatureCherry = { hex("#F7B2C8"), hex("#FFE1EA"), hex("#E98BAC") },
+	NatureWild = { hex("#FFF3D6"), hex("#B9A6F2"), hex("#FFD35C") },
+	NatureHeather = { hex("#B07CC6"), hex("#D9B4E2"), hex("#8C5FAE") },
+	NatureGreen = { hex("#8CC152"), hex("#C7E58A"), hex("#5E9E48") },
+	NatureDeep = { hex("#4F8A45"), hex("#7DB05A"), hex("#356B3C") },
+	NatureGold = { hex("#F0B540"), hex("#FFD977"), hex("#D98E2B") },
+	NatureCopper = { hex("#D9813A"), hex("#F0A95A"), hex("#A85A2C") },
+	NaturePine = { hex("#5C9468"), hex("#8DBB86"), hex("#3F7354") },
+	NatureFrost = { hex("#CFE6F2"), hex("#FFFFFF"), hex("#9CC4DC") },
+	NatureDown = { hex("#FFFFFF"), hex("#E9EEE4"), hex("#D3DDD0") },
+	NatureStraw = { hex("#EAD9A0"), hex("#FFF2C9"), hex("#C9AF6A") },
+	NatureSnow = { hex("#FFFFFF"), hex("#E4F0FA"), hex("#F6E3EC") },
+	Death = hex("#5A3BFF"), DeathPale = hex("#E4DEFF"), DeathDark = hex("#08050F"), -- death: black, and an edge like black light
 	Grass = hex("#98A652"), -- blades a blow tears up
 	Force = hex("#EFEDE7"), ForceEarth = hex("#836B50"), ForceDeep = hex("#3A2C20"), -- force: no colour of its own, only bent air and broken ground
 	Ash = hex("#A7A29A"), AshPale = hex("#D8D3CA"), AshDark = hex("#4C4845"), -- ash: grey, warm, dead

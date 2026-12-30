@@ -1,23 +1,23 @@
 --!strict
--- Purpose: the nature strike as a heavy one (client): a storm of petals. The blade's edge comes apart into them; every hit leaves more of them circling the one who is hit and a meadow in flower at their feet; the last one folds the storm into a bud round them that opens as one great blossom and flies apart.
--- Dependencies: StrikeHeavy (the pieces all heavy strikes share); StrikeSchools lends its beams, bursts and loop (through StrikeCombos.install); numbers in StrikeComboData.natureHeavy; WorldTouch (optional).
--- Public: element (start, feed, stop, hit), install(kit, helpers), stats(), stop(). Looks only: it holds nobody; when a hit lands and what it does is the server's.
+-- Purpose: the nature strike as a heavy one (client): a storm of what grows where they fight. The blade comes apart into petals; every hit sends a river of them past the one who is hit and leaves more of them circling behind; the last one draws the storm shut round them and lets it go as one great river into the sky. Petals, leaves, needles, seeds or snow blossom: the place and the season choose (kindAt).
+-- Dependencies: StrikeHeavy (the pieces all heavy strikes share); StrikeSchools lends its beams, bursts and loop (through StrikeCombos.install); numbers in StrikeComboData.natureHeavy; GrassBiomes and WorldTime (both optional) for the place and the season; WorldTouch (optional).
+-- Public: element (start, feed, stop, hit), install(kit, helpers), kindAt(position), stats(), stop(). Looks only: it holds nobody; when a hit lands and what it does is the server's.
 
 local UP = Vector3.yAxis
 local FLAT = Vector3.new(1, 0, 1)
-local WHITE = Color3.new(1, 1, 1)
 
 type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean }
-type Stream = { links: { any }, born: number, high: number, tilt: number, turn: number, far: number, flies: number? }
-type Mark = { target: Model, root: BasePart, foot: Vector3, normal: Vector3, away: Vector3, hits: number, last: number, streams: { Stream }, size: number, want: number, burst: number?, over: boolean }
+type Mark = { target: Model, root: BasePart, foot: Vector3, away: Vector3, row: any, hits: number, last: number, burst: number?, over: boolean, winds: number, alive: number }
+type Shape = (t: number) -> (((k: number) -> Vector3)?, number, number, ((k: number) -> number)?) -- where it runs (k = 0 to 1 along it), its width, studs its petals have flown, how clear it is; nil = over
 
 local StrikeHeavy = require((script.Parent :: Instance):WaitForChild("StrikeHeavy")) :: any
-local lerp, between, unit = StrikeHeavy.lerp, StrikeHeavy.between, StrikeHeavy.unit
-local onGround, after = StrikeHeavy.onGround, StrikeHeavy.after
+local lerp, unit = StrikeHeavy.lerp, StrikeHeavy.unit
+local cutOf = StrikeHeavy.cutOf
 
 local StrikeNature = {}
 local kit: any
 local help: any -- StrikeCombos' own helpers: groundUnder, onSlope, touch, isBig
+local biomes: any, worldTime: any = nil, nil
 local marks: { [Model]: Mark } = setmetatable({}, { __mode = "k" }) :: any
 
 -- Petals are lit by the world: darker at night, never black.
@@ -30,180 +30,175 @@ local function smooth(t: number): number
 	return t * t * (3 - 2 * t)
 end
 
--- A way round them, as an angle from straight behind them.
-local function way(m: Mark, angle: number): Vector3
-	return m.away * math.cos(angle) + m.away:Cross(UP) * math.sin(angle)
+---------------------------------------------------------------------------
+-- What flies here: the grass knows the place, the calendar the season
+---------------------------------------------------------------------------
+local base: any = nil -- the row as it stands in StrikeComboData
+local dressed: { [string]: any } = {} -- that row in the clothes of one kind
+
+function StrikeNature.kindAt(position: Vector3): string
+	local asked = workspace:GetAttribute("StrikeNature") -- to look at one of them (F2 menu, films)
+	if type(asked) == "string" and base and base.Kinds[asked] then return asked end
+	local place = "Meadow"
+	if biomes then
+		local mix = biomes.sample(position.X, position.Y, position.Z, nil)
+		place = biomes.pick(mix, 0.5).Name
+	end
+	local where = base.Where[place] or base.Where.Meadow
+	return where[if worldTime then worldTime.state().season else 1]
+end
+
+local function dress(row: any, name: string): any
+	base = base or row
+	local v = dressed[name]
+	if v then return v end
+	local K = base.Kinds[name]
+	v = table.clone(base)
+	v.Kind, v.Stream, v.Tints = name, "Nature" .. K.Shape .. "Stream", K.Tints
+	v.Wake = table.clone(base.Wake)
+	v.Wake.Layers = {}
+	for i, layer in base.Wake.Layers do
+		local own = table.clone(layer)
+		own.Picture, own.Tint = v.Stream, K.Tints[i]
+		v.Wake.Layers[i] = own
+	end
+	v.Puffs, v.Of = {}, {}
+	for puff, spec in base.Puffs do
+		local own = table.clone(spec)
+		own.Asset, own.Colors = "Nature" .. K.Shape, K.Tints
+		own.Size = { spec.Size[1] * K.Big, spec.Size[2] * K.Big }
+		own.Rise = spec.Rise * K.Falls
+		v.Of[puff] = name .. puff -- its own name: emitters are kept by name
+		v.Puffs[name .. puff] = own
+	end
+	dressed[name] = v
+	return v
+end
+
+local function throw(v: any, puff: string, at: Vector3, way: Vector3, times: number)
+	kit.burst(v, { v.Of[puff] }, at, way, Vector3.zero, times, 1)
 end
 
 ---------------------------------------------------------------------------
--- The wind: petals that keep circling whoever was hit. Each stream is an arc behind them, open toward the one who strikes; its petals fly along it.
+-- A ribbon of wind full of petals, along any way that keeps changing. All of the storm is made of these.
 ---------------------------------------------------------------------------
-local function blow(row: any, m: Mark)
-	local W = row.Wind
+local function ribbon(v: any, i: number, z: number, shape: Shape, done: (() -> ())?)
+	local W = v.Wind
 	local q = kit.host.level()
-	if #m.streams >= W.Most[q] then return end
-	local n = #m.streams + 1
+	local n = W.Parts[q]
 	local links = {}
-	for i = 1, W.Parts[q] do links[i] = kit.takeLink(kit.image("NatureStream"), dull(WHITE, row.Night), W.Emission, 0.6 + 0.1 * n, W.Segments[q]) end
-	table.insert(m.streams, { links = links, born = os.clock(), high = W.High[n], tilt = W.Tilt[n], turn = math.random(), far = W.Far[n] })
-end
-
--- The blossom has flown apart: its petals go round and up behind them in a gale, then are lost in the air.
-local function gale(row: any, m: Mark)
-	local G = row.Gale
-	local q = kit.host.level()
-	for i = 1, G.Most[q] do
-		local links = {}
-		for k = 1, row.Wind.Parts[q] do links[k] = kit.takeLink(kit.image("NatureStream"), dull(WHITE, row.Night), row.Wind.Emission, 0.6 + 0.1 * i, row.Wind.Segments[q]) end
-		table.insert(m.streams, { links = links, born = os.clock(), high = G.High[i], tilt = G.Tilt[i], turn = math.random(), far = G.Far[i], flies = i / G.Most[q] })
-	end
-end
-
-local function drawStream(row: any, m: Mark, s: Stream, now: number): boolean
-	local W = row.Wind
-	local t = now - s.born
-	-- the last blow draws the wind tight and lifts it; what has nothing left to turn round flies apart
-	local G = row.Gale
-	local fly = if s.flies then math.clamp(t / G.Lives, 0, 1) else 0
-	local out = 1 - (1 - fly) ^ 2
-	local pull = if m.burst and not s.flies then smooth((now - m.burst) / row.Bud.Shuts) else 0
-	if pull >= 1 or fly >= 1 then return false end
-	local calm = if s.flies then smooth((fly - 0.35) / 0.65) else math.clamp((now - m.last - row.Lasts) / W.Dies, 0, 1)
-	if calm >= 1 then return false end
-	local came = math.max(0.02, smooth(t / (if s.flies then G.Comes else W.Comes)))
-	local n = #s.links
-	local reach = W.Half * came
-	local centre = (if s.flies then m.foot * FLAT else m.root.Position * FLAT) + UP * (m.foot.Y + s.high + out * G.Rises * (s.flies or 0) + pull * 1.2 + 0.12 * math.sin(now * 2.1 + s.turn * 6))
-	local function at(angle: number): Vector3
-		local far = s.far * (1 - 0.5 * pull) * (if s.flies then lerp(0.45, 1, out) else 1 + 0.5 * calm) + 0.18 * math.sin(angle * 3 + now * 3 + s.turn * 6)
-		return centre + way(m, angle) * far + UP * (math.sin(angle) * s.tilt + 0.16 * math.sin(angle * 2 - now * 2.6))
-	end
-	local picture = if s.flies then G.Picture else W.Picture
-	local long = 2 * reach * s.far
-	local flow = (s.turn - now * (if s.flies then G.Speed else W.Speed) / picture) % 1
-	for i, link in s.links do
-		local a0, a1 = -reach + 2 * reach * (i - 1) / n, -reach + 2 * reach * i / n
-		local p0, p1 = at(a0), at(a1)
-		local e = 0.02
-		local t0, t1 = (at(a0 + e) - at(a0 - e)) / (2 * e) * (a1 - a0) / 3, (at(a1 + e) - at(a1 - e)) / (2 * e) * (a1 - a0) / 3
-		local x0, x1 = unit(t0, UP), unit(t1, UP)
-		link.a0.WorldCFrame, link.a1.WorldCFrame = CFrame.fromMatrix(p0, x0, unit(UP - x0 * x0.Y, UP)), CFrame.fromMatrix(p1, x1, unit(UP - x1 * x1.Y, UP))
-		link.beam.CurveSize0, link.beam.CurveSize1 = t0.Magnitude, t1.Magnitude
-		link.beam.FaceCamera = true
-		local wide = if s.flies then G.Wide * lerp(0.6, 1.15, out) else W.Wide * (0.4 + 0.6 * came) * (1 - 0.3 * pull)
-		link.beam.Width0, link.beam.Width1 = wide, wide
-		link.beam.TextureLength = long / n / picture
-		link.beam:SetTextureOffset((flow + (i - 1) * long / n / picture) % 1)
-		-- the ends of the arc: petals come out of nothing and are lost again
-		local function clear(k: number): number
-			return 1 - math.clamp(math.min(k, n - k) / n * 3.2, 0, 1) * (1 - calm)
-		end
-		link.beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, clear(i - 1)), NumberSequenceKeypoint.new(0.33, clear(i - 0.67)), NumberSequenceKeypoint.new(1, clear(i)) })
-		link.beam.Enabled = true
-	end
-	return true
-end
-
----------------------------------------------------------------------------
--- The great blossom: the wind folds into a bud round them, the bud opens, and every petal of it comes apart into small ones
----------------------------------------------------------------------------
-type Leafy = { link: any, angle: number, long: number, wide: number, inner: boolean, late: number, torn: boolean }
-
-local function blossom(row: any, m: Mark, foot: Vector3)
-	local B = row.Bud
-	local q = kit.host.level()
-	local petals: { Leafy } = {}
-	for ring = 1, 2 do
-		local count = B.Petals[ring][q]
-		for i = 1, count do
-			local angle = ((i - 0.5 + (ring - 1) * 0.5) / count) * 2 * math.pi
-			local front = 0.5 - 0.5 * math.cos(angle) -- 1 = toward the one who struck: those stay low, both fighters stay in sight
-			local shade = 0.86 + 0.14 * math.cos(angle * 2 + ring)
-			local tint = B.Tints[ring]
-			local link = kit.takeLink(kit.image("NatureLotus"), dull(Color3.new(tint.R * shade, tint.G * shade, tint.B * shade), row.Night), B.Emission, 0.3 + 0.1 * ring, B.Segments[q])
-			table.insert(petals, { link = link, angle = angle, long = B.Long[ring] * lerp(1, B.Front, front) * lerp(0.93, 1.07, math.random()), wide = B.Wide[ring], inner = ring == 2, late = 0.03 * math.random() + 0.02 * front, torn = false })
-		end
-	end
-	local t0 = os.clock()
-	local burst = false
+	local tint = dull(v.Tints[(i - 1) % #v.Tints + 1], v.Night)
+	for k = 1, n do links[k] = kit.takeLink(kit.image(v.Stream), tint, W.Emission, z, W.Segments[q]) end
+	local t0, start = os.clock(), math.random()
 	kit.host.run({
 		step = function(now: number): boolean
-			local t = now - t0
-			if t >= B.Ends then return false end
-			if not burst and t >= B.Breaks then
-				burst = true
-				local middle = foot + UP * 2.4
-				gale(row, m)
-				kit.burst(row, { "Storm" }, middle, unit(m.away * 0.7 + UP, UP), Vector3.zero, 1, 1)
-				kit.burst(row, { "Leaf", "Whole" }, middle, unit(m.away + UP, UP), Vector3.zero, 1, 1)
-			end
-			for _, p in petals do
-				local u = t - p.late
-				local grown = smooth(u / B.Grows)
-				local open = smooth((u - B.Holds) / B.Opens)
-				open += 0.10 * math.sin(math.pi * math.clamp((u - B.Holds - B.Opens * 0.6) / (B.Opens * 1.2), 0, 1)) -- a little too far, then back
-				local gone = math.clamp((t - B.Breaks) / (B.Ends - B.Breaks), 0, 1)
-				if gone > 0 and not p.torn then
-					p.torn = true
-					p.link.beam.Texture = kit.image("NatureLotusTorn")
-				end
-				-- a petal is an arc: how far it leans out at its root and at its lip
-				local lean0 = lerp(B.Shut[1], if p.inner then B.Open[1] * 0.75 else B.Open[1], open)
-				local lean1 = lerp(B.Shut[2], if p.inner then B.Open[2] * 0.6 else B.Open[2], open) + 0.5 * gone
-				local out = way(m, p.angle)
-				local across = out:Cross(UP)
-				local long = p.long * math.max(grown, 0.05) * (1 + 0.12 * gone)
-				local function dir(a: number): Vector3 return out * math.sin(a) + UP * math.cos(a) end
-				local bend = lean1 - lean0
-				local root = foot + out * (0.55 + 0.9 * gone) - UP * 0.15 + UP * 0.9 * gone
-				local tip = if math.abs(bend) < 1e-3 then root + dir(lean0) * long else root + (out * (math.cos(lean0) - math.cos(lean1)) + UP * (math.sin(lean1) - math.sin(lean0))) * (long / bend)
-				local d0, d1 = dir(lean1), dir(lean0) -- the beam runs from the lip down to the root
-				p.link.a0.WorldCFrame, p.link.a1.WorldCFrame = CFrame.fromMatrix(tip, -d0, across), CFrame.fromMatrix(root, -d1, across)
-				local handle = long / 3 * (1 + bend * bend / 24)
-				p.link.beam.CurveSize0, p.link.beam.CurveSize1 = handle, handle
-				p.link.beam.FaceCamera = false
-				local wide = p.wide * long * (0.75 + 0.25 * open)
-				p.link.beam.Width0, p.link.beam.Width1 = wide, wide
-				p.link.beam.TextureLength = 1
-				p.link.beam:SetTextureOffset(0)
-				p.link.beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, math.clamp(gone * 1.7, 0, 1)), NumberSequenceKeypoint.new(1, math.clamp(gone * 1.7 - 0.5, 0, 1)) }) -- the lip goes first
-				p.link.beam.Enabled = grown > 0
+			local at, wide, flown, clear = shape(now - t0)
+			if not at or not clear then return false end
+			local e = 0.01
+			local p0, v0 = at(0), (at(e) - at(0)) / e
+			local gone = 0
+			for k, link in links do
+				local k1 = k / n
+				local p1 = at(k1)
+				local v1 = (at(k1 + e) - at(k1 - e)) / (2 * e)
+				local x0, x1 = unit(v0, UP), unit(v1, UP)
+				link.a0.WorldCFrame, link.a1.WorldCFrame = CFrame.fromMatrix(p0, x0, StrikeHeavy.aside(x0)), CFrame.fromMatrix(p1, x1, StrikeHeavy.aside(x1))
+				link.beam.CurveSize0, link.beam.CurveSize1 = v0.Magnitude / n / 3, v1.Magnitude / n / 3
+				link.beam.FaceCamera = true
+				link.beam.Width0, link.beam.Width1 = wide, wide
+				local long = (v0.Magnitude + v1.Magnitude) / 2 / n / W.Picture
+				link.beam.TextureLength = math.max(long, 0.02)
+				link.beam:SetTextureOffset((start + gone - flown / W.Picture) % 1)
+				gone += long
+				link.beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, clear((k - 1) / n)), NumberSequenceKeypoint.new(0.5, clear((k - 0.5) / n)), NumberSequenceKeypoint.new(1, clear(k1)) })
+				link.beam.Enabled = (p1 - p0).Magnitude > 0.05
+				p0, v0 = p1, v1
 			end
 			return true
 		end,
 		done = function()
-			for _, p in petals do kit.giveAll({ p.link }) end
+			kit.giveAll(links)
+			if done then done() end
 		end,
 	})
 end
 
--- Flowers come up out of the grass round them, mostly behind.
-local function sow(row: any, m: Mark, foot: Vector3, normal: Vector3, count: number, far: { number })
-	local F = row.Flowers
-	local first = math.random(#F.Kinds)
-	for i = 1, count do
-		local angle = ((i - 0.5) / count - 0.5) * F.Round + (math.random() - 0.5) * 0.5
-		local kind = F.Kinds[(first + i) % #F.Kinds + 1]
-		local size = lerp(0.75, 1.2, math.random())
-		local out = way(m, angle) * between(far)
-		local spot = help.onSlope(foot, normal, foot.X + out.X, foot.Z + out.Z)
-		after(0.035 * (i - 1), function()
-			kit.burst(row, { kind }, spot + UP * (row.Puffs[kind].Size[1] * size / 2 - 0.05), UP, Vector3.zero, 1, size)
+-- Petals come out of nothing and are lost again: both ends of a ribbon thin out.
+local function ends(k: number, soft: number, calm: number): number
+	return 1 - smooth(math.min(k, 1 - k) / soft) * (1 - calm)
+end
+
+---------------------------------------------------------------------------
+-- The storm
+---------------------------------------------------------------------------
+-- What keeps circling whoever was hit: an arc behind them, open toward the one who strikes.
+local function circle(v: any, m: Mark)
+	local C = v.Circle
+	if m.winds >= C.Most[kit.host.level()] then return end
+	m.winds += 1
+	m.alive += 1
+	local i = m.winds
+	local high, tilt, far, turn = C.High[i], C.Tilt[i], C.Far[i], math.random() * 6
+	local dir = if i % 2 == 0 then -1 else 1 -- half of them fly the other way
+	local flown, before = 0, 0
+	local side = m.away:Cross(UP)
+	ribbon(v, i, 0.4 + 0.08 * i, function(t: number)
+		local now = os.clock()
+		-- the last blow draws the storm shut: tighter, faster, then it is let go
+		local shut = if m.burst then math.clamp((now - m.burst) / v.Shut.Time, 0, 1) else 0
+		local calm = math.clamp((now - m.last - v.Lasts) / C.Dies, 0, 1)
+		if shut >= 1 or (calm >= 1 and not m.burst) or m.over then return nil, 0, 0, nil end
+		flown += (t - before) * C.Speed * (1 + v.Shut.Faster * shut)
+		before = t
+		local came = smooth(t / C.Comes)
+		local half = lerp(0.3, C.Half, came) * (1 + 0.15 * shut)
+		local centre = m.root.Position * FLAT + UP * (m.foot.Y + lerp(high, 3, 0.6 * shut) + 0.12 * math.sin(now * 2.1 + turn))
+		local wide = far * lerp(1.25, 1, came) * lerp(1, v.Shut.Far, shut * shut) + 0.5 * calm
+		return function(k: number): Vector3
+			local a = (k * 2 - 1) * half * dir
+			local r = wide + 0.16 * math.sin(a * 3 + now * 3 + turn)
+			return centre + (m.away * math.cos(a) + side * math.sin(a)) * r + UP * (math.sin(a) * tilt * (1 - 0.4 * shut) + 0.15 * math.sin(a * 2 - now * 2.6))
+		end, C.Wide * (0.45 + 0.55 * came), flown, function(k: number): number return ends(k, 0.3, calm) end
+	end, function() m.alive -= 1 end)
+end
+
+-- A river of them that is gone as fast as it came: along a curve from `from`, past `by`, to `to`. Its tail runs after its head.
+local function river(v: any, i: number, from: Vector3, by: Vector3, to: Vector3, wide: number, lives: number, late: number, twist: number)
+	local R = v.River
+	local line = to - from
+	local side = unit(line:Cross(UP), Vector3.xAxis)
+	local up = unit(side:Cross(line), UP)
+	local seed = math.random() * 6
+	StrikeHeavy.after(late, function()
+		ribbon(v, i, 0.5, function(t: number)
+			local u = t / lives
+			if u >= 1 then return nil, 0, 0, nil end
+			local head, tail = 1 - (1 - math.min(1, u / R.Head)) ^ 2.2, smooth((u - R.Tail) / (1 - R.Tail)) * 0.85
+			return function(k: number): Vector3
+				local s = lerp(tail, head, k)
+				local a = seed + s * R.Turns * 6.28
+				-- it winds round its own way, more the further it gets
+				return from * (1 - s) ^ 2 + by * (2 * s * (1 - s)) + to * (s * s) + (side * math.cos(a) + up * math.sin(a)) * (twist * s)
+			end, wide * (0.6 + 0.6 * head), t * R.Speed, function(k: number): number return ends(k, 0.28, smooth((u - 0.7) / 0.3)) end
 		end)
-	end
+	end)
 end
 
 ---------------------------------------------------------------------------
 -- What StrikeSchools calls
 ---------------------------------------------------------------------------
 StrikeNature.element = {
-	start = function(s: any) StrikeHeavy.band(s) end,
-	feed = function(s: any, at: Vector3, base: Vector3)
-		local row = s.row
-		local before, along = StrikeHeavy.feed(s, at, base)
+	start = function(s: any)
+		base = base or s.row
+		local root = kit.rootOf(s.body)
+		s.row = dress(s.row, StrikeNature.kindAt(if root then root.Position else Vector3.zero))
+		StrikeHeavy.band(s)
+	end,
+	feed = function(s: any, at: Vector3, inner: Vector3)
+		local before, along = StrikeHeavy.feed(s, at, inner)
 		-- the edge comes apart: single petals stay in the air where it passed
-		if before and s.row.Loose and math.floor(along / row.Loose) > math.floor(before / row.Loose) then
-			kit.burst(row, { "Loose" }, at:Lerp(base, 0.25 * math.random()), UP, Vector3.zero, 1, 1)
+		if before and s.row.Of and math.floor(along / s.row.Loose) > math.floor(before / s.row.Loose) then
+			throw(s.row, "Loose", at:Lerp(inner, 0.3 * math.random()), UP, 1)
 		end
 	end,
 	stop = function(_: any) end,
@@ -212,43 +207,24 @@ StrikeNature.element = {
 		if not root then return end
 		local now = os.clock()
 		local q = kit.host.level()
-		local foot, normal = help.groundUnder(root.Position, if info.attacker then { info.target, info.attacker } else { info.target })
 		local from = if info.attacker then kit.rootOf(info.attacker) else nil
 		local away = unit((if from then root.Position - from.Position else info.blow) * FLAT, Vector3.xAxis)
 		local big = help.isBig(row, info)
-		local M = row.Meadow
 		local m = marks[info.target]
-		if m and (m.burst or m.over or ((m.foot - foot) * FLAT).Magnitude > row.Rejoin) then m = nil :: any end
+		if m and (m.burst or m.over) then m = nil :: any end
 		if not m then
 			if not kit.claim(row) then return end
-			local made: Mark = { target = info.target, root = root, foot = foot, normal = normal, away = away, hits = 0, last = now, streams = {}, size = 0.2, want = 0.2, burst = nil, over = false }
+			local foot = help.groundUnder(root.Position, if info.attacker then { info.target, info.attacker } else { info.target })
+			base = base or row
+			local made: Mark = { target = info.target, root = root, foot = foot, away = away, row = dress(row, StrikeNature.kindAt(root.Position)), hits = 0, last = now, burst = nil, over = false, winds = 0, alive = 0 }
 			m = made
 			marks[info.target] = made
-			onGround("NatureMeadow", dull(WHITE, row.Night), 0, 1, 0.1, foot, normal, function(_: number): number?
-				made.size += (made.want - made.size) * 0.16
-				return if made.over and made.size < 0.3 then nil else made.size
-			end, function(_: number): number return if made.size < 1 then 1 - made.size else 0 end)
 			kit.host.run({
 				step = function(t: number): boolean
-					local alive = false
-					for _, s in made.streams do
-						if s.links[1] then
-							if drawStream(row, made, s, t) then
-								alive = true
-							else
-								kit.giveAll(s.links)
-								s.links = {}
-							end
-						end
-					end
-					local ends = if made.burst then made.burst + M.Lives else made.last + row.Lasts
-					if t > ends then made.want = 0 end
-					return alive or made.size > 0.35 or t < ends
+					return made.root:IsDescendantOf(workspace) and (made.alive > 0 or t - made.last < 0.1)
 				end,
 				done = function()
 					made.over = true
-					made.want = 0
-					for _, s in made.streams do kit.giveAll(s.links) end
 					if marks[made.target] == made then marks[made.target] = nil end
 					kit.release(row)
 				end,
@@ -257,39 +233,59 @@ StrikeNature.element = {
 		m.hits += 1
 		m.last = now
 		m.away = away
+		local v = m.row
 		local n = math.min(m.hits, 3)
+		local _, along = cutOf(info)
+		local R = v.River
+		local side = unit(along * FLAT, away:Cross(UP))
 		if not big then
-			-- the cut lets petals out behind them; blossoms open on the wound; the ground answers
-			m.want = math.max(m.want, M.Size[n])
-			kit.burst(row, { "Petal", "Leaf" }, info.position, unit(away + UP * 0.45, UP), Vector3.zero, 0.6 + 0.25 * n, 1)
-			for _ = 1, row.Flowers.Wound[q] do
-				kit.burst(row, { "Bloom" }, info.position + away * 0.5 + Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 1.3, UP, Vector3.zero, 1, lerp(0.7, 1.15, math.random()))
+			-- a river goes past them the way the blade went, and out behind; what it leaves goes on circling
+			throw(v, "Petal", info.position, unit(away + along * 0.5 + UP * 0.35, UP), 0.6 + 0.25 * n)
+			for i = 1, R.Count[1][q] do
+				local s = if i % 2 == 1 then 1 else -1
+				local start = info.position - side * (1.6 * s) - away * 0.4 + UP * (0.3 * s)
+				river(v, i, start, info.position + side * (2.2 * s) + away * 1.5, root.Position + away * (R.Far[1] + n) + side * (s * -1.5) + UP * lerp(0.6, 3.4, i / 3), R.Wide[1], R.Lives[1], 0.03 * (i - 1), 0.9)
 			end
-			sow(row, m, foot, normal, row.Flowers.Count[n][q], row.Flowers.Far)
-			blow(row, m)
-			help.touch("Bless", foot, { Size = 1.2 + 0.4 * n, Strength = 0.4, Seconds = 0.6 })
+			for _ = 1, v.Circle.PerHit[q] do circle(v, m) end
+			help.touch("Bless", m.foot, { Size = 1.2 + 0.4 * n, Strength = 0.4, Seconds = 0.6 })
 			return
 		end
 		m.burst = now
-		m.want = M.Size[4]
-		kit.burst(row, { "Petal" }, info.position, unit(away + UP * 0.4, UP), Vector3.zero, 1, 1)
-		after(row.Bud.Waits, function() blossom(row, m, foot) end)
-		after(row.Bud.Waits + row.Bud.Holds, function() sow(row, m, foot, normal, row.Flowers.Count[4][q], row.Flowers.Out) end)
-		help.touch("Bless", foot, { Size = row.Send.Size, Strength = row.Send.Strength, Seconds = row.Send.Seconds })
+		throw(v, "Petal", info.position, unit(away + UP * 0.4, UP), 1)
+		-- it shuts round them, whole for a breath, then all of it goes at once: away from the one who struck, and up
+		while m.winds < v.Circle.Most[q] do circle(v, m) end
+		local foot = m.foot
+		StrikeHeavy.after(v.Shut.Time * 0.7, function()
+			local middle = foot + UP * 2.6
+			throw(v, "Storm", middle, unit(away * 0.9 + UP * 0.8, UP), 1)
+			local across = away:Cross(UP)
+			local count = R.Count[2][q]
+			for i = 1, count do
+				local f = if count > 1 then 2 * (i - 1) / (count - 1) - 1 else 0
+				local to = foot + away * R.Far[2] * (1 - 0.18 * f * f) + across * (f * R.Fan) + UP * (R.High * (1 - 0.35 * math.abs(f)) + (i % 2) * 2.5)
+				river(v, i, middle + across * (f * 0.8), foot + away * (R.Far[2] * 0.5) + across * (f * R.Fan * 0.35) + UP * 1.6, to, R.Wide[2], R.Lives[2], 0.025 * (i - 1), 1.5)
+			end
+		end)
+		help.touch("Bless", foot, { Size = v.Send.Size, Strength = v.Send.Strength, Seconds = v.Send.Seconds })
 	end,
 }
 
 function StrikeNature.install(lent: any, helpers: any)
 	kit, help = lent, helpers
+	local parent = script.Parent :: Instance
+	local grass, clock = parent:FindFirstChild("GrassBiomes"), parent:FindFirstChild("WorldTime")
+	biomes = if grass then require(grass) :: any else nil
+	worldTime = if clock then require(clock) :: any else nil
 end
 
-function StrikeNature.stats(): { meadows: number }
+function StrikeNature.stats(): { storms: number }
 	local n = 0
 	for _ in marks do n += 1 end
-	return { meadows = n }
+	return { storms = n }
 end
 
 function StrikeNature.stop()
+	for _, m in marks do m.over = true end
 	table.clear(marks)
 end
 

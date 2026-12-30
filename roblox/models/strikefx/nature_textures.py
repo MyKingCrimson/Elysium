@@ -1,19 +1,15 @@
-"""Pictures of the heavy nature strike (StrikeNature.lua): a storm of petals over a meadow in flower.
-out/heavy: nature_band (upright, tiles, the blade's path on the right: the edge comes apart into petals), nature_stream (upright, tiles: petals in a wind),
-nature_petal (4x4: one petal that tumbles), nature_leaf (4x4: the same for a leaf), nature_bloom (4x4: a blossom opens, seen from the front),
-nature_daisy, nature_poppy, nature_bell (4x4: a flower grows out of the ground and opens; its foot is the foot of the frame),
-nature_lotus (upright, root at the foot: one petal of the great blossom), nature_lotus_torn (the same, coming apart into small petals), nature_meadow (ground: grass and small flowers).
-python3 nature_textures.py [band stream petal leaf bloom flowers lotus meadow]"""
+"""Pictures of the heavy nature strike (StrikeNature.lua): a storm of what grows where they fight. Painted without colour (pale, light and shade only):
+the game tints them for the place and the season (StrikeComboData.natureHeavy.Kinds).
+out/heavy, for each of five shapes (petal, leaf, needle, seed, bloom): nature_<shape>.png (4x4: one of them as it tumbles) and nature_<shape>_stream.png
+(upright, tiles: hundreds of them in a wind that runs down the picture).
+python3 nature_textures.py [petal leaf needle seed bloom]"""
 import sys
 import numpy as np
-from scipy import ndimage as nd
 from fire_textures import save, smooth, noise
-from sea_textures import lines, disc, around
+from sea_textures import lines
 
 C = lambda h: np.array([int(h[i:i + 2], 16) for i in (0, 2, 4)], float) / 255
-LEAF = (C('24553A'), C('57A05C'), C('B4DC8C')); STEM = (C('2F6A40'), C('6DB05E'), C('C0E29A'))
-BLUSH = (C('C4477A'), C('F28FB0'), C('FFDDE8')); CREAM = (C('D9A46A'), C('FBE6BE'), C('FFFDF2')); CORAL = (C('B8443E'), C('F2836B'), C('FFD6BE')); SKY = (C('5560B4'), C('99A6EC'), C('E6E9FF')); LILAC = (C('8A50A8'), C('CB9BE4'), C('F8E8FF'))
-KINDS = (BLUSH, BLUSH, BLUSH, BLUSH, CREAM, CREAM, CORAL, LILAC, SKY); HEART = (C('B86A1C'), C('F2B63C'), C('FFF0A0'))
+HEART = (C('6E6A66'), C('B8B2A8'), C('F4EFE4'))
 
 
 def tri(k, cs):
@@ -58,10 +54,10 @@ class Sheet:
             return rgb * (0.80 + 0.20 * smooth(0, max(1.5, 0.08 * W), e))[..., None], smooth(-0.5, 1.2, e) * (t > 0)
         self.lay(y0, x0, L * 1.2 + W * 0.4, paint)
 
-    def heart(self, y0, x0, r, cs=HEART, flat=1.0):
+    def heart(self, y0, x0, r, cs=None, flat=1.0):
         def paint(Y, X):
             d = np.hypot(X, Y / flat) / r; seeds = 0.5 + 0.5 * np.cos(X * 9 / r) * np.cos(Y * 9 / r / flat)
-            return tri(np.clip(0.75 - 0.5 * d * d + 0.25 * seeds - 0.15 * (Y / r), 0, 1), cs), smooth(1.05, 0.9, d)
+            return tri(np.clip(0.75 - 0.5 * d * d + 0.25 * seeds - 0.15 * (Y / r), 0, 1), cs or HEART), smooth(1.05, 0.9, d)
         self.lay(y0, x0, r * 1.2, paint)
 
     def blossom(self, y0, x0, r, cs, n=5, turn=0.0, op=1.0, flat=1.0, wide=0.52, notch=0.14):
@@ -71,24 +67,6 @@ class Sheet:
                 a = (k + ring * 0.5) / n * 2 * np.pi + turn; v = np.array([np.sin(a) * flat, np.cos(a)]); L = r * z * np.hypot(*v) * op
                 self.petal(y0, x0, np.arctan2(v[0], v[1]), max(L, 2), r * z * wide * (0.6 + 0.4 * flat) * op, cs, 0, notch, shade=0.9 + 0.1 * ring)
         self.heart(y0, x0, r * 0.2 * op, flat=0.5 + 0.5 * flat)
-
-    def curve(self, pts, w0, w1, cs):
-        n = len(pts)
-        for i, (yy, xx) in enumerate(pts):
-            w = w0 + (w1 - w0) * i / max(n - 1, 1)
-            self.lay(yy, xx, w + 2, lambda Y, X, w=w: (tri(np.clip(0.55 - 0.45 * X / w, 0, 1), cs), smooth(w, w - 1.2, np.hypot(X, Y))))
-
-    def done(self, name): save(name, self.rgb, self.a)
-
-
-def leaf():
-    c = 128; big = np.zeros((512, 512, 4))
-    for i in range(16):
-        sh = Sheet(c, c, False); t = i / 16 * 2 * np.pi; W = 30 * abs(np.cos(t)) + 4; ang = 0.5 + 0.6 * np.sin(t); L = 92
-        cs = LEAF if np.cos(t) > 0 else tuple(x * 0.8 + 0.12 for x in LEAF)
-        sh.leaf(64 - L / 2 * np.sin(ang), 64 - L / 2 * np.cos(ang), ang, L, W, cs, 0.25 * np.sin(t), 0.08)
-        j, q = divmod(i, 4); big[j * c:(j + 1) * c, q * c:(q + 1) * c] = np.dstack([sh.rgb, sh.a])
-    save('nature_leaf.png', big[..., :3], big[..., 3])
 
 
 def frames(name, draw, c=256, spin=False):
@@ -100,110 +78,64 @@ def frames(name, draw, c=256, spin=False):
     save(name, big[..., :3], big[..., 3])
 
 
-def scatter(sh, r, count, where, size, flower=0.12, leaf=0.1, lean=np.pi / 2, stray=0.9):
-    """Petals carried by a wind that runs down the picture; small ones behind."""
-    zs = np.sort(r.uniform(0, 1, count))
+PALE = (C('8E8A8C'), C('D2CECF'), C('FFFFFF')); DIM = tuple(c * 0.80 for c in PALE)
+
+
+def one(sh, kind, y, x, ang, L, r, cs=PALE, flat=None):
+    """One of them, its root at y x. flat = how much of its face is seen (1 = all of it)."""
+    f = r.uniform(0.35, 1) if flat is None else flat; bend = r.uniform(-0.5, 0.5)
+    if kind == 'petal': sh.petal(y, x, ang, L, L * 0.44 * f + 1, cs, bend, 0.12)
+    elif kind == 'leaf': sh.leaf(y, x, ang, L * 1.15, L * 0.46 * f + 1, cs, bend, 0.10, L > 26)
+    elif kind == 'needle':
+        for k in (-1, 1): sh.leaf(y, x, ang + 0.07 * k * f, L * 1.45, max(2.0, L * 0.085), cs, 0.5 * bend + 0.6 * k * f, 0, False)
+    elif kind == 'seed':
+        # a stalk, and a parasol of fine hairs at its end
+        dy, dx = np.sin(ang), np.cos(ang); ey, ex = y + dy * L * 0.6, x + dx * L * 0.6
+        def paint(Y, X):
+            t = (X * dx + Y * dy) / L; v = (-X * dy + Y * dx); stalk = smooth(1.5, 0.4, np.abs(v)) * (t > 0) * (t < 0.6); grain = smooth(1.2, 0.8, np.hypot((t - 0.02) / 0.10, v / max(1.6, 0.035 * L)))
+            return tri(np.clip(0.75 - 0.6 * grain, 0, 1), cs), np.maximum(stalk * 0.9, grain)
+        sh.lay(y, x, L * 0.75, paint); R = L * 0.42; m = max(9, int(R * 0.7))
+        def hair(Y, X):
+            a = np.arctan2(Y, X) - ang; d = np.hypot(X, Y) / R; open_ = 1.5; k = np.clip(np.round((a + open_) / (2 * open_) * m), 0, m) / m * 2 * open_ - open_
+            a = (a + np.pi) % (2 * np.pi) - np.pi; off = np.abs(a - k) * d * R; al = smooth(1.3, 0.3, off) * smooth(1.0, 0.8, d) * (d > 0.05) * 0.9 + 0.22 * smooth(1, 0.7, d) * (np.abs(a) < open_ + 0.1)
+            return tri(np.clip(0.55 + 0.5 * d, 0, 1), cs), al
+        sh.lay(ey, ex, R * 1.1, hair)
+    else:
+        if r.random() < 0.72: sh.blossom(y, x, L * 0.62, cs, 5, r.uniform(0, 6), 1.0, 0.5 + 0.5 * f, 0.55, 0.16)
+        else: crystal(sh, y, x, L * 0.5, r.uniform(0, 6))
+
+
+def crystal(sh, y0, x0, R, turn):
+    def paint(Y, X):
+        d = np.hypot(X, Y) / R; a = (np.arctan2(Y, X) + turn) % (np.pi / 3); a = np.minimum(a, np.pi / 3 - a); u, v = d * np.cos(a), d * np.sin(a)
+        arm = smooth(0.09, 0.03, v) * (u < 1); tw = 0
+        for q in (0.42, 0.68): tw = np.maximum(tw, smooth(0.07, 0.02, np.abs(v - (u - q) * 1.5)) * (u > q) * (v < 0.26))
+        return np.ones(X.shape + (3,)) * 0.98, np.maximum(arm, tw) * smooth(1.05, 0.95, d)
+    sh.lay(y0, x0, R * 1.05, paint)
+
+
+COUNT = dict(petal=720, leaf=560, needle=950, seed=340, bloom=360); SIZE = dict(petal=(9, 36), leaf=(11, 42), needle=(12, 38), seed=(20, 52), bloom=(12, 40))
+
+
+def stream(kind):
+    """Dense in the middle, single ones outside, small and dim ones behind."""
+    r = np.random.default_rng(12); sh = Sheet(1024, 256); q = np.abs(np.arange(256) - 127.5) / 128
+    S = lines(1024, 256, 91, 130, 4, True); sh.rgb[:] = 0.92; sh.a[:] = 0.26 * smooth(0.3, 1.7, S + 0.3 - 1.2 * q) * smooth(0.8, 0.3, q) # the air between them
+    s0, s1 = SIZE[kind]; zs = np.sort(r.uniform(0, 1, COUNT[kind]))
     for i, z in enumerate(zs):
-        yy = (i * 0.61803 % 1) * sh.h; xx = where(r); s = size[0] + (size[1] - size[0]) * z ** 1.6; ang = lean + r.uniform(-stray, stray); cs = KINDS[r.integers(len(KINDS))]; q = r.random()
-        if q < flower * z: sh.blossom(yy, xx, s * 0.8, cs, 5, r.uniform(0, 6), 1.0, r.uniform(0.55, 1))
-        elif q < flower * z + leaf: sh.leaf(yy, xx, ang, s * 1.3, s * 0.3, LEAF, r.uniform(-0.5, 0.5), 0.05)
-        else: sh.petal(yy, xx, ang, s, s * r.uniform(0.16, 0.46), cs, r.uniform(-0.5, 0.5), 0.12, shade=0.82 + 0.18 * z)
+        L = s0 + (s1 - s0) * z ** 2.2; x = np.clip(128 + 46 * r.normal(), 4 + L, 252 - L)
+        one(sh, kind, (i * 0.61803 % 1) * 1024, x, np.pi / 2 + r.uniform(-0.8, 0.8) * (0.5 if kind == 'needle' else 1), L, r, tuple(c * (0.66 + 0.34 * z) for c in PALE))
+    sh.a *= smooth(1, 0.94, q); save(f'nature_{kind}_stream.png', sh.rgb, sh.a)
 
 
-def band():
-    r = np.random.default_rng(8); sh = Sheet(1024, 256); y, x = np.mgrid[0:1024, 0:256].astype(float); q = 1 - x / 256
-    S = lines(1024, 256, 81, 110, 5, True); sh.rgb[:] = tri(np.clip(0.75 + 0.2 * S, 0, 1), BLUSH); sh.a[:] = 0.42 * smooth(0.2, 1.6, S + 0.5 - 2.2 * q) * smooth(0.62, 0.05, q)
-    scatter(sh, r, 170, lambda r: 256 - 22 - 190 * r.beta(0.9, 2.1), (16, 62), 0.16, 0.10, np.pi / 2 + 0.35, 0.6)
-    lip = np.exp(-((q - 0.035) / 0.018) ** 2); sh.rgb = sh.rgb * (1 - lip[..., None]) + C('FFF8F4') * lip[..., None]; sh.a = np.maximum(sh.a, 0.95 * lip) * smooth(0, 0.01, q) * smooth(1, 0.94, q)
-    sh.done('nature_band.png')
-
-
-def stream():
-    r = np.random.default_rng(12); sh = Sheet(1024, 256); y, x = np.mgrid[0:1024, 0:256].astype(float); q = np.abs(x - 128) / 128
-    S = lines(1024, 256, 91, 130, 4, True); sh.rgb[:] = tri(np.clip(0.8 + 0.2 * S, 0, 1), BLUSH); sh.a[:] = 0.30 * smooth(0.4, 1.7, S + 0.3 - 1.2 * q) * smooth(1, 0.5, q)
-    scatter(sh, r, 190, lambda r: np.clip(128 + 44 * r.normal(), 24, 232), (14, 56), 0.14, 0.10)
-    sh.a *= smooth(1, 0.93, q); sh.done('nature_stream.png')
-
-
-def petal():
+def tumble(kind):
     def draw(sh, i, _):
-        t = i / 16 * 2 * np.pi; W = 40 * abs(np.cos(t)) + 7; L = 98 * (0.82 + 0.18 * np.cos(2 * t)); ang = 0.9 + 0.5 * np.sin(t); cs = (C('E3A9B8'), C('F8DCE2'), C('FFFFFF')) if np.cos(t) > 0 else (C('CF93A6'), C('EBC3CE'), C('FBEFF1'))
-        sh.petal(64 - L / 2 * np.sin(ang), 64 - L / 2 * np.cos(ang), ang, L, W, cs, 0.45 * np.sin(t), 0.12)
-    frames('nature_petal.png', draw, 128, True)
-
-
-def bloom():
-    def draw(sh, i, t):
-        op = smooth(0.0, 0.6, t); over = 1 + 0.10 * np.sin(np.clip((t - 0.45) / 0.55, 0, 1) * np.pi)
-        for k in range(3): sh.leaf(128, 128, k * 2.1 + 0.5, 112 * op + 2, 26 * op + 1, LEAF, 0.2, 0.05)
-        sh.blossom(128, 128, 104 * (0.18 + 0.82 * op) * over, (C('D98AA4'), C('F7C9D6'), C('FFFFFF')), 5, -np.pi / 2 + 0.5 * (1 - op), 1.0, 1.0, 0.55, 0.16)
-        if op > 0.6:
-            for k in range(9):
-                a = k / 9 * 6.283 + 0.3; sh.heart(128 + 36 * op * np.sin(a), 128 + 36 * op * np.cos(a), 4.5)
-    frames('nature_bloom.png', draw)
-
-
-def grow(sh, t, top, sway, leaves, w=5):
-    """A stem out of the foot of the frame, with its leaves. Returns where it ends."""
-    up = 1 + 1.7 * (min(t / 0.55, 1) - 1) ** 3 + 0.7 * (min(t / 0.55, 1) - 1) ** 2; high = (256 - top) * up; pts = [(256 - high * u, 128 + sway * np.sin(u * 2.6) * u) for u in np.linspace(0, 1, 60)]
-    for u, sd, L in leaves:
-        g = smooth(u * 0.5, u * 0.5 + 0.3, t); at = pts[int(u * 59)]
-        if g > 0.05: sh.leaf(at[0], at[1], -np.pi / 2 + sd * (0.75 + 0.35 * g), L * g, L * 0.22 * g, LEAF, 0.35 * sd, 0.03)
-    sh.curve(pts, w, w * 0.7, STEM); return pts[-1]
-
-
-def flowers():
-    def daisy(sh, i, t):
-        y, x = grow(sh, t, 78, 12, ((0.12, 1, 92), (0.2, -1, 84), (0.5, 1, 48))); op = smooth(0.35, 0.85, t)
-        sh.blossom(y, x, 24 + 44 * op, (C('DDC7B4'), C('FBF4EA'), C('FFFFFF')), 11, 0.2, 0.35 + 0.65 * op, 0.55 + 0.3 * op, 0.27, 0.05)
-        sh.heart(y, x, 17 * op + 5, HEART, 0.8)
-    def poppy(sh, i, t):
-        y, x = grow(sh, t, 92, -16, ((0.1, -1, 100), (0.16, 1, 88), (0.42, -1, 56))); op = smooth(0.3, 0.8, t); cs = (C('D06B8E'), C('F9B4C4'), C('FFF0EE'))
-        for a, z in ((-0.9, 0.86), (0.9, 0.86), (-0.42, 1), (0.42, 1), (0.0, 0.92)):
-            sh.petal(y + 12, x, -np.pi / 2 + a * (0.25 + 1.15 * op), 74 * z * (0.55 + 0.45 * op), 40 * (0.5 + 0.5 * op), cs, 0, 0.10, shade=0.86 + 0.14 * z)
-        for k in range(5): sh.heart(y - 16 * op - 4 * (k % 2), x + (k - 2) * 7 * op, 4.6 * op + 1)
-        for a, z in ((-1.0, 0.7), (1.0, 0.7), (0.05, 0.62)): sh.petal(y + 14, x, -np.pi / 2 + a * (0.3 + 1.1 * op), 66 * z * (0.6 + 0.4 * op), 38 * (0.5 + 0.5 * op), cs, 0, 0.08)
-    def bell(sh, i, t):
-        y, x = grow(sh, t, 44, 34, ((0.08, 1, 118), (0.12, -1, 104), (0.2, 1, 70))); up = 256 - y
-        for k in range(6):
-            u = 0.42 + 0.115 * k; g = smooth(0.25 + 0.07 * k, 0.55 + 0.07 * k, t); sd = 1 if k % 2 else -1; z = 1.05 - 0.09 * k
-            if g < 0.05: continue
-            yy = 256 - up * u; xx = 128 + 34 * np.sin(u * 2.6) * u * min(1, up / 212); hx, hy = xx + sd * 26 * g * z, yy + 2; sh.curve([(yy + (hy - yy) * v - 8 * np.sin(v * 3.1), xx + (hx - xx) * v) for v in np.linspace(0, 1, 14)], 2.6, 2.2, STEM)
-            for a in (-0.55, 0.55, 0): sh.petal(hy - 2, hx, np.pi / 2 + a * (0.4 + 0.6 * g), 46 * g * z, 17 * g * z + 1, SKY if k % 3 else LILAC, 0, -0.10)
-    for n, d in (('daisy', daisy), ('poppy', poppy), ('bell', bell)): frames(f'nature_{n}.png', d)
-
-
-def lotus():
-    h, w = 1024, 512; y, x = np.mgrid[0:h, 0:w].astype(float); t = 1 - y / (h - 1); s = (x - w / 2) / (w / 2)
-    prof = np.interp(t, (0, .06, .25, .5, .68, .82, .92, .985, 1), (.10, .17, .50, .80, .90, .80, .56, .17, 0)); prof = nd.gaussian_filter1d(prof, 26, axis=0) * (1 + 0.012 * np.sin(t * 38 + 2 * np.sign(s))); e = (prof - np.abs(s)) * w / 2
-    fan = np.arctan2(s * 0.9, t + 0.10); vein = 0.5 + 0.5 * np.cos(fan * 40 + 0.5 * noise((h, w), 90, 5)); fine = lines(h, w, 33, 160, 3, True)
-    k = 0.10 + 0.62 * smooth(0.0, 0.8, t) + 0.10 * vein * smooth(0.1, 0.4, t) + 0.02 * fine + 0.30 * smooth(26, 2, e) * smooth(0.1, 0.5, t) - 0.16 * np.exp(-(s / 0.035) ** 2) * smooth(1, 0.5, t) - 0.07 * np.sign(s)
-    rgb = tri(np.clip(k, 0, 1), (C('D25C8C'), C('F7A9C2'), C('FFF6F4'))); g = smooth(0.24, 0.02, t); rgb = rgb * (1 - g[..., None]) + C('F6D98A') * g[..., None]; a = smooth(-0.6, 1.4, e)
-    save('nature_lotus.png', rgb, a)
-    # it comes apart: the lip first, into small petals of its own colour
-    r = np.random.default_rng(21); keep = noise((h, w), 34, 9) + 0.5 * noise((h, w), 12, 10); left = smooth(0.05, 0.12, keep - 2.6 * (t - 0.42) - 0.25 * np.abs(s) / np.maximum(prof, .1)); sh = Sheet(h, w, False); sh.rgb = rgb.copy(); sh.a = a * left
-    for i in range(150):
-        tt = r.uniform(0.2, 0.96); half = np.interp(tt, (0, .25, .5, .68, .82, 1), (.1, .5, .8, .9, .8, .1)); xx = w / 2 + r.uniform(-1.08, 1.08) * half * w / 2 * 0.95; z = r.uniform(26, 62)
-        sh.petal((1 - tt) * h, np.clip(xx, 60, w - 60), r.uniform(0, 6.28), z, z * r.uniform(0.2, 0.48), BLUSH if r.random() < 0.75 else CREAM, r.uniform(-.4, .4))
-    sh.done('nature_lotus_torn.png')
-
-
-def meadow():
-    n = 1024; r = np.random.default_rng(14); sh = Sheet(n, n, False)
-    spots = []
-    for i in range(430):
-        d = 0.05 + 0.90 * np.sqrt((i + 0.5) / 430); a = i * 2.39996 + r.uniform(-.3, .3); d *= r.uniform(0.92, 1.03); 
-        if r.random() < smooth(0.6, 1.0, d) * 0.7: continue
-        spots.append((512 + 500 * d * np.sin(a), 512 + 500 * d * np.cos(a), a, d))
-    for yy, xx, a, d in spots:
-        for k in range(5):
-            b = r.uniform(0, 6.283); L = r.uniform(22, 50) * (1.1 - 0.4 * d); sh.leaf(yy, xx, b, L, L * 0.16, LEAF, r.uniform(-.6, .6), 0, False)
-    for yy, xx, a, d in spots:
-        if r.random() < 0.52:
-            cs = ((C('DDC7B4'), C('FBF4EA'), C('FFFFFF')), BLUSH, SKY, LILAC, CREAM)[r.integers(5)]; sh.blossom(yy, xx, r.uniform(11, 27) * (1.1 - 0.35 * d), cs, r.integers(5, 8), r.uniform(0, 6), wide=0.45)
-    _y, _x = np.mgrid[0:n, 0:n]; sh.a *= smooth(1.0, 0.96, np.hypot(_y - 512, _x - 512) / 512); sh.done('nature_meadow.png')
+        t = i / 16 * 2 * np.pi; r = np.random.default_rng(3); face = abs(np.cos(t)); cs = PALE if np.cos(t) > 0 else DIM; ang = 0.9 + 0.5 * np.sin(t)
+        if kind == 'bloom': sh.blossom(64, 64, 54, cs, 5, t / 5, 1.0, 0.35 + 0.65 * face, 0.55, 0.16)
+        else: L = 92 if kind != 'needle' else 74; one(sh, kind, 64 - L / 2 * np.sin(ang), 64 - L / 2 * np.cos(ang), ang, L, r, cs, 0.15 + 0.85 * face)
+    frames(f'nature_{kind}.png', draw, 128, True)
 
 
 if __name__ == '__main__':
-    for w in sys.argv[1:] or ['band', 'stream', 'petal', 'leaf', 'bloom', 'flowers', 'lotus', 'meadow']:
-        globals()[w]()
+    for w in sys.argv[1:] or ['petal', 'leaf', 'needle', 'seed', 'bloom']:
+        tumble(w); stream(w)

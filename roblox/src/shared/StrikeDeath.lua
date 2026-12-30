@@ -1,197 +1,203 @@
 --!strict
--- Purpose: the death strike as a heavy one (client): a door. Every hit opens it a bit further behind the one who is hit; the last blow knocks their shade out of them, the door takes it and shuts.
+-- Purpose: the death strike as a heavy one (client): the essence of death, forced into a body. Every hit drives black splinters into them from all sides; what they touch breaks up in black pieces that are torn off, a little more with every hit. The last one takes everything in, there is one light, and then nothing: the body drops.
 -- Dependencies: StrikeHeavy (the pieces all heavy strikes share); StrikeSchools lends its beams, bursts and loop (through StrikeCombos.install); numbers in StrikeComboData.deathHeavy; WorldTouch (optional).
--- Public: element (start, feed, stop, hit), install(kit, helpers), stats(), stop(). Looks only: nobody dies of it; when a hit lands and what it does is the server's.
+-- Public: element (start, feed, stop, hit), install(kit, helpers), stats(), stop(). Looks only: the black lies over the body, no part of it is changed, and the one who drops is posed on this client only and never while they strike or guard; who dies is the server's.
 
 local UP = Vector3.yAxis
 local FLAT = Vector3.new(1, 0, 1)
 local WHITE = Color3.new(1, 1, 1)
 
 type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean }
-type Gate = {
-	target: Model, foot: Vector3, across: Vector3, out: Vector3, hits: number, last: number,
-	open: number, want: number, pace: number, up: number, taken: number?, slam: number?, over: boolean, jolt: number, touch: any,
-}
+type Rot = { limb: BasePart, link: any, born: number, start: number }
+type Mark = { target: Model, root: BasePart, away: Vector3, hits: number, last: number, weight: number, rots: { Rot }, ends: number?, share: number, over: boolean }
 
 local StrikeHeavy = require((script.Parent :: Instance):WaitForChild("StrikeHeavy")) :: any
-local lerp, unit = StrikeHeavy.lerp, StrikeHeavy.unit
-local onGround, after, cutOf = StrikeHeavy.onGround, StrikeHeavy.after, StrikeHeavy.cutOf
+local lerp, unit, between, after = StrikeHeavy.lerp, StrikeHeavy.unit, StrikeHeavy.between, StrikeHeavy.after
 local shades, grade, share = StrikeHeavy.shades, StrikeHeavy.grade, StrikeHeavy.share
 
 local StrikeDeath = {}
 local kit: any
 local help: any -- StrikeCombos' own helpers: groundUnder, onSlope, touch, isBig
-local gates: { [Model]: Gate } = setmetatable({}, { __mode = "k" }) :: any
+local marks: { [Model]: Mark } = setmetatable({}, { __mode = "k" }) :: any
+local lights: { Highlight } = {}
 
 local function smooth(t: number): number
 	t = math.clamp(t, 0, 1)
 	return t * t * (3 - 2 * t)
 end
 
-local function dull(c: Color3, night: number): Color3
-	return if kit.isNight() then c:Lerp(Color3.new(), night) else c
-end
-
--- A picture standing upright: its top edge `high` studs over `foot`, `wide` studs along `across`.
-local function stand(link: any, foot: Vector3, across: Vector3, wide: number, high: number)
-	local n = across:Cross(UP)
-	-- a beam's width runs along the second axis of its ends
-	link.a0.WorldCFrame, link.a1.WorldCFrame = CFrame.fromMatrix(foot + UP * high, -UP, across, n), CFrame.fromMatrix(foot, -UP, across, n)
-	link.beam.CurveSize0, link.beam.CurveSize1 = 0, 0
-	link.beam.Width0, link.beam.Width1 = wide, wide
-	link.beam.FaceCamera = false
-	link.beam.Transparency = NumberSequence.new(0)
-	link.beam.Enabled = true
-end
-
 ---------------------------------------------------------------------------
--- The door
+-- A splinter: it stands in the air for a moment, points at them, and is gone into them
 ---------------------------------------------------------------------------
-local function raise(row: any, g: Gate)
-	local D = row.Door
-	local q = kit.host.level()
-	local tint = dull(WHITE, D.Night)
-	local arch = kit.takeLink(kit.image("DeathDoor"), tint, 0, 0, 1)
-	local left, right = kit.takeLink(kit.image("DeathLeaf"), tint, 0, 0.12, 1), kit.takeLink(kit.image("DeathLeaf"), tint, 0, 0.12, 1)
-	local mists = {}
-	for i = 1, D.Mists[q] do mists[i] = kit.takeLink(kit.image("DeathMist"), dull(D.MistTint, D.Night * 0.5), if kit.isNight() then 0.5 else 0.15, 0.04 + 0.03 * i, 1) end
-	local all = { arch, left, right }
-	for _, link in mists do table.insert(all, link) end
-	local before = os.clock()
-	local born = before
-	kit.host.run({
-		step = function(now: number): boolean
-			local dt = math.min(0.05, now - before)
-			before = now
-			-- it comes out of the ground and goes back into it
-			local gone = if g.slam then now - g.slam - D.Rests elseif now - g.last > row.Lasts then now - g.last - row.Lasts else -1
-			if gone > 0 and not g.slam and g.want > 0 then g.want, g.pace = 0, D.Slams end
-			g.up = smooth((now - born) / D.Rises) * (1 - smooth(gone / D.Sinks) ^ 1.4)
-			if gone > D.Sinks then return false end
-			g.open += (g.want - g.open) * math.min(1, dt * g.pace)
-			g.jolt *= math.exp(-9 * dt)
-			local shake = g.across * (0.12 * g.jolt * math.sin(now * 80))
-			local foot = g.foot + shake - UP * (D.High * (1 - g.up) + 0.15)
-			stand(arch, foot, g.across, D.Wide, D.High)
-			-- two leaves on their hinges; they open towards the one who is to go through
-			for i, link in { left, right } do
-				local s = if i == 1 then -1 else 1
-				local way = -g.across * (s * math.cos(g.open)) + g.out * -math.sin(g.open)
-				local hinge = foot + g.across * (s * D.Hole) - g.out * 0.06
-				stand(link, hinge + way * (D.Hole / 2), way, D.Hole, D.High)
-			end
-			local wide = math.min(1, math.sin(math.min(g.open, math.pi / 2)) * 1.1)
-			for i, link in mists do
-				stand(link, foot + UP * 0.3 - g.out * (0.03 * i), g.across * (if i == 2 then -1 else 1), D.Hole * 2 * 0.96, D.Spring)
-				link.beam.TextureLength = 1.4
-				link.beam:SetTextureOffset((now * (0.16 + 0.12 * i) + 0.4 * i) % 1)
-				link.beam.Transparency = NumberSequence.new(1 - D.Mist * wide)
-			end
-			return true
-		end,
-		done = function()
-			kit.giveAll(all)
-			g.over = true
-			if gates[g.target] == g then gates[g.target] = nil end
-			kit.release(row)
-		end,
-	})
-	-- what shines out of it over the grass, as far as it stands open
-	onGround("StrikeGlow", D.Glow, if kit.isNight() then 0.8 else 0.25, 0.8, 0.02, g.foot - g.out * 1.6, UP, function(_: number): number?
-		return if g.over then nil else 1.2 + 3.4 * math.min(1, g.open)
-	end, function(_: number): number return 1 - 0.55 * math.min(1, g.open) * g.up end, g.across, 1.3)
-end
-
----------------------------------------------------------------------------
--- The shade: knocked out of the body, dragged backwards, taken
----------------------------------------------------------------------------
-local function take(row: any, g: Gate, info: HitInfo, root: BasePart, much: number)
-	local T = row.Shade
-	local q = kit.host.level()
-	local links = {}
-	for i = 1, T.Copies[q] do links[i] = kit.takeLink(kit.image("DeathShade"), dull(T.Tint, T.Night), if kit.isNight() then T.Emission[2] else T.Emission[1], 0.6 - 0.1 * i, 1) end
-	local threads = {}
-	for i = 1, T.Threads[q] do threads[i] = kit.takeLink(kit.image("DeathWisp"), dull(T.Tint, T.Night), if kit.isNight() then T.Emission[2] else T.Emission[1], 0.3, 8) end
-	local t0 = os.clock()
-	local b = if much > 0 then { dark = 0, hard = 0, ease = 0, look = row.Screen } else nil
-	if b then shades[g] = b end
-	local from = root.Position
-	-- the picture looks to its left: towards the one it was torn out of
-	local camera = workspace.CurrentCamera
-	local flip = camera ~= nil and g.out:Dot(camera.CFrame.RightVector) < 0
-	local slammed = false
+local function splinter(row: any, m: Mark, at: Vector3, way: Vector3, long: number, late: number)
+	local P = row.Splinter
+	local link = kit.takeLink(kit.image("DeathShard"), WHITE, 0, 0.9, 1)
+	local t0 = os.clock() + late
+	local off = at - m.root.Position
 	kit.host.run({
 		step = function(now: number): boolean
 			local t = now - t0
-			if t > T.Out + T.Fades + 0.5 then return false end
-			if root:IsDescendantOf(workspace) and t < T.Holds then from = root.Position end
-			local goal = g.foot + UP * 3
-			-- a jerk out of the body, a moment in which it holds on, then it is gone
-			local function where(k: number): number
-				local u = math.clamp(k / T.Out, 0, 1)
-				return 0.26 * smooth(u / 0.22) + 0.74 * math.max(0, (u - 0.35) / 0.65) ^ 2.4
-			end
-			for i, link in links do
-				local k = t - 0.08 * (i - 1)
-				local u = where(k)
-				if k <= 0 or u >= 1 then
-					link.beam.Enabled = false
-					continue
+			if t < 0 then return true end
+			local u = math.clamp((t - P.Stands) / P.Drives, 0, 1) ^ 2
+			if u >= 1 then return false end
+			local grown = math.min(1, t / 0.03)
+			local goal = m.root.Position + off
+			-- the point goes in first, the rest is swallowed
+			local point = goal - way * (P.Out * (1 - u) ^ 1.2 - 0.3 * u)
+			local rear = goal - way * lerp(P.Out + long * grown, 0, u * u)
+			local x = unit(point - rear, way)
+			link.a0.WorldCFrame, link.a1.WorldCFrame = CFrame.fromMatrix(rear, x, StrikeHeavy.aside(x)), CFrame.fromMatrix(point, x, StrikeHeavy.aside(x))
+			link.beam.FaceCamera = true
+			link.beam.Width0, link.beam.Width1 = P.Wide * long, P.Wide * long
+			link.beam.Transparency = NumberSequence.new(0)
+			link.beam.Enabled = true
+			return true
+		end,
+		done = function() kit.giveAll({ link }) end,
+	})
+end
+
+-- From all sides but the striker's: they stay in sight.
+local function drive(row: any, m: Mark, at: Vector3, count: number, long: { number }, over: number)
+	local side = m.away:Cross(UP)
+	local turn = math.random() * 6
+	for i = 1, count do
+		local a = turn + i * 2.39996
+		local out = unit(side * math.cos(a) + UP * (math.sin(a) + 0.15) + m.away * between({ 0.1, 0.9 }), UP)
+		splinter(row, m, at:Lerp(m.root.Position + UP * between({ -1.2, 1.4 }), 0.6), -out, between(long), over * (i - 1) / count)
+	end
+end
+
+---------------------------------------------------------------------------
+-- The body as it comes apart: black over one limb after another, pieces torn off it in jerks
+---------------------------------------------------------------------------
+local function spread(row: any, m: Mark)
+	local R = row.Rot
+	local q = kit.host.level()
+	local want = math.min(R.Most[q], R.Limbs[math.min(m.hits, #R.Limbs)])
+	local now = os.clock()
+	for _, name in row.Limbs do
+		if #m.rots >= want then break end
+		local limb = m.target:FindFirstChild(name)
+		if not limb or not limb:IsA("BasePart") then continue end
+		local has = false
+		for _, r in m.rots do has = has or r.limb == limb end
+		if has then continue end
+		table.insert(m.rots, { limb = limb, link = kit.takeLink(kit.image("DeathRot"), WHITE, 0, R.Z, 1), born = now + 0.03 * #m.rots, start = math.random() })
+	end
+end
+
+local function decay(row: any, m: Mark)
+	local R, E, H = row.Rot, row.End, row.Hide
+	local light = table.remove(lights)
+	if not light then
+		light = Instance.new("Highlight")
+		light.Name = "StrikeDeath"
+		light.DepthMode = Enum.HighlightDepthMode.Occluded
+	end
+	light.FillColor, light.OutlineColor = H.Fill, H.Edge
+	light.FillTransparency, light.OutlineTransparency = 1, 1
+	light.Adornee = m.target
+	light.Parent = kit.host.folder()
+	local shade = if m.share > 0 then { dark = 0, hard = 0, ease = 0, look = row.Screen } else nil
+	if shade then shades[m] = shade end
+	local shown, torn, jerk = 0, 0, {} :: { [string]: { number } }
+	local lit = false
+	local flash: any = nil
+	kit.host.run({
+		step = function(now: number, dt: number): boolean
+			local e = if m.ends then now - m.ends else -1 -- since the light
+			local t = now - m.last
+			local going = if m.ends then 0 else smooth((t - row.Lasts) / R.Leaves)
+			if (m.ends and e > E.Still + E.Rises) or going >= 1 or m.target.Parent == nil then return false end
+			if e < 0 then
+				-- it keeps eating while they stand, in jerks, never evenly
+				shown += (m.weight * (1 - going) - shown) * math.min(1, dt * (if m.ends then 16 else 10))
+				if now > torn and going <= 0 then
+					torn = now + between(R.Every) * (if m.ends then 0.35 else 1)
+					local r = m.rots[math.random(math.max(1, #m.rots))]
+					if r then
+						r.start = math.random()
+						kit.burst(row, { if m.ends then "Drawn" else "Shred" }, r.limb.Position, unit(m.away + UP * between({ -0.1, 0.8 }) + StrikeHeavy.aside(m.away) * 0.6, UP), Vector3.zero, 1, 1)
+					end
+					for key, most in row.Jerk do jerk[key] = { (math.random() - 0.5) * most, (math.random() - 0.5) * most, (math.random() - 0.5) * most } end
 				end
-				local at = from:Lerp(goal, u) + UP * (0.5 * math.sin(math.min(1, u * 1.3) * math.pi))
-				local tall = T.High * lerp(1, 0.72, u)
-				local sway = g.out * (0.7 * smooth(u * 3) * (1 - u)) -- its head is dragged first
-				local up = UP * (tall / 2)
-				link.a0.WorldCFrame, link.a1.WorldCFrame = CFrame.fromMatrix(at + up + sway, unit(-up - sway, -UP), g.across), CFrame.fromMatrix(at - up - sway * 0.5, unit(-up - sway, -UP), g.across)
-				link.beam.FaceCamera = true
-				link.beam.Width0, link.beam.Width1 = (if flip then -1 else 1) * tall / 2, (if flip then -1 else 1) * tall / 2
-				link.beam.Transparency = NumberSequence.new(math.clamp(1 - (1 - T.Alpha) * (if i == 1 then 1 else 0.4) * smooth(k / 0.05), 0, 1))
-				link.beam.Enabled = true
+				local hold = math.clamp((torn - now) / R.Every[2], 0, 1) * (1 - going)
+				for key, angles in jerk do StrikeHeavy.pull(m.target, key, angles, 0.8 * hold * m.weight) end
+				light.FillTransparency = 1 - shown
+				light.OutlineTransparency = 1 - H.Rim * math.min(1, shown * 1.6)
 			end
-			local u = where(t)
-			local tail = smooth((t - T.Out * 0.75) / (T.Out * 0.4))
-			for i, link in threads do
-				local s = (i - 0.5) / #threads * 2 - 1
-				local a = from + g.across * (0.5 * s) + UP * (1.3 * math.sin(i * 2.1))
-				local z = from:Lerp(goal, u) + g.across * (0.35 * s) + UP * (0.9 * math.sin(i * 1.7))
-				a = a:Lerp(z, tail)
-				local way = z - a
-				if way.Magnitude < 0.2 then
-					link.beam.Enabled = false
-					continue
+			for _, r in m.rots do
+				local age = now - r.born
+				r.link.beam.Enabled = e < 0 and age > 0 and r.limb:IsDescendantOf(workspace)
+				if r.link.beam.Enabled then
+					local size = r.limb.Size
+					local long, wide = size.Y * R.Over, math.max(size.X, size.Z) * R.Over
+					local x = -r.limb.CFrame.YVector
+					local grown = smooth(age / R.Grows)
+					local middle = r.limb.Position
+					r.link.a0.WorldCFrame, r.link.a1.WorldCFrame = CFrame.fromMatrix(middle - x * long / 2, x, StrikeHeavy.aside(x)), CFrame.fromMatrix(middle + x * long / 2, x, StrikeHeavy.aside(x))
+					r.link.beam.FaceCamera = true
+					r.link.beam.Width0, r.link.beam.Width1 = wide * grown, wide * grown
+					r.link.beam.TextureLength = long / R.Picture
+					r.link.beam:SetTextureOffset(r.start)
+					r.link.beam.Transparency = NumberSequence.new(going)
 				end
-				local x = way.Unit
-				link.a0.WorldCFrame, link.a1.WorldCFrame = CFrame.fromMatrix(a, x, StrikeHeavy.aside(x)), CFrame.fromMatrix(z, x, StrikeHeavy.aside(x))
-				link.beam.CurveSize0, link.beam.CurveSize1 = way.Magnitude * 0.35, way.Magnitude * 0.35
-				link.beam.FaceCamera = true
-				link.beam.Width0, link.beam.Width1 = 0.9, 1.7
-				link.beam.TextureLength = 0.6
-				link.beam:SetTextureOffset((i * 0.31 - 2.4 * t) % 1)
-				link.beam.Transparency = NumberSequence.new(0.1 + 0.9 * tail)
-				link.beam.Enabled = true
 			end
-			if b then
-				b.dark = much * smooth(t / 0.18) * (1 - smooth((t - T.Out - 0.12) / T.Fades))
+			if shade then
+				shade.dark += ((if e >= 0 then m.share * (1 - smooth((e - E.Quiet) / E.Rises)) elseif m.ends then m.share * 0.6 else 0) - shade.dark) * math.min(1, dt * 18)
 				grade()
 			end
-			if not slammed and t >= T.Out then
-				slammed = true
-				g.want, g.pace = 0, row.Door.Slams
-				after(row.Door.Shuts, function()
-					g.slam, g.jolt, g.open = os.clock(), 1, 0
-					kit.burst(row, { "Dust", "Cold" }, g.foot + UP * 0.4 - g.out * 0.4, unit(UP - g.out, UP), Vector3.zero, 1.5, 1)
-					g.touch = help.touch("Bless", g.foot, { Size = row.Send.Size, Strength = row.Send.Strength, Seconds = row.Send.Seconds }) or g.touch
-				end)
+			if e >= 0 then
+				-- one light. Then it is over, all of it, at once
+				if not lit then
+					lit = true
+					kit.shine(row, function(): Vector3? return if os.clock() - (m.ends :: number) < E.Light then m.root.Position else nil end, true)
+					flash = kit.takeLink(kit.image("DeathFlash"), WHITE, 1, 2.2, 1)
+				end
+				if flash then
+					local u = e / E.Light
+					local camera = workspace.CurrentCamera
+					if u >= 1 or not camera then
+						kit.giveAll({ flash })
+						flash = nil
+					else
+						local size = E.Size * lerp(0.75, 1.1, u ^ 0.4) / 2
+						local up = camera.CFrame.UpVector
+						flash.a0.WorldCFrame, flash.a1.WorldCFrame = CFrame.fromMatrix(m.root.Position + up * size, -up, camera.CFrame.RightVector), CFrame.fromMatrix(m.root.Position - up * size, -up, camera.CFrame.RightVector)
+						flash.beam.FaceCamera = true
+						flash.beam.Width0, flash.beam.Width1 = size * 2, size * 2
+						flash.beam.Transparency = NumberSequence.new(math.clamp((u - 0.35) / 0.65, 0, 1) ^ 0.7)
+						flash.beam.Enabled = true
+					end
+				end
+				light.FillColor = H.Flash
+				light.FillTransparency = lerp(0.05, 1, smooth((e - 0.05) / (E.Light - 0.05)))
+				light.OutlineTransparency = 1
+				-- the strings are cut
+				local limp = smooth(e / E.Drops) * (1 - smooth((e - E.Still) / E.Rises))
+				StrikeHeavy.buckle(m.target, E.Sinks * limp)
+				for key, angles in row.Limp do StrikeHeavy.pull(m.target, key, angles, limp) end
 			end
 			return true
 		end,
 		done = function()
-			kit.giveAll(links)
-			kit.giveAll(threads)
-			if b then
-				shades[g] = nil
+			for _, r in m.rots do kit.giveAll({ r.link }) end
+			if flash then kit.giveAll({ flash }) end
+			light.Adornee = nil
+			light.FillTransparency, light.OutlineTransparency = 1, 1
+			table.insert(lights, light)
+			if shade then
+				shades[m] = nil
 				grade()
 			end
+			m.over = true
+			-- the same body may already be a new mark
+			if marks[m.target] == m then
+				StrikeHeavy.letGo(m.target)
+				marks[m.target] = nil
+			end
+			kit.release(row)
 		end,
 	})
 end
@@ -207,41 +213,40 @@ StrikeDeath.element = {
 		local root = kit.rootOf(info.target)
 		if not root then return end
 		local now = os.clock()
-		local D = row.Door
+		local q = kit.host.level()
 		local from = if info.attacker then kit.rootOf(info.attacker) else nil
 		local away = unit((if from then root.Position - from.Position else info.blow) * FLAT, Vector3.xAxis)
 		local big = help.isBig(row, info)
-		local g = gates[info.target]
-		if g and (g.over or g.taken or ((root.Position - g.foot) * FLAT).Magnitude > row.Rejoin) then g = nil :: any end
-		if not g then
-			if not kit.claim(row) then return end
-			local ignore: { Instance } = if info.attacker then { info.target, info.attacker } else { info.target }
-			local under = help.groundUnder(root.Position + away * D.Behind + UP * 2, ignore)
-			-- it faces them, turned a little to the one who looks on, so that it is never seen on its edge
-			local out = away
-			local camera = workspace.CurrentCamera
-			local eye = if camera then unit((under - camera.CFrame.Position) * FLAT, away) else away
-			local turn = math.atan2(away:Cross(eye).Y, away:Dot(eye))
-			if turn > math.pi / 2 then turn -= math.pi elseif turn < -math.pi / 2 then turn += math.pi end
-			out = CFrame.fromAxisAngle(UP, math.clamp(turn, -D.Turns, D.Turns)):VectorToWorldSpace(away)
-			local made: Gate = { target = info.target, foot = under, across = UP:Cross(out).Unit, out = out, hits = 0, last = now, open = 0, want = 0, pace = D.Pace, up = 0, taken = nil, slam = nil, over = false, jolt = 0, touch = nil }
-			g = made
-			gates[info.target] = made
-			raise(row, made)
-			kit.burst(row, { "Dust" }, under + UP * 0.3, UP, Vector3.zero, 1, 1)
+		local m = marks[info.target]
+		if m and m.ends then
+			if now < m.ends then return end -- it is being taken in already
+			m.last = now
+			m = nil :: any
 		end
-		g.hits += 1
-		g.last = now
-		g.jolt = 0.6
-		local _, along = cutOf(info)
-		kit.burst(row, { "Cold" }, info.position, unit(away + along * 0.4, UP), Vector3.zero, if big then 1.5 else 0.5 + 0.2 * g.hits, 1)
+		if not m then
+			if not kit.claim(row) then return end
+			local made: Mark = { target = info.target, root = root, away = away, hits = 0, last = now, weight = 0, rots = {}, ends = nil, share = share(row, root.Position, info), over = false }
+			m = made
+			marks[info.target] = made
+			decay(row, made)
+		end
+		m.hits += 1
+		m.last = now
+		m.away = away
+		local n = math.min(m.hits, 3)
+		local P = row.Splinter
 		if big then
-			g.taken = now
-			g.want, g.pace = D.Open[4], D.Pace * 1.4
-			g.last = now + 5 -- it waits for nothing any more
-			take(row, g, info, root, share(row, root.Position, info))
+			m.hits = #row.Rot.Limbs
+			m.weight = row.Rot.Weight[4]
+			m.ends = now + row.End.Waits
+			spread(row, m)
+			drive(row, m, info.position, P.Count[4][q], P.Long[4], row.End.Waits - P.Stands - P.Drives)
+			after(row.End.Waits, function() help.touch("Bless", root.Position, { Size = row.Send.Size, Strength = row.Send.Strength, Seconds = row.Send.Seconds }) end)
 		else
-			g.want = D.Open[math.min(3, g.hits)]
+			m.weight = row.Rot.Weight[n]
+			spread(row, m)
+			drive(row, m, info.position, P.Count[n][q], P.Long[n], 0.03)
+			kit.burst(row, { "Shred" }, info.position, unit(away + UP * 0.3, UP), Vector3.zero, 1 + n, 1)
 		end
 	end,
 }
@@ -250,14 +255,16 @@ function StrikeDeath.install(lent: any, helpers: any)
 	kit, help = lent, helpers
 end
 
-function StrikeDeath.stats(): { gates: number }
+function StrikeDeath.stats(): { marks: number }
 	local n = 0
-	for _ in gates do n += 1 end
-	return { gates = n }
+	for _ in marks do n += 1 end
+	return { marks = n }
 end
 
 function StrikeDeath.stop()
-	table.clear(gates)
+	table.clear(marks)
+	for _, light in lights do light:Destroy() end
+	table.clear(lights)
 end
 
 return StrikeDeath

@@ -64,7 +64,9 @@ end
 local function moveChains(row: any, m: Mark, now: number)
 	local C, D, F = row.Chain, row.Doom, row.Fall
 	local blow = if m.falls then now - m.falls - D.Waits - F.Drops else -1 -- seconds since the light has struck
-	local wrench = if blow > 0 then 1 - (1 - math.min(1, blow / D.Wrench)) ^ 3 else 0
+	-- one hard jerk, then they go on pulling for as long as the shackles hold
+	local strain = math.clamp((blow - D.Wrench) / (D.Holds - D.Wrench), 0, 1)
+	local wrench = if blow > 0 then (1 - (1 - math.min(1, blow / D.Wrench)) ^ 3) * lerp(D.First, 1, strain ^ 0.7) else 0
 	local free = if m.falls then blow - D.Holds else now - m.last - row.Lasts + C.Leaves -- without a last blow they let go by themselves
 	local ahead = -m.away -- the one who is hit looks at the striker
 	local right = ahead:Cross(UP)
@@ -80,12 +82,12 @@ local function moveChains(row: any, m: Mark, now: number)
 		if limb and limb:IsA("BasePart") and not chain.broken then chain.at = limb.CFrame:PointToWorldSpace(Vector3.new(0, hold.At, 0)) end
 		local at = chain.at
 		local high = m.root.Position + right * hold.Sky.X + ahead * hold.Sky.Z + UP * C.High
-		local out = m.root.Position + right * hold.Out.X + UP * hold.Out.Y + ahead * hold.Out.Z
+		local out = m.root.Position + (right * hold.Out.X + UP * hold.Out.Y + ahead * hold.Out.Z) * (1 + D.Further * strain)
 		-- its far end is torn from the sky to its own side
 		local from = high:Lerp(out, wrench)
 		local down = math.min(1, t / C.Falls) ^ 1.5
 		local fast = math.max(0, 1 - math.max(0, t - C.Falls) / C.Trembles)
-		local shake = 0.22 * fast * math.sin(now * 95 + i) + (if blow > 0 and free < 0 then 0.05 + 0.2 * math.max(0, 1 - blow / 0.2) else 0) * math.sin(now * 120 + i * 2)
+		local shake = 0.22 * fast * math.sin(now * 95 + i) + (if blow > 0 and free < 0 then 0.05 + 0.2 * math.max(0, 1 - blow / 0.2) + 0.1 * strain ^ 2 else 0) * math.sin(now * 120 + i * 2)
 		local a, b = from, from:Lerp(at, down)
 		if free > 0 then
 			-- broken loose: the end whips after the rest

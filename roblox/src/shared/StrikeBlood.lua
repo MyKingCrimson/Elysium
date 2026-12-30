@@ -8,7 +8,7 @@ local UP = Vector3.yAxis
 type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean }
 
 local StrikeHeavy = require((script.Parent :: Instance):WaitForChild("StrikeHeavy")) :: any
-local unit, after = StrikeHeavy.unit, StrikeHeavy.after
+local unit, after, onGround = StrikeHeavy.unit, StrikeHeavy.after, StrikeHeavy.onGround
 
 local StrikeBlood = {}
 local kit: any
@@ -125,6 +125,102 @@ local function take(row: any, body: Model)
 end
 
 ---------------------------------------------------------------------------
+-- What runs off their back gathers on the ground behind them; the last blow lifts all of it
+---------------------------------------------------------------------------
+type Pool = { target: Model, foot: Vector3, normal: Vector3, away: Vector3, hits: number, last: number, born: number, size: number, lifted: number?, over: boolean }
+local pools: { [Model]: Pool } = setmetatable({}, { __mode = "k" }) :: any
+
+local function thread(link: any, a: Vector3, b: Vector3, x0: Vector3, x1: Vector3, bow: number, wide0: number, wide1: number)
+	link.a0.WorldCFrame, link.a1.WorldCFrame = CFrame.fromMatrix(a, x0, StrikeHeavy.aside(x0)), CFrame.fromMatrix(b, x1, StrikeHeavy.aside(x1))
+	link.beam.CurveSize0, link.beam.CurveSize1 = bow, bow
+	link.beam.FaceCamera = true
+	link.beam.Width0, link.beam.Width1 = wide0, wide1
+	link.beam.TextureLength = math.max(0.1, (b - a).Magnitude / 6)
+end
+
+local function gather(row: any, info: HitInfo, root: BasePart)
+	local P = row.Pool
+	local now = os.clock()
+	local away = if info.attacker and kit.rootOf(info.attacker) then root.Position - kit.rootOf(info.attacker).Position else info.blow
+	away = unit(away * Vector3.new(1, 0, 1), Vector3.xAxis)
+	local foot, normal = help.groundUnder(root.Position + away * P.Behind, if info.attacker then { info.target, info.attacker } else { info.target })
+	local p = pools[info.target]
+	if p and not p.lifted and not p.over then
+		p.hits += 1
+		p.last = now
+		return
+	end
+	if not kit.claim(P) then return end
+	local own: Pool = { target = info.target, foot = foot, normal = normal, away = away, hits = 1, last = now, born = now, size = 0, lifted = nil, over = false }
+	pools[info.target] = own
+	local tint = dull(P.Tint, P.Night)
+	onGround("BloodPool", tint, 0, 1, 0.06, foot, normal, function(_: number): number?
+		return if own.over then nil else math.max(0.02, own.size)
+	end, function(_: number): number return 0 end)
+	local q = kit.host.level()
+	local runs, lifts = {}, {}
+	for i = 1, P.Runs.Count[q] do runs[i] = kit.takeLink(kit.image("BloodThread"), tint, 0, 0.3, 6) end
+	local side = UP:Cross(away)
+	kit.host.run({
+		step = function(t: number, dt: number): boolean
+			local left = 1 - smooth((t - own.last - row.Life + P.Sinks) / P.Sinks)
+			local torso = own.target:FindFirstChild("UpperTorso")
+			local back = if torso and torso:IsA("BasePart") then torso.Position else root.Position
+			local lifted = if own.lifted then t - own.lifted - P.Lift.Waits else -1
+			local up = math.clamp(lifted / P.Lift.Time, 0, 1)
+			local want = if t - own.born < P.After then 0 else P.Size[math.min(#P.Size, own.hits)] * left * (1 - smooth(up / 0.8))
+			own.size += (want - own.size) * math.min(1, dt * (if lifted > 0 then 14 else P.Pace))
+			-- it keeps running off them into the pool, as long as they stand near it
+			local near = ((back - own.foot) * Vector3.new(1, 0, 1)).Magnitude < 4
+			for i, link in runs do
+				local fall = math.clamp((t - own.born - P.After + P.Runs.Falls) / P.Runs.Falls, 0, 1)
+				local f = i - (#runs + 1) / 2
+				local a = back + own.away * 0.75 + side * (f * P.Runs.Apart * 0.7) - UP * 0.5
+				local b = own.foot + side * (f * P.Runs.Apart)
+				link.beam.Enabled = near and fall > 0 and lifted < 0 and left > 0.05
+				if link.beam.Enabled then
+					local to = a:Lerp(b, fall ^ 2)
+					local x0 = unit(own.away * 0.7 - UP, UP)
+					thread(link, a, to, x0, -UP, (to - a).Magnitude * 0.35, P.Runs.Wide * left, P.Runs.Wide * 0.7 * left)
+					link.beam:SetTextureOffset((i * 0.37 - P.Runs.Speed * t) % 1)
+					link.beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.7), NumberSequenceKeypoint.new(0.15, 0), NumberSequenceKeypoint.new(1, 0) })
+				end
+			end
+			if lifted > 0 then
+				local L = P.Lift
+				if not lifts[1] then
+					for i = 1, L.Threads[q] do lifts[i] = kit.takeLink(kit.image("BloodThread"), tint, 0, 0.5, 12) end
+				end
+				local over_ = root.Position + UP * L.High + own.away * L.Behind
+				local head, tail = smooth(up / 0.45), smooth((up - 0.5) / 0.5)
+				for i, link in lifts do
+					-- wound round each other like a rope being pulled tight
+					local turn = i * 2 * math.pi / #lifts + lifted * L.Turns
+					local off = side * math.cos(turn) + own.away * math.sin(turn)
+					local a = own.foot + off * (P.Size[math.min(#P.Size, own.hits)] * 0.4 * (1 - tail)) + own.away * 0.5
+					local x0, x1 = unit(UP - off * 0.3 + own.away * 0.5, UP), unit(over_ - a - own.away * 1.5, UP)
+					local s0, s1 = a:Lerp(over_, tail), a:Lerp(over_, math.max(head, 0.02))
+					if (s1 - s0).Magnitude > 0.1 then
+						thread(link, s0, s1, x0, x1, (s1 - s0).Magnitude * 0.4, L.Wide * (1 - 0.5 * tail), L.Wide * 0.6)
+						link.beam:SetTextureOffset((i * 0.37 - 5 * t) % 1)
+						link.beam.Transparency = NumberSequence.new(0)
+					end
+					link.beam.Enabled = up < 1 and (s1 - s0).Magnitude > 0.1
+				end
+			end
+			return left > 0 and up < 1 and root:IsDescendantOf(workspace)
+		end,
+		done = function()
+			own.over = true
+			kit.giveAll(runs)
+			kit.giveAll(lifts)
+			if pools[own.target] == own then pools[own.target] = nil end
+			kit.release(P)
+		end,
+	})
+end
+
+---------------------------------------------------------------------------
 -- What StrikeSchools calls
 ---------------------------------------------------------------------------
 StrikeBlood.element = {
@@ -136,6 +232,13 @@ StrikeBlood.element = {
 		local home = table.clone(info)
 		home.finisher = big -- the power blow calls it home, a combo's last blow or not
 		schools.Blood.hit(s, row, home)
+		local root = kit.rootOf(info.target)
+		local p = pools[info.target]
+		if big then
+			if p then p.lifted = p.lifted or os.clock() end
+		elseif root then
+			gather(row, info, root)
+		end
 		local attacker = info.attacker
 		if not big or not attacker or not kit.claim(row.Drink) then return end
 		after(row.Drink.After, function()
@@ -152,6 +255,8 @@ function StrikeBlood.install(lent: any, helpers: any, elements: { [string]: any 
 	kit, help, schools = lent, helpers, elements
 end
 
-function StrikeBlood.stop() end
+function StrikeBlood.stop()
+	table.clear(pools)
+end
 
 return StrikeBlood

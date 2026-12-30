@@ -1,5 +1,5 @@
 --!strict
--- Purpose: the plain strike (client): one white line, nothing else. It snaps where it hit, and the grass and the dust jump. Every other school starts from this.
+-- Purpose: the plain strike (client): one clean white stroke, nothing else. The line it leaves in them parts in the middle, the cut itself flies on behind them and the grass jumps under its way. Every other school starts from this.
 -- Dependencies: StrikeHeavy (the pieces all heavy strikes share); StrikeSchools lends its beams, bursts and loop (through StrikeCombos.install); numbers in StrikeComboData.plainHeavy; WorldTouch (optional).
 -- Public: element (start, feed, stop, hit), install(kit, helpers), stats(), stop(). Looks only: when a hit lands and what it does is the server's.
 
@@ -41,15 +41,14 @@ local function snap(row: any, at: Vector3, along: Vector3, blow: Vector3, size: 
 			for i, link in halves do
 				local way = along * (if i == 1 then 1 else -1)
 				local long = L.Long * size
-				-- the broken end runs outward and is thrown back, off the body; the thin end stays
-				local near = at + way * (long * 0.72 * sprung) - blow * (0.9 * size * math.sin(math.pi * sprung) * (1 - 0.4 * broken))
-				local far = at + way * (long * (1 + 0.12 * sprung))
-				local x = unit(near - far, -way)
-				link.a0.WorldCFrame, link.a1.WorldCFrame = CFrame.fromMatrix(far, -way, aside(way)), CFrame.fromMatrix(near, x, aside(x))
-				local bend = (near - far).Magnitude * 0.35 * math.min(1, sprung * 2)
-				link.beam.CurveSize0, link.beam.CurveSize1 = bend, bend
+				-- it parts where it hit: both halves run out along the cut, straight, and are gone at their thin ends
+				local shot = math.min(1, t / L.Shoots)
+				local near = at + way * (long * 0.94 * sprung)
+				local far = at + way * (long * (if i == 1 then 1 else shot) * (1 + 0.18 * sprung) + 0.05)
+				link.a0.WorldCFrame, link.a1.WorldCFrame = CFrame.fromMatrix(far, -way, aside(way)), CFrame.fromMatrix(near, -way, aside(way))
+				link.beam.CurveSize0, link.beam.CurveSize1 = 0, 0
 				link.beam.FaceCamera = true
-				local wide = L.Wide * size * (1 - broken) ^ 1.3
+				local wide = L.Wide * size * (1 - broken) ^ 1.3 * (0.7 + 0.3 * shot)
 				link.beam.Width0, link.beam.Width1 = wide, wide
 				link.beam.Transparency = NumberSequence.new(0)
 				link.beam.Enabled = true
@@ -75,6 +74,43 @@ local function snap(row: any, at: Vector3, along: Vector3, blow: Vector3, size: 
 	})
 end
 
+-- The cut goes on without the blade: an arc that flies out behind them, bends forward in the middle and thins to a hair.
+local function fly(row: any, from: Vector3, along: Vector3, way: Vector3, size: number, floor: Vector3?)
+	local F = row.Flight
+	local link = kit.takeLink(kit.image("PlainArc"), if kit.isNight() then row.Line.Tint:Lerp(Color3.new(), row.Line.Night) else row.Line.Tint, row.Line.Emission, 1.4, F.Segments[kit.host.level()])
+	local t0 = os.clock()
+	local far, half = F.Far * size, F.Half * size
+	local mown = 0
+	kit.host.run({
+		step = function(now: number): boolean
+			local u = (now - t0) / F.Life
+			if u >= 1 then return false end
+			local run = 1 - (1 - u) ^ 2.2
+			local at = from + way * (far * run)
+			local h = half * (0.75 + 0.5 * run)
+			local bow = h * lerp(0.35, 0.75, run)
+			local x0, x1 = unit(along * h + way * bow * 1.6, along), unit(along * h - way * bow * 1.6, along)
+			link.a0.WorldCFrame, link.a1.WorldCFrame = CFrame.fromMatrix(at - along * h, x0, aside(x0)), CFrame.fromMatrix(at + along * h, x1, aside(x1))
+			link.beam.CurveSize0, link.beam.CurveSize1 = h * 0.8, h * 0.8
+			link.beam.FaceCamera = true
+			-- its hard front is the side it flies to, as this player sees it
+			local camera = workspace.CurrentCamera
+			local look = if camera then unit(at - camera.CFrame.Position, way) else way
+			local wide = F.Wide * size * (1 - u) ^ 0.9 * (if along:Cross(look):Dot(way) > 0 then -1 else 1)
+			link.beam.Width0, link.beam.Width1 = wide, wide
+			link.beam.TextureLength = 1
+			link.beam.Transparency = NumberSequence.new(u ^ 3)
+			link.beam.Enabled = true
+			if floor and far * run > mown then
+				mown += F.Mows
+				kit.burst(row, { "Grass" }, floor + way * (far * run) + UP * 0.35, unit(UP + way * 0.7, UP), Vector3.zero, 1, 0.9 * size ^ 0.4)
+			end
+			return true
+		end,
+		done = function() kit.giveAll({ link }) end,
+	})
+end
+
 StrikePlain.element = {
 	start = function(s: any) StrikeHeavy.band(s) end,
 	feed = function(s: any, at: Vector3, base: Vector3) StrikeHeavy.feed(s, at, base) end,
@@ -88,6 +124,9 @@ StrikePlain.element = {
 		snap(row, info.position, along, info.blow, size)
 		local ignore: { Instance } = if info.attacker then { info.target, info.attacker } else { info.target }
 		local foot, _, soft = help.groundUnder(root.Position, ignore)
+		local striker = if info.attacker then kit.rootOf(info.attacker) else nil
+		local away = unit((if striker then root.Position - striker.Position else info.blow) * Vector3.new(1, 0, 1), info.blow)
+		if kit.host.level() >= row.Flight.From then fly(row, root.Position + away * 0.9 + UP * 0.3, unit(along - away * along:Dot(away), aside(away)), away, size, if soft then foot + away * 0.9 else nil) end
 		sprinkle(row, "Dust", foot, if big then 7 else 3, if big then 1.4 else 0.7, 0.7, if big then 1.3 else 0.8)
 		if soft then sprinkle(row, "Grass", foot, if big then 9 else 5, if big then 1.8 else 1, 1.6, if big then 1.2 else 1) end
 		help.touch("Wind", foot, { Size = if big then row.Send.Size[2] else row.Send.Size[1], Strength = if big then 1 else row.Send.Strength })

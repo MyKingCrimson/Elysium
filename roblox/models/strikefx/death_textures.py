@@ -1,7 +1,7 @@
-"""Pictures of the heavy death strike (StrikeDeath.lua): a door that takes their shade. Cold slate and iron, light only on the edges.
-out/heavy: death_door (upright: the arch and the dark in it), death_leaf (upright: one leaf of the door, hinge on the left), death_mist (tiles, what
-drifts in the dark), death_shade (upright: the shade knocked out of a body), death_wisp (upright, tiles: the threads it leaves), death_band (tiles, the cut).
-python3 death_textures.py [door leaf mist shade wisp band]"""
+"""Pictures of the heavy death strike (StrikeDeath.lua): the essence of death. Black, with an edge like black light; nothing of a body, nothing red.
+out/heavy: death_band (upright, tiles, the blade's path on the right: a cut out of the world), death_shard (upright, its point at the foot: what is driven into them),
+death_rot (upright, tiles: how it breaks up whatever it lies on), death_shred (4x4: a piece that comes away and is less and less), death_flash (one light, from the front).
+python3 death_textures.py [band shard rot shred flash]"""
 import sys
 import numpy as np
 from scipy import ndimage as nd
@@ -9,101 +9,71 @@ from fire_textures import save, smooth, noise
 from sea_textures import lines
 
 C = lambda h: np.array([int(h[i:i + 2], 16) for i in (0, 2, 4)], float) / 255
-NIGHT, SLATE, MIST, PALE, LIGHT = C('07090F'), C('1E2839'), C('4C6186'), C('8FA6C9'), C('E6EEFA')
+VOID, DEEP, EDGE, LIGHT = C('050309'), C('1B1040'), C('5A3BFF'), C('D9D0FF')
 
 
-def ramp(k):
-    xs = (0, 0.3, 0.55, 0.8, 1); cs = np.array((NIGHT, SLATE, MIST, PALE, LIGHT))
-    return np.stack([np.interp(k, xs, cs[:, c]) for c in range(3)], -1)
+def black(d, rim=5.0, inner=0.55):
+    """d = pixels inside the shape. Black, and a thin edge of black light."""
+    e = np.exp(-(np.maximum(d, 0) / rim) ** 1.4); hot = np.exp(-(np.maximum(d, 0) / (rim * 0.35)) ** 2) * inner
+    rgb = VOID + (DEEP - VOID) * np.clip(e * 1.6, 0, 1)[..., None]; rgb = rgb + (EDGE - rgb) * e[..., None]
+    return rgb + (LIGHT - rgb) * hot[..., None]
 
 
-H, W, S = 1024, 512, 1024 / 8.6 # the door is 8.6 studs high and 4.3 wide
+def cells(h, w, n, seed, stretch=1.0, wrap=True):
+    """Angular pieces. Returns the distance to the nearest edge between two of them and a number for each."""
+    r = np.random.default_rng(seed); p = r.uniform(0, 1, (n, 2)) * (h, w); q = np.concatenate([p + (k * h, 0) for k in ((-1, 0, 1) if wrap else (0,))]); ids = np.tile(r.uniform(0, 1, n), 3 if wrap else 1)
+    y, x = np.mgrid[0:h, 0:w].astype(float); a, b = np.full((h, w), 1e9), np.full((h, w), 1e9); who = np.zeros((h, w)); pa = np.zeros((h, w, 2)); pb = np.zeros((h, w, 2))
+    for (yy, xx), i in zip(q, ids):
+        d = ((y - yy) / stretch) ** 2 + (x - xx) ** 2; first = d < a; second = ~first & (d < b)
+        b = np.where(first, a, np.where(second, d, b)); pb = np.where(first[..., None], pa, np.where(second[..., None], (yy / stretch, xx), pb)); a = np.where(first, d, a); pa = np.where(first[..., None], (yy / stretch, xx), pa); who = np.where(first, i, who)
+    return (b - a) / (2 * np.maximum(np.hypot(*np.moveaxis(pb - pa, -1, 0)), 1)), who
 
 
-def arch(half, spring, top=0.0):
-    """Distance in studs inside an arch of that half width, its round part starting `spring` studs above the ground."""
-    y, x = np.mgrid[0:H, 0:W].astype(float); X = (x - W / 2 + 0.5) / S; Y = (H - y) / S
-    return np.where(Y < spring, half - np.abs(X), half - np.hypot(X, (Y - spring) * (1 - top))), X, Y
-
-
-def door():
-    d, X, Y = arch(2.02, 6.15, 0.10); hole = 1.36; inner = d - (2.02 - hole)
-    ang = np.arctan2(Y - 6.15, X); run = np.where(Y < 6.15, Y / 0.92, 6.15 / 0.92 + np.where(X > 0, ang, np.pi - ang) * 1.7 / 0.80)
-    f = run % 1; joint = np.minimum(f, 1 - f) * 0.9; rough = noise((H, W), 26, 5); fine = noise((H, W), 4, 6)
-    block = np.sin(np.floor(run) * 12.9 + np.sign(X) * 4) * 0.5
-    bevel = np.minimum.reduce([d, -inner, joint]); lit = smooth(0.0, 0.09, bevel)
-    stone = 0.27 + 0.045 * rough + 0.03 * fine + 0.05 * block + 0.10 * smooth(0.10, 0.03, bevel) * lit * (X * 0.3 + 0.8) - 0.20 * (1 - lit)
-    rim = np.exp(-((inner + 0.03) / 0.035) ** 2); outer = np.exp(-((d - 0.03) / 0.03) ** 2) * 0.5
-    k = np.where(inner > 0, 0.02 + 0.10 * smooth(2.5, 0, Y) + 0.03 * rough, stone)
-    glow = 0.40 * smooth(0.42, 0.0, np.abs(inner)) # the light that leaks round the opening
-    k = np.clip(k + glow * (inner <= 0) * 0.7 + 0.72 * rim + 0.35 * outer, 0, 1)
-    step = (Y < 0.34) & (np.abs(X) < 2.12)
-    a = np.maximum(smooth(0, 0.02, d), step); k = np.where(step & (inner <= 0), 0.30 + 0.05 * rough, k)
-    a[-5:] = 0; a[:3] = 0 # nothing at the ends, or it shows through at the other one
-    save('death_door.png', ramp(k), a)
-
-
-def leaf():
-    # the left leaf of the arch, 1.36 studs wide: hinge on the left, x = 0 .. 1.36
-    h, w = 1024, 256; y, x = np.mgrid[0:h, 0:w].astype(float); X = x / w * 1.36; Y = (h - y) / S; hole = 1.36
-    d = np.where(Y < 6.15, 9.0, hole - np.hypot(hole - X, (Y - 6.15) * 0.90)); d = np.minimum(d, np.minimum(X + 0.02, 1.36 - X)); d = np.minimum(d, Y - 0.30)
-    plank = X / 0.34; f = plank % 1; seam = np.minimum(f, 1 - f) * 0.34
-    grain = lines(h, w, 31, 90, 3); g2 = noise((h, w), (40, 5), 33)
-    k = 0.20 + 0.025 * grain + 0.02 * g2 + 0.03 * np.sin(np.floor(plank) * 5.1) - 0.13 * smooth(0.025, 0.0, seam)
-    for y0 in (1.15, 3.5, 5.75): # iron bands with nails
-        b = 0.15 - np.abs(Y - y0); k = np.where(b > 0, 0.33 + 0.10 * smooth(0.05, 0.0, b) * (Y > y0) - 0.10 * smooth(0.03, 0, b) * (Y < y0) + 0.02 * g2, k)
-        for x0 in (0.17, 0.51, 0.85, 1.19): r = np.hypot(X - x0, Y - y0); k = np.where(r < 0.055, 0.55 + 0.25 * ((Y - y0) - (X - x0)) / 0.055, k)
-    ring = np.abs(np.hypot(X - 1.02, Y - 2.9) - 0.17); k = np.where(ring < 0.035, 0.62, k)
-    edge = np.exp(-((1.36 - X - 0.02) / 0.03) ** 2) # light falls on the edge that opens
-    k = np.clip(k + 0.6 * edge - 0.12 * smooth(0.04, 0, d), 0, 1)
-    a = smooth(0, 0.02, d); a[-5:] = 0; a[:3] = 0
-    save('death_leaf.png', ramp(k), a)
-
-
-def mist():
-    h, w = 512, 256; x = np.mgrid[0:h, 0:w][1] / (w - 1) * 2 - 1
-    m = noise((h, w), (60, 34), 41, True) + 0.5 * noise((h, w), (24, 14), 43, True); m = m / m.std(); a = smooth(-0.6, 1.6, m) * smooth(1, 0.55, np.abs(x)) * 0.85
-    save('death_mist.png', ramp(np.clip(0.40 + 0.13 * m, 0.2, 0.85)), a)
-
-
-def shade():
-    h, w = 1024, 512; y, x = np.mgrid[0:h, 0:w].astype(float); r = np.random.default_rng(3)
-    wx = 10 * noise((h, w), (70, 60), 51) * smooth(250, 900, y); X = x - w / 2 + wx
-    def cap(p, q, a, b):
-        p, q = np.array(p, float), np.array(q, float); v = q - p; t = np.clip(((X - p[0]) * v[0] + (y - p[1]) * v[1]) / (v @ v), 0, 1)
-        return a + (b - a) * t - np.hypot(X - p[0] - v[0] * t, y - p[1] - v[1] * t)
-    # a body thrown back: head sunk, arms trailing upward in front of it towards where it came from (left)
-    parts = [cap((18, 150), (24, 190), 52, 46), cap((30, 250), (34, 300), 78, 84), cap((34, 300), (30, 540), 84, 58),
-             cap((-20, 265), (-120, 330), 34, 27), cap((-120, 330), (-215, 285), 27, 13), cap((80, 275), (30, 400), 34, 28), cap((30, 400), (-110, 430), 26, 12),
-             cap((8, 540), (-30, 760), 44, 30), cap((52, 540), (60, 780), 44, 28), cap((-30, 760), (-80, 960), 28, 4), cap((60, 780), (36, 990), 26, 4)]
-    d = np.full((h, w), -99.0)
-    for p in parts: d = np.log(np.exp(np.clip(d / 9, -60, 60)) + np.exp(np.clip(p / 9, -60, 60))) * 9 # flows together
-    tear = lines(h, w, 53, 90, 7); d2 = d - 26 * smooth(480, 980, y) * np.maximum(0, tear + 0.2)
-    body = smooth(-3, 9, d2); rim = np.exp(-((d2 - 7) / 8) ** 2)
-    gx = np.gradient(nd.gaussian_filter(d2, 4), axis=1); lead = smooth(0.35, -0.75, gx) # lit on the side it is dragged to
-    row = noise((h, w), (5, 90), 55); smear = np.zeros((h, w)); src = body * smooth(0.0, 0.9, row + 0.5)
-    for t in range(1, 30): # it is torn out of them: its near side is drawn out into threads
-        smear = np.maximum(smear, np.roll(src, -t * 7, axis=1) * (1 - t / 30) ** 1.5 * (np.arange(w) < w - t * 7))
-    smear = nd.gaussian_filter(smear, (14, 2)) # soft, not lines like a screen's
-    a = np.clip(body * (0.36 + 0.15 * tear + 0.75 * rim * (0.25 + 0.75 * lead)) + 0.20 * smear * (1 - body), 0, 1)
-    al = np.clip(a + 0.16 * nd.gaussian_filter(body, 16) * (1 - body), 0, 1) * smooth(1, 0.9, np.abs(x / w * 2 - 1)) * smooth(1000, 860, y)
-    hollow = np.exp(-(((X - 22) / 26) ** 2 + ((y - 165) / 20) ** 2)); al = al * (1 - 0.35 * hollow)
-    save('death_shade.png', ramp(np.clip(0.62 + 0.36 * rim * lead + 0.06 * tear + 0.05 * (1 - body), 0, 1)), al)
-
-
-def wisp():
-    h, w = 1024, 256; x = np.mgrid[0:h, 0:w][1] / (w - 1) * 2 - 1
-    L = lines(h, w, 61, 130, 6, True); a = smooth(0.4, 1.9, L) * smooth(1, 0.3, np.abs(x)) ** 1.3
-    save('death_wisp.png', ramp(np.clip(0.72 + 0.12 * L, 0, 1)), 0.9 * a)
+def depth(a):
+    """How many pixels inside a shape; the picture goes on above and below."""
+    h = a.shape[0]; return nd.distance_transform_edt(np.concatenate([a, a, a]))[h:2 * h]
 
 
 def band():
-    h, w = 1024, 256; q = 1 - np.mgrid[0:h, 0:w][1] / w; L = lines(h, w, 71, 80, 8, True); T = lines(h, w, 73, 60, 3.4, True)
-    lip = np.exp(-((q - 0.05) / 0.026) ** 2); smoke = smooth(0.95, 0.0, q + 0.10 * L) * (0.62 + 0.2 * L)
-    k = 0.16 + 0.10 * L + 0.55 * smooth(1.2, 2.1, T) * (1 - q) + 0.8 * lip
-    save('death_band.png', ramp(np.clip(k, 0, 1)), np.clip(np.maximum(smoke, lip), 0, 1) * smooth(0, 0.015, q) * smooth(1, 0.93, q))
+    h, w = 1024, 256; q = 1 - np.mgrid[0:h, 0:w][1] / w; _, who = cells(h, w, 150, 4, 2.6)
+    _, small = cells(h, w, 420, 5, 2.2); a = (q + 0.62 * (who - 0.5) + 0.22 * (small - 0.5) < 0.52) & (q > 0.02) & (q < 0.96)
+    d = depth(a); save('death_band.png', black(d, 5), smooth(0, 1.6, d) * 0.98)
+
+
+def shard():
+    h, w = 1024, 256; y, x = np.mgrid[0:h, 0:w].astype(float); t = y / (h - 1); r = np.random.default_rng(9); X = np.abs(x - w / 2 - 14 * np.sin(t * 5) * (1 - t))
+    def side(seed):
+        q = np.random.default_rng(seed); k = np.sort(q.uniform(0.02, 0.98, 13)); v = q.uniform(0.45, 1, 13); return np.interp(t, np.concatenate([np.repeat(k, 2) + np.tile((-.004, .004), 13)]), np.repeat(v, 2) * np.tile((1, .7), 13))
+    half = np.where(x < w / 2, side(3), side(8)) * np.interp(t, (0, .05, .22, .7, 1), (0, 12, 62, 34, 0)); a = X < half; a[:4] = a[-3:] = False
+    d = nd.distance_transform_edt(a); save('death_shard.png', black(d, 7, 0.8), smooth(0, 1.6, d))
+
+
+def rot():
+    h, w = 1024, 256; x = np.abs(np.mgrid[0:h, 0:w][1] / (w - 1) * 2 - 1); edge, who = cells(h, w, 120, 12, 1.5); e2, w2 = cells(h, w, 460, 13, 1.3)
+    grow = noise((h, w), (70, 40), 15, True); grow = grow / grow.std(); a = (who + 0.16 * grow > 0.40 + 0.5 * x ** 3) | (edge < 3.4 * (1 - x)) | ((w2 > 0.86) & (x < 0.85)); a &= x < 0.97
+    d = depth(a); save('death_rot.png', black(d, 4.5, 0.6), smooth(0, 1.6, d) * 0.97)
+
+
+def shred():
+    c = 128; big = np.zeros((4 * c, 4 * c, 4)); y, x = np.mgrid[0:c, 0:c] - c / 2 + 0.5; r = np.random.default_rng(5); cuts = [(r.uniform(0, 6.28), r.uniform(14, 34)) for _ in range(6)]; holes = [(r.uniform(-30, 30), r.uniform(-30, 30), r.uniform(0, 6.28)) for _ in range(12)]
+    for i in range(16):
+        t = i / 15; turn = 0.5 * t; flat = 0.55 + 0.45 * np.cos(i / 16 * 6.283); X = (x * np.cos(turn) + y * np.sin(turn)) / flat; Y = -x * np.sin(turn) + y * np.cos(turn); d = np.full((c, c), 99.0)
+        for a, k in cuts: d = np.minimum(d, k * 1.35 * (1 - 0.35 * t) - (X * np.cos(a) + Y * np.sin(a)))
+        for hx, hy, a in holes[:int(t * 12)]: d = np.minimum(d, np.maximum(np.abs((X - hx) * np.cos(a) + (Y - hy) * np.sin(a)) - 7 * t, np.abs(-(X - hx) * np.sin(a) + (Y - hy) * np.cos(a)) - 26 * t))
+        d = nd.distance_transform_edt((d > 0) & (np.abs(x) < 61) & (np.abs(y) < 61)); j, q = divmod(i, 4); big[j * c:(j + 1) * c, q * c:(q + 1) * c] = np.dstack([black(d, 4.5, 0.6), smooth(0, 1.6, d)])
+    save('death_shred.png', big[..., :3], big[..., 3])
+
+
+def flash():
+    n = 512; y, x = (np.mgrid[0:n, 0:n] + 0.5) / n * 2 - 1; r = np.hypot(x, y); t = np.arctan2(y, x); q = np.random.default_rng(2); ray = np.zeros((n, n))
+    for i in range(16):
+        a = q.uniform(-np.pi, np.pi); L = q.uniform(0.35, 1.0); d = np.abs((t - a + np.pi) % (2 * np.pi) - np.pi) * r; ray = np.maximum(ray, smooth(0.018 * (1 - r / L), 0, d) * (r < L) * np.clip(1 - r / L, 0, 1) ** 0.5)
+    for a, L in ((0.10, 1.0), (0.10 + np.pi, 0.95), (np.pi / 2 + 0.05, 0.7), (-np.pi / 2 + 0.05, 0.8)):
+        d = np.abs((t - a + np.pi) % (2 * np.pi) - np.pi) * r; ray = np.maximum(ray, smooth(0.05 * (1 - r / L), 0, d) * (r < L))
+    core = np.exp(-(r / 0.17) ** 2); halo = 0.5 * np.exp(-(r / 0.32) ** 1.6) * smooth(0.95, 0.4, r); a = np.clip(core * 1.5 + halo + ray, 0, 1) * smooth(1, 0.85, r); k = np.clip(core * 1.6 + 0.75 * ray, 0, 1)
+    save('death_flash.png', EDGE + (np.ones(3) - EDGE) * k[..., None], a)
 
 
 if __name__ == '__main__':
-    for w in sys.argv[1:] or ['door', 'leaf', 'mist', 'shade', 'wisp', 'band']:
+    for w in sys.argv[1:] or ['band', 'shard', 'rot', 'shred', 'flash']:
         globals()[w]()

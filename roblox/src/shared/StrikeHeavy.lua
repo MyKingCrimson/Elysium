@@ -171,13 +171,24 @@ local function band(cut: any)
 				local x, y = frames[k].tip - frames[k - 1].tip, frames[k + 1].tip - frames[k].tip
 				if unit(x, UP):Dot(unit(y, UP)) < W.Corner then from = s0s[k] end
 			end
-			if W.Crescent then from = lerp(from, total, 0.85 * u ^ 1.5) end
+			local to = total
+			if W.Crescent then
+				-- and where it turns back after the cut, the cut is over
+				for k = math.floor(shown * 0.6) + 1, shown do
+					local x, y = frames[k].tip - frames[k - 1].tip, frames[k + 1].tip - frames[k].tip
+					if unit(x, UP):Dot(unit(y, UP)) < 0.6 then
+						to = s0s[k]
+						break
+					end
+				end
+				from = lerp(from, to, 0.85 * u ^ 1.5)
+			end
 			for _, layer in layers do
 				local spec = layer.spec
 				local gone = math.clamp(u / spec.Ends, 0, 1)
 				for i, link in layer.links do
 					local a, b = frames[i], frames[i + 1]
-					if not a or not b then
+					if not a or not b or s0s[i] >= to - 1e-3 then
 						link.beam.Enabled = false
 						continue
 					end
@@ -193,9 +204,8 @@ local function band(cut: any)
 						-- thin where the cut began, full behind the blade
 						local full = math.clamp((s - from) / math.max(total - from, 1e-3) / 0.4, 0, 1) * math.clamp((total - s) / 0.8 + 0.35, 0, 1)
 						if W.Crescent then
-							local k = math.clamp((s - from) / math.max(total - from, 1e-3), 0, 1)
-							full = 1.42 * k * math.sqrt(math.max(0, 1 - k * k)) * 1.4
-							full = math.min(1, full)
+							local k = math.clamp((s - from) / math.max(to - from, 1e-3), 0, 1)
+							full = math.max(0, math.sin(math.pi * k ^ 1.35)) ^ 0.9
 						end
 						-- thin where it would lie over the one who cuts, as this player sees them
 						if sight then

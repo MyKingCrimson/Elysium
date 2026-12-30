@@ -66,7 +66,6 @@ local StrikeData = {
 		-- The heavy sea strike, made by roblox/models/strikefx/sea_textures.py (out/heavy), all in their own colours. While one is 0 the sea keeps its combo look.
 		SeaWhip = 0, -- [sea_whip.png] water under pressure, tiles along it
 		SeaLance = 0, -- [sea_lance.png] what it drives through them, from a needle to a cone
-		SeaJet = 0, -- [sea_jet.png] a rope of thrown water that tears into strands and drops
 		SeaPool = 0, -- [sea_pool.png] water lying on the ground
 		SeaFront = 0, -- [sea_front.png] its foam edge
 		SeaBand = 0, -- [sea_band.png] the water a blade drags, tiles along it
@@ -81,36 +80,37 @@ local StrikeData = {
 		BloodBand = 0, -- [blood_band.png] the sheet of liquid the blade drags, tiles along it
 		BloodThread = 0, -- [blood_thread.png] one thread of the leash, tiles
 		BloodCoat = 0, -- [blood_coat.png] what lies over the blade that has drunk
+		BloodPool = 0, -- [blood_pool.png] what gathers on the ground behind them
 		-- The nature strike, made by roblox/models/strikefx/nature_textures.py (out/heavy), in their own colours. While one is 0 its strikes are plain white.
-		NatureBand = 0, -- [nature_band.png] the blade's edge as it comes apart into petals, tiles along it
-		NatureStream = 0, -- [nature_stream.png] petals in a wind, tiles along it
-		NaturePetal = 0, -- [nature_petal.png] 4x4 flipbook: a petal that tumbles
-		NatureLeaf = 0, -- [nature_leaf.png] 4x4 flipbook: a leaf that tumbles
-		NatureBloom = 0, -- [nature_bloom.png] 4x4 flipbook: a blossom opens and closes
-		NatureDaisy = 0, -- [nature_daisy.png] 4x4 flipbook: a flower comes up, opens, goes back
-		NaturePoppy = 0, -- [nature_poppy.png] the same, a pink one
-		NatureBell = 0, -- [nature_bell.png] the same, bluebells
-		NatureLotus = 0, -- [nature_lotus.png] one petal of the great blossom
-		NatureLotusTorn = 0, -- [nature_lotus_torn.png] the same, coming apart
-		NatureMeadow = 0, -- [nature_meadow.png] ground: grass and small flowers
+		NaturePetal = 0, -- [nature_petal.png] 4x4 flipbook, painted without colour: one petal as it tumbles
+		NaturePetalStream = 0, -- [nature_petal_stream.png] a wind full of them, tiles along it
+		NatureLeaf = 0, -- [nature_leaf.png] 4x4 flipbook, painted without colour: one leaf as it tumbles
+		NatureLeafStream = 0, -- [nature_leaf_stream.png] a wind full of them, tiles along it
+		NatureNeedle = 0, -- [nature_needle.png] 4x4 flipbook, painted without colour: one pair of needles as it tumbles
+		NatureNeedleStream = 0, -- [nature_needle_stream.png] a wind full of them, tiles along it
+		NatureSeed = 0, -- [nature_seed.png] 4x4 flipbook, painted without colour: one winged seed as it tumbles
+		NatureSeedStream = 0, -- [nature_seed_stream.png] a wind full of them, tiles along it
+		NatureBloom = 0, -- [nature_bloom.png] 4x4 flipbook, painted without colour: one snow blossom as it tumbles
+		NatureBloomStream = 0, -- [nature_bloom_stream.png] a wind full of them, tiles along it
 		-- The death strike, made by roblox/models/strikefx/death_textures.py (out/heavy). While one is 0 its strikes are plain white.
-		DeathDoor = 0, -- [death_door.png] the arch and the dark in it
-		DeathLeaf = 0, -- [death_leaf.png] one leaf of the door, hinge on the left
-		DeathMist = 0, -- [death_mist.png] what drifts in the dark, tiles
-		DeathShade = 0, -- [death_shade.png] the shade knocked out of a body
-		DeathWisp = 0, -- [death_wisp.png] the threads it leaves, tiles
-		DeathBand = 0, -- [death_band.png] the cut, tiles along it
+		DeathBand = 0, -- [death_band.png] a cut out of the world, tiles along it
+		DeathShard = 0, -- [death_shard.png] a splinter, its point at the foot
+		DeathRot = 0, -- [death_rot.png] black that breaks up what it lies on, tiles
+		DeathShred = 0, -- [death_shred.png] 4x4 flipbook: a piece that is less and less
+		DeathFlash = 0, -- [death_flash.png] the one light at the end
 		-- The plain strike, made by roblox/models/strikefx/plain_textures.py (out/heavy). While one is 0 the white ribbon of StrikeFX is drawn.
 		PlainBand = 0, -- [plain_band.png] the cut, tiles along it
 		PlainLine = 0, -- [plain_line.png] half of the line that snaps
 		PlainGrass = 0, -- [plain_grass.png] a torn blade of grass
+		PlainArc = 0, -- [plain_arc.png] the cut that flies on
 		-- The force strike, made by roblox/models/strikefx/force_textures.py (out/heavy). While one is 0 its strikes are plain white.
 		ForceCap = 0, -- [force_cap.png] the front of the weight, seen from the side
 		ForceRing = 0, -- [force_ring.png] the shock that runs out over the ground
 		ForceCrater = 0, -- [force_crater.png] ground that has given way, its cracks
 		ForceBand = 0, -- [force_band.png] the cut: only bent air, tiles along it
 		-- The ash strike, made by roblox/models/strikefx/ash_textures.py (out/heavy). While one is 0 its strikes are plain white.
-		AshBillow = 0, -- [ash_billow.png] four billows of ash, one above the other
+		AshInk = 0, -- [ash_ink.png] a strand of colour that leaves a body, white so it takes any colour
+		AshFlake = 0, -- [ash_flake.png] 4x4 flipbook: a burnt flake that curls as it falls
 		AshGround = 0, -- [ash_ground.png] ash that lies on the ground
 		AshBand = 0, -- [ash_band.png] the cut, tiles along it
 		BreathFrostCloud = 0, -- [breath_frost_cloud.png] 8x8 flipbook of curling fog, for a creature's cold breath (BreathData)

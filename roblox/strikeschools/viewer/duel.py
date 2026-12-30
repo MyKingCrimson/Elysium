@@ -6,7 +6,7 @@ import argparse, gzip, json, os, re, runpy, shutil, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__)); RB = os.path.join(HERE, '..', '..'); T = os.path.join(HERE, '..', 'test'); SRC = os.path.join(RB, 'src', 'shared')
 a = argparse.ArgumentParser(); a.add_argument('school'); a.add_argument('out'); a.add_argument('--weapon', default='Greatsword'); a.add_argument('--look', default='heavy'); a.add_argument('--q', type=int, default=3)
 a.add_argument('--night', action='store_true'); a.add_argument('--t', default=''); a.add_argument('--movie', action='store_true'); a.add_argument('--from', dest='t0', type=float, default=0); a.add_argument('--to', dest='t1', type=float, default=99); a.add_argument('--step', type=int, default=1)
-a.add_argument('--cam', default='', help='a second look: side or close'); a.add_argument('--reduced', action='store_true'); a.add_argument('--stats', action='store_true')
+a.add_argument('--cam', default='', help='a second look: side or close'); a.add_argument('--reduced', action='store_true'); a.add_argument('--stats', action='store_true'); a.add_argument('--kind', default='', help='which kind of the nature strike (StrikeComboData.natureHeavy.Kinds)')
 o = a.parse_args(); LUAU = os.environ.get('LUAU', '/tmp/luau/luau'); shared = os.environ.get('SCENE', '/tmp/fx3'); GREEN = os.environ.get('GREEN', '/tmp')
 read = lambda *p: open(os.path.join(*p), encoding='utf-8').read()
 D = json.load(gzip.open(os.path.join(HERE, 'duel', o.weapon + '.json.gz'))); W = json.load(open(os.path.join(HERE, 'duel', 'weapons.json')))
@@ -62,7 +62,7 @@ rest = D['frames'][-1]
 parts += ['M.service("Players").LocalPlayer = M.new("Player") M.service("Players").LocalPlayer.CharacterAdded = M.signal()',
   'local fx = env.require(storage:FindFirstChild("StrikeFX")) math.randomseed(5)',
   'env.TOUCHES = env.require(storage:FindFirstChild("WorldTouch")).sent',
-  'local OPT = { quality=%d, clock=%d, school=%r, look=%r, reduced=%s, tip=%g, base=%g, swings={%s}, cams=%s, me=%s, foe=%s }' % (o.q, 23 if o.night else 12, o.school, o.look, 'env.require(storage:FindFirstChild("StrikeData")).Schools.Flash.Attribute' if o.reduced else 'nil', BLADE[1], BLADE[0], ','.join(swings), lst(D['cams']), lst(D['frames']), lst(D['foe']['frames'])),
+  'local OPT = { quality=%d, clock=%d, school=%r, look=%r, kind=%r, reduced=%s, tip=%g, base=%g, swings={%s}, cams=%s, me=%s, foe=%s }' % (o.q, 23 if o.night else 12, o.school, o.look, o.kind, 'env.require(storage:FindFirstChild("StrikeData")).Schools.Flash.Attribute' if o.reduced else 'nil', BLADE[1], BLADE[0], ','.join(swings), lst(D['cams']), lst(D['frames']), lst(D['foe']['frames'])),
   'setfenv(assert(loadstring(%s, "=record")), env)(M, fx, OPT, env.require(storage:FindFirstChild("SwingWay")), setfenv(assert(loadstring(%s, "=frame")), env), env.require(storage:FindFirstChild("CharacterLayers")))' % (quote(read(HERE, 'record_duel.luau')), quote(read(HERE, 'frame.luau')))]
 SCENE = tempfile.mkdtemp(); f = os.path.join(SCENE, 'r.luau'); open(f, 'w').write('\n'.join(parts))
 r = subprocess.run([LUAU, f], capture_output=True, text=True); lines = [l for l in r.stdout.splitlines() if l.startswith('{"t"')]

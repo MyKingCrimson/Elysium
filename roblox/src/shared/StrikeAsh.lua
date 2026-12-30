@@ -1,18 +1,17 @@
 --!strict
--- Purpose: the ash strike as a heavy one (client): smothering. Every hit drives heavy billows of ash out behind them and leaves them greyer; the last one buries them under a mountain of it, without a sound, and the cut opens as the only clear air in it.
+-- Purpose: the ash strike as a heavy one (client): it takes the colour out of you. Every hit draws strands of the victim's own colours out of their back; they go grey on the way and fall as flakes. The body, the grass round it and the picture of the two who fight lose colour hit by hit, the head hangs lower. The last one takes what is left.
 -- Dependencies: StrikeHeavy (the pieces all heavy strikes share); StrikeSchools lends its beams, bursts and loop (through StrikeCombos.install); numbers in StrikeComboData.ashHeavy; WorldTouch (optional).
--- Public: element (start, feed, stop, hit), install(kit, helpers), stats(), stop(). Looks only: nobody is blinded or slowed by it; when a hit lands and what it does is the server's.
+-- Public: element (start, feed, stop, hit), install(kit, helpers), stats(), stop(). Looks only: nobody is slowed by it and no part of a body is recoloured (a Highlight lies over it); when a hit lands and what it does is the server's.
 
 local UP = Vector3.yAxis
 local FLAT = Vector3.new(1, 0, 1)
 
 type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean }
-type Mark = { target: Model, foot: Vector3, normal: Vector3, hits: number, last: number, size: number, want: number, grey: number, over: boolean, buried: boolean }
-type Billow = { link: any, at: Vector3, size: number, late: number, roll: number, turn: number, frame: number, flip: number }
+type Mark = { target: Model, foot: Vector3, normal: Vector3, hits: number, last: number, size: number, want: number, grey: number, sad: number, share: number, colours: { Color3 }, over: boolean, drained: boolean }
 
 local StrikeHeavy = require((script.Parent :: Instance):WaitForChild("StrikeHeavy")) :: any
 local lerp, unit, around, between = StrikeHeavy.lerp, StrikeHeavy.unit, StrikeHeavy.around, StrikeHeavy.between
-local onGround, after, cutOf, limbOf = StrikeHeavy.onGround, StrikeHeavy.after, StrikeHeavy.cutOf, StrikeHeavy.limbOf
+local onGround = StrikeHeavy.onGround
 local shades, grade, share = StrikeHeavy.shades, StrikeHeavy.grade, StrikeHeavy.share
 
 local StrikeAsh = {}
@@ -31,163 +30,102 @@ local function dull(c: Color3, night: number): Color3
 end
 
 ---------------------------------------------------------------------------
--- A billow: one of the four in the picture, turned to the eye, rolling slowly
+-- A strand: colour that leaves a limb. It stays tied to it while it runs out, dies from its far end back, then breaks up into flakes.
 ---------------------------------------------------------------------------
-local function billow(row: any, at: Vector3, size: number, late: number): Billow
-	local link = kit.takeLink(kit.image("AshBillow"), dull(row.Tint:Lerp(row.Grey.Color, math.random() * 0.25), row.Night), 0, 0.2 + 0.4 * math.random(), 1)
-	link.beam.TextureLength = 0.25
-	return { link = link, at = at, size = size, late = late, roll = (math.random() - 0.5) * 0.9, turn = (math.random() - 0.5) * 0.9, frame = math.random(0, 3), flip = if math.random() < 0.5 then -1 else 1 }
-end
-
--- It rests on the ground (floor) and is never cut off by it.
-local function show(b: Billow, at: Vector3, size: number, roll: number, alpha: number, floor: number)
-	local beam = b.link.beam
-	at = Vector3.new(at.X, math.max(at.Y, floor + size * 0.4), at.Z)
-	if alpha >= 0.99 or size < 0.05 then
-		beam.Enabled = false
-		return
+-- The colours somebody is wearing: every part of them that has one, made as strong as colour in the air has to be. The row's own are always among them, or a body in warm colours would seem to burn.
+local function coloursOf(row: any, body: Model): { Color3 }
+	local T = row.Strand
+	local found: { Color3 } = {}
+	for _, part in body:GetDescendants() do
+		if #found >= T.Most then break end
+		if not part:IsA("BasePart") or part.Transparency == 1 then continue end
+		local h, s, v = part.Color:ToHSV()
+		if s < T.Least or v < 0.1 then continue end
+		local red = h < 0.045 or h > 0.92 -- rose, never red: it must not look like blood
+		local own = Color3.fromHSV(h, math.min(if red then T.Rose else 1, s * T.Rich[1]), math.clamp(v * T.Rich[2], if red then 0.9 else T.Rich[3], 1))
+		local new = true
+		for _, c in found do
+			if math.abs(c.R - own.R) + math.abs(c.G - own.G) + math.abs(c.B - own.B) < 0.12 then new = false end
+		end
+		if new then table.insert(found, own) end
 	end
-	local camera = workspace.CurrentCamera
-	local look = if camera then unit(at - camera.CFrame.Position, Vector3.zAxis) else Vector3.zAxis
-	local side = unit(look:Cross(UP), Vector3.xAxis)
-	local down = side * math.sin(roll) - side:Cross(look).Unit * math.cos(roll)
-	b.link.a0.WorldCFrame, b.link.a1.WorldCFrame = CFrame.fromMatrix(at - down * (size / 2), down, side), CFrame.fromMatrix(at + down * (size / 2), down, side)
-	beam.FaceCamera = true
-	beam.CurveSize0, beam.CurveSize1 = 0, 0
-	beam.Width0, beam.Width1 = size * b.flip, size * b.flip
-	beam:SetTextureOffset(b.frame * 0.25)
-	beam.Transparency = NumberSequence.new(alpha)
-	beam.Enabled = true
+	for i, c in row.Colours do table.insert(found, math.min(#found + 1, 2 * i), c) end
+	return found
 end
 
--- A light hit: ash bursts out of their back, slows at once, hangs heavy and comes down.
-local function cough(row: any, at: Vector3, away: Vector3, n: number, floor: number)
-	local P = row.Puff
-	local side = UP:Cross(away)
-	local all: { { b: Billow, to: Vector3 } } = {}
+local function strand(row: any, limb: BasePart, colour: Color3, way: Vector3, long: number, wide: number, late: number, holds: number)
+	local T = row.Strand
+	local own = dull(colour, row.Night)
+	local dead = dull(row.Dead, row.Night)
+	local q = kit.host.level()
 	local links = {}
-	for i = 1, P.Count[kit.host.level()] do
-		local f = i / P.Count[kit.host.level()]
-		local b = billow(row, at, P.Size[n] * lerp(1.15, 0.7, f) * between({ 0.85, 1.15 }), 0.025 * i)
-		table.insert(all, { b = b, to = away * lerp(P.Out[1], P.Out[2] * (0.8 + 0.15 * n), f) + side * (between({ -1, 1 }) * 1.1) + UP * between({ -0.3, 1.3 }) })
-		table.insert(links, b.link)
-	end
-	local t0 = os.clock()
+	for i = 1, T.Parts[q] do links[i] = kit.takeLink(kit.image("AshInk"), own, 0, 0.5, T.Segments[q]) end
+	local side = unit(way:Cross(UP), Vector3.xAxis) * (if math.random() < 0.5 then -1 else 1)
+	local swing, seed = between(T.Swing), math.random() * 6
+	local t0 = os.clock() + late
+	local lives = T.Grows + holds + T.Dies
+	local anchor = limb.Position
+	local shed = 0
 	kit.host.run({
 		step = function(now: number): boolean
 			local t = now - t0
-			for _, p in all do
-				local u = math.max(0, t - p.b.late) / P.Life
-				local out = 1 - math.exp(-7 * u)
-				local falls = 1.6 * u * u
-				show(p.b, at + p.to * out - UP * falls, p.b.size * (0.25 + 0.75 * out) * (1 + 0.15 * u), p.b.roll + p.b.turn * u, if u >= 1 or u <= 0 then 1 else smooth((u - 0.5) / 0.5), floor)
+			if t < 0 then return true end
+			if t >= lives then return false end
+			if limb:IsDescendantOf(workspace) and t < T.Grows + holds then anchor = limb.Position end
+			local grown = 1 - (1 - math.min(1, t / T.Grows)) ^ 2.5
+			local gone = math.clamp((t - T.Grows - holds) / T.Dies, 0, 1)
+			local head, foot = grown * long * (1 + 0.15 * gone), long * 0.9 * gone ^ 1.6
+			local function at(d: number): Vector3
+				local u = d / long
+				return anchor + way * d + UP * (T.Rise * u * u - 1.4 * gone * gone * u) + side * (swing * math.sin(u * 4.2 + seed + t * 1.3) * u) + UP * (0.35 * math.sin(u * 5 + seed * 2 - t * 1.7) * u)
 			end
-			return t < P.Life + 0.25
+			-- grey comes back along it towards the body
+			local front = 1.35 - 1.75 * smooth((t / (T.Grows + holds) - 0.45) / 0.75)
+			local n = #links
+			for i, link in links do
+				local d0, d1 = lerp(foot, head, i / n), lerp(foot, head, (i - 1) / n) -- the picture's foot is at the body: a beam runs from its far end in
+				local p0, p1 = at(d0), at(d1)
+				local e = 0.05
+				local k = (d0 - d1) / 3
+				local x0, x1 = (at(d0 - e) - at(d0 + e)) / (2 * e) * k, (at(d1 - e) - at(d1 + e)) / (2 * e) * k
+				local u0, u1 = unit(x0, -way), unit(x1, -way)
+				link.a0.WorldCFrame, link.a1.WorldCFrame = CFrame.fromMatrix(p0, u0, StrikeHeavy.aside(u0)), CFrame.fromMatrix(p1, u1, StrikeHeavy.aside(u1))
+				link.beam.CurveSize0, link.beam.CurveSize1 = x0.Magnitude, x1.Magnitude
+				link.beam.FaceCamera = true
+				local function w(d: number): number return wide * (0.35 + 0.65 * math.sin(math.pi * math.clamp(0.1 + 0.75 * d / long, 0, 1))) * (1 - 0.3 * gone) end
+				link.beam.Width0, link.beam.Width1 = w(d0), w(d1)
+				link.beam.TextureLength = 1 / n
+				link.beam:SetTextureOffset((n - i) / n)
+				local function tint(d: number): Color3 return own:Lerp(dead, smooth((d / long - front) / 0.45 + 0.5)) end
+				link.beam.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, tint(d0)), ColorSequenceKeypoint.new(0.5, tint((d0 + d1) / 2)), ColorSequenceKeypoint.new(1, tint(d1)) })
+				link.beam.Transparency = NumberSequence.new(gone ^ 1.5)
+				link.beam.Enabled = true
+			end
+			if t > T.Grows * 0.6 and now > shed then
+				shed = now + T.Sheds[q]
+				kit.burst(row, { "Flake" }, at(lerp(foot, head, 1 - 0.6 * math.random() * (0.4 + gone))), way, Vector3.zero, 1, 1)
+			end
+			return true
 		end,
 		done = function() kit.giveAll(links) end,
 	})
 end
 
----------------------------------------------------------------------------
--- The mountain
----------------------------------------------------------------------------
-local function bury(row: any, m: Mark, info: HitInfo, root: BasePart, away: Vector3, along: Vector3, much: number)
-	local M = row.Mountain
-	local count = M.Count[kit.host.level()]
+local function drain(row: any, body: Model, colours: { Color3 }, away: Vector3, count: number, long: { number }, wide: number, holds: number, up: number)
 	local side = UP:Cross(away)
-	local all: { Billow }, links = {}, {}
+	local first = math.random(#row.Limbs)
 	for i = 1, count do
-		-- from the foot up: wide below, one or two at the top
-		local f = (i - 0.5) / count
-		local h = f ^ 1.35
-		local wide = M.Wide * (1 - h) ^ 0.75
-		local a = i * 2.39996
-		local r = wide * math.sqrt(0.25 + 0.75 * math.random())
-		local at = m.foot + away * (M.Behind + math.cos(a) * r * 0.75) + side * (math.sin(a) * r) + UP * (0.9 + M.High * h)
-		local b = billow(row, at, lerp(M.Size[2], M.Size[1], h) * between({ 0.85, 1.1 }), M.Grows * 0.55 * h + 0.04 * math.random())
-		table.insert(all, b)
-		table.insert(links, b.link)
+		local limb = body:FindFirstChild(row.Limbs[(first + i) % #row.Limbs + 1])
+		if not limb or not limb:IsA("BasePart") then continue end
+		local f = if count > 1 then 2 * (i - 1) / (count - 1) - 1 else 0
+		strand(row, limb, colours[(first + i) % #colours + 1], unit(away + side * (f * 0.75) + UP * (up + 0.3 * math.random()), away), between(long), wide * between({ 0.8, 1.2 }), 0.02 * (i - 1), holds)
 	end
-	-- your cut: a slot from edge to edge, straight through them
-	local camera = workspace.CurrentCamera
-	local look = if camera then unit(root.Position - camera.CFrame.Position, away) else away
-	-- always a slope as this player sees it: upright it would hide behind the one who cuts, level it would hide in the grass
-	local right = unit(look:Cross(UP), side)
-	local above = right:Cross(look).Unit
-	local rise = if along:Dot(right) * along:Dot(above) < 0 then -M.Slope else M.Slope
-	local line = right * math.cos(rise) + above * math.sin(rise)
-	local across = look:Cross(line).Unit
-	local cut = kit.takeLink(kit.image("StrikeGlow"), dull(row.Line.Tint, row.Night * 0.5), 0.2, 2, 1)
-	table.insert(links, cut)
-	local middle = root.Position + UP * 0.4
-	local lasts = M.Holds + M.Clear + M.Falls
-	local b = if much > 0 then { dark = 0, hard = 0, ease = 0, look = row.Screen } else nil
-	if b then shades[m] = b end
-	local opened = false
-	local flake = 0
-	local t0 = os.clock()
-	kit.host.run({
-		step = function(now: number): boolean
-			local t = now - t0
-			if t >= math.max(lasts, row.Fall.For + 0.1) then return false end
-			local open = 1 - (1 - math.clamp((t - M.Holds) / M.Parts, 0, 1)) ^ 3
-			local slump = math.clamp((t - M.Holds - M.Clear) / M.Falls, 0, 1)
-			for _, p in all do
-				local k = math.max(0, t - p.late)
-				local grown = 1 - math.exp(-k * 4 / M.Grows)
-				local from = m.foot + away * M.Behind * 0.5 + UP * 0.6
-				local at = from:Lerp(p.at, 0.35 + 0.65 * grown)
-				local size = p.size * grown * (1 + 0.12 * k)
-				-- pushed apart: whatever reaches into the slot moves out of it
-				local d = (at - middle):Dot(across)
-				local s = if d < 0 then -1 else 1
-				local need = M.Gap * 0.5 + size * 0.36
-				if math.abs(d) < need then at += across * (s * (need - math.abs(d)) * open * (1 - 0.35 * slump)) end
-				at -= UP * ((at.Y - m.foot.Y) * 0.75 * slump ^ 1.6)
-				show(p, at + across * (s * 0.8 * slump), size * (1 + 0.25 * slump), p.roll + p.turn * 0.6 * k, if k <= 0 then 1 else smooth((slump - 0.35) / 0.65), m.foot.Y)
-			end
-			if t >= M.Holds and not opened then
-				opened = true
-				m.want = row.Ground.Size[4]
-				help.touch("Press", m.foot, { Size = row.Send.Size, Strength = row.Send.Strength, Seconds = row.Send.Seconds })
-			end
-			-- the line itself, there for a moment, before the ash gives way to it
-			local u = (t - M.Holds + 0.03) / row.Line.Life
-			if u > 0 and u < 1 then
-				local far = line * (M.Wide * 1.7 * (0.5 + 0.5 * math.min(1, u * 3)))
-				cut.a0.WorldCFrame, cut.a1.WorldCFrame = CFrame.fromMatrix(middle - far, line, across), CFrame.fromMatrix(middle + far, line, across)
-				cut.beam.FaceCamera = true
-				cut.beam.CurveSize0, cut.beam.CurveSize1 = 0, 0
-				cut.beam.Width0, cut.beam.Width1 = row.Line.Wide * (1 - u), row.Line.Wide * (1 - u)
-				cut.beam.Transparency = NumberSequence.new(0)
-				cut.beam.Enabled = true
-			else
-				cut.beam.Enabled = false
-			end
-			if t < row.Fall.For and now > flake then
-				flake = now + row.Fall.Every[kit.host.level()]
-				kit.burst(row, { "Flake" }, m.foot + around(math.random() * 6.3) * (6 * math.sqrt(math.random())) + UP * between({ 4, 9 }), -UP, Vector3.zero, 1, 1)
-			end
-			if b then
-				b.dark = much * smooth(t / 0.25) * (1 - smooth((t - M.Holds - M.Clear) / M.Falls))
-				grade()
-			end
-			return true
-		end,
-		done = function()
-			kit.giveAll(links)
-			if b then
-				shades[m] = nil
-				grade()
-			end
-		end,
-	})
 end
 
 ---------------------------------------------------------------------------
--- One who is being smothered: the ash on the ground and on them
+-- One who is being drained: their colour, their back, the grass and the picture, in one loop
 ---------------------------------------------------------------------------
-local function settle(row: any, m: Mark)
+local function wither(row: any, m: Mark)
 	local G, A = row.Ground, row.Grey
 	onGround("AshGround", dull(Color3.new(1, 1, 1), row.Night), 0, 1, 0.05, m.foot, m.normal, function(_: number): number?
 		return if m.over then nil else math.max(0.05, m.size)
@@ -201,33 +139,49 @@ local function settle(row: any, m: Mark)
 		light.OutlineTransparency = 1
 		light.DepthMode = Enum.HighlightDepthMode.Occluded
 	end
-	local shown = 0
 	light.FillColor = dull(A.Color, row.Night)
 	light.FillTransparency = 1
 	light.Adornee = m.target
 	light.Parent = kit.host.folder()
-	local puff = 0
+	local shade = if m.share > 0 then { dark = 0, hard = 0, ease = 0, look = row.Screen } else nil
+	if shade then shades[m] = shade end
+	local shown, slumped, flake = 0, 0, 0
 	kit.host.run({
 		step = function(now: number, dt: number): boolean
 			local t = now - m.last
 			m.size += (m.want - m.size) * math.min(1, dt * G.Pace)
-			local goal = m.grey * (1 - smooth((t - row.Lasts) / A.Leaves))
-			shown += (goal - shown) * math.min(1, dt * 12)
+			local back = 1 - smooth((t - row.Lasts) / A.Leaves) -- it all comes back
+			shown += (m.grey * back - shown) * math.min(1, dt * 6)
 			light.FillTransparency = 1 - shown
-			-- it runs off them while it leaves
-			if shown > 0.1 and now > puff then
-				puff = now + 0.16
-				local limb = limbOf(row, m.target)
-				if limb then kit.burst(row, { "Shed" }, limb.Position, -UP, Vector3.zero, 1, 1) end
+			slumped += (m.sad * (1 - smooth((t - row.SadFor) / 0.4)) - slumped) * math.min(1, dt * 7)
+			for key, angles in row.Sad do StrikeHeavy.pull(m.target, key, angles, slumped) end
+			if shade then
+				-- the picture follows late: first their colour is seen leaving, then it is missed
+				local goal = if t < A.Late then shade.dark else m.share * shown / A.Weight[4]
+				shade.dark += (goal - shade.dark) * math.min(1, dt * 7)
+				grade()
 			end
-			return t < G.Stays + G.Sinks and m.target.Parent ~= nil
+			-- after the last blow it comes down like the first snow of a bad winter
+			if m.drained and t < row.Fall.For and now > flake then
+				flake = now + row.Fall.Every[kit.host.level()]
+				kit.burst(row, { "Snow" }, m.foot + around(math.random() * 6.3) * (6 * math.sqrt(math.random())) + UP * between({ 4, 8 }), -UP, Vector3.zero, 1, 1)
+			end
+			return t < math.max(G.Stays + G.Sinks, row.Lasts + A.Leaves) and m.target.Parent ~= nil
 		end,
 		done = function()
 			light.Adornee = nil
 			light.FillTransparency = 1
 			table.insert(lights, light)
+			if shade then
+				shades[m] = nil
+				grade()
+			end
 			m.over = true
-			if marks[m.target] == m then marks[m.target] = nil end
+			-- the same body may already be a new mark
+			if marks[m.target] == m then
+				StrikeHeavy.letGo(m.target)
+				marks[m.target] = nil
+			end
 			kit.release(row)
 		end,
 	})
@@ -244,39 +198,33 @@ StrikeAsh.element = {
 		local root = kit.rootOf(info.target)
 		if not root then return end
 		local now = os.clock()
+		local q = kit.host.level()
 		local from = if info.attacker then kit.rootOf(info.attacker) else nil
 		local away = unit((if from then root.Position - from.Position else info.blow) * FLAT, Vector3.xAxis)
 		local big = help.isBig(row, info)
 		local m = marks[info.target]
-		if m and (m.over or m.buried or ((root.Position - m.foot) * FLAT).Magnitude > row.Rejoin) then
+		if m and (m.over or m.drained or ((root.Position - m.foot) * FLAT).Magnitude > row.Rejoin) then
 			-- two of them on one body would fight over its colour
-			m.grey = 0
+			m.grey, m.sad, m.share = 0, 0, 0
 			m = nil :: any
 		end
 		if not m then
 			if not kit.claim(row) then return end
 			local ignore: { Instance } = if info.attacker then { info.target, info.attacker } else { info.target }
 			local under, normal = help.groundUnder(root.Position, ignore)
-			local made: Mark = { target = info.target, foot = under, normal = normal or UP, hits = 0, last = now, size = 0.3, want = 0.3, grey = 0, over = false, buried = false }
+			local made: Mark = { target = info.target, foot = under, normal = normal or UP, hits = 0, last = now, size = 0.3, want = 0.3, grey = 0, sad = 0, share = share(row, root.Position, info), colours = coloursOf(row, info.target), over = false, drained = false }
 			m = made
 			marks[info.target] = made
-			settle(row, made)
+			wither(row, made)
 		end
 		m.hits += 1
 		m.last = now
-		local n = math.min(3, m.hits)
-		local _, along = cutOf(info)
-		if big then
-			m.buried = true
-			m.grey = row.Grey.Weight[4]
-			m.want = row.Ground.Size[3]
-			bury(row, m, info, root, away, along, share(row, root.Position, info))
-		else
-			m.grey = row.Grey.Weight[n]
-			m.want = row.Ground.Size[n]
-			cough(row, root.Position + UP * 0.5 + away * 0.6, away, n, m.foot.Y)
-			after(0.12, function() kit.burst(row, { "Flake" }, root.Position + UP * 4 + away * 2, -UP, Vector3.zero, 2, 1) end)
-		end
+		local n = if big then 4 else math.min(3, m.hits)
+		m.drained = big
+		m.grey, m.sad, m.want = row.Grey.Weight[n], row.SadBy[n], row.Ground.Size[n]
+		local D = row.Drain
+		drain(row, info.target, m.colours, away, D.Count[n][q], D.Long[n], D.Wide[n], D.Holds[n], if big then 0.45 else 0.2)
+		if big then help.touch("Press", m.foot, { Size = row.Send.Size, Strength = row.Send.Strength, Seconds = row.Send.Seconds }) end
 	end,
 }
 
