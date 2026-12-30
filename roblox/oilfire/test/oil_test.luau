@@ -161,5 +161,27 @@ do
 	s:sweep(100.4 + Config.Patch.MostBurn + 1)
 	ok("burnt out patches go", s.count == 0)
 end
+do -- the camera flies straight through a wall of fire: nothing may be seen, and then not, from one frame to the next
+	local ps = {}
+	for i = 1, 4 do ps[i] = Field.new(i, 0, (i - 2.5) * 110, 0, 1, 0, 1, 0) end
+	local look, was, worst = Look.new(3), {}, 0
+	for f = 0, 600 do
+		local z = 400 - f * 1.4
+		look:step(1 / 60, 20 + f / 60, ps, { x = 0, y = 45, z = z, fx = 0, fy = 20, fz = z - 100, lx = 0, lz = -1, ly = -0.3, lh = 0.954, tan = 0.75, wide = 1.78 }, function() return 0 end, function() return nil end)
+		for list, all in { look.cards, look.flares } do
+			for i, c in all do
+				local k = list * 100 + i
+				if f > 60 and was[k] and was[k][1] == c.key then
+					worst = math.max(worst, math.abs(was[k][2] - c.clear))
+				end
+				was[k] = { c.key, c.clear }
+				local deep = (z - c.z) * 0.954 - (c.y + c.w * 0.12 - 45) * 0.3
+				ok("nothing seen behind the eye", c.clear == 0 or deep > -c.w * 0.1, deep)
+			end
+		end
+	end
+	ok("flying through a wall of fire", worst < 0.12, worst)
+	print(string.format("through the fire: biggest step %.3f", worst))
+end
 print(string.format("%d checks, %d failed", n, bad))
 if bad > 0 then error("tests failed") end

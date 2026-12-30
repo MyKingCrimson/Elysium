@@ -15,7 +15,7 @@ local SEATS = 40 -- numbers kept apart for the flames of one patch
 export type View = { x: number, y: number, z: number, fx: number, fy: number, fz: number, lx: number, lz: number, ly: number, lh: number, tan: number, wide: number }
 -- One standing flame: its foot in the water at x, y, z; w, h in studs; clear 0..1 how much of it is there; frame counted from 0.
 export type Card = { key: number, want: boolean, on: number, x: number, y: number, z: number, w: number, h: number, clear: number, frame: number, flip: boolean, pillar: boolean, dist: number, pull: number, turn: number }
-export type Flare = { key: number, on: number, want: boolean, x: number, y: number, z: number, w: number, clear: number }
+export type Flare = { key: number, on: number, want: boolean, x: number, y: number, z: number, w: number, clear: number, pull: number }
 -- A stroke on the water: middle, half its length as a vector, half its thickness as a vector.
 export type Mark = { kind: number, born: number, life: number, x: number, y: number, z: number, ax: number, ay: number, az: number, bx: number, bz: number, up: number, open: number }
 export type Lamp = { key: number, on: number, want: boolean, x: number, y: number, z: number, power: number }
@@ -40,7 +40,7 @@ function OilLook.new(level: number): any
 		cards[i] = { key = 0, want = false, on = 0, x = 0, y = 0, z = 0, w = 0, h = 0, clear = 0, frame = 0, flip = false, pillar = false, dist = 0, pull = 0, turn = i }
 	end
 	for i = 1, LOOK.Flares do
-		flares[i] = { key = 0, on = 0, want = false, x = 0, y = 0, z = 0, w = 0, clear = 0 }
+		flares[i] = { key = 0, on = 0, want = false, x = 0, y = 0, z = 0, w = 0, clear = 0, pull = 0 }
 	end
 	for i = 1, LOOK.Marks[n] do
 		-- the kinds are strewn through the list, so that every slice of it holds some of each
@@ -178,6 +178,15 @@ local function place(row: any, s: number): (number, number, number, number)
 	return x + cos(a) * r * 0.7, z + sin(a) * r * 0.7, r * LOOK.Small * (0.7 + 0.6 * rnd(row.id, s + 60)), k
 end
 
+-- How much of an upright picture is there, from how deep in the view it is drawn (it is moved to the eye by the second number, see Toward):
+-- it must be gone before the camera passes through it, or it would vanish in one frame.
+local function depth(view: View, dx: number, dz: number, rise: number, w: number): (number, number)
+	local whole = sqrt(dx * dx + dz * dz + rise * rise)
+	local pull = min(w * LOOK.Toward, LOOK.TowardMost, whole * LOOK.TowardShare)
+	local deep = ((dx * view.lx + dz * view.lz) * view.lh + rise * view.ly) * (1 - pull / max(whole, 1))
+	return smooth((deep / max(w, LOOK.EyeLeast) - LOOK.EyeNear) / (LOOK.EyeFull - LOOK.EyeNear)), pull
+end
+
 local function flames(self: any, dt: number, now: number, view: View, height: any)
 	local area, tick = 0, self.tick
 	local screen = 4 * view.tan * view.tan * view.wide
@@ -211,15 +220,11 @@ local function flames(self: any, dt: number, now: number, view: View, height: an
 		end
 		local tall = sheet.tall * w * row.flare * breath * (if c.pillar then 0.62 + 0.85 * rnd(id, 80) else 0.75 + 0.5 * rnd(id, s + 80))
 		c.x, c.z, c.w, c.h, c.dist = x, z, w, tall, dist
-		-- how deep in the picture it is drawn (moved to the eye, see Toward): it must be gone before the camera passes through it, or it would vanish in one frame
-		local rise = c.y + tall * 0.43 - view.y
-		local whole = sqrt(dist * dist + rise * rise)
-		local pull = min(w * LOOK.Toward, LOOK.TowardMost, whole * LOOK.TowardShare)
-		local eye = ((dx * view.lx + dz * view.lz) * view.lh + rise * view.ly) * (1 - pull / max(whole, 1))
-		c.pull = pull
+		local there
+		there, c.pull = depth(view, dx, dz, c.y + tall * 0.43 - view.y, w)
 		-- a dying fire gets smaller, not glassy
 		w, tall = w * sqrt(k), tall * sqrt(k)
-		local clear = c.on * smooth(k * 4) * smooth((eye / max(w, LOOK.EyeLeast) - LOOK.EyeNear) / (LOOK.EyeFull - LOOK.EyeNear))
+		local clear = c.on * smooth(k * 4) * there
 		-- the whole of the oil may cover only so much of the screen: a flame right before the eye is drawn smaller, then all the lesser ones together
 		if clear > 0.02 then
 			local one = 0.62 * w * tall / max(screen * dist * dist, 1)
@@ -268,6 +273,9 @@ local function flares(self: any, dt: number, view: View, height: any)
 		f.w = max(PATCH.Radius * row.size * LOOK.Glow * (0.9 + 0.1 * row.flare), row.dist * LOOK.GlowMin) * row.strong
 		-- from close by the flames are bright enough by themselves
 		f.clear = f.on * row.strong * LOOK.GlowClear * (1 - LOOK.GlowOut * (1 - smooth(row.dist / LOOK.FlameOut)))
+		local there
+		there, f.pull = depth(view, row.x - view.x, row.z - view.z, f.y + f.w * 0.12 - view.y, f.w)
+		f.clear *= there
 		all += min(f.w * f.w * 0.5 / max(screen * row.dist * row.dist, 1), 1)
 		f.w *= self.fitGlow
 	end

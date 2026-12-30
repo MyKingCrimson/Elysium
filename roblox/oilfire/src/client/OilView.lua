@@ -223,6 +223,7 @@ local function drawFlames()
 		end
 		g.at.Position = Vector3.new(c.x, c.y + c.w * 0.12, c.z)
 		g.gui.Size = UDim2.fromScale(c.w, c.w)
+		g.gui.StudsOffset = Vector3.new(0, 0, c.pull)
 		fade(g, c.clear)
 	end
 end
