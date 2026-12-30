@@ -373,8 +373,11 @@ ShipConfig.Combat = {
 ShipConfig.Whirl = {
 	Edge = 2400, Fade = 500, Throat = 190, -- the same as the sea's (SeaConfig.Whirls)
 	Free = 0.5, -- share of outward course up to which the stream slips along the hull
-	Grab = 44, GrabCalm = 0.55, GrabFoam = 0.9, GrabNear = 620, -- studs/s a ship across the stream is dragged inward, on dark and on white water, at full strength inside GrabNear
+	Grab = 54, GrabCalm = 0.55, GrabFoam = 0.9, GrabNear = 620, -- studs/s a ship across the stream is dragged inward, on dark and on white water, at full strength inside GrabNear
 	GrabLoad = 0.35, -- and how much harder with a full hold
+	Carried = 0.85, Heavy = 0.8, WallFull = 700, -- on the spinning wall: share of its slope that only holds her in the turn, how much later she answers the wheel, and studs from the middle where both are whole
+	Bite = 0.6, BiteWay = 28, BiteFrom = 260, BiteFull = 420, -- share of the pull a hull lying along the wall sheds, the way she needs for it (studs/s), and studs from the middle where her keel begins to bite and where it holds whole
+	Round = 0.65, -- share of the way round the hole that turns her head by itself; Shear does the rest
 	Shear = 0.35, -- share of the water's own twist that turns her head
 	SlantDark = 0.56, SlantFoam = 0.35, -- outward share of the best course
 	StrainFrom = 520, Strain = 0.014, BraceCut = 0.7, -- share of the hull a second at the brim; what a braced crew saves
@@ -385,7 +388,7 @@ ShipConfig.Whirl = {
 	Shun = 1500, -- studs from the middle at which a captain who is no player turns back
 	CallEvery = 14, -- seconds between two calls of dark water
 	Fall = { In = 30, Turn = 1, Slows = 0.9, Tips = 2.4, Steep = 1.15, Hangs = 1.3, Sag = 5, Heel = 0.35, Drop = 24, Rush = 2.4 }, -- studs/s inward, radians her bow is drawn round, 1/s, seconds until she stands on her head, radians, seconds she hangs on the edge, studs she sinks meanwhile, radians she rolls over, studs/s2 / 2, seconds until she falls no faster
-	Toss = { From = 1500, Calm = 0.3, Beat = 1.5, Heave = 24, Pitch = 2.2, Arm = 3, Roll = 2.2, Heel = 0.55 }, -- studs from the middle where the race takes hold of the hull; its share on dark water; radians/s of its beat for a hull of 100 studs; studs/s2, then radians/s2
+	Toss = { From = 1500, Calm = 0.3, Beat = 1.5, Heave = 24, Pitch = 2.2, Arm = 3, Roll = 1.1, Heel = 0.55, Bank = 0.5 }, -- studs from the middle where the race takes hold of the hull; its share on dark water; radians/s of its beat for a hull of 100 studs; studs/s2, then radians/s2
 	PerilFrom = 900, PerilFull = 450, -- studs from the middle at which the first of the crew takes hold of something, and the last
 	Swallow = 7, -- seconds from the brim until she is out of sight
 }
@@ -400,6 +403,39 @@ ShipConfig.Net = {
 	ClimbReach = 14, -- studs from the side at which a swimmer may climb aboard
 	ClimbSpeed = 12, -- studs/s above which nobody gets a hold
 	DeckReach = 1.5, -- studs outside the deck boxes at which a sailor still rides the ship
+}
+
+-- Where each hull cuts the water: half breadths from bow to stern at her waterline (y) and `up` studs above it, x = how far each of two hulls
+-- lies from the middle. Measured on the models by model/waterline.py. A hull without an entry gets a plain ship's lines from her length and beam.
+ShipConfig.Lines = {
+	Skiff = { x = 0, y = 0.22, up = 0.94, bow = -11.9, stern = 12.6, low = { 1.0, 2.3, 3.3, 3.6, 3.7, 3.6, 3.2, 2.7, 1.5 }, high = { 1.4, 2.7, 3.6, 3.9, 4.0, 4.0, 3.6, 3.4, 2.6 } },
+	Coaster = { x = 0, y = 0.69, up = 1.73, bow = -20.0, stern = 21.5, low = { 2.2, 5.1, 6.4, 7.0, 7.0, 7.0, 6.6, 5.9, 4.2 }, high = { 2.4, 5.3, 6.3, 7.0, 7.1, 7.1, 6.7, 5.9, 5.3 } },
+	BellTender = { x = 0, y = 0.78, up = 2.45, bow = -23.3, stern = 24.3, low = { 5.3, 8.2, 9.5, 9.9, 9.9, 9.9, 9.8, 9.5, 9.3 }, high = { 4.6, 7.9, 9.1, 9.3, 9.4, 9.3, 9.1, 8.5, 7.7 } },
+	StormCutter = { x = 0, y = -0.24, up = 2.16, bow = -32.6, stern = 35.3, low = { 2.0, 5.7, 7.7, 8.8, 8.9, 8.9, 8.3, 7.4, 4.6 }, high = { 2.7, 6.0, 7.9, 8.8, 9.0, 8.9, 8.3, 7.8, 6.9 } },
+	Lifter = { x = 16.2, y = 1.14, up = 5.40, bow = -42.7, stern = 42.5, low = { 2.0, 3.9, 5.6, 6.2, 6.2, 6.2, 5.7, 4.9, 2.2 }, high = { 2.2, 4.5, 5.3, 5.7, 5.7, 5.7, 5.4, 4.0, 1.6 } },
+	Cog = { x = 0, y = 2.19, up = 4.32, bow = -42.5, stern = 40.6, low = { 7.1, 11.8, 15.6, 16.4, 16.6, 16.5, 15.9, 13.3, 7.2 }, high = { 8.6, 14.2, 15.6, 16.4, 16.6, 16.5, 15.9, 14.9, 9.1 } },
+	Longship = { x = 0, y = -0.65, up = 2.64, bow = -51.4, stern = 51.4, low = { 1.0, 4.0, 5.9, 6.9, 7.0, 6.9, 6.0, 4.1, 1.0 }, high = { 3.0, 7.1, 9.3, 10.5, 10.5, 10.5, 9.6, 7.2, 3.0 } },
+} :: { [string]: { x: number, y: number, up: number, bow: number, stern: number, low: { number }, high: { number } } }
+
+-- The water a hull throws up (ShipSplash). Speeds in studs/s, times in seconds.
+ShipConfig.Splash = {
+	Ships = { [0] = 0, 1, 2, 4 }, Columns = { [0] = 0, 12, 17, 24 }, Rows = { [0] = 0, 3, 4, 5 }, Layers = { [0] = 0, 1, 2, 2 }, -- by quality: hulls at once, and how finely their sheets are cut
+	Range = 620, Every = 1 / 30, -- studs from the eye, seconds between two steps
+	Fall = 46, -- studs/s2 with which thrown water comes down
+	Small = 0.35, -- a small hull is all bow: hulls under 100 studs throw harder for their size, by this power
+	Cut = 0.66, Drop = 0.85, Flare = 0.55, -- how hard the bow parting the sea, and the side falling into it, push water up; the share a side without flare still pushes
+	From = 2.4, -- less than this only laps at the planks of a hull of 100 studs
+	Most = { 9, 0.33 }, -- fastest throw: so much, and so much more for each stud of her length
+	Run = 0.6, -- share of her way with which the sheets run off aft
+	Out = 0.42, Lean = 0.7, -- how far a sheet stands off the hull as it rises
+	Tile = 0.62, -- length of the torn picture in lengths of the ship
+	Burst = 9, Mist = 13, Again = 0.45, -- a throw as hard as this tears into drops, into mist; seconds until the next from the same side
+	Drain = 3.6, Scuppers = { -0.3, -0.12, 0.08, 0.27 }, Stream = 1.5, -- seconds a flooded deck runs dry, where along the hull, and how wide each stream is for a hull of 100 studs
+	Picture = { 512, 128 },
+	Along = { 0, 0.1, 0.2 }, Wide = 1.1, Carry = 0.85, -- where along the hull a strike tears (shares of her length aft of it), how far outwards against upwards drops and mist fly, and how much of the ship's way they keep
+	-- what tears off a hard throw, for a hull of 100 studs: pieces by quality, studs/s as a share of the throw, seconds, studs across at birth and at the end, how see-through at most (mist comes up out of nothing), fall in studs/s2, degrees of spread
+	Drops = { Count = { [0] = 0, 5, 12, 22 }, Speed = { 0.6, 1.4 }, Life = { 0.6, 1.3 }, Size = { 2.6, 0.9 }, Clear = 0, Fall = 46, Spread = 24 },
+	Haze = { Count = { [0] = 0, 1, 3, 5 }, Speed = { 0.35, 0.8 }, Life = { 0.8, 1.7 }, Size = { 7, 26 }, Clear = 0.68, Fall = 16, Spread = 32 },
 }
 
 -- What the captain calls the stage she is under.
@@ -443,8 +479,8 @@ export type Sea = {
 	height: (x: number, z: number, t: number) -> number,
 	ground: (x: number, z: number) -> number,
 	current: ((x: number, z: number, t: number) -> (number, number))?,
-	-- a whirlpool's grip on this hull (ShipWhirl.over): studs/s, radians/s her head is turned, and pushes on heave, pitch and roll
-	drag: ((x: number, z: number, t: number, fx: number, fz: number, load: number, half: number) -> (number, number, number, number?, number?, number?))?,
+	-- a whirlpool's grip on this hull (ShipWhirl.over): studs/s, radians/s her head is turned, pushes on heave, pitch and roll, how much of the slope carries her, how much later she answers, how far the wind runs round with the water
+	drag: ((x: number, z: number, t: number, fx: number, fz: number, load: number, half: number, u: number) -> (number, number, number, number, number, number, number, number, number))?,
 }
 export type Wind = { x: number, z: number, strength: number } -- direction it blows TO, strength 0..1.5
 export type Input = { sail: number, rudder: number, brace: boolean }
@@ -537,6 +573,20 @@ function ShipSim.step(s: State, input: Input, sea: Sea, wind: Wind, dt: number)
 	s.rudder += (clamp(input.rudder, -1, 1) - s.rudder) * (1 - exp(-dt / hull.rudderLag))
 	s.brace = towards(s.brace, input.brace and 1 or 0, dt / ShipConfig.Combat.BraceFrom)
 
+	-- a whirlpool's hold on her, asked for once and used below
+	local gx, gz, twist, heave, tip, heel, carried, heavy, hold = 0, 0, 0, 0, 0, 0, 0, 0, 0
+	if sea.drag and not s.aground then
+		local ax, az = ShipSim.forward(s.yaw)
+		gx, gz, twist, heave, tip, heel, carried, heavy, hold = (sea.drag :: any)(s.x, s.z, t, ax, az, mods.load or 0, hull.length * 0.42, s.u)
+	end
+	local h0 = sea.height(s.x, s.z, t)
+	local sinks = 0 -- studs/s the water under her goes down the wall: she goes with it instead of dropping after it
+	if carried > 0 and sea.current then
+		local dx, dz = (sea.current :: any)(s.x, s.z, t)
+		sinks = (sea.height(s.x + (dx + gx) * 0.2, s.z + (dz + gz) * 0.2, t) - h0) * 5
+	end
+	local slide = 1 - carried -- on a wall of water that spins, most of the slope only holds her in the turn
+
 	-- the hull on the water: four pairs of points, each pushed up by how deep it sits
 	local halfL, halfB = hull.length * 0.42, hull.beam * 0.36
 	local n = C.Stations
@@ -558,8 +608,8 @@ function ShipSim.step(s: State, input: Input, sea: Sea, wind: Wind, dt: number)
 			local v = s.vy - s.vp * along * halfL + s.vr * side * halfB
 			if push > 0 then
 				wet += 1
-				if i == 1 and v < 0 and depth < rest * 1.4 then
-					bowSlam = max(bowSlam, -v)
+				if i == 1 and v < sinks and depth < rest * 1.4 then
+					bowSlam = max(bowSlam, sinks - v)
 				end
 			end
 			lift += push
@@ -574,8 +624,7 @@ function ShipSim.step(s: State, input: Input, sea: Sea, wind: Wind, dt: number)
 	s.wet = wet
 
 	-- damping works against the water, not against the world, so a ship rides a swell instead of dragging behind it
-	local h0 = sea.height(s.x, s.z, t)
-	local rise = (h0 - sea.height(s.x, s.z, t - dt)) / dt
+	local rise = (h0 - sea.height(s.x, s.z, t - dt)) / dt + sinks
 	local fx, fz = ShipSim.forward(s.yaw)
 	local rx, rz = -fz, fx
 	local ahead = sea.height(s.x + fx * halfL * 0.5, s.z + fz * halfL * 0.5, t)
@@ -610,7 +659,7 @@ function ShipSim.step(s: State, input: Input, sea: Sea, wind: Wind, dt: number)
 	s.u -= s.u * s.dig * C.DigDrag * dt
 
 	-- way: the wind's push against drag, plus the pull of the wave face
-	local power = hull.speed * stage(s.sail, "speed") * (hull.rowed and 1 or windShare(offBow) * (0.75 + 0.25 * min(wind.strength, 1.5)))
+	local power = hull.speed * stage(s.sail, "speed") * (hull.rowed and 1 or (windShare(offBow) * (1 - hold) + hold) * (0.75 + 0.25 * min(wind.strength, 1.5)))
 	if hull.rowed then -- she runs on in the pull and sinks back while the blades return; her bow lifts and drops with it
 		local beat = math.sin(t / ShipConfig.Oars.Round * 2 * math.pi) * min(s.sail, 1) * (1 - s.brace)
 		power *= 1 + ShipConfig.Oars.Surge * beat
@@ -624,19 +673,19 @@ function ShipSim.step(s: State, input: Input, sea: Sea, wind: Wind, dt: number)
 	-- a climb slows her to a crawl but never throws her back
 	local pull = slopeF > 0 and clamp(s.u / (hull.speed * 0.4), 0, 1) or 1
 	local along = slopeF > 0 and (mods.slope or 1) or C.Surf -- a good keel climbs easier; every hull runs
-	s.u -= slopeF * g * C.SlopePull * along * grip * pull * dt * 0.35
+	s.u -= slopeF * g * C.SlopePull * slide * along * grip * pull * dt * 0.35
 	s.u -= abs(s.r) * s.u * 0.22 * dt -- turning scrubs speed
 
 	-- rudder: needs way to bite; heavy to start, heavy to stop
 	local bite = clamp(s.u / (hull.speed * 0.22), -0.4, 1)
 	local turn = -s.rudder * hull.turn * stage(s.sail, "turn") * max(bite, 0.18) * (mods.turn or 1)
-	s.r += (turn - s.r) * (1 - exp(-dt / hull.turnLag))
+	s.r += (turn - s.r) * (1 - exp(-dt / (hull.turnLag * (1 + heavy))))
 	-- a wave on the quarter pushes the head round a little
 	local cross = (sea.height(s.x + rx * halfB, s.z + rz * halfB, t) - sea.height(s.x - rx * halfB, s.z - rz * halfB, t)) / (2 * halfB)
-	s.r += cross * 0.05 * dt * wet
+	s.r += cross * slide * 0.05 * dt * wet
 
 	-- in a turn the hull keeps some of its old way and slides
-	s.w += (s.u * s.r * 0.9 - cross * g * 0.10 - s.w * hull.sway) * dt
+	s.w += (s.u * s.r * 0.9 - cross * slide * g * 0.10 - s.w * hull.sway) * dt
 
 	-- sand: the keel drags; on a falling tide the ship is simply left there
 	s.aground = false
@@ -660,12 +709,11 @@ function ShipSim.step(s: State, input: Input, sea: Sea, wind: Wind, dt: number)
 		cz *= s.aground and 0 or 1
 	end
 	if sea.drag and not s.aground then
-		local gx, gz, twist, heave, tip, heel = (sea.drag :: any)(s.x, s.z, t, fx, fz, mods.load or 0, halfL)
 		cx, cz = cx + gx, cz + gz
 		s.yaw += twist * dt
-		s.vy += (heave or 0) * dt
-		s.vp += (tip or 0) * dt
-		s.vr += (heel or 0) * max(0, 1 - abs(s.roll) / C.HeelRoom) * dt -- the further over she lies, the less the race can add
+		s.vy += heave * dt
+		s.vp += tip * dt
+		s.vr += heel * max(0, 1 - abs(s.roll) / C.HeelRoom) * dt -- the further over she lies, the less the race can add
 	end
 	s.x += (fx * s.u + rx * s.w + cx) * dt
 	s.z += (fz * s.u + rz * s.w + cz) * dt
@@ -1193,7 +1241,7 @@ function ShipWhirl.toss(r: number, foam: number, atBow: number, sx: number, sz: 
 	local k = deep * (d.Calm + (1 - d.Calm) * foam)
 	local quick = d.Beat * sqrt(45 / half) -- a long hull answers slowly
 	local across = sx * -fz + sz * fx -- the stream against her side, from port when positive
-	return d.Heave * k * beat(t * quick), d.Pitch * k * beat(t * quick * 0.8 + 5) + d.Arm * deep * (atBow - foam), d.Roll * k * beat(t * quick * 0.7 + 9) + d.Heel * k * across
+	return d.Heave * k * beat(t * quick), d.Pitch * k * beat(t * quick * 0.8 + 5) + d.Arm * deep * (atBow - foam), d.Roll * k * beat(t * quick * 0.7 + 9) + d.Heel * k * across - d.Bank * deep * (fx * sx + fz * sz) -- her masts lean in over the hole
 end
 
 -- How hard her timbers shake, 0 to 1: a broad side, white water and the deep each add to it.
@@ -1219,19 +1267,28 @@ function ShipWhirl.over(sea: any, whirl: Whirl?): any
 		ground = function(x: number, z: number): number
 			return whirl(x, z, 0) and -1e5 or sea.ground(x, z)
 		end,
-		drag = function(x: number, z: number, t: number, fx: number, fz: number, load: number, half: number): (number, number, number, number, number, number)
+		drag = function(x: number, z: number, t: number, fx: number, fz: number, load: number, half: number, u: number): (number, number, number, number, number, number, number, number, number)
 			local r, foam, sx, sz, ease = whirl(x, z, t)
 			if not r then
-				return 0, 0, 0, 0, 0, 0
+				return 0, 0, 0, 0, 0, 0, 0, 0, 0
 			end
 			ease = ease or clamp((W.Edge - r) / W.Fade, 0, 1)
 			local dx, dz = ShipWhirl.drag(r, foam, sx, sz, ease, fx, fz, load)
 			local _, atBow = whirl(x + fx * half, z + fz * half, t)
 			local lift, pitch, roll = ShipWhirl.toss(r, foam, atBow, sx, sz, ease, fx, fz, t, half)
+			local hold = clamp((W.Toss.From - r) / (W.Toss.From - W.WallFull), 0, 1) * ease
+			-- the wall takes her head round with it, so a still wheel keeps her at one height and the helm steers her up or down
+			local mx, mz = current(x, z, t)
+			local with = fx * sx + fz * sz
+			local along = with * with -- all this helps a hull that lies along the wall; pointed up it she has the whole hill before her
+			local round = (mx * sx + mz * sz + u * with) / max(r, W.Throat)
+			-- lying along the wall with way on, her keel bites and most of the pull runs away under her; too near the hole nothing holds
+			local bite = W.Bite * (with > 0 and along or 0) * clamp(u / W.BiteWay, 0, 1) * clamp((r - W.BiteFrom) / (W.BiteFull - W.BiteFrom), 0, 1) * hold * max(mz * sx - mx * sz, 0)
+			dx, dz = dx + sz * bite, dz - sx * bite
 			-- the stream runs faster at the end nearer the middle, and that turns her
 			local ax, az = current(x + fx * half, z + fz * half, t)
 			local bx, bz = current(x - fx * half, z - fz * half, t)
-			return dx, dz, -((ax - bx) * -fz + (az - bz) * fx) / (2 * half) * W.Shear, lift, pitch, roll
+			return dx, dz, -((ax - bx) * -fz + (az - bz) * fx) / (2 * half) * W.Shear - round * W.Round * hold, lift, pitch, roll, W.Carried * hold * along, W.Heavy * hold, hold * along
 		end,
 	}
 end
@@ -2852,6 +2909,527 @@ function ShipFire.frame(now: number)
 end
 
 return ShipFire
+]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.Ships.ShipSplash', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: the water one hull throws up: torn sheets that rise where her side meets the sea, fall back and run off aft, drops, mist, and water pouring off a flooded deck. Pure maths, no instances.
+-- Dependencies: ShipConfig (Lines, Splash), ShipSim; the sea's height is passed in.
+-- Public: ShipSplash.new(hullId, level) -> splash; splash:step(state, height, t, dt) (then .port, .star 0..1 = water fallen back on each side, .events, .busy); splash:lay() fills .x .y .z3 .u .v .a, corner by corner; .faces; ShipSplash.paint(w, h) -> buffer.
+
+local ShipConfig = require(script.Parent:WaitForChild("ShipConfig")) :: any
+local ShipSim = require(script.Parent:WaitForChild("ShipSim")) :: any
+local C = ShipConfig.Splash
+local clamp, max, min, abs, sin, cos, floor, sqrt, exp, noise = math.clamp, math.max, math.min, math.abs, math.sin, math.cos, math.floor, math.sqrt, math.exp, math.noise
+
+type Side = {
+	turn: number, middle: number, -- +1 starboard, -1 port; where her keel lies
+	h: { number }, v: { number }, o: { number }, q: { number }, -- of each column of water: height, its speed, how far out it stands, how fast it goes there
+	sunk: { number }, sea: { number }, wx: { number }, wz: { number }, -- how deep the plank there lies, the surface beside it, and where that is
+	wait: number, last: number, -- until the next burst of drops, and how hard the last one was
+}
+
+local ShipSplash = {}
+ShipSplash.__index = ShipSplash
+
+local function at(list: { number }, k: number): number -- k: 0 at the bow, 1 at the stern
+	local p = clamp(k, 0, 1) * (#list - 1) + 1
+	local i = min(floor(p), #list - 1)
+	return list[i] + (list[i + 1] - list[i]) * (p - i)
+end
+
+local function lines(id: string): any
+	local mine = ShipConfig.Lines[id]
+	if mine then
+		return mine
+	end
+	local h = ShipConfig.hull(id)
+	local low, high = {}, {}
+	for i, share in { 0.08, 0.5, 0.8, 0.95, 1, 1, 0.95, 0.85, 0.6 } do
+		low[i], high[i] = h.beam * 0.46 * share, h.beam * 0.5 * (share + (1 - share) * 0.35)
+	end
+	return { x = 0, y = (h.sit or ShipConfig.Sim.Sit) * h.draft, up = h.beam * 0.15, bow = -h.length * 0.46, stern = h.length * 0.46, low = low, high = high }
+end
+
+function ShipSplash.new(id: string, level: number)
+	local n, rows, layers = C.Columns[level], C.Rows[level], C.Layers[level]
+	local hull, line = ShipConfig.hull(id), lines(id)
+	local long = line.stern - line.bow
+	local sides: { Side } = {}
+	for _, middle in line.x > 0 and { line.x, -line.x } or { 0 } do
+		for turn = -1, 1, 2 do
+			table.insert(sides, {
+				turn = turn, middle = middle, wait = 0, last = 0,
+				h = table.create(n, 0), v = table.create(n, 0), o = table.create(n, 0), q = table.create(n, 0),
+				sunk = table.create(n, 0), sea = table.create(n, 0), wx = table.create(n, 0), wz = table.create(n, 0),
+			})
+		end
+	end
+	-- what never changes: the shape of the plank at each column
+	local z, low, wide, flare = {}, {}, {}, {}
+	for i = 1, n do
+		local k = (i - 1) / (n - 1)
+		z[i], low[i] = line.bow + long * k, at(line.low, k)
+		local grow = (at(line.low, k + 0.06) - at(line.low, k - 0.06)) / ((min(k + 0.06, 1) - max(k - 0.06, 0)) * long) -- how bluntly she opens the water there
+		wide[i] = max(grow, 0) / sqrt(1 + grow * grow)
+		flare[i] = clamp((at(line.high, k) - low[i]) / line.up, 0, 1)
+	end
+	wide[1] = max(wide[1], wide[2])
+	-- the faces: every sheet a strip of quads, every stream a narrow one
+	local faces, corners = {}, 0
+	local function strip(across: number, down: number)
+		for j = 0, down - 2 do
+			for i = 1, across - 1 do
+				local a = corners + j * across + i
+				table.insert(faces, { a, a + 1, a + across })
+				table.insert(faces, { a + 1, a + across + 1, a + across })
+			end
+		end
+		corners += across * down
+	end
+	for _ = 1, #sides * layers do
+		strip(n, rows)
+	end
+	for _ = 1, #C.Scuppers * 2 do
+		strip(2, 4)
+	end
+	local zero = table.create(corners, 0)
+	return setmetatable({
+		id = id, hull = hull, line = line, n = n, rows = rows, layers = layers, gap = long / (n - 1), most = C.Most[1] + C.Most[2] * hull.length,
+		sides = sides, z = z, low = low, wide = wide, flare = flare, faces = faces, corners = corners,
+		x = table.clone(zero), y = table.clone(zero), z3 = table.clone(zero), u = table.clone(zero), v = table.clone(zero), a = zero,
+		size = sqrt(hull.length / 100), eager = (100 / hull.length) ^ C.Small, from = C.From * sqrt(hull.length / 100),
+		run = 0, slip = 0, wash = 0, port = 0, star = 0, busy = false, first = true, s = nil :: any, t = 0, events = {} :: { any },
+	}, ShipSplash)
+end
+
+-- One step. s: the ship as drawn (a ShipSim state, or its pose with u), height(x, z) of the sea now.
+function ShipSplash.step(self: any, s: any, height: (number, number) -> number, t: number, dt: number)
+	self.s, self.t = s, t
+	table.clear(self.events)
+	local n, line = self.n, self.line
+	local fall, went = C.Fall, max(s.u, 0) * C.Run * dt
+	self.run += went
+	self.slip += went / self.gap
+	local moves = min(floor(self.slip), n)
+	self.slip -= floor(self.slip)
+	local deck, over = self.hull.deck - line.y, 0
+	local alive = false
+	for q, side in self.sides :: { Side } do
+		local h, v, o, w = side.h, side.v, side.o, side.q
+		-- what was thrown runs off aft: whole columns move on, lay() draws the part of a step between
+		for _ = 1, moves do
+			for _, list in { h, v, o, w } do
+				table.move(list, 1, n - 1, 2)
+				list[1] = 0
+			end
+		end
+		local landed, best, bestAt = 0, 0, 0
+		for i = 1, n do
+			local px = side.middle + side.turn * self.low[i]
+			local wx, wy, wz = ShipSim.toWorld(s, px, line.y, self.z[i])
+			local sea = height(wx, wz)
+			local sunk = sea - wy
+			local into = self.first and 0 or clamp((sunk - side.sunk[i]) / dt, -60, 60) -- the plank goes down into the sea, or the sea comes up at it
+			side.sunk[i], side.wx[i], side.wz[i] = sunk, wx, wz
+			side.sea[i] = min(sea, wy + deck) -- the drawn sea is pressed down under her rail, and the sheets stand on what is drawn
+			over = max(over, sunk - deck)
+			-- fall
+			if h[i] > 0 or v[i] > 0 then
+				v[i] -= fall * dt
+				h[i] += v[i] * dt
+				o[i] += w[i] * dt
+				if h[i] <= 0 then
+					landed += max(-v[i], 0)
+					h[i], v[i], o[i], w[i] = 0, 0, 0, 0
+				end
+			end
+			-- throw
+			if sunk > -0.4 * self.hull.draft and sunk < deck + self.hull.draft then
+				local gust = 0.72 + 0.6 * noise(i * 0.55 + q * 9, t * 1.7, q * 3.1) -- no two hands of water alike
+				local push = (max(into, 0) * C.Drop * (C.Flare + self.flare[i]) * self.eager + max(s.u, 0) * self.wide[i] * C.Cut) * gust
+				local throw = min(push, self.most)
+				if throw > self.from and v[i] < throw and h[i] < throw * throw / (2 * fall) then
+					v[i] = throw
+					w[i] = max(w[i], throw * C.Out * (0.6 + 0.6 * self.flare[i]))
+					if throw > best then
+						best, bestAt = throw, i
+					end
+				end
+			end
+			alive = alive or h[i] > 0.05
+		end
+		side.wait = max(side.wait - dt, 0)
+		-- a hard throw tears into drops and mist, at the strike and a little further aft; a harder one doesn't wait for the last
+		if best > C.Burst * self.size and (side.wait <= 0 or best > side.last * 1.35) then
+			side.wait, side.last = C.Again, best
+			local ox, oz = cos(s.yaw) * side.turn, -sin(s.yaw) * side.turn
+			local way, off = max(s.u, 0) * C.Carry, self.hull.beam * 0.08
+			for _, on in C.Along do
+				local p = min(bestAt + floor(on * n + 0.5), n)
+				local up = v[p]
+				if up > C.Burst * self.size * 0.6 then
+					local vx, vz = ox * up * C.Wide - sin(s.yaw) * way, oz * up * C.Wide - cos(s.yaw) * way
+					table.insert(self.events, { x = side.wx[p] + ox * off, y = side.sea[p], z = side.wz[p] + oz * off, vx = vx, vy = up, vz = vz, speed = sqrt(vx * vx + up * up + vz * vz), share = up / self.most, mist = up > C.Mist * self.size })
+				end
+			end
+		end
+		local hit = clamp(landed / (n * 2.2), 0, 1)
+		if side.turn > 0 then
+			self.star = max(self.star * exp(-dt / 0.9), hit)
+		else
+			self.port = max(self.port * exp(-dt / 0.9), hit)
+		end
+	end
+	-- green water over the rail fills the deck, and it pours off again
+	self.wash = max(self.wash - dt / C.Drain, clamp((over - self.hull.beam * 0.05) / (self.hull.beam * 0.2) + max((s.dig or 0) - 0.5, 0), 0, 1))
+	self.busy, self.first = alive or self.wash > 0.02, false
+end
+
+-- Where every corner of the sheets and streams stands now, in world studs; u, v on the torn picture (v 1 at the foot), a = how solid.
+function ShipSplash.lay(self: any)
+	local n, rows, s = self.n, self.rows, self.s
+	local X, Y, Z, U, V, A = self.x, self.y, self.z3, self.u, self.v, self.a
+	local c = 0
+	local rx, rz, fx, fz = cos(s.yaw), -sin(s.yaw), -sin(s.yaw), -cos(s.yaw)
+	local tile = 1 / (C.Tile * self.hull.length)
+	local lap, slip, size = 1 / sin(1.75), self.slip, self.size
+	for layer = 1, self.layers do
+		local far = layer - 1 -- the second sheet stands further out, lower and thinner
+		for q, side in self.sides :: { Side } do
+			for j = 0, rows - 1 do
+				local k = j / (rows - 1)
+				local up, lean = sin(k * 1.75) * lap, k * sqrt(k) * C.Lean
+				for i = 1, n do
+					c += 1
+					local before = max(i - 1, 1)
+					local h = (side.h[i] + (side.h[before] - side.h[i]) * slip) * (1 - 0.3 * far)
+					local o = side.o[i] + (side.o[before] - side.o[i]) * slip
+					local out = (o * (0.35 + 0.65 * k) + h * lean + far * (0.5 + 0.1 * h) * (0.4 + k)) * side.turn
+					X[c] = side.wx[i] + rx * out - fx * h * 0.35 * k
+					Y[c] = side.sea[i] - 0.5 + (h + 0.5) * up
+					Z[c] = side.wz[i] + rz * out - fz * h * 0.35 * k
+					U[c] = (self.z[i] - self.run) * tile * (1 + 0.27 * far) + 0.37 * far + 0.21 * q
+					V[c] = 1 - k
+					A[c] = clamp((h - 0.15 * size) / (0.9 * size), 0, 1) * (1 - 0.25 * far) * ((i == n or i == 1) and 0 or 1) * (j == 0 and 0.2 or 1) -- the foot melts into the foam
+				end
+			end
+		end
+	end
+	local wide = C.Stream * self.hull.length / 100
+	for turn = -1, 1, 2 do
+		for p, along in C.Scuppers do
+			local k = clamp(along + 0.5, 0, 1)
+			local mid = self.line.x
+			local px, pz = turn * (mid + at(self.line.high, k)), self.line.bow + (self.line.stern - self.line.bow) * k
+			local lower = 1 + clamp(-(s.roll or 0) * turn * 3, -0.8, 0.6) -- more on the side she leans to
+			local flow = clamp(self.wash * lower * (0.75 + 0.5 * noise(p * 3.3, self.t * 1.1, turn)), 0, 1)
+			local x, y, z = ShipSim.toWorld(s, px, self.hull.deck, pz)
+			local below = self.sides[turn < 0 and 1 or 2] -- it ends where the sea stands beside her there
+			local drop = max(y - at(below.sea, k) + 0.3, 0.3)
+			for j = 0, 3 do
+				local d = j / 3
+				local out = turn * sqrt(d) * drop * 0.28 * flow
+				for e = -1, 1, 2 do
+					c += 1
+					local w = wide * (0.5 + 0.5 * flow) * (1 + 0.5 * d) * e / 2
+					X[c], Y[c], Z[c] = x + rx * out + fx * w, y - drop * d, z + rz * out + fz * w
+					U[c], V[c] = p * 0.23 + turn * 0.11 + e * 0.035, 0.62 + 0.3 * d -- the solid foot of the picture
+					A[c] = flow > 0.06 and drop > 0.8 and flow * (0.85 - 0.35 * d) or 0
+				end
+			end
+		end
+	end
+end
+
+-- The torn water itself, white on nothing: solid and streaked at the foot, fingers and loose drops above. Repeats sideways.
+function ShipSplash.paint(w: number, h: number): buffer
+	local out = buffer.create(w * h * 4)
+	local function roll(n: number, q: number): number
+		local a = sin(n * 12.98 + q * 78.2) * 43758.5
+		return a - floor(a)
+	end
+	local function grain(x: number, y: number, wrap: number, q: number): number
+		local X, Y = floor(x), floor(y)
+		local f, e = x - X, y - Y
+		local u, v = f * f * (3 - 2 * f), e * e * (3 - 2 * e)
+		local x0, x1 = X % wrap, (X + 1) % wrap
+		local a, b = roll(x0 + 37 * Y, q), roll(x1 + 37 * Y, q)
+		local c, d = roll(x0 + 37 * (Y + 1), q), roll(x1 + 37 * (Y + 1), q)
+		return (a + (b - a) * u) * (1 - v) + (c + (d - c) * u) * v
+	end
+	for y = 0, h - 1 do
+		local v = 1 - y / h
+		for x = 0, w - 1 do
+			local lean = x / w + 0.05 * v
+			local n = 0.36 * grain(lean * 14, v * 3, 14, 3) + 0.34 * grain(lean * 42, v * 11, 42, 4) + 0.3 * grain(lean * 110, v * 34, 110, 5)
+			local torn = n - 0.02 - 0.58 * v
+			local drop = grain(x / w * 128, v * 32, 128, 9)
+			local a = max(clamp(torn * 11, 0, 1), drop > 0.8 and torn > -0.16 and clamp((drop - 0.8) * 14, 0, 1) or 0)
+			a *= 0.8 + 0.2 * grain(lean * 90, v * 3, 90, 6)
+			local shade = 222 + 33 * clamp(0.5 + 1.1 * (grain(lean * 30, v * 8, 30, 8) - 0.5) + 1.1 * (grain(lean * 110, v * 30, 110, 7) - 0.5), 0, 1)
+			local i = (y * w + x) * 4
+			buffer.writeu8(out, i, floor(shade - 8))
+			buffer.writeu8(out, i + 1, floor(shade))
+			buffer.writeu8(out, i + 2, floor(shade))
+			buffer.writeu8(out, i + 3, floor(255 * a))
+		end
+	end
+	return out
+end
+
+return ShipSplash
+]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.Ships.ShipSpray', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: draws the water the nearest hulls throw up (ShipSplash): one editable mesh per hull with the torn picture painted at the start, and pooled drops and mist.
+-- Dependencies: ShipConfig.Splash, ShipSplash, the sea's SeaMesh (PlayerScripts), Sea, ObjectPool, ElysiumTheme.Sea.foam, workspace.GlobalWind. Client only.
+-- Public: ShipSpray.frame(now, dt, eye, ships), .drop(ship), .setQuality(level), .stop(). ships: the client's list; each near one gets wake.port, wake.star and wake.splash for the sea.
+
+local AssetService = game:GetService("AssetService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Ships = script.Parent :: any
+local ShipConfig = require(Ships:WaitForChild("ShipConfig")) :: any
+local ShipSplash = require(Ships:WaitForChild("ShipSplash")) :: any
+local ObjectPool = require(ReplicatedStorage:WaitForChild("ObjectPool")) :: any
+local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
+local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
+local C = ShipConfig.Splash
+local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
+
+type Sheet = { mesh: EditableMesh, part: MeshPart, verts: { number }, colors: { number }, uvs: { number }, at: { Vector3 }, alpha: { number }, spot: { Vector2 } }
+type Drawn = { splash: any, sheet: Sheet?, building: boolean, dead: boolean, wait: number }
+
+local ShipSpray = {}
+local quality = 2
+local drawn: { [any]: Drawn } = {}
+local folder: Folder?
+local picture: Content?
+local askAt = 0 -- when to look again for what is missing
+local finish: any -- the sea's SeaMesh.finish; without it (an old sea) nothing is drawn here and ShipView's plain burst stays
+
+local function ready(): boolean
+	if finish and picture then
+		return true
+	elseif os.clock() < askAt then
+		return false
+	end
+	askAt = os.clock() + 5
+	local scripts = Players.LocalPlayer:FindFirstChild("PlayerScripts")
+	local module = scripts and scripts:FindFirstChild("SeaMesh", true)
+	if not module or not Theme.Sea then
+		return false
+	end
+	local size = Vector2.new(C.Picture[1], C.Picture[2])
+	local ok, image = pcall(function()
+		return AssetService:CreateEditableImage({ Size = size })
+	end)
+	if not ok or not image then
+		return false -- no memory for it on this device; asked again later
+	end
+	image:WritePixelsBuffer(Vector2.zero, size, ShipSplash.paint(C.Picture[1], C.Picture[2]))
+	picture, finish = Content.fromObject(image), (require(module) :: any).finish
+	return true
+end
+
+local function build(splash: any, reach: number): Sheet?
+	local mesh = AssetService:CreateEditableMesh()
+	if not mesh then
+		return nil -- the device's memory for editable meshes is spent
+	end
+	local n = splash.corners
+	local verts, colors, uvs, normal = table.create(n), table.create(n), table.create(n), mesh:AddNormal(Vector3.yAxis)
+	for i = 1, n do
+		-- apart from each other for now, or the engine takes them for one corner
+		verts[i], colors[i], uvs[i] = mesh:AddVertex(Vector3.new(i % 24, i % 7, i / 24)), mesh:AddColor(Theme.Sea.foam, 0), mesh:AddUV(Vector2.new(i / n, 0))
+	end
+	for _, f in splash.faces do
+		local id = mesh:AddTriangle(verts[f[1]], verts[f[2]], verts[f[3]])
+		mesh:SetFaceNormals(id, { normal, normal, normal })
+		mesh:SetFaceColors(id, { colors[f[1]], colors[f[2]], colors[f[3]] })
+		mesh:SetFaceUVs(id, { uvs[f[1]], uvs[f[2]], uvs[f[3]] })
+	end
+	for _, d in { -reach, reach } do -- specks that keep the box centred on the ship while the water moves inside it
+		mesh:AddTriangle(mesh:AddVertex(Vector3.new(d, d, d)), mesh:AddVertex(Vector3.new(d + 0.01, d, d)), mesh:AddVertex(Vector3.new(d, d, d + 0.01)))
+	end
+	local fixed, part = finish(mesh, { verts = verts, colors = colors, uvs = uvs })
+	if not fixed or not part then
+		return nil
+	end
+	part.Name, part.DoubleSided, part.TextureContent, part.Material = "Splash", true, picture :: Content, Enum.Material.SmoothPlastic
+	return { mesh = fixed, part = part, verts = verts, colors = colors, uvs = uvs, at = table.create(n, Vector3.zero), alpha = table.create(n, 0), spot = table.create(n, Vector2.zero) }
+end
+
+local pool = ObjectPool.new(function(): Instance
+	local p = Instance.new("Part")
+	p.Name, p.Size, p.Transparency = "Drops", Vector3.one, 1
+	p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, false, false, false, false
+	local e = Instance.new("ParticleEmitter")
+	e.Enabled, e.LightInfluence, e.Texture, e.Drag = false, 1, SMOKE, 0.6
+	e.Color = ColorSequence.new(Theme.Sea.foam)
+	e.EmissionDirection = Enum.NormalId.Front
+	e.Parent = p
+	return p
+end, 24)
+
+local function throw(kind: any, e: any, big: number)
+	local count = kind.Count[quality]
+	if count == 0 then
+		return
+	end
+	local part = pool:take() :: BasePart
+	local emitter = part:FindFirstChildOfClass("ParticleEmitter") :: ParticleEmitter
+	local from = Vector3.new(e.x, e.y + 0.6, e.z)
+	part.CFrame = CFrame.lookAt(from, from + Vector3.new(e.vx, e.vy, e.vz))
+	part.Parent = folder
+	emitter.Speed = NumberRange.new(e.speed * kind.Speed[1], e.speed * kind.Speed[2])
+	emitter.Lifetime = NumberRange.new(kind.Life[1], kind.Life[2])
+	emitter.SpreadAngle = Vector2.new(kind.Spread, kind.Spread)
+	emitter.Size = NumberSequence.new(kind.Size[1] * big, kind.Size[2] * big)
+	local wind = workspace.GlobalWind
+	emitter.Acceleration = Vector3.new(wind.X * 0.4, -kind.Fall, wind.Z * 0.4)
+	-- drops are drawn out along their way, mist is round
+	local drops = kind == C.Drops
+	emitter.Transparency = drops and NumberSequence.new(kind.Clear, 1) or NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.25, kind.Clear), NumberSequenceKeypoint.new(1, 1) })
+	emitter.Orientation = drops and Enum.ParticleOrientation.VelocityParallel or Enum.ParticleOrientation.FacingCamera
+	emitter.Squash = NumberSequence.new(drops and -1.2 or 0)
+	emitter:Emit(math.ceil(count * (0.4 + 0.6 * e.share)))
+	task.delay(kind.Life[2] + 0.1, function()
+		pool:give(part)
+	end)
+end
+
+local function away(ship: any)
+	local d = drawn[ship]
+	if d then
+		drawn[ship], d.dead = nil, true
+		if d.sheet then
+			d.sheet.part:Destroy()
+			d.sheet.mesh:Destroy()
+		end
+	end
+	ship.wake.splash, ship.wake.port, ship.wake.star = nil, nil, nil
+end
+ShipSpray.drop = away
+
+local function show(d: Drawn, pose: any)
+	local s, sheet = d.splash, d.sheet :: Sheet
+	if not s.busy then
+		sheet.part.Parent = nil
+		return
+	end
+	s:lay()
+	local x, y, z = pose.x, pose.y, pose.z
+	for i = 1, s.corners do
+		sheet.at[i] = Vector3.new(s.x[i] - x, s.y[i] - y, s.z3[i] - z)
+		sheet.alpha[i] = s.a[i]
+		sheet.spot[i] = Vector2.new(s.u[i], s.v[i])
+	end
+	sheet.mesh:BatchSetValues(sheet.verts, sheet.at)
+	sheet.mesh:BatchSetValues(sheet.colors, sheet.alpha)
+	sheet.mesh:BatchSetValues(sheet.uvs, sheet.spot)
+	sheet.part.Parent = folder
+end
+
+-- ships: { predict, wake, pose = where she is drawn, sinkingAt? } by id
+function ShipSpray.frame(now: number, dt: number, eye: Vector3, ships: { [number]: any })
+	if C.Ships[quality] == 0 or not ready() then
+		return
+	end
+	if not folder then
+		local f = Instance.new("Folder")
+		f.Name, f.Parent = "ShipSpray", workspace
+		folder = f
+	end
+	local near: { { ship: any, d: number } } = {}
+	for _, ship in ships do
+		if ship.pose and not ship.sinkingAt then
+			local d = (Vector3.new(ship.pose.x, ship.pose.y, ship.pose.z) - eye).Magnitude
+			if d < C.Range then
+				table.insert(near, { ship = ship, d = drawn[ship] and d * 0.85 or d }) -- who is drawn already keeps her place
+			end
+		end
+	end
+	table.sort(near, function(a, b)
+		return a.d < b.d
+	end)
+	local kept = {}
+	for i = 1, math.min(#near, C.Ships[quality]) do
+		local ship = near[i].ship
+		kept[ship] = true
+		local d = drawn[ship]
+		if not d then
+			d = { splash = ShipSplash.new(ship.hull, quality), sheet = nil, building = true, dead = false, wait = 0 } :: Drawn
+			drawn[ship] = d
+			task.spawn(function()
+				local made = build(d.splash, ShipConfig.hull(ship.hull).length * 0.85)
+				if made and d.dead then
+					made.part:Destroy()
+					made.mesh:Destroy()
+				else
+					d.sheet = made -- nil: no memory for it, the drops alone must do
+				end
+				d.building = false
+			end)
+		end
+		d.wait += dt
+		if d.wait >= C.Every then
+			local step = math.min(d.wait, 0.1)
+			d.wait = 0
+			local s = d.splash
+			local pose, sim = ship.pose, ship.predict.sim
+			pose.u, pose.dig = sim.u, sim.dig
+			s:step(pose, function(x: number, z: number): number
+				return Sea.height(x, z, now)
+			end, now, step)
+			local big = (ShipConfig.hull(ship.hull).length / 100) ^ 0.9
+			for _, e in s.events do
+				throw(C.Drops, e, big)
+				if e.mist then
+					throw(C.Haze, e, big)
+				end
+			end
+			ship.wake.splash, ship.wake.port, ship.wake.star = true, s.port, s.star
+			if d.sheet then
+				show(d, pose)
+			end
+		end
+		if d.sheet and d.splash.busy then -- between two steps the water stays with the hull that throws it
+			d.sheet.part.Position = Vector3.new(ship.pose.x, ship.pose.y, ship.pose.z)
+		end
+	end
+	for ship in drawn do
+		if not kept[ship] then
+			away(ship)
+		end
+	end
+end
+
+-- Is the bow's water of this hull drawn here? Then ShipView leaves its plain burst away.
+function ShipSpray.has(ship: any): boolean
+	return drawn[ship] ~= nil
+end
+
+function ShipSpray.setQuality(level: number)
+	local new = math.clamp(level, 0, 3)
+	if new ~= quality then
+		quality = new
+		ShipSpray.stop() -- finer or coarser sheets are cut anew
+	end
+end
+
+function ShipSpray.stop()
+	local all = {}
+	for ship in drawn do
+		table.insert(all, ship)
+	end
+	for _, ship in all do
+		away(ship)
+	end
+end
+
+return ShipSpray
 ]=] })
 table.insert(NEW, { path = 'ReplicatedStorage.Ships.ShipLine', class = 'ModuleScript', source = [=[
 --!strict
@@ -4837,7 +5415,7 @@ function ShipView.pose(self: any, pose: any, sim: any, now: number, distance: nu
 			s.furled.Transparency = (k < 0.35 and not s.torn and not over) and 0 or 1
 		end
 	end
-	if (sim.slam > 0.3 or sim.dig > CFG.DigSpray and sim.u > 8) and now > self.sprayAt then
+	if (sim.slam > 0.3 or sim.dig > CFG.DigSpray and sim.u > 8) and now > self.sprayAt and not self.sheets then -- sheets: ShipSpray draws her water
 		self.sprayAt = now + 0.8
 		local hull = ShipConfig.hull(self.hull)
 		for side = -1, 1, 2 do
@@ -5054,6 +5632,7 @@ local ShipDeck = require(Ships:WaitForChild("ShipDeck")) :: any
 local ShipView = require(Ships:WaitForChild("ShipView")) :: any
 local ShipCamera = require(Ships:WaitForChild("ShipCamera")) :: any
 local ShipFire = require(Ships:WaitForChild("ShipFire")) :: any
+local ShipSpray = require(Ships:WaitForChild("ShipSpray")) :: any
 local ShipLine = require(Ships:WaitForChild("ShipLine")) :: any
 local ShipCrew = require(Ships:WaitForChild("ShipCrew")) :: any
 local ShipHands = require(Ships:WaitForChild("ShipHands")) :: any
@@ -5182,6 +5761,7 @@ local function drop(id: number)
 	ship.crew:destroy()
 	ShipFire.drop(id)
 	ShipLine.drop(id)
+	ShipSpray.drop(ship)
 	ship.view:destroy()
 	ships[id] = nil
 	if mine == id then
@@ -5885,6 +6465,7 @@ local function frame(dt: number)
 				pose.y = Sea.height(pose.x, pose.z, now) - sinkOffset(ship, now)
 			end
 			local cf = ship.view:pose(pose, s, now, far)
+			ship.pose, ship.view.sheets = pose, ShipSpray.has(ship)
 			ship.view:clear(id == mine and sightFrom or nil, dt)
 			ShipFire.show(id, ship.hull, cf, ship.burning, ship.crippled, wind(), far)
 			local brace = ship.predict.input.brace
@@ -5917,6 +6498,7 @@ local function frame(dt: number)
 	ShipView.frame(now)
 	ShipView.wrecks(ShipWhirl.at(SeaConfig, eye.X, eye.Z), now)
 	ShipFire.frame(now)
+	ShipSpray.frame(now, dt, eye, ships)
 	ShipLine.frame(now, function(x: number, z: number): number
 		return Sea.height(x, z, now)
 	end)
@@ -5977,6 +6559,7 @@ function ShipClient.start()
 		ShipView.setQuality(level)
 		ShipFire.setQuality(level)
 		ShipLine.setQuality(level)
+		ShipSpray.setQuality(level)
 		ShipCrew.setQuality(level)
 	end
 	quality()
