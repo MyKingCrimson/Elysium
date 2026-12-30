@@ -6,7 +6,7 @@ import argparse, gzip, json, os, re, runpy, shutil, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__)); RB = os.path.join(HERE, '..', '..'); T = os.path.join(HERE, '..', 'test'); SRC = os.path.join(RB, 'src', 'shared')
 a = argparse.ArgumentParser(); a.add_argument('school'); a.add_argument('out'); a.add_argument('--weapon', default='Greatsword'); a.add_argument('--look', default='heavy'); a.add_argument('--q', type=int, default=3)
 a.add_argument('--night', action='store_true'); a.add_argument('--t', default=''); a.add_argument('--movie', action='store_true'); a.add_argument('--from', dest='t0', type=float, default=0); a.add_argument('--to', dest='t1', type=float, default=99); a.add_argument('--step', type=int, default=1)
-a.add_argument('--cam', default='', help='a second look: side or close'); a.add_argument('--reduced', action='store_true'); a.add_argument('--stats', action='store_true'); a.add_argument('--kind', default='', help='which kind of the nature strike (StrikeComboData.natureHeavy.Kinds)')
+a.add_argument('--cam', default='', help='a second look: side or close'); a.add_argument('--reduced', action='store_true'); a.add_argument('--stats', action='store_true'); a.add_argument('--reach', action='store_true', help='how far behind and beside the struck one each hit is seen, in studs, to size its hitbox'); a.add_argument('--kind', default='', help='which kind of the nature strike (StrikeComboData.natureHeavy.Kinds)')
 a.add_argument('--take', default='', help='a rough idea of the last hit instead of the strike: breach, wall, breaker (sea_takes.js)')
 o = a.parse_args(); LUAU = os.environ.get('LUAU', '/tmp/luau/luau'); shared = os.environ.get('SCENE', '/tmp/fx3'); GREEN = os.environ.get('GREEN', '/tmp')
 read = lambda *p: open(os.path.join(*p), encoding='utf-8').read()
@@ -85,6 +85,26 @@ if o.take: # the strike's own effect goes, the one who is hit is thrown
                 p = F[j * 7:j * 7 + 7]; y, z = p[1] - py, p[2] - pz; w, X, Y, Z = p[3:7]; s1 = -s_
                 F[j * 7:j * 7 + 7] = [p[0] + ACROSS * k * back, py + y * ca - z * sa + up, pz + y * sa + z * ca - go, c * w - s1 * X, c * X + s1 * w, c * Y - s1 * Z, c * Z + s1 * Y]
     lines = new; TAKE = '"take":"%s","hit":%g,' % (o.take, hit / 60)
+if o.reach:
+    import math
+    F = [json.loads(l) for l in lines]; pick = lambda v, k: sorted(v)[min(len(v) - 1, int(len(v) * k))] if v else 0
+    for n, h in enumerate(D['hits'], 1):
+        i = h[0] - 1; me, foe = D['frames'][i], D['foe']['frames'][i]; m = foe[:3]; dx, dz = m[0] - me[0], m[2] - me[2]; g = math.hypot(dx, dz) or 1; ax, az = dx / g, dz / g
+        def seat(p): return (p[0] - m[0]) * ax + (p[2] - m[2]) * az, (p[2] - m[2]) * ax - (p[0] - m[0]) * az, p[1]
+        for a0, a1 in ((0, .12), (.12, .3), (.3, .6)):
+            B, P = [], []
+            for x in F:
+                t = x['t'] - F[i]['t']
+                if not 0 <= t <= a1: continue
+                if t >= a0: B += [seat(b[k]) for b in x['beams'] for k in 'ab' if (b['al'] if isinstance(b['al'], (int, float)) else 0) < .9]
+                for b in x['bursts']:
+                    v = sum(b['speed']) / 2; d = b['drag']; T = b['life'][1] * .7; e = min(a1 - t, T)
+                    if t + T < a0: continue
+                    s = v * (1 - 2 ** (-d * e)) / (d * .693) if d else v * e; L = math.hypot(*b['d']) or 1
+                    P += [seat([b['p'][k] + b['d'][k] / L * s + b['acc'][k] * e * e / 2 for k in range(3)])] * b['n']
+            f = lambda V: '-' if not V else 'away %5.1f..%5.1f side %5.1f..%5.1f up %4.1f..%4.1f' % sum(((pick([p[k] for p in V], .05), pick([p[k] for p in V], .95)) for k in range(3)), ())
+            print('%-7s hit %d %-5s %.2f-%.2fs | beams %s | drops %s' % (o.school, n, h[1], a0, a1, f(B), f(P)))
+    sys.exit()
 if o.stats:
     F = [json.loads(l) for l in lines]; alive = []
     for x in F:
