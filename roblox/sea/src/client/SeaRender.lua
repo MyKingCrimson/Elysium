@@ -13,6 +13,7 @@ local Config = require(shared:WaitForChild("SeaConfig"))
 local Sea = require(shared:WaitForChild("Sea"))
 local SeaClock = require(shared:WaitForChild("SeaClock"))
 local SeaSurface = require(shared:WaitForChild("SeaSurface"))
+local SeaChurn = require(shared:WaitForChild("SeaChurn"))
 local SeaFar = require(shared:WaitForChild("SeaFar"))
 local SeaLight = require(shared:WaitForChild("SeaLight"))
 local SeaClear = require(shared:WaitForChild("SeaClear"))
@@ -486,6 +487,7 @@ function SeaRender.step(dt: number)
 	recentre(now)
 	placeFloor(workspace.CurrentCamera.CFrame.Position)
 	surface.ships = if ships then ships.Wakes else nil
+	surface.churn:step(now, surface.ships)
 	for _, ring in rings do
 		-- a slice of the next picture of this ring, ready just before the last one is reached
 		local aim = ring.t1 + ring.period
@@ -602,6 +604,7 @@ local function build(level: number): boolean
 		end
 	end
 	surface = SeaSurface.new({ n = n, cell = REACH / 2 ^ (LOOK.Rings - 1) / (n / 2), levels = LOOK.Rings }, tones)
+	surface.churn = SeaChurn.new()
 	surface.ground = function(x: number, z: number): number?
 		local hit = workspace:Raycast(Vector3.new(x, 30, z), Vector3.new(0, -90, 0), rays)
 		return hit and hit.Position.Y

@@ -134,6 +134,7 @@ function SeaSurface.new(layout: Layout, palette: Palette)
 		step = cell * 8, -- the grid jumps this far, so near corners always stand on the same spots of the sea
 		cx = 0, cz = 0, gx = gx, gz = gz, east = east, west = west, south = south, north = north,
 		ships = nil :: { any }?, -- set by the client: { x, z, yaw, speed, length, beam, slam } per ship near by
+		churn = nil :: any, -- set by the client: SeaChurn, the white water that fell back beside the hulls
 		ground = nil :: ((number, number) -> number?)?, -- set by the client: height of the true ground at x, z
 		places = table.create(count) :: { any }, looks = table.create(count) :: { any }, known = {} :: { [number]: any },
 		ids = table.create(count, 0), edge = edge, tones = tones, tall = tall, palette = palette,
@@ -266,7 +267,7 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 	self.time = t
 	local places, looks = self.places, self.looks
 	local foamTone, sandTone, lightTone = self.palette.foam, self.palette.sand, self.palette.light
-	local edge, ships = self.edge, self.ships
+	local edge, ships, churn = self.edge, self.ships, self.churn
 	for i = a, z1 do
 		local place = places[i]
 		local x, z = cx + gx[i], cz + gz[i]
@@ -277,6 +278,9 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 			local y, ox, oz, foam, depth, fold, lift, still = Sea.surface(place, x, z, t, minL)
 			if ships and self.level[i] <= 3 then
 				foam = max(foam, wakeAt(ships, x, z))
+				if churn then
+					foam = max(foam, churn:at(x, z))
+				end
 			end
 			local rim = edge[i]
 			if rim < 1 then

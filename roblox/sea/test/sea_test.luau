@@ -153,6 +153,31 @@ do
 	check("a wake breaks open", near > 0.2 and near > mid * 1.5 and midOpen > nearOpen and last < 0.01,
 		("white %.2f, %.2f, %.2f along it; open water %.0f%%, then %.0f%%"):format(near, mid, last, nearOpen * 100, midOpen * 100))
 end
+-- 8b. water thrown up by a hull falls back white beside her, stays where it fell while she sails on, and is gone after Config.Churn.Seconds
+do
+	local churn = require("./SeaChurn").new()
+	local ship: any = { x = 4000, z = 17500, yaw = 0, speed = 56, length = 100, beam = 25, slam = 0 }
+	churn:step(100, { ship })
+	local before = churn:at(4025, 17495)
+	local function most(side: number, z: number): number
+		local w = 0
+		for a = -30, 30, 3 do
+			for b = 6, 34, 3 do
+				w = math.max(w, churn:at(ship.x + side * b, z + a))
+			end
+		end
+		return w
+	end
+	for i = 1, 40 do
+		ship.star = math.sin(math.pi * math.min(i / 20, 1)) * 0.9
+		ship.z -= 56 / 20
+		churn:step(100 + i / 20, { ship })
+	end
+	local star, port, count = most(1, 17460), most(-1, 17460), #churn.patches
+	churn:step(100.5 + Config.Churn.Seconds + 1, { ship })
+	check("a fall leaves white water on its own side", before == 0 and star > 0.5 and port == 0 and count == 1 and #churn.patches == 0,
+		("white %.2f to starboard, %.2f to port, %d patch"):format(star, port, count))
+end
 -- 9. the flat sea reaches the horizon from everywhere, leaves no gap to the waves and costs next to nothing
 do
 	local Far, Field = require("./SeaFar"), require("./SeaField")

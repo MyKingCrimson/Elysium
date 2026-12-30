@@ -172,9 +172,14 @@ Config.Channels = {
 Config.Weather = { Clear = 0.85, Cloudy = 1, Overcast = 1.1, Rain = 1.2, Storm = 1.5, Fog = 0.7 }
 Config.WeatherSeconds = 40 -- the sea never changes faster than this
 
--- A ship's white water: how long it lasts, the speed at which it is fullest, how wide it opens per stud behind her.
 -- A ship's wake: how long it lasts, full strength from this speed, how fast it widens, size of the holes it breaks up in, how hard they bite.
 Config.Wake = { Seconds = 5, Full = 40, Open = 0.17, Hole = 22, Bite = 0.75 }
+-- Where a wave that her hull threw up falls back: seconds it stays white, least fall that shows, share at which a fall has eased,
+-- its middle out from the keel (beams) and forward (lengths), half length (lengths), half width (beams) from a small to a full fall.
+Config.Churn = {
+	Seconds = 5, Least = 0.08, Ease = 0.5, Out = 0.75, Ahead = 0.08, Long = 0.44, Wide = { 0.4, 1.15 }, Spread = 0.7,
+	White = 0.92, Hole = 11, Most = 24,
+}
 
 -- Swimming in the open sea (it has no Terrain water of its own). Depths and heights in studs, speeds in studs/s.
 Config.Swim = {

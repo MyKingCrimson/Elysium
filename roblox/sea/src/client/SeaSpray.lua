@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: water the wind tears off the crests: a few pooled emitters that jump to the whitest crests near the camera, and the water a ship's bow throws.
 -- Dependencies: SeaConfig.Spray and Bow, ElysiumTheme.Sea.foam, SeaSurface's own foam values, workspace.GlobalWind. Client only.
--- Public: new(folder, level) -> spray; spray:step(dt, surface, eye, now) (surface.ships = the sailing client's Wakes: slam and dig, 0..1 each), spray:destroy()
+-- Public: new(folder, level) -> spray; spray:step(dt, surface, eye, now) (surface.ships = the sailing client's Wakes: slam and dig, 0..1 each; splash = true leaves her bow to her), spray:destroy()
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -77,7 +77,7 @@ local function throwBows(self: any, ships: { any }, eye: Vector3, now: number)
 	for _, ship in ships do
 		local d = (Vector3.new(ship.x, eye.Y, ship.z) - eye).Magnitude
 		local force = math.max(ship.slam or 0, ship.dig or 0, math.min(ship.speed / WAKE.Full, 1.4) * BOW.Cruise)
-		if d < BOW.Range and force > BOW.From then
+		if d < BOW.Range and force > BOW.From and not ship.splash then -- splash: the ship throws her own
 			table.insert(near, { ship = ship, d = d, force = math.min(force, 1) })
 		end
 	end

@@ -177,9 +177,14 @@ Config.Channels = {
 Config.Weather = { Clear = 0.85, Cloudy = 1, Overcast = 1.1, Rain = 1.2, Storm = 1.5, Fog = 0.7 }
 Config.WeatherSeconds = 40 -- the sea never changes faster than this
 
--- A ship's white water: how long it lasts, the speed at which it is fullest, how wide it opens per stud behind her.
 -- A ship's wake: how long it lasts, full strength from this speed, how fast it widens, size of the holes it breaks up in, how hard they bite.
 Config.Wake = { Seconds = 5, Full = 40, Open = 0.17, Hole = 22, Bite = 0.75 }
+-- Where a wave that her hull threw up falls back: seconds it stays white, least fall that shows, share at which a fall has eased,
+-- its middle out from the keel (beams) and forward (lengths), half length (lengths), half width (beams) from a small to a full fall.
+Config.Churn = {
+	Seconds = 5, Least = 0.08, Ease = 0.5, Out = 0.75, Ahead = 0.08, Long = 0.44, Wide = { 0.4, 1.15 }, Spread = 0.7,
+	White = 0.92, Hole = 11, Most = 24,
+}
 
 -- Swimming in the open sea (it has no Terrain water of its own). Depths and heights in studs, speeds in studs/s.
 Config.Swim = {
@@ -2574,6 +2579,109 @@ end
 
 return SeaFar
 ]=] },
+{ place = "ReplicatedStorage", name = "SeaChurn", class = "ModuleScript", source = [=[
+--!strict
+--!native
+-- Purpose: the broken white water where a wave that a hull threw up has fallen back: it lies on the sea, drifts with it and dies.
+-- Dependencies: Sea (its stream), SeaConfig.Churn
+-- Public: SeaChurn.new() -> churn; churn:step(now, ships) with each ship's port and star (0..1, how much falls back on that side now; nil = 0); churn:at(x, z) -> white 0..1
+
+local here = script.Parent :: any
+local Sea = require(here:WaitForChild("Sea"))
+local LOOK = require(here:WaitForChild("SeaConfig")).Churn
+
+local SeaChurn = {}
+SeaChurn.__index = SeaChurn
+
+type Patch = { x: number, z: number, ax: number, az: number, side: number, born: number, power: number, low: number, long: number, beam: number, reach: number, white: number, wide: number }
+type Held = { port: Patch?, star: Patch? }
+
+local function smooth(a: number): number
+	a = math.clamp(a, 0, 1)
+	return a * a * (3 - 2 * a)
+end
+
+function SeaChurn.new()
+	return setmetatable({
+		patches = {} :: { Patch },
+		held = setmetatable({}, { __mode = "k" }) :: { [any]: Held }, -- the patch still being fed, per ship and side
+		now = 0,
+	}, SeaChurn)
+end
+
+-- A patch grows while the water still comes down harder; once that has eased (low = the least since), the next fall starts a patch of its own.
+local function feed(self: any, ship: any, was: Patch?, side: number, power: number, now: number): Patch?
+	if was and (was.low < 1 or power < was.power * LOOK.Ease) then
+		was.low = math.min(was.low, power)
+		if power < was.low + LOOK.Least then
+			return was
+		end
+		was = nil
+	elseif was and power <= was.power then
+		return was
+	elseif power < LOOK.Least then
+		return nil
+	end
+	local ax, az = -math.sin(ship.yaw), -math.cos(ship.yaw) -- the bow looks along -Z
+	local out = ship.beam * LOOK.Out * side
+	local new: Patch = was or { low = 1, reach = 0, white = 0, wide = 0 } :: any
+	new.x, new.z = ship.x - az * out + ax * ship.length * LOOK.Ahead, ship.z + ax * out + az * ship.length * LOOK.Ahead
+	new.ax, new.az, new.side = ax, az, side
+	new.born, new.power, new.long, new.beam = now, math.min(power, 1), ship.length * LOOK.Long, ship.beam
+	if not was then
+		if #self.patches >= LOOK.Most then
+			table.remove(self.patches, 1)
+		end
+		table.insert(self.patches, new)
+	end
+	return new
+end
+
+function SeaChurn.step(self: any, now: number, ships: { any }?)
+	local dt = math.clamp(now - self.now, 0, 0.25)
+	self.now = now
+	for _, ship in ships or {} do
+		local held = self.held[ship] or {}
+		self.held[ship] = held
+		held.port = feed(self, ship, held.port, -1, ship.port or 0, now)
+		held.star = feed(self, ship, held.star, 1, ship.star or 0, now)
+	end
+	for i = #self.patches, 1, -1 do
+		local p = self.patches[i]
+		local age = (now - p.born) / LOOK.Seconds
+		if age >= 1 or age < 0 then
+			table.remove(self.patches, i)
+		else
+			local cx, cz = Sea.current(p.x, p.z, now)
+			p.x += cx * dt
+			p.z += cz * dt
+			p.wide = p.beam * (LOOK.Wide[1] + (LOOK.Wide[2] - LOOK.Wide[1]) * p.power) * (1 + LOOK.Spread * age)
+			p.reach = math.max(p.long, p.wide) ^ 2
+			p.white = LOOK.White * (0.45 + 0.55 * p.power) * (1 - smooth(age))
+		end
+	end
+end
+
+-- It breaks open from the edge inwards as it ages.
+function SeaChurn.at(self: any, x: number, z: number): number
+	local white = 0
+	for _, p in self.patches do
+		local dx, dz = x - p.x, z - p.z
+		if dx * dx + dz * dz < p.reach and p.white > white then
+			local along, across = (dx * p.ax + dz * p.az) / p.long, (dz * p.ax - dx * p.az) * p.side
+			across /= if across < 0 then math.min(p.wide, p.beam * LOOK.Out) else p.wide -- it never reaches under the keel to her other side
+			local d = along * along + across * across
+			if d < 1 then
+				local hole = math.noise(x / LOOK.Hole, z / LOOK.Hole, p.born % 64)
+				white = math.max(white, p.white * smooth((1 - d + hole * 1.1 - 0.55 * (1 - p.white / LOOK.White)) * 1.6))
+			end
+		end
+	end
+	return white
+end
+
+return SeaChurn
+]=] },
 { place = "ReplicatedStorage", name = "SeaSurface", class = "ModuleScript", source = [=[
 --!strict
 --!native
@@ -2711,6 +2819,7 @@ function SeaSurface.new(layout: Layout, palette: Palette)
 		step = cell * 8, -- the grid jumps this far, so near corners always stand on the same spots of the sea
 		cx = 0, cz = 0, gx = gx, gz = gz, east = east, west = west, south = south, north = north,
 		ships = nil :: { any }?, -- set by the client: { x, z, yaw, speed, length, beam, slam } per ship near by
+		churn = nil :: any, -- set by the client: SeaChurn, the white water that fell back beside the hulls
 		ground = nil :: ((number, number) -> number?)?, -- set by the client: height of the true ground at x, z
 		places = table.create(count) :: { any }, looks = table.create(count) :: { any }, known = {} :: { [number]: any },
 		ids = table.create(count, 0), edge = edge, tones = tones, tall = tall, palette = palette,
@@ -2843,7 +2952,7 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 	self.time = t
 	local places, looks = self.places, self.looks
 	local foamTone, sandTone, lightTone = self.palette.foam, self.palette.sand, self.palette.light
-	local edge, ships = self.edge, self.ships
+	local edge, ships, churn = self.edge, self.ships, self.churn
 	for i = a, z1 do
 		local place = places[i]
 		local x, z = cx + gx[i], cz + gz[i]
@@ -2854,6 +2963,9 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 			local y, ox, oz, foam, depth, fold, lift, still = Sea.surface(place, x, z, t, minL)
 			if ships and self.level[i] <= 3 then
 				foam = max(foam, wakeAt(ships, x, z))
+				if churn then
+					foam = max(foam, churn:at(x, z))
+				end
 			end
 			local rim = edge[i]
 			if rim < 1 then
@@ -3931,7 +4043,7 @@ return SeaCollar
 --!strict
 -- Purpose: water the wind tears off the crests: a few pooled emitters that jump to the whitest crests near the camera, and the water a ship's bow throws.
 -- Dependencies: SeaConfig.Spray and Bow, ElysiumTheme.Sea.foam, SeaSurface's own foam values, workspace.GlobalWind. Client only.
--- Public: new(folder, level) -> spray; spray:step(dt, surface, eye, now) (surface.ships = the sailing client's Wakes: slam and dig, 0..1 each), spray:destroy()
+-- Public: new(folder, level) -> spray; spray:step(dt, surface, eye, now) (surface.ships = the sailing client's Wakes: slam and dig, 0..1 each; splash = true leaves her bow to her), spray:destroy()
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -4007,7 +4119,7 @@ local function throwBows(self: any, ships: { any }, eye: Vector3, now: number)
 	for _, ship in ships do
 		local d = (Vector3.new(ship.x, eye.Y, ship.z) - eye).Magnitude
 		local force = math.max(ship.slam or 0, ship.dig or 0, math.min(ship.speed / WAKE.Full, 1.4) * BOW.Cruise)
-		if d < BOW.Range and force > BOW.From then
+		if d < BOW.Range and force > BOW.From and not ship.splash then -- splash: the ship throws her own
 			table.insert(near, { ship = ship, d = d, force = math.min(force, 1) })
 		end
 	end
@@ -4457,6 +4569,7 @@ local Config = require(shared:WaitForChild("SeaConfig"))
 local Sea = require(shared:WaitForChild("Sea"))
 local SeaClock = require(shared:WaitForChild("SeaClock"))
 local SeaSurface = require(shared:WaitForChild("SeaSurface"))
+local SeaChurn = require(shared:WaitForChild("SeaChurn"))
 local SeaFar = require(shared:WaitForChild("SeaFar"))
 local SeaLight = require(shared:WaitForChild("SeaLight"))
 local SeaClear = require(shared:WaitForChild("SeaClear"))
@@ -4930,6 +5043,7 @@ function SeaRender.step(dt: number)
 	recentre(now)
 	placeFloor(workspace.CurrentCamera.CFrame.Position)
 	surface.ships = if ships then ships.Wakes else nil
+	surface.churn:step(now, surface.ships)
 	for _, ring in rings do
 		-- a slice of the next picture of this ring, ready just before the last one is reached
 		local aim = ring.t1 + ring.period
@@ -5046,6 +5160,7 @@ local function build(level: number): boolean
 		end
 	end
 	surface = SeaSurface.new({ n = n, cell = REACH / 2 ^ (LOOK.Rings - 1) / (n / 2), levels = LOOK.Rings }, tones)
+	surface.churn = SeaChurn.new()
 	surface.ground = function(x: number, z: number): number?
 		local hit = workspace:Raycast(Vector3.new(x, 30, z), Vector3.new(0, -90, 0), rays)
 		return hit and hit.Position.Y

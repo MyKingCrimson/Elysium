@@ -109,7 +109,7 @@ return function(mods: { [string]: (any) -> any }, theme: (any) -> any, real: any
 			s.Parent = parent
 			s.late = client -- only WaitForChild finds it: it may still be on its way
 		end
-		for _, name in { "Sea", "SeaConfig", "SeaClock", "SeaSurface", "SeaFar", "SeaLight", "SeaClear", "SeaWhirl", "SeaStrokes", "SeaField", "SeaFloat", "SeaBedData", "SeaShoreData", "SeaPoolData", "ElysiumTheme", "QualityService", "ElysiumUI" } do arrive(storage, name) end
+		for _, name in { "Sea", "SeaConfig", "SeaClock", "SeaSurface", "SeaFar", "SeaLight", "SeaClear", "SeaWhirl", "SeaStrokes", "SeaChurn", "SeaField", "SeaFloat", "SeaBedData", "SeaShoreData", "SeaPoolData", "ElysiumTheme", "QualityService", "ElysiumUI" } do arrive(storage, name) end
 		for _, name in { "SeaPaint", "SeaMesh", "SeaCollar", "SeaSpray", "SeaGlint", "SeaHeart", "SeaPools", "SeaRender", "SeaSwim", "SeaService", "SeaFinds" } do arrive(home, name) end
 		services.ReplicatedStorage = storage
 
