@@ -198,7 +198,7 @@ function BowWave.step(self: any, dt: number, sea: Sea, touch: Touch, struck: Str
 					if vh < -C.Hits * slow and struck then
 						local out = e
 						struck(ox + dx * out, oz + dz * out, dx * ve, dz * ve, -vh / slow)
-						F[o] = 1
+						F[o] = max(F[o], 0.8)
 					end
 					h, vh, ve = 0, vh < -2 * slow and -vh * C.Back or 0, ve * C.Keeps
 				end
@@ -275,7 +275,8 @@ function BowWave.lay(self: any)
 			local e, h = PE[k] + (PE[k + 1] - PE[k]) * t, PH[k] + (PH[k + 1] - PH[k]) * t
 			X[c], Y[c], Z[c] = ox + dx * e, PB[k] + (PB[k + 1] - PB[k]) * t + h - C.Under * size * (1 - smooth(h / (0.6 * size))), oz + dz * e
 			U[c], V[c] = (self.born - back) * self.gap, PV[k] + (PV[k + 1] - PV[k]) * t
-			W[c] = max(PW[k] + (PW[k + 1] - PW[k]) * t, lip * smooth(1 - (most - e) / (C.Rim * size)) * smooth(h / size))
+			W[c] = max((PW[k] + (PW[k + 1] - PW[k]) * t) * (0.45 + 0.55 * smooth(h / (1.5 * size))), -- where it lies down again the foam on the sea takes over
+				 lip * smooth(1 - (most - e) / (C.Rim * size)) * smooth(h / size))
 			M[c] = smooth(h / (4 * size))
 		end
 	end
