@@ -20,7 +20,7 @@ for i = first, first + many - 1 do
 	local b = buffer.create(w.corners * 36)
 	for k = 1, w.corners do
 		local q = (k - 1) * 36
-		for m, l in { w.x[k] - o.x, w.y[k], w.z[k] - o.z, w.nx[k], w.ny[k], w.nz[k], w.u[k], w.v[k], 1 } do buffer.writef32(b, q + m * 4 - 4, l) end
+		for m, l in { w.x[k] - o.x, w.y[k], w.z[k] - o.z, w.nx[k], w.ny[k], w.nz[k], w.u[k], w.v[k], w.a[k] } do buffer.writef32(b, q + m * 4 - 4, l) end
 	end
 	w:paint(sheet) water:paint(foam, { 0.42, 0.66, 0.64 })
 	print("B") print(buffer.tostring(b)) print(buffer.tostring(sheet)) print(buffer.tostring(foam))

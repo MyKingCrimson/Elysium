@@ -13,7 +13,7 @@ local C = {
 	Speed = 19, Calm = 0.75, Cap = 6, -- raised water runs off this fast, calms down, stands this high at most
 	Breaks = 0.42, White = 1.6, -- where it is steeper than this it breaks and turns white, how fast
 	Lasts = 9, Spread = 1.1, Thick = 1.25, Still = 0.8, -- foam: seconds, how it spreads, how thick at most, how soon its drift ends
-	Blow = 1.6, -- how hard water that comes down dents the sea
+	Blow = 0.18, -- how hard water that comes down dents the sea
 	Airy = 0.55, -- how much air shows in the water between the foam
 	Tile = 256, LaceStuds = 96, -- the lace: dots, and studs it covers before it repeats
 }
@@ -134,7 +134,17 @@ function WashWindow.rise(self: any, x: number, z: number): (number, number)
 	local i, j, k, l = (z0 + x0) * 4, (z0 + x1) * 4, (z1 + x0) * 4, (z1 + x1) * 4
 	local H, F = self.H, self.F
 	local p, q, r, s = (1 - u) * (1 - v), u * (1 - v), (1 - u) * v, u * v
-	return readf32(H, i) * p + readf32(H, j) * q + readf32(H, k) * r + readf32(H, l) * s, readf32(F, i) * p + readf32(F, j) * q + readf32(F, k) * r + readf32(F, l) * s
+	local foam = readf32(F, i) * p + readf32(F, j) * q + readf32(F, k) * r + readf32(F, l) * s
+	-- the height is rounded over nine cells: a crest that kinks at every cell would show as teeth against the sea behind it
+	local mx, mz = floor(a + 0.5), floor(b + 0.5)
+	local e, f = a - mx, b - mz
+	local w0, w1, w2 = 0.5 * (0.5 - e) ^ 2, 0.75 - e * e, 0.5 * (0.5 + e) ^ 2
+	local c0, c1, c2 = (mx - 1) % N, mx % N, (mx + 1) % N
+	local function line(o: number): number
+		local at = o % N * N
+		return readf32(H, (at + c0) * 4) * w0 + readf32(H, (at + c1) * 4) * w1 + readf32(H, (at + c2) * 4) * w2
+	end
+	return line(mz - 1) * 0.5 * (0.5 - f) ^ 2 + line(mz) * (0.75 - f * f) + line(mz + 1) * 0.5 * (0.5 + f) ^ 2, foam
 end
 
 -- Puts the window's middle over a rest place; what comes in at its edge is calm sea.
@@ -258,7 +268,7 @@ function WashWindow.step(self: any, dt: number)
 		end
 	end
 	for c = 0, N * N * 4 - 4, 4 do
-		writef32(H, c, clamp(readf32(H, c) + readf32(V, c) * dt, -tall, tall))
+		writef32(H, c, clamp(readf32(H, c) + readf32(V, c) * dt, -tall * 0.25, tall))
 	end
 	self.F, self.T = T, F
 end
@@ -292,9 +302,9 @@ function WashWindow.paint(self: any, out: buffer, tone: { number })
 						local f = l + (m - l) * (x + 0.5) / k
 						local p = row + (X * step) % TILE
 						local open = readu8(holes, p) / 255
-						local solid = clamp((open - 1 + f * 1.05) * (3 + 3 * f), 0, 1) * clamp(f * 3.2, 0, 1)
+						local solid = clamp((open - 1 + f * 0.92) * (4 + 5 * f), 0, 1) * clamp(f * 3.2, 0, 1)
 						local lit = readu8(light, p) / 255
-						local bright = 1 - (1 - lit) * (0.3 + 0.55 * clamp(f, 0, 1))
+						local bright = 1 - (1 - lit) * (0.25 + 0.35 * clamp(f, 0, 1))
 						local air = smooth(f * 1.15) * C.Airy * (0.7 + 0.5 * open)
 						local a = solid + (1 - solid) * air
 						local k1 = solid / max(a, 0.01)

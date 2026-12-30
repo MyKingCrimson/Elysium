@@ -3,7 +3,7 @@
 --!optimize 2
 -- Purpose: water thrown out of the sea as one connected sheet: it leaves along a line, rises, thins, bends over, tears into webs, strands and beads and falls back. Plain numbers, no instances; knows nothing of what threw it (bows, leviathans).
 -- Dependencies: none. Colour and light are the caller's: the picture says how white, how thick and how much water there is.
--- Public: new(shape) -> sheet; :launch(strip, i, x, y, z, vx, vy, vz, force) for every point of the line before each :step(dt, surface, landed, hold?); :drop(x, y, z, vx, vy, vz, size); :lay(ex, ey, ez) fills .x .y .z .nx .ny .nz .u .v of .faces (u < 0: a loose drop, u + 2 and v run -1..1 across it); :paint(out) fills the picture, .width by .height, repeats downwards; .flying = anything in the air; .windX .windZ.
+-- Public: new(shape) -> sheet; :launch(strip, i, x, y, z, vx, vy, vz, force) for every point of the line before each :step(dt, surface, landed, hold?); :drop(x, y, z, vx, vy, vz, size, mist?); :lay(ex, ey, ez) fills .x .y .z .nx .ny .nz .u .v .a (clearness, 1 but for mist) of .faces (u < 0: a loose drop, u + 2 and v run -1..1 across it); :paint(out) fills the picture, .width by .height, repeats downwards; .flying = anything in the air; .windX .windZ.
 
 local clamp, max, min, sin, floor, sqrt, noise, abs = math.clamp, math.max, math.min, math.sin, math.floor, math.sqrt, math.noise, math.abs
 local readu8, writeu8, writeu32 = buffer.readu8, buffer.writeu8, buffer.writeu32
@@ -13,18 +13,21 @@ local C = {
 	Every = 0.075, -- seconds between two rows of water
 	Fall = 31, Air = 0.35, -- studs/s2; drag of the air
 	Leaves = 3.2, Firm = 5, -- thrown slower than this it is no sheet; from there on to a whole one
-	Whole = 0.06, Holds = 0.8, -- a sheet thrown at 20 studs/s stays whole so long, then tears for so long
-	Pulls = 5, -- how many times its width a bit may be pulled before it tears
+	Whole = 0.16, Holds = 1.05, -- a sheet thrown at 20 studs/s stays whole so long, then tears for so long
+	Ragged = 0.6, Bursts = 9, -- how torn the crest of a blow is, and how much harder than the row before it a throw must be to count as one
+	Stray = 0.3, -- no two bits fly quite the same way: strands wander
+	Pulls = 3.3, -- how many times its width a bit may be pulled before it tears
 	Apart = 1.5, -- how far the two skins part each second
 	Beads = 7, Sheds = 2.6, Bead = { 0.05, 0.2 }, -- from which throw it sheds loose drops, how many a second, their size in studs
+	Mist = 0.4, Puff = { 1.6, 3.4 }, Hangs = 1.1, Veil = 0.2, -- which share of them is a soft puff of fine spray, its size in studs, how long it hangs, how thick it is
 	Milk = 0.5, Edge = 7, -- how white whole water is; how sharp its edges
 	Foot = 0.8, -- how torn it is where it goes into the sea
-	Haze = 0.2, -- how much fine spray hangs where a sheet has just torn
+	Haze = 0.3, -- how much fine spray hangs where a sheet has just torn
 	Sinks = 5, -- studs/s with which it goes under where it has landed
 }
 
--- strips: separate lines (port and starboard); points along each; rows of water in the air; fine: picture dots between two points; skins 1 or 2; drops; size in studs of what throws it
-export type Shape = { strips: number, points: number, rows: number, fine: number, skins: number, drops: number, size: number, gap: number }
+-- strips: separate lines (port and starboard); points along each; rows of water in the air; fine: picture dots between two points; skins 1 or 2; drops; size in studs of what throws it; gap: studs between two points; ends: how torn the two ends of the line are (none on a ring)
+export type Shape = { strips: number, points: number, rows: number, fine: number, skins: number, drops: number, size: number, gap: number, ends: number? }
 export type Surface = (number, number) -> number
 export type Landed = (number, number, number, number, number, number) -> () -- strip, x, z, vx, vz, how much water (about 0..1.3)
 export type Hold = (any, number, number) -> () -- sheet, strip, which bit: the caller may push it out of its own body or set .down
@@ -76,9 +79,9 @@ local function tearing(w: number, h: number): buffer
 			local u, v = x / w, y / h
 			local bend = 0.06 * (grain(u * 9, v * 14, 9, 14, 1) - 0.5) + 0.03 * (grain(u * 24, v * 34, 24, 34, 2) - 0.5)
 			local p = u + bend
-			local strand = grain(p * 20, v * 14, 20, 14, 3) * 0.55 + grain(p * 52, v * 38, 52, 38, 4) * 0.45
-			local web = grain(p * 30, v * 34, 30, 34, 5)
-			local bead = grain(p * 74, v * 96, 74, 96, 6)
+			local strand = grain(p * 26, v * 17, 26, 17, 3) * 0.5 + grain(p * 70, v * 48, 70, 48, 4) * 0.5
+			local web = grain(p * 38, v * 40, 38, 40, 5)
+			local bead = grain(p * 95, v * 118, 95, 118, 6)
 			field[y * w + x + 1] = 0.42 * strand + 0.28 * web + 0.3 * bead
 		end
 	end
@@ -117,14 +120,14 @@ function ThrownSheet.new(shape: Shape)
 	local size = shape.size / 100
 	return setmetatable({
 		strips = strips, points = n, rows = rows, skins = skins, fine = fine, faces = faces, corners = corners, cells = cells,
-		size = size, slow = sqrt(size), gap = shape.gap, width = w * strips * skins, height = h, one = w, torn = torn[w * 4096 + h],
-		x = zeros(corners), y = zeros(corners), z = zeros(corners), nx = zeros(corners), ny = table.create(corners, 1), nz = zeros(corners), u = zeros(corners), v = zeros(corners),
+		size = size, slow = sqrt(size), gap = shape.gap, ends = shape.ends or 0, width = w * strips * skins, height = h, one = w, torn = torn[w * 4096 + h],
+		x = zeros(corners), y = zeros(corners), z = zeros(corners), nx = zeros(corners), ny = table.create(corners, 1), nz = zeros(corners), u = zeros(corners), v = zeros(corners), a = table.create(corners, 1),
 		-- the line it leaves from, now
 		lx = zeros(lip), ly = zeros(lip), lz = zeros(lip), lvx = zeros(lip), lvy = zeros(lip), lvz = zeros(lip), lforce = zeros(lip),
 		-- bits of water, row by row
-		px = zeros(many), py = zeros(many), pz = zeros(many), vx = zeros(many), vy = zeros(many), vz = zeros(many), force = zeros(many), age = table.create(many, 99), down = table.create(many, 1), tear = table.create(many, 1), area = table.create(many, 1),
+		px = zeros(many), py = zeros(many), pz = zeros(many), vx = zeros(many), vy = zeros(many), vz = zeros(many), force = zeros(many), age = table.create(many, 99), down = table.create(many, 1), tear = table.create(many, 1), area = table.create(many, 1), ragged = zeros(many), reach = zeros(many),
 		row = 0, due = 0, born = 0, flying = false,
-		drops = shape.drops, dx = zeros(shape.drops), dy = zeros(shape.drops), dz = zeros(shape.drops), dvx = zeros(shape.drops), dvy = zeros(shape.drops), dvz = zeros(shape.drops), dsize = zeros(shape.drops), dage = table.create(shape.drops, 99), nextDrop = 0, count = 0,
+		drops = shape.drops, dx = zeros(shape.drops), dy = zeros(shape.drops), dz = zeros(shape.drops), dvx = zeros(shape.drops), dvy = zeros(shape.drops), dvz = zeros(shape.drops), dsize = zeros(shape.drops), dage = table.create(shape.drops, 99), dmist = table.create(shape.drops, false), nextDrop = 0, count = 0,
 		windX = 0, windZ = 0,
 	}, ThrownSheet)
 end
@@ -135,13 +138,13 @@ function ThrownSheet.launch(self: any, strip: number, i: number, x: number, y: n
 	self.lx[c], self.ly[c], self.lz[c], self.lvx[c], self.lvy[c], self.lvz[c], self.lforce[c] = x, y, z, vx, vy, vz, force
 end
 
-function ThrownSheet.drop(self: any, x: number, y: number, z: number, vx: number, vy: number, vz: number, size: number)
+function ThrownSheet.drop(self: any, x: number, y: number, z: number, vx: number, vy: number, vz: number, size: number, mist: boolean?)
 	if self.drops == 0 then
 		return
 	end
 	local i = self.nextDrop % self.drops + 1
 	self.nextDrop = i
-	self.dx[i], self.dy[i], self.dz[i], self.dvx[i], self.dvy[i], self.dvz[i], self.dsize[i], self.dage[i] = x, y, z, vx, vy, vz, size, 0
+	self.dx[i], self.dy[i], self.dz[i], self.dvx[i], self.dvy[i], self.dvz[i], self.dsize[i], self.dage[i], self.dmist[i] = x, y, z, vx, vy, vz, size, 0, mist == true
 end
 
 function ThrownSheet.step(self: any, dt: number, surface: Surface, landed: Landed?, hold: Hold?)
@@ -156,7 +159,13 @@ function ThrownSheet.step(self: any, dt: number, surface: Surface, landed: Lande
 		for q = 1, self.strips do
 			for i = 1, n do
 				local c, o = (q - 1) * n + i, ((q - 1) * rows + self.row) * n + i
-				self.px[o], self.py[o], self.pz[o], self.vx[o], self.vy[o], self.vz[o] = self.lx[c], self.ly[c], self.lz[c], self.lvx[c], self.lvy[c], self.lvz[c]
+				local stray = self.lforce[c] * C.Stray
+				self.px[o], self.py[o], self.pz[o] = self.lx[c], self.ly[c], self.lz[c]
+				self.vx[o] = self.lvx[c] + noise(i * 0.83, self.born * 0.61, q * 5.3) * stray
+				self.vy[o] = self.lvy[c] + noise(i * 0.71, self.born * 0.53, q * 7.9) * stray * 0.7
+				self.vz[o] = self.lvz[c] + noise(i * 0.83, self.born * 0.61, q * 9.7) * stray
+				local before = ((q - 1) * rows + (self.row - 1) % rows) * n + i
+				self.ragged[o] = max(clamp((self.lforce[c] - self.force[before]) / (C.Bursts * slow), 0, 1), self.ragged[before] * 0.62) * C.Ragged -- the first water of a blow is its crest: it goes in fingers from the start
 				self.force[o], self.age[o], self.tear[o] = self.lforce[c], 0, 0
 				self.down[o] = self.lforce[c] > leaves and 0 or 1
 			end
@@ -178,6 +187,7 @@ function ThrownSheet.step(self: any, dt: number, surface: Surface, landed: Lande
 				local y = surface(px[o], pz[o])
 				px[o] += vx[o] * 0.4 * dt
 				pz[o] += vz[o] * 0.4 * dt
+				tear[o] = min(tear[o] + dt * 6 / slow, 1.1)
 				py[o] = max(min(py[o], y - 0.3) - C.Sinks * slow * dt, y - 3.5 * self.size)
 				continue
 			end
@@ -198,7 +208,8 @@ function ThrownSheet.step(self: any, dt: number, surface: Surface, landed: Lande
 			end
 			-- how far this bit has torn: with time, and sooner if it was thrown lightly
 			local hard = force[o] / slow
-			tear[o] = clamp((old - C.Whole * slow * hard / 20) / (holds * (0.45 + hard / 28)), 0, 1)
+			local whole = clamp((old - C.Whole * slow * hard / 20) / (holds * (0.45 + hard / 28)), 0, 1)
+			tear[o] = whole + self.ragged[o] * (1 - whole) * min(old / (0.12 * slow), 1)
 			if vy[o] < 0 and py[o] < surface(px[o], pz[o]) - 0.25 then
 				down[o], tear[o] = 1, max(tear[o], C.Foot)
 				if landed then
@@ -209,19 +220,21 @@ function ThrownSheet.step(self: any, dt: number, surface: Surface, landed: Lande
 				local g = self.count
 				if hash(g, 1, 3) < dt / slow * C.Sheds * self.drops / 200 then
 					local s = slow * 6
-					self:drop(px[o], py[o], pz[o], vx[o] + (hash(g, 2, 3) - 0.5) * s, vy[o] + (hash(g, 3, 3) - 0.4) * s, vz[o] + (hash(g, 4, 3) - 0.5) * s, (C.Bead[1] + C.Bead[2] * hash(g, 5, 3) ^ 3) * self.size)
+					local mist = hash(g, 6, 3) < C.Mist
+					self:drop(px[o], py[o], pz[o], vx[o] + (hash(g, 2, 3) - 0.5) * s, vy[o] + (hash(g, 3, 3) - 0.4) * s, vz[o] + (hash(g, 4, 3) - 0.5) * s, (mist and C.Puff[1] + C.Puff[2] * hash(g, 5, 3) or C.Bead[1] + C.Bead[2] * hash(g, 5, 3) ^ 3) * self.size, mist)
 				end
 			end
 		end
 	end
 	for i = 1, self.drops do
-		if self.dage[i] < 4 * slow then
+		if self.dage[i] < (self.dmist[i] and C.Hangs or 4) * slow then
 			flying = true
 			self.dage[i] += dt
-			local drag = C.Air / slow * dt
+			local mist = self.dmist[i]
+			local drag = C.Air / slow * dt * (mist and 6 or 1) -- fine spray is soon carried by the air alone
 			self.dvx[i] += (windX - self.dvx[i]) * drag
 			self.dvz[i] += (windZ - self.dvz[i]) * drag
-			self.dvy[i] -= fall * dt + self.dvy[i] * drag * 0.6
+			self.dvy[i] -= fall * dt * (mist and 0.35 or 1) + self.dvy[i] * drag * 0.6
 			self.dx[i] += self.dvx[i] * dt
 			self.dy[i] += self.dvy[i] * dt
 			self.dz[i] += self.dvz[i] * dt
@@ -251,7 +264,21 @@ function ThrownSheet.lay(self: any, ex: number, ey: number, ez: number)
 					x, y, z = px[b] - px[a], py[b] - py[a], pz[b] - pz[a]
 					d = max(d, sqrt(x * x + y * y + z * z) / tall)
 				end
-				area[a] = d
+				self.reach[a] = d
+			end
+		end
+	end
+	-- and where one is gone, what touches it goes too, or its rim would be drawn out across the gap as a line
+	local wide, far = self.reach, C.Pulls * 2
+	for q = 0, strips - 1 do
+		for r = 0, rows - 1 do
+			local a, b, c = (q * rows + r) * n, (q * rows + (r + 1) % rows) * n, (q * rows + (r - 1) % rows) * n
+			for i = 1, n - 1 do
+				local d = wide[a + i]
+				if d < far and (wide[b + i] >= far or wide[c + i] >= far or i > 1 and wide[a + i - 1] >= far or i < n - 1 and wide[a + i + 1] >= far) then
+					d = far
+				end
+				area[a + i] = d
 			end
 		end
 	end
@@ -308,7 +335,9 @@ function ThrownSheet.lay(self: any, ex: number, ey: number, ez: number)
 		local x, y, z = self.dx[i], self.dy[i], self.dz[i]
 		local lx, ly, lz = ex - x, ey - y, ez - z
 		local far = sqrt(lx * lx + ly * ly + lz * lz)
-		local live = self.dage[i] < 4 * self.slow and far > 14
+		local mist = self.dmist[i]
+		local old = self.dage[i] / ((mist and C.Hangs or 4) * self.slow)
+		local live = old < 1 and far > 14
 		if not live then
 			x, y, z = self.lx[1], self.ly[1] - 2 * self.size, self.lz[1]
 		end
@@ -317,14 +346,15 @@ function ThrownSheet.lay(self: any, ex: number, ey: number, ez: number)
 		local tx, ty, tz = vx / sp, vy / sp, vz / sp
 		local ax, ay, az = ty * lz - tz * ly, tz * lx - tx * lz, tx * ly - ty * lx
 		local m = max(sqrt(ax * ax + ay * ay + az * az), 1e-3)
-		local size = live and self.dsize[i] or 0
+		local size = not live and 0 or mist and self.dsize[i] * (0.5 + old) or min(self.dsize[i], far * 0.003)
+		local veil = mist and C.Veil * min(old * 6, 1) * (1 - old) or 1
 		local wide = live and max(size, far * 0.0006) / m or 0
-		local long = size * (1.2 + sp * 0.04)
+		local long = mist and size * 1.15 or size * (1.2 + sp * 0.04)
 		for j = 0, 3 do
 			local e, d = j % 2 * 2 - 1, j < 2 and 1 or -1
 			local k = c + j + 1
 			X[k], Y[k], Z[k] = x + ax * wide * e + tx * long * d, y + ay * wide * e + ty * long * d, z + az * wide * e + tz * long * d
-			U[k], V[k] = -2 + e, d
+			U[k], V[k], self.a[k] = -2 + e, d, veil
 		end
 	end
 end
@@ -333,7 +363,7 @@ end
 function ThrownSheet.paint(self: any, out: buffer)
 	local n, rows, fine, w, h, strips = self.points, self.rows, self.fine, self.one, self.height, self.strips
 	local pattern, stride, newest = self.torn, self.width, self.row
-	local tear, force, area, slow = self.tear, self.force, self.area, self.slow
+	local tear, force, area, slow, ends = self.tear, self.force, self.area, self.slow, self.ends
 	local FROM, SOFT, PULLS = C.Leaves * slow, C.Firm * slow, C.Pulls
 	for p = 0, strips * self.skins - 1 do
 		local q = p % strips
@@ -350,7 +380,7 @@ function ThrownSheet.paint(self: any, out: buffer)
 				local p00, p10, p01, p11 = force[a + i], force[a + i + 1], force[b + i], force[b + i + 1]
 				local most = max(p00, p10, p01, p11)
 				local o = (y * stride + p * w + (i - 1) * fine) * 4
-				local pulled = clamp((area[a + i] - PULLS) / PULLS, 0, 1)
+				local pulled = clamp((area[a + i] - 1.6) / (PULLS * 2 - 1.6), 0, 1)
 				if most < FROM or pulled >= 1 then
 					for x = 0, fine - 1 do
 						writeu32(out, o + x * 4, 0xFFFFFF) -- white though there is nothing, or the edges beside it would turn grey
@@ -361,17 +391,17 @@ function ThrownSheet.paint(self: any, out: buffer)
 				-- too light a throw is no sheet at all
 				local t00, t10 = max(tear[a + i], 1 - (p00 - FROM) / SOFT), max(tear[a + i + 1], 1 - (p10 - FROM) / SOFT)
 				local t01, t11 = max(tear[b + i], 1 - (p01 - FROM) / SOFT), max(tear[b + i + 1], 1 - (p11 - FROM) / SOFT)
-				local last = most > FROM + SOFT and pulled < 0.3 and 0.93 or 1.1 -- the last beads fall all the way
+				local last = most > FROM + SOFT and pulled < 0.35 and max(tear[a + i], tear[a + i + 1], tear[b + i], tear[b + i + 1]) <= 1 and 0.93 or 1.1 -- the last beads fall all the way
 				for x = 0, fine - 1 do
 					local e = (x + 0.5) / fine
-					local t = min((t00 * (1 - e) + t10 * e) * (1 - f) + (t01 * (1 - e) + t11 * e) * f + pulled, last)
+					local t = min((t00 * (1 - e) + t10 * e) * (1 - f) + (t01 * (1 - e) + t11 * e) * f + pulled + ends * max(1 - (i - 1 + e) / 3.5, 1 - (n - i - e) / 5, 0), last)
 					local kept = readu8(pattern, ((y + turn) % h) * w + (i - 1) * fine + x) / 255
 					local there = kept - t * 1.12 + 0.06
 					local spray = clamp(1 - abs(t - 0.62) * 2.7, 0, 1) * hazy * (0.4 + kept)
 					local solid = max(clamp(there * C.Edge, 0, 1), spray)
 					local rim = 1 - clamp(there * 5, 0, 1) -- the edge of a hole is a thick bright bead
 					local white = clamp(C.Milk + t * 0.9 + rim * 0.3 + 1.1 * (max(kept, spray * 4) - 0.62), 0, 1)
-					writeu32(out, o + x * 4, floor(white * 255) + floor(255 * clamp(0.25 + kept * 0.9, 0, 1)) * 256 + floor(255 * solid) * 0x1000000)
+					writeu32(out, o + x * 4, floor(white * 255) + floor(255 * clamp(kept * 1.25 - t * 0.3, 0, 1)) * 256 + floor(255 * solid) * 0x1000000)
 				end
 			end
 		end
