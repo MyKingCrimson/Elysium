@@ -93,13 +93,13 @@ Config.SunlessOurs = false
 Config.Whirls = {
 	upper = {
 		x = 9770, z = 2260, reach = 2400, fade = 500, brim = 190, -- inside the brim a ship goes over
-		depth = 330, bowl = 2000, power = 3.4, wall = 120, wallWide = 110, throat = 520, -- the dish down to the brim, the wall that steepens towards it, and the fall inside it
+		depth = 520, bowl = 2000, power = 3.8, wall = 60, wallWide = 110, throat = 520, -- the wall ships circle on (it leans 15 degrees at 900 studs, 28 at 600, 42 at 350), its last edge, and the fall inside it
 		arms = 2, wind = 3, period = 72, armHigh = 15, armPull = 0.5, armFrom = 425, armTo = 2125, -- white water pulls half as hard again, the dark roads half as hard
 		front = 0.75, foamLife = 9, tailMost = 2.1, -- how wide the foam lies on an arm, seconds until it is torn to nothing, and how far round it can trail
-ridge = { 12, 18, 18 }, ridgeHigh = 14, -- the long ridges along the arms (crests round, crests inward, period) and their height
+		ridge = { 8, 12, 18 }, ridgeHigh = 11, -- the long ridges along the arms (crests round, crests inward, period) and their height
 		with = { 9, 22, 6.5 }, cross = 2.2, -- the low swell across them
 		surge = 15, surgeEvery = 22, surgeRun = 70, beat = 14, -- the heavy surge: height, every, studs/s inward; how far the brim breathes
-		stream = 19000, streamMost = 70, pull = 34, pullMost = 1.1,
+		stream = 26000, streamMost = 95, pull = 34, pullMost = 1.1, -- faster the lower she goes: 29 at 900 studs, 52 at 500, 87 at 300
 	},
 }
 Config.Bay = { x0 = -300, x1 = 4600, z0 = -5700, z1 = -2500, bendX = 900, bend = 0.25, fade = 120 } -- its south shore climbs north-east from bendX
