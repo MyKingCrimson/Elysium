@@ -3,9 +3,7 @@
 Playtest file first. Studio in front, no other Studio window open, quality High. Frame times: `roblox/tools/bugfix/perf.lua`
 (standing) and `move_core.lua` (riding). Compare old and new in one session, old-new-old-new, because fps drifts down over time.
 
-0. Old map (the owner said yes on Dec 30, with a backup): save a full backup file and check that it opens. Search every script
-   of the open file for `OldElysiumMap`; if one names it, stop. Then delete only `ServerStorage.OldElysiumMap`, play, visit
-   Hearthholm and one city, and only then save. Playtest file first, then the main file.
+0. Old map: DONE in the main file on Dec 30 (78.7 to 57.5 MB). The playtest file still holds it.
 1. Save a copy, read it with `place_check.py`, make fresh `layers_fix.py` installers from it, run them. Look at Lumengard and
    Auramvale from a hill about 600 and 1,500 studs away, before and after. If it still shimmers from afar, raise `APART`.
 2. Long ride: 25 minutes Hearthholm, Brewham, Auramvale, Vessina and back. Every minute: fps, `Stats.InstanceCount`, memory.
@@ -21,5 +19,7 @@ Playtest file first. Studio in front, no other Studio window open, quality High.
 8. MicroProfiler picture of the worst frame of 5 to 7. Then a phone and two real players.
 9. No loading screens: the five questions at the end of `SEAMLESS.md` (objects a second, distance downward, extra focus, twin
    jump, moving platform). Correct the 1,800 objects a second in its part 2 with what comes out.
-10. Passage: `install_passage.lua`, then one lift (Hearthholm Delve) and one bare bend of 185 studs with two players chasing each
-    other: does either vanish, does the camera jump, does a dash through the change get thrown back.
+10. Passage: DONE on Dec 30 (SEAMLESS.md part 7). Left: a dash through the change, horses, carried things, a slow PC.
+11. Burning oil on the Sunless Sea, once it is built and approved: whirlpool in view, storm rain, four ships fighting, twelve patches,
+    then the camera inside a patch. PC 60 fps, phone 30. Oil alone on quality 0/1/2/3: at most 0.15/0.3/0.5/0.8 ms of script on average,
+    1.2 ms in one frame; see-through layers over one point 2/3/5/8; together 0.7/1/1.5/2 full screens (estimates, correct them here).
