@@ -23,11 +23,12 @@ local C = {
 	Milk = 0.5, Edge = 7, -- how white whole water is; how sharp its edges
 	Foot = 0.8, -- how torn it is where it goes into the sea
 	Haze = 0.3, -- how much fine spray hangs where a sheet has just torn
+	Thin = 0.5, -- a body of water (shape.body) stays whole until it is this thin, in studs; then its lip breaks
 	Sinks = 5, -- studs/s with which it goes under where it has landed
 }
 
--- strips: separate lines (port and starboard); points along each; rows of water in the air; fine: picture dots between two points; skins 1 or 2; drops; size in studs of what throws it; gap: studs between two points; ends: how torn the two ends of the line are (none on a ring)
-export type Shape = { strips: number, points: number, rows: number, fine: number, skins: number, drops: number, size: number, gap: number, ends: number? }
+-- strips: separate lines (port and starboard); points along each; rows of water in the air; fine: picture dots between two points; skins 1 or 2; drops; size in studs of what throws it; gap: studs between two points; ends: how torn the two ends of the line are (none on a ring); body: how thick the water leaves, in studs for 100 of size: a solid swell with a thin lip (needs 2 skins) and not a film
+export type Shape = { strips: number, points: number, rows: number, fine: number, skins: number, drops: number, size: number, gap: number, ends: number?, body: number? }
 export type Surface = (number, number) -> number
 export type Landed = (number, number, number, number, number, number) -> () -- strip, x, z, vx, vz, how much water (about 0..1.3)
 export type Hold = (any, number, number) -> () -- sheet, strip, which bit: the caller may push it out of its own body or set .down
@@ -120,7 +121,7 @@ function ThrownSheet.new(shape: Shape)
 	local size = shape.size / 100
 	return setmetatable({
 		strips = strips, points = n, rows = rows, skins = skins, fine = fine, faces = faces, corners = corners, cells = cells,
-		size = size, slow = sqrt(size), gap = shape.gap, ends = shape.ends or 0, width = w * strips * skins, height = h, one = w, torn = torn[w * 4096 + h],
+		size = size, slow = sqrt(size), gap = shape.gap, ends = shape.ends or 0, body = shape.body and shape.body * size, thick = zeros(many), front = zeros(many), width = w * strips * skins, height = h, one = w, torn = torn[w * 4096 + h],
 		x = zeros(corners), y = zeros(corners), z = zeros(corners), nx = zeros(corners), ny = table.create(corners, 1), nz = zeros(corners), u = zeros(corners), v = zeros(corners), a = table.create(corners, 1),
 		-- the line it leaves from, now
 		lx = zeros(lip), ly = zeros(lip), lz = zeros(lip), lvx = zeros(lip), lvy = zeros(lip), lvz = zeros(lip), lforce = zeros(lip),
@@ -156,16 +157,18 @@ function ThrownSheet.step(self: any, dt: number, surface: Surface, landed: Lande
 		self.due -= every
 		self.row = (self.row + 1) % rows
 		self.born += 1
+		local fine = self.body and 0.31 or 0.83 -- a body of water bends in long curves
 		for q = 1, self.strips do
 			for i = 1, n do
 				local c, o = (q - 1) * n + i, ((q - 1) * rows + self.row) * n + i
-				local stray = self.lforce[c] * C.Stray
+				local stray = self.lforce[c] * (self.body and C.Stray * 0.35 or C.Stray)
 				self.px[o], self.py[o], self.pz[o] = self.lx[c], self.ly[c], self.lz[c]
-				self.vx[o] = self.lvx[c] + noise(i * 0.83, self.born * 0.61, q * 5.3) * stray
-				self.vy[o] = self.lvy[c] + noise(i * 0.71, self.born * 0.53, q * 7.9) * stray * 0.7
-				self.vz[o] = self.lvz[c] + noise(i * 0.83, self.born * 0.61, q * 9.7) * stray
+				self.vx[o] = self.lvx[c] + noise(i * fine, self.born * 0.61, q * 5.3) * stray
+				self.vy[o] = self.lvy[c] + noise(i * fine * 0.86, self.born * 0.53, q * 7.9) * stray * 0.7
+				self.vz[o] = self.lvz[c] + noise(i * fine, self.born * 0.61, q * 9.7) * stray
 				local before = ((q - 1) * rows + (self.row - 1) % rows) * n + i
 				self.ragged[o] = max(clamp((self.lforce[c] - self.force[before]) / (C.Bursts * slow), 0, 1), self.ragged[before] * 0.62) * C.Ragged -- the first water of a blow is its crest: it goes in fingers from the start
+				self.front[o] = max(clamp((self.lforce[c] - self.force[before]) / (C.Bursts * 0.5 * slow), 0, 1), self.front[before] * 0.66) -- how near the lip of its blow it is
 				self.force[o], self.age[o], self.tear[o] = self.lforce[c], 0, 0
 				self.down[o] = self.lforce[c] > leaves and 0 or 1
 			end
@@ -174,7 +177,7 @@ function ThrownSheet.step(self: any, dt: number, surface: Surface, landed: Lande
 	local windX, windZ = self.windX, self.windZ
 	local px, py, pz, vx, vy, vz, down, age, force, tear = self.px, self.py, self.pz, self.vx, self.vy, self.vz, self.down, self.age, self.force, self.tear
 	local life = every * rows + 0.2 * slow
-	local flying = false
+	local flying, body = false, self.body
 	for q = 1, self.strips do
 		for o = (q - 1) * rows * n + 1, q * rows * n do
 			local old = age[o] + dt
@@ -187,7 +190,9 @@ function ThrownSheet.step(self: any, dt: number, surface: Surface, landed: Lande
 				local y = surface(px[o], pz[o])
 				px[o] += vx[o] * 0.4 * dt
 				pz[o] += vz[o] * 0.4 * dt
-				tear[o] = min(tear[o] + dt * 6 / slow, 1.1)
+				if not body then
+					tear[o] = min(tear[o] + dt * 6 / slow, 1.1)
+				end
 				py[o] = max(min(py[o], y - 0.3) - C.Sinks * slow * dt, y - 3.5 * self.size)
 				continue
 			end
@@ -209,9 +214,11 @@ function ThrownSheet.step(self: any, dt: number, surface: Surface, landed: Lande
 			-- how far this bit has torn: with time, and sooner if it was thrown lightly
 			local hard = force[o] / slow
 			local whole = clamp((old - C.Whole * slow * hard / 20) / (holds * (0.45 + hard / 28)), 0, 1)
-			tear[o] = whole + self.ragged[o] * (1 - whole) * min(old / (0.12 * slow), 1)
+			if not body then
+				tear[o] = whole + self.ragged[o] * (1 - whole) * min(old / (0.12 * slow), 1)
+			end
 			if vy[o] < 0 and py[o] < surface(px[o], pz[o]) - 0.25 then
-				down[o], tear[o] = 1, max(tear[o], C.Foot)
+				down[o], tear[o] = 1, body and tear[o] or max(tear[o], C.Foot)
 				if landed then
 					landed(q, px[o], pz[o], vx[o], vz[o], min(hard / 24, 1.3))
 				end
@@ -282,6 +289,9 @@ function ThrownSheet.lay(self: any, ex: number, ey: number, ez: number)
 			end
 		end
 	end
+	if self.body then
+		self:swell()
+	end
 	for q = 1, strips do
 		local base = (q - 1) * (rows + 1) * n
 		for r = 0, rows do
@@ -323,6 +333,13 @@ function ThrownSheet.lay(self: any, ex: number, ey: number, ez: number)
 				for i = 1, n do
 					local c = (q - 1) * (rows + 1) * n + r * n + i
 					local d = c + many
+					if self.body then
+						local t = r == 0 and self.thick[((q - 1) * rows + self.row) * n + i] or self.thick[((q - 1) * rows + (self.row - r + 1) % rows) * n + i]
+						local hx, hy, hz = NX[c] * t * 0.5, NY[c] * t * 0.5, NZ[c] * t * 0.5
+						X[d], Y[d], Z[d], X[c], Y[c], Z[c] = X[c] - hx, Y[c] - hy, Z[c] - hz, X[c] + hx, Y[c] + hy, Z[c] + hz
+						NX[d], NY[d], NZ[d], U[d], V[d] = -NX[c], -NY[c], -NZ[c], U[c] + strips / all, V[c]
+						continue
+					end
 					local off = r == 0 and 0 or min(self.age[((q - 1) * rows + (self.row - r + 1) % rows) * n + i], late) * part * (0.75 + noise(i * 0.31, (self.born - r) * 0.13, q * 3.3))
 					X[d], Y[d], Z[d] = X[c] + NX[c] * off, Y[c] + NY[c] * off, Z[c] + NZ[c] * off
 					NX[d], NY[d], NZ[d], U[d], V[d] = NX[c], NY[c], NZ[c], U[c] + strips / all, V[c]
@@ -355,6 +372,33 @@ function ThrownSheet.lay(self: any, ex: number, ey: number, ez: number)
 			local k = c + j + 1
 			X[k], Y[k], Z[k] = x + ax * wide * e + tx * long * d, y + ay * wide * e + ty * long * d, z + az * wide * e + tz * long * d
 			U[k], V[k], self.a[k] = -2 + e, d, veil
+		end
+	end
+end
+
+-- A body of water: thick where it leaves, thin towards its lip and its ends, thinner the further it is drawn out; where it is too thin it breaks.
+function ThrownSheet.swell(self: any)
+	local n, rows, strips, slow = self.points, self.rows, self.strips, self.slow
+	local force, age, front, thick, tear, area, life = self.force, self.age, self.front, self.thick, self.tear, self.area, C.Every * self.slow * self.rows
+	local least = C.Leaves * slow
+	for q = 0, strips - 1 do
+		for r = 0, rows - 1 do
+			local a = (q * rows + r) * n
+			local b, c = (q * rows + (r + 1) % rows) * n, (q * rows + (r - 1) % rows) * n
+			local newest = r == self.row
+			for i = 1, n do
+				local o = a + i
+				local t = 0
+				if force[o] > least and age[o] < life then
+					-- how strongly its neighbours were thrown: at the rim of a blow the body closes
+					local side = min(i > 1 and force[o - 1] or force[o] * 0.4, i < n and force[o + 1] or 0)
+					local line = min(newest and force[o] or force[b + i], force[c + i])
+					local full = clamp((min(side, line) - least) / (6 * slow), 0, 1)
+					t = self.body * clamp(force[o] / (22 * slow), 0.3, 1.25) * (1 - 0.92 * front[o]) * full / max(area[o] * 0.7, 1)
+				end
+				thick[o] = t
+				tear[o] = clamp(1 - t / (C.Thin * self.size), 0, 1) * min(age[o] / (0.25 * slow), 1)
+			end
 		end
 	end
 end

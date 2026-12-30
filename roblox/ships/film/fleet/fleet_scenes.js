@@ -99,4 +99,5 @@ module.exports={
  // the longship alone, her bow close by (30 pictures a second, a second of it four times slower), and from the captain's place
  const fine={n:120,c:6.4/3,gl:null,g:{}};
  E.wash_bow={...go('one_longship',[-74,20,-52,1],[38,0],24,[3.292,48.2,-15043,1821],STORM,{lead:3.4,fov:56}),...fine,pace:[4,1,62,182]};
+ E.grey_helm={...go('see_longship',E.see_longship.helm,[20,0],24,[3.292,48.2,-15043,1821],{...STORM,az:75,el:44},{fov:44,lead:2.6}),...fine,pace:[4,1,42,402],grey:1};E.grey_helm.stick=.75;E.grey_side={...go('one_longship',[-74,20,-52,1],[38,0],24,[3.292,48.2,-15043,1821],STORM,{lead:3.4,fov:44}),...fine,pace:[4,1,66,426],grey:1};
  E.wash_helm={...go('see_longship',E.see_longship.helm,E.see_longship.at,24,[3.292,48.2,-15043,1821],{...STORM,az:75,el:44},{fov:56,lead:2.6}),...fine,pace:[4,4,0,0]};E.wash_helm.stick=.75}

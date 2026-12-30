@@ -427,16 +427,35 @@ ShipConfig.Splash = {
 -- The water round a hull (ShipWash). Studs, seconds, studs/s; sizes are for a hull of 100 studs.
 ShipConfig.Wash = {
 	-- by quality: places along the bow where water leaves her, rows of it in the air, picture dots between two, skins, loose drops, cells across the window, dots of the foam's picture
-	Stations = { [0] = 8, 12, 20, 28 }, Rows = { [0] = 10, 16, 24, 32 }, Fine = { [0] = 3, 4, 5, 7 }, Skins = { [0] = 1, 1, 1, 2 }, Drops = { [0] = 0, 60, 200, 420 }, Cells = { [0] = 32, 64, 64, 128 }, Foam = { [0] = 64, 128, 256, 512 },
+	Stations = { [0] = 8, 12, 20, 26 }, Rows = { [0] = 10, 16, 24, 32 }, Fine = { [0] = 3, 4, 5, 5 }, Skins = { [0] = 1, 1, 1, 2 }, Drops = { [0] = 0, 60, 200, 420 }, Cells = { [0] = 32, 64, 64, 128 }, Foam = { [0] = 64, 128, 256, 512 },
 	Window = 256, Astern = 46, -- width of the water that is worked out, and how far behind her middle its own middle lies
 	Reach = 0.42, Crowd = 1.25, -- share of her length along which she throws, places crowd towards the stem
 	Quick = 14, -- how soon a blow is felt
-	Cut = 1.5, Drop = 1.35, Flat = 0.5, Flare = 0.6, Most = 45, -- how hard parting the sea and falling into it push, a flat side, a flared one, the hardest throw
-	Up = 0.8, Out = 1.1, Leans = 1.6, Keep = 0.42, -- which way it leaves, share of her way it keeps
-	Laps = 0.8, Pile = 0.009, PileMost = 2.2, Broad = 5, Off = 1.4, Rises = 16, -- slower than this nothing moves; the sea piling up at her side: how much for the square of a throw, most, breadth, how far out, how fast
+	Cut = 1.5, Drop = 1.35, Flat = 0.5, Flare = 0.6, Most = 34, -- how hard parting the sea and falling into it push, a flat side, a flared one, the hardest throw
+	Gap = { [0] = 5, 3.4, 2.2, 1.5 }, Points = { [0] = 8, 12, 18, 24 }, After = 1.9, Spills = { [0] = 8, 12, 20, 26 }, -- the wave she throws aside: studs between two slices, bits in one, how many times the stretch she throws along it lasts; places where a deck runs off
+	Laps = 0.8, Pile = 0.012, PileMost = 6, Broad = 10, Off = 3, Rises = 16, -- slower than this nothing moves; the sea piling up at her side: how much for the square of a throw, most, breadth, how far out, how fast
 	Froth = 0.05, Drags = 0.55, -- how much rubbing at the planks foams, how it is shoved aside
+	Rings = 1.1, Again = 0.5, -- a bit that strikes the sea: the ring it raises, how often it splashes once more
 	Lands = 0.42, Mark = 4, Slides = 0.45, -- a bit of water coming down: its foam, how wide, share of its way it goes on
 	Rail = 0.04, Aboard = 0.005, Drain = 3.6, Runs = { 0.28, 0.8, 3.5 }, -- bulwark over the deck in beams, water a bit brings on deck, seconds until a flooded deck is dry, where along her it runs off and every how many places there is a gap
+}
+
+-- The strip of finer sea round a hull (ShipSkirt). Studs from the planks outwards (inside them below zero), by quality.
+ShipConfig.Skirt = {
+	Rows = { [0] = { -3, -0.4, 3, 11 }, { -3, -0.4, 1.5, 4.5, 11, 20 }, { -3, -0.4, 0.8, 2.6, 5.2, 11, 18, 28 }, { -3, -0.4, 0.5, 1.4, 2.6, 4.2, 6.6, 11, 17, 28 } },
+	Along = { [0] = 10, 16, 28, 40 }, Fan = { [0] = 1, 2, 3, 4 }, -- places along a side, steps round the stem and the stern
+	Solid = 11, -- so far out it is water; beyond that it only carries foam
+	Tries = 2, Under = 5, Over = 1, -- how often it looks for the plank the sea stands at, how far its inner edge hangs down, how high over her deck the water beside her may reach inside
+	Press = 8.5, Lower = 3, -- the sea's own corners closer than this go down by so much
+	Lift = 0.06, FoamLift = 0.14, -- over the sea, and the foam over that
+}
+
+-- What draws both in the game (ShipSpray).
+ShipConfig.Water = {
+	Ships = { [0] = 1, 1, 2, 3 }, Range = 620, Others = 1, -- how many hulls by quality, from how near; every hull but the nearest gets at most this quality
+	Every = 1 / 30, Slices = 4, -- how often the water is worked out; the foam's picture is painted in so many parts, one a frame
+	Dot = 16, Glass = 0.6, Milk = 0.97, -- dots across a drop's picture; how much a clear and a white sheet hide
+	Flick = 0.05, -- it glides in and out over this share when a hull is taken up or left
 }
 
 -- Her shape at the waterline, from the model or, without one, from length and beam.
