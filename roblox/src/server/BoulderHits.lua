@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: the unseen hitboxes of a boulder crab: its claws and the bursting rock while it wakes, its feet as they come down. They lie where the claw, stone or foot is drawn, only while it comes fast; the server decides.
 -- Dependencies: BoulderReach (where they are), BoulderData.Hits (what they do), BoulderClips.Info, BoulderFeet (the order of the shuffle), Kinematics, CreatureService's World (handed over).
--- Public: beat(world, b, way?, gone?, since) (every beat, while it wakes or walks); lines(who, seconds) -> { { by, a, b, radius } }: the boxes of the waking at that second, from the spot under it, for tests and pictures; foot(who, leg, origin, way, gone, ground) -> a, b, radius | nil.
+-- Public: beat(world, b, way?, since) (every beat, while it wakes or walks); lines(who, seconds) -> { { by, a, b, radius } }: the boxes of the waking at that second, from the spot under it, for tests and pictures; foot(who, leg, origin, way, gone, ground) -> a, b, radius | nil.
 --
 -- A blow meets a person once, also when it was dodged. It hunts nobody: whoever stands clear of it is never touched.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -101,7 +101,7 @@ local function meets(char: Model, a: Vector3, b: Vector3, was: Vector3?, radius:
 	return KIN.segDist(a, b, low, high) <= thick or (was ~= nil and KIN.segDist(was, b, low, high) <= thick)
 end
 
-function BoulderHits.beat(world: any, b: any, way: any?, gone: number?, since: number)
+local function look(world: any, b: any, way: any?, gone: number?, since: number)
 	local own, who = b.own, DATA.Who[b.kind]
 	local near = world.around(b.root.Position, DATA.Kinds[b.kind].wide * CFG.Near)
 	if #near == 0 then
@@ -133,6 +133,18 @@ function BoulderHits.beat(world: any, b: any, way: any?, gone: number?, since: n
 		end
 	end
 	own.tips = tips
+end
+
+-- When the server was held up it looks at the moments it missed as well: a claw is past in a tenth of a second.
+function BoulderHits.beat(world: any, b: any, way: any?, since: number)
+	local own = b.own
+	local last = if own.walks == (way ~= nil) and own.looked then own.looked else since
+	own.walks, own.looked = way ~= nil, since
+	local missed = math.clamp(since - last, 0, CFG.Missed)
+	for n = math.max(math.ceil(missed / CFG.Step), 1) - 1, 0, -1 do
+		local moment = since - n * CFG.Step
+		look(world, b, way, if way then way:gone(moment) else nil, moment)
+	end
 end
 
 return BoulderHits

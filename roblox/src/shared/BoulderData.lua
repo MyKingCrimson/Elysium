@@ -37,6 +37,7 @@ BoulderData.Hits = {
 	Low = 1.9, High = 1.2, Body = 1.1, -- the body a blow has to reach, as HITBOX-RULES has it (HitboxData.Body + Margin): studs under and over the middle, and half as wide
 	Near = 1.6, -- of its width: people farther off are not looked at
 	Ray = 16, -- studs over and under the road the ground is looked for
+	Step = 1 / 30, Missed = 0.5, -- after a held-up server beat it looks at the missed time in such steps, at most so many seconds back
 	Each = 0.4, Down = 0.7, -- of the shuffle before it sets out: the share one foot takes (as in BoulderFeet), and from where on that foot comes down
 }
 

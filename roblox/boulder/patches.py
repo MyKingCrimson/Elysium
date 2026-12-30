@@ -31,6 +31,34 @@ end
 CreaturePoses.ElderMind = '''),
 ]
 CLIENT = [
+(r'''local function add(inst: Instance)
+''',
+r'''-- [ElysiumBoulder] a creature that lies far off streams in when the player comes near, and not before: it is waited for as long as it is there.
+local function arrived(inst: Instance, name: string): Instance?
+	local found = inst:FindFirstChild(name)
+	while not found and inst:IsDescendantOf(workspace) do found = inst:WaitForChild(name, 20) end
+	return found
+end
+
+local function add(inst: Instance)
+'''),
+(r'''	local root = inst:WaitForChild("HumanoidRootPart", 20)
+	local hum = inst:WaitForChild("Humanoid", 20)
+	local skin = inst:WaitForChild(def.body, 20)
+''',
+r'''	local root = arrived(inst, "HumanoidRootPart")
+	local hum = arrived(inst, "Humanoid")
+	local skin = arrived(inst, def.body)
+'''),
+(r'''		local at = body.root.Position
+''',
+r'''		if body.root.Parent ~= body.model then -- [ElysiumBoulder] it streamed out; what comes back may be another part
+			local root = body.model:FindFirstChild("HumanoidRootPart")
+			if not (root and root:IsA("BasePart")) then continue end
+			body.root = root
+		end
+		local at = body.root.Position
+'''),
 (r'''		local dist = (at - eye.Position).Magnitude
 ''',
 r'''		local dist = (at - eye.Position).Magnitude

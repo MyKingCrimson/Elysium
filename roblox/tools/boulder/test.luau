@@ -231,6 +231,12 @@ function PARTS.hits()
 	local function told(p) local s = "" for _, h in p.hurt do s ..= string.format(" %.1f s: %d", h[1] - t0, h[2]) end return if s == "" then " nothing" else s end
 	print(string.format("%s waking: claw boxes at most %.2f studs off the drawn claw (%d pictures); in the claw's way:%s; by the bursting rock:%s; a step out of reach:%s", who, off, n, told(folk.claw), told(folk.slab), told(folk.clear)))
 	assert(#folk.clear.hurt == 0, "clear") assert(#folk.claw.hurt > 0 or #folk.slab.hurt > 0) assert(off < 1.5, "claw box off")
+	-- a server that is held up, four beats a second: the claw that passes in a tenth of a second still meets him once
+	local slow = 0
+	local held = { own = { at = lies }, kind = place.kind, model = k, root = root }
+	folk.claw.root.CFrame = CFrame.new(folk.claw.at)
+	for beat = 0, 40 do HITS.beat({ around = function() return { folk.claw.char } end, combat = function() slow += 1 end }, held, nil, beat * 0.25) end
+	print(string.format("%s held-up server: %d blows on him in the claw's way", who, slow)) assert(slow > 0, "slow server")
 	-- on the road: each foot's box against the drawn foot; one stands under a foot's third step, one beside it, one dodges
 	local leg for name in info.feet do if not leg or name < leg then leg = name end end
 	local spot = way:foot(info, leg, 3) spot = Vector3.new(spot.X, LAND(spot.X, spot.Z) + 3, spot.Z)
@@ -273,7 +279,7 @@ function PARTS.hits()
 	print(string.format("%s walking: foot boxes %.2f studs off the drawn foot at most, %.2f in the middle (%d); under the foot:%s; %.1f studs beside it:%s", who, worst, sum / m, m, told(folk.under), away - 0.5, told(folk.beside)))
 	assert(#folk.under.hurt > 0, "the foot hurts") assert(#folk.beside.hurt == 0, "beside it")
 	assert(#folk.dodges.hurt == #folk.under.hurt - 1, "the dodged blow is spent, the next is not")
-	local c = CLOCK() for _ = 1, 600 do HITS.beat({ around = function() return { folk.under.char, folk.beside.char } end, combat = function() end }, { own = { at = lies }, kind = place.kind, model = k, root = root }, nil, nil, 7) end
+	local c = CLOCK() for _ = 1, 600 do HITS.beat({ around = function() return { folk.under.char, folk.beside.char } end, combat = function() end }, { own = { at = lies }, kind = place.kind, model = k, root = root }, nil, 7) end
 	print(string.format("cost: %.4f ms a beat, waking, two people near", (CLOCK() - c) / 600 * 1000))
 	SERVICE.clear()
 end

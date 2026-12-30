@@ -162,9 +162,9 @@ end
 function BoulderMind.beat(b: any, now: number)
 	local since = now - b.since
 	if b.mode == "waking" then
-		HITS.beat(World, b, nil, nil, since)
+		HITS.beat(World, b, nil, since)
 	elseif b.mode == "walking" and b.own.way then
-		HITS.beat(World, b, b.own.way, b.own.way:gone(since - LIFE.Set), since - LIFE.Set)
+		HITS.beat(World, b, b.own.way, since - LIFE.Set)
 	end
 end
 

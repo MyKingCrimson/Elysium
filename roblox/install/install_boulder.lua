@@ -246,6 +246,7 @@ BoulderData.Hits = {
 	Low = 1.9, High = 1.2, Body = 1.1, -- the body a blow has to reach, as HITBOX-RULES has it (HitboxData.Body + Margin): studs under and over the middle, and half as wide
 	Near = 1.6, -- of its width: people farther off are not looked at
 	Ray = 16, -- studs over and under the road the ground is looked for
+	Step = 1 / 30, Missed = 0.5, -- after a held-up server beat it looks at the missed time in such steps, at most so many seconds back
 	Each = 0.4, Down = 0.7, -- of the shuffle before it sets out: the share one foot takes (as in BoulderFeet), and from where on that foot comes down
 }
 
@@ -2087,7 +2088,7 @@ table.insert(NEW, { path = 'ServerScriptService.BoulderHits', class = 'ModuleScr
 --!strict
 -- Purpose: the unseen hitboxes of a boulder crab: its claws and the bursting rock while it wakes, its feet as they come down. They lie where the claw, stone or foot is drawn, only while it comes fast; the server decides.
 -- Dependencies: BoulderReach (where they are), BoulderData.Hits (what they do), BoulderClips.Info, BoulderFeet (the order of the shuffle), Kinematics, CreatureService's World (handed over).
--- Public: beat(world, b, way?, gone?, since) (every beat, while it wakes or walks); lines(who, seconds) -> { { by, a, b, radius } }: the boxes of the waking at that second, from the spot under it, for tests and pictures; foot(who, leg, origin, way, gone, ground) -> a, b, radius | nil.
+-- Public: beat(world, b, way?, since) (every beat, while it wakes or walks); lines(who, seconds) -> { { by, a, b, radius } }: the boxes of the waking at that second, from the spot under it, for tests and pictures; foot(who, leg, origin, way, gone, ground) -> a, b, radius | nil.
 --
 -- A blow meets a person once, also when it was dodged. It hunts nobody: whoever stands clear of it is never touched.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -2187,7 +2188,7 @@ local function meets(char: Model, a: Vector3, b: Vector3, was: Vector3?, radius:
 	return KIN.segDist(a, b, low, high) <= thick or (was ~= nil and KIN.segDist(was, b, low, high) <= thick)
 end
 
-function BoulderHits.beat(world: any, b: any, way: any?, gone: number?, since: number)
+local function look(world: any, b: any, way: any?, gone: number?, since: number)
 	local own, who = b.own, DATA.Who[b.kind]
 	local near = world.around(b.root.Position, DATA.Kinds[b.kind].wide * CFG.Near)
 	if #near == 0 then
@@ -2219,6 +2220,18 @@ function BoulderHits.beat(world: any, b: any, way: any?, gone: number?, since: n
 		end
 	end
 	own.tips = tips
+end
+
+-- When the server was held up it looks at the moments it missed as well: a claw is past in a tenth of a second.
+function BoulderHits.beat(world: any, b: any, way: any?, since: number)
+	local own = b.own
+	local last = if own.walks == (way ~= nil) and own.looked then own.looked else since
+	own.walks, own.looked = way ~= nil, since
+	local missed = math.clamp(since - last, 0, CFG.Missed)
+	for n = math.max(math.ceil(missed / CFG.Step), 1) - 1, 0, -1 do
+		local moment = since - n * CFG.Step
+		look(world, b, way, if way then way:gone(moment) else nil, moment)
+	end
 end
 
 return BoulderHits
@@ -2388,9 +2401,9 @@ end
 function BoulderMind.beat(b: any, now: number)
 	local since = now - b.since
 	if b.mode == "waking" then
-		HITS.beat(World, b, nil, nil, since)
+		HITS.beat(World, b, nil, since)
 	elseif b.mode == "walking" and b.own.way then
-		HITS.beat(World, b, b.own.way, b.own.way:gone(since - LIFE.Set), since - LIFE.Set)
+		HITS.beat(World, b, b.own.way, since - LIFE.Set)
 	end
 end
 
@@ -2637,6 +2650,34 @@ for _, kind in (require(ReplicatedStorage:WaitForChild("BoulderData")) :: any).O
 end
 CreaturePoses.ElderMind = ]=] } } })
 table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.CreatureClient', hunks = { { [=[
+local function add(inst: Instance)
+]=], [=[
+-- [ElysiumBoulder] a creature that lies far off streams in when the player comes near, and not before: it is waited for as long as it is there.
+local function arrived(inst: Instance, name: string): Instance?
+	local found = inst:FindFirstChild(name)
+	while not found and inst:IsDescendantOf(workspace) do found = inst:WaitForChild(name, 20) end
+	return found
+end
+
+local function add(inst: Instance)
+]=] }, { [=[
+	local root = inst:WaitForChild("HumanoidRootPart", 20)
+	local hum = inst:WaitForChild("Humanoid", 20)
+	local skin = inst:WaitForChild(def.body, 20)
+]=], [=[
+	local root = arrived(inst, "HumanoidRootPart")
+	local hum = arrived(inst, "Humanoid")
+	local skin = arrived(inst, def.body)
+]=] }, { [=[
+		local at = body.root.Position
+]=], [=[
+		if body.root.Parent ~= body.model then -- [ElysiumBoulder] it streamed out; what comes back may be another part
+			local root = body.model:FindFirstChild("HumanoidRootPart")
+			if not (root and root:IsA("BasePart")) then continue end
+			body.root = root
+		end
+		local at = body.root.Position
+]=] }, { [=[
 		local dist = (at - eye.Position).Magnitude
 ]=], [=[
 		local dist = (at - eye.Position).Magnitude
