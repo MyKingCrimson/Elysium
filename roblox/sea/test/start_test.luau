@@ -262,7 +262,7 @@ return function(mods: { [string]: (any) -> any }, theme: (any) -> any, real: any
 			G.script.Parent = home
 			return m
 		end
-		for _, name in { "SeaConfig", "SeaBedData", "SeaShoreData", "SeaField", "SeaWhirl", "Sea", "SeaLight", "SeaClear", "SeaSurface", "SeaFar", "SeaClock" } do env.shared(name) end
+		for _, name in { "SeaConfig", "SeaBedData", "SeaShoreData", "SeaField", "SeaWhirl", "Sea", "SeaLight", "SeaClear", "SeaSurface", "SeaChurn", "SeaFar", "SeaClock" } do env.shared(name) end
 		S = env.shared("Sea")
 		return env
 	end
