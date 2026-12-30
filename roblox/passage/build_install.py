@@ -1,7 +1,7 @@
 """Builds roblox/install/install_passage.lua (Edit mode, command bar). Usage: python3 build_install.py"""
 import os
 HERE = os.path.dirname(os.path.abspath(__file__))
-JOBS = [('ReplicatedStorage', 'Passage', 'ModuleScript', n, n + '.lua') for n in ('PassageConfig', 'PassageCore', 'PassageRide', 'PassageView')] + [
+JOBS = [('ReplicatedStorage', 'Passage', 'ModuleScript', n, n + '.lua') for n in ('PassageConfig', 'PassageCore', 'PassageRide', 'PassageStandIn', 'PassageView')] + [
     ('ServerScriptService', '', 'ModuleScript', 'PassageService', 'PassageService.lua'), ('ServerScriptService', '', 'Script', 'PassageServer', 'PassageServer.server.lua'),
     ('StarterPlayerScripts', '', 'LocalScript', 'PassageClient', 'PassageClient.client.lua')]
 def quote(s): assert ']===]' not in s; return '[===[\n' + s + ']===]'

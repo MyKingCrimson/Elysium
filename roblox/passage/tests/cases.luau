@@ -49,7 +49,7 @@ local function world(kind, lat, opts)
 			if mods[n] == nil then mods[n] = SRC[n](m.env, inst, req) end
 			return mods[n]
 		end
-		for _, n in { "PassageConfig", "PassageCore", "PassageRide", "PassageService", "PassageView" } do local s = load_(n) m[n] = s end
+		for _, n in { "PassageConfig", "PassageCore", "PassageRide", "PassageStandIn", "PassageService", "PassageView" } do local s = load_(n) m[n] = s end
 		m.req = req
 		m.addPlayer = function(uid)
 			local p = own(uid, new("Player", m.rs, { Name = uid }))
@@ -156,7 +156,7 @@ local function chase(label, lat, plan, seconds, opts)
 			local mine = rootOn(W, me, me)
 			for o in lat do
 				if o ~= me and math.abs(s[o] - s[me]) < 45 and s[me] > 20 and s[me] < 200 then
-					local seen = rootOn(W, me, o)
+					local seen = W[me].view.drawnAt(rootOn(W, me, o))
 					local key = me .. o
 					local gone = sideOf(seen.Position) ~= sideOf(mine.Position)
 					if not gone then
@@ -242,7 +242,7 @@ do -- a cart and a foe that the server moves
 		local r = W.server.uid["foe.root"]
 		W.server.run.Heartbeat:Connect(function() local x = 20 * Sim.now - 75 if x > 0 then local b = BASE[sideOf(r.Position)] r.CFrame = cf(b * pointAt(x), b.r) end end)
 		W.foeLost = 0
-		W.lookToo = function() local x = 20 * Sim.now - 75 if x > 5 and x < 195 and sideOf(W.ann.uid["foe.root"].Position) ~= sideOf(rootOn(W, "ann", "ann").Position) then W.foeLost += 1 end end
+		W.lookToo = function() local x = 20 * Sim.now - 75 if x > 5 and x < 195 and sideOf(W.ann.view.drawnAt(W.ann.uid["foe.root"]).Position) ~= sideOf(rootOn(W, "ann", "ann").Position) then W.foeLost += 1 end end
 	end })
 	check("the foe never vanishes", W.foeLost == 0, W.foeLost .. " pictures")
 end

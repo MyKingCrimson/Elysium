@@ -295,12 +295,125 @@ end
 
 return PassageRide
 ]===] },
+	{ "ReplicatedStorage", "Passage", "ModuleScript", "PassageStandIn", [===[
+--!strict
+-- Purpose: a likeness of somebody else (or a thing), shown in the copy of a way we have just changed to, for the fraction of a second
+--   until their own move reaches this machine. The real body is never touched: Studio showed (Dec 30) that a machine which writes the
+--   place of a body it does not own stops hearing where that body goes, for as long as it writes and 0.2 s longer.
+-- Dependencies: none.
+-- Public: make(sources) -> standIn; standIn:show(offset): stands where offset * the real parts are, with their pose; :hide(); :destroy().
+
+local CollectionService = game:GetService("CollectionService")
+
+local PassageStandIn = {}
+PassageStandIn.__index = PassageStandIn
+
+export type StandIn = typeof(setmetatable({} :: { models: { Instance }, real: { BasePart }, like: { BasePart }, at: { CFrame }, up: boolean }, PassageStandIn))
+
+local folder: Folder?
+local function home(): Folder
+	local now = folder
+	if not now or not now.Parent then
+		now = Instance.new("Folder")
+		now.Name = "PassageStandIns"
+		now.Parent = workspace
+		folder = now
+	end
+	return now :: Folder
+end
+
+-- everything that acts by itself goes: what is left only shows
+local function still(d: Instance): boolean
+	return not (d:IsA("LuaSourceContainer") or d:IsA("Sound") or d:IsA("Constraint") or d:IsA("NoCollisionConstraint") or d:IsA("JointInstance")
+		or d:IsA("WeldConstraint") or d:IsA("Animator") or d:IsA("ProximityPrompt") or d:IsA("Trail"))
+end
+
+local function pair(real: Instance, like: Instance, a: { BasePart }, b: { BasePart })
+	if real:IsA("BasePart") and like:IsA("BasePart") then
+		like.Anchored, like.CanCollide, like.CanTouch, like.CanQuery = true, false, false, false
+		table.insert(a, real)
+		table.insert(b, like)
+	elseif like:IsA("Humanoid") then -- stays for the clothes it draws
+		like.EvaluateStateMachine, like.BreakJointsOnDeath, like.RequiresNeck = false, false, false
+		like.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	end
+	for _, tag in CollectionService:GetTags(like) do
+		CollectionService:RemoveTag(like, tag)
+	end
+	-- a copy keeps the order of the children and leaves out those that may not be copied
+	local theirs = like:GetChildren()
+	local n = 0
+	for _, child in real:GetChildren() do
+		if child.Archivable then
+			n += 1
+			local twin = theirs[n]
+			if not twin or twin.ClassName ~= child.ClassName then
+				break
+			elseif still(twin) then
+				pair(child, twin, a, b)
+			else
+				twin:Destroy()
+			end
+		end
+	end
+end
+
+function PassageStandIn.make(sources: { Instance }): StandIn
+	local self = setmetatable({ models = {}, real = {}, like = {}, at = {}, up = false }, PassageStandIn)
+	for _, source in sources do
+		local may = source.Archivable
+		source.Archivable = true
+		local model = source:Clone()
+		source.Archivable = may
+		if model then
+			model.Name = "StandIn"
+			pair(source, model, self.real, self.like)
+			table.insert(self.models, model)
+		end
+	end
+	return self
+end
+
+function PassageStandIn.show(self: StandIn, offset: CFrame)
+	for i, part in self.real do
+		self.at[i] = offset * part.CFrame
+	end
+	workspace:BulkMoveTo(self.like, self.at, Enum.BulkMoveMode.FireCFrameChanged)
+	if not self.up then
+		self.up = true
+		for _, model in self.models do
+			model.Parent = home()
+		end
+	end
+end
+
+function PassageStandIn.hide(self: StandIn)
+	if self.up then
+		self.up = false
+		for _, model in self.models do
+			model.Parent = nil
+		end
+	end
+end
+
+function PassageStandIn.destroy(self: StandIn)
+	for _, model in self.models do
+		model:Destroy()
+	end
+	table.clear(self.models)
+	table.clear(self.real)
+	table.clear(self.like)
+end
+
+return PassageStandIn
+]===] },
 	{ "ReplicatedStorage", "Passage", "ModuleScript", "PassageView", [===[
 --!strict
 -- Purpose: the player's side of a way: says what is loaded, makes the change between the two copies so that nobody sees it,
 --   opens doors, slides the shaft past a lift.
--- Dependencies: PassageConfig, RemoteEvent PassageEvent, Workspace.Passages.
+-- Dependencies: PassageConfig, PassageCore, PassageStandIn, RemoteEvent PassageEvent, Workspace.Passages.
 -- Public: start(), onShift(fn(delta, id)): for whatever remembers a place in the world (camera smoothing, a dash, an aim),
+--   drawnAt(root) -> CFrame, where somebody else is drawn,
 --   along(): (id?, 0..1), how far through the way you are, the same number in both copies: drive light, fog and sound from it.
 
 local Players = game:GetService("Players")
@@ -310,11 +423,12 @@ local TweenService = game:GetService("TweenService")
 
 local Config = require(script.Parent:WaitForChild("PassageConfig")) :: any
 local Core = require(script.Parent:WaitForChild("PassageCore")) :: any
+local StandIn = require(script.Parent:WaitForChild("PassageStandIn")) :: any
 
 local PassageView = {}
 
 type Near = { id: string, parts: number, radius: number, ends: { [string]: Vector3 }, counts: { [string]: number }, level: { [string]: number }, rings: number, speed: number, path: { Vector3 }?, length: number }
-type Cover = { root: BasePart, delta: CFrame, shown: CFrame, vel: Vector3, stop: number, raw: CFrame?, set: CFrame?, near: number }
+type Cover = { root: BasePart, delta: CFrame, shown: CFrame, vel: Vector3, stop: number, near: number, stand: any }
 
 local player = Players.LocalPlayer
 local event: RemoteEvent
@@ -505,13 +619,22 @@ local function holds(mover: Instance): boolean
 	return mover == char or (hum ~= nil and hum.SeatPart ~= nil and (hum.SeatPart :: Instance):IsDescendantOf(mover))
 end
 
-local function shift(id: string, to: string, at: number, delta: CFrame, movers: { any })
-	while workspace:GetServerTimeNow() < at do
-		RunService.Heartbeat:Wait()
+-- who sits on it, for a horse or a cart
+local function riders(mover: Instance): { Instance }
+	local list: { Instance } = { mover }
+	for _, p in Players:GetPlayers() do
+		local char = p.Character
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		local seat = hum and hum.SeatPart
+		if char and char ~= mover and seat and seat:IsDescendantOf(mover) then
+			table.insert(list, char)
+		end
 	end
-	local target = copyOf(id, to)
-	local origin = copyOf(id, if to == "A" then "B" else "A")
-	local mine = false
+	return list
+end
+
+local function shift(id: string, to: string, at: number, delta: CFrame, movers: { any })
+	local own: { { mover: PVInstance, root: BasePart } }, waiting: { Cover } = {}, {}
 	for _, entry in movers do
 		local mover = entry.mover
 		if typeof(mover) ~= "Instance" or not mover:IsA("PVInstance") or not mover:IsDescendantOf(workspace) then
@@ -520,21 +643,43 @@ local function shift(id: string, to: string, at: number, delta: CFrame, movers: 
 		local root: BasePart? = if mover:IsA("BasePart") then mover else (mover:FindFirstChild("HumanoidRootPart") or (mover :: any).PrimaryPart) :: any
 		if not root then
 			continue
+		elseif holds(mover) then
+			table.insert(own, { mover = mover, root = root })
+			continue
 		end
-		clearTrails(mover)
-		if holds(mover) then
-			mine = true
-			local vel, spin = root.AssemblyLinearVelocity, root.AssemblyAngularVelocity
-			mover:PivotTo(delta * mover:GetPivot())
-			root.AssemblyLinearVelocity = delta.Rotation * vel
-			root.AssemblyAngularVelocity = delta.Rotation * spin
-		end
-		if mover ~= player.Character then -- also the horse we only sit behind on: it is somebody else's to move
-			local cf = if holds(mover) then root.CFrame else delta * root.CFrame
-			covers[root] = { root = root, delta = delta, shown = cf, vel = if holds(mover) then root.AssemblyLinearVelocity else delta.Rotation * root.AssemblyLinearVelocity, stop = os.clock() + Config.Shift.Cover, near = 0 }
+		-- the likeness is made before the change, one a frame, and waits where it will be needed: nobody looks there yet
+		local stand = StandIn.make(riders(mover))
+		stand:show(delta)
+		table.insert(waiting, { root = root, delta = delta, shown = root.CFrame, vel = root.AssemblyLinearVelocity, stop = at, near = 0, stand = stand })
+		if workspace:GetServerTimeNow() < at then
+			RunService.Heartbeat:Wait()
 		end
 	end
-	if mine then
+	while workspace:GetServerTimeNow() < at do
+		RunService.Heartbeat:Wait()
+	end
+	local target = copyOf(id, to)
+	local origin = copyOf(id, if to == "A" then "B" else "A")
+	for _, o in own do
+		clearTrails(o.mover)
+		local vel, spin = o.root.AssemblyLinearVelocity, o.root.AssemblyAngularVelocity
+		o.mover:PivotTo(delta * o.mover:GetPivot())
+		o.root.AssemblyLinearVelocity = delta.Rotation * vel
+		o.root.AssemblyAngularVelocity = delta.Rotation * spin
+	end
+	for _, c in waiting do
+		if covers[c.root] then
+			covers[c.root].stand:destroy()
+		end
+		-- a message that came late: they may be over there already
+		local there = target and target.PrimaryPart and origin and origin.PrimaryPart
+			and (c.root.Position - target.PrimaryPart.Position).Magnitude < (c.root.Position - origin.PrimaryPart.Position).Magnitude
+		c.shown = if there then c.root.CFrame else delta * c.root.CFrame
+		c.vel = if there then c.root.AssemblyLinearVelocity else delta.Rotation * c.root.AssemblyLinearVelocity
+		c.stop = os.clock() + Config.Shift.Cover
+		covers[c.root] = c
+	end
+	if #own > 0 then
 		local cam = workspace.CurrentCamera
 		cam.CFrame = delta * cam.CFrame
 		cam.Focus = delta * cam.Focus
@@ -545,38 +690,43 @@ local function shift(id: string, to: string, at: number, delta: CFrame, movers: 
 	end
 end
 
--- Somebody else's move reaches this machine a moment later than our own. Until then they are drawn where they really are:
--- set just before the picture, put back before the physics, so nothing fights with their own machine.
+-- Somebody else's move reaches this machine a moment later than our own. Until then their likeness goes on where they really are.
 local function drawCovers(dt: number)
 	for root, c in covers do
 		if not root.Parent or os.clock() > c.stop then
+			c.stand:destroy()
 			covers[root] = nil
 			continue
 		end
 		local raw = root.CFrame
 		local guess = c.shown + c.vel * dt
 		if (raw.Position - guess.Position).Magnitude < Config.Shift.Near then
+			if c.near == 0 then
+				clearTrails(if root.Parent:IsA("Model") then root.Parent else root) -- the blade's ribbon would hang between the two places
+			end
 			c.near += dt -- arrived by itself; watched a moment longer, a late message can still throw it back
-			c.shown, c.raw, c.set = raw, nil, nil
+			c.shown, c.vel = raw, root.AssemblyLinearVelocity
+			c.stand:hide()
 			if c.near > 0.25 then
+				c.stand:destroy()
 				covers[root] = nil
 			end
 			continue
 		end
 		local moved = c.delta * raw
-		c.shown = if (moved.Position - guess.Position).Magnitude < Config.Shift.Near then moved else guess
-		c.raw, c.set = raw, c.shown
-		root.CFrame = c.shown
+		if (moved.Position - guess.Position).Magnitude < Config.Shift.Near then
+			c.shown, c.vel = moved, c.delta.Rotation * root.AssemblyLinearVelocity
+		else
+			c.shown = guess -- between the two places: the engine glides from one to the other for a picture or two
+		end
+		c.stand:show(c.shown * raw:Inverse())
 	end
 end
 
-local function putBack()
-	for root, c in covers do
-		if c.raw and c.set and root.CFrame == c.set then
-			root.CFrame = c.raw
-		end
-		c.raw, c.set = nil, nil
-	end
+-- Where somebody is drawn at this moment. For anything on this machine that measures to somebody else (an aim, a name over a head).
+function PassageView.drawnAt(root: BasePart): CFrame
+	local c = covers[root]
+	return if c then c.shown else root.CFrame
 end
 
 -- the cabin stands still, the shaft slides past: nobody has to be carried, so nobody shakes
@@ -629,7 +779,6 @@ function PassageView.start()
 		end
 		slide(dt)
 	end)
-	RunService.Stepped:Connect(putBack) -- smooth: ok started once, lives as long as the game
 end
 
 return PassageView
