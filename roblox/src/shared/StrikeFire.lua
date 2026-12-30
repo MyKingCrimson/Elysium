@@ -10,10 +10,10 @@ local MAX_DT = 1 / 30
 type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean }
 type Wound = { limb: BasePart, at: Vector3, along: Vector3, out: Vector3, born: number }
 type Tongue = { a: number, next: number, tall: number }
-type Patch = { at: Vector3, wide: number, born: number, lives: number, next: number, mood: number }
+type Patch = { at: Vector3, way: number, turn: number, wait: number, born: number, lives: number, next: number, mood: number, change: number, went: number, wide: number }
 type Fire = {
 	target: Model, from: Model?, foot: Vector3, normal: Vector3, way: Vector3, hits: number, last: number, heat: number, owed: number, ate: number,
-	wounds: { Wound }, reach: number, want: number, pace: number, breath: number, fed: number?, edge: { Tongue }, touch: any, over: boolean, inner: number, patches: { Patch }, spots: number, wild: number, side: number,
+	wounds: { Wound }, reach: number, want: number, pace: number, breath: number, fed: number?, edge: { Tongue }, touch: any, over: boolean, inner: number, patches: { Patch }, spots: number, wild: number, side: number, hush: number,
 }
 
 local StrikeHeavy = require((script.Parent :: Instance):WaitForChild("StrikeHeavy")) :: any
@@ -45,11 +45,11 @@ local function flame(row: any, name: string, foot: Vector3, size: number, carry:
 end
 
 -- A flame that leaps from one place to another: its head tears ahead, its tail lets go and follows, and it writhes on the way.
-local function leap(row: any, from: () -> Vector3, to: () -> Vector3, high: number, flight: number, wide: number, landed: ((at: Vector3) -> ())?)
+local function leap(row: any, from: () -> Vector3, to: () -> Vector3, high: number, flight: number, wide: number, landed: ((at: Vector3) -> ())?, breaks: number?)
 	local L = row.Leap
 	local q = kit.host.level()
 	local arrive = function()
-		if landed then landed(to()) end
+		if landed and not breaks then landed(to()) end
 	end
 	if ropes >= L.Most[q] then
 		after(flight, arrive) -- too many in the air: it still catches there
@@ -61,7 +61,7 @@ local function leap(row: any, from: () -> Vector3, to: () -> Vector3, high: numb
 	local emission = if kit.isNight() then L.Night else L.Day
 	for i = 1, n do
 		links[i] = kit.takeLink(kit.image("FireRope"), L.Tint, emission, L.Z, 4)
-		links[i].beam.Brightness = L.Bright
+		links[i].beam.Brightness = lerp(L.Bright, L.Head, (i / n) ^ 2)
 	end
 	local t0, phase, side = os.clock(), math.random() * 6, aside(UP) * FLAT
 	side = unit(side, Vector3.xAxis)
@@ -82,6 +82,14 @@ local function leap(row: any, from: () -> Vector3, to: () -> Vector3, high: numb
 				there = true
 				arrive()
 			end
+			if breaks and t >= breaks then
+				-- it tears in the air and comes down as burning scraps
+				for i = 1, n do
+					local p = at(lerp(tail, head, i / n), a, b, now)
+					kit.burst(row, if i == n then { "Scrap", "Molten" } else { "Scrap" }, p, unit(b - a + UP * 2, UP), Vector3.zero, 1, lerp(0.7, 1.2, math.random()))
+				end
+				return false
+			end
 			if tail >= 0.98 then return false end
 			local total = 0
 			for i, link in links do
@@ -100,7 +108,7 @@ local function leap(row: any, from: () -> Vector3, to: () -> Vector3, high: numb
 				link.beam.FaceCamera = true
 				link.beam.CurveSize0, link.beam.CurveSize1 = far / 3, far / 3
 				-- drawn out thin behind, thick just before its head, and the head comes to a point
-				local function full(k: number): number return (0.12 + 0.88 * k ^ 0.8) * math.min(1, (1 - k) / 0.16 + 0.12) end
+				local function full(k: number): number return (0.1 + 0.9 * k ^ 1.15) * math.min(1, (1 - k) / 0.1 + 0.2) end
 				link.beam.Width0, link.beam.Width1 = wide * full(s0), wide * full(s1)
 				link.beam.TextureLength = far / L.Picture
 				link.beam:SetTextureOffset((start + total / L.Picture - now * L.Flow) % 1)
@@ -244,14 +252,14 @@ local function spot(row: any, f: Fire, at: Vector3, wide: number)
 end
 
 -- Somewhere on the ground round `from` that this fire fancies, but never toward the one who struck.
-local function fancy(row: any, f: Fire, from: Vector3, out: { number }): Vector3
+local function fancy(row: any, f: Fire, from: Vector3, out: { number }, stray: number?): Vector3
 	local striker = if f.from then kit.rootOf(f.from) else nil
 	local way, far = around(math.random() * 2 * math.pi), between(out)
 	-- more often to the sides of this player's view than straight away from it, where nobody would see it go
 	local camera = workspace.CurrentCamera
 	if camera then
 		f.side = -f.side
-		way = unit(way * 0.75 + unit(camera.CFrame.RightVector * FLAT, Vector3.xAxis) * f.side, way)
+		way = unit(way * (stray or 0.75) + unit(camera.CFrame.RightVector * FLAT, Vector3.xAxis) * f.side, way)
 	end
 	if striker then
 		local toward = unit((striker.Position - from) * FLAT, Vector3.xAxis)
@@ -260,14 +268,54 @@ local function fancy(row: any, f: Fire, from: Vector3, out: { number }): Vector3
 	return help.onSlope(f.foot, f.normal, from.X + way.X * far, from.Z + way.Z * far)
 end
 
-local function catch(row: any, f: Fire, at: Vector3, wide: number, lives: number)
+-- It catches here, and does not stay: it creeps off through the grass (burn() moves it).
+local function catch(row: any, f: Fire, at: Vector3, wide: number, lives: number, way: number?)
 	local now = os.clock()
 	if #f.patches >= row.Patch.Most[kit.host.level()] then table.remove(f.patches, 1) end
-	table.insert(f.patches, { at = at, wide = wide, born = now, lives = lives, next = now, mood = math.random() * 6 })
+	table.insert(f.patches, { at = at, way = way or math.random() * 2 * math.pi, turn = 0, wait = 0, born = now, lives = lives, next = now, mood = 1, change = now + 0.08, went = 0, wide = wide })
 	spot(row, f, at, wide)
 end
 
--- Where it comes down it catches, throws up its arms, and often runs on by itself: it doubles back, stops, darts off.
+-- One step of such a fire: it leans the way it creeps, doubles back, all but dies, flares up, splits in two.
+local function creep(row: any, f: Fire, p: Patch, now: number, dt: number, shut: (at: Vector3) -> boolean)
+	local P = row.Patch
+	local age = (now - p.born) / p.lives
+	if now >= p.change then
+		p.change = now + between(P.Mood)
+		local roll = math.random()
+		p.mood = if roll < 0.32 then 0.15 elseif roll < 0.62 then 0.55 else lerp(0.95, 1.4, math.random())
+		if math.random() < 0.3 then p.way += (math.random() - 0.5) * 3.4 end
+		if p.mood > 0.9 and age < 0.5 and p.wide > 0.6 and math.random() < P.Splits then
+			p.wide *= 0.75
+			catch(row, f, p.at, p.wide, p.lives * 0.7, p.way + (if math.random() < 0.5 then 1.4 else -1.4))
+		end
+	end
+	p.turn = math.clamp(p.turn + (math.random() - 0.5) * P.Wild * dt, -9, 9)
+	p.way += p.turn * dt
+	local go = lerp(P.Speed[1], P.Speed[2], math.min(1, p.mood)) * (1 - 0.7 * age) * dt
+	local far = p.at + around(p.way) * go
+	local striker = if f.from then kit.rootOf(f.from) else nil
+	if striker and ((far - striker.Position) * FLAT).Magnitude < row.Clear then
+		p.way += 2
+		return
+	end
+	p.at = help.onSlope(f.foot, f.normal, far.X, far.Z)
+	p.went += go
+	if p.went > P.Trail then
+		p.went = 0
+		spot(row, f, p.at, p.wide * lerp(0.45, 0.8, math.random()))
+	end
+	if now < p.next then return end
+	p.next = now + lerp(0.13, 0.055, math.min(1, p.mood))
+	local size = p.mood * p.wide * lerp(0.75, 1.15, math.random()) * (1 - 0.6 * age)
+	if shut(p.at) then size = math.min(size, row.Edge.Before) end
+	local lean = unit(around(p.way + (math.random() - 0.5) * 1.2) * between(P.Lean) + UP, UP)
+	local at = p.at - around(p.way) * (0.5 * math.random()) + aside(lean) * ((math.random() - 0.5) * 0.6 * p.wide)
+	kit.burst(row, { "Creep" }, at + lean * (row.Puffs.Creep.Size[1] * size * row.Foot), lean, gust(row, now), 1, size)
+	if math.random() < 0.2 then kit.burst(row, { "Fly" }, at + UP * 0.4, UP, Vector3.zero, 1, 1) end
+end
+
+-- Where it comes down it catches, throws up its arms, and either leaps on or creeps away.
 local function lands(row: any, f: Fire, at: Vector3, size: number, again: number)
 	if f.over then return end
 	local P = row.Patch
@@ -280,62 +328,20 @@ local function lands(row: any, f: Fire, at: Vector3, size: number, again: number
 			local next_ = fancy(row, f, at, row.Leap.Skip)
 			leap(row, function(): Vector3 return at + UP * 0.3 end, function(): Vector3 return next_ + UP * 0.2 end, lerp(1, 3, math.random()), between(row.Leap.Flight) * 0.8, row.Leap.Wide * 0.7 * size, function() lands(row, f, next_, size * 0.75, again - 1) end)
 		end)
-		return
 	end
-	local C = row.Runner
-	if math.random() > C.Share then return end
-	local goal = fancy(row, f, at, { 1, 1 }) - at
-	local a, turn = math.atan2(goal.Z, goal.X), 0
-	local place, left, wait, step_ = at, between(C.Long) * size, 0, 0
-	kit.host.run({
-		step = function(now: number, dt: number): boolean
-			if f.over then return false end
-			if now < wait then return true end
-			turn += (math.random() - 0.5) * C.Wild * dt
-			if math.random() < C.Balks * dt then
-				-- it balks, then darts off another way
-				wait = now + lerp(0.03, 0.12, math.random())
-				a += (math.random() - 0.5) * 3
-				turn = 0
-				return true
-			end
-			a += turn * dt
-			local go = C.Speed * lerp(0.4, 1.5, 0.5 + 0.5 * math.sin(now * 17 + turn)) * math.min(dt, MAX_DT)
-			local far = place + around(a) * go
-			local striker = if f.from then kit.rootOf(f.from) else nil
-			if striker and ((far - striker.Position) * FLAT).Magnitude < row.Clear then
-				a += math.pi * 0.6
-				return true
-			end
-			place = help.onSlope(f.foot, f.normal, far.X, far.Z)
-			left -= go
-			step_ += go
-			if step_ > C.Every then
-				step_ = 0
-				flame(row, "Ground", place, lerp(0.3, 0.75, math.random() ^ 2))
-			end
-			if left <= 0 then
-				-- it ends as it likes: goes out, or flares up once more
-				if math.random() < 0.5 then catch(row, f, place, between(P.Wide) * 0.6, between(P.Lives) * 0.7) end
-				return false
-			end
-			return true
-		end,
-		done = function() end,
-	})
 end
 
 -- One flame gets away from the wound.
-local function escape(row: any, f: Fire, size: number, out: { number }, high: { number }, again: number, slow: number?)
+local function escape(row: any, f: Fire, size: number, out: { number }, high: { number }, again: number, slow: number?, breaks: number?)
 	local start = if #f.wounds > 0 then f.wounds[#f.wounds] else nil
 	local root = kit.rootOf(f.target)
 	local fixed = if root then root.Position else f.foot + UP * 3
-	local goal = fancy(row, f, f.foot, out)
+	local goal = fancy(row, f, f.foot, out, 0.45)
 	leap(row, function(): Vector3
 		local body = kit.rootOf(f.target)
 		if start and start.limb:IsDescendantOf(workspace) then return start.limb.CFrame:PointToWorldSpace(start.at) end
 		return if body then body.Position else fixed
-	end, function(): Vector3 return goal + UP * 0.2 end, between(high), between(row.Leap.Flight) * (slow or 1), row.Leap.Wide * size, function() lands(row, f, goal, math.min(size, 1.3), again) end)
+	end, function(): Vector3 return goal + UP * 0.2 end, between(high), between(row.Leap.Flight) * (slow or 1), row.Leap.Wide * size, function() lands(row, f, goal, math.min(size, 1.3), again) end, breaks)
 end
 
 local function burn(row: any, f: Fire)
@@ -357,7 +363,7 @@ local function burn(row: any, f: Fire)
 			local root = kit.rootOf(f.target)
 			local carry = if root then root.AssemblyLinearVelocity * 0.35 else Vector3.zero
 			if root and f.breath <= 0 then
-				f.owed += dt * row.Body[q] * math.min(1.5, f.heat) * (if kit.isMe(f.target) then row.Own else 1)
+				f.owed += dt * row.Body[q] * (if now < f.hush then row.Leap.Hush else 1) * math.min(1.5, f.heat) * (if kit.isMe(f.target) then row.Own else 1)
 				while f.owed >= 1 do
 					f.owed -= 1
 					local at = burning(row, f)
@@ -383,7 +389,7 @@ local function burn(row: any, f: Fire)
 					t.next = now + between(row.Edge.Again)
 					-- it does not burn evenly: it races round the edge, here high, there gone
 					local mood = math.sin(t.a * 2 + now * 6.5 + f.wild) + 0.7 * math.sin(t.a * 3 - now * 4.1 + f.wild * 2)
-					if mood < -0.35 then continue end
+					if mood < -0.35 or now < f.hush and i % 3 > 0 then continue end
 					local r = f.reach * (0.93 + 0.08 * math.sin(t.a * 5) + 0.05 * math.sin(t.a * 11))
 					-- some of what is left inside still burns
 					if i % 4 == 0 then r *= lerp(0.35, 0.8, math.random()) end
@@ -399,22 +405,20 @@ local function burn(row: any, f: Fire)
 					if math.random() < 0.35 then kit.burst(row, { "Fly" }, at + UP * 0.4, UP, Vector3.zero, 1, 1) end
 				end
 			end
-			-- the places it has leapt to: each has its moods, sinks to nothing and flares up again
-			for i = #f.patches, 1, -1 do
-				local p = f.patches[i]
-				local age = (now - p.born) / p.lives
-				if age >= 1 then
-					table.remove(f.patches, i)
-					kit.burst(row, { "Ash", "Fly", "Smoke" }, p.at + UP * 0.3, UP, Vector3.zero, 1, 0.5)
-				elseif now >= p.next and f.breath <= 0 then
-					local mood = 0.5 + 0.5 * math.sin(now * 5.3 + p.mood) * math.sin(now * 3.1 + p.mood * 2)
-					p.next = now + lerp(0.2, 0.07, mood)
-					local a = math.random() * 6.28
-					local at = help.onSlope(f.foot, f.normal, p.at.X + math.cos(a) * p.wide * 0.6 * math.random(), p.at.Z + math.sin(a) * p.wide * 0.6 * math.random())
-					local camera = workspace.CurrentCamera
-					local size = lerp(0.35, 1.25, mood * mood) * (1 - 0.6 * age)
-					if camera and (hides(at, camera.CFrame.Position, root) or hides(at, camera.CFrame.Position, if f.from then kit.rootOf(f.from) else nil)) then size = math.min(size, row.Edge.Before) end
-					flame(row, "Ground", at, size)
+			-- the places it has leapt to
+			if #f.patches > 0 and f.breath <= 0 then
+				local camera = workspace.CurrentCamera
+				local eye = if camera then camera.CFrame.Position else nil
+				local striker = if f.from then kit.rootOf(f.from) else nil
+				local function shut(at: Vector3): boolean return eye ~= nil and (hides(at, eye, root) or hides(at, eye, striker)) end
+				for i = #f.patches, 1, -1 do
+					local p = f.patches[i]
+					if now - p.born >= p.lives then
+						table.remove(f.patches, i)
+						kit.burst(row, { "Ash", "Fly" }, p.at + UP * 0.3, UP, Vector3.zero, 1, 0.5)
+					else
+						creep(row, f, p, now, dt, shut)
+					end
 				end
 			end
 			-- what it has eaten: ash that floats up, smoke
@@ -491,10 +495,11 @@ local function feedOn(row: any, info: HitInfo, f: Fire, s: any)
 		end)
 	end
 	-- it is loose: flames get away over everyone's head, two at once, then one, then a late one nobody counted on
+	-- one low and far, one high and short on the other side a beat later, one that tears in the air
 	for i = 1, row.Loose[q] do
-		local late = if i == row.Loose[q] and i > 2 then 0.55 else 0.03 + 0.045 * i + 0.1 * math.random()
-		after(late, function()
-			if not f.over then escape(row, f, lerp(0.8, 1.35, math.random()) * (if late > 0.5 then 0.75 else 1) * row.Leap.Big, row.Leap.Far, row.Leap.Over, 2, 1.45) end
+		local way = row.Ways[(i - 1) % #row.Ways + 1]
+		after(way.At + 0.05 * math.random(), function()
+			if not f.over then escape(row, f, way.Size * row.Leap.Big, way.Out, way.High, way.Again, way.Slow, way.Breaks) end
 		end)
 	end
 	-- it stands tall behind them for a moment
@@ -663,7 +668,7 @@ StrikeFire.element = {
 			end
 			f = {
 				target = info.target, from = info.attacker, foot = foot, normal = normal, way = unit(info.blow * FLAT, Vector3.xAxis), hits = 0, last = now, heat = row.Heat[1], owed = 1, ate = 0.7,
-				wounds = {}, reach = 0.2, want = 0.2, pace = row.Pace[1], breath = 0, fed = nil, edge = {}, touch = nil, over = false, inner = 0, patches = {}, spots = 0, wild = math.random() * 6, side = if math.random() < 0.5 then 1 else -1,
+				wounds = {}, reach = 0.2, want = 0.2, pace = row.Pace[1], breath = 0, fed = nil, edge = {}, touch = nil, over = false, inner = 0, patches = {}, spots = 0, wild = math.random() * 6, side = if math.random() < 0.5 then 1 else -1, hush = 0,
 			}
 			fires[info.target] = f
 			for i = 1, row.Edge.Count[kit.host.level()] do f.edge[i] = { a = i * 2.4, next = now + 0.1 * math.random(), tall = lerp(0.35, 0.8, math.random() ^ 2) } end
@@ -680,7 +685,8 @@ StrikeFire.element = {
 		else
 			-- one flame more gets away with every hit, each in its own time
 			for i = 1, math.min(n, row.Leap.PerHit[kit.host.level()]) do
-				after(if i == 1 then 0.03 else lerp(0.08, 0.32, math.random()), function()
+				after(if i == 1 then row.Leap.After else row.Leap.After + lerp(0.1, 0.28, math.random()), function()
+					if i == 1 then f.hush = os.clock() + row.Leap.Flight[2] end -- the one loud thing now: the rest burns low
 					if not f.over and f.breath <= 0 then escape(row, f, lerp(0.7, 1, math.random()), row.Leap.Out, row.Leap.High, 1) end
 				end)
 			end

@@ -76,14 +76,22 @@ return {
 		-- nobody controls it: flames that leap from the wound, catch where they land and run on; its own wind
 		Gust = { Every = { 0.16, 0.5 }, Force = { 6, 17 }, Calm = 0.25 },
 		Leap = {
-			Most = { [0] = 1, 3, 5, 7 }, Pieces = { [0] = 4, 5, 6, 7 }, PerHit = { [0] = 1, 1, 2, 3 }, Tint = WHITE, Day = 0.12, Night = 0.3, Bright = 1.1, Z = 0.2,
-			Wide = 2.3, Picture = 7.5, Flow = 1.6, Writhe = 0.85, Lets = 0.38, Drags = 0.55, -- studs one length of the picture covers; how far it swings on its way; share of the flight after which its tail lets go, share it needs longer than the head
-			Out = { 4, 6.5 }, Far = { 7, 12 }, High = { 2.4, 4.4 }, Over = { 4.5, 9 }, Big = 1.35, Flight = { 0.26, 0.42 }, Skip = { 2, 4 }, Again = 0.5, Shuns = 0.25, -- studs it leaps after a hit and after a power move, how high; seconds; its second leap; how likely that is; it never goes toward the one who struck
+			Most = { [0] = 1, 3, 5, 7 }, Pieces = { [0] = 4, 5, 6, 7 }, PerHit = { [0] = 1, 1, 2, 3 }, Tint = WHITE, Day = 0.12, Night = 0.3, Bright = 1, Head = 1.5, Z = 0.2,
+			Wide = 2.7, Picture = 7.5, Flow = 1.6, Writhe = 0.85, Lets = 0.38, Drags = 0.55, -- studs one length of the picture covers; how far it swings on its way; share of the flight after which its tail lets go, share it needs longer than the head
+			Out = { 4.5, 7 }, High = { 4.2, 6.2 }, Big = 1.3, After = 0.07, Flight = { 0.26, 0.34 }, Hush = 0.25, Skip = { 2, 4 }, Again = 0.4, Shuns = 0.25, -- studs it leaps after a hit, how high; seconds after the hit and in the air, how much of the rest burns meanwhile; its second leap, how likely that is; it never goes toward the one who struck
 		},
-		Loose = { [0] = 2, 3, 5, 7 },
-		Patch = { Most = { [0] = 2, 4, 6, 8 }, Wide = { 0.7, 1.3 }, Lives = { 0.35, 0.7 } },
-		Runner = { Share = 0.7, Speed = 13, Long = { 2, 5.5 }, Wild = 90, Balks = 5, Every = 0.55 },
-		Spot = { Most = { [0] = 2, 5, 9, 14 }, Stays = 2.6 },
+		-- how the flames break loose after a power move, in this order: when, how far, how high; Breaks = share of its flight at which it tears in the air
+		Loose = { [0] = 2, 3, 4, 6 },
+		Ways = {
+			{ At = 0.02, Size = 1.25, Out = { 9, 12 }, High = { 3.8, 4.8 }, Again = 2, Slow = 1.3 },
+			{ At = 0.24, Size = 1.15, Out = { 5.5, 7 }, High = { 8.5, 10 }, Again = 1, Slow = 1.7 },
+			{ At = 0.4, Size = 1.05, Out = { 8, 10 }, High = { 6, 7.5 }, Again = 0, Slow = 1.6, Breaks = 0.62 },
+			{ At = 0.13, Size = 0.7, Out = { 5, 7 }, High = { 1.4, 2.4 }, Again = 1, Slow = 1 },
+			{ At = 0.72, Size = 0.75, Out = { 7, 10 }, High = { 4.5, 6 }, Again = 1, Slow = 1.4 },
+			{ At = 0.5, Size = 0.55, Out = { 3, 5 }, High = { 2, 4 }, Again = 0, Slow = 1 },
+		},
+		Patch = { Most = { [0] = 2, 4, 6, 8 }, Wide = { 0.7, 1.2 }, Lives = { 0.5, 0.85 }, Mood = { 0.06, 0.2 }, Speed = { 2, 12 }, Wild = 130, Lean = { 0.5, 1.7 }, Splits = 0.4, Trail = 0.75 },
+		Spot = { Most = { [0] = 2, 5, 10, 16 }, Stays = 2 },
 		-- the ground
 		Foot = 0.37, Rejoin = 6, Clear = 2.4,
 		Reach = { 1.2, 1.9, 2.6, 6 }, PerHit = 0.08, Pace = { 5, 2.6 }, -- studs eaten after the first, second, third hit, a power move (a longer combo feeds it more); how fast it gets there
@@ -106,6 +114,8 @@ return {
 			Loose = { Asset = "FireTongue", Flipbook = 8, Velocity = true, Squash = 0.7, Life = { 0.24, 0.38 }, Speed = { 2, 4.5 }, Spread = 16, Rise = 5, Drag = 2, Size = { 1.2, 0.7 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.12, Bright = 1.1, Colors = { WHITE }, ZOffset = 0.3, Count = { [0] = 1, 1, 1, 1 } },
 			Pulled = { Asset = "FireTongue", Flipbook = 8, Velocity = true, Squash = 0.7, Life = { 0.18, 0.22 }, Speed = { 23, 27 }, Spread = 3, Size = { 1.9, 1 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.12, Bright = 1.1, Colors = { WHITE }, ZOffset = 0.3, Count = { [0] = 1, 1, 1, 1 } },
 			Drawn = { Asset = "Spark", Squash = 1.6, Life = { 0.18, 0.22 }, Speed = { 23, 27 }, Spread = 3, Size = { 0.34, 0.12 }, Alpha = { 0, 0 }, Emission = 0.8, Bright = 2.2, Velocity = true, Colors = { S.Fire, S.FireHot }, ZOffset = 0.5, Count = { [0] = 1, 1, 1, 1 } },
+			Creep = { Asset = "FireTongue", Flipbook = 8, Velocity = true, Squash = 0.1, Life = { 0.28, 0.44 }, Speed = { 1.5, 4 }, Spread = 8, Size = { 3.4, 2.4 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.12, Bright = 1.1, Colors = { WHITE }, ZOffset = 0.8, Count = { [0] = 1, 1, 1, 1 } }, -- leans the way it creeps
+			Scrap = { Asset = "FireTongue", Flipbook = 8, Velocity = true, Squash = 0.2, Life = { 0.35, 0.6 }, Speed = { 2, 7 }, Spread = 60, Rise = -26, Size = { 1.7, 0.6 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.12, Bright = 1.1, Colors = { WHITE }, ZOffset = 0.3, Count = { [0] = 1, 1, 1, 2 } },
 			Shed = { Asset = "FireTongue", Flipbook = 8, Velocity = true, Squash = 0.3, Life = { 0.2, 0.34 }, Speed = { 1, 5 }, Spread = 40, Rise = 4, Drag = 2, Size = { 1.5, 0.9 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.12, Bright = 1.1, Colors = { WHITE }, ZOffset = 0.3, Count = { [0] = 0, 1, 1, 1 } }, -- off the head of a flame that leaps
 			Molten = { Asset = "Spark", Squash = 1.7, Life = { 0.3, 0.75 }, Speed = { 12, 40 }, Spread = 48, Drag = 4, Rise = -34, Size = { 0.26, 0.05 }, Alpha = { 0, 0.1 }, Emission = 0.7, Bright = 2.4, Velocity = true, Colors = { S.FireCore, S.FireHot, S.Fire }, ZOffset = 1, Count = { [0] = 4, 8, 14, 20 } },
 			Fly = { Asset = "StrikeGlow", Life = { 0.7, 1.4 }, Speed = { 1.5, 4.5 }, Spread = 35, Rise = 2.5, Drag = 0.8, Size = { 0.11, 0.03 }, Alpha = { 0, 0.3 }, Emission = 1, Bright = 2.2, Colors = { S.FireHot, S.Fire }, ZOffset = 0.5, Count = { [0] = 0, 1, 1, 1 } },
