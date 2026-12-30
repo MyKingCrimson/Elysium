@@ -56,7 +56,7 @@ def stage(k):
     lk.EYEK=1.; Q_.ICE=ramp('#141b21 #28333b #48555d #6d7a81 #8c979c #a5adb0 #b9bfc1'); heaven('#7d868d','#2a3036',(20,0),0.,amb=.30); bpy.data.objects['s'].data.energy=0; sun(22,-150,2.4,(.86,.93,1.)); sun(30,60,2.4,(.85,.92,1.))
     c=dict(lo='#7d868d',hi='#1d2329',glow='#b9c8d2',glowdir=(-.42,1,.42),top=.6,gk=.3,gp=8,gw=.3,sea=.45,fog=(60,230,12,1.5),ck=.45,cs=1.2,seed=6,exp=1.05,run=.55,fw=1.15,rain=[(1500,.004,2,.30,1.2),(500,.012,3,.22,1.25),(60,.03,7,.12,1.3)]); E,T_=(46,-66,4.6),(13,-5,18.)
     T=Q_.Trunk(Q_.UP,1600,26,Q_.Rof(lk.spine(Q_.UP,50)[1][-1]),Q_.sec,up=V(0,0,1)); H=Q_.crossings(T); ice=[]; print('holes',[tuple(np.round(h,1)) for h in H]); tr=Q_.shade(T); hs=[h for h in H if h[2]>2]; f=H[0]; 
-    for a in ([(f[0]+x,f[1]+y,.85) for x,y in ((-3,0),(-1.4,.7),(.4,-.5),(2,.4),(3.6,0))],[f],H): Q_.shore(E,T_,50.,a,*tr,T=None); o=bpy.data.objects['ice']; o.name=f'ice_{len(ice)}'; ice.append(o)
+    for a in ([(f[0]+x,f[1]+y,.85) for x,y in ((-3,0),(-1.4,.7),(.4,-.5),(2,.4),(3.6,0))],[f],H): Q_.FROM=np.array(E,float) if len(ice)==2 else None; Q_.shore(E,T_,50.,a,*tr,T=None); o=bpy.data.objects['ice']; o.name=f'ice_{len(ice)}'; ice.append(o)
     ride=ship_on(E,.45,lambda t:(28.8+.10*t,-35.2-.05*t,203-.6*t)+((0,0,0) if t<HIT else (0,.0,1.3*math.exp(-(t-HIT)/1.6)*math.sin(3.2*(t-HIT)))),rings,60)
     def ship(t):
         ride(t); w=0 if t<BREAK else (1 if t<OTHER else 2)

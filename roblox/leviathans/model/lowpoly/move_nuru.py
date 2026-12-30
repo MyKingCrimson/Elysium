@@ -6,13 +6,16 @@ CLOSE=[list(a) for a in HERO]; CLOSE[0]=[(27,-14,3),(31,-21,14),(36,-27,22),(41,
 LAMP=[[(12,-9,28),(15,-20,39),(24,-26,40),(31,-28,31)],[(19,8,25),(30,14,26),(38,17,36),(46,14,43),(54,8,41),(57,6,36)]]
 QUAY=[[(13,-9,3),(17,-17,12),(23,-22,16.5),(29,-24,11.)],[(19,8,2),(30,13,3),(39,15,11),(47,13,17),(53,9,16.5),(56,7,12.5)]]
 RISE=[6.3,5.2,7.1,5.8,6.0,7.6,6.8]; SHUT=[9.6,9.9,10.2,10.4,9.7,10.6,10.5]; HIT=6.35
+LASH=12.6; WIND=[(27,-14,3),(30,-20,14),(33,-24,24),(35,-24,33),(40,-28,37)]; DOWN=[(27,-14,3),(30.5,-20.5,10),(35,-27,10.5),(38.6,-33.2,2.6),(42,-40,-5)]   # the arm nearest the ship goes up over the mast and comes down across it
 hump=lambda t,a,d:float(ss(0,1,(t-a)/d))
 def body(t): u=hump(t,3.6,4.6); return V(0,0,-24*(1-u)+.55*math.sin(.8*t)*u),2.4*math.sin(.42*t+.5),1.8*math.sin(.55*t)*u-5*(1-u)
 def arm(i,t):
     a,b=np.array(HERO[i],float),np.array(CLOSE[i],float); n=len(a); u=np.arange(1,n+1)/n; lo=np.stack([a[:,0]*.92+1,a[:,1]*.92,-9-3.*u],1); out=[]
     for k in range(n):
         e=t-RISE[i]-.42*k*(1 if i%2 else .85); r=hump(e+1.0,0,2.7); r+=.07*math.sin(np.pi*np.clip((e-1.2)/1.6,0,1)); c=hump(t-SHUT[i]-.34*(n-1-k),0,3.0)
-        p=lo[k]*(1-r)+(a[k]*(1-c)+b[k]*c)*r; q=u[k]**1.2*r; ph=.95*t-2.1*u[k]+1.9*i; p=p+q*V(1.7*math.sin(ph)+.6*math.sin(1.9*ph+1),1.5*math.sin(.83*ph+2),1.5*math.sin(1.13*ph+1)); out.append(p)
+        m=a[k]*(1-c)+b[k]*c
+        if i==0 and t>10.6: w=hump(t-10.7-.10*k,0,1.25); l=min(max((t-LASH+.86-.08*k)/.48,0),1)**2.2; m=(m*(1-w)+np.array(WIND[k],float)*w)*(1-l)+np.array(DOWN[k],float)*l; free=1-l
+        p=lo[k]*(1-r)+m*r; q=u[k]**1.2*r*(free if i==0 and t>10.6 else 1.); ph=.95*t-2.1*u[k]+1.9*i; p=p+q*V(1.7*math.sin(ph)+.6*math.sin(1.9*ph+1),1.5*math.sin(.83*ph+2),1.5*math.sin(1.13*ph+1)); out.append(p)
     return out
 def lamp(i,t):
     a,b=np.array(QUAY[i],float),np.array(LAMP[i],float); n=len(a); o=[]
@@ -50,22 +53,24 @@ def firsts():
                 q=arm(i,t); p,s=lk.spine([tuple(a) for a in q],80); m=np.where((p[:,2]>0)&(np.arange(80)>12))[0]
                 if len(m): a=p[m[np.argmax(p[m,2])]]; UPS.append((t,a[0],a[1],i)); break
     return UPS
-def rings(t): return [(x,y,1.+4.2*(t-a),.55*min((t-a)*4,1)*math.exp(-(t-a)/1.2)) for a,x,y,i in firsts() if 0<t-a<4]
+def rings(t): return [(x,y,1.+4.2*(t-a),.55*min((t-a)*4,1)*math.exp(-(t-a)/1.2)) for a,x,y,i in firsts() if 0<t-a<4]+([(38.6,-33.4,1.5+8*(t-LASH),1.3*min((t-LASH)*5,1)*math.exp(-(t-LASH)/1.1))] if t>LASH else [])
 def stage(k):
     import dread; from dread import heaven,sun; from common import ship_on
     lk.EYEK=.95; heaven('#30353f','#0d0e13',(20,0),0.,amb=.30); bpy.data.objects['s'].data.energy=0; sun(16,-160,1.3,(.75,.86,1.))
     c=dict(lo='#2f3440',hi='#07080c',glow='#4f6470',glowdir=(-.4,1,.06),top=.5,gk=.25,gp=9,gw=.35,sea=.8,fw=1.3,fog=(50,210,12,1.8),ck=.6,cs=1.4,seed=8,exp=1.35,th=.5,bloom=1.25); E=(44,-72,5.4); g=hx('#a9f2d8'); L=[]
     for i,(w,r) in enumerate(((9000,1.7),(6500,1.35))): l=bpy.data.lights.new('q','POINT'); l.energy=w; l.color=tuple(g); l.shadow_soft_size=1.; o=bpy.data.objects.new('q',l); bpy.context.collection.objects.link(o); L.append((o,r))
-    ride=ship_on(E,.5,lambda t:(36.5+.16*t,-34.6+.12*t,200+1.2*t)+(0,0,.5*math.sin(2.1*t)*hump(t,6,2)),rings,170)
+    ride=ship_on(E,.5,lambda t:(36.5+.16*t,-34.6+.12*t,200+1.2*t)+(-1.3*hump(t,LASH,1.2),1.5*hump(t,LASH,.5),.5*math.sin(2.1*t)*hump(t,6,2)+.9*hump(t,LASH,.6)),rings,170)
     def ship(t):
         ride(t)
         for i,(o,r) in enumerate(L): o.location=tuple(lamp(i,t)[-1]+V(0,0,-r*1.75-r*2.6))
     dr=[(a-.05,.9,1500,(lambda x,y:lambda t:(x,y))(x,y),2.,8.,2.6,.06) for a,x,y,i in firsts()]+[(a+.8,2.6,900,(lambda x,y:lambda t:(x,y))(x,y),2.,2.6,.9,.04) for a,x,y,i in firsts()]
+    dr+=[(LASH-.03,.25,6000,lambda t:(38.6,-33.4),3.,13.,5.5,.07),(LASH,1.,3000,lambda t:(39.5,-36.),3.6,8.,3.,.055)]
     return dict(pal='#04060a #0a0e14 #141b24 #26323c #9fb4b2',E=E,T=(17,-4,18),h=.5,c=c,ship=ship,drops=dr,amb=.30,spray=(.40,.47,.50))
 def weather_at(t,cur,c):
     S=[(x,y,1.9*r,1.7*r,5.) for x,y,r,i in breaks(cur)][:9]; dz=body(t)[0][2]
     if dz>-19: S.append((0,1,13,8.5,8))
-    c['surf']=S[:10]; k=hump(t,3.,5.); E=V(44,-72,5.4)+V(0,0,.18*math.sin(.7*t)); Tg=V(27,-8,11)*(1-k)+V(20,-5,18.4)*k; sh=sum(.10*math.exp(-(t-a)/.4) for a,*_ in firsts() if t>a); Tg=Tg+V(math.sin(t*61),0,math.cos(t*53))*sh; c['roll']=.8*math.sin(.6*t); return c,tuple(E),tuple(Tg),24.
+    if t>LASH-.05: S=[(38.8,-34.,3.+1.2*(t-LASH),2.4+1.*(t-LASH),4.)]+S
+    c['surf']=S[:10]; k=hump(t,3.,5.); E=V(44,-72,5.4)+V(0,0,.18*math.sin(.7*t)); Tg=V(27,-8,11)*(1-k)+V(20,-5,18.4)*k; sh=sum(.10*math.exp(-(t-a)/.4) for a,*_ in firsts() if t>a)+(.38*math.exp(-(t-LASH)/.45) if t>LASH else 0); Tg=Tg+V(math.sin(t*61),0,math.cos(t*53))*sh; c['roll']=.8*math.sin(.6*t); return c,tuple(E),tuple(Tg),24.
 if __name__=='__main__':
     print('arms come up',[tuple(np.round(a,1)) for a in firsts()]); near=99; w=None
     for t in np.arange(6,DUR,.25):

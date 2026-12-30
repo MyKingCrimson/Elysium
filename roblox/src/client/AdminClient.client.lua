@@ -622,6 +622,7 @@ local function build()
 			{ text = "Next", width = 70, onClick = function() call("Leviathan", "stage") end },
 			{ text = "Break", width = 80, onClick = function() call("Leviathan", "break") end },
 			{ text = "Clear", width = 80, onClick = function() call("Leviathan", "clear") end },
+			{ text = "Boxes", width = 80, onClick = function() call("Leviathan", "boxes") end },
 		}, 20)
 		for i, t in ipairs(sea.config.Favour.Tiers) do
 			row(ll, "Favour: " .. t.name, nil, "THE SEA GODDESS'S STANDING WITH THIS CHARACTER", {

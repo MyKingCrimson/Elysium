@@ -81,7 +81,7 @@ Data.Kinds = {
 		attacks = {
 			{ id = "bolt", kind = "fire", near = 0, far = 1400, windup = 2.8, rest = 6, reach = 70, amount = 210, group = "limb", tell = "Her raised limbs drink the lightning." },
 			{ id = "coil", kind = "grip", near = 0, far = 900, windup = 3.4, rest = 9, reach = 115, amount = 130, hold = 0.65, tell = "Her back rises on both sides of the ship." },
-			{ id = "ram", kind = "ram", near = 0, far = 1600, windup = 3.0, rest = 7, reach = 120, amount = 270, push = 28, wave = { kind = "ring", radius = 120, height = 22, speed = 85 }, tell = "Her sails fold flat and her head goes back." },
+			{ id = "ram", kind = "ram", near = 0, far = 1600, windup = 3.4, rest = 7, reach = 120, amount = 270, push = 28, wave = { kind = "ring", radius = 120, height = 22, speed = 85 }, tell = "Her sails fold flat and her head goes back." },
 			{ id = "tail", kind = "tail", near = 0, far = 1100, windup = 2.8, rest = 6, reach = 115, amount = 170, push = 20, wave = { kind = "ring", radius = 90, height = 16, speed = 80 }, tell = "Her tail stands out of the sea behind you." },
 		},
 	},
@@ -90,7 +90,7 @@ Data.Kinds = {
 		question = "Can you be quiet?", ask = { kind = "quiet", need = 16, noise = 0.45 }, zones = shaqum, gift = "echo", bone = "ShaqumHeartBone",
 		parts = { "SilentTusk", "HushHideSails" },
 		attacks = {
-			{ id = "sickles", kind = "ram", near = 0, far = 1500, windup = 3.0, rest = 8, reach = 170, amount = 310, push = 24, group = "sickle", tell = "The sickles open, turned towards the last sound." },
+			{ id = "sickles", kind = "ram", near = 0, far = 1500, windup = 3.0, rest = 8, reach = 170, amount = 310, push = 24, group = "sickle", splash = true, tell = "The sickles open, turned towards the last sound." },
 			{ id = "breach", kind = "wave", near = 0, far = 1200, windup = 3.6, rest = 9, reach = 420, amount = 210, push = 26, wave = { kind = "ring", radius = 150, height = 24, speed = 80 }, tell = "The ice lifts." },
 			{ id = "feelers", kind = "grip", near = 0, far = 900, windup = 2.6, rest = 7, reach = 190, amount = 140, hold = 0.45, group = "feeler", tell = "Pale feelers come up on both sides of the hull." },
 		},
@@ -100,9 +100,9 @@ Data.Kinds = {
 		question = "What are you following?", ask = { kind = "away", need = 12, angle = 100 }, zones = nuru, gift = "harbour", bone = "NuruHeartBone",
 		parts = { "DrownedLantern", "ShellRudder" },
 		attacks = {
-			{ id = "arms", kind = "grip", near = 0, far = 1400, windup = 2.8, rest = 7, reach = 210, amount = 150, hold = 0.6, group = "arm", tell = "Lights run up the arms beside you." },
+			{ id = "arms", kind = "grip", near = 0, far = 1400, windup = 2.8, rest = 7, reach = 210, amount = 150, hold = 0.6, group = "arm", splash = true, tell = "Lights run up the arms beside you." },
 			{ id = "drown", kind = "wave", near = 0, far = 1500, windup = 3.8, rest = 9, reach = 480, amount = 200, push = 16, wave = { kind = "hollow", radius = 420, height = 36 }, tell = "The harbour lights go out." },
-			{ id = "lure", kind = "tail", near = 0, far = 1500, windup = 2.6, rest = 6, reach = 180, amount = 160, push = 18, group = "lantern", tell = "One lantern swings back like a mace." },
+			{ id = "lure", kind = "tail", near = 0, far = 1500, windup = 2.6, rest = 6, reach = 180, amount = 160, push = 18, group = "lantern", splash = true, tell = "One lantern swings back like a mace." },
 		},
 	},
 	Labbu = {
@@ -111,7 +111,7 @@ Data.Kinds = {
 		parts = { "WhirlKeel", "StandingTooth" },
 		attacks = {
 			{ id = "drink", kind = "jaw", near = 0, far = 1700, windup = 6.5, rest = 8, reach = 520, amount = 320, wave = { kind = "hollow", radius = 1000, height = 70, spin = 2.2 }, tell = "She drinks. The sea turns towards her." },
-			{ id = "stones", kind = "jaw", near = 0, far = 620, windup = 2.8, rest = 6, reach = 560, amount = 220, group = "stone", tell = "The stones bend inwards." },
+			{ id = "stones", kind = "jaw", near = 0, far = 620, windup = 2.8, rest = 6, reach = 560, amount = 220, group = "stone", splash = true, tell = "The stones bend inwards." },
 			{ id = "feeler", kind = "tail", near = 0, far = 1200, windup = 2.6, rest = 5, reach = 170, amount = 130, push = 16, hold = 0.35, group = "feeler", tell = "A leg as long as the ship reaches over the rim." },
 		},
 	},

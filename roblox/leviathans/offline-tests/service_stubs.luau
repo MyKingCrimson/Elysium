@@ -8,16 +8,19 @@ local function signal()
 	return s
 end
 local V = {}
-V.__index = function(v, k) if k == "Magnitude" then return math.sqrt(v.X ^ 2 + v.Y ^ 2 + v.Z ^ 2) end return V[k] end
+V.__add = function(a, b) return setmetatable({ X = a.X + b.X, Y = a.Y + b.Y, Z = a.Z + b.Z }, V) end
+V.__div = function(a, n) return setmetatable({ X = a.X / n, Y = a.Y / n, Z = a.Z / n }, V) end
+V.__index = function(v, k) if k == "Unit" then return v / v.Magnitude end if k == "Magnitude" then return math.sqrt(v.X ^ 2 + v.Y ^ 2 + v.Z ^ 2) end return V[k] end
 V.__sub = function(a, b) return setmetatable({ X = a.X - b.X, Y = a.Y - b.Y, Z = a.Z - b.Z }, V) end
 local Vector3 = { new = function(x, y, z) return setmetatable({ X = x or 0, Y = y or 0, Z = z or 0 }, V) end }
+Vector3.xAxis, Vector3.yAxis = Vector3.new(1, 0, 0), Vector3.new(0, 1, 0)
 local Vector2 = { new = function(x, y) return { X = x, Y = y } end }
 local CF = { __mul = function(a) return a end }
-local CFrame = { new = function(x, y, z) assert(x == x and y == y and z == z, "NaN place"); return setmetatable({ Position = Vector3.new(x, y, z) }, CF) end, Angles = function() return setmetatable({ Position = Vector3.new() }, CF) end }
+local CFrame = { new = function(x, y, z) assert(x == x and y == y and z == z, "NaN place"); return setmetatable({ Position = Vector3.new(x, y, z) }, CF) end, Angles = function() return setmetatable({ Position = Vector3.new() }, CF) end, lookAt = function(a, b) assert((b - a).Magnitude > 0); return setmetatable({ Position = a }, CF) end }
 local Color3 = { new = function(...) return { ... } end, fromHex = function(h) return h end }
 local UDim2 = { new = function(...) return { ... } end, fromOffset = function(...) return { ... } end, fromScale = function(...) return { ... } end }
 local Enum = setmetatable({}, { __index = function(_, k) return setmetatable({}, { __index = function(_, v) return k .. "." .. v end }) end })
-local PROPS = { TintColor = 0, Brightness = 0, Visible = 0, MeshType = 0, Name = "", ClassName = "", Size = 0, Color = 0, Material = 0, Transparency = 0, Shape = 0, CFrame = 0, Anchored = 0, CanCollide = 0, CanQuery = true, CanTouch = 0, CastShadow = 0, ActionText = 0, ObjectText = 0, KeyboardKeyCode = 0, GamepadKeyCode = 0,
+local PROPS = { Health = 0, CanTouch = 0, CastShadow = 0, TintColor = 0, Brightness = 0, Visible = 0, MeshType = 0, Name = "", ClassName = "", Size = 0, Color = 0, Material = 0, Transparency = 0, Shape = 0, CFrame = 0, Anchored = 0, CanCollide = 0, CanQuery = true, CanTouch = 0, CastShadow = 0, ActionText = 0, ObjectText = 0, KeyboardKeyCode = 0, GamepadKeyCode = 0,
 	HoldDuration = 0, MaxActivationDistance = 0, RequiresLineOfSight = 0, Exclusivity = 0, UIOffset = 0, OnInvoke = 0, FillColor = 0, OutlineColor = 0, FillTransparency = 0, Adornee = 0, DisplayName = 0, Character = 0, UserId = 0 }
 local I = {}
 local tagged, tagOff = {}, 0
@@ -65,6 +68,8 @@ local Instance = { new = function(c, parent) local i = newInstance(c); if parent
 local function named(class, name, parent) local i = newInstance(class); i.Name = name; if parent then i.Parent = parent end; return i end
 
 local workspace = named("Workspace", "Workspace")
+function I.m.FindFirstChildOfClass(t, c) for _, k in rawget(t, "d").kids do if k.ClassName == c then return k end end return nil end
+function I.m.TakeDamage(t, n) assert(n > 0 and n <= 80); t.Health -= n end
 I.m.GetServerTimeNow = function() return clock end
 I.m.BulkMoveTo = function(_, parts, frames) assert(#parts == #frames); for i, p in parts do p.CFrame = frames[i] end end
 local services = { ReplicatedStorage = named("Folder", "RS"), ServerScriptService = named("Folder", "SSS"), ServerStorage = named("Folder", "SS") }

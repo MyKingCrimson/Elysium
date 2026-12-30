@@ -377,6 +377,7 @@ Status Dec 24: written and tested offline only (`roblox/leviathans/offline-tests
 | Salvage (data) | `leviathans/LeviathanItems.lua`, merged by ItemData | `Items`, `Fittings`, `share(kind, n)` | none | the module |
 | Whose waters (data, pure) | `leviathans/LeviathanRealms.lua` | `Realms.List[id]` (name, line, sign, hearts, waters, hold), `inside(id, x, z)` -> studs, `at(x, z)` -> id?, studs, `heart`, `Sovereign`, `sovereign(x, z)` -> studs inside the Storm Sovereign's water, where no leviathan comes, `Passage`, `passage(x, z)` -> ice, veil, push, dirX, dirZ: the frozen end of the world in the north | none | the module; how fast she notices in and between realms: `Config.Mark`, `Config.Realm` |
 | One hunt (pure) | `leviathans/LeviathanHunt.lua` | `new`, `step`, `hit`, `pull`, `give`, `lure`, `cut`, `words`, `heart`, `zones`, `along`, `height`, `force` | the `emit` it is given | `Stage`, `Shelf`, `Hit`, `Low`, `Pull`, `Rage` |
+| What a blow touches (pure) | `leviathans/LeviathanHitbox.lua`, baked `leviathans/LeviathanBoxes.lua` (`model/lowpoly/boxes.py`) | `window(kind, id)`, `solids(kind, blow, e)`, `ship`, `body`, `water`, `solid` | none | `Contact` |
 | Her shape under water (pure) | `leviathans/LeviathanBelow.lua`, painted by `SeaRender.below` | `spots(kindId, back, zones, t, warn)` | none | the module |
 | Favour (pure) | `leviathans/SeaFavour.lua` | `new`, `clean`, `tier`, `can`, `carry`, `owed`, `bless`, `get(state, realm?)`, `earn(state, kindId, how)`, `deed`, `List`, `Boons` (each leviathan's own three carry `whose`: leave, trophy, gift) | none | `Favour` |
 | Her blessing, the picture | `leviathans/GoddessScene.lua` (client, own ViewportFrames), motion from `GoddessStage.lua` (pure) and `GoddessPose.lua` (baked); models `ReplicatedStorage.SeaGoddess`, filed by `install_goddess_body.lua` | `ready`, `play(seconds)`, `stop` | none | `CFG` |
@@ -388,6 +389,6 @@ Status Dec 24: written and tested offline only (`roblox/leviathans/offline-tests
 
 - Saved per character in the field `sea` (GameServer): points, carried boons, gifts, the mark, peace per sea, kills in the Rolls. Cleaned on first use.
 - One clock: a single Heartbeat, ten thoughts a second, nothing while no ship is out and no hunt runs (one look for ships every two seconds).
-- F2: tab "Sea" (every leviathan in `Data.Order`, next stage, break, clear, favour steps, the boons of one or of all five). Salvage, heart-bones and ship parts are in the Items tab by themselves.
+- F2: tab "Sea" (every leviathan in `Data.Order`, next stage, break, clear, boxes = the shapes a blow touches made visible, favour steps, the boons of one or of all five). Salvage, heart-bones and ship parts are in the Items tab by themselves.
 - Goddess effects are cold pale sea light, never gold.
 - Installer: `install/install_leviathans.lua`, built by `python3 roblox/loot/build_install.py --set leviathans`, after the sea and the ships.

@@ -299,6 +299,14 @@ function on.windup(id, what, x, z, seconds, text, reach)
 	ring(x, z, reach, seconds)
 	say(text, nil, seconds)
 end
+-- struck while swimming: the server took the blood, the body is ours to throw
+function on.thrown(_id, x, y, z)
+	local body = Players.LocalPlayer.Character
+	local root = body and body:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if root then
+		root.AssemblyLinearVelocity += Vector3.new(x, y, z)
+	end
+end
 function on.broke(_id, zone)
 	if zone ~= "heart" and zone ~= "throat" then
 		UI.toast("leviathan", "Broken", "She is weaker there.", nil, 2)

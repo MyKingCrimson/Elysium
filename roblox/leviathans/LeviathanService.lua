@@ -327,7 +327,61 @@ local ctx = {
 		Ships.hold(id, holder, slow, seconds)
 	end,
 	disturb = SeaService.disturb, calm = SeaService.calm,
+	level = Sea.level,
+	-- whoever is in the water near a blow; on a deck the hull takes it
+	bodies = function(x: number, z: number, r: number): { any }
+		local found = {}
+		for _, player in Players:GetPlayers() do
+			local body = player.Character
+			local root = body and body:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local human = body and body:FindFirstChildOfClass("Humanoid")
+			if root and human and human.Health > 0 and not Ships.riderAt(player) then
+				local p = root.Position
+				if (p.X - x) ^ 2 + (p.Z - z) ^ 2 <= r * r then
+					table.insert(found, { key = player, x = p.X, y = p.Y, z = p.Z })
+				end
+			end
+		end
+		return found
+	end,
+	wound = function(player: any, amount: number, x: number, y: number, z: number)
+		local human = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		if human then
+			human:TakeDamage(amount)
+			event:FireClient(player, "thrown", 0, x, y, z) -- a body is moved by its own player's machine
+		end
+	end,
 } :: any
+
+-- F2 only: the invisible shapes of a blow, made visible while it lands
+local showing = false
+local function shapes(l: Live): (({ any }, number) -> ())?
+	if not showing then
+		return nil
+	end
+	local shown: { Part } = {}
+	return function(caps, still)
+		for i = #caps + 1, #shown do
+			shown[i]:Destroy()
+			shown[i] = nil
+		end
+		for i, c in caps do
+			local p = shown[i]
+			if not p then
+				p = Instance.new("Part")
+				p.Name, p.Shape, p.Material, p.Color, p.Transparency = "Hitbox", Enum.PartType.Cylinder, Enum.Material.Neon, Color3.new(1, 0.25, 0.2), 0.6
+				p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, false, false, false, false
+				p.Parent = l.model
+				shown[i] = p
+			end
+			local a, b = Vector3.new(c[1], c[2] + still, c[3]), Vector3.new(c[4], c[5] + still, c[6])
+			local axis = (b - a).Magnitude > 0.1 and (b - a).Unit or Vector3.yAxis
+			local up = math.abs(axis.Y) > 0.95 and Vector3.xAxis or Vector3.yAxis
+			p.Size = Vector3.new(math.min(2048, (b - a).Magnitude + c[7]), c[7] * 2, c[7] * 2)
+			p.CFrame = CFrame.lookAt((a + b) / 2, b + axis, up) * CFrame.Angles(0, math.pi / 2, 0)
+		end
+	end
+end
 
 local on: { [string]: (Live, ...any) -> () } = {}
 function on.stage(l, stage, left)
@@ -410,6 +464,7 @@ function Service.begin(kindId: string, ship: any, player: Player?): number?
 			fn(l, ...)
 		end
 	end
+	c.shapes = shapes(l)
 	l.hunt = Hunt.new(c, kindId, hear(ship), now(), math.random(1, 2 ^ 30))
 	live[id] = l
 	showGuard(kindId)
@@ -773,6 +828,18 @@ local function admin(op: string, player: Player, args: any): any
 		end
 		bless(player)
 		return { ok = true, msg = "She has come for you." }
+	elseif op == "boxes" then
+		showing = not showing
+		for _, l in live do
+			l.hunt.contact = nil
+			for _, p in l.model:GetChildren() do
+				if p.Name == "Hitbox" then
+					p:Destroy()
+				end
+			end
+			l.hunt.ctx.shapes = shapes(l)
+		end
+		return { ok = true, msg = showing and "You see what her blows touch." or "The shapes are hidden again." }
 	elseif op == "clear" then
 		for _, l in table.clone(live) do
 			l.hunt:finish("lost")

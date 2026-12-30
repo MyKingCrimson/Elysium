@@ -6,9 +6,9 @@ OUT=sys.argv[1]; os.makedirs(OUT,exist_ok=True); A=np.array([[0,-1,0],[0,0,1],[-
 def stretch(a,b,**k): return dict(a=a,b=b,**k)
 PLAN=dict(                                                                    # head = joint under which zero lies, stand = second, spot = where the blow lands, in drawing units
  lotan=dict(fps=12,head='Head',stand=7.,spot=(33.5,-13.),clips=dict(rise=stretch(.6,6.),stand=stretch(5.8,8.3,loop=.9),strike=stretch(7.12,13.4,hit=10.12,under=True))),
- kishar=dict(fps=12,head='StalkL',stand=8.6,spot=(38.5,-28.5),walk=2.5,clips=dict(walk=stretch(0.,5.6,cycle=True),stand=stretch(8.0,9.6,loop=.6),strike=stretch(7.45,13.9,hit=11.25))),
+ kishar=dict(fps=12,head='StalkL',stand=8.6,spot=(31.,-35.5),walk=2.5,clips=dict(walk=stretch(0.,5.6,cycle=True),stand=stretch(8.0,9.6,loop=.6),strike=stretch(7.45,13.9,hit=11.25))),
  shaqum=dict(fps=10,head='Head',stand=6.3,spot=(26.5,-31.),clips=dict(wait=stretch(0.,2.2,loop=.6),rise=stretch(2.2,5.2),stand=stretch(5.2,7.6,loop=.8),strike=stretch(6.5,11.9,hit=9.5))),
- nuru=dict(fps=9,head='BeakLow',stand=9.4,spot=(41.,-33.),clips=dict(wait=stretch(0.,3.4,loop=.9),rise=stretch(3.4,9.4),stand=stretch(8.6,11.,loop=.9),strike=stretch(9.4,13.9,hit=12.6))),
+ nuru=dict(fps=12,head='BeakLow',stand=9.4,spot=(40.2,-36.4),clips=dict(wait=stretch(0.,3.4,loop=.9),rise=stretch(3.4,9.4),stand=stretch(8.6,11.,loop=.9),strike=stretch(9.4,13.9,hit=12.6))),
  labbu=dict(fps=10,head='Mouth',stand=9.,spot=(0,0),clips=dict(rise=stretch(1.2,8.6),stand=stretch(8.4,11.2,loop=1.),strike=stretch(11.2,13.9,hit=13.6))))
 def b64(a): return base64.b64encode(np.asarray(a,'<i2').tobytes()).decode()
 def bake(who):

@@ -2,7 +2,7 @@ local fails = 0
 local function check(name, ok, note) print((ok and "ok    " or "FAIL  ") .. name .. (note ~= nil and ("  [" .. tostring(note) .. "]") or "")); if not ok then fails += 1 end end
 local RS, SSS, SS = services.ReplicatedStorage, services.ServerScriptService, services.ServerStorage
 local set = named("ModuleScript", "Leviathans", RS)
-for _, n in { "LeviathanConfig", "LeviathanData", "LeviathanItems", "LeviathanHunt", "LeviathanBelow", "LeviathanRealms", "SeaFavour", "LeviathanClient" } do module(n, set) end
+for _, n in { "LeviathanConfig", "LeviathanData", "LeviathanItems", "LeviathanBoxes", "LeviathanHitbox", "LeviathanHunt", "LeviathanBelow", "LeviathanRealms", "SeaFavour", "LeviathanClient" } do module(n, set) end
 module("GoddessScene", set, { play = function() return false end }) -- her models are not in the place: the darkness and the words must do
 
 -- the sea, the ships, standing, the bag
@@ -31,7 +31,7 @@ local painted = {}; module("SeaRender", named("Folder", "PlayerScripts", (functi
 local chars, crowd = {}, named("Folder", "Players")
 local function player(name)
 	local p = named("Player", name, crowd); p.DisplayName = name
-	local c = named("Model", "Char"); named("Part", "HumanoidRootPart", c).CFrame = CFrame.new(0, 5, 0); p.Character = c
+	local c = named("Model", "Char"); named("Part", "HumanoidRootPart", c).CFrame = CFrame.new(0, 5, 0); p.Character = c; named("Humanoid", "Humanoid", c).Health = 1000
 	table.insert(players.list, p); chars[p] = {}; return p
 end
 ME = player("Ann"); local other = player("Bob")
@@ -111,6 +111,20 @@ for i = 1, 5 do L.hit(id, "limb" .. i .. "R", 900, "bolt", 2, ME) end
 call("stage"); L.hit(id, "heart", 3999, "bolt", 2, ME); heart = rawget(world, "d").kids[1]:FindFirstChild("heart")
 check("the kill gives her trophy", chars[ME].sea.g.hand == true); check("killed in the open: written in the Rolls", chars[ME].sea.r.Lotan == 1 and rep["bloc:sirens_end"] == 250, rep["bloc:sirens_end"])
 atHeart(ME); prompt("Siren"); check("heart to Siren's End", bag.LotanHeartBone == 1 and rep.h_pristane == 600); call("clear")
+
+-- blows touch whoever is overboard, not whoever stands on a deck; the shapes can be shown
+do
+	run(1); local h1, h2 = ME.Character:FindFirstChild("Humanoid"), other.Character:FindFirstChild("Humanoid"); h1.Health, h2.Health = 1000, 1000
+	assert(call("call", { kind = "Kishar", stage = "hunt" }).ok); assert(call("boxes").ok)
+	local seen = 0; local r2 = other.Character.HumanoidRootPart; local was = r2.CFrame; local crew = {}; for id, s in ships do crew[id] = s.crew[other]; s.crew[other] = nil end
+	for _ = 1, 600 do
+		local s; for _, v in ships do if v.crew[ME] then s = v end end; r2.CFrame = CFrame.new(s.x + 5, -2, s.z); run(0.1)
+		for _, m in rawget(world, "d").kids do for _, p in rawget(m, "d").kids do if p.Name == "Hitbox" then seen += 1 end end end
+	end
+	check("a swimmer is struck", h2.Health < 1000, h2.Health); check("someone on deck is not", h1.Health == 1000, h1.Health); check("F2 shows the shapes", seen > 0, seen)
+	assert(call("boxes").ok); call("clear"); r2.CFrame = was; for id, s in ships do s.crew[other] = crew[id] end
+	h1.Health, h2.Health = 1000, 1000
+end
 
 -- her blessing: only in deep water, under the surface, away from every hunt
 run(1); local root = ME.Character.HumanoidRootPart; local crew = ships[2].crew; ships[2].crew = {}

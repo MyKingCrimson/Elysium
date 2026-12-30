@@ -72,10 +72,11 @@ def build(M,ctl,look_,see=None,s1=None,step=1,back=None):
 # ---------- the ice he hides in
 def crossings(T,z=1.):
     d=T.P[:,2]-z; i=np.where(d[:-1]*d[1:]<0)[0]; return [(T.P[k,0],T.P[k,1],float(T.R(np.array([T.s[k]]))[0])) for k in i]
+FROM=None                                                                     # films: the eye; a slab far from it needs fewer points
 def slab(G,c,r,nrm,th,rng,f):
     n=rng.integers(4,7); a=np.linspace(0,2*np.pi,n,endpoint=False)+rng.uniform(-.35,.35,n); w=unit(nrm); e1=unit(np.cross(w,V(.3,.9,.1))); e2=np.cross(w,e1); q=c+(e1*np.cos(a)[:,None]+e2*np.sin(a)[:,None])*(r*rng.uniform(.65,1.25,n))[:,None]; b=q-w*th; T=[]; m,mb=q.mean(0),b.mean(0)
     for i in range(n): j=(i+1)%n; T+=[(m,q[i],q[j]),(mb,b[j],b[i]),(q[i],b[i],b[j]),(q[i],b[j],q[j])]
-    G.add(np.array(T),lambda p,x,nn:f(p,nn,w),cell=.14)
+    G.add(np.array(T),lambda p,x,nn:f(p,nn,w),cell=.14 if FROM is None else max(.14,.0030*float(np.linalg.norm(np.asarray(c)[:2]-FROM[:2]))))
 PL=None; PLW=1.
 def plates(p,b):
     """where one plate of ice meets the next: straight breaks, large plates with smaller ones in between"""

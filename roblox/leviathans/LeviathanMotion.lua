@@ -218,10 +218,17 @@ function Director.step(self: any, t: number, x: number, z: number, yaw: number, 
 	local tx, tz, tyaw, pull = x, z, yaw, 3.
 	blow = self.blow
 	if blow then
-		local dx, dz = blow.x - x, blow.z - z
-		local far, reach = sqrt(dx * dx + dz * dz), -clip.spot[3]
-		if far > 1 and reach > 1 then
-			dx, dz = dx / far, dz / far
+		if not blow.dx then -- the side she strikes from is settled with the warning, as in LeviathanHunt: her invisible shapes lie there
+			local dx, dz = blow.x - x, blow.z - z
+			local far = sqrt(dx * dx + dz * dz)
+			if far > 1 then
+				blow.dx, blow.dz = dx / far, dz / far
+			else
+				blow.dx, blow.dz = -math.sin(yaw), -math.cos(yaw)
+			end
+		end
+		local dx, dz, reach = blow.dx, blow.dz, -clip.spot[3]
+		if reach > 1 then
 			tyaw = math.atan2(-dx, -dz)
 			local px, pz = blow.x - dx * reach, blow.z - dz * reach
 			local k = soft((t - blow.from) / max(blow.at - blow.from, 0.1))

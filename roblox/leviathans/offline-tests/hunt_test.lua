@@ -194,5 +194,45 @@ do -- what each of them gives
 	check("killed: her leave is gone, the trophy is there", Favour.earn(s, "Lotan", "slain") == "Thunder hand" and #s.on == 0 and Favour.carry(s, "hand", true) and Favour.carry(s, "firm", true) and not Favour.carry(s, "runner", true))
 	local back = Favour.clean(s); check("saved and loaded", back.g.hand and back.g.firm and not back.g.runner and #back.on == 2); check("the goddess does not name them", #Favour.bless(s) == 0)
 end
+do -- what a blow touches: every blow of every one against ships and swimmers round the told place
+	local Hitbox = require("../LeviathanHitbox")
+	local function strike(id, a, dx, dz, who) -- one blow told on a ship at rest 700 ahead of her; the victim lies dx, dz from the place
+		local w = world(); local s = ship(w, 1, { x = 4000, speed = 0, hp = 1e9, length = 110, beam = 26 })
+		local h = Hunt.new(w.ctx, id, s, 0, 5); h:step(0.1); h:force("hunt"); h.nextBlow = 1e9
+		local own = a.id == "drink" or a.id == "stones"
+		h.x, h.z = s.x, s.z + (own and 0 or 700)
+		local shape = { id = a.id, x = s.x, z = s.z, ax = 0, az = -1, yaw = 0, hx = h.x, hz = h.z, turn = h.yaw }
+		h.blow = { def = a, x = s.x, z = s.z, at = h.t + 1, shape = shape }
+		local hits, most, wounds, deep = 0, 0, 0, 0
+		w.ctx.strike = function(_, hit) hits += 1; most = math.max(most, hit.amount) end
+		w.ctx.wound = function(key, amount, x, y, z) assert(amount > 0 and amount <= Config.Contact.BodyMost and x == x and y == y and z == z); if key == "deep" then deep += 1 else wounds += 1 end end
+		if who then
+			w.ships[1].x += 20000; w.ctx.ship = function() return s end
+			w.ctx.bodies = function() return { { key = "swimmer", x = 4000 + dx, y = -2, z = s.z + dz }, { key = "deep", x = 4000 + dx, y = -900, z = s.z + dz } } end
+		else
+			s.x += dx; s.z += dz
+		end
+		local t = h.t
+		while h.t < t + 3 do
+			if own then h.x, h.z = shape.x, shape.z end
+			h:step(h.t + 0.1)
+		end
+		return hits, most, wounds, deep, h
+	end
+	for _, id in Data.Order do for _, a in Data.Kinds[id].attacks do
+		local n, most = strike(id, a, 0, 0)
+		local rest, _, wounds, deep = strike(id, a, (a.id == "coil" or a.id == "feelers") and 45 or 0, 0, true) -- these two close on both sides of a hull
+		local off = strike(id, a, a.reach * 1.1 + 330, 0)
+		check(("%s, %s: one hit on the place, one wound for a swimmer, none beside or far below"):format(id, a.id), n == 1 and rest == 0 and wounds == 1 and deep == 0 and off == 0, ("%d hit of %d, %d wounds, %d deep, %d beside"):format(n, most, wounds, deep, off))
+		check(id .. ", " .. a.id .. ": known shape or water", Hitbox.solid(id, a.id) or a.wave ~= nil)
+	end end
+	-- the limb breaks while it is on its way down
+	local w = world(); local s = ship(w, 1, { hp = 1e9, speed = 0 }); local h = Hunt.new(w.ctx, "Kishar", s, 0, 5); h:step(0.1); h:force("hunt")
+	local claw; for _, a in Data.Kinds.Kishar.attacks do if a.id == "claw" then claw = a end end
+	h.blow = { def = claw, x = s.x, z = s.z, at = h.t + 0.45, shape = { id = "claw", x = s.x, z = s.z, ax = 0, az = -1, yaw = 0, hx = 0, hz = 700, turn = 0 } }; h:step(h.t + 0.12)
+	local open = h.contact ~= nil
+	for _, z in h.order do if h.zone[z].def.group == "claw" and h.blow then h:hit(z, 9999, "bolt") end end
+	w.hurt = 0; play(h, w, 2); check("a claw broken on its way down strikes nobody", open and w.hurt == 0, w.hurt)
+end
 print(fails == 0 and "ALL OK" or (fails .. " FAILED"))
 if fails > 0 then error("tests failed") end

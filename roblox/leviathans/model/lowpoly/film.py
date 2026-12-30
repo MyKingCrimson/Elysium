@@ -62,13 +62,17 @@ if __name__=='__main__':
     pre=mode=='pre'; k=.25 if pre else float(os.environ.get('K','.6667')); st=mv.stage(k)            # light, weather, eye, ship
     L=Live(who); sea=Sea(st['pal'],st['E'],st['T'],st['h']); SPR=st.get('spray',(.62,.68,.76)); sp=Spray(); drops=Drops(st['drops']); out=f'/tmp/g/f_{who}'; os.makedirs(out,exist_ok=True); n=int(mv.DUR*FPS)
     fr=[int(float(a)*FPS) for a in sys.argv[3].split(',')] if pre else range(int(sys.argv[2]),n,int(sys.argv[3]))
-    if os.environ.get('ONE'): bpy.context.scene.render.threads_mode='FIXED'; bpy.context.scene.render.threads=1
+    if os.environ.get('ONE'): bpy.context.scene.render.threads_mode='FIXED'; bpy.context.scene.render.threads=int(os.environ['ONE'])
     for i in fr:
         p=f'{out}/{"p" if pre else "f"}{i:04d}.png'
-        if not pre and os.path.exists(p): continue
-        t0=time.time(); t=i/FPS; D,W,T=mv.at(t); L.set(D); c,E,Tg,ln=mv.weather_at(t,T,dict(st['c'])); sea.set(t,mv.rings(t)); P,sz,v=drops.at(t)
+        if not pre:
+            if os.path.exists(p): continue
+            try: os.close(os.open(p+'.lock',os.O_CREAT|os.O_EXCL))            # another worker has this one
+            except FileExistsError: continue
+        bpy.data.orphans_purge(do_recursive=True); t0=time.time(); t=i/FPS; D,W,T=mv.at(t); L.set(D); c,E,Tg,ln=mv.weather_at(t,T,dict(st['c'])); sea.set(t,mv.rings(t)); P,sz,v=drops.at(t)
         if len(P): sp.set(P,sz,v)
         elif sp.o: bpy.data.meshes.remove(sp.o.data); sp.o=None
         st['ship'](t); c['t']=t; c['rs']=1000+i
         for cam in [q for q in bpy.data.objects if q.type=='CAMERA']: bpy.data.objects.remove(cam)
-        w0=bpy.data.worlds['w'].node_tree.nodes['Background'].inputs[1]; amb=st['amb']; w0.default_value=amb; bpy.context.view_layer.material_override=None; dread.cine(p,E,Tg,ln,(int(1920*k),int(1080*k)),c,8); print(i,round(time.time()-t0,1),flush=True)
+        w0=bpy.data.worlds['w'].node_tree.nodes['Background'].inputs[1]; amb=st['amb']; w0.default_value=amb; bpy.context.view_layer.material_override=None; dread.cine(p,E,Tg,ln,(int(1920*k),int(1080*k)),c,8); print(i,round(time.time()-t0,1),flush=True); made=globals().get('made',0)+1
+        if not pre and made>=30: break                                     # begins afresh: Blender keeps memory

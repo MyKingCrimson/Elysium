@@ -81,5 +81,12 @@ Heart-bone to Siren's End: 400 with `bloc:sirens_end`, 600 more with `h_pristane
 - `LeviathanBelow.spots` draws only the first 2,000 studs of the two long ones, with strokes of 240 studs.
 - Shaqum has no tusk and no ear any more: `sickle1L`, `sickle1R` and `feeler1` to `feeler5` (he is blind and hears with them). Kishar: `claw` instead of `tower`. Labbu: eight stones, eight mouth legs.
 
+## What a blow touches (Dec 30, the owner: "add a hitbox invisible that makes sense with the attack")
+- `LeviathanHitbox.lua` (pure): invisible shapes on the parts that strike, on only while the blow lands. Blows of her own body (claw, ram, sickles, arms, lure, stones) use boxes baked from the movement you see, `LeviathanBoxes.lua`, written by `model/lowpoly/boxes.py`; bake them again after every change of a movement. The other blows are drawn in the module: a bolt is an upright column, coils and feelers close on both sides of the hull, tail and leg fall over the place, foot and breach come straight down and up.
+- Decided by the server, thirty looks a second at the moving shape, once per blow for each ship and each swimmer. A broken limb's blow is gone, also halfway down.
+- What no solid part touched gets the thrown water if it lies inside the ring: half the blow, fading outwards, only near the surface. A diver far below feels nothing.
+- Ships: a line along the keel, half the beam thick (`length`, `beam` of the ship's record). Swimmers: a quarter of the blow, at most 80, and they are thrown; whoever stands on a deck is safe, the hull takes it. Numbers: `Config.Contact`.
+- F2, Sea tab, "Boxes" shows the shapes in the world.
+
 ## Model files (not uploaded)
 `model/lowpoly/fbx.py OUT` writes `Lev_<Who>_<Piece>[Mid|Far|Glow].fbx` and `Leviathans.json`. Every mesh carries the bone `Root` at the model's own zero. What shines is a small mesh of its own.

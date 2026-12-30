@@ -1,6 +1,6 @@
 --!strict
 -- Purpose: one hunt from the hush to the last cut: stages, movement, question, blows, weak zones, tiredness, carcass. The rules, no instances.
--- Dependencies: LeviathanConfig, LeviathanData; the sea, the ships and an event sink come in as `ctx`.
+-- Dependencies: LeviathanConfig, LeviathanData, LeviathanHitbox; the sea, the ships and an event sink come in as `ctx`.
 -- Public: Hunt.new(ctx, kindId, ship, t, seed) with :step(t), :hit(zone, amount, kind), :pull(), :give(), :cut(who), :words(who), :heart(where), :lure(x, z, seconds), :zones(), :along(at, side, up), :force(stage).
 --
 -- LeviathanService is a thin shell round this file, so the offline tests play whole hunts on the code the server runs.
@@ -8,7 +8,9 @@
 
 local Config = require("./LeviathanConfig")
 local Data = require("./LeviathanData")
+local Hitbox = require("./LeviathanHitbox")
 local S: { [string]: number }, H, Shelf = Config.Stage :: any, Config.Hit, Config.Shelf
+local Contact = Config.Contact
 local sin, cos, sqrt, min, max, clamp = math.sin, math.cos, math.sqrt, math.min, math.max, math.clamp
 
 export type Ship = { id: number, x: number, z: number, yaw: number, speed: number, noise: number }
@@ -16,6 +18,9 @@ export type Ctx = {
 	realm: ((string, number, number) -> number)?, sovereign: ((number, number) -> number)?, height: (number, number, number) -> number, deepness: (number, number) -> number, tide: (number) -> string,
 	ship: (number) -> (Ship?, string?), near: (number, number, number) -> { Ship },
 	strike: (number, any) -> (), push: (number, number, number, number) -> (), hold: (number, any, number, number) -> (),
+	-- swimmers near a place, a wound for one of them, the still water's height; `shapes` shows the invisible shapes to a tester
+	bodies: ((number, number, number) -> { { key: any, x: number, y: number, z: number } })?, wound: ((any, number, number, number, number) -> ())?,
+	level: ((number, number, number) -> number)?, shapes: (({ any }, number) -> ())?,
 	disturb: (any) -> number?, calm: (number) -> (), emit: (string, any, ...any) -> (),
 }
 export type ZoneState = { def: any, hp: number, broken: boolean }
@@ -46,7 +51,7 @@ function Hunt.new(ctx: Ctx, kindId: string, ship: Ship, t: number, seed: number)
 		ctx = ctx, kind = kind, ship = ship.id, seen = ship, t = t, stage = "", since = t, left = 0, rng = seed % 2147483647 + 1,
 		big = big, low = 0, x = ship.x + fx * gap, z = ship.z + fz * gap, yaw = ship.yaw + math.pi, speed = 0, depth = kind.depth, wantDepth = kind.depth,
 		trail = {}, zone = {} :: { [string]: ZoneState }, order = {}, broken = {} :: { [string]: number }, tired = 0, line = -10, slacks = 0,
-		blow = nil :: any, nextBlow = t, last = "", asked = 0, given = false, anchor = nil :: any, decoy = nil :: any, shelf = nil :: any, waves = {},
+		blow = nil :: any, contact = nil :: any, nextBlow = t, last = "", asked = 0, given = false, anchor = nil :: any, decoy = nil :: any, shelf = nil :: any, waves = {},
 		shares = Config.Carcass.Shares, cuts = 0, spoken = nil :: any, heartGone = nil :: string?, over = nil :: string?,
 	}, Hunt)
 	-- begun in her own waters: then its border is a way out too
@@ -99,6 +104,7 @@ end
 function Hunt.force(self: Hunt, stage: string)
 	local kind, ship, big = self.kind, self.seen, self.big
 	self.stage, self.since, self.left, self.blow, self.asked = stage, self.t, S[stage] or math.huge, nil, 0
+	self.contact = nil
 	self.wantDepth, self.low = kind.depth, 0
 	local fx, fz = -sin(ship.yaw), -cos(ship.yaw)
 	if stage == "hush" then
@@ -292,7 +298,7 @@ function Hunt.hit(self: Hunt, zoneId: string, amount: number, kind: string): (nu
 		end
 		self.tired += H.TireBreak
 		if self.blow and self.blow.def.group == s.def.group then
-			self.blow, self.nextBlow = nil, self.t + 4 -- the limb she was lifting is gone
+			self.blow, self.contact, self.nextBlow = nil, nil, self.t + 4 -- the limb she was lifting is gone
 		end
 	end
 	return amount, result
@@ -347,28 +353,100 @@ local function rage(self: Hunt): number
 	return 1
 end
 
+---------------------------------------------------------------------- what a blow touches
+
+-- struck far from the middle of the blow is a glancing blow
+local function glance(c: any, v: any): number
+	return 1 - H.Edge * min(1, away(c.b.x, c.b.z, v.x, v.z) / c.def.reach)
+end
+
+local function hitShip(self: Hunt, c: any, ship: any, share: number)
+	local a, b = c.def, c.b
+	self.ctx.strike(ship.id, { amount = a.amount * c.k * share, kind = a.kind, x = b.x, z = b.z })
+	if a.push then
+		local dx, dz = ship.x - b.x, ship.z - b.z
+		local d = sqrt(dx * dx + dz * dz)
+		if d < 1 then
+			dx, dz, d = b.ax, b.az, 1
+		end
+		self.ctx.push(ship.id, dx / d * a.push * share, a.push * 0.2 * share, dz / d * a.push * share)
+	end
+	if a.hold then
+		self.ctx.hold(ship.id, self, a.hold * c.k, 4)
+	end
+end
+
+local function hitBody(self: Hunt, c: any, who: any, share: number)
+	local dx, dz = who.x - c.b.x, who.z - c.b.z
+	local d = max(1, sqrt(dx * dx + dz * dz))
+	local push = (c.def.push or 14) * Contact.Throw * share
+	self.ctx.wound(who.key, min(Contact.BodyMost, c.def.amount * Contact.Body * c.k * share), dx / d * push, push * 0.4, dz / d * push)
+end
+
+-- The invisible shapes of the blow, looked at in small steps since the last beat: once per blow for each ship and swimmer.
+-- What no solid part touched gets the thrown water at the end.
+local function touch(self: Hunt)
+	local c = self.contact
+	if not c then
+		return
+	end
+	local ctx, b = self.ctx, c.b
+	local e = self.t - c.at
+	b.hx, b.hz, b.turn = self.x, self.z, self.yaw
+	local r = c.def.reach + Contact.Wide
+	local ships = ctx.near(b.x, b.z, r)
+	local bodies = ctx.bodies and ctx.bodies(b.x, b.z, r) or {}
+	local still = ctx.level and ctx.level(b.x, b.z, self.t) or 0
+	local to = min(e, c.till)
+	while c.from <= to do
+		local caps = Hitbox.solids(self.kind.id, b, c.from)
+		if #caps > 0 then
+			for _, ship in ships do
+				if not c.hit[ship.id] and Hitbox.ship(caps, ship, ctx.height(ship.x, ship.z, self.t) - still) then
+					c.hit[ship.id] = true
+					hitShip(self, c, ship, glance(c, ship))
+				end
+			end
+			for _, who in bodies do
+				if not c.hit[who.key] and Hitbox.body(caps, who.x, who.y - still, who.z) then
+					c.hit[who.key] = true
+					hitBody(self, c, who, glance(c, who))
+				end
+			end
+		end
+		c.from += Contact.Step
+	end
+	if ctx.shapes then
+		ctx.shapes(Hitbox.solids(self.kind.id, b, to), still)
+	end
+	if e < c.till then
+		return
+	end
+	for _, ship in ships do
+		local share = not c.hit[ship.id] and Hitbox.water(self.kind.id, c.def, b, ship.x, 0, ship.z)
+		if share then
+			hitShip(self, c, ship, share)
+		end
+	end
+	for _, who in bodies do
+		local share = not c.hit[who.key] and Hitbox.water(self.kind.id, c.def, b, who.x, who.y - still, who.z)
+		if share then
+			hitBody(self, c, who, share)
+		end
+	end
+	self.contact = nil
+	if ctx.shapes then
+		ctx.shapes({}, still)
+	end
+end
+
 local function land(self: Hunt)
 	local a, x, z = self.blow.def, self.blow.x, self.blow.z
-	local k = max(0.35, strength(self, a.group))
 	self.blow, self.last, self.nextBlow = nil, a.id, self.t + a.rest * rage(self)
 	self.low = self.t + Config.Low
 	self.ctx.emit("blow", self, a.id, x, z)
 	if a.wave and a.id ~= "drink" then -- her whirlpool began with the warning
 		wave(self, { kind = a.wave.kind, x = x, z = z, radius = a.wave.radius, height = a.wave.height, speed = a.wave.speed, spin = a.wave.spin }, 7)
-	end
-	for _, ship in self.ctx.near(x, z, a.reach) do
-		local d = away(x, z, ship.x, ship.z)
-		self.ctx.strike(ship.id, { amount = a.amount * k * (1 - H.Edge * d / a.reach), kind = a.kind, x = x, z = z })
-		if a.push then
-			local dx, dz = ship.x - x, ship.z - z
-			if d < 1 then
-				dx, dz, d = -sin(self.yaw), -cos(self.yaw), 1
-			end
-			self.ctx.push(ship.id, dx / d * a.push, a.push * 0.2, dz / d * a.push)
-		end
-		if a.hold then
-			self.ctx.hold(ship.id, self, a.hold * k, 4)
-		end
 	end
 end
 
@@ -376,6 +454,11 @@ local function fight(self: Hunt, ship: Ship, dt: number)
 	if self.blow then
 		if self.blow.def.kind == "ram" then
 			swim(self, self.blow.x, self.blow.z, self.kind.speed * 1.7, dt)
+		end
+		local early, late = Hitbox.window(self.kind.id, self.blow.def.id)
+		if not self.contact and self.t >= self.blow.at + early then
+			local b, a = self.blow, self.blow.def
+			self.contact = { def = a, at = b.at, from = early, till = late, hit = {}, k = max(0.35, strength(self, a.group)), b = b.shape }
 		end
 		if self.t >= self.blow.at then
 			land(self)
@@ -405,7 +488,12 @@ local function fight(self: Hunt, ship: Ship, dt: number)
 	if def.id == "drink" or def.id == "stones" then
 		x, z = self.x, self.z
 	end
-	self.blow = { def = def, x = x, z = z, at = self.t + def.windup }
+	local dx, dz, d = x - self.x, z - self.z, away(self.x, self.z, x, z)
+	if d <= 1 then
+		dx, dz, d = -sin(self.yaw), -cos(self.yaw), 1
+	end
+	local shape = { id = def.id, x = x, z = z, ax = dx / d, az = dz / d, yaw = ship.yaw, hx = self.x, hz = self.z, turn = self.yaw }
+	self.blow = { def = def, x = x, z = z, at = self.t + def.windup, shape = shape }
 	if def.id == "drink" then
 		wave(self, { kind = "hollow", x = x, z = z, radius = def.wave.radius, height = def.wave.height, spin = def.wave.spin }, def.windup + 5)
 	end
@@ -511,10 +599,11 @@ function Hunt.step(self: Hunt, t: number)
 			end
 		else
 			self.tired = clamp(self.tired + (held and H.Tire or -H.Rest) * dt, 0, 2)
-			if self.tired >= 1 and not self.blow then
+			if self.tired >= 1 and not self.blow and not self.contact then
 				self:force("slack")
 			else
 				fight(self, prey, dt)
+				touch(self)
 			end
 		end
 	end
