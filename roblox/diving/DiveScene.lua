@@ -394,7 +394,7 @@ local function stepSwimmers(eye: Vector3, now: number)
 				local hand = char:FindFirstChild("LeftHand")
 				if type(lit) == "number" and lit > now and hand and hand:IsA("BasePart") then
 					if not d.lamp then
-						local lamp = dark(Vector3.new(0.8, 1, 0.8), Theme.Dive.Lamp, Enum.Material.Neon)
+						local lamp = dark(Vector3.new(0.42, 0.55, 0.42), Theme.Dive.Lamp, Enum.Material.Neon)
 						lamp.Name, lamp.Anchored, lamp.Massless = "DiveLamp", false, true
 						local light = Instance.new("PointLight")
 						light.Color, light.Range, light.Brightness, light.Shadows = Theme.Dive.LampCast, Config.Lamp.Range, Config.Lamp.Brightness, false
@@ -402,6 +402,12 @@ local function stepSwimmers(eye: Vector3, now: number)
 						local weld = Instance.new("Weld")
 						weld.Part0, weld.Part1, weld.C0 = hand, lamp, CFrame.new(0, -0.9, 0)
 						weld.Parent = lamp
+						for _, up in { 0.34, -0.34 } do -- its iron cap and foot
+							local iron, hold = dark(Vector3.new(0.6, 0.14, 0.6), Theme.Dive.Iron, Enum.Material.Metal), Instance.new("Weld")
+							iron.Anchored, iron.Massless = false, true
+							hold.Part0, hold.Part1, hold.C0 = lamp, iron, CFrame.new(0, up, 0)
+							hold.Parent, iron.Parent = iron, lamp
+						end
 						lamp.Parent = folder
 						d.lamp, d.light = lamp, light
 					end

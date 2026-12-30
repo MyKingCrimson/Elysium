@@ -20,7 +20,8 @@ local LOOK, BANDS = Config.Look, Config.Bands
 
 local Look = {}
 local WALL = { Sides = 24, Radius = 1000, Up = 60, Down = 700 }
-local SHAFT = { Length = 90, Width = 20, Spread = 60, Again = 9 }
+local SHAFT = { Length = 90, Width = 20, Spread = 60, Again = 9, Layers = 4, Strong = 0.2 } -- a shaft is several strips, one inside the other: so its edges fade without a picture
+local ROOF = { Up = 9, Wide = 2040, Pale = 0.3 } -- a plate over the waves: studs above the water, its width, and how much paler than the fog it is. Without it the sky stands in every clear spot of the surface
 
 local VEIL = { Bright = 0.26, Dark = 0.34, Full = 1, Level = 2.2, Turn = 0.5 } -- a place's water in the picture: how strongly its brightest tone lies over the top and its darkest over the bottom; share of its far distance at which nothing is seen; which of its four tones stands straight ahead, and how far (radians) the look turns to the next
 
@@ -32,13 +33,14 @@ local kept: { fogEnd: number, fogStart: number, fogColor: Color3 }?
 local colour: ColorCorrectionEffect?
 local muffle: EqualizerSoundEffect?
 local wall: MeshPart?
+local roof: Part?
 local motes: ParticleEmitter?
 local eyes: PointLight? -- so faint that it only gives shapes back
 local nest: Part? -- an unseen part at the eye that carries motes and shafts
 local veil: { gui: ScreenGui, line: UIGradient }?
 local ownWater: any, ownShare = nil, 0 -- the place whose water this is
 local painted: any, paintedShare = nil, -1 -- what the veil and the motes were last set to
-local shafts: { { beam: Beam, a: Attachment, b: Attachment, x: number, z: number, at: number } } = {}
+local shafts: { { strips: { Beam }, a: Attachment, b: Attachment, x: number, z: number, at: number } } = {}
 
 -- A drum around the eye, closed below: beyond the fog the sky must not show.
 local function drum(): MeshPart?
@@ -80,6 +82,9 @@ local function dive()
 	if wall then
 		wall.Parent = workspace
 	end
+	if roof then
+		roof.Parent = workspace
+	end
 	if nest then
 		nest.Parent = workspace
 	end
@@ -99,6 +104,9 @@ local function surface()
 	end
 	if wall then
 		wall.Parent = nil
+	end
+	if roof then
+		roof.Parent = nil
 	end
 	if nest then
 		nest.Parent = nil
@@ -127,8 +135,11 @@ local function stepShafts(eye: Vector3, now: number, day: number, tone: Color3)
 		s.a.WorldPosition = Vector3.new(s.x, top, s.z)
 		s.b.WorldPosition = Vector3.new(s.x + 16, top - SHAFT.Length, s.z + 9)
 		local life = math.clamp((s.at - now) / 2, 0, 1) * (0.6 + 0.4 * math.sin(now * 1.3 + i * 2))
-		s.beam.Color = ColorSequence.new(tone)
-		s.beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1 - 0.15 * life * day), NumberSequenceKeypoint.new(1, 1) })
+		local own = ColorSequence.new(tone)
+		local fade = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1 - SHAFT.Strong / SHAFT.Layers * life * day), NumberSequenceKeypoint.new(1, 1) })
+		for _, strip in s.strips do
+			strip.Color, strip.Transparency = own, fade
+		end
 	end
 end
 
@@ -236,6 +247,10 @@ function Look.step(dt: number, under: boolean, depth: number, now: number)
 		wall.Color = fog
 		wall.CFrame = CFrame.new(eye.X, eye.Y + math.min(0, depth - WALL.Up + 6), eye.Z)
 	end
+	if roof then
+		roof.Color = fog:Lerp(Theme.Dive.Mote, ROOF.Pale * light)
+		roof.CFrame = CFrame.new(eye.X, eye.Y + depth + ROOF.Up, eye.Z)
+	end
 	if nest then
 		nest.CFrame = CFrame.new(eye)
 		if eyes then
@@ -252,7 +267,9 @@ end
 
 local function build(level: number)
 	for _, s in shafts do
-		s.beam:Destroy()
+		for _, strip in s.strips do
+			strip:Destroy()
+		end
 		s.a:Destroy()
 		s.b:Destroy()
 	end
@@ -261,13 +278,17 @@ local function build(level: number)
 		return
 	end
 	for i = 1, LOOK.Shafts[level] do
-		local a, b, beam = Instance.new("Attachment"), Instance.new("Attachment"), Instance.new("Beam")
+		local a, b, strips = Instance.new("Attachment"), Instance.new("Attachment"), {}
 		a.Parent, b.Parent = nest, nest
-		beam.Attachment0, beam.Attachment1, beam.FaceCamera = a, b, true
-		beam.Width0, beam.Width1, beam.LightEmission, beam.LightInfluence, beam.Segments = SHAFT.Width * 0.4, SHAFT.Width * (1 + i % 3 * 0.5), 0.6, 0, 1
-		beam.Transparency = NumberSequence.new(1)
-		beam.Parent = nest
-		shafts[i] = { beam = beam, a = a, b = b, x = 0, z = 0, at = 0 }
+		for n = 1, SHAFT.Layers do
+			local beam, share = Instance.new("Beam"), n / SHAFT.Layers
+			beam.Attachment0, beam.Attachment1, beam.FaceCamera = a, b, true
+			beam.Width0, beam.Width1, beam.LightEmission, beam.LightInfluence, beam.Segments = SHAFT.Width * 0.4 * share, SHAFT.Width * (1 + i % 3 * 0.5) * share, 0.6, 0, 1
+			beam.Transparency = NumberSequence.new(1)
+			beam.Parent = nest
+			strips[n] = beam
+		end
+		shafts[i] = { strips = strips, a = a, b = b, x = 0, z = 0, at = 0 }
 	end
 	if motes then
 		motes.Rate = LOOK.Motes[level]
@@ -297,6 +318,10 @@ function Look.start()
 	l.Color, l.Range, l.Brightness, l.Shadows = Theme.Dive.Eyes, LOOK.EyesRange, 0, false
 	l.Parent = n
 	eyes = l
+	local plate = Instance.new("Part")
+	plate.Name, plate.Anchored, plate.CanCollide, plate.CanTouch, plate.CanQuery, plate.CastShadow = "DiveRoof", true, false, false, false, false
+	plate.Size, plate.Material = Vector3.new(ROOF.Wide, 1, ROOF.Wide), Enum.Material.Neon -- Neon: the sun must not shade it
+	roof = plate
 	local g = Instance.new("ScreenGui")
 	g.Name, g.DisplayOrder, g.IgnoreGuiInset, g.ResetOnSpawn, g.Enabled = "DiveVeil", -50, true, false, false
 	local f = Instance.new("Frame")

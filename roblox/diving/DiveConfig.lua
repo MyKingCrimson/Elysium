@@ -73,7 +73,7 @@ Config.Climb = { Reach = 5, High = 11, ShipSpeed = 12, ShipReach = 14, Feel = { 
 -- A sprint off an edge into water this deep: arms ahead, in one line, and up again. High and speed: WaterEdge.CFG.
 Config.Flat = { Deep = 6, Seconds = 0.62, Drag = 0.9, Rise = 10, Turn = 7.5, From = 0.05 }
 
--- The oil lamp burns dark red under water until the oil is gone (sourcebook, Siren's End). What it throws on stone is amber (Theme.Dive.LampCast, the ships' ShipConfig.LampCast): red light on pale stone looks like blood.
+-- The oil lamp burns amber under water until the oil is gone (Theme.Dive.Lamp and LampCast, like the ships' ShipConfig.LampCast): red light under water looks like blood.
 Config.Lamp = { Oil = 150, Range = 46, Brightness = 3.2, Seen = 260 } -- seconds a flask lasts; Seen = how far beasts notice it
 
 -- Kit works from the pack; the best of each kind counts.

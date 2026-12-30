@@ -92,4 +92,5 @@ WAS = [
     ("ReplicatedStorage.ElysiumTheme", 'fog = hex("#143A5A"), tint = hex("#6E93A6")', 'fog = hex("#1F5676"), tint = hex("#7F9FB0")'),
     ("ReplicatedStorage.ElysiumTheme", 'fog = hex("#080F26"), tint = hex("#4C6478")', 'fog = hex("#20425C"), tint = hex("#7E97A8")'),
     ("ReplicatedStorage.ElysiumTheme", 'LampCast = hex("#FF8F45"), Glass', 'LampCast = hex("#FF8F45"), Eyes = hex("#9CC6D8"), Glass'),
+    ("ReplicatedStorage.ElysiumTheme", 'Lamp = hex("#A3231A"), LampCast', 'Lamp = hex("#FFB45E"), Iron = hex("#2C2926"), LampCast'),
 ]

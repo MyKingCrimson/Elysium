@@ -97,7 +97,7 @@ Config.Climb = { Reach = 5, High = 11, ShipSpeed = 12, ShipReach = 14, Feel = { 
 -- A sprint off an edge into water this deep: arms ahead, in one line, and up again. High and speed: WaterEdge.CFG.
 Config.Flat = { Deep = 6, Seconds = 0.62, Drag = 0.9, Rise = 10, Turn = 7.5, From = 0.05 }
 
--- The oil lamp burns dark red under water until the oil is gone (sourcebook, Siren's End). What it throws on stone is amber (Theme.Dive.LampCast, the ships' ShipConfig.LampCast): red light on pale stone looks like blood.
+-- The oil lamp burns amber under water until the oil is gone (Theme.Dive.Lamp and LampCast, like the ships' ShipConfig.LampCast): red light under water looks like blood.
 Config.Lamp = { Oil = 150, Range = 46, Brightness = 3.2, Seen = 260 } -- seconds a flask lasts; Seen = how far beasts notice it
 
 -- Kit works from the pack; the best of each kind counts.
@@ -2335,7 +2335,7 @@ Film.results = {} :: { Reading }
 
 type Run = {
 	list: { string }, at: number, t: number, waited: number, ready: boolean, loading: boolean, times: { number }, came: boolean,
-	cover: Frame, title: TextLabel, gui: ScreenGui, hidden: { ScreenGui }, view: number, kind: Enum.CameraType, root: BasePart, home: CFrame, anchored: boolean, char: Model, lamp: any,
+	cover: Frame, title: TextLabel, gui: ScreenGui, hidden: { ScreenGui }, view: number, kind: Enum.CameraType, root: BasePart, home: CFrame, anchored: boolean, char: Model, lamp: any, arms: { BasePart },
 }
 local run: Run?
 local pose, phase = Pose.new(), 0
@@ -2363,6 +2363,9 @@ function Film.stop()
 	RunService:UnbindFromRenderStep("DiveFilm")
 	Place.script(nil)
 	r.gui:Destroy()
+	for _, part in r.arms do
+		part.LocalTransparencyModifier = 0
+	end
 	for _, gui in r.hidden do
 		gui.Enabled = true
 	end
@@ -2409,6 +2412,9 @@ local function shoot(dt: number)
 	camera.CFrame = CFrame.lookAt(p.cf * f.from:Lerp(f.to, k), p.cf * f.look)
 	if r.ready then
 		table.insert(r.times, dt)
+	end
+	for _, part in r.arms do
+		part.LocalTransparencyModifier = 1
 	end
 	local open = if r.ready then math.clamp(math.min(r.t, Places.Film - r.t) / FILM.Fade, 0, 1) else 0
 	r.cover.BackgroundTransparency = open
@@ -2505,12 +2511,21 @@ function Film.start(which: string, char: Model, root: BasePart, now: number, don
 		end
 	end
 	gui.Parent = own
+	local arms = {} -- no drawn sword in the picture
+	for _, name in { "EquippedWeapon", "OffHandWeapon" } do
+		local held = char:FindFirstChild(name)
+		for _, part in if held then held:GetDescendants() else {} do
+			if part:IsA("BasePart") then
+				table.insert(arms, part)
+			end
+		end
+	end
 	pcall(StarterGui.SetCoreGuiEnabled, StarterGui, Enum.CoreGuiType.All, false)
 	local camera = workspace.CurrentCamera
 	run = {
 		list = list, at = 1, t = 0, waited = 0, ready = false, loading = false, times = {}, came = false, cover = cover, title = title, gui = gui, hidden = hidden,
 		view = camera.FieldOfView, kind = camera.CameraType, root = root, home = root.CFrame, anchored = root.Anchored,
-		char = char, lamp = char:GetAttribute("DiveLamp"),
+		char = char, lamp = char:GetAttribute("DiveLamp"), arms = arms,
 	}
 	root.Anchored = true -- on this screen only: for the server the body stays where it was, so no breath, cold or beast touches it
 	char:SetAttribute("DiveLamp", now + #list * (Places.Film + FILM.Patience)) -- the diver's lamp burns all through
@@ -2821,7 +2836,8 @@ local LOOK, BANDS = Config.Look, Config.Bands
 
 local Look = {}
 local WALL = { Sides = 24, Radius = 1000, Up = 60, Down = 700 }
-local SHAFT = { Length = 90, Width = 20, Spread = 60, Again = 9 }
+local SHAFT = { Length = 90, Width = 20, Spread = 60, Again = 9, Layers = 4, Strong = 0.2 } -- a shaft is several strips, one inside the other: so its edges fade without a picture
+local ROOF = { Up = 9, Wide = 2040, Pale = 0.3 } -- a plate over the waves: studs above the water, its width, and how much paler than the fog it is. Without it the sky stands in every clear spot of the surface
 
 local VEIL = { Bright = 0.26, Dark = 0.34, Full = 1, Level = 2.2, Turn = 0.5 } -- a place's water in the picture: how strongly its brightest tone lies over the top and its darkest over the bottom; share of its far distance at which nothing is seen; which of its four tones stands straight ahead, and how far (radians) the look turns to the next
 
@@ -2833,13 +2849,14 @@ local kept: { fogEnd: number, fogStart: number, fogColor: Color3 }?
 local colour: ColorCorrectionEffect?
 local muffle: EqualizerSoundEffect?
 local wall: MeshPart?
+local roof: Part?
 local motes: ParticleEmitter?
 local eyes: PointLight? -- so faint that it only gives shapes back
 local nest: Part? -- an unseen part at the eye that carries motes and shafts
 local veil: { gui: ScreenGui, line: UIGradient }?
 local ownWater: any, ownShare = nil, 0 -- the place whose water this is
 local painted: any, paintedShare = nil, -1 -- what the veil and the motes were last set to
-local shafts: { { beam: Beam, a: Attachment, b: Attachment, x: number, z: number, at: number } } = {}
+local shafts: { { strips: { Beam }, a: Attachment, b: Attachment, x: number, z: number, at: number } } = {}
 
 -- A drum around the eye, closed below: beyond the fog the sky must not show.
 local function drum(): MeshPart?
@@ -2881,6 +2898,9 @@ local function dive()
 	if wall then
 		wall.Parent = workspace
 	end
+	if roof then
+		roof.Parent = workspace
+	end
 	if nest then
 		nest.Parent = workspace
 	end
@@ -2900,6 +2920,9 @@ local function surface()
 	end
 	if wall then
 		wall.Parent = nil
+	end
+	if roof then
+		roof.Parent = nil
 	end
 	if nest then
 		nest.Parent = nil
@@ -2928,8 +2951,11 @@ local function stepShafts(eye: Vector3, now: number, day: number, tone: Color3)
 		s.a.WorldPosition = Vector3.new(s.x, top, s.z)
 		s.b.WorldPosition = Vector3.new(s.x + 16, top - SHAFT.Length, s.z + 9)
 		local life = math.clamp((s.at - now) / 2, 0, 1) * (0.6 + 0.4 * math.sin(now * 1.3 + i * 2))
-		s.beam.Color = ColorSequence.new(tone)
-		s.beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1 - 0.15 * life * day), NumberSequenceKeypoint.new(1, 1) })
+		local own = ColorSequence.new(tone)
+		local fade = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1 - SHAFT.Strong / SHAFT.Layers * life * day), NumberSequenceKeypoint.new(1, 1) })
+		for _, strip in s.strips do
+			strip.Color, strip.Transparency = own, fade
+		end
 	end
 end
 
@@ -3037,6 +3063,10 @@ function Look.step(dt: number, under: boolean, depth: number, now: number)
 		wall.Color = fog
 		wall.CFrame = CFrame.new(eye.X, eye.Y + math.min(0, depth - WALL.Up + 6), eye.Z)
 	end
+	if roof then
+		roof.Color = fog:Lerp(Theme.Dive.Mote, ROOF.Pale * light)
+		roof.CFrame = CFrame.new(eye.X, eye.Y + depth + ROOF.Up, eye.Z)
+	end
 	if nest then
 		nest.CFrame = CFrame.new(eye)
 		if eyes then
@@ -3053,7 +3083,9 @@ end
 
 local function build(level: number)
 	for _, s in shafts do
-		s.beam:Destroy()
+		for _, strip in s.strips do
+			strip:Destroy()
+		end
 		s.a:Destroy()
 		s.b:Destroy()
 	end
@@ -3062,13 +3094,17 @@ local function build(level: number)
 		return
 	end
 	for i = 1, LOOK.Shafts[level] do
-		local a, b, beam = Instance.new("Attachment"), Instance.new("Attachment"), Instance.new("Beam")
+		local a, b, strips = Instance.new("Attachment"), Instance.new("Attachment"), {}
 		a.Parent, b.Parent = nest, nest
-		beam.Attachment0, beam.Attachment1, beam.FaceCamera = a, b, true
-		beam.Width0, beam.Width1, beam.LightEmission, beam.LightInfluence, beam.Segments = SHAFT.Width * 0.4, SHAFT.Width * (1 + i % 3 * 0.5), 0.6, 0, 1
-		beam.Transparency = NumberSequence.new(1)
-		beam.Parent = nest
-		shafts[i] = { beam = beam, a = a, b = b, x = 0, z = 0, at = 0 }
+		for n = 1, SHAFT.Layers do
+			local beam, share = Instance.new("Beam"), n / SHAFT.Layers
+			beam.Attachment0, beam.Attachment1, beam.FaceCamera = a, b, true
+			beam.Width0, beam.Width1, beam.LightEmission, beam.LightInfluence, beam.Segments = SHAFT.Width * 0.4 * share, SHAFT.Width * (1 + i % 3 * 0.5) * share, 0.6, 0, 1
+			beam.Transparency = NumberSequence.new(1)
+			beam.Parent = nest
+			strips[n] = beam
+		end
+		shafts[i] = { strips = strips, a = a, b = b, x = 0, z = 0, at = 0 }
 	end
 	if motes then
 		motes.Rate = LOOK.Motes[level]
@@ -3098,6 +3134,10 @@ function Look.start()
 	l.Color, l.Range, l.Brightness, l.Shadows = Theme.Dive.Eyes, LOOK.EyesRange, 0, false
 	l.Parent = n
 	eyes = l
+	local plate = Instance.new("Part")
+	plate.Name, plate.Anchored, plate.CanCollide, plate.CanTouch, plate.CanQuery, plate.CastShadow = "DiveRoof", true, false, false, false, false
+	plate.Size, plate.Material = Vector3.new(ROOF.Wide, 1, ROOF.Wide), Enum.Material.Neon -- Neon: the sun must not shade it
+	roof = plate
 	local g = Instance.new("ScreenGui")
 	g.Name, g.DisplayOrder, g.IgnoreGuiInset, g.ResetOnSpawn, g.Enabled = "DiveVeil", -50, true, false, false
 	local f = Instance.new("Frame")
@@ -4504,7 +4544,7 @@ local function stepSwimmers(eye: Vector3, now: number)
 				local hand = char:FindFirstChild("LeftHand")
 				if type(lit) == "number" and lit > now and hand and hand:IsA("BasePart") then
 					if not d.lamp then
-						local lamp = dark(Vector3.new(0.8, 1, 0.8), Theme.Dive.Lamp, Enum.Material.Neon)
+						local lamp = dark(Vector3.new(0.42, 0.55, 0.42), Theme.Dive.Lamp, Enum.Material.Neon)
 						lamp.Name, lamp.Anchored, lamp.Massless = "DiveLamp", false, true
 						local light = Instance.new("PointLight")
 						light.Color, light.Range, light.Brightness, light.Shadows = Theme.Dive.LampCast, Config.Lamp.Range, Config.Lamp.Brightness, false
@@ -4512,6 +4552,12 @@ local function stepSwimmers(eye: Vector3, now: number)
 						local weld = Instance.new("Weld")
 						weld.Part0, weld.Part1, weld.C0 = hand, lamp, CFrame.new(0, -0.9, 0)
 						weld.Parent = lamp
+						for _, up in { 0.34, -0.34 } do -- its iron cap and foot
+							local iron, hold = dark(Vector3.new(0.6, 0.14, 0.6), Theme.Dive.Iron, Enum.Material.Metal), Instance.new("Weld")
+							iron.Anchored, iron.Massless = false, true
+							hold.Part0, hold.Part1, hold.C0 = lamp, iron, CFrame.new(0, up, 0)
+							hold.Parent, iron.Parent = iron, lamp
+						end
 						lamp.Parent = folder
 						d.lamp, d.light = lamp, light
 					end
@@ -7107,7 +7153,7 @@ UI.Dive = {
 	},
 	Region = { reefs = hex("#5FB0AE"), storm = hex("#51707A"), north = hex("#5C8F8E"), south = hex("#46598A"), cradle = hex("#6F9196") }, -- pulls the fog a little towards the sea it is in
 	Breath = hex("#BFE9F0"), Low = hex("#C98F86"), Cold = hex("#8FB4C6"),
-	Lamp = hex("#A3231A"), LampCast = hex("#FF8F45"), Eyes = hex("#9CC6D8"), Glass = hex("#5A1512"), Bladder = hex("#A38B6A"), Bubble = hex("#D8F0F0"), Mote = hex("#A9C6BB"),
+	Lamp = hex("#FFB45E"), Iron = hex("#2C2926"), LampCast = hex("#FF8F45"), Eyes = hex("#9CC6D8"), Glass = hex("#5A1512"), Bladder = hex("#A38B6A"), Bubble = hex("#D8F0F0"), Mote = hex("#A9C6BB"),
 	Life = { Glow = { hex("#63F0DD"), hex("#A98CFF"), hex("#FF86A8") }, Fish = hex("#B9CDCA"), Deep = hex("#12303F") }, -- cold or the reef's own colours, never gold
 	Weed = { hex("#4A5638"), hex("#5B5A34"), hex("#3B4A3C") },
 	Floor = { orchard = hex("#7C7660"), storm = hex("#4D5558"), north = hex("#7E8C8C"), reefs = hex("#B0A98E"), south = hex("#54566A"), cradle = hex("#75766A"), bay = hex("#77786A") },
@@ -7453,7 +7499,9 @@ fog = hex("#1F5676"), tint = hex("#7F9FB0")]=] }, { 'ReplicatedStorage.ElysiumTh
 fog = hex("#080F26"), tint = hex("#4C6478")]=], [=[
 fog = hex("#20425C"), tint = hex("#7E97A8")]=] }, { 'ReplicatedStorage.ElysiumTheme', [=[
 LampCast = hex("#FF8F45"), Glass]=], [=[
-LampCast = hex("#FF8F45"), Eyes = hex("#9CC6D8"), Glass]=] } }
+LampCast = hex("#FF8F45"), Eyes = hex("#9CC6D8"), Glass]=] }, { 'ReplicatedStorage.ElysiumTheme', [=[
+Lamp = hex("#A3231A"), LampCast]=], [=[
+Lamp = hex("#FFB45E"), Iron = hex("#2C2926"), LampCast]=] } }
 
 -- 1. work out every patched source first; any missing anchor stops the whole install
 local planned = {}

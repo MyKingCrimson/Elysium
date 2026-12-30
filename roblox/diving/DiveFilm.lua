@@ -30,7 +30,7 @@ Film.results = {} :: { Reading }
 
 type Run = {
 	list: { string }, at: number, t: number, waited: number, ready: boolean, loading: boolean, times: { number }, came: boolean,
-	cover: Frame, title: TextLabel, gui: ScreenGui, hidden: { ScreenGui }, view: number, kind: Enum.CameraType, root: BasePart, home: CFrame, anchored: boolean, char: Model, lamp: any,
+	cover: Frame, title: TextLabel, gui: ScreenGui, hidden: { ScreenGui }, view: number, kind: Enum.CameraType, root: BasePart, home: CFrame, anchored: boolean, char: Model, lamp: any, arms: { BasePart },
 }
 local run: Run?
 local pose, phase = Pose.new(), 0
@@ -58,6 +58,9 @@ function Film.stop()
 	RunService:UnbindFromRenderStep("DiveFilm")
 	Place.script(nil)
 	r.gui:Destroy()
+	for _, part in r.arms do
+		part.LocalTransparencyModifier = 0
+	end
 	for _, gui in r.hidden do
 		gui.Enabled = true
 	end
@@ -104,6 +107,9 @@ local function shoot(dt: number)
 	camera.CFrame = CFrame.lookAt(p.cf * f.from:Lerp(f.to, k), p.cf * f.look)
 	if r.ready then
 		table.insert(r.times, dt)
+	end
+	for _, part in r.arms do
+		part.LocalTransparencyModifier = 1
 	end
 	local open = if r.ready then math.clamp(math.min(r.t, Places.Film - r.t) / FILM.Fade, 0, 1) else 0
 	r.cover.BackgroundTransparency = open
@@ -200,12 +206,21 @@ function Film.start(which: string, char: Model, root: BasePart, now: number, don
 		end
 	end
 	gui.Parent = own
+	local arms = {} -- no drawn sword in the picture
+	for _, name in { "EquippedWeapon", "OffHandWeapon" } do
+		local held = char:FindFirstChild(name)
+		for _, part in if held then held:GetDescendants() else {} do
+			if part:IsA("BasePart") then
+				table.insert(arms, part)
+			end
+		end
+	end
 	pcall(StarterGui.SetCoreGuiEnabled, StarterGui, Enum.CoreGuiType.All, false)
 	local camera = workspace.CurrentCamera
 	run = {
 		list = list, at = 1, t = 0, waited = 0, ready = false, loading = false, times = {}, came = false, cover = cover, title = title, gui = gui, hidden = hidden,
 		view = camera.FieldOfView, kind = camera.CameraType, root = root, home = root.CFrame, anchored = root.Anchored,
-		char = char, lamp = char:GetAttribute("DiveLamp"),
+		char = char, lamp = char:GetAttribute("DiveLamp"), arms = arms,
 	}
 	root.Anchored = true -- on this screen only: for the server the body stays where it was, so no breath, cold or beast touches it
 	char:SetAttribute("DiveLamp", now + #list * (Places.Film + FILM.Patience)) -- the diver's lamp burns all through
