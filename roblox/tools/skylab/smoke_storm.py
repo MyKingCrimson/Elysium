@@ -193,9 +193,6 @@ for f, c in CAMS do
 	look(table.unpack(c))
 	if f > 1 then frame(1 / 24) end
 	local rain, bolt, cloud = {}, {}, {}
-	for _, p in WhirlStorm._parts() do
-		if p.CFrame.Position.Y > c[2] - 2500 then table.insert(rain, place(p)) end
-	end
 	for _, b in LightningBolt._live() do
 		for _, p in b.parts do table.insert(bolt, place(p)) end
 	end
@@ -237,7 +234,7 @@ def bundle(tail):
         sea.append(f"local {n} = (function()\n{fit(code)}\nend)()\n")
     storm = "".join(fit(module(n, tail=t)) for n, t in (
         ("WindField", ""), ("LightningBolt", "LightningBolt._live = function() return live end"),
-        ("WhirlStorm", "WhirlStorm._parts = function() return rainParts end WhirlStorm._cards = function() for i, c in cards do c.which = i end return cards end WhirlStorm._glow = function() return glow, glowLeft end")))
+        ("WhirlStorm", "WhirlStorm._cards = function() for i, c in cards do c.which = i end return cards end WhirlStorm._glow = function() return glow, glowLeft end")))
     # Theme.Sea comes from the sea's own patch of the theme
     theme = "ElysiumTheme.Sea = ElysiumTheme.Sea or { foam = Color3.fromHex('#E6EDEB') }\n"
     return MOCK + EXTRA + here + theme + "".join(sea) + "local Outer = { Sea = Sea, SeaWhirl = SeaWhirl, SeaClock = SeaClock }\n" + storm.replace("local WindField = (", "WindField = (", 1) + DRIVE + tail

@@ -1,0 +1,316 @@
+--!strict
+-- Purpose: the shapes rain is drawn with: one painted picture and a few small meshes that hold many drops each, so that moving one part moves hundreds of drops.
+-- Dependencies: ElysiumTheme.Sky.Rain, AssetService (EditableMesh, EditableImage). Client only.
+-- Public: ready() -> boolean, part(kind) -> MeshPart?, free(), KINDS; pure: shape(kind), paint(rest?), SIZE.
+-- A real drop shows as a fine soft streak that is brighter than what is behind it only where that is dark; hence soft edges and low alpha everywhere.
+local AssetService = game:GetService("AssetService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
+
+local RainMesh = {}
+
+local SIZE = { 512, 256 }
+RainMesh.SIZE = SIZE
+-- where each drawing lies in the picture: x0, y0, x1, y1 in pixels
+local SPOT = {
+	Fine = { 0, 0, 32, 256 }, Soft = { 32, 0, 64, 256 }, Crown = { 64, 0, 192, 128 }, Ring = { 64, 128, 192, 256 },
+	Runs = { 192, 0, 256, 256 }, Veil = { 256, 0, 512, 256 },
+}
+
+local CFG = {
+	RowsAFrame = 12, -- rows of the picture painted before the next frame
+	Fine = { Seed = 11, Box = 24, Drops = 230, Long = { 1.5, 2.7 }, Wide = { 0.07, 0.12 }, Alpha = { 0.4, 1 } },
+	Thin = { Seed = 12, Box = 24, Drops = 100, Long = { 1.5, 2.7 }, Wide = { 0.09, 0.14 }, Alpha = { 0.5, 1 } }, -- Fine for weaker devices
+	Near = { Seed = 13, Box = 11, Drops = 15, Long = { 1.1, 2 }, Wide = { 0.1, 0.22 }, Alpha = { 0.4, 1 } }, -- large blurred drops before the eye
+	Lamp = { Seed = 14, Radius = 1, Drops = 90, Long = { 0.12, 0.26 }, Wide = { 0.008, 0.014 }, Fade = 1.6 }, -- fades from its middle outward
+	Land = { Seed = 15, Across = 4, Drops = 7, Tall = { 0.35, 0.75 }, Wide = { 0.5, 0.95 }, Ring = { 0.5, 1.2 } },
+	Water = { Seed = 16, Across = 7, Drops = 8, Tall = { 0.3, 0.6 }, Wide = { 0.35, 0.7 }, Ring = { 1.1, 2.6 } }, -- on the sea: wide rings, small crowns
+}
+RainMesh.CFG = CFG
+RainMesh.KINDS = { "Fine", "Thin", "Near", "Lamp", "Land", "Water", "Runs", "Veil" }
+
+export type Shape = { at: { Vector3 }, uv: { Vector2 }, alpha: { number }, faces: { { number } }, size: Vector3 } -- size: of the part, its middle at 0, 0, 0
+
+local floor, sqrt, exp, cos, sin, abs, max, min = math.floor, math.sqrt, math.exp, math.cos, math.sin, math.abs, math.max, math.min
+local TAU = 2 * math.pi
+
+---------------------------------------------------------------- the picture
+
+local function bump(x: number): number -- soft at both ends, 1 in the middle
+	return exp(-x * x * 4.5)
+end
+
+local function ease(a: number, b: number, x: number): number
+	local t = math.clamp((x - a) / (b - a), 0, 1)
+	return t * t * (3 - 2 * t)
+end
+
+local PAINT: { [string]: (number, number) -> number } = {
+	-- a drop in flight: it trembles as it falls, so the streak is beaded, not an even line
+	Fine = function(u, v)
+		local bead = 0.72 + 0.28 * math.noise(v * 9, 3.1) + 0.2 * math.noise(v * 23, 7.7)
+		return bump((u - 0.5) * 2.4) * ease(0, 0.3, v) * ease(1, 0.75, v) * bead
+	end,
+	Soft = function(u, v)
+		local x = abs(u - 0.5) * 2
+		return (0.55 * bump(x * 1.5) + 0.45 * ease(0.75, 0.6, x) * ease(0.35, 0.6, x)) * ease(0, 0.35, v) * ease(1, 0.65, v) -- out of focus: brighter rim
+	end,
+	-- a drop striking: a low torn cup with beads thrown off its rim; v runs down
+	Crown = function(u, v)
+		local x, y = (u - 0.5) * 2, 1 - v
+		local wall = 0
+		for k = 1, 5 do
+			local lean = (k - 3) * 0.3
+			local tall = 0.42 + 0.3 * abs(sin(k * 2.7))
+			if y < tall then
+				local d = x - lean * (0.55 + 0.9 * y)
+				wall = max(wall, bump(d / (0.13 - 0.07 * y / tall)) * ease(1, 0.35, y / tall))
+			end
+			local bx, by = lean * (0.62 + 0.9 * (tall + 0.13)), tall + 0.13 + 0.05 * sin(k * 5.1)
+			wall = max(wall, bump(sqrt((x - bx) ^ 2 + (y - by) ^ 2 * 1.2) / 0.075))
+		end
+		return max(wall, 0.75 * bump(x / 0.62) * ease(0.2, 0.02, y)) * ease(1, 0.9, abs(x))
+	end,
+	Ring = function(u, v)
+		local x, y = (u - 0.5) * 2, (v - 0.5) * 2
+		local r = sqrt(x * x + y * y)
+		return min(1, bump((r - 0.78) / 0.12) + 0.45 * bump((r - 0.45) / 0.1)) * ease(1, 0.94, r)
+	end,
+	-- water running over boards and stone: thin threads that wander, part and meet
+	Runs = function(u, v)
+		local a = 0
+		for k = 0, 5 do
+			local x = (k + 0.5) / 6 + 0.09 * math.noise(v * 2.2, k * 5.3) + 0.03 * math.noise(v * 7, k * 3.7)
+			local fed = 0.35 + 0.65 * ease(-0.25, 0.3, math.noise(v * 3.1, k * 9.1))
+			a = max(a, bump((u - x) / (0.028 + 0.012 * fed)) * fed)
+		end
+		return a * ease(0, 0.18, v) * ease(1, 0.82, v) * ease(0, 0.06, u) * ease(1, 0.94, u)
+	end,
+	-- a squall seen from afar: strands of falling rain, denser at the top, torn at the sides, running out below
+	Veil = function(u, v)
+		local x = u + v * 0.06
+		local strands = 0.5 + 0.34 * math.noise(x * 9, v * 0.5, 1.5) + 0.26 * math.noise(x * 26, v * 0.9, 4.5) + 0.16 * math.noise(x * 61, v * 1.6, 8.5)
+		local edge = 0.2 + 0.09 * math.noise(v * 3, 11.3)
+		return math.clamp(strands * 1.15, 0, 1) * ease(0, edge, u) * ease(1, 1 - edge, u) * ease(0, 0.22, v) * ease(1, 0.72, v)
+	end,
+}
+
+-- The whole picture: white, the drawings in its alpha. rest() is called every few rows, so that the work can be spread over frames.
+function RainMesh.paint(rest: (() -> ())?): buffer
+	local w, h = SIZE[1], SIZE[2]
+	local b = buffer.create(w * h * 4)
+	buffer.fill(b, 0, 255)
+	for y = 0, h - 1 do
+		for x = 0, w - 1 do
+			buffer.writeu8(b, (y * w + x) * 4 + 3, 0)
+		end
+	end
+	for name, s in SPOT do
+		local f = PAINT[name]
+		for y = s[2], s[4] - 1 do
+			for x = s[1], s[3] - 1 do
+				local a = f((x - s[1] + 0.5) / (s[3] - s[1]), (y - s[2] + 0.5) / (s[4] - s[2]))
+				buffer.writeu8(b, (y * w + x) * 4 + 3, floor(math.clamp(a, 0, 1) * 255 + 0.5))
+			end
+			if rest and y % CFG.RowsAFrame == 0 then
+				rest()
+			end
+		end
+	end
+	return b
+end
+
+---------------------------------------------------------------- the shapes
+
+local function maker(): (Shape, (string, Vector3, Vector3, Vector3, number | { number }) -> ())
+	local s: Shape = { at = {}, uv = {}, alpha = {}, faces = {}, size = Vector3.one }
+	-- a sheet round `mid`: `side` to its right edge, `up` to its top
+	return s, function(spot, mid, side, up, alpha)
+		local n, r = #s.at, SPOT[spot]
+		for k, c in { { -1, 1 }, { 1, 1 }, { 1, -1 }, { -1, -1 } } do
+			s.at[n + k] = mid + side * c[1] + up * c[2]
+			s.uv[n + k] = Vector2.new((if c[1] < 0 then r[1] + 1 else r[3] - 1) / SIZE[1], (if c[2] > 0 then r[2] + 1 else r[4] - 1) / SIZE[2])
+			s.alpha[n + k] = if type(alpha) == "table" then alpha[k] else alpha
+		end
+		table.insert(s.faces, { n + 1, n + 2, n + 3 })
+		table.insert(s.faces, { n + 1, n + 3, n + 4 })
+	end
+end
+
+-- Two specks in opposite corners: a part is as large as its mesh and centred on it, so they keep the drawing where it was meant.
+local function boxed(s: Shape, size: Vector3): Shape
+	s.size = size
+	for _, k in { -0.5, 0.5 } do
+		local n = #s.at
+		for q = 1, 3 do
+			s.at[n + q] = size * k + Vector3.new(if q == 2 then -0.001 * k else 0, if q == 3 then -0.001 * k else 0, 0)
+			s.uv[n + q], s.alpha[n + q] = Vector2.zero, 0
+		end
+		table.insert(s.faces, { n + 1, n + 2, n + 3 })
+	end
+	return s
+end
+
+local function between(rng: Random, r: { number }): number
+	return rng:NextNumber(r[1], r[2])
+end
+
+-- Drops all through a box, each turned its own way round the line it falls along (the part's own up).
+local function shower(c: any, spot: string): Shape
+	local rng = Random.new(c.Seed)
+	local s, sheet = maker()
+	for _ = 1, c.Drops do
+		local a, half = rng:NextNumber(0, TAU), c.Box / 2
+		local mid = Vector3.new(rng:NextNumber(-half, half), rng:NextNumber(-half, half), rng:NextNumber(-half, half))
+		sheet(spot, mid, Vector3.new(cos(a), 0, sin(a)) * (between(rng, c.Wide) / 2), Vector3.yAxis * (between(rng, c.Long) / 2), between(rng, c.Alpha))
+	end
+	return boxed(s, Vector3.one * (c.Box + c.Long[2]))
+end
+
+local function splashes(c: any): Shape
+	local rng = Random.new(c.Seed)
+	local s, sheet = maker()
+	for k = 1, c.Drops do
+		local a = (k + rng:NextNumber(0, 0.7)) / c.Drops * TAU
+		local r = c.Across / 2 * sqrt((k * 0.618) % 1)
+		local at = Vector3.new(cos(a) * r, 0, sin(a) * r)
+		local ring = between(rng, c.Ring) / 2
+		sheet("Ring", at, Vector3.xAxis * ring, Vector3.zAxis * -ring, rng:NextNumber(0.35, 0.7))
+		local turn, tall, wide = rng:NextNumber(0, TAU), between(rng, c.Tall) / 2, between(rng, c.Wide) / 2
+		for q = 0, 1 do
+			local b = turn + q * math.pi / 2
+			sheet("Crown", at + Vector3.yAxis * tall, Vector3.new(cos(b), 0, sin(b)) * wide, Vector3.yAxis * tall, rng:NextNumber(0.6, 1))
+		end
+	end
+	return boxed(s, Vector3.new(c.Across + c.Ring[2], c.Tall[2] * 2, c.Across + c.Ring[2]))
+end
+
+function RainMesh.shape(kind: string): Shape
+	local c = (CFG :: any)[kind]
+	if kind == "Near" then
+		return shower(c, "Soft")
+	elseif kind == "Fine" or kind == "Thin" then
+		return shower(c, "Fine")
+	elseif kind == "Land" or kind == "Water" then
+		return splashes(c)
+	end
+	local s, sheet = maker()
+	if kind == "Lamp" then
+		local rng = Random.new(c.Seed)
+		for _ = 1, c.Drops do
+			local a, y = rng:NextNumber(0, TAU), rng:NextNumber(-1, 1)
+			local r = sqrt(rng:NextNumber()) * sqrt(1 - y * y)
+			local turn = rng:NextNumber(0, TAU)
+			sheet("Fine", Vector3.new(cos(a) * r, y, sin(a) * r) * c.Radius, Vector3.new(cos(turn), 0, sin(turn)) * (between(rng, c.Wide) / 2),
+				Vector3.yAxis * (between(rng, c.Long) / 2), max(1 - sqrt(r * r + y * y), 0) ^ c.Fade)
+		end
+		return boxed(s, Vector3.one * (2 * c.Radius + c.Long[2]))
+	elseif kind == "Runs" then
+		sheet("Runs", Vector3.zero, Vector3.xAxis * 0.5, Vector3.zAxis * -0.5, 1) -- 1 x 1 stud, lying flat, running towards its back
+		return boxed(s, Vector3.new(1, 0.05, 1))
+	else
+		sheet("Veil", Vector3.zero, Vector3.xAxis * 0.5, Vector3.yAxis * 0.5, 1) -- 1 x 1 stud, upright
+		return boxed(s, Vector3.new(1, 1, 0.05))
+	end
+end
+
+---------------------------------------------------------------- in the engine
+
+local picture: any = nil
+local look: any = nil
+local meshes: { [string]: { mesh: any, part: MeshPart } } = {}
+local refused: { [string]: boolean } = {}
+local painting = false
+
+-- Paints the picture; takes some frames, so call it from a thread of its own. false = refused here: plain drops fall instead (WeatherFX).
+function RainMesh.ready(): boolean
+	while painting do
+		task.wait() -- somebody else has asked for it a moment ago
+	end
+	if look then
+		return true
+	elseif refused.picture then
+		return false
+	end
+	local size = Vector2.new(SIZE[1], SIZE[2])
+	local ok, image = pcall(function()
+		return AssetService:CreateEditableImage({ Size = size })
+	end)
+	if not ok or not image then
+		refused.picture = true
+		warn("[Rain] no picture could be painted, plain drops fall instead: " .. tostring(image))
+		return false
+	end
+	painting = true
+	local pixels = RainMesh.paint(task.wait)
+	painting = false
+	image:WritePixelsBuffer(Vector2.zero, size, pixels)
+	picture, look = image, Content.fromObject(image)
+	return true
+end
+
+local function build(kind: string): boolean
+	local s = RainMesh.shape(kind)
+	local colour = Theme.Sky.Rain.Drop
+	local ok, err = pcall(function()
+		local mesh = AssetService:CreateEditableMesh()
+		assert(mesh, "no memory for another mesh")
+		local verts, uvs, colours = {}, {}, {}
+		local up = mesh:AddNormal(Vector3.yAxis) -- lit from above on both sides, like water in the air
+		for i, at in s.at do
+			verts[i], uvs[i], colours[i] = mesh:AddVertex(at), mesh:AddUV(s.uv[i]), mesh:AddColor(colour, s.alpha[i])
+		end
+		for _, f in s.faces do
+			local id = mesh:AddTriangle(verts[f[1]], verts[f[2]], verts[f[3]])
+			mesh:SetFaceNormals(id, { up, up, up })
+			mesh:SetFaceUVs(id, { uvs[f[1]], uvs[f[2]], uvs[f[3]] })
+			mesh:SetFaceColors(id, { colours[f[1]], colours[f[2]], colours[f[3]] })
+		end
+		local fixed = AssetService:CreateEditableMeshAsync(Content.fromObject(mesh), { FixedSize = true })
+		mesh:Destroy()
+		local part = AssetService:CreateMeshPartAsync(Content.fromObject(fixed), { CollisionFidelity = Enum.CollisionFidelity.Box })
+		part.Name, part.TextureContent, part.DoubleSided = "Rain" .. kind, look, true
+		part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = true, false, false, false, false
+		part.Material, part.Color, part.Transparency = Enum.Material.SmoothPlastic, colour, 1
+		if meshes[kind] then -- another thread was quicker
+			part:Destroy()
+			fixed:Destroy()
+			return
+		end
+		meshes[kind] = { mesh = fixed, part = part }
+	end)
+	if not ok then
+		warn("[Rain] " .. kind .. " could not be made: " .. tostring(err))
+	end
+	return ok
+end
+
+-- A new part of that kind (they all share one mesh). May wait: call it from a thread of its own. nil = refused on this device.
+function RainMesh.part(kind: string): MeshPart?
+	if refused[kind] or not RainMesh.ready() then
+		return nil
+	end
+	if not meshes[kind] and not build(kind) then
+		refused[kind] = true
+		return nil
+	end
+	local p = meshes[kind].part:Clone()
+	p.Name = "Rain" .. kind
+	return p
+end
+
+function RainMesh.free()
+	for _, m in meshes do
+		m.part:Destroy()
+		m.mesh:Destroy()
+	end
+	table.clear(meshes)
+	table.clear(refused)
+	if picture then
+		picture:Destroy()
+	end
+	picture, look = nil, nil
+end
+
+return RainMesh

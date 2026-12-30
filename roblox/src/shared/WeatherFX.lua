@@ -6,7 +6,10 @@
 --     calm nights) and sets workspace.GlobalWind from it every frame. Terrain grass, Roblox clouds, particles with WindAffectsDrag,
 --     the custom grass (GrassSystem) and the tree sway below all read it, so
 --     they move together.
---   * Rain / snow: a pool of thin parts falling around the camera only, moved
+--   * Rain: RainAir (in the air) and RainLands (where it lands) draw it; this
+--     module only tells them how hard it rains. Where a device refuses them the
+--     plain drops below fall instead.
+--   * Snow (and plain rain): a pool of thin parts falling around the camera only, moved
 --     with one BulkMoveTo per frame. Each drop is aimed at the first surface
 --     under it (so roofs keep the rain off) and leaves a small splash. Above
 --     CFG.SnowLine it snows instead.
@@ -31,6 +34,9 @@ local SoundService = game:GetService("SoundService")
 local WeatherData = require(ReplicatedStorage:WaitForChild("WeatherData"))
 local WindField = require(ReplicatedStorage:WaitForChild("WindField"))
 local LightningBolt = require(ReplicatedStorage:WaitForChild("LightningBolt"))
+local RainAir = require(ReplicatedStorage:WaitForChild("RainAir"))
+local RainMesh = require(ReplicatedStorage:WaitForChild("RainMesh"))
+local RainLands = require(ReplicatedStorage:WaitForChild("RainLands"))
 local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme"))
 
 local FX = {}
@@ -212,7 +218,10 @@ end
 local rainParts, rainCFs = {}, {}
 local function stepRain(dt, w, cam)
 	local snowing = cam.Y > CFG.SnowLine or (w.Rain > 0 and overSnow(cam))
-	local want = math.floor(#drops * math.clamp(w.Rain, 0, 1))
+	local rain = if snowing then 0 else math.clamp(w.Rain, 0, 1)
+	RainAir.step(dt, cam, rain, Sky.flashLevel())
+	RainLands.step(dt, cam)
+	local want = if not snowing and RainAir.ready() then 0 else math.floor(#drops * math.clamp(w.Rain, 0, 1))
 	local fallV = snowing and CFG.SnowSpeed or CFG.RainSpeed
 	lean = CFG.RainWindLean + (CFG.RainLocalLean - CFG.RainWindLean) * WindField.localShare(cam.X, cam.Z)
 	local vel = Vector3.new(0, -fallV, 0) + wind * (snowing and 0.6 or lean)
@@ -671,6 +680,10 @@ function FX.start(skySystem)
 	folder.Name = "ClientWeather"
 	folder.Parent = workspace
 	buildRain()
+	RainAir.setRays(rayParams)
+	RainLands.setRays(rayParams)
+	RainAir.start(folder)
+	RainLands.start(folder)
 	for i = 1, Q.Puddles do
 		local p = newPart("Puddle", Vector3.new(0.06, 4, 4), CFG.PuddleColor, CFG.PuddleTransparency, Enum.PartType.Cylinder)
 		p.Reflectance = CFG.PuddleReflectance
@@ -717,6 +730,9 @@ function FX.stop()
 	for _, rec in pairs(swaying) do restoreTree(rec) end
 	table.clear(swaying)
 	stopTreeIndex()
+	RainLands.stop()
+	RainAir.stop()
+	RainMesh.free()
 	for _, s in pairs(sounds) do s:Destroy() end
 	table.clear(sounds)
 	if folder then folder:Destroy() end

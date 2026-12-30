@@ -1,5 +1,5 @@
 --!strict
--- Purpose: the standing storm over the great whirlpool: storm weather, wind that turns with the water, long rain, torn water, low clouds that wheel above it, lightning.
+-- Purpose: the standing storm over the great whirlpool: storm weather, wind that turns with the water, torn water, low clouds that wheel above it, lightning.
 -- Dependencies: SeaConfig.Whirls, Sea, SeaWhirl, SeaClock (the sea), WeatherData.setRegion, WindField.setLocal, SkySystem.flash, WeatherFX.thunder, LightningBolt, ElysiumTheme.Sky, QualityService.
 -- Public: start(Sky, WeatherFX) -> boolean, stop(), CFG; pure: share(r), wind(dx, dz, now), gust(now), strike(n). Client only; off while SeaConfig.SunlessOurs is off.
 -- Everything here is looks: every client works out the same strikes and wind from the sea's clock, nothing is sent.
@@ -21,19 +21,6 @@ local CFG = {
 	Keep = 400, -- studs past the edge before its pieces are thrown away, so that a ship on the edge does not build them again and again
 	PerFrame = 10, -- pieces made in one frame at most: all at once would be a stutter
 	Wind = { Round = 62, In = 16, Rim = 0.55, Gust = 0.3, GustEvery = 4 }, -- studs/s round with the water and inward; Rim = share left at the edge; Gust = how much it swells and drops
-	-- long streaks further out than WeatherFX's drops: veils of rain across the hole
-	Rain = {
-		Count = { [0] = 90, 200, 420, 800 },
-		Box = { 190, 440 }, -- half of the streaks fall in the small box round the eye, the rest in the large one (studs across)
-		High = 0.7, -- height of a box as a share of its width
-		Near = 38, -- none closer to the eye than this: WeatherFX rains there
-		Fall = { 160, 215 }, -- studs a second
-		Lean = 2.3, -- how much the wind slants it; every streak takes the wind of its own place, so they bend round the hole
-		Lull = 0.5, -- share of the streaks left between two gusts
-		Long = 0.15, -- seconds of its fall that a streak shows
-		Wide = { 0.13, 0.32 }, -- studs, small and large box
-		Transparency = { 0.45, 0.5 },
-	},
 	-- veils of water the wind tears off the white arms and draws round the wall and down into the hole
 	Torn = {
 		Emitters = { [0] = 4, 10, 18, 32 },
@@ -123,15 +110,12 @@ function WhirlStorm.strike(n: number): Strike?
 end
 
 ---------------------------------------------------------------- running
-type Streak = { part: Part, box: number, x: number, y: number, z: number, fall: number }
 type Jet = { at: Attachment, emitter: ParticleEmitter, r: number, turn: number, ends: number, rests: number }
 type Card = { part: Part, image: ImageLabel, turn: number, radius: number, height: number }
 
 local started = false
 local folder: Folder? = nil
 local whirl: any, Sea: any, SeaWhirl: any, SeaClock: any, sky: any, weather: any = nil, nil, nil, nil, nil, nil
-local streaks: { Streak } = {}
-local rainParts: { BasePart }, rainFrames: { CFrame } = {}, {}
 local jets: { Jet } = {}
 local jetTurn = 1
 local glow: Card? = nil -- the lit cloud a strike stands in
@@ -142,7 +126,6 @@ local waiting: Strike? = nil
 local built = -1 -- quality level the pieces were made for
 local toBuild: { () -> () } = {} -- pieces still to be made, last one first
 local rng = Random.new()
-local blown = Vector3.zero -- how far the wind has carried the rain so far
 local hiddenNow = true
 
 local function plain(name: string): Part
@@ -157,33 +140,11 @@ local function clear()
 		folder:Destroy()
 		folder = nil
 	end
-	table.clear(streaks)
-	table.clear(rainParts)
-	table.clear(rainFrames)
 	table.clear(jets)
 	table.clear(cards)
 	table.clear(toBuild)
 	glow, glowLeft = nil, 0
 	built, jetTurn = -1, 1
-end
-
-local function buildRain(level: number, into: Instance)
-	local R = CFG.Rain
-	for i = 1, R.Count[level] do
-		table.insert(toBuild, function()
-			local box = if i % 2 == 1 then 1 else 2
-			local fall = R.Fall[1] + (R.Fall[2] - R.Fall[1]) * hash(i, 4)
-			local p = plain("Streak")
-			p.Material = Enum.Material.SmoothPlastic
-			p.Color = Theme.Sky.Rain.Drop
-			p.Transparency = R.Transparency[box]
-			p.Size = Vector3.new(R.Wide[box], R.Wide[box], fall * R.Long)
-			p.Parent = into
-			table.insert(streaks, { part = p, box = R.Box[box], x = hash(i, 1), y = hash(i, 2), z = hash(i, 3), fall = fall })
-			table.insert(rainParts, p)
-			table.insert(rainFrames, CFrame.identity)
-		end)
-	end
 end
 
 local function buildTorn(level: number, into: Instance)
@@ -269,42 +230,12 @@ local function build(level: number)
 	f.Name = "ClientWhirlStorm"
 	f.Parent = workspace
 	folder = f
-	buildRain(level, f)
 	buildTorn(level, f)
 	buildLid(level, f)
 	for _ = 1, CFG.Lightning.Spare do
 		table.insert(toBuild, LightningBolt.warm)
 	end
 	built = level
-end
-
--- A streak keeps its place in a box that travels with the eye: what leaves on one side comes in on the other.
-local function stepRain(eye: Vector3, wind: Vector3, dt: number, now: number, share: number)
-	local R, W = CFG.Rain, CFG.Wind
-	blown += wind * (R.Lean * dt)
-	local shown = floor(#streaks * share * (R.Lull + (1 - R.Lull) * WhirlStorm.gust(now)) + 0.5)
-	local strong = wind.Magnitude * R.Lean / sqrt(W.Round * W.Round + W.In * W.In)
-	local clock = os.clock()
-	for i, s in streaks do
-		if i > shown then
-			rainFrames[i] = CFrame.new(eye.X, eye.Y - 5000, eye.Z)
-			continue
-		end
-		local box, high = s.box, s.box * R.High
-		local x = (s.x * box + blown.X - eye.X) % box - box / 2
-		local z = (s.z * box + blown.Z - eye.Z) % box - box / 2
-		local y = (s.y * high - s.fall * clock - eye.Y) % high - high / 2
-		if x * x + y * y + z * z < R.Near * R.Near then
-			y -= 5000
-		end
-		local at = eye + Vector3.new(x, y, z)
-		local dx, dz = at.X - whirl.x, at.Z - whirl.z
-		local r = max(sqrt(dx * dx + dz * dz), 1)
-		rainFrames[i] = CFrame.lookAt(at, at + Vector3.new((-dz * W.Round - dx * W.In) / r * strong, -s.fall, (dx * W.Round - dz * W.In) / r * strong))
-	end
-	if #rainParts > 0 then
-		workspace:BulkMoveTo(rainParts, rainFrames, Enum.BulkMoveMode.FireCFrameChanged)
-	end
 end
 
 -- An emitter blows from one white crest for a while and rides with it, so its flecks make one long veil; then it rests until they are gone.
@@ -448,7 +379,6 @@ local function step(dt: number)
 		(table.remove(toBuild) :: () -> ())()
 	end
 	local now = SeaClock.now()
-	stepRain(eye, WindField.vector(eye.X, eye.Z), dt, now, share)
 	stepTorn(eye, now, share)
 	stepLid(eye, now, share)
 	if share > 0 then

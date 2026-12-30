@@ -1,7 +1,7 @@
 -- Elysium: Ringbearers — client sky: binary suns, phased moon, lighting, clouds
 -- Dependencies: WorldTime, WeatherData, ElysiumTheme (Theme.Sky holds every colour), StarSky, FogService.
 -- Also starts and steps HorizonRing (the far land painted round the camera, playtest point 17).
--- API: Sky.start(), Sky.stop(), Sky.flash(strength, direct), Sky.softGlow(label), Sky.directions(), Sky.setQuality(0..3), Sky.cloudLook(), Sky.moonlight(), Sky.giantBehind(at, width, height), Sky.landBehind(at, width, height), Sky.cloudBehind(at, width, height), Sky.rainSide(),
+-- API: Sky.start(), Sky.stop(), Sky.flash(strength, direct), Sky.flashLevel(), Sky.softGlow(label), Sky.directions(), Sky.setQuality(0..3), Sky.cloudLook(), Sky.moonlight(), Sky.giantBehind(at, width, height), Sky.landBehind(at, width, height), Sky.cloudBehind(at, width, height), Sky.rainSide(),
 --   Sky.setContribution(name, t) (adds fog through FogService; city gates use it),
 --   Sky.visibility(key) (how open the middle of a sky disc is, for LensFX), Sky.setCloudCover(test, near) (CloudCards' cover test and its cards near a direction).
 -- Put this ModuleScript in ReplicatedStorage, named "SkySystem".
@@ -1349,6 +1349,10 @@ end
 
 -- For CloudCards: cloud cover 0..1, the current painted sky's cloud colour
 -- (nil without painted skies), and how closed the sky-change veil is (0..1).
+function Sky.flashLevel(): number -- how bright lightning stands in the sky right now
+	return flashLevel
+end
+
 -- A soft round glow in an ImageLabel, for light inside a storm's clouds. false = this place can't paint pictures; the label stays as it was.
 function Sky.softGlow(label: ImageLabel): boolean
 	if not canPaint() then return false end
