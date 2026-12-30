@@ -9,7 +9,7 @@ from __future__ import annotations
 import math
 
 import numpy as np
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 import painted as P
 import sculpt as S
@@ -22,6 +22,7 @@ NUGGET = "PaintTint~r0.42~m0.25~e0.95~d0.55"
 GEM = "PaintTint~r0.16~e0.95~d0.9"
 GLASS = "PaintTint~r0.1~e1~d0.88"
 COAL, COAL_LIGHT = "Paint#23242C~r0.3~e0.38~d0.5", "Paint#30323D~r0.26~e0.45~d0.5"
+ICE = "Paint#0A2152~r0.07~e1~d0.97~i1"  # Glacial Obsidian carries its own colours: black-blue with icy edges
 GLOW = "Glow#FFFFFF@Glow"
 GROUND = low(1.3, -0.5)
 
@@ -126,7 +127,7 @@ def _course(z: float, tall: float, half, count, seed: int, gap: tuple | None = N
 
 def furnace():
     """A broad-shouldered furnace: three arches going inward to a white-hot heart, iron girdle, a stack that leans a little,
-    bellows, and a lip that pours molten metal into a crucible. The "_Glow" mesh is neon; flames and sparks are the game's."""
+    and bellows. The "_Glow" mesh is neon; flames and sparks are the game's."""
     parts = [block(STONES[3], (0, 0, 0.32), (3.5, 3.4, 0.36), chip=0.2, seed=3, taper=(0.95, 0.95), root=low(0.9, -0.6))]
     parts += _course(1.25, 1.15, (3.15, 3.05), 3, 11, (2.3,)) + _course(2.45, 1.2, (3.2, 3.1), 4, 12, (2.3,)) + _course(3.65, 1.15, (3.15, 3.05), 3, 13, (2.2,)) + _course(4.95, 1.4, (3.1, 3.0), 3, 14)
     parts += [block(STONES[1], (0, 0.05, 6.1), (2.95, 2.88, 0.48), taper=(0.8, 0.8), chip=0.12, seed=15), block(STONES[0], (0, 0.15, 6.95), (2.3, 2.25, 0.44), (0, 0, 3), (0.86, 0.86), 0.18, 16)]
@@ -144,7 +145,7 @@ def furnace():
     # three arches, each darker stone lit by what burns behind it
     parts += arch(2.08, 3.02, -3.5, -2.2, 7, (STONES[0], STONES[2]), key=0.36) + arch(1.76, 2.3, -2.75, -1.6, 7, (HEARTH[0], HEARTH[1])) + arch(1.44, 1.96, -2.0, -0.9, 7, (HEARTH[1], HEARTH[2]))
     parts += [block(SOOT, (s * 2.3, -0.9, 2.3), (0.4, 1.9, 1.7)) for s in (-1, 1)] + [block(SOOT, (0, 0.7, 3.2), (2.4, 0.9, 2.9)), block(SOOT, (0, -1.4, 4.75), (2.3, 1.4, 0.45))]
-    parts += [facet("Glow#F0501A@Glow", (0, -0.35, 2.35), (1.7, 0.1, 1.95), 3, 12, top=0.8), facet("Glow#FFA63A@Glow", (0, -0.5, 1.95), (1.25, 0.1, 1.45), 4, 12, top=0.7), facet("Glow#FFE9A8@Glow", (0, -0.65, 1.6), (0.72, 0.1, 0.9), 5, 12, top=0.6)]
+    parts += [facet("Glow#7A1E08@Glow", (0, -0.35, 2.35), (1.7, 0.1, 1.95), 3, 12, top=0.8), facet("Glow#E8581A@Glow", (0, -0.5, 1.95), (1.25, 0.1, 1.45), 4, 12, top=0.7), facet("Glow#FFC060@Glow", (0, -0.65, 1.6), (0.72, 0.1, 0.9), 5, 12, top=0.6)]
     for y in (-1, 1):  # the iron girdle, as thick as a fist
         parts += [block(BAND, (0, y * 2.94, 5.62), (3.16, 0.2, 0.26), chip=0.03), block(BAND, (y * 3.0, 0, 5.62), (0.2, 3.08, 0.26), chip=0.03)]
         parts += [block(BRIGHT, (x, y * 3.16, 5.62), (0.17, 0.17, 0.07), (90 * y, 0, 0), (0.5, 0.5), 0.01) for x in (-2.4, -0.8, 0.8, 2.4)]
@@ -156,14 +157,24 @@ def furnace():
         y = rng.uniform(-2.7, -0.8)
         parts.append(facet(COAL if y < -1.7 or i % 3 == 0 else "Glow#FF6A1E@Glow", (rng.uniform(-1.5, 1.5), y, 0.98), (0.38, 0.36, 0.3), 80 + i, 8))
     parts.append(facet("Glow#FF7A1E@Glow", (0, -1.6, 0.8), (1.75, 1.3, 0.3), 7, 9))
-    # the pouring lip, the falling metal and a crucible to catch it
-    parts += [block(STONES[1], (s * 0.52, -4.05, 0.98), (0.2, 0.95, 0.24), (-7, 0, 0), chip=0.08, seed=33 + s) for s in (-1, 1)] + [block(STONES[3], (0, -4.0, 0.8), (0.5, 0.95, 0.18), (-7, 0, 0)), block(MOLTEN, (0, -4.0, 1.04), (0.34, 1.0, 0.06), (-7, 0, 0)), block(MOLTEN, (0, -5.06, 0.66), (0.24, 0.07, 0.3), taper=(1.25, 1.2), chip=0.02)]
-    pot = [Vector((r * math.cos(k * math.pi / 4 + 0.39), -5.1 + r * math.sin(k * math.pi / 4 + 0.39), z)) for z, r in ((-0.1, 0.62), (0.4, 0.8)) for k in range(8)]
-    parts += [P._piece(P._hull(pot, 3), BAND), P._piece(P._hull([Vector((v.x * 0.8, -5.1 + (v.y + 5.1) * 0.8, 0.38 + 0.06 * (v.z > 0))) for v in pot], 3), MOLTEN)]
     # the bellows on the right
     parts += [block(WOOD, (4.3, 0.2, 2.5), (0.13, 1.0, 1.15), (0, 14, 0), (0.6, 0.5), 0.05, 41), block(WOOD, (3.5, 0.2, 2.4), (0.13, 1.0, 1.15), (0, -6, 0), (0.6, 0.5), 0.05, 42)]
     parts += [block(HIDE, (3.87, 0.2, 1.75 + 0.42 * i), (0.36 + 0.05 * i, 0.9 - 0.12 * i, 0.19), (0, 4, 0), (0.86, 0.9), 0.03) for i in range(4)]
     parts += [block(BAND, (3.7, 0.2, 1.15), (0.5, 0.26, 0.2), chip=0.03), block(WOOD_DARK, (4.6, 0.2, 4.1), (0.12, 0.12, 0.75), (0, 14, 0), chip=0.02)]
+    return parts
+
+
+def crucible():
+    """A cast pot in an iron yoke, tipped over a mould: a stream of metal fills the shape of a sword. The mould lies along X."""
+    tip = Matrix.Translation((0, 0, 3.1)) @ Matrix.Rotation(math.radians(58), 4, "Y")
+    ring = lambda z, r: [tip @ Vector((r * math.cos(k * math.pi / 4 + 0.39), r * math.sin(k * math.pi / 4 + 0.39), z)) for k in range(8)]
+    parts = [P._piece(P._hull(ring(-0.95, 0.62) + ring(-0.2, 1.02), 3), BAND), P._piece(P._hull(ring(-0.2, 1.02) + ring(0.75, 0.95), 3), BAND), P._piece(P._hull(ring(0.62, 1.04) + ring(0.86, 1.04), 3), BRIGHT), P._piece(P._hull(ring(0.8, 0.8) + ring(0.9, 0.8), 3), MOLTEN)]
+    parts += [block(BAND, (0, s * 1.35, 1.6), (0.17, 0.15, 1.7), (0, 0, 0), (0.8, 0.8), 0.03) for s in (-1, 1)] + [block(BAND, (0, s * 1.35, 0.1), (0.75, 0.24, 0.14), chip=0.03) for s in (-1, 1)] + [block(BRIGHT, (0, s * 1.24, 3.1), (0.22, 0.26, 0.22), (45, 0, 0), chip=0.02) for s in (-1, 1)]
+    path = [Vector((x, 0, z)) for x, z in ((1.35, 2.72), (1.72, 2.4), (1.9, 1.8), (1.98, 0.62))]
+    for i, (a, b) in enumerate(zip(path, path[1:])):  # the stream thins as it falls
+        r0, r1 = 0.2 - 0.035 * i, 0.165 - 0.035 * i
+        parts.append(P._piece(P._hull([p + Vector((r * u, r * w, 0)) for p, r in ((a, r0), (b, r1)) for u, w in ((1, 0), (0, 1), (-1, 0), (0, -1))], 1), MOLTEN))
+    parts += [block(STONES[3], (3.2, 0, 0.28), (2.5, 0.85, 0.32), chip=0.12, seed=77), block(MOLTEN, (3.3, 0, 0.6), (1.75, 0.17, 0.03), (0, 0, 0), chip=0.01), block(MOLTEN, (1.75, 0, 0.6), (0.12, 0.5, 0.03), chip=0.01), block(MOLTEN, (1.25, 0, 0.6), (0.4, 0.12, 0.03), chip=0.01)]
     return parts
 
 
@@ -241,17 +252,18 @@ def gem_good():
 
 
 # (foot, lean, curl, half width, length, thickness, turn, slant of the break): from the back of the wave to its hollow
-SHEETS = [((-4.4, 2.0, -0.3), -8, 74, 2.7, 19.5, 1.3, 10, 0.12), ((-2.4, 1.1, -0.3), -4, 78, 2.4, 16.0, 1.2, -4, 0.2), ((-0.3, 0.2, -0.3), 2, 80, 2.2, 12.6, 1.1, 6, 0.1), ((1.7, -0.7, -0.3), 8, 82, 1.9, 9.4, 1.0, -8, 0.22), ((3.4, -1.6, -0.3), 14, 80, 1.5, 6.4, 0.8, 4, 0.14)]
+SHEETS = [((-4.4, 2.0, -0.3), -9, 128, 2.6, 20.5, 1.2, 10, 0.1), ((-2.3, 1.1, -0.3), -5, 92, 2.3, 13.6, 1.1, -4, 0.52), ((-0.2, 0.2, -0.3), 1, 126, 2.1, 13.4, 1.0, 6, 0.12), ((1.8, -0.7, -0.3), 8, 84, 1.8, 7.6, 0.9, -8, 0.6), ((3.4, -1.6, -0.3), 14, 118, 1.5, 7.0, 0.8, 4, 0.14)]
 
 
 def glass_rare():
-    """The rarest: curved sheets of black-blue glass break out of the wall and curl over the hall like one great wave."""
+    """The rarest: sheets of black-blue glass break out of the wall and curl over the hall like one frozen wave; two are snapped."""
     parts = []
     for i, (at, lean, curl, wide, tall, thick, turn, cut) in enumerate(SHEETS):
-        parts.append(P.sheet(GLASS, at, lean, curl, wide, tall, thick, 100 + i, turn, cut, 0.72))
-        parts.append(P.sheet(GLOW, (at[0], at[1] + thick * 0.42, at[2]), lean, curl, wide * 0.97, tall, 0.12, 100 + i, turn, 0, 0.6, 0.7, -0.13))
-    for i, (at, lean, curl, wide, tall, turn) in enumerate([((-5.6, -0.6, -0.2), -26, 40, 1.3, 5.6, -14), ((-3.6, -2.0, -0.2), -14, 62, 1.2, 4.6, -30), ((-0.6, -2.7, -0.2), 4, 70, 1.1, 4.0, -18)]):
-        parts.append(P.sheet(GLASS, at, lean, curl, wide, tall, 0.6, 130 + i, turn, 0.2, 0.7))
+        parts.append(P.sheet(ICE, at, lean, curl, wide, tall, thick, 100 + i, turn, cut, 0.8))
+        parts.append(P.sheet(GLOW, (at[0], at[1] + thick * 0.42, at[2]), lean, curl, wide * 0.97, tall, 0.12, 100 + i, turn, 0, 0.6, 0.55, -0.1))
+    for i, (at, lean, curl, wide, tall, turn) in enumerate([((-5.6, -0.6, -0.2), -26, 40, 1.3, 5.6, -14), ((-3.6, -2.0, -0.2), -14, 72, 1.2, 4.6, -30)]):
+        parts.append(P.sheet(ICE, at, lean, curl, wide, tall, 0.6, 130 + i, turn, 0.3, 0.85))
+    parts += [P.sheet(ICE, (5.4, -4.4, 0.25), 78, 14, 1.3, 3.6, 0.6, 141, -24, 0.4, 0.3), P.sheet(ICE, (-7.6, -4.6, 0.2), 80, 10, 0.9, 2.4, 0.5, 143, 30, 0.4, 0.3)]  # the snapped tops, on the floor
     return parts + [facet(GLOW, (0.2, -0.6, 0.3), (3.6, 1.3, 0.7), 2, 10)]
 
 
@@ -260,7 +272,7 @@ def glass_rare_rock():
     return [facet(f, at, half, seed, 12, rot, 0.55, low(2.4, -1)) for at, half, seed, rot, f in ring]
 
 
-ITEMS = {"RockSplit": rock_split, "RockBurst": rock_burst, "RockLedge": rock_ledge, "NewOreMetal": ore_metal, "NewOreGem": ore_gem, "NewOreCoal": ore_coal, "NewOreGlass": ore_glass, "NewFurnace": furnace, "NewAnvil": anvil,
+ITEMS = {"RockSplit": rock_split, "RockBurst": rock_burst, "RockLedge": rock_ledge, "NewOreMetal": ore_metal, "NewOreGem": ore_gem, "NewOreCoal": ore_coal, "NewOreGlass": ore_glass, "NewFurnace": furnace, "NewAnvil": anvil, "Crucible": crucible,
          "RockGoldGood": gold_good_rock, "OreGoldGood": gold_good_ore, "RockGemGood": gem_rock, "OreGemGood": gem_good, "RockGlassRare": glass_rare_rock, "OreGlassRare": glass_rare}
 MAP_SIZE = {name: 512 for name in ITEMS} | {"NewFurnace": 1024}
 for _name in ITEMS:

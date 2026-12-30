@@ -30,7 +30,7 @@ def camera(at,aim,lens):
     o=bpy.data.objects.new('c',bpy.data.cameras.new('c')); sc.collection.objects.link(o); o.location=at; o.rotation_euler=(Vector(aim)-Vector(at)).to_track_quat('-Z','Y').to_euler(); o.data.lens=lens; sc.camera=o
 def world(c,e):
     w=bpy.data.worlds.new('w'); w.use_nodes=True; b=w.node_tree.nodes['Background'].inputs; b[0].default_value=(*lin(c),1); b[1].default_value=e; sc.world=w
-def person(at,yaw,shirt='#6a4636',arm=0,arm2=0,tool='pick',lean=0,scale=1.0,hand=1):
+def person(at,yaw,shirt='#6a4636',arm=0,arm2=0,tool='pick',lean=0,scale=1.0,hand=1,wrist=0):
     """A stand-in player: 5.2 high."""
     b=lambda f,a,h,r=(0,0,0): P.block(f,a,h,r,(1,1),.03)
     C=f'Paint{shirt}~r0.9~e0.35'; L='Paint#33302f~r0.9~e0.3'; SK='Paint#c99a78~r0.8~e0.3'; H='Paint#2b201b~r0.9~e0.3'
@@ -41,7 +41,12 @@ def person(at,yaw,shirt='#6a4636',arm=0,arm2=0,tool='pick',lean=0,scale=1.0,hand
         if s==1 and tool=='pick': ps+=[P.block('Paint#8A5E3A~r0.8~e0.4~g',(0,-1.0,-1.7),(.1,1.9,.1),chip=.02),P.block('Paint#8B909C~r0.3~m0.5~e0.7',(0,-2.8,-1.2),(.13,.2,.75),(18,0,0),(.6,.4),.03),P.block('Paint#8B909C~r0.3~m0.5~e0.7',(0,-2.8,-2.2),(.13,.2,.75),(162,0,0),(.6,.4),.03)]
         if s==1 and tool=='hammer': ps+=[P.block('Paint#8A5E3A~r0.8~e0.4~g',(0,-.9,-1.7),(.1,1.2,.1),chip=.02),P.block('Paint#5a5d68~r0.35~m0.5~e0.7',(0,-2.0,-1.75),(.3,.3,.6),chip=.08)]
         if s==1 and tool=='tongs': pass
-        o=show(ps); m2=Matrix.Translation((1.45*s*hand,0,3.8))@Matrix.Rotation(math.radians(-a),4,'X')
+        o=show(ps[:2])
+        if len(ps)>2:
+            w=show(ps[2:]); mw=Matrix.Translation((0,0,-1.7))@Matrix.Rotation(math.radians(wrist),4,'X')@Matrix.Translation((0,0,1.7))
+            for q in w: q.matrix_world=mw@q.matrix_world
+            o+=w
+        m2=Matrix.Translation((1.45*s*hand,0,3.8))@Matrix.Rotation(math.radians(-a),4,'X')
         for q in o: q.matrix_world=m2@q.matrix_world
         objs+=o
     for o in objs: o.matrix_world=mv@o.matrix_world

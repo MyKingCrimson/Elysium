@@ -2,7 +2,8 @@
 
 Purpose: the bolder shapes and their painted surface (user, Dec 30: "more stylized"). Our own designs; no game's models.
 A family "Paint#hex" keeps its colour, "PaintTint" becomes the pale "_Tint" mesh the game colours, "Glow" a neon piece.
-Options after "~": r roughness, m metalness, e edge light, d how dark the root gets, g wood grain up the piece, t dirt and grain in stone.
+Options after "~": r roughness, m metalness, e edge light, d how dark the root gets, g wood grain up the piece, t dirt and grain in stone,
+i icy pale edges, q wet patches.
 Dependencies: forge.py, sculpt.py. Public API: material, facet, crystal, blade, block, spread.
 """
 from __future__ import annotations
@@ -28,7 +29,7 @@ def material(key: str):
         return bpy.data.materials[key]
     head, *options = key.partition("@")[0].split("~")
     name, _, dye = head.partition("#")
-    v = {"r": 0.8, "m": 0.0, "e": 0.5, "d": 0.8, "g": 0.0, "t": 0.0}
+    v = {"r": 0.8, "m": 0.0, "e": 0.5, "d": 0.8, "g": 0.0, "t": 0.0, "i": 0.0, "q": 0.0}
     v.update({o[0]: float(o[1:] or 1) for o in options})
     rgb = [(int(dye[i:i + 2], 16) / 255) ** 2.2 for i in (0, 2, 4)] if dye else [0.66] * 3
     mat = bpy.data.materials.new(key)
@@ -73,7 +74,7 @@ def material(key: str):
             color = mix(color, mix(color, (1.35, 1.3, 1.22, 1), 1.0, "MULTIPLY"), calc("MULTIPLY", calc("SUBTRACT", 0.32, pits), 1.4 * v["t"]))
         level = node("ShaderNodeAttribute", attribute_name="root").outputs["Fac"]
         root, tip = calc("POWER", calc("ADD", level, 0.0), 0.75), calc("MULTIPLY", level, -1.0)
-        color = mix(color, (*[min(1.0, 0.25 + 1.1 * c) for c in rgb], 1), calc("MULTIPLY", tip, 0.75))
+        color = mix(color, (0.50, 0.80, 1.0, 1) if v["i"] else (*[min(1.0, 0.25 + 1.1 * c) for c in rgb], 1), calc("MULTIPLY", tip, 0.75))
         color = mix(color, node("ShaderNodeMix", {0: 1.0, 6: color, 7: (0.035, 0.035, 0.075, 1)}, data_type="RGBA", blend_type="MULTIPLY").outputs[2], calc("MULTIPLY", root, v["d"]))
         ao = node("ShaderNodeAmbientOcclusion", {"Distance": 0.45}, samples=16).outputs["AO"]
         color = mix(mix(color, (0.34, 0.34, 0.44, 1), 1.0, "MULTIPLY"), color, calc("ADD", calc("MULTIPLY", ao, 1.25), -0.1))
@@ -86,6 +87,12 @@ def material(key: str):
         edge = calc("ADD", calc("MULTIPLY", calc("MULTIPLY", calc("SUBTRACT", 1.0, dot), 7.0), press), calc("MULTIPLY", calc("SUBTRACT", 1.0, far), 2.2))
         edge = calc("MULTIPLY", edge, calc("MULTIPLY", calc("SUBTRACT", ao, 0.62), 4.0))  # only edges that stand out, never the joints
         pale = [min(1.0, 0.45 + 0.75 * c) for c in rgb] if name == "Paint" else [1.0] * 3
+        if v["i"]:
+            pale = [0.72, 0.92, 1.0]
+        if v["q"]:  # water stands in the hollows: darker and glossy
+            pool = calc("MULTIPLY", calc("SUBTRACT", node("ShaderNodeTexNoise", {"Vector": coord, "Scale": 0.16, "Detail": 3.0}).outputs[0], 0.52), 9.0)
+            color = mix(color, mix(color, (0.30, 0.32, 0.38, 1), 1.0, "MULTIPLY"), pool)
+            rough = calc("SUBTRACT", rough, calc("MULTIPLY", pool, rough - 0.06))
         color = mix(color, (*pale, 1), calc("MULTIPLY", edge, calc("MULTIPLY", v["e"], calc("SUBTRACT", 1.0, calc("MULTIPLY", root, 0.75)))))
     bsdf = node("ShaderNodeBsdfPrincipled", {"Base Color": color, "Roughness": rough, "Metallic": metal})
     if name == "Glow":
@@ -210,9 +217,9 @@ def sheet(family: str, at, lean: float, curl: float, wide: float, tall: float, t
     lean = degrees at the foot, curl = degrees more at the top, cut = how slanted the break is, reach / shift = a shorter, sideways copy (the light between sheets)."""
     rng = np.random.default_rng(seed)
     rows = np.array([0, 0.2, 0.42, 0.62, 0.8, 1.0])
-    left = np.array([-0.62, -0.84, -0.97, -1.0, -0.9, -0.74]) + np.r_[0, rng.uniform(-0.09, 0.09, 5)]
-    right = np.array([0.6, 0.8, 0.95, 1.0, 0.88, 0.66]) + np.r_[0, rng.uniform(-0.09, 0.09, 5)]
-    il, ir = left * rng.uniform(0.45, 0.78, 6), right * rng.uniform(0.45, 0.78, 6)
+    left = np.array([-0.78, -0.92, -1.0, -1.0, -0.98, -0.9]) + np.r_[0, rng.uniform(-0.09, 0.09, 5)]
+    right = np.array([0.74, 0.9, 1.0, 0.98, 0.92, 0.8]) + np.r_[0, rng.uniform(-0.09, 0.09, 5)]
+    il, ir = left * rng.uniform(0.62, 0.86, 6), right * rng.uniform(0.62, 0.86, 6)
     ground = Matrix.Translation(at) @ Matrix.Rotation(math.radians(turn), 4, "Z")
 
     def spot(u, v, d):
@@ -220,9 +227,9 @@ def sheet(family: str, at, lean: float, curl: float, wide: float, tall: float, t
         a0, k = math.radians(lean), math.radians(curl)
         n, x, z = 14, 0.0, 0.0
         for i in range(n):  # walk along the curve
-            q = a0 + k * ((i + 0.5) / n * v) ** 1.5
+            q = a0 + k * ((i + 0.5) / n * v) ** 2.1
             x, z = x + math.sin(q) * v * tall / n, z + math.cos(q) * v * tall / n
-        q = a0 + k * v ** 1.5
+        q = a0 + k * v ** 2.1
         u = (u + shift) * wide
         return ground @ Vector((x + math.cos(q) * u, d, z - math.sin(q) * u))
     bm, grid, level = bmesh.new(), [], {}
@@ -232,7 +239,7 @@ def sheet(family: str, at, lean: float, curl: float, wide: float, tall: float, t
         for u, d in ((left[i], 0.12), (il[i], -1), (ir[i], -1), (right[i], 0.12), (ir[i], 1), (il[i], 1)):
             h = v - (cut * (u + 1) / 2 if i == 5 else 0) + (0 if i in (0, 5) else rng.uniform(-0.03, 0.03))
             vert = bm.verts.new(spot(u, h, d * t))
-            level[vert] = h
+            level[vert] = 1 - h / dark if d != 0.12 else 1 - 2.4 * h / dark  # the keen edges let light through
             ring.append(vert)
         grid.append(ring)
     for a, b in zip(grid, grid[1:]):
@@ -242,7 +249,7 @@ def sheet(family: str, at, lean: float, curl: float, wide: float, tall: float, t
             bm.faces.new((a[j], b[k], b[j]))
     bmesh.ops.triangulate(bm, faces=[bm.faces.new(grid[0][::-1]), bm.faces.new(grid[-1])])
     heights = {tuple(round(c, 3) for c in v.co): h for v, h in level.items()}
-    return _piece(bm, family, lambda co: 1 - heights[tuple(round(c, 3) for c in co)] / dark, weight)
+    return _piece(bm, family, lambda co: heights[tuple(round(c, 3) for c in co)], weight)
 
 
 def kernel(family: str, at, way, radius: float, tall: float, start: float = 0.1, end: float = 0.62, spin: float = 0.0, side: int = 4, flare: float = 0.74, fat: float = 0.13) -> list:
@@ -256,6 +263,22 @@ def kernel(family: str, at, way, radius: float, tall: float, start: float = 0.1,
         centre = out * wall(t) * 0.97 + Vector((0, 0, t * tall))
         points += [centre - out * wall(t) * 0.04] if k == 0 else [centre + out * 0.05 * radius, centre + across * radius * fat * k - out * 0.02 * radius, centre - across * radius * fat * k - out * 0.02 * radius, centre - out * radius * 0.3]
     return _piece(_hull([move @ p for p in points], 2), family)
+
+
+def cut(parts: list, at, normal) -> list:
+    """Snaps pieces off along a plane; what lies on the side of `normal` is gone, the break is closed."""
+    for o in S._flat(parts):
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        done = bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=Vector(at), plane_no=Vector(normal), clear_outer=True)
+        rim = [e for e in done["geom_cut"] if isinstance(e, bmesh.types.BMEdge)]
+        if rim:
+            made = bmesh.ops.triangle_fill(bm, edges=rim, use_beauty=True)
+        bmesh.ops.triangulate(bm, faces=bm.faces)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        bm.to_mesh(o.data)
+        bm.free()
+    return parts
 
 
 def crack(family: str, onto, start, path, wide: float = 0.12) -> list:
