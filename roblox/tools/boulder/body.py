@@ -64,7 +64,8 @@ def make(name):
         for i in np.unique(b): o.vertex_groups.new(name=NM[i]).add(np.flatnonzero(b == i).tolist(), 1.0, "REPLACE")
         o.parent = r; o.modifiers.new("Skin", "ARMATURE").object = r; bpy.ops.object.select_all(action="DESELECT"); o.select_set(True), r.select_set(True)
         bpy.ops.export_scene.fbx(filepath=str(OUT / f"{label}.fbx"), use_selection=True, object_types={"MESH", "ARMATURE"}, mesh_smooth_type="FACE", bake_space_transform=True, add_leaf_bones=False, path_mode="COPY", embed_textures=True, bake_anim=False, global_scale=.01)
-        lo, hi = v.min(0), v.max(0); assert len(F) <= 20000, label; turn = lambda p: [round(float(-p[0]), 4), round(float(p[2]), 4), round(float(p[1]), 4)]; look[key] = (v @ TURN / SC, F, UV, b, N @ TURN)
+        t = v[np.asarray(F)]; kept = v[np.unique(np.asarray(F)[np.linalg.norm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), axis=1) / 2 > .01])]  # Studio's importer drops triangles collapsed to a line, so they may not count for the size
+        lo, hi = kept.min(0), kept.max(0); assert len(F) <= 20000, label; turn = lambda p: [round(float(-p[0]), 4), round(float(p[2]), 4), round(float(p[1]), 4)]; look[key] = (v @ TURN / SC, F, UV, b, N @ TURN)
         rows[key] = dict(mesh=label, size=[round(float((hi - lo)[i]), 4) for i in (0, 2, 1)], centre=turn((lo + hi) / 2), triangles=len(F), bones=len(keep) + 1, detail=detail, picture=bool(picture), **more)
 
     atlas = Image.new("RGB", (1024, 1024)); CELL = dict(rock=(0, 0), top=(1, 0), trees=(0, 1), limbs=(1, 1)); whole = []
