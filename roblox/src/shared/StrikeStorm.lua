@@ -86,7 +86,7 @@ local function zap(row: any, ends: Ends, look: Look): boolean
 end
 
 -- A picture lying on the ground, round its middle. size(t) = studs from the middle to its edge, or nil when it is over.
-local function onGround(picture: string, tint: Color3, emission: number, bright: number, z: number, foot: Vector3, normal: Vector3, size: (t: number) -> number?, alpha: (t: number) -> number, up: Vector3?, deep: number?)
+local function onGround(picture: string, tint: Color3, emission: number, bright: number, z: number, foot: Vector3, normal: Vector3, size: (t: number) -> number?, alpha: (t: number) -> number, up: Vector3?, deep: number?, paint: ((beam: Beam, t: number) -> ())?)
 	local link = kit.takeLink(kit.image(picture), tint, emission, z, 1)
 	link.beam.Brightness = bright
 	local x = if up then -up else around(math.random() * 2 * math.pi) -- up = the way the top of the picture points
@@ -104,7 +104,7 @@ local function onGround(picture: string, tint: Color3, emission: number, bright:
 			link.beam.FaceCamera = false
 			local wide = far * 2 * (deep or 1)
 			link.beam.Width0, link.beam.Width1 = wide, wide
-			link.beam.Transparency = NumberSequence.new(math.clamp(alpha(t), 0, 1))
+			if paint then paint(link.beam, t) else link.beam.Transparency = NumberSequence.new(math.clamp(alpha(t), 0, 1)) end
 			link.beam.Enabled = true
 			return true
 		end,
@@ -323,7 +323,7 @@ end
 ---------------------------------------------------------------------------
 type Stone = { part: Part, home: Vector3, up: number, turn: CFrame, spin: Vector3, high: number, v: Vector3, at: Vector3, slab: CFrame?, born: number }
 type Mark = { hits: number, last: number, foot: Vector3, normal: Vector3, size: number, held: number, stones: { Stone }, falling: number?, looping: boolean, target: Model, hung: { Hung }, side: number, still: boolean }
-type Hung = { called: number?, woke: number?, fades: boolean?, off: Vector3, last: Vector3, side: Vector3 }
+type Hung = { called: number?, woke: number?, fades: boolean?, off: Vector3, last: Vector3, side: Vector3, pull: number? }
 local marks: { [Model]: Mark } = setmetatable({}, { __mode = "k" }) :: any
 local pool: any = nil
 local stonesOut = 0
@@ -429,11 +429,29 @@ local function sign(row: any, foot: Vector3, normal: Vector3, ahead: Vector3) --
 			return lerp(1, lerp(C.CharAlpha, 1, math.max(0, t / C.Stays - 0.55) / 0.45), math.min(1, t / 0.12))
 		end, ahead, C.Deep)
 	end
-	onGround("StormScorch", row.Tint, if kit.isNight() then 1 else C.Emission, C.Bright, 0.05, foot + normal * 0.03, normal, function(t: number): number?
+	-- it is burnt in along its stroke, and cools behind the point that burns: white, violet, dark
+	onGround("StormScorch", WHITE, if kit.isNight() then 1 else C.Emission, C.Bright, 0.05, foot + normal * 0.03, normal, function(t: number): number?
 		return if t < C.Glow then C.Size else nil
-	end, function(t: number): number
-		return if t < 0.06 then 1 - t / 0.06 else 1 - (1 - t / C.Glow) ^ 1.4
-	end, ahead, C.Deep)
+	end, function(): number return 0 end, ahead, C.Deep, function(beam: Beam, t: number)
+		local clear: { NumberSequenceKeypoint }, hue: { ColorSequenceKeypoint } = {}, {}
+		for i = 0, 8 do
+			local u = i / 8
+			local age = t - u * C.Runs
+			local cold = math.clamp(age / (C.Glow - C.Runs), 0, 1)
+			clear[i + 1] = NumberSequenceKeypoint.new(u, if age <= 0 then 1 else cold ^ 2)
+			hue[i + 1] = ColorSequenceKeypoint.new(u, if cold < 0.25 then WHITE:Lerp(row.Tint, cold * 4) else row.Tint:Lerp(C.Cold, (cold - 0.25) / 0.75))
+		end
+		beam.Transparency = NumberSequence.new(clear)
+		beam.Color = ColorSequence.new(hue)
+	end)
+end
+
+-- Light that falls on the grass round a hit.
+local function shed(row: any, foot: Vector3, normal: Vector3, size: number, lives: number)
+	local G = row.Pool
+	onGround("StrikeGlow", G.Tint, if kit.isNight() then 1 else G.Emission, G.Bright, 0.02, foot, normal, function(t: number): number?
+		return if t < lives then size else nil
+	end, function(t: number): number return lerp(G.Alpha, 1, (t / lives) ^ 0.6) end)
 end
 
 local function sprinkle(row: any, name: string, foot: Vector3, count: number, out: number, up: number, size: number)
@@ -458,11 +476,13 @@ local function hang(row: any, m: Mark, root: BasePart, info: HitInfo, cut: Vecto
 	local right = ahead:Cross(UP)
 	-- the first hangs on the side the blade went out, the second opposite, the third above
 	if n == 1 then m.side = if cut and cut:Dot(right) < 0 then -1 else 1 end
-	local way = K.Ways[n]
-	local off = right * (way[1] * m.side) + UP * way[2] + ahead * way[3]
-	local mine: Hung = { called = nil, off = off, last = root.Position, side = right * (way[1] * m.side) }
+	local spot = K.Ways[n]
+	local off = right * (spot[1] * m.side) + UP * spot[2] + ahead * spot[3]
+	local mine: Hung = { called = nil, off = off, last = root.Position, side = right * (spot[1] * m.side) }
 	m.hung[n] = mine
-	local lean = unit(-right * (way[1] * m.side) * 0.55 - UP, UP) -- its tail points down at them
+	local wound = info.position - root.Position
+	local tie = 0
+	local lean = unit(-right * (spot[1] * m.side) * 0.55 - UP, UP) -- its tail points down at them
 	local night = kit.isNight()
 	local picture = kit.image("StormMark")
 	local links = { kit.takeLink(picture, row.Tint, if night then row.GlowNight else row.GlowDay, 0.1, 1) }
@@ -482,25 +502,48 @@ local function hang(row: any, m: Mark, root: BasePart, info: HitInfo, cut: Vecto
 				alpha, bright, size = K.Alpha * (1 - u), lerp(K.Bright, K.Flare, u), 1 + 0.25 * u
 			end
 			local called = mine.called
-			if called then
+			if called and now >= called then
 				local u = (now - called) / (if mine.fades then K.Fades else K.Bursts)
 				if u >= 1 then return false end
 				alpha = lerp(alpha, 1, u)
 				if not mine.fades then size += 0.5 * u end
 			end
 			local at = place(row, mine) + UP * (0.05 * math.sin(now * 2.2 + n * 2))
-			local half = lean * (K.Long * size / 2)
+			local long = size
+			local way = lean
+			local fly = math.min(1, t / K.Flies)
+			if fly < 1 then
+				-- torn out of the wound, it flies to its place and is drawn long on the way
+				local from = mine.last + wound
+				way = unit(from - at, lean)
+				at = from:Lerp(at, 1 - (1 - fly) ^ 2.4)
+				long = size * lerp(1.7, 1, fly)
+			elseif m.still then
+				-- it feels the sky: it trembles and is pulled towards it
+				mine.pull = math.min(1, (mine.pull or 0) + 0.09)
+				local pull = mine.pull :: number
+				at += UP * (0.5 * pull) + Vector3.new(math.sin(now * 61 + n), math.sin(now * 53), math.sin(now * 47 + n)) * (0.07 * pull)
+				long = size * (1 + 0.35 * pull)
+			end
+			local half = way * (K.Long * long / 2)
+			if t >= tie and not called then
+				-- a thread back to the wound it came from, close at first, then now and then
+				tie = t + (if fly < 1 then 0.05 else K.Tie * lerp(0.7, 1.4, math.random()))
+				zap(row, function(): (Vector3?, Vector3?)
+					return place(row, mine) + lean * (K.Long * 0.45), mine.last + wound * 0.8
+				end, { Wide = 1.1, Life = 0.16, Bow = 0.25, Hold = 0.3, Tip = 0.4 })
+			end
 			if now >= spark and not called then
 				spark = now + K.Sparks * lerp(0.7, 1.3, math.random())
 				kit.burst(row, { "Drip" }, at + half, lean, Vector3.zero, 1, 1)
 			end
 			for i, link in links do
 				local grow = if i == 1 then 1 else K.Shade
-				link.a0.WorldCFrame, link.a1.WorldCFrame = CFrame.fromMatrix(at - half * (0.5 + 0.5 * grow), lean, aside(lean)), CFrame.fromMatrix(at + half * (0.5 + 0.5 * grow), lean, aside(lean))
+				link.a0.WorldCFrame, link.a1.WorldCFrame = CFrame.fromMatrix(at - half * (0.5 + 0.5 * grow), way, aside(way)), CFrame.fromMatrix(at + half * (0.5 + 0.5 * grow), way, aside(way))
 				link.beam.FaceCamera = true
 				link.beam.CurveSize0, link.beam.CurveSize1 = 0, 0
 				link.beam.Brightness = if i == 1 then bright else 1
-				link.beam.Width0, link.beam.Width1 = K.Long * size * 0.5 * grow, K.Long * size * 0.5 * grow
+				link.beam.Width0, link.beam.Width1 = K.Long * size * K.Slim * grow, K.Long * size * K.Slim * grow
 				link.beam.Transparency = NumberSequence.new(if i == 1 then alpha else lerp(K.ShadeAlpha, 1, alpha))
 				link.beam.Enabled = true
 			end
@@ -523,6 +566,34 @@ local function after(seconds: number, call_: () -> ())
 	})
 end
 
+-- The contact itself: a lens of white along the cut, whole for two frames, then it closes to a line.
+local function gash(row: any, at: Vector3, along: Vector3, size: number)
+	local G = row.Gash
+	local light = kit.takeLink(kit.image("StrikeGlow"), G.Tint, G.Emission, 1.8, 1)
+	local shade = if kit.host.level() >= 1 then kit.takeLink(kit.image("StrikeGlow"), row.ShadeTint, 0, 1.5, 1) else nil
+	local t0 = os.clock()
+	kit.host.run({
+		step = function(now: number): boolean
+			local t = now - t0
+			if t >= G.Life then return false end
+			local u = math.max(0, t - G.Holds) / (G.Life - G.Holds)
+			for i, link in { light, shade } do
+				local far = along * (G.Long * size * (1 + 0.35 * u) * (if i == 1 then 1 else 1.12))
+				link.a0.WorldCFrame, link.a1.WorldCFrame = CFrame.fromMatrix(at - far, along, aside(along)), CFrame.fromMatrix(at + far, along, aside(along))
+				link.beam.FaceCamera = true
+				link.beam.CurveSize0, link.beam.CurveSize1 = 0, 0
+				link.beam.Brightness = if i == 1 then G.Bright else 1
+				local wide = G.Wide * size * (1 - u) ^ 1.6 * (if i == 1 then 1 else 1.7)
+				link.beam.Width0, link.beam.Width1 = wide, wide
+				link.beam.Transparency = NumberSequence.new(if i == 1 then 0 else 0.25 + 0.75 * u)
+				link.beam.Enabled = true
+			end
+			return true
+		end,
+		done = function() kit.giveAll(if shade then { light, shade } else { light }) end,
+	})
+end
+
 local cuts: { [Model]: Vector3 } = setmetatable({}, { __mode = "k" }) :: any -- the way each blade was going last
 
 local function lightHit(row: any, info: HitInfo, root: BasePart, m: Mark)
@@ -530,17 +601,23 @@ local function lightHit(row: any, info: HitInfo, root: BasePart, m: Mark)
 	local n = math.min(m.hits, 3)
 	local at = info.position
 	local size = row.HitSize[n]
-	-- torn open along the cut, not round
 	local cut = if info.attacker then cuts[info.attacker] else nil
 	local along = if cut then unit(cut - info.blow * cut:Dot(info.blow), aside(info.blow)) else aside(info.blow)
+	-- one bold white shape along the cut for a moment, then it tears open
+	gash(row, at, along, size)
 	kit.burst(row, { "StarDark", "Star" }, at, along, Vector3.zero, 1, size)
-	kit.burst(row, { "Splinter" }, at, unit(along + info.blow * 0.5, UP), Vector3.zero, 0.5 + 0.25 * n, 1)
-	sprinkle(row, "Dust", m.foot, row.DustRing[q], 0.7, 0.06, 0.6 + 0.15 * n)
-	for i = 1, row.HitArcs[q] do
-		local way = unit(along * (if i % 2 == 0 then -1 else 1) + info.blow * 0.4 + aside(along) * 0.35, along)
-		local far = lerp(2.2, 3.4, math.random()) * size
-		local start = at - root.Position
-		zap(row, function(): (Vector3?, Vector3?) return root.Position + start, root.Position + start + way * far end, { Wide = 1.4, Life = lerp(0.14, 0.2, math.random()), Grow = 0.15, Tip = 0.15 })
+	kit.burst(row, { "Splinter" }, at, unit(along + info.blow * 0.5, UP), Vector3.zero, 0.4 + 0.3 * n, 1)
+	sprinkle(row, "Dust", m.foot, row.DustRing[q], 0.7, 0.06, 0.6 + 0.2 * n)
+	shed(row, m.foot, m.normal, row.Pool.Size[n], 0.3)
+	-- it runs over them from where it went in
+	local start = at - root.Position
+	for i = 1, row.HitArcs[q] * n do
+		after(0.02 + 0.045 * (i - 1) / n, function()
+			local limb = limbOf(row, info.target)
+			if not limb then return end
+			local off = (aside(UP) + UP * (math.random() - 0.5)) * 0.6
+			zap(row, function(): (Vector3?, Vector3?) return root.Position + start, limb.Position + off end, { Wide = 1.5, Life = lerp(0.12, 0.18, math.random()), Bow = 0.35, Hold = 0.35, Tip = 0.35, Z = 1 })
+		end)
 	end
 	hang(row, m, root, info, cut)
 	kit.shine(row, function(): Vector3? return at end, info.bright)
@@ -567,15 +644,31 @@ end
 ---------------------------------------------------------------------------
 -- The power move
 ---------------------------------------------------------------------------
+-- Where a picture is in its life: keys are {seconds, share of its width, transparency}. Nil when it is over.
+local function aged(keys: { { number } }, t: number): (number?, number)
+	if t < keys[1][1] then return 0, 1 end
+	for i = 2, #keys do
+		local a, b = keys[i - 1], keys[i]
+		if t < b[1] then
+			local u = (t - a[1]) / (b[1] - a[1])
+			return lerp(a[2], b[2], u), lerp(a[3], b[3], u)
+		end
+	end
+	return nil, 1
+end
+
+type Leg = { from: Vector3, to: Vector3, starts: number, w0: number, w1: number, older: number }
+
 -- The bolt: down from the cloud to the first bend, then one prong through every mark into the ground (Hadad's fork when there are three).
--- Three pictures on each leg, dark, violet and the hard white core, all on the same road: it wears away and never jumps.
+-- Its tip races down (one prong leads), it strikes, draws itself again twice, thinner on the same road and never dark in between, and breaks up into beads from the top down.
 local function bolt(row: any, foot: Vector3, normal: Vector3, hung: { Hung }): { Vector3 }
 	local B = row.Bolt
 	local q = kit.host.level()
 	local night = kit.isNight()
 	local lean = aside(UP)
 	local crown = foot + UP * B.Crown + lean * 0.9
-	local legs: { { Vector3 } } = { { foot + UP * B.High - lean * 2, crown } }
+	local R = B.Race -- seconds each leg takes on its way down
+	local legs: { Leg } = { { from = foot + UP * B.High - lean * 2, to = crown, starts = 0, w0 = 1.25, w1 = if #hung > 0 then 0.8 else 0.95, older = B.Older } }
 	local feet: { Vector3 } = {}
 	local through = false
 	for _, h in hung do
@@ -583,42 +676,48 @@ local function bolt(row: any, foot: Vector3, normal: Vector3, hung: { Hung }): {
 		local side = h.side.Magnitude > 0.3
 		local to = if side then help.onSlope(foot, normal, foot.X + h.side.X * B.Out, foot.Z + h.side.Z * B.Out) else foot
 		if side then table.insert(feet, to) else through = true end
-		table.insert(legs, { crown, at })
-		table.insert(legs, { at, to + UP * 0.05 })
+		local late = if side then R else 0
+		local thick = if side then B.Side else 0.8
+		table.insert(legs, { from = crown, to = at, starts = R + late, w0 = thick, w1 = thick * 0.8, older = B.Older / 2 })
+		table.insert(legs, { from = at, to = to + UP * 0.05, starts = R * 2 + late, w0 = thick * 0.85, w1 = thick * 0.42, older = 0 })
 	end
-	if not through then table.insert(legs, { crown, foot + UP * 0.05 }) end
-	local made: { { link: any, spec: any, from: number, to: number } } = {}
-	for i, leg in legs do
+	if not through then table.insert(legs, { from = crown, to = foot + UP * 0.05, starts = R, w0 = 0.95, w1 = 0.5, older = 0 }) end
+	local made: { { link: any, spec: any, leg: Leg } } = {}
+	for _, leg in legs do
 		for _, spec in B.Layers do
 			if q < (spec.From or 0) then continue end
 			local link = kit.takeLink(kit.image(spec.Picture), spec.Tint, if night then spec.Night else spec.Day, spec.Z, 1)
 			link.beam.Brightness = spec.Bright
-			local x = unit(leg[2] - leg[1], UP)
-			local y = aside(x)
-			link.a0.WorldCFrame, link.a1.WorldCFrame = CFrame.fromMatrix(leg[1] - x * 0.25, x, y), CFrame.fromMatrix(leg[2] + x * 0.25, x, y) -- a little over the bends: no gap and no cut edge
 			link.beam.FaceCamera = true
 			link.beam.CurveSize0, link.beam.CurveSize1 = 0, 0
-			table.insert(made, { link = link, spec = spec, from = if i > 1 and #legs > 2 then B.Side else 1, to = if #legs > 2 then B.Side else 1 }) -- the trunk narrows into its prongs
+			table.insert(made, { link = link, spec = spec, leg = leg })
 		end
 	end
 	local t0 = os.clock()
 	kit.host.run({
 		step = function(now: number): boolean
 			local t = now - t0
-			if t >= B.Life then return false end
+			local alive = false
 			for _, e in made do
-				local spec, link = e.spec, e.link
-				local u = t / spec.Lasts
-				if u >= 1 then
+				local spec, leg, link = e.spec, e.leg, e.link
+				local down = (t - leg.starts) / R
+				local wide, alpha = aged(spec.Keys, math.max(0, t - R * 4) * (1 + leg.older))
+				if wide then alive = true end
+				if not wide or down <= 0 or alpha >= 1 then
 					link.beam.Enabled = false
 					continue
 				end
-				local wide = spec.Wide * lerp(spec.Thin, 1, (1 - u) ^ 1.5)
-				link.beam.Width0, link.beam.Width1 = wide * e.from, wide * e.to
-				link.beam.Transparency = NumberSequence.new(1 - (1 - spec.Alpha) * (1 - u) ^ 0.7)
+				local x = unit(leg.to - leg.from, UP)
+				local y = aside(x)
+				-- what is left of it sinks and drifts apart
+				local loose = if spec.Drift then UP * (-spec.Drift * math.max(0, t - spec.Keys[1][1])) else Vector3.zero
+				local to = leg.from:Lerp(leg.to, math.min(1, down))
+				link.a0.WorldCFrame, link.a1.WorldCFrame = CFrame.fromMatrix(leg.from - x * 0.15 + loose, x, y), CFrame.fromMatrix(to + x * 0.15 + loose, x, y) -- a little over the bends: no gap and no cut edge
+				link.beam.Width0, link.beam.Width1 = spec.Wide * wide * leg.w0, spec.Wide * wide * leg.w1
+				link.beam.Transparency = NumberSequence.new(alpha)
 				link.beam.Enabled = true
 			end
-			return true
+			return alive
 		end,
 		done = function()
 			for _, e in made do kit.giveAll({ e.link }) end
@@ -673,7 +772,7 @@ local function slabs(row: any, m: Mark)
 	end
 end
 
-local function land(row: any, info: HitInfo, m: Mark, s: any)
+local function land(row: any, info: HitInfo, m: Mark, s: any, feet: { Vector3 })
 	local q = kit.host.level()
 	local root = kit.rootOf(info.target)
 	if root then
@@ -682,11 +781,9 @@ local function land(row: any, info: HitInfo, m: Mark, s: any)
 	end
 	local foot, normal = m.foot, m.normal
 	local now = os.clock()
-	-- one loud thing at a time. First the bolt
-	local feet = bolt(row, foot, normal, m.hung)
-	for _, h in m.hung do h.called = now end
-	table.clear(m.hung)
+	-- one loud thing at a time. First the bolt, which has just come in
 	local ahead = unit((if info.attacker and kit.rootOf(info.attacker) then foot - kit.rootOf(info.attacker).Position else info.blow) * FLAT, Vector3.xAxis)
+	for i = 1, row.LitCloud[q] do kit.burst(row, { "Lit" }, foot + UP * (row.Power.Sky - 0.5) + around(i * 2.1) * 1.8, UP, Vector3.zero, 1, 1) end -- the cloud lights up from within
 	kit.burst(row, { "Nova" }, foot + UP * 2.6 + ahead * 1.6, UP, Vector3.zero, 1, 1) -- behind them: they stand dark in front of it
 	kit.burst(row, { "Splinter" }, foot + UP * 2.6, UP, Vector3.zero, 1.4, 1.3)
 	table.insert(feet, foot)
@@ -728,7 +825,29 @@ local function land(row: any, info: HitInfo, m: Mark, s: any)
 	end
 	help.touch("Bolt", foot, { Size = row.TouchSize[2], Strength = 1 })
 	kit.shine(row, function(): Vector3? return foot + UP * 4 end, info.bright)
-	haunt(row, info.target, 0.9, 1.6)
+	haunt(row, info.target, 1.1, 1.6)
+	shed(row, foot, normal, row.Pool.Size[4], 0.55)
+	if info.attacker then chargeBlade(row, info.attacker, 1) end
+	-- the one who was struck smokes and drips sparks, and those leap once more off the ground
+	local smoulder, next_ = now + 1.1, 0
+	if q >= 1 then
+		kit.host.run({
+			step = function(t: number): boolean
+				if t >= smoulder then return false end
+				if t >= next_ then
+					next_ = t + row.Smoulder[q]
+					local chest = info.target:FindFirstChild("UpperTorso")
+					if chest and chest:IsA("BasePart") then
+						local side = around(math.random() * 6.28)
+						kit.burst(row, { "Wisp", "Drip" }, chest.Position + UP * 0.8 + side * 0.8, UP, Vector3.zero, 1, 1)
+						kit.burst(row, { "Hop" }, foot + side * lerp(0.8, 4, math.random()) + UP * 0.15, UP, Vector3.zero, 1, 1)
+					end
+				end
+				return true
+			end,
+			done = function() end,
+		})
+	end
 	-- what is left leaps about in the crater
 	local due, t0 = 0, now
 	kit.host.run({
@@ -795,6 +914,7 @@ local function call(row: any, info: HitInfo, root: BasePart, m: Mark)
 	end
 	for i, h in m.hung do h.woke = t0 + P.First + P.Apart * (i - 1) end -- one, two, three
 	local thread = false
+	local feet: { Vector3 }? = nil
 	local due, turn, drawn = 0, math.random() * 6, 0
 	kit.host.run({
 		step = function(now: number): boolean
@@ -832,9 +952,16 @@ local function call(row: any, info: HitInfo, root: BasePart, m: Mark)
 					return (if body then body.Position else m.foot + UP * 3) + UP * 1.5, sky
 				end, { Wide = 0.55, Life = P.Wait - P.Hush, Hold = 0.99, Grow = 0.45 })
 			end
-			if t < P.Wait then return true end
+			if not feet and t >= P.Wait - row.Bolt.Race * 4 then
+				local body = kit.rootOf(info.target)
+				if body then m.foot, m.normal = help.groundUnder(body.Position, if info.attacker then { info.target, info.attacker } else { info.target }) end
+				feet = bolt(row, m.foot, m.normal, m.hung)
+				for _, h in m.hung do h.called = now + row.Bolt.Race end
+				table.clear(m.hung)
+			end
+			if t < P.Wait or not feet then return true end
 			m.still = false
-			land(row, info, m, s)
+			land(row, info, m, s, feet)
 			return false
 		end,
 		done = function() end,

@@ -45,6 +45,7 @@ local StrikeData = {
 		-- The heavy storm strike, made by roblox/models/strikefx/storm_textures.py (out/heavy). While one is 0 the storm keeps its combo look.
 		StormBoltA = 0, -- [storm_bolt_a.png] the whole branching bolt
 		StormBoltB = 0, -- [storm_bolt_b.png] a second shape of it
+		StormBoltC = 0, -- [storm_bolt_c.png] what is left of it
 		StormArcA = 0, -- [storm_arc_a.png] one arc with its side branches
 		StormMark = 0, -- [storm_mark.png]
 		StormCutCloud = 0, -- [storm_cut_cloud.png] torn cloud behind the blade, tiles along it

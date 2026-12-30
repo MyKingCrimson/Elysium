@@ -76,6 +76,36 @@ def noise(rng, size, cells, octaves=5, wrap=(True, True)):
     return out / total
 
 
+def fractal(rng, p, rough=.13, splits=4):
+    """A few hard corners, and between them the fine broken line real lightning has."""
+    out = [p[:1]]
+    for a, b in zip(p, p[1:]): out.append(jag(rng, a, b, rough, splits)[1:])
+    return np.concatenate(out)
+
+
+class Spark(Sheet):
+    """Lightning drawn by hand of nature: width and heat change all along it, and its branches grow finer and finer."""
+    def road(self, rng, p, w0, w1, uneven=.45, value=255):
+        n = len(p); k = max(4, n // 7); wob = np.interp(np.linspace(0, k - 1, n), np.arange(k), rng.uniform(1 - uneven, 1 + uneven, k)); w = np.linspace(w0, w1, n) * wob
+        for i in range(n - 1): self.line(p[i:i + 2], w[i], w[i + 1], value)
+    def grow(self, rng, p, w, long, depth, rate, lean=(.35, .95)):
+        """Branches off the line p: they leave it onward, each a line of its own."""
+        n = len(p)
+        for i in range(2, n - 2):
+            if rng.random() > rate: continue
+            d = p[min(i + 3, n - 1)] - p[max(i - 3, 0)]; d /= max(np.hypot(*d), 1e-6); a = rng.choice([-1, 1]) * rng.uniform(*lean); c, z = np.cos(a), np.sin(a)
+            l = long * rng.uniform(.3, 1) ** 1.3; way = np.array([d[0] * c - d[1] * z, d[0] * z + d[1] * c]); q = fractal(rng, np.array([p[i], p[i] + way * l * .5, p[i] + (way * .7 + d * .3) * l]), .16, 4)
+            self.road(rng, q, w, .3, .3, int(105 + 60 * depth)) # the finer, the fainter
+            if depth: self.grow(rng, q, w * .5, long * .42, depth - 1, rate * 1.05, lean)
+
+
+def hot(m, near=.55, mid=.42, far=.34, sizes=(1.6, 5, 15)):
+    """The light round a line falls off fast and then slowly, as real glare does."""
+    g = 1 - m
+    for size, share in zip(sizes, (near, mid, far)): g = g * (1 - np.clip(blur(m, size) * share * (size ** .55), 0, .92))
+    return 1 - g
+
+
 def angular(rng, a, b, n, rough):
     """The storm's own hand: a few long straight pieces with hard corners, no two alike."""
     a, b = np.array(a, float), np.array(b, float); d = b - a; side = np.array([-d[1], d[0]]); turn = rng.choice([-1, 1])
@@ -95,18 +125,26 @@ def twigs(s, rng, p, width, long, rate, lean):
 
 
 def bolts():
-    """One leg of the bolt, from bend to bend. a: the whole of it with its branches; b: the hard core alone, on the same road."""
-    for name in 'ab':
-        rng = np.random.default_rng(77); s = Sheet(256, 1024); p = angular(rng, (128, 0), (128, 1023), 4, .075); s.line(p, 40 if name == 'a' else 19, 40 if name == 'a' else 19)
-        if name == 'a':
-            twigs(s, rng, p, 12, 230, .55, .6)
-        save('storm_bolt_%s.png' % name, edges(light(s.mask(), 1.6, 6, .7, .3) if name == 'a' else light(s.mask(), 1.2, 2, .4, 0), .05))
+    """One leg of the bolt, from bend to bend, in its three ages. a: it strikes, with all its branches and roads beside it; b: only the white heat of the main road;
+    c: it dies, the road breaks up into beads. All on the same road."""
+    road = fractal(np.random.default_rng(5), angular(np.random.default_rng(77), (128, 0), (128, 1023), 4, .07), .11, 5); road[[0, -1], 0] = 128
+    rng = np.random.default_rng(3); s = Spark(256, 1024); s.road(rng, road, 12, 12)
+    for k in range(2): # thinner roads that leave it and find it again
+        i0, i1 = sorted(rng.choice(len(road) // 8, 2, replace=False) * 8); i1 = max(i1, i0 + 24) if i0 + 24 < len(road) else len(road) - 1
+        side = (-1) ** k * rng.uniform(26, 44); mid = (road[i0] + road[i1]) / 2 + [side, 0]; s.road(rng, fractal(rng, np.array([road[i0], mid, road[i1]]), .12, 5), 4.5, 3)
+    s.grow(rng, road, 4.5, 230, 2, .06); save('storm_bolt_a.png', edges(hot(s.mask(), .4, .2, .12), .1))
+    s = Spark(256, 1024); s.road(np.random.default_rng(4), road, 8, 8, .6); save('storm_bolt_b.png', edges(hot(s.mask(), .5, .2, 0), .06))
+    s = Spark(256, 1024); rng = np.random.default_rng(9); i = 0
+    while i < len(road) - 3:
+        n = int(rng.integers(3, 9)); q = road[i:i + n]
+        if rng.random() < .9: k = len(q) // 2; s.line(q[:k + 1], .5, 7 * rng.uniform(.5, 1.3)); s.line(q[k:], 7 * rng.uniform(.4, 1), .5)
+        i += n + int(rng.integers(0, 3))
+    save('storm_bolt_c.png', edges(hot(s.mask(), .6, .45, .25), .06))
 
 
 def arcs():
-    rng = np.random.default_rng(6); s = Sheet(256, 1024)
-    p = angular(rng, (128, 6), (128, 1017), 6, .055); s.line(p, 20, 4); twigs(s, rng, p, 7, 170, .7, .8)
-    save('storm_arc_a.png', edges(light(s.mask(), 2, 6, .7, .35), .06, .01))
+    rng = np.random.default_rng(21); s = Spark(256, 1024); p = fractal(rng, angular(rng, (128, 8), (128, 1015), 5, .05), .12, 5)
+    s.road(rng, p, 11, 2.5); s.grow(rng, p, 4, 190, 2, .055); save('storm_arc_a.png', edges(hot(s.mask(), .4, .18, .08), .08, .01))
 
 
 def wedge(s, p, q, h, t):
@@ -118,10 +156,11 @@ def wedge(s, p, q, h, t):
 
 
 def mark():
-    """What a light hit leaves hanging: one wedge of the storm's sign, bent once like a bolt, with one sharp point."""
-    s = Sheet(256, 512); wedge(s, (128, 20), (128, 300), 44, 14)
-    s.line(np.array([[128, 285], [112, 345], [136, 382], [124, 508]], float), 24, .6)
-    save('storm_mark.png', edges(light(s.mask(), 2, 7, .6, .35), .05, .01))
+    """What a light hit leaves hanging: a wedge of the storm's sign, like a splinter of glass with lightning caught in it, and one sharp point."""
+    s = Sheet(256, 768); wedge(s, (128, 30), (128, 470), 50, 13); s.line(np.array([[128, 440], [111, 540], [140, 600], [124, 762]], float), 21, .4); m = s.mask()
+    rng = np.random.default_rng(6); v = Spark(256, 768); q = fractal(rng, np.array([[128, 34], [118, 160], [136, 260], [126, 380], [128, 460]], float), .12, 4); v.road(rng, q, 9, 5); v.grow(rng, q, 3.5, 70, 1, .14, (.4, 1.2)); w = v.mask() * (blur(m, 2) > .5)
+    rim = np.clip(m - np.clip((blur(m, 5) - .62) * 3.2, 0, 1), 0, 1); y = np.linspace(0, 1, 768)[:, None]
+    body = m * (.2 + .25 * np.clip((y - .3) / .4, 0, 1)); save('storm_mark.png', edges(hot(np.clip(np.maximum(np.maximum(body, rim * .95), w), 0, 1), .35, .25, .22), .05, .01))
 
 
 def cut():
@@ -132,13 +171,13 @@ def cut():
     body = np.clip((u * 1.55 - .42 + .2 * n + .1 * f) * 2.2, 0, 1) * np.clip((1 - u) / .03, 0, 1)
     shade = np.clip(.62 + .2 * f + .18 * n, .25, 1)
     save('storm_cut_cloud.png', body, shade)
-    s = Sheet(w, h)
+    s = Spark(w, h)
     for k in range(3): # three copies: the ends meet
         rng = np.random.default_rng(31)
-        p = angular(rng, (208, 0), (208, h), 12, .022); p = p + [0, (k - 1) * h]; s.line(p, 11, 11) # one line, and from it a few that reach into the cloud
-        for i in range(1, 12, 2):
-            q = angular(rng, p[i], p[i] + [-rng.uniform(90, 165), -rng.uniform(60, 150)], 4, .12); s.line(q, 7, .8)
-    save('storm_cut_veins.png', edges(light(s.mask(), 2, 7), .06))
+        p = angular(rng, (208, 0), (208, h), 11, .02); p = fractal(rng, p, .12, 4) + [0, (k - 1) * h]; s.road(rng, p, 8, 8, .5) # one road, and from it a few that reach back into the cloud
+        for i in range(6, len(p) - 8, 15):
+            q = fractal(rng, np.array([p[i], p[i] + [-rng.uniform(40, 80), -rng.uniform(20, 70)], p[i] + [-rng.uniform(100, 170), -rng.uniform(70, 150)]]), .15, 4); s.road(rng, q, 5, .4); s.grow(rng, q, 2.4, 60, 1, .12)
+    save('storm_cut_veins.png', edges(hot(s.mask(), .5, .35, .2), .06))
 
 
 def scorch():
@@ -150,7 +189,8 @@ def scorch():
     s.line(np.array([at(-26, 7), at(26, -7)]), 8.4 * k * .8, 8.4 * k * .8)
     m = s.mask(); rng = np.random.default_rng(12)
     inner = np.clip((blur(m, 9) - .72) * 9, 0, 1); crack = noise(rng, (1024, 1024), (16, 16), 4); crack = np.clip(1 - np.abs(crack - crack.mean()) / crack.std() * 5.5, 0, 1)
-    save('storm_scorch.png', light(np.clip(m * (1 - inner) + inner * m * crack, 0, 1), 1.8, 8, .6, .3)) # light runs along the edges and in cracks: the middle is carved, not painted
+    bite = noise(rng, (1024, 1024), (30, 30), 5); bite = (bite - bite.mean()) / bite.std(); m = np.clip((blur(m, 5) - .5 - .13 * bite) * 9 + .5, 0, 1); inner = np.clip((blur(m, 7) - .8) * 9, 0, 1) # eaten at its edges
+    save('storm_scorch.png', hot(np.clip(m * (1 - inner) + inner * m * crack, 0, 1), .5, .35, .2)) # light runs along the edges and in cracks: the middle is carved, not painted
     y, x = np.mgrid[:1024, :1024]; d = np.hypot(x - 512, y - 512)[::2, ::2] / 512
     n = noise(rng, (512, 512), (5, 5), 6); n = (n - n.mean()) / n.std(); f = noise(rng, (512, 512), (22, 22), 4); f = (f - f.mean()) / f.std()
     a = np.clip((.66 - d + .12 * n + .06 * f) * 2.6, 0, 1) * np.clip((1 - d) / .1, 0, 1) * np.clip(.42 + .12 * f, 0, 1)
@@ -158,29 +198,30 @@ def scorch():
 
 
 def ring():
-    rng = np.random.default_rng(4); s = Sheet(512, 512); c = np.array([256., 256.])
-    for r0, wide in ((222, 7), (214, 3.5), (228, 3)):
-        t = np.linspace(0, 2 * np.pi, 97); r = r0 + rng.uniform(-9, 9, 97); r[-1] = r[0]
-        p = c + np.stack([np.cos(t), np.sin(t)], 1) * r[:, None]; s.line(p, wide, wide)
-        for i in rng.choice(96, 16, replace=False):
-            d = (p[i] - c) / r[i]; q = jag(rng, p[i], p[i] - d * rng.uniform(25, 85) + np.array([-d[1], d[0]]) * rng.uniform(-40, 40), .25, 4); s.tree(rng, q, wide * .7, 1, (.3, 1), .4, .3, end=.1)
-    y, x = np.mgrid[:512, :512]; d = np.hypot(x - 256, y - 256) / 256
-    fill = np.clip((d - .6) / .3, 0, 1) ** 3 * (d < .9) * .08
-    save('storm_ring.png', np.clip(light(s.mask(), 2.2, 9) + blur(fill, 5), 0, 1) * np.clip((1 - d) / .04, 0, 1))
+    """The shock: a thin hard front, torn and of uneven strength, with fine lightning trailing in behind it."""
+    rng = np.random.default_rng(4); N = 1024; s = Spark(N, N); c = np.array([N / 2, N / 2])
+    for r0, wide, rough in ((462, 5, 7), (448, 2.2, 13), (471, 1.8, 8)):
+        n = 260; t = np.linspace(0, 2 * np.pi, n + 1); k = rng.uniform(-1, 1, 26); r = r0 + rng.uniform(-1, 1, n + 1) * rough * .45 + np.interp(t / (2 * np.pi) * 26, np.arange(27), np.append(k, k[0])) * rough; r[-1] = r[0]
+        p = c + np.stack([np.cos(t), np.sin(t)], 1) * r[:, None]; s.road(rng, p, wide, wide, .75)
+        for i in rng.choice(n, 26, replace=False):
+            d = (p[i] - c) / r[i]; a = rng.uniform(-.7, .7); way = -np.array([d[0] * np.cos(a) - d[1] * np.sin(a), d[0] * np.sin(a) + d[1] * np.cos(a)]); l = rng.uniform(40, 190)
+            q = fractal(rng, np.array([p[i], p[i] + way * l * .5, p[i] - d * l]), .17, 4); s.road(rng, q, wide * .8, .3); s.grow(rng, q, wide * .35, l * .4, 1, .12)
+    y, x = np.mgrid[:N, :N] - N / 2; d = np.hypot(x, y) / (N / 2); a = np.arctan2(y, x); weak = .72 + .28 * np.sin(a * 3 + 1) * np.sin(a * 5 + 2.2)
+    fill = np.clip((d - .55) / .36, 0, 1) ** 3 * (d < .915) * .13
+    save('storm_ring.png', np.clip((hot(s.mask(), .5, .35, .2) + blur(fill, 4)) * weak, 0, 1) * np.clip((1 - d) / .03, 0, 1))
 
 
 def burst():
-    """4x4 frames: a star of lightning that is there at once, lets go of its middle and thins out."""
-    big = np.zeros((1024, 1024)); C = 256; rng0 = np.random.default_rng(9); ways = [(i + rng0.uniform(-.3, .3)) / 8 * 2 * np.pi for i in range(8)]; long = [rng0.uniform(.55, 1) for _ in ways]
-    y, x = np.mgrid[:C, :C]; d = np.hypot(x - 128, y - 128) / 128
+    """4x4 frames: a star of lightning, there at once, white hot; it lets go of its middle, splits into finer and finer threads and is gone."""
+    big = np.zeros((1024, 1024)); C, K = 256, 2; rng0 = np.random.default_rng(9); n = 13; ways = [(i + rng0.uniform(-.38, .38)) / n * 2 * np.pi for i in range(n)]; long = [rng0.uniform(.35, 1) for _ in ways]
+    y, x = np.mgrid[:C * K, :C * K]; d = np.hypot(x - C, y - C) / C; c = np.array([C, C], float)
     for f in range(16):
-        u = f / 15; s = Sheet(C, C); c = np.array([128., 128.]); rng = np.random.default_rng(100 + f // 2); out = 1 - (1 - min(1, .8 + u * 1.3)) ** 2
+        u = f / 15; s = Spark(C * K, C * K); rng = np.random.default_rng(100 + f // 3); out = 1 - (1 - min(1, .74 + u * 1.2)) ** 2
         for a, l in zip(ways, long):
-            w = np.array([np.cos(a), np.sin(a)]); r1 = 118 * l * out; r0 = r1 * np.clip(u * 1.15 - .04, 0, .93)
-            p = angular(rng, c + w * r0, c + w * r1, 4, .07); wide = (22 if f < 2 else 13) * (1 - u) ** 1.1 * l + 1.
-            s.line(p, wide, .4)
-        m = light(s.mask(), 1.2, 4, .6, .3); core = np.exp(-(d / (.2 * (1 - u) ** 1.5 + .02)) ** 2) * (1 - u) ** .7
-        big[f // 4 * C:f // 4 * C + C, f % 4 * C:f % 4 * C + C] = np.clip(m * (1 - u ** 3) + core * 1.3, 0, 1) * np.clip((1 - d) / .06, 0, 1)
+            w = np.array([np.cos(a), np.sin(a)]); r1 = 238 * l * out; r0 = r1 * np.clip(u * 1.2 - .05, 0, .9); q = fractal(rng, np.array([c + w * r0, c + w * (r0 + r1) / 2 + rng.uniform(-9, 9, 2), c + w * r1]), .1, 4)
+            wide = (30 * (1 - u * 5) + 9 if f < 3 else 11 * (1 - u) ** 1.1) * (.4 + .6 * l); s.road(rng, q, wide, .4, .3); s.grow(rng, q, wide * .32, 80 * l, 1, .1 if f < 3 else .16)
+        m = hot(s.mask(), .5, .35, .22); core = np.exp(-(d / (.26 * (1 - u) ** 2 + .02)) ** 2) * (1 - u) ** 1.2
+        g = np.clip(m * (1 - u ** 3) + core * 1.2, 0, 1) * np.clip((1 - d) / .06, 0, 1); big[f // 4 * C:f // 4 * C + C, f % 4 * C:f % 4 * C + C] = zoom(blur(g, .6), .5, order=1)
     save('storm_burst.png', big)
 
 
