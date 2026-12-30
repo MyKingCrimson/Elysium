@@ -54,6 +54,6 @@ BY={t[0]:t for t in T}; Y+='.wide{grid-column:1/3}'
 def card(k,w=''): k,n,r,dp,t,g,x=BY[k]; return f'<div class="c {w}"><img src=place_{k}.jpg><div><h2><span>{k}</span>{n}</h2><span class=w>{r}. {dp} studs deep</span><p>{t} Danger: {x[0].lower()+x[1:] if x.startswith("None") else x}.</p></div></div>'
 sub='<div class=sub>What the floor looks like between the places. The swimmer with the lamp is a stand-in for the player.</div><div class=g>'
 page('2-black-plain-anchors-reefs','<h1>The open sea: the deep plain, the anchors and the reefs</h1>'+sub+card('Q','wide')+card('O')+card('M')+'</div>',Y)
-page('3-west-and-south','<h1>The open sea: west and south</h1>'+sub+card('J')+card('K')+card('N')+card('L')+'</div>',Y)
+page('3-west-south-north','<h1>The open sea: west, south and north</h1>'+sub+card('J')+card('K')+card('N')+card('L')+'</div>',Y)
 page('4-net-rows','<h1>The open sea: where you learn to dive</h1>'+sub+card('P','wide')+'</div>',Y)
 for k,n,*_ in T: shutil.copy(f'/tmp/sa/place_{k}.jpg',f'{O}/{k}-{n.lower().replace("the ","").replace(" ","-")}.jpg')
