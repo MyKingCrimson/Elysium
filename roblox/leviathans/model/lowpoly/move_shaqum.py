@@ -41,6 +41,7 @@ def at(t):
                 g=1 if n[-1]=='L' or n.endswith('LTip') else -1; big='Big' in n; e=sick if big else sick*.8+5*math.sin(2.1*t+g); M=M@spin((0,0,1),g*((e*.35 if n.endswith('Tip') else e*.8)+1.5*math.sin(.9*t+2*g)))
             elif n.startswith('Feel'):
                 i=int(n[4])-1; j=int(n[6]); e=t-.20*j; cl=np.interp(t,[0,2.4,4.4,8.7,9.2,10.5],[.9,.9,0,0,1,.7]); y=(0,.55,-.55,.95,-.95)[i]; M=M@spin((0,1,0),-cl*((-5 if j>1 else 26)) + (3.5+1.5*j)*math.sin(1.15*e+1.7*i)+(1+1.*j)*math.sin(2.7*e+i))@spin((0,0,1),-cl*(14*y if j<3 else 4*y)+(3+1.5*j)*math.sin(.93*e+2.3*i))
+            elif n[:3]=='Lip': M=M@spin((0,1,0),(-1 if n=='LipU' else 1)*(4+4*math.sin(1.1*t)+max(sick,0)*.9))
             W[n]=M; return M
         for n in need: D[n]=ww(n)@INV[n]
         out.append(D)

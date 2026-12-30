@@ -22,6 +22,10 @@ def make(w):
         if true is not None and share<.6:                                     # thinned so far that a point jumped out: keep more
             v=np.array([x.co for x in o.data.vertices])
             if (np.abs(np.ptp(v,axis=0)-true)>np.maximum(.035*true,12)).any(): bpy.data.objects.remove(o); return False
+        for x in o.data.vertices:                                              # four bones a point, also where thinning put two points together
+            W=sorted(((g.weight,g.group) for g in x.groups),reverse=True)
+            if len(W)>4:
+                t=sum(a for a,_ in W[:4]); [o.vertex_groups[g].add([x.index],a/t,'REPLACE') for a,g in W[:4]]; [o.vertex_groups[g].remove([x.index]) for _,g in W[4:]]
         used={g.name for g in o.vertex_groups}; keep=set()
         for q in used:
             while q and q in PAR: keep.add(q); q=PAR[q]

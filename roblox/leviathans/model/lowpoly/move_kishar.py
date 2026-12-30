@@ -46,7 +46,7 @@ def at(t):
         d=nx[3]-nx[2]; cl=(.86,-.36,-.42) if s>0 else (.80,.30,-.52); up=(.25,.1,1) if s>0 else (.45,.1,.85); side=unit(np.cross(V(*up),V(*cl))); child(a+'D',((tuple(side),-(q[5]+1.2*math.sin(1.1*t))),))
     br=.5+.5*math.sin(1.25*t)
     for s,x in ((1,'L'),(-1,'R')):
-        op=np.interp(t,[0,8.6,10.4,11,12],[0,0,1,.2,.4]); child('Stalk'+x,(((0,0,1),s*(5*math.sin(.6*t+s)+4*op)),((0,1,0),-6*op+4*math.sin(.83*t+2*s)))); child('DoorA'+x,(((1,0,0),s*(6*br+15*op)),((0,1,0),-4*math.sin(1.25*t+s)))); child('DoorB'+x,(((1,0,0),s*(9*math.sin(1.25*t-.9)+14*op)),))
+        op=np.interp(t,[0,8.6,10.4,11,12],[0,0,1,.2,.4]); child('Stalk'+x,(((0,0,1),s*(5*math.sin(.6*t+s)+4*op)),((0,1,0),-6*op+4*math.sin(.83*t+2*s)))); child('Stalk'+x+'2',(((0,0,1),s*(9*math.sin(.93*t+1.3*s)+5*math.sin(2.3*t+s)-7*op)),((0,1,0),9*math.sin(.71*t+2*s)+5*op))); child('DoorA'+x,(((1,0,0),s*(6*br+15*op)),((0,1,0),-4*math.sin(1.25*t+s)))); child('DoorB'+x,(((1,0,0),s*(9*math.sin(1.25*t-.9)+14*op)),))
         for q in 'UL': child('Mill'+x+q,(((0,0,1),s*(8*math.sin(2.1*t+(0 if q=='U' else 1.6))+9*op)),))
     for i in range(9): e=t-.33*i; child(f'Tail{i}',(((0,1,0),2.2*math.sin(.95*e)+1.2*math.sin(.41*e+1)),((0,0,1),(1.2+.5*i)*math.sin(.7*e))))
     for i in range(5): child(f'Fan{i+1}',(((0,1,0),6*math.sin(.95*t-3.2-.2*i)),((0,0,1),(i-2)*(-7+7*math.sin(.6*t)))))

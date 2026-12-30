@@ -4,10 +4,11 @@ NOT ALLOWED YET: the user has not said yes to these uploads. Playtest file only,
 1. `install_leviathans.lua` (rules, territories, boons) if it is not in yet. Report: ServerStorage.LeviathansInstallReport.
 2. Import the 148 `Lev_*.fbx` from the project folder `leviathans/game-models/import/`. Leave size, turn and names as they come; the pictures are inside. They are big (up to 1,900 studs), so import a long way from the map.
 3. Command bar, edit mode: `install_leviathan_bodies.lua`. Every leviathan must be reported whole; what is missing is named.
-4. `install_leviathan_moves.lua` (850 KB; as a ModuleScript if the command bar refuses it).
-5. Play, stand on a ship in deep water, F2, Sea tab, call each one and step through its stages with "Next stage":
+4. `install_leviathan_moves.lua` (940 KB; as a ModuleScript if the command bar refuses it).
+5. Play, stand on a ship in deep water, F2, Sea tab, call each one ("Mark me" or "Hunt") and step through its stages with "Next" in the row "The hunt":
    - it rises out of the water, stands, and its own blow lands where the ring on the water was told
    - no hole or blink when it changes to a lighter body (about 2,600 and 6,500 studs away)
+   - the faces live: Lotan's brows and gills before a strike, Nuru's lids blink, Labbu's throat swallows
    - what glows, glows; output window without red lines
 6. Measure one of each close by: fps, frame time, memory, before and after. Goal 60. Photos for the user.
 

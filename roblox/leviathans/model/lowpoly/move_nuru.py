@@ -18,6 +18,10 @@ def lamp(i,t):
     a,b=np.array(QUAY[i],float),np.array(LAMP[i],float); n=len(a); o=[]
     for k in range(n): u=(k+1)/n; r=hump(t-4.4-.35*k,0,3.4); ph=.8*t-1.3*u+2*i; p=a[k]*(1-r)+b[k]*r+u*V(.7*math.sin(ph)+.3*math.sin(1.7*ph),.8*math.sin(.8*ph+1),.45*math.sin(1.3*ph)); o.append(p)
     return o
+LID={k:np.array(next(b['h'] for b in json.load(open('/tmp/g/out/nuru/bones.json'))['bones'] if b['n']==v),float) for k,v in dict(L='LidL',R='LidR',Head='Head').items()}
+def lid(n,deg):
+    from scipy.spatial.transform import Rotation as Ro
+    h=LID[n]; o=(h-LID['Head'])*(1,1,0); o=o/np.linalg.norm(o); M=np.eye(4); M[:3,:3]=Ro.from_rotvec(np.cross((0,0,1),o)*math.radians(deg)).as_matrix(); M[:3,3]=h-M[:3,:3]@h; return M      # rolls down over the ball, the way that eye looks
 def at(t):
     dz,yw,pt=body(t); c=V(-3,2,17); R_=rot(yw,pt); M=np.eye(4); M[:3,:3]=R_; M[:3,3]=(c+dz-R_@c)*SC; D={n:M.copy() for n in NAMES}; mp=lambda p:R_@(V(*p)-c)+c+dz
     X=Xf((-3,2,17),rot(-31,0),1.); hd=Xf(X((9.5,0,-10.2)),X.R@rot(0,8),2.2); cur=[]
@@ -25,6 +29,7 @@ def at(t):
         for n in names: h=H0[n]*SC; T_=np.eye(4); T_[:3,3]=h; I=np.eye(4); I[:3,3]=-h; D[n]=M@T_@spin(ax,deg)@I
     br=.5+.5*math.sin(1.1*t); g=np.interp(t,[0,8,10,14],[0,.2,.7,1.]); side=tuple(hd.R[:,1]); local(['BeakLow'],side,3+4*br+10*g); local(['BeakUp'],side,-2*br-4*g)
     f=lambda k:.6*math.sin(.9*t+k)+.4*math.sin(2.3*t+2*k); local([n for n in NAMES if n.startswith('Eye')],(0,0,1),6*f(1))
+    local(['Hood'],side,-1.5-2.5*br+5*g); bl=max(math.exp(-((t%4.7-2.2)/.13)**2),.0); [D.__setitem__('Lid'+n,D['Lid'+n]@lid(n,-4+37*bl+17*g)) for n in 'LR']                # the hood breathes; the lids blink, and sink as the arms close
     for i in range(7): q=[mp(hd((-.4,(1 if i%2 else -1)*(1.0+.5*(i//2)),-1.6-.5*(i//3))))]+arm(i,t); chain(J,[n for n in NAMES if n.startswith(f'Arm{i+1}_')],[tuple(a) for a in q],D); cur.append(q)
     for i in range(2): q=[mp(hd((-1.5,(-1 if i==0 else 1)*1.6,2.4)))]+lamp(i,t); chain(J,[n for n in NAMES if n.startswith('Lamp'+'RL'[i])],[tuple(a) for a in q],D); cur.append(q)
     return D,None,cur

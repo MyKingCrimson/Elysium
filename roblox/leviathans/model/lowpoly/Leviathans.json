@@ -15,7 +15,7 @@
     ],
     "triangles": 4195,
     "points": 2495,
-    "bones": 24,
+    "bones": 31,
     "piece": "Body1",
     "detail": "Near"
    },
@@ -33,7 +33,7 @@
     ],
     "triangles": 1425,
     "points": 996,
-    "bones": 24,
+    "bones": 31,
     "piece": "Body1",
     "detail": "Mid"
    },
@@ -51,7 +51,7 @@
     ],
     "triangles": 377,
     "points": 328,
-    "bones": 24,
+    "bones": 31,
     "piece": "Body1",
     "detail": "Far"
    },
@@ -69,7 +69,7 @@
     ],
     "triangles": 5552,
     "points": 3280,
-    "bones": 35,
+    "bones": 45,
     "piece": "Body2",
     "detail": "Near"
    },
@@ -87,7 +87,7 @@
     ],
     "triangles": 1887,
     "points": 1315,
-    "bones": 35,
+    "bones": 45,
     "piece": "Body2",
     "detail": "Mid"
    },
@@ -105,7 +105,7 @@
     ],
     "triangles": 674,
     "points": 560,
-    "bones": 35,
+    "bones": 45,
     "piece": "Body2",
     "detail": "Far"
    },
@@ -123,7 +123,7 @@
     ],
     "triangles": 4013,
     "points": 2489,
-    "bones": 41,
+    "bones": 43,
     "piece": "Body3",
     "detail": "Near"
    },
@@ -141,7 +141,7 @@
     ],
     "triangles": 1364,
     "points": 1036,
-    "bones": 41,
+    "bones": 43,
     "piece": "Body3",
     "detail": "Mid"
    },
@@ -159,7 +159,7 @@
     ],
     "triangles": 361,
     "points": 355,
-    "bones": 41,
+    "bones": 43,
     "piece": "Body3",
     "detail": "Far"
    },
@@ -285,7 +285,7 @@
     ],
     "triangles": 8116,
     "points": 4402,
-    "bones": 7,
+    "bones": 12,
     "piece": "Head",
     "detail": "Near"
    },
@@ -303,7 +303,7 @@
     ],
     "triangles": 2758,
     "points": 1656,
-    "bones": 7,
+    "bones": 12,
     "piece": "Head",
     "detail": "Mid"
    },
@@ -321,7 +321,7 @@
     ],
     "triangles": 729,
     "points": 576,
-    "bones": 7,
+    "bones": 12,
     "piece": "Head",
     "detail": "Far"
    },
@@ -339,7 +339,7 @@
     ],
     "triangles": 7766,
     "points": 4291,
-    "bones": 15,
+    "bones": 16,
     "piece": "Jaw",
     "detail": "Near"
    },
@@ -357,7 +357,7 @@
     ],
     "triangles": 2639,
     "points": 1668,
-    "bones": 15,
+    "bones": 16,
     "piece": "Jaw",
     "detail": "Mid"
    },
@@ -375,7 +375,7 @@
     ],
     "triangles": 697,
     "points": 612,
-    "bones": 15,
+    "bones": 16,
     "piece": "Jaw",
     "detail": "Far"
    },
@@ -393,7 +393,7 @@
     ],
     "triangles": 5000,
     "points": 3118,
-    "bones": 24,
+    "bones": 29,
     "piece": "Body1",
     "detail": "Glow",
     "colour": [
@@ -416,7 +416,7 @@
     ],
     "triangles": 5000,
     "points": 3088,
-    "bones": 35,
+    "bones": 42,
     "piece": "Body2",
     "detail": "Glow",
     "colour": [
@@ -439,7 +439,7 @@
     ],
     "triangles": 5000,
     "points": 3043,
-    "bones": 40,
+    "bones": 42,
     "piece": "Body3",
     "detail": "Glow",
     "colour": [
@@ -977,6 +977,94 @@
    {
     "n": "A11L2",
     "p": "A11L1"
+   },
+   {
+    "n": "BrowL",
+    "p": "Head"
+   },
+   {
+    "n": "GillL",
+    "p": "Head"
+   },
+   {
+    "n": "BrowR",
+    "p": "Head"
+   },
+   {
+    "n": "GillR",
+    "p": "Head"
+   },
+   {
+    "n": "Snout",
+    "p": "Head"
+   },
+   {
+    "n": "Throat",
+    "p": "Jaw"
+   },
+   {
+    "n": "A00R3",
+    "p": "A00R2"
+   },
+   {
+    "n": "A00L3",
+    "p": "A00L2"
+   },
+   {
+    "n": "A01R3",
+    "p": "A01R2"
+   },
+   {
+    "n": "A01L3",
+    "p": "A01L2"
+   },
+   {
+    "n": "A02R3",
+    "p": "A02R2"
+   },
+   {
+    "n": "A02L3",
+    "p": "A02L2"
+   },
+   {
+    "n": "A03R3",
+    "p": "A03R2"
+   },
+   {
+    "n": "A03L3",
+    "p": "A03L2"
+   },
+   {
+    "n": "A04R3",
+    "p": "A04R2"
+   },
+   {
+    "n": "A04L3",
+    "p": "A04L2"
+   },
+   {
+    "n": "A05R3",
+    "p": "A05R2"
+   },
+   {
+    "n": "A05L3",
+    "p": "A05L2"
+   },
+   {
+    "n": "A06R3",
+    "p": "A06R2"
+   },
+   {
+    "n": "A06L3",
+    "p": "A06L2"
+   },
+   {
+    "n": "A07R3",
+    "p": "A07R2"
+   },
+   {
+    "n": "A07L3",
+    "p": "A07L2"
    }
   ]
  },
@@ -1212,7 +1300,7 @@
     ],
     "triangles": 4032,
     "points": 2414,
-    "bones": 12,
+    "bones": 14,
     "piece": "Head",
     "detail": "Near"
    },
@@ -1230,7 +1318,7 @@
     ],
     "triangles": 1369,
     "points": 1008,
-    "bones": 12,
+    "bones": 14,
     "piece": "Head",
     "detail": "Mid"
    },
@@ -1248,7 +1336,7 @@
     ],
     "triangles": 660,
     "points": 607,
-    "bones": 12,
+    "bones": 14,
     "piece": "Head",
     "detail": "Far"
    },
@@ -1644,7 +1732,7 @@
     ],
     "triangles": 1531,
     "points": 959,
-    "bones": 4,
+    "bones": 6,
     "piece": "Head",
     "detail": "Glow",
     "colour": [
@@ -1915,6 +2003,14 @@
    {
     "n": "ArmRD",
     "p": "ArmRC"
+   },
+   {
+    "n": "StalkL2",
+    "p": "StalkL"
+   },
+   {
+    "n": "StalkR2",
+    "p": "StalkR"
    }
   ]
  },
@@ -2042,7 +2138,7 @@
     ],
     "triangles": 5376,
     "points": 2866,
-    "bones": 5,
+    "bones": 8,
     "piece": "Head",
     "detail": "Near"
    },
@@ -2060,7 +2156,7 @@
     ],
     "triangles": 1826,
     "points": 1050,
-    "bones": 5,
+    "bones": 8,
     "piece": "Head",
     "detail": "Mid"
    },
@@ -2078,7 +2174,7 @@
     ],
     "triangles": 482,
     "points": 330,
-    "bones": 5,
+    "bones": 8,
     "piece": "Head",
     "detail": "Far"
    },
@@ -2948,6 +3044,18 @@
    {
     "n": "LampL7",
     "p": "LampL6"
+   },
+   {
+    "n": "LidL",
+    "p": "Head"
+   },
+   {
+    "n": "LidR",
+    "p": "Head"
+   },
+   {
+    "n": "Hood",
+    "p": "Head"
    }
   ]
  },
@@ -3021,7 +3129,7 @@
     ],
     "triangles": 4672,
     "points": 2896,
-    "bones": 2,
+    "bones": 10,
     "piece": "Gullet",
     "detail": "Near"
    },
@@ -3039,7 +3147,7 @@
     ],
     "triangles": 1588,
     "points": 1152,
-    "bones": 2,
+    "bones": 10,
     "piece": "Gullet",
     "detail": "Mid"
    },
@@ -3057,7 +3165,7 @@
     ],
     "triangles": 566,
     "points": 605,
-    "bones": 2,
+    "bones": 10,
     "piece": "Gullet",
     "detail": "Far"
    },
@@ -3476,7 +3584,7 @@
     ],
     "triangles": 5000,
     "points": 2647,
-    "bones": 2,
+    "bones": 10,
     "piece": "Gullet",
     "detail": "Glow",
     "colour": [
@@ -3853,6 +3961,38 @@
    {
     "n": "Stone8",
     "p": "Mouth"
+   },
+   {
+    "n": "Fold1",
+    "p": "Mouth"
+   },
+   {
+    "n": "Fold2",
+    "p": "Mouth"
+   },
+   {
+    "n": "Fold3",
+    "p": "Mouth"
+   },
+   {
+    "n": "Fold4",
+    "p": "Mouth"
+   },
+   {
+    "n": "Fold5",
+    "p": "Mouth"
+   },
+   {
+    "n": "Fold6",
+    "p": "Mouth"
+   },
+   {
+    "n": "Fold7",
+    "p": "Mouth"
+   },
+   {
+    "n": "Fold8",
+    "p": "Mouth"
    }
   ]
  },
@@ -4088,7 +4228,7 @@
     ],
     "triangles": 5364,
     "points": 3115,
-    "bones": 36,
+    "bones": 38,
     "piece": "Head",
     "detail": "Near"
    },
@@ -4106,7 +4246,7 @@
     ],
     "triangles": 1822,
     "points": 1225,
-    "bones": 36,
+    "bones": 38,
     "piece": "Head",
     "detail": "Mid"
    },
@@ -4124,7 +4264,7 @@
     ],
     "triangles": 650,
     "points": 592,
-    "bones": 36,
+    "bones": 38,
     "piece": "Head",
     "detail": "Far"
    }
@@ -4901,6 +5041,14 @@
    {
     "n": "SickleSmallRTip",
     "p": "SickleSmallR"
+   },
+   {
+    "n": "LipU",
+    "p": "Head"
+   },
+   {
+    "n": "LipD",
+    "p": "Head"
    }
   ]
  }

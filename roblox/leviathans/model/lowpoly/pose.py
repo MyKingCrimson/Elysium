@@ -15,14 +15,14 @@ def rest(bones):
     for b in bones: M=np.eye(4); M[:3,3]=b['h']; R[b['n']]=M
     return R
 def spin(ax,deg): from mathutils import Matrix; return np.array(Matrix.Rotation(math.radians(deg),4,Vector(ax)))
-def solve(J,ctl,turn={},head=None):
+def solve(J,ctl,turn={},head=None,shift=0.,trunk=None):
     """world matrix of every bone: the spine lies on the curve, the rest hangs on its parent, turn = {bone: (axis, degrees)}"""
-    bones=J['bones']; R=rest(bones); W={}; fr,T=frames(ctl,np.array(J['spine'])/SC); par={b['n']:b['p'] for b in bones}
+    bones=J['bones']; R=rest(bones); W={}; fr,T=trunk or frames(ctl,np.array(J['spine'])/SC+shift); par={b['n']:b['p'] for b in bones}
     # side axis of the rest body: t=-X, N=Z -> S = N x t = -Y
     base=np.diag([1.,-1.,1.,1.])
     for b in bones:
         n=b['n']
-        if n[0]=='S': W[n]=fr[int(n[1:])]@base
+        if n[0]=='S' and n[1].isdigit(): W[n]=fr[int(n[1:])]@base
         else:
             p=par[n]; L=np.linalg.inv(R[p])@R[n]; W[n]=W[p]@L
             if n=='Head' and head is not None: W[n][:3,:3]=head

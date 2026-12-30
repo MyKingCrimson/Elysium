@@ -5,7 +5,7 @@ import sys,importlib,base64,os; sys.path[:0]=['/tmp/g','/tmp/m']; from pose impo
 OUT=sys.argv[1]; os.makedirs(OUT,exist_ok=True); A=np.array([[0,-1,0],[0,0,1],[-1,0,0.]])             # model (ahead, left, up) -> Roblox
 def stretch(a,b,**k): return dict(a=a,b=b,**k)
 PLAN=dict(                                                                    # head = joint under which zero lies, stand = second, spot = where the blow lands, in drawing units
- lotan=dict(fps=12,head='Head',stand=5.6,spot=(33.5,-13.),clips=dict(rise=stretch(.6,4.6),stand=stretch(4.4,6.9,loop=.9),strike=stretch(5.72,12.,hit=8.72,under=True))),
+ lotan=dict(fps=12,head='Head',stand=7.,spot=(33.5,-13.),clips=dict(rise=stretch(.6,6.),stand=stretch(5.8,8.3,loop=.9),strike=stretch(7.12,13.4,hit=10.12,under=True))),
  kishar=dict(fps=12,head='StalkL',stand=8.6,spot=(38.5,-28.5),walk=2.5,clips=dict(walk=stretch(0.,5.6,cycle=True),stand=stretch(8.0,9.6,loop=.6),strike=stretch(7.45,13.9,hit=11.25))),
  shaqum=dict(fps=10,head='Head',stand=6.3,spot=(26.5,-31.),clips=dict(wait=stretch(0.,2.2,loop=.6),rise=stretch(2.2,5.2),stand=stretch(5.2,7.6,loop=.8),strike=stretch(6.5,11.9,hit=9.5))),
  nuru=dict(fps=9,head='BeakLow',stand=9.4,spot=(41.,-33.),clips=dict(wait=stretch(0.,3.4,loop=.9),rise=stretch(3.4,9.4),stand=stretch(8.6,11.,loop=.9),strike=stretch(9.4,13.9,hit=12.6))),
@@ -32,13 +32,18 @@ def bake(who):
                 else: Mp=W[q]; Rp=Mp[:3,:3]; pj=Rp@H[q]+Mp[:3,3]; Rl=Rp.T@M[:3,:3]; o=Rp.T@(M[:3,3]-pj)-(h0-H[q])
                 U,_,Vt=np.linalg.svd(Rl); Rl=U@Vt; w=Ro.from_matrix(A@Rl@A.T).as_quat(); w=w if w[3]>=0 else -w; Q[i,k]=w[:3]; X[i,k]=A@o
             if i%max(n//6,1)==0: chk.append(dict(i=i,at={x:(A@(W[x]@np.r_[H[x],1])[:3]).round(2).tolist() for x in nm[::max(len(nm)//9,1)]}))
-        mvs=[k for k in range(len(nm)) if np.abs(X[:,k]).max()>.6]; assert np.abs(X).max()<3276,np.abs(X).max(); out.append(dict(names=nm,par=[(nm.index(par[x])+1 if par[x] else 0) for x in nm],rest=[(A@H[x]).round(2).tolist() for x in nm],Q=b64(np.round(Q*32767)),X=b64(np.round(X[:,mvs]*10)),mvs=[k+1 for k in mvs],chk=chk))
+        mvs=[k for k in range(len(nm)) if np.abs(X[:,k]).max()>.6]; assert np.abs(X).max()<3400,np.abs(X).max(); X=np.clip(X,-3276,3276);                  # the last few studs lie far under water
+        out.append(dict(names=nm,par=[(nm.index(par[x])+1 if par[x] else 0) for x in nm],rest=[(A@H[x]).round(2).tolist() for x in nm],Q=b64(np.round(Q*32767)),X=b64(np.round(X[:,mvs]*10)),mvs=[k+1 for k in mvs],chk=chk))
     spot=(A@(F@np.r_[s,1])[:3]).round(1).tolist(); lua=lambda v:'{ '+', '.join(v)+' }'; g=lambda x:('%g'%x)
     st=lambda d:lua([f'{k} = '+(str(v).lower() if isinstance(v,bool) else g(v)) for k,v in d.items()]); txt=f'--!strict\n-- Purpose: how {who.title()} moves, baked from model/lowpoly/move_{who}.py by bake.py (do not edit). Read by LeviathanMotion.\nreturn {{\n\tfps = {p["fps"]}, frames = {n}, spot = {lua([g(x) for x in spot])}, stand = {g(p["stand"])},'+(f' walk = {g(p["walk"]*SC)},' if p.get('walk') else '')+'\n\tclips = {\n'+''.join(f'\t\t{k} = {st(v)},\n' for k,v in p['clips'].items())+'\t},\n\ttracks = {\n'; head=txt; books=[]; txt=''
-    for o in out:
+    apart=[]                                                                  # a track too long for one module keeps its places in the next
+    for k_,o in enumerate(out):
+        if len(o['Q'])+len(o['X'])>185000: apart.append((k_+1,o['X'])); o['X']=''
         one='\t\t{\n\t\t\tnames = '+lua([f'"{x}"' for x in o['names']])+',\n\t\t\tparent = '+lua([str(x) for x in o['par']])+',\n\t\t\trest = '+lua(['{ '+', '.join(g(c) for c in r)+' }' for r in o['rest']])+',\n\t\t\ttravel = '+lua([str(x) for x in o['mvs']])+f',\n\t\t\tturns = "{o["Q"]}",\n\t\t\tplaces = "{o["X"]}",\n\t\t}},\n'
         if txt and len(txt)+len(one)>185000: books.append(txt); txt=''
         txt+=one
     books.append(txt); txt=''.join(books)
-    for i,b in enumerate(books): open(f'{OUT}/Clip{who.title()}{i+1 if i else ""}.lua','w').write((head.replace('\tclips = {',f'\tbooks = {len(books)},\n\tclips = {{') if i==0 else f'--!strict\n-- Purpose: more tracks of Clip{who.title()} (one module holds 200,000 characters).\nreturn {{\n\ttracks = {{\n')+b+'\t},\n}\n'); json.dump([o['chk'] for o in out],open(f'{OUT}/{who}_check.json','w')); print(who,n,'pictures',[len(o['names']) for o in out],'bones, travelling',[len(o['mvs']) for o in out],len(txt)//1000,'KB','spot',spot,flush=True)
+    for i,b in enumerate(books): open(f'{OUT}/Clip{who.title()}{i+1 if i else ""}.lua','w').write((head.replace('\tclips = {',f'\tbooks = {len(books)+bool(apart)},\n\tclips = {{') if i==0 else f'--!strict\n-- Purpose: more tracks of Clip{who.title()} (one module holds 200,000 characters).\nreturn {{\n\ttracks = {{\n')+b+'\t},\n}\n')
+    if apart: open(f'{OUT}/Clip{who.title()}{len(books)+1}.lua','w').write(f'--!strict\n-- Purpose: where the travelling joints of Clip{who.title()} are (one module holds 200,000 characters).\nreturn {{\n\ttracks = {{}},\n\tplaces = {{\n'+''.join(f'\t\t[{k}] = "{x}",\n' for k,x in apart)+'\t},\n}\n')
+    json.dump([o['chk'] for o in out],open(f'{OUT}/{who}_check.json','w')); print(who,n,'pictures',[len(o['names']) for o in out],'bones, travelling',[len(o['mvs']) for o in out],len(txt)//1000,'KB','spot',spot,flush=True)
 for w in sys.argv[2:] or PLAN: bake(w)

@@ -40,13 +40,19 @@ end
 function Motion.read(books: { any }): Clip
 	local first = books[1]
 	local clip = { fps = first.fps, frames = first.frames, spot = first.spot, stand = first.stand, walk = first.walk, clips = first.clips, tracks = {} }
+	local apart = {} -- places of a track too long for one module
+	for _, book in books do
+		for index, places in book.places or {} do
+			apart[index] = places
+		end
+	end
 	for _, book in books do
 		for _, t in book.tracks do
 			local slot = table.create(#t.names, 0)
 			for i, bone in t.travel do
 				slot[bone] = i
 			end
-			local track = { names = t.names, parent = t.parent, rest = t.rest, turns = Motion.bytes(t.turns), places = Motion.bytes(t.places), slot = slot, many = #t.names, travels = #t.travel }
+			local track = { names = t.names, parent = t.parent, rest = t.rest, turns = Motion.bytes(t.turns), places = Motion.bytes(apart[#clip.tracks + 1] or t.places), slot = slot, many = #t.names, travels = #t.travel }
 			assert(buffer.len(track.turns) == clip.frames * track.many * 6 and buffer.len(track.places) == clip.frames * track.travels * 6, "a clip is not whole")
 			table.insert(clip.tracks, track)
 		end
