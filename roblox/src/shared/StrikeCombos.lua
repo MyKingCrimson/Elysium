@@ -9,6 +9,9 @@ local StrikeHeavy = require((script.Parent :: Instance):WaitForChild("StrikeHeav
 local StrikeFire = require((script.Parent :: Instance):WaitForChild("StrikeFire")) :: any
 local StrikeSea = require((script.Parent :: Instance):WaitForChild("StrikeSea")) :: any
 local StrikeHoly = require((script.Parent :: Instance):WaitForChild("StrikeHoly")) :: any
+local StrikeBlood = require((script.Parent :: Instance):WaitForChild("StrikeBlood")) :: any
+local StrikeNature = require((script.Parent :: Instance):WaitForChild("StrikeNature")) :: any
+local StrikeDeath = require((script.Parent :: Instance):WaitForChild("StrikeDeath")) :: any
 local StrikeStorm = require((script.Parent :: Instance):WaitForChild("StrikeStorm")) :: any
 
 local UP = Vector3.yAxis
@@ -1222,6 +1225,10 @@ function StrikeCombos.install(lent: any, elements: { [string]: any })
 	StrikeFire.install(lent, helpers)
 	StrikeSea.install(lent, helpers)
 	StrikeHoly.install(lent, helpers)
+	StrikeBlood.install(lent, helpers, elements)
+	StrikeNature.install(lent, helpers)
+	StrikeDeath.install(lent, helpers)
+	elements.BloodHeavy, elements.NatureHeavy, elements.DeathHeavy = StrikeBlood.element, StrikeNature.element, StrikeDeath.element
 	elements.StormHeavy, elements.FireHeavy, elements.SeaHeavy, elements.HolyHeavy = StrikeStorm.element, StrikeFire.element, StrikeSea.element, StrikeHoly.element
 	elements.FireHunger, elements.StormDelay, elements.SeaWeight, elements.HolyDrawing = fire, storm, sea, holy
 end
@@ -1246,6 +1253,9 @@ function StrikeCombos.stop()
 	StrikeFire.stop()
 	StrikeSea.stop()
 	StrikeHoly.stop()
+	StrikeBlood.stop()
+	StrikeNature.stop()
+	StrikeDeath.stop()
 	StrikeHeavy.stop()
 	if stonePool then stonePool:destroy() end
 	stonePool = nil

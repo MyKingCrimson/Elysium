@@ -235,6 +235,7 @@ end
 service("Lighting").ClockTime = 12
 service("ContentProvider").PreloadAsync = function() end
 service("RunService").Heartbeat = signal()
+service("RunService").PreAnimation = signal()
 calls.GetPlayers = function() return {} end
 calls.HasTag = function() return false end
 

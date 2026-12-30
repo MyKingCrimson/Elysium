@@ -1,6 +1,6 @@
 -- Plays a recorded duel (animlab's scene "duel", poses of the game's own animations) through the real StrikeFX, seen from the
 -- player's own camera, and prints every frame for stage.js, in record.luau's format.
-local M, StrikeFX, OPT, WAY, recorder = ...
+local M, StrikeFX, OPT, WAY, recorder, LAYERS = ...
 local vec, CFrame, new = M.vec, M.CFrame, M.new
 local ws, me = M.env.workspace, M.service("Players").LocalPlayer
 local now = 100
@@ -36,6 +36,7 @@ local function place(m, F, look)
 	m.HumanoidRootPart.CFrame = CFrame.lookAt(at, at + look)
 	for i, part in ORDER do m[part].CFrame = pose(F, i) end
 end
+local drag
 local index = getmetatable(new("Part")).__index
 getmetatable(new("Part")).__index = function(self, k)
 	local v = index(self, k)
@@ -80,6 +81,59 @@ for _ = 1, 9 * 20 do
 	M.set(now)
 	M.service("RunService").Heartbeat:fire(1 / 20)
 end
+-- CharacterLayers' override layer on arms and legs, as CombatClient shows it (WeaponAnims' angles about the parent's axes)
+local function near(a, b, w)
+	local y = a.YVector:Lerp(b.YVector, w).Unit
+	local x = a.XVector:Lerp(b.XVector, w)
+	return CFrame.fromMatrix(a.Position, (x - y * x:Dot(y)).Unit, y)
+end
+local CHAINS = { { "UpperTorso", { "RS", "RE", "RW" }, { "RightUpperArm", "RightLowerArm", "RightHand" } }, { "UpperTorso", { "LS", "LE", "LW" }, { "LeftUpperArm", "LeftLowerArm", "LeftHand" } },
+	{ "LowerTorso", { "RH", "RK", "RA" }, { "RightUpperLeg", "RightLowerLeg", "RightFoot" } }, { "LowerTorso", { "LH", "LK", "LA" }, { "LeftUpperLeg", "LeftLowerLeg", "LeftFoot" } } }
+function drag(m, f)
+	M.service("RunService").PreAnimation:fire(1 / 60)
+	local s = LAYERS.all[m]
+	if not s then return end
+	local any = false
+	for _, c in CHAINS do
+		if (s.overW[c[2][1]] or 0) < 0.002 then continue end
+		any = true
+		local parent = m[c[1]].CFrame
+		local rel, joints = {}, {}
+		local before = parent
+		for i, name in c[3] do
+			local cf, h = m[name].CFrame, m[name].Size.Y / 2
+			joints[i] = cf * vec(0, h, 0)
+			rel[i] = before:Inverse() * cf
+			before = cf
+		end
+		local pivot = joints[1]
+		before = parent
+		for i, name in c[3] do
+			local h = m[name].Size.Y / 2
+			local o, w = s.over[c[2][i]], s.overW[c[2][i]] or 0
+			local flat = before - before.Position
+			local own = flat * (rel[i] - rel[i].Position)
+			local aim = if o then flat * CFrame.Angles(math.rad(o[1]), math.rad(o[2]), math.rad(o[3])) else own
+			local turned = near(own, aim, math.min(1, w))
+			before = turned + pivot - turned * vec(0, h, 0)
+			m[name].CFrame = before
+			pivot = before * vec(0, -h, 0)
+		end
+	end
+	s.over, s.overW = {}, {}
+	if not any then return end
+	local out = {}
+	for _, part in ORDER do
+		local c = m[part].CFrame
+		local x, y, z = c.XVector, c.YVector, c.ZVector
+		local w4 = math.sqrt(math.max(0, 1 + x.X + y.Y + z.Z)) / 2
+		local a = math.sqrt(math.max(0, 1 + x.X - y.Y - z.Z)) / 2 * (if y.Z - z.Y < 0 then -1 else 1)
+		local b = math.sqrt(math.max(0, 1 - x.X + y.Y - z.Z)) / 2 * (if z.X - x.Z < 0 then -1 else 1)
+		local d = math.sqrt(math.max(0, 1 - x.X - y.Y + z.Z)) / 2 * (if x.Y - y.X < 0 then -1 else 1)
+		for _, v in { c.Position.X, c.Position.Y, c.Position.Z, w4, a, b, d } do table.insert(out, string.format("%.4g", v)) end
+	end
+	print("FOE " .. f .. " " .. table.concat(out, ","))
+end
 local rec = recorder(M)
 local worst = 0
 for f, F in OPT.me do
@@ -88,6 +142,7 @@ for f, F in OPT.me do
 	rec.clear()
 	place(hero, F, vec(0, 0, -1))
 	place(foe, OPT.foe[f], vec(0, 0, 1))
+	drag(foe, f)
 	camera(OPT.cams[f])
 	WAY.now = f
 	do -- between two swings the points still ride on the blade

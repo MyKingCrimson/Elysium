@@ -141,7 +141,8 @@ for school in DATA.Schools.Rows do
 	if not combo then continue end
 	a[1].model:SetAttribute("StrikeSchool", school)
 	local shown = Schools.rowOf(a[1].model)
-	assert(shown == (if DATA.Schools.Waiting[school] then DATA.Schools.Rows[school] else combo), school .. ": wrong look")
+	local row = DATA.Schools.Rows[school]
+	assert(shown == (if DATA.Schools.Waiting[school] then row else combo), school .. ": wrong look")
 end
 ws:SetAttribute(DATA.Schools.LookAttribute, LOOK)
 -- reduced flashing: no storm flash at all
@@ -182,7 +183,7 @@ remote.OnClientEvent:fire("Swing", beast, { creature = "Bite" })
 remote.OnClientEvent:fire("Hit", a[1].model, beast, "Torso", "L", false, { kind = "heavy", reaction = "stagger" })
 rest(1, 1 / 60)
 local touches = storage:FindFirstChild("WorldTouch") and require(storage:FindFirstChild("WorldTouch"))
-local expected = { fire = { "Burn", "Burn", "Burn" }, storm = { "Charge", "Bolt" }, sea = { "Water" }, holy = { "Bless" } }
+local expected = { fire = { "Burn", "Burn", "Burn" }, storm = { "Charge", "Bolt" }, sea = { "Water" }, holy = { "Bless" }, nature = { "Bless" }, death = { "Bless" } }
 for _, school in ONLY do
 	a[1].model:SetAttribute("StrikeSchool", if school == "plain" then nil else school)
 	local told, power = {}, false

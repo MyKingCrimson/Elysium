@@ -1,17 +1,19 @@
 --!strict
--- Purpose: the holy strike as a heavy one (client): a judgement. Every cut stays round the one who is hit as a line of light; the last one closes them into rings, there is a held breath, then the light comes straight down and presses the rings into the ground.
--- Dependencies: StrikeHeavy (the pieces all heavy strikes share); StrikeSchools lends its beams, bursts and loop (through StrikeCombos.install); numbers in StrikeComboData.holyHeavy; WorldTouch (optional).
--- Public: element (start, feed, stop, hit), install(kit, helpers), stats(), stop(). Looks only: when a hit lands and what it does is the server's.
+-- Purpose: the holy strike as a heavy one (client): a judgement. Every hit calls a golden chain down from the heavens that shuts round a limb; on the last one light falls from above and its blow drags every chain its own way, until the shackles break.
+-- Dependencies: StrikeHeavy (the pieces all heavy strikes share); StrikeSchools lends its beams, bursts and loop (through StrikeCombos.install); CharacterLayers (optional: the dragged limbs); numbers in StrikeComboData.holyHeavy; WorldTouch (optional).
+-- Public: element (start, feed, stop, hit), pulls (per body: joint -> {x, y, z, weight}), install(kit, helpers), stats(), stop(). Looks only: nobody is held by a chain, when a hit lands and what it does is the server's.
+
+local RunService = game:GetService("RunService")
 
 local UP = Vector3.yAxis
 local FLAT = Vector3.new(1, 0, 1)
 
 type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean }
-type Ring = { links: { any }, u: Vector3, v: Vector3, tilt: number, born: number, spin: number }
-type Mark = { target: Model, root: BasePart, rings: { Ring }, hits: number, last: number, foot: Vector3, normal: Vector3, away: Vector3, middle: Vector3, falls: number?, glow: number, gone: boolean, touch: any }
+type Chain = { hold: any, links: { any }, born: number, side: Vector3, shut: boolean, broken: boolean, at: Vector3 }
+type Mark = { target: Model, root: BasePart, chains: { Chain }, hits: number, last: number, foot: Vector3, normal: Vector3, away: Vector3, falls: number?, glow: number, gone: boolean, touch: any }
 
 local StrikeHeavy = require((script.Parent :: Instance):WaitForChild("StrikeHeavy")) :: any
-local lerp, unit = StrikeHeavy.lerp, StrikeHeavy.unit
+local lerp, unit, around = StrikeHeavy.lerp, StrikeHeavy.unit, StrikeHeavy.around
 local onGround, after, cutOf, limbOf, aside = StrikeHeavy.onGround, StrikeHeavy.after, StrikeHeavy.cutOf, StrikeHeavy.limbOf, StrikeHeavy.aside
 local shades, grade, share = StrikeHeavy.shades, StrikeHeavy.grade, StrikeHeavy.share
 
@@ -31,67 +33,155 @@ local function lit(pair: { number }): number
 end
 
 ---------------------------------------------------------------------------
--- The lines
+-- The limbs they drag: this client's picture of that body only, through CharacterLayers (CombatClient poses every joint with it)
 ---------------------------------------------------------------------------
--- One half of a ring round `middle`, from u towards v over `angle`.
-local function bow(link: any, middle: Vector3, u: Vector3, v: Vector3, r: number, angle: number, wide: number, bright: number, clear: number)
-	local a, b = middle + u * r, middle + (u * math.cos(angle) + v * math.sin(angle)) * r
-	local out, back = v, v * math.cos(angle) - u * math.sin(angle)
-	local k = 4 / 3 * math.tan(angle / 4) * r
-	local n = u:Cross(v)
-	link.a0.WorldCFrame, link.a1.WorldCFrame = CFrame.fromMatrix(a, out, n), CFrame.fromMatrix(b, back, n)
-	link.beam.CurveSize0, link.beam.CurveSize1 = k, k
-	link.beam.Width0, link.beam.Width1 = wide, wide
-	link.beam.Brightness = bright
-	link.beam.Transparency = NumberSequence.new(math.clamp(clear, 0, 1))
-	link.beam.FaceCamera = true
-	link.beam.Enabled = true
-end
+StrikeHoly.pulls = {} :: { [Model]: { [string]: { number } } }
+local layers: any = nil
+local pulling: RBXScriptConnection? = nil
 
--- A cut that stays: it lies the way the blade went through them, on the side it came out of.
-local function hang(row: any, m: Mark, along: Vector3)
-	local L = row.Line
-	if #m.rings >= L.Most then return end
-	local side = m.away:Cross(UP)
-	local tilt = math.atan2(along.Y, along:Dot(side))
-	-- no two of them on top of each other
-	for _ = 1, 3 do
-		for _, other in m.rings do
-			local gap = (tilt - other.tilt + math.pi / 2) % math.pi - math.pi / 2
-			if math.abs(gap) < L.Apart then tilt = other.tilt + (if gap < 0 then -1 else 1) * L.Apart end
-		end
+local function pull(body: Model, key: string, angles: { number }, weight: number)
+	local all = StrikeHoly.pulls[body]
+	if not all then
+		all = {}
+		StrikeHoly.pulls[body] = all
 	end
-	local links = {}
-	for i = 1, 2 do links[i] = kit.takeLink(kit.image("HolyLine"), L.Tint, lit(L.Emission), 0.4, L.Segments[kit.host.level()]) end
-	table.insert(m.rings, { links = links, u = m.away, v = side * math.cos(tilt) + UP * math.sin(tilt), tilt = tilt, born = os.clock(), spin = if #m.rings % 2 == 0 then 1 else -1 })
+	all[key] = { angles[1], angles[2], angles[3], weight }
+	if pulling or not layers then return end
+	-- after ConditionClient has written this frame's layers (RenderStepped), before CombatClient reads them (PreSimulation)
+	pulling = RunService.PreAnimation:Connect(function()
+		for who, joints in StrikeHoly.pulls do
+			local state = layers.get(who)
+			for name, p in joints do
+				-- a broken arm or a hand on a wound that holds the joint harder keeps it
+				if p[4] > (state.overW[name] or 0) then
+					state.over[name] = p
+					state.overW[name] = p[4]
+				end
+			end
+		end
+	end)
 end
 
-local function moveRings(row: any, m: Mark, now: number)
-	local L, D = row.Line, row.Doom
-	local since = if m.falls then now - m.falls else -1
-	for i, ring in m.rings do
-		local t = now - ring.born
-		local close = if since >= 0 then smooth(since / D.Closes) else 0
-		local press = if since >= 0 then smooth((since - D.Waits) / D.Press) else 0
-		local spread = math.max(0, since - D.Waits - D.Press * 0.6)
-		-- it swings slowly while it hangs, runs round them while it closes, is pressed flat by the light and runs out over the ground
-		local turn = ring.spin * (0.10 * t + 2.6 * close + 0.8 * spread)
-		local n = ring.u:Cross(ring.v)
-		if n.Y < 0 then n = -n end
-		local flat = unit(n:Lerp(m.normal, press), UP)
-		local u = unit(ring.u * math.cos(turn) + ring.v * math.sin(turn), UP)
-		u = unit(u - flat * u:Dot(flat), aside(flat))
-		local v = flat:Cross(u)
-		local middle = m.middle:Lerp(m.foot + m.normal * (0.25 + 0.08 * i), press)
-		local r = lerp(L.Radius, D.Radius + 0.25 * i, close) * (1 + 0.03 * math.sin(t * 5 + i)) + D.Out * (1 - math.exp(-3.2 * spread)) * (if i == 1 then 1.35 else 0.25 + 0.12 * i)
-		local half = lerp(L.Half * smooth(t / L.Draws), math.pi * 0.985, close)
-		local lasts = D.Lasts * (if i == 1 then 1 else 0.3 + 0.1 * i) -- one of them runs far, the others are used up near the light
-		local wide = L.Wide * (1 + 0.8 * math.max(0, 1 - t / 0.16)) * (1 + 0.2 * close) * math.max(0, 1 - spread / lasts)
-		local bright = lit(L.Bright) * (1 + 0.8 * math.max(0, 1 - t / 0.2) + 0.15 * close)
-		local clear = lerp(0, L.Rests, math.min(1, t / 0.5)) * (1 - close) + math.max(0, spread / lasts - 0.5)
-		if m.gone then clear = 1 end
-		bow(ring.links[1], middle, u, v, r, half, wide, bright, clear)
-		bow(ring.links[2], middle, u, -v, r, half, wide, bright, clear)
+local function letGo(body: Model)
+	StrikeHoly.pulls[body] = nil
+	if layers then
+		-- CharacterLayers' tables are only rebuilt near the camera
+		local state = layers.peek(body)
+		if state then state.over, state.overW = {}, {} end
+	end
+	if pulling and not next(StrikeHoly.pulls) then
+		pulling:Disconnect()
+		pulling = nil
+	end
+end
+
+---------------------------------------------------------------------------
+-- The chains
+---------------------------------------------------------------------------
+local function call_(row: any, m: Mark, hold: any, late: number)
+	local C = row.Chain
+	local links = { kit.takeLink(kit.image("HolyChain"), C.Tint, lit(C.Emission), 0.5, 6), kit.takeLink(kit.image("HolyCuff"), C.Tint, lit(C.Emission), 0.75, 1) }
+	for _, link in links do
+		link.beam.Brightness = lit(C.Bright)
+		link.beam.Transparency = NumberSequence.new(0)
+	end
+	table.insert(m.chains, { hold = hold, links = links, born = os.clock() + late, side = around(math.random() * 6.3), shut = false, broken = false, at = m.root.Position })
+end
+
+-- One more of them than there are, on the limb nearest to where the blade went in.
+local function bind(row: any, m: Mark, count: number, along: Vector3)
+	local C = row.Chain
+	local right = m.away:Cross(UP) * -1
+	local first = if along:Dot(right) > 0 then 1 else 0
+	for i = 1, count do
+		local n = #m.chains
+		if n >= C.Most[kit.host.level()] then return end
+		-- arms first, then legs, the body last; the first arm is the one on the cut's side
+		local index = if n < 2 then (n + first) % 2 + 1 else n + 1
+		if n == 1 and m.chains[1].hold == C.Holds[index] then index = 3 - index end
+		call_(row, m, C.Holds[index], 0.035 * (i - 1))
+	end
+end
+
+local function moveChains(row: any, m: Mark, now: number)
+	local C, D, F = row.Chain, row.Doom, row.Fall
+	local blow = if m.falls then now - m.falls - D.Waits - F.Drops else -1 -- seconds since the light has struck
+	local wrench = if blow > 0 then 1 - (1 - math.min(1, blow / D.Wrench)) ^ 3 else 0
+	local free = if m.falls then blow - D.Holds else now - m.last - row.Lasts + C.Leaves -- without a last blow they let go by themselves
+	-- whoever strikes or guards is never dragged: what they are about to do must stay readable
+	local phase = m.target:GetAttribute("CombatPhase")
+	local still = phase == nil or phase == "idle"
+	local ahead = -m.away -- the one who is hit looks at the striker
+	local right = ahead:Cross(UP)
+	for i, chain in m.chains do
+		local hold = chain.hold
+		local limb = m.target:FindFirstChild(hold.Limb)
+		local t = now - chain.born
+		local rope, cuff = chain.links[1], chain.links[2]
+		if t <= 0 or m.gone or free >= C.Leaves then
+			rope.beam.Enabled, cuff.beam.Enabled = false, false
+			continue
+		end
+		if limb and limb:IsA("BasePart") and not chain.broken then chain.at = limb.CFrame:PointToWorldSpace(Vector3.new(0, hold.At, 0)) end
+		local at = chain.at
+		local high = m.root.Position + right * hold.Sky.X + ahead * hold.Sky.Z + UP * C.High
+		local out = m.root.Position + right * hold.Out.X + UP * hold.Out.Y + ahead * hold.Out.Z
+		-- its far end is torn from the sky to its own side
+		local from = high:Lerp(out, wrench)
+		local down = math.min(1, t / C.Falls) ^ 1.5
+		local fast = math.max(0, 1 - math.max(0, t - C.Falls) / C.Trembles)
+		local shake = 0.22 * fast * math.sin(now * 95 + i) + (if blow > 0 and free < 0 then 0.05 + 0.2 * math.max(0, 1 - blow / 0.2) else 0) * math.sin(now * 120 + i * 2)
+		local a, b = from, from:Lerp(at, down)
+		if free > 0 then
+			-- broken loose: the end whips after the rest
+			if not chain.broken then
+				chain.broken = true
+				kit.burst(row, { "Glint" }, at, unit(from - at, UP), Vector3.zero, 0.8, 1)
+			end
+			local u = (free / C.Leaves) ^ 1.5
+			b = at:Lerp(from + UP * 2, u)
+			shake = 1.6 * math.sin(free * 30 + i) * (1 - u)
+			a = from + (from - at).Unit * 14 * u
+		end
+		local way = b - a
+		local long = way.Magnitude
+		if long < 0.3 then
+			rope.beam.Enabled = false
+		else
+			local x = way / long
+			local side = unit(x:Cross(chain.side), UP)
+			-- it rings like a string, both halves the same way
+			local x0, x1 = unit(x + side * shake * 4 / long, x), unit(x - side * shake * 4 / long, x)
+			rope.a0.WorldCFrame, rope.a1.WorldCFrame = CFrame.fromMatrix(a, x0, aside(x0)), CFrame.fromMatrix(b, x1, aside(x1))
+			rope.beam.CurveSize0, rope.beam.CurveSize1 = long / 3, long / 3
+			rope.beam.Width0, rope.beam.Width1 = C.Wide, C.Wide
+			rope.beam.FaceCamera = true
+			local tiles = long / C.Picture
+			rope.beam.TextureLength = tiles
+			rope.beam:SetTextureOffset(-tiles % 1) -- the links stay where they are on the chain while it runs out
+			local far = math.max(0, free / C.Leaves) ^ 2
+			rope.beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, far), NumberSequenceKeypoint.new(1, far) })
+			rope.beam.Enabled = true
+		end
+		-- the shackle flies open on the chain's end and snaps shut
+		local held = down >= 1 and free <= 0 and limb ~= nil
+		cuff.beam.Enabled = held
+		if held then
+			local shut = math.clamp((t - C.Falls) / C.Shuts, 0, 1)
+			if not chain.shut then
+				chain.shut = true
+				kit.burst(row, { "Glint" }, at, -unit(way, UP), Vector3.zero, 0.5, 0.8)
+			end
+			local up = (limb :: BasePart).CFrame.YVector
+			local deep, wide = C.Cuff[1], (hold.Cuff or 1) * C.Cuff[2] * (1 + 0.7 * (1 - shut) ^ 2)
+			local n = aside(up)
+			cuff.a0.WorldCFrame, cuff.a1.WorldCFrame = CFrame.fromMatrix(at + up * deep, -up, n), CFrame.fromMatrix(at - up * deep, -up, n)
+			cuff.beam.Width0, cuff.beam.Width1 = wide, wide
+			cuff.beam.FaceCamera = true
+		end
+		-- and the limb goes where it is dragged
+		local weight = if free > 0 then math.max(0, 1 - free / C.Leaves) else math.max(C.Tug * math.clamp((t - C.Falls) / 0.05, 0, 1) * math.max(0, 1 - (t - C.Falls) / 0.4), wrench)
+		for key, angles in hold.Pose do pull(m.target, key, angles, if still then weight else 0) end
 	end
 end
 
@@ -129,7 +219,7 @@ local function descend(row: any, m: Mark, info: HitInfo, much: number)
 				link.beam.Width0, link.beam.Width1 = wide * 0.8, wide
 				link.beam.Transparency = NumberSequence.new(lerp(spec.Alpha, 1, out * out))
 				if spec.Runs then
-					link.beam.TextureLength = 1 / spec.Tiles
+					link.beam.TextureLength = spec.Tiles -- how many times the picture runs over its length
 					link.beam:SetTextureOffset((spec.Runs * t) % 1)
 				end
 				link.beam.Enabled = t > 0.01 and out < 0.98
@@ -185,12 +275,12 @@ StrikeHoly.element = {
 		local from = if info.attacker then kit.rootOf(info.attacker) else nil
 		local away = unit((if from then root.Position - from.Position else info.blow) * FLAT, Vector3.xAxis)
 		local big = help.isBig(row, info)
-		local L, D, F = row.Line, row.Doom, row.Fall
+		local D, F = row.Doom, row.Fall
 		local m = marks[info.target]
 		if m and (m.falls or m.gone or ((m.foot - foot) * FLAT).Magnitude > row.Rejoin) then m = nil :: any end
 		if not m then
 			if not kit.claim(row) then return end
-			local made: Mark = { target = info.target, root = root, rings = {}, hits = 0, last = now, foot = foot, normal = normal, away = away, middle = root.Position + away * L.Behind, falls = nil, glow = 0, gone = false, touch = nil }
+			local made: Mark = { target = info.target, root = root, chains = {}, hits = 0, last = now, foot = foot, normal = normal, away = away, falls = nil, glow = 0, gone = false, touch = nil }
 			m = made
 			marks[info.target] = made
 			local P = row.Pool
@@ -201,14 +291,15 @@ StrikeHoly.element = {
 			end, function(t: number): number return P.Alpha + 0.06 * math.sin(t * 6) end)
 			kit.host.run({
 				step = function(t: number): boolean
-					local over = if made.falls then made.falls + D.Waits + D.Press + D.Lasts else made.last + row.Lasts
-					if made.root:IsDescendantOf(workspace) and not made.falls then made.middle = made.middle:Lerp(made.root.Position + made.away * L.Behind, 0.25) end
-					moveRings(row, made, t)
+					if not made.root:IsDescendantOf(workspace) then return false end
+					local over = if made.falls then made.falls + D.Waits + F.Drops + D.Holds + row.Chain.Leaves else made.last + row.Lasts
+					moveChains(row, made, t)
 					return t < over
 				end,
 				done = function()
 					made.gone = true
-					for _, ring in made.rings do kit.giveAll(ring.links) end
+					for _, chain in made.chains do kit.giveAll(chain.links) end
+					letGo(made.target)
 					if marks[made.target] == made then marks[made.target] = nil end
 					kit.release(row)
 				end,
@@ -217,7 +308,7 @@ StrikeHoly.element = {
 		m.hits += 1
 		m.last = now
 		local _, along = cutOf(info)
-		hang(row, m, along)
+		bind(row, m, if big then 5 else 1, along)
 		kit.burst(row, { "Glint" }, info.position, along, Vector3.zero, if big then 0.8 else 0.5, 1)
 		if big then
 			m.falls = now
@@ -234,6 +325,8 @@ StrikeHoly.element = {
 
 function StrikeHoly.install(lent: any, helpers: any)
 	kit, help = lent, helpers
+	local found = (script.Parent :: Instance):FindFirstChild("CharacterLayers")
+	layers = if found then require(found) :: any else nil
 end
 
 function StrikeHoly.stats(): { judged: number }
@@ -244,6 +337,7 @@ end
 
 function StrikeHoly.stop()
 	table.clear(marks)
+	for body in table.clone(StrikeHoly.pulls) do letGo(body) end
 end
 
 return StrikeHoly

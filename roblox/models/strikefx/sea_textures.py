@@ -1,9 +1,8 @@
 """Pictures of the heavy sea strike (StrikeSea.lua): one body of water with weight, painted in long lines that run the way it flows.
 In their own colours: deep, sea, pale, foam. Foam never has round holes or equal ovals (owner's critic).
-out/heavy: sea_wave (the wave from its root, top, to its lip, foot; its hollow side on the right) and sea_wave_b (the same, mirrored, for
-those who stand on the other side), sea_flow (lines that run through it, tiles), sea_jet (a rope of thrown water, its head at the foot),
+out/heavy: sea_whip (water under pressure, tiles), sea_lance (what it drives through them, from a needle at the top to a cone at the foot), sea_jet (a rope of thrown water, its head at the foot),
 sea_pool (water lying on the ground), sea_front (its foam edge), sea_band (tiles, the water a blade drags).
-python3 sea_textures.py [wave flow jet pool front band]"""
+python3 sea_textures.py [whip lance jet pool front band]"""
 import sys
 import numpy as np
 from scipy import ndimage as nd
@@ -30,41 +29,34 @@ def lines(h, w, seed, along, across, wrap=False):
     return m / m.std()
 
 
-def wave():
-    h, w = 1024, 512
-    y, x = np.mgrid[0:h, 0:w].astype(float); v = y / h; u = x / w
-    wob = nd.gaussian_filter1d(np.random.default_rng(4).standard_normal((2, h)), 70, axis=1); wob /= wob.std()
-    lo = 0.05 + 0.012 * wob[0][:, None] + 0.10 * smooth(0.72, 1, v)
-    fine = noise((h, w), (26, 8), 8)
-    hi = 0.95 - 0.012 * wob[1][:, None] - 0.13 * smooth(0.55, 1, v) + 0.03 * fine * smooth(0.45, 1, v)
-    q = (u - lo) / (hi - lo) # 0 its back, 1 its hollow side
-    # bent with the body, so that the lines close in towards the lip
-    L = lines(h, w, 11, 150, 12); S = lines(h, w, 21, 95, 4.5)
-    qx = np.clip(q, 0, 1) * (w - 1)
-    L, S = (nd.map_coordinates(m, [y, qx], order=1) for m in (L, S))
-    k = 0.10 + 0.56 * q * smooth(0, 0.62, v) + 0.17 * q + 0.105 * L + 0.075 * S + 0.12 * smooth(0.55, 0.95, v)
-    rgb = ramp(np.clip(k, 0, 1))
-    # foam: a thread on its back, a torn lace on the hollow side that thickens into the lip
-    lace = noise((h, w), (20, 7), 31) + 0.6 * noise((h, w), (7, 3.5), 32)
-    f = 1.5 * smooth(0.80, 1.0, q) * smooth(0.22, 0.7, v) + 1.9 * smooth(0.80, 0.97, v) * smooth(0.0, 0.5, q + 0.6 * smooth(0.86, 1, v)) + 0.33 * lace - 0.72
-    foam = np.clip(smooth(0.0, 0.32, f) + 0.75 * smooth(1.6, 2.1, S + 0.4 * lace) * smooth(0.35, 0.8, v), 0, 1)
-    rgb, _ = over(rgb, None, FOAM, foam)
-    back = np.exp(-((q - 0.012) / 0.013) ** 2) * smooth(0.04, 0.2, v) * smooth(-1.1, 0.4, noise((h, w), (40, 30), 33)); rgb, _ = over(rgb, None, FOAM * 0.97, 0.85 * back)
-    a = smooth(-0.006, 0.01, q) * smooth(1.006, 0.99, q)
-    # the lip ends in fingers, the root comes out of the ground without an edge
-    tip = 0.955 + 0.022 * noise((1, w), (0, 9), 41) + 0.014 * noise((1, w), (0, 3.5), 42)
-    a *= smooth(tip + 0.004, tip - 0.006, v) * smooth(0.0, 0.05, v + 0.012 * fine)
-    a *= 0.95 - 0.2 * smooth(0.25, 0.75, q) * (1 - foam) * smooth(0.95, 0.6, v)
-    save('sea_wave.png', rgb, a); save('sea_wave_b.png', rgb[:, ::-1], a[:, ::-1])
+def whip():
+    """Water under the pressure of the deep: a jet wrung like a rope, strands of clear and white water wound round each other, needles of spray torn off its skin. Tiles."""
+    h, w = 1024, 256; y, x = np.mgrid[0:h, 0:w].astype(float); X = (x / (w - 1) - 0.5) * 2; Y = y / h
+    e1, e2 = (0.50 + 0.035 * noise((h, 1), (46, 0), s_, True) + 0.030 * noise((h, 1), (8, 0), s_ + 1, True) for s_ in (11, 13))
+    edge = np.where(X < 0, e1, e2); q = np.abs(X) / edge; round_ = np.arcsin(np.clip(X / edge, -1, 1))
+    turn = 2 * np.pi * Y + 0.55 * noise((h, 1), (150, 0), 14, True)
+    S = lines(h, w, 15, 120, 3.0, True); fine = noise((h, w), (18, 6), 19, True); slow = noise((h, w), (110, 22), 25, True)
+    strands = 0.5 + 0.5 * np.sin(turn + 1.5 * round_ + 0.9 * slow); thin = 0.5 + 0.5 * np.sin(3 * (turn + 1.5 * round_) + 1 + 1.3 * slow + 0.5 * S)
+    body = smooth(1.0, 0.9, q)
+    k = 0.34 + 0.34 * smooth(0.45, 1.05, strands + 0.14 * S) + 0.30 * smooth(0.72, 1.02, thin + 0.08 * S) + 0.11 * S + 0.16 * (1 - q) + 0.22 * smooth(0.86, 0.97, q) * (fine > -0.3)
+    f = smooth(1.2, 1.7, lines(h, w, 21, 40, 2.6, True)) * smooth(1.95, 1.0, q) * (q > 0.95) # needles that leave it
+    a = np.clip(np.maximum(body * (0.80 + 0.20 * smooth(0.5, 0.8, k)), 0.85 * f), 0, 1) * smooth(1, 0.94, np.abs(X))
+    save('sea_whip.png', ramp(np.clip(np.where(body > 0.5, k, 0.92), 0, 1)), a)
 
 
-def flow():
-    h, w = 512, 256
-    x = np.mgrid[0:h, 0:w][1] / w
-    S = lines(h, w, 51, 58, 4.5, True); T = lines(h, w, 61, 80, 9, True)
-    k = smooth(1.05, 1.9, S) + 0.6 * smooth(1.2, 2.0, T)
-    a = np.clip(k, 0, 1) * smooth(0.03, 0.2, x) * smooth(0.97, 0.85, x)
-    save('sea_flow.png', ramp(np.clip(0.80 + 0.25 * k * x, 0, 1)), a)
+def lance():
+    """What comes out of the other side of them: from a needle (top) it bursts into a cone of threads (foot)."""
+    h, w = 1024, 256; y, x = np.mgrid[0:h, 0:w].astype(float); Y = y / (h - 1); X = (x / (w - 1) - 0.5) * 2; r = np.random.default_rng(3)
+    al = np.zeros((h, w)); k = np.full((h, w), 0.8); open_ = 0.035 + 0.80 * smooth(0.10, 1.0, Y) ** 1.35
+    for i in range(46):
+        c = np.clip(r.normal(0, 0.42), -0.97, 0.97); b = r.uniform(0.5, 1.0) * (1 - 0.30 * abs(c)); wide = r.uniform(0.010, 0.030) * (0.7 + 0.9 * Y) * np.clip((b - Y) / 0.12, 0, 1) ** 0.6 + 1e-4
+        t = smooth(1.0, 0.55, np.abs(X - c * open_ - 0.02 * np.sin(Y * 9 + i)) / wide) * (Y < b); al = np.maximum(al, t); k = np.where(t > 0.3, 0.62 + 0.38 * r.uniform(), k)
+        for j in range(5):
+            yy = b + r.uniform(-0.02, 0.10); xx = c * np.interp(yy, Y[:, 0], open_[:, 0]) + r.normal(0, 0.03); s_ = r.uniform(0.008, 0.022)
+            if yy < 0.97: al = np.maximum(al, smooth(1.0, 0.6, np.hypot((X - xx) / s_, (Y - yy) / (s_ * 0.5))))
+    core = np.exp(-(X / (0.05 + 0.10 * Y)) ** 2) * smooth(0.62, 0.30, Y); al = np.maximum(al, core); k = np.maximum(k, 0.75 + 0.3 * core)
+    veil = 0.30 * smooth(1.0, 0.2, np.abs(X) / (open_ * 1.02)) * smooth(1.0, 0.55, Y); al = np.maximum(al, veil)
+    save('sea_lance.png', ramp(np.clip(k + 0.06 * lines(h, w, 27, 90, 3), 0, 1)), np.clip(al, 0, 1) * smooth(1, 0.95, np.abs(X)) * smooth(1, 0.98, Y))
 
 
 def jet():
@@ -136,5 +128,5 @@ def band():
 
 
 if __name__ == '__main__':
-    for w in sys.argv[1:] or ['wave', 'flow', 'jet', 'pool', 'front', 'band']:
+    for w in sys.argv[1:] or ['whip', 'lance', 'jet', 'pool', 'front', 'band']:
         globals()[w]()

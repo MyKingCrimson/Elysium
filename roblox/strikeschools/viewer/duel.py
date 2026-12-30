@@ -50,22 +50,25 @@ function W.at(_, f) local a = rows[math.clamp(math.floor(f), 0, #rows)] local b 
 function W.clip() local s = W.swing if not s then return nil, 0, 0 end return s, CLOCK_[s.from], CLOCK_[s.to] end
 return W''' % (lst(D['frames']), ','.join(map(str, clock)), BLADE[1], BLADE[0])
 TOUCH = 'local W = { sent = {} } function W.send(kind, p, o) local s = { kind = kind, p = p, size = o and o.Size or 1, n = #W.sent } table.insert(W.sent, s) return s end function W.reach() return 0 end function W.field() return 0 end return W'
-names = ['ElysiumTheme', 'ObjectPool', 'LimbData', 'StrikeComboData', 'StrikeData', 'StrikeHeavy', 'StrikeStorm', 'StrikeFire', 'StrikeSea', 'StrikeHoly', 'StrikeCombos', 'StrikeSchools', 'StrikeFX']
+LAYERS = 'local all = {} return { all = all, get = function(b) all[b] = all[b] or { over = {}, overW = {} } return all[b] end, peek = function(b) return all[b] end }' # as in the game: joints pulled towards a pose by weight
+names = ['ElysiumTheme', 'ObjectPool', 'LimbData', 'StrikeComboData', 'StrikeData', 'StrikeHeavy', 'StrikeStorm', 'StrikeFire', 'StrikeSea', 'StrikeHoly', 'StrikeBlood', 'StrikeNature', 'StrikeDeath', 'StrikeCombos', 'StrikeSchools', 'StrikeFX']
 parts = ['local M = (function()\n' + read(T, 'mock.luau') + '\nend)()', 'local CLOCK = os.clock', 'local env = setmetatable(M.env, { __index = getfenv() }) env.CLOCK = CLOCK', 'local storage = M.service("ReplicatedStorage")', 'local loaded, sources = {}, {}',
   'env.require = function(m) local n = m.Name if loaded[n] == nil then local f = assert(loadstring(sources[n], "=" .. n)) local e = setmetatable({ script = m }, { __index = env }) loaded[n] = setfenv(f, e)() end return loaded[n] end',
   'local assets = M.new("Folder") assets.Name = "StrikeAssets" assets.Parent = storage']
 for name, m in skins.items(): parts.append('M.skinned(%r, {%s}, {%s}).Parent = assets' % (name, ','.join('"%s"' % b for b in m['bones']), ','.join('{%g,%g,%g}' % tuple(p) for p in m['rest'])))
-for name, text in [(n, source(n)) for n in names] + [('SwingWay', WAYCODE), ('WorldTouch', TOUCH)]:
+for name, text in [(n, source(n)) for n in names] + [('SwingWay', WAYCODE), ('WorldTouch', TOUCH), ('CharacterLayers', LAYERS)]:
     parts.append('do local m = M.new("ModuleScript") m.Name = %r m.Parent = storage end sources[%r] = %s' % (name, name, quote(text)))
 rest = D['frames'][-1]
 parts += ['M.service("Players").LocalPlayer = M.new("Player") M.service("Players").LocalPlayer.CharacterAdded = M.signal()',
   'local fx = env.require(storage:FindFirstChild("StrikeFX")) math.randomseed(5)',
   'env.TOUCHES = env.require(storage:FindFirstChild("WorldTouch")).sent',
   'local OPT = { quality=%d, clock=%d, school=%r, look=%r, reduced=%s, tip=%g, base=%g, swings={%s}, cams=%s, me=%s, foe=%s }' % (o.q, 23 if o.night else 12, o.school, o.look, 'env.require(storage:FindFirstChild("StrikeData")).Schools.Flash.Attribute' if o.reduced else 'nil', BLADE[1], BLADE[0], ','.join(swings), lst(D['cams']), lst(D['frames']), lst(D['foe']['frames'])),
-  'setfenv(assert(loadstring(%s, "=record")), env)(M, fx, OPT, env.require(storage:FindFirstChild("SwingWay")), setfenv(assert(loadstring(%s, "=frame")), env))' % (quote(read(HERE, 'record_duel.luau')), quote(read(HERE, 'frame.luau')))]
+  'setfenv(assert(loadstring(%s, "=record")), env)(M, fx, OPT, env.require(storage:FindFirstChild("SwingWay")), setfenv(assert(loadstring(%s, "=frame")), env), env.require(storage:FindFirstChild("CharacterLayers")))' % (quote(read(HERE, 'record_duel.luau')), quote(read(HERE, 'frame.luau')))]
 SCENE = tempfile.mkdtemp(); f = os.path.join(SCENE, 'r.luau'); open(f, 'w').write('\n'.join(parts))
 r = subprocess.run([LUAU, f], capture_output=True, text=True); lines = [l for l in r.stdout.splitlines() if l.startswith('{"t"')]
 if len(lines) < len(D['frames']): sys.exit(r.stdout[-1500:] + r.stderr[-2500:])
+for l in r.stdout.splitlines():
+    if l.startswith('FOE '): f, v = l[4:].split(' '); D['foe']['frames'][int(f) - 1][:105] = map(float, v.split(','))
 if o.stats:
     F = [json.loads(l) for l in lines]; alive = []
     for x in F:

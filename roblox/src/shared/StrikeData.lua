@@ -64,19 +64,37 @@ local StrikeData = {
 		FireDry = 0, -- [fire_dry.png] ground the heat has killed
 		FirePillar = 0, -- [fire_pillar.png] 4x4 flipbook: the fire gets out
 		-- The heavy sea strike, made by roblox/models/strikefx/sea_textures.py (out/heavy), all in their own colours. While one is 0 the sea keeps its combo look.
-		SeaWave = 0, -- [sea_wave.png] the wave from its root to its lip, hollow side right
-		SeaWaveB = 0, -- [sea_wave_b.png] the same mirrored, for those on its other side
-		SeaFlow = 0, -- [sea_flow.png] lines that run through it, tiles
+		SeaWhip = 0, -- [sea_whip.png] water under pressure, tiles along it
+		SeaLance = 0, -- [sea_lance.png] what it drives through them, from a needle to a cone
 		SeaJet = 0, -- [sea_jet.png] a rope of thrown water that tears into strands and drops
 		SeaPool = 0, -- [sea_pool.png] water lying on the ground
 		SeaFront = 0, -- [sea_front.png] its foam edge
 		SeaBand = 0, -- [sea_band.png] the water a blade drags, tiles along it
 		-- The heavy holy strike, made by roblox/models/strikefx/holy_textures.py (out/heavy). While one is 0 holy keeps its combo look.
-		HolyLine = 0, -- [holy_line.png] a cut of light that stays in the air
+		HolyChain = 0, -- [holy_chain.png] four links of a golden chain, tiles along it
+		HolyCuff = 0, -- [holy_cuff.png] the shackle at its end
 		HolyShaft = 0, -- [holy_shaft.png] the light that comes down
 		HolyFall = 0, -- [holy_fall.png] glints that run down it, tiles
 		HolyPool = 0, -- [holy_pool.png] its light on the ground
 		HolyBand = 0, -- [holy_band.png] what the blade leaves, tiles along it
+		-- The heavy blood strike, made by roblox/models/strikefx/blood_textures.py (out/heavy). While one is 0 blood keeps its older look.
+		BloodBand = 0, -- [blood_band.png] the sheet of liquid the blade drags, tiles along it
+		BloodThread = 0, -- [blood_thread.png] one thread of the leash, tiles
+		BloodCoat = 0, -- [blood_coat.png] what lies over the blade that has drunk
+		-- The nature strike, made by roblox/models/strikefx/nature_textures.py (out/heavy), in their own colours. While one is 0 its strikes are plain white.
+		NatureVine = 0, -- [nature_vine.png] stem, thorns and leaves, tiles along it
+		NatureDry = 0, -- [nature_dry.png] the same stem, withered
+		NatureBloom = 0, -- [nature_bloom.png] 4x4 flipbook: bud, flower, withered flower
+		NatureLeaf = 0, -- [nature_leaf.png] 4x4 flipbook: a leaf that turns as it falls
+		NatureEarth = 0, -- [nature_earth.png] ground a root broke open
+		NatureBand = 0, -- [nature_band.png] what the blade drags, tiles along it
+		-- The death strike, made by roblox/models/strikefx/death_textures.py (out/heavy). While one is 0 its strikes are plain white.
+		DeathDoor = 0, -- [death_door.png] the arch and the dark in it
+		DeathLeaf = 0, -- [death_leaf.png] one leaf of the door, hinge on the left
+		DeathMist = 0, -- [death_mist.png] what drifts in the dark, tiles
+		DeathShade = 0, -- [death_shade.png] the shade knocked out of a body
+		DeathWisp = 0, -- [death_wisp.png] the threads it leaves, tiles
+		DeathBand = 0, -- [death_band.png] the cut, tiles along it
 		BreathFrostCloud = 0, -- [breath_frost_cloud.png] 8x8 flipbook of curling fog, for a creature's cold breath (BreathData)
 	},
 
@@ -251,7 +269,7 @@ local StrikeData = {
 		Look = "heavy", LookAttribute = "StrikeLook", Combo = ComboRows,
 		-- schools whose new look is in the place but still waits for the owner's yes: they show the classic one unless the attribute says "combo"
 		Waiting = {} :: { [string]: boolean },
-		Order = { "fire", "storm", "sea", "holy", "blood" },
+		Order = { "fire", "storm", "sea", "holy", "blood", "nature", "death" },
 		Far = 60, -- studs from the camera beyond which only the cut is drawn, in the school's colour
 		Remember = 0.35, -- seconds a finished swing still owns the hit that lands late
 		Night = { From = 18.5, To = 5.5 }, -- Lighting.ClockTime between which the night values are used
@@ -378,6 +396,9 @@ local StrikeData = {
 					Drop = { Asset = "StrikeGlow", Life = { 0.35, 0.5 }, Speed = { 2, 5 }, Spread = 40, Drag = 5, Size = { 0.24, 0.12 }, Alpha = { 0, 0.3 }, Emission = 0, Colors = { Theme.Strike.Blood }, Count = { [0] = 0, 0, 5, 10 } },
 				},
 			},
+			-- the newer schools have only their heavy look (StrikeComboData): until its pictures are uploaded their strikes are plain white
+			nature = { Name = "Nature", New = true },
+			death = { Name = "Death", New = true },
 		} :: { [string]: any },
 	},
 
@@ -432,5 +453,10 @@ local StrikeData = {
 		Dust = { Asset = "Dust", Count = { [0] = 0, 0, 3, 4 }, Life = { 0.5, 0.8 }, Speed = { 2, 5 }, Spread = 60, Drag = 3, Acceleration = Vector3.new(0, 1, 0), Size = { 0.9, 2.4 }, Alpha = { 0.55, 1 }, LightInfluence = 1, Spin = true, Color = Theme.Color.Fog, TowardFog = 0.3 }, -- dust = the surface colour lightened toward fog
 	},
 }
+
+-- The heavy blood strike is the approved one with a leash: whatever its row does not say, the approved row says.
+for key, value in (StrikeData.Schools.Rows :: any).blood do
+	if ComboRows.bloodHeavy[key] == nil then ComboRows.bloodHeavy[key] = value end
+end
 
 return StrikeData
