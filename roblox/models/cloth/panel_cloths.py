@@ -170,6 +170,8 @@ PANELS = {
     "GrudgeSkirt": Cloth(4, (*pair(lo=5, hi=90, left=0.86, right=0.78, grow=1.14, flare=0.30, look="quilt", dye="#4A4238", thread="#8A6A48"), *pair(lo=94, hi=179, left=0.80, right=0.88, grow=1.14, flare=0.30, look="quilt", dye="#4A4238", thread="#8A6A48"))),
     # her Mourner: long grey linen, the hem burnt
     "AshRobe": Cloth(7, (*pair(lo=6, hi=90, left=1.78, right=1.74, grow=1.12, flare=0.26, look="burnt", dye="#6E6A66", thread="#1C1A18", folds=3, depth=0.04), *pair(lo=92, hi=146, left=1.70, right=1.50, grow=1.06, flare=0.14, look="burnt", dye="#6E6A66", thread="#1C1A18", folds=3, depth=0.04))),
+    # her Furnace: small fire tiles sewn in courses on leather to the knee, and over them a smith's apron cut away to her right, its foot scorched black
+    "FurnaceLadySkirt": Cloth(6, (Panel(-56, 32, 1.74, 1.16, grow=1.06, flare=0.30, out=0.06, cols=4, tip=0.06, look="scorched", dye="#86301F", thread="#D08A6A", folds=2, depth=0.03), *pair(lo=49, hi=113, left=1.16, right=1.20, grow=1.18, flare=0.34, cols=3, look="firetiles", dye="#5E3A2C", thread="#99513A"), Panel(27, 50, 1.14, 1.16, grow=1.16, flare=0.32, cols=2, look="firetiles", dye="#5E3A2C", thread="#99513A"), Panel(114, 246, 1.22, 1.22, grow=1.20, flare=0.40, cols=5, look="firetiles", dye="#5E3A2C", thread="#99513A"))),
     # her Wall of Names: tablets of slate hung from the belt, before, at both hips and behind, over violet cloth to the ankle; their lowest rows have no name yet
     "NamesLadySkirt": Cloth(7, (Panel(-25, 25, 1.76, 1.76, grow=1.02, flare=0.34, out=0.05, cols=3, look="tablet", dye="#565264", thread="#CFC8DE"), *pair(lo=22, hi=40, left=1.88, right=1.88, grow=1.20, flare=0.34, cols=2, look="plain", dye="#4C3668", thread="#33244E", folds=2, depth=0.04), *pair(lo=37, hi=68, left=1.24, right=1.24, grow=1.02, flare=0.30, out=0.05, cols=3, look="tablet", dye="#565264", thread="#CFC8DE"), *pair(lo=65, hi=154, left=1.88, right=1.92, grow=1.20, flare=0.42, cols=5, look="plain", dye="#4C3668", thread="#33244E", folds=6, depth=0.05), Panel(150, 210, 1.80, 1.80, grow=1.02, flare=0.44, out=0.05, cols=3, look="tablet", dye="#565264", thread="#CFC8DE"))),
     # her Appointed Hour: a straight coat to the ankle, ruled like a ledger
@@ -1112,6 +1114,21 @@ def cell(p: Panel, ring: Ring) -> np.ndarray:
         field = np.where(over, 0.86 + 0.34 * np.clip(1 - (t - lip * 0.55) / 0.5, 0, 1), 0.42) * (0.90 + 0.20 * (np.sin(np.floor(x / 0.17 + 0.5 * (k % 2)) * 3.1 + k * 5.3) * 0.5 + 0.5))
         field = field * np.where(np.abs(np.abs(px) - 0.5) < 0.035, 0.6, 1)
         ink = np.maximum(band(foot, 0.030, 0.030), 0.0)
+    elif p.look == "firetiles":
+        tall, cell_ = 0.150, 0.270
+        k = np.floor((y - 0.03) / tall)
+        px = (x / cell_ + 0.5 * (k % 2)) % 1
+        one = np.sin(np.floor(x / cell_ + 0.5 * (k % 2)) * 12.9 + k * 78.2) * 43758.5 % 1
+        d = np.minimum(np.minimum(px, 1 - px) * cell_, np.minimum(((y - 0.03) / tall) % 1, 1 - ((y - 0.03) / tall) % 1) * tall)
+        tile = (y > 0.03) & (edge > 0.035) & (k % 3 != 2)  # every third course is bare hide: there the quilt bends, never the brick
+        ink = np.clip((d - 0.019) / 0.006, 0, 1) * tile * (0.86 + 0.14 * np.clip(d / 0.05, 0, 1)) * np.where(one > 0.82, 0.62, 0.84 + 0.20 * one)
+        field = np.where((d < 0.019) & (k % 3 != 2), 0.62, 1.0)
+    elif p.look == "scorched":
+        ink = 0.75 * band(edge, 0.05, 0.008) * (np.abs((x + y) / 0.05 % 1 - 0.5) < 0.32)
+        ragged = 0.05 * np.sin(x * 9 + 1) + 0.03 * np.sin(x * 23) + 0.02 * np.sin(x * 51 + 2)
+        burn = np.clip((0.40 + ragged - foot * np.interp(x, [-wide / 2, wide / 2], [p.left, p.right]) / long) / 0.26, 0, 1)
+        field = (0.92 + 0.10 * np.sin(x * 14 + 1.5 * np.sin(y * 4))) * (1 - 0.88 * burn)
+        ink = ink * (1 - burn)
     elif p.look == "tablet":
         tall, cell_ = 0.170, 0.130
         k = np.floor((y - 0.07) / tall)

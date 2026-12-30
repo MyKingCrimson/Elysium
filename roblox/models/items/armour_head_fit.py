@@ -54,7 +54,7 @@ FITS = {
     "WallPaladinLady": replace(CLOSED, height=0.77, near=0.68), "InquisitorLady": OPEN, "ViaticLady": CLOSED, "LeviathanLady": replace(CLOSED, far=0.55, near=0.60), "StormWallLady": replace(CLOSED, height=0.64, far=0.10, near=0.50, chin=(-1.20, -0.35)), "AstorreLady": OPEN,
     "FellLegionLady": OPEN, "VessinaLady": replace(OPEN, side=0.735, back=0.702, near=1.0, far=0.98), "ArrendellLady": OPEN, "AesirLady": replace(CLOSED, height=0.77, near=0.68), "GladiatorLady": replace(CLOSED, height=0.77),
     # the camps of Lumengard
-    "NamesPaladinLady": replace(CLOSED, height=0.80, near=0.80),
+    "NamesPaladinLady": replace(CLOSED, height=0.80, near=0.80), "FurnacePaladinLady": replace(CLOSED, height=0.80, near=0.70),
 }
 
 METALS = ("Copper", "Iron", "Steel", "ColdIron", "CrimsonSteel", "Mithral", "Adamantine", "Silver", "Gold", "Platinum", "Obsidian")

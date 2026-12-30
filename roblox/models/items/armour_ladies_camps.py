@@ -19,6 +19,7 @@ import armour_lady_helms as W
 import armour_mithral as M
 import armour_shapes as S
 import armour_smith as A
+import camps_forge as F
 import camps_kit as C
 import lady_kit as Y
 import plate as K
@@ -129,14 +130,99 @@ def names_greave():
     return [Y.hose(shade(VIOLET, 0.8), True), Y.drum(A.KNEE, shade(VIOLET, 0.8)), shin(SLATE, high=0.10, **hewn(1, 23, 0.21))]
 
 
+# ===================================================================================== The furnace, Agni
+def _sewn(c):
+    """A line of stitches just inside every edge."""
+    edge = np.minimum(np.minimum(c.eb, c.et), c.es)
+    return smooth(0.010, 0.005, np.abs(edge - 0.045)) * (np.abs(((c.x + c.y) / 0.07) % 1 - 0.5) < 0.30)
+
+
+def worn_hide(c):
+    return 0.016 * (noise(c.x, c.y, 2.2, 5) - 0.5) - 0.008 * _sewn(c)
+
+
+STITCH = lambda c, h: [(0.8 * _sewn(c), shade(F.HIDE, 1.55))]
+
+
+def furnace_helm():
+    """The bellows of the forge as a cap: red leather in deep folds from brow to nape, held between two iron boards that also guard her cheeks."""
+    fold = lambda c: np.abs(np.sin(c.P[..., 0] * math.pi / 0.150)) ** 0.7  # the folds run from front to back
+    cap_ = limb("Bellows", [(0.225, 0.758, 0.728), (0.44, 0.745, 0.722), (0.64, 0.665, 0.672), (0.80, 0.520, 0.545), (0.90, 0.300, 0.330), (0.93, 0.004, 0.004)], FULL, 2.5, us=25, vs=[0, 0.22, 0.44, 0.62, 0.82, 1], tone=F.HIDE, at=SNUG, rims="b", back=True, thick=0.045, low=Y.nape(0.34), relief=lambda c: 0.052 * fold(c), layers=lambda c, h: [(0.62 * smooth(0.42, 0.10, fold(c)), F.SOOT)])
+    parts = [cap_]
+    parts.append(Y.circlet("Brow", F.IRON, 0.270, 0.110, 0.075, 0.30, **F.riveted(0.22, 0.052, "", 0.020) | dict(relief=lambda c: 0.012 * rim_of(c, 0.018, "bt") + 0.022 * smooth(0.022, 0.010, np.hypot(((c.x / 0.24) % 1 - 0.5) * 0.24, c.eb - 0.055)))))
+    zs = np.array([-0.50, -0.42, -0.10, 0.30, 0.60, 0.78, 0.86])
+    front, back_ = np.array([-0.20, -0.33, -0.38, -0.38, -0.37, -0.32, -0.24]), np.array([0.10, 0.20, 0.30, 0.37, 0.38, 0.33, 0.24])
+    wide = np.array([0.765, 0.775, 0.790, 0.796, 0.770, 0.700, 0.640])
+    for s in (-1, 1):
+        def board(u, v, s=s):
+            z = zs[0] + (zs[-1] - zs[0]) * v
+            y0, y1, x = (K.PchipInterpolator(zs, k)(z) for k in (front, back_, wide))
+            t = u if s > 0 else 1 - u
+            return np.stack([s * (x - 0.055 * (2 * u - 1) ** 2 + 0.010), SNUG[1] + 0.02 + y0 + (y1 - y0) * t, z], -1)
+        parts.append(K.surface(f"Board{s}", board, 5, [0, 0.07, 0.30, 0.56, 0.78, 0.93, 1], F.IRON, thick=0.060, rims="btlr", back=True, relief=lambda c: 0.014 * rim_of(c, 0.030, "btlr") + 0.010 * (noise(c.x, c.y, 6, 3) - 0.5), layers=lambda c, h: [(0.6 * rim_of(c, 0.028, "btlr"), F.IRON_WORN)]))
+        for i, z in enumerate((-0.30, 0.16, 0.60)):
+            parts.append(disc(f"Nail{s}{i}", (s * (float(np.interp(z, zs, wide)) + 0.030), SNUG[1] + 0.02, z), (s, 0, 0.05), 0.052, [(1, -0.02), (0.85, 0.024), (0, 0.038)], F.IRON_WORN, 8))
+    return parts
+
+
+def furnace_torso():
+    """Cast iron over grey linen, the stoke hole low in the middle of it: an arch of fire brick round a cold grate. Three turns of leather hold the waist."""
+    cast = lambda c: 0.012 * (noise(c.x, c.y, 5, 4) - 0.5) - 0.014 * smooth(0.012, 0.005, np.abs(np.abs(c.P[..., 0]) - 0.60))
+    parts = [Y.bodice(F.ASH), Y.neck(F.ASH, 0.86), L.fitted("Cast", F.IRON, 0.056, -0.40, 0.78, relief=cast)]
+    parts += F.arch(L.chest, 0.330, -0.33, -0.02, 0.060, bars=5, stones=13)
+    parts += C.wall_stone(L.chest(0, 0.395, 0.118), (0, -1, 0.05), 0.118)
+    for i, (x, z) in enumerate(((-0.78, 0.60), (0.78, 0.60), (-0.76, 0.05), (0.76, 0.05))):
+        parts.append(disc(f"Rivet{i}", L.chest(x, z, 0.066), (0.25 * np.sign(x), -1, 0), 0.045, [(1, -0.02), (0.85, 0.022), (0, 0.036)], F.IRON_WORN, 8))
+    parts.append(L.soft_collar(F.HIDE, 0.115, 0.890, 0.68))
+    parts.append(L.soft_collar(shade(F.HIDE, 0.85), 0.085, 0.780, 0.70, name="Scarf2"))
+    parts += [Y.yoke(F.HIDE), *[Y.ring(f"Turn{i}", -0.66 + 0.115 * i, 0.150, 0.082 + 0.010 * (i % 2), shade(F.HIDE, (0.62, 0.78, 0.68)[i]), lip=0.0, rims="bt", back=True, relief=lambda c: worn_hide(c) + 0.010 * rim_of(c, 0.020, "bt")) for i in range(3)]]
+    parts.append(K.panel("Buckle", body(0, -0.49, 0.128), [(-0.095, 0.115, 0.0), (0.095, 0.115, 0.0)], F.IRON_WORN, us=3, bow=0.0, vs=2, rims="btlr", back=True, thick=0.045, relief=lambda c: 0.020 * rim_of(c, 0.045, "btlr"), layers=lambda c, h: [(1 - rim_of(c, 0.045, "btlr"), F.SOOT)]))
+    for s in (-1, 1):  # crossed straps behind
+        parts.append(K.ribbon(f"Strap{s}", [body(s * x, z, 0.075, True) for x, z in ((0.74, 0.72), (0.40, 0.42), (0.0, 0.10), (-0.36, -0.20), (-0.60, -0.42))][::s], 0.135, F.HIDE, across=(0, 0, 1), us=9, vs=3, thick=0.03, bow=0.015, rims="bt", back=True, flip=True, relief=worn_hide, layers=STITCH))
+    parts.append(disc("StrapRing", body(0, 0.10, 0.105, True), (0, 1, 0), 0.150, [(1, -0.03), (0.92, 0.030), (0.62, 0.030), (0.54, 0.0), (0, 0.0)], F.IRON_WORN, 14))
+    # short tongs in a loop at the left hip
+    a = np.array(body(0.62, -0.62, 0.150))
+    for s in (-1, 1):
+        parts.append(roll(f"Tong{s}", [tuple(a + (s * 0.055, 0, 0.20)), tuple(a + (s * 0.050, 0, 0.02)), tuple(a + (-s * 0.010, -0.01 * s, -0.08)), tuple(a + (-s * 0.055, 0, -0.17)), tuple(a + (-s * 0.012, 0, -0.26))], 0.020, F.IRON_WORN, us=6, sides=5))
+    parts.append(K.panel("Loop", tuple(a + (0.0, -0.028, 0.03)), [(-0.055, 0.125, 0.0), (0.050, 0.125, 0.0)], PITCH, us=5, bow=0.030, vs=2, rims="btlr", back=True, thick=0.025))
+    return parts
+
+
+def furnace_pauldron():
+    """The rings of a stove lid, the small one on the big one, over a course of fire brick."""
+    around = [-14, 0, 31, 45, 59, 90, 121, 135, 149, 180, 194]
+    lip = lambda c: 0.016 * rim_of(c, 0.034, "b") + 0.008 * (K.noise3(c.P, 6, 3) - 0.5)
+    worn = lambda c, h: [(0.6 * rim_of(c, 0.032, "b"), F.IRON_WORN)]
+    course = limb("Course", [(0.06, 0.612, 0.612), (0.33, 0.618, 0.618)], (-14, 194), 10, us=around, vs=2, tone=F.BRICK, rims="blr", back=True, thick=0.05, **F.courses(0.135, 0.29))
+    big = limb("Lid0", [(0.280, 0.700, 0.695), (0.44, 0.690, 0.685), (0.575, 0.650, 0.650), (0.60, 0.560, 0.560)], (-10, 190), 8, us=[-10, *around[1:-1], 190], vs=[0, 0.44, 0.84, 1], tone=F.IRON, rims="blr", back=True, thick=0.05, **F.riveted(0.30, 0.070, "b", 0.026))
+    small = limb("Lid1", [(0.555, 0.628, 0.628), (0.69, 0.618, 0.618), (0.765, 0.520, 0.520), (0.790, 0.004, 0.004)], FULL, 6, us=A.BOX, vs=[0, 0.16, 0.34, 1], tone=F.IRON_WORN, rims="b", back=True, thick=0.045, low=lambda th: 0.10 * A.window(th, -90, 50, 24), relief=lip, layers=worn)
+    knob = disc("Knob", (0.0, 0.0, 0.795), (0, 0.02, 1), 0.200, [(1, -0.02), (0.92, 0.024), (0.55, 0.030), (0.45, 0.060), (0, 0.075)], F.IRON, 12)
+    return [Y.sleeve(shade(F.ASH, 0.85)), course, big, small, knob]
+
+
+def furnace_bracer():
+    """Long gauntlets of red hide, two iron hoops shrunk on to them."""
+    hoops = [limb(f"Hoop{i}", [(z, 0.618 + 0.012 * i, 0.618 + 0.012 * i), (z + 0.13, 0.622 + 0.012 * i, 0.622 + 0.012 * i)], FULL, 13, us=A.BOX, vs=2, tone=F.IRON_WORN, rims="bt", back=True, thick=0.035, relief=lambda c: 0.012 * rim_of(c, 0.022, "bt")) for i, z in enumerate((-0.26, -0.04))]
+    return [*Y.under(shade(F.ASH, 0.85)), Y.drum(A.ELBOW, shade(F.ASH, 0.85)), forearm(F.HIDE, worn_hide, STITCH, 0.16), *hoops]
+
+
+def furnace_cuisse():
+    return [Y.hose(shade(F.ASH, 0.62))]
+
+
+def furnace_greave():
+    return [Y.hose(shade(F.ASH, 0.62), True), Y.drum(A.KNEE, shade(F.ASH, 0.62)), shin(F.IRON, high=0.10, **F.riveted(0.26, 0.075, "bt", 0.026))]
+
+
 # =====================================================================================
 BUILDERS = {
     "NamesPaladinLady": dict(Helm=names_helm, Torso=names_torso, Pauldron=names_pauldron, Bracer=names_bracer, Glove=L.gloved(PITCH), Cuisse=names_cuisse, Greave=names_greave, Boot=shoes(PITCH)),
+    "FurnacePaladinLady": dict(Helm=furnace_helm, Torso=furnace_torso, Pauldron=furnace_pauldron, Bracer=furnace_bracer, Glove=L.gloved(shade(F.HIDE, 0.55)), Cuisse=furnace_cuisse, Greave=furnace_greave, Boot=shoes(PITCH)),
 }
 BUILDERS = {name: {piece: M.woven(build) for piece, build in pieces.items()} for name, pieces in BUILDERS.items()}
-DRAPES = {"NamesPaladinLady": [("NamesLadySkirt", "#FFFFFF")]}
-HAIR = {"NamesPaladinLady": "none"}
-EARS_HIDDEN = ("NamesPaladinLady",)
+DRAPES = {"NamesPaladinLady": [("NamesLadySkirt", "#FFFFFF")], "FurnacePaladinLady": [("FurnaceLadySkirt", "#FFFFFF")]}
+HAIR = {"NamesPaladinLady": "none", "FurnacePaladinLady": "cap"}
+EARS_HIDDEN = ("NamesPaladinLady", "FurnacePaladinLady")
 EARS_ONLY = ()
 HINGES = {}
 _T = S.tables(armour_head_fit.fitted(BUILDERS))
