@@ -28,7 +28,7 @@ BRICKS = ("PaleRock#B48E74~h1.4", "PaleRock#9C7862~h1.4", "PaleRock#C4A086~h1.4"
 OAK, OAK_DARK, OAK_PALE = "Timber#DDBE9A~s0.7", "Timber#C4A484~s0.7", "Timber#FFE0B8~s0.7"
 OAK_UP, OAK_DARK_UP = OAK + "~g", OAK_DARK + "~g"  # grain runs up a post
 IRON, IRON_DARK = K.IRON, "Steel#6E6B68~r1.1~h0.3"
-NATIVE = "Metal#FFFFFF~r1.4~w0.5~h0.3"
+NATIVE = "Metal#FFFFFF~r1.75~w0.9~h0.9"
 CRYSTAL = "Gem#FFFFFF~s0.4~h0~a0.6"
 
 
@@ -211,7 +211,7 @@ def ore_metal(kind: str):
     parts, rng, trees = [], np.random.default_rng(3), _trees(kind)
     for i, (point, out) in enumerate(_seats(kind, 9, 0.55, 0.28, 4, 0.75)):
         size = rng.uniform(0.34, 0.6)
-        parts.append(moved(boulder(NATIVE, (0, 0, 0), (size * 1.2, size, size * 0.95), 40 + i, count=16, soft=0.03, grain=0.03, cuts=5), point - out * size * 0.4, [math.degrees(a) for a in _aim(out).to_euler()]))
+        parts.append(moved(boulder(NATIVE, (0, 0, 0), (size * 1.2, size, size * 0.95), 40 + i, count=16, soft=0.05, grain=0.11, cuts=8), point - out * size * 0.4, [math.degrees(a) for a in _aim(out).to_euler()]))
         side = out.orthogonal().normalized()
         for k in range(2):
             small = size * rng.uniform(0.3, 0.42)
@@ -220,7 +220,23 @@ def ore_metal(kind: str):
             if not hits:  # over the rock's edge: it would hang in the air
                 continue
             spot = min(hits, key=lambda h: h[3])[0] - out * small * 0.3
-            parts.append(boulder(NATIVE, spot, (small,) * 3, 80 + 3 * i + k, count=9, soft=0.02, grain=0.02, cuts=4))
+            parts.append(boulder(NATIVE, spot, (small,) * 3, 80 + 3 * i + k, count=9, soft=0.03, grain=0.05, cuts=5))
+        # a vein runs from the lump into the stone, thinner at every step
+        heading, here = (Matrix.Rotation(i * 1.9 + 0.8, 3, out) @ side), point
+        for k in range(3):
+            reach = size * (0.95 if k == 0 else 0.62)
+            ahead = here + heading * reach
+            hits = [h for h in (t.ray_cast(ahead + out * 0.8, -out, 1.6) for t in trees) if h[0]]
+            if not hits:
+                break
+            spot, normal = min(hits, key=lambda h: h[3])[:2]
+            run = (spot - here).normalized()
+            across = normal.cross(run).normalized()
+            frame = Matrix((run, across, run.cross(across))).transposed().to_euler()
+            wide = size * (0.24 - 0.06 * k)
+            parts.append(moved(boulder(NATIVE, (0, 0, 0), (reach * 0.72, wide, 0.1), 200 + 3 * i + k, count=8, soft=0.02, grain=0.03, cuts=5), (here + spot) / 2 if k else here + run * size * 0.9, [math.degrees(a) for a in frame]))
+            heading = (Matrix.Rotation(0.5 if k % 2 else -0.6, 3, normal) @ run).normalized()
+            here = spot
     return parts
 
 
@@ -274,8 +290,8 @@ def ore_coal(kind: str):
             if not hits:
                 continue
             point = min(hits, key=lambda h: h[3])[0]
-            half = (rng.uniform(0.5, 0.72), rng.uniform(0.3, 0.42), rng.uniform(0.15, 0.24))
-            parts.append(boulder("Coal#FFFFFF~s1.2~r0.8", point - way * 0.12, half, 60 + 2 * j + layer, count=12, turn=around + math.pi / 2 + rng.uniform(-0.2, 0.2), lean=rng.uniform(-0.15, 0.15), soft=0.02, grain=0.02, cuts=4))
+            half = (rng.uniform(0.62, 0.95), rng.uniform(0.36, 0.5), rng.uniform(0.22, 0.36))
+            parts.append(boulder("Coal#8C8C92~s1.2~r0.42", point - way * 0.12, half, 60 + 2 * j + layer, count=12, turn=around + math.pi / 2 + rng.uniform(-0.2, 0.2), lean=rng.uniform(-0.15, 0.15), soft=0.02, grain=0.02, cuts=4))
     return parts
 
 

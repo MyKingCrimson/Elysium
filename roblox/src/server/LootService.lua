@@ -13,6 +13,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CollectionService = game:GetService("CollectionService")
 
 local CFG = require(ReplicatedStorage:WaitForChild("LootConfig"))
+local WM = require(script.Parent:WaitForChild("WorkplaceModels")) -- [Workplaces]
 local ITEMS = require(ReplicatedStorage:WaitForChild("ItemData"))
 local DEF = ITEMS.Items
 
@@ -111,6 +112,11 @@ do
 	part("Neck", m, Vector3.new(0.55, s.X * 0.42, s.X * 0.42), CFrame.new(0, s.Y * 1.0, 0) * CFrame.Angles(0, 0, math.rad(90)), CFG.Look.Sack, Enum.PartType.Cylinder)
 	part("Cord", m, Vector3.new(0.14, s.X * 0.47, s.X * 0.47), CFrame.new(0, s.Y * 0.93, 0) * CFrame.Angles(0, 0, math.rad(90)), CFG.Look.Cord, Enum.PartType.Cylinder)
 	part("Tuft", m, Vector3.new(0.5, 0.3, 0.5), CFrame.new(0, s.Y * 1.2, 0), CFG.Look.Sack, "Sphere")
+	-- [Workplaces] a tied leather sack over the unseen body
+	if WM.put("LootBag", CFrame.identity, m, { tint = WM.CFG.Sack }) then
+		WM.veil(m, { "Sack" })
+		WM.clear(m, { "Neck", "Cord", "Tuft" })
+	end
 	m.PrimaryPart = body
 	-- the pivot is the spot on the ground under the sack
 	body.PivotOffset = CFrame.new(0, -s.Y * 0.5, 0)
@@ -262,6 +268,8 @@ local function newBag(cf: CFrame, items: { Slot }, ownerName: string, kind: stri
 				local p = model:FindFirstChild(name)
 				if p and p:IsA("BasePart") then p.Color = CFG.Look.DeathSack end
 			end
+			local look = model:FindFirstChild("Look") -- [Workplaces]
+			if look and look:IsA("BasePart") then WM.tint(look, WM.CFG.DeathSack) end
 		end
 		CollectionService:AddTag(model, CFG.Tag)
 	end)

@@ -119,7 +119,7 @@ PPS.PromptTriggered:Connect(function(prompt, player)
 end)
 
 for _, vein in pairs(W.veins) do
-	local cd = vein.PrimaryPart and vein.PrimaryPart:FindFirstChildOfClass("ClickDetector")
+	local cd = vein:FindFirstChildWhichIsA("ClickDetector", true) -- [Workplaces] on the whole vein
 	if cd then
 		cd.MouseClick:Connect(function(player)
 			-- active veins are struck through CraftEvent (with the point); a

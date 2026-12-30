@@ -1,0 +1,165 @@
+"""Runs install_workplaces.lua and undo_workplaces.lua offline on the place's own scripts, then builds veins, a mine tunnel, all stations and a stall.
+
+Purpose: proves the swaps fit, change nothing the second time and undo to the letter; that every builder runs with and without the meshes; and where the meshes land.
+Dependencies: the Luau command line, tools/animlab/shim.luau (CFrame, Vector3), tools/creatures/test_install.py (its stand-in instances).
+Usage: python roblox/tools/test_install_workplaces.py LUAU SHIM STAND_INS SCRIPTS_DIR   (the last one: the place's scripts as <path>.lua files)
+"""
+import json
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+luau, shim, stand_file, scripts = sys.argv[1:5]
+quote = lambda text: "[======[\n" + text + "]======]"  # noqa: E731
+quote7 = lambda text: "[=======[\n" + text + "]=======]"  # noqa: E731
+stand_ins = Path(stand_file).read_text().split("TEST = r'''", 1)[1].split("local COUNT = 0", 1)[0]
+stand_ins = re.sub(r"local RS = .*", "", stand_ins, flags=re.S)
+live = {n: (Path(scripts) / f).read_text() for n, f in {
+    "CraftWorld": "ServerScriptService.CraftWorld.lua", "CraftServer": "ServerScriptService.CraftServer.lua",
+    "LootService": "ServerScriptService.LootService.lua", "CraftClient": "StarterPlayer.StarterPlayerScripts.CraftClient.lua"}.items()}
+sizes = json.loads((ROOT / "models/items/workplaces.sizes.json").read_text())
+size_rows = "".join(f'["{n}"] = Vector3.new({m["size"][0]}, {m["size"][1]}, {m["size"][2]}),' for n, m in sizes.items())
+TEST = r'''
+local kinds = setmetatable({}, { __index = function(t, k) local v = setmetatable({}, { __index = function(_, n) return k .. "." .. n end }) rawset(t, k, v) return v end })
+Enum = kinds :: any
+local function colour(h) return setmetatable({ hex = h }, { __index = { Lerp = function(a) return a end } }) end
+Color3.fromHex, Color3.new, Color3.fromRGB = colour, function() return colour("rgb") end, function() return colour("rgb") end
+UDim2 = { fromOffset = function() return 0 end, fromScale = function() return 0 end, new = function() return 0 end }
+RaycastParams = { new = function() return {} end }
+OverlapParams = { new = function() return {} end }
+Random = { new = function(seed) local s = (seed or 1) % 2147483646 + 1 return {
+	NextNumber = function() s = s * 48271 % 2147483647 return s / 2147483647 end,
+	NextInteger = function(_, a, b) s = s * 48271 % 2147483647 return a + math.floor(s / 2147483647 * (b - a + 1)) end } end }
+task = { wait = function() end, delay = function() end, spawn = function() end }
+local isA = M.IsA
+function M.IsA(o, c) return isA(o, c) or (c == "Instance") end
+function M.FindFirstChildWhichIsA(o, c) for _, d in o:GetDescendants() do if d:IsA(c) then return d end end return nil end
+function M.GetPivot(o) return CFrame.identity end
+function M.FillBlock() end
+Vector3.one = Vector3.one or Vector3.new(1, 1, 1)
+do -- the stand-in vectors only know numbers on the right of * and /
+	local mt = getmetatable(Vector3.one)
+	local by = function(a, b) return if type(b) == "number" then { X = b, Y = b, Z = b } else b end
+	mt.__div = function(a, b) local d = by(a, b) return Vector3.new(a.X / d.X, a.Y / d.Y, a.Z / d.Z) end
+	mt.__mul = function(a, b)
+		if type(a) == "number" then a, b = b, a end
+		local d = by(a, b)
+		return Vector3.new(a.X * d.X, a.Y * d.Y, a.Z * d.Z)
+	end
+end
+Vector3.zero = Vector3.zero or Vector3.new(0, 0, 0)
+CFrame.lookAt = CFrame.lookAt or function(at, to)
+	local d = (to - at).Unit
+	return CFrame.new(at) * CFrame.Angles(0, math.atan2(-d.X, -d.Z), 0) * CFrame.Angles(math.asin(math.clamp(d.Y, -1, 1)), 0, 0)
+end
+new("Terrain", "Terrain", world)
+local SSS, SP, RS = dm:GetService("ServerScriptService"), dm:GetService("StarterPlayer"), dm:GetService("ReplicatedStorage")
+local player = SP:FindFirstChild("StarterPlayerScripts") or new("Folder", "StarterPlayerScripts", SP)
+local S = {}
+for name, text in LIVE do
+	S[name] = new("ModuleScript", name, name == "CraftClient" and player or SSS)
+	S[name].Source = text
+end
+local function run(text) assert(loadstring(text))() end
+
+-- the import: every mesh of its own size inside one pack
+local function import(wrong)
+	local pack = new("Model", "pack_workplaces_1", world)
+	for name, size in SIZES do
+		local mesh = new("MeshPart", name, pack)
+		mesh.Size = wrong == name and size * 2 or size
+		new("SurfaceAppearance", nil, mesh)
+	end
+	return pack
+end
+run(INSTALL) -- without meshes: must change the code and keep the plain look
+local coded = {}
+for n, m in S do coded[n] = m.Source assert(m.Source ~= LIVE[n], n .. " is unchanged") assert(loadstring(m.Source), n) end
+local function world_of(source)
+	local modules = {}
+	local craft = new("Folder", "Craft", RS)
+	new("ModuleScript", "CraftData", craft)
+	new("ModuleScript", "ElysiumTheme", RS)
+	require = function(m)
+		if m.Name == "ElysiumTheme" then return { worldTone = function(c) return c end, worldLabel = function() end } end
+		if m.Name == "CraftData" then return { C = CONFIG } end
+		assert(m.Name == "WorkplaceModels", tostring(m.Name))
+		return loadstring(m.Source)()
+	end
+	script = S.CraftWorld
+	local tail = "W._test = { torch = torch, lantern = lantern, tunnel = mineTunnel, build = STATION_BUILD, supplier = supplier, entrance = W.buildEntrance } return W"
+	local at = assert(string.find(source, "\nreturn W%s*$"))
+	return assert(loadstring(string.sub(source, 1, at) .. tail))()
+end
+local function count(model)
+	local seen, unseen, mesh = 0, 0, 0
+	for _, d in model:GetDescendants() do
+		if d:IsA("MeshPart") then mesh += 1 elseif d:IsA("BasePart") then if d.Transparency == 1 then unseen += 1 else seen += 1 end end
+	end
+	return ("%d plain, %d unseen, %d meshes"):format(seen, unseen, mesh)
+end
+local function round(label, show)
+	local W = world_of(S.CraftWorld.Source)
+	local t, rng = W._test, Random.new(5)
+	new("Folder", "x")
+	for _, ore in { "Copper", "Coal", "Emerald", "GlacialObsidian" } do
+		local ok, v = pcall(W.makeVein, "s", ore, "active", 1, CFrame.new(100, 10, 50), rng)
+		assert(ok, v)
+		assert(v.PrimaryPart.Name == "Rock" and v:FindFirstChildWhichIsA("ClickDetector"), "a vein must keep its box and click")
+		print(label, ore, count(v))
+		if show then
+			for _, d in v:GetChildren() do if d:IsA("MeshPart") then
+				local p, s = d.CFrame.Position, d.Size
+				print("  ", d.Name, ("middle %.2f %.2f %.2f  size %.2f %.2f %.2f"):format(p.X - 100, p.Y - 10, p.Z - 50, s.X, s.Y, s.Z), d.Color and d.Color.hex or "")
+			end end
+		end
+	end
+	local jobs = { tunnel = function(m) t.tunnel(m, CFrame.new(0, 0, 0).Position, Vector3.new(0, 0, -1), 60, { { "Rock", 1 }, floor = "Slate" }) end,
+		torch = function(m) t.torch(m, CFrame.new(0, 6, 0)) end, supplier = function(m) assert(t.supplier(m, CFrame.new(0, 0, 0)).Name == "Counter") end }
+	for _, k in { "Furnace", "GreatFurnace", "CrimsonForge", "Anvil", "Jeweller", "Workbench" } do
+		jobs[k] = function(m) assert(t.build[k](m, CFrame.new(0, 0, 0), {}).Name == "Body") end
+	end
+	local names = {}
+	for k in jobs do table.insert(names, k) end
+	table.sort(names)
+	for _, k in names do
+		local m = new("Model", k)
+		jobs[k](m)
+		print(label, k, count(m))
+		if show then for _, d in m:GetChildren() do if d:IsA("MeshPart") and k ~= "tunnel" then
+			local p, s = d.CFrame.Position, d.Size
+			print("  ", d.Name, ("middle %.2f %.2f %.2f  foot %.2f"):format(p.X, p.Y, p.Z, p.Y - s.Y / 2))
+		end end end
+	end
+	local place = new("Folder", "Entrances")
+	W.buildEntrance({ id = "site", name = "Site" }, Vector3.new(0, 0, 0), place, rng)
+	print(label, "entrance", count(place))
+end
+round("plain look:")
+import("Furnace")
+run(INSTALL)
+local store = dm:GetService("ServerStorage"):FindFirstChild("WorkplaceMeshes")
+assert(not store:FindFirstChild("Furnace") and store:FindFirstChild("SmithAnvil"), "a mesh of the wrong size must be refused")
+for _, p in world:GetChildren() do if p.Name == "pack_workplaces_1" then p.Parent = nil end end
+import()
+run(INSTALL)
+for n, m in S do assert(m.Source == coded[n], n .. ": a second run must change nothing") end
+round("modelled:", true)
+run(UNDO)
+for n, m in S do assert(m.Source == LIVE[n], n .. ": undo is not exact") end
+run(UNDO)
+S.CraftServer.Source = "nothing here"
+local before = S.CraftWorld.Source
+run(INSTALL)
+assert(S.CraftWorld.Source == before, "when one script does not fit, none may change")
+print("ok")
+'''
+config = (Path(scripts) / "ReplicatedStorage.Craft.CraftConfig.lua").read_text()
+with tempfile.NamedTemporaryFile("w", suffix=".luau", delete=False) as f:
+    f.write(re.sub(r"^--!strict", "", Path(shim).read_text()) + "\nlocal LIVE = {" + ", ".join(f"{n} = {quote7(t)}" for n, t in live.items()) + "}\n"
+            + f"local INSTALL = {quote7((ROOT / 'install/install_workplaces.lua').read_text())}\nlocal UNDO = {quote7((ROOT / 'install/undo_workplaces.lua').read_text())}\nlocal SIZES = {{{size_rows}}}\n"
+            + "local CONFIG\n" + stand_ins + TEST.replace('round("plain look:")', f"CONFIG = assert(loadstring({quote7(config)}))()\nround(\"plain look:\")"))
+sys.exit(subprocess.call([luau, f.name]))

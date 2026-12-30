@@ -89,7 +89,22 @@ local function setStage(vein, stage)
 		crack.Color = Color3.fromHex("#120f0d")
 		crack.Material = Enum.Material.SmoothPlastic
 		crack.Size = Vector3.new(0.08, 0.6 + rng:NextNumber() * 1.2 * stage / 2, 0.08)
-		crack.CFrame = rock.CFrame * CFrame.new(lp) * CFrame.Angles(0, 0, rng:NextNumber() * 2 - 1)
+		local roll = rng:NextNumber() * 2 - 1
+		crack.CFrame = rock.CFrame * CFrame.new(lp) * CFrame.Angles(0, 0, roll)
+		-- [Workplaces] a modelled stone is rounder than its box: lay the crack on the stone itself
+		local stone = vein:FindFirstChild("Stone")
+		if stone then
+			local look = RaycastParams.new()
+			look.FilterType = Enum.RaycastFilterType.Include
+			look.FilterDescendantsInstances = { stone }
+			local from = rock.CFrame * (lp * 1.6)
+			local hit = workspace:Raycast(from, (rock.CFrame * Vector3.new(0, lp.Y * 0.5, 0) - from) * 1.2, look)
+			if hit then
+				crack.CFrame = CFrame.lookAt(hit.Position, hit.Position + hit.Normal) * CFrame.Angles(0, 0, roll)
+			else
+				crack.Transparency = 1
+			end
+		end
 		crack.Parent = vein
 		table.insert(s.cracks, crack)
 	end
