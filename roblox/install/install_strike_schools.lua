@@ -202,31 +202,48 @@ return {
 	},
 
 	-- The sea as a heavy strike (owner, Dec 30: the pressure of the ocean, the weapon a whip of water): StrikeSea draws it.
-	seaHeavy = { -- the weight of the deep (owner, Dec 30: no whip, no pool, nothing spilled on land; the power of the sea itself)
-		Name = "Sea", Element = "SeaHeavy", OwnHit = true, NoSparks = true, NoDust = true, BigFrom = BigFrom,
-		Needs = { "SeaWhip", "SeaDeep", "SeaSkin", "SeaBand" },
+	seaHeavy = { -- the power of the sea in your hands (owner, Dec 30: a mix of the burst main, the wave on the wall and the breaker, fitted to the swings; no whip, no pool)
+		Name = "Sea", Element = "SeaHeavy", OwnHit = true, NoLines = true, NoSparks = true, NoDust = true, BigFrom = BigFrom,
+		Needs = { "SeaTorn", "SeaJet", "SeaMist", "SeaBand" },
 		Cut = { Body = S.SeaPale, Rim = S.SeaFoam, Linger = { 0.05, 0.06 }, Width = 0.1, Emission = 0.1 },
 		Along = 1, Cap = { [0] = 1, 2, 3, 4 }, Lasts = 1.5, -- struck ones at once; seconds a combo waits for its next hit
-		Wake = { -- one heavy body of water behind the blade, with a hard lip
-			Element = "SeaWake", Cap = { [0] = 1, 2, 4, 6 }, Pieces = { [0] = 5, 8, 12, 16 }, Piece = 1.1, Picture = 11, Life = 0.17, Swell = -0.3, Clear = { 0.7, 2.4, 0.12 }, Lean = 0.5, Corner = 0.8,
-			Layers = { { Picture = "SeaBand", Tint = WHITE, Dull = 0.5, Emission = 0, Wide = 2.3, Out = 0.35, Alpha = 0, Ends = 1, Z = 0, Flow = 0.6 } },
+		Wake = { -- the water the blade drags: a hard white lip, torn behind it
+			Element = "SeaWake", Cap = { [0] = 1, 2, 4, 6 }, Pieces = { [0] = 5, 8, 12, 16 }, Piece = 1.1, Picture = 9, Life = 0.08, Swell = 0.25, Clear = { 0.7, 2.4, 0.12 }, Lean = 0.5, Corner = 0.8, Crescent = true,
+			Layers = { { Picture = "SeaBand", Tint = WHITE, Dull = 0.5, Emission = 0, Wide = 2.4, Out = 0.3, Alpha = 0, Ends = 1, Z = 0, Flow = -2.5 } },
 		},
-		Sleeve = { -- the water on the blade, rigid with it
-			Element = "SeaWhip", Cap = { [0] = 1, 2, 4, 6 }, Wide = { 0.7, 0.95, 1.2, 1.45 }, Over = 0.7, Alpha = 0, Grows = 14, Swell = 0.35, Settles = 0.25, Swells = 0.12, Stays = 0.8, Ebbs = 0.22, Picture = 9, Runs = 14, -- studs after 0 to 3 hits, beyond the point; how much it swells when water comes home, seconds; the wake that much wider per hit; seconds it stays, runs out
-			Tint = Color3.fromRGB(108, 136, 160), Night = 0.4, Emission = 0,
+		Fling = { Speed = 60, Every = 1.3, Most = { [0] = 0, 4, 8, 12 }, Clear = 3 }, -- torn off the blade while it is faster than Speed (studs a second), one mass every so many studs; never within Clear studs of the one who strikes
+		Rising = 0.5, -- a cut that goes up by this share is a burst main; so is a thrust, and the third hit whatever its cut
+		-- Breaker: a level or falling cut carries a breaking wave on, through them, after the blade has stopped on them
+		Breaker = {
+			Seconds = 0.12, Beats = { [0] = 1, 3, 5, 7 }, Each = { [0] = 1, 2, 4, 6 }, From = -2.6, Reach = 6, Deep = 2.6, High = { 2.6, 3.4, 4 }, Foot = -1.7, -- for how long, how often, how many masses a beat; starts so far before them, its front runs so far on; how deep and how tall it stands (first, second, third hit)
+			Curl = 0.35, Size = { 0.85, 1, 1.15 }, Lean = { 24, 30, 34 },
 		},
-		Deep = { -- the ball that shuts: Behind = how far behind them its middle starts (share of its radius); radius from where to where, seconds, by first, second, third hit and the last
-			Behind = 0.35, From = { 3.6, 4, 4.5, 6.6 }, To = { 2.1, 2.35, 2.6, 3.5 }, Shuts = { 0.05, 0.05, 0.055, 0.11 }, Holds = { 0.07, 0.08, 0.1, 0.3 }, Ends = 0.12, Gives = 0.07, Presses = 0.14,
-			Press = { 0.45, 0.6, 0.75, 1 }, Sinks = { 0.15, 0.25, 0.4, 0.9 }, Tint = WHITE, Night = 0.5,
-			Layers = { { Picture = "SeaDeep", Level = 1, Z = -1.6, Alpha = { 0.12, 0 }, Turns = 0.4 }, { Picture = "SeaSkin", Level = 0, Z = 1.8, Alpha = { 0.3, 0 }, Turns = -0.7 } }, -- the ball behind them, its skin in front
+		-- Main: dead straight, white, opened like a tap and shut as hard
+		Main = {
+			Opens = 0.03, Runs = 0.2, Shuts = 0.07, Long = 17, From = -2.4, Speed = 170, Picture = 13, Up = 0.55, Lean = 40,
+			Layers = { { Wide = 1.9, Z = 0.3, Level = 0, Alpha = 0 }, { Wide = 3.4, Z = -0.6, Level = 2, Alpha = 0.45 } },
+			Beats = { [0] = 1, 3, 5, 8 }, Side = 0.9, Past = 1.2, -- how often water is thrown while it runs: sideways where it meets them, on behind their back
 		},
-		Pressed = { N = { -30, 0, 0 }, W = { -16, 0, 0 }, RS = { 20, 0, -14 }, LS = { 20, 0, 14 }, RE = { 62, 0, 0 }, LE = { 62, 0, 0 } }, -- arms are pressed to the body, the head goes down
-		Home = { Count = { { [0] = 0, 1, 1, 2 }, { [0] = 0, 1, 2, 2 }, { [0] = 0, 1, 2, 3 }, { [0] = 1, 2, 4, 5 } }, Wide = { 0.6, 0.7, 0.8, 1.2 }, Seconds = 0.2, Apart = 0.02, Bow = 1.7 }, -- streams that go back into the blade
-		Air = { Most = { [0] = 0, 0, 3, 5 }, Beyond = 0.8, Rise = -1 },
-		Screen = { From = 1, Near = 35, Far = 70, Dark = { -0.13, 0.1, -0.2 }, DarkNight = { -0.03, 0.04, -0.15 }, Hard = { 0, 0, 0 }, HardNight = { 0, 0, 0 }, After = { 0, 0, 0 }, Tint = Color3.new(0.84, 0.95, 1) },
+		-- Wall: the last blow. A wave that is stopped dead and has only one way left, straight up
+		Wall = {
+			Seconds = 0.15, Beats = { [0] = 2, 4, 6, 9 }, Each = { [0] = 1, 2, 5, 8 }, Half = 3.4, Behind = 0.5, Size = { 1.5, 0.9 }, Lean = 46, Sinks = 0.8, -- half its breadth across the blow, studs behind the middle of them, size in its middle and at its ends
+			Columns = { { At = 0, High = 19, Wide = 3.6 }, { At = -1.7, High = 13, Wide = 3 }, { At = 1.8, High = 11, Wide = 3 }, { At = 0.6, High = 8, Wide = 4.4 } }, From = { [0] = 1, 2, 3, 4 }, -- the mass in its middle: how many, by quality
+			Up = 0.09, Stands = 0.1, Tears = 0.24, Speed = 120, Picture = 14, Alpha = 0.05,
+		},
+		Air = { Most = { [0] = 0, 0, 3, 5 }, Beyond = 0.8, Rise = 2 },
+		Screen = { From = 1, Near = 35, Far = 70, Dark = { -0.045, 0.05, -0.1 }, DarkNight = { -0.02, 0.03, -0.1 }, Hard = { 0, 0, 0 }, HardNight = { 0, 0, 0 }, After = { 0, 0, 0 }, Tint = Color3.new(0.9, 0.97, 1) },
 		Send = { Strength = 1, Size = 6, Seconds = 0.5 },
-		Puffs = {
-			Bead = { Asset = "SeaStrikeDrop", Life = { 0.1, 0.2 }, Speed = { 10, 20 }, Spread = 180, Drag = 6, Rise = 0, Size = { 0.13, 0.03 }, Alpha = { 0.05, 0.5 }, Emission = 0, Lit = 0.6, Velocity = true, Colors = { S.SeaFoam }, ZOffset = 0.4, Count = { [0] = 1, 2, 4, 6 } }, -- the few drops that are pressed out
+		Puffs = { -- one mass = one picture of some hundred drops that tears as it flies
+			Rush = { Asset = "SeaTorn", Flipbook = 4, Velocity = true, Squash = 0.55, Life = { 0.2, 0.32 }, Speed = { 46, 70 }, Spread = 9, Drag = 4, Rise = -16, Size = { 3, 4.6 }, Alpha = { 0, 0 }, Emission = 0, Lit = 0.7, Colors = { WHITE }, ZOffset = 0, Count = { [0] = 1, 1, 1, 1 } },
+			Foot = { Asset = "SeaTorn", Flipbook = 4, Velocity = true, Squash = 0.55, Life = { 0.2, 0.32 }, Speed = { 30, 44 }, Spread = 9, Drag = 4, Rise = -16, Size = { 3, 4.6 }, Alpha = { 0, 0 }, Emission = 0, Lit = 0.7, Colors = { S.SeaShade }, ZOffset = 0, Count = { [0] = 1, 1, 1, 1 } },
+			Fling = { Asset = "SeaTorn", Flipbook = 4, Velocity = true, Squash = 0.7, Life = { 0.12, 0.2 }, Speed = { 40, 70 }, Spread = 6, Drag = 7, Rise = -12, Size = { 1.5, 2.4 }, Alpha = { 0.05, 0.2 }, Emission = 0, Lit = 0.7, Colors = { WHITE }, ZOffset = 0, Count = { [0] = 1, 1, 1, 1 } },
+			Side = { Asset = "SeaTorn", Flipbook = 4, Velocity = true, Squash = 0.2, Life = { 0.14, 0.24 }, Speed = { 22, 40 }, Spread = 38, Drag = 7, Rise = -14, Size = { 1.1, 2 }, Alpha = { 0, 0.1 }, Emission = 0, Lit = 0.7, Colors = { WHITE }, ZOffset = 0.2, Count = { [0] = 1, 1, 2, 3 } },
+			Past = { Asset = "SeaTorn", Flipbook = 4, Velocity = true, Squash = 0.8, Life = { 0.16, 0.3 }, Speed = { 60, 105 }, Spread = 13, Drag = 5, Rise = -14, Size = { 2, 3.8 }, Alpha = { 0, 0.1 }, Emission = 0, Lit = 0.7, Colors = { WHITE }, ZOffset = 0, Count = { [0] = 1, 1, 2, 2 } },
+			Skin = { Asset = "SeaTorn", Flipbook = 4, Velocity = true, Squash = 1.2, Life = { 0.08, 0.14 }, Speed = { 90, 150 }, Spread = 3, Drag = 5, Rise = -14, Size = { 1.2, 2.2 }, Alpha = { 0, 0.1 }, Emission = 0, Lit = 0.7, Colors = { WHITE }, ZOffset = 0.5, Count = { [0] = 1, 1, 2, 2 } },
+			Peak = { Asset = "SeaTorn", Flipbook = 4, Velocity = true, Squash = 0.75, Life = { 0.4, 0.75 }, Speed = { 34, 82 }, Spread = 4, Drag = 1.6, Rise = -52, Size = { 2.2, 3.6 }, Alpha = { 0, 0.1 }, Emission = 0, Lit = 0.7, Colors = { WHITE }, ZOffset = 0, Count = { [0] = 1, 1, 1, 1 } },
+			Up = { Asset = "SeaTorn", Flipbook = 4, Velocity = true, Squash = 0.65, Life = { 0.35, 0.6 }, Speed = { 18, 48 }, Spread = 4, Drag = 1.6, Rise = -52, Size = { 2.4, 3.8 }, Alpha = { 0, 0.1 }, Emission = 0, Lit = 0.7, Colors = { WHITE }, ZOffset = 0, Count = { [0] = 1, 1, 1, 1 } },
+			Low = { Asset = "SeaTorn", Flipbook = 4, Velocity = true, Squash = 0.4, Life = { 0.25, 0.42 }, Speed = { 8, 24 }, Spread = 4, Drag = 1.6, Rise = -52, Size = { 2, 3 }, Alpha = { 0, 0.1 }, Emission = 0, Lit = 0.7, Colors = { S.SeaShade }, ZOffset = 0, Count = { [0] = 1, 1, 1, 1 } },
+			Mist = { Asset = "SeaMist", Life = { 0.3, 0.6 }, Speed = { 6, 16 }, Spread = 40, Drag = 4, Rise = -2, Turn = 180, Size = { 2.4, 5.5 }, Alpha = { 0.6, 0.85 }, Emission = 0, Lit = 0.7, Colors = { WHITE }, ZOffset = -0.5, Count = { [0] = 0, 1, 1, 1 } },
 		},
 	},
 
@@ -774,7 +791,7 @@ local function band(cut: any)
 	local t0 = os.clock()
 	kit.host.run({
 		step = function(now: number): boolean
-			if cut.done and not over then over = now end
+			if (cut.done or cut.halted) and not over then over = now end -- halted: the school lets it go before the swing is over
 			local u = if over then (now - over) / W.Life else 0
 			if u >= 1 then return false end
 			local n = #tips
@@ -2324,16 +2341,15 @@ return StrikeFire
 ]=] })
 table.insert(NEW, { path = 'ReplicatedStorage.StrikeSea', class = 'ModuleScript', source = [=[
 --!strict
--- Purpose: the sea strike as a heavy one (client): the weight of the deep. Dark water lies tight round the blade and goes with it as one mass; where it strikes, the deep shuts round them for a moment and crushes inwards; every drop goes back into the blade. Nothing is spilled on land.
+-- Purpose: the sea strike as a heavy one (client): water under pressure, shaped by the swing that carries it. A level cut carries a breaking wave on through them (breaker), a rising cut or a thrust opens a dead straight jet (main), the power move is a wave that is stopped dead and shoots straight up (wall).
 -- Dependencies: StrikeHeavy (the pieces all heavy strikes share); StrikeSchools lends its beams, bursts and loop (through StrikeCombos.install); numbers in StrikeComboData.seaHeavy; WorldTouch (optional).
--- Public: element (start, feed, stop, hit), install(kit, helpers), stats(), stop(). Looks only: nobody is held by the water, the body is pressed on this client only; when a hit lands and what it does is the server's.
+-- Public: element (start, feed, stop, hit), install(kit, helpers), stats(), stop(). Looks only: nobody is held or moved by the water, the body leans on this client only; when a hit lands and what it does is the server's.
 
 local UP = Vector3.yAxis
 local FLAT = Vector3.new(1, 0, 1)
 
 type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean }
-type Mark = { target: Model, root: BasePart, away: Vector3, hits: number, last: number, busy: number, over: boolean }
-type Sleeve = { body: Model, hits: number, swing: any, ended: number?, swell: number }
+type Mark = { target: Model, root: BasePart, hits: number, last: number, busy: number, over: boolean }
 
 local StrikeHeavy = require((script.Parent :: Instance):WaitForChild("StrikeHeavy")) :: any
 local lerp, unit, aside = StrikeHeavy.lerp, StrikeHeavy.unit, StrikeHeavy.aside
@@ -2344,11 +2360,14 @@ local StrikeSea = {}
 local kit: any
 local help: any -- StrikeCombos' own helpers: groundUnder, onSlope, touch, isBig
 local marks: { [Model]: Mark } = setmetatable({}, { __mode = "k" }) :: any
-local sleeves: { [Model]: Sleeve } = setmetatable({}, { __mode = "k" }) :: any
+local swings: { [Model]: any } = setmetatable({}, { __mode = "k" }) :: any
+local thrusts: { [Model]: Vector3 } = setmetatable({}, { __mode = "k" }) :: any -- where each blade points, to know a thrust from a cut
+
+local WHITE = Color3.new(1, 1, 1)
 
 -- Water is paint, not light: it goes dark with the night.
-local function dull(c: Color3, night: number): Color3
-	return if kit.isNight() then c:Lerp(Color3.new(), night) else c
+local function tint(): Color3
+	return if kit.isNight() then WHITE:Lerp(Color3.new(), 0.45) else WHITE
 end
 
 local function smooth(t: number): number
@@ -2356,169 +2375,114 @@ local function smooth(t: number): number
 	return t * t * (3 - 2 * t)
 end
 
----------------------------------------------------------------------------
--- The water on the blade: held tight, rigid with the steel, heavier with every hit
----------------------------------------------------------------------------
-local function bladeOf(body: Model): (Attachment?, Attachment?)
-	local base, tip = body:FindFirstChild("TrailBase", true), body:FindFirstChild("TrailTip", true)
-	if base and tip and base:IsA("Attachment") and tip:IsA("Attachment") then return base, tip end
-	return nil, nil
+local function some(a: number, b: number): number
+	return lerp(a, b, math.random())
 end
 
-local function hold(s: any)
-	local row = s.row
-	local V = row.Sleeve
-	local body: Model = s.body
-	local before = sleeves[body]
-	if before then
-		before.swing, before.ended = s, nil
-		return
-	end
-	local base, tip = bladeOf(body)
-	if not base or not tip or not kit.claim(V) then return end
-	local own: Sleeve = { body = body, hits = 0, swing = s, ended = nil, swell = 0 }
-	sleeves[body] = own
-	local link = kit.takeLink(kit.image("SeaWhip"), dull(V.Tint, V.Night), V.Emission, 0.35, 6)
-	local t0, thick, last = os.clock(), 0, os.clock()
+-- Calls beat(k) `count` times, evenly over `seconds`; k runs from 0 to 1. The first comes at once.
+local function beats(count: number, seconds: number, beat: (k: number) -> ())
+	local t0, done = os.clock(), 0
 	kit.host.run({
 		step = function(now: number): boolean
-			if not tip:IsDescendantOf(workspace) then return false end
-			if own.swing.done and not own.ended then own.ended = now end
-			local lost = if own.ended then math.clamp((now - own.ended - V.Stays) / V.Ebbs, 0, 1) else 0
-			if lost >= 1 then return false end
-			local dt = math.min(now - last, 0.05)
-			last = now
-			own.swell = math.max(0, own.swell - dt / V.Settles)
-			thick += (V.Wide[math.min(#V.Wide, own.hits + 1)] - thick) * (1 - math.exp(-dt * V.Grows))
-			local head = tip.WorldPosition
-			local hilt = base.WorldPosition:Lerp(head, -0.6) -- the trail's inner point sits half way up the blade
-			local x = unit(head - hilt, UP)
-			local from, to = hilt + (head - hilt) * lost ^ 1.5, head + x * V.Over
-			link.a0.WorldCFrame, link.a1.WorldCFrame = CFrame.fromMatrix(from, x, aside(x)), CFrame.fromMatrix(to, x, aside(x))
-			link.beam.FaceCamera = true
-			local wide = thick * (1 + V.Swell * own.swell) * (1 - 0.7 * lost)
-			link.beam.Width0, link.beam.Width1 = wide * 0.8, wide
-			link.beam.TextureLength = (to - from).Magnitude / V.Picture
-			link.beam:SetTextureOffset((-V.Runs * (now - t0) / V.Picture) % 1)
-			link.beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.17, V.Alpha), NumberSequenceKeypoint.new(0.84, V.Alpha), NumberSequenceKeypoint.new(1, 1) })
-			link.beam.Enabled = true
+			while done < count and now - t0 >= seconds * done / count do
+				beat(if count > 1 then done / (count - 1) else 0)
+				done += 1
+			end
+			return done < count
+		end,
+		done = function() end,
+	})
+end
+
+---------------------------------------------------------------------------
+-- The body gives way before the water: it leans the way the water goes, at once, and comes back slowly
+---------------------------------------------------------------------------
+local function yield(m: Mark, way: Vector3, degrees: number, holds: number, sinks: number)
+	local t0 = os.clock()
+	m.busy = t0
+	local own = m.root.CFrame
+	local right, back = way:Dot(own.RightVector), -way:Dot(own.LookVector)
+	local lean = { back * degrees, 0, -right * degrees }
+	local head = { back * degrees * 0.7, 0, -right * degrees * 0.8 }
+	kit.host.run({
+		step = function(now: number): boolean
+			if m.busy ~= t0 or not m.root:IsDescendantOf(workspace) then return false end
+			local t = now - t0
+			local w = math.min(1, t / 0.05) * (1 - smooth((t - holds) / 0.3))
+			if t > holds + 0.3 then return false end
+			StrikeHeavy.pull(m.target, "W", lean, w)
+			StrikeHeavy.pull(m.target, "N", head, w)
+			if sinks > 0 then StrikeHeavy.buckle(m.target, sinks * w) end
 			return true
 		end,
 		done = function()
-			kit.giveAll({ link })
-			if sleeves[body] == own then sleeves[body] = nil end
-			kit.release(V)
+			if m.busy == t0 then StrikeHeavy.letGo(m.target) end
 		end,
 	})
 end
 
--- What has pressed them runs back into the blade, from the body to the steel and gone.
-local function home(row: any, root: BasePart, sleeve: Sleeve?, count: number, wide: number)
-	local H = row.Home
-	local body = if sleeve then sleeve.body else nil
-	if not body then return end
-	local base, tip = bladeOf(body)
-	if not base or not tip then return end
-	for i = 1, count do
-		local link = kit.takeLink(kit.image("SeaWhip"), dull(row.Sleeve.Tint, row.Sleeve.Night), row.Sleeve.Emission, 0.5, 10)
-		local t0 = os.clock() + H.Apart * (i - 1)
-		local a = 2 * math.pi * (i - 0.5) / count
-		kit.host.run({
-			step = function(now: number): boolean
-				local t = now - t0
-				if t < 0 then return true end
-				local u = t / H.Seconds
-				if u >= 1 or not tip:IsDescendantOf(workspace) then return false end
-				local goal = base.WorldPosition:Lerp(tip.WorldPosition, 0.25 + 0.6 * i / count)
-				local axis = unit(goal - root.Position, UP)
-				local n = aside(axis)
-				local bow = (n * math.cos(a) + axis:Cross(n) * math.sin(a)) * H.Bow
-				local start = root.Position + bow * 0.5
-				local function at(k: number): Vector3 return start:Lerp(goal, k) + bow * (4 * k * (1 - k) * 0.6) end
-				local head, tail = 1 - (1 - math.min(1, u / 0.55)) ^ 2, smooth((u - 0.3) / 0.7)
-				local p, q = at(tail), at(math.max(head, tail + 0.02))
-				local x0, x1 = unit(at(tail + 0.05) - at(tail - 0.05), axis), unit(at(head + 0.05) - at(head - 0.05), axis)
-				local long = (q - p).Magnitude
-				link.a0.WorldCFrame, link.a1.WorldCFrame = CFrame.fromMatrix(p, x0, aside(x0)), CFrame.fromMatrix(q, x1, aside(x1))
-				link.beam.CurveSize0, link.beam.CurveSize1 = long / 3, long / 3
-				link.beam.FaceCamera = true
-				link.beam.Width0, link.beam.Width1 = wide * (1 - 0.6 * u), wide * 0.6
-				link.beam.TextureLength = math.max(long / row.Sleeve.Picture, 0.01)
-				link.beam:SetTextureOffset((-t * 60 / row.Sleeve.Picture) % 1)
-				link.beam.Transparency = NumberSequence.new(0)
-				link.beam.Enabled = true
-				return true
-			end,
-			done = function()
-				kit.giveAll({ link })
-				if sleeve then sleeve.swell = 1 end
-			end,
-		})
-	end
+---------------------------------------------------------------------------
+-- Breaker: the wave the blade carries. The blade stops on them, the water does not.
+---------------------------------------------------------------------------
+local function breaker(row: any, m: Mark, n: number, cut: Vector3, away: Vector3)
+	local B = row.Breaker
+	local q = kit.host.level()
+	local way = unit(cut * FLAT * 0.92 + away * 0.38, away)
+	local tilt = math.clamp(cut.Y, -0.5, 0.5)
+	local middle = m.root.Position
+	local high, size = B.High[n], B.Size[n]
+	beats(B.Beats[q], B.Seconds, function(k: number)
+		-- its front runs on beat by beat, and rises as it runs; what comes last is lower and torn
+		local front = middle + way * lerp(B.From, B.Reach, k)
+		local tall = high * (0.55 + 0.45 * math.sin(math.pi * math.min(1, 0.25 + k)))
+		for i = 1, B.Each[q] do
+			local h = (i - 0.5) / B.Each[q]
+			local at = front + away * some(-0.35, 0.65) * B.Deep + UP * (B.Foot + tall * h + tilt * lerp(B.From, B.Reach, k))
+			-- the top is thrown over: it goes faster and up, the foot is dragged along
+			local dir = unit(way + UP * (B.Curl * (h * 2 - 0.55) + tilt * 0.5), way)
+			kit.burst(row, { if h < 0.45 then "Foot" else "Rush" }, at, dir, Vector3.zero, 1, size * some(0.85, 1.15) * (1.1 - 0.25 * h))
+		end
+		if q >= 2 then kit.burst(row, { "Mist" }, front + UP * (tall * 0.6 + B.Foot), unit(way + UP * 0.4, way), way * 8, 1, size * 0.8) end
+	end)
+	yield(m, way, B.Lean[n], 0.12, 0)
 end
 
 ---------------------------------------------------------------------------
--- The deep: a ball of it shuts round them, inwards, and crushes
+-- Burst main: one jet, dead straight, on and off at once
 ---------------------------------------------------------------------------
-local function crush(row: any, m: Mark, n: number, sleeve: Sleeve?, much: number)
-	local D = row.Deep
+local function main(row: any, m: Mark, cut: Vector3, away: Vector3)
+	local J = row.Main
 	local q = kit.host.level()
-	local from, to, shuts, holds = D.From[n], D.To[n], D.Shuts[n], D.Holds[n]
+	local way = unit(away + UP * math.clamp(cut.Y, 0, 1) * J.Up + cut * FLAT * 0.25, away)
 	local links = {}
-	for i, spec in D.Layers do
-		if q >= spec.Level then links[i] = kit.takeLink(kit.image(spec.Picture), dull(D.Tint, D.Night), 0, spec.Z, 1) end
+	for i, spec in J.Layers do
+		if q >= spec.Level then links[i] = kit.takeLink(kit.image("SeaJet"), tint(), 0, spec.Z, 8) end
 	end
-	local b = if much > 0 then { dark = 0, hard = 0, ease = 0, look = row.Screen } else nil
-	if b then shades[m] = b end
 	local t0 = os.clock()
-	local shut = false
-	m.busy = t0
+	local lasts = J.Opens + J.Runs
 	kit.host.run({
 		step = function(now: number): boolean
 			local t = now - t0
-			local out = (t - shuts - holds) / D.Ends
-			if out >= 1 or not m.root:IsDescendantOf(workspace) then return false end
-			-- it comes in from all sides at once, stops dead on them, gives a hand's breadth and presses on
-			local k = math.clamp(t / shuts, 0, 1)
-			local size = lerp(from, to, k ^ 3)
-			if k >= 1 then
-				local p = (t - shuts) / holds
-				size = to * (1 + D.Gives * math.sin(math.min(1, p * 2.5) * math.pi) * math.max(0, 1 - p) - D.Presses * math.clamp(p, 0, 1) ^ 2)
-			end
-			size *= 1 - smooth(out) ^ 1.3
-			local camera = workspace.CurrentCamera
-			if camera then
-				-- it rises behind them, clear of the one who strikes, and shuts on them; its skin gives a little, never round as glass
-				local middle = m.root.Position + m.away * (D.Behind * from * (1 - k ^ 2))
-				local bend = 0.035 * math.sin(now * 23) * (1 - 0.5 * k)
-				local up, right = camera.CFrame.UpVector, camera.CFrame.RightVector
-				for i, link in links do
-					local spec = D.Layers[i]
-					-- it is wound tighter as it shuts
-					local a = spec.Turns * (1 - (1 - k) ^ 2) + spec.Turns * 0.5 * math.max(0, t - shuts)
-					local v = up * math.cos(a) + right * math.sin(a)
-					local w = right * math.cos(a) - up * math.sin(a)
-					link.a0.WorldCFrame, link.a1.WorldCFrame = CFrame.fromMatrix(middle + v * size * (1 - bend), -v, w), CFrame.fromMatrix(middle - v * size * (1 - bend), -v, w)
-					link.beam.FaceCamera = true
-					link.beam.Width0, link.beam.Width1 = size * 2 * (1 + bend), size * 2 * (1 + bend)
-					link.beam.Transparency = NumberSequence.new(lerp(spec.Alpha[1], spec.Alpha[2], k))
-					link.beam.Enabled = true
-				end
-			end
-			if k >= 1 and not shut then
-				shut = true
-				kit.burst(row, { "Bead" }, m.root.Position, m.away, Vector3.zero, 0.5 + 0.3 * n, 1)
-				waver(row, function(): Vector3? return m.root.Position + m.away * 14 * (os.clock() - t0) end, to * 2.4, 0.3)
-			end
-			-- the body is pressed together: arms in, head down, knees give
-			local weight = D.Press[n] * k * (1 - smooth(out))
-			if m.busy == t0 then
-				for key, angles in row.Pressed do StrikeHeavy.pull(m.target, key, angles, weight) end
-				StrikeHeavy.buckle(m.target, D.Sinks[n] * k * (1 - smooth(out)))
-			end
-			if b then
-				b.dark = much * k * (1 - smooth(out))
-				grade()
+			local gone = (t - lasts) / J.Shuts
+			if gone >= 1 or not m.root:IsDescendantOf(workspace) then return false end
+			local hit = m.root.Position
+			local start = hit + way * J.From
+			local open = math.min(1, (t + 1 / 60) / J.Opens)
+			-- shut: its end flies after its head
+			local p, e = start + way * (J.Long - J.From) * math.max(0, gone) ^ 0.8, start + way * (J.Long - J.From) * open
+			local x = unit(e - p, way)
+			for i, link in links do
+				local spec = J.Layers[i]
+				link.a0.WorldCFrame, link.a1.WorldCFrame = CFrame.fromMatrix(p, x, aside(x)), CFrame.fromMatrix(e, x, aside(x))
+				link.beam.FaceCamera = true
+				link.beam.CurveSize0, link.beam.CurveSize1 = 0, 0
+				-- under pressure its width shivers, its line never bends
+				local wide = spec.Wide * (1.25 - 0.25 * math.min(1, t / 0.06)) * (1 + 0.05 * math.sin(now * 170 + i)) * (1 - 0.5 * math.max(0, gone))
+				link.beam.Width0, link.beam.Width1 = wide * 0.55, wide * 1.5
+				link.beam.TextureLength = math.max((e - p).Magnitude / J.Picture, 0.01)
+				link.beam:SetTextureOffset((-J.Speed * t / J.Picture + i * 0.4) % 1)
+				link.beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, math.max(spec.Alpha, 0.1)), NumberSequenceKeypoint.new(0.15, spec.Alpha), NumberSequenceKeypoint.new(0.5, lerp(spec.Alpha, 1, 0.15)), NumberSequenceKeypoint.new(1, 1) })
+				link.beam.Enabled = true
 			end
 			return true
 		end,
@@ -2526,16 +2490,100 @@ local function crush(row: any, m: Mark, n: number, sleeve: Sleeve?, much: number
 			local all = {}
 			for _, link in links do table.insert(all, link) end
 			kit.giveAll(all)
+		end,
+	})
+	local side = unit(way:Cross(UP), Vector3.xAxis)
+	local over = side:Cross(way)
+	local turn = math.random() * 6
+	beats(J.Beats[q], lasts, function(k: number)
+		if not m.root:IsDescendantOf(workspace) then return end
+		local at = m.root.Position
+		-- where it meets them it can only go sideways; the rest tears past them, out behind their back
+		for i = 1, if q >= 2 then 2 else 1 do
+			local a = (k * 9 + i + math.random()) * math.pi
+			local out = side * math.cos(a) + over * math.sin(a)
+			kit.burst(row, { "Side" }, at - way * J.Side + out * 0.5, out, Vector3.zero, 1, some(0.8, 1.2))
+		end
+		-- drops along the whole of it, so that it is water and no ribbon
+		if q >= 2 then
+			local a = turn + k * 23
+			kit.burst(row, { "Skin" }, at + way * some(J.From, 1) + (side * math.cos(a) + over * math.sin(a)) * 0.35, way, Vector3.zero, 1, some(0.8, 1.2))
+		end
+		local a = turn + k * 14
+		kit.burst(row, if q >= 2 and k < 0.8 then { "Past", "Mist" } else { "Past" }, at + way * J.Past + (side * math.cos(a) + over * math.sin(a)) * 0.6, way, Vector3.zero, 1, some(0.85, 1.2))
+	end)
+	yield(m, way, J.Lean, lasts, 0)
+end
+
+---------------------------------------------------------------------------
+-- Wall: all of it stopped dead, and only one way left
+---------------------------------------------------------------------------
+local function wall(row: any, m: Mark, foot: Vector3, away: Vector3, much: number)
+	local W = row.Wall
+	local q = kit.host.level()
+	local side = unit(away:Cross(UP), Vector3.xAxis)
+	local base = foot + away * W.Behind
+	local t0 = os.clock()
+	local links = {}
+	for i = 1, W.From[q] do links[i] = kit.takeLink(kit.image("SeaJet"), tint(), 0, -0.4 - 0.25 * i, 8) end
+	local b = if much > 0 then { dark = 0, hard = 0, ease = 0, look = row.Screen } else nil
+	if b then shades[m] = b end
+	local life = W.Up + W.Stands + W.Tears
+	kit.host.run({
+		step = function(now: number): boolean
+			local t = now - t0
+			if t >= life then return false end
+			for i, link in links do
+				local C = W.Columns[i]
+				local late = t - 0.018 * (i - 1)
+				if late < 0 then continue end
+				-- up as if shot, slower and slower; then its foot leaves the ground and it tears from below
+				local up = 1 - (1 - math.min(1, late / W.Up)) ^ 2
+				local tear = math.clamp((late - W.Up - W.Stands) / W.Tears, 0, 1)
+				local head, tail = C.High * (up + 0.12 * late / life), C.High * 0.85 * smooth(tear)
+				local at = base + side * C.At
+				local out = unit(UP + side * C.At * 0.05 + away * 0.08, UP)
+				local p, e = at + out * tail, at + out * math.max(head, tail + 0.3)
+				local n = unit(side, Vector3.xAxis)
+				link.a0.WorldCFrame, link.a1.WorldCFrame = CFrame.fromMatrix(p, out, unit(n - out * n:Dot(out), n)), CFrame.fromMatrix(e, out, unit(n - out * n:Dot(out), n))
+				link.beam.FaceCamera = true
+				link.beam.CurveSize0, link.beam.CurveSize1 = 0, 0
+				local wide = C.Wide * (1 + 0.5 * tear)
+				link.beam.Width0, link.beam.Width1 = wide, wide * 0.6
+				link.beam.TextureLength = (e - p).Magnitude / W.Picture
+				link.beam:SetTextureOffset((-W.Speed * t * (1 - 0.45 * t / life) / W.Picture + i * 0.37) % 1)
+				local clear = lerp(W.Alpha, 1, tear ^ 1.4)
+				link.beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, lerp(clear, 1, math.min(1, tear * 3))), NumberSequenceKeypoint.new(0.2, clear), NumberSequenceKeypoint.new(0.6, clear), NumberSequenceKeypoint.new(1, 1) })
+				link.beam.Enabled = true
+			end
+			if b then
+				b.dark = much * smooth(t / 0.09) * (1 - smooth((t - 0.12) / (life - 0.12)))
+				grade()
+			end
+			return true
+		end,
+		done = function()
+			kit.giveAll(links)
 			if b then
 				shades[m] = nil
 				grade()
 			end
-			if m.busy == t0 then StrikeHeavy.letGo(m.target) end
 		end,
 	})
-	after(shuts + holds, function()
-		if m.root:IsDescendantOf(workspace) then home(row, m.root, sleeve, row.Home.Count[n][q], row.Home.Wide[n]) end
+	beats(W.Beats[q], W.Seconds, function(k: number)
+		for i = 1, W.Each[q] do
+			-- the middle first and highest, its ends later and lower
+			local s = ((i - 0.5) / W.Each[q] * 2 - 1) * (0.35 + 0.65 * math.min(1, k * 1.6)) + some(-0.12, 0.12)
+			local tall = math.exp(-s * s * 1.9)
+			local at = base + side * s * W.Half + away * some(-0.3, 0.3) + UP * (0.5 + 1.6 * tall * math.random())
+			kit.burst(row, { if tall > 0.8 then "Peak" elseif tall > 0.45 then "Up" else "Low" }, at, unit(UP + side * s * 0.12 + away * some(-0.02, 0.12), UP), Vector3.zero, 1, lerp(W.Size[2], W.Size[1], tall) * some(0.75, 1.1))
+		end
+		if k < 0.6 then
+			for _, s in { -1, 1 } do kit.burst(row, { "Side", "Mist" }, base + side * s * 1.4 + UP * 0.9, unit(side * s + away * 0.5 + UP * 0.45, UP), Vector3.zero, 1, 1.2) end
+		end
 	end)
+	waver(row, function(): Vector3? return base + UP * (3 + 22 * (os.clock() - t0)) end, 6, 0.4)
+	yield(m, unit(away + UP * 0.3, away), W.Lean, 0.3, W.Sinks)
 end
 
 ---------------------------------------------------------------------------
@@ -2543,12 +2591,30 @@ end
 ---------------------------------------------------------------------------
 StrikeSea.element = {
 	start = function(s: any)
-		local mine = sleeves[s.body]
-		s.wide = 1 + s.row.Sleeve.Swells * math.min(3, if mine then mine.hits else 0) -- the more hits, the more of the sea goes with the blade
+		s.wide = 1
+		s.flung, s.flown, s.fedAt = 0, 0, os.clock()
+		swings[s.body] = s
 		StrikeHeavy.band(s)
-		hold(s)
 	end,
-	feed = function(s: any, at: Vector3, base: Vector3) StrikeHeavy.feed(s, at, base) end,
+	-- water flies off the blade, more the faster it goes
+	feed = function(s: any, at: Vector3, base: Vector3)
+		local F = s.row.Fling
+		local tips = s.tips
+		local last = if tips then tips[#tips] else nil
+		StrikeHeavy.feed(s, at, base)
+		thrusts[s.body] = unit(at - base, UP)
+		if not last or not s.velocity or s.halted then return end
+		local step = at - last
+		s.flown += step.Magnitude
+		if s.flown < F.Every or s.flung >= F.Most[kit.host.level()] or s.velocity.Magnitude < F.Speed then return end
+		s.flown = 0
+		local out = unit(at - base, UP)
+		local spot = at:Lerp(base, math.random() * 0.8)
+		local own = kit.rootOf(s.body)
+		if own and ((spot - own.Position) * FLAT).Magnitude < F.Clear then return end
+		s.flung += 1
+		kit.burst(s.row, { "Fling" }, spot, unit(unit(step, out) + out * 0.35, out), Vector3.zero, 1, some(0.7, 1.2))
+	end,
 	stop = function(_: any) end,
 	hit = function(_: any, row: any, info: HitInfo)
 		local root = kit.rootOf(info.target)
@@ -2560,31 +2626,39 @@ StrikeSea.element = {
 		local m = marks[info.target]
 		if not m or m.over then
 			if not kit.claim(row) then return end
-			local made: Mark = { target = info.target, root = root, away = away, hits = 0, last = now, busy = 0, over = false }
+			local made: Mark = { target = info.target, root = root, hits = 0, last = now, busy = 0, over = false }
 			m = made
 			marks[info.target] = made
-			after(row.Lasts, function()
-				local function free()
-					if os.clock() - made.last < row.Lasts then
-						after(row.Lasts - (os.clock() - made.last), free)
-						return
-					end
-					made.over = true
-					if marks[made.target] == made then marks[made.target] = nil end
-					kit.release(row)
+			local function free()
+				if os.clock() - made.last < row.Lasts then
+					after(row.Lasts - (os.clock() - made.last), free)
+					return
 				end
-				free()
-			end)
+				made.over = true
+				if marks[made.target] == made then marks[made.target] = nil end
+				kit.release(row)
+			end
+			after(row.Lasts, free)
 		end
 		m.hits += 1
-		m.last, m.away = now, away
-		local n = if big then 4 else math.min(3, m.hits)
-		local sleeve = if info.attacker then sleeves[info.attacker] else nil
-		if sleeve then sleeve.hits = math.min(3, m.hits) end
-		crush(row, m, n, sleeve, if big then share(row, root.Position, info) else 0)
-		if big then m.hits = 0 end
-		local foot = help.groundUnder(root.Position, if info.attacker then { info.target, info.attacker } else { info.target })
-		after(row.Deep.Shuts[n], function() help.touch("Press", foot, { Size = row.Send.Size * n / 4, Strength = if big then row.Send.Strength else 0.25 + 0.1 * n, Seconds = row.Send.Seconds }) end)
+		m.last = now
+		-- the blade stops on them; its water does not hang in the air with it
+		local swing = if info.attacker then swings[info.attacker] else nil
+		if swing then swing.halted = true end
+		local n = math.min(3, m.hits)
+		local cut = StrikeHeavy.cutOf(info) or unit(away:Cross(UP), Vector3.xAxis)
+		local points = if info.attacker then thrusts[info.attacker] else nil
+		local thrust = points ~= nil and cut:Dot(points) > 0.8
+		if big then
+			local foot = help.groundUnder(root.Position, if info.attacker then { info.target, info.attacker } else { info.target })
+			wall(row, m, foot, away, share(row, root.Position, info))
+			help.touch("Press", foot, { Size = row.Send.Size, Strength = row.Send.Strength, Seconds = row.Send.Seconds })
+			m.hits = 0
+		elseif thrust or n == 3 or cut.Y > row.Rising then
+			main(row, m, cut, away)
+		else
+			breaker(row, m, n, cut, away)
+		end
 	end,
 }
 
@@ -2600,7 +2674,8 @@ end
 
 function StrikeSea.stop()
 	table.clear(marks)
-	table.clear(sleeves)
+	table.clear(swings)
+	table.clear(thrusts)
 end
 
 return StrikeSea
@@ -6024,9 +6099,9 @@ local StrikeData = {
 		FireDry = 0, -- [fire_dry.png] ground the heat has killed
 		FirePillar = 0, -- [fire_pillar.png] 4x4 flipbook: the fire gets out
 		-- The heavy sea strike, made by roblox/models/strikefx/sea_textures.py (out/heavy), all in their own colours. While one is 0 the sea keeps its combo look.
-		SeaWhip = 0, -- [sea_whip.png] water held tight, tiles along it
-		SeaDeep = 0, -- [sea_deep.png] the deep that closes on them, behind them
-		SeaSkin = 0, -- [sea_skin.png] its skin in front of them, lines of pressure
+		SeaTorn = 0, -- [sea_torn.png] thrown water that tears, 4 x 4 flipbook, flies upwards
+		SeaJet = 0, -- [sea_jet.png] water let out under all its weight, tiles along it
+		SeaMist = 0, -- [sea_mist.png] what the wind tears off it
 		SeaBand = 0, -- [sea_band.png] the water a blade drags, tiles along it
 		-- The heavy holy strike, made by roblox/models/strikefx/holy_textures.py (out/heavy). While one is 0 holy keeps its combo look.
 		HolyChain = 0, -- [holy_chain.png] four links of a golden chain, tiles along it
@@ -6501,7 +6576,7 @@ local swings: { [Model]: Swing } = setmetatable({}, { __mode = "k" }) :: any
 local flashTimes: { number } = {}
 local flashedAt: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
 local splashes: { any } = {}
-local WARM = { "StrikeCut", "FireStrikeFlame", "StrikeGlow", "StormStrikeBolt", "SeaStrikeWater", "SeaStrikeFoam", "SeaStrikeDrop", "HolyStrikeShaft", "BloodStrikeSplash", "Starburst", "Core", "Spark", "Dust", "FireStrikeLickA", "FireStrikeLickB", "FireStrikeGround", "SeaStrikeSkin", "HolyStrikeWedge", "HolyStrikeStar", "BreathFrostCloud", "StormBoltA", "StormBoltB", "StormBoltC", "StormArcA", "StormMark", "StormCutCloud", "StormCutVeins", "StormScorch", "StormChar", "StormRing", "StormBurst", "StormSmoke", "FireTongue", "FireBlade", "FireEdge", "FireWake", "FireEaten", "FireDry", "FirePillar", "SeaWhip", "SeaDeep", "SeaSkin", "SeaBand", "HolyChain", "HolyCuff", "HolyShaft", "HolyFall", "HolyPool", "HolyBand", "BloodBand", "BloodThread", "BloodCoat", "BloodPool", "NaturePetal", "NaturePetalStream", "NatureLeaf", "NatureLeafStream", "NatureNeedle", "NatureNeedleStream", "NatureSeed", "NatureSeedStream", "NatureBloom", "NatureBloomStream", "DeathBand", "DeathBound", "DeathRot", "DeathShred", "DeathFlash", "PlainBand", "PlainLine", "PlainGrass", "PlainArc", "ForceCap", "ForceRing", "ForceCrater", "ForceBand", "AshInk", "AshFlake", "AshGround", "AshBand" }
+local WARM = { "StrikeCut", "FireStrikeFlame", "StrikeGlow", "StormStrikeBolt", "SeaStrikeWater", "SeaStrikeFoam", "SeaStrikeDrop", "HolyStrikeShaft", "BloodStrikeSplash", "Starburst", "Core", "Spark", "Dust", "FireStrikeLickA", "FireStrikeLickB", "FireStrikeGround", "SeaStrikeSkin", "HolyStrikeWedge", "HolyStrikeStar", "BreathFrostCloud", "StormBoltA", "StormBoltB", "StormBoltC", "StormArcA", "StormMark", "StormCutCloud", "StormCutVeins", "StormScorch", "StormChar", "StormRing", "StormBurst", "StormSmoke", "FireTongue", "FireBlade", "FireEdge", "FireWake", "FireEaten", "FireDry", "FirePillar", "SeaTorn", "SeaJet", "SeaMist", "SeaBand", "HolyChain", "HolyCuff", "HolyShaft", "HolyFall", "HolyPool", "HolyBand", "BloodBand", "BloodThread", "BloodCoat", "BloodPool", "NaturePetal", "NaturePetalStream", "NatureLeaf", "NatureLeafStream", "NatureNeedle", "NatureNeedleStream", "NatureSeed", "NatureSeedStream", "NatureBloom", "NatureBloomStream", "DeathBand", "DeathBound", "DeathRot", "DeathShred", "DeathFlash", "PlainBand", "PlainLine", "PlainGrass", "PlainArc", "ForceCap", "ForceRing", "ForceCrater", "ForceBand", "AshInk", "AshFlake", "AshGround", "AshBand" }
 local WARM_AFTER, WARM_AGAIN = 2, 300 -- seconds after a spawn, and at least this long between two warm-ups
 local WARM_SECONDS, WARM_SIZE, WARM_COLUMNS, WARM_CLEAR = 12, 3, 5, 0.98 -- how long, studs per image, images side by side, how clear
 
@@ -9708,7 +9783,7 @@ UI.Strike = {
 	Cut = hex("#FFFFFF"), -- the plain strike
 	FireDeep = hex("#801405"), Fire = hex("#F25210"), FireHot = hex("#FFAE40"), FireCore = hex("#FFEBBF"),
 	Storm = hex("#B8B4E8"), StormGlow = hex("#9985FF"), StormCore = hex("#F7F5FF"), StormLight = hex("#7A55FF"),
-	SeaDeep = hex("#1A476B"), Sea = hex("#3D8AAD"), SeaPale = hex("#9ED6E6"), SeaFoam = hex("#F0F7F5"),
+	SeaDeep = hex("#1A476B"), Sea = hex("#3D8AAD"), SeaPale = hex("#9ED6E6"), SeaFoam = hex("#F0F7F5"), SeaShade = hex("#9DBDCB"),
 	Frost = hex("#8CC4DC"), FrostPale = hex("#DCF0F7"), -- a creature's cold breath and its ice
 	Holy = UI.Color.CastGold, HolyLight = hex("#FFA63D"), HolyCore = hex("#FFF0CC"), -- the light it throws (orange, or grass turns olive), the hot middle
 	Leaf = hex("#57A05C"), LeafPale = hex("#D8F0DC"), Soil = hex("#6B5236"), Petal = hex("#FFD9E3"), PetalDeep = hex("#F5A9C0"), -- nature: petals over a meadow

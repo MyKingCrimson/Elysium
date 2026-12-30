@@ -60,7 +60,7 @@ UI.Strike = {
 	Cut = hex("#FFFFFF"), -- the plain strike
 	FireDeep = hex("#801405"), Fire = hex("#F25210"), FireHot = hex("#FFAE40"), FireCore = hex("#FFEBBF"),
 	Storm = hex("#B8B4E8"), StormGlow = hex("#9985FF"), StormCore = hex("#F7F5FF"), StormLight = hex("#7A55FF"),
-	SeaDeep = hex("#1A476B"), Sea = hex("#3D8AAD"), SeaPale = hex("#9ED6E6"), SeaFoam = hex("#F0F7F5"),
+	SeaDeep = hex("#1A476B"), Sea = hex("#3D8AAD"), SeaPale = hex("#9ED6E6"), SeaFoam = hex("#F0F7F5"), SeaShade = hex("#9DBDCB"),
 	Frost = hex("#8CC4DC"), FrostPale = hex("#DCF0F7"), -- a creature's cold breath and its ice
 	Holy = UI.Color.CastGold, HolyLight = hex("#FFA63D"), HolyCore = hex("#FFF0CC"), -- the light it throws (orange, or grass turns olive), the hot middle
 	Leaf = hex("#57A05C"), LeafPale = hex("#D8F0DC"), Soil = hex("#6B5236"), Petal = hex("#FFD9E3"), PetalDeep = hex("#F5A9C0"), -- nature: petals over a meadow

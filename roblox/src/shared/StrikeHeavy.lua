@@ -144,7 +144,7 @@ local function band(cut: any)
 	local t0 = os.clock()
 	kit.host.run({
 		step = function(now: number): boolean
-			if cut.done and not over then over = now end
+			if (cut.done or cut.halted) and not over then over = now end -- halted: the school lets it go before the swing is over
 			local u = if over then (now - over) / W.Life else 0
 			if u >= 1 then return false end
 			local n = #tips

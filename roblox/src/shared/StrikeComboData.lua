@@ -105,31 +105,48 @@ return {
 	},
 
 	-- The sea as a heavy strike (owner, Dec 30: the pressure of the ocean, the weapon a whip of water): StrikeSea draws it.
-	seaHeavy = { -- the weight of the deep (owner, Dec 30: no whip, no pool, nothing spilled on land; the power of the sea itself)
-		Name = "Sea", Element = "SeaHeavy", OwnHit = true, NoSparks = true, NoDust = true, BigFrom = BigFrom,
-		Needs = { "SeaWhip", "SeaDeep", "SeaSkin", "SeaBand" },
+	seaHeavy = { -- the power of the sea in your hands (owner, Dec 30: a mix of the burst main, the wave on the wall and the breaker, fitted to the swings; no whip, no pool)
+		Name = "Sea", Element = "SeaHeavy", OwnHit = true, NoLines = true, NoSparks = true, NoDust = true, BigFrom = BigFrom,
+		Needs = { "SeaTorn", "SeaJet", "SeaMist", "SeaBand" },
 		Cut = { Body = S.SeaPale, Rim = S.SeaFoam, Linger = { 0.05, 0.06 }, Width = 0.1, Emission = 0.1 },
 		Along = 1, Cap = { [0] = 1, 2, 3, 4 }, Lasts = 1.5, -- struck ones at once; seconds a combo waits for its next hit
-		Wake = { -- one heavy body of water behind the blade, with a hard lip
-			Element = "SeaWake", Cap = { [0] = 1, 2, 4, 6 }, Pieces = { [0] = 5, 8, 12, 16 }, Piece = 1.1, Picture = 11, Life = 0.17, Swell = -0.3, Clear = { 0.7, 2.4, 0.12 }, Lean = 0.5, Corner = 0.8,
-			Layers = { { Picture = "SeaBand", Tint = WHITE, Dull = 0.5, Emission = 0, Wide = 2.3, Out = 0.35, Alpha = 0, Ends = 1, Z = 0, Flow = 0.6 } },
+		Wake = { -- the water the blade drags: a hard white lip, torn behind it
+			Element = "SeaWake", Cap = { [0] = 1, 2, 4, 6 }, Pieces = { [0] = 5, 8, 12, 16 }, Piece = 1.1, Picture = 9, Life = 0.08, Swell = 0.25, Clear = { 0.7, 2.4, 0.12 }, Lean = 0.5, Corner = 0.8, Crescent = true,
+			Layers = { { Picture = "SeaBand", Tint = WHITE, Dull = 0.5, Emission = 0, Wide = 2.4, Out = 0.3, Alpha = 0, Ends = 1, Z = 0, Flow = -2.5 } },
 		},
-		Sleeve = { -- the water on the blade, rigid with it
-			Element = "SeaWhip", Cap = { [0] = 1, 2, 4, 6 }, Wide = { 0.7, 0.95, 1.2, 1.45 }, Over = 0.7, Alpha = 0, Grows = 14, Swell = 0.35, Settles = 0.25, Swells = 0.12, Stays = 0.8, Ebbs = 0.22, Picture = 9, Runs = 14, -- studs after 0 to 3 hits, beyond the point; how much it swells when water comes home, seconds; the wake that much wider per hit; seconds it stays, runs out
-			Tint = Color3.fromRGB(108, 136, 160), Night = 0.4, Emission = 0,
+		Fling = { Speed = 60, Every = 1.3, Most = { [0] = 0, 4, 8, 12 }, Clear = 3 }, -- torn off the blade while it is faster than Speed (studs a second), one mass every so many studs; never within Clear studs of the one who strikes
+		Rising = 0.5, -- a cut that goes up by this share is a burst main; so is a thrust, and the third hit whatever its cut
+		-- Breaker: a level or falling cut carries a breaking wave on, through them, after the blade has stopped on them
+		Breaker = {
+			Seconds = 0.12, Beats = { [0] = 1, 3, 5, 7 }, Each = { [0] = 1, 2, 4, 6 }, From = -2.6, Reach = 6, Deep = 2.6, High = { 2.6, 3.4, 4 }, Foot = -1.7, -- for how long, how often, how many masses a beat; starts so far before them, its front runs so far on; how deep and how tall it stands (first, second, third hit)
+			Curl = 0.35, Size = { 0.85, 1, 1.15 }, Lean = { 24, 30, 34 },
 		},
-		Deep = { -- the ball that shuts: Behind = how far behind them its middle starts (share of its radius); radius from where to where, seconds, by first, second, third hit and the last
-			Behind = 0.35, From = { 3.6, 4, 4.5, 6.6 }, To = { 2.1, 2.35, 2.6, 3.5 }, Shuts = { 0.05, 0.05, 0.055, 0.11 }, Holds = { 0.07, 0.08, 0.1, 0.3 }, Ends = 0.12, Gives = 0.07, Presses = 0.14,
-			Press = { 0.45, 0.6, 0.75, 1 }, Sinks = { 0.15, 0.25, 0.4, 0.9 }, Tint = WHITE, Night = 0.5,
-			Layers = { { Picture = "SeaDeep", Level = 1, Z = -1.6, Alpha = { 0.12, 0 }, Turns = 0.4 }, { Picture = "SeaSkin", Level = 0, Z = 1.8, Alpha = { 0.3, 0 }, Turns = -0.7 } }, -- the ball behind them, its skin in front
+		-- Main: dead straight, white, opened like a tap and shut as hard
+		Main = {
+			Opens = 0.03, Runs = 0.2, Shuts = 0.07, Long = 17, From = -2.4, Speed = 170, Picture = 13, Up = 0.55, Lean = 40,
+			Layers = { { Wide = 1.9, Z = 0.3, Level = 0, Alpha = 0 }, { Wide = 3.4, Z = -0.6, Level = 2, Alpha = 0.45 } },
+			Beats = { [0] = 1, 3, 5, 8 }, Side = 0.9, Past = 1.2, -- how often water is thrown while it runs: sideways where it meets them, on behind their back
 		},
-		Pressed = { N = { -30, 0, 0 }, W = { -16, 0, 0 }, RS = { 20, 0, -14 }, LS = { 20, 0, 14 }, RE = { 62, 0, 0 }, LE = { 62, 0, 0 } }, -- arms are pressed to the body, the head goes down
-		Home = { Count = { { [0] = 0, 1, 1, 2 }, { [0] = 0, 1, 2, 2 }, { [0] = 0, 1, 2, 3 }, { [0] = 1, 2, 4, 5 } }, Wide = { 0.6, 0.7, 0.8, 1.2 }, Seconds = 0.2, Apart = 0.02, Bow = 1.7 }, -- streams that go back into the blade
-		Air = { Most = { [0] = 0, 0, 3, 5 }, Beyond = 0.8, Rise = -1 },
-		Screen = { From = 1, Near = 35, Far = 70, Dark = { -0.13, 0.1, -0.2 }, DarkNight = { -0.03, 0.04, -0.15 }, Hard = { 0, 0, 0 }, HardNight = { 0, 0, 0 }, After = { 0, 0, 0 }, Tint = Color3.new(0.84, 0.95, 1) },
+		-- Wall: the last blow. A wave that is stopped dead and has only one way left, straight up
+		Wall = {
+			Seconds = 0.15, Beats = { [0] = 2, 4, 6, 9 }, Each = { [0] = 1, 2, 5, 8 }, Half = 3.4, Behind = 0.5, Size = { 1.5, 0.9 }, Lean = 46, Sinks = 0.8, -- half its breadth across the blow, studs behind the middle of them, size in its middle and at its ends
+			Columns = { { At = 0, High = 19, Wide = 3.6 }, { At = -1.7, High = 13, Wide = 3 }, { At = 1.8, High = 11, Wide = 3 }, { At = 0.6, High = 8, Wide = 4.4 } }, From = { [0] = 1, 2, 3, 4 }, -- the mass in its middle: how many, by quality
+			Up = 0.09, Stands = 0.1, Tears = 0.24, Speed = 120, Picture = 14, Alpha = 0.05,
+		},
+		Air = { Most = { [0] = 0, 0, 3, 5 }, Beyond = 0.8, Rise = 2 },
+		Screen = { From = 1, Near = 35, Far = 70, Dark = { -0.045, 0.05, -0.1 }, DarkNight = { -0.02, 0.03, -0.1 }, Hard = { 0, 0, 0 }, HardNight = { 0, 0, 0 }, After = { 0, 0, 0 }, Tint = Color3.new(0.9, 0.97, 1) },
 		Send = { Strength = 1, Size = 6, Seconds = 0.5 },
-		Puffs = {
-			Bead = { Asset = "SeaStrikeDrop", Life = { 0.1, 0.2 }, Speed = { 10, 20 }, Spread = 180, Drag = 6, Rise = 0, Size = { 0.13, 0.03 }, Alpha = { 0.05, 0.5 }, Emission = 0, Lit = 0.6, Velocity = true, Colors = { S.SeaFoam }, ZOffset = 0.4, Count = { [0] = 1, 2, 4, 6 } }, -- the few drops that are pressed out
+		Puffs = { -- one mass = one picture of some hundred drops that tears as it flies
+			Rush = { Asset = "SeaTorn", Flipbook = 4, Velocity = true, Squash = 0.55, Life = { 0.2, 0.32 }, Speed = { 46, 70 }, Spread = 9, Drag = 4, Rise = -16, Size = { 3, 4.6 }, Alpha = { 0, 0 }, Emission = 0, Lit = 0.7, Colors = { WHITE }, ZOffset = 0, Count = { [0] = 1, 1, 1, 1 } },
+			Foot = { Asset = "SeaTorn", Flipbook = 4, Velocity = true, Squash = 0.55, Life = { 0.2, 0.32 }, Speed = { 30, 44 }, Spread = 9, Drag = 4, Rise = -16, Size = { 3, 4.6 }, Alpha = { 0, 0 }, Emission = 0, Lit = 0.7, Colors = { S.SeaShade }, ZOffset = 0, Count = { [0] = 1, 1, 1, 1 } },
+			Fling = { Asset = "SeaTorn", Flipbook = 4, Velocity = true, Squash = 0.7, Life = { 0.12, 0.2 }, Speed = { 40, 70 }, Spread = 6, Drag = 7, Rise = -12, Size = { 1.5, 2.4 }, Alpha = { 0.05, 0.2 }, Emission = 0, Lit = 0.7, Colors = { WHITE }, ZOffset = 0, Count = { [0] = 1, 1, 1, 1 } },
+			Side = { Asset = "SeaTorn", Flipbook = 4, Velocity = true, Squash = 0.2, Life = { 0.14, 0.24 }, Speed = { 22, 40 }, Spread = 38, Drag = 7, Rise = -14, Size = { 1.1, 2 }, Alpha = { 0, 0.1 }, Emission = 0, Lit = 0.7, Colors = { WHITE }, ZOffset = 0.2, Count = { [0] = 1, 1, 2, 3 } },
+			Past = { Asset = "SeaTorn", Flipbook = 4, Velocity = true, Squash = 0.8, Life = { 0.16, 0.3 }, Speed = { 60, 105 }, Spread = 13, Drag = 5, Rise = -14, Size = { 2, 3.8 }, Alpha = { 0, 0.1 }, Emission = 0, Lit = 0.7, Colors = { WHITE }, ZOffset = 0, Count = { [0] = 1, 1, 2, 2 } },
+			Skin = { Asset = "SeaTorn", Flipbook = 4, Velocity = true, Squash = 1.2, Life = { 0.08, 0.14 }, Speed = { 90, 150 }, Spread = 3, Drag = 5, Rise = -14, Size = { 1.2, 2.2 }, Alpha = { 0, 0.1 }, Emission = 0, Lit = 0.7, Colors = { WHITE }, ZOffset = 0.5, Count = { [0] = 1, 1, 2, 2 } },
+			Peak = { Asset = "SeaTorn", Flipbook = 4, Velocity = true, Squash = 0.75, Life = { 0.4, 0.75 }, Speed = { 34, 82 }, Spread = 4, Drag = 1.6, Rise = -52, Size = { 2.2, 3.6 }, Alpha = { 0, 0.1 }, Emission = 0, Lit = 0.7, Colors = { WHITE }, ZOffset = 0, Count = { [0] = 1, 1, 1, 1 } },
+			Up = { Asset = "SeaTorn", Flipbook = 4, Velocity = true, Squash = 0.65, Life = { 0.35, 0.6 }, Speed = { 18, 48 }, Spread = 4, Drag = 1.6, Rise = -52, Size = { 2.4, 3.8 }, Alpha = { 0, 0.1 }, Emission = 0, Lit = 0.7, Colors = { WHITE }, ZOffset = 0, Count = { [0] = 1, 1, 1, 1 } },
+			Low = { Asset = "SeaTorn", Flipbook = 4, Velocity = true, Squash = 0.4, Life = { 0.25, 0.42 }, Speed = { 8, 24 }, Spread = 4, Drag = 1.6, Rise = -52, Size = { 2, 3 }, Alpha = { 0, 0.1 }, Emission = 0, Lit = 0.7, Colors = { S.SeaShade }, ZOffset = 0, Count = { [0] = 1, 1, 1, 1 } },
+			Mist = { Asset = "SeaMist", Life = { 0.3, 0.6 }, Speed = { 6, 16 }, Spread = 40, Drag = 4, Rise = -2, Turn = 180, Size = { 2.4, 5.5 }, Alpha = { 0.6, 0.85 }, Emission = 0, Lit = 0.7, Colors = { WHITE }, ZOffset = -0.5, Count = { [0] = 0, 1, 1, 1 } },
 		},
 	},
 

@@ -1,25 +1,9 @@
-"""Pictures of the heavy sea strike (StrikeSea.lua): one body of water with weight, painted in long lines that run the way it flows.
-In their own colours: deep, sea, pale, foam. Foam never has round holes or equal ovals (owner's critic).
-out/heavy: sea_whip (water held tight, tiles), sea_deep and sea_skin (the ball of deep water that closes on them, behind and in front of them), sea_band (tiles, the water that goes with the blade).
-python3 sea_textures.py [whip deep skin band]"""
+"""Pictures of the heavy sea strike (StrikeSea.lua): water under pressure, white where the air is in it, grey-blue in the thick of it. No round holes, no equal ovals (owner's critic).
+out/heavy: sea_torn (thrown water that tears, 4 x 4 flipbook, flies upwards), sea_jet (a dead straight jet, tiles), sea_mist (one soft puff), sea_band (the water a blade drags, tiles).
+cd roblox/models/strikefx; python3 sea_textures.py [torn jet mist band]"""
 import sys
 import numpy as np
-from scipy import ndimage as nd
 from fire_textures import save, smooth, noise
-
-DEEP, SEA, PALE, FOAM = (np.array(c, float) / 255 for c in ((26, 71, 107), (61, 138, 173), (158, 214, 230), (240, 247, 245)))
-
-
-def ramp(k):
-    """0 deepest, 0.35 deep, 0.6 sea, 0.85 pale, 1 foam."""
-    xs = (0, 0.32, 0.58, 0.82, 1); cs = np.array((DEEP * 0.62, DEEP, SEA, PALE, FOAM))
-    return np.stack([np.interp(k, xs, cs[:, c]) for c in range(3)], -1)
-
-
-def over(rgb, a, c, k):
-    k = np.clip(k, 0, 1)[..., None]
-    return rgb * (1 - k) + c * k, a
-
 
 def lines(h, w, seed, along, across, wrap=False):
     """Streaks along the height: each `along` long and `across` wide, in two sizes."""
@@ -28,69 +12,69 @@ def lines(h, w, seed, along, across, wrap=False):
     return m / m.std()
 
 
-def whip():
-    """Water under the pressure of the deep: a jet wrung like a rope, strands of clear and white water wound round each other, needles of spray torn off its skin. Tiles."""
-    h, w = 1024, 256; y, x = np.mgrid[0:h, 0:w].astype(float); X = (x / (w - 1) - 0.5) * 2; Y = y / h
-    e1, e2 = (0.50 + 0.035 * noise((h, 1), (46, 0), s_, True) + 0.030 * noise((h, 1), (8, 0), s_ + 1, True) for s_ in (11, 13))
-    edge = np.where(X < 0, e1, e2); q = np.abs(X) / edge; round_ = np.arcsin(np.clip(X / edge, -1, 1))
-    turn = 2 * np.pi * Y + 0.55 * noise((h, 1), (150, 0), 14, True)
-    S = lines(h, w, 15, 120, 3.0, True); fine = noise((h, w), (18, 6), 19, True); slow = noise((h, w), (110, 22), 25, True)
-    strands = 0.5 + 0.5 * np.sin(turn + 1.5 * round_ + 0.9 * slow); thin = 0.5 + 0.5 * np.sin(3 * (turn + 1.5 * round_) + 1 + 1.3 * slow + 0.5 * S)
-    body = smooth(1.0, 0.9, q)
-    k = 0.34 + 0.34 * smooth(0.45, 1.05, strands + 0.14 * S) + 0.30 * smooth(0.72, 1.02, thin + 0.08 * S) + 0.11 * S + 0.16 * (1 - q) + 0.22 * smooth(0.86, 0.97, q) * (fine > -0.3)
-    f = smooth(1.2, 1.7, lines(h, w, 21, 40, 2.6, True)) * smooth(1.95, 1.0, q) * (q > 0.95) # needles that leave it
-    a = np.clip(np.maximum(body * (0.80 + 0.20 * smooth(0.5, 0.8, k)), 0.85 * f), 0, 1) * smooth(1, 0.94, np.abs(X))
-    save('sea_whip.png', ramp(np.clip(np.where(body > 0.5, k, 0.92), 0, 1)), a)
+def torn():
+    """A mass of water that is thrown and tears: 16 pictures (4 x 4), it flies upwards. One close lump with a ragged head, then ropes, then
+    drops that lag behind and die. White where the air is in it, grey-blue in the thick of it."""
+    f, o = 256, 2; n = f * o; g = np.random.default_rng(23); m = 5200
+    # ropes of uneven length side by side, thick in the middle: its head and its foot are ragged from the start
+    R = 26; rope = g.integers(0, R, m); rx = np.clip(g.normal(0, 0.17, R), -0.36, 0.36); top = 0.46 * (1 - (rx / 0.42) ** 2) * g.uniform(0.35, 1.1, R); low = -0.44 * (1 - (rx / 0.42) ** 2) * g.uniform(0.3, 1.1, R)
+    x0 = rx[rope] + g.normal(0, 0.030, m); y0 = low[rope] + (top - low)[rope] * g.uniform(0, 1, m) ** 0.85
+    clump = np.sin(x0 * 19 + 2 * np.sin(y0 * 9)) * np.sin(y0 * 13 + 1.5 * np.sin(x0 * 11) + 1)
+    lag = g.uniform(0, 1, m) ** 1.6; out = g.normal(0, 0.20, m); size = 0.008 + 0.022 * g.uniform(0, 1, m) ** 4; long = g.uniform(1.5, 6, m); shade = g.uniform(-0.13, 0.13, m); die = 0.35 + 0.65 * g.uniform(0, 1, m) ** 0.7; near = g.uniform(0, 1, m)
+    sheet = np.zeros((f * 4, f * 4, 4))
+    for k in range(16):
+        u = 0.20 + 0.80 * (k + 0.5) / 16; C = np.zeros((n, n)); A = np.zeros((n, n)); s = u ** 0.7
+        x = x0 * (1 + 0.55 * s) + out * s * (0.9 + 0.5 * lag) + 0.05 * clump * s; y = y0 * (1 + 0.45 * s) + 0.30 * s * (0.45 - lag * 1.7) + 0.16 * clump * s
+        w = size * (1 - 0.35 * u) * np.clip((die - u) / 0.18 + 0.2, 0, 1) * (1.5 - 0.7 * s); h = w * (1 + long * (1 - 0.55 * u))
+        lit = np.clip(0.56 + 0.16 * near + 0.10 * (y0 / 0.42) * (1 - 0.5 * u) + 0.10 * clump + 0.16 * np.sin(rope * 2.4) + shade + 0.14 * u, 0.03, 1)
+        for i in np.argsort(near):
+            if w[i] < 0.003: continue
+            cx, cy, rx, ry = (x[i] + 1) / 2 * n, (1 - (y[i] + 1) / 2) * n, w[i] * n / 2, h[i] * n / 2
+            x1, x2, y1, y2 = int(cx - rx - 2), int(cx + rx + 3), int(cy - ry - 2), int(cy + ry + 3)
+            if x1 < 0 or y1 < 0 or x2 > n or y2 > n: continue
+            Y, X = np.mgrid[y1:y2, x1:x2] + 0.5; e = np.hypot((X - cx) / rx, (Y - cy) / ry); a_ = np.clip((1 - e) * min(rx, 6) + 0.3, 0, 1) * 0.78
+            C[y1:y2, x1:x2] = C[y1:y2, x1:x2] * (1 - a_) + lit[i] * a_; A[y1:y2, x1:x2] = A[y1:y2, x1:x2] * (1 - a_) + a_
+        # the thick of it holds together at first: a soft body behind the drops
+        Y, X = np.mgrid[0:n, 0:n]; X, Y = (X + 0.5) / n * 2 - 1, 1 - (Y + 0.5) / n * 2; t = np.arctan2(Y, X); edge = 0.34 * (1 + 0.16 * np.sin(5 * t + 1) + 0.11 * np.sin(9 * t + k * 0.35))
+        body = smooth(1.05, 0.6, np.hypot(X, (Y - 0.10 * s) / 1.2) / edge / (1 + 0.3 * s)) * max(0, 1 - u / 0.5) ** 1.2 * 0.8; c0 = 0.48 + 0.30 * Y / 0.4
+        C, A = C + c0 * body * (1 - A), A + body * (1 - A); c = np.where(A > 1e-3, C / np.maximum(A, 1e-3), 0.8)
+        rgb = foam(np.clip(c, 0, 1)); q = np.dstack([rgb * A[..., None], A]).reshape(f, o, f, o, 4).mean((1, 3)); j, i = divmod(k, 4)
+        q[..., :3] = np.where(q[..., 3:] > 1e-3, q[..., :3] / np.maximum(q[..., 3:], 1e-3), 0.9); q[:2] = q[-2:] = 0; q[:, :2] = q[:, -2:] = 0; sheet[j * f:(j + 1) * f, i * f:(i + 1) * f] = q
+    save('sea_torn.png', sheet[..., :3], sheet[..., 3])
 
 
-def disc(n, seed):
-    y, x = np.mgrid[0:n, 0:n].astype(float); dx, dy = (x + 0.5) / n * 2 - 1, (y + 0.5) / n * 2 - 1
-    r = np.hypot(dx, dy); a = np.arctan2(dy, dx); g = np.random.default_rng(seed); e = np.zeros_like(a)
-    for k in (2, 3, 5, 8, 13, 21, 34): e += np.sin(a * k + g.uniform(0, 6.28)) * g.uniform(0.5, 1) / k ** 0.62
-    return r, a, 0.86 + 0.05 * e, dx, dy
+def foam(k):
+    """Dark to white of water that is full of air: 0 its shade, 1 its light."""
+    at = [0, 0.35, 0.65, 1]; col = np.array([[40, 84, 110], [98, 148, 170], [172, 205, 216], [246, 251, 251]]) / 255
+    return np.dstack([np.interp(k, at, col[:, i]) for i in range(3)])
 
 
-def around(m, r, a, turns=0.0):
-    h, w = m.shape
-    return nd.map_coordinates(m, [np.clip(r * (h - 1), 0, h - 1), ((a + turns * r) / (2 * np.pi) + 0.5) * w], order=1, mode='grid-wrap')
+def jet():
+    """Water let out under all its weight: dead straight, white in its heart, a fine torn edge. Tiles along it."""
+    h, w = 1024, 256; x = np.mgrid[0:h, 0:w][1] / w * 2 - 1; d = np.abs(x)
+    L = lines(h, w, 201, 260, 7, True); S = lines(h, w, 203, 170, 2.2, True); F = lines(h, w, 205, 90, 1.5, True)
+    edge = 0.52 + 0.10 * noise((h, 1), (26, 0), 207, True) + 0.05 * noise((h, 1), (9, 0), 209, True)
+    k = 0.80 + 0.12 * L + 0.17 * S - 0.34 * smooth(0.12, 0.5, d)
+    a = smooth(1.10, 0.55, d / edge + 0.16 * S + 0.10 * F); fly = smooth(1.1, 1.5, F + 0.4 * S) * smooth(0.98, 0.45, d) * smooth(0.3, 0.5, d)
+    save('sea_jet.png', foam(np.clip(np.where(a > 0.5, k, 0.85), 0, 1)), np.clip(a * 0.97 + fly * 0.85, 0, 1) * smooth(1, 0.94, d))
 
 
-def ball(n, seed):
-    """A ball of water seen from the front: lines that run round it, wound inwards. Returns r (1 at its skin), depth of the ball, streaks broad and fine, height."""
-    y, x = np.mgrid[0:n, 0:n].astype(float); X, Y = ((x + 0.5) / n * 2 - 1) / 0.94, ((y + 0.5) / n * 2 - 1) / 0.94; g = np.random.default_rng(seed)
-    t = np.arctan2(Y, X); e = sum(np.sin(t * k + g.uniform(0, 6.28)) * g.uniform(0.5, 1) / k for k in (3, 5, 8, 13)); r = np.hypot(X, Y) / (1 + 0.012 * e); z = np.sqrt(np.clip(1 - r ** 2, 0, 1))
-    tilt = 0.42; c, s_ = np.cos(tilt), np.sin(tilt); u, v = X * c + Y * s_, -X * s_ + Y * c; lat = np.arcsin(np.clip(v, -1, 1)); lon = np.arctan2(u, z + 1e-3) + 0.55 * lat ** 2
-    def run(along, across, sd):
-        m = noise((900, 1400), (across, along), sd); m = m / m.std(); return nd.map_coordinates(m, [np.clip((lat / np.pi + 0.5) * 899 + 14 * np.sin(lon * 2.3), 0, 899), np.clip((lon / np.pi + 0.5) * 1399, 0, 1399)], order=1)
-    return r, z, run(240, 13, seed + 1), run(150, 3.6, seed + 2), Y
-
-
-def deep():
-    """The deep itself, behind whoever it closes on: nearly black below, a little drowned light from above."""
-    n = 1024; r, z, L, S, Y = ball(n, 61); lit = smooth(0.5, -1.0, Y)
-    k = 0.02 + 0.30 * lit ** 1.4 + 0.10 * L * (0.5 + lit) + 0.045 * S + 0.16 * smooth(0.86, 1.0, r) * (0.4 + lit)
-    save('sea_deep.png', ramp(np.clip(k, 0, 1)), 0.96 * smooth(1.0, 0.985, r))
-
-
-def skin():
-    """What presses, in front of them: lines of force round the ball, close together at its edge, a hard rim; its middle is clear."""
-    n = 1024; r, z, L, S, Y = ball(n, 71); lit = smooth(0.9, -0.9, Y)
-    rim = np.exp(-((1 - r) / 0.018) ** 2) * (0.55 + 0.45 * smooth(-0.6, 0.6, L)); line = smooth(1.45, 2.3, S + 0.3 * L) * smooth(0.45, 0.95, r); swell = smooth(0.1, 1.4, L) * smooth(0.35, 1.0, r)
-    k = np.clip(0.08 + 0.26 * lit + 0.11 * L + 0.05 * S + 0.55 * line * (0.45 + 0.55 * lit) + 0.75 * rim * lit, 0, 1)
-    a = np.clip(0.22 + 0.66 * smooth(0.35, 0.97, r) + 0.22 * swell + 0.6 * line + rim, 0, 0.98) * smooth(1.0, 0.985, r)
-    save('sea_skin.png', ramp(k), a)
+def mist():
+    """What the wind tears off it: soft, thin, uneven."""
+    n = 512; y, x = np.mgrid[0:n, 0:n] / n * 2 - 1; r = np.hypot(x, y); q = noise((n, n), (46, 46), 301); q = q / q.std(); p = noise((n, n), (15, 15), 303); p = p / p.std()
+    a = smooth(1.0, 0.1, r + 0.16 * q) * (0.62 + 0.22 * q + 0.10 * p)
+    save('sea_mist.png', foam(np.clip(0.72 + 0.12 * q - 0.18 * y, 0, 1)), np.clip(a, 0, 0.9) * smooth(1, 0.8, r))
 
 
 def band():
-    """Deep water that goes with the blade as one heavy body: a hard white lip in front, dark and close behind it, hardly a drop leaves it. Tiles."""
+    """The water a blade drags: a hard white lip, streaks behind it, torn to drops at the back. Tiles."""
     h, w = 1024, 256; q = 1 - np.mgrid[0:h, 0:w][1] / w # 0 at the blade's path
-    hang = 0.86 + 0.05 * noise((h, 1), (90, 0), 91, True); L = lines(h, w, 93, 190, 9, True); S = lines(h, w, 95, 130, 2.8, True); p = q / hang
-    lip = np.exp(-(q / 0.045) ** 2); crest = smooth(0.30, 0.03, q)
-    k = 0.10 + 0.40 * crest + 0.09 * L + 0.06 * S + 0.7 * lip + 0.42 * smooth(1.5, 2.0, S + 0.3 * L) * smooth(0.9, 0.2, p)
-    a = smooth(1.0, 0.55, p + 0.10 * L * p) ** 0.8 * smooth(0, 0.012, q)
-    save('sea_band.png', ramp(np.clip(k, 0, 1)), a * 0.97)
+    hang = 0.70 + 0.16 * noise((h, 1), (55, 0), 91, True); L = lines(h, w, 93, 190, 8, True); S = lines(h, w, 95, 120, 2.2, True); p = q / hang
+    lip = np.exp(-(q / 0.05) ** 2); k = 0.30 + 0.38 * smooth(0.5, 0.02, q) + 0.17 * L + 0.13 * S + 0.6 * lip + 0.2 * smooth(0.6, 1, p)
+    a = smooth(1.05, 0.55, p + 0.16 * S + 0.12 * L); fly = smooth(1.5, 1.8, S + 0.25 * L) * smooth(1, 0.6, q) * 0.9
+    save('sea_band.png', foam(np.clip(k, 0, 1)), np.clip(a * 0.95 + fly, 0, 1) * smooth(0, 0.012, q) * smooth(1, 0.93, q))
 
 
 if __name__ == '__main__':
-    for w in sys.argv[1:] or ['whip', 'deep', 'skin', 'band']:
+    for w in sys.argv[1:] or ['torn', 'jet', 'mist', 'band']:
         globals()[w]()

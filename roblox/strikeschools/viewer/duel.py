@@ -12,7 +12,7 @@ o = a.parse_args(); LUAU = os.environ.get('LUAU', '/tmp/luau/luau'); shared = os
 read = lambda *p: open(os.path.join(*p), encoding='utf-8').read()
 D = json.load(gzip.open(os.path.join(HERE, 'duel', o.weapon + '.json.gz'))); W = json.load(open(os.path.join(HERE, 'duel', 'weapons.json')))
 for c in D['cams']: c[3] += .38 # the player looks a little past their own shoulder, as one does in a fight
-BLADE = {'Greatsword': (.8, 5.1), 'Katana': (.35, 3.62), 'Sword': (.35, 3.45)}[o.weapon]
+BLADE = {'Greatsword': (.8, 5.1), 'Katana': (.35, 3.62), 'Sword': (.35, 3.45)}[re.sub('(Chain|Heavy|Crit)$', '', o.weapon)]
 def source(name):
     text, n = read(SRC, name + '.lua'), iter(range(900000001, 900000099))
     return re.sub(r'(\t\w+ = )0(, -- \[\w+\.png\])', lambda m: m[1] + str(next(n)) + m[2], text) if name == 'StrikeData' else text

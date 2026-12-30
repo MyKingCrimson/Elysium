@@ -64,9 +64,9 @@ local StrikeData = {
 		FireDry = 0, -- [fire_dry.png] ground the heat has killed
 		FirePillar = 0, -- [fire_pillar.png] 4x4 flipbook: the fire gets out
 		-- The heavy sea strike, made by roblox/models/strikefx/sea_textures.py (out/heavy), all in their own colours. While one is 0 the sea keeps its combo look.
-		SeaWhip = 0, -- [sea_whip.png] water held tight, tiles along it
-		SeaDeep = 0, -- [sea_deep.png] the deep that closes on them, behind them
-		SeaSkin = 0, -- [sea_skin.png] its skin in front of them, lines of pressure
+		SeaTorn = 0, -- [sea_torn.png] thrown water that tears, 4 x 4 flipbook, flies upwards
+		SeaJet = 0, -- [sea_jet.png] water let out under all its weight, tiles along it
+		SeaMist = 0, -- [sea_mist.png] what the wind tears off it
 		SeaBand = 0, -- [sea_band.png] the water a blade drags, tiles along it
 		-- The heavy holy strike, made by roblox/models/strikefx/holy_textures.py (out/heavy). While one is 0 holy keeps its combo look.
 		HolyChain = 0, -- [holy_chain.png] four links of a golden chain, tiles along it
