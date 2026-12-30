@@ -45,3 +45,12 @@ Nuru and Labbu are approved as they stand in round 7. The other three changed on
 - `lotan.py`: a moray's head painted with the body's own `hide`: short, humped behind the eyes, three gill holes, feelers at the corners of the jaw. Belly of loose folded skin (no plates), one low fin from nape to sail, `ribbon` for a tail (no fluke). `paddle` is no longer used.
 - What reads as DRAGON and must stay out: horns, swept crests, a thin arched neck, a long snout with nose whiskers, a ladder of belly plates, a forked bat-wing tail.
 - Coarse tests side by side: `DET=2.6`, scale .55, three at a time.
+
+## Round 9: Shaqum a true bobbit worm, Lotan's sails (Dec 30, the current pictures)
+
+- The owner approved Kishar and Lotan, asked for "more fins between its weird arms ... like sails" on Lotan, and dropped Shaqum's extending jaw.
+- `lotan.py`: `crook` returns its bones, `sail` strings torn skin between neighbouring arms on each side.
+- `shaqum.py`: written anew. One body along a path of about 745 units (22,000 studs), 250 thick; `UP` = the strike, `LONG` = seen from the air, `ROUND` = the size sheet. The fourth ring is white, as on the real animal. `shore` and `sheet_` draw the ice, `burst` the broken plates round each hole, `shade` + `icepaint` his shadow through the ice.
+- `shaqum_goblin.py` is the rejected version with the thrown jaw, kept only for reference.
+- `dread.py shaqum long` draws the view from the air (one unbroken line under the ice), `dread.py shaqum wait` the moment before he strikes: `tips` sets five feelers in a crack, a ship comes closer.
+- Memory: the ice is the heavy part. `wait` at DET 1.7, `long` at 1.5, `hero` at 1.4; finer runs out of 15 GB. After a killed run the old picture stays on disk, so check its time.

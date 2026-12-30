@@ -84,6 +84,7 @@ def crook(M,b,d,o,L,r,lean=0.):
     d,o=unit(d),unit(o); sd=np.cross(d,o); e=b+d*L*.40+o*L*.10; w=e+unit(d*.62-o*.55+sd*lean)*L*.38; m=lambda a,c,k:a*(1-k)+c*k; P_=lambda p,u,h,n:(tone(HORN,.10+.25*u+.10*(h<.3)),np.zeros(len(p)))
     limb(M,[(*(b-d*1.),r*1.35),(*m(b,e,.45),r*.88),(*m(b,e,.88),r*.70),(*e,r*1.02),(*m(e,w,.2),r*.62),(*m(e,w,.8),r*.46),(*w,r*.66)],P_,22,8,.15); tooth(M,e,unit(o+d*.2),L*.10,r*.42,HORN[3],HORN[1],cell=.12)
     for k in (-1,0,1): f=unit(d*.45-o*.75+sd*(lean+k*.42)); q=w+f*L*(.17+.03*k); limb(M,[(*w,r*.50),(*m(w,q,.5),r*.36),(*q,r*.44),(*(q+unit(f*.4-o*.9)*L*.10),r*.24),(*(q+unit(-o-d*.25)*L*.21),.02)],P_,13,6,.12)
+    A_=np.array([b,m(b,e,.45),m(b,e,.88),e,m(e,w,.35),m(e,w,.90)]); u=np.r_[0,np.cumsum(np.linalg.norm(np.diff(A_,axis=0),axis=1))]; return np.stack([np.interp(np.linspace(0,u[-1],20),u,A_[:,k]) for k in range(3)],1)
 def paddle(M,T,s0,side,spread=1.,L=15.):
     """a bracing fin: shoulder of muscle, three thick fingers, skin between"""
     P,t,N,S,r=T.at(s0); S=S*side; b=P+S*r*.95-N*r*.25; dirs=[unit(S*1.0+N*.45*spread-t*.42),unit(S*.95-N*.10+t*.28),unit(S*.72-N*.55*spread+t*.85)]; fs=[]
@@ -104,9 +105,16 @@ def build(M,ctl,gaze,head_dir=None,gape=26,HS=1.75,pads=1.,rows=241):
     for i,s in enumerate(np.arange(-1.5,90,1.9)):
         q=max(s,0); P,t,N,S,r=T.at(q); P=P-t*(q-s) if s<0 else P; L=np.interp(s,[-1.5,4,14,40,88],[.9,2.6,4.2,3.6,4.0])*(1+.16*math.sin(i*1.7))*(.55 if i%9==6 else 1.); d=unit(N+t*.62+S*.20*math.sin(i*.62)); c=ray(P+N*r*.92,d,t,L,.13,.35); limb(M,c,lambda p,u,h,n:(tone(FIN,.10+.30*u),np.zeros(len(p))),8,5,.14); ry.append(curve(c,16)[:,:3])
     for i in range(len(ry)-1): web(M,ry[i][:15],ry[i+1][:15],lambda p,u,v,uu:(tone(FIN,.10+.42*uu+.08*wob(p,.6)-.10*(tri(v*2)>.86)),np.zeros(len(p))),9,5,.14,.15*(-1)**i,.13,torn=lambda p,u,v,i=i:(u>.80+.22*math.sin(i*1.3)+.10*np.sin(v*9+i*2)+.05*np.sin(v*27))|((wob(p,1.2,i*1.1)>.86)&(u>.3)))
+    arm={1:[],-1:[]}
     for i,s in enumerate((7.5,11.5,16,21,26.5,33,40,49,60,72,86,100)):
         P,t,N,S,r=T.at(s); L=(25,22,28,24,21,24,18,17,15,13,10,8)[i]
-        for sd in (1,-1): L_=L*(1+.18*math.sin(i*3.1+sd)); o=unit(N+S*sd*(.85+.3*math.sin(i*2.2+sd))); crook(M,T.skin(s,sd*.62)-o*.5,o*.86+t*(.42+.25*math.sin(i*1.7+sd*2)),-t*.55+N*.75,L_,.85*(L_/22)**.6,.35*math.sin(i*2.7+sd))
+        for sd in (1,-1): L_=L*(1+.18*math.sin(i*3.1+sd)); o=unit(N+S*sd*(.85+.3*math.sin(i*2.2+sd))); arm[sd]+=[crook(M,T.skin(s,sd*.62)-o*.5,o*.86+t*(.42+.25*math.sin(i*1.7+sd*2)),-t*.55+N*.75,L_,.85*(L_/22)**.6,.35*math.sin(i*2.7+sd))]
+    def sail(k):                                                                            # between the arms: skin like a storm sail, dark, ribbed, with the light behind it
+        def f(p,u,v,uu):                                                                     # thin skin with the storm behind it: it lets the light through, the veins and the roots do not
+            w=wob(p,.45,k); w2=wob(p,1.3,2); t=.30+.70*ss(.05,.85,uu)+.14*w+.08*w2; vb=np.abs(np.sin((v-.5)*(9-4*uu)*2.2+.5*w)); t*=1-.62*np.exp(-(vb/.12)**2); t*=1-.40*np.exp(-(np.abs(np.sin(uu*7+1.3*w+v*2))/.07)**2)*(w2>-.3); t*=1-.55*np.exp(-((np.minimum(v,1-v))/.035)**2); t=np.where(u>.975,.25,t); return V(.074,.080,.112)*np.clip(t,.12,1.3)[:,None],np.full(len(p),.3)
+        return f
+    for sd in (1,-1):
+        for i in range(len(arm[sd])-1): web(M,arm[sd][i],arm[sd][i+1],sail(i),26,15,.40,sd*1.3,.15,torn=lambda p,u,v,i=i:(u>.93+.13*math.sin(i*2.1+sd)+.10*np.sin(v*11+i*2)*np.sin(v*27)+.05*np.sin(v*53))|((wob(p,.42,i*1.3+sd)>1.02)&(u>.30))|((np.abs(v-.5-.2*np.sin(i*1.9)-.03*np.sin(u*17))<.018+.09*np.maximum(u-.55,0))&(u>.50)&(i%3!=1)))
     fr=[]                                                                                 # a ragged sail along the hind body, half of it torn off
     for i,s in enumerate(np.arange(84,152,3.4)):
         P,t,N,S,r=T.at(s); L=(8.5+2.5*math.sin(i*1.9))*(.45 if i%5==3 else 1)*np.interp(s,[84,98,152],[.5,1,.45]); U=V(0,0,1)-t*t[2]; U=unit(U+N*1e-3) if np.linalg.norm(U)>.25 else N; c=ray(P+U*r*.85,U*.9+t*.55+np.cross(t,U)*.12*math.sin(i*2.7),t,L,.42,.45); limb(M,c,rodpaint,12,7,.14); fr.append(curve(c,20)[:,:3])
