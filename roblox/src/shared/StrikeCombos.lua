@@ -335,7 +335,7 @@ local function newStone(): Instance
 end
 
 -- One jagged line that lives for a moment: a wide glow with a hard core.
-type Line = { glow: { any }, core: { any }, points: { Vector3 }, width: { number }, hidden: ((i: number) -> boolean)? } -- hidden = pieces left out
+type Line = { glow: { any }, core: { any }, points: { Vector3 }, width: { number }, swell: { number }?, beads: number? } -- hidden = pieces left out
 local function line(row: any, points: { Vector3 }, w0: number, w1: number, coreOnly: boolean?): Line
 	local core, glow = {}, {}
 	local texture = kit.image("StormStrikeBolt")
@@ -343,25 +343,25 @@ local function line(row: any, points: { Vector3 }, w0: number, w1: number, coreO
 		table.insert(core, (kit.takeLink(texture, row.Core, 1, 0.3, 1)))
 		if not coreOnly then table.insert(glow, (kit.takeLink(texture, row.Glow, if kit.isNight() then row.GlowNight else row.GlowDay, 0.2, 1))) end
 	end
-	return { glow = glow, core = core, points = points, width = { w0, w1 }, hidden = nil }
+	return { glow = glow, core = core, points = points, width = { w0, w1 } }
 end
 
 local function drawLine(row: any, l: Line, left: number)
 	left = math.clamp(left, 0, 1)
-	local function wide(s: number): number return lerp(l.width[1], l.width[2], s) * (0.5 + 0.5 * left) end
+	local last = #l.points - 1
+	local function wide(s: number): number
+		local w = lerp(l.width[1], l.width[2], s) * (0.5 + 0.5 * left)
+		local i = math.floor(s * last + 0.5)
+		if l.swell then w *= l.swell[i + 1] or 1 end
+		-- cooling: it is drawn in to nothing between the beads, so no piece has a cut-off end
+		if l.beads then w *= lerp(1, math.max(0, math.cos(2 * math.pi * i / row.Bolt.Beads)), l.beads) end
+		return w
+	end
 	if #l.glow > 0 then
 		kit.lay(l.glow, l.points, false, wide, function(): number return 1 - left ^ 0.6 end)
 		kit.lay(l.core, l.points, false, function(s: number): number return wide(s) * row.CoreShare end, function(): number return 1 - left ^ 0.8 end)
 	else
 		kit.lay(l.core, l.points, false, wide, function(s: number): number return 1 - left * (1 - 0.5 * s) end)
-	end
-	if l.hidden then
-		for i, link in l.core do
-			if l.hidden(i) then
-				link.beam.Enabled = false
-				if l.glow[i] then l.glow[i].beam.Enabled = false end
-			end
-		end
 	end
 end
 
@@ -415,16 +415,19 @@ local function bigBolt(row: any, c: Charge, root: BasePart)
 	local top = head + UP * row.Sky + slant
 	local main = kit.broken({ top, head }, B.Rough, B.Splits[q])
 	local made = { line(row, main, B.Width[1], B.Width[2]) }
+	local swell = {}
+	for k = 1, #main do swell[k] = lerp(B.Uneven, 1, math.random()) end
+	made[1].swell = swell -- no two pieces equally thick: an even band reads as a tube
 	for i = 1, B.Forks[q] do
 		-- branches leave the bolt outward and down, shorter toward the ground, and end in a point
 		local k = math.clamp(math.floor(#main * (0.4 + 0.55 * (i - math.random() * 0.6) / B.Forks[q])), 2, #main - 1)
-		local out = side * (if i % 2 == 0 then 1 else -1) * (0.6 + 0.4 * math.random()) - UP * (0.6 + 0.4 * math.random()) + side:Cross(UP) * (math.random() - 0.5)
+		local out = side * (if i % 2 == 0 then 1 else -1) * (0.6 + 0.4 * math.random()) - UP * (0.6 + 0.4 * math.random()) - side:Cross(UP) * (0.7 * math.random()) -- and never back onto the attacker
 		table.insert(made, line(row, kit.broken({ main[k], main[k] + out.Unit * between(B.ForkLong) }, B.Rough, 2), B.ForkWidth, 0, true))
 	end
 	lines(row, B.Life, made, function(k: number, l: Line, t: number): number
 		if k > 1 then return 1 - t / B.ForkLife end
 		-- the channel cools into a string of beads
-		if t > B.Bead and not l.hidden then l.hidden = function(i: number): boolean return i % 3 == 2 end end
+		l.beads = smooth(B.Bead, B.Bead + 0.14, t)
 		return (1 - t / B.Life) ^ 1.4
 	end)
 	-- down over the body into the ground, beside the face; the first on the side the camera sees
@@ -630,7 +633,7 @@ local storm = {
 -- Sea: a weight. One sheet of water hangs on the path the blade has travelled, always late; when the blade stops it cannot.
 ---------------------------------------------------------------------------
 type Water = {
-	body: Model, skin: any, template: MeshPart, lip: { any }, crest: { any }, veins: { { any } },
+	body: Model, skin: any, template: MeshPart, lip: { any }, veins: { { any } },
 	p: { Vector3 }, v: { Vector3 }, path: { Vector3 }, back: number, length: number, fresh: boolean,
 	swings: number, last: number, seen: number, phase: string, since: number,
 	turn: number, own: boolean, from: Vector3, way: Vector3, foot: Vector3, normal: Vector3, size: number, crowns: number, cards: number, landed: number?, landedAt: { [number]: boolean }, sent: boolean,
@@ -818,9 +821,9 @@ local function pour(row: any, w: Water, now: number, h: number): number
 					w.crowns -= 1
 					kit.burst(row, { "Crown", "Mist" }, p + UP * 0.1, unit(UP + v * 0.05, UP), Vector3.zero, if rolled then 1 else 0.6, 1)
 				end
-				if rolled and w.cards > 0 and k % ACROSS % 2 == 1 and k > #w.p / 2 then
+				if rolled and w.cards > 0 and now - w.landed > 0.1 and k % ACROSS % 2 == 1 and k > #w.p / 2 then
 					w.cards -= 1
-					kit.groundCard(row, p, w.way, row.Foam)
+					kit.groundCard(row, p - w.way * row.CardBack, w.way, row.Foam) -- it comes out from under the wave
 				end
 			end
 		end
@@ -849,13 +852,13 @@ local function drawWater(row: any, w: Water, sunk: number, now: number)
 		end
 	end
 	-- the first drops are not a sheet yet: it shows once there is enough of it to be drawn out
-	w.seen = math.max(w.seen, if w.phase == "leash" then smooth(1.5, 4.5, w.length - w.back) else smooth(0, 0.12, now - w.since))
+	w.seen = math.max(w.seen, if w.phase == "leash" then smooth(3, 6.5, w.length - w.back) else smooth(0, 0.12, now - w.since))
 	local born = w.seen
 	local clear = if w.phase == "leash" then row.Clear else row.WaveClear
 	if w.own then clear = math.max(clear, row.OwnClear) end
 	local shown = born * (1 - sunk)
 	w.skin.part.Transparency = 1 - (1 - clear) * shown
-	-- the pale rim: along the sheet's upper edge on the leash, along the crest as a wave
+	-- the pale rim: along the sheet's upper edge; as a wave it runs out before the tip, where the torn foam takes over
 	local L = row.Lip
 	if #w.lip > 0 then
 		local night = kit.isNight()
@@ -872,7 +875,7 @@ local function drawWater(row: any, w: Water, sunk: number, now: number)
 		local leashed = w.phase == "leash"
 		if leashed or night then
 			local edge = along(1, 0.95)
-			kit.lay(w.lip, edge, true, function(s: number): number return lerp(L.Width[1], L.Width[2], s) * math.sin(math.pi * (0.08 + 0.88 * s)) end, function(s: number): number return 1 - (1 - alpha) * shown * s end)
+			kit.lay(w.lip, edge, true, function(s: number): number return lerp(L.Width[1], L.Width[2], s) * math.sin(math.pi * (0.08 + 0.88 * s)) end, function(s: number): number return 1 - (1 - alpha) * shown * (if leashed then s else math.sin(math.pi * math.clamp(s * 1.15, 0, 1))) end)
 		else
 			for _, link in w.lip do link.beam.Enabled = false end
 		end
@@ -884,13 +887,6 @@ local function drawWater(row: any, w: Water, sunk: number, now: number)
 				local glint = math.clamp(0.35 + 0.75 * math.sin(s * V.Breaks[k] * 6.28 + k * 2 - now * V.Slide), 0, 1)
 				return 1 - (1 - V.Alpha) * shown * glint * math.sin(math.pi * math.clamp((s - (1 - V.Long[k]) / 2) / V.Long[k], 0, 1))
 			end)
-		end
-		if not leashed then
-			local crest = {}
-			local mid = p[(ALONG - 2) * ACROSS + 3]
-			for j = 1, ACROSS do crest[j] = mid:Lerp(p[(ALONG - 2) * ACROSS + j], 0.8) end
-			local left = shown * (if w.landed then 1 - smooth(0, 0.3, now - w.landed) else 1)
-			kit.lay(w.crest, crest, true, function(s: number): number return L.Width[2] * math.sin(math.pi * (0.1 + 0.8 * s)) end, function(): number return 1 - (1 - alpha) * left end)
 		end
 	end
 end
@@ -921,6 +917,12 @@ local function flow(row: any, w: Water)
 				spray = 0
 				local k = math.random(#w.p)
 				if w.v[k].Magnitude > 12 then kit.burst(row, { "Spray" }, w.p[k], w.v[k].Unit, Vector3.zero, 1, 1) end
+				if w.phase == "wave" and now >= w.since then
+					-- the crest tears off into foam while it runs
+					for n = 1, row.Torn[kit.host.level()] do
+						kit.burst(row, if n == 1 then { "Foam", "Mist" } else { "Foam" }, w.p[(ALONG - math.random(1, 3)) * ACROSS + math.random(ACROSS)] + UP * 0.1, unit(w.way + UP * (0.3 + 0.7 * math.random()), UP), Vector3.zero, 1, 1)
+					end
+				end
 			end
 			drawWater(row, w, sunk, now)
 			return sunk < 1 and now - w.since < 6 or w.phase == "leash"
@@ -929,7 +931,6 @@ local function flow(row: any, w: Water)
 			kit.giveSkin(w.template, w.skin)
 			kit.giveAll(w.lip)
 			for _, links in w.veins do kit.giveAll(links) end
-			kit.giveAll(w.crest)
 			if waters[w.body] == w then waters[w.body] = nil end
 			kit.release(row)
 		end,
@@ -954,11 +955,10 @@ local sea = {
 		-- a see-through part shows only the painted streaks of a plain texture: the sheet in the place carries them as an overlay on its own colour
 		if not skin.part:FindFirstChildOfClass("SurfaceAppearance") then skin.part.TextureID = kit.image("SeaStrikeSkin") or "" end
 		skin.part.Transparency = 1
-		local lip, crest, veins = {}, {}, {}
+		local lip, veins = {}, {}
 		if kit.host.level() >= row.Lip.From then
 			local pale = row.Lip.Color:Lerp(Color3.new(), 1 - (if kit.isNight() then row.Lip.Dim.Night else row.Lip.Dim.Day))
 			for k = 1, ALONG - 1 do lip[k] = kit.takeLink(kit.image("StrikeGlow"), pale, 0.1, 0.1, 3) end
-			for k = 1, ACROSS - 1 do crest[k] = kit.takeLink(kit.image("StrikeGlow"), pale, 0.1, row.Lip.Over, 3) end
 			if kit.isNight() then
 				-- by night the streaks of the water carry a little light too: the edge alone does not show its body
 				for k in row.Lip.Veins.Side do
@@ -966,14 +966,12 @@ local sea = {
 					for i = 1, ALONG - 1 do veins[k][i] = kit.takeLink(nil, row.Lip.Veins.Color, 0.3, row.Lip.Over, 4) end
 				end
 			end
-			for _, links in { lip, crest } do
-				for _, link in links do link.beam.Texture = "" end -- a plain soft line; its width does the drawing
-			end
+			for _, link in lip do link.beam.Texture = "" end -- a plain soft line; its width does the drawing
 		end
 		local at = s.points[1] or s.body:GetPivot().Position
 		local tip = s.body:FindFirstChild("TrailTip", true)
 		local made: Water = {
-			body = s.body, skin = skin, template = template, lip = lip, crest = crest, veins = veins, p = table.create(ALONG * ACROSS, at), v = table.create(ALONG * ACROSS, Vector3.zero), path = {}, back = 0, length = 0, fresh = false,
+			body = s.body, skin = skin, template = template, lip = lip, veins = veins, p = table.create(ALONG * ACROSS, at), v = table.create(ALONG * ACROSS, Vector3.zero), path = {}, back = 0, length = 0, fresh = false,
 			swings = 1, last = now, seen = 0, phase = "leash", since = now, turn = 1, own = kit.isMe(s.body), from = at, way = Vector3.zero, foot = at, normal = UP, size = 1,
 			crowns = row.Puffs.Crown.Count[kit.host.level()], cards = row.Cards[kit.host.level()], landed = nil, landedAt = {}, sent = false,
 			tip = if tip and tip:IsA("Attachment") then tip else nil, swing = s,
