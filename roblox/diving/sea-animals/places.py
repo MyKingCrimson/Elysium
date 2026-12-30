@@ -91,7 +91,7 @@ def mast(M,q,x,h,z0,sail=None,yard=.72,lean=0,w=9,P=None):
     if sail:
         c=ramp(*sail); n=13; U,Vv=np.meshgrid(np.linspace(0,1,8),np.linspace(.06,.9,n),indexing='ij'); hh=h*.42*(1-.35*np.abs(np.sin(np.arange(n)*1.9))); Q=l+(r-l)*Vv[...,None]-u*(U*hh)[...,None]+np.cross(e,u)*(1.6*np.sin(np.pi*U)*np.sin(np.pi*Vv))[...,None]
         M.grid(Q,np.stack([U,Vv],-1),lambda p,x,n_:((lambda k:np.where((np.abs((x[:,1]*6)%1-.5)>.46)[:,None],k*.7,k))(pal(.55+.25*wob(p,.4),c)),np.where((wob(p,.55)>.95)&(x[:,0]>.35),-1.,0.)),both=True,cell=.45,soft=True)
-LAMPS=[]
+LAMPS=[]; STREAMS=[]
 def light(p,col,r,s=1.,e=0):
     """a glow painted on afterwards; e: strength of a real light"""
     LAMPS.append((V(*p),hx(col),r,s))
@@ -132,6 +132,14 @@ def picture(key,cols,cam,look,lens,shafts=None,motes=None,vig=('#000000',.45),am
         k,n,lean=shafts; k=srgb(hx(k))
         for _ in range(n): x0,wd,s=r.uniform(-.2,1.1),r.uniform(.03,.10),r.uniform(.10,.30); d=np.abs(u-x0-vv*lean)/(wd*(1+vv)); q=(s*np.clip(1-d,0,1)**.45*np.clip(1-vv*1.05,0,1))[...,None]; a=a+(np.maximum(k,a)-a)*q
     P,F=V(*cam),V(*look); F=unit(F-P); Rr=unit(np.cross(F,V(0,0,1))); Uu=np.cross(Rr,F); f=lens/36*W
+    from mathutils import Vector as V3_
+    for sd,(pts,wd,lo_,hi_,s) in enumerate(STREAMS):                                  # falling sand: soft streaks painted afterwards, thinner and paler further down
+        Pp=np.array([V(*q) for q in pts]); q=Pp-P; z=q@F; X=W/2+(q@Rr)/z*f; Y=H/2-(q@Uu)/z*f; dg=bpy.context.evaluated_depsgraph_get()
+        vis=[0. if sc.ray_cast(dg,V3_(P),V3_(unit(k)),distance=float(np.linalg.norm(k))-3.2)[0] else 1. for k in q]
+        for yy in range(max(0,int(Y[0])),min(H,int(Y[-1])+1)):
+            t=min(1.,max(0.,(yy-Y[0])/max(1,Y[-1]-Y[0]))); xc=np.interp(yy,Y,X); w_=wd*(1.05-.62*t**.8)*f/np.interp(yy,Y,z); a0,a1=max(0,int(xc-w_*1.3)),min(W,int(xc+w_*1.3)+1)
+            if a1<=a0: continue
+            e=(np.arange(a0,a1)-xc)/w_; o=sd*2.7; n1=np.sin(e*9+o+.7*np.sin(t*5+o))+.7*np.sin(e*21+o*2-t*3)+.25*np.sin(e*43+o); al_=np.clip(1-np.abs(e)*(.86+.12*np.sin(t*23+o+e*3)),0,1)**.6*np.clip(1.06-.62*t+.20*n1*(.35+t),0,1)*np.clip(t*12,0,1)*np.interp(yy,Y,vis)*s; tn=np.clip(.58+.15*n1,0,1); tn=(np.floor(tn*6)/5.).clip(0,1)[:,None]; a[yy,a0:a1]+=((srgb(hx(lo_))*(1-tn)+srgb(hx(hi_))*tn)-a[yy,a0:a1])*al_[:,None]
     for p,col,rad,s in LAMPS:
         q=p-P; z=q@F
         if z<1: continue
@@ -147,6 +155,6 @@ def roofed(M):
     """what M holds so far lets the light through: ice and the water's surface"""
     n=f'roof{len(bpy.data.objects)}'; M.build(n); bpy.data.objects[n].visible_shadow=False; M.P,M.N,M.C,M.G=[],[],[],[]
 def new(): 
-    global R_; R_=np.random.default_rng(11); studio(); bpy.data.objects.remove(bpy.data.objects['rim']); LAMPS.clear(); return Mesh()
+    global R_; R_=np.random.default_rng(11); studio(); bpy.data.objects.remove(bpy.data.objects['rim']); LAMPS.clear(); STREAMS.clear(); return Mesh()
 def go(**F):
     for k in WANT: t=time.time(); M=new(); a=F[k](M); print(k,'triangles',M.tris,round(time.time()-t),flush=True)

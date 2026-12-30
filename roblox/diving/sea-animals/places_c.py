@@ -37,12 +37,17 @@ def J(M):
                 px=t
         for _ in range(60): x,y=U_(-66,66),21*k-15+U_(0,19); leaf(M,(x,y,6.4*k+.4),V(U_(-.3,.6),U_(-.2,.2),1),V(1,.3,0),U_(1.6,3.6),.36,LV[1],bend=.3,cell=.7)
     calm(M,.62)
-    MU=pt(ramp('#2b2148','#54408a','#8a6cc0','#cdb6ea'),1.6,.3)                      # mussels hang there now, like grapes
+    MU=ramp('#0b111c','#1b2a40','#38526e','#a9bfcc')                                 # mussels hang there now, the way the grapes did
+    def shell(o,d,l):
+        d=unit(d); u=unit(np.cross(d,V(.3,1,.2))); n=np.cross(d,u); a=np.arange(6)/6*6.283; q0,q1=o-d*l*.5,o+d*l*.5; A=[o-d*l*.12+u*math.cos(t)*l*.30+n*math.sin(t)*l*.17 for t in a]; B_=[o+d*l*.26+u*math.cos(t)*l*.27+n*math.sin(t)*l*.13 for t in a]; T=[]
+        for i in range(6): j=(i+1)%6; T+=[[q0,A[j],A[i]],[A[i],A[j],B_[j]],[A[i],B_[j],B_[i]],[B_[i],B_[j],q1]]
+        def f(p,x,n_,k=U_(-.12,.12)): t=(p-o)@d/l; c=pal(np.clip(.30+k+.30*n_[:,2]+.12*wob(p,2.),0,1),MU); c[(np.abs((t*7)%1-.5)<.10)]*=1.35; c[t>.40]=hx('#8fa6b4'); return c,np.zeros(len(p))
+        M.add(np.array(T),f,cell=.5)
     for o in GR:
-        for r,(n,w) in enumerate(((4,.75),(4,.68),(3,.5),(2,.3),(1,0))):
-            for i in range(n): a=i*6.283/n+r; rock(M,o+V(math.cos(a)*w,math.sin(a)*w,-.5-r*.62),(.42,.42,.5),MU,.9)
+        for r,(n,w) in enumerate(((6,.80),(6,.95),(5,.85),(5,.62),(3,.42),(2,.15))):
+            for i in range(n): a=i*6.283/n+r*.8+U_(-.3,.3); shell(o+V(math.cos(a)*w,math.sin(a)*w*.8,-.4-r*.62+U_(-.15,.15)),V(math.cos(a)*.75,math.sin(a)*.6,-1+U_(-.3,.3)),U_(.95,1.4))
     shoal(M,(24,22,31),60,(12,6,3),'#d9d0a0','#8d9568',1.5,2.9); shoal(M,(-34,40,42),36,(8,5,2.4),'#d9d0a0','#8d9568',1.4,.2)
-    M.build('m'); beast('cobbleshark',(19,-15.5,1.4),158,0,0,.9); swim((-12,-7,18),-20,-12); cols=['#dfe0b4','#a6bf98','#648f7a','#3a6358']; waterize(cols,125,58); picture('J',cols,(-6,-62,19),(3,14,14),30,('#fff6c4',9,.3),('#fff7cf',90,2.4),('#1c332c',.5),.8,2.9)
+    M.build('m'); beast('cobbleshark',(8,-17,1.4),158,0,0,.9); swim((-12,-7,18),-20,-12); cols=['#dfe0b4','#a6bf98','#648f7a','#3a6358']; waterize(cols,125,58); picture('J',cols,(-6,-62,19),(3,14,14),30,('#fff6c4',9,.3),('#fff7cf',90,2.4),('#1c332c',.5),.8,2.9)
 def K(M):
     """The Western Waters: the storm's own pillars"""
     BS=ramp('#262838','#464a60','#71768c','#a5a9b8'); 
@@ -66,11 +71,18 @@ def K(M):
         x,y=U_(-60,60),U_(-20,46); 
         if abs(x-2)<15: leaf(M,(x,y,.2),V(.5,U_(-.2,.2),1),V(1,.3,0),U_(3,7),.6,W,bend=.4,cell=.7)
     calm(M,.72)
-    CU=ramp('#1c4a45','#2f7a69','#54b094','#a8e6c6')                                  # one copper bow the sea has wedged between them
-    q=hull(M,turn(-6,-13,-24),(3,34,31),82,20,15,CU,7,.32,((.1,-.6,3.4),),cell=.4); 
+    IR=pt(ramp('#14161a','#2b2d31','#54504c','#8d7a68'),.5,.28); RU=pt(ramp('#2a201c','#4a3429','#6d4c38','#94704f'),.6,.25); Rm=turn(-6,-13,-24); q=lambda x,y,z:V(3,34,31)+Rm@V(x,y,z); L_=41      # what the storm left of a ship: her iron, wedged fast
+    dk=lambda x:(1-(abs(x)/L_)**2.6)**.6
+    tube(M,[(*q(x,0,-8+5.5*(abs(x)/L_)**3),1.15) for x in np.linspace(-L_,L_,15)],IR,30,7,cell=.6)
+    for i,x in enumerate(np.linspace(-36,36,19)):
+        k=dk(x); 
+        for sd in (1,-1):
+            n=6 if U_(0,1)<.62 else int(U_(2,5)); jx=U_(-.4,.4); P_=[q(x+jx,sd*(10.5*k)*math.sin(t*1.45),-8+4*(abs(x)/L_)**3+(18+5*(abs(x)/L_)**2)*(1-math.cos(t*1.5))) for t in np.linspace(0,1,7)[:n+1]]; tube(M,[(*p,.72-.05*j) for j,p in enumerate(P_)],IR if i%4 else RU,14,6,cell=.6)
+    for sd,z,a,b in ((-1,3,-36,-9),(-1,3.6,4,34),(1,3,-36,20),(-1,8.6,-33,-16),(-1,8.8,12,33),(1,9,-30,33)): tube(M,[(*q(x,sd*(10.6*dk(x))*(.90 if z<5 else .99),z+3*(abs(x)/L_)**2+U_(-.3,.3)),.48) for x in np.linspace(a,b,7)],IR,16,5,cell=.6)
+    for x,z_ in ((-26,1),(-21,5),(-22.5,.6),(9,1.5),(14,5.2),(15,1.2),(20,2),(27,6)): block(M,q(x,-10*dk(x)*(.82 if z_<3 else .97)-.3,z_),(U_(5,7),.35,U_(3.4,4.4)),RU,Rm@turn(U_(-6,6),0,U_(-14,14)),.3,cell=.6)      # the last plates
     calm(M,.95); 
     for (x,y,h) in ((-24,14,8),(27,10,7)): pass
-    light((30,60,66),'#cfd0f6',46,.45,30000); light((4,16,40),'#cfd0f6',.1,0,9000); mast(M,q,-6,26,4,('#3c4a55','#7f8f8c','#cfd8c4'),.72,3,9)
+    light((30,60,66),'#cfd0f6',46,.45,30000); light((4,16,40),'#cfd0f6',.1,0,9000)
     M.build('m'); beast('thresher',(-9,-6,17),-18,6); beast('thresher',(20,52,49),200,-4,0,.8); swim((12,-14,25),160,6); cols=['#7a819c','#4b5170','#282d48','#121629']; waterize(cols,112,60); picture('K',cols,(3,-66,14),(3,10,20),30,('#c8c6ec',7,-.2),('#e8e6d0',70,2.2),('#070914',.6),.85,2.0,'#d6dcff',(34,0,-20))
 def L(M):
     """The Beleth Sea: a floor ploughed by the feet of the ice"""
@@ -93,8 +105,8 @@ def L(M):
     def cp(p,x,n): g=wob(p,.11)+.4*wob(p,.33); c=pal(.5+.2*wob(p,.2),IC); m=g>.52; c[m]=hx('#ffffff'); return c,np.where(m,1.,.40)
     ground(M,lambda x,y:51+1.2*np.sin(x*.1)*np.cos(y*.13),cp,(-150,150),(-40,230),4,True); calm(M,.72); roofed(M)
     v=len(M.C)
-    for _ in range(42):                                                              # brittle stars in the fresh furrows, where the food is
-        y=U_(-36,30); x=-6+.32*y+5*math.sin(y*.04-6)+U_(-13,24); s=U_(1.0,2.1); o=V(x,y,float(hf(x,y))+.7); P=solid('#8a5a1c','#d09a3c','#f4d58a'); rock(M,o,(.42*s,.42*s,.25*s),P,.5); a0=U_(0,6)
+    for _ in range(24):                                                              # brittle stars in the fresh furrows, where the food is
+        y=U_(-36,30); x=-6+.32*y+5*math.sin(y*.04-6)+U_(-13,24); s=U_(.6,1.25); o=V(x,y,float(hf(x,y))+.55); P=solid('#6f5a38','#a08a5c','#cdbd90'); rock(M,o,(.42*s,.42*s,.25*s),P,.5); a0=U_(0,6)
         for i in range(5): a=a0+i*1.257; b=a+U_(-.5,.5); m=o+V(math.cos(a),math.sin(a),.05)*s*.9; tube(M,[(*o,.24*s),(*m,.18*s),(*(m+V(math.cos(b),math.sin(b),0)*s*.9),.05)],P,4,4,cell=.6)
     shoal(M,(24,12,30),70,(9,5,4),'#eef2ea','#8fa6a8',1.3,2.8)
     M.build('m'); beast('seal',(-15,-12,19),-10,10); beast('seal',(4,16,31),-28,-6,0,.75); swim((21,-16,14),165,10); cols=['#d9e6e4','#9db8bd','#5b808a','#2d4f5b']; waterize(cols,120,60); picture('L',cols,(2,-64,15),(1,10,19),29,('#ffffff',6,-.1),('#ffffff',70,2.4),('#132f39',.5),.8,2.3,'#fffdf2',(30,0,18))
@@ -143,20 +155,24 @@ def N(M):
             if U_(0,1)<.5: block(M,(x+w/2,y+4+d,H[k]+h*U_(.3,.7)),(w*.9,14,U_(3,6)),pt(RK,.35,.24,U_(-.05,.12)),turn(U_(-9,9)),.9,cell=.9)
             x+=w
     calm(M,.8)
-    def fall(x0,k,w):                                                                # sand pours over it, spreads and heaps
-        xk=x0+k*2.5*math.sin(x0); y=edge(xk,k)-1.0; z1=H[k+1]+1.2; z0=H[k]+.4; n=26; m=11; U,Vv=np.meshgrid(np.linspace(0,1,n),np.linspace(-1,1,m),indexing='ij'); wd=w*(.50+.55*U**1.3+.55*np.clip((U-.75)*4,0,1)**2)*(1+.07*np.sin(U*11+x0)); lip=np.clip(1-U*9,0,1); X_=xk+Vv*wd+.5*np.sin(U*9+Vv*3); Y_=y+lip*9-1.5*U-1.4*(1-Vv**2)-.5*np.sin(Vv*9+x0)*(1-lip); Z_=z1+lip*.5-(z1-z0)*np.clip((U-.08)/.92,0,1)**1.35
-        def f(p,q,n_): s=wob(p*V(1.5,1,.07)+x0,1.)+.6*wob(p*V(3.1,1,.10)+x0,1.); c=pal(np.clip(.66+.15*s+.10*(q[:,0]-.5),0,1),SD); ed=np.abs(q[:,1])+.42*wob(p*V(1.6,1,.09)+x0,1.)+.10; hole=(wob(p*V(2.4,1,.10)+7,1.)>.95)&(np.abs(q[:,1])>.35)&(q[:,0]<.8); return c,np.where((ed>.86)|hole,-1.,.10)
-        M.grid(np.stack([X_,Y_,Z_],-1),np.stack([U,Vv],-1),f,both=True,cell=.35,soft=True)
-        r=w*2.0; ph=np.arange(14)/14*6.283; t=np.array([0,.35,.7,1.]); hh=np.array([w*.62,w*.40,w*.13,-.6]); ry,yo=(.75,-2.5) if k==0 else (.32,.6); Q=np.stack([xk+r*(1 if k==0 else .8)*t[:,None]*np.cos(ph)*U_(.9,1.1,(4,14)),y+yo+r*ry*t[:,None]*np.sin(ph),z0-.3+hh[:,None]*np.ones(14)],-1); M.grid(Q,np.zeros((4,14,2)),pt(SD,.35,.16,-.02),close=True,cell=.7)
+    def fall(x0,k,w):                                                                # sand pours over in thin streams, frays, and ends in dust
+        xk=x0+k*2.5*math.sin(x0); y=edge(xk,k)-1.0; z1=H[k+1]+1.0; z0=H[k]+.6; h=z1-z0
+        for g in range(3 if w>5 else 2):
+            c=xk+(g-1+.35*math.sin(x0+k))*w*.66*(1 if g!=1 else .4); wd=w*(.34 if g==1 else .17)*U_(.85,1.15); far=1. if g==1 else U_(.72,1.); fog=[1.,.86,.66,.5][k]
+            STREAMS.append(([(c+.25*math.sin(t*4+g+x0),y+1.5-3.6*min(1,t*7)-1.2*t,z1+.5-(h+.3)*far*t**1.1) for t in np.linspace(0,1,12)],wd,'#84774f','#cfbf8e',.92*fog))
+        r=w*1.7; ph=np.arange(14)/14*6.283; t=np.array([0,.35,.7,1.]); hh=np.array([w*.50,w*.34,w*.12,-.6]); ry,yo=(.75,-2.5) if k==0 else (.32,.6); Q=np.stack([xk+r*(1 if k==0 else .8)*t[:,None]*np.cos(ph)*U_(.9,1.1,(4,14)),y+yo+r*ry*t[:,None]*np.sin(ph),z0-.3+hh[:,None]*np.ones(14)],-1); M.grid(Q,np.zeros((4,14,2)),pt(SD,.35,.16,-.02),close=True,cell=.7)
+        for _ in range(9 if k==0 else 5): DUST.append((V(xk+U_(-1.2,1.2)*w,y-r*ry-3.4,z0+w*.30+U_(0,.9)*w*(.9 if k==0 else .6)),U_(.7,1.3)*w*(1.15 if k==0 else .8),(.16 if k==0 else .10)))
+    DUST=[]
     for f_,w in zip(FX,(5.0,7.5,4.2,6.4)):
         for k in range(4): fall(f_,k,w*(1-.10*k))
+    for p_,r_,s_ in DUST: light(p_,'#b9a676',r_*1.25,s_*1.35)
     JR=ramp('#4a2f1a','#87582f','#b98450','#e3bb84')
     def jar(o,s,y_,p_):
         R=turn(y_,p_); t=np.array([0,.08,.3,.55,.75,.86,.93,1.]); r=np.array([.12,.25,.5,.58,.42,.2,.18,.26]); ph=np.arange(10)/10*6.283; Q=np.stack([r[:,None]*np.cos(ph),r[:,None]*np.sin(ph),(t*2-1)[:,None]*np.ones(10)],-1)*s; M.grid(V(*o)+Q@R.T,np.stack(np.meshgrid(t,ph,indexing='ij'),-1),lambda p,x,n:((lambda c:np.where((np.abs(x[:,0]-.55)<.05)[:,None],hx('#2f6f7c'),c))(pal(.5+.2*wob(p,.8)+.2*n[:,2],JR)),np.zeros(len(p))),both=True,close=True,cell=.4)
     for o,s,a,b in (((-15,9,3.5),3.2,20,70),((-5,6,2.6),2.6,-50,95),((14,13,2.6),2.4,120,60),((-24,-4,1.6),2.6,80,88),((25,-6,1.8),2.8,-20,80),((4,-14,1.4),2.0,40,100),((38,2,1.8),2.6,10,75),((-9,24,30),2.4,30,120),((-13,20,14),2.0,80,200)): jar(o,s,a,b)
     lamp(M,(-9.5,14,24),.9,'#ffb347','#fff1c8'); light((-9.5,13,24),'#ffb347',7,.8,2600)                                 # an offering on its way down
     for x,y in ((-15,-8),(7,2),(30,8),(-34,4)): lamp(M,(x,y,1.6),.55,'#ffb347','#fff1c8'); light((x,y,1.9),'#ffb347',4,.6,500)
-    M.build('m'); q=beast('viper',(12,-6,22),160,-4,0,.95); swim((-24,-12,17),10,8); cols=['#2c5b55','#173a38','#0b2324','#041113']; waterize(cols,104,62); picture('N',cols,(0,-62,17),(1,12,21),29.5,('#7fc0ac',6,.15),('#ecdca8',80,2.2),('#010606',.6),.95,1.9,'#d6ecd8',(40,0,22))
+    M.build('m'); q=beast('viper',(12,-6,22),160,-4,0,.95); swim((-25,-15,15),14,8); cols=['#2c5b55','#173a38','#0b2324','#041113']; waterize(cols,104,62); picture('N',cols,(0,-62,17),(1,12,21),29.5,('#7fc0ac',6,.15),('#ecdca8',80,2.2),('#010606',.6),.95,1.9,'#d6ecd8',(40,0,22))
 def O(M):
     """The Cradle: every anchor that was ever cut loose before Siren's End"""
     ground(M,lambda x,y:.9*np.sin(x*.32+.25*y+1.2*np.sin(y*.06))+1.2*np.sin(x*.05)*np.cos(y*.06)+.6,pt(ramp('#5a4a34','#84704f','#ad9872','#d2c19a'),.25,.14),(-120,120),(-46,190),1.9)
@@ -173,15 +189,18 @@ def O(M):
         for i in range(n):
             d=unit(p[i+1]-p[i]); u=unit(np.cross(d,V(.2,1,.3))); w=np.cross(d,u); u=u if i%2 else w; c=(p[i]+p[i+1])/2; th=np.linspace(0,6.283,9); C=[c+d*1.15*s*math.cos(t)+u*.62*s*math.sin(t) for t in th]; [tube(M,[(*C[j],.19*s),(*C[j+1],.19*s)],P,2,4,cell=1.) for j in range(8)]
     tp=[anchor(*a) for a in (((-24,2,1.4),1.5,20,14,0,0),((31,8,2),1.75,-35,-16,1,0),((4,30,1.5),1.9,10,10,0,0),((-52,26,1),1.7,50,-20,0,0),((58,40,1),2.0,-10,18,0,0),((-30,56,1),2.1,30,-10,1,0),((26,62,1),2.0,60,14,0,0),((-6,90,1),2.4,0,-12,0,0),((-70,74,1),2.3,20,12,0,0),((74,86,1),2.4,-30,-10,0,0),((12,-18,1.2),.8,60,78,0,0),((-9,8,1.2),1.0,-60,70,0,0),((50,-8,1),1.1,30,66,0,0),((-46,-14,1),1.0,140,72,0,0))]
-    chain(tp[2],(20,44,66),-3,1.15); chain(tp[0],(-13,-3,1),9,1.0); chain((-13,-3,1),(10,-8,1),1.,1.0); chain(tp[3],(-78,60,70),-4,1.1); chain(tp[6],(40,90,70),-4,1.2); chain(tp[1],(52,4,1),8,1.0); chain((10,-8,1.2),(24,-14,1.2),0.4,1.)
+    def loose(a,w,n=4,s_=1.,P=None):                                                 # falls from the ring and lies where it fell, its last link torn
+        a=V(*a); d=unit(V(w[0],w[1],0)); g=a+d*3.2; g=V(g[0],g[1],1.5); chain(a,g,1.2,s_,P)
+        for i in range(n): b=g+unit(d+V(-d[1],d[0],0)*(.9 if i%2 else -.9))*U_(6,9); b[2]=1.4; chain(g,b,.25,s_,P); g=b
+    loose(tp[2],(1,.1),3,1.15); loose(tp[0],(.8,-1),3); loose(tp[3],(-.4,-1),3,1.1); loose(tp[6],(1,-.5),3,1.2); loose(tp[1],(-.5,-1),3); loose(tp[4],(-1,-.4),2,1.2); loose(tp[5],(1,-.4),3,1.2)
     for _ in range(26): x,y=U_(-60,60),U_(-30,70); s=U_(.8,2.4); th=np.arange(14)/14*6.283; rock(M,(x,y,.9),(1.5*s,1.4*s,.7*s),pt(ramp('#4a4438','#6f6754','#989078','#c2b99c'),.5,.2,U_(-.1,.1)),.7)
     G=lf('#45491f','#7d7d3c','#c0b878')
     for _ in range(240): x,y=U_(-64,64),U_(-34,60); leaf(M,(x,y,.6),V(U_(-.2,.5),U_(-.2,.2),1),V(1,.3,0),U_(1.4,3.6),.34,G,bend=.3,cell=.7)
     calm(M,.68)
     k=[anchor((-2,4,2.4),1.55,-8,8,2)]                                              # one of them is bronze gone green: a Titan's
-    calm(M,1.); chain(k[0],(5,-2,70),0,1.0,pt(ramp('#23413a','#3c6e60','#6ba48c','#b4d8bf'),.6,.2))
+    calm(M,1.); loose(k[0],(-.75,-1),3,1.0,pt(ramp('#23413a','#3c6e60','#6ba48c','#b4d8bf'),.6,.2))
     shoal(M,(24,14,30),46,(10,4,3),'#ecd9a6','#a08a5a',1.5,3)
-    M.build('m'); beast('saltdrake',(19,-10,6.5),170,-4,0,.95); swim((-21,-12,22),-10,-12); cols=['#cfc09a','#968a68','#585a48','#2c352f']; waterize(cols,116,60); picture('O',cols,(-2,-64,17),(0,10,15.5),30,('#fff0c8',7,.2),('#f4e6c0',90,2.4),('#141a16',.5),.78,2.7,'#ffedc8')
+    M.build('m'); beast('saltdrake',(12,-13,6.0),168,-4,0,.85); swim((-21,-12,22),-10,-12); cols=['#cfc09a','#968a68','#585a48','#2c352f']; waterize(cols,116,60); picture('O',cols,(-2,-64,17),(0,10,15.5),30,('#fff0c8',7,.2),('#f4e6c0',90,2.4),('#141a16',.5),.78,2.7,'#ffedc8')
 def P(M):
     """The Fishing Bay: nets, traps and the undersides of boats; nothing hunts here"""
     ground(M,lambda x,y:1.0*np.sin(x*.07)*np.cos(y*.08)+.6,pt(ramp('#55583a','#7f8258','#a9a87e','#cfcaa4'),.25,.12),(-120,120),(-46,190),3.0); B=pt(ramp('#3a3020','#5f4e36','#87714f','#ab9671'),.7,.15); ZT=33
@@ -235,5 +254,5 @@ def Q(M):
     BK=ramp('#0b131d','#16222f','#24343f','#364a54'); pts=[(-150,150,30,3),(-100,138,42,9),(-55,126,50,14.5),(-10,120,49,18),(34,118,42,19),(74,122,40,16),(112,132,50,12),(150,150,64,9)]; tube(M,pts,pt(BK,.10,.35),60,14,cell=1.2)
     for i in range(15): t=i/14; j=t*(len(pts)-1); k=min(int(j),len(pts)-2); q=V(*pts[k])*(1-j+k)+V(*pts[k+1])*(j-k) if False else np.array(pts[k])*(1-j+k)+np.array(pts[k+1])*(j-k); h=q[3]*.75; b=V(q[0],q[1],q[2]+q[3]*.86); T=np.array([[b-V(h*.9,0,1),b+V(h*.5,0,-1),b+V(-h*.8,0,h)]]); M.add(np.concatenate([T,T[:,::-1]]),pt(BK,.2,.2),cell=.9)
     light((0,104,74),'#3c6480',130,.55,130000); light((-26,-2,24),'#ffe9a8',12,.22,2600); light((42,-2,20),'#ffe9a8',10,.18,1600)
-    M.build('m'); beast('kraken',(28,4,24),-172,10,0,.85); swim((0,-13,16),160,8); cols=['#1c3346','#102132','#081320','#030810']; waterize(cols,170,56); picture('Q',cols,(0,-64,17),(2,10,21),29.5,None,('#fff0c0',90,2.0),('#010308',.6),.9,1.5,'#c2dcf0',(30,0,-24))
+    M.build('m'); beast('kraken',(21,4,25),-172,10,0,.82); swim((0,-13,16),160,8); cols=['#1c3346','#102132','#081320','#030810']; waterize(cols,170,56); picture('Q',cols,(0,-64,17),(2,10,21),29.5,None,('#fff0c0',90,2.0),('#010308',.6),.9,1.5,'#c2dcf0',(30,0,-24))
 if __name__=='__main__': go(J=J,K=K,L=L,M=Mm,N=N,O=O,P=P,Q=Q)
