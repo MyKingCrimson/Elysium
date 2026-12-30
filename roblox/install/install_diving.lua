@@ -2849,7 +2849,7 @@ local Players = game:GetService("Players")
 local LOOK, BANDS = Config.Look, Config.Bands
 
 local Look = {}
-local WALL = { Sides = 8, Radius = 1000, High = 1100, Over = 6, Thick = 20 } -- its top stands this far over the water, whatever the depth
+local WALL = { Sides = 8, Radius = 400, High = 1100, Over = 6, Thick = 20 } -- its top stands this far over the water, whatever the depth; nobody sees further than 230 studs, and the closer it stands the more land it hides
 local SHAFT = { Length = 90, Width = 20, Spread = 60, Again = 9, Layers = 4, Strong = 0.2 } -- a shaft is several strips, one inside the other: so its edges fade without a picture
 local ROOF = { Up = 9, Wide = 2040, Pale = 0.3 } -- a plate over the waves: studs above the water, its width, and how much paler than the fog it is. Without it the sky stands in every clear spot of the surface
 

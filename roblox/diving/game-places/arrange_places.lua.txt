@@ -87,7 +87,7 @@ local function dress(p, r)
 	p.Anchored, p.CanTouch, p.CanCollide, p.CanQuery = true, false, solid, solid
 	p.CastShadow = solid or kind == "animal"
 	p.DoubleSided, p.Color, p.Transparency = true, Color3.new(1, 1, 1), 0
-	p.Material = if kind == "flash" then Enum.Material.Neon else Enum.Material.SmoothPlastic
+	p.Material = if kind == "flash" then Enum.Material.Neon else Enum.Material.Sand -- SmoothPlastic mirrors the sun in single flat faces: white scraps on the ground
 	p.CollisionFidelity = if solid then Enum.CollisionFidelity.PreciseConvexDecomposition else Enum.CollisionFidelity.Box
 	p.RenderFidelity = Enum.RenderFidelity.Automatic
 	p:SetAttribute("Flash", if kind == "flash" then true else nil)
