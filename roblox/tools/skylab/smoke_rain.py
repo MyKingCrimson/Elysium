@@ -124,7 +124,7 @@ FogService.setContribution = function(name, spec) fogSaid[name] = spec if spec t
 
 TAILS = {
     "RainMesh": "",
-    "RainAir": "RainAir._parts = function() local o = {} for _, b in boxes do table.insert(o, b.part) end for _, c in curtains do table.insert(o, c.part) end for _, l in lights do table.insert(o, l.a) table.insert(o, l.b) end return o end",
+    "RainAir": "RainAir._parts = function() local o = {} for _, b in boxes do table.insert(o, b.part) end for _, c in curtains do table.insert(o, c.part) end for _, l in lights do table.insert(o, l.a) table.insert(o, l.b) table.insert(o, l.halo) end for _, q in sheets do table.insert(o, q.part) end return o end",
     "RainLands": "RainLands._parts = function() local o = {} for _, q in pools do for _, s in q do table.insert(o, s.part) end end for _, r in runs do table.insert(o, r.part) end return o end RainLands._wet = function() return wetOnes, wetCount end",
 }
 

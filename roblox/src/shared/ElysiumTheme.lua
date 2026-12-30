@@ -377,7 +377,7 @@ UI.Sky = {
 		Decay = UI.Color.Verdigris:Lerp(rgb(0, 0, 0), 0.55),
 		Tint = UI.Color.KairosGreen:Lerp(rgb(255, 255, 255), 0.72),
 	},
-	Rain = { Drop = rgb(196, 193, 187), Puddle = rgb(52, 47, 43) },
+	Rain = { Drop = rgb(196, 193, 187), Puddle = rgb(52, 47, 43), Lamp = rgb(255, 176, 92) }, -- Lamp: drops and wet air in lantern light
 	-- Light in the shade, on top of the palette below. Strength is the switch: 0 = off, 1 = as set here,
 	-- up to 2 = more; Lighting's attribute ShadeStrength overrides it while the game runs (for comparing).
 	-- Per time of day: Lift = times the light where the sky is hidden (under trees, indoors); Tint, Cool =

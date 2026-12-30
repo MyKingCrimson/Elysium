@@ -48,17 +48,22 @@ local STATES = {
 	Overcast = {
 		Wind = 13, Gust = 0.4, Cover = 0.86, Density = 0.62, CloudGrey = 0.45, Light = 0.62, Grey = 0.55,
 		Rain = 0, Lightning = 0, Sun = 0.3,
-		Minutes = { 4, 9 }, Next = { Cloudy = 3, Rain = 5, Fog = 1 },
+		Minutes = { 4, 9 }, Next = { Cloudy = 3, Drizzle = 3, Rain = 4, Fog = 1 },
+	},
+	Drizzle = { -- fine light rain, hardly any wind
+		Wind = 9, Gust = 0.3, Cover = 0.9, Density = 0.68, CloudGrey = 0.5, Light = 0.58, Grey = 0.62,
+		Rain = 0.28, Lightning = 0, Sun = 0.2,
+		Minutes = { 3, 7 }, Next = { Overcast = 3, Rain = 4, Cloudy = 3 },
 	},
 	Rain = {
 		Wind = 16, Gust = 0.5, Cover = 0.94, Density = 0.75, CloudGrey = 0.65, Light = 0.5, Grey = 0.7,
 		Rain = 0.7, Lightning = 0.1, Sun = 0.1,
-		Minutes = { 4, 9 }, Next = { Overcast = 4, Storm = 2, Cloudy = 2 },
+		Minutes = { 4, 9 }, Next = { Overcast = 2, Drizzle = 3, Storm = 2, Cloudy = 1 },
 	},
 	Storm = {
 		Wind = 32, Gust = 0.9, Cover = 1, Density = 0.95, CloudGrey = 0.95, Light = 0.32, Grey = 0.85,
 		Rain = 1, Lightning = 4, Sun = 0,
-		Minutes = { 3, 6 }, Next = { Rain = 5, Overcast = 1 },
+		Minutes = { 3, 6 }, Next = { Rain = 5, Drizzle = 1 },
 	},
 	Fog = {
 		Wind = 3, Gust = 0.1, Cover = 0.7, Density = 0.3, CloudGrey = 0.2, Light = 0.8, Grey = 0.35,
@@ -67,7 +72,7 @@ local STATES = {
 	},
 }
 WeatherData.States = STATES
-WeatherData.Order = { "Clear", "Cloudy", "Overcast", "Rain", "Storm", "Fog" }
+WeatherData.Order = { "Clear", "Cloudy", "Overcast", "Drizzle", "Rain", "Storm", "Fog" }
 
 -- Regional variants: a region (a part tagged in the map, or a box) can swap a
 -- state for another one. Kept as data for now; WeatherService does not use

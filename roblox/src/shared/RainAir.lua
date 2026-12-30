@@ -20,34 +20,38 @@ local CFG = {
 	Turn = 0.35, -- seconds a drop takes to answer a change in the wind
 	-- depths: mesh, its size (Scale x 24 studs), boxes along each side, from which quality level, how strong, the least rain that shows it
 	Depths = {
-		{ Kind = "Near", Box = 11, Scale = 1, Side = 2, Level = 2, Alpha = 0.22, From = 0.45 },
-		{ Kind = "Fine", Box = 24, Scale = 0.8, Side = 3, Level = 2, Alpha = 0.6, From = 0 },
-		{ Kind = "Fine", Box = 24, Scale = 1.9, Side = 3, Level = 0, Alpha = 0.5, From = 0 },
-		{ Kind = "Fine", Box = 24, Scale = 4.6, Side = 3, Level = 1, Alpha = 0.34, From = 0.35 },
+		{ Kind = "Near", Box = 11, Scale = 1, Side = 2, Level = 2, Alpha = 0.13, From = 0.45 },
+		{ Kind = "Fine", Box = 24, Scale = 0.8, Side = 3, Level = 2, Alpha = 0.8, From = 0 },
+		{ Kind = "Fine", Box = 24, Scale = 1.9, Side = 3, Level = 0, Alpha = 0.72, From = 0 },
+		{ Kind = "Fine", Box = 24, Scale = 4.6, Side = 3, Level = 1, Alpha = 0.5, From = 0.35 },
+		{ Kind = "Fine", Box = 24, Scale = 1.3, Side = 3, Level = 2, Alpha = 0.8, From = 0.95 }, -- only a downpour fills this one
 	},
 	Weak = "Thin", -- used in place of Fine at quality level 0 and 1
 	Step = 0.03, -- a part's transparency is only written when it changes by this much
 	-- squalls: the rain is never even. Cells of thicker rain wander with the wind; far ones are seen as grey curtains, near ones drench you
 	Squall = {
 		Seed = 5, Cell = 430, Chance = 0.62, Radius = { 90, 200 }, Speed = 0.85, -- Speed: share of the wind
-		Between = 0.46, -- rain left between two squalls, in a storm
+		Between = 0.72, -- rain left between two squalls, in a storm
 		Even = 0.75, -- the same in quiet rain (rain below Calm has no squalls to speak of)
 		Calm = 0.5,
-		Curtains = { [0] = 2, 4, 7, 10 }, Near = 130, Far = 900, Tall = { 230, 340 }, Wide = 2.1, Alpha = 0.5, Sink = 40,
+		Curtains = { [0] = 2, 4, 7, 10 }, Near = 130, Far = 900, Tall = { 230, 340 }, Wide = 2.1, Alpha = 0.8, Sink = 40, Dark = 0.38, -- Dark: darker than the sky behind it, paler than the sea
 	},
-	Gust = { Every = 2.6, Share = 0.35 }, -- a pulse in the rain, and how much of it
+	-- sheets: in a gust the rain comes in flying curtains, dozens of studs wide, that pass in half a second
+	Sheets = { Most = { [0] = 2, 5, 9, 14 }, From = 0.55, Reach = { 24, 110 }, Wide = { 0.8, 1.5 }, Tall = 1.15, Life = { 0.45, 0.85 }, Sink = 0.45, Alpha = 0.27, Ahead = 1.1 }, -- Wide, Tall: per stud of distance
+	Gust = { Every = 2.6, Share = 0.28 }, -- a pulse in the rain, and how much of it
 	Fog = { Density = 0.42, Haze = 2.6, Weight = 0.55, From = 0.3 }, -- the horizon drowns in the rain
 	Flash = { Alpha = 0.9, Tone = 0.8 }, -- lightning behind the rain: how much stronger and paler it shows
 	-- cover: a drop box under a roof is not drawn
 	Cover = { Cell = 8, High = 90, Rays = { [0] = 2, 3, 5, 8 }, Keep = 1.6, Flat = 0.25, Most = 900 },
-	Lamps = { Tag = "RainLamp", Most = { [0] = 0, 1, 3, 5 }, Range = 170, Radius = 8, Period = 0.34, Alpha = 0.95, Look = 0.7 },
+	Lamps = { Tag = "RainLamp", Most = { [0] = 0, 1, 3, 5 }, Range = 170, Radius = 8, Period = 0.34, Alpha = 0.95, Look = 0.7, Halo = 15, Glow = 0.4 },
 	PerFrame = 6, -- parts made in one frame
 }
 RainAir.CFG = CFG
 
 type Box = { part: BasePart, depth: number, i: number, j: number, k: number, shown: number }
 type Curtain = { part: BasePart, shown: number, cell: number } -- cell: the squall it stands for, 0 = free
-type Light = { a: BasePart, b: BasePart, lamp: any, turnA: number, turnB: number, wasA: number, wasB: number }
+type Sheet = { part: BasePart, at: Vector3, size: Vector3, t: number, life: number, alpha: number, shown: number }
+type Light = { a: BasePart, b: BasePart, halo: BasePart, lamp: any, turnA: number, turnB: number, wasA: number, wasB: number }
 
 local floor, sqrt, abs, max, min, cos, sin = math.floor, math.sqrt, math.abs, math.max, math.min, math.cos, math.sin
 local clamp = math.clamp
@@ -56,6 +60,7 @@ local TAU = 2 * math.pi
 local folder: Instance? = nil
 local boxes: { Box } = {}
 local curtains: { Curtain } = {}
+local sheets: { Sheet } = {}
 local lights: { Light } = {}
 local moved: { BasePart }, frames: { CFrame } = {}, {}
 local flow = Vector3.zero -- how far the rain has fallen and blown since the start
@@ -210,7 +215,12 @@ local function clear()
 	for _, l in lights do
 		l.a:Destroy()
 		l.b:Destroy()
+		l.halo:Destroy()
 	end
+	for _, q in sheets do
+		q.part:Destroy()
+	end
+	table.clear(sheets)
 	table.clear(boxes)
 	table.clear(curtains)
 	table.clear(lights)
@@ -247,7 +257,7 @@ local function build()
 			return p ~= nil
 		end
 		-- the middle depth first: it is the one every level has
-		for _, n in { 3, 2, 4, 1 } do
+		for _, n in { 3, 2, 4, 1, 5 } do
 			local d = CFG.Depths[n]
 			if level < d.Level then
 				continue
@@ -269,30 +279,34 @@ local function build()
 		built = true
 		for _ = 1, CFG.Squall.Curtains[level] do
 			if not add("Veil", function(p)
+				p.Color = (Theme.Sky.Rain.Drop :: Color3):Lerp(Color3.new(), CFG.Squall.Dark)
 				table.insert(curtains, { part = p, shown = 0, cell = 0 })
 			end) then
 				return
 			end
 		end
+		for _ = 1, CFG.Sheets.Most[level] do
+			if not add("Veil", function(p)
+				table.insert(sheets, { part = p, at = Vector3.zero, size = Vector3.one, t = 1, life = 0, alpha = 0, shown = 0 })
+			end) then
+				return
+			end
+		end
 		for _ = 1, CFG.Lamps.Most[level] do
-			local first: BasePart? = nil
-			if not add("Lamp", function(p)
-				first = p
-			end) then
-				return
-			end
-			if not add("Lamp", function(p)
-				for _, q in { first :: BasePart, p } do
-					q.Material, q.Color = Enum.Material.Neon, Theme.Sky.Rain.Lamp or Color3.fromRGB(255, 176, 92)
-					q.Size *= CFG.Lamps.Radius
+			local set: { BasePart } = {}
+			for n, kind in { "Lamp", "Lamp", "Halo" } do
+				if not add(kind, function(p)
+					p.Material, p.Color = Enum.Material.Neon, Theme.Sky.Rain.Lamp or Color3.fromRGB(255, 176, 92)
+					p.Size *= if kind == "Halo" then CFG.Lamps.Halo else CFG.Lamps.Radius
+					set[n] = p
+				end) then
+					for _, p in set do
+						p:Destroy()
+					end
+					return
 				end
-				table.insert(lights, { a = first :: BasePart, b = p, lamp = nil, turnA = 0, turnB = 0, wasA = 1, wasB = 1 })
-			end) then
-				if first then
-					first:Destroy()
-				end
-				return
 			end
+			table.insert(lights, { a = set[1], b = set[2], halo = set[3], lamp = nil, turnA = 0, turnB = 0, wasA = 1, wasB = 1 })
 		end
 	end)
 end
@@ -331,7 +345,7 @@ local function stepBoxes(eye: Vector3, flash: number)
 		local at = eye + Vector3.new(x, y, z)
 		local alpha = 0
 		if edge > 0 and amount > 0 then
-			local strong = if b.depth == 4 then thick(at.X, at.Z) else hereNow
+			local strong = if d.Scale > 3 then thick(at.X, at.Z) else hereNow
 			alpha = d.Alpha * smooth(edge) * smooth((strong - d.From * 0.5) / (1 - d.From * 0.5) * 1.5) * light
 			if alpha > 0 and d.Scale < 3 and not RainAir.open(at.X, at.Y, at.Z) then
 				alpha = 0
@@ -404,11 +418,13 @@ local function stepCurtains(eye: Vector3, flash: number)
 			show(c, S.Alpha * f.strong * wild * near * far * (1 + CFG.Flash.Alpha * flash))
 			if c.shown > 0 then
 				local tall = S.Tall[1] + (S.Tall[2] - S.Tall[1]) * f.key
+				local low = min(eye.Y, 0) - S.Sink
+				tall -= low -- from down a whirlpool too it hangs from the clouds
 				local size = Vector3.new(f.r * S.Wide, tall, 0.05)
 				if (c.part.Size - size).Magnitude > 1 then
 					c.part.Size = size
 				end
-				local foot = Vector3.new(f.x, min(eye.Y, 0) - S.Sink, f.z)
+				local foot = Vector3.new(f.x, low, f.z)
 				local up = (Vector3.yAxis - lean * 0.6).Unit
 				local back = Vector3.new(eye.X - f.x, 0, eye.Z - f.z).Unit
 				table.insert(moved, c.part)
@@ -420,6 +436,40 @@ local function stepCurtains(eye: Vector3, flash: number)
 		if not kept[c] then
 			c.cell = 0
 			show(c, 0)
+		end
+	end
+end
+
+local function stepSheets(dt: number, eye: Vector3, flash: number)
+	local S = CFG.Sheets
+	local wild = smooth((hereNow - S.From) / (1 - S.From))
+	local look = workspace.CurrentCamera.CFrame.LookVector
+	for _, q in sheets do
+		q.t += dt
+		if q.t >= q.life then
+			if wild <= 0 then
+				show(q, 0)
+				continue
+			end
+			local turn = math.atan2(look.Z, look.X) + (math.random() * 2 - 1) * S.Ahead
+			local far = S.Reach[1] + (S.Reach[2] - S.Reach[1]) * math.random()
+			q.t, q.life = 0, S.Life[1] + (S.Life[2] - S.Life[1]) * math.random()
+			q.at = eye + Vector3.new(cos(turn) * far, far * (0.35 * math.random() + look.Y * 0.8), sin(turn) * far) - flight * (q.life * 0.5 * S.Sink)
+			q.size = Vector3.new(far * (S.Wide[1] + (S.Wide[2] - S.Wide[1]) * math.random()), far * S.Tall, 0.05)
+			q.alpha = if RainAir.open(q.at.X, q.at.Y, q.at.Z) then S.Alpha * (0.5 + 0.5 * math.random()) else 0
+			show(q, 0)
+			q.part.Size = q.size
+		end
+		local u = q.t / q.life
+		q.at += Vector3.new(flight.X, flight.Y * S.Sink, flight.Z) * dt
+		show(q, q.alpha * wild * smooth(u * 2.5) * smooth((1 - u) * 2.5) * (1 + CFG.Flash.Alpha * flash))
+		if q.shown > 0 then
+			local up = -flight.Unit
+			local side = up:Cross(eye - q.at)
+			if side.Magnitude > 0.1 then
+				table.insert(moved, q.part)
+				table.insert(frames, CFrame.fromMatrix(q.at, side.Unit, up))
+			end
 		end
 	end
 end
@@ -456,6 +506,15 @@ local function stepLamps(eye: Vector3)
 	-- two showers take turns: each falls a little way, fading in and out, and starts again turned another way
 	for k, l in lights do
 		local lamp = l.lamp
+		if lamp and hereNow > 0 then
+			local at = lampAt(lamp)
+			local to = eye - at
+			l.halo.Transparency = 1 - L.Glow * smooth(hereNow * 1.6) * smooth((L.Range - to.Magnitude) / (L.Range * 0.3)) * smooth(to.Magnitude / 6)
+			table.insert(moved, l.halo)
+			table.insert(frames, CFrame.lookAt(at + to.Unit * 1.2, eye))
+		elseif l.halo.Transparency < 1 then
+			l.halo.Transparency = 1
+		end
 		for half, p in { l.a, l.b } do
 			local u = (clock / L.Period + half / 2 + k * 0.37) % 1
 			local was = if half == 1 then l.wasA else l.wasB
@@ -521,6 +580,7 @@ function RainAir.step(dt: number, eye: Vector3, rain: number, flash: number)
 	table.clear(frames)
 	stepBoxes(eye, flash)
 	stepCurtains(eye, flash)
+	stepSheets(dt, eye, flash)
 	stepLamps(eye)
 	stepFog()
 	if #moved > 0 then

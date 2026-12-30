@@ -15,24 +15,24 @@ local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
 local RainLands = {}
 
 local CFG = {
-	Rate = { [0] = 40, 90, 170, 290 }, -- landings a second in the hardest rain; each is a patch of seven or eight drops
+	Rate = { [0] = 34, 90, 190, 340 }, -- landings a second in the hardest rain; each is a patch of over forty drops
 	Life = 0.27,
 	Pool = 1.25, -- parts kept, as a share of what lives at once
-	Reach = { 4, 62 }, Ahead = 0.8, Spread = 0.75, -- studs from the eye; share that lands where the player looks; radians to each side of it
+	Reach = { 4, 62 }, Ahead = 0.8, Spread = 0.75, Near = 1.9, -- studs from the eye; share that lands where the player looks; radians to each side of it; how strongly near places are favoured
 	Grow = { 14, 2.1 }, -- from this far on a patch is drawn larger, up to so many times
-	Alpha = 0.62,
+	Alpha = 0.95, Small = 0.45, -- Small: size and strength of a splash in the lightest rain
 	From = 60, Long = 190, -- a landing is sought along the rain, from this far above the eye
 	Steep = 0.45, -- ground steeper than this (its normal's Y) only sheds water
-	SeaLift = { [0] = 0.7, 0.55, 0.4, 0.25 }, SeaReach = 120, -- over the drawn sea, which is a coarser net on weaker devices (agreed with the sea)
+	SeaLift = { [0] = 0.7, 0.55, 0.4, 0.25 }, SeaReach = 120, Awash = 4, -- Awash: a deck this far under a wave still counts as deck; over the drawn sea, which is a coarser net on weaker devices (agreed with the sea)
 	Runs = {
-		Most = { [0] = 0, 4, 9, 16 }, Every = 0.12, Range = 34, Flat = 0.93, Wide = { 3, 5 }, Long = { 6, 10 }, Life = { 1.5, 2.6 },
-		Speed = { 1.4, 22 }, Alpha = 0.5, Lift = 0.09, Apart = 5, -- Speed: on level ground, and more per unit of slope
+		Most = { [0] = 0, 4, 9, 16 }, Every = 0.12, Range = 34, Flat = 0.6, Wide = { 3, 5 }, Long = { 6, 10 }, Life = { 1.5, 2.6 },
+		Speed = { 1.4, 9 }, Alpha = 0.42, Lift = 0.09, Apart = 4, Far = 7, -- Speed: on level ground, and more per unit of slope; Far: studs it runs at most
 		Soft = { "Grass", "LeafyGrass", "Sand", "Ground", "Mud", "Snow", "Water", "Glacier" }, -- drinks the water
 	},
-	Drips = { Most = { [0] = 0, 6, 12, 22 }, Rate = 9, Life = 0.85, Stay = 2.5, Range = 75, Every = 0.2, Tag = "RainDrip", Size = 0.16, Fall = 80, Wide = 3, Shed = 0.8 },
-	Mist = { Rate = { [0] = 0, 4, 8, 13 }, Across = 90, Ahead = 34, Size = { 9, 22 }, Life = { 1.6, 2.8 }, Transparency = 0.9, Texture = "rbxasset://textures/particles/smoke_main.dds" },
-	Shine = { Most = { [0] = 0, 24, 60, 110 }, Add = 0.13, Wet = 4, Dry = 14, Step = 0.02, Already = 0.2 }, -- seconds to get wet and to dry
-	Bodies = { Rate = 7, Range = 45, Scale = 0.3, Spots = { { "Head", 0.6, 0.45 }, { "UpperTorso", 0.9, 0.85 }, { "Torso", 0.9, 0.95 } } }, -- part, studs aside, studs up
+	Drips = { Most = { [0] = 0, 6, 12, 22 }, Rate = 20, Life = 0.85, Stay = 3.5, Range = 75, Every = 0.14, Tag = "RainDrip", Size = 0.2, Fall = 80, Wide = 6, Shed = 0.8 },
+	Mist = { Rate = { [0] = 0, 6, 13, 22 }, From = 0.55, Across = 90, Ahead = 34, Size = { 9, 22 }, Life = { 1.6, 2.8 }, Transparency = 0.82, Texture = "rbxasset://textures/particles/smoke_main.dds" },
+	Shine = { Most = { [0] = 0, 24, 60, 110 }, Add = 0.2, Wet = 4, Dry = 14, Step = 0.02, Already = 0.2 }, -- seconds to get wet and to dry
+	Bodies = { Rate = 7, Range = 45, Scale = 0.13, Spots = { { "Head", 0.6, 0.45 }, { "UpperTorso", 0.9, 0.85 }, { "Torso", 0.9, 0.95 } } }, -- part, studs aside, studs up
 	PerFrame = 6, -- parts made in one frame
 	RaysAFrame = 14, -- never more, however long the frame was
 }
@@ -233,7 +233,8 @@ local function place(kind: string, on: BasePart?, at: CFrame, scale: number, alp
 	(nextOf :: any)[kind] = (nextOf :: any)[kind] % #pool + 1
 	s.on, s.at = on, if on then on.CFrame:ToObjectSpace(at) else at
 	s.t, s.stage, s.alpha, s.vx, s.vz = 0, 0, alpha, vx, vz
-	s.size = Vector3.new(scale, scale * (0.8 + 0.4 * rng:NextNumber()), scale)
+	local tall = CFG.Small + (1 - CFG.Small) * RainAir.here()
+	s.size = Vector3.new(scale, scale * tall * (0.8 + 0.4 * rng:NextNumber()), scale)
 end
 
 local function wetten(part: BasePart, level: number)
@@ -315,9 +316,10 @@ local function runOver(hit: RaycastResult, eye: Vector3)
 	end
 	local n = hit.Normal
 	local slope = Vector3.new(n.X, 0, n.Z)
-	local way = if slope.Magnitude > 0.02 then slope.Unit else Vector3.new(RainAir.fall().X, 0, RainAir.fall().Z + 0.01).Unit
+	local level = if slope.Magnitude > 0.02 then slope.Unit else Vector3.new(RainAir.fall().X, 0, RainAir.fall().Z + 0.01).Unit
+	local way = (level - n * level:Dot(n)).Unit -- down the slope, along the boards
 	local speed = R.Speed[1] + R.Speed[2] * slope.Magnitude
-	local life = rng:NextNumber(R.Life[1], R.Life[2])
+	local life = min(rng:NextNumber(R.Life[1], R.Life[2]), R.Far / speed)
 	-- it must have boards under it from its first to its last place
 	for _, along in { -size.Z / 2, size.Z / 2 + speed * life } do
 		local spot = workspace:Raycast(hit.Position + way * along + Vector3.yAxis * 2, Vector3.yAxis * -4, rays)
@@ -338,6 +340,16 @@ local function runOver(hit: RaycastResult, eye: Vector3)
 	r.part.Size = Vector3.new(size.X, 0.05, size.Z)
 end
 
+-- A patch near the edge of a floor is drawn in from it, so that nothing splashes on air.
+local function inside(on: BasePart, at: Vector3, normal: Vector3, reach: number): Vector3
+	if normal:Dot(on.CFrame.UpVector) < 0.98 then
+		return at
+	end
+	local p, half = on.CFrame:PointToObjectSpace(at), on.Size / 2
+	local x, z = max(half.X - reach, 0), max(half.Z - reach, 0)
+	return on.CFrame:PointToWorldSpace(Vector3.new(clamp(p.X, -x, x), p.Y, clamp(p.Z, -z, z)))
+end
+
 local function land(eye: Vector3, look: Vector3, level: number)
 	local params = rays
 	if not params then
@@ -345,12 +357,13 @@ local function land(eye: Vector3, look: Vector3, level: number)
 	end
 	local fall = RainAir.fall()
 	local turn = if rng:NextNumber() < CFG.Ahead then math.atan2(look.Z, look.X) + rng:NextNumber(-CFG.Spread, CFG.Spread) else rng:NextNumber(0, TAU)
-	local far = CFG.Reach[1] + (CFG.Reach[2] - CFG.Reach[1]) * rng:NextNumber() ^ 1.25
+	local far = CFG.Reach[1] + (CFG.Reach[2] - CFG.Reach[1]) * rng:NextNumber() ^ CFG.Near
 	local x, z = eye.X + cos(turn) * far, eye.Z + sin(turn) * far
 	local way = fall / -fall.Y
 	local hit = workspace:Raycast(Vector3.new(x, eye.Y, z) - way * CFG.From, way * CFG.Long, params)
 	local grow = 1 + (CFG.Grow[2] - 1) * smooth((far - CFG.Grow[1]) / (CFG.Reach[2] - CFG.Grow[1]))
-	local alpha = CFG.Alpha * (0.55 + 0.45 * RainAir.here())
+	local strong = CFG.Small + (1 - CFG.Small) * RainAir.here()
+	local alpha = CFG.Alpha * strong
 	if Sea then
 		local t = SeaClock.now()
 		-- where the drop meets the sea: two steps are enough, the rain is steep and the waves are not
@@ -360,7 +373,7 @@ local function land(eye: Vector3, look: Vector3, level: number)
 			sx, sz = x + way.X * (eye.Y - high), z + way.Z * (eye.Y - high)
 			high = Sea.height(sx, sz, t)
 		end
-		if Sea.covers(sx, sz) and (not hit or hit.Position.Y < high) then
+		if Sea.covers(sx, sz) and (not hit or hit.Position.Y < Sea.height(hit.Position.X, hit.Position.Z, t) - CFG.Awash) then
 			if abs(sx - eye.X) + abs(sz - eye.Z) < CFG.SeaReach then
 				local a, b = Sea.height(sx + 2, sz, t), Sea.height(sx, sz + 2, t)
 				local up = Vector3.new(high - a, 2, high - b).Unit
@@ -391,8 +404,14 @@ local function land(eye: Vector3, look: Vector3, level: number)
 		return
 	end
 	-- a patch is flat: on small or broken ground it is drawn small
-	local small = if on then clamp(min(on.Size.X, on.Size.Z) / 4, 0.25, 1) else 1
-	place("Land", on, standing(hit.Position + hit.Normal * 0.06, hit.Normal, rng:NextNumber(0, TAU)), min(grow, small * 2) * min(small * 1.5, 1), alpha, 0, 0)
+	local across = RainMesh.CFG.Land.Across
+	local spot = hit.Position
+	if on then
+		local small = clamp(min(on.Size.X, on.Size.Z) / across, 0.12, 1)
+		grow = if small < 1 then small else min(grow, min(on.Size.X, on.Size.Z) / across)
+		spot = inside(on, spot, hit.Normal, across * grow / 2)
+	end
+	place("Land", on, standing(spot + hit.Normal * 0.06, hit.Normal, rng:NextNumber(0, TAU)), grow, alpha, 0, 0)
 	if hit.Normal.Y > CFG.Runs.Flat and far < CFG.Runs.Range and clock > runAt and not soft[hit.Material] then
 		runAt = clock + CFG.Runs.Every
 		runOver(hit, eye)
@@ -418,6 +437,7 @@ local function onBodies(dt: number, eye: Vector3)
 			if (at - eye).Magnitude < B.Range and RainAir.open(at.X, at.Y + 2, at.Z) then
 				local on = part.CFrame * CFrame.new(rng:NextNumber(-spot[2], spot[2]), spot[3], rng:NextNumber(-0.3, 0.3))
 				place("Land", part, on, B.Scale, CFG.Alpha, 0, 0)
+				wetten(part, QualityService.GetLevel())
 			end
 		end
 	end
@@ -512,7 +532,7 @@ local function stepMist(eye: Vector3, look: Vector3)
 	if not e or not p then
 		return
 	end
-	local on = RainAir.here() > 0.35 and abs(eye.Y - ground) < 120
+	local on = RainAir.here() > CFG.Mist.From and abs(eye.Y - ground) < 120
 	if e.Enabled ~= on then
 		e.Enabled = on
 	end
@@ -559,7 +579,7 @@ function RainLands.step(dt: number, eye: Vector3)
 	table.clear(moved)
 	table.clear(frames)
 	if here > 0 and #pools.Land > 0 then
-		owed = min(owed + CFG.Rate[level] * here ^ 1.3 * dt, CFG.RaysAFrame)
+		owed = min(owed + CFG.Rate[level] * here ^ 1.6 * dt, CFG.RaysAFrame)
 		while owed >= 1 do
 			owed -= 1
 			land(eye, look, level)
