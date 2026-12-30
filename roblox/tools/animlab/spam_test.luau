@@ -86,41 +86,46 @@ for _, weapon in WEAPONS.All do
 	end
 end
 if ARGS[1] then print("spam: all ok") return end
--- What can the struck one do? press(i, state of the defender, frames until contact) says when he raises his guard.
-local function answer(weapon, blow, press)
-	local a, b = pair(weapon, 3)
+-- What can the struck one do? He presses `lead` frames before the blow's hitbox opens (less than 0: after), or holds the key all along (lead nil:
+-- the guard comes up as soon as he can move again, as it does for a player). far: studs between them.
+local function answer(weapon, blow, lead, far, idle)
+	local a, b = pair(weapon, far)
 	combat("set", b, { immuneUntil = 0 })
 	combat("attack", a, "Light")
 	local set = MS.forWeapon(WEAPONS[weapon])
+	local clip = MS.clip(weapon, WEAPONS[weapon], set, MS.move(set, "Light", blow))
 	local up, first
 	run(5, function()
-		local i = combat("info", a)
+		local i, d = combat("info", a), combat("info", b)
+		if idle and up and not first and b:FindFirstChild("Humanoid").Health < 97 then first = "Hurt" end
 		combat("set", b, { resolve = 100 }) b:FindFirstChild("Humanoid").Health = 100
 		root(a).CFrame = CFrame.lookAt(Vector3.new(0, 3, math.max(root(a).Position.Z, -0.4)), Vector3.new(0, 3, -9)) -- a step ends at arm's length, as a player's does
-		root(b).CFrame = CFrame.lookAt(Vector3.new(0, 3, -3), Vector3.new(0, 3, 0))
+		root(b).CFrame = CFrame.lookAt(Vector3.new(0, 3, -far), Vector3.new(0, 3, 0))
+		for _, l in logs do if up and not first and (l[1] == "Parry" or l[1] == "Blocked") then first = l[1] end end
 		if first then return end
 		if i.state == "idle" then combat("attack", a, "Light") end
-		if i.chain == blow and i.state == "windup" and not up then
-			local clip = MS.clip(weapon, WEAPONS[weapon], set, MS.move(set, "Light", blow))
-			if press(combat("info", b), clip.marks.HitStart - i.frame) then up = true combat("block", b, true) end
-		end
-		if i.chain == blow and i.state == "recovery" or combat("info", a).state ~= "windup" and up then
-			for _, l in logs do if l[1] == "Parry" or l[1] == "Blocked" then first = l[1] end end
+		if up and i.state == "windup" and i.chain ~= blow then first = "nothing" end -- the next blow already: this one went past
+		if i.chain ~= blow then return end
+		if (i.state == "windup" or i.state == "active") and not up and d.state == "idle" and (not lead or clip.marks.HitStart - i.frame <= lead) then
+			up = true table.clear(logs) if not idle then combat("block", b, true) end
 		end
 	end)
-	return first or "struck"
+	return first or "nothing"
 end
-for _, weapon in { "Dagger", "Katana", "Greatsword", "Sword", "Rapier", "Mace" } do
-	local set = MS.forWeapon(WEAPONS[weapon])
-	local opener
-	for i = 2, set.Chain do if BOX.opens(weapon, i, set.Chain) then opener = i break end end
-	local after = answer(weapon, opener, function(_, left) return left <= 5 end)
-	assert(after == "Parry", weapon .. ": the blow after the pause is parried, " .. after)
-	local quick
-	for i = 2, set.Chain do if not BOX.opens(weapon, i, set.Chain) then quick = i break end end
-	local early = answer(weapon, quick, function() return true end)
-	local timed = answer(weapon, quick, function(_, left) return left <= 5 end)
-	print(weapon, "blow " .. opener .. " after the pause: " .. after, "blow " .. quick .. " inside a string, guard up at once: " .. early .. ", pressed on the beat: " .. timed)
+for _, weapon in WEAPONS.All do
+	if WEAPONS[weapon].Creature or not BOX.Strings[weapon] then continue end
+	local set, line = MS.forWeapon(WEAPONS[weapon]), {}
+	for i = 2, set.Chain do
+		local far -- old swings do not all meet somebody who stands close
+		for _, d in { 3, 4, 5, 2.4 } do if answer(weapon, i, 0, d, true) == "Hurt" then far = d break end end
+		if not far then table.insert(line, i .. " needs its side step, not measured") continue end
+		local parried, held = {}, answer(weapon, i, nil, far)
+		for lead = 10, -16, -2 do if answer(weapon, i, lead, far) == "Parry" then table.insert(parried, lead) end end
+		table.insert(line, string.format("%s%d parry at %s..%s, held %s", BOX.opens(weapon, i, set.Chain) and "pause " or "", i, tostring(parried[1]), tostring(parried[#parried]), held))
+		assert(#parried > 0, weapon .. ": blow " .. i .. " can be parried")
+		assert(held == "Blocked" or held == "Parry", weapon .. ": the guard stops blow " .. i .. ", " .. held)
+	end
+	print(weapon, table.concat(line, "; "))
 end
 for _, l in logs do assert(l[1] ~= "Box") end -- nothing is sent unless an admin asked to see it
 print("spam: all ok")

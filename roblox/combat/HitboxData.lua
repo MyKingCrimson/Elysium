@@ -37,10 +37,10 @@ HitboxData.Weapons = {
 	Katana = {
 		radius = 0.1,
 		light = {
-			{ id = "1 Kesa", travel = 11, pause = 18, active = 3, recovery = 8 },
-			{ id = "2 Return", travel = 8, pause = 6, active = 3, recovery = 15 },
-			{ id = "3 Flat", travel = 10, pause = 26, active = 4, recovery = 9 },
-			{ id = "4 Thrust", travel = 8, pause = 6, active = 3, recovery = 42, at = 0.7 },
+			{ id = "1 Kesa", travel = 11, pause = 26, active = 3, recovery = 7 },
+			{ id = "2 Return", travel = 7, pause = 5, active = 3, recovery = 19 },
+			{ id = "3 Flat", travel = 10, pause = 26, active = 4, recovery = 6 },
+			{ id = "4 Thrust", travel = 8, pause = 5, active = 3, recovery = 42, at = 0.7 },
 		},
 		heavy = { id = "Heavy Jodan", travel = 15, pause = 18, active = 5, recovery = 30 },
 		crit = { { id = "Critical The draw", travel = 22, pause = 22, active = 5, recovery = 40 } },
@@ -65,11 +65,11 @@ local function chain(strings: { number }, quick: number, pause: number, ending: 
 end
 HitboxData.Strings = {
 	Dagger = chain({ 3, 2 }, 22, 52, 66), Karambit = chain({ 2, 3 }, 22, 50, 66),
-	Sword = chain({ 2, 2 }, 25, 54, 72), Rapier = chain({ 3, 1 }, 23, 54, 70), Katana = chain({ 2, 2 }, 24, 54, 72), Sabre = chain({ 1, 3 }, 24, 52, 72), Gladius = chain({ 2, 2 }, 22, 48, 66),
+	Sword = chain({ 2, 2 }, 25, 54, 72), Rapier = chain({ 3, 1 }, 23, 54, 70), Katana = chain({ 2, 2 }, 22, 58, 74), Sabre = chain({ 1, 3 }, 24, 52, 72), Gladius = chain({ 2, 2 }, 22, 48, 66),
 	Longsword = chain({ 2, 2, 1 }, 27, 56, 78), Greatsword = chain({ 1, 2 }, 37, 64, 92), Twinsun = chain({ 2, 2 }, 34, 64, 90),
-	Spear = chain({ 3, 1 }, 26, 56, 74), Qiang = chain({ 2, 2 }, 25, 54, 74), Hoplite = chain({ 1, 3 }, 26, 54, 74), Moonglaive = chain({ 3, 1 }, 30, 60, 82), Bo = chain({ 3, 2 }, 24, 54, 74),
+	Spear = chain({ 2, 1 }, 34, 62, 78), Qiang = chain({ 2, 2 }, 25, 54, 74), Hoplite = chain({ 1, 3 }, 26, 54, 74), Moonglaive = chain({ 3, 1 }, 30, 60, 82), Bo = chain({ 3, 2 }, 24, 54, 74),
 	Greataxe = chain({ 1, 1, 2 }, 38, 64, 94), Battleaxe = chain({ 1, 3 }, 33, 62, 88), VikingAxe = chain({ 2, 2 }, 28, 56, 78), Mace = chain({ 1, 2, 1 }, 32, 60, 84),
-	Kali = chain({ 4, 1 }, 22, 54, 70), TwinBlades = chain({ 3, 2 }, 23, 54, 70), Fists = chain({ 3, 1 }, 22, 50, 66),
+	Kali = chain({ 4, 1 }, 22, 54, 70), TwinBlades = chain({ 2, 4 }, 22, 56, 76), Fists = chain({ 3, 1 }, 22, 50, 66),
 } :: { [string]: Chain }
 
 -- What a blow has to reach: somebody of ordinary size, seen from the HumanoidRootPart (feet at -3, crown at 2.1). Arms and weapon do not count.

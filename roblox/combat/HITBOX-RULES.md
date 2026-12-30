@@ -36,9 +36,10 @@ One shape for every attack, `HitboxData.Body`, tested with `HitboxData.bodyGap`.
 ## Light attacks: strings and the pause
 The user, 30 December 2026: "it should go 1-2 string into a parryable pause timing into another 3-4 ending the light chain", "with variable strings depending on weapon type and weapon itself", "a parry pause somewhere in between". In frames of 1/60 s, counted from one contact to the next. The table is `HitboxData.Strings`.
 
-- **Inside a string** the blows follow quickly (22 to 38 frames). Whoever holds the guard blocks them all. A parry inside a string is possible, but only for a defender who knows the beat and presses on it: it cannot be done on sight. (The mace's blows inside a string can only be blocked.)
+- **Inside a string** the blows follow quickly (22 to 38 frames). Whoever holds the guard blocks them all. A parry inside a string is possible, but only for a defender who knows the beat and presses on it: it cannot be done on sight.
 - **The pause** (`Pause`, at least 48, most weapons 52 to 64) stands before the first blow of the next string. The blow after it is raised and held where the defender sees it for at least 18 frames (`Sight`). A person needs about 15 to react. The parry's window is open for 8 frames from the press, and the server takes off up to 0.15 s of the defender's lag.
-- **The end** (`Ending`, at least 66) follows the last blow. Then the defender has the turn.
+- **The end** (`Ending`, at least 66) follows the last blow. Then the defender has the turn. The attacker stands open, weapon low, for about half a second. The last light blow pushes back or staggers; only the heaviest weapons (the greatsword's overhead) knock down, so the defender can answer on their feet.
+- **Every wind-up after a pause looks different** from the weapon's other blows, and the weapon is out where the defender sees it.
 - **The server keeps it.** Only the next blow of the same string may come quickly. Everything else owes the pause: a dash, a jump, a feint, another weapon, or starting the chain again. After the last blow all of them owe the end. An early click waits and then starts by itself.
 - **The pause loads.** The body winds further, the fist draws back, the hips sink a little. It is never a dead stop.
 - Whoever only clicks is parried at the blow after the pause. That stops them for 0.6 s: time for one sure blow back.
@@ -46,17 +47,17 @@ The user, 30 December 2026: "it should go 1-2 string into a parryable pause timi
 ### Every weapon (PROPOSAL; dagger, katana and greatsword are filmed, the others wait for the user's yes)
 | Weapon | Strings | Inside a string | Pause | End | Its own turn |
 |---|---|---|---|---|---|
-| Dagger | 1-2-3, pause, 4-5 | 22 | 52 (0.87 s) | 66 (1.10 s) | three stabs, then a long stab into a kick |
+| Dagger | 1-2-3, pause, 4-5 | 22 | 52 (0.87 s) | 66 (1.10 s) | three stabs, then a long stab from a deep crouch and a kick |
 | Karambit | 1-2, pause, 3-4-5 | 22 | 50 (0.83 s) | 66 (1.10 s) | two hooks to open, three to finish |
 | Sword | 1-2, pause, 3-4 | 25 | 54 (0.90 s) | 72 (1.20 s) | plain and even: the one to learn on |
-| Katana | 1-2, pause, 3-4 | 24 | 54 (0.90 s) | 72 (1.20 s) | cut and return, then flat cut and thrust |
+| Katana | 1-2, pause, 3-4 | 22 | 58 (0.97 s) | 74 (1.23 s) | a long first cut that comes back like lightning |
 | Gladius | 1-2, pause, 3-4 | 22 | 48 (0.80 s) | 66 (1.10 s) | as the sword, but tighter and closer |
 | Sabre | 1, pause, 2-3-4 | 24 | 52 (0.87 s) | 72 (1.20 s) | one bait, then three flowing cuts |
 | Rapier | 1-2-3, pause, 4 | 23 | 54 (0.90 s) | 70 (1.17 s) | three quick thrusts, then the long lunge |
-| Longsword | 1-2, pause, 3-4, pause, 5 | 27 | 56 (0.93 s) | 78 (1.30 s) | the quickest: two, two, and the parting blow |
+| Longsword | 1-2, pause, 3-4, pause, 5 | 27 | 56 (0.93 s) | 78 (1.30 s) | two, two, and a parting blow |
 | Greatsword | 1, pause, 2-3 | 37 | 64 (1.07 s) | 92 (1.53 s) | one sweep, then return and overhead fall |
 | Twinsun | 1-2, pause, 3-4 | 34 | 64 (1.07 s) | 90 (1.50 s) | two and two, on the greatsword's slow beat |
-| Spear | 1-2-3, pause, 4 | 26 | 56 (0.93 s) | 74 (1.23 s) | three probing thrusts, then the shove |
+| Spear | 1-2, pause, 3 | 34 | 62 (1.03 s) | 78 (1.30 s) | two long, slow thrusts, then the shove |
 | Qiang | 1-2, pause, 3-4 | 25 | 54 (0.90 s) | 74 (1.23 s) | two and two, whipping |
 | Hoplite | 1, pause, 2-3-4 | 26 | 54 (0.90 s) | 74 (1.23 s) | one thrust over the shield, then three |
 | Moonglaive | 1-2-3, pause, 4 | 30 | 60 (1.00 s) | 82 (1.37 s) | three turning cuts, then the great one |
@@ -66,7 +67,7 @@ The user, 30 December 2026: "it should go 1-2 string into a parryable pause timi
 | Greataxe | 1, pause, 2, pause, 3-4 | 38 | 64 (1.07 s) | 94 (1.57 s) | one, one, then two: the most warning of all |
 | Mace | 1, pause, 2-3, pause, 4 | 32 | 60 (1.00 s) | 84 (1.40 s) | one, two, then the crown blow |
 | Kali | 1-2-3-4, pause, 5 | 22 | 54 (0.90 s) | 70 (1.17 s) | a drum roll of four, then the spin |
-| Twin blades | 1-2-3, pause, 4-5 | 23 | 54 (0.90 s) | 70 (1.17 s) | three, then two |
+| Twin blades | 1-2, pause, 3-4-5-6 | 22 | 56 (0.93 s) | 76 (1.27 s) | two to open, then four, left and right |
 | Fists | 1-2-3, pause, 4 | 22 | 50 (0.83 s) | 66 (1.10 s) | three punches, then the big one |
 
 The game's own chains of today keep their number of blows until a weapon gets its new style. Where that number differs from the table, the strings are cut to a plain pattern with a pause in it.
@@ -82,5 +83,5 @@ F2, Tools, "Hitboxes": the server then sends that admin, and nobody else, every 
 
 ## Tested
 - `spam_test.py` runs the real CombatServer for all 22 weapons that only click, dash, feint, swap or start again: no blow comes sooner than its string, pause or end allows.
-- The same test lets a defender answer: the blow after the pause is parried on sight, holding the guard blocks every blow inside a string, and pressing on the beat parries there too.
+- The same test lets a defender answer every blow of all 21 weapons: holding the guard stops it, and a press at the right moment parries it, also inside a string. Seven of today's old swings only meet somebody after a side step and were not measured there (Longsword 4, Katana 4, Spear 2, Hoplite 2, Bo 5, Battleaxe 4, Twin blades 5).
 - Not tested: real players with real lag, and the drawn boxes in Studio.
