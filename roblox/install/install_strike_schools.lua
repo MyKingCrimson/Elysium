@@ -209,7 +209,7 @@ return {
 		Along = 1, Cap = { [0] = 1, 2, 3, 4 }, Lasts = 1.5, -- struck ones at once; seconds a combo waits for its next hit
 		Wake = { -- the water the blade drags: a hard white lip, torn behind it
 			Element = "SeaWake", Cap = { [0] = 1, 2, 4, 6 }, Pieces = { [0] = 5, 8, 12, 16 }, Piece = 1.1, Picture = 9, Life = 0.08, Swell = 0.25, Clear = { 0.7, 2.4, 0.12 }, Lean = 0.5, Corner = 0.8, Crescent = true,
-			Layers = { { Picture = "SeaBand", Tint = WHITE, Dull = 0.5, Emission = 0, Wide = 2.4, Out = 0.3, Alpha = 0, Ends = 1, Z = 0, Flow = -2.5 } },
+			Layers = { { Picture = "SeaBand", Tint = WHITE, Dull = 0.5, Emission = 0, Wide = 2.4, Out = 0.15, Alpha = 0, Ends = 1, Z = 0, Flow = -2.5 } },
 		},
 		Fling = { Speed = 60, Every = 1.3, Most = { [0] = 0, 4, 8, 12 }, Clear = 3 }, -- torn off the blade while it is faster than Speed (studs a second), one mass every so many studs; never within Clear studs of the one who strikes
 		Rising = 0.5, -- a cut that goes up by this share is a burst main; so is a thrust, and the third hit whatever its cut
@@ -357,8 +357,8 @@ return {
 		Wake = { -- the blade comes apart: two sheets of petals behind it
 			Element = "NatureWake", Cap = { [0] = 1, 2, 4, 6 }, Pieces = { [0] = 5, 8, 12, 16 }, Piece = 1.1, Picture = 7, Life = 0.42, Swell = 0.7, Clear = { 0.7, 2.4, 0.12 }, Lean = 0.6, Corner = 0.8,
 			Layers = {
-				{ Picture = "NaturePetalStream", Tint = WHITE, Dull = 0.4, Emission = 0.08, Wide = 2.6, Out = 0.5, Alpha = 0, Ends = 1, Z = 0.1, Flow = 0.5 },
-				{ Picture = "NaturePetalStream", Tint = WHITE, Dull = 0.4, Emission = 0.08, Wide = 3.8, Out = 0.3, Alpha = 0, Ends = 1, Z = 0, Flow = 0.9, From = 1 },
+				{ Picture = "NaturePetalStream", Tint = WHITE, Dull = 0.4, Emission = 0.08, Wide = 2.6, Out = 0.15, Alpha = 0, Ends = 1, Z = 0.1, Flow = 0.5 },
+				{ Picture = "NaturePetalStream", Tint = WHITE, Dull = 0.4, Emission = 0.08, Wide = 3.8, Out = 0.15, Alpha = 0, Ends = 1, Z = 0, Flow = 0.9, From = 1 },
 			},
 		},
 		Wind = { Parts = { [0] = 2, 3, 4, 4 }, Segments = { [0] = 5, 6, 8, 8 }, Picture = 8, Emission = 0.05 }, -- one ribbon of it; studs one picture is long
@@ -531,7 +531,7 @@ return {
 			Element = "StormWake", Cap = { [0] = 0, 2, 4, 6 }, Pieces = { [0] = 0, 8, 12, 16 }, Piece = 1.1, Picture = 9, Life = 0.24, Swell = 0.35, Clear = { 0.7, 2.4, 0.12 }, Lean = 0.5, Corner = 0.8, -- Piece = studs each covers; Picture = studs one length of the picture covers; Swell = how much wider it hangs before it is gone
 			Layers = {
 				{ Picture = "StormCutCloud", Tint = DEEP, Emission = 0, Wide = 2.4, Out = 0.25, Alpha = 0.25, Ends = 1, Z = -0.1 },
-				{ Picture = "StormCutVeins", Tint = S.Storm:Lerp(S.StormGlow, 0.45), Emission = 0.6, Night = 1, Bright = 2.2, Wide = 2.1, Out = 0.3, Alpha = 0, Ends = 0.7, Z = 0.1, From = 1 },
+				{ Picture = "StormCutVeins", Tint = S.Storm:Lerp(S.StormGlow, 0.45), Emission = 0.6, Night = 1, Bright = 2.2, Wide = 2.1, Out = 0.15, Alpha = 0, Ends = 0.7, Z = 0.1, From = 1 },
 			},
 		},
 		Tendrils = { First = 1.5, Apart = { 1.3, 2.4 }, Count = { [0] = 0, 2, 3, 4 }, Long = { 1.8, 3.2 }, Wide = 0.8, Life = { 0.14, 0.24 } },
