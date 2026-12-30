@@ -7,6 +7,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); RB = os.path.join(HERE, '..',
 a = argparse.ArgumentParser(); a.add_argument('school'); a.add_argument('out'); a.add_argument('--weapon', default='Greatsword'); a.add_argument('--look', default='heavy'); a.add_argument('--q', type=int, default=3)
 a.add_argument('--night', action='store_true'); a.add_argument('--t', default=''); a.add_argument('--movie', action='store_true'); a.add_argument('--from', dest='t0', type=float, default=0); a.add_argument('--to', dest='t1', type=float, default=99); a.add_argument('--step', type=int, default=1)
 a.add_argument('--cam', default='', help='a second look: side or close'); a.add_argument('--reduced', action='store_true'); a.add_argument('--stats', action='store_true'); a.add_argument('--kind', default='', help='which kind of the nature strike (StrikeComboData.natureHeavy.Kinds)')
+a.add_argument('--take', default='', help='a rough idea of the last hit instead of the strike: breach, wall, breaker (sea_takes.js)')
 o = a.parse_args(); LUAU = os.environ.get('LUAU', '/tmp/luau/luau'); shared = os.environ.get('SCENE', '/tmp/fx3'); GREEN = os.environ.get('GREEN', '/tmp')
 read = lambda *p: open(os.path.join(*p), encoding='utf-8').read()
 D = json.load(gzip.open(os.path.join(HERE, 'duel', o.weapon + '.json.gz'))); W = json.load(open(os.path.join(HERE, 'duel', 'weapons.json')))
@@ -69,6 +70,21 @@ r = subprocess.run([LUAU, f], capture_output=True, text=True); lines = [l for l 
 if len(lines) < len(D['frames']): sys.exit(r.stdout[-1500:] + r.stderr[-2500:])
 for l in r.stdout.splitlines():
     if l.startswith('FOE '): f, v = l[4:].split(' '); D['foe']['frames'][int(f) - 1][:105] = map(float, v.split(','))
+TAKE = ''
+if o.take: # the strike's own effect goes, the one who is hit is thrown
+    import math; hit = [h[0] for h in D['hits'] if h[1] == 'heavy'][0] - 1; new = []
+    FAR, UPW, LEAN, STOP, ACROSS = {'breach': (6.5, 1.0, -.55, .16, 0), 'wall': (3.2, 2.4, -.5, .2, 0), 'breaker': (3.2, .9, -.3, .17, 5.6)}[o.take]
+    for i, l in enumerate(lines):
+        x = json.loads(l); t = (i - hit) / 60; x.update(beams=[], bursts=[], stones=[], lights=[], touch=[], air=[], meshes=[], ice=[], cc=None); x['high'] = [h for h in x['high'] if 0 <= t < .05]
+        if 0 <= t < .3: k = .16 * (1 - t / .3) ** 2; x['cam'] = [k * math.sin(t * 95), k * math.cos(t * 81)]
+        new.append(json.dumps(x))
+        if t >= 0:
+            F = D['foe']['frames'][i]; H = D['foe']['frames'][hit]; k = 1 - math.exp(-t / STOP * 2.2); back = 1 - min(1, max(0, (t - .75) / .5)); back = back * back * (3 - 2 * back); a = LEAN * min(1, t / .07) * max(0, 1 - max(0, t - .12) / .5); c, s_ = math.cos(a / 2), math.sin(a / 2)
+            py, pz = .3, F[2]; ca, sa = math.cos(-a), math.sin(-a); up = UPW * max(0, math.sin(min(1, t / .42) * math.pi)); go = FAR * k * back
+            for j in range(15):
+                p = F[j * 7:j * 7 + 7]; y, z = p[1] - py, p[2] - pz; w, X, Y, Z = p[3:7]; s1 = -s_
+                F[j * 7:j * 7 + 7] = [p[0] + ACROSS * k * back, py + y * ca - z * sa + up, pz + y * sa + z * ca - go, c * w - s1 * X, c * X + s1 * w, c * Y - s1 * Z, c * Z + s1 * Y]
+    lines = new; TAKE = '"take":"%s","hit":%g,' % (o.take, hit / 60)
 if o.stats:
     F = [json.loads(l) for l in lines]; alive = []
     for x in F:
@@ -81,7 +97,7 @@ for x in ('game.js', 'stage.js', 'stage.html', 'shot.js'):
     p = os.path.join(SCENE, x)
     if os.path.lexists(p): os.remove(p)
 shutil.copy(os.path.join(RB, 'tools', 'strikepreview', 'scene3d', 'game.js'), SCENE)
-for x in ('stage.js', 'stage.html'): shutil.copy(os.path.join(HERE, x), SCENE)
+for x in ('stage.js', 'stage.html', 'sea_takes.js'): shutil.copy(os.path.join(HERE, x), SCENE)
 for x in ('green_p.bin', 'green_c.bin'): shutil.copy(os.path.join(GREEN, x), SCENE)
 os.makedirs(os.path.join(SCENE, 'tex'))
 for d in (outs, os.path.join(outs, 'schools'), os.path.join(outs, 'combo'), os.path.join(outs, 'heavy')):
@@ -91,7 +107,7 @@ for d in (outs, os.path.join(outs, 'schools'), os.path.join(outs, 'combo'), os.p
 json.dump(skins, open(os.path.join(SCENE, 'splashes.json'), 'w'))
 D['models'] = W; json.dump(D, open(os.path.join(SCENE, 'duel.json'), 'w'))
 ids = {'rbxassetid://' + i: n for i, n in re.findall(r'(\d{9,}), -- \[([\w.]+)', source('StrikeData'))}
-open(os.path.join(SCENE, 'g_duel.json'), 'w').write('{"fps":60,"stick":null,"tex":%s,"frames":[%s]}' % (json.dumps(ids), ',\n'.join(lines)))
+open(os.path.join(SCENE, 'g_duel.json'), 'w').write('{"fps":60,' + TAKE + '"stick":null,"tex":%s,"frames":[%s]}' % (json.dumps(ids), ',\n'.join(lines)))
 os.makedirs(o.out, exist_ok=True); name = '%s_%s_q%d_%s%s' % (o.school, o.look, o.q, 'night' if o.night else 'day', o.cam and '_' + o.cam)
 n = len(lines); ts = [i / 60 for i in range(max(0, int(o.t0 * 60)), min(n, int(o.t1 * 60)), o.step)] if o.movie else [float(v) for v in o.t.split(',')]
 subprocess.check_call(['node', os.path.join(HERE, 'shot_stage.js'), SCENE, '1' if o.night else '0', o.cam, os.path.join(o.out, name), 'movie' if o.movie else 'stills', ','.join('%.4f' % t for t in ts)])

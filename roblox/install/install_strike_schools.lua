@@ -369,12 +369,16 @@ return {
 			Layers = { { Picture = "DeathBand", Tint = WHITE, Emission = 0, Night = 0.15, Wide = 1.9, Out = 0.1, Alpha = 0, Ends = 1, Z = 0, Flow = 0 } },
 		},
 		Bound = { -- straight lines through them: ruled on one side, in pieces on the other (owner, Dec 30: the primordials' bounds, entropy)
-			Count = { { [0] = 1, 1, 2, 2 }, { [0] = 1, 1, 2, 2 }, { [0] = 1, 2, 2, 3 }, { [0] = 2, 3, 5, 6 } }, Most = { [0] = 4, 7, 11, 13 }, -- new ones per hit; at once
+			Count = { { [0] = 1, 1, 1, 2 }, { [0] = 1, 1, 1, 1 }, { [0] = 1, 1, 2, 2 }, { [0] = 2, 3, 4, 5 } }, Most = { [0] = 4, 6, 8, 10 }, -- new ones per hit; at once
 			Long = 18, Before = 7.5, Wide = 1.9, Picture = 29, Draws = 0.06, Up = 0.16, -- studs: whole, how much of it before them, picture; seconds to draw it; how much it climbs
 			Leans = { { 0.1, 0.15, 0 }, { -0.42, 0.3, 0.5 }, { 0.5, 0.45, -0.3 }, { -0.12, 0.85, 0.9 }, { 0.3, -0.2, -1 }, { -0.62, 0.2, 0.2 }, { 0.72, 0.5, 0.1 } }, -- up, behind them, studs higher
 			Runs = { 0.3, 2 }, Jumps = 0.1, Turns = 0.14, Snap = 0.1, Over = 0.12, -- how fast the disorder climbs (shares of its way a second, before and in the last blow), in jerks; seconds: they turn one way, are pulled through; the last ones come one after another
 		},
-		Rot = { Limbs = { 3, 6, 9, 11 }, Most = { [0] = 2, 5, 8, 11 }, Weight = { 0.3, 0.48, 0.66, 0.94 }, Over = 1.22, Picture = 4.2, Z = 0.7, Grows = 0.12, Every = { 0.1, 0.2 }, Leaves = 0.35 }, -- limbs by hit, how black the rest of them is; seconds between two jerks
+		Shatter = { -- the body breaks: plates of it in its own colours, then black, out along the bounds (owner, Dec 30: more of the shattering of the victim itself)
+			Count = { { [0] = 2, 4, 7, 9 }, { [0] = 2, 5, 9, 12 }, { [0] = 3, 7, 12, 15 }, { [0] = 6, 16, 28, 38 } }, Most = { [0] = 10, 28, 56, 84 }, Big = { 0.85, 1, 1.1, 1.15 }, Near = 5, -- plates per hit, of all bodies together, how big; how many limbs round the blow
+			Size = { 0.75, 1.5 }, Thick = 0.16, Lift = { 0.5, 0.65, 0.8, 1.3 }, Breaks = 0.06, Spreads = 0.05, Hangs = { 0.16, 0.5 }, Holds = 0.1, Blackens = 0.2, Lives = { 0.24, 0.5 }, Far = { 5, 10 }, Spin = 3.5, Steps = 5, Edge = 0.1, -- studs; seconds: it is out, one after another, hangs there, keeps its colour, turns black, runs out; studs it gets; jerks
+		},
+		Rot = { Limbs = { 3, 6, 9, 11 }, Most = { [0] = 2, 5, 8, 11 }, Weight = { 0.3, 0.48, 0.66, 0.94 }, Over = 1.22, Picture = 6, Z = 0.7, Grows = 0.12, Every = { 0.1, 0.2 }, Leaves = 0.35 }, -- limbs by hit, how black the rest of them is; seconds between two jerks
 		Hide = { Fill = S.DeathDark, Edge = S.Death, Rim = 0.75, Flash = S.DeathPale },
 		Jerk = { N = 26, W = 12, RS = 24, LS = 24, RE = 30, LE = 30 }, -- degrees a joint is thrown about while it eats
 		End = { Waits = 0.36, Light = 0.2, Size = 15, Drops = 0.17, Sinks = 1.2, Quiet = 0.35, Still = 0.62, Rises = 0.3 }, -- seconds until everything is taken in; the one light and its studs; the body drops, how far; how long nothing moves; until they stand again
@@ -383,7 +387,7 @@ return {
 		Screen = { From = 1, Near = 35, Far = 70, Dark = { -0.09, 0.08, -0.3 }, DarkNight = { -0.03, 0.03, -0.25 }, Hard = { 0, 0, 0 }, HardNight = { 0, 0, 0 }, After = { 0, 0, 0 }, Tint = Color3.new(0.95, 0.94, 1) },
 		Send = { Strength = 1, Size = 5, Seconds = 0.4 },
 		Puffs = {
-			Shred = { Asset = "DeathShred", Flipbook = 4, Life = { 0.35, 0.7 }, Speed = { 9, 20 }, Spread = 9, Drag = 1.5, Rise = 0, Size = { 0.85, 0.5 }, Alpha = { 0, 0 }, Hold = true, Emission = 0, Turn = 260, Colors = { WHITE }, ZOffset = 0.8, Count = { [0] = 1, 3, 6, 9 } },
+			Shred = { Asset = "DeathShred", Flipbook = 4, Life = { 0.35, 0.7 }, Speed = { 9, 20 }, Spread = 9, Drag = 1.5, Rise = 0, Size = { 0.85, 0.5 }, Alpha = { 0, 0 }, Hold = true, Emission = 0, Turn = 260, Colors = { WHITE }, ZOffset = 0.8, Count = { [0] = 1, 2, 3, 4 } },
 			Drawn = { Asset = "DeathShred", Flipbook = 4, Life = { 0.2, 0.3 }, Speed = { 18, 30 }, Spread = 6, Drag = 0, Rise = 0, Size = { 0.8, 0.5 }, Alpha = { 0, 0 }, Hold = true, Emission = 0, Turn = 260, Colors = { WHITE }, ZOffset = 0.8, Count = { [0] = 1, 1, 2, 2 } },
 		},
 	},
@@ -442,22 +446,25 @@ return {
 		Needs = { "AshInk", "AshFlake", "AshGround", "AshBand" },
 		Cut = { Body = S.AshPale, Rim = S.Ash, Linger = { 0.04, 0.05 }, Width = 0.08, Emission = 0 },
 		Along = 1, Cap = { [0] = 1, 2, 2, 3 }, -- struck ones at once
-		Lasts = 1.5, Rejoin = 7,
+		Lasts = 2, Rejoin = 7,
 		Limbs = { "UpperTorso", "RightLowerArm", "LeftUpperLeg", "Head", "LowerTorso", "LeftLowerArm", "RightUpperLeg", "RightUpperArm", "LeftUpperArm" }, -- where colour leaves them
 		Wake = {
 			Element = "AshWake", Cap = { [0] = 1, 2, 4, 6 }, Pieces = { [0] = 5, 8, 12, 16 }, Piece = 1.1, Picture = 9, Life = 0.4, Swell = 0.4, Clear = { 0.7, 2.4, 0.12 }, Lean = 0.5, Corner = 0.8,
 			Layers = { { Picture = "AshBand", Tint = WHITE, Dull = 0.55, Emission = 0, Wide = 2, Out = 0.1, Alpha = 0.05, Ends = 1, Z = 0, Flow = 0 } },
 		},
-		Night = 0.55, Dead = S.Ash, Colours = { Color3.fromRGB(70, 176, 178), Color3.fromRGB(128, 134, 226), Color3.fromRGB(126, 190, 104) }, -- always lost with their own
-		Strand = { Parts = { [0] = 1, 1, 2, 3 }, Segments = { [0] = 5, 7, 8, 8 }, Rich = { 1.8, 1.8, 0.78 }, Rose = 0.5, Least = 0.15, Most = 4, Grows = 0.24, Dies = 0.45, Rise = 1.6, Swing = { 0.5, 1.3 }, Sheds = { [0] = 0.3, 0.16, 0.1, 0.07 } }, -- Rich: how much stronger the colour is in the air than on the body, and how bright at least
-		Drain = { Count = { { [0] = 1, 2, 3, 3 }, { [0] = 1, 2, 3, 4 }, { [0] = 2, 3, 4, 5 }, { [0] = 3, 5, 7, 9 } }, Long = { { 3.4, 4.6 }, { 4, 5.4 }, { 4.6, 6.4 }, { 6.5, 9.5 } }, Wide = { 1.3, 1.6, 1.9, 2.7 }, Holds = { 0.12, 0.12, 0.14, 0.34 } },
-		Ground = { Size = { 2.6, 3.8, 5, 8.5 }, Alpha = 0.04, Pace = 6, Stays = 1.5, Sinks = 0.8 },
-		Grey = { Weight = { 0.26, 0.44, 0.6, 0.82 }, Color = Color3.fromRGB(104, 100, 97), Late = 0.26, Leaves = 0.9 }, -- how much of their colour is gone after each hit; dim, never pale
-		Sad = { N = { -40, 0, 0 }, W = { -14, 0, 0 }, RS = { 6, 0, 0 }, LS = { 6, 0, 0 }, RE = { 10, 0, 0 }, LE = { 10, 0, 0 } }, SadBy = { 0.3, 0.45, 0.6, 1 }, SadFor = 0.9, -- the head hangs; how far, by hit; seconds
+		Night = 0.55, Dead = S.Ash, Colours = { Color3.fromRGB(82, 122, 128), Color3.fromRGB(104, 108, 146), Color3.fromRGB(106, 124, 92) }, -- always lost with their own
+		Strand = { Parts = { [0] = 1, 1, 2, 3 }, Segments = { [0] = 5, 7, 8, 8 }, Rich = { 0.95, 1.05, 0.46 }, Rose = 0.36, Least = 0.15, Most = 4, Grows = 0.85, Dies = 1, Rise = 2.6, Swing = { 0.5, 1.3 }, Sheds = { [0] = 0.5, 0.4, 0.32, 0.26 } }, -- Rich: how much stronger the colour is in the air than on the body, and how bright at least
+		Drain = { Up = 0.55, Count = { { [0] = 1, 1, 2, 2 }, { [0] = 1, 1, 2, 2 }, { [0] = 1, 2, 2, 3 }, { [0] = 1, 2, 3, 4 } }, Long = { { 2.6, 3.4 }, { 3, 4 }, { 3.4, 4.6 }, { 4.4, 6.2 } }, Wide = { 1.1, 1.2, 1.35, 1.7 }, Holds = { 0.1, 0.1, 0.15, 0.4 } }, -- no burst: it is drawn out of them slowly (owner, Dec 30)
+		Seep = { Every = { 0.5, 0.36, 0.26, 0.2 }, Share = { [0] = 0.3, 0.5, 0.8, 1 }, For = 1.1, Long = { 2.6, 4.2 }, Wide = 1, Holds = 0.1, Up = 0.7 }, -- seconds between two wisps by hit, how long after a hit
+		Shadow = { Size = 13, Dark = 0.55 }, -- the light round them leaves
+		Ground = { Size = { 2.6, 3.8, 5, 8.5 }, Alpha = 0.04, Pace = 2.4, Stays = 2, Sinks = 0.8 },
+		Grey = { Pace = 2.2, Weight = { 0.24, 0.42, 0.6, 0.86 }, Color = Color3.fromRGB(88, 86, 86), Late = 0.26, Leaves = 0.9 }, -- how much of their colour is gone after each hit; dim, never pale
+		Sad = { N = { -40, 0, 0 }, W = { -14, 0, 0 }, RS = { 6, 0, 0 }, LS = { 6, 0, 0 }, RE = { 10, 0, 0 }, LE = { 10, 0, 0 } }, SadBy = { 0.3, 0.45, 0.6, 1 }, SadFor = 1.6, SadPace = 2.6, -- the head hangs; how far, by hit; seconds
 		Fall = { Every = { [0] = 0.3, 0.16, 0.09, 0.06 }, For = 1.3 }, -- flakes that come down after it
-		Screen = { From = 1, Near = 35, Far = 70, Dark = { -0.06, 0.02, -0.85 }, DarkNight = { -0.02, -0.02, -0.7 }, Hard = { 0, 0, 0 }, HardNight = { 0, 0, 0 }, After = { 0, 0, 0 }, Tint = Color3.new(1, 1, 1) },
+		Screen = { From = 1, Near = 35, Far = 70, Dark = { -0.12, 0.02, -0.92 }, DarkNight = { -0.02, -0.02, -0.7 }, Hard = { 0, 0, 0 }, HardNight = { 0, 0, 0 }, After = { 0, 0, 0 }, Tint = Color3.new(1, 1, 1) },
 		Send = { Strength = 1, Size = 6, Seconds = 1 },
 		Puffs = {
+			Tick = { Asset = "AshFlake", Flipbook = 4, Lit = true, Life = { 0.25, 0.45 }, Speed = { 3, 7 }, Spread = 35, Drag = 6, Rise = -2, Size = { 0.3, 0.2 }, Alpha = { 0, 0.1 }, Hold = true, Turn = 90, Emission = 0, Colors = { WHITE }, ZOffset = 0.6, Count = { [0] = 2, 3, 5, 6 } },
 			Flake = { Asset = "AshFlake", Flipbook = 4, Lit = true, Life = { 0.7, 1.3 }, Speed = { 0.4, 1.8 }, Spread = 90, Drag = 1.5, Rise = -3.2, Size = { 0.34, 0.24 }, Alpha = { 0, 0.1 }, Hold = true, Turn = 90, Emission = 0, Colors = { WHITE }, ZOffset = 0.5, Count = { [0] = 1, 1, 1, 2 } },
 			Snow = { Asset = "AshFlake", Flipbook = 4, Lit = true, Life = { 1, 1.5 }, Speed = { 0.3, 1.2 }, Spread = 60, Drag = 1, Rise = -3, Size = { 0.26, 0.2 }, Alpha = { 0, 0.2 }, Hold = true, Turn = 90, Emission = 0, Colors = { WHITE }, ZOffset = 0.3, Count = { [0] = 1, 1, 1, 2 } },
 		},
@@ -3479,6 +3486,7 @@ local kit: any
 local help: any -- StrikeCombos' own helpers: groundUnder, onSlope, touch, isBig
 local marks: { [Model]: Mark } = setmetatable({}, { __mode = "k" }) :: any
 local lights: { Highlight } = {}
+local around4 = { Vector3.xAxis, Vector3.zAxis, -Vector3.xAxis, -Vector3.zAxis }
 
 local function cutAlong(info: HitInfo): Vector3
 	local _, along = StrikeHeavy.cutOf(info)
@@ -3532,6 +3540,122 @@ local function rule(row: any, m: Mark, now: number, dt: number, going: number)
 		link.beam:SetTextureOffset(math.min((1 - B.Long / B.Picture) * b.run + (from - middle + way * B.Before).Magnitude / B.Picture, 0.999 - span))
 		link.beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.12, going), NumberSequenceKeypoint.new(1, going) })
 	end
+end
+
+---------------------------------------------------------------------------
+-- The shattering: plates break out of their limbs in the limb's own colour, hang where they broke for a moment, turn black and run out along the bounds, less and less with every jerk
+---------------------------------------------------------------------------
+type Plate = { part: Part, limb: BasePart, off: Vector3, out: Vector3, size: Vector3, seat: CFrame, spin: Vector3, born: number, goes: number, lives: number, far: number, own: Color3, step: number }
+
+local plates: any = nil
+local broken: Model? = nil
+local loose = 0
+
+local function newPlate(): Instance
+	local part = Instance.new("Part")
+	part.Name = "StrikePlate"
+	part.Shape = Enum.PartType.Wedge
+	part.Anchored = true
+	part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = false, false, false, false
+	part.Material, part.Transparency = Enum.Material.SmoothPlastic, 0
+	return part
+end
+
+-- All pieces lie in one model, so that one Highlight draws the edge of every one of them.
+local function wreck(row: any): Model
+	if broken and broken.Parent then return broken end
+	local model = Instance.new("Model")
+	model.Name = "StrikePlates"
+	local edge = Instance.new("Highlight")
+	edge.DepthMode = Enum.HighlightDepthMode.Occluded
+	edge.FillTransparency, edge.OutlineTransparency = 1, row.Shatter.Edge
+	edge.OutlineColor = row.Hide.Edge
+	edge.Adornee = model
+	edge.Parent = model
+	model.Parent = kit.host.folder()
+	broken = model
+	return model
+end
+
+local function shatter(row: any, m: Mark, n: number, at: Vector3?, ends: number?)
+	local S = row.Shatter
+	local count, big, far = S.Count[n][kit.host.level()], S.Big[n], S.Lift[n]
+	local most = S.Most[kit.host.level()]
+	local made: { Plate } = {}
+	local now = os.clock()
+	if not plates then plates = kit.pool(newPlate, S.Most[3]) end
+	local limbs = {}
+	for _, name in row.Limbs do
+		local limb = m.target:FindFirstChild(name)
+		if limb and limb:IsA("BasePart") then table.insert(limbs, limb) end
+	end
+	if #limbs == 0 then return end
+	-- where the blade went in it breaks first
+	if at then table.sort(limbs, function(a: BasePart, b: BasePart): boolean return (a.Position - at).Magnitude < (b.Position - at).Magnitude end) end
+	local span = if at then math.min(#limbs, S.Near) else #limbs
+	for i = 1, count do
+		if loose >= most then break end
+		local limb = limbs[(i - 1) % span + 1]
+		local half = limb.Size / 2
+		-- on one of its four sides
+		local side = around4[(i + math.floor(i / 4)) % 4 + 1]
+		local off = side * half * 1.02 + Vector3.new(1 - math.abs(side.X), 1, 1 - math.abs(side.Z)) * half * Vector3.new(between({ -0.8, 0.8 }), between({ -0.85, 0.85 }), between({ -0.8, 0.8 }))
+		local wide = between(S.Size) * big
+		local part = plates:take() :: Part
+		loose += 1
+		part.Parent = wreck(row)
+		table.insert(made, {
+			part = part, limb = limb, off = off, out = side, size = Vector3.new(S.Thick, wide * between({ 0.8, 1.5 }), wide * between({ 0.7, 1.1 })),
+			seat = CFrame.lookAt(Vector3.zero, side) * CFrame.Angles(0, math.pi / 2, 0) * CFrame.Angles(math.random() * 6.3, 0, 0), spin = Vector3.new(between({ -1, 1 }), between({ -1, 1 }), between({ -1, 1 })) * S.Spin,
+			born = now + math.random() * S.Spreads, goes = if ends then ends - S.Lives[1] * between({ 0.9, 1.25 }) else now + between(S.Hangs), lives = if ends then S.Lives[1] else between(S.Lives), far = between(S.Far), own = limb.Color:Lerp(row.Hide.Fill, 0.3), step = -1,
+		})
+	end
+	local ended: { [Plate]: { at: Vector3, turn: CFrame } } = {}
+	kit.host.run({
+		step = function(t: number): boolean
+			local parts: { BasePart }, frames: { CFrame } = {}, {}
+			local left = false
+			for _, p in made do
+				local age = t - p.born
+				local u = (t - p.goes) / p.lives
+				if u >= 1 or age < 0 or p.limb.Parent == nil then
+					table.insert(parts, p.part)
+					table.insert(frames, CFrame.new(0, -500, 0))
+					left = left or (age < 0 and p.limb.Parent ~= nil)
+					continue
+				end
+				left = true
+				-- it breaks out at once and stands off the body
+				local lift = far * (1 - (1 - math.min(1, age / S.Breaks)) ^ 3)
+				local gone = ended[p]
+				if u <= 0 or not gone then
+					local turn = p.limb.CFrame.Rotation
+					gone = { at = p.limb.CFrame:PointToWorldSpace(p.off + p.out * lift), turn = turn * p.seat }
+					ended[p] = gone
+				end
+				local k = math.max(0, u)
+				local place = gone.at + m.course * (p.far * k ^ 1.7) + (gone.at - m.root.Position) * (0.35 * k)
+				table.insert(parts, p.part)
+				table.insert(frames, CFrame.new(place) * gone.turn * CFrame.Angles(p.spin.X * k, p.spin.Y * k, p.spin.Z * k))
+				-- less and less of it, in jerks, never smoothly
+				local step = math.floor(k * S.Steps)
+				if step ~= p.step then
+					p.step = step
+					p.part.Size = p.size * Vector3.new(1, 1 - 0.8 * step / S.Steps, 1 - 0.7 * step / S.Steps)
+				end
+				local black = smooth((age - S.Holds) / S.Blackens)
+				p.part.Color = p.own:Lerp(row.Hide.Fill, black)
+			end
+			if #parts > 0 then workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged) end
+			return left
+		end,
+		done = function()
+			for _, p in made do
+				plates:give(p.part)
+				loose -= 1
+			end
+		end,
+	})
 end
 
 ---------------------------------------------------------------------------
@@ -3713,11 +3837,13 @@ StrikeDeath.element = {
 			m.ends = now + row.End.Waits
 			spread(row, m)
 			draw(row, m, info.position, B.Count[4][q], B.Over)
+			shatter(row, m, 4, nil, m.ends)
 			after(row.End.Waits, function() help.touch("Bless", root.Position, { Size = row.Send.Size, Strength = row.Send.Strength, Seconds = row.Send.Seconds }) end)
 		else
 			m.weight = row.Rot.Weight[n]
 			spread(row, m)
 			draw(row, m, info.position, B.Count[n][q], 0.05)
+			shatter(row, m, n, info.position, nil)
 			kit.burst(row, { "Shred" }, info.position, m.course, Vector3.zero, 1 + n, 1)
 		end
 	end,
@@ -3737,6 +3863,9 @@ function StrikeDeath.stop()
 	table.clear(marks)
 	for _, light in lights do light:Destroy() end
 	table.clear(lights)
+	if plates then plates:destroy() end
+	if broken then broken:Destroy() end
+	plates, broken, loose = nil, nil, 0
 end
 
 return StrikeDeath
@@ -4142,7 +4271,7 @@ local UP = Vector3.yAxis
 local FLAT = Vector3.new(1, 0, 1)
 
 type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean }
-type Mark = { target: Model, foot: Vector3, normal: Vector3, hits: number, last: number, size: number, want: number, grey: number, sad: number, share: number, colours: { Color3 }, over: boolean, drained: boolean }
+type Mark = { target: Model, foot: Vector3, normal: Vector3, away: Vector3, hits: number, last: number, size: number, want: number, grey: number, sad: number, share: number, colours: { Color3 }, over: boolean, drained: boolean }
 
 local StrikeHeavy = require((script.Parent :: Instance):WaitForChild("StrikeHeavy")) :: any
 local lerp, unit, around, between = StrikeHeavy.lerp, StrikeHeavy.unit, StrikeHeavy.around, StrikeHeavy.between
@@ -4286,21 +4415,33 @@ local function wither(row: any, m: Mark)
 	light.Parent = kit.host.folder()
 	local shade = if m.share > 0 then { dark = 0, hard = 0, ease = 0, look = row.Screen } else nil
 	if shade then shades[m] = shade end
-	local shown, slumped, flake = 0, 0, 0
+	local shown, slumped, flake, seep = 0, 0, 0, os.clock() + row.Seep.Every[1]
+	-- the light round them goes with it
+	local S = row.Shadow
+	onGround("StrikeGlow", Color3.new(), 0, 1, 0.08, m.foot, m.normal, function(_: number): number?
+		return if m.over then nil else S.Size
+	end, function(_: number): number return 1 - S.Dark * shown / A.Weight[4] end)
 	kit.host.run({
 		step = function(now: number, dt: number): boolean
 			local t = now - m.last
 			m.size += (m.want - m.size) * math.min(1, dt * G.Pace)
 			local back = 1 - smooth((t - row.Lasts) / A.Leaves) -- it all comes back
-			shown += (m.grey * back - shown) * math.min(1, dt * 6)
+			shown += (m.grey * back - shown) * math.min(1, dt * A.Pace)
 			light.FillTransparency = 1 - shown
-			slumped += (m.sad * (1 - smooth((t - row.SadFor) / 0.4)) - slumped) * math.min(1, dt * 7)
+			slumped += (m.sad * (1 - smooth((t - row.SadFor) / 0.4)) - slumped) * math.min(1, dt * row.SadPace)
 			for key, angles in row.Sad do StrikeHeavy.pull(m.target, key, angles, slumped) end
 			if shade then
 				-- the picture follows late: first their colour is seen leaving, then it is missed
 				local goal = if t < A.Late then shade.dark else m.share * shown / A.Weight[4]
 				shade.dark += (goal - shade.dark) * math.min(1, dt * 7)
 				grade()
+			end
+			-- between the hits it goes on leaving them, a wisp at a time, more of it the more hits there were
+			local W = row.Seep
+			if t < W.For and now > seep then
+				local n = if m.drained then 4 else math.min(3, m.hits)
+				seep = now + W.Every[n] * between({ 0.8, 1.2 }) / math.max(0.3, W.Share[kit.host.level()])
+				drain(row, m.target, m.colours, m.away, 1, W.Long, W.Wide * between({ 0.7, 1.1 }), W.Holds, W.Up)
 			end
 			-- after the last blow it comes down like the first snow of a bad winter
 			if m.drained and t < row.Fall.For and now > flake then
@@ -4353,18 +4494,19 @@ StrikeAsh.element = {
 			if not kit.claim(row) then return end
 			local ignore: { Instance } = if info.attacker then { info.target, info.attacker } else { info.target }
 			local under, normal = help.groundUnder(root.Position, ignore)
-			local made: Mark = { target = info.target, foot = under, normal = normal or UP, hits = 0, last = now, size = 0.3, want = 0.3, grey = 0, sad = 0, share = if ownBody(info.target) then share(row, root.Position, info) else 0, colours = coloursOf(row, info.target), over = false, drained = false }
+			local made: Mark = { target = info.target, foot = under, normal = normal or UP, away = away, hits = 0, last = now, size = 0.3, want = 0.3, grey = 0, sad = 0, share = if ownBody(info.target) then share(row, root.Position, info) else 0, colours = coloursOf(row, info.target), over = false, drained = false }
 			m = made
 			marks[info.target] = made
 			wither(row, made)
 		end
 		m.hits += 1
-		m.last = now
+		m.last, m.away = now, away
 		local n = if big then 4 else math.min(3, m.hits)
 		m.drained = big
 		m.grey, m.sad, m.want = row.Grey.Weight[n], row.SadBy[n], row.Ground.Size[n]
 		local D = row.Drain
-		drain(row, info.target, m.colours, away, D.Count[n][q], D.Long[n], D.Wide[n], D.Holds[n], if big then 0.45 else 0.2)
+		drain(row, info.target, m.colours, away, D.Count[n][q], D.Long[n], D.Wide[n], D.Holds[n], row.Drain.Up)
+		kit.burst(row, { "Tick" }, info.position, unit(away + UP * 0.2, UP), Vector3.zero, 1, 1) -- small and clear: here it struck
 		if big then help.touch("Press", m.foot, { Size = row.Send.Size, Strength = row.Send.Strength, Seconds = row.Send.Seconds }) end
 	end,
 }

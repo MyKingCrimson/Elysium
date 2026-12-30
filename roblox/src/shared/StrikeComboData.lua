@@ -272,12 +272,16 @@ return {
 			Layers = { { Picture = "DeathBand", Tint = WHITE, Emission = 0, Night = 0.15, Wide = 1.9, Out = 0.1, Alpha = 0, Ends = 1, Z = 0, Flow = 0 } },
 		},
 		Bound = { -- straight lines through them: ruled on one side, in pieces on the other (owner, Dec 30: the primordials' bounds, entropy)
-			Count = { { [0] = 1, 1, 2, 2 }, { [0] = 1, 1, 2, 2 }, { [0] = 1, 2, 2, 3 }, { [0] = 2, 3, 5, 6 } }, Most = { [0] = 4, 7, 11, 13 }, -- new ones per hit; at once
+			Count = { { [0] = 1, 1, 1, 2 }, { [0] = 1, 1, 1, 1 }, { [0] = 1, 1, 2, 2 }, { [0] = 2, 3, 4, 5 } }, Most = { [0] = 4, 6, 8, 10 }, -- new ones per hit; at once
 			Long = 18, Before = 7.5, Wide = 1.9, Picture = 29, Draws = 0.06, Up = 0.16, -- studs: whole, how much of it before them, picture; seconds to draw it; how much it climbs
 			Leans = { { 0.1, 0.15, 0 }, { -0.42, 0.3, 0.5 }, { 0.5, 0.45, -0.3 }, { -0.12, 0.85, 0.9 }, { 0.3, -0.2, -1 }, { -0.62, 0.2, 0.2 }, { 0.72, 0.5, 0.1 } }, -- up, behind them, studs higher
 			Runs = { 0.3, 2 }, Jumps = 0.1, Turns = 0.14, Snap = 0.1, Over = 0.12, -- how fast the disorder climbs (shares of its way a second, before and in the last blow), in jerks; seconds: they turn one way, are pulled through; the last ones come one after another
 		},
-		Rot = { Limbs = { 3, 6, 9, 11 }, Most = { [0] = 2, 5, 8, 11 }, Weight = { 0.3, 0.48, 0.66, 0.94 }, Over = 1.22, Picture = 4.2, Z = 0.7, Grows = 0.12, Every = { 0.1, 0.2 }, Leaves = 0.35 }, -- limbs by hit, how black the rest of them is; seconds between two jerks
+		Shatter = { -- the body breaks: plates of it in its own colours, then black, out along the bounds (owner, Dec 30: more of the shattering of the victim itself)
+			Count = { { [0] = 2, 4, 7, 9 }, { [0] = 2, 5, 9, 12 }, { [0] = 3, 7, 12, 15 }, { [0] = 6, 16, 28, 38 } }, Most = { [0] = 10, 28, 56, 84 }, Big = { 0.85, 1, 1.1, 1.15 }, Near = 5, -- plates per hit, of all bodies together, how big; how many limbs round the blow
+			Size = { 0.75, 1.5 }, Thick = 0.16, Lift = { 0.5, 0.65, 0.8, 1.3 }, Breaks = 0.06, Spreads = 0.05, Hangs = { 0.16, 0.5 }, Holds = 0.1, Blackens = 0.2, Lives = { 0.24, 0.5 }, Far = { 5, 10 }, Spin = 3.5, Steps = 5, Edge = 0.1, -- studs; seconds: it is out, one after another, hangs there, keeps its colour, turns black, runs out; studs it gets; jerks
+		},
+		Rot = { Limbs = { 3, 6, 9, 11 }, Most = { [0] = 2, 5, 8, 11 }, Weight = { 0.3, 0.48, 0.66, 0.94 }, Over = 1.22, Picture = 6, Z = 0.7, Grows = 0.12, Every = { 0.1, 0.2 }, Leaves = 0.35 }, -- limbs by hit, how black the rest of them is; seconds between two jerks
 		Hide = { Fill = S.DeathDark, Edge = S.Death, Rim = 0.75, Flash = S.DeathPale },
 		Jerk = { N = 26, W = 12, RS = 24, LS = 24, RE = 30, LE = 30 }, -- degrees a joint is thrown about while it eats
 		End = { Waits = 0.36, Light = 0.2, Size = 15, Drops = 0.17, Sinks = 1.2, Quiet = 0.35, Still = 0.62, Rises = 0.3 }, -- seconds until everything is taken in; the one light and its studs; the body drops, how far; how long nothing moves; until they stand again
@@ -286,7 +290,7 @@ return {
 		Screen = { From = 1, Near = 35, Far = 70, Dark = { -0.09, 0.08, -0.3 }, DarkNight = { -0.03, 0.03, -0.25 }, Hard = { 0, 0, 0 }, HardNight = { 0, 0, 0 }, After = { 0, 0, 0 }, Tint = Color3.new(0.95, 0.94, 1) },
 		Send = { Strength = 1, Size = 5, Seconds = 0.4 },
 		Puffs = {
-			Shred = { Asset = "DeathShred", Flipbook = 4, Life = { 0.35, 0.7 }, Speed = { 9, 20 }, Spread = 9, Drag = 1.5, Rise = 0, Size = { 0.85, 0.5 }, Alpha = { 0, 0 }, Hold = true, Emission = 0, Turn = 260, Colors = { WHITE }, ZOffset = 0.8, Count = { [0] = 1, 3, 6, 9 } },
+			Shred = { Asset = "DeathShred", Flipbook = 4, Life = { 0.35, 0.7 }, Speed = { 9, 20 }, Spread = 9, Drag = 1.5, Rise = 0, Size = { 0.85, 0.5 }, Alpha = { 0, 0 }, Hold = true, Emission = 0, Turn = 260, Colors = { WHITE }, ZOffset = 0.8, Count = { [0] = 1, 2, 3, 4 } },
 			Drawn = { Asset = "DeathShred", Flipbook = 4, Life = { 0.2, 0.3 }, Speed = { 18, 30 }, Spread = 6, Drag = 0, Rise = 0, Size = { 0.8, 0.5 }, Alpha = { 0, 0 }, Hold = true, Emission = 0, Turn = 260, Colors = { WHITE }, ZOffset = 0.8, Count = { [0] = 1, 1, 2, 2 } },
 		},
 	},
@@ -345,22 +349,25 @@ return {
 		Needs = { "AshInk", "AshFlake", "AshGround", "AshBand" },
 		Cut = { Body = S.AshPale, Rim = S.Ash, Linger = { 0.04, 0.05 }, Width = 0.08, Emission = 0 },
 		Along = 1, Cap = { [0] = 1, 2, 2, 3 }, -- struck ones at once
-		Lasts = 1.5, Rejoin = 7,
+		Lasts = 2, Rejoin = 7,
 		Limbs = { "UpperTorso", "RightLowerArm", "LeftUpperLeg", "Head", "LowerTorso", "LeftLowerArm", "RightUpperLeg", "RightUpperArm", "LeftUpperArm" }, -- where colour leaves them
 		Wake = {
 			Element = "AshWake", Cap = { [0] = 1, 2, 4, 6 }, Pieces = { [0] = 5, 8, 12, 16 }, Piece = 1.1, Picture = 9, Life = 0.4, Swell = 0.4, Clear = { 0.7, 2.4, 0.12 }, Lean = 0.5, Corner = 0.8,
 			Layers = { { Picture = "AshBand", Tint = WHITE, Dull = 0.55, Emission = 0, Wide = 2, Out = 0.1, Alpha = 0.05, Ends = 1, Z = 0, Flow = 0 } },
 		},
-		Night = 0.55, Dead = S.Ash, Colours = { Color3.fromRGB(70, 176, 178), Color3.fromRGB(128, 134, 226), Color3.fromRGB(126, 190, 104) }, -- always lost with their own
-		Strand = { Parts = { [0] = 1, 1, 2, 3 }, Segments = { [0] = 5, 7, 8, 8 }, Rich = { 1.8, 1.8, 0.78 }, Rose = 0.5, Least = 0.15, Most = 4, Grows = 0.24, Dies = 0.45, Rise = 1.6, Swing = { 0.5, 1.3 }, Sheds = { [0] = 0.3, 0.16, 0.1, 0.07 } }, -- Rich: how much stronger the colour is in the air than on the body, and how bright at least
-		Drain = { Count = { { [0] = 1, 2, 3, 3 }, { [0] = 1, 2, 3, 4 }, { [0] = 2, 3, 4, 5 }, { [0] = 3, 5, 7, 9 } }, Long = { { 3.4, 4.6 }, { 4, 5.4 }, { 4.6, 6.4 }, { 6.5, 9.5 } }, Wide = { 1.3, 1.6, 1.9, 2.7 }, Holds = { 0.12, 0.12, 0.14, 0.34 } },
-		Ground = { Size = { 2.6, 3.8, 5, 8.5 }, Alpha = 0.04, Pace = 6, Stays = 1.5, Sinks = 0.8 },
-		Grey = { Weight = { 0.26, 0.44, 0.6, 0.82 }, Color = Color3.fromRGB(104, 100, 97), Late = 0.26, Leaves = 0.9 }, -- how much of their colour is gone after each hit; dim, never pale
-		Sad = { N = { -40, 0, 0 }, W = { -14, 0, 0 }, RS = { 6, 0, 0 }, LS = { 6, 0, 0 }, RE = { 10, 0, 0 }, LE = { 10, 0, 0 } }, SadBy = { 0.3, 0.45, 0.6, 1 }, SadFor = 0.9, -- the head hangs; how far, by hit; seconds
+		Night = 0.55, Dead = S.Ash, Colours = { Color3.fromRGB(82, 122, 128), Color3.fromRGB(104, 108, 146), Color3.fromRGB(106, 124, 92) }, -- always lost with their own
+		Strand = { Parts = { [0] = 1, 1, 2, 3 }, Segments = { [0] = 5, 7, 8, 8 }, Rich = { 0.95, 1.05, 0.46 }, Rose = 0.36, Least = 0.15, Most = 4, Grows = 0.85, Dies = 1, Rise = 2.6, Swing = { 0.5, 1.3 }, Sheds = { [0] = 0.5, 0.4, 0.32, 0.26 } }, -- Rich: how much stronger the colour is in the air than on the body, and how bright at least
+		Drain = { Up = 0.55, Count = { { [0] = 1, 1, 2, 2 }, { [0] = 1, 1, 2, 2 }, { [0] = 1, 2, 2, 3 }, { [0] = 1, 2, 3, 4 } }, Long = { { 2.6, 3.4 }, { 3, 4 }, { 3.4, 4.6 }, { 4.4, 6.2 } }, Wide = { 1.1, 1.2, 1.35, 1.7 }, Holds = { 0.1, 0.1, 0.15, 0.4 } }, -- no burst: it is drawn out of them slowly (owner, Dec 30)
+		Seep = { Every = { 0.5, 0.36, 0.26, 0.2 }, Share = { [0] = 0.3, 0.5, 0.8, 1 }, For = 1.1, Long = { 2.6, 4.2 }, Wide = 1, Holds = 0.1, Up = 0.7 }, -- seconds between two wisps by hit, how long after a hit
+		Shadow = { Size = 13, Dark = 0.55 }, -- the light round them leaves
+		Ground = { Size = { 2.6, 3.8, 5, 8.5 }, Alpha = 0.04, Pace = 2.4, Stays = 2, Sinks = 0.8 },
+		Grey = { Pace = 2.2, Weight = { 0.24, 0.42, 0.6, 0.86 }, Color = Color3.fromRGB(88, 86, 86), Late = 0.26, Leaves = 0.9 }, -- how much of their colour is gone after each hit; dim, never pale
+		Sad = { N = { -40, 0, 0 }, W = { -14, 0, 0 }, RS = { 6, 0, 0 }, LS = { 6, 0, 0 }, RE = { 10, 0, 0 }, LE = { 10, 0, 0 } }, SadBy = { 0.3, 0.45, 0.6, 1 }, SadFor = 1.6, SadPace = 2.6, -- the head hangs; how far, by hit; seconds
 		Fall = { Every = { [0] = 0.3, 0.16, 0.09, 0.06 }, For = 1.3 }, -- flakes that come down after it
-		Screen = { From = 1, Near = 35, Far = 70, Dark = { -0.06, 0.02, -0.85 }, DarkNight = { -0.02, -0.02, -0.7 }, Hard = { 0, 0, 0 }, HardNight = { 0, 0, 0 }, After = { 0, 0, 0 }, Tint = Color3.new(1, 1, 1) },
+		Screen = { From = 1, Near = 35, Far = 70, Dark = { -0.12, 0.02, -0.92 }, DarkNight = { -0.02, -0.02, -0.7 }, Hard = { 0, 0, 0 }, HardNight = { 0, 0, 0 }, After = { 0, 0, 0 }, Tint = Color3.new(1, 1, 1) },
 		Send = { Strength = 1, Size = 6, Seconds = 1 },
 		Puffs = {
+			Tick = { Asset = "AshFlake", Flipbook = 4, Lit = true, Life = { 0.25, 0.45 }, Speed = { 3, 7 }, Spread = 35, Drag = 6, Rise = -2, Size = { 0.3, 0.2 }, Alpha = { 0, 0.1 }, Hold = true, Turn = 90, Emission = 0, Colors = { WHITE }, ZOffset = 0.6, Count = { [0] = 2, 3, 5, 6 } },
 			Flake = { Asset = "AshFlake", Flipbook = 4, Lit = true, Life = { 0.7, 1.3 }, Speed = { 0.4, 1.8 }, Spread = 90, Drag = 1.5, Rise = -3.2, Size = { 0.34, 0.24 }, Alpha = { 0, 0.1 }, Hold = true, Turn = 90, Emission = 0, Colors = { WHITE }, ZOffset = 0.5, Count = { [0] = 1, 1, 1, 2 } },
 			Snow = { Asset = "AshFlake", Flipbook = 4, Lit = true, Life = { 1, 1.5 }, Speed = { 0.3, 1.2 }, Spread = 60, Drag = 1, Rise = -3, Size = { 0.26, 0.2 }, Alpha = { 0, 0.2 }, Hold = true, Turn = 90, Emission = 0, Colors = { WHITE }, ZOffset = 0.3, Count = { [0] = 1, 1, 1, 2 } },
 		},

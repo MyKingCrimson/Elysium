@@ -31,6 +31,7 @@ const D=await(await fetch('duel.json')).json();
 const weapon=n=>{const g=new T.Group();for(const e of D.models[n]||[]){const m=new T.Mesh(e.shape=='Ball'?new T.SphereGeometry(.5,14,10):e.shape=='Cylinder'?new T.CylinderGeometry(.5,.5,1,24).rotateZ(Math.PI/2):new T.BoxGeometry(1,1,1),mat(e.c,1));m.scale.set(...e.s);m.position.set(...e.p);m.rotation.set(...e.r.map(v=>v*Math.PI/180),'XYZ');m.castShadow=true;g.add(m)}sc.add(g);return g};
 const me=[...body(ME,'#3a2a22'),weapon(D.weapon)],foe=[...body(FOE,'#1f1a1c'),weapon(D.foe.weapon)];
 const step=await gameView(T,sc,cam,'g_duel.json',{night,sun,hemi,keep:true}),G=await(await fetch('g_duel.json')).json();
+const take=G.take?(await import('./sea_takes.js')).seaTake(T,sc,D,G.take,G.hit,night):null; // duel.py --take: a rough idea instead of the game's own effect
 const put=(m,F,k)=>{const j=k*7;m.position.set(F[j],F[j+1],F[j+2]);m.quaternion.set(F[j+4],F[j+5],F[j+6],F[j+3])};
 // the picture as the game's camera shows it: bloom on what is brighter than white paper, then the screen's own correction
 const shotTex=new T.FramebufferTexture(W,H);shotTex.minFilter=T.LinearFilter;
@@ -53,7 +54,7 @@ window.draw=t=>{const f=Math.max(0,Math.min(D.frames.length-1,Math.round(t*60)))
  if(view=='side'){aim.set(c[0],3.6,c[2]-3);cam.position.set(c[0]+13,5.5,c[2]+1)}if(view=='foe'){aim.set(c[0],3.6,c[2]);cam.position.set(c[0]+3,7.5,c[2]-17)}
  cam.lookAt(aim);if(X.cam){cam.translateX(X.cam[0]);cam.translateY(X.cam[1])}cam.updateMatrixWorld();dome.position.copy(cam.position);sun.position.set(c[0]+16,26,c[2]+12);sun.target.position.set(c[0],0,c[2]-4);
  const glow=(set,who)=>{const h=(X.high||[]).filter(h=>h.who==who).sort((a,b)=>b.a-a.a)[0];for(const m of set)m.traverse(o=>{if(o.material){o.material.emissive.setRGB(...(h?h.col:[0,0,0]),T.SRGBColorSpace);o.material.emissiveIntensity=h?h.a:0;o.userData.c??=o.material.color.clone();o.material.color.copy(o.userData.c).multiplyScalar(h?1-h.a:1)}})};glow(me,'Hero');glow(foe,'Foe');
- grass(t);step(t);gl.setRenderTarget(null);gl.clear();const air=X.air||[];if(!air.length)gl.render(sc,cam);
+ grass(t);step(t);if(take)take(t);gl.setRenderTarget(null);gl.clear();const air=X.air||[];if(!air.length)gl.render(sc,cam);
  if(air.length){sc.traverse(o=>{if(o.isLight)o.layers.enable(1);if(o.material&&o.material.transparent)o.layers.set(1)});cam.layers.set(0);gl.render(sc,cam);gl.copyFramebufferToTexture(bentTex);gl.setRenderTarget(deep);gl.clear();gl.render(sc,cam);let i=0;const p=new T.Vector3();for(const q of air.slice(0,AIR)){p.set(q[0],q[1],q[2]);const d=-p.clone().applyMatrix4(cam.matrixWorldInverse).z;p.project(cam);if(d>.5)airM.uniforms.h.value[i++].set(p.x*.5+.5,p.y*.5+.5,q[3]*.75/(d*2*Math.tan(cam.fov*Math.PI/360)),d-q[3]*.5)}airM.uniforms.n.value=i;airM.uniforms.t.value=t;go(airM,null);cam.layers.set(1);gl.render(sc,cam);cam.layers.enable(0)}
  gl.copyFramebufferToTexture(shotTex);
  go(cutM,small[0]);blurM.uniforms.a.value=small[0].texture;blurM.uniforms.d.value.set(2.2/(W/4),2.2/(H/4));go(blurM,small[1]);blurM.uniforms.a.value=small[1].texture;blurM.uniforms.d.value.set(3/(W/8),3/(H/8));go(blurM,small[2]);

@@ -7,7 +7,7 @@ local UP = Vector3.yAxis
 local FLAT = Vector3.new(1, 0, 1)
 
 type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean }
-type Mark = { target: Model, foot: Vector3, normal: Vector3, hits: number, last: number, size: number, want: number, grey: number, sad: number, share: number, colours: { Color3 }, over: boolean, drained: boolean }
+type Mark = { target: Model, foot: Vector3, normal: Vector3, away: Vector3, hits: number, last: number, size: number, want: number, grey: number, sad: number, share: number, colours: { Color3 }, over: boolean, drained: boolean }
 
 local StrikeHeavy = require((script.Parent :: Instance):WaitForChild("StrikeHeavy")) :: any
 local lerp, unit, around, between = StrikeHeavy.lerp, StrikeHeavy.unit, StrikeHeavy.around, StrikeHeavy.between
@@ -151,21 +151,33 @@ local function wither(row: any, m: Mark)
 	light.Parent = kit.host.folder()
 	local shade = if m.share > 0 then { dark = 0, hard = 0, ease = 0, look = row.Screen } else nil
 	if shade then shades[m] = shade end
-	local shown, slumped, flake = 0, 0, 0
+	local shown, slumped, flake, seep = 0, 0, 0, os.clock() + row.Seep.Every[1]
+	-- the light round them goes with it
+	local S = row.Shadow
+	onGround("StrikeGlow", Color3.new(), 0, 1, 0.08, m.foot, m.normal, function(_: number): number?
+		return if m.over then nil else S.Size
+	end, function(_: number): number return 1 - S.Dark * shown / A.Weight[4] end)
 	kit.host.run({
 		step = function(now: number, dt: number): boolean
 			local t = now - m.last
 			m.size += (m.want - m.size) * math.min(1, dt * G.Pace)
 			local back = 1 - smooth((t - row.Lasts) / A.Leaves) -- it all comes back
-			shown += (m.grey * back - shown) * math.min(1, dt * 6)
+			shown += (m.grey * back - shown) * math.min(1, dt * A.Pace)
 			light.FillTransparency = 1 - shown
-			slumped += (m.sad * (1 - smooth((t - row.SadFor) / 0.4)) - slumped) * math.min(1, dt * 7)
+			slumped += (m.sad * (1 - smooth((t - row.SadFor) / 0.4)) - slumped) * math.min(1, dt * row.SadPace)
 			for key, angles in row.Sad do StrikeHeavy.pull(m.target, key, angles, slumped) end
 			if shade then
 				-- the picture follows late: first their colour is seen leaving, then it is missed
 				local goal = if t < A.Late then shade.dark else m.share * shown / A.Weight[4]
 				shade.dark += (goal - shade.dark) * math.min(1, dt * 7)
 				grade()
+			end
+			-- between the hits it goes on leaving them, a wisp at a time, more of it the more hits there were
+			local W = row.Seep
+			if t < W.For and now > seep then
+				local n = if m.drained then 4 else math.min(3, m.hits)
+				seep = now + W.Every[n] * between({ 0.8, 1.2 }) / math.max(0.3, W.Share[kit.host.level()])
+				drain(row, m.target, m.colours, m.away, 1, W.Long, W.Wide * between({ 0.7, 1.1 }), W.Holds, W.Up)
 			end
 			-- after the last blow it comes down like the first snow of a bad winter
 			if m.drained and t < row.Fall.For and now > flake then
@@ -218,18 +230,19 @@ StrikeAsh.element = {
 			if not kit.claim(row) then return end
 			local ignore: { Instance } = if info.attacker then { info.target, info.attacker } else { info.target }
 			local under, normal = help.groundUnder(root.Position, ignore)
-			local made: Mark = { target = info.target, foot = under, normal = normal or UP, hits = 0, last = now, size = 0.3, want = 0.3, grey = 0, sad = 0, share = if ownBody(info.target) then share(row, root.Position, info) else 0, colours = coloursOf(row, info.target), over = false, drained = false }
+			local made: Mark = { target = info.target, foot = under, normal = normal or UP, away = away, hits = 0, last = now, size = 0.3, want = 0.3, grey = 0, sad = 0, share = if ownBody(info.target) then share(row, root.Position, info) else 0, colours = coloursOf(row, info.target), over = false, drained = false }
 			m = made
 			marks[info.target] = made
 			wither(row, made)
 		end
 		m.hits += 1
-		m.last = now
+		m.last, m.away = now, away
 		local n = if big then 4 else math.min(3, m.hits)
 		m.drained = big
 		m.grey, m.sad, m.want = row.Grey.Weight[n], row.SadBy[n], row.Ground.Size[n]
 		local D = row.Drain
-		drain(row, info.target, m.colours, away, D.Count[n][q], D.Long[n], D.Wide[n], D.Holds[n], if big then 0.45 else 0.2)
+		drain(row, info.target, m.colours, away, D.Count[n][q], D.Long[n], D.Wide[n], D.Holds[n], row.Drain.Up)
+		kit.burst(row, { "Tick" }, info.position, unit(away + UP * 0.2, UP), Vector3.zero, 1, 1) -- small and clear: here it struck
 		if big then help.touch("Press", m.foot, { Size = row.Send.Size, Strength = row.Send.Strength, Seconds = row.Send.Seconds }) end
 	end,
 }

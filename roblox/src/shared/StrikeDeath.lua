@@ -21,6 +21,7 @@ local kit: any
 local help: any -- StrikeCombos' own helpers: groundUnder, onSlope, touch, isBig
 local marks: { [Model]: Mark } = setmetatable({}, { __mode = "k" }) :: any
 local lights: { Highlight } = {}
+local around4 = { Vector3.xAxis, Vector3.zAxis, -Vector3.xAxis, -Vector3.zAxis }
 
 local function cutAlong(info: HitInfo): Vector3
 	local _, along = StrikeHeavy.cutOf(info)
@@ -74,6 +75,122 @@ local function rule(row: any, m: Mark, now: number, dt: number, going: number)
 		link.beam:SetTextureOffset(math.min((1 - B.Long / B.Picture) * b.run + (from - middle + way * B.Before).Magnitude / B.Picture, 0.999 - span))
 		link.beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.12, going), NumberSequenceKeypoint.new(1, going) })
 	end
+end
+
+---------------------------------------------------------------------------
+-- The shattering: plates break out of their limbs in the limb's own colour, hang where they broke for a moment, turn black and run out along the bounds, less and less with every jerk
+---------------------------------------------------------------------------
+type Plate = { part: Part, limb: BasePart, off: Vector3, out: Vector3, size: Vector3, seat: CFrame, spin: Vector3, born: number, goes: number, lives: number, far: number, own: Color3, step: number }
+
+local plates: any = nil
+local broken: Model? = nil
+local loose = 0
+
+local function newPlate(): Instance
+	local part = Instance.new("Part")
+	part.Name = "StrikePlate"
+	part.Shape = Enum.PartType.Wedge
+	part.Anchored = true
+	part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = false, false, false, false
+	part.Material, part.Transparency = Enum.Material.SmoothPlastic, 0
+	return part
+end
+
+-- All pieces lie in one model, so that one Highlight draws the edge of every one of them.
+local function wreck(row: any): Model
+	if broken and broken.Parent then return broken end
+	local model = Instance.new("Model")
+	model.Name = "StrikePlates"
+	local edge = Instance.new("Highlight")
+	edge.DepthMode = Enum.HighlightDepthMode.Occluded
+	edge.FillTransparency, edge.OutlineTransparency = 1, row.Shatter.Edge
+	edge.OutlineColor = row.Hide.Edge
+	edge.Adornee = model
+	edge.Parent = model
+	model.Parent = kit.host.folder()
+	broken = model
+	return model
+end
+
+local function shatter(row: any, m: Mark, n: number, at: Vector3?, ends: number?)
+	local S = row.Shatter
+	local count, big, far = S.Count[n][kit.host.level()], S.Big[n], S.Lift[n]
+	local most = S.Most[kit.host.level()]
+	local made: { Plate } = {}
+	local now = os.clock()
+	if not plates then plates = kit.pool(newPlate, S.Most[3]) end
+	local limbs = {}
+	for _, name in row.Limbs do
+		local limb = m.target:FindFirstChild(name)
+		if limb and limb:IsA("BasePart") then table.insert(limbs, limb) end
+	end
+	if #limbs == 0 then return end
+	-- where the blade went in it breaks first
+	if at then table.sort(limbs, function(a: BasePart, b: BasePart): boolean return (a.Position - at).Magnitude < (b.Position - at).Magnitude end) end
+	local span = if at then math.min(#limbs, S.Near) else #limbs
+	for i = 1, count do
+		if loose >= most then break end
+		local limb = limbs[(i - 1) % span + 1]
+		local half = limb.Size / 2
+		-- on one of its four sides
+		local side = around4[(i + math.floor(i / 4)) % 4 + 1]
+		local off = side * half * 1.02 + Vector3.new(1 - math.abs(side.X), 1, 1 - math.abs(side.Z)) * half * Vector3.new(between({ -0.8, 0.8 }), between({ -0.85, 0.85 }), between({ -0.8, 0.8 }))
+		local wide = between(S.Size) * big
+		local part = plates:take() :: Part
+		loose += 1
+		part.Parent = wreck(row)
+		table.insert(made, {
+			part = part, limb = limb, off = off, out = side, size = Vector3.new(S.Thick, wide * between({ 0.8, 1.5 }), wide * between({ 0.7, 1.1 })),
+			seat = CFrame.lookAt(Vector3.zero, side) * CFrame.Angles(0, math.pi / 2, 0) * CFrame.Angles(math.random() * 6.3, 0, 0), spin = Vector3.new(between({ -1, 1 }), between({ -1, 1 }), between({ -1, 1 })) * S.Spin,
+			born = now + math.random() * S.Spreads, goes = if ends then ends - S.Lives[1] * between({ 0.9, 1.25 }) else now + between(S.Hangs), lives = if ends then S.Lives[1] else between(S.Lives), far = between(S.Far), own = limb.Color:Lerp(row.Hide.Fill, 0.3), step = -1,
+		})
+	end
+	local ended: { [Plate]: { at: Vector3, turn: CFrame } } = {}
+	kit.host.run({
+		step = function(t: number): boolean
+			local parts: { BasePart }, frames: { CFrame } = {}, {}
+			local left = false
+			for _, p in made do
+				local age = t - p.born
+				local u = (t - p.goes) / p.lives
+				if u >= 1 or age < 0 or p.limb.Parent == nil then
+					table.insert(parts, p.part)
+					table.insert(frames, CFrame.new(0, -500, 0))
+					left = left or (age < 0 and p.limb.Parent ~= nil)
+					continue
+				end
+				left = true
+				-- it breaks out at once and stands off the body
+				local lift = far * (1 - (1 - math.min(1, age / S.Breaks)) ^ 3)
+				local gone = ended[p]
+				if u <= 0 or not gone then
+					local turn = p.limb.CFrame.Rotation
+					gone = { at = p.limb.CFrame:PointToWorldSpace(p.off + p.out * lift), turn = turn * p.seat }
+					ended[p] = gone
+				end
+				local k = math.max(0, u)
+				local place = gone.at + m.course * (p.far * k ^ 1.7) + (gone.at - m.root.Position) * (0.35 * k)
+				table.insert(parts, p.part)
+				table.insert(frames, CFrame.new(place) * gone.turn * CFrame.Angles(p.spin.X * k, p.spin.Y * k, p.spin.Z * k))
+				-- less and less of it, in jerks, never smoothly
+				local step = math.floor(k * S.Steps)
+				if step ~= p.step then
+					p.step = step
+					p.part.Size = p.size * Vector3.new(1, 1 - 0.8 * step / S.Steps, 1 - 0.7 * step / S.Steps)
+				end
+				local black = smooth((age - S.Holds) / S.Blackens)
+				p.part.Color = p.own:Lerp(row.Hide.Fill, black)
+			end
+			if #parts > 0 then workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged) end
+			return left
+		end,
+		done = function()
+			for _, p in made do
+				plates:give(p.part)
+				loose -= 1
+			end
+		end,
+	})
 end
 
 ---------------------------------------------------------------------------
@@ -255,11 +372,13 @@ StrikeDeath.element = {
 			m.ends = now + row.End.Waits
 			spread(row, m)
 			draw(row, m, info.position, B.Count[4][q], B.Over)
+			shatter(row, m, 4, nil, m.ends)
 			after(row.End.Waits, function() help.touch("Bless", root.Position, { Size = row.Send.Size, Strength = row.Send.Strength, Seconds = row.Send.Seconds }) end)
 		else
 			m.weight = row.Rot.Weight[n]
 			spread(row, m)
 			draw(row, m, info.position, B.Count[n][q], 0.05)
+			shatter(row, m, n, info.position, nil)
 			kit.burst(row, { "Shred" }, info.position, m.course, Vector3.zero, 1 + n, 1)
 		end
 	end,
@@ -279,6 +398,9 @@ function StrikeDeath.stop()
 	table.clear(marks)
 	for _, light in lights do light:Destroy() end
 	table.clear(lights)
+	if plates then plates:destroy() end
+	if broken then broken:Destroy() end
+	plates, broken, loose = nil, nil, 0
 end
 
 return StrikeDeath
