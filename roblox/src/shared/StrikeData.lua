@@ -63,7 +63,7 @@ local StrikeData = {
 		FireEaten = 0, -- [fire_eaten.png] what it touched burns away like paper
 		FireAsh = 0, -- [fire_ash.png] 8x8 flipbook of flakes
 		FireDry = 0, -- [fire_dry.png] ground the heat has killed
-		FireScar = 0, -- [fire_scar.png] the line it leaves in the ground, tiles along it
+		FireSlash = 0, -- [fire_slash.png] the last cut, hanging in the air
 		FirePillar = 0, -- [fire_pillar.png] 4x4 flipbook: the fire gets out
 		BreathFrostCloud = 0, -- [breath_frost_cloud.png] 8x8 flipbook of curling fog, for a creature's cold breath (BreathData)
 	},

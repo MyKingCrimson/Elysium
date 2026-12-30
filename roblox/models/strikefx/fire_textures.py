@@ -252,7 +252,7 @@ def dry():
     lobe = 0.6 + 0.16 * noise((n, n), 60, 5) + 0.07 * noise((n, n), 18, 6) + 0.05 * noise((n, n), 5, 7)
     rgb = mix(rgb, ASH * 0.8, 0.6 * smooth(0.1, 1.3, big + 0.4 * fine + 0.9 * (0.5 - d)))
     r = np.random.default_rng(8)
-    alpha = 0.88 * smooth(lobe, lobe - 0.34, d)
+    alpha = 0.88 * smooth(lobe, lobe - 0.34, d) * smooth(0.84, 0.66, d)
     for _ in range(520):
         q, at, long, wide = r.uniform(0, np.pi), r.normal(0, 0.27, 2), r.uniform(8, 24), r.uniform(0.8, 1.5)
         cx, cy = n / 2 * (1 + at[0]), n / 2 * (1 + at[1])
@@ -267,21 +267,24 @@ def dry():
     save('fire_dry.png', rgb, alpha * smooth(1, 0.9, d))
 
 
-def scar():
-    """The line it leaves: earth burnt to coal, frayed, with ash in it. Drawn along x, saved upright, tiles."""
-    h, w = 256, 1024
+def slash():
+    """The last cut, left hanging in the air: white hot along the leading side, burning to threads behind it. Upright, not tiled."""
+    h, w = 1024, 256
     y, x = np.mgrid[0:h, 0:w].astype(float)
-    m = np.abs(y - h / 2 - 6 * noise((1, w), (0, 60), 2, True)) / (h / 2)
-    r = np.random.default_rng(6); lick = np.zeros((h, w))
-    for _ in range(150): # blades burnt black that lie away from it
-        at, long, wide, side, lean = r.uniform(0, w), r.uniform(0.35, 0.95), r.uniform(3, 9), r.choice([-1, 1]), r.uniform(-50, 50)
-        off = (x - at - lean * m + w / 2) % w - w / 2
-        lick = np.maximum(lick, (np.abs(off) < wide * np.clip(1 - m / long, 0, 1)) * ((y - h / 2) * side > 0) * 1.0)
-    lick = nd.gaussian_filter(lick, 0.8, mode='wrap')
-    big, fine = noise((h, w), (12, 24), 3, True), noise((h, w), 2, 4, True)
-    body = smooth(0.03, -0.03, m - 0.42 - 0.07 * big - 0.03 * fine)
-    rgb = mix(np.broadcast_to(COAL * 0.8, (h, w, 3)), ASH, 0.7 * smooth(0.6, 1.8, big + 0.7 * fine) * smooth(0.45, 0.1, m))
-    save('fire_scar.png', np.rot90(rgb, -1), np.rot90(np.maximum(body, 0.92 * lick) * smooth(1, 0.94, m), -1))
+    v = y / h
+    belly = np.clip(np.sin(np.pi * v), 0, 1) ** 0.62 # pointed at both ends, fullest in the middle
+    edge = 214 - 5 * noise((h, 1), (30, 0), 3) * belly
+    back = (edge - x) # how far behind the leading side
+    thick = 8 + 118 * belly
+    q = back / thick
+    n1, n2, n3 = noise((h, w), (30, 5), 4), noise((h, w), (10, 3), 5), noise((h, w), (70, 9), 6)
+    heat = smooth(-0.03, 0.03, q) * (1.18 - 1.25 * np.maximum(q, 0) ** 0.8 + 0.2 * n1 * smooth(0.12, 0.6, q) + 0.1 * n2 * smooth(0.1, 0.4, q))
+    heat -= 0.55 * smooth(0.25, 0.8, q) * smooth(-0.3, 0.9, n3)
+    heat = np.where(q < -0.03, 0, np.clip(heat, 0, 1.2)) * smooth(0, 0.05, belly)
+    stops = [(0.0, (120, 34, 10)), (0.2, (214, 74, 12)), (0.42, (250, 122, 30)), (0.66, (255, 178, 92)), (0.86, (255, 240, 224)), (1.0, (255, 253, 250))]
+    rgb = np.stack([np.interp(heat, [k[0] for k in stops], [k[1][c] / 255 for k in stops]) for c in range(3)], -1)
+    halo = 0.35 * np.exp(-(np.maximum(-q, 0) * thick / 13) ** 1.2) * (q < 0) * belly
+    save('fire_slash.png', np.where((q < 0)[..., None], FIRE, rgb), np.clip(np.maximum(smooth(0.06, 0.34, heat), halo), 0, 1))
 
 
 def flame(t, height, u):
@@ -330,5 +333,5 @@ def pillar():
 
 
 if __name__ == '__main__':
-    for w in sys.argv[1:] or ['tongue', 'blade', 'wake', 'eaten', 'ash', 'dry', 'scar', 'pillar']:
+    for w in sys.argv[1:] or ['tongue', 'blade', 'wake', 'eaten', 'ash', 'dry', 'slash', 'pillar']:
         globals()[w]()

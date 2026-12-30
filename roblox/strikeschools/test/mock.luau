@@ -200,7 +200,7 @@ I.__newindex = function(self, k, v)
 	end
 	if type(v) == "number" then finite(v, k) end
 	if UNIT[k] then
-		if type(v) == "number" then assert(v >= -1e-6 and v <= 1 + 1e-6, k .. " outside 0..1: " .. tostring(v))
+		if type(v) == "number" then assert(v >= -1e-6 and (v <= 1 + 1e-6 or self.d.Name == "StrikeAir"), k .. " outside 0..1: " .. tostring(v))
 		else for _, key in v.Keypoints do assert(key.Value >= 0 and key.Value <= 1 + 1e-6, k .. " key outside 0..1") end end
 	end
 	if k == "WorldCFrame" then self.d.WorldPosition = v.Position end

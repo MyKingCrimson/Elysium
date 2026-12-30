@@ -1,5 +1,5 @@
 --!strict
--- Purpose: the fire strike as a heavy one (client): all the fire is held in one burnt blade (owner, Dec 30: the feeling of Yamamoto's last sword; "fickle magic that burns uncontrolably"). It hardly shows a flame. What the edge touches turns to ash, and the blade drinks the embers. The power move is one calm line, a silence, and then everything along that line goes up.
+-- Purpose: the fire strike as a heavy one (client; owner, Dec 30: the feeling of Yamamoto's last sword, "fickle magic that burns uncontrolably", heat one can see, fire only on contact and behind the one who is hit). The blade chars and shows no flame; the air round it wavers. Every hit drives fire out of the victim's back. The last cut stays in the air, draws all of it in, collapses and is gone.
 -- Dependencies: StrikeHeavy (the pieces all heavy strikes share); StrikeSchools lends its beams, bursts, lights and loop (through StrikeCombos.install); numbers in StrikeComboData.fireHeavy; WorldTouch (optional).
 -- Public: element (start, feed, stop, hit), install(kit, helpers), stats(), stop(). Looks only: when a hit lands and what it does is the server's.
 
@@ -7,7 +7,7 @@ local UP = Vector3.yAxis
 local FLAT = Vector3.new(1, 0, 1)
 
 type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean }
-type Blade = { a0: Attachment, a1: Attachment, long: number, untilT: number, heat: number, want: number, most: number, leak: number, still: boolean }
+type Blade = { a0: Attachment, a1: Attachment, long: number, untilT: number, heat: number, want: number, most: number, next: number, still: boolean }
 type Mark = { target: Model, hits: number, last: number, foot: Vector3, normal: Vector3, dry: number, holes: number, touch: any, over: boolean, spent: boolean }
 
 local StrikeHeavy = require((script.Parent :: Instance):WaitForChild("StrikeHeavy")) :: any
@@ -28,6 +28,63 @@ end
 
 local function eased(t: number): number
 	return 1 - (1 - math.clamp(t, 0, 1)) ^ 2.4
+end
+
+-- Air that wavers, in the only way the engine offers: clear glass bends what lies behind it (transparency above 1 together with a
+-- Highlight, from graphics level 8 up; below quality 2 there is none). Glass hides beams and
+-- particles behind it, so it stands on the far side of what burns, seen from this player's eye, and comes when the flames have gone.
+local air: { model: Model?, light: Highlight?, free: { BasePart }, alive: number } = { free = {}, alive = 0 }
+
+local function lens(): BasePart
+	local model = air.model
+	if not model or not model.Parent then
+		local made, light = Instance.new("Model"), Instance.new("Highlight")
+		made.Name = "StrikeAir"
+		light.FillTransparency, light.OutlineTransparency = 1, 1
+		light.DepthMode = Enum.HighlightDepthMode.Occluded
+		light.Parent = made
+		made.Parent = workspace
+		air.model, air.light, model = made, light, made
+	end
+	local part = table.remove(air.free)
+	if not part then
+		part = Instance.new("Part")
+		part.Name, part.Shape, part.Material = "StrikeAir", Enum.PartType.Ball, Enum.Material.Glass
+		part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = true, false, false, false, false
+	end
+	part.Transparency = 4
+	part.Parent = model
+	return part
+end
+
+local function waver(row: any, at: () -> Vector3?, size: number, life: number)
+	local A = row.Air
+	local last = at()
+	if not last then return end
+	if air.alive >= A.Most[kit.host.level()] then return end
+	air.alive += 1
+	local part = lens()
+	if air.light then air.light.Enabled = true end
+	local t0, seed = os.clock(), math.random() * 9
+	kit.host.run({
+		step = function(now: number): boolean
+			local u = (now - t0) / life
+			if u >= 1 then return false end
+			last = at() or last
+			local camera = workspace.CurrentCamera
+			local sight = unit(last - (if camera then camera.CFrame.Position else last), UP)
+			local far = size * math.max(0.05, math.max(0, math.sin(math.pi * u)) ^ 0.6)
+			part.Size = Vector3.new(far, far, far)
+			part.CFrame = CFrame.new(last + sight * (A.Beyond + far * 0.5) + UP * (A.Rise * (now - t0)) + aside(sight) * (0.3 * math.sin(now * 5 + seed)))
+			return true
+		end,
+		done = function()
+			air.alive -= 1
+			part.Parent = nil
+			table.insert(air.free, part)
+			if air.alive <= 0 and air.light then air.light.Enabled = false end
+		end,
+	})
 end
 
 -- One straight piece of a picture between two points.
@@ -63,7 +120,7 @@ local function hold(row: any, body: Model, big: boolean)
 	end
 	local base, tip = body:FindFirstChild("TrailBase", true), body:FindFirstChild("TrailTip", true)
 	if not base or not tip or not base:IsA("Attachment") or not tip:IsA("Attachment") then return end
-	local blade: Blade = { a0 = base, a1 = tip, long = math.max(0.5, long(base, tip)), untilT = now + B.Stays, heat = 0, want = B.Heat[1], most = 0, leak = now + 0.2, still = false }
+	local blade: Blade = { a0 = base, a1 = tip, long = math.max(0.5, long(base, tip)), untilT = now + B.Stays, heat = 0, want = B.Heat[1], most = 0, next = now, still = false }
 	blades[body] = blade
 	local coal, edge = kit.takeLink(kit.image("FireBlade"), dull(B.Tint), 0, 0.28, 1), kit.takeLink(kit.image("FireEdge"), B.Tint, if kit.isNight() then 1 else B.Emission, 0.32, 1)
 	local seed = math.random() * 9
@@ -87,12 +144,15 @@ local function hold(row: any, body: Model, big: boolean)
 			edge.beam.Color = ColorSequence.new(B.Cool:Lerp(B.Tint, math.min(1, heat * 1.3)))
 			edge.beam.Transparency = NumberSequence.new(math.clamp(1 - lerp(0.5, 1, heat) * (1 - gone) * (if blade.want <= 0 then heat * 3 else 1), 0, 1))
 			if blade.still or gone > 0 then return true end
-			if t >= blade.leak then
-				-- a lick gets out where it likes, once in a while two at a time
-				blade.leak = t + (if math.random() < 0.3 then 0.04 else lerp(B.LeakEvery[1], B.LeakEvery[2], math.random()) * lerp(1.4, 0.7, heat))
-				local at = p:Lerp(q, 0.2 + 0.75 * math.random())
-				kit.burst(row, { "Lick" }, at + UP * 0.25, unit(UP + aside(unit(q - p, UP)) * 0.7, UP), Vector3.zero, 1, lerp(0.6, 1.25, heat * math.random()))
-				kit.burst(row, { "Spark" }, at, UP, Vector3.zero, 1, 1)
+			if t >= blade.next then
+				-- no flame shows on it: only the air round it says how hot it is
+				blade.next = t + B.HazeEvery[kit.host.level()] * lerp(1.5, 0.8, heat)
+				local k = 0.25 + 0.65 * math.random()
+				waver(row, function(): Vector3?
+					if not blade.a1:IsDescendantOf(workspace) then return nil end
+					local a, c = ends(blade)
+					return a:Lerp(c, k)
+				end, lerp(2.4, 4.6, heat), 0.55)
 			end
 			return true
 		end,
@@ -103,29 +163,10 @@ local function hold(row: any, body: Model, big: boolean)
 	})
 end
 
--- What has burnt goes into the blade: embers fly from `at` to it, and it glows up when they arrive.
-local function drink(row: any, body: Model?, at: Vector3, heat: number, out: boolean)
+-- What it burns makes the blade hotter.
+local function warm(body: Model?, heat: number)
 	local b = if body then blades[body] else nil
-	if not b then return end
-	local D = row.Drink
-	local count = D.Count[kit.host.level()]
-	for i = 1, count do
-		after(D.Wait + D.For * i / count, function()
-			if not b.a1:IsDescendantOf(workspace) then return end
-			local p, q = ends(b)
-			local from = at + Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 1.6
-			local way = p:Lerp(q, 0.35 + 0.6 * math.random()) - from
-			kit.burst(row, { if i % 3 == 0 then "Pulled" else "Ember" }, from, unit(way, UP), Vector3.zero, 1, math.clamp(way.Magnitude / 4, 0.6, 1.4))
-		end)
-	end
-	after(D.Wait + D.For, function()
-		b.want = math.max(b.want, heat)
-		-- once a combo it nearly gets away: one long tongue tears out of the edge
-		if out and b.a1:IsDescendantOf(workspace) then
-			local p, q = ends(b)
-			for i = 0, 2 do kit.burst(row, { "Tongue" }, p:Lerp(q, 0.9 - 0.2 * i) + UP * 0.8, unit(unit(q - p, UP) + UP * 0.8, UP), Vector3.zero, 1, 1 - 0.2 * i) end
-		end
-	end)
+	if b then b.want, b.next = math.max(b.want, heat), os.clock() + 0.45 end
 end
 
 ---------------------------------------------------------------------------
@@ -178,7 +219,7 @@ local function eat(row: any, m: Mark, info: HitInfo, root: BasePart, along: Vect
 	local at, x, z = limb.CFrame:PointToObjectSpace(place), limb.CFrame:VectorToObjectSpace(along), limb.CFrame:VectorToObjectSpace(out)
 	local function where(): Vector3? return if limb:IsDescendantOf(workspace) then limb.CFrame:PointToWorldSpace(at) else nil end
 	-- the ash goes the way the blade went, and up
-	ash(row, H.Ash[kit.host.level()] * (if big then 2 else 1), if big then row.Power.Wait + 0.1 else H.AshFrom, row.Hole.AshFor, math.min(size, 1.1), where, unit(along * 0.8 - out * 1.1 + UP * 0.3, UP))
+	ash(row, H.Ash[kit.host.level()] * (if big then 2 else 1), H.AshFrom, row.Hole.AshFor, math.min(size, 1.1), where, unit(along * 0.8 - out * 1.1 + UP * 0.3, UP))
 	if m.holes >= H.Most then return end
 	m.holes += 1
 	local link = kit.takeLink(kit.image("FireEaten"), H.Tint, H.Emission, 0.06 + 0.03 * m.holes, 1)
@@ -237,176 +278,178 @@ local function parch(row: any, m: Mark)
 end
 
 ---------------------------------------------------------------------------
--- The power move: one line, a silence, and everything along it goes up
+-- Fire: only where a blow lands, and only out of the back of the one it hit
 ---------------------------------------------------------------------------
--- The line in the ground, in pieces that follow its slope.
-local function scar(row: any, m: Mark, middle: Vector3, along: Vector3, far: number)
-	local S = row.Scar
-	local n = S.Pieces[kit.host.level()]
-	local coal, seam = {}, {}
-	for i = 1, n do
-		coal[i] = kit.takeLink(kit.image("FireScar"), dull(S.Tint), 0, 0.1, 1)
-		seam[i] = kit.takeLink(kit.image("StrikeGlow"), S.Seam, 1, 0.14, 1)
+local function awayFrom(info: HitInfo, root: BasePart): Vector3
+	local from = if info.attacker then kit.rootOf(info.attacker) else nil
+	return unit((if from then root.Position - from.Position else info.blow) * FLAT, Vector3.xAxis)
+end
+
+-- A blow drives the flames through them: a spray of tongues that leaves on the far side.
+local function spray(row: any, root: BasePart, away: Vector3, along: Vector3, count: number, size: number)
+	for i = 1, count do
+		after(0.05 * (i - 1) / count, function()
+			if not root:IsDescendantOf(workspace) then return end
+			local side = (2 * (i - 0.5) / count - 1)
+			local way = unit(away + along * side * 0.75 + UP * (0.25 + 0.5 * math.random()), away)
+			kit.burst(row, { "Jet" }, root.Position + away * (0.9 + size * 0.35) + along * side * 0.7 + UP * (math.random() - 0.3), way, Vector3.zero, 1, size * lerp(0.7, 1.2, math.random()))
+		end)
 	end
-	local across = m.normal:Cross(along)
+end
+
+local function outBehind(row: any, info: HitInfo, root: BasePart, along: Vector3, n: number)
+	local J = row.Jets
+	local away = awayFrom(info, root)
+	spray(row, root, away, along, J.Count[kit.host.level()] + n, J.Size[n])
+	kit.burst(row, { "Molten" }, root.Position + away, unit(away + UP * 0.4, UP), Vector3.zero, 1, 1)
+	-- and the air behind them wavers after it
+	for i = 1, J.Haze[kit.host.level()] do
+		local at = root.Position + away * (0.8 + i) + UP * 1.8
+		after(0.3 + 0.12 * i, function() waver(row, function(): Vector3? return at end, 3.2 + 0.8 * n, 1.1) end)
+	end
+end
+
+-- The power move's fire: a fan that opens away from the one who was struck.
+local function fan(row: any, info: HitInfo, root: BasePart, m: Mark, along: Vector3, away: Vector3)
+	local F = row.Fan
+	local q = kit.host.level()
+	local own = kit.isMe(info.target)
+	spray(row, root, away, along, F.Jets[q], F.JetSize)
+	for r, line in F.Rows do
+		local count = line.Count[q]
+		for i = 1, count do
+			local u = 2 * (i - 0.5) / count - 1
+			after(line.At + 0.04 * math.random(), function()
+				local p = m.foot + away * (line.Away * (1 - 0.18 * u * u) + math.random() - 0.5) + along * (u * line.Wide + (math.random() - 0.5) * 1.2)
+				local at = help.onSlope(m.foot, m.normal, p.X, p.Z)
+				local size = between(line.Size) * lerp(1.1, 0.55, math.abs(u) ^ 1.2) * (if math.random() < 0.25 then 0.65 else 1)
+				local camera = workspace.CurrentCamera
+				local eye = if camera then camera.CFrame.Position else nil
+				if own then size *= F.Own end
+				if eye then size *= math.clamp((eye - at).Magnitude / F.Close, 0.45, 1) end -- right before the camera: small and fine
+				if eye and (eye - root.Position):Dot(away) > 0 then size *= F.Before end -- between this player's eye and the fight it stays low
+				kit.burst(row, { "Pillar" }, at + UP * (size * F.Foot), UP, away * F.Leans, 1, size / 10)
+				if r == 1 then after(0.1, function() kit.burst(row, { "Molten" }, at + UP * 2, unit(UP + away, UP), Vector3.zero, 1, 1) end) end
+			end)
+		end
+	end
 	local t0 = os.clock()
-	local function on(u: number): Vector3
-		local p = middle + along * (far * (2 * u - 1))
-		return help.onSlope(m.foot, m.normal, p.X, p.Z) + m.normal * 0.1
+	kit.shine(row, function(): Vector3? return if os.clock() - t0 < 0.4 then root.Position + away * 3 + UP else nil end, true)
+	local G = row.Pool
+	onGround("StrikeGlow", G.Tint, if kit.isNight() then 1 else G.Emission, G.Bright, 0.02, m.foot + away * 4, m.normal, function(t: number): number?
+		return if t < G.Lives then G.Size else nil
+	end, function(t: number): number
+		return 1 - (1 - G.Alpha) * math.min(1, t / G.Rises) * (1 - math.max(0, t - G.Rises) / (G.Lives - G.Rises)) ^ 0.8 * (1 + 0.06 * math.sin(t * 40))
+	end)
+	for i = 1, F.Haze[q] do
+		after(0.85 + 0.06 * i, function() -- where it burnt, the ground gives the heat back
+			local p = m.foot + away * lerp(2, 9, math.random()) + along * ((math.random() - 0.5) * 11)
+			local at = help.onSlope(m.foot, m.normal, p.X, p.Z) + UP * lerp(1.5, 4, math.random())
+			waver(row, function(): Vector3? return at end, lerp(5, 7, math.random()), lerp(1.1, 1.7, math.random()))
+		end)
 	end
+end
+
+---------------------------------------------------------------------------
+-- The last cut stays in the air, draws everything into itself and is gone
+---------------------------------------------------------------------------
+-- A bow between two points that swells toward `away`.
+local function bow(link: any, middle: Vector3, along: Vector3, away: Vector3, half: number, swell: number, wide: number)
+	local a, c = middle - along * half - away * swell * 0.5, middle + along * half - away * swell * 0.5
+	local x0, x1 = unit(along * half + away * swell * 1.9, along), unit(along * half - away * swell * 1.9, along)
+	local up = unit(along:Cross(away), UP)
+	link.a0.WorldCFrame, link.a1.WorldCFrame = CFrame.fromMatrix(a, x0, up:Cross(x0)), CFrame.fromMatrix(c, x1, up:Cross(x1))
+	link.beam.FaceCamera = true
+	link.beam.CurveSize0, link.beam.CurveSize1 = half * 0.7, half * 0.7
+	link.beam.Width0, link.beam.Width1 = wide, wide
+	link.beam.Enabled = true
+end
+
+local function lastCut(row: any, info: HitInfo, root: BasePart, m: Mark, along: Vector3, seen: number)
+	local P = row.Last
+	local q = kit.host.level()
+	local away = awayFrom(info, root)
+	local across = unit(away:Cross(UP), Vector3.xAxis)
+	if across:Dot(along) < 0 then across = -across end
+	-- it keeps the slope of the blow, but never stands on end
+	local line = unit(across + UP * math.clamp(along.Y / math.max(0.3, math.abs(along:Dot(across))), -P.Tilt, P.Tilt), across)
+	local middle = Vector3.new(root.Position.X, math.max(info.position.Y, m.foot.Y + 2.6), root.Position.Z) + away * P.Behind
+	local segments = P.Segments[q]
+	local body, glow = kit.takeLink(kit.image("FireSlash"), P.Tint, P.Emission, 0.6, segments), kit.takeLink(kit.image("StrikeGlow"), P.Glow, 1, 0.4, segments)
+	local strip = kit.takeLink(kit.image("StrikeGlow"), P.Glow, if kit.isNight() then 1 else 0.7, 0.06, 1)
+	local b = if info.attacker then blades[info.attacker] else nil
+	if b then b.still, b.want = true, 1 end
+	local s = { dark = 0, hard = 0, ease = 0, look = row.Screen }
+	shades[s] = s
+	fan(row, info, root, m, across, away)
+	m.dry = row.Dry.Size[4]
+	m.touch = help.touch("Burn", m.foot + away * 4, { Size = row.TouchSize, Strength = 1, Seconds = 1.2, Id = m }) or m.touch
+	local t0 = os.clock()
+	kit.shine(P, function(): Vector3? return if os.clock() - t0 < P.Falls then middle else nil end, true)
+	local hazeAt, drawn, gone = P.Dark + 0.3, 0, false
 	kit.host.run({
 		step = function(now: number): boolean
 			local t = now - t0
-			if t >= S.Stays then return false end
-			local fade = math.max(0, t / S.Stays - 0.55) / 0.45
-			local glow = 1 - math.clamp((t - 0.25) / S.Glows, 0, 1)
-			for i = 1, n do
-				local a, b = on((i - 1) / n), on(i / n)
-				local w0, w1 = S.Wide * math.sin(math.pi * lerp(0.1, 0.9, (i - 1) / n)) ^ 0.6, S.Wide * math.sin(math.pi * lerp(0.1, 0.9, i / n)) ^ 0.6
-				lay(coal[i], a, b, w0, w1, across)
-				-- one stroke of a wedge pressed into the earth: a broad head at the far end of the cut, a long thin tail
-				if i == 1 then
-					local neck = a:Lerp(b, 0.55)
-					w0, w1, b = S.Head, S.Wide * 0.45, neck
-					lay(coal[1], a, b, w0, w1, across)
-				elseif i == 2 then
-					a = a:Lerp(on(0), 0.45)
-					lay(coal[2], a, b, S.Wide * 0.45, w1, across)
+			if t >= P.Falls + P.In + row.Screen.AfterFor then return false end
+			-- the fire dies, the world goes dark, and only the cut is left
+			local dim = math.clamp((t - P.Dark) / 0.16, 0, 1) * (1 - math.clamp((t - P.Falls - P.In) / row.Screen.AfterFor, 0, 1))
+			s.dark = seen * dim
+			grade()
+			if b and t > 0.1 then b.want = 0 end -- it has let go of all of it: the blade is only coal now
+			if t < P.Falls + P.In then
+				local open = eased(t / P.Opens)
+				local w = math.clamp((t - P.Falls) / P.In, 0, 1)
+				-- it holds its breath and swells a little, then falls into its own middle, faster and faster
+				local ready = math.clamp((t - (P.Falls - 0.14)) / 0.14, 0, 1)
+				local half = P.Half * open * (1 + 0.05 * ready) * (1 - w ^ 1.7)
+				local wide = P.Wide * open * (1 + 0.12 * math.sin(t * 23) * (1 - w)) * lerp(1, 0.55, ready) * (1 + 0.7 * math.sin(math.pi * w)) * (1 - w ^ 4)
+				local drift = middle + away * 0.5 * t + UP * (0.25 * math.sin(t * 3))
+				bow(body, drift, line, away, math.max(0.05, half), P.Swell * (1 - w), wide)
+				bow(glow, drift, line, away, math.max(0.05, half * 1.04), P.Swell * (1 - w), wide * 1.5)
+				body.beam.Brightness, glow.beam.Brightness = lerp(1.7, 3, math.max(ready, w)), 1.1 + w
+				body.beam.Transparency, glow.beam.Transparency = NumberSequence.new(0), NumberSequence.new(lerp(0.62, 0.3, w))
+				local low = UP * (drift.Y - m.foot.Y - 0.14)
+				lay(strip, drift - low - across * half, drift - low + across * half, P.Strip, P.Strip, m.normal:Cross(across))
+				strip.beam.Transparency = NumberSequence.new(lerp(1, 0.4, dim))
+				-- everything that still burns or drifts near it is dragged in
+				if t > P.Falls - P.Draws and drawn < P.Count[q] then
+					local due = math.min(P.Count[q], math.ceil(P.Count[q] * (t - P.Falls + P.Draws) / (P.Draws + P.In * 0.5)))
+					while drawn < due do
+						drawn += 1
+						local from = drift + line * ((math.random() * 2 - 1) * 6) + away * lerp(-0.5, 5, math.random()) + UP * lerp(-2, 3.5, math.random())
+						local way = drift - from
+						kit.burst(row, { if drawn % 4 == 0 then "Pulled" else "Ember" }, from, unit(way, UP), Vector3.zero, 1, math.clamp(way.Magnitude / 4, 0.5, 1.6))
+					end
 				end
-				coal[i].beam.TextureLength = far * 2 / n / S.Picture
-				coal[i].beam:SetTextureOffset(((i - 1) * far * 2 / n / S.Picture) % 1)
-				coal[i].beam.Transparency = NumberSequence.new(fade, if i == n then 1 else fade)
-				if glow > 0 then
-					local wide = 0.5 * glow * (0.7 + 0.3 * math.sin(i * 2.3 + now * 5))
-					lay(seam[i], a - (b - a) * 0.3, b + (b - a) * 0.3, wide, wide, across)
-					seam[i].beam.Brightness = 2.2
-					seam[i].beam.Transparency = NumberSequence.new(1 - glow)
-				else
-					seam[i].beam.Enabled = false
+				if t > hazeAt then
+					hazeAt = t + P.HazeEvery[q]
+					local at = drift + line * ((math.random() - 0.5) * 1.5 * half) + UP * 0.6
+					waver(row, function(): Vector3? return at end, 3.4, 0.7)
+				end
+				return true
+			end
+			if not gone then
+				gone = true
+				body.beam.Enabled, glow.beam.Enabled, strip.beam.Enabled = false, false, false
+				local at = middle + away * 0.5 * t
+				-- nothing flies out of it but heat: steam, a last few sparks, air that shakes
+				kit.burst(row, { "Last" }, at, UP, Vector3.zero, 1, 1)
+				for i = 1, P.Vapour[q] do -- it goes up as vapour all along the way it hung
+					local k = 2 * (i - 0.5) / P.Vapour[q] - 1
+					after(0.1 * math.abs(k), function() kit.burst(row, { "Steam" }, at + line * (k * P.Half * 0.75) + away * (P.Swell * (0.5 - k * k)), unit(UP + away * 0.25, UP), Vector3.zero, 1, lerp(1.2, 0.7, math.abs(k)) * lerp(0.8, 1.2, math.random())) end)
+				end
+				for i = 1, P.Shakes[q] do
+					local way = line * (2 * i / (P.Shakes[q] + 1) - 1)
+					local born = os.clock()
+					waver(row, function(): Vector3? return at + UP + way * (1 + 5 * eased((os.clock() - born) / 0.8)) end, lerp(5, 7.5, math.random()), 1.2)
 				end
 			end
 			return true
 		end,
 		done = function()
-			kit.giveAll(coal)
-			kit.giveAll(seam)
-		end,
-	})
-end
-
-local function goesUp(row: any, info: HitInfo, m: Mark, middle: Vector3, along: Vector3, away: Vector3, far: number, side: number)
-	local U = row.Upward
-	local q = kit.host.level()
-	local target = kit.rootOf(info.target)
-	local own = target and kit.isMe(info.target)
-	for r, line in U.Lines do
-		local count = line.Count[q]
-		for i = 1, count do
-			local u = (i - 0.5) / count
-			after(line.At + U.Race * u + 0.03 * math.random(), function()
-				local out = far * (2 * u - 1) * line.Long * side + (math.random() - 0.5) * 1.4
-				local p = middle + along * out + away * (line.Away + (math.random() - 0.5) * 1.6)
-				local at = help.onSlope(m.foot, m.normal, p.X, p.Z)
-				-- highest near the one who was struck, and no two alike
-				local size = between(line.Size) * lerp(1.1, 0.5, math.abs(2 * u - 1) ^ 1.1) * (if math.random() < 0.25 then 0.65 else 1)
-				local camera = workspace.CurrentCamera
-				local eye = if camera then camera.CFrame.Position else nil
-				if own then size *= U.Own end
-				if eye then size *= math.clamp((eye - at).Magnitude / U.Close, 0.45, 1) end -- right before the camera: small and fine
-				-- between this player's eye and the fight it stays low
-				if eye and target and (eye - target.Position):Dot(away) > 0 then size *= U.Before end
-				kit.burst(row, { "Pillar" }, at + UP * (size * U.Foot), UP, away * U.Leans, 1, size / 10)
-				if r == 1 and i % 2 == 0 then after(0.16, function() kit.burst(row, { "Molten" }, at + UP * 2, unit(UP + away * 0.3, UP), Vector3.zero, 1, 1) end) end
-			end)
-		end
-	end
-	-- fire keeps no time: one more goes up where it was over
-	after(U.Late, function()
-		local p = middle + along * (far * (math.random() - 0.5) * 1.5) + away * 3
-		local size = between(U.LateSize) * (if own then U.Own else 1)
-		kit.burst(row, { "Pillar" }, help.onSlope(m.foot, m.normal, p.X, p.Z) + UP * (size * U.Foot), UP, Vector3.zero, 1, size / 10)
-	end)
-	-- the light comes with the flames, not before them
-	local t0 = os.clock()
-	kit.shine(row, function(): Vector3? return if os.clock() - t0 < 0.4 then middle + away * 1.5 + UP * 3 else nil end, true)
-	local G = row.Pool
-	onGround("StrikeGlow", G.Tint, if kit.isNight() then 1 else G.Emission, G.Bright, 0.02, m.foot + away * 2, m.normal, function(t: number): number?
-		return if t < G.Lives then G.Size else nil
-	end, function(t: number): number
-		return 1 - (1 - G.Alpha) * math.min(1, t / G.Rises) * (1 - math.max(0, t - G.Rises) / (G.Lives - G.Rises)) ^ 0.8 * (1 + 0.06 * math.sin(t * 40))
-	end)
-	-- then it is over, and what it burnt comes down as ash
-	for i = 1, U.Smoke[q] do
-		after(0.35 + 0.03 * i, function() kit.burst(row, { "Smoke" }, middle + along * (far * (math.random() - 0.5) * 1.4) + away * lerp(2, 6, math.random()) + UP * lerp(1, 5, math.random()), UP, Vector3.zero, 1, 1.7) end)
-	end
-	for i = 1, U.Falls[q] do
-		after(0.5 + 0.9 * i / U.Falls[q], function()
-			kit.burst(row, { "Fall" }, middle + along * (far * (2 * math.random() - 1) * 0.9) + away * lerp(-0.5, 6, math.random()) + UP * lerp(4, 9, math.random()), -UP, Vector3.zero, 1, lerp(0.8, 1.2, math.random()))
-		end)
-	end
-end
-
-local function sunder(row: any, info: HitInfo, root: BasePart, m: Mark, along: Vector3, seen: number)
-	local P = row.Power
-	local away = unit((if info.attacker and kit.rootOf(info.attacker) then root.Position - kit.rootOf(info.attacker).Position else info.blow) * FLAT, Vector3.xAxis)
-	-- the line lies across the blow, whatever way the blade came
-	local flat = unit((along - away * along:Dot(away)) * FLAT, away:Cross(UP))
-	local far = P.Far[kit.host.level()]
-	local middle = m.foot + away * P.Behind
-	local high = math.max(1.5, info.position.Y - m.foot.Y)
-	local core, glow = kit.takeLink(kit.image("StrikeGlow"), P.Core, 1, 0.6, 1), kit.takeLink(kit.image("StrikeGlow"), P.Glow, 1, 0.5, 1)
-	local b = if info.attacker then blades[info.attacker] else nil
-	if b then b.still, b.want = true, 1 end
-	local lit = os.clock()
-	kit.shine(P, function(): Vector3? return if os.clock() - lit < P.Wait - 0.1 then middle + UP * high else nil end, true)
-	local strip = kit.takeLink(kit.image("StrikeGlow"), P.Glow, if kit.isNight() then 1 else 0.7, 0.06, 1)
-	local s = { dark = 0, hard = 0, ease = 0, look = row.Screen }
-	shades[s] = s
-	local t0 = os.clock()
-	local struck = false
-	-- in the silence a few loose flakes hang along the line, and nothing else
-	for i = 1, P.Flakes[kit.host.level()] do
-		kit.burst(row, { "Flake" }, middle + flat * (far * (math.random() * 1.5 - 0.75)) + UP * (high + lerp(0.4, 2.2, math.random())), UP, Vector3.zero, 1, lerp(0.7, 1.2, math.random()))
-	end
-	kit.host.run({
-		step = function(now: number): boolean
-			local t = now - t0
-			if t < P.Wait then
-				s.dark = seen * eased(t / 0.12)
-				grade()
-				-- it is there at once, from one end to the other; then nothing moves; then it comes down
-				local head = eased(t / P.Race)
-				local fall = math.clamp((t - (P.Wait - P.Falls)) / P.Falls, 0, 1) ^ 2.2
-				local y = UP * lerp(high, 0.15, fall)
-				local a, c = middle - flat * far + y, middle + flat * (far * (2 * head - 1)) + y
-				local thin = lerp(1, 0.4, math.clamp((t - P.Race) / (P.Wait - P.Falls - P.Race), 0, 1)) * (1 + 1.2 * fall)
-				lay(core, a, c, P.Wide * thin, P.Wide * thin)
-				lay(glow, a, c, P.Wide * 4.5 * thin, P.Wide * 4.5 * thin)
-				local low = UP * (y.Y - 0.12)
-				lay(strip, a - low, c - low, P.Strip * thin, P.Strip * thin, m.normal:Cross(flat))
-				strip.beam.Transparency = NumberSequence.new(0.35)
-				core.beam.Brightness, glow.beam.Brightness = 4, 2.2
-				core.beam.Transparency, glow.beam.Transparency = NumberSequence.new(0), NumberSequence.new(0.1)
-				if b and t > P.Race then b.want = 0 end -- it has let go of all of it: the blade is only coal now
-				return true
-			end
-			if not struck then
-				struck = true
-				core.beam.Enabled, glow.beam.Enabled, strip.beam.Enabled = false, false, false
-				scar(row, m, middle, flat, far)
-				goesUp(row, info, m, middle, flat, away, far, 1)
-				m.dry = row.Dry.Size[4]
-				m.touch = help.touch("Burn", m.foot + away * 2, { Size = row.TouchSize, Strength = 1, Seconds = 1.2, Id = m }) or m.touch
-			end
-			local u = (t - P.Wait) / row.Screen.AfterFor
-			s.dark, s.ease = seen * math.max(0, 1 - u * 5), seen * math.max(0, 1 - u)
-			grade()
-			return u < 1
-		end,
-		done = function()
 			shades[s] = nil
 			grade()
-			kit.giveAll({ core, glow, strip })
+			kit.giveAll({ body, glow, strip })
 			if b then b.still, b.want = false, row.Blade.Heat[1] end
 			m.spent = true
 		end,
@@ -453,7 +496,7 @@ StrikeFire.element = {
 		cutLine(row, info.position, along, if big then 1.4 else 0.75 + 0.25 * n)
 		eat(row, m, info, root, along, if big then 1.4 else 0.7 + 0.2 * n, big)
 		if big then
-			sunder(row, info, root, m, along, share(row, m.foot, info))
+			lastCut(row, info, root, m, along, share(row, m.foot, info))
 		else
 			m.dry = math.max(m.dry, row.Dry.Size[n])
 			-- its light falls on their whole side and on the grass, further with every hit
@@ -462,7 +505,8 @@ StrikeFire.element = {
 				return if t < G.Lives then G.Size * lerp(0.8, 1, eased(t / G.Lives)) else nil
 			end, function(t: number): number return 1 - G.Strong * math.min(1, t / 0.04) * (1 - t / G.Lives) end)
 			kit.shine(G, function(): Vector3? return if os.clock() - now < 0.12 then info.position - info.blow else nil end, true)
-			drink(row, info.attacker, info.position, row.Blade.Heat[n + 1], m.hits == 2)
+			warm(info.attacker, row.Blade.Heat[n + 1])
+			outBehind(row, info, root, along, n)
 			m.touch = help.touch("Burn", m.foot, { Size = row.Dry.Size[n] * 0.5, Strength = 0.3 + 0.1 * n, Seconds = 0.6, Id = m }) or m.touch
 		end
 	end,
@@ -481,6 +525,9 @@ end
 function StrikeFire.stop()
 	table.clear(marks)
 	table.clear(blades)
+	if air.model then air.model:Destroy() end
+	for _, part in air.free do part:Destroy() end
+	air = { free = {}, alive = 0 }
 end
 
 return StrikeFire

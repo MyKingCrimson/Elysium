@@ -24,7 +24,7 @@ end)
 return {
 	clear = function() table.clear(bursts) end,
 	frame = function(t, mouth)
-		local beams, lights, bones, stones, ice = {}, {}, {}, {}, {}
+		local beams, lights, bones, stones, ice, air = {}, {}, {}, {}, {}, {}
 		for _, d in ws:GetDescendants() do
 			local class = d.d.ClassName
 			if class == "Beam" and d.Enabled then
@@ -38,6 +38,8 @@ return {
 				local shape = tostring(d.Shape)
 				local kind = if shape:find("CornerWedge") then 2 elseif shape:find("Wedge") then 1 elseif shape:find("Ball") then 3 elseif shape:find("Cylinder") then 4 else 0
 				table.insert(stones, "[" .. v3(d.CFrame.Position) .. "," .. v3(d.CFrame.XVector) .. "," .. v3(d.CFrame.YVector) .. "," .. v3(d.Size) .. "," .. rgb(d.Color) .. "," .. n(d.Transparency) .. "," .. kind .. "]")
+			elseif class == "Part" and d.Name == "StrikeAir" then
+				table.insert(air, "[" .. v3(d.CFrame.Position) .. "," .. n(d.Size.X) .. "]")
 			elseif class == "CornerWedgePart" and d.Transparency < 1 then
 				table.insert(ice, "[" .. v3(d.CFrame.Position) .. "," .. v3(d.CFrame.XVector) .. "," .. v3(d.CFrame.YVector) .. "," .. v3(d.CFrame.ZVector) .. "," .. v3(d.Size) .. "," .. rgb(d.Color) .. "," .. n(d.Transparency) .. "]")
 			elseif class == "MeshPart" and d.d.bones and (d.Transparency or 0) < 1 then
@@ -63,7 +65,7 @@ return {
 			for _, s in TOUCHES do table.insert(sent, string.format('{"kind":"%s","p":[%s],"size":%s}', s.kind, v3(s.p), n(s.size))) end
 			table.clear(TOUCHES)
 		end
-		local extra = string.format('"high":[%s],"cc":%s,"touch":[%s],', table.concat(high, ","), cc, table.concat(sent, ","))
+		local extra = string.format('"high":[%s],"cc":%s,"touch":[%s],"air":[%s],', table.concat(high, ","), cc, table.concat(sent, ","), table.concat(air, ","))
 		return string.format('{"t":%s,' .. extra .. '"beams":[%s],"lights":[%s],"bursts":[%s],"meshes":[%s],"stones":[%s],"ice":[%s],"mouth":%s}', n(t), table.concat(beams, ","), table.concat(lights, ","), table.concat(bursts, ","), table.concat(bones, ","), table.concat(stones, ","), table.concat(ice, ","), if mouth then "[" .. v3(mouth.WorldPosition) .. "," .. v3(mouth.WorldCFrame.LookVector) .. "]" else "null")
 	end,
 }
