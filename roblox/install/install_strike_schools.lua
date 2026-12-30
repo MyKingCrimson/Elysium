@@ -193,7 +193,7 @@ return {
 		},
 		Tendrils = { First = 1.5, Apart = { 1.3, 2.4 }, Count = { [0] = 0, 2, 3, 4 }, Long = { 1.8, 3.2 }, Wide = 0.8, Life = { 0.14, 0.24 } },
 		-- the splinter a light hit leaves hanging: where round them (right or left, up, away), one more with every hit, three at most
-		Mark = { Ways = { { 1, 0.62, 0.3 }, { -1, 0.72, 0.3 }, { 0, 1.6, 0.3 } }, Off = 3.3, Long = 4, Slim = 0.3333, Flies = 0.14, Tie = 0.55, Settles = 0.25, Flare = 2.6, Bright = 1.5, Alpha = 0.12, Shade = 1.3, ShadeAlpha = 0.15, Fades = 0.3, OneByOne = 0.16, Sparks = 0.35, Bursts = 0.12 },
+		Mark = { Ways = { { 1, 0.62, 0.3 }, { -1, 0.72, 0.3 }, { 0, 1.6, 0.3 } }, Off = 3.3, Long = 4, Slim = 0.3333, Flies = 0.14, Tie = 0.38, Settles = 0.25, Flare = 2.6, Bright = 1.5, Alpha = 0.12, Shade = 1.3, ShadeAlpha = 0.15, Fades = 0.3, OneByOne = 0.16, Sparks = 0.35, Bursts = 0.12 },
 		HitSize = { 0.75, 0.9, 1.15 },
 		ShadeTint = DEEP,
 		-- the hit
@@ -209,10 +209,10 @@ return {
 		-- the power move: the air charges, then the sky comes down
 		Power = { Wait = 0.48, First = 0.03, Apart = 0.07, Hush = 0.25, Sky = 14.5, Clouds = { [0] = 0, 5, 9, 14 }, Drawn = { [0] = 0, 5, 8, 10 }, Every = { [0] = 0.2, 0.09, 0.07, 0.06 } }, -- Wait = looks only: the damage is the server's and already done
 		Bolt = {
-			High = 24, Crown = 11.5, Out = 1.6, Side = 0.62, Race = 0.017, Older = 0.35, -- Crown = where it first bends; Out = how far beyond its mark a prong goes in; Side = width of the outer prongs; Race = seconds for each leg on the way down; Older = how much sooner the top dies
+			High = 24, Crown = 11.5, Out = 1.6, Side = 0.62, Race = 0.017, Older = 0.35, Middle = 0.5, Clears = { 0.07, 0.13 }, -- Crown = where it first bends; Out = how far beyond its mark a prong goes in; Side = width of the outer prongs; Race = seconds for each leg on the way down; Older = how much sooner the top dies
 			Layers = { -- Day, Night = how much is light and not paint; Keys = seconds since it struck, share of its width, transparency
 				{ Picture = "StormBoltA", Tint = DEEP, Day = 0, Night = 0, Bright = 1, Wide = 8, Z = -1.6, Keys = { { 0, 1.1, 0.05 }, { 0.2, 0.9, 0.3 }, { 0.32, 0.8, 1 } } }, -- a dark body: without it white has nothing to stand out from by day
-				{ Picture = "StormBoltA", Tint = S.Storm:Lerp(S.StormGlow, 0.55), Day = 0.45, Night = 0.8, Bright = 1.25, Wide = 6.6, Z = -1.4, Keys = { { 0, 1.05, 0 }, { 0.05, 0.95, 0 }, { 0.09, 0.75, 0.4 }, { 0.115, 0.85, 0.05 }, { 0.17, 0.6, 0.5 }, { 0.195, 0.68, 0.15 }, { 0.29, 0.4, 1 } } },
+				{ Picture = "StormBoltA", Tint = S.Storm:Lerp(S.StormGlow, 0.55), Day = 0.45, Night = 0.8, Bright = 1.25, Wide = 6.6, Branches = true, Z = -1.4, Keys = { { 0, 1.05, 0 }, { 0.05, 0.95, 0 }, { 0.09, 0.75, 0.4 }, { 0.115, 0.85, 0.05 }, { 0.17, 0.6, 0.5 }, { 0.195, 0.68, 0.15 }, { 0.29, 0.4, 1 } } },
 				{ Picture = "StormBoltB", Tint = S.StormCore, Day = 0.6, Night = 0.9, Bright = 2.2, Wide = 6.6, Z = -1.2, Keys = { { 0, 1.2, 0 }, { 0.04, 0.95, 0 }, { 0.1, 0.55, 0 }, { 0.115, 0.85, 0 }, { 0.18, 0.4, 0 }, { 0.195, 0.6, 0 }, { 0.28, 0.22, 0.2 }, { 0.32, 0.2, 1 } } },
 				{ Picture = "StormBoltC", Tint = S.Storm, Day = 0.5, Night = 0.9, Bright = 1.8, Wide = 6.2, Z = -1.1, From = 1, Drift = 1.6, Keys = { { 0.2, 0.7, 1 }, { 0.28, 0.9, 0 }, { 0.42, 0.8, 0.1 }, { 0.7, 0.45, 1 } } }, -- it breaks up into beads
 			},
@@ -223,7 +223,7 @@ return {
 		RingWide = 12.5, WaveRing = { [0] = 0, 7, 11, 15 }, Plume = { [0] = 0, 1, 2, 2 },
 		Left = { Seconds = 1.1, Every = { [0] = 0.4, 0.16, 0.12, 0.1 } },
 		-- the screen, only near the fight: {brightness, contrast, saturation}. Hard is the one flash of the strike (left out with reduced flashing)
-		Screen = { From = 1, Near = 35, Far = 70, Dark = { -0.11, 0.1, -0.35 }, DarkNight = { -0.02, 0, -0.3 }, Hard = { -0.32, 1.2, -1 }, HardNight = { 0.24, 0.6, -1 }, After = { 0.16, 0.25, -0.3 }, Tint = Color3.new(0.86, 0.85, 1), HardFor = 0.034, AfterFor = 0.22, Back = 0.45 },
+		Screen = { From = 1, Near = 35, Far = 70, Dark = { -0.11, 0.1, -0.35 }, DarkNight = { -0.02, 0, -0.3 }, Hard = { -0.32, 1.2, -1 }, HardNight = { 0.24, 0.6, -1 }, After = { 0.1, 0.25, -0.3 }, Tint = Color3.new(0.86, 0.85, 1), HardFor = 0.034, HardOut = 0.06, AfterFor = 0.22, Back = 0.45 },
 		Puffs = {
 			Star = { Asset = "StormBurst", Flipbook = 4, Squash = 0.75, Life = { 0.18, 0.22 }, Speed = { 1.5, 2 }, Spread = 0, Size = { 2.3, 3 }, Velocity = true, Alpha = { 0, 0 }, Emission = 0.6, Bright = 1.7, Colors = { S.StormCore, S.Storm:Lerp(S.StormGlow, 0.5) }, ZOffset = 1.6, Count = { [0] = 1, 1, 1, 1 } },
 			StarDark = { Asset = "StormBurst", Flipbook = 4, Squash = 0.75, Life = { 0.22, 0.26 }, Speed = { 1.5, 2 }, Spread = 0, Size = { 3, 3.9 }, Velocity = true, Alpha = { 0.1, 0.3 }, Emission = 0, Colors = { DEEP }, ZOffset = 1.4, Count = { [0] = 0, 1, 1, 1 } },
@@ -961,7 +961,7 @@ local function aged(keys: { { number } }, t: number): (number?, number)
 	return nil, 1
 end
 
-type Leg = { from: Vector3, to: Vector3, starts: number, w0: number, w1: number, older: number }
+type Leg = { from: Vector3, to: Vector3, starts: number, w0: number, w1: number, older: number, crowd: number? }
 
 -- The bolt: down from the cloud to the first bend, then one prong through every mark into the ground (Hadad's fork when there are three).
 -- Its tip races down (one prong leads), it strikes, draws itself again twice, thinner on the same road and never dark in between, and breaks up into beads from the top down.
@@ -982,7 +982,7 @@ local function bolt(row: any, foot: Vector3, normal: Vector3, hung: { Hung }): {
 		if side then table.insert(feet, to) else through = true end
 		local late = if side then R else 0
 		local thick = if side then B.Side else 0.8
-		table.insert(legs, { from = crown, to = at, starts = R + late, w0 = thick, w1 = thick * 0.8, older = B.Older / 2 })
+		table.insert(legs, { from = crown, to = at, starts = R + late, w0 = thick, w1 = thick * 0.8, older = B.Older / 2, crowd = if side then 0 else B.Middle })
 		table.insert(legs, { from = at, to = to + UP * 0.05, starts = R * 2 + late, w0 = thick * 0.85, w1 = thick * 0.42, older = 0 })
 	end
 	if not through then table.insert(legs, { from = crown, to = foot + UP * 0.05, starts = R, w0 = 0.95, w1 = 0.5, older = 0 }) end
@@ -1007,6 +1007,8 @@ local function bolt(row: any, foot: Vector3, normal: Vector3, hung: { Hung }): {
 				local down = (t - leg.starts) / R
 				local wide, alpha = aged(spec.Keys, math.max(0, t - R * 4) * (1 + leg.older))
 				if wide then alive = true end
+				-- where the prongs meet their branches would pile up into a ball: at first only the middle one carries them, thin
+				if wide and leg.crowd and spec.Branches then wide *= lerp(leg.crowd, 1, math.clamp((t - R * 4 - B.Clears[1]) / (B.Clears[2] - B.Clears[1]), 0, 1)) end
 				if not wide or down <= 0 or alpha >= 1 then
 					link.beam.Enabled = false
 					continue
@@ -1177,9 +1179,10 @@ local function land(row: any, info: HitInfo, m: Mark, s: any, feet: { Vector3 })
 		step = function(t: number): boolean
 			local since = t - now
 			local G = row.Screen
-			s.hard = if since < G.HardFor then flash * seen else 0
-			s.ease = if since < G.HardFor then 0 else flash * seen * math.max(0, 1 - (since - G.HardFor) / G.AfterFor) ^ 1.5
-			s.dark = dark * math.max(0, 1 - since / G.Back) ^ 1.3 * (if since < G.HardFor and flash > 0 then 0 else 1)
+			local leaves = math.clamp((since - G.HardFor) / G.HardOut, 0, 1) -- a few frames, not one step
+			s.hard = flash * seen * (1 - leaves)
+			s.ease = flash * seen * leaves * math.max(0, 1 - math.max(0, since - G.HardFor) / G.AfterFor) ^ 1.5
+			s.dark = dark * math.max(0, 1 - since / G.Back) ^ 1.3 * (if flash > 0 then leaves else 1)
 			grade()
 			return since < G.Back + 0.02
 		end,

@@ -657,7 +657,7 @@ local function aged(keys: { { number } }, t: number): (number?, number)
 	return nil, 1
 end
 
-type Leg = { from: Vector3, to: Vector3, starts: number, w0: number, w1: number, older: number }
+type Leg = { from: Vector3, to: Vector3, starts: number, w0: number, w1: number, older: number, crowd: number? }
 
 -- The bolt: down from the cloud to the first bend, then one prong through every mark into the ground (Hadad's fork when there are three).
 -- Its tip races down (one prong leads), it strikes, draws itself again twice, thinner on the same road and never dark in between, and breaks up into beads from the top down.
@@ -678,7 +678,7 @@ local function bolt(row: any, foot: Vector3, normal: Vector3, hung: { Hung }): {
 		if side then table.insert(feet, to) else through = true end
 		local late = if side then R else 0
 		local thick = if side then B.Side else 0.8
-		table.insert(legs, { from = crown, to = at, starts = R + late, w0 = thick, w1 = thick * 0.8, older = B.Older / 2 })
+		table.insert(legs, { from = crown, to = at, starts = R + late, w0 = thick, w1 = thick * 0.8, older = B.Older / 2, crowd = if side then 0 else B.Middle })
 		table.insert(legs, { from = at, to = to + UP * 0.05, starts = R * 2 + late, w0 = thick * 0.85, w1 = thick * 0.42, older = 0 })
 	end
 	if not through then table.insert(legs, { from = crown, to = foot + UP * 0.05, starts = R, w0 = 0.95, w1 = 0.5, older = 0 }) end
@@ -703,6 +703,8 @@ local function bolt(row: any, foot: Vector3, normal: Vector3, hung: { Hung }): {
 				local down = (t - leg.starts) / R
 				local wide, alpha = aged(spec.Keys, math.max(0, t - R * 4) * (1 + leg.older))
 				if wide then alive = true end
+				-- where the prongs meet their branches would pile up into a ball: at first only the middle one carries them, thin
+				if wide and leg.crowd and spec.Branches then wide *= lerp(leg.crowd, 1, math.clamp((t - R * 4 - B.Clears[1]) / (B.Clears[2] - B.Clears[1]), 0, 1)) end
 				if not wide or down <= 0 or alpha >= 1 then
 					link.beam.Enabled = false
 					continue
@@ -873,9 +875,10 @@ local function land(row: any, info: HitInfo, m: Mark, s: any, feet: { Vector3 })
 		step = function(t: number): boolean
 			local since = t - now
 			local G = row.Screen
-			s.hard = if since < G.HardFor then flash * seen else 0
-			s.ease = if since < G.HardFor then 0 else flash * seen * math.max(0, 1 - (since - G.HardFor) / G.AfterFor) ^ 1.5
-			s.dark = dark * math.max(0, 1 - since / G.Back) ^ 1.3 * (if since < G.HardFor and flash > 0 then 0 else 1)
+			local leaves = math.clamp((since - G.HardFor) / G.HardOut, 0, 1) -- a few frames, not one step
+			s.hard = flash * seen * (1 - leaves)
+			s.ease = flash * seen * leaves * math.max(0, 1 - math.max(0, since - G.HardFor) / G.AfterFor) ^ 1.5
+			s.dark = dark * math.max(0, 1 - since / G.Back) ^ 1.3 * (if flash > 0 then leaves else 1)
 			grade()
 			return since < G.Back + 0.02
 		end,
