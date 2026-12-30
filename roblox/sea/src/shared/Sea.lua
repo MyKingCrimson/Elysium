@@ -487,7 +487,7 @@ function Sea.surface(place: Place, x: number, z: number, t: number, minL: number
 	use(place, x, z, t)
 	local y, ox, oz, fold = swell(x, z, minL)
 	local s, foam, lift = shoreWaves(x, z)
-	local dy, df = 0, 0
+	local dy, df, bed = 0, 0, pBed
 	if #disturbances > 0 then
 		dy, df = disturbed(x, z, t)
 	end
@@ -495,9 +495,10 @@ function Sea.surface(place: Place, x: number, z: number, t: number, minL: number
 		local wy, wf = Whirl.shape(WHIRL, x, z, t)
 		dy += wy
 		df = max(df, wf)
+		bed += Whirl.dish(WHIRL, sqrt((x - WHIRL.x) ^ 2 + (z - WHIRL.z) ^ 2)) -- its throat falls through the floor and is no shallow
 	end
 	y += pTide + s + dy
-	return y, ox, oz, max(foam, df), y - pBed, fold, lift, pDepth
+	return y, ox, oz, max(foam, df), y - bed, fold, lift, pDepth
 end
 
 return Sea

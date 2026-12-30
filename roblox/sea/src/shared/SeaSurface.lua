@@ -10,6 +10,7 @@ local Sea = require(here:WaitForChild("Sea"))
 local Field = require(here:WaitForChild("SeaField"))
 local Light = require(here:WaitForChild("SeaLight"))
 local Clear = require(here:WaitForChild("SeaClear"))
+local Whirl = require(here:WaitForChild("SeaWhirl"))
 
 local REEFS = Field.Index.reefs
 local SeaSurface = {}
@@ -138,7 +139,7 @@ function SeaSurface.new(layout: Layout, palette: Palette)
 		ids = table.create(count, 0), edge = edge, tones = tones, tall = tall, palette = palette,
 		x = zeros(), y = zeros(), z = zeros(), nx = zeros(), ny = table.create(count, 1), nz = zeros(),
 		r = zeros(), g = zeros(), b = zeros(), wr = zeros(), wg = zeros(), wb = zeros(), thin = zeros(), -- shown colour, the water's own, how thin the crest is
-		alpha = table.create(count, 1), shelf = zeros(), window = nil :: number?, under = { 0, 0, 0 }, below = {} :: { any }, night = 0, still = 0, -- how closed the water is, how near its floor, the dark behind it; set by the client: half the width of the clear water, what swims below, the dark hours, the height of still water
+		alpha = table.create(count, 1), shelf = zeros(), shut = zeros(), window = nil :: number?, under = { 0, 0, 0 }, below = {} :: { any }, night = 0, still = 0, -- how closed the water is, how near its floor, how much a whirlpool closes it, the dark behind it; set by the client: half the width of the clear water, what swims below, the dark hours, the height of still water
 		clear = zeros(), low = zeros(), time = 0, -- how much the floor shows, how deep in a trough, the moment worked out
 		air = nil :: any, eye = nil :: { number }?, -- set by the client: SeaLight.air() and the camera's place
 		foam = zeros(), light = zeros(),
@@ -248,7 +249,7 @@ local CLEAR, CLEAR_W = Config.Look.Clear[1], Config.Look.Clear[2] - Config.Look.
 local STEPS = Config.Light.Steps
 local HEIGHT, HEIGHT_FULL, STREAK = Config.Light.Height, Config.Light.HeightFull, Config.Light.Streak
 local LAND, CAPS, SUNK = Config.Shore.LandSink, Config.Shore.CapFold, Config.Shore.Sunk
-local TURNING = Config.Strokes.tone
+local TURNING, WHIRL = Config.Strokes.tone, Config.Whirls.upper
 local SUNLESS, KEEPS_OLD = Field.Index.sunless, not Config.SunlessOurs
 -- Works out the rings from..to (1 = finest) for server time t: positions, slopes, colours and white water.
 function SeaSurface.update(self: any, t: number, from: number, to: number)
@@ -261,7 +262,7 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 	local X, Y, Z = self.x, self.y, self.z
 	local cx, cz, gx, gz = self.cx, self.cz, self.gx, self.gz
 	local R, G, B, F, M, thin = self.wr, self.wg, self.wb, self.foam, self.light, self.thin
-	local clear, low, shelf = self.clear, self.low, self.shelf
+	local clear, low, shelf, shut = self.clear, self.low, self.shelf, self.shut
 	self.time = t
 	local places, looks = self.places, self.looks
 	local foamTone, sandTone, lightTone = self.palette.foam, self.palette.sand, self.palette.light
@@ -293,11 +294,17 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 			local wet = 1 - smooth(depth / 3.2)
 			local gloom = 1 - 0.55 * smooth(lift / (GREAT * 0.55)) -- the great wave comes in dark
 			local rise = y - place.bed - still -- above or below the still water
-			local tone = gloom * (1 + Config.Light.Shelf * s2) * (1 + HEIGHT * clamp(rise / HEIGHT_FULL, -1, 1)) * (1 + (Light.cloud(x, z, t) - 1) * rim)
 			local r, arm = Sea.whirl(x, z, t)
+			local turning = 0 -- how much of the whirlpool there is here
 			if r then
-				local k = 1 - smooth((r - 900) / 1300)
-				tone *= 1 + (TURNING[1] + (TURNING[2] - TURNING[1]) * arm - 1) * k
+				turning = 1 - smooth((r - 900) / 1300)
+				rise -= Whirl.dish(WHIRL, r) -- its slope is no wave
+			end
+			shut[i] = turning
+			local tone = gloom * (1 + Config.Light.Shelf * s2) * (1 + HEIGHT * clamp(rise / HEIGHT_FULL, -1, 1)) * (1 + (Light.cloud(x, z, t) - 1) * rim * (1 - turning))
+			if r then
+				local road = smooth((arm - 0.4) / 0.2) -- a firm edge between the dark road and the white arm
+				tone *= (1 + (TURNING[1] + (TURNING[2] - TURNING[1]) * road - 1) * turning) * Whirl.light(WHIRL, r)
 			end
 			-- the three steps: which one this corner stands in, its border straying like a brush
 			local full = max(look[13], 1)
@@ -326,9 +333,15 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 				-- the edge itself, torn into tongues, and behind it the thinner line the last wave left
 				local torn = 0.72 + 0.6 * math.noise(x / 17, z / 17, 6.6)
 				foam = max(foam, 0.95 * torn * (1 - math.abs(depth - 0.6) / 2.4))
-			elseif depth >= 3 and depth < 11 then
+			elseif depth >= 3 and depth < 11 and self.level[i] <= 3 then -- farther out the grid is too coarse for it: it would lie there as white specks
 				local rest = math.noise(x / 26, z / 26, t / 9)
 				foam = max(foam, 0.42 * smooth((rest - 0.05) / 0.3) * (1 - math.abs(depth - 6.5) / 4.5))
+			end
+			-- by night the white road behind a wave is only a few long lines along the coast, seen from afar
+			if self.night > 0 and foam > 0 then
+				local far = self.night * smooth((sqrt(gx[i] * gx[i] + gz[i] * gz[i]) - 110) / 130)
+				local line = smooth((math.noise(place.shore / 85, (x * place.outZ - z * place.outX) / 900, t / 60) - 0.16) / 0.16)
+				foam *= 1 - far * (1 - 0.6 * line)
 			end
 			-- her mercy: where the sea lays itself down, a pale light runs along its edge
 			local mercy = Sea.mercy(place, x, z, t) * (1 - smooth(math.abs(depth - 0.8) / 2.6))
@@ -342,7 +355,7 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 			end
 			F[i], M[i], thin[i] = min(max(foam, mercy * 0.8), 1), mercy, glow
 			shelf[i] = s2
-			clear[i], low[i] = max(s2, place.weights[REEFS]), clamp(0.5 - rise / MIST_HIGH, 0, 1)
+			clear[i], low[i] = max(s2, place.weights[REEFS], turning * 0.7), clamp(0.5 - rise / MIST_HIGH, 0, 1) * (1 - turning)
 		end
 	end
 end
@@ -402,7 +415,7 @@ function SeaSurface.shade(self: any, a: number, z1: number)
 	end
 	local ex, ey, ez = eye[1], eye[2], eye[3]
 	local clear, low, level, cell, t = self.clear, self.low, self.level, self.cell, self.time
-	local alpha, shelf, window, under, night = self.alpha, self.shelf, self.window, self.under, self.night
+	local alpha, shelf, shut, window, under, night = self.alpha, self.shelf, self.shut, self.window, self.under, self.night
 	local gx, gz, living = self.gx, self.gz, self.palette.living
 	local spots = spotsFor(self.below, self.still)
 	for i = a, z1 do
@@ -426,6 +439,11 @@ function SeaSurface.shade(self: any, a: number, z1: number)
 		if night > 0 and shelf[i] > 0 then
 			local left = 1 - CLEARING.Unlit * night * shelf[i] * (1 - F[i])
 			r, g, b = r * left, g * left, b * left
+		end
+		-- nor may the pale seas shine: their own colour goes down into the same dark blue
+		if night > 0 then
+			local k = night * smooth((WR[i] - 0.2) / 0.3) * (1 - F[i])
+			r, g, b = r * (1 - 0.74 * k), g * (1 - 0.5 * k), b * (1 - 0.38 * k)
 		end
 		-- the reefs glow by themselves in the dark, in slow breaths
 		if look[14] > 0.02 and night > 0 then

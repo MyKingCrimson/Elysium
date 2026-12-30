@@ -2,7 +2,7 @@
 --!native
 -- Purpose: the painted strokes of white water that run with a whirlpool's stream, as plain numbers (no instances).
 -- Dependencies: SeaWhirl for height and arms; its numbers and SeaConfig.Strokes come in as tables.
--- Public: SeaStrokes.new(whirl, look) -> strokes; strokes:update(t, ex, ey, ez, from, to) fills .x .y .z .alpha (Points corners a stroke).
+-- Public: SeaStrokes.new(whirl, look) -> strokes; strokes:update(t, ex, ey, ez, from, to) fills .x .y .z .alpha (points corners a stroke); strokes:edges(t, x, y, z, alpha).
 --
 -- Stream and pull both fall off as 1/r, so every drop runs a logarithmic spiral: r^2 shrinks evenly in time. A stroke is a
 -- piece of such a path, a function of time alone: nothing is stored, and every client sees the same strokes.
@@ -18,7 +18,7 @@ local TAU = math.pi * 2
 
 export type Look = {
 	count: number, joints: number, from: number, to: number, life: number, long: { number }, wide: { number }, lift: number, liftFar: number,
-	calm: number, most: number,
+	calm: number, most: number, near: { number }, edge: { number }, edgeJoints: number,
 }
 
 local function smooth(a: number): number
@@ -78,8 +78,32 @@ function SeaStrokes.update(self: any, t: number, ex: number, ey: number, ez: num
 			local o = base + j * 2 - 1
 			X[o], Y[o], Z[o] = px - ca * half, y, pz - sa * half
 			X[o + 1], Y[o + 1], Z[o + 1] = px + ca * half, y, pz + sa * half
-			A[o] = look.most * touch
+			A[o] = look.most * touch * Whirl.light(w, r) * smooth(r / w.brim * 2 - 1.5) * smooth((d - look.near[1]) / (look.near[2] - look.near[1]))
 			A[o + 1] = A[o]
+		end
+	end
+end
+
+-- The clean line of foam along both sides of every arm: it turns with the arms. Fills the same kind of list, edgeJoints * 2 corners a line.
+function SeaStrokes.edges(self: any, t: number, X: { number }, Y: { number }, Z: { number }, A: { number })
+	local w, look = self.whirl, self.look
+	local joints, edge = look.edgeJoints, look.edge
+	local turned = t % w.period / w.period * TAU
+	local o = 1
+	for i = 0, w.arms * 2 - 1 do
+		local side = if i % 2 == 0 then 1 else -1
+		local a0 = turned + (i // 2) * TAU / w.arms + side * TAU / (4 * w.arms)
+		for j = 0, joints - 1 do
+			local k = j / (joints - 1)
+			local r = edge[1] * (edge[2] / edge[1]) ^ k
+			local a = a0 - w.wind * log(r / w.brim) / w.arms
+			local ca, sa = cos(a), sin(a)
+			local half = (edge[3] + (edge[4] - edge[3]) * k) * (0.55 + 0.9 * math.noise(r / 90, i * 7.1, t / 3)) * min(k * 8, (1 - k) * 3, 1) * 0.5
+			local y = Whirl.shape(w, w.x + ca * r, w.z + sa * r, t) + look.lift * 2
+			X[o], Y[o], Z[o] = w.x + ca * (r - half), y, w.z + sa * (r - half)
+			X[o + 1], Y[o + 1], Z[o + 1] = w.x + ca * (r + half), y, w.z + sa * (r + half)
+			A[o], A[o + 1] = look.most, look.most
+			o += 2
 		end
 	end
 end
