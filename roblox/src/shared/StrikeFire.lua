@@ -418,7 +418,7 @@ local function lastCut(row: any, info: HitInfo, root: BasePart, m: Mark, along: 
 						drawn += 1
 						local from = drift + line * ((math.random() * 2 - 1) * 6) + away * lerp(-0.5, 5, math.random()) + UP * lerp(-2, 3.5, math.random())
 						local way = drift - from
-						kit.burst(row, { if drawn % 4 == 0 then "Pulled" else "Ember" }, from, unit(way, UP), Vector3.zero, 1, math.clamp(way.Magnitude / 4, 0.5, 1.6))
+						kit.burst(row, { "Ember" }, from, unit(way, UP), Vector3.zero, 1, math.clamp(way.Magnitude / 4, 0.5, 1.6))
 					end
 				end
 				if t > hazeAt then
