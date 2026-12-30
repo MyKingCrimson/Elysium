@@ -433,7 +433,7 @@ local function anatomy(group: string, skin: { { any } }, worn: { [string]: { { a
 				min = 1, healing = true })
 		end
 		if k[1] then mark(marks, { face = face, at = at, size = { size }, turn = k[6], shade = "Skin", draw = k[1], variant = k[2], single = SINGLE[k[1]],
-			layer = 3 + index, t = T_WOUND, part = part, on = if CLOSED[k[1]] then "bare" else "open", square = true, flat = built ~= nil }) end
+			layer = 3 + index, t = T_WOUND, part = part, on = if CLOSED[k[1]] then "bare" else "open", square = true, flat = built ~= nil, faint = (k :: any).faint }) end
 		if k[7] then
 			-- two runs of blood hang from the lower lip, one long, one short; quality 1 and up
 			for run = 1, 2 do
@@ -540,7 +540,7 @@ for group, list in CREATURE do
 			local long = k[1] * BY_TIER[tier]
 			-- one piece as long as given: { drawing (none), variant, studs, across, up, degrees, blood, piece }
 			local skin = { { false, 1, long, k[2], k[3], k[4], false, { if cause == "claw" then "ClawSkin" else "BiteSkin", 1 } } } :: { any }
-			if tier == 3 and cause == "bite" and group ~= "Eyes" then table.insert(skin, 1, { "Bruise", 1, long * 1.7, k[2], k[3], 0, ring = false }) end -- the jaws pressed; one ring heals both
+			if tier == 3 and cause == "bite" and group ~= "Eyes" then table.insert(skin, 1, { "BlackEye", 1, long * 1.95, k[2], k[3], k[4], ring = false, faint = 0.5 }) end -- a soft ring just inside the teeth (the ring drawing of the black eye), pale in the middle; it only ever fades
 			tiers[tier] = skin
 		end
 		(SKIN :: any)[group][cause] = tiers
@@ -604,8 +604,8 @@ local MEND = {
 		-- Material: none = SmoothPlastic. Fabric and Leather are painted over in this game (their own brown shows through any tint)
 		Kinds = {
 			Cloth = { Edge = "TornClothEdge", Hole = "TornClothHole", Flap = "TornClothFlap", Ink = "InjuryInkLine", InkShare = 0.32, InkUp = 0.1, Stitches = true },
-			Leather = { Edge = "TornLeatherEdge", Sink = 1.4, Hole = "TornLeatherHole", Flap = "TornLeatherFlap", Ink = "InjuryInkLine", InkShare = 0.3, InkUp = 0.07, Stitches = true },
-			-- burst rings show the dark padding under them, not skin
+			Leather = { Edge = "TornLeatherEdge", Sink = 1.4, Hole = "TornLeatherHole", Inside = Color3.fromRGB(40, 31, 27), Flap = "TornLeatherFlap", Stitches = true },
+			-- under leather lies a dark lining, not skin; burst rings show the dark padding under them, not skin
 			Mail = { Edge = "TornLeatherEdge", Sink = 1.4, Hole = "TornLeatherHole", Inside = Color3.fromRGB(30, 27, 28), Stitches = true },
 			Plate = { Edge = "SplitPlateEdge", Sink = 1.35, Material = Enum.Material.Metal, Lighten = 0.25, Stitches = true },
 			PlateHole = { Edge = "StabbedPlate", Material = Enum.Material.Metal, Lighten = 0.25, Stitches = true, Reach = 0.16 },
@@ -614,22 +614,24 @@ local MEND = {
 			Ring = { Ring = true },
 			-- what claws and teeth leave. Set = the meshes that came in together, Stitch = share of the usual number of stitches, Over = how far one reaches past the edge
 			ClawCloth = { Set = "Creature", Edge = "ClawedClothEdge", Hole = "ClawedClothHole", Ink = "InjuryClawHairline", Stitches = true, Stitch = 1.5, Over = 0.035 },
-			ClawLeather = { Set = "Creature", Edge = "ClawedLeatherEdge", Sink = 1.4, Hole = "ClawedLeatherHole", Ink = "InjuryClawHairline", Stitches = true, Stitch = 1.5, Over = 0.035 },
-			ClawMail = { Set = "Creature", Edge = "ClawedMailEdge", Sink = 1.4, Hole = "ClawedLeatherHole", Inside = Color3.fromRGB(30, 27, 28), Stitches = true, Stitch = 1.5, Over = 0.035 },
+			ClawLeather = { Set = "Creature", Edge = "ClawedLeatherEdge", Sink = 1.4, Hole = "ClawedLeatherHole", Inside = Color3.fromRGB(40, 31, 27), Stitches = true, Stitch = 1.5, Over = 0.035 },
+			ClawMail = { Set = "Creature", Edge = "ClawedMailEdge", Sink = 1.4, Lighten = 0.7, Hole = "ClawedLeatherHole", Inside = Color3.fromRGB(15, 13, 14), Stitches = true, Stitch = 1.5, Over = 0.035 },
 			ClawPlate = { Set = "Creature", Edge = "ClawedPlateEdge", Sink = 1.35, Material = Enum.Material.Metal, Lighten = 0.25, Stitches = true, Stitch = 1.5, Over = 0.035 },
 			ClawSkin = { Set = "Creature", Ink = "InjuryClawInk", Stitches = true, Stitch = 1.5, Over = 0.035 },
 			BiteCloth = { Set = "Creature", Edge = "BittenClothEdge", Hole = "BittenClothHole", Stitches = true, Stitch = 1.5, Over = 0.02 },
-			BiteLeather = { Set = "Creature", Edge = "BittenLeatherEdge", Sink = 1.4, Hole = "BittenLeatherHole", Stitches = true, Stitch = 1.5, Over = 0.02 },
-			BiteMail = { Set = "Creature", Edge = "BittenMailEdge", Sink = 1.4, Hole = "BittenLeatherHole", Inside = Color3.fromRGB(30, 27, 28), Stitches = true, Stitch = 1.5, Over = 0.02 },
+			BiteLeather = { Set = "Creature", Edge = "BittenLeatherEdge", Sink = 1.4, Hole = "BittenLeatherHole", Inside = Color3.fromRGB(40, 31, 27), Stitches = true, Stitch = 1.5, Over = 0.02 },
+			BiteMail = { Set = "Creature", Edge = "BittenMailEdge", Sink = 1.4, Lighten = 0.7, Hole = "BittenLeatherHole", Inside = Color3.fromRGB(15, 13, 14), Stitches = true, Stitch = 1.5, Over = 0.02 },
 			BitePlate = { Set = "Creature", Edge = "BittenPlateEdge", Sink = 1.35, Material = Enum.Material.Metal, Lighten = 0.25, Stitches = true, Stitch = 1.5, Over = 0.02 },
-			BiteSkin = { Set = "Creature", Ink = "InjuryBiteInk", Ring = true }, -- drawn together by one ring: a thread per tooth would be a comb
+			BiteSkin = { Set = "Creature", Ink = "InjuryBiteInk", Ring = true, RingFrom = 1.45, RingTo = 1.2 }, -- one ring closes round it and stays clear of the teeth marks: a thread per tooth would be a comb
 		} :: { [string]: any },
 		Time = { -- seconds after the thread lands
 			Run = 0.42, Shut = { 0.12, 0.62 }, Flash = 0.68, FlashWide = 0.12, Cool = { 0.72, 0.98 }, Sink = { 1.15, 1.7 }, Gone = { 0.85, 1.25 }, HoleGone = { 0.5, 0.64 }, FlapGone = { 0.5, 0.75 }, Ring = { 0.05, 0.85 },
 		},
 		Settle = "Verdigris", HotWhite = 0.25,
 		Ink = Color3.fromRGB(38, 24, 28), InkDark = 0.85, InkBehind = 0.026, InkBlack = { Below = 0.4, Share = 0.85 }, -- on skin darker than Below the ink goes this far to black, or it is lost there
-		 InkLift = 0.014, Scar = 0.22, HoleShade = 0.15, EdgeSink = 0.85,
+		InkLift = 0.014, Scar = 0.22, HoleShade = 0.4, HoleCloth = 0.45, -- skin behind torn cloth lies in its shade: this far to the cloth's colour, then to black
+		RimLight = 0.28, RimDown = 0.016, RimUnder = 0.02, -- on skin darker than InkBlack.Below creature marks get a lighter rim along their lower side: how light, studs down, studs under the ink
+		 EdgeSink = 0.85,
 		Stitches = { [0] = 3, 5, 6, 8 }, StitchGap = 0.1, StitchSpread = 0.84, StitchOver = 0.07, StitchThick = 0.021, StitchWide = 0.082, StitchLean = 10, StitchVary = 0.15, -- Gap, Thick and Wide in studs: short damage gets fewer
 		SinkDeep = 0.03, -- studs
 		-- in the sea and just out of it: worn edges go dark (share left of their colour) and shine a little, ink on skin is washed out (share left), a flap floats out (radians)

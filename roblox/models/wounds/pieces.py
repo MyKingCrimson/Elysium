@@ -74,9 +74,11 @@ def lips(name, t, lip, roll, rag, floor=False, corner=0):
     if floor: hole(None, t, p, lambda u, v: .05 + .06 * abs(2 * v - 1), .003)
     return p
 
+def calm(v): return .94 - .56 * abs(2 * v - 1) ** 2.2 - .1 * v
+
 def hole(name, t, into=None, shade=None, z=.004):
-    """What is seen through a tear: flat, darker under the upper edge."""
-    p = into or Piece(name); p.bones = p.bones or t.bones(); rows = []
+    """What is seen through a tear: one flat, calm layer, darker towards both edges. No ridge and no crease: it must never read as open flesh."""
+    p = into or Piece(name); p.flat = not into; p.bones = p.bones or t.bones(); rows = []
     for u in t.us:
         lo, hi, y0 = t.half(u, 1), t.half(u, 0), t.centre(u); row = []
         for j in range(9):
@@ -84,8 +86,8 @@ def hole(name, t, into=None, shade=None, z=.004):
             for side, k in (('L', 1 - v), ('U', v)):
                 for b, q in t.weights(u, side): ws[b] = ws.get(b, 0) + q * k
             ws = sorted(((b, k) for b, k in ws.items() if k > 1e-4), key=lambda x: -x[1])[:4]; total = sum(k for _, k in ws)
-            dark = shade(u, v) if shade else 1 - .72 * ramp(v * (hi + lo), hi + lo - .11, hi + lo) - .4 * ramp(-v * (hi + lo), -.03, 0)
-            row.append(p.point((u / 2, y0 - lo + (hi + lo) * v, z + .006 * math.sin(math.pi * v) * t.taper(u)), dark, [(b, k / total) for b, k in ws]))
+            dark = shade(u, v) if shade else calm(v)
+            row.append(p.point((u / 2, y0 - lo + (hi + lo) * v, z + .001 * v), dark, [(b, k / total) for b, k in ws]))
         rows.append(row)
     p.grid(rows); return p
 
@@ -144,19 +146,6 @@ def tube(p, path, radius, closed=False, sides=6):
         rows.append([p.point(tuple(q + (x * math.cos(k / sides * math.tau) + y * math.sin(k / sides * math.tau)) * r), 1) for k in range(sides + 1)])
     p.grid(rows + (rows[:1] if closed else []), flip=True); return p
 
-def strands(p, t):
-    """The last threads of the weave, still holding across the tear. They shorten with it as it closes."""
-    for k, (u, v, sag) in enumerate(((-.2, -.27, .02), (.27, .2, -.025), (.36, .42, .015))):
-        a, b = np.array((u / 2, t.centre(u) + t.half(u, 0), .02)), np.array((v / 2, t.centre(v) - t.half(v, 1), .02)); q = Piece('')
-        tube(q, [tuple(a + (b - a) * i / 10 + np.array((sag * math.sin(math.pi * i / 10), 0, .012 * math.sin(math.pi * i / 10)))) for i in range(11)], .0045, sides=4)
-        n = len(p.v); p.v += q.v; p.c += [.95] * len(q.v); p.f += [tuple(i + n for i in f) for f in q.f]
-        for i in range(11):
-            ws = {}
-            for side, x, share in (('U', u, 1 - i / 10), ('L', v, i / 10)):
-                for bone, w in t.weights(x, side): ws[bone] = ws.get(bone, 0) + w * share
-            ws = clean(ws.items()); p.w += [ws] * 5
-    return p
-
 def facets(p):
     """Every face on its own, flat and in one shade: torn metal, not a soft rim."""
     v, c, w, f = p.v, p.c, p.w, p.f; p.v, p.c, p.w, p.f, p.hard = [], [], [], [], True
@@ -175,7 +164,7 @@ RAKES = ((-.03, .245, .74, 4), (.0, .075, 1.0, 9), (.02, -.1, .9, 15), (-.1, -.2
 
 def join(name, parts, hard=False):
     """Several damages in one mesh. parts: piece, bone prefix, place(x, y) -> (x, y), x scale."""
-    p = Piece(name); p.hard = hard; p.bones = [('Rest', (0, 0, 0), 0, 0)]
+    p = Piece(name); p.hard = hard; p.flat = all(getattr(q, 'flat', False) for q, _, _ in parts); p.bones = [('Rest', (0, 0, 0), 0, 0)]
     for q, prefix, place in parts:
         n = len(p.v); call = lambda b: b if b == 'Rest' else prefix + b
         p.v += [(*place(x, y), z) for x, y, z in q.v]; p.c += q.c; p.f += [tuple(i + n for i in f) for f in q.f]
@@ -198,12 +187,12 @@ def claw_line(seed, n=30, wide=1):
     p.grid(rows); return p
 
 def teeth():
-    """Two jaws: (x, y, half width, half length, degrees, jaw). The corner teeth went deepest; one of the upper row is missing."""
+    """Two jaws: (x, y, half width, half length, degrees, jaw). The fangs went deepest, one of the upper row is missing, and the corners of the mouth stay clear, so it reads as two rows."""
     out = []
-    for jaw, (first, last, count, tall) in enumerate(((24, 156, 8, .37), (-150, -30, 7, .33))):
+    for jaw, (first, last, count, tall) in enumerate(((41, 139, 7, .37), (-139, -41, 6, .335))):
         for i in range(count):
-            if (jaw, i) == (0, 5): continue
-            a = first + (last - first) * i / (count - 1) + 3.5 * noise(i * 1.7, 31 + jaw); fang = 1.55 if i in (1, count - 2) else 1.1 if i in (0, count - 1) else .85
+            if (jaw, i) == (0, 4): continue
+            a = first + (last - first) * i / (count - 1) + 3.5 * noise(i * 1.7, 31 + jaw); fang = 1.6 if i in (1, count - 2) else .95 if i in (0, count - 1) else .9
             k = fang * (1 + .22 * noise(i * 2.3, 40 + jaw)); r = math.radians(a)
             out.append((math.cos(r) * .47, math.sin(r) * tall, .021 * k, .036 * k, a - 90 + 9 * noise(i * 3.1, 50 + jaw), jaw))
     return out
@@ -223,7 +212,7 @@ def bite_ink(name):
 
 def bitten(name, lip, roll, rag, part, size=1.5, n=14, floor=None):
     """What the teeth did to something worn. part: 'edge' the raised borders, 'hole' what is seen through them. Each hole has a bone above and one below."""
-    p = Piece(name); p.bones = [('Rest', (0, 0, 0), 0, 0)]
+    p = Piece(name); p.bones = [('Rest', (0, 0, 0), 0, 0)]; p.flat = part == 'hole'
     for k, (x, y, w, h, turn, _) in enumerate(teeth()):
         w, h = w * size, h * size; c, s_ = math.cos(math.radians(turn)), math.sin(math.radians(turn)); names = 'T%dU' % (k + 1), 'T%dL' % (k + 1)
         def at(i, out, z, shade):
@@ -239,7 +228,7 @@ def bitten(name, lip, roll, rag, part, size=1.5, n=14, floor=None):
                 rows.append([at(j, o, z, q) for o, z, q in ((-.002, .002, .12), (.002, tall * .75, .36), (.005, tall, 1), (.01, tall * .8, .97), (.01 + roll * .45, tall * .35, .88), (.01 + roll, .001, .94))])
             p.grid(rows, flip=True)
         else:
-            hub = p.point((x, y, .005), .96, [(names[0], .5), (names[1], .5)]); ring = [at(i, .001, .004, .55 if math.sin(i / n * math.tau) > .2 else .9) for i in range(n)]
+            hub = p.point((x, y, .005), .9, [(names[0], .5), (names[1], .5)]); ring = [at(i, .001, .004, .42) for i in range(n)]
             p.f += [(hub, ring[i], ring[(i + 1) % n]) for i in range(n)]
     return p
 
@@ -263,19 +252,6 @@ def rows_of(kind):
         return out
     return [sorted((x, y, h * 1.2, h * 1.2) for x, y, w, h, _, j in teeth() if j == jaw) for jaw in (0, 1)]
 
-def shallow(t):
-    """The skin right behind torn cloth: lit, with the edge's thin shadow along the top. Never a dark trench."""
-    return lambda u, v: .97 - .5 * ramp(v, .72, 1) - .16 * ramp(-v, -.12, 0)
-
-def strands_loose(p, t):
-    """Short broken threads at the edges of a claw's tear."""
-    for k in range(7):
-        u = -.8 + 1.45 * k / 6 + .06 * noise(k * 1.9, t.seed); lower = k % 2; sign = -1 if lower else 1; w = t.half(u, lower)
-        a = np.array((u / 2, t.centre(u) + sign * (w + .006), .014)); b = a + np.array((.028 * noise(k * 2.7, t.seed + 1), -sign * w * (.7 + .7 * chance(k + t.seed)), -.004)); q = Piece('')
-        tube(q, [tuple(a + (b - a) * i / 4 + np.array((.008 * math.sin(i * 1.4), 0, .008 * math.sin(math.pi * i / 4)))) for i in range(5)], .0042, sides=3)
-        n = len(p.v); p.v += q.v; p.c += [1] * len(q.v); p.f += [tuple(i + n for i in f) for f in q.f]; p.w += [clean(t.weights(u, 'UL'[lower]))] * len(q.v)
-    return p
-
 def mail(seed):
     t = Rake(seed, .03, .45, .035); places = []
     for k in range(18):
@@ -295,8 +271,8 @@ def creature_pieces():
     """Claws and teeth. Their own set: the game shows cuts and stabs in their place until these are in the place too."""
     cloth, hide = (lambda k: Rake(k, .034, .75, .035)), (lambda k: Rake(k, .027, .4, .035)); steel = lambda k: Rake(k, .021, .3, .02, slices=12)
     ps = [raked('InjuryClawInk', claw_line), raked('InjuryClawHairline', lambda k: claw_line(k, 20, .42)), bite_ink('InjuryBiteInk'),
-        raked('ClawedClothEdge', lambda k: strands_loose(lips('', cloth(k), .02, .03, .9), cloth(k))), raked('ClawedClothHole', lambda k: hole('', cloth(k), shade=shallow(cloth(k)))),
-        raked('ClawedLeatherEdge', lambda k: lips('', hide(k), .021, .026, .4)), raked('ClawedLeatherHole', lambda k: hole('', hide(k), shade=shallow(hide(k)))),
+        raked('ClawedClothEdge', lambda k: lips('', cloth(k), .02, .03, .9)), raked('ClawedClothHole', lambda k: hole('', cloth(k))),
+        raked('ClawedLeatherEdge', lambda k: lips('', hide(k), .021, .026, .4)), raked('ClawedLeatherHole', lambda k: hole('', hide(k))),
         raked('ClawedPlateEdge', lambda k: facets(lips('', steel(k), .017, .018, .5, floor=True))),
         bitten('BittenClothEdge', .015, .02, .6, 'edge', 1.5), bitten('BittenClothHole', .015, .02, .6, 'hole', 1.5),
         bitten('BittenLeatherEdge', .014, .016, .45, 'edge', 1.35), bitten('BittenLeatherHole', .014, .016, .45, 'hole', 1.35),
@@ -311,7 +287,7 @@ def pieces():
     plate = Tear(8, .05, .085, (-.05, .24, .36), .34, .02, slices=16) # few, long facets: metal
     # a loop of thread seen from above: hooked at both ends, so a row of them reads as sewing and not as bars
     stitch = [(-.05 * math.sin(math.tau * (i / 20 - .5)) + .05 * math.cos(math.pi * (i / 20 - .5)), -.5 + i / 20, .02 + .11 * math.sin(math.pi * i / 20) ** .7) for i in range(21)]
-    return [strands(lips('TornClothEdge', cloth, .042, .05, .5), cloth), hole('TornClothHole', cloth), flap('TornClothFlap', cloth),
+    return [lips('TornClothEdge', cloth, .042, .05, .5), hole('TornClothHole', cloth), flap('TornClothFlap', cloth),
         lips('TornLeatherEdge', hide, .036, .035, .3), hole('TornLeatherHole', hide), flap('TornLeatherFlap', hide),
         facets(lips('SplitPlateEdge', plate, .04, .035, .4, floor=True, corner=.13)), puncture('StabbedPlate'), ink_line('InjuryInkLine'), ink_dot('InjuryInkDot'),
         tube(Piece('GoldStitch'), stitch, .018), tube(Piece('GoldRing'), [(math.cos(a) * .5, math.sin(a) * .5, 0) for a in np.linspace(0, math.tau, 48, endpoint=False)], .02, closed=True)], \
@@ -319,6 +295,7 @@ def pieces():
 
 def normals(p):
     v = np.array(p.v, float); n = np.zeros_like(v)
+    if getattr(p, 'flat', False): n[:, 2] = 1; return n
     if getattr(p, 'hard', False):
         for q in p.f:
             k = np.cross(v[q[1]] - v[q[0]], v[q[2]] - v[q[0]]); n[list(q)] = k / max(np.linalg.norm(k), 1e-9)

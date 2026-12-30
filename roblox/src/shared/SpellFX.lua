@@ -1277,6 +1277,10 @@ local function drawCard(live: LiveMark, u: number)
 		-- torn cloth, rents and dents have one drawing: it stays until the wound under it has closed
 		fresh.Transparency = 1 - shown * (1 - span(u, t[3], t[4]))
 		closing.Transparency, healed.Transparency = 1, 1
+	elseif def.faint then
+		-- a faint bruise has one drawing and only ever fades: three drawings crossing would lighten and darken again
+		fresh.Transparency = 1 - def.faint * shown * (1 - span(u, t[2], t[4]))
+		closing.Transparency, healed.Transparency = 1, 1
 	else
 		local toClosing = span(u, t[2], t[2] + fade)
 		local toHealed = span(u, t[3], t[3] + fade)

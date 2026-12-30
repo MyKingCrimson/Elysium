@@ -221,7 +221,7 @@ function Wounds.new(options: Options): Wound
 	local bent: { Piece } = {} -- pieces with bones: edge and hole
 	local edge = if kind.Edge then take(kind.Edge, even, options, worn:Lerp(Color3.new(1, 1, 1), kind.Lighten or 0), material) else nil
 	if edge then table.insert(bent, edge) end
-	if kind.Hole then table.insert(bent, take(kind.Hole, even, options, kind.Inside or options.skin:Lerp(Color3.new(0, 0, 0), CFG.HoleShade), Enum.Material.SmoothPlastic)) end
+	if kind.Hole then table.insert(bent, take(kind.Hole, even, options, kind.Inside or options.skin:Lerp(options.tint, CFG.HoleCloth):Lerp(Color3.new(0, 0, 0), CFG.HoleShade), Enum.Material.SmoothPlastic)) end
 	local flap = if kind.Flap and quality >= CFG.FlapFrom then take(kind.Flap, even, options, worn, material) else nil
 	local seam: { { number } }? = if kind.Edge then Data[kind.Edge].Seam else nil
 	local rows: { { { number } } }? = if kind.Edge or kind.Ink then Data[kind.Edge or kind.Ink].Rows else nil -- several seams: one per claw or jaw
@@ -242,6 +242,13 @@ function Wounds.new(options: Options): Wound
 		if kind.Edge and flapAt then inkRel = CFrame.new(flapAt[1] * length, (flapAt[2] + kind.InkUp) * length, CFG.InkLift) * CFrame.Angles(0, 0, math.rad(8)) end
 	end
 
+	-- on dark skin the dark ink alone is lost a few steps away: the same marks, lighter, show under their lower side
+	local rim: Piece? = nil
+	if ink and kind.Set and not kind.Edge and light < CFG.InkBlack.Below and quality >= 1 then
+		inkRel = CFrame.new(0, 0, CFG.RimUnder) -- the ink moves up, so the two layers never share a depth
+		rim = take(kind.Ink, even, options, skin:Lerp(Color3.new(1, 1, 1), CFG.RimLight), Enum.Material.SmoothPlastic)
+	end
+
 	local stitches: { Piece } = {}
 	local count = if options.healing and kind.Stitches then math.ceil((CFG.Stitches[quality] or 0) * (kind.Stitch or 1)) else 0
 	if kind.Stitches then count = math.min(count, math.max(2, math.ceil(length * (kind.Stitch or 1) / CFG.StitchGap))) end
@@ -256,7 +263,7 @@ function Wounds.new(options: Options): Wound
 	local lamp: Part?, lampWeld: Weld? = nil, nil
 
 	local base = CFrame.identity
-	local wound = { parts = #bent + #stitches + (if flap then 1 else 0) + (if ink then 1 else 0) + (if ring then 1 else 0) } :: any
+	local wound = { parts = #bent + #stitches + (if flap then 1 else 0) + (if ink then 1 else 0) + (if ring then 1 else 0) + (if rim then 1 else 0) } :: any
 
 	local function bend(shut: (x: number) -> number)
 		for _, piece in bent do
@@ -278,6 +285,9 @@ function Wounds.new(options: Options): Wound
 	for _, rest in if ink then ink.rests else {} do
 		rest.bone.Transform = CFrame.new(rest.back * Vector3.new(0, 0, fall(rest.x * length, rest.y * length)))
 	end
+	for _, rest in if rim then rim.rests else {} do
+		rest.bone.Transform = CFrame.new(rest.back * Vector3.new(0, 0, fall(rest.x * length, rest.y * length)))
+	end
 
 	local function fold(shut: number)
 		if not flap or not flapAt then return end
@@ -296,6 +306,7 @@ function Wounds.new(options: Options): Wound
 		end
 		if flap then flap.part.Transparency = 0 end
 		if ink then ink.part.Transparency = 0 end
+		if rim then rim.part.Transparency = 0 end
 		for _, stitch in stitches do
 			stitch.part.Transparency = 1
 		end
@@ -312,6 +323,10 @@ function Wounds.new(options: Options): Wound
 			piece.weld.C0 = base * CFrame.new(piece.middle)
 		end
 		if ink then ink.weld.C0 = base * inkRel * CFrame.new(ink.middle) end
+		if rim then
+			-- "down" is the body's down, whatever way the marks are turned
+			rim.weld.C0 = base * CFrame.new(-math.sin(turn) * CFG.RimDown, -math.cos(turn) * CFG.RimDown, 0) * CFrame.new(rim.middle)
+		end
 		if ring then ring.weld.C0 = base * CFrame.new(0, 0, CFG.InkLift) end
 		fold(0)
 	end
@@ -341,6 +356,7 @@ function Wounds.new(options: Options): Wound
 			piece.part.Transparency = if index == 2 then span(since, TIME.HoleGone[1], TIME.HoleGone[2]) else gone
 		end
 		if flap then flap.part.Transparency = span(since, TIME.FlapGone[1], TIME.FlapGone[2]) end
+		if rim then rim.part.Transparency = span(since, 0, TIME.Shut[1] + 0.1) end
 		if ink then
 			local closed = span(since, TIME.Shut[1], TIME.Shut[2])
 			if kind.Edge then
@@ -394,7 +410,7 @@ function Wounds.new(options: Options): Wound
 		if ring then
 			-- drawn together over a bruise: the dark goes with it
 			local pull = ease(span(since, TIME.Ring[1], TIME.Ring[2]))
-			local wide = length * math.max(0.06, 1.1 * (1 - pull))
+			local wide = length * (if kind.RingTo then kind.RingFrom + (kind.RingTo - kind.RingFrom) * pull else math.max(0.06, 1.1 * (1 - pull)))
 			local size = Data.GoldRing.Size
 			ring.part.Size = Vector3.new(size.X * wide, size.Y * wide, size.Z * length * 0.5)
 			ring.part.Color = shade
@@ -419,7 +435,7 @@ function Wounds.new(options: Options): Wound
 				piece.part.LocalTransparencyModifier = amount
 			end
 		end
-		for _, piece in { flap or false, ink or false, ring or false } do
+		for _, piece in { flap or false, ink or false, rim or false, ring or false } do
 			if piece then piece.part.LocalTransparencyModifier = amount end
 		end
 	end
@@ -433,6 +449,7 @@ function Wounds.new(options: Options): Wound
 		end
 		if flap then give(flap) end
 		if ink then give(ink) end
+		if rim then give(rim) end
 		if ring then give(ring) end
 		if lamp and lampWeld then
 			lampWeld.Part0 = nil
@@ -442,7 +459,7 @@ function Wounds.new(options: Options): Wound
 		end
 		table.clear(bent)
 		table.clear(stitches)
-		flap, ink, ring = nil, nil, nil
+		flap, ink, rim, ring = nil, nil, nil, nil
 	end
 
 	return wound
