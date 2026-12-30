@@ -253,7 +253,7 @@ do
 			put(self.parts.LW.CFrame * KIN.shown(self.wdef, self.gloveDepth or 1) * CFrame.Angles(0, math.rad((self.wdef.GripRoll or 0) + (mine and self.roll or 0)), 0))
 		elseif off and off.Kind == "shield" then
 			put(self.parts.LE.CFrame * CFrame.new(-0.15, -0.3, 0.3) * CFrame.Angles(math.rad(-134), 0, 0) * CFrame.new(0, 0, -0.5))
-		elseif off and off.Kind == "sheath" then put(self.parts.R.CFrame * CFrame.new(-0.8, 0.15, -0.72) * CFrame.Angles(math.rad(121), 0, math.rad(17)))
+		elseif off and off.Kind == "sheath" then put(self.parts.R.CFrame * (self.saya or CFrame.new(-0.8, 0.15, -0.72) * CFrame.Angles(math.rad(121), 0, math.rad(17))))
 		else put(CFrame.identity) end
 		return "[" .. table.concat(out, ",") .. "]"
 	end

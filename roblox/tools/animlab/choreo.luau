@@ -10,6 +10,8 @@ local KIN, ANIM, WEAPONS = R_("Kinematics"), R_("WeaponAnims"), R_("WeaponData")
 local RIG, V3 = KIN.stockRig(1), Vector3.new
 local ANKLE = -3 + KIN.Leg.Ankle
 local SAYA = CFrame.new(-0.8, 0.15, -0.72) * CFrame.Angles(math.rad(121), 0, math.rad(17)) -- as CombatServer hangs it
+-- turned in the belt by the left hand: sy = { hilt to the right, hilt up } in degrees, sp = how far it is lifted out
+local function belt(sy, sp) return not sy and SAYA or CFrame.new(SAYA.Position + sp) * CFrame.Angles(math.rad(sy.Y), -math.rad(sy.X), 0) * SAYA.Rotation end
 local function smooth(t) t = math.clamp(t, 0, 1) return t * t * (3 - 2 * t) end
 
 local function curve(p) -- monotone cubic through { t, v }: rests stay still, nothing overshoots
@@ -65,7 +67,7 @@ end
 function Choreo:at(field, t) return self.now and self.now[field] and self.now[field](t) end
 function Choreo:rootNow() return self.root[#self.root] end
 -- a rest: whatever was set last still holds at t
-local OWN = { g = true, k = true, kw = true } -- the scabbard and the kicking foot keep their own time
+local OWN = { g = true, sy = true, sp = true, k = true, kw = true } -- the scabbard and the kicking foot keep their own time
 function Choreo:still(t) for f, tr in pairs(self.tr) do local l = tr[#tr] if t > l[1] + 0.3 and not OWN[f] then table.insert(tr, { t, l[2] }) end end end
 
 --[[ m = { id, travel, hold, active, rec, rest, at = share of the active window in which it lands, pause, hit, follow, out (nil: guard),
@@ -103,7 +105,8 @@ function Choreo:move(m)
 	for _, f in ipairs(m.feet or {}) do table.insert(self.steps[f[1]], { t0 + f[2], t0 + f[3], f[4], f[5], f[6] or 0.18 }) end
 	table.insert(self.marks, { t0, m.id, P = P, H = H, hit = hitAt, E = E, stop = m.stop or 3, react = m.react })
 	if m.blade ~= false then table.insert(self.rolls, { a = P, b = E + 2, from = H, to = E }) end
-	for _, v in ipairs(m.sheath or {}) do self:key(t0 + v[1], { g = { v[2], v[3], v[4] or 0 } }) end -- { weight in the scabbard, studs drawn, hand open }
+	for _, v in ipairs(m.sheath or {}) do self:key(t0 + v[1], { g = { v[2], v[3], v[4] or 0 } }) end
+	for _, v in ipairs(m.belt or {}) do self:key(t0 + v[1], { sy = { v[2], v[3], 0 }, sp = { v[5] or 0, v[4] or 0, -(v[6] or 0) } }) end -- { weight in the scabbard, studs drawn, hand open }
 	for _, v in ipairs(m.lift or {}) do self:key(t0 + v[1], { k = { v[2], v[3], v[4] }, kw = { v[5], v[6] or 0, 0 } }) end -- the kicking foot, its weight and tilt
 	self.t = t0 + len
 end
@@ -117,6 +120,7 @@ local HARD, FLOW, ROUNDS = 9, 0.7, 16 -- how much passing through a body costs, 
 local LEAP = 8 -- what it costs when an elbow travels more than a quarter stud in a frame
 local CALM, MENDS = 4, 16 -- a frame that costs more than this is looked at again, and how many such moments at most
 local TIE = 1 -- how firmly a pose is tied to the one before and after
+local SUDDEN = 24 -- degrees in one frame that are too sudden for an arm outside a blow
 local STEP = { 0.03, 0.03, 0.03, 4, 4, 0.03, 0.03, 0.03, 2, 2, 2, 2 }
 local DIM = #STEP
 local ANGLE = { [4] = 0.0065, [5] = 0.0065, [9] = 0.014, [10] = 0.014, [11] = 0.02, [12] = 0.02 } -- the price of a degree: elbows swung, chest turned and leaned, blade turned and raised otherwise than asked
@@ -314,7 +318,8 @@ function Choreo:build(tail)
 		local shift = V3(0, -s, 0)
 		local goal, axis = get("h", i) + shift, get("d", i).Unit
 		local g = get("g", i)
-		local saya = KIN.part(RIG, p, "R") * SAYA
+		p.saya = belt(get("sy", i), get("sp", i))
+		local saya = KIN.part(RIG, p, "R") * p.saya
 		local open = g and g.Z or 0
 		if g and g.X > 0 then
 			local at = saya * V3(0, -g.Y - 0.3, 0)
@@ -334,8 +339,11 @@ function Choreo:build(tail)
 			local ax = axis
 			if home < 1 then
 				local flat = V3(ax.X, 0, ax.Z)
-				local over = flat.Magnitude > 0.15 and V3(-flat.Z, 0, flat.X).Unit or V3(1, 0, 0)
-				ax = CFrame.Angles(0, math.rad(x[11] * (1 - home)), 0) * (CFrame.fromAxisAngle(over, math.rad(x[12] * (1 - home))) * ax)
+				-- a blade that stands nearly upright has no side to be raised over: there it tips forward, and the one passes into the other
+				local u = math.clamp((flat.Magnitude - 0.15) / 0.35, 0, 1) u = u * u * (3 - 2 * u)
+				local over = V3(1 - u, 0, 0) + (u > 0 and V3(-flat.Z, 0, flat.X).Unit * u or V3(0, 0, 0))
+				if over.Magnitude > 0.001 then ax = CFrame.fromAxisAngle(over.Unit, math.rad(x[12] * (1 - home) * over.Magnitude)) * ax end
+				ax = CFrame.Angles(0, math.rad(x[11] * (1 - home)), 0) * ax
 			end
 			local R = arm(chest, "R", fist + V3(x[1], x[2], x[3]), ax, 1 - open * 0.4, eR, x[4], held)
 			local gf = R.hand * KIN.held(wdef) * CFrame.Angles(0, math.rad(wdef.GripRoll or 0), 0)
@@ -386,6 +394,7 @@ function Choreo:build(tail)
 			for k = 1, 3 do table.insert(r, x[k] * (0.6 * p.told + home * 6)) table.insert(r, x[k + 5] * (0.5 + (1 - free) * 6 + home * 1.2)) end
 			local quick = p.blow -- a blow may be fast
 			for k, w in pairs(ANGLE) do table.insert(r, x[k] * w * (k > 8 and p.told or 1)) end
+			for k = 9, 10 do table.insert(r, 0.12 * math.max(0, math.abs(x[k]) - 18)) end -- the back bends only so far to please a hand
 			for _, q in ipairs(near or {}) do
 				for k = 1, DIM do table.insert(r, TIE * (x[k] - q.x[k]) * (k > 8 and 0.05 or ANGLE[k] and 0.003 or 0.5)) end
 				for _, v in ipairs({ (R.elbow - q.right.elbow) * FLOW, (L.elbow - q.left.elbow) * FLOW, (R.up - q.right.up) * FLOW * 0.4, (L.up - q.left.up) * FLOW * 0.4 }) do table.insert(r, v.X) table.insert(r, v.Y) table.insert(r, v.Z) end
@@ -470,8 +479,71 @@ function Choreo:build(tail)
 		local R, L = F[i].right, F[i].left
 		F[i].rot = { RS = R.rot[1], RE = R.rot[2], RW = R.rot[3], LS = L.rot[1], LE = L.rot[2], LW = L.rot[3] }
 	end
-	-- a single frame in which an arm still jerks there and back takes the middle of its neighbours
 	local function turn(a, b) local _, t = (a:Inverse() * b):ToAxisAngle() return math.deg(math.abs(t)) end
+	-- an arm that gets somewhere in one frame between two blows (a hand that lets go of the hilt, an elbow that changes sides)
+	-- shares that turn with the frames around it
+	for _ = 1, self.quick and 0 or 24 do
+		for _, arm in ipairs({ { "RS", "RE", "RW" }, { "LS", "LE", "LW" } }) do
+			local ease = {}
+			for i = 1, N do
+				if not F[i].blow then
+					local most = 0
+					for _, k in ipairs(arm) do most = math.max(most, turn(F[i - 1].rot[k], F[i].rot[k])) end
+					if most > SUDDEN then for q = i - 3, i + 2 do if q > 0 and q < N and not F[q].blow then ease[q] = true end end end
+				end
+			end
+			local new = {}
+			for i in pairs(ease) do
+				new[i] = {}
+				for _, k in ipairs(arm) do new[i][k] = F[i].rot[k]:Lerp(F[i - 1].rot[k]:Lerp(F[i + 1].rot[k], 0.5), 0.5) end
+			end
+			for i, r in pairs(new) do for k, v in pairs(r) do F[i].rot[k] = v end end
+		end
+	end
+	-- where that brings the left arm into the blade or the body, the arm is lifted out of the way, a little before and a little after too
+	local function limb(chest, side, rot)
+		local sg = side == "R" and 1 or -1
+		local U = chest.Rotation * rot[1]
+		local elbow = chest * V3(sg, 0.56, 0) + U * V3(sg * OUT, -UP, 0)
+		local fore = U * rot[2]
+		local hand = CFrame.new(elbow + fore * V3(0, -LOW, 0)) * (fore * rot[3]) * CFrame.new(0, -0.125, 0)
+		return CFrame.new(chest * V3(sg, 0.56, 0)) * U * RIG.joints[side .. "S"].fix, CFrame.new(elbow) * fore * RIG.joints.RE.fix, hand
+	end
+	local function touch(p, lift)
+		local _, chest, head = p.trunk(p.x)
+		local r = p.rot
+		local _, _, held = limb(chest, "R", { r.RS, r.RE, r.RW })
+		local upper, fore, hand = limb(chest, "L", { lift * r.LS, r.LE, r.LW })
+		local gf = held * KIN.held(self.wdef) * CFrame.Angles(0, math.rad((self.wdef.GripRoll or 0) + (p.roll or 0)), 0)
+		local c = sink(chest, HALF.W, FORE, fore) + sink(head, HALF.N, FORE, fore) + sink(head, HALF.N, FIST, hand) + sink(upper, HALF.S, SKULL, head)
+		if not p.home then c += sink(fore, HALF.E, self.blade, gf, 0) + sink(upper, HALF.S, self.blade, gf, 0) end
+		return c
+	end
+	EASE = 0
+	for _ = 1, self.quick and 0 or 3 do
+		for i = 1, N - 1 do
+			local p = F[i]
+			local least = p.blow and 0 or touch(p, CFrame.identity)
+			if least > 0.1 then
+				local first, by, turned = least, nil, 0
+				for deg = 4, 28, 4 do
+					for _, ax in ipairs({ V3(1, 0, 0), V3(-1, 0, 0), V3(0, 1, 0), V3(0, -1, 0), V3(0, 0, 1), V3(0, 0, -1) }) do
+						local c = touch(p, CFrame.fromAxisAngle(ax, math.rad(deg)))
+						if c < least - 0.02 then least, by, turned = c, ax, deg end
+					end
+					if least < 0.05 then break end
+				end
+				if by and least < first then
+					for q = -4, 4 do
+						local f = F[i + q]
+						if f and not f.blow then f.rot.LS = CFrame.fromAxisAngle(by, math.rad(turned * (0.5 + 0.5 * math.cos(math.pi * q / 5)))) * f.rot.LS end
+					end
+				end
+			end
+		end
+	end
+	EASE = 0.1
+	-- a single frame in which an arm still jerks there and back takes the middle of its neighbours
 	for _ = 1, self.quick and 0 or 6 do
 		for i = 1, N - 1 do
 			local a, b, c = F[i - 1].rot, F[i].rot, F[i + 1].rot
@@ -606,5 +678,6 @@ function Choreo:show(b, i)
 	end
 	b.move, b.roll = nil, p.roll
 	b:solve()
-	if p.home then b.grip.CFrame = b.parts.R.CFrame * SAYA * CFrame.new(0, -p.home, 0) end -- in the scabbard, whatever the hand does
+	b.saya = p.saya
+	if p.home then b.grip.CFrame = b.parts.R.CFrame * p.saya * CFrame.new(0, -p.home, 0) end -- in the scabbard, whatever the hand does
 end
