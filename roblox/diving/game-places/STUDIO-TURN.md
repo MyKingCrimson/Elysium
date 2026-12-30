@@ -1,5 +1,15 @@
 # The Studio turn for the videos of the seventeen places
 
+## Done on Dec 30 (playtest file only)
+Everything below ran: the 54 uploads, the newest installer, the film of all seventeen places. The place file was saved and closed.
+
+- Highest quality: 59 to 60 fps in fourteen places; H 57, B 54, N 44 (land and terrain behind the walls). Lowest: 60 in all.
+- Test game memory: 17,700 to 18,900 MB before the repairs, 15,500 to 16,170 MB after (the old map was taken out too).
+- Opaque block parts hide what stands behind them, an EditableMesh does not. EditableMesh needs `FixedSize = true`, or the memory budget runs out.
+- SmoothPlastic makes white sun glints on the flat faces of the sand: the meshes are Sand.
+- Studio's recorder stops after 30 seconds: one place for each recording.
+- Not checked in the game: finds on the ground, hands on the edge, her blow on a diver, two players.
+
 Playtest file only, never main. Needs the user's yes to `UPLOADS.md` and a free PC. About 60 minutes, an estimate: 5 copy and installer, 20 imports and glow pictures, 10 arranging and first look, 15 light and glow strength, 10 two film runs.
 
 1. Save a copy of the playtest file. Run `install_diving.lua` (goes straight over the older versions). The sea must be in the file.
