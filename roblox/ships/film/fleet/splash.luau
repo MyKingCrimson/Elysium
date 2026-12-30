@@ -20,17 +20,17 @@ for i = first, first + many - 1 do
 	print(("P %.4f %.5f %.5f %.3f %.3f %.3f %.3f %.4f"):format(y0, p, -math.asin(math.clamp((right - y0) / math.cos(p), -1, 1)), s.slam, s.dig, wash.fore, R.way, R.seconds(i)))
 	local e = o.eye
 	w:lay(s.x + c * e[1] - n * e[3], s.y + e[2], s.z - n * e[1] - c * e[3])
-	local b = buffer.create(total * 36)
+	local b = buffer.create(total * 44)
 	for k = 1, w.corners do
-		local q = (k - 1) * 36
+		local q = (k - 1) * 44
 		for m, l in { w.x[k] - o.x, w.y[k], w.z[k] - o.z, w.nx[k], w.ny[k], w.nz[k], w.u[k], w.v[k], w.a[k] } do buffer.writef32(b, q + m * 4 - 4, l) end
 	end
 	local o2 = w.corners
 	for _, v in wash.waves do
 		v:lay()
 		for k = 1, v.corners do
-			local q = (o2 + k - 1) * 36
-			for m, l in { v.x[k] - o.x, v.y[k], v.z[k] - o.z, v.nx[k], v.ny[k], v.nz[k], 10 + math.floor(v.u[k] / v.gap + 0.5) + math.min(v.much[k], 0.99), v.v[k], v.white[k] } do buffer.writef32(b, q + m * 4 - 4, l) end
+			local q = (o2 + k - 1) * 44
+			for m, l in { v.x[k] - o.x, v.y[k], v.z[k] - o.z, v.nx[k], v.ny[k], v.nz[k], 10 + math.floor(v.u[k] / v.gap + 0.5) + math.min(v.much[k], 0.99), v.v[k], v.white[k], v.rim[k], v.age[k] } do buffer.writef32(b, q + m * 4 - 4, l) end
 		end
 		o2 += v.corners
 	end
