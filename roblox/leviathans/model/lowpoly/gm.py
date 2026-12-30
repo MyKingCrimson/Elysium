@@ -79,9 +79,12 @@ class Game(dread.Dark):
         s.clay_(C,q,nn,F,X,paint)
     def clay_(s,C,q,nn,F,X,paint):
         k,F=np.unique(F,return_inverse=True); F=F.reshape(-1,3); q=q[k]; nn=nn[k]
+        if np.linalg.det(X.R)<0: F=F[:,::-1]                                  # a mirrored frame turns every face inside out
         A=xatlas.Atlas(); A.add_mesh((q*X.k).astype('f4'),F.astype('u4')); co=xatlas.ChartOptions(); co.max_cost=8.; po=xatlas.PackOptions(); po.resolution=512; po.padding=2; po.bilinear=True; A.generate(co,po); vm,ind,uv=A[0]; asp=A.width/A.height; P=X(q[vm]); N=unit(X.d(nn[vm]))
         f=lambda p,x,n:paint(X.inv(p),n@X.R,C.shade(X.inv(p),n@X.R))
-        s.rec(P=P,N=N,F=np.asarray(ind).reshape(-1,3).astype(int),G=uv[:,::-1].copy(),W=s.w(P,q[vm]),src=None,size=(A.height,A.width),paint=s.graded(f),both=False)
+        F=np.asarray(ind).reshape(-1,3).astype(int); G=uv[:,::-1].copy(); L=q[vm]
+        if getattr(s,'facet',False): i=F.ravel(); P,G,L=P[i],G[i],L[i]; F=np.arange(len(i)).reshape(-1,3); n=np.cross(P[F[:,1]]-P[F[:,0]],P[F[:,2]]-P[F[:,0]]); N=unit(unit(np.repeat(n+1e-9,3,0))*.75+N[i]*.25)
+        s.rec(P=P,N=N,F=F,G=G,W=s.w(P,L),src=None,size=(A.height,A.width),paint=s.graded(f),both=False)
     # ------- pictures and meshes
     def finish(s,out,S=1024,SS=2):
         os.makedirs(out,exist_ok=True); info={}

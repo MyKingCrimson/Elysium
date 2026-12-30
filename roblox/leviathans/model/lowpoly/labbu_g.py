@@ -11,10 +11,10 @@ def bodyw(s):
 CUT=[('Neck',0,26.),('Back',26.,62.),('Tail',62.,999.)]; piece=lambda s:next(n for n,a,b in CUT if s<b)
 def put(M,C,faces,X,paint,cell=.13):
     M.share=None; M.den=1.
-    if W['w']=='stone': i=W['i']; on(f'Stone{i+1}'); M.piece='Stones'+'AB'[i//4]; q=n_('sp')%2; faces=(520,900)[q]; M.den=(.7,1.)[q]
+    if W['w']=='stone': i=W['i']; on(f'Stone{i+1}'); M.piece='Stones'+'AB'[i//4]; q=n_('sp')%2; faces=(520,900)[q]; M.den=(.8,1.)[q]; M.facet=True; k_=.62 if q==0 else 1.; pa=paint; paint=lambda a,b,c:(lambda r:(r[0]*k_,r[1]))(pa(a,b,c))
     elif W['w']=='eye': faces=380; M.den=1.6
     else: faces=6400; on('Mouth'); M.piece=lambda p:np.where((np.hypot(p[:,0],p[:,1])<13.2)&(p[:,2]<.8),'Gullet',np.where(p[:,0]>0,'RimFront','RimBack'))
-    M.clay(C,faces,X,paint)
+    M.clay(C,faces,X,paint); M.facet=False
 def limb(M,ctl,paint,n=14,sides=9,cell=.13,flat=1.,up=V(0,0,1)):
     w=W['w']; M.share=None; M.den=.9; q=np.asarray(ctl)[:,:3]
     if w=='stone': M.rc=(3,5); M.share=('shell',n_('sh')%3==0)
