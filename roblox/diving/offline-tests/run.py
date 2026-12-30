@@ -12,9 +12,12 @@ out += ''.join(module(os.path.splitext(n)[0], os.path.join(SEA, n)) for n in sor
 out += module('WaterEdge', os.path.join(SET, '..', 'src', 'shared', 'WaterEdge.lua'))
 out += 'function THEME(UI, hex)\n%s\nend\n' % read(os.path.join(SET, 'theme_dive.lua.txt'))
 out += 'FIXTURE = (function()\n%s\nend)()\n' % read(os.path.join(HERE, 'motion_fixture.luau'))
-code = 0
-for test in ('rules_test', 'game_test', 'alone_test'):
+runs = []
+for test in ('rules_test', 'game_test', 'alone_test'): # each stands alone, so they run at the same time
     with tempfile.NamedTemporaryFile('w', suffix='.luau', delete=False, encoding='utf-8') as f:
         f.write(out + '\ndo\n' + read(os.path.join(HERE, test + '.luau')) + '\nend\nprint("%s ok, " .. CHECKS .. " checks")\n' % test)
-    code |= subprocess.run([LUAU, f.name]).returncode; os.unlink(f.name)
+    runs.append((f.name, subprocess.Popen([LUAU, f.name])))
+code = 0
+for name, r in runs:
+    code |= r.wait(); os.unlink(name)
 sys.exit(code)

@@ -23,6 +23,8 @@ local FILM = {
 	Settle = 2, Patience = 20, -- seconds a place has to stand before the picture opens; the longest it is waited for
 	Fade = 0.5, Name = 3.2, -- seconds
 	Lie = 1.36, -- how far the swimmer leans forward from upright (radians)
+	Weave = 1.7, Pace = 0.85, Rise = 0.45, -- the way through the picture is no straight line: studs to either side, turns of that (radians a second), studs up and down
+	Bend = 0.35, Bank = 0.42, -- the turning (radians a second) that bends the body fully; how far it then rolls (radians)
 }
 
 export type Reading = { id: string, name: string, fps: number, slow: number, worst: number, parts: number, memory: number, came: boolean }
@@ -172,9 +174,19 @@ function Film.step(dt: number, root: BasePart)
 	local f = p.film
 	local way = p.cf:VectorToWorldSpace(f.drift)
 	local flat = math.sqrt(way.X * way.X + way.Z * way.Z)
-	local at = p.cf * (f.swim + f.drift * (r.t - Places.Mid)) + Vector3.new(0, 0.25 * math.sin(r.t * 1.4), 0)
-	root.CFrame = CFrame.new(at) * CFrame.Angles(0, math.atan2(-way.X, -way.Z), 0) * CFrame.Angles(-FILM.Lie + math.atan2(way.Y, math.max(flat, 0.1)), 0, 0)
+	-- each stroke drives the body on and lets it slide, as in DiveMove; it weaves a little, leans into the bend and points where it goes
+	local stroke = Config.Move.Pulse * math.sin(phase * 2 * math.pi - 5.4) / (2 * math.pi * Config.Move.Cycle.under) -- seconds ahead of an even pace
+	local a = (r.t - Places.Mid) * FILM.Pace
+	local side = Vector3.new(-way.Z, 0, way.X) / math.max(flat, 0.1)
+	local speed = math.max(flat, 0.1)
+	local slope = FILM.Weave * FILM.Pace * math.cos(a) / speed
+	local at = p.cf * (f.swim + f.drift * (r.t - Places.Mid + stroke)) + side * FILM.Weave * math.sin(a) + Vector3.new(0, FILM.Rise * math.sin(a * 1.6), 0)
+	local yaw = math.atan2(-way.X, -way.Z) - math.atan(slope)
+	local bend = math.clamp(FILM.Weave * FILM.Pace * FILM.Pace * math.sin(a) / (speed * (1 + slope * slope)) / FILM.Bend, -1, 1)
+	local rise = math.atan2(way.Y + FILM.Rise * FILM.Pace * 1.6 * math.cos(a * 1.6), speed)
+	root.CFrame = CFrame.new(at) * CFrame.Angles(0, yaw, 0) * CFrame.Angles(rise - FILM.Lie, 0, 0) * CFrame.Angles(0, bend * FILM.Bank, 0)
 	phase = (phase + Config.Move.Cycle.under * dt) % 1
+	poseInput.speed, poseInput.turn = way.Magnitude, bend
 end
 
 function Film.pose(dt: number): any

@@ -170,6 +170,19 @@ local function striking(char: Model): boolean
 	return now - (struck[char] or -math.huge) < Config.Fight.After
 end
 
+-- Seconds since the blow began to cut, negative while it winds up; nil between two blows.
+local function blowOf(s: any, char: Model, dt: number): number?
+	local phase = char:GetAttribute("CombatPhase")
+	if phase == "windup" then
+		s.wind = if s.blowing == "windup" then s.wind + dt else 0
+		s.cut = 0
+	elseif phase == "active" or phase == "recovery" then
+		s.cut = (s.cut or 0) + dt
+	end
+	s.blowing = phase
+	return if phase == "windup" then math.min(s.wind - 0.3, -0.07) elseif phase == "active" or phase == "recovery" then s.cut else nil
+end
+
 local function readInput(char: Model, human: Humanoid, top: boolean)
 	local dir = human.MoveDirection
 	local typing = UserInputService:GetFocusedTextBox() ~= nil
@@ -570,6 +583,7 @@ function Client.pose(char: Model, root: BasePart, dt: number): any
 	s.turn += (math.clamp(rate / 2.5, -1, 1) - s.turn) * (1 - math.exp(-5 * dt))
 	poseInput.mode, poseInput.phase, poseInput.speed, poseInput.turn = s.mode, s.phase, speed, s.turn
 	poseInput.stone = char:GetAttribute("DiveStone") == true
+	poseInput.blow = if s.mode == "fight" then blowOf(s, char, dt) else nil
 	return Pose.update(s.pose, dt, poseInput)
 end
 

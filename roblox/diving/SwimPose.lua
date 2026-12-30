@@ -8,11 +8,12 @@ export type Input = {
 	turn: number, -- how hard the body is turning, -1..1
 	given: { [string]: Angles }?, -- somebody else's pose, taken as it is and only eased in: WaterEdge's climb and flat dive
 	strain: number, -- 0 calm, 1 out of breath
+	blow: number?, -- fighting: seconds since this blow began to cut, negative while it winds up (without it the legs only answer the first one)
 	armed: boolean?, stone: boolean?,
 	lift: number?, -- mode take: 0 both hands at the find, 1 it is held up before the face
 }
 export type Angles = { number }
-export type State = { pose: { [string]: Angles }, want: { [string]: Angles }, time: number, seed: number, mode: string, since: number }
+export type State = { pose: { [string]: Angles }, want: { [string]: Angles }, time: number, seed: number, mode: string, since: number, phase: number, half: number }
 
 local SwimPose = {}
 local TAU = math.pi * 2
@@ -23,7 +24,7 @@ function SwimPose.new(): State
 	for _, j in JOINTS do
 		pose[j], want[j] = { 0, 0, 0 }, { 0, 0, 0 }
 	end
-	return { pose = pose, want = want, time = 0, seed = math.random() * 40, mode = "", since = 0 }
+	return { pose = pose, want = want, time = 0, seed = math.random() * 40, mode = "", since = 0, phase = 0, half = 0 }
 end
 
 local function smooth(t: number): number
@@ -58,6 +59,11 @@ local function pair(w: { [string]: Angles }, j: string, x: number, y: number, z:
 	set(w, "L" .. j, x, -y, -z)
 end
 
+-- No two sides of a body do quite the same: the left hand a breath behind the right, and which of them leads drifts from stroke to stroke.
+local function uneven(t: number): number
+	return 0.014 + 0.012 * math.sin(t * 0.61)
+end
+
 -- Breaststroke. Glide long, pull wide, hands under the chin, shoot forward as the legs snap shut.
 local ARM_X = { { 0, 176 }, { 0.3, 174 }, { 0.44, 150 }, { 0.58, 84 }, { 0.68, 58 }, { 0.8, 104 }, { 0.92, 168 } }
 local ARM_Z = { { 0, -4 }, { 0.3, -2 }, { 0.44, 42 }, { 0.58, 58 }, { 0.68, 12 }, { 0.8, -8 }, { 0.92, -6 } }
@@ -67,17 +73,54 @@ local HIP_Z = { { 0, 2 }, { 0.5, 4 }, { 0.68, 20 }, { 0.78, 34 }, { 0.88, 36 }, 
 local KNEE = { { 0, -5 }, { 0.5, -8 }, { 0.68, -98 }, { 0.78, -112 }, { 0.88, -34 }, { 0.96, -4 } }
 local FOOT = { { 0, -52 }, { 0.5, -44 }, { 0.7, 4 }, { 0.82, 18 }, { 0.92, -30 } }
 
-local function breast(w: { [string]: Angles }, u: number, top: boolean, big: number)
+local function breast(w: { [string]: Angles }, u: number, t: number)
 	local lift = cycle({ { 0, 0 }, { 0.36, 0 }, { 0.6, 1 }, { 0.72, 0.8 }, { 0.9, 0 } }, u)
-	set(w, "R", 0, 0, 0)
-	set(w, "W", (if top then 10 else 3) + lift * (if top then 17 else 7), 0, 0)
-	set(w, "N", (if top then 34 else 20) + lift * 14, 0, 0)
-	pair(w, "S", cycle(ARM_X, u) * (0.9 + 0.1 * big), 0, cycle(ARM_Z, u) * big)
-	pair(w, "E", cycle(ELBOW, u), 0, 0)
-	pair(w, "W", 6, 0, 0)
-	pair(w, "H", cycle(HIP_X, u) * big, 0, cycle(HIP_Z, u) * big)
-	pair(w, "K", cycle(KNEE, u) * big, 0, 0)
-	pair(w, "A", cycle(FOOT, u), 0, 0)
+	local late = uneven(t)
+	set(w, "R", -5 * lift + 5 * cycle({ { 0, 0.4 }, { 0.3, 0 }, { 0.8, 0 }, { 0.92, 1 } }, u), 2 * math.sin(t * 0.8), 2.5 * math.sin(t * 0.53))
+	set(w, "W", 10 + lift * 19, 3 * math.sin(t * 0.53), 0)
+	set(w, "N", 32 + lift * 13, 5 * math.sin(t * 0.41), 0)
+	for i, side in { "R", "L" } do
+		local s = if i == 1 then 1 else -1
+		local v = u - (i - 1) * late
+		set(w, side .. "S", cycle(ARM_X, v), 0, s * cycle(ARM_Z, v))
+		set(w, side .. "E", cycle(ELBOW, v), 0, 0)
+		set(w, side .. "W", 6 + 10 * lift, 0, 0)
+		local q = v - 0.01 * i
+		set(w, side .. "H", cycle(HIP_X, q), 0, s * cycle(HIP_Z, q))
+		set(w, side .. "K", cycle(KNEE, q), 0, 0)
+		set(w, side .. "A", cycle(FOOT, q - 0.015), 0, 0)
+	end
+end
+
+-- Under water nobody has to come up for the head: both hands pull all the way down to the thighs, the body slides on with the arms at its sides,
+-- then the hands creep up along the belly and shoot forward as the legs snap shut. Two pushes, two long slides (it lasts two beats of DiveMove), and a wave through the back after each.
+local LONG_X = { { 0, 178 }, { 0.2, 176 }, { 0.3, 148 }, { 0.39, 96 }, { 0.47, 46 }, { 0.55, 6 }, { 0.68, 0 }, { 0.78, 34 }, { 0.86, 112 }, { 0.95, 174 } }
+local LONG_Z = { { 0, -4 }, { 0.2, -2 }, { 0.3, 38 }, { 0.39, 54 }, { 0.47, 30 }, { 0.55, 8 }, { 0.68, 9 }, { 0.78, -2 }, { 0.86, -9 }, { 0.95, -5 } }
+local LONG_E = { { 0, 3 }, { 0.2, 6 }, { 0.3, 26 }, { 0.39, 78 }, { 0.47, 62 }, { 0.55, 12 }, { 0.68, 8 }, { 0.78, 108 }, { 0.86, 104 }, { 0.95, 12 } }
+local LONG_HIP = { { 0, -7 }, { 0.2, -2 }, { 0.42, -12 }, { 0.54, 13 }, { 0.66, -6 }, { 0.72, 0 }, { 0.82, 46 }, { 0.89, 18 }, { 0.95, -9 } }
+local LONG_OUT = { { 0, 2 }, { 0.66, 3 }, { 0.82, 30 }, { 0.89, 35 }, { 0.96, 3 } }
+local LONG_KNEE = { { 0, -5 }, { 0.2, -10 }, { 0.4, -14 }, { 0.5, -40 }, { 0.6, -6 }, { 0.7, -20 }, { 0.82, -114 }, { 0.89, -38 }, { 0.95, -4 } }
+local LONG_FOOT = { { 0, -56 }, { 0.5, -34 }, { 0.6, -58 }, { 0.74, -20 }, { 0.84, 18 }, { 0.93, -34 } }
+local HIPS = { { 0, 9 }, { 0.18, -2 }, { 0.38, -14 }, { 0.54, 11 }, { 0.68, -3 }, { 0.82, -12 }, { 0.93, 15 } }
+local CHEST = { { 0.02, -7 }, { 0.2, 2 }, { 0.36, 9 }, { 0.5, 2 }, { 0.6, -5 }, { 0.72, 5 }, { 0.84, 7 }, { 0.95, -6 } }
+local HEAD = { { 0.02, 9 }, { 0.2, 15 }, { 0.38, 31 }, { 0.55, 20 }, { 0.7, 24 }, { 0.86, 26 }, { 0.96, 6 } }
+
+local function long(w: { [string]: Angles }, u: number, t: number)
+	local late, sway = uneven(t), math.sin(t * 0.47)
+	set(w, "R", cycle(HIPS, u), 3 * math.sin(t * 0.7), 2.5 * sway)
+	set(w, "W", cycle(CHEST, u), 4 * sway, 0)
+	set(w, "N", cycle(HEAD, u), 7 * math.sin(t * 0.39), 0)
+	for i, side in { "R", "L" } do
+		local s = if i == 1 then 1 else -1
+		local v = u - (i - 1) * late
+		set(w, side .. "S", cycle(LONG_X, v) + (if i == 1 then 0 else 3 * sway), 0, s * cycle(LONG_Z, v))
+		set(w, side .. "E", cycle(LONG_E, v), 0, 0)
+		set(w, side .. "W", 14 * cycle({ { 0.24, 0 }, { 0.4, 1 }, { 0.56, -1 }, { 0.72, 0 } }, v), 0, 0)
+		local q = u - (2 - i) * late -- the legs start with the other side
+		set(w, side .. "H", cycle(LONG_HIP, q), 0, s * cycle(LONG_OUT, q))
+		set(w, side .. "K", cycle(LONG_KNEE, q - 0.01), 0, 0)
+		set(w, side .. "A", cycle(LONG_FOOT, q - 0.03), 0, 0)
+	end
 end
 
 -- Front crawl: one arm pulls under the body while the other comes over the water, the chest rolls with them.
@@ -106,25 +149,31 @@ local function flutter(w: { [string]: Angles }, u: number, most: number)
 end
 
 -- Dolphin: a wave runs from the hands through chest and hips to the feet, each a breath later than the last.
-local function dolphin(w: { [string]: Angles }, u: number, big: number)
+local function dolphin(w: { [string]: Angles }, u: number, t: number)
 	local a = u * TAU * 2
-	set(w, "R", 9 * big * math.sin(a), 0, 0)
-	set(w, "W", -13 * big * math.sin(a + 0.9), 0, 0)
-	set(w, "N", 16 + 7 * big * math.sin(a + 0.6), 0, 0)
-	pair(w, "S", 177 + 5 * big * math.sin(a + 1.4), 0, -5)
-	pair(w, "E", 5, 0, 0)
-	pair(w, "W", 6 * math.sin(a + 1), 0, 0)
-	pair(w, "H", 6 + 24 * big * math.sin(a - 0.8), 0, 2)
-	pair(w, "K", -20 * big - 24 * big * math.sin(a - 1.9), 0, 0)
-	pair(w, "A", -48 + 14 * math.sin(a - 2.4), 0, 0)
+	local own = math.sin(t * 0.9)
+	set(w, "R", 13 * math.sin(a), 3 * own, 0)
+	set(w, "W", -16 * math.sin(a + 0.9), -3 * own, 0)
+	set(w, "N", 16 + 9 * math.sin(a + 0.6), 0, 0)
+	for i, side in { "R", "L" } do
+		local s, late = (if i == 1 then 1 else -1), (i - 1) * 0.16
+		set(w, side .. "S", 176 + 7 * math.sin(a + 1.4 - late), 0, -5 * s)
+		set(w, side .. "E", 6 + 4 * math.sin(a + 0.8 - late), 0, 0)
+		set(w, side .. "W", 9 * math.sin(a + 1 - late), 0, 0)
+		set(w, side .. "H", 5 + 27 * math.sin(a - 0.8 - late), 0, 2.5 * s)
+		set(w, side .. "K", -24 - 27 * math.sin(a - 1.9 - late), 0, 0)
+		set(w, side .. "A", -46 + 20 * math.sin(a - 2.5 - late), 0, 0)
+	end
 end
 
 local function tread(w: { [string]: Angles }, u: number, t: number, strain: number)
 	local a = u * TAU
 	local hands = 1 + strain * 0.5
-	set(w, "R", -7 + 2 * math.sin(a), 0, 2.5 * math.sin(t * 0.9))
-	set(w, "W", 4, 5 * math.sin(t * 0.7), 0)
-	set(w, "N", 9 + strain * 14, 10 * math.sin(t * 0.43), 0)
+	-- the hips turn with the legs, the chest against them, the head stays with what it looks at
+	local twist = math.sin(a - 0.4)
+	set(w, "R", -7 + 3 * math.sin(a * 2), 7 * twist, 3.5 * math.sin(t * 0.9) + 2 * math.cos(a))
+	set(w, "W", 4 - 3 * math.sin(a * 2 - 0.7), -10 * twist + 5 * math.sin(t * 0.7), -2 * math.cos(a))
+	set(w, "N", 9 + strain * 14, 3 * twist + 12 * math.sin(t * 0.43), 0)
 	for i, side in { "R", "L" } do
 		local s = if i == 1 then 1 else -1
 		-- the hands draw flat eights just under the surface, a little out of step with each other
@@ -170,17 +219,28 @@ local function sink(w: { [string]: Angles }, t: number, stone: boolean)
 		pair(w, "W", 0, 0, 0)
 		pair(w, "H", -6 + 5 * own, 0, 3)
 		pair(w, "K", -12 - 6 * own, 0, 0)
-	else -- pulled down by the weight, arms lifted by the water
-		pair(w, "S", 96 + 8 * own, 0, 48)
-		pair(w, "E", 30 - 6 * own, 0, 0)
-		pair(w, "W", -14, 0, 0)
-		pair(w, "H", 12 + 5 * own, 0, 8)
-		pair(w, "K", -26 - 6 * own, 0, 0)
+		pair(w, "A", -40, 0, 0)
+	else -- pulled down by the weight: the arms float up over the head and are pushed down again to brake, never both at once; the legs tread slowly, the body leans and turns with them
+		local a = t * 1.7
+		local slow = math.sin(a * 0.5)
+		set(w, "R", 7 * math.sin(a - 0.6), 11 * slow, 9 * math.sin(a * 0.5 + 0.8))
+		set(w, "W", 7 + 7 * math.sin(a + 0.4), -17 * slow, -8 * math.sin(a * 0.5 + 0.8))
+		set(w, "N", -12 + 8 * math.sin(a * 0.5 + 2), 16 * math.sin(a * 0.5 - 0.9), 0)
+		for i, side in { "R", "L" } do
+			local s, b = (if i == 1 then 1 else -1), a + (i - 1) * 2.3
+			-- up slowly with a hanging hand, down quicker with a flat one
+			local up = math.sin(b + 0.35 * math.sin(b))
+			local lag = math.sin(b - 0.9)
+			set(w, side .. "S", 82 + 46 * up, 0, s * (50 + 16 * math.sin(b - 0.5)))
+			set(w, side .. "E", 34 - 24 * lag, 0, 0)
+			set(w, side .. "W", -26 * lag, 0, 0)
+			set(w, side .. "H", 24 + 26 * math.sin(b + 1.2), 0, s * (9 + 4 * up))
+			set(w, side .. "K", -46 - 26 * math.sin(b + 0.3), 0, 0)
+			set(w, side .. "A", -30 + 16 * math.sin(b - 0.6), 0, 0)
+		end
 	end
-	pair(w, "A", -40, 0, 0)
 end
 
--- Both hands at a find: the left holds on to the rim, the right goes in, closes, and brings it up before the eyes. The legs tread slowly behind.
 local function take(w: { [string]: Angles }, t: number, lift: number)
 	local k = smooth(lift)
 	local feel = math.sin(t * 2.3) * (1 - k)
@@ -201,20 +261,28 @@ local function take(w: { [string]: Angles }, t: number, lift: number)
 	end
 end
 
--- A blow under water: the legs hold the body against it, one drawn up, one stretched back; arms and chest are the weapon's (CombatClient).
-local function fight(w: { [string]: Angles }, t: number)
-	set(w, "R", 0, 0, 0)
+-- A blow under water: there is no ground to push from, so the legs give the push. They draw up while the weapon winds up, snap apart as it goes, and
+-- drift back until the next. Arms and chest are the weapon's (CombatClient). blow: see Input.
+local DRAW, SNAP, BACK, LEAD = 0.3, 0.16, 0.7, 0.07 -- seconds; LEAD = the legs go before the blade
+local function fight(w: { [string]: Angles }, t: number, blow: number)
+	local since = blow + LEAD
+	local drawn = smooth((since + DRAW) / DRAW)
+	local out = smooth(since / SNAP)
+	local rest = smooth((since - SNAP) / BACK)
+	set(w, "R", -6 * drawn + 15 * out - 9 * rest, 0, 0)
 	set(w, "W", 0, 0, 0)
 	set(w, "N", 0, 0, 0)
 	pair(w, "S", 30, 0, 16)
 	pair(w, "E", 40, 0, 0)
 	pair(w, "W", 0, 0, 0)
 	for i, side in { "R", "L" } do
-		local s = if i == 1 then 1 else -1
-		local own = math.sin(t * 4.2 + i * math.pi)
-		set(w, side .. "H", (if i == 1 then -8 else 46) + 13 * own, 0, s * 13)
-		set(w, side .. "K", (if i == 1 then -34 else -66) - 15 * math.sin(t * 4.2 + i * math.pi - 1), 0, 0)
-		set(w, side .. "A", -30 + 8 * own, 0, 0)
+		local s, own = (if i == 1 then 1 else -1), math.sin(t * 2.6 + i * math.pi)
+		-- hip and knee: hanging, drawn up, snapped apart (the one behind goes back, the one ahead forward), drifting
+		local h0, h1, h2, h3 = table.unpack(if i == 1 then { 6, 28, -30, -6 } else { 22, 74, 30, 40 })
+		local k0, k1, k2, k3 = table.unpack(if i == 1 then { -30, -92, -14, -34 } else { -44, -108, -30, -60 })
+		set(w, side .. "H", h0 + (h1 - h0) * drawn + (h2 - h1) * out + (h3 - h2) * rest + 7 * own * rest, 0, s * (9 + 5 * drawn))
+		set(w, side .. "K", k0 + (k1 - k0) * drawn + (k2 - k1) * out + (k3 - k2) * rest - 9 * math.sin(t * 2.6 + i * math.pi - 1) * rest, 0, 0)
+		set(w, side .. "A", -30 + 24 * drawn - 40 * out + 16 * rest, 0, 0)
 	end
 end
 
@@ -235,7 +303,7 @@ local function tumble(w: { [string]: Angles }, t: number)
 end
 
 -- how quickly the body goes over into each way of moving
-local EASE = { tread = 7, breast = 12, crawl = 20, under = 12, strong = 14, glide = 4.5, sink = 4.5, tumble = 13, leap = 9, edge = 22, take = 7, fight = 13 }
+local EASE = { tread = 7, breast = 12, crawl = 20, under = 12, strong = 14, glide = 4.5, sink = 4.5, tumble = 13, leap = 9, edge = 22, take = 7, fight = 20 }
 
 function SwimPose.update(s: State, dt: number, input: Input): { [string]: Angles }
 	s.time += dt
@@ -245,6 +313,10 @@ function SwimPose.update(s: State, dt: number, input: Input): { [string]: Angles
 		s.mode, s.since = mode, 0
 	end
 	s.since += dt
+	if input.phase < s.phase - 0.5 then
+		s.half = 0.5 - s.half
+	end
+	s.phase = input.phase
 	if input.given then
 		for _, j in JOINTS do
 			local g = input.given[j]
@@ -253,27 +325,27 @@ function SwimPose.update(s: State, dt: number, input: Input): { [string]: Angles
 	elseif mode == "tread" then
 		tread(w, u, t, input.strain)
 	elseif mode == "breast" then
-		breast(w, u, true, 1)
+		breast(w, u, t)
 	elseif mode == "crawl" then
 		crawlArm(w, "R", u)
 		crawlArm(w, "L", u + 0.5)
 		flutter(w, u, 12)
 		local roll = math.sin(u * TAU + 0.5)
-		set(w, "R", 0, 20 * roll, 0)
-		set(w, "W", 7, 9 * roll, 0)
+		set(w, "R", 0, 24 * roll, 3 * math.cos(u * TAU + 0.5))
+		set(w, "W", 7, 12 * math.sin(u * TAU + 0.9), -4 * math.cos(u * TAU + 0.5)) -- (the shoulders lead the hips)
 		-- the face turns out to breathe every other stroke of the right arm
 		local breath = math.max(0, math.sin(u * TAU - 2.4)) ^ 2
-		set(w, "N", 22, -20 * roll - 34 * breath, 0)
+		set(w, "N", 22, -30 * roll - 34 * breath, 0)
 	elseif mode == "under" then
-		breast(w, u, false, 1)
+		long(w, s.half + u / 2, t) -- DiveMove pushes once a beat: first the arms' push, then the legs'
 	elseif mode == "strong" then
-		dolphin(w, u, 1)
+		dolphin(w, u, t)
 	elseif mode == "sink" then
 		sink(w, t, input.stone == true)
 	elseif mode == "take" then
 		take(w, t, input.lift or 0)
 	elseif mode == "fight" then
-		fight(w, t)
+		fight(w, t, input.blow or s.since - DRAW)
 	elseif mode == "tumble" then
 		tumble(w, t)
 	else
@@ -281,9 +353,18 @@ function SwimPose.update(s: State, dt: number, input: Input): { [string]: Angles
 	end
 	if mode ~= "edge" and mode ~= "tumble" and mode ~= "fight" then
 		-- the body bends into a turn, chest and hips after the head
-		w.W[2] += input.turn * 16
-		w.W[3] -= input.turn * 9
-		w.N[2] += input.turn * 20
+		local bend = input.turn
+		w.W[2] += bend * 20
+		w.W[3] -= bend * 12
+		w.N[2] += bend * 24
+		if mode == "under" or mode == "strong" or mode == "glide" then -- both hands steer into it, the legs swing out behind
+			w.R[2] -= bend * 7
+			w.R[3] += bend * 6
+			for _, side in { "R", "L" } do
+				w[side .. "S"][3] -= bend * 13
+				w[side .. "H"][3] += bend * 11
+			end
+		end
 		if input.strain > 0 then -- no air left: shoulders up, jerks through the chest
 			local jerk = math.max(0, math.sin(t * 7.3)) ^ 6 * input.strain
 			w.W[1] -= 12 * jerk
