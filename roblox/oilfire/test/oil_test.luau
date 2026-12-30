@@ -133,7 +133,7 @@ do
 		local areaMost, flamesMost, late = 0, 0, 0
 		for f = 1, 1800 do
 			local now = 20 + f / 60
-			local view = { x = -300 + f * 0.3, y = 30, z = math.sin(f / 300) * 200, fx = -200 + f * 0.3, fy = 10, fz = 0, lx = 1, lz = 0, tan = 0.7, wide = 1.78 }
+			local view = { x = -300 + f * 0.3, y = 30, z = math.sin(f / 300) * 200, fx = -200 + f * 0.3, fy = 10, fz = 0, lx = 1, lz = 0, ly = 0, lh = 1, tan = 0.7, wide = 1.78 }
 			local c0 = os.clock()
 			look:step(1 / 60, now, ps, view, wave, function() return nil end)
 			local ms = (os.clock() - c0) * 1000

@@ -33,6 +33,7 @@ local whirls: { any } = {}
 local links: { RBXScriptConnection } = {}
 local beat: RBXScriptConnection? = nil
 local clock = 0
+local eyeX, eyeZ = 0, 0
 
 local function whirlAt(x: number, z: number): any
 	for _, w in whirls do
@@ -211,7 +212,7 @@ local function drawFlames()
 		g.at.Position = Vector3.new(c.x, c.y + c.h * (0.5 - LOOK.Foot), c.z)
 		g.gui.Size = UDim2.fromScale(c.w, c.h)
 		-- nearer to the eye by a little, or the next wave would cut its feet
-		g.gui.StudsOffset = Vector3.new(0, 0, math.min(c.w * LOOK.Toward, LOOK.TowardMost, c.dist * 0.4))
+		g.gui.StudsOffset = Vector3.new(0, 0, c.pull)
 		fade(g, c.clear)
 	end
 	for i, c in look.flares do
@@ -266,7 +267,7 @@ end
 
 -- For the sea's own shading pass: how red a corner of the water is, and the foam on it.
 local function shine(x: number, y: number, z: number, nx: number, ny: number, nz: number): (number, number)
-	local e = OilLook.shineAt(look.shine, x, y, z, nx, ny, nz)
+	local e = OilLook.shineAt(look.shine, x, y, z, nx, ny, nz) * OilLook.held(x, z, eyeX, eyeZ)
 	return e * LOOK.Shine.Water, e * LOOK.Shine.Foam
 end
 
@@ -299,9 +300,10 @@ local function step(dt: number)
 		end
 	end
 	look:step(math.min(dt, 0.1), clock, patches, {
-		x = at.X, y = at.Y, z = at.Z, fx = focus.X, fy = focus.Y, fz = focus.Z, lx = way.X, lz = way.Z,
+		x = at.X, y = at.Y, z = at.Z, fx = focus.X, fy = focus.Y, fz = focus.Z, lx = way.X, lz = way.Z, ly = cf.LookVector.Y, lh = math.sqrt(math.max(1 - cf.LookVector.Y ^ 2, 0)),
 		tan = math.tan(math.rad(camera.FieldOfView / 2)), wide = screen.X / math.max(screen.Y, 1),
 	}, height, whirlAt)
+	eyeX, eyeZ = at.X, at.Z
 	drawFlames()
 	drawStrokes(at)
 	drawLamps()

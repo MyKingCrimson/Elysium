@@ -50,21 +50,21 @@ Config.Look = {
 	FlameIn = 800, FlameOut = 950, -- a patch gets full flames inside the first, loses them outside the second
 	MarkReach = 2600, MarkPatches = 10,
 	Rank = 0.25, Fade = 0.45, -- seconds between two choices of what is shown, seconds a flame needs to come or go
-	EyeNear = 15, EyeFull = 60, -- a flame closer than the first is not drawn, from the second on it is whole
+	EyeNear = 0.25, EyeFull = 0.75, EyeLeast = 60, -- a flame less deep in the picture than this share of its width would fill the screen and is not drawn, from the second share on it is whole; reckoned with this width at least
 	Bob = { 1, 4 }, -- every how many frames a flame near by and one far off takes its height from the water
 	NearBob = 500,
-	Pillar = 3.5, Wall = 2.9, Small = 1.6, Foot = 0.07, Toward = 0.3, TowardMost = 60, -- widths as shares of the patch's and the pool's radius; how deep a flame stands in the water; how far it is moved to the eye, as a share of its width, so that no wave cuts its foot
+	Pillar = 3.5, Wall = 2.9, Small = 1.6, Foot = 0.07, Toward = 0.3, TowardMost = 60, TowardShare = 0.4, -- widths as shares of the patch's and the pool's radius; how deep a flame stands in the water; how far it is moved to the eye, as a share of its width, at most so many studs and such a share of the way, so that no wave cuts its foot
 	Glow = 5.5, GlowMin = 0.05, GlowClear = 0.62, GlowOut = 0.45, -- the flare: width as a share of the radius, least width as a share of the distance, its transparency by night, and how it thins close by
-	-- what the sea paints into its own corners: how strongly a fire shines on the water, how far, how much of it comes from the slope that faces it; how much of it the dark water and the white foam take; Swap = studs over which the farthest of them fades for the next
-	Shine = { Fires = { 5, 7, 9, 12 }, Swap = 150, Power = 1.5, Wide = 1.1, Reach = 1500, Slope = 0.55, Full = 0.75, Water = 1.0, Foam = 2.6 },
+	-- what the sea paints into its own corners: how strongly a fire shines on the water, how far, how much of it comes from the slope that faces it; how much of it the dark water and the white foam take; Swap = studs over which the farthest of them fades for the next; Dark = share of it left beside the camera, growing to all of it between DarkFrom and DarkTo studs, so that the water round your own ship stays black
+	Shine = { Fires = { 5, 7, 9, 12 }, Swap = 150, Power = 1.5, Wide = 1.1, Reach = 1500, Slope = 0.55, Full = 0.75, Water = 1.0, Foam = 2.6, Dark = 0.28, DarkFrom = 90, DarkTo = 750 },
 	LampRange = 120, LampUp = 34, LampPower = 5, LampReach = 520, -- engine's longest light
 	FillAt = 60, FillEye = 0.6, FillUp = 34, FillPower = 8, -- the lamp that stands between what the camera looks at (your ship) and the nearest fires, so that hull and sails are lit from the right side however far the fire; FillEye = how much of its way goes to the eye instead, so that the sides you see are the lit ones
 	Flicker = 0.10, FlickerRate = 2.1,
 	Mark = {
 		Oil = 0.55, -- share of the strokes that are burning oil inside a pool; the rest draw its burning edge
 		Life = { 0.6, 1.15 }, Lift = 0.4, Rise = 0.004, -- seconds; studs over the water, and more by this share of the distance, because the drawn sea is coarser far off
-		OilLong = { 5, 20 }, OilWide = 0.13, RimLong = { 6, 15 }, RimWide = 0.12, Most = 0.055, Wide = 0.0045, -- a stroke is never longer than Most of its distance to the eye, never thinner than Wide of it
-		Tries = 4, Seen = 0.62, EyeNear = 45, -- places tried to find one in view, cosine of half the view's width, no stroke nearer to the eye than this
+		OilLong = { 5, 20 }, OilWide = 0.13, RimLong = { 6, 15 }, RimWide = 0.12, Most = 0.032, Wide = 0.0045, -- a stroke is never longer than Most of its distance to the eye, never thinner than Wide of it
+		Tries = 4, Seen = 0.62, EyeNear = 170, -- places tried to find one in view, cosine of half the view's width, no stroke nearer to the eye than this: close by they would read as sparks, and the flames show the edge there
 	},
 }
 

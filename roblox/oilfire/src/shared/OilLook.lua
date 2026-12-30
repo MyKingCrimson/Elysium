@@ -12,9 +12,9 @@ local TAU = 2 * math.pi
 local SEATS = 40 -- numbers kept apart for the flames of one patch
 
 -- x, y, z = the eye; fx, fy, fz = what the camera looks at; lx, lz = the level way it looks, one long; tan = tangent of half the field of view, wide = width over height of the screen.
-export type View = { x: number, y: number, z: number, fx: number, fy: number, fz: number, lx: number, lz: number, tan: number, wide: number }
+export type View = { x: number, y: number, z: number, fx: number, fy: number, fz: number, lx: number, lz: number, ly: number, lh: number, tan: number, wide: number }
 -- One standing flame: its foot in the water at x, y, z; w, h in studs; clear 0..1 how much of it is there; frame counted from 0.
-export type Card = { key: number, want: boolean, on: number, x: number, y: number, z: number, w: number, h: number, clear: number, frame: number, flip: boolean, pillar: boolean, dist: number, turn: number }
+export type Card = { key: number, want: boolean, on: number, x: number, y: number, z: number, w: number, h: number, clear: number, frame: number, flip: boolean, pillar: boolean, dist: number, pull: number, turn: number }
 export type Flare = { key: number, on: number, want: boolean, x: number, y: number, z: number, w: number, clear: number }
 -- A stroke on the water: middle, half its length as a vector, half its thickness as a vector.
 export type Mark = { kind: number, born: number, life: number, x: number, y: number, z: number, ax: number, ay: number, az: number, bx: number, bz: number, up: number, open: number }
@@ -37,7 +37,7 @@ function OilLook.new(level: number): any
 	local n = level + 1
 	local cards, flares, marks, lamps = {}, {}, {}, {}
 	for i = 1, LOOK.Flames[n] + LOOK.Pillars[n] do
-		cards[i] = { key = 0, want = false, on = 0, x = 0, y = 0, z = 0, w = 0, h = 0, clear = 0, frame = 0, flip = false, pillar = false, dist = 0, turn = i }
+		cards[i] = { key = 0, want = false, on = 0, x = 0, y = 0, z = 0, w = 0, h = 0, clear = 0, frame = 0, flip = false, pillar = false, dist = 0, pull = 0, turn = i }
 	end
 	for i = 1, LOOK.Flares do
 		flares[i] = { key = 0, on = 0, want = false, x = 0, y = 0, z = 0, w = 0, clear = 0 }
@@ -206,13 +206,20 @@ local function flames(self: any, dt: number, now: number, view: View, height: an
 		local sheet = if c.pillar then SHEETS.pillar else SHEETS.wall
 		-- flames breathe a little; never fast, never by much
 		local breath = 1 + 0.12 * noise(now * 0.7, id * 3.7 + s, 0.5)
-		local tall = sheet.tall * w * row.flare * breath * (0.75 + 0.5 * rnd(id, s + 80))
+		if c.pillar then
+			w *= 0.8 + 0.4 * rnd(id, 81) -- no two fires far off may look like the same stamp
+		end
+		local tall = sheet.tall * w * row.flare * breath * (if c.pillar then 0.62 + 0.85 * rnd(id, 80) else 0.75 + 0.5 * rnd(id, s + 80))
 		c.x, c.z, c.w, c.h, c.dist = x, z, w, tall, dist
-		local up = max(c.y + tall * 0.4 - view.y, view.y - c.y - tall, 0)
-		local eye = sqrt(dist * dist + up * up) - w * 0.25
+		-- how deep in the picture it is drawn (moved to the eye, see Toward): it must be gone before the camera passes through it, or it would vanish in one frame
+		local rise = c.y + tall * 0.43 - view.y
+		local whole = sqrt(dist * dist + rise * rise)
+		local pull = min(w * LOOK.Toward, LOOK.TowardMost, whole * LOOK.TowardShare)
+		local eye = ((dx * view.lx + dz * view.lz) * view.lh + rise * view.ly) * (1 - pull / max(whole, 1))
+		c.pull = pull
 		-- a dying fire gets smaller, not glassy
 		w, tall = w * sqrt(k), tall * sqrt(k)
-		local clear = c.on * smooth(k * 4) * smooth((eye - LOOK.EyeNear) / (LOOK.EyeFull - LOOK.EyeNear))
+		local clear = c.on * smooth(k * 4) * smooth((eye / max(w, LOOK.EyeLeast) - LOOK.EyeNear) / (LOOK.EyeFull - LOOK.EyeNear))
 		-- the whole of the oil may cover only so much of the screen: a flame right before the eye is drawn smaller, then all the lesser ones together
 		if clear > 0.02 then
 			local one = 0.62 * w * tall / max(screen * dist * dist, 1)
@@ -456,6 +463,12 @@ function OilLook.shineAt(list: { number }, x: number, y: number, z: number, nx: 
 		end
 	end
 	return sum / (1 + FULL * sum)
+end
+
+-- Share of the light the water shows at this place: black beside the eye, all of it far off.
+function OilLook.held(x: number, z: number, ex: number, ez: number): number
+	local d = sqrt((x - ex) * (x - ex) + (z - ez) * (z - ez))
+	return S.Dark + (1 - S.Dark) * smooth((d - S.DarkFrom) / (S.DarkTo - S.DarkFrom))
 end
 
 -- patches = by id; view = the eye; height(x, z, ahead?) = the water there now, or so many seconds from now; whirlAt(x, z) = the whirlpool that carries oil born there, or nil.

@@ -48,10 +48,14 @@ def save(out, name):
     fill = np.where(b[..., 3:] > 1e-4, b[..., :3] / np.maximum(b[..., 3:], 1e-4), np.array([.5, .04, .015])); rgb = np.where(al > .02, rgb, fill)
     full = np.zeros((1024, 1024, 4), np.float32); full[..., :3] = (.5, .04, .015); full[:out.shape[0], :out.shape[1]] = np.concatenate([rgb, al], -1)
     Image.fromarray((full * 255 + .5).astype(np.uint8)).save(f'{OUT}/oil_{name}.png', optimize=True); print(name, os.path.getsize(f'{OUT}/oil_{name}.png') // 1024, 'kB')
+def window(w, h):
+    """Nothing of a flame or its smoke may reach the border of its cell: it would show as a straight edge."""
+    x = (np.arange(w) + .5) / w; y = (np.arange(h) + .5) / h
+    return (ss(.0, .11, x) * ss(.0, .11, 1 - x) * ss(.0, .12, y)[:, None] * ss(.0, .035, 1 - y)[:, None])[..., None]
 def sheet(name, cols, rows, cw, ch, cell):
-    out = np.zeros((rows * ch, cols * cw, 4), np.float32)
+    out = np.zeros((rows * ch, cols * cw, 4), np.float32); soft = window(cw - 4, ch - 4)
     for f in range(48):
-        r, q = divmod(f, cols); out[r * ch + 2:(r + 1) * ch - 2, q * cw + 2:(q + 1) * cw - 2] = small(cell(f), cw - 4, ch - 4)
+        r, q = divmod(f, cols); out[r * ch + 2:(r + 1) * ch - 2, q * cw + 2:(q + 1) * cw - 2] = small(cell(f), cw - 4, ch - 4) * soft
     save(out, name)
 WALL, TOWER, TOWER2 = film('wall2'), film('tower'), film('tower2')
 def field(f):
