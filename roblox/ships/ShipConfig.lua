@@ -424,6 +424,35 @@ ShipConfig.Splash = {
 	Haze = { Long = 20, Tall = 17, Life = 2.4, Clear = 0.5, Shear = 0.35 }, -- the veil: half its length and its height on a hull of 100 studs, seconds, how dense at most, how much faster its top blows away
 }
 
+-- The water round a hull (ShipWash). Studs, seconds, studs/s; sizes are for a hull of 100 studs.
+ShipConfig.Wash = {
+	-- by quality: places along the bow where water leaves her, rows of it in the air, picture dots between two, skins, loose drops, cells across the window, dots of the foam's picture
+	Stations = { [0] = 8, 12, 20, 28 }, Rows = { [0] = 10, 16, 24, 32 }, Fine = { [0] = 3, 4, 4, 5 }, Skins = { [0] = 1, 1, 1, 2 }, Drops = { [0] = 0, 60, 200, 420 }, Cells = { [0] = 32, 64, 64, 128 }, Foam = { [0] = 64, 128, 256, 512 },
+	Window = 256, Astern = 46, -- width of the water that is worked out, and how far behind her middle its own middle lies
+	Reach = 0.42, Crowd = 1.25, -- share of her length along which she throws, places crowd towards the stem
+	Quick = 14, -- how soon a blow is felt
+	Cut = 1.5, Drop = 0.95, Flat = 0.42, Flare = 0.6, Most = 38, -- how hard parting the sea and falling into it push, a flat side, a flared one, the hardest throw
+	Up = 0.86, Out = 0.8, Keep = 0.42, -- which way it leaves, share of her way it keeps
+	Laps = 0.8, Pile = 0.012, PileMost = 5.5, Broad = 5.2, Off = 1.6, Rises = 16, -- slower than this nothing moves; the sea piling up at her side: how much for the square of a throw, most, breadth, how far out, how fast
+	Froth = 0.05, Drags = 0.55, -- how much rubbing at the planks foams, how it is shoved aside
+	Lands = 0.34, Mark = 3.4, Slides = 0.45, -- a bit of water coming down: its foam, how wide, share of its way it goes on
+	Rail = 0.04, Aboard = 0.004, Drain = 3.6, -- bulwark over the deck in beams, water a bit brings on deck, seconds until a flooded deck is dry
+}
+
+-- Her shape at the waterline, from the model or, without one, from length and beam.
+function ShipConfig.lines(id: string): any
+	local mine = ShipConfig.Lines[id]
+	if mine then
+		return mine
+	end
+	local h = ShipConfig.hull(id)
+	local low, high = {}, {}
+	for i, share in { 0.08, 0.5, 0.8, 0.95, 1, 1, 0.95, 0.85, 0.6 } do
+		low[i], high[i] = h.beam * 0.46 * share, h.beam * 0.5 * (share + (1 - share) * 0.35)
+	end
+	return { x = 0, y = (h.sit or ShipConfig.Sim.Sit) * h.draft, up = h.beam * 0.15, bow = -h.length * 0.46, stern = h.length * 0.46, low = low, high = high }
+end
+
 -- What the captain calls the stage she is under.
 function ShipConfig.stageName(id: string, sail: number): string
 	return ShipConfig.hull(id).rowed and ShipConfig.Strokes[sail] or ShipConfig.Sails[sail].name

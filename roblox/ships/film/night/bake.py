@@ -1,5 +1,5 @@
 """The hands of a film scene, moved by the game's own SailorPose.lua. python3 bake.py <scene.json> <out.bin>
-scene.json: { frames, from, sway: [[side, fore] per frame, in the ship's space], crew: [{ who, yaw, job, ph, at, hold, to: job to change to, when }] }
+scene.json: { frames, from, times? (seconds per frame), sway: [[side, fore] per frame, in the ship's space], crew: [{ who, yaw, job, ph, at, hold, to: job to change to, when }] }
 out.bin: float32, for each frame, hand and piece: position, then the three axes (x, y, z), relative to the hand's own place on deck."""
 import json, os, struct, subprocess, sys, tempfile
 import numpy as np
@@ -13,7 +13,7 @@ def bake(scene):
     src = 'local DECK = require("./ShipDeck")\n' + read(SHIPS + '/ui-lab/roblox_stub.luau')
     src += '\nlocal DATA = (function()\n' + read(SHIPS + '/SailorData.lua') + '\nend)()\nlocal POSE = (function() local script = { Parent = { WaitForChild = function() return "d" end } } local function require() return DATA end\n' + read(SHIPS + '/SailorPose.lua') + '\nend)()\nlocal S = ' + lua(scene) + '''
 for f = 0, S.frames - 1 do
-	local t, line, tilt = S.from + f / 24, {}, S.sway[math.min(f + 1, #S.sway)]
+	local t, line, tilt = S.times and S.times[f + 1] or S.from + f / 24, {}, S.sway[math.min(f + 1, #S.sway)]
 	for _, c in S.crew do
 		local h = c.hold local d = DATA[c.who] -- hold: { hull, sail, rudder }: a rower or whoever has the tiller, hands where ShipDeck.grip puts them
 		local pose = POSE.at(c.job, t, c.ph, h and DECK.grip(h.hull, { x = c.at[1], y = c.at[2], z = c.at[3], yaw = c.yaw, oar = h.oar }, d.h, d.w, t + (h.at or 0), h.sail, h.rudder))

@@ -95,4 +95,8 @@ module.exports={
  E.wet_cog=go('one_cog',[-96,14,56,14],[14,0],20,[2.506,49,-14992,1686],STORM);
  E.wet_longship=go('one_longship',[-104,12,-54,9],[16,0],24,[3.292,48.2,-15043,1821],STORM);
  // the same from the captain's own place (ShipCamera)
- E.wet_wheel=go('see_longship',E.see_longship.helm,E.see_longship.at,24,[3.292,48.2,-15043,1821],{...STORM,az:75,el:44},{fov:70});E.wet_wheel.stick=.75}
+ E.wet_wheel=go('see_longship',E.see_longship.helm,E.see_longship.at,24,[3.292,48.2,-15043,1821],{...STORM,az:75,el:44},{fov:70});E.wet_wheel.stick=.75;
+ // the longship alone, her bow close by (30 pictures a second, a second of it four times slower), and from the captain's place
+ const fine={n:120,c:6.4/3,gl:null,g:{}};
+ E.wash_bow={...go('one_longship',[-92,7,-44,5],[24,-4],24,[3.292,48.2,-15043,1821],STORM,{lead:3.4,fov:52}),...fine,pace:[4,1,50,170]};
+ E.wash_helm={...go('see_longship',E.see_longship.helm,E.see_longship.at,24,[3.292,48.2,-15043,1821],{...STORM,az:75,el:44},{fov:70,lead:2.6}),...fine,pace:[4,4,0,0]};E.wash_helm.stick=.75}

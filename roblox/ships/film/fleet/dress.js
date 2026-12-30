@@ -34,7 +34,7 @@ window.dress=async(j,s)=>{const k=K,T=k.T,by={};j.traverse(q=>{by[q.name]=q});co
  const BK=[.26,.26,.168,.13,.33],bpull=g=>3*cl((g-.2)/.4)*cl((1.7-g)/.4);
  const R=f=>window.ride[Math.max(0,Math.min(window.ride.length-1,f))]||[0,0,0,0,0],wet=[],v0=s.ship.v;
  // what her hull throws up, from the game's own code (water.js)
- splashIn(s);wet.push(t=>splashAt(t));
+ wet.push(t=>{if(window.washAt)washAt(t)});
  // the net swings late from its boom (ShipView, swingNet)
  let net;if(o.net){const A=new T.Vector3(5.67,15.4,-.27),ax=new T.Vector3(12.69,19.44,4.32).sub(A).normalize(),H=[];let a=0,sp=0;for(let f=0;f<window.ride.length*1;f++){const r=R(f),pl=new T.Vector3(0,-1,0).applyEuler(new T.Euler(-r[1],0,r[2]));const D=ax.z*pl.x-ax.x*pl.z;if(!f)a=D*.4;for(let i=0;i<4;i++){sp+=((D-a)*5-sp*.7)/96;a+=sp/96}H.push(a)}
   net=['RopeNet','RopeFloats'].map(n=>by[n]).filter(Boolean).map(m=>{const g=new T.Group();g.position.copy(A);j.add(g);m.position.sub(A);g.add(m);return g});net.go=t=>{const a=H[Math.max(0,Math.min(H.length-1,Math.round(t*24)))];for(const g of net)g.quaternion.setFromAxisAngle(ax,a)}}
@@ -43,6 +43,7 @@ window.dress=async(j,s)=>{const k=K,T=k.T,by={};j.traverse(q=>{by[q.name]=q});co
   if(o.row)for(const [n,sd] of[['OarPort',-1],['OarStarboard',1]]){const m=by[n],[s,d]=oar(t+(o.row.at||0),o.row.sail,o.row.rudder||0,sd);m.quaternion.setFromAxisAngle(new T.Vector3(0,1,0),sd*s).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),-sd*d))}
    // she runs on in the pull (ShipSim: Surge)
   if(o.row){const d=-1.9*Math.cos(((t+(o.row.at||0))/3.2)*6.2832+.42);j.position.z=j0.z-d*Math.min(1,v0/12)}
-  for(const w of wet)w(t);if(net)net.go(t);
+  if(net)net.go(t);
  if(o.helm&&by.Tiller)by.Tiller.rotation.y=-.45*o.helm};
- const was=window.step2;window.step2=(t=0)=>{was(t);move(t);j.updateWorldMatrix(true,true);work(t);if(o.each)o.each(t)}};
+ // the scene's own seconds: a slowed part moves her people and oars slowly too
+ const real=t=>(R(Math.round(t*24))[10]??t);const was=window.step2;window.step2=(t=0)=>{was(t);move(real(t));for(const w of wet)w(t);j.updateWorldMatrix(true,true);work(t);if(o.each)o.each(t)}};
