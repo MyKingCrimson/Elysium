@@ -12,6 +12,9 @@
 -- handful of attribute updates instead of a stream of values.
 --
 -- WeatherData.current() -> one table with every field of STATES blended.
+-- WeatherData.setRegion(name, state, share(x, z) -> 0..1) -> on this client, a place with weather of its own (nil state takes it
+--   away). current() then reads the weather where the camera is; the server and everybody elsewhere keep the world's.
+-- WeatherData.regionShare(x, z) -> 0..1, state name: how much of such a place lies here.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -95,6 +98,40 @@ function WeatherData.blend(a, b, alpha)
 	return out
 end
 
+type Region = { state: string, share: (number, number) -> number }
+local regions: { [string]: Region } = {}
+
+function WeatherData.setRegion(name: string, state: string?, share: ((number, number) -> number)?)
+	regions[name] = if state and share then { state = state, share = share } else nil
+end
+
+function WeatherData.regionShare(x: number, z: number): (number, string?)
+	local most, state = 0, nil
+	for _, r in regions do
+		local s = r.share(x, z)
+		if s > most then
+			most, state = s, r.state
+		end
+	end
+	return most, state
+end
+
+-- Pulls the world's weather towards that of the place the camera is in.
+local function regional(w: any): any
+	local cam = workspace.CurrentCamera
+	if not cam then return w end
+	local at = cam.CFrame.Position
+	local share, state = WeatherData.regionShare(at.X, at.Z)
+	if not state or share <= 0 then return w end
+	local S = STATES[state]
+	for _, k in ipairs(NUMERIC) do
+		w[k] += (S[k] - w[k]) * share
+	end
+	w.from, w.to, w.alpha = w.name, state, share
+	w.name = share < 0.5 and w.name or state
+	return w
+end
+
 -- The weather right now, as every client sees it.
 function WeatherData.current(t: number?)
 	local now = t or workspace:GetServerTimeNow()
@@ -107,6 +144,7 @@ function WeatherData.current(t: number?)
 	w.windDir = Vector3.new(math.cos(ang), 0, math.sin(ang))
 	w.wet = ReplicatedStorage:GetAttribute("W_Wet") or 0
 	w.fogBoost = ReplicatedStorage:GetAttribute("W_FogBoost") or 0
+	if next(regions) then return regional(w) end
 	return w
 end
 

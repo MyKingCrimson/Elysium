@@ -27,6 +27,8 @@
 --   WindField.vector(x, z) -> Vector3 wind at that spot
 --   WindField.direction() -> dx, dz (unit, eased)
 --   WindField.level() -> 0..1 how gusty this moment is at the camera (for sound)
+--   WindField.setLocal(fn(x, z) -> vx, vz, share 0..1) -> a place with a wind of its own (the great whirlpool); nil takes it away
+--   WindField.localShare(x, z) -> 0..1 how much of that wind blows here
 
 local WindField = {}
 
@@ -101,8 +103,18 @@ local function sample(x, z, px, pz, t)
 	return rhythm(t - along / CFG.FrontSpeed + ragged)
 end
 
--- Wind speed (studs/s) at a spot.
-function WindField.at(x, z, t)
+local ownWind -- a place's own wind, see setLocal
+function WindField.setLocal(fn)
+	ownWind = fn
+end
+
+function WindField.localShare(x, z)
+	if not ownWind then return 0 end
+	local _, _, share = ownWind(x, z)
+	return share
+end
+
+local function worldAt(x, z, t)
 	t = t or now()
 	local r = sample(x, z, patX, patZ, t)
 	if fade < 1 then
@@ -111,9 +123,26 @@ function WindField.at(x, z, t)
 	return math.max(0, base * dayMul * r)
 end
 
+local function blended(x, z, t)
+	local s = worldAt(x, z, t)
+	local wx, wz = dirX * s, dirZ * s
+	if ownWind then
+		local vx, vz, share = ownWind(x, z)
+		wx, wz = wx + (vx - wx) * share, wz + (vz - wz) * share
+	end
+	return wx, wz
+end
+
+-- Wind speed (studs/s) at a spot.
+function WindField.at(x, z, t)
+	if not ownWind then return worldAt(x, z, t) end
+	local wx, wz = blended(x, z, t)
+	return math.sqrt(wx * wx + wz * wz)
+end
+
 function WindField.vector(x, z)
-	local s = WindField.at(x, z)
-	return Vector3.new(dirX * s, 0, dirZ * s)
+	local wx, wz = blended(x, z)
+	return Vector3.new(wx, 0, wz)
 end
 
 function WindField.direction()

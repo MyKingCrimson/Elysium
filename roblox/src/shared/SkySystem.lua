@@ -280,7 +280,7 @@ local CFG = {
 		},
 	},
 	-- lightning's light: safe for people sensitive to flashing (never more than PerSecond brightenings in any second)
-	Flash = { PerSecond = 3, Window = 1.05, Fade = 0.3, Most = 1.5, Reduced = 0.33 }, -- Window: the second PerSecond counts in, with a frame or two to spare; Fade: seconds from full to dark; Reduced: share under the player's reduced-motion setting
+	Flash = { PerSecond = 3, Window = 1.05, Fade = 0.3, DirectFade = 0.14, Most = 1.5, Reduced = 0.33 }, -- Window: the second PerSecond counts in, with a frame or two to spare; Fade: seconds from full to dark; Reduced: share under the player's reduced-motion setting
 	SkyTint = 0.4, -- share of the painted sky's haze colour in the outdoor light under a fully grey weather
 	GreyDesaturate = 0.28, -- saturation a fully grey weather takes off the grade
 	SkyDrift = { DegreesPerMinute = 0.6, Step = 0.02, North = -math.pi / 2 }, -- Step: smallest turn (degrees) worth writing; North: from the world's -Z to the painting's (measured on photos, Dec 24)
@@ -1312,6 +1312,7 @@ end
 -- State
 ---------------------------------------------------------------------------
 local flashLevel = 0
+local flashDirect = 0 -- the part of the flash that comes from the sun's or moon's side, in Lighting.Brightness
 local flashTimes: { number } = {} -- when the last few flashes came (at most PerSecond)
 local lookUp = 0 -- 0 looking level .. 1 looking up, smoothed
 local skyDrift = 0 -- degrees the skybox is turned
@@ -1326,15 +1327,17 @@ local skyObj, atmo, clouds, grade
 local lastPhase = 0
 local folder
 
--- Lightning: brief flash, 0..1 (several flashes stack, capped; one too many within a second is dropped).
-function Sky.flash(strength)
+-- Lightning: brief flash, 0..1 (direct = light from the sun's or moon's side as well, so that slopes and waves show their shape; several flashes stack, capped; one too many within a second is dropped).
+function Sky.flash(strength, direct)
 	local F, t = CFG.Flash, os.clock()
 	if #flashTimes >= F.PerSecond then
 		if t - flashTimes[1] < F.Window then return end
 		table.remove(flashTimes, 1)
 	end
 	table.insert(flashTimes, t)
-	if GuiService.ReducedMotionEnabled then strength *= F.Reduced end
+	direct = direct or 0
+	if GuiService.ReducedMotionEnabled then strength *= F.Reduced; direct *= F.Reduced end
+	flashDirect = math.max(flashDirect, direct)
 	flashLevel = math.min(F.Most, flashLevel + strength)
 end
 
@@ -1804,6 +1807,8 @@ local function step(dt)
 	stepMeteors(cam, dt, visible * nightLevel, st.seasonProgress < 1 / WorldTime.CFG.SeasonCycles)
 
 	flashLevel = math.max(0, flashLevel - dt / CFG.Flash.Fade)
+	flashDirect *= math.exp(-dt / CFG.Flash.DirectFade)
+	if flashDirect < 0.01 then flashDirect = 0 end
 	if override then
 		-- a city sets its own light: tint the far land from what it set
 		if CFG.Horizon.Enabled then
@@ -1849,7 +1854,7 @@ local function step(dt)
 		amb = amb:Lerp(LOOK.Lightning.Ambient, f * 0.8)
 		out = out:Lerp(LOOK.Lightning.Outdoor, f * 0.8)
 	end
-	Lighting.Brightness = bright * lightDip
+	Lighting.Brightness = bright * lightDip + flashDirect
 	Lighting.Ambient = amb
 	Lighting.OutdoorAmbient = out
 	Lighting.ColorShift_Top = shift
