@@ -19,7 +19,7 @@ def local(M, HD, PA):
     return np.einsum("ij,fnjk,lk->fnil", C, r, C), d @ C.T * SC
 
 
-def tol(n): return .06 if n == "Body" else .12 if n[:3] == "Leg" else .25 if n[:3] in ("Arm", "For", "Cla", "Cor") else .5   # degrees: these limbs are eighty studs long
+def tol(n): return .06 if n == "Body" else .12 if n[:3] == "Leg" else .25 if n[:3] in ("Arm", "For", "Cla", "Cor") else 5 if n[:3] == "Cru" else .5   # degrees: these limbs are eighty studs long
 
 
 def pack(q, d, NM):
@@ -27,8 +27,9 @@ def pack(q, d, NM):
     for i, n in enumerate(NM):
         a = q[:, i].copy()
         for f in range(1, len(a)): a[f] *= np.sign((a[f] * a[f - 1]).sum() + 1e-12)
-        k = key.keep(a, np.radians(tol(n)) / 2, True, 120) if len(a) > 1 else np.array([0]); e = d[:, i]; kd = []; assert np.abs(e).max() < 127, (n, np.abs(e).max())
-        if np.abs(e).max() > .03: kd = key.keep(e.copy(), .03, False, 120) if len(a) > 1 else np.array([0])
+        k = key.keep(a, np.radians(tol(n)) / 2, True, 900 if n[:3] == "Cru" else 120) if len(a) > 1 else np.array([0]); e = d[:, i]; kd = []; assert np.abs(e).max() < 127, (n, np.abs(e).max())
+        near = .14 if n[:3] == "Cru" else .03                                                # rubble in the air: nobody sees a quarter of a stud
+        if np.abs(e).max() > .03: kd = key.keep(e.copy(), near, False, 900 if n[:3] == "Cru" else 120) if len(a) > 1 else np.array([0])
         if np.abs(a - a[0]).max() < .0004: k = k[:1]
         o += struct.pack("<HHH", i, len(k), len(kd))
         for f in k: w, *v = a[f]; o += struct.pack("<Hhhh", int(f) | (0x8000 if w < 0 else 0), *[int(round(z * 32767)) for z in v])
