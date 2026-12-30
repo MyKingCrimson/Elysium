@@ -92,7 +92,7 @@ function ShipWash.step(self: any, s: any, sea: SeaAt, dt: number)
 	self.time += dt
 	local n, line, hull, sheet, window, slow = self.n, self.line, self.hull, self.sheet, self.window, self.slow
 	local fx, fz, rx, rz = -sin(s.yaw), -cos(s.yaw), cos(s.yaw), -sin(s.yaw)
-	local way = max(s.u, 0)
+	local way, heavy = max(s.u, 0), 1 + C.Great * max(self.size - C.GreatFrom, 0)
 	local _, mx, mz = sea(s.x, s.z)
 	window:move(mx - fx * C.Astern, mz - fz * C.Astern)
 	local rail = hull.deck - line.y + C.Rail * hull.beam
@@ -126,8 +126,8 @@ function ShipWash.step(self: any, s: any, sea: SeaAt, dt: number)
 				fore = max(fore, -self.z[i])
 			end
 			local wet = smooth((sunk + 0.35 * hull.draft) / (0.5 * hull.draft))
-			local p = (min(way * self.wide[i] * C.Cut, C.Parts * slow) + max(self.into[c], 0) * (C.Flat + C.Flare * self.flare[i]) * C.Drop) * (1 - 0.4 * smooth(k / C.Reach)) * (1 - smooth((k / C.Reach - 0.55) / 0.45)) * wet
-			p = min(p, C.Most * slow) * (1 + C.Uneven * low)
+			local p = (min(way * self.wide[i] * C.Cut, C.Parts * slow) + max(self.into[c], 0) * (C.Flat + C.Flare * self.flare[i]) * C.Drop * heavy) * (1 - 0.4 * smooth(k / C.Reach)) * (1 - smooth((k / C.Reach - 0.55) / 0.45)) * wet
+			p = min(p, C.Most * slow * (1 + 0.5 * (heavy - 1))) * (1 + C.Uneven * low)
 			p = self.push[c] + (p - self.push[c]) * min(dt * (p > self.push[c] and 22 + 12 * low or 9), 1)
 			if i > 1 then
 				p = min(p, self.push[c - 1] * 1.1 + 2 * slow) -- the stem cuts in first, the blow runs aft along her side

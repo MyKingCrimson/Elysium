@@ -146,14 +146,14 @@ def far(id):
 
 
 # ---------------------------------------------------------------- on the sea bed
-RELICS = {"whiteoak": ("Carving", 75, 1), "ironside": ("PlatesWorn", 60, .55), "jaeger": ("Bone", 48, .62)}  # what one knows her by, still on her: mesh, no higher than, share of the small pieces that stayed
+RELICS = {"whiteoak": ("Fern", 75, 1), "ironside": ("PlatesWorn", 60, .55), "jaeger": ("Bone", 48, .62)}  # what one knows her by, still on her: mesh, no higher than, share of the small pieces that stayed
 
 
 def relics(id, k, broke, q):
     """Her fern, plates or bones as they lie with each half: whole pieces of the ready ship, the small ones thinned out."""
     if id not in RELICS: return
     name, top, stay = RELICS[id]; full = ready(id).meshes
-    for src in {name, "Plates"} if id == "ironside" else {name}:
+    for src in {"ironside": (name, "Plates"), "jaeger": (name, "Socket")}.get(id, (name,)):
         m = full[src]; up = list(range(len(m.v)))
         def root(i):
             while up[i] != i: up[i] = up[up[i]]; i = up[i]
@@ -165,8 +165,8 @@ def relics(id, k, broke, q):
         for n in piece.values():
             v = np.array([m.v[i] for j in n for i in m.f[j]]); mid, size = (v.min(0) + v.max(0)) / 2, (v.max(0) - v.min(0)).max()
             if v[:, 1].max() > top or (id == "whiteoak" and mid[2] > 0): continue
-            if (id == "ironside" and v[:, 1].min() > 18) or (id == "jaeger" and size < 9 and mid[2] > -75 and (v[:, 1].min() > 22 or q.random() < .6)): continue  # nothing to lie on
-            if q.random() > (stay if size < 40 or id == "jaeger" and abs(mid[2]) < 60 else 1) or (id == "whiteoak" and size < 6 and n[0] % 3): continue
+            if (id == "ironside" and v[:, 1].min() > 18) or (id == "jaeger" and mid[2] > 80) or (id == "jaeger" and src == name and size < 9 and mid[2] > -75 and (v[:, 1].min() > 22 or q.random() < .6)): continue  # nothing to lie on
+            if src != "Socket" and q.random() > (stay if size < 40 or id == "jaeger" and abs(mid[2]) < 60 else 1) or (id == "whiteoak" and size < 6 and n[0] % 3): continue
             yield m, n, mid[2] / k < broke
 def wreck(id):
     """She lies in two halves, her ribs bare where she broke. Each half stands on its own keel at y 0 and falls to its own side."""

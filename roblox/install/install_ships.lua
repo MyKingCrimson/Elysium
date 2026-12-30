@@ -47,6 +47,7 @@ export type Hull = {
 	ram: number?, -- how hard she rams against other hulls of her weight and way
 	rowed: boolean?, -- oars instead of sails: no wind, no mast to lose, no cloth to tear
 	sit: number?, -- how deep she rides, where Sim.Sit would put a small boat's boards under water
+	falls: number?, -- instead of Sim.AirWeight: a great hull drops off a crest and lies in the sea again at once
 	bank: Bank?, -- a sailing ship's oars
 	oarlock: Vec?, tiller: Vec?, -- the place the oars turn on (starboard; port is its mirror), and the place of the tiller's post
 }
@@ -251,7 +252,7 @@ ShipConfig.Hulls = {
 			{ id = "bow", min = v(-16, -9.9, -66), max = v(16, 26, -31) },
 			{ id = "waist", min = v(-20.2, -9.9, -31), max = v(20.2, 18, 34) },
 			{ id = "stern", min = v(-16, -9.9, 34), max = v(16, 36, 66) },
-		}, beachable = false, oars = 0, craftable = true, sit = 0.2,
+		}, beachable = false, oars = 0, craftable = true, sit = 0.4, falls = 2,
 	},
 	Ironside = {
 		name = "Ashen ironside", lore = "Hardwood under iron tempered in the volcano. A roof of plates keeps the ash off her crew, and everything else.",
@@ -268,7 +269,7 @@ ShipConfig.Hulls = {
 			{ id = "bow", min = v(-13, -10.9, -73), max = v(13, 20, -48) },
 			{ id = "waist", min = v(-22, -10.9, -48), max = v(22, 26, 39) },
 			{ id = "stern", min = v(-17, -10.9, 39), max = v(17, 38, 73) },
-		}, beachable = false, oars = 0, craftable = true, sit = 0.1,
+		}, beachable = false, oars = 0, craftable = true, sit = 0.5, falls = 2,
 	},
 	Jaeger = {
 		name = "Jaeger", lore = "The working fleet of Siren's End: a dark hull carried in the ribs of a dwarf whale, built by the bone-shipwrights.",
@@ -288,7 +289,7 @@ ShipConfig.Hulls = {
 			{ id = "bow", min = v(-16, -11.2, -80), max = v(16, 28, -46) },
 			{ id = "waist", min = v(-21.2, -11.2, -46), max = v(21.2, 21, 39) },
 			{ id = "stern", min = v(-18, -11.2, 39), max = v(18, 38, 83) },
-		}, beachable = false, oars = 0, craftable = true, sit = 0.2,
+		}, beachable = false, oars = 0, craftable = true, sit = 0.45, falls = 2,
 	},
 } :: { [string]: Hull }
 -- Not here on purpose: Titans (six survive, one per house, none may be built without a
@@ -438,9 +439,9 @@ ShipConfig.Lines = {
 	Lifter = { x = 16.2, y = 1.14, up = 5.40, bow = -42.7, stern = 42.5, low = { 2.0, 3.9, 5.6, 6.2, 6.2, 6.2, 5.7, 4.9, 2.2 }, high = { 2.2, 4.5, 5.3, 5.7, 5.7, 5.7, 5.4, 4.0, 1.6 } },
 	Cog = { x = 0, y = 2.19, up = 4.32, bow = -42.5, stern = 40.6, low = { 7.1, 11.8, 15.6, 16.4, 16.6, 16.5, 15.9, 13.3, 7.2 }, high = { 8.6, 14.2, 15.6, 16.4, 16.6, 16.5, 15.9, 14.9, 9.1 } },
 	Longship = { x = 0, y = -0.65, up = 2.64, bow = -51.4, stern = 51.4, low = { 1.0, 4.0, 5.9, 6.9, 7.0, 6.9, 6.0, 4.1, 1.0 }, high = { 3.0, 7.1, 9.3, 10.5, 10.5, 10.5, 9.6, 7.2, 3.0 } },
-	WhiteOak = { x = 0, y = 1.98, up = 5.85, bow = -65.1, stern = 66.1, low = { 6.5, 13.3, 17.6, 19.1, 19.3, 19.2, 18.0, 14.8, 7.6 }, high = { 9.7, 15.9, 18.7, 20.4, 20.4, 20.3, 19.0, 16.5, 11.1 } },
-	Ironside = { x = 0, y = 1.09, up = 5.27, bow = -83.5, stern = 75.5, low = { 8.6, 17.6, 21.2, 22.9, 23.1, 23.0, 22.4, 20.8, 16.3 }, high = { 5.1, 14.4, 18.6, 20.3, 20.5, 20.5, 19.6, 17.3, 15.5 } },
-	Jaeger = { x = 0, y = 2.24, up = 6.75, bow = -76.4, stern = 81.4, low = { 7.4, 14.7, 18.8, 21.0, 21.0, 20.9, 19.3, 17.9, 12.3 }, high = { 11.2, 17.7, 20.8, 21.2, 21.2, 21.2, 21.3, 20.2, 17.2 } },
+	WhiteOak = { x = 0, y = 3.95, up = 5.85, bow = -65.9, stern = 66.9, low = { 8.2, 14.1, 18.4, 20.4, 20.7, 20.5, 18.8, 15.5, 8.3 }, high = { 9.7, 15.7, 18.5, 19.6, 19.8, 19.7, 18.9, 16.1, 10.6 } },
+	Ironside = { x = 0, y = 5.45, up = 5.27, bow = -79.1, stern = 76.8, low = { 8.3, 15.4, 19.1, 20.6, 20.8, 20.7, 19.8, 17.9, 16.0 }, high = { 4.3, 12.6, 16.0, 17.7, 17.9, 17.8, 16.6, 14.3, 11.9 } },
+	Jaeger = { x = 0, y = 5.04, up = 4.75, bow = -78.3, stern = 82.4, low = { 8.7, 15.8, 19.5, 21.5, 21.6, 21.5, 20.9, 19.1, 14.9 }, high = { 10.5, 16.8, 19.7, 21.0, 21.0, 20.9, 20.5, 20.1, 17.4 } },
 } :: { [string]: { x: number, y: number, up: number, bow: number, stern: number, low: { number }, high: { number } } }
 
 -- The water round a hull (ShipWash). Studs, seconds, studs/s; sizes are for a hull of 100 studs.
@@ -452,6 +453,7 @@ ShipConfig.Wash = {
 	Quick = 14, -- how soon a blow is felt
 	Parts = 13, -- parting a flat sea never throws harder than this: she has to fall into it
 	Cut = 1.5, Drop = 1.35, Flat = 0.5, Flare = 0.6, Most = 34, -- how hard parting the sea and falling into it push, a flat side, a flared one, the hardest throw
+	Great = 1.1, GreatFrom = 1.15, -- a hull longer than this many hundred studs falls into the sea with so much more weight for every hundred more
 	Gap = { [0] = 5, 3.4, 2.2, 1.5 }, Points = { [0] = 8, 12, 18, 24 }, After = 1.9, Spills = { [0] = 8, 12, 20, 26 }, -- the wave she throws aside: studs between two slices, bits in one, how many times the stretch she throws along it lasts; places where a deck runs off
 	Tilts = 0.3, Uneven = 0.28, -- so much deeper on one side (in beams) counts as leaning hard; how much more that side throws
 	Laps = 0.8, Pile = 0.012, PileMost = 6, Broad = 10, Off = 3, Rises = 16, -- slower than this nothing moves; the sea piling up at her side: how much for the square of a throw, most, breadth, how far out, how fast
@@ -705,7 +707,7 @@ function ShipSim.step(s: State, input: Input, sea: Sea, wind: Wind, dt: number)
 	rise += slopeF * s.u -- the ship runs into the slope
 	local deep = s.vy < rise and max(lift / points - C.DeepFrom, 0) * C.Deep or 0
 	-- a light boat that flew off a great wave is caught over several steps, never in one
-	s.vy += min(g * (lift / points * C.Buoyancy - 1 - C.AirWeight * (1 - wet)) - (s.vy - rise) * C.HeaveDamping * (wet * 2 + deep), C.Catch) * dt
+	s.vy += min(g * (lift / points * C.Buoyancy - 1 - (hull.falls or C.AirWeight) * (1 - wet)) - (s.vy - rise) * C.HeaveDamping * (wet * 2 + deep), C.Catch) * dt
 	local inertia = 0.34 -- radius of gyration squared over half length squared
 	s.vp += (g * pitchPush / points / (halfL * inertia * 2.2) - s.vp * C.PitchDamping * (0.35 + wet)) * dt
 	local windLean = 0
@@ -4309,7 +4311,7 @@ function ShipWash.step(self: any, s: any, sea: SeaAt, dt: number)
 	self.time += dt
 	local n, line, hull, sheet, window, slow = self.n, self.line, self.hull, self.sheet, self.window, self.slow
 	local fx, fz, rx, rz = -sin(s.yaw), -cos(s.yaw), cos(s.yaw), -sin(s.yaw)
-	local way = max(s.u, 0)
+	local way, heavy = max(s.u, 0), 1 + C.Great * max(self.size - C.GreatFrom, 0)
 	local _, mx, mz = sea(s.x, s.z)
 	window:move(mx - fx * C.Astern, mz - fz * C.Astern)
 	local rail = hull.deck - line.y + C.Rail * hull.beam
@@ -4343,8 +4345,8 @@ function ShipWash.step(self: any, s: any, sea: SeaAt, dt: number)
 				fore = max(fore, -self.z[i])
 			end
 			local wet = smooth((sunk + 0.35 * hull.draft) / (0.5 * hull.draft))
-			local p = (min(way * self.wide[i] * C.Cut, C.Parts * slow) + max(self.into[c], 0) * (C.Flat + C.Flare * self.flare[i]) * C.Drop) * (1 - 0.4 * smooth(k / C.Reach)) * (1 - smooth((k / C.Reach - 0.55) / 0.45)) * wet
-			p = min(p, C.Most * slow) * (1 + C.Uneven * low)
+			local p = (min(way * self.wide[i] * C.Cut, C.Parts * slow) + max(self.into[c], 0) * (C.Flat + C.Flare * self.flare[i]) * C.Drop * heavy) * (1 - 0.4 * smooth(k / C.Reach)) * (1 - smooth((k / C.Reach - 0.55) / 0.45)) * wet
+			p = min(p, C.Most * slow * (1 + 0.5 * (heavy - 1))) * (1 + C.Uneven * low)
 			p = self.push[c] + (p - self.push[c]) * min(dt * (p > self.push[c] and 22 + 12 * low or 9), 1)
 			if i > 1 then
 				p = min(p, self.push[c - 1] * 1.1 + 2 * slow) -- the stem cuts in first, the blow runs aft along her side

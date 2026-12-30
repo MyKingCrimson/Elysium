@@ -20,9 +20,10 @@ def cut(T, y, x0):
 for name, f in FILES.items():
     if not os.path.exists(f'{sys.argv[1]}/{f}.glb'): continue
     h = cfg[cfg.index('\n\t%s = {' % name):][:2600]; num = lambda k: float(re.search(r'\b%s = (-?[\d.]+)' % k, h).group(1)); T = tris(f'{sys.argv[1]}/{f}.glb')
-    x0 = 16.2 if name == 'Lifter' else 0; y0 = (num('sit') if ' sit = ' in h.split('\n\t}')[0] else .43) * num('draft'); rows = []; ends = None
-    for y in (y0, y0 + max(num('deck') * .5, num('beam') * .12)):
-        x, z = cut(T, y, x0)
-        if ends is None: ends = (z.min(), z.max())
-        S = np.linspace(*ends, 9); w = (ends[1] - ends[0]) / 14; rows.append([max([float(q) for q in x[abs(z - s) < w]] or [0]) for s in S])
-    print('\t%s = { x = %g, y = %.2f, up = %.2f, bow = %.1f, stern = %.1f, low = { %s }, high = { %s } },' % (name, x0, y0, max(num('deck') * .5, num('beam') * .12), ends[0], ends[1], ', '.join('%.1f' % v for v in rows[0]), ', '.join('%.1f' % v for v in rows[1])))
+    x0 = 16.2 if name == 'Lifter' else 0; y0 = (num('sit') if ' sit = ' in h.split('\n\t}')[0] else .43) * num('draft'); up = max(num('deck') * .5, num('beam') * .12)
+    def row(y, ends=None):
+        x, z = cut(T, y, x0); ends = ends or (z.min(), z.max()); S = np.linspace(*ends, 9); w = (ends[1] - ends[0]) / 14
+        return ends, [max([float(q) for q in x[abs(z - s) < w]] or [0]) for s in S]
+    ends, low = row(y0); high = row(y0 + up, ends)[1]
+    while min(high) == 0 and up > 2: up -= .4; high = row(y0 + up, ends)[1]  # above her painted planks there is nothing to measure
+    print('\t%s = { x = %g, y = %.2f, up = %.2f, bow = %.1f, stern = %.1f, low = { %s }, high = { %s } },' % (name, x0, y0, up, *ends, ', '.join('%.1f' % v for v in low), ', '.join('%.1f' % v for v in high)))

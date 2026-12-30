@@ -64,6 +64,9 @@ def paint(out):
     px, py = xx * 4, yy * 4 + .5 * (np.floor(xx * 4) % 2); ex, ey = np.minimum(px % 1, 1 - px % 1), np.minimum(py % 1, 1 - py % 1)
     c = mix((.62, .60, .58), (1.0, 1.0, .98), np.clip(.5 * noise(40, 9) + .5 * noise(9, 10, (.6, 5)), 0, 1)); c *= (1 - .5 * np.maximum(line(ex, .02), line(ey, .025)))[..., None]
     save("copper", c)
+    # forged plate: grey iron without any joint, hammer marks, cloudy, ash and a little rust run down it by the rain; tinted by the mesh
+    c = mix((.52, .53, .55), (.93, .93, .92), np.clip(.45 * noise(70, 91) + .30 * noise(16, 92) + .32 * noise(9, 93, (.6, 8)) - .05, 0, 1)); g = np.clip((noise(12, 94, (.6, 10)) * .7 + noise(50, 95) * .5 - .72) * 3.5, 0, 1)
+    save("plate", c * (1 - .55 * g[..., None]) + np.array((.60, .40, .27)) * .55 * g[..., None])
     # what the boats are painted with: chalk blue, apple green, tar; and a pale paint for rims and bands, tinted by the mesh
     save("paintblue", painted((.37, .45, .495), (.44, .42, .39), .50, 31)); save("paintgreen", painted((.42, .46, .33), (.36, .29, .21), .36, 41)); save("painttar", painted((.17, .175, .19), (.42, .41, .39), .30, 51, .05)); save("paintpale", painted((.80, .78, .73), (.42, .38, .33), .35, 61))
     # old bronze, cast in one piece: smooth, brown-gold, verdigris running down from every edge
@@ -131,7 +134,7 @@ def pictures(out):
     for x0, x1, y0, y1, d in ((.055, .225, .06, .245, 1 / 3), (.68, .875, .70, .94, -1 / 3)): a[q(y0):q(y1), q(x0):q(x1)] = a[q(y0):q(y1), q(x0 + d):q(x0 + d) + q(x1) - q(x0)]
     Image.fromarray(a).save(out + "/plaincloth.png")
     return dict(wood_hull=base + "ship wood hull.png", wood_deck=out + "/shipdeck.png", bone=base + "ship bone.png", iron=base + "ship rusty iron.png", rope=base + "ship rope.png", glow=base + "ship lantern glow.png", canvas=out + "/plaincloth.png",
-                **{n: f"{out}/{n}.png" for n in ("ghostwood", "frostcloth", "copper", "ashdeck", "paintblue", "paintgreen", "painttar", "paintpale", "bronze")})
+                **{n: f"{out}/{n}.png" for n in ("ghostwood", "frostcloth", "copper", "ashdeck", "paintblue", "paintgreen", "painttar", "paintpale", "bronze", "plate")})
 
 if __name__ == "__main__":
     import fleet
