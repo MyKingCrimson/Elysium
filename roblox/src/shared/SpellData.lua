@@ -657,7 +657,7 @@ local MEND = {
 		Spare = 24, -- unused copies kept of each piece
 		Warm = { InjuryInkLine = 12, InjuryInkDot = 6, GoldStitch = 24, GoldRing = 4, TornClothEdge = 6, TornClothHole = 6, TornClothFlap = 6, TornLeatherEdge = 6, TornLeatherHole = 6, TornLeatherFlap = 4, SplitPlateEdge = 4, StabbedPlate = 3 }, -- copies made ahead, one a quiet frame
 	},
-	Sheets = { 75559387983694, 77843934621131, 136346363578823, 87304621428924, 80978553325741, 79570692131571, 119083019224869, 85729940060808, 0, 0 },
+	Sheets = { 75559387983694, 77843934621131, 136346363578823, 87304621428924, 80978553325741, 79570692131571, 119083019224869, 85729940060808, 91453866744016, 75701506839037 },
 	Images = {
 		BlackEye1_Closing = { 1, 0, 0 }, BlackEye1_Fresh = { 1, 1, 0 }, BlackEye1_Healed = { 1, 2, 0 }, BlackEye2_Closing = { 1, 3, 0 },
 		BlackEye2_Fresh = { 1, 0, 1 }, BlackEye2_Healed = { 1, 1, 1 }, Bruise1_Closing = { 1, 2, 1 }, Bruise1_Fresh = { 1, 3, 1 },
