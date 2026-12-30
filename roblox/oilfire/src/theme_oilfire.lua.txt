@@ -1,0 +1,7 @@
+-- [ElysiumOilFire] burning dwarf whale oil: strokes of oil and its burning edge (two tones each), the light it throws, and what the water takes of it
+UI.OilFire = {
+	oil = { hex("#FF4D0D"), hex("#E62908") },
+	rim = { hex("#FF8024"), hex("#FF5C12") },
+	lamp = hex("#FF4A1C"),
+	water = Color3.new(1, 0.13, 0.035),
+}

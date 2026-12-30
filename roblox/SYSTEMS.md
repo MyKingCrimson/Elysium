@@ -378,3 +378,16 @@ Standing rule from the owner: every item, craftable, horse, mount, NPC, pet and 
 - F2 admin menu: every lore NPC, townsfolk extra and quest object is in the NPCs tab (`lore:<id>`); the Lore tab moves any quest's stage (back, next, done, reset), spawns each quest fight, adds or removes standing with any faction, swears oaths, takes, marks, drops and un-cools feuds, and resets the character's story. Quest items appear in Items (kind `quest`).
 - Install: `python3 roblox/tools/build_install_lore.py` (rebuilds `roblox/install/install_lore.lua` and keeps the repo's patched scripts in step), then run the installer in Studio in Edit mode. Report: `ServerStorage.LoreInstallReport`.
 - Offline tests: `python3 roblox/lore/offline-tests/bundle.py roblox/lore/offline-tests/data_test.luau /tmp/d.luau && luau /tmp/d.luau` (every reference resolves, every outfit item exists), same with `core_test.luau` (full playthrough of The sealed keep, standing, oaths, feuds, save round trip). The installer also patches MenuClient (Journal entry), CombatServer (`CombatDefeat`) and upgrades rows from earlier installs with `swap` patches.
+
+## Burning whale oil (OilFire, Dec 30)
+
+One cask on the water is a flare, several are a wall of fire. Offline tested only; not in any place yet.
+
+- Shared: `oilfire/src/shared/OilConfig` (every number), `OilField` (pure sums: where a patch's pools lie, how strong, from its start alone; inside a whirlpool by closed form), `OilStore` (the server's list: limits, merging, heat), `OilLook` (what one screen draws at quality 0-3). Installed as `ReplicatedStorage.OilFire.*`.
+- Server: `ServerScriptService.OilService`: `start()`, `spill(x, z, casks, shipId?, dirX?, dirZ?) -> id?, why`, `heat(x, z) -> 0..1`, `count()`, `clear()`; events `Touched(shipId, share, x, z)` twice a second, `Spilled(x, z, seconds)`. Listens to `ShipService.OilDropped`; what fire costs a hull is decided in ShipService (`Combat.Oil`). Burns swimmers itself.
+- Network: one string attribute per patch on `ReplicatedStorage.OilFires` (under 90 bytes), written when a cask bursts, is fed, or is gone. Nothing while it burns.
+- Client: `OilFire.OilView`: `start()`, `stop()`, `stats()`. Pooled BillboardGuis (pictures stepped by ImageRectOffset, no particle flipbooks), one Neon EditableMesh of strokes, 1 to 3 PointLights without shadows. Exists only while something burns.
+- Sea hook (agreed, not built yet): `SeaRender.shine(fn?)`, `fn(x, y, z, nx, ny, nz) -> water, foam`, called inside the sea's own shading pass. Without it the flames still show and the water stays dark.
+- Colours: `ElysiumTheme.OilFire`. Pictures: `oilfire/textures/*.png`, ids in `OilConfig.Sheets` (0 = not uploaded, a plain glow stands in).
+- F2: Tools tab, row "Burning whale oil" (Drop, Put out) through `ServerStorage.OilAdmin`.
+- Tests: `luau oilfire/test/oil_test.luau`, `python3 oilfire/test/game_test.py <luau>`. Installer: `python3 roblox/loot/build_install.py --set oilfire`.

@@ -1,0 +1,490 @@
+--!strict
+--!native
+-- Purpose: decides what one screen shows of all the burning oil: which flames, how big, how bright, the flares far off, the strokes on the water, the lamps. Numbers only, so tests and films use the very same sums as the game.
+-- Dependencies: OilConfig, OilField.
+-- Public: new(level) -> look; look:step(dt, now, patches, view, height, whirlAt); then look.cards, look.flares, look.marks, look.lamps, look.shine; look.stats; shineAt(shine, x, y, z, nx, ny, nz) -> 0..1, the fires' light on a place of the water.
+
+local Config = require(script and script.Parent:WaitForChild("OilConfig") or "./OilConfig") :: any
+local OilField = require(script and script.Parent:WaitForChild("OilField") or "./OilField") :: any
+local LOOK, PATCH, MARK, SHEETS = Config.Look, Config.Patch, Config.Look.Mark, Config.Sheets
+local sqrt, min, max, clamp, sin, cos, floor, noise = math.sqrt, math.min, math.max, math.clamp, math.sin, math.cos, math.floor, math.noise
+local TAU = 2 * math.pi
+local SEATS = 40 -- numbers kept apart for the flames of one patch
+
+-- x, y, z = the eye; fx, fy, fz = what the camera looks at; lx, lz = the level way it looks, one long; tan = tangent of half the field of view, wide = width over height of the screen.
+export type View = { x: number, y: number, z: number, fx: number, fy: number, fz: number, lx: number, lz: number, tan: number, wide: number }
+-- One standing flame: its foot in the water at x, y, z; w, h in studs; clear 0..1 how much of it is there; frame counted from 0.
+export type Card = { key: number, want: boolean, on: number, x: number, y: number, z: number, w: number, h: number, clear: number, frame: number, flip: boolean, pillar: boolean, dist: number, turn: number }
+export type Flare = { key: number, on: number, want: boolean, x: number, y: number, z: number, w: number, clear: number }
+-- A stroke on the water: middle, half its length as a vector, half its thickness as a vector.
+export type Mark = { kind: number, born: number, life: number, x: number, y: number, z: number, ax: number, ay: number, az: number, bx: number, bz: number, up: number, open: number }
+export type Lamp = { key: number, on: number, want: boolean, x: number, y: number, z: number, power: number }
+
+local OilLook = {}
+OilLook.__index = OilLook
+
+local function smooth(k: number): number
+	k = clamp(k, 0, 1)
+	return k * k * (3 - 2 * k)
+end
+
+local function rnd(a: number, b: number): number
+	local v = sin(a * 127.1 + b * 311.7) * 43758.5453
+	return v - floor(v)
+end
+
+function OilLook.new(level: number): any
+	local n = level + 1
+	local cards, flares, marks, lamps = {}, {}, {}, {}
+	for i = 1, LOOK.Flames[n] + LOOK.Pillars[n] do
+		cards[i] = { key = 0, want = false, on = 0, x = 0, y = 0, z = 0, w = 0, h = 0, clear = 0, frame = 0, flip = false, pillar = false, dist = 0, turn = i }
+	end
+	for i = 1, LOOK.Flares do
+		flares[i] = { key = 0, on = 0, want = false, x = 0, y = 0, z = 0, w = 0, clear = 0 }
+	end
+	for i = 1, LOOK.Marks[n] do
+		-- the kinds are strewn through the list, so that every slice of it holds some of each
+		local k = (i * 0.618034) % 1
+		marks[i] = { kind = if k < MARK.Oil then 1 else 2, born = -1e9, life = 1, x = 0, y = 0, z = 0, ax = 0, ay = 0, az = 0, bx = 0, bz = 0, up = 0, open = 0 }
+	end
+	for i = 1, LOOK.Lamps[n] do
+		lamps[i] = { key = 0, on = 0, want = false, x = 0, y = 0, z = 0, power = 0 }
+	end
+	return setmetatable({
+		n = n, cards = cards, flares = flares, marks = marks, lamps = lamps, due = 0, fit = 1, fitBig = 1, fitGlow = 1, tick = 0, turn = 0, seed = 0,
+		shine = table.create(LOOK.Shine.Fires * 5, 0) :: { number }, rows = {} :: { any }, byId = {} :: { [number]: any }, stats = { flames = 0, area = 0 },
+	}, OilLook)
+end
+
+-- What is known of one patch for this screen: its pools, its middle, its distance.
+local function read(self: any, p: any, now: number, view: View, whirlAt: any): any
+	local row = self.byId[p.id]
+	if not row then
+		row = { pools = {}, n = 0, x = 0, z = 0, near = false, id = p.id, dist = 0, far = 0 }
+		self.byId[p.id] = row
+	end
+	row.patch, row.seen = p, now
+	row.whirl = whirlAt(p.x, p.z)
+	local pools = row.pools
+	row.n = OilField.pools(p, now, row.whirl, pools)
+	row.size, row.strong, row.flare = OilField.size(p, now), OilField.strength(p, now), OilField.flare(p, now)
+	if row.n > 0 then
+		local x, z = 0, 0
+		for i = 0, row.n - 1 do
+			x, z = x + pools[i * 4 + 1], z + pools[i * 4 + 2]
+		end
+		row.x, row.z = x / row.n, z / row.n
+		row.dist = sqrt((row.x - view.x) ^ 2 + (row.z - view.z) ^ 2)
+	end
+	return row
+end
+
+-- Gives every wanted key a place in a fixed list. One that is no longer wanted fades first; its place is free only then.
+local function seat(list: { any }, wanted: { [number]: any }, fill: (any, any) -> ())
+	for _, c in list do
+		local w = if c.key ~= 0 then wanted[c.key] else nil
+		c.want = w ~= nil
+		if w then
+			fill(c, w)
+			wanted[c.key] = nil
+		elseif c.on <= 0 then
+			c.key = 0
+		end
+	end
+	local i = 1
+	for key, w in wanted do
+		while list[i] and list[i].key ~= 0 do
+			i += 1
+		end
+		local c = list[i]
+		if not c then
+			return -- no place yet: asked again at the next choice
+		end
+		c.key, c.want, c.on = key, true, 0
+		fill(c, w)
+	end
+end
+
+local function choose(self: any, view: View)
+	local rows = self.rows
+	table.sort(rows, function(a, b)
+		if a.dist == b.dist then
+			return a.id < b.id
+		end
+		return a.dist < b.dist
+	end)
+	local n = self.n
+	local flames, seats = LOOK.Flames[n], {}
+	for i = 1, min(#rows, LOOK.Pillars[n]) do
+		local row = rows[i]
+		seats[row.id * SEATS] = { row = row, seat = 0 }
+	end
+	for i, row in rows do
+		row.near = row.dist < (if row.near then LOOK.FlameOut else LOOK.FlameIn)
+	end
+	-- the nearest patch takes twice as many as the next, so that a wall of fire still has flames in all of it
+	local round = 0
+	while flames > 0 and round < 3 do
+		for _, row in rows do
+			if not row.near then
+				break
+			end
+			local from = round * 5
+			for s = from + 1, min(from + 5, 13) do
+				if flames > 0 then
+					flames -= 1
+					seats[row.id * SEATS + s] = { row = row, seat = s }
+				end
+			end
+		end
+		round += 1
+	end
+	seat(self.cards, seats, function(c: Card, w)
+		c.pillar = w.seat == 0
+		c.flip = rnd(w.row.id, w.seat) < 0.5
+	end)
+	local far = {}
+	for i = 1, min(#rows, LOOK.Flares) do
+		far[rows[i].id] = rows[i]
+	end
+	seat(self.flares, far, function() end)
+	local lit = { [1] = true } -- key 1: the lamp between the eye and the fires; the others carry the id of their patch
+	for i = 1, min(#rows, LOOK.Lamps[n] - 1) do
+		if rows[i].dist < LOOK.LampReach then
+			lit[rows[i].id + 1] = true
+		end
+	end
+	if #rows == 0 then
+		lit[1] = nil
+	end
+	seat(self.lamps, lit, function() end)
+end
+
+-- Where the flame of one seat stands and how big it is. Seat 0 is the pillar over the whole patch, 1 to 6 stand on the pools round it, the rest are low ones between them.
+local function place(row: any, s: number): (number, number, number, number)
+	local pools, n = row.pools, row.n
+	if s == 0 then
+		return pools[1], pools[2], PATCH.Radius * row.size * LOOK.Pillar * pools[4], 1
+	end
+	local i = if s <= 6 then s else (s - 6) % 7
+	if i >= n then
+		return 0, 0, 0, 0
+	end
+	local x, z, r, k = pools[i * 4 + 1], pools[i * 4 + 2], pools[i * 4 + 3], pools[i * 4 + 4]
+	if s <= 6 then
+		return x, z, r * LOOK.Wall * (0.8 + 0.4 * rnd(row.id, s + 20)), k
+	end
+	local a = rnd(row.id, s + 40) * TAU
+	return x + cos(a) * r * 0.7, z + sin(a) * r * 0.7, r * LOOK.Small * (0.7 + 0.6 * rnd(row.id, s + 60)), k
+end
+
+local function flames(self: any, dt: number, now: number, view: View, height: any)
+	local area, tick = 0, self.tick
+	local screen = 4 * view.tan * view.tan * view.wide
+	local most = LOOK.Area[self.n] * (1 - LOOK.Halos)
+	local shown, big, small = 0, 0, 0
+	for _, c in self.cards do
+		c.clear = 0
+		if c.key == 0 then
+			continue
+		end
+		local id, s = c.key // SEATS, c.key % SEATS
+		local row = self.byId[id]
+		c.on = clamp(c.on + (if c.want and row then dt else -dt) / LOOK.Fade, 0, 1)
+		if not row or row.n == 0 or c.on <= 0 then
+			continue
+		end
+		local x, z, w, k = place(row, s)
+		if w <= 0 or k <= 0 then
+			continue
+		end
+		local dx, dz = x - view.x, z - view.z
+		local dist = sqrt(dx * dx + dz * dz)
+		if c.dist == 0 or (tick + c.turn) % (if dist < LOOK.NearBob then LOOK.Bob[1] else LOOK.Bob[2]) == 0 or c.x == 0 then
+			c.y = height(x, z)
+		end
+		local sheet = if c.pillar then SHEETS.pillar else SHEETS.wall
+		-- flames breathe a little; never fast, never by much
+		local breath = 1 + 0.12 * noise(now * 0.7, id * 3.7 + s, 0.5)
+		local tall = sheet.tall * w * row.flare * breath * (0.75 + 0.5 * rnd(id, s + 80))
+		c.x, c.z, c.w, c.h, c.dist = x, z, w, tall, dist
+		local up = max(c.y + tall * 0.4 - view.y, view.y - c.y - tall, 0)
+		local eye = sqrt(dist * dist + up * up) - w * 0.25
+		-- a dying fire gets smaller, not glassy
+		w, tall = w * sqrt(k), tall * sqrt(k)
+		local clear = c.on * smooth(k * 4) * smooth((eye - LOOK.EyeNear) / (LOOK.EyeFull - LOOK.EyeNear))
+		-- the whole of the oil may cover only so much of the screen: a flame right before the eye is drawn smaller, then all the lesser ones together
+		if clear > 0.02 then
+			local one = 0.62 * w * tall / max(screen * dist * dist, 1)
+			local cap = most * (if c.pillar then LOOK.OnePillar else LOOK.OneWall)
+			local fit = if one > cap then sqrt(cap / one) else 1
+			if c.pillar then
+				big += min(one, cap)
+				fit *= self.fitBig
+			else
+				small += min(one, cap)
+				fit *= self.fit
+			end
+			c.w, c.h = w * fit, tall * fit
+			area += one * fit * fit
+		end
+		c.clear = if clear > 0.02 then clear else 0
+		c.frame = floor(now * sheet.rate * (0.92 + 0.16 * rnd(id, s + 5)) + rnd(id, s + 6) * sheet.frames) % sheet.frames
+		if c.clear > 0 then
+			shown += 1
+		end
+	end
+	local tall = if big > 0 then min(most * LOOK.Pillared / big, 1) else 1
+	local fit = if small > 0 then clamp((most - big * tall) / small, 0.04, 1) else 1
+	self.fitBig += (sqrt(tall) - self.fitBig) * min(dt / LOOK.Ease, 1)
+	self.fit += (sqrt(fit) - self.fit) * min(dt / LOOK.Ease, 1)
+	self.stats.flames, self.stats.area = shown, area
+end
+
+local function flares(self: any, dt: number, view: View, height: any)
+	local all, screen, most = 0, 4 * view.tan * view.tan * view.wide, LOOK.Area[self.n] * LOOK.Halos
+	for i, f in self.flares do
+		f.clear = 0
+		if f.key == 0 then
+			continue
+		end
+		local row = self.byId[f.key]
+		f.on = clamp(f.on + (if f.want and row then dt else -dt) / LOOK.Fade, 0, 1)
+		if not row or row.n == 0 or f.on <= 0 then
+			continue
+		end
+		if (self.tick + i) % LOOK.Bob[2] == 0 or f.x == 0 then
+			f.y = height(row.x, row.z)
+			row.y = f.y
+		end
+		f.x, f.z = row.x, row.z
+		f.w = max(PATCH.Radius * row.size * LOOK.Glow * (0.9 + 0.1 * row.flare), row.dist * LOOK.GlowMin) * row.strong
+		-- from close by the flames are bright enough by themselves
+		f.clear = f.on * row.strong * LOOK.GlowClear * (1 - LOOK.GlowOut * (1 - smooth(row.dist / LOOK.FlameOut)))
+		all += min(f.w * f.w * 0.5 / max(screen * row.dist * row.dist, 1), 1)
+		f.w *= self.fitGlow
+	end
+	self.fitGlow += (sqrt(if all > most then most / all else 1) - self.fitGlow) * min(dt / LOOK.Ease, 1)
+	self.stats.area += min(all, most)
+end
+
+-- Lays one stroke anew.
+local function lay(self: any, m: Mark, now: number, view: View, height: any, near: { any })
+	local q, row, px, pz, r, k, i, a, x, z, ax, az, half, wide
+	-- a place that can be seen: nothing is spent on strokes behind the eye
+	for try = 1, MARK.Tries do
+		self.seed += 1
+		q = self.seed
+		row = near[1 + floor(#near * rnd(q, 1) ^ 1.4)]
+		if not row or row.n == 0 then
+			return
+		end
+		local pools = row.pools
+		i = floor(rnd(q, 2) * row.n)
+		px, pz, r, k = pools[i * 4 + 1], pools[i * 4 + 2], pools[i * 4 + 3], pools[i * 4 + 4]
+		a = rnd(q, 3) * TAU
+		x, z = px, pz
+		local ex, ez = x - view.x, z - view.z
+		local e = sqrt(ex * ex + ez * ez)
+		if e > MARK.EyeNear and ex * view.lx + ez * view.lz > e * MARK.Seen then
+			break
+		elseif try == MARK.Tries then
+			return
+		end
+	end
+	local pools = row.pools
+	if m.kind == 1 then -- burning oil, drawn out along the stream or the ship's course
+		local far = r * sqrt(rnd(q, 4)) * 0.95
+		x, z = px + cos(a) * far, pz + sin(a) * far
+		local w = row.whirl
+		if w then
+			ax, az = -(z - w.z), x - w.x
+		else
+			ax, az = row.patch.hx, row.patch.hz
+			if ax == 0 and az == 0 then
+				ax = 1
+			end
+		end
+		half = MARK.OilLong[1] + (MARK.OilLong[2] - MARK.OilLong[1]) * rnd(q, 5) ^ 2
+	elseif m.kind == 2 then -- the burning edge: laid along the outline, only where no other pool goes on
+		x, z = px + cos(a) * r, pz + sin(a) * r
+		for j = 0, row.n - 1 do
+			if j ~= i and (x - pools[j * 4 + 1]) ^ 2 + (z - pools[j * 4 + 2]) ^ 2 < (pools[j * 4 + 3] * 0.92) ^ 2 then
+				return
+			end
+		end
+		local bend = (rnd(q, 6) - 0.5) * 0.7
+		ax, az = -sin(a + bend), cos(a + bend)
+		half = MARK.RimLong[1] + (MARK.RimLong[2] - MARK.RimLong[1]) * rnd(q, 5)
+	end
+	if k < 0.99 then
+		if rnd(q, 9) > k then
+			return -- a dying patch loses its light bit by bit
+		end
+	end
+	local e = sqrt((x - view.x) ^ 2 + (z - view.z) ^ 2)
+	half = min(half, e * MARK.Most)
+	wide = max(half * (if m.kind == 1 then MARK.OilWide else MARK.RimWide), e * MARK.Wide) -- seen from far a stroke stays wide enough not to glitter
+	local l = sqrt(ax * ax + az * az)
+	ax, az = ax / l * half, az / l * half
+	m.life = MARK.Life[1] + (MARK.Life[2] - MARK.Life[1]) * rnd(q, 10)
+	m.born = now
+	local ya, yb = height(x - ax, z - az), height(x + ax, z + az)
+	local lift = MARK.Lift + e * MARK.Rise
+	m.x, m.y, m.z = x, (ya + yb) / 2 + lift, z
+	m.ax, m.ay, m.az = ax, (yb - ya) / 2, az
+	m.bx, m.bz = -az / half * wide, ax / half * wide
+	m.row = row.id
+	m.vx, m.vz = 0, 0
+	local w = row.whirl
+	if w then
+		local x2, z2 = OilField.carry(w, x, z, 0.5)
+		m.vx, m.vz = (x2 - x) * 2, (z2 - z) * 2
+	end
+	m.up = (height(x + m.vx * m.life, z + m.vz * m.life, m.life) + lift - m.y) / m.life
+end
+
+local function marks(self: any, now: number, view: View, height: any)
+	local near = {}
+	for i, row in self.rows do
+		if i > LOOK.MarkPatches or row.dist > LOOK.MarkReach then
+			break
+		end
+		table.insert(near, row)
+	end
+	local list, opens = self.marks, LOOK.Opens[self.n]
+	local count = #list
+	-- only strokes that have closed are laid anew, a few each frame, in turn
+	local looked = 0
+	while #near > 0 and opens > 0 and looked < count do
+		looked += 1
+		self.turn = self.turn % count + 1
+		local m = list[self.turn]
+		if now >= m.born + m.life then
+			opens -= 1
+			lay(self, m, now, view, height, near)
+		end
+	end
+	for _, m in list do
+		local k = (now - m.born) / m.life
+		m.open = if k > 0 and k < 1 then 4 * k * (1 - k) else 0
+	end
+end
+
+local function lamps(self: any, dt: number, now: number, view: View, height: any)
+	local sum, dx, dz = 0, 0, 0
+	for i, row in self.rows do
+		if i > LOOK.MarkPatches then
+			break
+		end
+		if row.n > 0 then
+			local e = row.strong * row.size * row.flare * PATCH.Radius ^ 2 / (row.dist ^ 2 * 0.12 + PATCH.Radius ^ 2)
+			sum += e
+			if row.dist > 1 then
+				dx, dz = dx + (row.x - view.fx) / row.dist * e, dz + (row.z - view.fz) / row.dist * e
+			end
+		end
+	end
+	for i, l in self.lamps do
+		l.power = 0
+		if l.key == 0 then
+			continue
+		end
+		local row = if l.key == 1 then nil else self.byId[l.key - 1]
+		l.on = clamp(l.on + (if l.want and (l.key == 1 or row) then dt else -dt) / LOOK.Fade, 0, 1)
+		local shake = 1 + LOOK.Flicker * noise(now * LOOK.FlickerRate, l.key * 5.3, 0.5) * 2
+		if l.key == 1 then
+			local d = sqrt(dx * dx + dz * dz)
+			if d > 0.0001 then
+				local at = LOOK.FillAt
+				-- the lamp glides to its new side instead of jumping
+				local ex, ez = view.x - view.fx, view.z - view.fz
+				local e = max(sqrt(ex * ex + ez * ez), 1)
+				local gx, gz, k = view.fx + (dx / d * (1 - LOOK.FillEye) + ex / e * LOOK.FillEye) * at, view.fz + (dz / d * (1 - LOOK.FillEye) + ez / e * LOOK.FillEye) * at, if l.on <= dt / LOOK.Fade then 1 else min(dt * 3, 1)
+				l.dx, l.dz = (l.dx or gx - view.fx) + (gx - view.fx - (l.dx or gx - view.fx)) * k, (l.dz or gz - view.fz) + (gz - view.fz - (l.dz or gz - view.fz)) * k
+				l.x, l.y, l.z = view.fx + l.dx, view.fy + LOOK.FillUp, view.fz + l.dz
+				l.power = l.on * shake * LOOK.FillPower * sum / (0.45 + sum)
+			end
+		elseif row and row.n > 0 then
+			if (self.tick + i) % 2 == 0 or l.x == 0 then
+				l.y = height(row.x, row.z) + LOOK.LampUp
+			end
+			l.x, l.z = row.x, row.z
+			l.power = l.on * shake * LOOK.LampPower * row.strong * smooth((LOOK.LampReach - row.dist) / 160)
+		end
+	end
+end
+
+-- The nearest fires as the sea needs them, five numbers each: x, y, z, radius, power.
+local function shine(self: any)
+	local out, n = self.shine, 0
+	for _, c in self.rows do
+		if n == LOOK.Shine.Fires or c.dist > LOOK.MarkReach then
+			break
+		end
+		local i = n * 5
+		out[i + 1], out[i + 2], out[i + 3], out[i + 4], out[i + 5] = c.x, c.y or 0, c.z, PATCH.Radius * c.size, c.strong * c.flare
+		n += 1
+	end
+	for i = n * 5 + 1, #out do
+		out[i] = 0
+	end
+end
+
+function OilLook.shineAt(list: { number }, x: number, y: number, z: number, nx: number, ny: number, nz: number): number
+	local S, sum = LOOK.Shine, 0
+	for i = 1, #list, 5 do
+		local power = list[i + 4]
+		if power <= 0 then
+			break
+		end
+		local dx, dy, dz, r = list[i] - x, list[i + 1] + list[i + 3] * 0.7 - y, list[i + 2] - z, list[i + 3] * S.Wide
+		local d2 = dx * dx + dy * dy + dz * dz
+		if d2 < S.Reach * S.Reach then
+			local d = sqrt(d2) + 1
+			local face = max((dx * nx + dy * ny + dz * nz) / d, 0)
+			sum += power * S.Power * r * r / (r * r + d2) * (1 - S.Slope + S.Slope * 3 * face) * (1 - d2 / (S.Reach * S.Reach))
+		end
+	end
+	return sum / (1 + S.Full * sum)
+end
+
+-- patches = by id; view = the eye; height(x, z, ahead?) = the water there now, or so many seconds from now; whirlAt(x, z) = the whirlpool that carries oil born there, or nil.
+function OilLook.step(self: any, dt: number, now: number, patches: { [number]: any }, view: View, height: (number, number, number?) -> number, whirlAt: (number, number) -> any)
+	self.tick += 1
+	local rows = self.rows
+	table.clear(rows)
+	for _, p in patches do
+		local row = read(self, p, now, view, whirlAt)
+		if row.n > 0 then
+			table.insert(rows, row)
+		end
+	end
+	for id, row in self.byId do
+		if row.seen ~= now then
+			-- gone from the list (merged): it fades with its last pools, then it is forgotten
+			row.gone = (row.gone or 0) + dt
+			if row.gone > LOOK.Fade * 2 then
+				self.byId[id] = nil
+			end
+		else
+			row.gone = nil
+		end
+	end
+	self.due -= dt
+	if self.due <= 0 then
+		self.due = LOOK.Rank
+		choose(self, view)
+	else
+		table.sort(rows, function(a, b)
+			return a.dist < b.dist
+		end)
+	end
+	flames(self, dt, now, view, height)
+	flares(self, dt, view, height)
+	marks(self, now, view, height)
+	lamps(self, dt, now, view, height)
+	shine(self)
+end
+
+return OilLook
