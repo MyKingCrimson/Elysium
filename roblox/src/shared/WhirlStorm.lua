@@ -45,7 +45,7 @@ local CFG = {
 		View = 0.6, -- only where the eye looks (the cosine to its line of sight): nobody sees the rest
 		Foam = 0.5, -- only off water at least this white
 		Near = 90, -- studs from the eye: closer, a fleck would cover the picture
-		Life = { 1.7, 2.6 }, Size = { 5, 30 }, Up = 14, In = 75, Over = 50, -- thrown up and inward this fast; blown this much faster than the stream
+		Life = { 1.7, 2.6 }, Size = { 5, 23 }, Up = 14, In = 75, Over = 50, -- thrown up and inward this fast; blown this much faster than the stream
 		Fall = 32, Transparency = 0.7,
 		Squash = 3, -- above 0: drawn out along the flight, thin across it
 		Texture = "rbxasset://textures/particles/smoke_main.dds",
@@ -59,14 +59,14 @@ local CFG = {
 		Fade = 340, -- studs from the eye within which a card fades: from below, a flat card gives itself away
 	},
 	Lightning = {
-		Seed = 1998, -- another number, another run of strikes
+		Seed = 5533, -- another number, another run of strikes
 		Spare = 12, -- times LightningBolt.warm lays parts by, so that the first strike makes none
 		Slot = 7, -- at most one strike in every so many seconds
 		Bolt = 0.28, Sheet = 0.54, -- share of the slots with a bolt, and with a glow inside the clouds alone; the rest stay dark
 		Away = { 1500, 2100 }, -- studs from the middle where it strikes, on the far side of the hole
 		Aside = 0.5, -- radians to each side of where the player looks: a flash without its bolt or glow is only a jolt
 		High = 760, -- studs above still water where it leaves the clouds
-		Power = { 0.42, 0.2 }, Direct = { 0.7, 0.4 }, -- flash of a bolt and of a sheet: over everything, and from the light's side, which catches the edges of the waves (Sky.flash)
+		Power = { 0.34, 0.16 }, Direct = { 0.6, 0.35 }, -- flash of a bolt and of a sheet: over everything, and from the light's side, which catches the edges of the waves (Sky.flash)
 		-- the clouds it stands in light up first and go out last
 		Glow = { Wide = { 2600, 2100 }, Aspect = 0.5, Height = 560, Alpha = { 0.85, 0.6 }, Card = 0.4, Fade = 0.55, Lift = 0.3 }, -- Lift: how much paler the wheeling clouds before it get; Card: share of Alpha where no glow can be painted and a cloud card stands in
 	},
