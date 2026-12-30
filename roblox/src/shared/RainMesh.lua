@@ -26,7 +26,7 @@ local CFG = {
 	Near = { Seed = 13, Box = 11, Drops = 11, Long = { 0.8, 1.5 }, Wide = { 0.08, 0.18 }, Alpha = { 0.4, 1 } }, -- large blurred drops before the eye
 	Lamp = { Seed = 14, Radius = 1, Drops = 130, Long = { 0.14, 0.32 }, Wide = { 0.012, 0.022 }, Fade = 1.1 }, -- fades from its middle outward
 	Land = { Seed = 15, Across = 9, Drops = 58, Tall = { 0.15, 0.5 }, Wide = { 0.25, 0.58 }, Flat = { 0.2, 0.55 }, FlatAs = "Halo", FlatAlpha = { 0.25, 0.6 } },
-	Water = { Seed = 16, Across = 12, Drops = 40, Tall = { 0.25, 0.7 }, Wide = { 0.35, 0.75 }, Flat = { 0.6, 1.5 }, FlatAs = "Ring", FlatAlpha = { 0.12, 0.35 } }, -- on the sea: faint rings
+	Water = { Seed = 16, Across = 12, Drops = 40, Tall = { 0.25, 0.7 }, Wide = { 0.35, 0.75 }, Flat = { 0.4, 0.95 }, FlatAs = "Ring", FlatAlpha = { 0.04, 0.16 } }, -- on the sea: faint rings
 }
 RainMesh.CFG = CFG
 RainMesh.KINDS = { "Fine", "Thin", "Near", "Lamp", "Land", "Water", "Runs", "Veil", "Halo" }
