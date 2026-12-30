@@ -183,24 +183,34 @@ def lit(m, reach=9, halo=0.5, white=1.0):
 
 
 def blade():
-    """The blade that holds all the fire: burnt to smooth coal (fire_blade), and what glows out of it (fire_edge): a hair of light along both
-    sides and four signs, read from the hilt to the point, cut right through to the fire. Upright, hilt at the top, point at the foot."""
+    """The blade that holds all the fire: burnt to coal, flaked and bitten at its sides (fire_blade), and the signs that burn through it from
+    within (fire_edge): each breaks the coal round it, no two alike in size or place. Upright, hilt at the top, point at the foot."""
     h, w = 1024, 256
     y, x = np.mgrid[0:h, 0:w].astype(float)
     v = y / h
-    half = 58 * np.minimum(1, ((1 - v) / 0.15 + 0.01) ** 0.8) * (1 - 0.1 * v) + 1.2 * noise((h, w), (16, 3), 3) * smooth(1, 0.95, v)
+    side = np.where(x < w / 2, 0, 1); rough = np.stack([noise((h, 1), (9, 0), 3 + k)[:, 0] + 0.6 * noise((h, 1), (3.5, 0), 13 + k)[:, 0] for k in (0, 1)], 1)[y.astype(int), side]
+    half = 58 * np.minimum(1, ((1 - v) / 0.07 + 0.12) ** 0.8) - 2.5 - 2.6 * rough - 7 * np.maximum(0, rough - 1.1)
     e = half - np.abs(x - w / 2)
-    grain = noise((h, w), (60, 5), 5)
-    facet = np.where(x < w / 2, 1.0, 0.62) # two planes that meet in a ridge
-    rgb = mix(np.broadcast_to(COAL * 0.75, (h, w, 3)), ASH * 0.75, np.clip(0.3 * (facet - 0.62) / 0.38 + 0.1 * grain + 0.45 * smooth(9, 2, e) + 0.3 * smooth(3, 0, np.abs(x - w / 2)), 0, 1))
-    save('fire_blade.png', rgb, smooth(-1.5, 1.5, e) * 0.96 * smooth(0, 0.06, v))
-    line = np.exp(-((e - 1.5) / 2.4) ** 2)
-    m = np.zeros((h, w))
-    for i, name in enumerate(('GISH', 'UD', 'KI', 'NE')): # one quarter of the blade each: the last ones, near the point, light first
-        put(m, np.rot90(glyph(name, 168 if name == 'NE' else 150, 74 if name == 'NE' else 82, 6), -1), h * (0.045 + 0.2275 * (i + 0.5)), w / 2)
-    rgb, a = lit(m, 7, 0.42, 0.7)
-    k = smooth(0.15, 0.7, line); rgb = mix(rgb, HOT, k * (m < 0.5))
-    save('fire_edge.png', rgb, np.clip(np.maximum(a, np.maximum(0.95 * line, 0.13 * np.exp(-np.abs(e) / 13))), 0, 1) * smooth(0.02, 0.1, v))
+    chips = cells(1024, 330, 4)[:, :w] # plates of burnt steel
+    grain, small = noise((h, w), (40, 9), 5), noise((h, w), 2.0, 6)
+    plate = noise((h, w), (17, 11), 9)
+    rgb = mix(np.broadcast_to(COAL * 0.7, (h, w, 3)), ASH * 0.62, np.clip(0.24 + 0.16 * grain + 0.14 * plate + 0.05 * small + 0.18 * smooth(9, 2, e), 0, 1))
+    rgb = rgb * (1 - 0.6 * smooth(4, 0.5, chips))[..., None]
+    save('fire_blade.png', rgb, smooth(-1.5, 1.0, e) * 0.97 * smooth(0, 0.06, v))
+    m = np.zeros((h, w)); near = np.zeros((h, w))
+    r = np.random.default_rng(3)
+    for i, (name, long, wide, dx, dy, turn) in enumerate((('GISH', 128, 76, -5, 8, 3), ('UD', 150, 84, 6, -10, -5), ('KI', 132, 82, -4, 6, 4), ('NE', 160, 72, 2, -14, -2))): # a quarter each: those near the point come first
+        g = np.zeros((200, 120)); put(g, np.rot90(glyph(name, long, wide, 5), -1), 100, 60); g = np.clip(nd.rotate(g, turn, reshape=False, order=1), 0, 1)
+        cy = h * (0.045 + 0.2275 * (i + 0.5)) + dy; put(m, g, cy, w / 2 + dx)
+        near = np.maximum(near, np.exp(-((y - cy) / 78) ** 4))
+    # the coal splits round them: hair-thin, brighter the nearer
+    split = smooth(3.2, 0.6, chips) * near * smooth(0.0, 1.0, noise((h, w), (22, 16), 31) + 0.55) * (e > 3)
+    # eaten at their edges, so that they sit in the coal and not on it
+    m = np.clip((nd.gaussian_filter(m, 1.6) - 0.5 - 0.06 * noise((h, w), 3, 41)) * 5 + 0.5, 0, 1) * smooth(0, 3, e)
+    heart = np.clip((nd.gaussian_filter(m, 3.4) - 0.5) * 2.2, 0, 1)
+    rgb = mix(np.broadcast_to(FIRE * 0.92, (h, w, 3)), np.array((255, 160, 64)) / 255, smooth(0, 0.5, heart)); rgb = mix(rgb, WHITE, 0.8 * smooth(0.45, 1, heart))
+    glow = 0.34 * np.clip(nd.gaussian_filter(m, 9) * 1.5, 0, 1) * smooth(-2, 4, e)
+    save('fire_edge.png', rgb, np.clip(np.maximum(np.maximum(m, 0.85 * split), glow), 0, 1) * smooth(0.02, 0.1, v))
 
 
 def wake():
@@ -290,17 +300,17 @@ def slash():
 
 def script():
     """What the last cut is made of, seen when its fire has burnt off: its leading side and one line of signs, fire's own in the middle. Same
-    outline as fire_slash; every sign has a seventh of the length, so that each can go out by itself."""
+    outline as fire_slash; every sign has a fifth of the length, so that each can go out by itself. Solid wedges, one bright heart, wide gaps:
+    they are read from twenty studs away."""
     h, w = 1024, 256
     y, x, v, belly, back, thick = crescent(h, w)
     m = np.clip(1.5 - np.abs(back - 4) / (0.8 + 3 * belly), 0, 1) * smooth(0, 0.04, belly)
-    for i, name in enumerate(('UD', 'NE', 'GISH', None, 'KI', 'NE', 'UD')):
-        cy = h * (i + 0.5) / 7; b = np.clip(np.sin(np.pi * cy / h), 0, 1) ** 0.75
-        tall = 176 if name is None else 150 * b # its height, across the stroke; the top of the signs points away from the leading side
-        g = flames(134, tall, 1.15) if name is None else glyph(name, {'NE': 132, 'KI': 116, 'UD': 100, 'GISH': 92}[name], tall, 7)
-        put(m, np.rot90(g, 1), cy, 232 - 16 - tall / 2)
-    rgb, a = lit(m, 8, 0.5, 0.45)
-    save('fire_script.png', rgb, np.clip(a, 0, 1) * smooth(0, 3, np.minimum(x, w - 1 - x)))
+    for i, (name, long, tall) in enumerate((('UD', 112, 128), ('NE', 146, 164), (None, 158, 204), ('GISH', 118, 164), ('UD', 112, 128))):
+        g = flames(long, tall, 1.35) if name is None else glyph(name, long, tall, 9)
+        put(m, np.rot90(g, 1), h * (i + 0.5) / 5, 232 - 20 - tall / 2)
+    heart = np.clip((nd.gaussian_filter(m, 5.5) - 0.5) * 2.3, 0, 1)
+    rgb = mix(np.broadcast_to(FIRE, (h, w, 3)), np.array((255, 158, 62)) / 255, smooth(0, 0.4, heart)); rgb = mix(rgb, WHITE, 0.85 * smooth(0.4, 0.95, heart))
+    save('fire_script.png', rgb, np.maximum(m, 0.26 * np.clip(nd.gaussian_filter(m, 7) * 1.4, 0, 1)) * smooth(0, 3, np.minimum(x, w - 1 - x)))
 
 
 def flame(t, height, u):

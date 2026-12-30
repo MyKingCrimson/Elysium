@@ -149,7 +149,7 @@ return {
 	-- The fire as a heavy strike (owner, Dec 30: the feeling of Yamamoto's last sword, "fickle magic that burns uncontrolably"): StrikeFire draws it.
 	fireHeavy = {
 		Name = "Fire", Element = "FireHeavy", OwnHit = true, NoSparks = true, NoDust = true, BigFrom = BigFrom,
-		Needs = { "FireTongue", "FireBlade", "FireEdge", "FireWake", "FireEaten", "FireDry", "FireSeal", "FireSlash", "FireScript", "FirePillar", "StormSmoke" },
+		Needs = { "FireTongue", "FireBlade", "FireEdge", "FireWake", "FireEaten", "FireDry", "FireSeal", "FireSlash", "FireScript", "FirePillar" },
 		Cut = { Body = S.FireCore, Rim = S.FireHot, Linger = { 0.1, 0.14 }, Width = 0.12, Emission = 0.8 },
 		Light = { Color = S.FireHot, Brightness = 4, Day = 0.75, Range = 30, Fade = 0.6 },
 		Along = 1, Cap = { [0] = 1, 2, 3, 4 }, -- struck ones at once
@@ -160,7 +160,7 @@ return {
 			Layers = { { Picture = "FireWake", Tint = WHITE, Emission = 0.05, Night = 0.25, Wide = 2.8, Out = 0.15, Alpha = 0, Ends = 1, Z = 0, Flow = 0.35, Bright = 1.3 } },
 		},
 		Blade = {
-			Tint = WHITE, Emission = 0.7, Bright = { 1.2, 1.7 }, Dull = 0.62, Wide = 1.1, Shown = 0.55, Most = 6, Stays = 1.7, Leaves = 0.5, -- Shown = share of the blade the trail of a light cut covers
+			Tint = WHITE, Emission = 0.7, Bright = { 1.2, 1.7 }, Dull = 0.7, Cooled = 0.5, Wide = 1.1, Shown = 0.55, Most = 6, Stays = 1.7, Leaves = 0.5, -- Shown = share of the blade the trail of a light cut covers
 			Heat = { 0.25, 0.5, 0.75, 1 }, HazeEvery = { [0] = 0.4, 0.22, 0.14, 0.1 }, -- how hot it is before the first hit, after the first, second, third
 		},
 		Glow = { -- what the hot cut lights: first, second, third hit
@@ -187,16 +187,15 @@ return {
 			},
 		},
 		Last = {
-			Opens = 0.07, Bares = { 0.42, 0.74 }, Dark = 0.54, Falls = 0.98, Each = 0.11, Alone = 0.18, In = 0.16, -- seconds: it stands; its fire burns off; the world goes dark; the first pair of signs goes out, then a pair every ...; the middle one is alone; it falls in
-			Half = 7.6, Wide = 4, Swell = 1.5, Tilt = 0.32, Behind = 1.4, Up = 0.6, Floats = 3, Clears = 3.8, Strip = 5, Tint = WHITE, Glow = S.Fire, Emission = 0.3, Bright = { 0.95, 1.12 },
-			Runs = { [0] = 1, 2, 3, 4 }, HazeEvery = { [0] = 0.5, 0.2, 0.12, 0.08 }, Vapour = { [0] = 1, 3, 4, 5 }, Vapours = 1.6, Shakes = { [0] = 1, 2, 4, 6 },
+			Opens = 0.07, Bares = { 0.42, 0.74 }, Dark = 0.54, Falls = 1.2, Holds = 0.3, Signs = 5, Each = 0.14, Alone = 0.18, In = 0.16, -- seconds: it stands; its fire burns off; the world goes dark; the first pair of signs goes out, then a pair every ...; the middle one is alone; it falls in. Holds = how long all signs stand still before
+			Half = 7.8, Wide = 4.6, Swell = 1.5, Tilt = 0.32, Behind = 1.4, Up = 0.6, Floats = 3.6, Turns = 0.75, Clears = 3.4, Strip = 5, Tint = WHITE, Glow = S.Fire, Emission = 0.3, Bright = { 0.95, 1.12 },
+			Runs = { [0] = 1, 2, 3, 4 }, HazeEvery = { [0] = 0.5, 0.2, 0.12, 0.08 }, Shakes = { [0] = 1, 2, 4, 6 },
 			Light = { Color = S.Fire:Lerp(S.FireHot, 0.3), Brightness = 6, Range = 22, Fade = 0.2 },
 		},
-		Seal = { Size = 4.8, Behind = 4.6, Hot = S.Fire:Lerp(S.FireHot, 0.35), Warm = S.Fire, Dying = S.Fire:Lerp(Theme.Color.Bg, 0.5), Coal = Theme.Color.Bg, Bright = 1.8, Glows = 1, Stays = 3.2, Leaves = 0.8, Strong = 0.85 }, -- fire's sign as approved for its seal; studs from its middle to its edge, studs behind the one who was struck
+		Seal = { Size = 5.8, Behind = 1, Runs = 0.3, Hot = S.Fire:Lerp(S.FireHot, 0.35), Warm = S.Fire, Dying = S.Fire:Lerp(Theme.Color.Bg, 0.5), Coal = Theme.Color.Bg, Bright = 1.8, Glows = 1.2, Stays = 3.4, Leaves = 0.8, Strong = 0.85 }, -- fire's sign as approved for its seal; studs from its middle to its edge, studs behind the one who was struck
 		Pool = { Tint = S.Fire:Lerp(S.FireHot, 0.2), Emission = 0.7, Bright = 0.8, Alpha = 0.58, Size = 18, Rises = 0.24, Lives = 1 }, -- light on the grass
 		Screen = { From = 1, Near = 35, Far = 70, Dark = { -0.2, 0.18, -0.2 }, DarkNight = { -0.05, 0.08, -0.15 }, Hard = { 0, 0, 0 }, HardNight = { 0, 0, 0 }, After = { 0.03, 0.12, 0.12 }, Tint = Color3.new(1, 0.93, 0.84), AfterFor = 0.4 },
 		Puffs = {
-			Steam = { Asset = "StormSmoke", Flipbook = 4, Lit = 0.7, Velocity = true, Squash = 1.5, Life = { 0.5, 0.8 }, Speed = { 3, 5 }, Spread = 10, Drag = 1, Rise = 2, Size = { 0.35, 0.9 }, Alpha = { 0.62, 0.9 }, Emission = 0, Colors = { WHITE, SOOT }, ZOffset = 0.2, Count = { [0] = 1, 1, 1, 1 } },
 			Jet = { Asset = "FireTongue", Flipbook = 8, Velocity = true, Squash = 0.25, Life = { 0.26, 0.42 }, Speed = { 9, 17 }, Spread = 10, Drag = 4, Size = { 2.6, 3.4 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.12, Bright = 1.2, Colors = { WHITE }, ZOffset = 0.2, Count = { [0] = 1, 1, 1, 1 } },
 			Ember = { Asset = "Spark", Squash = 1.5, Life = { 0.15, 0.19 }, Speed = { 23, 27 }, Spread = 2, Size = { 0.13, 0.04 }, Alpha = { 0, 0 }, Emission = 0.8, Bright = 2.4, Velocity = true, Colors = { S.Fire, S.FireHot }, ZOffset = 0.5, Count = { [0] = 1, 1, 1, 1 } },
 			Pillar = { Asset = "FirePillar", Flipbook = 4, Upright = true, Life = { 0.52, 0.7 }, Speed = { 0.5, 1.5 }, Spread = 3, Size = { 10, 11 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.15, Bright = 1.15, Colors = { WHITE }, ZOffset = 0, Count = { [0] = 1, 1, 1, 1 } },
@@ -1564,7 +1563,8 @@ local function lay(link: any, a: Vector3, b: Vector3, wide0: number, wide1: numb
 	local side = if y then unit(y - x * y:Dot(x), aside(x)) else aside(x)
 	link.a0.WorldCFrame, link.a1.WorldCFrame = CFrame.fromMatrix(a, x, side), CFrame.fromMatrix(b, x, side)
 	link.beam.FaceCamera = y == nil
-	link.beam.CurveSize0, link.beam.CurveSize1 = 0, 0
+	local even = (b - a).Magnitude / 3 -- a third each: the only curve on which the picture is not squeezed towards the middle
+	link.beam.CurveSize0, link.beam.CurveSize1 = even, even
 	link.beam.Width0, link.beam.Width1 = wide0, wide1
 	link.beam.Enabled = true
 end
@@ -1578,12 +1578,13 @@ local function ends(b: Blade): (Vector3, Vector3)
 end
 
 -- See-through from the hilt on, there from `far` of its length before the point: 0 = nothing, 1 = all of it.
-local function fromPoint(far: number, soft: number, clear: number, rest: number?): NumberSequence
+local function fromPoint(far: number, soft: number, clear: number, rest: number?, cooled: number?): NumberSequence
 	local dead = rest or 1 -- how see-through the other part is
-	if far >= 0.97 then return NumberSequence.new(clear) end
+	local old = math.max(clear, cooled or clear) -- and at the point, where it began
+	if far >= 0.97 then return NumberSequence.new(clear, old) end
 	if far <= 0.03 then return NumberSequence.new(dead) end
 	local u = 0.95 - 0.91 * far
-	return NumberSequence.new({ NumberSequenceKeypoint.new(0, dead), NumberSequenceKeypoint.new(math.max(0.01, u - soft), dead), NumberSequenceKeypoint.new(math.min(0.99, u + 0.01), clear), NumberSequenceKeypoint.new(1, clear) })
+	return NumberSequence.new({ NumberSequenceKeypoint.new(0, dead), NumberSequenceKeypoint.new(math.max(0.01, u - soft), dead), NumberSequenceKeypoint.new(math.min(0.99, u + 0.01), clear), NumberSequenceKeypoint.new(1, lerp(clear, old, far)) })
 end
 
 local function hold(row: any, body: Model, big: boolean)
@@ -1619,7 +1620,7 @@ local function hold(row: any, body: Model, big: boolean)
 			coal.beam.Transparency = fromPoint(blade.most, 0.1, gone ^ 2)
 			lay(edge, p, q, B.Wide, B.Wide)
 			-- and in each charred quarter one sign burns through; when it lets go they die down from the hilt on, to a last dull glow
-			edge.beam.Transparency = fromPoint(heat, 0.02, gone, if blade.most >= 0.97 then lerp(B.Dull, 1, gone) else nil)
+			edge.beam.Transparency = fromPoint(heat, 0.02, gone, if blade.most >= 0.97 then lerp(B.Dull, 1, gone) else nil, B.Cooled) -- the newest burns brightest
 			edge.beam.Brightness = lerp(B.Bright[1], B.Bright[2], heat) * flutter
 			if blade.still or gone > 0 then return true end
 			if t >= blade.next then
@@ -1843,14 +1844,20 @@ local function sealed(row: any, at: Vector3, normal: Vector3, ahead: Vector3)
 	local function size(ends: number): (number) -> number?
 		return function(t: number): number? return if t < ends then Z.Size else nil end
 	end
+	local function even(beam: Beam) -- enough pieces to be written along it, all equally long
+		beam.Segments, beam.CurveSize0, beam.CurveSize1 = 12, Z.Size * 2 / 3, Z.Size * 2 / 3
+	end
 	onGround("FireSeal", dull(Z.Coal), 0, 1, 0.08, at, normal, size(Z.Stays), function(): number return 0 end, ahead, 1, function(beam: Beam, t: number)
+		even(beam)
 		local u = 1.3 * (t - Z.Stays + Z.Leaves) / Z.Leaves -- blown away from one side
-		beam.Transparency = if u <= 0 then NumberSequence.new(1 - Z.Strong * math.min(1, t / 0.1)) else NumberSequence.new({ NumberSequenceKeypoint.new(0, math.min(1, 1 - Z.Strong + u * 3)), NumberSequenceKeypoint.new(math.clamp(u, 0.01, 0.98), 1 - Z.Strong * math.clamp(1.3 - u, 0, 1)), NumberSequenceKeypoint.new(1, 1 - Z.Strong * math.clamp(1.3 - u, 0, 1)) })
+		beam.Transparency = if u <= 0 then NumberSequence.new(1 - Z.Strong * math.clamp((t - Z.Runs) / 0.2, 0, 1)) else NumberSequence.new({ NumberSequenceKeypoint.new(0, math.min(1, 1 - Z.Strong + u * 3)), NumberSequenceKeypoint.new(math.clamp(u, 0.01, 0.98), 1 - Z.Strong * math.clamp(1.3 - u, 0, 1)), NumberSequenceKeypoint.new(1, 1 - Z.Strong * math.clamp(1.3 - u, 0, 1)) })
 	end)
 	onGround("FireSeal", Z.Hot, if kit.isNight() then 1 else 0.6, Z.Bright, 0.14, at + normal * 0.03, normal, size(Z.Glows), function(): number return 0 end, ahead, 1, function(beam: Beam, t: number)
+		even(beam)
 		local cold = math.clamp(t / Z.Glows, 0, 1)
 		beam.Color = ColorSequence.new(if cold < 0.3 then Z.Hot:Lerp(Z.Warm, cold / 0.3) else Z.Warm:Lerp(Z.Dying, (cold - 0.3) / 0.7))
-		beam.Transparency = NumberSequence.new(cold ^ 2.2)
+		local runs = 1.15 * t / Z.Runs -- it is written from the near side to the far one
+		beam.Transparency = if runs >= 1.1 then NumberSequence.new(cold ^ 2.2) else NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(math.clamp(runs - 0.08, 0.001, 0.99), 0), NumberSequenceKeypoint.new(math.clamp(runs, 0.01, 0.999), 1), NumberSequenceKeypoint.new(1, if runs >= 1 then 0 else 1) })
 	end)
 end
 
@@ -1865,6 +1872,7 @@ local function lastCut(row: any, info: HitInfo, root: BasePart, m: Mark, along: 
 	-- the signs stand upright for this player, whichever way the blow went
 	local camera = workspace.CurrentCamera
 	if camera and line:Dot(camera.CFrame.RightVector) < 0 then line = -line end
+	local cutWay = line
 	local middle = Vector3.new(root.Position.X, math.max(info.position.Y, m.foot.Y + 2.6) + P.Up, root.Position.Z) + away * P.Behind
 	local body, script = kit.takeLink(kit.image("FireSlash"), P.Tint, P.Emission, 0.6, 21), kit.takeLink(kit.image("FireScript"), P.Tint, if kit.isNight() then 1 else P.Emission, 0.7, 21)
 	local strip = kit.takeLink(kit.image("StrikeGlow"), P.Glow, if kit.isNight() then 1 else 0.7, 0.06, 1)
@@ -1876,7 +1884,8 @@ local function lastCut(row: any, info: HitInfo, root: BasePart, m: Mark, along: 
 	m.dry = row.Dry.Size[4]
 	m.touch = help.touch("Burn", m.foot + away * 4, { Size = row.TouchSize, Strength = 1, Seconds = 1.2, Id = m }) or m.touch
 	local t0, last = os.clock(), middle
-	local alone = P.Falls + 3 * P.Each -- from here on only the middle sign is left
+	local pairs_ = (P.Signs - 1) // 2
+	local alone = P.Falls + pairs_ * P.Each -- from here on only the middle sign is left
 	local falls = alone + P.Alone
 	kit.shine(P, function(): Vector3? return if os.clock() - t0 < falls then last else nil end, true)
 	local hazeAt, out, gone = P.Dark + 0.3, 0, false
@@ -1896,7 +1905,9 @@ local function lastCut(row: any, info: HitInfo, root: BasePart, m: Mark, along: 
 				-- one breath in the last sign, then it falls into its own middle, faster and faster
 				local scale = open * (1 + 0.22 * math.sin(math.pi * 0.5 * ready)) * (1 - w ^ 1.8)
 				-- once its fire is off it is light, and floats up over them, where it can be read
-				local up = math.clamp((t - P.Bares[1]) / (P.Falls - P.Bares[1]), 0, 1)
+				local up = math.clamp((t - P.Bares[1]) / (P.Falls - P.Holds - P.Bares[1]), 0, 1)
+				local k = up * up * (3 - 2 * up)
+				if camera and up < 1 then line = unit(cutWay:Lerp((camera.CFrame.RightVector * FLAT + UP * cutWay.Y * 0.5).Unit, k * P.Turns), cutWay) end -- and turns to who looks at it
 				if up > 0 and t < falls and b and b.a1:IsDescendantOf(workspace) and camera then
 					-- where the striker's weapon would stand before it, the last sign floats to the free side
 					local eye = camera.CFrame.Position
@@ -1909,25 +1920,26 @@ local function lastCut(row: any, info: HitInfo, root: BasePart, m: Mark, along: 
 					end
 					dodge += (want - dodge) * math.min(1, dt * 7)
 				end
-				local drift = middle + away * 0.5 * t + UP * (P.Floats * up * up * (3 - 2 * up)) + line * dodge
+				local drift = middle + away * 0.5 * t + UP * (P.Floats * k) + line * dodge
 				last = drift
 				local half, wide = math.max(0.05, P.Half * scale), P.Wide * scale
-				bow(body, drift, line, away, half, P.Swell * scale, wide)
-				bow(script, drift, line, away, half, P.Swell * scale, wide)
+				local swell = P.Swell * scale * (1 - 0.7 * k)
+				bow(body, drift, line, away, half, swell, wide)
+				bow(script, drift, line, away, half, swell, wide)
 				-- its fire burns off from the ends and bares what it was written in
 				body.beam.Transparency = middlePart(1 - math.clamp((t - P.Bares[1]) / (P.Bares[2] - P.Bares[1]), 0, 1))
 				body.beam.Brightness = 1.7
 				-- the signs go out in pairs; the light of each runs to the middle
-				local lost = if t < P.Falls then 0 else math.min(3, math.floor((t - P.Falls) / P.Each) + 1)
-				script.beam.Transparency = if t < P.Bares[1] then NumberSequence.new(1) else middlePart((7 - 2 * lost) / 7)
-				script.beam.Brightness = lerp(P.Bright[1], P.Bright[2], math.max(lost / 3 * 0.5, ready))
+				local lost = if t < P.Falls then 0 else math.min(pairs_, math.floor((t - P.Falls) / P.Each) + 1)
+				script.beam.Transparency = if t < P.Bares[1] then NumberSequence.new(1) else middlePart((P.Signs - 2 * lost) / P.Signs)
+				script.beam.Brightness = lerp(P.Bright[1], P.Bright[2], math.max(lost / pairs_ * 0.5, ready))
 				local low = UP * (drift.Y - m.foot.Y - 0.14)
-				local lit = P.Half * (7 - 2 * lost) / 7
+				local lit = P.Half * (P.Signs - 2 * lost) / P.Signs
 				lay(strip, drift - low - across * lit, drift - low + across * lit, P.Strip, P.Strip, m.normal:Cross(across))
 				strip.beam.Transparency = NumberSequence.new(lerp(1, 0.45, dim))
 				while out < lost do
 					out += 1
-					local far = P.Half * (8 - 2 * out) / 7
+					local far = P.Half * (P.Signs + 1 - 2 * out) / P.Signs
 					for side = -1, 1, 2 do
 						local from = drift + line * (side * far * 0.97) - away * (P.Swell * 0.5 * (far / P.Half) ^ 2 - P.Swell * 0.2)
 						for _ = 1, P.Runs[q] do
@@ -1947,10 +1959,6 @@ local function lastCut(row: any, info: HitInfo, root: BasePart, m: Mark, along: 
 				body.beam.Enabled, script.beam.Enabled, strip.beam.Enabled = false, false, false
 				local at = last
 				-- nothing flies out of it but heat
-				for i = 1, P.Vapour[q] do
-					local k = 2 * (i - 0.5) / P.Vapour[q] - 1
-					kit.burst(row, { "Steam" }, at + line * (k * P.Vapours), unit(UP + away * 0.15, UP), Vector3.zero, 1, lerp(1.2, 0.8, math.abs(k)))
-				end
 				for i = 1, P.Shakes[q] do
 					local way = line * (2 * i / (P.Shakes[q] + 1) - 1)
 					local born = os.clock()

@@ -93,7 +93,8 @@ local function lay(link: any, a: Vector3, b: Vector3, wide0: number, wide1: numb
 	local side = if y then unit(y - x * y:Dot(x), aside(x)) else aside(x)
 	link.a0.WorldCFrame, link.a1.WorldCFrame = CFrame.fromMatrix(a, x, side), CFrame.fromMatrix(b, x, side)
 	link.beam.FaceCamera = y == nil
-	link.beam.CurveSize0, link.beam.CurveSize1 = 0, 0
+	local even = (b - a).Magnitude / 3 -- a third each: the only curve on which the picture is not squeezed towards the middle
+	link.beam.CurveSize0, link.beam.CurveSize1 = even, even
 	link.beam.Width0, link.beam.Width1 = wide0, wide1
 	link.beam.Enabled = true
 end
@@ -107,12 +108,13 @@ local function ends(b: Blade): (Vector3, Vector3)
 end
 
 -- See-through from the hilt on, there from `far` of its length before the point: 0 = nothing, 1 = all of it.
-local function fromPoint(far: number, soft: number, clear: number, rest: number?): NumberSequence
+local function fromPoint(far: number, soft: number, clear: number, rest: number?, cooled: number?): NumberSequence
 	local dead = rest or 1 -- how see-through the other part is
-	if far >= 0.97 then return NumberSequence.new(clear) end
+	local old = math.max(clear, cooled or clear) -- and at the point, where it began
+	if far >= 0.97 then return NumberSequence.new(clear, old) end
 	if far <= 0.03 then return NumberSequence.new(dead) end
 	local u = 0.95 - 0.91 * far
-	return NumberSequence.new({ NumberSequenceKeypoint.new(0, dead), NumberSequenceKeypoint.new(math.max(0.01, u - soft), dead), NumberSequenceKeypoint.new(math.min(0.99, u + 0.01), clear), NumberSequenceKeypoint.new(1, clear) })
+	return NumberSequence.new({ NumberSequenceKeypoint.new(0, dead), NumberSequenceKeypoint.new(math.max(0.01, u - soft), dead), NumberSequenceKeypoint.new(math.min(0.99, u + 0.01), clear), NumberSequenceKeypoint.new(1, lerp(clear, old, far)) })
 end
 
 local function hold(row: any, body: Model, big: boolean)
@@ -148,7 +150,7 @@ local function hold(row: any, body: Model, big: boolean)
 			coal.beam.Transparency = fromPoint(blade.most, 0.1, gone ^ 2)
 			lay(edge, p, q, B.Wide, B.Wide)
 			-- and in each charred quarter one sign burns through; when it lets go they die down from the hilt on, to a last dull glow
-			edge.beam.Transparency = fromPoint(heat, 0.02, gone, if blade.most >= 0.97 then lerp(B.Dull, 1, gone) else nil)
+			edge.beam.Transparency = fromPoint(heat, 0.02, gone, if blade.most >= 0.97 then lerp(B.Dull, 1, gone) else nil, B.Cooled) -- the newest burns brightest
 			edge.beam.Brightness = lerp(B.Bright[1], B.Bright[2], heat) * flutter
 			if blade.still or gone > 0 then return true end
 			if t >= blade.next then
@@ -372,14 +374,20 @@ local function sealed(row: any, at: Vector3, normal: Vector3, ahead: Vector3)
 	local function size(ends: number): (number) -> number?
 		return function(t: number): number? return if t < ends then Z.Size else nil end
 	end
+	local function even(beam: Beam) -- enough pieces to be written along it, all equally long
+		beam.Segments, beam.CurveSize0, beam.CurveSize1 = 12, Z.Size * 2 / 3, Z.Size * 2 / 3
+	end
 	onGround("FireSeal", dull(Z.Coal), 0, 1, 0.08, at, normal, size(Z.Stays), function(): number return 0 end, ahead, 1, function(beam: Beam, t: number)
+		even(beam)
 		local u = 1.3 * (t - Z.Stays + Z.Leaves) / Z.Leaves -- blown away from one side
-		beam.Transparency = if u <= 0 then NumberSequence.new(1 - Z.Strong * math.min(1, t / 0.1)) else NumberSequence.new({ NumberSequenceKeypoint.new(0, math.min(1, 1 - Z.Strong + u * 3)), NumberSequenceKeypoint.new(math.clamp(u, 0.01, 0.98), 1 - Z.Strong * math.clamp(1.3 - u, 0, 1)), NumberSequenceKeypoint.new(1, 1 - Z.Strong * math.clamp(1.3 - u, 0, 1)) })
+		beam.Transparency = if u <= 0 then NumberSequence.new(1 - Z.Strong * math.clamp((t - Z.Runs) / 0.2, 0, 1)) else NumberSequence.new({ NumberSequenceKeypoint.new(0, math.min(1, 1 - Z.Strong + u * 3)), NumberSequenceKeypoint.new(math.clamp(u, 0.01, 0.98), 1 - Z.Strong * math.clamp(1.3 - u, 0, 1)), NumberSequenceKeypoint.new(1, 1 - Z.Strong * math.clamp(1.3 - u, 0, 1)) })
 	end)
 	onGround("FireSeal", Z.Hot, if kit.isNight() then 1 else 0.6, Z.Bright, 0.14, at + normal * 0.03, normal, size(Z.Glows), function(): number return 0 end, ahead, 1, function(beam: Beam, t: number)
+		even(beam)
 		local cold = math.clamp(t / Z.Glows, 0, 1)
 		beam.Color = ColorSequence.new(if cold < 0.3 then Z.Hot:Lerp(Z.Warm, cold / 0.3) else Z.Warm:Lerp(Z.Dying, (cold - 0.3) / 0.7))
-		beam.Transparency = NumberSequence.new(cold ^ 2.2)
+		local runs = 1.15 * t / Z.Runs -- it is written from the near side to the far one
+		beam.Transparency = if runs >= 1.1 then NumberSequence.new(cold ^ 2.2) else NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(math.clamp(runs - 0.08, 0.001, 0.99), 0), NumberSequenceKeypoint.new(math.clamp(runs, 0.01, 0.999), 1), NumberSequenceKeypoint.new(1, if runs >= 1 then 0 else 1) })
 	end)
 end
 
@@ -394,6 +402,7 @@ local function lastCut(row: any, info: HitInfo, root: BasePart, m: Mark, along: 
 	-- the signs stand upright for this player, whichever way the blow went
 	local camera = workspace.CurrentCamera
 	if camera and line:Dot(camera.CFrame.RightVector) < 0 then line = -line end
+	local cutWay = line
 	local middle = Vector3.new(root.Position.X, math.max(info.position.Y, m.foot.Y + 2.6) + P.Up, root.Position.Z) + away * P.Behind
 	local body, script = kit.takeLink(kit.image("FireSlash"), P.Tint, P.Emission, 0.6, 21), kit.takeLink(kit.image("FireScript"), P.Tint, if kit.isNight() then 1 else P.Emission, 0.7, 21)
 	local strip = kit.takeLink(kit.image("StrikeGlow"), P.Glow, if kit.isNight() then 1 else 0.7, 0.06, 1)
@@ -405,7 +414,8 @@ local function lastCut(row: any, info: HitInfo, root: BasePart, m: Mark, along: 
 	m.dry = row.Dry.Size[4]
 	m.touch = help.touch("Burn", m.foot + away * 4, { Size = row.TouchSize, Strength = 1, Seconds = 1.2, Id = m }) or m.touch
 	local t0, last = os.clock(), middle
-	local alone = P.Falls + 3 * P.Each -- from here on only the middle sign is left
+	local pairs_ = (P.Signs - 1) // 2
+	local alone = P.Falls + pairs_ * P.Each -- from here on only the middle sign is left
 	local falls = alone + P.Alone
 	kit.shine(P, function(): Vector3? return if os.clock() - t0 < falls then last else nil end, true)
 	local hazeAt, out, gone = P.Dark + 0.3, 0, false
@@ -425,7 +435,9 @@ local function lastCut(row: any, info: HitInfo, root: BasePart, m: Mark, along: 
 				-- one breath in the last sign, then it falls into its own middle, faster and faster
 				local scale = open * (1 + 0.22 * math.sin(math.pi * 0.5 * ready)) * (1 - w ^ 1.8)
 				-- once its fire is off it is light, and floats up over them, where it can be read
-				local up = math.clamp((t - P.Bares[1]) / (P.Falls - P.Bares[1]), 0, 1)
+				local up = math.clamp((t - P.Bares[1]) / (P.Falls - P.Holds - P.Bares[1]), 0, 1)
+				local k = up * up * (3 - 2 * up)
+				if camera and up < 1 then line = unit(cutWay:Lerp((camera.CFrame.RightVector * FLAT + UP * cutWay.Y * 0.5).Unit, k * P.Turns), cutWay) end -- and turns to who looks at it
 				if up > 0 and t < falls and b and b.a1:IsDescendantOf(workspace) and camera then
 					-- where the striker's weapon would stand before it, the last sign floats to the free side
 					local eye = camera.CFrame.Position
@@ -438,25 +450,26 @@ local function lastCut(row: any, info: HitInfo, root: BasePart, m: Mark, along: 
 					end
 					dodge += (want - dodge) * math.min(1, dt * 7)
 				end
-				local drift = middle + away * 0.5 * t + UP * (P.Floats * up * up * (3 - 2 * up)) + line * dodge
+				local drift = middle + away * 0.5 * t + UP * (P.Floats * k) + line * dodge
 				last = drift
 				local half, wide = math.max(0.05, P.Half * scale), P.Wide * scale
-				bow(body, drift, line, away, half, P.Swell * scale, wide)
-				bow(script, drift, line, away, half, P.Swell * scale, wide)
+				local swell = P.Swell * scale * (1 - 0.7 * k)
+				bow(body, drift, line, away, half, swell, wide)
+				bow(script, drift, line, away, half, swell, wide)
 				-- its fire burns off from the ends and bares what it was written in
 				body.beam.Transparency = middlePart(1 - math.clamp((t - P.Bares[1]) / (P.Bares[2] - P.Bares[1]), 0, 1))
 				body.beam.Brightness = 1.7
 				-- the signs go out in pairs; the light of each runs to the middle
-				local lost = if t < P.Falls then 0 else math.min(3, math.floor((t - P.Falls) / P.Each) + 1)
-				script.beam.Transparency = if t < P.Bares[1] then NumberSequence.new(1) else middlePart((7 - 2 * lost) / 7)
-				script.beam.Brightness = lerp(P.Bright[1], P.Bright[2], math.max(lost / 3 * 0.5, ready))
+				local lost = if t < P.Falls then 0 else math.min(pairs_, math.floor((t - P.Falls) / P.Each) + 1)
+				script.beam.Transparency = if t < P.Bares[1] then NumberSequence.new(1) else middlePart((P.Signs - 2 * lost) / P.Signs)
+				script.beam.Brightness = lerp(P.Bright[1], P.Bright[2], math.max(lost / pairs_ * 0.5, ready))
 				local low = UP * (drift.Y - m.foot.Y - 0.14)
-				local lit = P.Half * (7 - 2 * lost) / 7
+				local lit = P.Half * (P.Signs - 2 * lost) / P.Signs
 				lay(strip, drift - low - across * lit, drift - low + across * lit, P.Strip, P.Strip, m.normal:Cross(across))
 				strip.beam.Transparency = NumberSequence.new(lerp(1, 0.45, dim))
 				while out < lost do
 					out += 1
-					local far = P.Half * (8 - 2 * out) / 7
+					local far = P.Half * (P.Signs + 1 - 2 * out) / P.Signs
 					for side = -1, 1, 2 do
 						local from = drift + line * (side * far * 0.97) - away * (P.Swell * 0.5 * (far / P.Half) ^ 2 - P.Swell * 0.2)
 						for _ = 1, P.Runs[q] do
@@ -476,10 +489,6 @@ local function lastCut(row: any, info: HitInfo, root: BasePart, m: Mark, along: 
 				body.beam.Enabled, script.beam.Enabled, strip.beam.Enabled = false, false, false
 				local at = last
 				-- nothing flies out of it but heat
-				for i = 1, P.Vapour[q] do
-					local k = 2 * (i - 0.5) / P.Vapour[q] - 1
-					kit.burst(row, { "Steam" }, at + line * (k * P.Vapours), unit(UP + away * 0.15, UP), Vector3.zero, 1, lerp(1.2, 0.8, math.abs(k)))
-				end
 				for i = 1, P.Shakes[q] do
 					local way = line * (2 * i / (P.Shakes[q] + 1) - 1)
 					local born = os.clock()
