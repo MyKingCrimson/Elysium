@@ -11,6 +11,7 @@ local function find(path)
 end
 local NEW = {}
 local PATCHES = {}
+local RENEW = '[ElysiumLeviathans]'
 table.insert(NEW, { path = 'ReplicatedStorage.Leviathans', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: the leviathans' folder in ReplicatedStorage; its children are the modules (LeviathanConfig, LeviathanData, LeviathanItems, LeviathanHunt, SeaFavour, LeviathanClient).
@@ -4570,6 +4571,15 @@ for _, p in ipairs(PATCHES) do
 	for i, h in ipairs(p.hunks) do
 		local a, r = h[1], h[2]
 		if not string.find(src, r, 1, true) then
+			local last = "-- " .. RENEW .. " end\n"
+			if string.find(r, last, 1, true) then -- an older block of ours goes first, or it would stand there twice
+				local from = string.find(src, "-- " .. RENEW, 1, true)
+				local _, to = string.find(src, last, 1, true)
+				if from and to and from < to then
+					while from > 1 and string.sub(src, from - 1, from - 1) ~= "\n" do from -= 1 end
+					src = string.sub(src, 1, from - 1) .. string.sub(src, to + 1)
+				end
+			end
 			local at = string.find(src, a, 1, true)
 			assert(at, ("anchor %d not found in %s"):format(i, p.path))
 			assert(not string.find(src, a, at + 1, true), ("anchor %d twice in %s"):format(i, p.path))

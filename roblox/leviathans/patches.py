@@ -5,6 +5,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, '..', 'src')
 NAME, OUT = "Leviathans", "install_leviathans.lua"
 MARK = "[ElysiumLeviathans]"
+RENEW = MARK
 
 def hunk(path, anchor, start, end, after=True):
     """the piece between two marks, read from the repo's own source, so it is written once"""
