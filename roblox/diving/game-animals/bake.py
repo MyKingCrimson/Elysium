@@ -28,7 +28,11 @@ def fin(M,root,tip,paint,rays=9,scal=.12,bow=(0,0,0),nu=7,*a,**k): return _f(M,r
 def lamp(M,c,r,col='#ffc25a',core='#fff1c8',n=None):
     a,b=K.hx(col),K.hx(core); th=np.linspace(0,np.pi,5); ph=np.linspace(0,2*np.pi,6,endpoint=False); Q=K.V(*c)+r*np.stack([np.sin(th)[:,None]*np.cos(ph),np.sin(th)[:,None]*np.sin(ph),np.cos(th)[:,None]*np.ones(6)],-1); M.grid(Q,np.zeros((5,6,2)),lambda p,x,n:(np.where((n[:,2]>.35)[:,None],b,a),np.ones(len(p))),close=True,soft=True)
 m=importlib.import_module(NAME)
-if hasattr(m,'cask'): m.cask=lambda *a:None                                          # the cask it holds is its own thing in the game
+HELD=[]                                                                              # the cask-breaker's cask goes with the club that holds it
+if hasattr(m,'cask'):
+    _c=m.cask
+    def cask(*a): k=len(REC); _c(*a); HELD.extend(range(k,len(REC)))
+    m.cask=cask
 for mod in (S,m): wrap(mod)
 WARP=[]; _p=S.prop
 def prop(M,*a,**k): _p(M,*a,**k); WARP.append(M.warp)
@@ -51,4 +55,7 @@ for r in REC:
     y,x,t,b=map(np.concatenate,(ys,xs,tt,bb)); mixf=lambda A:np.einsum('ij,ijk->ik',b,A[t]); c,g=r[3](mixf(r[0]),mixf(r[1]),K.unit(mixf(r[2]))); img[y,x]=np.broadcast_to(c,(len(y),3)); glo[y,x]=np.clip(np.broadcast_to(g,(len(y),)),0,1); has[y,x]=True
 i=ndimage.distance_transform_edt(~has,return_distances=False,return_indices=True); img=img[i[0],i[1]]; glo=glo[i[0],i[1]]
 half=lambda A:A.reshape(TEX,2,TEX,2,-1).mean((1,3)); c=np.clip(half(img),0,1); c=np.where(c<=.0031308,c*12.92,1.055*c**(1/2.4)-.055); Image.fromarray((c*255+.5).astype('uint8')).save(f'/tmp/ga/{NAME}.png'); Image.fromarray((half(glo)[...,0]*255).astype('uint8')).save(f'/tmp/ga/{NAME}_glow.png')
-both=np.repeat([r[4] for r in REC],[len(r[0]) for r in REC]); N=np.concatenate([r[6] for r in REC]); np.savez(f'/tmp/ga/{NAME}.npz',P=T.astype('f'),N=N.astype('f'),UV=UV.astype('f'),part=part,both=both); import rig; rig.save(NAME,(lambda p:WARP[0](np.array(p,float),None,'body')[0] if WARP else np.array(p,float)),T,part); print('done',round(time.time()-t0),'glow',round(float((glo>.05).mean()),4),flush=True)
+both=np.repeat([r[4] for r in REC],[len(r[0]) for r in REC]); N=np.concatenate([r[6] for r in REC]); np.savez(f'/tmp/ga/{NAME}.npz',P=T.astype('f'),N=N.astype('f'),UV=UV.astype('f'),part=part,both=both); import rig; rig.save(NAME,(lambda p:WARP[0](np.array(p,float),None,'body')[0] if WARP else np.array(p,float)),T,part)
+if HELD:
+    z=dict(np.load(f'/tmp/ga/{NAME}_rig.npz')); q_=np.isin(np.repeat(part,3),HELD); k_=[i for i,s in enumerate(z['names']) if str(s).startswith('clubR')][-1]; z['bone'][q_]=k_; z['weight'][q_]=[1,0,0,0]; np.savez(f'/tmp/ga/{NAME}_rig.npz',**z); print('held corners',int(q_.sum()),z['names'][k_])
+print('done',round(time.time()-t0),'glow',round(float((glo>.05).mean()),4),flush=True)

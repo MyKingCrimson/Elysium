@@ -11,6 +11,16 @@ def holes(r):
     F=split(split(D).reshape(-1,3,6+n)).reshape(len(D),16,3,6+n); q=G(F.reshape(-1,3,6+n)).reshape(len(D),16)<0
     if not q.any(): return
     out.append(D[~q.any(1)]); m=q.any(1)&~q.all(1); f,h=F[m].reshape(-1,3,6+n),q[m].reshape(-1); e=split(split(f[h|True])[:, :].reshape(-1,3,6+n)).reshape(len(f),16,3,6+n) if len(f) and 0 else None; out.append(f[~h]); D=np.concatenate(out); r.T,r.X,r.N=D[...,:3],D[...,3:3+n],D[...,3+n:]
+LIT={'E':1.,'B':1.}; LIGHTS=[]                                                          # places whose lamps throw their light on the walls in the picture itself, so that it shows at every quality level
+def thrown(p,n,c,g):
+    """what the lamps throw on this spot: the paint takes on their colour and shines by as much"""
+    if not LIGHTS: return c,g
+    E=np.zeros((len(p),3))
+    for at,col,e in LIGHTS: d=at-p; r2=(d*d).sum(1)+1.5; nl=np.clip((n*d).sum(1)/np.sqrt(r2),0,1); E+=(e/(4*np.pi**2)*nl/r2)[:,None]*col*(np.clip(1-r2/32**2,0,1)**2)[:,None]
+    h=E.max(1); a=np.clip(1-np.exp(-h*1.6),0,1); w=c*(.35+E/np.maximum(h,1e-6)[:,None]*(.9+.8*np.minimum(h,1.5))[:,None]); tone=E/np.maximum(h,1e-6)[:,None]; b=(h/(h+4))[:,None]; w=w+.30*b**.5*tone; lit=g>.2; k=np.where(lit,a*.8,a)[:,None]
+    if LIT.get('L')=='B' and lit.any():                                                  # the barge's window: a lantern stands behind the coloured glass, hottest in the middle
+        at,col,_=LIGHTS[0]; f=np.exp(-((at-p)**2).sum(1)/26)[:,None]; c=np.where(lit[:,None],np.clip(c*(.42+1.1*f)+.75*f**2*np.array([1.,.78,.42]),0,1),c); return np.where(lit[:,None],c,np.clip(c*(1-k)+w*k,0,1)),np.where(lit,np.clip(.5+.5*f[:,0],0,1),np.maximum(g,.85*a))
+    return np.clip(np.where(lit[:,None],c*(.62+.95*b)+.7*b**2*tone,c*(1-k)+w*k),0,1),np.where(lit,np.minimum(1,g+.3*a),np.maximum(g,.85*a))
 def bake(rec,idx,name,dens):
     """rec = pieces with their triangles; writes one picture"""
     T=np.concatenate([r.T for r in rec]); part=np.repeat(np.arange(len(rec)),[len(r.T) for r in rec]); d=np.repeat(dens,[len(r.T) for r in rec]); n=len(T); X=np.concatenate([(r.X if r.X.shape[2]>1 else np.concatenate([r.X,r.X*0],2))[:,:,:2] for r in rec])
@@ -27,6 +37,7 @@ def bake(rec,idx,name,dens):
         if len(tt)==0: continue
         f=lambda A:np.einsum('ij,ijk->ik',b[s],A[tt]); c,g=r.paint(f(r.T),f(r.X),K.unit(f(r.N))); c=np.broadcast_to(c,(len(tt),3)); g=np.clip(np.broadcast_to(g,(len(tt),)),0,1)
         if r.k<1: m=(c@K.V(.25,.62,.13))[:,None]; c=np.where(g[:,None]>.2,c,np.maximum(m+(c-m)*r.k,0))
+        c,g=thrown(f(r.T),K.unit(f(r.N)),np.asarray(c,float),g)
         img[y[s],x[s]]=c; glo[y[s],x[s]]=g; has[y[s],x[s]]=True
     i=ndimage.distance_transform_edt(~has,return_distances=False,return_indices=True); img=img[i[0],i[1]]; glo=glo[i[0],i[1]]; half=lambda A:A.reshape(TEX,2,TEX,2,-1).mean((1,3)); c=np.clip(half(img),0,1); c=np.where(c<=.0031308,c*12.92,1.055*c**(1/2.4)-.055); Image.fromarray((c*255+.5).astype('uint8')).save(f'/tmp/gp/{name}.png'); G=half(glo)[...,0]; Image.fromarray((G*255).astype('uint8')).save(f'/tmp/gp/{name}_glow.png')
     return dict(P=T.astype('f'),N=np.concatenate([r.N for r in rec]).astype('f'),UV=UV.astype('f')),float(has.mean()),float(G.max())
@@ -40,7 +51,7 @@ def dn(r):
     """picture points a stud: broad ground coarse, small things fine, what stands far behind coarser"""
     a=area(r); y=r.T[...,1].mean(); return (1.6 if a>15000 else 2.4 if a>3000 else 4.)*(.6 if y>95 else .8 if y>60 else 1)
 if __name__=='__main__':
-    L=sys.argv[1]; t0=time.time(); s=record(L)
+    L=sys.argv[1]; t0=time.time(); s=record(L); LIGHTS[:]=[(p,c,e*LIT[L]) for p,c,e in s.lights] if L in LIT else []; LIT['L']=L; print('lights',len(LIGHTS))
     for r in s.rec: holes(r)
     for r in s.rec:                                                                   # the bolt over the Toll Fleet flashes: its own piece
         for c in getattr(r.paint,'__closure__',None) or ():

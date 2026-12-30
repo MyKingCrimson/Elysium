@@ -34,6 +34,11 @@ def record(L):
     def shoal(M,c,n,sp,a,b,s=1.1,yaw=0.):                                             # fish swim in the game: only where, how many and their colours
         k=len(out.rec); m=len(M.C); _sh(M,c,n,sp,a,b,s,yaw); del out.rec[k:],M.C[m:],M.P[m:],M.N[m:],M.G[m:]; out.shoals.append((tuple(map(float,c)),n,tuple(sp),a,b,s,yaw))
     PL.shoal=mod.shoal=shoal
+    _li=PL.__dict__.setdefault('_light0',PL.light)
+    def light(p,col,r,s=1.,e=0):                                                       # a real light of the drawing is written down: bake_place paints what it throws on the stone
+        _li(p,col,r,s)
+        if e>600: out.lights.append((K.V(*p),K.hx(col),e))
+    PL.light=mod.light=light
     _tu=PL.__dict__.setdefault('_tube0',PL.tube)
     def rock(M,c,r,P,cell=.6):                                                         # pebbles and coral tips with a third of the faces, from the same dice
         th=np.linspace(0,np.pi,6); ph=np.linspace(0,2*np.pi,8,endpoint=False); Q=np.stack([np.sin(th)[:,None]*np.cos(ph),np.sin(th)[:,None]*np.sin(ph),np.cos(th)[:,None]*np.ones(8)],-1)*(1+PL.U_(-.2,.2,(6,8,1))); Q[0]=Q[0].mean(0); Q[-1]=Q[-1].mean(0)

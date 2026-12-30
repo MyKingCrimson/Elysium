@@ -4,7 +4,7 @@ Playtest file only, never main. Needs the user's yes to `UPLOADS.md` and a free 
 
 1. Save a copy of the playtest file. Run `install_diving.lua` (goes straight over the older versions). The sea must be in the file.
 2. Import `Place_I.glb` and `Sea_ray.glb` alone: unit Studs, nothing merged, keep names. Run `arrange_places.lua`. It touches nothing and says what is wrong if a size, a place or a bone differs. Stop at any moderation notice.
-3. Import the other 24 files and the 27 pictures of `glow/`. Put the numbers of the glow pictures into `GLOW` at the top of `arrange_places.lua` and run it again. An empty number only leaves that mesh without its own light.
+3. Import the other 24 files and the 28 pictures of `glow/`. Put the numbers of the glow pictures into `GLOW` at the top of `arrange_places.lua` and run it again. An empty number only leaves that mesh without its own light.
 4. Set noon and clear weather (F2). Play. F2, tab Diving: "Go" to The Drowned Street and The Black Plain. Compare with `diving/pictures/round-7` and `round-8`.
    - Too bright or dull lamps: `STRENGTH` in the arranger, `EmissiveStrength` works while playing.
    - Water closes too early or late: `VEIL.Full` in DiveLook. Top and bottom shade: `VEIL.Bright`, `VEIL.Dark`.
