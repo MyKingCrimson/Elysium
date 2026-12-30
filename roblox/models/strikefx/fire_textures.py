@@ -278,8 +278,12 @@ def dry():
     save('fire_dry.png', rgb, alpha * smooth(1, 0.9, d))
 
 
-def slash():
-    """The last cut, left hanging in the air: white hot along the leading side, burning to threads behind it. Upright, not tiled."""
+def white():
+    slash(False)
+
+
+def slash(melt=True):
+    """The last cut, left hanging in the air: first one more flame of the fire, then (white) hotter than any flame. Signs in the same places. Upright, not tiled."""
     h, w = 1024, 256
     y, x = np.mgrid[0:h, 0:w].astype(float)
     v = y / h
@@ -289,10 +293,17 @@ def slash():
     thick = 8 + 118 * belly
     q = back / thick
     n1, n2, n3 = noise((h, w), (30, 5), 4), noise((h, w), (10, 3), 5), noise((h, w), (70, 9), 6)
-    heat = smooth(-0.03, 0.03, q) * (1.18 - 1.25 * np.maximum(q, 0) ** 0.8 + 0.2 * n1 * smooth(0.12, 0.6, q) + 0.1 * n2 * smooth(0.1, 0.4, q))
-    heat -= 0.55 * smooth(0.25, 0.8, q) * smooth(-0.3, 0.9, n3)
-    heat = np.where(q < -0.03, 0, np.clip(heat, 0, 1.2)) * smooth(0, 0.05, belly)
-    stops = [(0.0, (120, 34, 10)), (0.2, (214, 74, 12)), (0.42, (250, 122, 30)), (0.66, (255, 178, 92)), (0.86, (255, 240, 224)), (1.0, (255, 253, 250))]
+    if melt: # one more flame of the fire behind it, only hotter: no side is a line, both run out in tongues
+        lick = noise((h, w), (26, 7), 14); fine = noise((h, w), (9, 3), 15)
+        out = np.maximum(-(back + 24 * belly), 0) / (26 * belly + 4)
+        heat = (1.16 - 0.95 * np.maximum((back + 24 * belly) / (thick * 1.1), 0) ** 0.9 + 0.2 * n1 * smooth(0.2, 0.7, q) + 0.08 * n2) * (back > -24 * belly) + (back <= -24 * belly) * (1.1 - out * 1.5)
+        heat += (0.26 * lick + 0.12 * fine) * np.clip(np.abs(q - 0.3) * 1.6, 0.1, 1) - 0.4 * smooth(0.45, 1, q) * smooth(-0.3, 0.9, n3)
+        heat = np.clip(heat, 0, 1.2) * smooth(0, 0.05, belly)
+        stops = [(0.0, (240, 96, 10)), (0.3, (252, 134, 14)), (0.55, (255, 190, 24)), (0.8, (255, 236, 120)), (1.0, (255, 252, 226))]
+    else: # hotter than fire: white from side to side, a hair of orange where it ends, only its back frays a little
+        heat = smooth(-0.03, 0.03, q) * (1.3 - 1.4 * smooth(0.66, 1.12, q + 0.07 * n1 + 0.05 * n2 + 0.12 * n3 * smooth(0.5, 0.9, q)))
+        heat = np.where(q < -0.03, 0, np.clip(heat, 0, 1.2)) * smooth(0, 0.05, belly)
+        stops = [(0.0, (196, 52, 6)), (0.3, (244, 96, 14)), (0.5, (255, 168, 84)), (0.66, (255, 246, 238)), (1.0, (255, 255, 255))]
     rgb = np.stack([np.interp(heat, [k[0] for k in stops], [k[1][c] / 255 for k in stops]) for c in range(3)], -1)
     # the script, cut into the white of it: seven signs, fire's own in the middle, read along the stroke
     m = np.zeros((h, w))
@@ -304,8 +315,9 @@ def slash():
     cutin = smooth(0.1, 0.7, m)
     rgb = mix(rgb, mix(np.broadcast_to(np.array((236, 92, 14)) / 255, (h, w, 3)), np.array((132, 36, 8)) / 255, deep), cutin)
     heat = np.maximum(heat, 0.5 * m)
-    halo = 0.35 * np.exp(-(np.maximum(-q, 0) * thick / 13) ** 1.2) * (q < 0) * belly
-    save('fire_slash.png', np.where((q < 0)[..., None], FIRE, rgb), np.clip(np.maximum(smooth(0.06, 0.34, heat), halo), 0, 1))
+    halo = 0.35 * np.exp(-(np.maximum(-q, 0) * thick / 9) ** 1.2) * smooth(26, 14, -q * thick) * (q < 0) * belly
+    if melt: save('fire_slash.png', rgb, np.clip(smooth(0.1, 0.34, heat), 0, 1)); return
+    save('fire_white.png', np.where((q < 0)[..., None], FIRE, rgb), np.clip(np.maximum(smooth(0.06, 0.34, heat), halo), 0, 1))
 
 
 def flame(t, height, u):
@@ -353,5 +365,5 @@ def pillar():
 
 
 if __name__ == '__main__':
-    for w in sys.argv[1:] or ['tongue', 'blade', 'wake', 'eaten', 'dry', 'slash', 'pillar']:
+    for w in sys.argv[1:] or ['tongue', 'blade', 'wake', 'eaten', 'dry', 'slash', 'white', 'pillar']:
         globals()[w]()

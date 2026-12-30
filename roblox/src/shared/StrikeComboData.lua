@@ -52,7 +52,7 @@ return {
 	-- The fire as a heavy strike (owner, Dec 30: the feeling of Yamamoto's last sword, "fickle magic that burns uncontrolably"): StrikeFire draws it.
 	fireHeavy = {
 		Name = "Fire", Element = "FireHeavy", OwnHit = true, NoSparks = true, NoDust = true, BigFrom = BigFrom,
-		Needs = { "FireTongue", "FireBlade", "FireEdge", "FireWake", "FireEaten", "FireDry", "FireSlash", "FirePillar" },
+		Needs = { "FireTongue", "FireBlade", "FireEdge", "FireWake", "FireEaten", "FireDry", "FireSlash", "FireWhite", "FirePillar" },
 		Cut = { Body = S.FireCore, Rim = S.FireHot, Linger = { 0.1, 0.14 }, Width = 0.12, Emission = 0.8 },
 		Light = { Color = S.FireHot, Brightness = 4, Day = 0.75, Range = 30, Fade = 0.6 },
 		Along = 1, Cap = { [0] = 1, 2, 3, 4 }, -- struck ones at once
@@ -90,8 +90,9 @@ return {
 			},
 		},
 		Last = {
-			Opens = 0.07, Dark = 0.55, Falls = 1.05, In = 0.26, Draws = 0.3, -- seconds: it stands; the world goes dark; it starts to fall in; how long that takes; how long before it everything is dragged in
+			Opens = 0.07, Turns = { 0.4, 0.78 }, Dark = 0.55, Falls = 1.15, In = 0.26, Draws = 0.3, -- seconds: it stands as a flame; from when to when it turns white hot, from the middle outward; the world goes dark; it starts to fall in; how long that takes; how long before it everything is dragged in
 			Half = 6.8, Wide = 3.4, Swell = 2.6, Tilt = 0.45, Behind = 1.4, Up = 0.7, Strip = 5, Segments = { [0] = 6, 10, 14, 18 }, Tint = WHITE, Glow = S.Fire, Emission = 0.35,
+			Halo = { Emission = 1, Clear = 0.6, Wide = 1.6 }, -- its glow on the air
 			Count = { [0] = 5, 12, 20, 30 }, HazeEvery = { [0] = 0.5, 0.2, 0.12, 0.08 }, Shakes = { [0] = 1, 2, 4, 6 },
 			Light = { Color = S.Fire:Lerp(S.FireHot, 0.3), Brightness = 6, Range = 22, Fade = 0.2 },
 		},

@@ -360,6 +360,16 @@ local function bow(link: any, middle: Vector3, along: Vector3, away: Vector3, ha
 	link.beam.Enabled = true
 end
 
+-- how clear a beam is along its length while something spreads through it from the middle (0 nowhere, 1 everywhere)
+local function spread(k: number): NumberSequence
+	if k >= 1 then return NumberSequence.new(0) end
+	local reach, soft = 0.62 * k, 0.12
+	local function at(x: number): number return math.clamp((math.abs(x - 0.5) - reach) / soft + 1, 0, 1) end
+	local keys = {}
+	for i = 0, 10 do table.insert(keys, NumberSequenceKeypoint.new(i / 10, at(i / 10))) end
+	return NumberSequence.new(keys)
+end
+
 local function lastCut(row: any, info: HitInfo, root: BasePart, m: Mark, along: Vector3, seen: number)
 	local P = row.Last
 	local q = kit.host.level()
@@ -373,7 +383,8 @@ local function lastCut(row: any, info: HitInfo, root: BasePart, m: Mark, along: 
 	-- the signs in it stand upright for this player, whichever way the blow went
 	local camera = workspace.CurrentCamera
 	if camera and line:Dot(camera.CFrame.RightVector) < 0 then line = -line end
-	local body, glow = kit.takeLink(kit.image("FireSlash"), P.Tint, P.Emission, 0.6, segments), kit.takeLink(kit.image("StrikeGlow"), P.Glow, 1, 0.4, segments)
+	local body, glow = kit.takeLink(kit.image("FireSlash"), P.Tint, P.Emission, 0.6, segments), kit.takeLink(kit.image("StrikeGlow"), P.Glow, P.Halo.Emission, 0.4, segments)
+	local white = kit.takeLink(kit.image("FireWhite"), P.Tint, P.Emission, 0.66, segments)
 	local strip = kit.takeLink(kit.image("StrikeGlow"), P.Glow, if kit.isNight() then 1 else 0.7, 0.06, 1)
 	local b = if info.attacker then blades[info.attacker] else nil
 	if b then b.still, b.want = true, 1 end
@@ -403,9 +414,14 @@ local function lastCut(row: any, info: HitInfo, root: BasePart, m: Mark, along: 
 				local wide = P.Wide * open * (1 + 0.12 * math.sin(t * 23) * (1 - w)) * lerp(1, 0.55, ready) * (1 + 0.7 * math.sin(math.pi * w)) * (1 - w ^ 4)
 				local drift = middle + away * 0.5 * t + UP * (0.25 * math.sin(t * 3))
 				bow(body, drift, line, away, math.max(0.05, half), P.Swell * (1 - w), wide)
-				bow(glow, drift, line, away, math.max(0.05, half * 1.04), P.Swell * (1 - w), wide * 1.5)
+				bow(glow, drift, line, away, math.max(0.05, half * 1.04), P.Swell * (1 - w), wide * P.Halo.Wide)
+				-- hotter than fire: the white eats its way through the flame from the middle to both ends
+				local hot = math.clamp((t - P.Turns[1]) / (P.Turns[2] - P.Turns[1]), 0, 1)
+				bow(white, drift, line, away, math.max(0.05, half), P.Swell * (1 - w), wide)
+				white.beam.Enabled, white.beam.Brightness = hot > 0, lerp(1.7, 3, math.max(ready, w))
+				white.beam.Transparency = spread(hot)
 				body.beam.Brightness, glow.beam.Brightness = lerp(1.7, 3, math.max(ready, w)), 1.1 + w
-				body.beam.Transparency, glow.beam.Transparency = NumberSequence.new(0), NumberSequence.new(lerp(0.62, 0.3, w))
+				body.beam.Transparency, glow.beam.Transparency = NumberSequence.new(eased(math.clamp(hot * 4 - 3, 0, 1))), NumberSequence.new(lerp(P.Halo.Clear, 0.3, w))
 				local low = UP * (drift.Y - m.foot.Y - 0.14)
 				lay(strip, drift - low - across * half, drift - low + across * half, P.Strip, P.Strip, m.normal:Cross(across))
 				strip.beam.Transparency = NumberSequence.new(lerp(1, 0.4, dim))
@@ -428,7 +444,7 @@ local function lastCut(row: any, info: HitInfo, root: BasePart, m: Mark, along: 
 			end
 			if not gone then
 				gone = true
-				body.beam.Enabled, glow.beam.Enabled, strip.beam.Enabled = false, false, false
+				body.beam.Enabled, white.beam.Enabled, glow.beam.Enabled, strip.beam.Enabled = false, false, false, false
 				local at = middle + away * 0.5 * t
 				-- nothing flies out of it but heat: air that shakes
 				for i = 1, P.Shakes[q] do
