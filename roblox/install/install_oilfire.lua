@@ -82,14 +82,14 @@ Config.Look = {
 	Bob = { 1, 4 }, -- every how many frames a flame near by and one far off takes its height from the water
 	NearBob = 500,
 	Sheets = { 2, 3, 4, 5 }, Spokes = { 16, 20, 24, 30 }, Rings = { 4, 5, 6, 8 }, SheetTurn = 0.25, SheetReach = 1100, -- patches near the eye whose film of oil is drawn, corners round it and from the middle out; seconds between two sums of one sheet, between them it glides; how far off it is still drawn
-	SheetLift = 0.3, SheetRise = 0.003, SheetSunk = 1.6, SheetTile = 105, -- studs over the water, more by this share of the distance; where the oil has torn it dives this deep and the sea closes over it; studs one picture covers
+	SheetLift = 0.22, SheetRise = 0.0012, SheetSunk = 1.6, SheetTile = 105, -- studs over the water, more by this share of the distance; where the oil has torn it dives this deep and the sea closes over it; studs one picture covers
 	Embers = { 1, 2, 3, 4 }, EmberRate = { 12, 24, 42, 64 }, EmberLife = { 1.6, 3.6 }, EmberUp = 34, EmberWind = 26, EmberReach = 700, -- fires that throw sparks, sparks a second each, seconds they live, studs a second up and with the wind
 	Tall = 1.5, Line = 1.12, LineTall = { 2.0, 3.7 }, Steep = 0.72, Great = 6, Wall = 2.5, Small = 1.5, Foot = 0.06, TiltMost = 0.6, Sink = 0.55, Sunk = 0.3, HullRoom = 0.45, HideReach = 900, HideLow = 0.3, HideSoft = 0.12, Toward = 0.3, TowardMost = 60, TowardShare = 0.4, -- Tall: a flame near by against its picture; Line and LineTall: the long wall over a whole patch, over its seen length and the radius; Steep: a flame is never taller than this share of its width; Great: seats that hold a big flame; Wall, Small: widths of a big and a small one as shares of the patch's radius; Tilt: steepest foot; Sink: seconds in which a flame sinks into its patch, Sunk: its size then; Hull and Hide: room round a hull, how far ships are kept in sight, how low a flame before one gets, how softly; how deep a flame stands in the water; how far it is moved to the eye, as a share of its width, at most so many studs and such a share of the way, so that no wave cuts its foot
 	Glow = 5.5, GlowMin = 0.05, GlowClear = 0.62, GlowOut = 0.45, -- the flare: width as a share of the radius, least width as a share of the distance, its transparency by night, and how it thins close by
 	-- what the sea paints into its own corners: how strongly a fire shines on the water, how far, how much of it comes from the slope that faces it; how much of it the dark water and the white foam take; Burn, BurnFoam = the glow of water with burning oil on it, BurnDark = share of it left beside the camera, all of it between BurnFrom and BurnTo studs, HullFree = studs round a hull that has pushed the oil aside; Swap = studs over which the farthest of them fades for the next; Dark = share of it left beside the camera, growing to all of it between DarkFrom and DarkTo studs, so that the water round your own ship stays black
 	Shine = { Fires = { 5, 7, 9, 12 }, Swap = 150, Power = 1.5, Wide = 1.1, Reach = 1500, Slope = 0.55, Full = 0.75, Water = 1.0, Foam = 2.6, Burn = 0.8, BurnFoam = 1.6, BurnDark = 0.55, BurnFrom = 60, BurnTo = 340, HullFree = 30, Dark = 0.1, DarkFrom = 120, DarkTo = 1000 },
 	LampRange = 120, LampUp = 34, LampPower = 5, LampReach = 520, -- engine's longest light
-	FillAt = 60, FillEye = 0.6, FillUp = 34, FillPower = 8, -- the lamp that stands between what the camera looks at (your ship) and the nearest fires, so that hull and sails are lit from the right side however far the fire; FillEye = how much of its way goes to the eye instead, so that the sides you see are the lit ones
+	FillAt = 60, FillEye = 0.6, FillUp = 34, FillPower = 14, -- the lamp that stands between what the camera looks at (your ship) and the nearest fires, so that hull and sails are lit from the right side however far the fire; FillEye = how much of its way goes to the eye instead, so that the sides you see are the lit ones
 	Flicker = 0.10, FlickerRate = 2.1,
 	Mark = { -- the burning oil itself: solid slivers with black water between them
 		Each = 30, Slots = 32, Hot = 0.12, Oil = 0.28, -- streaks one patch gets, room for them in a key, share of the pale ones, of the red ones; the rest are glints of its light on the black water
@@ -1372,9 +1372,11 @@ local function corner(self: any, slot: Slot, i: number, row: any, u: number, v: 
 	-- where there is no oil the net dives and the sea closes over it: that draws every bay, tongue and gap
 	local lift = clamp(film / 0.06, -1, 1)
 	local y = height(x, z, ahead)
-	slot.to[i] = vector.create(x, y + (if lift > 0 then lift * (LOOK.SheetLift + far * LOOK.SheetRise) else lift * (LOOK.SheetSunk + far * LOOK.SheetRise * 3)), z)
+	-- where two films lie over each other the burning one is on top, and no two are ever at one height
+	local stack = 1 + fire * 3 + p.id % 5 * 0.6
+	slot.to[i] = vector.create(x, y + (if lift > 0 then lift * stack * (LOOK.SheetLift + far * LOOK.SheetRise) else lift * (LOOK.SheetSunk + far * LOOK.SheetRise * 3)), z)
 	local light = OilLook.shineAt(shine, x, y, z, 0, 1, 0)
-	local tone = tones.dark + tones.sheen * light
+	local tone = tones.dark + tones.sheen * (light * smooth(film / 0.2))
 	if fire > 0 or since > -0.6 then
 		-- it breathes, slowly: patches of the sheet burn up and sink again
 		local breath = 0.7 + 0.5 * clamp(0.5 + noise(u / 40, v / 40, (t * 0.45) % 256), 0, 1)

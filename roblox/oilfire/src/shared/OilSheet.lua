@@ -67,9 +67,11 @@ local function corner(self: any, slot: Slot, i: number, row: any, u: number, v: 
 	-- where there is no oil the net dives and the sea closes over it: that draws every bay, tongue and gap
 	local lift = clamp(film / 0.06, -1, 1)
 	local y = height(x, z, ahead)
-	slot.to[i] = vector.create(x, y + (if lift > 0 then lift * (LOOK.SheetLift + far * LOOK.SheetRise) else lift * (LOOK.SheetSunk + far * LOOK.SheetRise * 3)), z)
+	-- where two films lie over each other the burning one is on top, and no two are ever at one height
+	local stack = 1 + fire * 3 + p.id % 5 * 0.6
+	slot.to[i] = vector.create(x, y + (if lift > 0 then lift * stack * (LOOK.SheetLift + far * LOOK.SheetRise) else lift * (LOOK.SheetSunk + far * LOOK.SheetRise * 3)), z)
 	local light = OilLook.shineAt(shine, x, y, z, 0, 1, 0)
-	local tone = tones.dark + tones.sheen * light
+	local tone = tones.dark + tones.sheen * (light * smooth(film / 0.2))
 	if fire > 0 or since > -0.6 then
 		-- it breathes, slowly: patches of the sheet burn up and sink again
 		local breath = 0.7 + 0.5 * clamp(0.5 + noise(u / 40, v / 40, (t * 0.45) % 256), 0, 1)
