@@ -74,14 +74,57 @@ def dig(pits):
         for f in Delaunay(pts).simplices:
             c = pts[f].mean(0); u = np.hypot(c[0] - q["x"], c[1] - q["z"]) / q["R"]; e1, e2 = q["earth"]; turf = np.array(col[under(*c)[1]], float)
             if np.linalg.det(np.c_[pts[f][1] - pts[f][0], pts[f][2] - pts[f][0]]) ** 2 < 1e-4: continue
-            bare = np.array(e1 if rnd.random() < .5 else e2, float); w = q["bare"] * (1 if u < 1.08 else np.clip(1 - (u - 1.08) / .35, 0, 1)); new.append((np.array([[pts[j][0], H[j], pts[j][1]] for j in f]), (turf * (1 - w) + bare * w).round().astype(int).tolist()))
+            bare = np.array(e1 if rnd.random() < .5 else e2, float); w = q["bare"] * (float(u < .98) if q.get("turf") else 1 if u < 1.08 else np.clip(1 - (u - 1.08) / .35, 0, 1)); new.append((np.array([[pts[j][0], H[j], pts[j][1]] for j in f]), (turf * (1 - w) + bare * w).round().astype(int).tolist()))
     return gone, new
+
+
+MEAN = {}                                                                                     # how large the map's own plants and stones are
+for m in D:
+    if m["cls"] == "MeshPart":
+        for n in ("Bush", "Fern", "Thicket", "Reeds", "BankStone", "MossRock", "Boulder", "VineRow2"): w = m["name"].astype(str) == n; MEAN[n] = m["size"][w].mean(0) if w.any() else None
+SAME = dict(meadow=[(132, 129, 122), (112, 110, 105)], shore=[(150, 84, 58), (196, 160, 122), (122, 66, 48)], moor=[(78, 90, 104), (62, 72, 86)], forest=[(108, 92, 66), (88, 74, 54)], basalt=[(70, 74, 80), (56, 60, 66)], young=[(196, 188, 166), (176, 168, 148)])    # stone of the same rock
+
+
+def floor(new, x, z):                                                                        # the ground as laid here, else the map's
+    for q, _ in new:
+        a, b, c = q; dt = (b[0] - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (b[2] - a[2])
+        if abs(dt) < 1e-6: continue
+        u = ((x - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (z - a[2])) / dt; v = ((b[0] - a[0]) * (z - a[2]) - (x - a[0]) * (b[2] - a[2])) / dt
+        if min(u, v, 1 - u - v) > -1e-4: return a[1] + u * (b[1] - a[1]) + v * (c[1] - a[1])
+    return under(x, z)[0]
+
+
+def thing(new, what, x, z, scale, c=None, sink=.25, flat=1.):
+    s = MEAN[what] * scale * np.array([1, flat, 1]) * rnd.uniform(.85, 1.15, 3); return dict(what=what, p=[float(x), float(floor(new, x, z) + s[1] * (.5 - sink)), float(z)], s=[float(t) for t in s], yaw=float(rnd.uniform(0, 6.28)), tilt=float(rnd.normal(0, .08)) if c else 0., c=list(c) if c else [255, 255, 255])
+
+
+def dress(name, new, at, f, left, v):
+    """what ties a sleeper to its place: plants grown up against it, stones that came off it; for the shore one a strip of the same red cliff along the coast"""
+    edge = np.array(json.load(open(ROOT / "tools/boulder/outline.json"))[name]); n = len(edge); th = []; k = .3 if name == "young" else 1.; c0 = np.array(v["at"])[[0, 2]]
+    plants = dict(meadow=("Fern", "Bush", "Fern", "Fern", "Thicket"), shore=("Fern", "Bush", "Fern"), moor=("Fern", "Fern"), forest=("Fern", "Thicket", "Fern", "Bush", "Fern"), basalt=(), young=("Fern", "Bush"))[name]
+    def spot(a, more): i = a / (2 * np.pi) * n; r = np.interp(i % n, np.arange(n + 1), np.r_[edge, edge[0]]); return c0 + (r + more) * np.array([np.cos(a), np.sin(a)])
+    if plants:
+        for j in range(dict(meadow=36, shore=30, moor=18, forest=34, young=14)[name]): a = j * 2.4 + rnd.normal(0, .25); w = plants[j % len(plants)]; s = rnd.uniform(.6, 1.05) * (1.5 if w == "Fern" else .78) * (.5 if name == "young" else 1); x = spot(a, MEAN[w][2] * s * .22); th.append(thing(new, w, *x, s, sink=.12))
+    for j in range(dict(meadow=22, shore=26, moor=16, forest=16, basalt=14, young=16)[name]):
+        a = rnd.uniform(0, 6.28); near = rnd.random() < .55; s = (rnd.uniform(.5, 1.1) if near else rnd.uniform(.25, .7)) * (.55 if name == "young" else 1); x = spot(a, rnd.uniform(-1, 2) * k if near else rnd.gamma(2, 9) * max(k, .7)); th.append(thing(new, "BankStone" if rnd.random() < .6 else "MossRock", *x, s, SAME[name][j % len(SAME[name])], sink=.3))
+    if name == "shore":
+        way = np.array(v["way"])[:, [0, 2]]; H = np.load("height.npz")["H"]; hh = lambda x, z: H[int(round((z + 14904) / 8)), int(round((x + 19504) / 8))]; made = 0
+        for z in np.arange(c0[1] - 520, c0[1] + 520, 24):                                        # going west until the land drops to the sea
+            xs = np.arange(c0[0], c0[0] - 1100, -8); y = np.array([hh(x, z) for x in xs]); w = np.flatnonzero(y < y[0] - 16)
+            if not len(w) or w[0] < 4: continue
+            x = xs[w[0]] + rnd.uniform(12, 22)
+            if np.hypot(*(way - [x, z]).T).min() < 85: continue
+            top = 0
+            for l in range(3 if rnd.random() < .6 else 2):
+                t = thing([], "Boulder", x + rnd.normal(4 * l, 3), z + rnd.normal(0, 4), rnd.uniform(1.0, 1.35) * (1 - .2 * l), SAME[name][(2, 1, 0)[l]], sink=.35, flat=.62); t["p"][1] += top; t["tilt"] = float(rnd.normal(.05, .03)); top += t["s"][1] * .62; th.append(t); made += 1
+        print("cliff pieces", made)
+    return th
 
 
 sites = json.load(open("sites.json")); out = {}
 for name, v in sites.items():
     w = np.array(v["way"]); t = w[1, [0, 2]] - w[0, [0, 2]]; t /= np.hypot(*t); f = np.array([-t[1], t[0]]) if name == "shore" else t; left = np.array([f[1], -f[0]]); a, l, r, d = HOLES[name]; at = w[0, [0, 2]] + f * a + left * l
-    gone, new = dig([dict(kind="pit", x=at[0], z=at[1], R=r, d=d, level=v["at"][1], axis=np.arctan2(f[1], f[0]), earth=EARTH[name], bare=1.)]); out[name] = dict(gone=gone, new=new, things=[]); print(f"{name:8} {len(gone):3} wedges out, {2 * len(new):4} in")
+    gone, new = dig([dict(kind="pit", x=at[0], z=at[1], R=r, d=d, level=v["at"][1], axis=np.arctan2(f[1], f[0]), earth=EARTH[name], bare=1., rim=.12, turf=1.0)]); out[name] = dict(gone=gone, new=new, things=dress(name, new, at, f, left, v)); print(f"{name:8} {len(gone):3} wedges out, {2 * len(new):4} in")
 for name, v in OLD.items():
     x, z, r, d, age, way = v["x"], v["z"], v["R"], v["d"], v["age"], np.radians(v["way"]); f = np.array([np.cos(way), np.sin(way)]); left = np.array([f[1], -f[0]]); earth = EARTH[v["like"]]
     pits = [dict(kind="pit", x=x, z=z, R=r, d=d, level=None, axis=way, earth=earth, bare=.35 if age == 1 else .2, rim=.45 if age == 1 else .2)]
@@ -89,11 +132,23 @@ for name, v in OLD.items():
     for k in range(v.get("prints", 6)):
         side = 1 if k % 2 else -1; p = np.array([x, z]) + f * (r * 1.9 + 14 + k * 17) + left * side * 26 + rnd.normal(0, 1.5, 2)
         if free(p) > 14 and h0(p) > 2: pits.append(dict(kind="print", x=p[0], z=p[1], R=5.6, d=1.7 if age == 1 else 1.2, level=None, axis=0, earth=earth, bare=.3 if age == 1 else .12))
-    gone, new = dig(pits); things = []; h = h0; base = h((x, z)); back = np.array([x, z]) - f * r * .92                                                       # the steps stood behind it
-    for k in range(5): p = back - f * (5.5 - k * 2.6); things.append(dict(what="Step", p=[p[0], h(p) + .5 + k * 1.05, p[1]], s=[2.9, 1.1, 7 - .3 * k], yaw=-way, tilt=[.02, -.03, .05, -.02, .07][k], c=[128, 126, 114] if age == 1 else [104, 112, 88]))
+    gone, new = dig(pits); things = []; h = lambda p: float(floor(new, p[0], p[1])); back = np.array([x, z]) - f * r * .92          # the steps stood behind it
+    edge = min(h((x + 1.0 * r * np.cos(a), z + 1.0 * r * np.sin(a))) for a in np.arange(24) / 24 * 2 * np.pi); water = edge - 1.3
+    for k in range(9):                                                                       # what is left of its steps: single stones, crooked, going down the side
+        p = back + f * (k * 3.9 - 12) + left * rnd.normal(0, .9); y = h(p); s = np.array([3.4, 2.2, 7.0]) * rnd.uniform(.82, 1.18, 3)
+        if k in (5,): continue                                                                # one is gone
+        if age == 2 and y + .5 < water - 1.6: break
+        things.append(dict(what="BankStone", p=[p[0], y + s[1] * .3, p[1]], s=s.tolist(), yaw=float(-way + rnd.normal(0, .28)), tilt=float(rnd.normal(0, .1)), c=[134, 138, 116] if k % 2 else [118, 128, 98]))
     for k in range(4): p = back - f * 9 + left * (9 + k * 5.5); things.append(dict(what="Post", p=[p[0], h(p) + (1.4 if k % 2 else 1.9), p[1]], s=[.6, 3.6, .6], yaw=k, tilt=[.12, -.3, .05, .4][k], c=[96, 82, 66]))
     for k in range(5): a = way + 2.2 + k * .55; p = np.array([x, z]) + r * 1.22 * np.array([np.cos(a), np.sin(a)]); things.append(dict(what="Stone", p=[p[0], h(p) + .4, p[1]], s=[2.6 + k % 3, 1.9 + k % 2, 2.2 + (k * 2) % 3], yaw=k * 1.3, tilt=.2, c=[122, 124, 114]))
-    if age == 2: things.append(dict(what="Pond", p=[x, base - d * .42, z], s=[.3, r * 1.72, r * 1.72], yaw=0, tilt=0, c=[70, 88, 82]))
+    if age == 2: things.append(dict(what="Pond", p=[x, water, z], s=[.3, r * 1.96, r * 1.96], yaw=0, tilt=0, c=[38, 52, 50]))
+    for j in range(16 if age == 2 else 7):                                                    # reeds and vines up to the water; ferns where it is dry
+        a = way + np.pi + .55 + j * (2 * np.pi - 1.1) / (16 if age == 2 else 7) + rnd.normal(0, .12); u = 1.02
+        if age == 2:
+            while u > .5 and h((x + u * r * np.cos(a), z + u * r * np.sin(a))) > water - .2: u -= .02
+        p = np.array([x, z]) + r * (u + (.02 if j % 3 else .12)) * np.array([np.cos(a), np.sin(a)]); what = ("Fern" if j % 3 == 0 else "Reeds") if age == 2 else ("Fern", "Bush")[j % 2]; things.append(thing(new, what, p[0], p[1], rnd.uniform(.7, 1.1), sink=.1))
+    if name == "vineyardPond":
+        for j in range(4): a = way + 1.2 + j * .5; p = np.array([x, z]) + r * 1.5 * np.array([np.cos(a), np.sin(a)]); t = thing(new, "VineRow2", p[0], p[1], 1, sink=.05); t["s"] = MEAN["VineRow2"].tolist(); t["s"][2] = min(t["s"][2], 22.); t["yaw"] = float(-a); t["c"] = [79, 90, 52]; things.append(t)
     out[name] = dict(gone=gone, new=new, things=things); print(f"{name:8} {len(gone):3} wedges out, {2 * len(new):4} in, {len(things)} things")
 json.dump({n: dict(gone=[dict(p=P[t].tolist(), s=size[t].tolist()) for t in v["gone"]], cut=[T[t].tolist() for t in v["gone"]], new=[(q.round(3).tolist(), c) for q, c in v["new"]], things=v["things"]) for n, v in out.items()}, open("dig.json", "w"))
 
@@ -184,6 +239,11 @@ local function lay(like, a, b, c, colour, name, parent)
 	end
 end
 
+local GROWN, missing = {}, {}
+for _, name in ipairs({ "Bush", "Fern", "Thicket", "Reeds", "BankStone", "MossRock", "Boulder", "VineRow2" }) do GROWN[name] = false end
+for _, d in ipairs(map:GetDescendants()) do
+	if GROWN[d.Name] == false and d:IsA("MeshPart") then GROWN[d.Name] = d end
+end
 local names = {}
 for name in pairs(PITS) do table.insert(names, name) end
 table.sort(names)
@@ -215,13 +275,28 @@ for _, name in ipairs(names) do
 		local things = Instance.new("Model")
 		things.Name = name
 		for _, t in ipairs(pit.things) do
+			local own = GROWN[t[1]] -- the map's own plants and stones, once more
+			if own ~= nil then
+				if not own then missing[t[1]] = true continue end
+				local p, paint = own:Clone(), t[1] == "BankStone" or t[1] == "MossRock" or t[1] == "Boulder"
+				CS:RemoveTag(p, "Sways")
+				p.Size, p.CFrame = Vector3.new(t[5], t[6], t[7]), CFrame.new(t[2], t[3], t[4]) * CFrame.Angles(0, t[8], t[9])
+				p.Anchored, p.CanTouch, p.CanCollide = true, false, paint and t[1] ~= "BankStone" or t[7] > 4 and t[1] == "BankStone"
+				if paint then -- stone of the same rock as the crab
+					local skin = p:FindFirstChildOfClass("SurfaceAppearance")
+					if skin then skin.Parent = nil end
+					p.TextureID, p.Material, p.Color = "", Enum.Material.Slate, Color3.fromRGB(t[10], t[11], t[12])
+				end
+				p.Parent = things
+				continue
+			end
 			local p = Instance.new("Part")
 			p.Name, p.Anchored, p.CanTouch = t[1], true, false
 			p.Size = Vector3.new(t[5], t[6], t[7])
 			p.CFrame = CFrame.new(t[2], t[3], t[4]) * CFrame.Angles(0, t[8], t[9])
 			p.Color, p.Material = Color3.fromRGB(t[10], t[11], t[12]), t[1] == "Post" and Enum.Material.WoodPlanks or Enum.Material.Slate
 			if t[1] == "Pond" then
-				p.Shape, p.Material, p.Transparency, p.CanCollide, p.CastShadow = Enum.PartType.Cylinder, Enum.Material.Glass, 0.25, false, false
+				p.Shape, p.Material, p.Transparency, p.CanCollide, p.CastShadow = Enum.PartType.Cylinder, Enum.Material.Glass, 0.08, false, false
 				p.CFrame = CFrame.new(t[2], t[3], t[4]) * CFrame.Angles(0, 0, math.pi / 2)
 			end
 			CS:AddTag(p, "NoGrass")
@@ -231,6 +306,7 @@ for _, name in ipairs(names) do
 	end
 	table.insert(log, ("%s: %d pieces of ground out, %d laid"):format(name, #old, #pit.new))
 end
+for name in pairs(missing) do table.insert(log, "no " .. name .. " on this map: left out") end
 if _G.BoulderUndo then
 	before.Parent = nil
 	made.Parent = nil

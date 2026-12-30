@@ -11,7 +11,7 @@ local BoulderClips = {}
 BoulderClips.Info = {
 	Meadow = {
 		names = { "Body", "Tree1", "House1", "Core", "LegL1_1", "LegL1_2", "LegL1_3", "LegL2_1", "LegL2_2", "LegL2_3", "LegL3_1", "LegL3_2", "LegL3_3", "LegL4_1", "LegL4_2", "LegL4_3", "ArmL", "ForeL", "ClawL", "FingL", "EyeL", "FeelAL", "FeelBL", "LegR1_1", "LegR1_2", "LegR1_3", "LegR2_1", "LegR2_2", "LegR2_3", "LegR3_1", "LegR3_2", "LegR3_3", "LegR4_1", "LegR4_2", "LegR4_3", "ArmR", "ForeR", "ClawR", "FingR", "EyeR", "FeelAR", "FeelBR", "MouthL", "MouthR", "Tree2", "House2" },
-		husk = { "Crust1", "Crust2", "Crust3", "Crust4", "Crust5", "Crust6", "Crust7", "Crust8", "Crust9", "Crust10", "Crust11", "Crust12" },
+		husk = { "Crust1", "Crust2", "Crust3", "Crust4", "Crust5", "Crust6", "Crust7", "Crust8", "Crust9", "Crust10", "Crust11", "Crust12", "Crust13", "Crust14", "Crust15", "Crust16", "Crust17", "Crust18", "Crust19", "Crust20", "Crust21", "Crust22", "Crust23", "Crust24", "Crust25", "Crust26", "Crust27", "Crust28", "Crust29", "Crust30", "Crust31", "Crust32", "Crust33", "Crust34", "Crust35", "Crust36", "Crust37", "Crust38", "Crust39", "Crust40", "Crust41", "Crust42", "Crust43", "Crust44", "Crust45", "Crust46", "Crust47", "Crust48", "Crust49", "Crust50", "Crust51", "Crust52", "Crust53" },
 		frames = { Asleep = 0, Wake = 900, Break = 900, Idle = 600, Walk = 216 },
 		speed = 10.4, stride = 37.44, turns = 1, swing = 0.215, way = V(0, 0, -1),
 		feet = { LegL1 = 0.6179, LegL2 = 0.3679, LegL3 = 0.1179, LegL4 = 0.8679, LegR1 = 0.1179, LegR2 = 0.8679, LegR3 = 0.6179, LegR4 = 0.3679 },
@@ -20,7 +20,7 @@ BoulderClips.Info = {
 	},
 	Shore = {
 		names = { "Body", "House1", "Core", "LegL1_1", "LegL1_2", "LegL1_3", "LegL2_1", "LegL2_2", "LegL2_3", "LegL3_1", "LegL3_2", "LegL3_3", "LegL4_1", "LegL4_2", "LegL4_3", "LegR1_1", "LegR1_2", "LegR1_3", "LegR2_1", "LegR2_2", "LegR2_3", "LegR3_1", "LegR3_2", "LegR3_3", "LegR4_1", "LegR4_2", "LegR4_3", "ArmL", "ForeL", "ClawL", "FingL", "ArmR", "ForeR", "ClawR", "FingR", "EyeL", "FeelAL", "FeelBL", "EyeR", "FeelAR", "FeelBR", "MouthL", "MouthR", "House2" },
-		husk = { "Crust1", "Crust2", "Crust3", "Crust4", "Crust5", "Crust6", "Crust7", "Crust8", "Crust9", "Crust10", "Crust11", "Crust12" },
+		husk = { "Crust1", "Crust2", "Crust3", "Crust4", "Crust5", "Crust6", "Crust7", "Crust8", "Crust9", "Crust10", "Crust11", "Crust12", "Crust13", "Crust14", "Crust15", "Crust16", "Crust17", "Crust18", "Crust19", "Crust20", "Crust21", "Crust22", "Crust23", "Crust24", "Crust25", "Crust26", "Crust27", "Crust28", "Crust29", "Crust30", "Crust31", "Crust32", "Crust33", "Crust34", "Crust35", "Crust36", "Crust37", "Crust38", "Crust39", "Crust40", "Crust41", "Crust42", "Crust43", "Crust44", "Crust45", "Crust46", "Crust47", "Crust48", "Crust49", "Crust50", "Crust51", "Crust52", "Crust53", "Crust54", "Crust55", "Crust56", "Crust57", "Crust58", "Crust59", "Crust60", "Crust61", "Crust62" },
 		frames = { Asleep = 0, Wake = 810, Break = 810, Idle = 480, Walk = 228 },
 		speed = 26, stride = 24.7, turns = 4, swing = 0.42, way = V(-1, 0, 0),
 		feet = { LegL1 = 0.6167, LegL2 = 0.1167, LegL3 = 0.6167, LegL4 = 0.1167, LegR1 = 0.1167, LegR2 = 0.6167, LegR3 = 0.1167, LegR4 = 0.6167 },
@@ -29,7 +29,7 @@ BoulderClips.Info = {
 	},
 	Moor = {
 		names = { "Body", "Core", "LegL1_1", "LegL1_2", "LegL1_3", "LegL2_1", "LegL2_2", "LegL2_3", "LegL3_1", "LegL3_2", "LegL3_3", "LegL4_1", "LegL4_2", "LegL4_3", "LegR1_1", "LegR1_2", "LegR1_3", "LegR2_1", "LegR2_2", "LegR2_3", "LegR3_1", "LegR3_2", "LegR3_3", "LegR4_1", "LegR4_2", "LegR4_3", "ArmL", "ForeL", "ClawL", "FingL", "ArmR", "ForeR", "ClawR", "FingR", "EyeL", "FeelAL", "FeelBL", "EyeR", "FeelAR", "FeelBR", "MouthL", "MouthR" },
-		husk = { "Crust1", "Crust2", "Crust3", "Crust4", "Crust5", "Crust6", "Crust7", "Crust8", "Crust9", "Crust10", "Crust11", "Crust12" },
+		husk = { "Crust1", "Crust2", "Crust3", "Crust4", "Crust5", "Crust6", "Crust7", "Crust8", "Crust9", "Crust10", "Crust11", "Crust12", "Crust13", "Crust14", "Crust15", "Crust16", "Crust17", "Crust18", "Crust19", "Crust20", "Crust21", "Crust22", "Crust23", "Crust24", "Crust25", "Crust26", "Crust27", "Crust28", "Crust29", "Crust30", "Crust31", "Crust32", "Crust33", "Crust34", "Crust35", "Crust36", "Crust37", "Crust38", "Crust39", "Crust40", "Crust41", "Crust42", "Crust43", "Crust44", "Crust45", "Crust46", "Crust47", "Crust48", "Crust49", "Crust50", "Crust51", "Crust52", "Crust53", "Crust54", "Crust55", "Crust56", "Crust57", "Crust58", "Crust59" },
 		frames = { Asleep = 0, Wake = 972, Break = 972, Idle = 720, Walk = 300 },
 		speed = 7.2, stride = 36, turns = 1, swing = 0.215, way = V(0, 0, -1),
 		feet = { LegL1 = 0.2087, LegL2 = 0.9587, LegL3 = 0.7087, LegL4 = 0.4587, LegR1 = 0.7087, LegR2 = 0.4587, LegR3 = 0.2087, LegR4 = 0.9587 },
@@ -38,7 +38,7 @@ BoulderClips.Info = {
 	},
 	Forest = {
 		names = { "Body", "Tree1", "Tree2", "Tree3", "Tree4", "Tree5", "Tree6", "House1", "Core", "LegL1_1", "LegL1_2", "LegL1_3", "LegL2_1", "LegL2_2", "LegL2_3", "LegL3_1", "LegL3_2", "LegL3_3", "LegL4_1", "LegL4_2", "LegL4_3", "LegR1_1", "LegR1_2", "LegR1_3", "LegR2_1", "LegR2_2", "LegR2_3", "LegR3_1", "LegR3_2", "LegR3_3", "LegR4_1", "LegR4_2", "LegR4_3", "ArmL", "ForeL", "ClawL", "FingL", "ArmR", "ForeR", "ClawR", "FingR", "EyeL", "FeelAL", "FeelBL", "EyeR", "FeelAR", "FeelBR", "MouthL", "MouthR", "Tree7", "Tree8", "Tree9", "Tree10", "Tree11", "Tree12", "House2" },
-		husk = { "Crust1", "Crust2", "Crust3", "Crust4", "Crust5", "Crust6", "Crust7", "Crust8", "Crust9", "Crust10", "Crust11", "Crust12" },
+		husk = { "Crust1", "Crust2", "Crust3", "Crust4", "Crust5", "Crust6", "Crust7", "Crust8", "Crust9", "Crust10", "Crust11", "Crust12", "Crust13", "Crust14", "Crust15", "Crust16", "Crust17", "Crust18", "Crust19", "Crust20", "Crust21", "Crust22", "Crust23", "Crust24", "Crust25", "Crust26", "Crust27", "Crust28", "Crust29", "Crust30", "Crust31", "Crust32", "Crust33", "Crust34", "Crust35", "Crust36", "Crust37", "Crust38", "Crust39", "Crust40", "Crust41", "Crust42", "Crust43", "Crust44", "Crust45", "Crust46", "Crust47", "Crust48", "Crust49", "Crust50", "Crust51", "Crust52", "Crust53", "Crust54", "Crust55", "Crust56", "Crust57", "Crust58", "Crust59", "Crust60", "Crust61" },
 		frames = { Asleep = 0, Wake = 876, Break = 876, Idle = 600, Walk = 264 },
 		speed = 6, stride = 13.2, turns = 2, swing = 0.215, way = V(0, 0, -1),
 		feet = { LegL1 = 0.4388, LegL2 = 0.1888, LegL3 = 0.9388, LegL4 = 0.6888, LegR1 = 0.9388, LegR2 = 0.6888, LegR3 = 0.4388, LegR4 = 0.1888 },
@@ -47,7 +47,7 @@ BoulderClips.Info = {
 	},
 	Basalt = {
 		names = { "Body", "Core", "LegL1_1", "LegL1_2", "LegL1_3", "LegL2_1", "LegL2_2", "LegL2_3", "LegL3_1", "LegL3_2", "LegL3_3", "LegL4_1", "LegL4_2", "LegL4_3", "LegR1_1", "LegR1_2", "LegR1_3", "LegR2_1", "LegR2_2", "LegR2_3", "LegR3_1", "LegR3_2", "LegR3_3", "LegR4_1", "LegR4_2", "LegR4_3", "ArmL", "ForeL", "ClawL", "FingL", "ArmR", "ForeR", "ClawR", "FingR", "EyeL", "FeelAL", "FeelBL", "EyeR", "FeelAR", "FeelBR", "MouthL", "MouthR" },
-		husk = { "Crust1", "Crust2", "Crust3", "Crust4", "Crust5", "Crust6", "Crust7", "Crust8", "Crust9", "Crust10", "Crust11", "Crust12" },
+		husk = { "Crust1", "Crust2", "Crust3", "Crust4", "Crust5", "Crust6", "Crust7", "Crust8", "Crust9", "Crust10", "Crust11", "Crust12", "Crust13", "Crust14", "Crust15", "Crust16", "Crust17", "Crust18", "Crust19", "Crust20", "Crust21", "Crust22", "Crust23", "Crust24", "Crust25", "Crust26", "Crust27", "Crust28", "Crust29", "Crust30", "Crust31", "Crust32", "Crust33", "Crust34", "Crust35", "Crust36", "Crust37", "Crust38", "Crust39", "Crust40", "Crust41", "Crust42", "Crust43", "Crust44", "Crust45", "Crust46", "Crust47", "Crust48", "Crust49", "Crust50", "Crust51", "Crust52", "Crust53", "Crust54", "Crust55", "Crust56" },
 		frames = { Asleep = 0, Wake = 900, Break = 900, Idle = 660, Walk = 264 },
 		speed = 10.8, stride = 47.52, turns = 1, swing = 0.215, way = V(0, 0, -1),
 		feet = { LegL1 = 0.2664, LegL2 = 0.0164, LegL3 = 0.7664, LegL4 = 0.5164, LegR1 = 0.7664, LegR2 = 0.5164, LegR3 = 0.2664, LegR4 = 0.0164 },
@@ -56,7 +56,7 @@ BoulderClips.Info = {
 	},
 	Young = {
 		names = { "Body", "Tree1", "Core", "LegL1_1", "LegL1_2", "LegL1_3", "LegL2_1", "LegL2_2", "LegL2_3", "LegL3_1", "LegL3_2", "LegL3_3", "LegL4_1", "LegL4_2", "LegL4_3", "LegR1_1", "LegR1_2", "LegR1_3", "LegR2_1", "LegR2_2", "LegR2_3", "LegR3_1", "LegR3_2", "LegR3_3", "LegR4_1", "LegR4_2", "LegR4_3", "ArmL", "ForeL", "ClawL", "FingL", "ArmR", "ForeR", "ClawR", "FingR", "EyeL", "FeelAL", "FeelBL", "EyeR", "FeelAR", "FeelBR", "MouthL", "MouthR", "Tree2" },
-		husk = { "Crust1", "Crust2", "Crust3", "Crust4", "Crust5", "Crust6", "Crust7", "Crust8", "Crust9" },
+		husk = { "Crust1", "Crust2", "Crust3", "Crust4", "Crust5", "Crust6", "Crust7", "Crust8", "Crust9", "Crust10", "Crust11", "Crust12", "Crust13", "Crust14", "Crust15", "Crust16", "Crust17", "Crust18", "Crust19", "Crust20", "Crust21", "Crust22", "Crust23", "Crust24", "Crust25", "Crust26", "Crust27", "Crust28", "Crust29", "Crust30", "Crust31", "Crust32", "Crust33", "Crust34", "Crust35", "Crust36", "Crust37", "Crust38", "Crust39", "Crust40", "Crust41", "Crust42", "Crust43", "Crust44", "Crust45", "Crust46" },
 		frames = { Asleep = 0, Wake = 480, Break = 480, Idle = 360, Walk = 202 },
 		speed = 14.8, stride = 8.288, turns = 6, swing = 0.42, way = V(0, 0, -1),
 		feet = { LegL1 = 0.3488, LegL2 = 0.8488, LegL3 = 0.3488, LegL4 = 0.8488, LegR1 = 0.8488, LegR2 = 0.3488, LegR3 = 0.8488, LegR4 = 0.3488 },

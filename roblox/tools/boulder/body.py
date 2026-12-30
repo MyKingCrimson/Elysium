@@ -10,7 +10,7 @@ from PIL import Image
 SRC, OUT = Path(sys.argv[1]), Path(sys.argv[2]); OUT.mkdir(parents=True, exist_ok=True)
 SC = 2.0                                               # studs in one unit of the film
 TURN = np.array([[0, 1, 0], [-1, 0, 0], [0, 0, 1.]])   # film (x ahead, y left) to Blender as Studio reads it (ahead = -Y)
-PART = dict(rock="Rock", top="Top", trees="Trees", limbs="Limbs", crust="Husk"); MOST = 19400
+PART = dict(rock="Rock", top="Top", trees="Trees", limbs="Limbs", crust="Husk"); MOST = 19400; BREAKS = 8000
 MID, FAR = 7000, 1700                                   # triangles of the whole crab
 LIFT = .12
 
@@ -73,7 +73,7 @@ def make(name):
         P, N, UV, b = at("P", "f4", 3) @ TURN.T * SC, at("N", "f4", 3) @ TURN.T, at("UV", "f4", 2).astype(float), at("b", "u2", 1).ravel().astype(int); UV = np.c_[UV[:, 0], 1 - UV[:, 1]]
         if g != "crust" and (b == I["Root"]).any(): b = np.where(b == I["Root"], I["Body"], b)
         im = Image.open(SRC / f"{name}_{g}.png").convert("RGB"); pic = f"Boulder_{who}{PART[g]}.png"; im.save(OUT / pic); q, F, Nw, U, k = welded(P, N, UV, b); shape = "Main" if g == "rock" else PART[g]
-        if len(F) > MOST: q, F, Nw, U, k = thinned(q, F, U, k, MOST)
+        if len(F) > (MOST if g != "crust" else BREAKS): q, F, Nw, U, k = thinned(q, F, U, k, MOST if g != "crust" else BREAKS)
         write(PART[g], q, F, Nw, U, k, "Near", pic, shape=shape)
         light = np.flipud(np.array(Image.open(SRC / f"{name}_{g}_glow.png").convert("L"))).astype(float)
         if (light > 90).any() and g in ("top", "rock"):
@@ -84,7 +84,7 @@ def make(name):
                 fine[0].append(c @ (P[T3] + N[T3] * LIFT)), fine[1].append(c @ N[T3]), fine[2].append(c @ UV[T3]), fine[3].append(np.full(len(c), b[3 * t]))
             if len(fine[0]) and sum(map(len, fine[0])) > 18: got["Glow"] = welded(*map(np.concatenate, fine))
         if g == "crust":
-            v, t, Nn, U2, k2 = thinned(q, F, U, k, 260); write("HuskFar", v, t, Nn, U2, k2, "Mid", None, shape="Husk"); continue
+            v, t, Nn, U2, k2 = thinned(q, F, U, k, 900); write("HuskFar", v, t, Nn, U2, k2, "Mid", None, shape="Husk"); continue
         cx, cy = CELL[g]; atlas.paste(im.resize((512, 512), Image.LANCZOS), (cx * 512, cy * 512)); m = 6 / 1024; whole.append((q, F, np.c_[(np.clip(U[:, 0], m, 1 - m) + cx) / 2, (np.clip(U[:, 1], m, 1 - m) + 1 - cy) / 2], k))
     if "Glow" in got: write("Glow", *got["Glow"], "Near", None, shape="Glow", glows="Fire")
     atlas.save(OUT / f"Boulder_{who}Whole.png"); total = sum(len(w[1]) for w in whole)
@@ -101,11 +101,13 @@ def make(name):
 bpy.ops.wm.read_factory_settings(use_empty=True); bpy.context.scene.unit_settings.scale_length = 1
 for n in sys.argv[3:]: make(n)
 if len(sys.argv) > 3:                                    # one footprint: pressed flat in the middle, a torn rim of earth round it; 11 studs across; its up is Studio's X (BoulderTracks turns it)
-    n, r = 14, np.random.default_rng(3); a = np.arange(n) / n * 2 * np.pi; ring = lambda q, h: np.c_[np.cos(a) * q * (1 + r.uniform(-.07, .07, n)), np.sin(a) * q * (1 + r.uniform(-.07, .07, n)), h * r.uniform(.6, 1.3, n)]
-    R = [ring(3.3, .0), ring(4.1, .55), ring(4.9, .42), ring(5.6, -.15)]; v = np.concatenate([[[0, 0, 0]], *R]); F = [(0, 1 + j, 1 + (j + 1) % n) for j in range(n)]
-    for i in range(3):
-        for j in range(n): p, q = 1 + i * n + j, 1 + i * n + (j + 1) % n; F += [(p, p + n, q + n), (p, q + n, q)]
-    v = np.c_[-v[:, 2], v[:, 0], v[:, 1]]; me = bpy.data.meshes.new("Boulder_Print"); me.from_pydata(v.tolist(), [], F); o = bpy.data.objects.new("Boulder_Print", me); bpy.context.scene.collection.objects.link(o)
+    n, r = 22, np.random.default_rng(4); a = np.arange(n) / n * 2 * np.pi; side = 1 + .45 * np.cos(a - .6); jag = r.uniform(-1, 1, n); ring = lambda q, h, w: np.c_[np.cos(a) * q * (1 + r.uniform(-w, w, n)) * 1.05, np.sin(a) * q * (1 + r.uniform(-w, w, n)) * .92, h * side * r.uniform(.45, 1.45, n)]
+    R = [ring(1.5, .18, .3), ring(3.0, .1, .14), ring(3.9, .75, .09), ring(4.7, .95, .1), ring(5.5, -.25, .13)]; R[2][:, 2] += .25 * jag; v = np.concatenate([[[.2, -.1, .3]], *R]); F = [(0, 1 + j, 1 + (j + 1) % n) for j in range(n)]
+    for i in range(4):
+        for j in range(n): p, q = 1 + i * n + j, 1 + i * n + (j + 1) % n; F += [(p, p + n, q + n), (p, q + n, q)] if (i + j) % 2 else [(p, p + n, q), (q, p + n, q + n)]
+    for _ in range(26):                                  # crumbs: in it, and thrown out ahead
+        t = r.uniform(0, 6.28); q = r.uniform(.4, 3.2) if r.random() < .5 else r.uniform(4.3, 6.2); c = np.array([np.cos(t) * q, np.sin(t) * q, .15 if q < 4 else .45 if q < 5 else .1]); w = r.uniform(.22, .55); k = len(v); v = np.concatenate([v, c + w * np.array([[1, 0, -.3], [-.5, .87, -.3], [-.5, -.87, -.3], [r.uniform(-.3, .3), r.uniform(-.3, .3), .9]])]); F += [(k, k + 1, k + 3), (k + 1, k + 2, k + 3), (k + 2, k, k + 3)]
+    json.dump([v.round(3).tolist(), [list(map(int, f)) for f in F]], open(OUT / "print_look.json", "w")); v = np.c_[-v[:, 2], v[:, 0], v[:, 1]]; me = bpy.data.meshes.new("Boulder_Print"); me.from_pydata(v.tolist(), [], F); o = bpy.data.objects.new("Boulder_Print", me); bpy.context.scene.collection.objects.link(o)
     c = np.mean([np.cross(v[f[1]] - v[f[0]], v[f[2]] - v[f[0]]) for f in F[:n]], 0); assert abs(c[0]) > .1
     if c[0] > 0: me.flip_normals()
     bpy.ops.object.select_all(action="DESELECT"); o.select_set(True); bpy.ops.export_scene.fbx(filepath=str(OUT / "Boulder_Print.fbx"), use_selection=True, object_types={"MESH"}, mesh_smooth_type="FACE", bake_space_transform=True, global_scale=.01)
