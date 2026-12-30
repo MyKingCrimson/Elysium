@@ -39,8 +39,8 @@ function Aboard:step(dt, pose, felt, ask, free)
 	self.x += wx * dt + dx
 	self.z += wz * dt + dz
 	if onDeck then
-		self.z = math.clamp(self.z, self.floor.z0 + 0.35, self.floor.z1 - 0.35)
-		self.x = math.clamp(self.x, self.floor.x0 + 0.35, self.floor.x1 - 0.35)
+		self.z = math.clamp(self.z, self.floor.z0 + LEGS.CFG.SlideEdge, self.floor.z1 - LEGS.CFG.SlideEdge)
+		self.x = math.clamp(self.x, self.floor.x0 + LEGS.CFG.SlideEdge, self.floor.x1 - LEGS.CFG.SlideEdge)
 	end
 	ox, oy, oz = SIM.toWorld(pose, self.x, self.floor.y, self.z)
 	local c, n = math.cos(pose.yaw), math.sin(pose.yaw)

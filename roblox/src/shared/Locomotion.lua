@@ -561,6 +561,13 @@ local GESTURES = {
 local NONE = { 1, 1 }
 local weightsOut = { move = 0, travel = 0, run = 0, air = 0, full = 0, carry = 0, phase = 0, land = 0 }
 
+-- The body now lives in another space (it came aboard a ship, or left one): what it remembers of places is forgotten, its stride goes on.
+function L.moved(st)
+	FOOT.free(st.fw)
+	st.fw.primed = false
+	st.takeY = nil
+end
+
 -- st: state from L.new; root: HumanoidRootPart; grounded: bool.
 -- opts: "none" | "one" | "two" (how busy the arms are; the old signature), or
 --   { armed = "none"|"one"|"two", carry = L.Carry key or nil, hold = the weapon's Carry class or nil, build = "STR"|"DEX"|"MAG", load = 0..1 (heavy armour), frozen = bool,
@@ -778,7 +785,7 @@ function L.update(st, dt, root, grounded, opts)
 	add(pose, "RE", elbow - 8 * eR * wa, 0, 0, rArm)
 	add(pose, "LE", elbow + 8 * eR * wa, 0, 0, lArm)
 	if deck then
-		-- out to both sides for balance, the one over the low side higher; a catching step flings the other one up
+		-- out to both sides for balance, the one over the high side higher; a catching step flings the other one up
 		local out, hi, fl = deck.arms, deck.high, deck.fling
 		add(pose, "RS", 10 * out - 8 * deck.crouch, 0, 38 * out + 26 * hi * out - 42 * math.min(0, fl) + 14 * math.max(0, fl), rArm)
 		add(pose, "LS", 10 * out - 8 * deck.crouch, 0, -(38 * out - 26 * hi * out + 42 * math.max(0, fl) - 14 * math.min(0, fl)), lArm)

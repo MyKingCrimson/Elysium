@@ -19,24 +19,19 @@ local function sail(count) -- as film's splash.luau: held at her speed until the
 	end
 end
 sail((early - 2) * 120)
-local P = Aboard.new(hull, -5.65, -5.6, 2.5)
-local H = {}
-for _, sd in { -1, 1 } do
-	local rail = { { 23, 5.9, 7.6 }, { 14, 7.1, 7.0 }, { 5, 7.5, 6.8 }, { -3, 7.4, 6.8 }, { -7.4, 7.0, 6.9 }, { -9.7, 6.7, 6.8 }, { -12, 6.3, 7.1 }, { -14.2, 5.9, 7.1 }, { -17, 5.5, 7.5 }, { -25, 4, 8 } }
-	for i = 1, #rail - 1 do local p, q = rail[i], rail[i + 1] table.insert(H, { ax = sd * p[2], ay = p[3], az = p[1], bx = sd * q[2], by = q[3], bz = q[1] }) end
-	for _, z in { -5.9, -3.6, -1.35 } do table.insert(H, { ax = sd * 7.85, ay = 5.9, az = z, bx = sd * 6.9, by = 13, bz = z + (-5.9 - z) * 0.1 }) end
-end
+local P = Aboard.new(hull, -1.6, 16.6, 0.2)
+local H = require({ __mod = "DeckStand" }).HOLDS[hull]
 P.holds = H
 -- what the player asks for: from second, the way (places on the planks, run through in turn), speed, where to face when there (0 = the bow, + to port), brace, jump; and where the camera looks
 local PLAN = {
-	{ 0, face = 2.5, brace = true, look = 3.0 }, { 0.6, way = { { -4.9, -3 }, { -4.9, 6 }, { -4.75, 22 }, { -4, 27 } }, speed = 17, face = 2.9, look = 3.2 }, { 3.6, face = 2.6, look = 2.95 }, { 4.6, face = 3.6, look = 3.3 },
-	{ 6.3, way = { { 0, 17.4 }, { -4.7, 14 }, { -4.8, 0 }, { -5.95, -4.6 } }, speed = 16.5, face = 0.6, look = 1.6 }, { 7.0, way = { { -4.7, 14 }, { -4.8, 0 }, { -5.95, -4.6 } }, speed = 16.5, face = 0.6, look = -0.22 },
-	{ 8.6, face = 0.6, brace = true, look = -0.12 }, { 10.6, face = 0.7, look = 0.3 }, { 11.1, way = { { 0.8, -2.2 } }, speed = 10, face = 0.6, look = 1.3 }, { 12.0, way = { { -40, -2.6 } }, speed = 17, look = 1.5 }, { 12.27, way = { { -40, -2.6 } }, speed = 17, jump = 56, look = 1.5 } }
+	{ 0, face = 0.2, brace = true, look = 0.62 }, { 2.0, way = { { -4.2, 17.4 }, { -2.8, 14.6 }, { -1.6, 16.2 } }, speed = 8, face = 0.2, look = 0.6 }, { 3.6, face = -0.1, look = 0.05 }, { 4.5, face = -0.1, look = -0.1 },
+	{ 6.3, way = { { 4.9, 10 }, { 4.9, 0 }, { 5.85, -3.6 } }, speed = 16, face = -0.5, look = 0.05 }, { 8.3, way = { { 5.85, -3.6 } }, speed = 8, face = -0.6, look = -0.15 },
+	{ 10.6, way = { { 0.6, -3.2 } }, speed = 10, face = -0.9, look = -1.0 }, { 11.35, way = { { 40, -3 } }, speed = 17, look = -1.45 }, { 11.72, way = { { 40, -3 } }, speed = 17, jump = 56, look = -1.45 } }
 local out, dbg = {}, {}
-local look, lookV, over = 3.0, 0, false
+local look, lookV, over = 0.62, 0, false
 for f = -2 * 24, long * 24 - 1 do
 	if f >= 0 then
-		table.insert(out, string.format('{"b":%s,"s":[%.3f,%.4f,%.4f],"p":[%.3f,%.3f,%.3f,%.3f,%.4f]}', P:record(s), s.y, s.pitch, s.roll, P.x, P.z, P.yaw, P.up, look))
+		table.insert(out, string.format('{"b":%s,"s":[%.3f,%.4f,%.4f],"p":[%.3f,%.3f,%.3f,%.3f,%.4f,%.2f]}', P:record(s), s.y, s.pitch, s.roll, P.x, P.z, P.yaw, P.up, look, P.legs.sliding and 1 or 0))
 		if f % 6 == 0 then local L = P.legs table.insert(dbg, string.format("%5.2f x %5.1f z %5.1f roll %4.0f rough %.2f lean %5.1f/%5.1f arms %.2f stag %.2f brace %.2f slide %.2f caught %.2f hold %.1f %.1f", f / 24, P.x, P.z, math.deg(s.roll), L.rough, L.tiltF, L.tiltR, L.arms, L.stag, L.brace, L.slide, L.caught, L.holdR, L.holdL)) end
 	end
 	for sub = 1, 5 do

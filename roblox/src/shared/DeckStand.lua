@@ -1,0 +1,236 @@
+--!strict
+-- Purpose: where a character stands when that is not plain ground: on a ship's planks, or in water over its feet. Gives CombatClient what Locomotion needs for it. Client only, looks only.
+-- Dependencies: DeckLegs, WaterEdge, WeaponAnims, CharacterLayers; ReplicatedStorage.Ships (ShipClient, ShipSim) and Sea + SeaClock when they are in the place. Without them everything here answers nil.
+-- Public: DeckStand.legs(char) -> DeckLegs.State (for ShipClient.carry, which adds DeckLegs.slide); .frame(char, root, stand, grounded, dt) -> Stand?;
+--   .ground(stand, fn) / .onFoot(stand, fn): the same functions in the space of the planks; .hands(char, root, joints, stand, freeR, freeL, dt); .wade(char, root, stand); .HOLDS
+--
+-- A foot that stands still on a deck moves through the world with the ship. So the walk is worked out in ship space, where the plank stands still too.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local DeckLegs = require(ReplicatedStorage:WaitForChild("DeckLegs")) :: any
+local WaterEdge = require(ReplicatedStorage:WaitForChild("WaterEdge")) :: any
+local Anims = require(ReplicatedStorage:WaitForChild("WeaponAnims")) :: any
+local Layers = require(ReplicatedStorage:WaitForChild("CharacterLayers")) :: any
+
+local DeckStand = {}
+
+local CFG = {
+	SlidesBy = 5, -- studs/s somebody else moves over the planks beyond their own walking: they are sliding
+	Shoulder = Vector3.new(1, 0.56, 0), -- where an arm begins, from the middle of the chest
+	Rest = Vector3.new(1.25, -0.1, -1.1), -- where a hand looks for a hold
+}
+
+type Hold = { ax: number, ay: number, az: number, bx: number, by: number, bz: number }
+-- What hands find along each hull, in ship space: its rail as a line from point to point, and its shrouds. A hull without a list offers nothing.
+DeckStand.HOLDS = {} :: { [string]: { Hold } }
+local function both(hull: string, rail: { { number } }, shrouds: { { number } })
+	local list: { Hold } = {}
+	for _, side in { -1, 1 } do
+		for i = 1, #rail - 1 do
+			local p, q = rail[i], rail[i + 1]
+			table.insert(list, { ax = side * p[2], ay = p[3], az = p[1], bx = side * q[2], by = q[3], bz = q[1] })
+		end
+		for _, r in shrouds do
+			table.insert(list, { ax = side * r[1], ay = r[2], az = r[3], bx = side * r[4], by = r[5], bz = r[6] })
+		end
+	end
+	DeckStand.HOLDS[hull] = list
+end
+-- Measured on the models (tools/animlab/holds.py): the rail as { z, x, top }, each shroud from its foot to a place 8 studs higher.
+both("Skiff", { { -9.6, 1.52, 3.83 }, { -7.4, 2.21, 3.41 }, { -5.2, 2.77, 3.13 }, { -3.0, 3.15, 2.96 }, { -0.8, 3.32, 2.90 }, { 1.4, 3.31, 2.91 }, { 3.6, 3.19, 2.96 }, { 5.8, 2.94, 3.06 }, { 8.0, 2.57, 3.20 }, { 10.2, 2.13, 3.39 } },
+	{  })
+both("Coaster", { { -16.6, 2.66, 7.08 }, { -12.8, 4.08, 5.87 }, { -9.0, 5.12, 5.04 }, { -5.2, 5.79, 4.57 }, { -1.4, 6.08, 4.39 }, { 2.4, 6.06, 4.41 }, { 6.2, 5.85, 4.55 }, { 10.0, 5.44, 4.81 }, { 13.8, 4.87, 5.19 }, { 17.6, 4.21, 5.70 } },
+	{ { 6.06, 4.32, -4.59, 4.21, 12.32, -4.32 }, { 6.25, 4.21, -2.16, 4.34, 12.21, -2.75 } })
+both("BellTender", { { -19.5, 4.55, 5.74 }, { -15.0, 6.74, 5.07 }, { -10.6, 7.98, 4.61 }, { -6.1, 8.56, 4.35 }, { -1.7, 8.73, 4.26 }, { 2.8, 8.71, 4.25 }, { 7.3, 8.54, 4.28 }, { 11.7, 8.19, 4.32 }, { 16.2, 7.66, 4.38 }, { 20.7, 6.96, 4.47 } },
+	{ { 8.03, 4.48, -11.34, 5.12, 12.48, -11.83 }, { 8.51, 4.28, -8.64, 5.43, 12.28, -10.20 } })
+both("StormCutter", { { -28.7, 2.08, 8.29 }, { -22.1, 4.11, 7.20 }, { -15.6, 5.82, 6.46 }, { -9.0, 7.07, 6.04 }, { -2.4, 7.72, 5.88 }, { 4.1, 7.73, 5.90 }, { 10.7, 7.41, 6.09 }, { 17.2, 6.83, 6.43 }, { 23.8, 6.06, 6.95 }, { 30.4, 5.21, 7.62 } },
+	{ { 7.65, 5.73, -5.94, 6.60, 13.73, -5.65 }, { 7.84, 5.69, -3.65, 6.77, 13.69, -3.70 }, { 7.95, 5.67, -1.35, 6.86, 13.67, -1.76 } })
+both("Cog", { { -33.3, 9.82, 16.89 }, { -25.7, 11.93, 14.97 }, { -18.1, 13.46, 13.67 }, { -10.4, 14.39, 12.92 }, { -2.8, 14.73, 12.63 }, { 4.8, 14.70, 12.70 }, { 12.4, 14.27, 13.16 }, { 20.0, 13.16, 14.03 }, { 27.6, 11.18, 15.31 }, { 35.2, 8.08, 16.99 } },
+	{ { 14.94, 12.42, -1.35, 13.11, 20.42, -1.23 }, { 14.94, 12.43, 1.62, 13.11, 20.43, 1.36 }, { 14.91, 12.49, 4.59, 13.08, 20.49, 3.94 }, { 14.81, 12.62, 7.56, 12.99, 20.62, 6.52 }, { 14.63, 12.81, 10.53, 12.83, 20.81, 9.10 } })
+both("Longship", { { -44.8, 3.49, 9.40 }, { -34.5, 5.96, 7.49 }, { -24.3, 7.81, 6.55 }, { -14.0, 8.97, 6.20 }, { -3.8, 9.44, 6.14 }, { 6.4, 9.38, 6.14 }, { 16.7, 8.74, 6.24 }, { 26.9, 7.39, 6.66 }, { 37.1, 5.38, 7.71 }, { 47.4, 2.77, 9.73 } },
+	{ { 9.68, 5.94, 2.70, 8.32, 13.94, 2.53 }, { 9.63, 5.94, 5.40, 8.28, 13.94, 4.82 }, { 9.55, 5.95, 8.10, 8.20, 13.95, 7.11 } })
+
+export type Stand = {
+	root: { CFrame: CFrame, AssemblyLinearVelocity: Vector3 }, -- the body in the space of the planks
+	legs: any, pose: any, hull: string, floor: number, tall: number, y: number, fresh: boolean, pace: number,
+}
+type Seen = { legs: any, stand: Stand?, x: number, y: number, z: number, last: { [string]: number }, hull: string }
+local seen: { [Model]: Seen } = setmetatable({}, { __mode = "k" }) :: any
+
+-- ships and sea come later than this module, or never
+local found: { [string]: any } = {}
+local function lazy(name: string, folder: string?): any
+	if found[name] == nil then
+		local at: Instance? = if folder then ReplicatedStorage:FindFirstChild(folder) else ReplicatedStorage
+		local mod = at and at:FindFirstChild(name)
+		if mod and mod:IsA("ModuleScript") then
+			found[name] = false
+			task.spawn(function() -- (whoever asks first may have to wait for what it needs; a frame never does)
+				local ok, res = pcall(require, mod)
+				found[name] = ok and res or false
+			end)
+		end
+	end
+	return found[name] or nil
+end
+
+local function of(char: Model): Seen
+	local s = seen[char]
+	if not s then
+		s = { legs = DeckLegs.new(), stand = nil, x = 0, y = 0, z = 0, last = {}, hull = "" }
+		seen[char] = s
+	end
+	return s
+end
+
+function DeckStand.legs(char: Model): any
+	return of(char).legs
+end
+
+-- Once per frame, before Locomotion. `fresh` = the body has only just come aboard: whatever it remembers of the ground belongs to another space.
+function DeckStand.frame(char: Model, root: BasePart, tall: number, grounded: boolean, dt: number): Stand?
+	local Ship, Sim = lazy("ShipClient", "Ships"), lazy("ShipSim", "Ships")
+	local deck = Ship and Sim and Ship.deck and char:GetAttribute("SeaSwim") == nil and Ship.deck(char) or nil
+	local s = of(char)
+	if not deck then
+		if s.stand then
+			seen[char] = nil
+		end
+		return nil
+	end
+	local pose, at = deck.pose, root.Position
+	local x, y, z = Sim.toShip(pose, at.X, at.Y - tall, at.Z)
+	local stand = s.stand
+	local fresh = not stand or s.hull ~= deck.hull
+	if fresh or not stand then
+		stand = { root = { CFrame = CFrame.identity, AssemblyLinearVelocity = Vector3.zero }, legs = s.legs, pose = pose, hull = deck.hull, floor = y, tall = tall, y = y, fresh = true, pace = 0 }
+		s.stand, s.hull, s.x, s.y, s.z = stand, deck.hull, x, y, z
+		s.legs.seen = false
+		s.legs.slidX, s.legs.slidZ = 0, 0
+		table.clear(s.last)
+	end
+	assert(stand)
+	stand.fresh, stand.pose, stand.tall, stand.y = fresh, pose, tall, at.Y
+	if grounded then
+		stand.floor = y
+	end
+	local legs = s.legs
+	local c, n = math.cos(pose.yaw), math.sin(pose.yaw)
+	local vel = root.AssemblyLinearVelocity
+	local wx, wz = vel.X * c - vel.Z * n, vel.X * n + vel.Z * c -- their own walking, over the planks
+	-- somebody else's slide is seen, not told: they move and do not walk
+	if char ~= Players.LocalPlayer.Character and not fresh then
+		local mx, mz = x - s.x, z - s.z
+		local dx, dz = mx - wx * dt, mz - wz * dt
+		local by = math.sqrt(dx * dx + dz * dz) / dt
+		legs.sliding = grounded and math.abs(deck.slope) > DeckLegs.CFG.SlideTo and by > CFG.SlidesBy and by < DeckLegs.CFG.SlideMost * 2
+		if legs.sliding then
+			legs.slidX += dx
+			legs.slidZ += dz
+		end
+	end
+	s.x, s.y, s.z = x, y, z
+	-- the plank underfoot: how it lies, and how it moved since the last frame
+	local ox, oy, oz = Sim.toWorld(pose, x, stand.floor, z)
+	local _, ax = Sim.toWorld(pose, x + 1, stand.floor, z)
+	local _, az = Sim.toWorld(pose, x, stand.floor, z + 1)
+	local lx, ly, lz = 0, 0, 0
+	if s.last.yaw then
+		local px, py, pz = Sim.toWorld(s.last, x, stand.floor, z)
+		lx, ly, lz = (ox - px) / dt, (oy - py) / dt, (oz - pz) / dt
+	end
+	for k, v in pose do
+		if type(v) == "number" then
+			s.last[k] = v
+		end
+	end
+	local look = root.CFrame.LookVector
+	local yaw = math.atan2(-look.X, -look.Z) - pose.yaw
+	stand.pace = math.sqrt(wx * wx + wz * wz)
+	DeckLegs.step(legs, dt, { x = x, z = z, yaw = yaw, upX = ax - oy, upZ = az - oy, feltX = -math.sin(deck.slope), feltZ = az - oy, vx = wx, vz = wz,
+		liftX = lx * c - lz * n, liftY = ly, liftZ = lx * n + lz * c, brace = deck.brace == true, grounded = grounded })
+	local up = if grounded then 0 else at.Y - oy - tall
+	stand.root.CFrame = CFrame.new(x - legs.slidX, stand.floor + tall + up, z - legs.slidZ) * CFrame.Angles(0, yaw, 0)
+	stand.root.AssemblyLinearVelocity = Vector3.new(wx, if grounded then 0 else vel.Y, wz)
+	return stand
+end
+
+-- fn(x, z, y) -> height a body would stand higher there, and the ground's normal, all in the world (CombatClient's own feeler). The same for the planks.
+function DeckStand.ground(s: Stand, fn: (number, number, number) -> (number?, Vector3?)): (number, number, number) -> (number?, Vector3?)
+	local plane = DeckLegs.ground(s.legs, s.tall)
+	return function(x: number, z: number, y: number): (number?, Vector3?)
+		local Sim = lazy("ShipSim", "Ships")
+		local wx, _, wz = Sim.toWorld(s.pose, x + s.legs.slidX, s.floor, z + s.legs.slidZ)
+		local h, normal = fn(wx, wz, s.y)
+		if not h or not normal then
+			return plane(x, z, y - s.floor)
+		end
+		local c, n = math.cos(s.pose.yaw), math.sin(s.pose.yaw)
+		return h, Vector3.new(normal.X * c - normal.Z * n, normal.Y, normal.X * n + normal.Z * c)
+	end
+end
+
+function DeckStand.onFoot(s: Stand, fn: (number, number, number, number, string, number) -> ()): (number, number, number, number, string, number) -> ()
+	return function(side: number, x: number, z: number, y: number, kind: string, strength: number)
+		local wx, wy, wz = lazy("ShipSim", "Ships").toWorld(s.pose, x + s.legs.slidX, s.floor, z + s.legs.slidZ)
+		fn(side, wx, wz, wy + s.tall, kind, strength)
+	end
+end
+
+local function after(base: CFrame, joint: any): CFrame
+	local c0, c1
+	if joint:IsA("Motor6D") then
+		c0, c1 = joint.C0, joint.C1
+	else
+		c0, c1 = joint.Attachment0.CFrame, joint.Attachment1.CFrame
+	end
+	return base * c0 * joint.Transform * c1:Inverse()
+end
+
+-- After every joint has its pose: a free hand near a rail or a shroud takes it.
+function DeckStand.hands(char: Model, root: BasePart, joints: { [string]: any }, s: Stand, freeR: boolean, freeL: boolean, dt: number)
+	local holds = DeckStand.HOLDS[s.hull]
+	local Sim = lazy("ShipSim", "Ships")
+	if not holds or not (joints.R and joints.W) then
+		return
+	end
+	local layer = Layers.peek(char)
+	local busy = layer and layer.work and layer.work.weight or 0 -- a post on the ship has its own work for them (ShipHands)
+	local chest = after(after(root.CFrame, joints.R), joints.W)
+	for _, right in { true, false } do
+		local free, sg = if right then freeR else freeL, if right then 1 else -1
+		local shoulder, elbow = joints[if right then "RS" else "LS"], joints[if right then "RE" else "LE"]
+		if not (shoulder and elbow) then
+			continue
+		end
+		local function place(v: Vector3): Vector3
+			local p = chest * Vector3.new(v.X * sg, v.Y, v.Z)
+			return Vector3.new(Sim.toShip(s.pose, p.X, p.Y, p.Z))
+		end
+		-- (a hand that is needed elsewhere lets go softly: for it every hold is out of reach)
+		local reach = if free and busy < 0.5 then place(CFG.Shoulder) else Vector3.new(0, 1e4, 0)
+		local spot, w = DeckLegs.grab(s.legs, right, reach, place(CFG.Rest), holds, s.pace, dt)
+		w *= 1 - busy
+		if spot and w > 0.01 then
+			local up, low = Anims.armTo(char, right, Vector3.new(Sim.toWorld(s.pose, spot.X, spot.Y, spot.Z)), chest)
+			if up then
+				shoulder.Transform = shoulder.Transform:Lerp(up, w)
+				elbow.Transform = elbow.Transform:Lerp(low, w)
+			end
+		end
+	end
+end
+
+-- Standing in the sea: how deep, and what that does to the walk. Nil on dry land, while swimming, or in a place without the sea.
+function DeckStand.wade(char: Model, root: BasePart, tall: number): any
+	local Sea, Clock = lazy("Sea"), lazy("SeaClock")
+	local p = root.Position
+	if not Sea or not Clock or char:GetAttribute("SeaSwim") ~= nil or not Sea.covers(p.X, p.Z) then
+		return nil
+	end
+	local depth = Sea.height(p.X, p.Z, Clock.now()) - (p.Y - tall)
+	return if depth > 0.1 then WaterEdge.wade(depth) else nil
+end
+
+return DeckStand

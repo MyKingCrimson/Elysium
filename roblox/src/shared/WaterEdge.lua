@@ -148,7 +148,7 @@ end
 
 -- A sprint into deep water: arms ahead, body in one line. t: seconds until the water (negative: in it), down: studs/s it falls, over: studs/s it goes forward.
 WaterEdge.FLAT = {
-	R = { 0, 0, 0 }, W = { 8, 0, 0 }, N = { -12, 0, 0 }, RS = { 172, 0, -10 }, LS = { 172, 0, 10 }, RE = { 4, 0, 0 }, LE = { 4, 0, 0 }, RW = { 0, 0, 0 }, LW = { 0, 0, 0 },
+	R = { 0, 0, 0 }, W = { 8, 0, 0 }, N = { -30, 0, 0 }, RS = { 184, 0, -13 }, LS = { 184, 0, 13 }, RE = { 4, 0, 0 }, LE = { 4, 0, 0 }, RW = { 0, 0, 0 }, LW = { 0, 0, 0 },
 	RH = { -8, 0, 1 }, LH = { -8, 0, -1 }, RK = { -5, 0, 0 }, LK = { -9, 0, 0 }, RA = { -45, 0, 0 }, LA = { -45, 0, 0 },
 }
 function WaterEdge.flat(t: number, down: number, over: number): (number, number)

@@ -12,23 +12,153 @@ end
 local NEW = {}
 local PATCHES = {}
 table.insert(PATCHES, { path = 'ReplicatedStorage.WeaponAnims', hunks = { { [=[
+
+-- Two-bone IK: returns the LeftShoulder and LeftElbow Transforms that put the
+-- left hand on the equipped weapon's shaft. `grip` is {min, max}: how far along
+-- the shaft from the right hand the left hand may hold (+ towards the head).
+-- Within that range the hand slides to the spot nearest a comfortable reach
+-- in front of the body, the way a spear slides through the front hand on a
+-- thrust. Uses last frame's part positions.
+function A.leftArmIK(char, gripRange)
+	local torso = char:FindFirstChild("UpperTorso")
+	local ua, la, hand = char:FindFirstChild("LeftUpperArm"), char:FindFirstChild("LeftLowerArm"), char:FindFirstChild("LeftHand")
+	local weapon = char:FindFirstChild("EquippedWeapon")
+	local grip = weapon and weapon.PrimaryPart
+	if not (torso and ua and la and hand and grip) then return end
+	local ls, le, lw = ua:FindFirstChild("LeftShoulder"), la:FindFirstChild("LeftElbow"), hand:FindFirstChild("LeftWrist")
+	if not (ls and le and lw) then return end
+]=], [=[
+
+-- Two-bone IK: the shoulder and elbow Transforms that put a hand on `target` (world), the elbow where the pose has it.
+-- torsoCF: where the chest is, if that is known better than from the last picture.
+function A.armTo(char, right, target, torsoCF)
+	local torso = char:FindFirstChild("UpperTorso")
+	local side = right and "Right" or "Left"
+	local ua, la, hand = char:FindFirstChild(side .. "UpperArm"), char:FindFirstChild(side .. "LowerArm"), char:FindFirstChild(side .. "Hand")
+	if not (torso and ua and la and hand) then return end
+	local ls, le, lw = ua:FindFirstChild(side .. "Shoulder"), la:FindFirstChild(side .. "Elbow"), hand:FindFirstChild(side .. "Wrist")
+	if not (ls and le and lw) then return end
+]=] }, { [=[
+	local reach = math.sqrt(bone.X ^ 2 + (Vector3.new(0, bone.Y, bone.Z).Magnitude + l2) ^ 2) - 0.01
+	local tcf = torso.CFrame
+	local s = (tcf * sc0).Position
+	local gcf = grip.CFrame
+	local rest = s + tcf.LookVector * 1.6 - tcf.UpVector * 0.6 + tcf.RightVector * 0.4
+	local target = gcf.Position + gcf.UpVector * A.leftHold(gcf.Position, gcf.UpVector, s, rest, reach * 0.94, gripRange)
+	local toT = target - s
+]=], [=[
+	local reach = math.sqrt(bone.X ^ 2 + (Vector3.new(0, bone.Y, bone.Z).Magnitude + l2) ^ 2) - 0.01
+	local tcf = torsoCF or torso.CFrame
+	local s = (tcf * sc0).Position
+	local toT = target - s
+]=] }, { [=[
+	if n.Magnitude < 0.08 then
+		pole = tcf:VectorToWorldSpace(Vector3.new(-0.6, -1, 0.2))
+		n = pole - dir * pole:Dot(dir)
+		if n.Magnitude < 1e-3 then n = -tcf.RightVector end
+	end
+]=], [=[
+	if n.Magnitude < 0.08 then
+		pole = tcf:VectorToWorldSpace(Vector3.new(right and 0.6 or -0.6, -1, 0.2))
+		n = pole - dir * pole:Dot(dir)
+		if n.Magnitude < 1e-3 then n = right and tcf.RightVector or -tcf.RightVector end
+	end
+]=] }, { [=[
+	return shoulderT, elbowT, ls, le
+end
+]=], [=[
+	return shoulderT, elbowT, ls, le
+end
+
+-- The same for a leg: the hip and knee Transforms that put that ankle on `target` (world), knee forward. hipsCF: where the LowerTorso is
+-- (default: last frame's). side: how far the knee points outward (0 = straight ahead).
+function A.legTo(char, right, target, hipsCF, side)
+	local name = right and "Right" or "Left"
+	local hips, ul, ll, foot = char:FindFirstChild("LowerTorso"), char:FindFirstChild(name .. "UpperLeg"), char:FindFirstChild(name .. "LowerLeg"), char:FindFirstChild(name .. "Foot")
+	if not (hips and ul and ll and foot) then return end
+	local hj, kj, aj = ul:FindFirstChild(name .. "Hip"), ll:FindFirstChild(name .. "Knee"), foot:FindFirstChild(name .. "Ankle")
+	if not (hj and kj and aj) then return end
+	local _, hc0, hc1 = frames(hj)
+	local _, kc0, kc1 = frames(kj)
+	local _, ac0 = frames(aj)
+	local thigh, shin = kc0.Position - hc1.Position, ac0.Position - kc1.Position
+	local l1, l2 = thigh.Magnitude, shin.Magnitude
+	local tcf = hipsCF or hips.CFrame
+	local from = (tcf * hc0).Position
+	local to = target - from
+	if to.Magnitude < 1e-3 then return end
+	local dir, d = to.Unit, math.clamp(to.Magnitude, math.abs(l1 - l2) + 0.05, l1 + l2 - 0.01)
+	local ahead = tcf.LookVector + tcf.UpVector * 0.25 + tcf.RightVector * ((right and 1 or -1) * (side or 0))
+	local n = ahead - dir * ahead:Dot(dir)
+	if n.Magnitude < 1e-3 then return end
+	n = n.Unit
+	local cosA = math.clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1)
+	local knee = from + dir * cosA * l1 + n * math.sqrt(1 - cosA * cosA) * l1
+	local ankle = from + dir * d
+	local x = dir:Cross(n) -- the hinge
+	if x:Dot(tcf.RightVector) < 0 then x = -x end
+	local uRot = limbRotation(from, knee, x)
+	local uCF = CFrame.new(from - uRot:VectorToWorldSpace(hc1.Position)) * uRot
+	local lRot = limbRotation(knee, ankle, x)
+	local lCF = CFrame.new(knee - lRot:VectorToWorldSpace(kc1.Position)) * lRot
+	return hc0:Inverse() * tcf:Inverse() * uCF * hc1, kc0:Inverse() * uCF:Inverse() * lCF * kc1, hj, kj
+end
+
+-- Two-bone IK: returns the LeftShoulder and LeftElbow Transforms that put the
+-- left hand on the equipped weapon's shaft. `grip` is {min, max}: how far along
+-- the shaft from the right hand the left hand may hold (+ towards the head).
+-- Within that range the hand slides to the spot nearest a comfortable reach
+-- in front of the body, the way a spear slides through the front hand on a
+-- thrust. Uses last frame's part positions.
+function A.leftArmIK(char, gripRange)
+	local torso = char:FindFirstChild("UpperTorso")
+	local ua, la, hand = char:FindFirstChild("LeftUpperArm"), char:FindFirstChild("LeftLowerArm"), char:FindFirstChild("LeftHand")
+	local weapon = char:FindFirstChild("EquippedWeapon")
+	local grip = weapon and weapon.PrimaryPart
+	if not (torso and ua and la and hand and grip) then return end
+	local ls, le, lw = ua:FindFirstChild("LeftShoulder"), la:FindFirstChild("LeftElbow"), hand:FindFirstChild("LeftWrist")
+	if not (ls and le and lw) then return end
+	local _, sc0, sc1 = frames(ls)
+	local _, ec0, ec1 = frames(le)
+	local _, wc0 = frames(lw)
+	local l1 = (ec0.Position - sc1.Position).Magnitude
+	local l2 = (wc0.Position - ec1.Position).Magnitude + 0.25
+	local bone = ec0.Position - sc1.Position
+	-- the shoulder joint sits beside the arm, so a straight arm reaches a little less far than its bones add up to
+	local reach = math.sqrt(bone.X ^ 2 + (Vector3.new(0, bone.Y, bone.Z).Magnitude + l2) ^ 2) - 0.01
+	local tcf = torso.CFrame
+	local s = (tcf * sc0).Position
+	local gcf = grip.CFrame
+	local rest = s + tcf.LookVector * 1.6 - tcf.UpVector * 0.6 + tcf.RightVector * 0.4
+	local target = gcf.Position + gcf.UpVector * A.leftHold(gcf.Position, gcf.UpVector, s, rest, reach * 0.94, gripRange)
+	return A.armTo(char, false, target, tcf)
+end
+]=] }, { [=[
+A.Swings.SilatKick = { lunge = 4, finisher = true, zone = "mid",
 	wind = { R = { 0, -60, 0 }, RH = { 75, 0, 20 }, RK = { -120, 0, 0 }, LK = { -20, 0, 0 }, W = { 10, 20, 0 }, RS = { 40, 0, 20 }, RE = { 100, 0, 0 }, RW = { -185, 0, 0 }, LS = { 60, 0, 10 }, LE = { 80, 0, 0 } },
 	hit = { R = { 0, -75, 8 }, RH = { 80, 0, 55 }, RK = { -5, 0, 0 }, LK = { -12, 0, 0 }, W = { 18, 25, -10 }, RS = { 30, 0, 30 }, RE = { 95, 0, 0 }, RW = { -185, 0, 0 }, LS = { 40, 0, -25 }, LE = { 70, 0, 0 } },
 	follow = { R = { 0, -72, 8 }, RH = { 75, 0, 50 }, RK = { -15, 0, 0 }, LK = { -12, 0, 0 }, W = { 16, 25, -8 }, RS = { 30, 0, 30 }, RE = { 95, 0, 0 }, RW = { -185, 0, 0 }, LS = { 40, 0, -25 }, LE = { 70, 0, 0 } } }
+-- HEAVY: the left hand traps the arm, then a dropping two-step stab
 ]=], [=[
+A.Swings.SilatKick = { lunge = 4, finisher = true, zone = "mid",
 	wind = { R = { 0, 60, 0 }, RH = { 78, 0, 24 }, RK = { -120, 0, 0 }, LK = { -20, 0, 0 }, W = { 6, -20, 6 }, RS = { 40, 0, 20 }, RE = { 100, 0, 0 }, RW = { -185, 0, 0 }, LS = { 60, 0, 10 }, LE = { 80, 0, 0 } },
 	hit = { R = { 0, 75, 8 }, RH = { 90, 0, 62 }, RK = { -5, 0, 0 }, LK = { -12, 0, 0 }, W = { 8, -25, 14 }, RS = { 30, 0, 30 }, RE = { 95, 0, 0 }, RW = { -185, 0, 0 }, LS = { 54, 0, 56 }, LE = { 82, 0, 0 } },
 	follow = { R = { 0, 74, 8 }, RH = { 90, 0, 62 }, RK = { -5, 0, 0 }, LK = { -12, 0, 0 }, W = { 8, -25, 14 }, RS = { 30, 0, 30 }, RE = { 95, 0, 0 }, RW = { -185, 0, 0 }, LS = { 54, 0, 56 }, LE = { 82, 0, 0 } } }
+-- HEAVY: the left hand traps the arm, then a dropping two-step stab
 ]=] }, { [=[
+A.Swings.Muay3 = { lunge = 4, zone = "low",
 	wind = { RS = { -20, 0, 20 }, RE = { 30, 0, 0 }, LS = { 75, 0, 5 }, LE = { 85, 0, 0 }, W = { 0, -25, 0 }, R = { 0, 20, 0 }, RH = { -20, 0, 10 }, RK = { -30, 0, 0 } },
 	hit = { RS = { -40, 0, 35 }, RE = { 20, 0, 0 }, LS = { 75, 0, 5 }, LE = { 85, 0, 0 }, W = { 8, 15, 0 }, R = { 0, -70, 6 }, RH = { 40, 0, 60 }, RK = { -5, 0, 0 }, LK = { -10, 0, 0 } },
 	follow = { RS = { -45, 0, 40 }, RE = { 20, 0, 0 }, LS = { 75, 0, 5 }, LE = { 85, 0, 0 }, W = { 8, 18, 0 }, R = { 0, -85, 6 }, RH = { 35, 0, 55 }, RK = { -10, 0, 0 }, LK = { -10, 0, 0 } } }
+-- 4 spinning back elbow
 ]=], [=[
+A.Swings.Muay3 = { lunge = 4, zone = "low",
 	wind = { RS = { -20, 0, 20 }, RE = { 30, 0, 0 }, LS = { 75, 0, 5 }, LE = { 85, 0, 0 }, W = { 0, 25, 0 }, R = { 0, -20, 0 }, RH = { -20, 0, 10 }, RK = { -46, 0, 0 } },
 	hit = { RS = { -40, 0, 35 }, RE = { 20, 0, 0 }, LS = { 56, 0, 62 }, LE = { 80, 0, 0 }, W = { 8, -15, 0 }, R = { 0, 70, 6 }, RH = { 40, 0, 60 }, RK = { -5, 0, 0 }, LK = { -10, 0, 0 } },
 	follow = { RS = { -45, 0, 40 }, RE = { 20, 0, 0 }, LS = { 56, 0, 62 }, LE = { 80, 0, 0 }, W = { 8, -18, 0 }, R = { 0, 85, 6 }, RH = { 35, 0, 55 }, RK = { -10, 0, 0 }, LK = { -10, 0, 0 } },
 	-- the knee comes back before the foot goes down
 	back = { RS = { 10, 0, 20 }, RE = { 60, 0, 0 }, LS = { 76, 0, 20 }, LE = { 104, 0, 0 }, W = { 4, -6, 0 }, R = { 0, 40, 3 }, RH = { 56, 0, 28 }, RK = { -84, 0, 0 }, LK = { -14, 0, 0 } } }
+-- 4 spinning back elbow
 ]=] } } })
 table.insert(PATCHES, { path = 'ReplicatedStorage.Movesets.Fists', hunks = { { [=[
 		L("Muay3", "RFoot", { 11, 4, 14 }),

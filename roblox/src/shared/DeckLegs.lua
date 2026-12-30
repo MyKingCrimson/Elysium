@@ -14,15 +14,17 @@ DeckLegs.CFG = {
 	DragRate = 13, DragDamp = 0.5, Drag = 1.1, DragMost = 0.4, -- first the hips are left behind: studs per share of gravity
 	Rough = 1.4, RoughOut = 0.55, -- how quickly a rough sea is noticed, and forgotten (per second)
 	Wide = 0.27, Sink = 0.1, Short = 0.18, Arms = 0.8, -- in a rough sea: each foot further out, lower hips (studs), shorter strides, arms out
+	Heel = 0.1, HeelFull = 0.42, HeelWide = 0.42, HeelSink = 0.42, HeelShort = 0.42, -- from this slope on the legs stand for it, and how: feet apart, hips low, short quick steps
 	Uphill = 0.35, -- share of the slope the body leans against while walking up or down it
 	Stagger = 0.105, StaggerAgain = 1.5, StaggerTime = 0.62, StaggerFar = 0.72, -- out of balance by this (radians) costs a catching step: seconds until the next, seconds it lasts, studs
 	BraceIn = 11, BraceOut = 5, BraceWide = 0.36, BraceSink = 0.6, BraceLean = 13,
 	HoldNear = 1.86, HoldRough = 0.3, HoldIn = 9, HoldOut = 7, -- a hand finds a rail or rope this near when the sea is this rough
+	HoldLean = 9, HoldHip = 0.16, -- degrees and studs the body goes out to its hold
 	HoldMoving = 5, -- studs/s: faster than this nobody holds on, except while bracing or sliding
 	-- the rule (proposed; the sailing thread owns when it is asked): too steep to stand
-	SlideFrom = math.rad(22), SlideTo = math.rad(15), SlideAfter = 0.4, -- radians of felt slope, and how long it has to last
-	SlidePull = 46, SlideMost = 15, SlideSteer = 0.45, SlideGrip = 30, -- studs/s2, studs/s, share of the player's own speed that still steers, how fast it stops
-	SlideEdge = 0.35, -- studs from the rail at which it catches you
+	SlideFrom = math.rad(22), SlideTo = math.rad(12), SlideAfter = 0.4, -- radians of felt slope, and how long it has to last
+	SlidePull = 34, SlideMost = 13, SlideSteer = 0.45, SlideGrip = 30, -- studs/s2, studs/s, share of the player's own speed that still steers, how fast it stops
+	SlideEdge = 0.1, -- studs from the rail at which it catches you
 	TiltMost = 17, TiltSlide = 24, -- degrees the body leans at most, on its feet and sliding
 	SlideSink = 0.5, SlideLean = 0.12, SlideSplit = 0.62, SlideIn = 9, SlideOut = 5,
 }
@@ -147,19 +149,23 @@ function DeckLegs.step(s: State, dt: number, d: Deck): State
 	s.tiltR = deg(leanR + upR * lean) + stagR * step * 9
 	s.tiltF = deg(leanB + upB * lean) + stagB * step * 9 - C.BraceLean * brace
 	local most = C.TiltMost
+	local hold = (s.holdR - s.holdL) * (1 - slide)
+	s.tiltR += C.HoldLean * hold
 	s.tiltR, s.tiltF = short(s.tiltR, s.tiltF, most + (C.TiltSlide - most) * slide)
 	s.hipX = dragR + stagR * step * 0.34 + upR * 0.22
 	s.hipZ = dragB + stagB * step * 0.34 + upB * 0.22
+	s.hipX += C.HoldHip * hold
 	s.stepX, s.stepZ = stagR * step * C.StaggerFar, stagB * step * C.StaggerFar
 	s.sideR = select(1, own(d.upX, d.upZ))
 	local calm = s.rough * (1 - 0.35 * moving)
-	s.wide = math.max(C.Wide * calm, C.BraceWide * brace) * (1 - slide)
-	s.sink = math.max(C.Sink * calm, C.BraceSink * brace, C.SlideSink * slide) + 0.16 * step + 0.4 * math.max(0, s.pushY) + 0.3 * smooth(s.caught * 1.6) * smooth((1 - s.caught) * 6)
-	s.short = 1 - C.Short * calm
+	local heel = smooth((steep - C.Heel) / (C.HeelFull - C.Heel))
+	s.wide = math.max(C.Wide * calm, C.HeelWide * heel, C.BraceWide * brace) * (1 - slide)
+	s.sink = math.max(C.Sink * calm, C.HeelSink * heel, C.BraceSink * brace, C.SlideSink * slide) + 0.16 * step + 0.4 * math.max(0, s.pushY) + 0.3 * smooth(s.caught * 1.6) * smooth((1 - s.caught) * 6)
+	s.short = 1 - math.max(C.Short * calm, C.HeelShort * heel)
 	s.crouch = brace
-	s.arms = math.clamp(C.Arms * smooth(calm * 1.35) + 0.5 * math.min(1, out / 0.12), 0, 1) * (1 - brace) * (1 - 0.35 * moving)
+	s.arms = math.clamp(math.max(C.Arms * smooth(calm * 1.35), heel) + 0.5 * math.min(1, out / 0.12), 0, 1) * (1 - brace) * (1 - 0.35 * moving)
 	s.fling = step * (if stagR >= 0 then 1 else -1)
-	s.high = math.clamp(upR * 2.2, -0.6, 0.6)
+	s.high = math.clamp(upR * 3.2, -1, 1) -- the arm on the high side goes out and up, the other one hangs low
 	-- sliding: one foot leads down the deck, the other trails above it
 	local slope = math.max(steep, 0.05)
 	s.splitX, s.splitZ = -upR / slope * C.SlideSplit * slide, -upB / slope * C.SlideSplit * slide

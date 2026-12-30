@@ -168,7 +168,13 @@ patches.append([path, [(x, y)]])
 kicks = []
 for path, file in KICKS.items():
     old = (live / f"{path}.lua").read_text(encoding="utf-8").replace("\r\n", "\n"); new = (root / file).read_text(encoding="utf-8")
-    hs = hunks(old, new, 0); got = old
+    def fits(hs):
+        got = old
+        for x, y in hs:
+            if got.count(x) != 1 or y in got: return False
+            got = got.replace(x, y)
+        return got == new
+    hs = next(h for h in (hunks(old, new, n) for n in range(4)) if fits(h)); got = old # (as few lines around as make each place certain)
     for x, y in hs:
         assert got.count(x) == 1 and y not in got, path
         got = got.replace(x, y)

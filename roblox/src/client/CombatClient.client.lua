@@ -46,6 +46,7 @@ local GHOSTS = require(ReplicatedStorage:WaitForChild("DashGhosts"))
 local GUESS = require(ReplicatedStorage:WaitForChild("TouchGuess"))
 local TRAVEL = require(ReplicatedStorage:WaitForChild("TravelCam")) -- the field of view without the wide roaming view on top
 local FOOTFALL = require(ReplicatedStorage:WaitForChild("Footfall"))
+local STAND = require(ReplicatedStorage:WaitForChild("DeckStand")) -- a ship's planks and the shallows: the walk belongs to the plank, not to the world
 -- riding poses, when the horse system is installed
 local RIDING
 do
@@ -736,7 +737,14 @@ RunService.PreSimulation:Connect(function(dt)
 			local near = not hum.SeatPart and cam and (cam.CFrame.Position - root.Position).Magnitude < ACFG.Loco.FeetRange
 			if near and not r.ground then wireFeet(r, root, hum) end
 			opts.ground, opts.onFoot = near and r.ground or nil, near and r.onFoot or nil
-			pose, drop, weights = LOCO.update(r.loco, dt, root, grounded, opts)
+			local tall = standHeight(hum, root)
+			local deck = near and STAND.frame(char, root, tall, grounded, dt) or nil
+			if deck and (not r.deck or deck.fresh) or r.deck and not deck then LOCO.moved(r.loco) end -- the feet's old places belong to another space
+			if deck and r.deck ~= deck then r.deckGround, r.deckFoot = STAND.ground(deck, r.ground), STAND.onFoot(deck, r.onFoot) end
+			r.deck = deck
+			opts.deck, opts.wade = deck and deck.legs, near and not deck and STAND.wade(char, root, tall) or nil
+			if deck then opts.ground, opts.onFoot = r.deckGround, r.deckFoot end
+			pose, drop, weights = LOCO.update(r.loco, dt, deck and deck.root or root, grounded, opts)
 			local seat = hum.SeatPart
 			if RIDING and seat and seat:GetAttribute("MountSeat") then
 				pose, drop = RIDING.pose(seat.Parent)
@@ -828,6 +836,12 @@ RunService.PreSimulation:Connect(function(dt)
 			end
 		else
 			r.ikS, r.ikE = nil, nil
+		end
+
+		-- on a rolling deck a free hand takes the rail or a rope ------------------------
+		if r.deck and not riding and hum and hum.Health > 0 then
+			local still = not p and r.guardMode == "off" and relaxed and not LAYERS.casting(char)
+			STAND.hands(char, root, r.joints, r.deck, still and not w, still and not (w and (w.LeftHand or w.OffHand)), dt)
 		end
 
 		-- the weapon turns in the fist so the edge leads the cut ------------------------
