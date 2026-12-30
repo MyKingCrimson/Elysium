@@ -51,12 +51,13 @@ function ShipWash.new(id: string, level: number)
 	local waves, gap = {}, C.Gap[level] * size
 	for q = 1, #sides do
 		waves[q] = BowWave.new(math.ceil(long * C.Reach * C.After / gap), C.Points[level], gap, size)
+		waves[q].seed = q * 17.3 -- the two sides are never alike
 	end
 	return setmetatable({
 		id = id, hull = hull, line = line, long = long, n = n, sides = sides, z = z, share = share, wide = wide, flare = flare, size = size, slow = sqrt(size),
 		sheet = ThrownSheet.new({ strips = 2, points = C.Spills[level], rows = C.Rows[level], fine = C.Fine[level], skins = 1, drops = C.Drops[level], size = hull.length, gap = long * (C.Runs[2] - C.Runs[1]) / C.Spills[level], ends = 0.7 }),
 		window = WashWindow.new(C.Cells[level], C.Foam[level], C.Window, hull.length),
-		sunk = table.create(all, 0), into = table.create(all, 0), push = table.create(all, 0), wet = table.create(all, false), px = table.create(all, 0), pz = table.create(all, 0), waves = waves, gap = gap, lastX = 0, lastZ = 0, -- how deep the plank lies at each place, how fast it goes down, how hard it throws
+		sunk = table.create(all, 0), into = table.create(all, 0), push = table.create(all, 0), wet = table.create(all, false), px = table.create(all, 0), pz = table.create(all, 0), waves = waves, low = { 0, 0 }, gap = gap, lastX = 0, lastZ = 0, -- how deep the plank lies at each place, how fast it goes down, how hard it throws
 		deck = 0, port = 0, star = 0, fore = 0, first = true, time = 0, count = 0, s = nil :: any,
 	}, ShipWash)
 end
@@ -93,8 +94,15 @@ function ShipWash.step(self: any, s: any, sea: SeaAt, dt: number)
 	local rail = hull.deck - line.y + C.Rail * hull.beam
 	local fore, over = -math.huge, 0
 	-- where the sea meets the hull, and how hard she pushes it aside there
+	local third = math.ceil(n * 0.4)
+	local tilt = #self.sides > 1 and clamp((self.sunk[third] - self.sunk[n + third]) / (C.Tilts * hull.beam), -1, 1) or 0
+	if self.first then
+		tilt = 0
+	end
 	for q, side in self.sides do
 		local ox, oz = rx * side.turn, rz * side.turn
+		local low = q == 1 and tilt or -tilt -- 1: she leans onto this side, which throws wider and heavier; the other throws less and later
+		self.low[q] += (low - self.low[q]) * min(dt * 4, 1)
 		for i = 1, n do
 			local c = (q - 1) * n + i
 			local k = self.share[i]
@@ -115,8 +123,8 @@ function ShipWash.step(self: any, s: any, sea: SeaAt, dt: number)
 			end
 			local wet = smooth((sunk + 0.35 * hull.draft) / (0.5 * hull.draft))
 			local p = (way * self.wide[i] * C.Cut + max(self.into[c], 0) * (C.Flat + C.Flare * self.flare[i]) * C.Drop) * (1 - 0.4 * smooth(k / C.Reach)) * (1 - smooth((k / C.Reach - 0.55) / 0.45)) * wet
-			p = min(p, C.Most * slow)
-			p = self.push[c] + (p - self.push[c]) * min(dt * (p > self.push[c] and 30 or 9), 1)
+			p = min(p, C.Most * slow) * (1 + C.Uneven * low)
+			p = self.push[c] + (p - self.push[c]) * min(dt * (p > self.push[c] and 22 + 12 * low or 9), 1)
 			if i > 1 then
 				p = min(p, self.push[c - 1] * 1.1 + 2 * slow) -- the stem cuts in first, the blow runs aft along her side
 			end
@@ -155,6 +163,7 @@ function ShipWash.step(self: any, s: any, sea: SeaAt, dt: number)
 	end
 	for q, side in self.sides do
 		local ox, oz = rx * side.turn, rz * side.turn
+		self.waves[q].low = self.low[q]
 		self.waves[q]:step(dt, level, function(x: number, z: number): (number?, number, number)
 			local k = -((x - stemX) * fx + (z - stemZ) * fz) / self.long
 			if k >= C.Reach then
@@ -179,9 +188,17 @@ function ShipWash.step(self: any, s: any, sea: SeaAt, dt: number)
 			window:raise(ax, az, C.Mark * self.size, C.Rings * hit * self.size, 0.3)
 			window:land(ax, az, C.Mark * self.size * (0.8 + 0.5 * hit), C.Lands * hit, vx * C.Slides, vz * C.Slides)
 			self.count += 1
-			local n1, n2 = roll(self.count, 1), roll(self.count, 2)
-			if n1 < C.Again * hit then
-				sheet:drop(x, top + 0.3, z, vx * 0.5 + (n2 - 0.5) * 6, (4 + 8 * n2) * slow, vz * 0.5 + (roll(self.count, 3) - 0.5) * 6, (0.08 + 0.16 * n2) * self.size, n2 > 0.75)
+			local n1 = roll(self.count, 1)
+			for j = 1, n1 < C.Again * hit and C.Bits or 0 do
+				local n2 = roll(self.count, 1 + j * 2)
+				sheet:drop(x, top + 0.3, z, vx * 0.5 + (n2 - 0.5) * 6, (4 + 8 * n2) * slow, vz * 0.5 + (roll(self.count, 2 + j * 2) - 0.5) * 6, (0.1 + 0.25 * n2 * n2) * self.size, n2 > 0.8)
+			end
+		end, function(x: number, y: number, z: number, vx: number, vy: number, vz: number, white: number)
+			-- the lip crumbles: a few drops go on by themselves
+			self.count += 1
+			local n1, n2 = roll(self.count, 5), roll(self.count, 6)
+			if n1 < C.Crumbs * white * dt then
+				sheet:drop(x, y, z, vx * (1 + 0.25 * n2), vy + (1 + 5 * n2) * slow, vz * (1 + 0.25 * n2), (0.1 + 0.28 * n2 * n2) * self.size, n2 > 0.85)
 			end
 		end)
 	end

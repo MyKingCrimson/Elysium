@@ -3,7 +3,7 @@
 --!optimize 2
 -- Purpose: the wave a hull throws aside, as one unbroken skin of water. The sea ahead of her is cut into upright slices that stand still in the world; her planks push the water of every slice up and outwards, it rises as a smooth swell, leans over, thins at its lip, falls on its own arc and strikes the sea. Plain numbers, no instances.
 -- Dependencies: none. Lengths grow with size (1 = something of 100 studs), times and speeds with its square root.
--- Public: new(slices, points, gap, size) -> wave (one side of a hull); :birth(x, z, outX, outZ); :step(dt, sea, touch, struck) with sea(x, z) -> height, touch(x, z, slice) -> how far out the plank stands (nil: she is past or out of the water), push in studs/s, struck(x, z, vx, vz, blow); :lay() fills .x .y .z .nx .ny .nz .white .much .u .v of .faces; .live slices are in use.
+-- Public: new(slices, points, gap, size) -> wave (one side of a hull); :birth(x, z, outX, outZ); :step(dt, sea, touch, struck) with sea(x, z) -> height, touch(x, z, slice) -> how far out the plank stands (nil: she is past or out of the water), push in studs/s, struck(x, z, vx, vz, blow) and fly(x, y, z, vx, vy, vz, white) for bits of a breaking lip; :lay() fills .x .y .z .nx .ny .nz .white (0 clear, 1 broken) .much (0 on the sea, 1 high over it) .u .v of .faces; .live slices are in use.
 
 local clamp, max, min, floor, sqrt, exp, noise = math.clamp, math.max, math.min, math.floor, math.sqrt, math.exp, math.noise
 
@@ -18,7 +18,11 @@ local C = {
 	Thin = { 2.2, 4.6 }, -- drawn out so many times its length it begins to whiten, and is torn
 	Feeds = 1, -- so far from the planks the last bit may be before fresh water comes in behind it
 	Under = 0.35, -- where it lies flat it is drawn so far under the sea, which has it back
+	Breaks = 3, Churned = 0.42, Lasts = 1.3, -- how fast a lip turns white, how white water leaves the planks, seconds until it has cleared again
+	Rim = 4.5, -- studs of its outer edge
 	Evens = 3, -- times the slices are evened out against each other
+	Leans = 0.22, -- a side she leans onto throws lower and wider
+	Tongues = 0.45, -- the outermost water of neighbouring slices flies so differently
 	Ripples = 0.26, -- no wave is even
 }
 
@@ -28,6 +32,8 @@ BowWave.__index = BowWave
 export type Sea = (number, number) -> number
 export type Touch = (number, number, number) -> (number?, number, number)
 export type Struck = (number, number, number, number, number) -> ()
+
+export type Fly = (number, number, number, number, number, number, number) -> ()
 
 local function smooth(a: number): number
 	a = clamp(a, 0, 1)
@@ -56,19 +62,19 @@ function BowWave.new(slices: number, points: number, gap: number, size: number)
 		return table.create(n, 0)
 	end
 	return setmetatable({
-		slices = slices, points = points, gap = gap, size = size, slow = sqrt(size), first = first, last = len, len = zeros(many), vv = zeros(many), pe = {}, ph = {}, pb = {}, pv = {}, ps = {}, run = {}, faces = faces, corners = corners,
+		slices = slices, points = points, gap = gap, size = size, slow = sqrt(size), first = first, last = len, len = zeros(many), vv = zeros(many), pe = {}, ph = {}, pb = {}, pv = {}, pw = {}, fo = zeros(many), run = {}, faces = faces, corners = corners,
 		x = zeros(corners), y = zeros(corners), z = zeros(corners), nx = zeros(corners), ny = table.create(corners, 1), nz = zeros(corners), white = zeros(corners), much = zeros(corners), u = zeros(corners), v = zeros(corners),
 		-- every slice: where it stands, which way is out, where the plank is; every bit in it: how far out, how high over the sea, its speeds
 		ox = zeros(slices), oz = zeros(slices), dx = zeros(slices), dz = zeros(slices), at = zeros(slices), was = zeros(slices), hold = table.create(slices, false), base = zeros(many),
 		e = zeros(many), h = zeros(many), ve = zeros(many), vh = zeros(many), a = zeros(slices),
-		newest = 0, born = 0, live = 0,
+		seed = 0, low = 0, newest = 0, born = 0, live = 0,
 	}, BowWave)
 end
 
 -- Fresh water at the planks: every bit moves one place outwards, the one that is needed least makes room.
 local function feed(self: any, row: number, plank: number)
 	local n = self.points
-	local E, H, VE, VH, B, L, V = self.e, self.h, self.ve, self.vh, self.base, self.len, self.vv
+	local E, H, VE, VH, B, L, V, F = self.e, self.h, self.ve, self.vh, self.base, self.len, self.vv, self.fo
 	local least, spare = math.huge, 2
 	for i = 2, n - 1 do
 		local o = row + i
@@ -84,11 +90,11 @@ local function feed(self: any, row: number, plank: number)
 	local q = row + spare
 	L[q - 1] += L[q]
 	for o = q, row + 2, -1 do
-		E[o], H[o], VE[o], VH[o], B[o], L[o], V[o] = E[o - 1], H[o - 1], VE[o - 1], VH[o - 1], B[o - 1], L[o - 1], V[o - 1]
+		E[o], H[o], VE[o], VH[o], B[o], L[o], V[o], F[o] = E[o - 1], H[o - 1], VE[o - 1], VH[o - 1], B[o - 1], L[o - 1], V[o - 1], F[o - 1]
 	end
 	local o = row + 1
 	local gap = max(E[o] - plank, 0.1)
-	E[o], H[o], VE[o], VH[o], L[o], V[o] = plank, 0, 0, 0, gap, V[o] - gap
+	E[o], H[o], VE[o], VH[o], L[o], V[o], F[o] = plank, 0, 0, 0, gap, V[o] - gap, C.Churned
 end
 
 -- A new slice where her stem cuts in now.
@@ -100,7 +106,7 @@ function BowWave.birth(self: any, x: number, z: number, outX: number, outZ: numb
 	self.ox[s], self.oz[s], self.dx[s], self.dz[s], self.at[s], self.was[s], self.hold[s] = x, z, outX, outZ, 0, 0, true
 	for i = 1, n do
 		local o = (s - 1) * n + i
-		self.e[o], self.h[o], self.ve[o], self.vh[o], self.base[o], self.len[o], self.vv[o] = self.first[i], 0, 0, 0, 0, self.last[i], self.first[i]
+		self.e[o], self.h[o], self.ve[o], self.vh[o], self.base[o], self.len[o], self.vv[o], self.fo[o] = self.first[i], 0, 0, 0, 0, self.last[i], self.first[i], 0
 	end
 end
 
@@ -121,10 +127,12 @@ local function across(A: { number }, V: { number }, prev: number, next_: number,
 	return (beside(A, V, prev, n, v, i) + beside(A, V, next_, n, v, i)) * 0.5
 end
 
-function BowWave.step(self: any, dt: number, sea: Sea, touch: Touch, struck: Struck?)
+function BowWave.step(self: any, dt: number, sea: Sea, touch: Touch, struck: Struck?, fly: Fly?)
 	local n, slow, size = self.points, self.slow, self.size
-	local E, H, VE, VH, VV = self.e, self.h, self.ve, self.vh, self.vv
+	local E, H, VE, VH, VV, F, L = self.e, self.h, self.ve, self.vh, self.vv, self.fo, self.len
+	local fade = exp(-dt / (C.Lasts * slow))
 	local reach, lets = C.Reach * size, C.Lets * size
+	local low = self.low
 	local cling, sides = min(C.Clings / slow * dt, 0.4), min(C.Sides / slow * dt, 0.4)
 	local air, rest = exp(-C.Drag / slow * dt), exp(-C.Rest / slow * dt)
 	for back = 0, self.live - 1 do
@@ -151,6 +159,7 @@ function BowWave.step(self: any, dt: number, sea: Sea, touch: Touch, struck: Str
 		local next_ = back > 0 and (s % self.slices) * n or row
 		local wild = 1 + C.Ripples * noise((self.born - back) * self.gap / size * 0.12, 3.7, 0) * 2 + C.Ripples * noise((self.born - back) * self.gap / size * 0.31, 9.1, 0)
 		push *= wild
+		local tongue = noise((self.born - back) * self.gap / size * 0.21, 41.3, self.seed) * 1.6 + noise((self.born - back) * self.gap / size * 0.55, 77.1, self.seed) * 0.9
 		for i = 1, n do
 			local o = row + i
 			local e, h, ve, vh = E[o], H[o], VE[o], VH[o]
@@ -169,7 +178,10 @@ function BowWave.step(self: any, dt: number, sea: Sea, touch: Touch, struck: Str
 				if push > 0 and h < lets then
 					local felt = exp(-d / reach) * (1 - h / lets)
 					local k = min(C.Quick / slow * dt, 1)
-					local up, out = push * C.Up * felt, max(push * C.Out, moved) * felt
+					local up, out = push * C.Up * (1 - C.Leans * low) * felt, max(push * C.Out * (1 + 1.6 * C.Leans * low), moved) * felt
+					-- the first water out, which becomes the lip, goes in tongues
+					local t = 1 + C.Tongues * tongue * smooth((VV[o] + 2 * size) / (3 * size))
+					up, out = up * t, out * t
 					if vh < up then
 						vh += (up - vh) * k
 					end
@@ -186,6 +198,7 @@ function BowWave.step(self: any, dt: number, sea: Sea, touch: Touch, struck: Str
 					if vh < -C.Hits * slow and struck then
 						local out = e
 						struck(ox + dx * out, oz + dz * out, dx * ve, dz * ve, -vh / slow)
+						F[o] = 1
 					end
 					h, vh, ve = 0, vh < -2 * slow and -vh * C.Back or 0, ve * C.Keeps
 				end
@@ -193,6 +206,18 @@ function BowWave.step(self: any, dt: number, sea: Sea, touch: Touch, struck: Str
 				ve *= rest
 			end
 			e += ve * dt
+			-- it breaks where it leans over and where it is drawn thin, and stays white a while wherever it goes
+			local f = F[o] * fade
+			if h > 0.6 * size and i < n then
+				local de, dh = E[o + 1] - e, H[o + 1] - h
+				local over = smooth((0.35 * L[o] - de) / L[o]) * smooth(h / (3 * size))
+				local thin = smooth((sqrt(de * de + dh * dh) / L[o] - C.Thin[1]) / (C.Thin[2] - C.Thin[1]))
+				f = min(f + max(over, thin * 0.7) * C.Breaks / slow * dt, 1)
+				if fly and f > 0.55 and vh < 3 * slow then
+					fly(ox + dx * e, self.base[o] + h, oz + dz * e, dx * ve, vh, dz * ve, f)
+				end
+			end
+			F[o] = f
 			E[o], H[o], VE[o], VH[o] = e, h, ve, vh
 		end
 		-- the water under it: the sea at three places, a curve between
@@ -209,9 +234,9 @@ end
 function BowWave.lay(self: any)
 	local n, w, slices = self.points, self.points + 1 + C.More, self.slices
 	local X, Y, Z, NX, NY, NZ, W, M, U, V = self.x, self.y, self.z, self.nx, self.ny, self.nz, self.white, self.much, self.u, self.v
-	local E, H, base, len = self.e, self.h, self.base, self.len
+	local E, H, base = self.e, self.h, self.base
 	local VV, size = self.vv, self.size
-	local PE, PH, PB, PV, PS, run = self.pe, self.ph, self.pb, self.pv, self.ps, self.run
+	local PE, PH, PB, PV, PW, run = self.pe, self.ph, self.pb, self.pv, self.pw, self.run
 	for r = 0, slices - 1 do
 		local back = min(r, max(self.live - 1, 0))
 		local s = (self.newest - 1 - back) % slices + 1
@@ -219,16 +244,26 @@ function BowWave.lay(self: any)
 		local ox, oz, dx, dz = self.ox[s], self.oz[s], self.dx[s], self.dz[s]
 		local old = smooth((self.live - 1 - back) / 4) -- the last ones melt into the sea
 		-- the slice's line from the plank outwards; corners are dealt out along it evenly, more where it stands high
-		PE[1], PH[1], PB[1], PV[1], PS[1], run[1] = min(self.at[s] - 0.4, E[row + 1]), 0, base[row + 1], VV[row + 1] - 0.5, 0, 0
+		PE[1], PH[1], PB[1], PV[1], PW[1], run[1] = min(self.at[s] - 0.4, E[row + 1]), 0, base[row + 1], VV[row + 1] - 0.5, 0, 0
 		for i = 1, n do
 			local o = row + i
 			local h = H[o] * old
 			PE[i + 1], PH[i + 1], PB[i + 1], PV[i + 1] = E[o], h, base[o], VV[o]
 			local de, dh = E[o] - PE[i], h - PH[i]
 			local long = sqrt(de * de + dh * dh)
-			PS[i + 1] = i > 1 and long / len[o - 1] or 1
+			PW[i + 1] = self.fo[o] * old
 			run[i + 1] = run[i] + long * (0.25 + 0.75 * smooth((h + PH[i]) / size)) + 1e-4
 		end
+		-- how far it leans out over its own foot: there is the rim, which goes white and tears first
+		local most, foot = 0, nil
+		for i = 2, n + 1 do
+			if PH[i] > 0.8 * size then
+				most, foot = max(most, PE[i]), nil
+			elseif not foot then
+				foot = PE[i]
+			end
+		end
+		local lip = foot and smooth((most - foot - size) / (C.Rim * size)) or 0
 		local k, all = 1, run[n + 1]
 		for i = 1, w do
 			local c = r * w + i
@@ -240,12 +275,12 @@ function BowWave.lay(self: any)
 			local e, h = PE[k] + (PE[k + 1] - PE[k]) * t, PH[k] + (PH[k + 1] - PH[k]) * t
 			X[c], Y[c], Z[c] = ox + dx * e, PB[k] + (PB[k + 1] - PB[k]) * t + h - C.Under * size * (1 - smooth(h / (0.6 * size))), oz + dz * e
 			U[c], V[c] = (self.born - back) * self.gap, PV[k] + (PV[k + 1] - PV[k]) * t
-			W[c] = smooth((PS[k + 1] - C.Thin[1]) / (C.Thin[2] - C.Thin[1])) * smooth(h / (0.5 * size))
-			M[c] = i == w and 0 or 1
+			W[c] = max(PW[k] + (PW[k + 1] - PW[k]) * t, lip * smooth(1 - (most - e) / (C.Rim * size)) * smooth(h / size))
+			M[c] = smooth(h / (4 * size))
 		end
 	end
 	-- evened out along the hull, so that her lip is a line and not a row of teeth
-	for _, A in { X, Y, Z } do
+	for _, A in { X, Y, Z, W } do
 		for _ = 1, C.Evens do
 			for i = 1, w do
 				local before = A[i]

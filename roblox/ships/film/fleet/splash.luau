@@ -8,7 +8,7 @@ local wash = R.wash local w, water = wash.sheet, wash.window
 -- the waves beside her go into the same list of corners as the sheet: u >= 10 marks them, .a is how white they are
 local total, faces = w.corners, table.clone(w.faces)
 for _, v in wash.waves do for _, t in v.faces do table.insert(faces, { t[1] + total, t[2] + total, t[3] + total }) end total += v.corners end
-print(("H %d %d %d %d %d %d %d"):format(total, #faces, w.width, w.height, water.S, first, many))
+print(("H %d %d %d %d %d %d %d %d"):format(total, #faces, w.width, w.height, water.S, first, many, w.corners))
 local f = {} for _, t in faces do table.insert(f, (t[1] - 1) .. " " .. (t[2] - 1) .. " " .. (t[3] - 1)) end print("F " .. table.concat(f, " "))
 local sheet, foam = buffer.create(w.width * w.height * 4), buffer.create(water.S * water.S * 4)
 local c, n = math.cos(o.yaw), math.sin(o.yaw)
@@ -30,7 +30,7 @@ for i = first, first + many - 1 do
 		v:lay()
 		for k = 1, v.corners do
 			local q = (o2 + k - 1) * 36
-			for m, l in { v.x[k] - o.x, v.y[k], v.z[k] - o.z, v.nx[k], v.ny[k], v.nz[k], 10 + v.much[k], v.v[k], v.white[k] } do buffer.writef32(b, q + m * 4 - 4, l) end
+			for m, l in { v.x[k] - o.x, v.y[k], v.z[k] - o.z, v.nx[k], v.ny[k], v.nz[k], 10 + math.floor(v.u[k] / v.gap + 0.5) + math.min(v.much[k], 0.99), v.v[k], v.white[k] } do buffer.writef32(b, q + m * 4 - 4, l) end
 		end
 		o2 += v.corners
 	end
