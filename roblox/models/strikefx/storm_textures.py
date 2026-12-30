@@ -76,21 +76,53 @@ def noise(rng, size, cells, octaves=5, wrap=(True, True)):
     return out / total
 
 
+def angular(rng, a, b, n, rough):
+    """The storm's own hand: a few long straight pieces with hard corners, no two alike."""
+    a, b = np.array(a, float), np.array(b, float); d = b - a; side = np.array([-d[1], d[0]]); turn = rng.choice([-1, 1])
+    at = np.cumsum(rng.uniform(.45, 1.55, n)); at = at / at[-1]; p = [a]
+    for i in range(n - 1):
+        p.append(a + d * at[i] + side * turn * rough * rng.uniform(.25, 1.5)); turn = -turn if rng.random() < .8 else turn
+    return np.array(p + [b])
+
+
+def twigs(s, rng, p, width, long, rate, lean):
+    """Short straight branches off the corners of a line, each with one kink, always onward."""
+    for i in range(1, len(p) - 1):
+        if rng.random() > rate: continue
+        d = p[i] - p[i - 1]; d /= np.hypot(*d); e = p[i + 1] - p[i]; out = np.sign(d[0] * e[1] - d[1] * e[0]) * -1 # out of the corner, where the line would have gone on
+        a = out * rng.uniform(.5, 1) * lean; way = np.array([d[0] * np.cos(a) - d[1] * np.sin(a), d[0] * np.sin(a) + d[1] * np.cos(a)]); l = long * rng.uniform(.5, 1)
+        s.line(np.array([p[i], p[i] + way * l * .55, p[i] + way * l * .55 + d * l * .45]), width, .6)
+
+
 def bolts():
-    for name, seed in (('a', 5), ('b', 23)):
-        rng = np.random.default_rng(seed); s = Sheet(512, 1024)
-        p = jag(rng, (256 + rng.uniform(-60, 60), 0), (256, 1023), .13, 6); p[:, 0] = np.clip(p[:, 0], 120, 392)
-        s.tree(rng, p, 17, 3, (.35, .95), .5, .17, end=.8)
-        q = jag(rng, p[14] , (256, 1023), .16, 5); s.tree(rng, q, 6, 1, (.3, .9), .3, .2) # a second channel beside the first
-        save('storm_bolt_%s.png' % name, edges(light(s.mask(), 2.4, 13), .09))
+    """One leg of the bolt, from bend to bend. a: the whole of it with its branches; b: the hard core alone, on the same road."""
+    for name in 'ab':
+        rng = np.random.default_rng(77); s = Sheet(256, 1024); p = angular(rng, (128, 0), (128, 1023), 4, .075); s.line(p, 40 if name == 'a' else 19, 40 if name == 'a' else 19)
+        if name == 'a':
+            twigs(s, rng, p, 12, 230, .55, .6)
+        save('storm_bolt_%s.png' % name, edges(light(s.mask(), 1.6, 6, .7, .3) if name == 'a' else light(s.mask(), 1.2, 2, .4, 0), .05))
 
 
 def arcs():
-    for name, seed in (('a', 3), ('b', 14)):
-        rng = np.random.default_rng(seed); s = Sheet(256, 1024)
-        p = jag(rng, (128, 6), (128, 1017), .13, 6); p[:, 0] = np.clip(p[:, 0], 40, 216)
-        s.tree(rng, p, 15, 2, (.4, 1.1), .28, .22, end=.35)
-        save('storm_arc_%s.png' % name, edges(light(s.mask(), 2.5, 9), .1, .015))
+    rng = np.random.default_rng(6); s = Sheet(256, 1024)
+    p = angular(rng, (128, 6), (128, 1017), 6, .055); s.line(p, 20, 4); twigs(s, rng, p, 7, 170, .7, .8)
+    save('storm_arc_a.png', edges(light(s.mask(), 2, 6, .7, .35), .06, .01))
+
+
+def wedge(s, p, q, h, t):
+    """A stylus wedge as in the approved signs: head at p, tail ends at q; h half its head, t half its tail."""
+    p, q = np.array(p, float), np.array(q, float); l = np.hypot(*(q - p)); x = (q - p) / l; y = np.array([-x[1], x[0]]); n = min(h * 2, l * .5)
+    u = np.linspace(0, 1, 9)[:, None]; top = (1 - u) ** 2 * [0, h] + 2 * u * (1 - u) * [n * .45, t * 1.3] + u ** 2 * [n * 1.25, t]; back = (1 - u) ** 2 * [0, -h] + 2 * u * (1 - u) * [h * .22, 0] + u ** 2 * [0, h]
+    pts = np.concatenate([back, top, [[l, t * .45], [l, -t * .45]], top[::-1] * [1, -1]])
+    s.d.polygon([tuple((p + x * a + y * b) * S) for a, b in pts], fill=255)
+
+
+def mark():
+    """What a light hit leaves hanging: one wedge of the storm's sign, splintered at its tail."""
+    rng = np.random.default_rng(2); s = Sheet(256, 512); wedge(s, (128, 24), (128, 280), 44, 13)
+    s.line(np.array([[128, 250], [104, 322], [150, 372], [120, 506]], float), 22, 2)
+    for x, y, a in ((108, 322, -1), (148, 372, 1)): s.line(np.array([[x, y], [x + a * 44, y + 40], [x + a * 50, y + 92]], float), 9, .6)
+    save('storm_mark.png', edges(light(s.mask(), 2, 7, .6, .35), .05, .02))
 
 
 def cut():
@@ -104,24 +136,26 @@ def cut():
     s = Sheet(w, h)
     for k in range(3): # three copies: the ends meet
         rng = np.random.default_rng(31)
-        for x, wide in ((205, 6), (150, 3.6), (100, 2.4)):
-            p = jag(rng, (x, 0), (x, h), .05, 6); p[-1, 0] = p[0, 0]; p = p + [0, (k - 1) * h]
-            s.tree(rng, p, wide, 2, (.35, 1.2), .13, .3, end=1)
+        p = angular(rng, (208, 0), (208, h), 12, .022); p = p + [0, (k - 1) * h]; s.line(p, 11, 11) # one line, and from it a few that reach into the cloud
+        for i in range(1, 12, 2):
+            q = angular(rng, p[i], p[i] + [-rng.uniform(90, 165), -rng.uniform(60, 150)], 4, .12); s.line(q, 7, .8)
     save('storm_cut_veins.png', edges(light(s.mask(), 2, 7), .06))
 
 
 def scorch():
-    rng = np.random.default_rng(12); s = Sheet(1024, 1024); c = np.array([512., 512.])
-    for i in range(11):
-        a = (i + rng.uniform(-.3, .3)) / 11 * 2 * np.pi; r = rng.uniform(330, 492)
-        p = jag(rng, c, c + r * np.array([np.cos(a), np.sin(a)]), .13, 5)
-        s.tree(rng, p, rng.uniform(11, 17), 4, (.35, .9), .5, .3, end=.12)
-    m = s.mask(); y, x = np.mgrid[:1024, :1024]; d = np.hypot(x - 512, y - 512) / 512
-    save('storm_scorch.png', light(m, 2.2, 9) * np.clip((1 - d) / .06, 0, 1))
+    """The sign the storm leaves in the ground: the bolt with its sparks, as approved for the storm's seal; and the burnt earth round it."""
+    s = Sheet(1024, 1024); k = 5.4
+    at = lambda x, y: (512 + x * k, 512 + y * k)
+    for m in (1, -1):
+        wedge(s, at(20 * m, -80 * m), at(-24 * m, 6 * m), 17 * k, 5.5 * k); wedge(s, at(60 * m, -52 * m), at(44 * m, -22 * m), 12 * k, 4 * k); wedge(s, at(74 * m, -14 * m), at(50 * m, -2 * m), 11 * k, 3.6 * k)
+    s.line(np.array([at(-26, 7), at(26, -7)]), 11 * k * .75, 11 * k * .75)
+    m = s.mask(); rng = np.random.default_rng(12)
+    inner = np.clip((blur(m, 9) - .72) * 9, 0, 1); crack = noise(rng, (1024, 1024), (16, 16), 4); crack = np.clip(1 - np.abs(crack - crack.mean()) / crack.std() * 5.5, 0, 1)
+    save('storm_scorch.png', light(np.clip(m * (1 - inner) + inner * m * crack, 0, 1), 1.8, 8, .6, .3)) # light runs along the edges and in cracks: the middle is carved, not painted
+    y, x = np.mgrid[:1024, :1024]; d = np.hypot(x - 512, y - 512)[::2, ::2] / 512
     n = noise(rng, (512, 512), (5, 5), 6); n = (n - n.mean()) / n.std(); f = noise(rng, (512, 512), (22, 22), 4); f = (f - f.mean()) / f.std()
-    d = d[::2, ::2]; roots = blur(m, 5)[::2, ::2]
-    a = np.clip((.72 - d + .1 * n + .05 * f) * 3, 0, 1) * np.clip((1 - d) / .1, 0, 1) * np.clip(.62 + .14 * f, 0, 1)
-    save('storm_char.png', np.clip(a + roots * 1.1 * np.clip((1 - d) / .1, 0, 1), 0, .95))
+    a = np.clip((.66 - d + .12 * n + .06 * f) * 2.6, 0, 1) * np.clip((1 - d) / .1, 0, 1) * np.clip(.42 + .12 * f, 0, 1)
+    save('storm_char.png', np.clip(np.maximum(a, blur(m, 3)[::2, ::2]), 0, .95))
 
 
 def ring():
@@ -132,21 +166,21 @@ def ring():
         for i in rng.choice(96, 16, replace=False):
             d = (p[i] - c) / r[i]; q = jag(rng, p[i], p[i] - d * rng.uniform(25, 85) + np.array([-d[1], d[0]]) * rng.uniform(-40, 40), .25, 4); s.tree(rng, q, wide * .7, 1, (.3, 1), .4, .3, end=.1)
     y, x = np.mgrid[:512, :512]; d = np.hypot(x - 256, y - 256) / 256
-    fill = np.clip((d - .45) / .42, 0, 1) ** 2.4 * (d < .9) * .16
+    fill = np.clip((d - .6) / .3, 0, 1) ** 3 * (d < .9) * .08
     save('storm_ring.png', np.clip(light(s.mask(), 2.2, 9) + blur(fill, 5), 0, 1) * np.clip((1 - d) / .04, 0, 1))
 
 
 def burst():
     """4x4 frames: a star of lightning that is there at once, lets go of its middle and thins out."""
-    big = np.zeros((1024, 1024)); C = 256; rng0 = np.random.default_rng(9); ways = [(i + rng0.uniform(-.3, .3)) / 11 * 2 * np.pi for i in range(11)]; long = [rng0.uniform(.55, 1) for _ in ways]
+    big = np.zeros((1024, 1024)); C = 256; rng0 = np.random.default_rng(9); ways = [(i + rng0.uniform(-.3, .3)) / 8 * 2 * np.pi for i in range(8)]; long = [rng0.uniform(.55, 1) for _ in ways]
     y, x = np.mgrid[:C, :C]; d = np.hypot(x - 128, y - 128) / 128
     for f in range(16):
         u = f / 15; s = Sheet(C, C); c = np.array([128., 128.]); rng = np.random.default_rng(100 + f // 2); out = 1 - (1 - min(1, .8 + u * 1.3)) ** 2
         for a, l in zip(ways, long):
             w = np.array([np.cos(a), np.sin(a)]); r1 = 118 * l * out; r0 = r1 * np.clip(u * 1.15 - .04, 0, .93)
-            p = jag(rng, c + w * r0, c + w * r1, .12, 4); wide = (24 if f < 2 else 13) * (1 - u) ** 1.1 * l + 1.
-            s.line(p, wide, .4) if f < 2 else s.tree(rng, p, wide, 1, (.4, 1), .4, .25, end=.1)
-        m = light(s.mask(), 1.4, 5); core = np.exp(-(d / (.4 * (1 - u) ** 1.5 + .02)) ** 2) * (1 - u) ** .7
+            p = angular(rng, c + w * r0, c + w * r1, 4, .07); wide = (22 if f < 2 else 13) * (1 - u) ** 1.1 * l + 1.
+            s.line(p, wide, .4)
+        m = light(s.mask(), 1.2, 4, .6, .3); core = np.exp(-(d / (.2 * (1 - u) ** 1.5 + .02)) ** 2) * (1 - u) ** .7
         big[f // 4 * C:f // 4 * C + C, f % 4 * C:f % 4 * C + C] = np.clip(m * (1 - u ** 3) + core * 1.3, 0, 1) * np.clip((1 - d) / .06, 0, 1)
     save('storm_burst.png', big)
 
@@ -177,5 +211,5 @@ def smoke():
 
 if __name__ == '__main__':
     import sys
-    for f in (bolts, arcs, cut, scorch, ring, burst, smoke):
+    for f in (bolts, arcs, mark, cut, scorch, ring, burst, smoke):
         if len(sys.argv) < 2 or f.__name__ in sys.argv[1:]: f()
