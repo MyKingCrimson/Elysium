@@ -138,14 +138,14 @@ def heart(out=0.03, r=0.15, seat=SLATE_DARK):
     return wall_stone(on_chest(*HEART, out), r=r, seat=seat)
 
 
-def helm_of(rows, split_at, tone, half=62, n=2.6, relief=None, layers=None, mask=None, mask_layers=None, us=17, seam=None, extra=()):
+def helm_of(rows, split_at, tone, half=62, n=2.6, relief=None, layers=None, mask=None, mask_layers=None, us=17, seam=None, extra=(), bulge=None):
     """A whole helm from one outline: its face lifts, its back and crown stay. relief and layers dress both; mask and mask_layers only the face."""
     at = lambda z: tuple(float(np.interp(z, [r[0] for r in rows], [r[k] for r in rows])) for k in (1, 2))
     lower = [r for r in rows if r[0] < split_at - 0.02] + [(split_at, *at(split_at))]
     upper = [(split_at - 0.02, *at(split_at - 0.02))] + [r for r in rows if r[0] > split_at]
     base = relief or (lambda c: 0.0 * c.x)
     under = layers or (lambda c, h: [])
-    front = limb("Mask", lower, (-half, half), n, us=[-half, -half * 0.72, -26, -10, 0, 10, 26, half * 0.72, half], vs=len(lower) + 1, tone=tone, rims="blr", thick=0.055, weight=1.4, relief=lambda c: base(c) + (mask(c) if mask else 0), layers=lambda c, h: under(c, h) + (mask_layers(c, h) if mask_layers else []))
+    front = limb("Mask", lower, (-half, half), n, us=[-half, -half * 0.72, -26, -10, 0, 10, 26, half * 0.72, half], vs=len(lower) + 1, tone=tone, rims="blr", thick=0.055, weight=1.4, bulge=bulge, relief=lambda c: base(c) + (mask(c) if mask else 0), layers=lambda c, h: under(c, h) + (mask_layers(c, h) if mask_layers else []))
     back = limb("Back", lower, (half - 2, 362 - half), n, us=13, vs=len(lower) + 1, tone=tone, rims="blr", back=True, thick=0.05, relief=base, layers=under)
     crown = limb("Crown", upper, FULL, n, us=us, vs=len(upper), tone=tone, rims="b", thick=0.04, relief=base, layers=under)
     return [back, crown] + A.visor(front, *extra)
@@ -169,7 +169,7 @@ on_stove = lambda rows, n: (lambda x, z, out: (x, -(float(np.interp(z, [r[0] for
 
 def furnace_helm():
     """The hood of a stove: riveted iron, a square flue on top, and the grate he looks through."""
-    rows = [(-0.62, 0.735, 0.775), (-0.10, 0.735, 0.775), (0.30, 0.715, 0.755), (0.60, 0.56, 0.60), (0.80, 0.37, 0.40), (0.92, 0.36, 0.39), (0.94, 0.30, 0.33), (0.945, 0.004, 0.004)]
+    rows = [(-0.62, 0.735, 0.775), (-0.10, 0.735, 0.775), (0.34, 0.715, 0.755), (0.58, 0.60, 0.64), (0.70, 0.47, 0.50), (0.76, 0.46, 0.49), (0.77, 0.40, 0.43), (0.775, 0.004, 0.004)]
     half, foot, spring = 0.44, -0.44, 0.02
 
     def mouth(c):
@@ -183,7 +183,9 @@ def furnace_helm():
     bars.append(roll("Cross", [at(-half - 0.02, -0.12, 0.045), at(-0.2, -0.12, 0.060), at(0.2, -0.12, 0.060), at(half + 0.02, -0.12, 0.045)], 0.026, F.IRON_WORN, us=4, sides=5))
     iron = F.riveted(0.26, 0.070, "b", 0.026)
     parts = helm_of(rows, 0.42, F.IRON, 60, 3.2, iron["relief"], iron["layers"], lambda c: 1.6 * lipped(mouth(c), 0.016), lambda c, h: [(hole(mouth(c)), F.SOOT), (0.7 * smooth(0.040, 0.030, np.abs(mouth(c) - 0.022) * 2), F.IRON_WORN)], extra=bars)
-    return parts + [limb("Flue", [(0.86, 0.40, 0.43), (0.97, 0.40, 0.43)], FULL, 3.2, us=13, vs=2, tone=F.IRON_WORN, rims="bt", back=True, thick=0.05)]
+    bolts = lambda c: 0.034 * smooth(0.042, 0.020, np.hypot(((c.u * 9) % 1 - 0.5) * c.width / 9, c.eb - 0.085))
+    brow = limb("Brow", [(0.42, 0.785, 0.835), (0.54, 0.745, 0.79), (0.66, 0.60, 0.64)], (-78, 78), 3.2, us=[-78, -58, -44, -28, -12, 0, 12, 28, 44, 58, 78], vs=4, tone=F.IRON, rims="btlr", back=True, thick=0.09, low=lambda th: -0.30 * smooth(26, 62, near(th, 0)), relief=lambda c: border(c, 0.036, 0.022, 0.014)[0] + bolts(c), layers=lambda c, h: [(smooth(0.006, 0.016, bolts(c)), F.IRON_WORN)])
+    return parts + [brow, limb("Flue", [(0.69, 0.50, 0.53), (0.80, 0.50, 0.53)], FULL, 3.2, us=13, vs=2, tone=F.IRON_WORN, rims="bt", back=True, thick=0.05)]
 
 
 def furnace_back():
@@ -300,7 +302,6 @@ def bells_greave():
 # ===================================================================================== The wheel (the Warden of the Way)
 WH_BLUE, WH_BOOT = replace(cloth("#35548C"), streak=0.02), leather("#3D2A1E")
 WHEEL = G.look(T.STEEL, T.STEEL, T.TYRE, WH_BLUE, WH_BOOT, "shield", T.steel_edge(), 4)
-MILE = T.matte("#8E8879", "#B4AE9C", "#514C41", rough=0.95)
 
 
 def cowl_of(tone, foot=-0.72, open_=62, n=2.6, crown=None, seed=0.0):
@@ -370,9 +371,24 @@ def wheel_pauldron():
 
 
 def wheel_pauldron_left():
-    """His left shoulder: a small cart wheel laid over a leather cap as its plate."""
-    cap = limb("Cap", [(-0.16, 0.70, 0.70), (0.20, 0.70, 0.70), (0.52, 0.66, 0.66), (0.72, 0.46, 0.48), (0.80, 0.20, 0.22), (0.81, 0.004, 0.004)], FULL, 3.6, us=17, vs=6, tone=T.STRAP, rims="b", back=True, thick=0.05, low=lambda th: 0.36 * A.window(th, -90, 38, 24), **T.stitched(0.05, sides="b"))
-    return [G.arm(WH_BLUE, G.folds(12, 0.03)), cap] + T.cart_wheel("Wheel", (0.50, -0.02, 0.52), (0.80, -0.06, 0.60), 0.62)
+    """His left shoulder: a small wheel worn dished, its rim round the arm, its spokes the ribs of the plate and air between them."""
+    o = np.array((0.42, -0.30, 0.86))
+    o /= np.linalg.norm(o)
+    at, r = np.array((0.13, -0.04, 0.565)), 0.80
+    w = np.array((0.0, 1.0, 0.0)) - o * o[1]
+    w /= np.linalg.norm(w)
+    side = np.cross(o, w)
+    lay = dict(up=tuple(w))
+    point = lambda t, k, h: tuple(at + (side * math.sin(t) + w * math.cos(t)) * k * r + o * h)
+    joints = lambda c: smooth(0.020, 0.008, np.abs(((c.u * 5) % 1) - 0.5) / 5 * 2 * math.pi * r)
+    parts = [G.arm(WH_BLUE, G.folds(12, 0.03)),
+             disc("Pad", tuple(at), tuple(o), r, [(0.90, -0.10), (0.88, 0.0), (0.74, 0.16), (0.58, 0.27), (0.28, 0.325), (0, 0.33)], shade(WH_BLUE, 0.6), 20, relief=lambda c: 0.012 * (noise(c.x, c.y, 2.4, 5) - 0.5), **lay),
+             disc("Felloe", tuple(at), tuple(o), r, [(1.00, -0.070), (1.00, 0.050), (0.965, 0.085), (0.765, 0.330), (0.735, 0.250)], T.OAK, 24, rings=5, relief=lambda c: -0.016 * joints(c), layers=lambda c, h: [(0.8 * joints(c), T.OAK_DARK)], **lay),
+             disc("Tyre", tuple(at), tuple(o), r, [(1.01, -0.095), (1.065, -0.085), (1.055, 0.075), (0.985, 0.090)], T.TYRE, 24, rings=4, back=True, **lay)]
+    for i in range(8):
+        t = 2 * math.pi * (i + 0.5) / 8
+        parts.append(V.bar(f"Spoke{i}", [point(t, 0.80, 0.265), point(t, 0.52, 0.425), point(t, 0.22, 0.475)], 0.055, T.OAK, us=3, sides=5))
+    return parts + [disc("Hub", tuple(at + o * 0.42), tuple(o), 0.205, [(1, -0.10), (1, 0.090), (0.80, 0.130), (0, 0.130)], T.OAK, 12, **lay), disc("Cap", tuple(at + o * 0.54), tuple(o), 0.120, [(1, 0.0), (0.90, 0.040), (0, 0.055)], T.TYRE, 10, **lay)]
 
 
 def girded(z, r=0.63, name="Strap"):
@@ -385,10 +401,8 @@ def wheel_bracer():
 
 
 def wheel_greave():
-    """Issued shins, two straps, and a milestone for a knee."""
-    mark = lambda c: T.prayers(c, 0.16, 12, 1, margin=0.10, top=0.05)
-    knee = G.knee_guard(MILE, "spire", foot=0.16, top=0.86, half=30, edge=lambda c: -0.020 * smooth(0.030, 0.0, c.e) + 0.012 * (noise(c.x, c.y, 5, 3) - 0.5))
-    return G.greave(T.STEEL, T.steel_edge(), None, WH_BLUE) + girded(-0.46, 0.64, "StrapLow") + girded(-0.10, 0.655, "StrapHigh") + [knee]
+    """Issued shins and two straps of harness."""
+    return G.greave(T.STEEL, T.steel_edge(), None, WH_BLUE) + girded(-0.46, 0.64, "StrapLow") + girded(-0.10, 0.655, "StrapHigh")
 
 
 # ===================================================================================== The garden (Aranyi)
@@ -430,7 +444,7 @@ def garden_helm():
     high = lambda th: -0.24 * smooth(20, 66, near(th, 0))
     d = lambda c: np.abs(c.P[..., 0]) / 0.105 + np.abs(c.P[..., 2] - 0.50) / 0.165
     edge = lambda c: border(c, 0.036, 0.022, 0.014)[0] + ridge(d(c) - 1.12, 0.10, 0.016)
-    brow = limb("Brow", [(-0.13, 0.735, 0.775), (0.30, 0.735, 0.775), (0.52, 0.690, 0.73), (0.80, 0.46, 0.50)], (-70, 70), 2.6, us=[-70, -48, -30, -15, -7, 0, 7, 15, 30, 48, 70], vs=6, tone=T.STEEL, rims="btlr", back=True, thick=0.05, weight=1.6, low=low, high=high, relief=edge, layers=lambda c, h: [(smooth(1.02, 0.94, d(c)), GA_GREEN)])
+    brow = limb("Brow", [(-0.13, 0.735, 0.775), (0.30, 0.735, 0.775), (0.52, 0.690, 0.73), (0.80, 0.46, 0.50)], (-70, 70), 2.6, us=[-70, -48, -30, -15, -7, 0, 7, 15, 30, 48, 70], vs=6, tone=T.STEEL, rims="btlr", back=True, thick=0.05, weight=1.6, low=low, high=high, bulge=lambda th, z: -0.105 * smooth(24, 9, near(th, 0)) * smooth(0.30, 0.02, z), relief=edge, layers=lambda c, h: [(smooth(1.02, 0.94, d(c)), GA_GREEN)])
     parts = [cowl_of(GA_GREEN, crown=TUCKED), brow]
     for s in (-1, 1):
         parts.append(limb(f"Cheek{s}", [(-0.56, 0.775, 0.82), (-0.10, 0.735, 0.775), (0.30, 0.730, 0.765)], (54, 68) if s > 0 else (-68, -54), 2.6, us=3, vs=4, tone=GA_LEATHER, rims="lr", thick=0.035, back=True))
@@ -504,11 +518,11 @@ def nets_helm():
     parts = [cowl_of(V.TAR, crown=TUCKED), skull, comb, peak, nose]
     scale = V.tin(0.19, 0.135)
     for s in (-1, 1):
-        a, b = (50, 96) if s > 0 else (-96, -50)
-        parts.append(limb(f"Cheek{s}", [(-0.50, 0.725, 0.775), (-0.12, 0.755, 0.80), (0.21, 0.755, 0.80)], (a, b), 2.6, us=5, vs=4, tone=V.TIN, rims="blr", back=True, thick=0.045, low=lambda th: 0.16 * smooth(74, 96, near(th, 0)) + 0.12 * smooth(62, 50, near(th, 0)), **scale))
+        a, b = (50, 108) if s > 0 else (-108, -50)
+        parts.append(limb(f"Cheek{s}", [(-0.50, 0.725, 0.775), (-0.12, 0.755, 0.80), (0.21, 0.755, 0.80)], (a, b), 2.6, us=5, vs=4, tone=V.TIN, rims="blr", back=True, thick=0.045, low=lambda th: 0.05 * smooth(74, 104, near(th, 0)) + 0.12 * smooth(62, 50, near(th, 0)), **scale))
     for i in range(4):  # the lobster's tail
         z, k = 0.10 - 0.165 * i, 0.028 * i
-        parts.append(limb(f"Tail{i}", [(z - 0.13, 0.785 + k, 0.835 + k), (z + 0.09, 0.745 + k, 0.79 + k)], (102, 258), 2.6, us=9, vs=2, tone=V.TIN, rims="blr", back=True, thick=0.045, low=lambda th: -0.05 * np.clip(1 - near(th, 180) / 50, 0, 1), relief=lambda c: border(c, 0.034, 0.018, 0.010, "b")[0] + 0.016 * smooth(0.028, 0.014, np.hypot(np.abs(c.x) - c.width * 0.42, c.y - 0.06))))
+        parts.append(limb(f"Tail{i}", [(z - 0.13, 0.810 + k, 0.860 + k), (z + 0.09, 0.780 + k, 0.825 + k)], (97, 263), 2.6, us=9, vs=2, tone=V.TIN, rims="blr", back=True, thick=0.045, low=lambda th: -0.05 * np.clip(1 - near(th, 180) / 50, 0, 1), relief=lambda c: border(c, 0.034, 0.018, 0.010, "b")[0] + 0.016 * smooth(0.028, 0.014, np.hypot(np.abs(c.x) - c.width * 0.42, c.y - 0.06))))
     return parts
 
 
@@ -554,8 +568,9 @@ def nets_greave():
 
 
 # ===================================================================================== The keep (the Inquisition)
-KE_STONE, KE_DARK = T.matte("#6C6E73", "#90939A", "#3A3B40", rough=0.90, mottle=0.12), T.matte("#4A4C51", "#6C6F75", "#26272B", rough=0.90, mottle=0.12)
-KE_CLOTH, KE_IRON = replace(cloth("#54565B"), streak=0.02), T.matte("#83868C", "#A9ACB2", "#43454A", rough=0.62)
+KE_STONE, KE_DARK = T.matte("#7E8084", "#C2C4C6", "#4A4B4F", rough=0.90, mottle=0.12, ), T.matte("#4C4E53", "#777A80", "#27282C", rough=0.90, mottle=0.12)
+KE_PALE = T.matte("#B9BABB", "#D6D7D7", "#8E8F92", rough=0.92, edge=0)  # where weather and shoulders have rubbed the stone
+KE_CLOTH, KE_IRON = replace(cloth("#26282C"), streak=0.02), K.Tone("#35373C", "#747880", "#16171A", rough=0.55, metal=0.70, streak=0.0, mottle=0.14, shine=0.10, edge=0.7)
 KEEP = G.look(KE_STONE, KE_DARK, KE_IRON, KE_CLOTH, leather("#36373B"), "anvil", G.edged(), 4)
 
 
@@ -567,18 +582,22 @@ def dressed(high=0.27, wide=0.62, seed=1, sides="bt", lid=9.0):
         d = np.minimum(np.minimum(p - np.floor(p), np.ceil(p) - p) * wide, np.minimum(c.y / high - row, row + 1 - c.y / high) * high)
         flat = c.P[..., 2] < lid
         return smooth(0.014, 0.004, d) * flat, flat * (np.sin(np.floor(p) * 12.9 + row * 78.2 + seed) * 43758.5) % 1
-    return dict(relief=lambda c: -0.022 * joint(c)[0] + 0.007 * joint(c)[1] - 0.016 * smooth(0.028, 0.0, border(c, sides=sides)[1]) + 0.006 * (noise(c.x, c.y, 8, 3) - 0.5),
-                layers=lambda c, h: [(0.85 * joint(c)[0], KE_DARK), (0.22 * smooth(0.55, 0.95, joint(c)[1]), KE_DARK)])
+    return dict(relief=lambda c: -0.022 * joint(c)[0] + 0.007 * joint(c)[1] - 0.016 * smooth(0.028, 0.0, border(c, sides=sides)[1]) + 0.006 * (noise(c.x, c.y, 8, 3) - 0.5) * (c.P[..., 2] < lid),
+                layers=lambda c, h: [(0.75 * smooth(0.040, 0.012, border(c, sides=sides)[1] + 0.045 * (noise(c.x, c.y, 4, 6) - 0.5)), KE_PALE), (0.85 * joint(c)[0], KE_DARK), (0.22 * smooth(0.55, 0.95, joint(c)[1]), KE_DARK)])
 
 
 def keep_helm():
-    """A watch house: four straight walls, a low roof with wide eaves, and one plain slit."""
-    rows = [(-0.62, 0.665, 0.715), (-0.30, 0.715, 0.765), (0.20, 0.74, 0.785), (0.60, 0.73, 0.77), (0.62, 0.004, 0.004)]
+    """A watch house: walls that narrow to the chin and come forward round one plain slit, under a steep roof with short eaves."""
+    rows = [(-0.62, 0.635, 0.685), (-0.32, 0.690, 0.735), (0.08, 0.735, 0.775), (0.46, 0.715, 0.755), (0.62, 0.69, 0.73), (0.64, 0.004, 0.004)]
     slit = lambda c: opening(c, -1, 0.42, 0.035, 0.115)
     stone_ = dressed(0.31, 0.60, 2, "b")
-    parts = helm_of(rows, 0.42, KE_STONE, 60, 3.6, stone_["relief"], stone_["layers"], lambda c: 1.3 * lipped(slit(c), 0.014), lambda c, h: [(hole(slit(c)), A.BLACK)], us=[-180, -149, -135, -121, -90, -59, -45, -31, 0, 31, 45, 59, 90, 121, 135, 149, 180])
-    slabs = lambda c: groove(np.minimum((c.u * 16) % 1, 1 - (c.u * 16) % 1) * c.width / 16, 0.010, 0.010) * (c.v > 0.3)
-    roof = limb("Roof", [(0.52, 0.93, 0.97), (0.615, 0.93, 0.97), (0.76, 0.44, 0.47), (0.80, 0.24, 0.26), (0.805, 0.004, 0.004)], FULL, 4.5, us=A.BOX, vs=[0, 0.12, 0.62, 0.84, 1], tone=KE_DARK, rims="b", back=True, thick=0.06, relief=slabs)
+    brow = lambda th, z: 0.175 * np.clip(1 - near(th, 0) / 58, 0, 1) * np.interp(z, [-0.60, 0.02, 0.13, 0.40], [0.15, 1, 1, 0])
+    parts = helm_of(rows, 0.42, KE_STONE, 60, 4.2, stone_["relief"], stone_["layers"], lambda c: 1.3 * lipped(slit(c), 0.014), lambda c, h: [(0.9 * smooth(0.050, 0.040, slit(c)), KE_IRON), (hole(slit(c)), A.BLACK)], bulge=brow)
+    course = lambda c: ((c.P[..., 2] - 0.62) / 0.145) % 1  # stone slates in level courses, their joints broken
+    joint = lambda c: np.abs(((c.u * 24 + 0.5 * (np.floor((c.P[..., 2] - 0.62) / 0.145) % 2)) % 1) - 0.5) * c.width / 24
+    up = lambda c: (c.P[..., 2] > 0.63) * (c.P[..., 2] < 1.13)
+    slabs = lambda c: up(c) * (0.014 * (1 - course(c)) - 0.014 * smooth(0.010, 0.004, joint(c)))
+    roof = limb("Roof", [(0.54, 0.775, 0.825), (0.61, 0.775, 0.825), (0.83, 0.53, 0.57), (1.08, 0.23, 0.25), (1.20, 0.004, 0.004)], FULL, 11, us=A.BOX, vs=[0, 0.12, 0.45, 0.80, 1], tone=KE_DARK, rims="b", back=True, thick=0.06, relief=slabs, layers=lambda c, h: [(0.8 * up(c) * np.maximum(smooth(0.10, 0.03, course(c)), smooth(0.012, 0.005, joint(c))), T.matte("#26272B", "#2E2F33", "#1C1D20", edge=0))])
     return parts + [roof]
 
 
