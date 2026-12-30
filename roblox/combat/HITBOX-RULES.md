@@ -1,6 +1,6 @@
 # Hitboxes and pauses: one way for every attack
 
-Two rules of the user (30 December 2026): "every attack gets an invisible hitbox that makes sense with the attack", and "clear pauses between light attacks to allow a parry timer against light spamming". The numbers stand in `combat/HitboxData.lua` and nowhere else. Offline so far, nothing here is in the game file.
+Two rules of the user (30 December 2026): "every attack gets an invisible hitbox that makes sense with the attack", "clear pauses between light attacks to allow a parry timer against light spamming". The numbers stand in `combat/HitboxData.lua` and nowhere else. Offline so far, nothing here is in the game file.
 
 ## Hitbox
 1. **It is what you see.** The box runs along the blade or the limb and moves with the animation. It is as wide as the weapon looks (`radius` = half its width).
@@ -33,33 +33,54 @@ One shape for every attack, `HitboxData.Body`, tested with `HitboxData.bodyGap`.
 - **Low dash:** only the legs. **Lying:** one flat shape, because the server does not know which way somebody fell.
 - Creatures and leviathans keep their own bodies, and their arms and jaws meet a person as one slim capsule of the same height and width.
 
-## Pauses between light attacks
-All in frames of 1/60 s.
-- **Seen (`Sight`), at least 18:** from the moment the raised pose is reached and held until the blow lands. A person needs about 15 to react, 3 are to spare. A parry's window is open for 8 frames from the press, and the server takes off up to 0.15 s of the defender's lag.
-- **Between two contacts (`Gap`), at least 38:** 18 of them the struck one is flinching, then there is time to act. Each weapon has its own rhythm above that: dagger 40, katana 43, greatsword 52.
-- **The server keeps it.** Clicking faster, a click made early, a dash, a jump, a feint or another weapon never bring the next light blow sooner. It waits and then starts by itself.
+## Light attacks: strings and the pause
+The user, 30 December 2026: "it should go 1-2 string into a parryable pause timing into another 3-4 ending the light chain", "with variable strings depending on weapon type and weapon itself", "a parry pause somewhere in between". In frames of 1/60 s, counted from one contact to the next. The table is `HitboxData.Strings`.
+
+- **Inside a string** the blows follow quickly (22 to 38 frames). Whoever holds the guard blocks them all. A parry inside a string is possible, but only for a defender who knows the beat and presses on it: it cannot be done on sight. (The mace's blows inside a string can only be blocked.)
+- **The pause** (`Pause`, at least 48, most weapons 52 to 64) stands before the first blow of the next string. The blow after it is raised and held where the defender sees it for at least 18 frames (`Sight`). A person needs about 15 to react. The parry's window is open for 8 frames from the press, and the server takes off up to 0.15 s of the defender's lag.
+- **The end** (`Ending`, at least 66) follows the last blow. Then the defender has the turn.
+- **The server keeps it.** Only the next blow of the same string may come quickly. Everything else owes the pause: a dash, a jump, a feint, another weapon, or starting the chain again. After the last blow all of them owe the end. An early click waits and then starts by itself.
 - **The pause loads.** The body winds further, the fist draws back, the hips sink a little. It is never a dead stop.
-- **The rhythm is always the same**, so whoever only clicks becomes easier to read. A parry stops the attacker for 0.6 s: time for one sure blow back.
+- Whoever only clicks is parried at the blow after the pause. That stops them for 0.6 s: time for one sure blow back.
 
-| Weapon | Light blows: held pause | Between two contacts | Seconds |
-|---|---|---|---|
-| Dagger | 17, 17, 17, 18 | 42, 40, 44 | 0.67 to 0.73 |
-| Katana | 18, 18, 18, 18, 20 | 46, 44, 44, 51 | 0.73 to 0.85 |
-| Greatsword | 20, 20, 20, 22 | 59, 53, 60 | 0.88 to 1.0 |
+### Every weapon (PROPOSAL; dagger, katana and greatsword are filmed, the others wait for the user's yes)
+| Weapon | Strings | Inside a string | Pause | End | Its own turn |
+|---|---|---|---|---|---|
+| Dagger | 1-2-3, pause, 4-5 | 22 | 52 (0.87 s) | 66 (1.10 s) | three stabs, then a long stab into a kick |
+| Karambit | 1-2, pause, 3-4-5 | 22 | 50 (0.83 s) | 66 (1.10 s) | two hooks to open, three to finish |
+| Sword | 1-2, pause, 3-4 | 25 | 54 (0.90 s) | 72 (1.20 s) | plain and even: the one to learn on |
+| Katana | 1-2, pause, 3-4 | 24 | 54 (0.90 s) | 72 (1.20 s) | cut and return, then flat cut and thrust |
+| Gladius | 1-2, pause, 3-4 | 22 | 48 (0.80 s) | 66 (1.10 s) | as the sword, but tighter and closer |
+| Sabre | 1, pause, 2-3-4 | 24 | 52 (0.87 s) | 72 (1.20 s) | one bait, then three flowing cuts |
+| Rapier | 1-2-3, pause, 4 | 23 | 54 (0.90 s) | 70 (1.17 s) | three quick thrusts, then the long lunge |
+| Longsword | 1-2, pause, 3-4, pause, 5 | 27 | 56 (0.93 s) | 78 (1.30 s) | the quickest: two, two, and the parting blow |
+| Greatsword | 1, pause, 2-3 | 37 | 64 (1.07 s) | 92 (1.53 s) | one sweep, then return and overhead fall |
+| Twinsun | 1-2, pause, 3-4 | 34 | 64 (1.07 s) | 90 (1.50 s) | two and two, on the greatsword's slow beat |
+| Spear | 1-2-3, pause, 4 | 26 | 56 (0.93 s) | 74 (1.23 s) | three probing thrusts, then the shove |
+| Qiang | 1-2, pause, 3-4 | 25 | 54 (0.90 s) | 74 (1.23 s) | two and two, whipping |
+| Hoplite | 1, pause, 2-3-4 | 26 | 54 (0.90 s) | 74 (1.23 s) | one thrust over the shield, then three |
+| Moonglaive | 1-2-3, pause, 4 | 30 | 60 (1.00 s) | 82 (1.37 s) | three turning cuts, then the great one |
+| Bo staff | 1-2-3, pause, 4-5 | 24 | 54 (0.90 s) | 74 (1.23 s) | three taps, then two sweeps |
+| Viking axe | 1-2, pause, 3-4 | 28 | 56 (0.93 s) | 78 (1.30 s) | two and two |
+| Battleaxe | 1, pause, 2-3-4 | 33 | 62 (1.03 s) | 88 (1.47 s) | one threat, then a frenzy of three |
+| Greataxe | 1, pause, 2, pause, 3-4 | 38 | 64 (1.07 s) | 94 (1.57 s) | one, one, then two: the most warning of all |
+| Mace | 1, pause, 2-3, pause, 4 | 32 | 60 (1.00 s) | 84 (1.40 s) | one, two, then the crown blow |
+| Kali | 1-2-3-4, pause, 5 | 22 | 54 (0.90 s) | 70 (1.17 s) | a drum roll of four, then the spin |
+| Twin blades | 1-2-3, pause, 4-5 | 23 | 54 (0.90 s) | 70 (1.17 s) | three, then two |
+| Fists | 1-2-3, pause, 4 | 22 | 50 (0.83 s) | 66 (1.10 s) | three punches, then the big one |
 
-(The first proposal held dagger and katana for 6 to 10 frames. That was too short to answer on sight.) The stop on contact adds 3 frames to each.
-
-Today's weapons: the server keeps the 38 frames for all of them. Two light blows were as close as 26 frames before. Their raised pose is still short, that changes weapon by weapon when each gets its own style.
+The game's own chains of today keep their number of blows until a weapon gets its new style. Where that number differs from the table, the strings are cut to a plain pattern with a pause in it.
 
 ## To see the boxes
 F2, Tools, "Hitboxes": the server then sends that admin, and nobody else, every box it sweeps within 120 studs. They are drawn red for a third of a second. F6 adds edge and tip path. Every attack film for the user gets one short pass with the box.
 
 ## Adding an attack
 1. Add its row in `HitboxData.Weapons`: travel, pause, active, recovery, `src` when a limb strikes.
-2. Check that `sight(row)` is at least 18 and `gap(row, next)` at least 38.
+2. Give the weapon its line in `HitboxData.Strings`. The blow that opens a string needs `sight(row)` of at least 18, and its distance to the blow before it must cover the pause. Inside a string the wind-up may be short.
 3. Film it with `"boxes":1` (`tools/animlab/render.cjs`) and see that the red lies on the blade.
-4. Run `python3 tools/animlab/spam_test.py LUAU`.
+4. Run `python3 tools/animlab/spam_test.py LUAU [Weapon ...]`.
 
 ## Tested
-- `spam_test.py` runs the real CombatServer: 21 weapons that only click, dash, feint or swap for 8 seconds. No two light contacts closer than 38 frames, and the second blow of all three weapons can be parried.
+- `spam_test.py` runs the real CombatServer for all 22 weapons that only click, dash, feint, swap or start again: no blow comes sooner than its string, pause or end allows.
+- The same test lets a defender answer: the blow after the pause is parried on sight, holding the guard blocks every blow inside a string, and pressing on the beat parries there too.
 - Not tested: real players with real lag, and the drawn boxes in Studio.

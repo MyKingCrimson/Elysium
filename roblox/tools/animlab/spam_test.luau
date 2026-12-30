@@ -12,6 +12,22 @@ local function pair(weapon, d)
 	combat("set", b, { immuneUntil = 1e9 })
 	return a, b
 end
+local MS = require({ __mod = "Movesets" })
+local B = BOX.Time
+-- what has to lie between two contacts, worked out here once more from the table alone
+local function owed(weapon, count, was, step)
+	local c = BOX.Strings[weapon]
+	if was and was >= count then return c.ending, "ending" end
+	if step and was and step == was + 1 then
+		local sum = 0 for _, n in c.strings do sum += n end
+		if sum == count then
+			local edge = 0
+			for _, n in c.strings do edge += n if was == edge then return c.pause, "pause" end end
+			return c.quick, "quick"
+		elseif not BOX.opens(weapon, step, count) then return c.quick, "quick" end
+	end
+	return c.pause, "pause"
+end
 -- when each blow begins to wound, whatever `meddle` does between two clicks
 local function contacts(weapon, seconds, meddle)
 	local a, b = pair(weapon)
@@ -20,62 +36,91 @@ local function contacts(weapon, seconds, meddle)
 		combat("set", a, { resolve = 100 }) b:FindFirstChild("Humanoid").Health = 100
 		root(a).CFrame = CFrame.lookAt(Vector3.new(0, 3, 0), root(b).Position)
 		local i = combat("info", a)
-		if i.state == "active" and was ~= "active" then table.insert(at, os.clock() * 60) end
+		if i.state == "active" and was ~= "active" then table.insert(at, { os.clock() * 60, i.chain }) end
 		was = i.state
 		if meddle then meddle(a, i) end
 		if combat("info", a).state == "idle" then combat("attack", a, "Light") end
 	end)
-	local least = math.huge
-	for i = 2, #at do least = math.min(least, at[i] - at[i - 1]) end
-	return least, #at
+	return at
 end
-local worst = {}
+for weapon, c in BOX.Strings do
+	assert(#c.strings >= 2 and c.quick >= B.Quick and c.pause >= B.Pause and c.ending >= B.Ending and c.ending > c.pause and c.pause > c.quick + 15, weapon .. ": a pause inside, an end after it")
+	local w = BOX.Weapons[weapon]
+	if w then
+		local sum = 0 for _, n in c.strings do sum += n end assert(sum == #w.light, weapon .. ": as many blows as the strings have")
+		for i, row in w.light do
+			local open = BOX.opens(weapon, i, #w.light)
+			assert(not open or BOX.sight(row) >= B.Sight, row.id .. " is seen long enough")
+			local need = owed(weapon, #w.light, (i - 2) % #w.light + 1, i)
+			local prev = w.light[(i - 2) % #w.light + 1]
+			assert(BOX.gap(prev, row) >= need, string.format("%s: %.1f of %d", row.id, BOX.gap(prev, row), need))
+			assert(open or BOX.gap(prev, row) < need + 4, row.id .. " is quick")
+		end
+	end
+end
 for _, weapon in WEAPONS.All do
-	if not WEAPONS[weapon].Creature then
-		local want = BOX.Time.Gap
-		local w = BOX.Weapons[weapon]
-		if w then for i = 1, #w.light - 1 do want = math.max(BOX.Time.Gap, math.min(i == 1 and 1e9 or want, BOX.gap(w.light[i], w.light[i + 1]))) end end
+	if not WEAPONS[weapon].Creature and ARGS[1] and (ARGS[1] == "all" or ARGS[1] == weapon) then
+		assert(BOX.Strings[weapon], weapon .. " has its strings")
+		local count = MS.forWeapon(WEAPONS[weapon]).Chain
 		local row = {}
 		for name, meddle in {
 			clicks = false,
 			dash = function(a, i) if i.state == "recovery" then combat("dodge", a, 1, 0) end end,
 			feint = function(a, i) if i.state == "windup" and i.frame > 3 and math.random() < 0.3 then combat("feint", a) end end,
 			swap = function(a, i) if i.state == "idle" then ss:FindFirstChild("CombatEquip").OnInvoke(a, weapon == "Dagger" and "Sword" or "Dagger") ss:FindFirstChild("CombatEquip").OnInvoke(a, weapon) end end,
+			again = function(a, i) if i.state == "recovery" and i.chain == 1 then combat("dodge", a, 0, 0) combat("set", a, { chain = 0 }) end end, -- blow 1, and at once blow 1 again
 		} do
-			local least, n = contacts(weapon, 8, meddle or nil)
-			assert(n >= 5, weapon .. " " .. name .. ": still attacks " .. n)
-			assert(least >= BOX.Time.Gap - 1.01, string.format("%s %s: contacts %.1f frames apart", weapon, name, least))
-			table.insert(row, string.format("%s %.0f", name, least))
-		end
-		table.sort(row) print(weapon, table.concat(row, ", "))
-	end
-end
--- someone who sees the blow only when the wind-up starts and needs 0.25 s can parry the second blow of the string; the spammer then stands open
-do
-	local parried = 0
-	for _, weapon in { "Dagger", "Katana", "Greatsword" } do
-		local a, b = pair(weapon, 3)
-		local second
-		combat("attack", a, "Light")
-		run(4, function()
-			local i = combat("info", a)
-			root(a).CFrame = CFrame.lookAt(Vector3.new(0, 3, math.max(root(a).Position.Z, -0.4)), Vector3.new(0, 3, -9)) -- a step ends at arm's length, as a player's does
-			if i.state == "idle" then combat("attack", a, "Light") end
-			if i.chain == 2 and i.state == "windup" and not second then second = os.clock() end
-			for _, l in logs do if l[1] == "Parry" then return end end
-			if second and combat("info", a).state == "windup" and i.chain == 2 then
-				-- presses 6 frames before contact, as somebody would who knows the rhythm
-				local frames = require({ __mod = "Movesets" })
-				local set = frames.forWeapon(WEAPONS[weapon])
-				local clip = frames.clip(weapon, WEAPONS[weapon], set, frames.move(set, "Light", 2))
-				if i.frame >= clip.marks.HitStart - 4 and not combat("info", b).blocking then combat("block", b, true) end
+			local at = contacts(weapon, 7, meddle or nil)
+			assert(#at >= 4, weapon .. " " .. name .. ": still attacks " .. #at)
+			local least = {}
+			for i = 2, #at do
+				local d = at[i][1] - at[i - 1][1]
+				local need, what = owed(weapon, count, at[i - 1][2], at[i][2])
+				assert(d >= need - 1.01, string.format("%s %s: blow %d to %d %.1f frames apart, %s is %d", weapon, name, at[i - 1][2], at[i][2], d, what, need))
+				least[what] = math.min(least[what] or 1e9, d)
 			end
-		end)
-		for _, l in logs do if l[1] == "Parry" then parried += 1 break end end
+			if not meddle then assert(least.pause and least.ending, weapon .. " pauses and ends")  end
+			table.insert(row, string.format("%s %.0f/%.0f/%.0f", name, least.quick or 0, least.pause or 0, least.ending or 0))
+		end
+		table.sort(row) print(weapon, count, "quick/pause/end", table.concat(row, ", "))
 	end
-	assert(parried == 3, "parried " .. parried .. " of 3")
-	-- the box is as wide as the blade and no wider; nothing is sent unless an admin asked to see it
-	for _, l in logs do assert(l[1] ~= "Box") end
-	print("the second light blow of all three can be parried")
 end
+if ARGS[1] then print("spam: all ok") return end
+-- What can the struck one do? press(i, state of the defender, frames until contact) says when he raises his guard.
+local function answer(weapon, blow, press)
+	local a, b = pair(weapon, 3)
+	combat("set", b, { immuneUntil = 0 })
+	combat("attack", a, "Light")
+	local set = MS.forWeapon(WEAPONS[weapon])
+	local up, first
+	run(5, function()
+		local i = combat("info", a)
+		combat("set", b, { resolve = 100 }) b:FindFirstChild("Humanoid").Health = 100
+		root(a).CFrame = CFrame.lookAt(Vector3.new(0, 3, math.max(root(a).Position.Z, -0.4)), Vector3.new(0, 3, -9)) -- a step ends at arm's length, as a player's does
+		root(b).CFrame = CFrame.lookAt(Vector3.new(0, 3, -3), Vector3.new(0, 3, 0))
+		if first then return end
+		if i.state == "idle" then combat("attack", a, "Light") end
+		if i.chain == blow and i.state == "windup" and not up then
+			local clip = MS.clip(weapon, WEAPONS[weapon], set, MS.move(set, "Light", blow))
+			if press(combat("info", b), clip.marks.HitStart - i.frame) then up = true combat("block", b, true) end
+		end
+		if i.chain == blow and i.state == "recovery" or combat("info", a).state ~= "windup" and up then
+			for _, l in logs do if l[1] == "Parry" or l[1] == "Blocked" then first = l[1] end end
+		end
+	end)
+	return first or "struck"
+end
+for _, weapon in { "Dagger", "Katana", "Greatsword", "Sword", "Rapier", "Mace" } do
+	local set = MS.forWeapon(WEAPONS[weapon])
+	local opener
+	for i = 2, set.Chain do if BOX.opens(weapon, i, set.Chain) then opener = i break end end
+	local after = answer(weapon, opener, function(_, left) return left <= 5 end)
+	assert(after == "Parry", weapon .. ": the blow after the pause is parried, " .. after)
+	local quick
+	for i = 2, set.Chain do if not BOX.opens(weapon, i, set.Chain) then quick = i break end end
+	local early = answer(weapon, quick, function() return true end)
+	local timed = answer(weapon, quick, function(_, left) return left <= 5 end)
+	print(weapon, "blow " .. opener .. " after the pause: " .. after, "blow " .. quick .. " inside a string, guard up at once: " .. early .. ", pressed on the beat: " .. timed)
+end
+for _, l in logs do assert(l[1] ~= "Box") end -- nothing is sent unless an admin asked to see it
 print("spam: all ok")

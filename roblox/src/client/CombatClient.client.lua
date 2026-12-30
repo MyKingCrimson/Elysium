@@ -551,7 +551,9 @@ local function startAttack(r, move, rate, predicted)
 	local clip = MOVESETS.clip(r.weapon, r.wdef, r.set, move, grade)
 	local p = play(r, clip, { kind = "attack", move = move, rate = rate })
 	p.predicted = predicted and clock() or nil
-	if move.kind ~= "heavy" and move.kind ~= "skill" then r.lightAt = p.t0 + clip.marks.HitStart / FPS / p.rate end
+	if move.kind ~= "heavy" and move.kind ~= "skill" then
+		r.lightLast = BOXES.last(p.t0 + clip.marks.HitStart / FPS / p.rate, r.weapon, move.slot == "Light" and move.index or nil, r.set.Chain)
+	end
 	r.guardMode = "off"
 	return p
 end
@@ -1360,7 +1362,7 @@ local function localMove(kind)
 	local move = MOVESETS.move(set, slot, index)
 	if kind == "Light" and move then -- the server lets the next light blow wait (HitboxData.wait): then it starts when the server says so
 		local marks = MOVESETS.clip(r.weapon, r.wdef, set, move, MOVESETS.grade(char:GetAttribute("WeaponLevel"))).marks
-		if BOXES.wait(r.lightAt, t, marks.HitStart / FPS, r.weapon) > 0 then return nil end
+		if BOXES.wait(r.lightLast, t, marks.HitStart / FPS, r.weapon, slot == "Light" and index or nil, set.Chain) > 0 then return nil end
 	end
 	return r, move, slot, index
 end

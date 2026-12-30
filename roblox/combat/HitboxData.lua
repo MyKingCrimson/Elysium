@@ -1,7 +1,8 @@
 --!strict
 -- Purpose: what every attack hits and when: shape, size, contact frames, and the pauses that leave time for a parry. One table for all threads.
 -- Dependencies: none (numbers only). Rules in words: HITBOX-RULES.md.
--- Public: Time, Weapons[weapon], Body, Margin, bodyGap(segDist, cf, scale, stance, p0, p1), radius(weapon, src), wait(last, now, startup, weapon), startup(row), sight(row), gap(row, next).
+-- Public: Time, Weapons[weapon], Strings[weapon], Body, Margin, bodyGap(segDist, cf, scale, stance, p0, p1), radius(weapon, src), opens(weapon, step, count),
+--   last(now, weapon, step, count), wait(last, now, startup, weapon, step, count), startup(row), sight(row), gap(row, next).
 
 -- A weapon's blow. Frames at 60 a second: travel (into the raised pose), pause (held), active (contact, the only frames that wound), recovery.
 -- src: what wounds (Kinematics.striker): the blade when nil, else a limb; at: how far into the contact frames it lands (nil: the middle).
@@ -13,8 +14,10 @@ local LIMBS = { RFist = true, LFist = true, RFoot = true, LFoot = true, RKnee = 
 
 -- Every number a person's eyes and hands ask for.
 HitboxData.Time = {
-	Sight = 18, -- frames a light blow's raised pose is seen before it lands, at least: 0.25 s to react and 3 frames to spare
-	Gap = 38, -- frames between the contacts of two light blows, at least, whatever is pressed or cancelled in between: 0.3 s of flinch and time to act
+	Sight = 18, -- frames the raised pose of a blow that opens a string is seen before it lands, at least: 0.25 s to react and 3 frames to spare
+	Quick = 22, -- frames between the contacts of two blows inside a string, at least: 18 of flinch, then the guard can still come up
+	Pause = 48, -- frames between the contacts of the last blow of a string and the first of the next, at least: 18 of flinch, 0.25 s to react, and time to choose
+	Ending = 66, -- the same after the last blow of the chain, at least
 	Limb = 0.4, -- half the width of a fist, foot, knee, elbow or shoulder that strikes
 }
 
@@ -22,10 +25,11 @@ HitboxData.Weapons = {
 	Dagger = {
 		radius = 0.12,
 		light = {
-			{ id = "1 Stab", travel = 8, pause = 17, active = 3, recovery = 14 },
-			{ id = "2 Backhand", travel = 8, pause = 17, active = 3, recovery = 12 },
-			{ id = "3 Rising stab", travel = 8, pause = 17, active = 3, recovery = 12 },
-			{ id = "4 Push kick", travel = 10, pause = 18, active = 4, recovery = 30, src = "RFoot" },
+			{ id = "1 Stab", travel = 8, pause = 17, active = 3, recovery = 7 },
+			{ id = "2 Backhand", travel = 7, pause = 5, active = 3, recovery = 7 },
+			{ id = "3 Rising stab", travel = 7, pause = 5, active = 3, recovery = 15 },
+			{ id = "4 Long stab", travel = 10, pause = 24, active = 3, recovery = 7 },
+			{ id = "5 Push kick", travel = 9, pause = 5, active = 4, recovery = 40, src = "RFoot" },
 		},
 		heavy = { id = "Heavy Thrust", travel = 14, pause = 16, active = 4, recovery = 26 },
 		crit = { { id = "Critical Slip", travel = 18, pause = 18, active = 4, recovery = 6 }, { id = "Critical Stick", travel = 0.5, pause = 0.5, active = 4, recovery = 36 } },
@@ -33,11 +37,10 @@ HitboxData.Weapons = {
 	Katana = {
 		radius = 0.1,
 		light = {
-			{ id = "1 Kesa", travel = 11, pause = 18, active = 3, recovery = 18 },
-			{ id = "2 Return", travel = 7, pause = 18, active = 3, recovery = 15 },
-			{ id = "3 Flat", travel = 7, pause = 18, active = 4, recovery = 15 },
-			{ id = "4 Thrust", travel = 7, pause = 18, active = 3, recovery = 15, at = 0.7 },
-			{ id = "5 Draw", travel = 12, pause = 20, active = 5, recovery = 40, at = 0.6 },
+			{ id = "1 Kesa", travel = 11, pause = 18, active = 3, recovery = 8 },
+			{ id = "2 Return", travel = 8, pause = 6, active = 3, recovery = 15 },
+			{ id = "3 Flat", travel = 10, pause = 26, active = 4, recovery = 9 },
+			{ id = "4 Thrust", travel = 8, pause = 6, active = 3, recovery = 42, at = 0.7 },
 		},
 		heavy = { id = "Heavy Jodan", travel = 15, pause = 18, active = 5, recovery = 30 },
 		crit = { { id = "Critical The draw", travel = 22, pause = 22, active = 5, recovery = 40 } },
@@ -45,15 +48,29 @@ HitboxData.Weapons = {
 	Greatsword = {
 		radius = 0.18,
 		light = {
-			{ id = "1 Sweep", travel = 18, pause = 20, active = 5, recovery = 24 },
-			{ id = "2 Return", travel = 9, pause = 20, active = 6, recovery = 20 },
-			{ id = "3 Rising", travel = 7, pause = 20, active = 5, recovery = 20 },
-			{ id = "4 Fall", travel = 12, pause = 22, active = 7, recovery = 44 },
+			{ id = "1 Sweep", travel = 18, pause = 20, active = 5, recovery = 18 },
+			{ id = "2 Return", travel = 11, pause = 30, active = 6, recovery = 12 },
+			{ id = "3 Fall", travel = 13, pause = 7, active = 7, recovery = 50 },
 		},
 		heavy = { id = "Heavy Pendulum", travel = 18, pause = 20, active = 8, recovery = 38, at = 0.55 },
 		crit = { { id = "Critical Mowing circle", travel = 20, pause = 20, active = 14, recovery = 7, at = 0.16 }, { id = "Critical Fall", travel = 6, pause = 16, active = 6, recovery = 46 } },
 	},
 } :: { [string]: Weapon }
+
+-- The light chain of every weapon: how many blows each quick string has. Between two strings lies the pause in which the defender parries, after the last one the
+-- chain is over. quick, pause, ending: frames between two contacts, at least. The type sets the measure, the weapon its own turn of it. (Proposed, but for the rule itself.)
+export type Chain = { strings: { number }, quick: number, pause: number, ending: number }
+local function chain(strings: { number }, quick: number, pause: number, ending: number): Chain
+	return { strings = strings, quick = quick, pause = pause, ending = ending }
+end
+HitboxData.Strings = {
+	Dagger = chain({ 3, 2 }, 22, 52, 66), Karambit = chain({ 2, 3 }, 22, 50, 66),
+	Sword = chain({ 2, 2 }, 25, 54, 72), Rapier = chain({ 3, 1 }, 23, 54, 70), Katana = chain({ 2, 2 }, 24, 54, 72), Sabre = chain({ 1, 3 }, 24, 52, 72), Gladius = chain({ 2, 2 }, 22, 48, 66),
+	Longsword = chain({ 2, 2, 1 }, 27, 56, 78), Greatsword = chain({ 1, 2 }, 37, 64, 92), Twinsun = chain({ 2, 2 }, 34, 64, 90),
+	Spear = chain({ 3, 1 }, 26, 56, 74), Qiang = chain({ 2, 2 }, 25, 54, 74), Hoplite = chain({ 1, 3 }, 26, 54, 74), Moonglaive = chain({ 3, 1 }, 30, 60, 82), Bo = chain({ 3, 2 }, 24, 54, 74),
+	Greataxe = chain({ 1, 1, 2 }, 38, 64, 94), Battleaxe = chain({ 1, 3 }, 33, 62, 88), VikingAxe = chain({ 2, 2 }, 28, 56, 78), Mace = chain({ 1, 2, 1 }, 32, 60, 84),
+	Kali = chain({ 4, 1 }, 22, 54, 70), TwinBlades = chain({ 3, 2 }, 23, 54, 70), Fists = chain({ 3, 1 }, 22, 50, 66),
+} :: { [string]: Chain }
 
 -- What a blow has to reach: somebody of ordinary size, seen from the HumanoidRootPart (feet at -3, crown at 2.1). Arms and weapon do not count.
 export type Part = { from: Vector3, to: Vector3, radius: number }
@@ -98,19 +115,42 @@ function HitboxData.sight(row: Row): number return row.pause + contact(row) end
 -- frames between the contacts of one blow and the next in the string
 function HitboxData.gap(row: Row, next: Row): number return row.active - contact(row) + row.recovery + next.travel + next.pause + contact(next) end
 
--- Frames between two light contacts of this weapon, at least: the quickest pair of its own string, never under Time.Gap.
-local rhythm: { [string]: number } = {}
-for name, w in HitboxData.Weapons do
-	local least = math.huge
-	for i = 1, #w.light - 1 do least = math.min(least, HitboxData.gap(w.light[i], w.light[i + 1])) end
-	rhythm[name] = math.max(HitboxData.Time.Gap, least)
+-- For a moveset with another number of blows than the table expects (today's katana has five, its new style four): the same rule, a pause in the middle.
+local PLAIN_CHAINS: { { number } } = { { 1 }, { 1, 1 }, { 1, 2 }, { 2, 2 }, { 2, 3 }, { 3, 3 } }
+local OTHER = chain({ 2, 2 }, 26, 56, 76)
+
+-- Does this blow begin a string? Then the pause lies before it. count: how many light blows the moveset has.
+function HitboxData.opens(weapon: string, step: number, count: number): boolean
+	local strings = (HitboxData.Strings[weapon] or OTHER).strings
+	local sum = 0
+	for _, n in strings do sum += n end
+	if sum ~= count then strings = PLAIN_CHAINS[count] or OTHER.strings end
+	local first = 1
+	for _, n in strings do
+		if step == first then return true end
+		first += n
+	end
+	return step >= first
 end
 
--- Seconds a light blow has to wait before it may start (0: now). last: when the last light blow began to wound; startup: seconds until this one does.
--- Whatever was cancelled, dashed, jumped or swapped in between, the next contact never comes sooner than the weapon's rhythm.
-function HitboxData.wait(last: number?, now: number, startup: number, weapon: string): number
+-- What a light contact leaves behind. step: its place in the chain, nil for a blow out of a run or a jump.
+export type Last = { at: number, weapon: string, step: number?, ended: boolean }
+function HitboxData.last(now: number, weapon: string, step: number?, count: number): Last
+	return { at = now, weapon = weapon, step = step, ended = step ~= nil and step >= count }
+end
+
+-- Seconds a light blow has to wait before it may start (0: now). startup: seconds until it wounds.
+-- Only the next blow of the same string may follow quickly. Whatever else is done (cancel, dash, jump, feint, another weapon, starting again), the pause is owed.
+function HitboxData.wait(last: Last?, now: number, startup: number, weapon: string, step: number?, count: number): number
 	if not last then return 0 end
-	return math.max(0, last + (rhythm[weapon] or HitboxData.Time.Gap) / 60 - (now + startup))
+	local rhythm = HitboxData.Strings[last.weapon] or OTHER
+	local owed = rhythm.pause
+	if last.ended then
+		owed = rhythm.ending
+	elseif weapon == last.weapon and step and last.step and step == last.step + 1 and not HitboxData.opens(weapon, step, count) then
+		owed = rhythm.quick
+	end
+	return math.max(0, last.at + owed / 60 - (now + startup))
 end
 
 return HitboxData

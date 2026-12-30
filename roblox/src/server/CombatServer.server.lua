@@ -1068,8 +1068,8 @@ function attack(f, kind)
 	local rate = base.Windup / math.max(atk.Windup, 1e-3)
 	rate = math.clamp(rate, 0.6, range and move.f[1] / range.startup[1] or 1.25)
 	local clip = MOVESETS.clip(f.weapon, wdef, set, move)
-	if kind == "Light" then -- never sooner after the last one than an answer needs, whatever was cancelled in between
-		local wait = BOXES.wait(f.lightAt, t, clip.marks.HitStart / FPS / rate, f.weapon)
+	if kind == "Light" then -- quick strings, and between them a pause that nothing shortens (HitboxData.Strings)
+		local wait = BOXES.wait(f.lightLast, t, clip.marks.HitStart / FPS / rate, f.weapon, slot == "Light" and index or nil, set.Chain)
 		if wait > 0.001 then
 			f.lightDue = t + wait
 			return false
@@ -1131,7 +1131,9 @@ local function stepAttack(f, t, dt)
 	if f.state == "windup" and frame >= marks.HitStart then
 		setState(f, "active")
 		a.lastFrame = marks.HitStart
-		if a.slot == "Light" or a.kind == "sprint" or a.kind == "air" then f.lightAt = t end
+		if a.slot == "Light" or a.kind == "sprint" or a.kind == "air" then
+			f.lightLast = BOXES.last(t, f.weapon, a.slot == "Light" and f.chain or nil, a.set.Chain)
+		end
 	end
 	if f.state == "active" then
 		if a.simple then

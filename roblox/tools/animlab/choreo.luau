@@ -101,7 +101,7 @@ function Choreo:move(m)
 	if m.rest and m.rest > 0 then self:still(E + 1 + m.rest) end
 	for _, v in ipairs(m.after or {}) do self:key(E + v[1], v[2]) end
 	local out = m.out or self.guard
-	self:key(t0 + len - (m.settle or 1), out, "out")
+	if not m.link then self:key(t0 + len - (m.settle or 1), out, "out") end -- link: the next blow of the string takes over, no way back to the guard
 	-- the way of the body
 	local r = self:rootNow()
 	local go = m.free and m.go or math.min(m.go or 0, math.max(0, self.foe - (self.near or 3) + r[3]))
