@@ -33,7 +33,7 @@ def water(pal,pos,look,h,foam=(),hole=None,px=.0045,fov=60,crest=.62):
             u,v=p[:,0]-hole[0],p[:,1]-hole[1]; r=np.hypot(u,v); sw=np.arctan2(v,u)/(2*np.pi); L=np.log(np.maximum(r,.5)); inn=ss(hole[3]*3.4,hole[3]*.9,r); s1=tri(sw*4+L*1.7+.07*b+.05*c_); s2=tri(sw*9+L*3.1+.12*b); t=t+inn*(.34*(s1-.5)+.20*(s2-.5))-.22*ss(hole[3]*1.5,hole[3]*.6,r)
         col=tone(P[:-1],t); fo=(Z>crest+.10+.3*b+.1*c_)&(tri(p[:,1]*1.1-p[:,0]*.35+.9*b+.4*c_)>.62) if hole is None else np.zeros(len(p),bool)
         for (cx,cy,rx,ry) in foam: e=np.hypot((p[:,0]-cx)/rx,(p[:,1]-cy)/ry); col=np.where((e<1.05)[:,None],col*.6,col)
-        col[fo]=P[-1]*(.55+.3*b[fo])[:,None]; cut=np.zeros(len(p),bool) if hole is None else np.hypot(p[:,0]-hole[0],p[:,1]-hole[1])<hole[4]
+        fa=0. if hole is not None else (ss(0,.42,Z-crest-.10-.3*b-.1*c_)*ss(.52,.95,tri(p[:,1]*1.1-p[:,0]*.35+.9*b+.4*c_))*(.7+.3*np.clip(c_,-1,1)))[:,None]; col=col*(1-fa)+P[-1]*.62*fa; cut=np.zeros(len(p),bool) if hole is None else np.hypot(p[:,0]-hole[0],p[:,1]-hole[1])<hole[4]
         return col,np.where(cut,-1.,0.)
     for i in range(0,315,21):
         r=rs[i:i+22]
@@ -43,7 +43,7 @@ def water(pal,pos,look,h,foam=(),hole=None,px=.0045,fov=60,crest=.62):
         Q=np.stack([X,Y,Z],-1).transpose(1,0,2); G.grid(Q,np.zeros(Q.shape[:2]+(2,)),f,cell=max(r[0]*px,.03),soft=True)
     G.build('sea'); m=bpy.data.materials['paint'].copy(); m.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value=.62; m.node_tree.nodes['Principled BSDF'].inputs['Specular IOR Level'].default_value=0.; bpy.data.objects['sea'].data.materials[0]=m
     for c in foam: lk.foam_ring(c,h,ex,ey,P[-1]*.6,hole)
-def longship(at,yaw,heel=0.,L=SHIP):
+def longship(at,yaw,heel=0.,L=SHIP,pitch=0.,black=False):
     """the approved Dalbry longship (105 studs) from the ships' own game model"""
     if 'LSHIP' not in globals():
         old=set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath='/tmp/m/longship.glb'); globals()['LSHIP']=[o for o in bpy.data.objects if o not in old]
@@ -52,11 +52,21 @@ def longship(at,yaw,heel=0.,L=SHIP):
         src=LSHIP
     else: src=[]; [src.append(o.copy()) or bpy.context.collection.objects.link(src[-1]) for o in LSHIP if o.type=='MESH']
     from mathutils import Matrix
-    W=Matrix.Translation(Vector(at))@Matrix.Rotation(math.radians(yaw-90),4,'Z')@Matrix.Rotation(math.radians(heel),4,'Y')@Matrix.Scale(L/105.,4)
+    W=Matrix.Translation(Vector(at))@Matrix.Rotation(math.radians(yaw-90),4,'Z')@Matrix.Rotation(math.radians(-pitch),4,'X')@Matrix.Rotation(math.radians(heel),4,'Y')@Matrix.Scale(L/105.,4)
     for o in src:
         if o.type!='MESH': continue
         if 'loc' not in o: o['loc']=[x for r in o.matrix_world for x in r]
         m=Matrix([list(o['loc'])[k*4:k*4+4] for k in range(4)]); o.parent=None; o.matrix_world=W@m
+        if black:                                                          # only the outline, against the light behind it
+            if 'tar' not in bpy.data.materials: t=bpy.data.materials.new('tar'); t.use_nodes=True; b=t.node_tree.nodes['Principled BSDF']; b.inputs['Base Color'].default_value=(.004,.004,.005,1); b.inputs['Specular IOR Level'].default_value=0.
+            for k in o.material_slots: k.material=bpy.data.materials['tar']
+def pour(pal,hd,hr,rot_=0.):
+    """the sea bending over the edge of the throat: one thick dark sheet that tears into strands as it falls"""
+    P=ramp(pal); zw=lambda r:-hd*np.exp(-(r/hr)**1.4); pr=curve([(13.0,0,zw(13.0)+.03,1),(12.2,0,zw(12.2)+.02,1),(11.55,0,zw(11.55)-.10,1),(11.1,0,-4.95,1),(10.85,0,-6.0,1),(10.7,0,-8.,1),(10.6,0,-10.5,1),(10.5,0,-13.,1)],40)[:,:3]; th=np.linspace(0,2*np.pi,360,endpoint=False); T,I=np.meshgrid(th,np.arange(40)); s=I/39.; fo_=np.sin(T*11+1.5*np.sin(T*3))+.6*np.sin(T*27+2*np.sin(T*5))+.4*np.sin(T*53)
+    r=pr[I,0]+.20*fo_*ss(.15,.6,s); z=pr[I,2]; Q=np.stack([r*np.cos(T),r*np.sin(T),z],-1)
+    def f(p,x,n):
+        s_=x[:,0]; an=np.arctan2(p[:,1],p[:,0]); u,v=np.cos(an)*12,np.sin(an)*12; q=np.stack([u,v,p[:,2]*.10],1); n1=.5*wob(q,.9)+.6*wob(q,2.1,1)+.5*wob(q,4.6,3); th_=1.9-2.35*ss(.42,.95,s_); torn=n1>th_; ed=ss(.55,.0,th_-n1)*ss(.40,.62,s_); st=wob(np.stack([u,v,p[:,2]*.05],1),3.,5); t=.20+.16*st+.10*ss(.05,.25,s_)*ss(.45,.25,s_); c=tone(P[:-1],np.clip(t,0,1)); k=(.75*ed+.30*ss(.60,1.,s_)*(st>.1))[:,None]; return c*(1-k)+P[-1]*.62*k,np.where(torn,-1.,0.)
+    G=Mesh(); G.grid(Q,np.stack([s,T],-1),f,close=True,both=True,cell=.10,soft=True); G.build('pour')
 def crest(x,y,h,E,rg=6.):
     """the nearest wave from which the ship is seen from the camera, not hidden in a trough"""
     sw=lambda X,Y:swell(X,Y,h)/(1+(np.hypot(X-E[0],Y-E[1])/170)**2); b=(-9e9,x,y); t=np.linspace(.05,.985,160)
@@ -77,11 +87,11 @@ def fbm(u,v,seed=0,o=5):
     return out
 def cine(path,pos,look,lens,res,c,samples=28):
     sc=bpy.context.scene; cd=bpy.data.cameras.new('c'); cd.lens=lens; cd.clip_end=5000; o=bpy.data.objects.new('c',cd); bpy.context.collection.objects.link(o); o.location=pos; q=(Vector(look)-Vector(pos)).to_track_quat('-Z','Y'); q=q@__import__('mathutils').Quaternion((0,0,1),math.radians(c.get('roll',0))); o.rotation_mode='QUATERNION'; o.rotation_quaternion=q; sc.camera=o; R=np.array(q.to_matrix())
-    sc.render.engine='CYCLES'; sc.cycles.samples=samples; sc.cycles.use_denoising=True; sc.cycles.max_bounces=2; sc.cycles.diffuse_bounces=0; sc.render.resolution_x,sc.render.resolution_y=res; sc.view_settings.view_transform='Raw'; sc.render.image_settings.file_format='OPEN_EXR'; sc.render.image_settings.color_depth='32'; sc.render.filepath='/tmp/m/_c.exr'; bpy.ops.render.render(write_still=True); C=pixels('/tmp/m/_c.exr')
+    sc.render.engine='CYCLES'; sc.cycles.samples=samples; sc.cycles.use_denoising=True; sc.cycles.max_bounces=2; sc.cycles.diffuse_bounces=0; sc.render.resolution_x,sc.render.resolution_y=res; sc.view_settings.view_transform='Raw'; sc.render.image_settings.file_format='OPEN_EXR'; sc.render.image_settings.color_depth='32'; sc.render.filepath=f'/tmp/m/_c{os.getpid()}.exr'; bpy.ops.render.render(write_still=True); C=pixels(f'/tmp/m/_c{os.getpid()}.exr')
     m=bpy.data.materials.new('d'); m.use_nodes=True; nt=m.node_tree; e=nt.nodes.new('ShaderNodeEmission'); cam=nt.nodes.new('ShaderNodeCameraData'); nt.links.new(cam.outputs['View Distance'],e.inputs['Strength']); nt.links.new(e.outputs[0],[n for n in nt.nodes if n.type=='OUTPUT_MATERIAL'][0].inputs[0])
     for ob in list(bpy.data.objects):
         if ob.name.startswith('foam'): ob.hide_render=True
-    sc.view_layers[0].material_override=m; sc.cycles.samples=1; sc.cycles.use_denoising=False; bpy.data.worlds['w'].node_tree.nodes['Background'].inputs[1].default_value=0; sc.render.filepath='/tmp/m/_d.exr'; bpy.ops.render.render(write_still=True); D=pixels('/tmp/m/_d.exr')[...,0]
+    sc.view_layers[0].material_override=m; sc.cycles.samples=1; sc.cycles.use_denoising=False; bpy.data.worlds['w'].node_tree.nodes['Background'].inputs[1].default_value=0; sc.render.filepath=f'/tmp/m/_d{os.getpid()}.exr'; bpy.ops.render.render(write_still=True); D=pixels(f'/tmp/m/_d{os.getpid()}.exr')[...,0]; [os.remove(f'/tmp/m/_{k}{os.getpid()}.exr') for k in 'cd']
     np.savez('/tmp/m/_raw_%s.npz'%os.path.basename(path)[:-4],C=C.astype('f2'),D=D.astype('f4'),R=R,pos=np.array(pos,float),lens=lens); weather(path,C,D,R,np.array(pos,float),lens,c)
 def weather(path,C,D,R,pos,lens,c):
     from PIL import Image,ImageDraw
@@ -105,7 +115,7 @@ def weather(path,C,D,R,pos,lens,c):
         cu,cv=np.cos(th+L*1.9)*r_,np.sin(th+L*1.9)*r_; n1=fbm(cu*.10+30,cv*.10+30,21,4); n2=fbm(u*.55+60,v*.55+60,22,4); n3=fbm(u*1.8+90,v*1.8+90,23,3)
         def tr(x): return 1-np.abs(((x)%1)*2-1)
         a_=np.maximum(ss(.80,.97,tr(q*3+L*1.8+.55*(n1-.5)))*ss(.42,.72,n2*.6+n3*.45),.55*ss(.82,1.,tr(q*7+L*4.2+.8*(n1-.5)))*ss(.50,.72,n2*.55+n3*.45)); a_=np.maximum(a_,.9*ss(hc+2.6,hc,r_+2.2*(n2-.5))*ss(.35,.6,n3)); a_=a_*ss(75,24,r_)*on*flat
-        C=C*(1-a_[...,None]*.9)+np.array([.30,.30,.285])*a_[...,None]*.55; zt=c.get('rim',-3.); ff=ss(13.6,12.6,r_)*ss(8.2,9.6,r_)*ss(-13,-5,P[...,2])*(P[...,2]<zt)*(1-flat)*ss(.42,.56,fbm(th*9+40,P[...,2]*.05+40,51,4))*ss(.30,.55,fbm(th*34+90,P[...,2]*.30+40,52,4)); C=C*(1-ff[...,None]*.8)+np.array([.26,.25,.235])*ff[...,None]*.7
+        C=C*(1-a_[...,None]*.9)+np.array([.30,.30,.285])*a_[...,None]*.55; 
     fm=0.
     for (cx,cy,rx,ry,hh) in c.get('surf',()):                                              # where a body breaks the sea: foam, water running off, mist at the foot
         ux,uy=(P[...,0]-cx)/rx,(P[...,1]-cy)/ry; e=np.hypot(ux,uy); z_=P[...,2]; zw=swell(P[...,0],P[...,1],c['sea'])/(1+(d/170)**2); wat=(np.abs(z_-zw)<.30)&(flat>.5); near=(e<3.2)&~sky; th=np.arctan2(uy,ux)
@@ -155,14 +165,14 @@ def scene(who,view_,k):
             nuru.LAMPS[:]=[([q(-2,-6,12),q(6,-10,17),q(13,-11,15),q(16,-10,11)],1.5),([q(-3,6,12),q(4,12,18),q(9,16,17),q(11,17,13)],1.2)]; E=tuple(H+Fw*32-Ri*17+V(0,0,-1.5)); T_=tuple(H+Fw*3.5+V(0,0,-1.5)); ln=32; nuru.build(M,tuple(at),-31,0,A,nuru.LAMPS,E); M.build('nuru')
         for (a,r) in nuru.LAMPS: q=V(*a[-1])+V(0,0,-r*1.75); lamp(q+V(0,0,-r*2.6),9000 if r>1.5 else 6500,g,1.); lamp(q+V(-4,-4,-2),2500,g,1.)
         if view_=='face': lamp(H+Fw*17+Ri*-15+V(0,0,13),4200,g,1.2)
-        water('#04060a #0a0e14 #141b24 #26323c #9fb4b2',E,T_,.8,[(0,1,15,9),(18,-22,4,4),(50,-10,4.4,3.4),(20,-6,9,8)]); boat(38,-33,200,.8,E,heel=4)
+        water('#04060a #0a0e14 #141b24 #26323c #9fb4b2',E,T_,.8,[] if view_=='face' else [(0,1,15,9),(18,-22,4,4),(50,-10,4.4,3.4),(20,-6,9,8)]); boat(38,-33,200,.8,E,heel=4)
     if who=='labbu':
-        import labbu; labbu.BARE=1; lk.EYEK=.6; M=Dark('#645e57',.24,.003,.19,1.25,lambda gl,p:(((np.abs(gl-.7)<.02)&(p[:,2]>-20))|(np.abs(gl-.5)<.02),np.where(np.abs(gl-.7)<.02,.16,.12)),1.1); hero=view_=='hero'
+        import labbu; labbu.BARE=1; labbu.SKIP={(5,1)} if view_=='hero' else (); lk.EYEK=.6; M=Dark('#645e57',.24,.003,.19,1.25,lambda gl,p:(((np.abs(gl-.7)<.02)&(p[:,2]>-20))|(np.abs(gl-.5)<.02),np.where(np.abs(gl-.7)<.02,.16,.12)),1.1); hero=view_=='hero'
         A8=[(17.6*math.cos(labbu.ang(i)),17.6*math.sin(labbu.ang(i)),3.3,3.3,4.5) for i in range(8)]
         c=dict(lo='#5b5a55',hi='#1b1e21',glow='#a39a86',glowdir=(-.1,1,.10),top=.6,gk=.5,gp=6,gw=.4,sea=.05,surf=A8 if hero else [],mist=.12,run=.4,fw=.6,fog=(36,130,6,1.0) if hero else (47,110,5,.8),ck=.6,cs=1.3,seed=3,exp=1.2,rain=RAIN[:2]); heaven('#76756f','#33373b',(20,0),0.,amb=.32); bpy.data.objects['s'].data.energy=0; sun(24,-165,2.2,(1.,.94,.85)); sun(52,30,2.4,(.85,.92,1.))
-        E,T_,ln=LABCAM if hero else ((12,-34,34),(0,2,-1),30); labbu.build(M,(10,-24,8)); M.build('labbu'); bpy.data.objects['labbu'].location.z=-6.6 if hero else -4.2; lamp((0,0,-12 if hero else -14),16000 if hero else 7000,hx('#ffa27c'),2.)
+        E,T_,ln=LABCAM if hero else ((12,-34,34),(0,2,-1),30); labbu.build(M,(10,-24,8)); M.build('labbu'); bpy.data.objects['labbu'].location.z=-6.6 if hero else -4.2; lamp((0,0,-12 if hero else -14),23000 if hero else 7000,hx('#ffa27c'),2.)
         c.update(dict(exp=.95,lo='#4a4944',hi='#121417',glow='#8f8878',run=.25,pit=-9.,pitk=6.,whirl=(8.,15.,15.)) if hero else dict(pit=-3.,pitk=5.,exp=.72,lo='#45443f',hi='#141618',glow='#6f6a5d'))
-        if hero: water('#060a0b #0d1516 #182324 #31403f #b4bab0',E,T_,.5,[],hole=(0,0,8.,15.,11.5),px=.0050); q=V(3.9,-13.7); z=-8*math.exp(-(np.hypot(*q)/15)**1.4); longship((*q,z+.05),205,14,L=SHIP)
+        if hero: water('#060a0b #0d1516 #182324 #31403f #b4bab0',E,T_,.5,[],hole=(0,0,8.,15.,11.5),px=.0050); pour('#060a0b #0d1516 #182324 #31403f #b4bab0',8.,15.); longship((2.1,-11.1,-3.4),152,-10,L=SHIP,pitch=32,black=True)
     if view_=='face': c.pop('surf',0)
     if who=='nuru' and view_=='face': c['exp']*=.62
     if view_=='face': c['exp']=c.get('exp',1.)*1.4; sun(30,E[0]and math.degrees(math.atan2(E[0]-T_[0],-(E[1]-T_[1])))+35,1.4,(.9,.95,1.))

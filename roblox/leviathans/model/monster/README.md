@@ -33,3 +33,5 @@ The owner approved the look and size of round 6 and asked for more of it. No `tu
 - A Clay body is inside where its value is below 0: shoot `hitc` from inside outward, or what you seat on the skin floats.
 - `DET` used: heroes nuru and lotan 1.35, kishar and shaqum 1.3, labbu 1.6; faces 1.1 to 1.2.
 - `export_lotan.py`: Lotan stretched out straight, for the sea thread's water.
+- After the critic: `lk.sinews` (rooted strands of uneven thickness, some snapped or forked) replaces `strands` for Shaqum's jaw and Nuru's slime; Nuru's `beak` is a wedge of horn with a chipped edge; `dread.pour` is the sea bending into Labbu's throat; `labbu.SKIP` leaves out the mouth leg in front of the ship.
+- Coarse tests (`DET` 1.9, scale .6) can run three at a time, finals one at a time.

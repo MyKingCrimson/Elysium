@@ -73,7 +73,7 @@ def eye(M,c,out,ax,r,iris,gaze,hide,ink,open_=.6,axis=1.75,pupil='slit',cell=.05
     def ball(p,x,nn):
         q=(X.inv(p)-o); X_,Y,Z=q@a/R,q@b/R,q@g/R; d=np.where(Z>0,np.hypot(X_,Y),9); k=np.arctan2(Y,X_); col=np.tile(ink*1.5,(len(p),1)); ir=d<.70; col[ir]=mixc(iris*1.05,iris*.28,ss(.30,.70,d+.05*np.sin(k*23)))[ir]; col[np.abs(d-.70)<.05]=ink*.5
         pu=(np.abs(Y)<.13*np.clip(1.25-np.abs(X_)*1.1,0,1))&(np.abs(X_)<.52) if pupil=='slit' else (d<.30 if pupil=='round' else (np.abs(X_)<.13*np.clip(1.25-np.abs(Y)*1.1,0,1))&(np.abs(Y)<.5)); col[pu]=.002; hi=np.hypot(X_+.26,(Y-.06)*1.6)<.11
-        if globals().get('WET'): col[ir]*=.75+.5*np.abs(np.sin(k[ir]*9))[:,None]; col[hi]=6.; pu=pu&~hi
+        if globals().get('WET'): col[ir]*=.75+.5*np.abs(np.sin(k[ir]*9))[:,None]; col=col+(1.7*np.exp(-(np.hypot(X_+.26,(Y-.06)*1.3)/.075)**2)*(Z>0))[:,None]; pu=pu&~hi
         return col,np.where(ir&~pu,.5,0)
     M.grid(X(Q),UV,ball,close=True,soft=True,cell=.035*r)
 def tooth(M,b,d,L,r,col,root,bend=V(0,0,0),cell=.06):
@@ -83,6 +83,16 @@ def strands(M,A,B,n,r,sag,seed,mat):
     g=np.random.default_rng(seed)
     for i in range(n):
         u=g.uniform(); k=u*(len(A)-1); j=min(int(k),len(A)-2); a=A[j]+(A[j+1]-A[j])*(k-j); v=np.clip(u+g.normal()*.10,0,1); k=v*(len(B)-1); j=min(int(k),len(B)-2); b=B[j]+(B[j+1]-B[j])*(k-j); L=np.linalg.norm(b-a); w=r*g.uniform(.5,1.3); limb(M,[(*a,w*1.5),(*(a*.7+b*.3-V(0,0,sag*L*.8)),w*.55),(*(a*.35+b*.65-V(0,0,sag*L)),w*.42),(*b,w*1.3)],mat,14,5,.10)
+def sinews(M,A,B,rows,mat,down=V(0,0,-1),bury=.5,foot=None):
+    """wet strands between two edges, rooted in the flesh: rows of (u, v, radius, sag, kind); kind 0 whole, 1 snapped, 2 forked, 3 a stump from below"""
+    foot=bury if foot is None else foot; A,B=np.asarray(A,float),np.asarray(B,float); ev=lambda C,t:np.array([np.interp(t*(len(C)-1),np.arange(len(C)),C[:,i]) for i in range(3)])
+    for i,(u,v,r,sag,kind) in enumerate(rows):
+        a,b=ev(A,u),ev(B,v)
+        if kind==3: a,b=b,a
+        d=b-a; L=np.linalg.norm(d); d=d/L; sd=unit(np.cross(d,down)+V(1e-6,0,0)); g=down*(1 if kind!=3 else .3); wv=.05*L*math.sin(i*2.3); p=lambda t,k=0.:a+d*L*t+g*sag*L*4*(t*(1-t))**1.0*(1+.5*(t-.3))+sd*(wv*math.sin(t*5)+k)
+        if kind in (0,2): limb(M,[(*(a-d*bury*L),r*2.6),(*p(.0),r*2.),(*p(.16),r*1.15),(*p(.5),r*.62),(*p(.84),r*1.05),(*p(1.),r*1.7),(*(b+d*foot*L),r*2.)],mat,22,7,.09)
+        else: e=p(.42)+g*L*(.30 if kind==1 else -.05)+sd*L*.10; limb(M,[(*(a-d*bury*L),r*2.6),(*p(.0),r*2.),(*p(.18),r*1.1),(*p(.36),r*.75),(*((p(.42)+e)/2+sd*L*.05),r*.5),(*e,.01)],mat,16,7,.09)
+        if kind==2: q=ev(B,min(1,v+.13)); limb(M,[(*(p(.42)-d*.04*L),r*.5),(*p(.52),r*.62),(*((p(.55)+q)/2+down*sag*L),r*.42),(*q,r*1.3),(*(q+d*foot*L),r*1.5)],mat,14,6,.09)
 # ---- the world round them
 def heaven(lo,hi,sun=(50,62),power=3.4,col=(1,.95,.88),amb=.95,mid=None):
     stage(); nt=bpy.data.worlds['w'].node_tree; rp=[n for n in nt.nodes if n.type=='VALTORGB'][0].color_ramp.elements; rp[0].position=.0; rp[0].color=(*hx(lo),1); rp[1].color=(*hx(hi),1); rp[1].position=.6
