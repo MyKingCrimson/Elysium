@@ -42,13 +42,17 @@ def dn(r):
 if __name__=='__main__':
     L=sys.argv[1]; t0=time.time(); s=record(L)
     for r in s.rec: holes(r)
+    for r in s.rec:                                                                   # the bolt over the Toll Fleet flashes: its own piece
+        for c in getattr(r.paint,'__closure__',None) or ():
+            v=c.cell_contents
+            if isinstance(v,np.ndarray) and v.shape==(3,) and np.allclose(v,K.hx('#fffde6')): r.kind='flash'
     split=[]                                                                          # a single piece over the limit is cut across
     for i,r in enumerate(s.rec):
         k=int(np.ceil(max(len(r.T)/MOST,area(r)*dn(r)**2/(TEX*TEX*.55))))
         if k<=1: split.append((i,r)); continue
         o=np.argsort(r.T[...,int(np.argmax(np.ptp(r.T.reshape(-1,3)[:,:2],axis=0)))].mean(1))
         for q in np.array_split(o,k): from copy import copy; c=copy(r); c.T,c.X,c.N=r.T[q],r.X[q],r.N[q]; split.append((i,c))
-    G=[(kind,g) for kind in ('solid','roof') for it in [[x for x in split if x[1].kind==kind and len(x[1].T)]] if it for g in cut(it,0)]; out={}; info=[]
+    G=[(kind,g) for kind in ('solid','roof','flash') for it in [[x for x in split if x[1].kind==kind and len(x[1].T)]] if it for g in cut(it,0)]; out={}; info=[]
     for k,(kind,g) in enumerate(G):
         nm=f'{L}_{k+1}'; rec=[r for _,r in g]; A,fill,gl=bake(rec,0,nm,np.array([dn(r) for r in rec])); [out.__setitem__(f'{nm}_{q}',v) for q,v in A.items()]; info.append(dict(name=nm,kind=kind,tris=len(A['P']),fill=round(fill,2),glow=round(gl,2))); print(L,info[-1],flush=True)
     np.savez(f'/tmp/gp/{L}.npz',**out); li=lambda q:[float(v) for v in q]

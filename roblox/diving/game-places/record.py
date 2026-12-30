@@ -19,7 +19,9 @@ def record(L):
     def calm(M,k,frm=0):
         for i in range(frm,len(M.C)): out.rec[M.C[i]].k*=k
     def roofed(M):
-        for i in M.C: out.rec[i].kind='roof'
+        for i in M.C:                                                                 # only the lid itself: water's surface or ice, not what hangs below it
+            r=out.rec[i]; a=np.linalg.norm(np.cross(r.T[:,1]-r.T[:,0],r.T[:,2]-r.T[:,0]),axis=1).sum()/2
+            if a>9000 and r.T[...,2].min()>30: r.kind='roof'
         M.P,M.N,M.C,M.G=[],[],[],[]
     def beast(name,at,yaw=0,pitch=0,roll=0,s=1.): out.beasts.append((name,tuple(at),yaw,pitch,roll,s)); R=S.turn(yaw,pitch,roll)*s; return lambda p:R@K.V(*p)+K.V(*at)
     def swim(at,yaw=0,pitch=0,lampcol='#ffb35a'): out.swim.append((tuple(at),yaw,pitch,lampcol)); PL.LAMPS.append((K.V(*at)+S.turn(yaw,pitch)@K.V(2.9,1.95,-.3),K.hx(lampcol),5.5,.8))

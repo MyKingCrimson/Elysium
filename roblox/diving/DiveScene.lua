@@ -16,6 +16,8 @@ local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
 local Eel = require(here:WaitForChild("DiveEel")) :: any
 local Life = require(here:WaitForChild("DiveLife")) :: any
 local Beasts = require(here:WaitForChild("DiveBeasts")) :: any
+local Place = require(here:WaitForChild("DivePlace")) :: any
+local Places = require(here:WaitForChild("DivePlaces")) :: any
 local LOOK, EEL, LIFT = Config.Look, Config.Eel, Config.Lift
 
 local Scene = {}
@@ -305,7 +307,7 @@ local function stepSites(eye: Vector3)
 		return
 	end
 	for _, site in Sites.Sites do
-		local near = (site.x - eye.X) ^ 2 + (site.z - eye.Z) ^ 2 < (site.radius + LOOK.Range) ^ 2
+		local near = not Places.On and (site.x - eye.X) ^ 2 + (site.z - eye.Z) ^ 2 < (site.radius + LOOK.Range) ^ 2
 		local model = standing[site.id]
 		if near and not model then
 			local light = Quality.GetLevel() <= LOOK.LightUpTo and models:FindFirstChild(site.model .. "_Low")
@@ -552,6 +554,7 @@ function Scene.step(dt: number, now: number, under: boolean)
 		return
 	end
 	stepFloor(eye, under, now)
+	Place.step(dt, now, eye, under)
 	Life.step(dt, now, under)
 	Beasts.step(dt, now, under)
 	if under then
@@ -567,6 +570,7 @@ function Scene.start()
 	folder.Name = "DiveScene"
 	folder.Parent = workspace
 	buildSplash()
+	Place.start(folder)
 	Quality.OnChanged(changeSites)
 	task.spawn(function()
 		buildFloor(Quality.GetLevel())

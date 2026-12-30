@@ -1,6 +1,6 @@
 --!strict
 -- Purpose: the eight dive sites: where they lie, who holds them, what stands there, what can be taken, where air is caught and where eels wait (data only).
--- Dependencies: none. Heights follow Sea.bed, so the sea's own numbers stay true. The site models are built from this same list (diving/model/).
+-- Dependencies: DivePlaces (the ground under the new places). Heights follow Sea.bed, so the sea's own numbers stay true. The site models are built from this same list (diving/model/).
 -- Public: .Sites, .ById, .Kinds (finds), .near(x, z, reach) -> Site?, .place(site, x, z) -> world x, z; .floor(x, z, bed) -> y; .held(site) -> studs, .stream(site, x, z) -> vx, vz (held places); .air(site, x, y, z) -> boolean
 
 export type Find = { kind: string, x: number, y: number, z: number } -- studs from the middle of the site; y above its floor
@@ -11,6 +11,8 @@ export type Site = {
 	model: string, finds: { Find }, air: { { x: number, y: number, z: number, r: number } }, eels: { { x: number, y: number, z: number, yaw: number } },
 	glow: { { x: number, y: number, z: number, tint: number } }?, -- where the reef's living light is strongest (tint of ElysiumTheme.Dive.Life.Glow); printed by model/build.py
 }
+
+local Places = require((script.Parent :: any):WaitForChild("DivePlaces")) :: any
 
 local Sites = {}
 Sites.Held = { Edge = 0.78, Clear = 45, Soft = 30, Push = 40 }
@@ -116,6 +118,9 @@ end
 
 -- The sea floor there: the sea's own bed, levelled where a site stands, so that wreck, finds and sand meet.
 function Sites.floor(x: number, z: number, bed: number): number
+	if Places.On and Places.near(x, z, Places.Edge) then
+		return Places.floor(x, z, bed)
+	end
 	local site = Sites.near(x, z, Sites.Edge)
 	if not site then
 		return bed
