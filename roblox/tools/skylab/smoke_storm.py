@@ -23,6 +23,8 @@ Vector3.one = v3(1, 1, 1)
 local plainCFrame = CFrame.new
 function CFrame.new(a, b, c) return plainCFrame(if b then v3(a, b, c) else a) end
 CFrame.identity = CFrame.new(v3())
+CF.__index = function(t, k) return if k == "Rotation" then cf(v3(), t.r, t.u, t.b) else nil end
+CF.__add = function(a, v) return cf(a.Position + v, a.r, a.u, a.b) end
 Random = { new = function(seed)
 	local s = (seed or 7) * 7919 % 2147483647 + 1
 	local r = {}
@@ -36,7 +38,7 @@ workspace.BulkMoveTo = function(_, parts, frames)
 	assert(#parts == #frames, "parts and places differ")
 	for i, p in parts do p.CFrame = frames[i] end
 end
-local bursts, emitters, preRender = {}, 0, {}
+local bursts, emittersMade, preRender = {}, {}, {}
 local all = {}
 methods.Destroy = function(s)
 	if s.dead then return end
@@ -48,9 +50,7 @@ do -- a ParticleEmitter remembers what it threw
 	Instance.new = function(class)
 		local i = make(class)
 		all[i] = true
-		if class == "ParticleEmitter" then
-			rawset(i, "Emit", function(self, n) table.insert(bursts, { e = self, n = n, at = self.Parent.WorldCFrame, t = clockNow }) end)
-		end
+		if class == "ParticleEmitter" then emittersMade[i] = 0 end
 		return i
 	end
 	NumberRange = { new = function(a, b) return { Min = a, Max = b or a } end }
@@ -73,7 +73,7 @@ DRIVE = r"""
 SeaConfig.SunlessOurs = true
 services.ReplicatedStorage.FindFirstChild = function(_, n) return if n == "SeaConfig" then SeaConfig else nil end
 local flashes, thunder = {}, 0
-local Sky = { flash = function(s, d) table.insert(flashes, { t = clockNow, s = s, d = d }) end, cloudLook = function() return 1, Color3.new(0.55, 0.58, 0.62), 0 end }
+local Sky = { softGlow = function() return true end, flash = function(s, d) table.insert(flashes, { t = clockNow, s = s, d = d }) end, cloudLook = function() return 1, Color3.new(0.55, 0.58, 0.62), 0 end }
 local FX = { thunder = function() thunder += 1 end }
 local W = SeaConfig.Whirls.upper
 local folderOf = {}
@@ -90,6 +90,17 @@ local function frame(dt)
 	for _, f in steps do f(dt) end
 	for f in preRender do f(dt) end
 	t = os.clock() - t
+	for e, owed in emittersMade do -- the engine's part: Rate flecks a second while it is on
+		if e.dead then emittersMade[e] = nil continue end
+		if e.Enabled then
+			owed += e.Rate * dt
+			while owed >= 1 do
+				owed -= 1
+				table.insert(bursts, { e = e, n = 1, at = e.Parent.WorldCFrame, t = clockNow, a = e.Acceleration, v = e.Speed })
+			end
+			emittersMade[e] = owed
+		end
+	end
 	slow, total, frames = math.max(slow, t), total + t, frames + 1
 end
 """
@@ -149,13 +160,12 @@ for q = 0, 3 do
 	for i = 3, #flashes do assert(flashes[i].t - flashes[i - 2].t > 1, "three flashes in a second") end
 	assert(thunder == #flashes, "a flash without thunder")
 	assert(#bursts > 60, "no torn water at level " .. q)
-	table.insert(report, string.format("level %d: %d instances at most, %.2f ms a frame (slowest %.1f), %d flashes in 2 min, %.0f flecks alive", q, most - empty, total / frames * 1000, slow * 1000, #flashes, flecks / 120 * 1.5))
+	table.insert(report, string.format("level %d: %d instances at most, %.2f ms a frame (slowest %.1f), %d flashes in 2 min, %.0f flecks alive", q, most - empty, total / frames * 1000, slow * 1000, #flashes, flecks / 120 * 2.15))
 end
--- everybody sees the same strikes, and they come down on the light's side
+-- everybody sees the same strikes, at the same moment
 for n = 1, 400 do
-	local a, b = WhirlStorm.strike(n, 1), WhirlStorm.strike(n, 1)
-	assert((a == nil) == (b == nil) and (not a or (a.x == b.x and a.seed == b.seed)), "strikes differ")
-	if a then assert(a.x * math.cos(1) + a.z * math.sin(1) > 0, "a bolt behind the light") end
+	local a, b = WhirlStorm.strike(n), WhirlStorm.strike(n)
+	assert((a == nil) == (b == nil) and (not a or (a.at == b.at and a.seed == b.seed)), "strikes differ")
 end
 look(W.x + 5000, 30, W.z)
 for _ = 1, 60 do frame(1 / 60) end
@@ -193,12 +203,18 @@ for f, c in CAMS do
 		table.insert(cloud, string.format("[%.1f,%.1f,%.1f,%.1f,%.1f,%s,%d]", k.part.CFrame.Position.X, k.part.CFrame.Position.Y, k.part.CFrame.Position.Z, k.part.Size.X, k.part.Size.Y, n(1 - k.image.ImageTransparency), k.which))
 	end
 	local wind = WindField.vector(c[1], c[3])
-	print(string.format('{"wind":[%s,%s],"rain":[%s],"bolt":[%s],"cloud":[%s]}', n(wind.X), n(wind.Z), table.concat(rain, ","), table.concat(bolt, ","), table.concat(cloud, ",")))
+	local g, left = WhirlStorm._glow()
+	local lit = "null"
+	if g and g.image.ImageTransparency < 1 then
+		local p = g.part.CFrame.Position
+		lit = string.format("[%.1f,%.1f,%.1f,%.1f,%.1f,%s]", p.X, p.Y, p.Z, g.part.Size.X, g.part.Size.Y, n(1 - g.image.ImageTransparency))
+	end
+	print(string.format('{"glow":%s,"left":%s,"wind":[%s,%s],"rain":[%s],"bolt":[%s],"cloud":[%s]}', lit, n(left), n(wind.X), n(wind.Z), table.concat(rain, ","), table.concat(bolt, ","), table.concat(cloud, ",")))
 end
 local list = {}
 for _, b in bursts do
 	local p, d = b.at.Position, b.at.b
-	table.insert(list, string.format("[%.3f,%d,%.1f,%.1f,%.1f,%s,%s,%s,%s,%s]", b.t - T0, b.n, p.X, p.Y, p.Z, n(-d.X), n(-d.Y), n(-d.Z), n(b.e.Speed.Min), n(b.e.Speed.Max)))
+	table.insert(list, string.format("[%.3f,%d,%.1f,%.1f,%.1f,%s,%s,%s,%s,%s,%s,%s,%s]", b.t - T0, b.n, p.X, p.Y, p.Z, n(-d.X), n(-d.Y), n(-d.Z), n(b.v.Min), n(b.v.Max), n(b.a.X), n(b.a.Y), n(b.a.Z)))
 end
 print("[" .. table.concat(list, ",") .. "]")
 list = {}
@@ -221,7 +237,7 @@ def bundle(tail):
         sea.append(f"local {n} = (function()\n{fit(code)}\nend)()\n")
     storm = "".join(fit(module(n, tail=t)) for n, t in (
         ("WindField", ""), ("LightningBolt", "LightningBolt._live = function() return live end"),
-        ("WhirlStorm", "WhirlStorm._parts = function() return rainParts end WhirlStorm._cards = function() for i, c in cards do c.which = i end return cards end")))
+        ("WhirlStorm", "WhirlStorm._parts = function() return rainParts end WhirlStorm._cards = function() for i, c in cards do c.which = i end return cards end WhirlStorm._glow = function() return glow, glowLeft end")))
     # Theme.Sea comes from the sea's own patch of the theme
     theme = "ElysiumTheme.Sea = ElysiumTheme.Sea or { foam = Color3.fromHex('#E6EDEB') }\n"
     return MOCK + EXTRA + here + theme + "".join(sea) + "local Outer = { Sea = Sea, SeaWhirl = SeaWhirl, SeaClock = SeaClock }\n" + storm.replace("local WindField = (", "WindField = (", 1) + DRIVE + tail

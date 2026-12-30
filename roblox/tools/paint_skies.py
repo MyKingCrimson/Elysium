@@ -242,7 +242,30 @@ def filled(m, pixel):
     return out
 
 
-def sunlit(d, m, sun):
+def blurred(x, k):
+    """A soft blur of k pixels: three runs of a plain mean along each axis."""
+    n = max(1, round(k))
+    for axis in (0, 1) * 3:
+        size = x.shape[axis]
+        run = np.cumsum(np.pad(x.astype(np.float64), [(n + 1, n) if i == axis else (0, 0) for i in (0, 1)], mode="edge"), axis)
+        x = (np.take(run, np.arange(size) + 2 * n + 1, axis) - np.take(run, np.arange(size), axis)) / (2 * n + 1)
+    return x.astype(np.float32)
+
+
+def billows(m, pixel):
+    """0..1, half on an even face: what bulges towards us is light, folds are dark. Gives a face that the light meets squarely its round shapes back."""
+    km, a = m[..., 3], np.clip(m[..., 0], 0, 1)
+    out = 0
+    for size, share in ((1.1, 0.6), (0.4, 0.4)):  # degrees
+        k = float(np.radians(size) / pixel)
+        blur = lambda x: blurred(x, k)
+        behind = blur(km * a) / np.maximum(blur(a), 0.05) - km
+        spread = np.sqrt(blur(behind ** 2 * a) / np.maximum(blur(a), 0.05)) + 0.12  # by what the cloud does there: far folds count as much as near ones
+        out = out + share * np.clip(behind / spread, -1.6, 1.6) / 3.2
+    return 0.5 + out
+
+
+def sunlit(d, m, sun, full=0.7):
     """How far the cloud's face is turned to a low sun, 0..1, from the marched distances."""
     at = d * m[..., 3:4]
     across, down = np.gradient(at, axis=1), np.gradient(at, axis=0)
@@ -252,7 +275,7 @@ def sunlit(d, m, sun):
     k = float(0.6 / np.degrees(np.linalg.norm(d[0, 1] - d[0, 0])))  # 0.6 degrees, in pixels
     soft = Image.fromarray(np.round((face + 1) * 127.5).astype(np.uint8)).filter(ImageFilter.GaussianBlur(k))
     face = np.asarray(soft, np.float32) / 127.5 - 1
-    return smooth(0.0, 0.7, (face * sun).sum(-1))
+    return smooth(0.0, full, (face * sun).sum(-1))
 
 
 def sky_gradient(el, d, tones, grid):
@@ -343,7 +366,8 @@ def rain_shaft(az, el, look, grids):
     half = s["Wide"] / 2
     veil = np.exp(-np.abs(across / half) ** 2)
     fine = smooth(0.28, 0.72, strands(0.4, 2, 0.03)) * 0.55 + smooth(0.25, 0.75, strands(0.16, 3, 0.04)) * 0.45
-    fine = fine * (0.35 + 0.65 * smooth(0.35, 0.62, strands(0.06, 5, 0.02)))  # heavy showers with thin gaps between them
+    fine = fine * (0.12 + 0.88 * smooth(0.36, 0.64, strands(0.075, 5, 0.012)))  # heavy showers with thin gaps between them
+    fine = fine * (0.45 + 0.75 * smooth(0.3, 0.7, strands(0.025, 1, 0.01)))  # and one side of the veil heavier than the other: even strokes looked combed
     falling = veil * (0.35 + 0.65 * fine) * (0.4 + 0.6 * smooth(0.1, 0.55, veil * (0.5 + fine)))  # thinner and in single strands at its sides
     start = s["Top"] * (0.62 + 0.45 * strands(0.09, 4, 0.05)) + (strands(0.15, 1, 1.0) - 0.5) * 14  # every strand begins at its own height
     return falling * smooth(start * 1.25, start * 0.45, height) * smooth(-1, 1.5, height) * s["Share"]
@@ -465,7 +489,11 @@ def paint(d, look):
             side /= np.linalg.norm(side, axis=-1, keepdims=True) + 1e-6
             key = side * 0.62 + np.array((0, 0.80, 0), np.float32) - d * 0.40
             m = m.copy()
-            lit_side = sunlit(d, filled(m, float(np.linalg.norm(d[0, 1] - d[0, 0]))), key)
+            pixel = float(np.linalg.norm(d[0, 1] - d[0, 0]))
+            brood = bool(look.get("Brood"))
+            lit_side = sunlit(d, filled(m, pixel), key, 1.15 if brood else 0.7)
+            if brood:  # in the dark its whole flank had one flat grey (critic, Dec 24)
+                lit_side = np.clip(lit_side * 0.55 + 0.9 * (billows(filled(m, pixel), pixel) - 0.5) + 0.22, 0, 1)
             lit_side = np.maximum(lit_side, 0.85 * smooth(0.45, 0.95, m[..., 2]))  # the crown stands above all shade
             m[..., 1] *= 1 - carve + carve * 1.15 * lit_side
         if carve and look.get("Brood"):  # no sun is out: the giant is a dark mass, only its crown catches the light

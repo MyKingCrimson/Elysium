@@ -12,8 +12,8 @@
 -- handful of attribute updates instead of a stream of values.
 --
 -- WeatherData.current() -> one table with every field of STATES blended.
--- WeatherData.setRegion(name, state, share(x, z) -> 0..1) -> on this client, a place with weather of its own (nil state takes it
---   away). current() then reads the weather where the camera is; the server and everybody elsewhere keep the world's.
+-- WeatherData.setRegion(name, state, share(x, z) -> 0..1, exposure?) -> on this client, a place with weather of its own (nil state takes it
+--   away; exposure = how much brighter or darker it is there, in stops). current() then reads the weather where the camera is; the server and everybody elsewhere keep the world's.
 -- WeatherData.regionShare(x, z) -> 0..1, state name: how much of such a place lies here.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -98,22 +98,22 @@ function WeatherData.blend(a, b, alpha)
 	return out
 end
 
-type Region = { state: string, share: (number, number) -> number }
+type Region = { state: string, share: (number, number) -> number, exposure: number }
 local regions: { [string]: Region } = {}
 
-function WeatherData.setRegion(name: string, state: string?, share: ((number, number) -> number)?)
-	regions[name] = if state and share then { state = state, share = share } else nil
+function WeatherData.setRegion(name: string, state: string?, share: ((number, number) -> number)?, exposure: number?)
+	regions[name] = if state and share then { state = state, share = share, exposure = exposure or 0 } else nil
 end
 
-function WeatherData.regionShare(x: number, z: number): (number, string?)
-	local most, state = 0, nil
+function WeatherData.regionShare(x: number, z: number): (number, string?, number)
+	local most, state, exposure = 0, nil, 0
 	for _, r in regions do
 		local s = r.share(x, z)
 		if s > most then
-			most, state = s, r.state
+			most, state, exposure = s, r.state, r.exposure
 		end
 	end
-	return most, state
+	return most, state, exposure
 end
 
 -- Pulls the world's weather towards that of the place the camera is in.
@@ -121,12 +121,13 @@ local function regional(w: any): any
 	local cam = workspace.CurrentCamera
 	if not cam then return w end
 	local at = cam.CFrame.Position
-	local share, state = WeatherData.regionShare(at.X, at.Z)
+	local share, state, exposure = WeatherData.regionShare(at.X, at.Z)
 	if not state or share <= 0 then return w end
 	local S = STATES[state]
 	for _, k in ipairs(NUMERIC) do
 		w[k] += (S[k] - w[k]) * share
 	end
+	w.Exposure = exposure * share
 	w.from, w.to, w.alpha = w.name, state, share
 	w.name = share < 0.5 and w.name or state
 	return w
