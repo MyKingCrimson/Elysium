@@ -75,7 +75,7 @@ for f = -2 * 24, long * 24 - 1 do
 	for sub = 1, 5 do
 		sail(A, 1) if B then sail(B, 1) end
 		local t, dt = f / 24 + sub / 120, 1 / 120
-		fade = math.max(0, fade - dt / 0.14)
+		fade = math.max(0, fade - dt / 0.22)
 		local fa = frame(A)
 		if not act then
 			local ask = { x = 0, z = 0, yaw = P.yaw }

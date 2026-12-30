@@ -207,6 +207,22 @@ local function railAt(hull: string, z: number): number
 	return math.huge
 end
 
+-- The top of the rail at z, in ship space; nil where nobody has measured it. side: 1 starboard, -1 port.
+function DeckStand.rail(hull: string, side: number, z: number): Vector3?
+	local rail = RAILS[hull]
+	if not rail or z < rail[1][1] or z > rail[#rail][1] then
+		return nil
+	end
+	for i = 1, #rail - 1 do
+		local p, q = rail[i], rail[i + 1]
+		if z <= q[1] then
+			local u = (z - p[1]) / (q[1] - p[1])
+			return Vector3.new(side * (p[2] + (q[2] - p[2]) * u), p[3] + (q[3] - p[3]) * u, z)
+		end
+	end
+	return nil
+end
+
 local bumps = RaycastParams.new()
 bumps.FilterType, bumps.RespectCanCollide = Enum.RaycastFilterType.Exclude, true
 local edge: DeckLegs.Floor = { x0 = 0, x1 = 0, z0 = 0, z1 = 0, y = 0 }

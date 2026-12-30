@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: how a body climbs a ship's shrouds: swings round them from the deck, goes up rung by rung, keeps a lookout at the masthead, slides down the ropes. Pure maths, no instances; everything in ship space.
 -- Dependencies: none. Whoever moves the body places the root by `Shape`, poses it and plants hands and feet with WeaponAnims.armTo / legTo.
--- Public: RigClimb.ladder(fore, aft, top) -> Ladder; .new(ladder, from, yaw, way?) -> State; .step(s, dt, ask) -> Shape; .CFG
+-- Public: RigClimb.ladder(fore, aft, top) -> Ladder; .new(ladder, from, yaw, way?) -> State; .step(s, dt, ask) -> Shape; .show(ladder, at, v, slide, look) -> Shape; .ladders(hullId) -> { Ladder }; .CFG
 
 local RigClimb = {}
 
@@ -41,10 +41,10 @@ end
 function RigClimb.ladder(fore: Vector3, aft: Vector3, top: Vector3): Ladder
 	local foot = (fore + aft) * 0.5
 	local up = (top - foot).Unit
-	local along = (aft - fore)
+	local along = aft - fore
 	along = (along - up * along:Dot(up)).Unit
 	local side = if foot.X < 0 then -1 else 1
-	local out = up:Cross(along) * 1
+	local out = up:Cross(along)
 	if out.X * side < 0 then out = -out end
 	local long = (top - foot).Magnitude
 	local last = C.First + math.floor((long - C.Last - C.First) / C.Rung) * C.Rung
@@ -239,6 +239,36 @@ function RigClimb.step(s: State, dt: number, ask: Ask): Shape
 	s.aft += (gliding - s.aft) * (1 - math.exp(-8 * dt))
 	s.look += ((if ask.look and rest and s.mode == "climb" then 1 else 0) - s.look) * (1 - math.exp(-6 * dt))
 	return climbing(s, ask)
+end
+
+-- Somebody else on the ropes, known only by where they are: the same shape for the same place. at: studs along the ropes to the middle of the body.
+function RigClimb.show(l: Ladder, at: number, v: number, slide: number, look: number): Shape
+	local s = RigClimb.new(l, Vector3.zero, 0)
+	s.mode, s.s, s.v, s.slide, s.aft, s.look = "climb", math.clamp(at - C.Lift, l.first, l.last), v, slide, slide, look
+	return climbing(s, { climb = 0 })
+end
+
+-- Measured on the models (tools/animlab/holds.py), starboard side: the foot of the first and the last rope of each set, and where they meet.
+local SETS: { [string]: { { number } } } = {
+	StormCutter = { { 7.65, 5.73, -5.94, 7.95, 5.67, -1.35, 0.81, 58.05, -4.03 } },
+	Longship = { { 9.68, 5.94, 2.70, 9.55, 5.95, 8.10, 0.81, 58.05, 1.62 } },
+	Cog = { { 14.94, 12.42, -1.35, 14.63, 12.81, 10.53, 0.81, 74.25, -0.42 } },
+}
+local made: { [string]: { Ladder } } = {}
+
+-- Every set of shrouds of a hull that leads to a mast worth climbing, both sides; empty for the small ones.
+function RigClimb.ladders(hull: string): { Ladder }
+	local list = made[hull]
+	if not list then
+		list = {}
+		for _, r in SETS[hull] or {} do
+			for _, x in { 1, -1 } do
+				table.insert(list, RigClimb.ladder(Vector3.new(x * r[1], r[2], r[3]), Vector3.new(x * r[4], r[5], r[6]), Vector3.new(x * r[7], r[8], r[9])))
+			end
+		end
+		made[hull] = list
+	end
+	return list
 end
 
 return RigClimb
