@@ -1153,17 +1153,6 @@ def cell(p: Panel, ring: Ring) -> np.ndarray:
         base = base * (1 - 0.55 * np.clip(1 - near_ / 0.07, 0, 1) ** 1.5)[..., None]  # its shadow on the cloth
         q0, q1 = np.clip(((y / 1.36) * stone_.shape[0]).astype(int), 0, stone_.shape[0] - 1), np.clip((((x - at) / 0.50 + 0.5) * stone_.shape[1]).astype(int), 0, stone_.shape[1] - 1)
         return np.where((near_ < 0)[..., None], stone_[q0, q1], base)
-    elif p.look == "tablet":
-        tall, cell_ = 0.170, 0.130
-        k = np.floor((y - 0.07) / tall)
-        i_ = np.floor(x / cell_)
-        named = (y > 0.07) & (y < 0.07 + tall * np.floor((long - 0.14) / tall * 0.66))
-        marks = wedge_signs(((x / cell_) % 1 - 0.5) * cell_ * 1.06, (((y - 0.07) / tall) % 1 - 0.5) * tall * 1.0, i_ * 12.9 + k * 78.2)
-        short = x < wide / 2 - 0.09 - 0.16 * (np.sin(k * 39.3 + wide * 7) * 0.5 + 0.5)  # lines of names end where they end
-        ink = marks * named * short * (side > 0.075)
-        rule = np.clip(1 - np.abs(((y - 0.07) / tall) % 1 - 0.02) * tall / 0.007, 0, 1) * (side > 0.06) * (y > 0.05) * (foot > 0.06)
-        grain = np.asarray(Image.fromarray((rng.random((max(h // 26, 2), max(w // 60, 2))) * 255).astype(np.uint8)).resize((w, h), Image.BICUBIC)).astype(float) / 255
-        field = (0.90 + 0.20 * grain) * (1 - 0.34 * rule) * np.where(edge < 0.022, 1.42, np.where(edge < 0.044, 0.60, 1.0))
     elif p.look in ("runebands", "wedgebands"):
         tall = long / 4
         k = np.floor(foot / tall)
