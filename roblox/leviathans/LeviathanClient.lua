@@ -281,6 +281,10 @@ function on.realm(_id, kindId)
 		say(realm.sign, realm.name .. ". " .. Data.Kinds[kindId].name .. " holds these waters.", 9)
 	end
 end
+-- The sea has begun to carry this one back from the end of the world.
+function on.passage()
+	say(Realms.Passage.sign, Realms.Passage.name .. ". " .. Realms.Passage.line, 9)
+end
 function on.windup(id, _what, x, z, seconds, text, reach)
 	local t = workspace:GetServerTimeNow()
 	coming[id] = { from = t, till = t + seconds }

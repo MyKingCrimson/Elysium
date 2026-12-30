@@ -2,7 +2,8 @@
 -- Purpose: the waters each leviathan holds: where they lie, how they look on the chart, and the sign a sailor sees on crossing the border.
 -- Dependencies: none, so the server, the client, the chart and the offline tests read the same places.
 -- The sea around StormWall is the Storm Sovereign's. He stands above all five in the sea goddess's love (the owner, Dec 30), so none of them holds, hunts or follows there.
--- Public: Realms.Order, Realms.List[kindId], .inside(kindId, x, z) -> studs inside her border (below 0 = outside), .at(x, z) -> kindId?, studs, .heart(kindId, x, z) -> boolean, .Sovereign, .sovereign(x, z) -> studs inside his water.
+-- Public: Realms.Order, Realms.List[kindId], .inside(kindId, x, z) -> studs inside her border (below 0 = outside), .at(x, z) -> kindId?, studs, .heart(kindId, x, z) -> boolean, .Sovereign, .sovereign(x, z) -> studs inside his water,
+--   .Passage, .passage(x, z) -> ice 0..1, veil 0..1, push 0..1, dirX, dirZ: the frozen end of the world in the north, for ships, swimmers, sky and sea alike.
 --
 -- A realm is a few stretches of water { x1, z1, x2, z2, r }: everything within r studs of the line between two places. Lanes of open sea lie between the realms.
 
@@ -41,6 +42,15 @@ Realms.Sovereign = {
 	waters = { { -17500, -5400, -23600, -4700, 3900 }, { -17800, -7500, -23200, -8200, 3900 } },
 }
 
+-- The owner, Dec 30: Shaqum's northern sea is a Drake Passage. Withered, full of ice, it throws ships and swimmers back to the ice on shore, and nobody sees what is outside.
+-- The line runs west to east along the middle of his belt and on past both ends, so there is no way round. Studs north of the line: the ice is full at 0, the veil shut and the push whole well before the chart ends.
+Realms.Passage = {
+	name = "The Passage", line = "Every wind there blows home.", sign = "The ice closes ahead. The sea is carrying you back.",
+	path = { { -11600, -18300 }, { -7500, -19300 }, { -2500, -19700 }, { 3000, -19700 }, { 8500, -19400 }, { 13200, -18300 } },
+	Ice = { -1900, 0 }, Veil = { -600, 900 }, Push = { 200, 1500 },
+	Over = 1.3, -- at push 1 the sea carries a ship back at 1.3 times the best speed that hull can make, a swimmer at 1.3 times theirs: no sail, oar or boon gets through
+}
+
 Realms.Heart = 700 -- this close to a heart of the realm she knows of you at once
 
 local function within(waters: { { number } }, x: number, z: number): number
@@ -61,6 +71,27 @@ end
 
 function Realms.sovereign(x: number, z: number): number
 	return within(Realms.Sovereign.waters, x, z)
+end
+
+local function ramp(range: { number }, at: number): number
+	local t = math.clamp((at - range[1]) / (range[2] - range[1]), 0, 1)
+	return t * t * (3 - 2 * t)
+end
+
+function Realms.passage(x: number, z: number): (number, number, number, number, number)
+	local path = Realms.Passage.path
+	local a, b = path[1], path[2]
+	for i = 2, #path - 1 do
+		if x > path[i][1] then
+			a, b = path[i], path[i + 1]
+		end
+	end
+	local along = (x - a[1]) / (b[1] - a[1])
+	local free = along < 0 or along > 1 -- past the ends the line runs straight on
+	local slope = free and 0 or (b[2] - a[2]) / (b[1] - a[1])
+	local level = math.sqrt(1 + slope * slope)
+	local north = (a[2] + (b[2] - a[2]) * math.clamp(along, 0, 1) - z) / level
+	return ramp(Realms.Passage.Ice, north), ramp(Realms.Passage.Veil, north), ramp(Realms.Passage.Push, north), -slope / level, 1 / level
 end
 
 function Realms.at(x: number, z: number): (string?, number)

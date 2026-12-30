@@ -166,6 +166,18 @@ do -- realms: apart from each other, hearts inside, lanes between
 	local near = math.huge
 	for _, id in Realms.Order do for _, w in Realms.List[id].waters do for k = 0, 40 do near = math.min(near, -Realms.sovereign(w[1] + (w[3] - w[1]) * k / 40, w[2] + (w[4] - w[2]) * k / 40) - w[5]) end end; local h = Realms.List[id].hold; assert(Realms.sovereign(h[1], h[2]) < 0, id) end
 	check("the sea around StormWall is his: no realm and no guarded place in it", near > 1200 and Realms.sovereign(-17223, -5500) > 0 and Realms.sovereign(-13173, -6282) < 0, near)
+	local P = Realms.Passage
+	for x = -40000, 40000, 250 do
+		local best, was, z = 0, -1, -14000
+		local function at(z_) return Realms.passage(x, z_) end
+		while true do -- a ship at her best speed, straight north, as long as the sea lets her
+			local _, _, push = at(z); if push * P.Over >= 1 then break end
+			assert(push >= was - 1e-9, "the push only grows"); was = push; z = z - 20; assert(z > -23000, "a way through at " .. x)
+		end
+		local ice, veil, _, dx, dz = at(z); assert(ice == 1 and veil == 1, "sees out at " .. x .. " " .. veil); assert(dz > .9 and math.abs(dx * dx + dz * dz - 1) < 1e-9); best = z
+	end
+	local ice, veil, push = Realms.passage(0, -15000); check("the northern passage: no way through or round, the veil shut before the ship stops, calm near the coast", ice == 0 and veil == 0 and push == 0)
+	for _, id in Realms.Order do if id ~= "Shaqum" then for _, w in Realms.List[id].waters do local _, _, a = Realms.passage(w[1], w[2] - w[5]); assert(a == 0, id) end end end
 	local w = world(); w.ctx.sovereign = function(_, z) return z - 0 end; local h = Hunt.new(w.ctx, "Lotan", ship(w, 1, { hp = 1e9, z = -900, speed = 0 }), 0, 5); h:step(0.1); h:force("hunt"); play(h, w, 20); assert(h.over == nil); assert(h.z <= 0, h.z)
 	w.ships[1].z = 40; play(h, w, 12); check("she yields when the ship reaches his water, and does not enter it", h.over == "yielded" and h.z <= 0, h.z)
 end

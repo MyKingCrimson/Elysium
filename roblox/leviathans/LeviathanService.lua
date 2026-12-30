@@ -610,11 +610,19 @@ function Service.realm(x: number, z: number): (string?, number)
 end
 
 -- Crossing a border: the sign is told once, and boons that are stronger at home start or stop.
+local north: { [Player]: boolean } = setmetatable({}, { __mode = "k" }) :: any -- who has been told that the sea turns them back
 local function borders()
 	for _, player in Players:GetPlayers() do
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		if root then
 			local x, z, was = root.Position.X, root.Position.Z, Favour.realm[player]
+			local _, _, push = Realms.passage(x, z)
+			if push > 0 and not north[player] then
+				north[player] = true
+				event:FireClient(player, "passage", 0)
+			elseif push == 0 and Realms.inside("Shaqum", x, z) < 0 then
+				north[player] = nil
+			end
 			local out = was and (if was == "Sovereign" then Realms.sovereign(x, z) else Realms.inside(was, x, z)) or -math.huge
 			if out < -Config.Realm.Border then
 				local is = if Realms.sovereign(x, z) > 0 then "Sovereign" else Realms.at(x, z)

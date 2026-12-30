@@ -52,6 +52,14 @@ She shows herself only while someone receives her blessing, and she never leaves
 - What he does himself, and whether he gives anything, is open: ask the owner. In visible text he is "the Storm Sovereign"; the sourcebook says mortals rarely know his name.
 - `hold` of Kishar and Lotan moved out of his water: the Drowned Press belongs near -10800, 1000 now, Lotan's guarded place near -20800, 11000. The Toll Fleet (-18893, -4500) lies in his water and has no leviathan any more.
 
+## The passage in the north (Dec 30, the owner: Shaqum's sea "is going to act like a Drake passage", "withered, full of ice", it pushes people "back out on the land", the land "being ice", and keeps them there "without really showing them what's outside")
+- `LeviathanRealms.passage(x, z) -> ice, veil, push, dirX, dirZ`, the same on server and client. All three run 0 to 1, going north; (dirX, dirZ) points back to the coast. It has no ends: the line runs on east and west of his belt.
+- `ice`: how much of the sea is ice, full on the middle line of his waters. The sea thread draws from it, and lays the shore of ice along the coast.
+- `veil`: how far snow, spray and cloud have shut the view. At 1 nothing north of the ship may be drawn, not even a dark line: that is reached BEFORE the push stops a ship. The sky thread.
+- `push`: sailing and swimming add a drift of `push * Passage.Over * the best speed that hull or swimmer can make` along (dirX, dirZ), on the server. So it holds at any speed, with any boon. A ship is stopped about 1,100 studs north of the middle line and carried home. It throws back, it does not kill.
+- The player is told once: client event `"passage"`. Shaqum hunts there as in the rest of his waters.
+- Open, ask the owner: what the phenomenon is, and whether anybody ever gets through.
+
 ## Ends of a hunt
 "letgo", "escaped", "taken", "slain", "lost" (the ship was removed; the mark stays with the captain).
 
