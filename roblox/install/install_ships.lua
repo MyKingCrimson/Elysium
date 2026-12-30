@@ -4033,10 +4033,12 @@ local C = {
 	Rim = 4.5, -- studs of its outer edge
 	Whole = 0.1, Torn = 0.9, Goes = 0.7, -- seconds it stays whole once it stands, seconds until it is torn through, how fast what is left of a broad one goes after that
 	Body = 0.86, -- how much whole water hides
-	Evens = 3, -- times the slices are evened out against each other
+	Evens = 3, EvensHeavy = 5, -- times the slices are evened out against each other, and so many more for a heavy hull
 	Leans = 0.22, -- a side she leans onto throws lower and wider
 	Tongues = 0.45, -- the outermost water of neighbouring slices flies so differently
 	Ripples = 0.26, -- no wave is even
+	Bays = 16, -- how deep it is torn in from its edge
+	Fans = 1.6, -- a great throw goes out as one broad fan, not in spikes
 }
 
 local BowWave = {}
@@ -4172,9 +4174,10 @@ function BowWave.step(self: any, dt: number, sea: Sea, touch: Touch, struck: Str
 		-- the slice next to it, one born before and one after
 		local prev = back < self.live - 1 and ((s - 2) % self.slices) * n or row
 		local next_ = back > 0 and (s % self.slices) * n or row
-		local wild = 1 + C.Ripples * noise((self.born - back) * self.gap / size * 0.12, 3.7, 0) * 2 + C.Ripples * noise((self.born - back) * self.gap / size * 0.31, 9.1, 0)
-		push *= wild
 		local hard = max(push / slow - C.Hard[1], 0) / C.Hard[2] * self.heavy
+		local whole = 1 / (1 + C.Fans * min(hard, 1.5))
+		local wild = 1 + whole * C.Ripples * (noise((self.born - back) * self.gap / size * 0.12, 3.7, 0) * 2 + noise((self.born - back) * self.gap / size * 0.31, 9.1, 0))
+		push *= wild
 		local lets, wide = lets * (1 + hard), C.Out + C.Wide * min(hard, 1.5)
 		local tall, beaten = C.Up + C.Tall * min(hard, 1.5), C.Beaten * min(hard, 1.5)
 		local tongue = noise((self.born - back) * self.gap / size * 0.21, 41.3, self.seed) * 1.6 + noise((self.born - back) * self.gap / size * 0.55, 77.1, self.seed) * 0.9
@@ -4198,7 +4201,7 @@ function BowWave.step(self: any, dt: number, sea: Sea, touch: Touch, struck: Str
 					local k = min(C.Quick / slow * dt, 1)
 					local up, out = push * tall * (1 - C.Leans * low) * felt, max(push * wide * (1 + 1.6 * C.Leans * low), moved) * felt
 					-- the first water out, which becomes the lip, goes in tongues
-					local t = 1 + C.Tongues * tongue * smooth((VV[o] + 2 * size) / (3 * size))
+					local t = 1 + whole * C.Tongues * tongue * smooth((VV[o] + 2 * size) / (3 * size))
 					up, out = up * t, out * t
 					if beaten > 0 and felt > 0.2 then
 						F[o] = max(F[o], min(beaten * wild * (0.6 + 0.8 * t * felt), 0.95))
@@ -4309,8 +4312,9 @@ function BowWave.lay(self: any)
 		end
 	end
 	-- evened out along the hull, so that her lip is a line and not a row of teeth
+	local evens = C.Evens + (self.heavy > 0 and C.EvensHeavy or 0)
 	for _, A in { X, Y, Z, W, RIM, AGE } do
-		for _ = 1, C.Evens do
+		for _ = 1, evens do
 			for i = 1, w do
 				local before = A[i]
 				for c = i + w, i + (slices - 2) * w, w do
@@ -4386,6 +4390,8 @@ function BowWave.paint(self: any, out: buffer, k: number, tone: { number })
 		return readu8(tile, floor(y * 8) % TILE * TILE + floor(x * 8) % TILE) / 255
 	end
 	local SEED = self.seed * 7
+	local big = min(self.heavy * 1.6, 1) -- a great sheet tears in broad, shallow bays with a frayed edge; narrow deep ones would leave spikes
+	local often, deep, frays = 1 - 0.45 * big, C.Bays * (1 - 0.6 * big), 1 + 1.4 * big
 	for r = 0, self.slices - 2 do
 		for i = 1, w - 1 do
 			local a = r * w + i
@@ -4404,9 +4410,9 @@ function BowWave.paint(self: any, out: buffer, k: number, tone: { number })
 					local rim, age = RIM[a] * p1 + RIM[b] * p2 + RIM[c] * p3 + RIM[d] * p4, AGE[a] * p1 + AGE[b] * p2 + AGE[c] * p3 + AGE[d] * p4
 					local along = (U[a] + (U[b] - U[a]) * e) / self.size + SEED
 					-- gaps are cut into it from its outer edge, deeper the longer it flies: at 0 it is gone, up to 1 it thins
-					local cut = smooth((n2(along * 0.3, 3 + rim * 0.06) * 0.72 + n2(along * 0.8, 8 + rim * 0.2) * 0.28 - 0.3) / 0.36)
+					local cut = smooth((n2(along * 0.3 * often, 3 + rim * 0.06) * 0.72 + n2(along * 0.8 * often, 8 + rim * 0.2) * 0.28 - 0.3) / 0.36)
 					local rag = (n2(rim * 0.5, along * 0.7) - 0.5) * 3.2 + (n2(rim * 1.5 + 5, along * 1.7) - 0.5) * 1.8
-					local left = (rim - age * (1 + 16 * cut * (0.4 + 0.6 * age)) + rag * age) / 3.5 + 1 - age
+					local left = (rim - age * (1 + deep * cut * (0.4 + 0.6 * age)) + rag * frays * age) / 3.5 + 1 - age
 					if left <= 0 then
 						writeu32(out, o + x * 4, none)
 						continue
