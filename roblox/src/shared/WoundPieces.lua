@@ -210,7 +210,7 @@ function Wounds.new(options: Options): Wound
 	local color, hot, glows = settle, settle, false -- gold light belongs to Mend: a wound that heals by itself gets the plain thread
 	local material: Enum.Material = kind.Material or Enum.Material.SmoothPlastic
 	local wet = if options.wet then CFG.Wet[options.wet] else nil
-	local inkDark = CFG.InkDark * (if wet then wet.Ink else 1)
+	local inkDark = CFG.InkDark * (if wet and not kind.Edge then wet.Ink else 1) -- behind a tear it stays ink: washed out it would turn red-brown there
 	local skin = options.skin
 	local light = 0.299 * skin.R + 0.587 * skin.G + 0.114 * skin.B
 	local inkColour: Color3 = lit(CFG.Ink):Lerp(Color3.new(0, 0, 0), CFG.InkBlack.Share * math.clamp(1 - light / CFG.InkBlack.Below, 0, 0.5) * 2)
