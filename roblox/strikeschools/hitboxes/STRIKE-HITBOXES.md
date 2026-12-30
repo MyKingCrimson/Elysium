@@ -1,45 +1,9 @@
-# Hitboxes of the magic strikes (proposal, Dec 30, offline)
+# Hitboxes of the magic strikes
 
-For the shared hitbox system (HITBOX-RULES.md, animation thread). The blade's own box comes from the weapon and is the same for every school. This table is only what a strike adds.
+**User, Dec 30 16:47 Brussels: strikes hurt nobody but the one who is hit.** So every school uses the weapon's own box (HITBOX-RULES.md, animation thread) and adds none.
 
-## Rules
-1. A strike's box opens only when the server has already let the blade hit somebody (as today: no hit, no effect). A blocked or parried blow opens none.
-2. It starts at the struck one and goes AWAY from the attacker. The struck one is not hit again by it, the attacker never, everybody else at most once per blow, blade and effect together.
-3. The server tests the shape itself, at the moments below, and checks from front to front so nobody is skipped. The effect's picture is not asked.
-4. Walls stop it: no hit through a wall (one ray from the struck one to the other).
-5. Quality level changes the picture, never the box.
-6. Anyone may dodge, block and parry it as a blow from the direction it runs.
-
-## What hurts
-Frame: middle = the struck one's root, away = flat, from attacker to struck one, cut = where the blade was going. Studs and seconds after contact. "Seen" = measured on the film stage, greatsword chain, highest quality (`duel.py SCHOOL OUT --weapon GreatswordChain --reach`; 95 of 100 drops lie inside).
-
-| School | Blow | Shape | Size | Moves | On | Seen |
-|---|---|---|---|---|---|---|
-| Sea | breaker (level or falling cut) | box | 5 wide, 6 high, 2.5 deep | front runs 0 to 12 along cut x 0.92 + away x 0.38 | 0 to 0.25 | whole to 6, then torn to 12 to 15 |
-| Sea | burst main (rising cut, thrust, third) | tube | 1.3 radius | straight, 0 to 15 along away, tilted up as the cut rose (at most 0.55) | 0.03 to 0.23 | 16.5 |
-| Sea | wall (last) | box | 7 wide, 9 high, 3 deep | stands, 0.5 behind the middle | 0 to 0.35 | 3 deep, 7 to 9 wide, 20 high |
-| Force | light 1, 2, 3 | box | 3 / 3.5 / 4 wide, 4 high | front runs 0 to 4 / 5 / 5.5 along away | 0 to 0.2 | 4 to 5.5 |
-| Force | last | fan on the ground, 64 degrees | 4 high | front runs 0 to 11 | 0.05 to 0.4 | 11.4 |
-| Fire | last | fan, 3 wide at its foot, 9 at its end | 7 high | front runs 0 to 9.5 | 0 to 0.3 | 9.7 |
-| Holy | last, the light | upright round column | 4 radius | stands on the struck one | from 0.24, for 0.1 | shaft 8.5 wide |
-| Storm | last, the bolt | upright round column | 4 radius | stands on the struck one | 0 to 0.05 | drops to 4 to 5 |
-| Nature | last, the petals | box | 4 wide growing to 8, 6 high | front runs 0 to 10 along away | from the moment they burst, for 0.35 | 11 to 20, but above head height past 10 |
-| Death | every hit, the bound that is drawn through them | thin box | 1.5 thick, 2 high | from 7.5 before the middle to 9.5 past it, along the cut | 0 to 0.06, only as it is drawn; the lines that stay hurt nobody | 7 to 11 to each side |
-| Plain | the cut that flies on | box | 4 wide (last 6), 1.5 thick, lies as the cut lay | front runs 0.9 to 5.5 (last 8.5) along away | 0 to 0.2 | 5.4 (last 8.3) |
-
-## What hurts nobody else, and gets no box
-- **Death's plates and what runs out of them:** only the struck one.
-- **Ash, blood:** only the struck one (blood lies up to 6 studs behind them, ink on the ground, nobody takes it for a blow).
-- **Holy's chains, nature's circling petals and rivers of light hits, storm's marks and light sparks, fire's light jets, all dust, light on the ground.**
-- **Fire drawn back into them:** only the struck one.
-
-## Picture and box
-The user likes these pictures, so the boxes follow them and not the other way round. Two edges, on purpose: the last loose drops of the breaker fly up to 3 studs past its box, and nature's stream climbs over their heads past 10 studs.
-
-## Not decided here (gameplay)
-- **Damage to those behind.** Proposed: half of the blow for a last hit, a third for a light one, no knock-down from light ones. One number per school in the shared table.
-- With this a school gives reach behind the first victim: sea most, then force, fire, nature, death; ash and blood none. Fair only if those two give something else.
-
-## To mind
-- A longer pause between light hits is coming. A combo is kept for 1.1 s (nature), 1.5 (sea, death, force), 1.8 (holy), 2 (ash), 2.4 (fire) after a hit. If two contacts ever lie further apart than about 0.95 s, nature's number goes up with it.
-- The effect starts from the server's hit, never from a frame count, so moved contact frames need no change here.
+- An effect starts only after the server has let the blade hit somebody. It decides nothing.
+- No effect may look as if it reaches further. What reads as part of the blow (water, fire, pressed air, stones, the white cut that flies on, death's lines) ends about 5 to 6 studs behind the middle of the struck one: a greatsword's tip comes that far as well.
+- Upwards is free: the sea's wall, nature's stream, holy's light and chains, the storm's bolt.
+- Loose dust, drops, petals and light on the ground may drift on.
+- Check: `duel.py SCHOOL OUT --weapon GreatswordChain --reach` prints how far each hit is seen.

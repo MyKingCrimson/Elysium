@@ -84,9 +84,9 @@ return {
 		Fan = {
 			Jets = { [0] = 4, 6, 9, 12 }, JetSize = 2, Foot = 0.42, Own = 0.6, Before = 0.4, Close = 26, Leans = 9, Haze = { [0] = 0, 3, 6, 9 },
 			Rows = { -- seconds, studs behind them, studs to either side
-				{ At = 0, Away = 2.6, Wide = 1.8, Size = { 6, 8 }, Count = { [0] = 1, 2, 3, 3 } },
-				{ At = 0.05, Away = 5.2, Wide = 4, Size = { 8, 11 }, Count = { [0] = 1, 3, 4, 5 } },
-				{ At = 0.12, Away = 8.6, Wide = 6.6, Size = { 9, 14 }, Count = { [0] = 1, 3, 5, 7 } },
+				{ At = 0, Away = 1.6, Wide = 1.6, Size = { 6, 8 }, Count = { [0] = 1, 2, 3, 3 } },
+				{ At = 0.05, Away = 2.4, Wide = 2.2, Size = { 7, 10 }, Count = { [0] = 1, 3, 4, 5 } },
+				{ At = 0.12, Away = 3, Wide = 2.6, Size = { 7.5, 11 }, Count = { [0] = 1, 3, 5, 7 } },
 			},
 		},
 		Last = { -- the fire is drawn back into them
@@ -118,12 +118,12 @@ return {
 		Rising = 0.5, -- a cut that goes up by this share is a burst main; so is a thrust, and the third hit whatever its cut
 		-- Breaker: a level or falling cut carries a breaking wave on, through them, after the blade has stopped on them
 		Breaker = {
-			Seconds = 0.12, Beats = { [0] = 1, 3, 5, 7 }, Each = { [0] = 1, 2, 4, 6 }, From = -2.6, Reach = 6, Deep = 2.6, High = { 2.6, 3.4, 4 }, Foot = -1.7, -- for how long, how often, how many masses a beat; starts so far before them, its front runs so far on; how deep and how tall it stands (first, second, third hit)
+			Seconds = 0.12, Beats = { [0] = 1, 3, 5, 7 }, Each = { [0] = 1, 2, 4, 6 }, From = -2.2, Reach = 2.2, Deep = 2.2, High = { 2.6, 3.4, 4 }, Foot = -1.7, -- for how long, how often, how many masses a beat; starts so far before them, its front runs so far on; how deep and how tall it stands (first, second, third hit)
 			Curl = 0.35, Size = { 0.85, 1, 1.15 }, Lean = { 24, 30, 34 },
 		},
 		-- Main: dead straight, white, opened like a tap and shut as hard
 		Main = {
-			Opens = 0.03, Runs = 0.2, Shuts = 0.07, Long = 17, From = -2.4, Speed = 170, Picture = 13, Up = 0.55, Lean = 40,
+			Opens = 0.03, Runs = 0.2, Shuts = 0.07, Long = 5.5, From = -2.4, Speed = 170, Picture = 13, Up = 0.55, Lean = 40,
 			Layers = { { Wide = 1.9, Z = 0.3, Level = 0, Alpha = 0 }, { Wide = 3.4, Z = -0.6, Level = 2, Alpha = 0.45 } },
 			Beats = { [0] = 1, 3, 5, 8 }, Side = 0.9, Past = 1.2, -- how often water is thrown while it runs: sideways where it meets them, on behind their back
 		},
@@ -137,12 +137,12 @@ return {
 		Screen = { From = 1, Near = 35, Far = 70, Dark = { -0.045, 0.05, -0.1 }, DarkNight = { -0.02, 0.03, -0.1 }, Hard = { 0, 0, 0 }, HardNight = { 0, 0, 0 }, After = { 0, 0, 0 }, Tint = Color3.new(0.9, 0.97, 1) },
 		Send = { Strength = 1, Size = 6, Seconds = 0.5 },
 		Puffs = { -- one mass = one picture of some hundred drops that tears as it flies
-			Rush = { Asset = "SeaTorn", Flipbook = 4, Velocity = true, Squash = 0.55, Life = { 0.2, 0.32 }, Speed = { 46, 70 }, Spread = 9, Drag = 4, Rise = -16, Size = { 3, 4.6 }, Alpha = { 0, 0 }, Emission = 0, Lit = 0.7, Colors = { WHITE }, ZOffset = 0, Count = { [0] = 1, 1, 1, 1 } },
-			Foot = { Asset = "SeaTorn", Flipbook = 4, Velocity = true, Squash = 0.55, Life = { 0.2, 0.32 }, Speed = { 30, 44 }, Spread = 9, Drag = 4, Rise = -16, Size = { 3, 4.6 }, Alpha = { 0, 0 }, Emission = 0, Lit = 0.7, Colors = { S.SeaShade }, ZOffset = 0, Count = { [0] = 1, 1, 1, 1 } },
+			Rush = { Asset = "SeaTorn", Flipbook = 4, Velocity = true, Squash = 0.55, Life = { 0.13, 0.21 }, Speed = { 40, 58 }, Spread = 8, Drag = 8, Rise = -16, Size = { 2.5, 3.9 }, Alpha = { 0, 0 }, Emission = 0, Lit = 0.7, Colors = { WHITE }, ZOffset = 0, Count = { [0] = 1, 1, 1, 1 } },
+			Foot = { Asset = "SeaTorn", Flipbook = 4, Velocity = true, Squash = 0.55, Life = { 0.13, 0.21 }, Speed = { 26, 38 }, Spread = 8, Drag = 8, Rise = -16, Size = { 2.5, 3.9 }, Alpha = { 0, 0 }, Emission = 0, Lit = 0.7, Colors = { S.SeaShade }, ZOffset = 0, Count = { [0] = 1, 1, 1, 1 } },
 			Fling = { Asset = "SeaTorn", Flipbook = 4, Velocity = true, Squash = 0.7, Life = { 0.12, 0.2 }, Speed = { 40, 70 }, Spread = 6, Drag = 7, Rise = -12, Size = { 1.5, 2.4 }, Alpha = { 0.05, 0.2 }, Emission = 0, Lit = 0.7, Colors = { WHITE }, ZOffset = 0, Count = { [0] = 1, 1, 1, 1 } },
 			Side = { Asset = "SeaTorn", Flipbook = 4, Velocity = true, Squash = 0.2, Life = { 0.14, 0.24 }, Speed = { 22, 40 }, Spread = 38, Drag = 7, Rise = -14, Size = { 1.1, 2 }, Alpha = { 0, 0.1 }, Emission = 0, Lit = 0.7, Colors = { WHITE }, ZOffset = 0.2, Count = { [0] = 1, 1, 2, 3 } },
-			Past = { Asset = "SeaTorn", Flipbook = 4, Velocity = true, Squash = 0.8, Life = { 0.16, 0.3 }, Speed = { 60, 105 }, Spread = 13, Drag = 5, Rise = -14, Size = { 2, 3.8 }, Alpha = { 0, 0.1 }, Emission = 0, Lit = 0.7, Colors = { WHITE }, ZOffset = 0, Count = { [0] = 1, 1, 2, 2 } },
-			Skin = { Asset = "SeaTorn", Flipbook = 4, Velocity = true, Squash = 1.2, Life = { 0.08, 0.14 }, Speed = { 90, 150 }, Spread = 3, Drag = 5, Rise = -14, Size = { 1.2, 2.2 }, Alpha = { 0, 0.1 }, Emission = 0, Lit = 0.7, Colors = { WHITE }, ZOffset = 0.5, Count = { [0] = 1, 1, 2, 2 } },
+			Past = { Asset = "SeaTorn", Flipbook = 4, Velocity = true, Squash = 0.8, Life = { 0.16, 0.3 }, Speed = { 24, 44 }, Spread = 24, Drag = 8, Rise = -14, Size = { 2, 3.8 }, Alpha = { 0, 0.1 }, Emission = 0, Lit = 0.7, Colors = { WHITE }, ZOffset = 0, Count = { [0] = 1, 1, 2, 2 } },
+			Skin = { Asset = "SeaTorn", Flipbook = 4, Velocity = true, Squash = 1.2, Life = { 0.08, 0.14 }, Speed = { 50, 80 }, Spread = 3, Drag = 9, Rise = -14, Size = { 1.2, 2.2 }, Alpha = { 0, 0.1 }, Emission = 0, Lit = 0.7, Colors = { WHITE }, ZOffset = 0.5, Count = { [0] = 1, 1, 2, 2 } },
 			Peak = { Asset = "SeaTorn", Flipbook = 4, Velocity = true, Squash = 0.75, Life = { 0.4, 0.75 }, Speed = { 34, 82 }, Spread = 4, Drag = 1.6, Rise = -52, Size = { 2.2, 3.6 }, Alpha = { 0, 0.1 }, Emission = 0, Lit = 0.7, Colors = { WHITE }, ZOffset = 0, Count = { [0] = 1, 1, 1, 1 } },
 			Up = { Asset = "SeaTorn", Flipbook = 4, Velocity = true, Squash = 0.65, Life = { 0.35, 0.6 }, Speed = { 18, 48 }, Spread = 4, Drag = 1.6, Rise = -52, Size = { 2.4, 3.8 }, Alpha = { 0, 0.1 }, Emission = 0, Lit = 0.7, Colors = { WHITE }, ZOffset = 0, Count = { [0] = 1, 1, 1, 1 } },
 			Low = { Asset = "SeaTorn", Flipbook = 4, Velocity = true, Squash = 0.4, Life = { 0.25, 0.42 }, Speed = { 8, 24 }, Spread = 4, Drag = 1.6, Rise = -52, Size = { 2, 3 }, Alpha = { 0, 0.1 }, Emission = 0, Lit = 0.7, Colors = { S.SeaShade }, ZOffset = 0, Count = { [0] = 1, 1, 1, 1 } },
@@ -179,7 +179,7 @@ return {
 		Fall = {
 			High = 34, Behind = 0.6, Hush = 0.12, Drops = 0.07, Stays = 0.44, Leaves = 0.24, Tint = WHITE,
 			Layers = {
-				{ Picture = "HolyShaft", From = 0, Wide = 8.5, Emission = { 0.06, 0.6 }, Bright = { 0.95, 0.9 }, Alpha = 0.05, Z = -1.2 },
+				{ Picture = "HolyShaft", From = 0, Wide = 6.8, Emission = { 0.06, 0.6 }, Bright = { 0.95, 0.9 }, Alpha = 0.05, Z = -1.2 },
 				{ Picture = "HolyFall", From = 1, Wide = 4.2, Emission = { 0.3, 1 }, Bright = { 1.2, 1 }, Alpha = 0.1, Z = -0.6, Runs = 3, Tiles = 0.3 },
 				{ Picture = "HolyShaft", From = 2, Wide = 4.5, Emission = { 0.2, 0.8 }, Bright = { 1, 0.8 }, Alpha = 0.72, Z = 2.2 }, -- a breath of it in front of them
 			},
@@ -267,7 +267,7 @@ return {
 		Wind = { Parts = { [0] = 2, 3, 4, 4 }, Segments = { [0] = 5, 6, 8, 8 }, Picture = 8, Emission = 0.05 }, -- one ribbon of it; studs one picture is long
 		Circle = { Most = { [0] = 1, 2, 3, 4 }, PerHit = { [0] = 1, 1, 1, 2 }, High = { 2.3, 4, 1.1, 3.2 }, Tilt = { 0.8, -0.9, -0.5, 1.5 }, Far = { 2.4, 2.1, 2.9, 3 }, Half = 2.2, Wide = 2.6, Speed = 11, Comes = 0.25, Dies = 0.4 }, -- half the arc in radians; studs a second
 		Shut = { Time = 0.3, Far = 0.5, Faster = 2.5 }, -- the last blow: seconds until it is shut round them, how near it comes, how much faster it flies
-		River = { Count = { { [0] = 0, 1, 2, 2 }, { [0] = 1, 3, 4, 5 } }, Far = { 3.5, 20 }, Fan = 8, High = 15, Wide = { 1.9, 5 }, Lives = { 0.42, 1.05 }, Head = 0.55, Tail = 0.3, Turns = 0.8, Speed = 34 }, -- by a hit, after the last one
+		River = { Count = { { [0] = 0, 1, 2, 2 }, { [0] = 1, 3, 4, 5 } }, Far = { 2, 7 }, Fan = 5, High = 19, Wide = { 1.9, 5 }, Lives = { 0.42, 1.05 }, Head = 0.55, Tail = 0.3, Turns = 0.8, Speed = 34 }, -- by a hit, after the last one
 		Send = { Strength = 1, Size = 4, Seconds = 0.8 },
 		Puffs = {
 			Petal = { Asset = "NaturePetal", Flipbook = 4, Life = { 0.6, 1.1 }, Speed = { 8, 20 }, Spread = 38, Drag = 4, Rise = -5, Size = { 0.36, 0.3 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.05, Lit = 0.7, Turn = 200, Colors = { WHITE }, ZOffset = 0.4, Count = { [0] = 5, 12, 22, 30 } },
@@ -290,7 +290,7 @@ return {
 		},
 		Bound = { -- straight lines through them: ruled on one side, in pieces on the other (owner, Dec 30: the primordials' bounds, entropy)
 			Count = { { [0] = 1, 1, 1, 2 }, { [0] = 1, 1, 1, 1 }, { [0] = 1, 1, 2, 2 }, { [0] = 2, 3, 4, 5 } }, Most = { [0] = 4, 6, 8, 10 }, -- new ones per hit; at once
-			Long = 18, Before = 7.5, Wide = 1.9, Picture = 29, Draws = 0.06, Up = 0.16, -- studs: whole, how much of it before them, picture; seconds to draw it; how much it climbs
+			Long = 10, Before = 4.5, Wide = 1.9, Picture = 29, Draws = 0.06, Up = 0.16, -- studs: whole, how much of it before them, picture; seconds to draw it; how much it climbs
 			Leans = { { 0.1, 0.15, 0 }, { -0.42, 0.3, 0.5 }, { 0.5, 0.45, -0.3 }, { -0.12, 0.85, 0.9 }, { 0.3, -0.2, -1 }, { -0.62, 0.2, 0.2 }, { 0.72, 0.5, 0.1 } }, -- up, behind them, studs higher
 			Runs = { 0.3, 2 }, Jumps = 0.1, Turns = 0.14, Snap = 0.1, Over = 0.12, -- how fast the disorder climbs (shares of its way a second, before and in the last blow), in jerks; seconds: they turn one way, are pulled through; the last ones come one after another
 		},
@@ -328,11 +328,11 @@ return {
 		Knees = { 0.25, 0.42, 0.6, 1.15 }, KneesFor = 0.45, -- studs they sink under the first, second, third hit, the last one; seconds
 		Load = { Count = { { [0] = 0, 3, 6, 8 }, { [0] = 0, 3, 7, 10 }, { [0] = 0, 4, 8, 11 } }, Size = { { 0.5, 0.75 }, { 0.65, 1 }, { 0.85, 1.3 } }, Out = { 0.22, 0.42, 0.68 }, Along = { 0.62, 1.04 }, Rises = 0.34, Late = 0.012, Lifts = 1.6, Slams = 0.05, Breaks = 0.6, Lasts = 1.6, Swells = 0.28 }, -- stones the blade draws to itself per hit, their size, how far from the steel they lock and between which shares of it; seconds they take, how high they hang first; until the mass strikes the ground, until its pieces are gone; how long the weapon keeps them
 		Answers = { 0, 0.62, 0.85 }, -- how big the ground that rises is at the second and the third hit
-		Shove = { Count = { [0] = 1, 2, 3, 4 }, Far = { 4.5, 6, 7.5 }, Wide = { 3, 3.9, 4.8 }, Lasts = 0.26 }, -- a light hit: pressed air goes through them and on
-		Slam = { Falls = 0.05, Down = { [0] = 1, 2, 3, 4 }, Ahead = { [0] = 1, 1, 3, 3 }, Wide = 6.4, Far = 12, Lasts = 0.4, Dark = 0.45 }, -- the last hit: down with the blade, then away over the ground
+		Shove = { Count = { [0] = 1, 2, 3, 4 }, Far = { 3.2, 3.7, 4.2 }, Wide = { 3, 3.9, 4.8 }, Lasts = 0.26 }, -- a light hit: pressed air goes through them and on
+		Slam = { Falls = 0.05, Down = { [0] = 1, 2, 3, 4 }, Ahead = { [0] = 1, 1, 3, 3 }, Wide = 5.4, Far = 5, Lasts = 0.3, Dark = 0.45 }, -- the last hit: down with the blade, then away over the ground
 		Crater = { Size = { 2.4, 3.6, 4.8, 9.5 }, Alpha = 0.04, Pace = 26, Stays = 1.3, Heals = 0.6 },
-		Ring = { Size = { 3.6, 4.6, 5.6, 11 }, Seconds = { 0.24, 0.42 }, Alpha = 0.15 },
-		Blocks = { Rows = { { Out = 2.7, Big = 0.8, Count = { [0] = 0, 3, 5, 6 } }, { Out = 5, Big = 1.2, Count = { [0] = 0, 3, 5, 7 } }, { Out = 7.4, Big = 1.15, Count = { [0] = 0, 0, 4, 6 } } }, Fan = 2.5, Apart = 0.05, Most = { [0] = 0, 18, 46, 72 }, Size = { 1.2, 2.2 }, Lean = { 38, 62 }, Rises = 0.07, Color = S.ForceEarth, Stone = S.ForceEarth:Lerp(Color3.fromRGB(128, 124, 118), 0.55), Dark = S.ForceDeep, Material = Enum.Material.SmoothPlastic, Rest = 0.8, Sinks = 0.45 },
+		Ring = { Size = { 3.6, 4.4, 5, 6.5 }, Seconds = { 0.24, 0.42 }, Alpha = 0.15 },
+		Blocks = { Rows = { { Out = 2.7, Big = 0.8, Count = { [0] = 0, 3, 5, 6 } }, { Out = 3.9, Big = 1.2, Count = { [0] = 0, 3, 5, 7 } }, { Out = 5, Big = 1.15, Count = { [0] = 0, 0, 4, 6 } } }, Fan = 2.5, Apart = 0.05, Most = { [0] = 0, 18, 46, 72 }, Size = { 1.2, 2.2 }, Lean = { 38, 62 }, Rises = 0.07, Color = S.ForceEarth, Stone = S.ForceEarth:Lerp(Color3.fromRGB(128, 124, 118), 0.55), Dark = S.ForceDeep, Material = Enum.Material.SmoothPlastic, Rest = 0.8, Sinks = 0.45 },
 		Screen = { From = 1, Near = 35, Far = 70, Dark = { -0.08, 0.1, -0.3 }, DarkNight = { -0.02, 0.05, -0.2 }, Hard = { 0, 0, 0 }, HardNight = { 0, 0, 0 }, After = { 0, 0, 0 }, Tint = Color3.new(0.95, 0.97, 1) },
 		Send = { Strength = 1, Size = 7.5, Seconds = 1.2 },
 		Puffs = {
@@ -352,7 +352,7 @@ return {
 			Layers = { { Picture = "PlainBand", Tint = S.Cut, Dull = 0.25, Emission = 0.1, Wide = 2.1, Out = 0.05, Alpha = 0, Ends = 1.4, Z = 0, Flow = 0 } },
 		},
 		Line = { Tint = S.Cut, Night = 0.15, Emission = 0.2, Long = 3.1, Wide = 0.34, Shoots = 0.034, Holds = 0.05, Life = 0.18, Bits = { [0] = 0, 2, 3, 5 }, Flies = { 1.6, 3.6 }, Bit = { 0.5, 1.1 } }, -- half its length in studs, seconds until it breaks and until it is gone, splinters
-		Flight = { From = 1, Far = 5.2, Half = 1.9, Wide = 1.3, Life = 0.3, Mows = 1.5, Segments = { [0] = 6, 8, 10, 12 } }, -- the cut that flies on behind them: studs, half its length, seconds, studs between two tufts of grass it throws up
+		Flight = { From = 1, Far = 2.4, Half = 1.9, Wide = 1.3, Life = 0.24, Mows = 1.1, Segments = { [0] = 6, 8, 10, 12 } }, -- the cut that flies on behind them: studs, half its length, seconds, studs between two tufts of grass it throws up
 		Send = { Strength = 0.45, Size = { 3, 5.5 } },
 		Puffs = {
 			Dust = { Asset = "Dust", Lit = true, Life = { 0.35, 0.65 }, Speed = { 4, 9 }, Spread = 20, Drag = 5, Rise = -3, Size = { 0.6, 1.7 }, Alpha = { 0.5, 1 }, Emission = 0, Colors = { DUST }, ZOffset = 0.2, Count = { [0] = 1, 1, 1, 1 } },
