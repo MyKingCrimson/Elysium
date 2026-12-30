@@ -1,9 +1,10 @@
 """Shaqum, the White Silence. A bobbit worm of the northern ice: a hundred and more glassy rings, a fan of bristles on each side of every one, coming up
-through the floe without a sound. Blind; five stiff banded feelers stand up and listen. The jaw is a goblin shark's, thrown out of the skull on sinew."""
+through the floe without a sound. Blind; five soft banded feelers grope ahead of her. The jaw is a goblin
+shark's, thrown out of the skull on sinew, between two sickles that shut sideways like a trap."""
 from lk import *
 from lotan import ray
 WH=ramp('#1f2a35 #475766 #7f909c #aebbc1 #d3dadb #eaebe6 #faf8f1'); EAR=ramp('#231c2c #4a3c50 #7d6876 #b29a9d #ddcbc3 #f3e9df'); INK=hx('#141a22'); LIT=hx('#a9ecf5'); HORN=ramp('#3a3f47 #747a7e #aeb0ab #d8d4c6 #f1ecdd'); BONE=ramp('#5f5a55 #98907f #c7bea6 #e6dfca #f8f4e6')
-def R(s): return np.interp(s,[0,4,10,24,60,100,132,150],[4.7,5.3,5.6,6.1,6.0,5.0,3.0,.25])
+def R(s): return np.interp(s,[0,4,10,24,60,100,132,150],[6.35,6.5,6.6,6.5,6.0,5.0,3.0,.25])
 RING=1.95
 def sec(a,s):
     c,n=np.cos(a),np.sin(a); ab=np.minimum(a,2*np.pi-a); u=(s/RING)%1; puff=np.sin(np.pi*u)**.6; f=.93+.095*puff-.03*np.exp(-(ab/.16)**2)+.05*np.exp(-((ab-1.62)/.22)**2)*puff; return n*f*1.10,np.where(c<-.72,-.72+(c+.72)*.45,c)*f
@@ -27,7 +28,7 @@ def bristles(M,T,s0=3.,s1=138.):
 def head(M,X):
     """a goblin shark's face behind a blade of a snout: sunken, all bone, skin drawn tight over eye pits that have closed; X = where she listens"""
     E_=X; X=X.then((.9,0,-.1),np.eye(3),1.5)
-    C=Clay((-3.2,-3.0,-3.0),(7.3,3.0,3.4),.115); C.ball((-1.0,0,.35),(2.0,1.75,2.05),.5); C.cone((0,0,.95),(3.1,0,.80),1.40,.92,.6,sq=(1,.95,1.0)); C.cone((2.6,0,.85),(6.9,0,.60),.95,.10,.7,sq=(1,.95,.62)); C.cone((-.8,0,2.15),(3.2,0,1.50),.26,.12,.22)
+    C=Clay((-3.2,-3.0,-3.0),(7.3,3.0,3.4),.115); C.ball((-1.0,0,.35),(2.0,1.75,2.05),.5); C.cone((0,0,.95),(3.1,0,.80),1.40,.92,.6,sq=(1,.95,1.0)); C.cone((2.3,0,.88),(4.1,0,.62),1.05,.62,.7,sq=(1,1.25,.46)); C.cone((3.9,0,.64),(5.55,.10,.34),.60,.13,.35,sq=(1,1.25,.42)); C.ball((4.5,.78,.60),(.42,.20,.4),.12,cut=True); C.ball((3.6,-.98,.62),(.30,.16,.4),.10,cut=True); C.cone((-.8,0,2.15),(3.2,0,1.50),.26,.12,.22)
     C.cone((-.6,0,-.35),(2.6,0,-.05),1.45,.62,.7,sq=(1,.98,1.0))
     for s in (1,-1):
         C.cone((-.9,s*1.55,1.45),(2.2,s*.72,1.30),.30,.14,.45); C.cone((-.9,s*1.50,.10),(2.6,s*.86,.0),.34,.16,.55)                  # brow and cheekbone stand out
@@ -36,7 +37,7 @@ def head(M,X):
     C.F=np.maximum(C.F,-(C.X[...,2]+1.02+.08*np.sin(C.X[...,0]*5))-np.where(C.X[...,0]>.2,0,9)).astype('f')
     def f(q,n,sh):
         x,y,z=q.T; w=wob(q,1.2); w2=wob(q,3.,2); a=np.abs(y); t=.80+.06*w+.03*w2+.08*n[:,2]-.34*(x<-.9); pit=np.hypot((x-.75)/1.12,(z-.78)/.56); so=(pit<1)&(a>.45); t[so]-=.34; ra=np.arctan2((z-.78)*2,x-.75); fo=so&(tri(ra*2.2+.25*w)>.70)&(pit>.25); t[fo]-=.17; li=so&(np.abs(z-.78-.10*np.sin((x-.75)*2.2))<.085*np.clip(1.35-np.abs(x-.75)*1.7,0,1)); ck=np.abs(np.sin(1.9*x+2.7*z+2.*w))<.045; t[ck]-=.18; c=tone(WH,t); c[li]=INK
-        cr=(n[:,2]>.35)&(w+.5*w2>.12)&(x<4.6); c[cr]=tone(WH,.46+.10*w2)[cr]; lp=(z<-.42+.10*w2)&(x>.1); c[lp]=tone(EAR,.36+.10*w-.18*(tri(x*2.4+.3*w)>.72))[lp]; un=(n[:,2]<-.6)&(z<-.8); c[un]=EAR[0]*.55; return c*(1-.72*sh**1.05)[:,None],np.zeros(len(q))
+        cr=(n[:,2]>.35)&(w+.5*w2>.12)&(x<3.4); c[cr]=tone(WH,.46+.10*w2)[cr]; lp=(z<-.42+.10*w2)&(x>.1); c[lp]=tone(EAR,.36+.10*w-.18*(tri(x*2.4+.3*w)>.72))[lp]; un=(n[:,2]<-.6)&(z<-.8); c[un]=EAR[0]*.55; return c*(1-.72*sh**1.05)[:,None],np.zeros(len(q))
     put(M,C,3600,X,f,.14); sf=lambda p,u,v,uu=0:(tone(EAR,.52-.25*(tri(u*3.5+.3*wob(p,1.))>.72)-.12*np.abs(v-.5)),np.zeros(len(p)))
     # the jaws: thrown forward out of the face on their own arch of gristle
     up_=X.then((2.25,0,-1.80),rot(0,-10),1.); lo_=X.then((1.55,0,-2.25),rot(0,-50),1.)
@@ -59,17 +60,25 @@ def head(M,X):
     for s in (1,-1):
         sinews(M,[X((x,s*(1.30-.17*x),-.62)) for x in (-.1,.7,1.5,2.3,2.9)],[up_((x,s*float(np.interp(x,[0,1.6,3.5],[1.12,.95,.24])),.16)) for x in (-.4,.6,1.5,2.3,3.0)],[(u+.015*s,v,r*.50*X.k,sg*1.25,k) for u,v,r,sg,k in SI],sn,unit(V(0,0,-1)+X.d(V(-.3,s*.6,0))),.30,.07)          # sinew that throws the jaw forward
         strands(M,np.array([up_((x,s*np.interp(x,[0,1.6,3.5],[1.0,.88,.3]),-.15)) for x in (-.4,.6,1.6,2.6)]),np.array([lo_((x,s*np.interp(x,[0,1.6,3.5],[1.0,.88,.3]),.15)) for x in (-.4,.6,1.6,2.6)]),10,.045*X.k,.08,41+s,lambda p,u,h,n:(tone(WH,.8+.0*u),np.zeros(len(p))))
+    # and the worm's own: two dark sickles that stand open to both sides of the thrown jaws, and shut like a trap
+    for s in (1,-1):
+        sk=[X(q) for q in ((.2,s*1.45,-1.0),(1.5,s*2.35,-1.25),(3.0,s*3.25,-1.55),(4.8,s*3.35,-1.95),(6.2,s*2.55,-2.25),(7.0,s*1.35,-2.45))]; c=[(*q,r_*X.k) for q,r_ in zip(sk,(.52,.44,.50,.40,.26,.02))]
+        limb(M,c,lambda p,u,h,n:(tone(HORN,.05+.16*u+.07*wob(p,1.2)+.22*(np.abs(h-.35)<.05)-.06*(tri(u*9+.3*wob(p,.9))>.80)),np.zeros(len(p))),34,11,.11); cv=curve(c,60)
+        for i in range(11):
+            k=16+4*i; P=cv[k,:3]; tg=unit(cv[k+1,:3]-cv[k-1,:3]); inn=X.d(V(0,-s,0)); inn=unit(inn-tg*(inn@tg)); tooth(M,P+inn*cv[k,3]*.55,unit(inn+tg*.25-X.d(V(0,0,1))*.12),(.95 if i%3==0 else .55)*(1-.03*i)*X.k,.13*X.k,HORN[4],HORN[1],tg,.09)
+        sinews(M,[X((.9-.3*i,s*(1.45-.02*i),-.35-.25*i)) for i in range(4)],[V(*cv[9+5*i,:3]) for i in range(4)],[(.0,.05,.05*X.k,.10,0),(.25,.35,.10*X.k,.08,0),(.5,.55,.035*X.k,.2,1),(.7,.8,.08*X.k,.10,2),(1.,.95,.045*X.k,.15,0)],sn,bury=.2)
     G=Clay((-.6,-1.2,-2.4),(1.4,1.2,-.4),.1); G.ball((.35,0,-1.4),(.45,.95,.75),.1); put(M,G,160,X,lambda q,n,sh:(np.tile(EAR[0]*.32,(len(q),1)),np.zeros(len(q))),.16)     # the dark of the throat
     # the collar: her first three rings, rolled up round the skull like a sleeve, so bone and worm are one animal
-    for q,(x,r_,w_) in enumerate(((-.55,1.98,.62),(-1.35,2.16,.66),(-2.2,2.24,.66))):
+    for q,(x,r_,w_) in enumerate(((-.50,1.86,.60),(-1.20,1.97,.60),(-1.90,2.02,.60))):
         an=np.linspace(0,2*np.pi,40,endpoint=False); pf=[(-.95,.80),(-.62,1.0),(0,1.07),(.60,1.0),(.92,.72),(.80,.42)]; Q=np.array([[X(V(x+dx*w_+.10*math.sin(3*a+q),math.sin(a)*r_*k_*1.02,.28*(1-.0*q)-.25+math.cos(a)*r_*k_*(.98 if math.cos(a)>0 else 1.08))) for a in an] for dx,k_ in pf]); UV=np.stack(np.meshgrid(np.linspace(0,1,6),an/(2*np.pi),indexing='ij'),-1)
         def cp(p,x_,n,q=q): v=x_[:,1]; ab=np.minimum(v,1-v)*2*np.pi; w=wob(p,.5,q); w2=wob(p,1.4,2); t=.62+.06*w2-.40*ss(1.15,.25,ab+.22*w)-.20*ss(.72,1.,x_[:,0])-.12*(np.abs(np.sin(ab*13+2*w))<.10); return tone(WH,t),np.zeros(len(p))
         M.grid(Q,UV,cp,close=True,both=True,cell=.13,soft=True)
-    for i,(y,z,l,sp) in enumerate(((0,1.95,3.0,0),(.62,1.80,4.0,.35),(-.62,1.80,4.0,-.35),(1.18,1.35,3.4,.85),(-1.18,1.35,3.4,-.85))):          # five blunt banded feelers of the worm, stiff, held up to listen
-        b=V(.15-.35*abs(y),y,z-.30); d=unit(V(.42-.2*abs(y),sp,1.0)); c=ray(X(b),X.d(d),X.d(V(1,0,0)),l*(1.35,1.15,.9,1.2,1.0)[i]*X.k,.25*X.k,(1.0,-.8,1.2,.9,-1.0)[i]); limb(M,c,lambda p,u,h,n:(tone(WH,np.where(tri(u*4.5)>.52,.80,.14)),np.zeros(len(p))),18,8,.12)
+    # five banded feelers of the worm, low round the mouth, soft: they reach ahead and grope for the ship
+    for i,m in enumerate(([(1.0,1.45,-.10),(1.6,2.9,.35),(2.9,4.3,.1),(4.6,5.0,-1.1),(6.2,4.8,-1.9),(7.4,4.2,-1.6)],[(1.0,-1.45,-.10),(1.4,-3.0,.25),(2.5,-4.5,-.3),(4.0,-5.3,-1.7),(5.6,-5.2,-2.9),(6.9,-4.5,-3.0)],[(.4,1.40,-1.5),(.9,2.3,-2.9),(1.5,2.6,-4.9),(2.9,2.3,-6.5),(4.4,2.4,-7.0),(5.6,2.7,-6.4)],[(.4,-1.40,-1.5),(.6,-2.4,-3.1),(.9,-2.7,-5.3),(2.0,-2.5,-7.3),(3.5,-2.1,-8.2),(4.8,-2.0,-7.9)],[(.9,0,-2.2),(1.6,-.2,-3.8),(1.9,-.3,-5.7),(2.9,.1,-7.4),(4.1,.4,-7.9),(5.0,.4,-7.4)])):
+        limb(M,[(*X(q),k*X.k) for q,k in zip(m,(.27,.19,.165,.13,.085,.02))],lambda p,u,h,n:(tone(WH,np.where(tri(u*11+.25*wob(p,.6))>.52,.74,.15)-.08*u),np.zeros(len(p))),34,9,.12)
 def build(M,ctl,look_):
-    T=Trunk(ctl,int(150/RING*5)+1,30,R,sec,up=V(-1,0,0) if abs(unit(V(*ctl[1])-V(*ctl[0]))[2])>.75 else V(0,0,1)); T.draw(M,hide,.19); P,t,N,S,r=T.at(0); f=unit(V(*look_)); up=unit(N*.6-t-f*((N*.6-t)@f)) if abs(t[2])>.6 else unit(N-f*(N@f)); X=Xf(P+f*3.4,np.stack([f,np.cross(up,f),up],1),2.35); head(M,X); bristles(M,T); return X
-UP=[(5,-1.5,36.5),(1,-.4,38.6),(-4.4,1,37.4),(-8.4,2.4,31.5),(-9,3.2,23.5),(-6,3,14.5),(-2.4,1.4,6),(-1.4,0,-3),(2,6,-12),(11,20,-10),(19,31,0),(25,37,10.5),(33,41,14.5),(41,42,10),(47,41,0),(53,40,-10),(62,40,-13)]
+    T=Trunk(ctl,int(150/RING*5)+1,30,R,sec,up=V(-1,0,0) if abs(unit(V(*ctl[1])-V(*ctl[0]))[2])>.75 else V(0,0,1)); T.draw(M,hide,.17); P,t,N,S,r=T.at(0); f=unit(V(*look_)); up=unit(N*.6-t-f*((N*.6-t)@f)) if abs(t[2])>.6 else unit(N-f*(N@f)); X=Xf(P+f*4.2,np.stack([f,np.cross(up,f),up],1),2.35); head(M,X); bristles(M,T); return X
+UP=[(7,-2,33.5),(2.5,-1,32.8),(-3,.3,30),(-8,1.6,24.5),(-11.5,2.4,17),(-13.5,3,8),(-14.5,3.2,-2),(-13,6,-11),(-4,14,-16),(8,22,-12),(19,31,0),(25,37,10.5),(33,41,14.5),(41,42,10),(47,41,0),(53,40,-10),(62,40,-13)]
 SW=[(42,0,2),(32,0,3.2),(20,1,1.5),(8,2,-1.5),(-6,1.5,-2),(-20,-1,1),(-34,-3,3),(-48,-3,1),(-62,0,-1.5),(-76,3,0),(-90,4,3),(-104,2,3)]
 def floes(E,mm):
     G=Mesh(); rng=np.random.default_rng(5)

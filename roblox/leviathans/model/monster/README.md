@@ -41,6 +41,7 @@ The owner approved the look and size of round 6 and asked for more of it. No `tu
 Nuru and Labbu are approved as they stand in round 7. The other three changed on the owner's word:
 
 - `kishar.py`: a giant crab and lobster (eight arched legs, door mouth, crusher and cutter, lobster tail) with the ruined town on the back. She is built facing +x and turned as an object in `dread.py` (`YAW`, `AT`). `kishar_turtle.py` is the old turtle; only its houses, trees and colours are still used.
-- `shaqum.py`: an arctic bobbit worm, `RING` units long each ring, `bristles` on both sides, five banded feelers, the goblin shark's jaw thrown further out. The old ear, tusk and arms are gone.
-- `lotan.py`: a moray's head painted with the body's own `hide`, one low fin from nape to sail. The old skull, crest and back plates are gone.
+- `shaqum.py`: an arctic bobbit worm, `RING` units long each ring, `bristles` on both sides, the body as thick as the head. Goblin shark's jaw thrown out on sinew, between two sickles that shut sideways; blunt blade of a snout; five soft banded feelers low round the mouth. The old ear, tusk and arms are gone.
+- `lotan.py`: a moray's head painted with the body's own `hide`: short, humped behind the eyes, three gill holes, feelers at the corners of the jaw. Belly of loose folded skin (no plates), one low fin from nape to sail, `ribbon` for a tail (no fluke). `paddle` is no longer used.
+- What reads as DRAGON and must stay out: horns, swept crests, a thin arched neck, a long snout with nose whiskers, a ladder of belly plates, a forked bat-wing tail.
 - Coarse tests side by side: `DET=2.6`, scale .55, three at a time.
