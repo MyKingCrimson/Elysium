@@ -262,10 +262,10 @@ Config.Clear = {
 	Shape = 0.3, Dim = 0.4, Unlit = 0.42, Dusk = { 5.4, 7 }, Glow = 0.4, Cluster = { 34, 0.12 }, Violet = 0.55, Breath = { 90, 6 }, Spots = 24, Slide = 1.5, Halo = 0.85, Shine = 0.86, Gloom = 1, Veil = { 0.34, 0.35 }, Feather = { 2, 0.1 }, Bend = 0.3, Through = 0.48, FromBelow = 0.55,
 }
 
--- Light painted into the water's colours (SeaLight). Sky = strength of the mirrored sky and SkyMost its limit, Rough = ripples too small for the grid,
+-- Light painted into the water's colours (SeaLight). Sky = strength of the mirrored sky and SkyMost its limit, Rough = ripples too small for the grid, Wet = in the hardest rain: that roughness, and how much of the mirrored sky and of the sun's road is lost,
 -- Through = light inside a thin crest, ThroughSun = more of it with the sun behind.
 Config.Light = {
-	Sky = 0.85, SkyMost = 0.24, Rough = 0.035, Through = 0.8, ThroughSun = 1,
+	Sky = 0.85, SkyMost = 0.24, Rough = 0.035, Wet = { 0.16, 0.35, 0.8 }, Through = 0.8, ThroughSun = 1,
 	-- the broken path of light under the sun: Wide = half its width as an angle, Near = studs it is wide at the eye, Close = it fades out right in front of the eye, Across and Along = size of its pieces in cells of the grid,
 	-- Soft = how soft their edges are, Most = how much light it adds (the strokes on top are SeaGlint's), Hollow = what is left of it where a wave turns away from the sun
 	Path = { Wide = 0.15, Near = 7, Close = { 18, 90 }, Across = 5.5, Along = 2, Soft = 0.3, Drift = 0.35, Most = 0.2, Low = 0.7, Hollow = 0.3, Fade = { 1500, 2040 } },
@@ -2843,7 +2843,7 @@ local sqrt, max, min, abs, clamp = math.sqrt, math.max, math.min, math.abs, math
 
 -- toward / away / high: the sky low beside the sun, low on the other side, and overhead. sun: colour of its road. r, g, b in 0..1
 export type Hour = { hour: number, toward: { number }, away: { number }, high: { number }, sun: { number }, road: number }
-export type Air = { toward: { number }, away: { number }, high: { number }, sun: { number }, road: number, x: number, y: number, z: number, fx: number, fz: number, low: number, grey: number, rain: { number }?, rainTone: { number }? }
+export type Air = { toward: { number }, away: { number }, high: { number }, sun: { number }, road: number, x: number, y: number, z: number, fx: number, fz: number, low: number, grey: number, wet: number?, rain: { number }?, rainTone: { number }? }
 
 local function smooth(a: number): number
 	a = clamp(a, 0, 1)
@@ -2918,9 +2918,12 @@ function SeaLight.shade(air: Air, vx: number, vy: number, vz: number, nx: number
 	b += (gb - b) * lit
 	-- what the water mirrors: small ripples the grid cannot hold keep it from ever becoming a clean mirror
 	local rx, ry, rz = 2 * facing * nx - vx, abs(2 * facing * ny - vy), 2 * facing * nz - vz
-	local slant = 1 - sqrt(facing * facing * (1 - LIGHT.Rough) + LIGHT.Rough)
+	-- rain beats the ripples rough: the mirror goes dull
+	local wetness = air.wet or 0
+	local coarse = LIGHT.Rough + (LIGHT.Wet[1] - LIGHT.Rough) * wetness
+	local slant = 1 - sqrt(facing * facing * (1 - coarse) + coarse)
 	local s2 = slant * slant
-	local mirror = min((0.02 + 0.98 * s2 * s2 * slant) * LIGHT.Sky, LIGHT.SkyMost) * (1 - 0.7 * foam) * own
+	local mirror = min((0.02 + 0.98 * s2 * s2 * slant) * LIGHT.Sky, LIGHT.SkyMost) * (1 - 0.7 * foam) * own * (1 - LIGHT.Wet[2] * wetness)
 	local side = (rx * air.fx + rz * air.fz) / max(sqrt(rx * rx + rz * rz), 1e-4) * 0.5 + 0.5
 	side = side * side * side
 	local up = smooth(ry / 0.55)
@@ -2950,7 +2953,7 @@ function SeaLight.shade(air: Air, vx: number, vy: number, vz: number, nx: number
 	if path > 0 then
 		local P, S = LIGHT.Path, air.sun
 		local faces = smooth((nx * air.fx + nz * air.fz) * 5 + 0.1)
-		local road = min(path * air.road * P.Most, 1) * (P.Low + (1 - P.Low) * air.low) * (1 - 0.6 * foam) * (1 - clear * (1 - faces) * 0.9)
+		local road = min(path * air.road * P.Most, 1) * (1 - LIGHT.Wet[3] * wetness) * (P.Low + (1 - P.Low) * air.low) * (1 - 0.6 * foam) * (1 - clear * (1 - faces) * 0.9)
 		r, g, b = r + S[1] * road, g + S[2] * road, b + S[3] * road
 	end
 	return min(r, 1), min(g, 1), min(b, 1)
@@ -5448,6 +5451,7 @@ local function lightUp()
 	local here = if WeatherData and WeatherData.regionShare then WeatherData.regionShare(eye.X, eye.Z) else 0
 	local grey = math.max(math.clamp((Sea.rough(SeaClock.now()) - 1) / 0.5, 0, 1), here) * Config.Light.Grey
 	surface.air = SeaLight.air(hours, Lighting.ClockTime, sun.X, sun.Y, sun.Z, grey)
+	surface.air.wet = if WeatherData then math.clamp(WeatherData.current().Rain or 0, 0, 1) else 0
 	surface.eye = { eye.X, eye.Y, eye.Z }
 	local side: Vector3? = if SkySystem and SkySystem.rainSide then SkySystem.rainSide() else nil
 	if side then

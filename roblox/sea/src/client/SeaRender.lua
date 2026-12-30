@@ -251,6 +251,7 @@ local function lightUp()
 	local here = if WeatherData and WeatherData.regionShare then WeatherData.regionShare(eye.X, eye.Z) else 0
 	local grey = math.max(math.clamp((Sea.rough(SeaClock.now()) - 1) / 0.5, 0, 1), here) * Config.Light.Grey
 	surface.air = SeaLight.air(hours, Lighting.ClockTime, sun.X, sun.Y, sun.Z, grey)
+	surface.air.wet = if WeatherData then math.clamp(WeatherData.current().Rain or 0, 0, 1) else 0
 	surface.eye = { eye.X, eye.Y, eye.Z }
 	local side: Vector3? = if SkySystem and SkySystem.rainSide then SkySystem.rainSide() else nil
 	if side then

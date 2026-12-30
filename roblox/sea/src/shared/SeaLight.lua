@@ -12,7 +12,7 @@ local sqrt, max, min, abs, clamp = math.sqrt, math.max, math.min, math.abs, math
 
 -- toward / away / high: the sky low beside the sun, low on the other side, and overhead. sun: colour of its road. r, g, b in 0..1
 export type Hour = { hour: number, toward: { number }, away: { number }, high: { number }, sun: { number }, road: number }
-export type Air = { toward: { number }, away: { number }, high: { number }, sun: { number }, road: number, x: number, y: number, z: number, fx: number, fz: number, low: number, grey: number, rain: { number }?, rainTone: { number }? }
+export type Air = { toward: { number }, away: { number }, high: { number }, sun: { number }, road: number, x: number, y: number, z: number, fx: number, fz: number, low: number, grey: number, wet: number?, rain: { number }?, rainTone: { number }? }
 
 local function smooth(a: number): number
 	a = clamp(a, 0, 1)
@@ -87,9 +87,12 @@ function SeaLight.shade(air: Air, vx: number, vy: number, vz: number, nx: number
 	b += (gb - b) * lit
 	-- what the water mirrors: small ripples the grid cannot hold keep it from ever becoming a clean mirror
 	local rx, ry, rz = 2 * facing * nx - vx, abs(2 * facing * ny - vy), 2 * facing * nz - vz
-	local slant = 1 - sqrt(facing * facing * (1 - LIGHT.Rough) + LIGHT.Rough)
+	-- rain beats the ripples rough: the mirror goes dull
+	local wetness = air.wet or 0
+	local coarse = LIGHT.Rough + (LIGHT.Wet[1] - LIGHT.Rough) * wetness
+	local slant = 1 - sqrt(facing * facing * (1 - coarse) + coarse)
 	local s2 = slant * slant
-	local mirror = min((0.02 + 0.98 * s2 * s2 * slant) * LIGHT.Sky, LIGHT.SkyMost) * (1 - 0.7 * foam) * own
+	local mirror = min((0.02 + 0.98 * s2 * s2 * slant) * LIGHT.Sky, LIGHT.SkyMost) * (1 - 0.7 * foam) * own * (1 - LIGHT.Wet[2] * wetness)
 	local side = (rx * air.fx + rz * air.fz) / max(sqrt(rx * rx + rz * rz), 1e-4) * 0.5 + 0.5
 	side = side * side * side
 	local up = smooth(ry / 0.55)
@@ -119,7 +122,7 @@ function SeaLight.shade(air: Air, vx: number, vy: number, vz: number, nx: number
 	if path > 0 then
 		local P, S = LIGHT.Path, air.sun
 		local faces = smooth((nx * air.fx + nz * air.fz) * 5 + 0.1)
-		local road = min(path * air.road * P.Most, 1) * (P.Low + (1 - P.Low) * air.low) * (1 - 0.6 * foam) * (1 - clear * (1 - faces) * 0.9)
+		local road = min(path * air.road * P.Most, 1) * (1 - LIGHT.Wet[3] * wetness) * (P.Low + (1 - P.Low) * air.low) * (1 - 0.6 * foam) * (1 - clear * (1 - faces) * 0.9)
 		r, g, b = r + S[1] * road, g + S[2] * road, b + S[3] * road
 	end
 	return min(r, 1), min(g, 1), min(b, 1)
