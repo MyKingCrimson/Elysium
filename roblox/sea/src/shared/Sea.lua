@@ -1,14 +1,15 @@
 --!strict
 --!native
 -- Purpose: THE water. One pure function of place and server time for height, slope, current and tide (no instances).
--- Dependencies: SeaConfig, SeaField, SeaWhirl. Runs the same on server, client and in the offline Luau tool.
+-- Dependencies: SeaConfig, SeaField, SeaWhirl, SeaBeast. Runs the same on server, client and in the offline Luau tool.
 -- Public: height, sample, level, tide, depth, bed, shore, current, region, deepness, open, nextGreat, whirl, place + surface (drawing),
---         setClock, setRough, setDisturbances. t is always workspace:GetServerTimeNow().
+--         setClock, setRough, setDisturbances, setBeasts, beasts. t is always workspace:GetServerTimeNow().
 
 local here = script.Parent :: any
 local Config = require(here:WaitForChild("SeaConfig"))
 local Field = require(here:WaitForChild("SeaField"))
 local Whirl = require(here:WaitForChild("SeaWhirl"))
+local Beast = require(here:WaitForChild("SeaBeast"))
 
 local Sea = {}
 
@@ -72,6 +73,34 @@ end
 -- At most Config.MaxDisturbances records; replace the whole list when one starts or ends.
 function Sea.setDisturbances(list: { Disturbance })
 	disturbances = list
+end
+
+-- The leviathans near the surface, as records { who, path }; replace the whole list when one changes.
+local beasts: { Beast.Beast } = {}
+function Sea.setBeasts(list: { any })
+	local out = {}
+	for _, record in list do
+		local b = Beast.build(record)
+		if b and #out < Config.Beasts.Most then
+			table.insert(out, b)
+		end
+	end
+	beasts = out
+end
+
+function Sea.beasts(): { Beast.Beast }
+	return beasts
+end
+
+-- All of them together: rise, white water, what is left of the waves, how dark and smooth.
+local function beastly(x: number, z: number, t: number): (number, number, number, number)
+	local y, foam, calm, dark = 0, 0, 1, 0
+	for _, b in beasts do
+		local by, bf, bc, bd = Beast.at(b, x, z, t)
+		y += by
+		foam, calm, dark = max(foam, bf), calm * bc, max(dark, bd)
+	end
+	return y, foam, calm, dark
 end
 
 ---------------------------------------------------------------- tide
@@ -360,11 +389,17 @@ end
 -- Height of the visible surface at x, z (the waves' sideways motion is already undone).
 function Sea.height(x: number, z: number, t: number): number
 	prepare(x, z, t)
+	local by = 0
+	if #beasts > 0 then
+		local _, calm
+		by, _, calm = beastly(x, z, t)
+		pHush *= calm
+	end
 	local _, ox, oz = swell(x, z, 0)
 	_, ox, oz = swell(x - ox, z - oz, 0)
 	local y = swell(x - ox, z - oz, 0)
 	local s = shoreWaves(x, z)
-	return pTide + y + s + (if #disturbances > 0 then (disturbed(x, z, t)) else 0) + (if whirls(x, z) then (Whirl.shape(WHIRL, x, z, t)) else 0)
+	return pTide + y + s + by + (if #disturbances > 0 then (disturbed(x, z, t)) else 0) + (if whirls(x, z) then (Whirl.shape(WHIRL, x, z, t)) else 0)
 end
 
 -- Height, unit normal and velocity of the water there: y, nx, ny, nz, vx, vy, vz.
@@ -427,6 +462,11 @@ function Sea.current(x: number, z: number, t: number): (number, number)
 			cz += dx / r * turn - dz / r * turn * 0.35
 		end
 	end
+	for _, b in beasts do
+		local bx, bz = Beast.pull(b, x, z, t)
+		cx += bx
+		cz += bz
+	end
 	if whirls(x, z) then
 		local wx, wz = Whirl.current(WHIRL, x, z, t)
 		cx += wx
@@ -482,14 +522,22 @@ function Sea.mercy(place: Place, x: number, z: number, t: number): number
 end
 
 -- minL drops waves too short for the caller's grid. Returns y, sidewaysX, sidewaysZ, white water 0..1,
--- depth of the water there (waves included), fold of the swell 0..1, the great wave's lift, still water depth.
-function Sea.surface(place: Place, x: number, z: number, t: number, minL: number): (number, number, number, number, number, number, number, number)
+-- depth of the water there (waves included), fold of the swell 0..1, the great wave's lift, still water depth, how much a leviathan smooths it, her own share of the rise.
+function Sea.surface(place: Place, x: number, z: number, t: number, minL: number): (number, number, number, number, number, number, number, number, number, number)
 	use(place, x, z, t)
 	local y, ox, oz, fold = swell(x, z, minL)
 	local s, foam, lift = shoreWaves(x, z)
 	local dy, df, bed = 0, 0, pBed
+	local by, dark = 0, 0
+	if #beasts > 0 then
+		local bf, calm
+		by, bf, calm, dark = beastly(x + ox, z + oz, t) -- where this corner stands
+		y, ox, oz, fold, df = y * calm, ox * calm, oz * calm, fold * calm, bf
+	end
 	if #disturbances > 0 then
-		dy, df = disturbed(x, z, t)
+		local foams
+		dy, foams = disturbed(x, z, t)
+		df = max(df, foams)
 	end
 	if whirls(x, z) then
 		local wy, wf = Whirl.shape(WHIRL, x, z, t, minL)
@@ -497,8 +545,8 @@ function Sea.surface(place: Place, x: number, z: number, t: number, minL: number
 		df = max(df, wf)
 		bed += wy -- its throat falls through the floor and is no shallow
 	end
-	y += pTide + s + dy
-	return y, ox, oz, max(foam, df), y - bed, fold, lift, pDepth
+	y += pTide + s + dy + by
+	return y, ox, oz, max(foam, df), y - bed, fold, lift, pDepth, dark, by
 end
 
 return Sea

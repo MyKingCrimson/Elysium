@@ -314,6 +314,44 @@ Config.Spray = { Count = { 3, 6, 10, 14 }, Range = 260, Foam = 0.45, Every = 0.2
 Config.Bounds = { x0 = -60000, x1 = 60000, z0 = -60000, z1 = 20000 }
 Config.MaxDisturbances = 8
 
+-- What the leviathans do to the water (SeaBeast). Lengths in studs, times in seconds, speeds in studs/s.
+-- Step = studs between two points of the curve, Cuts = pieces between two given places, Points = longest curve, Keys and Feet = most places and footfalls in a record, Most = leviathans at once, After = seconds the water needs to forget her.
+Config.Beasts = {
+	Step = 100, Cuts = 8, Points = 200, Keys = 40, Feet = 6, Most = 2, After = 30,
+	Look = { Own = 0.35, Dark = 0.46 }, -- share of the water she lifts that keeps its colour, how much darker the smooth water over her back is
+	Ring = { Speed = 84, Life = 26, Half = 900 }, -- a wave from where she came through: how fast, how long, where it has lost half its height
+	Boil = { Before = 5, Rest = 16, Dome = 0.3, Hole = 0.3, White = 2.2 }, -- seconds the sea rises before her, seconds it stays white after her, height and depth as shares of half her thickness, how far the white reaches
+	-- shows = depths of her back between which the surface begins to tell of her, reach = how far from her way anything happens; breach, plunge and wave = height of the rings when she comes out and goes in, and half their width;
+	-- length = nose to tail, thick = her thickest, girth = shares of it from nose to tail in equal steps, calm = share of the waves that die over her back, suck = depth of the trough behind her, drag = speed of the water that goes with her.
+	Kinds = {
+		-- a row of long smooth humps that come against the wind
+		lotan = {
+			length = 5950, thick = 268, girth = { 0.19, 0.51, 0.84, 0.87, 0.88, 0.91, 0.9, 0.82, 0.73, 0.62, 0.47, 0.29, 0.28 }, shows = { 40, 330 }, reach = 2000, ahead = 1500, trail = 1500, breach = 40, plunge = 66, wave = 140, calm = 0.92, suck = 16, drag = 16,
+			hump = { high = 34, long = 1100, pace = 0.085 }, swell = { high = 8, long = 700 }, arms = { open = 0.12, wide = 40, high = 9, long = 2600, white = 0.92 },
+		},
+		-- one heavy ring for every foot that comes down
+		kishar = {
+			length = 3500, thick = 1100, girth = { 0.35, 0.6, 1, 1, 0.8, 0.3, 0.1 }, shows = { 40, 500 }, reach = 2200, ahead = 900, trail = 900, breach = 30, plunge = 44, wave = 190, calm = 0.55, suck = 8, drag = 8,
+			step = 28, -- height of the ring a foot throws up
+		},
+		-- every small wave dies in a wide circle, then one straight sharp crease
+		shaqum = {
+			length = 3500, thick = 420, girth = { 0.5, 1, 0.9, 0.7, 0.5, 0.3, 0.1 }, shows = { 40, 300 }, reach = 2000, ahead = 900, trail = 900, breach = 40, plunge = 40, wave = 120, calm = 0.9, suck = 20, drag = 20,
+			hush = { radius = 1500, share = 0.85 }, hump = { high = 20, long = 3600, pace = 0 }, arms = { open = 0.07, wide = 26, high = 16, long = 2600, white = 1.2 },
+		},
+		-- the water turns slowly and draws a ship towards the lights
+		nuru = {
+			length = 1500, thick = 1000, girth = { 0.6, 1, 1, 0.7, 0.3 }, shows = { 60, 600 }, reach = 2000, ahead = 700, trail = 500, breach = 26, plunge = 38, wave = 170, calm = 0.5, suck = 6, drag = 5,
+			bowl = { radius = 1300, sink = 15, flat = 0.1, breath = 0, every = 1, arms = 3, turn = 0.25, draw = 7, round = 11 },
+		},
+		-- a round stretch of sea sinks, smooth as glass, and breathes
+		labbu = {
+			length = 2700, thick = 900, girth = { 0.9, 1, 0.8, 0.6, 0.4, 0.15 }, shows = { 60, 600 }, reach = 1900, ahead = 300, trail = 300, breach = 44, plunge = 50, wave = 170, calm = 0.6, suck = 6, drag = 6,
+			bowl = { radius = 850, sink = 30, flat = 0.62, breath = 0.55, every = 13, arms = 0, turn = 0, draw = 9, round = 0 },
+		},
+	},
+}
+
 return Config
 ]=] },
 { place = "ReplicatedStorage", name = "SeaBedData", class = "ModuleScript", source = [=[
@@ -1515,18 +1553,404 @@ end
 
 return SeaWhirl
 ]=] },
+{ place = "ReplicatedStorage", name = "SeaBeast", class = "ModuleScript", source = [=[
+--!strict
+--!native
+-- Purpose: what a leviathan does to the sea: swell before her, a hump over her back, wake, trough, boiling water and waves where she breaks through.
+-- Dependencies: SeaConfig.Beasts. Pure numbers; Sea puts them into its height, so ships, swimmers and the drawn water get the same.
+-- Public: build(record) -> Beast?, at(beast, x, z, t) -> rise, white water, calm (1 = the waves as they are), dark; pull(beast, x, z, t) -> vx, vz; head(beast, t) -> x, y, z, spine(beast, t, behind) -> x, y, z.
+--
+-- A record is { who, path = { { t, x, z, y, open? }, ... }, feet = { { x, z, t, strength }, ... }? }: the way the middle of her body goes, y above still water
+-- (below 0 while she is under it), open 0..1 for a mouth that drinks, and where a walking one has set down her feet. Her body follows her head along that very curve,
+-- so one short list tells everybody where all of her is, and at which spots and moments she comes through the surface.
+
+local here = script.Parent :: any
+local Config = require(here:WaitForChild("SeaConfig"))
+
+local SeaBeast = {}
+
+local sqrt, exp, sin, cos, max, min, abs, clamp, floor = math.sqrt, math.exp, math.sin, math.cos, math.max, math.min, math.abs, math.clamp, math.floor
+local TAU = math.pi * 2
+local ALL = Config.Beasts
+local STEP, SKIP = ALL.Step, 4
+
+type Gate = { x: number, z: number, s: number, t: number, gone: number, out: boolean }
+export type Beast = {
+	kind: any, n: number, back: { number }, flat: { number }, x: { number }, y: { number }, z: { number }, t: { number }, path: { { number } }, feet: { { number } }, gates: { Gate },
+	x0: number, x1: number, z0: number, z1: number, reach: number, from: number, to: number,
+	when: number, open: number, head: number, lo: number, hi: number,
+}
+
+local function smooth(a: number): number
+	a = clamp(a, 0, 1)
+	return a * a * (3 - 2 * a)
+end
+
+-- Time at which her head is `s` studs along the curve; beyond its end she goes on as fast as before.
+local function timeAt(b: Beast, s: number): number
+	local i = clamp(floor(s / STEP) + 1, 1, b.n - 1)
+	return b.t[i] + (b.t[i + 1] - b.t[i]) * (s / STEP - (i - 1))
+end
+
+local function headAt(b: Beast, t: number): number
+	local lo, hi = 1, b.n - 1
+	while lo < hi do
+		local m = (lo + hi + 1) // 2
+		if b.t[m] <= t then
+			lo = m
+		else
+			hi = m - 1
+		end
+	end
+	return (lo - 1 + (t - b.t[lo]) / (b.t[lo + 1] - b.t[lo])) * STEP
+end
+
+-- Half her thickness `u` studs behind her nose.
+local function girth(kind: any, u: number): number
+	local list = kind.girth
+	local p = clamp(u / kind.length, 0, 1) * (#list - 1) + 1
+	local i = min(floor(p), #list - 1)
+	return kind.thick / 2 * (list[i] + (list[i + 1] - list[i]) * (p - i))
+end
+
+-- nil when the record can't be followed: unknown animal, fewer than two places, or times that don't rise.
+function SeaBeast.build(record: any): Beast?
+	local kind, path = ALL.Kinds[record.who], record.path
+	if not kind or type(path) ~= "table" or #path < 2 then
+		return nil
+	end
+	for i = 2, #path do
+		if path[i][1] <= path[i - 1][1] then
+			return nil
+		end
+	end
+	-- a soft curve through the places, then cut into equal lengths
+	local x, y, z, at = {}, {}, {}, {}
+	local px, py, pz, pt = path[1][2], path[1][4], path[1][3], path[1][1]
+	local left = 0
+	local function put(qx: number, qy: number, qz: number, qt: number)
+		local far = sqrt((qx - px) ^ 2 + (qy - py) ^ 2 + (qz - pz) ^ 2)
+		while far > 0 and left <= far and #x < ALL.Points do
+			local k = left / far
+			table.insert(x, px + (qx - px) * k)
+			table.insert(y, py + (qy - py) * k)
+			table.insert(z, pz + (qz - pz) * k)
+			table.insert(at, pt + (qt - pt) * k)
+			left += STEP
+		end
+		left -= far
+		px, py, pz, pt = qx, qy, qz, qt
+	end
+	for i = 1, #path - 1 do
+		local p, q = path[i], path[i + 1]
+		local before, after = path[i - 1] or p, path[i + 2] or q
+		local long = q[1] - p[1]
+		for j = 1, ALL.Cuts do
+			local u = j / ALL.Cuts
+			local function mix(c: number): number
+				local m0, m1 = (q[c] - before[c]) / (q[1] - before[1]) * long, (after[c] - p[c]) / (after[1] - p[1]) * long
+				local u2, u3 = u * u, u * u * u
+				return (2 * u3 - 3 * u2 + 1) * p[c] + (u3 - 2 * u2 + u) * m0 + (3 * u2 - 2 * u3) * q[c] + (u3 - u2) * m1
+			end
+			put(mix(2), mix(4), mix(3), p[1] + long * u)
+		end
+	end
+	local n = #x
+	local still = n < 2
+	if still then -- she stays where she is: one step in a hundred days
+		local p = path[1]
+		x[1], y[1], z[1], at[1] = p[2], p[4], p[3], p[1]
+		x[2], y[2], z[2], at[2] = p[2] + STEP, p[4], p[3], p[1] + 1e7
+		n = 2
+	end
+	local b: Beast = {
+		kind = kind, n = n, back = table.create(n, 0), flat = table.create(n, 0), x = x, y = y, z = z, t = at, path = path, feet = record.feet or {}, gates = {}, x0 = math.huge, x1 = -math.huge, z0 = math.huge, z1 = -math.huge,
+		reach = kind.reach, from = path[1][1], to = path[#path][1] + (if still then 0 else kind.length * (at[n] - at[1]) / ((n - 1) * STEP)) + ALL.After, when = -1, open = 1, head = 0, lo = 1, hi = 1,
+	}
+	for i = 1, n do
+		-- her back stands over her middle where she lies level, and beside it where she rises or falls
+		local h, k = max(i - 1, 1), min(i + 1, n)
+		local flat = sqrt((x[k] - x[h]) ^ 2 + (z[k] - z[h]) ^ 2)
+		b.back[i] = y[i] + kind.thick / 2 * flat / max(sqrt(flat * flat + (y[k] - y[h]) ^ 2), 1e-3)
+		b.flat[i] = if i == 1 then 0 else b.flat[i - 1] + sqrt((x[i] - x[h]) ^ 2 + (z[i] - z[h]) ^ 2)
+		b.x0, b.x1, b.z0, b.z1 = min(b.x0, x[i]), max(b.x1, x[i]), min(b.z0, z[i]), max(b.z1, z[i])
+	end
+	for i = 1, n - 1 do
+		if (y[i] < 0) ~= (y[i + 1] < 0) then
+			local k = y[i] / (y[i] - y[i + 1])
+			local s = (i - 1 + k) * STEP
+			table.insert(b.gates, {
+				x = x[i] + (x[i + 1] - x[i]) * k, z = z[i] + (z[i + 1] - z[i]) * k, s = s, out = y[i] < 0,
+				t = timeAt(b, s), gone = timeAt(b, s + kind.length),
+			})
+		end
+	end
+	return b
+end
+
+-- The middle of her body `behind` studs after her nose.
+function SeaBeast.spine(b: Beast, t: number, behind: number): (number, number, number)
+	local s = headAt(b, t) - behind
+	local i = clamp(floor(s / STEP) + 1, 1, b.n - 1)
+	local k = s / STEP - (i - 1)
+	return b.x[i] + (b.x[i + 1] - b.x[i]) * k, b.y[i] + (b.y[i + 1] - b.y[i]) * k, b.z[i] + (b.z[i + 1] - b.z[i]) * k
+end
+
+function SeaBeast.head(b: Beast, t: number): (number, number, number)
+	return SeaBeast.spine(b, t, 0)
+end
+
+-- Remembers the head's place for the many corners that ask for the same moment.
+local function tick(b: Beast, t: number)
+	if b.when ~= t then
+		b.when, b.head = t, headAt(b, t)
+		local path, j = b.path, 1
+		while j < #path - 1 and path[j + 1][1] <= t do
+			j += 1
+		end
+		local from, to = path[j][5] or 1, path[j + 1][5] or 1
+		b.open = from + (to - from) * smooth((t - path[j][1]) / (path[j + 1][1] - path[j][1])) -- how wide a mouth stands open
+		b.lo = clamp(floor((b.head - b.kind.length - b.kind.trail) / STEP) + 1, 1, b.n - 1)
+		b.hi = clamp(floor((b.head + b.kind.ahead) / STEP) + 1, b.lo, b.n - 1)
+	end
+end
+
+-- The nearest spot of her way: how far along it, how far aside, which way it runs there, on which side, and 0..1 how clearly it is the nearest.
+local function nearest(b: Beast, x: number, z: number): (number, number, number, number, number, number)
+	local X, Z = b.x, b.z
+	local best, at = math.huge, b.lo
+	for i = b.lo, b.hi, SKIP do
+		local d = (x - X[i]) ^ 2 + (z - Z[i]) ^ 2
+		if d < best then
+			best, at = d, i
+		end
+	end
+	best = math.huge
+	local s, dx, dz, ux, uz, along = 0, 0, 0, 1, 0, 0
+	for i = max(at - SKIP, b.lo), min(at + SKIP, b.hi) do
+		local ax, az = X[i + 1] - X[i], Z[i + 1] - Z[i]
+		local long = ax * ax + az * az
+		if long > 1e-4 then
+			local u = ((x - X[i]) * ax + (z - Z[i]) * az) / long
+			-- past both ends of what counts now her way goes straight on
+			u = clamp(u, if i == b.lo then -1e3 else 0, if i == b.hi then 1e3 else 1)
+			local ox, oz = x - X[i] - ax * u, z - Z[i] - az * u
+			local d = ox * ox + oz * oz
+			if d < best then
+				local m = 1 / sqrt(long)
+				best, s, dx, dz, ux, uz = d, (i - 1 + u) * STEP, ox, oz, ax * m, az * m
+				along = b.flat[i] + u * long * m
+			end
+		end
+	end
+	-- inside a bend several stretches are equally near: there none counts, or the water would tear. Measured against a straight way.
+	local d, sure = sqrt(best), 1
+	for i = b.lo, if d > 60 then b.hi else b.lo - 1, SKIP do -- right over her there is no doubt
+		local away = abs(b.flat[i] - along)
+		if away > 150 then
+			sure = min(sure, (sqrt((x - X[i]) ^ 2 + (z - Z[i]) ^ 2) - d) / (sqrt(best + away * away) - d))
+		end
+	end
+	return s, d, ux, uz, dx * uz - dz * ux, smooth((sure - 0.08) / 0.4)
+end
+
+-- One wave running outward from a spot, `age` seconds old: a crest and the trough behind it.
+local RING = ALL.Ring
+local function ring(r: number, age: number, high: number, wide: number): (number, number)
+	if age <= 0 or age >= RING.Life then
+		return 0, 0
+	end
+	local at = RING.Speed * age
+	local s = (r - at) / wide
+	if s > 2.6 or s < -4 then
+		return 0, 0
+	end
+	local fall = smooth(age / 1.2) * smooth((1 - age / RING.Life) * 2.5) / (1 + at / RING.Half)
+	return high * fall * (exp(-s * s) - 0.5 * exp(-(s + 1.7) ^ 2)), fall * exp(-(s - 0.25) ^ 2 * 5)
+end
+
+local BOIL = ALL.Boil
+-- The spot where her body comes through the surface: it domes up before her, boils round her and sinks in when she is gone.
+local function gate(b: Beast, g: Gate, x: number, z: number, t: number): (number, number)
+	local age = t - g.t
+	if age < -BOIL.Before or t > g.gone + RING.Life then
+		return 0, 0
+	end
+	local kind = b.kind
+	local R = max(girth(kind, b.head - g.s), kind.thick * 0.15) -- what of her is in the hole now
+	local r = sqrt((x - g.x) ^ 2 + (z - g.z) ^ 2)
+	local high = if g.out then kind.breach else kind.plunge
+	local y, foam = ring(r, age, high, kind.wave)
+	local y2, f2 = ring(r, t - g.gone, high * 0.55, kind.wave * 0.8) -- the hole she leaves closes with a blow
+	y, foam = y + y2, max(foam, f2)
+	local q = r / R
+	if q < 7 then
+		local left = 1 - smooth((t - g.gone) / BOIL.Rest)
+		if g.out then
+			-- the sea is lifted by what comes, then hangs round her like a collar
+			local lift = smooth(1 + age / BOIL.Before) * (1 - 0.6 * smooth(age / 4)) * (1 - smooth((t - g.gone) / 5))
+			y += R * BOIL.Dome * lift * exp(-(q / 1.9) ^ 2)
+		else
+			-- she drags the sea down after her, a rim round the hole
+			local drag = smooth(age / 3) * (1 - smooth((t - g.gone - 3) / 7))
+			y -= R * BOIL.Hole * drag * (exp(-(q / 1.6) ^ 2) - 0.45 * exp(-(q - 2.7) ^ 2))
+		end
+		-- torn white water: a closed belt at her skin, streets and patches farther out
+		local hole = math.noise(x / 46, z / 46, t * 0.35 + g.s) + 0.5 * math.noise(x / 19, z / 19, t * 0.6)
+		local wide = BOIL.White * (0.55 + 0.45 * smooth(age / 9))
+		local belt = smooth(age / 0.8 + 1) * left * (1 - smooth((q - 1.1) / wide))
+		foam = max(foam, smooth((hole + 1.5 * belt - 0.42) / 0.35) * smooth(belt * 4))
+	end
+	return y, foam
+end
+
+function SeaBeast.at(b: Beast, x: number, z: number, t: number): (number, number, number, number)
+	if t < b.from or t > b.to or x < b.x0 - b.reach or x > b.x1 + b.reach or z < b.z0 - b.reach or z > b.z1 + b.reach then
+		return 0, 0, 1, 0
+	end
+	tick(b, t)
+	local kind = b.kind
+	local s, d, _, _, side, sure = nearest(b, x, z)
+	local u = b.head - s -- studs behind her nose, below 0 before her
+	local i = clamp(floor(s / STEP) + 1, 1, b.n - 1)
+	local back = b.back[i] + (b.back[i + 1] - b.back[i]) * clamp(s / STEP - (i - 1), 0, 1)
+	local deep = max(-back, 0)
+	local near = 1 - smooth((deep - kind.shows[1]) / (kind.shows[2] - kind.shows[1])) -- 1 = just below the surface or through it, 0 = too deep to be noticed
+	local begun = smooth((t - b.from) / 4) * smooth((b.to - t) / 6)
+	local y, foam, calm, dark = 0, 0, 1, 0
+	near *= begun * sure
+	if near > 0 then
+		local R = girth(kind, u)
+		local w = R * 1.15 + deep * 0.8 -- the deeper, the broader and flatter
+		local over = exp(-(d / w) ^ 2)
+		local body = smooth(u / (kind.thick * 1.7) + 0.3) * -- it grows in slowly: her head lifts a stern before the bow, and throws nobody
+			 (1 - smooth((u - kind.length * 0.55) / (kind.length * 0.45)))
+		local through = 1 - 0.75 * smooth(back / R) -- once she is out of the water the hump runs off her
+		if kind.hump then
+			local h = kind.hump
+			local beat = 0.62 + 0.38 * cos(TAU * (u / h.long + t * h.pace))
+			y += h.high * near * body * through * beat * (over - 0.38 * exp(-((d - 2.1 * w) / w) ^ 2))
+		end
+		-- long low swell that runs before her, whatever the wind does
+		if u < R and kind.swell then
+			local p = kind.swell
+			local v = max(R - u, 0)
+			local fade = smooth(v / (p.long * 0.4)) * (1 - smooth(v / kind.ahead))
+			y += p.high * near * fade * exp(-(d / (w * 1.9 + v * 0.35)) ^ 2) * cos(TAU * v / p.long)
+		end
+		-- behind her the sea sinks after her
+		local gap = u - kind.length * 0.8
+		if gap > 0 then
+			y -= kind.suck * near * smooth(gap / (kind.length * 0.15)) * (1 - smooth((gap - kind.length * 0.2) / kind.trail)) * exp(-(d / (w * 1.2)) ^ 2)
+		end
+		-- two arms of white water that open from her head
+		if u > 0 and kind.arms then
+			local a = kind.arms
+			local arm = w * 1.1 + u * a.open
+			local wide = a.wide + u * 0.03
+			local gone = 1 - smooth(u / a.long)
+			local k = near * gone * smooth(u / R) * exp(-((d - arm) / wide) ^ 2)
+			y += a.high * k
+			local torn = math.noise(s / 60, side / 24, 2.7) + 0.5 * math.noise(s / 22, side / 13, 7.1)
+			foam = max(foam, smooth((torn + 1.9 * k * a.white - 0.75) / 0.4))
+		end
+		-- over her back the small waves die: the sea lies smooth and dark as oil
+		local quiet = near * smooth(u / (kind.thick * 1.7) + 0.7) * (1 - smooth((u - kind.length) / (kind.trail * 0.5))) * (1 - smooth((d - w * 1.1) / (w * 0.9)))
+		calm = 1 - kind.calm * quiet
+		dark = quiet * through
+		-- where her back lies bare the sea breaks along both its sides
+		if back > 0 and u > 0 and u < kind.length then
+			local torn = math.noise(x / 34, z / 34, t * 0.5) + 0.5 * math.noise(x / 14, z / 14, t * 0.8)
+			foam = max(foam, body * smooth(back / 25) * smooth((torn + 1.7 * (1 - smooth(abs(d - R) / (R * 0.55))) - 0.8) / 0.35))
+		end
+		if kind.hush then -- she listens, and the sea holds its breath in a wide circle round her head
+			local r = sqrt(d * d + u * u)
+			calm = min(calm, 1 - kind.hush.share * begun * (1 - smooth((r - kind.hush.radius * 0.6) / (kind.hush.radius * 0.4))))
+		end
+		local bowl = kind.bowl
+		if bowl then -- the sea sinks in a circle over her, and breathes or turns
+			local hx, _, hz = SeaBeast.spine(b, t, 0)
+			local r = sqrt((x - hx) ^ 2 + (z - hz) ^ 2) / bowl.radius
+			if r < 1.8 then
+				local breath = 1 - bowl.breath * (0.5 + 0.5 * cos(TAU * (t - b.from) / bowl.every))
+				y -= bowl.sink * near * breath * b.open * (1 - smooth((r - bowl.flat) / (1 - bowl.flat)) - 0.3 * exp(-((r - 1.15) / 0.16) ^ 2))
+				calm = min(calm, 1 - near * 0.8 * (1 - smooth((r - 0.6) / 0.5)))
+				dark = max(dark, near * (1 - smooth((r - 0.55) / 0.45)))
+				local turn = math.atan2(z - hz, x - hx)
+				local line = if bowl.arms > 0
+					then smooth((sin(turn * bowl.arms + r * 7 - t * bowl.turn) + 0.5 * math.noise(x / 60, z / 60, 3.1) - 0.55) / 0.4) * smooth(r * 4) -- threads that wind inward
+					else smooth((1 - abs(r - 1.02 - 0.07 * abs(sin(turn * 5.5))) / 0.07) + 0.6 * math.noise(x / 40, z / 40, 1.2)) -- a torn rim with points like teeth
+				foam = max(foam, near * line * (1 - smooth((r - 1.05) / 0.25)) * 0.85)
+			end
+		end
+	end
+	for _, f in b.feet do -- one heavy ring for every foot that comes down
+		local ry, rf = ring(sqrt((x - f[1]) ^ 2 + (z - f[2]) ^ 2), t - f[3], kind.step * f[4], kind.wave * 0.7)
+		y += ry
+		foam = max(foam, rf * 0.55)
+	end
+	for _, g in b.gates do
+		local gy, gf = gate(b, g, x, z, t)
+		y += gy
+		foam = max(foam, gf)
+	end
+	return y, min(foam, 1), calm, dark
+end
+
+-- How she drags the water: along with her body, into the hole where she dives, round and inward over a bowl.
+function SeaBeast.pull(b: Beast, x: number, z: number, t: number): (number, number)
+	if t < b.from or t > b.to or x < b.x0 - b.reach or x > b.x1 + b.reach or z < b.z0 - b.reach or z > b.z1 + b.reach then
+		return 0, 0
+	end
+	tick(b, t)
+	local kind = b.kind
+	local vx, vz = 0, 0
+	local s, d, ux, uz, _, sure = nearest(b, x, z)
+	local u = b.head - s
+	local back = b.back[clamp(floor(s / STEP) + 1, 1, b.n)]
+	local near = (1 - smooth((max(-back, 0) - kind.shows[1]) / (kind.shows[2] - kind.shows[1]))) * smooth((t - b.from) / 4) * sure
+	local w = kind.thick * 0.9
+	local along = kind.drag * near * exp(-(d / w) ^ 2) * smooth(u / w) * (1 - smooth((u - kind.length) / kind.trail))
+	vx, vz = ux * along, uz * along
+	for _, g in b.gates do
+		if not g.out and t > g.t then
+			local dx, dz = g.x - x, g.z - z
+			local r = max(sqrt(dx * dx + dz * dz), 1)
+			local k = kind.drag * 1.5 * smooth((t - g.t) / 3) * (1 - smooth((t - g.gone - 3) / 7)) * exp(-(r / (kind.thick * 2.4)) ^ 2) * min(r / kind.thick, 1)
+			vx += dx / r * k
+			vz += dz / r * k
+		end
+	end
+	local bowl = kind.bowl
+	if bowl then
+		local hx, _, hz = SeaBeast.spine(b, t, 0)
+		local dx, dz = hx - x, hz - z
+		local r = max(sqrt(dx * dx + dz * dz), 1)
+		local q = r / bowl.radius
+		if q < 1.8 then
+			local k = near * min(q * 2, 1) * (1 - smooth((q - 0.8) / 1))
+			vx += (dx * bowl.draw + dz * bowl.round) / r * k
+			vz += (dz * bowl.draw - dx * bowl.round) / r * k
+		end
+	end
+	return vx, vz
+end
+
+return SeaBeast
+]=] },
 { place = "ReplicatedStorage", name = "Sea", class = "ModuleScript", source = [=[
 --!strict
 --!native
 -- Purpose: THE water. One pure function of place and server time for height, slope, current and tide (no instances).
--- Dependencies: SeaConfig, SeaField, SeaWhirl. Runs the same on server, client and in the offline Luau tool.
+-- Dependencies: SeaConfig, SeaField, SeaWhirl, SeaBeast. Runs the same on server, client and in the offline Luau tool.
 -- Public: height, sample, level, tide, depth, bed, shore, current, region, deepness, open, nextGreat, whirl, place + surface (drawing),
---         setClock, setRough, setDisturbances. t is always workspace:GetServerTimeNow().
+--         setClock, setRough, setDisturbances, setBeasts, beasts. t is always workspace:GetServerTimeNow().
 
 local here = script.Parent :: any
 local Config = require(here:WaitForChild("SeaConfig"))
 local Field = require(here:WaitForChild("SeaField"))
 local Whirl = require(here:WaitForChild("SeaWhirl"))
+local Beast = require(here:WaitForChild("SeaBeast"))
 
 local Sea = {}
 
@@ -1590,6 +2014,34 @@ end
 -- At most Config.MaxDisturbances records; replace the whole list when one starts or ends.
 function Sea.setDisturbances(list: { Disturbance })
 	disturbances = list
+end
+
+-- The leviathans near the surface, as records { who, path }; replace the whole list when one changes.
+local beasts: { Beast.Beast } = {}
+function Sea.setBeasts(list: { any })
+	local out = {}
+	for _, record in list do
+		local b = Beast.build(record)
+		if b and #out < Config.Beasts.Most then
+			table.insert(out, b)
+		end
+	end
+	beasts = out
+end
+
+function Sea.beasts(): { Beast.Beast }
+	return beasts
+end
+
+-- All of them together: rise, white water, what is left of the waves, how dark and smooth.
+local function beastly(x: number, z: number, t: number): (number, number, number, number)
+	local y, foam, calm, dark = 0, 0, 1, 0
+	for _, b in beasts do
+		local by, bf, bc, bd = Beast.at(b, x, z, t)
+		y += by
+		foam, calm, dark = max(foam, bf), calm * bc, max(dark, bd)
+	end
+	return y, foam, calm, dark
 end
 
 ---------------------------------------------------------------- tide
@@ -1878,11 +2330,17 @@ end
 -- Height of the visible surface at x, z (the waves' sideways motion is already undone).
 function Sea.height(x: number, z: number, t: number): number
 	prepare(x, z, t)
+	local by = 0
+	if #beasts > 0 then
+		local _, calm
+		by, _, calm = beastly(x, z, t)
+		pHush *= calm
+	end
 	local _, ox, oz = swell(x, z, 0)
 	_, ox, oz = swell(x - ox, z - oz, 0)
 	local y = swell(x - ox, z - oz, 0)
 	local s = shoreWaves(x, z)
-	return pTide + y + s + (if #disturbances > 0 then (disturbed(x, z, t)) else 0) + (if whirls(x, z) then (Whirl.shape(WHIRL, x, z, t)) else 0)
+	return pTide + y + s + by + (if #disturbances > 0 then (disturbed(x, z, t)) else 0) + (if whirls(x, z) then (Whirl.shape(WHIRL, x, z, t)) else 0)
 end
 
 -- Height, unit normal and velocity of the water there: y, nx, ny, nz, vx, vy, vz.
@@ -1945,6 +2403,11 @@ function Sea.current(x: number, z: number, t: number): (number, number)
 			cz += dx / r * turn - dz / r * turn * 0.35
 		end
 	end
+	for _, b in beasts do
+		local bx, bz = Beast.pull(b, x, z, t)
+		cx += bx
+		cz += bz
+	end
 	if whirls(x, z) then
 		local wx, wz = Whirl.current(WHIRL, x, z, t)
 		cx += wx
@@ -2000,14 +2463,22 @@ function Sea.mercy(place: Place, x: number, z: number, t: number): number
 end
 
 -- minL drops waves too short for the caller's grid. Returns y, sidewaysX, sidewaysZ, white water 0..1,
--- depth of the water there (waves included), fold of the swell 0..1, the great wave's lift, still water depth.
-function Sea.surface(place: Place, x: number, z: number, t: number, minL: number): (number, number, number, number, number, number, number, number)
+-- depth of the water there (waves included), fold of the swell 0..1, the great wave's lift, still water depth, how much a leviathan smooths it, her own share of the rise.
+function Sea.surface(place: Place, x: number, z: number, t: number, minL: number): (number, number, number, number, number, number, number, number, number, number)
 	use(place, x, z, t)
 	local y, ox, oz, fold = swell(x, z, minL)
 	local s, foam, lift = shoreWaves(x, z)
 	local dy, df, bed = 0, 0, pBed
+	local by, dark = 0, 0
+	if #beasts > 0 then
+		local bf, calm
+		by, bf, calm, dark = beastly(x + ox, z + oz, t) -- where this corner stands
+		y, ox, oz, fold, df = y * calm, ox * calm, oz * calm, fold * calm, bf
+	end
 	if #disturbances > 0 then
-		dy, df = disturbed(x, z, t)
+		local foams
+		dy, foams = disturbed(x, z, t)
+		df = max(df, foams)
 	end
 	if whirls(x, z) then
 		local wy, wf = Whirl.shape(WHIRL, x, z, t, minL)
@@ -2015,8 +2486,8 @@ function Sea.surface(place: Place, x: number, z: number, t: number, minL: number
 		df = max(df, wf)
 		bed += wy -- its throat falls through the floor and is no shallow
 	end
-	y += pTide + s + dy
-	return y, ox, oz, max(foam, df), y - bed, fold, lift, pDepth
+	y += pTide + s + dy + by
+	return y, ox, oz, max(foam, df), y - bed, fold, lift, pDepth, dark, by
 end
 
 return Sea
@@ -2128,7 +2599,7 @@ return SeaStrokes
 ]=] },
 { place = "ReplicatedStorage", name = "SeaClock", class = "ModuleScript", source = [=[
 --!strict
--- Purpose: feeds the water function what changes: the game clock (tide), the weather (roughness), disturbances.
+-- Purpose: feeds the water function what changes: the game clock (tide), the weather (roughness), disturbances, leviathans.
 -- Dependencies: Sea, SeaConfig, WorldTime's and WeatherService's attributes on ReplicatedStorage. Same on server and client.
 -- Public: start(), now() -> server time, tide() -> ebb, pull, state, secondsLeft, Changed (clock or weather set anew).
 
@@ -2141,6 +2612,7 @@ local Sea = require(here:WaitForChild("Sea"))
 
 local SeaClock = {}
 SeaClock.Attribute = "SeaDisturb" -- the server's list, as JSON on ReplicatedStorage
+SeaClock.Beasts = "SeaBeasts" -- the leviathans near the surface, the same way
 
 local changed = Instance.new("BindableEvent")
 SeaClock.Changed = changed.Event
@@ -2177,15 +2649,16 @@ local function readWeather()
 	Sea.setRough(from, to, start, start + math.max(number("W_Len", 0), Config.WeatherSeconds))
 end
 
-local function readDisturbances()
-	local text = ReplicatedStorage:GetAttribute(SeaClock.Attribute)
+-- Hands a list the server keeps as JSON to the sea; a text that can't be read changes nothing.
+local function read(name: string, set: ({ any }) -> ())
+	local text = ReplicatedStorage:GetAttribute(name)
 	if type(text) ~= "string" or text == "" then
-		Sea.setDisturbances({})
+		set({})
 		return
 	end
 	local ok, list = pcall(HttpService.JSONDecode, HttpService, text)
 	if ok and type(list) == "table" then
-		Sea.setDisturbances(list)
+		set(list)
 	end
 end
 
@@ -2200,10 +2673,14 @@ function SeaClock.start()
 	for _, name in { "W_From", "W_To", "W_Start", "W_Len" } do
 		ReplicatedStorage:GetAttributeChangedSignal(name):Connect(readWeather)
 	end
-	ReplicatedStorage:GetAttributeChangedSignal(SeaClock.Attribute):Connect(readDisturbances)
+	for name, set in { [SeaClock.Attribute] = Sea.setDisturbances, [SeaClock.Beasts] = Sea.setBeasts } do
+		ReplicatedStorage:GetAttributeChangedSignal(name):Connect(function()
+			read(name, set)
+		end)
+		read(name, set)
+	end
 	readClock()
 	readWeather()
-	readDisturbances()
 end
 
 return SeaClock
@@ -2940,6 +3417,7 @@ local CLEAR, CLEAR_W = Config.Look.Clear[1], Config.Look.Clear[2] - Config.Look.
 local STEPS = Config.Light.Steps
 local HEIGHT, HEIGHT_FULL, STREAK = Config.Light.Height, Config.Light.HeightFull, Config.Light.Streak
 local LAND, CAPS, SUNK = Config.Shore.LandSink, Config.Shore.CapFold, Config.Shore.Sunk
+local BEAST = Config.Beasts.Look
 local TURNING, WHIRL = Config.Strokes.tone, Config.Whirls.upper
 local SUNLESS, KEEPS_OLD = Field.Index.sunless, not Config.SunlessOurs
 -- Works out the rings from..to (1 = finest) for server time t: positions, slopes, colours and white water.
@@ -2965,7 +3443,7 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 			X[i], Y[i], Z[i], F[i], M[i], thin[i] = x, SUNK, z, 0, 0, 0 -- under the land nobody sees it; the Sunless Sea keeps its own water
 		else
 			local minL = self.cell * 2 ^ (self.level[i] - 1) * 2.5
-			local y, ox, oz, foam, depth, fold, lift, still = Sea.surface(place, x, z, t, minL)
+			local y, ox, oz, foam, depth, fold, lift, still, oily, hers = Sea.surface(place, x, z, t, minL)
 			if ships and self.level[i] <= 3 then
 				foam = max(foam, wakeAt(ships, x + ox, z + oz)) -- where the corner is drawn, not where it rests
 				if churn then
@@ -2987,7 +3465,7 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 			local s2 = 1 - smooth((thick - CLEAR) / CLEAR_W)
 			local wet = 1 - smooth(depth / 3.2)
 			local gloom = 1 - 0.55 * smooth(lift / (GREAT * 0.55)) -- the great wave comes in dark
-			local rise = y - place.bed - still -- above or below the still water
+			local rise = y - place.bed - still - hers * BEAST.Own -- above or below the still water; what a leviathan lifts is her shape and not a crest
 			local r, arm = Sea.whirl(x, z, t)
 			local turning = 0 -- how much of the whirlpool there is here
 			if r then
@@ -2996,6 +3474,7 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 			end
 			shut[i] = turning
 			local tone = gloom * (1 + Config.Light.Shelf * s2) * (1 + HEIGHT * clamp(rise / HEIGHT_FULL, -1, 1)) * (1 + (Light.cloud(x, z, t) - 1) * rim * (1 - turning))
+			tone *= 1 - BEAST.Dark * oily
 			if r then
 				local road = smooth((arm - 0.4) / 0.2) -- the border between the dark road and the white arm; SeaStrokes tears it
 				tone *= (1 + (TURNING[1] + (TURNING[2] - TURNING[1]) * road - 1) * turning) * Whirl.light(WHIRL, r)
@@ -3014,6 +3493,7 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 			-- thin lines of old foam drawn out down the wind, only where the sea runs high
 			if self.level[i] <= 3 then
 				local high = smooth((math.abs(rise) + 8 * math.abs(fold) - STREAK.From) / (STREAK.Full - STREAK.From))
+				high *= 1 - oily
 				if high > 0 then
 					local across, along = (x * 0.55 - z * 0.83) / STREAK.Across, x * 0.83 + z * 0.55
 					local line = max(math.noise(across, along / STREAK.Along[1], 4.4) - 0.08, math.noise(across * 0.7, along / STREAK.Along[2], 9.4))
@@ -3220,7 +3700,7 @@ return SeaSurface
 --!strict
 -- Purpose: the server's hand on the sea: tide turns, dry reef, and everything that disturbs the water.
 -- Dependencies: Sea, SeaClock, SeaConfig.
--- Public: start(), disturb(record) -> id?, calm(id), isDry(position), DryChanged(state, secondsLeft), Turning(secondsLeft).
+-- Public: start(), disturb(record) -> id?, calm(id), beast(id, record?) -> boolean, isDry(position), DryChanged(state, secondsLeft), Turning(secondsLeft).
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -3285,6 +3765,74 @@ function SeaService.disturb(record: any): number?
 	local id = nextId
 	task.delay(clean.t1 - now, SeaService.calm, id)
 	return id
+end
+
+---------------------------------------------------------------- leviathans
+local beasts: { [string]: any } = {}
+local BEASTS = Config.Beasts
+
+local function sendBeasts()
+	local out = {}
+	for _, record in beasts do
+		table.insert(out, record)
+	end
+	ReplicatedStorage:SetAttribute(SeaClock.Beasts, if #out == 0 then "" else HttpService:JSONEncode(out))
+end
+
+-- Rows of plain numbers, rounded; nil when one of them isn't.
+local function rows(list: any, most: number, least: number, wide: number): { { number } }?
+	if type(list) ~= "table" or #list > most then
+		return nil
+	end
+	local out = {}
+	for i, row in list do
+		if type(row) ~= "table" or #row < least then
+			return nil
+		end
+		out[i] = {}
+		for k = 1, math.min(#row, wide) do
+			local v = row[k]
+			if type(v) ~= "number" or v ~= v or math.abs(v) == math.huge then
+				return nil
+			end
+			out[i][k] = math.round(v * 100) / 100
+		end
+	end
+	return out
+end
+
+-- Server code only: a leviathan's way through the water, `id` = her own name for it. record = { who, path = { { t, x, z, y, open? }, ... }, feet? } (SeaBeast).
+-- Send it again when places are added; a place once sent must stay, and the newest should lie a second or more ahead, or the water jumps. No record = she is gone.
+-- False when the record is bad or the sea already carries as many as it can.
+function SeaService.beast(id: string, record: any?): boolean
+	if record == nil then
+		if beasts[id] then
+			beasts[id] = nil
+			sendBeasts()
+		end
+		return true
+	end
+	local path, feet = rows(record.path, BEASTS.Keys, 4, 5), rows(record.feet or {}, BEASTS.Feet, 4, 4)
+	if not path or not feet or #path < 2 or not BEASTS.Kinds[record.who] then
+		return false
+	end
+	for i = 2, #path do
+		if path[i][1] <= path[i - 1][1] then
+			return false
+		end
+	end
+	if not beasts[id] then
+		local count = 0
+		for _ in beasts do
+			count += 1
+		end
+		if count >= BEASTS.Most then
+			return false
+		end
+	end
+	beasts[id] = { who = record.who, path = path, feet = if #feet > 0 then feet else nil }
+	sendBeasts()
+	return true
 end
 
 ---------------------------------------------------------------- tide
@@ -4588,6 +5136,7 @@ local SeaGlint = require((script.Parent :: any):WaitForChild("SeaGlint"))
 local SeaPools = require((script.Parent :: any):WaitForChild("SeaPools"))
 local SeaHeart = require((script.Parent :: any):WaitForChild("SeaHeart"))
 local SkySystem = shared:FindFirstChild("SkySystem") and require(shared:WaitForChild("SkySystem")) :: any
+local WeatherData = shared:FindFirstChild("WeatherData") and require(shared:WaitForChild("WeatherData")) :: any
 
 local SeaRender = {}
 local LOOK, CLEAR = Config.Look, Config.Clear
@@ -4807,7 +5356,9 @@ local function lightUp()
 	if sun.Y < -0.08 then
 		sun = Lighting:GetMoonDirection()
 	end
-	local grey = math.clamp((Sea.rough(SeaClock.now()) - 1) / 0.5, 0, 1) * Config.Light.Grey
+	-- a storm that hangs over one place only (the whirlpool) greys the water as well as the weather of all does
+	local here = if WeatherData and WeatherData.regionShare then WeatherData.regionShare(eye.X, eye.Z) else 0
+	local grey = math.max(math.clamp((Sea.rough(SeaClock.now()) - 1) / 0.5, 0, 1), here) * Config.Light.Grey
 	surface.air = SeaLight.air(hours, Lighting.ClockTime, sun.X, sun.Y, sun.Z, grey)
 	surface.eye = { eye.X, eye.Y, eye.Z }
 	local side: Vector3? = if SkySystem and SkySystem.rainSide then SkySystem.rainSide() else nil

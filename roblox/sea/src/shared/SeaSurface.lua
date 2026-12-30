@@ -251,6 +251,7 @@ local CLEAR, CLEAR_W = Config.Look.Clear[1], Config.Look.Clear[2] - Config.Look.
 local STEPS = Config.Light.Steps
 local HEIGHT, HEIGHT_FULL, STREAK = Config.Light.Height, Config.Light.HeightFull, Config.Light.Streak
 local LAND, CAPS, SUNK = Config.Shore.LandSink, Config.Shore.CapFold, Config.Shore.Sunk
+local BEAST = Config.Beasts.Look
 local TURNING, WHIRL = Config.Strokes.tone, Config.Whirls.upper
 local SUNLESS, KEEPS_OLD = Field.Index.sunless, not Config.SunlessOurs
 -- Works out the rings from..to (1 = finest) for server time t: positions, slopes, colours and white water.
@@ -276,7 +277,7 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 			X[i], Y[i], Z[i], F[i], M[i], thin[i] = x, SUNK, z, 0, 0, 0 -- under the land nobody sees it; the Sunless Sea keeps its own water
 		else
 			local minL = self.cell * 2 ^ (self.level[i] - 1) * 2.5
-			local y, ox, oz, foam, depth, fold, lift, still = Sea.surface(place, x, z, t, minL)
+			local y, ox, oz, foam, depth, fold, lift, still, oily, hers = Sea.surface(place, x, z, t, minL)
 			if ships and self.level[i] <= 3 then
 				foam = max(foam, wakeAt(ships, x + ox, z + oz)) -- where the corner is drawn, not where it rests
 				if churn then
@@ -298,7 +299,7 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 			local s2 = 1 - smooth((thick - CLEAR) / CLEAR_W)
 			local wet = 1 - smooth(depth / 3.2)
 			local gloom = 1 - 0.55 * smooth(lift / (GREAT * 0.55)) -- the great wave comes in dark
-			local rise = y - place.bed - still -- above or below the still water
+			local rise = y - place.bed - still - hers * BEAST.Own -- above or below the still water; what a leviathan lifts is her shape and not a crest
 			local r, arm = Sea.whirl(x, z, t)
 			local turning = 0 -- how much of the whirlpool there is here
 			if r then
@@ -307,6 +308,7 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 			end
 			shut[i] = turning
 			local tone = gloom * (1 + Config.Light.Shelf * s2) * (1 + HEIGHT * clamp(rise / HEIGHT_FULL, -1, 1)) * (1 + (Light.cloud(x, z, t) - 1) * rim * (1 - turning))
+			tone *= 1 - BEAST.Dark * oily
 			if r then
 				local road = smooth((arm - 0.4) / 0.2) -- the border between the dark road and the white arm; SeaStrokes tears it
 				tone *= (1 + (TURNING[1] + (TURNING[2] - TURNING[1]) * road - 1) * turning) * Whirl.light(WHIRL, r)
@@ -325,6 +327,7 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 			-- thin lines of old foam drawn out down the wind, only where the sea runs high
 			if self.level[i] <= 3 then
 				local high = smooth((math.abs(rise) + 8 * math.abs(fold) - STREAK.From) / (STREAK.Full - STREAK.From))
+				high *= 1 - oily
 				if high > 0 then
 					local across, along = (x * 0.55 - z * 0.83) / STREAK.Across, x * 0.83 + z * 0.55
 					local line = max(math.noise(across, along / STREAK.Along[1], 4.4) - 0.08, math.noise(across * 0.7, along / STREAK.Along[2], 9.4))

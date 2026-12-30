@@ -21,6 +21,11 @@ They lie 3 and 4 studs under the still water, so no hole shows at the joint. In 
 - Further away, and as a soft shine at night, `SeaRender.below(owner, spots)` paints bodies and lights into the water's own colours. The reefs' coral glows there by itself at night.
 - Drawing order: the engine sorts see-through parts by their middles, so the clear water's middle hangs 400 studs down and foam and spray come after it. Inside the mesh far triangles come first. UNPROVEN until Studio.
 
+## Leviathans in the water
+- `SeaBeast` turns one short list of places (sent only when it changes) into the hump over her back, the dark calm road, the hole or dome where she passes the surface, the ring wave and the long wake. All of it is in `Sea.height`: hulls, swimmers and the picture get the same water.
+- At most two at once. Counted offline: about 1.5 millionths of a second for each corner within her reach, nothing outside it. The falling sheets and bursts in the film are not in the game yet.
+- Tested: no jump of more than two studs in a frame, no slope that would tear, small boats keep their decks above water over a diving Lotan.
+
 ## Light and foam
 - The engine gives a mesh with painted corners no reflections, so `SeaLight` works the light out for each corner: sky at a low angle, the sun's road, light through a crest, cloud shadows. No extra triangles and no extra lights.
 - Shallow water and the reefs keep their own turquoise: there the mirrored sky and sun are mostly left out (`Config.Light.Clear`). Coral heads: `Config.Reef`.

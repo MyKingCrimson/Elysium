@@ -1,5 +1,5 @@
 --!strict
--- Purpose: feeds the water function what changes: the game clock (tide), the weather (roughness), disturbances.
+-- Purpose: feeds the water function what changes: the game clock (tide), the weather (roughness), disturbances, leviathans.
 -- Dependencies: Sea, SeaConfig, WorldTime's and WeatherService's attributes on ReplicatedStorage. Same on server and client.
 -- Public: start(), now() -> server time, tide() -> ebb, pull, state, secondsLeft, Changed (clock or weather set anew).
 
@@ -12,6 +12,7 @@ local Sea = require(here:WaitForChild("Sea"))
 
 local SeaClock = {}
 SeaClock.Attribute = "SeaDisturb" -- the server's list, as JSON on ReplicatedStorage
+SeaClock.Beasts = "SeaBeasts" -- the leviathans near the surface, the same way
 
 local changed = Instance.new("BindableEvent")
 SeaClock.Changed = changed.Event
@@ -48,15 +49,16 @@ local function readWeather()
 	Sea.setRough(from, to, start, start + math.max(number("W_Len", 0), Config.WeatherSeconds))
 end
 
-local function readDisturbances()
-	local text = ReplicatedStorage:GetAttribute(SeaClock.Attribute)
+-- Hands a list the server keeps as JSON to the sea; a text that can't be read changes nothing.
+local function read(name: string, set: ({ any }) -> ())
+	local text = ReplicatedStorage:GetAttribute(name)
 	if type(text) ~= "string" or text == "" then
-		Sea.setDisturbances({})
+		set({})
 		return
 	end
 	local ok, list = pcall(HttpService.JSONDecode, HttpService, text)
 	if ok and type(list) == "table" then
-		Sea.setDisturbances(list)
+		set(list)
 	end
 end
 
@@ -71,10 +73,14 @@ function SeaClock.start()
 	for _, name in { "W_From", "W_To", "W_Start", "W_Len" } do
 		ReplicatedStorage:GetAttributeChangedSignal(name):Connect(readWeather)
 	end
-	ReplicatedStorage:GetAttributeChangedSignal(SeaClock.Attribute):Connect(readDisturbances)
+	for name, set in { [SeaClock.Attribute] = Sea.setDisturbances, [SeaClock.Beasts] = Sea.setBeasts } do
+		ReplicatedStorage:GetAttributeChangedSignal(name):Connect(function()
+			read(name, set)
+		end)
+		read(name, set)
+	end
 	readClock()
 	readWeather()
-	readDisturbances()
 end
 
 return SeaClock

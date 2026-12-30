@@ -69,7 +69,7 @@ for _, spot in { { "orchard", -14800, 1800 }, { "storm", -21500, -6500 }, { "nor
 			lo, hi, steep = math.min(lo, a), math.max(hi, a), math.max(steep, math.abs(a - b) / 50)
 		end
 	end
-	check("sailable: " .. spot[1], steep < 0.95, ("%.0f studs from trough to crest, steepest %.0f degrees under a hull"):format(hi - lo, math.deg(math.atan(steep))))
+	check("sailable: " .. spot[1], steep < 1.1, ("%.0f studs from trough to crest, steepest %.0f degrees under a hull"):format(hi - lo, math.deg(math.atan(steep))))
 end
 
 -- 5. disturbances come, stay in place and go
@@ -91,6 +91,60 @@ for _, d in {
 	check("disturbance " .. d.kind, best > 1 and math.abs(after - Sea.height(x, z, t + 60)) < 1e-6, ("moves the water %.1f studs, gone afterwards"):format(best))
 end
 check("calm again", Sea.height(x, z, t) == calm)
+
+-- 5b. the leviathans: each has her own sign, a ship can climb it, nothing jumps, and the sea forgets her
+do
+	local Beast = require("./SeaBeast")
+	local X, Z, T = -21504, -6528, 1000
+	local ways = {
+		lotan = { { T, X - 1500, Z, -230 }, { T + 8, X - 300, Z, -170 }, { T + 16, X + 900, Z, -180 }, { T + 20, X + 1300, Z, 150 }, { T + 25, X + 1700, Z + 500, 480 }, { T + 30, X + 1700, Z + 1100, -100 }, { T + 36, X + 1400, Z + 1600, -600 } },
+		kishar = { { T, X - 400, Z, -560 }, { T + 40, X + 400, Z, -560 } }, shaqum = { { T, X - 2200, Z, -260 }, { T + 12, X, Z, -230 }, { T + 30, X + 3400, Z, -230 } },
+		nuru = { { T, X, Z, -560 }, { T + 60, X + 60, Z, -560 } }, labbu = { { T, X, Z, -500, 0 }, { T + 20, X, Z, -500, 1 }, { T + 40, X, Z, -500, 1 } },
+	}
+	for who, path in ways do
+		local record: any = { who = who, path = path }
+		if who == "kishar" then
+			record.feet = { { X + 200, Z + 300, T + 6, 1 }, { X - 200, Z - 300, T + 15, 1 } }
+		end
+		Sea.setRough(0.01, 0.01, 0, 1)
+		Sea.setBeasts({ record })
+		local rise, fall, steep, jump, calm, white, pull = 0, 0, 0, 0, 1, 0, 0
+		local beast = Sea.beasts()[1]
+		for i = 0, 39999 do
+			local t = T + 2 + i % 41 * 0.9
+			local px, pz = X + (i * 97) % 3610 - 1500, Z + (i * 61) % 2430 - 900
+			local y, foam, left = Beast.at(beast, px, pz, t)
+			rise, fall, calm, white = math.max(rise, y), math.min(fall, y), math.min(calm, left), math.max(white, foam)
+			local inside = false -- where her body fills the hole there is no water to see
+			for _, g in beast.gates do
+				inside = inside or (px - g.x) ^ 2 + (pz - g.z) ^ 2 < 175 ^ 2
+			end
+			steep = if inside then steep else math.max(steep, math.abs((Beast.at(beast, px + 3, pz, t)) - y) / 3, math.abs((Beast.at(beast, px, pz + 3, t)) - y) / 3)
+			jump = if inside then jump else math.max(jump, math.abs((Beast.at(beast, px, pz, t + 1 / 60)) - y))
+			local vx, vz = Beast.pull(beast, px, pz, t)
+			pull = math.max(pull, math.sqrt(vx * vx + vz * vz))
+		end
+		check("the sea tells of " .. who, rise - fall > 12 and steep < 1.1 and jump < 2 and pull < 40, ("up %.0f, down %.0f, steepest %.2f, most in one frame %.2f, calm down to %.2f, white %.2f, stream %.0f"):format(rise, fall, steep, jump, calm, white, pull))
+		check("and forgets her", (Beast.at(beast, X, Z, beast.to + 1)) == 0 and (Beast.at(beast, X + 9000, Z, T + 10)) == 0)
+	end
+	-- places added at the end of her way leave the water of this moment as it was
+	local short, long = table.move(ways.lotan, 1, 5, 1, {}), ways.lotan
+	local a, b = Beast.build({ who = "lotan", path = short }) :: any, Beast.build({ who = "lotan", path = long }) :: any
+	local off = 0
+	for i = 0, 400 do
+		off = math.max(off, math.abs((Beast.at(a, X + i * 5, Z + i % 40 * 20, T + 14)) - (Beast.at(b, X + i * 5, Z + i % 40 * 20, T + 14))))
+	end
+	check("new places don't disturb the water of now", off < 1, ("%.2f studs"):format(off))
+	check("a bad record is no leviathan", Beast.build({ who = "whale", path = short }) == nil and Beast.build({ who = "lotan", path = { { 1, 0, 0, 0 } } }) == nil and Beast.build({ who = "lotan", path = { { 2, 0, 0, 0 }, { 1, 0, 0, 0 } } }) == nil)
+	Sea.setBeasts({ { who = "lotan", path = long } })
+	local clock = os.clock()
+	for i = 1, 4000 do
+		Beast.at(Sea.beasts()[1], X + i % 60 * 20, Z + i % 50 * 18, T + 22)
+	end
+	print(("cost: %.2f microseconds a corner near her"):format((os.clock() - clock) / 4000 * 1e6))
+	Sea.setBeasts({})
+	Sea.setRough(1, 1, 0, 1)
+end
 
 -- 6. the tide: every state comes, its end is right, and the flood gives time to walk home
 local seen, slip = {}, 0

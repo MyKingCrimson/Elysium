@@ -309,4 +309,42 @@ Config.Spray = { Count = { 3, 6, 10, 14 }, Range = 260, Foam = 0.45, Every = 0.2
 Config.Bounds = { x0 = -60000, x1 = 60000, z0 = -60000, z1 = 20000 }
 Config.MaxDisturbances = 8
 
+-- What the leviathans do to the water (SeaBeast). Lengths in studs, times in seconds, speeds in studs/s.
+-- Step = studs between two points of the curve, Cuts = pieces between two given places, Points = longest curve, Keys and Feet = most places and footfalls in a record, Most = leviathans at once, After = seconds the water needs to forget her.
+Config.Beasts = {
+	Step = 100, Cuts = 8, Points = 200, Keys = 40, Feet = 6, Most = 2, After = 30,
+	Look = { Own = 0.35, Dark = 0.46 }, -- share of the water she lifts that keeps its colour, how much darker the smooth water over her back is
+	Ring = { Speed = 84, Life = 26, Half = 900 }, -- a wave from where she came through: how fast, how long, where it has lost half its height
+	Boil = { Before = 5, Rest = 16, Dome = 0.3, Hole = 0.3, White = 2.2 }, -- seconds the sea rises before her, seconds it stays white after her, height and depth as shares of half her thickness, how far the white reaches
+	-- shows = depths of her back between which the surface begins to tell of her, reach = how far from her way anything happens; breach, plunge and wave = height of the rings when she comes out and goes in, and half their width;
+	-- length = nose to tail, thick = her thickest, girth = shares of it from nose to tail in equal steps, calm = share of the waves that die over her back, suck = depth of the trough behind her, drag = speed of the water that goes with her.
+	Kinds = {
+		-- a row of long smooth humps that come against the wind
+		lotan = {
+			length = 5950, thick = 268, girth = { 0.19, 0.51, 0.84, 0.87, 0.88, 0.91, 0.9, 0.82, 0.73, 0.62, 0.47, 0.29, 0.28 }, shows = { 40, 330 }, reach = 2000, ahead = 1500, trail = 1500, breach = 40, plunge = 66, wave = 140, calm = 0.92, suck = 16, drag = 16,
+			hump = { high = 34, long = 1100, pace = 0.085 }, swell = { high = 8, long = 700 }, arms = { open = 0.12, wide = 40, high = 9, long = 2600, white = 0.92 },
+		},
+		-- one heavy ring for every foot that comes down
+		kishar = {
+			length = 3500, thick = 1100, girth = { 0.35, 0.6, 1, 1, 0.8, 0.3, 0.1 }, shows = { 40, 500 }, reach = 2200, ahead = 900, trail = 900, breach = 30, plunge = 44, wave = 190, calm = 0.55, suck = 8, drag = 8,
+			step = 28, -- height of the ring a foot throws up
+		},
+		-- every small wave dies in a wide circle, then one straight sharp crease
+		shaqum = {
+			length = 3500, thick = 420, girth = { 0.5, 1, 0.9, 0.7, 0.5, 0.3, 0.1 }, shows = { 40, 300 }, reach = 2000, ahead = 900, trail = 900, breach = 40, plunge = 40, wave = 120, calm = 0.9, suck = 20, drag = 20,
+			hush = { radius = 1500, share = 0.85 }, hump = { high = 20, long = 3600, pace = 0 }, arms = { open = 0.07, wide = 26, high = 16, long = 2600, white = 1.2 },
+		},
+		-- the water turns slowly and draws a ship towards the lights
+		nuru = {
+			length = 1500, thick = 1000, girth = { 0.6, 1, 1, 0.7, 0.3 }, shows = { 60, 600 }, reach = 2000, ahead = 700, trail = 500, breach = 26, plunge = 38, wave = 170, calm = 0.5, suck = 6, drag = 5,
+			bowl = { radius = 1300, sink = 15, flat = 0.1, breath = 0, every = 1, arms = 3, turn = 0.25, draw = 7, round = 11 },
+		},
+		-- a round stretch of sea sinks, smooth as glass, and breathes
+		labbu = {
+			length = 2700, thick = 900, girth = { 0.9, 1, 0.8, 0.6, 0.4, 0.15 }, shows = { 60, 600 }, reach = 1900, ahead = 300, trail = 300, breach = 44, plunge = 50, wave = 170, calm = 0.6, suck = 6, drag = 6,
+			bowl = { radius = 850, sink = 30, flat = 0.62, breath = 0.55, every = 13, arms = 0, turn = 0, draw = 9, round = 0 },
+		},
+	},
+}
+
 return Config

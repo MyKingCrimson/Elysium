@@ -27,6 +27,7 @@ local SeaGlint = require((script.Parent :: any):WaitForChild("SeaGlint"))
 local SeaPools = require((script.Parent :: any):WaitForChild("SeaPools"))
 local SeaHeart = require((script.Parent :: any):WaitForChild("SeaHeart"))
 local SkySystem = shared:FindFirstChild("SkySystem") and require(shared:WaitForChild("SkySystem")) :: any
+local WeatherData = shared:FindFirstChild("WeatherData") and require(shared:WaitForChild("WeatherData")) :: any
 
 local SeaRender = {}
 local LOOK, CLEAR = Config.Look, Config.Clear
@@ -246,7 +247,9 @@ local function lightUp()
 	if sun.Y < -0.08 then
 		sun = Lighting:GetMoonDirection()
 	end
-	local grey = math.clamp((Sea.rough(SeaClock.now()) - 1) / 0.5, 0, 1) * Config.Light.Grey
+	-- a storm that hangs over one place only (the whirlpool) greys the water as well as the weather of all does
+	local here = if WeatherData and WeatherData.regionShare then WeatherData.regionShare(eye.X, eye.Z) else 0
+	local grey = math.max(math.clamp((Sea.rough(SeaClock.now()) - 1) / 0.5, 0, 1), here) * Config.Light.Grey
 	surface.air = SeaLight.air(hours, Lighting.ClockTime, sun.X, sun.Y, sun.Z, grey)
 	surface.eye = { eye.X, eye.Y, eye.Z }
 	local side: Vector3? = if SkySystem and SkySystem.rainSide then SkySystem.rainSide() else nil

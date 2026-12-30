@@ -109,7 +109,7 @@ return function(mods: { [string]: (any) -> any }, theme: (any) -> any, real: any
 			s.Parent = parent
 			s.late = client -- only WaitForChild finds it: it may still be on its way
 		end
-		for _, name in { "Sea", "SeaConfig", "SeaClock", "SeaSurface", "SeaFar", "SeaLight", "SeaClear", "SeaWhirl", "SeaStrokes", "SeaChurn", "SeaField", "SeaFloat", "SeaBedData", "SeaShoreData", "SeaPoolData", "ElysiumTheme", "QualityService", "ElysiumUI" } do arrive(storage, name) end
+		for _, name in { "Sea", "SeaConfig", "SeaClock", "SeaSurface", "SeaFar", "SeaLight", "SeaClear", "SeaWhirl", "SeaBeast", "SeaStrokes", "SeaChurn", "SeaField", "SeaFloat", "SeaBedData", "SeaShoreData", "SeaPoolData", "ElysiumTheme", "QualityService", "ElysiumUI" } do arrive(storage, name) end
 		for _, name in { "SeaPaint", "SeaMesh", "SeaCollar", "SeaSpray", "SeaGlint", "SeaHeart", "SeaPools", "SeaRender", "SeaSwim", "SeaService", "SeaFinds" } do arrive(home, name) end
 		services.ReplicatedStorage = storage
 
@@ -185,7 +185,11 @@ return function(mods: { [string]: (any) -> any }, theme: (any) -> any, real: any
 		services.Players = node("Players")
 		services.Players.LocalPlayer = node("Player")
 		services.Players.LocalPlayer.CharacterAdded = signal()
-		services.HttpService = { JSONEncode = function() return "" end, JSONDecode = function() return {} end }
+		local sent = {} -- what JSON carries comes back the same
+		services.HttpService = {
+			JSONEncode = function(_, v) sent[#sent + 1] = v return `json{#sent}` end,
+			JSONDecode = function(_, text) return sent[tonumber(string.sub(text, 5))] or error("bad JSON") end,
+		}
 		services.UserInputService = node("UserInputService")
 		services.ServerStorage = node("ServerStorage")
 		services.ServerScriptService = node("ServerScriptService")
@@ -262,7 +266,7 @@ return function(mods: { [string]: (any) -> any }, theme: (any) -> any, real: any
 			G.script.Parent = home
 			return m
 		end
-		for _, name in { "SeaConfig", "SeaBedData", "SeaShoreData", "SeaField", "SeaWhirl", "Sea", "SeaLight", "SeaClear", "SeaSurface", "SeaChurn", "SeaFar", "SeaClock" } do env.shared(name) end
+		for _, name in { "SeaConfig", "SeaBedData", "SeaShoreData", "SeaField", "SeaWhirl", "SeaBeast", "Sea", "SeaLight", "SeaClear", "SeaSurface", "SeaChurn", "SeaFar", "SeaClock" } do env.shared(name) end
 		S = env.shared("Sea")
 		return env
 	end
@@ -355,6 +359,10 @@ return function(mods: { [string]: (any) -> any }, theme: (any) -> any, real: any
 				most, least = math.max(most, finds.count()), if most > 0 then math.min(least, finds.count()) else least
 			end
 		end)
+		local now, sea = env.shared("SeaClock").now(), env.shared("Sea")
+		local way = { who = "lotan", path = { { now, -21500, -6500, -200 }, { now + 9, -20000, -6500, -200 } } }
+		check("a leviathan reaches the sea", service.beast("one", way) and #sea.beasts() == 1 and service.beast("two", way) and not service.beast("three", way))
+		check("and leaves it", service.beast("one") and service.beast("two") and #sea.beasts() == 0 and not service.beast("one", { who = "lotan", path = { { 0 / 0, 1, 1, 1 }, { 1, 1, 1, 1 } } }))
 		check("the tide went through low and high", seen.low and seen.high == true)
 		check("the sea leaves finds at low water", most > 0, `{most} at most`)
 		check("and takes them back", least == 0)
