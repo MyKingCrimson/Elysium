@@ -30,6 +30,9 @@ table.insert(NEW, { path = 'ReplicatedStorage.Ships.ShipConfig', class = 'Module
 
 export type Vec = { x: number, y: number, z: number }
 export type Box = { id: string, min: Vec, max: Vec }
+-- How a set of oars swings, in the terms of ShipConfig.Oars. A bank: one oar of a side is drawn, the others stand at `locks` (starboard; port is the mirror); Seat: how far before the lock its rower sits.
+export type Swing = { Ahead: number, Astern: number, Rest: number, Back: number, Pull: number, Inboard: number, Blade: number }
+export type Bank = Swing & { Seat: number, drawn: number, locks: { Vec } }
 export type Hull = {
 	name: string, lore: string, tier: number,
 	length: number, beam: number, draft: number, deck: number,
@@ -37,12 +40,13 @@ export type Hull = {
 	speed: number, accel: number, drag: number, sway: number,
 	turn: number, turnLag: number, rudderLag: number,
 	hullHealth: number, sailHealth: number,
-	mast: { z: number, foot: number, top: number },
+	mast: { x: number?, z: number, foot: number, top: number }, -- x: where the one that breaks does not stand in the middle
 	batteries: { [string]: { weapon: string, count: number, from: number, to: number, y: number } },
 	weakPoints: { Vec }, sections: { Box }, beachable: boolean, oars: number, craftable: boolean,
 	net: { Vec }?, -- the two ends of the boom a net swings from
 	rowed: boolean?, -- oars instead of sails: no wind, no mast to lose, no cloth to tear
 	sit: number?, -- how deep she rides, where Sim.Sit would put a small boat's boards under water
+	bank: Bank?, -- a sailing ship's oars
 	oarlock: Vec?, tiller: Vec?, -- the place the oars turn on (starboard; port is its mirror), and the place of the tiller's post
 }
 export type Weapon = {
@@ -167,20 +171,65 @@ ShipConfig.Hulls = {
 			{ id = "stern", min = v(-10.2, -2.6, -8), max = v(10.2, 4.5, 25.5) },
 		}, beachable = false, oars = 0, craftable = true, sit = 0.3, tiller = v(0, 5, 23.6),
 	},
+	StormCutter = {
+		name = "Storm cutter", lore = "StormWall's pilots go out in her when every other sail is coming in. The copper on her mast is not there to be pretty.",
+		tier = 2, length = 78, beam = 18, draft = 4.8, deck = 3.51, mass = 4, crew = { min = 1, max = 4 },
+		speed = 58, accel = 0.45, drag = 0.38, sway = 1.7, turn = 0.38, turnLag = 0.7, rudderLag = 0.35,
+		hullHealth = 640, sailHealth = 240, batteries = {
+			swivel = { weapon = "RailBow", count = 1, from = -20.3, to = -20.3, y = 9.2 },
+		},
+		mast = { z = -6.5, foot = 9.45, top = 84.5 },
+		weakPoints = {}, sections = {
+			{ id = "bow", min = v(-6.6, -4.8, -36), max = v(6.6, 7.6, -14) },
+			{ id = "waist", min = v(-9, -4.8, -14), max = v(9, 5.8, 14) },
+			{ id = "stern", min = v(-8.4, -4.8, 14), max = v(8.4, 7, 41) },
+		}, beachable = false, oars = 0, craftable = true, sit = -0.05,
+	},
+	Lifter = {
+		name = "Breaker's lifter", lore = "Two old hulls and a gantry between them. What she has pulled up is nailed to her, so that buyers may look before they ask.",
+		tier = 2, length = 89, beam = 45, draft = 3.8, deck = 5.67, mass = 7, crew = { min = 1, max = 5 },
+		speed = 32, accel = 0.26, drag = 0.42, sway = 2.6, turn = 0.24, turnLag = 1.0, rudderLag = 0.5,
+		hullHealth = 980, sailHealth = 200, batteries = {
+			swivel = { weapon = "RailBow", count = 1, from = -30.2, to = -30.2, y = 14.3 },
+		},
+		mast = { x = 18.9, z = -26.1, foot = 11.6, top = 64.8 }, -- the starboard one; the other stands until the sea has her
+		weakPoints = {}, sections = {
+			{ id = "bow", min = v(-22, -3.8, -42), max = v(22, 11, -17) },
+			{ id = "waist", min = v(-22.6, -3.8, -17), max = v(22.6, 8, 17) },
+			{ id = "stern", min = v(-22, -3.8, 17), max = v(22, 12, 43) },
+		}, beachable = false, oars = 0, craftable = true, sit = 0.3,
+	},
+	Cog = {
+		name = "Orchard cog", lore = "Round as a barrel and built by people who make barrels. She carries a village's winter and arrives when she arrives.",
+		tier = 2, length = 97, beam = 35, draft = 7.3, deck = 8.64, mass = 9, crew = { min = 1, max = 6 },
+		speed = 36, accel = 0.24, drag = 0.4, sway = 2.2, turn = 0.25, turnLag = 1.1, rudderLag = 0.5,
+		hullHealth = 1100, sailHealth = 260, batteries = {
+			swivel = { weapon = "RailBow", count = 1, from = -45.4, to = -45.4, y = 29.4 },
+		},
+		mast = { z = -1.3, foot = 16.7, top = 84.2 },
+		weakPoints = {}, sections = {
+			{ id = "bow", min = v(-13, -7.3, -50), max = v(13, 24, -29) },
+			{ id = "waist", min = v(-17, -7.3, -29), max = v(17, 13, 19) },
+			{ id = "stern", min = v(-14.5, -7.3, 19), max = v(14.5, 26, 46) },
+		}, beachable = false, oars = 0, craftable = true, sit = 0.3,
+	},
 	Longship = {
 		name = "Dalbry longship", lore = "Built on the fjords of Dalbry: shallow, quick, rowed when the wind dies, run up any beach.",
-		tier = 2, length = 68, beam = 14, draft = 2.2, deck = 2.6, mass = 3, crew = { min = 1, max = 8 },
-		speed = 52, accel = 0.42, drag = 0.4, sway = 2.0, turn = 0.40, turnLag = 0.7, rudderLag = 0.35,
-		hullHealth = 620, sailHealth = 180, batteries = {
-			swivel = { weapon = "RailBow", count = 4, from = -20, to = 20, y = 4.4 },
-			fore = { weapon = "KeelHarpoon", count = 1, from = -29, to = -29, y = 5 },
+		tier = 2, length = 105, beam = 22, draft = 2.6, deck = 2.16, mass = 5, crew = { min = 1, max = 8 },
+		speed = 52, accel = 0.42, drag = 0.4, sway = 2.0, turn = 0.34, turnLag = 0.8, rudderLag = 0.4,
+		hullHealth = 760, sailHealth = 220, batteries = {
+			swivel = { weapon = "RailBow", count = 1, from = -41, to = -41, y = 10.3 },
+			fore = { weapon = "KeelHarpoon", count = 1, from = -44, to = -44, y = 8 },
 		},
-		mast = { z = 0, foot = 7, top = 44 }, -- where the main mast breaks, and its top
-		weakPoints = { v(0, 2, -12), v(0, 2, 14) }, sections = {
-			{ id = "bow", min = v(-6, -2.2, -34), max = v(6, 4, -12) },
-			{ id = "waist", min = v(-7, -2.2, -12), max = v(7, 4, 12) },
-			{ id = "stern", min = v(-6, -2.2, 12), max = v(6, 4, 34) },
-		}, beachable = true, oars = 16, craftable = true,
+		mast = { z = 1.4, foot = 7.6, top = 62.9 },
+		weakPoints = { v(0, 2, -18), v(0, 2, 21) }, sections = {
+			{ id = "bow", min = v(-8, -2.6, -52), max = v(8, 7.5, -18) },
+			{ id = "waist", min = v(-11, -2.6, -18), max = v(11, 6, 18) },
+			{ id = "stern", min = v(-8, -2.6, 18), max = v(8, 7.5, 52) },
+		}, beachable = true, oars = 20, craftable = true, sit = -0.25, tiller = v(4.86, 5.94, 41.04),
+		bank = { Ahead = 0.26, Astern = 0.26, Rest = 0.168, Back = 0.13, Pull = 0.33, Inboard = 6.3, Blade = 15.5, Seat = 1.55, drawn = 7, locks = {
+			v(7.52, 3.92, -33.08), v(8.58, 3.92, -27.68), v(9.4, 3.92, -22.28), v(10, 3.92, -16.88), v(10.42, 3.92, -11.48), v(10.64, 3.92, -6.08), v(10.71, 3.92, -0.68), v(10.67, 3.92, 4.73), v(10.49, 3.92, 10.12), v(10.12, 3.92, 15.53),
+		} },
 	},
 	WhiteOak = {
 		name = "Onsrun white-oak", lore = "White oak so dense that the rough water off the volcanoes cannot break it.",
@@ -223,12 +272,13 @@ ShipConfig.Hulls = {
 -- Not here on purpose: Titans (six survive, one per house, none may be built without a
 -- leviathan rite) and ghostwood (eleven hulls exist). They are the houses' ships, met at sea.
 
-ShipConfig.HullOrder = { "Skiff", "Coaster", "BellTender", "Longship", "WhiteOak", "Jaeger" }
+ShipConfig.HullOrder = { "Skiff", "Coaster", "BellTender", "StormCutter", "Lifter", "Cog", "Longship", "WhiteOak", "Jaeger" }
 
 -- Where her lanterns throw their light from: over the stern, and at the prow when a deep-water lantern is fitted.
 ShipConfig.Lamps = {
 	Jaeger = { stern = v(0, 27, 48), prow = v(0, 19.5, -74) }, WhiteOak = { stern = v(0, 22.7, 40), prow = v(0, 16.4, -62) },
-	Longship = { stern = v(0, 9, 30), prow = v(0, 9, -33) }, 
+	StormCutter = { stern = v(0, 13.2, 39.2), prow = v(0, 14.4, -38.4) }, Lifter = { stern = v(16.2, 16.7, 35.1), prow = v(16.2, 13.3, -47.1) },
+	Cog = { stern = v(3, 34.8, 46.2), prow = v(0, 28.5, -57.4) }, Longship = { stern = v(0, 27.5, 51.8), prow = v(0, 17.9, -60.7) },
 	Skiff = { stern = v(0, 5, 11.2), prow = v(0, 6.2, -14.9) }, Coaster = { stern = v(2.6, 8.9, 20), prow = v(0, 12.2, -23.8) }, BellTender = { stern = v(7.8, 9.3, 18.9), prow = v(0, 12, -27.7) },
 } :: { [string]: { stern: Vec, prow: Vec } }
 
@@ -247,16 +297,20 @@ ShipConfig.Planks = {
 	Skiff = { { x = -3.91, y = 1.76, z = -2, turn = -0.07 }, { x = 3.94, y = 1.76, z = 2.4, turn = -0.03 }, { x = -3.77, y = 1.76, z = 5.2, turn = 0.09 }, { x = 3.43, y = 1.76, z = -5.4, turn = 0.21 } },
 	Coaster = { { x = -6.87, y = 2.7, z = -2.4, turn = -0.04 }, { x = 6.91, y = 2.7, z = 2.2, turn = -0.01 }, { x = -6.67, y = 2.7, z = 8, turn = 0.07 }, { x = 6.19, y = 2.7, z = -8.6, turn = 0.19 }, { x = -6.14, y = 2.7, z = 13.5, turn = 0.12 }, { x = 5.18, y = 2.7, z = -12.6, turn = 0.31 } },
 	BellTender = { { x = -9.56, y = 2.7, z = -2.6, turn = -0.01 }, { x = 9.55, y = 2.7, z = 2.6, turn = -0.01 }, { x = -9.35, y = 2.7, z = 9.5, turn = 0.05 }, { x = 9.21, y = 2.7, z = -9, turn = 0.12 }, { x = -8.83, y = 2.7, z = 16.5, turn = 0.09 }, { x = 8.04, y = 2.7, z = -14.5, turn = 0.32 } },
+	StormCutter = { { x = -8.80, y = 2.56, z = -3.4, turn = -0.06 }, { x = 8.90, y = 2.56, z = 3.0, turn = -0.01 }, { x = -8.65, y = 2.72, z = 11.3, turn = 0.05 }, { x = 7.68, y = 2.78, z = -12.2, turn = 0.19 }, { x = -8.15, y = 2.97, z = 18.3, turn = 0.09 }, { x = 6.61, y = 3.05, z = -17.0, turn = 0.25 } },
+	Lifter = { { x = -22.43, y = 4.03, z = -4.2, turn = -0.01 }, { x = 22.44, y = 4.03, z = 3.8, turn = -0.01 }, { x = -22.22, y = 4.15, z = 13.9, turn = 0.05 }, { x = 22.10, y = 4.21, z = -15.2, turn = 0.06 }, { x = -21.66, y = 4.34, z = 22.0, turn = 0.10 }, { x = 21.64, y = 4.42, z = -21.2, turn = 0.09 } },
+	Cog = { { x = -16.26, y = 8.55, z = -3.9, turn = -0.02 }, { x = 16.27, y = 8.56, z = 3.5, turn = -0.01 }, { x = -15.82, y = 9.00, z = 13.1, turn = 0.10 }, { x = 15.58, y = 9.00, z = -14.6, turn = 0.12 }, { x = -14.60, y = 9.70, z = 21.0, turn = 0.22 }, { x = 14.57, y = 9.54, z = -20.8, turn = 0.19 } },
+	Longship = { { x = -10.95, y = 3.08, z = -5.3, turn = -0.02 }, { x = 10.96, y = 3.08, z = 4.7, turn = -0.02 }, { x = -10.20, y = 3.16, z = 17.5, turn = 0.11 }, { x = 10.02, y = 3.19, z = -19.1, turn = 0.11 }, { x = -8.70, y = 3.44, z = 27.8, turn = 0.19 }, { x = 8.90, y = 3.43, z = -26.7, turn = 0.17 } },
 	Jaeger = { { x = -11.7, y = 11.5, z = -4.3, turn = 0 }, { x = 11.7, y = 11.5, z = 4.3, turn = 0 }, { x = -10.8, y = 11.5, z = 20.2, turn = -0.06 }, { x = 11.2, y = 11.5, z = -12.4, turn = 0.08 }, { x = 10, y = 11.5, z = 28.6, turn = -0.09 }, { x = -8.6, y = 11.5, z = -28.4, turn = -0.24 } },
 	WhiteOak = { { x = -9.8, y = 9.7, z = -3.6, turn = 0 }, { x = 9.8, y = 9.7, z = 3.6, turn = 0 }, { x = -9.1, y = 9.7, z = 17, turn = -0.06 }, { x = 9.4, y = 9.7, z = -10.4, turn = 0.08 }, { x = 8.4, y = 9.7, z = 24, turn = -0.09 }, { x = -7.2, y = 9.7, z = -23.9, turn = -0.24 } },
 } :: { [string]: { { x: number, y: number, z: number, turn: number } } }
 
 -- How large the boards of a repair are on her: a skiff is not mended with a Jaeger's planking.
-ShipConfig.BoardSize = { Skiff = 0.34, Coaster = 0.52, BellTender = 0.52 } :: { [string]: number }
+ShipConfig.BoardSize = { Skiff = 0.34, Coaster = 0.52, BellTender = 0.52, StormCutter = 0.6, Lifter = 0.6, Cog = 0.95, Longship = 0.62 } :: { [string]: number }
 
--- The colour of the sails. Their picture is undyed cloth (ShipMeshes.Pale); a fitted set of sails brings its own.
+-- The colour of the sails, all of one colour. Their picture is undyed cloth (ShipMeshes.Pale); a fitted set of sails brings its own.
 ShipConfig.Cloth = "#551523"
-ShipConfig.Cloths = { Coaster = "own", BellTender = "#C6CAC8" } :: { [string]: string } -- "own": painted by hand, the picture on the mesh itself; the tender's is bleached by salt
+ShipConfig.Cloths = { Coaster = "#FFF0CC", BellTender = "#C6CAC8", StormCutter = "#FFD680", Lifter = "#C2A180", Cog = "#A3BA70", Longship = "#618FB2" } :: { [string]: string } -- plain cloth, no sign on any sail
 
 -- What a fitted part does to how she looks, besides its own mesh Fit_<id> (ShipMeshes.<hull>Fits): cloth and bow colours, and the light.
 ShipConfig.Looks = {
@@ -2204,7 +2258,7 @@ table.insert(NEW, { path = 'ReplicatedStorage.Ships.ShipDeck', class = 'ModuleSc
 --!strict
 -- Purpose: standing on a moving ship: where the decks are, who is aboard, and how a sailor is carried. Pure maths, no instances.
 -- Dependencies: ShipConfig, ShipSim.
--- Public: ShipDeck.floors(hullId), .aboard(hullId, x, y, z), .carry(old, new, x, y, z, yaw) -> x, y, z, yaw, .wheel(hullId), .side(hullId, side, z) -> x, y, z, .stage(hullId) -> { x, y, z, side, length }?, .believable(hullId, x, y, z, lastX, lastY, lastZ, dt), .stroke(t, sail, rudder, side) -> sweep, dip, .handles(hullId, t, sail, rudder) -> the two ends a rower holds, .grip(hullId, at, tall, wide, t, sail, rudder) -> { left, right }?, .TillerTurn.
+-- Public: ShipDeck.floors(hullId), .aboard(hullId, x, y, z), .carry(old, new, x, y, z, yaw) -> x, y, z, yaw, .wheel(hullId), .side(hullId, side, z) -> x, y, z, .stage(hullId) -> { x, y, z, side, length }?, .believable(hullId, x, y, z, lastX, lastY, lastZ, dt), .stroke(t, sail, rudder, side, set?) -> sweep, dip, .bankPull(sail), .handles(hullId, t, sail, rudder) -> the two ends a rower holds, .grip(hullId, at, tall, wide, t, sail, rudder) -> { left, right }?, .TillerTurn.
 --
 -- Each client carries its own character: whatever the ship did since the last frame,
 -- the character did too. Its place is sent in ship space, so everybody sees a sailor
@@ -2233,10 +2287,19 @@ local FLOORS: { [string]: { Floor } } = {
 	Skiff = { { x0 = -2.6, x1 = 2.6, z0 = -8.5, z1 = 10, y = 1.02 } },
 	Coaster = { { x0 = -5.6, x1 = 5.6, z0 = -12.7, z1 = 18, y = 1.9 }, { x0 = -2.4, x1 = 2.4, z0 = -17.2, z1 = -12.7, y = 3.95 } },
 	BellTender = { { x0 = -8.2, x1 = 8.2, z0 = -16, z1 = 21.5, y = 2.2 }, { x0 = -5, x1 = 5, z0 = -20, z1 = -16, y = 2.2 } },
+	StormCutter = { { x0 = -6, x1 = 6, z0 = -19, z1 = 35, y = 3.51 }, { x0 = -2.6, x1 = 2.6, z0 = -27, z1 = -19, y = 3.51 } },
+	-- two hulls and the two platforms that join them; between those lies open water
+	Lifter = {
+		{ x0 = 11.6, x1 = 20.6, z0 = -17.4, z1 = 16.6, y = 5.67 }, { x0 = -20.6, x1 = -11.6, z0 = -17.4, z1 = 16.6, y = 5.67 },
+		{ x0 = -18, x1 = 18, z0 = -31, z1 = -17.4, y = 9.65 }, { x0 = -18, x1 = 18, z0 = 16.6, z1 = 36.2, y = 9.65 },
+	},
+	Cog = { { x0 = -13, x1 = 13, z0 = -29.5, z1 = 19, y = 8.64 }, { x0 = -5, x1 = 5, z0 = -47, z1 = -29.5, y = 23.4 }, { x0 = -11, x1 = 11, z0 = 19, z1 = 44.4, y = 25.3 } },
+	Longship = { { x0 = -7.4, x1 = 7.4, z0 = -31, z1 = 27, y = 2.16 }, { x0 = -3.4, x1 = 3.4, z0 = -43, z1 = -31, y = 2.16 }, { x0 = -5, x1 = 5, z0 = 27, z1 = 40, y = 2.16 } },
 }
 
 local WHEEL: { [string]: Wheel } = {
 	Jaeger = { x = 0, y = 15.4, z = 30.9 }, Skiff = { x = 0, y = 1.02, z = -0.8, yaw = math.pi }, Coaster = { x = 0, y = 1.9, z = 16 }, BellTender = { x = -1.8, y = 2.2, z = 18.6 },
+	StormCutter = { x = 0, y = 3.51, z = 29.3 }, Lifter = { x = 0, y = 9.65, z = 33.8 }, Cog = { x = 0, y = 25.3, z = 42.2 }, Longship = { x = 2.7, y = 2.16, z = 36 },
 }
 
 local OARS = ShipConfig.Oars
@@ -2268,7 +2331,7 @@ end
 -- carried from side to side with every new board.
 function ShipDeck.stage(hullId: string): Stage?
 	local spot = (ShipConfig.Planks[hullId] or {})[1]
-	if not spot or ShipConfig.hull(hullId).deck < 5 then -- low in the water: they reach the boards from the rail
+	if not spot or ShipConfig.hull(hullId).deck < 6 then -- low in the water: they reach the boards from the rail
 		return nil
 	end
 	local side = spot.x < 0 and -1 or 1
@@ -2312,7 +2375,8 @@ function ShipDeck.carry(old: ShipSim.State, new: ShipSim.State, x: number, y: nu
 end
 
 -- One oar at time t. side: 1 starboard, -1 port; the oar on the outside of a turn does the work. sweep: radians the blade stands ahead of its lock, dip: below level.
-function ShipDeck.stroke(t: number, sail: number, rudder: number, side: number): (number, number)
+function ShipDeck.stroke(t: number, sail: number, rudder: number, side: number, set: ShipConfig.Swing?): (number, number)
+	local o = set or OARS
 	local u = t / OARS.Round % 1
 	local a = u < 0.5 and u * 2 or 2 - u * 2 -- 0 at the catch, 1 at the finish
 	a = a * a * (3 - 2 * a)
@@ -2321,7 +2385,12 @@ function ShipDeck.stroke(t: number, sail: number, rudder: number, side: number):
 	if sail < 0.5 and math.abs(rudder) > 0.1 then -- no way on: she is turned on the spot by one oar
 		pull = math.max(pull, math.clamp(-rudder * side, 0, 1) * 0.7)
 	end
-	return (OARS.Ahead - (OARS.Ahead + OARS.Astern) * a) * pull, OARS.Rest + (OARS.Back + (OARS.Pull - OARS.Back) * wet - OARS.Rest) * pull
+	return (o.Ahead - (o.Ahead + o.Astern) * a) * pull, o.Rest + (o.Back + (o.Pull - o.Back) * wet - o.Rest) * pull
+end
+
+-- How hard a sailing ship's bank of oars pulls at this sail: under battle sail and close to a quay; with more cloth up they rest above the water.
+function ShipDeck.bankPull(sail: number): number
+	return 3 * math.clamp((sail - 0.2) / 0.4, 0, 1) * math.clamp((1.7 - sail) / 0.4, 0, 1)
 end
 
 -- Where the ends of both oars are, in ship space: starboard x, y, z, then port x, y, z.
@@ -2337,14 +2406,24 @@ function ShipDeck.handles(hullId: string, t: number, sail: number, rudder: numbe
 end
 
 -- The hands of whoever steers, as SailorPose wants them: { left, right } in the space of a figure standing at `at`, in its own heights and widths. Nil at a wheel.
-function ShipDeck.grip(hullId: string, at: { x: number, y: number, z: number, yaw: number }, tall: number, wide: number, t: number, sail: number, rudder: number): { { number } }?
+function ShipDeck.grip(hullId: string, at: { x: number, y: number, z: number, yaw: number, oar: number? }, tall: number, wide: number, t: number, sail: number, rudder: number): { { number } }?
 	local h = ShipConfig.hull(hullId)
 	local cy, sy = math.cos(at.yaw), math.sin(at.yaw)
 	local function own(x: number, y: number, z: number): { number }
 		x, y, z = x - at.x, y - at.y, z - at.z
 		return { (x * cy - z * sy) / wide, y / tall, (x * sy + z * cy) / tall }
 	end
-	if h.rowed then
+	if at.oar and h.bank then -- one of a bank: both hands on one loom
+		local bank, side = h.bank, at.x < 0 and -1 or 1
+		local lock = bank.locks[at.oar]
+		local sweep, dip = ShipDeck.stroke(t, ShipDeck.bankPull(sail), rudder, side, bank)
+		local function hand(far: number): { number }
+			local flat = far * math.cos(dip)
+			return own(side * (lock.x - flat * math.cos(sweep)), lock.y + far * math.sin(dip), lock.z + flat * math.sin(sweep))
+		end
+		local inner, outer = hand(bank.Inboard), hand(bank.Inboard - 1.1)
+		return if side > 0 then { outer, inner } else { inner, outer }
+	elseif h.rowed then
 		local ax, ay, az, bx, by, bz = ShipDeck.handles(hullId, t, sail, rudder)
 		return { own(ax, ay, az), own(bx, by, bz) } -- the rower looks astern: the left hand has the starboard oar
 	elseif h.tiller then
@@ -3463,6 +3542,12 @@ local PHASE = 0.37 -- no two hands move alike
 local AT_POST = { sails = { "BoatAesir", "haul" }, mend = { "SeWright", "rail" }, watch = { "SeCaller", "look" }, oil = { "BayMender", "lamp" }, fore = { "Fisher", "rail" }, helm = { "Fisher", "row" } }
 local OTHERS = { "SeMender", "BoatWoman", "Fisher", "BayMender", "BoatAesir" }
 local PIECES: { string } = SailorPose.Pieces
+-- Decks too full for the general rule: where the other hands stand, { x, z, yaw }.
+local SPOTS: { [string]: { { number } } } = {
+	StormCutter = { { -4.9, 15, math.pi / 2 }, { 4.6, 24, -math.pi / 2 }, { -4.6, -9, math.pi / 2 } },
+	Lifter = { { 18.4, 5, -math.pi / 2 }, { 8, 30, -0.4 }, { -18.2, -10, math.pi / 2 }, { -5, -24, 0.3 } },
+	Cog = { { 11.2, 14, -math.pi / 2 }, { -11.2, -14, math.pi / 2 }, { 11.2, -5, -math.pi / 2 }, { -8.6, 36, math.pi / 2 }, { 8.6, 30, -math.pi / 2 } },
+}
 
 -- The stand-in for a piece whose mesh is missing: { size, colour }.
 local PLAIN: { [string]: { any } } = {
@@ -3504,6 +3589,22 @@ function ShipCrew.places(hullId: string): { { x: number, y: number, z: number, y
 		return list
 	end
 	local hull = ShipConfig.hull(hullId)
+	if hull.bank then -- the rest sit to the oars, from amidships outward, a pair at a time
+		for i = 0, #hull.bank.locks * 2 - 1 do
+			local n = math.floor(i / 2)
+			local oar = math.ceil(#hull.bank.locks / 2) + (n % 2 == 0 and -1 or 1) * math.ceil(n / 2)
+			local lock, side = hull.bank.locks[oar], i % 2 == 0 and 1 or -1
+			if lock then
+				table.insert(list, { x = side * (lock.x - hull.bank.Inboard + 0.6), y = hull.deck, z = lock.z - hull.bank.Seat, yaw = math.pi, oar = oar, post = side < 0 and "port" or "starboard", who = OTHERS[i % #OTHERS + 1], job = "row" })
+			end
+		end
+		return list
+	elseif SPOTS[hullId] then
+		for _, p in SPOTS[hullId] do
+			add(p[1], p[2], p[3])
+		end
+		return list
+	end
 	local wheel, mast = ShipDeck.wheel(hullId), hull.mast
 	if hull.crew.max >= 10 then -- a second pair of arms on the halyards, and an officer beside the wheel
 		local y = floor(-hull.beam * 0.22, mast.z - 2)
@@ -3654,7 +3755,7 @@ local function halyards(self: any, cf: CFrame, now: number)
 		elseif not line then
 			local x, z = SailorPose.rope(at.who)
 			local grip = CFrame.new(at.x, at.y, at.z) * CFrame.Angles(0, at.yaw, 0) * Vector3.new(x, CFG.Halyard.Grip * SailorData[at.who].h, z)
-			local top = Vector3.new(at.x, mast.foot + (mast.top - mast.foot) * CFG.Halyard.Aloft, mast.z)
+			local top = Vector3.new(mast.x and mast.x * 0.98 or at.x, mast.foot + (mast.top - mast.foot) * CFG.Halyard.Aloft, mast.z)
 			local way = (top - grip).Unit
 			local foot = grip - way * ((grip.Y - at.y) / way.Y) -- straight through the fists and on to the planks
 			local p = Instance.new("Part")
@@ -3787,7 +3888,7 @@ function ShipCrew.pose(self: any, cf: CFrame, brace: boolean, now: number, dista
 			end
 		end
 		local d = SailorData[at.who]
-		local pose = SailorPose.at(job, now, phase, job == "row" and ShipDeck.grip(self.hull, at, d.h, d.w, now, self.sail, self.rudder) or nil)
+		local pose = SailorPose.at(job, now, phase, (job == "row" or job == "tiller") and ShipDeck.grip(self.hull, at, d.h, d.w, now, self.sail, self.rudder) or nil)
 		local afraid = ShipCrew.fear(self.peril, phase, job)
 		if afraid > 0 then
 			pose = SailorPose.mix(pose, SailorPose.at("cling", now, phase, { { self.hole - yaw } }), afraid)
@@ -4215,21 +4316,29 @@ local function standIn(hullId: string): Model
 			oar.CFrame, oar.Parent = CFrame.new(side * (o.x + 3), o.y, o.z), m
 		end
 		return m
-	elseif hull.tiller then
+	end
+	if hull.bank then
+		local o = hull.bank.locks[hull.bank.drawn]
+		for side, name in { [-1] = "OarPort", [1] = "OarStarboard" } do
+			local oar = plain(Vector3.new(hull.bank.Blade + hull.bank.Inboard, 0.25, 0.25), wood, name)
+			oar.CFrame, oar.Parent = CFrame.new(side * (o.x + (hull.bank.Blade - hull.bank.Inboard) / 2), o.y, o.z), m
+		end
+	end
+	if hull.tiller then
 		local bar = plain(Vector3.new(0.4, 0.4, 5.5), wood, "Tiller")
-		bar.CFrame, bar.Parent = CFrame.new(0, hull.tiller.y + 0.3, hull.tiller.z - 2.7), m
+		bar.CFrame, bar.Parent = CFrame.new(hull.tiller.x, hull.tiller.y + 0.3, hull.tiller.z - 2.7), m
 	end
 	-- the main mast with one plain sail, so that the breaking is seen on it too
-	local at = hull.mast
+	local at, off = hull.mast, hull.mast.x or 0
 	local mast = plain(Vector3.new(1.4, at.top - at.foot, 1.4), dark, "Mast")
-	mast.CFrame = CFrame.new(0, (at.foot + at.top) / 2, at.z)
+	mast.CFrame = CFrame.new(off, (at.foot + at.top) / 2, at.z)
 	mast:SetAttribute("Falls", true)
 	mast.Parent = m
 	local stump = plain(Vector3.new(1.6, at.foot - hull.deck, 1.6), dark, "Stump")
-	stump.CFrame = CFrame.new(0, (at.foot + hull.deck) / 2, at.z)
+	stump.CFrame = CFrame.new(off, (at.foot + hull.deck) / 2, at.z)
 	stump.Parent = m
 	local sail = plain(Vector3.new(hull.beam * 1.15, (at.top - at.foot) * 0.7, 0.3), Theme.Color.InkSoft, "SailMain")
-	sail.CFrame = CFrame.new(0, at.top - (at.top - at.foot) * 0.4, at.z - 1.6)
+	sail.CFrame = CFrame.new(off, at.top - (at.top - at.foot) * 0.4, at.z - 1.6)
 	sail:SetAttribute("OpensFrom", 0)
 	sail:SetAttribute("OpensTo", 1)
 	sail:SetAttribute("Falls", true)
@@ -4249,23 +4358,19 @@ function ShipView.new(id: number, hullId: string): any
 	model.Name = "Ship" .. id
 	local parts, rel, sails, spars = {}, {}, {}, {}
 	-- the mesh model is stored in ship space: a part's CFrame is its place on the ship
-	local cloth, marks = {}, {}
+	local cloth = {}
 	local hiding = {} -- cloth and masts that can stand between the captain and the bow
 	for _, p in model:GetDescendants() do
 		if p:IsA("BasePart") then
 			p.Anchored = true
 			local mast = string.find(p.Name, "^Mast") ~= nil or string.find(p.Name, "^Bell") ~= nil or p:GetAttribute("Falls") == true
-			if string.find(p.Name, "^Sail") or string.find(p.Name, "^Mark") then
+			if string.find(p.Name, "^Sail") then
 				table.insert(hiding, { part = p, rel = p.CFrame, size = p.Size, most = CFG.ClearSail, now = 0, drawn = 0 })
 			elseif mast then
 				table.insert(hiding, { part = p, rel = p.CFrame, size = p.Size, most = CFG.ClearMast, now = 0, drawn = 0 })
 			end
 			if string.find(p.Name, "^Sail") or string.find(p.Name, "^Furled") or p.Name == "Pennant" then
 				table.insert(cloth, p)
-			elseif string.find(p.Name, "^Mark") then -- the house mark, painted on the sail of the same name: it goes where that goes
-				marks[string.sub(p.Name, 5)] = { part = p, rel = p.CFrame, size = p.Size }
-				p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = false, false, false, false
-				continue
 			end
 			local opens = p:GetAttribute("OpensFrom")
 			if opens then
@@ -4282,9 +4387,32 @@ function ShipView.new(id: number, hullId: string): any
 	end
 	-- what turns on its own: oars and tiller; and the stays, which part when the mast goes
 	local turning, stays, nets = {}, {}, {}
+	local hull = ShipConfig.hull(hullId)
+	local locks: { [any]: any }, splashes: { [any]: boolean } = {}, {}
+	if hull.bank then
+		-- one oar of each side is drawn; the others of the bank are the same one, further along
+		local bank = hull.bank
+		local first = bank.locks[bank.drawn]
+		for i = 1, #parts do
+			local p = parts[i]
+			if string.find(p.Name, "^Oar") then
+				local side = p.Name == "OarPort" and -1 or 1
+				for n, lock in bank.locks do
+					local oar = n == bank.drawn and p or p:Clone()
+					if oar ~= p then
+						oar.CFrame = p.CFrame + Vector3.new(side * (lock.x - first.x), 0, lock.z - first.z)
+						oar.Parent = p.Parent
+						table.insert(parts, oar)
+						table.insert(rel, oar.CFrame)
+					end
+					locks[oar], splashes[oar] = lock, n % 3 == 1
+				end
+			end
+		end
+	end
 	for i, p in parts do
 		if string.find(p.Name, "^Oar") then
-			table.insert(turning, { index = i, side = p.Name == "OarPort" and -1 or 1 })
+			table.insert(turning, { index = i, side = p.Name == "OarPort" and -1 or 1, lock = locks[p] or hull.oarlock, splash = not locks[p] or splashes[p] })
 		elseif p.Name == "Tiller" then
 			table.insert(turning, { index = i, side = 0 })
 		elseif p.Name == "RopeNet" or p.Name == "RopeFloats" then
@@ -4302,7 +4430,6 @@ function ShipView.new(id: number, hullId: string): any
 	end)
 	local loose = 0
 	for _, s in sails do
-		s.mark = marks[string.sub(s.part.Name, 5)]
 		loose += s.falls and 0 or 1
 	end
 	folder.Parent = workspace
@@ -4315,9 +4442,6 @@ end
 
 -- Dyed cloth or other bow wood: the pale picture in the wanted colour over the part's own.
 local function dye(self: any, part: BasePart, color: string)
-	if color == "own" then -- painted by hand: the picture is on the mesh
-		return
-	end
 	local meshes = ReplicatedStorage:FindFirstChild("ShipMeshes")
 	local pale = meshes and meshes:FindFirstChild("Pale")
 	if pale then
@@ -4544,19 +4668,20 @@ end
 local function mastFrame(self: any, cf: CFrame, now: number): CFrame?
 	local m = self.mast
 	local at = ShipConfig.hull(self.hull).mast
+	local off = at.x or 0
 	if not m then
 		if not self.creakAt then
 			return nil
 		end
 		local grow = math.clamp((now - self.creakAt) / ShipConfig.Combat.MastCreak, 0, 1)
 		local sway = 0.045 * grow * math.sin((now - self.creakAt) * 9)
-		return cf * CFrame.new(0, at.foot, at.z) * CFrame.Angles(0, 0, sway) * CFrame.new(0, -at.foot, -at.z)
+		return cf * CFrame.new(off, at.foot, at.z) * CFrame.Angles(0, 0, sway) * CFrame.new(-off, -at.foot, -at.z)
 	end
 	local turn = fallen(now - m.at)
 	if turn >= CFG.MastFlat then
 		turn += 0.03 * math.sin(now * 1.3) -- the water lifts its top
 	end
-	local down = CFrame.new(0, at.foot, at.z) * CFrame.Angles(0, 0, -m.side * turn)
+	local down = CFrame.new(off, at.foot, at.z) * CFrame.Angles(0, 0, -m.side * turn)
 	if not m.landed and turn >= CFG.MastFlat then
 		m.landed = true
 		for _, k in { 0.45, 0.72, 1 } do
@@ -4564,7 +4689,7 @@ local function mastFrame(self: any, cf: CFrame, now: number): CFrame?
 		end
 	elseif not m.cracked and now - m.at < 1 then
 		m.cracked = true
-		ShipView.burst("wood", cf * Vector3.new(0, at.foot, at.z))
+		ShipView.burst("wood", cf * Vector3.new(off, at.foot, at.z))
 	end
 	if m.cutAt then
 		local since = now - m.cutAt
@@ -4574,14 +4699,14 @@ local function mastFrame(self: any, cf: CFrame, now: number): CFrame?
 		end
 		down = CFrame.new(m.side * since * 1.5, -CFG.MastDrop * since * since, since * since * 3) * down
 	end
-	return cf * down * CFrame.new(0, -at.foot, -at.z)
+	return cf * down * CFrame.new(-off, -at.foot, -at.z)
 end
 
 function ShipView.cframe(p: any): CFrame
 	return CFrame.new(p.x, p.y, p.z) * CFrame.fromEulerAnglesYXZ(p.pitch, p.yaw, p.roll)
 end
 
--- Far off she is four plain meshes (<hull>Far: FarHull, FarMast, FarSail, FarLamp). True while they stand in for her.
+-- Far off she is a few plain meshes (<hull>Far: FarHull, FarWood, FarMast, FarSail, FarLamp). True while they stand in for her.
 local function fromAfar(self: any, cf: CFrame, sim: any, distance: number): boolean
 	local far = distance > (self.isFar and CFG.FarBack or CFG.Far)
 	if far and not self.distant then
@@ -4659,21 +4784,23 @@ function ShipView.pose(self: any, pose: any, sim: any, now: number, distance: nu
 	for _, k in self.turning do
 		local hull = ShipConfig.hull(self.hull)
 		if k.side == 0 then
-			local at = CFrame.new(0, hull.tiller.y, hull.tiller.z)
+			local at = CFrame.new(hull.tiller.x, hull.tiller.y, hull.tiller.z)
 			frames[k.index] = cf * at * CFrame.Angles(0, ShipDeck.TillerTurn * sim.rudder, 0) * at:Inverse() * self.rel[k.index]
 		else
-			local sweep, dip = ShipDeck.stroke(now, sim.sail, sim.rudder, k.side)
+			local set = hull.bank or ShipConfig.Oars
+			local pull = hull.bank and ShipDeck.bankPull(sim.sail) or sim.sail
+			local sweep, dip = ShipDeck.stroke(now, pull, sim.rudder, k.side, set)
 			local beat = now / ShipConfig.Oars.Round + 0.97 -- the splash goes up as the blade is in
 			local stroke = math.floor(beat)
 			if stroke ~= k.beat then
 				k.beat = stroke
-				if beat - stroke < 0.2 and ShipDeck.stroke((stroke - 0.88) * ShipConfig.Oars.Round, sim.sail, sim.rudder, k.side) > 0.1 then
-					local far = hull.oarlock.x + ShipConfig.Oars.Blade
-					ShipView.burst("blade", cf * Vector3.new(k.side * far, 0.3, hull.oarlock.z - math.sin(sweep) * ShipConfig.Oars.Blade))
+				if k.splash and beat - stroke < 0.2 and ShipDeck.stroke((stroke - 0.88) * ShipConfig.Oars.Round, pull, sim.rudder, k.side, set) > 0.1 then
+					local far = k.lock.x + set.Blade
+					ShipView.burst("blade", cf * Vector3.new(k.side * far, 0.3, k.lock.z - math.sin(sweep) * set.Blade))
 				end
 			end
-			local at = CFrame.new(k.side * hull.oarlock.x, hull.oarlock.y, hull.oarlock.z)
-			frames[k.index] = cf * at * CFrame.Angles(0, k.side * sweep, 0) * CFrame.Angles(0, 0, -k.side * dip) * at:Inverse() * self.rel[k.index]
+			local at = CFrame.new(k.side * k.lock.x, k.lock.y, k.lock.z)
+			frames[k.index] = cf * at * CFrame.Angles(0, k.side * sweep, 0) * CFrame.Angles(0, 0, -k.side * (dip - (hull.bank and set.Rest or 0))) * at:Inverse() * self.rel[k.index]
 		end
 	end
 	swingNet(self, cf, now)
@@ -4702,19 +4829,9 @@ function ShipView.pose(self: any, pose: any, sim: any, now: number, distance: nu
 			if math.abs(k - (s.setAt or -1)) > CFG.SailStep or math.abs(breath - (s.breathAt or 0)) > CFG.BreathStep or (k == 1 and s.setAt ~= 1) then
 				s.setAt, s.breathAt = k, breath
 				s.part.Size = Vector3.new(s.size.X * (0.97 + 0.03 * k), s.size.Y * k, s.size.Z * k * breath)
-				if s.mark then
-					s.mark.part.Size = s.mark.size * (s.part.Size / s.size)
-				end
 			end
 			-- it hangs from its yard: the top edge stays, the foot rises
 			s.part.CFrame = base * s.rel * CFrame.new(0, s.size.Y * (1 - k) / 2, 0)
-		end
-		if s.mark then
-			local m = s.mark
-			m.part.Transparency = s.part.Transparency
-			if shown then
-				m.part.CFrame = base * m.rel * CFrame.new(0, m.size.Y * (1 - k) / 2, 0)
-			end
 		end
 		if s.furled then
 			s.furled.Transparency = (k < 0.35 and not s.torn and not over) and 0 or 1
@@ -5019,7 +5136,7 @@ local function setFlags(ship: any, flags: number, at: number, new: boolean?)
 		ship.view:creak(creaks and now or nil)
 		if creaks then
 			local mast = ShipConfig.hull(ship.hull).mast
-			ShipFire.seat(ship.id, 0, mast.foot, mast.z) -- if she burns, it is seen to burn at the mast
+			ShipFire.seat(ship.id, mast.x or 0, mast.foot, mast.z) -- if she burns, it is seen to burn at the mast
 			if ship.id == mine then
 				UI.toast("Ship", "The main mast is giving way", "Stand clear.", "warn", 2)
 			end
@@ -5968,6 +6085,10 @@ local PLACES: { [string]: { { any } } } = {
 	Skiff = { { "helm", 0, -0.8, math.pi }, { "mend", 0, 4.4, 0 } },
 	Coaster = { { "helm", 0, 16, 0 }, { "sails", 1.6, -2.2, 0 }, { "fore", 0, -15.2, 0 }, { "mend", -4.6, 1.4, math.pi / 2 }, { "watch", 4.4, -5.6, -0.6 } },
 	BellTender = { { "helm", -1.8, 18.6, 0 }, { "sails", 1.8, -10.4, 0 }, { "fore", 0, -17.4, 0 }, { "mend", -6.6, 3.2, math.pi / 2 }, { "watch", 6.2, -11, -0.6 } },
+	StormCutter = { { "helm", 0, 29.3, 0 }, { "sails", 1.9, -3, 0 }, { "fore", 0, -17.6, 0 }, { "mend", -4.7, 5, math.pi / 2 }, { "watch", 4.2, -12.5, -0.6 } },
+	Lifter = { { "helm", 0, 33.8, 0 }, { "sails", 15.6, -20.6, 0 }, { "fore", 0, -27.6, 0 }, { "mend", -17.6, 2, math.pi / 2 }, { "watch", 9.5, -28.6, -0.4 } },
+	Cog = { { "helm", 0, 42.2, 0 }, { "sails", 2.8, 3, 0 }, { "fore", 0, -42.4, 0 }, { "mend", -11.4, 10.4, math.pi / 2 }, { "watch", 3.4, -35.5, -0.6 } },
+	Longship = { { "helm", 2.7, 36, 0 }, { "sails", 1.8, 4.6, 0 }, { "fore", 0, -38, 0 }, { "mend", -0.6, -9, math.pi / 2 }, { "watch", 1.4, -32.6, -0.6 } },
 }
 
 local function floorAt(hullId: string, x: number, z: number): number
@@ -6430,7 +6551,10 @@ Data.Ships = {
 	Skiff = { hands = 1, hold = 4, posts = 0, gold = 30, items = {} },
 	Coaster = { hands = 4, hold = 14, posts = 2, gold = 120, items = {} },
 	BellTender = { hands = 6, hold = 24, posts = 2, gold = 340, items = { ShipTimber = 8, Bar_Copper = 6 } },
-	Longship = { hands = 16, hold = 30, posts = 4, gold = 700, items = { ShipTimber = 12, SailCanvas = 4 } },
+	StormCutter = { hands = 8, hold = 20, posts = 3, gold = 620, items = { ShipTimber = 12, SailCanvas = 8, Bar_Copper = 6 } },
+	Lifter = { hands = 10, hold = 48, posts = 3, gold = 780, items = { ShipTimber = 20, Bar_Iron = 10 } },
+	Cog = { hands = 12, hold = 72, posts = 4, gold = 860, items = { ShipTimber = 26, SailCanvas = 6 } },
+	Longship = { hands = 20, hold = 30, posts = 4, gold = 900, items = { ShipTimber = 18, SailCanvas = 6 } },
 	WhiteOak = { hands = 20, hold = 64, posts = 6, gold = 1600, items = { ShipTimber = 30, SailCanvas = 8, Bar_Iron = 6 } },
 	Jaeger = { hands = 28, hold = 80, posts = 7, gold = 3200, items = { ShipTimber = 24, SailCanvas = 12, WhaleBone = 20, WhaleSinew = 8 } },
 } :: { [string]: any }
@@ -6438,8 +6562,8 @@ Data.Ships = {
 Data.HarbourOrder = { "hearthholm", "dalbry", "ashenfell", "stormwall", "sirens_end" }
 Data.Harbours = {
 	hearthholm = {
-		name = "Hearthholm wharf", line = "A plain wharf. They will sell you a skiff or a coaster and wish you a dull life.", at = "hearthholm.wharf", x = -6700, z = 5250,
-		hulls = { "Skiff", "Coaster" }, levels = 1, repair = 1.1, bone = false, funeral = false, hand = 5,
+		name = "Hearthholm wharf", line = "A plain wharf. They will sell you a skiff, a coaster or a cog, and wish you a dull life.", at = "hearthholm.wharf", x = -6700, z = 5250,
+		hulls = { "Skiff", "Coaster", "Cog" }, levels = 1, repair = 1.1, bone = false, funeral = false, hand = 5,
 		prices = { stores = 3, oil = 11, timber = 5, canvas = 5 },
 	},
 	dalbry = {
@@ -6449,12 +6573,12 @@ Data.Harbours = {
 	},
 	ashenfell = {
 		name = "AshenFell", line = "Quiet people, seasoned hardwood, iron tempered in the volcano.", at = "ashenfell.harbour", x = 2870, z = -10263,
-		hulls = { "Skiff", "Coaster" }, levels = 4, repair = 0.8, bone = false, funeral = false, hand = 8,
+		hulls = { "Skiff", "Coaster", "Lifter" }, levels = 4, repair = 0.8, bone = false, funeral = false, hand = 8,
 		prices = { stores = 5, oil = 10, timber = 4, canvas = 6 },
 	},
 	stormwall = {
 		name = "StormWall", line = "Granite, green copper and weather. They read the sky for a fee and never look up to do it.", at = "stormwall.harbour", x = -17223, z = -4866,
-		hulls = { "Skiff", "Coaster", "BellTender" }, levels = 3, repair = 1, bone = false, funeral = false, hand = 7,
+		hulls = { "Skiff", "Coaster", "BellTender", "StormCutter" }, levels = 3, repair = 1, bone = false, funeral = false, hand = 7,
 		prices = { stores = 4, oil = 11, timber = 6, canvas = 3 },
 	},
 	sirens_end = {
