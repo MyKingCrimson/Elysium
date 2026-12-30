@@ -216,6 +216,7 @@ Config.Finds = {
 -- Rate = how often each ring is worked out per second (in between it glides), Foam = rings that carry lace.
 Config.Look = {
 	Reach = 2048, Rings = 5,
+	PressFrom = 40, -- studs beyond half a hull's length within which her own press function is asked
 	Cells = { [0] = 16, 24, 32, 40 },
 	Rate = { [0] = { 8, 6, 4, 3, 2 }, { 10, 8, 6, 3, 2 }, { 12, 10, 7, 4, 2 }, { 12, 10, 8, 4, 2 } },
 	Foam = { [0] = 1, 2, 3, 3 },
@@ -3315,12 +3316,15 @@ function SeaSurface.new(layout: Layout, palette: Palette)
 		table.insert(tris, b)
 		table.insert(tris, c)
 	end
+	local cells: { { number } } = {} -- per ring: where the triangles of each square begin in the list, row by row
 	for l = 1, levels do
 		local c = cell * 2 ^ (l - 1)
 		local half = n / 2
+		cells[l] = {}
 		local inner = if l == 1 then -1 else half / 2
 		for iz = -half, half - 1 do
 			for ix = -half, half - 1 do
+				cells[l][(iz + half) * n + ix + half + 1] = #tris + 1
 				if not (ix >= -inner and ix < inner and iz >= -inner and iz < inner) then
 					local x, z = ix * c, iz * c
 					local a, b, d, e = at(x, z), at(x + c, z), at(x + c, z + c), at(x, z + c)
@@ -3383,7 +3387,7 @@ function SeaSurface.new(layout: Layout, palette: Palette)
 		return table.create(count, 0)
 	end
 	return setmetatable({
-		count = count, tris = tris, first = first, levels = levels, level = level, cell = cell,
+		n = n, cells = cells, count = count, tris = tris, first = first, levels = levels, level = level, cell = cell,
 		reach = n / 2 * cell * 2 ^ (levels - 1), -- half the width of the whole grid
 		step = cell * 8, -- the grid jumps this far, so near corners always stand on the same spots of the sea
 		cx = 0, cz = 0, gx = gx, gz = gz, east = east, west = west, south = south, north = north,
@@ -3398,8 +3402,36 @@ function SeaSurface.new(layout: Layout, palette: Palette)
 		alpha = table.create(count, 1), shelf = zeros(), shut = zeros(), window = nil :: number?, under = { 0, 0, 0 }, below = {} :: { any }, night = 0, still = 0, -- how closed the water is, how near its floor, how much a whirlpool closes it, the dark behind it; set by the client: half the width of the clear water, what swims below, the dark hours, the height of still water
 		clear = zeros(), low = zeros(), time = 0, -- how much the floor shows, how deep in a trough, the moment worked out
 		air = nil :: any, eye = nil :: { number }?, -- set by the client: SeaLight.air() and the camera's place
-		foam = zeros(), light = zeros(),
+		foam = zeros(), light = zeros(), up = zeros(), -- up: what raise added at each corner
 	}, SeaSurface)
+end
+
+-- Which triangle of the two finest rings covers a rest place, given from the grid's middle: its corners and the shares of the first two. nil outside them.
+function SeaSurface.find(self: any, x: number, z: number): (number?, number, number, number, number)
+	local n, tris, gx, gz = self.n, self.tris, self.gx, self.gz
+	local half = n / 2
+	local far, c = max(math.abs(x), math.abs(z)), self.cell
+	local l = if far < half * c then 1 else 2
+	c *= l
+	if far >= half * c then
+		return nil, 0, 0, 0, 0
+	end
+	local at = (floor(z / c) + half) * n + floor(x / c) + half + 1
+	local k = self.cells[l][at]
+	for q = k, k + 6, 3 do
+		local a, b, d = tris[q], tris[q + 1], tris[q + 2]
+		if not d then
+			break
+		end
+		local ax, az, bx, bz, dx, dz = gx[a], gz[a], gx[b], gz[b], gx[d], gz[d]
+		local area = (bz - dz) * (ax - dx) + (dx - bx) * (az - dz)
+		local wa = ((bz - dz) * (x - dx) + (dx - bx) * (z - dz)) / area
+		local wb = ((dz - az) * (x - dx) + (ax - dx) * (z - dz)) / area
+		if wa > -1e-6 and wb > -1e-6 and wa + wb < 1 + 1e-6 then
+			return a, b, d, wa, wb
+		end
+	end
+	return nil, 0, 0, 0, 0
 end
 
 local REEF = Config.Reef
@@ -3529,7 +3561,7 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 		local place = places[i]
 		local x, z = cx + gx[i], cz + gz[i]
 		if place.shore < -LAND or (KEEPS_OLD and place.weights[SUNLESS] > 0.5) then
-			X[i], Y[i], Z[i], F[i], M[i], thin[i] = x, SUNK, z, 0, 0, 0 -- under the land nobody sees it; the Sunless Sea keeps its own water
+			X[i], Y[i], Z[i], F[i], M[i], thin[i], self.up[i] = x, SUNK, z, 0, 0, 0, 0 -- under the land nobody sees it; the Sunless Sea keeps its own water
 		else
 			local minL = self.cell * 2 ^ (self.level[i] - 1) * 2.5
 			local y, ox, oz, foam, depth, fold, lift, still, oily, hers = Sea.surface(place, x, z, t, minL)
@@ -3548,6 +3580,7 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 			end
 			local up = if raise and self.level[i] <= 2 then raise(x, z) * rim else 0
 			y += up
+			self.up[i] = up
 			X[i], Y[i], Z[i] = x + ox, y, z + oz
 			local look = looks[i]
 			-- shallow water is pale, the shelf is clear, the deep is dark
@@ -5202,7 +5235,7 @@ return SeaHeart
 --!native
 -- Purpose: puts SeaSurface's numbers on the screen: clear water round the camera, four closed meshes further out, foam lace, flat far sea.
 -- Dependencies: SeaSurface, SeaFar, SeaLight, SeaClear, SeaConfig, SeaClock, SeaPaint, SeaMesh, ElysiumTheme.Sea, QualityService, AssetService's editable meshes.
--- Public: start() -> boolean, stop(), step(dt), stats(), useShips(client), raise(fn?), below(owner, spots), hearts(owner, list). One step a frame; every ring is worked out in slices.
+-- Public: start() -> boolean, stop(), step(dt), stats(), useShips(client), raise(fn?), at(x, z), below(owner, spots), hearts(owner, list). One step a frame; every ring is worked out in slices.
 
 local AssetService = game:GetService("AssetService")
 local Lighting = game:GetService("Lighting")
@@ -5251,6 +5284,9 @@ local swellLook: Content? = nil
 local hours: { any } = {}
 local from: { Vector3 }, to: { Vector3 } = {}, {}
 local shown: { Vector3 } = {}
+local upFrom: { number }, upTo: { number } = {}, {} -- the part of from and to that raise added
+local glide = { 1, 1 } -- how far the two finest rings are on their way from the one picture to the next
+local pressed: { [number]: Vector3 } = {} -- where a corner under a hull would stand without the hull
 local connections: { RBXScriptConnection } = {}
 local images: { any } = {}
 local lastCost = 0
@@ -5465,6 +5501,7 @@ local function vectors(into: { Vector3 }, a: number, b: number)
 	for i = a, b do
 		into[i] = Vector3.new(X[i], Y[i], Z[i])
 	end
+	table.move(surface.up, a, b, a, if into == from then upFrom else upTo)
 end
 
 -- The dark behind the clear water, in the deep colour of this sea. Under water the divers' own fog takes over.
@@ -5571,6 +5608,7 @@ local function recentre(now: number)
 		old[id] = i
 	end
 	local a, b = table.clone(from), table.clone(to)
+	local ua, ub = table.clone(upFrom), table.clone(upTo)
 	local before = {}
 	for n, name in PAINTED do
 		before[n] = table.clone(surface[name])
@@ -5579,14 +5617,14 @@ local function recentre(now: number)
 		for i = ring.a, ring.b do
 			local j = old[surface.ids[i]]
 			if j and surface.level[j] <= surface.level[i] and from[j] then
-				from[i], to[i] = a[j], b[j]
+				from[i], to[i], upFrom[i], upTo[i] = a[j], b[j], ua[j], ub[j]
 				for n, name in PAINTED do
 					surface[name][i] = before[n][j]
 				end
 			else
 				surface:move(ring.t1, i, i)
 				local v = Vector3.new(surface.x[i], surface.y[i], surface.z[i])
-				from[i], to[i] = v, v
+				from[i], to[i], upFrom[i], upTo[i] = v, v, surface.up[i], surface.up[i]
 				surface:shade(i, i)
 			end
 		end
@@ -5602,6 +5640,7 @@ local function hidden(): boolean
 end
 
 -- The sailing thread's client hands over its list: { x, z, yaw, speed, length, beam, slam, dig, leanX, leanZ } per ship.
+-- press(x, z, y) -> y, if she has one, puts the drawn corners near her where her own water needs them, instead of the plain oval under her deck.
 -- lean = how much her deck rises per stud towards +X and +Z; without it she counts as level.
 function SeaRender.useShips(client: any)
 	ships = client
@@ -5610,6 +5649,43 @@ end
 -- How much higher the drawn water stands at a rest place close to the camera (the wave a bow pushes up); nil = nobody pushes. Called for some thousand corners a frame: keep it cheap.
 function SeaRender.raise(fn: ((number, number) -> number)?)
 	surface.raise = fn
+end
+
+-- The water as it is drawn this frame over a place, straight between its corners: height (as if no hull pressed it down and nobody raised it), rest place, colour with the dark behind the clear water mixed in.
+-- nil outside the two finest rings. The colour still wants the water's own picture over it (its mean tone is LOOK.StrokeTone). Makes no tables: a thousand calls a frame are fine.
+function SeaRender.at(x: number, z: number): (number?, number, number, number, number, number)
+	local s = surface
+	if not s or not shown[1] then
+		return nil, 0, 0, 0, 0, 0
+	end
+	local cx, cz = s.cx, s.cz
+	local rx, rz = x - cx, z - cz
+	local a: number?, b: number, d: number, wa: number, wb: number = nil, 0, 0, 0, 0
+	local y = 0
+	for _ = 1, 8 do -- the waves push corners aside: look for the rest place that is drawn here
+		a, b, d, wa, wb = s:find(rx, rz)
+		if not a then
+			return nil, 0, 0, 0, 0, 0
+		end
+		local p, q, r, wd = pressed[a] or shown[a], pressed[b] or shown[b], pressed[d] or shown[d], 1 - wa - wb
+		y = p.Y * wa + q.Y * wb + r.Y * wd
+		local ex, ez = x - (p.X * wa + q.X * wb + r.X * wd), z - (p.Z * wa + q.Z * wb + r.Z * wd)
+		if ex * ex + ez * ez < 1e-4 then
+			break
+		end
+		rx += ex
+		rz += ez
+	end
+	local i = a :: number
+	local wd = 1 - wa - wb
+	local ka, kb, kd = glide[s.level[i]], glide[s.level[b]], glide[s.level[d]]
+	y -= (upFrom[i] + (upTo[i] - upFrom[i]) * ka) * wa + (upFrom[b] + (upTo[b] - upFrom[b]) * kb) * wb + (upFrom[d] + (upTo[d] - upFrom[d]) * kd) * wd
+	local R, G, B, A, under = s.r, s.g, s.b, s.alpha, s.under
+	local clear = 1 - (A[i] * wa + A[b] * wb + A[d] * wd)
+	return y, rx + cx, rz + cz,
+		R[i] * A[i] * wa + R[b] * A[b] * wb + R[d] * A[d] * wd + under[1] * clear,
+		G[i] * A[i] * wa + G[b] * A[b] * wb + G[d] * A[d] * wd + under[2] * clear,
+		B[i] * A[i] * wa + B[b] * A[b] * wb + B[d] * A[d] * wd + under[3] * clear
 end
 
 -- What swims or glows below, seen from afar: { x, y, z, radius, colour, strength, light } each, colour as Color3 or "#RRGGBB".
@@ -5649,6 +5725,7 @@ end
 
 -- No wave may stand on a deck: inside a ship the water stays under the boards. The hull hides the rest.
 local function emptyHulls(now: number)
+	table.clear(pressed)
 	local wakes = ships and ships.Wakes
 	if not wakes then
 		return
@@ -5661,14 +5738,26 @@ local function emptyHulls(now: number)
 			local leanX, leanZ = ship.leanX or 0, ship.leanZ or 0
 			local ax, az = -math.sin(ship.yaw), -math.cos(ship.yaw) -- the bow looks along -Z
 			local long, wide = ship.length * 0.46, ship.beam * 0.5
+			local press, near = ship.press, (ship.length * 0.5 + LOOK.PressFrom) ^ 2
 			for i = 1, last do
 				local v = shown[i]
+				if press then
+					if (v.X - ship.x) ^ 2 + (v.Z - ship.z) ^ 2 < near then
+						local y = press(v.X, v.Z, v.Y)
+						if y ~= v.Y then
+							pressed[i] = pressed[i] or v
+							shown[i] = Vector3.new(v.X, y, v.Z)
+						end
+					end
+					continue
+				end
 				local px, pz = v.X - ship.x, v.Z - ship.z
 				local deck = top + px * leanX + pz * leanZ
 				if v.Y > deck then
 					local along = (px * ax + pz * az) / long
 					local side = (px * az - pz * ax) / wide
 					if along * along * along * along + side * side < 1 then
+						pressed[i] = pressed[i] or v
 						shown[i] = Vector3.new(v.X, deck, v.Z)
 					end
 				end
@@ -5697,7 +5786,7 @@ function SeaRender.step(dt: number)
 	placeFloor(workspace.CurrentCamera.CFrame.Position)
 	surface.ships = if ships then ships.Wakes else nil
 	surface.churn:step(now, surface.ships)
-	for _, ring in rings do
+	for n, ring in rings do
 		-- a slice of the next picture of this ring, ready just before the last one is reached
 		local aim = ring.t1 + ring.period
 		if ring.cursor <= ring.b then
@@ -5712,7 +5801,7 @@ function SeaRender.step(dt: number)
 			end
 			surface:slope(ring.a, ring.b)
 			for i = ring.a, ring.b do
-				from[i] = to[i]
+				from[i], upFrom[i] = to[i], upTo[i]
 			end
 			vectors(to, ring.a, ring.b)
 			paintAll(ring.a, ring.b)
@@ -5723,6 +5812,7 @@ function SeaRender.step(dt: number)
 			ring.cursor = ring.a
 		end
 		local k = math.clamp((now - ring.t0) / (ring.t1 - ring.t0), 0, 1)
+		glide[n] = k
 		for i = ring.a, ring.b do
 			shown[i] = from[i]:Lerp(to[i], k)
 		end

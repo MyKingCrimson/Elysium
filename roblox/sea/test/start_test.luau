@@ -292,6 +292,34 @@ return function(mods: { [string]: (any) -> any }, theme: (any) -> any, real: any
 					env.frame()(1 / 60)
 				end
 			end)
+			attempt("the drawn water answers for a place, pressed by a hull or not", function()
+				local render, Sea, Clock = env.run("SeaRender", env.home), env.shared("Sea"), env.shared("SeaClock")
+				local eye = env.services.Workspace.CurrentCamera.CFrame.Position
+				local ship = { x = eye.X, z = eye.Z, yaw = 0, speed = 0, length = 100, beam = 22, slam = 0 }
+				render.useShips({ Wakes = { ship } })
+				for k = 1, 40 do
+					env.now += 1 / 60
+					env.frame()(1 / 60)
+					local most, sum = 0, 0
+					for i = 0, 999 do
+						local x, z = eye.X + (i % 40 - 20) * 6.1, eye.Z + (i // 40 - 12) * 9.7
+						local y, rx, rz, r, g, b = render.at(x, z)
+						assert(y and r > 0 and r < 1 and g < 1 and b < 1, "no water")
+						local off = math.abs(y - Sea.height(x, z, Clock.now()))
+						most, sum = math.max(most, off), sum + off
+						assert(math.abs(rx - x) < 60 and math.abs(rz - z) < 60, "rest place far off")
+					end
+					assert(most < 4 and sum / 1000 < 0.7, `off by {most}, {sum / 1000} on average`)
+					ship.press = function(_, _, y) return y - 50 end -- the answer stays the water without the hull and without what is raised
+					render.raise(function(x, z) return 9 + math.sin(x + env.now * 3) end)
+				end
+				assert(render.at(eye.X + 5000, eye.Z) == nil, "water far away")
+				local clock = os.clock()
+				for i = 1, 1000 do render.at(eye.X + i % 60, eye.Z + i % 37) end
+				print(`      a thousand places cost {math.round((os.clock() - clock) * 1e5) / 100} ms`)
+				render.useShips(nil)
+				render.raise(nil)
+			end)
 			attempt("a jellyfish at night gets its heart, one in the air does not", function()
 				local eye = env.services.Workspace.CurrentCamera.CFrame.Position
 				local list = { { x = eye.X, y = -40, z = eye.Z - 60, radius = 9, colour = c3(0, 1, 1), strength = 1, core = true } }

@@ -211,6 +211,7 @@ Config.Finds = {
 -- Rate = how often each ring is worked out per second (in between it glides), Foam = rings that carry lace.
 Config.Look = {
 	Reach = 2048, Rings = 5,
+	PressFrom = 40, -- studs beyond half a hull's length within which her own press function is asked
 	Cells = { [0] = 16, 24, 32, 40 },
 	Rate = { [0] = { 8, 6, 4, 3, 2 }, { 10, 8, 6, 3, 2 }, { 12, 10, 7, 4, 2 }, { 12, 10, 8, 4, 2 } },
 	Foam = { [0] = 1, 2, 3, 3 },

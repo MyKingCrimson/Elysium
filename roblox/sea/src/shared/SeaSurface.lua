@@ -61,12 +61,15 @@ function SeaSurface.new(layout: Layout, palette: Palette)
 		table.insert(tris, b)
 		table.insert(tris, c)
 	end
+	local cells: { { number } } = {} -- per ring: where the triangles of each square begin in the list, row by row
 	for l = 1, levels do
 		local c = cell * 2 ^ (l - 1)
 		local half = n / 2
+		cells[l] = {}
 		local inner = if l == 1 then -1 else half / 2
 		for iz = -half, half - 1 do
 			for ix = -half, half - 1 do
+				cells[l][(iz + half) * n + ix + half + 1] = #tris + 1
 				if not (ix >= -inner and ix < inner and iz >= -inner and iz < inner) then
 					local x, z = ix * c, iz * c
 					local a, b, d, e = at(x, z), at(x + c, z), at(x + c, z + c), at(x, z + c)
@@ -129,7 +132,7 @@ function SeaSurface.new(layout: Layout, palette: Palette)
 		return table.create(count, 0)
 	end
 	return setmetatable({
-		count = count, tris = tris, first = first, levels = levels, level = level, cell = cell,
+		n = n, cells = cells, count = count, tris = tris, first = first, levels = levels, level = level, cell = cell,
 		reach = n / 2 * cell * 2 ^ (levels - 1), -- half the width of the whole grid
 		step = cell * 8, -- the grid jumps this far, so near corners always stand on the same spots of the sea
 		cx = 0, cz = 0, gx = gx, gz = gz, east = east, west = west, south = south, north = north,
@@ -144,8 +147,36 @@ function SeaSurface.new(layout: Layout, palette: Palette)
 		alpha = table.create(count, 1), shelf = zeros(), shut = zeros(), window = nil :: number?, under = { 0, 0, 0 }, below = {} :: { any }, night = 0, still = 0, -- how closed the water is, how near its floor, how much a whirlpool closes it, the dark behind it; set by the client: half the width of the clear water, what swims below, the dark hours, the height of still water
 		clear = zeros(), low = zeros(), time = 0, -- how much the floor shows, how deep in a trough, the moment worked out
 		air = nil :: any, eye = nil :: { number }?, -- set by the client: SeaLight.air() and the camera's place
-		foam = zeros(), light = zeros(),
+		foam = zeros(), light = zeros(), up = zeros(), -- up: what raise added at each corner
 	}, SeaSurface)
+end
+
+-- Which triangle of the two finest rings covers a rest place, given from the grid's middle: its corners and the shares of the first two. nil outside them.
+function SeaSurface.find(self: any, x: number, z: number): (number?, number, number, number, number)
+	local n, tris, gx, gz = self.n, self.tris, self.gx, self.gz
+	local half = n / 2
+	local far, c = max(math.abs(x), math.abs(z)), self.cell
+	local l = if far < half * c then 1 else 2
+	c *= l
+	if far >= half * c then
+		return nil, 0, 0, 0, 0
+	end
+	local at = (floor(z / c) + half) * n + floor(x / c) + half + 1
+	local k = self.cells[l][at]
+	for q = k, k + 6, 3 do
+		local a, b, d = tris[q], tris[q + 1], tris[q + 2]
+		if not d then
+			break
+		end
+		local ax, az, bx, bz, dx, dz = gx[a], gz[a], gx[b], gz[b], gx[d], gz[d]
+		local area = (bz - dz) * (ax - dx) + (dx - bx) * (az - dz)
+		local wa = ((bz - dz) * (x - dx) + (dx - bx) * (z - dz)) / area
+		local wb = ((dz - az) * (x - dx) + (ax - dx) * (z - dz)) / area
+		if wa > -1e-6 and wb > -1e-6 and wa + wb < 1 + 1e-6 then
+			return a, b, d, wa, wb
+		end
+	end
+	return nil, 0, 0, 0, 0
 end
 
 local REEF = Config.Reef
@@ -275,7 +306,7 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 		local place = places[i]
 		local x, z = cx + gx[i], cz + gz[i]
 		if place.shore < -LAND or (KEEPS_OLD and place.weights[SUNLESS] > 0.5) then
-			X[i], Y[i], Z[i], F[i], M[i], thin[i] = x, SUNK, z, 0, 0, 0 -- under the land nobody sees it; the Sunless Sea keeps its own water
+			X[i], Y[i], Z[i], F[i], M[i], thin[i], self.up[i] = x, SUNK, z, 0, 0, 0, 0 -- under the land nobody sees it; the Sunless Sea keeps its own water
 		else
 			local minL = self.cell * 2 ^ (self.level[i] - 1) * 2.5
 			local y, ox, oz, foam, depth, fold, lift, still, oily, hers = Sea.surface(place, x, z, t, minL)
@@ -294,6 +325,7 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 			end
 			local up = if raise and self.level[i] <= 2 then raise(x, z) * rim else 0
 			y += up
+			self.up[i] = up
 			X[i], Y[i], Z[i] = x + ox, y, z + oz
 			local look = looks[i]
 			-- shallow water is pale, the shelf is clear, the deep is dark
