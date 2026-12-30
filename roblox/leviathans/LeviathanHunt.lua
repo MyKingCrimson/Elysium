@@ -360,9 +360,12 @@ local function glance(c: any, v: any): number
 	return 1 - H.Edge * min(1, away(c.b.x, c.b.z, v.x, v.z) / c.def.reach)
 end
 
-local function hitShip(self: Hunt, c: any, ship: any, share: number)
+-- splash: only the water a limb threw up. It shoves and wounds nobody (HITBOX-RULES.md); a blow that is a wave does wound.
+local function hitShip(self: Hunt, c: any, ship: any, share: number, splash: boolean)
 	local a, b = c.def, c.b
-	self.ctx.strike(ship.id, { amount = a.amount * c.k * share, kind = a.kind, x = b.x, z = b.z })
+	if not splash then
+		self.ctx.strike(ship.id, { amount = a.amount * c.k * share, kind = a.kind, x = b.x, z = b.z })
+	end
 	if a.push then
 		local dx, dz = ship.x - b.x, ship.z - b.z
 		local d = sqrt(dx * dx + dz * dz)
@@ -371,16 +374,16 @@ local function hitShip(self: Hunt, c: any, ship: any, share: number)
 		end
 		self.ctx.push(ship.id, dx / d * a.push * share, a.push * 0.2 * share, dz / d * a.push * share)
 	end
-	if a.hold then
+	if a.hold and not splash then
 		self.ctx.hold(ship.id, self, a.hold * c.k, 4)
 	end
 end
 
-local function hitBody(self: Hunt, c: any, who: any, share: number)
+local function hitBody(self: Hunt, c: any, who: any, share: number, splash: boolean)
 	local dx, dz = who.x - c.b.x, who.z - c.b.z
 	local d = max(1, sqrt(dx * dx + dz * dz))
 	local push = (c.def.push or 14) * Contact.Throw * share
-	self.ctx.wound(who.key, min(Contact.BodyMost, c.def.amount * Contact.Body * c.k * share), dx / d * push, push * 0.4, dz / d * push)
+	self.ctx.wound(who.key, splash and 0 or min(Contact.BodyMost, c.def.amount * Contact.Body * c.k * share), dx / d * push, push * 0.4, dz / d * push)
 end
 
 -- The invisible shapes of the blow, looked at in small steps since the last beat: once per blow for each ship and swimmer.
@@ -404,13 +407,13 @@ local function touch(self: Hunt)
 			for _, ship in ships do
 				if not c.hit[ship.id] and Hitbox.ship(caps, ship, ctx.height(ship.x, ship.z, self.t) - still) then
 					c.hit[ship.id] = true
-					hitShip(self, c, ship, glance(c, ship))
+					hitShip(self, c, ship, glance(c, ship), false)
 				end
 			end
 			for _, who in bodies do
 				if not c.hit[who.key] and Hitbox.body(caps, who.x, who.y - still, who.z) then
 					c.hit[who.key] = true
-					hitBody(self, c, who, glance(c, who))
+					hitBody(self, c, who, glance(c, who), false)
 				end
 			end
 		end
@@ -422,16 +425,17 @@ local function touch(self: Hunt)
 	if e < c.till then
 		return
 	end
+	local splash = Hitbox.solid(self.kind.id, c.def.id)
 	for _, ship in ships do
 		local share = not c.hit[ship.id] and Hitbox.water(self.kind.id, c.def, b, ship.x, 0, ship.z)
 		if share then
-			hitShip(self, c, ship, share)
+			hitShip(self, c, ship, share, splash)
 		end
 	end
 	for _, who in bodies do
 		local share = not c.hit[who.key] and Hitbox.water(self.kind.id, c.def, b, who.x, who.y - still, who.z)
 		if share then
-			hitBody(self, c, who, share)
+			hitBody(self, c, who, share, splash)
 		end
 	end
 	self.contact = nil

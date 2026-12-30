@@ -2,7 +2,7 @@
 capsules on the bones that strike, thirty times a second round the moment the blow lands, in the frame of the clips (zero under the head, -Z towards the ship)."""
 import sys; WHERE=sys.argv[1]; sys.argv=['bake.py','/tmp/g/clips_new','none']
 import importlib,json,re,numpy as np; src=open('/tmp/g/bake.py').read(); exec(src[:src.index('def bake(who):')])
-RATE=30; WIN=dict(lotan=(-.30,.55),kishar=(-.35,.40),shaqum=(-.35,.45),nuru=(-.60,.60),labbu=(-.60,.25))
+RATE=30; WIN=dict(lotan=(-.30,.40),kishar=(-.30,.20),shaqum=(-.30,.45),nuru=(-.30,.20),labbu=(-.60,.25))
 CH=dict(lotan=[('Head',None),('Jaw',None)]+[(f'S{i:02d}',f'S{i+1:02d}') for i in range(0,5)],
  kishar=[('ArmRB','ArmRC'),('ArmRC',None),('ArmRD',None)],
  shaqum=[(f'Sickle{a}{s}',f'Sickle{a}{s}Tip') for a in ('Big','Small') for s in 'LR']+[(f'Sickle{a}{s}Tip',None) for a in ('Big','Small') for s in 'LR']+[('Head',None)],

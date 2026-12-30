@@ -347,7 +347,9 @@ local ctx = {
 	wound = function(player: any, amount: number, x: number, y: number, z: number)
 		local human = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 		if human then
-			human:TakeDamage(amount)
+			if amount > 0 then -- thrown water only shoves
+				human:TakeDamage(amount)
+			end
 			event:FireClient(player, "thrown", 0, x, y, z) -- a body is moved by its own player's machine
 		end
 	end,

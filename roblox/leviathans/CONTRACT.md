@@ -83,8 +83,8 @@ Heart-bone to Siren's End: 400 with `bloc:sirens_end`, 600 more with `h_pristane
 
 ## What a blow touches (Dec 30, the owner: "add a hitbox invisible that makes sense with the attack")
 - `LeviathanHitbox.lua` (pure): invisible shapes on the parts that strike, on only while the blow lands. Blows of her own body (claw, ram, sickles, arms, lure, stones) use boxes baked from the movement you see, `LeviathanBoxes.lua`, written by `model/lowpoly/boxes.py`; bake them again after every change of a movement. The other blows are drawn in the module: a bolt is an upright column, coils and feelers close on both sides of the hull, tail and leg fall over the place, foot and breach come straight down and up.
-- Decided by the server, thirty looks a second at the moving shape, once per blow for each ship and each swimmer. A broken limb's blow is gone, also halfway down.
-- What no solid part touched gets the thrown water if it lies inside the ring: half the blow, fading outwards, only near the surface. A diver far below feels nothing.
+- Decided by the server, sixty looks a second at the moving shape, once per blow for each ship and each swimmer. A broken limb's blow is gone, also halfway down.
+- Follows `HITBOX-RULES.md` in the project folder: only the limb wounds. What no solid part touched but lies inside the ring is shoved by the thrown water, fading outwards, only near the surface, without a wound. Where the wave itself is the blow (Kishar's tilt, Nuru's drowning) it does wound. A diver far below feels nothing.
 - Ships: a line along the keel, half the beam thick (`length`, `beam` of the ship's record). Swimmers: a quarter of the blow, at most 80, and they are thrown; whoever stands on a deck is safe, the hull takes it. Numbers: `Config.Contact`.
 - F2, Sea tab, "Boxes" shows the shapes in the world.
 

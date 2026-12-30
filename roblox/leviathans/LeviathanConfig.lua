@@ -66,11 +66,11 @@ C.Net = { Asks = 4, Interest = 6000 }
 -- What a blow touches (LeviathanHitbox): solid shapes on the bones, then the water they throw up.
 C.Contact = {
 	Beam = 24, Length = 90, -- a hull that doesn't say how big it is
-	Core = 0.72, -- of a limb's thickness: fins, hair and spines brush past, the hard middle strikes
-	Step = 1 / 30, -- seconds between two looks at a moving shape
+	Core = 0.85, -- of a limb's thickness: fins, hair and spines brush past, the hard middle strikes
+	Step = 1 / 60, -- seconds between two looks at a moving shape
 	Wide = 260, -- studs round the warning in which her body can still touch something
 	High = 40, Under = 80, -- thrown water reaches this high and this deep
-	Water = 0.5, -- its share of the blow, where a solid part could have hit
+	Water = 0.5, -- share of the push in the water a solid part throws up. It wounds nobody: only the limb does
 	Body = 0.25, BodyMost = 80, -- somebody in the water: share of the blow, and no more than this
 	Throw = 2.2, -- how hard thrown water pushes somebody swimming
 }
