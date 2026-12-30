@@ -27,7 +27,7 @@ def tentacle(M,ctl,r0,k,club=False):
     T=Trunk(ctl,int(L*2.6),16,rf,lambda a,s:(np.sin(a)*(1+.03*np.sin(s*2.6)),np.where(np.cos(a)<-.7,-.7+(np.cos(a)+.7)*.3,np.cos(a))*(1+.05*np.cos(3*a)+.03*np.sin(s*2.6))),up=V(0,0,1) if abs(unit(c[1]-c[0])[2])<.9 else V(-1,0,0))
     def f(p,x,n):
         s,v=x.T; ab=np.minimum(v,1-v)*2; w=wob(p,.4,k); w2=wob(p,1.1,2+k); t=.20+.34*ab+.09*w+.05*w2; b=tri(s/3.8+.25*w+.12*np.cos(ab*6)); m=(b>.62)&(ab<.62); t[m]-=.15; e=(b>.55)&(b<.62)&(ab<.60); t[e]+=.22; c=tone(FL,t); u=ab>.70; c[u]=tone(UN,.62+.10*w-.15*(tri(s*.8)>.9))[u]; c[np.abs(ab-.70)<.02]=FL[0]
-        q=np.hypot((s/5.7%1-.5)*5.7,(ab-.34)*rf(s)*3.1); g=np.zeros(len(p)); o=(q<.62)&(s>3); i=(q<.34)&(s>3); c[o]=FL[0]; c[i]=LIT*.8; g[i]=.45; return c,g
+        kk=np.floor(s/4.3)+31*k; rnd=np.abs(np.sin(kk*12.9898)*43.758)%1; r2=np.abs(np.sin(kk*7.233)*91.7)%1; q=np.hypot((s/4.3%1-.35-.3*r2)*4.3,(ab-.18-.36*rnd)*rf(s)*3.1)/(.45+1.05*r2**2); g=np.zeros(len(p)); on=(rnd<.46)&(s>3); o=(q<.66)&on; i=(q<.42)&on; c[o]=FL[0]; c[i]=LIT*.8; g[i]=.45; return c,g
     T.draw(M,f,.17)
     for s in np.arange(2.5,T.L*.95,1.15):
         P,t,N,S,r=T.at(s)
@@ -37,7 +37,7 @@ def tentacle(M,ctl,r0,k,club=False):
     for s in np.arange(3,T.L*.6,3.4): P,t,N,S,r=T.at(s); plate(M,T.skin(s,0)-N*.15,t+N*.22,N,1.5*r+.6,1.3*r+.5,.3,lambda u,v,p:(tone(FL,np.where(u>.6+.2*np.abs(v),.92,.10+.2*u)),np.zeros(len(u))),cell=.16)
     return T
 def head(M,X,gaze):
-    """hood, two huge eyes and a beak in a wreath of mouth legs"""
+    """hood, two huge eyes and a parrot's beak"""
     C=Clay((-5.6,-4.6,-4.8),(5.2,4.6,5.4),.17); C.ball((-1.2,0,0),(4.0,3.5,3.7),.8); C.cone((-2.5,0,2.6),(2.9,0,1.9),2.1,1.05,1.,sq=(1,1.25,.7)); C.cone((2.7,0,2.0),(4.2,0,1.2),.95,.3,.5)
     for s in (1,-1): C.ball((.5,s*2.75,.3),(1.75,1.0,1.5),.6); C.cone((-2.0,s*3.1,2.35),(2.9,s*2.75,1.05),.95,.62,.35); C.ball((1.0,s*3.35,.35),(1.4,.55,1.1),.2,cut=True)
     C.ball((2.2,0,-1.2),(1.7,2.0,1.7),.6); C.ball((4.0,0,-1.2),(.95,1.05,1.0),.3,cut=True)
@@ -47,11 +47,9 @@ def head(M,X,gaze):
     for s in (1,-1):
         eye(M,X((.80,s*2.86,.10)),X.d((.42,s,-.02)),X.d((1,-s*.42,0)),1.06*X.k,hx('#e06a3a'),gaze,FL[1],INK,.50,1.6,'slit')
         for i,(x,z,l) in enumerate(((2.6,1.75,1.3),(1.5,2.15,1.7),(.2,2.5,2.0),(-1.2,2.7,2.3),(-2.6,2.6,2.6))): plate(M,X((x,s*np.interp(x,[-2.6,2.6],[2.5,2.2]),z-.1)),X.d((-1,s*.18,.30)),X.d((0,s*.55,1)),l*X.k,.8*l*X.k,.26*X.k,lambda u,v,p:(tone(SH,np.where(u>.6+.2*np.abs(v),.96,.30+.25*u)),np.zeros(len(u))),cell=.17)
-        for i,(y,L,dn,fw) in enumerate(((1.2,4.2,-.6,1.1),(1.95,5.0,-.75,.8),(2.6,5.4,-.8,.4))):
-            b=np.array((2.7-.45*i,s*y,-2.0)); el=b+np.array((fw,s*.85,.1))*L*.38; kn=el+np.array((fw*.7,s*.05,dn))*L*.42; tp=kn+np.array((fw*.25,-s*.7,dn*.6))*L*.34
-            limb(M,[(*X(b),.50*X.k),(*X((b+el)/2+V(0,0,.1)),.38*X.k),(*X(el),.47*X.k),(*X((el+kn)/2),.32*X.k),(*X(kn),.37*X.k),(*X((kn+tp)/2+V(.12,0,0)),.2*X.k),(*X(tp),.01)],lambda p,u,h,n:(tone(HORN,np.where(tri(u*4)>.8,.06,.28+.1*(h<.4))+.6*ss(.75,.93,u)),np.zeros(len(p))),20,8,.15)
         for i,(y,z,L,sp_) in enumerate(((2.7,1.9,4.2,1.3),(3.1,.9,5.0,1.5),(2.9,-.3,3.8,1.7))): limb(M,ray(X((-1.0-.5*i,s*y,z)),X.d(V(-.75,s*.8,.25-.25*i)),X.d(V(0,s*sp_,1)),L*X.k,.42*X.k),lambda p,u,h,n:(tone(HORN,.14+.8*ss(.45,1,u)-.1*(tri(u*8)>.8)),np.zeros(len(p))),14,8,.17)
-    bk=[(3.0,0,-.75,.95),(4.1,0,-.85,.72),(4.9,0,-1.35,.40),(5.05,0,-2.0,.03)]; limb(M,[(*X(q[:3]),q[3]*X.k) for q in bk],lambda p,u,h,n:(tone(HORN,.12+.35*u),np.zeros(len(p))),9,8,.14); bk=[(3.0,0,-1.9,.75),(3.9,0,-2.1,.55),(4.45,0,-1.75,.03)]; limb(M,[(*X(q[:3]),q[3]*X.k) for q in bk],lambda p,u,h,n:(tone(HORN,.10+.3*u),np.zeros(len(p))),8,8,.14)
+    bp=lambda p,u,h,n:(tone(HORN,np.clip(.10+.30*u+.16*(tri(u*5+.2*wob(p,.9))>.84)+.42*(h>.80),0,1)),np.zeros(len(p)))               # two shears of horn, pale where they cut
+    limb(M,[(*X((2.2,0,-.55)),1.25*X.k),(*X((3.6,0,-.35)),1.30*X.k),(*X((4.9,0,-.75)),.98*X.k),(*X((5.8,0,-1.75)),.50*X.k),(*X((5.95,0,-2.9)),.03)],bp,16,10,.13); limb(M,[(*X((2.4,0,-2.3)),.95*X.k),(*X((3.7,0,-2.75)),.85*X.k),(*X((4.6,0,-2.75)),.48*X.k),(*X((5.05,0,-2.25)),.03)],lambda p,u,h,n:(tone(HORN,np.clip(.10+.28*u+.42*(h<.2),0,1)),np.zeros(len(p))),12,9,.13)
 def wrecks(M,Q,cen,rad,rr):
     """what followed her lights: ribs, masts, a stern, all grown into the shell"""
     W1,W2=hx('#33272a'),hx('#5d4a42'); rng=np.random.default_rng(4); wood=lambda p,x,n:(np.where((tri(x[:,0]*7)>.88)[:,None],W1*.7,W2*(.85+.2*wob(p,1.))[:,None]),np.zeros(len(p)))
@@ -67,12 +65,12 @@ def build(M,at,yaw,pitch,arms,lamps,gaze):
     X=Xf(at,rot(yaw,pitch),1.); Q,c,rad,rr=shell(M,X); wrecks(M,Q,c,rad,rr); hd=Xf(X((9.5,0,-10.2)),X.R@rot(0,8),2.2); head(M,hd,gaze)
     for i,(a,r) in enumerate(arms): tentacle(M,[hd((-.4+.0*i,(1 if a[0][1]*0+i%2 else -1)*(1.0+.5*(i//2)),-1.6-.5*(i//3)))]+[V(*q) for q in a],r,i)
     for i,(a,r) in enumerate(lamps):
-        q=[hd((-1.5,(-1 if i==0 else 1)*1.6,2.4))]+[V(*z) for z in a]; L=len(q); rs=np.interp(np.linspace(0,1,L),[0,.3,1],[1.55,1.05,.62]); limb(M,[(*p,z) for p,z in zip(q,rs)],lambda p,u,h,n:(tone(FL,np.where(tri(u*11+.12*wob(p,.6))>.72,.12,.40+.25*(h>.6))),np.where(False,1,np.zeros(len(p)))),46,10,.16); lantern(M,q[-1]+V(0,0,-r*1.75),r)
+        q=[hd((-1.5,(-1 if i==0 else 1)*1.6,2.4))]+[V(*z) for z in a]; L=len(q); rs=np.interp(np.linspace(0,1,L),[0,.3,1],[1.75,.92,.34]); limb(M,[(*p,z) for p,z in zip(q,rs)],lambda p,u,h,n:(tone(FL,np.where(tri(u*11+.12*wob(p,.6))>.72,.12,.40+.25*(h>.6))),np.where(False,1,np.zeros(len(p)))),46,10,.16); lantern(M,q[-1]+V(0,0,-r*1.75),r)
     return X
 ARMS=[([(27,-11,2),(33,-17,9),(33,-23,18),(27,-26,23),(23,-23,20)],2.4),([(30,10,4),(38,15,13),(43,12,23),(41,5,30),(36,4,28)],2.4),([(20,-17,-3),(17,-27,1.5),(9,-33,6),(0,-34,11),(-3,-31,15)],2.3),([(31,14,-2),(45,18,1),(56,13,8),(60,5,16),(56,1,20)],2.3),([(34,-8,-2),(45,-9,-1),(55,-12,4),(61,-17,12),(58,-21,17)],2.3),([(20,18,-2),(16,28,3),(6,33,10),(0,31,18),(4,27,22)],2.),([(34,3,-3),(48,3,-3),(62,-2,2),(70,-10,8),(68,-17,12)],2.1)]
-LAMPS=[([(15,-8,27),(20,-20,38),(30,-31,39),(37,-37,34)],1.7),([(18,8,29),(27,14,40),(41,16,44),(53,9,39.5)],1.7)]
+LAMPS=[([(15,-8,27),(20,-20,38),(30,-31,39),(37,-37,34)],1.9),([(19,8,25),(30,14,26),(38,17,36),(46,14,43),(54,8,41),(57,6,36)],1.35)]
 SA=[([(23,-7,-10),(33,-11,-15),(44,-13,-14),(53,-11,-8),(56,-9,-3)],2.2),([(24,7,-9),(35,10,-12),(47,10,-9),(57,7,-10),(63,5,-6)],2.2),([(20,-10,-13),(28,-16,-21),(38,-19,-25),(48,-19,-23),(52,-17,-18)],2.1),([(21,9,-13),(30,14,-20),(42,15,-22),(54,12,-18),(58,10,-13)],2.),([(18,-6,-16),(23,-10,-27),(31,-13,-35),(41,-13,-38),(47,-11,-34)],2.1),([(17,6,-16),(20,9,-27),(27,11,-36),(24,10,-43),(18,9,-42)],1.9),([(25,-2,-9),(37,-5,-7),(48,-6,-3),(57,-6,-3),(64,-5,2)],1.9)]
-SLA=[([(17,-9,12),(26,-16,21),(39,-20,22),(50,-20,16)],2.0),([(17,8,12),(29,14,19),(43,15,17),(55,12,10)],2.0)]
+SLA=[([(17,-9,12),(26,-16,21),(39,-20,22),(50,-20,16)],2.0),([(18,8,9),(30,13,9),(39,15,17),(49,14,20),(57,12,15)],1.6)]
 if __name__=='__main__':
     import time; t0=time.time(); what=sys.argv[1]; k=float(sys.argv[2]); lo='#c79aa6'; M=Mesh()
     if what in('hero','face'):

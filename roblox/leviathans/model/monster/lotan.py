@@ -61,11 +61,16 @@ def head(M,X,gape=26,gaze=(0,0,0),legs=1.):
         scl=lambda u,v,p:(tone(MASK,np.where(u>.55+.2*np.abs(v),.95,.42+.2*u)),np.zeros(len(u)))
         for i,(x,y,z,l) in enumerate(((2.5,.80,1.04,.95),(1.75,.92,1.20,1.15),(.9,1.08,1.34,1.3),(0,1.25,1.42,1.45),(-.9,1.40,1.40,1.6))): plate(M,X((x,s*y,z-.12)),X.d((-1,s*.14,.20+.05*i)),X.d((.1,s*.45,1)),l*X.k,.62*l*X.k,.20*X.k,scl,cell=.09)
         for i,(x,z,l) in enumerate(((1.5,-.30,.8),(.7,-.34,1.0),(-.2,-.35,1.25),(-1.1,-.2,1.5))): plate(M,X((x,s*np.interp(x,[-1,1.5],[1.82,1.42]),z)),X.d((-1,s*.34,-.18)),X.d((.1,s,.1)),l*X.k,.55*l*X.k,.18*X.k,scl,cell=.09)
-        # mouth legs: they hold what the jaws have bitten; heavy at the root, two bones and a claw
-        for i,(x0,L,fw,dn,wd) in enumerate(((.9,3.6,1.05,-.55,.75),(-.2,4.4,.55,-1.0,1.05),(-1.3,4.6,-.05,-1.15,1.3))):
-            b=np.array((x0,s*1.42,-.75)); el=b+np.array((.10+.35*fw,s*1.25*wd,.12))*L*.36; kn=el+np.array((fw*.9,s*.10,dn))*L*.44*legs; tp=kn+np.array((fw*.6+.62,-s*.75,dn*.45))*L*.36
-            limb(M,[(*X(b),.44*X.k),(*X((b+el)/2+V(0,0,.12)),.30*X.k),(*X(el),.38*X.k),(*X(el*.88+kn*.12),.24*X.k),(*X((el+kn)/2),.27*X.k),(*X(el*.1+kn*.9),.17*X.k),(*X(kn),.27*X.k),(*X((kn+tp)/2+V(.12,s*.14,0)),.15*X.k),(*X(tp),.01)],lambda p,u,h,n:(tone(HORN,np.where(tri(u*4)>.80,.08,.20+.14*(h<.4))+.65*ss(.76,.93,u)),np.zeros(len(p))),25,8,.12)
-            for f_ in (.35,.6): q=el+(kn-el)*f_; dd=unit(np.cross(kn-el,V(0,s,0)))*s; tooth(M,X(q),X.d(-dd*.6+unit(kn-el)*.7),.75*X.k,.13*X.k,HORN[4],HORN[1],cell=.08)
+        # loose gill skin behind the skull, as on a frilled eel
+        gs=[]
+        for i,(z,dz,L) in enumerate(((.95,.30,3.0),(.35,.02,3.7),(-.35,-.30,3.9),(-1.0,-.62,3.5),(-1.45,-1.05,2.7))): c=ray(X((-.9-.12*i,s*(1.25+.42*math.sin(math.pi*(i+.6)/5.2)),z)),X.d(unit(V(-.75,s*.95,dz))),X.d(V(0,s,0)),L*1.12*X.k,.15*X.k,.45); limb(M,c,lambda p,u,h,n:(tone(FIN,.15+.4*u),np.zeros(len(p))),12,6,.12); gs.append(curve(c,22)[:,:3])
+        for i in range(4): web(M,gs[i][:21],gs[i+1][:21],lambda p,u,v,uu,i=i:(tone(FIN,.20+.50*uu-.22*(tri(v*4+.4*wob(p,.9))>.78)+.30*(u>.9)),np.zeros(len(p))),10,7,.30,s*.75*X.k,.12,torn=lambda p,u,v,i=i:(u>.90+.10*np.sin(v*11+i*3))&(np.abs(v-.5)<.42))
+    # a second pair of jaws, deep in the throat, thrown forward when the first have closed (a moray's)
+    T2=Xf(X((.75,0,-1.05)),X.R@rot(0,-gape*.42),X.k); limb(M,[(*T2((-1.,0,0)),.62*X.k),(*T2((.2,0,.02)),.55*X.k),(*T2((1.2,0,0)),.50*X.k),(*T2((1.9,0,0)),.40*X.k)],lambda p,u,h,n:(tone(FIN,.62-.22*(tri(u*7)>.7)),np.zeros(len(p))),12,9,.09)
+    for q in (1,-1):
+        limb(M,[(*T2((1.5,0,q*.20)),.42*X.k),(*T2((2.3,0,q*.46)),.36*X.k),(*T2((3.05,0,q*.50)),.24*X.k),(*T2((3.4,0,q*.22)),.03)],lambda p,u,h,n:(tone(MASK,.55+.35*u),np.zeros(len(p))),9,8,.08)
+        for s in (1,-1):
+            for x,l in ((2.1,.40),(2.55,.55),(2.98,.42)): tooth(M,T2((x,s*.20,q*.30)),T2.d(V(-.15,s*.12,-q)),l*X.k,.10*X.k,th,rt,cell=.07)
     # crest: one webbed fin swept back into hooked points, as the goddess wears it
     pts=[]
     for a,L,rr in ((0,8.6,.52),(34,7.6,.46),(-34,7.6,.46),(66,6.3,.42),(-66,6.3,.42),(98,4.6,.36),(-98,4.6,.36)):
@@ -105,8 +110,8 @@ if __name__=='__main__':
     import time; t0=time.time(); what=sys.argv[1]; k=float(sys.argv[2]); out=sys.argv[3] if len(sys.argv)>3 else what
     lo,hi='#cfd0dc','#5f6a93'
     if what in('hero','face'):
-        E,T_=((64,-90,8),(13.5,4,18.5)) if what=='hero' else ((39,-24,31),(20.5,-1,32.5)); ln=32.5 if what=='hero' else 46
-        heaven(lo,hi,(48,38),3.6,(1,.95,.9),.95,'#a9aecb'); M=Mesh(); T,X=build(M,HUNT,(30,-14,6),(1,-.18,-.42)); print('triangles',M.tris,T.L,M.build('lotan'))
+        E,T_=((66,-92,8),(18.5,4,18.5)) if what=='hero' else ((38,-35,27),(20.3,-1.5,31.5)); ln=30.5 if what=='hero' else 45
+        heaven(lo,hi,(48,38),3.6,(1,.95,.9),.95,'#a9aecb'); M=Mesh(); T,X=build(M,HUNT,(30,-14,6),(1,-.18,-.42),33); print('triangles',M.tris,T.L,M.build('lotan'))
         if what=='hero': sea('#151b34 #232d4e #35456a #51688a #e6ebef',lo,E,T_,.9,foam=[(-4.5,2.5,5.6,4.8),(20.6,32,4.6,4.4),(40.4,31.4,4.6,4.4),(59.5,16,3.0,2.8),(27,-18,11,3.2)]); ship((27,-18,.2),196)
         view(f'/tmp/m/lotan_{out}.png',E,T_,ln,(1500*k,1000*k),24)
     elif what=='grip':

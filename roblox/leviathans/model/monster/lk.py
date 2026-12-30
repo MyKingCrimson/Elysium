@@ -81,13 +81,23 @@ def heaven(lo,hi,sun=(50,62),power=3.4,col=(1,.95,.88),amb=.95,mid=None):
     if mid: e=rp.new(.18); e.color=(*hx(mid),1)
     nt.nodes['Background'].inputs[1].default_value=amb; l=bpy.data.objects['s']; l.data.energy=power; l.data.color=col; l.data.angle=.05; l.rotation_euler=(math.radians(sun[0]),0,math.radians(sun[1]))
 def swell(x,y,h): return h*(.55*np.sin(.115*x+.05*y)+.35*np.sin(.21*y-.09*x+1.3)+.25*np.sin(.33*x+.27*y+.6)+.10*np.sin(.8*x-.55*y))
+def foam_ring(c,h,ex,ey,colour,hole=None,N=1500):
+    """pale rings on the water as a picture with soft edges, so no triangle shows in the line"""
+    cx,cy,rx,ry=c; m=min(rx,ry); w=min(1.,3.5/max(m,1)); reach=1.25+1.3*w; u=np.linspace(-reach,reach,N,dtype='f'); U,W=np.meshgrid(u,u); x=cx+U*rx; y=cy+W*ry; p=np.stack([x,y,np.zeros_like(x)],-1).reshape(-1,3); b=wob(p*V(.22,.55,1),1.,2).reshape(N,N); a=wob(p*V(.05,.16,1),1.).reshape(N,N)
+    an=np.arctan2(W,U); r=np.hypot(U,W); e=(r+.09*np.sin(an*7+1)+.06*np.sin(an*13)+.05*b-1)/w; px=2*reach/N/w*1.6; band=lambda d,k:np.clip((k-d)/px+.5,0,1)
+    A=np.maximum.reduce([band(np.abs(e-.10),.13*np.clip(.75+.5*b,.35,1.2)),band(np.abs(e-.6),.055)*np.clip((b+.2)*9,0,1),band(np.abs(e-1.15),.032)*np.clip(a*9,0,1)])
+    im=bpy.data.images.new('foam',N,N,alpha=False,float_buffer=True); im.colorspace_settings.name='Non-Color'; im.pixels.foreach_set(np.stack([A,A,A,np.ones_like(A)],-1).astype('f').ravel()); im.pack()
+    k=110; g=np.linspace(-reach,reach,k); X,Y=np.meshgrid(cx+g*rx,cy+g*ry); Z=swell(X,Y,h)/(1+(np.hypot(X-ex,Y-ey)/170)**2)+.07
+    if hole is not None: Z=Z-hole[2]*np.exp(-(np.hypot(X-hole[0],Y-hole[1])/hole[3])**2)
+    vs=np.stack([X,Y,Z],-1).reshape(-1,3); q=np.arange(k*k).reshape(k,k); F=np.stack([q[:-1,:-1],q[:-1,1:],q[1:,1:],q[1:,:-1]],-1).reshape(-1,4); me=bpy.data.meshes.new('foam'); me.from_pydata(vs.tolist(),[],F.tolist()); uv=me.uv_layers.new(); t=np.linspace(0,1,k); UV=np.stack(np.meshgrid(t,t),-1).reshape(-1,2); uv.data.foreach_set('uv',UV[F.ravel()].astype('f').ravel())
+    mt=bpy.data.materials.new('foam'); mt.use_nodes=True; nt=mt.node_tree; B=nt.nodes['Principled BSDF']; B.inputs['Base Color'].default_value=(*colour,1); B.inputs['Roughness'].default_value=.8; I=nt.nodes.new('ShaderNodeTexImage'); I.image=im; I.extension='CLIP'; nt.links.new(I.outputs['Color'],B.inputs['Alpha']); me.materials.append(mt); o=bpy.data.objects.new('foam',me); o.visible_shadow=False; bpy.context.collection.objects.link(o)
 def sea(pal,haze,pos,look,h=.7,foam=(),far=(90,330),wake=(),fov=62,px=.0042,hole=None):
     """painted water, laid out from the camera: calm flat strokes, pale rings where something breaks the surface"""
     G=Mesh(); P=ramp(pal); H=hx(haze)*bpy.data.worlds['w'].node_tree.nodes['Background'].inputs[1].default_value; ex,ey=pos[0],pos[1]; a0=math.atan2(look[1]-ey,look[0]-ex); an=a0+np.radians(np.linspace(-fov,fov,150)); rs=10*1.04**np.arange(136)
     def f(p,x,n):
         q=np.hypot(p[:,0]-ex,p[:,1]-ey); a=wob(p*V(.05,.16,1),1.);b=wob(p*V(.22,.55,1),1.,2); c_=wob(p*V(.6,1.5,1),1.,4)*ss(120,40,q); t=.40+.24*a+.18*b+.10*c_+.24*np.clip(p[:,2]/max(h,.01),-1,1); col=tone(P[:-1],t); fo=np.zeros(len(p),bool)
         for (cx,cy,rx,ry) in foam:
-            e=np.hypot((p[:,0]-cx)/rx,(p[:,1]-cy)/ry); an_=np.arctan2(p[:,1]-cy,p[:,0]-cx); j=.09*np.sin(an_*7+1)+.06*np.sin(an_*13)+.05*b; w=min(1.,3.5/max(min(rx,ry),1)); fo|=(np.abs((e+j-1)/w-.10)<.13)|((np.abs((e+j-1)/w-.6)<.05)&(b>-.2))|((np.abs((e+j-1)/w-1.15)<.03)&(a>0)); col=np.where(((e+j<1.0)&(hole is None))[:,None],col*.7,col)
+            e=np.hypot((p[:,0]-cx)/rx,(p[:,1]-cy)/ry); an_=np.arctan2(p[:,1]-cy,p[:,0]-cx); j=.09*np.sin(an_*7+1)+.06*np.sin(an_*13); col=np.where(((e+j<1.0)&(hole is None))[:,None],col*.7,col)
         for (ax_,ay,bx,by,w0,w1) in wake:
             D=V(bx-ax_,by-ay); L=np.linalg.norm(D); D=D/L; u=((p[:,0]-ax_)*D[0]+(p[:,1]-ay)*D[1])/L; v=np.abs(-(p[:,0]-ax_)*D[1]+(p[:,1]-ay)*D[0]); w=w0+(w1-w0)*u; fo|=(u>0)&(u<1)&(np.abs(v-w+.4*b)<.22*(1.2-u))
         cut=np.zeros(len(p),bool)
@@ -96,7 +106,7 @@ def sea(pal,haze,pos,look,h=.7,foam=(),far=(90,330),wake=(),fov=62,px=.0042,hole
         col[fo]=P[-1]; return mixc(col,H,ss(far[0],far[1],q)),np.where(cut,-1.,np.where(q>far[1]*.98,1.,0.))
     for i in range(0,135,9):
         r=rs[i:i+10]; A,Rr=np.meshgrid(an,r); X=ex+Rr*np.cos(A); Y=ey+Rr*np.sin(A); Zz=swell(X,Y,h)/(1+(Rr/170)**2); Zz=Zz if hole is None else Zz-hole[2]*np.exp(-(np.hypot(X-hole[0],Y-hole[1])/hole[3])**2); Q=np.stack([X,Y,Zz],-1).transpose(1,0,2); G.grid(Q,np.zeros(Q.shape[:2]+(2,)),f,cell=max(r[0]*px,.03)*1.0,soft=True)
-    G.build('sea')
+    G.build('sea'); [foam_ring(c,h,ex,ey,P[-1],hole) for c in foam]
 def man(M,at,yaw,c='#8c3f33',k=.1):
     R=rot(yaw,0); B=lambda q,s,col: box(M,at+k*(R@V(*q)),np.array(s)*k,hx(col),R)
     for y in (-.5,.5): B((0,y,1),(.98,.98,2),'#31405a')
