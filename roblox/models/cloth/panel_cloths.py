@@ -172,6 +172,10 @@ PANELS = {
     "AshRobe": Cloth(7, (*pair(lo=6, hi=90, left=1.78, right=1.74, grow=1.12, flare=0.26, look="burnt", dye="#6E6A66", thread="#1C1A18", folds=3, depth=0.04), *pair(lo=92, hi=146, left=1.70, right=1.50, grow=1.06, flare=0.14, look="burnt", dye="#6E6A66", thread="#1C1A18", folds=3, depth=0.04))),
     # her Furnace: small fire tiles sewn in courses on leather to the knee, and over them a smith's apron cut away to her right, its foot scorched black
     "FurnaceLadySkirt": Cloth(6, (Panel(-56, 32, 1.74, 1.16, grow=1.06, flare=0.30, out=0.06, cols=4, tip=0.06, look="scorched", dye="#86301F", thread="#D08A6A", folds=2, depth=0.03), *pair(lo=49, hi=113, left=1.16, right=1.20, grow=1.18, flare=0.34, cols=3, look="firetiles", dye="#5E3A2C", thread="#99513A"), Panel(27, 50, 1.14, 1.16, grow=1.16, flare=0.32, cols=2, look="firetiles", dye="#5E3A2C", thread="#99513A"), Panel(114, 246, 1.22, 1.22, grow=1.20, flare=0.40, cols=5, look="firetiles", dye="#5E3A2C", thread="#99513A"))),
+    # her Garden: a skirt ploughed in green furrows, open over the shins, and a pale seed pouch before it
+    "GardenLadySkirt": Cloth(7, (Panel(-32, 32, 0.92, 0.92, grow=0.84, flare=0.30, out=0.09, cols=4, tip=0.16, look="bound", dye="#D8CCAE", thread="#8E7A54", folds=2, depth=0.03), *pair(lo=6, hi=92, left=1.66, right=1.78, grow=1.22, flare=0.42, cols=5, look="furrows", dye="#48692F", thread="#93AE66", folds=4, depth=0.04), Panel(90, 270, 1.78, 1.78, grow=1.22, flare=0.46, cols=9, look="furrows", dye="#48692F", thread="#93AE66", folds=7, depth=0.04))),
+    # her Nets: sea-green wool, a net thrown over it with corks along its edge
+    "NetsLadySkirt": Cloth(7, (*pair(lo=5, hi=92, left=1.60, right=1.76, grow=1.18, flare=0.40, cols=5, look="netted", dye="#256F68", thread="#C9AE78", folds=3, depth=0.04), Panel(90, 270, 1.76, 1.76, grow=1.20, flare=0.44, cols=9, look="netted", dye="#256F68", thread="#C9AE78", folds=5, depth=0.04))),
     # her Wall of Names: tablets of slate hung from the belt, before, at both hips and behind, over violet cloth to the ankle; their lowest rows have no name yet
     "NamesLadySkirt": Cloth(7, (Panel(-25, 25, 1.76, 1.76, grow=1.02, flare=0.34, out=0.05, cols=3, look="tablet", dye="#565264", thread="#CFC8DE"), *pair(lo=22, hi=40, left=1.88, right=1.88, grow=1.20, flare=0.34, cols=2, look="plain", dye="#4C3668", thread="#33244E", folds=2, depth=0.04), *pair(lo=37, hi=68, left=1.24, right=1.24, grow=1.02, flare=0.30, out=0.05, cols=3, look="tablet", dye="#565264", thread="#CFC8DE"), *pair(lo=65, hi=154, left=1.88, right=1.92, grow=1.20, flare=0.42, cols=5, look="plain", dye="#4C3668", thread="#33244E", folds=6, depth=0.05), Panel(150, 210, 1.80, 1.80, grow=1.02, flare=0.44, out=0.05, cols=3, look="tablet", dye="#565264", thread="#CFC8DE"))),
     # her Appointed Hour: a straight coat to the ankle, ruled like a ledger
@@ -1114,6 +1118,27 @@ def cell(p: Panel, ring: Ring) -> np.ndarray:
         field = np.where(over, 0.86 + 0.34 * np.clip(1 - (t - lip * 0.55) / 0.5, 0, 1), 0.42) * (0.90 + 0.20 * (np.sin(np.floor(x / 0.17 + 0.5 * (k % 2)) * 3.1 + k * 5.3) * 0.5 + 0.5))
         field = field * np.where(np.abs(np.abs(px) - 0.5) < 0.035, 0.6, 1)
         ink = np.maximum(band(foot, 0.030, 0.030), 0.0)
+    elif p.look == "furrows":
+        n = max(round(wide / 0.17), 2)
+        ridge = np.abs(np.sin(np.pi * (x / wide + 0.5) * n))
+        ink = 0.95 * np.clip((ridge - 0.86) / 0.06, 0, 1) * (foot > 0.10)
+        field = 0.62 + 0.50 * ridge
+        ink = np.maximum(ink, 0.8 * band(foot, 0.055, 0.020))
+    elif p.look == "netted":
+        step = 0.25
+        net = long * 0.70 + 0.05 * np.sin(x * 5)  # how far down the net hangs
+        a_, b_ = (x + y) / step, (x - y) / step
+        da, db = np.abs(a_ - np.round(a_)) * step * 0.7071, np.abs(b_ - np.round(b_)) * step * 0.7071
+        cord_ = np.clip((0.017 - np.minimum(da, db)) / 0.006, 0, 1)
+        cord_ = np.maximum(cord_, np.clip((0.034 - np.hypot(da, db)) / 0.008, 0, 1)) * (y < net)
+        cord_ = np.maximum(cord_, np.clip((0.028 - np.abs(y - net)) / 0.008, 0, 1))
+        shadow = np.clip((0.045 - np.minimum(da, db)) / 0.040, 0, 1) * (y < net)
+        base = rgb(p.dye) * ((0.88 + 0.16 * np.cos(x * 16)) * (1 - 0.35 * shadow) * np.where(foot < 0.05, 0.6, 1.0))[..., None]
+        base = base * (1 - cord_[..., None]) + rgb(p.thread) * (0.84 + 0.22 * np.sin((x + y) * 130) ** 2)[..., None] * cord_[..., None]
+        px = (x / 0.24) % 1 - 0.5
+        r_ = np.hypot(px * 0.24, (y - net) * 0.95)
+        ball = np.clip((0.078 - r_) / 0.008, 0, 1)
+        return base * (1 - ball[..., None]) + rgb("#C07A42") * (1.12 - 0.60 * (r_ / 0.078) ** 2 + 0.10 * np.sin(x * 70) * np.sin(y * 90))[..., None] * ball[..., None]
     elif p.look == "firetiles":
         tall, cell_ = 0.150, 0.270
         k = np.floor((y - 0.03) / tall)

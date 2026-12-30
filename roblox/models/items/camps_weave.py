@@ -2,7 +2,7 @@
 
 Purpose: Aranyi's garden and Thalasys's nets, both halves, from one basket and one rope walk.
 Dependencies: plate.py.
-Public API: WILLOW, BARK, ROPE, CORK, TIN, TAR, wicker, netted, tin, rope, cork.
+Public API: WILLOW, BARK, ROPE, CORK, TIN, OAK, TAR, flat, wicker, netted, tin, staves, rope, cork.
 """
 from __future__ import annotations
 
@@ -18,7 +18,13 @@ BARK = Tone("#6E4A2C", "#99704A", "#38230F", rough=0.85, metal=0.0, streak=0.06,
 ROPE = Tone("#B79A66", "#DCC596", "#5E4A28", rough=0.88, metal=0.0, streak=0.0, mottle=0.10, edge=0.3)
 CORK = Tone("#B0693A", "#D39764", "#643518", rough=0.90, metal=0.0, streak=0.0, mottle=0.30, edge=0.3)
 TIN = Tone("#8D9CA3", "#CFDADE", "#424E55", rough=0.46, metal=0.85, streak=0.0, mottle=0.14, shine=0.16)
+OAK = Tone("#8F6238", "#C0925E", "#4A2E16", rough=0.75, metal=0.0, streak=0.05, mottle=0.14, shine=0.10, edge=0.4)
 TAR = Tone("#4A3222", "#6E4E38", "#22150C", rough=0.80, metal=0.0, streak=0.0, mottle=0.14)
+
+
+def flat(colour, metal=0.0):
+    """One colour, for painting over another tone."""
+    return Tone(colour, colour, colour, rough=0.8, metal=metal, streak=0.0, mottle=0.06, edge=0.0)
 
 
 def wicker(stake=0.19, high=0.072, sides="", x=None, y=None):
@@ -35,7 +41,7 @@ def wicker(stake=0.19, high=0.072, sides="", x=None, y=None):
 
     def relief(c):
         return 0.032 * height(c) + 0.006 * (noise(c.x * 2, c.y * 9, 3, 5) - 0.5)
-    return dict(relief=relief, layers=lambda c, h: [(0.80 * smooth(0.42, 0.12, height(c)), K.Tone(WILLOW.low, metal=0.0)), (0.30 * (parts(c)[2] > 0.72), BARK)])
+    return dict(relief=relief, layers=lambda c, h: [(0.80 * smooth(0.42, 0.12, height(c)), flat(WILLOW.dark)), (0.30 * (parts(c)[2] > 0.72), BARK)])
 
 
 def netted(step=0.26, thick=0.018, over=None):
@@ -58,17 +64,22 @@ def tin(wide=0.23, high=0.17):
         round_ = 0.42 * (np.abs(px) * 2) ** 2.6
         return px, t, round_, (np.sin(np.floor(c.x / wide + 0.5 * (row % 2)) * 12.9 + row * 78.2) * 43758.5) % 1
     inside = lambda c: smooth(-0.05, 0.05, at(c)[1] - at(c)[2]) * smooth(0.5, 0.46, np.abs(at(c)[0]))
-    return dict(relief=lambda c: 0.030 * inside(c) * (1 - 0.7 * at(c)[1]) + 0.007 * at(c)[3], layers=lambda c, h: [(0.85 * (1 - inside(c)), K.Tone("#2B3338")), (0.22 * (at(c)[3] > 0.75), K.Tone("#7A6A58", metal=0.3)), (0.45 * smooth(0.20, 0.05, at(c)[1] - at(c)[2]) * inside(c), K.Tone("#CFDADE"))])
+    return dict(relief=lambda c: 0.030 * inside(c) * (1 - 0.7 * at(c)[1]) + 0.007 * at(c)[3], layers=lambda c, h: [(0.85 * (1 - inside(c)), flat("#2B3338")), (0.22 * (at(c)[3] > 0.75), flat("#7A6A58")), (0.45 * smooth(0.20, 0.05, at(c)[1] - at(c)[2]) * inside(c), flat("#CFDADE"))])
 
 
-def laid(turn=0.075):
-    """Relief of a rope's strands on a rolled path."""
-    return lambda c: 0.014 * np.abs(np.sin(math.pi * (c.y / turn + c.u * 2)))
+def staves(wide=0.19, along="x"):
+    """dict(relief=, layers=): oak boards side by side, each its own shade, grain running along them. along = "x": upright boards."""
+    def at(c):
+        a, b = (c.x, c.y) if along == "x" else (c.y, c.x)
+        k = np.floor(a / wide)
+        t = a / wide - k
+        return np.minimum(t, 1 - t) * wide, (np.sin(k * 12.9 + 4.1) * 43758.5) % 1, noise(a * 3.2 + k * 1.7, b * 0.55, 5, 4)
+    return dict(relief=lambda c: -0.024 * smooth(0.020, 0.006, at(c)[0]) + 0.010 * at(c)[1] + 0.010 * (at(c)[2] - 0.5), layers=lambda c, h: [(0.38 * at(c)[1], flat(OAK.dark)), (0.40 * smooth(0.60, 0.78, at(c)[2]), flat(OAK.dark)), (0.85 * smooth(0.018, 0.006, at(c)[0]), flat("#2A190C"))])
 
 
 def rope(name, path, r=0.040, tone=ROPE, us=None, sides=6, turn=0.095, **kw):
     strands = lambda c: np.abs(np.sin(math.pi * (c.y / turn + c.u * 2)))
-    return roll(name, path, r, tone, us=us, sides=sides, relief=lambda c: 0.35 * r * strands(c), layers=lambda c, h: [(0.75 * smooth(0.35, 0.05, strands(c)), K.Tone(tone.low, metal=0.0))], **kw)
+    return roll(name, path, r, tone, us=us, sides=sides, relief=lambda c: 0.35 * r * strands(c), layers=lambda c, h: [(0.75 * smooth(0.35, 0.05, strands(c)), flat(tone.dark))], **kw)
 
 
 def cork(name, at, r=0.070, axis=(1, 0, 0), sides=7):

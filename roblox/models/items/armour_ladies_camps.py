@@ -21,6 +21,7 @@ import armour_shapes as S
 import armour_smith as A
 import camps_forge as F
 import camps_kit as C
+import camps_weave as V
 import lady_kit as Y
 import plate as K
 from armour_cuts import shade
@@ -214,15 +215,194 @@ def furnace_greave():
     return [Y.hose(shade(F.ASH, 0.62), True), Y.drum(A.KNEE, shade(F.ASH, 0.62)), shin(F.IRON, high=0.10, **F.riveted(0.26, 0.075, "bt", 0.026))]
 
 
+# ===================================================================================== What the garden, the nets and the wheel wear underneath: the city's plain steel
+CITY = K.Tone("#8E98A4", "#D5DBE2", "#474E58", rough=0.42, metal=0.95, streak=0.02, mottle=0.08, shine=0.18)
+LINEN = K.Tone("#CDBF9E", "#EEE4CC", "#85765A", rough=0.90, metal=0.0, streak=0.0, mottle=0.08, edge=0.2)
+
+
+def plain(c):
+    return 0.014 * rim_of(c, 0.028, "bt") + 0.006 * (noise(c.x, c.y, 4, 3) - 0.5)
+
+
+def high_steel(foot=0.10):
+    """Collar and breast, the same for every camp that carries its trade on top."""
+    collar = lambda t, z, out: (0.66 * math.sin(t) * (1 + out), (-0.555 if math.cos(t) > 0 else -0.475) * math.cos(t) * (1 + out), z - 0.03 * math.cos(t))
+    seam = lambda c: -0.014 * smooth(0.012, 0.005, np.abs(np.abs(c.P[..., 0]) - 0.52)) + 0.006 * (noise(c.x, c.y, 4, 3) - 0.5)
+    return [L.fitted("Breast", CITY, 0.052, foot, 0.78, relief=seam),
+            K.surface("Gorget", lambda u, v: np.moveaxis(np.array(np.vectorize(collar)((u - 0.5) * 2 * math.pi, 0.775 + 0.165 * v, 0.10 - 0.13 * v)), 0, -1), 21, 3, CITY, thick=0.035, rims="bt", back=True, flip=False, closed=True, relief=plain)]
+
+
+def steel_bracer(sleeve, *more):
+    return [*Y.under(sleeve), Y.drum(A.ELBOW, sleeve), forearm(CITY, plain, high=0.10), *more]
+
+
+def steel_greave(hose, *more):
+    return [Y.hose(hose, True), Y.drum(A.KNEE, hose), shin(CITY, plain, high=0.10), *more]
+
+
+def round_limb(z, r, n=13, us=17, lift=0.0):
+    """A closed path round a forearm or shin at height z."""
+    out = []
+    for th in np.linspace(-math.pi, math.pi, us):
+        k = (abs(math.sin(th)) ** n + abs(math.cos(th)) ** n) ** (-1 / n) * r
+        out.append((k * math.sin(th), -k * math.cos(th), z + lift * max(math.sin(th), 0)))
+    return out
+
+
+def by_top(z=0.735):
+    """x and y for a pattern that runs up a shoulder's sides and straight across its flat top, so it never closes in rings there."""
+    return dict(x=lambda c: np.where(c.P[..., 2] > z, c.P[..., 0], c.x), y=lambda c: np.where(c.P[..., 2] > z, c.P[..., 1] + 3, c.y))
+
+
+AROUND = [-14, 0, 31, 45, 59, 90, 121, 135, 149, 180, 194]
+
+
+def shoulder_edge(name, z, r, tone=None, thick=0.045, span=(-10, 190)):
+    """A rope along the foot of a shoulder plate, open toward the neck."""
+    path = []
+    for t in np.linspace(*span, 13):
+        a = math.radians(t)
+        k = (abs(math.sin(a)) ** 9 + abs(math.cos(a)) ** 9) ** (-1 / 9) * r
+        path.append((k * math.sin(a), -k * math.cos(a), z))
+    return V.rope(name, path, thick, tone or V.ROPE, us=13)
+
+
+# ===================================================================================== The garden, Aranyi
+GREEN, POUCH = K.Tone("#4B6B38", "#83A266", "#26381B", rough=0.90, metal=0.0, streak=0.0, mottle=0.08, edge=0.2), LINEN
+
+
+def garden_helm():
+    """The gardener's carrying basket stands open behind her head like a tall collar; on her brow a plait of straw over a band of steel."""
+    rows = [(-0.52, 0.800, 0.800), (-0.20, 0.800, 0.805), (0.20, 0.815, 0.820), (0.60, 0.870, 0.870), (0.92, 0.960, 0.950)]
+    sides = lambda v: 16 * (1 - v)
+    shell = limb("Basket", rows, (76, 284), 2.6, us=17, vs=5, tone=V.WILLOW, at=SNUG, rims="btlr", back=True, thick=0.045, sides=sides, **V.wicker(0.19, 0.085))
+
+    def edge(z, t):
+        a, b = (float(np.interp(z, [r[0] for r in rows], [r[k] for r in rows])) + 0.012 for k in (1, 2))
+        r = math.radians(t)
+        k = (abs(math.sin(r) / a) ** 2.6 + abs(math.cos(r) / b) ** 2.6) ** (-1 / 2.6)
+        return k * math.sin(r), SNUG[1] - k * math.cos(r), z
+    line = [edge(z, 76 + 16 * (1 - (z + 0.52) / 1.44)) for z in (-0.50, -0.20, 0.15, 0.50, 0.80)] + [edge(0.925, t) for t in (80, 100, 125, 152, 180, 208, 235, 260, 280)] + [edge(z, 284 - 16 * (1 - (z + 0.52) / 1.44)) for z in (0.80, 0.50, 0.15, -0.20, -0.50)]
+    parts = [shell, V.rope("Rim", line, 0.052, V.BARK, us=25, turn=0.15)]
+    parts.append(Y.circlet("Brow", CITY, 0.270, 0.100, 0.010, 0.10, relief=lambda c: 0.012 * rim_of(c, 0.018, "bt")))
+    straw = [tuple(W.skin(np.array(float(t)), np.array(0.345 - 0.10 * max(0, (abs(t) - 100) / 80)), 0.030)) for t in np.linspace(-180, 180, 25)]
+    parts.append(V.rope("Straw", straw, 0.045, V.WILLOW, us=25, turn=0.13))
+    return parts
+
+
+def stems(back=False):
+    """Young trees trained up the basket, three stems from one foot."""
+    out = []
+    for i, line in enumerate((((0.02, -0.46), (-0.05, -0.20), (0.03, 0.05), (0.0, 0.32)), ((-0.12, -0.46), (-0.22, -0.22), (-0.16, 0.02), (-0.34, 0.30), (-0.52, 0.40)), ((0.14, -0.46), (0.24, -0.24), (0.17, 0.02), (0.32, 0.26), (0.54, 0.42)))):
+        path = [body(x, z, 0.130 if z < 0.24 else 0.090, back) for x, z in line]
+        out.append(roll(f"Stem{i}{'B' if back else ''}", path, lambda u: 0.036 - 0.016 * u, V.BARK, us=6, sides=5, relief=lambda c: 0.006 * (noise(c.x * 4, c.y, 5, 4) - 0.5)))
+    return out
+
+
+def garden_torso():
+    """A bodice of woven willow over the city's steel, young stems trained up it; flowers in the mouth of her seed pouch."""
+    curve = lambda th: 0.13 * np.exp(-((near(th, 0) - 40) / 26) ** 2) - 0.02
+    basket = L.fitted("Weave", V.WILLOW, 0.080, -0.44, 0.16, high=curve, rims="bt", **V.wicker(0.19, 0.080))
+    hem = [body(x, 0.165 + 0.13 * math.exp(-((math.degrees(math.atan2(abs(x), 0.62)) - 40) / 26) ** 2) - 0.02, 0.095) for x in (-0.92, -0.70, -0.45, -0.22, 0, 0.22, 0.45, 0.70, 0.92)]
+    parts = [Y.bodice(GREEN), Y.neck(GREEN, 0.86), *high_steel(), basket, V.rope("Hem", hem, 0.036, V.BARK, us=13), V.rope("HemBack", [body(x, 0.150, 0.095, True) for x in (0.92, 0.6, 0.2, -0.2, -0.6, -0.92)], 0.036, V.BARK, us=7), *stems(), *stems(True)]
+    parts += C.wall_stone(L.chest(0, 0.44, 0.075), (0, -1, 0.05), 0.135)
+    parts += [Y.yoke(GREEN), Y.ring("Belt", -0.62, 0.16, 0.085, V.BARK, lip=0.0, rims="bt", back=True), Y.roll_round("BeltRope", -0.48, 0.115, 0.050, V.ROPE, relief=lambda c: 0.016 * np.abs(np.sin(math.pi * (c.y / 0.12 + c.u * 2))))]
+    colours = [V.flat(t) for t in ("#8D74B8", "#EFE8DA", "#D9B648", "#8D74B8", "#EFE8DA")]
+    for i, x in enumerate((-0.30, -0.15, 0.0, 0.15, 0.30)):
+        z = -0.555 + 0.030 * (i % 2)
+        petals = lambda a: 1 - 0.28 * np.abs(np.cos(np.radians(a) * 2.5))
+        parts.append(disc(f"Flower{i}", body(x, z, 0.155), (0.15 * np.sign(x), -1, 0.35), 0.078, [(1, 0.010), (0.45, 0.022), (0.30, 0.030), (0, 0.036)], colours[i], 10, edge=petals, layers=lambda c, h, one=i: [(smooth(0.36, 0.28, np.hypot(c.P[..., 0] - body((-0.30, -0.15, 0.0, 0.15, 0.30)[one], 0)[0], c.P[..., 2] - (-0.555 + 0.030 * (one % 2))) / 0.078), V.flat("#C99A2E"))]))
+    return parts
+
+
+def garden_pauldron():
+    """Two baskets set over each other, mouths down, the rims bound with bark."""
+    low = limb("Low", [(0.02, 0.640, 0.640), (0.36, 0.612, 0.612)], (-14, 194), 9, us=AROUND, vs=2, tone=V.WILLOW, rims="blr", back=True, thick=0.045, **V.wicker(0.19, 0.080))
+    top = limb("Top", [(0.36, 0.672, 0.672), (0.56, 0.655, 0.655), (0.735, 0.600, 0.600), (0.785, 0.480, 0.480), (0.79, 0.004, 0.004)], FULL, 7, us=A.BOX, vs=[0, 0.22, 0.45, 0.60, 1], tone=V.WILLOW, rims="b", back=True, thick=0.045, low=lambda th: 0.16 * A.window(th, -90, 50, 24), **V.wicker(0.19, 0.080, **by_top()))
+    return [Y.sleeve(shade(GREEN, 1.15)), low, top, shoulder_edge("Rim0", 0.03, 0.668, V.BARK), shoulder_edge("Rim1", 0.375, 0.700, V.BARK, span=(0, 180))]
+
+
+def garden_bracer():
+    return steel_bracer(shade(GREEN, 1.15), V.rope("Bind", round_limb(0.14, 0.628, lift=0.06), 0.034, V.BARK, us=17), V.rope("Bind2", round_limb(-0.44, 0.590), 0.030, V.BARK, us=17))
+
+
+def garden_cuisse():
+    return [Y.hose(shade(GREEN, 0.7))]
+
+
+def garden_greave():
+    return steel_greave(shade(GREEN, 0.7), V.rope("Bind", round_limb(-0.22, 0.612), 0.032, V.BARK, us=17), V.rope("Bind2", round_limb(-0.34, 0.608), 0.032, V.BARK, us=17))
+
+
+# ===================================================================================== The nets, Thalasys
+TEAL, SAIL = K.Tone("#23665F", "#55988F", "#0F3531", rough=0.88, metal=0.0, streak=0.0, mottle=0.08, edge=0.2), LINEN
+
+
+def nets_helm():
+    """A close cap of tarred hide with a net drawn over it, corks down both edges beside her face."""
+    low = lambda th: -0.03 - 0.80 * smooth(50, 62, near(th, 0)) - 0.06 * smooth(120, 180, near(th, 0))
+    cap_ = limb("Cap", [(0.250, 0.775, 0.722), (0.46, 0.765, 0.715), (0.66, 0.665, 0.625), (0.80, 0.480, 0.460), (0.875, 0.240, 0.235), (0.90, 0.004, 0.004)], FULL, 2.3, us=[-180, -158, -136, -114, -92, -76, -63, -50, -32, -15, 0, 15, 32, 50, 63, 76, 92, 114, 136, 158, 180], vs=[0, 0.34, 0.60, 0.76, 0.90, 1], tone=V.TAR, at=SNUG, rims="b", back=True, thick=0.045, low=low, **V.netted(0.25, 0.022))
+    face = [tuple(W.skin(np.array(float(t)), np.array(z), 0.055)) for t, z in ((-61, -0.52), (-60, -0.25), (-58, 0.02), (-50, 0.20), (-32, 0.245), (0, 0.255), (32, 0.245), (50, 0.20), (58, 0.02), (60, -0.25), (61, -0.52))]
+    parts = [cap_, V.rope("Edge", face, 0.042, us=19)]
+    for s in (-1, 1):
+        for i, z in enumerate((0.04, -0.14, -0.32, -0.50)):
+            parts.append(V.cork(f"Cork{s}{i}", W.skin(np.array(s * 61.0), np.array(z), 0.085), 0.072, (0, 0, 1)))
+    return parts
+
+
+def nets_torso():
+    """The cooper's half of the harbour: from the breast down she wears a barrel, staves and hoops, and the city's steel above it. A coil of line rides on her back."""
+    parts = [Y.bodice(TEAL), Y.neck(TEAL, 0.86), *high_steel(), L.fitted("Barrel", V.OAK, 0.078, -0.46, 0.20, rims="bt", **V.staves(0.185))]
+    for i, z in enumerate((0.08, -0.32)):
+        parts.append(L.fitted(f"Hoop{i}", IRON, 0.098, z, z + 0.085, rims="bt", back=True, thick=0.025, relief=lambda c: 0.006 * rim_of(c, 0.018, "bt")))
+    parts.append(L.soft_collar(TEAL, 0.095, 0.930, 0.63))
+    parts += C.wall_stone(L.chest(0, 0.46, 0.075), (0, -1, 0.05), 0.135)
+    twist = lambda c: 0.016 * np.abs(np.sin(math.pi * (c.y / 0.12 + c.u * 2)))
+    parts += [Y.yoke(TEAL), Y.roll_round("Belt0", -0.60, 0.100, 0.055, V.ROPE, relief=twist), Y.roll_round("Belt1", -0.50, 0.100, 0.055, V.ROPE, relief=twist)]
+    x, z = -0.26, -0.555
+    knot = [body(x + 0.10 * math.cos(a), z + 0.085 * math.sin(a), 0.205) for a in np.linspace(0, 2 * math.pi, 9)]
+    parts += [V.rope("Knot", knot, 0.045, us=9), V.rope("Knot2", [body(x - 0.09, z + 0.08, 0.235), body(x, z, 0.255), body(x + 0.09, z - 0.08, 0.235)], 0.045, us=5)]
+    for i, (dx, long) in enumerate(((-0.07, 0.40), (0.06, 0.50))):
+        parts.append(V.rope(f"End{i}", [body(x, z, 0.21), body(x + dx, z - 0.14, 0.215), tuple(np.array(body(x + dx * 1.3, z - 0.2, 0.225)) - (0, 0.02, long - 0.2))], 0.038, us=5))
+    hub = np.array(body(0, 0.28, 0.120, True))
+    for i, r in enumerate((0.40, 0.31, 0.22)):
+        parts.append(V.rope(f"Coil{i}", [tuple(hub + (r * math.cos(a), 0.012 * i, r * 0.92 * math.sin(a))) for a in np.linspace(0, 2 * math.pi, 17)], 0.052, us=17))
+    parts.append(V.rope("Tie", [tuple(hub + (0.0, 0.09, 0.12)), tuple(hub + (0.0, 0.11, 0.28)), tuple(hub + (0.0, 0.09, 0.43)), tuple(hub + (0.0, -0.04, 0.47))], 0.036, us=5))
+    return parts
+
+
+def nets_pauldron():
+    """Old tin nailed on in rows, sailcloth piped along the top, a rope for the hem."""
+    rows = V.tin(0.235, 0.165)
+    up = lambda c: 1.0 * (c.P[..., 2] < 0.735)
+    plate = limb("Tin", [(0.06, 0.668, 0.668), (0.36, 0.672, 0.672), (0.60, 0.650, 0.650), (0.745, 0.600, 0.600), (0.795, 0.480, 0.480), (0.80, 0.004, 0.004)], FULL, 7, us=A.BOX, vs=[0, 0.25, 0.44, 0.58, 0.68, 1], tone=V.TIN, rims="b", back=True, thick=0.045, low=lambda th: 0.46 * A.window(th, -90, 50, 24), relief=lambda c: rows["relief"](c) * up(c), layers=lambda c, h: [(m * up(c), t) for m, t in rows["layers"](c, h)])
+    pipe = limb("Sail", [(0.700, 0.650, 0.650), (0.800, 0.590, 0.590), (0.830, 0.440, 0.440), (0.832, 0.004, 0.004)], FULL, 6, us=A.BOX, vs=[0, 0.16, 0.36, 1], tone=SAIL, rims="b", back=True, thick=0.035, relief=lambda c: 0.012 * (noise(c.P[..., 0], c.P[..., 1], 2.2, 5) - 0.5) - 0.008 * _sewn(c))
+    return [Y.sleeve(SAIL), plate, pipe, shoulder_edge("Hem", 0.07, 0.695)]
+
+
+def nets_bracer():
+    return steel_bracer(SAIL, V.rope("Bind", round_limb(0.14, 0.628, lift=0.06), 0.038, us=17), V.rope("Bind2", round_limb(-0.44, 0.590), 0.034, us=17))
+
+
+def nets_cuisse():
+    return [Y.hose(shade(V.TAR, 1.1))]
+
+
+def nets_greave():
+    return steel_greave(shade(V.TAR, 1.1), V.rope("Bind", round_limb(-0.30, 0.610), 0.038, us=17))
+
+
 # =====================================================================================
 BUILDERS = {
     "NamesPaladinLady": dict(Helm=names_helm, Torso=names_torso, Pauldron=names_pauldron, Bracer=names_bracer, Glove=L.gloved(PITCH), Cuisse=names_cuisse, Greave=names_greave, Boot=shoes(PITCH)),
     "FurnacePaladinLady": dict(Helm=furnace_helm, Torso=furnace_torso, Pauldron=furnace_pauldron, Bracer=furnace_bracer, Glove=L.gloved(shade(F.HIDE, 0.55)), Cuisse=furnace_cuisse, Greave=furnace_greave, Boot=shoes(PITCH)),
+    "GardenPaladinLady": dict(Helm=garden_helm, Torso=garden_torso, Pauldron=garden_pauldron, Bracer=garden_bracer, Glove=L.gloved(V.TAR), Cuisse=garden_cuisse, Greave=garden_greave, Boot=shoes(V.TAR)),
+    "NetsPaladinLady": dict(Helm=nets_helm, Torso=nets_torso, Pauldron=nets_pauldron, Bracer=nets_bracer, Glove=L.gloved(V.TAR), Cuisse=nets_cuisse, Greave=nets_greave, Boot=shoes(V.TAR)),
 }
 BUILDERS = {name: {piece: M.woven(build) for piece, build in pieces.items()} for name, pieces in BUILDERS.items()}
-DRAPES = {"NamesPaladinLady": [("NamesLadySkirt", "#FFFFFF")], "FurnacePaladinLady": [("FurnaceLadySkirt", "#FFFFFF")]}
-HAIR = {"NamesPaladinLady": "none", "FurnacePaladinLady": "cap"}
-EARS_HIDDEN = ("NamesPaladinLady", "FurnacePaladinLady")
+DRAPES = {"NamesPaladinLady": [("NamesLadySkirt", "#FFFFFF")], "FurnacePaladinLady": [("FurnaceLadySkirt", "#FFFFFF")], "GardenPaladinLady": [("GardenLadySkirt", "#FFFFFF")], "NetsPaladinLady": [("NetsLadySkirt", "#FFFFFF")]}
+HAIR = {"NamesPaladinLady": "none", "FurnacePaladinLady": "cap", "GardenPaladinLady": "all", "NetsPaladinLady": "none"}
+EARS_HIDDEN = ("NamesPaladinLady", "FurnacePaladinLady", "NetsPaladinLady")
 EARS_ONLY = ()
 HINGES = {}
 _T = S.tables(armour_head_fit.fitted(BUILDERS))
