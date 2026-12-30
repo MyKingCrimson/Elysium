@@ -303,8 +303,11 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 			shut[i] = turning
 			local tone = gloom * (1 + Config.Light.Shelf * s2) * (1 + HEIGHT * clamp(rise / HEIGHT_FULL, -1, 1)) * (1 + (Light.cloud(x, z, t) - 1) * rim * (1 - turning))
 			if r then
-				local road = smooth((arm - 0.4) / 0.2) -- a firm edge between the dark road and the white arm
+				local road = smooth((arm - 0.4) / 0.2) -- the border between the dark road and the white arm; SeaStrokes tears it
 				tone *= (1 + (TURNING[1] + (TURNING[2] - TURNING[1]) * road - 1) * turning) * Whirl.light(WHIRL, r)
+				-- a ridge has a dark face and light in its upper edge
+				local ridge, face = Whirl.ridge(WHIRL, x, z, t, minL)
+				tone *= 1 + (0.55 * smooth((ridge - 0.35) / 0.5) - 0.5 * smooth(0.45 - ridge * 0.6 + 0.4 * face)) * turning * (0.4 + 0.6 * road)
 			end
 			-- the three steps: which one this corner stands in, its border straying like a brush
 			local full = max(look[13], 1)

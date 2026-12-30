@@ -96,7 +96,8 @@ Config.Whirls = {
 		depth = 330, bowl = 2000, power = 3.4, wall = 120, wallWide = 110, throat = 520, -- the dish down to the brim, the wall that steepens towards it, and the fall inside it
 		arms = 2, wind = 3, period = 72, armHigh = 15, armPull = 0.5, armFrom = 425, armTo = 2125, -- white water pulls half as hard again, the dark roads half as hard
 		front = 0.75, foamLife = 9, tailMost = 2.1, -- how wide the foam lies on an arm, seconds until it is torn to nothing, and how far round it can trail
-		with = { 9, 22, 6.5 }, against = { 13, 19, 8 }, cross = 4.2, -- two swells that cross (crests round, crests inward, period) and their height
+ridge = { 12, 18, 18 }, ridgeHigh = 14, -- the long ridges along the arms (crests round, crests inward, period) and their height
+		with = { 9, 22, 6.5 }, cross = 2.2, -- the low swell across them
 		surge = 15, surgeEvery = 22, surgeRun = 70, beat = 14, -- the heavy surge: height, every, studs/s inward; how far the brim breathes
 		stream = 19000, streamMost = 70, pull = 34, pullMost = 1.1,
 	},
@@ -108,8 +109,9 @@ Config.RegionHalf = 64800 -- the sea is known this far from the middle of the wo
 
 -- The painted strokes on a whirlpool: lengths and widths at the middle and at the rim.
 Config.Strokes = {
-	count = 1500, joints = 10, from = 200, to = 2100, life = 16, long = { 50, 420 }, wide = { 7, 34 }, lift = 0.6, liftFar = 0.004,
-	road = 0.07, calm = 0.02, most = 1, -- road: this share of the strokes runs thin and long over the dark water too
+	count = 1400, joints = 8, from = 200, to = 2100, life = 16, long = { 50, 420 }, wide = { 7, 34 }, lift = 0.6, liftFar = 0.004,
+	torn = 0.3, -- this share lies along the borders of the dark roads and tears them
+	road = 0.12, calm = 0.02, most = 1, -- road: this share of the strokes runs thin and long over the dark water too
 	 near = { 50, 170 }, tone = { 0.6, 1.3 }, -- near: strokes this close to the eye fade away; tone: the water itself in the dark roads and on the arms
 }
 
@@ -1366,7 +1368,7 @@ return SeaField
 --!native
 -- Purpose: a great whirlpool as one pure function of place and time: its shape, its white arms and its pull.
 -- Dependencies: none (its numbers come in as a table, SeaConfig.Whirls; the sea above and the sea below each pass their own).
--- Public: SeaWhirl.arm, .shape, .flow, .current (w, x, z, t), .dish, .light (w, r). t = the sea's server time.
+-- Public: SeaWhirl.arm, .shape, .ridge, .flow, .current (w, x, z, t), .dish, .light (w, r). t = the sea's server time.
 
 local SeaWhirl = {}
 
@@ -1377,7 +1379,7 @@ export type Whirl = {
 	x: number, z: number, reach: number, fade: number, brim: number,
 	depth: number, bowl: number, power: number, wall: number, wallWide: number, throat: number,
 	arms: number, wind: number, period: number, armHigh: number, armPull: number, armFrom: number, armTo: number,
-	front: number, foamLife: number, tailMost: number, with: { number }, against: { number }, cross: number,
+	front: number, foamLife: number, tailMost: number, ridge: { number }, ridgeHigh: number, with: { number }, cross: number,
 	surge: number, surgeEvery: number, surgeRun: number, beat: number,
 	stream: number, streamMost: number, pull: number, pullMost: number,
 }
@@ -1406,11 +1408,21 @@ local function wrapped(q: number): number
 	return (q + math.pi) % TAU - math.pi
 end
 
--- A swell that travels with the turn (sign -1) or against it (+1), its crests bent into the spiral: -1..1, and how much of it a grid
--- that shows nothing shorter than minL may draw.
-local function train(k: { number }, sign: number, a: number, lr: number, r: number, t: number, shift: number, minL: number): number
-	local long = TAU * r / sqrt(k[1] * k[1] + k[2] * k[2])
-	return cos(sign * k[1] * a + k[2] * lr + t % k[3] / k[3] * TAU + shift) * smooth((long - minL) / minL + 1)
+-- How much of a swell this long a grid may draw that shows nothing shorter than minL.
+local function shown(long: number, minL: number): number
+	return smooth((long - minL) / minL + 1)
+end
+
+-- The long ridges that lie along the arms: height -0.5..1 with a sharp crest, and the side of it (-1..1, 1 = the face that hangs over).
+-- They drift against the arms so slowly that the water pours over them, and a ship rides one after the other.
+function SeaWhirl.ridge(w: Whirl, x: number, z: number, t: number, minL: number?): (number, number)
+	local dx, dz = x - w.x, z - w.z
+	local r = max(sqrt(dx * dx + dz * dz), 1)
+	local k = w.ridge
+	local bent = noise(x / 520 + 9, z / 520, t % 3072 / 12) -- no ridge runs quite like the next
+	local q = k[1] * atan2(dz, dx) + k[2] * log(r / w.brim) - t % k[3] / k[3] * TAU + 2.6 * bent
+	local top = 0.5 + 0.5 * cos(q + 0.4 * cos(q))
+	return (1.5 * top * top - 0.5) * (0.8 + 0.9 * bent) * shown(TAU * r / sqrt(k[1] * k[1] + k[2] * k[2]), minL or 1), sin(q)
 end
 
 -- Rise (mostly below 0), white water 0..1 and the arm as in SeaWhirl.arm. minL: swells shorter than this are left out (drawing only).
@@ -1436,15 +1448,17 @@ function SeaWhirl.shape(w: Whirl, x: number, z: number, t: number, minL: number?
 	local tail = w.front + max(min(abs(rate) * w.foamLife, w.tailMost) - w.front, 0) * abs(side) * (if p * side > 0 then 1 else 0)
 	local white = 0.9 * exp(-abs(p / tail) ^ (if p * side > 0 then 2 else 5)) * out
 
-	-- two swells cross each other and throw each other up
-	local gust = noise(x / 330, z / 330, t % 2048 / 8)
+	-- ridge behind ridge along the arm: white on top, torn off down the back, dark water between them
 	local least = minL or 1
-	local one = train(w.with, -1, a, lr, r, t, gust * 2.4, least)
-	local two = train(w.against, 1, a, lr, r, t, -gust * 1.9, least)
-	local high = w.cross * min(r / 900, 1.25) * (0.75 + 0.9 * gust) * wide * shore
-	-- they break in long torn lines along the crest that runs with the turn, here and there where the other lifts it
-	local where = noise(x / 420 + 40, z / 420, t % 2560 / 10) + 0.16 * two + 0.35 * arm - 0.12
-	white = max(white, 0.68 * smooth((one - 0.7) / 0.3) * smooth((where - 0.2) / 0.3) * wide * smooth((r - 450) / 450))
+	local ridge, face = SeaWhirl.ridge(w, x, z, t, least)
+	local top = smooth((ridge - 0.12 - 0.12 * face) / 0.6)
+	white *= 0.42 + 0.63 * top
+	local tall = w.ridgeHigh * min(r / 480, 1) * (0.3 + 0.7 * smooth((arm - 0.1) / 0.5)) * wide * shore
+
+	-- a low swell runs across them with the turn
+	local gust = noise(x / 330, z / 330, t % 2048 / 8)
+	local k = w.with
+	local low = cos(k[2] * lr - k[1] * a + t % k[3] / k[3] * TAU + gust * 2.4) * shown(TAU * r / sqrt(k[1] * k[1] + k[2] * k[2]), least)
 
 	-- a heavy surge runs in from the rim, curls once round the hole and falls in
 	local s = wrapped((r / w.surgeRun + t % w.surgeEvery) / w.surgeEvery * TAU - a)
@@ -1456,7 +1470,8 @@ function SeaWhirl.shape(w: Whirl, x: number, z: number, t: number, minL: number?
 	local beat = w.beat * near * (0.6 * cos(t % w.surgeEvery / w.surgeEvery * TAU - a) + 0.4 * sin(2 * a - t % 14 / 14 * TAU))
 	local y = SeaWhirl.dish(w, max(r - beat, 1))
 		+ w.armHigh * (crest - 0.5) * out * shore
-		+ high * (one + 0.45 * two + 0.3 * one * two)
+		+ tall * ridge
+		+ w.cross * low * min(r / 900, 1.25) * wide * shore
 		+ w.surge * surge * (1 + 0.4 * near)
 	local lip = (r - beat - w.brim * 1.12) / (w.brim * 0.2)
 	white = max(white * shore, exp(-lip * lip) * (0.3 + 0.35 * arm + 0.45 * surge))
@@ -2020,7 +2035,7 @@ local TAU = math.pi * 2
 
 export type Look = {
 	count: number, joints: number, from: number, to: number, life: number, long: { number }, wide: { number }, lift: number, liftFar: number,
-	road: number, calm: number, most: number, near: { number },
+	torn: number, road: number, calm: number, most: number, near: { number },
 }
 
 local function smooth(a: number): number
@@ -2048,7 +2063,8 @@ function SeaStrokes.update(self: any, t: number, ex: number, ey: number, ez: num
 	local sink = 2 * w.pull * w.brim -- how fast r^2 shrinks
 	local bend = w.stream / (w.pull * w.brim) -- turn for every e-fold inward
 	for i = from, to do
-		local life = look.life * (0.7 + 0.6 * hash(i))
+		local torn = i <= look.count * look.torn -- it lies along the border of a dark road, half its life ahead of the arm and half behind
+		local life = look.life * (0.7 + 0.6 * hash(i)) * (if torn then 0.4 else 1)
 		local run = t / life + hash(i + 0.31)
 		local turn = floor(run)
 		local age = run - turn
@@ -2057,15 +2073,25 @@ function SeaStrokes.update(self: any, t: number, ex: number, ey: number, ez: num
 		local share = hash(seed + 0.17)
 		local r0 = look.from + (look.to - look.from) * share ^ 1.7
 		local a0 = hash(seed + 0.53) * TAU
+		if torn then
+			local mid = life * 0.5
+			local rm = sqrt(max(r0 * r0 - sink * mid, 400))
+			local turned = (t + (0.5 - age) * life) % w.period / w.period * TAU
+			local border = (if i % 2 == 0 then 1.35 else -1.35) + 0.5 * (hash(seed + 0.29) - 0.5)
+			a0 = turned + (i // 2 % w.arms * TAU + border - w.wind * log(rm / w.brim)) / w.arms - bend * log(r0 / rm)
+		end
 		local size = r0 / look.to
 		local long = look.long[1] + (look.long[2] - look.long[1]) * sqrt(size) * (0.5 + hash(seed + 0.71))
 		local wide = (look.wide[1] + (look.wide[2] - look.wide[1]) * size) * (0.4 + 1.2 * hash(seed + 0.93) ^ 2)
 		local flow = min(sqrt(w.stream ^ 2 + (w.pull * w.brim) ^ 2) / r0, w.streamMost)
 		local now = age * life
 		local grown = smooth(age * 5) * smooth((1 - age) * 4)
-		local lonely = hash(seed + 0.37) < look.road -- a thin line of old foam that is out on the dark water by itself
+		local lonely = not torn and hash(seed + 0.37) < look.road -- a thin line of old foam that is out on the dark water by itself
 		if lonely then
-			long, wide = long * 1.7, wide * 0.3
+			long, wide = long * 2.4, wide * 0.4
+		end
+		if torn then
+			wide *= 1.7
 		end
 		local base = (i - 1) * points
 		for j = 1, joints do
@@ -2078,7 +2104,7 @@ function SeaStrokes.update(self: any, t: number, ex: number, ey: number, ez: num
 			local d = sqrt((px - ex) ^ 2 + (y - ey) ^ 2 + (pz - ez) ^ 2)
 			y += look.lift + d * look.liftFar
 			-- a brush laid down round, dragged and lifted off thin; it only paints where the water is white, and the stream draws it out
-			local touch = if lonely then 0.75 else look.calm + (1 - look.calm) * smooth((white - 0.12) / 0.45)
+			local touch = if torn then 0.85 * (1 - smooth((r - w.armFrom) / (w.armTo - w.armFrom))) elseif lonely then 0.9 * (1 - smooth((d - 700) / 400)) else look.calm + (1 - look.calm) * smooth((white - 0.12) / 0.45)
 			local half = wide * (0.35 + 0.65 * r / r0) * grown * touch * min(k * 3.2, 1) ^ 0.6 * (1 - k) ^ 0.7 * 0.5
 			local o = base + j * 2 - 1
 			X[o], Y[o], Z[o] = px - ca * half, y, pz - sa * half
@@ -2854,8 +2880,11 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 			shut[i] = turning
 			local tone = gloom * (1 + Config.Light.Shelf * s2) * (1 + HEIGHT * clamp(rise / HEIGHT_FULL, -1, 1)) * (1 + (Light.cloud(x, z, t) - 1) * rim * (1 - turning))
 			if r then
-				local road = smooth((arm - 0.4) / 0.2) -- a firm edge between the dark road and the white arm
+				local road = smooth((arm - 0.4) / 0.2) -- the border between the dark road and the white arm; SeaStrokes tears it
 				tone *= (1 + (TURNING[1] + (TURNING[2] - TURNING[1]) * road - 1) * turning) * Whirl.light(WHIRL, r)
+				-- a ridge has a dark face and light in its upper edge
+				local ridge, face = Whirl.ridge(WHIRL, x, z, t, minL)
+				tone *= 1 + (0.55 * smooth((ridge - 0.35) / 0.5) - 0.5 * smooth(0.45 - ridge * 0.6 + 0.4 * face)) * turning * (0.4 + 0.6 * road)
 			end
 			-- the three steps: which one this corner stands in, its border straying like a brush
 			local full = max(look[13], 1)

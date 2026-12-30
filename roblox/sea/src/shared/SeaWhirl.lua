@@ -2,7 +2,7 @@
 --!native
 -- Purpose: a great whirlpool as one pure function of place and time: its shape, its white arms and its pull.
 -- Dependencies: none (its numbers come in as a table, SeaConfig.Whirls; the sea above and the sea below each pass their own).
--- Public: SeaWhirl.arm, .shape, .flow, .current (w, x, z, t), .dish, .light (w, r). t = the sea's server time.
+-- Public: SeaWhirl.arm, .shape, .ridge, .flow, .current (w, x, z, t), .dish, .light (w, r). t = the sea's server time.
 
 local SeaWhirl = {}
 
@@ -13,7 +13,7 @@ export type Whirl = {
 	x: number, z: number, reach: number, fade: number, brim: number,
 	depth: number, bowl: number, power: number, wall: number, wallWide: number, throat: number,
 	arms: number, wind: number, period: number, armHigh: number, armPull: number, armFrom: number, armTo: number,
-	front: number, foamLife: number, tailMost: number, with: { number }, against: { number }, cross: number,
+	front: number, foamLife: number, tailMost: number, ridge: { number }, ridgeHigh: number, with: { number }, cross: number,
 	surge: number, surgeEvery: number, surgeRun: number, beat: number,
 	stream: number, streamMost: number, pull: number, pullMost: number,
 }
@@ -42,11 +42,21 @@ local function wrapped(q: number): number
 	return (q + math.pi) % TAU - math.pi
 end
 
--- A swell that travels with the turn (sign -1) or against it (+1), its crests bent into the spiral: -1..1, and how much of it a grid
--- that shows nothing shorter than minL may draw.
-local function train(k: { number }, sign: number, a: number, lr: number, r: number, t: number, shift: number, minL: number): number
-	local long = TAU * r / sqrt(k[1] * k[1] + k[2] * k[2])
-	return cos(sign * k[1] * a + k[2] * lr + t % k[3] / k[3] * TAU + shift) * smooth((long - minL) / minL + 1)
+-- How much of a swell this long a grid may draw that shows nothing shorter than minL.
+local function shown(long: number, minL: number): number
+	return smooth((long - minL) / minL + 1)
+end
+
+-- The long ridges that lie along the arms: height -0.5..1 with a sharp crest, and the side of it (-1..1, 1 = the face that hangs over).
+-- They drift against the arms so slowly that the water pours over them, and a ship rides one after the other.
+function SeaWhirl.ridge(w: Whirl, x: number, z: number, t: number, minL: number?): (number, number)
+	local dx, dz = x - w.x, z - w.z
+	local r = max(sqrt(dx * dx + dz * dz), 1)
+	local k = w.ridge
+	local bent = noise(x / 520 + 9, z / 520, t % 3072 / 12) -- no ridge runs quite like the next
+	local q = k[1] * atan2(dz, dx) + k[2] * log(r / w.brim) - t % k[3] / k[3] * TAU + 2.6 * bent
+	local top = 0.5 + 0.5 * cos(q + 0.4 * cos(q))
+	return (1.5 * top * top - 0.5) * (0.8 + 0.9 * bent) * shown(TAU * r / sqrt(k[1] * k[1] + k[2] * k[2]), minL or 1), sin(q)
 end
 
 -- Rise (mostly below 0), white water 0..1 and the arm as in SeaWhirl.arm. minL: swells shorter than this are left out (drawing only).
@@ -72,15 +82,17 @@ function SeaWhirl.shape(w: Whirl, x: number, z: number, t: number, minL: number?
 	local tail = w.front + max(min(abs(rate) * w.foamLife, w.tailMost) - w.front, 0) * abs(side) * (if p * side > 0 then 1 else 0)
 	local white = 0.9 * exp(-abs(p / tail) ^ (if p * side > 0 then 2 else 5)) * out
 
-	-- two swells cross each other and throw each other up
-	local gust = noise(x / 330, z / 330, t % 2048 / 8)
+	-- ridge behind ridge along the arm: white on top, torn off down the back, dark water between them
 	local least = minL or 1
-	local one = train(w.with, -1, a, lr, r, t, gust * 2.4, least)
-	local two = train(w.against, 1, a, lr, r, t, -gust * 1.9, least)
-	local high = w.cross * min(r / 900, 1.25) * (0.75 + 0.9 * gust) * wide * shore
-	-- they break in long torn lines along the crest that runs with the turn, here and there where the other lifts it
-	local where = noise(x / 420 + 40, z / 420, t % 2560 / 10) + 0.16 * two + 0.35 * arm - 0.12
-	white = max(white, 0.68 * smooth((one - 0.7) / 0.3) * smooth((where - 0.2) / 0.3) * wide * smooth((r - 450) / 450))
+	local ridge, face = SeaWhirl.ridge(w, x, z, t, least)
+	local top = smooth((ridge - 0.12 - 0.12 * face) / 0.6)
+	white *= 0.42 + 0.63 * top
+	local tall = w.ridgeHigh * min(r / 480, 1) * (0.3 + 0.7 * smooth((arm - 0.1) / 0.5)) * wide * shore
+
+	-- a low swell runs across them with the turn
+	local gust = noise(x / 330, z / 330, t % 2048 / 8)
+	local k = w.with
+	local low = cos(k[2] * lr - k[1] * a + t % k[3] / k[3] * TAU + gust * 2.4) * shown(TAU * r / sqrt(k[1] * k[1] + k[2] * k[2]), least)
 
 	-- a heavy surge runs in from the rim, curls once round the hole and falls in
 	local s = wrapped((r / w.surgeRun + t % w.surgeEvery) / w.surgeEvery * TAU - a)
@@ -92,7 +104,8 @@ function SeaWhirl.shape(w: Whirl, x: number, z: number, t: number, minL: number?
 	local beat = w.beat * near * (0.6 * cos(t % w.surgeEvery / w.surgeEvery * TAU - a) + 0.4 * sin(2 * a - t % 14 / 14 * TAU))
 	local y = SeaWhirl.dish(w, max(r - beat, 1))
 		+ w.armHigh * (crest - 0.5) * out * shore
-		+ high * (one + 0.45 * two + 0.3 * one * two)
+		+ tall * ridge
+		+ w.cross * low * min(r / 900, 1.25) * wide * shore
 		+ w.surge * surge * (1 + 0.4 * near)
 	local lip = (r - beat - w.brim * 1.12) / (w.brim * 0.2)
 	white = max(white * shore, exp(-lip * lip) * (0.3 + 0.35 * arm + 0.45 * surge))
