@@ -19,6 +19,8 @@ local CFG = {
 	BoltRange = 1500, -- studs from the camera within which bolts are drawn
 	BoltLife = 5, -- seconds
 	AimDots = { [0] = 8, 12, 18, 24 }, -- by quality; level 0 still shows where the volley falls
+	CaskFlame = { [0] = 12, 22, 36, 50 }, -- flames a second on a cask in the air
+	CaskTurn = 5.2, -- radians a second it tumbles
 	Burst = { [0] = 4, 10, 18, 28 }, -- particles per splash or hit
 	Lamp = { [0] = 0, 1.2, 1.8, 2.4 }, -- brightness of the lantern's light by quality; level 0 keeps only the glowing glass
 	LampRange = 60,
@@ -39,7 +41,7 @@ ShipView.__index = ShipView
 local folder = Instance.new("Folder")
 folder.Name = "ClientShips"
 local quality = 2
-local flying: { { shot: any, part: BasePart } } = {}
+local flying: { { shot: any, part: BasePart?, cask: Model? } } = {}
 local dots: { BasePart } = {}
 
 local function plain(size: Vector3, color: Color3, name: string): Part
@@ -62,6 +64,40 @@ local boltPool = ObjectPool.new(function(): Instance
 	trail.Parent = p
 	return p
 end, 48)
+
+-- A cask in the air: staves, a belly, two hoops, and the oil burning out of its head. It tumbles as it goes.
+local caskPool = ObjectPool.new(function(): Instance
+	local m = Instance.new("Model")
+	m.Name = "Cask"
+	local function drum(long: number, wide: number, at: number, color: Color3, name: string): Part
+		local p = plain(Vector3.new(long, wide, wide), color, name)
+		p.Shape, p.CFrame = Enum.PartType.Cylinder, CFrame.new(at, 0, 0)
+		p.Parent = m
+		return p
+	end
+	local body = drum(2.8, 1.75, 0, Theme.Color.Surface2, "Staves")
+	body.Material = Enum.Material.Wood
+	drum(1.5, 2.1, 0, Theme.Color.Surface2, "Belly").Material = Enum.Material.Wood
+	for side = -1, 1, 2 do
+		drum(0.22, 2.02, side * 0.9, Theme.Color.Abyss, "Hoop").Material = Enum.Material.Metal
+	end
+	local head = Instance.new("Attachment")
+	head.Position = Vector3.new(1.4, 0, 0)
+	head.Parent = body
+	local flame = Instance.new("ParticleEmitter")
+	flame.Texture = "rbxasset://textures/particles/fire_main.dds"
+	flame.Color = ColorSequence.new(Theme.Color.Alarm, Theme.Color.WineSoft)
+	flame.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.2), NumberSequenceKeypoint.new(0.25, 2.4), NumberSequenceKeypoint.new(1, 0.3) })
+	flame.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.4), NumberSequenceKeypoint.new(0.2, 0.1), NumberSequenceKeypoint.new(1, 1) })
+	flame.Lifetime, flame.Speed, flame.SpreadAngle = NumberRange.new(0.3, 0.55), NumberRange.new(2, 5), Vector2.new(25, 25)
+	flame.LightEmission, flame.LightInfluence, flame.Rotation = 0.5, 0, NumberRange.new(-20, 20)
+	flame.Parent = head
+	local light = Instance.new("PointLight")
+	light.Color, light.Range, light.Brightness, light.Shadows = Theme.Color.Alarm, 26, 2, false
+	light.Parent = head
+	m.PrimaryPart = body
+	return m
+end, 6)
 
 local burstPool = ObjectPool.new(function(): Instance
 	local p = plain(Vector3.one, Theme.Color.Ink, "Burst")
@@ -700,8 +736,16 @@ function ShipView.volley(shots: { any })
 	local cam = workspace.CurrentCamera
 	for _, shot in shots do
 		if cam and (cam.CFrame.Position - Vector3.new(shot.x, shot.y, shot.z)).Magnitude < CFG.BoltRange then
+			local w = ShipConfig.weapon(shot.weapon)
+			if w.kind == "drop" then
+				local m = caskPool:take() :: Model
+				local flame = m:FindFirstChildWhichIsA("ParticleEmitter", true) :: ParticleEmitter
+				flame.Rate = CFG.CaskFlame[quality]
+				table.insert(flying, { shot = shot, cask = m })
+				continue
+			end
 			local part = boltPool:take() :: BasePart
-			local oil = ShipConfig.weapon(shot.weapon).burn ~= nil
+			local oil = w.burn ~= nil
 			part.Color = oil and Theme.Color.Alarm or Theme.Color.Ink
 			local trail = part:FindFirstChildOfClass("Trail") :: Trail
 			trail.Color = ColorSequence.new(part.Color)
@@ -711,12 +755,21 @@ function ShipView.volley(shots: { any })
 	end
 end
 
+local function land(i: number)
+	local f = flying[i]
+	if f.cask then
+		caskPool:give(f.cask)
+	elseif f.part then
+		boltPool:give(f.part)
+	end
+	table.remove(flying, i)
+end
+
 -- A bolt the server says has struck: it stops being drawn.
 function ShipView.stopBolt(born: number)
 	for i, f in flying do
 		if math.abs(f.shot.born - born) < 1e-3 then
-			boltPool:give(f.part)
-			table.remove(flying, i)
+			land(i)
 			return
 		end
 	end
@@ -732,14 +785,23 @@ function ShipView.frame(now: number)
 			if y < Sea.height(x, z, now) or now - s.born > CFG.BoltLife then
 				if now - s.born <= CFG.BoltLife then
 					ShipView.burst("splash", at)
+					if f.cask then
+						ShipView.burst("wood", at)
+						ShipView.burst("oil", at)
+					end
 				end
-				boltPool:give(f.part)
-				table.remove(flying, i)
+				land(i)
 			else
 				local k = now - s.born
-				f.part.CFrame = CFrame.lookAlong(at, Vector3.new(s.vx, s.vy - s.g * k, s.vz))
-				if not f.part.Parent then
-					f.part.Parent = folder
+				local m: any = f.cask or f.part
+				if f.cask then
+					-- it lies along the rail and rolls away from it
+					f.cask:PivotTo(CFrame.lookAlong(at, Vector3.new(s.vx, 0, s.vz + 1e-3)) * CFrame.Angles(-CFG.CaskTurn * k, 0, 0.25 * k))
+				elseif f.part then
+					f.part.CFrame = CFrame.lookAlong(at, Vector3.new(s.vx, s.vy - s.g * k, s.vz))
+				end
+				if not m.Parent then
+					m.Parent = folder
 				end
 			end
 		end

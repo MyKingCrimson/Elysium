@@ -45,7 +45,7 @@ Data.Rules = {
 	NoiseLit = 0.25, -- a lantern is seen from below, too
 	StoresPerHand = 1 / 84, -- barrels a minute
 	Lamp = 1 / 2.5, -- flasks of oil a minute
-	Spend = { OilBolt = 2, OilThrower = 1, OilCask = 3 }, -- flasks for each volley
+	Spend = { OilBolt = 2, OilThrower = 1, OilCask = 6 }, -- flasks for each volley
 	Losses = 0.5, -- share of the hands lost while the whole hull is lost: half of every crew
 	HalfCrew = 0.5, HalfSpeed = 0.55, HalfReload = 0.6, -- under half her hands: speed and loading suffer
 	Wage = 1, OfficerWage = 6, -- gold at every harbour, for the voyage behind them

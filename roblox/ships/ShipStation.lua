@@ -29,6 +29,7 @@ local CFG = {
 	Level = 0.17, -- level sight is a shot at middle range, as at the wheel
 	Behind = 8.5, Above = 8.5, -- where a gunner's eye is, from the post: straight behind, over the head
 	Turn = math.rad(58), -- how far a gunner may look to each side of the bows
+	TurnCask = math.rad(100), -- and round to either rail with a cask
 	Knock = 0.75, -- seconds between two blows of the hammer
 	Marks = 8,
 	Settle = 0.6, -- seconds without a step after which I am back at the work
@@ -40,7 +41,7 @@ local WORK: { [string]: { main: string, second: string?, quiet: string } } = {
 	port = { main = "Loose", second = "Oil bolts", quiet = "Ready" },
 	starboard = { main = "Loose", second = "Oil bolts", quiet = "Ready" },
 	fore = { main = "Throw", second = "Cut the line", quiet = "Ready" },
-	oil = { main = "Drop a cask", quiet = "Ready" },
+	oil = { main = "Roll a cask over", quiet = "Ready" },
 	mend = { main = "Strike", quiet = "Hammer, nails and planks lie here" },
 	watch = { main = "Call it out", quiet = "Look at a thing on the water and call it out" },
 }
@@ -452,18 +453,15 @@ local function aimCamera(ship: any, dt: number)
 		look.yaw -= d.X * CFG.Mouse + lx * CFG.Pad * dt
 		look.pitch = math.clamp(look.pitch - d.Y * CFG.Mouse + ly * CFG.Pad * 0.6 * dt, -0.6, 0.35)
 	end
-	local face = ShipGunnery.Facing[b]
-	look.yaw = math.clamp(look.yaw, face - CFG.Turn, face + CFG.Turn)
+	local w = ShipConfig.weapon(ShipConfig.hull(ship.hull).batteries[b].weapon)
+	local face, turn = ShipGunnery.Facing[b], w.kind == "drop" and CFG.TurnCask or CFG.Turn
+	look.yaw = math.clamp(look.yaw, face - turn, face + turn)
 	local place, pose = Muster.post(ship.hull, post), ship.predict.pose
 	-- the eye goes with the deck, the sight stays level: the ship rolls under the gunner
 	local sin, cos = math.sin(look.yaw), math.cos(look.yaw)
 	local x, y, z = ShipSim.toWorld(pose, place.x + sin * CFG.Behind, place.y + CFG.Above, place.z + cos * CFG.Behind)
 	lens.CameraType = Enum.CameraType.Scriptable
 	lens.CFrame = CFrame.new(x, y, z) * CFrame.Angles(0, pose.yaw + look.yaw, 0) * CFrame.Angles(look.pitch, 0, pose.roll * 0.15)
-	local w = ShipConfig.weapon(ShipConfig.hull(ship.hull).batteries[b].weapon)
-	if w.kind == "drop" then
-		return
-	end
 	local n = ShipGunnery.preview(ship.predict.sim, b, look.yaw, look.pitch + CFG.Level, Sea.height, points, Vector3.new)
 	ShipView.aim(points, n, workspace:GetServerTimeNow() >= client.readyAt(b))
 end

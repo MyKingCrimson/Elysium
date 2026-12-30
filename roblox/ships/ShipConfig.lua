@@ -36,6 +36,7 @@ export type Weapon = {
 	name: string, kind: string, arc: number, reload: number, stagger: number,
 	speed: number, gravity: number, damage: number, sailDamage: number, spread: number,
 	pitch: { min: number, max: number }, radius: number?, burn: number?, hold: number?,
+	lasts: number?, falls: number?, out: number?, rail: number?, -- a cask: seconds its oil burns on the water, seconds in the air, studs/s away from the hull, studs from the deck to the rail
 }
 
 local function v(x: number, y: number, z: number): Vec
@@ -120,9 +121,10 @@ ShipConfig.Weapons = {
 		name = "Oil thrower", kind = "lob", arc = 180, reload = 14, stagger = 0.35,
 		speed = 150, gravity = 62, damage = 60, sailDamage = 30, spread = 5, pitch = { min = 38, max = 62 }, radius = 14, burn = 8,
 	},
-	OilCask = { -- dropped astern: burns on the water and under it; leviathans turn to it (the book's decoy)
-		name = "Oil casks", kind = "drop", arc = 40, reload = 4, stagger = 0,
-		speed = 0, gravity = 62, damage = 80, sailDamage = 0, spread = 0, pitch = { min = 0, max = 0 }, radius = 16, burn = 10,
+	OilCask = { -- lit and rolled over a rail: bursts and burns on the water and under it; leviathans turn to it (the book's decoy). What the burning sea does to a hull is Combat.Oil
+		name = "Oil casks", kind = "drop", arc = 100, reload = 12, stagger = 0,
+		speed = 0, gravity = 62, damage = 30, sailDamage = 10, spread = 0, pitch = { min = -90, max = 90 }, radius = 16, burn = 8,
+		lasts = 180, falls = 1, out = 11, rail = 3.6,
 	},
 } :: { [string]: Weapon }
 
@@ -144,6 +146,7 @@ ShipConfig.Hulls = {
 		speed = 40, accel = 0.55, drag = 0.5, sway = 2.3, turn = 0.54, turnLag = 0.5, rudderLag = 0.28,
 		hullHealth = 320, sailHealth = 110, batteries = {
 			swivel = { weapon = "RailBow", count = 1, from = -17.4, to = -17.4, y = 8.4 },
+			aft = { weapon = "OilCask", count = 1, from = 22.5, to = 22.5, y = 5.9 },
 		},
 		mast = { z = -4.7, foot = 6.75, top = 38.3 }, -- where the main mast breaks, and its top
 		weakPoints = {}, sections = {
@@ -157,6 +160,7 @@ ShipConfig.Hulls = {
 		speed = 30, accel = 0.42, drag = 0.5, sway = 2.4, turn = 0.42, turnLag = 0.65, rudderLag = 0.32,
 		hullHealth = 460, sailHealth = 90, batteries = {
 			swivel = { weapon = "RailBow", count = 1, from = -20, to = -20, y = 7.2 },
+			aft = { weapon = "OilCask", count = 1, from = 25.5, to = 25.5, y = 6.2 },
 		},
 		mast = { z = -12.3, foot = 7, top = 30.5 },
 		weakPoints = {}, sections = {
@@ -170,6 +174,7 @@ ShipConfig.Hulls = {
 		speed = 58, accel = 0.45, drag = 0.38, sway = 1.7, turn = 0.38, turnLag = 0.7, rudderLag = 0.35,
 		hullHealth = 640, sailHealth = 240, batteries = {
 			swivel = { weapon = "RailBow", count = 1, from = -20.3, to = -20.3, y = 9.2 },
+			aft = { weapon = "OilCask", count = 1, from = 41.0, to = 41.0, y = 7.5 },
 		},
 		mast = { z = -6.5, foot = 9.45, top = 84.5 },
 		weakPoints = {}, sections = {
@@ -184,6 +189,7 @@ ShipConfig.Hulls = {
 		speed = 32, accel = 0.26, drag = 0.42, sway = 2.6, turn = 0.24, turnLag = 1.0, rudderLag = 0.5,
 		hullHealth = 980, sailHealth = 200, batteries = {
 			swivel = { weapon = "RailBow", count = 1, from = -30.2, to = -30.2, y = 14.3 },
+			aft = { weapon = "OilCask", count = 1, from = 43.0, to = 43.0, y = 9.7 },
 		},
 		mast = { x = 18.9, z = -26.1, foot = 11.6, top = 64.8 }, -- the starboard one; the other stands until the sea has her
 		weakPoints = {}, sections = {
@@ -198,6 +204,7 @@ ShipConfig.Hulls = {
 		speed = 36, accel = 0.24, drag = 0.4, sway = 2.2, turn = 0.25, turnLag = 1.1, rudderLag = 0.5,
 		hullHealth = 1100, sailHealth = 260, batteries = {
 			swivel = { weapon = "RailBow", count = 1, from = -45.4, to = -45.4, y = 29.4 },
+			aft = { weapon = "OilCask", count = 1, from = 46.0, to = 46.0, y = 12.6 },
 		},
 		mast = { z = -1.3, foot = 16.7, top = 84.2 },
 		weakPoints = {}, sections = {
@@ -213,6 +220,7 @@ ShipConfig.Hulls = {
 		hullHealth = 760, sailHealth = 220, batteries = {
 			swivel = { weapon = "RailBow", count = 1, from = -41, to = -41, y = 10.3 },
 			fore = { weapon = "KeelHarpoon", count = 1, from = -44, to = -44, y = 8 },
+			aft = { weapon = "OilCask", count = 1, from = 52.0, to = 52.0, y = 6.2 },
 		},
 		mast = { z = 1.4, foot = 7.6, top = 62.9 },
 		weakPoints = { v(0, 2, -18), v(0, 2, 21) }, sections = {
@@ -233,6 +241,7 @@ ShipConfig.Hulls = {
 			starboard = { weapon = "RibBow", count = 4, from = -22.75, to = 18.2, y = 16.1 },
 			swivel = { weapon = "RailBow", count = 2, from = 27.3, to = 27.3, y = 17.7 },
 			fore = { weapon = "KeelHarpoon", count = 1, from = -53.6, to = -53.6, y = 25.6 },
+			aft = { weapon = "OilCask", count = 1, from = 66.0, to = 66.0, y = 15.7 },
 		},
 		mast = { z = -16.8, foot = 22.1, top = 118.3 }, -- where the mast breaks, and its top
 		weakPoints = { v(19.4, 5, -26), v(19.4, 5, 24), v(-19.4, 5, -26), v(-19.4, 5, 24) }, sections = {
@@ -366,6 +375,17 @@ ShipConfig.Combat = {
 	RamFactor = 2.1, -- damage per stud/s of closing speed, over RamFrom
 	RamFrom = 16,
 	RamSelf = 0.25, -- share the rammer takes back
+	-- burning oil on the water, for the share of her that lies in it (0 to 1)
+	Oil = {
+		Every = 0.5, -- seconds between two reports of the fire
+		Hull = 0.035, Sails = 0.05, -- share of a whole hull and of whole sails lost a second when she lies in it from stem to stern
+		Burns = { 3, 9 }, -- seconds she burns on after a touch, and after lying in it whole
+		Most = 0.02, -- but no longer than this many seconds for each point of hull: a skiff is soon burnt through
+		Wet = 0.5, Brace = 0.4, -- how much of it a wet deck keeps off, and how much sooner braced hands have it out
+		Dries = 14, Soaks = 0.35, -- seconds a deck stays wet once the bow has been this far under
+		Quiet = 5, -- seconds out of the fire before the crew calls it out again
+		Blame = 110, Keeps = 32, -- studs round a cask in which what burns is its owner's work, casks remembered
+	},
 	PushRoll = 0.052, PushRollMost = 1.15, -- how far a leviathan's blow lays a hull over: radians a second for each stud/s of push
 	WaveFrom = 0.62, -- slope of a breaking wave on the beam that hurts an unbraced ship
 	WaveDamage = 90,

@@ -313,7 +313,7 @@ end
 local function battery(): string?
 	-- which weapon the camera looks along, in ship yaw
 	local y = (look.yaw + math.pi) % (2 * math.pi) - math.pi
-	local side = math.abs(y) < math.rad(32) and "fore" or math.abs(y) > math.rad(148) and "aft" or y > 0 and "port" or "starboard"
+	local side = math.abs(y) < math.rad(32) and "fore" or math.abs(y) > math.rad(128) and "aft" or y > 0 and "port" or "starboard"
 	local ship = mine and ships[mine]
 	local all = ship and ShipConfig.hull(ship.hull).batteries or {}
 	if all[side] then
@@ -482,7 +482,7 @@ local function drawHud(now: number, dt: number)
 	if every and ship.predict.sim.sail < ShipConfig.MostSail - 1 + 0.05 then
 		set = ShipConfig.stageName(ship.hull, ShipConfig.MostSail - 1) -- she only carries it out of a fight, with enough hands
 	end
-	local state = not next(ShipConfig.hull(ship.hull).batteries) and "No bows aboard" or not b and "Look to port or starboard to aim" or left > 0 and string.format("Loading %.0f", math.ceil(left)) or "Ready"
+	local state = not next(ShipConfig.hull(ship.hull).batteries) and "No bows aboard" or not b and (ShipConfig.hull(ship.hull).batteries.port and "Look to a side or astern to aim" or "Look ahead or astern to aim") or left > 0 and string.format("Loading %.0f", math.ceil(left)) or "Ready"
 	local p, w = ship.predict.pose, wind()
 	local along = -(w.x * math.sin(p.yaw) + w.z * math.cos(p.yaw)) -- 1: it blows where she goes
 	local blow = ShipConfig.hull(ship.hull).rowed and "Two oars" or along > 0.6 and "Wind behind" or along > -0.35 and "Wind on the beam" or "Into the wind"
@@ -596,7 +596,7 @@ local function steer(now: number, dt: number)
 	end
 	local b = battery()
 	local w = b and ShipConfig.weapon(ShipConfig.hull(ship.hull).batteries[b].weapon)
-	if b and w and w.kind ~= "drop" and not want.brace then
+	if b and w and not want.brace then
 		local n = ShipGunnery.preview(ship.predict.sim, b, look.yaw, aimPitch(), Sea.height, points, Vector3.new)
 		ShipView.aim(points, n, now >= (ready[b] or 0))
 	else
@@ -731,6 +731,19 @@ function on.wave(id: number, taken: number)
 	local ship = ships[id]
 	if ship and id == mine then
 		ShipCamera.struck(cam, workspace:GetServerTimeNow(), -ship.predict.pose.roll, taken / 90)
+	end
+end
+-- the burning sea has reached her: the flames sit where it is hottest
+function on.scorched(id: number, x: number, z: number)
+	local ship = ships[id]
+	if not ship then
+		return
+	end
+	local px, _, pz = ShipSim.toShip(ship.predict.pose, x, ship.predict.pose.y, z)
+	local hull = ShipConfig.hull(ship.hull)
+	ShipFire.seat(id, math.clamp(px, -hull.beam / 2, hull.beam / 2), hull.deck, math.clamp(pz, -hull.length * 0.45, hull.length * 0.45))
+	if id == mine then
+		UI.toast("Ship", "The sea burns under her", "Steer out of the oil. Brace, and the hands put her out sooner.", "warn", 5)
 	end
 end
 function on.rammed(a: number, b: number, closing: number)

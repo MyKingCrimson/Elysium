@@ -57,6 +57,7 @@ export type Weapon = {
 	name: string, kind: string, arc: number, reload: number, stagger: number,
 	speed: number, gravity: number, damage: number, sailDamage: number, spread: number,
 	pitch: { min: number, max: number }, radius: number?, burn: number?, hold: number?,
+	lasts: number?, falls: number?, out: number?, rail: number?, -- a cask: seconds its oil burns on the water, seconds in the air, studs/s away from the hull, studs from the deck to the rail
 }
 
 local function v(x: number, y: number, z: number): Vec
@@ -141,9 +142,10 @@ ShipConfig.Weapons = {
 		name = "Oil thrower", kind = "lob", arc = 180, reload = 14, stagger = 0.35,
 		speed = 150, gravity = 62, damage = 60, sailDamage = 30, spread = 5, pitch = { min = 38, max = 62 }, radius = 14, burn = 8,
 	},
-	OilCask = { -- dropped astern: burns on the water and under it; leviathans turn to it (the book's decoy)
-		name = "Oil casks", kind = "drop", arc = 40, reload = 4, stagger = 0,
-		speed = 0, gravity = 62, damage = 80, sailDamage = 0, spread = 0, pitch = { min = 0, max = 0 }, radius = 16, burn = 10,
+	OilCask = { -- lit and rolled over a rail: bursts and burns on the water and under it; leviathans turn to it (the book's decoy). What the burning sea does to a hull is Combat.Oil
+		name = "Oil casks", kind = "drop", arc = 100, reload = 12, stagger = 0,
+		speed = 0, gravity = 62, damage = 30, sailDamage = 10, spread = 0, pitch = { min = -90, max = 90 }, radius = 16, burn = 8,
+		lasts = 180, falls = 1, out = 11, rail = 3.6,
 	},
 } :: { [string]: Weapon }
 
@@ -165,6 +167,7 @@ ShipConfig.Hulls = {
 		speed = 40, accel = 0.55, drag = 0.5, sway = 2.3, turn = 0.54, turnLag = 0.5, rudderLag = 0.28,
 		hullHealth = 320, sailHealth = 110, batteries = {
 			swivel = { weapon = "RailBow", count = 1, from = -17.4, to = -17.4, y = 8.4 },
+			aft = { weapon = "OilCask", count = 1, from = 22.5, to = 22.5, y = 5.9 },
 		},
 		mast = { z = -4.7, foot = 6.75, top = 38.3 }, -- where the main mast breaks, and its top
 		weakPoints = {}, sections = {
@@ -178,6 +181,7 @@ ShipConfig.Hulls = {
 		speed = 30, accel = 0.42, drag = 0.5, sway = 2.4, turn = 0.42, turnLag = 0.65, rudderLag = 0.32,
 		hullHealth = 460, sailHealth = 90, batteries = {
 			swivel = { weapon = "RailBow", count = 1, from = -20, to = -20, y = 7.2 },
+			aft = { weapon = "OilCask", count = 1, from = 25.5, to = 25.5, y = 6.2 },
 		},
 		mast = { z = -12.3, foot = 7, top = 30.5 },
 		weakPoints = {}, sections = {
@@ -191,6 +195,7 @@ ShipConfig.Hulls = {
 		speed = 58, accel = 0.45, drag = 0.38, sway = 1.7, turn = 0.38, turnLag = 0.7, rudderLag = 0.35,
 		hullHealth = 640, sailHealth = 240, batteries = {
 			swivel = { weapon = "RailBow", count = 1, from = -20.3, to = -20.3, y = 9.2 },
+			aft = { weapon = "OilCask", count = 1, from = 41.0, to = 41.0, y = 7.5 },
 		},
 		mast = { z = -6.5, foot = 9.45, top = 84.5 },
 		weakPoints = {}, sections = {
@@ -205,6 +210,7 @@ ShipConfig.Hulls = {
 		speed = 32, accel = 0.26, drag = 0.42, sway = 2.6, turn = 0.24, turnLag = 1.0, rudderLag = 0.5,
 		hullHealth = 980, sailHealth = 200, batteries = {
 			swivel = { weapon = "RailBow", count = 1, from = -30.2, to = -30.2, y = 14.3 },
+			aft = { weapon = "OilCask", count = 1, from = 43.0, to = 43.0, y = 9.7 },
 		},
 		mast = { x = 18.9, z = -26.1, foot = 11.6, top = 64.8 }, -- the starboard one; the other stands until the sea has her
 		weakPoints = {}, sections = {
@@ -219,6 +225,7 @@ ShipConfig.Hulls = {
 		speed = 36, accel = 0.24, drag = 0.4, sway = 2.2, turn = 0.25, turnLag = 1.1, rudderLag = 0.5,
 		hullHealth = 1100, sailHealth = 260, batteries = {
 			swivel = { weapon = "RailBow", count = 1, from = -45.4, to = -45.4, y = 29.4 },
+			aft = { weapon = "OilCask", count = 1, from = 46.0, to = 46.0, y = 12.6 },
 		},
 		mast = { z = -1.3, foot = 16.7, top = 84.2 },
 		weakPoints = {}, sections = {
@@ -234,6 +241,7 @@ ShipConfig.Hulls = {
 		hullHealth = 760, sailHealth = 220, batteries = {
 			swivel = { weapon = "RailBow", count = 1, from = -41, to = -41, y = 10.3 },
 			fore = { weapon = "KeelHarpoon", count = 1, from = -44, to = -44, y = 8 },
+			aft = { weapon = "OilCask", count = 1, from = 52.0, to = 52.0, y = 6.2 },
 		},
 		mast = { z = 1.4, foot = 7.6, top = 62.9 },
 		weakPoints = { v(0, 2, -18), v(0, 2, 21) }, sections = {
@@ -254,6 +262,7 @@ ShipConfig.Hulls = {
 			starboard = { weapon = "RibBow", count = 4, from = -22.75, to = 18.2, y = 16.1 },
 			swivel = { weapon = "RailBow", count = 2, from = 27.3, to = 27.3, y = 17.7 },
 			fore = { weapon = "KeelHarpoon", count = 1, from = -53.6, to = -53.6, y = 25.6 },
+			aft = { weapon = "OilCask", count = 1, from = 66.0, to = 66.0, y = 15.7 },
 		},
 		mast = { z = -16.8, foot = 22.1, top = 118.3 }, -- where the mast breaks, and its top
 		weakPoints = { v(19.4, 5, -26), v(19.4, 5, 24), v(-19.4, 5, -26), v(-19.4, 5, 24) }, sections = {
@@ -387,6 +396,17 @@ ShipConfig.Combat = {
 	RamFactor = 2.1, -- damage per stud/s of closing speed, over RamFrom
 	RamFrom = 16,
 	RamSelf = 0.25, -- share the rammer takes back
+	-- burning oil on the water, for the share of her that lies in it (0 to 1)
+	Oil = {
+		Every = 0.5, -- seconds between two reports of the fire
+		Hull = 0.035, Sails = 0.05, -- share of a whole hull and of whole sails lost a second when she lies in it from stem to stern
+		Burns = { 3, 9 }, -- seconds she burns on after a touch, and after lying in it whole
+		Most = 0.02, -- but no longer than this many seconds for each point of hull: a skiff is soon burnt through
+		Wet = 0.5, Brace = 0.4, -- how much of it a wet deck keeps off, and how much sooner braced hands have it out
+		Dries = 14, Soaks = 0.35, -- seconds a deck stays wet once the bow has been this far under
+		Quiet = 5, -- seconds out of the fire before the crew calls it out again
+		Blame = 110, Keeps = 32, -- studs round a cask in which what burns is its owner's work, casks remembered
+	},
 	PushRoll = 0.052, PushRollMost = 1.15, -- how far a leviathan's blow lays a hull over: radians a second for each stud/s of push
 	WaveFrom = 0.62, -- slope of a breaking wave on the beam that hurts an unbraced ship
 	WaveDamage = 90,
@@ -886,6 +906,8 @@ export type Shot = {
 	g: number, born: number, weapon: string, mount: number,
 }
 
+local ASTERN = rad(25) -- looking this near to straight astern, a cask goes over the stern and not over a rail
+
 local ShipGunnery = {}
 
 -- where a battery looks, in ship yaw: 0 is the bow, positive to port (like Roblox yaw)
@@ -958,6 +980,26 @@ local function shot(s: ShipSim.State, w: ShipConfig.Weapon, id: string, m, yaw: 
 	}
 end
 
+-- A cask goes over the stern, or over the rail of the quarter one looks to: lit, up over the rail and down, about `falls` seconds in the air.
+local function cask(s: ShipSim.State, w: ShipConfig.Weapon, id: string, m, yaw: number, born: number): Shot
+	local hull = ShipConfig.hull(s.hull)
+	local off = wrap(yaw - ShipGunnery.Facing.aft)
+	local x, y, z, ox, oz = m.x, m.y, m.z, 0, w.out or 0
+	if abs(off) > ASTERN then
+		local side = off > 0 and 1 or -1 -- starboard is +X
+		x, y, z, ox, oz = side * (hull.beam * 0.5 + 0.8), hull.deck + (w.rail or 0), m.z * 0.6, side * (w.out or 0), 0
+	end
+	local wx, wy, wz = ShipSim.toWorld(s, x, y, z)
+	local fx, fz = ShipSim.forward(s.yaw)
+	local T = w.falls or 1
+	local high = wy - (s.y + (hull.sit or ShipConfig.Sim.Sit) * hull.draft) -- over the mean sea beside her
+	return {
+		x = wx, y = wy, z = wz,
+		vx = fx * (s.u - oz) - fz * ox, vy = clamp(w.gravity * T * 0.5 - high / T, -6, 26), vz = fz * (s.u - oz) + fx * ox,
+		g = w.gravity, born = born, weapon = id, mount = 1,
+	}
+end
+
 -- A whole volley, rolling from bow to stern. Same seed, same spread, on every machine.
 -- `weapon` loads something else on the same mounts (oil bolts in the rib bows).
 function ShipGunnery.volley(s: ShipSim.State, battery: string, yaw: number, pitch: number, seed: number, weapon: string?): { Shot }
@@ -968,6 +1010,10 @@ function ShipGunnery.volley(s: ShipSim.State, battery: string, yaw: number, pitc
 	for i, m in ShipGunnery.mounts(s.hull, battery) do
 		if i > 1 and w.kind == "swivel" then
 			break -- one gunner, one rail bow: the foremost
+		end
+		if w.kind == "drop" then
+			list[i] = cask(s, w, id, m, yy, s.t)
+			continue
 		end
 		-- small own generator: math.random differs between machines
 		local a = (sin((seed + i) * 127.1) * 43758.5453) % 1
@@ -1004,7 +1050,8 @@ function ShipGunnery.preview(s: ShipSim.State, battery: string, yaw: number, pit
 	local w = ShipConfig.weapon(b.weapon)
 	local yy, pp = ShipGunnery.aim(s.hull, battery, yaw, pitch)
 	local mounts = ShipGunnery.mounts(s.hull, battery)
-	local p = shot(s, w, b.weapon, mounts[math.ceil(#mounts / 2)], yy, pp, s.t, 0)
+	local middle = mounts[math.ceil(#mounts / 2)]
+	local p = w.kind == "drop" and cask(s, w, b.weapon, middle, yy, s.t) or shot(s, w, b.weapon, middle, yy, pp, s.t, 0)
 	local n = 0
 	for i = 0, 60 do
 		local t = s.t + i * 0.06
@@ -1512,7 +1559,7 @@ table.insert(NEW, { path = 'ReplicatedStorage.Ships.ShipWorld', class = 'ModuleS
 --!strict
 -- Purpose: every ship on the sea and what they do to each other: helm, volleys, hits, rams, waves, boarding, sinking. The rules, no instances.
 -- Dependencies: ShipConfig, ShipSim, ShipGunnery, ShipDamage, ShipWhirl; a sea, a wind and an event sink are passed in.
--- Public: ShipWorld.new(sea, wind, emit) with :spawn, :remove, :setHelm, :input, :fire, :step, :near, :damage, :push, :hold, :release, :repair, :patch, :refit, :tether, :untether, :lash, :claim, :unlash, :ownerLeft, :ownerBack.
+-- Public: ShipWorld.new(sea, wind, emit) with :spawn, :remove, :setHelm, :input, :fire, :step, :near, :damage, :scorch, :push, :hold, :release, :repair, :patch, :refit, :tether, :untether, :lash, :claim, :unlash, :ownerLeft, :ownerBack.
 --
 -- ShipService (server) is a thin shell round this file. It has no Roblox calls, so
 -- the offline tests play whole fights on the same code the server runs.
@@ -1540,6 +1587,7 @@ export type Ship = {
 	hands: { [string]: number }, -- what the state of the crew does just now (Company.crew)
 	posts: { [string]: Who }?, -- batteries a player holds: only that player looses them
 	keep: number?, -- her captain has lost the connection, but a crew sails her until then
+	soakedAt: number?, scorchedAt: number?, burntBy: number?, -- green water last came over her bow; fire on the water last touched her, and whose it was
 	spend: ((weapon: string) -> boolean)?, -- takes the oil for a volley out of the hold; nil: a ship without a company never runs dry
 }
 export type Flying = { shot: ShipGunnery.Shot, from: number }
@@ -1552,8 +1600,11 @@ local LONGEST = 5 -- seconds a bolt lives if it meets nothing
 
 function ShipWorld.new(sea: ShipSim.Sea, wind: () -> ShipSim.Wind, emit: (name: string, ...any) -> ()): World
 	return setmetatable({ sea = sea, wind = wind, emit = emit, ships = {}, shots = {}, nextId = 1, t = nil,
-		whirls = nil, -- optional (x, z) -> { x, z }: the middle of the whirlpool a place lies in, for its wrecks
-		meets = nil, -- optional (shot, t0, t1, fromId) -> boolean: something that is no ship, such as a leviathan, stopped the bolt
+		whirls = nil :: any, -- optional (x, z) -> { x, z }: the middle of the whirlpool a place lies in, for its wrecks
+		heat = nil :: any, -- optional (x, z) -> 0..1: how hot the sea burns at a place, for captains
+		rain = 0, -- 0..1: how wet the weather keeps every deck
+		casks = {}, -- the last ones that burst: { x, z, from, till }, so that a burnt ship is somebody's work
+		meets = nil :: any, -- optional (shot, t0, t1, fromId) -> boolean: something that is no ship, such as a leviathan, stopped the bolt
 	}, ShipWorld)
 end
 
@@ -1802,7 +1853,14 @@ local function flyShots(self: World, t0: number, t1: number)
 				over = true
 			end
 			if not over and y < self.sea.height(x, z, t1) then
-				self.emit("splash", x, z, p, t1)
+				local lasts = ShipConfig.weapon(p.weapon).lasts
+				if lasts then
+					if #self.casks >= Combat.Oil.Keeps then
+						table.remove(self.casks, 1)
+					end
+					table.insert(self.casks, { x = x, z = z, from = f.from, till = t1 + lasts })
+				end
+				self.emit("splash", x, z, p, t1, f.from)
 				over = true
 			end
 		end
@@ -2028,6 +2086,9 @@ local function stepShip(self: World, ship: Ship, wind: ShipSim.Wind, dt: number)
 	ShipSim.step(s, ship.input, self.sea, wind, dt)
 	local wasMast, wasCrippled, wasSinking = d.mast, d.crippled, d.sinkingAt
 	ShipDamage.tick(d, dt, s.t)
+	if s.dig > Combat.Oil.Soaks then
+		ship.soakedAt = s.t
+	end
 	if self.sea.whirl then
 		inWhirl(self, ship, dt)
 		if ship.gone then
@@ -2053,7 +2114,7 @@ local function stepShip(self: World, ship: Ship, wind: ShipSim.Wind, dt: number)
 			end
 		end
 	end
-	tellFate(self, ship, wasMast, wasCrippled, wasSinking)
+	tellFate(self, ship, wasMast, wasCrippled, wasSinking, d.burning > 0 and ship.burntBy or nil)
 end
 
 -- studs a sinking hull has gone down, by the share of the sinking that is over: slow, then quick
@@ -2144,6 +2205,38 @@ function ShipWorld.strike(self: World, id: number, hit: { amount: number, kind: 
 	end
 	local taken = hurt(self, ship, { amount = hit.amount, kind = hit.kind, sail = hit.sail, section = section, side = side }, nil)
 	return { section = section, taken = taken, crippled = ship.damage.crippled, sunk = ship.damage.sinkingAt ~= nil }
+end
+
+-- The sea burns round her. share: how much of her lies in the fire; x, z: where it is hottest on her. Call it every Combat.Oil.Every seconds.
+function ShipWorld.scorch(self: World, id: number, share: number, x: number, z: number): number
+	local ship = self.ships[id]
+	if not ship or ship.gone or ship.damage.sinkingAt or not (share > 0) then
+		return 0
+	end
+	local O, d, t = Combat.Oil, ship.damage, ship.state.t
+	share = min(share, 1)
+	local wet = clamp(max(self.rain, 1 - (t - (ship.soakedAt or -1000)) / O.Dries), 0, 1)
+	local dry = 1 - O.Wet * wet
+	local owner, near = nil :: number?, O.Blame * O.Blame
+	for _, c in self.casks do
+		local gap = (c.x - x) ^ 2 + (c.z - z) ^ 2
+		if c.till > t and gap < near then
+			owner, near = c.from, gap
+		end
+	end
+	if owner == id then
+		owner = nil
+	end
+	local px = ShipSim.toShip(ship.state, x, ship.state.y, z)
+	local burns = min(O.Burns[1] + (O.Burns[2] - O.Burns[1]) * share, d.maxHealth * O.Most) * dry * (1 - O.Brace * ship.state.brace)
+	if t - (ship.scorchedAt or -1000) > O.Quiet then
+		self.emit("scorched", ship, x, z)
+	end
+	ship.scorchedAt, ship.burntBy = t, owner
+	return hurt(self, ship, {
+		amount = d.maxHealth * O.Hull * O.Every * share * dry, sail = d.maxSails * O.Sails * O.Every * share * dry,
+		kind = "fire", burn = burns, side = math.sign(px),
+	}, owner)
 end
 
 -- A knock in studs/s for a ship of mass 10; lighter ships fly further.
@@ -2319,7 +2412,7 @@ return ShipWorld
 ]=] })
 table.insert(NEW, { path = 'ReplicatedStorage.Ships.ShipCaptain', class = 'ModuleScript', source = [=[
 --!strict
--- Purpose: how an NPC ship sails and fights: comes alongside, holds the range, times the volley on the roll, braces, breaks off.
+-- Purpose: how an NPC ship sails and fights: comes alongside, holds the range, times the volley on the roll, braces, breaks off, keeps clear of burning oil and uses it.
 -- Dependencies: ShipConfig, ShipGunnery, ShipWhirl.
 -- Public: ShipCaptain.new(world, opts) -> captain(ship, t) for ShipWorld.spawn's `captain`.
 
@@ -2333,8 +2426,16 @@ export type Opts = {
 	sight: number?, range: number?, -- studs: when she turns on a ship, and how far off she likes to lie
 	think: number?, -- seconds between decisions
 	brace: number?, -- chance to brace against a volley in time
+	casks: number?, -- oil casks she carries
 	home: { x: number, z: number, radius: number }?, hostile: ((any) -> boolean)?,
 }
+
+local FIRE = 0.06 -- hotter than this and no captain steers there
+local STRIDE, SEES, BERTH = 24, 6, 16 -- studs between two looks at the water, seconds of way she looks ahead, studs she keeps between hull and fire
+local ROLLS = { 0, 0.8, -0.8 } -- astern, over the starboard rail, over the port rail
+local CROWD = 0.55 -- share of her usual distance when there is fire on the prey's other side
+local SOON = 7 -- seconds in which the prey must reach the oil
+local LOOKS = { 0.3, -0.3, 0.6, -0.6, 1, -1, 1.5, -1.5, 2.2, -2.2 } -- radians off the wanted course, the nearest first
 
 local ShipCaptain = {}
 
@@ -2351,9 +2452,52 @@ function ShipCaptain.new(world: any, opts: Opts?): (any, number) -> ()
 	end
 	local nextThink, braceTill, side = 0, 0, 1
 	local prey: number? = nil
+	local casks, veer = o.casks or 4, 0
+
+	-- How hot the sea is along a course: a look every few studs, by turns ahead of her port side, her keel and her starboard side.
+	local function heatOn(s: any, yaw: number, reach: number, half: number): number
+		local fx, fz = -math.sin(yaw), -math.cos(yaw)
+		local n = math.ceil(reach / STRIDE)
+		local worst = 0
+		for i = 1, n do
+			local d, out = reach * i / n, (i % 3 - 1) * half
+			worst = math.max(worst, world.heat(s.x + fx * d - fz * out, s.z + fz * d + fx * out) * (1.2 - 0.6 * i / n))
+		end
+		return worst
+	end
+
+	-- The wanted course, or the nearest one that leads clear of burning oil. All of them hot: the coolest.
+	-- Once she has chosen a side she keeps to it while the fire lies in her way.
+	local function clear(ship: any, want: number): number
+		local s, hull = ship.state, ShipConfig.hull(ship.hull)
+		local reach, half = hull.length * 0.6 + 40 + math.max(math.abs(s.u), hull.speed * 0.6) * SEES, hull.beam * 0.5 + BERTH
+		local best, cool = want, heatOn(s, want, reach, half)
+		if cool < FIRE then
+			veer = 0
+			return want
+		end
+		for turn = 1, veer == 0 and 1 or 2 do
+			local from = veer
+			for _, off in LOOKS do
+				if from == 0 or off * from * (turn == 1 and 1 or -1) > 0 then
+					local hot = heatOn(s, want + off, reach, half)
+					if hot < FIRE then
+						veer = off < 0 and -1 or 1
+						return want + off
+					elseif hot < cool then
+						best, cool = want + off, hot
+					end
+				end
+			end
+		end
+		return best
+	end
 
 	local function steer(ship: any, want: number)
 		local s = ship.state
+		if world.heat then
+			want = clear(ship, want)
+		end
 		ship.input.rudder = clamp(-(wrap(want - s.yaw) * 2.4 - s.r * 2.2), -1, 1)
 	end
 
@@ -2369,6 +2513,28 @@ function ShipCaptain.new(world: any, opts: Opts?): (any, number) -> ()
 			end
 		end
 		return best
+	end
+
+	-- A cask over the rail where the prey is about to sail: right behind when it follows her, off the quarter when it cuts past.
+	local function roll(ship: any, foe: any, t: number)
+		local b = ShipConfig.hull(ship.hull).batteries.aft
+		if casks < 1 or not b or t < (ship.ready.aft or 0) then
+			return
+		end
+		local s, f = ship.state, foe.state
+		local fx, fz = -math.sin(f.yaw), -math.cos(f.yaw)
+		local w, hull = ShipConfig.weapon(b.weapon), ShipConfig.hull(foe.hull)
+		for _, off in ROLLS do
+			local yaw = ShipGunnery.Facing.aft + off
+			local shot = ShipGunnery.volley(s, "aft", yaw, 0, 0)[1]
+			local x, _, z = ShipGunnery.at(shot, t + (w.falls or 1))
+			local dx, dz = x - f.x, z - f.z
+			local ahead, beside = dx * fx + dz * fz - hull.length * 0.5, abs(dx * fz - dz * fx)
+			if ahead > 12 and ahead < math.max(f.u, 0) * SOON and beside < hull.beam * 0.5 + (w.radius or 0) and world:fire(ship.id, nil, "aft", yaw, 0) then
+				casks -= 1
+				return
+			end
+		end
 	end
 
 	return function(ship: any, t: number)
@@ -2408,6 +2574,9 @@ function ShipCaptain.new(world: any, opts: Opts?): (any, number) -> ()
 		end
 		local f = foe.state
 		local yaw, _, gap = ShipGunnery.lay(s, f, "RibBow", 4)
+		if gap < range * 2.2 then
+			roll(ship, foe, t)
+		end
 		if gap > range * 2.2 then
 			ship.input.sail = 3
 			steer(ship, wrap(s.yaw + yaw))
@@ -2422,7 +2591,16 @@ function ShipCaptain.new(world: any, opts: Opts?): (any, number) -> ()
 		-- alongside: the same course as the prey, edged in or out to keep the range
 		side = yaw > 0 and 1 or -1
 		local along = abs(wrap(f.yaw - s.yaw)) < pi / 2 and f.yaw or f.yaw + pi
-		steer(ship, wrap(along + side * clamp((gap - range) / range, -0.6, 0.6)))
+		local lie = range
+		if world.heat then
+			-- fire beyond the prey: she closes in and leaves it no water but that
+			local ux, uz = (f.x - s.x) / gap, (f.z - s.z) / gap
+			local far = ShipConfig.hull(foe.hull).beam + 45
+			if world.heat(f.x + ux * far, f.z + uz * far) > FIRE then
+				lie = range * CROWD
+			end
+		end
+		steer(ship, wrap(along + side * clamp((gap - lie) / range, -0.6, 0.6)))
 		-- more sail when the prey draws ahead, less when it falls behind
 		local ahead = math.cos(yaw) * gap
 		ship.input.sail = ahead > 90 and 3 or ahead > 25 and 2 or ahead < -60 and 0 or 1
@@ -6726,6 +6904,8 @@ local CFG = {
 	BoltRange = 1500, -- studs from the camera within which bolts are drawn
 	BoltLife = 5, -- seconds
 	AimDots = { [0] = 8, 12, 18, 24 }, -- by quality; level 0 still shows where the volley falls
+	CaskFlame = { [0] = 12, 22, 36, 50 }, -- flames a second on a cask in the air
+	CaskTurn = 5.2, -- radians a second it tumbles
 	Burst = { [0] = 4, 10, 18, 28 }, -- particles per splash or hit
 	Lamp = { [0] = 0, 1.2, 1.8, 2.4 }, -- brightness of the lantern's light by quality; level 0 keeps only the glowing glass
 	LampRange = 60,
@@ -6746,7 +6926,7 @@ ShipView.__index = ShipView
 local folder = Instance.new("Folder")
 folder.Name = "ClientShips"
 local quality = 2
-local flying: { { shot: any, part: BasePart } } = {}
+local flying: { { shot: any, part: BasePart?, cask: Model? } } = {}
 local dots: { BasePart } = {}
 
 local function plain(size: Vector3, color: Color3, name: string): Part
@@ -6769,6 +6949,40 @@ local boltPool = ObjectPool.new(function(): Instance
 	trail.Parent = p
 	return p
 end, 48)
+
+-- A cask in the air: staves, a belly, two hoops, and the oil burning out of its head. It tumbles as it goes.
+local caskPool = ObjectPool.new(function(): Instance
+	local m = Instance.new("Model")
+	m.Name = "Cask"
+	local function drum(long: number, wide: number, at: number, color: Color3, name: string): Part
+		local p = plain(Vector3.new(long, wide, wide), color, name)
+		p.Shape, p.CFrame = Enum.PartType.Cylinder, CFrame.new(at, 0, 0)
+		p.Parent = m
+		return p
+	end
+	local body = drum(2.8, 1.75, 0, Theme.Color.Surface2, "Staves")
+	body.Material = Enum.Material.Wood
+	drum(1.5, 2.1, 0, Theme.Color.Surface2, "Belly").Material = Enum.Material.Wood
+	for side = -1, 1, 2 do
+		drum(0.22, 2.02, side * 0.9, Theme.Color.Abyss, "Hoop").Material = Enum.Material.Metal
+	end
+	local head = Instance.new("Attachment")
+	head.Position = Vector3.new(1.4, 0, 0)
+	head.Parent = body
+	local flame = Instance.new("ParticleEmitter")
+	flame.Texture = "rbxasset://textures/particles/fire_main.dds"
+	flame.Color = ColorSequence.new(Theme.Color.Alarm, Theme.Color.WineSoft)
+	flame.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.2), NumberSequenceKeypoint.new(0.25, 2.4), NumberSequenceKeypoint.new(1, 0.3) })
+	flame.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.4), NumberSequenceKeypoint.new(0.2, 0.1), NumberSequenceKeypoint.new(1, 1) })
+	flame.Lifetime, flame.Speed, flame.SpreadAngle = NumberRange.new(0.3, 0.55), NumberRange.new(2, 5), Vector2.new(25, 25)
+	flame.LightEmission, flame.LightInfluence, flame.Rotation = 0.5, 0, NumberRange.new(-20, 20)
+	flame.Parent = head
+	local light = Instance.new("PointLight")
+	light.Color, light.Range, light.Brightness, light.Shadows = Theme.Color.Alarm, 26, 2, false
+	light.Parent = head
+	m.PrimaryPart = body
+	return m
+end, 6)
 
 local burstPool = ObjectPool.new(function(): Instance
 	local p = plain(Vector3.one, Theme.Color.Ink, "Burst")
@@ -7407,8 +7621,16 @@ function ShipView.volley(shots: { any })
 	local cam = workspace.CurrentCamera
 	for _, shot in shots do
 		if cam and (cam.CFrame.Position - Vector3.new(shot.x, shot.y, shot.z)).Magnitude < CFG.BoltRange then
+			local w = ShipConfig.weapon(shot.weapon)
+			if w.kind == "drop" then
+				local m = caskPool:take() :: Model
+				local flame = m:FindFirstChildWhichIsA("ParticleEmitter", true) :: ParticleEmitter
+				flame.Rate = CFG.CaskFlame[quality]
+				table.insert(flying, { shot = shot, cask = m })
+				continue
+			end
 			local part = boltPool:take() :: BasePart
-			local oil = ShipConfig.weapon(shot.weapon).burn ~= nil
+			local oil = w.burn ~= nil
 			part.Color = oil and Theme.Color.Alarm or Theme.Color.Ink
 			local trail = part:FindFirstChildOfClass("Trail") :: Trail
 			trail.Color = ColorSequence.new(part.Color)
@@ -7418,12 +7640,21 @@ function ShipView.volley(shots: { any })
 	end
 end
 
+local function land(i: number)
+	local f = flying[i]
+	if f.cask then
+		caskPool:give(f.cask)
+	elseif f.part then
+		boltPool:give(f.part)
+	end
+	table.remove(flying, i)
+end
+
 -- A bolt the server says has struck: it stops being drawn.
 function ShipView.stopBolt(born: number)
 	for i, f in flying do
 		if math.abs(f.shot.born - born) < 1e-3 then
-			boltPool:give(f.part)
-			table.remove(flying, i)
+			land(i)
 			return
 		end
 	end
@@ -7439,14 +7670,23 @@ function ShipView.frame(now: number)
 			if y < Sea.height(x, z, now) or now - s.born > CFG.BoltLife then
 				if now - s.born <= CFG.BoltLife then
 					ShipView.burst("splash", at)
+					if f.cask then
+						ShipView.burst("wood", at)
+						ShipView.burst("oil", at)
+					end
 				end
-				boltPool:give(f.part)
-				table.remove(flying, i)
+				land(i)
 			else
 				local k = now - s.born
-				f.part.CFrame = CFrame.lookAlong(at, Vector3.new(s.vx, s.vy - s.g * k, s.vz))
-				if not f.part.Parent then
-					f.part.Parent = folder
+				local m: any = f.cask or f.part
+				if f.cask then
+					-- it lies along the rail and rolls away from it
+					f.cask:PivotTo(CFrame.lookAlong(at, Vector3.new(s.vx, 0, s.vz + 1e-3)) * CFrame.Angles(-CFG.CaskTurn * k, 0, 0.25 * k))
+				elseif f.part then
+					f.part.CFrame = CFrame.lookAlong(at, Vector3.new(s.vx, s.vy - s.g * k, s.vz))
+				end
+				if not m.Parent then
+					m.Parent = folder
 				end
 			end
 		end
@@ -7892,7 +8132,7 @@ end
 local function battery(): string?
 	-- which weapon the camera looks along, in ship yaw
 	local y = (look.yaw + math.pi) % (2 * math.pi) - math.pi
-	local side = math.abs(y) < math.rad(32) and "fore" or math.abs(y) > math.rad(148) and "aft" or y > 0 and "port" or "starboard"
+	local side = math.abs(y) < math.rad(32) and "fore" or math.abs(y) > math.rad(128) and "aft" or y > 0 and "port" or "starboard"
 	local ship = mine and ships[mine]
 	local all = ship and ShipConfig.hull(ship.hull).batteries or {}
 	if all[side] then
@@ -8061,7 +8301,7 @@ local function drawHud(now: number, dt: number)
 	if every and ship.predict.sim.sail < ShipConfig.MostSail - 1 + 0.05 then
 		set = ShipConfig.stageName(ship.hull, ShipConfig.MostSail - 1) -- she only carries it out of a fight, with enough hands
 	end
-	local state = not next(ShipConfig.hull(ship.hull).batteries) and "No bows aboard" or not b and "Look to port or starboard to aim" or left > 0 and string.format("Loading %.0f", math.ceil(left)) or "Ready"
+	local state = not next(ShipConfig.hull(ship.hull).batteries) and "No bows aboard" or not b and (ShipConfig.hull(ship.hull).batteries.port and "Look to a side or astern to aim" or "Look ahead or astern to aim") or left > 0 and string.format("Loading %.0f", math.ceil(left)) or "Ready"
 	local p, w = ship.predict.pose, wind()
 	local along = -(w.x * math.sin(p.yaw) + w.z * math.cos(p.yaw)) -- 1: it blows where she goes
 	local blow = ShipConfig.hull(ship.hull).rowed and "Two oars" or along > 0.6 and "Wind behind" or along > -0.35 and "Wind on the beam" or "Into the wind"
@@ -8175,7 +8415,7 @@ local function steer(now: number, dt: number)
 	end
 	local b = battery()
 	local w = b and ShipConfig.weapon(ShipConfig.hull(ship.hull).batteries[b].weapon)
-	if b and w and w.kind ~= "drop" and not want.brace then
+	if b and w and not want.brace then
 		local n = ShipGunnery.preview(ship.predict.sim, b, look.yaw, aimPitch(), Sea.height, points, Vector3.new)
 		ShipView.aim(points, n, now >= (ready[b] or 0))
 	else
@@ -8310,6 +8550,19 @@ function on.wave(id: number, taken: number)
 	local ship = ships[id]
 	if ship and id == mine then
 		ShipCamera.struck(cam, workspace:GetServerTimeNow(), -ship.predict.pose.roll, taken / 90)
+	end
+end
+-- the burning sea has reached her: the flames sit where it is hottest
+function on.scorched(id: number, x: number, z: number)
+	local ship = ships[id]
+	if not ship then
+		return
+	end
+	local px, _, pz = ShipSim.toShip(ship.predict.pose, x, ship.predict.pose.y, z)
+	local hull = ShipConfig.hull(ship.hull)
+	ShipFire.seat(id, math.clamp(px, -hull.beam / 2, hull.beam / 2), hull.deck, math.clamp(pz, -hull.length * 0.45, hull.length * 0.45))
+	if id == mine then
+		UI.toast("Ship", "The sea burns under her", "Steer out of the oil. Brace, and the hands put her out sooner.", "warn", 5)
 	end
 end
 function on.rammed(a: number, b: number, closing: number)
@@ -8658,7 +8911,7 @@ Muster.Posts = {
 	port = { name = "Port bows", hired = "The port gunners", does = "Aims and looses the bows to port.", batteries = { "port" } },
 	starboard = { name = "Starboard bows", hired = "The starboard gunners", does = "Aims and looses the bows to starboard.", batteries = { "starboard" } },
 	fore = { name = "The bow", hired = "The harpooner", does = "Throws the harpoon or looses the rail bow, and cuts the line.", batteries = { "fore", "swivel" } },
-	oil = { name = "Oil casks", hired = "The oil hand", does = "Drops burning casks astern.", batteries = { "aft" } },
+	oil = { name = "Oil casks", hired = "The oil hand", does = "Lights the casks and rolls them over the stern or either rail.", batteries = { "aft" } },
 	mend = { name = "Repairs", hired = "The carpenter's hands", does = "Mends hull, sails and mast with what is in the hold." },
 	watch = { name = "Lookout", hired = "The lookout", does = "Calls out ships, beasts and harbours, and marks them for everyone aboard." },
 } :: { [string]: Post }
@@ -9076,7 +9329,7 @@ Data.Rules = {
 	NoiseLit = 0.25, -- a lantern is seen from below, too
 	StoresPerHand = 1 / 84, -- barrels a minute
 	Lamp = 1 / 2.5, -- flasks of oil a minute
-	Spend = { OilBolt = 2, OilThrower = 1, OilCask = 3 }, -- flasks for each volley
+	Spend = { OilBolt = 2, OilThrower = 1, OilCask = 6 }, -- flasks for each volley
 	Losses = 0.5, -- share of the hands lost while the whole hull is lost: half of every crew
 	HalfCrew = 0.5, HalfSpeed = 0.55, HalfReload = 0.6, -- under half her hands: speed and loading suffer
 	Wage = 1, OfficerWage = 6, -- gold at every harbour, for the voyage behind them
@@ -10304,6 +10557,7 @@ local CFG = {
 	Level = 0.17, -- level sight is a shot at middle range, as at the wheel
 	Behind = 8.5, Above = 8.5, -- where a gunner's eye is, from the post: straight behind, over the head
 	Turn = math.rad(58), -- how far a gunner may look to each side of the bows
+	TurnCask = math.rad(100), -- and round to either rail with a cask
 	Knock = 0.75, -- seconds between two blows of the hammer
 	Marks = 8,
 	Settle = 0.6, -- seconds without a step after which I am back at the work
@@ -10315,7 +10569,7 @@ local WORK: { [string]: { main: string, second: string?, quiet: string } } = {
 	port = { main = "Loose", second = "Oil bolts", quiet = "Ready" },
 	starboard = { main = "Loose", second = "Oil bolts", quiet = "Ready" },
 	fore = { main = "Throw", second = "Cut the line", quiet = "Ready" },
-	oil = { main = "Drop a cask", quiet = "Ready" },
+	oil = { main = "Roll a cask over", quiet = "Ready" },
 	mend = { main = "Strike", quiet = "Hammer, nails and planks lie here" },
 	watch = { main = "Call it out", quiet = "Look at a thing on the water and call it out" },
 }
@@ -10727,18 +10981,15 @@ local function aimCamera(ship: any, dt: number)
 		look.yaw -= d.X * CFG.Mouse + lx * CFG.Pad * dt
 		look.pitch = math.clamp(look.pitch - d.Y * CFG.Mouse + ly * CFG.Pad * 0.6 * dt, -0.6, 0.35)
 	end
-	local face = ShipGunnery.Facing[b]
-	look.yaw = math.clamp(look.yaw, face - CFG.Turn, face + CFG.Turn)
+	local w = ShipConfig.weapon(ShipConfig.hull(ship.hull).batteries[b].weapon)
+	local face, turn = ShipGunnery.Facing[b], w.kind == "drop" and CFG.TurnCask or CFG.Turn
+	look.yaw = math.clamp(look.yaw, face - turn, face + turn)
 	local place, pose = Muster.post(ship.hull, post), ship.predict.pose
 	-- the eye goes with the deck, the sight stays level: the ship rolls under the gunner
 	local sin, cos = math.sin(look.yaw), math.cos(look.yaw)
 	local x, y, z = ShipSim.toWorld(pose, place.x + sin * CFG.Behind, place.y + CFG.Above, place.z + cos * CFG.Behind)
 	lens.CameraType = Enum.CameraType.Scriptable
 	lens.CFrame = CFrame.new(x, y, z) * CFrame.Angles(0, pose.yaw + look.yaw, 0) * CFrame.Angles(look.pitch, 0, pose.roll * 0.15)
-	local w = ShipConfig.weapon(ShipConfig.hull(ship.hull).batteries[b].weapon)
-	if w.kind == "drop" then
-		return
-	end
 	local n = ShipGunnery.preview(ship.predict.sim, b, look.yaw, look.pitch + CFG.Level, Sea.height, points, Vector3.new)
 	ShipView.aim(points, n, workspace:GetServerTimeNow() >= client.readyAt(b))
 end
@@ -12048,6 +12299,7 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local ServerScriptService = game:GetService("ServerScriptService")
 local ServerStorage = game:GetService("ServerStorage")
 
 local Ships = ReplicatedStorage:WaitForChild("Ships")
@@ -12070,7 +12322,7 @@ local NORTH_EDGE = 20000 -- the sea's southern edge for ships (SEA-CONTRACT)
 local ShipService = {}
 local oil = Instance.new("BindableEvent")
 local sunk = Instance.new("BindableEvent")
-ShipService.OilDropped = oil.Event -- (x, z, depth, seconds, shipId)
+ShipService.OilDropped = oil.Event -- (x, z, depth, seconds, shipId), when a cask bursts on the water
 ShipService.Sunk = sunk.Event -- (shipId, hullId, x, z, byShipId?)
 -- CompanyService puts its functions in here: struck(ship, share), sunk(ship), removed(ship, why), claimed(ship, prey, choice). Empty: ships without a company.
 ShipService.company = {} :: { [string]: (...any) -> any }
@@ -12207,16 +12459,21 @@ end
 function on.fired(ship, battery, yaw, pitch, seed, weapon, _shots, reload)
 	muster("fired", ship, battery)
 	tell(ship, "fired", ship.id, battery, yaw, pitch, seed, weapon, ShipSim.pack(ship.state), reload)
-	if weapon == "OilCask" then
-		local s = ship.state
-		oil:Fire(s.x, s.z, math.max(0, Sea.depth(s.x, s.z, s.t)), ShipConfig.weapon(weapon).burn, ship.id)
-	end
 end
 function on.hit(ship, section, x, y, z, taken, shot, t, from)
 	lastHitBy[ship.id] = from
 	tell(ship, "hit", ship.id, section, x, y, z, math.round(taken), shot.weapon, shot.born, from)
 end
-function on.splash(_x, _z, _shot) end -- each client sees its own splash
+-- each client sees its own splash; a cask bursts here, on the water, and its oil starts to burn
+function on.splash(x, z, shot, t, from)
+	local lasts = ShipConfig.weapon(shot.weapon).lasts
+	if lasts then
+		oil:Fire(x, z, math.max(0, Sea.depth(x, z, t)), lasts, from)
+	end
+end
+function on.scorched(ship, x, z)
+	tell(ship, "scorched", ship.id, x, z)
+end
 function on.rammed(a, b, closing)
 	tell(a, "rammed", a.id, b.id, math.round(closing))
 end
@@ -12333,7 +12590,7 @@ zones.FilterType = Enum.RaycastFilterType.Include
 local KIND = { tether = "harpoon", volley = "bolt", swivel = "bolt", lob = "fire", drop = "fire" }
 
 local function leviathans(): any
-	local m = game:GetService("ServerScriptService"):FindFirstChild("LeviathanService")
+	local m = ServerScriptService:FindFirstChild("LeviathanService")
 	return m and require(m) or nil
 end
 
@@ -12399,7 +12656,7 @@ end
 
 -- The sea goddess's favour: only the captain's counts, that is the owner, or whoever steers a ship without one.
 local function seaFavour(): any
-	local m = game:GetService("ServerScriptService"):FindFirstChild("SeaFavourService")
+	local m = ServerScriptService:FindFirstChild("SeaFavourService")
 	return m and require(m) or nil
 end
 local function refreshBoons(ship: any)
@@ -12593,6 +12850,7 @@ local function beat(dt: number)
 		return
 	end
 	sinceState = 0
+	world.rain = ReplicatedStorage:GetAttribute("W_Wet") or 0
 	for id, ship in world.ships do
 		if ship.state.z > NORTH_EDGE then
 			ship.state.z = NORTH_EDGE
@@ -12851,6 +13109,19 @@ local function admin(op: string, player: Player, args: any): any
 	return { ok = false, msg = "Unknown ship tool." }
 end
 
+-- The burning sea (OilService) says which hull lies in the fire; what that costs her is decided here. Without it nothing on the water burns.
+local function watchFire()
+	local module = ServerScriptService:WaitForChild("OilService", 30)
+	if not module then
+		return
+	end
+	local fire = require(module) :: any
+	world.heat = fire.heat
+	fire.Touched:Connect(function(id: number, share: number, x: number, z: number)
+		world:scorch(id, share, x, z)
+	end)
+end
+
 function ShipService.start()
 	if world then
 		return
@@ -12898,6 +13169,7 @@ function ShipService.start()
 	hook.Name = "ShipAdmin"
 	hook.OnInvoke = admin
 	hook.Parent = ServerStorage
+	task.spawn(watchFire)
 	RunService.Heartbeat:Connect(beat)
 end
 

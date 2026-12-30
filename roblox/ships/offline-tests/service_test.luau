@@ -117,6 +117,20 @@ for _, id in require(storage.Ships.ShipConfig).HullOrder do
 	for _ = 1, 25 do stand() storage.ShipRemotes.Input.OnServerEvent:Fire(player, 3, 0, false, CLOCK) run(1) end
 	check("  and she makes way", ship.state.u > require(storage.Ships.ShipConfig).hull(id).speed * 0.5, ("%.0f studs/s"):format(ship.state.u))
 end
+do -- a cask over the starboard rail of the last of them, and the fire's answer
+	local fell = {}
+	ShipService.OilDropped:Connect(function(x, z, depth, seconds, from) table.insert(fell, { x = x, z = z, depth = depth, seconds = seconds, from = from, t = CLOCK }) end)
+	local t0 = CLOCK
+	storage.ShipRemotes.Input.OnServerEvent:Fire(player, 1, 0, false, CLOCK)
+	storage.ShipRemotes.Ask.OnServerEvent:Fire(player, "fire", "aft", -math.rad(135), 0)
+	check("a cask leaves and its oil is not on the water yet", #fell == 0 and (heard.fired or 0) > 0)
+	run(3)
+	local c = fell[1]
+	check("it bursts on the water about a second later", #fell == 1 and c.from == ship.id and c.seconds == 180 and c.t - t0 > 0.6 and c.t - t0 < 2, c and ("%.1f s"):format(c.t - t0))
+	local was = ship.damage.health
+	require(sss.OilService).Touched:Fire(ship.id, 0.5, ship.state.x, ship.state.z)
+	check("the burning sea hurts her and she burns", ship.damage.health < was and ship.damage.burning > 3 and heard.scorched ~= nil)
+end
 server.ShipAdmin.OnInvoke("clear", player)
 check("reset leaves nothing", next(sheet.ship.ships) == nil and next(w.ships) == nil)
 -- an old save, or a broken one

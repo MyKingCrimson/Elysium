@@ -86,7 +86,7 @@ do
 	flags(64 + 128) frames(240)
 	local x, y, z = feet() assert(math.abs(x - stage.x) < 0.3 and math.abs(y - stage.y) < 0.3, ("on the plank: %.1f %.1f %.1f"):format(x, y, z))
 	assert(Client.aboard() == 1, "still aboard over the side")
-	flags(64) frames(240) x, y, z = feet() assert(math.abs(x) < 11 and y > 6, ("back over the rail: %.1f %.1f %.1f"):format(x, y, z))
+	flags(64) frames(240) x, y, z = feet() assert(math.abs(x) < 17 and y > 12, ("back over the rail: %.1f %.1f %.1f"):format(x, y, z))
 end
 -- a player at a post works with their own body, and every client sees it
 do
@@ -111,7 +111,7 @@ do
 		local joint = Instance.new("Motor6D")
 		assert(Layers.apply(char, "RS", joint, CFrame.identity).UpVector.Y < 0.99, id .. ": the arm is laid over the walk")
 		if id == "sails" then -- the rope runs through a player's fists too
-			local line for _, l in Client.byId(1).crew.lines do if l.part.Parent and (l.part.Position - root.Position).Magnitude < 40 then
+			local line for _, l in Client.byId(1).crew.lines do if l.part.Parent and (l.part.Position - root.Position).Magnitude < 90 then
 				local near = math.huge
 				for _, side in { -1, 1 } do local on = l.part.CFrame:PointToObjectSpace(fist(state.work, side)) near = math.min(near, math.sqrt(on.X ^ 2 + on.Y ^ 2)) end
 				line = math.min(line or math.huge, near)

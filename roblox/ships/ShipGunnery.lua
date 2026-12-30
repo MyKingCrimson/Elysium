@@ -17,6 +17,8 @@ export type Shot = {
 	g: number, born: number, weapon: string, mount: number,
 }
 
+local ASTERN = rad(25) -- looking this near to straight astern, a cask goes over the stern and not over a rail
+
 local ShipGunnery = {}
 
 -- where a battery looks, in ship yaw: 0 is the bow, positive to port (like Roblox yaw)
@@ -89,6 +91,26 @@ local function shot(s: ShipSim.State, w: ShipConfig.Weapon, id: string, m, yaw: 
 	}
 end
 
+-- A cask goes over the stern, or over the rail of the quarter one looks to: lit, up over the rail and down, about `falls` seconds in the air.
+local function cask(s: ShipSim.State, w: ShipConfig.Weapon, id: string, m, yaw: number, born: number): Shot
+	local hull = ShipConfig.hull(s.hull)
+	local off = wrap(yaw - ShipGunnery.Facing.aft)
+	local x, y, z, ox, oz = m.x, m.y, m.z, 0, w.out or 0
+	if abs(off) > ASTERN then
+		local side = off > 0 and 1 or -1 -- starboard is +X
+		x, y, z, ox, oz = side * (hull.beam * 0.5 + 0.8), hull.deck + (w.rail or 0), m.z * 0.6, side * (w.out or 0), 0
+	end
+	local wx, wy, wz = ShipSim.toWorld(s, x, y, z)
+	local fx, fz = ShipSim.forward(s.yaw)
+	local T = w.falls or 1
+	local high = wy - (s.y + (hull.sit or ShipConfig.Sim.Sit) * hull.draft) -- over the mean sea beside her
+	return {
+		x = wx, y = wy, z = wz,
+		vx = fx * (s.u - oz) - fz * ox, vy = clamp(w.gravity * T * 0.5 - high / T, -6, 26), vz = fz * (s.u - oz) + fx * ox,
+		g = w.gravity, born = born, weapon = id, mount = 1,
+	}
+end
+
 -- A whole volley, rolling from bow to stern. Same seed, same spread, on every machine.
 -- `weapon` loads something else on the same mounts (oil bolts in the rib bows).
 function ShipGunnery.volley(s: ShipSim.State, battery: string, yaw: number, pitch: number, seed: number, weapon: string?): { Shot }
@@ -99,6 +121,10 @@ function ShipGunnery.volley(s: ShipSim.State, battery: string, yaw: number, pitc
 	for i, m in ShipGunnery.mounts(s.hull, battery) do
 		if i > 1 and w.kind == "swivel" then
 			break -- one gunner, one rail bow: the foremost
+		end
+		if w.kind == "drop" then
+			list[i] = cask(s, w, id, m, yy, s.t)
+			continue
 		end
 		-- small own generator: math.random differs between machines
 		local a = (sin((seed + i) * 127.1) * 43758.5453) % 1
@@ -135,7 +161,8 @@ function ShipGunnery.preview(s: ShipSim.State, battery: string, yaw: number, pit
 	local w = ShipConfig.weapon(b.weapon)
 	local yy, pp = ShipGunnery.aim(s.hull, battery, yaw, pitch)
 	local mounts = ShipGunnery.mounts(s.hull, battery)
-	local p = shot(s, w, b.weapon, mounts[math.ceil(#mounts / 2)], yy, pp, s.t, 0)
+	local middle = mounts[math.ceil(#mounts / 2)]
+	local p = w.kind == "drop" and cask(s, w, b.weapon, middle, yy, s.t) or shot(s, w, b.weapon, middle, yy, pp, s.t, 0)
 	local n = 0
 	for i = 0, 60 do
 		local t = s.t + i * 0.06

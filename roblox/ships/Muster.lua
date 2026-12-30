@@ -49,7 +49,7 @@ Muster.Posts = {
 	port = { name = "Port bows", hired = "The port gunners", does = "Aims and looses the bows to port.", batteries = { "port" } },
 	starboard = { name = "Starboard bows", hired = "The starboard gunners", does = "Aims and looses the bows to starboard.", batteries = { "starboard" } },
 	fore = { name = "The bow", hired = "The harpooner", does = "Throws the harpoon or looses the rail bow, and cuts the line.", batteries = { "fore", "swivel" } },
-	oil = { name = "Oil casks", hired = "The oil hand", does = "Drops burning casks astern.", batteries = { "aft" } },
+	oil = { name = "Oil casks", hired = "The oil hand", does = "Lights the casks and rolls them over the stern or either rail.", batteries = { "aft" } },
 	mend = { name = "Repairs", hired = "The carpenter's hands", does = "Mends hull, sails and mast with what is in the hold." },
 	watch = { name = "Lookout", hired = "The lookout", does = "Calls out ships, beasts and harbours, and marks them for everyone aboard." },
 } :: { [string]: Post }

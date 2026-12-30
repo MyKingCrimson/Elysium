@@ -13,7 +13,11 @@ out.append('''do -- where each one lives in the game
 	local ships = Instance.new("Folder", rs) ships.Name = "Ships"
 	for _, n in {%s} do rs:FindFirstChild(n).Parent = ships end
 	MODS.CraftService = true
-	for _, n in { "ShipService", "MusterService", "CompanyService", "CraftService" } do rs:FindFirstChild(n).Parent = sss end
+	MODS.OilService = function() -- the burning sea stands in: it only passes on what a test fires
+		OIL = OIL or { Touched = Instance.new("BindableEvent").Event, heat = function() return 0 end }
+		return OIL
+	end
+	for _, n in { "ShipService", "MusterService", "CompanyService", "CraftService", "OilService" } do rs:FindFirstChild(n).Parent = sss end
 	game:GetService("Lighting").ClockTime = 12
 end''' % ', '.join('"%s"' % n for n in shared))
 out.append('STAND = ' + wrap(read(HERE + '/sea_standin.lua')) + '()')

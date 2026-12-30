@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: every ship on the sea and what they do to each other: helm, volleys, hits, rams, waves, boarding, sinking. The rules, no instances.
 -- Dependencies: ShipConfig, ShipSim, ShipGunnery, ShipDamage, ShipWhirl; a sea, a wind and an event sink are passed in.
--- Public: ShipWorld.new(sea, wind, emit) with :spawn, :remove, :setHelm, :input, :fire, :step, :near, :damage, :push, :hold, :release, :repair, :patch, :refit, :tether, :untether, :lash, :claim, :unlash, :ownerLeft, :ownerBack.
+-- Public: ShipWorld.new(sea, wind, emit) with :spawn, :remove, :setHelm, :input, :fire, :step, :near, :damage, :scorch, :push, :hold, :release, :repair, :patch, :refit, :tether, :untether, :lash, :claim, :unlash, :ownerLeft, :ownerBack.
 --
 -- ShipService (server) is a thin shell round this file. It has no Roblox calls, so
 -- the offline tests play whole fights on the same code the server runs.
@@ -29,6 +29,7 @@ export type Ship = {
 	hands: { [string]: number }, -- what the state of the crew does just now (Company.crew)
 	posts: { [string]: Who }?, -- batteries a player holds: only that player looses them
 	keep: number?, -- her captain has lost the connection, but a crew sails her until then
+	soakedAt: number?, scorchedAt: number?, burntBy: number?, -- green water last came over her bow; fire on the water last touched her, and whose it was
 	spend: ((weapon: string) -> boolean)?, -- takes the oil for a volley out of the hold; nil: a ship without a company never runs dry
 }
 export type Flying = { shot: ShipGunnery.Shot, from: number }
@@ -41,8 +42,11 @@ local LONGEST = 5 -- seconds a bolt lives if it meets nothing
 
 function ShipWorld.new(sea: ShipSim.Sea, wind: () -> ShipSim.Wind, emit: (name: string, ...any) -> ()): World
 	return setmetatable({ sea = sea, wind = wind, emit = emit, ships = {}, shots = {}, nextId = 1, t = nil,
-		whirls = nil, -- optional (x, z) -> { x, z }: the middle of the whirlpool a place lies in, for its wrecks
-		meets = nil, -- optional (shot, t0, t1, fromId) -> boolean: something that is no ship, such as a leviathan, stopped the bolt
+		whirls = nil :: any, -- optional (x, z) -> { x, z }: the middle of the whirlpool a place lies in, for its wrecks
+		heat = nil :: any, -- optional (x, z) -> 0..1: how hot the sea burns at a place, for captains
+		rain = 0, -- 0..1: how wet the weather keeps every deck
+		casks = {}, -- the last ones that burst: { x, z, from, till }, so that a burnt ship is somebody's work
+		meets = nil :: any, -- optional (shot, t0, t1, fromId) -> boolean: something that is no ship, such as a leviathan, stopped the bolt
 	}, ShipWorld)
 end
 
@@ -291,7 +295,14 @@ local function flyShots(self: World, t0: number, t1: number)
 				over = true
 			end
 			if not over and y < self.sea.height(x, z, t1) then
-				self.emit("splash", x, z, p, t1)
+				local lasts = ShipConfig.weapon(p.weapon).lasts
+				if lasts then
+					if #self.casks >= Combat.Oil.Keeps then
+						table.remove(self.casks, 1)
+					end
+					table.insert(self.casks, { x = x, z = z, from = f.from, till = t1 + lasts })
+				end
+				self.emit("splash", x, z, p, t1, f.from)
 				over = true
 			end
 		end
@@ -517,6 +528,9 @@ local function stepShip(self: World, ship: Ship, wind: ShipSim.Wind, dt: number)
 	ShipSim.step(s, ship.input, self.sea, wind, dt)
 	local wasMast, wasCrippled, wasSinking = d.mast, d.crippled, d.sinkingAt
 	ShipDamage.tick(d, dt, s.t)
+	if s.dig > Combat.Oil.Soaks then
+		ship.soakedAt = s.t
+	end
 	if self.sea.whirl then
 		inWhirl(self, ship, dt)
 		if ship.gone then
@@ -542,7 +556,7 @@ local function stepShip(self: World, ship: Ship, wind: ShipSim.Wind, dt: number)
 			end
 		end
 	end
-	tellFate(self, ship, wasMast, wasCrippled, wasSinking)
+	tellFate(self, ship, wasMast, wasCrippled, wasSinking, d.burning > 0 and ship.burntBy or nil)
 end
 
 -- studs a sinking hull has gone down, by the share of the sinking that is over: slow, then quick
@@ -633,6 +647,38 @@ function ShipWorld.strike(self: World, id: number, hit: { amount: number, kind: 
 	end
 	local taken = hurt(self, ship, { amount = hit.amount, kind = hit.kind, sail = hit.sail, section = section, side = side }, nil)
 	return { section = section, taken = taken, crippled = ship.damage.crippled, sunk = ship.damage.sinkingAt ~= nil }
+end
+
+-- The sea burns round her. share: how much of her lies in the fire; x, z: where it is hottest on her. Call it every Combat.Oil.Every seconds.
+function ShipWorld.scorch(self: World, id: number, share: number, x: number, z: number): number
+	local ship = self.ships[id]
+	if not ship or ship.gone or ship.damage.sinkingAt or not (share > 0) then
+		return 0
+	end
+	local O, d, t = Combat.Oil, ship.damage, ship.state.t
+	share = min(share, 1)
+	local wet = clamp(max(self.rain, 1 - (t - (ship.soakedAt or -1000)) / O.Dries), 0, 1)
+	local dry = 1 - O.Wet * wet
+	local owner, near = nil :: number?, O.Blame * O.Blame
+	for _, c in self.casks do
+		local gap = (c.x - x) ^ 2 + (c.z - z) ^ 2
+		if c.till > t and gap < near then
+			owner, near = c.from, gap
+		end
+	end
+	if owner == id then
+		owner = nil
+	end
+	local px = ShipSim.toShip(ship.state, x, ship.state.y, z)
+	local burns = min(O.Burns[1] + (O.Burns[2] - O.Burns[1]) * share, d.maxHealth * O.Most) * dry * (1 - O.Brace * ship.state.brace)
+	if t - (ship.scorchedAt or -1000) > O.Quiet then
+		self.emit("scorched", ship, x, z)
+	end
+	ship.scorchedAt, ship.burntBy = t, owner
+	return hurt(self, ship, {
+		amount = d.maxHealth * O.Hull * O.Every * share * dry, sail = d.maxSails * O.Sails * O.Every * share * dry,
+		kind = "fire", burn = burns, side = math.sign(px),
+	}, owner)
 end
 
 -- A knock in studs/s for a ship of mass 10; lighter ships fly further.

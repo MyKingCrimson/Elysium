@@ -7,6 +7,7 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local ServerScriptService = game:GetService("ServerScriptService")
 local ServerStorage = game:GetService("ServerStorage")
 
 local Ships = ReplicatedStorage:WaitForChild("Ships")
@@ -29,7 +30,7 @@ local NORTH_EDGE = 20000 -- the sea's southern edge for ships (SEA-CONTRACT)
 local ShipService = {}
 local oil = Instance.new("BindableEvent")
 local sunk = Instance.new("BindableEvent")
-ShipService.OilDropped = oil.Event -- (x, z, depth, seconds, shipId)
+ShipService.OilDropped = oil.Event -- (x, z, depth, seconds, shipId), when a cask bursts on the water
 ShipService.Sunk = sunk.Event -- (shipId, hullId, x, z, byShipId?)
 -- CompanyService puts its functions in here: struck(ship, share), sunk(ship), removed(ship, why), claimed(ship, prey, choice). Empty: ships without a company.
 ShipService.company = {} :: { [string]: (...any) -> any }
@@ -166,16 +167,21 @@ end
 function on.fired(ship, battery, yaw, pitch, seed, weapon, _shots, reload)
 	muster("fired", ship, battery)
 	tell(ship, "fired", ship.id, battery, yaw, pitch, seed, weapon, ShipSim.pack(ship.state), reload)
-	if weapon == "OilCask" then
-		local s = ship.state
-		oil:Fire(s.x, s.z, math.max(0, Sea.depth(s.x, s.z, s.t)), ShipConfig.weapon(weapon).burn, ship.id)
-	end
 end
 function on.hit(ship, section, x, y, z, taken, shot, t, from)
 	lastHitBy[ship.id] = from
 	tell(ship, "hit", ship.id, section, x, y, z, math.round(taken), shot.weapon, shot.born, from)
 end
-function on.splash(_x, _z, _shot) end -- each client sees its own splash
+-- each client sees its own splash; a cask bursts here, on the water, and its oil starts to burn
+function on.splash(x, z, shot, t, from)
+	local lasts = ShipConfig.weapon(shot.weapon).lasts
+	if lasts then
+		oil:Fire(x, z, math.max(0, Sea.depth(x, z, t)), lasts, from)
+	end
+end
+function on.scorched(ship, x, z)
+	tell(ship, "scorched", ship.id, x, z)
+end
 function on.rammed(a, b, closing)
 	tell(a, "rammed", a.id, b.id, math.round(closing))
 end
@@ -292,7 +298,7 @@ zones.FilterType = Enum.RaycastFilterType.Include
 local KIND = { tether = "harpoon", volley = "bolt", swivel = "bolt", lob = "fire", drop = "fire" }
 
 local function leviathans(): any
-	local m = game:GetService("ServerScriptService"):FindFirstChild("LeviathanService")
+	local m = ServerScriptService:FindFirstChild("LeviathanService")
 	return m and require(m) or nil
 end
 
@@ -358,7 +364,7 @@ end
 
 -- The sea goddess's favour: only the captain's counts, that is the owner, or whoever steers a ship without one.
 local function seaFavour(): any
-	local m = game:GetService("ServerScriptService"):FindFirstChild("SeaFavourService")
+	local m = ServerScriptService:FindFirstChild("SeaFavourService")
 	return m and require(m) or nil
 end
 local function refreshBoons(ship: any)
@@ -552,6 +558,7 @@ local function beat(dt: number)
 		return
 	end
 	sinceState = 0
+	world.rain = ReplicatedStorage:GetAttribute("W_Wet") or 0
 	for id, ship in world.ships do
 		if ship.state.z > NORTH_EDGE then
 			ship.state.z = NORTH_EDGE
@@ -810,6 +817,19 @@ local function admin(op: string, player: Player, args: any): any
 	return { ok = false, msg = "Unknown ship tool." }
 end
 
+-- The burning sea (OilService) says which hull lies in the fire; what that costs her is decided here. Without it nothing on the water burns.
+local function watchFire()
+	local module = ServerScriptService:WaitForChild("OilService", 30)
+	if not module then
+		return
+	end
+	local fire = require(module) :: any
+	world.heat = fire.heat
+	fire.Touched:Connect(function(id: number, share: number, x: number, z: number)
+		world:scorch(id, share, x, z)
+	end)
+end
+
 function ShipService.start()
 	if world then
 		return
@@ -857,6 +877,7 @@ function ShipService.start()
 	hook.Name = "ShipAdmin"
 	hook.OnInvoke = admin
 	hook.Parent = ServerStorage
+	task.spawn(watchFire)
 	RunService.Heartbeat:Connect(beat)
 end
 
