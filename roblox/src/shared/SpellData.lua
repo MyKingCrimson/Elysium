@@ -628,7 +628,7 @@ local MEND = {
 			Run = 0.42, Shut = { 0.12, 0.62 }, Flash = 0.68, FlashWide = 0.12, Cool = { 0.72, 0.98 }, Sink = { 1.15, 1.7 }, Gone = { 0.85, 1.25 }, HoleGone = { 0.5, 0.64 }, FlapGone = { 0.5, 0.75 }, Ring = { 0.05, 0.85 },
 		},
 		Settle = "Verdigris", HotWhite = 0.25,
-		Ink = Color3.fromRGB(38, 24, 28), InkDark = 0.85, InkBehind = 0.012, InkBlack = { Below = 0.4, Share = 0.85 }, -- on skin darker than Below the ink goes this far to black, or it is lost there
+		Ink = Color3.fromRGB(38, 24, 28), InkDark = 0.85, InkBehind = 0.026, InkBlack = { Below = 0.4, Share = 0.85 }, -- on skin darker than Below the ink goes this far to black, or it is lost there
 		 InkLift = 0.014, Scar = 0.22, HoleShade = 0.15, EdgeSink = 0.85,
 		Stitches = { [0] = 3, 5, 6, 8 }, StitchGap = 0.1, StitchSpread = 0.84, StitchOver = 0.07, StitchThick = 0.021, StitchWide = 0.082, StitchLean = 10, StitchVary = 0.15, -- Gap, Thick and Wide in studs: short damage gets fewer
 		SinkDeep = 0.03, -- studs
