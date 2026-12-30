@@ -119,3 +119,54 @@ function PARTS.look()
 	print(table.concat(out, "\n"))
 	SERVICE.clear()
 end
+
+-- Where every bone is, in the world, at some moments of a crab's life at its site (seconds after it wakes; negative: asleep), for pictures: run.py LUAU MAPDIR shots:<Site>:-1:30
+function PARTS.shots()
+	local args, out = string.split(ARGS[1], ":"), {}
+	for _ = 1, 30 do frame() end
+	local kind = SITE.Places[args[2]].kind
+	local k, who = find(kind), SITE.Who[kind]
+	local rig = BRIG[who]
+	local t0 = nil
+	local function write(at)
+		local root = k:FindFirstChild("HumanoidRootPart")
+		workspace.CurrentCamera.CFrame = CFrame.lookAt(root.Position + Vector3.new(60, 40, 120), root.Position) for _ = 1, 90 do frame() end
+		local mesh = k:FindFirstChild(kind):FindFirstChild(if at < 0 then "Rock" else "Limbs") -- hidden meshes are not posed
+		local base = root.CFrame * mesh:FindFirstChild("ToRoot").C0
+		local function put(set, bones, from, transform)
+			local world: any = {}
+			local function of_(name)
+				if world[name] then return world[name] end
+				local b = bones[name]
+				local up, before = from, Vector3.zero
+				if b.parent and bones[b.parent] then up, before = of_(b.parent), bones[b.parent].pivot end
+				world[name] = up * CFrame.new(b.pivot - before) * transform(name)
+				return world[name]
+			end
+			for name, b in bones do
+				local cf = of_(name) * CFrame.new(-b.pivot)
+				local x, y, z = cf:VectorToWorldSpace(Vector3.new(1, 0, 0)), cf:VectorToWorldSpace(Vector3.new(0, 1, 0)), cf:VectorToWorldSpace(Vector3.new(0, 0, 1))
+				table.insert(out, string.format("S %s %s %s %.3f %.3f %.3f %.5f %.5f %.5f %.5f %.5f %.5f %.5f %.5f %.5f", at, set, name, cf.Position.X, cf.Position.Y, cf.Position.Z, x.X, y.X, z.X, x.Y, y.Y, z.Y, x.Z, y.Z, z.Z))
+			end
+		end
+		put("body", rig.Body, base, function(name) return mesh:FindFirstChild(name).Transform end)
+		for _, m in workspace.kids do
+			if m.Name == "BoulderHusk" and m:GetAttribute("Who") == who then
+				local piece = m:FindFirstChild("Near")
+				put("husk", rig.Husk, m:GetAttribute("Lies"), function(name) return piece:FindFirstChild(name).Transform end)
+			end
+		end
+		for _, m in workspace.kids do
+			if m.Name == "BoulderPrint" then table.insert(out, string.format("F %s %.2f %.2f %.2f", at, m.CFrame.Position.X, m.CFrame.Position.Y, m.CFrame.Position.Z)) end
+		end
+	end
+	local due = {}
+	for i = 3, #args do table.insert(due, tonumber(args[i])) end
+	for _, at in due do
+		if at >= 0 and not t0 then wake:Invoke(args[2]) t0 = T end
+		while t0 and T - t0 < at do frame() if (T * 60) % 30 < 1 then local r = k:FindFirstChild("HumanoidRootPart") workspace.CurrentCamera.CFrame = CFrame.lookAt(r.Position + Vector3.new(60, 40, 120), r.Position) end end
+		write(at)
+	end
+	print(table.concat(out, "\n"))
+	SERVICE.clear()
+end

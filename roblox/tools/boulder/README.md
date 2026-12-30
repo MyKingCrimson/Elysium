@@ -1,0 +1,11 @@
+# boulder: the six boulder crabs, from the film to the game
+
+Six kinds on the creature base (`../creatures`), mind `Boulder`. They sleep as rocks at six places, wake, walk into the sea and leave a pit. Models, film, pictures: project files, `creatures/rock-crabs/`. 1 unit of the film is 2 studs.
+
+- `run.py LUAU MAP [life:<Site> | look | menu | cost | shots:<Site>:-1:30]` runs them offline on the real ground with the installer's patches in place. `life`: from waking to gone, how far feet slide or hang. `shots`: where every bone is, for pictures. `check.py`: the game's poses against the film's.
+- `mkclips.py` writes BoulderRig, BoulderClips, BoulderText<Crab>. `sites.py` writes BoulderSites (roads that keep off houses, water, steep sides).
+- `dig.py` (with `old.json`, the five old pits) writes `install/install_boulder_ground.lua`. Run it again when the ground at one of the places changes. It leaves alone, and names, a pit whose ground is not as it was.
+- `body.py MODELS OUT` writes the 49 FBX files, `build_body.py` the installer `install/install_boulder_bodies.lua`, `test_body.py LUAU` tests it.
+- Scripts: `boulder/patches.py`, `python3 roblox/loot/build_install.py --set boulder`.
+
+Order in Studio (creature base installed): import the FBX files, `install_boulder_bodies.lua`, `install_boulder.lua`, `install_boulder_ground.lua`. Before or after the Drake and the kobolds makes no difference. Nothing has been run or measured in Studio yet.
