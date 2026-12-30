@@ -3,13 +3,14 @@
 Purpose: the bolder shapes and their painted surface (user, Dec 30: "more stylized"). Our own designs; no game's models.
 A family "Paint#hex" keeps its colour, "PaintTint" becomes the pale "_Tint" mesh the game colours, "Glow" a neon piece.
 Options after "~": r roughness, m metalness, e edge light, d how dark the root gets, g wood grain up the piece, t dirt and grain in stone,
-i icy pale edges, q wet patches.
+i icy pale edges, q wet patches, k wreck wood (1) or rope (2) from the islands' own pictures, s salt line and damp foot, o rust, v green copper.
 Dependencies: forge.py, sculpt.py. Public API: material, facet, crystal, blade, block, spread.
 """
 from __future__ import annotations
 
 import json
 import math
+from pathlib import Path
 
 import bmesh
 import bpy
@@ -19,6 +20,8 @@ from mathutils import Matrix, Vector
 import forge
 import sculpt as S
 
+SURFACES = Path(__file__).parent / "surfaces"  # wood, rope, copper: the same pictures the islands below use
+TILE = 14.0  # studs one surface picture covers
 EDGE = 0.075  # studs: width of the painted light along an edge
 COLD = (0.30, 0.33, 0.50, 1)  # shadows lean to blue
 
@@ -29,7 +32,7 @@ def material(key: str):
         return bpy.data.materials[key]
     head, *options = key.partition("@")[0].split("~")
     name, _, dye = head.partition("#")
-    v = {"r": 0.8, "m": 0.0, "e": 0.5, "d": 0.8, "g": 0.0, "t": 0.0, "i": 0.0, "q": 0.0}
+    v = {"r": 0.8, "m": 0.0, "e": 0.5, "d": 0.8, "g": 0.0, "t": 0.0, "i": 0.0, "q": 0.0, "k": 0.0, "s": 0.0, "o": 0.0, "v": 0.0}
     v.update({o[0]: float(o[1:] or 1) for o in options})
     rgb = [(int(dye[i:i + 2], 16) / 255) ** 2.2 for i in (0, 2, 4)] if dye else [0.66] * 3
     mat = bpy.data.materials.new(key)
@@ -65,6 +68,24 @@ def material(key: str):
         deep = 0.5 if v["g"] else 0.28
         value = calc("ADD", calc("MULTIPLY", calc("ADD", calc("MULTIPLY", up, 0.5), 0.5), 0.3), calc("ADD", calc("MULTIPLY", brush, deep), 0.72 - deep / 2))
         color = mix(node("ShaderNodeMix", {0: 1.0, 6: color, 7: COLD}, data_type="RGBA", blend_type="MULTIPLY").outputs[2], color, value)
+        if v["k"]:
+            board = node("ShaderNodeUVMap", uv_map="board").outputs[0]
+            if v["k"] == 2:
+                board = node("ShaderNodeMapping", {"Vector": board, "Scale": (3.5, 3.5, 1)}).outputs[0]
+            tile = node("ShaderNodeTexImage", {"Vector": board}, image=bpy.data.images.load(str(SURFACES / ("rope.png" if v["k"] == 2 else "wood.png")), check_existing=True)).outputs[0]
+            color = mix(node("ShaderNodeMix", {0: 1.0, 6: tile, 7: (*[c / 0.18 for c in rgb], 1)}, data_type="RGBA", blend_type="MULTIPLY").outputs[2], mix(tile, (0.55, 0.6, 0.72, 1), 1.0, "MULTIPLY"), calc("SUBTRACT", 0.55, value))
+        if v["v"]:
+            bloom_ = node("ShaderNodeTexNoise", {"Vector": coord, "Scale": 1.5, "Detail": 6.0, "Roughness": 0.65}).outputs[0]
+            green = calc("MULTIPLY", calc("SUBTRACT", bloom_, 0.62 - 0.22 * v["v"]), 6.0)
+            streak = node("ShaderNodeTexNoise", {"Vector": node("ShaderNodeMapping", {"Vector": coord, "Scale": (6, 6, 0.7)}).outputs[0], "Scale": 1.0, "Detail": 3.0}).outputs[0]
+            color = mix(color, mix((0.030, 0.105, 0.088, 1), (0.13, 0.30, 0.235, 1), streak), green)
+            rough, metal = calc("ADD", rough, calc("MULTIPLY", green, 0.4)), calc("SUBTRACT", metal, calc("MULTIPLY", green, metal))
+        if v["o"]:
+            flake = node("ShaderNodeTexNoise", {"Vector": coord, "Scale": 2.2, "Detail": 8.0, "Roughness": 0.72}).outputs[0]
+            rust = calc("MULTIPLY", calc("SUBTRACT", flake, 0.60 - 0.18 * v["o"]), 7.0)
+            tone = node("ShaderNodeTexNoise", {"Vector": coord, "Scale": 9.0, "Detail": 4.0}).outputs[0]
+            color = mix(color, mix((0.045, 0.016, 0.008, 1), (0.21, 0.075, 0.026, 1), tone), rust)
+            rough, metal = calc("ADD", rough, calc("MULTIPLY", rust, 0.45)), calc("SUBTRACT", metal, calc("MULTIPLY", rust, metal))
         if v["t"]:
             wide = node("ShaderNodeTexNoise", {"Vector": coord, "Scale": 0.35, "Detail": 2.0}).outputs[0]
             color = mix(color, mix(color, (1.0, 0.66, 0.42, 1), 1.0, "MULTIPLY"), calc("MULTIPLY", calc("MULTIPLY", calc("SUBTRACT", wide, 0.46), 6.0), 0.55 * v["t"]))
@@ -93,6 +114,17 @@ def material(key: str):
             pool = calc("MULTIPLY", calc("SUBTRACT", node("ShaderNodeTexNoise", {"Vector": coord, "Scale": 0.16, "Detail": 3.0}).outputs[0], 0.52), 9.0)
             color = mix(color, mix(color, (0.30, 0.32, 0.38, 1), 1.0, "MULTIPLY"), pool)
             rough = calc("SUBTRACT", rough, calc("MULTIPLY", pool, rough - 0.06))
+        if v["s"]:  # the tide has stood here: dark wet foot, a ragged white line above it, salt bloom higher up
+            z = node("ShaderNodeSeparateXYZ", {0: coord}).outputs["Z"]
+            ragged = node("ShaderNodeTexNoise", {"Vector": node("ShaderNodeMapping", {"Vector": coord, "Scale": (2.2, 2.2, 0.5)}).outputs[0], "Scale": 1.0, "Detail": 5.0}).outputs[0]
+            level_ = node("ShaderNodeMath", {0: z, 1: node("ShaderNodeMath", {0: ragged, 1: 1.7 * v["s"]}, operation="MULTIPLY").outputs[0]}, operation="SUBTRACT").outputs[0]  # 0 at the line
+            wet = calc("MULTIPLY", node("ShaderNodeMath", {0: 0.05, 1: level_}, operation="SUBTRACT").outputs[0], 4.0)
+            line = calc("SUBTRACT", 1.0, calc("MULTIPLY", node("ShaderNodeMath", {0: node("ShaderNodeMath", {0: level_, 1: 0.1}, operation="SUBTRACT").outputs[0]}, operation="ABSOLUTE").outputs[0], 7.0))
+            crust = node("ShaderNodeTexNoise", {"Vector": coord, "Scale": 5.0, "Detail": 6.0, "Roughness": 0.7}).outputs[0]
+            bloom = calc("MULTIPLY", calc("SUBTRACT", 1.0, calc("MULTIPLY", node("ShaderNodeMath", {0: level_, 1: 0.1}, operation="SUBTRACT").outputs[0], 1.1)), calc("SUBTRACT", 1.0, wet))
+            color = mix(color, mix(color, (0.36, 0.42, 0.40, 1), 1.0, "MULTIPLY"), wet)
+            color = mix(color, (0.46, 0.47, 0.44, 1), calc("MULTIPLY", calc("MULTIPLY", calc("SUBTRACT", crust, 0.40), 5.0), calc("ADD", calc("MULTIPLY", line, 0.75), calc("MULTIPLY", bloom, 0.16))))
+            rough = calc("SUBTRACT", rough, calc("MULTIPLY", wet, 0.4))
         color = mix(color, (*pale, 1), calc("MULTIPLY", edge, calc("MULTIPLY", v["e"], calc("SUBTRACT", 1.0, calc("MULTIPLY", root, 0.75)))))
     bsdf = node("ShaderNodeBsdfPrincipled", {"Base Color": color, "Roughness": rough, "Metallic": metal})
     if name == "Glow":
@@ -114,7 +146,7 @@ def material(key: str):
 # --------------------------------------------------------------------------
 # Shapes: every one is drawn the same in the light mesh and in the source of the maps
 # --------------------------------------------------------------------------
-def _piece(bm: bmesh.types.BMesh, family: str, root=None, weight: float = 1.0) -> list:
+def _piece(bm: bmesh.types.BMesh, family: str, root=None, weight: float = 1.0, along=None) -> list:
     """root(co) -> 1 dark root, 0 plain, -1 bright tip."""
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     if bm.calc_volume(signed=True) < 0:
@@ -123,7 +155,32 @@ def _piece(bm: bmesh.types.BMesh, family: str, root=None, weight: float = 1.0) -
         layer = bm.verts.layers.float.new("root")
         for v in bm.verts:
             v[layer] = min(1.0, max(-1.0, root(v.co)))
+    if "~k" in family:
+        _boards(bm, along)
     return S.solid(forge._object("Piece", bm, family), weight)
+
+
+def _boards(bm, along=None) -> None:
+    """UV layer "board": grain along the piece's longest direction, one tile = TILE studs, a narrow piece keeps inside one board."""
+    points = np.array([v.co for v in bm.verts])
+    centre = points.mean(0)
+    along = Vector(along if along is not None else np.linalg.svd(points - centre)[2][0]).normalized()
+    layer = bm.loops.layers.uv.new("board")
+    rng = np.random.default_rng(int(abs(centre @ (917.0, 331.0, 127.0))) % 100003)
+    lane, start = (int(rng.integers(12)) + 0.5) / 12, rng.random()
+    for f in bm.faces:
+        n = f.normal
+        if abs(n.dot(along)) > 0.8:  # sawn ends
+            side = along.orthogonal().normalized()
+            up = along.cross(side)
+        else:
+            side, up = along.cross(n).normalized(), along
+        spread_ = [(loop.vert.co - f.calc_center_median()).dot(side) for loop in f.loops]
+        narrow = max(points @ np.array(side)) - min(points @ np.array(side)) < 1.1
+        middle = f.calc_center_median() - Vector(centre) if not narrow else Vector()
+        for loop, s in zip(f.loops, spread_):
+            u = (loop.vert.co - Vector(centre)).dot(side)
+            loop[layer].uv = (u / TILE + lane, (loop.vert.co - Vector(centre)).dot(up) / TILE + start)
 
 
 def low(top: float, bottom: float):
@@ -325,7 +382,8 @@ def block(family: str, at, half, rot=(0, 0, 0), taper=(1.0, 1.0), chip: float = 
                 else:
                     points.append(c)
     move = Matrix.Translation(at) @ forge_turn(rot)
-    return _piece(_hull([move @ Vector(p) for p in points], 9), family, root, weight)
+    grain = move.to_3x3() @ Vector([float(i == int(np.argmax(half))) for i in range(3)])
+    return _piece(_hull([move @ Vector(p) for p in points], 9), family, root, weight, grain)
 
 
 _family_material = forge.family_material
