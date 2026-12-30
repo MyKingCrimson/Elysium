@@ -276,6 +276,71 @@ local function limbs()
 	end
 	for _, c in crowd do c.Parent = nil end
 end
+-- Many at once: InjuryFX and a Mend for everybody. Nothing may be built all in one frame, nothing may be lost, and no wound may blink out while its closing waits.
+local function crowds()
+	quality = 3
+	check(BuildQueue.waiting() == 0, "nothing waits at the start")
+	local made = 0 -- parts made or taken into view this frame
+	local tagged, watch = {}, nil
+	local function parts() return fxParts() end
+	InjuryFX.start()
+	for _ = 1, 260 do tick(1 / 60) end -- the pools fill while nothing happens
+	local ready = LimbMend.pooled() + WoundPieces.pooled()
+	check(ready > 100, "pools are filled ahead: " .. ready)
+	for i = 1, 14 do
+		local char = body(({ "bare", "garment", "plate", "leather" })[i % 4 + 1])
+		for _, region in LimbData.Regions do
+			char:SetAttribute("Limb_" .. region, 40) char:SetAttribute("LimbHurt_" .. region, "cut")
+		end
+		tagged[i] = char
+		InjuryFX._track(char)
+	end
+	local worst, frames, before = 0, 0, parts()
+	for _ = 1, 200 do
+		tick(1 / 60)
+		local now = parts()
+		if now > before then frames += 1 end
+		worst = math.max(worst, now - before)
+		before = now
+	end
+	local all = parts()
+	print(string.format("14 hurt bodies come near: %d parts over %d frames, at most %d in one", all, frames, worst))
+	check(worst <= 8, "at most two regions a frame: " .. worst)
+	check(BuildQueue.waiting() == 0, "and all of them come")
+	-- eight heal by themselves (24 effects are the most at once): the number on the bodies never drops before the closing marks stand there
+	for i = 1, 8 do local char = tagged[i] for _, region in { "Torso", "Head", "LeftArm" } do char:SetAttribute("Limb_" .. region, 100) end end
+	worst, before = 0, parts()
+	for _ = 1, 24 do
+		tick(1 / 60)
+		local now = parts()
+		check(now >= all - 1, "a wound blinks out: " .. now .. " of " .. all)
+		worst = math.max(worst, now - before)
+		before = now
+	end
+	print(string.format("24 wounds close at once: at most %d parts more in one frame", worst))
+	for _ = 1, 300 do tick(1 / 60) end
+	-- nine healers mend every limb
+	for _, char in tagged do for _, region in LimbData.Regions do char:SetAttribute("Limb_" .. region, 100) end end
+	for _ = 1, 300 do tick(1 / 60) end
+	check(parts() == 0, "healed bodies wear nothing: " .. parts())
+	worst, before = 0, 0
+	for i = 1, 9 do for _, region in { "LeftArm", "RightArm" } do SpellFX.regrow(tagged[i], region, 0) end end
+	for _ = 1, 40 do
+		tick(1 / 60)
+		worst = math.max(worst, parts() - before)
+		before = parts()
+	end
+	print(string.format("18 limbs mend at once: %d parts, at most %d more in one frame", before, worst))
+	check(worst <= 96, "at most two limbs a frame: " .. worst)
+	for _ = 1, 400 do tick(1 / 60) end
+	check(parts() == 0 and next(moved) == nil, "and nothing is left")
+	for _, char in tagged do check(not hiddenPart(char), "no limb stays hidden") end
+	-- gone while waiting
+	for _, char in tagged do for _, region in { "LeftArm", "RightLeg" } do SpellFX.regrow(char, region, 0) end char:SetAttribute("Limb_Torso", 40) char.Parent = nil InjuryFX._untrack(char) end
+	for _ = 1, 60 do tick(1 / 60) end
+	check(parts() == 0 and BuildQueue.waiting() == 0, "who leaves while waiting leaves nothing: " .. parts() .. ", " .. BuildQueue.waiting())
+	InjuryFX.stop()
+end
 if not DUMP then
 	sweep("drawings only", 3)
 	install()
@@ -297,7 +362,7 @@ if not DUMP then
 	check(moved and (moved - usual).Magnitude > 0.25, "a tear stays off a strap")
 	strap.CFrame = CFrame.new(moved.X, 3.8 + moved.Y, -0.75) -- a hood that turned meanwhile
 	SpellFX.mend(char, "Torso", "cut2", 0, SpellFX.holdShare(), 5)
-	tick(1 / 30)
+	tick(1 / 30) tick(1 / 30) -- it waits its turn in BuildQueue
 	check(tear() and (tear() - moved).Magnitude < 1e-3, "and is healed where it was")
 	for _ = 1, 120 do tick(1 / 30) end
 	check(fxParts() == 0, "nothing left of it")
@@ -332,6 +397,7 @@ if not DUMP then
 		char2.Parent = nil
 	end
 	limbs()
+	crowds()
 	print(string.format("pieces check: %d failures", fails))
 elseif DUMP == "wounds" then
 	install()

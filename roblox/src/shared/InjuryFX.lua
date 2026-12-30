@@ -1,6 +1,6 @@
 --!strict
 -- Purpose: shows injuries on bodies while they last (bruises, cuts, skull cracks) and closes them in view when they heal, however they heal (client).
--- Dependencies: LimbData (regions, condition), SpellFX (hold, mend), characters tagged "LimbTracked" with Limb_<Region> / LimbBroken_<Region> attributes (LimbService).
+-- Dependencies: BuildQueue, LimbData (regions, condition), SpellFX (hold, mend), characters tagged "LimbTracked" with Limb_<Region> / LimbBroken_<Region> attributes (LimbService).
 -- Public: InjuryFX.start(), InjuryFX.stop(), InjuryFX.stats() -> { characters, near }, InjuryFX.config
 
 local CollectionService = game:GetService("CollectionService")
@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local LimbData = (require :: any)(ReplicatedStorage:WaitForChild("LimbData"))
+local BuildQueue = require(ReplicatedStorage:WaitForChild("BuildQueue"))
 local SpellFX = require(ReplicatedStorage:WaitForChild("SpellFX"))
 
 local CFG = {
@@ -38,6 +39,8 @@ local TIER: { [string]: number } = { healthy = 0, bruised = 1, wounded = 2, brok
 type Body = {
 	character: Model,
 	near: boolean,
+	distance: number, -- studs from the camera at the last range check
+	waiting: { [string]: () -> () }, -- regions whose marks wait for their turn in BuildQueue; call to cancel
 	tiers: { [string]: number },
 	held: { [string]: { () -> () } },
 	looks: { [string]: { number | string } }, -- what each region wears now, so it closes as what it was
@@ -102,6 +105,22 @@ local function show(body: Body, regionId: string)
 	if #list > 0 then body.held[regionId] = list end
 end
 
+local function unwait(body: Body, regionId: string)
+	local cancel = body.waiting[regionId]
+	if cancel then cancel() end
+	body.waiting[regionId] = nil
+end
+
+-- For many regions at once: each is built when there is time for it. What is worn now stays until then.
+local function showSoon(body: Body, regionId: string)
+	unwait(body, regionId)
+	if (body.tiers[regionId] or 0) == 0 and not body.held[regionId] then return end
+	body.waiting[regionId] = BuildQueue.add(body.distance, function()
+		body.waiting[regionId] = nil
+		if bodies[body.character] == body and body.near then show(body, regionId) end
+	end)
+end
+
 -- A region's state changed. Worse: the new marks appear. Better: the old marks close in view, then what is left shows.
 local function update(body: Body, regionId: string)
 	local was = body.tiers[regionId] or 0
@@ -111,17 +130,27 @@ local function update(body: Body, regionId: string)
 	if not body.near then return end
 	local token = (body.token[regionId] or 0) + 1
 	body.token[regionId] = token
+	unwait(body, regionId)
 	local closing = 0
 	if now < was then
-		drop(body, regionId)
+		-- what is worn goes in the moment the closing marks take its place
+		local worn = body.held[regionId]
+		body.held[regionId] = nil
+		local function take()
+			for _, one in worn or {} do
+				one()
+			end
+			worn = nil
+		end
 		if not (was == 3 and CFG.Regrows[regionId]) then
 			for _, look in body.looks[regionId] or {} do
-				closing = math.max(closing, SpellFX.mend(body.character, regionId, look, 0, SpellFX.holdShare(), body.seed[regionId]) or 0)
+				closing = math.max(closing, SpellFX.mend(body.character, regionId, look, 0, SpellFX.holdShare(), body.seed[regionId], take) or 0)
 			end
 			if was == 3 and not CFG.OwnBroken[regionId] then
 				closing = math.max(closing, SpellFX.mend(body.character, regionId, 3) or 0)
 			end
 		end
+		if closing == 0 then take() end
 	else
 		-- a new injury: it sits somewhere new, and flecks fly as it lands
 		body.seed[regionId] = math.random(1, 1e6)
@@ -143,8 +172,9 @@ local function setNear(body: Body, near: boolean)
 		if near then
 			body.tiers[regionId] = tierOf(body.character, regionId)
 			body.seed[regionId] = body.seed[regionId] or math.random(1, 1e6)
-			show(body, regionId)
+			showSoon(body, regionId)
 		else
+			unwait(body, regionId)
 			body.token[regionId] = (body.token[regionId] or 0) + 1
 			drop(body, regionId)
 		end
@@ -158,6 +188,9 @@ local function untrack(character: Instance)
 	body.changed:Disconnect()
 	body.dressed:Disconnect()
 	body.near = false
+	for regionId in body.waiting do
+		unwait(body, regionId)
+	end
 	for regionId in body.held do
 		drop(body, regionId)
 	end
@@ -169,6 +202,8 @@ local function track(character: Instance)
 	body = {
 		character = character,
 		near = false,
+		distance = 0,
+		waiting = {},
 		tiers = {},
 		held = {},
 		looks = {},
@@ -184,7 +219,7 @@ local function track(character: Instance)
 			task.defer(function()
 				if bodies[character] ~= body or not body.near then return end
 				for _, regionId in LimbData.Regions do
-					show(body, regionId)
+					showSoon(body, regionId)
 				end
 			end)
 		end),
@@ -201,6 +236,7 @@ local function checkRange()
 	for character, body in bodies do
 		local root = character:FindFirstChild("HumanoidRootPart")
 		local distance = if root and root:IsA("BasePart") then (root.Position - eye).Magnitude else math.huge
+		body.distance = distance
 		if distance <= CFG.Range then
 			table.insert(inRange, { body = body, distance = distance })
 		else

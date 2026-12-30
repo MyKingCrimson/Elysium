@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 
 local SpellData = require(ReplicatedStorage:WaitForChild("SpellData"))
 local Theme = (require :: any)(ReplicatedStorage:WaitForChild("ElysiumTheme"))
+local BuildQueue = require(ReplicatedStorage:WaitForChild("BuildQueue"))
 local ObjectPool = require(ReplicatedStorage:WaitForChild("ObjectPool"))
 local SigilFX = require(ReplicatedStorage:WaitForChild("SigilFX"))
 local MendBody = require(ReplicatedStorage:WaitForChild("MendBody"))
@@ -91,6 +92,11 @@ end
 local function tooFar(position: Vector3): boolean
 	local camera = workspace.CurrentCamera
 	return camera ~= nil and (camera.CFrame.Position - position).Magnitude > CFG.MaxDistance
+end
+
+local function eyeDistance(position: Vector3): number
+	local camera = workspace.CurrentCamera
+	return if camera then (camera.CFrame.Position - position).Magnitude else 0
 end
 
 -- The ground under a character, so rings lie on it and not at hip height.
@@ -973,27 +979,33 @@ local function mendLimb(character: Model, regionId: string, delay: number)
 	local side = LimbData.Side[regionId] or 1
 	local joint = (if side < 0 then "L" else "R") .. (if isArm then "E" else "K")
 	local degrees = (if isArm then GLASS.Crooked.Arm else GLASS.Crooked.Leg) * side
+	local unasked: (() -> ())? = nil -- set while the limb waits for its turn in BuildQueue
+	local function build()
+		local live = LimbMend.new({ character = character, limbs = limbs, quality = quality, parent = fxFolder() })
+		limb = live
+		t0 = math.max(t0, os.clock()) -- it starts at its beginning, a few frames late if many heal at once
+		if quality >= 2 then
+			local made = highlightPool:take() :: Highlight
+			made.FillTransparency = 1
+			made.OutlineColor = colour(GLASS.Gold)
+			made.OutlineTransparency = 1
+			made.Adornee = live.outline
+			made.Parent = fxFolder()
+			outline = made
+		end
+	end
 	local effect: Effect
 	effect = {
 		update = function(now: number): boolean
 			if not character.Parent or not limbs[1].Parent or not limbs[2].Parent then return false end
 			local t = now - t0
 			if t < 0 then return true end
-			if t >= GLASS.Time.All then return false end
 			local live = limb
 			if not live then
-				live = LimbMend.new({ character = character, limbs = limbs, quality = quality, parent = fxFolder() })
-				limb = live
-				if quality >= 2 then
-					local made = highlightPool:take() :: Highlight
-					made.FillTransparency = 1
-					made.OutlineColor = colour(GLASS.Gold)
-					made.OutlineTransparency = 1
-					made.Adornee = live.outline
-					made.Parent = fxFolder()
-					outline = made
-				end
+				unasked = unasked or BuildQueue.add(eyeDistance(limbs[1].Position), build)
+				return t < GLASS.Time.All -- its turn never came, or it could not be made
 			end
+			if t >= GLASS.Time.All then return false end
 			live.draw(t)
 			-- the lower part stands crooked until the bands have pulled it straight
 			Layers.move(character, effect, { [joint] = { 0, 0, degrees * live.bend(t) } })
@@ -1002,6 +1014,7 @@ local function mendLimb(character: Model, regionId: string, delay: number)
 		end,
 		cleanup = function()
 			mending[key] = nil
+			if unasked then unasked() end
 			Layers.move(character, effect, nil)
 			if outline then
 				outline.Adornee = nil
@@ -1792,24 +1805,30 @@ end
 -- or an anatomical key such as "cut2" (see recipeFor).
 -- from: the share of the recipe already past, for marks that were being held on the body (see Fx.hold).
 -- seed: the same number the marks were held with, so they close where they sat.
+-- taking: takes away the marks that were held (Fx.hold). It is called in the moment the closing ones stand in their place, or when nothing plays.
 -- Returns the seconds until it is over, or nil when nothing is played.
-function Fx.mend(character: Model, regionId: string, severity: number | string, delay: number?, from: number?, seed: number?): number?
+function Fx.mend(character: Model, regionId: string, severity: number | string, delay: number?, from: number?, seed: number?, taking: (() -> ())?): number?
 	local root = rootOf(character)
 	local recipe = recipeFor(regionId, severity)
-	if not LimbData.Parts[regionId] or not root or not recipe or tooFar(root.Position) then return nil end
+	if not LimbData.Parts[regionId] or not root or not recipe or tooFar(root.Position) then
+		if taking then taking() end
+		return nil
+	end
 	local quality = level()
 	local wait = (delay or 0) - (from or 0) * recipe.Time
 	local t0 = os.clock() + wait
 	local live: { LiveMark } = {}
 	local shown = false
 	local held = from or 0
+	local late = 0 -- seconds it had to wait for its turn in BuildQueue
+	local unasked: (() -> ())? = nil
 
 	-- Marks that were worn wait for the strands of a Mend, so the stitches appear as the strands arrive. The release and
 	-- the healed limbs reach this client in either order, so this is asked every frame.
 	local function awaitStrands(now: number)
 		local land = landing[character]
 		if not from or not land or now > land then return end
-		t0 = land - MEND.CloseAt * recipe.Time
+		t0 = land - MEND.CloseAt * recipe.Time + late
 	end
 
 	-- Stitches laid by a sigil wear the spell's colour as the strands arrive, then cool to the one its layout names.
@@ -1853,6 +1872,22 @@ function Fx.mend(character: Model, regionId: string, severity: number | string, 
 			end
 		end
 		if live[1] then mendMotes(live[1].host, quality) end
+		if taking then taking() end
+	end
+
+	local function draw(u: number)
+		for _, mark in live do
+			if mark.wound then drawWound(mark, u, recipe.Time) else drawMark(mark, u) end
+		end
+	end
+
+	local asked = 0
+	local function build()
+		late = os.clock() - asked
+		if late < 0.05 then late = 0 end -- its turn came at once
+		t0 += late
+		show()
+		draw(held)
 	end
 
 	run({
@@ -1861,16 +1896,22 @@ function Fx.mend(character: Model, regionId: string, severity: number | string, 
 			awaitStrands(now)
 			local u = math.max((now - t0) / recipe.Time, held)
 			if now < t0 and held == 0 then return true end
-			if u >= 1 then return false end
-			if not shown then show() end
-			lightThread(now)
-			for _, mark in live do
-				if mark.wound then drawWound(mark, u, recipe.Time) else drawMark(mark, u) end
+			if not shown then
+				if not unasked then
+					asked = now
+					unasked = BuildQueue.add(eyeDistance(root.Position), build)
+				end
+				return now - asked < recipe.Time -- its turn never came, or it could not be made
 			end
+			if u >= 1 then return false end
+			lightThread(now)
+			draw(u)
 			tintMarks(now)
 			return true
 		end,
 		cleanup = function()
+			if unasked then unasked() end
+			if taking then taking() end
 			for _, mark in live do
 				dropMark(mark)
 			end
@@ -1976,6 +2017,11 @@ end
 
 -- InjuryFX calls this with true once it shows injuries itself; spell releases then leave the closing of marks to it.
 function Fx.setInjuriesShown(on: boolean)
+	if on and not injuriesShown then
+		-- the first copies are made while nothing happens, not in the middle of a fight
+		WoundPieces.warm(BuildQueue.idle)
+		LimbMend.warm(BuildQueue.idle)
+	end
 	injuriesShown = on
 end
 

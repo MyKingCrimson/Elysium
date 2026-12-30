@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: a broken arm or leg mending in view (client): it turns see-through, bone and cords of light grow inside, three gold bands wind round and pull it straight, skin closes, it turns solid. The hand or foot stays, so a held weapon does too.
 -- Dependencies: ElysiumTheme, ObjectPool, SpellData (Fx.Regrow.Glass), MendPieceData, the MeshParts in ReplicatedStorage.MendPieceMeshes (made by the installer), the GoldRing of WoundPieces. SpellFX owns the frame loop.
--- Public: ready() -> boolean, new(options) -> Limb { draw(t), bend(t) -> degrees, cleanup(), outline, parts }, loose(name) -> MeshPart, keep(part), pooled().
+-- Public: ready() -> boolean, warm(later), new(options) -> Limb { draw(t), bend(t) -> degrees, cleanup(), outline, parts }, loose(name) -> MeshPart, keep(part), pooled().
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -161,6 +161,18 @@ function Limbs.keep(part: BasePart): boolean
 	looseSet[part] = nil
 	poolOf(name):give(part)
 	return true
+end
+
+-- Fills the pools ahead of the first Mend, one piece at a time: later(make) runs make whenever there is time for it.
+function Limbs.warm(later: (() -> ()) -> ())
+	if not Limbs.ready() then return end
+	for name, count in CFG.Warm do
+		for _ = 1, count do
+			later(function()
+				poolOf(name):fill(1)
+			end)
+		end
+	end
 end
 
 function Limbs.pooled(): number

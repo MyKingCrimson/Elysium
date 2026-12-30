@@ -68,10 +68,13 @@ local any = { new = function(...) return { ... } end, fromScale = function(x, y)
 local UDim2, NumberSequence, NumberSequenceKeypoint, ColorSequence, NumberRange = any, any, any, any, any
 local Enum = setmetatable({}, { __index = function(_, k) return setmetatable({}, { __index = function(_, v) return k .. "." .. v end }) end })
 local Random = { new = function() return { NextNumber = function(_, a, b) return (a + b) / 2 end } end }
+local function signal() local s = { fns = {} } s.Connect = function(_, fn) table.insert(s.fns, fn) return { Disconnect = function() table.remove(s.fns, table.find(s.fns, fn)) end } end return s end
 local Inst = {}
 Inst.__index = function(self, k)
 	if k == "Parent" then return rawget(self, "_parent") end
 	if k == "LocalTransparencyModifier" then return rawget(self, "_hidden") or 0 end
+	if k == "AttributeChanged" then if not rawget(self, "_told") then rawset(self, "_told", signal()) end return self._told end
+	if k == "ChildAdded" then return { Connect = function() return { Disconnect = function() end } end } end
 	return Inst[k]
 end
 Inst.__newindex = function(self, k, v)
@@ -106,7 +109,11 @@ end
 local BASE = { Part = true, MeshPart = true, WedgePart = true }
 function Inst:IsA(class) return self.ClassName == class or (class == "BasePart" and BASE[self.ClassName] == true) or (class == "Decal" and self.ClassName == "Texture") end
 function Inst:GetAttribute(name) return self._attrs[name] end
-function Inst:SetAttribute(name, value) self._attrs[name] = value end
+function Inst:SetAttribute(name, value)
+	local old = self._attrs[name]
+	self._attrs[name] = value
+	if old ~= value and rawget(self, "_told") then for _, fn in table.clone(self._told.fns) do fn(name) end end
+end
 function Inst:Clear() end
 function Inst:Emit() end
 function Inst:Destroy() self.Parent = nil end
@@ -119,7 +126,6 @@ function Inst:Clone()
 	return copy
 end
 local os = { clock = function() return clock end }
-local function signal() local s = { fns = {} } s.Connect = function(_, fn) table.insert(s.fns, fn) return { Disconnect = function() table.remove(s.fns, table.find(s.fns, fn)) end } end return s end
 local Run = { Heartbeat = signal(), RenderStepped = signal(), PreRender = signal(), PreSimulation = signal() }
 local ReplicatedStorage = Instance.new("Folder")
 local workspace = Instance.new("Folder")
@@ -128,7 +134,9 @@ rawset(workspace, "BulkMoveTo", function(_, parts, frames) for i, p in parts do 
 rawset(workspace, "Terrain", Instance.new("Terrain"))
 local later = {}
 local task = { spawn = function(fn) fn() end, delay = function(wait, fn) table.insert(later, { clock + wait, fn }) end, defer = function(fn) fn() end }
-local game = { GetService = function(_, name) if name == "RunService" then return Run elseif name == "ReplicatedStorage" then return ReplicatedStorage end return setmetatable({}, { __index = function() return function() end end }) end }
+local Collection = { GetTagged = function() return {} end, GetInstanceAddedSignal = signal, GetInstanceRemovedSignal = signal }
+local warn = function(text) error(text) end
+local game = { GetService = function(_, name) if name == "RunService" then return Run elseif name == "ReplicatedStorage" then return ReplicatedStorage elseif name == "CollectionService" then return Collection end return setmetatable({}, { __index = function() return function() end end }) end }
 local function tick(dt)
 	clock += dt
 	for i = #later, 1, -1 do if later[i][1] <= clock then table.remove(later, i)[2]() end end

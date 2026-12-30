@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: damage with real depth on hurt bodies (torn cloth and leather, split plate, a flat ink line on skin) and the golden thread that sews it shut (client).
 -- Dependencies: ElysiumTheme, ObjectPool, SpellData (Fx.Mend.Pieces), WoundPieceData, the MeshParts in ReplicatedStorage.WoundPieceMeshes (made by the installer).
--- Public: ready() -> boolean, new(options) -> Wound { place(rel), draw(since?), light(color, settle), hide(amount), cleanup(), parts }, pooled().
+-- Public: ready() -> boolean, warm(later), new(options) -> Wound { place(rel), draw(since?), light(color, settle), hide(amount), cleanup(), parts }, pooled().
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -406,6 +406,18 @@ function Wounds.new(options: Options): Wound
 	end
 
 	return wound
+end
+
+-- Fills the pools ahead of the first fight, one piece at a time: later(make) runs make whenever there is time for it.
+function Wounds.warm(later: (() -> ()) -> ())
+	if not Wounds.ready() then return end
+	for name, count in CFG.Warm do
+		for _ = 1, count do
+			later(function()
+				poolOf(name):fill(1)
+			end)
+		end
+	end
 end
 
 function Wounds.pooled(): number

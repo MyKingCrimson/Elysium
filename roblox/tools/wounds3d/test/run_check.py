@@ -19,10 +19,12 @@ assert 'strandsLand = ' in fx
 sigil = 'local SigilFX = { ready = function() return true end, landTime = function() return 0.3 end, pooled = function() return 0 end, woundTint = function() return Color3.new(1, 1, 1), true end,\n\tthreadColours = function() return ElysiumTheme.Color.CastGold, ElysiumTheme.Color.Verdigris end }\n'
 # a body with a waist: its surface dips inside the torso's box, deepest in the middle of the part (what RaceBodies.sunk reports)
 waist = 'local WAIST = false\nlocal RaceBodies = { sunk = function(part, face, x, y) return if WAIST and part.Name == "UpperTorso" then 0.15 * (1 - math.min(1, math.abs(y) * 2)) else 0 end }\n'
+injury = read(os.path.join(SHARED, 'InjuryFX.lua')).replace('\nreturn Injury\n', '\nInjury._track, Injury._untrack = track, untrack\nreturn Injury\n')
+injury = re.sub(r'local function quality\(\): number.*?\nend\n', 'local function quality(): number return 3 end\n', injury, flags=re.S)
 dump = sys.argv[2] if '--dump' in sys.argv or '--limb' in sys.argv else None
-limb = 'local LimbData = { Regions = {}, Side = { LeftArm = -1, RightArm = 1, LeftLeg = -1, RightLeg = 1 }, Parts = {' + re.search(r'^L\.Parts = \{(.*?)^\}', read(os.path.join(SHARED, 'LimbData.lua')), flags=re.S | re.M).group(1) + '} }\n'
+limb = 'local LimbData = { Regions = { "Head", "Eyes", "Torso", "Core", "LeftArm", "RightArm", "LeftLeg", "RightLeg" }, condition = function(hp, broken) return { id = if broken or hp <= 0 then "broken" elseif hp >= 76 then "healthy" elseif hp >= 41 then "bruised" else "wounded" } end, Side = { LeftArm = -1, RightArm = 1, LeftLeg = -1, RightLeg = 1 }, Parts = {' + re.search(r'^L\.Parts = \{(.*?)^\}', read(os.path.join(SHARED, 'LimbData.lua')), flags=re.S | re.M).group(1) + '} }\n'
 code = read(os.path.join(HERE, 'stubs.luau')) + 'local quality = 3\nlocal strandsLand\nlocal DUMP = %s\n' % (('"limb"' if '--limb' in sys.argv else '"wounds"') if dump else 'nil') + theme + limb + 'local moved = {}\nlocal CharacterLayers = { move = function(_, owner, add) moved[owner] = add end, get = function() return {} end }\n' + sigil + waist \
-    + ''.join(module(n) for n in ('ObjectPool', 'SpellData', 'WoundPieceData', 'WoundPieces', 'MendBody', 'MendPieceData', 'LimbMend')) + module('SpellFX', fx) + read(os.path.join(HERE, 'check_pieces.luau'))
+    + ''.join(module(n) for n in ('ObjectPool', 'BuildQueue', 'SpellData', 'WoundPieceData', 'WoundPieces', 'MendBody', 'MendPieceData', 'LimbMend')) + module('SpellFX', fx) + module('InjuryFX', injury) + read(os.path.join(HERE, 'check_pieces.luau'))
 with tempfile.NamedTemporaryFile('w', suffix='.luau', delete=False) as f: f.write(code)
 out = subprocess.run([os.environ.get('LUAU', 'luau'), f.name], capture_output=True, text=True)
 if dump:

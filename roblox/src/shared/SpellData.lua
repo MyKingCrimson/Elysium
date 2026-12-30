@@ -601,6 +601,7 @@ local MEND = {
 		Flip = { Core = true, RightArm = true, LeftLeg = true }, -- regions whose split metal lies the other way round, so that neighbours do not show one outline twice; not for pieces with a Flap, which would hang upward
 		Low = { Head = true, Eyes = true }, -- regions that strands reach from below
 		Spare = 24, -- unused copies kept of each piece
+		Warm = { InjuryInkLine = 12, InjuryInkDot = 6, GoldStitch = 24, GoldRing = 4, TornClothEdge = 6, TornClothHole = 6, TornClothFlap = 6, TornLeatherEdge = 6, TornLeatherHole = 6, TornLeatherFlap = 4, SplitPlateEdge = 4, StabbedPlate = 3 }, -- copies made ahead, one a quiet frame
 	},
 	Sheets = { 75559387983694, 77843934621131, 136346363578823, 87304621428924, 80978553325741, 79570692131571, 119083019224869, 85729940060808 },
 	Images = {
@@ -913,6 +914,7 @@ return {
 				Lamps = 4, LampFrom = 2, LampRange = 5, LampLight = 0.6, -- lights alive at once, all without shadows
 				Crooked = { Arm = 26, Leg = 14 }, Past = 0.14, -- degrees the lower part stands off while it is broken; how far past straight it gives on the snap
 				Spare = 32,
+				Warm = { MendBand = 24, MendCord = 12, MendWedge = 6, MendBoneShaft = 4, MendBoneEnd = 4, MendSkinEdge = 8, MendLimbWalls = 4 }, -- copies made ahead: two limbs' worth, one a quiet frame
 			},
 		},
 		Mend = MEND,
