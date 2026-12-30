@@ -3,7 +3,7 @@
 --!optimize 2
 -- Purpose: a strip of finer sea that follows a hull's planks and lies over the sea's own coarser cells: the water meets her in a clean line and a raised wave hides what is behind it. Pure maths, no instances.
 -- Dependencies: ShipConfig (Lines, Skirt), ShipSim. The drawn sea is passed in as drawn(x, z) -> height, rest x, rest z, r, g, b (nil outside the fine sea), what a bow pushes up as rise(rest x, rest z) -> studs.
--- Public: new(hullId, level) -> skirt; :lay(pose, drawn, rise) -> boolean (false: no fine sea here) fills .x .y .z .nx .ny .nz .r .g .b .rx .rz .near (1 at the hull, 0 at the outer rim) of .faces (the first .solid of them are the water, all of them carry foam); :press(x, z, y) -> y puts the sea's own corners under it.
+-- Public: new(hullId, level) -> skirt; :lay(pose, drawn, rise) -> boolean (false: no fine sea here) fills .x .y .z .nx .ny .nz .r .g .b .rx .rz .near (1 at the hull, 0 at the outer rim) of .faces (the first .solid of them are the water, all but the first .hung carry foam); :press(x, z, y) -> y puts the sea's own corners under it.
 
 local ShipConfig = require("./ShipConfig")
 local ShipSim = require("./ShipSim")
@@ -36,24 +36,26 @@ function ShipSkirt.new(id: string, level: number)
 	end
 	local m, middles = #ring, line.x > 0 and { line.x, -line.x } or { 0 }
 	local corners = m * #rows * #middles
-	local faces, foamOnly = {}, {}
+	local faces, shown, foamOnly = {}, {}, {} -- the first faces hang down inside the hull: water only, foam would be seen through clear water as a white wall
 	for h = 0, #middles - 1 do
 		for r = 0, #rows - 2 do
 			for i = 0, m - 1 do
 				local a, b = h * m * #rows + r * m + i + 1, h * m * #rows + r * m + (i + 1) % m + 1
-				local into = rows[r + 2] <= C.Solid and faces or foamOnly
+				local into = if r == 0 then faces elseif rows[r + 2] <= C.Solid then shown else foamOnly
 				table.insert(into, { a, b, a + m })
 				table.insert(into, { b, b + m, a + m })
 			end
 		end
 	end
+	local hung = #faces
+	table.move(shown, 1, #shown, hung + 1, faces)
 	local solid = #faces
 	table.move(foamOnly, 1, #foamOnly, solid + 1, faces)
 	local function zeros(): { number }
 		return table.create(corners, 0)
 	end
 	return setmetatable({
-		line = line, long = line.stern - line.bow, rail = hull.deck, ring = ring, m = m, rows = rows, middles = middles, corners = corners, faces = faces, solid = solid,
+		line = line, long = line.stern - line.bow, rail = hull.deck, ring = ring, m = m, rows = rows, middles = middles, corners = corners, faces = faces, hung = hung, solid = solid,
 		x = zeros(), y = zeros(), z = zeros(), nx = zeros(), ny = table.create(corners, 1), nz = zeros(), r = zeros(), g = zeros(), b = zeros(), rx = zeros(), rz = zeros(), near = zeros(),
 		pose = nil :: any, up = table.create(m * #middles, 0), -- how high the sea stood at each place of the ring the last time, above her middle
 	}, ShipSkirt)

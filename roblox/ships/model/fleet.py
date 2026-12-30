@@ -418,7 +418,7 @@ def whiteoak():
     """Onsrun: the ship for the volcanic coast. White oak under limewash, double frames outside her planks, ends that curl like ferns, a longboat for beaches she can't reach."""
     s = Ship("whiteoak", L=50, B=15.5, D=7.6, R=13.5, sf=8.5, sa=5.5, ea=2.4, eb=.75, double=True, ra=2.6, rb=.66, stem=((0, 0), (1, 9)), stern=((0, 0), (1, 8)), kup=(9, 7), fine=(1.1, 1.0), ub=.6)
     basalt = (.36, .39, .43)
-    s.hull(11, .34, ((.52, .6), (.985, .7)), 27, paint="paintpale", tone=(.96, .86, .69), trim=basalt, band=(9, 10))
+    s.hull(11, .34, ((.52, .6), (.985, .7)), 27, paint="paintpale", tone=(.60, .58, .53), trim=basalt, band=(9, 10))
     trim, oak, fr = s.m("HullTrim", "paintpale", 25), s.m("Carving", "wood_deck", 35, (1.0, .86, .64)), s.m("Frames", "wood_deck", 25, (.66, .57, .45))
     s.deck(-24, 26, 9, 10, .9); s.deck(-46, -24, 15.4, 6, .9); s.deck(26, 46, 17, 6, 1.0)
     s.bulkhead(-24, 9, 15.4, 1); s.bulkhead(26, 9, 17, -1)
@@ -434,9 +434,9 @@ def whiteoak():
             fr.tube([s.at(a, u, sd, .95 - .75 * max(0, abs(a) - .74) / .2)[0] for a in np.linspace(-.93, .94, 24)], r * 1.35, 4, .7, up=(0, 1, 0), twist=PI / 4)
             for a in np.linspace(-.84, .86, 15): p, R = s.at(a, u, sd, 1.15 - .75 * max(0, abs(a) - .74) / .2); s.iron.box(p, (1.5 * r, 2.7 * r, .5), R)
     s.scales(.915, 40, .82, oak, -.86, .86, .2)
-    for sg, k in ((-1, 1.0), (1, .8)):  # the ferns
+    for sg, k in ((-1, 1.0), (1, .55)):  # the ferns; the one aft stays low, the captain looks over it
         P = bez([(0, -5.2, sg * 41), (0, 1.5, sg * 50), (0, 20, sg * 60.5), (0, 35 * k + 3, sg * 65), (0, 46 * k + 2, sg * 62), (0, 48 * k, sg * 56), (0, 43 * k, sg * 53.6), (0, 40.4 * k, sg * 56.4), (0, 42.6 * k, sg * 58.4)], 34)
-        W = np.interp(np.linspace(0, 1, 34), [0, .12, .45, .8, 1], [.9, 1.6, 2.0, 1.25, .6]); fr.tube(P, list(W), 8, 1.2, up=(1, 0, 0))
+        W = np.interp(np.linspace(0, 1, 34), [0, .12, .45, .8, 1], [.9, 1.6, 2.0, 1.25, .6]) * (1 if sg < 0 else .8); fr.tube(P, list(W), 8, 1.2, up=(1, 0, 0))
         oak.loft([ring(P[-1] + V(x, 0, 0), r, 9, "x") for x, r in ((-1.5, .3), (-1.2, 1.15), (1.2, 1.15), (1.5, .3))])
         L = [0.0]
         for p, q in zip(P[:-1], P[1:]): L.append(L[-1] + float(np.linalg.norm(q - p)))
@@ -470,7 +470,8 @@ def whiteoak():
     b = s.mast(18, 9, 68, 1.7, .03, bands=6)
     s.square("SailMainCourse", b, 53, 17, 19, 24, 7, CREAM, opens=(.2, .75)); s.square("SailMainTop", b, 71, 12, 16, 15, 4.4, CREAM, opens=(.75, 1))
     s.shrouds(b, 54, 19, 5, 2.2, r=.15, steps=16); s.wood.loft([ring(b(54) + V(0, dy, 0), r, 10) for dy, r in ((-.4, 2.4), (.2, 3.2), (3, 3.5), (3, 3.1), (.4, 2.6))])
-    s.line(b(70), (0, 60, -12), .14); s.line(b(72), (0, 36, 60), .15)
+    with s.falling(): s.line(b(70), (0, 60, -12), .14)
+    s.line(b(72), (0, 24.5, 62), .15)
     # the longboat, keel up on her chocks amidships: she can't be beached, so the boat is
     n0 = V(0, 14.4, 3.4); g = [[n0 + V(math.sin(t) * 3.3 * max(.04, 1 - abs(q) ** 2.6), -4.0 * (1 - math.cos(t)) + 1.2 * abs(q) ** 3, q * 9.2) for t in np.linspace(-1.35, 1.35, 9)] for q in np.linspace(-1, 1, 15)]
     k0 = len(oak.f); oak.quadgrid(g, lambda i, j: (i * .5, j * .28)); oak.facing(k0, lambda p: (p[0] * .6, 1, 0)); s.wood.tube([n0 + V(0, .15 + 1.2 * abs(q) ** 3, q * 9.4) for q in np.linspace(-1, 1, 9)], .32, 4, 1, up=(1, 0, 0), twist=PI / 4)
@@ -485,8 +486,8 @@ def whiteoak():
     s.hatch(-17.5, 9, 6, 4); s.coil((-3.6, 15.5, -28), 1.2); s.coil((9, 17.1, 30), 1.1)
     s.mended([(-.44, .58, 6.4, 1), (.26, .60, 7, 1), (.12, .30, 6, -1), (-.2, .57, 5.6, -1), (.55, .58, 5, -1)], (.62, .54, .44))
     s.wheel(29, 17, 1.0); s.wood.tube([(0, 15.4, -40.6), (0, 19.4, -41)], [.6, .45], 6, up=(0, 0, 1)); s.bow((0, 19.7, -41.2), 0, 1.1, s.m("RibBow", "wood_deck", 40))
-    s.rudder(5.6, 1.1); s.lantern(0, 25.4, 54.4, 1.4, (0, 24, 60.4)); s.places["lamp"] = (0, 27.8, 54.4)
-    s.solids = [((0, 20.6, 41), (12, 7, 8)), ((0, 11.8, 3.4), (6, 5, 17))]; s.beams = [(V(0, 14, -56), V(0, 36, -64.4), 1.9), (V(0, 36, -64.4), V(0, 47, -59), 1.4), (V(0, 47, -59), V(0, 42, -54.6), 1.0), (V(0, 14, 56), V(0, 30, 64), 1.8), (V(0, 30, 64), V(0, 38, 59), 1.3)]
+    s.rudder(5.6, 1.1); s.lantern(-6.4, 23, 52, 1.4, (-5.6, 20, 47.6)); s.places["lamp"] = (-6.4, 25.4, 52)
+    s.solids = [((0, 20.6, 41), (12, 7, 8)), ((0, 11.8, 3.4), (6, 5, 17))]; s.beams = [(V(0, 14, -56), V(0, 36, -64.4), 1.9), (V(0, 36, -64.4), V(0, 47, -59), 1.4), (V(0, 47, -59), V(0, 42, -54.6), 1.0), (V(0, 14, 56), V(0, 23, 64), 1.6), (V(0, 23, 64), V(0, 26, 57), 1.1)]
     return s
 
 
@@ -569,7 +570,7 @@ def ironside():
     s.plates([(-.3, .36, 5, 2.6, 1), (.32, .34, 4.4, 2.4, 1), (.05, .36, 5, 2.6, -1)], 1.2)
     for i, p in enumerate(((-5.5, 7.6, -30), (5.6, 7.6, -14), (-6, 7.6, 14), (5.8, 7.6, 24))): s.crate(p, 2.4, i * .6); s.barrel((p[0] * .6, 8.8, p[2] + 2.6), 1.0, 2.4)
     s.planks.box((0, 9.0, -47.6), (5.4, 2.8, 5.4)); s.bow((0, 14.4, -51), 0, .6)  # a step at the stem: from here one sees over her bulwark
-    s.hatch(-8, 7.6, 7, 7); s.wheel(35, 20, 1.0); s.rudder(6, 1.3); s.lantern(0, 27, 60.5, 1.5, (0, 21, 57)); s.places["lamp"] = (0, 29.6, 60.5)
+    s.hatch(-8, 7.6, 7, 7); s.wheel(35, 20, 1.0); s.rudder(6, 1.3); s.lantern(-7.4, 25, 60.5, 1.5, (-6.6, 21, 57)); s.places["lamp"] = (-7.4, 27.6, 60.5)
     s.solids = [((0, 16.2, -8), (22, 4.4, 74)), ((-1.6, 23.4, 47), (11, 7, 9)), ((7.4, 25, 47), (3, 11, 3))]; s.beams = [(V(0, 1, -46), V(0, -.4, -82), 3.4)]
     return s
 
@@ -632,7 +633,7 @@ def jaeger():
     beak(s, -58, 21.4, 1.36, .5)
     # the gate: a bone-shod ramp in her starboard side, a hoist over it; the catch comes in here
     for z in (-6.6, 4.6): s.wood.box((14.9, 16.4, z), (1.5, 6.5, 1.1)); s.iron.box((15.2, 14, z), (1.7, .8, 1.3))
-    p = V(15.4, 15.2, -1); s.planks.box(p + V(1.5, -5.0, 0), (.6, 9.4, 9.6), rotz(.20))
+    p = V(15.4, 15.2, -1); oak.box(p + V(1.5, -5.0, 0), (.6, 9.4, 9.6), rotz(.20))
     for z in (-4.4, -1, 2.4): s.iron.box(p + V(1.85, -5.0, z + 1), (.35, 9.6, .7), rotz(.20))
     for z in (-6.2, 4.2): s.line((15.2, 18.6, z), (18.2, 6.4, z * .8), .16)
     s.spar((4, 12, 1.5), (19, 33, -1), .62, s.wood); s.line((19, 33, -1), (18.6, 14, -1), .16); s.iron.tube([(18.6, 14, -1), (18.6, 12.4, -1), (19.6, 11.6, -1), (20.3, 12.8, -1)], [.3, .34, .3, .05], 5, up=(0, 0, 1)); s.line((19, 33, -1), (6.2, 34, 6), .13)
@@ -655,7 +656,8 @@ def jaeger():
     for n, (at, rows) in enumerate(((M[0], ((57, 19, 21, 30, 8), (80, 13.5, 17.6, 21, 5.4), (92, 8.4, 12, 11, 3))), (M[1], ((58, 13, 15, 18, 5), (77, 9, 12.2, 17, 3.6))))):
         for i, (h, wt, wb, d, q) in enumerate(rows): s.square("Sail%s%d" % ("AC"[n], i), at, h, wt, wb, d, q, WINE, yard=y, r=.045 * wt, opens=((.15, .5), (.45, .8), (.8, 1))[i])
     s.shrouds(M[0], 60, -30, 5, 2.2, r=.17, steps=18); s.shrouds(M[1], 62, 46, 4, 2.0, y=26, r=.15, steps=14)
-    for q, e in ((M[0](94), (0, 22, -98)), (M[0](62), (0, 28, -70)), (M[1](84), (0, 66, 9))): s.line(q, e, .18)
+    for q, e in ((M[0](94), (0, 22, -98)), (M[0](62), (0, 28, -70))): s.line(q, e, .18)
+    with s.falling(): s.line(M[1](84), (0, 66, 9), .18)
     s.sheet("SailJib", [M[0](88) + V(0, 0, -2), M[0](87), (0, 34, -40), (0, 27, -88)], (4, 0, 0), WINE, opens=(.5, .9)); s.sheet("SailJib2", [M[0](62) + V(0, 0, -2), M[0](61), (0, 28, -37), (0, 31, -64)], (3, 0, 0), WINE, opens=(0, .4))
     for sd in (1, -1):
         P = bez([(sd * 3, 34, 73), (sd * 9, 36, 76), (sd * 17, 42, 78), (sd * 22, 51, 76)], 8); y.tube(P, [2.2, 2.6, 2.8, 2.6, 2.1, 1.5, .8, .1], 7, .4, up=(0, 0, 1))  # the fluke over the stern
@@ -667,8 +669,8 @@ def jaeger():
     s.mended([(-.36, .50, 8, 1), (.22, .66, 7, 1), (.50, .50, 6.4, 1), (-.16, .52, 7, -1), (.40, .54, 7, -1)], (.52, .44, .42))
     for sd in (1, -1): s.bow((sd * 13.7, 23.4, 34), -sd * PI / 2, .5, y)
     s.wood.tube([(0, 10.4, 13), (0, 12.6, 13)], 1.3, 8, up=(0, 0, 1)); s.bow((0, 13.2, 13), 0, 1.0, y); s.iron.loft([ring((0, 14.2 + dy, 14.4), q, 9) for dy, q in ((-.3, .5), (.3, 1.0), (.9, 1.15), (.9, 1.0), (.4, .7))])  # the oil thrower
-    s.wheel(35, 20, 1.15, y); s.rudder(6.4, 1.2); s.bow((0, 19.6, -50), 0, 1.4, y); s.lantern(0, 40, 77, 2.0, (0, 32, 72)); s.places["lamp"] = (0, 43.4, 77)
-    s.lantern(0, 30, -106, 2.2, (0, 24, -92))
+    s.wheel(35, 20, 1.15, y); s.rudder(6.4, 1.2); s.bow((0, 19.6, -50), 0, 1.4, y); s.lantern(0, 28.5, 80, 1.8, (0, 26, 73)); s.places["lamp"] = (0, 31.6, 80)
+    s.lantern(0, 30, -106, 2.2, (0, 19.6, -92))
     s.solids = [((0, 23.7, 56), (17, 7.5, 13)), ((0, 22.4, -68), (13, 10, 20)), ((0, 21, -88), (6, 5, 24))]; s.beams = []
     return s
 

@@ -166,7 +166,7 @@ local function throw(d: Drawn, id: string)
 		if lace then
 			d.lace, d.dots = lace, buffer.create(S * S * 4)
 			d.strip = skin("Skirt", skirt.corners, solid, reach, { normals = true, colors = true })
-			d.foam = d.strip and skin("Foam", skirt.corners, skirt.faces, reach, { normals = true, alphas = true, spots = true }, lace) or nil
+			d.foam = d.strip and skin("Foam", skirt.corners, table.move(skirt.faces, skirt.hung + 1, #skirt.faces, 1, {}), reach, { normals = true, alphas = true, spots = true }, lace) or nil
 		end
 	end
 	d.thrown = thrown -- last: from now on she is drawn

@@ -25,6 +25,10 @@ const see=(m,id,L,z,y,d)=>{const c=C(m,1,L,z,y,{hull:{k:1,up:0}});return{...c,t:
 const CUT=[A('BoatCaptain',0,3.51,29.3,0,'helm'),A('BoatAesir',1.9,3.51,-3,0,'haul'),A('Fisher',0,3.51,-17.6,0,'rail'),A('SeWright',-4.7,3.51,5,P/2,'rail'),A('SeCaller',4.2,3.51,-12.5,-.6,'look'),A('BoatWoman',-4.9,3.51,15,P/2,'rail',{ph:.4})];
 const LIFT=[A('BoatWoman',0,9.65,33.8,0,'helm'),A('BoatAesir',15.6,9.65,-20.6,0,'haul',{to:[18.7,44,-26]}),A('Fisher',0,9.65,-27.6,0,'rail'),A('SeWright',-17.6,5.67,2,P/2,'rail'),A('SeCaller',9.5,9.65,-28.6,-.4,'look'),A('SeMender',-18.2,5.67,-10,P/2,'rail',{ph:.5}),A('BayMender',-5,9.65,-24,.3,'rail',{ph:.8})];
 const COG=[A('BoatCaptain',0,25.3,42.2,0,'helm'),A('BoatAesir',2.8,8.64,3,0,'haul'),A('Fisher',0,23.4,-42.4,0,'rail'),A('SeWright',-11.4,8.64,10.4,P/2,'rail'),A('SeCaller',3.4,23.4,-35.5,-.6,'look'),A('BoatWoman',-8.6,25.3,36,P/2,'rail',{ph:.4}),A('SeMender',-11.2,8.64,-14,P/2,'rail',{ph:.7})];
+// class three: people at the posts of Muster
+const OAK=[A('BoatCaptain',0,22.2,41.2,0,'helm'),A('BoatAesir',3.6,11.8,-12.6,0,'haul'),A('SeWright',-14.2,11.8,14,P/2,'rail'),A('Fisher',14.2,11.8,14,-P/2,'rail'),A('SeMender',0,20.1,-48.4,0,'rail'),A('BayMender',-7.8,11.8,2,P/2,'officer'),A('SeCaller',5.4,20.1,-38,-.6,'look'),A('BoatWoman',-14,11.8,-20,P/2,'rail',{ph:.4}),A('Fisher',-10.5,22.2,48,P/2,'rail',{ph:.7})];
+const IRON=[A('BoatCaptain',0,26.1,49.1,0,'helm'),A('SeCaller',0,13.5,-61,0,'look'),A('SeWright',3.4,26.1,72.6,P,'rail'),A('BoatAesir',-7,26.1,56,P/2,'rail'),A('Fisher',7,26.1,62,-P/2,'rail',{ph:.5}),A('BayMender',-5,26.1,43,.5,'officer')];
+const JAE=[A('BoatCaptain',0,26.1,49.3,0,'helm'),A('BoatAesir',4.4,13.6,5.4,0,'haul'),A('SeWright',-16,13.6,3.4,P/2,'rail'),A('Fisher',16,13.6,14.6,-P/2,'rail'),A('SeMender',0,20.9,-59,0,'rail'),A('BoatWoman',12.8,26.1,70,P,'rail'),A('BayMender',-9.4,13.6,20,P/2,'officer'),A('SeCaller',5,20.9,-52,-.6,'look'),A('Fisher',-13,26.1,60,P/2,'rail',{ph:.4}),A('SeWright',-15.5,13.6,-24,P/2,'rail',{ph:.7})];
 const LOCKS=(()=>{try{return JSON.parse(require('fs').readFileSync(process.env.HOME+'/w/fleet2/longship.json')).bank}catch{return[]}})();
 const BANK=sail=>({locks:LOCKS,drawn:7,sail,at:AT});
 const LONG=sail=>[A('BoatCaptain',2.7,2.16,36,0,'tiller',{hold:{hull:'Longship',sail,rudder:0}}),...(sail>1?[A('BoatAesir',1.8,2.16,4.6,0,'haul')]:[]),A('SeCaller',1.4,2.16,-32.6,-.6,'look'),...[5,4,6,3,7,2,8].flatMap((n,i)=>[1,-1].map(sd=>{const l=LOCKS[n-1]||[9,0,0],who=['SeMender','BoatWoman','Fisher','BayMender','BoatAesir'][(2*i+(sd<0))%5];return A(who,sd*(l[0]-5.7),2.16,l[2]-1.55,P,'row',{hold:{hull:'Longship',sail,rudder:0,at:AT,oar:n}})}))];
@@ -75,16 +79,26 @@ module.exports={
  see_lifter:see('lifter','Lifter',89,33.8,9.65,{crew:LIFT}),
  see_cog:see('cog','Cog',97,42.2,25.3,{crew:COG}),
  see_longship:see('longship','Longship',105,36,2.16,{bank:BANK(3),crew:LONG(3)}),
+ // class three
+ one_whiteoak:O('whiteoak','WhiteOak',{n:90,shade:150,helm:[-122,22,-100,46],at:[0,0],fov:60,dress:{crew:OAK}}),
+ one_ironside:O('ironside','Ironside',{n:90,shade:160,helm:[-134,22,-104,50],at:[0,0],fov:62,dress:{crew:IRON}}),
+ one_jaeger:O('jaeger','Jaeger',{n:90,shade:180,helm:[-160,24,-116,60],at:[-4,0],fov:62,dress:{crew:JAE}}),
+ fit_whiteoak:O('whiteoak','WhiteOak',{n:90,shade:150,helm:[-122,22,-100,46],at:[0,0],fov:60,dress:{fit:['IronBeak','PaintedEyes','IronStrakes','RedLantern'],furled:1,crew:OAK}}),
+ lost_jaeger:O('jaeger','Jaeger',{n:90,shade:180,helm:[-120,54,-150,24],at:[4,-10],fov:62,dress:{fallen:{foot:26.52,z:8.38,turn:-1.78,parts:['MastMain','IronMain','YardsMain','SailB0','SailB1','SailB2']},crew:JAE.slice(0,1).concat(JAE.slice(3))}}),
+ see_whiteoak:see('whiteoak','WhiteOak',130,41.2,22.2,{crew:OAK}),
+ see_ironside:see('ironside','Ironside',146,49.1,26.1,{crew:IRON}),
+ see_jaeger:see('jaeger','Jaeger',156,49.3,26.1,{crew:JAE}),
  // close to the timber: the same ships, another place to stand
  ctit:C('titan',1.25,601,84,44,{eye:[91,124],pitch:.12,k:2,crew:TCREW}),
 };
 
 {const E=module.exports,near=(k,from,helm,at,fov)=>{E[k]={...E[from],helm,at,fov}};
  near('near_skiff','one_skiff',[15,10,-11,2],[0,0],48);near('near_coaster','one_coaster',[-36,10,-19,6],[11,0],44);near('near_bell','one_bell',[-6,13,-30,5],[2,0],50);
+ near('near_whiteoak','one_whiteoak',[-96,26,-34,16],[44,0],46);near('near_ironside','one_ironside',[-104,24,-40,16],[50,0],46);near('near_jaeger','one_jaeger',[-128,30,-44,24],[66,0],48);
  near('near_cutter','one_cutter',[-58,13,-24,8],[31,0],44);near('near_lifter','trade_lifter',[-22,40,-58,14],[2,3],50);near('near_cog','one_cog',[74,30,-46,19],[-22,0],46);near('near_longship','one_longship',[-82,20,-26,19],[46,0],42)}
 // films of class one: N=120 frames, five seconds; two strokes, and the coaster going past
 {const E=module.exports,go=(k,v,o={})=>({...E[k],...o,long:5,ship:{...E[k].ship,v}});
- E.film_skiff=go('one_skiff',12);E.film_coaster=go('one_coaster',24);E.film_bell=go('one_bell',15);E.film_cutter=go('one_cutter',26);E.film_lifter=go('one_lifter',15);E.film_cog=go('one_cog',17);E.film_longship=go('one_longship',24);E.film_row=go('row_longship',14)}
+ E.film_skiff=go('one_skiff',12);E.film_coaster=go('one_coaster',24);E.film_bell=go('one_bell',15);E.film_cutter=go('one_cutter',26);E.film_lifter=go('one_lifter',15);E.film_cog=go('one_cog',17);E.film_longship=go('one_longship',24);E.film_whiteoak=go('one_whiteoak',22);E.film_ironside=go('one_ironside',20);E.film_jaeger=go('one_jaeger',27);E.film_row=go('row_longship',14)}
 // ships meeting the water, small to large, calm to storm: what ShipSplash throws up. STORM is the sea thread's gale.
 {const E=module.exports,STORM={sky:'MistCloudyDay',storm:1,az:215,el:38,hour:12,grey:1,rough:1.4,hemi:4.8,sunCol:'#e8ebf0',foam:[.93,.95,.96],o:{haze:[90,1700],dim:.86,toward:'#c9c3c0',away:'#6f7288',nodisc:1,warm:.35}},ROUGH={rough:.95};
  // peak: where she is and what the sea's clock says when her bow strikes hardest (found by sailing her round, scan in film/fleet/moments.luau); the scene starts `lead` seconds before
@@ -94,6 +108,7 @@ module.exports={
  E.wet_cutter=go('one_cutter',[-84,11,-46,10],[12,0],30,[3.292,101,-16657,2065],{...STORM,hull:{...E.one_cutter.hull,low:2.8}});
  E.wet_cog=go('one_cog',[-96,14,56,14],[14,0],20,[2.506,49,-14992,1686],STORM);
  E.wet_longship=go('one_longship',[-104,12,-54,9],[16,0],24,[3.292,48.2,-15043,1821],STORM);
+ E.wet_jaeger=go('one_jaeger',[-160,20,-84,22],[24,0],26,[3.292,48.2,-15043,1821],STORM);E.wet_whiteoak=go('one_whiteoak',[-130,18,-72,18],[20,0],22,[3.292,48.2,-15043,1821],STORM);E.wet_ironside=go('one_ironside',[-140,18,-74,20],[24,0],20,[3.292,48.2,-15043,1821],STORM);
  // the same from the captain's own place (ShipCamera)
  E.wet_wheel=go('see_longship',E.see_longship.helm,E.see_longship.at,24,[3.292,48.2,-15043,1821],{...STORM,az:75,el:44},{fov:70});E.wet_wheel.stick=.75;
  // the longship alone, her bow close by (30 pictures a second, a second of it four times slower), and from the captain's place
@@ -102,3 +117,7 @@ module.exports={
  E.grey_helm={...go('see_longship',E.see_longship.helm,[20,0],24,[3.292,48.2,-15043,1821],{...STORM,az:75,el:44},{fov:44,lead:2.6}),...fine,pace:[4,1,42,402],grey:1};E.grey_helm.stick=.75;E.grey_side={...go('one_longship',[-74,20,-52,1],[38,0],24,[3.292,48.2,-15043,1821],STORM,{lead:3.4,fov:44}),...fine,pace:[4,1,66,426],grey:1};
  E.hit_helm={...E.grey_helm,grey:0};E.hit_helm.stick=.75;E.hit_side={...E.grey_side,grey:0};
  E.wash_helm={...go('see_longship',E.see_longship.helm,E.see_longship.at,24,[3.292,48.2,-15043,1821],{...STORM,az:75,el:44},{fov:56,lead:2.6}),...fine,pace:[4,4,0,0]};E.wash_helm.stick=.75}
+// class three on the fine sea, so that the water meets their sides cleanly (n x c = 256, the hole the far sea leaves)
+{const E=module.exports,f={grey:0,n:120,c:6.4/3,gl:null,g:{}};for(const k in E)if(/whiteoak|ironside|jaeger/.test(k)){Object.assign(E[k],f);if(/^(one|near|see|fit)_/.test(k)){const v={whiteoak:22,ironside:20,jaeger:27}[k.split('_')[1]];E[k].ship={...E[k].ship,v};E[k].long=5}
+ // the viewer's clear water is a square of 256 studs: it goes round her fore part, where the water is thrown
+ const g=E[k].ship,m=g.v*(E[k].long||0)/2+24,on=v=>Math.floor(v/51.2+.5)*51.2;E[k].cx=on(g.x+Math.cos(g.yaw)*m);E[k].cz=on(g.z-Math.sin(g.yaw)*m)}}
