@@ -474,10 +474,10 @@ local WORN = {
 			cloth = { { "Soak", 2, 0.48, 0, -0.035, 0, B }, { "TearHole", 1, 0.28, 0, 0, 0, T }, { "Seep", 2, 0.28, 0, -0.005, 0, B } } },
 	},
 	blunt = {
-		{ plate = { { "Dent", 1, 0.21, 0, 0, 0, T } }, mail = { { "Dent", 1, 0.2, 0, 0, 0, T } }, leather = { { "Scuff", 1, 0.38, 0, 0, -10, T } }, cloth = { { "Scuff", 1, 0.38, 0, 0, -10, T } } },
-		{ plate = { { "Dent", 1, 0.31, 0, 0, 0, T } }, mail = { { "Dent", 1, 0.3, 0, 0, 0, T } }, leather = { { "Crush", 1, 0.38, 0, 0, -10, T } },
+		{ plate = { { "Dent", 1, 0.28, 0, 0, 0, T } }, mail = { { "Dent", 1, 0.2, 0, 0, 0, T } }, leather = { { "Scuff", 1, 0.38, 0, 0, -10, T } }, cloth = { { "Scuff", 1, 0.38, 0, 0, -10, T } } },
+		{ plate = { { "Dent", 1, 0.42, 0, 0, 0, T } }, mail = { { "Dent", 1, 0.3, 0, 0, 0, T } }, leather = { { "Crush", 1, 0.38, 0, 0, -10, T } },
 			cloth = { { "Crush", 1, 0.38, 0, 0, -10, T }, { "Soak", 1, 0.22, 0.025, 0, 0, B } } },
-		{ plate = { { "DentCrack", 1, 0.36, 0, 0, 0, T }, { "Seep", 2, 0.25, -0.025, -0.015, 10, B } },
+		{ plate = { { "DentCrack", 1, 0.48, 0, 0, 0, T }, { "Seep", 2, 0.25, -0.025, -0.015, 10, B } },
 			mail = { { "Dent", 1, 0.35, 0, 0, 0, T }, { "Links", 2, 0.25, 0.025, 0.01, 0, T }, { "Seep", 2, 0.25, 0.025, 0, 0, B } },
 			leather = { { "Crush", 1, 0.43, 0, 0, -10, T }, { "Soak", 1, 0.3, 0, -0.02, 0, B }, { "Hide", 1, 0.25, 0, 0, 30, T }, { "Seep", 1, 0.25, 0, 0, 30, B } },
 			cloth = { { "Crush", 1, 0.43, 0, 0, -10, T }, { "Soak", 2, 0.45, 0, -0.025, 0, B } } },
@@ -496,9 +496,9 @@ local SKIN = {
 		blunt = { { { "Egg", 1, 0.5, 0, 0, 0 } }, { { "Egg", 1, 0.5, 0, 0, 0 }, { "Split", 1, 0.4, 0, 0, -6, true } }, { { "Skull", 3, 0.66, 0, 0, 0, true } } },
 	},
 	Eyes = {
-		cut = { { { "Nick", 1, 0.5, 0, 0.15, -8 } }, { { "BlackEye", 1, 0.48, 0, 0, 0 }, { "Lac", 2, 0.3, 0, 0.15, -8, true } }, { { "Swollen", 1, 0.55, 0, 0.02, 0 } } },
-		pierce = { { { "Slit", 1, 0.14, -0.1, -0.2, 58, false, FACE_STAB } }, { { "BlackEye", 1, 0.48, 0, 0, 0 }, { "Slit", 1, 0.22, -0.1, -0.2, 58, true, FACE_STAB } }, { { "Swollen", 1, 0.55, 0, 0.02, 0 } } },
-		blunt = { { { "BlackEye", 1, 0.48, 0, 0, 0 } }, { { "BlackEye", 2, 0.5, 0, 0, 0 }, { "Split", 1, 0.24, 0, 0.17, 0, true } }, { { "Swollen", 1, 0.55, 0, 0.02, 0 } } },
+		cut = { { { "Nick", 1, 0.5, 0, 0.15, -8 } }, { { "BlackEye", 1, 0.54, 0, -0.02, 0 }, { "Lac", 2, 0.3, 0, 0.15, -8, true } }, { { "Swollen", 1, 0.62, 0, -0.03, 0 } } },
+		pierce = { { { "Slit", 1, 0.14, -0.1, -0.2, 58, false, FACE_STAB } }, { { "BlackEye", 1, 0.54, 0, -0.02, 0 }, { "Slit", 1, 0.22, -0.1, -0.2, 58, true, FACE_STAB } }, { { "Swollen", 1, 0.62, 0, -0.03, 0 } } },
+		blunt = { { { "BlackEye", 1, 0.54, 0, -0.02, 0 } }, { { "BlackEye", 2, 0.58, 0, -0.02, 0 }, { "Split", 1, 0.24, 0, 0.17, 0, true } }, { { "Swollen", 1, 0.62, 0, -0.03, 0 } } },
 	},
 	Torso = {
 		cut = { { { "Nick", 1, 0.6, 0, 0, 24 } }, { { "Lac", 1, 0.95, 0.15, 0, 24, true } }, { { "Ribs", 2, 0.95, 0, -0.1, 8 }, { "Lac", 1, 0.95, 0.15, 0, 24, true } } },
@@ -513,7 +513,7 @@ local SKIN = {
 	Arm = {
 		cut = { { { "Nick", 1, 0.62, 0, 0, 70 } }, { { "Lac", 1, 0.85, 0, 0, 78, true } }, { { "Open", 1, 0.85, 0, 0, 90, true } } },
 		pierce = { { { "Slit", 1, 0.2, 0, 0, 80 } }, { { "Slit", 2, 0.4, 0, 0, 80, true } }, { { "Open", 2, 0.9, 0, 0, 90, true } } },
-		blunt = { { { "Bruise", 1, 0.55, 0, 0, 0 }, { "Graze", 1, 0.6, 0, 0.05, 80 } }, { { "Split", 1, 0.5, 0, 0, 80, true } }, { { "Closed", 1, 0.95, 0, 0, 90 } } },
+		blunt = { { { "Bruise", 1, 0.55, 0, 0, 0 }, { "Graze", 1, 0.6, 0, 0.05, 80 } }, { { "Split", 1, 0.5, 0, 0, 80, true } }, { { "Closed", 1, 1.25, 0, 0, 90 } } },
 	},
 }
 SKIN.Leg = {
@@ -593,8 +593,8 @@ local MEND = {
 	-- bruises and scars darken dark skin instead of reading as pink or bright lines (VFX critic, Dec 17).
 	-- Layer = studs each further drawing lies higher. A drawing follows the surface: where that bends by more than Bend studs under it, it is laid as Strips
 	-- side by side (by quality level). Drawn = share of its cell a drawing fills, MostProud = studs a strip may rise to clear a ledge.
-	Drawn = { Lift = 0.018, Layer = 0.012, Bend = 0.012, Strips = { [0] = 1, 3, 5, 5 }, Drawn = 0.7, MostProud = 0.05, Thick = 0.02, Fade = 0.08, Grid = 4, FlipU = false, FlipV = false,
-		DarkSkin = { Below = 0.5, Tint = Color3.fromRGB(150, 128, 124) },
+	Drawn = { Lift = 0.018, Layer = 0.012, Bend = 0.012, Strips = { [0] = 1, 3, 5, 5 }, Drawn = 0.7, MostProud = 0.025, Thick = 0.02, Fade = 0.08, Grid = 4, FlipU = false, FlipV = false,
+		DarkSkin = { Below = 0.5, Tint = Color3.fromRGB(150, 128, 124), Better = Color3.fromRGB(168, 138, 186) },
 		-- every other skin mark is multiplied by this: keeps the ink marks grey-plum, never tan
 		SkinTint = Color3.fromRGB(214, 204, 214) },
 	-- InjurySheet1..8 (v2 to v5 drawings, Dec 17); 0 until the installer uploads them. Their normal and roughness
@@ -646,7 +646,7 @@ local MEND = {
 		Lamps = 6, LampFrom = 2, LampRange = 4, LampLight = 0.3, Needle = 0.035, NeedleSoft = 0.35, NeedleUp = 0.07, -- lights alive at once on this client, all without shadows; studs
 		Lift = 0.012, -- studs off the surface
 		CoverLeast = 0.35, -- half width a worn piece needs, as a share of the damage's length, to be what is torn
-		Overlaid = { Steps = 3, Under = 0.06, Rough = 0.12, RoughShare = 0.6, --[[ studs a point of the armour may stand off the calm line before it counts in full, and as how much of a strap ]] Hang = { UpperTorso = "Head" } }, -- Hang = pieces of another body part that hang over this one (the cape of a hood); points looked at each side of the middle of a tear for a strap on top; studs a piece may lie below the torn one and still count
+		Overlaid = { Steps = 3, Under = 0.06, Rough = 0.04, RoughShare = 0.6, Away = 0.01, --[[ Rough = studs a point of the armour may stand off the line between its neighbours before it counts in full, RoughShare = and as how much of a strap; Away = what each further place of Clear costs ]] Hang = { UpperTorso = "Head" } }, -- Hang = pieces of another body part that hang over this one (the cape of a hood); points looked at each side of the middle of a tear for a strap on top; studs a piece may lie below the torn one and still count
 		DrawnShade = 0.28, -- drawn garments and painted armour are darker than their tint (the drawing has its own shading): torn edges on them are taken this far to black
 		CurveRound = 6, -- how square armour meshes are across: 2 = a round tube, more = a flat front with rounded sides (fitted to the blocky bodies)
 		CurveMost = 0.95, -- how near the side of a curved piece damage still follows it (share of its half width)
@@ -690,13 +690,13 @@ local MEND = {
 	-- Softer bruises, swellings, grazes and dents (tools/injuries_v3/paint.py writes these lines). Used instead of the drawing of the same name as soon as
 	-- their sheets are uploaded (Sheets 9 and 10, 0 until then). The fourth number = size of the cell beside the old ones: these fill theirs. Two stages: the second fades.
 	Better = {
-		Bruise1_Fresh = { 9, 0, 0, 0.593 }, Bruise1_Closing = { 9, 1, 0, 0.593 }, Bruise2_Fresh = { 9, 2, 0, 0.531 }, Bruise2_Closing = { 9, 3, 0, 0.531 },
-		Bruise3_Fresh = { 9, 0, 1, 0.521 }, Bruise3_Closing = { 9, 1, 1, 0.521 }, BlackEye1_Fresh = { 9, 2, 1, 0.457 }, BlackEye1_Closing = { 9, 3, 1, 0.457 },
-		BlackEye2_Fresh = { 9, 0, 2, 0.473 }, BlackEye2_Closing = { 9, 1, 2, 0.473 }, Swollen1_Fresh = { 9, 2, 2, 0.506 }, Swollen1_Closing = { 9, 3, 2, 0.506 },
-		Egg1_Fresh = { 9, 0, 3, 0.483 }, Egg1_Closing = { 9, 1, 3, 0.483 }, Ribs1_Fresh = { 9, 2, 3, 0.812 }, Ribs1_Closing = { 9, 3, 3, 0.812 },
-		Ribs2_Fresh = { 10, 0, 0, 0.849 }, Ribs2_Closing = { 10, 1, 0, 0.849 }, Flank1_Fresh = { 10, 2, 0, 0.760 }, Flank1_Closing = { 10, 3, 0, 0.760 },
+		Bruise1_Fresh = { 9, 0, 0, 0.593 }, Bruise1_Closing = { 9, 1, 0, 0.593 }, Bruise2_Fresh = { 9, 2, 0, 0.529 }, Bruise2_Closing = { 9, 3, 0, 0.529 },
+		Bruise3_Fresh = { 9, 0, 1, 0.519 }, Bruise3_Closing = { 9, 1, 1, 0.519 }, BlackEye1_Fresh = { 9, 2, 1, 0.457 }, BlackEye1_Closing = { 9, 3, 1, 0.457 },
+		BlackEye2_Fresh = { 9, 0, 2, 0.473 }, BlackEye2_Closing = { 9, 1, 2, 0.473 }, Swollen1_Fresh = { 9, 2, 2, 0.504 }, Swollen1_Closing = { 9, 3, 2, 0.504 },
+		Egg1_Fresh = { 9, 0, 3, 0.483 }, Egg1_Closing = { 9, 1, 3, 0.483 }, Ribs1_Fresh = { 9, 2, 3, 0.810 }, Ribs1_Closing = { 9, 3, 3, 0.810 },
+		Ribs2_Fresh = { 10, 0, 0, 0.849 }, Ribs2_Closing = { 10, 1, 0, 0.849 }, Flank1_Fresh = { 10, 2, 0, 0.758 }, Flank1_Closing = { 10, 3, 0, 0.758 },
 		Graze1_Fresh = { 10, 0, 1, 0.535 }, Graze1_Closing = { 10, 1, 1, 0.535 }, Graze2_Fresh = { 10, 2, 1, 0.599 }, Graze2_Closing = { 10, 3, 1, 0.599 },
-		Closed1 = { 10, 0, 2, 0.717 }, Dent1 = { 10, 1, 2, 0.531 }, DentCrack1 = { 10, 2, 2, 0.436 }, Scuff1 = { 10, 3, 2, 0.579 },
+		Closed1 = { 10, 0, 2, 0.717 }, Dent1 = { 10, 1, 2, 0.543 }, DentCrack1 = { 10, 2, 2, 0.512 }, Scuff1 = { 10, 3, 2, 0.579 },
 		Crush1 = { 10, 0, 3, 0.535 },
 	} :: { [string]: { number } },
 	-- body parts whose visible surface is another part of the character: marks are laid on that one when it is there
@@ -784,6 +784,9 @@ local MEND = {
 	Clear = {
 		Torso = { { 0, 0 }, { 0, -0.2 }, { 0.32, -0.18 }, { 0.36, 0.06 }, { -0.08, 0.16 }, { 0.32, 0.2 } },
 		Core = { { 0, 0 }, { 0, 0.1 }, { -0.3, 0 }, { 0.12, 0.04 }, { -0.42, 0.06 } },
+		Arm = { { 0, 0 }, { 0, 0.15 }, { 0, -0.15 }, { 0.12, 0 }, { -0.12, 0 }, { 0, 0.28 }, { 0, -0.28 } },
+		Leg = { { 0, 0 }, { 0, 0.15 }, { 0, -0.15 }, { 0.12, 0 }, { -0.12, 0 }, { 0, 0.28 }, { 0, -0.28 } },
+		Head = { { 0, 0 }, { -0.16, 0 }, { 0.16, 0 }, { 0, 0.15 }, { 0, -0.15 }, { -0.3, 0.08 }, { -0.16, 0.2 } },
 	} :: { [string]: { { number } } },
 }
 

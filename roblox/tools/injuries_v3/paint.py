@@ -7,7 +7,7 @@ from PIL import Image
 
 S, N = 4, 1024                     # painted at 4 px per old pixel, centre in the middle
 OUT, MARGIN = 256, 7
-CORE, PLUM, HAZE = (40, 34, 50), (78, 61, 84), (102, 90, 100)    # a fresh bruise from its heart outwards
+CORE, PLUM, HAZE = (45, 35, 62), (92, 63, 104), (112, 90, 112)    # a fresh bruise from its heart outwards
 OLIVE, OLIVE_DEEP = (112, 106, 70), (92, 80, 78)                 # one on its way out
 INK, PALE = (24, 20, 26), (226, 218, 222)
 yy, xx = np.mgrid[0:N, 0:N].astype(np.float32)
@@ -80,8 +80,7 @@ def wash(c, seed, f, stage, strength=1.0, dots=1100, heart=1.0):
     big, mid, fine = noise(seed + 5, 34), noise(seed + 6, 15), noise(seed + 7, 5); grain = .82 + .36 * (fine - .5)
     f = blur(f, 1.2); f = np.where(f > .004, f, 0); there = step(f, 0, .1)
     if stage == 0:
-        c.paint(OLIVE_DEEP, step(f, .0, .3) * .26 * strength * grain)
-        c.paint(HAZE, step(f, .05, .42) * .34 * strength * grain)
+        c.paint(HAZE, step(f, .0, .42) * .46 * strength * grain)
         c.paint(PLUM, step(f + (big - .5) * .34 + (mid - .5) * .18, .2, .58) * .6 * strength * grain * there)
         c.paint(CORE, step(f + (big - .5) * .62 + (mid - .5) * .4, .42, .84) * .62 * strength * heart * grain * there)
         stipple(c, seed + 8, step(f, .1, .34) * (1 - .4 * step(f, .4, .8)) * (.04 + mid ** 3), int(dots * strength), .35, .9, alpha=.42)
@@ -117,6 +116,7 @@ def blackeye(c, s, heavy):
         c.paint(INK, line(bow(-27, 13, 25, 14, 7), 1.7) * .6); c.paint(INK, line(bow(-20, 22, 17, 23, 5), 1.2) * .34)     # folds under the swollen lid
         c.paint(PALE, blur(line(bow(-17, 18, 13, 19, 5), 3), 1.2) * .24)
 def swollen(c, s):
+    if s == 0: c.paint(PLUM, blur(step(np.hypot(X / 47, (Y - 2) / 32), 1.05, .7), 2) * .8)      # the lids hide the eye
     wash(c, 880, clip(spread(880, 64, 52, .4) * 1.25), s, 1, 800, 1.1)
     if s == 0:
         dome(c, 0, -13, 36, 17, .8); dome(c, 0, 17, 38, 18, .85); c.paint(INK, line(bow(-33, 0, 32, 2, 6), 3.2) * .9)            # both lids, and the slit between them
@@ -132,15 +132,17 @@ def graze(c, s, seed):
         c.paint(INK if s == 0 else OLIVE_DEEP, line(bow(x, y, x + ln, y + tilt, rng.normal() * 1.2, 8, .25, rng), .8 + 1.5 * rng.random() ** 2) * ((.4 + .45 * rng.random()) if s == 0 else .38))
     if s == 0: stipple(c, seed + 5, step(np.hypot(X / 52, Y / 17), 1, .3), 240, .4, 1.2, INK, .6)
 def bowl(c, seed, rx, ry, deep):
-    """A hammered hollow lit from above: the upper wall in shade, the lower wall and its lip catching light, the metal strained round it."""
-    wob = 1 + (noise(seed, 90, 2) - .5) * .34 + (noise(seed + 3, 24, 1) - .5) * .05; r = np.hypot(X / rx, Y / ry) * wob; up = -Y / ry / np.maximum(np.hypot(X / rx, Y / ry), .05); inside = step(r, 1.03, .93)
-    c.paint((30, 28, 34), inside * step(r, .2, .95) * step(up, -.35, .9) * .72 * deep); c.paint((30, 28, 34), inside * .2 * deep)
-    c.paint((255, 255, 255), inside * step(r, .3, .92) * step(-up, .0, .95) * .5 * deep)
-    c.paint((255, 255, 255), np.exp(-((r - 1.035) / .032) ** 2) * (.12 + .75 * step(up, -.1, .9)) * .55 * deep)     # the turned lip
-    c.paint((30, 28, 34), np.exp(-((r - 1.16) / .07) ** 2) * step(-up, -.1, .9) * .42 * deep)                       # its shade below
+    """A hollow beaten into a hard surface: a height field with the metal crumpled round it, lit from above. No drawn outline, or it reads as a lens of glass."""
+    t = np.arctan2(Y / ry, X / rx); wob = 1 + (noise(seed, 70, 2) - .5) * .36; r = np.hypot(X / rx, Y / ry) * wob
+    folds = np.abs(np.sin(t * 2 + (noise(seed + 2, 40) - .5) * 5 + seed)) ** .5 * step(r, .25, .8) * step(r, 1.3, .9)     # creases run from the rim inwards
+    facets = np.abs(noise(seed + 4, 26, 2) - .5) * 2
+    h = blur(-15 * step(r, 1.05, .15) + 1.7 * np.exp(-((r - 1.06) / .09) ** 2) + 1.5 * folds * step(r, 1.25, .8) + .7 * facets * step(r, 1.1, .6), .7)
+    gy, gx = np.gradient(h, 1 / S); light = -(gy * .9 + gx * .35) * -1     # y runs down: a wall that falls away from the light above is dark
+    lit, dark = clip(light * 1.25), clip(-light * 1.25); near = step(r, 1.5, 1.15)
+    c.paint((30, 28, 34), blur(step(r, 1.1, .4), 2) * .16 * deep); c.paint((30, 28, 34), step(dark, 0, .95) * near * .78 * deep); c.paint((255, 255, 255), step(lit, .12, .95) * near * .95 * deep)
     rng = np.random.default_rng(seed + 1)
-    for i in range(9):
-        x, y = rng.normal() * rx * .28, rng.normal() * ry * .28; c.paint((255, 255, 255) if i % 2 else (30, 28, 34), line(bow(x - 7, y + 2, x + 6 + 6 * rng.random(), y - 2, .6), .9) * .38)
+    for i in range(8):
+        x, y = rng.normal() * rx * .3, rng.normal() * ry * .3; c.paint((255, 255, 255) if i % 2 else (30, 28, 34), line(bow(x - 7, y + 2, x + 6 + 6 * rng.random(), y - 2, .6), .9) * .4)
 def dent(c, s): bowl(c, 1100, 46, 38, 1)
 def dentcrack(c, s):
     bowl(c, 1200, 47, 39, 1); rng = np.random.default_rng(1207)

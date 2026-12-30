@@ -45,8 +45,8 @@ class Tear:
         return base * self.taper(u) * (1 + self.rag * (.8 if lower else .6) * ragged(u * 4 + 9, self.seed + 5 * lower))
     def weights(self, u, side):
         s = self.stations
-        if u <= s[0]: k = ramp(u, -1, s[0]); return [('Rest', 1 - k), (side + '1', k)]
-        if u >= s[-1]: k = ramp(u, s[-1], 1); return [(side + str(len(s)), 1 - k), ('Rest', k)]
+        if u <= s[0]: k = ramp(u, -1, s[0]); return [('E1', 1 - k), (side + '1', k)] # the tips have bones of their own, or they would stand off a surface that falls away
+        if u >= s[-1]: k = ramp(u, s[-1], 1); return [(side + str(len(s)), 1 - k), ('E2', k)]
         for i in range(len(s) - 1):
             if u <= s[i + 1]: k = ramp(u, s[i], s[i + 1]); return [(side + str(i + 1), 1 - k), (side + str(i + 2), k)]
     def bones(self, lip=0, corner=0):
@@ -55,7 +55,7 @@ class Tear:
             for i, u in enumerate(self.stations):
                 w = self.half(u, side == 'L')
                 out.append((side + str(i + 1), (u / 2, self.centre(u) + sign * w, 0), -sign * w, lip * self.taper(u) ** .6 + (corner * self.rise(u) ** 2.2 if side == 'U' else 0))) # last: how high the edge stands here
-        return out
+        return out + [('E1', (-.5, self.centre(-1), 0), 0, 0), ('E2', (.5, self.centre(1), 0), 0, 0)]
 clean = lambda ws: [(b, k) for b, k in ws if k > 1e-4]
 
 def lips(name, t, lip, roll, rag, floor=False, corner=0):
@@ -156,7 +156,7 @@ def facets(p):
 class Rake(Tear):
     """One claw's tear: it bites in deep, then runs out thin."""
     def __init__(self, seed, low, rag, bow, slices=26):
-        super().__init__(seed, low, low * .5, (-.75, -.5, .3), rag, bow, slices); self.stations = [-.72, -.25, .4]
+        super().__init__(seed, low, low * .5, (-.75, -.5, .3), rag, bow, slices); self.stations = [-.7, -.1, .5]
     def taper(self, u): return min(1, max(0, (u + 1) / .22)) ** .7 * max(0, (1 - u) / 1.78) ** .62 if u > -1 else 0
 
 # where the four claws went: middle x, y, length, seed. The outer ones caught later and let go sooner, so no two are alike.
@@ -181,9 +181,9 @@ def claw_line(seed, n=30, wide=1):
     p = Piece(''); rows = []
     for i in range(n + 1):
         u = i / n * 2 - 1; w = .0165 * wide * (min(1, (u + 1) / .16) ** .6 * max(0, (1 - u) / 1.84) ** .75) * (1 + .5 * ragged(u * 4, seed)); y = .035 * (1 - u * u) + .014 * noise(u * 3, seed + 2) + .005 * noise(u * 11, seed + 4)
-        k = min(1.999, max(0, u + 1)); b = int(k); ws = clean([('K%d' % (b + 1), 1 - k + b), ('K%d' % (b + 2), k - b)]) # three bones, only to follow a round head or chest
+        k = min(3.999, max(0, 2 * u + 2)); b = int(k); ws = clean([('K%d' % (b + 1), 1 - k + b), ('K%d' % (b + 2), k - b)]) # five bones, only to follow a round head or chest
         rows.append([p.point((u / 2, y + s_ * w, .004 * (s_ == 0)), 1, ws) for s_ in (-1, 0, 1)])
-    p.bones = [('Rest', (0, 0, 0), 0, 0)] + [('K%d' % (i + 1), ((i - 1) / 2, 0, 0), 0, 0) for i in range(3)]
+    p.bones = [('Rest', (0, 0, 0), 0, 0)] + [('K%d' % (i + 1), ((i - 2) / 4, 0, 0), 0, 0) for i in range(5)]
     p.grid(rows); return p
 
 def teeth():
@@ -289,7 +289,7 @@ def pieces():
     stitch = [(-.05 * math.sin(math.tau * (i / 20 - .5)) + .05 * math.cos(math.pi * (i / 20 - .5)), -.5 + i / 20, .02 + .11 * math.sin(math.pi * i / 20) ** .7) for i in range(21)]
     return [lips('TornClothEdge', cloth, .042, .05, .5), hole('TornClothHole', cloth), flap('TornClothFlap', cloth),
         lips('TornLeatherEdge', hide, .036, .035, .3), hole('TornLeatherHole', hide), flap('TornLeatherFlap', hide),
-        facets(lips('SplitPlateEdge', plate, .04, .035, .4, floor=True, corner=.13)), puncture('StabbedPlate'), ink_line('InjuryInkLine'), ink_dot('InjuryInkDot'),
+        facets(lips('SplitPlateEdge', plate, .04, .035, .4, floor=True, corner=0.0585)), puncture('StabbedPlate'), ink_line('InjuryInkLine'), ink_dot('InjuryInkDot'),
         tube(Piece('GoldStitch'), stitch, .018), tube(Piece('GoldRing'), [(math.cos(a) * .5, math.sin(a) * .5, 0) for a in np.linspace(0, math.tau, 48, endpoint=False)], .02, closed=True)], \
         {'TornClothEdge': cloth, 'TornLeatherEdge': hide, 'SplitPlateEdge': plate}
 

@@ -37,9 +37,9 @@ for s in scenes:
         q = posed(p); L = np.array(p['host']).reshape(4, 4); local = (q - L[3, :3]) @ L[:3, :3].T
         key = (h['cover'], p['part'])
         if key not in cache: cache[key] = surface(h['cover'], p['part'], p['size'])
-        gap = -local[:, 2] - cache[key](local[:, 0], local[:, 1]); gap = gap[np.isfinite(gap)]
+        gap = -local[:, 2] - cache[key](local[:, 0], local[:, 1]); off = np.mean(~np.isfinite(gap)); far = np.mean(gap > .09); gap = gap[np.isfinite(gap)]
         kind = 'drawing' if p.get('img') else 'ink' if 'Ink' in p['n'] or 'Hairline' in p['n'] else 'edge' if 'Edge' in p['n'] or p['n'] == 'StabbedPlate' else 'hole' if 'Hole' in p['n'] else None
-        if kind and len(gap): rows.setdefault((re.sub('Left|Right', '', p['part']) if h['cover'] in sets else h['cover'] + ' ' + re.sub('Left|Right', '', p['part']), kind), []).append((np.median(gap), np.percentile(gap, 95), np.mean(gap < -.004), h['cover']))
+        if kind and len(gap): rows.setdefault((re.sub('Left|Right', '', p['part']) if h['cover'] in sets else h['cover'] + ' ' + re.sub('Left|Right', '', p['part']), kind), []).append((np.median(gap), np.percentile(gap, 95), np.mean(gap < -.004), off, far, h['cover'], h['cause']))
 print('%-24s %-8s %5s  %-22s %-26s %s' % ('where', 'what', 'n', 'middle (worst tenth)', '95% of it within (w. tenth)', 'share sunk in'))
 for k in sorted(rows):
-    a = np.array([r[:3] for r in rows[k]]); print('%-24s %-8s %5d  %.3f (%.3f)          %.3f (%.3f)              %.0f%%' % (*k, len(a), np.median(a[:, 0]), np.percentile(a[:, 0], 90), np.median(a[:, 1]), np.percentile(a[:, 1], 90), 100 * a[:, 2].mean()))
+    a = np.array([r[:5] for r in rows[k]]); print('%-24s %-8s %5d  %.3f (%.3f)          %.3f (%.3f)              %2.0f%%   over nothing %2.0f%%, stands off %2.0f%%' % (*k, len(a), np.median(a[:, 0]), np.percentile(a[:, 0], 90), np.median(a[:, 1]), np.percentile(a[:, 1], 90), *(100 * a[:, 2:5].mean(0))))

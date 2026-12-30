@@ -1625,12 +1625,17 @@ local function overlaid(host: BasePart, axes: { Vector3 }, def: any, pieces: { B
 	local rule = MEND.Pieces.Overlaid
 	local hits = 0
 	if under then
-		-- ledges, folds and gaps in the armour under the tear count too: it lies best where the piece is calm
-		local middle = under.near(spot.X, spot.Y)
-		for step = -rule.Steps, rule.Steps do
-			local at = spot + along * (step / rule.Steps * def.long / 2)
-			local height, other = under.at(at.X, at.Y), under.near(2 * spot.X - at.X, 2 * spot.Y - at.Y)
-			hits += if height then math.min(1, math.abs((height + other) / 2 - middle) / rule.Rough) * rule.RoughShare else 1
+		-- ledges, folds and gaps in the armour under the tear count too, over its whole width: it lies best where the piece is calm
+		local beside = up * math.cos(turn) - across * math.sin(turn)
+		local gap, tall = def.long / 2 / rule.Steps, WoundPieces.tall(def.piece) * def.long / 2
+		for row = -1, 1 do
+			for step = -rule.Steps, rule.Steps do
+				local at = spot + along * (step * gap) + beside * (row * tall)
+				local before, after = at - along * gap, at + along * gap
+				local height = under.at(at.X, at.Y)
+				-- bones bend with the surface from one to the next; what they cannot follow is a break between them
+				hits += (if height then math.min(1, math.abs((under.near(before.X, before.Y) + under.near(after.X, after.Y)) / 2 - height) / rule.Rough) * rule.RoughShare else 1) / 3
+			end
 		end
 	end
 	for step = -rule.Steps, rule.Steps do
@@ -1660,7 +1665,7 @@ local function clearOf(character: Model, regionId: string, recipe: any, armour: 
 	for hostName, hanging in MEND.Pieces.Overlaid.Hang do
 		if armour[hostName] and armour[hanging] then all[hostName] = table.move(armour[hanging], 1, #armour[hanging], #armour[hostName] + 1, table.clone(armour[hostName])) end
 	end
-	for _, place in places do
+	for index, place in places do
 		local moved = vary + Vector3.new(place[1], place[2], 0)
 		local most = 0
 		for _, def in recipe.Marks do
@@ -1672,8 +1677,9 @@ local function clearOf(character: Model, regionId: string, recipe: any, armour: 
 				if torn and materialOf(torn) == def.wear then most = math.max(most, overlaid(host, axes, def, pieces, all[hostName] or pieces, moved)) end
 			end
 		end
+		if most == 0 and index == 1 then return moved end
+		most += (index - 1) * MEND.Pieces.Overlaid.Away -- all else equal it stays where it was struck
 		if most < least then best, least = moved, most end
-		if most == 0 then break end
 	end
 	return best
 end
@@ -1886,10 +1892,13 @@ local function makeMark(character: Model, regionId: string, def: any, armour: { 
 		local card = cardPool:take() :: Part
 		card.Parent = fxFolder()
 		local tint = Color3.new(1, 1, 1)
+		local _, _, _, better = imageOf(def, if def.single then nil else "Fresh")
 		if def.tint == "cloth" and cloth then
 			tint = cloth
 		elseif def.tint == "piece" and piece then
 			tint = piece.Color:Lerp(Color3.new(1, 1, 1), MEND.Armour.BurrLighten)
+		elseif def.tint == "worn" and piece and better then
+			tint = pieceColor(piece):Lerp(Color3.new(1, 1, 1), MEND.Armour.BurrLighten) -- its lights are the beaten metal itself, as bright as a torn edge
 		elseif def.tint == "worn" and piece then
 			local own, cool = pieceColor(piece):Lerp(Color3.new(1, 1, 1), MEND.Armour.WornLighten), MEND.Armour.WornCool
 			tint = Color3.new(own.R * cool.R, own.G * cool.G, own.B * cool.B)
@@ -1904,7 +1913,10 @@ local function makeMark(character: Model, regionId: string, def: any, armour: { 
 			-- dark skin the tint goes down with the skin, squared: a fixed one was a pale patch on the darkest faces (seen in Play)
 			local skin, dark = host.Color, MEND.Drawn.DarkSkin
 			local light = 0.299 * skin.R + 0.587 * skin.G + 0.114 * skin.B
-			tint = if light < dark.Below then Color3.new(0, 0, 0):Lerp(dark.Tint, (light / dark.Below) ^ 2) else MEND.Drawn.SkinTint
+			-- the better drawings are violet through and through, so they may stay that on dark skin
+			tint = if light >= dark.Below then MEND.Drawn.SkinTint
+				elseif better then Color3.new(0, 0, 0):Lerp(dark.Better, light / dark.Below)
+				else Color3.new(0, 0, 0):Lerp(dark.Tint, (light / dark.Below) ^ 2)
 		end
 		local size: number? = nil
 		for _, stage in CARD_STAGES do

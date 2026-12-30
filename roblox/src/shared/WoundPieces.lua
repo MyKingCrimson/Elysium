@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: damage with real depth on hurt bodies (torn cloth and leather, split plate, a flat ink line on skin) and the golden thread that sews it shut (client).
 -- Dependencies: ElysiumTheme, ObjectPool, SpellData (Fx.Mend.Pieces), WoundPieceData, the MeshParts in ReplicatedStorage.WoundPieceMeshes (made by the installer).
--- Public: ready(set?) -> boolean, has(kind) -> boolean, warm(later), new(options) -> Wound { place(rel), draw(since?), light(color, settle), hide(amount), cleanup(), parts }, pooled().
+-- Public: ready(set?) -> boolean, has(kind) -> boolean, tall(kind) -> share of its length, warm(later), new(options) -> Wound { place(rel), draw(since?), light(color, settle), hide(amount), cleanup(), parts }, pooled().
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -192,6 +192,13 @@ local function seamAt(seam: { { number } }, x: number): (number, number, number)
 		end
 	end
 	return 0, 0, 0
+end
+
+-- How tall a kind of damage is, as a share of its length.
+function Wounds.tall(kindName: string): number
+	local kind = CFG.Kinds[kindName]
+	local shape = kind and Data[kind.Edge or kind.Hole or kind.Ink]
+	return if shape then shape.Size.Y / shape.Size.X else 0
 end
 
 function Wounds.new(options: Options): Wound

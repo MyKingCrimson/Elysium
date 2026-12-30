@@ -62,7 +62,7 @@ local function body(cover)
 				local piece = Instance.new("MeshPart")
 				piece.Name, piece.Size, piece.Color, piece.Transparency = m[1], m[2] * scale, COVER[cover.style], 0
 				piece.CFrame = host.CFrame * CFrame.new(m[3] * scale)
-				piece:SetAttribute("BodyPart", worn.part) piece:SetAttribute("ArmorStyle", cover.style)
+				piece:SetAttribute("BodyPart", worn.part) piece:SetAttribute("ArmorStyle", cover.style) piece:SetAttribute("ArmorColor", COVER[cover.style])
 				piece.Parent = model
 			end
 			model.Parent = armour
@@ -524,7 +524,7 @@ elseif DUMP == "wounds" or DUMP == "creature" or DUMP == "dressed" then
 		table.insert(covers, 1, "bare") table.insert(covers, 1, "dark")
 		for _, cover in covers do
 			SKIN = if cover == "dark" then Color3.fromRGB(62, 42, 34) else Color3.fromRGB(184, 128, 94)
-			for _, look in { "cut2", "cut3", "pierce3", "claw3", "bite3", "blunt1", "blunt2", "blunt3" } do
+			for _, look in { "cut2", "cut3", "pierce2", "pierce3", "claw3", "bite3", "blunt1", "blunt2", "blunt3" } do
 				for seed = 5, if type(cover) == "table" then 5 else 6 do
 					local char = body(if cover == "dark" then "bare" else cover)
 					print(string.format('#{"cover":"%s","cause":"%s","wet":"%s"}', if type(cover) == "table" then cover.name else cover, look, if seed == 5 then "dry" else "seed" .. seed))
