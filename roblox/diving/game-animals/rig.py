@@ -12,7 +12,7 @@ def whale(): return {'fore':(None,[(1,0,.4),(5,0,.5),(9,0,.7),(20,0,.6)],4.8,(1,
 def ray():
     import ray as m; w=[(a,y,float(m.zw(np.array(a),np.array(float(y))))) for a,y in ((.3,1.3),(.3,3.6),(.1,6.0),(-.6,8.6),(-2.4,11.6))]; return {'fore':(None,[(.8,0,.35),(3.8,0,.4),(6.8,0,.3)],1.5,(1,1,1),.4),'back':(None,[(-1.5,0,.2),(-4.4,0,.2),(-7.5,.4,.6),(-11,1.4,1.4),(-15,1.6,2.1),(-19,.6,2.35),(-23,-1.4,2.0),(-27.5,-2.2,.9)],1.0,(1,1,1),.35),**two({'wing':(None,w,.55,(.06,1,1),.5)})}
 def viper():
-    import viper as m; c=lambda x:(x,float(m.cy(x)),float(m.cz(x))); j=lambda x,z:tuple(m.jaw(x,0,z)); a=m.jaw(3.7,0,-.7); return {'fore':(None,[c(-1),c(1.6),(4.2,0,.95),(9,0,1.5)],1.5,(1,1,.8),.4),'back':(None,[c(-2.6),c(-5.2),c(-7.8),c(-10.4),c(-13),c(-15.6),c(-18.2),c(-20.8),c(-23.4),c(-26),c(-29.6)],1.2,(1,.7,.6),.5),'jaw':('fore',[j(.1,-.4),j(4.5,-.3)],.62,(1,1,1),.12),
+    import viper as m; c=lambda x:(x,float(m.cy(x)),float(m.cz(x))); j=lambda x,z:tuple(m.jaw(x,0,z)); a=m.jaw(3.7,0,-.7); return {'fore':(None,[c(-1),c(1.6),(4.2,0,.95),(9,0,1.5)],1.5,(1,1,.8),.4),'back':(None,[c(-2.6),c(-5.2),c(-7.8),c(-10.4),c(-13),c(-15.6),c(-18.2),c(-20.8),c(-23.4),c(-26),c(-29.6)],1.2,(1,.7,.6),.5),'jaw':('fore',[j(.1,-.4),j(4.5,-.3)],.9,(1,1,1),.12),
  'lure':('jaw',[tuple(a+V(.3,-.08,-.45)),tuple(a+V(1.9,-.3,-2.2)),tuple(a+V(3.8,-.1,-2.4)),tuple(a+V(5.6,.4,-1.3))],.10,(1,1,1),.06),'rod':('fore1',[(2.6,0,2.3),(2.2,0,4.6),(3.8,.2,6.9),(6.5,.4,7.6)],.10,(1,1,1),.06),**two({'fin':('fore1',[(3.0,1.1,-.4),(.9,4.2,-2.9)],.3,(.5,1,1),.3)})}
 def saltdrake():
     import saltdrake as m; L=m.LEG; d={'fore':(None,[(.6,0,.2),(3.2,0,.3),(5.4,0,.6),(7.0,0,1.0),(11.2,0,1.1)],2.0,(1,1,1),.4),'back':(None,[(-1.4,0,.2),(-4,.05,.3),(-6.8,.4,.45),(-9.4,1.0,.5),(-12,1.7,.5),(-14.8,2.15,.35),(-17.6,2.0,.25),(-20,1.2,.1),(-22.5,-.1,.1)],1.3,(1,.9,.6),.5),'jaw':('fore',[(6.6,0,-.3),(10.7,0,-.4)],.55,(1,.4,1),.10)}
@@ -61,7 +61,7 @@ def weights(name,T,part,N,at,W):
         m=pc==k
         if not m.any() or k==main: continue
         g=np.maximum(G[m],-.05).mean(0) if k not in small else G[m][0]; o=np.argsort(g); best=o[0]
-        if name=='kraken' and k not in small and ks[best][:3]=='arm' and np.maximum(G[m],0).mean(0)[best]>.25: keep=o[:2]      # the cloak hangs between two arms
+        if name=='kraken' and k not in small and ks[best][:3] in ('arm','whi') and np.maximum(G[m],0).mean(0)[best]>.25: keep=[i for i in o if ks[i][:3]=='arm'][:2]      # the cloak hangs between two arms
         elif body[best]: keep=np.where(body)[0]
         else: keep=[best]
         z=np.ones(len(ks),bool); z[keep]=False; r=np.where(m)[0]; D[np.ix_(r,np.where(z)[0])]=1e6

@@ -37,9 +37,9 @@ def record(L):
         th=np.linspace(0,np.pi,6); ph=np.linspace(0,2*np.pi,8,endpoint=False); Q=np.stack([np.sin(th)[:,None]*np.cos(ph),np.sin(th)[:,None]*np.sin(ph),np.cos(th)[:,None]*np.ones(8)],-1)*(1+PL.U_(-.2,.2,(6,8,1))); Q[0]=Q[0].mean(0); Q[-1]=Q[-1].mean(0)
         if L in 'MC' and max(r)<1.3: Q=Q[[0,2,3,5]][:,[0,2,3,5,6]]
         M.grid(K.V(*c)+Q*np.array(r),np.zeros((*Q.shape[:2],2)),P,close=True,cell=cell)
-    PL.rock=mod.rock=rock
+    PA=importlib.import_module('places_a'); PL.rock=mod.rock=PA.rock=rock                                    # the reef towers borrow the corals of place C
     def tube(M,ctl,paint,n=10,sides=8,*a,**k): return _tu(M,ctl,paint,n,min(sides,5) if L in 'MC' and n<6 else sides,*a,**k)
-    PL.tube=mod.tube=tube
+    PL.tube=mod.tube=PA.tube=tube
     PL.R_=np.random.default_rng(11); M=PL.new(); getattr(mod,'Mm' if L=='M' else L)(M); return out
 if __name__=='__main__':
     for L in sys.argv[1:]:
