@@ -276,18 +276,21 @@ GREEN, POUCH = K.Tone("#4B6B38", "#83A266", "#26381B", rough=0.90, metal=0.0, st
 
 
 def garden_helm():
-    """The gardener's carrying basket stands open behind her head like a tall collar; on her brow a plait of straw over a band of steel."""
-    rows = [(-0.52, 0.800, 0.800), (-0.20, 0.800, 0.805), (0.20, 0.815, 0.820), (0.60, 0.870, 0.870), (0.92, 0.960, 0.950)]
-    sides = lambda v: 16 * (1 - v)
-    shell = limb("Basket", rows, (76, 284), 2.6, us=17, vs=5, tone=V.WILLOW, at=SNUG, rims="btlr", back=True, thick=0.045, sides=sides, **V.wicker(0.19, 0.085))
+    """A low woven collar stands round the back of her head, highest just over the crown and falling to the cheeks; on her brow a plait of straw over a band of steel."""
+    zs, wide, deep = (-0.52, -0.10, 0.35, 0.65, 0.84), (0.800, 0.812, 0.845, 0.850, 0.825), (0.800, 0.812, 0.840, 0.835, 0.800)
+    top = lambda t: 0.84 - 0.86 * np.clip(np.abs(180 - t) / 112, 0, 1) ** 2.3
 
-    def edge(z, t):
-        a, b = (float(np.interp(z, [r[0] for r in rows], [r[k] for r in rows])) + 0.012 for k in (1, 2))
-        r = math.radians(t)
-        k = (abs(math.sin(r) / a) ** 2.6 + abs(math.cos(r) / b) ** 2.6) ** (-1 / 2.6)
-        return k * math.sin(r), SNUG[1] - k * math.cos(r), z
-    line = [edge(z, 76 + 16 * (1 - (z + 0.52) / 1.44)) for z in (-0.50, -0.20, 0.15, 0.50, 0.80)] + [edge(0.925, t) for t in (80, 100, 125, 152, 180, 208, 235, 260, 280)] + [edge(z, 284 - 16 * (1 - (z + 0.52) / 1.44)) for z in (0.80, 0.50, 0.15, -0.20, -0.50)]
-    parts = [shell, V.rope("Rim", line, 0.052, V.BARK, us=25, turn=0.15)]
+    def at(t, z, off=0.0):
+        a, b, r = np.interp(z, zs, wide) + off, np.interp(z, zs, deep) + off, np.radians(t)
+        k = (np.abs(np.sin(r) / a) ** 2.6 + np.abs(np.cos(r) / b) ** 2.6) ** (-1 / 2.6)
+        return np.stack(np.broadcast_arrays(k * np.sin(r), SNUG[1] - k * np.cos(r), z), -1)
+
+    def base(u, v):
+        t = 68 + 224 * u
+        return at(t, -0.52 + (top(t) + 0.52) * v)
+    shell = K.surface("Collar", base, 17, 6, V.WILLOW, thick=0.045, rims="btlr", back=True, **V.wicker(0.19, 0.085))
+    rim = [tuple(at(68.0, z, 0.010)) for z in (-0.50, -0.25)] + [tuple(at(float(t), float(top(t)) + 0.005, 0.010)) for t in np.linspace(68, 292, 17)] + [tuple(at(292.0, z, 0.010)) for z in (-0.25, -0.50)]
+    parts = [shell, V.rope("Rim", rim, 0.050, V.BARK, us=25, turn=0.15)]
     parts.append(Y.circlet("Brow", CITY, 0.270, 0.100, 0.010, 0.10, relief=lambda c: 0.012 * rim_of(c, 0.018, "bt")))
     straw = [tuple(W.skin(np.array(float(t)), np.array(0.345 - 0.10 * max(0, (abs(t) - 100) / 80)), 0.030)) for t in np.linspace(-180, 180, 25)]
     parts.append(V.rope("Straw", straw, 0.045, V.WILLOW, us=25, turn=0.13))
@@ -376,12 +379,10 @@ def nets_torso():
 
 
 def nets_pauldron():
-    """Old tin nailed on in rows, sailcloth piped along the top, a rope for the hem."""
-    rows = V.tin(0.235, 0.165)
-    up = lambda c: 1.0 * (c.P[..., 2] < 0.735)
-    plate = limb("Tin", [(0.06, 0.668, 0.668), (0.36, 0.672, 0.672), (0.60, 0.650, 0.650), (0.745, 0.600, 0.600), (0.795, 0.480, 0.480), (0.80, 0.004, 0.004)], FULL, 7, us=A.BOX, vs=[0, 0.25, 0.44, 0.58, 0.68, 1], tone=V.TIN, rims="b", back=True, thick=0.045, low=lambda th: 0.46 * A.window(th, -90, 50, 24), relief=lambda c: rows["relief"](c) * up(c), layers=lambda c, h: [(m * up(c), t) for m, t in rows["layers"](c, h)])
-    pipe = limb("Sail", [(0.700, 0.650, 0.650), (0.800, 0.590, 0.590), (0.830, 0.440, 0.440), (0.832, 0.004, 0.004)], FULL, 6, us=A.BOX, vs=[0, 0.16, 0.36, 1], tone=SAIL, rims="b", back=True, thick=0.035, relief=lambda c: 0.012 * (noise(c.P[..., 0], c.P[..., 1], 2.2, 5) - 0.5) - 0.008 * _sewn(c) * (c.v < 0.5))
-    return [Y.sleeve(SAIL), plate, pipe, shoulder_edge("Hem", 0.07, 0.695)]
+    """Old tin nailed on in rows right over the shoulder, a narrow roll of sailcloth at the neck, a rope for the hem."""
+    plate = limb("Tin", [(0.06, 0.668, 0.668), (0.36, 0.672, 0.672), (0.60, 0.650, 0.650), (0.745, 0.600, 0.600), (0.805, 0.480, 0.480), (0.812, 0.004, 0.004)], FULL, 7, us=A.BOX, vs=[0, 0.25, 0.44, 0.58, 0.68, 1], tone=V.TIN, rims="b", back=True, thick=0.045, low=lambda th: 0.46 * A.window(th, -90, 50, 24), **V.tin(0.235, 0.165, **by_top(0.77)))
+    pad = V.bar("Pad", [(-0.585, -0.56, 0.60), (-0.560, -0.44, 0.735), (-0.560, 0.0, 0.775), (-0.560, 0.44, 0.735), (-0.585, 0.56, 0.60)], 0.062, SAIL, us=9, sides=7, relief=lambda c: 0.012 * np.abs(np.sin(c.y * 22)))
+    return [Y.sleeve(SAIL), plate, pad, shoulder_edge("Hem", 0.07, 0.695)]
 
 
 def nets_bracer():
@@ -398,7 +399,7 @@ def nets_greave():
 
 # =====================================================================================
 # ===================================================================================== The wheel, the Warden of the Way
-BLUE, CANVAS = K.Tone("#35548C", "#6C88BA", "#192A4A", rough=0.88, metal=0.0, streak=0.0, mottle=0.08, edge=0.2), LINEN
+BLUE, CANVAS = K.Tone("#35548C", "#6C88BA", "#192A4A", rough=0.88, metal=0.0, streak=0.0, mottle=0.08, edge=0.2), K.Tone("#94845F", "#BCAB82", "#584C33", rough=0.92, metal=0.0, streak=0.0, mottle=0.24, edge=0.25)
 DOME = [(0.250, 0.775, 0.722), (0.46, 0.765, 0.715), (0.66, 0.690, 0.650), (0.80, 0.520, 0.500), (0.885, 0.270, 0.265), (0.91, 0.004, 0.004)]
 DOME_US = [-180, -158, -136, -114, -92, -76, -63, -50, -32, -15, 0, 15, 32, 50, 63, 76, 92, 114, 136, 158, 180]
 
@@ -425,6 +426,9 @@ def over_head(y, off, foot=-0.45):
 FACE = ((-61, -0.52), (-60, -0.25), (-58, 0.02), (-50, 0.20), (-32, 0.245), (0, 0.255), (32, 0.245), (50, 0.20), (58, 0.02), (60, -0.25), (61, -0.52))
 
 
+DUST = V.flat("#5E5036")
+
+
 def lacing(c):
     """The cover is laced shut at the back, a cord crossing from hole to hole."""
     x, z = c.P[..., 0], c.P[..., 2]
@@ -436,8 +440,8 @@ def lacing(c):
 def way_helm():
     """The cover of the wagon as a hood: canvas stretched over bent ash hoops, the first hoop round her face."""
     sag = lambda c: 0.020 * np.abs(np.sin((c.P[..., 1] - SNUG[1] + 0.02) * math.pi / 0.34)) + 0.008 * (noise(c.x, c.y, 2.2, 5) - 0.5)
-    parts = [coif("Cover", CANVAS, relief=lambda c: 0.030 - sag(c), layers=lambda c, h: [(0.95 * lacing(c), T.STRAP)])]
-    parts.append(V.bar("Hoop0", [tuple(W.skin(np.array(float(t)), np.array(z), 0.065)) for t, z in FACE], 0.050, V.OAK, us=19, sides=6))
+    parts = [coif("Cover", CANVAS, brow=0.105, relief=lambda c: 0.030 - sag(c), layers=lambda c, h: [(0.40 * smooth(0.45, 0.80, noise(c.x, c.y, 2.0, 9)) * smooth(0.55, 0.0, c.eb), DUST), (0.95 * lacing(c), T.STRAP)])]
+    parts.append(V.bar("Hoop0", [tuple(W.skin(np.array(float(t)), np.array(z - 0.075 * (abs(t) < 55)), 0.065)) for t, z in FACE], 0.050, V.OAK, us=19, sides=6))
     for i, y in enumerate((-0.19, 0.15, 0.49)):
         parts.append(V.bar(f"Hoop{i + 1}", over_head(y, 0.036), 0.036, V.OAK, us=15, sides=5))
     return parts
@@ -538,6 +542,15 @@ def bells_helm():
     us = np.unique(np.concatenate([np.linspace(0, 1, 17), [0.5]]))
     bars = lambda c: np.maximum(smooth(0.024, 0.012, np.abs(((c.u * 14) % 1) - 0.5) / 14 * 3.6), smooth(0.022, 0.010, np.abs(c.v - 0.52) * 0.30))
     parts.append(K.surface("Glass", base, us, 3, GLASS, thick=0.050, rims="btlr", back=True, relief=lambda c: 0.022 * bars(c), layers=lambda c, h: [(bars(c), LEAD)]))
+    close = (0.790, 0.26, 0.62, -0.46)  # where the vault lands on the coif, further back
+
+    def vault(u, v):
+        s = 1 - 2 * u
+        (x0, z0), (x1, z1) = gothic(s, *outer), gothic(s, *close)
+        k = v ** 1.6
+        return np.stack([x0 + (x1 - x0) * k, y0 + 0.10 + 0.50 * v + 0 * x0, z0 + (z1 - z0) * k], -1)
+    ribs = lambda c: smooth(0.020, 0.008, np.abs(((c.u * 14) % 1) - 0.5) / 14 * 3.6)
+    parts.append(K.surface("Vault", vault, us, 4, SILVER, thick=0.045, rims="btlr", back=True, relief=lambda c: 0.016 * ribs(c) + 0.012 * rim_of(c, 0.030, "bt"), layers=lambda c, h: [(0.5 * ribs(c), LEAD)]))
     for name, arch_, y, r in (("Inner", inner, 0.0, 0.040), ("Outer", outer, 0.10, 0.052)):
         line = [(float(x), y0 + y, float(z)) for x, z in (gothic(np.array(s), *arch_) for s in np.linspace(-1, 1, 17))]
         parts.append(roll(name, line, r, SILVER, us=[0, 0.12, 0.24, 0.32, 0.39, 0.45, 0.485, 0.5, 0.515, 0.55, 0.61, 0.68, 0.76, 0.88, 1], sides=6))
@@ -615,7 +628,7 @@ def blocks(up=None):
 def keep_helm():
     """A plain grey coif, an iron brow, and a shutter of iron slats over the mouth. Only the eyes are open."""
     parts = [coif("Coif", GREY, side=0.86, relief=lambda c: 0.010 * (noise(c.x, c.y, 2.2, 5) - 0.5) - 0.008 * smooth(0.012, 0.005, np.abs(c.P[..., 0]))),
-             Y.circlet("Brow", WALL, 0.265, 0.130, 0.045, 0.06, span=(-74, 74), us=13, rims="btlr", back=True, **F.riveted(0.30, 0.060, "", 0.02))]
+             Y.circlet("Brow", WALL, 0.265, 0.130, 0.018, 0.10, us=21, rims="bt", **F.riveted(0.30, 0.060, "", 0.02))]
     slat = lambda c: (c.v * 4) % 1
     parts.append(limb("Shutter", [(-0.56, 0.650, 0.690), (-0.40, 0.725, 0.745), (-0.22, 0.765, 0.765), (-0.075, 0.755, 0.750)], (-66, 66), 2.2, us=13, vs=5, sides=lambda v: 15 * (1 - v) ** 1.3, tone=SHUT, at=SNUG, rims="btlr", back=True, thick=0.04, high=lambda th: 0.045 * np.exp(-(near(th, 0) / 16) ** 2), relief=lambda c: 0.034 * smooth(0.0, 0.75, slat(c)) * smooth(1.0, 0.90, slat(c)) * smooth(0.04, 0.07, c.es), layers=lambda c, h: [(0.9 * np.maximum(smooth(0.12, 0.03, slat(c)), 0) * (c.es > 0.06), F.SOOT), (0.5 * smooth(0.06, 0.03, c.es), WALL)]))
     for s in (-1, 1):
