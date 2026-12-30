@@ -76,7 +76,7 @@ function SeaStrokes.update(self: any, t: number, ex: number, ey: number, ez: num
 		if torn then
 			wide *= 1.3
 		end
-		long = min(long, 0.9 * sqrt(max(r0 * r0 - sink * now, 400))) -- close to the hole a long one would show its corners
+		long = min(long, 0.5 * sqrt(max(r0 * r0 - sink * now, 400))) -- close to the hole a long one would show its corners
 		wide = min(wide, 0.07 * long)
 		local base = (i - 1) * points
 		for j = 1, joints do

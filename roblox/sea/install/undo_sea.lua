@@ -93,7 +93,7 @@ Config.SunlessOurs = false
 Config.Whirls = {
 	upper = {
 		x = 9770, z = 2260, reach = 2400, fade = 500, brim = 190, -- inside the brim a ship goes over
-		depth = 520, bowl = 2000, power = 3.8, wall = 60, wallWide = 110, throat = 520, -- the wall ships circle on (it leans 15 degrees at 900 studs, 28 at 600, 42 at 350), its last edge, and the fall inside it
+		depth = 520, bowl = 2000, power = 3.8, wall = 60, wallWide = 110, throat = 640, -- the wall ships circle on (it leans 15 degrees at 900 studs, 28 at 600, 42 at 350), its last edge, and the fall inside it
 		arms = 2, wind = 3, period = 72, armHigh = 15, armPull = 0.5, armFrom = 425, armTo = 2125, -- white water pulls half as hard again, the dark roads half as hard
 		front = 0.75, foamLife = 9, tailMost = 2.1, -- how wide the foam lies on an arm, seconds until it is torn to nothing, and how far round it can trail
 		ridge = { 8, 12, 18 }, ridgeHigh = 11, -- the long ridges along the arms (crests round, crests inward, period) and their height
@@ -112,7 +112,7 @@ Config.Strokes = {
 	count = 1400, joints = 8, from = 200, to = 2100, life = 16, long = { 50, 420 }, wide = { 7, 34 }, lift = 0.6, liftFar = 0.004,
 	torn = 0.3, -- this share lies along the borders of the dark roads and tears them
 	road = 0.12, calm = 0.02, most = 1, -- road: this share of the strokes runs thin and long over the dark water too
-	 near = { 50, 170 }, tone = { 0.6, 1.3 }, -- near: strokes this close to the eye fade away; tone: the water itself in the dark roads and on the arms
+	 near = { 50, 170 }, tone = { 0.95, 1.4 }, -- near: strokes this close to the eye fade away; tone: the water itself in the dark roads and on the arms
 }
 
 -- Tide. High water is TODAY'S shoreline (level 0): nothing that is dry now ever floods. The sea only draws away.
@@ -182,7 +182,7 @@ Config.Wake = { Seconds = 5, Full = 40, Open = 0.17, Hole = 22, Bite = 0.75 }
 -- Where a wave that her hull threw up falls back: seconds it stays white, least fall that shows, share at which a fall has eased,
 -- its middle out from the keel (beams) and forward (lengths), half length (lengths), half width (beams) from a small to a full fall.
 Config.Churn = {
-	Seconds = 5, Least = 0.08, Ease = 0.5, Out = 0.75, Ahead = 0.08, Long = 0.44, Wide = { 0.4, 1.15 }, Spread = 0.7,
+	Seconds = 5, Least = 0.08, Ease = 0.5, Out = 0.75, Ahead = -0.06, Long = 0.44, Wide = { 0.4, 1.15 }, Spread = 0.7,
 	White = 0.92, Hole = 11, Most = 24,
 }
 
@@ -1405,7 +1405,9 @@ end
 -- The dish without its arms, r studs from the middle: a long slope, a wall that steepens to the brim, and the fall behind it.
 function SeaWhirl.dish(w: Whirl, r: number): number
 	local k = clamp(1 - (r - w.brim) / (w.bowl - w.brim), 0, 1)
-	return -w.depth * k ^ w.power - w.wall * exp(-max(r - w.brim, 0) / w.wallWide) - w.throat * max(1 - r / w.brim, 0) ^ 0.7
+	local over = 1 - r / w.brim
+	over = 0.5 * (over + sqrt(over * over + 0.02)) -- the edge is round, so the water bends over it instead of breaking
+	return -w.depth * k ^ w.power - w.wall * exp(-max(r - w.brim, 0) / w.wallWide) - w.throat * over ^ 1.1
 end
 
 -- -pi..pi
@@ -2098,7 +2100,7 @@ function SeaStrokes.update(self: any, t: number, ex: number, ey: number, ez: num
 		if torn then
 			wide *= 1.3
 		end
-		long = min(long, 0.9 * sqrt(max(r0 * r0 - sink * now, 400))) -- close to the hole a long one would show its corners
+		long = min(long, 0.5 * sqrt(max(r0 * r0 - sink * now, 400))) -- close to the hole a long one would show its corners
 		wide = min(wide, 0.07 * long)
 		local base = (i - 1) * points
 		for j = 1, joints do
@@ -2912,8 +2914,9 @@ local function wakeAt(ships: { any }, x: number, z: number): number
 			local ax, az = -math.sin(ship.yaw), -math.cos(ship.yaw) -- the bow looks along -Z
 			local ahead, side = dx * ax + dz * az, math.abs(dx * az - dz * ax)
 			local go = min(ship.speed / WAKE.Full, 1)
+			local touch = if ship.fore then 1 - smooth((ahead - ship.fore - 2) / 6) else 1 -- no white water ahead of where the hull meets the sea
 			local e = sqrt((ahead / (ship.length * 0.54)) ^ 2 + (side / (ship.beam * 0.75)) ^ 2)
-			foam = max(foam, (1 - smooth(math.abs(e - 1) / 0.45)) * (0.55 + 0.4 * max(go, ship.slam or 0)))
+			foam = max(foam, touch * (1 - smooth(math.abs(e - 1) / 0.45)) * (0.55 + 0.4 * max(go, ship.slam or 0)))
 			local behind = -ahead + ship.length * 0.35
 			if behind > 0 then
 				local arm = ship.beam * 0.45 + behind * WAKE.Open
@@ -2923,7 +2926,7 @@ local function wakeAt(ships: { any }, x: number, z: number): number
 				local churn = (1 - smooth(side / arm)) * 0.6
 				-- it opens in holes, wider with age, so the water shows through; the churned middle goes first
 				local whole = smooth(math.noise(x / WAKE.Hole, z / WAKE.Hole, 5.3) * 1.5 + 1.2 - WAKE.Bite * gone)
-				foam = max(foam, go * age * whole * max(ridge, churn * (0.4 + 0.6 * age)))
+				foam = max(foam, touch * go * age * whole * max(ridge, churn * (0.4 + 0.6 * age)))
 			end
 		end
 	end
@@ -2998,7 +3001,7 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 				tone *= (1 + (TURNING[1] + (TURNING[2] - TURNING[1]) * road - 1) * turning) * Whirl.light(WHIRL, r)
 				-- a ridge has a dark face and light in its upper edge
 				local ridge, face = Whirl.ridge(WHIRL, x, z, t, minL)
-				tone *= 1 + (0.55 * smooth((ridge - 0.35) / 0.5) - 0.5 * smooth(0.45 - ridge * 0.6 + 0.4 * face)) * turning * (0.4 + 0.6 * road)
+				tone *= 1 + (0.55 * smooth((ridge - 0.35) / 0.5) - 0.34 * smooth(0.45 - ridge * 0.6 + 0.4 * face)) * turning * (0.4 + 0.6 * road)
 			end
 			-- the three steps: which one this corner stands in, its border straying like a brush
 			local full = max(look[13], 1)

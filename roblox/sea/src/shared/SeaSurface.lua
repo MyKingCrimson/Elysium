@@ -225,8 +225,9 @@ local function wakeAt(ships: { any }, x: number, z: number): number
 			local ax, az = -math.sin(ship.yaw), -math.cos(ship.yaw) -- the bow looks along -Z
 			local ahead, side = dx * ax + dz * az, math.abs(dx * az - dz * ax)
 			local go = min(ship.speed / WAKE.Full, 1)
+			local touch = if ship.fore then 1 - smooth((ahead - ship.fore - 2) / 6) else 1 -- no white water ahead of where the hull meets the sea
 			local e = sqrt((ahead / (ship.length * 0.54)) ^ 2 + (side / (ship.beam * 0.75)) ^ 2)
-			foam = max(foam, (1 - smooth(math.abs(e - 1) / 0.45)) * (0.55 + 0.4 * max(go, ship.slam or 0)))
+			foam = max(foam, touch * (1 - smooth(math.abs(e - 1) / 0.45)) * (0.55 + 0.4 * max(go, ship.slam or 0)))
 			local behind = -ahead + ship.length * 0.35
 			if behind > 0 then
 				local arm = ship.beam * 0.45 + behind * WAKE.Open
@@ -236,7 +237,7 @@ local function wakeAt(ships: { any }, x: number, z: number): number
 				local churn = (1 - smooth(side / arm)) * 0.6
 				-- it opens in holes, wider with age, so the water shows through; the churned middle goes first
 				local whole = smooth(math.noise(x / WAKE.Hole, z / WAKE.Hole, 5.3) * 1.5 + 1.2 - WAKE.Bite * gone)
-				foam = max(foam, go * age * whole * max(ridge, churn * (0.4 + 0.6 * age)))
+				foam = max(foam, touch * go * age * whole * max(ridge, churn * (0.4 + 0.6 * age)))
 			end
 		end
 	end
@@ -311,7 +312,7 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 				tone *= (1 + (TURNING[1] + (TURNING[2] - TURNING[1]) * road - 1) * turning) * Whirl.light(WHIRL, r)
 				-- a ridge has a dark face and light in its upper edge
 				local ridge, face = Whirl.ridge(WHIRL, x, z, t, minL)
-				tone *= 1 + (0.55 * smooth((ridge - 0.35) / 0.5) - 0.5 * smooth(0.45 - ridge * 0.6 + 0.4 * face)) * turning * (0.4 + 0.6 * road)
+				tone *= 1 + (0.55 * smooth((ridge - 0.35) / 0.5) - 0.34 * smooth(0.45 - ridge * 0.6 + 0.4 * face)) * turning * (0.4 + 0.6 * road)
 			end
 			-- the three steps: which one this corner stands in, its border straying like a brush
 			local full = max(look[13], 1)

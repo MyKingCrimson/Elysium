@@ -88,7 +88,7 @@ Config.SunlessOurs = false
 Config.Whirls = {
 	upper = {
 		x = 9770, z = 2260, reach = 2400, fade = 500, brim = 190, -- inside the brim a ship goes over
-		depth = 520, bowl = 2000, power = 3.8, wall = 60, wallWide = 110, throat = 520, -- the wall ships circle on (it leans 15 degrees at 900 studs, 28 at 600, 42 at 350), its last edge, and the fall inside it
+		depth = 520, bowl = 2000, power = 3.8, wall = 60, wallWide = 110, throat = 640, -- the wall ships circle on (it leans 15 degrees at 900 studs, 28 at 600, 42 at 350), its last edge, and the fall inside it
 		arms = 2, wind = 3, period = 72, armHigh = 15, armPull = 0.5, armFrom = 425, armTo = 2125, -- white water pulls half as hard again, the dark roads half as hard
 		front = 0.75, foamLife = 9, tailMost = 2.1, -- how wide the foam lies on an arm, seconds until it is torn to nothing, and how far round it can trail
 		ridge = { 8, 12, 18 }, ridgeHigh = 11, -- the long ridges along the arms (crests round, crests inward, period) and their height
@@ -107,7 +107,7 @@ Config.Strokes = {
 	count = 1400, joints = 8, from = 200, to = 2100, life = 16, long = { 50, 420 }, wide = { 7, 34 }, lift = 0.6, liftFar = 0.004,
 	torn = 0.3, -- this share lies along the borders of the dark roads and tears them
 	road = 0.12, calm = 0.02, most = 1, -- road: this share of the strokes runs thin and long over the dark water too
-	 near = { 50, 170 }, tone = { 0.6, 1.3 }, -- near: strokes this close to the eye fade away; tone: the water itself in the dark roads and on the arms
+	 near = { 50, 170 }, tone = { 0.95, 1.4 }, -- near: strokes this close to the eye fade away; tone: the water itself in the dark roads and on the arms
 }
 
 -- Tide. High water is TODAY'S shoreline (level 0): nothing that is dry now ever floods. The sea only draws away.
@@ -177,7 +177,7 @@ Config.Wake = { Seconds = 5, Full = 40, Open = 0.17, Hole = 22, Bite = 0.75 }
 -- Where a wave that her hull threw up falls back: seconds it stays white, least fall that shows, share at which a fall has eased,
 -- its middle out from the keel (beams) and forward (lengths), half length (lengths), half width (beams) from a small to a full fall.
 Config.Churn = {
-	Seconds = 5, Least = 0.08, Ease = 0.5, Out = 0.75, Ahead = 0.08, Long = 0.44, Wide = { 0.4, 1.15 }, Spread = 0.7,
+	Seconds = 5, Least = 0.08, Ease = 0.5, Out = 0.75, Ahead = -0.06, Long = 0.44, Wide = { 0.4, 1.15 }, Spread = 0.7,
 	White = 0.92, Hole = 11, Most = 24,
 }
 

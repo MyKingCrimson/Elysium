@@ -34,7 +34,9 @@ end
 -- The dish without its arms, r studs from the middle: a long slope, a wall that steepens to the brim, and the fall behind it.
 function SeaWhirl.dish(w: Whirl, r: number): number
 	local k = clamp(1 - (r - w.brim) / (w.bowl - w.brim), 0, 1)
-	return -w.depth * k ^ w.power - w.wall * exp(-max(r - w.brim, 0) / w.wallWide) - w.throat * max(1 - r / w.brim, 0) ^ 0.7
+	local over = 1 - r / w.brim
+	over = 0.5 * (over + sqrt(over * over + 0.02)) -- the edge is round, so the water bends over it instead of breaking
+	return -w.depth * k ^ w.power - w.wall * exp(-max(r - w.brim, 0) / w.wallWide) - w.throat * over ^ 1.1
 end
 
 -- -pi..pi
