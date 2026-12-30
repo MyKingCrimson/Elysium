@@ -43,3 +43,6 @@ After the user's words of 24 December (Abzû, Sea of Thieves; subtle, never quit
 - The colours a ship sees are set on the parts and their SurfaceAppearance; whether that tints the imported pictures must be seen in Studio.
 - A pass is saved once SeaFavourService.pass exists (leviathans, PR 72); before that it lasts for the visit.
 - No sounds of its own, except that everything is muffled under water.
+
+## The seventeen places and nine animals (Dec 30)
+`game-animals/all.sh`, `game-places/all.sh` bake them; `out_luau.py` writes `DivePlaces.lua` and `SeaAnimalMoves.lua`; `pack.py OUT` writes the 26 .glb files and glow pictures; `arrange.py OUT` writes the arranger and `UPLOADS.md`. Tests: `offline-tests/run.py` (whole film), `motion_fixture.py`, `arrange_test.py`. Studio: `game-places/STUDIO-TURN.md`.

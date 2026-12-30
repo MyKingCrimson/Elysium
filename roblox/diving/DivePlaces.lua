@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: the seventeen places under the sea: where each lies, its water, lamps, falling sand, fish, animals, and the path of the camera that films it (data only, written by game-places/out_luau.py).
 -- Dependencies: none. The meshes are ReplicatedStorage.DivePlaces.Place_<letter>.
--- Public: .List, .ById (letter), .near(x, z, reach) -> Place?, .floor(x, z, bed) -> y (the ground under a place, a little lower than its own)
+-- Public: .List, .ById (letter), .on() -> are its models in the game, .near(x, z, reach) -> Place?, .floor(x, z, bed) -> y (the ground under a place, a little lower than its own)
 
 local function hex(s: string): Color3
 	return Color3.fromHex(s)
@@ -139,6 +139,13 @@ Places.ById = {} :: { [string]: Place }
 for _, place in Places.List do
 	place.cf = CFrame.new(place.x, place.y, place.z) * CFrame.Angles(0, place.yaw, 0)
 	Places.ById[place.id] = place
+end
+
+-- Are the models in the game? Until they are, the older dive sites stand.
+local ready = false
+function Places.on(): boolean
+	ready = ready or game:GetService("ReplicatedStorage"):FindFirstChild("DivePlaces") ~= nil
+	return ready
 end
 
 function Places.near(x: number, z: number, reach: number): Place?

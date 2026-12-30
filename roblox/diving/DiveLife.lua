@@ -32,7 +32,7 @@ function Life.home(i: number, j: number): Home
 	local cell = LIFE.Cell
 	local x, z = (i + 0.2 + 0.6 * hash(i, j)) * cell, (j + 0.2 + 0.6 * hash(j + 5, i)) * cell
 	local home: Home = { jellies = {}, bed = -math.huge }
-	if not Sea.covers(x, z) then
+	if not Sea.covers(x, z) or Sites.kept(x, z, 20) then
 		return home
 	end
 	local bed = Sites.floor(x, z, Sea.bed(x, z))
@@ -364,7 +364,7 @@ local function tone(under: boolean, now: number, eye: Vector3)
 		end
 	end
 	local site = Sites.near(eye.X, eye.Z, LIFE.Near)
-	if site and site.glow then
+	if site and site.glow and not Sites.kept(site.x, site.z, 0) then
 		for i = 1, math.min(LIFE.Glows, #site.glow) do -- a light without a source looks wrong: few of them, each exactly on its own corals
 			local g = site.glow[i]
 			local x, z = Sites.place(site, g.x, g.z)
@@ -407,7 +407,7 @@ local function lamps(eye: Vector3, level: number)
 		end
 	end
 	local site = Sites.near(eye.X, eye.Z, LIFE.LightRange)
-	if site and site.glow then
+	if site and site.glow and not Sites.kept(site.x, site.z, 0) then
 		for _, g in site.glow do
 			local x, z = Sites.place(site, g.x, g.z)
 			offer(Vector3.new(x, site.floor + g.y + 2, z), 20, g.tint)

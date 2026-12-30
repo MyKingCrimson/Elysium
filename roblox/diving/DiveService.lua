@@ -15,6 +15,8 @@ local set = ReplicatedStorage:WaitForChild("Diving")
 local Config = require(set:WaitForChild("DiveConfig")) :: any
 local Rules = require(set:WaitForChild("DiveRules")) :: any
 local Sites = require(set:WaitForChild("DiveSites")) :: any
+local Places = require(set:WaitForChild("DivePlaces")) :: any
+local Moves = require(set:WaitForChild("SeaAnimalMoves")) :: any
 local Items = require(set:WaitForChild("DiveItems")) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
 local SeaClock = require(ReplicatedStorage:WaitForChild("SeaClock")) :: any
@@ -30,6 +32,7 @@ type Diver = {
 	under: boolean, wet: boolean, depth: number, region: string,
 	stone: boolean, lamp: number, taken: number, dry: number, packAt: number, tellAt: number, lureAt: number, leapt: number,
 	last: Vector3, tokens: number, holding: { [any]: number },
+	spared: number?, -- while a film is made (F2) the water does no harm until then
 }
 type Eel = { x: number, y: number, z: number, part: BasePart, at: number, ready: number, aim: Vector3, reach: number }
 type Awake = { site: any, seen: number, finds: { [number]: Model }, eels: { Eel } }
@@ -289,7 +292,7 @@ local function swim(player: Player, dt: number, now: number)
 		attribute(d.char, "DiveStone", nil)
 	end
 	local harm = Rules.step(s, env, dt)
-	if harm > 0 then
+	if harm > 0 and os.clock() > (d.spared or 0) then
 		d.human.Health -= harm * d.human.MaxHealth
 	end
 	lampOf(d, now)
@@ -812,6 +815,9 @@ function ASKS.stone(_, d) -- let go of it
 	attribute(d.char, "DiveStone", nil)
 end
 
+function ASKS.filmed(_, d)
+	d.spared = nil
+end
 function ASKS.board(player, d)
 	local ships = neighbour("ShipService")
 	if not ships or not ships.board then
@@ -917,6 +923,36 @@ function ADMIN.beast(_, d, kind)
 	ReplicatedStorage:SetAttribute("DiveBeast", kind)
 	ReplicatedStorage:SetAttribute("DiveBeastAt", d.root.Position + d.root.CFrame.LookVector * 30)
 	return "It goes round ahead of you, if its model is in the game."
+end
+function ADMIN.place(_, d, id)
+	local place = Places.ById[id]
+	if not place then
+		return "No such place."
+	end
+	d.char:PivotTo(CFrame.new(place.cf * (place.film.swim + Vector3.new(0, 6, 0))))
+	d.rules.breath = Rules.full(d.rules)
+	d.tellAt = 0
+	return if Places.on() then ("%s, %d studs down."):format(place.name, -place.y) else place.name .. ": its model is not in the game yet."
+end
+local calls = 0
+function ADMIN.animal(_, d, kind)
+	if type(kind) ~= "string" or not Moves[kind] then
+		return "No such animal."
+	end
+	calls += 1
+	ReplicatedStorage:SetAttribute("DiveAnimalAt", d.root.Position + d.root.CFrame.LookVector * 32)
+	ReplicatedStorage:SetAttribute("DiveAnimal", kind .. calls)
+	return "It swims ahead of you for two minutes and strikes now and then, if its model is in the game."
+end
+function ADMIN.film(player, d, which)
+	if which ~= "all" and not Places.ById[which] then
+		return "No such place."
+	end
+	d.spared = os.clock() + 60 + #Places.List * (Places.Film + 20)
+	if remote then
+		remote:FireClient(player, "film", which)
+	end
+	return "Filming. Backspace breaks it off; the frame rates stand in the output."
 end
 function ADMIN.guard(player, _, args)
 	local kind = type(args) == "table" and args.kind

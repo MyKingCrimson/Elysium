@@ -107,7 +107,7 @@ end
 function SeaAnimal.turns(name: string, t: number, act: number?): { { number } }
 	local kind = kindOf(name)
 	local data = kind.data
-	local out: { { number } } = table.create(#data.names)
+	local out = {} :: { { number } }
 	for i = 1, #data.names do
 		out[i] = { 0, 0, 0 }
 	end
@@ -191,12 +191,13 @@ function SeaAnimal.new(name: string, parent: Instance, size: number?): Animal?
 	end
 	-- the bones may rest turned, depending on how the file came in: every turn is made in the animal's own axes
 	local rig = mesh:FindFirstChild("Rig", true) :: Bone
-	local origin = mesh.CFrame:ToObjectSpace(CFrame.new(rig.WorldPosition) * mesh.CFrame.Rotation)
+	local own = mesh.CFrame * CFrame.Angles(0, math.rad(tonumber(mesh:GetAttribute("Turn")) or 0), 0) -- the arranger saw whether the import turned it round
+	local origin = mesh.CFrame:ToObjectSpace(CFrame.new(rig.WorldPosition) * own.Rotation)
 	local bones: { Bone }, rest: { CFrame } = {}, {}
 	for i, bone in kind.data.names do
 		local b = mesh:FindFirstChild(bone, true) :: Bone
 		bones[i] = b
-		rest[i] = mesh.CFrame:ToObjectSpace(b.WorldCFrame).Rotation
+		rest[i] = own:ToObjectSpace(b.WorldCFrame).Rotation
 	end
 	local back = origin:Inverse()
 	model.Parent = parent

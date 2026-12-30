@@ -1,6 +1,6 @@
 --!strict
 -- Purpose: your own body in the water: reads keys, pad and touch, asks DiveMove how to move, drives the root; and the swimming pose of every swimmer.
--- Dependencies: DiveMove, DiveRules, SwimPose, DiveSites, DiveLook, DiveScene, DiveHud, Sea, SeaClock, Parkour.Local, DiveRemote. Called by the sea's SeaClient.
+-- Dependencies: DiveMove, DiveRules, SwimPose, DiveSites, DiveLook, DiveScene, DiveHud, DiveFilm, Sea, SeaClock, Parkour.Local, DiveRemote. Called by the sea's SeaClient.
 -- Public: start(), step(dt), isSwimming(), reaching() -> hands at a find?, pose(char, root, dt) -> pose? (CombatClient, for Locomotion), view (what the screen parts read).
 
 local Players = game:GetService("Players")
@@ -17,6 +17,7 @@ local Sites = require(here:WaitForChild("DiveSites")) :: any
 local Look = require(here:WaitForChild("DiveLook")) :: any
 local Scene = require(here:WaitForChild("DiveScene")) :: any
 local Hud = require(here:WaitForChild("DiveHud")) :: any
+local Film = require(here:WaitForChild("DiveFilm")) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
 local SeaClock = require(ReplicatedStorage:WaitForChild("SeaClock")) :: any
 local M, CLIMB = Config.Move, Config.Climb
@@ -345,6 +346,14 @@ function Client.step(dt: number)
 	local char = player.Character
 	local human = char and char:FindFirstChildOfClass("Humanoid")
 	local root = human and human.RootPart
+	if Film.running() then
+		if root and human and human.Health > 0 then
+			Film.step(dt, root)
+		else
+			Film.stop()
+		end
+		return
+	end
 	if not char or not human or not root or human.Health <= 0 or human.Sit or root.Anchored then
 		leave()
 		Hud.step(dt, view)
@@ -470,6 +479,9 @@ end
 
 function Client.pose(char: Model, root: BasePart, dt: number): any
 	local own = char == player.Character
+	if own and Film.running() then
+		return Film.pose(dt)
+	end
 	if own and not driver or not own and char:GetAttribute("SeaSwim") ~= true then -- your own body needs no word from the server
 		return nil
 	end
@@ -506,6 +518,20 @@ end
 
 ---------------------------------------------------------------------- start
 
+local function film(which: string)
+	local char = player.Character
+	local human = char and char:FindFirstChildOfClass("Humanoid")
+	local root = human and human.RootPart
+	if char and human and root and not human.Sit and human.Health > 0 then
+		leave()
+		hold(true)
+		Film.start(which, char, root, SeaClock.now(), function()
+			remote:FireServer("filmed")
+			hold(false)
+		end)
+	end
+end
+
 local function heard(what: string, a: any, ...: any)
 	if what == "state" then
 		rules.breath, rules.cold, rules.greased, rules.wort, rules.vigor = a.breath, a.cold, a.greased, a.wort, a.vigor
@@ -513,6 +539,8 @@ local function heard(what: string, a: any, ...: any)
 		ruleEnv.breath, ruleEnv.cold, ruleEnv.press = a.boons[1], a.boons[2], a.boons[3]
 		view.taken = a.taken
 		Scene.kit(a.kit)
+	elseif what == "film" then
+		film(a)
 	elseif what == "bite" then
 		Hud.warn("It let go. This time.")
 	end
@@ -539,6 +567,10 @@ function Client.start()
 		end,
 	})
 	UserInputService.InputBegan:Connect(function(key, processed)
+		if Film.running() and (key.KeyCode == Enum.KeyCode.Backspace or key.KeyCode == Enum.KeyCode.ButtonB or key.UserInputType == Enum.UserInputType.Touch) then
+			Film.stop()
+			return
+		end
 		if processed or not driver then
 			return
 		end

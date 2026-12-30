@@ -17,7 +17,6 @@ local Eel = require(here:WaitForChild("DiveEel")) :: any
 local Life = require(here:WaitForChild("DiveLife")) :: any
 local Beasts = require(here:WaitForChild("DiveBeasts")) :: any
 local Place = require(here:WaitForChild("DivePlace")) :: any
-local Places = require(here:WaitForChild("DivePlaces")) :: any
 local LOOK, EEL, LIFT = Config.Look, Config.Eel, Config.Lift
 
 local Scene = {}
@@ -169,7 +168,7 @@ local function plant(i: number, j: number): Plant?
 	end
 	local x, z = (i + hash(j, i)) * WEED.Cell, (j + hash(i + 7, j)) * WEED.Cell
 	local y = bed(x, z)
-	if y > -9 or y < WEED.Deepest then
+	if y > -9 or y < WEED.Deepest or Sites.kept(x, z, 0) then
 		return nil
 	end
 	local parts = table.remove(spare)
@@ -260,11 +259,12 @@ local function shadesOf(model: Model): { Shade }
 end
 
 local function shadeSites(under: boolean, now: number)
-	for _, site in Sites.Sites do
-		local model = standing[site.id]
-		if not model then
-			continue
+	for model in shades do
+		if not model.Parent then
+			shades[model] = nil
 		end
+	end
+	local function shade(model: Model, site: any) -- site: x, floor, z
 		local s = shades[model]
 		if not s then
 			s = { list = shadesOf(model), last = nil }
@@ -278,6 +278,15 @@ local function shadeSites(under: boolean, now: number)
 				one.set(Life.fromAbove(one.own, one.glows, site.x, one.y, site.z, under, now))
 			end
 		end
+	end
+	for _, site in Sites.Sites do
+		local model = standing[site.id]
+		if model then
+			shade(model, site)
+		end
+	end
+	for _, l in Place.all() do
+		shade(l.model, l.spot)
 	end
 end
 
@@ -307,7 +316,7 @@ local function stepSites(eye: Vector3)
 		return
 	end
 	for _, site in Sites.Sites do
-		local near = not Places.On and (site.x - eye.X) ^ 2 + (site.z - eye.Z) ^ 2 < (site.radius + LOOK.Range) ^ 2
+		local near = not Sites.kept(site.x, site.z, 0) and (site.x - eye.X) ^ 2 + (site.z - eye.Z) ^ 2 < (site.radius + LOOK.Range) ^ 2
 		local model = standing[site.id]
 		if near and not model then
 			local light = Quality.GetLevel() <= LOOK.LightUpTo and models:FindFirstChild(site.model .. "_Low")
@@ -550,11 +559,11 @@ function Scene.step(dt: number, now: number, under: boolean)
 	if finds then
 		stepLifts(finds, now)
 	end
+	Place.step(dt, now, eye, under) -- also on land: that is where a place is put away
 	if not Sea.covers(eye.X, eye.Z) or eye.Y > 60 then
 		return
 	end
 	stepFloor(eye, under, now)
-	Place.step(dt, now, eye, under)
 	Life.step(dt, now, under)
 	Beasts.step(dt, now, under)
 	if under then

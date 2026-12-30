@@ -14,9 +14,12 @@ local PATCHES = {}
 table.insert(NEW, { path = 'ReplicatedStorage.Diving', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: the folder of the diving system; requiring it gives the tables other systems read.
--- Dependencies: its children DiveConfig, DiveItems, DiveSites.
--- Public: .Config, .Items, .Sites.
-return { Config = require(script:WaitForChild("DiveConfig")), Items = require(script:WaitForChild("DiveItems")), Sites = require(script:WaitForChild("DiveSites")) }
+-- Dependencies: its children DiveConfig, DiveItems, DiveSites, DivePlaces, SeaAnimalMoves.
+-- Public: .Config, .Items, .Sites, .Places, .Animals (kind -> movement).
+return {
+	Config = require(script:WaitForChild("DiveConfig")), Items = require(script:WaitForChild("DiveItems")), Sites = require(script:WaitForChild("DiveSites")),
+	Places = require(script:WaitForChild("DivePlaces")), Animals = require(script:WaitForChild("SeaAnimalMoves")),
+}
 ]=] })
 table.insert(NEW, { path = 'ReplicatedStorage.Diving.DiveConfig', class = 'ModuleScript', source = [=[
 --!strict
@@ -912,10 +915,1282 @@ end
 
 return SwimPose
 ]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.Diving.DivePlaces', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: the seventeen places under the sea: where each lies, its water, lamps, falling sand, fish, animals, and the path of the camera that films it (data only, written by game-places/out_luau.py).
+-- Dependencies: none. The meshes are ReplicatedStorage.DivePlaces.Place_<letter>.
+-- Public: .List, .ById (letter), .on() -> are its models in the game, .near(x, z, reach) -> Place?, .floor(x, z, bed) -> y (the ground under a place, a little lower than its own)
+
+local function hex(s: string): Color3
+	return Color3.fromHex(s)
+end
+
+export type Place = any
+local Places = {}
+Places.Radius, Places.Edge, Places.Film, Places.Mid = 125, 120, 13, 5.5 -- studs a place fills, studs until the sea's own bed; seconds a place is filmed; the second at which everything stands as in the picture
+Places.List = {
+	{
+		id = "A", name = "The Drowned Street", x = -10340, y = -34, z = -1180, yaw = 0.35, sink = 1.62, site = "street",
+		water = { near = 54, far = 120, tones = { hex("#dcdcae"), hex("#a5b890"), hex("#648872"), hex("#3f635b") }, light = 0.8, sun = 2.9, sunTone = hex("#fff3d8"), shaft = hex("#fff6c4"), shafts = 9, mote = hex("#fff7cf") },
+		fish = { { at = Vector3.new(6, 24, -34), n = 42, spread = Vector3.new(9, 2.4, 4), back = hex("#e9b35a"), belly = hex("#b06a2a"), long = 1.5, yaw = 2.9 }, { at = Vector3.new(-22, 24, -14), n = 20, spread = Vector3.new(5, 1.6, 3), back = hex("#e9b35a"), belly = hex("#b06a2a"), long = 1.3, yaw = 0 } },
+		animals = { { kind = "cobbleshark", at = CFrame.new(1, 0.9, 13, 0.78801, 0, -0.61566, 0, 1, 0, 0.61566, 0, 0.78801), size = 1, drift = Vector3.new(0, 0, 0) } },
+		film = { from = Vector3.new(23.884, 18, 54.075), to = Vector3.new(-0.705, 13.735, 44.022), look = Vector3.new(0, 8.5, -10), view = 41.112, swim = Vector3.new(4, 15, 9), drift = Vector3.new(-4.648, -0.73, 1.692) },
+	},
+	{
+		id = "B", name = "The Wine Barge", x = -9842, y = -58, z = 2895, yaw = -0.7, sink = 2.366, site = "barge",
+		water = { near = 60, far = 112, tones = { hex("#ccb8ae"), hex("#988a99"), hex("#5a5873"), hex("#2c3049") }, light = 0.72, sun = 2.5, sunTone = hex("#ffe2b8"), mist = { tone = hex("#4d3f63"), high = 4.6, strong = 0.72 }, shaft = hex("#ffe6bd"), shafts = 8, mote = hex("#ffe6bd") },
+		lamps = { { Vector3.new(26.847, 13.72, 2.148), hex("#ffc06a"), 19, 0.6 } }, -- where, tone, reach, strength
+		fish = { { at = Vector3.new(24, 31, -6), n = 26, spread = Vector3.new(7, 2, 3), back = hex("#f0c890"), belly = hex("#a06a6a"), long = 1.4, yaw = 3 } },
+		animals = { { kind = "kraken", at = CFrame.new(-15, 21, 3, 0.96863, -0.13613, -0.20791, 0.13917, 0.99027, 0, 0.20589, -0.02894, 0.97815), size = 1, drift = Vector3.new(-2.345, -0.118, -0.498) } },
+		film = { from = Vector3.new(12.986, 24, 64.666), to = Vector3.new(-9.654, 19.921, 50.756), look = Vector3.new(0, 15, -8), view = 40.493, swim = Vector3.new(9, 22, 12), drift = Vector3.new(-5.876, -0.627, 1.036) },
+	},
+	{
+		id = "C", name = "The Pearl Gardens", x = 14420, y = -62, z = -7180, yaw = 0, sink = 2.137, site = "gardens",
+		water = { near = 62, far = 132, tones = { hex("#c3e4d9"), hex("#7dbab2"), hex("#437f85"), hex("#21505b") }, light = 0.72, sun = 2, sunTone = hex("#fffbe8"), shaft = hex("#ffffff"), shafts = 9, mote = hex("#ffffff") },
+		lamps = { { Vector3.new(-18.121, 3.7, 33.592), hex("#fff2dc"), 9.02, 0.6 }, { Vector3.new(-2.38, 2.43, 13.137), hex("#fff2dc"), 9.02, 0.6 }, { Vector3.new(62.271, 3.2, -9.183), hex("#fff2dc"), 9.02, 0.6 }, { Vector3.new(-11.593, 2.742, -25.339), hex("#fff2dc"), 9.02, 0.6 }, { Vector3.new(57.847, 3.126, -26.636), hex("#fff2dc"), 9.02, 0.6 }, { Vector3.new(12.673, 3.59, -45.543), hex("#fff2dc"), 9.02, 0.6 }, { Vector3.new(-14.649, 2.412, 0.002), hex("#fff2dc"), 5.94, 0.6 }, { Vector3.new(79.383, 2.229, -44.401), hex("#fff2dc"), 5.94, 0.6 }, { Vector3.new(-80.862, 2.316, -62.164), hex("#fff2dc"), 5.94, 0.6 }, { Vector3.new(-15.857, 2.283, -65.808), hex("#fff2dc"), 5.94, 0.6 }, { Vector3.new(49.25, 3.059, -64.111), hex("#fff2dc"), 5.94, 0.6 }, { Vector3.new(48.3, 1.931, 18.629), hex("#fff2dc"), 3.74, 0.6 }, { Vector3.new(36.751, 2.437, 1.112), hex("#fff2dc"), 3.74, 0.6 }, { Vector3.new(-51.65, 2.359, -11.54), hex("#fff2dc"), 3.74, 0.6 }, { Vector3.new(-63.525, 2.575, -30.11), hex("#fff2dc"), 3.74, 0.6 }, { Vector3.new(-63.107, 2.673, -45.049), hex("#fff2dc"), 3.74, 0.6 }, { Vector3.new(105.007, 1.609, -64.45), hex("#fff2dc"), 3.74, 0.6 } }, -- where, tone, reach, strength
+		fish = { { at = Vector3.new(-24, 33, -30), n = 46, spread = Vector3.new(10, 2.6, 4), back = hex("#ffd36a"), belly = hex("#d98a3a"), long = 1.5, yaw = 0 }, { at = Vector3.new(30, 38, -36), n = 32, spread = Vector3.new(8, 2.2, 4), back = hex("#ff9d62"), belly = hex("#c25a30"), long = 1.5, yaw = 3.1 } },
+		animals = { { kind = "ray", at = CFrame.new(5, 14, 4, 0.8808, -0.26116, -0.39496, 0.06976, 0.8966, -0.4373, 0.46833, 0.35762, 0.80794), size = 1, drift = Vector3.new(5.296, 0.147, 2.816) } },
+		film = { from = Vector3.new(16, 30, 60), to = Vector3.new(-7.2, 24.253, 47.294), look = Vector3.new(0, 11, -14), view = 41.112, swim = Vector3.new(-20, 16, 8), drift = Vector3.new(5.607, -0.627, -2.041) },
+	},
+	{
+		id = "D", name = "The Broken Jaeger", x = 6120, y = -89, z = -3890, yaw = 0.5, sink = 2.275, site = "jaeger",
+		water = { near = 62, far = 112, tones = { hex("#ada083"), hex("#7a6f58"), hex("#46443a"), hex("#222722") }, light = 0.72, sun = 2.3, sunTone = hex("#ffe6bd"), shaft = hex("#f1d9a8"), shafts = 5, mote = hex("#e8d9bb") },
+		lamps = { { Vector3.new(-3, 5.7, -20), hex("#ff9a3c"), 14.08, 0.75 }, { Vector3.new(-22, 5.5, 6), hex("#ff9a3c"), 13.2, 0.75 }, { Vector3.new(16, 5.3, 9), hex("#ff9a3c"), 12.32, 0.75 }, { Vector3.new(-44, 5.3, -8), hex("#ff9a3c"), 12.32, 0.75 }, { Vector3.new(34, 5.1, -4), hex("#ff9a3c"), 11.44, 0.75 } }, -- where, tone, reach, strength
+		animals = { { kind = "saltdrake", at = CFrame.new(3, 13, 9, 0.9541, -0.11715, -0.27564, 0.12187, 0.99255, 0, 0.27358, -0.03359, 0.96126), size = 1, drift = Vector3.new(0, 0, 0) } },
+		film = { from = Vector3.new(23.945, 20, 75.329), to = Vector3.new(1.904, 16.615, 60.453), look = Vector3.new(15, 14.5, -10), view = 42.406, swim = Vector3.new(-17, 26.5, 10), drift = Vector3.new(5.93, -0.377, 0.833) },
+	},
+	{
+		id = "E", name = "The Drowned Press", x = -15500, y = -136, z = -3700, yaw = 0.2, sink = 3.2, site = "press",
+		water = { near = 60, far = 92, tones = { hex("#527c60"), hex("#254f40"), hex("#0f302b"), hex("#061a1a") }, light = 0.7, sun = 1.7, sunTone = hex("#d6f0d0"), shaft = hex("#d8f58a"), shafts = 7, mote = hex("#e6ffb0") },
+		lamps = { { Vector3.new(0, 7.2, -20), hex("#b6e85a"), 20.9, 0.34 }, { Vector3.new(-21, 6, -20), hex("#b6e85a"), 18.7, 0.34 }, { Vector3.new(21, 6, -20), hex("#b6e85a"), 18.7, 0.34 }, { Vector3.new(-20.5, 1.6, -22.6), hex("#1f8f74"), 3.4, 0.5 }, { Vector3.new(-15.75, 1.6, -22.6), hex("#9bd04a"), 3.4, 0.5 }, { Vector3.new(-24.3, 3.7, -22.6), hex("#1f8f74"), 3.4, 0.5 }, { Vector3.new(-19.55, 3.7, -22.6), hex("#55b07a"), 3.4, 0.5 }, { Vector3.new(-28.1, 5.8, -22.6), hex("#3fae62"), 3.4, 0.5 }, { Vector3.new(-24.3, 5.8, -22.6), hex("#3fae62"), 3.4, 0.5 }, { Vector3.new(-16.7, 5.8, -22.6), hex("#55b07a"), 3.4, 0.5 }, { Vector3.new(-25.25, 10, -22.6), hex("#9bd04a"), 3.4, 0.5 }, { Vector3.new(-24.3, 10, -22.6), hex("#1f8f74"), 3.4, 0.5 }, { Vector3.new(-15.75, 10, -22.6), hex("#3fae62"), 3.4, 0.5 }, { Vector3.new(-17.65, 12.1, -22.6), hex("#1f8f74"), 3.4, 0.5 }, { Vector3.new(-15.75, 12.1, -22.6), hex("#55b07a"), 3.4, 0.5 }, { Vector3.new(5.2, 1.6, -22.6), hex("#9bd04a"), 3.4, 0.5 }, { Vector3.new(-8.1, 3.7, -22.6), hex("#e0d860"), 3.4, 0.5 }, { Vector3.new(-4.3, 3.7, -22.6), hex("#1f8f74"), 3.4, 0.5 }, { Vector3.new(1.4, 3.7, -22.6), hex("#1f8f74"), 3.4, 0.5 }, { Vector3.new(-7.15, 5.8, -22.6), hex("#3fae62"), 3.4, 0.5 }, { Vector3.new(-4.3, 5.8, -22.6), hex("#e0d860"), 3.4, 0.5 }, { Vector3.new(-2.4, 5.8, -22.6), hex("#3fae62"), 3.4, 0.5 }, { Vector3.new(4.25, 5.8, -22.6), hex("#e0d860"), 3.4, 0.5 }, { Vector3.new(7.1, 10, -22.6), hex("#9bd04a"), 3.4, 0.5 }, { Vector3.new(-6.2, 12.1, -22.6), hex("#3fae62"), 3.4, 0.5 }, { Vector3.new(-4.3, 12.1, -22.6), hex("#3fae62"), 3.4, 0.5 }, { Vector3.new(2.35, 12.1, -22.6), hex("#e0d860"), 3.4, 0.5 }, { Vector3.new(3.3, 12.1, -22.6), hex("#3fae62"), 3.4, 0.5 }, { Vector3.new(7.1, 12.1, -22.6), hex("#1f8f74"), 3.4, 0.5 }, { Vector3.new(-4.3, 14.2, -22.6), hex("#1f8f74"), 3.4, 0.5 }, { Vector3.new(0.45, 14.2, -22.6), hex("#1f8f74"), 3.4, 0.5 }, { Vector3.new(25.3, 3.7, -22.6), hex("#3fae62"), 3.4, 0.5 }, { Vector3.new(25.3, 5.8, -22.6), hex("#e0d860"), 3.4, 0.5 }, { Vector3.new(26.25, 5.8, -22.6), hex("#3fae62"), 3.4, 0.5 }, { Vector3.new(20.55, 7.9, -22.6), hex("#55b07a"), 3.4, 0.5 }, { Vector3.new(18.65, 10, -22.6), hex("#3fae62"), 3.4, 0.5 } }, -- where, tone, reach, strength
+		fish = { { at = Vector3.new(-16, 35, 2), n = 36, spread = Vector3.new(8, 2, 4), back = hex("#d6d25a"), belly = hex("#7f8f35"), long = 1.4, yaw = 0 } },
+		animals = { { kind = "caskbreaker", at = CFrame.new(-9, 4.6, 17, 0.96126, 0, -0.27564, 0, 1, 0, 0.27564, 0, 0.96126), size = 1.25, drift = Vector3.new(1.538, 0, 0.441) } },
+		film = { from = Vector3.new(17.998, 19, 61.778), to = Vector3.new(-5.38, 15.91, 49.102), look = Vector3.new(1, 15.5, -10), view = 41.112, swim = Vector3.new(16, 15, 12), drift = Vector3.new(-5.775, -0.502, -1.547) },
+	},
+	{
+		id = "F", name = "The Toll Fleet", x = -18893, y = -112, z = -4500, yaw = 1.2, sink = 2.605, site = "toll",
+		water = { near = 62, far = 98, tones = { hex("#5d6484"), hex("#393f5f"), hex("#1f243e"), hex("#0d1023") }, light = 0.85, sun = 1.95, sunTone = hex("#d6dcff"), shaft = hex("#c8c6ec"), shafts = 6, mote = hex("#f7f3c0") },
+		lamps = { { Vector3.new(-46, 10.4, -14), hex("#f4f0a6"), 9.1, 0.14 }, { Vector3.new(42, 9.6, -6), hex("#f4f0a6"), 8.4, 0.14 }, { Vector3.new(-30, 9.2, 10), hex("#f4f0a6"), 8.05, 0.14 }, { Vector3.new(34, 8, 12), hex("#f4f0a6"), 7, 0.14 }, { Vector3.new(8, 5.6, 14), hex("#f4f0a6"), 4.9, 0.14 }, { Vector3.new(-12, 4.8, 22), hex("#f4f0a6"), 4.2, 0.14 }, { Vector3.new(20, 4.4, 24), hex("#f4f0a6"), 3.85, 0.14 }, { Vector3.new(-27.634, 15.161, 11.826), hex("#f4f0a6"), 1.3, 0.22 }, { Vector3.new(-25.998, 14.677, 11.137), hex("#f4f0a6"), 1.3, 0.22 }, { Vector3.new(-30.635, 13.564, 16.223), hex("#f4f0a6"), 1.3, 0.22 }, { Vector3.new(-30.676, 14.381, 15.073), hex("#f4f0a6"), 1.3, 0.22 }, { Vector3.new(-30.502, 15.73, 11.995), hex("#f4f0a6"), 1.3, 0.22 }, { Vector3.new(-32.354, 14.873, 10.758), hex("#f4f0a6"), 1.3, 0.22 }, { Vector3.new(-27.291, 15.567, 11.533), hex("#f4f0a6"), 1.3, 0.22 }, { Vector3.new(-27.174, 14.859, 13.616), hex("#f4f0a6"), 1.3, 0.22 }, { Vector3.new(-30.225, 14.814, 6.793), hex("#f4f0a6"), 1.3, 0.22 }, { Vector3.new(-31.671, 15.468, 7.55), hex("#f4f0a6"), 1.3, 0.22 }, { Vector3.new(-35.035, 14.445, 7.551), hex("#f4f0a6"), 1.3, 0.22 }, { Vector3.new(-36.026, 13.922, 7.049), hex("#f4f0a6"), 1.3, 0.22 }, { Vector3.new(37.839, 12.56, 14.793), hex("#f4f0a6"), 1.3, 0.22 }, { Vector3.new(38.868, 12.372, 13.772), hex("#f4f0a6"), 1.3, 0.22 }, { Vector3.new(38.089, 11.941, 15.852), hex("#f4f0a6"), 1.3, 0.22 }, { Vector3.new(37.637, 11.706, 16.53), hex("#f4f0a6"), 1.3, 0.22 }, { Vector3.new(34.749, 12.6, 8.329), hex("#f4f0a6"), 1.3, 0.22 }, { Vector3.new(36.76, 11.966, 7.901), hex("#f4f0a6"), 1.3, 0.22 }, { Vector3.new(38.584, 12.45, 12.794), hex("#f4f0a6"), 1.3, 0.22 }, { Vector3.new(37.815, 12.89, 12.316), hex("#f4f0a6"), 1.3, 0.22 }, { Vector3.new(31.08, 11.892, 7.505), hex("#f4f0a6"), 1.3, 0.22 }, { Vector3.new(31.134, 12.22, 8.271), hex("#f4f0a6"), 1.3, 0.22 }, { Vector3.new(33.695, 13.382, 8.478), hex("#f4f0a6"), 1.3, 0.22 }, { Vector3.new(34.163, 12.779, 7.063), hex("#f4f0a6"), 1.3, 0.22 }, { Vector3.new(-10.384, 8.497, 21.866), hex("#f4f0a6"), 1.3, 0.22 }, { Vector3.new(-9.499, 8.082, 22.052), hex("#f4f0a6"), 1.3, 0.22 }, { Vector3.new(-9.511, 8.021, 21.507), hex("#f4f0a6"), 1.3, 0.22 }, { Vector3.new(-10.667, 8.336, 22.045), hex("#f4f0a6"), 1.3, 0.22 }, { Vector3.new(-9.938, 7.875, 23.219), hex("#f4f0a6"), 1.3, 0.22 } }, -- where, tone, reach, strength
+		animals = { { kind = "thresher", at = CFrame.new(-4, 24, 10, 0.97576, -0.06823, -0.20791, 0.06976, 0.99756, 0, 0.20741, -0.0145, 0.97815), size = 1, drift = Vector3.new(6.356, 0.159, 1.351) } },
+		film = { from = Vector3.new(16, 20, 64), to = Vector3.new(-7.2, 17.176, 51.001), look = Vector3.new(0, 18, -10), view = 41.112, swim = Vector3.new(22, 13, 14), drift = Vector3.new(-5.178, 0.502, -2.989) },
+	},
+	{
+		id = "G", name = "The White Grave", x = -998, y = -66, z = -14825, yaw = -0.3, sink = 2.378, site = "grave",
+		water = { near = 60, far = 118, tones = { hex("#e9f2f0"), hex("#b9d2d1"), hex("#7ba3a8"), hex("#456f7b") }, light = 0.85, sun = 2.2, sunTone = hex("#fffdf2"), shaft = hex("#ffffff"), shafts = 5, mote = hex("#ffffff") },
+		lamps = { { Vector3.new(24, 52, -6), hex("#fff4dc"), 30, 0.65 } }, -- where, tone, reach, strength
+		animals = { { kind = "seal", at = CFrame.new(-17, 17, 14, 0.98786, 0.06908, -0.13917, -0.06976, 0.99756, 0, 0.13883, 0.00971, 0.99027), size = 1, drift = Vector3.new(4.455, -0.11, 0.626) }, { kind = "seal", at = CFrame.new(27, 31, -4, -0.84459, 0.41193, -0.34202, 0.43837, 0.89879, 0, 0.30741, -0.14993, -0.93969), size = 0.92, drift = Vector3.new(-5.558, 1.01, 2.023) } },
+		film = { from = Vector3.new(16, 20, 64), to = Vector3.new(-7.2, 17.876, 51.03), look = Vector3.new(0, 22, -10), view = 43.779, swim = Vector3.new(15, 19, 14), drift = Vector3.new(-5.033, 1.492, -2.906) },
+	},
+	{
+		id = "H", name = "The Offering Floor", x = 7077, y = -178, z = 13775, yaw = 0, sink = 2.629, site = "offering",
+		water = { near = 62, far = 96, tones = { hex("#153c3a"), hex("#0c2828"), hex("#061817"), hex("#030c0c") }, light = 0.95, sun = 1.25, sunTone = hex("#bfe8d8"), shaft = hex("#4fa08e"), shafts = 5, mote = hex("#ffe7a0") },
+		lamps = { { Vector3.new(0, 35.9, -31), hex("#5fe0b0"), 17, 0.8 }, { Vector3.new(15.228, 10.687, 14.238), hex("#ffc25a"), 7, 0.8 }, { Vector3.new(6.021, 2.457, 5.83), hex("#ffd07a"), 4.672, 0.62 }, { Vector3.new(37.38, 1.632, 20.902), hex("#ffd07a"), 4.647, 0.62 }, { Vector3.new(-39.11, 2.305, 20.805), hex("#ffb347"), 4.634, 0.62 }, { Vector3.new(4.462, 2.351, 4.431), hex("#ffb347"), 4.626, 0.62 }, { Vector3.new(-32.918, 1.14, 10.547), hex("#ffb347"), 4.473, 0.62 }, { Vector3.new(-18.887, 0.837, 7.046), hex("#6fe0b4"), 4.435, 0.62 }, { Vector3.new(14.156, 2.124, 15.5), hex("#ffb347"), 4.416, 0.62 }, { Vector3.new(10.861, 2.359, 11.896), hex("#ffb347"), 4.4, 0.62 }, { Vector3.new(31.77, 1.802, 18.389), hex("#6fe0b4"), 4.398, 0.62 }, { Vector3.new(-41.288, 1.672, 14.413), hex("#ffb347"), 4.397, 0.62 }, { Vector3.new(-17.447, 0.723, 4.418), hex("#ffb347"), 4.393, 0.62 }, { Vector3.new(-26.712, 0.661, 6.392), hex("#ffb347"), 4.388, 0.62 }, { Vector3.new(-44.678, 2.521, 30.543), hex("#6fe0b4"), 4.338, 0.62 }, { Vector3.new(-44.253, 2.468, 27.833), hex("#6fe0b4"), 4.336, 0.62 }, { Vector3.new(-40.055, 0.888, -0.553), hex("#ffd07a"), 4.305, 0.62 }, { Vector3.new(18.602, 3.238, 0.438), hex("#6fe0b4"), 4.289, 0.62 }, { Vector3.new(-10.554, 1.156, 6.624), hex("#ffd07a"), 4.287, 0.62 }, { Vector3.new(1.245, 1.908, 15.586), hex("#ffb347"), 4.28, 0.62 }, { Vector3.new(43.97, 1.468, 24.279), hex("#ffd07a"), 4.268, 0.62 }, { Vector3.new(37.8, 2.785, 7.47), hex("#ffb347"), 4.266, 0.62 }, { Vector3.new(-4.319, 1.536, 5.321), hex("#ffb347"), 4.239, 0.62 }, { Vector3.new(37.573, 2.108, 15.224), hex("#ffb347"), 4.236, 0.62 }, { Vector3.new(-15.039, 1.379, 12.689), hex("#ffb347"), 4.205, 0.62 }, { Vector3.new(-7.051, 1.34, 6.192), hex("#ffd07a"), 4.186, 0.62 }, { Vector3.new(-1.888, 1.737, 11.406), hex("#6fe0b4"), 4.048, 0.62 }, { Vector3.new(18.079, 2.063, 15.397), hex("#ffd07a"), 4.027, 0.62 }, { Vector3.new(11.561, 2.625, 6.327), hex("#ffd07a"), 4.021, 0.62 }, { Vector3.new(15.508, 2.68, 8.528), hex("#ffd07a"), 4.012, 0.62 }, { Vector3.new(-29.869, 1.001, 10.938), hex("#ffd07a"), 3.997, 0.62 }, { Vector3.new(-34.007, 1.661, 16.46), hex("#ffb347"), 3.889, 0.62 }, { Vector3.new(7.449, 25.371, 12.814), hex("#ffc25a"), 4, 0.6 }, { Vector3.new(31.05, 0.623, 27.778), hex("#ffd07a"), 3.867, 0.62 }, { Vector3.new(29.776, 1.093, 22.823), hex("#ffb347"), 3.865, 0.62 }, { Vector3.new(-30.099, 1.601, 16.145), hex("#ffb347"), 3.86, 0.62 } }, -- where, tone, reach, strength
+		animals = { { kind = "viper", at = CFrame.new(1, 17, 11, 0.9697, 0.03386, -0.24192, -0.0349, 0.99939, 0, 0.24177, 0.00844, 0.9703), size = 1, drift = Vector3.new(4.366, -0.055, 1.089) } },
+		film = { from = Vector3.new(16, 20, 64), to = Vector3.new(-7.2, 17.263, 51.003), look = Vector3.new(0, 18.5, -10), view = 41.112, swim = Vector3.new(-22, 9.5, 16), drift = Vector3.new(5.864, -0.251, -1.246) },
+	},
+	{
+		id = "I", name = "Open water", x = -19500, y = -52, z = 5200, yaw = 0.3, sink = 56.873,
+		water = { near = 56, far = 130, tones = { hex("#d8ecca"), hex("#93bfa6"), hex("#4f8a84"), hex("#27555c") }, light = 1.1, sun = 3.2, sunTone = hex("#fbffe6"), shaft = hex("#fbffe0"), shafts = 12, mote = hex("#ffffff") },
+		fish = { { at = Vector3.new(-34, 22, -10), n = 60, spread = Vector3.new(10, 4, 5), back = hex("#e8dca0"), belly = hex("#8aa08a"), long = 1.5, yaw = 0.2 } },
+		animals = { { kind = "whale", at = CFrame.new(-2, 16, -2, 0.9384, -0.0011, -0.34554, 0.05234, 0.98891, 0.13898, 0.34155, -0.14851, 0.92806), size = 1, drift = Vector3.new(3.758, 0.073, 1.368) }, { kind = "whale", at = CFrame.new(38, 28, -62, 0.91132, -0.06373, -0.40674, 0.06976, 0.99756, 0, 0.40575, -0.02837, 0.91355), size = 0.95, drift = Vector3.new(3.653, 0.098, 1.626) }, { kind = "whale", at = CFrame.new(-66, 24, -96, 0.95048, -0.03319, -0.30902, 0.0349, 0.99939, 0, 0.30883, -0.01078, 0.95106), size = 1, drift = Vector3.new(3.804, 0.049, 1.236) }, { kind = "whale", at = CFrame.new(-25, 3, 3, 0.956, -0.10048, -0.27564, 0.10453, 0.99452, 0, 0.27413, -0.02881, 0.96126), size = 0.42, drift = Vector3.new(3.842, 0.147, 1.102) } },
+		film = { from = Vector3.new(19.981, 11, 71.22), to = Vector3.new(-3.823, 8.948, 59.401), look = Vector3.new(0, 14, -10), view = 41.112, swim = Vector3.new(25, 8, 20), drift = Vector3.new(-5.936, 0.876, 0) },
+	},
+	{
+		id = "J", name = "The Drowned Terraces", x = -11050, y = -62, z = 1100, yaw = 0.2, sink = 1.989,
+		water = { near = 58, far = 125, tones = { hex("#dfe0b4"), hex("#a6bf98"), hex("#648f7a"), hex("#3a6358") }, light = 0.8, sun = 2.9, sunTone = hex("#fff3d8"), shaft = hex("#fff6c4"), shafts = 9, mote = hex("#fff7cf") },
+		fish = { { at = Vector3.new(24, 31, -22), n = 60, spread = Vector3.new(12, 3, 6), back = hex("#d9d0a0"), belly = hex("#8d9568"), long = 1.5, yaw = 2.9 }, { at = Vector3.new(-34, 42, -40), n = 36, spread = Vector3.new(8, 2.4, 5), back = hex("#d9d0a0"), belly = hex("#8d9568"), long = 1.4, yaw = 0.2 } },
+		animals = { { kind = "cobbleshark", at = CFrame.new(8, 1.4, 17, -0.92718, 0, 0.37461, 0, 1, 0, -0.37461, 0, -0.92718), size = 0.9, drift = Vector3.new(0, 0, 0) } },
+		film = { from = Vector3.new(9.889, 22, 63.882), to = Vector3.new(-11.625, 18.152, 48.271), look = Vector3.new(3, 14, -14), view = 41.112, swim = Vector3.new(-12, 18, 7), drift = Vector3.new(5.594, -0.752, 2.036) },
+	},
+	{
+		id = "K", name = "The Storm Pillars", x = -19000, y = -120, z = -8000, yaw = 0.6, sink = 4.2,
+		water = { near = 60, far = 112, tones = { hex("#7a819c"), hex("#4b5170"), hex("#282d48"), hex("#121629") }, light = 0.85, sun = 2, sunTone = hex("#d6dcff"), shaft = hex("#c8c6ec"), shafts = 7, mote = hex("#e8e6d0") },
+		animals = { { kind = "thresher", at = CFrame.new(-9, 17, 6, 0.94585, -0.09941, -0.30902, 0.10453, 0.99452, 0, 0.30732, -0.0323, 0.95106), size = 1, drift = Vector3.new(3.089, 0.119, 1.004) }, { kind = "thresher", at = CFrame.new(20, 49, -52, -0.9374, -0.06555, -0.34202, -0.06976, 0.99756, 0, 0.34119, 0.02386, -0.93969), size = 0.8, drift = Vector3.new(-4.58, -0.119, 1.667) } },
+		film = { from = Vector3.new(19, 17, 66), to = Vector3.new(-4.2, 15.023, 53.04), look = Vector3.new(3, 20, -10), view = 41.112, swim = Vector3.new(12, 27, 14), drift = Vector3.new(-3.435, 0.377, -4.905) },
+	},
+	{
+		id = "L", name = "The Ploughed Floor", x = -6800, y = -51, z = -14800, yaw = 0, sink = 6.741,
+		water = { near = 60, far = 120, tones = { hex("#d9e6e4"), hex("#9db8bd"), hex("#5b808a"), hex("#2d4f5b") }, light = 0.8, sun = 2.3, sunTone = hex("#fffdf2"), shaft = hex("#ffffff"), shafts = 6, mote = hex("#ffffff") },
+		fish = { { at = Vector3.new(24, 30, -12), n = 70, spread = Vector3.new(9, 4, 5), back = hex("#eef2ea"), belly = hex("#8fa6a8"), long = 1.3, yaw = 2.8 } },
+		animals = { { kind = "seal", at = CFrame.new(-15, 19, 12, 0.96985, -0.17101, -0.17365, 0.17365, 0.98481, 0, 0.17101, -0.03015, 0.98481), size = 1, drift = Vector3.new(5.898, 0.37, 1.04) }, { kind = "seal", at = CFrame.new(4, 31, -16, 0.87811, 0.09229, -0.46947, -0.10453, 0.99452, 0, 0.4669, 0.04907, 0.88295), size = 0.75, drift = Vector3.new(0, 0, 0) } },
+		film = { from = Vector3.new(17.999, 18, 63.784), to = Vector3.new(-5.375, 15.702, 51.117), look = Vector3.new(1, 19, -10), view = 42.406, swim = Vector3.new(21, 14, 16), drift = Vector3.new(-4.888, 0.627, -3.423) },
+	},
+	{
+		id = "M", name = "The Reef Towers", x = 16600, y = -88, z = -1500, yaw = -0.4, sink = 42.328,
+		water = { near = 58, far = 130, tones = { hex("#c6e6da"), hex("#78b7b2"), hex("#3c7f89"), hex("#1a4858") }, light = 0.8, sun = 2.4, sunTone = hex("#fffbe8"), shaft = hex("#ffffff"), shafts = 10, mote = hex("#ffffff") },
+		fish = { { at = Vector3.new(4, 22, -16), n = 80, spread = Vector3.new(14, 5, 6), back = hex("#f3e3a8"), belly = hex("#c79a58"), long = 1.5, yaw = 0.3 }, { at = Vector3.new(34, 56, -30), n = 50, spread = Vector3.new(9, 3, 6), back = hex("#dfeade"), belly = hex("#7ea6a4"), long = 1.4, yaw = 3 } },
+		animals = { { kind = "ray", at = CFrame.new(-8, 31, -2, 0.90465, -0.28158, -0.31986, 0.13917, 0.90465, -0.40278, 0.40278, 0.31986, 0.85759), size = 0.9, drift = Vector3.new(0, 0, 0) }, { kind = "ray", at = CFrame.new(17, 12, -34, -0.93454, 0.02468, -0.35499, -0.10453, 0.93454, 0.34015, 0.34015, 0.35499, -0.87079), size = 0.8, drift = Vector3.new(-2.817, -0.11, 1.025) } },
+		film = { from = Vector3.new(17.999, 20, 65.789), to = Vector3.new(-5.37, 17.342, 53.1), look = Vector3.new(1, 19, -10), view = 41.749, swim = Vector3.new(9, 14, 10), drift = Vector3.new(-3.405, -0.876, -4.862) },
+	},
+	{
+		id = "N", name = "The Sandfalls", x = -6500, y = -140, z = 14100, yaw = 0, sink = 3.999,
+		water = { near = 62, far = 104, tones = { hex("#2c5b55"), hex("#173a38"), hex("#0b2324"), hex("#041113") }, light = 0.95, sun = 1.9, sunTone = hex("#d6ecd8"), shaft = hex("#7fc0ac"), shafts = 6, mote = hex("#ecdca8") },
+		lamps = { { Vector3.new(-9.5, 24, -13), hex("#ffb347"), 7, 0.8 }, { Vector3.new(-6.534, 7.784, -5.409), hex("#b9a676"), 13.606, 0.216 }, { Vector3.new(-4.71, 3.057, -5.409), hex("#b9a676"), 13.04, 0.216 }, { Vector3.new(-19.097, 5.994, -5.409), hex("#b9a676"), 12.966, 0.216 }, { Vector3.new(-13.457, 5.075, -5.409), hex("#b9a676"), 11.298, 0.216 }, { Vector3.new(-19.955, 8.779, -5.409), hex("#b9a676"), 11.188, 0.216 }, { Vector3.new(-15, 1.9, 8), hex("#ffb347"), 4, 0.6 }, { Vector3.new(7, 1.9, -2), hex("#ffb347"), 4, 0.6 }, { Vector3.new(30, 1.9, -8), hex("#ffb347"), 4, 0.6 }, { Vector3.new(-34, 1.9, -4), hex("#ffb347"), 4, 0.6 }, { Vector3.new(45.538, 6.958, -18.705), hex("#b9a676"), 10.521, 0.216 }, { Vector3.new(-9.649, 8.572, -5.409), hex("#b9a676"), 10.074, 0.216 }, { Vector3.new(49.669, 4.166, -18.705), hex("#b9a676"), 9.944, 0.216 }, { Vector3.new(-10.52, 4.928, -5.409), hex("#b9a676"), 9.899, 0.216 }, { Vector3.new(-19.556, 3.708, -5.409), hex("#b9a676"), 9.712, 0.216 }, { Vector3.new(-9.734, 4.226, -5.409), hex("#b9a676"), 9.476, 0.216 }, { Vector3.new(-38.821, 3.447, -7.378), hex("#b9a676"), 9.192, 0.216 }, { Vector3.new(-36.475, 5.663, -7.378), hex("#b9a676"), 9.092, 0.216 }, { Vector3.new(51.53, 2.973, -18.705), hex("#b9a676"), 9.057, 0.216 }, { Vector3.new(50.727, 2.586, -18.705), hex("#b9a676"), 8.367, 0.216 }, { Vector3.new(57.95, 5.63, -18.705), hex("#b9a676"), 8.292, 0.216 }, { Vector3.new(-34.876, 2.581, -7.378), hex("#b9a676"), 8.033, 0.216 }, { Vector3.new(-37.475, 3.989, -7.378), hex("#b9a676"), 7.645, 0.216 }, { Vector3.new(-34.689, 2.711, -7.378), hex("#b9a676"), 7.412, 0.216 }, { Vector3.new(14.556, 2.52, -22.251), hex("#b9a676"), 7.343, 0.216 }, { Vector3.new(53.06, 2.828, -18.705), hex("#b9a676"), 7.191, 0.216 }, { Vector3.new(52.782, 4.225, -18.705), hex("#b9a676"), 7.109, 0.216 }, { Vector3.new(13.497, 4.872, -22.251), hex("#b9a676"), 6.614, 0.216 }, { Vector3.new(53.277, 3.104, -18.705), hex("#b9a676"), 6.599, 0.216 }, { Vector3.new(-39.648, 5.526, -7.378), hex("#b9a676"), 6.476, 0.216 }, { Vector3.new(47.856, 7.6, -18.705), hex("#b9a676"), 6.447, 0.216 }, { Vector3.new(14.372, 2.301, -22.251), hex("#b9a676"), 6.398, 0.216 }, { Vector3.new(-39.377, 6.015, -7.378), hex("#b9a676"), 6.295, 0.216 }, { Vector3.new(-40.546, 4.898, -7.378), hex("#b9a676"), 6.26, 0.216 }, { Vector3.new(13.563, 4.93, -22.251), hex("#b9a676"), 5.985, 0.216 }, { Vector3.new(-37.171, 2.787, -7.378), hex("#b9a676"), 5.919, 0.216 } }, -- where, tone, reach, strength
+		sand = { { Vector3.new(-44.347, 22.5, -18.653), Vector3.new(-43.913, 2.187, -13.853), 0.839, hex("#84774f"), hex("#cfbf8e"), 0.92 }, { Vector3.new(-40.585, 22.5, -18.653), Vector3.new(-40.237, 0.8, -13.853), 1.787, hex("#84774f"), hex("#cfbf8e"), 0.92 }, { Vector3.new(-46.021, 41.5, -40.654), Vector3.new(-45.587, 21.965, -35.854), 0.823, hex("#84774f"), hex("#cfbf8e"), 0.791 }, { Vector3.new(-42.504, 41.5, -40.654), Vector3.new(-42.156, 21.8, -35.854), 1.696, hex("#84774f"), hex("#cfbf8e"), 0.791 }, { Vector3.new(-46.826, 61.5, -65.747), Vector3.new(-46.391, 45.924, -60.947), 0.653, hex("#84774f"), hex("#cfbf8e"), 0.607 }, { Vector3.new(-44.076, 61.5, -65.747), Vector3.new(-43.728, 40.8, -60.947), 1.377, hex("#84774f"), hex("#cfbf8e"), 0.607 }, { Vector3.new(-47.564, 79.5, -72.57), Vector3.new(-47.13, 64.372, -67.77), 0.664, hex("#84774f"), hex("#cfbf8e"), 0.46 }, { Vector3.new(-45.621, 79.5, -72.57), Vector3.new(-45.273, 60.8, -67.77), 1.209, hex("#84774f"), hex("#cfbf8e"), 0.46 }, { Vector3.new(-15.886, 22.5, -19.872), Vector3.new(-16.268, 3.885, -15.072), 1.435, hex("#84774f"), hex("#cfbf8e"), 0.92 }, { Vector3.new(-11.378, 22.5, -19.872), Vector3.new(-11.792, 0.8, -15.072), 2.473, hex("#84774f"), hex("#cfbf8e"), 0.92 }, { Vector3.new(-5.984, 22.5, -19.872), Vector3.new(-6.051, 5.609, -15.072), 1.415, hex("#84774f"), hex("#cfbf8e"), 0.92 }, { Vector3.new(-13.42, 41.5, -46.178), Vector3.new(-13.802, 23.253, -41.378), 1.274, hex("#84774f"), hex("#cfbf8e"), 0.791 }, { Vector3.new(-9.785, 41.5, -46.178), Vector3.new(-10.199, 21.8, -41.378), 2.47, hex("#84774f"), hex("#cfbf8e"), 0.791 }, { Vector3.new(-4.508, 41.5, -46.178), Vector3.new(-4.574, 26.941, -41.378), 0.981, hex("#84774f"), hex("#cfbf8e"), 0.791 }, { Vector3.new(-12.389, 61.5, -56.373), Vector3.new(-12.77, 43.322, -51.573), 1.103, hex("#84774f"), hex("#cfbf8e"), 0.607 }, { Vector3.new(-8.766, 61.5, -56.373), Vector3.new(-9.18, 40.8, -51.573), 1.781, hex("#84774f"), hex("#cfbf8e"), 0.607 }, { Vector3.new(-4.467, 61.5, -56.373), Vector3.new(-4.533, 41.998, -51.573), 1.13, hex("#84774f"), hex("#cfbf8e"), 0.607 }, { Vector3.new(-11.806, 79.5, -68.671), Vector3.new(-12.188, 65.477, -63.871), 0.941, hex("#84774f"), hex("#cfbf8e"), 0.46 }, { Vector3.new(-7.926, 79.5, -68.671), Vector3.new(-8.34, 60.8, -63.871), 1.905, hex("#84774f"), hex("#cfbf8e"), 0.46 }, { Vector3.new(-4.874, 79.5, -68.671), Vector3.new(-4.941, 60.949, -63.871), 0.894, hex("#84774f"), hex("#cfbf8e"), 0.46 }, { Vector3.new(13.055, 22.5, -32.506), Vector3.new(13.504, 4.34, -27.706), 0.762, hex("#84774f"), hex("#cfbf8e"), 0.92 }, { Vector3.new(16.439, 22.5, -32.506), Vector3.new(16.625, 0.8, -27.706), 1.301, hex("#84774f"), hex("#cfbf8e"), 0.92 }, { Vector3.new(11.206, 41.5, -43.928), Vector3.new(11.655, 24.995, -39.128), 0.607, hex("#84774f"), hex("#cfbf8e"), 0.791 }, { Vector3.new(14.146, 41.5, -43.928), Vector3.new(14.332, 21.8, -39.128), 1.121, hex("#84774f"), hex("#cfbf8e"), 0.791 }, { Vector3.new(9.851, 61.5, -47.411), Vector3.new(10.301, 42.242, -42.611), 0.487, hex("#84774f"), hex("#cfbf8e"), 0.607 }, { Vector3.new(12.052, 61.5, -47.411), Vector3.new(12.237, 40.8, -42.611), 0.971, hex("#84774f"), hex("#cfbf8e"), 0.607 }, { Vector3.new(8.229, 79.5, -67.848), Vector3.new(8.678, 62.901, -63.048), 0.55, hex("#84774f"), hex("#cfbf8e"), 0.46 }, { Vector3.new(9.85, 79.5, -67.848), Vector3.new(10.035, 60.8, -63.048), 1.103, hex("#84774f"), hex("#cfbf8e"), 0.46 }, { Vector3.new(49.481, 22.5, -31.765), Vector3.new(49.104, 5.633, -26.965), 1.016, hex("#84774f"), hex("#cfbf8e"), 0.92 }, { Vector3.new(52.682, 22.5, -31.765), Vector3.new(52.692, 0.8, -26.965), 2.322, hex("#84774f"), hex("#cfbf8e"), 0.92 }, { Vector3.new(57.543, 22.5, -31.765), Vector3.new(57.931, 5.601, -26.965), 1.205, hex("#84774f"), hex("#cfbf8e"), 0.92 }, { Vector3.new(51.438, 41.5, -32.305), Vector3.new(51.061, 24.057, -27.505), 0.832, hex("#84774f"), hex("#cfbf8e"), 0.791 }, { Vector3.new(54.776, 41.5, -32.305), Vector3.new(54.786, 21.8, -27.505), 1.816, hex("#84774f"), hex("#cfbf8e"), 0.791 }, { Vector3.new(58.655, 41.5, -32.305), Vector3.new(59.043, 25.138, -27.505), 0.84, hex("#84774f"), hex("#cfbf8e"), 0.791 }, { Vector3.new(53.14, 61.5, -56.662), Vector3.new(52.763, 45.828, -51.862), 0.888, hex("#84774f"), hex("#cfbf8e"), 0.607 }, { Vector3.new(56.768, 61.5, -56.662), Vector3.new(56.778, 40.8, -51.862), 1.944, hex("#84774f"), hex("#cfbf8e"), 0.607 }, { Vector3.new(59.512, 61.5, -56.662), Vector3.new(59.9, 44.651, -51.862), 0.746, hex("#84774f"), hex("#cfbf8e"), 0.607 }, { Vector3.new(55.655, 79.5, -77.817), Vector3.new(55.278, 62.626, -73.017), 0.871, hex("#84774f"), hex("#cfbf8e"), 0.46 }, { Vector3.new(59.085, 79.5, -77.817), Vector3.new(59.095, 60.8, -73.017), 1.343, hex("#84774f"), hex("#cfbf8e"), 0.46 } }, -- from, to, width, dark, light, strength
+		animals = { { kind = "viper", at = CFrame.new(12, 22, 6, -0.9374, -0.06555, 0.34202, -0.06976, 0.99756, 0, -0.34119, -0.02386, -0.93969), size = 0.95, drift = Vector3.new(-4.227, -0.11, -1.539) } },
+		film = { from = Vector3.new(15.999, 20, 62.216), to = Vector3.new(-7.024, 17.702, 48.923), look = Vector3.new(1, 21, -12), view = 41.749, swim = Vector3.new(-25, 15, 15), drift = Vector3.new(5.946, 0.502, 0.625) },
+	},
+	{
+		id = "O", name = "The Anchor Field", x = 5000, y = -78, z = -2150, yaw = 0.4, sink = 3.934,
+		water = { near = 60, far = 116, tones = { hex("#cfc09a"), hex("#968a68"), hex("#585a48"), hex("#2c352f") }, light = 0.78, sun = 2.7, sunTone = hex("#ffedc8"), shaft = hex("#fff0c8"), shafts = 7, mote = hex("#f4e6c0") },
+		fish = { { at = Vector3.new(24, 30, -14), n = 46, spread = Vector3.new(10, 3, 4), back = hex("#ecd9a6"), belly = hex("#a08a5a"), long = 1.5, yaw = 3 } },
+		animals = { { kind = "saltdrake", at = CFrame.new(12, 6, 13, -0.97576, -0.06823, 0.20791, -0.06976, 0.99756, 0, -0.20741, -0.0145, -0.97815), size = 0.85, drift = Vector3.new(0, 0, 0) } },
+		film = { from = Vector3.new(13.994, 20, 64.432), to = Vector3.new(-8.846, 16.737, 50.813), look = Vector3.new(0, 15.5, -10), view = 41.112, swim = Vector3.new(-21, 22, 12), drift = Vector3.new(5.862, -0.752, 1.034) },
+	},
+	{
+		id = "P", name = "The Net Rows", x = 2300, y = -33.5, z = -4450, yaw = 0, sink = 2.225,
+		water = { near = 58, far = 118, tones = { hex("#d8e2c2"), hex("#a5bf9f"), hex("#6b8f7b"), hex("#456a5d") }, light = 0.85, sun = 2.7, sunTone = hex("#fff8dc"), shaft = hex("#fffbd8"), shafts = 11, mote = hex("#fffbe0") },
+		fish = { { at = Vector3.new(-26, 18, -30), n = 110, spread = Vector3.new(9, 5, 5), back = hex("#eef0dc"), belly = hex("#94a694"), long = 1.5, yaw = 0.2 }, { at = Vector3.new(6, 21, 2), n = 44, spread = Vector3.new(7, 2.4, 3), back = hex("#eef0dc"), belly = hex("#94a694"), long = 1.4, yaw = 3 } },
+		animals = {  },
+		film = { from = Vector3.new(16, 17, 62), to = Vector3.new(-7.2, 14, 49), look = Vector3.new(0, 14, -10), view = 41.112, swim = Vector3.new(14, 16, 12), drift = Vector3.new(-5.764, -0.627, -1.544) },
+	},
+	{
+		id = "Q", name = "The Black Plain", x = -23200, y = -318, z = -17600, yaw = 0.2, sink = 8.89,
+		water = { near = 56, far = 170, tones = { hex("#1c3346"), hex("#102132"), hex("#081320"), hex("#030810") }, light = 0.9, sun = 1.5, sunTone = hex("#c2dcf0"), mote = hex("#fff0c0") },
+		lamps = { { Vector3.new(0, 74, -104), hex("#3c6480"), 130, 0.55 }, { Vector3.new(-26, 24, 2), hex("#ffe9a8"), 12, 0.22 }, { Vector3.new(42, 20, 2), hex("#ffe9a8"), 10, 0.18 } }, -- where, tone, reach, strength
+		animals = { { kind = "kraken", at = CFrame.new(21, 25, -4, -0.97522, 0.17196, -0.13917, 0.17365, 0.98481, 0, 0.13706, -0.02417, -0.99027), size = 0.82, drift = Vector3.new(1.581, -0.099, -0.222) } },
+		film = { from = Vector3.new(15.994, 20, 64.432), to = Vector3.new(-6.847, 17.701, 50.829), look = Vector3.new(2, 21, -10), view = 41.749, swim = Vector3.new(0, 16, 13), drift = Vector3.new(-5.775, 0.502, 1.547) },
+	},
+} :: { Place }
+
+Places.ById = {} :: { [string]: Place }
+for _, place in Places.List do
+	place.cf = CFrame.new(place.x, place.y, place.z) * CFrame.Angles(0, place.yaw, 0)
+	Places.ById[place.id] = place
+end
+
+-- Are the models in the game? Until they are, the older dive sites stand.
+local ready = false
+function Places.on(): boolean
+	ready = ready or game:GetService("ReplicatedStorage"):FindFirstChild("DivePlaces") ~= nil
+	return ready
+end
+
+function Places.near(x: number, z: number, reach: number): Place?
+	local r = Places.Radius + reach
+	for _, place in Places.List do
+		if (x - place.x) ^ 2 + (z - place.z) ^ 2 < r * r then
+			return place
+		end
+	end
+	return nil
+end
+
+function Places.floor(x: number, z: number, bed: number): number
+	local place = Places.near(x, z, Places.Edge)
+	if not place then
+		return bed
+	end
+	local far = math.sqrt((x - place.x) ^ 2 + (z - place.z) ^ 2)
+	local k = math.clamp((Places.Radius + Places.Edge - far) / Places.Edge, 0, 1)
+	k = k * k * (3 - 2 * k)
+	return bed + (place.y - place.sink - bed) * k
+end
+
+return Places
+]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.Diving.SeaAnimalMoves', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: how the nine sea animals swim and strike: bones, waves and blows as numbers (data only, written by game-places/out_luau.py from game-animals/motion.py).
+-- Dependencies: none. Degrees, seconds, studs; turns about the animal's own axes: pitch about -Z, yaw about Y, roll about X; it faces +X.
+-- Public: [kind] = { called, speed, names, parent, joints, chains = { [name] = { first bone, bones } }, axes (bones that turn about their own), swim, fold, act, body, long }
+
+local function v(x: number, y: number, z: number): Vector3
+	return Vector3.new(x, y, z)
+end
+
+return {
+	seal = {
+		called = "Rime Seal", speed = 9, long = 29.5,
+		names = { "root", "fore0", "fore1", "fore2", "fore3", "back0", "back1", "back2", "back3", "back4", "jaw0", "finL0", "finL1", "finR0", "finR1" },
+		parent = { 0, 1, 2, 3, 4, 1, 6, 7, 8, 9, 5, 2, 12, 2, 14 }, -- 0 = none
+		joints = { v(0, 0, 0), v(1.669, 0.103, 0), v(4.303, 0.603, 0), v(6.316, 1.084, 0), v(7.857, 1.441, 0), v(-1.114, 0, 0), v(-4.361, 0, 0), v(-7.6, 0.1, -0.1), v(-10.84, 0.27, -0.35), v(-13.737, 0.402, -0.653), v(7.516, 0.424, 0), v(0.995, -1.287, -2.009), v(-1, -2.7, -4.07), v(0.995, -1.287, 2.009), v(-1, -2.7, 4.07) },
+		chains = { fore = { 2, 4 }, back = { 6, 5 }, jaw = { 11, 1 }, finL = { 12, 2 }, finR = { 14, 2 } },
+		swim = { -- chains, axis (1 roll, 2 pitch, 3 yaw), at the root, at the tip, later per bone, period, phase, steady
+			{ { "back" }, 2, 2, 9, 0.16, 2.6, 0, 0 },
+			{ { "fore" }, 2, 1.5, 2.5, 0.12, 2.6, 0.5, 0 },
+			{ { "back" }, 3, 1, 5, 0.2, 4.1, 0.2, 0 },
+			{ { "fore" }, 3, 2, 3, 0.15, 6.3, 0, 0 },
+			{ { "finL", "finR" }, 1, 16, 14, 0.16, 2.6, 0.1, 0 },
+			{ { "finL", "finR" }, 3, 10, 4, 0.16, 2.6, 0.35, 10 },
+			{ { "jaw" }, 2, 1.5, 1.5, 0, 5.2, 0, -9 },
+		},
+		act = { -- chains, axis, share per bone, later per bone, { second, degrees }
+			{ { "fore" }, 2, { 1.1, 0.9, -0.7, -1 }, 0.04, { { 0, 0 }, { 0.75, -20 }, { 1.1, -23 }, { 1.32, 7 }, { 1.6, 3 }, { 2.6, 0 } } },
+			{ { "fore" }, 3, { 0.6, 1, 1, 0.8 }, 0.03, { { 1.5, 0 }, { 1.68, 11 }, { 1.92, -12 }, { 2.16, 9 }, { 2.42, -5 }, { 2.9, 0 } } },
+			{ { "jaw" }, 2, { 1 }, 0, { { 0.3, 0 }, { 1, 12 }, { 1.25, 34 }, { 1.4, 32 }, { 1.5, 3 }, { 2.4, 3 }, { 2.9, 0 } } },
+			{ { "back" }, 2, { 1, 1, 1, 1, 1 }, 0.05, { { 0.2, 0 }, { 1, 7 }, { 1.35, -6 }, { 1.9, 2 }, { 2.8, 0 } } },
+			{ { "finL", "finR" }, 3, { 1, 0.6 }, 0.05, { { 0.2, 0 }, { 1, -24 }, { 1.35, 38 }, { 2.1, 8 }, { 2.9, 0 } } },
+		},
+		body = { x = { { 0, 0 }, { 1.05, -2.2 }, { 1.38, 5.5 }, { 2, 6.2 }, { 3.2, 5 } } }, -- the whole animal: x forward, z up
+	},
+	thresher = {
+		called = "Storm Thresher", speed = 11, long = 38.71,
+		names = { "root", "fore0", "fore1", "fore2", "back0", "back1", "back2", "back3", "back4", "back5", "back6", "back7", "back8", "back9", "jaw0", "finL0", "finL1", "finR0", "finR1" },
+		parent = { 0, 1, 2, 3, 1, 5, 6, 7, 8, 9, 10, 11, 12, 13, 4, 2, 16, 2, 18 }, -- 0 = none
+		joints = { v(0, 0, 0), v(0.628, 0.1, 0), v(3.098, 0.1, 0), v(5.214, 0.054, 0), v(-1.056, 0.1, -0.001), v(-3.634, 0.152, -0.102), v(-6.482, 0.35, -0.35), v(-9.321, 0.753, -0.801), v(-12.07, 1.7, -1.4), v(-14.8, 2.6, -1.9), v(-17.74, 4.2, -2.4), v(-20.68, 5.9, -2.35), v(-23.62, 7.6, -1.7), v(-26.56, 9, -0.4), v(5.389, -1.326, 0), v(1.976, -1.192, -1.494), v(0.21, -2, -4.136), v(1.976, -1.192, 1.494), v(0.21, -2, 4.136) },
+		chains = { fore = { 2, 3 }, back = { 5, 10 }, jaw = { 15, 1 }, finL = { 16, 2 }, finR = { 18, 2 } },
+		swim = { -- chains, axis (1 roll, 2 pitch, 3 yaw), at the root, at the tip, later per bone, period, phase, steady
+			{ { "back" }, 3, 1.5, 6, 0.17, 2.3, 0, 0 },
+			{ { "fore" }, 3, 2, 1.5, 0.1, 2.3, 0.55, 0 },
+			{ { "back" }, 2, 0.4, 2, 0.22, 5.3, 0, 0 },
+			{ { "finL", "finR" }, 1, 4, 5, 0.2, 3.7, 0, 0 },
+			{ { "jaw" }, 2, 1, 1, 0, 4.4, 0, 0 },
+		},
+		act = { -- chains, axis, share per bone, later per bone, { second, degrees }
+			{ { "back" }, 2, { 0.4, 0.6, 0.8, 1, 1, 1.05, 1.1, 1.1, 1.05, 1 }, 0.035, { { 0, 0 }, { 1.05, -5.5 }, { 1.2, -6 }, { 1.55, 13.5 }, { 1.75, 14.5 }, { 2.6, 2 }, { 3.4, 0 } } },
+			{ { "back" }, 3, { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 }, 0.05, { { 0, 0 }, { 0.9, 4 }, { 1.3, 2 }, { 1.8, -1 }, { 3, 0 } } },
+			{ { "fore" }, 2, { 1, 1, 1 }, 0.04, { { 0.1, 0 }, { 1.1, -4 }, { 1.5, 8 }, { 2.3, 2 }, { 3.2, 0 } } },
+			{ { "finL", "finR" }, 1, { 1, 0.7 }, 0.05, { { 0.2, 0 }, { 1.1, -16 }, { 1.5, 18 }, { 2.4, 2 }, { 3.2, 0 } } },
+		},
+		body = { yaw = { { 0, 0 }, { 1, 14 }, { 1.5, 2 }, { 3, 0 } }, pitch = { { 0, 0 }, { 1.05, -7 }, { 1.55, 24 }, { 2.1, 20 }, { 3.4, 0 } }, x = { { 0, 0 }, { 1, 1 }, { 1.5, 3 }, { 3.4, 3 } } }, -- the whole animal: x forward, z up
+	},
+	cobbleshark = {
+		called = "Cobble Shark", speed = 5, long = 28.579,
+		names = { "root", "fore0", "fore1", "fore2", "back0", "back1", "back2", "back3", "back4", "back5", "jaw0", "finL0", "finL1", "finR0", "finR1" },
+		parent = { 0, 1, 2, 3, 1, 5, 6, 7, 8, 9, 4, 2, 12, 2, 14 }, -- 0 = none
+		joints = { v(0, 0, 0), v(1.074, 0.777, 0.001), v(3.2, 0.849, 0), v(4.93, 1.07, 0), v(-0.687, 0.778, 0.104), v(-3.053, 0.78, 0.4), v(-5.846, 0.836, 0.427), v(-8.599, 0.847, 0.166), v(-11.672, 0.9, -0.595), v(-14.647, 0.95, -1.706), v(4.678, 0.274, 0), v(1.681, 0.5, -2.484), v(1.074, 0.501, -4.433), v(1.681, 0.5, 2.484), v(1.074, 0.501, 4.436) },
+		chains = { fore = { 2, 3 }, back = { 5, 6 }, jaw = { 11, 1 }, finL = { 12, 2 }, finR = { 14, 2 } },
+		swim = { -- chains, axis (1 roll, 2 pitch, 3 yaw), at the root, at the tip, later per bone, period, phase, steady
+			{ { "back" }, 3, 2, 9, 0.2, 2.9, 0, 0 },
+			{ { "fore" }, 3, 2.5, 2, 0.12, 2.9, 0.55, 0 },
+			{ { "finL", "finR" }, 1, 7, 10, 0.24, 3.4, 0, 0 },
+			{ { "fore" }, 2, 0.7, 0.9, 0.2, 5.6, 0, 0 },
+			{ { "jaw" }, 2, 1.2, 1.2, 0, 4.6, 0, 0 },
+		},
+		act = { -- chains, axis, share per bone, later per bone, { second, degrees }
+			{ { "fore" }, 2, { 0.6, 1, 1.1 }, 0.04, { { 0, 0 }, { 0.55, 3 }, { 1.05, 4 }, { 1.26, -15 }, { 1.5, -13 }, { 2, -3 }, { 2.9, 0 } } },
+			{ { "jaw" }, 2, { 1 }, 0, { { 0.9, 0 }, { 1.22, 42 }, { 1.38, 40 }, { 1.48, 2 }, { 2.6, 0 } } },
+			{ { "back" }, 3, { 1, 1, 1, -1, -1, -1 }, 0.03, { { 0, 0 }, { 1.05, 12 }, { 1.35, -6 }, { 2, 2 }, { 2.9, 0 } } },
+			{ { "finL", "finR" }, 1, { 1, 0.8 }, 0.04, { { 0.2, 0 }, { 1.05, 10 }, { 1.3, -22 }, { 2.1, -4 }, { 3, 0 } } },
+		},
+		body = { x = { { 0, 0 }, { 1.05, -1.2 }, { 1.35, 4.5 }, { 1.9, 4.9 }, { 3.2, 4 } }, z = { { 1.05, 0 }, { 1.35, 2.6 }, { 1.8, 2.2 }, { 3, 0 } } }, -- the whole animal: x forward, z up
+	},
+	whale = {
+		called = "Dwarf Whale", speed = 7, long = 65.284,
+		names = { "root", "fore0", "fore1", "fore2", "back0", "back1", "back2", "back3", "back4", "back5", "back6", "jaw0", "finL0", "finL1", "threadAL0", "threadAL1", "threadAL2", "threadBL0", "threadBL1", "threadBL2", "threadCL0", "threadCL1", "threadCL2", "threadDL0", "threadDL1", "threadDL2", "finR0", "finR1", "threadAR0", "threadAR1", "threadAR2", "threadBR0", "threadBR1", "threadBR2", "threadCR0", "threadCR1", "threadCR2", "threadDR0", "threadDR1", "threadDR2" },
+		parent = { 0, 1, 2, 3, 1, 5, 6, 7, 8, 9, 10, 4, 2, 13, 14, 15, 16, 14, 18, 19, 11, 21, 22, 11, 24, 25, 2, 27, 28, 29, 30, 28, 32, 33, 11, 35, 36, 11, 38, 39 }, -- 0 = none
+		joints = { v(0, 0, 0), v(0.986, 0.4, 0), v(4.959, 0.5, 0), v(9.324, 0.7, 0), v(-1.967, 0.401, 0), v(-5.89, 0.6, 0), v(-9.825, 0.901, 0), v(-13.81, 1.4, 0), v(-17.81, 1.998, 0), v(-21.31, 2.596, 0), v(-23.81, 3.4, 0), v(8.618, -2.4, 0), v(3.364, -2.698, -4.498), v(2.569, -4.594, -7.592), v(2.966, -7.594, -11.991), v(-0.984, -6.752, -12.52), v(-4.616, -7.371, -11.515), v(-0.394, -7.556, -11.341), v(-3.145, -6.615, -11.862), v(-5.89, -7.338, -10.878), v(-27.61, 6.6, -11.3), v(-31.81, 7.5, -11.9), v(-36.01, 6.7, -11), v(-27.41, 5, -8), v(-30.21, 5.9, -8.6), v(-33.01, 5.1, -7.7), v(3.364, -2.698, 4.498), v(2.569, -4.594, 7.592), v(2.966, -7.594, 11.991), v(-0.984, -6.752, 12.52), v(-4.616, -7.371, 11.515), v(-0.394, -7.556, 11.341), v(-3.145, -6.615, 11.862), v(-5.89, -7.338, 10.878), v(-27.61, 6.6, 11.3), v(-31.81, 7.5, 11.9), v(-36.01, 6.7, 11), v(-27.41, 5, 8), v(-30.21, 5.9, 8.6), v(-33.01, 5.1, 7.7) },
+		chains = { fore = { 2, 3 }, back = { 5, 7 }, jaw = { 12, 1 }, finL = { 13, 2 }, threadAL = { 15, 3 }, threadBL = { 18, 3 }, threadCL = { 21, 3 }, threadDL = { 24, 3 }, finR = { 27, 2 }, threadAR = { 29, 3 }, threadBR = { 32, 3 }, threadCR = { 35, 3 }, threadDR = { 38, 3 } },
+		swim = { -- chains, axis (1 roll, 2 pitch, 3 yaw), at the root, at the tip, later per bone, period, phase, steady
+			{ { "back" }, 2, 1, 7, 0.34, 5.6, 0, 0 },
+			{ { "fore" }, 2, 0.8, 1, 0.2, 5.6, 0.5, 0 },
+			{ { "back" }, 3, 0.6, 1.2, 0.4, 11.3, 0, 0 },
+			{ { "finL", "finR" }, 1, 7, 9, 0.4, 6.7, 0, 0 },
+			{ { "finL", "finR" }, 3, 4, 3, 0.3, 8.9, 0, 0 },
+			{ { "threadAL", "threadAR", "threadBL", "threadBR", "threadCL", "threadCR", "threadDL", "threadDR" }, 2, 5, 11, 0.5, 4.7, 0, 0 },
+			{ { "threadAL", "threadAR", "threadBL", "threadBR", "threadCL", "threadCR", "threadDL", "threadDR" }, 3, 5, 9, 0.55, 6.1, 0.3, 0 },
+			{ { "jaw" }, 2, 0.6, 0.6, 0, 8.1, 0, 0 },
+		},
+		act = { -- chains, axis, share per bone, later per bone, { second, degrees }
+			{ { "back" }, 2, { 0.7, 0.9, 1, 1.1, 1.2, 1.2, 1.2 }, 0.1, { { 0, 0 }, { 1.4, 8 }, { 2.1, 9 }, { 2.75, -7 }, { 3.4, -3 }, { 5, 0 } } },
+			{ { "fore" }, 2, { 1, 1, 1 }, 0.1, { { 0, 0 }, { 1.6, 4 }, { 2.8, -4 }, { 4.6, 0 } } },
+			{ { "finL", "finR" }, 1, { 1, 0.8 }, 0.12, { { 0, 0 }, { 1.6, -16 }, { 2.7, 14 }, { 4.4, 0 } } },
+		},
+		body = { pitch = { { 0, 0 }, { 1.8, 15 }, { 2.9, 3 }, { 5, 0 } }, roll = { { 0, 0 }, { 2, 12 }, { 4.8, 0 } } }, -- the whole animal: x forward, z up
+	},
+	ray = {
+		called = "Pearl Ray", speed = 8, long = 40.329,
+		names = { "root", "fore0", "fore1", "back0", "back1", "back2", "back3", "back4", "back5", "back6", "wingL0", "wingL1", "wingL2", "wingL3", "wingR0", "wingR1", "wingR2", "wingR3" },
+		parent = { 0, 1, 2, 1, 4, 5, 6, 7, 8, 9, 1, 11, 12, 13, 1, 15, 16, 17 }, -- 0 = none
+		joints = { v(0, 0, 0), v(0.828, 0.35, 0), v(3.999, 0.411, 0), v(-1.532, 0.2, 0), v(-4.448, 0.2, 0), v(-8.097, 0.6, -0.4), v(-12.404, 1.4, -1.4), v(-17.36, 2.1, -1.6), v(-22.34, 2.35, -0.6), v(-27.333, 2, 1.4), v(0.31, 0.023, -1.3), v(0.31, 0.259, -3.6), v(0.103, 0.795, -6), v(-0.616, 1.75, -8.6), v(0.31, 0.023, 1.3), v(0.31, 0.259, 3.6), v(0.103, 0.795, 6), v(-0.616, 1.75, 8.6) },
+		chains = { fore = { 2, 2 }, back = { 4, 7 }, wingL = { 11, 4 }, wingR = { 15, 4 } },
+		swim = { -- chains, axis (1 roll, 2 pitch, 3 yaw), at the root, at the tip, later per bone, period, phase, steady
+			{ { "wingL", "wingR" }, 1, 9, 13, 0.19, 3.5, 0, 0 },
+			{ { "wingL", "wingR" }, 2, 2, 5, 0.19, 3.5, 0.25, 0 },
+			{ { "back" }, 2, 0.8, 2.5, 0.2, 3.5, 0.4, 0 },
+			{ { "back" }, 3, 0.8, 3.6, 0.26, 5.9, 0, 0 },
+			{ { "fore" }, 2, 1.6, 2.4, 0.1, 3.5, 0.6, 0 },
+		},
+		act = { -- chains, axis, share per bone, later per bone, { second, degrees }
+			{ { "back" }, 2, { 0.6, 1, 1, 1, 0.933, 0.733, 0.5 }, 0.03, { { 0, 0 }, { 0.95, 17 }, { 1.2, 19 }, { 1.42, -5 }, { 1.62, -3 }, { 2.4, 1.5 }, { 3.1, 0 } } },
+			{ { "back" }, 3, { 1, 1, 1, 1, 1, 1, 1 }, 0.035, { { 1.3, 0 }, { 1.6, 5 }, { 1.9, -6 }, { 2.3, 3 }, { 3, 0 } } },
+			{ { "wingL", "wingR" }, 1, { 1, 1, 1, 1 }, 0.05, { { 0, 0 }, { 1.05, 9 }, { 1.42, -10 }, { 2.1, 2 }, { 3, 0 } } },
+			{ { "fore" }, 2, { 1, 1 }, 0.03, { { 0, 0 }, { 1.1, 9 }, { 1.5, -5 }, { 2.6, 0 } } },
+		},
+		body = { pitch = { { 0, 0 }, { 1.1, 10 }, { 1.5, -9 }, { 2.8, 0 } }, x = { { 0, 0 }, { 1.1, 1 }, { 1.5, -1.5 }, { 2.8, 2 } }, z = { { 0, 0 }, { 1.4, 1.2 }, { 3, 0 } } }, -- the whole animal: x forward, z up
+	},
+	viper = {
+		called = "Offering Viper", speed = 7, long = 49.614,
+		names = { "root", "fore0", "fore1", "fore2", "back0", "back1", "back2", "back3", "back4", "back5", "back6", "back7", "back8", "back9", "jaw0", "lure0", "lure1", "lure2", "rod0", "rod1", "rod2", "finL0", "finR0" },
+		parent = { 0, 1, 2, 3, 1, 5, 6, 7, 8, 9, 10, 11, 12, 13, 4, 15, 16, 17, 3, 19, 20, 3, 3 }, -- 0 = none
+		joints = { v(0, 0, 0), v(-1.001, -0.007, 0.47), v(1.6, 0.502, 0.316), v(4.202, 0.948, 0), v(-2.618, -0.364, 0.316), v(-5.323, -0.626, -0.223), v(-8.136, -0.7, -1.326), v(-11.02, -0.262, -2.459), v(-13.96, 0.529, -2.88), v(-16.94, 1.319, -2.659), v(-19.929, 1.8, -1.627), v(-22.912, 1.943, -0.011), v(-25.876, 1.671, 1.562), v(-28.806, 1.188, 2.069), v(5.924, -0.301, 0), v(8.637, -3.774, 0.085), v(10.332, -5.635, 0.318), v(12.346, -5.847, 0.106), v(2.6, 2.085, 0.008), v(2.2, 4.008, 0.018), v(3.8, 6.413, -0.187), v(3, -0.268, -0.994), v(3, -0.268, 0.997) },
+		chains = { fore = { 2, 3 }, back = { 5, 10 }, jaw = { 15, 1 }, lure = { 16, 3 }, rod = { 19, 3 }, finL = { 22, 1 }, finR = { 23, 1 } },
+		swim = { -- chains, axis (1 roll, 2 pitch, 3 yaw), at the root, at the tip, later per bone, period, phase, steady
+			{ { "back" }, 3, 5, 12, 0.24, 3.1, 0, 0 },
+			{ { "fore" }, 3, 3, 4, 0.18, 3.1, 0.45, 0 },
+			{ { "back" }, 2, 1.2, 2.5, 0.3, 5.7, 0, 0 },
+			{ { "jaw" }, 2, 2, 2, 0, 6.2, 0, -9 },
+			{ { "lure" }, 2, 5, 9, 0.3, 3.8, 0, 0 },
+			{ { "lure" }, 3, 5, 9, 0.3, 5.3, 0, 0 },
+			{ { "rod" }, 2, 3, 8, 0.3, 4.3, 0.4, 0 },
+			{ { "rod" }, 1, 4, 8, 0.3, 6.1, 0, 0 },
+			{ { "finL", "finR" }, 1, 14, 14, 0.1, 2.7, 0, 0 },
+		},
+		act = { -- chains, axis, share per bone, later per bone, { second, degrees }
+			{ { "fore" }, 3, { -1.2, 0.3, 1.1 }, 0.03, { { 0, 0 }, { 0.8, 20 }, { 1.15, 24 }, { 1.38, -4 }, { 1.9, 0 } } },
+			{ { "back" }, 3, { 0.8, 1.1, 1, 0.4, -0.6, -1, -0.8, -0.3, 0, 0 }, 0.02, { { 0, 0 }, { 0.8, 15 }, { 1.15, 18 }, { 1.42, -3 }, { 2.4, 0 } } },
+			{ { "jaw" }, 2, { 1 }, 0, { { 0.2, 0 }, { 1.1, 8 }, { 1.34, 17 }, { 1.46, -13 }, { 1.9, -11 }, { 2.8, 0 } } },
+			{ { "fore" }, 2, { 0.4, 0.8, 1 }, 0.02, { { 0.5, 0 }, { 1.15, -5 }, { 1.36, -16 }, { 1.5, 9 }, { 2.1, 4 }, { 2.9, 0 } } },
+			{ { "fore" }, 3, { 0.6, 1, 1 }, 0.03, { { 1.6, 0 }, { 1.8, 10 }, { 2.05, -10 }, { 2.3, 6 }, { 2.8, 0 } } },
+		},
+		body = { x = { { 0, 0 }, { 1.12, -2.5 }, { 1.42, 9 }, { 2.1, 10 }, { 3.2, 8 } } }, -- the whole animal: x forward, z up
+	},
+	saltdrake = {
+		called = "Salt-drake", speed = 10, long = 41.465,
+		names = { "root", "fore0", "fore1", "fore2", "fore3", "back0", "back1", "back2", "back3", "back4", "back5", "back6", "back7", "jaw0", "armL0", "armL1", "armL2", "legL0", "legL1", "legL2", "armR0", "armR1", "armR2", "legR0", "legR1", "legR2" },
+		parent = { 0, 1, 2, 3, 4, 1, 6, 7, 8, 9, 10, 11, 12, 5, 2, 15, 16, 6, 18, 19, 2, 21, 22, 6, 24, 25 }, -- 0 = none
+		joints = { v(0, 0, 0), v(0.6, 0.198, 0), v(3.2, 0.299, 0), v(5.4, 0.595, 0), v(6.907, 0.982, 0), v(-1.406, 0.198, 0), v(-4.114, 0.299, -0.05), v(-7.387, 0.449, -0.398), v(-11.129, 0.5, -1.004), v(-15.068, 0.5, -1.732), v(-19.361, 0.353, -2.193), v(-23.686, 0.252, -2.021), v(-27.404, 0.1, -1.2), v(6.561, -0.24, 0), v(3, -0.286, -1.825), v(2, -1.267, -3.866), v(0, -2.546, -4.59), v(-3.472, -0.276, -1.605), v(-4.331, -0.842, -3.902), v(-7.127, -2.103, -4.077), v(3, -0.286, 1.825), v(2, -1.267, 3.866), v(0, -2.546, 4.59), v(-3.472, -0.276, 1.606), v(-4.331, -0.842, 3.902), v(-7.127, -2.103, 4.096) },
+		chains = { fore = { 2, 4 }, back = { 6, 8 }, jaw = { 14, 1 }, armL = { 15, 3 }, legL = { 18, 3 }, armR = { 21, 3 }, legR = { 24, 3 } },
+		swim = { -- chains, axis (1 roll, 2 pitch, 3 yaw), at the root, at the tip, later per bone, period, phase, steady
+			{ { "back" }, 3, 2, 10, 0.19, 2.5, 0, 0 },
+			{ { "fore" }, 3, 2.2, 2.4, 0.12, 2.5, 0.55, 0 },
+			{ { "back" }, 2, 0.4, 1.2, 0.2, 6.3, 0, 0 },
+			{ { "fore" }, 2, 0.8, 1.2, 0.2, 5.1, 0, 0 },
+			{ { "armL", "legL" }, 3, 4, 5, 0.2, 2.5, 0, 24 },
+			{ { "armR", "legR" }, 3, 4, 5, 0.2, 2.5, 0.5, 24 },
+			{ { "armL", "legL", "armR", "legR" }, 1, 3, 5, 0.2, 3.9, 0.2, -5 },
+			{ { "jaw" }, 2, 1, 1, 0, 4.9, 0, -3 },
+		},
+		act = { -- chains, axis, share per bone, later per bone, { second, degrees }
+			{ { "fore" }, 2, { 1, 0.9, -0.8, -1 }, 0.05, { { 0, 0 }, { 0.8, -17 }, { 1.12, -20 }, { 1.38, 9 }, { 1.7, 3 }, { 2.8, 0 } } },
+			{ { "fore" }, 3, { 0.5, 0.9, 1, 1 }, 0.03, { { 1.55, 0 }, { 1.75, 12 }, { 2.02, -13 }, { 2.3, 10 }, { 2.6, -5 }, { 3.1, 0 } } },
+			{ { "jaw" }, 2, { 1 }, 0, { { 0.2, 0 }, { 1, 14 }, { 1.3, 30 }, { 1.44, 28 }, { 1.54, 0 }, { 3, 0 } } },
+			{ { "back" }, 3, { 1, 1, 1, 1, 1, 1, 1, 1 }, 0.04, { { 0, 0 }, { 1.1, 7 }, { 1.45, -9 }, { 2, 3 }, { 3, 0 } } },
+			{ { "armL", "armR" }, 3, { 1, 0.4, 0.4 }, 0.04, { { 0.2, 0 }, { 1.1, -26 }, { 1.45, -34 }, { 2.3, -6 }, { 3.1, 0 } } },
+		},
+		body = { x = { { 0, 0 }, { 1.1, -2 }, { 1.45, 6 }, { 2.2, 7 }, { 3.4, 6 } } }, -- the whole animal: x forward, z up
+	},
+	caskbreaker = {
+		called = "Cask-breaker", speed = 6, long = 23.986,
+		names = { "root", "fore0", "fore1", "back0", "back1", "back2", "back3", "back4", "back5", "back6", "back7", "clubL0", "clubL1", "clubL2", "eyeL0", "leg0L0", "leg0L1", "leg1L0", "leg1L1", "leg2L0", "leg2L1", "oar0L0", "oar1L0", "oar2L0", "oar3L0", "oar4L0", "hornL0", "hornL1", "clubR0", "clubR1", "clubR2", "eyeR0", "leg0R0", "leg0R1", "leg1R0", "leg1R1", "leg2R0", "leg2R1", "oar0R0", "oar1R0", "oar2R0", "oar3R0", "oar4R0", "hornR0", "hornR1" },
+		parent = { 0, 1, 2, 1, 4, 5, 6, 7, 8, 9, 10, 3, 12, 13, 3, 4, 16, 5, 18, 6, 20, 6, 7, 8, 9, 10, 3, 27, 3, 29, 30, 3, 4, 33, 5, 35, 6, 37, 6, 7, 8, 9, 10, 3, 44 }, -- 0 = none
+		joints = { v(0, 0, 0), v(1.012, 0.574, 0), v(2.352, 0.846, 0), v(0.407, 0.48, 0), v(-0.942, 0.449, 0), v(-2.305, 0.383, 0), v(-3.68, 0.281, 0), v(-5.068, 0.14, 0), v(-6.471, -0.04, 0), v(-7.886, -0.255, 0), v(-9.322, -0.497, 0), v(4.033, 0.494, -1.035), v(3.034, -0.657, -1.8), v(4.858, -0.88, -1.845), v(4.94, 1.599, -0.495), v(0.407, -0.136, -1.175), v(0.609, -0.398, -2.436), v(-0.511, -0.143, -1.197), v(-0.306, -0.405, -2.484), v(-1.436, -0.149, -1.217), v(-1.23, -0.41, -2.526), v(-2.679, -0.418, -1.19), v(-4.057, -0.429, -1.217), v(-5.449, -0.447, -1.244), v(-6.855, -0.472, -1.269), v(-8.276, -0.498, -1.299), v(5.433, 1.396, -0.45), v(6.828, 2.16, -1.44), v(4.033, 0.494, 1.035), v(5.022, -0.458, 2.07), v(6.992, 0.228, 2.25), v(4.94, 1.599, 0.495), v(0.407, -0.136, 1.175), v(0.609, -0.398, 2.436), v(-0.511, -0.143, 1.197), v(-0.306, -0.405, 2.484), v(-1.436, -0.149, 1.217), v(-1.23, -0.41, 2.526), v(-2.679, -0.418, 1.19), v(-4.057, -0.429, 1.217), v(-5.449, -0.447, 1.244), v(-6.855, -0.472, 1.269), v(-8.276, -0.498, 1.299), v(5.433, 1.396, 0.45), v(6.828, 2.16, 1.44) },
+		chains = { fore = { 2, 2 }, back = { 4, 8 }, clubL = { 12, 3 }, eyeL = { 15, 1 }, leg0L = { 16, 2 }, leg1L = { 18, 2 }, leg2L = { 20, 2 }, oar0L = { 22, 1 }, oar1L = { 23, 1 }, oar2L = { 24, 1 }, oar3L = { 25, 1 }, oar4L = { 26, 1 }, hornL = { 27, 2 }, clubR = { 29, 3 }, eyeR = { 32, 1 }, leg0R = { 33, 2 }, leg1R = { 35, 2 }, leg2R = { 37, 2 }, oar0R = { 39, 1 }, oar1R = { 40, 1 }, oar2R = { 41, 1 }, oar3R = { 42, 1 }, oar4R = { 43, 1 }, hornR = { 44, 2 } },
+		swim = { -- chains, axis (1 roll, 2 pitch, 3 yaw), at the root, at the tip, later per bone, period, phase, steady
+			{ { "back" }, 2, 1, 3, 0.12, 1.9, 0, 0 },
+			{ { "eyeL" }, 3, 14, 14, 0, 3.1, 0, 0 },
+			{ { "eyeR" }, 3, 14, 14, 0, 4.3, 0.3, 0 },
+			{ { "eyeL", "eyeR" }, 1, 8, 8, 0, 3.7, 0, 0 },
+			{ { "hornL", "hornR" }, 3, 5, 5, 0.1, 3.3, 0, 0 },
+			{ { "clubR" }, 2, 2, 2, 0.1, 3.6, 0, 0 },
+			{ { "clubL" }, 2, 2, 2, 0.1, 3.1, 0, 0 },
+			{ { "oar0L", "oar0R" }, 2, 26, 26, 0, 0.95, 0, 0 },
+			{ { "oar1L", "oar1R" }, 2, 26, 26, 0, 0.95, -0.13, 0 },
+			{ { "oar2L", "oar2R" }, 2, 26, 26, 0, 0.95, -0.26, 0 },
+			{ { "oar3L", "oar3R" }, 2, 26, 26, 0, 0.95, -0.39, 0 },
+			{ { "oar4L", "oar4R" }, 2, 26, 26, 0, 0.95, -0.52, 0 },
+			{ { "leg0L", "leg0R" }, 2, 7, 10, 0.1, 1.7, 0, 0 },
+			{ { "leg1L", "leg1R" }, 2, 7, 10, 0.1, 1.7, 0.33, 0 },
+			{ { "leg2L", "leg2R" }, 2, 7, 10, 0.1, 1.7, 0.66, 0 },
+		},
+		fold = { clubR = { 78, -55, -112 } },
+		act = { -- chains, axis, share per bone, later per bone, { second, degrees }
+			{ { "clubR" }, 2, { 1, -0.72, -1.45 }, 0, { { 0, 0 }, { 0.9, 6 }, { 1.1, 9 }, { 1.15, -80 }, { 1.21, -76 }, { 1.6, -60 }, { 2.3, 0 } } },
+			{ { "clubL" }, 2, { 1, -0.72, -1.45 }, 0, { { 0.2, 0 }, { 1, 7 }, { 1.27, 9 }, { 1.32, -78 }, { 1.38, -74 }, { 1.8, -50 }, { 2.5, 0 } } },
+			{ { "back" }, 2, { 1, 1, 1, 1, 1, 1, 1, 1 }, 0.02, { { 0, 0 }, { 1.05, 4.5 }, { 1.2, -3 }, { 1.7, 1 }, { 2.5, 0 } } },
+			{ { "fore" }, 2, { 1, 1 }, 0.02, { { 0, 0 }, { 1.05, -9 }, { 1.2, 6 }, { 2.4, 0 } } },
+		},
+		body = { x = { { 0, 0 }, { 1.05, -0.9 }, { 1.2, 1.7 }, { 1.35, 2.3 }, { 1.7, 0.6 }, { 2.6, 0 } } }, -- the whole animal: x forward, z up
+	},
+	kraken = {
+		called = "Lesser Kraken", speed = -6, long = 35.937,
+		names = { "root", "fore0", "back0", "back1", "back2", "back3", "arm00", "arm01", "arm02", "arm03", "arm04", "arm05", "arm10", "arm11", "arm12", "arm13", "arm14", "arm15", "arm20", "arm21", "arm22", "arm23", "arm24", "arm25", "arm30", "arm31", "arm32", "arm33", "arm34", "arm35", "arm40", "arm41", "arm42", "arm43", "arm44", "arm45", "arm50", "arm51", "arm52", "arm53", "arm54", "arm55", "arm60", "arm61", "arm62", "arm63", "arm64", "arm65", "arm70", "arm71", "arm72", "arm73", "arm74", "arm75", "whipL0", "whipL1", "whipL2", "whipL3", "whipR0", "whipR1", "whipR2", "whipR3" },
+		parent = { 0, 1, 1, 3, 4, 5, 2, 7, 8, 9, 10, 11, 2, 13, 14, 15, 16, 17, 2, 19, 20, 21, 22, 23, 2, 25, 26, 27, 28, 29, 2, 31, 32, 33, 34, 35, 2, 37, 38, 39, 40, 41, 2, 43, 44, 45, 46, 47, 2, 49, 50, 51, 52, 53, 2, 55, 56, 57, 2, 59, 60, 61 }, -- 0 = none
+		joints = { v(0, 0, 0), v(0.4, -0.1, 0), v(-0.7, 0.25, 0), v(-3.2, 1.35, 0), v(-6.6, 2.9, 0), v(-10, 4.45, 0), v(3.307, -0.23, -0.796), v(5.34, -0.482, -1.337), v(8.213, -0.232, -2.338), v(11.248, 0.779, -3.126), v(13.258, 2.753, -3.295), v(13.107, 5.085, -2.588), v(2.981, -0.77, -1.353), v(5.087, -1.497, -2.286), v(7.766, -2.164, -4.134), v(10.048, -2.948, -6.682), v(10.666, -3.507, -9.426), v(8.908, -3.561, -11.224), v(2.63, -1.534, -1.306), v(4.045, -2.529, -2.147), v(5.747, -4.089, -3.865), v(7.282, -5.361, -6.313), v(7.801, -5.659, -9.044), v(6.825, -4.577, -10.946), v(2.461, -2.074, -0.683), v(4.073, -3.555, -1.168), v(5.833, -6.043, -2.02), v(7.124, -9.12, -2.576), v(6.984, -11.955, -2.458), v(5.102, -13.254, -1.52), v(2.572, -2.074, 0.152), v(4.372, -3.61, 0.182), v(6.411, -6.152, 0.528), v(7.911, -9.279, 0.711), v(7.789, -12.135, 0.629), v(5.674, -13.409, 0.224), v(2.899, -1.534, 0.709), v(4.555, -2.562, 1.14), v(6.718, -4.155, 2.343), v(8.905, -5.457, 4.295), v(10.149, -5.767, 6.791), v(9.673, -4.67, 8.886), v(3.249, -0.77, 0.662), v(5.596, -1.53, 1.002), v(8.736, -2.23, 2.074), v(11.672, -3.044, 3.926), v(13.014, -3.615, 6.409), v(11.755, -3.654, 8.609), v(3.418, -0.23, 0.039), v(5.288, -0.373, 0.06), v(8.089, -0.014, 0.304), v(11.008, 1.098, 0.298), v(12.903, 3.114, -0.053), v(12.68, 5.396, -0.71), v(3.014, -1.236, -1.139), v(6.621, -2.999, -2.931), v(12.192, -0.045, -2.601), v(16.6, -1.78, -3.48), v(3.225, -1.236, 0.447), v(7.176, -2.999, 1.232), v(10.613, -3.555, 3.596), v(14.1, -7.18, 5.52) },
+		chains = { fore = { 2, 1 }, back = { 3, 4 }, arm0 = { 7, 6 }, arm1 = { 13, 6 }, arm2 = { 19, 6 }, arm3 = { 25, 6 }, arm4 = { 31, 6 }, arm5 = { 37, 6 }, arm6 = { 43, 6 }, arm7 = { 49, 6 }, whipL = { 55, 4 }, whipR = { 59, 4 } },
+		axes = { arm0 = { v(0.9, -0.42, -0.12), v(0.281, 0.347, 0.895), v(0.334, 0.839, -0.431) }, arm1 = { v(0.9, -0.42, -0.12), v(0.435, 0.839, 0.328), v(0.037, 0.347, -0.937) }, arm2 = { v(0.9, -0.42, -0.12), v(0.334, 0.839, -0.431), v(-0.281, -0.347, -0.895) }, arm3 = { v(0.9, -0.42, -0.12), v(0.037, 0.347, -0.937), v(-0.435, -0.839, -0.328) }, arm4 = { v(0.9, -0.42, -0.12), v(-0.281, -0.347, -0.895), v(-0.334, -0.839, 0.431) }, arm5 = { v(0.9, -0.42, -0.12), v(-0.435, -0.839, -0.328), v(-0.037, -0.347, 0.937) }, arm6 = { v(0.9, -0.42, -0.12), v(-0.334, -0.839, 0.431), v(0.281, 0.347, 0.895) }, arm7 = { v(0.9, -0.42, -0.12), v(-0.037, -0.347, 0.937), v(0.435, 0.839, 0.328) }, whipL = { v(0.9, -0.42, -0.12), v(0.416, 0.908, -0.055), v(-0.132, 0, -0.991) }, whipR = { v(0.9, -0.42, -0.12), v(-0.416, -0.908, 0.055), v(0.132, 0, 0.991) } }, -- roll, pitch, yaw
+		swim = { -- chains, axis (1 roll, 2 pitch, 3 yaw), at the root, at the tip, later per bone, period, phase, steady
+			{ { "arm0" }, 2, 6, 8, 0.17, 3.6, 0, -6 },
+			{ { "arm1" }, 2, 6, 8, 0.17, 3.6, 0.03, -6 },
+			{ { "arm2" }, 2, 6, 8, 0.17, 3.6, 0.06, -6 },
+			{ { "arm3" }, 2, 6, 8, 0.17, 3.6, 0, -6 },
+			{ { "arm4" }, 2, 6, 8, 0.17, 3.6, 0.03, -6 },
+			{ { "arm5" }, 2, 6, 8, 0.17, 3.6, 0.06, -6 },
+			{ { "arm6" }, 2, 6, 8, 0.17, 3.6, 0, -6 },
+			{ { "arm7" }, 2, 6, 8, 0.17, 3.6, 0.03, -6 },
+			{ { "arm0" }, 3, 2, 8, 0.22, 5.1, 0, 0 },
+			{ { "arm1" }, 3, 2, 8, 0.22, 5.47, 0.17, 0 },
+			{ { "arm2" }, 3, 2, 8, 0.22, 5.84, 0.34, 0 },
+			{ { "arm3" }, 3, 2, 8, 0.22, 6.21, 0.51, 0 },
+			{ { "arm4" }, 3, 2, 8, 0.22, 6.58, 0.68, 0 },
+			{ { "arm5" }, 3, 2, 8, 0.22, 6.95, 0.85, 0 },
+			{ { "arm6" }, 3, 2, 8, 0.22, 7.32, 1.02, 0 },
+			{ { "arm7" }, 3, 2, 8, 0.22, 7.69, 1.19, 0 },
+			{ { "back" }, 2, 1, 2.5, 0.2, 3.6, 0.5, 0 },
+			{ { "back" }, 3, 0.8, 2, 0.3, 7.1, 0, 0 },
+			{ { "fore" }, 2, 1, 2, 0.1, 5.3, 0, 0 },
+			{ { "whipL" }, 2, 5, 9, 0.25, 4.9, 0, 0 },
+			{ { "whipR" }, 2, 5, 9, 0.25, 5.7, 0.4, 0 },
+			{ { "whipL", "whipR" }, 3, 5, 9, 0.25, 6.6, 0, 0 },
+		},
+		fold = { whipL = { 14, -34, 46, 30 }, whipR = { 14, -34, 46, 30 } },
+		act = { -- chains, axis, share per bone, later per bone, { second, degrees }
+			{ { "arm0" }, 2, { 1, 1, 0.9, 0.5, 0, -0.6 }, 0.05, { { 0, 0 }, { 0.9, 15 }, { 1.25, 17 }, { 1.62, -6 }, { 2, -7 }, { 3.4, 0 } } },
+			{ { "arm1" }, 2, { 1, 1, 0.9, 0.5, 0, -0.6 }, 0.05, { { 0, 0 }, { 0.9, 15 }, { 1.25, 17 }, { 1.62, -6 }, { 2, -7 }, { 3.4, 0 } } },
+			{ { "arm2" }, 2, { 1, 1, 0.9, 0.5, 0, -0.6 }, 0.05, { { 0, 0 }, { 0.9, 15 }, { 1.25, 17 }, { 1.62, -6 }, { 2, -7 }, { 3.4, 0 } } },
+			{ { "arm3" }, 2, { 1, 1, 0.9, 0.5, 0, -0.6 }, 0.05, { { 0, 0 }, { 0.9, 15 }, { 1.25, 17 }, { 1.62, -6 }, { 2, -7 }, { 3.4, 0 } } },
+			{ { "arm4" }, 2, { 1, 1, 0.9, 0.5, 0, -0.6 }, 0.05, { { 0, 0 }, { 0.9, 15 }, { 1.25, 17 }, { 1.62, -6 }, { 2, -7 }, { 3.4, 0 } } },
+			{ { "arm5" }, 2, { 1, 1, 0.9, 0.5, 0, -0.6 }, 0.05, { { 0, 0 }, { 0.9, 15 }, { 1.25, 17 }, { 1.62, -6 }, { 2, -7 }, { 3.4, 0 } } },
+			{ { "arm6" }, 2, { 1, 1, 0.9, 0.5, 0, -0.6 }, 0.05, { { 0, 0 }, { 0.9, 15 }, { 1.25, 17 }, { 1.62, -6 }, { 2, -7 }, { 3.4, 0 } } },
+			{ { "arm7" }, 2, { 1, 1, 0.9, 0.5, 0, -0.6 }, 0.05, { { 0, 0 }, { 0.9, 15 }, { 1.25, 17 }, { 1.62, -6 }, { 2, -7 }, { 3.4, 0 } } },
+			{ { "whipL" }, 2, { 0.304, -0.739, 1, 0.652 }, 0.02, { { 0.3, 0 }, { 1.15, 12 }, { 1.45, -46 }, { 1.7, -44 }, { 3.2, 0 } } },
+			{ { "whipR" }, 2, { 0.304, -0.739, 1, 0.652 }, 0.02, { { 0.4, 0 }, { 1.25, 12 }, { 1.58, -46 }, { 1.85, -44 }, { 3.3, 0 } } },
+			{ { "back" }, 2, { 1, 1, 1, 1 }, 0.05, { { 0, 0 }, { 1.2, 4 }, { 1.6, -5 }, { 3, 0 } } },
+		},
+		body = { x = { { 0, 0 }, { 1.2, -2 }, { 1.65, 4 }, { 2.3, 4.5 }, { 3.6, 2 } } }, -- the whole animal: x forward, z up
+	},
+} :: { [string]: any }
+]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.Diving.SeaAnimal', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: one of the nine sea animals as a skinned model whose bones follow the numbers in SeaAnimalMoves: it swims, and it strikes with a second's warning.
+-- Dependencies: SeaAnimalMoves; ReplicatedStorage.SeaAnimals (one MeshPart "Sea_<kind>" each, put there by the arranger). Client only.
+-- Public: Kinds, seconds(kind) -> length of the blow, turns(kind, t, act?) -> { Vector3 } degrees per bone (roll, pitch, yaw), body(kind, act) -> CFrame, new(kind, parent, size) -> Animal? { pose(self, at, t, act?), destroy(self) }.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Moves = require((script.Parent :: any):WaitForChild("SeaAnimalMoves")) :: any
+
+local SeaAnimal = {}
+SeaAnimal.Kinds = { "cobbleshark", "kraken", "ray", "saltdrake", "caskbreaker", "thresher", "seal", "viper", "whale" }
+
+type Curve = { x: { number }, y: { number }, m: { number } }
+local TAU = 2 * math.pi
+
+-- A smooth line through the keys that never overshoots them (Fritsch and Carlson).
+local function curve(keys: { { number } }): Curve
+	local n = #keys
+	local x, y, m, h, d = {}, {}, {}, {}, {}
+	for i, key in keys do
+		x[i], y[i] = key[1], key[2]
+	end
+	for i = 1, n - 1 do
+		h[i] = x[i + 1] - x[i]
+		d[i] = (y[i + 1] - y[i]) / h[i]
+	end
+	if n == 2 then
+		return { x = x, y = y, m = { d[1], d[1] } }
+	end
+	local function last(h0: number, h1: number, d0: number, d1: number): number
+		local s = ((2 * h0 + h1) * d0 - h0 * d1) / (h0 + h1)
+		if s * d0 <= 0 then
+			return 0
+		elseif d0 * d1 <= 0 and math.abs(s) > 3 * math.abs(d0) then
+			return 3 * d0
+		end
+		return s
+	end
+	m[1], m[n] = last(h[1], h[2], d[1], d[2]), last(h[n - 1], h[n - 2], d[n - 1], d[n - 2])
+	for i = 2, n - 1 do
+		if d[i - 1] * d[i] <= 0 then
+			m[i] = 0
+		else
+			local a, b = 2 * h[i] + h[i - 1], h[i] + 2 * h[i - 1]
+			m[i] = (a + b) / (a / d[i - 1] + b / d[i])
+		end
+	end
+	return { x = x, y = y, m = m }
+end
+
+local function at(c: Curve, t: number): number
+	local n = #c.x
+	if t <= c.x[1] then
+		return c.y[1]
+	elseif t >= c.x[n] then
+		return c.y[n]
+	end
+	local i = 1
+	while t > c.x[i + 1] do
+		i += 1
+	end
+	local h = c.x[i + 1] - c.x[i]
+	local u = (t - c.x[i]) / h
+	local v = 1 - u
+	return c.y[i] * (1 + 2 * u) * v * v + c.m[i] * h * u * v * v + c.y[i + 1] * u * u * (3 - 2 * u) - c.m[i + 1] * h * u * u * v
+end
+
+type Kind = { data: any, act: { Curve }, body: { [string]: Curve }, long: number, axes: { { Vector3 } } }
+local X, Y, Z = Vector3.new(1, 0, 0), Vector3.new(0, 1, 0), Vector3.new(0, 0, 1)
+local kinds: { [string]: Kind } = {}
+
+local function kindOf(name: string): Kind
+	local k = kinds[name]
+	if k then
+		return k
+	end
+	local data = Moves[name]
+	assert(data, "no such sea animal: " .. tostring(name))
+	local made: Kind = { data = data, act = {}, body = {}, long = 0, axes = {} }
+	for i, move in data.act do
+		made.act[i] = curve(move[5])
+		made.long = math.max(made.long, move[5][#move[5]][1])
+	end
+	for part, keys in data.body do
+		made.body[part] = curve(keys)
+		made.long = math.max(made.long, keys[#keys][1])
+	end
+	for i = 1, #data.names do
+		made.axes[i] = { X, -Z, Y }
+	end
+	for chain, span in data.chains do
+		local own = data.axes and data.axes[chain] or if chain:sub(-1) == "R" then { -X, -Z, -Y } else nil -- the right side mirrors the left
+		if own then
+			for i = span[1], span[1] + span[2] - 1 do
+				made.axes[i] = own
+			end
+		end
+	end
+	kinds[name] = made
+	return made
+end
+
+function SeaAnimal.seconds(name: string): number
+	return kindOf(name).long
+end
+
+-- How far every bone is turned (degrees) at second t of its life; act = seconds into the blow.
+function SeaAnimal.turns(name: string, t: number, act: number?): { { number } }
+	local kind = kindOf(name)
+	local data = kind.data
+	local out = {} :: { { number } }
+	for i = 1, #data.names do
+		out[i] = { 0, 0, 0 }
+	end
+	local calm = 1 -- in the blow the swimming nearly stops
+	if act then
+		calm = 1 - 0.7 * math.min(math.clamp(act / 0.6, 0, 1), math.clamp((3.2 - act) / 0.6, 0, 1))
+	end
+	for _, w in data.swim do
+		local axis, root, tip, lag, period, phase, steady = w[2], w[3], w[4], w[5], w[6], w[7], w[8]
+		for _, chain in w[1] do
+			local span = data.chains[chain]
+			local most = math.max(1, span[2] - 1)
+			for k = 0, span[2] - 1 do
+				local s = t - lag * k
+				local beat = s / period + phase + 0.1 * math.sin(TAU * s / (period * 3.7)) -- it hurries and waits
+				local swell = 0.78 + 0.22 * math.sin(TAU * s / (period * 4.3) + 1)
+				local bone = out[span[1] + k]
+				bone[axis] += steady + calm * (root + (tip - root) * k / most) * swell * math.sin(TAU * beat)
+			end
+		end
+	end
+	for chain, held in data.fold or {} do
+		local first = data.chains[chain][1]
+		for k, degrees in held do
+			out[first + k - 1][2] += degrees
+		end
+	end
+	if act then
+		for i, move in data.act do
+			local line = kind.act[i]
+			for _, chain in move[1] do
+				local first = data.chains[chain][1]
+				for k, share in move[3] do
+					out[first + k - 1][move[2]] += share * at(line, act - move[4] * (k - 1))
+				end
+			end
+		end
+	end
+	return out
+end
+
+-- Where the whole body is thrown by the blow.
+function SeaAnimal.body(name: string, act: number): CFrame
+	local b = kindOf(name).body
+	local function of(part: string): number
+		return if b[part] then at(b[part], act) else 0
+	end
+	return CFrame.new(of("x"), of("z"), -of("y")) * CFrame.fromAxisAngle(Y, math.rad(of("yaw"))) * CFrame.fromAxisAngle(-Z, math.rad(of("pitch"))) * CFrame.fromAxisAngle(X, math.rad(of("roll")))
+end
+
+local function turned(axes: { Vector3 }, by: { number }): CFrame
+	local out = CFrame.identity
+	if by[3] ~= 0 then
+		out = CFrame.fromAxisAngle(axes[3], math.rad(by[3]))
+	end
+	if by[2] ~= 0 then
+		out *= CFrame.fromAxisAngle(axes[2], math.rad(by[2]))
+	end
+	if by[1] ~= 0 then
+		out *= CFrame.fromAxisAngle(axes[1], math.rad(by[1]))
+	end
+	return out
+end
+
+export type Animal = { kind: string, model: Model, pose: (Animal, CFrame, number, number?) -> (), destroy: (Animal) -> () }
+
+function SeaAnimal.new(name: string, parent: Instance, size: number?): Animal?
+	local store = ReplicatedStorage:FindFirstChild("SeaAnimals")
+	local source = store and store:FindFirstChild("Sea_" .. name)
+	if not source or not source:IsA("MeshPart") then
+		return nil
+	end
+	local kind = kindOf(name)
+	local mesh = source:Clone()
+	local model = Instance.new("Model")
+	model.Name = "Sea_" .. name
+	mesh.Parent = model
+	model.PrimaryPart = mesh
+	if size and size ~= 1 then
+		model:ScaleTo(size)
+	end
+	-- the bones may rest turned, depending on how the file came in: every turn is made in the animal's own axes
+	local rig = mesh:FindFirstChild("Rig", true) :: Bone
+	local own = mesh.CFrame * CFrame.Angles(0, math.rad(tonumber(mesh:GetAttribute("Turn")) or 0), 0) -- the arranger saw whether the import turned it round
+	local origin = mesh.CFrame:ToObjectSpace(CFrame.new(rig.WorldPosition) * own.Rotation)
+	local bones: { Bone }, rest: { CFrame } = {}, {}
+	for i, bone in kind.data.names do
+		local b = mesh:FindFirstChild(bone, true) :: Bone
+		bones[i] = b
+		rest[i] = own:ToObjectSpace(b.WorldCFrame).Rotation
+	end
+	local back = origin:Inverse()
+	model.Parent = parent
+	local animal = { kind = name, model = model }
+	function animal.pose(_: any, where: CFrame, t: number, act: number?)
+		local by = SeaAnimal.turns(name, t, act)
+		for i, b in bones do
+			local r = rest[i]
+			b.Transform = r:Inverse() * turned(kind.axes[i], by[i]) * r
+		end
+		if act then
+			local thrown = SeaAnimal.body(name, act)
+			where *= CFrame.new(thrown.Position * (size or 1)) * thrown.Rotation
+		end
+		mesh.CFrame = where * back
+	end
+	function animal.destroy(_: any)
+		model:Destroy()
+	end
+	return (animal :: any) :: Animal
+end
+
+return SeaAnimal
+]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.Diving.DivePlace', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: brings a place under the sea to life while a diver is near: its meshes, lamps, falling sand, fish, animals and the storm's flash; and says what its water looks like.
+-- Dependencies: DivePlaces, SeaAnimal, QualityService; ReplicatedStorage.DivePlaces (Models Place_A .. Place_Q, put there by the arranger). Client only.
+-- Public: start(parent), step(dt, now, eye, under), water(x, z) -> water?, share (0..1), standing(id) -> model?, all() -> what stands, script(id, act) (the film: act = seconds into the picture, nil ends it), guest(kind, at) (one animal for the F2 menu), count() -> parts.
+
+local AssetService = game:GetService("AssetService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local here = script.Parent :: any
+local Places = require(here:WaitForChild("DivePlaces")) :: any
+local SeaAnimal = require(here:WaitForChild("SeaAnimal")) :: any
+local Quality = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
+
+local Place = {}
+local SHOW = {
+	Range = 170, Fade = 70, -- studs beyond a place's edge at which it is there; at which its water begins
+	Lamps = { [0] = 6, 12, 22, 36 }, Lights = { [0] = 0, 2, 4, 6 }, -- soft balls round the lamps; real lights among them
+	Fish = { [0] = 24, 60, 110, 170 }, Far = { [0] = 12, 20, 30, 60 }, -- fish in sight; pictures a second for animals beyond Near
+	Near = 90, Blow = { 14, 23 }, -- studs; seconds between two blows of an animal nobody fights
+	Flash = { 5, 11 },
+	Guests = 3, Stays = 120, -- animals called by the F2 menu, and for how long
+	Mist = { [0] = 1, 2, 4, 6 }, -- soft puffs a second over the ground
+}
+local GLOW = "rbxasset://textures/particles/smoke_main.dds"
+
+type Fish = { part: BasePart, seed: number }
+type Live = {
+	place: any, model: Model, spot: { x: number, floor: number, z: number }, wet: Folder, roofs: { BasePart }, under: boolean, animals: { any }, seeds: { number }, shoals: { { data: any, fish: { Fish } } }, bolts: { BasePart }, flash: PointLight?, nextFlash: number, due: number,
+}
+local live: { [string]: Live } = {}
+local folder: Instance
+local asked: number? -- the clock of the last step
+local scripted: { id: string, at: number }?
+local parts, frames = {} :: { BasePart }, {} :: { CFrame }
+local slow = 0
+local called = "" -- the menu's last call: kind and number
+local guests: { { body: any, at: CFrame, from: number, gone: number } } = {}
+
+local function hash(a: number, b: number): number
+	local v = math.sin(a * 127.1 + b * 311.7) * 43758.5453
+	return v - math.floor(v)
+end
+
+local function spot(place: any, at: Vector3, holder: Instance): Attachment
+	local a = Instance.new("Attachment")
+	a.Position = place.cf * at
+	a.Parent = holder
+	return a
+end
+
+---------------------------------------------------------------------- lamps: a soft ball of light round each, a real light on the strongest
+
+local function lamps(place: any, holder: BasePart, level: number)
+	for i, l in place.lamps or {} do
+		if i > SHOW.Lamps[level] then
+			break
+		end
+		local a = spot(place, l[1], holder)
+		local e = Instance.new("ParticleEmitter")
+		e.Texture, e.LightEmission, e.LightInfluence, e.LockedToPart = GLOW, 1, 0, true
+		e.Color, e.Size = ColorSequence.new(l[2]), NumberSequence.new(l[3] * 1.15)
+		e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 1 - 0.34 * l[4]), NumberSequenceKeypoint.new(0.7, 1 - 0.34 * l[4]), NumberSequenceKeypoint.new(1, 1) })
+		e.Lifetime, e.Rate, e.Speed = NumberRange.new(3), 1, NumberRange.new(0)
+		e.Parent = a
+		if i <= SHOW.Lights[level] and l[3] > 2 then
+			local light = Instance.new("PointLight")
+			light.Color, light.Range, light.Brightness, light.Shadows = l[2], math.clamp(l[3] * 2, 8, 40), 1.6 * l[4], false
+			light.Parent = a
+		end
+	end
+end
+
+---------------------------------------------------------------------- sand that falls over an edge: two soft bands, one in the other, and dust where it lands
+
+local function sand(place: any, holder: BasePart, level: number)
+	for i, s in place.sand or {} do
+		local from, to = spot(place, s[1], holder), spot(place, s[2], holder)
+		for k = 1, if level > 0 then 2 else 1 do
+			local b = Instance.new("Beam")
+			b.Attachment0, b.Attachment1, b.FaceCamera, b.Segments = from, to, true, 1
+			b.Width0, b.Width1 = s[3] * (if k == 1 then 1.7 else 0.8), s[3] * (if k == 1 then 1.0 else 0.35)
+			b.Color, b.LightInfluence, b.LightEmission = ColorSequence.new(if k == 1 then s[4] else s[5]), 0.7, 0
+			b.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.45), NumberSequenceKeypoint.new(0.6, 0.6), NumberSequenceKeypoint.new(1, 0.95) })
+			b.Parent = holder
+		end
+		if level > 0 then
+			local grains = Instance.new("ParticleEmitter")
+			local long = (s[1] - s[2]).Magnitude
+			grains.Texture, grains.Color, grains.LightInfluence = GLOW, ColorSequence.new(s[5]), 0.8
+			grains.Size, grains.Transparency = NumberSequence.new(s[3] * 0.35, s[3] * 0.8), NumberSequence.new(0.55, 1)
+			grains.Speed, grains.Lifetime = NumberRange.new(5, 8), NumberRange.new(math.clamp(long / 7, 1, 6))
+			grains.EmissionDirection, grains.SpreadAngle, grains.Rate = Enum.NormalId.Bottom, Vector2.new(4, 4), 1.5 + level + i % 2
+			grains.Parent = from
+		end
+	end
+end
+
+-- mist that lies on the ground: a few very soft puffs, seldom renewed
+local function mist(place: any, holder: BasePart, level: number)
+	local m = place.water.mist
+	if not m then
+		return
+	end
+	local bank = Instance.new("Part")
+	bank.Name, bank.Anchored, bank.CanCollide, bank.CanTouch, bank.CanQuery, bank.Transparency = "Mist", true, false, false, false, 1
+	bank.Size, bank.CFrame = Vector3.new(150, 1, 150), place.cf * CFrame.new(0, m.high * 0.7, 0)
+	bank.Parent = holder
+	local e = Instance.new("ParticleEmitter")
+	e.Texture, e.Color, e.LightInfluence = GLOW, ColorSequence.new(m.tone), 0.4
+	e.Shape, e.ShapeStyle = Enum.ParticleEmitterShape.Box, Enum.ParticleEmitterShapeStyle.Volume
+	e.Size, e.Squash = NumberSequence.new(m.high * 5), NumberSequence.new(-0.6)
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.4, 1 - 0.4 * m.strong), NumberSequenceKeypoint.new(1, 1) })
+	e.Lifetime, e.Rate, e.Speed = NumberRange.new(9, 13), SHOW.Mist[level], NumberRange.new(0.3)
+	e.Parent = bank
+end
+
+---------------------------------------------------------------------- fish: one small mesh in two tones per shoal
+
+local function fishMesh(back: Color3, belly: Color3): BasePart?
+	local mesh = AssetService:CreateEditableMesh()
+	if not mesh then
+		return nil
+	end
+	local b, w = mesh:AddColor(back, 1), mesh:AddColor(belly, 1)
+	local function p(x: number, y: number, z: number): number
+		return mesh:AddVertex(Vector3.new(x, y, z))
+	end
+	local nose, up, down, tail, high, low = p(0, 0, -0.5), p(0, 0.2, -0.08), p(0, -0.2, -0.08), p(0, 0, 0.3), p(0, 0.2, 0.52), p(0, -0.2, 0.52)
+	for side = -1, 1, 2 do
+		local flank = p(0.09 * side, 0, -0.12)
+		for _, f in { { nose, up, flank, b }, { up, tail, flank, b }, { nose, flank, down, w }, { flank, tail, down, w } } do
+			local id = if side > 0 then mesh:AddTriangle(f[1], f[2], f[3]) else mesh:AddTriangle(f[1], f[3], f[2])
+			mesh:SetFaceColors(id, { f[4], f[4], f[4] })
+		end
+	end
+	mesh:SetFaceColors(mesh:AddTriangle(tail, high, low), { b, b, w })
+	local ok, made = pcall(AssetService.CreateMeshPartAsync, AssetService, Content.fromObject(mesh), { CollisionFidelity = Enum.CollisionFidelity.Box })
+	if not ok then
+		warn("DivePlace: no fish:", made)
+		return nil
+	end
+	local part = made :: MeshPart
+	part.Name, part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow, part.DoubleSided = "Fish", true, false, false, false, false, true
+	part.Material = Enum.Material.SmoothPlastic
+	return part
+end
+
+local function shoals(l: Live, level: number)
+	local left = SHOW.Fish[level]
+	for i, data in l.place.fish or {} do
+		local n = math.min(data.n, left)
+		left -= n
+		local one = if n > 0 then fishMesh(data.back, data.belly) else nil
+		if one then
+			local fish = {}
+			for k = 1, n do
+				local p = if k == 1 then one else one:Clone()
+				p.Size = p.Size * data.long * (0.8 + 0.5 * hash(k, i))
+				p.Parent = l.wet
+				fish[k] = { part = p, seed = k + i * 100 }
+			end
+			table.insert(l.shoals, { data = data, fish = fish })
+		end
+	end
+end
+
+-- A shoal goes round its place slowly; each fish keeps its own spot in it and wanders about that.
+local function fishAt(place: any, data: any, seed: number, t: number): Vector3
+	local a, b, c = hash(seed, 1) - 0.5, hash(seed, 2) - 0.5, hash(seed, 3) - 0.5
+	local round = t * 0.07 + data.yaw
+	local way = Vector3.new(math.cos(round) * 9, math.sin(t * 0.21 + data.yaw) * 1.5, math.sin(round) * 7)
+	local own = Vector3.new(a * 3 + math.sin(t * 0.5 + seed) * 0.25, b * 3 + math.sin(t * 0.7 + seed * 2) * 0.2, c * 3 + math.cos(t * 0.4 + seed) * 0.25)
+	return place.cf * (data.at + way + own * data.spread)
+end
+
+---------------------------------------------------------------------- a place comes and goes
+
+local function bring(place: any)
+	local store = ReplicatedStorage:FindFirstChild("DivePlaces")
+	local source = store and store:FindFirstChild("Place_" .. place.id)
+	if not source or not source:IsA("Model") then
+		return
+	end
+	local level = Quality.GetLevel()
+	local model = source:Clone()
+	model:PivotTo(place.cf)
+	local holder = Instance.new("Part") -- lamps and sand hang on it
+	holder.Name, holder.Anchored, holder.CanCollide, holder.CanTouch, holder.CanQuery, holder.Transparency, holder.Size = "Glows", true, false, false, false, 1, Vector3.one
+	holder.CFrame = CFrame.new(0, 0, 0)
+	-- the glows, the fish and the ice overhead are there only for an eye under water: from above a place is a shape and no more
+	local wet = Instance.new("Folder")
+	wet.Name = "Wet"
+	holder.Parent = wet
+	local l: Live = { place = place, model = model, spot = { x = place.x, floor = place.y, z = place.z }, wet = wet, roofs = {}, under = false, animals = {}, seeds = {}, shoals = {}, bolts = {}, flash = nil, nextFlash = 0, due = 0 }
+	for _, p in model:GetChildren() do
+		if p:GetAttribute("Flash") then
+			table.insert(l.bolts, p :: BasePart)
+		elseif p:GetAttribute("Roof") then
+			table.insert(l.roofs, p :: BasePart)
+			p.Transparency = 1
+		end
+	end
+	if #l.bolts > 0 then
+		local a = Instance.new("Attachment")
+		a.Position = l.bolts[1].Position
+		a.Parent = holder
+		local flash = Instance.new("PointLight")
+		flash.Range, flash.Brightness, flash.Shadows, flash.Enabled = 60, 5, false, false
+		flash.Parent = a
+		l.flash = flash
+	end
+	lamps(place, holder, level)
+	sand(place, holder, level)
+	mist(place, holder, level)
+	model.Parent = folder
+	live[place.id] = l
+	for i, data in place.animals do
+		local animal = SeaAnimal.new(data.kind, model, data.size)
+		if animal then
+			table.insert(l.animals, { body = animal, data = data })
+			table.insert(l.seeds, i * 7.3)
+		end
+	end
+	task.spawn(shoals, l, level)
+end
+
+local function send(id: string)
+	local l = live[id]
+	live[id] = nil
+	for _, a in l.animals do
+		a.body:destroy()
+	end
+	l.wet:Destroy()
+	l.model:Destroy()
+end
+
+local function dip(l: Live, under: boolean)
+	l.under = under
+	l.wet.Parent = if under then l.model else nil
+	for _, p in l.roofs do
+		p.Transparency = if under then 0 else 1
+	end
+end
+
+local function flashes(l: Live, now: number)
+	if #l.bolts == 0 then
+		return
+	end
+	if now > l.nextFlash + 0.45 then
+		l.nextFlash = now + SHOW.Flash[1] + (SHOW.Flash[2] - SHOW.Flash[1]) * hash(math.floor(now), 3)
+	end
+	local t = now - l.nextFlash
+	if scripted and scripted.id == l.place.id then
+		t = (scripted.at + 1) % 4.5 - 1 -- on film it can be counted on
+	end
+	local on = t > 0 and (t < 0.09 or (t > 0.15 and t < 0.42)) -- a short one, then the long one; never faster, for eyes that can't bear flicker
+	for _, b in l.bolts do
+		b.Transparency = if on then 0 else 1
+	end
+	if l.flash then
+		l.flash.Enabled = on
+	end
+end
+
+local function animals(l: Live, now: number, eye: Vector3)
+	local film = if scripted and scripted.id == l.place.id then scripted.at else nil
+	local far = (Vector3.new(l.place.x, l.place.y, l.place.z) - eye).Magnitude > SHOW.Near + Places.Radius
+	if far and not film then
+		if now < l.due then
+			return
+		end
+		l.due = now + 1 / SHOW.Far[Quality.GetLevel()]
+	end
+	for i, a in l.animals do
+		local data, seed = a.data, l.seeds[i]
+		local t, act = now + seed, nil :: number?
+		local at = l.place.cf * data.at
+		if film then
+			at += l.place.cf:VectorToWorldSpace(data.drift) * (film - Places.Mid)
+			t = film + seed
+			act = film - Places.Mid - 1.2 - (i - 1) * 1.7
+		else
+			-- it goes to and fro on its own stretch, slowest where it turns
+			local s = math.sin(now * 0.11 + seed)
+			at += l.place.cf:VectorToWorldSpace(data.drift) * s * 4
+			local again = SHOW.Blow[1] + (SHOW.Blow[2] - SHOW.Blow[1]) * hash(i, seed)
+			act = (now + seed) % again
+		end
+		a.body:pose(at, t, if act and act > 0 and act < SeaAnimal.seconds(data.kind) then act else nil)
+	end
+end
+
+function Place.standing(id: string): Model?
+	return live[id] and live[id].model
+end
+
+function Place.all(): { [string]: { model: Model, spot: any } }
+	return live :: any
+end
+
+function Place.guest(kind: string, at: Vector3)
+	while #guests >= SHOW.Guests do
+		table.remove(guests, 1).body:destroy()
+	end
+	local body = SeaAnimal.new(kind, folder, 1)
+	if body then
+		local now = asked or 0
+		table.insert(guests, { body = body, at = CFrame.new(at), from = now, gone = now + SHOW.Stays })
+	end
+end
+
+local function stepGuests(now: number)
+	for i = #guests, 1, -1 do
+		local g = guests[i]
+		if now > g.gone then
+			g.body:destroy()
+			table.remove(guests, i)
+		else
+			local t = now - g.from
+			local act = t % 9 - 5
+			g.body:pose(g.at, t, if act > 0 and act < SeaAnimal.seconds(g.body.kind) then act else nil)
+		end
+	end
+end
+
+function Place.script(id: string?, at: number?)
+	scripted = if id and at then { id = id, at = at } else nil
+end
+
+function Place.water(x: number, z: number): (any, number)
+	local place = Places.near(x, z, SHOW.Fade)
+	if not place or not live[place.id] then
+		return nil, 0
+	end
+	local far = math.sqrt((x - place.x) ^ 2 + (z - place.z) ^ 2)
+	return place.water, math.clamp((Places.Radius + SHOW.Fade - far) / SHOW.Fade, 0, 1)
+end
+
+function Place.step(dt: number, now: number, eye: Vector3, under: boolean)
+	asked = now
+	slow -= dt
+	if slow <= 0 then
+		slow = 0.5
+		for _, place in Places.List do
+			local reach = Places.Radius + SHOW.Range
+			local near = Places.on() and eye.Y < 60 and (place.x - eye.X) ^ 2 + (place.z - eye.Z) ^ 2 < reach * reach
+			if near and not live[place.id] then
+				bring(place)
+				break -- one in half a second
+			elseif not near and live[place.id] then
+				send(place.id)
+			end
+		end
+		local call, at = ReplicatedStorage:GetAttribute("DiveAnimal"), ReplicatedStorage:GetAttribute("DiveAnimalAt")
+		if type(call) == "string" and typeof(at) == "Vector3" and call ~= called then
+			called = call
+			Place.guest(call:match("%a+") :: string, at)
+		end
+	end
+	table.clear(parts)
+	table.clear(frames)
+	stepGuests(now)
+	for _, l in live do
+		if l.under ~= under then
+			dip(l, under)
+		end
+		if not under then
+			animals(l, now, eye)
+			continue
+		end
+		flashes(l, now)
+		animals(l, now, eye)
+		for _, shoal in l.shoals do
+			for _, f in shoal.fish do
+				local a, b = fishAt(l.place, shoal.data, f.seed, now), fishAt(l.place, shoal.data, f.seed, now + 0.3)
+				table.insert(parts, f.part)
+				table.insert(frames, CFrame.lookAt(a, b) * CFrame.Angles(0, math.sin(now * 9 + f.seed) * 0.16, 0))
+			end
+		end
+	end
+	if #parts > 0 then
+		workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
+	end
+end
+
+function Place.count(): number
+	return #parts
+end
+
+function Place.start(parent: Instance)
+	folder = parent
+	Quality.OnChanged(function()
+		for id in table.clone(live) do
+			send(id) -- comes back at the new level within a second
+		end
+	end)
+end
+
+return Place
+]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.Diving.DiveFilm', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: films the places under the sea: a slow camera, your own character swimming through the picture, the animals' blow in the middle, and how smoothly each place ran.
+-- Dependencies: DivePlaces, DivePlace, SwimPose, DiveConfig, ElysiumUI. Client only; the server (DiveService, F2 menu) starts it.
+-- Public: start(which, char, root, now, done) ("all" or a letter), running(), step(dt, root) (DiveClient, instead of swimming), pose(dt) -> pose, stop(), results -> { Reading }.
+
+local ContentProvider = game:GetService("ContentProvider")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local StarterGui = game:GetService("StarterGui")
+local Stats = game:GetService("Stats")
+
+local here = script.Parent :: any
+local Config = require(here:WaitForChild("DiveConfig")) :: any
+local Places = require(here:WaitForChild("DivePlaces")) :: any
+local Place = require(here:WaitForChild("DivePlace")) :: any
+local Pose = require(here:WaitForChild("SwimPose")) :: any
+local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI")) :: any
+
+local Film = {}
+local FILM = {
+	Order = { "A", "Q", "O", "M", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "N", "P" },
+	Settle = 2, Patience = 20, -- seconds a place has to stand before the picture opens; the longest it is waited for
+	Fade = 0.5, Name = 3.2, -- seconds
+	Lie = 1.36, -- how far the swimmer leans forward from upright (radians)
+}
+
+export type Reading = { id: string, name: string, fps: number, slow: number, worst: number, parts: number, memory: number, came: boolean }
+Film.results = {} :: { Reading }
+
+type Run = {
+	list: { string }, at: number, t: number, waited: number, ready: boolean, loading: boolean, times: { number }, came: boolean,
+	cover: Frame, title: TextLabel, gui: ScreenGui, hidden: { ScreenGui }, view: number, kind: Enum.CameraType, root: BasePart, home: CFrame, anchored: boolean, char: Model, lamp: any,
+}
+local run: Run?
+local pose, phase = Pose.new(), 0
+local poseInput = { mode = "breast", phase = 0, speed = 6, turn = 0, strain = 0, stone = false }
+local ended: (() -> ())? = nil
+
+local function place(r: Run): any
+	return Places.ById[r.list[r.at]]
+end
+
+local function smooth(k: number): number
+	return k * k * (3 - 2 * k)
+end
+
+function Film.running(): boolean
+	return run ~= nil
+end
+
+function Film.stop()
+	local r = run
+	if not r then
+		return
+	end
+	run = nil
+	RunService:UnbindFromRenderStep("DiveFilm")
+	Place.script(nil)
+	r.gui:Destroy()
+	for _, gui in r.hidden do
+		gui.Enabled = true
+	end
+	pcall(StarterGui.SetCoreGuiEnabled, StarterGui, Enum.CoreGuiType.All, true)
+	local camera = workspace.CurrentCamera
+	camera.CameraType, camera.FieldOfView = r.kind, r.view
+	if r.root.Parent then
+		r.root.CFrame, r.root.Anchored = r.home, r.anchored
+		r.char:SetAttribute("DiveLamp", r.lamp)
+	end
+	if ended then
+		ended()
+	end
+end
+
+local function report(r: Run)
+	local p = place(r)
+	local n, sum = #r.times, 0
+	for _, t in r.times do
+		sum += t
+	end
+	table.sort(r.times)
+	local reading: Reading = {
+		id = p.id, name = p.name, came = r.came,
+		fps = n / math.max(sum, 1e-3), slow = 1000 * r.times[math.max(1, math.ceil(n * 0.99))], worst = 1000 * r.times[n],
+		parts = Place.count(), memory = Stats:GetTotalMemoryUsageMb(),
+	}
+	table.insert(Film.results, reading)
+	print(("[DiveFilm] %s %-22s %5.1f fps   slowest hundredth %5.1f ms   longest %5.1f ms   %d fish   %d MB%s"):format(
+		reading.id, reading.name, reading.fps, reading.slow, reading.worst, reading.parts, reading.memory, if r.came then "" else "   ITS MODEL NEVER CAME"))
+end
+
+-- The camera, once a frame after every other camera script.
+local function shoot(dt: number)
+	local r = run
+	if not r then
+		return
+	end
+	local p = place(r)
+	local f, camera = p.film, workspace.CurrentCamera
+	local k = math.clamp(r.t / Places.Film, 0, 1)
+	k += (smooth(k) - k) * 0.6 -- it starts and ends softly and drifts evenly between
+	camera.CameraType, camera.FieldOfView = Enum.CameraType.Scriptable, f.view
+	camera.CFrame = CFrame.lookAt(p.cf * f.from:Lerp(f.to, k), p.cf * f.look)
+	if r.ready then
+		table.insert(r.times, dt)
+	end
+	local open = if r.ready then math.clamp(math.min(r.t, Places.Film - r.t) / FILM.Fade, 0, 1) else 0
+	r.cover.BackgroundTransparency = open
+	r.title.TextTransparency = 1 - open * math.clamp((FILM.Name - r.t) / FILM.Fade, 0, 1)
+end
+
+-- Is everything of this place there, with its pictures loaded?
+local function waitFor(r: Run, dt: number)
+	r.waited += dt
+	local model = Place.standing(place(r).id)
+	if model and not r.loading then
+		r.loading = true
+		local of = r.at
+		task.spawn(function()
+			pcall(ContentProvider.PreloadAsync, ContentProvider, { model })
+			if run == r and r.at == of then
+				r.came, r.waited = true, 0
+			end
+		end)
+	end
+	if r.came and r.waited > FILM.Settle or r.waited > FILM.Patience then
+		r.ready, r.t = true, 0
+		r.title.Text = place(r).name
+	end
+end
+
+local function nextPlace(r: Run)
+	report(r)
+	r.at += 1
+	r.t, r.waited, r.ready, r.loading, r.came = 0, 0, false, false, false
+	table.clear(r.times)
+	if r.at > #r.list then
+		print(("[DiveFilm] done: %d places at %.1f o'clock"):format(#r.list, game:GetService("Lighting").ClockTime))
+		Film.stop()
+	end
+end
+
+function Film.step(dt: number, root: BasePart)
+	local r = run
+	if not r then
+		return
+	end
+	if root ~= r.root then -- a new body: the old one is gone
+		Film.stop()
+		return
+	end
+	if r.ready then
+		r.t += dt
+		if r.t >= Places.Film then
+			nextPlace(r)
+			if not run then
+				return
+			end
+		end
+	else
+		waitFor(r, dt)
+	end
+	local p = place(r)
+	Place.script(p.id, r.t)
+	local f = p.film
+	local way = p.cf:VectorToWorldSpace(f.drift)
+	local flat = math.sqrt(way.X * way.X + way.Z * way.Z)
+	local at = p.cf * (f.swim + f.drift * (r.t - Places.Mid)) + Vector3.new(0, 0.25 * math.sin(r.t * 1.4), 0)
+	root.CFrame = CFrame.new(at) * CFrame.Angles(0, math.atan2(-way.X, -way.Z), 0) * CFrame.Angles(-FILM.Lie + math.atan2(way.Y, math.max(flat, 0.1)), 0, 0)
+	phase = (phase + Config.Move.Cycle.under * dt) % 1
+end
+
+function Film.pose(dt: number): any
+	poseInput.mode, poseInput.phase = "under", phase
+	return Pose.update(pose, dt, poseInput)
+end
+
+-- done = told when the last place is filmed or the film is broken off
+function Film.start(which: string, char: Model, root: BasePart, now: number, done: () -> ())
+	Film.stop()
+	if not Places.on() then
+		warn("DiveFilm: ReplicatedStorage.DivePlaces is not there; run the arranger first")
+		done()
+		return
+	end
+	local list = if Places.ById[which] then { which } else table.clone(FILM.Order)
+	local gui = Instance.new("ScreenGui")
+	gui.Name, gui.DisplayOrder, gui.IgnoreGuiInset, gui.ResetOnSpawn = "DiveFilm", 900, true, false
+	local cover = Instance.new("Frame")
+	cover.Size, cover.BackgroundColor3, cover.BorderSizePixel = UDim2.fromScale(1, 1), Color3.new(0, 0, 0), 0
+	cover.Parent = gui
+	local title = UI.text("Title", "", { Parent = gui, Position = UDim2.fromScale(0.04, 0.88), Size = UDim2.fromScale(0.6, 0.06), TextXAlignment = Enum.TextXAlignment.Left, TextTransparency = 1 })
+	local hidden = {}
+	local own = Players.LocalPlayer:WaitForChild("PlayerGui")
+	for _, one in own:GetChildren() do
+		if one:IsA("ScreenGui") and one.Enabled and one.Name ~= "DiveVeil" then
+			one.Enabled = false
+			table.insert(hidden, one)
+		end
+	end
+	gui.Parent = own
+	pcall(StarterGui.SetCoreGuiEnabled, StarterGui, Enum.CoreGuiType.All, false)
+	local camera = workspace.CurrentCamera
+	run = {
+		list = list, at = 1, t = 0, waited = 0, ready = false, loading = false, times = {}, came = false, cover = cover, title = title, gui = gui, hidden = hidden,
+		view = camera.FieldOfView, kind = camera.CameraType, root = root, home = root.CFrame, anchored = root.Anchored,
+		char = char, lamp = char:GetAttribute("DiveLamp"),
+	}
+	root.Anchored = true -- on this screen only: for the server the body stays where it was, so no breath, cold or beast touches it
+	char:SetAttribute("DiveLamp", now + #list * (Places.Film + FILM.Patience)) -- the diver's lamp burns all through
+	ended = done
+	table.clear(Film.results)
+	RunService:BindToRenderStep("DiveFilm", Enum.RenderPriority.Last.Value, shoot)
+end
+
+return Film
+]=] })
 table.insert(NEW, { path = 'ReplicatedStorage.Diving.DiveSites', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: the eight dive sites: where they lie, who holds them, what stands there, what can be taken, where air is caught and where eels wait (data only).
--- Dependencies: none. Heights follow Sea.bed, so the sea's own numbers stay true. The site models are built from this same list (diving/model/).
+-- Dependencies: DivePlaces (the ground under the new places). Heights follow Sea.bed, so the sea's own numbers stay true. The site models are built from this same list (diving/model/).
 -- Public: .Sites, .ById, .Kinds (finds), .near(x, z, reach) -> Site?, .place(site, x, z) -> world x, z; .floor(x, z, bed) -> y; .held(site) -> studs, .stream(site, x, z) -> vx, vz (held places); .air(site, x, y, z) -> boolean
 
 export type Find = { kind: string, x: number, y: number, z: number } -- studs from the middle of the site; y above its floor
@@ -926,6 +2201,8 @@ export type Site = {
 	model: string, finds: { Find }, air: { { x: number, y: number, z: number, r: number } }, eels: { { x: number, y: number, z: number, yaw: number } },
 	glow: { { x: number, y: number, z: number, tint: number } }?, -- where the reef's living light is strongest (tint of ElysiumTheme.Dive.Life.Glow); printed by model/build.py
 }
+
+local Places = require((script.Parent :: any):WaitForChild("DivePlaces")) :: any
 
 local Sites = {}
 Sites.Held = { Edge = 0.78, Clear = 45, Soft = 30, Push = 40 }
@@ -1030,7 +2307,15 @@ function Sites.place(site: Site, x: number, z: number): (number, number)
 end
 
 -- The sea floor there: the sea's own bed, levelled where a site stands, so that wreck, finds and sand meet.
+-- A place of the new kind keeps its own fish, animals and plants: what the open sea sows stays away from it.
+function Sites.kept(x: number, z: number, reach: number): boolean
+	return Places.on() and Places.near(x, z, reach) ~= nil
+end
+
 function Sites.floor(x: number, z: number, bed: number): number
+	if Places.on() and Places.near(x, z, Places.Edge) then
+		return Places.floor(x, z, bed)
+	end
 	local site = Sites.near(x, z, Sites.Edge)
 	if not site then
 		return bed
@@ -1162,7 +2447,7 @@ return M
 table.insert(NEW, { path = 'ReplicatedStorage.Diving.DiveLook', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: what the eye sees and the ear hears below the surface: fog that closes, colour that goes, light from above, motes, muffled sound.
--- Dependencies: DiveConfig, DiveRules (band), ElysiumTheme.Dive, QualityService, Sea. Client only. Takes the sky's Atmosphere away while the eye is under, because plain fog can close and air cannot.
+-- Dependencies: DivePlace (a place's own water), DiveConfig, DiveRules (band), ElysiumTheme.Dive, QualityService, Sea. Client only. Takes the sky's Atmosphere away while the eye is under, because plain fog can close and air cannot.
 -- Public: start(), step(dt, under, depth, now), light() -> 0..1 share of daylight at the eye.
 
 local AssetService = game:GetService("AssetService")
@@ -1176,11 +2461,15 @@ local Rules = require(here:WaitForChild("DiveRules")) :: any
 local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
 local Quality = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
+local Place = require(here:WaitForChild("DivePlace")) :: any
+local Players = game:GetService("Players")
 local LOOK, BANDS = Config.Look, Config.Bands
 
 local Look = {}
 local WALL = { Sides = 24, Radius = 1000, Up = 60, Down = 700 }
 local SHAFT = { Length = 90, Width = 20, Spread = 60, Again = 9 }
+
+local VEIL = { Bright = 0.26, Dark = 0.34, Full = 1, Level = 2.2, Turn = 0.5 } -- a place's water in the picture: how strongly its brightest tone lies over the top and its darkest over the bottom; share of its far distance at which nothing is seen; which of its four tones stands straight ahead, and how far (radians) the look turns to the next
 
 local shown = 0 -- 0 air, 1 water
 local light = 1
@@ -1192,6 +2481,9 @@ local wall: MeshPart?
 local motes: ParticleEmitter?
 local eyes: PointLight? -- so faint that it only gives shapes back
 local nest: Part? -- an unseen part at the eye that carries motes and shafts
+local veil: { gui: ScreenGui, line: UIGradient }?
+local ownWater: any, ownShare = nil, 0 -- the place whose water this is
+local painted: any, paintedShare = nil, -1 -- what the veil and the motes were last set to
 local shafts: { { beam: Beam, a: Attachment, b: Attachment, x: number, z: number, at: number } } = {}
 
 -- A drum around the eye, closed below: beyond the fog the sky must not show.
@@ -1286,6 +2578,31 @@ local function stepShafts(eye: Vector3, now: number, day: number, tone: Color3)
 	end
 end
 
+-- Bright above, dark below, laid over the picture: fog itself knows only one colour at a time.
+local function stepVeil(place: any, share: number)
+	share = math.floor(share * 20 + 0.5) / 20
+	local v = veil
+	if not v or place == painted and share == paintedShare then
+		return
+	end
+	painted, paintedShare = place, share
+	v.gui.Enabled = place ~= nil and share > 0
+	if motes then
+		motes.Color = ColorSequence.new(if place then place.mote else Theme.Dive.Mote)
+	end
+	if place then
+		v.line.Color = ColorSequence.new(place.tones[1], place.tones[4])
+		v.line.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1 - VEIL.Bright * share), NumberSequenceKeypoint.new(0.45, 1), NumberSequenceKeypoint.new(0.6, 1), NumberSequenceKeypoint.new(1, 1 - VEIL.Dark * share) })
+	end
+end
+
+local function toneAhead(place: any): Color3
+	local pitch = math.asin(math.clamp(workspace.CurrentCamera.CFrame.LookVector.Y, -1, 1))
+	local at = math.clamp(VEIL.Level - pitch / VEIL.Turn, 1, 4)
+	local i = math.min(3, math.floor(at))
+	return place.tones[i]:Lerp(place.tones[i + 1], at - i)
+end
+
 function Look.light(): number
 	return light
 end
@@ -1307,6 +2624,8 @@ function Look.step(dt: number, under: boolean, depth: number, now: number)
 		end
 		return
 	end
+	local eye = workspace.CurrentCamera.CFrame.Position
+	ownWater, ownShare = Place.water(eye.X, eye.Z)
 	local hour = Lighting.ClockTime
 	local sun = math.clamp(math.min(hour - 5.5, 18.5 - hour) / 1.5, 0.12, 1)
 	light = number(depth, "light") * sun
@@ -1318,15 +2637,19 @@ function Look.step(dt: number, under: boolean, depth: number, now: number)
 		local left = number(depth, "light")
 		colour.Brightness = -0.2 * (1 - left) * left * k
 		colour.Contrast = 0.08 * math.min(1, left * 2) * k
+		-- the models of a place are painted in its own water already
+		colour.TintColor = colour.TintColor:Lerp(Color3.new(1, 1, 1), ownShare)
+		colour.Brightness *= 1 - ownShare
+		colour.Contrast *= 1 - ownShare
 	end
 	if muffle then
 		muffle.Enabled = true
 		muffle.HighGain, muffle.MidGain, muffle.LowGain = -34 * shown, -12 * shown, 3 * shown
 	end
+	stepVeil(if under then ownWater else nil, if under then ownShare else 0)
 	if not under then
 		return
 	end
-	local eye = workspace.CurrentCamera.CFrame.Position
 	local own = Theme.Dive.Region[Sea.region(eye.X, eye.Z)]
 	local fog = mix(depth, "fog")
 	if own then
@@ -1334,7 +2657,14 @@ function Look.step(dt: number, under: boolean, depth: number, now: number)
 	end
 	fog = Color3.new(0, 0, 0):Lerp(fog, 1 - 0.75 * (1 - sun) * number(depth, "light")) -- night takes nothing from water the day never reached
 	local sight = number(depth, "sight") * (0.7 + 0.3 * sun)
-	Lighting.FogColor, Lighting.FogStart, Lighting.FogEnd = fog, sight * number(depth, "clear"), sight
+	local from = sight * number(depth, "clear")
+	if ownWater then
+		local night = 0.3 + 0.7 * sun -- a lamp-lit place stays readable by night
+		fog = fog:Lerp(Color3.new(0, 0, 0):Lerp(toneAhead(ownWater), night), ownShare)
+		from += (ownWater.near * 0.75 - from) * ownShare -- the first of the three steps in which the painted water closes begins well before its middle
+		sight += (ownWater.near + ownWater.far * VEIL.Full - sight) * ownShare
+	end
+	Lighting.FogColor, Lighting.FogStart, Lighting.FogEnd = fog, from, sight
 	if wall then
 		wall.Color = fog
 		wall.CFrame = CFrame.new(eye.X, eye.Y + math.min(0, depth - WALL.Up + 6), eye.Z)
@@ -1344,7 +2674,12 @@ function Look.step(dt: number, under: boolean, depth: number, now: number)
 		if eyes then
 			eyes.Brightness = number(depth, "eyes") + LOOK.EyesNight * (1 - sun)
 		end
-		stepShafts(eye, now, light, mix(depth, "shaft"))
+		local beam, day = mix(depth, "shaft"), light
+		if ownWater then
+			day += ((if ownWater.shaft then ownWater.light * sun else 0) - day) * ownShare
+			beam = beam:Lerp(ownWater.shaft or beam, ownShare)
+		end
+		stepShafts(eye, now, day, beam)
 	end
 end
 
@@ -1395,6 +2730,16 @@ function Look.start()
 	l.Color, l.Range, l.Brightness, l.Shadows = Theme.Dive.Eyes, LOOK.EyesRange, 0, false
 	l.Parent = n
 	eyes = l
+	local g = Instance.new("ScreenGui")
+	g.Name, g.DisplayOrder, g.IgnoreGuiInset, g.ResetOnSpawn, g.Enabled = "DiveVeil", -50, true, false, false
+	local f = Instance.new("Frame")
+	f.Size, f.BackgroundColor3, f.BorderSizePixel = UDim2.fromScale(1, 1), Color3.new(1, 1, 1), 0
+	local line = Instance.new("UIGradient")
+	line.Rotation = 90
+	line.Parent = f
+	f.Parent = g
+	g.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+	veil = { gui = g, line = line }
 	build(Quality.GetLevel())
 	Quality.OnChanged(build)
 	task.spawn(function()
@@ -1439,7 +2784,7 @@ function Life.home(i: number, j: number): Home
 	local cell = LIFE.Cell
 	local x, z = (i + 0.2 + 0.6 * hash(i, j)) * cell, (j + 0.2 + 0.6 * hash(j + 5, i)) * cell
 	local home: Home = { jellies = {}, bed = -math.huge }
-	if not Sea.covers(x, z) then
+	if not Sea.covers(x, z) or Sites.kept(x, z, 20) then
 		return home
 	end
 	local bed = Sites.floor(x, z, Sea.bed(x, z))
@@ -1771,7 +3116,7 @@ local function tone(under: boolean, now: number, eye: Vector3)
 		end
 	end
 	local site = Sites.near(eye.X, eye.Z, LIFE.Near)
-	if site and site.glow then
+	if site and site.glow and not Sites.kept(site.x, site.z, 0) then
 		for i = 1, math.min(LIFE.Glows, #site.glow) do -- a light without a source looks wrong: few of them, each exactly on its own corals
 			local g = site.glow[i]
 			local x, z = Sites.place(site, g.x, g.z)
@@ -1814,7 +3159,7 @@ local function lamps(eye: Vector3, level: number)
 		end
 	end
 	local site = Sites.near(eye.X, eye.Z, LIFE.LightRange)
-	if site and site.glow then
+	if site and site.glow and not Sites.kept(site.x, site.z, 0) then
 		for _, g in site.glow do
 			local x, z = Sites.place(site, g.x, g.z)
 			offer(Vector3.new(x, site.floor + g.y + 2, z), 20, g.tint)
@@ -1996,7 +3341,7 @@ end
 function Beasts.home(i: number, j: number): Beast?
 	local cell = BEASTS.Cell
 	local x, z = (i + 0.3 + 0.4 * hash(i + 2, j)) * cell, (j + 0.3 + 0.4 * hash(j, i + 6)) * cell
-	if hash(i + 13, j + 5) > BEASTS.Share or not Sea.covers(x, z) or Sites.near(x, z, BEASTS.Apart) then
+	if hash(i + 13, j + 5) > BEASTS.Share or not Sea.covers(x, z) or Sites.near(x, z, BEASTS.Apart) or Sites.kept(x, z, BEASTS.Apart) then
 		return nil
 	end
 	local kinds = BEASTS.Regions[Sea.region(x, z)]
@@ -2015,6 +3360,9 @@ end
 -- What lives at a dive site: the swimmers of the open water circle over it, the bass round its foot, so that none goes through a wall.
 function Beasts.around(site: any): { Beast }
 	local list: { Beast } = {}
+	if Sites.kept(site.x, site.z, 0) then
+		return list
+	end
 	for n, kind in BEASTS.Sites[site.id] or {} do
 		local over = BEASTS.Kinds[kind].over ~= nil
 		local deep = -site.floor > BEASTS.Roof + BEASTS.Kinds[kind].under[1]
@@ -2410,6 +3758,7 @@ local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
 local Eel = require(here:WaitForChild("DiveEel")) :: any
 local Life = require(here:WaitForChild("DiveLife")) :: any
 local Beasts = require(here:WaitForChild("DiveBeasts")) :: any
+local Place = require(here:WaitForChild("DivePlace")) :: any
 local LOOK, EEL, LIFT = Config.Look, Config.Eel, Config.Lift
 
 local Scene = {}
@@ -2561,7 +3910,7 @@ local function plant(i: number, j: number): Plant?
 	end
 	local x, z = (i + hash(j, i)) * WEED.Cell, (j + hash(i + 7, j)) * WEED.Cell
 	local y = bed(x, z)
-	if y > -9 or y < WEED.Deepest then
+	if y > -9 or y < WEED.Deepest or Sites.kept(x, z, 0) then
 		return nil
 	end
 	local parts = table.remove(spare)
@@ -2652,11 +4001,12 @@ local function shadesOf(model: Model): { Shade }
 end
 
 local function shadeSites(under: boolean, now: number)
-	for _, site in Sites.Sites do
-		local model = standing[site.id]
-		if not model then
-			continue
+	for model in shades do
+		if not model.Parent then
+			shades[model] = nil
 		end
+	end
+	local function shade(model: Model, site: any) -- site: x, floor, z
 		local s = shades[model]
 		if not s then
 			s = { list = shadesOf(model), last = nil }
@@ -2670,6 +4020,15 @@ local function shadeSites(under: boolean, now: number)
 				one.set(Life.fromAbove(one.own, one.glows, site.x, one.y, site.z, under, now))
 			end
 		end
+	end
+	for _, site in Sites.Sites do
+		local model = standing[site.id]
+		if model then
+			shade(model, site)
+		end
+	end
+	for _, l in Place.all() do
+		shade(l.model, l.spot)
 	end
 end
 
@@ -2699,7 +4058,7 @@ local function stepSites(eye: Vector3)
 		return
 	end
 	for _, site in Sites.Sites do
-		local near = (site.x - eye.X) ^ 2 + (site.z - eye.Z) ^ 2 < (site.radius + LOOK.Range) ^ 2
+		local near = not Sites.kept(site.x, site.z, 0) and (site.x - eye.X) ^ 2 + (site.z - eye.Z) ^ 2 < (site.radius + LOOK.Range) ^ 2
 		local model = standing[site.id]
 		if near and not model then
 			local light = Quality.GetLevel() <= LOOK.LightUpTo and models:FindFirstChild(site.model .. "_Low")
@@ -2942,6 +4301,7 @@ function Scene.step(dt: number, now: number, under: boolean)
 	if finds then
 		stepLifts(finds, now)
 	end
+	Place.step(dt, now, eye, under) -- also on land: that is where a place is put away
 	if not Sea.covers(eye.X, eye.Z) or eye.Y > 60 then
 		return
 	end
@@ -2961,6 +4321,7 @@ function Scene.start()
 	folder.Name = "DiveScene"
 	folder.Parent = workspace
 	buildSplash()
+	Place.start(folder)
 	Quality.OnChanged(changeSites)
 	task.spawn(function()
 		buildFloor(Quality.GetLevel())
@@ -3125,7 +4486,7 @@ return Hud
 table.insert(NEW, { path = 'ReplicatedStorage.Diving.DiveClient', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: your own body in the water: reads keys, pad and touch, asks DiveMove how to move, drives the root; and the swimming pose of every swimmer.
--- Dependencies: DiveMove, DiveRules, SwimPose, DiveSites, DiveLook, DiveScene, DiveHud, Sea, SeaClock, Parkour.Local, DiveRemote. Called by the sea's SeaClient.
+-- Dependencies: DiveMove, DiveRules, SwimPose, DiveSites, DiveLook, DiveScene, DiveHud, DiveFilm, Sea, SeaClock, Parkour.Local, DiveRemote. Called by the sea's SeaClient.
 -- Public: start(), step(dt), isSwimming(), reaching() -> hands at a find?, pose(char, root, dt) -> pose? (CombatClient, for Locomotion), view (what the screen parts read).
 
 local Players = game:GetService("Players")
@@ -3142,6 +4503,7 @@ local Sites = require(here:WaitForChild("DiveSites")) :: any
 local Look = require(here:WaitForChild("DiveLook")) :: any
 local Scene = require(here:WaitForChild("DiveScene")) :: any
 local Hud = require(here:WaitForChild("DiveHud")) :: any
+local Film = require(here:WaitForChild("DiveFilm")) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
 local SeaClock = require(ReplicatedStorage:WaitForChild("SeaClock")) :: any
 local M, CLIMB = Config.Move, Config.Climb
@@ -3470,6 +4832,14 @@ function Client.step(dt: number)
 	local char = player.Character
 	local human = char and char:FindFirstChildOfClass("Humanoid")
 	local root = human and human.RootPart
+	if Film.running() then
+		if root and human and human.Health > 0 then
+			Film.step(dt, root)
+		else
+			Film.stop()
+		end
+		return
+	end
 	if not char or not human or not root or human.Health <= 0 or human.Sit or root.Anchored then
 		leave()
 		Hud.step(dt, view)
@@ -3595,6 +4965,9 @@ end
 
 function Client.pose(char: Model, root: BasePart, dt: number): any
 	local own = char == player.Character
+	if own and Film.running() then
+		return Film.pose(dt)
+	end
 	if own and not driver or not own and char:GetAttribute("SeaSwim") ~= true then -- your own body needs no word from the server
 		return nil
 	end
@@ -3631,6 +5004,20 @@ end
 
 ---------------------------------------------------------------------- start
 
+local function film(which: string)
+	local char = player.Character
+	local human = char and char:FindFirstChildOfClass("Humanoid")
+	local root = human and human.RootPart
+	if char and human and root and not human.Sit and human.Health > 0 then
+		leave()
+		hold(true)
+		Film.start(which, char, root, SeaClock.now(), function()
+			remote:FireServer("filmed")
+			hold(false)
+		end)
+	end
+end
+
 local function heard(what: string, a: any, ...: any)
 	if what == "state" then
 		rules.breath, rules.cold, rules.greased, rules.wort, rules.vigor = a.breath, a.cold, a.greased, a.wort, a.vigor
@@ -3638,6 +5025,8 @@ local function heard(what: string, a: any, ...: any)
 		ruleEnv.breath, ruleEnv.cold, ruleEnv.press = a.boons[1], a.boons[2], a.boons[3]
 		view.taken = a.taken
 		Scene.kit(a.kit)
+	elseif what == "film" then
+		film(a)
 	elseif what == "bite" then
 		Hud.warn("It let go. This time.")
 	end
@@ -3664,6 +5053,10 @@ function Client.start()
 		end,
 	})
 	UserInputService.InputBegan:Connect(function(key, processed)
+		if Film.running() and (key.KeyCode == Enum.KeyCode.Backspace or key.KeyCode == Enum.KeyCode.ButtonB or key.UserInputType == Enum.UserInputType.Touch) then
+			Film.stop()
+			return
+		end
 		if processed or not driver then
 			return
 		end
@@ -3972,6 +5365,8 @@ local set = ReplicatedStorage:WaitForChild("Diving")
 local Config = require(set:WaitForChild("DiveConfig")) :: any
 local Rules = require(set:WaitForChild("DiveRules")) :: any
 local Sites = require(set:WaitForChild("DiveSites")) :: any
+local Places = require(set:WaitForChild("DivePlaces")) :: any
+local Moves = require(set:WaitForChild("SeaAnimalMoves")) :: any
 local Items = require(set:WaitForChild("DiveItems")) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
 local SeaClock = require(ReplicatedStorage:WaitForChild("SeaClock")) :: any
@@ -3987,6 +5382,7 @@ type Diver = {
 	under: boolean, wet: boolean, depth: number, region: string,
 	stone: boolean, lamp: number, taken: number, dry: number, packAt: number, tellAt: number, lureAt: number, leapt: number,
 	last: Vector3, tokens: number, holding: { [any]: number },
+	spared: number?, -- while a film is made (F2) the water does no harm until then
 }
 type Eel = { x: number, y: number, z: number, part: BasePart, at: number, ready: number, aim: Vector3, reach: number }
 type Awake = { site: any, seen: number, finds: { [number]: Model }, eels: { Eel } }
@@ -4246,7 +5642,7 @@ local function swim(player: Player, dt: number, now: number)
 		attribute(d.char, "DiveStone", nil)
 	end
 	local harm = Rules.step(s, env, dt)
-	if harm > 0 then
+	if harm > 0 and os.clock() > (d.spared or 0) then
 		d.human.Health -= harm * d.human.MaxHealth
 	end
 	lampOf(d, now)
@@ -4769,6 +6165,9 @@ function ASKS.stone(_, d) -- let go of it
 	attribute(d.char, "DiveStone", nil)
 end
 
+function ASKS.filmed(_, d)
+	d.spared = nil
+end
 function ASKS.board(player, d)
 	local ships = neighbour("ShipService")
 	if not ships or not ships.board then
@@ -4874,6 +6273,36 @@ function ADMIN.beast(_, d, kind)
 	ReplicatedStorage:SetAttribute("DiveBeast", kind)
 	ReplicatedStorage:SetAttribute("DiveBeastAt", d.root.Position + d.root.CFrame.LookVector * 30)
 	return "It goes round ahead of you, if its model is in the game."
+end
+function ADMIN.place(_, d, id)
+	local place = Places.ById[id]
+	if not place then
+		return "No such place."
+	end
+	d.char:PivotTo(CFrame.new(place.cf * (place.film.swim + Vector3.new(0, 6, 0))))
+	d.rules.breath = Rules.full(d.rules)
+	d.tellAt = 0
+	return if Places.on() then ("%s, %d studs down."):format(place.name, -place.y) else place.name .. ": its model is not in the game yet."
+end
+local calls = 0
+function ADMIN.animal(_, d, kind)
+	if type(kind) ~= "string" or not Moves[kind] then
+		return "No such animal."
+	end
+	calls += 1
+	ReplicatedStorage:SetAttribute("DiveAnimalAt", d.root.Position + d.root.CFrame.LookVector * 32)
+	ReplicatedStorage:SetAttribute("DiveAnimal", kind .. calls)
+	return "It swims ahead of you for two minutes and strikes now and then, if its model is in the game."
+end
+function ADMIN.film(player, d, which)
+	if which ~= "all" and not Places.ById[which] then
+		return "No such place."
+	end
+	d.spared = os.clock() + 60 + #Places.List * (Places.Film + 20)
+	if remote then
+		remote:FireClient(player, "film", which)
+	end
+	return "Filming. Backspace breaks it off; the frame rates stand in the output."
 end
 function ADMIN.guard(player, _, args)
 	local kind = type(args) == "table" and args.kind
@@ -5172,6 +6601,20 @@ table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.AdminClient',
 		for kind in pairs(dives.Config.Beasts.Kinds) do table.insert(beasts, { text = kind:sub(1, 1):upper() .. kind:sub(2), width = 70, onClick = function() call("Dive", "beast", kind) end }) end
 		table.sort(beasts, function(a, b) return a.text < b.text end)
 		row(dl, "Large sea animals", nil, "ONE GOES ROUND AHEAD OF YOU", beasts, 7)
+		local films = { { text = "All, 5 min", width = 90, onClick = function() call("Dive", "film", "all") end } }
+		row(dl, "Film the places under the sea", nil, "13 SECONDS EACH · FRAME RATES IN THE OUTPUT · BACKSPACE STOPS", films, 8)
+		for i, place in ipairs(dives.Places.List) do
+			row(dl, place.name, nil, ("PLACE %s · %d STUDS DOWN"):format(place.id, -place.y), {
+				{ text = "Go", width = 56, onClick = function() call("Dive", "place", place.id) end },
+				{ text = "Film", width = 64, onClick = function() call("Dive", "film", place.id) end },
+			}, 100 + i)
+		end
+		local swimmers = {}
+		for kind, moves in pairs(dives.Animals) do table.insert(swimmers, { kind, moves.called }) end
+		table.sort(swimmers, function(a, b) return a[2] < b[2] end)
+		for i, s in ipairs(swimmers) do
+			row(dl, s[2], nil, "SEA ANIMAL · SWIMS AND STRIKES AHEAD OF YOU", { { text = "Spawn", onClick = function() call("Dive", "animal", s[1]) end } }, 130 + i)
+		end
 		for i, site in ipairs(dives.Sites.Sites) do
 			local buttons = {
 				{ text = "Above", width = 70, onClick = function() call("Dive", "site", site.id) end },
@@ -5226,13 +6669,33 @@ char:GetAttribute("Parkour") opts.lean = char:GetAttribute("TraverseLean")
 char:GetAttribute("Parkour") opts.lean = char:GetAttribute("TraverseLean")
 			opts.swim = DIVE and DIVE.pose(char, root, dt) or nil -- [ElysiumDiving]
 ]=] } } })
-local WAS = { { 'ReplicatedStorage.ElysiumTheme', [=[
-fog = hex("#143A5A"), tint = hex("#6E93A6")]=], [=[
-fog = hex("#1F5676"), tint = hex("#7F9FB0")]=] }, { 'ReplicatedStorage.ElysiumTheme', [=[
-fog = hex("#080F26"), tint = hex("#4C6478")]=], [=[
-fog = hex("#20425C"), tint = hex("#7E97A8")]=] }, { 'ReplicatedStorage.ElysiumTheme', [=[
-LampCast = hex("#FF8F45"), Glass]=], [=[
-LampCast = hex("#FF8F45"), Eyes = hex("#9CC6D8"), Glass]=] }, { 'StarterPlayer.StarterPlayerScripts.AdminClient', [=[
+local WAS = { { 'StarterPlayer.StarterPlayerScripts.AdminClient', [=[
+		row(dl, "Glowing fish and jellyfish", nil, "A SCHOOL AND THREE JELLYFISH AHEAD OF YOU", { { text = "Spawn", onClick = function() call("Dive", "life") end } }, 6)
+		local beasts = {}
+		for kind in pairs(dives.Config.Beasts.Kinds) do table.insert(beasts, { text = kind:sub(1, 1):upper() .. kind:sub(2), width = 70, onClick = function() call("Dive", "beast", kind) end }) end
+		table.sort(beasts, function(a, b) return a.text < b.text end)
+		row(dl, "Large sea animals", nil, "ONE GOES ROUND AHEAD OF YOU", beasts, 7)
+]=], [=[
+		row(dl, "Glowing fish and jellyfish", nil, "A SCHOOL AND THREE JELLYFISH AHEAD OF YOU", { { text = "Spawn", onClick = function() call("Dive", "life") end } }, 6)
+		local beasts = {}
+		for kind in pairs(dives.Config.Beasts.Kinds) do table.insert(beasts, { text = kind:sub(1, 1):upper() .. kind:sub(2), width = 70, onClick = function() call("Dive", "beast", kind) end }) end
+		table.sort(beasts, function(a, b) return a.text < b.text end)
+		row(dl, "Large sea animals", nil, "ONE GOES ROUND AHEAD OF YOU", beasts, 7)
+		local films = { { text = "All, 5 min", width = 90, onClick = function() call("Dive", "film", "all") end } }
+		row(dl, "Film the places under the sea", nil, "13 SECONDS EACH · FRAME RATES IN THE OUTPUT · BACKSPACE STOPS", films, 8)
+		for i, place in ipairs(dives.Places.List) do
+			row(dl, place.name, nil, ("PLACE %s · %d STUDS DOWN"):format(place.id, -place.y), {
+				{ text = "Go", width = 56, onClick = function() call("Dive", "place", place.id) end },
+				{ text = "Film", width = 64, onClick = function() call("Dive", "film", place.id) end },
+			}, 100 + i)
+		end
+		local swimmers = {}
+		for kind, moves in pairs(dives.Animals) do table.insert(swimmers, { kind, moves.called }) end
+		table.sort(swimmers, function(a, b) return a[2] < b[2] end)
+		for i, s in ipairs(swimmers) do
+			row(dl, s[2], nil, "SEA ANIMAL · SWIMS AND STRIKES AHEAD OF YOU", { { text = "Spawn", onClick = function() call("Dive", "animal", s[1]) end } }, 130 + i)
+		end
+]=] }, { 'StarterPlayer.StarterPlayerScripts.AdminClient', [=[
 		row(dl, "Glowing fish and jellyfish", nil, "A SCHOOL AND THREE JELLYFISH AHEAD OF YOU", { { text = "Spawn", onClick = function() call("Dive", "life") end } }, 6)
 ]=], [=[
 		row(dl, "Glowing fish and jellyfish", nil, "A SCHOOL AND THREE JELLYFISH AHEAD OF YOU", { { text = "Spawn", onClick = function() call("Dive", "life") end } }, 6)
@@ -5240,7 +6703,27 @@ LampCast = hex("#FF8F45"), Eyes = hex("#9CC6D8"), Glass]=] }, { 'StarterPlayer.S
 		for kind in pairs(dives.Config.Beasts.Kinds) do table.insert(beasts, { text = kind:sub(1, 1):upper() .. kind:sub(2), width = 70, onClick = function() call("Dive", "beast", kind) end }) end
 		table.sort(beasts, function(a, b) return a.text < b.text end)
 		row(dl, "Large sea animals", nil, "ONE GOES ROUND AHEAD OF YOU", beasts, 7)
-]=] } }
+		local films = { { text = "All, 5 min", width = 90, onClick = function() call("Dive", "film", "all") end } }
+		row(dl, "Film the places under the sea", nil, "13 SECONDS EACH · FRAME RATES IN THE OUTPUT · BACKSPACE STOPS", films, 8)
+		for i, place in ipairs(dives.Places.List) do
+			row(dl, place.name, nil, ("PLACE %s · %d STUDS DOWN"):format(place.id, -place.y), {
+				{ text = "Go", width = 56, onClick = function() call("Dive", "place", place.id) end },
+				{ text = "Film", width = 64, onClick = function() call("Dive", "film", place.id) end },
+			}, 100 + i)
+		end
+		local swimmers = {}
+		for kind, moves in pairs(dives.Animals) do table.insert(swimmers, { kind, moves.called }) end
+		table.sort(swimmers, function(a, b) return a[2] < b[2] end)
+		for i, s in ipairs(swimmers) do
+			row(dl, s[2], nil, "SEA ANIMAL · SWIMS AND STRIKES AHEAD OF YOU", { { text = "Spawn", onClick = function() call("Dive", "animal", s[1]) end } }, 130 + i)
+		end
+]=] }, { 'ReplicatedStorage.ElysiumTheme', [=[
+fog = hex("#143A5A"), tint = hex("#6E93A6")]=], [=[
+fog = hex("#1F5676"), tint = hex("#7F9FB0")]=] }, { 'ReplicatedStorage.ElysiumTheme', [=[
+fog = hex("#080F26"), tint = hex("#4C6478")]=], [=[
+fog = hex("#20425C"), tint = hex("#7E97A8")]=] }, { 'ReplicatedStorage.ElysiumTheme', [=[
+LampCast = hex("#FF8F45"), Glass]=], [=[
+LampCast = hex("#FF8F45"), Eyes = hex("#9CC6D8"), Glass]=] } }
 
 -- 1. work out every patched source first; any missing anchor stops the whole install
 local planned = {}

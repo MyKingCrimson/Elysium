@@ -1,0 +1,147 @@
+-- Elysium: puts the imported places and sea animals where diving looks for them. Built by roblox/diving/game-places/arrange.py.
+-- Command bar, Edit mode, after the import: every file stands in Workspace as a Model with the file's name. Safe to run again; brings what is there, so it can be run after the first file already.
+-- Nothing is moved unless every mesh of every file found is there and in its right size.
+local GLOW = { -- the numbers of the uploaded glow pictures, "rbxassetid://..."; an empty one only leaves that mesh without its own light
+--[[GLOWS]]
+}
+local STRENGTH = 1 -- how strongly they shine; the first thing to turn if a lamp is too bright or too dull
+local FILES = { -- mesh, kind, tone of its glow, middle, size
+--[[FILES]]
+}
+local RS = game:GetService("ReplicatedStorage")
+local Moves = require(RS:WaitForChild("Diving"):WaitForChild("SeaAnimalMoves"):Clone())
+local function folder(name)
+	local f = RS:FindFirstChild(name) or Instance.new("Folder")
+	f.Name = name
+	return f
+end
+-- 1. look, and complain before anything is touched
+local jobs, faults, turned, straight = {}, {}, 0, 0
+for file, rows in pairs(FILES) do
+	local model = workspace:FindFirstChild(file)
+	if model then
+		local job = { file = file, model = model, parts = {} }
+		for _, r in ipairs(rows) do
+			local p = model:FindFirstChild(r[1], true)
+			if p and not p:IsA("MeshPart") then
+				p = p:FindFirstChildWhichIsA("MeshPart", true)
+			end
+			if not p and #rows == 1 then
+				p = model:FindFirstChildWhichIsA("MeshPart", true)
+			end
+			local size = Vector3.new(r[7], r[8], r[9])
+			if not p then
+				table.insert(faults, file .. ": no mesh " .. r[1])
+			elseif (p.Size - size).Magnitude > 0.05 + size.Magnitude * 0.01 then
+				table.insert(faults, ("%s: %s is %.3f times its size (import with the unit Studs, nothing merged)"):format(file, r[1], p.Size.Magnitude / size.Magnitude))
+			else
+				table.insert(job.parts, { part = p, row = r, mid = Vector3.new(r[4], r[5], r[6]) })
+			end
+		end
+		-- did the import turn the file round? The meshes' places among each other tell, for an animal its bones do
+		local first = job.parts[1]
+		if first and first.row[2] == "animal" then
+			local rig, moves = model:FindFirstChild("Rig", true), Moves[file:sub(5)]
+			local far, k = 0, 1
+			for i, j in ipairs(moves.joints) do
+				if math.abs(j.X) > far then
+					far, k = math.abs(j.X), i
+				end
+			end
+			local bone = rig and rig:FindFirstChild(moves.names[k], true)
+			if not bone then
+				table.insert(faults, file .. ": its bones did not come with it")
+			else
+				local by = first.part.CFrame:VectorToObjectSpace(bone.WorldPosition - rig.WorldPosition)
+				job.turn = if by.X * moves.joints[k].X < 0 then 180 else 0
+				local want = CFrame.Angles(0, math.rad(job.turn), 0) * moves.joints[k]
+				if (by - want).Magnitude > 0.5 then
+					table.insert(faults, ("%s: bone %s lies %.1f studs from its place"):format(file, moves.names[k], (by - want).Magnitude))
+				end
+				job.rig = rig
+			end
+		elseif #job.parts > 1 then
+			local away = { 0, 0 }
+			for i, one in ipairs(job.parts) do
+				local by, want = one.part.Position - first.part.Position, one.mid - first.mid
+				away[1] = math.max(away[1], (by - want).Magnitude)
+				away[2] = math.max(away[2], (by - Vector3.new(-want.X, want.Y, -want.Z)).Magnitude)
+			end
+			if math.min(away[1], away[2]) > 0.15 then
+				table.insert(faults, ("%s: its meshes stand %.1f studs from their places"):format(file, math.min(away[1], away[2])))
+			end
+			job.turn = if away[1] <= away[2] then 0 else 180
+			if job.turn == 0 then straight += 1 else turned += 1 end
+		end
+		table.insert(jobs, job)
+	end
+end
+if #faults > 0 then
+	error("nothing moved:\n" .. table.concat(faults, "\n", 1, math.min(#faults, 14)), 0)
+end
+-- 2. dress and place
+local function dress(p, r)
+	local kind = r[2]
+	local solid = kind == "solid"
+	p.Name = r[1]
+	p.Anchored, p.CanTouch, p.CanCollide, p.CanQuery = true, false, solid, solid
+	p.CastShadow = solid or kind == "animal"
+	p.DoubleSided, p.Color, p.Transparency = true, Color3.new(1, 1, 1), 0
+	p.Material = if kind == "flash" then Enum.Material.Neon else Enum.Material.SmoothPlastic
+	p.CollisionFidelity = if solid then Enum.CollisionFidelity.PreciseConvexDecomposition else Enum.CollisionFidelity.Box
+	p.RenderFidelity = Enum.RenderFidelity.Automatic
+	p:SetAttribute("Flash", if kind == "flash" then true else nil)
+	p:SetAttribute("Roof", if kind == "roof" then true else nil)
+	local glow = GLOW[r[1]] or ""
+	if kind == "animal" and glow == "" then
+		glow = GLOW[r[1]:sub(5)] or ""
+	end
+	if glow ~= "" then
+		local look = p:FindFirstChildWhichIsA("SurfaceAppearance")
+		if not look then -- a file with one picture may come in as TextureID
+			look = Instance.new("SurfaceAppearance")
+			look.ColorMap = p.TextureID
+			look.Parent = p
+		end
+		look.EmissiveMaskContent = Content.fromUri(glow)
+		look.EmissiveTint, look.EmissiveStrength = Color3.fromHex(r[3]), STRENGTH
+	end
+end
+local places, animals = folder("DivePlaces"), folder("SeaAnimals")
+for _, job in ipairs(jobs) do
+	if job.rig then
+		local one = job.parts[1]
+		local was = animals:FindFirstChild(job.file)
+		if was and was ~= one.part then
+			was.Parent = nil
+		end
+		if not job.rig:IsDescendantOf(one.part) then
+			local at = job.rig.WorldCFrame
+			job.rig.Parent = one.part
+			job.rig.WorldCFrame = at
+		end
+		dress(one.part, one.row)
+		one.part.Name = job.file
+		one.part:SetAttribute("Turn", job.turn)
+		one.part.Parent = animals
+	else
+		local turn = job.turn or if turned > straight then 180 else 0
+		local was = places:FindFirstChild(job.file)
+		if was then
+			was.Parent = nil
+		end
+		local m = Instance.new("Model")
+		m.Name = job.file
+		for _, one in ipairs(job.parts) do
+			dress(one.part, one.row)
+			one.part.CFrame = CFrame.new(one.mid) * CFrame.Angles(0, math.rad(turn), 0)
+			one.part.Parent = m
+		end
+		m.WorldPivot = CFrame.new()
+		m.Parent = places
+	end
+	job.model.Parent = nil
+	print(("[DivePlaces] %s: %d meshes in place%s"):format(job.file, #job.parts, if job.turn == 180 then ", turned round" else ""))
+end
+places.Parent, animals.Parent = RS, RS
+print(("[DivePlaces] done: %d of 26 files"):format(#jobs))

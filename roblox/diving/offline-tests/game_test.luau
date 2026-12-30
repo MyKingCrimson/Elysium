@@ -2,8 +2,8 @@
 LEVELS = {}
 local RS, SSS, SS = services.ReplicatedStorage, services.ServerScriptService, services.ServerStorage
 local set = make("Folder", "Diving", RS)
-for _, n in { "DiveConfig", "DiveRules", "DiveMove", "SwimPose", "DiveSites", "DiveItems", "DiveLook", "DiveLife", "DiveBeasts", "DiveEel", "DiveScene", "DiveHud", "DiveClient" } do place(n, set) end
-for _, n in { "Sea", "SeaConfig", "SeaField", "SeaBedData", "SeaShoreData", "SeaClear" } do place(n, RS) end
+for _, n in { "DiveConfig", "DiveRules", "DiveMove", "SwimPose", "DivePlaces", "SeaAnimalMoves", "SeaAnimal", "DivePlace", "DiveFilm", "DiveSites", "DiveItems", "DiveLook", "DiveLife", "DiveBeasts", "DiveEel", "DiveScene", "DiveHud", "DiveClient" } do place(n, set) end
+for _, n in { "Sea", "SeaConfig", "SeaField", "SeaBedData", "SeaShoreData", "SeaClear", "SeaWhirl" } do if MODS[n] then place(n, RS) end end
 local Sea = lib("Sea") Sea.setClock(0, 1)
 place("SeaClock", RS, { now = function() return clock end })
 place("QualityService", RS, { GetLevel = function() return LEVEL or 3 end, OnChanged = function(fn) table.insert(LEVELS, fn) end })
@@ -32,6 +32,7 @@ hook("GiveItem", function(_, id, n) if full then return n end for _, s in pack.b
 hook("TakeItem", function(_, id, n) for i, s in pack.bag do if s.id == id then local t = math.min(n, s.count) s.count -= t if s.count == 0 then table.remove(pack.bag, i) end return t end end return 0 end)
 ME = make("Player", "Ringbearer")
 players.LocalPlayer, players.list = ME, { ME }
+make("PlayerGui", "PlayerGui", ME)
 rawget(ME, "d").CharacterRemoving = signal()
 local function body(x, y, z)
 	local char = make("Model", "Body", workspace)
@@ -355,3 +356,84 @@ for _ = 1, 400 do tick(0.2) end
 check(#finds:GetChildren() == 0, "nothing is left awake: " .. #finds:GetChildren())
 local bad = SS:FindFirstChild("DiveAdmin"):Invoke("nonsense", ME) check(bad.ok == false, "unknown tool")
 RS:FindFirstChild("DiveRemote"):FireServer("nonsense") RS:FindFirstChild("DiveRemote"):FireServer(nil) RS:FindFirstChild("DiveRemote"):FireServer({})
+-- the seventeen places and the nine animals, with stand-in models of the names the arranger gives
+do
+	local SeaAnimal, Moves, Places, Place, Film = lib("SeaAnimal"), lib("SeaAnimalMoves"), lib("DivePlaces"), lib("DivePlace"), lib("DiveFilm")
+	local worst = 0
+	for _, f in FIXTURE do -- the movement is the approved one, bone by bone
+		for i, a in SeaAnimal.turns(f[1], f[2], f[3]) do for k = 1, 3 do worst = math.max(worst, math.abs(a[k] - f[4][i][k])) end end
+	end
+	check(#FIXTURE == 63 and worst < 0.05, ("the bones turn as in the drawing: %.4f degrees apart"):format(worst))
+	check(not Places.on(), "without models the older sites stand")
+	check(Sites.floor(Places.ById.Q.x, Places.ById.Q.z, -300) == -300, "and the bed stays")
+	local store, animals = make("Folder", "DivePlaces"), make("Folder", "SeaAnimals", RS)
+	for _, p in Places.List do
+		local m = make("Model", "Place_" .. p.id, store)
+		for i = 1, 3 do local part = make("MeshPart", p.id .. "_" .. i, m) part.Color, part.Material = Color3.new(1, 1, 1), Enum.Material.SmoothPlastic m.PrimaryPart = part end
+		if p.id == "F" then m:FindFirstChild("F_3"):SetAttribute("Flash", true) end
+		if p.id == "G" then m:FindFirstChild("G_3"):SetAttribute("Roof", true) end
+	end
+	store.Parent = RS
+	for _, kind in SeaAnimal.Kinds do
+		local moves, mesh = Moves[kind], make("MeshPart", "Sea_" .. kind, animals)
+		mesh.Color, mesh.Material = Color3.new(1, 1, 1), Enum.Material.SmoothPlastic
+		local rig = make("Bone", "Rig", mesh) rig.WorldPosition, rig.WorldCFrame = Vector3.zero, CFrame.new(0, 0, 0)
+		for _, n in moves.names do make("Bone", n, rig).WorldCFrame = CFrame.Angles(0.4, 1.1, -0.3) end -- an import that turned them
+		check(moves.called and SeaAnimal.seconds(kind) > 2, kind .. " has a name and a blow")
+	end
+	check(Places.on(), "the models are seen when they come")
+	local Look, L, cam = lib("DiveLook"), services.Lighting, workspace.CurrentCamera
+	local before = { MeshPart = KEEPS.MeshPart, Beam = KEEPS.Beam, ParticleEmitter = KEEPS.ParticleEmitter, PointLight = KEEPS.PointLight, Attachment = KEEPS.Attachment, Model = KEEPS.Model }
+	-- the film: every place comes, stands, is filmed, goes
+	char, root, human = body(6120, 40, -3890)
+	human.Health = 100
+	go(3)
+	local hud = make("ScreenGui", "HUD", ME:FindFirstChild("PlayerGui")) hud.Enabled = true
+	local home = root.CFrame.Position
+	for _, level in { 3, 0 } do
+		LEVEL = level for _, fn in LEVELS do fn(level) end
+		cam.CameraType, cam.FieldOfView = "own", 70
+		local r = SS:FindFirstChild("DiveAdmin"):Invoke("film", ME, "all")
+		check(r.ok and Film.running() and hud.Enabled == false and root.Anchored, "the film runs")
+		local seen, most, t, names = {}, 0, 0, 0
+		while Film.running() and t < 400 do
+			local dt = 1 / 30
+			tick(dt) t += dt
+			RENDER(dt)
+			Client.step(dt)
+			if Film.running() then
+				local pose = Client.pose(char, root, dt) check(pose and pose.R[1] == pose.R[1], "it swims")
+				local p = Places.near(root.Position.X, root.Position.Z, 0)
+				check(p, "the swimmer is at a place") seen[p.id] = true
+				most = math.max(most, KEEPS.MeshPart)
+				check(root.Position.Y > p.y - 2 and root.Position.Y < Sea.level(root.Position.X, root.Position.Z, clock) - 1, ("%s: the swimmer is under water: %.1f"):format(p.id, root.Position.Y))
+				if t % 3 < dt then
+					check(cam.CFrame.Position.Y > p.y and cam.CFrame.Position.Y < Sea.level(p.x, p.z, clock) - 0.5, ("%s: the camera is under water: %.1f"):format(p.id, cam.CFrame.Position.Y))
+					local w, share = Place.water(cam.CFrame.Position.X, cam.CFrame.Position.Z)
+					if ME:FindFirstChild("PlayerGui"):FindFirstChild("DiveFilm"):FindFirstChildOfClass("Frame").BackgroundTransparency > 0 then check(w and share == 1 and math.abs(L.FogEnd - w.near - w.far) < 1, "its own water: " .. p.id .. L.FogEnd) end
+				end
+			end
+		end
+		check(not Film.running() and t < 17 * 18, ("it ends: %.0f s"):format(t))
+		for _, p in Places.List do check(seen[p.id], "filmed " .. p.id) end
+		check(#Film.results == 17, "a reading for each") for _, one in Film.results do check(one.came and one.fps > 29 and one.fps < 31, one.id .. one.fps) end
+		check(hud.Enabled and not root.Anchored and cam.FieldOfView == 70 and (root.CFrame.Position - home).Magnitude < 1, "everything as before")
+		print(("  the film at quality %d:	%.0f s, at most %d meshes at once"):format(level, t, most))
+	end
+	check(SS:FindFirstChild("DiveAdmin"):Invoke("film", ME, "Z").msg == "No such place.", "no film of nowhere")
+	SS:FindFirstChild("DiveAdmin"):Invoke("film", ME, "K") check(Film.running(), "one place") Film.stop() check(not Film.running() and hud.Enabled, "broken off")
+	-- the menu
+	LEVEL = 3 for _, fn in LEVELS do fn(3) end
+	for _, kind in SeaAnimal.Kinds do human.Health = 100 local r = SS:FindFirstChild("DiveAdmin"):Invoke("animal", ME, kind) check(r.ok and r.msg:find("swims ahead"), kind) root.CFrame = CFrame.new(6120, -20, -3890) for _ = 1, 40 do tick(1 / 30) Client.step(1 / 30) end check(workspace:FindFirstChild("DiveScene"):FindFirstChild("Sea_" .. kind), kind .. " came") end
+	-- up and down over a place: its glows go when the eye leaves the water
+	local C = Places.ById.C
+	cam.CFrame = CFrame.lookAt(Vector3.new(C.x, -30, C.z), Vector3.new(C.x, -40, C.z - 20)) for _ = 1, 60 do tick(1 / 30) lib("DiveScene").step(1 / 30, clock, true) end
+	local standing_ = Place.standing("C") check(standing_ and standing_:FindFirstChild("Wet"), "lamps and fish under water")
+	cam.CFrame = CFrame.lookAt(Vector3.new(C.x, 25, C.z), Vector3.new(C.x, -40, C.z - 20)) for _ = 1, 60 do tick(1 / 30) lib("DiveScene").step(1 / 30, clock, false) end
+	check(Place.standing("C") == standing_ and not standing_:FindFirstChild("Wet"), "from above only its shape")
+	-- nothing is left when the diver has gone
+	cam.CFrame = CFrame.new(0, 40, 0) clock += 200 for _ = 1, 700 do tick(1 / 30) lib("DiveScene").step(1 / 30, clock, false) end
+	check(next(Place.all()) == nil, "every place is gone")
+	for class, n in before do check(KEEPS[class] <= n + (if class == "MeshPart" then 40 else 12), ("left over: %s %d, was %d"):format(class, KEEPS[class], n)) end
+	char:Destroy() ME.Character = nil
+end

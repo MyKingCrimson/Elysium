@@ -1,7 +1,7 @@
 """Diving: new modules, the lines other systems need, items, recipes, the F2 tab and the F1 key list.
 Build: python3 roblox/loot/build_install.py --set diving
 Must be installed after the movement rework, the sea (install_sea.lua), the ships and the leviathans: it replaces the sea's SeaSwim."""
-import os, re
+import os
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, '..')
 NAME, OUT, UNDO = "Diving", "install_diving.lua", "undo_diving.lua"
@@ -64,7 +64,7 @@ PATCHES = [
         hunk(K, 'char:GetAttribute("Parkour") opts.lean = char:GetAttribute("TraverseLean")\n', "			opts.swim = ", ONE),
     ]),
 ]
-CHILDREN = ["DiveConfig", "DiveRules", "DiveMove", "SwimPose", "DiveSites", "DiveItems", "DiveLook", "DiveLife", "DiveBeasts", "DiveEel", "DiveScene", "DiveHud", "DiveClient"]
+CHILDREN = ["DiveConfig", "DiveRules", "DiveMove", "SwimPose", "DivePlaces", "SeaAnimalMoves", "SeaAnimal", "DivePlace", "DiveFilm", "DiveSites", "DiveItems", "DiveLook", "DiveLife", "DiveBeasts", "DiveEel", "DiveScene", "DiveHud", "DiveClient"]
 NEW = [("ReplicatedStorage.Diving", "ModuleScript", "roblox/diving/Diving.lua")]
 NEW += [("ReplicatedStorage.Diving." + n, "ModuleScript", "roblox/diving/%s.lua" % n) for n in CHILDREN]
 NEW += [("ReplicatedStorage." + n, "ModuleScript", "roblox/src/shared/%s.lua" % n) for n in ("MorayMotion", "MorayRig")]  # the animation thread's
@@ -73,11 +73,16 @@ NEW += [
     ("ServerScriptService.DiveServer", "Script", "roblox/diving/DiveServer.server.lua"),
     ("StarterPlayer.StarterPlayerScripts.SeaSwim", "ModuleScript", "roblox/diving/SeaSwim.lua"),
 ]
-# What the playtest of Dec 24 already holds: brought up to date by a second run of the installer.
+ADMIN = open(os.path.join(SRC, 'src/client/AdminClient.client.lua'), encoding='utf-8').read()
+def tab(start, end):
+    """the F2 rows from the one before `start` up to `end`"""
+    return ADMIN[ADMIN.rindex("\t\trow(dl", 0, ADMIN.index(start)):ADMIN.index(end)]
+BEASTS, FILMS, SITES = "\t\tlocal beasts = {}\n", "\t\tlocal films = {", "\t\tfor i, site in ipairs(dives.Sites.Sites) do"
+# What the playtest already holds, of Dec 24 or its second round (the newer first): brought up to date by a second run of the installer.
 WAS = [
+    ("StarterPlayer.StarterPlayerScripts.AdminClient", tab(BEASTS, FILMS), tab(BEASTS, SITES)),
+    ("StarterPlayer.StarterPlayerScripts.AdminClient", tab(BEASTS, BEASTS), tab(BEASTS, SITES)),
     ("ReplicatedStorage.ElysiumTheme", 'fog = hex("#143A5A"), tint = hex("#6E93A6")', 'fog = hex("#1F5676"), tint = hex("#7F9FB0")'),
     ("ReplicatedStorage.ElysiumTheme", 'fog = hex("#080F26"), tint = hex("#4C6478")', 'fog = hex("#20425C"), tint = hex("#7E97A8")'),
     ("ReplicatedStorage.ElysiumTheme", 'LampCast = hex("#FF8F45"), Glass', 'LampCast = hex("#FF8F45"), Eyes = hex("#9CC6D8"), Glass'),
-    ("StarterPlayer.StarterPlayerScripts.AdminClient", *(lambda s, a, b: (s[s.rindex("\t\trow(dl", 0, s.index(a)):s.index(a)], s[s.rindex("\t\trow(dl", 0, s.index(a)):s.index(b)]))(
-        open(os.path.join(SRC, 'src/client/AdminClient.client.lua'), encoding='utf-8').read(), "\t\tlocal beasts = {}\n", "\t\tfor i, site in ipairs(dives.Sites.Sites) do")),
 ]

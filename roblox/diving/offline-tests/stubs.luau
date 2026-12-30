@@ -15,7 +15,7 @@ MOVED = 0
 V.__index = function(v, k) if k == "Magnitude" then return math.sqrt(v.X ^ 2 + v.Y ^ 2 + v.Z ^ 2) elseif k == "Unit" then local m = v.Magnitude return Vector3.new(v.X / m, v.Y / m, v.Z / m) end return V[k] end
 V.__add = function(a, b) return Vector3.new(a.X + b.X, a.Y + b.Y, a.Z + b.Z) end
 V.__sub = function(a, b) return Vector3.new(a.X - b.X, a.Y - b.Y, a.Z - b.Z) end
-V.__mul = function(a, b) if type(a) == "number" then a, b = b, a end return Vector3.new(a.X * b, a.Y * b, a.Z * b) end
+V.__mul = function(a, b) if type(a) == "number" then a, b = b, a end if type(b) == "table" then return Vector3.new(a.X * b.X, a.Y * b.Y, a.Z * b.Z) end return Vector3.new(a.X * b, a.Y * b, a.Z * b) end
 V.__div = function(a, b) return Vector3.new(a.X / b, a.Y / b, a.Z / b) end
 V.__unm = function(a) return a * -1 end
 function V.Dot(a, b) return a.X * b.X + a.Y * b.Y + a.Z * b.Z end
@@ -37,18 +37,31 @@ end
 function CF.VectorToObjectSpace(a, v) return Vector3.new(v:Dot(a.RightVector), v:Dot(a.UpVector), v:Dot(a.back)) end
 function CF.ToOrientation(a) return 0, math.atan2(a.back.X, a.back.Z), 0 end
 local X, Y, Z = Vector3.new(1, 0, 0), Vector3.new(0, 1, 0), Vector3.new(0, 0, 1)
-CFrame = { new = function(x, y, z) if type(x) == "table" then return frame(x, X, Y, Z) end return frame(Vector3.new(x, y, z), X, Y, Z) end }
+CFrame = { new = function(x, y, z, a, b, c, d, e, f, g, h, i) if a then return frame(Vector3.new(x, y, z), Vector3.new(a, d, g), Vector3.new(b, e, h), Vector3.new(c, f, i)) end if type(x) == "table" then return frame(x, X, Y, Z) end return frame(Vector3.new(x, y, z), X, Y, Z) end }
 function CFrame.Angles(x, y, z)
 	local cx, sx, cy, sy, cz, sz = math.cos(x), math.sin(x), math.cos(y), math.sin(y), math.cos(z), math.sin(z)
 	local o = Vector3.zero
 	return frame(o, X, Vector3.new(0, cx, sx), Vector3.new(0, -sx, cx)) * frame(o, Vector3.new(cy, 0, -sy), Y, Vector3.new(sy, 0, cy)) * frame(o, Vector3.new(cz, sz, 0), Vector3.new(-sz, cz, 0), Z)
 end
+CFrame.identity = CFrame.new(0, 0, 0)
+function CFrame.fromAxisAngle(a, r)
+	local c, s = math.cos(r), math.sin(r)
+	local function turn(v) return v * c + a:Cross(v) * s + a * (a:Dot(v) * (1 - c)) end
+	return frame(Vector3.zero, turn(X), turn(Y), turn(Z))
+end
+function CF.Inverse(a)
+	local r, u, b, p = a.RightVector, a.UpVector, a.back, a.Position
+	return frame(Vector3.new(-p:Dot(r), -p:Dot(u), -p:Dot(b)), Vector3.new(r.X, u.X, b.X), Vector3.new(r.Y, u.Y, b.Y), Vector3.new(r.Z, u.Z, b.Z))
+end
+function CF.ToObjectSpace(a, b) return a:Inverse() * b end
+function CF.VectorToWorldSpace(a, v) return a.RightVector * v.X + a.UpVector * v.Y + a.back * v.Z end
 function CFrame.lookAt(a, b, up) local back = (a - b).Unit local right = (up or Y):Cross(back) right = if right.Magnitude > 0.01 then right.Unit else X return frame(a, right, back:Cross(right), back) end
 Color3 = {}
 Color3.new = function(r, g, b) local c = { R = r or 0, G = g or 0, B = b or 0 } function c:Lerp(o, t) return Color3.new(c.R + (o.R - c.R) * t, c.G + (o.G - c.G) * t, c.B + (o.B - c.B) * t) end return c end
 Color3.fromHex = function(h) h = h:gsub("#", "") return Color3.new(tonumber(h:sub(1, 2), 16) / 255, tonumber(h:sub(3, 4), 16) / 255, tonumber(h:sub(5, 6), 16) / 255) end
 UDim2 = { new = function(...) return { ... } end, fromOffset = function(...) return { ... } end, fromScale = function(...) return { ... } end }
 local any = { new = function(...) return { ... } end }
+Vector2.zero = Vector2.new(0, 0)
 NumberSequence, NumberSequenceKeypoint, ColorSequence, NumberRange = any, any, any, any
 Content = { fromObject = function(o) return o end }
 RaycastParams = any
@@ -64,6 +77,8 @@ function make(class, name, parent)
 	local d = { ClassName = class, Name = name or class, attrs = {}, kids = {}, dead = false }
 	for _, e in EVENTS[class] or {} do d[e] = signal() end
 	if class == "MeshPart" or class == "Part" or class == "WedgePart" then d.Size, d.CFrame, d.Transparency, d.AssemblyLinearVelocity, d.AssemblyMass, d.Anchored, d.LocalTransparencyModifier = Vector3.one, CFrame.new(0, 0, 0), 0, Vector3.zero, 12, false, 0 end
+	if class == "MeshPart" or class == "Part" or class == "WedgePart" then d.Color, d.Material = Color3.new(1, 1, 1), "Enum.Material.Plastic" end
+	if class == "ScreenGui" then d.Enabled = true end
 	if class == "Attachment" then d.WorldPosition, d.Position = Vector3.zero, Vector3.zero end
 	if class == "Humanoid" then d.Health, d.MaxHealth, d.HipHeight, d.Sit, d.MoveDirection, d.CameraOffset, d.state = 100, 100, 2, false, Vector3.zero, Vector3.zero, "x" end
 	KEEPS[class] = (KEEPS[class] or 0) + 1
@@ -110,6 +125,7 @@ function m.GetAttribute(t, k) return rawget(t, "d").attrs[k] end
 function m.Destroy(t) local d = rawget(t, "d") if d.dead then return end for _, c in table.clone(d.kids) do c:Destroy() end t.Parent = nil d.dead = true KEEPS[d.ClassName] -= 1 end
 function m.Clone(t) local i = make(t.ClassName) local d = rawget(i, "d") for k, v in rawget(t, "d") do if k ~= "kids" and k ~= "Parent" and k ~= "attrs" then d[k] = v end end d.attrs = table.clone(rawget(t, "d").attrs) for _, c in rawget(t, "d").kids do m.Clone(c).Parent = i end return i end
 function m.PivotTo(t, cf) local p = t.PrimaryPart if p then p.CFrame = cf end end
+function m.ScaleTo(t, k) assert(k > 0 and k < 5) end
 function m.GetPivot(t) return t.PrimaryPart.CFrame end
 function m.Invoke(t, ...) return rawget(t, "d").OnInvoke(...) end
 function m.FireClient(t, player, ...) SENT = { player, ... } rawget(t, "d").OnClientEvent:Fire(...) end
@@ -133,7 +149,11 @@ services.Lighting.ClockTime, services.Lighting.FogEnd, services.Lighting.FogStar
 players = { list = {}, PlayerRemoving = signal() }
 function players:GetPlayers() return players.list end
 services.Players = players
-services.RunService = { Heartbeat = signal() }
+RENDER = nil
+services.RunService = { Heartbeat = signal(), BindToRenderStep = function(_, _, _, fn) RENDER = fn end, UnbindFromRenderStep = function() RENDER = nil end }
+services.ContentProvider = { PreloadAsync = function() end }
+services.StarterGui = { SetCoreGuiEnabled = function() end }
+services.Stats = { GetTotalMemoryUsageMb = function() return 900 end }
 KEYS = {}
 services.ProximityPromptService = { PromptButtonHoldBegan = signal(), PromptButtonHoldEnded = signal(), PromptTriggered = signal() }
 services.UserInputService = { InputBegan = signal(), GetFocusedTextBox = function() return nil end, IsKeyDown = function(_, k) return KEYS[k] == true end, IsGamepadButtonDown = function() return false end }
@@ -150,7 +170,7 @@ function tick(dt) clock += dt for i = #later, 1, -1 do if clock >= later[i][1] t
 function warn(...) error(table.concat({ ... }, " ")) end
 
 local MADE = {}
-function lib(name) if MADE[name] == nil then MADE[name] = MODS[name](HOLD[name], lib2) end return MADE[name] end
+function lib(name) if MADE[name] == nil then assert(MODS[name], "no module " .. tostring(name)) MADE[name] = MODS[name](HOLD[name], lib2) end return MADE[name] end
 HOLD = {}
 function lib2(what) if type(what) == "string" then return lib(what:sub(3)) end if rawget(what, "d") and rawget(what, "d").api then return rawget(what, "d").api end return lib(what.Name) end
 function place(name, parent, api) local i = make("ModuleScript", name, parent) HOLD[name] = i if api then rawget(i, "d").api = api end return i end

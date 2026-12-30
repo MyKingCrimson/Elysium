@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: brings a place under the sea to life while a diver is near: its meshes, lamps, falling sand, fish, animals and the storm's flash; and says what its water looks like.
 -- Dependencies: DivePlaces, SeaAnimal, QualityService; ReplicatedStorage.DivePlaces (Models Place_A .. Place_Q, put there by the arranger). Client only.
--- Public: start(parent), step(dt, now, eye, under), water(x, z) -> water?, share (0..1), standing(id) -> boolean, script(id, act) (the film: act = seconds into the picture, nil ends it), count() -> parts.
+-- Public: start(parent), step(dt, now, eye, under), water(x, z) -> water?, share (0..1), standing(id) -> model?, all() -> what stands, script(id, act) (the film: act = seconds into the picture, nil ends it), guest(kind, at) (one animal for the F2 menu), count() -> parts.
 
 local AssetService = game:GetService("AssetService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -18,18 +18,23 @@ local SHOW = {
 	Fish = { [0] = 24, 60, 110, 170 }, Far = { [0] = 12, 20, 30, 60 }, -- fish in sight; pictures a second for animals beyond Near
 	Near = 90, Blow = { 14, 23 }, -- studs; seconds between two blows of an animal nobody fights
 	Flash = { 5, 11 },
+	Guests = 3, Stays = 120, -- animals called by the F2 menu, and for how long
+	Mist = { [0] = 1, 2, 4, 6 }, -- soft puffs a second over the ground
 }
 local GLOW = "rbxasset://textures/particles/smoke_main.dds"
 
 type Fish = { part: BasePart, seed: number }
 type Live = {
-	place: any, model: Model, animals: { any }, seeds: { number }, shoals: { { data: any, fish: { Fish } } }, bolts: { BasePart }, flash: PointLight?, nextFlash: number, due: number,
+	place: any, model: Model, spot: { x: number, floor: number, z: number }, wet: Folder, roofs: { BasePart }, under: boolean, animals: { any }, seeds: { number }, shoals: { { data: any, fish: { Fish } } }, bolts: { BasePart }, flash: PointLight?, nextFlash: number, due: number,
 }
 local live: { [string]: Live } = {}
 local folder: Instance
+local asked: number? -- the clock of the last step
 local scripted: { id: string, at: number }?
 local parts, frames = {} :: { BasePart }, {} :: { CFrame }
 local slow = 0
+local called = "" -- the menu's last call: kind and number
+local guests: { { body: any, at: CFrame, from: number, gone: number } } = {}
 
 local function hash(a: number, b: number): number
 	local v = math.sin(a * 127.1 + b * 311.7) * 43758.5453
@@ -90,6 +95,25 @@ local function sand(place: any, holder: BasePart, level: number)
 	end
 end
 
+-- mist that lies on the ground: a few very soft puffs, seldom renewed
+local function mist(place: any, holder: BasePart, level: number)
+	local m = place.water.mist
+	if not m then
+		return
+	end
+	local bank = Instance.new("Part")
+	bank.Name, bank.Anchored, bank.CanCollide, bank.CanTouch, bank.CanQuery, bank.Transparency = "Mist", true, false, false, false, 1
+	bank.Size, bank.CFrame = Vector3.new(150, 1, 150), place.cf * CFrame.new(0, m.high * 0.7, 0)
+	bank.Parent = holder
+	local e = Instance.new("ParticleEmitter")
+	e.Texture, e.Color, e.LightInfluence = GLOW, ColorSequence.new(m.tone), 0.4
+	e.Shape, e.ShapeStyle = Enum.ParticleEmitterShape.Box, Enum.ParticleEmitterShapeStyle.Volume
+	e.Size, e.Squash = NumberSequence.new(m.high * 5), NumberSequence.new(-0.6)
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.4, 1 - 0.4 * m.strong), NumberSequenceKeypoint.new(1, 1) })
+	e.Lifetime, e.Rate, e.Speed = NumberRange.new(9, 13), SHOW.Mist[level], NumberRange.new(0.3)
+	e.Parent = bank
+end
+
 ---------------------------------------------------------------------- fish: one small mesh in two tones per shoal
 
 local function fishMesh(back: Color3, belly: Color3): BasePart?
@@ -132,7 +156,7 @@ local function shoals(l: Live, level: number)
 			for k = 1, n do
 				local p = if k == 1 then one else one:Clone()
 				p.Size = p.Size * data.long * (0.8 + 0.5 * hash(k, i))
-				p.Parent = l.model
+				p.Parent = l.wet
 				fish[k] = { part = p, seed = k + i * 100 }
 			end
 			table.insert(l.shoals, { data = data, fish = fish })
@@ -163,11 +187,17 @@ local function bring(place: any)
 	local holder = Instance.new("Part") -- lamps and sand hang on it
 	holder.Name, holder.Anchored, holder.CanCollide, holder.CanTouch, holder.CanQuery, holder.Transparency, holder.Size = "Glows", true, false, false, false, 1, Vector3.one
 	holder.CFrame = CFrame.new(0, 0, 0)
-	holder.Parent = model
-	local l: Live = { place = place, model = model, animals = {}, seeds = {}, shoals = {}, bolts = {}, flash = nil, nextFlash = 0, due = 0 }
+	-- the glows, the fish and the ice overhead are there only for an eye under water: from above a place is a shape and no more
+	local wet = Instance.new("Folder")
+	wet.Name = "Wet"
+	holder.Parent = wet
+	local l: Live = { place = place, model = model, spot = { x = place.x, floor = place.y, z = place.z }, wet = wet, roofs = {}, under = false, animals = {}, seeds = {}, shoals = {}, bolts = {}, flash = nil, nextFlash = 0, due = 0 }
 	for _, p in model:GetChildren() do
 		if p:GetAttribute("Flash") then
 			table.insert(l.bolts, p :: BasePart)
+		elseif p:GetAttribute("Roof") then
+			table.insert(l.roofs, p :: BasePart)
+			p.Transparency = 1
 		end
 	end
 	if #l.bolts > 0 then
@@ -181,6 +211,7 @@ local function bring(place: any)
 	end
 	lamps(place, holder, level)
 	sand(place, holder, level)
+	mist(place, holder, level)
 	model.Parent = folder
 	live[place.id] = l
 	for i, data in place.animals do
@@ -199,7 +230,16 @@ local function send(id: string)
 	for _, a in l.animals do
 		a.body:destroy()
 	end
+	l.wet:Destroy()
 	l.model:Destroy()
+end
+
+local function dip(l: Live, under: boolean)
+	l.under = under
+	l.wet.Parent = if under then l.model else nil
+	for _, p in l.roofs do
+		p.Transparency = if under then 0 else 1
+	end
 end
 
 local function flashes(l: Live, now: number)
@@ -250,8 +290,37 @@ local function animals(l: Live, now: number, eye: Vector3)
 	end
 end
 
-function Place.standing(id: string): boolean
-	return live[id] ~= nil
+function Place.standing(id: string): Model?
+	return live[id] and live[id].model
+end
+
+function Place.all(): { [string]: { model: Model, spot: any } }
+	return live :: any
+end
+
+function Place.guest(kind: string, at: Vector3)
+	while #guests >= SHOW.Guests do
+		table.remove(guests, 1).body:destroy()
+	end
+	local body = SeaAnimal.new(kind, folder, 1)
+	if body then
+		local now = asked or 0
+		table.insert(guests, { body = body, at = CFrame.new(at), from = now, gone = now + SHOW.Stays })
+	end
+end
+
+local function stepGuests(now: number)
+	for i = #guests, 1, -1 do
+		local g = guests[i]
+		if now > g.gone then
+			g.body:destroy()
+			table.remove(guests, i)
+		else
+			local t = now - g.from
+			local act = t % 9 - 5
+			g.body:pose(g.at, t, if act > 0 and act < SeaAnimal.seconds(g.body.kind) then act else nil)
+		end
+	end
 end
 
 function Place.script(id: string?, at: number?)
@@ -268,12 +337,13 @@ function Place.water(x: number, z: number): (any, number)
 end
 
 function Place.step(dt: number, now: number, eye: Vector3, under: boolean)
+	asked = now
 	slow -= dt
 	if slow <= 0 then
 		slow = 0.5
 		for _, place in Places.List do
 			local reach = Places.Radius + SHOW.Range
-			local near = under and (place.x - eye.X) ^ 2 + (place.z - eye.Z) ^ 2 < reach * reach
+			local near = Places.on() and eye.Y < 60 and (place.x - eye.X) ^ 2 + (place.z - eye.Z) ^ 2 < reach * reach
 			if near and not live[place.id] then
 				bring(place)
 				break -- one in half a second
@@ -281,10 +351,23 @@ function Place.step(dt: number, now: number, eye: Vector3, under: boolean)
 				send(place.id)
 			end
 		end
+		local call, at = ReplicatedStorage:GetAttribute("DiveAnimal"), ReplicatedStorage:GetAttribute("DiveAnimalAt")
+		if type(call) == "string" and typeof(at) == "Vector3" and call ~= called then
+			called = call
+			Place.guest(call:match("%a+") :: string, at)
+		end
 	end
 	table.clear(parts)
 	table.clear(frames)
+	stepGuests(now)
 	for _, l in live do
+		if l.under ~= under then
+			dip(l, under)
+		end
+		if not under then
+			animals(l, now, eye)
+			continue
+		end
 		flashes(l, now)
 		animals(l, now, eye)
 		for _, shoal in l.shoals do

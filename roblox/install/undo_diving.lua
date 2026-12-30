@@ -7,6 +7,11 @@ table.insert(NEW, 'ReplicatedStorage.Diving.DiveConfig')
 table.insert(NEW, 'ReplicatedStorage.Diving.DiveRules')
 table.insert(NEW, 'ReplicatedStorage.Diving.DiveMove')
 table.insert(NEW, 'ReplicatedStorage.Diving.SwimPose')
+table.insert(NEW, 'ReplicatedStorage.Diving.DivePlaces')
+table.insert(NEW, 'ReplicatedStorage.Diving.SeaAnimalMoves')
+table.insert(NEW, 'ReplicatedStorage.Diving.SeaAnimal')
+table.insert(NEW, 'ReplicatedStorage.Diving.DivePlace')
+table.insert(NEW, 'ReplicatedStorage.Diving.DiveFilm')
 table.insert(NEW, 'ReplicatedStorage.Diving.DiveSites')
 table.insert(NEW, 'ReplicatedStorage.Diving.DiveItems')
 table.insert(NEW, 'ReplicatedStorage.Diving.DiveLook')
@@ -210,6 +215,20 @@ table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.AdminClient',
 		for kind in pairs(dives.Config.Beasts.Kinds) do table.insert(beasts, { text = kind:sub(1, 1):upper() .. kind:sub(2), width = 70, onClick = function() call("Dive", "beast", kind) end }) end
 		table.sort(beasts, function(a, b) return a.text < b.text end)
 		row(dl, "Large sea animals", nil, "ONE GOES ROUND AHEAD OF YOU", beasts, 7)
+		local films = { { text = "All, 5 min", width = 90, onClick = function() call("Dive", "film", "all") end } }
+		row(dl, "Film the places under the sea", nil, "13 SECONDS EACH · FRAME RATES IN THE OUTPUT · BACKSPACE STOPS", films, 8)
+		for i, place in ipairs(dives.Places.List) do
+			row(dl, place.name, nil, ("PLACE %s · %d STUDS DOWN"):format(place.id, -place.y), {
+				{ text = "Go", width = 56, onClick = function() call("Dive", "place", place.id) end },
+				{ text = "Film", width = 64, onClick = function() call("Dive", "film", place.id) end },
+			}, 100 + i)
+		end
+		local swimmers = {}
+		for kind, moves in pairs(dives.Animals) do table.insert(swimmers, { kind, moves.called }) end
+		table.sort(swimmers, function(a, b) return a[2] < b[2] end)
+		for i, s in ipairs(swimmers) do
+			row(dl, s[2], nil, "SEA ANIMAL · SWIMS AND STRIKES AHEAD OF YOU", { { text = "Spawn", onClick = function() call("Dive", "animal", s[1]) end } }, 130 + i)
+		end
 		for i, site in ipairs(dives.Sites.Sites) do
 			local buttons = {
 				{ text = "Above", width = 70, onClick = function() call("Dive", "site", site.id) end },

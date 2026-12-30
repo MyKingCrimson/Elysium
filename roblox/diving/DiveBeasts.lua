@@ -39,7 +39,7 @@ end
 function Beasts.home(i: number, j: number): Beast?
 	local cell = BEASTS.Cell
 	local x, z = (i + 0.3 + 0.4 * hash(i + 2, j)) * cell, (j + 0.3 + 0.4 * hash(j, i + 6)) * cell
-	if hash(i + 13, j + 5) > BEASTS.Share or not Sea.covers(x, z) or Sites.near(x, z, BEASTS.Apart) then
+	if hash(i + 13, j + 5) > BEASTS.Share or not Sea.covers(x, z) or Sites.near(x, z, BEASTS.Apart) or Sites.kept(x, z, BEASTS.Apart) then
 		return nil
 	end
 	local kinds = BEASTS.Regions[Sea.region(x, z)]
@@ -58,6 +58,9 @@ end
 -- What lives at a dive site: the swimmers of the open water circle over it, the bass round its foot, so that none goes through a wall.
 function Beasts.around(site: any): { Beast }
 	local list: { Beast } = {}
+	if Sites.kept(site.x, site.z, 0) then
+		return list
+	end
 	for n, kind in BEASTS.Sites[site.id] or {} do
 		local over = BEASTS.Kinds[kind].over ~= nil
 		local deep = -site.floor > BEASTS.Roof + BEASTS.Kinds[kind].under[1]

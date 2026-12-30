@@ -117,8 +117,13 @@ function Sites.place(site: Site, x: number, z: number): (number, number)
 end
 
 -- The sea floor there: the sea's own bed, levelled where a site stands, so that wreck, finds and sand meet.
+-- A place of the new kind keeps its own fish, animals and plants: what the open sea sows stays away from it.
+function Sites.kept(x: number, z: number, reach: number): boolean
+	return Places.on() and Places.near(x, z, reach) ~= nil
+end
+
 function Sites.floor(x: number, z: number, bed: number): number
-	if Places.On and Places.near(x, z, Places.Edge) then
+	if Places.on() and Places.near(x, z, Places.Edge) then
 		return Places.floor(x, z, bed)
 	end
 	local site = Sites.near(x, z, Sites.Edge)
