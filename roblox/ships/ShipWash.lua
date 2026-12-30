@@ -198,7 +198,7 @@ function ShipWash.step(self: any, s: any, sea: SeaAt, dt: number)
 			self.count += 1
 			local n1, n2 = roll(self.count, 5), roll(self.count, 6)
 			if n1 < C.Crumbs * white * dt then
-				sheet:drop(x, y, z, vx * (1 + 0.25 * n2), vy + (1 + 5 * n2) * slow, vz * (1 + 0.25 * n2), (0.1 + 0.28 * n2 * n2) * self.size, n2 > 0.85)
+				sheet:drop(x, y, z, vx * (1 + 0.25 * n2), vy + (1 + 5 * n2) * slow, vz * (1 + 0.25 * n2), (0.07 + 0.42 * n2 ^ 4) * self.size, n2 > 0.8)
 			end
 		end)
 	end

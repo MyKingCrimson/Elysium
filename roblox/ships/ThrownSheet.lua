@@ -363,10 +363,10 @@ function ThrownSheet.lay(self: any, ex: number, ey: number, ez: number)
 		local tx, ty, tz = vx / sp, vy / sp, vz / sp
 		local ax, ay, az = ty * lz - tz * ly, tz * lx - tx * lz, tx * ly - ty * lx
 		local m = max(sqrt(ax * ax + ay * ay + az * az), 1e-3)
-		local size = not live and 0 or mist and self.dsize[i] * (0.5 + old) or min(self.dsize[i], far * 0.003)
+		local size = not live and 0 or mist and self.dsize[i] * (0.5 + old) or min(self.dsize[i], far * 0.007)
 		local veil = mist and C.Veil * min(old * 6, 1) * (1 - old) or 1
 		local wide = live and max(size, far * 0.0006) / m or 0
-		local long = mist and size * 1.15 or size * (1.2 + sp * 0.04)
+		local long = mist and size * 1.15 or size * (1.2 + sp * 0.08)
 		for j = 0, 3 do
 			local e, d = j % 2 * 2 - 1, j < 2 and 1 or -1
 			local k = c + j + 1
