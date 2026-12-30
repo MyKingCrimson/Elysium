@@ -50,13 +50,21 @@ def bones(name,warp):
         for i in range(len(js)-1): N.append(f'{k}{i}'); P.append(p if i==0 else len(N)-2); J.append(js[i])
     return N,np.array(P),np.array(J),at,W
 def weights(name,T,part,N,at,W):
-    """four bones a corner at most; small pieces (teeth, eyes, barnacles) stay whole"""
-    p=T.reshape(-1,3); pc=np.repeat(part,3); q=p.copy()
+    """four bones a corner at most; small pieces (teeth, eyes, barnacles) stay whole; a limb drawn as its own piece never hangs on another limb"""
+    p=T.reshape(-1,3); pc=np.repeat(part,3); q=p.copy(); ks=list(at); body=[k in ('fore','back') for k in ks]; body=np.array(body); w=np.zeros((len(p),len(N))); cnt=np.bincount(pc); main=int(np.argmax(cnt)); small=set()
     for k in range(part.max()+1):
         m=pc==k
-        if m.any() and np.linalg.norm(np.ptp(p[m],axis=0))<2.6 and m.sum()<1400: q[m]=p[m].reshape(-1,3)[:max(3,m.sum()//4)].mean(0)
-    w=np.zeros((len(p),len(N))); ks=list(at); D=np.zeros((len(p),len(ks))); Uu={}
-    for i,k in enumerate(ks): js,r,s,so=W[k]; d,u=seg(q,js,s); D[:,i]=(d-r)/so; Uu[k]=u
+        if m.any() and k!=main and np.linalg.norm(np.ptp(p[m],axis=0))<2.6 and m.sum()<1400: q[m]=p[m][:max(3,m.sum()//4)].mean(0); small.add(k)
+    D=np.zeros((len(p),len(ks))); G=np.zeros_like(D); Uu={}
+    for i,k in enumerate(ks): js,r,s,so=W[k]; d,u=seg(q,js,s); G[:,i]=d-r; D[:,i]=(d-r)/so; Uu[k]=u
+    for k in range(part.max()+1):
+        m=pc==k
+        if not m.any() or k==main: continue
+        g=np.maximum(G[m],-.05).mean(0) if k not in small else G[m][0]; o=np.argsort(g); best=o[0]
+        if name=='kraken' and k not in small and ks[best][:3]=='arm' and np.maximum(G[m],0).mean(0)[best]>.25: keep=o[:2]      # the cloak hangs between two arms
+        elif body[best]: keep=np.where(body)[0]
+        else: keep=[best]
+        z=np.ones(len(ks),bool); z[keep]=False; r=np.where(m)[0]; D[np.ix_(r,np.where(z)[0])]=1e6
     e=D-D.min(1,keepdims=True); e=np.where(e<4,np.exp(-e*1.6),0); e/=e.sum(1,keepdims=True)
     for i,k in enumerate(ks):
         n=len(W[k][0])-1; u=Uu[k]; c=np.clip(u-.5,0,n-1); a=np.floor(c).astype(int); f=c-a; f=f*f*(3-2*f); b=np.minimum(a+1,n-1); r=np.arange(len(p)); np.add.at(w,(r,at[k]+a),e[:,i]*(1-f)); np.add.at(w,(r,at[k]+b),e[:,i]*f)
