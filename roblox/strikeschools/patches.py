@@ -17,12 +17,6 @@ PATCHES = [
 		('\tend -- [ElysiumMagic] end\n',
 		 '\tend -- [ElysiumMagic] end\n\t-- [ElysiumStrikes] every school in StrikeData.Schools.Order is listed here by itself\n\tlocal okStrikes, strikeData = pcall(function() return require(game:GetService("ReplicatedStorage"):FindFirstChild("StrikeData")) end)\n\tif okStrikes and type(strikeData) == "table" and strikeData.Schools then\n\t\tlocal schools = { { id = "plain", name = "Plain" } }\n\t\tfor _, id in ipairs(strikeData.Schools.Order) do table.insert(schools, { id = id, name = strikeData.Schools.Rows[id].Name }) end\n\t\tfor i, who in ipairs({ { name = "Force my strike school", caption = "HOW YOUR SWORD STRIKES LOOK" }, { name = "Force NPC strike school", caption = "THE SAME FOR EVERY SPAWNED FIGHTER", id = "npcs" } }) do\n\t\t\tlocal buttons = {}\n\t\t\tfor _, school in ipairs(schools) do\n\t\t\t\ttable.insert(buttons, { text = school.name, width = 62, onClick = function() call("StrikeSchool", school.id, who.id) end })\n\t\t\tend\n\t\t\trow(tl, who.name, nil, who.caption, buttons, 37 + i)\n\t\tend\n\tend\n'),
 	]),
-	('StarterPlayer.StarterPlayerScripts.CombatClient', [
-		('local DEBUG = require(ReplicatedStorage:WaitForChild("WeaponDebug"))\n-- riding poses, when the horse system is installed\n',
-		 'local DEBUG = require(ReplicatedStorage:WaitForChild("WeaponDebug"))\nlocal WAY = ReplicatedStorage:FindFirstChild("SwingWay") and require(ReplicatedStorage.SwingWay) -- [ElysiumStrikes] optional: the strikes read the blade\'s exact way from it\n-- riding poses, when the horse system is installed\n'),
-		('\t\t\tlocal on = frame >= marks.HitStart - 2 and frame <= marks.HitEnd + K.FollowFrames\n\t\t\tif on and not p.fired.swing then\n',
-		 '\t\t\tlocal on = frame >= marks.HitStart - 2 and frame <= marks.HitEnd + K.FollowFrames\n\t\t\tif WAY then WAY.note(r.char, clip, move, r.wdef, frame) end\n\t\t\tif on and not p.fired.swing then\n'),
-	]),
 	('StarterPlayer.StarterPlayerScripts.MenuClient', [
 		('\tend, { LayoutOrder = 13, Parent = side })\n\tspacer(20, 6)\n',
 		 '\tend, { LayoutOrder = 13, Parent = side })\n\t-- read by StrikeSchools: reduced = no hard light flashes from strikes\n\tUI.choice("Flashes", { { "Full", false }, { "Reduced", true } }, player:GetAttribute("ReducedFlashing") == true, function(v)\n\t\tplayer:SetAttribute("ReducedFlashing", v)\n\tend, { LayoutOrder = 14, Parent = side })\n\tspacer(20, 6)\n'),

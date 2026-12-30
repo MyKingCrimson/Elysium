@@ -821,9 +821,16 @@ local function pour(row: any, w: Water, now: number, h: number): number
 					w.crowns -= 1
 					kit.burst(row, { "Crown", "Mist" }, p + UP * 0.1, unit(UP + v * 0.05, UP), Vector3.zero, if rolled then 1 else 0.6, 1)
 				end
-				if rolled and w.cards > 0 and now - w.landed > 0.1 and k % ACROSS % 2 == 1 and k > #w.p / 2 then
-					w.cards -= 1
-					kit.groundCard(row, p - w.way * row.CardBack, w.way, row.Foam) -- it comes out from under the wave
+				if rolled and w.cards > 0 and now - w.landed > 0.1 then
+					-- one torn line of unequal patches comes out from under the front of the wave
+					local front = w.p[(ALONG - 1) * ACROSS + 3]
+					local side = w.way:Cross(UP)
+					for i = 1, w.cards do
+						local patch = row.Patches[i]
+						local spot = front + (w.way * (patch.Ahead - row.CardBack) + side * patch.Side) * w.size
+						kit.groundCard(row, onSlope(w.foot, w.normal, spot.X, spot.Z), w.way + side * patch.Turn, row.Foam, patch)
+					end
+					w.cards = 0
 				end
 			end
 		end
@@ -873,9 +880,15 @@ local function drawWater(row: any, w: Water, sunk: number, now: number)
 			return made
 		end
 		local leashed = w.phase == "leash"
+		local dry = if w.landed and not leashed then 1 - smooth(0.1, 0.5, now - w.landed) else 1 -- the lines go before the water has sunk in
 		if leashed or night then
 			local edge = along(1, 0.95)
-			kit.lay(w.lip, edge, true, function(s: number): number return lerp(L.Width[1], L.Width[2], s) * math.sin(math.pi * (0.08 + 0.88 * s)) end, function(s: number): number return 1 - (1 - alpha) * shown * (if leashed then s else math.sin(math.pi * math.clamp(s * 1.15, 0, 1))) end)
+			kit.lay(w.lip, edge, true, function(s: number): number return lerp(L.Width[1], L.Width[2], s) * math.sin(math.pi * (0.08 + 0.88 * s)) end, function(s: number): number
+				if leashed then return 1 - (1 - alpha) * shown * s end
+				-- on the wave it is broken and half as strong: the torn crest is the brightest part
+				local torn = smooth(0.35, 0.75, 0.5 + 0.5 * math.sin(s * L.Breaks * 6.28 - now * L.Veins.Slide))
+				return 1 - (1 - alpha) * L.Wave * shown * dry * torn * math.sin(math.pi * math.clamp(s * 1.15, 0, 1))
+			end)
 		else
 			for _, link in w.lip do link.beam.Enabled = false end
 		end
@@ -885,7 +898,7 @@ local function drawWater(row: any, w: Water, sunk: number, now: number)
 			kit.lay(links, along(V.Side[k], if leashed or k == 1 then V.Out[k] else 0.95), true, function(s: number): number return V.Width[k] * math.sin(math.pi * (0.06 + 0.88 * s)) end, function(s: number): number
 				-- broken and slowly sliding, as light on water is; a whole line would read as a wire
 				local glint = math.clamp(0.35 + 0.75 * math.sin(s * V.Breaks[k] * 6.28 + k * 2 - now * V.Slide), 0, 1)
-				return 1 - (1 - V.Alpha) * shown * glint * math.sin(math.pi * math.clamp((s - (1 - V.Long[k]) / 2) / V.Long[k], 0, 1))
+				return 1 - (1 - V.Alpha) * shown * dry * glint * math.sin(math.pi * math.clamp((s - (1 - V.Long[k]) / 2) / V.Long[k], 0, 1))
 			end)
 		end
 	end
@@ -1063,7 +1076,7 @@ local function lightFalls(row: any, sign: Sign)
 	local side = look:Cross(UP)
 	for i = 1, row.Count[kit.host.level()] do
 		local spec = row.Shafts[i]
-		local link = kit.takeLink(kit.image("HolyStrikeShaft"), row.Shaft, if kit.isNight() then 1 else 0.6, 0, 1)
+		local link = kit.takeLink(kit.image("HolyStrikeShaft"), row.Shaft, if kit.isNight() then 1 else row.Added, 0, 1)
 		local base = sign.fall + side * (spec.Side * sign.scale) + look * 0.9
 		link.a0.WorldPosition, link.a1.WorldPosition = base, base + UP * row.High
 		link.beam.Width0, link.beam.Width1 = spec.Width * sign.scale, spec.Width * sign.scale

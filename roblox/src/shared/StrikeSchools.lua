@@ -565,35 +565,39 @@ elements.Storm = {
 type Drop = { p: Vector3, v: Vector3, born: number, landed: boolean }
 
 -- The water that runs on along the ground: a flat card, twice as long as wide, foam only at its front.
-local function groundCard(row: any, at: Vector3, heading: Vector3, foam: Color3)
+-- shape (optional): one torn patch of several, { Long, Wide = shares of the card's length and of its half width, Seconds, Slide, Film }
+local function groundCard(row: any, at: Vector3, heading: Vector3, foam: Color3, shape: any?)
 	local card = row.Card
 	local flat = heading * Vector3.new(1, 0, 1)
 	if host.level() < card.From or flat.Magnitude < 1e-3 or not claim(card) then return end
 	flat = flat.Unit
-	local film = takeLink(image("StrikeGlow"), card.Film, 0, 0, 1)
+	local long, wide = if shape then shape.Long else 1, if shape then shape.Wide else 1
+	local seconds, slide = if shape then shape.Seconds else card.Seconds, if shape then shape.Slide else card.Slide
+	local film = if shape and not shape.Film then nil else takeLink(image("StrikeGlow"), card.Film, 0, 0, 1)
+	local foamAlpha = if card.FoamNight and isNight() then card.FoamNight else card.FoamAlpha
 	local lace = takeLink(image("SeaStrikeFoam"), foam, 0, 0.05, 1)
 	local side = flat:Cross(UP)
 	local t0 = os.clock()
 	host.run({
 		step = function(now: number): boolean
-			local u = (now - t0) / card.Seconds
+			local u = (now - t0) / seconds
 			if u >= 1 then return false end
 			local eased = 1 - (1 - u) * (1 - u)
-			local length = lerp(card.Length[1], card.Length[2], eased)
-			local back = at + flat * (card.Slide * eased) + UP * card.Lift
-			for _, link in { film, lace } do
+			local length = lerp(card.Length[1], card.Length[2], eased) * long
+			local back = at + flat * (slide * eased) + UP * card.Lift
+			for _, link in if film then { film, lace } else { lace } do
 				-- not facing the camera, a beam is as wide as its attachments' Y axis is long: across the ground
 				link.a0.WorldCFrame = CFrame.fromMatrix(back, flat, side)
 				link.a1.WorldCFrame = CFrame.fromMatrix(back + flat * length, flat, side)
 				link.beam.FaceCamera = false
-				link.beam.Width0, link.beam.Width1 = length / 2, length / 2
-				link.beam.Transparency = NumberSequence.new(lerp(if link == film then card.FilmAlpha else card.FoamAlpha, 1, u * u))
+				link.beam.Width0, link.beam.Width1 = length / 2 * wide, length / 2 * wide
+				link.beam.Transparency = NumberSequence.new(lerp(if link == film then card.FilmAlpha else foamAlpha, 1, u * u))
 				link.beam.Enabled = true
 			end
 			return true
 		end,
 		done = function()
-			giveLink(film)
+			if film then giveLink(film) end
 			giveLink(lace)
 			release(card)
 		end,

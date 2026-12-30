@@ -185,9 +185,16 @@ return {
 		Profile = { { -3.4, 0.15 }, { -1.9, 0.6 }, { -0.8, 1.6 }, { -0.1, 2.9 }, { 0.5, 4.1 }, { 1.4, 4.9 }, { 2.4, 4.8 }, { 3.1, 4.1 }, { 3.2, 3.2 } }, -- forward, up: tail, back, crest, curling lip
 		Gravity = 46, Rub = 1.8, Lie = 0.35, Sink = 0.5, -- after it breaks: fall, how fast the ground stops it, seconds it lies there, seconds it takes to sink in
 		Send = { Strength = 1, Length = 9, Half = 2.7, Seconds = 0.6 },
-		Lip = { Color = S.SeaFoam, Width = { 0.08, 0.2 }, Alpha = { Day = 0.55, Night = 0.2 }, Dim = { Day = 1, Night = 0.8 }, From = 1, Over = 0.7, -- studs the crest and the streaks are drawn in front of the water's thickness
+		Lip = { Color = S.SeaFoam, Width = { 0.08, 0.2 }, Alpha = { Day = 0.55, Night = 0.2 }, Dim = { Day = 1, Night = 0.8 }, Wave = 0.5, Breaks = 2.3, From = 1, Over = 0.7, -- studs the crest and the streaks are drawn in front of the water's thickness
 			Veins = { Side = { 1, 5 }, Out = { 0.45, 0.55 }, Width = { 0.15, 0.08 }, Long = { 1, 0.6 }, Alpha = 0.5, Breaks = { 1.7, 1.2 }, Slide = 5, Color = S.SeaPale:Lerp(S.Sea, 0.35) } }, -- at night only -- the pale rim that keeps it readable at night
-		Card = { Element = "SeaCard", Cap = { [0] = 0, 2, 4, 6 }, From = 1, Film = S.SeaDeep, FilmAlpha = 0.6, FoamAlpha = 0.25, Length = { 2.5, 5 }, Slide = 2.4, Seconds = 0.8, Lift = 0.06 }, Cards = { [0] = 0, 1, 2, 3 }, CardBack = 2,
+		Card = { Element = "SeaCard", Cap = { [0] = 0, 2, 6, 10 }, From = 1, Film = S.SeaDeep, FilmAlpha = 0.6, FoamAlpha = 0.25, FoamNight = 0.5, Length = { 2.5, 5 }, Slide = 2.4, Seconds = 0.8, Lift = 0.06 }, Cards = { [0] = 0, 2, 3, 5 }, CardBack = 1.4,
+		Patches = { -- the foam it leaves: one torn line, no two patches alike (equal ovals read as eyes)
+			{ Side = 0.5, Ahead = 0, Long = 0.72, Wide = 0.95, Turn = 0.25, Seconds = 0.95, Slide = 2.4, Film = true },
+			{ Side = -1.5, Ahead = 0.5, Long = 0.5, Wide = 0.8, Turn = -0.5, Seconds = 0.62, Slide = 2 },
+			{ Side = 2, Ahead = -0.7, Long = 0.4, Wide = 1.1, Turn = 0.8, Seconds = 0.78, Slide = 1.5 },
+			{ Side = -0.5, Ahead = 1.1, Long = 0.3, Wide = 1.3, Turn = 0.1, Seconds = 0.5, Slide = 2.8 },
+			{ Side = -2.6, Ahead = -0.4, Long = 0.27, Wide = 1, Turn = -1, Seconds = 0.85, Slide = 1.2 },
+		},
 		Foam = S.SeaFoam, Torn = { [0] = 0, 1, 2, 4 }, -- places of the crest that throw foam, each 0.035 s
 		Puffs = {
 			Spray = { Asset = "SeaStrikeDrop", Life = { 0.3, 0.5 }, Speed = { 2, 6 }, Spread = 40, Rise = -34, Size = { 0.11, 0.03 }, Alpha = { 0.15, 0.7 }, Emission = 0, Velocity = true, Colors = { S.SeaFoam, S.SeaPale }, ZOffset = 0.2, Count = { [0] = 0, 1, 1, 2 } },
@@ -214,7 +221,7 @@ return {
 		Broken = 0.9, Out = 0.4, -- a combo broken off this long lets go of the sign, within this many seconds
 		Hold = 0.36, After = 0.62, Each = 0.13, Fade = 0.16, -- held breath after the last hit; then the light: seconds until the lines go out, one after another
 		Shafts = { { Side = 0.1, Strength = 1, Width = 2.6 }, { Side = -1.55, Strength = 0.55, Width = 1.2 }, { Side = 1.85, Strength = 0.48, Width = 1 }, { Side = -3.1, Strength = 0.3, Width = 0.75 }, { Side = 3, Strength = 0.26, Width = 0.65 } },
-		Count = { [0] = 1, 3, 5, 5 }, High = 24, Fall = 0.11, Stay = 0.55, Leave = 0.5, Shaft = S.Holy:Lerp(S.HolyLight, 0.3), Power = { Day = 0.5, Night = 0.42 },
+		Count = { [0] = 1, 3, 5, 5 }, High = 24, Fall = 0.11, Stay = 0.55, Leave = 0.5, Shaft = S.Holy:Lerp(S.HolyLight, 0.3), Power = { Day = 0.5, Night = 0.42 }, Added = 0.12, -- by day mostly paint: added light over a pale sky ends white
 		Send = { Strength = 1, Size = 4, Seconds = 0.8 },
 		Puffs = {
 			Mote = { Asset = "StrikeGlow", Life = { 0.9, 1.5 }, Speed = { 0.6, 2 }, Spread = 20, Rise = 1.5, Size = { 0.12, 0.04 }, Alpha = { 0.1, 0.7 }, Emission = 1, Bright = 2, Colors = { S.HolyCore, S.Holy }, ZOffset = 0.3, Count = { [0] = 0, 0, 1, 2 } },
@@ -1046,9 +1053,16 @@ local function pour(row: any, w: Water, now: number, h: number): number
 					w.crowns -= 1
 					kit.burst(row, { "Crown", "Mist" }, p + UP * 0.1, unit(UP + v * 0.05, UP), Vector3.zero, if rolled then 1 else 0.6, 1)
 				end
-				if rolled and w.cards > 0 and now - w.landed > 0.1 and k % ACROSS % 2 == 1 and k > #w.p / 2 then
-					w.cards -= 1
-					kit.groundCard(row, p - w.way * row.CardBack, w.way, row.Foam) -- it comes out from under the wave
+				if rolled and w.cards > 0 and now - w.landed > 0.1 then
+					-- one torn line of unequal patches comes out from under the front of the wave
+					local front = w.p[(ALONG - 1) * ACROSS + 3]
+					local side = w.way:Cross(UP)
+					for i = 1, w.cards do
+						local patch = row.Patches[i]
+						local spot = front + (w.way * (patch.Ahead - row.CardBack) + side * patch.Side) * w.size
+						kit.groundCard(row, onSlope(w.foot, w.normal, spot.X, spot.Z), w.way + side * patch.Turn, row.Foam, patch)
+					end
+					w.cards = 0
 				end
 			end
 		end
@@ -1098,9 +1112,15 @@ local function drawWater(row: any, w: Water, sunk: number, now: number)
 			return made
 		end
 		local leashed = w.phase == "leash"
+		local dry = if w.landed and not leashed then 1 - smooth(0.1, 0.5, now - w.landed) else 1 -- the lines go before the water has sunk in
 		if leashed or night then
 			local edge = along(1, 0.95)
-			kit.lay(w.lip, edge, true, function(s: number): number return lerp(L.Width[1], L.Width[2], s) * math.sin(math.pi * (0.08 + 0.88 * s)) end, function(s: number): number return 1 - (1 - alpha) * shown * (if leashed then s else math.sin(math.pi * math.clamp(s * 1.15, 0, 1))) end)
+			kit.lay(w.lip, edge, true, function(s: number): number return lerp(L.Width[1], L.Width[2], s) * math.sin(math.pi * (0.08 + 0.88 * s)) end, function(s: number): number
+				if leashed then return 1 - (1 - alpha) * shown * s end
+				-- on the wave it is broken and half as strong: the torn crest is the brightest part
+				local torn = smooth(0.35, 0.75, 0.5 + 0.5 * math.sin(s * L.Breaks * 6.28 - now * L.Veins.Slide))
+				return 1 - (1 - alpha) * L.Wave * shown * dry * torn * math.sin(math.pi * math.clamp(s * 1.15, 0, 1))
+			end)
 		else
 			for _, link in w.lip do link.beam.Enabled = false end
 		end
@@ -1110,7 +1130,7 @@ local function drawWater(row: any, w: Water, sunk: number, now: number)
 			kit.lay(links, along(V.Side[k], if leashed or k == 1 then V.Out[k] else 0.95), true, function(s: number): number return V.Width[k] * math.sin(math.pi * (0.06 + 0.88 * s)) end, function(s: number): number
 				-- broken and slowly sliding, as light on water is; a whole line would read as a wire
 				local glint = math.clamp(0.35 + 0.75 * math.sin(s * V.Breaks[k] * 6.28 + k * 2 - now * V.Slide), 0, 1)
-				return 1 - (1 - V.Alpha) * shown * glint * math.sin(math.pi * math.clamp((s - (1 - V.Long[k]) / 2) / V.Long[k], 0, 1))
+				return 1 - (1 - V.Alpha) * shown * dry * glint * math.sin(math.pi * math.clamp((s - (1 - V.Long[k]) / 2) / V.Long[k], 0, 1))
 			end)
 		end
 	end
@@ -1288,7 +1308,7 @@ local function lightFalls(row: any, sign: Sign)
 	local side = look:Cross(UP)
 	for i = 1, row.Count[kit.host.level()] do
 		local spec = row.Shafts[i]
-		local link = kit.takeLink(kit.image("HolyStrikeShaft"), row.Shaft, if kit.isNight() then 1 else 0.6, 0, 1)
+		local link = kit.takeLink(kit.image("HolyStrikeShaft"), row.Shaft, if kit.isNight() then 1 else row.Added, 0, 1)
 		local base = sign.fall + side * (spec.Side * sign.scale) + look * 0.9
 		link.a0.WorldPosition, link.a1.WorldPosition = base, base + UP * row.High
 		link.beam.Width0, link.beam.Width1 = spec.Width * sign.scale, spec.Width * sign.scale
@@ -2419,35 +2439,39 @@ elements.Storm = {
 type Drop = { p: Vector3, v: Vector3, born: number, landed: boolean }
 
 -- The water that runs on along the ground: a flat card, twice as long as wide, foam only at its front.
-local function groundCard(row: any, at: Vector3, heading: Vector3, foam: Color3)
+-- shape (optional): one torn patch of several, { Long, Wide = shares of the card's length and of its half width, Seconds, Slide, Film }
+local function groundCard(row: any, at: Vector3, heading: Vector3, foam: Color3, shape: any?)
 	local card = row.Card
 	local flat = heading * Vector3.new(1, 0, 1)
 	if host.level() < card.From or flat.Magnitude < 1e-3 or not claim(card) then return end
 	flat = flat.Unit
-	local film = takeLink(image("StrikeGlow"), card.Film, 0, 0, 1)
+	local long, wide = if shape then shape.Long else 1, if shape then shape.Wide else 1
+	local seconds, slide = if shape then shape.Seconds else card.Seconds, if shape then shape.Slide else card.Slide
+	local film = if shape and not shape.Film then nil else takeLink(image("StrikeGlow"), card.Film, 0, 0, 1)
+	local foamAlpha = if card.FoamNight and isNight() then card.FoamNight else card.FoamAlpha
 	local lace = takeLink(image("SeaStrikeFoam"), foam, 0, 0.05, 1)
 	local side = flat:Cross(UP)
 	local t0 = os.clock()
 	host.run({
 		step = function(now: number): boolean
-			local u = (now - t0) / card.Seconds
+			local u = (now - t0) / seconds
 			if u >= 1 then return false end
 			local eased = 1 - (1 - u) * (1 - u)
-			local length = lerp(card.Length[1], card.Length[2], eased)
-			local back = at + flat * (card.Slide * eased) + UP * card.Lift
-			for _, link in { film, lace } do
+			local length = lerp(card.Length[1], card.Length[2], eased) * long
+			local back = at + flat * (slide * eased) + UP * card.Lift
+			for _, link in if film then { film, lace } else { lace } do
 				-- not facing the camera, a beam is as wide as its attachments' Y axis is long: across the ground
 				link.a0.WorldCFrame = CFrame.fromMatrix(back, flat, side)
 				link.a1.WorldCFrame = CFrame.fromMatrix(back + flat * length, flat, side)
 				link.beam.FaceCamera = false
-				link.beam.Width0, link.beam.Width1 = length / 2, length / 2
-				link.beam.Transparency = NumberSequence.new(lerp(if link == film then card.FilmAlpha else card.FoamAlpha, 1, u * u))
+				link.beam.Width0, link.beam.Width1 = length / 2 * wide, length / 2 * wide
+				link.beam.Transparency = NumberSequence.new(lerp(if link == film then card.FilmAlpha else foamAlpha, 1, u * u))
 				link.beam.Enabled = true
 			end
 			return true
 		end,
 		done = function()
-			giveLink(film)
+			if film then giveLink(film) end
 			giveLink(lace)
 			release(card)
 		end,
@@ -5134,21 +5158,6 @@ table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.AdminClient',
 			row(tl, who.name, nil, who.caption, buttons, 37 + i)
 		end
 	end
-]=] } } })
-table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.CombatClient', hunks = { { [=[
-local DEBUG = require(ReplicatedStorage:WaitForChild("WeaponDebug"))
--- riding poses, when the horse system is installed
-]=], [=[
-local DEBUG = require(ReplicatedStorage:WaitForChild("WeaponDebug"))
-local WAY = ReplicatedStorage:FindFirstChild("SwingWay") and require(ReplicatedStorage.SwingWay) -- [ElysiumStrikes] optional: the strikes read the blade's exact way from it
--- riding poses, when the horse system is installed
-]=] }, { [=[
-			local on = frame >= marks.HitStart - 2 and frame <= marks.HitEnd + K.FollowFrames
-			if on and not p.fired.swing then
-]=], [=[
-			local on = frame >= marks.HitStart - 2 and frame <= marks.HitEnd + K.FollowFrames
-			if WAY then WAY.note(r.char, clip, move, r.wdef, frame) end
-			if on and not p.fired.swing then
 ]=] } } })
 table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.MenuClient', hunks = { { [=[
 	end, { LayoutOrder = 13, Parent = side })
