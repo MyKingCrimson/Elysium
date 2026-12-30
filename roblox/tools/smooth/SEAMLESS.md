@@ -112,29 +112,51 @@ Never a black screen, never a loading text, never a frozen player.
 - Whoever leaves the game or dies during a ride belongs to the start.
 
 ## 6. One shared service, not one per place
-**Do not write your own loading, fade or teleport.** There will be one module, `Passage` (owner: the thread "Keep the game running
-smoothly"). It is not written yet. Places only describe themselves:
+**Do not write your own loading, fade or teleport.** The module is `Passage`: `roblox/passage/`, installer
+`roblox/install/install_passage.lua`. It is written and tested outside Studio only; nothing uses it yet.
 
+### What the map builds
+`Workspace.Passages.<id>` (a Folder), with two **equal** models `A` (above) and `B` (below), each with streaming mode Atomic, at
+most 300 parts, and the PrimaryPart at the same spot in both. Inside each:
+
+| Part | What for |
+|---|---|
+| `Path` with parts `1`, `2`, `3` ... | bend only: the middle line, first part at A's way out |
+| `Door` | stays shut on each player's own screen until the place behind it is loaded |
+| `Lever` (ProximityPrompt) | starts a lift, or turns it round if you are inside |
+| `Rings` with models 12 studs apart | the shaft that slides past a lift |
+
+Three kinds (settings and planned places in `PassageConfig`): **Bend** (walked, exists twice), **Cabin** (closed lift, exists
+twice; its PrimaryPart is the box of the cabin), **Open** (a floor that really moves, for the winch and the Wall).
+
+### How a bend must be built
+- At least **185 studs of way, all of it twice**: 45, then a core of more than 90, then 45.
+- **No sight line longer than 45 studs** anywhere in it, so three or more turns, and from the core neither way out may be seen.
+- In A the far end is a wall or a shut door, and in B the near end is.
+- Same light, fog and sounds in both. Light that changes along the way follows `PassageView.along()`, which gives the same number
+  in both copies. A sound with the same name and parent in both runs on by itself.
+
+### Two players in a chase
+People closer than 90 studs along the way are always brought into the same copy, in the same moment, keeping speed, direction and
+camera. Until somebody else's move has come over the net, your machine draws them where they belong. Whoever leaves at A's end is
+in A, at B's end in B. Things and foes with the tag `PassageCarry` go along. A long row that reaches out at both ends is cut once,
+at its widest gap: more than about 90 studs of people in one bend is the one case where somebody can lose sight of somebody.
+
+### For other systems
 ```lua
-Passage.register({
-    id = "CoalCaveLift",
-    kind = "Lift",                -- "Lift" | "Stair" | "Gate" | "Slide" | "Carriage"
-    from = startCabin,            -- model with PrimaryPart
-    to = arrivalCabin,            -- its exact twin, or nil if the way is really walked or ridden
-    must = arrivalRoom,           -- Atomic model
-    radius = 320,                 -- 640 for a view
-    shortest = 13,                -- seconds, from part 2
-    canEnter = function(player) return true end, -- levels, keys; decided by the server
-})
-Passage.start(id, player)    Passage.turnBack(id, player)    Passage.isReady(id, player)
-Passage.Departed / Passage.Arrived / Passage.TurnedBack      -- signals for sound, light, water, story
+PassageService.ride(id)   PassageService.turnBack(id)   PassageService.setGuard(id, function(player) return true end)
+PassageService.prepare(player, place, radius, timeout)  -- waits until a place is loaded: waking after death, the Carriage
+PassageService.samePlace(a, b)       -- where a stands seen from b: for blows and aims between two people
+PassageService.onShifted(function(mover, delta, id) end)         -- server
+PassageView.onShift(function(delta, id) end)                     -- player's machine
+PassageService.onRide(function(id, what, to) end)                -- "departed", "arrived", "turned", "fault"
 ```
-- The server decides who rides and when a player is moved. The client only reports that it is ready, and at most twice a second.
-  A false "ready" harms nobody but the one who sends it.
-- The city gates and the caves move over to it. `CaveFade` then goes.
+**Whoever remembers a place in the world must move it by `delta`** when somebody changes copies. Known cases:
+- `CombatServer` keeps where a dash began (`f.dash.from`) and pulls the body back if it went too far. A dash through the change
+  would be thrown back to the other copy. City gates have the same fault today.
+- `TravelCam` smooths the camera's own past places.
 
-**What the map thread fixes for each way:** id, both ends (x, y, z), closed or with a view, length, what the player does,
-what is heard or seen when it takes longer, and the shortcut it opens.
+The city gates and the caves move over to this later. `CaveFade` then goes.
 
 ## 7. To measure in the Studio turn (step 9 of MEASURE.md)
 1. Objects a second at Hearthholm, Brewham and Vessina, on the owner's PC, and with the network held back.

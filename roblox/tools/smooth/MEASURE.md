@@ -21,3 +21,5 @@ Playtest file first. Studio in front, no other Studio window open, quality High.
 8. MicroProfiler picture of the worst frame of 5 to 7. Then a phone and two real players.
 9. No loading screens: the five questions at the end of `SEAMLESS.md` (objects a second, distance downward, extra focus, twin
    jump, moving platform). Correct the 1,800 objects a second in its part 2 with what comes out.
+10. Passage: `install_passage.lua`, then one lift (Hearthholm Delve) and one bare bend of 185 studs with two players chasing each
+    other: does either vanish, does the camera jump, does a dash through the change get thrown back.

@@ -371,4 +371,11 @@ Standing rule from the owner: every item, craftable, horse, mount, NPC, pet and 
 ## Smooth check (tools, not a game service)
 
 - `roblox/tools/smooth/`: `code_check.py` (stutter causes in scripts), `place_check.py` (layers in one plane in a saved place), `layers_fix.py` (pulls them apart, writes an installer), `MEASURE.md` (what to measure in Studio). How-to: its README.
-- **No loading screens** (owner's rule, Dec 30): `roblox/tools/smooth/SEAMLESS.md`. Lifts, stairs, gates and caves load the next place while the player rides or walks. One shared module, `Passage`, will do it (planned, not written): don't write your own fade, teleport or loading.
+- **No loading screens** (owner's rule, Dec 30): `roblox/tools/smooth/SEAMLESS.md`. Don't write your own fade, teleport or loading, use Passage.
+
+## Passage (lifts, stairs and bends without a loading screen)
+
+- `roblox/passage/`: `PassageConfig` (all numbers, planned ways and layer heights), `PassageCore` (who belongs in which copy, pure), `PassageRide` (one lift ride, pure) and `PassageView` (player's side) in `ReplicatedStorage.Passage`; `PassageService` + `PassageServer` in ServerScriptService; `PassageClient` in StarterPlayerScripts. RemoteEvent `ReplicatedStorage.PassageEvent`. Tag `PassageCarry`.
+- Server API: `start()`, `register(id, folder, way?)`, `ride(id)`, `turnBack(id)`, `prepare(player, place, radius?, timeout?)`, `setGuard(id, fn)`, `samePlace(a, b)`, `onShifted(fn)`, `onRide(fn)`. Client: `PassageView.onShift(fn)`, `PassageView.along()`.
+- Map contract and rules for a bend: SEAMLESS.md part 6. Installer: `roblox/install/install_passage.lua` (made by `passage/build_install.py`); idle until ways stand in `Workspace.Passages`.
+- Test outside Studio: `python3 roblox/passage/tests/run.py <luau>`. Not yet run in Studio, used by no place yet. Runs its own Heartbeat because there is no shared Scheduler or Network service.
