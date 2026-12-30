@@ -371,3 +371,4 @@ Standing rule from the owner: every item, craftable, horse, mount, NPC, pet and 
 ## Smooth check (tools, not a game service)
 
 - `roblox/tools/smooth/`: `code_check.py` (stutter causes in scripts), `place_check.py` (layers in one plane in a saved place), `layers_fix.py` (pulls them apart, writes an installer), `MEASURE.md` (what to measure in Studio). How-to: its README.
+- **No loading screens** (owner's rule, Dec 30): `roblox/tools/smooth/SEAMLESS.md`. Lifts, stairs, gates and caves load the next place while the player rides or walks. One shared module, `Passage`, will do it (planned, not written): don't write your own fade, teleport or loading.
