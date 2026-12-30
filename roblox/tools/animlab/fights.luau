@@ -1,5 +1,5 @@
 -- One weapon, one way of fighting: the first three (numbers: WEAPON-STYLES-first-three-v1, revision 3), choreographed with choreo.luau
--- and played against someone with a sword. ARGS: weapon, scene ("chain" | "heavy" | "crit" | "fail" | "poses"), the other's weapon.
+-- and played against someone with a sword. ARGS: weapon, scene ("chain" | "heavy" | "crit" | "fail" | "spam" | "poses"), the other's weapon.
 -- Nothing here is read by the game.
 --!nocheck
 local WHAT, SCENE, OTHER = ARGS[1], ARGS[2], ARGS[3] or "Sword"
@@ -178,12 +178,50 @@ local PARRIED = {
 		feet = { { "L", 0, 9.5, -0.9, -0.52, 0.16 }, { "R", 3.5, 8.5, 0.43, -0.42, 0.16 }, { "L", 10, 15.5, -1.03, -0.98, 0.16 }, { "R", 13, 18, 0.5, 1.01, 0.14 }, { "R", 41, 47, 0.7, 0.75, 0.16 }, { "L", 45, 53, -0.65, -0.45, 0.16 } } },
 }
 
+-- the frames come from the game's own table (combat/HitboxData). The steps above are written for shorter pauses:
+-- whatever happens after the middle of a pause moves back by what the pause has gained.
+local BOX = require({ __mod = "HitboxData" })
+local function timed(m, row)
+	assert(m.id == row.id and m.travel == row.travel, m.id)
+	local mid, more = m.travel + m.hold / 2, row.pause - m.hold
+	local function late(t) return t > mid and t + more or t end
+	for _, k in ipairs({ "path", "sheath", "belt", "lift" }) do for _, q in ipairs(m[k] or {}) do q[1] = late(q[1]) end end
+	for _, q in ipairs(m.feet or {}) do q[2], q[3] = late(q[2]), late(q[3]) end
+	m.hold, m.active, m.rec, m.at, m.row = row.pause, row.active, row.recovery, row.at, row
+end
+for name, w in pairs(W) do
+	local D = BOX.Weapons[name]
+	for i, m in ipairs(w.chain) do timed(m, D.light[i]) end
+	timed(w.heavy[1], D.heavy)
+	for i, m in ipairs(w.crit) do timed(m, D.crit[i]) end
+end
+
+-- the second light blow of somebody who only clicks, parried: it flies back the way it came, he stands open and is struck
+local SPAM = {
+	Greatsword = { path = { { 0, 0, 0, 0 }, { 28, 0, 0, 0 }, { 33, 0, 0.7, 0 }, { 48, 0.1, -0.5, 0 }, { 64, 0.1, -1.3, 0 } },
+		feet = { { "R", 27, 32, 0.8, -1.0, 0.22 }, { "R", 36, 43, 0.95, 0.9, 0.2 }, { "L", 42, 50, -0.85, 0.35, 0.16 }, { "R", 56, 64, 0.85, 0.75, 0.16 }, { "L", 62, 70, -0.8, -0.2, 0.16 } } },
+	Katana = { path = { { 0, 0, 0, 0 }, { 24, 0, 0, 0 }, { 28, 0, 0.5, 0 }, { 43, 0.1, -0.6, 0 }, { 60, 0.1, -1.5, 0 } },
+		feet = { { "R", 24, 27, 0.5, -0.8, 0.18 }, { "R", 31, 38, 0.65, 0.6, 0.2 }, { "L", 37, 45, -0.6, 0.85, 0.16 }, { "R", 52, 59, 0.6, 0.1, 0.16 }, { "L", 57, 65, -0.55, 0.6, 0.16 } } },
+	Dagger = { path = { { 0, 0, 0, 0 }, { 7, 1.0, 0, 6 }, { 25, 1.0, 0, 6 }, { 28, 0.5, 0.1, 0 }, { 43, 0.6, -0.9, 0 }, { 60, 0.5, -1.7, 0 } },
+		feet = { { "L", 0, 5, -0.5, -0.5, 0.12 }, { "R", 1, 6.5, 0.55, 0.55, 0.12 }, { "L", 24, 27.5, -0.45, -0.6, 0.12 }, { "R", 31, 38, 0.65, 0.9, 0.16 }, { "L", 37, 45, -0.6, 0.0, 0.14 }, { "R", 52, 59, 0.6, 0.7, 0.14 }, { "L", 57, 65, -0.5, -0.3, 0.14 } } },
+}
+local function spammed(m, guard, plan)
+	m = table.clone(m)
+	local p, g = m.pause, guard
+	local function pose(from, W, s) local q = table.clone(from) q.W, q.s = W, s return q end
+	m.follow = pose(p, { 9, p.W[2] * 0.7, 0 }, 0.3) m.follow.R = { 4, (p.R or { 0, 0, 0 })[2] * 0.6, 0 }
+	local sag = pose(g, { 5, g.W[2], -3 }, 0.38) sag.h = { g.h[1] + 0.25, g.h[2] - 0.45, g.h[3] + 0.1 }
+	local struck = pose(sag, { 15, g.W[2] + 10, 5 }, 0.42)
+	m.after = { { 13, sag }, { 23, sag }, { 30, struck }, { 46, sag } }
+	m.out, m.rec, m.rest, m.path, m.feet = guard, 74, 4, plan.path, plan.feet
+	return m
+end
 local w = W[WHAT]
 local c = Choreo.new(WHAT, w.guard, w.feet)
 local GAP = w.gap
 c.foe, c.near = GAP, w.near
 c.t = 30
-local list = SCENE == "fail" and w.crit or w[SCENE == "poses" and "chain" or SCENE]
+local list = SCENE == "fail" and w.crit or SCENE == "spam" and { w.chain[1], spammed(w.chain[2], w.guard, SPAM[WHAT]) } or w[SCENE == "poses" and "chain" or SCENE]
 if SCENE == "poses" then list = table.clone(list) for _, k in ipairs({ "heavy", "crit" }) do for _, m in ipairs(w[k]) do table.insert(list, m) end end end
 for _, m in ipairs(list) do
 	if SCENE == "fail" then
@@ -228,6 +266,21 @@ local function rec()
 	table.insert(cams, string.format("[%.3f,%.3f,%.3f,%.4f]", b.pos.X, 4.5, b.pos.Z, 0))
 end
 local k, met = 0, true
+-- what the server holds against the other one (CombatServer.sweep): the striking part of the weapon or the shin and foot, and how wide it is
+local boxes, windows, said, due = {}, {}, {}, nil
+local function striking()
+	local row = list[k].row
+	local radius = BOX.radius(WHAT, row.src)
+	if row.src then
+		local p, foot = b.parts.RK.CFrame.Position, b.parts.RA.CFrame * V3(0, -0.1, -0.4)
+		return p:Lerp(foot, 0.5), foot, radius
+	end
+	local g, reach = b.grip.CFrame, b.wdef.Reach
+	local from = g * V3(0, reach * (b.wdef.StrikeFrom or 0.2), 0)
+	if list[k].blade == false then from = g * V3(0, 0.5, 0) end -- a thrust wounds with everything ahead of the hand
+	return from, g * V3(0, reach, 0), radius
+end
+local last
 local away = 0
 for i = 0, c.N do
 	local m = c.marks[k + 1]
@@ -237,10 +290,25 @@ for i = 0, c.N do
 		c.marks[k].out = #frames
 	end
 	m = c.marks[k]
-	if m and SCENE == "fail" and m.H - 5 == math.floor(i) then foe:play(SETS.parryClip(foe.set), nil, 3) end
+	if m and (SCENE == "fail" and m.H - 5 == math.floor(i) or SCENE == "spam" and k == 2 and math.floor(m.hit) - 4 == i) then foe:play(SETS.parryClip(foe.set), nil, 3) end
 	local g0 = b.grip.CFrame
 	c:show(b, i)
+	if due and i == due then foe:attack("Light", 1) end
 	foe:step(1 / 60)
+	if due and i >= due then foe.pos = V3(foe.pos.X, foe.pos.Y, math.min(foe.pos.Z, b.pos.Z - 3.4)) end -- his step ends at a sword's length
+	if m and i >= math.floor(m.H) and i <= math.ceil(m.E) then
+		local from, to, radius = striking()
+		if i == math.floor(m.H) then last = nil end
+		table.insert(boxes, string.format("[%d,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f]", #frames, from.X, from.Y, from.Z, to.X, to.Y, to.Z, radius))
+		local q0, q1 = foe.pos + V3(0, -2.7, 0), foe.pos + V3(0, 2.2, 0)
+		for s = 0, 8 do
+			if not said[k] and last then
+				local a, z = last[1]:Lerp(from, s / 8), last[2]:Lerp(to, s / 8)
+				if (KIN.segDist(a, z, q0, q1)) <= 1.35 + radius then said[k] = #frames - 1 + s / 8 end
+			end
+		end
+		last = { from, to }
+	end
 	if away > 0 then foe.pos += V3(0, 0, -away) away *= 0.82 if away < 0.004 then away = 0 end end
 	rec()
 	if m and i == math.ceil(m.P) and m.H - m.P > 2 then table.insert(holds, string.format("[%d,%d]", #frames - 1, #frames - 1 + math.floor(m.H - m.P))) end
@@ -259,9 +327,15 @@ for i = 0, c.N do
 		if DBG then local a, q = g * V3(0, reach, 0), g.Position print(m[2], i, m.hit, m.E, a.X, a.Y, a.Z, q.X, q.Y, q.Z, foe.pos.X, foe.pos.Z) end
 		if touch then
 			met = true
-			local stop = SCENE == "fail" and FEEL.HitStop.parry or m.stop
-			for _ = 1, stop do rec() end
-			if SCENE ~= "fail" then
+			table.insert(windows, string.format("[%d,%d]", #frames - 9, #frames - 1))
+			if SCENE == "spam" and k == 2 then due = i + 12 end
+			local parried = SCENE == "fail" or SCENE == "spam" and k == 2
+			local stop = parried and FEEL.HitStop.parry or m.stop
+			for _ = 1, stop do
+				if #boxes > 0 then table.insert(boxes, (string.gsub(boxes[#boxes], "^%[%d+", "[" .. #frames))) end
+				rec()
+			end
+			if not parried then
 				foe:react(m.react or "stagger", m.react == "knockdown" and 0.9 or 0.4)
 				if list[k].ribs then foe.clip = ribs(foe.clip) end
 				if m.stop > 3 then away = 0.12 end
@@ -272,4 +346,4 @@ end
 -- blows that never reached him are told on the first line of the marks
 if io_note then table.insert(marks, 1, string.format("[0,\"MISSED %s\"]", io_note)) end
 local xs = {} for i = 0, c.N do local q = {} for k, v in ipairs(c.F[i].x) do q[k] = string.format("%.4g", v) end xs[i + 1] = "[" .. table.concat(q, ",") .. "]" end
-print(string.format('{"x":[' .. table.concat(xs, ",") .. '],"weapon":"%s","off":"%s","kind":"%s","two":true,"props":[],"stills":[%s],"holds":[%s],"marks":[%s],"cams":[%s],"frames":[%s],"foe":{"weapon":"%s","off":"","frames":[%s]}}', b.wdef.Model, b.wdef.OffHand and b.wdef.OffHand.Model or "", b.wdef.OffHand and b.wdef.OffHand.Kind or "", table.concat(stills, ","), table.concat(holds, ","), table.concat(marks, ","), table.concat(cams, ","), table.concat(frames, ","), foe.wdef.Model, table.concat(other, ",")))
+print(string.format('{"x":[' .. table.concat(xs, ",") .. '],"weapon":"%s","off":"%s","kind":"%s","two":true,"boxes":[' .. table.concat(boxes, ",") .. '],"parry":[' .. table.concat(windows, ",") .. '],"server":[' .. table.concat((function() local o = {} for q = 1, #list do o[q] = said[q] and string.format("%.2f", said[q]) or "null" end return o end)(), ",") .. '],"props":[],"stills":[%s],"holds":[%s],"marks":[%s],"cams":[%s],"frames":[%s],"foe":{"weapon":"%s","off":"","frames":[%s]}}', b.wdef.Model, b.wdef.OffHand and b.wdef.OffHand.Model or "", b.wdef.OffHand and b.wdef.OffHand.Kind or "", table.concat(stills, ","), table.concat(holds, ","), table.concat(marks, ","), table.concat(cams, ","), table.concat(frames, ","), foe.wdef.Model, table.concat(other, ",")))

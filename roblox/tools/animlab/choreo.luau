@@ -82,11 +82,19 @@ function Choreo:move(m)
 	self:still(t0)
 	for _, v in ipairs(m.via or {}) do self:key(t0 + v[1], v[2]) end
 	self:key(P, m.pause)
-	-- the pause breathes: the trunk draws back two degrees more, nothing else moves
+	-- the pause breathes: the trunk draws back a little more
 	local w = m.pause.W or self.tr.W[#self.tr.W][2]
 	local toward = m.hit.W and w[2] - m.hit.W[2] or 1
 	self:still(H - 0.6)
-	self.tr.W[#self.tr.W][2] = { w[1] + 1.2, w[2] + math.sign(toward) * 2, w[3] }
+	local load = math.clamp((m.hold - 8) / 12, 0, 1) -- a longer pause keeps loading: the trunk winds further, the fist draws back, the hips sink. Never a dead stop
+	self.tr.W[#self.tr.W][2] = { w[1] + 1.2 + load, w[2] + math.sign(toward) * (2 + 2.5 * load), w[3] }
+	if load > 0 and m.pause.h and m.hit.h then
+		local a, b = m.pause.h, m.hit.h
+		local back = V3(a[1] - b[1], (a[2] - b[2]) * 0.5, a[3] - b[3])
+		if back.Magnitude > 0.1 then back = back.Unit * 0.16 * load else back = V3(0, 0, 0) end
+		self.tr.h[#self.tr.h][2] = { a[1] + back.X, a[2] + back.Y, a[3] + back.Z }
+		if m.pause.s then self.tr.s[#self.tr.s][2] = m.pause.s + 0.05 * load end
+	end
 	for _, v in ipairs(m.mid or {}) do self:key(H + v[1], v[2]) end
 	self:key(hitAt, m.hit, "hit")
 	self:key(E + 1, m.follow, "follow")

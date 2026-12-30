@@ -28,6 +28,7 @@ local MOVESETS = require(ReplicatedStorage:WaitForChild("Movesets"))
 local MODELS = require(ReplicatedStorage:WaitForChild("WeaponModels"))
 MODELS.ensure() -- part-built stand-ins for weapons without a mesh
 local WEAPONS = require(ReplicatedStorage:WaitForChild("WeaponData"))
+local BOXES = require(ReplicatedStorage:WaitForChild("HitboxData")) -- how wide a blow is, how soon the next light one may land
 local TENDRILS = require(ReplicatedStorage:WaitForChild("KeeperAttacks")) -- [ElysiumKeeper]
 local STRIKES = require(ServerScriptService:WaitForChild("CreatureStrikes")) -- [ElysiumCreatures]
 -- what became of a creature's blow: Fire(creature, target, attack, "hit" | "blocked" | "parried" | "dodged") (CreatureService listens)
@@ -241,6 +242,7 @@ local LEGACY_STATE = { idle = "idle", windup = "windup", active = "windup", reco
 
 local function setState(f, state)
 	f.state = state
+	if state ~= "idle" then f.lightDue = nil end -- a light blow that was waiting for its time is off
 	local legacy = LEGACY_STATE[state] or state
 	if f.char:GetAttribute("CombatState") ~= legacy then f.char:SetAttribute("CombatState", legacy) end
 	f.char:SetAttribute("CombatPhase", state)
@@ -863,6 +865,19 @@ local function dropRoom(f, a)
 	return math.min(fall, ACFG.Net.DropMax, ground and math.max(0, ground.Distance - stand) or math.huge)
 end
 
+-- Who has the hitboxes shown (F2, Tools: only an admin can set it) and stands near. Nil: nobody, the usual case.
+local BOX_RANGE = 120
+local function boxViewers(at)
+	local near
+	for _, f in pairs(fighters) do
+		if f.player and f.player:GetAttribute("HitboxView") and (f.root.Position - at).Magnitude < BOX_RANGE then
+			near = near or {}
+			table.insert(near, f.player)
+		end
+	end
+	return near
+end
+
 local function sweep(f, a, f0, f1, t)
 	local clip, move, look = a.clip, a.move, f.root.CFrame.LookVector
 	look = Vector3.new(look.X, 0, look.Z).Unit
@@ -882,7 +897,9 @@ local function sweep(f, a, f0, f1, t)
 			end
 		end
 	end
-	if not cands then return end
+	local seen = boxViewers(rootCF.Position)
+	if not (cands or seen) then return end
+	cands = cands or {}
 	local rewind = math.min(pingOf(f) + (f.player and ACFG.Net.InterpDelay or 0), ACFG.Net.MaxRewind)
 	if a.creature then -- [ElysiumKeeper] its arms, not a blade
 		for _, target in ipairs(cands) do
@@ -896,6 +913,7 @@ local function sweep(f, a, f0, f1, t)
 	-- eight samples a frame: a great blade crosses its whole arc in a frame or two
 	local steps = math.clamp(math.ceil((f1 - f0) * 8), 1, 32)
 	local prevTip
+	local wide = BOXES.radius(f.weapon, move.src)
 	local room, track = leadRoom(f, a, look)
 	rootCF -= Vector3.yAxis * dropRoom(f, a)
 	for i = 0, steps do
@@ -916,15 +934,16 @@ local function sweep(f, a, f0, f1, t)
 			local target = cands[idx]
 			local pos = rewind > 0.001 and posAt(target, t - rewind) or target.root.Position
 			if lead > 0 then pos -= look * leadTo(a, rootCF.Position, look, lead, pos) end -- (the target nearer is the attacker further)
-			local gap = gapTo(target, pos, wb, wt)
-			if gap > 0 and prevTip then gap = gapTo(target, pos, prevTip, wt) end -- the path of the point between samples
+			local gap = gapTo(target, pos, wb, wt) - wide
+			if gap > 0 and prevTip then gap = gapTo(target, pos, prevTip, wt) - wide end -- the path of the point between samples
 			if gap <= 0 then
 				table.remove(cands, idx)
 				queueHit(f, target, a, fr)
 			end
 		end
 		prevTip = wt
-		if #cands == 0 then return end
+		if seen and i == steps then for _, viewer in ipairs(seen) do sendTo(viewer, "Box", f.char, wb, wt, wide) end end
+		if #cands == 0 and not seen then return end
 	end
 end
 
@@ -1039,6 +1058,14 @@ function attack(f, kind)
 	local rate = base.Windup / math.max(atk.Windup, 1e-3)
 	rate = math.clamp(rate, 0.6, range and move.f[1] / range.startup[1] or 1.25)
 	local clip = MOVESETS.clip(f.weapon, wdef, set, move)
+	if kind == "Light" then -- never sooner after the last one than an answer needs, whatever was cancelled in between
+		local wait = BOXES.wait(f.lightAt, t, clip.marks.HitStart / FPS / rate, f.weapon)
+		if wait > 0.001 then
+			f.lightDue = t + wait
+			return false
+		end
+		f.lightDue = nil
+	end
 	if slot == "Light" then f.chain = index else f.chain = 0 end
 	if slot == "Skill" then f.skillReadyAt = t + ACFG.Input.SkillCooldown end
 	f.dashAttackUntil = 0
@@ -1094,6 +1121,7 @@ local function stepAttack(f, t, dt)
 	if f.state == "windup" and frame >= marks.HitStart then
 		setState(f, "active")
 		a.lastFrame = marks.HitStart
+		if a.slot == "Light" or a.kind == "sprint" or a.kind == "air" then f.lightAt = t end
 	end
 	if f.state == "active" then
 		if a.simple then
@@ -1420,6 +1448,10 @@ RunService.Heartbeat:Connect(function(dt)
 		if char.Parent then
 			record(f, t)
 			if f.atk and attacking(f) then stepAttack(f, t, dt) end
+			if f.lightDue and t >= f.lightDue then
+				f.lightDue = nil
+				if f.state == "idle" and not f.blocking then attack(f, "Light") end
+			end
 			if f.dash then stepDash(f, t, dt) end
 			if f.stateUntil and t >= f.stateUntil then
 				local fn = f.stateNext

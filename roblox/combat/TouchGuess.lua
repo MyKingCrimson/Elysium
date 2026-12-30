@@ -1,15 +1,16 @@
 --!strict
 -- Purpose: where your own weapon meets a body on your own screen, before the server's word arrives: the clip can then stop in the target at any
 --   ping. It is only for the eye. Who is hit, and what it does, stays with CombatServer, whose sweep this repeats.
--- Dependencies: Kinematics, Clips.
+-- Dependencies: Kinematics, Clips, HitboxData.
 -- Public: TouchGuess.body(char, root, player) -> Body?; sweep(play, frame, aim, bodies) -> body?, touched; ahead(play, frame, aim, body) -> boolean.
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local KIN = require(ReplicatedStorage:WaitForChild("Kinematics")) :: any
 local CLIPS = require(ReplicatedStorage:WaitForChild("Clips")) :: any
+local BOXES = require(ReplicatedStorage:WaitForChild("HitboxData"))
 
 export type Body = { char: Model, from: Vector3, to: Vector3, radius: number }
-export type Aim = { root: CFrame, rig: any, wdef: any } -- who strikes: the root part's CFrame, the rig (Kinematics) and the weapon
+export type Aim = { root: CFrame, rig: any, wdef: any, weapon: string? } -- who strikes: the root part's CFrame, the rig (Kinematics) and the weapon with its name
 
 local TouchGuess = {}
 
@@ -77,11 +78,12 @@ end
 local function meets(clip: any, from: number, play: any, aim: Aim, body: Body): number?
 	local swing = swingOf(clip, play, aim)
 	local low, high = aim.root:PointToObjectSpace(body.from), aim.root:PointToObjectSpace(body.to)
+	local radius = body.radius + BOXES.radius(aim.weapon, play.move.src)
 	for i, at in swing.at do
 		if at >= from then
 			local tip = swing.tip[i]
-			if KIN.segDist(swing.base[i], tip, low, high) <= body.radius then return at end
-			if i > 1 and KIN.segDist(swing.tip[i - 1], tip, low, high) <= body.radius then return at end
+			if KIN.segDist(swing.base[i], tip, low, high) <= radius then return at end
+			if i > 1 and KIN.segDist(swing.tip[i - 1], tip, low, high) <= radius then return at end
 		end
 	end
 	return nil
@@ -100,6 +102,7 @@ function TouchGuess.sweep(play: any, frame: number, aim: Aim, bodies: { Body }):
 	local from, to = math.max(play.swept or 0, marks.HitStart), math.min(frame, marks.HitEnd)
 	if to <= from then return nil, 0 end
 	local steps = math.clamp(math.ceil((to - from) * SAMPLES), 1, 32)
+	local wide = BOXES.radius(aim.weapon, move.src)
 	local last: Vector3?, refused: { [Model]: boolean } = play.sweptTip, {}
 	for i = if last then 1 else 0, steps do
 		local at = from + (to - from) * i / steps
@@ -114,8 +117,8 @@ function TouchGuess.sweep(play: any, frame: number, aim: Aim, bodies: { Body }):
 			end
 			if not refused[body.char] and (not met.shown or (move.rehit and at - met.shown >= move.rehit)) then
 				local gap = KIN.segDist(a, b, body.from, body.to)
-				if gap > body.radius and last then gap = math.min(gap, (KIN.segDist(last, b, body.from, body.to))) end
-				gap -= body.radius
+				if gap > body.radius + wide and last then gap = math.min(gap, (KIN.segDist(last, b, body.from, body.to))) end
+				gap -= body.radius + wide
 				local passed = gap > met.near + 0.02 and met.near <= CLOSE and not meets(clip, at, play, aim, body)
 				if gap <= 0 or passed then
 					local wound = meets(clip.hit or clip, if met.wound then met.wound + move.rehit else 0, play, aim, body)

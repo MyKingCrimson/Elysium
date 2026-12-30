@@ -18,7 +18,7 @@
 --   F           parry on the press; held, the guard stays up as a block
 --   Q           dash, by build: shoulder charge / roll, slide, backflip / blink
 --   double-tap W or Left Ctrl   sprint         1-4   starter weapons
---   F6          weapon debug: edge direction and tip path
+--   F6          weapon debug: edge direction, tip path and hitboxes (only after an admin has switched it on in F2, Tools)
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -41,6 +41,7 @@ local PARKOUR = ReplicatedStorage:FindFirstChild("Parkour") and require(Replicat
 local LAYERS = require(ReplicatedStorage:WaitForChild("CharacterLayers"))
 local STYLES = require(ReplicatedStorage:WaitForChild("FightingStyles"))
 local DEBUG = require(ReplicatedStorage:WaitForChild("WeaponDebug"))
+local BOXES = require(ReplicatedStorage:WaitForChild("HitboxData"))
 local WAY = ReplicatedStorage:FindFirstChild("SwingWay") and require(ReplicatedStorage.SwingWay) -- [ElysiumStrikes] optional: the strikes read the blade's exact way from it
 local GHOSTS = require(ReplicatedStorage:WaitForChild("DashGhosts"))
 local GUESS = require(ReplicatedStorage:WaitForChild("TouchGuess"))
@@ -462,7 +463,7 @@ end
 local function aimOf(r, root)
 	local rig = KIN.rigOf(r.char)
 	rig.scale = r.char:GetScale()
-	return { root = root.CFrame, rig = rig, wdef = r.wdef }
+	return { root = root.CFrame, rig = rig, wdef = r.wdef, weapon = r.weapon }
 end
 
 -- Your own blow: word of a hit comes a whole ping after your blade went through. So it stops at the touch you see (TouchGuess), and the
@@ -550,6 +551,7 @@ local function startAttack(r, move, rate, predicted)
 	local clip = MOVESETS.clip(r.weapon, r.wdef, r.set, move, grade)
 	local p = play(r, clip, { kind = "attack", move = move, rate = rate })
 	p.predicted = predicted and clock() or nil
+	if move.kind ~= "heavy" and move.kind ~= "skill" then r.lightAt = p.t0 + clip.marks.HitStart / FPS / p.rate end
 	r.guardMode = "off"
 	return p
 end
@@ -1305,6 +1307,8 @@ handlers.JumpOk = function()
 	end
 end
 
+handlers.Box = function(_, from, to, radius) DEBUG.box(from, to, radius) end
+
 handlers.Equip = function(char)
 	local r = char and rigs[char]
 	if r then refreshWeapon(r) end
@@ -1353,7 +1357,12 @@ local function localMove(kind)
 	else
 		return nil -- skills wait for the server (cooldown)
 	end
-	return r, MOVESETS.move(set, slot, index), slot, index
+	local move = MOVESETS.move(set, slot, index)
+	if kind == "Light" and move then -- the server lets the next light blow wait (HitboxData.wait): then it starts when the server says so
+		local marks = MOVESETS.clip(r.weapon, r.wdef, set, move, MOVESETS.grade(char:GetAttribute("WeaponLevel"))).marks
+		if BOXES.wait(r.lightAt, t, marks.HitStart / FPS, r.weapon) > 0 then return nil end
+	end
+	return r, move, slot, index
 end
 
 local function act(kind, hold)
@@ -1389,7 +1398,7 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	elseif input.KeyCode == Enum.KeyCode.Q then
 		doDodge()
 	elseif input.KeyCode == Enum.KeyCode.F6 then
-		DEBUG.enabled = not DEBUG.enabled
+		DEBUG.enabled = player:GetAttribute("HitboxView") == true and not DEBUG.enabled
 		if not DEBUG.enabled then DEBUG.clear() end
 	elseif input.KeyCode == Enum.KeyCode.LeftControl then
 		setSprint(not sprinting)

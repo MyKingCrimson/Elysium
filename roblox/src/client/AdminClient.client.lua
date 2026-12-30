@@ -539,6 +539,7 @@ local function build()
 		{ text = "Adept", width = 74, onClick = function() call("WeaponLevel", 30) end },
 		{ text = "Master", width = 74, onClick = function() call("WeaponLevel", 65) end },
 	}, 4)
+	row(tl, "Hitboxes", nil, "DRAW WHERE EVERY WEAPON WOUNDS, FOR YOU ONLY", { { text = "On / off", width = 84, onClick = function() call("Hitboxes") end } }, 5)
 	-- [ElysiumMagic] every spell in SpellData is listed here by itself
 	local okSpells, spellData = pcall(function() return require(game:GetService("ReplicatedStorage"):FindFirstChild("SpellData")) end)
 	if okSpells and type(spellData) == "table" then

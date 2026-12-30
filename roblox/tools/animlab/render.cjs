@@ -13,6 +13,7 @@ if(o.title)vf.push(T(o.title,18,o.h-44,22));
 (o.names||[]).forEach((x,k)=>vf.push(T(x,18,16,o.namesize||22,`:enable='eq(n,${k})'`)));
 if(!o.stills&&!o.nomarks){const m=list[list.length-1].marks||[];const a=(o.range||[0])[0];m.forEach((x,k)=>{const s=Math.max(0,(x[0]-a)/(o.step||1)),e=((m[k+1]||[1e9])[0]-a)/(o.step||1);if(e>0)vf.push(T(x[1],`w-tw-18`,o.markrow?50:16,22,`:enable='gte(n,${s})*lt(n,${e})'`))})}
 if(!o.stills&&o.holds){const a=(o.range||[0])[0];for(const x of list[0].holds||[])vf.push(T('held pause','(w-tw)/2',o.h-44,22,`:enable='between(n,${(x[0]-a)/(o.step||1)},${(x[1]-a)/(o.step||1)})'`))}
+if(!o.stills&&o.parry){const a=(o.range||[0])[0];for(const x of list[0].parry||[]){const e=`:enable='between(n,${(x[0]-a)/(o.step||1)},${(x[1]-a)/(o.step||1)})'`;vf.push(`drawbox=x=0:y=0:w=iw:h=ih:color=0xE8C35A:t=8${e}`,T('parry now','(w-tw)/2',o.h-80,26,e))}}
 if(out.endsWith('.mp4'))execFileSync('ffmpeg',['-y','-v','error','-framerate',String((o.fps||60)),'-i',dir+'/%05d.jpg','-vf',vf.concat(o.outfps?['fps='+o.outfps]:[]).join(',')||'null','-c:v','libx264','-crf','20','-preset','fast','-pix_fmt','yuv420p','-movflags','+faststart',out]);
 else execFileSync('ffmpeg',['-y','-v','error','-i',dir+'/%05d.jpg','-vf',vf.concat([`tile=${o.cols||4}x${Math.ceil(fr.length/(o.cols||4))}:padding=4`]).join(','),'-frames:v','1','-q:v','3',out]);
 fs.rmSync(dir,{recursive:true})})();
