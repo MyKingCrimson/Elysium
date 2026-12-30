@@ -34,7 +34,7 @@ BoulderData.Hits = {
 	Slab = { damage = 24, poise = 45, most = 2, rest = 1.2 }, -- a great piece of the bursting rock
 	Rubble = { damage = 8, poise = 10, most = 2, rest = 1.2 },
 	Scale = { Young = 0.35 }, -- the small one
-	Low = 2.7, High = 2.2, Body = 1.35, -- somebody who stands there, as CombatServer counts them: studs under and over the middle, and half as wide
+	Low = 1.9, High = 1.2, Body = 1.1, -- the body a blow has to reach, as HITBOX-RULES has it (HitboxData.Body + Margin): studs under and over the middle, and half as wide
 	Near = 1.6, -- of its width: people farther off are not looked at
 	Ray = 16, -- studs over and under the road the ground is looked for
 	Each = 0.4, Down = 0.7, -- of the shuffle before it sets out: the share one foot takes (as in BoulderFeet), and from where on that foot comes down
