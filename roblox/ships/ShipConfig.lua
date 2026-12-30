@@ -277,7 +277,7 @@ ShipConfig.HullOrder = { "Skiff", "Coaster", "BellTender", "StormCutter", "Lifte
 
 -- Where her lanterns throw their light from: over the stern, and at the prow when a deep-water lantern is fitted.
 ShipConfig.Lamps = {
-	Jaeger = { stern = v(0, 41.1, 104), prow = v(0, 44.6, -100.1) }, WhiteOak = { stern = v(-8.3, 33, 67.6), prow = v(0, 40.5, -84.1) }, Ironside = { stern = v(-9.6, 35.9, 78.7), prow = v(0, 30.6, -74.4) },
+	Jaeger = { stern = v(0, 41.1, 104), prow = v(0, 44.6, -100.1) }, WhiteOak = { stern = v(-8.3, 33, 67.6), prow = v(16.2, 37.1, -62.5) }, Ironside = { stern = v(-9.6, 35.9, 78.7), prow = v(0, 30.6, -74.4) },
 	StormCutter = { stern = v(0, 13.2, 39.2), prow = v(0, 14.4, -38.4) }, Lifter = { stern = v(16.2, 16.7, 35.1), prow = v(16.2, 13.3, -47.1) },
 	Cog = { stern = v(3, 34.8, 46.2), prow = v(0, 28.5, -57.4) }, Longship = { stern = v(0, 20.3, 51.6), prow = v(0, 17.9, -60.7) },
 	Skiff = { stern = v(0, 5, 11.2), prow = v(0, 6.2, -14.9) }, Coaster = { stern = v(2.6, 8.9, 20), prow = v(0, 12.2, -23.8) }, BellTender = { stern = v(7.8, 9.3, 18.9), prow = v(0, 12, -27.7) },

@@ -89,7 +89,9 @@ def fits(id):
     else:  # on a rowed boat: shoes for the blades' tips would not turn her; a skeg of iron does
         m.loft([[V(x, y0, z0) for x in (-.09, .09)] + [V(x, y1, z1) for x in (.09, -.09)] for y0, z0, y1, z1 in ((s.keel(.5), s.L * .5, s.keel(.5) - .05, s.L * .5), (s.keel(.8), s.L * .8, s.keel(.8) - .5, s.L * .82), (s.keel(.95), s.L * .95, s.keel(.95) - .75, s.L * .97))])
     # deep-water lanterns on an iron arm over the prow
-    foot, r = stem(1.0) + V(0, -.1, .7 * k), .62 * k; c = foot + V(0, 3.1 * k, -2.6 * k); s.places["prow"] = c
+    foot, r = stem(1.0) + V(0, -.1, .7 * k), .62 * k; c = foot + V(0, 3.1 * k, -2.6 * k)
+    if id == "whiteoak": z = -s.L * .86; foot = V(s.inside(z, s.rail(-.86)) - .3, s.rail(-.86) - .2, z); c = foot + V(1.9 * k, 3.1 * k, -1.7 * k)  # her fern stands in the middle: the arm leans out beside it
+    s.places["prow"] = c
     for n, tint, light, shape in (("RedLantern", (.9, .85, .85), (1.0, .16, .07), 6), ("SeamLantern", (.95, 1.12, 1.16), (.80, 1.35, 2.2), 4), ("DrownedLantern", (.98, .82, .62), (1.0, .95, .75), 0)):
         m, g = fit(n, tint, "bone" if shape == 0 else "iron"), fit(n + "Light", light, "glow", 20)
         m.tube(bez([foot, foot + V(0, 2.6 * k, .1 * k), c + V(0, 2.1 * k, 1.4 * k), c + V(0, 1.4 * k, 0)], 9), [.16 * k, .15 * k, .14 * k, .13 * k, .12 * k, .11 * k, .1 * k, .09 * k, .08 * k], 5, up=(1, 0, 0))
@@ -144,9 +146,31 @@ def far(id):
 
 
 # ---------------------------------------------------------------- on the sea bed
+RELICS = {"whiteoak": ("Carving", 75, 1), "ironside": ("PlatesWorn", 60, .55), "jaeger": ("Bone", 48, .62)}  # what one knows her by, still on her: mesh, no higher than, share of the small pieces that stayed
+
+
+def relics(id, k, broke, q):
+    """Her fern, plates or bones as they lie with each half: whole pieces of the ready ship, the small ones thinned out."""
+    if id not in RELICS: return
+    name, top, stay = RELICS[id]; full = ready(id).meshes
+    for src in {name, "Plates"} if id == "ironside" else {name}:
+        m = full[src]; up = list(range(len(m.v)))
+        def root(i):
+            while up[i] != i: up[i] = up[up[i]]; i = up[i]
+            return i
+        for f in m.f:
+            for i in f[1:]: up[root(i)] = root(f[0])
+        piece = {}
+        for n, f in enumerate(m.f): piece.setdefault(root(f[0]), []).append(n)
+        for n in piece.values():
+            v = np.array([m.v[i] for j in n for i in m.f[j]]); mid, size = (v.min(0) + v.max(0)) / 2, (v.max(0) - v.min(0)).max()
+            if v[:, 1].max() > top or (id == "whiteoak" and mid[2] > 0): continue
+            if (id == "ironside" and v[:, 1].min() > 18) or (id == "jaeger" and size < 9 and mid[2] > -75 and (v[:, 1].min() > 22 or q.random() < .6)): continue  # nothing to lie on
+            if q.random() > (stay if size < 40 or id == "jaeger" and abs(mid[2]) < 60 else 1) or (id == "whiteoak" and size < 6 and n[0] % 3): continue
+            yield m, n, mid[2] / k < broke
 def wreck(id):
     """She lies in two halves, her ribs bare where she broke. Each half stands on its own keel at y 0 and falls to its own side."""
-    s = lines(id); o = Ship(id); o.L = s.L; k = fleet.FLEET[id][6]; q = np.random.default_rng(11); broke = -.06; t = max(.12, s.B * .035)
+    s = lines(id); o = Ship(id); o.L = s.L; k = fleet.FLEET[id][6]; q = np.random.default_rng(11); broke = -.06; t = max(.12, s.B * .035); left = list(relics(id, k, broke * s.L, q))
     for half, s0, s1, lean in (("Fore", -1.0, broke, .38), ("Aft", broke + .04, 1.0, -.27)):
         h, r, d = o.m("Wreck" + half, s.paint or "wood_hull", 25, tuple(q * w for q, w in zip(getattr(s.meshes.get("HullPaint"), "tint", (1, 1, 1)), (.46, .50, .44))) if s.paint else (.98, 1.0, .88)), o.m("Ribs" + half, "wood_hull", 30, (.80, .86, .76)), o.m("Floor" + half, "wood_deck", 20, (.60, .66, .58))
         inner = s0 if half == "Aft" else s1
@@ -176,9 +200,17 @@ def wreck(id):
             pts = [s.hp(1, u) for u in np.linspace(0, .9, 5)]
             for f in (1, -1): n0 = len(h.f); h.quadgrid([[(x * e, yy, z + (0 if f > 0 else -t)) for e in (-1, 0, 1)] for x, yy, z in pts], lambda i, j: (j * .5, i * .3)); h.facing(n0, lambda p, f=f: (0, 0, f))
         if half == "Fore" and s.post: r.tube([(0, 1.2, s.post["z"]), (0, s.post["foot"], s.post["z"]), (.2, s.post["foot"] + .9, s.post["z"])], [.5, .42, .04], 6, up=(0, 0, 1))
+        kept = {}
+        for m, faces, fore in left:
+            if fore != (half == "Fore"): continue
+            w = kept.setdefault(m.name, o.m(m.name + half, m.tex, 30, tuple(c * e for c, e in zip(getattr(m, "tint", None) or (1, 1, 1), (.66, .74, .66))))); at = {}
+            for j in faces:
+                for i in m.f[j]:
+                    if i not in at: at[i] = len(w.v); w.v.append(np.array(m.v[i]) / k)
+                w.f.append([at[i] for i in m.f[j]]); w.uv.append(m.uv[j])
         # lay her down: on the turn of her bilge, broken end lower
         c, sn = math.cos(lean), math.sin(lean); R = np.array([[c, -sn, 0], [sn, c, 0], [0, 0, 1]]) @ rotx(.07 if half == "Fore" else -.05); all_ = [p for m in (h, r, d) for p in m.v]; mid = np.array(all_).mean(0) * V(0, 0, 1); low = min((R @ (p - mid))[1] for p in all_)
-        for m in (h, r, d): m.v = [R @ (p - mid) - V(0, low + s.D * .95, 0) + V(0, 0, mid[2] + (-s.L * .16 if half == "Fore" else s.L * .12)) for p in m.v]
+        for m in (h, r, d, *kept.values()): m.v = [R @ (p - mid) - V(0, low + s.D * .95, 0) + V(0, 0, mid[2] + (-s.L * .16 if half == "Fore" else s.L * .12)) for p in m.v]
     if s.post:  # her mast beside her
         a, b = V(s.B * 1.5, .3, -s.L * .55), V(s.B * 2.2, .1, s.L * .75); o.m("RibsFore", "wood_hull", 30).tube([a + (b - a) * e for e in np.linspace(0, 1, 5)], [.45, .42, .36, .28, .18], 6, up=(0, 1, 0))
     return o.grow(k)

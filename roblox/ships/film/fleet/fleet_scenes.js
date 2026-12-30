@@ -82,7 +82,7 @@ module.exports={
  // class three
  one_whiteoak:O('whiteoak','WhiteOak',{n:90,shade:150,helm:[-122,22,-100,46],at:[0,0],fov:60,dress:{crew:OAK}}),
  one_ironside:O('ironside','Ironside',{n:90,shade:160,helm:[-134,22,-104,50],at:[0,0],fov:62,dress:{crew:IRON}}),
- one_jaeger:O('jaeger','Jaeger',{n:90,shade:180,helm:[-160,24,-116,60],at:[-4,0],fov:62,dress:{crew:JAE}}),
+ one_jaeger:O('jaeger','Jaeger',{n:90,shade:180,helm:[-160,24,-116,60],at:[6,0],fov:66,dress:{crew:JAE}}),
  fit_whiteoak:O('whiteoak','WhiteOak',{n:90,shade:150,helm:[-122,22,-100,46],at:[0,0],fov:60,dress:{fit:['IronBeak','PaintedEyes','IronStrakes','RedLantern'],furled:1,crew:OAK}}),
  lost_jaeger:O('jaeger','Jaeger',{n:90,shade:180,helm:[-120,54,-150,24],at:[4,-10],fov:62,dress:{fallen:{foot:26.52,z:8.38,turn:-1.78,parts:['MastMain','IronMain','YardsMain','SailB0','SailB1','SailB2']},crew:JAE.slice(0,1).concat(JAE.slice(3))}}),
  see_whiteoak:see('whiteoak','WhiteOak',130,41.2,22.2,{crew:OAK}),
