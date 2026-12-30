@@ -14,6 +14,7 @@ def tone(R,t):
     s=np.clip(t,0,.999)*(len(R)-1); i=s.astype(int); f=ss(.66,.84,s-i)[:,None]; return R[i]*(1-f)+R[i+1]*f
 def mixc(a,b,t): t=np.clip(t,0,1)[:,None]; return a*(1-t)+b*t
 def tri(x): return np.abs(x%1-.5)*2      # 1 at whole numbers, 0 between
+EYEK=1.
 class Xf:
     """a frame with an own stretch per axis (wide skulls, flat skulls)"""
     def __init__(s,o=(0,0,0),R=np.eye(3),k=1.,w=(1,1,1)): s.o=V(*o); s.R=np.asarray(R,float); s.k=k; s.w=V(*w)
@@ -59,7 +60,7 @@ def web(M,A,B,paint,ru=10,rv=6,lim=.25,belly=.0,cell=.13,torn=None):
     M.grid(Q,np.stack([U,W,uu],-1),f,both=True,cell=cell,soft=True)
 def eye(M,c,out,ax,r,iris,gaze,hide,ink,open_=.6,axis=1.75,pupil='slit',cell=.05):
     """a real eye: a swell of hide, heavy lids, a wet ball turned to what it hunts"""
-    out=unit(out); ax=unit(ax-out*(ax@out)); up=np.cross(out,ax); up=up if up[2]>0 else -up; B=np.stack([ax,up,out],1)
+    r=r*EYEK; out=unit(out); ax=unit(ax-out*(ax@out)); up=np.cross(out,ax); up=up if up[2]>0 else -up; B=np.stack([ax,up,out],1)
     if np.linalg.det(B)<0: B[:,0]*=-1
     C=Clay((-2.7,-1.9,-1.3),(2.7,1.9,1.7),.085); C.ball((0,0,-.10),(axis*1.12,1.18,.98),.3); C.cone((-axis*.95,.10,.42),(.2,.80,.98),.16,.32,.25); C.cone((.2,.80,.98),(axis*.95,.16,.42),.32,.15,.25); C.cone((-axis*.85,-.12,.55),(0,-.60,.86),.12,.19,.18); C.cone((0,-.60,.86),(axis*.85,-.10,.55),.19,.12,.18)
     C.F=np.maximum(C.F,-(C.X[...,2]+.30)).astype('f'); C.ball((0,.02,1.0),(1.22,.60*open_+.04,.85),.10,cut=True)
@@ -71,7 +72,7 @@ def eye(M,c,out,ax,r,iris,gaze,hide,ink,open_=.6,axis=1.75,pupil='slit',cell=.05
     Q=o+R*(np.cos(th)[:,None,None]*g+np.sin(th)[:,None,None]*(np.cos(ph)[None,:,None]*a+np.sin(ph)[None,:,None]*b)); UV=np.stack(np.meshgrid(th,ph/(2*np.pi),indexing='ij'),-1)
     def ball(p,x,nn):
         q=(X.inv(p)-o); X_,Y,Z=q@a/R,q@b/R,q@g/R; d=np.where(Z>0,np.hypot(X_,Y),9); k=np.arctan2(Y,X_); col=np.tile(ink*1.5,(len(p),1)); ir=d<.70; col[ir]=mixc(iris*1.05,iris*.28,ss(.30,.70,d+.05*np.sin(k*23)))[ir]; col[np.abs(d-.70)<.05]=ink*.5
-        pu=(np.abs(Y)<.13*np.clip(1.25-np.abs(X_)*1.1,0,1))&(np.abs(X_)<.52) if pupil=='slit' else (d<.30 if pupil=='round' else (np.abs(X_)<.13*np.clip(1.25-np.abs(Y)*1.1,0,1))&(np.abs(Y)<.5)); col[pu]=.002; hi=np.hypot(X_+.22,Y-.27)<.10; col[hi]=1.; return col,np.where(hi,1.,np.where(ir&~pu,.5,0))
+        pu=(np.abs(Y)<.13*np.clip(1.25-np.abs(X_)*1.1,0,1))&(np.abs(X_)<.52) if pupil=='slit' else (d<.30 if pupil=='round' else (np.abs(X_)<.13*np.clip(1.25-np.abs(Y)*1.1,0,1))&(np.abs(Y)<.5)); col[pu]=.002; hi=np.hypot(X_+.22,Y-.27)<.10; return col,np.where(ir&~pu,.5,0)
     M.grid(X(Q),UV,ball,close=True,soft=True,cell=.035*r)
 def tooth(M,b,d,L,r,col,root,bend=V(0,0,0),cell=.06):
     b=np.asarray(b,float); d=unit(d); tube(M,[(*(b-d*L*.08),r),(*(b+d*L*.35+np.asarray(bend)*.15*L),r*.86),(*(b+d*L*.72+np.asarray(bend)*.55*L),r*.5),(*(b+d*L+np.asarray(bend)*L),.01)],lambda p,x,n:(mixc(root,col,ss(.05,.5,x[:,0]))*(1-.22*(tri(x[:,0]*4.3)<.10))[:,None],np.zeros(len(p))),5,6,cell=cell)

@@ -1,0 +1,131 @@
+"""The five leviathans as they are met: at their true size (1 unit = 30 studs), nearly without colour, in weather.
+python3 dread.py lotan|kishar|shaqum|nuru|labbu VIEW SCALE. The picture is drawn plain, then mist, cloud, rain and glow are laid in by distance."""
+import sys,os,math,time,numpy as np
+os.environ.setdefault('DET','1.25')
+import lk; from lk import *
+import bpy
+from scipy.ndimage import gaussian_filter as gf, map_coordinates as mc
+SHIP=6.7                                                                  # 200 studs
+# ---------- a hide without colour: old, wet, grown over
+class Dark(Mesh):
+    def __init__(s,tint,sat=.30,lo=.006,k=.26,g=1.25,keep=None,crust=1.):
+        super().__init__(); s.t=hx(tint); s.t=s.t/(s.t@V(.3,.59,.11)); s.o=(sat,lo,k,g); s.keep=keep; s.crust=crust
+    def add(s,T,paint,X=None,soft=None,cell=.13,both=False):
+        sat,lo,k,g=s.o
+        def f(p,x,n):
+            c,gl=paint(p,x,n); c=np.broadcast_to(c,(len(p),3)).astype(float); gl=np.broadcast_to(gl,(len(p),)).astype(float).copy(); L=np.maximum(c@V(.3,.59,.11),1e-4); hue=c/L[:,None]
+            l=lo+k*L**g; pa=wob(p,.55,3)+.6*wob(p,1.6,1); cr=(pa>.30)&(wob(p,7.5,2)+.8*wob(p,13.,5)>.35); l=np.where(cr,l*1.0+.017*s.crust,l); st=wob(p*V(1.7,1.7,.10),1.,4)+.5*wob(p*V(4.1,4.1,.2),1.,1); l=l*np.where(st>.55,.55,1.)*(1+.16*wob(p,4.2,6))
+            o=np.clip(l,.002,1)[:,None]*(s.t*(1-sat)+hue*sat); on=gl>0
+            if on.any():
+                m,kk=(np.zeros(len(p),bool),1.) if s.keep is None else s.keep(gl,p); o=np.where((on&m)[:,None],c*np.reshape(kk,(-1,1) if np.ndim(kk) else (1,1)),o); gl[on&~m]=0; gl[on&m]=1
+            return o,gl
+        super().add(T,f,X,soft,cell,both)
+# ---------- the sea, heavier: steep swells against a small ship
+SEA=dict(h=1.,seed=0.)
+def swell(x,y,h):
+    r=lambda q:1-2*(np.sin(q)**2+.02)**.5; return h*(.62*r(.105*x+.052*y+.4)+.42*r(.12*y-.10*x+1.3+.5*np.sin(.05*x))+.26*np.sin(.41*x+.33*y+.6)+.14*np.sin(.9*x-.65*y)+.07*np.sin(1.7*y+1.2*x))
+lk.swell=swell
+def water(pal,pos,look,h,foam=(),hole=None,px=.0045,fov=60,crest=.62):
+    G=Mesh(); P=ramp(pal); P=np.r_[P[:-1]*1.9,P[-1:]]; ex,ey=pos[0],pos[1]; a0=math.atan2(look[1]-ey,look[0]-ex); an=a0+np.radians(np.linspace(-fov,fov,330)); rs=4*1.0165**np.arange(316)
+    def f(p,x,n):
+        q=np.hypot(p[:,0]-ex,p[:,1]-ey); a=wob(p*V(.12,.34,1),1.);b=wob(p*V(.5,1.2,1),1.,2); c_=wob(p*V(1.5,3.4,1),1.,4)*ss(110,30,q); Z=p[:,2]/max(h,.01)*(1+(q/170)**2) if hole is None else np.zeros(len(p)); t=.30+.16*a+.13*b+.10*c_+.22*np.clip(Z,-1,1)
+        if hole is not None:
+            u,v=p[:,0]-hole[0],p[:,1]-hole[1]; r=np.hypot(u,v); sw=np.arctan2(v,u)/(2*np.pi); L=np.log(np.maximum(r,.5)); inn=ss(hole[3]*3.4,hole[3]*.9,r); s1=tri(sw*4+L*1.7+.07*b+.05*c_); s2=tri(sw*9+L*3.1+.12*b); t=t+inn*(.34*(s1-.5)+.20*(s2-.5))-.22*ss(hole[3]*1.5,hole[3]*.6,r)
+        col=tone(P[:-1],t); fo=(Z>crest+.10+.3*b+.1*c_)&(tri(p[:,1]*1.1-p[:,0]*.35+.9*b+.4*c_)>.62) if hole is None else np.zeros(len(p),bool)
+        for (cx,cy,rx,ry) in foam: e=np.hypot((p[:,0]-cx)/rx,(p[:,1]-cy)/ry); col=np.where((e<1.05)[:,None],col*.6,col)
+        col[fo]=P[-1]*(.55+.3*b[fo])[:,None]; cut=np.zeros(len(p),bool) if hole is None else np.hypot(p[:,0]-hole[0],p[:,1]-hole[1])<hole[4]
+        return col,np.where(cut,-1.,0.)
+    for i in range(0,315,21):
+        r=rs[i:i+22]
+        if len(r)<2: break
+        A,Rr=np.meshgrid(an,r); X=ex+Rr*np.cos(A); Y=ey+Rr*np.sin(A); Z=swell(X,Y,h)/(1+(Rr/170)**2)
+        if hole is not None: d=np.hypot(X-hole[0],Y-hole[1]); Z=Z*ss(hole[3]*1.5,hole[3]*4,d)-hole[2]*np.exp(-(d/hole[3])**1.4)
+        Q=np.stack([X,Y,Z],-1).transpose(1,0,2); G.grid(Q,np.zeros(Q.shape[:2]+(2,)),f,cell=max(r[0]*px,.03),soft=True)
+    G.build('sea'); m=bpy.data.materials['paint'].copy(); m.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value=.62; m.node_tree.nodes['Principled BSDF'].inputs['Specular IOR Level'].default_value=0.; bpy.data.objects['sea'].data.materials[0]=m
+    for c in foam: lk.foam_ring(c,h,ex,ey,P[-1]*.6,hole)
+def boat(x,y,yaw,h,E,heel=0.,L=SHIP,dz=0.): d=math.hypot(x-E[0],y-E[1]); z=float(swell(np.array(x),np.array(y),h))/(1+(d/170)**2); ship((x,y,z+.30+dz),yaw,L=L,heel=heel,sail='#8a2a26'); a=math.radians(yaw); q=V(x,y,z)+V(-math.cos(a)*L*.42,-math.sin(a)*L*.42,L*.16); lamp(q+V(0,0,.25),60,(1.,.62,.3),.1); G=Mesh(); box(G,q,(.10*L/6.7,)*3,V(1,.62,.28)*4); G.G=[np.ones_like(g) for g in G.G]; G.build('lantern')
+def lamp(p,power,col,r=.6): l=bpy.data.lights.new('p','POINT'); l.energy=power; l.color=tuple(col); l.shadow_soft_size=r; o=bpy.data.objects.new('p',l); o.location=p; bpy.context.collection.objects.link(o)
+def sun(el,az,power,col): l=bpy.data.lights.new('k','SUN'); l.energy=power; l.color=col; l.angle=.15; o=bpy.data.objects.new('k',l); o.rotation_euler=(math.radians(90-el),0,math.radians(az)); bpy.context.collection.objects.link(o)
+# ---------- drawing, then weather
+def pixels(path):
+    im=bpy.data.images.load(path,check_existing=False); im.colorspace_settings.name='Non-Color'; w,h=im.size; a=np.empty(w*h*4,'f'); im.pixels.foreach_get(a); bpy.data.images.remove(im); return a.reshape(h,w,4)[::-1,:,:3].copy()
+def fbm(u,v,seed=0,o=5):
+    r=np.random.default_rng(seed); out=0; am=.5
+    for k in range(o): g=r.random((64,64),dtype='f'); out=out+am*mc(g,[(v*2**k)%64,(u*2**k)%64],order=1,mode='grid-wrap'); am*=.5
+    return out
+def cine(path,pos,look,lens,res,c,samples=28):
+    sc=bpy.context.scene; cd=bpy.data.cameras.new('c'); cd.lens=lens; cd.clip_end=5000; o=bpy.data.objects.new('c',cd); bpy.context.collection.objects.link(o); o.location=pos; q=(Vector(look)-Vector(pos)).to_track_quat('-Z','Y'); q=q@__import__('mathutils').Quaternion((0,0,1),math.radians(c.get('roll',0))); o.rotation_mode='QUATERNION'; o.rotation_quaternion=q; sc.camera=o; R=np.array(q.to_matrix())
+    sc.render.engine='CYCLES'; sc.cycles.samples=samples; sc.cycles.use_denoising=True; sc.cycles.max_bounces=2; sc.cycles.diffuse_bounces=0; sc.render.resolution_x,sc.render.resolution_y=res; sc.view_settings.view_transform='Raw'; sc.render.image_settings.file_format='OPEN_EXR'; sc.render.image_settings.color_depth='32'; sc.render.filepath='/tmp/m/_c.exr'; bpy.ops.render.render(write_still=True); C=pixels('/tmp/m/_c.exr')
+    m=bpy.data.materials.new('d'); m.use_nodes=True; nt=m.node_tree; e=nt.nodes.new('ShaderNodeEmission'); cam=nt.nodes.new('ShaderNodeCameraData'); nt.links.new(cam.outputs['View Distance'],e.inputs['Strength']); nt.links.new(e.outputs[0],[n for n in nt.nodes if n.type=='OUTPUT_MATERIAL'][0].inputs[0])
+    for ob in list(bpy.data.objects):
+        if ob.name.startswith('foam'): ob.hide_render=True
+    sc.view_layers[0].material_override=m; sc.cycles.samples=1; sc.cycles.use_denoising=False; bpy.data.worlds['w'].node_tree.nodes['Background'].inputs[1].default_value=0; sc.render.filepath='/tmp/m/_d.exr'; bpy.ops.render.render(write_still=True); D=pixels('/tmp/m/_d.exr')[...,0]
+    np.savez('/tmp/m/_raw_%s.npz'%os.path.basename(path)[:-4],C=C.astype('f2'),D=D.astype('f4'),R=R,pos=np.array(pos,float),lens=lens); weather(path,C,D,R,np.array(pos,float),lens,c)
+def weather(path,C,D,R,pos,lens,c):
+    from PIL import Image,ImageDraw
+    H,W=D.shape; x=(np.arange(W)+.5)/W-.5; y=(.5-(np.arange(H)+.5)/H)*H/W; X,Y=np.meshgrid(x,y); ray=X[...,None]*R[:,0]+Y[...,None]*R[:,1]-(lens/36)*R[:,2]; ray/=np.linalg.norm(ray,axis=-1,keepdims=True); sky=D<=1e-3; d=np.where(sky,1e5,D); el=ray[...,2]; s_=unit(V(*c['glowdir'])); g=np.clip(ray@s_,0,1)
+    lo,hi,gc=hx(c['lo']),hx(c['hi']),hx(c['glow'])
+    def air(e): t=np.clip(e/c.get('top',.55),0,1)[...,None]; return lo*(1-t)+hi*t+gc*(c.get('gk',.6)*g**c.get('gp',14)+c.get('gw',.25)*g**3)[...,None]
+    S=air(np.maximum(el,0)); e_=np.maximum(el,.02)+.10; u=ray[...,0]/e_*c.get('cs',2.2)+30; v=ray[...,1]/e_*c.get('cs',2.2)+30; n=fbm(u+1.5*fbm(u*.5,v*.5,9,3),v,c.get('seed',1),6); cl=np.clip((n-.42)/.25,0,1)*np.clip(el*9,0,1); S=S*(1-c.get('ck',.55)*cl)[...,None]+gc[None,None]*(.12*c.get('gw',.25)*np.clip(1-np.abs(cl-.35)*4,0,1)*g**2)[...,None]
+    if 'bolt' in c:
+        ss_=2; im=Image.new('L',(W*ss_,H*ss_)); dr=ImageDraw.Draw(im); rg=np.random.default_rng(c['bolt'][-1])
+        def arc(p,ang,ln,w):
+            for _ in range(int(ln)):
+                a=ang+rg.normal()*.55; l=H*rg.uniform(.012,.035)*ss_; q=(p[0]+math.sin(a)*l,p[1]+math.cos(a)*l); dr.line([p,q],fill=255,width=max(1,int(w*ss_*H/1000))); p=q
+                if w>1.2 and rg.random()<.13: arc(p,ang+rg.choice([-1,1])*rg.uniform(.4,1.1),ln*.35,w*.45)
+        for bx,by,an,ln in c['bolt'][0]: arc((bx*W*ss_,by*H*ss_),an,ln,4.2)
+        B=np.asarray(im.resize((W,H),Image.LANCZOS),'f')/255; Bg=B*1.5+gf(B,H*.004)*1.6+gf(B,H*.02)*2.2+gf(B,H*.09)*5; S=S+Bg[...,None]*hx('#cfd8ff')*.8
+    P=pos+ray*np.minimum(d,3000)[...,None]; mist=fbm(P[...,0]*.05+20,P[...,1]*.05+P[...,2]*.09+20,5,4)-.45; z=np.maximum(P[...,2],0); zc=max(pos[2],0); D0,DD,Hh,lowk=c['fog']
+    if 'pit' in c: kr=ss(13.2,9.2,np.hypot(P[...,0],P[...,1]))*~sky; C=C*np.exp(np.minimum(P[...,2]-c['pit'],0)/c['pitk']*kr)[...,None]      # the gullet runs down into black
+    if 'whirl' in c:                                                                       # foam drawn a pixel at a time on the water the depth picture shows
+        hd,hr,hc=c['whirl']; u,v=P[...,0],P[...,1]; r_=np.hypot(u,v); zw=-hd*np.exp(-(r_/hr)**1.4); on=(np.abs(P[...,2]-zw)<.35+.5*ss(20,50,r_))&(r_>hc-.4)&~sky&(d<400); th=np.arctan2(v,u); L=np.log(np.maximum(r_,1)); q=th/(2*np.pi)
+        cu,cv=np.cos(th+L*1.9)*r_,np.sin(th+L*1.9)*r_; n1=fbm(cu*.10+30,cv*.10+30,21,4); n2=fbm(u*.55+60,v*.55+60,22,4); n3=fbm(u*1.8+90,v*1.8+90,23,3)
+        def tr(x): return 1-np.abs(((x)%1)*2-1)
+        a_=np.maximum(ss(.80,.97,tr(q*3+L*1.8+.55*(n1-.5)))*ss(.42,.72,n2*.6+n3*.45),.55*ss(.82,1.,tr(q*7+L*4.2+.8*(n1-.5)))*ss(.50,.72,n2*.55+n3*.45)); a_=np.maximum(a_,.9*ss(hc+2.6,hc,r_+2.2*(n2-.5))*ss(.35,.6,n3)); a_=a_*ss(75,24,r_)*on
+        C=C*(1-a_[...,None]*.9)+np.array([.30,.30,.285])*a_[...,None]*.55
+    dens=(1+lowk*np.exp(-z/Hh)*(1+2.2*mist)); f=1-np.exp(-np.maximum(np.minimum(d,3000)-D0,0)/DD*np.clip(dens,.05,None)); f=np.where(sky,0,f)[...,None]; f=f*np.exp(np.minimum(P[...,2]-c['pit'],0)/3*kr)[...,None] if 'pit' in c else f; F=air(np.maximum(el,.0)*.6)*c.get('fk',1.)
+    lum=np.maximum(C.max(-1)-c.get('th',.55),0); br=C*(lum/(lum+.25))[...,None]*~sky[...,None]; out=np.where(sky[...,None],S,C*(1-f)+F*f)
+    for s,k in ((H*.004,.5),(H*.018,.45),(H*.06,.55),(H*.16,.5)): out=out+np.stack([gf(br[...,i],s) for i in range(3)],-1)*k*c.get('bloom',1.)
+    rg=np.random.default_rng(3)
+    for n_,ln,w,a,ang in c.get('rain',()):
+        im=Image.new('L',(W,H)); dr=ImageDraw.Draw(im)
+        for _ in range(int(n_*W/1500)): px,py=rg.uniform(-.1,1.1)*W,rg.uniform(-.1,1.1)*H; l=ln*H*rg.uniform(.5,1.4); dr.line([(px,py),(px+math.sin(ang)*l,py+math.cos(ang)*l)],fill=int(rg.uniform(60,255)),width=max(1,round(w*H/1000)))
+        q=gf(np.asarray(im,'f')/255,.6*H/1000*max(w*.6,1)); out=out+q[...,None]*a*(lo*.8+.05)
+    out*=c.get('exp',1.); vg=1-c.get('vig',.45)*np.clip(((X/.5)**2+(Y/(.5*H/W))**2)/2,0,1)**1.4; out=out*vg[...,None]; out=np.clip(out,0,None); out=out*(1+out/2.2**2)/(1+out); s=np.where(out<=.0031308,out*12.92,1.055*np.maximum(out,1e-6)**(1/2.4)-.055); s=s+rg.normal(0,.011,(H,W,1)); Image.fromarray((np.clip(s,0,1)*255).astype('u1')).save(path)
+# ---------- the five, met
+RAIN=[(500,.05,1,.10,.22),(160,.10,1.6,.12,.24),(30,.22,3,.07,.26)]
+def scene(who,view_,k):
+    M=None; res=lambda w,h:(int(w*k),int(h*k))
+    if who=='lotan':
+        import lotan; lk.EYEK=.42; keep=lambda gl,p:((np.abs(gl-.5)<.02)|((np.abs(gl-.85)<.02)&(wob(p,.35)>.0)),np.where(np.abs(gl-.5)<.02,1.6,.55)); M=Dark('#5d6675',.22,.004,.20,1.15,keep)
+        c=dict(lo='#5f6878',hi='#10141d',glow='#9fb0cf',glowdir=(-.35,1,.10),top=.6,gk=.35,gp=7,gw=.30,fog=(52,250,11,1.8),ck=.75,cs=1.7,seed=4,rain=RAIN,exp=1.25,bolt=([(.66,-.02,.10,22),(.17,-.02,-.12,15)],7)); heaven('#6b7688','#20242e',(20,0),0.,amb=.28); bpy.data.objects['s'].data.energy=.0; sun(24,-160,3.2,(.80,.88,1.)); sun(28,38,1.5,(.75,.84,1.))
+        if view_=='hero': E,T_,ln=(47,-58,2.6),(12,-3,20.5),25; B=(27,-24); T,X=lotan.build(M,lotan.HUNT,(B[0],B[1],4),(1,-.38,-.40),44,pads=1.)
+        else: E,T_,ln=(35,-38,20),(19.5,-4,31.),36; B=(29,-20); T,X=lotan.build(M,lotan.HUNT,(35,-38,20),(1,-.45,-.36),44)
+        M.build('lotan'); water('#05080c #0a1118 #131d27 #253340 #aebac4',E,T_,1.35,[(-4.5,2.5,5.6,4.8),(20.6,32,4.6,4.4),(40.4,31.4,4.6,4.4),(59.5,16,3.0,2.8)]); boat(*B,205,1.35,E,heel=9)
+    if who=='kishar':
+        import kishar; lk.EYEK=.36; M=Dark('#6a6459',.25,.004,.17,1.2,lambda gl,p:(np.abs(gl-.5)<.02,1.3),1.3)
+        c=dict(lo='#8d8b84',hi='#2c2f33',glow='#cfc6b2',glowdir=(-.5,1,.16),top=.6,gk=.45,gp=10,gw=.35,fog=(48,190,13,1.7),ck=.5,cs=1.3,seed=11,exp=1.05,rain=[(260,.03,1,.05,.1)]); heaven('#8b8a86','#3a3d42',(20,0),0.,amb=.30); bpy.data.objects['s'].data.energy=0; sun(20,-155,2.6,(1.,.95,.86)); sun(30,40,1.5,(.9,.92,1.))
+        N=[(24,0,22.5),(31,-3,24),(38,-8,24),(43.5,-14,20.5)]; E,T_,ln=((66,-62,2.4),(21,-3,17),25) if view_=='hero' else ((33,-53,14),(47.5,-19,18),33)
+        kishar.build(M,(60,-52,3),N,36); M.build('kishar'); water('#070a0a #0f1515 #1b2423 #37423f #b9bcb2',E,T_,1.1,[(19.7,-16.7,5.4,5.0),(16.6,16.7,5.4,5),(-16.9,-16.7,5.4,5),(-13.5,16.7,5.4,5)]); boat(44,-34,215,1.1,E,heel=5)
+    if who=='shaqum':
+        import shaqum; lk.EYEK=1.; M=Dark('#7c8488',.16,.006,.34,1.35,lambda gl,p:(np.abs(gl-.45)<.02,.5),.4)
+        c=dict(lo='#7d868d',hi='#1d2329',glow='#b9c8d2',glowdir=(-.42,1,.42),top=.6,gk=.3,gp=8,gw=.3,fog=(56,190,12,1.6),ck=.45,cs=1.2,seed=6,exp=1.05,rain=[(1500,.004,2,.30,1.2),(500,.012,3,.22,1.25),(60,.03,7,.12,1.3)]); heaven('#7d868d','#2a3036',(20,0),0.,amb=.30); bpy.data.objects['s'].data.energy=0; sun(22,-150,2.4,(.86,.93,1.)); sun(30,60,2.4,(.85,.92,1.))
+        E,T_,ln=((46,-66,2.4),(10,-2,27),21) if view_=='hero' else ((31,-42,33),(12,-5,37),34)
+        shaqum.build(M,shaqum.UP,(.93,-.36,-.06)); M.build('shaqum'); water('#070b0f #0f161c #1a242c #35444e #c3ced4',E,T_,.55,[(-1.6,0,8.6,8.2)]); boat(24,-25,205,.55,E,heel=3); shaqum.WH=ramp('#1d242a #333c43 #59636a #7f8a90 #9ea8ac #b2babd #c2c8ca'); shaqum.floes(E,[(-16,-8,5.5),(-13,9,6),(9,14,5),(-24,-24,7),(44,-5,6),(40,24,9),(-30,14,8),(8,40,10),(60,10,8),(-6,-20,2.4)])
+    if who=='nuru':
+        import nuru; lk.EYEK=1.15; M=Dark('#5b5560',.24,.003,.20,1.2,lambda gl,p:((gl>.99)|(np.abs(gl-.5)<.02),np.where(gl>.99,2.6,.8)),1.2)
+        c=dict(lo='#2f3440',hi='#07080c',glow='#4f6470',glowdir=(-.4,1,.06),top=.5,gk=.25,gp=9,gw=.35,fog=(50,210,12,1.8),ck=.6,cs=1.4,seed=8,exp=1.35,th=.8,bloom=1.25); heaven('#30353f','#0d0e13',(20,0),0.,amb=.30); bpy.data.objects['s'].data.energy=0; sun(16,-160,1.3,(.75,.86,1.))
+        E,T_,ln=((44,-70,2.6),(17,-4,20),24) if view_=='hero' else ((38,-44,13),(9,-7,12.5),34); g=hx('#a9f2d8')
+        A=[(a,r*1.12) for a,r in nuru.ARMS]; A[0]=([(27,-13,3),(34,-22,14),(35,-27,27),(29,-28,36),(23,-24,35)],2.7); A[4]=([(34,-8,-2),(47,-12,1),(56,-19,12),(57,-25,25),(51,-27,33)],2.7); nuru.LAMPS[0]=([(12,-9,28),(15,-20,39),(24,-26,40),(31,-28,31)],1.7); nuru.build(M,(-3,2,17),-31,0,A,nuru.LAMPS,(44,-50,2)); M.build('nuru')
+        for (a,r) in nuru.LAMPS: q=V(*a[-1])+V(0,0,-r*1.75); lamp(q+V(0,0,-r*2.6),9000 if r>1.5 else 6500,g,1.); lamp(q+V(-4,-4,-2),2500,g,1.)
+        if view_=='face': lamp((25,-34,20),9000,g,1.5)
+        water('#04060a #0a0e14 #141b24 #26323c #9fb4b2',E,T_,.8,[(0,1,15,9),(18,-22,4,4),(50,-10,4.4,3.4),(20,-6,9,8)]); boat(38,-33,200,.8,E,heel=4)
+    if who=='labbu':
+        import labbu; labbu.BARE=1; lk.EYEK=.6; M=Dark('#645e57',.24,.003,.19,1.25,lambda gl,p:(((np.abs(gl-.7)<.02)&(p[:,2]>-20))|(np.abs(gl-.5)<.02),np.where(np.abs(gl-.7)<.02,.16,.75)),1.1)
+        c=dict(lo='#5b5a55',hi='#1b1e21',glow='#8f8878',glowdir=(.2,1,.10),top=.5,gk=.35,gp=8,gw=.3,fog=(60,210,5,.8),ck=.5,cs=1.3,seed=3,exp=1.3,rain=RAIN[:2]); c.update(dict(pit=-4.,pitk=4.5)); c.update(dict(whirl=(8.,15.,11.5)) if view_=='hero' else {}); heaven('#76756f','#33373b',(20,0),0.,amb=.32); bpy.data.objects['s'].data.energy=0; sun(24,-165,2.6,(1.,.94,.85)); sun(52,30,2.4,(.85,.92,1.))
+        E,T_,ln=((13,-52,30),(-.5,-2.,2.6),26) if view_=='hero' else ((12,-34,34),(0,2,-1),30); labbu.build(M,(10,-24,8)); M.build('labbu'); bpy.data.objects['labbu'].location.z=-4.2; lamp((0,0,-14),9000 if view_=='hero' else 7000,hx('#ffa27c'),2.)
+        if view_=='hero': water('#060a0b #0d1516 #182324 #31403f #b4bab0',E,T_,.5,[],hole=(0,0,8.,15.,11.5),px=.0050)
+        if view_=='hero': ship((-17.5,-24.,-1.0),38,L=SHIP,heel=-16,sail='#8a2a26'); lamp((-20,-27,1.7),45,(1.,.62,.3),.1)
+    if view_=='face': c['exp']=c.get('exp',1.)*1.4; sun(30,E[0]and math.degrees(math.atan2(E[0]-T_[0],-(E[1]-T_[1])))+35,1.4,(.9,.95,1.))
+    print('triangles',M.tris); cine(f'/tmp/m/d_{who}_{view_}.png',E,T_,ln,res(1920,1080) if view_=='hero' else res(1200,800),c)
+if __name__=='__main__': t0=time.time(); scene(sys.argv[1],sys.argv[2],float(sys.argv[3])); print(round(time.time()-t0))

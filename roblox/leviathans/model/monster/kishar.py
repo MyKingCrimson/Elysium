@@ -57,6 +57,7 @@ def shell(M,C):
     zs=np.arange(27,48,.1); ground=lambda x,y:float(zs[max(0,int(np.sum(C.at(np.c_[np.full(210,x),np.full(210,y),zs])<0))-1)])
     W1,RF,DK=hx('#a89c80'),hx('#5f3a30'),hx('#2a201a')
     def house(x,y,w,d,h,yaw,ruin=False):
+        w,d,h=w*.5,d*.5,h*.5
         z=ground(x,y)-.5; R=rot(yaw,0); at=V(x,y,z)
         if z>38.2: return
         box(M,at+V(0,0,h/2),(w,d,h),W1*(.8 if ruin else 1),R); box(M,at+R@V(w/2+.02,0,h*.32),(.06,d*.28,h*.6),DK,R)
@@ -66,13 +67,11 @@ def shell(M,C):
     for h in ((3,-4,2.4,2.,1.7,20),(6.5,-1.5,2.2,1.8,1.6,-30),(1,1.2,2.6,2.,1.9,70),(-3.5,-3.2,2.2,1.9,1.5,-10),(9.5,-5.2,2.0,1.7,1.4,40),(-1.5,-7.2,2.0,1.7,1.4,5),(5.2,-8.0,2.,1.7,1.4,-15),(-7.5,-6.0,2.2,1.8,1.5,30,True)): house(*h)
     at=V(-.5,-1.2,ground(-.5,-1.2)-.5); box(M,at+V(0,0,3.6),(1.9,1.9,7.2),W1*.62,rot(12,0,4)); box(M,at+V(0,0,7.3),(2.4,2.4,.5),W1*.5,rot(12,0,4)); box(M,at+V(-.4,-.96,5.6),(.6,.1,1.2),DK,rot(12,0,4))
     n=0
-    while n<120:
+    while n<210:
         a=rng.uniform(0,2*math.pi); r=rng.uniform(.25,.88)**.7*.9; x,y=25*r*math.cos(a),17.5*r*math.sin(a)
         if abs(x-1.5)<9 and abs(y+3.5)<4.6: continue
-        n+=1; z=ground(x,y); h=rng.uniform(.9,2.1); up=unit(V(x/90,y/60,1)); tube(M,[(x,y,z-.4,.24),(*(V(x,y,z)+up*h*.6+V(.15,.1,0)),.16),(*(V(x,y,z)+up*h),.10)],lambda p,x_,n_:(np.tile(ST[1],(len(p),1)),np.zeros(len(p))),4,5)
-        K_=Clay((-1.9,)*3,(1.9,)*3,.24)
-        for _ in range(4): K_.ball(rng.normal(size=3)*(.5,.5,.28),V(1.,1.,.72)*rng.uniform(.75,1.05),.3)
-        k=h*.50; T,S=K_.light(64); bl=rng.random()<.42; M.add(T*k+V(x,y,z)+up*(h+.2),lambda p,x_,n_,bl=bl:(tone(BLOS if bl else MOSS,np.clip(.45+.42*n_[:,2]+.25*wob(p,2.2),0,1)),np.zeros(len(p))),None,S,cell=.13)
+        n+=1; z=ground(x,y); h=rng.uniform(.9,2.1); up=unit(V(x/90,y/60,1)); tube(M,[(x,y,z-.4,.15),(*(V(x,y,z)+up*h*.6+V(.12*math.sin(n),.1,0)),.10),(*(V(x,y,z)+up*h),.02)],lambda p,x_,n_:(np.tile(ST[1],(len(p),1)),np.zeros(len(p))),4,5)
+        for q in range(3): a_=rng.uniform(0,6.28); b_=V(x,y,z)+up*h*(.45+.2*q); tube(M,[(*b_,.07),(*(b_+V(math.cos(a_),math.sin(a_),.7)*h*.35),.045),(*(b_+V(math.cos(a_)*1.4,math.sin(a_)*1.4,.6)*h*.5),.01)],lambda p,x_,n_:(np.tile(ST[0],(len(p),1)),np.zeros(len(p))),4,4)
     for i in range(26):                                                                # weed hanging from the rim, still dripping
         a=2*math.pi*(i+rng.uniform(-.3,.3))/26; b=dome(a,.985)+V(0,0,-3.4); L=rng.uniform(2.5,7.5); sd=V(-math.sin(a),math.cos(a),0); plate(M,b,V(math.cos(a)*.12,math.sin(a)*.12,-1),V(math.cos(a),math.sin(a),0),L,.9,.12,lambda u,v,p:(tone(MOSS,.42-.35*u+.2*(np.abs(v)<.2)),np.zeros(len(u))),shape=(.8,1.,.8,.5,.05),cell=.16)
 def spade(M,b,s,k,turn=0.):
@@ -101,22 +100,26 @@ def head(M,X,gape,gaze):
     for s in (1,-1): D.cone((0,s*1.62,-.12),(3.2,s*.78,-.42),.58,.44,.3); D.cone((3.2,s*.78,-.42),(4.55,0,-.30),.44,.34,.25)
     D.cone((4.45,0,-.35),(4.75,0,.42),.36,.05,.2); D.ball((1.9,0,-.70),(2.5,1.35,.34),.4); D.cone((3.6,0,-.7),(2.9,0,-1.3),.30,.06,.25); put(M,D,2000,J,rk(False),.14)
     for s in (1,-1):
-        eye(M,X((1.42,s*1.52,.50)),X.d((.42,s,.10)),X.d((1,-s*.42,-.10)),.60*X.k,hx('#cfe06a'),np.asarray(gaze,float),ST[2],ST[0]*.6,.56,1.5)
-        for i,(x,y,z,l,up) in enumerate(((1.7,1.15,1.18,1.25,.30),(.75,1.55,1.40,1.7,.42),(-.4,1.85,1.45,2.2,.50))): plate(M,X((x,s*y,z-.15)),X.d((-.75,s*.50,up)),X.d((-.2,s*.3,1)),l*X.k,.85*l*X.k,.30*X.k,rock,shape=(.8,1.,.95,.70,.30),cell=.17)
+        eye(M,X((1.42,s*1.52,.50)),X.d((.42,s,.10)),X.d((1,-s*.42,-.10)),.60*X.k,hx('#d8d2b0'),np.asarray(gaze,float),ST[2],ST[0]*.6,.56,1.5)
+        for i in range(26):                                                                 # the throat of a leatherback: spines, all pointing in
+            x=2.9-.17*i; q=abs(math.sin(i*2.4)); tooth(M,X((x,s*np.interp(x,[-1.5,0,3.0],[1.25,1.15,.55])*(.35+.65*q),-.66)),X.d((-.75,-s*.10,-.75)),(.55+.65*abs(math.sin(i*1.7)))*X.k,.10*X.k,HORN[4],HORN[2],X.d((-.3,0,0)),.1); tooth(M,J((x-.1,s*np.interp(x,[-1.5,0,3.2],[1.3,1.2,.5])*(.3+.7*q),-.42)),J.d((-.75,-s*.10,.85)),(.55+.65*abs(math.sin(i*1.3+1)))*X.k,.10*X.k,HORN[4],HORN[2],J.d((-.3,0,0)),.1)
+        for i,(x,y,z,l,up) in enumerate(((1.7,1.15,1.18,1.25,.30),(.75,1.55,1.40,2.3,.36),(-.4,1.85,1.45,3.0,.40))): plate(M,X((x,s*y,z-.15)),X.d((-.75,s*.50,up)),X.d((-.2,s*.3,1)),l*X.k,.62*l*X.k,.30*X.k,rock,shape=(.8,1.,.80,.50,.10),cell=.17)
         for i in range(15):                                                                 # a beard of weed
             x=3.5-.33*i; y=np.interp(x,[-1,3.2,4.6],[1.75,.75,.1]); L=(1.5+1.3*abs(math.sin(i*1.9)))*(1.25 if i>4 else .95); plate(M,J((x,s*y,-.62)),V(-.10,.05*s,-1),X.d((0,s,0)),L*X.k,.42*X.k,.05*X.k,lambda u,v,p:(tone(MOSS,.30+.45*u+.2*(np.abs(v)<.2)-.15*(tri(u*5)>.8)),np.zeros(len(u))),shape=(.6,1.,.8,.5,.05),bend=.12*s*math.sin(i*2.2),cell=.16)
     for i,(x,L,W) in enumerate(((-.9,3.8,3.0),(-1.7,4.4,3.6),(-2.5,4.6,3.8))):               # her crest: three slabs swept back over the neck like a landslide
-        for s in (1,-1): plate(M,X((x,s*(.75+.15*i),1.25-.12*i)),X.d((-1,s*(.42+.1*i),.55-.12*i)),X.d((.3,s*.45,1)),L*X.k*.62,W*X.k*.55,.42*X.k,rock,shape=(.7,1.,1.,.82,.42),cell=.18)
+        for s in (1,-1): plate(M,X((x,s*(.75+.15*i),1.25-.12*i)),X.d((-1,s*(.42+.1*i),.55-.12*i)),X.d((.3,s*.45,1)),L*X.k*(.95-.12*i),W*X.k*.36,.42*X.k,rock,shape=(.75,1.,.78,.46,.10),cell=.18)
 from lotan import ray
-def build(M,gaze):
-    shell(M,torso(M))
-    N=[(24,0,22.5),(30,-1.2,20.5),(36,-3.2,17.2),(41,-5.4,14.5)]; T=Trunk(N,40,22,lambda s:np.interp(s,[0,7,15,22],[5.6,4.7,4.1,3.7]),lambda a,s:(np.sin(a)*(1.08),np.cos(a)*(1+.05*np.cos(3*a))*(1-.05*((s/2.4)%1))))
+def build(M,gaze,N=((24,0,22.5),(30,-1.2,20.5),(36,-3.2,17.2),(41,-5.4,14.5)),gape=34):
+    C_=torso(M); shell(M,C_); rw=np.random.default_rng(21)
+    for i in range(150):                                                               # curtains of dead weed under the rim and the belly
+        a=rw.uniform(0,6.283); r=1.0 if i%3 else rw.uniform(.2,.9); b=V(24.5*r*math.cos(a),17*r*math.sin(a),24.5 if r>.95 else 20.); L=rw.uniform(4,15)*(1 if r>.95 else .8); w=rw.uniform(.10,.30); limb(M,[(*b,w),(*(b+V(rw.normal()*.4,rw.normal()*.4,-L*.5)),w*.8),(*(b+V(rw.normal()*.7,rw.normal()*.7,-L)),.02)],lambda p,u,h,n:(tone(MOSS,.12+.2*u),np.zeros(len(p))),6,4,.25)
+    N=list(N); T=Trunk(N,40,22,lambda s:np.interp(s,[0,7,15,22],[5.6,4.7,4.1,3.7]),lambda a,s:(np.sin(a)*(1.08),np.cos(a)*(1+.05*np.cos(3*a))*(1-.05*((s/2.4)%1))))
     def nk(p,x,n): s,v=x.T; h=np.cos(v*2*np.pi); w=wob(p,.45); fo=((s/2.4+.12*w)%1); t=.40+.12*w-.16*(h<-.3)*0+.18*(h<-.35)-.24*(fo<.14)-.1*(fo>.8); c=tone(ST,t); m=(h>.35+.3*w); c[m]=tone(MOSS,.42+.3*w-.25*(fo<.14))[m]; return c,np.zeros(len(p))
     T.draw(M,nk,.2)
     for i,s in enumerate(np.arange(1,21,3.0)):
         P,t,N_,S,r=T.at(s)
         for a in ((0,) if i%2 else (.6,-.6)): o=N_*math.cos(a)+S*math.sin(a); plate(M,T.skin(s,a)-o*.3,-t+o*.32,o,4.4,3.8,.8,rock,cell=.2)
-    P,t,N_,S,r=T.at(T.L); f=unit(t+V(.1,-.05,-.05)); up=unit(V(0,0,1)-f*f[2]); X=Xf(P+f*2.6,np.stack([f,np.cross(up,f),up],1),3.05); head(M,X,19,gaze)
+    P,t,N_,S,r=T.at(T.L); f=unit(t+V(.1,-.05,-.05)); up=unit(V(0,0,1)-f*f[2]); X=Xf(P+f*2.6,np.stack([f,np.cross(up,f),up],1),3.05); head(M,X,gape,gaze)
     for sd in (1,-1): spade(M,T.at(4.)[0]+V(0,sd*3.6,-2.8),sd,1.5,.15)
     TL=[(-26,0,21),(-33,1,17.5),(-39,3.5,11.5),(-44,7,4.5),(-50,10,-1),(-57,11,-3)]; K=Trunk(TL,46,16,lambda s:np.interp(s,[0,12,26,38,42],[4.6,3.8,3.2,2.9,2.6]),lambda a,s:(np.sin(a)*1.05,np.cos(a)*(1-.07*((s/2.6)%1)))); K.draw(M,nk,.2)
     for s in np.arange(1,38,3.2):

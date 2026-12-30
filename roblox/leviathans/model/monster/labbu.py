@@ -42,10 +42,13 @@ def body(M,gaze):
     put(M,C,9000,Xf(),f,.24)
     for i in range(NS):                                                                    # between the stones: eyes, frill, mouth legs, whips
         a=(ang(i)+(ang(i+1) if i<NS-1 else ang(0)+2*math.pi))/2; o=V(math.cos(a),math.sin(a),0); sd=V(-math.sin(a),math.cos(a),0); X=Xf(o*RR+V(0,0,.6),np.stack([-o,sd,V(0,0,1)],1))
-        if i%2==0: eye(M,X((-.6,0,1.4)),X.d((-.35,0,1.)),sd,1.75,hx('#c9e06a'),gaze,FL[2],INK,.62,1.6,'round')
+        if i%2==0: eye(M,X((-.6,0,1.4)),X.d((-.35,0,1.)),sd,1.75,hx('#cfc8a8'),gaze,FL[2],INK,.62,1.6,'round')
         for s in (1,-1):
             b=X((2.2,s*(1.7 if i%2==0 else .9),.6)); el=b+X.d((.6,s*.5,1.0))*2.7; kn=el+X.d((1.,0,.05))*3.2; tp=kn+X.d((.55,-s*.3,-.85))*3.; limb(M,[(*b,.90),(*((b+el)/2),.55),(*el,.76),(*((el+kn)/2),.44),(*kn,.58),(*((kn+tp)/2+X.d((.3,0,.1))),.38),(*tp,.02)],lambda p,u,h,n:(tone(HORN,np.where(tri(u*4)>.8,.06,.26+.12*(h<.4))+.6*ss(.72,.92,u)),np.zeros(len(p))),20,8,.15)
-    rs=[]; nf=15                                                                            # the frill: broad torn lobes that lie on the water like weed
+    for q,(z,m,L) in enumerate(((-1.2,30,4.6),(-3.8,27,4.4),(-6.4,24,4.0),(-9.0,20,3.4))):
+        rq=12.4*math.sqrt(max(.1,1-(max(-z-.5,0)/14.5)**2))
+        for i in range(m): a=2*math.pi*(i+.5*(q%2)+.2*math.sin(i*3.3))/m; o=V(math.cos(a),math.sin(a),0); tooth(M,o*rq+V(0,0,z),unit(-o*.85+V(0,0,.42)),L*(.75+.4*abs(math.sin(i*2.1+q))),.52,IV[3],CO[1],V(0,0,-.45),.16)
+    rs=[]; nf=15 if not globals().get('BARE') else 0                                                                            # the frill: broad torn lobes that lie on the water like weed
     for k in range(nf):
         a=2*math.pi*(k+.22*math.sin(k*2.9))/nf; o=V(math.cos(a),math.sin(a),0); L=13.5+3.4*math.sin(k*2.4)+1.6*(k%2); c=ray(o*(RR+1.6)+V(0,0,2.5),unit(o+V(0,0,.02+.05*math.sin(k*1.9))),V(0,0,1),L,.62,-.16-.07*math.sin(k*1.3)); limb(M,c,lambda p,u,h,n:(tone(CO,.10+.75*ss(.3,1,u)-.12*(tri(u*7)>.8)),np.zeros(len(p))),13,7,.16); rs.append(curve(c,24)[:,:3])
     for k in range(nf):

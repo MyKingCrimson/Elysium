@@ -57,6 +57,9 @@ def head(M,X,gape=26,gaze=(0,0,0),legs=1.):
     for s in (1,-1):
         for x,L,r in ((5.0,1.25,.20),(4.35,.75,.16),(3.75,1.75,.27),(3.1,.65,.15),(2.55,1.0,.19),(2.0,.55,.14),(1.45,.8,.16),(.95,.5,.13)): y=s*np.interp(x,[.5,2.6,5.0],[1.38,.98,.42]); tooth(M,X((x,y,-.55)),X.d((-.14,s*.10,-1)),L*X.k,r*X.k,th,rt,X.d((-.22,0,0)),.08)
         for x,L,r in ((5.05,1.15,.19),(4.4,.6,.14),(3.85,.9,.17),(3.2,1.35,.23),(2.6,.55,.14),(2.0,.8,.16),(1.4,.5,.13)): y=s*np.interp(x,[0,2.6,5.3],[1.18,.98,.36]); tooth(M,J((x,y,-.15)),J.d((-.10,s*.16,1)),L*X.k,r*X.k,th,rt,J.d((-.2,0,0)),.08)
+        for i in range(22):
+            x=.4+.235*i; k_=.55+1.1*abs(math.sin(i*2.7+s)); y=s*(np.interp(x,[.5,2.6,5.0,5.7],[1.50,1.10,.52,.30])); tooth(M,X((x,y,-.50)),X.d((-.10+.25*math.sin(i*1.9),s*(.35+.3*math.sin(i)),-1)),1.25*k_*X.k,.11*X.k,th,rt,X.d((-.30,0,0)),.08)
+            if x<5.3: y=s*np.interp(x,[0,2.6,5.3],[1.30,1.10,.44]); tooth(M,J((x,y,-.12)),J.d((.05+.25*math.sin(i*2.3),s*(.40+.3*math.sin(i*1.3)),1)),1.25*k_*X.k,.11*X.k,th,rt,J.d((-.30,0,0)),.08)
         eye(M,X((1.62,s*1.13,.42)),X.d((.30,s*1,.12)),X.d((1,-s*.25,-.10)),.50*X.k,hx('#b9a8ff'),gaze,MASK[1],INK,.62,1.6)
         scl=lambda u,v,p:(tone(MASK,np.where(u>.55+.2*np.abs(v),.95,.42+.2*u)),np.zeros(len(u)))
         for i,(x,y,z,l) in enumerate(((2.5,.80,1.04,.95),(1.75,.92,1.20,1.15),(.9,1.08,1.34,1.3),(0,1.25,1.42,1.45),(-.9,1.40,1.40,1.6))): plate(M,X((x,s*y,z-.12)),X.d((-1,s*.14,.20+.05*i)),X.d((.1,s*.45,1)),l*X.k,.62*l*X.k,.20*X.k,scl,cell=.09)
@@ -76,9 +79,14 @@ def head(M,X,gape=26,gaze=(0,0,0),legs=1.):
     for a,L,rr in ((0,8.6,.52),(34,7.6,.46),(-34,7.6,.46),(66,6.3,.42),(-66,6.3,.42),(98,4.6,.36),(-98,4.6,.36)):
         A=math.radians(a); o=V(0,math.sin(A),math.cos(A)); b=V(-1.2+.4*abs(math.sin(A)),1.25*math.sin(A),.35+.85*math.cos(A)); d=unit(V(-1,0,0)*.86+o*(.62 if abs(a)<90 else .5)); r_=ray(X(b),X.d(d),X.d(o),L*X.k,rr*X.k,.55); limb(M,r_,rodpaint,15,8,.14); pts.append((a,curve(r_,24)[:,:3]))
     pts.sort(key=lambda q:q[0])
-    for (a,A),(b,B) in zip(pts[:-1],pts[1:]): web(M,A[:20],B[:20],finpaint(a),10,6,.30,-.5,.14)
+    for (a,A),(b,B) in zip(pts[:-1],pts[1:]): web(M,A[:20],B[:20],finpaint(a),14,9,.38,-.5,.14,torn=lambda p,u,v,a=a:(u>.62+.30*np.sin(v*9+a)*np.sin(v*23+a*2))|((wob(p,1.6,a*.1)>.80)&(u>.3)))
     for s in (1,-1):
         fl=[X((4.7,s*.42,-.05)),X((6.6,s*1.6,.2)),X((8.6,s*3.2,-1.6)),X((9.0,s*4.6,-4.6)),X((7.4,s*5.4,-7.6)),X((6.6,s*5.0,-10.2))]; limb(M,[(*q,r*X.k) for q,r in zip(fl,(.24,.13,.11,.09,.06,.01))],lambda p,u,h,n:(tone(HORN,.12+.7*(u>.9)+.25*(tri(u*14)>.86)),np.zeros(len(p))),26,6,.12)
+def crook(M,b,d,o,L,r,lean=0.):
+    """a long crooked limb: up from the back, bent at a knuckle, three claws hanging"""
+    d,o=unit(d),unit(o); sd=np.cross(d,o); e=b+d*L*.40+o*L*.10; w=e+unit(d*.62-o*.55+sd*lean)*L*.38; m=lambda a,c,k:a*(1-k)+c*k; P_=lambda p,u,h,n:(tone(HORN,.10+.25*u+.10*(h<.3)),np.zeros(len(p)))
+    limb(M,[(*(b-d*1.),r*1.35),(*m(b,e,.45),r*.88),(*m(b,e,.88),r*.70),(*e,r*1.02),(*m(e,w,.2),r*.62),(*m(e,w,.8),r*.46),(*w,r*.66)],P_,22,8,.15); tooth(M,e,unit(o+d*.2),L*.10,r*.42,HORN[3],HORN[1],cell=.12)
+    for k in (-1,0,1): f=unit(d*.45-o*.75+sd*(lean+k*.42)); q=w+f*L*(.17+.03*k); limb(M,[(*w,r*.50),(*m(w,q,.5),r*.36),(*q,r*.44),(*(q+unit(f*.4-o*.9)*L*.10),r*.24),(*(q+unit(-o-d*.25)*L*.21),.02)],P_,13,6,.12)
 def paddle(M,T,s0,side,spread=1.,L=15.):
     """a bracing fin: shoulder of muscle, three thick fingers, skin between"""
     P,t,N,S,r=T.at(s0); S=S*side; b=P+S*r*.95-N*r*.25; dirs=[unit(S*1.0+N*.45*spread-t*.42),unit(S*.95-N*.10+t*.28),unit(S*.72-N*.55*spread+t*.85)]; fs=[]
@@ -92,16 +100,16 @@ def fluke(M,T):
         A=math.radians(a); d=t*math.cos(A)+N*math.sin(A); c=ray(P+t*.4,d,t,l,.55,.45); limb(M,c,rodpaint,13,7,.14); rs.append(curve(c,20)[:,:3])
     for i in range(5): web(M,rs[i][:18],rs[i+1][:18],finpaint(i),10,6,.42 if i==2 else .22,.0,.14)
 def build(M,ctl,gaze,head_dir=None,gape=26,HS=1.75,pads=1.,rows=241):
-    T=Trunk(ctl,rows,28,R,sec); T.draw(M,hide(T),.13); P,t,N,S,r=T.at(0); f=unit(-t if head_dir is None else V(*head_dir)); up=unit(N-f*(N@f)); X=Xf(P+f*1.6,np.stack([f,np.cross(up,f),up],1),HS); head(M,X,gape,gaze)
+    T=Trunk(ctl,rows,28,R,sec); T.draw(M,hide(T),.13); P,t,N,S,r=T.at(0); f=unit(-t if head_dir is None else V(*head_dir)); up=unit(N-f*(N@f)); X=Xf(P+f*1.6,np.stack([f,np.cross(up,f),up],1),HS,(1.28,.95,.90)); head(M,X,gape,gaze)
     for side in (1,-1): paddle(M,T,17,side,pads)
     # overlapping back plates, two-toned
     edge=lambda u,v,p:(tone(SK,np.where(u>.60+.22*np.abs(v),.80,.10+.10*u)),np.zeros(len(u)))
     for i,s in enumerate(np.arange(4,142,2.1)):
         P,t,N,S,r=T.at(s); k=(1.25 if s<40 else 1.)*np.interp(s,[0,15,80,142],[1,1.2,1.,.45])
         for a in ((0,) if i%2 else (.52,-.52)): o=N*math.cos(a)+S*math.sin(a); plate(M,T.skin(s,a)-o*.10,t*1.0+o*.34,o,3.1*k,2.5*k,.36*k,edge,cell=.14)
-    for i,s in enumerate((9.5,14.5,20.5,27.5,36,46,58,72,88,104)):                                    # conductor limbs down the back
-        P,t,N,S,r=T.at(s); L=(12,13.5,13,11.5,10,9,8,7,6,5)[i]
-        for sd in (1,-1): o=unit(N+S*sd*.62); c=ray(T.skin(s,sd*.5)-o*.5,o*.72+t*.70,o,L,.62*L/12+.12,.55); limb(M,c,rodpaint,15,8,.14)
+    for i,s in enumerate((7.5,11.5,16,21,26.5,33,40,49,60,72,86,100)):
+        P,t,N,S,r=T.at(s); L=(25,22,28,24,21,24,18,17,15,13,10,8)[i]
+        for sd in (1,-1): L_=L*(1+.18*math.sin(i*3.1+sd)); o=unit(N+S*sd*(.85+.3*math.sin(i*2.2+sd))); crook(M,T.skin(s,sd*.62)-o*.5,o*.86+t*(.42+.25*math.sin(i*1.7+sd*2)),-t*.55+N*.75,L_,.85*(L_/22)**.6,.35*math.sin(i*2.7+sd))
     fluke(M,T); return T,X
 HUNT=[(16,-1,33),(11,-.6,36.6),(4,0,37.5),(-4,.4,33.5),(-9.5,1,25.5),(-10.5,1.5,16),(-6.5,2,7),(-3.5,3,-3),(3,14,-9),(13,26,-7),(22,33,2),(30,35,6.6),(38,33,3),(44,28,-5),(51,22,-9),(58,17,-4),(61,15,6),(60,15,15)]
 GRIP=[(4,-9,22),(-1,-8.5,26),(-8,-6,27),(-14,-3.5,22.5),(-14.5,-1.2,15.5)]+[(-9.5+12*a/6.283,-7.3*math.sin(a),1.2+7.9*math.cos(a)) for a in np.linspace(0,9.1,15)]+[(13,4,-8),(21,9,-7),(29,9,-1),(34,7,8),(35,5,17)]

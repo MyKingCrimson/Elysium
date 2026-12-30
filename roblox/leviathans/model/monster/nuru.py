@@ -45,7 +45,7 @@ def head(M,X,gaze):
         x,y,z=q.T; w=wob(q,.8); w2=wob(q,2.,2); a=np.abs(y); hood=(z>1.45+.18*w-.55*ss(1.8,2.8,a)*ss(-1.5,2.2,x))&(x>-3.6); t=.40+.12*w+.05*w2; st=tri(np.hypot(x-.9,(z-.35)*1.2)/1.15+.12*w)>.72; t[st&~hood]-=.17; c=tone(FL,t); c[(wob(q,3.2,6)>.55)&(z<1.2)]=tone(FL,t+.17)[(wob(q,3.2,6)>.55)&(z<1.2)]; hc=tone(SH,.72+.10*w+.05*w2-.38*((tri(x/1.5+.35*a)>.66)&(z>1.7))-.25*ss(2.6,3.9,x)); c[hood]=hc[hood]; c[np.abs(z-1.45-.18*w+.55*ss(1.8,2.8,a)*ss(-1.5,2.2,x))<.07]=INK; m=(np.hypot(y/1.0,(z+1.2)/1.0)<1)&(x>2.4); c[m]=hx('#33202c'); return c*(1-.72*sh**1.05)[:,None],np.zeros(len(q))
     put(M,C,3000,X,f,.17)
     for s in (1,-1):
-        eye(M,X((.80,s*2.86,.10)),X.d((.42,s,-.02)),X.d((1,-s*.42,0)),1.06*X.k,hx('#e06a3a'),gaze,FL[1],INK,.50,1.6,'slit')
+        eye(M,X((.80,s*2.86,.10)),X.d((.42,s,-.02)),X.d((1,-s*.42,0)),1.06*X.k,hx('#c79a62'),gaze,FL[1],INK,.50,1.6,'slit')
         for i,(x,z,l) in enumerate(((2.6,1.75,1.3),(1.5,2.15,1.7),(.2,2.5,2.0),(-1.2,2.7,2.3),(-2.6,2.6,2.6))): plate(M,X((x,s*np.interp(x,[-2.6,2.6],[2.5,2.2]),z-.1)),X.d((-1,s*.18,.30)),X.d((0,s*.55,1)),l*X.k,.8*l*X.k,.26*X.k,lambda u,v,p:(tone(SH,np.where(u>.6+.2*np.abs(v),.96,.30+.25*u)),np.zeros(len(u))),cell=.17)
         for i,(y,z,L,sp_) in enumerate(((2.7,1.9,4.2,1.3),(3.1,.9,5.0,1.5),(2.9,-.3,3.8,1.7))): limb(M,ray(X((-1.0-.5*i,s*y,z)),X.d(V(-.75,s*.8,.25-.25*i)),X.d(V(0,s*sp_,1)),L*X.k,.42*X.k),lambda p,u,h,n:(tone(HORN,.14+.8*ss(.45,1,u)-.1*(tri(u*8)>.8)),np.zeros(len(p))),14,8,.17)
     bp=lambda p,u,h,n:(tone(HORN,np.clip(.10+.30*u+.16*(tri(u*5+.2*wob(p,.9))>.84)+.42*(h>.80),0,1)),np.zeros(len(p)))               # two shears of horn, pale where they cut
