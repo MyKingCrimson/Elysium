@@ -87,6 +87,17 @@ def studio(amb=.95,sun=3.4,rot=(48,0,30)):
     l=bpy.data.lights.new('rim','SUN'); l.energy=1.1; l.color=(.75,.95,1); o=bpy.data.objects.new('rim',l); o.rotation_euler=(math.radians(60),0,math.radians(205)); bpy.context.collection.objects.link(o)
 def run(name,build,views,size=(0,0,0)):
     """python3 NAME.py SCALE VIEW..: views are (camera, look at, lens, (w,h))"""
-    t0=time.time(); studio(); M=Mesh(); build(M); print(name,'triangles',M.tris,'pieces',M.build(name),round(time.time()-t0),flush=True); bpy.context.scene.render.film_transparent=True; sc=float(sys.argv[1])
-    for k in [int(a) for a in sys.argv[2:] if a!="bare"]: p,l,f,r=views[k]; shoot(f'/tmp/sa/{name}_{k}{"b" if "bare" in sys.argv else ""}.png',p,l,f,(int(r[0]*sc),int(r[1]*sc)),12 if sc<.7 else 24)
+    t0=time.time(); studio(); M=Mesh(); build(M); A=np.concatenate(M.P).reshape(-1,3)[::97]; print(name,'triangles',M.tris,'pieces',M.build(name),round(time.time()-t0),flush=True); np.save(f'/tmp/sa/{name}_len.npy',np.ptp(A,axis=0)); bpy.context.scene.render.film_transparent=True; sc=float(sys.argv[1]); c=-8
+    def fit(p,l,f,r,m=.90):                                                        # same direction, everything in the picture
+        p,l=V(*p),V(*l); d=unit(l-p); R=unit(np.cross(d,V(0,0,1))); U=np.cross(R,d)
+        for _ in range(4): q=A-p; z=q@d; u,v=(q@R)/z,(q@U)/z; l=p+(d+R*(u.max()+u.min())/2+U*(v.max()+v.min())/2)*np.linalg.norm(l-p); d=unit(l-p); R=unit(np.cross(d,V(0,0,1))); U=np.cross(R,d)
+        q=A-p; z=q@d; u,v=np.ptp((q@R)/z),np.ptp((q@U)/z); return tuple(p),tuple(l),36*m/max(u,v*r[0]/r[1]),r
+    for k in [int(a) for a in sys.argv[2:] if a!="bare"]: p,l,f,r=(fit(*views[0]) if k==0 else views[1]) if k<2 else [((c,-420,0),(c,0,0),220,(1600,640)),((c,-.5,420),(c,0,0),220,(1600,800))][k-2]; shoot(f'/tmp/sa/{name}_{k}{"b" if "bare" in sys.argv else ""}.png',p,l,f,(int(r[0]*sc),int(r[1]*sc)),12 if sc<.7 else 24)
     print('done',round(time.time()-t0),flush=True)
+def prop(M,rows,anchor=0.):
+    """proportions, measured against the real animal: rows of x, length factor, width factor, height factor, axis y, axis z.
+    Everything added afterwards (skin, eyes, teeth, fins) follows, until place(M,None)."""
+    r=np.array(sorted(rows),float); xs=np.linspace(-60,60,2401); v=PC(r[:,0],r[:,1:],axis=0)(np.clip(xs,r[0,0],r[-1,0])); L=np.concatenate([[0],np.cumsum((v[1:,0]+v[:-1,0])/2*np.diff(xs))]); L-=np.interp(anchor,xs,L); L+=anchor
+    def g(p,n,part):
+        x=p[...,0]; f=[np.interp(x,xs,v[:,i]) for i in range(5)]; q=np.stack([np.interp(x,xs,L),f[3]+(p[...,1]-f[3])*f[1],f[4]+(p[...,2]-f[4])*f[2]],-1); return q,(unit(n/np.stack(f[:3],-1)) if n is not None else n)
+    M.warp=g

@@ -4,6 +4,7 @@ from sea import *
 P=ramp('#171c10','#333c1c','#59652a','#8a8c44','#c9bd80'); OR=ramp('#4a2211','#8a3f1b','#bd6528','#e0a866'); TU=ramp('#0f3038','#1c5f66','#4fa79c','#c8e0cc'); CR=hx('#e6d6ac')
 def ax(s): return V(s,.0,.0)
 def build(M):
+    prop(M,[(7,.82,.90,.84,0,.9),(3,.84,.90,.84,0,.6),(1.2,1,.96,.88,0,.4),(-4,1.05,1.06,.86,0,.0),(-9,1.1,1.16,.84,0,-.6),(-12,1.3,1.35,1,0,-.8)])
     SEG=[(1.6-1.35*i,.35+.05*i-.03*i*i,1.75-.03*i*i*.5) for i in range(8)]
     C=Clay2((-10.6,-2.8,-2.4),(7.6,2.8,3.4),.105); C.loft([(6.4,0,1.5,.2,.2,.2),(5.7,0,1.45,.95,.5,.6),(4.2,0,1.2,1.5,1.05,1.0),(2.4,0,.95,1.75,1.35,1.2),(1.2,0,.8,1.75,1.3,1.1)],.2,2.4); C.loft([(2.6,0,.4,1.0,1,.9),(-3,0,.1,1.2,.9,1.2),(-8.6,0,-.7,.9,.7,.8)],.3)
     for i in range(8):
@@ -23,7 +24,7 @@ def build(M):
         M.grid(c+L@R.T,np.zeros((13,14,2)),ey,close=True,soft=True,cell=.05)
         # the smashing arm: long upper part, folded shin, and the club like a mason's hammer
         ready=s<0; o=V(4.4,s*1.15,.45); a=[o,V(3.2,s*2.0,-.9),V(5.4,s*2.05,-1.2),V(5.6,s*1.95,.15)] if not ready else [o,V(5.6,s*2.3,-.7),V(8.0,s*2.5,.1),V(9.9,s*2.2,-.5)]
-        A=Clay((min(q[0] for q in a)-1.8,min(q[1] for q in a)-1.3,min(q[2] for q in a)-1.4),(max(q[0] for q in a)+1.8,max(q[1] for q in a)+1.3,max(q[2] for q in a)+1.4),.09); A.cone(a[0],a[1],.34,.42,.1); A.cone(a[1],a[2],.62,.50,.1); A.cone(a[2],a[3],.34,.42,.1); d=unit(a[3]-a[2]); hv=a[3]-d*.15; A.cone(hv-d*.55,hv+d*.1,.50,.74,.15); A.ball(hv+d*.05-V(0,0,.28),(.72,.55,.55),.2); A.cone(hv+d*.1,hv+d*.62,.70,.30,.12); 
+        A=Clay((min(q[0] for q in a)-1.8,min(q[1] for q in a)-1.3,min(q[2] for q in a)-1.4),(max(q[0] for q in a)+1.8,max(q[1] for q in a)+1.3,max(q[2] for q in a)+1.4),.09); A.cone(a[0],a[1],.34,.42,.1); A.cone(a[1],a[2],.56,.40,.1); A.cone(a[2],a[3],.34,.42,.1); d=unit(a[3]-a[2]); hv=a[3]-d*.15; A.cone(hv-d*.6,hv+d*.05,.36,.50,.15); A.ball(hv-d*.05-V(0,0,.30),(.62,.40,.42),.2); A.cone(hv+d*.05,hv+d*.62,.48,.20,.12); 
         def ac(p,n,a=a,hv=hv,d=d):
             r=np.linalg.norm(p-hv,axis=1); u=(p-a[1])@unit(a[2]-a[1])/np.linalg.norm(a[2]-a[1]); c=pal(.45+.1*wob(p,1.5),P); m=r<1.12; near=np.linalg.norm(p-(a[1]*.45+a[2]*.55),axis=1)<1.3; c[near&~m]=TU[1]; dd,_,k=cells(p,.36,9); c[near&~m&(dd<.28)]=TU[3]; c[m]=mixc(OR[1],OR[3],ss(.2,1.0,(p-hv)@d+.2))[m]; c[m&(np.abs((p-hv)@d-.25)<.06)]=OR[0]; return c,np.zeros(len(p))
         skin(M,A,900,ac,cell=.06); tooth(M,a[3]+d*.45,d+V(0,0,.3),.75,.15,paint=solid('#bd6528','#e6d6ac'))
@@ -33,7 +34,7 @@ def build(M):
         fin(M,[(5.6,s*.9,1.35),(5.0,s*1.2,1.3)],[(8.2,s*2.4,1.9),(7.0,s*3.2,1.8)],finp('#0f3038','#1f686c','#bd6528',.80),7,.08); 
         for q in ((11,3.4,4.6),(10,5.4,3.0)): tube(M,[(6.1,s*.4,1.45,.13),(7.6,s*.9,2.0,.10),(q[0]-1.4,s*q[1]*.6,q[2]*.8,.07),(q[0],s*q[1],q[2],.02)],lambda p,x,n:(np.where((np.abs((x[:,0]*9)%1-.5)<.25)[:,None],OR[2],CR),np.zeros(len(p))),16,4)
         for q,(ex,ey_,L) in enumerate(((-12.6,2.2,.95),(-11.4,3.6,1.),(-9.8,4.2,.9))): fin(M,[(-9.0,s*1.0,-.5),(-9.6,s*1.1,-.55)],[(ex+.9,s*(ey_+.5),-1.0),(ex-.5,s*(ey_-.5),-1.0)],finp('#0f3038','#1f686c','#bd6528',.76),6,.05,(0,0,.4))
-    cask(M,V(12.6,-1.7,-.9)); diver(M,(-3.5,-6.0,-2.9),12,8)
+    M.warp=None; cask(M,V(10.9,-1.75,-.75)); diver(M,(-3.5,-6.0,-2.9),12,8)
 def cask(M,o):
     th=np.linspace(0,2*np.pi,12,endpoint=False); z=np.linspace(-1.7,1.7,8); r=1.25-.13*z*z; R=turn(20,68,10); Q=np.stack([r[:,None]*np.cos(th),r[:,None]*np.sin(th),z[:,None]*np.ones(12)],-1)
     def f(p,x,n):
