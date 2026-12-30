@@ -96,7 +96,7 @@ function Choreo:move(m)
 	local r = self:rootNow()
 	local go = m.free and m.go or math.min(m.go or 0, math.max(0, self.foe - (self.near or 3) + r[3]))
 	local a, b = t0 + (m.when and m.when[1] or m.travel + m.hold - 1), t0 + (m.when and m.when[2] or m.travel + m.hold + m.active)
-	table.insert(self.root, { a, r[2], r[3], r[4] })
+	table.insert(self.root, { m.path and t0 or a, r[2], r[3], r[4] })
 	local y = math.rad(r[4])
 	local function put(t, x, z, turn) table.insert(self.root, { t, r[2] + math.cos(y) * x + math.sin(y) * -z, r[3] - math.sin(y) * x - math.cos(y) * z, r[4] + turn }) end
 	if m.path then for _, p in ipairs(m.path) do put(t0 + p[1], p[2], p[3], p[4]) end else put(b, m.side or 0, go, m.turn or 0) end
@@ -113,7 +113,10 @@ local function rot(p, y) return V3(math.cos(y) * p.X + math.sin(y) * p.Z, p.Y, -
 -- An arm: the fist goes to `spot`, the weapon lies along `ax` (firm 0..1: how much the wrist cares), the elbow is drawn to `hint`.
 -- Two bones and a hinge, solved in one step, so the same picture always gives the same arm. Returns the hand and what it falls short.
 local PALM = 0.375
-local HARD, FLOW, ROUNDS = 9, 0.7, 11 -- how much passing through a body costs, how much an elbow keeps its way, how often the whole is smoothed
+local HARD, FLOW, ROUNDS = 9, 0.7, 16 -- how much passing through a body costs, how much an elbow keeps its way, how often the whole is smoothed
+local LEAP = 8 -- what it costs when an elbow travels more than a quarter stud in a frame
+local CALM, MENDS = 4, 16 -- a frame that costs more than this is looked at again, and how many such moments at most
+local TIE = 1 -- how firmly a pose is tied to the one before and after
 local STEP = { 0.03, 0.03, 0.03, 4, 4, 0.03, 0.03, 0.03, 2, 2, 2, 2 }
 local DIM = #STEP
 local ANGLE = { [4] = 0.0065, [5] = 0.0065, [9] = 0.014, [10] = 0.014, [11] = 0.02, [12] = 0.02 } -- the price of a degree: elbows swung, chest turned and leaned, blade turned and raised otherwise than asked
@@ -123,31 +126,40 @@ local function frame(x, y) -- a rotation from a first direction and one roughly 
 	y = (y - x * x:Dot(y)).Unit
 	return CFrame.fromMatrix(V3(0, 0, 0), x, y, x:Cross(y))
 end
+local REST = V3(0, -0.447, -0.894) -- the way an arm hangs ready. The elbow's side is carried from here to wherever the arm points, so it never flips over
+local WRIST = math.rad(75) -- further than this a wrist does not like to bend
 local function arm(chest, side, spot, ax, firm, hint, swing, held)
 	local sg = side == "R" and 1 or -1
 	local S = chest * V3(sg, 0.56, 0)
-	hint = V3(hint.X * sg, hint.Y, hint.Z).Unit
+	hint = V3(hint.X * sg, hint.Y, hint.Z)
+	hint = (hint - REST * REST:Dot(hint)).Unit
 	local wrist = spot + (S - spot).Unit * held
 	local e0 = V3(sg * OUT, -UP, 0)
-	local U, bend, H, at, elbow, fore
-	for _ = 1, 6 do
+	local U, bend, H, at, elbow, fore, tilt
+	for n = 1, 8 do
 		local to = wrist - S
 		local d = math.clamp(to.Magnitude, 0.62, 1.555)
 		bend = math.acos(math.clamp((d * d - OUT * OUT - UP * UP - LOW * LOW) / (2 * UP * LOW), -0.8, 0.9995))
 		local w0 = e0 + V3(0, -math.cos(bend), -math.sin(bend)) * LOW
-		local dir = CFrame.fromAxisAngle(to.Unit, math.rad(swing)):VectorToWorldSpace(hint - to.Unit * to.Unit:Dot(hint))
+		local t = to.Unit
+		local v = REST:Cross(t)
+		local dir = hint + v:Cross(hint) + v:Cross(v:Cross(hint)) / math.max(0.05, 1 + REST:Dot(t)) -- the shortest turn from REST to t
+		dir = CFrame.fromAxisAngle(t, math.rad(swing)):VectorToWorldSpace(dir)
 		U = frame(to, dir) * frame(w0, e0):Inverse()
 		elbow, at = S + U * e0, S + U * w0
 		fore = U * CFrame.Angles(bend, 0, 0)
 		-- the hand lies across the weapon, and as straight on the forearm as that allows
 		local along = fore.UpVector + fore.LookVector * 0.35
 		local up = along - ax * ax:Dot(along)
-		H = fore:Lerp(CFrame.fromMatrix(V3(0, 0, 0), up.Unit:Cross(-ax), up.Unit, -ax), firm)
-		wrist = wrist:Lerp(spot + H.UpVector * held, 0.5)
+		local full = CFrame.fromMatrix(V3(0, 0, 0), up.Unit:Cross(-ax), up.Unit, -ax)
+		local _, angle = (fore:Inverse() * full):ToAxisAngle()
+		tilt = math.abs(angle) * firm
+		H = fore:Lerp(full, firm)
+		wrist = wrist:Lerp(spot + H.UpVector * held, n < 4 and 0.5 or 0.3)
 	end
 	local hand = CFrame.new(at) * H * CFrame.new(0, -0.125, 0)
 	return {
-		hand = hand, short = (hand * V3(0, 0.125 - held, 0) - spot).Magnitude,
+		hand = hand, tilt = math.max(0, tilt - WRIST), short = (hand * V3(0, 0.125 - held, 0) - spot).Magnitude,
 		rot = { chest.Rotation:Inverse() * U, CFrame.Angles(bend, 0, 0), fore:Inverse() * H },
 		elbow = chest:PointToObjectSpace(elbow), up = chest:VectorToObjectSpace(H.UpVector), out = chest:VectorToObjectSpace(U.RightVector),
 		fore = CFrame.new(elbow) * fore * RIG.joints.RE.fix, upper = CFrame.new(S) * U * RIG.joints[side .. "S"].fix,
@@ -336,8 +348,11 @@ function Choreo:build(tail)
 				spot = (sum / n):Lerp(told, lw)
 			end
 			local on = 1 - lw
-			if home > 0 and two then spot = spot:Lerp((saya * CFrame.new(-0.05, 0.25, 0)).Position, math.min(1, home * 1.5)) on = 0.6 end
-			return R, arm(chest, "L", spot + V3(x[6], x[7], x[8]), b.axis, on, eL, x[5], PALM), b, chest, head
+			if home > 0 and two then spot = spot:Lerp((saya * CFrame.new(-0.05, 0.25, 0)).Position, math.min(1, home * 1.5)) end
+			-- on the scabbard the thumb lies towards the guard, on the hilt towards the blade; in between the hand lets go
+			local way = b.axis
+			if home > 0.5 then way, on = -way, 0.7 * (2 * home - 1) else on *= 1 - 2 * home end
+			return R, arm(chest, "L", spot + V3(x[6], x[7], x[8]), way, on, eL, x[5], PALM), b, chest, head
 		end
 		p.solve = solve
 		-- near: the neighbours in time { x, R, L } the arms should flow from and to
@@ -357,6 +372,7 @@ function Choreo:build(tail)
 				for _, l in ipairs(legs) do out(sink(l[1], l[2], FORE, fore)) out(sink(l[1], l[2], FIST, hand)) end
 				out(sink(chest, HALF.W, THIGH, legs[k][1]))
 				table.insert(r, 8 * a.short)
+				table.insert(r, 1.5 * a.tilt)
 			end
 			local gf, wide = b.grip, self.wide
 			if p.roll then gf = gf * CFrame.Angles(0, math.rad(p.roll), 0) wide = 0 end
@@ -367,48 +383,77 @@ function Choreo:build(tail)
 			local low = 0 -- the ground
 			for _, y in ipairs({ -(wdef.Butt or 0.4), wdef.Reach }) do low = math.max(low, 0.05 - 3 - (gf * V3(0, y, 0)).Y) end
 			out(k * low)
-			for k = 1, 3 do table.insert(r, x[k] * (0.6 + home * 6)) table.insert(r, x[k + 5] * (0.5 + (1 - free) * 6 + home * 1.2)) end
-			for k, w in pairs(ANGLE) do table.insert(r, x[k] * w) end
+			for k = 1, 3 do table.insert(r, x[k] * (0.6 * p.told + home * 6)) table.insert(r, x[k + 5] * (0.5 + (1 - free) * 6 + home * 1.2)) end
+			local quick = p.blow -- a blow may be fast
+			for k, w in pairs(ANGLE) do table.insert(r, x[k] * w * (k > 8 and p.told or 1)) end
 			for _, q in ipairs(near or {}) do
-				for k = 1, DIM do table.insert(r, (x[k] - q.x[k]) * (k > 8 and 0.05 or ANGLE[k] and 0.003 or 0.5)) end
+				for k = 1, DIM do table.insert(r, TIE * (x[k] - q.x[k]) * (k > 8 and 0.05 or ANGLE[k] and 0.003 or 0.5)) end
 				for _, v in ipairs({ (R.elbow - q.right.elbow) * FLOW, (L.elbow - q.left.elbow) * FLOW, (R.up - q.right.up) * FLOW * 0.4, (L.up - q.left.up) * FLOW * 0.4 }) do table.insert(r, v.X) table.insert(r, v.Y) table.insert(r, v.Z) end
+				for _, a in ipairs({ { R, q.right }, { L, q.left } }) do -- no arm gets anywhere in a single frame
+					table.insert(r, LEAP * math.max(0, (a[1].elbow - a[2].elbow).Magnitude - (quick and 0.5 or 0.25))) table.insert(r, LEAP * math.max(0, (a[1].up - a[2].up).Magnitude - (quick and 0.6 or 0.35))) table.insert(r, LEAP * math.max(0, (a[1].out - a[2].out).Magnitude - (quick and 0.6 or 0.35)))
+				end
 			end
 			return r
 		end
 		p.root, p.open = rcf, open
+		p.told = 1 -- in the pause and in the blow the body and the blade are where they were told to be: that is what the other one reads
+		for _, m in ipairs(self.marks) do
+			if i > m.H - 0.5 and i < m.E + 2 then p.blow, p.told = true, 3 end
+			if i > m.P - 3 and i <= m.H then p.told = math.max(p.told, 1 + 3 * math.min(1, (i - m.P + 3) / 3)) end
+		end
 		p.home = g and g.X > 0.97 and g.Y + 0.3 or nil
 		F[i] = p
 	end
 	local function keep(p, x) p.x = x p.right, p.left, p.b = p.solve(x) local q = p.trunk(x) p.W, p.N = q.W, q.N end
-	self:route(F, N, keep)
+	-- quick: legs and trunk only, to look at the steps; WARM: go on from the arms of an earlier run
+	if self.quick then for i = 0, N do keep(F[i], table.create(DIM, 0)) end
+	elseif WARM then for i = 0, N do keep(F[i], table.clone(WARM[math.min(i + 1, #WARM)])) end
+	else self:route(F, N, keep) end
 	self:edges(F, N)
-	for round = 1, ROUNDS do
-		HARD, EASE = round > 7 and 60 or round > 3 and 25 or 9, round > 7 and 0.08 or 0.06 -- first the calm way, then no exceptions
+	local function near(i) local l = {} if i > 0 then table.insert(l, F[i - 1]) end if i < N then table.insert(l, F[i + 1]) end return l end
+	local function cost(i, x, by) local c = 0 for _, v in ipairs(F[i].resid(x or F[i].x, by or near(i))) do c += v * v end return c end
+	local function relax(i, iters) keep(F[i], settle(F[i].x, STEP, function(x) return F[i].resid(x, near(i)) end, iters)) end
+	for round = self.quick and 99 or WARM and 7 or 1, ROUNDS do
+		HARD, EASE = round > 7 and 60 or round > 3 and 25 or 9, round > 7 and 0.1 or 0.06 -- first the calm way, then no exceptions
 		for q = 0, N do
 			local i = round % 2 == 1 and N - q or q
-			local p, near = F[i], {}
-			if i > 0 then table.insert(near, F[i - 1]) end
-			if i < N then table.insert(near, F[i + 1]) end
-			local function cost(x) local c = 0 for _, v in ipairs(p.resid(x, near)) do c += v * v end return c end
-			local best
-			if (round == 2 or round == 3) and cost(p.x) > 1.5 then -- stuck: try again from the frame before it and from other elbows
-				near = { round == 2 and F[i - 1] or F[i + 1] } near[2] = near[1]
-				local least = 1e9
+			local p = F[i]
+			if (round == 2 or round == 3) and cost(i) > 1.5 then -- stuck: try again from the frame before it and from other elbows
+				local from = round == 2 and F[i - 1] or F[i + 1]
+				local by = { from, from }
+				local best, least = nil, 1e9
 				for k = 0, 5 do
-					local x = table.clone(near[1] and near[1].x or p.x)
+					local x = table.clone(from and from.x or p.x)
 					if k == 1 then x = table.clone(p.x) elseif k > 1 then x[5] = ({ -60, 20, 90, 150 })[k - 1] for _, q in ipairs({ 1, 2, 3, 11, 12 }) do x[q] = 0 end end
-					x = settle(x, STEP, function(y) return p.resid(y, near) end, 6)
-					local c = cost(x) if c < least then least, best = c, x end
+					x = settle(x, STEP, function(y) return p.resid(y, by) end, 6)
+					local c = cost(i, x, by) if c < least then least, best = c, x end
 				end
-			end
-			local clean = false
-			if round > 7 then
-				local h = HARD
-				local with = cost(p.x) HARD = 0 clean = with - cost(p.x) < 0.02 HARD = h
-			end
-			if not clean then keep(p, best or settle(p.x, STEP, function(x) return p.resid(x, near) end, round > 7 and 4 or 2)) end
+				keep(p, best)
+			elseif round < 9 or cost(i) > CALM then relax(i, round > 7 and 4 or 2) end
 		end
 		self:edges(F, N)
+	end
+	if not self.quick then
+		self:mend(F, N, keep, cost, relax)
+		-- the last tremble goes: every pose moves to the middle of its neighbours, and only where that touches something it is pushed back out
+		HARD, EASE, TIE = 60, 0.1, 4
+		for _ = 1, 8 do
+			local new = {}
+			for i = 1, N - 1 do if not F[i].blow then
+				local x = {} for k = 1, DIM do x[k] = (F[i - 1].x[k] + 2 * F[i].x[k] + F[i + 1].x[k]) / 4 end new[i] = x
+			end end
+			for i, x in pairs(new) do keep(F[i], x) end
+			for i = 0, N do
+				local with = cost(i) HARD = 0 local free = cost(i) HARD = 60
+				if with - free > 20 then relax(i, 2) end
+			end
+		end
+		TIE = 1
+		self:edges(F, N)
+		for i = 0, N do -- what is still in contact, whatever else it costs
+			HARD = 60 local with = cost(i) HARD = 0 local free = cost(i) HARD = 250
+			if with - free > 20 then relax(i, 6) end
+		end
 	end
 	for i = 0, N do
 		local p, was = F[i], F[i - 1]
@@ -426,7 +471,6 @@ end
 
 -- Every frame has several ways to bend two elbows. Each is worked out, then the calmest way through all frames is taken.
 function Choreo:route(F, N, keep)
-	if PROBE then PROBE(F, settle, STEP) end
 	local seeds = {}
 	for _, a in ipairs({ 0, 60 }) do for _, b in ipairs({ -60, 20, 90 }) do for _, c in ipairs({ -15, 25 }) do table.insert(seeds, { 0, 0, 0, a, b, 0, 0, 0, c, 0, 0, 0 }) end end end
 	local all, SKIP = {}, 3
@@ -442,7 +486,8 @@ function Choreo:route(F, N, keep)
 		for _, a in ipairs(c) do
 			if n == 0 then a.sum = a.cost else for _, b in ipairs(all[n - 1]) do
 				local d = (a.R.elbow - b.R.elbow).Magnitude ^ 2 + (a.L.elbow - b.L.elbow).Magnitude ^ 2 + 0.3 * ((a.R.up - b.R.up).Magnitude ^ 2 + (a.L.up - b.L.up).Magnitude ^ 2)
-				local sum = b.sum + a.cost + 2 * d
+				local far = math.max(0, math.max((a.R.elbow - b.R.elbow).Magnitude, (a.L.elbow - b.L.elbow).Magnitude) - 0.6)
+				local sum = b.sum + a.cost + 2 * d + 40 * far * far
 				if sum < a.sum then a.sum, a.from = sum, b end
 			end end
 		end
@@ -456,6 +501,41 @@ function Choreo:route(F, N, keep)
 		local a, b, u = x[i // SKIP], x[math.min(i // SKIP + 1, last)], i % SKIP / SKIP
 		local y = {} for k = 1, DIM do y[k] = a[k] + (b[k] - a[k]) * u end
 		keep(F[i], y)
+	end
+end
+
+-- The few moments that are still bad (something passes through, or an arm changes its mind within a frame) are done again as a whole:
+-- from before to after in a straight line, or as it was before, or as it is after, whichever comes out calmest.
+function Choreo:mend(F, N, keep, cost, relax)
+	local tried = {}
+	for _ = 1, MENDS do
+		local worst, at = CALM, nil
+		for i = 0, N do if not tried[i] then local c = cost(i) if c > worst then worst, at = c, i end end end
+		if not at then break end
+		local a, b = at, at
+		while a > 0 and at - a < 14 and cost(a) > CALM do a -= 1 end
+		while b < N and b - at < 14 and cost(b) > CALM do b += 1 end
+		a, b = math.max(0, a - 4), math.min(N, b + 4)
+		local function total() local c = 0 for i = a, b do c += cost(i) end return c end
+		local old, least, best = {}, total(), nil
+		local first = least
+		for i = a, b do old[i] = F[i].x end
+		for way = 1, 3 do
+			for i = a, b do
+				local u = way == 1 and (i - a) / (b - a) or way - 2
+				if way > 1 then local d = way == 2 and b - i or i - a if d < 4 then u += (way == 2 and 1 or -1) * (4 - d) / 4 end end
+				local x = {} for k = 1, DIM do x[k] = old[a][k] + (old[b][k] - old[a][k]) * u end
+				keep(F[i], x)
+			end
+			for round = 1, 9 do
+				HARD, EASE = round > 5 and 60 or round > 2 and 25 or 9, round > 5 and 0.1 or 0.06
+				for q = a, b do relax(round % 2 == 1 and a + b - q or q, 2) end
+			end
+			local c = total()
+			if c < least then least, best = c, {} for i = a, b do best[i] = F[i].x end end
+		end
+		for i = a, b do keep(F[i], (best or old)[i]) end
+		if not best or least > first * 0.8 then for i = at - 2, at + 2 do tried[i] = true end end
 	end
 end
 

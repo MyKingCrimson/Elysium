@@ -5,8 +5,10 @@
 
 SRC_ROOT is a `roblox` folder (a git worktree of an older commit gives the "before").
 """
-import pathlib, subprocess, sys, tempfile
+import json, pathlib, subprocess, sys, tempfile
 here = pathlib.Path(__file__).resolve().parent
+warm = None
+if "--warm" in sys.argv: i = sys.argv.index("--warm"); warm = json.load(open(sys.argv[i + 1]))["x"]; del sys.argv[i:i + 2]  # fights.luau: go on from the arms of an earlier record
 luau, root, script = sys.argv[1], pathlib.Path(sys.argv[2]).resolve(), sys.argv[3]
 sys.dont_write_bytecode = True
 mods = {n: f"combat/{n}.lua" for n in ("AnimConfig", "Kinematics", "Clips", "Tech", "SheetPoses", "Movesets", "Reactions", "WeaponModels", "OrientationAudit")}
@@ -30,6 +32,7 @@ for n, p in mods.items():
     s += f'\nMODS["{n}"] = function(script)\n{(root / p).read_text(encoding="utf-8-sig")}\nend\n'
 s += "\nCHILDREN.Movesets = {" + ",".join(f'"{k}"' for k in kids) + "}\n"
 s += "\nARGS = {" + ",".join(repr(a) for a in sys.argv[4:]) + "}\n"
+if warm: s += "\nWARM = {" + ",".join("{" + ",".join(map(str, x)) + "}" for x in warm) + "}\n"
 p = pathlib.Path(script)
 if p.name in ("audit.luau", "animate.luau"): s += (here / "score.luau").read_text()
 s += (here / "body.luau").read_text() if (here / "body.luau").exists() else ""
