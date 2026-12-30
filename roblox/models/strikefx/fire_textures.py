@@ -1,7 +1,7 @@
 """Pictures of the fire strike (StrikeFire.lua). All the fire is held in one burnt blade; what it touches turns to ash. In their own
 colours, because a particle has one tint. Never dark red (owner: no blood), no round feet, no pair of legs.
 out/heavy: fire_blade + fire_edge (laid over the blade: coal, and the signs that glow out of it), fire_wake (the air it cut), fire_eaten (what it
-touched burns away like paper), fire_dry (ground the heat killed), fire_seal (its sign, burnt in), fire_slash + fire_script (the last cut, and the signs it is made of),
+touched burns away like paper), fire_dry (ground the heat killed), fire_scar (the line in the ground),
 fire_pillar (4x4, the fire gets out), fire_tongue (8x8, a lick that escapes).
 python3 fire_textures.py [names]"""
 import os
@@ -248,69 +248,64 @@ def eaten():
 
 
 def dry():
-    """Ground the heat alone has killed: ash where it was hottest, straw round it. One quiet patch, no glow in it."""
+    """Ground the heat alone has killed: grass gone to straw, earth to dust, with fine cracks. No glow in it."""
     n = 512
     y, x = np.mgrid[0:n, 0:n].astype(float)
     d = np.hypot(x - n / 2, y - n / 2) / (n / 2)
-    big, fine = noise((n, n), 26, 2), noise((n, n), 2.2, 3)
-    straw, dust, grey = np.array((160, 132, 82)) / 255, np.array((112, 92, 70)) / 255, np.array((104, 97, 90)) / 255
-    rgb = mix(np.broadcast_to(straw, (n, n, 3)), dust, np.clip(0.4 + 0.3 * big + 0.1 * fine + smooth(0.7, 0.35, d), 0, 1))
-    rgb = mix(rgb, grey, np.clip(0.95 * smooth(0.66, 0.3, d + 0.05 * big) + 0.05 * fine, 0, 1)) * (1 + 0.035 * fine)[..., None]
-    edge = 0.74 + 0.05 * noise((n, n), 30, 5) + 0.03 * noise((n, n), 9, 6) + 0.035 * noise((n, n), (7, 1.6), 7)
-    save('fire_dry.png', rgb, 0.9 * smooth(edge, edge - 0.3, d) * smooth(0.97, 0.9, d))
-
-
-def seal():
-    """Fire's seal as approved (Dec 21): two rings, eight signs, the rising wedges in the middle. White, tinted in the game: burnt in, or glowing."""
-    n, k = 1024, 2; c = n * k / 2; f = n * k / 370; im = Image.new('L', (n * k, n * k), 0); d = ImageDraw.Draw(im)
-    for r, w in ((166, 4.6), (152, 2.6), (103, 4.6), (96, 1.8)): d.ellipse([c - (r + w / 2) * f, c - (r + w / 2) * f, c + (r + w / 2) * f, c + (r + w / 2) * f], fill=255); d.ellipse([c - (r - w / 2) * f, c - (r - w / 2) * f, c + (r - w / 2) * f, c + (r - w / 2) * f], fill=0)
-    m = np.asarray(im, float) / 255
-    y, x = np.mgrid[0:n * k, 0:n * k]; rr = np.hypot(x - c, y - c) / f
-    ring = np.zeros_like(m)
-    for a, b in ((166, 4.6), (152, 2.6), (103, 4.6), (96, 1.8)): ring = np.maximum(ring, np.clip((b / 2 - np.abs(rr - a)) * f + 0.5, 0, 1))
-    m = ring
-    for i in range(8):
-        g = glyph(('NE', 'KI', 'UD', 'GISH')[i % 4], (46, 32, 30, 25)[i % 4] * f, 33 * f, 5); tile = np.zeros((int(70 * f), int(70 * f))); put(tile, g, 35 * f, 35 * f)
-        put(m, nd.rotate(tile, -45 * i, reshape=False, order=1), c - 127.5 * f * np.cos(np.pi / 4 * i), c + 127.5 * f * np.sin(np.pi / 4 * i))
-    put(m, flames(122 * f, 160 * f, 1.1), c, c)
-    m = np.clip(m, 0, 1).reshape(n, k, n, k).mean((1, 3))
-    save('fire_seal.png', np.ones((n, n, 3)), np.maximum(m, 0.32 * np.clip(nd.gaussian_filter(m, 7) * 1.3, 0, 1)))
-
-
-def crescent(h, w):
-    y, x = np.mgrid[0:h, 0:w].astype(float); v = y / h
-    belly = np.clip(np.sin(np.pi * v), 0, 1) ** 0.75 # pointed at both ends, fullest in the middle
-    return y, x, v, belly, (232 - x), 6 + 206 * belly # ..., how far behind the leading side, how thick
+    a = np.arctan2(y - n / 2, x - n / 2)
+    big, fine = noise((n, n), 24, 2), noise((n, n), 2.2, 3)
+    straw, dust = np.array((178, 146, 88)) / 255, np.array((132, 104, 74)) / 255
+    rgb = mix(np.broadcast_to(straw, (n, n, 3)), dust, np.clip(0.5 + 0.35 * big + 0.12 * fine + 0.5 * smooth(0.55, 0.1, d), 0, 1))
+    c = cells(n, 46, 6)
+    crack = smooth(3.6, 0.6, c + 1.4 * np.abs(noise((n, n), 5, 9)) - 0.6) * smooth(0.72, 0.35, d + 0.1 * big)
+    rgb = mix(rgb, np.array((58, 42, 32)) / 255, 0.85 * crack)
+    # ash where it was hottest; the straws lie as they fell, singed, never outward like a sun
+    lobe = 0.6 + 0.16 * noise((n, n), 60, 5) + 0.07 * noise((n, n), 18, 6) + 0.05 * noise((n, n), 5, 7)
+    rgb = mix(rgb, ASH * 0.8, 0.6 * smooth(0.1, 1.3, big + 0.4 * fine + 0.9 * (0.5 - d)))
+    r = np.random.default_rng(8)
+    alpha = 0.88 * smooth(lobe, lobe - 0.34, d) * smooth(0.74, 0.5, d)
+    for _ in range(300):
+        q, at, long, wide = r.uniform(0, np.pi), r.normal(0, 0.17, 2), r.uniform(8, 24), r.uniform(0.8, 1.5)
+        cx, cy = n / 2 * (1 + at[0]), n / 2 * (1 + at[1])
+        x0, x1, y0, y1 = int(max(0, cx - 28)), int(min(n, cx + 28)), int(max(0, cy - 28)), int(min(n, cy + 28))
+        if x1 - x0 < 5 or y1 - y0 < 5: continue
+        X, Y = x[y0:y1, x0:x1] - cx, y[y0:y1, x0:x1] - cy
+        t, o = X * np.cos(q) + Y * np.sin(q), Y * np.cos(q) - X * np.sin(q)
+        k = smooth(wide, wide - 1.1, np.abs(o + 0.012 * t * t)) * smooth(long, long * 0.6, np.abs(t))
+        tone = (np.array((60, 46, 36)) + np.array((136, 122, 76)) * r.uniform(0, 1) ** 0.7) / 255
+        rgb[y0:y1, x0:x1] = mix(rgb[y0:y1, x0:x1], np.broadcast_to(tone, k.shape + (3,)), k)
+        alpha[y0:y1, x0:x1] = np.maximum(alpha[y0:y1, x0:x1], 0.85 * k * smooth(0.95, 0.7, np.hypot(*at) + 0.1))
+    save('fire_dry.png', rgb, alpha * smooth(1, 0.9, d))
 
 
 def slash():
-    """The last cut, left hanging in the air: one clean stroke, white hot along the leading side, long sharp tails behind it. Upright, not tiled."""
+    """The last cut, left hanging in the air: white hot along the leading side, burning to threads behind it. Upright, not tiled."""
     h, w = 1024, 256
-    y, x, v, belly, back, thick = crescent(h, w)
+    y, x = np.mgrid[0:h, 0:w].astype(float)
+    v = y / h
+    belly = np.clip(np.sin(np.pi * v), 0, 1) ** 0.62 # pointed at both ends, fullest in the middle
+    edge = 214 - 5 * noise((h, 1), (30, 0), 3) * belly
+    back = (edge - x) # how far behind the leading side
+    thick = 8 + 118 * belly
     q = back / thick
-    tails = noise((h, w), (46, 2.6), 4) * 0.6 + noise((h, w), (90, 6), 6) * 0.6 # drawn out along the stroke
-    end = 0.74 + 0.2 * tails
-    heat = np.where(q < 0, 0, 1.18 - 1.0 * np.maximum(q, 0) ** 0.62) + 0.1 * tails * smooth(0.08, 0.4, q)
-    stops = [(0.0, (190, 58, 8)), (0.2, (226, 82, 12)), (0.42, (250, 122, 30)), (0.66, (255, 178, 92)), (0.86, (255, 240, 224)), (1.0, (255, 253, 250))]
+    n1, n2, n3 = noise((h, w), (30, 5), 4), noise((h, w), (10, 3), 5), noise((h, w), (70, 9), 6)
+    heat = smooth(-0.03, 0.03, q) * (1.18 - 1.25 * np.maximum(q, 0) ** 0.8 + 0.2 * n1 * smooth(0.12, 0.6, q) + 0.1 * n2 * smooth(0.1, 0.4, q))
+    heat -= 0.55 * smooth(0.25, 0.8, q) * smooth(-0.3, 0.9, n3)
+    heat = np.where(q < -0.03, 0, np.clip(heat, 0, 1.2)) * smooth(0, 0.05, belly)
+    stops = [(0.0, (120, 34, 10)), (0.2, (214, 74, 12)), (0.42, (250, 122, 30)), (0.66, (255, 178, 92)), (0.86, (255, 240, 224)), (1.0, (255, 253, 250))]
     rgb = np.stack([np.interp(heat, [k[0] for k in stops], [k[1][c] / 255 for k in stops]) for c in range(3)], -1)
-    a = smooth(end + 0.03, end - 0.16, q) * smooth(-1.5, 1.0, back) * smooth(0, 0.05, belly) * (1 - 0.45 * smooth(0.15, 0.9, q))
-    halo = 0.3 * np.exp(-(np.maximum(-back, 0) / 8) ** 1.2) * (back < 0) * belly
-    save('fire_slash.png', np.where((back < 0)[..., None], FIRE, rgb), np.clip(np.maximum(a, halo), 0, 1))
-
-
-def script():
-    """What the last cut is made of, seen when its fire has burnt off: its leading side and one line of signs, fire's own in the middle. Same
-    outline as fire_slash; every sign has a fifth of the length, so that each can go out by itself. Solid wedges, one bright heart, wide gaps:
-    they are read from twenty studs away."""
-    h, w = 1024, 256
-    y, x, v, belly, back, thick = crescent(h, w)
-    m = np.clip(1.5 - np.abs(back - 4) / (0.8 + 3 * belly), 0, 1) * smooth(0, 0.04, belly)
-    for i, (name, long, tall) in enumerate((('UD', 112, 128), ('NE', 146, 164), (None, 158, 204), ('GISH', 118, 164), ('UD', 112, 128))):
-        g = flames(long, tall, 1.35) if name is None else glyph(name, long, tall, 9)
-        put(m, np.rot90(g, 1), h * (i + 0.5) / 5, 232 - 20 - tall / 2)
-    heart = np.clip((nd.gaussian_filter(m, 5.5) - 0.5) * 2.3, 0, 1)
-    rgb = mix(np.broadcast_to(FIRE, (h, w, 3)), np.array((255, 158, 62)) / 255, smooth(0, 0.4, heart)); rgb = mix(rgb, WHITE, 0.85 * smooth(0.4, 0.95, heart))
-    save('fire_script.png', rgb, np.maximum(m, 0.26 * np.clip(nd.gaussian_filter(m, 7) * 1.4, 0, 1)) * smooth(0, 3, np.minimum(x, w - 1 - x)))
+    # the script, cut into the white of it: seven signs, fire's own in the middle, read along the stroke
+    m = np.zeros((h, w))
+    for i, name in enumerate(('UD', 'GISH', 'NE', None, 'KI', 'GISH', 'UD')):
+        cy = h * (0.13 + 0.74 * i / 6); b = np.clip(np.sin(np.pi * cy / h), 0, 1) ** 0.62; tall = 82 * b
+        g = flames(104, 104, 1.25) if name is None else glyph(name, {'NE': 112, 'KI': 92, 'UD': 80, 'GISH': 78}[name], tall, 8)
+        put(m, np.rot90(g, 1), cy, 214 - 13 - g.shape[0] / 2)
+    deep = np.clip((nd.gaussian_filter(m, 2.5) - 0.5) * 2.2, 0, 1) # its sides still glow, its ground is ember
+    cutin = smooth(0.1, 0.7, m)
+    rgb = mix(rgb, mix(np.broadcast_to(np.array((236, 92, 14)) / 255, (h, w, 3)), np.array((132, 36, 8)) / 255, deep), cutin)
+    heat = np.maximum(heat, 0.5 * m)
+    halo = 0.35 * np.exp(-(np.maximum(-q, 0) * thick / 13) ** 1.2) * (q < 0) * belly
+    save('fire_slash.png', np.where((q < 0)[..., None], FIRE, rgb), np.clip(np.maximum(smooth(0.06, 0.34, heat), halo), 0, 1))
 
 
 def flame(t, height, u):
@@ -322,33 +317,34 @@ def flame(t, height, u):
 
 
 def pillar():
-    """4x4, large: fire that is driven out of the ground behind them. Few tongues, each with one bold line and a sharp point; up in one breath,
-    then it thins out from its sides and is cut off below."""
+    """4x4, large: fire that was held too long gets out of a line in the ground. Up in one breath, no two tongues alike, then cut off below."""
     n, c = 512, 256
     y, x = np.mgrid[0:n, 0:n].astype(float)
     X, V = x / n - 0.5, 1 - y / n # V = height
-    tongues = ((-0.25, 0.05, 0.34, 0.12, -0.16, 1.4), (-0.17, 0.075, 0.6, 0.05, -0.05, 0.4), (-0.04, 0.1, 0.93, 0.0, 0.08, 2.1), (0.05, 0.06, 0.5, 0.1, 0.02, 5.6), (0.13, 0.08, 0.72, 0.04, 0.14, 4.0), (0.25, 0.055, 0.42, 0.13, 0.2, 5.2)) # foot, half its width, height, late, lean, phase
-    B, C = noise((n * 3, n), (24, 15), 2, True), noise((n * 3, n), (11, 6), 3, True)
-    A, S = noise((n * 3, n), 46, 1, True), noise((n * 3, n), (60, 7), 8, True) # the air; strokes drawn out along the flame
+    r = np.random.default_rng(12)
+    tongues = [(o, r.uniform(0.045, 0.085), h, r.uniform(0, 0.16), r.uniform(-0.12, 0.12), r.uniform(0, 6.28)) for o, h in
+               ((-0.27, 0.42), (-0.2, 0.68), (-0.12, 0.5), (-0.05, 0.93), (0.03, 0.62), (0.09, 0.8), (0.17, 0.47), (0.24, 0.7), (0.3, 0.36))]
+    A, B, C, G = (noise((n * 3, n), q, k, True) for q, k in ((38, 1), (15, 2), (6, 3), (9, 4)))
+    def risen(m, far): # the pattern of the air, carried up
+        return m[(y + far).astype(int) % (n * 3), x.astype(int)]
     big = np.zeros((1024, 1024, 4)); e = np.minimum(np.arange(c), np.arange(c)[::-1]) / 8.0; e = np.clip(np.minimum.outer(e, e), 0, 1)
     for i in range(16):
-        u = i / 17; far = 900 * u
-        air = A[(y + far).astype(int) % (n * 3), x.astype(int)]
-        at = lambda m, k=1.0: m[(y + far * k).astype(int) % (n * 3), x.astype(int)]
-        wx = X + (0.03 * air + 0.017 * at(B, 1.1) + 0.0055 * at(C, 1.25)) * smooth(0.02, 0.45, V)
+        u = i / 18; far = 1150 * u
+        wx = X + (0.045 * risen(A, far * 0.8) + 0.02 * risen(B, far) + 0.007 * risen(C, far * 1.15)) * smooth(0.02, 0.5, V)
+        wy = V + 0.05 * risen(B, far + 300) * smooth(0.05, 0.4, V)
         t = np.zeros((n, n))
         for o, w, h, late, lean, ph in tongues:
-            k = np.clip((u - late * 0.5) / 0.28, 0, 1); k = 1 - (1 - k) ** 2.6
-            H = max(h * k, 0.03); q = np.clip((V - 0.03) / H, 0, 1.4)
-            # an S that travels upward: the line of the tongue
-            off = wx - o - lean * q ** 1.6 * h - 0.045 * h / 0.7 * np.sin(q * 5.2 + ph - u * 9) * q
-            thin = 1 - 0.95 * smooth(0.4, 0.95 + late, u) # it starves from its sides
-            one = np.maximum(0, (1.3 - 0.75 * q) * (1 - (off / (w * thin * np.clip(1 - q, 0.001, 1) ** 0.8 * (1 + 0.35 * np.sin(np.pi * np.clip(q * 1.6, 0, 1))))) ** 2) * (q < 1))
-            t = np.where((t > 0) & (one > 0), np.log(np.exp(9 * t) + np.exp(9 * one) - 1) / 9, t + one) # they grow out of one body
-        t = np.where(t > 0, t - 0.17 * np.maximum(0, S[(y + far).astype(int) % (n * 3), (x + 9 * air).astype(int) % n] + 0.3) * smooth(0.1, 0.5, t), 0) - 0.16 * np.maximum(0, at(B, 0.9)) * smooth(0.2, 0.7, V)
-        low = 0.8 * smooth(0.62, 1.05, u)
-        t -= 1.5 * smooth(low + 0.03, low - 0.12, V + 0.02 * air) * (u > 0.6)
-        t -= 0.8 * smooth(0.035, 0.0, V + 0.006 * A[:n]) # ragged foot
+            k = np.clip((u - late * 0.5) / 0.3, 0, 1); k = 1 - (1 - k) ** 2.6
+            H = max(h * k * (1 + 0.07 * np.sin(u * 19 + ph)), 0.03)
+            q = np.clip((wy - 0.03) / H, 0, 1.4)
+            off = wx - o - lean * q ** 1.5 * h - 0.018 * np.sin(q * 6 + ph - u * 15)
+            t = np.maximum(t, (1.32 - 0.8 * q) * (1 - (off / (w * (1.25 + 0.25 * k) * np.clip(1 - q, 0.001, 1) ** 0.75)) ** 2) * (q < 1))
+        t += 0.17 * risen(G, far) * smooth(0.1, 0.5, t) * smooth(0.02, 0.3, V)
+        # it burns itself hollow, and is cut off from below
+        t -= smooth(0.44, 0.84, u) * (0.95 + 0.22 * risen(B, far * 0.9)) * smooth(0, 0.3, t)
+        low = 1.05 * smooth(0.5, 1.02, u)
+        t -= 1.5 * smooth(low + 0.05, low - 0.09, V + 0.05 * risen(B, far)) * (u > 0.45)
+        t -= 0.8 * smooth(0.035, 0.0, V + 0.006 * B[:n]) # ragged foot
         rgb, a = flame(np.clip(t, 0, 1.2), V, u)
         pre = (rgb * a[..., None]).reshape(c, 2, c, 2, 3).mean((1, 3)); q = a.reshape(c, 2, c, 2).mean((1, 3))
         j, k = divmod(i, 4)
@@ -357,5 +353,5 @@ def pillar():
 
 
 if __name__ == '__main__':
-    for w in sys.argv[1:] or ['tongue', 'blade', 'wake', 'eaten', 'dry', 'seal', 'slash', 'script', 'pillar']:
+    for w in sys.argv[1:] or ['tongue', 'blade', 'wake', 'eaten', 'dry', 'slash', 'pillar']:
         globals()[w]()

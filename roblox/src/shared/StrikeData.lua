@@ -58,12 +58,10 @@ local StrikeData = {
 		-- The heavy fire strike, made by roblox/models/strikefx/fire_textures.py (out/heavy), all in their own colours. While one is 0 the fire keeps its combo look.
 		FireTongue = 0, -- [fire_tongue.png] 8x8 flipbook: a lick that gets out
 		FireBlade = 0, -- [fire_blade.png] laid over the blade: burnt to coal
-		FireEdge = 0, -- [fire_edge.png] the signs that glow out of it
+		FireEdge = 0, -- [fire_edge.png] what glows out of it
 		FireWake = 0, -- [fire_wake.png] the air it cut, tiles along it
 		FireEaten = 0, -- [fire_eaten.png] what it touched burns away like paper
 		FireDry = 0, -- [fire_dry.png] ground the heat has killed
-		FireSeal = 0, -- [fire_seal.png] its sign as approved, burnt into the ash
-		FireScript = 0, -- [fire_script.png] the signs the last cut is made of
 		FireSlash = 0, -- [fire_slash.png] the last cut, hanging in the air
 		FirePillar = 0, -- [fire_pillar.png] 4x4 flipbook: the fire gets out
 		BreathFrostCloud = 0, -- [breath_frost_cloud.png] 8x8 flipbook of curling fog, for a creature's cold breath (BreathData)
