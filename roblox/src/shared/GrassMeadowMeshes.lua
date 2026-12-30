@@ -4,12 +4,9 @@
 -- both in shares of that width and height.
 return {
 	Trodden1 = { W = 4.247, H = 0.489, Size = Vector3.new(0.9169, 1.0000, 0.8338), Off = Vector3.new(0.0416, 0.5000, 0.0831), Tris = 92 },
-	Mud1 = { W = 4.978, H = 0.170, Size = Vector3.new(0.7756, 0.8825, 0.9567), Off = Vector3.new(0.0482, 0.5587, 0.0217), Tris = 135 },
 	Trodden2 = { W = 3.832, H = 0.584, Size = Vector3.new(0.9918, 1.0000, 0.9635), Off = Vector3.new(0.0041, 0.5000, -0.0182), Tris = 92 },
-	Mud2 = { W = 4.730, H = 0.184, Size = Vector3.new(0.9915, 0.8912, 0.9387), Off = Vector3.new(0.0043, 0.5544, 0.0253), Tris = 135 },
 	Joint = { W = 1.126, H = 0.833, Size = Vector3.new(0.9543, 1.0000, 0.6948), Off = Vector3.new(-0.0229, 0.5000, -0.0277), Tris = 82 },
 	Wallweed = { W = 2.810, H = 1.620, Size = Vector3.new(0.9916, 1.0000, 0.2611), Off = Vector3.new(0.0042, 0.5000, 0.1395), Tris = 338 },
-	Moss = { W = 2.636, H = 0.146, Size = Vector3.new(0.9089, 1.0000, 0.3408), Off = Vector3.new(0.0456, 0.5000, 0.0020), Tris = 96 },
 	Reed = { W = 6.912, H = 7.480, Size = Vector3.new(0.5554, 1.0000, 0.8330), Off = Vector3.new(0.1250, 0.5000, -0.0835), Tris = 788 },
 	Cattail = { W = 2.975, H = 5.401, Size = Vector3.new(0.6816, 1.0000, 0.8479), Off = Vector3.new(0.0663, 0.5000, 0.0761), Tris = 248 },
 	Sedge = { W = 3.028, H = 1.859, Size = Vector3.new(0.9780, 1.0000, 0.8847), Off = Vector3.new(0.0018, 0.5000, -0.0577), Tris = 204 },

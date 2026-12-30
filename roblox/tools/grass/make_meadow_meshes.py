@@ -14,7 +14,7 @@ Shapes (each one MeshPart, exactly 1 x 1 x 1 so MeshPart.Size sets its size; the
 Weeds (own colours in the vertices, Part.Color stays near white): Dock, Thistle, Nettle, Parsley, Bracken,
 Bramble, Dandelion, Mullein, Poppy; and Lawn1..2, short even turf with clover for kept places.
 
-Ground in use (GrassGround): Trodden1..2, Mud1..2, Joint, Wallweed, Moss, Reed, ReedFar, Cattail, Sedge, Lily.
+Ground in use (GrassGround): Trodden1..2, Joint, Wallweed, Reed, ReedFar, Cattail, Sedge, Lily.
 
 Colour is in the vertices (root to tip, a little different per blade) and multiplies Part.Color, so depth
 costs nothing. Normals point up, so grass and ground take the same light.
@@ -386,27 +386,6 @@ def trodden(seed):
     return m.done()
 
 
-def mud(seed):
-    """A flat patch of churned wet earth with an uneven rim, two hoof hollows and small clods. Own colours."""
-    rng = random.Random(seed)
-    m = Weed(seed)
-    n = 15
-    dark, wet, pale = rgb(62, 49, 40), rgb(48, 39, 34), rgb(94, 76, 60)
-    rim = [(math.cos(i / n * math.tau) * 2.4 * rng.uniform(.68, 1.05), .02, math.sin(i / n * math.tau) * 2.4 * rng.uniform(.68, 1.05)) for i in range(n)]
-    mid = [(x * .58, rng.uniform(.05, .1), z * .58) for x, _, z in rim]
-    up = (0, 1, 0)
-    for i in range(n):
-        j = (i + 1) % n
-        k = mix(dark, pale, rng.random() * .6)
-        m.tri((rim[i], up, pale), (mid[i], up, k), (rim[j], up, pale))
-        m.tri((rim[j], up, pale), (mid[i], up, k), (mid[j], up, k))
-        m.tri((mid[i], up, k), ((0, .05, 0), up, wet), (mid[j], up, k))
-    for _ in range(9):  # clods
-        a, d, r = rng.random() * math.tau, rng.uniform(.5, 2.1), rng.uniform(.09, .2)
-        m.head((math.cos(a) * d, .03, math.sin(a) * d), r, r * .8, mix(dark, pale, rng.random()), pale, 5)
-    return m.done()
-
-
 def joint(seed):  # what comes up between two stones: a low rosette and a few blades
     m, r = Weed(seed), random.Random(seed + 1)
     for i in range(7):
@@ -431,15 +410,6 @@ def wallweed(seed):
                    mix(rgb(82, 112, 60), rgb(116, 134, 68), r.random()), .12, .26)
         if k % 3 == 0:
             m.head((top[0], top[1] + .03, top[2]), .1, .1, rgb(178, 150, 196), rgb(226, 206, 120), 5)
-    return m.done()
-
-
-def moss(seed):  # low cushions, longer than wide
-    m, r = Weed(seed), random.Random(seed + 1)
-    for i in range(8):
-        x, z, w = r.uniform(-.95, .95), r.uniform(-.2, .2), r.uniform(.2, .42)
-        c = mix(rgb(70, 88, 46), rgb(108, 122, 58), r.random())
-        m.head((x, 0, z), w, r.uniform(.08, .17), tuple(v * .62 for v in c), c, 6)
     return m.done()
 
 
@@ -511,9 +481,9 @@ def lily(seed):  # floating leaves with a notch, two flowers
 def build():
     out = {}
     for i in range(2):
-        out["Trodden%d" % (i + 1)], out["Mud%d" % (i + 1)] = trodden(601 + i), mud(611 + i)
-    for i, make in enumerate((joint, wallweed, moss, reed, cattail, sedge, lily)):
-        out[make.__name__.capitalize()] = make(621 + i * 7)
+        out["Trodden%d" % (i + 1)] = trodden(601 + i)
+    for make, seed in ((joint, 621), (wallweed, 628), (reed, 642), (cattail, 649), (sedge, 656), (lily, 663)):
+        out[make.__name__.capitalize()] = make(seed)
     Weed.lite = True
     out["ReedFar"] = reed(642)
     Weed.lite = False

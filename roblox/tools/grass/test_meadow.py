@@ -701,6 +701,7 @@ if PART == "use" then
 	end
 	local camp, street, bankp = piece("Trodden", 100, 100), piece("Paved", -100, 100, { Wear = 0.2 }), piece("Bank", 100, -100, { WaterY = groundY(100, -100), Wear = 0.2 })
 	local all, wall = { camp, street, bankp }, inst("Part", "Wall", map)
+	wall._.Anchored = true
 	local there = {}
 	override = function(x, z)
 		for _, p in there do
@@ -750,17 +751,15 @@ if PART == "use" then
 	check(worst < 6, `no frame stops for it: {worst} ms`)
 	run(8)
 	look(camp)
-	check(flat > 3, "mud lies still under your feet: " .. flat)
 	go(40, 160) run(12) -- from the side, so part of it is still and part moves
 	local found, common = look(camp)
 	print("camp", table.concat((function() local l = {} for k, v in found do table.insert(l, k .. " " .. v) end return l end)(), ", "), "common", common, `worst frame {worst} ms, mean {sum / n}`)
 	check((found.Trodden1 or 0) + (found.Trodden2 or 0) > 60, "pressed grass in the camp")
-	check((found.Mud1 or 0) + (found.Mud2 or 0) > 3, "mud in the camp")
 	check(common == 0, "no meadow in the camp: " .. common)
 	go(-60, 40) run(14)
 	found, common = look(street)
 	check(common == 0, "no meadow in the street: " .. common)
-	check((found.Wallweed or 0) > 4 and (found.Moss or 0) > 8, `weeds along the wall: {found.Wallweed} and {found.Moss} moss`)
+	check((found.Wallweed or 0) > 4 and (found.Joint or 0) > 6, `weeds along the wall: {found.Wallweed} and {found.Joint} tufts`)
 	local off = 0
 	for _, e in patches() do
 		if e.p.name == "Wallweed" and math.abs(e.p.x + 100) < 40 and e.p.z > 60 and math.min(math.abs(e.p.x + 100), math.abs(e.p.x + 102)) > 0.5 then off += 1 end

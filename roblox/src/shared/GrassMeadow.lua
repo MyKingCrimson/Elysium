@@ -38,10 +38,10 @@ local CFG = {
 	WeedScale = 1.12, -- weeds in wild places are this much larger
 }
 Meadow.CFG = CFG
--- the plants of GrassGround; FLAT = they lie on the ground, wind and feet do not move them
-local USED = { Trodden1 = true, Trodden2 = true, Mud1 = true, Mud2 = true, Joint = true, Wallweed = true, Moss = true, Reed = true,
+-- the plants of GrassGround; FLAT = they lie on the water, wind and feet do not move them
+local USED = { Trodden1 = true, Trodden2 = true, Joint = true, Wallweed = true, Reed = true,
 	ReedFar = true, Cattail = true, Sedge = true, Lily = true }
-Meadow.FLAT = { Mud1 = true, Mud2 = true, Moss = true, Lily = true }
+Meadow.FLAT = { Lily = true }
 
 -- Colours per grass set of GrassBiomes: deep, fresh, dry, seed heads, shade. tall = height factor, stands = how many
 -- patches of tall seed grass, weeds = how many weeds.

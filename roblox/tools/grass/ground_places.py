@@ -1,8 +1,24 @@
 """The four places of ground_scenes.py, with stand-in buildings. x to the right, y away from the viewer, z up, in studs."""
 import math, random
+import os
 from ground_scenes import *
 
 T = math.tau
+
+
+def six(k):  # the style thread's six tiles as one picture of 42 x 28 studs
+    from PIL import Image
+    out = os.path.join(PAINT, k + "-42.png")
+    if not os.path.exists(out):
+        a = [[Image.open(f"{LOOK}color/{k}_{c}{r}.png").convert("RGB") for c in "abc"] for r in "12"]; n = a[0][0].width; im = Image.new("RGB", (3 * n, 2 * n))
+        for j in (0, 1):
+            for i in (0, 1, 2): im.paste(a[j][i], (i * n, j * n))
+        im.save(out)
+    return out
+
+
+def painted(k, tint=(1, 1, 1), bump=.35): return material(f"{k}{tint}", tint, "ground", img=os.path.join(PAINT, "wide", k + ".png"), rimg=os.path.join(PAINT, "wide", k + "_rough.png"), bump=bump)
+def walls(k, tint, tile=14): return material(f"wall-{k}{tint}", tint, "wall", img=f"{LOOK}color/{k}.png", tile=(tile, tile), bump=.5)
 CANVAS, RED, BLUE = rgb(190, 172, 142), rgb(132, 58, 50), rgb(70, 82, 112)
 STONE, PALE, TIMBER = rgb(150, 142, 134), rgb(196, 186, 170), rgb(78, 56, 42)
 
@@ -36,6 +52,7 @@ def wheel(c, r, yaw, lean=0):
 
 
 def wagon(x, y, yaw):
+    before = len(bpy.context.scene.objects)
     M = Matrix.Translation((x, y, 0)) @ Matrix.Rotation(yaw, 4, "Z"); P = lambda a, b, c: tuple(M @ Vector((a, b, c)))
     pl, bm = material("crate", rgb(142, 106, 70), "plank", 1.3, rgb(116, 84, 56)), material("beam", TIMBER, "wood")
     box(P(0, 0, 2.7), (4.4, 10, .3), pl, yaw)
@@ -45,34 +62,32 @@ def wagon(x, y, yaw):
         for b in (-4.8, -1.6, 1.6, 4.8): box(P(s * 2.45, b, 3.5), (.26, .26, 2.1), bm, yaw, (0, s * .14))
     box(P(0, 5, 3.4), (4.4, .2, 1.3), pl, yaw); beam(P(0, -5, 2.4), P(0, -10.5, .4), .17, bm)
     for i, (a, b) in enumerate([(-1, 3), (1, 2.6), (-.9, .4), (1.1, -.2), (0, 1.8)]): blob(P(a, b, 3.5 + (.9 if i == 4 else 0)), 1.35, material("sack", rgb(164, 142, 104), "plain", 2), i, .62)
+    for ob in list(bpy.context.scene.objects)[before:]: ob["soft"] = True  # it rolls on: no weed grows round it
 
 
 def camp(mode):
     new = mode == "new"
-    FOG.update(col=rgb(206, 180, 164), dist=210, start=40, power=.95)
+    FOG.update(col=rgb(206, 180, 164), dist=230, start=55, power=.95)
     n = lambda x, y: .16 * math.sin(x / 3.1 + y / 7) + .12 * math.sin(y / 2.3 - x / 5) + .3 * math.sin(x / 17 + 1) * math.cos(y / 21)
-    mid = lambda y: 2 + 9 * math.sin((y + 8) / 95)
-    cut = lambda x, y: max(0, 1 - max(0, abs(x - mid(y)) - 7.2) / 1.0)
-    rut = lambda x, y: .22 * sum(math.exp(-((x - mid(y) - o) / .7) ** 2) for o in (-13.5, -9.6))
-    pools = [(-10.6, 6.5, 2.3, .5), (-7.6, 15.5, 1.7, .35), (-15.5, 2.5, 1.5, .4), (-12.8, 41, 2.6, .5), (17, 30, 2.4, .5)]
-    bowl = lambda x, y: sum(d * math.exp(-(((x - a) / r) ** 2 + ((y - b) / r / 1.9) ** 2) ** 2) for a, b, r, d in pools)
-    gh = lambda x, y: (n(x, y) + .3) * (1 - cut(x, y)) - 1.1 * cut(x, y) - rut(x, y) - (bowl(x, y) if new else 0)
-    mud = material("trodden", rgb(104, 82, 64), "mud", 1, rgb(74, 57, 46), bump=.55) if new else material("lawnsoil", rgb(98, 100, 60), "plain", 1, rgb(84, 80, 52))
-    edge = lambda y: 30 + 4 * math.sin(y / 13)
+    mid = lambda y: 16 + 9 * math.sin((y + 8) / 95)
+    cut = lambda x, y: max(0, 1 - max(0, abs(x - mid(y)) - 21.2) / 1.0)
+    rut = lambda x, y: .22 * sum(math.exp(-((x - mid(y) - o) / .7) ** 2) for o in (-28.5, -24.6))
+    gh = lambda x, y: (n(x, y) + .3) * (1 - cut(x, y)) - 1.1 * cut(x, y) - rut(x, y)
+    mud = painted("camp", (1.12, 1.08, 1.04)) if new else material("lawnsoil", rgb(98, 100, 60), "plain", 1, rgb(84, 80, 52))
+    edge = lambda y: 58 + 4 * math.sin(y / 13)
     sheet(lambda u, v: ((lambda y: (lambda x: (x, y, gh(x, y)))(-52 + (edge(y) + 52) * u))(-14 + 150 * v)), 210, 330, mud, use=("Trodden", .6, 0))
     sheet(lambda u, v: ((lambda y: (lambda x: (x, y, gh(x, y) + .02))(edge(y) + 80 * u))(-14 + 150 * v)), 50, 90, material("meadowsoil", rgb(84, 88, 50), "plain"), use=("Grass", 0, 0))
-    sheet(lambda u, v: (lambda y: (mid(y) + (u - .5) * 14, y, -.42 - .22 * (2 * u - 1) ** 2 + .05 * math.sin(u * 40 + y)))(-14 + 150 * v), 40, 220, material("cobble", rgb(142, 132, 124), "cobble", 1.25, rgb(104, 98, 98), bump=.8), use=("Paved", .7, 0))
-    for a, b, r, d in (pools if new else []): lathe([(-.05, r * 1.5), (0, r * 1.5)], material("puddle", rgb(74, 62, 54), "water", 3, rgb(60, 50, 46), .06, .04), (a, b, min(gh(a + r * 1.15 * math.cos(q * T / 12), b + r * 2.1 * math.sin(q * T / 12)) for q in range(12)) - .03), 24, soft=True).scale.y = 1.7
+    sheet(lambda u, v: (lambda y: (mid(y) + (u - .5) * 42, y, -.42 - .30 * (2 * u - 1) ** 2))(-14 + 150 * v), 40, 220, material("warroad", (1, 1, 1), "ground", img=six("war_road"), turn=lambda ma, X, Y: (ma("ADD", ma("SUBTRACT", X, ma("ADD", 16, ma("MULTIPLY", 9, ma("SINE", ma("DIVIDE", ma("ADD", Y, 8), 95), 0)))), 21), Y), bump=.6), use=("Paved", .7, 0))
     y = -13
     while y < 120:
         for s in (-1, 1):
-            l = R.uniform(1.7, 2.6); box((mid(y) + s * 7.35 + R.uniform(-.1, .1), y + l / 2, -.12 + R.uniform(-.06, .08)), (.95, l * .95, .95), material("kerb", rgb(136, 128, 120), "plain", 2), R.uniform(-.05, .05) - .09 * math.cos((y + 8) / 95), (0, R.uniform(-.06, .06)), .94)
+            l = R.uniform(1.7, 2.6); box((mid(y) + s * 21.4 + R.uniform(-.1, .1), y + l / 2, -.12 + R.uniform(-.06, .08)), (.95, l * .95, .95), material("kerb", rgb(136, 128, 120), "plain", 2), R.uniform(-.05, .05) - .09 * math.cos((y + 8) / 95), (0, R.uniform(-.06, .06)), .94)
         y += 2.15
     tent(-21.5, 13, -.95, 11, 13, 7.6, CANVAS); tent(-24, 33, -1.2, 12, 15, 8.4, RED); tent(-19, 52, -1.35, 11, 14, 7.8, CANVAS); tent(-33, 24, -.6, 12, 14, 8, BLUE, False)
-    tent(27, 40, 1.35, 12, 15, 8.4, CANVAS); tent(29, 62, 1.3, 12, 15, 8.2, RED); tent(-21, 72, -1.4, 12, 14, 8, CANVAS); tent(-36, 48, -1, 13, 16, 9, CANVAS)
-    wagon(18.2, 17, .28)
-    for a in ((13.6, 9.6), (15.6, 8.3), (15.2, 11)): barrel(*a, 0, 1, R.random())
-    barrel(11.9, 6.1, .85, .9, .7, (0, math.pi / 2)); crate(-13.6, 11.6, .1, 2.4, .3); crate(-15.8, 13.4, .1, 2.6, -.2); crate(-14.6, 12.4, 2.5, 2, .5)
+    tent(55, 40, 1.35, 12, 15, 8.4, CANVAS); tent(57, 62, 1.3, 12, 15, 8.2, RED); tent(-21, 72, -1.4, 12, 14, 8, CANVAS); tent(-36, 48, -1, 13, 16, 9, CANVAS)
+    wagon(9, 30, -.08)
+    for a in ((-17.6, 18.4), (-19.2, 20)): barrel(*a, 0, 1, R.random())
+    crate(-13.6, 11.6, .1, 2.4, .3); crate(-15.8, 13.4, .1, 2.6, -.2); crate(-14.6, 12.4, 2.5, 2, .5)
     bm = material("beam", TIMBER, "wood")
     for i in range(7):  # a rail along the meadow
         yy = 4 + i * 8; beam((edge(yy) - 2, yy, 0), (edge(yy) - 2 + R.uniform(-.2, .2), yy, 3.6), .24, bm)
@@ -85,9 +100,9 @@ def camp(mode):
     for i in range(5): beam((fire[0] + 1.1 * math.cos(i * 1.26), fire[1] + 1.1 * math.sin(i * 1.26), .2), (fire[0], fire[1], 1.3), .16, bm)
     for i in range(4): lathe([(0, .28), (.45, .4), (1.1 + .4 * i, .02)], glow("flame", rgb(255, 118, 38), 2.4), (fire[0] + .5 * math.cos(i * 2), fire[1] + .5 * math.sin(i * 2), .5), 6)
     l = bpy.data.lights.new("fire", "POINT"); l.energy, l.color, l.shadow_soft_size = 900, (1, .5, .2), .6; o = bpy.data.objects.new("fire", l); o.location = (*fire, 2.4); bpy.context.scene.collection.objects.link(o)
-    person(-13.4, 25, 0, -2.2, rgb(92, 70, 58), cape=rgb(80, 50, 46)); person(-7.6, 34, 0, .6, rgb(84, 88, 96)); person(15, 26.5, .2, 1, rgb(104, 84, 60)); person(7.5, 56, -.5, .1, rgb(90, 90, 100), cape=RED)
+    person(-13.4, 25, 0, -2.2, rgb(92, 70, 58), cape=rgb(80, 50, 46)); person(-8.4, 36, 0, .6, rgb(84, 88, 96)); person(4.4, 33, -.5, 1, rgb(104, 84, 60)); person(16, 62, -.5, .1, rgb(90, 90, 100), cape=RED)
     # Lumengard's gate and hall, pale in the mist
-    st, hall = material("gate", PALE, "brick", .4, rgb(176, 166, 154), bump=.2), material("hall", rgb(206, 200, 190), "plain", .05, bump=0)
+    st, hall = walls("king_stone", (.95, .92, .92)), material("hall", rgb(206, 200, 190), "plain", .05, bump=0)
     gx = mid(128)
     for s in (-1, 1):
         lathe([(0, 11), (6, 10), (50, 9.2), (52, 10.6), (58, 10.6)], st, (gx + s * 22, 134, 0), 16); lathe([(58, 11), (80, .2)], material("roof", rgb(92, 98, 116), "plain", .4), (gx + s * 22, 134, 0), 16)
@@ -102,7 +117,7 @@ def camp(mode):
     sheet(lambda u, v: (gx - 7.5 * math.cos(u * math.pi), 131 + 8 * v, 17 + 7.5 * math.sin(u * math.pi)), 20, 1, dark)
     for i in range(5): box((gx + (i - 2) * 6, 131, 49.4), (3.2, 3, 3), st)
     for k, (w, h) in enumerate([(90, 70), (62, 112), (38, 150), (22, 184)]): lathe([(0, w / 2), (h, w / 2 * .92), (h + 4, w / 2 * .98)], hall, (gx - 8, 330, 0), 10)
-    stage((-7.4, -11, 5.4), (-4.6, 22, 1.2), 60, (-.72, .3, .5), sunc=(1, .78, .54), power=6.5, amb=.8, expo=.2)
+    stage((-7.4, -11, 5.4), (-4.6, 22, 1.2), 60, (-.78, .42, .34), sunc=(1, .76, .5), power=8, sky=(rgb(112, 104, 146), rgb(222, 194, 170)), amb=1.15, expo=.22)
     put, count = instances(); g = grids(-50, -8, 46, 88)
     meadow(put, g, (-7.4, -11), lambda x, y: .7 + .5 * min(1, max(0, (x - edge(y)) / 9)))
     grow(put, g) if new else lawn(put, g)
@@ -112,7 +127,7 @@ def camp(mode):
 def house(s, x, y0, y1, h, wall, seed, jetty=.9, z=0):
     """A row house on side s (-1 left, 1 right); its front stands on x and looks at the street."""
     r = random.Random(seed); d = 14; ym, l = (y0 + y1) / 2, y1 - y0
-    ston, plas = material("base", STONE, "brick", 1.5, rgb(122, 114, 108), bump=.6), material("plaster%d" % (wall[1] * 99), wall, "plain", .9, mix(wall, (.3, .24, .2), .35), bump=.15)
+    ston, plas = (walls("king_stone", (1.0, .86, .68)) if z == 0 else walls("king_stone", (.78, .66, .62))), material("plaster%d" % (wall[1] * 99), wall, "plain", .9, mix(wall, (.3, .24, .2), .35), bump=.15)
     bm, glass = material("beam", TIMBER, "wood"), material("glass", rgb(50, 48, 58), rough=.2, bump=0)
     base = 9.4; hole = y0 + l * r.uniform(.3, .68); dw = 4.2
     box((x + s * d / 2, (y0 + hole - dw / 2) / 2, z + base / 2), (d, hole - dw / 2 - y0, base), ston); box((x + s * d / 2, (y1 + hole + dw / 2) / 2, z + base / 2), (d, y1 - hole - dw / 2, base), ston)
@@ -133,7 +148,7 @@ def house(s, x, y0, y1, h, wall, seed, jetty=.9, z=0):
             if r.random() < .6: box((fx + s * .05, yy, zz), (.3, 2, 2.9), glass); [box((fx - s * .12, yy + e * 1.45, zz), (.2, .9, 3), material("shutter", rgb(84, 92, 88), "plank", 1.5)) for e in (-1, 1)]
             elif r.random() < .6: beam((fx - s * .1, yy - 1.9, zz - 2), (fx - s * .1, yy + 1.9, zz + 2), .22, bm, 4)
     for i in range(int(l / 2.4) + 1): beam((x + s * .3, y0 + .5 + i * 2.4, z + base - .15), (fx - s * .5, y0 + .5 + i * 2.4, z + base - .15), .2, bm, 4)
-    rf = material("tiles", rgb(120, 72, 58), "plank", .8, rgb(98, 60, 52)); rh = 7 + 3 * r.random()
+    rf = material("tiles", rgb(120, 72, 58), "plank", .8, rgb(98, 60, 52)) if z == 0 else material("slate", rgb(96, 78, 100), "plank", .8, rgb(78, 64, 86)); rh = 7 + 3 * r.random()
     solid([(fx - s * 1.4, y0 - .5, z + h - .5), (fx - s * 1.4, y1 + .5, z + h - .5), (x + s * d * .5, y1 + .5, z + h + rh), (x + s * d * .5, y0 - .5, z + h + rh), (x + s * d, y0, z + h - .5), (x + s * d, y1, z + h - .5)], [(0, 1, 2, 3), (3, 2, 5, 4), (0, 3, 4), (1, 5, 2)], rf)
 
 
@@ -146,7 +161,7 @@ def street(mode):
     FOG.update(col=rgb(214, 186, 160), dist=170, start=36, power=.95)
     mid = lambda y: 1.5 * math.sin(y / 17) + 5 * math.sin(max(0, y - 20) / 52) ** 2
     gh = lambda x, y: .1 * math.sin(x / 2.2 + y / 5) + .07 * math.sin(y / 1.7 - x) - .34 * math.exp(-((x - mid(y)) / .8) ** 2) + .012 * abs(x - mid(y)) ** 1.5
-    sheet(lambda u, v: (lambda y: (lambda x: (x, y, gh(x, y)))(-16 + 40 * u))(-14 + 130 * v), 160, 300, material("cobble", rgb(150, 134, 118), "cobble", 1.5, rgb(112, 98, 88), bump=.9), use=("Paved", .2, 0))
+    sheet(lambda u, v: (lambda y: (lambda x: (x, y, gh(x, y)))(-16 + 40 * u))(-14 + 130 * v), 160, 300, material("backstreet", (1.0, .9, .76), "ground", img=six("yard"), bump=.6), use=("Paved", .2, 0))
     walls = [rgb(206, 186, 152), rgb(186, 156, 118), rgb(196, 176, 150), rgb(176, 140, 110)]
     for s in (-1, 1):
         y, i = -26, 0
@@ -183,9 +198,9 @@ def canal(mode):
     def bz(x, y):
         d = x - shore(y); up = min(3.2, max(0, -d) * .3) + .07 * math.sin(x * 1.3 + y) * (d < -1)
         return up if d < 0 else -min(3.4, d * .27)
-    sheet(lambda u, v: (lambda y: (lambda x: (x, y, bz(x, y)))(-27 + 40 * u))(-14 + 134 * v), 130, 260, material("bank", rgb(82, 72, 52), "mud", 1, rgb(58, 50, 40), bump=.5), use=("Bank", .3, 0))
-    solid([(-60, -60, 0), (150, -60, 0), (150, 420, 0), (-60, 420, 0)], [(0, 1, 2, 3)], material("canal", rgb(74, 26, 52), "water", 1, rgb(54, 19, 44), .16, .04), soft=True)
-    qu, cap = material("quay", rgb(164, 146, 134), "brick", .62, rgb(134, 118, 110), bump=.7), material("cap", rgb(186, 170, 156), "plain", 2)
+    sheet(lambda u, v: (lambda y: (lambda x: (x, y, bz(x, y)))(-27 + 40 * u))(-14 + 134 * v), 130, 260, painted("camp", (.8, .82, .72)), use=("Bank", .3, 0))
+    solid([(-60, -60, 0), (150, -60, 0), (150, 420, 0), (-60, 420, 0)], [(0, 1, 2, 3)], material("canal", rgb(56, 20, 38), "water", 1, rgb(42, 15, 32), .1, .035), soft=True)
+    qu, cap = walls("king_stone", (.80, .68, .64)), material("cap", rgb(186, 170, 156), "plain", 2)
     box((-34, 60, 3), (16, 160, 9), qu); 
     for i in range(38): box((-26.4, -14 + i * 3.6, 7.9), (2.2, 3.5, .9), cap)
     box((60, 90, 2), (30, 260, 11), qu); box((44.8, 90, 7.9), (2, 260, .9), cap)
@@ -236,7 +251,7 @@ def gz(x, y): return .9 * math.sin(x / 13 + 1) * math.cos(y / 17) + .35 * math.s
 
 def wood(mode):
     FOG.update(col=rgb(186, 184, 160), dist=150, start=34, power=.95)
-    sheet(lambda u, v: (lambda x, y: (x, y, gz(x, y)))(-60 + 120 * u, -14 + 170 * v), 150, 200, material("litter", rgb(92, 72, 48), "mud", 2.5, rgb(62, 54, 36), bump=.6) if mode == "new" else material("woodsoil", rgb(74, 80, 46), "plain", 1, rgb(58, 62, 38)), use=("Grass", 0, 0))
+    sheet(lambda u, v: (lambda x, y: (x, y, gz(x, y)))(-60 + 120 * u, -14 + 170 * v), 150, 200, painted("wood", (1.25, 1.2, 1.1)) if mode == "new" else material("woodsoil", rgb(74, 80, 46), "plain", 1, rgb(58, 62, 38)), use=("Grass", 0, 0))
     for i, (x, y, r, h) in enumerate([(-13, 15, 2.1, 34), (11.5, 23, 2.5, 38), (-4, 42, 2, 36), (24, 40, 2, 34), (-27, 34, 2.3, 36), (8, 62, 2.2, 38), (-19, 66, 2, 36), (30, 72, 2.4, 40), (-40, 58, 2, 34), (-6, 90, 2.2, 38), (17, 96, 2, 36), (-34, 92, 2.2, 38), (42, 100, 2.2, 38), (-14, 120, 2.2, 40), (28, 124, 2.2, 40), (4, 134, 2, 36), (-48, 124, 2, 36), (54, 60, 2, 36), (-56, 84, 2, 34)]): oak(x, y, r, h, i + 3)
     for i, (x, y, r) in enumerate([(5, 13, 1.5), (6.8, 14.6, .9), (-19, 27, 1.9), (17, 33, 1.4), (-9, 55, 2)]): blob((x, y, gz(x, y) + r * .1), r, material("rock", rgb(118, 116, 108), "plain", .8, rgb(82, 92, 58)), i, .7)
     person(1.5, 44, gz(1.5, 44), 2.9, rgb(88, 68, 52), cape=rgb(86, 58, 44))

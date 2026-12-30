@@ -1257,7 +1257,7 @@ end
 local function bladeCFrame(b, ax, az)
 	local mag = sqrt(ax * ax + az * az)
 	local base = CFrame.new(b.pos)
-	if mag < 1e-4 or b.still then -- still: mud, moss and lilies lie flat
+	if mag < 1e-4 or b.still then -- still: lilies lie flat
 		return base * b.yaw * b.lift
 	end
 	local axis = Vector3.new(az / mag, 0, -ax / mag) -- UP x lean direction

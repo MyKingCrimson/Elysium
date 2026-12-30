@@ -19,12 +19,13 @@ MESH = json.load(open(os.path.join(OUT, "..", "new.json")))
 lin = lambda c: tuple(v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4 for v in c)
 rgb = lambda r, g, b: (r / 255, g / 255, b / 255)
 mix = lambda a, b, t: tuple(p + (q - p) * t for p, q in zip(a, b))
+LOOK, PAINT = "/mnt/project-files/lumengard-look/", os.path.join(OUT, "..", "paint")
 FOG = dict(col=rgb(176, 164, 168), dist=150, start=26)
 R = random.Random(5)
 
 
 # ---- materials: one factory, so every surface melts into the same mist ---------------------------------------------
-def material(name, col, kind="plain", scale=1.0, col2=None, rough=.9, bump=.3):
+def material(name, col, kind="plain", scale=1.0, col2=None, rough=.9, bump=.3, img=None, tile=(42, 28), turn=False, rimg=None):
     key = f"{name}"
     if key in bpy.data.materials: return bpy.data.materials[key]
     m = bpy.data.materials.new(key); m.use_nodes = True
@@ -101,6 +102,24 @@ def material(name, col, kind="plain", scale=1.0, col2=None, rough=.9, bump=.3):
         q2 = node("ShaderNodeMath", operation="ADD"); L.new(g, q2.inputs[0]); L.new(q.outputs[0], q2.inputs[1]); height = q2.outputs[0]
         n = node("ShaderNodeMapRange"); L.new(f, n.inputs[0]); n.inputs[1].default_value, n.inputs[2].default_value, n.inputs[3].default_value, n.inputs[4].default_value = .56, .66, .85, .16
         L.new(n.outputs[0], bs.inputs["Roughness"])
+    elif kind in ("ground", "wall"):  # one of our painted pictures at its real size; col = what it is multiplied by
+        geo, sep, cb = node("ShaderNodeNewGeometry"), node("ShaderNodeSeparateXYZ"), node("ShaderNodeCombineXYZ"); L.new(geo.outputs["Position"], sep.inputs[0])
+        def ma(op, x, y):
+            n = node("ShaderNodeMath", operation=op)
+            for i, q in enumerate((x, y)):
+                if hasattr(q, "links"): L.new(q, n.inputs[i])
+                else: n.inputs[i].default_value = q
+            return n.outputs[0]
+        X, Y, Z = sep.outputs
+        if kind == "wall":
+            sn = node("ShaderNodeSeparateXYZ"); L.new(geo.outputs["True Normal"], sn.inputs[0]); X, Y = ma("ADD", ma("MULTIPLY", X, sn.outputs[1]), ma("MULTIPLY", Y, sn.outputs[0])), Z
+        elif turn: X, Y = turn(ma, X, Y)
+        L.new(ma("DIVIDE", X, tile[0]), cb.inputs[0]); L.new(ma("DIVIDE", Y, tile[1]), cb.inputs[1])
+        def pic(path, space):
+            t = node("ShaderNodeTexImage"); k = os.path.basename(path) + space; t.image = bpy.data.images.get(k) or bpy.data.images.load(path); t.image.name = k; t.image.colorspace_settings.name = space; t.interpolation = "Cubic"; L.new(cb.outputs[0], t.inputs[0]); return t.outputs[0]
+        n = node("ShaderNodeMix", data_type="RGBA", blend_type="MULTIPLY"); n.inputs[0].default_value = 1; n.clamp_result = False
+        L.new(pic(img, "sRGB"), n.inputs[6]); n.inputs[7].default_value = (*col, 1); c = n.outputs[2]; height = pic(img, "Non-Color")
+        if rimg: L.new(pic(rimg, "Non-Color"), bs.inputs["Roughness"])
     elif kind == "water":
         c = mixc(ramp(noise(.12, 3), .4, .7), a, b); height = noise(.9, 3)
         bs.inputs["Specular IOR Level"].default_value = .6
@@ -324,7 +343,7 @@ def grow(put, g, eye=(0, -99)):
     """The new ground: exactly what GrassGround answers for this scene."""
     lit = lambda c, k: tuple(min(1, v * k) for v in c)
     for kind, x, y, z, w, h, turn, tone, own in plants(g):
-        if math.hypot(x - eye[0], y - eye[1]) < 6: continue  # in front of the lens
+        if math.hypot(x - eye[0], y - eye[1]) < (15 if kind in ("Dock", "Nettle") else 8): continue  # in front of the lens
         put(kind, x, y, z, w, h, math.pi - turn, (tone,) * 3 if own else lit(grasscol(x, y), 1.45 * tone))
 
 

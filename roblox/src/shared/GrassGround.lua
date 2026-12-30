@@ -5,6 +5,8 @@
 -- Used by GrassSystem and GrassRings. It knows no places: the map marks a piece of ground, this decides the rest.
 --
 -- For the map: give the ground piece the CollectionService tag "GroundUse" and the attribute Ground:
+-- Mud, moss, straw and puddles are painted into the ground's own picture (paint_ground_in_use.py): nothing thin lies
+-- on top of it that could flicker.
 --   "Trodden"  camps, yards, the sides of a cart road. Bare mud where people walk, pressed grass round it, and living
 --              grass and weeds only where no boot comes: against tents, walls, wheels and stacks, and along the meadow.
 --   "Paved"    streets and squares. Weeds only at the foot of walls, in corners, and in a few joints near them.
@@ -87,7 +89,6 @@ local function trodden(list, x, y, z, wear, rng, ask, inland)
 	if d and d < CFG.Clear then x += nx * (CFG.Clear - d) z += nz * (CFG.Clear - d) end -- beside the wall, not through it
 	if d then used -= 0.62 * (1 - d / CFG.Near * 0.75) end
 	if used > 0.7 then
-		if b < 0.12 then put(list, x, y, z, if c < 0.5 then "Mud1" else "Mud2", 3.4 + 2.6 * a, 0.16, turn, 0.9 + 0.2 * c, true) end
 		if b > 0.93 then put(list, x, y, z, "Trodden1", 1.6 + a, 0.26, turn, 0.72, false) end
 	elseif used > 0.4 then
 		if b < 0.8 then put(list, x, y, z, if c < 0.5 then "Trodden1" else "Trodden2", 2.7 + 1.1 * a, 0.42, turn, 0.8 + 0.1 * c, false) end
@@ -127,7 +128,6 @@ local function foot(list, taken, x, z, nx, nz, wear, rng, ask)
 		local tone = 0.88 + 0.2 * b
 		local kerb = not ask.wall(px + nx * 1.2, y + CFG.Kerb, pz + nz * 1.2, -nx, -nz, 2.6)
 		if kerb then k *= 0.6 end
-		put(list, qx, y, qz, "Moss", 1.7 + 1.1 * c, 0.14, face, tone, true)
 		-- a corner between two walls: nobody sweeps there
 		local corner = ask.wall(qx + nx * 0.4, y + 0.7, qz + nz * 0.4, tx, tz, 1.6) or ask.wall(qx + nx * 0.4, y + 0.7, qz + nz * 0.4, -tx, -tz, 1.6)
 		if corner and not kerb and a < 0.5 then
@@ -180,12 +180,12 @@ local function bank(list, x, y, z, wear, water, rng, ask)
 	if up < -CFG.Shallow then return end
 	local lean = (a - 0.5) * 1.2
 	if up < 0.25 then
-		if drift > 0.55 and b < 0.62 * quiet then
+		if drift > 0.62 and b < 0.62 * quiet then
 			local tall = 0.72 + 0.4 * c
 			local kind = if noise(x / 14, z / 14, 5.1) > -0.05 then "Reed" else "Cattail"
 			put(list, x, y - 0.1, z, kind, (if kind == "Reed" then 4.4 else 3) * (0.8 + 0.3 * a), (if kind == "Reed" then 6.6 else 5.2) * tall, lean, 0.88 + 0.2 * c, true)
 		elseif drift < 0.42 and up < -0.5 and b < 0.16 * quiet then
-			put(list, x, water + 0.03, z, "Lily", 3.4 + 2 * a, 0.26, turn, 0.9 + 0.2 * c, true)
+			put(list, x, water + 0.12, z, "Lily", 3.4 + 2 * a, 0.26, turn, 0.9 + 0.2 * c, true)
 		elseif up > -0.5 and b < 0.55 then
 			put(list, x, y - 0.1, z, "Sedge", 2.2 + 0.9 * a, 1.5 + 0.7 * c, turn, 0.85 + 0.2 * c, true)
 		end
@@ -238,7 +238,7 @@ end
 ---------------------------------------------------------------------------
 -- The real world: which pieces are marked, and what the rays find
 ---------------------------------------------------------------------------
-local KINDS = { "Trodden1", "Trodden2", "Mud1", "Mud2", "Joint", "Wallweed", "Moss", "Reed", "ReedFar", "Cattail", "Sedge", "Lily" }
+local KINDS = { "Trodden1", "Trodden2", "Joint", "Wallweed", "Reed", "ReedFar", "Cattail", "Sedge", "Lily" }
 Ground.KINDS = KINDS -- the meshes only this module uses
 
 local TAG = "GroundUse"
@@ -332,7 +332,7 @@ local function real(pieces, y0, y1, rest)
 	end
 	function ask.wall(x, y, z, dx, dz, reach)
 		local hit = workspace:Raycast(Vector3.new(x, y, z), Vector3.new(dx * reach, 0, dz * reach), around)
-		if not hit or boxes[hit.Instance] then return nil end
+		if not hit or boxes[hit.Instance] or not hit.Instance.Anchored then return nil end -- a cart rolls on: no weed grows round it
 		local n = hit.Normal
 		local flat = math.sqrt(n.X * n.X + n.Z * n.Z)
 		if flat < 0.5 then return nil end
