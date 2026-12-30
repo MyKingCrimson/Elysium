@@ -373,7 +373,7 @@ Status Dec 24: written and tested offline only (`roblox/ships/offline-tests/`). 
 
 | Service | Owner | Public API | Events | Config |
 | --- | --- | --- | --- | --- |
-| Ship numbers (data) | `ships/ShipConfig.lua` (`ReplicatedStorage.Ships.ShipConfig`) | `Hulls`, `HullOrder`, `Weapons`, `Sails`, `Upgrades`, `Slots`, `Stats`, `.hull(id)`, `.weapon(id)` | none | all of it |
+| Ship numbers (data) | `ships/ShipConfig.lua` (`ReplicatedStorage.Ships.ShipConfig`) | `Hulls` (six; `rowed` + `oarlock`: oars, no wind, no mast; `tiller`: no wheel; `sit`: how high she floats), `HullOrder`, `.stageName(id, sail)`, `.helmName(id)`, `Weapons`, `Sails`, `Upgrades`, `Slots`, `Stats`, `.hull(id)`, `.weapon(id)` | none | all of it |
 | Sailing (pure) | `ships/ShipSim.lua` | `new`, `step(state, input, sea, wind, dt)`, `toWorld`, `toShip`, `forward`, `pack`, `unpack` | none | `ShipConfig.Sim`, `.Sails` |
 | Gunnery (pure) | `ships/ShipGunnery.lua` | `aim`, `allowed`, `volley`, `at`, `lay`, `preview`, `hitShip`, `mounts` | none | `ShipConfig.Weapons` |
 | Damage (pure) | `ships/ShipDamage.lua` | `new`, `hit`, `weakPoint`, `wave`, `ram`, `tick`, `mend`, `repair`, `flags`, `mods` | none | `ShipConfig.Combat` |

@@ -6,7 +6,7 @@ window.dress=async(j,s)=>{const k=K,T=k.T,by={};j.traverse(q=>{by[q.name]=q});co
  for(const [n,c] of Object.entries(o.tone||{}))mat(n,m=>{m.material.color.setRGB(...c)});
  mat('Sail',m=>{m.receiveShadow=false});
  // what hides the bow or the horizon from the wheel is see-through, by the rule of ShipView.clear
- if(o.clear){const [up,back,bow,deck]=o.clear,inv=j.matrixWorld.clone().invert();j.traverse(m=>{const n=/^(Sail|Mast)/.exec(m.name)||/^(Sail|Mast)/.exec(m.parent?.name||'');if(!m.isMesh||!n)return;
+ if(o.clear){const [up,back,bow,deck]=o.clear,inv=j.matrixWorld.clone().invert();j.traverse(m=>{const n=/^(Sail|Mast|Bell)/.exec(m.name)||/^(Sail|Mast|Bell)/.exec(m.parent?.name||'');if(!m.isMesh||!n)return;
   const b=new T.Box3().setFromObject(m,true).applyMatrix4(inv),c=b.getCenter(new T.Vector3()),q=Math.min(1,Math.max(0,(back-c.z)/(back-bow)));if(c.z<back&&b.min.y<up+5&&b.max.y>up+(deck-up)*q){m.material=m.material.clone();m.material.transparent=true;m.material.opacity=n[1]=='Sail'?.22:.4;m.material.depthWrite=false;m.renderOrder=5}})}
  if(o.sails)mat('Sail',m=>{m.material.color.setRGB(...o.sails)});
  mat('Seam',m=>{m.material=new T.MeshBasicMaterial({color:o.seam||'#a9dcea'});m.castShadow=false});
@@ -21,4 +21,9 @@ window.dress=async(j,s)=>{const k=K,T=k.T,by={};j.traverse(q=>{by[q.name]=q});co
   for(let i=0;i<o.mist.n;i++){const a=r(i,1)*6.283,m=new T.Sprite(new T.SpriteMaterial({map:tx,color:o.mist.color,transparent:true,opacity:o.mist.a*(.6+.6*r(i,2)),depthWrite:false}));m.scale.set(120+110*r(i,3),26+26*r(i,4),1);m.position.set(Math.cos(a)*o.mist.b*(1+.5*r(i,5)),(o.mist.y||0)+4+10*r(i,6),Math.sin(a)*o.mist.l*(1+.2*r(i,5)));j.add(m)}}
  const L=window.lampU,ls=(o.lights||[]).map(([x,y,z,pw,r,c])=>{const l=new T.PointLight(new T.Color(c||'#ff8f45'),pw,r,1);l.position.set(x,y,z);j.add(l);return l});
  const work=await crewAboard(j,o.crew||[]);window.crewWork=work;
- const was=window.step2;window.step2=(t=0)=>{was(t);j.updateWorldMatrix(true,true);work(t);if(o.each)o.each(t)}};
+ mat('Furled',m=>{m.visible=false});if(o.scale)for(const [n,q] of Object.entries(o.scale))mat(n,m=>{m.scale.y*=q});
+ // oars and tiller move as in ShipView (ShipDeck.stroke, TillerTurn): row = { sail, rudder }
+ const cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),oar=(t,g,r,sd)=>{const u=(t/2.5)%1;let a=u<.5?u*2:2-u*2;a=a*a*(3-2*a);const wet=cl(u/.06)*cl((.5-u)/.06),p=cl(g)*cl(.7+.1*g-.7*r*sd);return[(.40-.76*a)*p,.17+(.19+.17*wet-.17)*p]};
+ const move=t=>{if(o.row)for(const [n,sd] of[['OarPort',-1],['OarStarboard',1]]){const m=by[n],[s,d]=oar(t,o.row.sail,o.row.rudder||0,sd);m.quaternion.setFromAxisAngle(new T.Vector3(0,1,0),sd*s).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),-sd*d))}
+  if(o.helm&&by.Tiller)by.Tiller.rotation.y=-.45*o.helm};
+ const was=window.step2;window.step2=(t=0)=>{was(t);move(t);j.updateWorldMatrix(true,true);work(t);if(o.each)o.each(t)}};

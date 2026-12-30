@@ -9,7 +9,7 @@ const game=fs.readFileSync('game.js','utf8').replace("uniform vec2 gridC;uniform
 for(const name of process.argv.slice(2)){const s={...S[name]};
 // the fine water is 256 studs wide: its middle is the middle of the voyage, or the ship sails out of it. She rides on the game's own ShipSim (ride.luau).
 {const g=s.ship,m=g.v*(s.long||0)/2;s.cx=s.cx??g.x+Math.cos(g.yaw)*m;s.cz=s.cz??g.z-Math.sin(g.yaw)*m;if(m+48>126)console.log(name+': leaves the fine water')}
-s.ride=execFileSync(process.env.HOME+'/w/luau/luau',['-O2','ride.luau','-a',s.ship.x,s.ship.z,s.ship.yaw,s.ship.v,s.t,s.long||1,s.rough||1].map(String),{cwd:process.env.HOME+'/w'}).toString().trim().split('\n').map(l=>l.split(' ').map(Number));
+s.ride=execFileSync(process.env.HOME+'/w/luau/luau',['-O2','ride.luau','-a',s.ship.x,s.ship.z,s.ship.yaw,s.ship.v,s.t,s.long||1,s.rough||1,s.rides||'Jaeger'].map(String),{cwd:process.env.HOME+'/w'}).toString().trim().split('\n').map(l=>l.split(' ').map(Number));
 const p=await b.newPage();await p.exposeFunction('bakeCrew',j=>{fs.writeFileSync(name+'.crew.json',j);execFileSync('python3',[BAKE,name+'.crew.json',name+'.crew']);return fs.readFileSync(name+'.crew').toString('base64')});p.on('pageerror',e=>console.log('ERR',e.message));p.on('console',m=>{if(m.type()=='error')console.log(m.text().slice(0,500))});
 // the closing fog takes the sky with it (hz.w), as Roblox's Atmosphere does
 await p.route('**/scene.js*',async r=>r.fulfill({contentType:'text/javascript',body:fs.readFileSync('scene.js','utf8').replace('smoothstep(.17,-.01,d.y)*.75','mix(smoothstep(.17,-.01,d.y)*.75,smoothstep(.95+.6*step(.99,hz.w),.02,d.y)*.97,hz.w)')}));

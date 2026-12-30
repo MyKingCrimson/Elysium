@@ -12,7 +12,7 @@ import fleet
 from meshkit import V, bez, rotx
 from yard import PI, Ship, ring
 
-OLIVE = (.42, .49, .34)
+OLIVE = (.27, .32, .23)
 
 
 def lines(id):

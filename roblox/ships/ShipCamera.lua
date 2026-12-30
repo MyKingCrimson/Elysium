@@ -9,6 +9,7 @@ local ShipSim = require("./ShipSim")
 local exp, clamp, abs, sin, cos, rad, pi = math.exp, math.clamp, math.abs, math.sin, math.cos, math.rad, math.pi
 
 local CFG = {
+	SmallShip = 65, -- studs: behind anything shorter the camera comes nearer, or a skiff is a speck
 	Up = 36, Back = 30, SideUp = 32, Fov = 70, Ease = 3.5, RollShare = 0.22, AboveSea = 7, AimZoom = 0.8,
 	FightSeconds = 9, -- how long a foe counts as "the foe" after the last hit given or taken
 	HoldSeconds = 3, -- and how long after a hit taken the camera keeps it in the picture
@@ -91,8 +92,8 @@ function ShipCamera.frame(c: Cam, now: number, dt: number, v: View): (number, nu
 	local function stand(): (number, number, number)
 		local yaw = c.yaw + look.yaw
 		local broad = abs(sin(look.yaw))
-		local back = (hull.length * 0.62 + CFG.Back + ShipSim.stage(v.sail, "cameraBack")) * (1 - 0.35 * broad) * (v.aiming and CFG.AimZoom or 1) * (1 + CFG.Wider * c.wide)
-		local up = (CFG.Up + (CFG.SideUp - CFG.Up) * broad) * math.max(hull.length / 100, 0.4)
+		local back = (hull.length * 0.62 + CFG.Back * clamp(hull.length / CFG.SmallShip, 0.4, 1) + ShipSim.stage(v.sail, "cameraBack")) * (1 - 0.35 * broad) * (v.aiming and CFG.AimZoom or 1) * (1 + CFG.Wider * c.wide)
+		local up = (CFG.Up + (CFG.SideUp - CFG.Up) * broad) * math.max(hull.length / 100, 0.3)
 		return pose.x + sin(yaw) * back, c.y + up + math.min(hull.length * CFG.PeekUp, CFG.PeekMax) * c.peek - back * math.tan(lean), pose.z + cos(yaw) * back
 	end
 

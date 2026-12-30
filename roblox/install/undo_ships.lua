@@ -87,7 +87,7 @@ table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.AdminClient',
 			{ text = "Mend", width = 80, onClick = function() call("Ship", "mend") end },
 			{ text = "Whirlpool", width = 100, onClick = function() call("Ship", "whirl") end },
 			{ text = "Clear all", width = 100, onClick = function() call("Ship", "clear") end },
-		}, 49)
+		}, 41 + #shipConfig.HullOrder)
 	end
 	-- [ElysiumShips] the ship's company, a tab of its own: every hull, officer and part in CompanyData is listed by itself
 	local okCrew, company = pcall(function() return require(game:GetService("ReplicatedStorage"):WaitForChild("Ships", 20):WaitForChild("CompanyData", 20)) end)

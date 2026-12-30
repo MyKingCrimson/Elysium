@@ -186,7 +186,7 @@ function ShipView.new(id: number, hullId: string): any
 	for _, p in model:GetDescendants() do
 		if p:IsA("BasePart") then
 			p.Anchored = true
-			local mast = string.find(p.Name, "^Mast") ~= nil or p:GetAttribute("Falls") == true
+			local mast = string.find(p.Name, "^Mast") ~= nil or string.find(p.Name, "^Bell") ~= nil or p:GetAttribute("Falls") == true
 			if string.find(p.Name, "^Sail") or string.find(p.Name, "^Mark") then
 				table.insert(hiding, { part = p, rel = p.CFrame, size = p.Size, most = CFG.ClearSail, now = 0, drawn = 0 })
 			elseif mast then

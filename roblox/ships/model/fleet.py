@@ -92,11 +92,15 @@ def bellboat():
     for f in ((-6.4, 1.6, 13.5), (6.4, 1.6, 13.5), (0, 1.6, -2.5)): s.spar(f, top + V(f[0] * .06, .6, 0), .55, s.m("MastLegs", "wood_hull", 40))
     s.wood.tube([(-4.4, 9.6, 15.9), (4.4, 9.6, 15.9)], .28, 5)
     c = V(0, 13.4, 21.4)  # the bell, a mesh of its own: it goes down on its rope
-    b = s.m("Bell", "bone", 50, (.52, .41, .25)); b.pivot = c + V(0, 3.6, 0)
+    b = s.m("Bell", "copper", 50, (.50, .36, .20)); b.pivot = c + V(0, 3.6, 0)
     b.loft([ring(c + V(0, y, 0), r, 12) for y, r in ((3.6, .3), (3.4, 1.4), (2.4, 2.5), (.6, 3.1), (-2.2, 3.5), (-2.6, 3.8), (-3.0, 3.8), (-3.0, 3.3))])
     for y, r in ((2.4, 2.56), (-.8, 3.36)): b.loft([ring(c + V(0, y + d, 0), r + .1, 12) for d in (-.16, .16)], capends=False)
     bl = s.m("BellGlow", "glow", 20)
-    for a in np.arange(0, 6.2, PI / 3): bl.box(c + V(math.cos(a) * 3.05, 1.0, math.sin(a) * 3.05), (1.0, 1.0, .5), roty(PI / 2 - a))
+    for a in np.arange(PI / 6, 6.2, PI / 3):  # round panes, each in a thick bronze collar
+        n, w = V(math.cos(a), .14, math.sin(a)), V(-math.sin(a), 0, math.cos(a)); u = np.cross(w, n); p = c + V(math.cos(a) * 2.9, .75, math.sin(a) * 2.9)
+        disc = lambda r, o: [p + n * o + w * r * math.cos(t) + u * r * math.sin(t) for t in np.linspace(0, 2 * PI, 9)[:-1]]
+        b.loft([disc(.95, -.3), disc(.95, .22), disc(.62, .30), disc(.62, .1)], capends=False); bl.loft([disc(.64, .08), disc(.60, .2)])
+    b.uv = [[(q[0] * .45, q[1] * .45) for q in t] for t in b.uv]  # large plates, not scales
     s.line(c + V(0, 3.4, 0), top, .16); s.line(top, (0, 4.6, 5.6), .14)
     s.wood.tube([(-2.6, 4.4, 5.6), (2.6, 4.4, 5.6)], 1.0, 9); s.rope.tube([(-1.8, 4.4, 5.6), (1.8, 4.4, 5.6)], 1.35, 9)  # the windlass
     for sd in (1, -1):

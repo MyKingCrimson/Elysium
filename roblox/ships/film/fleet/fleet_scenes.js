@@ -18,7 +18,9 @@ const S=(m,o)=>G({n:50,c:6.4,model:m,shade:70,hull:HULL[m],...o});
 // side and up: where the camera stands from the wheel, in studs. Beside the mast, over the captain's shoulder, bow and horizon in view.
 const W=(m,g,z,y,side=11,up=17,d=16,o={})=>G({model:m,aboard:1,shade:200,hull:HULL[m],helm:[z*g+d,y*g+up,side,y*g+up*.55],at:[-z*g+45,side*.25],fov:68,az:75,el:44,hemi:5,dress:{lamp:'#ffb46a',tone:{Deck:[2.3,2.15,2]},crew:[A('BoatWoman',0,y*g,z*g+4,0,'helm'),...(o.alone?[]:[A('BoatCaptain',-6,y*g,z*g+2,.2,'officer')])]},...o.s});
 // the game's own camera at the wheel (ShipCamera): L = length over all in studs, straight behind, up = 36 studs per hundred, pitch -.2, 70 degrees. eye: [up, back] where a great ship needs her own.
-const C=(m,g,L,z,y,o={})=>{const [up,back]=o.eye||[36*Math.max(L/100,.4),L*.62+30],p=o.pitch||.2,h=HULL[m];return G({model:m,aboard:1,shade:Math.max(90,L*.9),hull:{...h,...o.hull},helm:[back,up,0,up-p*(back+100)],at:[100,0],fov:70,az:75,el:44,hemi:4.4,dress:{lamp:'#ffb46a',clear:[up,back,-L*.42,y*g],crew:[A('BoatWoman',0,y*g,z*g+4*(o.k||1),0,'helm'),...(o.crew||[])]}})};
+const C=(m,g,L,z,y,o={})=>{const [up,back]=o.eye||[36*Math.max(L/100,.3),L*.62+30*Math.min(1,Math.max(.4,L/65))],p=o.pitch||.2,h=HULL[m];return G({model:m,aboard:1,shade:Math.max(90,L*.9),hull:{...h,...o.hull},helm:[back,up,0,up-p*(back+100)],at:[100,0],fov:70,az:75,el:44,hemi:4.4,dress:{lamp:'#ffb46a',clear:[up,back,-L*.42,y*g],crew:[A('BoatWoman',0,y*g,z*g+4*(o.k||1),0,'helm'),...(o.crew||[])]}})};
+const O=(m,id,o)=>S(m,{shade:80,rides:id,hull:{...HULL[m],k:1,up:0},...o,dress:{lamp:'#ffb46a',window:'#ffc878',...o.dress}});
+const see=(m,id,L,z,y,d)=>{const c=C(m,1,L,z,y,{hull:{k:1,up:0}});return{...c,rides:id,dress:{...c.dress,window:'#ffc878',...d}}};
 module.exports={
  gside:G({helm:[-330,40,-330,60],at:[0,0],fov:44}),
  gbow:G({helm:[-330,16,-240,85],at:[-40,0],fov:52}),
@@ -41,5 +43,17 @@ module.exports={
  oakhelm:W('whiteoak',1.3,29,17,12,13,8),ironhelm:W('ironside',1.3,46,20,11,15),jaehelm:W('jaeger',1.3,35,20,14,17,8),
  bulhelm:W('bulwark',1.55,33.5,56.7,20,17,12),drahelm:W('drakewing',1.3,46,28,15,20),tithelm:W('titan',1.25,84,44,27,30,6,{s:{helm:[108,80,25,74]}}),
  ccoas:C('coaster',1.35,47,12.6,1.4,{hull:{l:22,b:8,low:-3}}),ccut:C('cutter',1.35,112,20,2.6),cjae:C('jaeger',1.3,243,35,20),
+ // class one on her own ShipSim (rides), people at the game's posts
+ one_skiff:O('skiff','Skiff',{helm:[-20,9,-24,3.4],at:[0,0],fov:48,dress:{row:{sail:.75},crew:[A('Fisher',0,1.02,-.8,P,'row',{hold:{hull:'Skiff',sail:.75,rudder:0}})]}}),
+ one_coaster:O('coaster','Coaster',{helm:[-31,10,-38,14.5],at:[1,0],fov:62,dress:{crew:[A('BoatWoman',0,1.9,16,0,'tiller',{hold:{hull:'Coaster',sail:3,rudder:0}}),A('Fisher',4.4,1.9,-5.6,-.6,'look'),A('BayMender',0,3.95,-15.2,.1,'look',{ph:.4})]}}),
+ one_bell:O('bellboat','BellTender',{helm:[42,7,-46,19],at:[4,0],fov:56,dress:{crew:[A('BoatCaptain',0,2.2,16.6,0,'tiller',{hold:{hull:'BellTender',sail:1,rudder:0}}),A('SeWright',-6.6,2.2,3.2,P/2,'rail'),A('SeCaller',0,2.2,-17.4,0,'look')]}}),
+ // the same three from the captain's own place, straight behind (ShipCamera)
+ see_skiff:see('skiff','Skiff',27,-.8,1.02,{row:{sail:.75},crew:[A('BoatWoman',0,1.02,-.8,P,'row',{hold:{hull:'Skiff',sail:.75,rudder:0}})]}),
+ see_coaster:see('coaster','Coaster',45,16,1.9,{crew:[A('BoatWoman',0,1.9,16,0,'tiller',{hold:{hull:'Coaster',sail:3,rudder:0}}),A('Fisher',-4.6,1.9,1.4,P/2,'rail'),A('BayMender',0,3.95,-15.2,.1,'look')]}),
+ see_bell:see('bellboat','BellTender',51,16.6,2.2,{crew:[A('BoatWoman',0,2.2,16.6,0,'tiller',{hold:{hull:'BellTender',sail:1,rudder:0}}),A('SeWright',-6.6,2.2,3.2,P/2,'rail'),A('SeCaller',0,2.2,-17.4,0,'look')]}),
  ctit:C('titan',1.25,601,84,44,{eye:[91,124],pitch:.12,k:2,crew:TCREW}),
 };
+
+// films of class one: N=120 frames, five seconds; two strokes, and the coaster going past
+{const E=module.exports,go=(k,v,o={})=>({...E[k],...o,long:5,ship:{...E[k].ship,v}});
+ E.film_skiff=go('one_skiff',12);E.film_coaster=go('one_coaster',24);E.film_bell=go('one_bell',15)}

@@ -26,6 +26,10 @@ Round 4: the bulwark's keep 18% lower (gallery at y 56) and her courses end high
 
 Round 5: the user wants the camera in the MIDDLE (Dec 24). `ShipCamera`: straight behind, up 36 studs per 100 of length, never to the side; `ShipView.clear` makes sails and masts between the captain and the bow see-through (parts named Sail*, Mark*, Mast*: keep those names, and let each sail be its own mesh). The scenes ccoas, ccut, cjae use exactly that camera. The Titan needs an eye of her own (91 up, 124 astern of her middle, pitch -.12), under the ribs: ShipConfig entry owed. Her three masts before the wheel stand on two legs, her ribs stand parallel as one vault with the last three a little wider, her skull sits 5 studs lower than at first (round 6). Working ships' deck picture: `shipdeck` in finish.py, calmer.
 
+## Class one, Dec 30: ready for the game, offline only
+Skiff 27, Orchard coaster 45, bell tender 51 studs: models with fits, far version and wreck (`game.py`), hulls in `ShipConfig`, decks and tillers in `ShipDeck`, posts in `Muster`, prices in `CompanyData`. The skiff is rowed: no wind, no mast. Pictures `ships/fleet/class-1/` in the project files (`../film/fleet/`: scenes `one_*`, `see_*`, `film_*`, `bench.js`, `class_sheets.py`). Own proposals: numbers, prices, rowing. Not there yet: lowering the bell (waits for the diving thread).
+Turning back at the whirlpool, last point sure from every side at full sail (every sail set): skiff 1000 (760), coaster 800 (680), bell tender 1040 (860), longship 660 (680), white-oak 840 (780), Jaeger 760 (740). The captain's chart counts nine sides of twelve: coaster 760 (620).
+
 ## Next, in this order
 1. The user's word on round 2 (also: earn one of the eleven ghostwood ships, or finish a twelfth) and the critic's on round 3.
 2. After the user's yes: fits and exchangeable parts, damage and wrecks, levels of detail, ShipConfig (hulls, posts, decks, harbour depth); tell the leviathan thread the final lengths.
