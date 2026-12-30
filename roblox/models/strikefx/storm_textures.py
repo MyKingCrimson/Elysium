@@ -118,11 +118,10 @@ def wedge(s, p, q, h, t):
 
 
 def mark():
-    """What a light hit leaves hanging: one wedge of the storm's sign, splintered at its tail."""
-    rng = np.random.default_rng(2); s = Sheet(256, 512); wedge(s, (128, 24), (128, 280), 44, 13)
-    s.line(np.array([[128, 250], [104, 322], [150, 372], [120, 506]], float), 22, 2)
-    for x, y, a in ((108, 322, -1), (148, 372, 1)): s.line(np.array([[x, y], [x + a * 44, y + 40], [x + a * 50, y + 92]], float), 9, .6)
-    save('storm_mark.png', edges(light(s.mask(), 2, 7, .6, .35), .05, .02))
+    """What a light hit leaves hanging: one wedge of the storm's sign, bent once like a bolt, with one sharp point."""
+    s = Sheet(256, 512); wedge(s, (128, 20), (128, 300), 44, 14)
+    s.line(np.array([[128, 285], [112, 345], [136, 382], [124, 508]], float), 24, .6)
+    save('storm_mark.png', edges(light(s.mask(), 2, 7, .6, .35), .05, .01))
 
 
 def cut():
@@ -147,8 +146,8 @@ def scorch():
     s = Sheet(1024, 1024); k = 5.4
     at = lambda x, y: (512 + x * k, 512 + y * k)
     for m in (1, -1):
-        wedge(s, at(20 * m, -80 * m), at(-24 * m, 6 * m), 17 * k, 5.5 * k); wedge(s, at(60 * m, -52 * m), at(44 * m, -22 * m), 12 * k, 4 * k); wedge(s, at(74 * m, -14 * m), at(50 * m, -2 * m), 11 * k, 3.6 * k)
-    s.line(np.array([at(-26, 7), at(26, -7)]), 11 * k * .75, 11 * k * .75)
+        wedge(s, at(20 * m, -80 * m), at(-24 * m, 6 * m), 14 * k, 4.6 * k); wedge(s, at(60 * m, -52 * m), at(44 * m, -22 * m), 8 * k, 3 * k); wedge(s, at(74 * m, -14 * m), at(50 * m, -2 * m), 7.5 * k, 2.8 * k)
+    s.line(np.array([at(-26, 7), at(26, -7)]), 8.4 * k * .8, 8.4 * k * .8)
     m = s.mask(); rng = np.random.default_rng(12)
     inner = np.clip((blur(m, 9) - .72) * 9, 0, 1); crack = noise(rng, (1024, 1024), (16, 16), 4); crack = np.clip(1 - np.abs(crack - crack.mean()) / crack.std() * 5.5, 0, 1)
     save('storm_scorch.png', light(np.clip(m * (1 - inner) + inner * m * crack, 0, 1), 1.8, 8, .6, .3)) # light runs along the edges and in cracks: the middle is carved, not painted

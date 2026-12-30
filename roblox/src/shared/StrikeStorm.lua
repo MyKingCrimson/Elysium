@@ -86,7 +86,7 @@ local function zap(row: any, ends: Ends, look: Look): boolean
 end
 
 -- A picture lying on the ground, round its middle. size(t) = studs from the middle to its edge, or nil when it is over.
-local function onGround(picture: string, tint: Color3, emission: number, bright: number, z: number, foot: Vector3, normal: Vector3, size: (t: number) -> number?, alpha: (t: number) -> number, up: Vector3?)
+local function onGround(picture: string, tint: Color3, emission: number, bright: number, z: number, foot: Vector3, normal: Vector3, size: (t: number) -> number?, alpha: (t: number) -> number, up: Vector3?, deep: number?)
 	local link = kit.takeLink(kit.image(picture), tint, emission, z, 1)
 	link.beam.Brightness = bright
 	local x = if up then -up else around(math.random() * 2 * math.pi) -- up = the way the top of the picture points
@@ -102,7 +102,8 @@ local function onGround(picture: string, tint: Color3, emission: number, bright:
 			link.a0.WorldCFrame = CFrame.fromMatrix(at - x * far, x, y)
 			link.a1.WorldCFrame = CFrame.fromMatrix(at + x * far, x, y)
 			link.beam.FaceCamera = false
-			link.beam.Width0, link.beam.Width1 = far * 2, far * 2
+			local wide = far * 2 * (deep or 1)
+			link.beam.Width0, link.beam.Width1 = wide, wide
 			link.beam.Transparency = NumberSequence.new(math.clamp(alpha(t), 0, 1))
 			link.beam.Enabled = true
 			return true
@@ -419,20 +420,20 @@ local function moveStones(row: any, m: Mark)
 end
 
 -- The storm's sign, burnt into the ground: it glows white, then violet, and stays as a dark print.
-local function sign(row: any, foot: Vector3, normal: Vector3, ahead: Vector3)
+local function sign(row: any, foot: Vector3, normal: Vector3, ahead: Vector3) -- ahead = where the top of the sign points
 	local C = row.Sign
 	if kit.host.level() >= C.CharFrom then
 		onGround("StormChar", C.Char, 0, 1, 0, foot, normal, function(t: number): number?
 			return if t < C.Stays then C.Size else nil
 		end, function(t: number): number
 			return lerp(1, lerp(C.CharAlpha, 1, math.max(0, t / C.Stays - 0.55) / 0.45), math.min(1, t / 0.12))
-		end, ahead)
+		end, ahead, C.Deep)
 	end
 	onGround("StormScorch", row.Tint, if kit.isNight() then 1 else C.Emission, C.Bright, 0.05, foot + normal * 0.03, normal, function(t: number): number?
 		return if t < C.Glow then C.Size else nil
 	end, function(t: number): number
 		return if t < 0.06 then 1 - t / 0.06 else 1 - (1 - t / C.Glow) ^ 1.4
-	end, ahead)
+	end, ahead, C.Deep)
 end
 
 local function sprinkle(row: any, name: string, foot: Vector3, count: number, out: number, up: number, size: number)
@@ -467,6 +468,7 @@ local function hang(row: any, m: Mark, root: BasePart, info: HitInfo, cut: Vecto
 	local links = { kit.takeLink(picture, row.Tint, if night then row.GlowNight else row.GlowDay, 0.1, 1) }
 	if kit.host.level() >= 1 then links[2] = kit.takeLink(picture, row.ShadeTint, 0, 0, 1) end
 	local t0 = os.clock()
+	local spark = t0 + K.Sparks
 	kit.host.run({
 		step = function(now: number): boolean
 			if root:IsDescendantOf(workspace) then mine.last = root.Position end
@@ -488,6 +490,10 @@ local function hang(row: any, m: Mark, root: BasePart, info: HitInfo, cut: Vecto
 			end
 			local at = place(row, mine) + UP * (0.05 * math.sin(now * 2.2 + n * 2))
 			local half = lean * (K.Long * size / 2)
+			if now >= spark and not called then
+				spark = now + K.Sparks * lerp(0.7, 1.3, math.random())
+				kit.burst(row, { "Drip" }, at + half, lean, Vector3.zero, 1, 1)
+			end
 			for i, link in links do
 				local grow = if i == 1 then 1 else K.Shade
 				link.a0.WorldCFrame, link.a1.WorldCFrame = CFrame.fromMatrix(at - half * (0.5 + 0.5 * grow), lean, aside(lean)), CFrame.fromMatrix(at + half * (0.5 + 0.5 * grow), lean, aside(lean))
@@ -581,18 +587,18 @@ local function bolt(row: any, foot: Vector3, normal: Vector3, hung: { Hung }): {
 		table.insert(legs, { at, to + UP * 0.05 })
 	end
 	if not through then table.insert(legs, { crown, foot + UP * 0.05 }) end
-	local made: { { link: any, spec: any, leg: { Vector3 }, side: boolean } } = {}
+	local made: { { link: any, spec: any, from: number, to: number } } = {}
 	for i, leg in legs do
 		for _, spec in B.Layers do
 			if q < (spec.From or 0) then continue end
-			local link = kit.takeLink(kit.image(spec.Picture), spec.Tint, if night then spec.Night else spec.Day, spec.Z + (if i == 1 then B.Front else 0), 1) -- the trunk stands before the cloud, the prongs behind the one they strike
+			local link = kit.takeLink(kit.image(spec.Picture), spec.Tint, if night then spec.Night else spec.Day, spec.Z, 1)
 			link.beam.Brightness = spec.Bright
 			local x = unit(leg[2] - leg[1], UP)
 			local y = aside(x)
-			link.a0.WorldCFrame, link.a1.WorldCFrame = CFrame.fromMatrix(leg[1], x, y), CFrame.fromMatrix(leg[2], x, y)
+			link.a0.WorldCFrame, link.a1.WorldCFrame = CFrame.fromMatrix(leg[1] - x * 0.25, x, y), CFrame.fromMatrix(leg[2] + x * 0.25, x, y) -- a little over the bends: no gap and no cut edge
 			link.beam.FaceCamera = true
 			link.beam.CurveSize0, link.beam.CurveSize1 = 0, 0
-			table.insert(made, { link = link, spec = spec, leg = leg, side = i > 1 and #legs > 2 })
+			table.insert(made, { link = link, spec = spec, from = if i > 1 and #legs > 2 then B.Side else 1, to = if #legs > 2 then B.Side else 1 }) -- the trunk narrows into its prongs
 		end
 	end
 	local t0 = os.clock()
@@ -607,8 +613,8 @@ local function bolt(row: any, foot: Vector3, normal: Vector3, hung: { Hung }): {
 					link.beam.Enabled = false
 					continue
 				end
-				local wide = spec.Wide * (if e.side then B.Side else 1) * lerp(spec.Thin, 1, (1 - u) ^ 1.5)
-				link.beam.Width0, link.beam.Width1 = wide, wide
+				local wide = spec.Wide * lerp(spec.Thin, 1, (1 - u) ^ 1.5)
+				link.beam.Width0, link.beam.Width1 = wide * e.from, wide * e.to
 				link.beam.Transparency = NumberSequence.new(1 - (1 - spec.Alpha) * (1 - u) ^ 0.7)
 				link.beam.Enabled = true
 			end
@@ -711,7 +717,10 @@ local function land(row: any, info: HitInfo, m: Mark, s: any)
 		for i = 1, row.Plume[q] do kit.burst(row, { "Plume" }, foot + ahead * 3 + around(i * 2.4) * 0.8 + UP * 0.8, UP, Vector3.zero, 1, 1) end
 	end)
 	-- and the sign it leaves, read from where the blow came from
-	after(T.Sign, function() sign(row, foot, normal, ahead) end)
+	after(T.Sign, function()
+		local at = foot + ahead * row.Sign.Behind
+		sign(row, help.onSlope(foot, normal, at.X, at.Z), normal, ahead:Cross(UP)) -- lies across their view, behind the one who was struck
+	end)
 	m.falling = now
 	for _, stone in m.stones do
 		if stone.slab then continue end
@@ -737,26 +746,6 @@ local function land(row: any, info: HitInfo, m: Mark, s: any)
 		end,
 		done = function() end,
 	})
-	-- the last word: what is left of the storm comes down once more, thin and quiet, into the blade that called it
-	local blade = if info.attacker then blades[info.attacker] else nil
-	if blade and q >= 1 then
-		local R = row.Return
-		kit.host.run({
-			step = function(t: number): boolean
-				if t - now < R.After then return true end
-				if blade.a1:IsDescendantOf(workspace) then
-					local sky = foot + UP * row.Power.Sky + (blade.a1.WorldPosition - foot) * FLAT * 0.4
-					zap(row, function(): (Vector3?, Vector3?)
-						if not blade.a1:IsDescendantOf(workspace) then return nil, nil end
-						return sky, blade.a1.WorldPosition:Lerp(blade.a0.WorldPosition, 0.25)
-					end, { Wide = R.Wide, Life = R.Life, Grow = 0.2, Hold = 0.45, Bright = R.Bright, Tip = 0.8 })
-					chargeBlade(row, info.attacker :: Model, 1)
-				end
-				return false
-			end,
-			done = function() end,
-		})
-	end
 	-- the picture: one hard moment, then the light comes back
 	local flash = if info.bright then 1 else 0
 	local seen = share(row, foot, info)
