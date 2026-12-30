@@ -249,6 +249,13 @@ Config.Heart = {
 	Count = { 4, 8, 16, 24 }, Texture = 64, Range = 260, Fade = 60, Core = 0.5, Pale = 0.5, Soft = 0.42, Bright = 0.62, Day = 0.2, Pulse = 0.05, Beat = 1.05, Lift = 1.5, Pull = 0.35, Beside = 0.4,
 }
 
+-- The surface Sunless Sea is pitch black at every hour. From and Full = share of its region at the eye where that begins and is whole, Left = what stays of red, green and blue,
+-- Neon = how black it must be to go back to the engine's light, and to leave it (SeaRender).
+Config.Dark = { From = 0.45, Full = 0.9, Left = { 0.03, 0.04, 0.055 }, Neon = { 0.85, 0.95 } }
+
+-- Burning whale oil on the water (SeaRender.shine). Light = its colour, Pale = how far the water's own colour is washed out under it, Gain and Sheen = how much of it dark water throws back.
+Config.Fire = { Light = { 1, 0.13, 0.035 }, Pale = 0.85, Gain = 1.5, Sheen = 0.02 }
+
 -- Looking into the water (SeaClear). The water's own colour comes first; what is below is only hinted at.
 -- Rings = how many of the finest rings let the eye through, per quality level (each ring doubles the 128 studs of the first),
 -- Most = how clear straight down, Open = share of it left over the open deep, Flat and Steep = cosines of the view between closed and open, Rim = where it starts to close towards the edge, Storm = share a storm takes away,
@@ -261,6 +268,7 @@ Config.Clear = {
 	Rings = { [0] = 1, 1, 2, 2 }, Most = 0.54, Open = 0.64, Flat = 0.1, Steep = 0.62, Rim = 0.3, Storm = 0.5, Drift = { 46, 5, 0.35 }, Drop = 400, Floor = -230, Tone = 0.75,
 	Reach = { detail = { day = 62, night = 22, open = 0.4, storm = 0.5 }, shape = { day = 90, night = 50, open = 0.62, storm = 0.4 }, light = { day = 45, night = 72, open = 0.95, storm = 0.3 } },
 	Shape = 0.3, Dim = 0.4, Unlit = 0.42, Dusk = { 5.4, 7 }, Glow = 0.4, Cluster = { 34, 0.12 }, Violet = 0.55, Breath = { 90, 6 }, Spots = 24, Slide = 1.5, Halo = 0.85, Shine = 0.86, Gloom = 1, Veil = { 0.34, 0.35 }, Feather = { 2, 0.1 }, Bend = 0.3, Through = 0.48, FromBelow = 0.55,
+	Hull = { 12, 46 }, -- studs from a ship's sides: closed up to the first, as clear as anywhere from the second
 }
 
 -- Light painted into the water's colours (SeaLight). Sky = strength of the mirrored sky and SkyMost its limit, Rough = ripples too small for the grid, Wet = in the hardest rain: that roughness, and how much of the mirrored sky and of the sun's road is lost,
@@ -3402,6 +3410,7 @@ function SeaSurface.new(layout: Layout, palette: Palette)
 		alpha = table.create(count, 1), shelf = zeros(), shut = zeros(), window = nil :: number?, under = { 0, 0, 0 }, below = {} :: { any }, night = 0, still = 0, -- how closed the water is, how near its floor, how much a whirlpool closes it, the dark behind it; set by the client: half the width of the clear water, what swims below, the dark hours, the height of still water
 		clear = zeros(), low = zeros(), time = 0, -- how much the floor shows, how deep in a trough, the moment worked out
 		air = nil :: any, eye = nil :: { number }?, -- set by the client: SeaLight.air() and the camera's place
+		dark = 0, left = { 1, 1, 1 }, shine = nil :: ((number, number, number, number, number, number) -> (number, number))?, flare = zeros(), -- set by the client: how black it is here, what that leaves of each colour, the firelight (SeaRender.shine); flare = its strength on the foam
 		foam = zeros(), light = zeros(), up = zeros(), -- up: what raise added at each corner
 	}, SeaSurface)
 end
@@ -3436,7 +3445,8 @@ end
 
 local REEF = Config.Reef
 -- Moves the grid under the camera. Returns true when it jumped (the caller then moves its parts as well).
-function SeaSurface.follow(self: any, x: number, z: number): boolean
+-- rest, if given, is called between corners and may yield, so that a long jump can be spread over frames (sea_jump)
+function SeaSurface.follow(self: any, x: number, z: number, rest: (() -> ())?): boolean
 	local cx, cz = floor(x / self.step + 0.5) * self.step, floor(z / self.step + 0.5) * self.step
 	if cx == self.cx and cz == self.cz and self.places[1] then
 		return false
@@ -3484,6 +3494,9 @@ function SeaSurface.follow(self: any, x: number, z: number): boolean
 				place.bed = ground(px, pz) or place.bed
 			end
 			spot = { place, look, self.level[i] <= 2 }
+			if rest then
+				rest()
+			end
 		end
 		kept[id] = spot
 		self.places[i], self.looks[i] = spot[1], spot[2]
@@ -3680,7 +3693,25 @@ function SeaSurface.slope(self: any, a: number, z1: number)
 	self:shade(a, z1)
 end
 
-local CLEARING = Config.Clear
+local CLEARING, FIRE = Config.Clear, Config.Fire
+
+-- Beside a hull the water is closed: 1 at her planks, 0 where it is as clear as anywhere.
+local function besideHull(ships: { any }, x: number, z: number): number
+	local from, to = CLEARING.Hull[1], CLEARING.Hull[2]
+	local most = 0
+	for _, ship in ships do
+		local dx, dz = x - ship.x, z - ship.z
+		local reach = (ship.length + ship.beam) * 0.5 + to
+		if dx * dx + dz * dz < reach * reach then
+			local ax, az = -math.sin(ship.yaw), -math.cos(ship.yaw) -- the bow looks along -Z
+			local ahead = max(math.abs(dx * ax + dz * az) - ship.length * 0.5, 0)
+			local side = max(math.abs(dx * az - dz * ax) - ship.beam * 0.5, 0)
+			most = max(most, 1 - smooth((sqrt(ahead * ahead + side * side) - from) / (to - from)))
+		end
+	end
+	return most
+end
+
 -- Bright water has to stay closed enough to be that bright over the dark behind it.
 local function closedFor(r: number, g: number, b: number, under: { number }): number
 	return max((r - under[1]) / (1 - under[1]), (g - under[2]) / (1 - under[2]), (b - under[3]) / (1 - under[3]))
@@ -3722,6 +3753,8 @@ function SeaSurface.shade(self: any, a: number, z1: number)
 	local alpha, shelf, shut, window, under, night = self.alpha, self.shelf, self.shut, self.window, self.under, self.night
 	local gx, gz, living = self.gx, self.gz, self.palette.living
 	local spots = spotsFor(self.below, self.still)
+	local ships, shine, flare = self.ships, self.shine, self.flare
+	local kr, kg, kb = self.left[1], self.left[2], self.left[3]
 	for i = a, z1 do
 		if Y[i] == SUNK then
 			continue
@@ -3733,7 +3766,8 @@ function SeaSurface.shade(self: any, a: number, z1: number)
 			-- seen from below: day falls through, and nothing is mirrored
 			local k = 0.35 + 0.4 * thin[i]
 			alpha[i] = if window and max(math.abs(gx[i]), math.abs(gz[i])) < window * 0.95 then CLEARING.FromBelow else 1
-			R[i], G[i], B[i] = WR[i] + (look[10] - WR[i]) * k, WG[i] + (look[11] - WG[i]) * k, WB[i] + (look[12] - WB[i]) * k
+			R[i], G[i], B[i] = (WR[i] + (look[10] - WR[i]) * k) * kr, (WG[i] + (look[11] - WG[i]) * k) * kg, (WB[i] + (look[12] - WB[i]) * k) * kb
+			flare[i] = 0
 			continue
 		end
 		vx, vy, vz = vx / m, vy / m, vz / m
@@ -3760,13 +3794,17 @@ function SeaSurface.shade(self: any, a: number, z1: number)
 			g += (one[2] + (two[2] - one[2]) * hue - g) * k
 			b += (one[3] + (two[3] - one[3]) * hue - b) * k
 		end
-		local a = 1
+		local a, by = 1, 0 -- how closed the water is here, how near a hull
 		local out = max(math.abs(gx[i]), math.abs(gz[i]))
 		if window and out < window then
 			local D = CLEARING.Drift
 			local patch = D[3] + (1 - D[3]) * smooth(math.noise(X[i] / D[1], (Z[i] + t * D[2]) / D[1], t / 14) * 1.6 + 0.55)
 			a = Clear.opacity(NX[i] * vx + NY[i] * vy + NZ[i] * vz, out / window, max(F[i], M[i]), air.grey, 1 - clear[i])
 			a = 1 - (1 - a) * patch
+			if ships then
+				by = besideHull(ships, X[i], Z[i])
+				a += (1 - a) * by
+			end
 			a = max(a, closedFor(r, g, b, under))
 		end
 		-- bodies and lights below, painted where the eye cannot look in; their shine spreads in the clear water too, most at night, because their own bodies are lost there soon
@@ -3799,7 +3837,7 @@ function SeaSurface.shade(self: any, a: number, z1: number)
 			local k = dark * max(closed, CLEARING.Gloom * (1 - F[i]))
 			-- it keeps the bright haze out of the water above it, so there the eye looks deeper and finds the creature itself
 			if a < 1 then
-				a = min(a, a + (CLEARING.Through - a) * smooth(dark * 2.5) * (1 - F[i]))
+				a = min(a, a + (CLEARING.Through - a) * smooth(dark * 2.5) * (1 - F[i]) * (1 - by))
 			end
 			-- never black: the light of the waves keeps running over it
 			local own, tint = CLEARING.Veil[1] - 1, CLEARING.Veil[2]
@@ -3813,6 +3851,21 @@ function SeaSurface.shade(self: any, a: number, z1: number)
 			r, g, b = max(r * (1 - own) - left * under[1], 0) / a, max(g * (1 - own) - left * under[2], 0) / a, max(b * (1 - own) - left * under[3], 0) / a
 			local top = max(r, g, b, 1) -- too bright: all three give way together, or the hue would turn
 			r, g, b = r / top, g / top, b / top
+		end
+		r, g, b = r * kr, g * kg, b * kb
+		if shine then
+			-- firelight falls on the water's own colour, washed out: red on blue would stay black. What it adds closes the clear water just enough to carry it
+			local water, lace = shine(X[i], Y[i], Z[i], NX[i], NY[i], NZ[i])
+			flare[i] = lace
+			if water > 0 then
+				local grey = (WR[i] + WG[i] + WB[i]) / 3
+				local L, own = FIRE.Light, 1 - FIRE.Pale
+				local fr = L[1] * water * ((grey + (WR[i] - grey) * own) * FIRE.Gain + FIRE.Sheen)
+				local fg = L[2] * water * ((grey + (WG[i] - grey) * own) * FIRE.Gain + FIRE.Sheen)
+				local fb = L[3] * water * ((grey + (WB[i] - grey) * own) * FIRE.Gain + FIRE.Sheen)
+				local shown = max(a, min(max(fr, fg, fb), 1))
+				r, g, b, a = min((r * a + fr) / shown, 1), min((g * a + fg) / shown, 1), min((b * a + fb) / shown, 1), shown
+			end
 		end
 		alpha[i], R[i], G[i], B[i] = a, r, g, b
 	end
@@ -5234,8 +5287,8 @@ return SeaHeart
 --!strict
 --!native
 -- Purpose: puts SeaSurface's numbers on the screen: clear water round the camera, four closed meshes further out, foam lace, flat far sea.
--- Dependencies: SeaSurface, SeaFar, SeaLight, SeaClear, SeaConfig, SeaClock, SeaPaint, SeaMesh, ElysiumTheme.Sea, QualityService, AssetService's editable meshes.
--- Public: start() -> boolean, stop(), step(dt), stats(), useShips(client), raise(fn?), at(x, z), below(owner, spots), hearts(owner, list). One step a frame; every ring is worked out in slices.
+-- Dependencies: SeaSurface, SeaFar, SeaLight, SeaClear, SeaField, SeaConfig, SeaClock, SeaPaint, SeaMesh, ElysiumTheme.Sea, QualityService, AssetService's editable meshes.
+-- Public: start() -> boolean, stop(), step(dt), stats(), useShips(client), raise(fn?), shine(fn?), at(x, z), below(owner, spots), hearts(owner, list). One step a frame; every ring is worked out in slices.
 
 local AssetService = game:GetService("AssetService")
 local Lighting = game:GetService("Lighting")
@@ -5265,6 +5318,8 @@ local WeatherData = shared:FindFirstChild("WeatherData") and require(shared:Wait
 local SeaRender = {}
 local LOOK, CLEAR = Config.Look, Config.Clear
 local REACH = LOOK.Reach
+local DARK, FIRE = Config.Dark, Config.Fire
+local SUNLESS = require(shared:WaitForChild("SeaField")).Index.sunless
 local BOX = 300 -- half the height of a mesh's box; keeps its middle on the part's middle
 
 type Sheet = { mesh: EditableMesh, part: MeshPart, map: { number }, verts: { number }, normals: { number }, colors: { number }, uvs: { number }, uvAt: { Vector2 }, sizes: { number }, ox: number, oz: number, lift: number, tile: number, drop: number }
@@ -5291,6 +5346,9 @@ local connections: { RBXScriptConnection } = {}
 local images: { any } = {}
 local lastCost = 0
 local ships: any = nil
+local wave: ((number, number) -> number)? = nil -- what raise and shine were given; a change of quality builds a new surface
+local firelight: ((number, number, number, number, number, number) -> (number, number))? = nil
+local neon = false -- true while the sea shines by itself, in the pitch black
 local lives: { [any]: { any } } = {} -- who swims below, by owner
 local floor: { { part: Part, x: number, z: number } } = {} -- the dark behind the clear water
 local shining: { [any]: { any } } = {} -- what has a bright heart below, by owner
@@ -5444,6 +5502,13 @@ local function buildFar()
 	end
 end
 
+-- A flat piece's colour, black where the sea is.
+local function farColour(tile: SeaFar.Tile, y: number): Color3
+	local r, g, b = SeaFar.colour(tile, y, surface.air, surface.eye)
+	local left = surface.left
+	return Color3.new(r * left[1], g * left[2], b * left[3])
+end
+
 -- The tide in the fixed pieces, a few of them at a time.
 local function sinkFar(now: number, share: number)
 	for _ = 1, math.min(math.ceil(#flats * share), #flats) do
@@ -5451,7 +5516,7 @@ local function sinkFar(now: number, share: number)
 		local f = flats[flatAt]
 		local y = SeaFar.level(f.tile, now) - LOOK.FarStep
 		lay(f.part, f.tile, y)
-		f.part.Color = Color3.new(SeaFar.colour(f.tile, y, surface.air, surface.eye))
+		f.part.Color = farColour(f.tile, y)
 	end
 end
 
@@ -5468,7 +5533,7 @@ local function placeFar(now: number)
 		local tile = SeaFar.tile(cx + s.x, cz + s.z, tones)
 		if tile then
 			local y = SeaFar.level(tile, now)
-			s.part.Color = Color3.new(SeaFar.colour(tile, y, surface.air, surface.eye))
+			s.part.Color = farColour(tile, y)
 			lay(s.part, tile, y)
 		end
 		s.part.Parent = if tile then folder else nil
@@ -5489,6 +5554,16 @@ local function lightUp()
 	surface.air = SeaLight.air(hours, Lighting.ClockTime, sun.X, sun.Y, sun.Z, grey)
 	surface.air.wet = if WeatherData then math.clamp(WeatherData.current().Rain or 0, 0, 1) else 0
 	surface.eye = { eye.X, eye.Y, eye.Z }
+	-- under the roof of ash no light falls: the sea is painted black, and only fire and lanterns (shine) show it
+	if Config.SunlessOurs then
+		local share = math.clamp((Sea.place(eye.X, eye.Z).weights[SUNLESS] - DARK.From) / (DARK.Full - DARK.From), 0, 1)
+		local dark = share * share * (3 - 2 * share)
+		surface.dark = dark
+		for c = 1, 3 do
+			surface.left[c] = 1 + (DARK.Left[c] - 1) * dark
+		end
+		surface.air.road *= 1 - dark
+	end
 	local side: Vector3? = if SkySystem and SkySystem.rainSide then SkySystem.rainSide() else nil
 	if side then
 		surface.air.rain, surface.air.rainTone = { side.X, side.Z }, rgb(Theme.Sea.rain)
@@ -5507,16 +5582,36 @@ end
 -- The dark behind the clear water, in the deep colour of this sea. Under water the divers' own fog takes over.
 local function placeFloor(eye: Vector3)
 	local dry = eye.Y > surface.still - 2
+	local under, left = surface.under, surface.left
 	for _, f in floor do
 		f.part.CFrame = CFrame.new(surface.cx + f.x, CLEAR.Floor, surface.cz + f.z)
 		f.part.Transparency = if dry then 0 else 1
-		f.part.Color = Color3.new(surface.under[1] * LOOK.StrokeTone, surface.under[2] * LOOK.StrokeTone, surface.under[3] * LOOK.StrokeTone)
+		f.part.Color = Color3.new(under[1] * left[1] * LOOK.StrokeTone, under[2] * left[2] * LOOK.StrokeTone, under[3] * left[3] * LOOK.StrokeTone)
+	end
+end
+
+-- A painted colour is multiplied by the engine's own light, which is almost nothing in the pitch black. There the sea is Neon: shown exactly as painted.
+-- It changes over where the paint is black already; two shares, so that a ship on the border does not switch it to and fro.
+local function shineItself()
+	local now = surface.dark > (if neon then DARK.Neon[1] else DARK.Neon[2])
+	if now == neon then
+		return
+	end
+	neon = now
+	local material = if neon then Enum.Material.Neon else Enum.Material.SmoothPlastic
+	for _, target in sheets do
+		target.part.Material = material
+	end
+	if foam then
+		foam.part.Material = material
 	end
 end
 
 local function paint(target: Sheet, a: number, b: number, lace: boolean)
 	local s = surface
 	local nIds, nVals, cIds, cVals, aVals = {}, {}, {}, {}, {}
+	local left, L = s.left, FIRE.Light
+	local lit = s.shine ~= nil or s.dark > 0
 	local storm = if s.air then s.air.grey else 0
 	local k = 0
 	for n, i in target.map do
@@ -5526,7 +5621,12 @@ local function paint(target: Sheet, a: number, b: number, lace: boolean)
 			cIds[k] = target.colors[n]
 			if lace then
 				local m = s.light[i]
-				cVals[k] = Theme.Sea.foam:Lerp(Theme.Sea.light, m)
+				local c = Theme.Sea.foam:Lerp(Theme.Sea.light, m)
+				if lit then
+					local f = s.flare[i]
+					c = Color3.new(math.min(c.R * (left[1] + L[1] * f), 1), math.min(c.G * (left[2] + L[2] * f), 1), math.min(c.B * (left[3] + L[3] * f), 1))
+				end
+				cVals[k] = c
 				aVals[k] = math.clamp((s.foam[i] - LOOK.FoamFrom) * LOOK.FoamGain * (1 + Config.Light.FoamLift * storm), 0, 0.95)
 			else
 				cVals[k], aVals[k] = Color3.new(s.r[i], s.g[i], s.b[i]), s.alpha[i]
@@ -5597,7 +5697,69 @@ local function whole(now: number)
 	end
 end
 
-local PAINTED = { "r", "g", "b", "alpha", "foam", "light", "nx", "ny", "nz" } -- what a corner shows, carried along when the grid jumps
+-- The same after a jump (a gate, a way between two places, waking up), a little every frame (sea_jump). The old water stays where it was until then.
+local JUMP, SLICE = 100, 0.003 -- studs at once that count as a jump; seconds of work a frame
+local catching: thread? = nil
+local function catchUp()
+	local began = os.clock()
+	local function rest()
+		if os.clock() - began > SLICE then
+			coroutine.yield()
+			began = os.clock()
+		end
+	end
+	surface:follow(workspace.CurrentCamera.CFrame.X, workspace.CurrentCamera.CFrame.Z, rest)
+	for _, ring in rings do
+		for a = ring.a, ring.b, 48 do
+			surface:move(SeaClock.now(), a, math.min(a + 47, ring.b))
+			rest()
+		end
+		surface:slope(ring.a, ring.b)
+		rest()
+		vectors(from, ring.a, ring.b)
+		vectors(to, ring.a, ring.b)
+		paintAll(ring.a, ring.b)
+		rest()
+	end
+	-- nobody sees the old water any more, so its pieces may move one by one
+	for _, target in if foam then { foam, table.unpack(sheets) } else sheets do
+		target.part.CFrame = CFrame.new(surface.cx + target.ox, -target.drop, surface.cz + target.oz)
+		slidePicture(target)
+		rest()
+	end
+	placeFar(SeaClock.now())
+	coroutine.yield()
+	local now = SeaClock.now()
+	for _, ring in rings do
+		ring.t0, ring.t1, ring.cursor = now, now + ring.period, ring.a
+	end
+end
+
+-- true while the water is still being worked out
+local function behind(now: number): boolean
+	local at = workspace.CurrentCamera.CFrame.Position
+	if not catching then
+		local jumped = math.max(math.abs(at.X - surface.cx), math.abs(at.Z - surface.cz)) > JUMP
+		if not jumped and folder and folder.Parent == workspace then
+			return false
+		end
+		catching = coroutine.create(catchUp)
+	end
+	local ok, why = coroutine.resume(catching :: thread)
+	if not ok then
+		warn("SeaRender: catching up failed:", why)
+		whole(now)
+	elseif coroutine.status(catching :: thread) ~= "dead" then
+		return true
+	end
+	catching = nil
+	if folder then
+		folder.Parent = workspace
+	end
+	return false
+end
+
+local PAINTED = { "r", "g", "b", "alpha", "foam", "light", "nx", "ny", "nz", "flare" } -- what a corner shows, carried along when the grid jumps
 local function recentre(now: number)
 	local ids, old = table.clone(surface.ids), {}
 	if not surface:follow(workspace.CurrentCamera.CFrame.X, workspace.CurrentCamera.CFrame.Z) then
@@ -5648,14 +5810,31 @@ end
 
 -- How much higher the drawn water stands at a rest place close to the camera (the wave a bow pushes up); nil = nobody pushes. Called for some thousand corners a frame: keep it cheap.
 function SeaRender.raise(fn: ((number, number) -> number)?)
-	surface.raise = fn
+	wave = fn
+	if surface then
+		surface.raise = fn
+	end
+end
+
+-- Firelight on the water: fn(x, y, z, nx, ny, nz) -> water, foam, the strength of a red light (SeaConfig.Fire.Light) on a corner, 0 to about 2.6; nil = no fire anywhere, and nothing is asked.
+-- Asked once for every corner whenever its ring is painted (12 times a second at the camera, twice at the rim), so let the strength change slowly.
+function SeaRender.shine(fn: ((number, number, number, number, number, number) -> (number, number))?)
+	firelight = fn
+	if surface then
+		surface.shine = fn
+		if not fn then
+			for i = 1, surface.count do
+				surface.flare[i] = 0
+			end
+		end
+	end
 end
 
 -- The water as it is drawn this frame over a place, straight between its corners: height (as if no hull pressed it down and nobody raised it), rest place, colour with the dark behind the clear water mixed in.
--- nil outside the two finest rings. The colour still wants the water's own picture over it (its mean tone is LOOK.StrokeTone). Makes no tables: a thousand calls a frame are fine.
+-- nil outside the two finest rings and while the sea catches up after a jump. The colour still wants the water's own picture over it (its mean tone is LOOK.StrokeTone). Makes no tables: a thousand calls a frame are fine.
 function SeaRender.at(x: number, z: number): (number?, number, number, number, number, number)
 	local s = surface
-	if not s or not shown[1] then
+	if not s or not shown[1] or catching then
 		return nil, 0, 0, 0, 0, 0
 	end
 	local cx, cz = s.cx, s.cz
@@ -5680,12 +5859,12 @@ function SeaRender.at(x: number, z: number): (number?, number, number, number, n
 	local wd = 1 - wa - wb
 	local ka, kb, kd = glide[s.level[i]], glide[s.level[b]], glide[s.level[d]]
 	y -= (upFrom[i] + (upTo[i] - upFrom[i]) * ka) * wa + (upFrom[b] + (upTo[b] - upFrom[b]) * kb) * wb + (upFrom[d] + (upTo[d] - upFrom[d]) * kd) * wd
-	local R, G, B, A, under = s.r, s.g, s.b, s.alpha, s.under
+	local R, G, B, A, under, left = s.r, s.g, s.b, s.alpha, s.under, s.left
 	local clear = 1 - (A[i] * wa + A[b] * wb + A[d] * wd)
 	return y, rx + cx, rz + cz,
-		R[i] * A[i] * wa + R[b] * A[b] * wb + R[d] * A[d] * wd + under[1] * clear,
-		G[i] * A[i] * wa + G[b] * A[b] * wb + G[d] * A[d] * wd + under[2] * clear,
-		B[i] * A[i] * wa + B[b] * A[b] * wb + B[d] * A[d] * wd + under[3] * clear
+		R[i] * A[i] * wa + R[b] * A[b] * wb + R[d] * A[d] * wd + under[1] * left[1] * clear,
+		G[i] * A[i] * wa + G[b] * A[b] * wb + G[d] * A[d] * wd + under[2] * left[2] * clear,
+		B[i] * A[i] * wa + B[b] * A[b] * wb + B[d] * A[d] * wd + under[3] * left[3] * clear
 end
 
 -- What swims or glows below, seen from afar: { x, y, z, radius, colour, strength, light } each, colour as Color3 or "#RRGGBB".
@@ -5771,17 +5950,17 @@ function SeaRender.step(dt: number)
 		return
 	end
 	if hidden() then
-		folder.Parent = nil
+		folder.Parent, catching = nil, nil
 		return
 	end
 	local clock = os.clock()
 	local now = SeaClock.now()
-	if folder.Parent ~= workspace then
-		folder.Parent = workspace
-		whole(now)
-	end
 	lightUp()
 	gather()
+	if behind(now) then
+		return
+	end
+	shineItself()
 	recentre(now)
 	placeFloor(workspace.CurrentCamera.CFrame.Position)
 	surface.ships = if ships then ships.Wakes else nil
@@ -5862,6 +6041,7 @@ local function clear()
 		pools:destroy()
 	end
 	collars, spray, glints, hearts, pools = nil, nil, nil, nil, nil
+	catching = nil
 	for _, target in sheets do
 		target.part:Destroy()
 		target.mesh:Destroy()
@@ -5886,7 +6066,7 @@ local function clear()
 	table.clear(skirt)
 	flatAt = 0
 	table.clear(rings)
-	surface = nil
+	surface, neon = nil, false
 end
 
 local strokes: EditableImage?, laceLook: Content?, glowLook: Content?
@@ -5903,7 +6083,7 @@ local function build(level: number): boolean
 		end
 	end
 	surface = SeaSurface.new({ n = n, cell = REACH / 2 ^ (LOOK.Rings - 1) / (n / 2), levels = LOOK.Rings }, tones)
-	surface.churn = SeaChurn.new()
+	surface.churn, surface.raise, surface.shine = SeaChurn.new(), wave, firelight
 	surface.ground = function(x: number, z: number): number?
 		local hit = workspace:Raycast(Vector3.new(x, 30, z), Vector3.new(0, -90, 0), rays)
 		return hit and hit.Position.Y

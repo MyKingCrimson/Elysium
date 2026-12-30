@@ -382,9 +382,9 @@ do
 	local tone = { deep = { 0.1, 0.24, 0.29 }, mid = { 0.16, 0.42, 0.45 }, shallow = { 0.5, 0.7, 0.65 }, glow = { 0.26, 0.7, 0.66 } }
 	local pal: any = { orchard = tone, foam = { 0.9, 0.95, 0.95 }, sand = { 0.5, 0.5, 0.4 }, light = { 0.7, 0.9, 0.9 }, coral = { 0.1, 0.25, 0.3 }, living = { { 0.2, 0.9, 0.8 }, { 0.5, 0.5, 1 } } }
 	local sky = { hour = 12, toward = { 0.9, 0.85, 0.8 }, away = { 0.6, 0.6, 0.75 }, high = { 0.5, 0.65, 0.75 }, sun = { 1, 0.9, 0.8 }, road = 1 }
-	local function drawn(window: number?, below: { any }?): any
+	local function drawn(window: number?, below: { any }?, ships: { any }?): any
 		local s = Surface.new({ n = 16, cell = 16, levels = 3 }, pal)
-		s.below = below or {}
+		s.below, s.ships = below or {}, ships
 		s.window, s.eye, s.air = window, { -14790, 60, 1830 }, Light.air({ sky }, 12, 0.3, 0.9, 0.3, 0)
 		s:follow(-14790, 1830)
 		s:update(100, 1, 3)
@@ -402,6 +402,20 @@ do
 		end
 	end
 	check("clear water keeps the painted look", worst < 0.04 and seen > 20, ("off by at most %.3f; %d corners let the eye through"):format(worst, seen))
+	-- beside a hull it closes, and further out nothing changes
+	local ship = { x = -14790, z = 1830, yaw = 0.4, length = 60, beam = 16, speed = 0 }
+	local hull = drawn(128, nil, { ship })
+	local least, moved = 1, 0
+	for i = 1, open.count do
+		local dx, dz = open.x[i] - ship.x, open.z[i] - ship.z
+		local away = math.sqrt(dx * dx + dz * dz)
+		if away < 18 then -- within 12 studs of her side
+			least = math.min(least, hull.alpha[i])
+		elseif away > 30 + 8 + 46 and open.foam[i] == hull.foam[i] then
+			moved = math.max(moved, math.abs(hull.alpha[i] - open.alpha[i]))
+		end
+	end
+	check("the water closes beside a hull", least > 0.999 and moved < 1e-9, ("least %.3f beside her, %.3f changed further out"):format(least, moved))
 	-- a long body below: seen along the line of sight, never black, and no darker where two pieces meet
 	local y, dark = open.still - 30, { 0.02, 0.09, 0.12 }
 	local function piece(x0: number, x1: number): any

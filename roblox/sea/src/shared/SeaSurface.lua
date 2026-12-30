@@ -147,6 +147,7 @@ function SeaSurface.new(layout: Layout, palette: Palette)
 		alpha = table.create(count, 1), shelf = zeros(), shut = zeros(), window = nil :: number?, under = { 0, 0, 0 }, below = {} :: { any }, night = 0, still = 0, -- how closed the water is, how near its floor, how much a whirlpool closes it, the dark behind it; set by the client: half the width of the clear water, what swims below, the dark hours, the height of still water
 		clear = zeros(), low = zeros(), time = 0, -- how much the floor shows, how deep in a trough, the moment worked out
 		air = nil :: any, eye = nil :: { number }?, -- set by the client: SeaLight.air() and the camera's place
+		dark = 0, left = { 1, 1, 1 }, shine = nil :: ((number, number, number, number, number, number) -> (number, number))?, flare = zeros(), -- set by the client: how black it is here, what that leaves of each colour, the firelight (SeaRender.shine); flare = its strength on the foam
 		foam = zeros(), light = zeros(), up = zeros(), -- up: what raise added at each corner
 	}, SeaSurface)
 end
@@ -181,7 +182,8 @@ end
 
 local REEF = Config.Reef
 -- Moves the grid under the camera. Returns true when it jumped (the caller then moves its parts as well).
-function SeaSurface.follow(self: any, x: number, z: number): boolean
+-- rest, if given, is called between corners and may yield, so that a long jump can be spread over frames (sea_jump)
+function SeaSurface.follow(self: any, x: number, z: number, rest: (() -> ())?): boolean
 	local cx, cz = floor(x / self.step + 0.5) * self.step, floor(z / self.step + 0.5) * self.step
 	if cx == self.cx and cz == self.cz and self.places[1] then
 		return false
@@ -229,6 +231,9 @@ function SeaSurface.follow(self: any, x: number, z: number): boolean
 				place.bed = ground(px, pz) or place.bed
 			end
 			spot = { place, look, self.level[i] <= 2 }
+			if rest then
+				rest()
+			end
 		end
 		kept[id] = spot
 		self.places[i], self.looks[i] = spot[1], spot[2]
@@ -425,7 +430,25 @@ function SeaSurface.slope(self: any, a: number, z1: number)
 	self:shade(a, z1)
 end
 
-local CLEARING = Config.Clear
+local CLEARING, FIRE = Config.Clear, Config.Fire
+
+-- Beside a hull the water is closed: 1 at her planks, 0 where it is as clear as anywhere.
+local function besideHull(ships: { any }, x: number, z: number): number
+	local from, to = CLEARING.Hull[1], CLEARING.Hull[2]
+	local most = 0
+	for _, ship in ships do
+		local dx, dz = x - ship.x, z - ship.z
+		local reach = (ship.length + ship.beam) * 0.5 + to
+		if dx * dx + dz * dz < reach * reach then
+			local ax, az = -math.sin(ship.yaw), -math.cos(ship.yaw) -- the bow looks along -Z
+			local ahead = max(math.abs(dx * ax + dz * az) - ship.length * 0.5, 0)
+			local side = max(math.abs(dx * az - dz * ax) - ship.beam * 0.5, 0)
+			most = max(most, 1 - smooth((sqrt(ahead * ahead + side * side) - from) / (to - from)))
+		end
+	end
+	return most
+end
+
 -- Bright water has to stay closed enough to be that bright over the dark behind it.
 local function closedFor(r: number, g: number, b: number, under: { number }): number
 	return max((r - under[1]) / (1 - under[1]), (g - under[2]) / (1 - under[2]), (b - under[3]) / (1 - under[3]))
@@ -467,6 +490,8 @@ function SeaSurface.shade(self: any, a: number, z1: number)
 	local alpha, shelf, shut, window, under, night = self.alpha, self.shelf, self.shut, self.window, self.under, self.night
 	local gx, gz, living = self.gx, self.gz, self.palette.living
 	local spots = spotsFor(self.below, self.still)
+	local ships, shine, flare = self.ships, self.shine, self.flare
+	local kr, kg, kb = self.left[1], self.left[2], self.left[3]
 	for i = a, z1 do
 		if Y[i] == SUNK then
 			continue
@@ -478,7 +503,8 @@ function SeaSurface.shade(self: any, a: number, z1: number)
 			-- seen from below: day falls through, and nothing is mirrored
 			local k = 0.35 + 0.4 * thin[i]
 			alpha[i] = if window and max(math.abs(gx[i]), math.abs(gz[i])) < window * 0.95 then CLEARING.FromBelow else 1
-			R[i], G[i], B[i] = WR[i] + (look[10] - WR[i]) * k, WG[i] + (look[11] - WG[i]) * k, WB[i] + (look[12] - WB[i]) * k
+			R[i], G[i], B[i] = (WR[i] + (look[10] - WR[i]) * k) * kr, (WG[i] + (look[11] - WG[i]) * k) * kg, (WB[i] + (look[12] - WB[i]) * k) * kb
+			flare[i] = 0
 			continue
 		end
 		vx, vy, vz = vx / m, vy / m, vz / m
@@ -505,13 +531,17 @@ function SeaSurface.shade(self: any, a: number, z1: number)
 			g += (one[2] + (two[2] - one[2]) * hue - g) * k
 			b += (one[3] + (two[3] - one[3]) * hue - b) * k
 		end
-		local a = 1
+		local a, by = 1, 0 -- how closed the water is here, how near a hull
 		local out = max(math.abs(gx[i]), math.abs(gz[i]))
 		if window and out < window then
 			local D = CLEARING.Drift
 			local patch = D[3] + (1 - D[3]) * smooth(math.noise(X[i] / D[1], (Z[i] + t * D[2]) / D[1], t / 14) * 1.6 + 0.55)
 			a = Clear.opacity(NX[i] * vx + NY[i] * vy + NZ[i] * vz, out / window, max(F[i], M[i]), air.grey, 1 - clear[i])
 			a = 1 - (1 - a) * patch
+			if ships then
+				by = besideHull(ships, X[i], Z[i])
+				a += (1 - a) * by
+			end
 			a = max(a, closedFor(r, g, b, under))
 		end
 		-- bodies and lights below, painted where the eye cannot look in; their shine spreads in the clear water too, most at night, because their own bodies are lost there soon
@@ -544,7 +574,7 @@ function SeaSurface.shade(self: any, a: number, z1: number)
 			local k = dark * max(closed, CLEARING.Gloom * (1 - F[i]))
 			-- it keeps the bright haze out of the water above it, so there the eye looks deeper and finds the creature itself
 			if a < 1 then
-				a = min(a, a + (CLEARING.Through - a) * smooth(dark * 2.5) * (1 - F[i]))
+				a = min(a, a + (CLEARING.Through - a) * smooth(dark * 2.5) * (1 - F[i]) * (1 - by))
 			end
 			-- never black: the light of the waves keeps running over it
 			local own, tint = CLEARING.Veil[1] - 1, CLEARING.Veil[2]
@@ -558,6 +588,21 @@ function SeaSurface.shade(self: any, a: number, z1: number)
 			r, g, b = max(r * (1 - own) - left * under[1], 0) / a, max(g * (1 - own) - left * under[2], 0) / a, max(b * (1 - own) - left * under[3], 0) / a
 			local top = max(r, g, b, 1) -- too bright: all three give way together, or the hue would turn
 			r, g, b = r / top, g / top, b / top
+		end
+		r, g, b = r * kr, g * kg, b * kb
+		if shine then
+			-- firelight falls on the water's own colour, washed out: red on blue would stay black. What it adds closes the clear water just enough to carry it
+			local water, lace = shine(X[i], Y[i], Z[i], NX[i], NY[i], NZ[i])
+			flare[i] = lace
+			if water > 0 then
+				local grey = (WR[i] + WG[i] + WB[i]) / 3
+				local L, own = FIRE.Light, 1 - FIRE.Pale
+				local fr = L[1] * water * ((grey + (WR[i] - grey) * own) * FIRE.Gain + FIRE.Sheen)
+				local fg = L[2] * water * ((grey + (WG[i] - grey) * own) * FIRE.Gain + FIRE.Sheen)
+				local fb = L[3] * water * ((grey + (WB[i] - grey) * own) * FIRE.Gain + FIRE.Sheen)
+				local shown = max(a, min(max(fr, fg, fb), 1))
+				r, g, b, a = min((r * a + fr) / shown, 1), min((g * a + fg) / shown, 1), min((b * a + fb) / shown, 1), shown
+			end
 		end
 		alpha[i], R[i], G[i], B[i] = a, r, g, b
 	end

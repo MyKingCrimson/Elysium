@@ -47,7 +47,7 @@ return function(mods: { [string]: (any) -> any }, theme: (any) -> any, real: any
 	CF.__mul = function(a, b) return cf(a.Position + b.Position) end
 	local function cfNew(x, y, z) return cf(if type(x) == "table" then x else v3(x, y, z)) end
 
-	local function world(client: boolean)
+	local function world(client: boolean, ours: boolean?)
 		local growing, painted, reads = 0, 0, {}
 		local services: { [string]: any } = {}
 		local env: any = { now = 1000, warnings = {} :: { string } }
@@ -266,6 +266,7 @@ return function(mods: { [string]: (any) -> any }, theme: (any) -> any, real: any
 			G.script.Parent = home
 			return m
 		end
+		env.shared("SeaConfig").SunlessOurs = ours == true
 		for _, name in { "SeaConfig", "SeaBedData", "SeaShoreData", "SeaField", "SeaWhirl", "SeaBeast", "Sea", "SeaLight", "SeaClear", "SeaSurface", "SeaChurn", "SeaFar", "SeaClock" } do env.shared(name) end
 		S = env.shared("Sea")
 		return env
@@ -320,6 +321,21 @@ return function(mods: { [string]: (any) -> any }, theme: (any) -> any, real: any
 				render.useShips(nil)
 				render.raise(nil)
 			end)
+			attempt("after a jump the sea catches up a little every frame", function()
+				local render, Sea, Clock = env.run("SeaRender", env.home), env.shared("Sea"), env.shared("SeaClock")
+				env.services.Workspace.CurrentCamera.CFrame = cfNew(-15800, 40, 300)
+				local frames, longest = 0, 0
+				repeat
+					env.now += 1 / 60
+					local clock = os.clock()
+					env.frame()(1 / 60)
+					longest, frames = math.max(longest, os.clock() - clock), frames + 1
+				until render.at(-15800, 300) or frames > 400
+				assert(frames > 1 and frames < 400, `{frames} frames`)
+				local y = render.at(-15800, 300)
+				assert(math.abs(y - Sea.height(-15800, 300, Clock.now())) < 3, "the sea is not where it should be")
+				print(`      {frames} frames, the longest {math.round(longest * 1e4) / 10} ms`)
+			end)
 			attempt("a jellyfish at night gets its heart, one in the air does not", function()
 				local eye = env.services.Workspace.CurrentCamera.CFrame.Position
 				local list = { { x = eye.X, y = -40, z = eye.Z - 60, radius = 9, colour = c3(0, 1, 1), strength = 1, core = true } }
@@ -358,6 +374,7 @@ return function(mods: { [string]: (any) -> any }, theme: (any) -> any, real: any
 						env.now += 1
 					end
 					env.now += 20
+					for _ = 1, 60 do env.frame()(0) end -- the sea catches up first: the camera has jumped
 					for _ = 1, 4 do env.frame()(0.5) end
 				end
 				wait("low")
@@ -372,6 +389,72 @@ return function(mods: { [string]: (any) -> any }, theme: (any) -> any, real: any
 			check("nothing to warn of", #env.warnings == 0, env.warnings[1])
 			check("still no mesh goes on growing", env.growing() == 0)
 		end
+	end
+
+	-- the pitch black Sunless Sea, once this sea fills it
+	for level = 0, 3, 3 do
+		local env = world(true, true)
+		env.level = level
+		attempt(`fire on black water, level {level}`, function()
+			local w = env.shared("SeaConfig").Whirls.upper
+			env.services.Lighting.ClockTime = 12
+			env.services.Workspace.CurrentCamera.CFrame = cfNew(w.x + 1500, 40, w.z)
+			env.run("SeaClient", env.home)
+			local render = env.run("SeaRender", env.home)
+			local neon = env.G.Enum.Material.Neon
+			local function run(n)
+				local spent = 0
+				for _ = 1, n do
+					env.now += 1 / 60
+					local clock = os.clock()
+					env.frame()(1 / 60)
+					spent += os.clock() - clock
+				end
+				return spent / n * 1000
+			end
+			local function water()
+				for _, kid in env.services.Workspace.ClientSea.order do
+					if kid.Name == "ClearWater" and not kid.gone then return kid end
+				end
+			end
+			local before = run(60)
+			local x, z = w.x + 1500, w.z
+			local _, _, _, r, g, b = render.at(x, z)
+			assert(water().Material == neon, "not Neon in the dark")
+			assert(math.max(r, g, b) < 0.06, `not black: {r} {g} {b}`)
+			local calls = 0
+			render.shine(function(px, py, pz)
+				calls += 1
+				local d = (px - x) ^ 2 + (pz - z) ^ 2
+				local k = if d < 90000 then 2.6 / (1 + d / 900) else 0
+				return k, k
+			end)
+			local after = run(60)
+			local _, _, _, fr, fg, fb = render.at(x, z)
+			assert(fr > r + 0.1 and fr > fg * 3 and fr <= 1, `no fire on it: {fr} {fg} {fb}`)
+			local _, _, _, far = render.at(x + 200, z)
+			local tell = {}
+			for i = 0, 5 do
+				local _, _, _, q = render.at(x + i * 20 - 100, z + 20)
+				table.insert(tell, ("%.2f"):format(q))
+			end
+			print("      red along a line past it:", table.concat(tell, " "))
+			assert(far and far < fr / 3, "it shines far too")
+			render.shine(nil)
+			local n = calls
+			run(60)
+			assert(calls == n, "asked without fire")
+			local _, _, _, last = render.at(x, z)
+			assert(last < 0.06, "it burns on")
+			env.quality(1)
+			run(2)
+			assert(water().Material == neon, "a new quality forgot the dark")
+			env.services.Workspace.CurrentCamera.CFrame = cfNew(-14784, 40, 1792)
+			run(400)
+			assert(water().Material ~= neon, "Neon in daylight")
+			assert(#env.warnings == 0, env.warnings[1])
+			print(`      a frame {math.round(before * 100) / 100} ms without fire, {math.round(after * 100) / 100} ms with one; asked {n // 60} times a frame; red {math.round(fr * 100) / 100}`)
+		end)
 	end
 
 	-- the server, through a whole day of tides
