@@ -11,7 +11,7 @@ def text(side, m):
     for a, b in hunks.get(m.split(".")[0], []):
         assert s.count(a) == 1, (m, a, s.count(a)); s = s.replace(a, b)
     return s
-names = [(side, m) for side, ms in MODULES.items() for m in ms] + [("shared", m) for m in P.SHARED] + [("server", "BoulderMind"), ("client", "BoulderTracks.client")]
+names = [(side, m) for side, ms in MODULES.items() for m in ms] + [("shared", m) for m in P.SHARED] + [("server", "BoulderReach"), ("server", "BoulderHits"), ("server", "BoulderMind"), ("client", "BoulderTracks.client")]
 s = "CLOCK=os.clock\nGROUND=true\nWHERE={}\n" + "".join(f'MODS["{m.split(".")[0]}"]=function(script)\n{text(side, m)}\nend\n' for side, m in names)
 H = np.load(MAP / "height.npz")["H"]; H = np.where(H < -500, -45, H); sites = json.load(open(MAP / "sites.json")); NAMES = dict(meadow="Brewham", shore="Vessina", moor="Coppmansthorpe", forest="OldWarWood", basalt="AshenFell", young="Hearthholm")
 for n, v in sites.items():                                                                                    # the ground along each road

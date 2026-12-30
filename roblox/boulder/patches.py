@@ -4,6 +4,8 @@ NAME = 'Boulder'
 OUT = 'install_boulder.lua'
 SHARED = ['CreatureClips', 'BoulderData', 'BoulderSites', 'BoulderRig', 'BoulderClips'] + ['BoulderText' + n for n in ('Meadow', 'Shore', 'Moor', 'Forest', 'Basalt', 'Young')] + ['BoulderWay', 'BoulderFeet', 'BoulderDust', 'BoulderPoses']
 NEW = [('ReplicatedStorage.' + n, 'ModuleScript', 'roblox/src/shared/%s.lua' % n) for n in SHARED] + [
+	('ServerScriptService.BoulderReach', 'ModuleScript', 'roblox/src/server/BoulderReach.lua'),
+	('ServerScriptService.BoulderHits', 'ModuleScript', 'roblox/src/server/BoulderHits.lua'),
 	('ServerScriptService.BoulderMind', 'ModuleScript', 'roblox/src/server/BoulderMind.lua'),
 	('StarterPlayer.StarterPlayerScripts.BoulderTracks', 'LocalScript', 'roblox/src/client/BoulderTracks.client.lua'),
 ]

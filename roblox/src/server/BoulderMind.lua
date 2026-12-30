@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: the lives of the boulder crabs: puts one at each of BoulderSites when the server starts, lets one wake now and then at dawn, sees it to the sea. What it leaves behind stays.
--- Dependencies: BoulderData, BoulderSites, BoulderWay, BoulderClips.Info, WorldTime (DayStarted), CreatureService's World; the templates ReplicatedStorage.Creatures.<kind>Husk and <kind>Solid (install_boulder_bodies.lua).
--- Public: start(world); think, died, gone as every mind of CreatureMinds; wake(site?) -> name?; ServerStorage.WakeBoulder:Invoke(site?) does the same for tools.
+-- Dependencies: BoulderData, BoulderSites, BoulderWay, BoulderClips.Info, WorldTime (DayStarted), CreatureService's World, BoulderHits (what it does to whoever stands in its way); the templates ReplicatedStorage.Creatures.<kind>Husk and <kind>Solid (install_boulder_bodies.lua).
+-- Public: start(world); think, beat, died, gone as every mind of CreatureMinds; wake(site?) -> name?; ServerStorage.WakeBoulder:Invoke(site?) does the same for tools.
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
@@ -9,6 +9,7 @@ local DATA = require(ReplicatedStorage:WaitForChild("BoulderData")) :: any
 local SITES = require(ReplicatedStorage:WaitForChild("BoulderSites")) :: any
 local WAY = require(ReplicatedStorage:WaitForChild("BoulderWay")) :: any
 local INFO = (require(ReplicatedStorage:WaitForChild("BoulderClips")) :: any).Info
+local HITS = require(script.Parent:WaitForChild("BoulderHits")) :: any
 
 local LIFE = DATA.Life
 local TRIES, EVERY = 20, 3 -- how often, and seconds between, it looks whether the rest of the game stands
@@ -130,6 +131,7 @@ local function leave(b: any)
 	local way = if site then WAY.of(site) else WAY.ahead(who, b.own.at)
 	if b.own.husk then b.own.husk:SetAttribute("Left", workspace:GetServerTimeNow() + LIFE.Set) end
 	World.show(b, "walking")
+	b.own.way = way
 	World.fly(b, LIFE.Set + way:seconds(), function(seconds) return way:at(way:gone(seconds - LIFE.Set)) end, function()
 		b.own.over = true
 		b.model:Destroy()
@@ -153,6 +155,16 @@ function BoulderMind.think(b: any, now: number)
 		World.show(b, "idle")
 	else
 		leave(b)
+	end
+end
+
+-- Its claws, the bursting rock and its feet, against whoever stands there.
+function BoulderMind.beat(b: any, now: number)
+	local since = now - b.since
+	if b.mode == "waking" then
+		HITS.beat(World, b, nil, nil, since)
+	elseif b.mode == "walking" and b.own.way then
+		HITS.beat(World, b, b.own.way, b.own.way:gone(since - LIFE.Set), since - LIFE.Set)
 	end
 end
 

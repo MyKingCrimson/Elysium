@@ -1,9 +1,9 @@
 --!strict
 -- Purpose: the six boulder crabs' rows for CreatureData.Kinds, when they wake, and the numbers of how they look.
 -- Dependencies: none.
--- Public: Kinds[kind], Order, Who[kind] = the crab's name in BoulderRig and BoulderClips, Life, Look.
+-- Public: Kinds[kind], Order, Who[kind] = the crab's name in BoulderRig and BoulderClips, Life, Look, Hits.
 --
--- A boulder crab sleeps on land for generations, and people build on it. One morning it stands up, walks to the sea and is gone. It hurts nobody and hardly notices anybody.
+-- A boulder crab sleeps on land for generations, and people build on it. One morning it stands up, walks to the sea and is gone. It hunts nobody and hardly notices anybody; but whoever stands under its foot, in the way of its claw or beside the bursting rock is hurt.
 local BoulderData = {}
 
 BoulderData.Life = {
@@ -25,6 +25,19 @@ BoulderData.Look = {
 	Dust = 420, -- studs up to which its steps raise dust
 	Fire = Color3.fromRGB(255, 176, 88), -- lamps in the windows, the beacon
 	Under = 6, -- seconds before the end of its road in which the water closes over it
+}
+
+-- What touches whoever stands in its way (BoulderHits). damage and poise; most: how often one person is hurt by it while one crab wakes and walks; rest: seconds between two of them
+BoulderData.Hits = {
+	Foot = { damage = 38, poise = 60, most = math.huge, rest = 0.5 },
+	Claw = { damage = 34, poise = 60, most = 3, rest = 0.8 },
+	Slab = { damage = 24, poise = 45, most = 2, rest = 1.2 }, -- a great piece of the bursting rock
+	Rubble = { damage = 8, poise = 10, most = 2, rest = 1.2 },
+	Scale = { Young = 0.35 }, -- the small one
+	Low = 2.7, High = 2.2, Body = 1.35, -- somebody who stands there, as CombatServer counts them: studs under and over the middle, and half as wide
+	Near = 1.6, -- of its width: people farther off are not looked at
+	Ray = 16, -- studs over and under the road the ground is looked for
+	Each = 0.4, Down = 0.7, -- of the shuffle before it sets out: the share one foot takes (as in BoulderFeet), and from where on that foot comes down
 }
 
 type Row = { [string]: any }

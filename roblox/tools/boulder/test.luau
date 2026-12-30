@@ -156,6 +156,17 @@ function PARTS.shots()
 				put("husk", rig.Husk, m:GetAttribute("Lies"), function(name) return piece:FindFirstChild(name).Transform end)
 			end
 		end
+		-- the unseen hitboxes of this moment
+		local HITS, way, info = require({ __mod = "BoulderHits" }), WAYS.of(args[2]), INFO[who]
+		local function box(p, q, radius) table.insert(out, string.format("B %s %.2f %.2f %.2f %.2f %.2f %.2f %.2f", at, p.X, p.Y, p.Z, q.X, q.Y, q.Z, radius)) end
+		if mode(k) == "waking" then for _, l in HITS.lines(who, T - k:GetAttribute("At")) do box(way:lies() * l.a, way:lies() * l.b, l.radius) end
+		elseif mode(k) == "walking" then
+			local gone = way:gone(T - k:GetAttribute("At") - BD.Life.Set)
+			for leg in info.feet do
+				local p, q, radius = HITS.foot(who, leg, way:at(gone), way, gone, function(x) return Vector3.new(x.X, LAND(x.X, x.Z), x.Z) end)
+				if p and q then box(p, q, radius) end
+			end
+		end
 		for _, m in workspace.kids do
 			if m.Name == "BoulderPrint" then table.insert(out, string.format("F %s %.2f %.2f %.2f", at, m.CFrame.Position.X, m.CFrame.Position.Y, m.CFrame.Position.Z)) end
 		end
@@ -168,5 +179,101 @@ function PARTS.shots()
 		write(at)
 	end
 	print(table.concat(out, "\n"))
+	SERVICE.clear()
+end
+
+-- The unseen hitboxes: they lie where claw and foot are drawn; whoever stands in one is hurt once by that blow, whoever stands clear or dodges is not.
+function PARTS.hits()
+	local KIN = require({ __mod = "Kinematics" })
+	local HITS, REACH = require({ __mod = "BoulderHits" }), require({ __mod = "BoulderReach" })
+	local site = string.split(ARGS[1], ":")[2]
+	for _ = 1, 30 do frame() end
+	local place = SITE.Places[site]
+	local who, k = SITE.Who[place.kind], find(place.kind)
+	local info, way, root = INFO[who], WAYS.of(site), k:FindFirstChild("HumanoidRootPart")
+	local lies, skin = way:lies(), k:FindFirstChild(place.kind)
+	local function look() workspace.CurrentCamera.CFrame = CFrame.lookAt(root.Position + Vector3.new(60, 40, 120), root.Position) end
+	local function wristOf(side)
+		local mesh = skin:FindFirstChild("Limbs")
+		local cf, before = root.CFrame * mesh:FindFirstChild("ToRoot").C0, Vector3.zero
+		local chain, name = {}, "Claw" .. side
+		while name do table.insert(chain, 1, name) name = BRIG[who].Body[name].parent end
+		for _, n in chain do local pivot = BRIG[who].Body[n].pivot cf = cf * CFrame.new(pivot - before) * mesh:FindFirstChild(n).Transform before = pivot end
+		return cf.Position
+	end
+	-- people: one in the first claw's way, one a little out of everything's reach, one in the first big stone's way, one who dodges there
+	local first, slab = nil, nil
+	for i, blow in REACH[who].Wake do
+		local n = #blow
+		for r = 1, n do
+			local at = Vector3.new((blow[r][1] + blow[r][4]) / 2, (blow[r][2] + blow[r][5]) / 2, (blow[r][3] + blow[r][6]) / 2)
+			if math.abs(at.Y - 3) < blow.radius then
+				if not first and string.sub(blow.by, 1, 4) == "Claw" then first = at elseif not slab and blow.by == "Slab" then slab = at end
+			end
+		end
+	end
+	local far = BD.Kinds[place.kind].wide
+	local function stand(at) local pl, char, r, hum = player(0, 0) r.CFrame = CFrame.new(at) return { char = char, root = r, hum = hum, at = at, hurt = {}, was = hum.Health } end
+	local function on(at) local w = lies * at return Vector3.new(w.X, LAND(w.X, w.Z) + 3, w.Z) end
+	local folk = { claw = stand(on(first or Vector3.new(0, 0, -far * 0.5))), slab = stand(on(slab or Vector3.new(0, 0, far * 0.4))), clear = stand(on(Vector3.new(0, 0, far * 1.35))) }
+	local function watch() for name, p in folk do p.root.CFrame = CFrame.new(p.at) if p.hum.Health < p.was then table.insert(p.hurt, { T, p.was - p.hum.Health }) p.hum.Health = 1e4 end p.hum.MaxHealth = 1e4 p.hum.Health = 1e4 p.was = 1e4 end end
+	watch() for _, p in folk do p.hurt = {} end
+	wake:Invoke(site)
+	local t0, off, n = T, 0, 0
+	while mode(k) ~= "walking" do
+		look() frame() watch()
+		if mode(k) == "waking" then
+			for _, l in HITS.lines(who, T - t0) do
+				if string.sub(l.by, 1, 4) == "Claw" then off = math.max(off, (lies * l.a - wristOf(string.sub(l.by, 5, 5))).Magnitude) n += 1 end
+			end
+		end
+	end
+	local function told(p) local s = "" for _, h in p.hurt do s ..= string.format(" %.1f s: %d", h[1] - t0, h[2]) end return if s == "" then " nothing" else s end
+	print(string.format("%s waking: claw boxes at most %.2f studs off the drawn claw (%d pictures); in the claw's way:%s; by the bursting rock:%s; a step out of reach:%s", who, off, n, told(folk.claw), told(folk.slab), told(folk.clear)))
+	assert(#folk.clear.hurt == 0, "clear") assert(#folk.claw.hurt > 0 or #folk.slab.hurt > 0) assert(off < 1.5, "claw box off")
+	-- on the road: each foot's box against the drawn foot; one stands under a foot's third step, one beside it, one dodges
+	local leg for name in info.feet do if not leg or name < leg then leg = name end end
+	local spot = way:foot(info, leg, 3) spot = Vector3.new(spot.X, LAND(spot.X, spot.Z) + 3, spot.Z)
+	local radius = REACH[who].Walk[leg].radius
+	local settle = function(at) local y = LAND(at.X, at.Z) return if math.abs(y - at.Y) < 16 then Vector3.new(at.X, y, at.Z) else at end
+	-- the place nearest to it that no box passes
+	local lines = {}
+	for gone = 0, 10 * info.stride, info.stride / 250 do
+		for name in info.feet do
+			local p, q = HITS.foot(who, name, way:at(gone), way, gone, settle)
+			if q and (q - spot).Magnitude < 40 then table.insert(lines, { p, q }) end
+		end
+	end
+	local beside, away = nil, radius + 2
+	while not beside do
+		for a = 0, 35 do
+			local at, free = spot + CFrame.Angles(0, a / 36 * 2 * math.pi, 0) * Vector3.new(away, 0, 0), true
+			for _, l in lines do if KIN.segDist(l[1], l[2], at - Vector3.new(0, 2.7, 0), at + Vector3.new(0, 2.2, 0)) < radius + 1.35 + 0.4 then free = false break end end
+			if free then beside = at break end
+		end
+		away += 0.5
+	end
+	folk = { under = stand(spot), beside = stand(beside), dodges = stand(spot) }
+	watch() for _, p in folk do p.hurt = {} end
+	local worst, m, sum = 0, 0, 0
+	local s0 = T
+	while T - s0 < BD.Life.Set + 3 + 7 * info.stride / info.speed and k.Parent do
+		if #folk.under.hurt == 0 then combat("set", folk.dodges.char, { iStart = T, iEnd = T + 0.03 }) end -- it dodges until the blow has landed on the other
+		look() frame() watch()
+		local since = T - k:GetAttribute("At") - BD.Life.Set
+		if since > 0 then
+			local gone = way:gone(since)
+			for name in info.feet do
+				local p, q = HITS.foot(who, name, way:at(gone), way, gone, settle)
+				if q then local d = (q - tipOf(k, who, name)).Magnitude worst = math.max(worst, d) sum += d m += 1 end
+			end
+		end
+	end
+	t0 = s0
+	print(string.format("%s walking: foot boxes %.2f studs off the drawn foot at most, %.2f in the middle (%d); under the foot:%s; %.1f studs beside it:%s", who, worst, sum / m, m, told(folk.under), away - 0.5, told(folk.beside)))
+	assert(#folk.under.hurt > 0, "the foot hurts") assert(#folk.beside.hurt == 0, "beside it")
+	assert(#folk.dodges.hurt == #folk.under.hurt - 1, "the dodged blow is spent, the next is not")
+	local c = CLOCK() for _ = 1, 600 do HITS.beat({ around = function() return { folk.under.char, folk.beside.char } end, combat = function() end }, { own = { at = lies }, kind = place.kind, model = k, root = root }, nil, nil, 7) end
+	print(string.format("cost: %.4f ms a beat, waking, two people near", (CLOCK() - c) / 600 * 1000))
 	SERVICE.clear()
 end
