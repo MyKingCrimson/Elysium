@@ -228,7 +228,7 @@ local SURFACES = { "core_fire", "holder", "holder_hot", "oldeye"
 }
 local BOTH = { ["CometNeedle"] = true, ["Cup"] = true, ["Shard"] = true
 }
-local NEON = { glow = { 255, 190, 120 }, lamp = { 255, 190, 120 }, green = { 120, 215, 130 }, flame = { 255, 120, 40 }, magma = { 255, 105, 30 }, ember = { 150, 52, 20 }, worm = { 52, 128, 118 }, wormdim = { 18, 52, 48 }, eyeglint = { 255, 100, 28 }, Glow = { 255, 190, 120 }, Pane = { 255, 170, 90 } }
+local NEON = { glow = { 235, 145, 72 }, lamp = { 235, 145, 72 }, green = { 120, 215, 130 }, flame = { 255, 120, 40 }, magma = { 255, 105, 30 }, ember = { 150, 52, 20 }, worm = { 52, 128, 118 }, wormdim = { 18, 52, 48 }, eyeglint = { 255, 100, 28 }, Glow = { 235, 145, 72 }, Pane = { 235, 145, 72 } }
 local SHINE = { core_fire = 2.2, holder_hot = 0.7 } -- how strong a surface glows where its picture says so
 local undo = _G.BelowUndo == true
 _G.BelowUndo = nil
@@ -302,12 +302,14 @@ for file, list in FILES do
 					end
 					if BOTH[piece] then q.DoubleSided = true end
 					q.CanCollide = m[9] ~= 0
-					if m[9] == 0 then
-						q.CollisionFidelity, q.CanQuery = Enum.CollisionFidelity.Box, false
-					elseif m[9] == 1 then q.CollisionFidelity = Enum.CollisionFidelity.Box
-					elseif m[9] == 2 then q.CollisionFidelity = Enum.CollisionFidelity.Hull
-					else q.CollisionFidelity = Enum.CollisionFidelity.PreciseConvexDecomposition end
-					q.RenderFidelity = Enum.RenderFidelity.Automatic
+					if m[9] == 0 then q.CanQuery = false end
+					-- the property alone does not change the real collision and clones lose it: the mesh has to be made with it
+					local fidelity = if m[9] == 2 then Enum.CollisionFidelity.Hull
+						elseif m[9] == 0 or m[9] == 1 then Enum.CollisionFidelity.Box
+						else Enum.CollisionFidelity.PreciseConvexDecomposition
+					q:ApplyMesh(game:GetService("AssetService"):CreateMeshPartAsync(q.MeshContent,
+						{ CollisionFidelity = fidelity, RenderFidelity = Enum.RenderFidelity.Automatic }))
+					q.Size = size
 					q.CastShadow = most > 20 and not neon and m[9] ~= 0
 					local model = pieces:FindFirstChild(piece) or Instance.new("Folder")
 					model.Name, model.Parent = piece, pieces

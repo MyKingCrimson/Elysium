@@ -84,16 +84,16 @@ return {{
 	FallAt = -500, -- the height where the engine took fallen bodies before
 	SkyGui = "SkyBodies", -- the suns and the moon are drawn on this ScreenGui
 	Look = {{
-		Ambient = Color3.fromRGB(20, 29, 34), Exposure = 0.15, Shine = 0.12, -- enough to find your feet; the lamps do the rest
-		Density = 0.38, Haze = 1.6, Mist = Color3.fromRGB(30, 48, 57), MistFar = Color3.fromRGB(10, 17, 21),
-		Water = Color3.fromRGB(9, 18, 22),
+		Ambient = Color3.fromRGB(146, 169, 179), Exposure = 0.5, Shine = 0.12, -- seen in the game: enough to find your feet; the lamps do the rest
+		Mist = Color3.fromRGB(24, 38, 45), FogEnd = 3000, Curtain = 3100, Lid = -1500, Floor = -3000, -- Curtain: how far off the mist closes the view
+		Water = Color3.fromRGB(36, 58, 66), Far = Color3.fromRGB(30, 44, 50),
 	}},
 	Core = {{ -- the hall of the core, 3,400 under the sea: its own light, and all of it stays loaded for whoever is in it
 		Island = "CoreHall", Top = -4100, Sea = -6400,
 		Look = {{
-			Ambient = Color3.fromRGB(58, 37, 25), Exposure = 0.1, Shine = 0.1,
-			Density = 0.24, Haze = 1.4, Mist = Color3.fromRGB(66, 36, 19), MistFar = Color3.fromRGB(28, 13, 7),
-			Water = Color3.fromRGB(20, 11, 7),
+			Ambient = Color3.fromRGB(195, 156, 122), Exposure = 0.55, Shine = 0.1,
+			Mist = Color3.fromRGB(70, 42, 24), FogEnd = 9000, Curtain = 8900, Lid = -3250, Floor = -6400,
+			Water = Color3.fromRGB(56, 37, 25),
 		}},
 	}},
 	Rise = {{ Island = "BreathingWater", Depth = 150, Moves = 60, UpFor = 360, DownFor = 1980 }}, -- the back: up every 40 minutes, for six

@@ -267,7 +267,7 @@ local SURFACES = { "bell", "flute", "flute_foot", "hide", "hide_foot", "oldiron"
 }
 local BOTH = { ["BellLink"] = true, ["BendDark"] = true, ["Counter"] = true, ["Counterstone"] = true, ["Cradle"] = true, ["CradleBoom"] = true, ["DryLamp"] = true, ["FarColumn"] = true, ["FishLine"] = true, ["Garland"] = true, ["LampOne"] = true, ["Lamps1"] = true, ["Lamps2"] = true, ["LookPost"] = true, ["Mussels"] = true, ["NetRack"] = true, ["Pearls"] = true, ["Rag"] = true, ["RailArc"] = true, ["SalvorsHut"] = true, ["Scar"] = true, ["SeaChest"] = true, ["Shells"] = true, ["Shoal"] = true, ["SilkRack"] = true, ["SkinRope"] = true, ["SmokeHouse"] = true, ["SplitCollar"] = true, ["Striker"] = true, ["Stub1"] = true, ["Stub2"] = true, ["StuckDoor"] = true, ["Tangle"] = true, ["Vent"] = true, ["WardenStone"] = true, ["Weed"] = true, ["Worms1"] = true, ["Worms2"] = true, ["Yoke"] = true, ["bell-column.Crown1"] = true, ["bell-column.Crown2"] = true, ["bell-column.Shell1"] = true, ["bell-column.Shell2"] = true, ["bell-column.Shell3"] = true, ["bell-column.Shell4"] = true, ["bell-column.Shell5"] = true, ["bell-column.Shell6"] = true
 }
-local NEON = { glow = { 255, 190, 120 }, lamp = { 255, 190, 120 }, green = { 120, 215, 130 }, flame = { 255, 120, 40 }, magma = { 255, 105, 30 }, ember = { 150, 52, 20 }, worm = { 52, 128, 118 }, wormdim = { 18, 52, 48 }, eyeglint = { 255, 100, 28 }, Glow = { 255, 190, 120 }, Pane = { 255, 170, 90 } }
+local NEON = { glow = { 235, 145, 72 }, lamp = { 235, 145, 72 }, green = { 120, 215, 130 }, flame = { 255, 120, 40 }, magma = { 255, 105, 30 }, ember = { 150, 52, 20 }, worm = { 52, 128, 118 }, wormdim = { 18, 52, 48 }, eyeglint = { 255, 100, 28 }, Glow = { 235, 145, 72 }, Pane = { 235, 145, 72 } }
 local SHINE = { core_fire = 2.2, holder_hot = 0.7 } -- how strong a surface glows where its picture says so
 local undo = _G.BelowUndo == true
 _G.BelowUndo = nil
@@ -341,12 +341,14 @@ for file, list in FILES do
 					end
 					if BOTH[piece] then q.DoubleSided = true end
 					q.CanCollide = m[9] ~= 0
-					if m[9] == 0 then
-						q.CollisionFidelity, q.CanQuery = Enum.CollisionFidelity.Box, false
-					elseif m[9] == 1 then q.CollisionFidelity = Enum.CollisionFidelity.Box
-					elseif m[9] == 2 then q.CollisionFidelity = Enum.CollisionFidelity.Hull
-					else q.CollisionFidelity = Enum.CollisionFidelity.PreciseConvexDecomposition end
-					q.RenderFidelity = Enum.RenderFidelity.Automatic
+					if m[9] == 0 then q.CanQuery = false end
+					-- the property alone does not change the real collision and clones lose it: the mesh has to be made with it
+					local fidelity = if m[9] == 2 then Enum.CollisionFidelity.Hull
+						elseif m[9] == 0 or m[9] == 1 then Enum.CollisionFidelity.Box
+						else Enum.CollisionFidelity.PreciseConvexDecomposition
+					q:ApplyMesh(game:GetService("AssetService"):CreateMeshPartAsync(q.MeshContent,
+						{ CollisionFidelity = fidelity, RenderFidelity = Enum.RenderFidelity.Automatic }))
+					q.Size = size
 					q.CastShadow = most > 20 and not neon and m[9] ~= 0
 					local model = pieces:FindFirstChild(piece) or Instance.new("Folder")
 					model.Name, model.Parent = piece, pieces

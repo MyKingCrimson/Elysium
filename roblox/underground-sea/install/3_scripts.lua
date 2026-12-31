@@ -25,16 +25,16 @@ return {
 	FallAt = -500, -- the height where the engine took fallen bodies before
 	SkyGui = "SkyBodies", -- the suns and the moon are drawn on this ScreenGui
 	Look = {
-		Ambient = Color3.fromRGB(20, 29, 34), Exposure = 0.15, Shine = 0.12, -- enough to find your feet; the lamps do the rest
-		Density = 0.38, Haze = 1.6, Mist = Color3.fromRGB(30, 48, 57), MistFar = Color3.fromRGB(10, 17, 21),
-		Water = Color3.fromRGB(9, 18, 22),
+		Ambient = Color3.fromRGB(146, 169, 179), Exposure = 0.5, Shine = 0.12, -- seen in the game: enough to find your feet; the lamps do the rest
+		Mist = Color3.fromRGB(24, 38, 45), FogEnd = 3000, Curtain = 3100, Lid = -1500, Floor = -3000, -- Curtain: how far off the mist closes the view
+		Water = Color3.fromRGB(36, 58, 66), Far = Color3.fromRGB(30, 44, 50),
 	},
 	Core = { -- the hall of the core, 3,400 under the sea: its own light, and all of it stays loaded for whoever is in it
 		Island = "CoreHall", Top = -4100, Sea = -6400,
 		Look = {
-			Ambient = Color3.fromRGB(58, 37, 25), Exposure = 0.1, Shine = 0.1,
-			Density = 0.24, Haze = 1.4, Mist = Color3.fromRGB(66, 36, 19), MistFar = Color3.fromRGB(28, 13, 7),
-			Water = Color3.fromRGB(20, 11, 7),
+			Ambient = Color3.fromRGB(195, 156, 122), Exposure = 0.55, Shine = 0.1,
+			Mist = Color3.fromRGB(70, 42, 24), FogEnd = 9000, Curtain = 8900, Lid = -3250, Floor = -6400,
+			Water = Color3.fromRGB(56, 37, 25),
 		},
 	},
 	Rise = { Island = "BreathingWater", Depth = 150, Moves = 60, UpFor = 360, DownFor = 1980 }, -- the back: up every 40 minutes, for six
@@ -350,16 +350,75 @@ local function look()
 	Lighting.Brightness, Lighting.ExposureCompensation = 0, LOOK.Exposure
 	Lighting.EnvironmentDiffuseScale, Lighting.EnvironmentSpecularScale = 0, LOOK.Shine
 	Lighting.ClockTime = 0
-	local air = Lighting:FindFirstChildOfClass("Atmosphere")
-	if air then
-		air.Density, air.Haze, air.Glare, air.Offset = LOOK.Density, LOOK.Haze, 0, 0
-		air.Color, air.Decay = LOOK.Mist, LOOK.MistFar
+	-- without a sun the Atmosphere is black: down here plain fog of one colour is the mist
+	hide(Lighting:FindFirstChildOfClass("Atmosphere"), "Parent", nil)
+	for _, e in Lighting:GetChildren() do -- the day's contrast crushes the few dark tones there are down here
+		if e:IsA("ColorCorrectionEffect") and e.Contrast > 0 then hide(e, "Contrast", 0) end
 	end
+	Lighting.FogStart, Lighting.FogEnd, Lighting.FogColor = 0, LOOK.FogEnd, LOOK.Mist
+end
+
+-- a ring of plain walls where the fog is whole, a lid over the stars and a floor where the water is not loaded any more:
+-- they take the fog's colour, so no sky and no far ground shows behind it
+local curtain: Folder? = nil
+local hung = Vector3.zero
+local function hang(at: Vector3?)
+	if not at or not LOOK.Curtain then
+		if curtain then curtain:Destroy() curtain = nil end
+		return
+	end
+	local fresh = curtain == nil
+	if not fresh and ((at - hung) * Vector3.new(1, 0, 1)).Magnitude < 60 then return end
+	hung = at
+	local folder = curtain or Instance.new("Folder")
+	-- no part may be longer than 2,048: as many walls, in as many rows, as the distance asks for
+	local n = math.max(12, math.ceil(math.pi / math.atan(1000 / LOOK.Curtain)))
+	local rows = math.ceil((LOOK.Lid - LOOK.Floor + 100) / 2000)
+	local tall = (LOOK.Lid - LOOK.Floor + 100) / rows
+	for i = 1, n do
+		for row = 1, rows do
+			local name = `{i},{row}`
+			local wall = folder:FindFirstChild(name) :: Part?
+			if not wall then
+				local w = Instance.new("Part")
+				w.Name, w.Anchored, w.CanCollide, w.CanQuery, w.CanTouch, w.CastShadow = name, true, false, false, false, false
+				w.Material, w.Color = Enum.Material.SmoothPlastic, Color3.new(0, 0, 0)
+				w.Size = Vector3.new(2 * LOOK.Curtain * math.tan(math.pi / n) + 4, tall, 2)
+				w.Parent = folder
+				wall = w
+			end
+			(wall :: Part).CFrame = CFrame.new(at.X, LOOK.Floor - 50 + (row - 0.5) * tall, at.Z) * CFrame.Angles(0, i * 2 * math.pi / n, 0) * CFrame.new(0, 0, -LOOK.Curtain)
+		end
+	end
+	local function sheet(name: string, size: number, x: number, y: number, z: number, colour: Color3, thick: number)
+		local p = folder:FindFirstChild(name) :: Part?
+		if not p then
+			local q = Instance.new("Part")
+			q.Name, q.Anchored, q.CanCollide, q.CanQuery, q.CanTouch, q.CastShadow = name, true, false, false, false, false
+			q.Material, q.Color, q.Size = Enum.Material.SmoothPlastic, colour, Vector3.new(size, thick, size)
+			q.Parent = folder
+			p = q
+		end
+		(p :: Part).CFrame = CFrame.new(at.X + x, y, at.Z + z)
+	end
+	local wide = math.ceil(LOOK.Curtain / 2048)
+	for i = -wide, wide - 1 do
+		for j = -wide, wide - 1 do sheet(`lid{i},{j}`, 2048, i * 2048 + 1024, LOOK.Lid - 5, j * 2048 + 1024, Color3.new(0, 0, 0), 2) end
+	end
+	for i = -4, LOOK.Far and 3 or -5 do
+		for j = -4, 3 do
+			local x, z = i * 1024 + 512, j * 1024 + 512
+			-- near by it lies deep, under the bed of the water that is there; far off just under the surface
+			sheet(`floor{i},{j}`, 1024, x, LOOK.Floor - (if math.sqrt(x * x + z * z) > 1400 then 66 else 120), z, LOOK.Far, 120)
+		end
+	end
+	folder.Name, folder.Parent = "BelowCurtain", workspace
+	curtain = folder
 end
 
 local function waters()
 	local terrain = workspace.Terrain
-	terrain.WaterColor, terrain.WaterTransparency, terrain.WaterReflectance = LOOK.Water, 0.1, 0.35
+	terrain.WaterColor, terrain.WaterTransparency, terrain.WaterReflectance = LOOK.Water, 0.1, 0.5
 	terrain.WaterWaveSize, terrain.WaterWaveSpeed = 0.12, 6
 end
 
@@ -372,10 +431,13 @@ local function enter()
 	end
 	local terrain = workspace.Terrain
 	was.water = { terrain.WaterColor, terrain.WaterTransparency, terrain.WaterReflectance, terrain.WaterWaveSize, terrain.WaterWaveSpeed }
+	was.fog = { Lighting.FogStart, Lighting.FogEnd, Lighting.FogColor }
 	waters()
 	hide(terrain:FindFirstChildOfClass("Clouds"), "Enabled", false)
 	hide(workspace:FindFirstChild("ClientClouds"), "Parent", nil)
 	hide(workspace:FindFirstChild("ClientMist"), "Parent", nil)
+	hide(workspace:FindFirstChild("ClientMistSheets"), "Parent", nil)
+	hide(workspace:FindFirstChild("ClientWeather"), "Parent", nil) -- no rain under the ground
 	local gui = player:FindFirstChildOfClass("PlayerGui")
 	hide(gui and gui:FindFirstChild(Below.SkyGui), "Enabled", false)
 	local far = ring()
@@ -386,6 +448,8 @@ end
 local function leave()
 	under = false
 	if Roof then Roof.hide() end
+	hang(nil)
+	if was.fog then Lighting.FogStart, Lighting.FogEnd, Lighting.FogColor = was.fog[1], was.fog[2], was.fog[3] end
 	player:SetAttribute("UnderSea", nil)
 	for i = #hidden, 1, -1 do
 		local h = hidden[i]
@@ -408,14 +472,16 @@ while task.wait(0.25) do -- four looks a second, no work between them
 	local want = core and Below.Core.Look or Below.Look
 	if want ~= LOOK then
 		LOOK = want
+		hang(nil)
 		if under and down then look() waters() end
 		if core and Roof then Roof.hide() end
 	end
 	if down ~= under then
 		if down then enter() else leave() end
-	elseif under and Lighting.Brightness ~= 0 then
+	elseif under and (Lighting.Brightness ~= 0 or Lighting:FindFirstChildOfClass("Atmosphere")) then
 		look() -- something wrote the light of the day again
 	end
+	if under and camera then hang(camera.CFrame.Position) end
 	if under and Roof and camera and not core then Roof.show(camera.CFrame.Position) end -- works only when the camera enters another square
 end
 ]==] },
