@@ -75,7 +75,7 @@ local function enter(self: any, phase: string)
 	elseif phase == "leave" then
 		order(self, "climb", { to = self.start })
 	elseif phase == "fall" then
-		order(self, self.kind == "Stalk" and "drop" or "climb", { to = self.start })
+		order(self, "drop", { to = self.start })
 	end
 end
 local function lose(self: any)
@@ -249,7 +249,7 @@ function Mind.step(self: any, dt: number, senses: any): { any }
 		enter(self, self.holds and "linger" or "watch")
 	elseif phase == "linger" and resting then
 		if since > self.wait or self.blows >= def.blows or not self.holds and not senses.foe then enter(self, "leave") end
-	elseif phase == "leave" and resting or phase == "fall" and since > 4 or since > 240 then
+	elseif phase == "leave" and resting and self.t - sim.since > 2.5 or phase == "fall" and since > 4.4 or since > 240 then
 		if self.phase ~= "gone" then
 			self.phase = "gone"
 			table.insert(self.out, { "gone", self.holds })

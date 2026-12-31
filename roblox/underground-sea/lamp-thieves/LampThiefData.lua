@@ -29,18 +29,18 @@ Data.Kinds = {
 		linger = { 22, 34 },
 		temper = 0, blows = 2, pause = 2.3,
 		loot = { { id = "WhaleOil", least = 1, most = 2 } }, -- the other ship's lamp in its breast still has oil
-		below = 34,
+		below = 47,
 	},
 	Snuffer = {
 		name = "Snuffer", desc = "Winds itself round the stern post. Its mouth is as wide as a lantern, and it goes dark along its whole neck when it is hurt.",
 		health = 320, damage = 34, poise = 55, knockback = 34, heavy = true,
 		from = 1.12, to = 1.6, armor = true,
-		reach = 31,
+		reach = 29,
 		watch = { 8, 16 }, patience = { 24, 40 }, near = 8,
 		linger = { 30, 45 },
 		temper = 0.6, blows = 4, pause = 3.0,
 		loot = { { id = "WhaleOil", least = 3, most = 5 }, { id = "WhaleSinew", least = 1, most = 2 } },
-		below = 62, turns = true,
+		below = 90, turns = true,
 	},
 } :: { [string]: Kind }
 Data.Order = { "Stalk", "Snuffer" }
@@ -62,14 +62,14 @@ Data.Lamp = {
 
 Data.View = {
 	Near = 120, Mid = 260, Far = 700, -- studs from the eye: the lighter pieces take over; beyond Far nothing is drawn
-	Hz = { Near = { [0] = 30, [1] = 40, [2] = 240, [3] = 240 }, Mid = 30, Far = 12, None = 4 }, -- poses a second (Near: by quality level)
+	Hz = { Near = { [0] = 30, [1] = 40, [2] = 240, [3] = 240 }, Mid = 30, Far = 12 }, -- poses a second (Near: by quality level); beyond Far it is not worked out at all
 	Slack = 0.1,
 	Light = { [0] = 0, [1] = 0.7, [2] = 1, [3] = 1 }, -- share of the lamps' light by quality level; the glowing plates and slits always show
 }
 
 -- The stolen lamp inside it. Amber, as every lamp of whale oil.
 Data.Glow = {
-	Color = { 255, 190, 120 }, Core = { 255, 120, 40 },
+	Color = { 255, 190, 120 }, Core = { 255, 120, 40 }, Ball = 0.9, -- Ball: the flame while the claws carry it, studs
 	Stolen = { Range = 16, Brightness = 1.6 }, -- the lamp just taken
 	Ember = { Range = 7, Brightness = 0.5 }, -- the old one in the stalk's lower sac
 }

@@ -84,6 +84,7 @@ local function take(t: Thief)
 		CompanyService.push(t.ship.owner)
 	end
 	say(t.ship, "The stern lamp is out", "It did not go out by itself. Something on the post has a light in it.", true)
+	remote:FireAllClients("has", t.ship.id, true)
 	stole:Fire(t.ship.id, t.kind)
 end
 local function giveBack(t: Thief)
@@ -323,13 +324,13 @@ local function step(dt: number)
 			elseif e[1] == "stole" then
 				take(t)
 			elseif e[1] == "lost" then
+				remote:FireAllClients("has", ship.id, false)
 				giveBack(t)
 			elseif e[1] == "strike" then
 				combat("attack", t.model, "Strike")
 				if combat("state", t.model) == "windup" then
 					t.began = os.clock()
-					t.mind:strike(t.foe and t.foe.UserId)
-					show(t, "strike", {})
+					t.mind:strike(t.foe and t.foe.UserId) -- its order goes out with the next step
 				end
 			elseif e[1] == "gone" then
 				gone, withLamp = true, e[2]
@@ -348,9 +349,11 @@ end
 local function lookRound()
 	local V = Data.Visits
 	local now = os.clock()
+	local world = ShipService.world()
+	if not world then return end -- the ships have not started yet
 	keepDark(now)
 	if Service.count() >= V.Most then return end
-	for id, ship in ShipService.world().ships do
+	for id, ship in world.ships do
 		local s = ship.state
 		if s.y < V.Deep and not thieves[id] and lit(ship) and not ship.captain and not ship.damage.sinkingAt and Road.of(ship.hull) and now > (quiet[id] or 0) then
 			local crewed = false

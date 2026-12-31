@@ -1,4 +1,5 @@
 --!strict
+--!native
 -- Purpose: how the snuffer moves. Nothing is played back. A flat ribbon of a fish: it lies with its side on the timber, wound twice round it; the free neck is a row of weights on springs and turns so that its back is on the outside of the bow. Bell, fin and gullet come after on their own clocks.
 -- Dependencies: LivePose, SnufferRig (joints at rest). No instances: the client lays the result on bones, the server runs the same code for the blow.
 -- Public: wind(stem, options) -> road; new(rig, road, seed) -> snuffer; :order(name, args); :step(dt, world); :pose(out); :blow(); :touches(foot, head, r); .events, .lamp, .lit (lamps it has swallowed), .glow (1 to 7: how much of each pair of slits shows).
@@ -16,6 +17,7 @@ local CFG = {
 	Push = 6.6, Beat = 1.9, -- climbing: studs and seconds a push
 	Step = 1 / 90,
 	Stiff = { 12, 11.5, 10.8, 10, 9.2, 8.5, 7.9, 7.4, 7.0, 6.7, 6.5, 6.4, 6.3, 6.2, 6.1, 6.0, 6.0 }, Damp = 0.5, -- the neck, from the timber outwards
+	Haste = 2.6, -- radians a second a joint of the neck turns at most when it does not strike
 	Bell = 11, BellDamp = 0.46, Lobes = 8,
 	Fin = 7, FinDamp = 0.32,
 	Blow = { From = 1.12, To = 1.6, Thick = 4.0, Damage = 34, Pause = 3.0, Correct = 14, Most = 16 },
@@ -150,11 +152,18 @@ end
 
 local ORDERS: { [string]: (any, number, any, Frame, Frame) -> any } = {}
 
+-- as long as the neck's foot is in the sea, all of it is: the head comes up the timber first, not out of the open water
+local function lower(goal: vector, base: Frame, s: Frame): vector
+	local low = dot(base.p - s.p, s.z)
+	local under = 1 - smooth(-13, -5, low)
+	return under > 0 and goal - s.z * under * max(0, dot(goal - s.p, s.z) - min(-5, low + 6)) or goal
+end
+
 -- how it carries its neck when it wants nothing: up, over, the bell hanging and turning about
 local function carry(self: any, base: Frame, s: Frame, quiet: number): (vector, vector)
 	local w, v = wander(self.t * 0.55, self.seed), wander(self.t * 0.43, self.seed + 9)
 	local goal = base.p + norm(self.along + s.z * 0.3) * (17 + 1.6 * v) + base.x * 5 + self.outward * 7 + s.y * 5.5 * w * quiet
-	return goal, norm(self.outward * 0.8 - s.z * (0.45 + 0.3 * v) + s.y * 0.7 * w * quiet)
+	return lower(goal, base, s), norm(self.outward * 0.8 - s.z * (0.45 + 0.3 * v) + s.y * 0.7 * w * quiet)
 end
 
 function ORDERS.still(self: any, t: number, world: any, base: Frame, s: Frame): any
@@ -179,10 +188,11 @@ function ORDERS.climb(self, t, world, base, s)
 		self.events.there = true
 	end
 	local g, d = carry(self, base, world.ship, 0.8)
-	-- the neck goes first, then waits for the body
-	g += self.outward * 6.5 - self.along * 5 -- low and wide of the timber, so it never hooks behind the curl
-	g += base.x * (3.2 * sin(pi * u) - 1.2) + world.ship.z * 1.5 * sin(pi * u)
-	return { goal = g, dir = norm(d + base.x * 0.7), open = -0.07, ripple = 0.02, look = world.lamp }
+	-- the coil turns round the timber under it, the neck does not: it hangs clear on the side away from the ship and sways
+	local S: Frame = world.ship
+	local w = wander(self.t * 0.5, self.seed)
+	local g = lower(base.p + S.x * 13 + S.z * (13 + 2 * sin(pi * u)) + S.y * 3.5 * w, base, S)
+	return { goal = g, dir = norm(S.x * 0.8 - S.z * 0.4 + S.y * 0.4 * w), from = norm(base.x * 0.5 + S.x * 0.5 + S.z * 0.35), open = -0.07, ripple = 0.02, look = world.lamp }
 end
 
 function ORDERS.take(self, t, world, base, s)
@@ -277,6 +287,23 @@ function ORDERS.hurt(self, t, world, base, s)
 	return { goal = g0 + world.ship.z * 4 * k + self.outward * 5 * k, dir = norm(world.ship.z * k + self.outward), open = -0.2 + 0.6 * smooth(0.25, 0.4, t) * (1 - smooth(0.7, 0.9, t)), ripple = 0.1, snap = t < 0.5 }
 end
 
+function ORDERS.drop(self, t, world, base, s)
+	-- dead: the neck goes down first, then the coil lets go and the sea takes it tail first
+	local g0, d0 = carry(self, base, world.ship, 0)
+	if not self.reeled then
+		self.reeled = true
+		self.events.hurt = true
+		self.lit, self.held, self.home, self.gone = 0, nil, nil, nil
+	end
+	local to = self.args.to or 0
+	local u = clamp((t - 0.7) / 3.6, 0, 1)
+	self.q, self.shove = self.from + (to - self.from) * u * u, 0
+	local limp = smooth(0.1, 1.3, t)
+	local down = base.p + self.outward * 16 - world.ship.z * 15
+	if t > 4.6 then self:order("still") end
+	return { goal = mix(g0, down, limp), dir = norm(mix(d0, self.outward * 0.3 - world.ship.z, limp)), open = 0.25 * limp, ripple = 0 }
+end
+
 function Snuffer.step(self: any, dt: number, world: any)
 	self.events = {}
 	local n = max(1, math.ceil(dt / CFG.Step - 1e-6))
@@ -320,10 +347,9 @@ function Snuffer.tick(self: any, dt: number, world: any)
 	self.side = self.road.side1
 	-- 2. what is asked for, and the bow the neck should lie in
 	local plan: any = (ORDERS :: any)[self.mode](self, t, world, base, S)
-	local b0, b1, b2, b3 = bow(base.p, plan.rise and norm(base.x * 0.4 + S.z) or base.x, plan.goal, plan.dir, NECK)
+	local b0, b1, b2, b3 = bow(base.p, plan.rise and norm(base.x * 0.4 + S.z) or plan.from or base.x, plan.goal, plan.dir, NECK)
 	local neck = self.neck
-	local o2 = self.outward
-	local aside = self.mode == "climb" and V(dot(o2, S.x), dot(o2, S.y), dot(o2, S.z)) or V(0, self.side, 0)
+	local aside = self.mode == "climb" and V(1, 0, 0) or V(0, self.side, 0)
 	local prev, before = base.p, base.x
 	pts[FIRST] = base.p
 	for k = 1, CFG.Neck do
@@ -352,8 +378,17 @@ function Snuffer.tick(self: any, dt: number, world: any)
 			local across = d - before * c
 			if len(across) > 1e-4 then d = before * low + norm(across) * high end
 		end
-		before = d
+		if n.d and not plan.snap then -- where the coil turns under it, the way round the timber can change sides at once: the flesh cannot
+			local a = math.acos(clamp(dot(n.d, d), -1, 1))
+			local most = CFG.Haste * dt
+			if a > most then
+				local ax = cross(n.d, d)
+				d = around(n.d, len(ax) > 1e-4 and norm(ax) or norm(cross(n.d, S.y) + V(1e-4, 0, 0)), most)
+			end
+		end
+		n.d = d
 		p = prev + d * G
+		before = d
 		n.v = mix(n.v, (p - n.p) / dt, 0.5)
 		n.p = p
 		pts[FIRST + k] = p

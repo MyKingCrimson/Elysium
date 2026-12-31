@@ -80,6 +80,8 @@ hook.OnInvoke = function(op, player, name)
 		char:SetAttribute("Below", nil)
 		return { ok = true, msg = "Back above ground" }
 	end
+	local thieves = ServerStorage:FindFirstChild("LampThiefAdmin") -- [ElysiumThieves]
+	if thieves and type(op) == "string" and string.sub(op, 1, 6) == "thief:" then return thieves:Invoke(string.sub(op, 7), player) end
 	return { ok = false, msg = "Unknown." }
 end
 Players.PlayerRemoving:Connect(function(player) from[player], inHall[player] = nil, nil end)

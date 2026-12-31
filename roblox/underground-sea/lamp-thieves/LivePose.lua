@@ -1,4 +1,5 @@
 --!strict
+--!native
 -- Purpose: what every animal that moves live shares: frames, springs, slow wander, and the seven numbers a bone that the client lays on the skeleton.
 -- Dependencies: none. No instances.
 -- Public: smooth, mix, wander, bend, around, carry, at, way, spring, numbers(rig, frames, out). Axes: x ahead, y left, z out of the back; numbers() gives the game's.

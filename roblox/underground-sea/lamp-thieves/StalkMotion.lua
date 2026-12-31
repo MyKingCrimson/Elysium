@@ -1,4 +1,5 @@
 --!strict
+--!native
 -- Purpose: how the stalk moves. Nothing is played back: every joint is a weight on a spring that is asked for a pose, so it lags, overshoots and settles, and answers the ship it stands on.
 -- Dependencies: LivePose, StalkRig (joints at rest). No instances: the client lays the result on bones, the server runs the same code for the blow. Same seed and same steps give the same movement.
 -- Public: new(rig, seed) -> stalk; :order(name, args); :step(dt, world); :pose(out); .events (name -> true in the step it happened); .lamp, .held, .frames.

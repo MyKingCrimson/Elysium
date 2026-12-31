@@ -57,7 +57,7 @@ end
 
 Road.round = round
 
-local LONG = { Back = 4, Coil = 24, Rail = 0.55, Open = 11, Deep = -8, Away = { x = 0.8, y = -1, z = -0.12 } } -- how the snuffer lies: SnufferMotion.wind
+local LONG = { Back = 4, Coil = 24, Rail = 0.55, Open = 11, Deep = -8, Away = { x = 0.8, y = -1, z = -0.6 } } -- how the snuffer lies: SnufferMotion.wind
 local START = { Longship = -6.78 } :: { [string]: number } -- radians round the timber at which it leaves the water; the others: straight aft
 -- The snuffer's road round a ship's lamp post, or nil where there is no room for it. wind = SnufferMotion.wind (the server and the client have it loaded anyway).
 function Road.coil(road: Road, wind: (stem: { vector }, options: any) -> any): any
