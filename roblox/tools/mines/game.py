@@ -138,7 +138,8 @@ def run(name):
     t0 = time.time(); K = MINES[name]; W = f'{WORK}/{K["dir"]}'; os.chdir(W); sys.path[:0] = [W]
     M = importlib.import_module(K['module'])
     if K.get('now'): M.NOW = K['now']; M.WAYS = {K['now']: M.PATHS[K['now']]}
-    WAYS = {k: np.asarray(v, float) for k, v in {**M.WAYS, **(K['more_ways']() if K.get('more_ways') else {})}.items()}
+    WAYS = {k: np.asarray(v, float) for k, v in {**M.WAYS, **(K['more_ways']() if K.get('more_ways') else {})}.items()}; WAYS = {k: WAYS[k] for k in sorted(WAYS, key=lambda k: k != 'approach')}      # the way in comes first: its start is the doorway
+    for k, m in K.get('trim', {}).items(): WAYS[k] = WAYS[k][m(WAYS[k])]
     r = dict(np.load(K.get('rockfile', 'out/rock.npz')))
     for x in K.get('also', []): q = np.load(x); r = dict(v=np.r_[r['v'], q['v']], f=np.r_[r['f'], q['f'] + len(r['v'])])
     S = dict(np.load('out/static.npz')); S.update(np.load(K['more']) if K.get('more') else {}); J = json.load(open('out/scene.json')); O = Out(); say = []
@@ -175,18 +176,19 @@ def run(name):
     fit = Fit(name, full) if 'outline' in SITES_.get(name, {}) else None
     if fit: # the outside lies on the game's ground
         w_ = fit.wants(c); kinds = [(a, b & w_ if a in ('Turf', 'Land') else b) for a, b in kinds]; v = fit.verts(v); vn, fn = vnorm(v, f); cn = vn[f].reshape(-1, 3) * (1 - fl) + np.repeat(fn, 3, 0) * fl; cn /= np.linalg.norm(cn, axis=1)[:, None] + 1e-9; P = v[f].reshape(-1, 3)
+        steep = dict(kinds)['Floor'] & (fn[:, 2] < .5); kinds = [(a, b & ~steep if a == 'Floor' else b | steep if a == 'Rock' else b) for a, b in kinds]; say.append(f'{steep.sum()} floor faces became wall')
     for kind, m in kinds:
         for i, idx in enumerate(split(c, np.where(m)[0], K.get('size', 72.)) if m.any() else []):
             q = (idx[:, None] * 3 + np.arange(3)).ravel(); O.add(f'{kind}_{i+1:02d}', P[q], cn[q], C[q], mat=kind, kind=kind)
     if fit:
-        if 'crag' in fit.S:
+        if 'crag' in fit.S and 'ring' not in fit.S:
             sv, sf, kinds_ = fit.quarry(); sn = vnorm(sv, sf)[0]
             for k_, m_ in kinds_.items():
                 q = sv[sf[m_]].reshape(-1, 3); n_ = sn[sf[m_]].reshape(-1, 3); O.add(k_ + '_90', q, n_, np.repeat((.92 * (.9 + .2 * noise(q, 7.)))[:, None], 3, 1), mat=k_, kind=k_)
         sv, sf = fit.skirt() if 'crag' not in fit.S else fit.foot()[:2]
         if len(sf): sn = vnorm(sv, sf)[0]; q = sv[sf].reshape(-1, 3); O.add('Turf_93', q, sn[sf].reshape(-1, 3), np.repeat((.97 * (.95 + .1 * noise(q, 11.)))[:, None], 3, 1), mat='Turf', kind='Turf'); say.append(f'{len(sf)} triangles of ground added')
-        for k_, q in fit.cap().items() if 'cap' in fit.S else []:
-            n_ = np.repeat(np.cross(q[1::3] - q[::3], q[2::3] - q[::3]), 3, 0); n_ /= np.linalg.norm(n_, axis=1)[:, None] + 1e-9; O.add(k_ + '_92', q, n_, np.tile({'Land': [.7] * 3, 'Root': [.55, .5, .42], 'FoliageGlow': [.45, .85, .35]}[k_], (len(q), 1)), mat=k_, kind=k_)
+        for k_, q in (fit.cap() if 'cap' in fit.S else fit.lid() if 'lid' in fit.S else {}).items():
+            n_ = np.repeat(np.cross(q[1::3] - q[::3], q[2::3] - q[::3]), 3, 0); n_ /= np.linalg.norm(n_, axis=1)[:, None] + 1e-9; O.add(k_ + '_92', q, n_, np.tile({'Land': [.7] * 3, 'Rock': [.55] * 3, 'Root': [.55, .5, .42], 'FoliageGlow': [.45, .85, .35]}[k_], (len(q), 1)), mat=k_, kind=k_)
         if 'crag' in fit.S: fv, _, ff = fit.foot(); fn_ = np.repeat(np.cross(fv[ff[:, 1]] - fv[ff[:, 0]], fv[ff[:, 2]] - fv[ff[:, 0]]), 3, 0); fn_ /= np.linalg.norm(fn_, axis=1)[:, None] + 1e-9; O.add('Land_94', fv[ff].reshape(-1, 3), fn_, np.full((len(ff) * 3, 3), .85), mat='Land', kind='Land')
         hv, hf = fit.hem(); hn = np.repeat(np.cross(hv[hf[:, 1]] - hv[hf[:, 0]], hv[hf[:, 2]] - hv[hf[:, 0]]), 3, 0); hn /= np.linalg.norm(hn, axis=1)[:, None] + 1e-9; O.add('Land_91', hv[hf].reshape(-1, 3), hn, np.full((len(hf) * 3, 3), .8), mat='Land', kind='Land')
     # ---- how far the lighter floor lies from the walk

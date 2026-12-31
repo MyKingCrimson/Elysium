@@ -5,6 +5,18 @@
 local UNDO, ONLY = false, nil
 --SPOTS--
 
+-- places where the mine goes on from a passage of the map: pieces that close it are put away, open ones stand in for them
+local DOORS = {
+	HearthholmDelve = {
+		home = { "HearthholmBlueHour", "Look" },
+		swap = { -- the open pieces lie in ServerStorage.MineImport or MineModels (from HB_mine__earth_open.glb): middle and size as the map gave them
+			{ old = "HB_mine__earth", new = "HB_mine__earth_open", at = Vector3.new(-6514.44, 139.59, 4653.19), size = Vector3.new(96.78, 26.34, 81.62) },
+			{ old = "HB_mine__plain", new = "HB_mine__plain_open", at = Vector3.new(-6516.22, 135.32, 4669), size = Vector3.new(7.28, 11, 86) },
+		},
+		stop = { folder = { "HearthholmBlueHour", "Solid" }, at = Vector3.new(-6518, 135.4, 4615) }, -- the unseen block at the passage's end
+	},
+}
+
 local CollectionService, ServerStorage = game:GetService("CollectionService"), game:GetService("ServerStorage")
 local map = workspace:WaitForChild("ElysiumMap")
 local ground = map:WaitForChild("Ground")
@@ -92,6 +104,7 @@ kept.Parent = ServerStorage
 local function undo(id)
 	local mine, box = ground:FindFirstChild("Mine_" .. id), kept:FindFirstChild(id)
 	if mine then mine:Destroy() end
+	for _, p in ipairs(CollectionService:GetTagged("MineDoor_" .. id)) do p:Destroy() end
 	if not box then return 0 end
 	local n = 0
 	for _, slot in ipairs(box:GetChildren()) do
@@ -116,6 +129,42 @@ local function away(p, box, slots)
 		slots[home] = slot
 	end
 	p.Parent = slot
+end
+
+local function under(path)
+	local at = map
+	for _, n in ipairs(path) do at = at and at:FindFirstChild(n) end
+	return at
+end
+
+-- opens the map's passage into the mine; all of it or nothing, a half open door shows the void behind it
+local function door(id, box, slots)
+	local d = DOORS[id]
+	if not d then return true end
+	local look, solid = under(d.home), under(d.stop.folder)
+	local models, fresh = ServerStorage:FindFirstChild("MineModels"), ServerStorage:FindFirstChild("MineImport")
+	local pairs_, stop = {}, nil
+	for _, s in ipairs(d.swap) do
+		local old, new = look and look:FindFirstChild(s.old), (models and models:FindFirstChild(s.new, true)) or (fresh and fresh:FindFirstChild(s.new, true))
+		if not (old and new) then warn("[fit] " .. id .. ": the passage stays shut, missing " .. (old and s.new or s.old)) return false end
+		table.insert(pairs_, { s, old, new })
+	end
+	for _, p in ipairs(solid and solid:GetChildren() or {}) do
+		if p:IsA("BasePart") and (p.Position - d.stop.at).Magnitude < 1 then stop = p end
+	end
+	if not stop then warn("[fit] " .. id .. ": the block at the passage's end was not found, look whether the way is free") end
+	for _, q in ipairs(pairs_) do
+		local s, old, new = q[1], q[2], q[3]:Clone()
+		for _, k in ipairs({ "Color", "Material", "MaterialVariant", "Anchored", "CanCollide", "CanTouch", "CanQuery", "CastShadow", "Transparency", "Reflectance" }) do pcall(function() new[k] = old[k] end) end
+		for _, c in ipairs(old:GetChildren()) do if c:IsA("SurfaceAppearance") then c:Clone().Parent = new end end
+		for k, v in pairs(old:GetAttributes()) do new:SetAttribute(k, v) end
+		for _, t in ipairs(CollectionService:GetTags(old)) do CollectionService:AddTag(new, t) end
+		CollectionService:AddTag(new, "MineDoor_" .. id)
+		new.Size, new.CFrame, new.Parent = s.size, CFrame.new(s.at), look
+		away(old, box, slots)
+	end
+	if stop then away(stop, box, slots) end
+	return true
 end
 
 for id, s in pairs(SPOTS) do
@@ -164,6 +213,7 @@ for id, s in pairs(SPOTS) do
 		e = e and e:FindFirstChild(s.old)
 		if e then away(e, box, slots) else print("[fit] " .. id .. ": the old entrance " .. s.old .. " is not there") end
 	end
+	if door(id, box, slots) and DOORS[id] then print("[fit] " .. id .. ": the passage of the map is open into the mine") end
 	new.Parent = ground
 	-- the mine's turf takes the colour and the make of the ground it replaces, so the same grass grows on it
 	local models = ServerStorage:FindFirstChild("MineModels")

@@ -22,8 +22,10 @@ G.Spots = {
 	EmeraldCave = { -6456, 119, -540, 2 },
 	SapphireCave = { 2480, 48, 2260, 1 },
 	CoalCave = { -11812, 116.5, -4224, 1 },
-	LeadCave = { -6424, 118, -2568, 1 },
-	AmethystCave = { -5220, 162, 4640, 2 },
+	LeadCave = { -6160, 98, -2460, 1 },
+	AmethystCave = { -5252, 172, 4912, 2 },
+	RubyCave = { -6332, 155, 3740, 1 },
+	HearthholmDelve = { -6460, 75, 4560, 0 },
 }
 G.Door = { CoalCave = { -32, 0, 0 } } -- the doorway, where it is not the start of the mine's first way
 G.Deep = -470 -- nothing in the grid may lie lower: Workspace.FallenPartsDestroyHeight is -500

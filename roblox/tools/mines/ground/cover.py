@@ -7,7 +7,7 @@ for q in open(os.environ.get('FIT', '/tmp/fit.txt')):
     k=q.split()
     if k[0]=='@-': gone.append([float(u) for u in k[1:]])
     else: new.setdefault(k[1][5:],[]).append([float(u) for u in k[2:]])
-N=dict(emerald='EmeraldCave',sapphire='SapphireCave',coal='CoalCave',lead='LeadCave',amethyst='AmethystCave'); g=np.random.default_rng(0)
+N=dict(emerald='EmeraldCave',sapphire='SapphireCave',coal='CoalCave',lead='LeadCave',amethyst='AmethystCave',ruby='RubyCave',delve='HearthholmDelve'); g=np.random.default_rng(0)
 for n,s in SITES_.items():
     if len(sys.argv)>1 and n not in sys.argv[1:]: continue
     o=s['o']; x0,x1,y0,y1=s['outline']; S=near(o[0],o[2],420); S=S[[('ElysiumMap/Ground' in top(I[j],2)) and K[j]<2 for j in S]]; d,_=cKDTree(np.array(gone)).query(np.c_[POS[S],ROT[S].reshape(-1,9)]); L=S[d>.02]

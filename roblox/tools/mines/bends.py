@@ -22,7 +22,9 @@ STAIR = legs((0, 0, 0), 0, [(16, 88), (13, -88), (16, -84), (14, 84), (17, 84), 
 GALLERY = legs((0, 0, 0), 0, [(22, 74), (19, -82), (20, -76), (19, 84), (20, 78), (19, -84), (20, -72), (19, 78), (22, 0)], [(0, 0), (300, 0)])
 RUN = legs((0, 0, 0), 0, [(28, 13), (26, -13), (26, 0)], [(0, 0), (300, 0)])
 NECK = np.array([V(80, -94, -116), V(92, -94, -117), V(104, -95, -113), V(118, -99, -99), V(132, -106, -84), V(146, -115, -70), V(157, -124, -57), V(165, -131, -55), V(168, -141, -56), V(168, -152, -56)])
-AME = np.array([V(-40, 116, 45), V(-32, 119, 44.6), V(-24, 119, 43), V(-17, 113, 41), V(-16, 103, 38), V(-20, 91, 34), V(-28, 79, 29.5), V(-37, 67, 25), V(-42, 54, 20), V(-41, 41, 15), V(-45, 28, 10), V(-48, 16, 5.5), V(-45, 6, 2), V(-37, 1, .4), V(-28, 0, 0), V(-14, 0, 0), V(-4, 0, 0)])      # from the end of the standing entrance down into the ridge, to the crack
+AME = np.array([V(-72, -156, 35), V(-64, -156, 34.6), V(-55, -155, 33.5), V(-47, -149, 32), V(-43, -139, 30), V(-46, -127, 27), V(-54, -115, 24), V(-62, -103, 20.5), V(-65, -90, 17), V(-62, -77, 13.5), V(-55, -65, 10.5), V(-49, -53, 8), V(-49, -40, 5.5), V(-53, -28, 3.5), V(-54, -16, 1.8), V(-48, -6, 0.6), V(-37, -1, 0.2), V(-28, 0, 0), V(-14, 0, 0), V(-4, 0, 0)])      # from the end of the standing entrance down into the ridge, to the crack
+RUBY = np.array([V(*p) for p in ((-120, -86, 66), (-120, -76, 65.4), (-126, -62, 61.5), (-140, -48, 56), (-158, -42, 50.5), (-174, -32, 45), (-182, -16, 39.5), (-178, 2, 34), (-167, 14, 29.5), (-160, 29, 24.5), (-148, 41, 19.5), (-133, 42, 15), (-124, 32, 11), (-125, 18, 7), (-123, 6, 3.4), (-115, 2.4, 1.2), (-108, 3, 0), (-100, 4.6, 0), (-94, 4.4, 0))])      # from the end of the standing entrance down to the foot of the crack
+SLOPE = np.array([V(*p) for p in ((-58, -57, 54.5), (-58, -44, 53.5), (-60, -30, 50.5), (-68, -14, 45), (-82, -2, 39), (-98, 2, 33.5), (-114, -1, 28), (-128, -9, 22), (-138, -20, 16.5), (-143, -33, 11), (-144, -42, 7), (-139, -48, 3.5), (-131, -47, 1.2), (-124, -41, .2), (-117, -36, 0), (-111, -34.7, 0))])      # the Delve's rails, from the end of the passage behind Hearthholm's mine door down to the old tunnel
 MOUTH = np.array([V(30, -42, -190), V(30, -56, -190), V(31, -70, -190.6), V(32, -82, -192), V(32, -92, -192)])
 
 
@@ -68,10 +70,10 @@ def sight(v, f, P, most=45.):
     print(f'   longest sight {far:.1f} studs, between {k}; way {u[-1]:.0f} studs'); return far
 
 
-def join(name, new, st=.75, only=None):         # only: where the old rock still counts; the rest of it (an outside the game does not need) goes
+def join(name, new, st=.75, only=None, src='rock', dst='rock_joined'):         # only: where the old rock still counts; the rest of it (an outside the game does not need) goes
     """the new stretch and the old rock open into each other: round the seam both are measured on one grid and drawn again as one skin"""
     from mathutils import Vector as Q; from mathutils.bvhtree import BVHTree; from skimage.measure import marching_cubes
-    r = np.load(f'{WORK}/{name}/out/rock.npz'); old = (r['v'].astype(float), r['f'].astype(int))
+    r = np.load(f'{WORK}/{name}/out/{src}.npz'); old = (r['v'].astype(float), r['f'].astype(int))
     def field(m):
         v, f = m; t = BVHTree.FromPolygons(v.tolist(), f.tolist()); fn = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]); vn = np.zeros_like(v); [np.add.at(vn, f[:, k], fn) for k in range(3)]; vn /= np.linalg.norm(vn, axis=1)[:, None] + 1e-12
         def at(p):                                                                      # studs to the rock, above 0 in the air
@@ -88,11 +90,15 @@ def join(name, new, st=.75, only=None):         # only: where the old rock still
     i = len(f) // 2; t = v[f]; n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]); n /= np.linalg.norm(n, axis=1)[:, None] + 1e-12; k = np.random.default_rng(0).choice(len(f), 60); c = t[k].mean(1) + n[k] * .3
     if (np.maximum(A(c), B(c)) > 0).mean() < .5: f = f[:, ::-1]
     out = lambda m: m[1][~((m[0][m[1]] > lo + .1) & (m[0][m[1]] < top - .1)).all((1, 2))]          # what is left of both outside the grid, with one row of overlap
-    fa, fb = out(old), out(new); V_ = np.r_[old[0], new[0], v]; F = np.r_[fa, fb + len(old[0]), f + len(old[0]) + len(new[0])]; np.savez(f'{WORK}/{name}/out/rock_joined.npz', v=V_, f=F)
+    fa, fb = out(old), out(new); V_ = np.r_[old[0], new[0], v]; F = np.r_[fa, fb + len(old[0]), f + len(old[0]) + len(new[0])]; np.savez(f'{WORK}/{name}/out/{dst}.npz', v=V_, f=F)
     print(f'   {name}: seam from {lo.round()} to {top.round()}, {len(f)} triangles drawn again; {len(old[1])} + {len(new[1])} to {len(F)}')
 
 
 ROCK_END = (62 / 128, 70 / 118, 74 / 108)          # the sea's wet rock on top of the Delve's rock colour
+
+
+def cage(D, iron, q):                             # four thin bars hold the lamp's foot under its cap
+    for a in np.arange(4) * math.pi / 2 + .785: d = V(math.cos(a), math.sin(a), 0) * .44; D.beam(iron, q + d + [0, 0, .64], q + d - [0, 0, .7], .07, .07, (1, 0, 0), (1, 1, 1), seg=1, c=.01)
 
 
 def furnish(kind, P):
@@ -102,7 +108,7 @@ def furnish(kind, P):
     WET = (.72, .70, .68); end = u[-1]
     def lamp(s, side, h=7.2, wall=4.6):
         p = at(s); d = way(s); n = V(-d[1], d[0], 0) * side; q = p + n * wall + [0, 0, h]; D.beam(T['wood'], q + n * 1.5, q - n * 1.7, .32, .32, t=D.tint(.7, .1, WET)); q = q - n * 1.5 - [0, 0, 1.15]; lamps.append(dict(p=[float(c) for c in q], e=.5))
-        D.lathe(T['iron'], q + V(0, 0, .62), [(.5, 0), (.42, .12), (.08, .45), (.05, .7)], 8, (1, 1, 1)); D.lathe(T['iron'], q - V(0, 0, .75), [(.0, 0), (.5, .0), (.5, .14), (.4, .16)], 8, (1, 1, 1))
+        D.lathe(T['iron'], q + V(0, 0, .62), [(.5, 0), (.42, .12), (.08, .45), (.05, .7)], 8, (1, 1, 1)); D.lathe(T['iron'], q - V(0, 0, .75), [(.0, 0), (.5, .0), (.5, .14), (.4, .16)], 8, (1, 1, 1)); cage(D, T['iron'], q)
     def frame(s, w, h, lean=0.):
         p = at(s); d = way(s); n = V(-d[1], d[0], 0); a, b = p - n * w, p + n * w; k = lambda: D.tint(.68, .16, WET); D.beam(T['wood'], a - V(0, 0, .6), a + n * .4 + d * lean + V(0, 0, h), .85, .85, t=k()); D.beam(T['wood'], b - V(0, 0, .6), b - n * .4 + d * lean + V(0, 0, h), .85, .85, t=k()); D.beam(T['wood'], a - n * .5 + d * lean + V(0, 0, h + .4), b + n * .5 + d * lean + V(0, 0, h + .4), .95, .95, t=k())
     if kind == 'stair':
@@ -156,4 +162,20 @@ if __name__ == '__main__':
                     n_ = (m + 1) % 6
                     for tri, w in (((lo[m], lo[n_], hi[n_]), (0, 0, .78)), ((lo[m], hi[n_], hi[m]), (0, .78, .78)), ((hi[m], hi[n_], tip), (.78, .78, 1))): nn = np.cross(tri[1] - tri[0], tri[2] - tri[0]); nn /= np.linalg.norm(nn) + 1e-9; P += tri; N += [nn] * 3; U += [(0, 0)] * 3; T += [(e, 0, 0) for e in w]
         np.savez(f'{WORK}/am/out/static_neck.npz', **{f'neck|{i}': np.array(a) for i, a in enumerate((P, N, U, T))}); json.dump(lights, open(f'{WORK}/am/out/neck.json', 'w'))
+    elif what == 'slope':
+        from mathutils import Vector as Q; from mathutils.bvhtree import BVHTree; r = np.load(f'{WORK}/d/out/rock_joined.npz'); t = BVHTree.FromPolygons(r['v'].tolist(), r['f'].tolist()); X, Y = np.arange(-160, 180., 1.), np.arange(-160, 60., 1.)
+        hull = np.array([[(lambda h: h[0].z if h[0] else -999.)(t.ray_cast(Q((x + .01, y + .01, 300)), Q((0, 0, -1)))) for y in Y] for x in X])
+        inside = lambda p: p[..., 0] > -113
+        v, f = tube(SLOPE, [(0, 6.4), (8, 6.2), (16, 5.3), (999, 5.2)], [(0, 11.9), (10, 11.), (999, 9.8)], seed=15); sight(v, f, SLOPE); join('d', (v, f), only=inside, src='rock_joined', dst='rock_slope')
+        st, lamps = furnish('gallery', SLOPE[:-1]); T = {'n' + k: b for k, b in st.items()}; from sites import Fit; fit = Fit('delve', None); g = np.random.default_rng(8); import delve as D; B = D.Bag()
+        for a in np.arange(0, 6.28, 6.283 / 17):                                          # stones round the wheel's shaft, so nobody walks into it by chance
+            r_ = next(q for q in np.arange(9, 24, .5) if all(hull[int(17 + (q + e) * math.cos(a) + 160), int((q + e) * math.sin(a) + 160)] > 40 for e in (0, 1, 2, 3))) + 2.6; c = V(17 + r_ * math.cos(a), r_ * math.sin(a), 0); w = g.uniform(1.5, 2.5); d = V(-math.sin(a), math.cos(a), g.uniform(-.12, .12)); c[2] = fit.ground(c[:1], c[1:2])[0] + g.uniform(.2, .7); D.beam(B, c - d * w, c + d * w, g.uniform(1.7, 2.6), g.uniform(1.8, 3.2), t=D.tint(.9, .12), c=.3, seg=2)
+        T['nold'] = B.arr(); np.savez(f'{WORK}/d/out/static_neck.npz', **{f'{k}|{i}': a for k, b in T.items() for i, a in enumerate(b)}); json.dump([q['p'] for q in lamps], open(f'{WORK}/d/out/neck.json', 'w'))
+    elif what == 'ruby':
+        v, f = tube(RUBY, [(0, 5.), (30, 4.6), (190, 4.3), (999, 3.4)], [(0, 10.), (150, 9.5), (215, 12.), (999, 24.)], seed=12, ends=(1, 1)); sight(v, f, RUBY); join('ru', (v, f), only=lambda p: p[..., 0] > -107.)
+        sys.path.insert(0, f'{WORK}/coal'); import delve as D; from mathutils import Vector as Q; from mathutils.bvhtree import BVHTree; tr = BVHTree.FromPolygons(v.tolist(), f.tolist()); L, u = fine(RUBY, .5); T = dict(nwood=D.Bag(), niron=D.Bag()); lights = []
+        for s_, k in ((22, 1), (72, -1), (122, 1), (172, -1), (222, 1), (244, -1)):     # lamps on brackets, the last two in the foot of the crack
+            j = int(s_ / u[-1] * (len(L) - 1)); d = (L[j + 1] - L[j]) * [1, 1, 0]; d /= np.linalg.norm(d); n = V(-d[1], d[0], 0) * k; h = tr.ray_cast(Q(L[j] + [0, 0, 6.6]), Q(n), 30); q = np.array(h[0]); D.beam(T['nwood'], q + n * .8, q - n * 1.6, .32, .32, t=(.62, .54, .44)); q = q - n * 1.4 - [0, 0, 1.15]; lights.append(q.round(2).tolist())
+            D.lathe(T['niron'], q + V(0, 0, .62), [(.5, 0), (.42, .12), (.08, .45), (.05, .7)], 8, (1, 1, 1)); D.lathe(T['niron'], q - V(0, 0, .75), [(.0, 0), (.5, .0), (.5, .14), (.4, .16)], 8, (1, 1, 1)); cage(D, T['niron'], q)
+        np.savez(f'{WORK}/ru/out/static_neck.npz', **{f'{k}|{i}': a for k, b in T.items() for i, a in enumerate(b.arr())}); json.dump(lights, open(f'{WORK}/ru/out/neck.json', 'w'))
     elif what == 'mouth': join('coal', tube(MOUTH, 5.8, 10., seed=7))
