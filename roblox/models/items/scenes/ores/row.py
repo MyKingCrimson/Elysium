@@ -1,5 +1,5 @@
 # one row of baked veins in a dark hall: row.py out samples width names
-import sys; ARGS=sys.argv[:]; from sv import *; import random; A=ARGS
+import sys; ARGS=sys.argv[:]; from sv import *; import random,os; A=ARGS
 def rock(col,rough=.95,wall=False):
     m=bpy.data.materials.new('r'); m.use_nodes=True; t=m.node_tree; p=t.nodes['Principled BSDF']; p.inputs['Roughness'].default_value=rough; c=t.nodes.new('ShaderNodeTexCoord'); n=t.nodes.new('ShaderNodeTexNoise'); n.inputs['Scale'].default_value=.22; n.inputs['Detail'].default_value=7; t.links.new(c.outputs['Object'],n.inputs['Vector']); r=t.nodes.new('ShaderNodeValToRGB'); r.color_ramp.elements[0].position=.35; r.color_ramp.elements[1].position=.68; q=lin(col); r.color_ramp.elements[0].color=(*[v*.45 for v in q],1); r.color_ramp.elements[1].color=(*q,1); t.links.new(n.outputs[0],r.inputs[0]); t.links.new(r.outputs[0],p.inputs['Base Color']); return m
 def rough(w,d,seed,amp,flat):
@@ -26,7 +26,7 @@ if __name__=='__main__':
     out,sm,W_=A[1],int(A[2]),float(A[3]); x=0; spots={}
     man(2.2,-1.0,20); x=5.2; H=6
     for n in A[4].split(','):
-        ob=put(n,(0,0,0),14,'whole',1,3); bpy.context.view_layer.update(); c=[o.matrix_world@v.co for o in ob for v in o.data.vertices]; lo=min(v.x for v in c); hi=max(v.x for v in c); top=max(v.z for v in c); H=max(H,top)
+        ob=put(n,(0,0,0),14,os.environ.get('MODE','whole'),1,3); bpy.context.view_layer.update(); c=[o.matrix_world@v.co for o in ob for v in o.data.vertices]; lo=min(v.x for v in c); hi=max(v.x for v in c); top=max(v.z for v in c); H=max(H,top)
         for o in ob: o.matrix_world=Matrix.Translation((x-lo,0,0))@o.matrix_world
         m=x+(hi-lo)/2; spots[n]=(m,top); lamp((m-.2,-1.2,.7),'#'[1:]+GC[n],(30 if n.rstrip('B') in('Coal','Iron','Lead') else 45+22*(hi-lo)),.5) if n.rstrip('B') not in('Coal','Iron','Lead') else None; x+=hi-lo+1.6
     wide=x-.6; hall(0,wide,10)

@@ -129,8 +129,9 @@ def seams(onto, runs, wide: float = 0.11) -> list:
     return S.solid(forge._object("Crack", bm, LIGHT), 0.15)
 
 
-def splits(ore, tall: float) -> list:
-    """Cracks that climb the biggest pieces: they start wide at the foot, run round the edges and end as a hair. Two on the first piece, one on the others."""
+def splits(ore, tall: float, spare: bool = False) -> list:
+    """Cracks that climb the biggest pieces: they start wide at the foot, run round the edges and end as a hair. Two on the first piece, one on the others.
+    spare = none on "A": it falls first, and a crack left behind would hang in the air."""
     trees = {}
     for k in "ABC":
         for o in S._flat(ore[k]):
@@ -141,7 +142,10 @@ def splits(ore, tall: float) -> list:
         lo, hi = min(q.z for q in points), max(q.z for q in points)
         mean = lambda some: sum(some, Vector()) / max(1, len(some))
         return max(lo, 0.25), hi, mean([q for q in points if q.z <= (lo + hi) / 2]), mean([q for q in points if q.z > (lo + hi) / 2])
-    for k, runs in (("A", ((-0.35, 1), (0, -1))), ("B", ((0.2, 1), (-0.8, 1))), ("C", ((-0.1, -1), (0.6, -1)))):
+    plan = (("A", ((-0.35, 1), (0, -1))), ("B", ((0.2, 1), (-0.8, 1))), ("C", ((-0.1, -1), (0.6, -1))))
+    if spare and not any(t[0] == "A" and "snapped" in t[1] for t in trees.values()):
+        plan = plan[1:]
+    for k, runs in plan:
         mine = sorted((t for t in trees.values() if t[0] == k and not (k == "B" and "snapped" in t[1])), key=lambda t: -t[1].dimensions.length)
         fork = 0.0
         for n, (start, way) in enumerate(runs):
@@ -182,14 +186,22 @@ def splits(ore, tall: float) -> list:
                 hidden = hit and any(h[0] and h[3] < hit[3] - 0.05 for q in trees.values() if q not in whole for h in [q[2].ray_cast(axis + out * 30, -out, 60)])
                 hits.append((hit[0], hit[1], t) if hit and not hidden and i >= first else None)
             keep = [h for i, h in enumerate(hits) if h and (i in (0, steps - 1) or not hits[i - 1] or not hits[min(i + 1, steps - 1)] or (h[1] - hits[i - 1][1]).length > 0.1 or (h[1] - hits[min(i + 1, steps - 1)][1]).length > 0.1 or i % 4 == 0)]
-            for p_, q_ in zip(keep, keep[1:]):
+            runs_, at_ = [], 0  # a crack that shows only as a speck is left out
+            for i in range(1, len(keep) + 1):
+                if i == len(keep) or (keep[i][0] - keep[i - 1][0]).length >= 0.3 * (hi - lo) + 0.4:
+                    runs_.append(keep[at_:i])
+                    at_ = i
+            for p_, q_ in (pair for some in runs_ if not spare or sum((b[0] - a[0]).length for a, b in zip(some, some[1:])) > 0.12 * tall for pair in zip(some, some[1:])):
                 run = q_[0] - p_[0]
-                if not 0.02 < run.length < 0.3 * (hi - lo) + 0.4:
+                if run.length <= 0.02:
                     continue
                 row = []
                 for h in (p_, q_):
                     side = run.cross(h[1]).normalized() * (wide * (1 - 0.45 * n) * (1 - h[2]) ** 1.2 + 0.018)
                     row += [h[0] + h[1] * 0.07 - side, h[0] + h[1] * 0.07 + side]
+                near = lambda t: t[2].find_nearest(sum(row, Vector()) / 4)[3]
+                if spare and min(trees.values(), key=near)[0] == "A":
+                    continue
                 bm.faces.new([bm.verts.new(c) for c in (row[0], row[1], row[3], row[2])])
     bmesh.ops.triangulate(bm, faces=bm.faces)
     return S.solid(forge._object("Crack", bm, LIGHT), 0.15)
@@ -497,11 +509,42 @@ GLOW_COLOR = {"Coal": "C2562A", "Copper": "FF9A54", "CopperWall": "FF9A54", "Cop
               "Emerald": "4DFFA0", "Ruby": "FF4A62", "Platinum": "E6F2FF", "Diamond": "D8F6FF", "Mithral": "A6E8FF", "Adamante": "58F09A", "GlacialObsidian": "5AC8FF"}
 
 
-def broken(make, flat: bool = False) -> list:
-    """What stays until the vein grows back: the stone broken off low, the roots of the ore still in it, crumbs around."""
+def _grounded(o) -> None:
+    """Takes away what a cut has left hanging above the floor."""
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    left = set(bm.verts)
+    while left:
+        part, todo = set(), [next(iter(left))]
+        while todo:
+            v = todo.pop()
+            if v not in part:
+                part.add(v)
+                todo += [e.other_vert(v) for e in v.link_edges]
+        left -= part
+        if min(v.co.z for v in part) > 0.35:
+            bmesh.ops.delete(bm, geom=list(part), context="VERTS")
+    bm.to_mesh(o.data)
+    bm.free()
+
+
+def broken(make, flat: bool = False, level: bool = False) -> list:
+    """What stays until the vein grows back: the stone broken off low, the roots of the ore still in it, crumbs around.
+    level = everything ends at about the same height, and what stood higher is gone (stones that lean on each other)."""
     stone, ore, light, _ = make()
     M._drop(light)
-    left, tones = [], []
+    left, tones, first_tone = [], [], json.loads(S._flat(stone)[0]["families"])[0]
+    if level:
+        high = 0.16 * max(v.co.z for k in "ABC" for piece in ore[k] for o in S._flat(piece) for v in o.data.vertices) + 0.5
+        for i, piece in enumerate(stone):
+            a = 2.4 * i
+            for o in S._flat(piece):
+                if min(v.co.z for v in o.data.vertices) < 0.7:
+                    P.cut([o], (0, 0, high + 0.35 * math.sin(2.1 * i)), (0.16 * math.cos(a), 0.16 * math.sin(a), 1))
+                    left.append(o)
+                else:
+                    S.bpy.data.objects.remove(o)
+        stone = []
     for i, piece in enumerate(stone):
         z = [v.co.z for o in S._flat(piece) for v in o.data.vertices]
         y = [v.co.y for o in S._flat(piece) for v in o.data.vertices]
@@ -518,6 +561,8 @@ def broken(make, flat: bool = False) -> list:
             P.cut([o], (0, -0.12, 0), (0.1 * math.cos(a), -1, 0.1 * math.sin(a)))
         else:
             P.cut([o], (0, 0, 0.55 + 0.055 * top + 0.12 * math.sin(3.1 * a)), (0.28 * math.cos(a), 0.28 * math.sin(a), 1))
+        if level:
+            _grounded(o)
         if o.data.polygons:
             tones.append(json.loads(o["families"])[0])
             left.append(o)
@@ -527,7 +572,7 @@ def broken(make, flat: bool = False) -> list:
     if not flat:
         for i in range(5):
             a, d, q = rng.uniform(0, 6.3), wide * rng.uniform(1.0, 2.6), (0.16 + 0.02 * top) * rng.uniform(0.7, 1.4)
-            left.append(facet(tones[i % len(tones)] if i % 3 else json.loads(S._flat(stone)[0]["families"])[0], (d * math.cos(a), d * math.sin(a), 0.5 * q), (q, 0.85 * q, 0.8 * q), 90 + i, 5, (0, 20 * i, 50 * i)))
+            left.append(facet(tones[i % len(tones)] if i % 3 else first_tone, (d * math.cos(a), d * math.sin(a), 0.5 * q), (q, 0.85 * q, 0.8 * q), 90 + i, 5, (0, 20 * i, 50 * i)))
     return left
 
 
@@ -552,8 +597,8 @@ def vein(name: str) -> list:
     if name in fires:
         reach, in_ore, on_stone = fires[name]
         P.FIRE = {"at": second.LIGHT_AT.get(name, (0.0, -0.4, 0.15)), "reach": reach * top, "wide": 1.6 + 0.30 * top, "hex": GLOW_COLOR.get(name) or GLOW_COLOR[name[:-1]], "ore": in_ore, "stone": on_stone, "period": APART, "facing": name in second.FACING}
-    lines = seams(list(stone) + [p for k in "ABC" for p in ore[k]], cracks, 0.075 + 0.003 * top) if "Wall" in name else splits(ore, top)
-    return list(stone) + [p for k in "ABC" for p in on(ore[k], k)] + on(light, "Glow") + [shifted(on(lines, "Crack"), (2 * APART, 0, 0))] + shifted(on(broken(make, "Wall" in name), "Broken"))
+    lines = seams(list(stone) + [p for k in "ABC" for p in ore[k]], cracks, 0.075 + 0.003 * top) if "Wall" in name else splits(ore, top, not first)
+    return list(stone) + [p for k in "ABC" for p in on(ore[k], k)] + on(light, "Glow") + [shifted(on(lines, "Crack"), (2 * APART, 0, 0))] + shifted(on(broken(make, "Wall" in name, not first), "Broken"))
 
 
 SECOND = ("Coal", "Copper", "Iron", "Lead", "Silver", "ColdIron", "Gold", "Amethyst", "Sapphire", "Obsidian", "Emerald", "Ruby")  # ores_second.py has one more shape for these
