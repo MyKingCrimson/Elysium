@@ -18,7 +18,7 @@ export type View = { x: number, y: number, z: number, fx: number, fy: number, fz
 export type Card = { key: number, want: boolean, on: number, x: number, y: number, z: number, w: number, h: number, clear: number, frame: number, mix: number, flip: boolean, pillar: boolean, dist: number, pull: number, turn: number, tilt: number, slope: number, sunk: number, cx: number, cy: number, cz: number }
 export type Flare = { key: number, on: number, want: boolean, x: number, y: number, z: number, w: number, clear: number, pull: number }
 -- A streak on the water: middle, half its length as a vector, half its thickness as a vector; skew = how crooked it is; y0, y1 and r0, r1 = height and rise of its end when last asked of the sea and a gap later.
-export type Mark = { key: number, want: boolean, on: number, kind: number, skew: number, lift: number, x: number, z: number, y0: number, y1: number, r0: number, r1: number, last: number, gap: number, y: number, ax: number, ay: number, az: number, bx: number, bz: number, open: number, born: number, life: number, light: number }
+export type Mark = { key: number, want: boolean, on: number, kind: number, skew: number, lift: number, x: number, z: number, y0: number, y1: number, r0: number, r1: number, last: number, gap: number, y: number, ax: number, ay: number, az: number, bx: number, bz: number, open: number, born: number, life: number, light: number, of: number, size: number, reach: number }
 export type Lamp = { key: number, on: number, want: boolean, x: number, y: number, z: number, power: number }
 
 local OilLook = {}
@@ -49,7 +49,7 @@ function OilLook.new(level: number): any
 		local k = (i * 0.618034) % 1
 		marks[i] = {
 			key = 0, want = false, on = 0, kind = if k < MARK.Hot then 1 elseif k < MARK.Hot + MARK.Oil then 2 else 3, skew = 0.15 + 0.4 * rnd(i, 1), lift = MARK.Lift + i % MARK.Layers * MARK.Apart,
-			x = 0, z = 0, y0 = 0, y1 = 0, r0 = 0, r1 = 0, last = -1, gap = 1, y = 0, ax = 0, ay = 0, az = 0, bx = 0, bz = 0, open = 0, born = -1e9, life = 0, light = 0,
+			x = 0, z = 0, y0 = 0, y1 = 0, r0 = 0, r1 = 0, last = -1, gap = 1, y = 0, ax = 0, ay = 0, az = 0, bx = 0, bz = 0, open = 0, born = -1e9, life = 0, light = 0, of = 0, size = 1, reach = 1,
 		}
 		if marks[i].kind ~= 3 then
 			table.insert(oil, marks[i])
@@ -68,13 +68,22 @@ end
 local function read(self: any, p: any, now: number, view: View, whirlAt: any): any
 	local row = self.byId[p.id]
 	if not row then
-		row = { pools = {}, n = 0, x = 0, z = 0, near = false, id = p.id, dist = 0, far = 0 }
+		row = { pools = {}, n = 0, x = 0, z = 0, near = false, id = p.id, dist = 0, far = 0, now = now }
 		self.byId[p.id] = row
 	end
 	row.patch, row.seen = p, now
 	row.whirl = whirlAt(p.x, p.z)
 	local pools = row.pools
-	row.n = OilField.pools(p, now, row.whirl, pools)
+	if row.dist > LOOK.FarRead and row.n > 0 and (self.tick + p.id) % LOOK.FarTurn ~= 0 and now - row.now < 0.1 then
+		-- far off its pools only drift for some frames, in turn with the others
+		if row.whirl then
+			for i = 1, row.n * 4, 4 do
+				pools[i], pools[i + 1] = OilField.drift(row.whirl, pools[i], pools[i + 1], now - row.now)
+			end
+		end
+	else
+		row.n = OilField.pools(p, now, row.whirl, pools)
+	end
 	row.now, row.size, row.strong, row.flare = now, OilField.size(p, now), OilField.strength(p, now) * OilField.lit(p, now), OilField.flare(p, now)
 	if row.n > 0 then
 		local x, z = 0, 0
@@ -304,11 +313,11 @@ local function flames(self: any, dt: number, now: number, view: View, height: an
 		local dx, dz = x - view.x, z - view.z
 		local dist = sqrt(dx * dx + dz * dz)
 		if c.dist == 0 or (tick + c.turn) % (if dist < LOOK.NearBob then LOOK.Bob[1] else LOOK.Bob[2]) == 0 or c.x == 0 then
-			c.y = height(x, z)
 			-- its foot lies along the slope of the water: no wave may cut it off in a straight line
 			local e = max(dist, 1)
 			local ox, oz = -dz / e * w * 0.35, dx / e * w * 0.35
-			c.slope = clamp((height(x + ox, z + oz) - height(x - ox, z - oz)) / (w * 0.7), -LOOK.TiltMost, LOOK.TiltMost)
+			local ya, yb = height(x - ox, z - oz), height(x + ox, z + oz)
+			c.y, c.slope = (ya + yb) / 2, clamp((yb - ya) / (w * 0.7), -LOOK.TiltMost, LOOK.TiltMost)
 		end
 		local sheet = SHEETS.great
 		-- flames breathe a little; never fast, never by much
@@ -490,7 +499,12 @@ local function oilStreak(m: Mark, row: any, view: View, now: number): boolean
 		local wu, wv = cos(a) * (if moving then FILM.Long else 1), sin(a)
 		local l = sqrt(wu * wu + wv * wv)
 		wu, wv = wu / l, wv / l
-		local far = OilField.reach(p, wu, wv, OilField.size(p, now)) * (MARK.EdgeFrom + (MARK.EdgeTo - MARK.EdgeFrom) * rnd(id, slot + 0.3))
+		-- how far the oil reaches this way is dear to ask and changes only as the patch grows
+		local size = OilField.size(p, now)
+		if m.of ~= m.key or abs(size - m.size) > MARK.EdgeStep * size then
+			m.of, m.size, m.reach = m.key, size, OilField.reach(p, wu, wv, size) / size
+		end
+		local far = m.reach * size * (MARK.EdgeFrom + (MARK.EdgeTo - MARK.EdgeFrom) * rnd(id, slot + 0.3))
 		local u, v, hx, hz = wu * far, wv * far, if moving then p.hx else 1, p.hz
 		x, z, lit = p.x + hx * u - hz * v, p.z + hz * u + hx * v, OilField.fire(p, u, v, now) * OilField.strength(p, now) * 2
 		if row.whirl then

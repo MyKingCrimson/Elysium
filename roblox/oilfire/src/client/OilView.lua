@@ -526,7 +526,7 @@ local function step(dt: number)
 		tan = math.tan(math.rad(camera.FieldOfView / 2)), wide = screen.X / math.max(screen.Y, 1), hulls = hullsNow(),
 	}
 	look:step(math.min(dt, 0.1), clock, patches, view, height, whirlAt)
-	sheet:step(math.min(dt, 0.1), clock, look.rows, view, height, look.shine)
+	sheet:step(math.min(dt, 0.1), clock, look.rows, view, height, look.shine, Sea)
 	eyeX, eyeY, eyeZ = at.X, at.Y, at.Z
 	drawFilms()
 	drawFlames()

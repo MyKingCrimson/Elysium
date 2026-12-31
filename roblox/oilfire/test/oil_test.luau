@@ -97,6 +97,12 @@ do
 	end
 	ok("back undoes carry", worst < 1.5, worst)
 	local p = Field.new(3, 0, W.x + 900, W.z, 0, 1, 1, 0)
+	-- the short step stays on the long way
+	local fx, fz, off = W.x + 900, W.z, 0
+	for f = 1, 4 do fx, fz = Field.drift(W, fx, fz, 1 / 60) end
+	local tx, tz = Field.carry(W, W.x + 900, W.z, 4 / 60)
+	off = math.sqrt((fx - tx) ^ 2 + (fz - tz) ^ 2)
+	ok("the short step is true", off < 0.05, off)
 	ok("dark oil hurts nobody", Field.heat(p, W.x + 900, W.z, 1.5, W) == 0)
 	local cx, cz = Field.carry(W, W.x + 900, W.z, 3)
 	ok("the middle burns first", Field.heat(p, cx, cz, 3, W) > 0.9)
@@ -117,7 +123,7 @@ do
 		spent += os.clock() - c0
 		local slot
 		for _, s in sheet.slots do if s.open then slot = s end end
-		if f > 1 then ok("sheet open", slot ~= nil) end
+		if f > 16 then ok("sheet open", slot ~= nil) end
 		if slot then
 			for i = 1, sheet.count do
 				local at = slot.at[i]

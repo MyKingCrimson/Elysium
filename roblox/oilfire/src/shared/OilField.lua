@@ -60,6 +60,16 @@ function OilField.carry(w: Whirl, x: number, z: number, seconds: number): (numbe
 	return w.x + cos(a) * r, w.z + sin(a) * r, r
 end
 
+-- The same way for one short step, a few multiplications: true enough for some frames, then ask carry() again.
+function OilField.drift(w: Whirl, x: number, z: number, dt: number): (number, number)
+	local dx, dz = x - w.x, z - w.z
+	local r2 = max(dx * dx + dz * dz, 1)
+	local r = sqrt(r2)
+	local share = clamp((w.reach - r) / w.fade, 0, 1) * dt / r2
+	local sink, turn = w.pull * w.brim * share, w.stream * share
+	return x - dx * sink - dz * turn, z - dz * sink + dx * turn
+end
+
 -- The way back: where the thing that lies here now was so many seconds ago.
 function OilField.back(w: Whirl, x: number, z: number, seconds: number): (number, number)
 	local dx, dz = x - w.x, z - w.z

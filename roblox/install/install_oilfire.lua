@@ -77,12 +77,13 @@ Config.Look = {
 	Area = { 0.55, 0.85, 1.3, 1.7 }, -- all flames and glows together, in full screens; the limits are 0.7, 1, 1.5 and 2, the rest is room for a fast turn of the camera
 	Pillared = 0.8, OnePillar = 0.24, OneWall = 0.11, Halos = 0.3, Ease = 0.35, -- share of it the pillars may take together, most of it for a single flame, share for all glows together: one close to the eye is drawn smaller; seconds in which the common size follows
 	FlameIn = 800, FlameOut = 950, -- a patch gets full flames inside the first, loses them outside the second
+	FarRead = 600, FarTurn = 4, -- farther off than this a patch is worked out anew only every so many frames and drifts in between
 	MarkReach = 2600, MarkPatches = 10,
 	Rank = 0.25, Fade = 0.45, -- seconds between two choices of what is shown, seconds a flame needs to come or go
 	EyeNear = 0.25, EyeFull = 0.75, EyeLeast = 60, -- a flame less deep in the picture than this share of its width would fill the screen and is not drawn, from the second share on it is whole; reckoned with this width at least
 	Bob = { 1, 4 }, -- every how many frames a flame near by and one far off takes its height from the water
 	NearBob = 500,
-	Sheets = { 2, 3, 4, 5 }, Spokes = { 22, 32, 46, 60 }, Rings = { 5, 7, 9, 12 }, SheetTurn = 0.25, SheetReach = 1100, -- patches near the eye whose film of oil is drawn, corners round it and from the middle out; seconds between two sums of one sheet, between them it glides; how far off it is still drawn
+	Sheets = { 2, 3, 4, 5 }, Spokes = { 22, 32, 46, 60 }, Rings = { 5, 7, 9, 12 }, SheetTurn = 0.25, SheetNear = 200, SheetOpen = 1500, SheetGreat = 5000, SheetReach = 1100, -- patches near the eye whose film of oil is drawn, corners round it and from the middle out; seconds between two sums of one sheet, spread evenly over the frames, between them it glides; farther off than this the pause grows to twice as long; farther than this from the shore the whole sheet shares what the sea knows of the place (Great: on a coast where the great wave comes in); how far off it is still drawn
 	SheetLift = 0.22, SheetRise = 0.0012, SheetSunk = 1.6, SheetFire = 0.16, SheetRim = 0.07, SheetJag = 0.45, SheetTile = 105, -- studs over the water, more by this share of the distance; where the oil has torn it dives this deep and the sea closes over it; how far in from its torn edge the drawn fire is whole, so that it dies into black oil and not on a straight line; Rim: this much of the thinnest oil is burnt away once the fire has passed; Jag: how far a corner may stand from its even place, as a share of the way to the next, so that no edge is straight; studs one picture covers
 	Licks = { 16, 44, 100, 180 }, LickLife = { 0.6, 1.1 }, LickSize = { 12, 34 }, LickHeat = 0.25, LickTries = 5, LickWays = 4, LickRoom = 16, LickSquash = 0.5, -- low flames alive on all the films together (particles), seconds each lives, half its picture's size in studs, how hot the film must be under it, corners tried for one, emitters they take turns on, studs a hull keeps free of them, how much wider or narrower than its picture one may be
 	Lantern = 85, -- how far a ship's own lantern shows the dark oil beside her
@@ -98,7 +99,7 @@ Config.Look = {
 		Each = 14, Slots = 32, Hot = 0.12, Oil = 0.28, -- streaks one patch gets, room for them in a key, share of the pale ones, of the red ones; the rest are glints of its light on the black water
 		HotOut = 0.5, OilOut = 0.98, -- how far from a pool's middle they lie, in its radius
 		GlintFrom = 40, GlintTo = 800, GlintSide = 1.15, GlintLife = { 1.2, 2.6 }, GlintLeast = 0.03, GlintFull = 0.1, -- a glint opens somewhere before the eye, between these distances and this share of the picture's width; seconds it lasts; light the water must get there, light at which it is whole
-		OilLong = { 16, 62 }, OilWide = 0.075, GlintLong = { 5, 24 }, GlintWide = 0.10, Most = 0.15, PathWide = 1.5, PathElse = 0.05, PathShare = 0.85, PathNear = 0.6, Wide = 0.0045, Slim = 0.22, Twin = 2.6, Bend = 1.7, EdgeFrom = 0.94, EdgeTo = 1.2, -- half length in studs, half width as a share of it; never longer than Most of the distance to the eye, PathWide: width of the path of light before a fire in its radius, PathElse: glints outside of it, PathShare: share of them that are looked for in it, PathNear: how wide it still is at the eye, so that they do not bunch there; never thinner than Wide of it, and Slim of that when it points at the eye; every streak is a pair, Twin of its widths apart, bent aside by Bend of its widths; EdgeFrom, EdgeTo: the red ones are threads torn off the film's edge and lie between these shares of its reach
+		OilLong = { 16, 62 }, OilWide = 0.075, GlintLong = { 5, 24 }, GlintWide = 0.10, Most = 0.15, PathWide = 1.5, PathElse = 0.05, PathShare = 0.85, PathNear = 0.6, Wide = 0.0045, Slim = 0.22, Twin = 2.6, Bend = 1.7, EdgeFrom = 0.94, EdgeTo = 1.2, EdgeStep = 0.02, -- half length in studs, half width as a share of it; never longer than Most of the distance to the eye, PathWide: width of the path of light before a fire in its radius, PathElse: glints outside of it, PathShare: share of them that are looked for in it, PathNear: how wide it still is at the eye, so that they do not bunch there; never thinner than Wide of it, and Slim of that when it points at the eye; every streak is a pair, Twin of its widths apart, bent aside by Bend of its widths; EdgeFrom, EdgeTo: the red ones are threads torn off the film's edge and lie between these shares of its reach; EdgeStep: the reach is asked again when the patch has grown by this share
 		Lift = 0.4, Layers = 12, Apart = 0.07, Rise = 0.004, -- studs over the water, heights they are spread over so that none fight for one place, and more by this share of the distance, because the drawn sea is coarser far off
 		EyeNear = 45, HullFree = 6, GapMost = 1.2, Past = 1.25, -- gone this near to the eye, whole at twice that; studs a hull keeps free; seconds at most between two questions to the sea, how far one answer may be drawn on
 	},
@@ -175,6 +176,16 @@ function OilField.carry(w: Whirl, x: number, z: number, seconds: number): (numbe
 	r = sqrt(max(r * r - 2 * sink * seconds, 1))
 	local a = atan2(dz, dx) + w.stream / sink * log(max(r0, 1) / r)
 	return w.x + cos(a) * r, w.z + sin(a) * r, r
+end
+
+-- The same way for one short step, a few multiplications: true enough for some frames, then ask carry() again.
+function OilField.drift(w: Whirl, x: number, z: number, dt: number): (number, number)
+	local dx, dz = x - w.x, z - w.z
+	local r2 = max(dx * dx + dz * dz, 1)
+	local r = sqrt(r2)
+	local share = clamp((w.reach - r) / w.fade, 0, 1) * dt / r2
+	local sink, turn = w.pull * w.brim * share, w.stream * share
+	return x - dx * sink - dz * turn, z - dz * sink + dx * turn
 end
 
 -- The way back: where the thing that lies here now was so many seconds ago.
@@ -593,7 +604,7 @@ export type View = { x: number, y: number, z: number, fx: number, fy: number, fz
 export type Card = { key: number, want: boolean, on: number, x: number, y: number, z: number, w: number, h: number, clear: number, frame: number, mix: number, flip: boolean, pillar: boolean, dist: number, pull: number, turn: number, tilt: number, slope: number, sunk: number, cx: number, cy: number, cz: number }
 export type Flare = { key: number, on: number, want: boolean, x: number, y: number, z: number, w: number, clear: number, pull: number }
 -- A streak on the water: middle, half its length as a vector, half its thickness as a vector; skew = how crooked it is; y0, y1 and r0, r1 = height and rise of its end when last asked of the sea and a gap later.
-export type Mark = { key: number, want: boolean, on: number, kind: number, skew: number, lift: number, x: number, z: number, y0: number, y1: number, r0: number, r1: number, last: number, gap: number, y: number, ax: number, ay: number, az: number, bx: number, bz: number, open: number, born: number, life: number, light: number }
+export type Mark = { key: number, want: boolean, on: number, kind: number, skew: number, lift: number, x: number, z: number, y0: number, y1: number, r0: number, r1: number, last: number, gap: number, y: number, ax: number, ay: number, az: number, bx: number, bz: number, open: number, born: number, life: number, light: number, of: number, size: number, reach: number }
 export type Lamp = { key: number, on: number, want: boolean, x: number, y: number, z: number, power: number }
 
 local OilLook = {}
@@ -624,7 +635,7 @@ function OilLook.new(level: number): any
 		local k = (i * 0.618034) % 1
 		marks[i] = {
 			key = 0, want = false, on = 0, kind = if k < MARK.Hot then 1 elseif k < MARK.Hot + MARK.Oil then 2 else 3, skew = 0.15 + 0.4 * rnd(i, 1), lift = MARK.Lift + i % MARK.Layers * MARK.Apart,
-			x = 0, z = 0, y0 = 0, y1 = 0, r0 = 0, r1 = 0, last = -1, gap = 1, y = 0, ax = 0, ay = 0, az = 0, bx = 0, bz = 0, open = 0, born = -1e9, life = 0, light = 0,
+			x = 0, z = 0, y0 = 0, y1 = 0, r0 = 0, r1 = 0, last = -1, gap = 1, y = 0, ax = 0, ay = 0, az = 0, bx = 0, bz = 0, open = 0, born = -1e9, life = 0, light = 0, of = 0, size = 1, reach = 1,
 		}
 		if marks[i].kind ~= 3 then
 			table.insert(oil, marks[i])
@@ -643,13 +654,22 @@ end
 local function read(self: any, p: any, now: number, view: View, whirlAt: any): any
 	local row = self.byId[p.id]
 	if not row then
-		row = { pools = {}, n = 0, x = 0, z = 0, near = false, id = p.id, dist = 0, far = 0 }
+		row = { pools = {}, n = 0, x = 0, z = 0, near = false, id = p.id, dist = 0, far = 0, now = now }
 		self.byId[p.id] = row
 	end
 	row.patch, row.seen = p, now
 	row.whirl = whirlAt(p.x, p.z)
 	local pools = row.pools
-	row.n = OilField.pools(p, now, row.whirl, pools)
+	if row.dist > LOOK.FarRead and row.n > 0 and (self.tick + p.id) % LOOK.FarTurn ~= 0 and now - row.now < 0.1 then
+		-- far off its pools only drift for some frames, in turn with the others
+		if row.whirl then
+			for i = 1, row.n * 4, 4 do
+				pools[i], pools[i + 1] = OilField.drift(row.whirl, pools[i], pools[i + 1], now - row.now)
+			end
+		end
+	else
+		row.n = OilField.pools(p, now, row.whirl, pools)
+	end
 	row.now, row.size, row.strong, row.flare = now, OilField.size(p, now), OilField.strength(p, now) * OilField.lit(p, now), OilField.flare(p, now)
 	if row.n > 0 then
 		local x, z = 0, 0
@@ -879,11 +899,11 @@ local function flames(self: any, dt: number, now: number, view: View, height: an
 		local dx, dz = x - view.x, z - view.z
 		local dist = sqrt(dx * dx + dz * dz)
 		if c.dist == 0 or (tick + c.turn) % (if dist < LOOK.NearBob then LOOK.Bob[1] else LOOK.Bob[2]) == 0 or c.x == 0 then
-			c.y = height(x, z)
 			-- its foot lies along the slope of the water: no wave may cut it off in a straight line
 			local e = max(dist, 1)
 			local ox, oz = -dz / e * w * 0.35, dx / e * w * 0.35
-			c.slope = clamp((height(x + ox, z + oz) - height(x - ox, z - oz)) / (w * 0.7), -LOOK.TiltMost, LOOK.TiltMost)
+			local ya, yb = height(x - ox, z - oz), height(x + ox, z + oz)
+			c.y, c.slope = (ya + yb) / 2, clamp((yb - ya) / (w * 0.7), -LOOK.TiltMost, LOOK.TiltMost)
 		end
 		local sheet = SHEETS.great
 		-- flames breathe a little; never fast, never by much
@@ -1065,7 +1085,12 @@ local function oilStreak(m: Mark, row: any, view: View, now: number): boolean
 		local wu, wv = cos(a) * (if moving then FILM.Long else 1), sin(a)
 		local l = sqrt(wu * wu + wv * wv)
 		wu, wv = wu / l, wv / l
-		local far = OilField.reach(p, wu, wv, OilField.size(p, now)) * (MARK.EdgeFrom + (MARK.EdgeTo - MARK.EdgeFrom) * rnd(id, slot + 0.3))
+		-- how far the oil reaches this way is dear to ask and changes only as the patch grows
+		local size = OilField.size(p, now)
+		if m.of ~= m.key or abs(size - m.size) > MARK.EdgeStep * size then
+			m.of, m.size, m.reach = m.key, size, OilField.reach(p, wu, wv, size) / size
+		end
+		local far = m.reach * size * (MARK.EdgeFrom + (MARK.EdgeTo - MARK.EdgeFrom) * rnd(id, slot + 0.3))
 		local u, v, hx, hz = wu * far, wv * far, if moving then p.hx else 1, p.hz
 		x, z, lit = p.x + hx * u - hz * v, p.z + hz * u + hx * v, OilField.fire(p, u, v, now) * OilField.strength(p, now) * 2
 		if row.whirl then
@@ -1365,7 +1390,7 @@ table.insert(NEW, { path = 'ReplicatedStorage.OilFire.OilSheet', class = 'Module
 --!native
 -- Purpose: the film of oil on the water as a net of corners: where each lies on the waves, and its colour while the oil is dark, catches, burns and goes out. Numbers only, like OilLook.
 -- Dependencies: OilConfig, OilField, OilLook (the fires' light on the dark oil).
--- Public: new(level, tones) -> sheet; sheet:step(dt, now, rows, view, height, shine); sheet.slots[i] with key, open, at, tone (one vector a corner); sheet.licks = the low flames born in this step; sheet.uvs, sheet.faces, the same for every slot.
+-- Public: new(level, tones) -> sheet; sheet:step(dt, now, rows, view, height, shine, sea); sheet.slots[i] with key, open, at, tone (one vector a corner); sheet.licks = the low flames born in this step; sheet.uvs, sheet.faces, the same for every slot.
 
 local Config = require(script and script.Parent:WaitForChild("OilConfig") or "./OilConfig") :: any
 local OilField = require(script and script.Parent:WaitForChild("OilField") or "./OilField") :: any
@@ -1377,7 +1402,7 @@ local FIREEDGE = LOOK.SheetFire
 
 -- r, g, b each: dark = oil no fire has reached; first = the blue lip of the front; young = just caught; hot = the pale rim and the fresh heart; oil = the burning film; low = the last of it.
 export type Tones = { dark: vector, sheen: vector, lantern: vector, first: vector, young: vector, hot: vector, oil: vector, low: vector }
-export type Slot = { key: number, on: number, want: boolean, open: boolean, turn: number, last: number, gap: number, at: { vector }, from: { vector }, to: { vector }, tone: { vector }, tone0: { vector }, tone1: { vector }, uv: { vector }, heat: { number }, fresh: boolean }
+export type Slot = { key: number, on: number, want: boolean, open: boolean, fresh: boolean, row: any, place: any, ready: number, last: number, gap: number, goal: number, done: number, wu: number, wv: number, far: number, at: { vector }, from: { vector }, to: { vector }, pend: { vector }, tone: { vector }, tone0: { vector }, tone1: { vector }, tone2: { vector }, uv: { vector }, uv2: { vector }, heat: { number }, heat2: { number } }
 
 local OilSheet = {}
 OilSheet.__index = OilSheet
@@ -1405,7 +1430,7 @@ function OilSheet.new(level: number, tones: Tones): any
 		local function list(): any
 			return table.create(count, vector.zero)
 		end
-		slots[i] = { key = 0, on = 0, want = false, open = false, turn = i / LOOK.Sheets[n] * LOOK.SheetTurn, last = -1, gap = 1, at = list(), from = list(), to = list(), tone = list(), tone0 = list(), tone1 = list(), uv = table.create(count, vector.zero), heat = table.create(count, 0), fresh = true }
+		slots[i] = { key = 0, on = 0, want = false, open = false, fresh = true, row = nil, place = nil, ready = 0, last = -1, gap = 1, goal = 0, done = 0, wu = 0, wv = 0, far = 0, at = list(), from = list(), to = list(), pend = list(), tone = list(), tone0 = list(), tone1 = list(), tone2 = list(), uv = list(), uv2 = list(), heat = table.create(count, 0), heat2 = table.create(count, 0) }
 	end
 	-- corner 1 is the middle, then ring by ring
 	local faces = {}
@@ -1422,7 +1447,7 @@ function OilSheet.new(level: number, tones: Tones): any
 end
 
 -- One corner: its place on the sea and its colour at the moment t.
-local function corner(self: any, slot: Slot, i: number, row: any, u: number, v: number, t: number, ahead: number, size: number, view: any, height: any, shine: { number })
+local function corner(self: any, slot: Slot, i: number, row: any, u: number, v: number, t: number, ahead: number, size: number, view: any, height: any, shine: { number }, sea: any)
 	local p, tones = row.patch, self.tones
 	local moving = p.hx ~= 0 or p.hz ~= 0
 	local hx, hz = if moving then p.hx else 1, p.hz
@@ -1435,10 +1460,26 @@ local function corner(self: any, slot: Slot, i: number, row: any, u: number, v: 
 	local far = sqrt((x - view.x) ^ 2 + (z - view.z) ^ 2)
 	-- where there is no oil the net dives and the sea closes over it: that draws every bay, tongue and gap
 	local lift = clamp((film - LOOK.SheetRim * smooth(since / F.Grow)) / FIREEDGE, -1, 1)
-	local y = height(x, z, ahead)
+	local y
+	if slot.place then
+		-- it goes up, down and to and fro with the very water it lies on, as the drawn sea does
+		local ox, oz
+		y, ox, oz = sea.surface(slot.place, x, z, t, 0)
+		x, z = x + ox, z + oz
+	else
+		y = height(x, z, ahead)
+	end
 	-- where two films lie over each other the burning one is on top, and no two are ever at one height
 	local stack = 1 + fire * 3 + p.id % 5 * 0.6
-	slot.to[i] = vector.create(x, y + (if lift > 0 then lift * stack * (LOOK.SheetLift + far * LOOK.SheetRise) else lift * (LOOK.SheetSunk + far * LOOK.SheetRise * 3)), z)
+	slot.pend[i] = vector.create(x, y + (if lift > 0 then lift * stack * (LOOK.SheetLift + far * LOOK.SheetRise) else lift * (LOOK.SheetSunk + far * LOOK.SheetRise * 3)), z)
+	slot.uv2[i] = vector.create(u / LOOK.SheetTile + p.id * 0.37 % 1, v / LOOK.SheetTile + p.id * 0.61 % 1, 0)
+	slot.heat2[i] = 0
+	local lip = if fire > 0 or since > -0.6 then smooth((since + 0.35) / 0.3) * (1 - smooth(since / 0.3)) * 0.75 else 0
+	if film <= 0 then
+		-- open water: black, whatever burns or shines near it
+		slot.tone2[i] = mix(tones.dark, tones.first, lip)
+		return
+	end
 	local light = OilLook.shineAt(shine, x, y, z, 0, 1, 0)
 	-- in the dark only a ship's lantern and the fires show it
 	local near, hulls = 0, view.hulls
@@ -1447,39 +1488,79 @@ local function corner(self: any, slot: Slot, i: number, row: any, u: number, v: 
 			near = max(near, 1 - sqrt((hulls[h] - x) ^ 2 + (hulls[h + 1] - z) ^ 2) / (LOOK.Lantern + hulls[h + 4]))
 		end
 	end
-	slot.heat[i] = 0
 	local tone = tones.dark + tones.sheen * (light * smooth(film / 0.2)) + tones.lantern * (near * near * smooth(film / 0.1))
-	if fire > 0 or since > -0.6 then
+	if fire > 0 then
 		-- it breathes, slowly: patches of the sheet burn up and sink again
 		local breath = 0.7 + 0.5 * clamp(0.5 + noise(u / 40, v / 40, (t * 0.45) % 256), 0, 1)
 		local heart = OilField.heart(p, u, v, size)
 		local burn = mix(tones.oil, tones.hot, clamp(heart * 0.8 + smooth((breath - 1) / 0.2) * 0.35, 0, 1)) * breath
 		burn = mix(tones.young, burn, smooth(since / F.Grow))
 		burn = mix(tones.low, burn, smooth(strong * 1.6))
-		local lip = smooth((since + 0.35) / 0.3) * (1 - smooth(since / 0.3))
-		slot.heat[i] = fire * smooth(film / FIREEDGE) * smooth(strong * 1.6) * (1 - smooth(heart * 1.6)) -- none in the heart: the tall fire stands there
-		tone = mix(mix(tone, burn, fire * smooth((film - 0.02) / FIREEDGE)), tones.first, lip * 0.75)
+		slot.heat2[i] = fire * smooth(film / FIREEDGE) * smooth(strong * 1.6) * (1 - smooth(heart * 1.6)) -- none in the heart: the tall fire stands there
+		tone = mix(tone, burn, fire * smooth((film - 0.02) / FIREEDGE))
 	end
-	slot.tone1[i] = tone
-	slot.uv[i] = vector.create(u / LOOK.SheetTile + p.id * 0.37 % 1, v / LOOK.SheetTile + p.id * 0.61 % 1, 0)
+	slot.tone2[i] = mix(tone, tones.first, lip)
 end
 
-local function sum(self: any, slot: Slot, row: any, now: number, gap: number, view: any, height: any, shine: { number })
-	local p, t = row.patch, now + gap
-	local size = OilField.size(p, t)
-	corner(self, slot, 1, row, 0, 0, t, gap, size, view, height, shine)
-	for s = 0, self.spokes - 1 do
-		local a = (s + (rnd(s, 1) - 0.5) * LOOK.SheetJag) / self.spokes * TAU
-		-- spokes stand closer where the patch is long, so that its corners lie evenly
-		local wu, wv = cos(a) * (if p.hx ~= 0 or p.hz ~= 0 then PATCH.Long else 1), sin(a)
-		local l = sqrt(wu * wu + wv * wv)
-		wu, wv = wu / l, wv / l
-		local far = OilField.reach(p, wu, wv, size) * 1.04
-		for r = 1, self.rings do
-			local e = far * ((r + (if r < self.rings then (rnd(s, r + 2) - 0.5) * LOOK.SheetJag else 0)) / self.rings) ^ 0.8
-			corner(self, slot, 2 + (r - 1) * self.spokes + s, row, wu * e, wv * e, t, gap, size, view, height, shine)
+-- Works out the next so many corners of a sheet for the moment `goal`, spoke by spoke from the middle. A whole net in one frame would be felt as a stutter.
+local function fill(self: any, slot: Slot, upTo: number, now: number, view: any, height: any, shine: { number }, sea: any)
+	local row, rings, spokes = slot.row, self.rings, self.spokes
+	local p, t = row.patch, slot.goal
+	local ahead, size = t - now, OilField.size(p, t)
+	while slot.done < upTo do
+		local k = slot.done
+		slot.done += 1
+		if k == 0 then
+			corner(self, slot, 1, row, 0, 0, t, ahead, size, view, height, shine, sea)
+			continue
+		end
+		local s, r = (k - 1) // rings, (k - 1) % rings + 1
+		if r == 1 then
+			local a = (s + (rnd(s, 1) - 0.5) * LOOK.SheetJag) / spokes * TAU
+			-- spokes stand closer where the patch is long, so that its corners lie evenly
+			local wu, wv = cos(a) * (if p.hx ~= 0 or p.hz ~= 0 then F.Long else 1), sin(a)
+			local l = sqrt(wu * wu + wv * wv)
+			slot.wu, slot.wv = wu / l, wv / l
+			slot.far = OilField.reach(p, slot.wu, slot.wv, size) * 1.04
+		end
+		local e = slot.far * ((r + (if r < rings then (rnd(s, r + 2) - 0.5) * LOOK.SheetJag else 0)) / rings) ^ 0.8
+		corner(self, slot, 2 + (r - 1) * spokes + s, row, slot.wu * e, slot.wv * e, t, ahead, size, view, height, shine, sea)
+	end
+end
+
+-- Far off the water may be asked less often: there the eye cannot see the difference.
+local function turnOf(row: any): number
+	return LOOK.SheetTurn * (1 + smooth((row.dist - LOOK.SheetNear) / LOOK.SheetNear))
+end
+
+-- What the sea knows of this stretch of coast is asked once for a whole sheet. Near the shore it changes from corner to corner, so there each asks for itself.
+local function begin(slot: Slot, sea: any)
+	slot.done = 0
+	slot.place = if sea then sea.place(slot.row.x, slot.row.z) else nil
+	local place = slot.place
+	if place and (place.shore < LOOK.SheetOpen or (place.great > 0 and place.shore < LOOK.SheetGreat)) then
+		slot.place = nil
+	end
+end
+
+-- The sheet that is ready becomes the goal, the one that was reached becomes the start, and the next one is begun.
+local function turn(self: any, slot: Slot, now: number, view: any, height: any, shine: { number }, sea: any)
+	fill(self, slot, self.count, now, view, height, shine, sea)
+	slot.from, slot.to, slot.pend = slot.to, slot.pend, slot.from
+	slot.tone0, slot.tone1, slot.tone2 = slot.tone1, slot.tone2, slot.tone0
+	slot.uv, slot.uv2, slot.heat, slot.heat2 = slot.uv2, slot.uv, slot.heat2, slot.heat
+	slot.ready = min(slot.ready + 1, 2)
+	slot.last += slot.gap
+	slot.gap = slot.goal - slot.last
+	if now >= slot.goal then
+		-- the game hung for longer than a whole turn: on from where it is drawn
+		slot.last, slot.gap = now, LOOK.SheetTurn
+		for i = 1, self.count do
+			slot.from[i], slot.tone0[i] = slot.at[i], slot.tone[i]
 		end
 	end
+	slot.goal = slot.last + slot.gap + turnOf(slot.row)
+	begin(slot, sea)
 end
 
 local function clear(hulls: { number }?, x: number, z: number): boolean
@@ -1523,7 +1604,8 @@ local function licks(self: any, dt: number, hulls: { number }?)
 	end
 end
 
-function OilSheet.step(self: any, dt: number, now: number, rows: { any }, view: any, height: any, shine: { number })
+-- With `sea` (the Sea module) the film rides on the water's own points, a third of the sums; without it `height` is asked for every corner.
+function OilSheet.step(self: any, dt: number, now: number, rows: { any }, view: any, height: any, shine: { number }, sea: any?)
 	-- which patches: the nearest that the eye can see or nearly see
 	local wanted, left = {}, #self.slots
 	for _, row in rows do
@@ -1562,25 +1644,22 @@ function OilSheet.step(self: any, dt: number, now: number, rows: { any }, view: 
 		end
 		slot.on = clamp(slot.on + (if slot.want then dt else -dt) / LOOK.Fade, 0, 1)
 		slot.row = wanted[slot.key] or slot.row
-		slot.turn -= dt
 		local row = slot.row
 		if not row or row.n == 0 then
 			slot.on = 0
 			continue
 		end
 		if slot.fresh then
-			sum(self, slot, row, now, 0, view, height, shine)
-			slot.from, slot.to, slot.tone0, slot.tone1 = slot.to, slot.from, slot.tone1, slot.tone0
-			sum(self, slot, row, now, LOOK.SheetTurn, view, height, shine)
-			slot.fresh, slot.last, slot.gap = false, now, LOOK.SheetTurn
-		elseif slot.turn <= 0 then
-			-- from where it is drawn this moment to where it will lie when its turn comes again
-			for i = 1, self.count do
-				slot.from[i], slot.tone0[i] = slot.at[i], slot.tone[i]
-			end
-			slot.turn = LOOK.SheetTurn
-			sum(self, slot, row, now, LOOK.SheetTurn, view, height, shine)
-			slot.last, slot.gap = now, LOOK.SheetTurn
+			-- its first two sheets are made unseen
+			slot.fresh, slot.ready = false, 0
+			begin(slot, sea)
+			slot.last, slot.gap, slot.goal = now, LOOK.SheetTurn / 2, now + LOOK.SheetTurn
+		elseif now >= slot.last + slot.gap then
+			turn(self, slot, now, view, height, shine, sea)
+		end
+		fill(self, slot, math.ceil(self.count * clamp((now - slot.last + dt) / slot.gap, 0, 1)), now, view, height, shine, sea)
+		if slot.ready < 2 then
+			continue
 		end
 		local k = clamp((now - slot.last) / slot.gap, 0, 1.25)
 		local down = vector.create(0, (smooth(slot.on) - 1) * 6, 0)
@@ -2126,7 +2205,7 @@ local function step(dt: number)
 		tan = math.tan(math.rad(camera.FieldOfView / 2)), wide = screen.X / math.max(screen.Y, 1), hulls = hullsNow(),
 	}
 	look:step(math.min(dt, 0.1), clock, patches, view, height, whirlAt)
-	sheet:step(math.min(dt, 0.1), clock, look.rows, view, height, look.shine)
+	sheet:step(math.min(dt, 0.1), clock, look.rows, view, height, look.shine, Sea)
 	eyeX, eyeY, eyeZ = at.X, at.Y, at.Z
 	drawFilms()
 	drawFlames()
