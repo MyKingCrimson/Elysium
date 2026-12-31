@@ -51,8 +51,8 @@ local LAG = { hit = { R = -1, s = -0.8, W = -0.5, h = 0, d = 0.2, l = 0.6 }, fol
 -- the free arm (Choreo:hang): spring in rest and in a blow (rad/s), damping, how far its wish turns with the chest, how much of the body's own push it feels,
 -- rounds of smoothing against the chest, breath (studs, frames), hanging of the hand (degrees), wrist trailing (degrees per stud/s, most)
 local SOFT = { calm = 9.5, blow = 15, damp = 0.78, follow = 0.6, drag = 0.45, even = 4, breath = 0.05, breathe = 130, droop = 10, wrist = 2.6, bend = 38 }
--- a blow runs through the body from the ground up: so many frames before the hold ends each part starts (never more than its share of the hold), and so many later than told the follow-through ends
-local LEAD = { R = 6, s = 6, W = 4.6, h = 3.4, d = 2.6, share = 0.7 }
+-- a blow runs through the body from the ground up: so many frames before the hold ends each part starts (never more than its share of the hold; point: a thrust is there sooner, so it starts later), and so many later than told the follow-through ends
+local LEAD = { R = 6, s = 6, W = 4.6, h = 3.4, d = 2.6, share = 0.7, point = 0.7 }
 local THROUGH = { R = 1, s = 2, W = 3, h = 3.5, d = 4.5 }
 -- the ground first: the front foot of a big blow stands so many frames before the contact, its step lasts so long; the body falls forward so many frames before the foot lifts and is over it so many before the contact; how high the back foot then drags along; how far the step swings out round the other leg
 local PLANT = { firm = 3.4, step = 7, first = 1.5, over = 1.8, drag = 0.07, bow = 0.42 }
@@ -119,8 +119,8 @@ function Choreo:move(m)
 	local w = m.pause.W or self.tr.W[#self.tr.W][2]
 	local toward = m.hit.W and w[2] - m.hit.W[2] or 1
 	local led = {}
-	if self.unwind then for f, by in pairs(LEAD) do local tr = self.tr[f] if tr then -- hips first, then the chest, the fist, the blade last
-		local at, l = H - math.min(by, m.hold * LEAD.share * by / LEAD.R) * (m.snap or 1), tr[#tr]
+	if self.unwind then for f, by in pairs(LEAD) do local tr = #f == 1 and self.tr[f] if tr then -- hips first, then the chest, the fist, the blade last
+		local at, l = H - math.min(by, m.hold * LEAD.share * by / LEAD.R) * (m.snap or m.blade == false and LEAD.point or 1), tr[#tr]
 		if at > l[1] + 0.3 then table.insert(tr, { at, l[2] }) end
 		led[f] = #tr
 	end end end
