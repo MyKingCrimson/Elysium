@@ -7,16 +7,39 @@ return {
 	SkyGui = "SkyBodies", -- the suns and the moon are drawn on this ScreenGui
 	Look = {
 		Ambient = Color3.fromRGB(146, 169, 179), Exposure = 0.5, Shine = 0.12, -- seen in the game: enough to find your feet; the lamps do the rest
-		Mist = Color3.fromRGB(24, 38, 45), FogEnd = 3000, Curtain = 3100, Lid = -1500, Floor = -3000, -- Curtain: how far off the mist closes the view
-		Water = Color3.fromRGB(36, 58, 66), Far = Color3.fromRGB(30, 44, 50),
+		Mist = Color3.fromRGB(9, 15, 19), FogEnd = 3000, Curtain = 3100, Lid = -1500, Floor = -3000, -- Curtain: how far off the mist closes the view
+		Water = Color3.fromRGB(24, 44, 52), Far = Color3.fromRGB(13, 22, 27),
 	},
 	Core = { -- the hall of the core, 3,400 under the sea: its own light, and all of it stays loaded for whoever is in it
 		Island = "CoreHall", Top = -4100, Sea = -6400,
 		Look = {
 			Ambient = Color3.fromRGB(195, 156, 122), Exposure = 0.55, Shine = 0.1,
-			Mist = Color3.fromRGB(70, 42, 24), FogEnd = 9000, Curtain = 8900, Lid = -3250, Floor = -6400,
-			Water = Color3.fromRGB(56, 37, 25),
+			Mist = Color3.fromRGB(19, 12, 8), FogEnd = 9000, Curtain = 8900, Lid = -3250, Floor = -6400,
+			Water = Color3.fromRGB(5, 5, 6), -- black: brown or red water reads as blood
 		},
+	},
+	Air = { -- BelowAir: haze only behind the great shapes, the far air is near black
+		Layers = 5, Colour = Color3.fromRGB(62, 92, 104),
+		Strips = { 6, 9, 12, 16 }, StripFar = 900, -- lamp light on the water, by quality level; none farther off than this
+		Haze = { -- at: the middle of the shape on the water; behind: how far beyond it; thick: 0 to 1; far: seen from no farther
+			{ at = Vector3.new(1130, -3000, -2525), behind = 260, wide = 900, tall = 420, thick = 0.5, far = 1700 }, -- Halfway Rock
+			{ at = Vector3.new(-5990, -3000, 3900), behind = 420, wide = 1500, tall = 480, thick = 0.45, far = 2000 }, -- Hearth Spur
+			{ at = Vector3.new(-7360, -3000, -5130), behind = 260, wide = 800, tall = 330, thick = 0.45, far = 1600 }, -- Quiet Isle
+			{ at = Vector3.new(5930, -3000, -1020), behind = 420, wide = 1400, tall = 430, thick = 0.45, far = 1900 }, -- Falls' Isle
+			{ at = Vector3.new(7800, -3000, -2900), behind = 260, wide = 900, tall = 520, thick = 0.5, far = 1700 }, -- the Tether
+			{ at = Vector3.new(12900, -3000, -600), behind = 320, wide = 1100, tall = 400, thick = 0.5, far = 1800 }, -- the Coil
+			{ at = Vector3.new(10500, -3000, -5500), behind = 420, wide = 1400, tall = 520, thick = 0.45, far = 1900 }, -- Burning Shore
+			{ at = Vector3.new(-1710, -3000, -6150), behind = 300, wide = 1000, tall = 760, thick = 0.55, far = 1800 }, -- the Bell Column
+			{ at = Vector3.new(-13900, -3000, 3770), behind = 520, wide = 1700, tall = 300, thick = 0.5, far = 2000 }, -- the One Who Breathes
+			{ at = Vector3.new(3600, -3000, -3000), behind = 240, wide = 800, tall = 260, thick = 0.5, far = 1500 }, -- the Lamp Field
+			{ at = Vector3.new(-2200, -3000, -900), behind = 240, wide = 760, tall = 420, thick = 0.5, far = 1500 }, -- the Upright
+			{ at = Vector3.new(-3900, -3000, 1200), behind = 260, wide = 900, tall = 380, thick = 0.5, far = 1600 }, -- the Giant's Tools
+			{ at = Vector3.new(-5710, -3000, -2530), behind = 240, wide = 800, tall = 220, thick = 0.45, far = 1400 }, -- the Pale Banks
+			{ at = Vector3.new(5100, -3000, 2600), behind = 240, wide = 800, tall = 240, thick = 0.45, far = 1400 }, -- the Drift Line
+			{ at = Vector3.new(9770, -6400, 2260), behind = 1700, wide = 7600, tall = 3000, thick = 0.5, far = 9000, colour = Color3.fromRGB(120, 62, 28), core = true },
+		},
+		Falls = { At = Vector3.new(9770, -3000, 2260), Far = 7000, Drawn = 1500, Wide = 420, Thick = 0.55, Colour = Color3.fromRGB(84, 112, 120) }, -- the water that comes through the roof
+		Core = { Middle = Vector3.new(9770, -6400, 2260), Glint = Color3.fromRGB(255, 128, 48) },
 	},
 	Rise = { Island = "BreathingWater", Depth = 150, Moves = 60, UpFor = 360, DownFor = 1980 }, -- the back: up every 40 minutes, for six
 	Roof = {

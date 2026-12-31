@@ -1,5 +1,5 @@
 -- Purpose: under the continent it is dark: no sky, no weather, no open sea; the lamps carry the picture.
--- Dependencies: ReplicatedStorage.Below, BelowRoof (optional, the roof of stars), Sea (optional), HorizonRing (optional), CraftClient's cave light (attribute InCave).
+-- Dependencies: ReplicatedStorage.Below, BelowRoof and BelowAir (optional: the roof of stars; haze and lamp light on the water), Sea (optional), HorizonRing (optional), CraftClient's cave light (attribute InCave).
 -- Public: none; the player attribute "UnderSea" is true while the camera is below Below.Top.
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
@@ -10,6 +10,9 @@ local LOOK = Below.Look -- or the light of the core's hall
 local roofModule = RS:FindFirstChild("BelowRoof")
 local okRoof, Roof = pcall(function() return roofModule and require(roofModule) end)
 if not okRoof then Roof = nil end
+local airModule = RS:FindFirstChild("BelowAir")
+local okAir, Air = pcall(function() return airModule and require(airModule) end)
+if not okAir then Air = nil end
 
 local under = false
 local was: { [string]: any } = {}
@@ -142,6 +145,7 @@ end
 local function leave()
 	under = false
 	if Roof then Roof.hide() end
+	if Air then Air.hide() end
 	hang(nil)
 	if was.fog then Lighting.FogStart, Lighting.FogEnd, Lighting.FogColor = was.fog[1], was.fog[2], was.fog[3] end
 	player:SetAttribute("UnderSea", nil)
@@ -157,6 +161,10 @@ local function leave()
 	if was.ring then pcall(was.ring.start) end
 	if was.cave then player:SetAttribute("InCave", nil) end
 	table.clear(was)
+end
+
+if Air then
+	game:GetService("RunService").PreRender:Connect(function() if under then Air.frame() end end)
 end
 
 while task.wait(0.25) do -- four looks a second, no work between them
@@ -177,4 +185,5 @@ while task.wait(0.25) do -- four looks a second, no work between them
 	end
 	if under and camera then hang(camera.CFrame.Position) end
 	if under and Roof and camera and not core then Roof.show(camera.CFrame.Position) end -- works only when the camera enters another square
+	if under and Air and camera then Air.show(core) end
 end
