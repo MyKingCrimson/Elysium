@@ -5,7 +5,7 @@
 --   last(now, weapon, step, count), wait(last, now, startup, weapon, step, count), startup(row), sight(row), gap(row, next).
 
 -- A weapon's blow. Frames at 60 a second: travel (into the raised pose), pause (held), active (contact, the only frames that wound), recovery.
--- src: what wounds (Kinematics.striker): the blade when nil, else a limb; at: how far into the contact frames it lands (nil: the middle).
+-- src: what wounds (Kinematics.striker): the blade when nil, else a limb or the shaft's other end ("Butt"); at: how far into the contact frames it lands (nil: the middle).
 export type Row = { id: string, travel: number, pause: number, active: number, recovery: number, src: string?, at: number? }
 export type Weapon = { radius: number, light: { Row }, heavy: Row, crit: { Row } }
 
@@ -54,6 +54,27 @@ HitboxData.Weapons = {
 		},
 		heavy = { id = "Heavy Pendulum", travel = 18, pause = 20, active = 8, recovery = 38, at = 0.55 },
 		crit = { { id = "Critical Mowing circle", travel = 20, pause = 20, active = 14, recovery = 7, at = 0.16 }, { id = "Critical Fall", travel = 6, pause = 16, active = 6, recovery = 46 } },
+	},
+	Sword = {
+		radius = 0.17,
+		light = {
+			{ id = "1 Shoulder cut", travel = 10, pause = 18, active = 3, recovery = 8 },
+			{ id = "2 Rising cut", travel = 8, pause = 6, active = 3, recovery = 16 },
+			{ id = "3 Falling cut", travel = 11, pause = 24, active = 4, recovery = 8 },
+			{ id = "4 Thrust", travel = 8, pause = 5, active = 3, recovery = 42, at = 0.7 },
+		},
+		heavy = { id = "Heavy From the tail", travel = 16, pause = 18, active = 5, recovery = 32 },
+		crit = { { id = "Critical Wrath cut", travel = 20, pause = 20, active = 5, recovery = 38 } },
+	},
+	Spear = {
+		radius = 0.17,
+		light = {
+			{ id = "1 Long thrust", travel = 13, pause = 20, active = 3, recovery = 11, at = 0.7 },
+			{ id = "2 High thrust", travel = 11, pause = 9, active = 3, recovery = 20, at = 0.7 },
+			{ id = "3 Shove", travel = 13, pause = 26, active = 5, recovery = 41, src = "Butt" },
+		},
+		heavy = { id = "Heavy Over the rim", travel = 17, pause = 20, active = 4, recovery = 34, at = 0.7 },
+		crit = { { id = "Critical Pin", travel = 20, pause = 22, active = 5, recovery = 46, at = 0.7 } },
 	},
 } :: { [string]: Weapon }
 

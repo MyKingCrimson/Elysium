@@ -40,6 +40,8 @@ end
 local BLADES = {
 	Greatsword = { { -1.41, -1.19, 0.11, 0.11, 1 }, { -0.95, 0.3, 0.05, 0.05, 3 }, { 0.36, 0.42, 0.05, 0.75, 1 }, { 1.1, 1.15, 0.03, 0.35, 1 }, { 0.6, 5.05, 0.03, 0.18, 10 }, wide = 0.12 },
 	Katana = { { -0.7, 0.25, 0.05, 0.05, 4 }, { 0.3, 0.33, 0.18, 0.18, 1 }, { 0.5, 3.6, 0.03, 0.085, 9 }, wide = 0.06 },
+	Sword = { { -0.9, 0.15, 0.1, 0.1, 4 }, { 0.18, 0.32, 0.5, 0.1, 1 }, { 0.4, 3.45, 0.17, 0.04, 9 }, wide = 0.08 },
+	Spear = { { -3.4, 4.3, 0.075, 0.075, 18 }, { 4.3, 5.1, 0.17, 0.04, 3 }, wide = 0.05 },
 	Dagger = { { -0.4, 0.2, 0.08, 0.08, 3 }, { 0.25, 1.42, 0.12, 0.03, 6 }, wide = 0.04 },
 }
 
@@ -269,9 +271,9 @@ function Choreo:build(tail)
 	self.blade, self.bladeFar, self.wide = {}, {}, B.wide
 	for _, q in ipairs(B) do for k = 0, q[5] do
 		local y = q[1] + (q[2] - q[1]) * k / q[5]
-		for _, e in ipairs({ { q[3], q[4] }, { -q[3], -q[4] } }) do table.insert(self.blade, V3(e[1], y, e[2])) if y > 0.75 then table.insert(self.bladeFar, V3(e[1], y, e[2])) end end
+		for _, e in ipairs({ { q[3], q[4] }, { -q[3], -q[4] } }) do table.insert(self.blade, V3(e[1], y, e[2])) if y > 0.75 or y < -1.5 then table.insert(self.bladeFar, V3(e[1], y, e[2])) end end
 	end end
-	ENDS[self.blade], ENDS[self.bladeFar] = { B[1][1], B[#B][2], self.weapon == "Greatsword" and 0.76 or 0.3 }, { 0.75, B[#B][2], 0.4 }
+	ENDS[self.blade], ENDS[self.bladeFar] = { B[1][1], B[#B][2], self.weapon == "Greatsword" and 0.76 or 0.3 }, { B[1][1] < -1.5 and B[1][1] or 0.75, B[#B][2], 0.4 }
 	local F = {}
 	for i = 0, N do
 		local p = {}
