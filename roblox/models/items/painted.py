@@ -37,7 +37,7 @@ def material(key: str):
         return bpy.data.materials[key]
     head, *options = key.partition("@")[0].split("~")
     name, _, dye = head.partition("#")
-    v = {"r": 0.8, "m": 0.0, "e": 0.5, "d": 0.8, "g": 0.0, "t": 0.0, "i": 0.0, "q": 0.0, "k": 0.0, "s": 0.0, "o": 0.0, "v": 0.0, "b": 0.05, "h": 0.0, "y": 0.0, "x": 0.0, "w": 0.0, "c": 0.0, "f": 0.0}
+    v = {"r": 0.8, "m": 0.0, "e": 0.5, "d": 0.8, "g": 0.0, "t": 0.0, "i": 0.0, "q": 0.0, "k": 0.0, "s": 0.0, "o": 0.0, "v": 0.0, "b": 0.05, "h": 0.0, "y": 0.0, "x": 0.0, "w": 0.0, "c": 0.0, "f": 0.0, **dict.fromkeys("LPJUNWHRIQ", 0.0)}
     v.update({o[0]: float(o[1:] or 1) for o in options})
     rgb = [(int(dye[i:i + 2], 16) / 255) ** 2.2 for i in (0, 2, 4)] if dye else [0.66] * 3
     mat = bpy.data.materials.new(key)
@@ -65,7 +65,7 @@ def material(key: str):
     geo, coord = node("ShaderNodeNewGeometry"), node("ShaderNodeTexCoord").outputs["Object"]
     color = node("ShaderNodeRGB").outputs[0]
     color.default_value = (*rgb, 1)
-    metal, rough, shine = v["m"], v["r"], 0.0
+    metal, rough, shine, relief = v["m"], v["r"], 0.0, None
     if name != "Glow":
         up = node("ShaderNodeSeparateXYZ", {0: geo.outputs["Normal"]}).outputs["Z"]
         stretch = node("ShaderNodeMapping", {"Vector": coord, "Scale": (7, 7, 0.55) if v["g"] else (0.9, 0.9, 1.6)}).outputs[0]
@@ -115,7 +115,11 @@ def material(key: str):
             split = calc("SUBTRACT", 1.0, node("ShaderNodeMath", {0: node("ShaderNodeMath", {0: node("ShaderNodeMath", {0: drift, 1: 0.5}, operation="SUBTRACT").outputs[0]}, operation="ABSOLUTE").outputs[0], 1: 70.0}, operation="MULTIPLY").outputs[0])
             some = calc("MULTIPLY", calc("SUBTRACT", node("ShaderNodeTexNoise", {"Vector": coord, "Scale": 0.45, "Detail": 0.0}).outputs[0], 0.44), 12.0)
             color = mix(color, (0.012, 0.008, 0.006, 1), calc("MULTIPLY", calc("MULTIPLY", split, 1.6), some))
+        if any(v[k] for k in "LPJUNWHRI"):  # what a real specimen shows: beds, grain, joints, stains, dirt
+            color, rough, relief = _specimen(node, calc, mix, coord, geo, color, rough, v)
         level = node("ShaderNodeAttribute", attribute_name="root").outputs["Fac"]
+        if v["Q"]:  # quartz: the colour sits in the point, the foot is milky
+            color = mix(color, (0.62, 0.56, 0.68, 1), calc("MULTIPLY", calc("SUBTRACT", level, 0.1), 0.9 * v["Q"]))
         root, tip = calc("POWER", calc("ADD", level, 0.0), 0.75), calc("MULTIPLY", level, -1.0)
         color = mix(color, (0.50, 0.80, 1.0, 1) if v["i"] else (*[min(1.0, 0.25 + 1.1 * c) for c in rgb], 1), calc("MULTIPLY", tip, 0.75))
         color = mix(color, node("ShaderNodeMix", {0: 1.0, 6: color, 7: (0.035, 0.035, 0.075, 1)}, data_type="RGBA", blend_type="MULTIPLY").outputs[2], calc("MULTIPLY", root, v["d"]))
@@ -187,6 +191,8 @@ def material(key: str):
         if v["h"]:  # shallow dents, as if grown and struck
             dent = node("ShaderNodeTexVoronoi", {"Vector": coord, "Scale": 1.7}, feature="SMOOTH_F1").outputs[0]
             normal = node("ShaderNodeBump", {"Height": dent, "Strength": min(1.0, v["h"]), "Distance": 0.35, "Normal": normal}).outputs[0]
+        if relief is not None:
+            normal = node("ShaderNodeBump", {"Height": relief, "Strength": 0.9, "Distance": 0.10, "Normal": normal}).outputs[0]
         nt.links.new(normal, bsdf.inputs["Normal"])
     nt.links.new(bsdf.outputs[0], node("ShaderNodeOutputMaterial", name="Material Output").inputs["Surface"])
     node("ShaderNodeEmission", name="ChannelEmit")
@@ -197,6 +203,63 @@ def material(key: str):
             hold.inputs[0].links[0].from_socket.default_value = value
     node("ShaderNodeTexImage", name="BakeTarget")
     return mat
+
+
+def _specimen(node, calc, mix, coord, geo, color, rough, v):
+    """Surface detail taken from real rocks. L beds, P speckles, J joints, U soil, N grain, W the cross pattern of iron from the sky, H tarnish, R ripples of broken glass, I rust stains."""
+    raw = lambda op, a, b=0.0: node("ShaderNodeMath", {0: a, 1: b}, operation=op).outputs[0]
+    noise = lambda scale, detail=2.0, at=coord, rough_=0.6: node("ShaderNodeTexNoise", {"Vector": at, "Scale": scale, "Detail": detail, "Roughness": rough_}).outputs[0]
+    turned = lambda scale, rot: node("ShaderNodeMapping", {"Vector": coord, "Scale": scale, "Rotation": rot}).outputs[0]
+    times = lambda c, tone, f: mix(c, mix(c, (*tone, 1), 1.0, "MULTIPLY"), f)
+    height = raw("MULTIPLY", 0.0, 0.0)
+    if v["L"]:
+        bed = noise(1.0, 4.0, turned((0.16, 0.16, 2.6), (0.10, 0.12, 0)))
+        step = calc("MULTIPLY", calc("SUBTRACT", bed, 0.42), 7.0)
+        color = times(times(color, (1.45, 1.36, 1.22), calc("MULTIPLY", step, 0.75 * v["L"])), (0.42, 0.40, 0.44), calc("MULTIPLY", calc("MULTIPLY", calc("SUBTRACT", 0.44, bed), 9.0), 0.85 * v["L"]))
+        height = raw("ADD", height, raw("MULTIPLY", step, 0.7 * v["L"]))
+    if v["N"]:
+        grain = noise(3.6, 9.0, coord, 0.74)
+        color = times(times(color, (0.45, 0.44, 0.48), calc("MULTIPLY", calc("MULTIPLY", calc("SUBTRACT", 0.48, grain), 6.0), 0.8 * v["N"])), (1.5, 1.45, 1.35), calc("MULTIPLY", calc("MULTIPLY", calc("SUBTRACT", grain, 0.54), 6.0), 0.6 * v["N"]))
+        height = raw("ADD", height, raw("MULTIPLY", grain, 2.2 * v["N"]))
+    if v["P"]:
+        chance = node("ShaderNodeSeparateColor", {0: node("ShaderNodeTexVoronoi", {"Vector": coord, "Scale": 6.5}).outputs["Color"]}).outputs[0]
+        color = mix(times(color, (0.18, 0.18, 0.22), calc("MULTIPLY", calc("LESS_THAN", chance, 0.24), 0.9 * v["P"])), (0.75, 0.75, 0.78, 1), calc("MULTIPLY", calc("GREATER_THAN", chance, 0.90), 0.75 * v["P"]))
+    bent = node("ShaderNodeVectorMath", {0: coord, 1: node("ShaderNodeVectorMath", {0: node("ShaderNodeTexNoise", {"Vector": coord, "Scale": 0.9, "Detail": 4.0}).outputs["Color"], 1: (0.9, 0.9, 0.9)}, operation="MULTIPLY").outputs[0]}, operation="ADD").outputs[0]
+    if v["J"]:
+        far = node("ShaderNodeTexVoronoi", {"Vector": bent, "Scale": 0.62}, feature="DISTANCE_TO_EDGE").outputs[0]
+        joint = calc("SUBTRACT", 1.0, calc("MULTIPLY", far, 26.0))
+        color = mix(color, (0.018, 0.016, 0.020, 1), calc("MULTIPLY", joint, 0.9 * v["J"]))
+        height = raw("SUBTRACT", height, raw("MULTIPLY", joint, 1.6 * v["J"]))
+    if v["I"]:
+        stain = calc("MULTIPLY", calc("SUBTRACT", noise(0.9, 6.0, bent, 0.65), 0.55), 7.0)
+        color = mix(color, mix((0.26, 0.085, 0.022, 1), (0.42, 0.20, 0.06, 1), noise(4.0, 4.0)), calc("MULTIPLY", stain, 0.8 * v["I"]))
+    if v["R"]:
+        rings = raw("SINE", raw("MULTIPLY", node("ShaderNodeTexVoronoi", {"Vector": coord, "Scale": 0.34}, feature="SMOOTH_F1").outputs[0], 62.0))
+        height = raw("ADD", height, raw("MULTIPLY", rings, 0.22 * v["R"]))
+        color = mix(color, times(color, (2.6, 2.4, 3.0), 1.0), calc("MULTIPLY", rings, 0.35 * v["R"]))
+    if v["W"]:
+        xyz = node("ShaderNodeSeparateXYZ", {0: coord}).outputs
+        lines = raw("MULTIPLY", 0.0, 0.0)
+        for k, wide in enumerate((0.30, 0.22, 0.26)):
+            t = math.radians(12 + 60 * k)
+            along_ = raw("ADD", raw("MULTIPLY", xyz["X"], math.cos(t)), raw("MULTIPLY", xyz["Z"], math.sin(t)))
+            across = raw("ADD", raw("MULTIPLY", xyz["X"], -math.sin(t)), raw("MULTIPLY", xyz["Z"], math.cos(t)))
+            band = calc("LESS_THAN", raw("FRACT", raw("ADD", raw("MULTIPLY", across, 2.8), 50.3)), wide)
+            patch = node("ShaderNodeTexNoise", {"Vector": node("ShaderNodeCombineXYZ", {0: raw("MULTIPLY", along_, 0.24), 1: raw("FLOOR", raw("ADD", raw("MULTIPLY", across, 2.8), 50.3)), 2: 7.0 * k}).outputs[0], "Scale": 1.0, "Detail": 0.0}).outputs[0]
+            lines = raw("MAXIMUM", lines, raw("MULTIPLY", calc("MULTIPLY", band, calc("GREATER_THAN", patch, 0.47)), 0.55 + 0.22 * k))
+        color = mix(times(color, (0.40, 0.44, 0.52), 0.8 * v["W"]), (0.50, 0.58, 0.67, 1), calc("MULTIPLY", lines, 0.8 * v["W"]))
+        height = raw("ADD", height, raw("MULTIPLY", lines, 0.5 * v["W"]))
+    if v["H"]:
+        dull = calc("MULTIPLY", calc("SUBTRACT", noise(1.3, 6.0, coord, 0.68), 0.60 - 0.16 * v["H"]), 5.0)
+        color = mix(color, (0.030, 0.026, 0.028, 1), calc("MULTIPLY", dull, 0.85))
+        rough = calc("ADD", rough, calc("MULTIPLY", dull, 0.35))
+    if v["U"]:
+        split = node("ShaderNodeSeparateXYZ", {0: geo.outputs["Normal"]}).outputs["Z"]
+        z = node("ShaderNodeSeparateXYZ", {0: coord}).outputs["Z"]
+        lies = calc("MULTIPLY", calc("SUBTRACT", raw("ADD", raw("MULTIPLY", split, 0.55), raw("MULTIPLY", noise(1.1, 6.0, coord, 0.7), 1.1)), raw("ADD", 0.78, raw("MULTIPLY", z, 0.085))), 5.0)
+        color = mix(color, mix((0.050, 0.034, 0.022, 1), (0.125, 0.088, 0.056, 1), noise(5.0, 5.0)), calc("MULTIPLY", lies, 0.9 * v["U"]))
+        rough = calc("ADD", rough, calc("MULTIPLY", lies, 0.5))
+    return color, rough, height
 
 
 def _home(node, coord):

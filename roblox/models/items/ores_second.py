@@ -1,6 +1,7 @@
-"""A second shape for every common and rare ore, none of them a bunch of crystals (user, Dec 31: "more variety on each of them").
+"""A second shape for every common and rare ore, the way the real mineral grows (user, Dec 31: "More distincitveness and true to life please").
 
-Purpose: each ore is found in a way of its own: a buried tree, a poured metal, a shelled ball, a geode, frozen fire ...
+Purpose: each ore has the habit and the host rock it has in nature: coal in beds, native copper in branches, kidney ore, galena cubes, wire silver in calcite,
+iron from the sky, gold in quartz, a geode, sapphire spindles in marble, obsidian with shell-shaped breaks, emerald in mica schist, ruby tables in green zoisite.
 Same contract as ores.py: every function returns stone, {"A", "B", "C"} ore, light, cracks. Names end in "B" ("VeinAmethystB").
 Dependencies: ores.py (materials, helpers), painted.py. Public API: VEINS, FIRE, LIGHT_AT.
 """
@@ -21,6 +22,9 @@ from painted import block, crystal, facet, low
 
 def limb(family: str, path, radii, sides: int = 6, flat: float = 1.0, root=None, spin: float = 0.0, rough: float = 0.0, seed: int = 1) -> list:
     """A bent bar through the given points; a radius of 0 ends it in a point."""
+    if root:  # no chalky tips: metal and gems keep their colour to the end
+        darker = root
+        root = lambda co: max(0.0, darker(co))
     rng = np.random.default_rng(seed)
     path = [Vector(p) for p in path]
     bm, rows, side = bmesh.new(), [], None
@@ -99,52 +103,6 @@ def shell(family: str, mid, size, axis, open_at, shut_at: float, around, cols: i
     return skin(family, f, cols, rows, thick, root, rough, seed)
 
 
-def fall(family: str, path, widths, pleats: float, deep, cols: int, rows: int, phase: float = 0.0, thick: float = 0.28, root=None, ragged: float = 0.0) -> list:
-    """Metal running down a rock: a curtain along the path, in soft round pleats that grow on the way. ragged = how unevenly it ends (share of its length)."""
-    centre, _ = along(path, widths, 41)
-    pick = lambda row, v: float(np.interp(v, np.linspace(0, 1, len(row)), row))
-
-    def f(u, v):
-        v *= 1 - ragged * (0.5 + 0.5 * math.sin(7.3 * u + 1) * math.cos(17 * u))
-        t = v * 40
-        k = min(int(t), 39)
-        p, ahead = centre[k].lerp(centre[k + 1], t - k), (centre[min(k + 2, 40)] - centre[max(k - 1, 0)]).normalized()
-        out = ahead.cross(Vector((1, 0, 0))).normalized()
-        q = 2 * u - 1
-        edge = 1 - abs(q) ** 4
-        wave = 0.5 + 0.5 * math.cos(pleats * math.pi * q + phase + 0.9 * math.sin(2.2 * v))
-        return p + Vector((1, 0, 0)) * q * pick(widths, v) + out * edge * (0.12 + pick(deep, v) * wave)
-    return skin(family, f, cols, rows, thick, root)
-
-
-def shards(ball: list, tones, mid, n: int, gap: float, hollow: float = 0.0, turn: float = 0.4, root=None, wild: float = 0.0) -> list:
-    """A round stone burst into n pieces that still lie in their places: [(way out from the middle, piece)]. hollow = how far from the middle a piece begins, wild = how uneven the pieces are."""
-    rng = np.random.default_rng(n)
-    whole = [v.co.copy() for o in O.S._flat(ball) if o["layer"] == "lo" for v in o.data.vertices]
-    O.M._drop(ball)
-    ways, made = [], []
-    for i in range(n):
-        z, a = 1 - 2 * (i + 0.5) / n, i * 2.399963 + turn
-        ways.append(Vector((math.sqrt(1 - z * z) * math.cos(a), math.sqrt(1 - z * z) * math.sin(a), z)))
-        ways[-1] = (ways[-1] + Vector(rng.normal(scale=wild, size=3))).normalized() if wild else ways[-1]
-    for i, w in enumerate(ways):
-        bm = P._hull(whole, 3)
-        for q in ways:
-            if q is not w and w.dot(q) > -0.2:
-                _slice(bm, mid - (q - w).normalized() * gap / 2, q - w)
-        if hollow:
-            _slice(bm, mid + w * hollow, -w)
-        points = [v.co.copy() for v in bm.verts]
-        bm.free()
-        if len(points) > 3:
-            made.append((w, P._piece(P._hull(points, 7), tones[i % len(tones)], root)))
-    return made
-
-
-def _slice(bm, at, normal) -> None:
-    bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=at, plane_no=normal, clear_outer=True)
-
-
 def smooth(family: str, at, r: float, tall: float, count: int, root=None) -> list:
     """A round polished stone, a little flatter from front to back."""
     points = []
@@ -162,279 +120,375 @@ def moved(piece: list, by, tilt=(0, 0, 0), about=None) -> list:
     return piece
 
 
+# --------------------------------------------------------------------------
+# Rock: every ore lies in the kind it is found in
+# --------------------------------------------------------------------------
+ROCK = lambda hexa, more="": f"Paint#{hexa}~r0.95~e0.16~d0.6~t0.5~N1~U1{more}"
+SHALE, SAND = ROCK("4B4A50", "~L1"), ROCK("8A7458", "~L0.9~I0.5")
+BASALT, CALCITE = ROCK("4A4F49", "~J0.4"), "Paint#D9D2C4~r0.45~e0.4~d0.6~N0.4~J0.5~I0.35~U0.8~t0.2"
+OCHRE = ROCK("7C4632", "~L0.8~I0.7")
+LIME = ROCK("A39C8C", "~J0.6~I0.3")
+QUARTZ = "Paint#E4DED6~r0.28~e0.45~d0.55~N0.35~J0.8~I0.7~U0.7~t0.1"
+MARBLE = ROCK("C9C6C0", "~L0.45~P0.35").replace("~N1", "~N0.6")
+SCHIST = "Paint#3E4147~r0.42~e0.35~d0.6~t0.4~N0.8~L1~P0.9~U0.7"
+ZOISITE = ROCK("4F8A45", "~P1~J0.3").replace("~r0.95", "~r0.7")
+PUMICE = ROCK("8E8781", "~P0.6")
+
+
+def crag(family: str, at, half, seed: int, rot=(0, 0, 0), top: float = 0.7, planes: int = 24) -> list:
+    """A weathered rock: many uneven planes instead of a few clean ones."""
+    return facet(family, at, half, seed, planes, rot, top, low(0.7, -0.9), squash=0.42)
+
+
+def slab(family: str, half, seed: int, sides: int = 9) -> list:
+    """One layer of rock: flat above and below, its rim broken off upright."""
+    rng, points = np.random.default_rng(seed), []
+    for j in range(sides):
+        a = 2 * math.pi * (j + rng.uniform(-0.3, 0.3)) / sides
+        c, d = math.cos(a), math.sin(a)
+        k = rng.uniform(0.88, 1.06) / (abs(c) ** 5 + abs(d) ** 5) ** 0.2
+        for z in (-1, 1):
+            q = k * rng.uniform(0.95, 1.0)
+            points.append(Vector((q * c * half[0], q * d * half[1], z * half[2] * rng.uniform(0.82, 1.0))))
+    return P._piece(P._hull(points, 5), family, None)
+
+
+def beds(family: str, at, half, count: int, seed: int, rot=(0, 0, 0), jag: float = 0.12, tones=None) -> list:
+    """Rock in layers: flat slabs on each other, each broken off a little further in or out."""
+    rng, made, turn = np.random.default_rng(seed), [], P.forge_turn(rot)
+    thick = rng.uniform(0.6, 1.4, count)
+    thick *= 2 * half[2] / thick.sum()
+    z = -half[2]
+    for i, t in enumerate(thick):
+        k = 1 - 0.10 * i / count
+        c = Vector((rng.uniform(-jag, jag) * half[0], rng.uniform(-jag, jag) * half[1], z + t / 2))
+        piece = slab(tones[i % len(tones)] if tones else family, (half[0] * k * rng.uniform(0.9, 1.05), half[1] * k * rng.uniform(0.9, 1.05), 0.53 * t), seed + 7 * i)
+        for o in O.S._flat(piece):
+            o.data.transform(Matrix.Translation(at) @ turn @ Matrix.Translation(c))
+        made.append(piece)
+        z += t
+    return made
+
+
+def carved(family: str, at, half, scoops, level: int = 3, rot=(0, 0, 0), root=None) -> list:
+    """A lump with hollows struck out of it: scoops = (way, how deep, how wide). Where two hollows meet stands a sharp ridge."""
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=level, radius=1.0)
+    half = Vector(half)
+    for v in bm.verts:
+        v.co = Vector((v.co.x * half.x, v.co.y * half.y, v.co.z * half.z))
+    for way, deep, r in scoops:
+        way = Vector(way).normalized()
+        skin_ = 1 / math.sqrt(sum((way[k] / half[k]) ** 2 for k in range(3)))
+        c = way * (skin_ - deep + r)
+        for v in bm.verts:
+            d = v.co - c
+            if d.length < r:
+                v.co = c + d.normalized() * r
+    bm.transform(Matrix.Translation(at) @ P.forge_turn(rot))
+    return P._piece(bm, family, root)
+
+
+def spread(count: int, seed: int, deep, wide) -> list:
+    """Hollows all over a lump."""
+    rng, made = np.random.default_rng(seed), []
+    for i in range(count):
+        z, a = 1 - 2 * (i + 0.5) / count, i * 2.399963 + rng.uniform(-0.5, 0.5)
+        made.append(((math.sqrt(1 - z * z) * math.cos(a), math.sqrt(1 - z * z) * math.sin(a), z), rng.uniform(*deep), rng.uniform(*wide)))
+    return made
+
+
+def prism(family: str, at, way, rings, sides: int = 6, spin: float = 0.0, dark: float = 0.5) -> list:
+    """A crystal given by its rings (height, radius), steps and all: nothing is smoothed away."""
+    at, way, tall = Vector(at), Vector(way).normalized(), rings[-1][0]
+    return limb(family, [at + way * z for z, _ in rings], [q for _, q in rings], sides, 1.0, lambda co: 1 - (co - at).dot(way) / (tall * dark), spin)
+
+
+# --------------------------------------------------------------------------
+# The twelve
+# --------------------------------------------------------------------------
 def coal():
-    """A tree that burned under the mountain: a hollow black trunk on its roots, torn open in front and full of shining coal; its broken length beside it."""
-    bark, ring, pale, shine = "Paint#17161B~r0.6~e0.55~d0.2~g", "Paint#24252D~r0.3~e0.6~d0.2", "Paint#4A4E5A~r0.25~e0.6~d0.2", "Paint#20222C~r0.1~e1~d0.2~b0.08"
-    char = lambda top, bottom: lambda co: max(0.0, (top - co.z) / (top - bottom))
-    foot = Vector((-0.9, 0.5, 0))
-
-    def trunk(start, end, seed, cols):
-        """Part of the hollow stem between two angles (0 = towards you): ribbed, wide at the foot, torn into teeth above."""
-        def f(u, v):
-            a = math.radians(start + (end - start) * u)
-            crown = 5.0 + 1.5 * math.sin(2 * a + 0.6) + 0.95 * math.sin(5 * a + 1) + 0.5 * math.cos(9 * a)
-            z = -0.4 + (crown + 0.4) * v
-            r = (1.42 + 1.15 * math.exp(-1.15 * max(z, 0)) + 0.13 * math.cos(9 * a)) * (1 - 0.018 * z)
-            twist = a + 0.10 * z
-            return foot + Vector((r * math.sin(twist) + 0.035 * z * z, -0.92 * r * math.cos(twist), z))
-        return skin(bark, f, cols, 4, 0.34, char(1.0, -0.4), 0.05, seed)
-    ore = {"A": [trunk(30, 150, 1, 8)], "B": [trunk(150, 326, 2, 11)], "C": []}
-    for i, (x, y, z, r) in enumerate(((0.0, -0.5, 0.5, 0.95), (-0.6, -0.1, 1.5, 0.85), (0.45, 0.0, 1.7, 0.8), (0.0, -0.35, 2.5, 0.8), (0.1, 0.3, 3.4, 0.75))):
-        ore["B"].append(facet(shine, foot + Vector((x, y, z)), (r, 0.85 * r, 0.9 * r), 60 + i, 11, (20 * i, 15, 40 * i), 0.95, None, squash=0.25))
-    for i, (a, r) in enumerate(((-150, 2.6), (-105, 3.0), (-62, 2.7), (-28, 2.9), (28, 2.5), (155, 2.3))):
-        a = math.radians(a - 90 + 90)
-        way, aside = Vector((math.sin(a), -math.cos(a), 0)), Vector((math.cos(a), math.sin(a), 0))
-        pts, rad = along([foot + way * 0.9 + Vector((0, 0, 1.25)), foot + way * 1.75 + Vector((0, 0, 0.55)), foot + way * r + aside * 0.35 + Vector((0, 0, 0.16)), foot + way * (r + 0.9) + aside * 0.1 + Vector((0, 0, -0.45))], [0.6, 0.5, 0.33, 0.1], 7)
-        ore["B"].append(limb(bark, pts, rad, 6, seed=i, rough=0.08))
-    way = Vector((0.72, -1, 0.10)).normalized()
-    log = Vector((2.5, 0.3, 0.9))
-    hub = way.to_track_quat("Z", "Y").to_matrix()
-
-    def pipe(u, v):
-        a = 2 * math.pi * u
-        r = 1.0 + 0.07 * math.cos(8 * a) + 0.10 * (1 - v)
-        tall = -1.9 + v * (3.9 + 0.22 * math.sin(3 * a))
-        return log + hub @ Vector((r * math.cos(a), r * math.sin(a), tall))
-    ore["C"].append(skin(bark, pipe, 12, 3, 0.2, char(0.4, -0.6), 0.03, 8))
-    ore["C"] += [solid_of(tone, log + way * 1.78, way, [(-0.1, r), (0.09 * k + 0.02, 0.96 * r)], 11, 0.1 * k, 0.1) for k, (r, tone) in enumerate(((0.86, pale), (0.66, ring), (0.45, pale), (0.23, ring)))]
-    pts, rad = along([log + Vector((0, 0, 0.6)), log + Vector((0.35, 0.1, 1.5)), log + Vector((1.0, 0.0, 2.1))], [0.36, 0.26, 0.10], 5)
-    ore["C"].append(limb(bark, pts, rad, 5, seed=4))
-    ore["C"] += [facet(shine, at, (r, 0.9 * r, 0.8 * r), 70 + i, 10, (15 * i, 25, 50 * i), 0.95, None, squash=0.25) for i, (at, r) in enumerate((((0.35, -2.5, 0.25), 0.55), ((-0.75, -2.9, 0.15), 0.4), ((1.2, -2.9, 0.1), 0.32)))]
-    stone = rocks([((-3.4, 1.7, 0.3), (1.1, 1.1, 1.5), 44, (4, -18, 10), STONE("67656E")), ((1.0, 2.3, 0.4), (1.9, 0.9, 1.7), 41, (12, 10, 6), STONE("7E7A80")), ((-3.7, -1.4, -0.1), (0.7, 0.6, 0.5), 47, (0, 10, 40), STONE("8C837A"))])
-    return stone, ore, [facet(LIGHT, (-0.9, 0.1, 0.9), (0.7, 0.6, 0.5), 2, 9)], []
+    """A seam in the hillside: black shining coal, cracked into blocks, between beds of grey shale and a roof of brown sandstone."""
+    bright, dull = "Paint#141419~r0.12~e0.6~d0.1~R0.6~N0.25~L0.4", "Paint#26242A~r0.7~e0.12~d0.1~N0.8~L0.8"
+    tilt, turn = (0, -7, 6), P.forge_turn((0, -7, 6))
+    here = lambda x, y, z: turn @ Vector((x, y, z))
+    ore, rng = {"A": [], "B": [], "C": []}, np.random.default_rng(5)
+    z = 0.95
+    for row, tall in enumerate((0.52, 0.17, 0.68, 0.13, 0.40, 0.62, 0.15, 0.36)):  # thick and thin bands, each split upright at its own places
+        x, thin = -4.0 + rng.uniform(-0.15, 0.4), tall < 0.2
+        while x < 3.8:
+            w = min(2.05 - 0.5 * x, rng.uniform(1.0, 1.9) if thin else rng.uniform(0.32, 1.05))
+            out = rng.uniform(-0.28, 0.28) + (0.0 if row < 5 else 0.35) - (0.25 if row < 2 else 0)
+            mesh = "A" if row >= 5 and x < 0.3 else "B" if x < 0 else "C"
+            ore[mesh].append(block(dull if thin or rng.random() < 0.2 else bright, here(x + w, -0.75 + out, z + tall / 2), (0.98 * w, 1.15, 0.5 * tall), (rng.uniform(-3, 3), -7 + rng.uniform(-2, 2), 6 + rng.uniform(-8, 8)), chip=0.03 if thin else 0.12, seed=int(10 * x) + 90 * row + 60))
+            x += 2 * w + 0.03
+        z += tall
+    for i, (x, y, q) in enumerate(((-2.4, -3.0, 0.62), (-1.1, -3.4, 0.42), (0.3, -3.1, 0.7), (1.5, -3.6, 0.38), (2.6, -2.9, 0.55), (-3.4, -2.6, 0.34), (0.9, -2.5, 0.4))):
+        ore["B" if x < 0 else "C"].append(facet(bright, (x, y, 0.55 * q), (q, 0.85 * q, 0.75 * q), 40 + i, 9, (20 * i, 12, 47 * i), 0.95, None, squash=0.3))
+    stone = beds(SHALE, here(0, 0.3, 0.35), (4.6, 2.6, 0.65), 2, 3, tilt)
+    stone += beds(SHALE, here(0.1, 1.5, 2.6), (4.3, 1.5, 1.7), 2, 8, tilt)
+    stone += beds(SAND, here(0.35, 0.65, 5.05), (4.4, 2.3, 1.15), 4, 12, tilt, 0.09, (SHALE, SAND, SHALE, SAND))
+    stone += [crag(SAND, (-4.3, -1.5, 0.1), (0.9, 0.8, 0.7), 5, (0, 10, 30)), crag(SHALE, (4.3, -1.6, 0.0), (1.0, 0.8, 0.6), 6, (0, -12, 10))]
+    return stone, ore, [facet(LIGHT, here(0.3, -0.6, 2.0), (0.5, 0.4, 0.4), 2, 9)], []
 
 
 def copper():
-    """Metal that once ran: it wells over a ledge in the boulder, comes down in a pleated curtain and spreads out below in a pool."""
-    c, d = O.COPPER + "~b0.2~h0.35", O.COPPER_DARK + "~b0.2~h0.35"
-    green, old = STONE("847F74", "~v0.85"), O.COPPER + "~b0.2~h0.35~v0.45"
-    stone = rocks([((-0.9, 1.7, 2.2), (2.7, 1.5, 3.5), 4, (4, -5, 14), STONE("85807C")), ((2.3, 1.6, 1.3), (1.9, 1.5, 2.6), 19, (-4, 9, -16), green), ((-3.3, 0.4, 0.4), (1.2, 1.2, 1.7), 23, (4, -12, 0), green), ((3.7, -0.6, 0.0), (0.9, 0.8, 0.9), 12, (0, 12, 30), STONE("77726E"))])
-    ore = {"A": [fall(c, [(-0.75, 2.0, 5.35), (-0.75, 0.9, 5.5), (-0.7, 0.0, 5.0), (-0.65, -0.4, 3.8), (-0.6, -0.7, 2.6), (-0.55, -0.95, 1.5)], [1.1, 1.75, 1.8, 1.6, 1.35, 1.1], 5.0, [0.1, 0.25, 0.4, 0.45, 0.4, 0.2], 14, 7, 0.4, ragged=0.42)],
-           "B": [fall(d, [(-0.6, 0.0, 3.6), (-0.55, -0.4, 2.7), (-0.5, -0.75, 1.7), (-0.4, -1.3, 0.75), (-0.3, -2.4, 0.22), (-0.2, -3.7, -0.12)], [1.2, 1.25, 1.4, 1.9, 2.5, 1.7], 5.0, [0.0, 0.1, 0.3, 0.32, 0.16, 0.0], 14, 7, 0.4),
-                 fall(old, [(-2.35, 1.0, 4.0), (-2.4, 0.2, 3.9), (-2.4, -0.35, 3.0), (-2.35, -0.6, 1.9), (-2.3, -0.9, 0.9), (-2.4, -1.7, 0.1)], [0.35, 0.5, 0.45, 0.38, 0.5, 0.7], 3.0, [0.1, 0.2, 0.2, 0.2, 0.15, 0.0], 6, 6, 0.0)],
-           "C": [fall(old, [(1.9, 1.7, 3.95), (1.95, 0.6, 4.0), (2.05, -0.2, 3.3), (2.15, -0.5, 2.1), (2.2, -0.8, 1.1), (2.3, -1.5, 0.3), (2.4, -2.5, -0.1)], [0.6, 0.85, 0.8, 0.62, 0.7, 1.1, 0.8], 3.0, [0.1, 0.25, 0.3, 0.25, 0.2, 0.12, 0.0], 9, 7, 0.7),
-                 lump(c, (-2.9, -2.5, 0.05), (0.5, 0.42, 0.34), 15, (0, 0, 20), 12), lump(d, (2.0, -3.6, 0.02), (0.4, 0.33, 0.22), 14, (0, 0, 20), 10)]}
-    return stone, ore, [facet(LIGHT, (0.9, -0.5, 1.0), (0.5, 0.4, 0.8), 2, 9)], []
+    """Native copper: it grew like a tree, branch on branch of knobbly metal, green where air and water have got at it."""
+    raw_, green = "Paint#C8642C~r0.26~m0.4~e0.8~d0.6~b0.1~N0.4~H0.3~v0.2", "Paint#A0552F~r0.45~m0.3~e0.5~d0.6~b0.1~N0.6~H0.4~v0.95"
+    ore, rng = {"A": [], "B": [], "C": []}, np.random.default_rng(11)
+
+    def branch(mesh, at, way, tall, r, depth):
+        """A bent, flattened twig with buds of metal along it; it splits like a fern."""
+        way = way.normalized()
+        aside = way.cross(Vector((0, 1, 0))).normalized()
+        pts, rad = along([at, at + way * 0.5 * tall + aside * rng.uniform(-0.12, 0.12) * tall, at + way * tall + Vector((0, rng.uniform(-0.2, 0.1) * tall, 0))], [r, 1.05 * r, 0 if depth else 0.5 * r], 4 if depth else 5)
+        ore[mesh].append(limb(green if at.z < 1.0 or rng.random() < 0.2 else raw_, pts, rad, 5 if depth < 2 else 4, 0.5, low(1.2, -0.4), rng.uniform(0, 6), 0.26, int(rng.integers(1, 9999))))
+        if depth == 2 or tall < 1.2:
+            return
+        if depth < 2:
+            for k in range(5 if depth == 0 else 4):
+                t = 0.24 + (0.16 if depth == 0 else 0.18) * k
+                p = pts[0].lerp(pts[-1], t)
+                turn_ = math.radians((46 + rng.uniform(-10, 14)) * (1 if k % 2 else -1))
+                branch(mesh, p, way * math.cos(turn_) + aside * math.sin(turn_) + Vector((0, rng.uniform(-0.45, 0.15), 0)), tall * (0.62 - 0.42 * t) * rng.uniform(0.85, 1.15), (0.62 if depth == 0 else 0.7) * r, depth + 1)
+    for mesh, x, y, lean, tall, r in (("A", 0.1, 0.3, 0.05, 5.2, 0.52), ("B", -1.3, 0.1, -0.55, 4.0, 0.44), ("B", -1.9, -0.9, -0.9, 2.6, 0.36), ("C", 1.4, 0.2, 0.55, 4.2, 0.44), ("C", 2.0, -0.8, 1.0, 2.7, 0.36), ("C", 0.3, -1.4, 0.15, 2.0, 0.34)):
+        branch(mesh, Vector((x, y, 0.5)), Vector((lean, -0.12, 1)), tall, r, 0 if tall > 2.5 else 1)
+    for mesh, at, half, seed in (("B", (-1.2, -0.4, 0.75), (1.35, 1.1, 0.75), 3), ("C", (1.2, -0.5, 0.7), (1.4, 1.1, 0.7), 5)):
+        ore[mesh].append(lump(green, at, half, seed, (0, 0, 20), 18))
+    stone = [crag(BASALT, (-2.6, 0.9, 0.5), (1.7, 1.6, 1.5), 4, (4, -10, 14)), crag(BASALT, (2.6, 1.1, 0.4), (1.7, 1.6, 1.3), 19, (-4, 12, -16)), crag(BASALT, (0.0, 1.7, 0.8), (2.0, 1.1, 1.7), 23, (6, 0, 0)), crag(CALCITE, (-2.6, -1.6, 0.0), (1.2, 0.9, 0.8), 12, (0, 12, 30)), crag(BASALT, (2.7, -1.7, 0.0), (1.2, 0.9, 0.7), 15, (0, 14, -20)), crag(CALCITE, (0.6, -2.4, -0.1), (0.9, 0.6, 0.5), 16)]
+    return stone, ore, [facet(LIGHT, (0.0, 0.5, 0.8), (0.4, 0.4, 0.4), 2, 9)], []
 
 
 def iron():
-    """A ball as high as a man, grown skin round skin like an onion of rust. It has burst: every skin is torn back a little less than the last, and in the middle the bright iron stands bare."""
-    rust, dark, raw = O.RUST, "Paint#2E2D35~r0.5~m0.4~e0.8~d0.6~b0.1", "Paint#C2C6CE~r0.24~m0.3~e1~d0.2~b0.15~h0.7"
-    mid, foot = Vector((-0.3, 0.7, 2.75)), low(0.9, -0.4)
-
-    def torn(at, deep, off):
-        """The edge runs in big teeth, far on one side and short on the other."""
-        return lambda a: at + 1.7 * deep * math.cos(a - off) + deep * (abs(((a * 5 / math.pi + off) % 2) - 1) * 2 - 1) + 0.4 * deep * math.sin(7 * a + off)
-    first, second, third = (0.75, -1, 0.75), (0.55, -1, 0.5), (0.5, -1, 0.45)
-    outer = torn(88, 13, 0.9)
-    ore = {"A": [shell(rust, mid, (3.05, 3.05, 2.95), first, outer, 150, (20, 160), 11, 3, 0.34, foot, 0.05, 1)],
-           "B": [shell(rust, mid, (3.05, 3.05, 2.95), first, outer, 150, (160, 380), 16, 3, 0.34, foot, 0.05, 2), shell(dark, mid, (2.62, 2.62, 2.55), second, torn(66, 10, 3.6), 130, (0, 360), 20, 2, 0.28, foot, 0.03, 3)],
-           "C": [shell(rust, mid, (2.24, 2.24, 2.2), third, torn(46, 8, 1.8), 105, (0, 360), 18, 2, 0.28, foot, 0.03, 4), *[facet(raw, mid + Vector(at), (q, q, 0.95 * q), 11 + i, 17, (30 * i, 20, 0), 1.0, None, squash=0.2) for i, (at, q) in enumerate((((0.2, -0.5, 0.2), 1.7), ((0.95, -1.35, 0.95), 0.95), ((0.0, -1.7, -0.1), 0.85), ((1.35, -1.35, -0.15), 0.7)))]]}
-    for tone, at, size, way, wide, seed in ((rust, (2.7, -1.9, 1.35), 1.9, (-0.3, 0.25, 1), 58, 5), (dark, (-2.3, -2.2, 0.75), 1.25, (0.35, 0.1, 1), 62, 6), (rust, (0.6, -3.2, -0.55), 1.1, (0.1, 0.3, -1), 0, 7)):
-        edge = torn(180 - wide if wide else 8, 7, seed)
-        ore["C"].append(shell(tone, at, (size, size, size), way, edge if wide else (lambda a: 4), 176 if wide else 52, (0, 360), 10, 2, 0.2, None, 0.05, seed))
-    stone = rocks([((-3.1, 1.6, 0.2), (1.3, 1.3, 1.5), 4, (4, -14, 8), STONE("7B7472")), ((2.7, 1.7, 0.3), (1.4, 1.3, 1.7), 19, (-4, 18, -10), STONE("8D7C70")), ((-0.2, 2.9, 0.4), (2.1, 0.8, 1.7), 23, (6, 0, 0), STONE("6C6769"))])
-    return stone, ore, [facet(LIGHT, mid + Vector((0.3, -0.6, 0.2)), (0.3, 0.3, 0.3), 2, 9)], []
+    """Kidney ore: haematite in swelling domes, one over the other like a boiling pot, polished red-black. One has broken and shows its fibres, all running out from the middle."""
+    kidney, worn, fibre = "Paint#4A2A2A~r0.16~m0.45~e0.55~d0.75~b0.12~H0.25~N0.10", "Paint#6B3830~r0.34~m0.25~e0.5~d0.8~b0.12~N0.35~U0.4", "Paint#8A4A3C~r0.45~m0.3~e0.6~d0.3~g~N0.4"
+    ore, rng = {"A": [], "B": [], "C": []}, np.random.default_rng(3)
+    mid = Vector((0.0, 0.9, 1.3))
+    for i in range(27):
+        z = 1 - 1.15 * (i + 0.5) / 27
+        a = i * 2.399963
+        w = math.sqrt(max(0.0, 1 - z * z))
+        way = Vector((w * math.cos(a), w * math.sin(a), z))
+        if way.y > 0.55:
+            continue
+        q = rng.uniform(0.62, 1.35) * (1.15 if z > 0.3 else 0.95)
+        at = mid + Vector((way.x * 2.65, way.y * 1.7, way.z * 2.25))
+        mesh = "A" if way.z > 0.55 and way.x < 0.35 else "B" if way.x < 0 else "C"
+        ore[mesh].append(smooth(kidney if i % 4 else worn, at, q, 1.0, 26 if q < 0.9 else 34, low(0.8, -0.6)))
+    ore["B"].append(crag(OCHRE, mid, (2.5, 1.7, 2.1), 9))
+    hub, face = Vector((1.55, -1.75, 0.35)), Vector((-0.25, -1, 0.5)).normalized()  # the broken one
+    ore["C"].append(P.cut(smooth(worn, hub, 1.55, 1.0, 60), hub + face * 0.25, face))
+    for i in range(11):  # its fibres
+        t = 2 * math.pi * i / 11
+        side = face.orthogonal().normalized()
+        out = side * math.cos(t) + face.cross(side) * math.sin(t)
+        ore["C"].append(limb(fibre, [hub + face * 0.42, hub + face * 0.34 + out * 0.75, hub + face * 0.22 + out * 1.36], [0.10, 0.27, 0.36], 4, 0.45, None, 0.8, 0.1, i))
+    ore["B"] += [P.cut(smooth(kidney, (-2.2, -2.2, 0.15), 0.85, 0.8, 34), (-2.2, -2.2, 0.0), (0, 0, -1)), smooth(kidney, (-0.6, -2.5, 0.1), 0.5, 0.8, 24)]
+    stone = beds(OCHRE, (0.0, 0.8, 0.15), (3.9, 2.5, 0.7), 3, 3, (3, 4, 0)) + [crag(OCHRE, (-3.2, 1.7, 0.7), (1.3, 1.3, 1.9), 4, (4, -14, 8)), crag(OCHRE, (3.2, 1.8, 0.6), (1.3, 1.3, 1.7), 19, (-4, 16, -10)), crag(OCHRE, (0.0, 2.9, 1.0), (2.4, 0.9, 2.2), 23)]
+    return stone, ore, [facet(LIGHT, mid + Vector((0.2, -1.2, 0.3)), (0.3, 0.3, 0.3), 2, 9)], []
 
 
 def lead():
-    """So soft and so heavy that it hangs: the metal lies over its boulder like a wet cloth, falls in thick folds and spreads on the ground."""
-    a, b, wet = METAL("6B727F", 0.5, 0.35, 0.6, "~b0.12"), METAL("585E6B", 0.55, 0.35, 0.55, "~b0.12"), METAL("868D9A", 0.32, 0.5, 0.7, "~b0.12")
-    mid = Vector((0.0, 0.5, 0.0))
+    """Galena: lead ore grows in heavy cubes, one pushed through the other, with stairs broken into their corners. On pale limestone."""
+    a, b, c = ("Paint#8A8E9A~r0.24~m0.6~e0.95~d0.55~N0.22~H0.2", "Paint#6E727E~r0.34~m0.55~e0.85~d0.6~N0.3~H0.4", "Paint#A4A9B4~r0.18~m0.6~e1~d0.5~N0.15")
+    ore, rng = {"A": [], "B": [], "C": []}, np.random.default_rng(6)
 
-    def cloth(tone, start, end, high, wide, begin, hem, folds, deep, cols, rows, seed):
-        """From `begin` down to `hem`(angle), both as shares of the way from the top (0) to the ground (1); 0 degrees = towards you."""
-        def f(u, v):
-            t = math.radians(start + (end - start) * u)
-            w = begin + (hem(t) - begin) * v
-            over, on_floor = min(w, 0.8) / 0.8, max(0.0, w - 0.8) / 0.2
-            b = math.radians(1 + 87 * over)
-            lift = over ** 0.9 * deep * (0.5 + 0.5 * math.cos(folds * t + 1.1 * math.sin(3 * t + seed)))
-            r = wide * math.sin(b) ** 0.8 + lift + 1.25 * on_floor * (1 + 0.25 * math.sin(4 * t + seed))
-            z = (high + 0.55 * math.sin(2 * t + 0.4) * math.sin(b)) * math.cos(b) ** 0.8 * (1 - on_floor) + 0.30 * (1 - 0.7 * on_floor) + 0.10 * lift
-            return mid + Vector((1.12 * r * math.sin(t) - 0.75 * (z / high) ** 2, -0.9 * r * math.cos(t), z + 0.25 * r * math.sin(t) * (1 - over)))
-        return skin(tone, f, cols, rows, 0.24, lambda co: max(0.0, (0.9 - co.z) / 1.6), 0.0, seed)
-    ore = {"A": [cloth(wet, -170, 165, 4.7, 2.3, 0.0, lambda t: 0.50 + 0.20 * math.cos(t - 0.9) + 0.13 * math.cos(9 * t + 1.1 * math.sin(3 * t + 1)), 9, 0.8, 30, 5, 1)],
-           "B": [cloth(a, -178, 4, 3.9, 2.1, 0.3, lambda t: 0.97 - 0.06 * math.cos(9 * t + 1.1 * math.sin(3 * t + 2)), 9, 0.85, 17, 5, 2)],
-           "C": [cloth(b, 14, 172, 3.8, 2.05, 0.3, lambda t: 0.96 + 0.05 * math.cos(9 * t), 9, 0.85, 14, 5, 3), smooth(wet, (0.25, -3.1, 0.1), 0.62, 0.42, 22), smooth(b, (1.2, -3.7, 0.05), 0.36, 0.45, 18)]}
-    stone = rocks([((0.0, 0.6, 1.0), (2.35, 1.9, 2.75), 4, (0, 0, 14), STONE("77716C")), ((-3.5, 1.9, 0.3), (1.2, 1.1, 1.7), 9, (4, -10, 14), STONE("67656A")), ((3.4, 1.9, 0.3), (1.2, 1.2, 1.5), 19, (-4, 14, -16), STONE("8B8177")), ((0.3, 2.8, 0.8), (1.9, 0.8, 2.3), 23, (6, 0, 0), STONE("67656A"))])
-    return stone, ore, [facet(LIGHT, (0.1, -1.6, 0.8), (0.4, 0.3, 0.4), 2, 9)], []
+    def cubes(mesh, at, half, rot, tone, stairs):
+        """One crystal, with steps where layers have split away."""
+        ore[mesh].append(block(tone, at, (half, half, half), rot, (1, 1), 0.035 * half, int(rng.integers(1, 999)), low(at[2] - 0.2 * half, at[2] - 1.7 * half)))
+        turn_ = P.forge_turn(rot)
+        for sx, sy, sz, q, tall in stairs:
+            c_ = Vector(at) + turn_ @ Vector((sx * half * (1 - q + 0.10), sy * half * (1 - q + 0.10), sz * half * (1 - tall + 0.16)))
+            ore[mesh].append(block(c if tone != c else a, c_, (half * q, half * q, half * tall), rot, (1, 1), 0.03 * half, int(rng.integers(1, 999))))
+    cubes("A", (-0.35, 0.2, 3.7), 1.45, (24, 28, 18), c, ((1, -1, 1, 0.55, 0.4), (-1, -1, -1, 0.4, 0.5)))
+    cubes("B", (-1.9, -0.2, 1.7), 1.35, (8, -12, 34), a, ((1, -1, 1, 0.5, 0.45), (-1, -1, 1, 0.35, 0.3)))
+    cubes("C", (1.5, -0.1, 1.9), 1.6, (-10, 14, -22), b, ((-1, -1, 1, 0.6, 0.35), (-1, -1, 1, 0.32, 0.62)))
+    cubes("C", (0.1, -1.6, 1.0), 0.95, (12, 6, 12), a, ((1, -1, 1, 0.5, 0.4),))
+    for mesh, at, half, rot in (("B", (-3.1, -1.4, 0.6), 0.6, (20, 30, 8)), ("C", (3.0, -1.2, 0.75), 0.72, (-16, 24, 40)), ("B", (-1.3, -2.3, 0.35), 0.42, (6, 10, 55)), ("C", (1.7, -2.4, 0.4), 0.5, (14, -8, 20)), ("C", (2.75, 0.5, 2.7), 0.62, (30, 10, 5)), ("B", (-2.9, 0.7, 2.7), 0.55, (12, 40, 0)), ("A", (0.95, -0.55, 3.85), 0.6, (40, 12, 8))):
+        cubes(mesh, at, half, rot, (a, b, c)[int(rng.integers(3))], ())
+    stone = [crag(LIME, (-2.6, 1.3, 0.6), (1.8, 1.5, 1.9), 9, (4, -10, 14)), crag(LIME, (2.9, 1.5, 0.5), (1.7, 1.5, 1.7), 19, (-4, 14, -16)), crag(LIME, (0.2, 2.1, 1.1), (2.3, 1.0, 2.5), 23, (6, 0, 0)), crag(LIME, (0.0, -0.5, 0.0), (3.6, 2.4, 0.75), 31, (0, 0, 10), 0.85), crag(CALCITE, (-3.3, -2.0, -0.05), (0.9, 0.7, 0.6), 33, (0, 8, 25))]
+    return stone, ore, [facet(LIGHT, (0.1, -0.9, 2.2), (0.4, 0.3, 0.4), 2, 9)], []
 
 
 def silver():
-    """Wire silver: it squeezed out of the rock as thread and wound itself up, a nest of rams' horns."""
-    pale, dull = METAL("CDD4DD", 0.18, 0.5, 0.9, "~b0.1"), METAL("98A1AD", 0.26, 0.5, 0.85, "~b0.1")
+    """Wire silver: thin and thick threads pushed out of white calcite, bent and tangled, bright at the tips and tarnished black below."""
+    pale, dark = "Paint#D5D9DE~r0.16~m0.55~e0.9~d0.85~b0.08~H0.25~N0.12", "Paint#8E9096~r0.3~m0.5~e0.7~d0.95~b0.08~H0.8~N0.2"
+    ore, rng = {"A": [], "B": [], "C": []}, np.random.default_rng(21)
 
-    def horn(tone, at, up, side, tall, coil, r, turns, seed):
-        """Rises, then rolls in on itself towards `side`."""
-        at, up, side = Vector(at), Vector(up).normalized(), Vector(side).normalized()
-        side = (side - up * side.dot(up)).normalized()
-        out = up.cross(side)
-        n, path, radii = 15, [at, at + up * tall * 0.35 - side * 0.12 * tall, at + up * tall * 0.7 - side * 0.08 * tall], [1.25 * r, 1.2 * r, 1.12 * r]
+    def wire(mesh, at, way, tall, r, coil, turns, side):
+        """Rises in a lazy bow, then rolls over; ribbed, thinner all the way."""
+        at, way = Vector(at), Vector(way).normalized()
+        out = Vector(side)
+        out = (out - way * out.dot(way)).normalized()
+        depth = way.cross(out)
+        n = max(5, int(7 * turns) + 3)
+        pts, rad = [at, at + way * 0.45 * tall - out * rng.uniform(0.02, 0.12) * tall + depth * rng.uniform(-0.08, 0.08) * tall], [r, 0.92 * r]
         for i in range(n + 1):
             t = i / n
             a = 2 * math.pi * turns * t
-            q = coil * (1 - 0.74 * t)
-            path.append(at + up * (tall + q * math.sin(a)) + side * (coil - q * math.cos(a)) + out * 0.6 * coil * t)
-            radii.append(r * (1.08 - 0.88 * t))
-        return limb(tone, path, radii, 6, 1.0, low(at.z + 0.35 * tall, at.z - 0.5), seed=seed)
-    main = lambda: horn(pale, (0.0, 0.4, 0.2), (0.06, -0.05, 1), (1, -0.25, 0), 5.4, 1.7, 0.62, 1.55, 1)
-    tip, foot = snap(main(), main, 0.40, (0.2, -0.1))
-    ore = {"A": [tip],
-           "B": [foot, horn(dull, (-0.8, 0.3, 0.2), (-0.38, -0.05, 1), (-1, -0.3, 0), 3.7, 1.25, 0.46, 1.5, 2), horn(pale, (-0.6, -0.8, 0.0), (-0.3, -0.45, 1), (-1, -0.2, 0), 1.8, 0.8, 0.32, 1.45, 3), horn(dull, (0.0, 1.3, 0.3), (-0.02, 0.1, 1), (-1, 0.1, 0), 6.6, 1.15, 0.42, 1.45, 7)],
-           "C": [horn(pale, (1.0, 0.0, 0.1), (0.55, -0.15, 1), (1, -0.2, 0), 2.7, 1.1, 0.42, 1.5, 4), horn(dull, (0.5, -1.0, 0.0), (0.25, -0.55, 1), (1, -0.4, 0), 1.4, 0.7, 0.29, 1.45, 5)]}
-    stone = rocks([((-2.5, 1.0, 0.9), (1.5, 1.8, 2.4), 4, (4, -14, 14), STONE("54545F")), ((2.7, 1.2, 0.7), (1.5, 1.8, 2.0), 19, (-3, 18, -16), STONE("646470")), ((0.2, 2.5, 1.2), (2.2, 1.1, 2.7), 23, (6, 3, 0), STONE("4B4B57")), ((-1.9, -1.8, 0.0), (1.1, 0.8, 0.7), 12, (0, 12, 30), STONE("7B7674")), ((1.7, -2.1, -0.1), (0.9, 0.7, 0.6), 15, (0, 14, -20), STONE("54545F"))])
-    return stone, ore, [facet(LIGHT, (0.0, 0.0, 0.3), (0.9, 0.7, 0.5), 2, 9)], []
+            q = coil * (1 - 0.62 * t)
+            pts.append(at + way * (tall + q * math.sin(a)) + out * (coil - q * math.cos(a)) + depth * 0.9 * coil * t * (1 if r > 0.2 else -1))
+            rad.append(max(0.035, r * (0.9 - 0.72 * t)))
+        ore[mesh].append(limb(pale if rng.random() < 0.7 else dark, pts, rad, 5 if r > 0.2 else 4, 0.8, low(at.z + 0.5 * tall, at.z - 0.2), rng.uniform(0, 6), 0.12, int(rng.integers(1, 9999))))
+    for mesh, at, way, tall, r, coil, turns, side in (("A", (0.0, 0.2, 0.9), (0.08, -0.1, 1), 4.4, 0.46, 1.35, 0.85, (1, -0.3, 0)), ("B", (-0.7, 0.3, 0.9), (-0.42, 0.0, 1), 3.6, 0.38, 1.1, 0.8, (-1, -0.2, 0)), ("C", (0.8, 0.1, 0.9), (0.62, -0.1, 1), 2.9, 0.36, 1.0, 0.9, (1, 0.1, 0)), ("B", (-0.9, -0.5, 0.7), (-0.75, -0.4, 1), 1.9, 0.30, 0.8, 1.0, (-1, 0, 0)), ("C", (0.2, 0.9, 1.0), (0.25, 0.2, 1), 5.0, 0.30, 0.9, 0.75, (-1, 0.1, 0))):
+        wire(mesh, at, way, tall, r, coil, turns, side)
+    for i in range(20):  # the fine ones, a tangle round the thick
+        a = rng.uniform(-math.pi, math.pi)
+        way = Vector((0.85 * math.cos(a), -0.40 * abs(math.sin(a)), rng.uniform(0.9, 1.8)))
+        mesh = "A" if i in (2, 9) else "B" if way.x < 0 else "C"
+        wire(mesh, (0.9 * math.cos(a), -0.2 - 0.7 * abs(math.sin(a)), 0.75), way, rng.uniform(1.5, 4.4), rng.uniform(0.08, 0.17), rng.uniform(0.3, 1.0), rng.uniform(0.35, 0.8), (rng.choice([-1, 1]), rng.uniform(-0.5, 0.3), 0))
+    slate = ROCK("3A3B42", "~L0.5")
+    stone = [block(CALCITE, at, half, rot, (0.9, 0.9), 0.06, 7 + i, low(0.6, -1), shear=(0.22, 0.0)) for i, (at, half, rot) in enumerate((((-0.9, 0.4, 0.55), (1.2, 1.1, 0.85), (6, -14, 24)), ((0.9, 0.3, 0.5), (1.25, 1.1, 0.8), (-4, 12, -18)), ((0.0, -0.9, 0.2), (1.0, 0.8, 0.6), (8, 4, 8)), ((-2.0, -0.8, 0.15), (0.75, 0.7, 0.5), (0, 16, 40)), ((2.1, -0.9, 0.15), (0.7, 0.65, 0.55), (0, -12, 10))))]
+    stone += [crag(slate, (-2.6, 1.3, 0.6), (1.6, 1.5, 2.0), 4, (4, -14, 14)), crag(slate, (2.7, 1.4, 0.5), (1.6, 1.5, 1.7), 19, (-3, 16, -16)), crag(slate, (0.1, 2.2, 0.9), (2.2, 1.0, 2.2), 23, (6, 3, 0)), crag(slate, (-1.6, -2.1, -0.1), (1.0, 0.7, 0.5), 12, (0, 12, 30)), crag(slate, (1.2, -2.3, -0.1), (0.9, 0.6, 0.45), 15)]
+    return stone, ore, [facet(LIGHT, (0.0, -0.3, 1.0), (0.6, 0.5, 0.4), 2, 9)], []
 
 
 def cold_iron():
-    """It pulls: a black ball of metal, and all over it the iron has stood up in even thorns, long where the pull is strong. The rock below answers with thorns of its own."""
-    skin_, thorn = "Paint#1F2935~r0.16~m0.5~e0.9~d0.5~b0.12", "Paint#2F4153~r0.22~m0.5~e1~d0.75"
-    mid, pole = Vector((0.0, 0.0, 3.7)), Vector((0.25, -0.35, 1)).normalized()
-    ore = {"A": [], "B": [smooth(skin_, mid, 1.75, 1.0, 40)], "C": []}
-    count = 62
-    for i in range(count):
-        z = 1 - 2 * (i + 0.5) / count
-        a = i * 2.399963
-        way = Vector((math.sqrt(1 - z * z) * math.cos(a), math.sqrt(1 - z * z) * math.sin(a), z))
-        if way.y > 0.6 or z < -0.5:
-            continue
-        pull = abs(way.dot(pole))
-        tall, r = 1.15 + 2.5 * pull ** 2.2, 0.36 + 0.08 * pull
-        bent = (way + pole * (0.45 if way.dot(pole) > 0 else -0.45) * (1 - pull)).normalized()  # thorns lean along the pull, never straight out at its waist
-        base = mid + Vector((way.x * 1.6, way.y * 1.36, way.z * 1.6))
-        mesh = "A" if way.dot(pole) > 0.62 else "B" if way.x < 0 else "C"
-        ore[mesh].append(limb(thorn, [base - way * 0.3, base + way * 0.25 * tall, base + way * 0.45 * tall + bent * 0.55 * tall], [1.25 * r, 0.62 * r, 0], 5, 1.0, lambda co, m=mid: max(0.0, 1 - ((co - m).length - 1.5) / 1.1), a))
-    for i, (x, y, tall) in enumerate(((-2.2, -1.2, 2.0), (-1.3, -1.7, 1.5), (-0.4, -2.0, 1.7), (0.6, -1.9, 1.4), (1.5, -1.6, 1.8), (2.3, -1.0, 2.1), (-0.8, -2.8, 0.9), (1.1, -2.7, 0.8))):
-        at = Vector((x, y, 0.1))
-        way = (mid - at).normalized()
-        ore["B" if x < 0 else "C"].append(limb(thorn, [at - way * 0.3, at + Vector((0, 0, 0.45 * tall)) + way * 0.1, at + Vector((0, 0, 0.3)) + way * tall], [0.42, 0.2, 0], 5, 1.0, lambda co: max(0.0, 1 - co.z / 0.9), i))
-    stone = rocks([((-2.9, 1.2, 0.9), (1.4, 1.7, 2.6), 4, (4, 10, 14), STONE("5A6474")), ((2.9, 1.3, 0.7), (1.4, 1.7, 2.3), 19, (-4, -10, -16), STONE("6B7585")), ((0.1, 2.3, 1.1), (2.1, 1.0, 2.9), 23, (6, 0, 0), STONE("4D5666")), ((-1.8, -1.6, -0.2), (1.5, 1.1, 0.7), 12, (-6, 6, 20), STONE("6B7585")), ((1.7, -1.7, -0.2), (1.5, 1.1, 0.65), 15, (-6, -6, -20), STONE("5A6474")), ((0.0, -0.6, 0.0), (1.3, 1.0, 0.9), 16, (0, 0, 0), STONE("4D5666"))])
-    return stone, ore, [facet(LIGHT, mid + Vector((0.1, -0.8, -2.1)), (0.6, 0.4, 0.5), 2, 9)], []
+    """Iron that fell from the sky: a black, thumb-marked lump half sunk in the rock it shattered, split on one side, where the metal shows its crossed pattern under frost."""
+    crust, cut_ = "Paint#2B2D33~r0.42~m0.45~e0.7~d0.6~b0.1~N0.35~I0.35", "Paint#7F95AB~r0.16~m0.6~e0.8~d0.1~W1~i0.4"
+    mid, half, rot = Vector((-0.1, 0.4, 2.35)), (3.5, 2.4, 2.7), (0, 24, 10)
+    whole = lambda tone: carved(tone, mid, half, spread(34, 4, (0.42, 0.75), (0.7, 1.2)), 4, rot, low(1.0, -0.4))
+    face = Vector((0.42, -1, 0.30)).normalized()
+    spot = mid + face * 1.25
+    body = P.cut(whole(crust), spot, face)
+    for o in O.S._flat(body):  # the fresh break: its faces take the other surface
+        points = [v.co.copy() for v in o.data.vertices if abs((v.co - spot).dot(face)) < 0.02]
+    plate = P._piece(P._hull([p + face * s for p in points for s in (0.07, -0.2)], 2), cut_, None)
+    across = lambda parts, k: P.cut(parts, mid + Vector((0.5, 0, 0.45)), Vector((0.75, 0.1, 0.8)) * k)
+    twin = P.cut(whole(crust), spot, face)
+    plate2 = P._piece(P._hull([p + face * s for p in points for s in (0.07, -0.2)], 2), cut_, None)
+    ore = {"A": [across(body, -1), across(plate, -1)], "B": [across(twin, 1), across(plate2, 1)],
+           "C": [carved(crust, (2.9, -2.0, 0.45), (0.85, 0.7, 0.65), spread(9, 8, (0.12, 0.2), (0.3, 0.5)), 2), carved(crust, (-2.7, -2.4, 0.3), (0.6, 0.5, 0.45), spread(8, 9, (0.1, 0.15), (0.25, 0.4)), 2), facet(cut_, (0.9, -3.1, 0.15), (0.5, 0.42, 0.3), 5, 9)]}
+    ice = ROCK("5C6672", "~J0.7")
+    stone = []
+    for i in range(9):  # slabs thrown up round the blow, leaning away from it
+        t = 2 * math.pi * (i + 0.2) / 9
+        tall = 1.7 + 1.1 * math.sin(t) + 0.6 * (i % 2)
+        at = Vector((3.5 * math.cos(t), 0.4 + 2.9 * math.sin(t), 0.25 * tall))
+        stone.append(moved(crag(ice, at, (1.25, 0.5, tall), 24 + i, (0, 0, math.degrees(t) + 90), 0.6, 16), (0, 0, 0), (-30 * math.sin(t), 30 * math.cos(t), 0), at))
+    return stone, ore, [facet(LIGHT, mid + Vector((0.4, -1.2, -1.0)), (0.5, 0.4, 0.4), 2, 9)], []
 
 
 def gold():
-    """A boulder that burst long ago and was mended by gold: every piece back in its place, the metal standing in all the seams and welling out at the top."""
-    g, d = METAL("C8932E", 0.3, 0.5, 0.5), METAL("A87324", 0.36, 0.5, 0.45)
-    mid = Vector((0.0, 0.6, 3.0))
-    tones = [STONE(t) for t in ("6E6C78", "5F5D6B", "857B72", "585666")]
-    ball = facet(tones[0], mid, (3.9, 3.0, 3.6), 23, 17, (0, 8, 20), 0.72, None, squash=0.24)
-    stone, hole = [], Vector((0.12, -0.8, 0.55)).normalized()
-    for w, piece in shards(ball, tones, mid, 15, 0.36, root=low(1.3, -0.5), wild=0.3):
-        if w.z > 0.84 or w.dot(hole) > 0.86:  # the crown is open, and one piece in front is gone: there it runs out
-            O.M._drop(piece)
-            continue
-        k = 0.12 + 0.34 * max(0.0, w.z)
-        stone.append(moved(piece, w * k, (7 * w.y, 7 * w.x, 0), mid + w * 2.4))
-    stone += rocks([((-3.9, -1.3, 0.0), (0.9, 0.8, 0.7), 12, (0, 12, 30), STONE("857B72")), ((3.7, -1.3, 0.0), (1.0, 0.8, 0.8), 15, (0, 14, -20), STONE("6E6C78")), ((2.0, -3.4, -0.1), (0.8, 0.6, 0.5), 17, (0, 14, 50), tones[0])])
-    core = lambda: facet(g + "~b0.2~h0.6", mid, (3.6, 2.72, 3.35), 23, 17, (0, 8, 20), 0.72, None, squash=0.24)
-    top, rest = snap(core(), core, 0.62, (0.2, -0.3))
-    pour = g + "~b0.2~h0.3"
-    ore = {"A": [lump(g, (0.0, 0.5, 6.35), (1.5, 1.35, 1.1), 33, (10, 14, 8), 20), lump(d, (-1.25, 0.2, 6.0), (0.75, 0.7, 0.75), 11, (0, -22, 0), 14), lump(d, (1.2, 0.2, 5.95), (0.7, 0.65, 0.7), 8, (0, 26, 0), 14)], "B": [top, rest],
-           "C": [fall(pour, [(0.45, -1.0, 5.0), (0.45, -1.9, 4.75), (0.45, -2.45, 3.9), (0.42, -2.7, 2.7), (0.4, -2.75, 1.5), (0.4, -3.0, 0.6), (0.4, -3.7, 0.15), (0.4, -4.5, -0.12)], [0.7, 1.05, 1.0, 0.72, 0.65, 1.0, 1.6, 1.1], 4.0, [0.1, 0.2, 0.3, 0.3, 0.28, 0.22, 0.12, 0.0], 11, 10, 0.6),
-                 lump(d, (-1.6, -3.5, 0.05), (0.42, 0.35, 0.3), 14, (0, 0, 40), 10)]}
-    return stone, ore, [facet(LIGHT, mid + Vector((0.3, -2.0, 0.2)), (0.4, 0.3, 0.4), 2, 9)], []
+    """Gold in quartz: a white vein stands between two walls of dark rock, and the metal fills its cracks in sheets, leaves and nuggets."""
+    leaf, nugget = "Paint#D79A26~r0.22~m0.55~e0.9~d0.6~b0.14~N0.5", "Paint#C4861E~r0.26~m0.55~e0.85~d0.65~b0.16~N0.4~h0.5"
+    ore, rng, quartz = {"A": [], "B": [], "C": []}, np.random.default_rng(8), []
+    cells = (((-0.95, 0.3, 1.3), (1.35, 1.35, 1.6), 3), ((1.0, 0.2, 1.2), (1.3, 1.4, 1.5), 5), ((0.0, 0.5, 3.3), (1.5, 1.3, 1.45), 7), ((-1.05, 0.7, 4.7), (1.0, 1.0, 1.3), 9), ((0.85, 0.6, 5.0), (1.0, 1.05, 1.45), 11), ((1.45, 0.6, 3.3), (0.85, 1.1, 1.0), 13), ((-1.5, 0.6, 3.2), (0.8, 1.1, 1.0), 15), ((0.0, 0.8, 6.1), (0.8, 0.8, 1.0), 17))
+    for z, q in ((1.5, 1.5), (3.6, 1.6), (5.0, 1.0)):
+        ore["B" if z < 3 else "C" if z < 5 else "A"].append(facet(leaf, (0.0, 0.62 if z < 5 else 0.75, z), (q, 1.05, 1.35), int(10 * z), 18, (0, 0, 10 * z), 0.95, None, squash=0.2))
+    for at, half, seed in cells:
+        half = tuple(0.90 * h for h in half)
+        quartz.append(facet(QUARTZ, at, half, seed, 16, (8 * (seed % 3), 6 * (seed % 5) - 12, 30 * seed), 0.85, low(0.6, -1), squash=0.3))
+    seams_ = ((("A"), [(-0.4, -0.55, 6.0), (-0.1, -0.75, 5.0), (-0.15, -0.85, 4.35), (0.2, -0.95, 3.9)], 0.24), ("B", [(-1.9, -0.45, 4.0), (-1.1, -0.85, 3.85), (-0.35, -1.05, 3.0), (-0.65, -1.15, 2.3), (-0.05, -1.25, 1.5), (0.05, -1.35, 0.4)], 0.28), ("C", [(2.1, -0.4, 4.3), (1.15, -0.75, 4.05), (0.95, -0.9, 3.2), (0.75, -1.15, 2.6), (1.5, -1.05, 2.0)], 0.26), ("C", [(0.1, -1.25, 2.1), (0.9, -1.3, 2.45)], 0.2))
+    for k, (mesh, way, r) in enumerate(seams_):  # metal in the joints: a broad rough band with leaves standing off it
+        pts, rad = along(way, [0.6 * r, *[r] * (len(way) - 2), 0.5 * r], 4 * len(way) - 3)
+        ore[mesh].append(limb(leaf, pts, [0.62 * q for q in rad], 5, 0.8, None, 0.3, 0.45, 30 + k))
+        for i, p in enumerate(pts[1:-1:2]):
+            q = r * rng.uniform(1.1, 2.3)  # a leaf: thin, ragged, lying against the quartz
+            ore[mesh].append(facet(leaf, p + Vector((rng.uniform(-0.4, 0.4), -0.10, rng.uniform(-0.25, 0.25))), (q, 0.05, q * rng.uniform(0.35, 0.7)), int(rng.integers(1, 999)), 8, (rng.uniform(-22, 22), rng.uniform(-80, 80), rng.uniform(-25, 25)), 0.8, None, squash=0.6))
+    ore["A"].append(lump(nugget, (0.05, -0.75, 5.35), (0.42, 0.36, 0.5), 4, (0, 14, 0), 14))
+    ore["B"].append(lump(nugget, (-0.55, -1.35, 2.9), (0.52, 0.42, 0.45), 5, (0, 24, 0), 14))
+    ore["C"] += [lump(nugget, (1.05, -1.25, 2.75), (0.4, 0.34, 0.44), 6, (0, -20, 0), 14), lump(nugget, (0.7, -2.7, 0.12), (0.5, 0.42, 0.32), 9, (0, 0, 30), 13), lump(nugget, (-0.8, -3.0, 0.08), (0.34, 0.28, 0.24), 10, (0, 0, 30), 11)]
+    wall = ROCK("4C4A50", "~L0.6~J0.6")
+    stone = quartz + [crag(wall, (-2.9, 0.9, 1.5), (1.35, 1.7, 3.0), 4, (3, 9, 8), 0.7), crag(wall, (2.95, 0.9, 1.3), (1.35, 1.7, 2.7), 19, (-3, -10, -8), 0.7), crag(wall, (0.0, 2.0, 1.8), (2.4, 0.9, 3.0), 23), crag(wall, (-2.9, -1.5, 0.0), (1.0, 0.8, 0.8), 12, (0, 12, 30)), crag(QUARTZ, (2.3, -1.8, 0.0), (0.8, 0.65, 0.6), 15, (0, 14, -20)), crag(QUARTZ, (-1.7, -2.5, -0.05), (0.5, 0.4, 0.4), 16)]
+    return stone, ore, [facet(LIGHT, (0.1, -0.7, 2.6), (0.4, 0.3, 0.4), 2, 9)], []
 
 
 def amethyst():
-    """A geode taller than a man, broken open towards you: plain grey egg outside, a hollow full of violet teeth of glass inside, all pointing at its middle."""
-    a, b = CLEAR("7A48B0"), CLEAR("6236A0")
-    mid = Vector((0.0, 1.2, 4.2))
-    edge = lambda at, deep, off: lambda a: at + deep * math.sin(2 * a + off) + deep * (abs(((a * 4.5 / math.pi + off) % 2) - 1) * 2 - 1)
-    stone, face = [], (0.12, -1, 0.06)
-    for i, (start, end, tone) in enumerate(((-62, 28, "6E6A7C"), (32, 118, "5F5B6E"), (122, 205, "7A7280"), (209, 294, "66627A"))):  # the shell: four big pieces, burst apart a little
-        stone.append(shell(STONE(tone), mid + Vector((0, 0.3, 0)), (4.1, 3.4, 5.0), face, edge(74, 9, 0.5), 172, (start, end), 7, 3, 0.75, low(1.0, -0.6), 0.16, 20 + i))
-    stone.append(shell("Paint#B9AEC6~r0.4~e0.7~d0.6~b0.1", mid + Vector((0, 0.15, 0)), (3.6, 2.9, 4.1), face, edge(71, 5, 0.5), 160, (0, 360), 22, 2, 0.3, low(1.2, -0.6), 0.05, 31))  # the pale band between rock and crystal
-    stone += rocks([((-3.1, -1.4, -0.1), (1.1, 0.8, 0.8), 31, (-10, 6, 12), STONE("857B78")), ((2.9, -1.3, -0.1), (1.2, 0.9, 0.9), 33, (-10, -10, -30), STONE("6E6A7C"))])
-    ore = {"A": [], "B": [], "C": []}
-    rng = np.random.default_rng(4)
-    for row, (count, k, y, fat, tall) in enumerate(((15, 1.0, -0.15, 0.52, 1.9), (13, 0.84, 0.95, 0.56, 2.0), (8, 0.52, 1.9, 0.6, 1.9))):  # three rings of teeth, the deepest nearly hidden
-        for i in range(count):
-            t = 2 * math.pi * (i + 0.5 * row) / count
-            at = mid + Vector((3.25 * k * math.cos(t), y, 3.75 * k * math.sin(t)))
-            aim_ = mid + Vector((0, y - 1.6 - 1.4 * row, 0)) - at
-            size = rng.uniform(0.7, 1.2) * (1.4 if row == 0 and math.sin(t) < -0.5 and i % 2 else 1.0)
-            mesh = "A" if (math.sin(t) > 0.35 and row < 2 and math.cos(t) > -0.3) else "B" if math.cos(t) < 0 else "C"
-            ore[mesh].append(crystal(a if (i + row) % 2 else b, at, aim_, fat * size, tall * size, 5, 0.4 * i, dark=0.5))
-    ore["C"] += [crystal(a, (1.2, -1.6, 0.25), (0.8, -0.5, 0.25), 0.36, 1.4, 5, 0.3, dark=0.3), crystal(b, (-0.9, -2.1, 0.2), (-0.9, -0.2, 0.3), 0.28, 1.1, 5, 0.1, dark=0.3)]
-    return stone, ore, [facet(LIGHT, mid + Vector((0, 2.2, -0.4)), (0.7, 0.3, 0.8), 2, 11)], []
+    """A geode taller than a man: a warty brown crust of old lava, a ring of banded agate, and inside a carpet of short points, milky at the foot and violet at the tip."""
+    a, b, c = ("Paint#6A2FB0~r0.08~e0.7~d0.15~Q0.8", "Paint#4E1F92~r0.08~e0.7~d0.15~Q0.8", "Paint#8347C4~r0.08~e0.7~d0.15~Q0.8")
+    mid, face = Vector((0.0, 1.2, 4.3)), (0.12, -1, 0.06)
+    wild = lambda at, deep, off: lambda t: at + deep * math.sin(2 * t + off) + 0.7 * deep * math.sin(5 * t + 2 * off) + 0.4 * deep * math.sin(11 * t)
+    crust = ROCK("5B4B3E", "~J0.35~I0.4")
+    stone = [shell(crust, mid + Vector((0, 0.3, 0)), (3.95, 3.4, 5.0), face, wild(75, 7, 0.5), 172, span, 9, 4, 0.6, low(1.0, -0.6), 0.24, 20 + i) for i, span in enumerate(((-62, 28), (31, 118), (121, 205), (208, 295)))]
+    stone.append(shell("Paint#8C9AA6~r0.25~e0.5~d0.6~b0.1", mid + Vector((0, 0.16, 0)), (3.55, 2.95, 4.55), face, wild(72, 6, 0.5), 104, (0, 360), 24, 1, 0.25, low(1.2, -0.6), 0.05, 31))
+    stone.append(shell("Paint#D8D3DA~r0.25~e0.5~d0.6~b0.1", mid + Vector((0, 0.10, 0)), (3.3, 2.75, 4.28), face, wild(69, 6, 0.5), 158, (0, 360), 20, 4, 0.25, low(1.2, -0.6), 0.03, 32))
+    stone += [crag(crust, (-3.1, -1.2, -0.1), (1.2, 0.9, 0.8), 31, (-10, 6, 12)), crag(crust, (3.0, -1.1, -0.1), (1.3, 1.0, 0.9), 33, (-10, -10, -30))]
+    ore, rng = {"A": [], "B": [], "C": []}, np.random.default_rng(4)
+    for i in range(70):  # points shoulder to shoulder over the whole hollow
+        k = math.sqrt((i + 0.5) / 70)
+        t = i * 2.399963
+        at = mid + Vector((3.05 * k * math.cos(t), 2.3 * math.sqrt(max(0.0, 1.02 - k * k)) + 0.05, 3.9 * k * math.sin(t)))
+        to = mid + Vector((0, -2.2, 0)) - at
+        size = rng.uniform(0.65, 1.25) * (1.0 if k > 0.45 else 0.9)
+        mesh = "A" if (math.sin(t) > 0.3 and k > 0.4 and math.cos(t) > -0.35) else "B" if math.cos(t) < 0 else "C"
+        ore[mesh].append(crystal((a, b, c)[int(rng.integers(3))], at, to + Vector(rng.normal(scale=0.35, size=3)), 0.50 * size, 1.15 * size, 6, rng.uniform(0, 1), tip=0.6, chisel=0.12, flare=0.95, dark=0.75))
+    ore["C"] += [crystal(a, (1.2, -1.9, 0.2), (0.8, -0.5, 0.35), 0.4, 1.1, 6, 0.3, tip=0.5, chisel=0.1, dark=0.7), crystal(b, (-1.0, -2.2, 0.15), (-0.9, -0.2, 0.35), 0.32, 0.9, 6, 0.1, tip=0.5, chisel=0.1, dark=0.7)]
+    return stone, ore, [facet(LIGHT, mid + Vector((0, 2.3, -0.4)), (0.5, 0.3, 0.5), 2, 11)], []
 
 
 def sapphire():
-    """Star sapphire: one great smooth round stone in a cup of broken rock, and in its depth a star with six rays that follows you."""
-    a, b = "Paint#1A3F9E~r0.06~e0.25~d0.85~b0.5~x1", "Paint#18378A~r0.06~e0.25~d0.75~b0.4"
-    mid = Vector((0.0, 0.2, 3.9))
+    """Sapphire as it is dug from marble: six-sided spindles, fat in the middle, stepped like stacked plates, broken off flat at the end."""
+    a, b = "Paint#123187~r0.09~e0.75~d0.35~N0.14~L0.5", "Paint#1D47A6~r0.11~e0.75~d0.35~N0.18~L0.5"
 
-    shade = lambda z, r: lambda co: max(0.0, (z - 0.35 * r - co.z) / (0.8 * r))
-    drop = lambda at, r, n: smooth(b, at, r, 1.0, n, shade(at[2], r))
-    ball = lambda: smooth(a, mid, 3.3, 1.1, 90, shade(mid.z, 3.3))
-    chip, rest = snap(ball(), ball, 0.80, (0.75, 0.1))
-    ore = {"A": [chip], "B": [rest, drop((-3.3, -2.2, 0.75), 0.95, 30), drop((-1.5, -3.5, 0.25), 0.45, 16)], "C": [drop((3.3, -2.2, 0.95), 1.15, 34), drop((1.5, -3.6, 0.3), 0.6, 18)]}
-    # it was shut in a rock like a chick in an egg: the shell has burst and stands round it in big teeth
-    teeth = lambda a: 98 + 21 * (abs(((a * 4.5 / math.pi + 0.3) % 2) - 1) * 2 - 1) + 14 * math.sin(a + 0.4)
-    size, up = (3.95, 3.45, 4.35), (0.05, -0.75, 1)
-    stone = [shell(STONE(tone), mid + Vector((0.27 * math.cos(math.radians(m)), 0.1, -0.1)), size, up, teeth, 168, (m - 58, m + 58), 7, 3, 0.5, O.GROUND, 0.08, 40 + m) for m, tone in ((0, "66707F"), (120, "535C6C"), (240, "747684"))]
-    stone += rocks([((-4.2, 1.2, 0.0), (1.1, 1.2, 1.3), 27, (6, -18, -15), STONE("7F7C7A")), ((4.2, 1.0, 0.0), (1.2, 1.2, 1.1), 24, (8, 18, 20), STONE("535C6C")), ((0.2, -3.6, -0.2), (0.9, 0.6, 0.5), 33, (-10, 0, 30), STONE("66707F"))])
-    return stone, ore, [facet(LIGHT, (0.0, -2.1, 0.5), (0.8, 0.4, 0.4), 2, 9)], []
+    def spindle(tone, at, way, r, tall, spin, seed):
+        """Thin, fat, thin again; every step is a ledge you could lay a coin on."""
+        rng, rings, n = np.random.default_rng(seed), [], 6
+        for i in range(n):
+            t0, t1 = i / n, (i + 1) / n
+            q = lambda t: r * (0.36 + 0.70 * math.sin(math.pi * (0.10 + 0.80 * t)) ** 1.2) * (1 - 0.16 * t)
+            step = 1 + 0.035 * rng.uniform(0.3, 1) * (1 if i % 2 else -1)
+            rings += [(tall * t0 + (0.02 if i else 0), q(t0) * step), (tall * t1 - 0.02, q(t1) * step)]
+        return prism(tone, at, way, rings, 6, spin, 0.45)
+    big = lambda: spindle(a, (0.1, 0.4, -0.3), (0.20, -0.16, 1), 2.05, 9.6, 0.35, 1)
+    tip, foot = snap(big(), big, 0.60, (0.35, -0.2))
+    ore = {"A": [tip], "B": [foot, spindle(b, (-1.5, 0.3, 0.0), (-0.62, -0.2, 1), 1.15, 6.0, 0.1, 2), spindle(a, (-1.5, -1.3, 0.1), (-0.8, -0.65, 0.8), 0.72, 3.1, 0.6, 3)],
+           "C": [spindle(b, (1.7, 0.2, 0.0), (0.85, -0.25, 1), 1.0, 5.0, 0.5, 4), spindle(a, (1.0, -1.6, 0.0), (0.45, -0.9, 0.75), 0.66, 2.7, 0.2, 5), spindle(b, (-0.5, -3.1, 0.22), (1, -0.15, 0.06), 0.36, 1.5, 0.2, 6)]}
+    stone = [crag(MARBLE, (-2.8, 1.2, 0.5), (1.9, 1.7, 1.7), 27, (6, -14, -15)), crag(MARBLE, (2.9, 1.2, 0.4), (1.9, 1.7, 1.5), 24, (8, 14, 20)), crag(MARBLE, (0.0, 2.0, 0.8), (2.4, 1.1, 2.3), 23), crag(MARBLE, (0.0, -0.9, 0.0), (2.6, 1.6, 0.85), 29, (0, 0, 15), 0.8), crag(MARBLE, (-3.0, -1.9, -0.1), (1.1, 0.8, 0.7), 33, (-10, -10, -30)), crag(MARBLE, (2.9, -1.9, -0.1), (1.2, 0.8, 0.6), 34, (-6, 10, 10))]
+    return stone, ore, [facet(LIGHT, (0.0, -1.5, 0.7), (0.6, 0.4, 0.4), 2, 9)], []
 
 
 def obsidian():
-    """A black glass egg as high as a house door, cracked all over: something bright was shut in it, and the pieces at the top have begun to lift."""
-    g, h = "Paint#16111F~r0.07~e0.9~d0.2", "Paint#241A34~r0.07~e0.9~d0.2"
-    mid = Vector((0.0, 0.6, 4.1))
-    ball = facet(g, mid, (3.4, 3.0, 4.5), 21, 28, (0, 0, 20), 0.86, None, squash=0.08)
-    ore = {"A": [], "B": [], "C": []}
-    for w, piece in shards(ball, (g, h), mid, 16, 0.30, 1.6, 0.9):
-        if w.z > 0.35:  # lifted, the higher the further
-            k = (w.z - 0.3) * (1.9 if w.x > -0.2 else 1.1)
-            moved(piece, w * k + Vector((0, 0, 0.55 * k)), (18 * k * w.y, 18 * k * w.x, 12 * k), mid + w * 2.6)
-        ore["A" if w.z > 0.35 else "B" if w.x < 0 else "C"].append(piece)
-    stone = rocks([((-3.6, 1.6, 0.4), (1.6, 1.7, 1.8), 24, (6, -20, 10), STONE("4A444C")), ((3.6, 1.7, 0.3), (1.6, 1.7, 1.6), 27, (6, 22, -10), STONE("5B5358")), ((-2.1, -2.7, 0.0), (1.3, 0.9, 0.9), 31, (-16, -6, 12), STONE("5B5358")), ((2.2, -2.7, 0.0), (1.3, 0.9, 0.8), 33, (-16, 10, -20), STONE("423D46"))])
-    return stone, ore, [facet(LIGHT, mid + Vector((0, 0, 0.3)), (2.5, 2.1, 2.9), 2, 14)], []
+    """Volcanic glass: a black block with shell-shaped hollows struck out of it, ripples running over them and edges like razors, in the grey froth it cooled from."""
+    glass, brown = "Paint#0D0B10~r0.03~e0.42~d0~R1", "Paint#1C100E~r0.04~e0.42~d0~R1~L0.6"
+    half, at, rot = (2.9, 2.2, 4.3), Vector((0.0, 0.5, 3.6)), (4, 10, 14)
+    hollows = [((-0.7, -1, 0.5), 0.85, 2.6), ((0.8, -1, -0.1), 0.95, 2.4), ((0.1, -1, 1.5), 0.9, 2.2), ((-0.5, -1, -0.7), 0.7, 1.9), ((1, 0.1, 0.9), 0.9, 2.4), ((-1, 0.0, -0.1), 0.8, 2.6), ((-0.7, 0.4, 1.3), 1.0, 2.6), ((0.5, -0.9, 0.62), 0.55, 1.2), ((-0.12, -1, 0.05), 0.35, 1.1), ((0.9, -0.5, -0.9), 0.5, 1.5), ((0.4, 0.3, 1.0), 0.7, 1.8)]
+    whole = lambda: carved(glass, at, half, hollows, 4, rot)
+    tip, rest = snap(whole(), whole, 0.62, (0.5, -0.25))
+    ore = {"A": [tip], "B": [rest, carved(brown, (-2.6, -1.3, 1.0), (1.15, 0.9, 1.5), [((-0.4, -1, 0.5), 0.4, 1.0), ((0.8, -1, 0.1), 0.4, 1.0), ((0.1, -0.6, 1), 0.35, 0.9), ((-1, 0, 0), 0.3, 1.0)], 2, (0, -16, 0))],
+           "C": [carved(brown, (2.6, -1.4, 0.8), (1.25, 0.9, 1.25), [((0.4, -1, 0.5), 0.4, 1.1), ((-0.8, -1, 0.1), 0.4, 1.0), ((0.1, -0.6, 1), 0.35, 0.9), ((1, 0, 0), 0.3, 1.0)], 2, (0, 18, 0)), carved(glass, (0.4, -2.9, 0.2), (0.85, 0.6, 0.35), [((0, -0.6, 1), 0.2, 0.7), ((0.8, 0, 0.7), 0.15, 0.5)], 2, (0, 12, 20)), facet(glass, (-1.3, -3.1, 0.1), (0.5, 0.3, 0.16), 3, 7, (0, 15, 40))]}
+    stone = [crag(PUMICE, (-3.3, 1.5, 0.4), (1.7, 1.7, 1.8), 24, (6, -14, 10)), crag(PUMICE, (3.3, 1.6, 0.3), (1.7, 1.7, 1.6), 27, (6, 14, -10)), crag(PUMICE, (0.0, 2.6, 0.7), (2.4, 1.1, 2.3), 23), crag(PUMICE, (0.0, -0.4, -0.1), (3.6, 2.3, 0.75), 31, (0, 0, 12), 0.85), crag(PUMICE, (-3.1, -2.4, 0.0), (0.9, 0.7, 0.6), 33)]
+    return stone, ore, [facet(LIGHT, at + Vector((0, 0.2, -2.0)), (0.4, 0.4, 0.4), 2, 12)], []
 
 
 def emerald():
-    """An old root came down through the mountain, found the stone first and closed its fist round it."""
-    a, b = "Paint#1F7A48~r0.12~e1~d0.95", "Paint#14603A~r0.12~e1~d0.95"
-    wood, bark = "Paint#4A392B~r0.9~e0.3~d0.5~g~t0.5~y1", "Paint#3A2E25~r0.9~e0.3~d0.5~g~t0.5~y1"
-    big = partial(solid_of, a, (0.35, 0.2, 0.2), (0.16, -0.10, 1), [(-0.5, 1.75), (5.6, 2.05), (7.0, 1.35)], 6, 0.35, 0.8)
-    tip, foot = snap(big(), big, 0.60, (0.5, -0.5))
-    ore = {"A": [tip], "B": [foot, solid_of(b, (-2.7, -1.4, 0.0), (-0.45, -0.25, 1), [(-0.3, 0.55), (2.0, 0.62), (2.5, 0.42)], 6, 0.6, 0.9)], "C": [solid_of(b, (2.9, -1.2, 0.0), (0.4, -0.3, 1), [(-0.3, 0.66), (2.6, 0.72), (3.1, 0.5)], 6, 0.2, 0.9), solid_of(a, (1.5, -2.5, 0.0), (0.2, -0.5, 1), [(-0.3, 0.42), (1.4, 0.46), (1.8, 0.3)], 6, 0.9, 0.9)]}
-    def f(tone, pts, r, n, seed):
-        path, radii = along(pts, r, n)
-        return limb(tone, path, [q * (1 + 0.10 * math.sin(2.3 * k + seed)) for k, q in enumerate(radii)], 7, 0.9, lambda co: max(0.0, (1.2 - co.z) / 1.7), 0.2 * seed, 0.07, seed)
-    stone = [f(wood, [(-3.4, 3.0, -0.5), (-2.9, 3.4, 2.6), (-2.2, 3.5, 5.6), (-1.3, 3.0, 7.9), (0.1, 1.9, 9.3), (1.3, 0.2, 9.2), (1.9, -1.5, 7.9), (1.5, -2.5, 6.4), (0.7, -2.75, 5.5)], [1.9, 1.45, 1.35, 1.35, 1.15, 0.9, 0.66, 0.42, 0.06], 15, 1)]
-    for i, (pts, r, tone) in enumerate((([(-1.6, 3.1, 7.2), (-1.9, 1.5, 8.5), (-2.5, -0.3, 7.7), (-2.4, -1.9, 6.1), (-1.5, -2.6, 4.7), (-0.4, -2.6, 3.9)], [1.0, 0.9, 0.74, 0.58, 0.40, 0.05], bark),
-                                         ([(-2.3, 3.3, 4.6), (-3.0, 1.4, 5.0), (-3.0, -0.7, 3.8), (-2.2, -2.2, 2.4), (-0.9, -2.8, 1.6), (0.3, -2.75, 1.5)], [0.95, 0.8, 0.66, 0.5, 0.36, 0.05], wood),
-                                         ([(-1.4, 3.2, 6.6), (1.0, 3.0, 7.0), (2.8, 1.6, 6.2), (3.1, -0.4, 4.8), (2.5, -1.9, 3.5), (1.4, -2.6, 2.9)], [1.0, 0.9, 0.74, 0.58, 0.40, 0.05], bark),
-                                         ([(2.8, 1.8, 5.9), (3.5, 1.2, 3.6), (3.6, -0.2, 1.6), (3.2, -1.7, 0.4), (3.5, -3.0, -0.4)], [0.6, 0.55, 0.5, 0.42, 0.2], wood),
-                                         ([(-3.0, 3.3, 1.8), (-3.9, 1.4, 0.7), (-3.9, -0.8, 0.35), (-3.1, -2.6, -0.3)], [0.9, 0.7, 0.5, 0.25], bark))):
-        stone.append(f(tone, pts, r, 10 if len(pts) > 4 else 6, 2 + i))
-    stone += rocks([((-3.1, 1.6, 0.4), (1.5, 1.6, 1.6), 27, (6, -22, -15), STONE("5B6258")), ((3.6, 1.6, 0.2), (1.4, 1.6, 1.4), 24, (8, 20, 20), STONE("6E7568")), ((-1.8, -3.0, -0.1), (1.0, 0.7, 0.7), 33, (-10, -10, -30), STONE("85806F"))])
-    return stone, ore, [facet(LIGHT, (0.0, -1.4, 0.5), (1.4, 0.8, 0.6), 2, 9)], []
+    """Emerald in mica schist: long six-sided columns with flat ends, grooved down their length and cloudy inside, crossing each other through glittering dark slabs and white quartz."""
+    a, b = "Paint#0E7F45~r0.10~e0.75~d0.5~g~N0.3", "Paint#0A6236~r0.12~e0.75~d0.5~g~N0.35"
+
+    def column(tone, at, way, r, tall, spin):
+        return prism(tone, at, way, [(-0.4, 0.95 * r), (0.55 * tall, r), (0.57 * tall, 0.965 * r), (tall - 0.05 * r, 0.965 * r), (tall, 0.88 * r)], 6, spin, 0.4)
+    big = lambda: column(a, (0.2, 0.3, 0.0), (0.13, -0.12, 1), 1.5, 9.0, 0.35)
+    tip, foot = snap(big(), big, 0.58, (0.5, -0.4))
+    ore = {"A": [tip], "B": [foot, column(b, (-0.7, 0.2, 0.3), (-0.62, -0.18, 1), 0.98, 7.0, 0.1), column(a, (-1.5, -1.0, 0.1), (-0.95, -0.55, 0.7), 0.62, 3.9, 0.6), column(b, (-0.6, 1.1, 0.5), (-0.22, 0.1, 1), 0.7, 8.2, 0.2)],
+           "C": [column(a, (1.2, 0.1, 0.2), (0.72, -0.22, 1), 0.88, 5.9, 0.5), column(b, (0.9, -1.4, 0.0), (0.3, -0.8, 1), 0.55, 3.0, 0.2), column(a, (2.4, -0.7, 0.0), (1.0, -0.2, 0.42), 0.5, 3.0, 0.3), column(b, (-1.2, -3.0, 0.3), (1, -0.1, 0.03), 0.3, 1.7, 0.5)]}
+    stone = []
+    for i, (at, half, rot) in enumerate((((-3.4, 0.2, 1.0), (2.3, 2.0, 1.15), (0, 58, 10)), ((3.5, 0.3, 0.8), (2.1, 2.0, 1.1), (0, -52, -8)), ((0.2, 2.4, 1.6), (3.0, 2.4, 1.0), (72, 0, 0)))):  # the slabs stand on edge and lean outwards
+        stone += beds(SCHIST, at, half, 4, 10 + 5 * i, rot, 0.14)
+    stone += [crag(QUARTZ, (-0.2, -0.7, 0.15), (2.2, 1.5, 0.95), 29, (0, 0, 15), 0.75), crag(SCHIST, (-3.0, -1.9, -0.05), (1.1, 0.8, 0.45), 33, (0, -10, -30)), crag(SCHIST, (2.7, -2.1, -0.05), (1.2, 0.8, 0.45), 34, (0, 10, 10)), crag(QUARTZ, (1.3, -2.8, -0.05), (0.5, 0.4, 0.35), 35)]
+    return stone, ore, [facet(LIGHT, (0.0, -1.4, 0.8), (0.6, 0.4, 0.4), 2, 9)], []
 
 
 def ruby():
-    """Fire that turned to stone between one moment and the next: tongues of red glass twisting up into a single point."""
-    a, b = "Paint#8A0A1E~r0.06~e0.9~d0.75~f0.35", "Paint#5E0716~r0.06~e0.9~d0.75~f0.3"
+    """Ruby in zoisite: short, broad six-sided tables of deep red, stacked and half buried in a boulder of bright green rock flecked with black."""
+    a, b = "Paint#A00C3A~r0.16~e0.8~d0.3~N0.3~L0.3", "Paint#7C0830~r0.2~e0.75~d0.3~N0.35~L0.35"
 
-    def tongue(tone, x, y, tall, r, sway, spin, seed):
-        path, radii = [], []
-        for i in range(12):
-            t = i / 11
-            s = math.sin(t * 6.4 + spin) - math.sin(spin)
-            path.append((x * (1 - 0.55 * t) + sway * s * t ** 0.6, y * (1 - 0.6 * t) + 0.35 * sway * math.cos(t * 4 + spin) * t, -0.4 + (tall + 0.4) * t))
-            radii.append(r * (0.72 + 0.75 * math.sin(math.pi * min(1, 1.5 * t))) * (1 - t) ** 0.75 if i < 11 else 0)
-        return limb(tone, path, radii, 5, 0.62, lambda co: max(0.0, (0.35 * tall - co.z) / (0.35 * tall + 0.4)), 0.5 * seed, 0.05, seed)
-    big = lambda: tongue(a, 0.2, 0.7, 11.4, 1.8, 1.15, 0.3, 1)
-    tip, foot = snap(big(), big, 0.52, (0.4, -0.3))
-    ore = {"A": [tip],
-           "B": [foot, tongue(b, -1.7, 0.6, 7.4, 1.25, 0.8, 2.2, 2), tongue(a, -1.3, -1.0, 4.9, 0.95, 0.6, 0.9, 3), tongue(b, -3.0, -0.2, 3.9, 0.75, 0.55, 3.0, 4)],
-           "C": [tongue(b, 1.9, 0.5, 8.1, 1.3, -0.8, 1.2, 5), tongue(a, 1.2, -1.2, 5.6, 1.0, -0.6, 2.4, 6), tongue(b, 3.1, -0.4, 4.4, 0.8, -0.5, 0.2, 7), tongue(b, 0.0, -2.0, 3.0, 0.7, 0.4, 1.6, 8)]}
-    return O._gem_ring(("77686A", "62565B", "8A7B72"), 1.15), ore, [facet(LIGHT, (0.0, -0.9, 0.6), (1.8, 1.1, 0.7), 2, 9)], []
+    def table(tone, at, way, r, tall, spin, seed):
+        """Flat and broad, with smaller plates grown on its face."""
+        rng = np.random.default_rng(seed)
+        q = [1.0, rng.uniform(0.74, 0.84), rng.uniform(0.45, 0.56)]
+        rings = [(-0.6 * r, 0.96 * r), (0.45 * tall, r), (0.47 * tall, 0.95 * r), (0.80 * tall, 0.95 * r), (0.81 * tall, q[1] * r), (0.91 * tall, q[1] * r), (0.92 * tall, q[2] * r), (tall, q[2] * r)]
+        return prism(tone, at, way, rings, 6, spin, 0.2)
+    mid = Vector((0.0, 1.0, 3.6))
+    body = carved(ZOISITE, mid, (4.0, 2.5, 4.2), spread(16, 7, (0.3, 0.8), (1.5, 2.6)), 3, (0, 12, 0), low(1.0, -0.8))
+    ore = {"A": [table(a, (0.55, -0.75, 5.7), (0.32, -1, 0.55), 1.75, 1.25, 0.3, 1)],
+           "B": [table(a, (-1.35, -1.0, 3.1), (-0.45, -1, 0.22), 2.05, 1.35, 0.1, 2), table(b, (-2.7, 0.0, 5.3), (-0.8, -0.8, 0.6), 1.05, 0.95, 0.4, 3), table(b, (-0.5, -1.0, 0.9), (-0.1, -1, 0.35), 0.95, 0.9, 0.6, 4)],
+           "C": [table(b, (1.9, -0.75, 2.7), (0.55, -1, 0.15), 1.5, 1.25, 0.5, 5), table(a, (3.05, 0.3, 4.6), (1, -0.7, 0.4), 0.95, 0.9, 0.2, 6), table(a, (1.3, -3.0, 0.2), (0.25, -0.5, 1), 0.8, 0.55, 0.2, 7), table(b, (-1.6, -3.0, 0.15), (-0.3, -0.3, 1), 0.55, 0.4, 0.5, 8)]}
+    stone = [body, crag(ZOISITE, (-3.5, -0.9, 0.1), (1.3, 1.1, 1.0), 31, (-6, 6, 12)), crag(ZOISITE, (3.5, -0.8, 0.0), (1.4, 1.1, 0.9), 33, (-6, -10, -30)), crag(ZOISITE, (0.2, -2.4, -0.1), (0.9, 0.6, 0.45), 35)]
+    return stone, ore, [facet(LIGHT, (0.0, -1.2, 1.7), (0.4, 0.4, 0.4), 2, 9)], []
 
 
 VEINS = {"CoalB": coal, "CopperB": copper, "IronB": iron, "LeadB": lead, "SilverB": silver, "ColdIronB": cold_iron, "GoldB": gold, "AmethystB": amethyst, "SapphireB": sapphire, "ObsidianB": obsidian, "EmeraldB": emerald, "RubyB": ruby}
-FIRE = {name: O.FIRE[name[:-1]] for name in VEINS if name[:-1] in O.FIRE} | {"GoldB": (0.95, 0.35, 0.7), "AmethystB": (0.7, 1, 0.8), "ColdIronB": (0.26, 0.45, 0.9), "SapphireB": (0.5, 1, 0.7), "RubyB": (0.34, 0.85, 0.85), "ObsidianB": (1.3, 1, 0.8)}
-FACING = {"ObsidianB"}  # here the light falls only on what is turned to it: black outside, burning in the cracks
-LIGHT_AT = {"AmethystB": (0.0, 2.2, 2.6), "GoldB": (0.0, -1.4, 0.4), "ObsidianB": (0.0, 0.6, 3.0), "ColdIronB": (0.0, -0.8, 0.9)}  # elsewhere the light stands in the foot
+FIRE = {"AmethystB": (0.7, 0.55, 0.3), "SapphireB": (0.45, 0.6, 0.25), "EmeraldB": (0.45, 0.65, 0.25), "RubyB": (0.8, 0.45, 0.0)}  # only what light can pass through; see ores.LIT
+FACING = set()
+IN_ROCK = {"SilverB", "CopperB"}  # threads and twigs are too thin for a crack: it runs through the rock they stand in
+LIGHT_AT = {"AmethystB": (0.0, 2.6, 2.8), "RubyB": (0.0, -1.2, 1.4)}  # elsewhere the light stands in the foot

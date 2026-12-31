@@ -129,7 +129,7 @@ def seams(onto, runs, wide: float = 0.11) -> list:
     return S.solid(forge._object("Crack", bm, LIGHT), 0.15)
 
 
-def splits(ore, tall: float, spare: bool = False) -> list:
+def splits(ore, tall: float, spare: bool = False, speck: float = 0.12) -> list:
     """Cracks that climb the biggest pieces: they start wide at the foot, run round the edges and end as a hair. Two on the first piece, one on the others.
     spare = none on "A": it falls first, and a crack left behind would hang in the air."""
     trees = {}
@@ -191,7 +191,7 @@ def splits(ore, tall: float, spare: bool = False) -> list:
                 if i == len(keep) or (keep[i][0] - keep[i - 1][0]).length >= 0.3 * (hi - lo) + 0.4:
                     runs_.append(keep[at_:i])
                     at_ = i
-            for p_, q_ in (pair for some in runs_ if not spare or sum((b[0] - a[0]).length for a, b in zip(some, some[1:])) > 0.12 * tall for pair in zip(some, some[1:])):
+            for p_, q_ in (pair for some in runs_ if not spare or sum((b[0] - a[0]).length for a, b in zip(some, some[1:])) > speck * tall for pair in zip(some, some[1:])):
                 run = q_[0] - p_[0]
                 if run.length <= 0.02:
                     continue
@@ -203,6 +203,8 @@ def splits(ore, tall: float, spare: bool = False) -> list:
                 if spare and min(trees.values(), key=near)[0] == "A":
                     continue
                 bm.faces.new([bm.verts.new(c) for c in (row[0], row[1], row[3], row[2])])
+    if not bm.faces and speck:  # nothing but thin threads: then short cracks have to do
+        return splits(ore, tall, spare, 0.0)
     bmesh.ops.triangulate(bm, faces=bm.faces)
     return S.solid(forge._object("Crack", bm, LIGHT), 0.15)
 
@@ -522,7 +524,7 @@ def _grounded(o) -> None:
                 part.add(v)
                 todo += [e.other_vert(v) for e in v.link_edges]
         left -= part
-        if min(v.co.z for v in part) > 0.35:
+        if min(v.co.z for v in part) > 0.95:
             bmesh.ops.delete(bm, geom=list(part), context="VERTS")
     bm.to_mesh(o.data)
     bm.free()
@@ -541,7 +543,10 @@ def broken(make, flat: bool = False, level: bool = False) -> list:
             for o in S._flat(piece):
                 if min(v.co.z for v in o.data.vertices) < 0.7:
                     P.cut([o], (0, 0, high + 0.35 * math.sin(2.1 * i)), (0.16 * math.cos(a), 0.16 * math.sin(a), 1))
-                    left.append(o)
+                    if max(v.co.z for v in o.data.vertices) < high + 1.6:
+                        left.append(o)
+                    else:  # a thin rim that did not close at the cut
+                        S.bpy.data.objects.remove(o)
                 else:
                     S.bpy.data.objects.remove(o)
         stone = []
@@ -572,7 +577,7 @@ def broken(make, flat: bool = False, level: bool = False) -> list:
     if not flat:
         for i in range(5):
             a, d, q = rng.uniform(0, 6.3), wide * rng.uniform(1.0, 2.6), (0.16 + 0.02 * top) * rng.uniform(0.7, 1.4)
-            left.append(facet(tones[i % len(tones)] if i % 3 else first_tone, (d * math.cos(a), d * math.sin(a), 0.5 * q), (q, 0.85 * q, 0.8 * q), 90 + i, 5, (0, 20 * i, 50 * i)))
+            left.append(facet(tones[i % len(tones)] if tones and i % 3 else first_tone, (d * math.cos(a), d * math.sin(a), 0.5 * q), (q, 0.85 * q, 0.8 * q), 90 + i, 5, (0, 20 * i, 50 * i)))
     return left
 
 
@@ -597,13 +602,14 @@ def vein(name: str) -> list:
     if name in fires:
         reach, in_ore, on_stone = fires[name]
         P.FIRE = {"at": second.LIGHT_AT.get(name, (0.0, -0.4, 0.15)), "reach": reach * top, "wide": 1.6 + 0.30 * top, "hex": GLOW_COLOR.get(name) or GLOW_COLOR[name[:-1]], "ore": in_ore, "stone": on_stone, "period": APART, "facing": name in second.FACING}
-    lines = seams(list(stone) + [p for k in "ABC" for p in ore[k]], cracks, 0.075 + 0.003 * top) if "Wall" in name else splits(ore, top, not first)
+    lines = seams(list(stone) + [p for k in "ABC" for p in ore[k]], cracks, 0.075 + 0.003 * top) if "Wall" in name else splits({"A": [], "B": stone[:2], "C": stone[2:5]}, 0.7 * top, True) if name in second.IN_ROCK else splits(ore, top, not first)
     return list(stone) + [p for k in "ABC" for p in on(ore[k], k)] + on(light, "Glow") + [shifted(on(lines, "Crack"), (2 * APART, 0, 0))] + shifted(on(broken(make, "Wall" in name, not first), "Broken"))
 
 
 SECOND = ("Coal", "Copper", "Iron", "Lead", "Silver", "ColdIron", "Gold", "Amethyst", "Sapphire", "Obsidian", "Emerald", "Ruby")  # ores_second.py has one more shape for these
+LIT = ("Amethyst", "Sapphire", "Emerald", "Ruby")  # the second shapes with light inside, the same as ores_second.FIRE
 ITEMS = {"Vein" + name: partial(vein, name) for name in (*VEINS, *(n + "B" for n in SECOND))}
-MAP_SIZE = {name: 512 for name in ITEMS} | {f"Vein{n}": 1024 for n in ("Mithral", "Adamante", "GlacialObsidian", "Diamond", "Platinum")}
-S.EMISSIVE.update({"Vein" + _name for _name in FIRE} | {f"Vein{_name}B" for _name in SECOND if _name in FIRE})
+MAP_SIZE = {name: 512 for name in ITEMS} | {f"Vein{n}": 1024 for n in ("Mithral", "Adamante", "GlacialObsidian", "Diamond", "Platinum", *(n + "B" for n in SECOND))}
+S.EMISSIVE.update({"Vein" + _name for _name in FIRE} | {f"Vein{_name}B" for _name in LIT})
 for _name in ITEMS:
     S.CAGE_OF[_name] = 0.02
