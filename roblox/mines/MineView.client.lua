@@ -52,12 +52,42 @@ local function seaLook(): any
 end
 local SEA: any = nil
 
+local grade: ColorCorrectionEffect? = nil
+-- the sea's surface lies at height 0 under the whole land; a hall below it would fill with it. It is only made
+-- unseen here: taken out of the world, the sea's own script puts it back every step, and that costs 170 ms
+local sea: RBXScriptConnection? = nil
+local function veil(d: Instance, on: boolean)
+	if d:IsA("BasePart") or d:IsA("Decal") then d.LocalTransparencyModifier = on and 1 or 0 end
+end
+local function below(k: number)
+	if k > 0 and not grade then
+		local g = Instance.new("ColorCorrectionEffect")
+		g.Name = "MineGrade"
+		g.Parent = Lighting
+		grade = g
+	elseif k <= 0 and grade then
+		grade:Destroy()
+		grade = nil
+	end
+	if grade then grade.Saturation, grade.Contrast, grade.Brightness = G.Light.Grade.saturation * k, G.Light.Grade.contrast * k, G.Light.Grade.brightness * k end
+	local own = workspace:FindFirstChild("ClientSea")
+	if k > 0.5 and own and not sea then
+		for _, d in ipairs(own:GetDescendants()) do veil(d, true) end
+		sea = own.DescendantAdded:Connect(function(d) veil(d, true) end)
+	elseif k <= 0.5 and sea then
+		sea:Disconnect()
+		sea = nil
+		for _, d in ipairs(own and own:GetDescendants() or {}) do veil(d, false) end
+	end
+end
+
 local function light(v: View?)
 	if not v or depth <= 0.001 then
 		if saved and player:GetAttribute("UnderSea") then return end -- came out at the sea: the day is given back when they are above again
 		if saved then
 			local s, a = saved, air()
 			saved = nil
+			below(0)
 			Lighting.Ambient, Lighting.OutdoorAmbient, Lighting.Brightness = s.ambient, s.outdoor, s.brightness
 			Lighting.ExposureCompensation, Lighting.EnvironmentDiffuseScale, Lighting.EnvironmentSpecularScale = s.exposure, s.diffuse, s.specular
 			SoundService.AmbientReverb = s.reverb
@@ -85,6 +115,7 @@ local function light(v: View?)
 	end
 	local function mix(own: number, key: string): number return w > 0 and own + (SEA[key] - own) * w or own end
 	local quiet = v.quiet and eyes * v.cfg.quiet.exposure or 0
+	below(k)
 	Lighting.Ambient = s.ambient:Lerp(lit(L.Ambient, "ambient"), k)
 	Lighting.OutdoorAmbient = s.outdoor:Lerp(lit(L.Outdoor, "ambient"), k)
 	Lighting.Brightness = s.brightness + (L.Brightness - s.brightness) * k
@@ -95,7 +126,7 @@ local function light(v: View?)
 	if a and s.air then
 		a.Density = s.air[1] + (mix(L.Density, "density") - s.air[1]) * k
 		a.Haze = s.air[2] + (mix(L.Haze, "haze") - s.air[2]) * k
-		a.Color, a.Decay, a.Glare = s.air[3]:Lerp(lit(1, "mist"), k), s.air[4]:Lerp(lit(1, "far"), k), s.air[5] * (1 - k)
+		a.Color, a.Decay, a.Glare = s.air[3]:Lerp(lit(L.Air, "mist"), k), s.air[4]:Lerp(lit(L.Air, "far"), k), s.air[5] * (1 - k)
 	end
 end
 
@@ -112,7 +143,7 @@ local function depthOf(v: View): number
 		end
 		return 0
 	end
-	local m = v.data.mouth
+	local m = G.Door[v.site] or v.data.mouth
 	local u = math.clamp((q - Vector3.new(m[1], m[2], m[3])).Magnitude / G.Light.Blend, 0, 1)
 	return u * u * (3 - 2 * u)
 end
@@ -189,9 +220,35 @@ local function watchRide(v: View, body: Model)
 	local wheel, wheelAt = piece(cfg.wheel)
 	local arm, armAt = piece(cfg.arm)
 	local other, otherAt = piece(way.counter)
+	-- the floor arrives here in small jolts: whoever stands on it keeps their place on it, and may walk about slowly
+	local stand: Vector3?, at = nil, os.clock()
+	local function carry(floor: BasePart)
+		local root = rootPart()
+		local human = root and (root.Parent :: Instance):FindFirstChildOfClass("Humanoid")
+		local now = os.clock()
+		local dt = math.min(now - at, 0.1)
+		at = now
+		if not (root and human) or human.Health <= 0 then stand = nil return end
+		local high, x, z = human.HipHeight + root.Size.Y / 2 + floor.Size.Y / 2, cfg.floor[1] / 2, cfg.floor[2] / 2
+		if not stand then
+			local q = floor.CFrame:PointToObjectSpace(root.Position)
+			if math.abs(q.X) > x + 0.3 or math.abs(q.Z) > z + 0.3 or math.abs(q.Y - high) > 2.5 then return end
+			stand = q
+		end
+		local walk = floor.CFrame:VectorToObjectSpace(human.MoveDirection) * human.WalkSpeed * 0.5 * dt
+		local s = stand :: Vector3
+		s = Vector3.new(math.clamp(s.X + walk.X, 1.2 - x, x - 1.2), high, math.clamp(s.Z + walk.Z, 1.2 - z, z - 1.2))
+		stand = s
+		root.CFrame = root.CFrame.Rotation + floor.CFrame * s
+		root.AssemblyLinearVelocity = floor.AssemblyLinearVelocity
+	end
 	table.insert(v.spin, function()
 		local floor = body.PrimaryPart
-		if not floor or not body:GetAttribute("Moving") then return end
+		if not floor or not body:GetAttribute("Moving") then
+			stand = nil
+			return
+		end
+		carry(floor)
 		local q = v.origin:PointToObjectSpace(floor.Position)
 		local down = way.path[1][2] - q.Y
 		if wheel and wheelAt then wheel:PivotTo(wheelAt * (way.counter and CFrame.Angles(-down / 19, 0, 0) or CFrame.Angles(0, 0, down / 5))) end
@@ -437,7 +494,7 @@ local function open(site: string)
 		v.tint[#v.lamps] = l[5] and { colour = rgb(l[5]), when = l[6] } or nil
 		if l[5] then continue end -- light that comes out of the stone itself has no lamp
 		local g = Instance.new("Part") -- the amber glass
-		g.Shape, g.Size, g.Material, g.Color = Enum.PartType.Cylinder, Vector3.new(1.1, 0.74, 0.74), Enum.Material.Neon, rgb(G.Light.Lamp.colour)
+		g.Shape, g.Size, g.Material, g.Color = Enum.PartType.Cylinder, Vector3.new(1.1, 0.74, 0.74), Enum.Material.Neon, rgb(G.Light.Lamp.glass)
 		g.Anchored, g.CanCollide, g.CanQuery, g.CanTouch, g.CastShadow = true, false, false, false, false
 		g.CFrame = CFrame.new(at) * CFrame.Angles(0, 0, math.pi / 2)
 		g.Parent = own
@@ -488,7 +545,7 @@ local function chooseLamps(v: View)
 			want[i] = nil
 			local part = l.Parent :: BasePart
 			part.Position = v.lamps[i]
-			l.Color = v.tint[i] and v.tint[i].colour or rgb(G.Light.Lamp.colour)
+			l.Color = v.tint[i] and v.tint[i].colour or rgb(v.data.look.lamp or G.Light.Lamp.colour)
 			l.Brightness = 0 -- and a new one comes up softly
 			l:SetAttribute("Power", v.power[i])
 			l:SetAttribute("Seed", i)
@@ -505,30 +562,6 @@ local function frame(v: View)
 end
 
 local running = false
--- the rock one collides with is unseen, and Roblox's camera looks through unseen parts: here it stays on the player's side of it
-local guarded: Model? = nil
-local look = RaycastParams.new()
-look.FilterType = Enum.RaycastFilterType.Include
-local function guard(model: Model?)
-	if guarded == model then return end
-	if model then look.FilterDescendantsInstances = { model } end
-	if model and not guarded then
-		RunService:BindToRenderStep("MineCamera", Enum.RenderPriority.Camera.Value + 1, function()
-			local camera = workspace.CurrentCamera
-			if not camera or camera.CameraType ~= Enum.CameraType.Custom then return end
-			local from = camera.Focus.Position
-			local way = camera.CFrame.Position - from
-			local far = way.Magnitude
-			if far < 1 then return end
-			local hit = workspace:Raycast(from, way.Unit * (far + G.Light.CameraGap), look)
-			if hit then camera.CFrame -= way.Unit * (far - math.max(0.3, hit.Distance - G.Light.CameraGap)) end
-		end)
-	elseif guarded and not model then
-		RunService:UnbindFromRenderStep("MineCamera")
-	end
-	guarded = model
-end
-
 local function run()
 	if running then return end
 	running = true
@@ -543,7 +576,6 @@ local function run()
 		local now = os.clock()
 		local dt = now - last
 		last = now
-		guard(v and depth > 0.05 and v.model or nil)
 		if v then
 			depth += (depthOf(v) - depth) * math.min(1, dt * 3)
 			local root, goal = rootPart(), 0
@@ -581,7 +613,6 @@ local function run()
 		task.wait(v and 0.05 or 0.5)
 	end
 	render:Disconnect()
-	guard(nil)
 	running = false
 end
 

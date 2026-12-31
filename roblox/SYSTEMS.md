@@ -279,7 +279,7 @@ Mend is ONE spell (Dec 17): `SpellData.Spells.Mend`, key `SpellData.Input.Mend` 
 
 ## Refined mines and the ways down to the sea
 
-Seven mines as walked places (`roblox/mines/`). Until a model lies in `ServerStorage.MineModels`, that mine stays the old cave. Not yet run in Studio.
+Seven mines as walked places (`roblox/mines/`). Until a model lies in `ServerStorage.MineModels`, that mine stays the old cave. In the playtest file since Dec 31 (install order: `fit_ground`, `install_mines_data`, `install_mines`, `arrange_mines`, `finish_mines`). Rides: whoever stands on a moving floor keeps their place on it (`MineView`, `carry`), unseen sides 9 studs high are solid only on the way, and the floor passes through rock it brushes. Inside a mine the sea's surface is made unseen locally, never taken out of the world.
 
 | Module | Where | API and events |
 |---|---|---|

@@ -1,6 +1,6 @@
 -- DrownedStair: made by tools/mines/lua.py from the model, do not write here. Studs from the mouth, y up.
 return {
-	look = { stone = "MineRockSea", tint = { 226, 226, 226 }, rock = { 128, 118, 108 }, floor = { 117, 108, 99 }, mist = { 34, 32, 30 }, sea = { 20, 34, 42 }, timber = { 118, 98, 80 }, old = { 84, 80, 76 } },
+	look = { stone = "MineRockSea", tint = { 226, 226, 226 }, rock = { 128, 118, 108 }, floor = { 222, 205, 188 }, mist = { 33, 39, 45 }, sea = { 20, 34, 42 }, timber = { 118, 98, 80 }, old = { 84, 80, 76 } },
 	lamps = { { 10, 6.05, -3.1, 0.5 }, { 31.107, -8.122, -19.905, 0.5 }, { 69.314, -30.5, -2.889, 0.5 }, { 100.047, -52.877, -14.639, 0.5 }, { 151.889, -75.95, 22.773, 0.5 } },
 	veins = {},
 	day = {},

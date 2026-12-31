@@ -45,11 +45,11 @@ G.Surfaces = {
 	Floor = { material = "Ground", own = "MineFloor", colour = "floor", solid = "exact", fine = true },
 	Land = { material = "Rock", own = "MineRock", colour = "rock", solid = "exact", fine = true },
 	Turf = { material = "Grass", colour = { 88, 96, 62 }, solid = "exact", fine = true }, -- the ground of the region outside the door; the map may colour it
-	CoalFace = { material = "Slate", own = "MineRock", colour = { 58, 56, 60 }, shine = 0.06, solid = "exact", fine = true },
-	Timber = { material = "Wood", colour = "timber", solid = "exact", picture = "MineBeams" },
+	CoalFace = { material = "Slate", own = "MineRock", colour = { 124, 122, 130 }, shine = 0.06, solid = "exact", fine = true },
+	Timber = { material = "Wood", colour = "timber", solid = "exact", picture = "MineBeams", tint = { 196, 190, 188 } },
 	OldStone = { material = "Slate", own = "MineOldStone", colour = "old", solid = "exact" },
 	Stone = { material = "Slate", own = "MineOldStone", colour = "rock", solid = "exact" },
-	Brick = { material = "Brick", colour = { 122, 88, 74 }, solid = "exact" },
+	Brick = { material = "Concrete", colour = { 122, 74, 56 }, solid = "exact" },
 	Bark = { material = "Wood", colour = { 186, 178, 164 }, solid = "hull" },
 	Root = { material = "Wood", own = "MineBark", colour = { 134, 100, 78 }, tint = { 255, 255, 255 }, solid = "exact" },
 	Crystal = { material = "Glass", colour = { 255, 255, 255 }, shine = 0.12, solid = "exact" },
@@ -60,12 +60,12 @@ G.Surfaces = {
 	Rope = { material = "Fabric", colour = { 116, 94, 64 }, solid = "none" },
 	CoalLump = { material = "Slate", colour = { 52, 50, 54 }, shine = 0.06, solid = "none" },
 	LeadBar = { material = "Metal", colour = { 116, 122, 134 }, solid = "hull" },
-	CopperOre = { material = "Metal", colour = { 255, 255, 255 }, shine = 0.05, solid = "none" },
-	LeadOre = { material = "Metal", colour = { 255, 255, 255 }, shine = 0.05, solid = "none" },
-	SilverOre = { material = "Metal", colour = { 255, 255, 255 }, shine = 0.12, solid = "none" },
+	CopperOre = { material = "SmoothPlastic", colour = { 255, 255, 255 }, shine = 0.05, solid = "none" },
+	LeadOre = { material = "SmoothPlastic", colour = { 255, 255, 255 }, shine = 0.05, solid = "none" },
+	SilverOre = { material = "SmoothPlastic", colour = { 255, 255, 255 }, shine = 0.12, solid = "none" },
 	silver = { material = "Metal", colour = { 176, 186, 200 }, shine = 0.12, solid = "none" },
 	GreatSeam = { material = "Metal", colour = { 255, 255, 255 }, shine = 0.22, solid = "exact" },
-	Foliage = { material = "Grass", colour = { 82, 104, 52 }, solid = "none" },
+	Foliage = { material = "SmoothPlastic", colour = { 255, 255, 255 }, solid = "none" },
 	FoliageGlow = { material = "Grass", colour = { 96, 158, 74 }, solid = "none" },
 	MushStem = { material = "Sand", colour = { 255, 255, 255 }, solid = "hull" },
 	MushCap = { material = "Sand", colour = { 255, 255, 255 }, solid = "none" },
@@ -74,10 +74,10 @@ G.Surfaces = {
 
 -- inside light. The mist is the mine's own (Data.look.mist); these say how strong everything is
 G.Light = {
-	CameraGap = 0.8, -- studs the camera keeps from the rock
 	Blend = 60, -- studs of way from the mouth over which day turns into mine
-	Ambient = 1.15, Outdoor = 1.0, Brightness = 0, Exposure = 0.35, Density = 0.36, Haze = 0.6, -- PROPOSED until seen in Studio
-	Lamp = { colour = { 255, 190, 120 }, range = 30, power = 1.5, flicker = 0.12 },
+	Ambient = 3.4, Outdoor = 3, Air = 1.4, Brightness = 0, Exposure = 0.75, Density = 0.65, Haze = 2.2, -- set by eye in Studio, Dec 31
+	Grade = { saturation = -0.28, contrast = -0.1, brightness = 0.03 }, -- the sky's own grading is made for daylight and too strong in the dark
+	Lamp = { colour = { 255, 196, 140 }, glass = { 255, 104, 28 }, range = 38, power = 0.9, flicker = 0.12 },
 	Hand = { colour = { 255, 190, 120 }, range = 22, power = 0.9 }, -- the player's own small lamp, on in the dark
 	Pool = { [0] = 4, [1] = 8, [2] = 14, [3] = 22 }, -- lamps burning at once, by quality
 	Sight = 150, -- a lamp farther than this never burns
@@ -753,9 +753,7 @@ end
 local function solid(run: Running, state: string)
 	local rule = run.work.solid or "never"
 	local on = rule == "moved" and state ~= "moving" or rule == "shut" and state == "shut" or rule == "open" and state == "open"
-	for _, p in ipairs(run.solids) do
-		if p:GetAttribute("Solid") then p.CanCollide = on end
-	end
+	for _, p in ipairs(run.solids) do p.CanCollide = on end
 	for _, p in ipairs(run.parts) do p.CanCollide = false end
 end
 
@@ -772,7 +770,7 @@ local function shown(run: Running, open: boolean)
 	if run.work.vanish or run.work.grow then
 		for _, p in ipairs(run.solids) do p.Transparency = hide and 1 or p:GetAttribute("Clear") or 0 end
 	end
-	for _, p in ipairs(run.parts) do p.Transparency = open and p:GetAttribute("Clear") or open and 0 or 1 end
+	for _, p in ipairs(run.parts) do p.Transparency = open and 0 or 1 end
 end
 
 local function move(run: Running, open: boolean)
@@ -809,9 +807,11 @@ local function move(run: Running, open: boolean)
 					if basin.dry then
 						local d = basin.level - basin.dry
 						if open then
-							P.water(run.rec, basin, basin.level - d * i / steps, basin.level - d * (i - 1) / steps, false)
+							local low = basin.level - d * i / steps -- whole cells of the grid: a thin slice of air clears nothing
+							P.water(run.rec, basin, low, math.min(low + 9, basin.level + 1), false)
 						else
-							P.water(run.rec, basin, basin.dry + d * (i - 1) / steps, basin.dry + d * i / steps, true)
+							local high = basin.dry + d * i / steps
+							P.water(run.rec, basin, math.max(high - 9, basin.dry), high, true)
 						end
 					end
 				end
@@ -907,6 +907,7 @@ end
 ---------------------------------------------------------------------------
 -- Rides: a floor that really moves, so people stand on it
 ---------------------------------------------------------------------------
+local GUARD = 9 -- height of the unseen sides of a ride on its way
 local function addRide(rec: any, id: string, r: any)
 	local way = rec.data.rides[id]
 	local piece: Model = rec.pieces[way.piece]
@@ -935,6 +936,15 @@ local function addRide(rec: any, id: string, r: any)
 	for _, s in ipairs({ { fw / 2, 0, 0.3, fd }, { -fw / 2, 0, 0.3, fd }, { 0, fd / 2, fw, 0.3 }, { 0, -fd / 2, fw, 0.3 } }) do
 		if r.gate and s[1] ~= 0 then continue end -- the open sides of the cage, where people step in and out
 		plate(Vector3.new(s[3], r.rail, s[4]), base * CFrame.new(s[1], fy + r.rail / 2, s[2]))
+	end
+	local guards: { BasePart } = {} -- high sides on every edge, solid only on the way: nobody falls out over a crest
+	for _, s in ipairs({ { fw / 2 + 0.3, 0, 0.3, fd + 1 }, { -fw / 2 - 0.3, 0, 0.3, fd + 1 }, { 0, fd / 2 + 0.3, fw + 1, 0.3 }, { 0, -fd / 2 - 0.3, fw + 1, 0.3 } }) do
+		local g = plate(Vector3.new(s[3], GUARD, s[4]), base * CFrame.new(s[1], fy + GUARD / 2, s[2]))
+		g.CanCollide, g.Massless = false, true
+		table.insert(guards, g)
+	end
+	local function guard(on: boolean)
+		for _, g in ipairs(guards) do g.CanCollide = on end
 	end
 	local function hang(model: Model, at: CFrame)
 		model:PivotTo(at)
@@ -972,6 +982,33 @@ local function addRide(rec: any, id: string, r: any)
 	body:SetAttribute("Ride", id)
 	body.Parent = rec.model
 
+	-- where the way brushes the rock the two pass through each other: a bump would throw people off
+	local probe = Instance.new("Part")
+	probe.Size, probe.Transparency, probe.Anchored, probe.CanCollide, probe.CanTouch = Vector3.new(fw + 1.6, GUARD + 1, fd + 1.6), 1, true, false, false
+	probe.Parent = workspace
+	local around = OverlapParams.new()
+	around.FilterType, around.FilterDescendantsInstances = Enum.RaycastFilterType.Include, { rec.model }
+	local free: { [BasePart]: boolean } = {}
+	for i = 1, #path - 1 do
+		local a, b = Vector3.new(path[i][1], path[i][2], path[i][3]), Vector3.new(path[i + 1][1], path[i + 1][2], path[i + 1][3])
+		local n = math.max(1, math.ceil((b - a).Magnitude / 2))
+		for k = 0, n do
+			probe.CFrame = rec.origin * CFrame.new(a:Lerp(b, k / n)) * CFrame.new(0, fy + GUARD / 2, 0)
+			for _, p in ipairs(workspace:GetPartsInPart(probe, around)) do
+				if p.CanCollide and p.Anchored and not free[p] and not p:IsDescendantOf(body) then
+					free[p] = true
+					for _, own in ipairs(body:GetChildren()) do
+						if own:IsA("BasePart") and (own.CanCollide or table.find(guards, own)) then
+							local c = Instance.new("NoCollisionConstraint")
+							c.Part0, c.Part1, c.Parent = own, p, own
+						end
+					end
+				end
+			end
+		end
+	end
+	probe:Destroy()
+
 	local counter: Model? = way.counter and rec.pieces[way.counter] or nil
 	local here, busy = 1, false
 	local function open(player: Player, i: number): boolean -- may this player go to stop i
@@ -996,6 +1033,7 @@ local function addRide(rec: any, id: string, r: any)
 		local from, to = order[here].i, order[i].i
 		local length = R.pathLength(path, math.min(from, to), math.max(from, to))
 		local speed = aboard() and G.Ride.speed or G.Ride.empty
+		guard(true)
 		task.wait(G.Ride.wait)
 		floor.Anchored = false
 		if floor:CanSetNetworkOwnership() then floor:SetNetworkOwner(nil) end
@@ -1010,12 +1048,15 @@ local function addRide(rec: any, id: string, r: any)
 		local goal = rec.origin * Vector3.new(last[1], last[2], last[3])
 		local late = 0
 		while late < 4 and (hold.WorldPosition - goal).Magnitude > 0.08 do late += RunService.Heartbeat:Wait() end
+		floor.AssemblyLinearVelocity, floor.AssemblyAngularVelocity = Vector3.zero, Vector3.zero -- a parked floor that keeps its speed carries people off like a belt
 		floor.Anchored = true
+		floor.AssemblyLinearVelocity = Vector3.zero
 		body:PivotTo(CFrame.new(goal) * base.Rotation * CFrame.new(0, fy - 0.42, 0))
 		if counter then -- the other bucket has gone the other way; machines near it drew it moving
 			local c = rec.data.poses[way.counter][1]
 			counter:PivotTo(rec.origin * CFrame.new(c[2], c[3] + (first[2] - last[2]) * (i > here and 1 or 0), c[4]))
 		end
+		guard(false)
 		here, busy = i, false
 		body:SetAttribute("Moving", false)
 	end
@@ -1378,12 +1419,42 @@ local function seaLook(): any
 end
 local SEA: any = nil
 
+local grade: ColorCorrectionEffect? = nil
+-- the sea's surface lies at height 0 under the whole land; a hall below it would fill with it. It is only made
+-- unseen here: taken out of the world, the sea's own script puts it back every step, and that costs 170 ms
+local sea: RBXScriptConnection? = nil
+local function veil(d: Instance, on: boolean)
+	if d:IsA("BasePart") or d:IsA("Decal") then d.LocalTransparencyModifier = on and 1 or 0 end
+end
+local function below(k: number)
+	if k > 0 and not grade then
+		local g = Instance.new("ColorCorrectionEffect")
+		g.Name = "MineGrade"
+		g.Parent = Lighting
+		grade = g
+	elseif k <= 0 and grade then
+		grade:Destroy()
+		grade = nil
+	end
+	if grade then grade.Saturation, grade.Contrast, grade.Brightness = G.Light.Grade.saturation * k, G.Light.Grade.contrast * k, G.Light.Grade.brightness * k end
+	local own = workspace:FindFirstChild("ClientSea")
+	if k > 0.5 and own and not sea then
+		for _, d in ipairs(own:GetDescendants()) do veil(d, true) end
+		sea = own.DescendantAdded:Connect(function(d) veil(d, true) end)
+	elseif k <= 0.5 and sea then
+		sea:Disconnect()
+		sea = nil
+		for _, d in ipairs(own and own:GetDescendants() or {}) do veil(d, false) end
+	end
+end
+
 local function light(v: View?)
 	if not v or depth <= 0.001 then
 		if saved and player:GetAttribute("UnderSea") then return end -- came out at the sea: the day is given back when they are above again
 		if saved then
 			local s, a = saved, air()
 			saved = nil
+			below(0)
 			Lighting.Ambient, Lighting.OutdoorAmbient, Lighting.Brightness = s.ambient, s.outdoor, s.brightness
 			Lighting.ExposureCompensation, Lighting.EnvironmentDiffuseScale, Lighting.EnvironmentSpecularScale = s.exposure, s.diffuse, s.specular
 			SoundService.AmbientReverb = s.reverb
@@ -1411,6 +1482,7 @@ local function light(v: View?)
 	end
 	local function mix(own: number, key: string): number return w > 0 and own + (SEA[key] - own) * w or own end
 	local quiet = v.quiet and eyes * v.cfg.quiet.exposure or 0
+	below(k)
 	Lighting.Ambient = s.ambient:Lerp(lit(L.Ambient, "ambient"), k)
 	Lighting.OutdoorAmbient = s.outdoor:Lerp(lit(L.Outdoor, "ambient"), k)
 	Lighting.Brightness = s.brightness + (L.Brightness - s.brightness) * k
@@ -1421,7 +1493,7 @@ local function light(v: View?)
 	if a and s.air then
 		a.Density = s.air[1] + (mix(L.Density, "density") - s.air[1]) * k
 		a.Haze = s.air[2] + (mix(L.Haze, "haze") - s.air[2]) * k
-		a.Color, a.Decay, a.Glare = s.air[3]:Lerp(lit(1, "mist"), k), s.air[4]:Lerp(lit(1, "far"), k), s.air[5] * (1 - k)
+		a.Color, a.Decay, a.Glare = s.air[3]:Lerp(lit(L.Air, "mist"), k), s.air[4]:Lerp(lit(L.Air, "far"), k), s.air[5] * (1 - k)
 	end
 end
 
@@ -1438,7 +1510,7 @@ local function depthOf(v: View): number
 		end
 		return 0
 	end
-	local m = v.data.mouth
+	local m = G.Door[v.site] or v.data.mouth
 	local u = math.clamp((q - Vector3.new(m[1], m[2], m[3])).Magnitude / G.Light.Blend, 0, 1)
 	return u * u * (3 - 2 * u)
 end
@@ -1515,9 +1587,35 @@ local function watchRide(v: View, body: Model)
 	local wheel, wheelAt = piece(cfg.wheel)
 	local arm, armAt = piece(cfg.arm)
 	local other, otherAt = piece(way.counter)
+	-- the floor arrives here in small jolts: whoever stands on it keeps their place on it, and may walk about slowly
+	local stand: Vector3?, at = nil, os.clock()
+	local function carry(floor: BasePart)
+		local root = rootPart()
+		local human = root and (root.Parent :: Instance):FindFirstChildOfClass("Humanoid")
+		local now = os.clock()
+		local dt = math.min(now - at, 0.1)
+		at = now
+		if not (root and human) or human.Health <= 0 then stand = nil return end
+		local high, x, z = human.HipHeight + root.Size.Y / 2 + floor.Size.Y / 2, cfg.floor[1] / 2, cfg.floor[2] / 2
+		if not stand then
+			local q = floor.CFrame:PointToObjectSpace(root.Position)
+			if math.abs(q.X) > x + 0.3 or math.abs(q.Z) > z + 0.3 or math.abs(q.Y - high) > 2.5 then return end
+			stand = q
+		end
+		local walk = floor.CFrame:VectorToObjectSpace(human.MoveDirection) * human.WalkSpeed * 0.5 * dt
+		local s = stand :: Vector3
+		s = Vector3.new(math.clamp(s.X + walk.X, 1.2 - x, x - 1.2), high, math.clamp(s.Z + walk.Z, 1.2 - z, z - 1.2))
+		stand = s
+		root.CFrame = root.CFrame.Rotation + floor.CFrame * s
+		root.AssemblyLinearVelocity = floor.AssemblyLinearVelocity
+	end
 	table.insert(v.spin, function()
 		local floor = body.PrimaryPart
-		if not floor or not body:GetAttribute("Moving") then return end
+		if not floor or not body:GetAttribute("Moving") then
+			stand = nil
+			return
+		end
+		carry(floor)
 		local q = v.origin:PointToObjectSpace(floor.Position)
 		local down = way.path[1][2] - q.Y
 		if wheel and wheelAt then wheel:PivotTo(wheelAt * (way.counter and CFrame.Angles(-down / 19, 0, 0) or CFrame.Angles(0, 0, down / 5))) end
@@ -1763,7 +1861,7 @@ local function open(site: string)
 		v.tint[#v.lamps] = l[5] and { colour = rgb(l[5]), when = l[6] } or nil
 		if l[5] then continue end -- light that comes out of the stone itself has no lamp
 		local g = Instance.new("Part") -- the amber glass
-		g.Shape, g.Size, g.Material, g.Color = Enum.PartType.Cylinder, Vector3.new(1.1, 0.74, 0.74), Enum.Material.Neon, rgb(G.Light.Lamp.colour)
+		g.Shape, g.Size, g.Material, g.Color = Enum.PartType.Cylinder, Vector3.new(1.1, 0.74, 0.74), Enum.Material.Neon, rgb(G.Light.Lamp.glass)
 		g.Anchored, g.CanCollide, g.CanQuery, g.CanTouch, g.CastShadow = true, false, false, false, false
 		g.CFrame = CFrame.new(at) * CFrame.Angles(0, 0, math.pi / 2)
 		g.Parent = own
@@ -1814,7 +1912,7 @@ local function chooseLamps(v: View)
 			want[i] = nil
 			local part = l.Parent :: BasePart
 			part.Position = v.lamps[i]
-			l.Color = v.tint[i] and v.tint[i].colour or rgb(G.Light.Lamp.colour)
+			l.Color = v.tint[i] and v.tint[i].colour or rgb(v.data.look.lamp or G.Light.Lamp.colour)
 			l.Brightness = 0 -- and a new one comes up softly
 			l:SetAttribute("Power", v.power[i])
 			l:SetAttribute("Seed", i)
@@ -1831,30 +1929,6 @@ local function frame(v: View)
 end
 
 local running = false
--- the rock one collides with is unseen, and Roblox's camera looks through unseen parts: here it stays on the player's side of it
-local guarded: Model? = nil
-local look = RaycastParams.new()
-look.FilterType = Enum.RaycastFilterType.Include
-local function guard(model: Model?)
-	if guarded == model then return end
-	if model then look.FilterDescendantsInstances = { model } end
-	if model and not guarded then
-		RunService:BindToRenderStep("MineCamera", Enum.RenderPriority.Camera.Value + 1, function()
-			local camera = workspace.CurrentCamera
-			if not camera or camera.CameraType ~= Enum.CameraType.Custom then return end
-			local from = camera.Focus.Position
-			local way = camera.CFrame.Position - from
-			local far = way.Magnitude
-			if far < 1 then return end
-			local hit = workspace:Raycast(from, way.Unit * (far + G.Light.CameraGap), look)
-			if hit then camera.CFrame -= way.Unit * (far - math.max(0.3, hit.Distance - G.Light.CameraGap)) end
-		end)
-	elseif guarded and not model then
-		RunService:UnbindFromRenderStep("MineCamera")
-	end
-	guarded = model
-end
-
 local function run()
 	if running then return end
 	running = true
@@ -1869,7 +1943,6 @@ local function run()
 		local now = os.clock()
 		local dt = now - last
 		last = now
-		guard(v and depth > 0.05 and v.model or nil)
 		if v then
 			depth += (depthOf(v) - depth) * math.min(1, dt * 3)
 			local root, goal = rootPart(), 0
@@ -1907,7 +1980,6 @@ local function run()
 		task.wait(v and 0.05 or 0.5)
 	end
 	render:Disconnect()
-	guard(nil)
 	running = false
 end
 

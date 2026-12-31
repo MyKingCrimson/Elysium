@@ -124,7 +124,7 @@ local S = {
 	findPickaxe = function() return tier > 0 and { pick = { tier = tier } } or nil end, add = function(_, id, n) got[id] = (got[id] or 0) + n return 0 end,
 }
 local me = Instance.new("Player") me.Name = "Test"
-local char, root, hum = Instance.new("Model"), Instance.new("Part"), Instance.new("Humanoid") hum.FloorMaterial = Enum.Material.Air hum.Health = 100
+local char, root, hum = Instance.new("Model"), Instance.new("Part"), Instance.new("Humanoid") hum.FloorMaterial = Enum.Material.Air hum.Health = 100 hum.HipHeight, hum.WalkSpeed, hum.MoveDirection = 2, 16, Vector3.zero
 root.Parent = char hum.Health = 100 hum.Parent = char char.PrimaryPart = root me.Character = char
 PLAYERS = { me }
 local M = require(SSS.MineWorks)

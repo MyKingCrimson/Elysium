@@ -146,6 +146,7 @@ local function door(id, box, slots)
 	local pairs_, stop = {}, nil
 	for _, s in ipairs(d.swap) do
 		local old, new = look and look:FindFirstChild(s.old), (models and models:FindFirstChild(s.new, true)) or (fresh and fresh:FindFirstChild(s.new, true))
+		if new and new:IsA("Model") then new = new:FindFirstChildWhichIsA("MeshPart", true) end -- the importer wraps the mesh in a model
 		if not (old and new) then warn("[fit] " .. id .. ": the passage stays shut, missing " .. (old and s.new or s.old)) return false end
 		table.insert(pairs_, { s, old, new })
 	end
@@ -212,6 +213,11 @@ for id, s in pairs(SPOTS) do
 		local e = map:FindFirstChild("CaveEntrances")
 		e = e and e:FindFirstChild(s.old)
 		if e then away(e, box, slots) else print("[fit] " .. id .. ": the old entrance " .. s.old .. " is not there") end
+	end
+	local entrance = map:FindFirstChild("CaveEntrances") and map.CaveEntrances:FindFirstChild(id)
+	for _, n in ipairs({ "WayIn", "WayBack" }) do -- a standing entrance stays; only its jump into the old cave goes, one walks on now
+		local jump = entrance and entrance:FindFirstChild(n)
+		if jump then away(jump, box, slots) end
 	end
 	if door(id, box, slots) and DOORS[id] then print("[fit] " .. id .. ": the passage of the map is open into the mine") end
 	new.Parent = ground

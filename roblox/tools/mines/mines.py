@@ -113,13 +113,13 @@ def ame_poses(M, J):
     return P
 
 
-def ruby_ride(M, J):                            # the skip's way: over the gap, up to the crown, round the cave and down
+def ruby_ride(M, J):                            # the skip's way: over the gap, up to the crown, round the cave and straight down beside the tower
     pol = lambda r, a, z: [r * np.cos(a), r * np.sin(a), z]
     edge = lambda f: float(M.rt(M.zf(f))) + 4.3
     a0, a1, top = float(M.an(M.G0)), float(M.an(M.G1)), float(M.an(M.F1))
     W = [pol(edge(M.G0) + 3.2, a0, 58.1), pol(edge(M.G0) + 6, a0 + .5 * (a1 - a0), 62.6), pol(edge(M.G1) + 3.2, a1, 66.1)]
     up_ = [pol(24, a1 - .15, 72), pol(28, a1 - .3, 90), pol(24, 4.712, 106), pol(10.4, 4.712, 104.1)]
-    round_ = [pol(20, 4.712, 105)] + [pol(28, 4.712 + u * 7.854, 102 - 44 * u) for u in np.linspace(.04, 1, 26)] + [pol(28, np.pi, .7)]
+    round_ = [pol(20, 4.712, 105)] + [pol(28, 4.712 + u * 7.854, 102 - 44 * u) for u in np.linspace(.04, .6, 16)] + [pol(28, np.pi, .7)]
     return dict(crane=dict(piece='skip', stops=dict(gap=0, far=2, crown=6, foot=len(W + up_ + round_) - 1), path=[[round(float(q[0]), 2), round(float(q[2]), 2), round(float(-q[1]), 2)] for q in W + up_ + round_]))
 
 

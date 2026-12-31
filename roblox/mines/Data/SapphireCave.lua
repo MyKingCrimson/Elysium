@@ -1,6 +1,6 @@
 -- SapphireCave: made by tools/mines/lua.py from the model, do not write here. Studs from the mouth, y up.
 return {
-	look = { rock = { 92, 104, 118 }, floor = { 100, 106, 108 }, mist = { 14, 32, 44 }, timber = { 148, 116, 86 }, old = { 96, 82, 68 } },
+	look = { rock = { 92, 104, 118 }, floor = { 190, 201, 205 }, mist = { 20, 40, 54 }, timber = { 148, 116, 86 }, old = { 96, 82, 68 } },
 	lamps = { { 45.6, -13, -1.8, 1.3 }, { 75.6, -13, 7.2, 1.6 }, { 107.6, -13, -10.8, 1.6 }, { 129.6, -13, 8.2, 1.4 }, { 169.5, -11.2, -9.4, 1.7 }, { 171.5, -12.4, 7.4, 1 }, { 146, -24.8, 4.6, 1.1 } },
 	veins = { { ore = "Sapphire", zone = 2, at = { 103.462, -50, 25.225 }, face = { -0.096, -0.995 } }, { ore = "Sapphire", zone = 2, at = { 135.376, -50, -13.066 }, face = { -0.996, 0.09 } }, { ore = "Sapphire", zone = 2, at = { 106.791, -50, -25.652 }, face = { -0.148, 0.989 } }, { ore = "Sapphire", zone = 2, at = { 85.696, -50, -26.739 }, face = { 0.568, 0.823 } }, { ore = "Sapphire", zone = 2, at = { 87.848, -50, 25.907 }, face = { -0.485, -0.875 } }, { ore = "Sapphire", zone = 2, at = { 75.984, -50, 27.453 }, face = { -0.083, -0.997 } }, { ore = "Sapphire", zone = 3, at = { 150.331, -30.093, 4.648 }, face = { -0.476, -0.879 } }, { ore = "Sapphire", zone = 3, at = { 131.091, -50.038, 28.945 }, face = { -0.42, -0.908 } }, { ore = "Sapphire", zone = 3, at = { 151.038, -30.194, -10.82 }, face = { -0.977, 0.214 } } },
 	day = { { at = { 0, 14, 0 }, to = { 6, -20, 0 }, angle = 60, e = 0.8 }, { at = { 95, -17, 0 }, to = { 100, -50, -4 }, angle = 80, e = 0.5 } },

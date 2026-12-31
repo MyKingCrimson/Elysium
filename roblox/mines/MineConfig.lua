@@ -38,11 +38,11 @@ G.Surfaces = {
 	Floor = { material = "Ground", own = "MineFloor", colour = "floor", solid = "exact", fine = true },
 	Land = { material = "Rock", own = "MineRock", colour = "rock", solid = "exact", fine = true },
 	Turf = { material = "Grass", colour = { 88, 96, 62 }, solid = "exact", fine = true }, -- the ground of the region outside the door; the map may colour it
-	CoalFace = { material = "Slate", own = "MineRock", colour = { 58, 56, 60 }, shine = 0.06, solid = "exact", fine = true },
-	Timber = { material = "Wood", colour = "timber", solid = "exact", picture = "MineBeams" },
+	CoalFace = { material = "Slate", own = "MineRock", colour = { 124, 122, 130 }, shine = 0.06, solid = "exact", fine = true },
+	Timber = { material = "Wood", colour = "timber", solid = "exact", picture = "MineBeams", tint = { 196, 190, 188 } },
 	OldStone = { material = "Slate", own = "MineOldStone", colour = "old", solid = "exact" },
 	Stone = { material = "Slate", own = "MineOldStone", colour = "rock", solid = "exact" },
-	Brick = { material = "Brick", colour = { 122, 88, 74 }, solid = "exact" },
+	Brick = { material = "Concrete", colour = { 122, 74, 56 }, solid = "exact" },
 	Bark = { material = "Wood", colour = { 186, 178, 164 }, solid = "hull" },
 	Root = { material = "Wood", own = "MineBark", colour = { 134, 100, 78 }, tint = { 255, 255, 255 }, solid = "exact" },
 	Crystal = { material = "Glass", colour = { 255, 255, 255 }, shine = 0.12, solid = "exact" },
@@ -53,12 +53,12 @@ G.Surfaces = {
 	Rope = { material = "Fabric", colour = { 116, 94, 64 }, solid = "none" },
 	CoalLump = { material = "Slate", colour = { 52, 50, 54 }, shine = 0.06, solid = "none" },
 	LeadBar = { material = "Metal", colour = { 116, 122, 134 }, solid = "hull" },
-	CopperOre = { material = "Metal", colour = { 255, 255, 255 }, shine = 0.05, solid = "none" },
-	LeadOre = { material = "Metal", colour = { 255, 255, 255 }, shine = 0.05, solid = "none" },
-	SilverOre = { material = "Metal", colour = { 255, 255, 255 }, shine = 0.12, solid = "none" },
+	CopperOre = { material = "SmoothPlastic", colour = { 255, 255, 255 }, shine = 0.05, solid = "none" },
+	LeadOre = { material = "SmoothPlastic", colour = { 255, 255, 255 }, shine = 0.05, solid = "none" },
+	SilverOre = { material = "SmoothPlastic", colour = { 255, 255, 255 }, shine = 0.12, solid = "none" },
 	silver = { material = "Metal", colour = { 176, 186, 200 }, shine = 0.12, solid = "none" },
 	GreatSeam = { material = "Metal", colour = { 255, 255, 255 }, shine = 0.22, solid = "exact" },
-	Foliage = { material = "Grass", colour = { 82, 104, 52 }, solid = "none" },
+	Foliage = { material = "SmoothPlastic", colour = { 255, 255, 255 }, solid = "none" },
 	FoliageGlow = { material = "Grass", colour = { 96, 158, 74 }, solid = "none" },
 	MushStem = { material = "Sand", colour = { 255, 255, 255 }, solid = "hull" },
 	MushCap = { material = "Sand", colour = { 255, 255, 255 }, solid = "none" },
@@ -67,10 +67,10 @@ G.Surfaces = {
 
 -- inside light. The mist is the mine's own (Data.look.mist); these say how strong everything is
 G.Light = {
-	CameraGap = 0.8, -- studs the camera keeps from the rock
 	Blend = 60, -- studs of way from the mouth over which day turns into mine
-	Ambient = 1.15, Outdoor = 1.0, Brightness = 0, Exposure = 0.35, Density = 0.36, Haze = 0.6, -- PROPOSED until seen in Studio
-	Lamp = { colour = { 255, 190, 120 }, range = 30, power = 1.5, flicker = 0.12 },
+	Ambient = 3.4, Outdoor = 3, Air = 1.4, Brightness = 0, Exposure = 0.75, Density = 0.65, Haze = 2.2, -- set by eye in Studio, Dec 31
+	Grade = { saturation = -0.28, contrast = -0.1, brightness = 0.03 }, -- the sky's own grading is made for daylight and too strong in the dark
+	Lamp = { colour = { 255, 196, 140 }, glass = { 255, 104, 28 }, range = 38, power = 0.9, flicker = 0.12 },
 	Hand = { colour = { 255, 190, 120 }, range = 22, power = 0.9 }, -- the player's own small lamp, on in the dark
 	Pool = { [0] = 4, [1] = 8, [2] = 14, [3] = 22 }, -- lamps burning at once, by quality
 	Sight = 150, -- a lamp farther than this never burns

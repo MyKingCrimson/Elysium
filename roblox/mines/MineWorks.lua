@@ -82,9 +82,7 @@ end
 local function solid(run: Running, state: string)
 	local rule = run.work.solid or "never"
 	local on = rule == "moved" and state ~= "moving" or rule == "shut" and state == "shut" or rule == "open" and state == "open"
-	for _, p in ipairs(run.solids) do
-		if p:GetAttribute("Solid") then p.CanCollide = on end
-	end
+	for _, p in ipairs(run.solids) do p.CanCollide = on end
 	for _, p in ipairs(run.parts) do p.CanCollide = false end
 end
 
@@ -101,7 +99,7 @@ local function shown(run: Running, open: boolean)
 	if run.work.vanish or run.work.grow then
 		for _, p in ipairs(run.solids) do p.Transparency = hide and 1 or p:GetAttribute("Clear") or 0 end
 	end
-	for _, p in ipairs(run.parts) do p.Transparency = open and p:GetAttribute("Clear") or open and 0 or 1 end
+	for _, p in ipairs(run.parts) do p.Transparency = open and 0 or 1 end
 end
 
 local function move(run: Running, open: boolean)
@@ -138,9 +136,11 @@ local function move(run: Running, open: boolean)
 					if basin.dry then
 						local d = basin.level - basin.dry
 						if open then
-							P.water(run.rec, basin, basin.level - d * i / steps, basin.level - d * (i - 1) / steps, false)
+							local low = basin.level - d * i / steps -- whole cells of the grid: a thin slice of air clears nothing
+							P.water(run.rec, basin, low, math.min(low + 9, basin.level + 1), false)
 						else
-							P.water(run.rec, basin, basin.dry + d * (i - 1) / steps, basin.dry + d * i / steps, true)
+							local high = basin.dry + d * i / steps
+							P.water(run.rec, basin, math.max(high - 9, basin.dry), high, true)
 						end
 					end
 				end
@@ -236,6 +236,7 @@ end
 ---------------------------------------------------------------------------
 -- Rides: a floor that really moves, so people stand on it
 ---------------------------------------------------------------------------
+local GUARD = 9 -- height of the unseen sides of a ride on its way
 local function addRide(rec: any, id: string, r: any)
 	local way = rec.data.rides[id]
 	local piece: Model = rec.pieces[way.piece]
@@ -264,6 +265,15 @@ local function addRide(rec: any, id: string, r: any)
 	for _, s in ipairs({ { fw / 2, 0, 0.3, fd }, { -fw / 2, 0, 0.3, fd }, { 0, fd / 2, fw, 0.3 }, { 0, -fd / 2, fw, 0.3 } }) do
 		if r.gate and s[1] ~= 0 then continue end -- the open sides of the cage, where people step in and out
 		plate(Vector3.new(s[3], r.rail, s[4]), base * CFrame.new(s[1], fy + r.rail / 2, s[2]))
+	end
+	local guards: { BasePart } = {} -- high sides on every edge, solid only on the way: nobody falls out over a crest
+	for _, s in ipairs({ { fw / 2 + 0.3, 0, 0.3, fd + 1 }, { -fw / 2 - 0.3, 0, 0.3, fd + 1 }, { 0, fd / 2 + 0.3, fw + 1, 0.3 }, { 0, -fd / 2 - 0.3, fw + 1, 0.3 } }) do
+		local g = plate(Vector3.new(s[3], GUARD, s[4]), base * CFrame.new(s[1], fy + GUARD / 2, s[2]))
+		g.CanCollide, g.Massless = false, true
+		table.insert(guards, g)
+	end
+	local function guard(on: boolean)
+		for _, g in ipairs(guards) do g.CanCollide = on end
 	end
 	local function hang(model: Model, at: CFrame)
 		model:PivotTo(at)
@@ -301,6 +311,33 @@ local function addRide(rec: any, id: string, r: any)
 	body:SetAttribute("Ride", id)
 	body.Parent = rec.model
 
+	-- where the way brushes the rock the two pass through each other: a bump would throw people off
+	local probe = Instance.new("Part")
+	probe.Size, probe.Transparency, probe.Anchored, probe.CanCollide, probe.CanTouch = Vector3.new(fw + 1.6, GUARD + 1, fd + 1.6), 1, true, false, false
+	probe.Parent = workspace
+	local around = OverlapParams.new()
+	around.FilterType, around.FilterDescendantsInstances = Enum.RaycastFilterType.Include, { rec.model }
+	local free: { [BasePart]: boolean } = {}
+	for i = 1, #path - 1 do
+		local a, b = Vector3.new(path[i][1], path[i][2], path[i][3]), Vector3.new(path[i + 1][1], path[i + 1][2], path[i + 1][3])
+		local n = math.max(1, math.ceil((b - a).Magnitude / 2))
+		for k = 0, n do
+			probe.CFrame = rec.origin * CFrame.new(a:Lerp(b, k / n)) * CFrame.new(0, fy + GUARD / 2, 0)
+			for _, p in ipairs(workspace:GetPartsInPart(probe, around)) do
+				if p.CanCollide and p.Anchored and not free[p] and not p:IsDescendantOf(body) then
+					free[p] = true
+					for _, own in ipairs(body:GetChildren()) do
+						if own:IsA("BasePart") and (own.CanCollide or table.find(guards, own)) then
+							local c = Instance.new("NoCollisionConstraint")
+							c.Part0, c.Part1, c.Parent = own, p, own
+						end
+					end
+				end
+			end
+		end
+	end
+	probe:Destroy()
+
 	local counter: Model? = way.counter and rec.pieces[way.counter] or nil
 	local here, busy = 1, false
 	local function open(player: Player, i: number): boolean -- may this player go to stop i
@@ -325,6 +362,7 @@ local function addRide(rec: any, id: string, r: any)
 		local from, to = order[here].i, order[i].i
 		local length = R.pathLength(path, math.min(from, to), math.max(from, to))
 		local speed = aboard() and G.Ride.speed or G.Ride.empty
+		guard(true)
 		task.wait(G.Ride.wait)
 		floor.Anchored = false
 		if floor:CanSetNetworkOwnership() then floor:SetNetworkOwner(nil) end
@@ -339,12 +377,15 @@ local function addRide(rec: any, id: string, r: any)
 		local goal = rec.origin * Vector3.new(last[1], last[2], last[3])
 		local late = 0
 		while late < 4 and (hold.WorldPosition - goal).Magnitude > 0.08 do late += RunService.Heartbeat:Wait() end
+		floor.AssemblyLinearVelocity, floor.AssemblyAngularVelocity = Vector3.zero, Vector3.zero -- a parked floor that keeps its speed carries people off like a belt
 		floor.Anchored = true
+		floor.AssemblyLinearVelocity = Vector3.zero
 		body:PivotTo(CFrame.new(goal) * base.Rotation * CFrame.new(0, fy - 0.42, 0))
 		if counter then -- the other bucket has gone the other way; machines near it drew it moving
 			local c = rec.data.poses[way.counter][1]
 			counter:PivotTo(rec.origin * CFrame.new(c[2], c[3] + (first[2] - last[2]) * (i > here and 1 or 0), c[4]))
 		end
+		guard(false)
 		here, busy = i, false
 		body:SetAttribute("Moving", false)
 	end
