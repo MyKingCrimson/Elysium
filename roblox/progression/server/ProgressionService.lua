@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: Combat Rating, stats, cards, abilities and job perks of the players on this server: joins the pure rules (ProgressionBuild) to profiles, characters and clients.
 -- Dependencies: ReplicatedStorage.Progression (rules), Skills.SkillData (the job curve), CraftService (gold; asked for when needed). SkillService and GameServer call in here.
--- Public API: load, packAccount, init, onPlay, onLost, data, stat, level, award, use, fight, publish, apply, effects, damage, setPush, request, handles, jobChanged, admin.
+-- Public API: load, packAccount, init, onPlay, onLost, data, stat, level, award, use, fight, publish, apply, effects, awake, damage, setPush, request, handles, jobChanged, admin.
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -86,7 +86,7 @@ local function worked(b: any, account: any): Dict
 	local hit = cache[b]
 	if not hit then
 		local bonus = bonuses(b, account)
-		hit = { bonus = bonus, effects = R.effects(b.stats, bonus) }
+		hit = { bonus = bonus, effects = R.effects(b.stats, bonus), awake = R.awake(B.who(b, jobLevels(account))) }
 		cache[b] = hit
 	end
 	return hit
@@ -94,6 +94,11 @@ end
 function P.effects(player: Player): any
 	local b, account = P.data(player)
 	return b and worked(b, account).effects or nil
+end
+-- does this player have the card, and is it awake?
+function P.awake(player: Player, id: string): boolean
+	local b, account = P.data(player)
+	return b ~= nil and #b.perks > 0 and worked(b, account).awake[id] == true
 end
 -- for the carry limit, which GameServer works out from the character
 function P.carry(c: any): (number, number)
@@ -130,6 +135,7 @@ function P.apply(player: Player)
 	set("SkillManaReturn", e.ManaReturn)
 	set("SkillHealMul", e.Healing)
 	set("MaxResolve", e.Stamina)
+	set("SkillManaSooner", P.awake(player, "ClearMind") and C.Perks.ManaSooner or 0)
 	local full = char:GetAttribute("MaxMana")
 	if full ~= e.Mana then
 		local mana = char:GetAttribute("Mana")
@@ -220,6 +226,7 @@ end
 function P.award(player: Player, amount: number): number
 	local b, account = P.data(player)
 	if not b or not (amount > 0) then return 0 end
+	if P.awake(player, "LightPurse") then amount *= (player:GetAttribute("Gold") or 0) < C.Perks.LightPurse.under and C.Perks.LightPurse.more or C.Perks.LightPurse.less end
 	local before: any = table.clone(b.stats)
 	local gained = B.gain(b, amount, account)
 	if gained > 0 then

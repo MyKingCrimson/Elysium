@@ -10,11 +10,15 @@ import importlib.util
 SET = 'loot'
 if '--set' in sys.argv:
     i = sys.argv.index('--set'); SET = sys.argv[i + 1]; del sys.argv[i:i + 2]
-_spec = importlib.util.spec_from_file_location('patches', os.path.join(REPO, 'roblox', SET, 'patches.py'))
+# --set progression:patches_cards reads roblox/progression/patches_cards.py
+FOLDER, _, FILE = SET.partition(':')
+_spec = importlib.util.spec_from_file_location('patches', os.path.join(REPO, 'roblox', FOLDER, (FILE or 'patches') + '.py'))
 _mod = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(_mod)
 PATCHES, NEW = _mod.PATCHES, _mod.NEW
 NAME = getattr(_mod, 'NAME', 'Loot')
 OUT = getattr(_mod, 'OUT', 'install_loot.lua')
+# places that differ between two versions of a script: (path, [(anchor, text), (anchor, text)]), exactly one anchor fits
+EITHER = getattr(_mod, 'EITHER', [])
 
 def long(s):
     n = 1
@@ -30,6 +34,12 @@ def dry(folder):
             n = src.count(a)
             if n != 1: print('ANCHOR', n, path, a[:60].replace('\n', ' ')); ok = False
             src = src.replace(a, r)
+        for _, alts in [e for e in EITHER if e[0] == path]:
+            if any(r in src for _, r in alts): continue
+            fits = [(a, r) for a, r in alts if src.count(a) == 1]
+            if len(fits) != 1: print('EITHER', len(fits), path, alts[0][0][:60].replace('\n', ' ')); ok = False; continue
+            src = src.replace(*fits[0])
+        if '--out' in sys.argv: open(os.path.join(sys.argv[sys.argv.index('--out') + 1], path + '.lua'), 'w', encoding='utf-8', newline='\n').write(src)
     return ok
 
 def build():
@@ -50,7 +60,8 @@ def build():
         out.append('table.insert(NEW, { path = %r, class = %r, source = %s })' % (path, cls, long(src)))
     for path, ps in PATCHES:
         items = ', '.join('{ %s, %s }' % (long(a), long(r)) for a, r in ps)
-        out.append('table.insert(PATCHES, { path = %r, hunks = { %s } })' % (path, items))
+        either = ', '.join('{ %s }' % ', '.join('{ %s, %s }' % (long(a), long(r)) for a, r in alts) for q, alts in EITHER if q == path)
+        out.append('table.insert(PATCHES, { path = %r, hunks = { %s }, either = { %s } })' % (path, items, either))
     out.append(r'''
 -- 1. work out every patched source first; any missing anchor stops the whole install
 local planned = {}
@@ -68,6 +79,19 @@ for _, p in ipairs(PATCHES) do
 			assert(at, ("anchor %d not found in %s"):format(i, p.path))
 			assert(not string.find(src, a, at + 1, true), ("anchor %d twice in %s"):format(i, p.path))
 			src = src:sub(1, at - 1) .. r .. src:sub(at + #a)
+			applied += 1
+		end
+	end
+	for i, alts in ipairs(p.either) do
+		local there, fits = false, nil
+		for _, h in ipairs(alts) do
+			if string.find(src, h[2], 1, true) then there = true end
+			if string.find(src, h[1], 1, true) then fits = fits or h end
+		end
+		if not there then
+			assert(fits, ("choice %d not found in %s"):format(i, p.path))
+			local at = string.find(src, fits[1], 1, true)
+			src = src:sub(1, at - 1) .. fits[2] .. src:sub(at + #fits[1])
 			applied += 1
 		end
 	end

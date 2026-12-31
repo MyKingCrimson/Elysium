@@ -377,6 +377,8 @@ function S.heal(healer, char, amount)
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	if not (hum and hum.Health > 0 and amount > 0) then return 0, 0 end
 	if char:GetAttribute("CombatState") == "downed" then return 0, 0 end
+	local receiver = Players:GetPlayerFromCharacter(char)
+	if healer and receiver and receiver ~= healer and PROG.awake(receiver, "ColdShoulder") then return 0, 0 end -- [ElysiumCards]
 	local before = hum.Health
 	hum.Health = math.min(hum.MaxHealth, before + amount * (char:GetAttribute("SkillHealMul") or 1))
 	local healed = hum.Health - before

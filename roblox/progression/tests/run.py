@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Offline tests of the progression system (no Studio): python3 roblox/progression/tests/run.py [shared|server] [folder of live scripts]
+"""Offline tests of the progression system (no Studio): python3 roblox/progression/tests/run.py [shared|cards|server] [folder of live scripts]
 server also needs SkillConfig and SkillData of the place (rbxl_scripts.py), patched as the installer will patch them."""
 import importlib.util, pathlib, subprocess, sys, tempfile
 here = pathlib.Path(__file__).resolve().parent; root = here.parent; roblox = root.parent
 want = sys.argv[1] if len(sys.argv) > 1 else 'shared'
 SHARED = ['ProgressionConfig', 'PerkDeck', 'AbilityDeck', 'JobPerks', 'ProgressionRules', 'ProgressionBuild']
 mods = {m: (root / 'shared' / (m + '.lua')).read_text() for m in SHARED}
+if want == 'cards': mods['CardEffects'] = (root / 'server/CardEffects.lua').read_text()
 if want == 'server':
     live = pathlib.Path(sys.argv[2])
     spec = importlib.util.spec_from_file_location('patches', root / 'patches.py'); P = importlib.util.module_from_spec(spec); spec.loader.exec_module(P)

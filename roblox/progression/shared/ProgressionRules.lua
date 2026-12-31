@@ -193,6 +193,16 @@ end
 ---------------------------------------------------------------------------
 -- What stats and cards do
 ---------------------------------------------------------------------------
+-- the cards that are awake, as a set
+function R.awake(who: Who): { [string]: boolean }
+	local out = {}
+	for _, id in ipairs(who.perks) do
+		local card = Perks.ById[id]
+		if card and not R.asleep(card, who) then out[id] = true end
+	end
+	return out
+end
+
 -- the small bonuses of the cards that are awake, each kind capped
 function R.bonuses(who: Who): { [string]: number }
 	local out: { [string]: number } = {}

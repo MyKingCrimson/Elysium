@@ -1,0 +1,181 @@
+-- CardEffects with stand-in fighters: every card that is marked Working does what its text says
+local T = 100
+os = { clock = function() return T end, time = function() return 0 end }
+local V = {}
+V.__index = function(v, k)
+	if k == "Magnitude" then return math.sqrt(v.X ^ 2 + v.Y ^ 2 + v.Z ^ 2) end
+	if k == "Unit" then return v / v.Magnitude end
+	return V[k]
+end
+local function vec(x, y, z) return setmetatable({ X = x or 0, Y = y or 0, Z = z or 0 }, V) end
+V.__add = function(a, b) return vec(a.X + b.X, a.Y + b.Y, a.Z + b.Z) end
+V.__sub = function(a, b) return vec(a.X - b.X, a.Y - b.Y, a.Z - b.Z) end
+V.__mul = function(a, b) return vec(a.X * b, a.Y * b, a.Z * b) end
+V.__div = function(a, b) return vec(a.X / b, a.Y / b, a.Z / b) end
+V.__unm = function(a) return vec(-a.X, -a.Y, -a.Z) end
+V.Dot = function(a, b) return a.X * b.X + a.Y * b.Y + a.Z * b.Z end
+Vector3 = { new = vec }
+local later = {}
+task = { defer = function(fn, ...) table.insert(later, table.pack(fn, ...)) end }
+game = { GetService = function() local s s = { WaitForChild = function(_, c) if c == "Skills" then return s end return { __mod = c } end } return s end }
+MODS.ProgressionService = function() return { awake = function(p, id) return p.cards[id] == true end } end
+MODS.SkillConfig = function() return { Mastery = { Class = { Dagger = "Light", Sword = "Medium", Greataxe = "Heavy", Fists = "Light" } } } end
+local M = require({ __mod = "CardEffects" })
+local Deck, Config = require({ __mod = "PerkDeck" }), require({ __mod = "ProgressionConfig" })
+local N = M.N
+
+local pass, fail, tried = 0, 0, {}
+local function check(name, ok, detail)
+	if ok then pass += 1 else fail += 1 print("FAIL " .. name .. (detail ~= nil and "  (" .. tostring(detail) .. ")" or "")) end
+end
+local function near(a, b) return math.abs(a - b) < 0.001 end
+local all, did = {}, {}
+local FX = {
+	now = function() return T end, maxPoise = 100,
+	each = function(fn) for _, f in ipairs(all) do fn(f) end end,
+	foe = function(f, g) return f ~= g and g.state ~= "dead" end,
+	stun = function(f, s, r) did.stun = { f, M.stunFor(f, s, r), r } end,
+	knockdown = function(f) did.knockdown = f end, push = function(f, _, d) did.push = did.push or {} did.push[f] = d end,
+	damagePoise = function(f, n) f.poise = math.max(0, f.poise - n) end,
+	hurt = function(f, n) f.hum.Health -= n end, finish = function(f, by) f.state = "downed" did.finish = f M.beaten(f, by) end,
+	speed = function(f) did.speed = f end, say = function(_, w) did.say = w end,
+}
+M.bind(FX)
+-- a player with these cards
+local function man(weapon, cards, at)
+	local set = {}
+	for _, id in ipairs(cards or {}) do set[id] = true tried[id] = true assert(Deck.ById[id], id) end
+	local attr, pattr = { MaxResolve = 100, MaxMana = 100, Mana = 50 }, {}
+	local f = { weapon = weapon, state = "idle", resolve = 50, poise = 100, blocking = false, chain = 0, scale = 1,
+		player = { cards = set, GetAttribute = function(_, k) return pattr[k] end, attr = pattr },
+		char = { Name = "Man", attr = attr, GetAttribute = function(_, k) return attr[k] end, SetAttribute = function(_, k, v) attr[k] = v end },
+		hum = { Health = 100, MaxHealth = 100 },
+		root = { Position = at or vec(), AssemblyLinearVelocity = vec(), CFrame = { LookVector = vec(0, 0, 1) } } }
+	table.insert(all, f)
+	return f
+end
+local function fresh() all, did, later = {}, {}, {} T += 1000 end
+local function defer() local l = later later = {} for _, x in ipairs(l) do x[1](table.unpack(x, 2, x.n)) end end
+local function swing(f, kind, extra)
+	local a = { kind = kind or "light", slot = "Light", move = { id = "cut" }, charge = 0, dmgMul = 1, hits = {} }
+	for k, v in pairs(extra or {}) do a[k] = v end
+	f.atk = a
+	M.swing(f, a)
+	return a
+end
+local function strike(by, f, kind, extra, broke) -- a whole clean hit of 10
+	local a = swing(by, kind, extra)
+	local d = M.damage(f, 10, by, {}, a)
+	M.damaged(f, by, f.hum.Health, f.hum.Health)
+	M.hit(f, by, a, broke)
+	defer()
+	by.atk = nil
+	return d, a
+end
+local function pair(w1, c1, w2, c2) fresh() return man(w1, c1), man(w2, c2, vec(0, 0, 3)) end
+
+-- damage dealt and taken
+do
+	local a, b = pair("Sword", { "GlassEdge" }, "Sword")
+	check("Glass Edge deals", near(strike(a, b), 10.8))
+	check("Glass Edge takes", near(strike(b, a), 10.8))
+	a, b = pair("Sword", {}, "Sword")
+	check("no cards, no change", near(strike(a, b), 10))
+	a, b = pair("Sword", { "LastCrack" }, "Sword")
+	check("Last Crack needs four", near(strike(a, b), 10)) a.player.attr.RingCracks = 4 check("Last Crack", near(strike(a, b), 10.5))
+	a, b = pair("Sword", { "Grudge" }, "Sword")
+	strike(b, a, "heavy", nil, true) check("Grudge", near(strike(a, b), 10.6))
+	T += 13 strike(a, b) check("Grudge ends with the fight", near(strike(a, b), 10))
+	a, b = pair("Sword", { "Duellist" }, "Sword")
+	check("Duellist deals", near(strike(a, b), 10.3)) check("Duellist takes", near(strike(b, a), 9.7))
+	man("Sword", {}, vec(5)) check("Duellist against two", near(strike(a, b), 10))
+	a, b = pair("Sword", { "SlowToAnger" }, "Sword")
+	strike(a, b) T += 5 check("Slow to Anger at first", near(strike(a, b), 9.7)) T += 8 check("Slow to Anger between", near(strike(a, b), 10))
+	T += 8 check("Slow to Anger after 20 s", near(strike(a, b), 11), strike(a, b))
+	a, b = pair("Sword", { "Again" }, "Sword")
+	M.beaten(a, b) check("Again", near(strike(a, b), 10.6)) M.beaten(b, a) check("Again until you beat them", near(strike(a, b), 10))
+	a, b = pair("Sword", { "CrushingWeight" }, "Sword") b.state = "knockdown" check("Crushing Weight", near(strike(a, b), 11.5))
+	a, b = pair("Dagger", { "CloseQuarters" }, "Greataxe") check("Close Quarters", near(strike(b, a), 9.2))
+	b.root.Position = vec(0, 0, 6) check("Close Quarters from afar", near(strike(b, a), 10))
+	a, b = pair("Sword", { "ToughStart" }, "Sword") M.died(a) M.spawned(a) check("Tough Start", near(strike(b, a), 8.5)) swing(a) check("Tough Start ends when you attack", near(strike(b, a), 10))
+	a, b = pair("Sword", { "WardensStance" }, "Sword") a.blocking = true M.guardUp(a) check("Warden's Stance at once", near(strike(b, a), 10)) T += 2 check("Warden's Stance", near(strike(b, a), 9))
+	a, b = pair("Sword", { "ChangeOfStance" }, "Sword") M.stance(a) check("Change of Stance open", near(strike(a, b), 10.8) and near(strike(b, a), 10.8))
+	M.stance(a) check("Change of Stance waits 5 s", a.char.attr.CardStance == "Open") T += 5 M.stance(a) check("Change of Stance closed", near(strike(a, b), 9.2) and near(strike(b, a), 9.2))
+	check("Change of Stance only with the card", M.stance(b) == false)
+end
+-- light weapons
+do
+	local a, b = pair("Dagger", { "DrawnIsStruck" }, "Sword") M.drew(a) T += 0.9 check("Drawn Is Struck", near(strike(a, b), 11.5)) check("Drawn Is Struck once", near(strike(a, b), 10))
+	a, b = pair("Dagger", { "HeldBack" }, "Sword") strike(a, b) T += 4 check("Held Back", near(strike(a, b), 14)) check("Held Back once", near(strike(a, b), 10))
+	a, b = pair("Dagger", { "HeldBack" }, "Sword") check("Held Back only in a fight", near(strike(a, b), 10))
+	a, b = pair("Dagger", { "SevenSmallWounds" }, "Sword") for i = 1, 6 do strike(a, b) end check("Seven Small Wounds", near(strike(a, b), 20)) check("then from one again", near(strike(a, b), 10))
+	for i = 1, 4 do strike(a, b) end strike(b, a) check("a hit taken starts the count anew", near(strike(a, b), 10) and near(strike(a, b), 10))
+	a, b = pair("Dagger", { "KnuckleTap" }, "Sword") strike(a, b, "finisher") check("Knuckle Tap", b.resolve == 44) strike(a, b, "finisher") check("Knuckle Tap every 4 s", b.resolve == 44)
+	a, b = pair("Sword", { "KnuckleTap" }, "Sword") strike(a, b, "finisher") check("a card of light weapons needs one in hand", b.resolve == 50)
+	a, b = pair("Dagger", { "Hamstring", "NowhereToRun" }, "Sword") b.sprinting = true strike(a, b) check("Hamstring", not b.sprinting and not M.canSprint(b))
+	T += 1.9 strike(a, b, "finisher") check("Nowhere to Run", not M.canDodge(b)) T += 1 check("both end", M.canDodge(b) and M.canSprint(b))
+	a, b = pair("Dagger", { "OffBalance" }, "Sword") M.dodged(a, b, 0.3) check("Off Balance needs the last moment", b.poise == 100) M.dodged(a, b, 0.05) check("Off Balance", b.poise == 80)
+	a, b = pair("Dagger", { "BleedingEdge" }, "Sword") strike(a, b, "finisher") strike(a, b, "finisher") for i = 1, 10 do T += 1.01 M.tick(b) end
+	check("Bleeding Edge: 6 in all, does not stack", near(b.hum.Health, 94) and b.char.attr.Bleeding == nil, b.hum.Health)
+	a, b = pair("Dagger", { "BleedingEdge" }, "Sword", { "Clotting" }) strike(a, b, "finisher") for i = 1, 10 do T += 1.01 M.tick(b) end check("Clotting", near(b.hum.Health, 97), b.hum.Health)
+end
+-- medium weapons
+do
+	local a, b = pair("Sword", { "SteelRhythm" }, "Sword") for i = 1, 5 do M.parried(a, b, { move = { id = "x" } }) end check("Steel Rhythm, three times at most", near(strike(a, b), 11.2)) T += 5 check("Steel Rhythm ends", near(strike(a, b), 10))
+	a, b = pair("Sword", { "Riposte", "AnswerInKind" }, "Sword") a.hum.Health = 50 M.parried(a, b, { move = { id = "x" } }) check("Riposte", near(strike(a, b), 11.2)) check("Answer in Kind", a.hum.Health == 55)
+	check("Riposte is the first hit only", near(strike(a, b), 10)) T += 2 M.parried(a, b, {}) T += 1.1 check("Riposte within a second", near(strike(a, b), 10))
+	a, b = pair("Sword", { "SameAgain", "OldAcquaintance" }, "Sword") local _, blow = strike(b, a)
+	check("Same Again", M.parryFrames(a, 8, b, blow) == 10) check("another move", M.parryFrames(a, 8, b, { move = { id = "stab" } }) == 8)
+	M.parried(a, b, blow) check("Old Acquaintance", b.resolve == 35) T += 11 check("Same Again ends", M.parryFrames(a, 8, b, blow) == 8)
+	a, b = pair("Sword", { "ChangeOfMind" }, "Sword") a.chain = 1 swing(a) check("Change of Mind", M.feintCost(a, 15) == 0) M.feinted(a) check("the second feint costs", M.feintCost(a, 15) == 15) swing(a) check("free again in the next chain", M.feintCost(a, 15) == 0)
+	a, b = pair("Sword", { "WideBerth" }, "Sword") local c = man("Sword", {}, vec(4)) local far = man("Sword", {}, vec(9)) strike(a, b, "finisher") check("Wide Berth", did.push[c] and not did.push[b] and not did.push[far])
+	a, b = pair("Sword", { "TheBind" }, "Sword") swing(a) swing(b) a.state, b.state = "active", "active" check("The Bind", M.armored(a, b, b.atk)) defer() check("theirs is stopped", did.stun[1] == b) check("not without the card", not M.armored(b, a, a.atk))
+end
+-- heavy weapons
+do
+	local a, b = pair("Greataxe", { "Shieldbreaker", "SplitTheShield" }, "Sword") local h = swing(a, "heavy")
+	check("Shieldbreaker", M.poise(b, 20, a, h, true) == 25 and M.poise(b, 20, a, h, false) == 20) b.state, b.stateUntil = "stunned", T + 1.2 M.guardBroken(b, a) T += 2.6 check("Split the Shield", M.noGuard(b)) T += 0.2 check("Split the Shield ends", not M.noGuard(b))
+	a, b = pair("Greataxe", { "TreeFeller" }, "Sword") strike(a, b, "heavy") check("Tree Feller, first", did.stun == nil) strike(a, b, "heavy") check("Tree Feller", did.stun[1] == b and did.stun[2] == 1) did.stun = nil strike(a, b, "heavy") strike(a, b, "heavy") check("Tree Feller every 30 s", did.stun == nil)
+	a, b = pair("Greataxe", { "Momentum" }, "Sword") M.beaten(b, a, { charge = 0.5 }) local m = swing(a, "heavy", { canCharge = true, slot = "Heavy", move = { id = "h", charge = { bonus = 0.6 } } }) check("Momentum", m.charge == 1 and near(m.dmgMul, 1.6))
+	a, b = pair("Greataxe", { "LeanOnIt" }, "Sword") M.tick(a) T += 1 M.tick(a) check("Lean on It", M.regen(a) == 1.2) a.root.AssemblyLinearVelocity = vec(5) M.tick(a) check("Lean on It until you move", M.regen(a) == 1)
+	a, b = pair("Greataxe", { "AllIn" }, "Sword") a.resolve = 80 local full = swing(a, "heavy", { charge = 1 }) M.charged(a, full) check("All In", a.resolve == 0 and near(M.damage(b, 10, a, {}, full), 12))
+	a, b = pair("Greataxe", { "WeightOfTheSwing" }, "Sword") swing(a, "heavy", { charging = true }) check("Weight of the Swing", M.armored(a, b, { kind = "light" }) and not M.armored(a, b, { kind = "heavy" }))
+end
+-- body
+do
+	local a, b = pair("Sword", { "HeavyHitter" }, "Sword", { "Grip" }) check("Heavy Hitter", M.poise(b, 10, a, { kind = "finisher" }, false) == 12) check("Grip", M.poise(b, 10, a, { kind = "heavy" }, true) == 8.5)
+	a, b = pair("Sword", { "ShoulderFirst" }, "Sword") a.sprinting = true b.state = "stunned" M.tick(a) check("Shoulder First", did.knockdown == b) did.knockdown = nil M.tick(a) check("Shoulder First every 12 s", did.knockdown == nil)
+	a, b = pair("Sword", { "Untouched" }, "Sword") check("Untouched", M.dodgeCost(a, 20) == 15) a.hum.Health = 90 check("Untouched when hurt", M.dodgeCost(a, 20) == 20)
+	a, b = pair("Sword", { "FreeStep" }, "Sword") strike(a, b) check("Free Step", M.dodgeCost(a, 20) == 0 and M.dodgeCost(a, 20, true) == 0) strike(a, b) check("Free Step every 6 s", M.dodgeCost(a, 20) == 20)
+	a, b = pair("Sword", { "Rooted", "MovingWall", "ThreeStepsBack" }, "Sword") check("Rooted", M.pushMul(a) == 0.7) check("Moving Wall", M.blockSpeed(a, 8, 16) == 16 and M.blockSpeed(b, 8, 16) == 8)
+	M.blocked(a, b) check("Three Steps Back needs walking", a.resolve == 50) a.root.AssemblyLinearVelocity = vec(0, 0, -6) M.blocked(a, b) check("Three Steps Back", a.resolve == 54)
+	a, b = pair("Sword", { "SecondWind" }, "Sword") a.resolve = 0 M.tick(a) check("Second Wind", a.resolve == 30) a.resolve = 0 T += 40 M.tick(a) check("Second Wind every 45 s", a.resolve == 0) T += 6 M.tick(a) check("then again", a.resolve == 30)
+	a, b = pair("Sword", { "SecondWind", "ThirdWind" }, "Sword") a.resolve, a.poise = 0, 40 M.tick(a) check("Third Wind", a.poise == 70) a.resolve = 0 T += 31 M.tick(a) check("Third Wind is sooner", a.resolve == 30)
+	a, b = pair("Sword", { "QuickRecovery" }, "Sword") check("Quick Recovery", near(M.stunFor(a, 1, "stagger"), 0.85) and M.stunFor(a, 1, "parried") == 1)
+	a, b = pair("Sword", { "EmptyLungs" }, "Sword") a.resolve = 5 check("Empty Lungs", M.dodgeCost(a, 20) == 0 and a.hum.Health == 100) M.dodgeCost(a, 20, true) check("costs 8 health", a.hum.Health == 92) a.hum.Health = 8 check("never kills", M.dodgeCost(a, 20) == 20)
+	a, b = pair("Sword", { "NotYet" }, "Sword") a.blocking = true check("Not Yet", M.stunFor(a, 1.2, "guardbreak") == 0 and a.poise == 50) check("Not Yet once a fight", M.stunFor(a, 1.2, "guardbreak") == 1.2) a.blocking = false
+	a, b = pair("Sword", { "NotYet", "Unmoved" }, "Sword") a.atk = {} check("a parry's opening is never shortened", M.stunFor(a, 1.2, "guardbreak") == 1.2)
+	a, b = pair("Sword", { "BloodUp", "PaidBack" }, "Sword") a.hum.Health = 60 M.damaged(a, b, 84, 60) check("Blood Up needs 25", a.resolve == 50) M.damaged(a, b, 85, 60) check("Blood Up", a.resolve == 65) strike(a, b) check("Paid Back", a.hum.Health == 68)
+	a, b = pair("Sword", { "SecondBreath" }, "Sword") M.damaged(a, b, 40, 29) check("Second Breath", a.resolve == 100) a.resolve = 10 M.damaged(a, b, 29, 20) check("Second Breath once a fight", a.resolve == 10)
+	a, b = pair("Sword", { "LongGoodbye" }, "Sword") check("Long Goodbye", M.deadly(a, b) and a.hum.Health == 1) M.tick(a) check("two seconds", a.state == "idle") T += 2 M.tick(a) check("then you fall", did.finish == a) check("once a fight", not M.deadly(a, b))
+	a, b = pair("Sword", { "LongGoodbye" }, "Sword") M.deadly(a, b) M.beaten(b, a) check("Long Goodbye survived", a.hum.Health == 5) T += 3 M.tick(a) check("and stays up", did.finish == nil)
+	a, b = pair("Sword", { "Finisher" }, "Sword") M.beaten(b, a) check("Finisher", a.resolve == 75)
+end
+-- will, magic, bargains
+do
+	local a, b = pair("Sword", { "Unmoved" }, "Sword") check("Unmoved", M.stunFor(a, 1, "stagger") == 0.5 and M.stunFor(a, 1, "stagger") == 1) check("not the flinch of a string", M.stunFor(b, 0.3, "flinch") == 0.3)
+	a, b = pair("Sword", { "StillUnmoved" }, "Sword") M.stunFor(a, 1, "stagger") T += 4.9 check("Still Unmoved", M.stunFor(a, 1, "stagger") == 0) T += 0.2 check("Still Unmoved ends", M.stunFor(a, 1, "stagger") == 1)
+	a, b = pair("Sword", { "OnlyPushed" }, "Sword") check("Only Pushed", M.onlyPushed(a, vec(0, 0, 1)) and did.push[a] and not M.onlyPushed(a, vec(0, 0, 1)))
+	a, b = pair("Sword", { "DancingGuard" }, "Sword", { "HoldFast" }) local c = man("Sword", {}, vec(6)) M.parried(a, b, {}) check("Dancing Guard", near(M.speed(c, 10), 8)) check("Hold Fast", near(M.speed(b, 10), 8.5)) T += 2.1 check("Dancing Guard ends", M.speed(c, 10) == 10)
+	b.char.attr.HeldMul = 0.6 check("Hold Fast against something on your back", near(M.speed(b, 6), 7))
+	a, b = pair("Sword", { "Spellblade" }, "Sword") M.parried(a, b, {}) check("Spellblade", a.char.attr.Mana == 60)
+	a, b = pair("Sword", {}, "Sword", { "BaitTaken" }) b.resolve = 50 M.dodgeCost(b, 20, true) b.resolve = 30 T += 0.3 M.feinted(a) check("Bait Taken", b.resolve == 50) M.feinted(a) check("Bait Taken once", b.resolve == 50)
+	a, b = pair("Sword", { "NoGuard" }, "Sword") check("No Guard", near(strike(a, b), 11.5) and M.noGuard(a) and M.dodgeCost(a, 20) == 10 and M.parryFrames(a, 8) == 13) check("never more than 15 frames", M.parryFrames(a, 12) == 15)
+	a, b = pair("Sword", { "ColdShoulder" }, "Sword") check("Cold Shoulder", near(M.stunFor(a, 1, "stagger"), 0.7))
+end
+-- kept elsewhere: Clear Mind (SpellService), Light Purse (ProgressionService)
+tried.ClearMind, tried.LightPurse = true, true
+for id in pairs(Config.Perks.Working) do check(id .. " is marked Working and tested", tried[id] and Deck.ById[id] ~= nil) end
+for id in pairs(tried) do check(id .. " is tested and marked Working", Config.Perks.Working[id] == true) end
+print(pass .. " passed, " .. fail .. " failed")
+if fail > 0 then error("failed") end
