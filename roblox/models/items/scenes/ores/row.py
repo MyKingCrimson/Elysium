@@ -28,7 +28,7 @@ if __name__=='__main__':
     for n in A[4].split(','):
         ob=put(n,(0,0,0),14,'whole',1,3); bpy.context.view_layer.update(); c=[o.matrix_world@v.co for o in ob for v in o.data.vertices]; lo=min(v.x for v in c); hi=max(v.x for v in c); top=max(v.z for v in c); H=max(H,top)
         for o in ob: o.matrix_world=Matrix.Translation((x-lo,0,0))@o.matrix_world
-        m=x+(hi-lo)/2; spots[n]=(m,top); lamp((m-.2,-1.2,.7),'#'[1:]+GC[n],(30 if n in('Coal','Iron','Lead') else 45+22*(hi-lo)),.5) if n not in('Coal','Iron','Lead') else None; x+=hi-lo+1.6
+        m=x+(hi-lo)/2; spots[n]=(m,top); lamp((m-.2,-1.2,.7),'#'[1:]+GC[n],(30 if n.rstrip('B') in('Coal','Iron','Lead') else 45+22*(hi-lo)),.5) if n.rstrip('B') not in('Coal','Iron','Lead') else None; x+=hi-lo+1.6
     wide=x-.6; hall(0,wide,10)
     area((wide*.2,-16,H+13),(wide*.5,0,H*.35),'ffd9ae',wide*190,9); area((wide*.9,-6,H+9),(wide*.5,2,H*.4),'86a4ff',wide*110,8); area((wide*.5,8,H+8),(wide*.5,-2,2),'9fb6ff',wide*70,wide*.5)
     cam=bpy.data.objects.new('c',bpy.data.cameras.new('c')); sc.collection.objects.link(cam); sc.camera=cam; cam.data.type='ORTHO'; W_=wide+1.6; cam.data.ortho_scale=W_; aim=Vector((wide/2,0,H*.5-.1)); cam.location=aim+Vector((0,-70,11)); cam.rotation_euler=(aim-cam.location).to_track_quat('-Z','Y').to_euler()

@@ -538,7 +538,9 @@ FIRE = {k: v for k, v in FIRE.items() if v[0]}
 
 
 def vein(name: str) -> list:
-    make = VEINS[name]
+    import ores_second as second
+    first = name in VEINS
+    make, fires = (VEINS if first else second.VEINS)[name], FIRE if first else second.FIRE
     P.FIRE = None
     P.GLEAM = (1.0, 1.0, 8.1, 0.36)  # platinum: across the head of the tallest tower
     stone, ore, light, cracks = make()
@@ -547,15 +549,16 @@ def vein(name: str) -> list:
     for o in S._flat(light[-1:]):  # a small coal of light deep between the stones, never a plate
         c = sum((v.co for v in o.data.vertices), Vector()) / len(o.data.vertices)
         o.data.transform(Matrix.Translation(c + Vector((0, 0.25, -0.05))) @ Matrix.Diagonal((0.42, 0.42, 0.8, 1)) @ Matrix.Translation(-c))
-    if name in FIRE:
-        reach, in_ore, on_stone = FIRE[name]
-        P.FIRE = {"at": (0.0, -0.4, 0.15), "reach": reach * top, "wide": 1.6 + 0.30 * top, "hex": GLOW_COLOR[name], "ore": in_ore, "stone": on_stone, "period": APART}
+    if name in fires:
+        reach, in_ore, on_stone = fires[name]
+        P.FIRE = {"at": second.LIGHT_AT.get(name, (0.0, -0.4, 0.15)), "reach": reach * top, "wide": 1.6 + 0.30 * top, "hex": GLOW_COLOR.get(name) or GLOW_COLOR[name[:-1]], "ore": in_ore, "stone": on_stone, "period": APART, "facing": name in second.FACING}
     lines = seams(list(stone) + [p for k in "ABC" for p in ore[k]], cracks, 0.075 + 0.003 * top) if "Wall" in name else splits(ore, top)
     return list(stone) + [p for k in "ABC" for p in on(ore[k], k)] + on(light, "Glow") + [shifted(on(lines, "Crack"), (2 * APART, 0, 0))] + shifted(on(broken(make, "Wall" in name), "Broken"))
 
 
-ITEMS = {"Vein" + name: partial(vein, name) for name in VEINS}
+SECOND = ("Coal", "Copper", "Iron", "Lead", "Silver", "ColdIron", "Gold", "Amethyst", "Sapphire", "Obsidian", "Emerald", "Ruby")  # ores_second.py has one more shape for these
+ITEMS = {"Vein" + name: partial(vein, name) for name in (*VEINS, *(n + "B" for n in SECOND))}
 MAP_SIZE = {name: 512 for name in ITEMS} | {f"Vein{n}": 1024 for n in ("Mithral", "Adamante", "GlacialObsidian", "Diamond", "Platinum")}
-S.EMISSIVE.update({"Vein" + _name for _name in FIRE} | {"VeinPlatinum"})
+S.EMISSIVE.update({"Vein" + _name for _name in FIRE} | {f"Vein{_name}B" for _name in SECOND if _name in FIRE})
 for _name in ITEMS:
     S.CAGE_OF[_name] = 0.02

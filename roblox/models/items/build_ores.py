@@ -2,7 +2,7 @@
 
 Purpose: what was baked aside (ores.APART) or drawn large (ore_goods.SMALL) is moved home before export, so all meshes of a vein share one origin.
 Dependencies: build.py's workshop (sculpt.py, forge.py), ores.py, ore_goods.py, smithy.py.
-Usage: python build_ores.py <out-dir> <Name,Name|all|goods|smithy>   writes <Name>.fbx, <Name>_<Map>.png and <Name>.sizes.json
+Usage: python build_ores.py <out-dir> <Name,Name|all|goods|smithy> [picture size, for a quick look]   writes <Name>.fbx, <Name>_<Map>.png and <Name>.sizes.json
 (per mesh: triangles, size and middle in studs; Blender axes: x right, y back, z up).
 """
 from __future__ import annotations
@@ -40,7 +40,7 @@ def main() -> None:
         forge.reset()
         P.FIRE = None  # only ores.vein() lights one
         item = S.finish(name, items[name]())
-        S.bake(item, out, (O.MAP_SIZE | G.MAP_SIZE | W.MAP_SIZE)[name])
+        S.bake(item, out, int(sys.argv[3]) if len(sys.argv) > 3 else (O.MAP_SIZE | G.MAP_SIZE | W.MAP_SIZE)[name])
         objects = forge.split_meshes(item)
         for o in list(S.bpy.data.objects):  # helpers of ore_goods.GOODS()
             if o not in objects:

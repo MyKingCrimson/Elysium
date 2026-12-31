@@ -4,6 +4,7 @@ sys.path.insert(0,'/home/user/Elysium/roblox/models/items'); from pathlib import
 import re,os; src=open('/home/user/Elysium/roblox/models/items/ores.py').read(); GC=dict(re.findall(r'"(\w+)": "([0-9A-F]{6})"',src[src.index('GLOW_COLOR = '):]))
 bpy.ops.wm.read_factory_settings(use_empty=True); sc=bpy.context.scene; sc.render.engine='CYCLES'
 out,yaw,mode,names=sys.argv[1],float(sys.argv[2]),sys.argv[3],sys.argv[4].split(',')
+GC.update({k+'B':v for k,v in list(GC.items())})
 EM=[1.2]
 lin=lambda h:[(int(h[i:i+2],16)/255)**2.2 for i in(0,2,4)]
 def mat(n,D='/tmp/or2'):
@@ -20,7 +21,7 @@ def put(n,at=(0,0,0),yaw=0,mode='whole',scale=1,power=None):
     bpy.ops.object.select_all(action='DESELECT'); bpy.ops.import_scene.fbx(filepath=f'/tmp/or2/Vein{n}.fbx'); obs=[o for o in bpy.context.selected_objects if o.type=='MESH']; keep=[]; M=mat('Vein'+n)
     for o in obs:
         k=o.name.split('.')[0].partition('_')[2]
-        if not {'whole':k not in('Broken','Crack'),'crack':k!='Broken','split':k not in('Broken','A'),'broken':k=='Broken'}[mode] or (k=='Glow' and mode=='whole' and n in('Coal','Iron','Lead','CopperWall','CopperWallShort','IronWall')): bpy.data.objects.remove(o); continue
+        if not {'whole':k not in('Broken','Crack'),'crack':k!='Broken','split':k not in('Broken','A'),'broken':k=='Broken'}[mode] or (k=='Glow' and mode=='whole' and n in('Coal','Iron','Lead','CoalB','IronB','LeadB','CopperWall','CopperWallShort','IronWall')): bpy.data.objects.remove(o); continue
         o.data.materials.clear(); o.data.materials.append(glow(GC[n],power or (1 if mode=='whole' else 3)) if k in('Glow','Crack') else M)
         o.matrix_world=Matrix.Translation(at)@Matrix.Rotation(math.radians(yaw),4,'Z')@Matrix.Scale(scale,4)@o.matrix_world; keep.append(o)
     return keep
