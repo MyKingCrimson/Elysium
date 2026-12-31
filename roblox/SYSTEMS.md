@@ -292,6 +292,13 @@ Seven mines as walked places (`roblox/mines/`). Until a model lies in `ServerSto
 | `FallRescue` | `ServerScriptService` | started by `MineWorks`; brings back whoever falls under the ground outside mines, dive places and the sea below; numbers in `MineConfig.Fall` |
 | `MineView` | `StarterPlayerScripts` | light, mist, lamps by `Quality`, movements, the lamp key (L, DPadDown) |
 
+Second round, Dec 31 evening: `install/touch_mines.lua` (after `finish_mines`, runs once, changes nothing the second time). What it settles:
+- `Data` entries of `day` may carry `colour = { r, g, b }` and `soft = true` (no shadow). Emerald's second day light and Sapphire's vein places were set by hand; `tools/mines/lua.py` does not know them, so put them back after a new run.
+- `InCave` on the player keeps the open sea away: `DiveService` and `DiveClient` ask it before `Sea.covers`, which has no height. Without it whoever walked below the coast drowned in the dry.
+- On a way down `MinePlace` sets the character's `Below = "Way"` at the top, not at depth: `BelowServer` kills whoever is under -500 without it and may look first.
+- `MineView.seaLook` takes from `Below.Look` only what is there and keeps its own value for the rest.
+- `MouthFence` in `MineModels.AxholmGallery` closes the open end above the sea; it goes when the map's winch hall stands. Old lead lumps lie in `ServerStorage.MineGroundBackup.LeadLumps`.
+
 - A mouth: the map puts a part named `<Site>Mouth` into `ElysiumMap.Locations` (front looks out), or a line goes into `MineConfig.Places`. Without one the mine lies in the deep grid behind its old entrance.
 - Fitted places: `install/fit_ground.lua` cuts each mine's opening out of the ground plates (originals in `ServerStorage.MineGroundBackup`, `UNDO = true` puts them back) and leaves `Ground.Mine_<Site>`; that mine then stands on `MineConfig.Spots` and ignores the mouth. Both are written by `build.py` from `tools/mines/sites.py`. Fitted: all seven. For the Delve it also opens Hearthholm's mine door: `HB_mine__earth` and `HB_mine__plain` are swapped for their open versions and the end stop goes (`DOORS` in `mines/fit-template.lua`; clones carry the tag `MineDoor_<Site>`, undo restores).
 - Ground tools (no Studio): `tools/mines/ground/` reads a saved place, measures heights, runs the cut and checks that no hole is left. When the ground under a mine changes: `readplace.py`, `heights.py`, `game.py`, `trial.py`, `cover.py`.

@@ -193,10 +193,10 @@ function P.watch()
 				if root then
 					local id, near = P.siteAt(root.Position)
 					local low = root.Position.Y < G.Join.Under
-					if id then -- whoever goes down on foot may be deeper than the old end of the world
+					if id then -- on a way down the mark comes at its top: the sea's guard kills whoever is deep without it, and it may look first
 						local char = player.Character :: Model
-						if root.Position.Y < -300 and not char:GetAttribute("Below") then char:SetAttribute("Below", "Way") end
-						if root.Position.Y > -200 and char:GetAttribute("Below") then char:SetAttribute("Below", nil) end
+						if (G.Joins[id] or root.Position.Y < -300) and not char:GetAttribute("Below") then char:SetAttribute("Below", "Way") end
+						if root.Position.Y > -200 and not G.Joins[id] and char:GetAttribute("Below") then char:SetAttribute("Below", nil) end
 					elseif low and mine[player] then
 						mine[player] = nil
 						player:SetAttribute("InCave", "Below") -- no weather and no open sea under the continent

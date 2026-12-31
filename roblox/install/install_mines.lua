@@ -524,10 +524,10 @@ function P.watch()
 				if root then
 					local id, near = P.siteAt(root.Position)
 					local low = root.Position.Y < G.Join.Under
-					if id then -- whoever goes down on foot may be deeper than the old end of the world
+					if id then -- on a way down the mark comes at its top: the sea's guard kills whoever is deep without it, and it may look first
 						local char = player.Character :: Model
-						if root.Position.Y < -300 and not char:GetAttribute("Below") then char:SetAttribute("Below", "Way") end
-						if root.Position.Y > -200 and char:GetAttribute("Below") then char:SetAttribute("Below", nil) end
+						if (G.Joins[id] or root.Position.Y < -300) and not char:GetAttribute("Below") then char:SetAttribute("Below", "Way") end
+						if root.Position.Y > -200 and not G.Joins[id] and char:GetAttribute("Below") then char:SetAttribute("Below", nil) end
 					elseif low and mine[player] then
 						mine[player] = nil
 						player:SetAttribute("InCave", "Below") -- no weather and no open sea under the continent
@@ -1413,9 +1413,14 @@ local function air(): Atmosphere? return Lighting:FindFirstChildOfClass("Atmosph
 local function seaLook(): any
 	local own = ReplicatedStorage:FindFirstChild("Below")
 	local ok, B = pcall(function() return own and own:IsA("ModuleScript") and (require(own) :: any).Look end)
-	if ok and B then return { ambient = B.Ambient, exposure = B.Exposure, shine = B.Shine, density = B.Density, haze = B.Haze, mist = B.Mist, far = B.MistFar } end
 	local l = G.Join.Look
-	return { ambient = rgb(l.ambient), exposure = l.exposure, shine = l.shine, density = l.density, haze = l.haze, mist = rgb(l.mist), far = rgb(l.far) }
+	local look = { ambient = rgb(l.ambient), exposure = l.exposure, shine = l.shine, density = l.density, haze = l.haze, mist = rgb(l.mist), far = rgb(l.far) }
+	if ok and B then -- what the sea does not name keeps our own value: one missing name stopped all light in the mines
+		for key, name in pairs({ ambient = "Ambient", exposure = "Exposure", shine = "Shine", density = "Density", haze = "Haze", mist = "Mist", far = "Far" }) do
+			if B[name] ~= nil then look[key] = B[name] end
+		end
+	end
+	return look
 end
 local SEA: any = nil
 
@@ -1803,7 +1808,8 @@ local function day(v: View)
 		p.CFrame = CFrame.lookAt(a, b, Vector3.xAxis)
 		local s = Instance.new("SpotLight")
 		s.Face, s.Angle, s.Range, s.Brightness = Enum.NormalId.Front, d.angle, 60, 2.4 * d.e
-		s.Color, s.Shadows = Color3.fromRGB(214, 226, 240), quality() >= 2
+		local c = d.colour or { 214, 226, 240 }
+		s.Color, s.Shadows = Color3.fromRGB(c[1], c[2], c[3]), not d.soft and quality() >= 2
 		s.Parent = p
 		p.Parent = v.home
 	end
