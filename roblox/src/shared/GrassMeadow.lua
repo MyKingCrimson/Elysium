@@ -258,9 +258,23 @@ end
 -- A place may bring its own drawn map of patches, so ground and grass agree: ReplicatedStorage.MeadowMap (art style thread),
 -- at(x, z) -> "earth" | "path" | "dry" | "moss" | "grass", strength 0..1; nil where it has nothing to say.
 local mapAt = nil
+-- Every area of that map also names its tones (its AREAS): earth, dry, moss and grass there take them, so a new region needs
+-- nothing here. Brewham was matched by eye in the game and liked by the owner (Dec 31): it keeps its own MIX, and is the measure.
+local LAND = {}
+local MEASURE = { 96, 106, 58 } -- Brewham's grass tone, and what its blades come to before the mesh's own shade:
+local BLADE = { 107, 117, 65 }
 function Meadow.setMap(m)
 	mapAt = if type(m) == "table" and type(m.at) == "function" then m.at else nil
+	table.clear(LAND)
+	for _, a in if mapAt and type(m.AREAS) == "table" then m.AREAS else {} do
+		local t = a.tones
+		if a.name == "Brewham" or not (t and t.earth and t.dry and t.moss and t.grass) then continue end
+		table.insert(LAND, { x = a.x, z = a.z, r = a.r, earth = rgb(t.earth[1], t.earth[2], t.earth[3]), straw = rgb(t.dry[1], t.dry[2], t.dry[3]),
+			moss = rgb(t.moss[1], t.moss[2], t.moss[3]), bare = a.bare, dry = a.dry, rough = 0.5,
+			grass = Color3.new(t.grass[1] / MEASURE[1] * BLADE[1] / 255, t.grass[2] / MEASURE[2] * BLADE[2] / 255, t.grass[3] / MEASURE[3] * BLADE[3] / 255) })
+	end
 end
+Meadow.LAND = LAND
 do
 	local inst = ReplicatedStorage:FindFirstChild("MeadowMap")
 	if not inst then
@@ -418,7 +432,23 @@ function Meadow.spot(x, y, z, groundKind)
 			addMix(q, k)
 		end
 	end
-	local open = (1 - 0.75 * kept) * (1 - shade) * (1 - 0.8 * c.fresh)
+	local mr, mg, mb = MOSS.R, MOSS.G, MOSS.B
+	local tended = kept -- how far the hand of people smooths the patches out; round a drawn town the land still shows through
+	for _, q in LAND do -- the drawn regions do not overlap
+		local dx, dz = x - q.x, z - q.z
+		local d2 = dx * dx + dz * dz
+		if d2 < q.r * q.r then
+			local k = 1 - ss(q.r - 80, q.r, math.sqrt(d2))
+			scaleMix(1 - k)
+			addMix(q, k)
+			mr += (q.moss.R - mr) * k mg += (q.moss.G - mg) * k mb += (q.moss.B - mb) * k
+			tended = kept * (1 - 0.65 * k)
+			local kg = 0.7 * k * (1 - 0.6 * shade) -- the rest stays the land's own play of greens
+			r += (q.grass.R - r) * kg g += (q.grass.G - g) * kg b += (q.grass.B - b) * kg
+			break
+		end
+	end
+	local open = (1 - 0.75 * tended) * (1 - shade) * (1 - 0.8 * c.fresh)
 	local bare, straw, tuft = Meadow.patch(x, z, mixed.bare, mixed.dry)
 	-- groups of tall dry clumps over a base of ankle-high grass
 	local group = ss(0.1, 0.42, noise(x / 15, z / 15, 26.4) + 0.5 * noise(x / 47, z / 47, 28.2) + 0.25 * (t - 0.5)) * open
@@ -438,12 +468,12 @@ function Meadow.spot(x, y, z, groundKind)
 		end
 	end
 	bare *= open
-	straw *= (1 - 0.55 * kept) * (1 - 0.7 * shade) * (1 - 0.8 * c.fresh)
+	straw *= (1 - 0.55 * tended) * (1 - 0.7 * shade) * (1 - 0.8 * c.fresh)
 	local kd = clamp(straw * 0.72 + 0.16 * tuft * straw, 0, 0.9)
 	r += (mixed.sr - r) * kd g += (mixed.sg - g) * kd b += (mixed.sb - b) * kd
 	if moss > 0 then
 		local km = 0.7 * moss
-		r += (MOSS.R - r) * km g += (MOSS.G - g) * km b += (MOSS.B - b) * km
+		r += (mr - r) * km g += (mg - g) * km b += (mb - b) * km
 	end
 	local ke = 0.88 * bare
 	r += (mixed.er - r) * ke g += (mixed.eg - g) * ke b += (mixed.eb - b) * ke
