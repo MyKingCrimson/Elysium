@@ -12,6 +12,7 @@
 --                      a perfect finish) with a tick that climbs in pitch, then slams the total down
 --   rare finds         a beam of light on the vein, in the grade's colour, for anything Fine or better
 --   a level gained     Mining and Smithing: a ring of light round you, a fanfare and a banner, once
+--   the camera         settles over your shoulder onto the vein while you strike; you can look round it a little
 --
 -- Rules kept (VFX master prompt): Neon off, LightEmission <= 0.3, lights range <= 8 without shadows,
 -- particle counts by the player's Quality (0-3), nothing past CFG.Far studs, gold never used (holy magic's).
@@ -80,10 +81,79 @@ end
 local kick = 0 -- degrees of pitch still to settle
 local fovKick = 0 -- degrees of field of view still to settle
 local appliedFov = 0
+
+-- framing: while you strike, the camera settles over your shoulder onto the vein. You can still look
+-- round it (right mouse drag, right stick, one-finger drag on a phone) inside a few degrees; it drifts
+-- back when you let go. Camera.Mode = "free" in the config leaves the camera alone.
+local UserInputService = game:GetService("UserInputService")
+local lock = nil -- { vein, yaw, pitch, held, t, from }
+local function camCfg() return cfg().Camera or {} end
+function J.lock(vein)
+	if camCfg().Mode == "free" then return end
+	local cam = workspace.CurrentCamera
+	if not (cam and vein and vein.PrimaryPart) then return end
+	if lock and lock.vein == vein then return end
+	lock = { vein = vein, yaw = 0, pitch = 0, held = 0, t = 0, from = cam.CFrame, oldType = lock and lock.oldType or cam.CameraType }
+	cam.CameraType = Enum.CameraType.Scriptable
+end
+function J.unlock()
+	if not lock then return end
+	local cam = workspace.CurrentCamera
+	if cam then cam.CameraType = (lock.oldType == Enum.CameraType.Scriptable) and Enum.CameraType.Custom or lock.oldType end
+	lock = nil
+end
+UserInputService.InputChanged:Connect(function(input, processed)
+	if not lock then return end
+	local K = camCfg()
+	if input.UserInputType == Enum.UserInputType.MouseMovement and UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2) then
+		lock.yaw = math.clamp(lock.yaw - input.Delta.X * 0.25, -K.Yaw, K.Yaw)
+		lock.pitch = math.clamp(lock.pitch - input.Delta.Y * 0.25, -K.Pitch, K.Pitch)
+		lock.held = K.Return
+	elseif input.KeyCode == Enum.KeyCode.Thumbstick2 then
+		lock.yaw = math.clamp(lock.yaw - input.Position.X * 2, -K.Yaw, K.Yaw)
+		lock.pitch = math.clamp(lock.pitch + input.Position.Y * 1.2, -K.Pitch, K.Pitch)
+		lock.held = K.Return
+	elseif input.UserInputType == Enum.UserInputType.Touch and not processed and input.Delta.Magnitude > 4 then
+		lock.yaw = math.clamp(lock.yaw - input.Delta.X * 0.2, -K.Yaw, K.Yaw)
+		lock.pitch = math.clamp(lock.pitch - input.Delta.Y * 0.2, -K.Pitch, K.Pitch)
+		lock.held = K.Return
+	end
+end)
+local function framed(dt)
+	local cam = workspace.CurrentCamera
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	local rock = lock.vein and lock.vein.PrimaryPart
+	if not (cam and root and rock and lock.vein.Parent) then J.unlock() return end
+	local K = camCfg()
+	lock.t += dt
+	lock.held = math.max(0, lock.held - dt)
+	if lock.held <= 0 then -- let go: drift back to the framing
+		local k = math.exp(-dt * 4)
+		lock.yaw *= k
+		lock.pitch *= k
+	end
+	local flat = Vector3.new(rock.Position.X - root.Position.X, 0, rock.Position.Z - root.Position.Z)
+	if flat.Magnitude < 0.1 then flat = root.CFrame.LookVector end
+	local dir = flat.Unit
+	local right = dir:Cross(Vector3.yAxis)
+	local look = rock.Position:Lerp(root.Position, 0.25) + Vector3.new(0, K.LookUp, 0)
+	local pos = root.Position - dir * K.Back + Vector3.yAxis * K.Up + right * K.Side
+	-- look round it: turn the camera about the point it looks at
+	local orbit = CFrame.new(look) * CFrame.Angles(0, math.rad(lock.yaw), 0) * CFrame.fromAxisAngle(right, math.rad(lock.pitch))
+	pos = (orbit * CFrame.new(look):Inverse() * CFrame.new(pos)).Position
+	local goal = CFrame.lookAt(pos, look)
+	local a = math.clamp(lock.t / math.max(0.01, K.Ease), 0, 1)
+	a = reduced() and 1 or a * a * (3 - 2 * a)
+	cam.CFrame = lock.from:Lerp(goal, a)
+	if a >= 1 then lock.from = cam.CFrame end
+end
+
 function J.camera(dt)
 	local cam = workspace.CurrentCamera
 	if not cam then return end
 	if appliedFov ~= 0 then cam.FieldOfView -= appliedFov appliedFov = 0 end
+	if lock then framed(dt) end
 	if reduced() then kick, fovKick = 0, 0 return end
 	if kick > 0.001 then
 		cam.CFrame = cam.CFrame * CFrame.Angles(math.rad(kick), 0, 0)
@@ -261,6 +331,7 @@ end)
 
 function J.hud(active)
 	local h = buildHud()
+	if active then J.lock(active.vein) else J.unlock() end
 	if not active then
 		h.frame.Visible = false
 		h.lastCombo, h.lastTier = 0, 0

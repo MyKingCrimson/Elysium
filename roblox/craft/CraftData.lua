@@ -486,9 +486,9 @@ function D.ringOff(spot, t)
 	return math.abs(u - math.floor(u + 0.5)) * P
 end
 
-function D.critChance(level)
+function D.critChance(level, heat)
 	local J = C.Mining.Active.Juice
-	return math.min(J.CritMax, J.CritBase + J.CritPerLevel * (level or 1))
+	return math.min(J.CritMax, J.CritBase + J.CritPerLevel * (level or 1)) + (J.CritPerHeat or 0) * (heat or 0)
 end
 
 -- where a drifting spot is at time t (shared so the client draws what the server checks)

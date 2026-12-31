@@ -281,13 +281,24 @@ local function newSpot(s)
 	S.fire(s.player, "Spot", s.vein, s.spot, s.combo, s.v.hp, s.v.maxHp)
 end
 
+-- [MiningJuice] the heat of the last vein you broke, for the next one
+local carry = {} -- [player] = { tier, at }
+local function carried(player)
+	local c = carry[player]
+	carry[player] = nil
+	local J = C.Mining.Active.Juice
+	if not c or os.clock() - c.at > J.CarrySeconds then return 0 end
+	return J.Heat[math.max(1, c.tier)].combo -- one step cooler (Heat is 1-based, tiers 0-based)
+end
+game:GetService("Players").PlayerRemoving:Connect(function(p) carry[p] = nil end)
+
 local function startActive(player, vein, best)
 	local A = C.Mining.Active
 	local oreId = vein:GetAttribute("Ore")
 	local v = prog(player, vein:GetAttribute("VeinId"))
 	v.maxHp = v.maxHp or C.Ores[oreId].hp * A.HpMult
 	v.hp = v.hp or v.maxHp
-	local s = { player = player, vein = vein, mode = "active", alive = true, combo = 0, lastHit = 0, lastAct = os.clock(),
+	local s = { player = player, vein = vein, mode = "active", alive = true, combo = carried(player), lastHit = 0, lastAct = os.clock(),
 		v = v, rng = Random.new(), ores = 0, perfects = 0, crits = 0, best = 0, lastPerfect = false, lag = nil } -- [MiningJuice]
 	sessions[player] = s
 	local _, _, char = rootOf(player)
@@ -358,6 +369,7 @@ local function breakActive(player, s) -- [MiningJuice] every bonus is a line of 
 	if got < n then S.notify(player, "Your pack is full: some ore was left behind.") end
 	s.ores += got
 	deplete(player, vein, s.v)
+	carry[player] = { tier = tier, at = os.clock() }
 	S.fire(player, "ActiveBreak", vein, loot, { lines = lines, total = got, xp = xp, heat = tier, best = s.best, perfects = s.perfects, crits = s.crits })
 	stop(player, "")
 end
@@ -412,7 +424,7 @@ function M.hit(player, vein, point, ct) -- [MiningJuice] ct = when the player st
 	local perfect, crit = false, false
 	if onSpot then
 		perfect = #times == 1 and D.ringOff(spotHit, at) <= J.Perfect
-		crit = s.rng:NextNumber() < D.critChance(S.level(player, "Mining"))
+		crit = s.rng:NextNumber() < D.critChance(S.level(player, "Mining"), D.heatOf(s.combo))
 		dmg = power * A.SpotDamage * D.comboMult(s.combo)
 		if perfect then dmg *= J.PerfectMult s.perfects += 1 end
 		if crit then dmg *= J.CritMult s.crits += 1 end

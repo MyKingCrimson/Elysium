@@ -21,24 +21,29 @@ function block(s, start, end, b, f) { // replace from start up to (not including
 
 const P = {};
 
-P['CraftConfig.lua'] = (s, f) => after(s, '\t\tIdleReset = 6, -- s without a strike: the minigame ends\n', `		-- [MiningJuice] how the minigame feels and pays (all proposed)
+P['CraftConfig.lua'] = (s, f) => after(oreXp(s, f), '\t\tIdleReset = 6, -- s without a strike: the minigame ends\n', `		-- [MiningJuice] how the minigame feels and pays (all proposed)
 		Juice = {
 			RingPeriod = 1.1, -- s: a ring closes on the soft spot this often
 			Perfect = 0.12, -- s either side of the close that counts as PERFECT (judged by the server)
 			LagJitter = 0.08, -- s: how far a strike's own time may stray from the player's usual delay
 			PerfectMult = 1.6, PerfectCombo = 2, -- a perfect hits this much harder and adds this much combo
-			CritBase = 0.04, CritPerLevel = 0.0015, CritMax = 0.2, CritMult = 2, -- crit chance = base + level x per, at most max
-			-- heat: from this combo on. ore = extra ore when the vein breaks, xp = mining xp multiplier,
-			-- gem = one sure roll on the cave's gem table. color = an ElysiumTheme token
+			CritBase = 0.04, CritPerLevel = 0.0015, CritMax = 0.2, CritMult = 2, CritPerHeat = 0.02, -- crit chance = base + level x per (at most max), + per heat step
+			-- heat: from this combo on. ore = extra ore when the vein breaks, xp = mining xp multiplier (kept at 1: the
+			-- progression bands, 31 Dec), gem = one sure roll on the cave's gem table. color = an ElysiumTheme token.
+			-- Heat also raises the crit chance (CritPerHeat) and carries to your next vein, one step cooler (CarrySeconds).
 			Heat = {
 				{ combo = 0, name = "Cold", ore = 0, xp = 1, gem = false, color = "Ink" },
-				{ combo = 3, name = "Warm", ore = 1, xp = 1.1, gem = false, color = "Alarm" },
-				{ combo = 6, name = "Hot", ore = 2, xp = 1.25, gem = false, color = "Wine" },
-				{ combo = 10, name = "Blazing", ore = 3, xp = 1.5, gem = true, color = "Tide" },
+				{ combo = 3, name = "Warm", ore = 0, xp = 1, gem = false, color = "Alarm" },
+				{ combo = 6, name = "Hot", ore = 1, xp = 1, gem = false, color = "Wine" },
+				{ combo = 10, name = "Blazing", ore = 2, xp = 1, gem = true, color = "Tide" },
 			},
-			PerfectsPerOre = 3, -- every this many perfects on one vein: one more ore
+			CarrySeconds = 12, -- start the next vein within this long of breaking one and its heat carries over, one step cooler
+			PerfectsPerOre = 4, -- every this many perfects on one vein: one more ore
 			FinishOre = 1, -- the blow that breaks the vein was perfect: one more ore
 			-- client only
+			-- the camera while you strike: "framed" settles over your shoulder onto the vein (look round it up to Yaw/Pitch degrees,
+			-- it drifts back Return seconds after you let go); "free" leaves the usual camera alone
+			Camera = { Mode = "framed", Back = 7.5, Up = 3.4, Side = 2.2, LookUp = 0.6, Yaw = 40, Pitch = 18, Return = 1.2, Ease = 0.35 },
 			Far = 120, -- studs: no popups, sparks or beams farther from the camera
 			RingFrom = 2.6, RingTarget = 1, -- the closing ring's size, as a share of the soft spot's gui
 			SpotLight = 7, -- studs (master prompt: at most 8)
@@ -58,6 +63,29 @@ P['CraftConfig.lua'] = (s, f) => after(s, '\t\tIdleReset = 6, -- s without a str
 		},
 `, f);
 
+const OREXP = { Coal: 4, Copper: 5, Iron: 6, Lead: 7, Silver: 10, ColdIron: 15, Gold: 18, Amethyst: 22, Sapphire: 25, Obsidian: 26, Emerald: 35, Ruby: 41, Platinum: 59, Diamond: 78, Mithral: 96, Adamante: 131, GlacialObsidian: 175 };
+function oreXp(s, f) { // mining xp per ore, fitted to the progression bands (31 Dec): see juice/XP-RATES.md
+	for (const [ore, xp] of Object.entries(OREXP)) {
+		const re = new RegExp('(\\t' + ore + ' = \\{ name = "[^"]+", lvl = \\d+, xp = )\\d+');
+		const m = s.match(new RegExp(re.source, 'g'));
+		if (!m || m.length !== 1) throw new Error(f + ': ore line not found once: ' + ore);
+		s = s.replace(re, '$1' + xp);
+	}
+	// smelting xp per bar, fitted so forging a 5-bar piece meets the same bands (juice/XP-RATES.md); alloys too
+	const SMELT = { Copper: 6, Lead: 8, Iron: 9, Silver: 11, Steel: 16, ColdIron: 21, Gold: 26, Electrum: 31, CrimsonSteel: 53, Platinum: 106, Mithral: 143, Adamante: 175, Adamantine: 188, GlacialObsidian: 260 };
+	for (const [mat, xp] of Object.entries(SMELT)) {
+		const re = new RegExp('(\\t\\t' + mat + ' = \\{ inputs = \\{[^}]*\\}, lvl = \\d+, xp = )\\d+');
+		const m = s.match(new RegExp(re.source, 'g'));
+		if (!m || m.length !== 1) throw new Error(f + ': smelt line not found once: ' + mat);
+		s = s.replace(re, '$1' + xp);
+	}
+	// AFK veins: about a third of active mining's xp an hour at every level, not half at the top
+	s = rep(s, '\t\tSpeedPerPower = 0.07,', '\t\tSpeedPerPower = 0.03,', f);
+	s = rep(s, 'BaseChance = 0.32, PerLevel = 0.011,', 'BaseChance = 0.32, PerLevel = 0.008,', f);
+	s = rep(s, 'with the slower swing this lands static near 50% of active xp/hour (proposed)', 'with the slower swing this lands static at 30-45% of active xp/hour (31 Dec, juice/XP-RATES.md)', f);
+	return s.replace('--   xp         mining xp per ore (proposed)', '--   xp         mining xp per ore, fitted to the progression bands (31 Dec, juice/XP-RATES.md)');
+}
+
 P['CraftData.lua'] = (s, f) => before(s, '-- where a drifting spot is at time t', `-- [MiningJuice] which heat (0 = Cold) a combo reaches
 function D.heatOf(combo)
 	local H = C.Mining.Active.Juice.Heat
@@ -76,9 +104,9 @@ function D.ringOff(spot, t)
 	return math.abs(u - math.floor(u + 0.5)) * P
 end
 
-function D.critChance(level)
+function D.critChance(level, heat)
 	local J = C.Mining.Active.Juice
-	return math.min(J.CritMax, J.CritBase + J.CritPerLevel * (level or 1))
+	return math.min(J.CritMax, J.CritBase + J.CritPerLevel * (level or 1)) + (J.CritPerHeat or 0) * (heat or 0)
 end
 
 `, f);
@@ -115,6 +143,20 @@ P['CraftServer.lua'] = (s, f) => {
 P['MiningService.lua'] = (s, f) => {
 	// sessions remember perfects, crits, the best combo and the player's usual delay
 	s = rep(s, 'v = v, rng = Random.new(), ores = 0 }', 'v = v, rng = Random.new(), ores = 0, perfects = 0, crits = 0, best = 0, lastPerfect = false, lag = nil } -- [MiningJuice]', f);
+	// heat carries to the next vein
+	s = before(s, 'local function startActive(', `-- [MiningJuice] the heat of the last vein you broke, for the next one
+local carry = {} -- [player] = { tier, at }
+local function carried(player)
+	local c = carry[player]
+	carry[player] = nil
+	local J = C.Mining.Active.Juice
+	if not c or os.clock() - c.at > J.CarrySeconds then return 0 end
+	return J.Heat[math.max(1, c.tier)].combo -- one step cooler (Heat is 1-based, tiers 0-based)
+end
+game:GetService("Players").PlayerRemoving:Connect(function(p) carry[p] = nil end)
+
+`, f);
+	s = rep(s, 'mode = "active", alive = true, combo = 0,', 'mode = "active", alive = true, combo = carried(player),', f);
 	// the strike
 	s = block(s, 'function M.hit(player, vein, point', '---------------------------------------------------------------------------\n-- Entry points', `function M.hit(player, vein, point, ct) -- [MiningJuice] ct = when the player struck, by the server clock as they saw it
 	local s = sessions[player]
@@ -166,7 +208,7 @@ P['MiningService.lua'] = (s, f) => {
 	local perfect, crit = false, false
 	if onSpot then
 		perfect = #times == 1 and D.ringOff(spotHit, at) <= J.Perfect
-		crit = s.rng:NextNumber() < D.critChance(S.level(player, "Mining"))
+		crit = s.rng:NextNumber() < D.critChance(S.level(player, "Mining"), D.heatOf(s.combo))
 		dmg = power * A.SpotDamage * D.comboMult(s.combo)
 		if perfect then dmg *= J.PerfectMult s.perfects += 1 end
 		if crit then dmg *= J.CritMult s.crits += 1 end
@@ -254,6 +296,7 @@ end
 	if got < n then S.notify(player, "Your pack is full: some ore was left behind.") end
 	s.ores += got
 	deplete(player, vein, s.v)
+	carry[player] = { tier = tier, at = os.clock() }
 	S.fire(player, "ActiveBreak", vein, loot, { lines = lines, total = got, xp = xp, heat = tier, best = s.best, perfects = s.perfects, crits = s.crits })
 	stop(player, "")
 end
