@@ -38,8 +38,8 @@ end
 
 -- the weapons' blocks as clip.py knows them: { from, to, half x, half z, steps }; wide = clearance until the turn of the edge is known
 local BLADES = {
-	Greatsword = { { -1.41, -1.19, 0.11, 0.11, 1 }, { -0.95, 0.3, 0.05, 0.05, 3 }, { 0.36, 0.42, 0.05, 0.75, 1 }, { 1.1, 1.15, 0.03, 0.35, 1 }, { 0.6, 5.05, 0.03, 0.18, 10 }, wide = 0.12 },
-	Katana = { { -0.7, 0.25, 0.05, 0.05, 4 }, { 0.3, 0.33, 0.18, 0.18, 1 }, { 0.5, 3.6, 0.03, 0.085, 9 }, wide = 0.06 },
+	Greatsword = { { -1.41, -1.19, 0.11, 0.11, 1 }, { -0.95, 0.3, 0.05, 0.05, 3 }, { 0.36, 0.42, 0.75, 0.05, 1 }, { 1.1, 1.15, 0.35, 0.03, 1 }, { 0.6, 5.05, 0.18, 0.03, 10 }, wide = 0.12 },
+	Katana = { { -0.7, 0.25, 0.05, 0.05, 4 }, { 0.3, 0.33, 0.18, 0.18, 1 }, { 0.5, 3.6, 0.085, 0.03, 9 }, wide = 0.06 },
 	Sword = { { -0.9, 0.15, 0.1, 0.1, 4 }, { 0.18, 0.32, 0.5, 0.1, 1 }, { 0.4, 3.45, 0.17, 0.04, 9 }, wide = 0.08 },
 	Spear = { { -3.4, 4.3, 0.075, 0.075, 18 }, { 4.3, 5.1, 0.17, 0.04, 3 }, wide = 0.05 },
 	Dagger = { { -0.4, 0.2, 0.08, 0.08, 3 }, { 0.25, 1.42, 0.12, 0.03, 6 }, wide = 0.04 },
@@ -130,6 +130,7 @@ local HARD, FLOW, ROUNDS = 9, 0.7, 16 -- how much passing through a body costs, 
 local LEAP = 8 -- what it costs when an elbow travels more than a quarter stud in a frame
 local CALM, MENDS = 4, 16 -- a frame that costs more than this is looked at again, and how many such moments at most
 local TIE = 1 -- how firmly a pose is tied to the one before and after
+local TWIST = 16 -- degrees a frame the wrist may turn the edge while it cuts
 local SUDDEN = 24 -- degrees in one frame that are too sudden for an arm outside a blow
 local STEP = { 0.03, 0.03, 0.03, 4, 4, 0.03, 0.03, 0.03, 2, 2, 2, 2 }
 local DIM = #STEP
@@ -651,23 +652,39 @@ function Choreo:edges(F, N)
 	local wdef = self.wdef
 	-- the edge leads every cut, and lies ready for it in the pause before
 	local double = wdef.EdgeMode == "double"
+	local per = double and 180 or 360
 	local pts = { { 0, 0 } }
 	for _, q in ipairs(self.rolls) do
-		local sum, n, ref = 0, 0, nil
-		for i = math.floor(q.from), math.ceil(q.to) do
-			local a, c, m = F[i], F[i + 1], F[i]
-			local vel = c.root:PointToWorldSpace(c.b.tip) - a.root:PointToWorldSpace(a.b.tip)
-			local v = m.root:VectorToObjectSpace(vel)
-			local ang, sp = KIN.edgeRoll(m.b.axis, m.b.edge, v, double)
-			local per = double and 180 or 360
-			if sp > 0.15 then ref = ref or ang ang = ref + (ang - ref + per / 2) % per - per / 2 sum += ang * sp n += sp end
+		local seen, near = {}, pts[#pts][2]
+		for i = math.max(1, math.floor(q.from)), math.min(N - 1, math.ceil(q.to)) do
+			local a, c, m = F[i - 1], F[i + 1], F[i]
+			local v = m.root:VectorToObjectSpace(c.root:PointToWorldSpace(c.b.tip) - a.root:PointToWorldSpace(a.b.tip)) / 2
+			local ang = KIN.edgeRoll(m.b.axis, m.b.edge, v, double)
+			local sp = (v - m.b.axis * v:Dot(m.b.axis)).Magnitude
+			if sp > 0.15 then
+				ang = near + (ang - near + per / 2) % per - per / 2
+				-- a cut is an arc: the wrist goes on turning the edge along it, a few degrees a frame, most exactly where the blade is fastest
+				table.insert(seen, { i, ang, sp }) near = ang
+			end
 		end
-		local ang = n > 0 and sum / n or 0
-		local last = pts[#pts][2]
-		local per = double and 180 or 360
-		ang = last + (ang - last + per / 2) % per - per / 2
-		if q.a > pts[#pts][1] + 1 then table.insert(pts, { q.a, ang }) end
-		table.insert(pts, { q.b, ang })
+		if #seen > 0 then
+			local want = {}
+			for k, p in ipairs(seen) do want[k] = p[2] end
+			for _ = 1, 200 do -- nearest to every frame's own angle, by the blade's speed, that a wrist can still follow
+				for k, p in ipairs(seen) do p[2] += (want[k] - p[2]) * 0.3 * math.min(1, p[3]) end
+				for k = 2, #seen do
+					local a, b = seen[k - 1], seen[k]
+					local over = math.abs(b[2] - a[2]) - TWIST * (b[1] - a[1])
+					if over > 0 then
+						local share = math.sign(b[2] - a[2]) * over / (a[3] + b[3])
+						a[2] += share * b[3] b[2] -= share * a[3]
+					end
+				end
+			end
+			if q.a > pts[#pts][1] + 1 and q.a < seen[1][1] then table.insert(pts, { q.a, seen[1][2] }) end
+			for _, p in ipairs(seen) do if p[1] > pts[#pts][1] then table.insert(pts, { p[1], p[2] }) end end
+			if q.b > pts[#pts][1] then table.insert(pts, { q.b, pts[#pts][2] }) end
+		end
 	end
 	table.insert(pts, { N + 1, pts[#pts][2] })
 	local rollAt = curve(pts)

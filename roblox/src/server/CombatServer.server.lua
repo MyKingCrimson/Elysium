@@ -434,6 +434,7 @@ end
 function toIdle(f)
 	f.stateUntil, f.stateNext = nil, nil
 	if f.state == "dead" or f.state == "downed" then return end
+	if f.state == "stunned" then f.freedAt = now() end
 	setState(f, "idle")
 	setTell(f, nil)
 	updateSpeed(f)
@@ -679,7 +680,7 @@ local function resolveHit(attacker, target, a, th)
 	-- PARRY: the hit met the deflection inside its window
 	if target.parryAt and not target.customWeapon then
 		local tset = movesetOf(target)
-		local window = (P.Window + (tdef.ParryBonus or (tset and tset.ParryBonus) or 0)) * (HEAVY_KIND[kind] and P.HeavyWindowMul or 1) / FPS
+		local window = ((target.parryFrames or P.Window) + (tdef.ParryBonus or (tset and tset.ParryBonus) or 0)) * (HEAVY_KIND[kind] and P.HeavyWindowMul or 1) / FPS
 		if th >= target.parryAt and th <= target.parryAt + window and facing(target, attacker, P.Arc) then
 			flash(target, "Parry")
 			target.poise = math.min(CFG.MaxPoise, target.poise + P.PoiseRefund)
@@ -697,14 +698,17 @@ local function resolveHit(attacker, target, a, th)
 				stun(attacker, B.GuardBreakStun, "Stunned", "guardbreak", -dir)
 				send("GuardBreak", attacker.char)
 			else
-				stun(attacker, P.Stagger, "Stunned", "parried", -dir)
+				-- long enough for the parrier's own weapon: a slow one must not lose the blow it has earned
+				local first = tset and MOVESETS.move(tset, "Light", 1)
+				local own = first and (MOVESETS.clip(target.weapon, tdef, tset, first).marks.HitStart + P.RiposteSpare) / FPS or 0
+				stun(attacker, math.max(P.Stagger, own), "Stunned", "parried", -dir)
 			end
 			if a.creature then struck:Fire(attacker.char, target.char, a.creature, "parried") end
 			return
 		end
 	end
-	-- BLOCK: the guard was already up and faces the blow
-	if target.blocking and th >= target.blockFrom and facing(target, attacker, B.Arc) then
+	-- BLOCK: the guard was already up and faces the blow. A press too early for the tighter window of a heavy blow is a block, never a hole
+	if target.blocking and th >= (target.parryAt or target.blockFrom) and facing(target, attacker, B.Arc) then
 		local heavy = HEAVY_KIND[kind] == true
 		applyDamage(target, atk.Damage * a.dmgMul * B.Chip, attacker, atk)
 		if not target.unhurt then LIMBS.hit(target.char, attacker.char, atk, lk, 1, true) end -- [ElysiumFight]
@@ -1230,7 +1234,8 @@ function blockStart(f, noParry)
 	end
 	if not noParry and t >= f.parryReadyAt and not f.customWeapon then
 		local tdef = WEAPONS[f.weapon] or {}
-		local window = (P.Window + (tdef.ParryBonus or 0)) / FPS
+		f.parryFrames = if t - (f.freedAt or -math.huge) < P.StringFrames / FPS then P.StringWindow else P.Window
+		local window = (f.parryFrames + (tdef.ParryBonus or 0)) / FPS
 		f.parryAt = pressed
 		f.parryPressed = t
 		f.blockFrom = pressed + window -- the guard is a block from the end of the window

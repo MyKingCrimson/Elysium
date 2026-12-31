@@ -220,12 +220,14 @@ C.Block = {
 }
 
 C.Parry = {
-	ClipFrames = 34, -- (proposed; 30 in the brief) long enough that the slowest light still punishes a whiff at 150 ms
-	Window = 8, -- (proposed) active frames, from the first; weapons add ParryBonus (-2..+2)
+	ClipFrames = 36, -- (proposed; 30 in the brief) long enough that the slowest light still punishes a whiff at 150 ms
+	Window = 10, -- (proposed Dec 31, was 8) active frames, from the first; weapons add ParryBonus (-2..+2). 0.17 s: Sekiro gives 0.20, and takes it back from who hammers the key, as the cooldown below does
+	StringWindow = 8, StringFrames = 12, -- (proposed Dec 31) the window of a press within so many frames after a hit has let go: a parry between two quick blows is on the beat, not a key held down
 	HeavyWindowMul = 0.7, -- (proposed) heavies, finishers and skills are parried in a tighter window
 	HoldToBlockFrame = 18, -- (proposed) letting go of the key before this frame is a tapped parry: no guard, the full clip plays out (punishable). Held past the window, the guard stays up as a block
 	CooldownFrames = 30, -- (proposed) 0.5 s after the clip before the next parry; a press in between only blocks
-	Stagger = 0.6, -- seconds the parried attacker cannot act: the riposte window
+	Stagger = 0.6, -- seconds the parried attacker cannot act, at least: the riposte window
+	RiposteSpare = 10, -- (proposed Dec 31) frames left over after the parrier's own first light blow: with every weapon one parry earns one sure blow
 	PoiseDamage = 40, PoiseRefund = 20,
 	Arc = 0.0, -- a parry covers the front half
 }

@@ -127,5 +127,36 @@ for _, weapon in WEAPONS.All do
 	end
 	print(weapon, table.concat(line, "; "))
 end
+-- A heavy blow against the parry key pressed too early: a parry close to the blow, before that a block, never a hole between the two.
+-- And whoever parries owns the next blow: the other one is still held when it lands.
+for _, weapon in WEAPONS.All do
+	if WEAPONS[weapon].Creature or not BOX.Strings[weapon] then continue end
+	local seen, sure = {}, nil
+	for lead = 16, 1, -1 do
+		local a, b = pair("Sword", 3.2) -- the striker, always the same; the one who answers holds the weapon
+		ss:FindFirstChild("CombatEquip").OnInvoke(b, weapon)
+		combat("set", b, { immuneUntil = 0 })
+		local heavy = MS.forWeapon(WEAPONS.Sword)
+		local hit = MS.clip("Sword", WEAPONS.Sword, heavy, MS.move(heavy, "Heavy", 1)).marks.HitStart
+		combat("attack", a, "Heavy")
+		local what, up, struck
+		run(2, function()
+			root(a).CFrame = CFrame.lookAt(Vector3.new(0, 3, 0), Vector3.new(0, 3, -9)) root(b).CFrame = CFrame.lookAt(Vector3.new(0, 3, -3.2), Vector3.new(0, 3, 0))
+			local i = combat("info", a)
+			if not up and i.state == "windup" and hit - i.frame <= lead then up = true combat("block", b, true) end
+			for _, l in logs do if not what and (l[1] == "Parry" or l[1] == "Blocked" or l[1] == "Hit") then what = l[1] end end
+			if what == "Parry" and sure == nil then
+				combat("block", b, false)
+				if combat("info", b).state == "idle" then combat("attack", b, "Light") end
+				if combat("info", b).state == "active" then sure = i.state == "stunned" end
+			end
+		end)
+		table.insert(seen, what or "nothing")
+	end
+	local line = table.concat(seen, " ")
+	assert(not string.find(line, "Hit") and not string.find(line, "nothing"), weapon .. ": a hole in the guard against a heavy: " .. line)
+	assert(string.find(line, "Parry"), weapon .. ": a heavy can be parried")
+	assert(sure, weapon .. ": the parry earns a blow")
+end
 for _, l in logs do assert(l[1] ~= "Box") end -- nothing is sent unless an admin asked to see it
 print("spam: all ok")
