@@ -95,7 +95,7 @@ end
         ('	local a = f.atk\n	local clip = a.clip\n	if a.charging then\n', '''	local a = f.atk
 	local clip = a.clip
 	if a.heldAt then''' + T + ''' a blow held back
-		if (a.slot == "Heavy" and f.heavyHeld or a.slot == "Light" and f.lightHeld) and t - a.heldAt < a.holdFor then return end
+		if t - a.heldAt < ((a.slot == "Heavy" and f.heavyHeld or a.slot == "Light" and f.lightHeld) and a.holdFor or a.holdLeast or 0) then return end
 		a.t0 = t - a.heldFrame / FPS / a.rate
 		a.heldAt = nil
 		send("Charge", f.char, false, 0)

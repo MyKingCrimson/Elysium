@@ -180,10 +180,10 @@ do
 	local a, b = pair("Dagger", { "WrongBeat" }, "Sword", { "NeverRushed" })
 	local set = { Chain = 4 }
 	a.chain = 1 local s1 = swing(a, "light", { set = set }) check("Wrong Beat not on the first blow", M.hold(a, s1, true) == 0)
-	a.chain = 3 local s3 = swing(a, "light", { set = set }) check("Wrong Beat needs the pause", M.hold(a, s3, false) == 0) check("Wrong Beat", M.hold(a, s3, true) == 0.25 and a.resolve == 45) a.chain = 4 local s4 = swing(a, "light", { set = set }) check("once per chain", M.hold(a, s4, true) == 0)
+	a.chain = 3 local s3 = swing(a, "light", { set = set }) check("Wrong Beat needs the pause", M.hold(a, s3, false) == 0) check("Wrong Beat", M.hold(a, s3, true) == 0.25 and s3.holdLeast == 0 and a.resolve == 45) a.chain = 4 local s4 = swing(a, "light", { set = set }) check("once per chain", M.hold(a, s4, true) == 0)
 	M.parried(b, a, s3) check("Never Rushed", b.resolve == 70 and a.resolve == 30) M.parried(b, a, s4) check("Never Rushed only for held blows", b.resolve == 70)
 	a.chain = 1 swing(a, "light", { set = set }) a.chain = 3 check("again in the next chain", M.hold(a, swing(a, "light", { set = set }), true) == 0.25)
-	a, b = pair("Sword", { "LastWord" }, "Sword") a.chain = 3 check("Last Word: only the last", M.hold(a, swing(a, "light", { set = set }), true) == 0) a.chain = 4 local last = swing(a, "finisher", { set = set }) check("Last Word", M.hold(a, last, false) == 0.25 and a.resolve == 50 and M.poise(b, 10, a, last) == 12)
+	a, b = pair("Sword", { "LastWord" }, "Sword") a.chain = 3 check("Last Word: only the last", M.hold(a, swing(a, "light", { set = set }), true) == 0) a.chain = 4 local last = swing(a, "finisher", { set = set }) check("Last Word", M.hold(a, last, false) == 0.25 and math.abs(last.holdLeast * 60 - 10) < 1e-9 and a.resolve == 50 and M.poise(b, 10, a, last) == 12)
 	a, b = pair("Fists", { "WaitForIt" }, "Sword") local hay = swing(a, "heavy", { slot = "Heavy" }) check("Wait for It", M.hold(a, hay, false) == 0.25 and a.resolve == 45) check("not a heavy that can be charged", M.hold(a, swing(a, "heavy", { slot = "Heavy", canCharge = true }), false) == 0) a.resolve = 4 check("not without stamina", M.hold(a, swing(a, "heavy", { slot = "Heavy" }), false) == 0)
 	check("nobody holds without a card", M.hold(b, swing(b, "heavy", { slot = "Heavy" }), true) == 0)
 	-- from the ground

@@ -48,7 +48,8 @@ local N = {
 	Spellblade = 10, Duellist = { studs = 20, share = 0.03 }, WardensStance = { after = 2, less = 0.1 }, DancingGuard = { studs = 8, slow = 0.2, time = 2 },
 	GlassEdge = 0.08, NoGuard = { more = 0.15, dodge = 0.5, frames = 5 }, AllIn = 4, SlowToAnger = { before = 10, less = 0.03, after = 20, more = 0.1 }, ColdShoulder = 0.3,
 	Kick = { damage = 5, push = 6, reach = 10 }, KipUp = 20,
-	HoldMost = 0.25, WrongBeat = 5, LastWord = 0.2, WaitForIt = 5, NeverRushed = { gain = 20, lose = 15 }, -- held blows, agreed with the combat thread
+	HoldMost = 0.25, HoldLeast = 10 / 60, -- seconds; least: once begun, for a blow that opens no string, so that it can still be parried on sight
+	 WrongBeat = 5, LastWord = 0.2, WaitForIt = 5, NeverRushed = { gain = 20, lose = 15 }, -- held blows, agreed with the combat thread
 	ThreeGoodCuts = { within = 10, poise = 15 }, BellRinger = { time = 5, less = 0.2 }, SlowBlood = 0.5, Kindling = 0.25, SpreadingFire = 10,
 	WhatTheTideOwes = { studs = 15, push = 12 }, HeartOfTheMountain = 1, FractureLine = { after = 10, poise = 40 }, TearFree = 10,
 	MostParryFrames = 15, -- agreed with the combat thread: never a wider window than this, whatever adds to it
@@ -261,6 +262,7 @@ function M.hold(f: Fighter, a: Swing, opens: boolean?): number
 	if not price or f.resolve < price then return 0 end
 	lose(f, price)
 	s.held, a.held = true, true
+	a.holdLeast = opens and 0 or N.HoldLeast
 	return N.HoldMost
 end
 -- lying on the ground: a key brings f back up at once. True when it did
@@ -7910,7 +7912,7 @@ local function applyDamage(target, amount, attacker, atk, swing, guarded) -- [El
 	local a = f.atk
 	local clip = a.clip
 	if a.heldAt then -- [ElysiumCards] a blow held back
-		if (a.slot == "Heavy" and f.heavyHeld or a.slot == "Light" and f.lightHeld) and t - a.heldAt < a.holdFor then return end
+		if t - a.heldAt < ((a.slot == "Heavy" and f.heavyHeld or a.slot == "Light" and f.lightHeld) and a.holdFor or a.holdLeast or 0) then return end
 		a.t0 = t - a.heldFrame / FPS / a.rate
 		a.heldAt = nil
 		send("Charge", f.char, false, 0)
