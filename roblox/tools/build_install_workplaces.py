@@ -286,12 +286,15 @@ if #trouble == 0 then
 		store.Name, store.Parent = "WorkplaceMeshes", STORE
 	end
 	for _, pack in ipairs(workspace:GetChildren()) do
-		if pack:IsA("Model") and string.sub(pack.Name, 1, 15) == "pack_workplaces" then
-			for _, d in ipairs(pack:GetDescendants()) do
+		if string.sub(pack.Name, 1, 15) == "pack_workplaces" then
+			local pieces = pack:GetDescendants()
+			table.insert(pieces, pack) -- a file with one mesh may come in as that mesh alone
+			for _, d in ipairs(pieces) do
+				if d == pack then d.Name = string.gsub(d.Name, "^pack_workplaces_", "") end
 				local m = d:IsA("MeshPart") and SIZES[(string.gsub(d.Name, "%.%d+$", ""))]
 				if m then
-					local k = d.Size / m.size
-					if math.max(math.abs(k.X - 1), math.abs(k.Y - 1), math.abs(k.Z - 1)) > 0.05 then
+					local gap = d.Size - m.size -- 5 % or 0.06 studs: Studio gives a flat sheet a little thickness
+					if math.abs(gap.X) > math.max(0.06, m.size.X * 0.05) or math.abs(gap.Y) > math.max(0.06, m.size.Y * 0.05) or math.abs(gap.Z) > math.max(0.06, m.size.Z * 0.05) then
 						table.insert(off, d.Name .. " " .. tostring(d.Size))
 					else
 						d.Name = string.gsub(d.Name, "%.%d+$", "")
@@ -311,7 +314,7 @@ if #trouble == 0 then
 					end
 				end
 			end
-			if #off == 0 then pack.Parent = nil end
+			if #off == 0 and pack.Parent == workspace then pack.Parent = nil end
 		end
 	end
 end
@@ -319,6 +322,8 @@ end
 local PICTURES = {
 %PICTURES%}
 local CRACK_LIGHT = %CRACK_LIGHT% -- the grey picture of the light in the cracks, shared by all ores
+for name in pairs(PICTURES) do PICTURES[name] = STORE:GetAttribute(name .. "_Light") or PICTURES[name] end -- ids noted in the place after the upload win
+CRACK_LIGHT = STORE:GetAttribute("VeinCrack_Light") or CRACK_LIGHT
 local dark = {}
 if store and #trouble == 0 then
 	for _, mesh in ipairs(store:GetChildren()) do

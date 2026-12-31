@@ -74,8 +74,9 @@ new("Folder", "ItemMeshes", RS)
 local function import(wrong)
 	local pack = new("Model", "pack_workplaces_1", world)
 	for name, size in SIZES do
-		local mesh = new("MeshPart", name, pack)
-		mesh.Size = wrong == name and size * 2 or size
+		local alone = name == "VeinCrack" -- a file with one mesh, and a flat sheet: Studio may leave out the model and never gives it thickness 0
+		local mesh = new("MeshPart", alone and "pack_workplaces_VeinCrack" or name, alone and world or pack)
+		mesh.Size = wrong == name and size * 2 or alone and Vector3.new(size.X, size.Y, 0.05) or size
 		new("SurfaceAppearance", nil, mesh)
 	end
 	return pack
@@ -149,6 +150,7 @@ import("Furnace")
 run(INSTALL)
 local store = dm:GetService("ServerStorage"):FindFirstChild("WorkplaceMeshes")
 assert(RS.ItemMeshes:FindFirstChild("OreGoods_BarCopper") and not store:FindFirstChild("OreGoods_BarCopper"), "carried pieces belong to the item meshes")
+assert(store:FindFirstChild("VeinCrack"), "the flat plate of the cracks must be filed")
 assert(not store:FindFirstChild("Furnace") and store:FindFirstChild("SmithAnvil"), "a mesh of the wrong size must be refused")
 for _, p in world:GetChildren() do if p.Name == "pack_workplaces_1" then p.Parent = nil end end
 import()
