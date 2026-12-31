@@ -1,5 +1,5 @@
 -- Purpose: under the continent it is dark: no sky, no weather, no open sea; the lamps carry the picture.
--- Dependencies: ReplicatedStorage.Below, Sea (optional), HorizonRing (optional), CraftClient's cave light (attribute InCave).
+-- Dependencies: ReplicatedStorage.Below, BelowRoof (optional, the roof of stars), Sea (optional), HorizonRing (optional), CraftClient's cave light (attribute InCave).
 -- Public: none; the player attribute "UnderSea" is true while the camera is below Below.Top.
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
@@ -7,6 +7,9 @@ local RS = game:GetService("ReplicatedStorage")
 local Below = require(RS:WaitForChild("Below"))
 local player = Players.LocalPlayer
 local LOOK = Below.Look
+local roofModule = RS:FindFirstChild("BelowRoof")
+local okRoof, Roof = pcall(function() return roofModule and require(roofModule) end)
+if not okRoof then Roof = nil end
 
 local under = false
 local was: { [string]: any } = {}
@@ -71,6 +74,7 @@ end
 
 local function leave()
 	under = false
+	if Roof then Roof.hide() end
 	player:SetAttribute("UnderSea", nil)
 	for i = #hidden, 1, -1 do
 		local h = hidden[i]
@@ -94,4 +98,5 @@ while task.wait(0.25) do -- four looks a second, no work between them
 	elseif under and Lighting.Brightness ~= 0 then
 		look() -- something wrote the light of the day again
 	end
+	if under and Roof and camera then Roof.show(camera.CFrame.Position) end -- works only when the camera enters another square
 end

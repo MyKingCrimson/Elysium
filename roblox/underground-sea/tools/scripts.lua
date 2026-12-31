@@ -9,6 +9,8 @@ end
 local NEW = {
 	{ "ReplicatedStorage", "Below", "ModuleScript", [==[
 @DATA]==] },
+	{ "ReplicatedStorage", "BelowRoof", "ModuleScript", [==[
+@ROOF]==] },
 	{ "ServerScriptService", "BelowServer", "Script", [==[
 @SERVER]==] },
 	{ "StarterPlayer.StarterPlayerScripts", "BelowClient", "LocalScript", [==[
@@ -35,6 +37,9 @@ end -- [ElysiumBelow] end
 			local bt = addTab("Below", 12)
 			local bl = scroller(bt, { Size = UDim2.fromScale(1, 1) })
 			row(bl, "Back above ground", nil, "WHERE YOU STOOD BEFORE", { { text = "Up", variant = "primary", onClick = function() call("Below", "up") end } }, 1)
+			for i, extra in ipairs(below.Calls or {}) do
+				row(bl, extra.title, nil, extra.text, { { text = extra.button, onClick = function() call("Below", extra.op) end } }, 100 + i)
+			end
 			for i, place in ipairs(below.Islands) do
 				row(bl, place.title, nil, "ISLAND OF THE UNDERGROUND SEA", { { text = "Go", onClick = function() call("Below", "go", place.name) end } }, 1 + i)
 			end

@@ -29,6 +29,17 @@ return {
 		Density = 0.38, Haze = 1.6, Mist = Color3.fromRGB(30, 48, 57), MistFar = Color3.fromRGB(10, 17, 21),
 		Water = Color3.fromRGB(9, 18, 22),
 	},
+	Rise = { Island = "BreathingWater", Depth = 150, Moves = 60, UpFor = 360, DownFor = 1980 }, -- the back: up every 40 minutes, for six
+	Roof = {
+		Height = -1560, -- the plane of the stars
+		Tile = 2000, Reach = 2, -- one mesh covers this square; so many squares in each direction
+		TeethEvery = 1400, TeethReach = 4, TeethChance = 0.45, -- hanging rock: one in each square of this size, where chance allows
+		KeepFree = 1100, -- none this near an island's middle
+		Cold = Color3.fromRGB(150, 190, 215), Warm = Color3.fromRGB(255, 190, 120), Rock = Color3.fromRGB(16, 21, 24),
+	},
+	Calls = { -- rows of the F2 menu that are no island
+		{ op = "back", title = "The One Who Breathes", text = "BACK UP OR DOWN, TAKES A MINUTE", button = "Move" },
+	},
 	Islands = {
 		{ name = "RopeHarbour", title = "Rope Harbour", arrive = Vector3.new(-12590.0, -2992.0, -2369.4), look = Vector3.new(-12570.2, -2992.0, -2374.9) },
 		{ name = "HalfwayRock", title = "Halfway Rock", arrive = Vector3.new(948.0, -2995.6, -2463.0), look = Vector3.new(980.0, -2993.0, -2467.0) },
@@ -40,18 +51,173 @@ return {
 		{ name = "Coil", title = "The Coil", arrive = Vector3.new(13128.0, -2995.0, -410.0), look = Vector3.new(13050.0, -2995.0, -304.0) },
 		{ name = "BurningShore", title = "Burning Shore", arrive = Vector3.new(10534.0, -2995.6, -5360.0), look = Vector3.new(10534.0, -2995.4, -5432.0) },
 		{ name = "LongWall", title = "Long Wall's gap", arrive = Vector3.new(10077.4, -2995.0, 3372.6), look = Vector3.new(10060.1, -2995.0, 3370.8) },
+		{ name = "BellColumn", title = "The Bell Column", arrive = Vector3.new(-1730.0, -2995.0, -6056.0), look = Vector3.new(-1727.0, -2994.8, -6068.0) },
+		{ name = "BreathingWater", title = "The Breathing Water", arrive = Vector3.new(-13808.0, -2970.8, 3780.0), look = Vector3.new(-13824.0, -2969.0, 3798.0) },
+		{ name = "LowRoof", title = "The Low Roof", arrive = Vector3.new(-9796.0, -2955.7, -4998.5), look = Vector3.new(-9797.0, -2955.7, -5004.0) },
+		{ name = "LampField", title = "The Lamp Field", arrive = Vector3.new(3620.0, -2998.0, -2942.0), look = Vector3.new(3623.0, -2997.4, -2956.0) },
+		{ name = "Upright", title = "The Upright", arrive = Vector3.new(-2102.0, -2994.0, -880.0), look = Vector3.new(-2116.0, -2989.0, -898.0) },
+		{ name = "GiantsTools", title = "The Giant's Tools", arrive = Vector3.new(-4046.0, -2997.5, 1222.0), look = Vector3.new(-4034.0, -2996.4, 1210.0) },
+		{ name = "PaleBanks", title = "The Pale Banks", arrive = Vector3.new(-5740.0, -2998.6, -2434.0), look = Vector3.new(-5732.0, -2997.6, -2460.0) },
+		{ name = "DriftLine", title = "The Drift Line", arrive = Vector3.new(4885.0, -2998.9, 2645.0), look = Vector3.new(4922.0, -2998.9, 2631.0) },
 	},
 }
 ]==] },
+	{ "ReplicatedStorage", "BelowRoof", "ModuleScript", [==[
+--!strict
+-- Purpose: the roof of the sea under the continent: stars and hanging rock round the camera, real distance, no loop of their own.
+-- Dependencies: ReplicatedStorage.Below (.Roof), ReplicatedStorage.BelowRoofMeshes (StarsColdA/B, StarsWarmA/B, ToothA/B/C).
+-- Public: BelowRoof.show(at: Vector3) keeps the roof round this point (call it as often as you like), BelowRoof.hide().
+local RS = game:GetService("ReplicatedStorage")
+local Below = require(RS:WaitForChild("Below")) :: any
+
+local ROOF = Below.Roof or {
+	Height = -1560, -- the plane of the stars
+	Tile = 2000, -- one mesh covers this square
+	Reach = 2, -- tiles in each direction: 5 by 5
+	TeethEvery = 1400, -- one hanging mass in each square of this size, where chance allows
+	TeethReach = 4,
+	TeethChance = 0.45,
+	KeepFree = 1100, -- no hanging mass this near an island's middle
+	Cold = Color3.fromRGB(150, 190, 215),
+	Warm = Color3.fromRGB(255, 190, 120),
+	Rock = Color3.fromRGB(16, 21, 24),
+}
+
+local BelowRoof = {}
+local folder: Folder? = nil
+local free: { [string]: { BasePart } } = {}
+local used: { [string]: { name: string, part: BasePart } } = {}
+local lastCell: string? = nil
+
+local function chance(a: number, b: number, salt: number): number
+	return Random.new((a * 73856093 + b * 19349663 + salt * 83492791) % 2147483647):NextNumber()
+end
+
+local function take(name: string): BasePart?
+	local pool = free[name]
+	if pool and #pool > 0 then return table.remove(pool) end
+	local meshes = RS:FindFirstChild("BelowRoofMeshes")
+	local source = meshes and meshes:FindFirstChild(name)
+	if not source then return nil end
+	local part = source:Clone() :: BasePart
+	part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = true, false, false, false, false
+	local star = string.sub(name, 1, 5) == "Stars"
+	part.Material = star and Enum.Material.Neon or Enum.Material.Slate
+	part.Color = if not star then ROOF.Rock elseif string.find(name, "Cold") then ROOF.Cold else ROOF.Warm
+	return part
+end
+
+local function place(wanted: { [string]: boolean }, key: string, name: string, cf: CFrame)
+	wanted[key] = true
+	if used[key] then return end
+	local part = take(name)
+	if not part then return end
+	part.CFrame = cf
+	part.Parent = folder
+	used[key] = { name = name, part = part }
+end
+
+local function clearOfIslands(x: number, z: number): boolean
+	for _, island in Below.Islands do
+		local d = Vector3.new(x - island.arrive.X, 0, z - island.arrive.Z)
+		if d.Magnitude < ROOF.KeepFree then return false end
+	end
+	return true
+end
+
+function BelowRoof.show(at: Vector3)
+	local cx, cz = math.round(at.X / ROOF.Tile), math.round(at.Z / ROOF.Tile)
+	local tx, tz = math.round(at.X / ROOF.TeethEvery), math.round(at.Z / ROOF.TeethEvery)
+	local cell = `{cx},{cz},{tx},{tz}`
+	if cell == lastCell then return end -- nothing to do until the next square
+	lastCell = cell
+	if not folder then
+		local f = Instance.new("Folder")
+		f.Name = "BelowRoof"
+		f.Parent = workspace
+		folder = f
+	end
+	local wanted: { [string]: boolean } = {}
+	for i = cx - ROOF.Reach, cx + ROOF.Reach do
+		for j = cz - ROOF.Reach, cz + ROOF.Reach do
+			local kind = if chance(i, j, 1) < 0.5 then "A" else "B"
+			local turn = CFrame.Angles(0, math.floor(chance(i, j, 2) * 4) * math.pi / 2, 0)
+			local cf = CFrame.new(i * ROOF.Tile, ROOF.Height, j * ROOF.Tile) * turn
+			place(wanted, `c{i},{j}`, "StarsCold" .. kind, cf)
+			place(wanted, `w{i},{j}`, "StarsWarm" .. kind, cf)
+		end
+	end
+	for i = tx - ROOF.TeethReach, tx + ROOF.TeethReach do
+		for j = tz - ROOF.TeethReach, tz + ROOF.TeethReach do
+			if chance(i, j, 3) > ROOF.TeethChance then continue end
+			local x = (i + chance(i, j, 4) - 0.5) * ROOF.TeethEvery
+			local z = (j + chance(i, j, 5) - 0.5) * ROOF.TeethEvery
+			if not clearOfIslands(x, z) then continue end
+			local name = ({ "ToothA", "ToothB", "ToothC" })[1 + math.floor(chance(i, j, 6) * 3)]
+			local part = RS:FindFirstChild("BelowRoofMeshes") and RS.BelowRoofMeshes:FindFirstChild(name)
+			local half = if part then (part :: BasePart).Size.Y / 2 else 0
+			place(wanted, `t{i},{j}`, name, CFrame.new(x, ROOF.Height + 80 - half, z) * CFrame.Angles(0, chance(i, j, 7) * 6.28, 0))
+		end
+	end
+	for key, u in used do
+		if not wanted[key] then
+			u.part.Parent = nil
+			free[u.name] = free[u.name] or {}
+			table.insert(free[u.name], u.part)
+			used[key] = nil
+		end
+	end
+end
+
+function BelowRoof.hide()
+	for _, u in used do u.part:Destroy() end
+	for _, pool in free do
+		for _, part in pool do part:Destroy() end
+	end
+	table.clear(used)
+	table.clear(free)
+	lastCell = nil
+	if folder then folder:Destroy() end
+	folder = nil
+end
+
+return BelowRoof
+]==] },
 	{ "ServerScriptService", "BelowServer", "Script", [==[
 -- Purpose: the way down for testing, and nobody falls out of the world. Dependencies: ReplicatedStorage.Below.
--- Public: ServerStorage.BelowAdmin:Invoke("go", player, islandName) / ("up", player) -> { ok, msg }.
+-- Public: ServerStorage.BelowAdmin:Invoke("go", player, islandName) / ("up", player) / ("back", player) -> { ok, msg }.
 -- The character attribute "Below" marks who may be under the continent; the ways down set it when they exist.
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
+local TweenService = game:GetService("TweenService")
 local Below = require(RS:WaitForChild("Below"))
 local from: { [Player]: CFrame } = {}
+
+-- the back of the One Who Breathes: one welded body on one anchored root; only the root moves, the sea stays where it is
+local RISE = Below.Rise
+local rising: Model? = nil
+local up, nextAt = true, 0
+local function moveBack(toUp: boolean)
+	local body = rising
+	local root = body and body.PrimaryPart
+	if not body or not root then return end
+	up, nextAt = toUp, os.clock() + RISE.Moves + (toUp and RISE.UpFor or RISE.DownFor)
+	body:SetAttribute("Up", toUp)
+	local home = body:GetAttribute("Home") :: CFrame
+	TweenService:Create(root, TweenInfo.new(RISE.Moves, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { CFrame = toUp and home or home - Vector3.new(0, RISE.Depth, 0) }):Play()
+end
+do
+	local all = workspace:FindFirstChild("Below")
+	local isle = all and all:FindFirstChild("Below_" .. RISE.Island)
+	rising = isle and isle:FindFirstChild("Rising") :: Model?
+	local root = rising and rising.PrimaryPart
+	if rising and root then
+		rising:SetAttribute("Home", root.CFrame)
+		rising:SetAttribute("Up", true)
+		nextAt = os.clock() + RISE.UpFor -- it lies above the water when the world begins
+	end
+end
 
 local function put(player: Player, char: Model, at: CFrame)
 	pcall(function() player:RequestStreamAroundAsync(at.Position, 10) end) -- the island first, then the player
@@ -76,6 +242,10 @@ hook.OnInvoke = function(op, player, name)
 				return { ok = true, msg = place.title }
 			end
 		end
+	elseif op == "back" then
+		if not rising then return { ok = false, msg = "The Breathing Water is not in this file yet." } end
+		moveBack(not up)
+		return { ok = true, msg = up and "The back rises" or "The back goes down" }
 	elseif op == "up" then
 		if not from[player] then return { ok = false, msg = "You are not below." } end
 		local at = from[player]
@@ -89,6 +259,7 @@ end
 Players.PlayerRemoving:Connect(function(player) from[player] = nil end)
 
 while task.wait(0.5) do
+	if rising and os.clock() > nextAt then moveBack(not up) end
 	for _, player in Players:GetPlayers() do
 		local char = player.Character
 		local root = char and char:FindFirstChild("HumanoidRootPart")
@@ -112,7 +283,7 @@ end
 ]==] },
 	{ "StarterPlayer.StarterPlayerScripts", "BelowClient", "LocalScript", [==[
 -- Purpose: under the continent it is dark: no sky, no weather, no open sea; the lamps carry the picture.
--- Dependencies: ReplicatedStorage.Below, Sea (optional), HorizonRing (optional), CraftClient's cave light (attribute InCave).
+-- Dependencies: ReplicatedStorage.Below, BelowRoof (optional, the roof of stars), Sea (optional), HorizonRing (optional), CraftClient's cave light (attribute InCave).
 -- Public: none; the player attribute "UnderSea" is true while the camera is below Below.Top.
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
@@ -120,6 +291,9 @@ local RS = game:GetService("ReplicatedStorage")
 local Below = require(RS:WaitForChild("Below"))
 local player = Players.LocalPlayer
 local LOOK = Below.Look
+local roofModule = RS:FindFirstChild("BelowRoof")
+local okRoof, Roof = pcall(function() return roofModule and require(roofModule) end)
+if not okRoof then Roof = nil end
 
 local under = false
 local was: { [string]: any } = {}
@@ -184,6 +358,7 @@ end
 
 local function leave()
 	under = false
+	if Roof then Roof.hide() end
 	player:SetAttribute("UnderSea", nil)
 	for i = #hidden, 1, -1 do
 		local h = hidden[i]
@@ -207,6 +382,7 @@ while task.wait(0.25) do -- four looks a second, no work between them
 	elseif under and Lighting.Brightness ~= 0 then
 		look() -- something wrote the light of the day again
 	end
+	if under and Roof and camera then Roof.show(camera.CFrame.Position) end -- works only when the camera enters another square
 end
 ]==] },
 }
@@ -231,6 +407,9 @@ end -- [ElysiumBelow] end
 			local bt = addTab("Below", 12)
 			local bl = scroller(bt, { Size = UDim2.fromScale(1, 1) })
 			row(bl, "Back above ground", nil, "WHERE YOU STOOD BEFORE", { { text = "Up", variant = "primary", onClick = function() call("Below", "up") end } }, 1)
+			for i, extra in ipairs(below.Calls or {}) do
+				row(bl, extra.title, nil, extra.text, { { text = extra.button, onClick = function() call("Below", extra.op) end } }, 100 + i)
+			end
 			for i, place in ipairs(below.Islands) do
 				row(bl, place.title, nil, "ISLAND OF THE UNDERGROUND SEA", { { text = "Go", onClick = function() call("Below", "go", place.name) end } }, 1 + i)
 			end

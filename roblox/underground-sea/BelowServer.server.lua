@@ -1,11 +1,37 @@
 -- Purpose: the way down for testing, and nobody falls out of the world. Dependencies: ReplicatedStorage.Below.
--- Public: ServerStorage.BelowAdmin:Invoke("go", player, islandName) / ("up", player) -> { ok, msg }.
+-- Public: ServerStorage.BelowAdmin:Invoke("go", player, islandName) / ("up", player) / ("back", player) -> { ok, msg }.
 -- The character attribute "Below" marks who may be under the continent; the ways down set it when they exist.
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
+local TweenService = game:GetService("TweenService")
 local Below = require(RS:WaitForChild("Below"))
 local from: { [Player]: CFrame } = {}
+
+-- the back of the One Who Breathes: one welded body on one anchored root; only the root moves, the sea stays where it is
+local RISE = Below.Rise
+local rising: Model? = nil
+local up, nextAt = true, 0
+local function moveBack(toUp: boolean)
+	local body = rising
+	local root = body and body.PrimaryPart
+	if not body or not root then return end
+	up, nextAt = toUp, os.clock() + RISE.Moves + (toUp and RISE.UpFor or RISE.DownFor)
+	body:SetAttribute("Up", toUp)
+	local home = body:GetAttribute("Home") :: CFrame
+	TweenService:Create(root, TweenInfo.new(RISE.Moves, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { CFrame = toUp and home or home - Vector3.new(0, RISE.Depth, 0) }):Play()
+end
+do
+	local all = workspace:FindFirstChild("Below")
+	local isle = all and all:FindFirstChild("Below_" .. RISE.Island)
+	rising = isle and isle:FindFirstChild("Rising") :: Model?
+	local root = rising and rising.PrimaryPart
+	if rising and root then
+		rising:SetAttribute("Home", root.CFrame)
+		rising:SetAttribute("Up", true)
+		nextAt = os.clock() + RISE.UpFor -- it lies above the water when the world begins
+	end
+end
 
 local function put(player: Player, char: Model, at: CFrame)
 	pcall(function() player:RequestStreamAroundAsync(at.Position, 10) end) -- the island first, then the player
@@ -30,6 +56,10 @@ hook.OnInvoke = function(op, player, name)
 				return { ok = true, msg = place.title }
 			end
 		end
+	elseif op == "back" then
+		if not rising then return { ok = false, msg = "The Breathing Water is not in this file yet." } end
+		moveBack(not up)
+		return { ok = true, msg = up and "The back rises" or "The back goes down" }
 	elseif op == "up" then
 		if not from[player] then return { ok = false, msg = "You are not below." } end
 		local at = from[player]
@@ -43,6 +73,7 @@ end
 Players.PlayerRemoving:Connect(function(player) from[player] = nil end)
 
 while task.wait(0.5) do
+	if rising and os.clock() > nextAt then moveBack(not up) end
 	for _, player in Players:GetPlayers() do
 		local char = player.Character
 		local root = char and char:FindFirstChild("HumanoidRootPart")

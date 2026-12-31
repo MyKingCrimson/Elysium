@@ -750,7 +750,7 @@ local SURFACES = { "ash", "band", "band_foot", "basalt", "basalt_foot", "copper"
 }
 local BOTH = { ["Anchor"] = true, ["Anvil"] = true, ["Awning1"] = true, ["Awning2"] = true, ["Awning3"] = true, ["Barrel"] = true, ["Basin1"] = true, ["Basin2"] = true, ["Basin3"] = true, ["Basin4"] = true, ["Birds"] = true, ["Bollard"] = true, ["BottleLamp"] = true, ["Bush"] = true, ["ChainDown"] = true, ["ChainEnd"] = true, ["ChainHut"] = true, ["ChartRoomOne"] = true, ["ChartTable"] = true, ["ClearIce"] = true, ["ClimberBasket"] = true, ["ColourMast"] = true, ["CrewChest"] = true, ["CrowsNest"] = true, ["Deck"] = true, ["Drape"] = true, ["Fang"] = true, ["Fern"] = true, ["Flight"] = true, ["FlightLeft"] = true, ["ForgeHall"] = true, ["GlassTeeth1"] = true, ["GlassTeeth2"] = true, ["GlassTeeth3"] = true, ["GreasePot"] = true, ["GreatChain"] = true, ["GreatShackle"] = true, ["HangRock1"] = true, ["Heap1"] = true, ["Heap2"] = true, ["Heap3"] = true, ["Hearth"] = true, ["HearthRing"] = true, ["HouseCrookedOne"] = true, ["HouseHullDark"] = true, ["HouseHullOne"] = true, ["HouseHungOne"] = true, ["HouseLoftDark"] = true, ["HouseLoftOne"] = true, ["HouseNarrowDark"] = true, ["HouseNarrowOne"] = true, ["HouseSailDark"] = true, ["HouseSailOne"] = true, ["HouseStoreDark"] = true, ["HouseStoreOne"] = true, ["HouseTallOne"] = true, ["HullRibs"] = true, ["LavaRun1"] = true, ["LavaRun2"] = true, ["Lime1"] = true, ["Lime2"] = true, ["Lime3"] = true, ["Lime4"] = true, ["Lobe1"] = true, ["Lobe2"] = true, ["Lobe3"] = true, ["Lookout"] = true, ["MastStair"] = true, ["MooringSail"] = true, ["OreCopper"] = true, ["OreIron"] = true, ["OreSilver"] = true, ["Pennant"] = true, ["PierBay"] = true, ["Plates"] = true, ["QuayBay"] = true, ["QuenchTub"] = true, ["Rail"] = true, ["Roost1"] = true, ["Roost2"] = true, ["Roost3"] = true, ["RopeCoil"] = true, ["RowBoat"] = true, ["Shingle"] = true, ["ShrineShelves"] = true, ["SilentBell"] = true, ["SilkEdge"] = true, ["Slide"] = true, ["SparRag"] = true, ["Stack"] = true, ["StillPool"] = true, ["SweptPlace"] = true, ["Tube"] = true, ["WarmRoom"] = true, ["Washing"] = true, ["WinchStage"] = true, ["WinchWheel"] = true, ["WreckRaft"] = true, ["hearth-spur.Stream"] = true, ["long-wall.Chain1"] = true, ["long-wall.Chain2"] = true, ["long-wall.Chain3"] = true, ["long-wall.Chain4"] = true, ["rope-harbour.BasaltBack"] = true, ["spine.AnchorChain"] = true
 }
-local NEON = { glow = { 255, 190, 120 }, lamp = { 255, 190, 120 }, green = { 120, 215, 130 }, flame = { 255, 120, 40 }, magma = { 255, 105, 30 }, ember = { 150, 52, 20 }, Glow = { 255, 190, 120 }, Pane = { 255, 170, 90 } }
+local NEON = { glow = { 255, 190, 120 }, lamp = { 255, 190, 120 }, green = { 120, 215, 130 }, flame = { 255, 120, 40 }, magma = { 255, 105, 30 }, ember = { 150, 52, 20 }, worm = { 52, 128, 118 }, wormdim = { 18, 52, 48 }, Glow = { 255, 190, 120 }, Pane = { 255, 170, 90 } }
 local undo = _G.BelowUndo == true
 _G.BelowUndo = nil
 if undo then
@@ -853,6 +853,20 @@ for file, list in FILES do
 		for _, m in list do local f = pieces:FindFirstChild(m[1]) if f and f:FindFirstChild(m[1] .. "__" .. m[2]) then n += 1 end end
 		if n < #list then table.insert(missing, ("file %s (%d of %d here)"):format(file, n, #list)) end
 	end
+end
+local sky = {} -- the roof's meshes go where the client can copy them
+for _, f in pieces:GetChildren() do if string.sub(f.Name, 1, 5) == "roof." then table.insert(sky, f) end end
+if #sky > 0 then
+	local shelf = RS:FindFirstChild("BelowRoofMeshes") or Instance.new("Folder")
+	shelf.Name, shelf.Parent = "BelowRoofMeshes", RS
+	for _, f in sky do
+		local name = string.sub(f.Name, 6)
+		local was, part = shelf:FindFirstChild(name), f:GetChildren()[1]:Clone()
+		if was then was.Parent = nil end
+		part.Name, part.CanCollide, part.CanQuery, part.CastShadow = name, false, false, false
+		part.Parent = shelf
+	end
+	log(#sky .. " meshes for the roof of stars")
 end
 log(("filed now %d; wrong %d; missing %d"):format(filed, #wrong, #missing))
 for _, w in wrong do log("WRONG " .. w) end

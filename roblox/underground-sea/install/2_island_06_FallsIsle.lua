@@ -269,7 +269,7 @@ local LAY = [[
 32 0 0 0 0 1 0 0 0
 33 0 0 0 0 1 0 0 0
 34 0 0 0 0 1 0 0 0
-]] -- piece, x, y, z, yaw, scale, tilt, lean, light (0 none, -1 a dark lamp, else its strength)
+]] -- piece, x, y, z, yaw, scale, tilt, lean, light (0 none, -1 a dark lamp, else its strength), 1 = belongs to what rises
 local SEA, WIDE, DEEP = -3000, 1600, 40
 local function flood(material) -- in blocks of 400, or the call is refused as too large
 	local n = WIDE / 400
@@ -321,12 +321,13 @@ model.Name = "Below_" .. NAME
 model:SetAttribute("Title", TITLE)
 local origin = CFrame.new(ORIGIN) * CFrame.Angles(0, math.rad(TURN), 0)
 local parts, lights, strongest, best = 0, 0, 0, nil
+local rising -- what rises and sinks as one: everything in it hangs on one anchored root
 for line in string.gmatch(LAY, "[^\n]+") do
 	local w = string.split(line, " ")
 	local name = PIECES[tonumber(w[1]) :: number]
 	local n = {}
 	for i = 2, #w do n[i - 1] = tonumber(w[i]) end
-	local x, y, z, yaw, scale, tilt, lean, light = table.unpack(n)
+	local x, y, z, yaw, scale, tilt, lean, light, rises = table.unpack(n)
 	local here = origin * CFrame.new(x, z, -y) * CFrame.Angles(0, math.rad(yaw), 0) * CFrame.Angles(0, 0, -math.rad(lean)) * CFrame.Angles(math.rad(tilt), 0, 0)
 	local holder, green = nil, false
 	for _, r in ready[name] do
@@ -334,7 +335,24 @@ for line in string.gmatch(LAY, "[^\n]+") do
 		part.Size = r.size * scale
 		part.CFrame = here * (r.at - r.at.Position + r.at.Position * scale)
 		if r.glow and light <= 0 then part.Material, part.Color = Enum.Material.Glass, Color3.fromRGB(38, 34, 30) end
-		part.Parent = model
+		if rises == 1 then
+			if not rising then
+				rising = Instance.new("Model")
+				rising.Name = "Rising"
+				local root = Instance.new("Part")
+				root.Name, root.Size, root.Transparency = "Root", Vector3.one, 1
+				root.Anchored, root.CanCollide, root.CanTouch, root.CanQuery = true, false, false, false
+				root.CFrame = origin
+				root.Parent = rising
+				rising.PrimaryPart = root
+				rising.Parent = model
+			end
+			local weld = Instance.new("WeldConstraint")
+			weld.Part0, weld.Part1 = rising.PrimaryPart, part
+			weld.Parent = part
+			part.Anchored, part.Massless = false, true
+			part.Parent = rising
+		else part.Parent = model end
 		parts += 1
 		if holder == nil or r.glow or r.green then holder = part end
 		if r.green then green = true end
