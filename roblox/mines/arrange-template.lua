@@ -6,8 +6,8 @@ local PARTS = {
 --PARTS--
 }
 local ServerStorage = game:GetService("ServerStorage")
-local MaterialService = game:GetService("MaterialService")
 local AssetService = game:GetService("AssetService")
+local MaterialService = game:GetService("MaterialService")
 local folder = game:GetService("ReplicatedStorage"):FindFirstChild("Mines")
 local source = ServerStorage:FindFirstChild("MineImport")
 if not (folder and source) then
@@ -15,7 +15,6 @@ if not (folder and source) then
 	return
 end
 local G = require(folder:FindFirstChild("MineConfig"))
-local SOLID = { exact = Enum.CollisionFidelity.PreciseConvexDecomposition, hull = Enum.CollisionFidelity.Hull, none = Enum.CollisionFidelity.Box }
 local home = ServerStorage:FindFirstChild("MineModels")
 if not home then
 	home = Instance.new("Folder")
@@ -67,20 +66,19 @@ for site, list in pairs(PARTS) do
 				local picture = s.picture and ServerStorage:FindFirstChild(s.picture)
 				if picture then picture:Clone().Parent = p end -- hewn wood: the picture lies along every single beam
 				p.Reflectance = s.shine or 0
-				-- the property alone does not change the real collision: the mesh has to be made with it
+				-- the model is only looked at: Roblox fills a hollow mesh with rough blocks. One stands on what solid_mines.lua lays.
 				local render = s.fine and Enum.RenderFidelity.Precise or Enum.RenderFidelity.Automatic -- rock pieces must meet without cracks
-				local ok, made = pcall(function()
-					return AssetService:CreateMeshPartAsync(p.MeshContent, { CollisionFidelity = SOLID[s.solid], RenderFidelity = render })
+				local ok, made: any = pcall(function()
+					return AssetService:CreateMeshPartAsync(p.MeshContent, { CollisionFidelity = Enum.CollisionFidelity.Box, RenderFidelity = render })
 				end)
 				if ok then
 					p:ApplyMesh(made)
 					p.Size = size
 				else
-					table.insert(soft, name)
+					table.insert(soft, name .. ": " .. tostring(made))
 				end
-				p.CanCollide = s.solid ~= "none"
-				p.CanQuery = p.CanCollide
-				p.CastShadow = p.CanCollide
+				p.CanCollide, p.CanQuery = false, false
+				p.CastShadow = s.solid ~= "none"
 				if move then
 					local m = pieces:FindFirstChild(move)
 					if not m then
@@ -89,7 +87,6 @@ for site, list in pairs(PARTS) do
 						m.WorldPivot = CFrame.new()
 						m.Parent = pieces
 					end
-					p:SetAttribute("Solid", p.CanCollide or nil)
 					p.Parent = m
 				else
 					p.Parent = model
@@ -101,7 +98,7 @@ for site, list in pairs(PARTS) do
 		if old then old:Destroy() end
 		model.Parent = home
 		print(("[mines] %s: %d parts%s%s"):format(site, #list - #missing, resized > 0 and (", " .. resized .. " had another size (import scale?)") or "", #missing > 0 and (", MISSING " .. table.concat(missing, " ")) or ""))
-		if #soft > 0 then warn("[mines] " .. site .. ": no exact collision for " .. table.concat(soft, " ")) end
+		if #soft > 0 then warn("[mines] " .. site .. ": not made anew: " .. table.concat(soft, " ")) end
 	else
 		print("[mines] " .. site .. " is not imported yet")
 	end

@@ -505,6 +505,30 @@ local function frame(v: View)
 end
 
 local running = false
+-- the rock one collides with is unseen, and Roblox's camera looks through unseen parts: here it stays on the player's side of it
+local guarded: Model? = nil
+local look = RaycastParams.new()
+look.FilterType = Enum.RaycastFilterType.Include
+local function guard(model: Model?)
+	if guarded == model then return end
+	if model then look.FilterDescendantsInstances = { model } end
+	if model and not guarded then
+		RunService:BindToRenderStep("MineCamera", Enum.RenderPriority.Camera.Value + 1, function()
+			local camera = workspace.CurrentCamera
+			if not camera or camera.CameraType ~= Enum.CameraType.Custom then return end
+			local from = camera.Focus.Position
+			local way = camera.CFrame.Position - from
+			local far = way.Magnitude
+			if far < 1 then return end
+			local hit = workspace:Raycast(from, way.Unit * (far + G.Light.CameraGap), look)
+			if hit then camera.CFrame -= way.Unit * (far - math.max(0.3, hit.Distance - G.Light.CameraGap)) end
+		end)
+	elseif guarded and not model then
+		RunService:UnbindFromRenderStep("MineCamera")
+	end
+	guarded = model
+end
+
 local function run()
 	if running then return end
 	running = true
@@ -519,6 +543,7 @@ local function run()
 		local now = os.clock()
 		local dt = now - last
 		last = now
+		guard(v and depth > 0.05 and v.model or nil)
 		if v then
 			depth += (depthOf(v) - depth) * math.min(1, dt * 3)
 			local root, goal = rootPart(), 0
@@ -556,6 +581,7 @@ local function run()
 		task.wait(v and 0.05 or 0.5)
 	end
 	render:Disconnect()
+	guard(nil)
 	running = false
 end
 

@@ -62,6 +62,7 @@ local K = {} K.__index = K function K.Lerp(a, b, u) return setmetatable({ a[1] +
 Color3 = { fromRGB = function(r, g, b) return setmetatable({ r, g, b }, K) end, new = function(r, g, b) return setmetatable({ (r or 0) * 255, (g or 0) * 255, (b or 0) * 255 }, K) end }
 function F.Lerp(a, b, u) return cf(a.p + (b.p - a.p) * u, u < 0.5 and a.r or b.r) end
 Enum = setmetatable({}, { __index = function(t, k) local e = setmetatable({}, { __index = function(q, n) local v = k .. "." .. n rawset(q, n, v) return v end }) rawset(t, k, e) return e end })
+rawset(Enum, "RenderPriority", { Camera = { Value = 200 } })
 PhysicalProperties = { new = function() return {} end }
 
 -- time
@@ -130,7 +131,7 @@ I.__newindex = function(o, k, v)
 end
 Instance = {}
 function Instance.new(class)
-	local o = setmetatable({ props = { ClassName = class, Name = class, Anchored = false, Transparency = 0, CanCollide = true, Size = Vector3.new(4, 1, 2), CFrame = CFrame.identity, WorldPivot = CFrame.identity, Enabled = true, Brightness = class:find("Light") and 1 or nil }, kids = {}, attrs = {} }, I)
+	local o = setmetatable({ props = { ClassName = class, Name = class, Anchored = false, Transparency = 0, CanCollide = true, MeshContent = "", Size = Vector3.new(4, 1, 2), CFrame = CFrame.identity, WorldPivot = CFrame.identity, Enabled = true, Brightness = class:find("Light") and 1 or nil }, kids = {}, attrs = {} }, I)
 	return o
 end
 function I.IsA(o, c) return o.ClassName == c or c == "BasePart" and PART[o.ClassName] == true end
@@ -178,6 +179,10 @@ game = { GetService = function(_, n)
 	return services[n]
 end }
 workspace = game:GetService("Workspace")
+I.CreateMeshPartAsync = function() return Instance.new("MeshPart") end
+I.ApplyMesh = function() end
+I.BindToRenderStep = function(_, name) BOUNDSTEP = name end
+I.UnbindFromRenderStep = function() BOUNDSTEP = nil end
 BLOCKS = { Air = 0, Water = 0 }
 local terrain = Instance.new("Terrain")
 rawget(workspace, "props").Terrain = terrain

@@ -172,3 +172,5 @@ for m, site in SITES.items():
     J = json.load(open(f'{OUT}/{m}/{site}.json')); g = lambda v: ('%.3f' % v).rstrip('0').rstrip('.')
     R.append(f'\t{site} = {{\n' + '\n'.join('\t\t{ "%s", "%s", %s%s },' % (p['name'], p['mat'], ', '.join(g(v) for v in [*p['at'], *p['size']]), f', "{p["move"]}"' if p.get('move') else '') for p in J['parts']) + '\n\t},')
 A = (d / 'arrange-template.lua').read_text().replace('--PARTS--', '\n'.join(R)); (repo / 'install/arrange_mines.lua').write_text(A); print('arrange_mines.lua', len(A))
+S = {site: json.load(open(f'{OUT}/{m}/{site}.solid.json')) for m, site in SITES.items()}; T = json.dumps(S, separators=(',', ':')); pathlib.Path(OUT).parent.joinpath('studio-turn-31dec/mines_solid.json').write_text(T); print('mines_solid.json', len(T))
+(repo / 'install/solid_mines.lua').write_text((d / 'solid-template.lua').read_text())

@@ -67,6 +67,7 @@ G.Surfaces = {
 
 -- inside light. The mist is the mine's own (Data.look.mist); these say how strong everything is
 G.Light = {
+	CameraGap = 0.8, -- studs the camera keeps from the rock
 	Blend = 60, -- studs of way from the mouth over which day turns into mine
 	Ambient = 1.15, Outdoor = 1.0, Brightness = 0, Exposure = 0.35, Density = 0.36, Haze = 0.6, -- PROPOSED until seen in Studio
 	Lamp = { colour = { 255, 190, 120 }, range = 30, power = 1.5, flicker = 0.12 },

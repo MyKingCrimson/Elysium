@@ -82,7 +82,9 @@ end
 local function solid(run: Running, state: string)
 	local rule = run.work.solid or "never"
 	local on = rule == "moved" and state ~= "moving" or rule == "shut" and state == "shut" or rule == "open" and state == "open"
-	for _, p in ipairs(run.solids) do p.CanCollide = on end
+	for _, p in ipairs(run.solids) do
+		if p:GetAttribute("Solid") then p.CanCollide = on end
+	end
 	for _, p in ipairs(run.parts) do p.CanCollide = false end
 end
 
@@ -99,7 +101,7 @@ local function shown(run: Running, open: boolean)
 	if run.work.vanish or run.work.grow then
 		for _, p in ipairs(run.solids) do p.Transparency = hide and 1 or p:GetAttribute("Clear") or 0 end
 	end
-	for _, p in ipairs(run.parts) do p.Transparency = open and 0 or 1 end
+	for _, p in ipairs(run.parts) do p.Transparency = open and p:GetAttribute("Clear") or open and 0 or 1 end
 end
 
 local function move(run: Running, open: boolean)
