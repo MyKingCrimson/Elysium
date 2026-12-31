@@ -45,7 +45,7 @@ local N = {
 	BeneathYou = { above = 40, within = 60 }, ScarTissue = { chance = 0.5, time = 3600 }, StubbornBones = 10,
 	SteadyHands = { every = 30, grace = 1.5 }, FieldButcher = 0.6, FieldDressing = 0.75, StareItDown = { dot = 0.6, speed = 17, angry = 10 },
 	BattleReader = 3, LongGame = 45, MarginNotes = 60, ToldYouSo = 10, RedThread = { time = 15, every = 0.4, faster = 0.1, near = 5 },
-	LoudHeart = { below = 0.4, studs = 20 }, WarmShapes = 40, Canary = 40, StoneSense = 40,
+	LoudHeart = { below = 0.4, studs = 20 }, WarmShapes = 40, Canary = 40, StoneSense = 40, SeeAgain = 3,
 	MostParryFrames = 15, -- agreed with the combat thread: never a wider window than this, whatever adds to it
 }
 
@@ -62,18 +62,23 @@ local random = Random.new()
 function M.roll(): number return random:NextNumber() end -- the tests put their own here
 -- something only this player sees or hears (CardClient)
 local remote: any = nil
-function M.tell(f: Fighter, kind: string, data: Dict)
-	if not f.player then return end
+local function wire(): any
 	remote = remote or ReplicatedStorage:FindFirstChild("CardRemote")
 	if not remote then
 		remote = Instance.new("RemoteEvent")
 		remote.Name = "CardRemote"
 		remote.Parent = ReplicatedStorage
 	end
-	remote:FireClient(f.player, kind, data)
+	return remote
+end
+function M.tell(f: Fighter, kind: string, data: Dict)
+	if f.player then wire():FireClient(f.player, kind, data) end
 end
 
-function M.bind(fx: any) FX = fx end
+function M.bind(fx: any)
+	FX = fx
+	wire() -- there from the start: a player's CardClient listens for it once
+end
 
 local function stateOf(f: Fighter): State
 	local s = states[f]
@@ -804,7 +809,11 @@ local function look(f: Fighter, s: State, t: number)
 		for v in pairs(s.veins or {}) do if not key[v] then same = false end end
 		for v in pairs(key) do if not (s.veins and s.veins[v]) then same = false end end
 		s.veins = key
-		if not same then M.tell(f, "See", { what = "StoneSense", list = veins }) end
+		-- told again now and then: a vein that had not streamed in yet reached the player as nothing
+		if not same or #veins > 0 and t >= (s.veinsAt or 0) then
+			s.veinsAt = t + N.SeeAgain
+			M.tell(f, "See", { what = "StoneSense", list = veins })
+		end
 	elseif s.veins then
 		s.veins = nil
 		M.tell(f, "See", { what = "StoneSense", list = {} })

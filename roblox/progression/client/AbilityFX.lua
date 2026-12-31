@@ -16,7 +16,7 @@ local QualityService = require(ReplicatedStorage:WaitForChild("QualityService"))
 
 type Data = { [string]: any }
 type Effect = { key: any, kind: string, step: (number) -> boolean, done: () -> (), data: Data? }
-type Glyph = { part: any, gui: any, fill: any, still: any, moving: any, kind: string }
+type Glyph = { part: any, gui: any, fill: any, still: any, moving: any, kind: string, on: any? }
 
 local CAST = C.Abilities.Cast
 local CFG = {
@@ -32,7 +32,7 @@ local CFG = {
 	Closing = 1.9, -- how much wider the closing ring starts
 	Stroke = 0.026, Fine = 0.016, -- as a share of the sign
 	BoltSpeed = 85, BoltShare = 0.75, BoltSize = 0.55, -- studs a second; at most this share of the sign's time is flight
-	Fade = 0.22, Pulse = 0.35, Lift = 0.12,
+	Fade = 0.22, Pulse = 0.35, Lift = 0.3, Grass = 1, Step = 2, Hump = 1.5, Look = 0.15, -- a ground sign: studs over a floor, over open land with grass on it, a step that still counts as ground, the most a hump lifts it, seconds between two looks
 	Canvas = 512,
 }
 local Col, Strike = UI.Color, UI.Strike
@@ -160,7 +160,7 @@ local function wipe(parent: any) for _, s in ipairs(parent:GetChildren()) do str
 local function giveGlyph(g: Glyph)
 	wipe(g.still)
 	wipe(g.moving)
-	g.part.Parent = nil
+	g.part.Parent, g.on = nil, nil
 	if #spare[g.kind] < 16 then table.insert(spare[g.kind], g) else g.part:Destroy() end
 end
 -- one stroke between two points; the sign's own square goes from -1 to 1
@@ -255,17 +255,50 @@ end
 local rays = RaycastParams.new()
 rays.FilterType = Enum.RaycastFilterType.Exclude
 rays.RespectCanCollide = true
-local function floorAt(at: Vector3, char: any): (Vector3, Vector3)
+local UP = Vector3.new(0, 1, 0)
+local function floorAt(at: Vector3, char: any, more: number): (Vector3?, boolean)
 	rays.FilterDescendantsInstances = { holder, char or holder }
-	local hit = workspace:Raycast(at + Vector3.new(0, 3, 0), Vector3.new(0, -16, 0), rays)
-	if hit then return hit.Position + hit.Normal * CFG.Lift, hit.Normal end
-	return at - Vector3.new(0, 2.8, 0), Vector3.new(0, 1, 0)
+	local hit = workspace:Raycast(at + UP * (3 + more), UP * -(16 + 2 * more), rays)
+	if not hit then return nil, false end
+	return hit.Position, hit.Instance:FindFirstAncestor("Ground") ~= nil -- the land of the map; roads and floors are other parts
 end
--- flat on the ground, its top edge pointing where dir points
+-- How the ground lies under a sign: its middle, its upward direction, and how high a sign must float so that no hump of it sticks through.
+local function under(at: Vector3, dir: Vector3, long: number, wide: number, char: any): (Vector3, Vector3)
+	local hit, grass = floorAt(at, char, 0)
+	local middle = hit or at - Vector3.new(0, 2.8, 0)
+	local side = dir:Cross(UP)
+	-- a ledge or a roof beside it is not this ground: there the middle's own height counts
+	local steep = CFG.Step + 0.5 * math.max(long, wide)
+	local function height(x: number, y: number): number
+		local p = floorAt(middle + dir * y * long + side * x * wide, char, steep)
+		return p and math.abs(p.Y - middle.Y) <= steep and p.Y - middle.Y or 0
+	end
+	local ahead, behind, right, left = height(0, 0.9), height(0, -0.9), height(0.9, 0), height(-0.9, 0)
+	local up = (side * wide * 1.8 + UP * (right - left)):Cross(dir * long * 1.8 + UP * (ahead - behind)).Unit
+	if up.Y < 0 then up = -up end
+	-- the plane through the middle of the four; what stands above it lifts the sign
+	local along, across = (ahead + behind) / 2, (right + left) / 2
+	local base = (along + across) / 2
+	local lift = math.max(-base, along - base, across - base, 0)
+	for _, c in ipairs({ { 0.5, 0.5 }, { -0.5, 0.5 }, { 0.5, -0.5 }, { -0.5, -0.5 } }) do
+		lift = math.max(lift, height(c[1], c[2]) - base - (right - left) / 1.8 * c[1] - (ahead - behind) / 1.8 * c[2])
+	end
+	return middle + UP * (base + math.min(lift, CFG.Hump) + (grass and CFG.Grass or CFG.Lift)), up
+end
+-- Flat on the ground, the top of its canvas pointing where dir points. The top of a SurfaceGui on a part's upper face lies towards the
+-- part's -X, so the part's X runs along dir and its Z across. A sign that moves with its caster looks at the ground again now and then.
 local function lay(g: Glyph, at: Vector3, dir: Vector3, char: any)
-	local spot, up = floorAt(at, char)
-	local look = dir - up * dir:Dot(up)
-	g.part.CFrame = CFrame.lookAt(spot, spot + (look.Magnitude > 0.01 and look.Unit or dir), up)
+	local t = os.clock()
+	local on = g.on
+	if not on or t - on.t >= CFG.Look or (on.dir - dir).Magnitude > 0.05 then
+		local spot, up = under(at, dir, g.part.Size.X / 2, g.part.Size.Z / 2, char)
+		on = { t = t, dir = dir, up = up, high = spot.Y, x = at.X, z = at.Z }
+		g.on = on
+	end
+	local o = on :: any
+	local up = o.up :: Vector3
+	local spot = Vector3.new(at.X, o.high - (up.X * (at.X - o.x) + up.Z * (at.Z - o.z)) / up.Y, at.Z)
+	g.part.CFrame = CFrame.lookAt(spot, spot + dir:Cross(up), up)
 end
 
 ---------------------------------------------------------------------------
@@ -415,7 +448,7 @@ local function ground(d: Data, color: Color3, ends: number, seconds: number)
 	local mark, answer = color, d.answer
 	local thin = math.min(0.05, 0.22 / size * 2)
 	if shape == "line" then
-		g.part.Size = Vector3.new(d.r, 0.05, d.long)
+		g.part.Size = Vector3.new(d.long, 0.05, d.r)
 		local side = math.min(0.2, 0.2 / d.r)
 		local function bar(x: number, y: number, w: number, h: number)
 			local s = strokes:take() :: any
@@ -542,7 +575,7 @@ function FX.zone(d: Data)
 	local g = takeGlyph("flat", d.radius * 2)
 	local thin = math.min(0.05, 0.3 / d.radius)
 	if wide then
-		g.part.Size = Vector3.new(wide, 0.05, math.max(1, d.radius))
+		g.part.Size = Vector3.new(math.max(1, d.radius), 0.05, wide)
 		local s = strokes:take() :: any
 		s.Rotation, s.Position, s.Size = 0, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(1, 0.5)
 		s.BackgroundColor3, s.BackgroundTransparency, s.Parent = color, 0.2, g.still
@@ -614,7 +647,7 @@ function FX.line(char: any, reach: number, seconds: number)
 	if not root or not near(root.Position) then return end
 	clear("line", char)
 	local g = takeGlyph("flat", 1)
-	g.part.Size = Vector3.new(0.35, 0.05, reach)
+	g.part.Size = Vector3.new(reach, 0.05, 0.35)
 	local s = strokes:take() :: any
 	s.Rotation, s.Position, s.Size, s.BackgroundColor3, s.BackgroundTransparency, s.Parent = 0, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(1, 1), Col.Alarm, 0.25, g.still
 	local ends = os.clock() + seconds

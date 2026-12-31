@@ -115,6 +115,11 @@ OTHERS = [
          '	if not (p and p.kind == "attack") then return end\n	if not (at or p.cardHold) and (not p.clip.marks.ChargeAt or char == player.Character) then return end\n	local t = clock()\n	if holding then\n		p.holdAt = at and math.max(at, math.min(frameOf(p, t), p.clip.marks.HitStart - 1)) or p.clip.marks.ChargeAt\n		p.cardHold = at ~= nil\n'),
         ('phase == "idle" or phase == "dash")\n', '(phase == "idle" or phase == "dash") and not char:GetAttribute("NoJump"))' + A + '\n'),
     ]),
+    # notices and the bar of a used item stood over the ability slots: they go above them and above the waiting card
+    (SPS + 'HUDClient', [
+        ('	Name = "Notice",\n	AnchorPoint = Vector2.new(0.5, 1),\n	Position = UDim2.new(0.5, 0, 1, -128),\n', '	Name = "Notice",\n	AnchorPoint = Vector2.new(0.5, 1),\n	Position = UDim2.new(0.5, 0, 1, -256),' + T + ' above the ability slots and the waiting card\n'),
+        ('	Position = UDim2.new(0.5, 0, 1, -170),\n', '	Position = UDim2.new(0.5, 0, 1, -296),' + T + '\n'),
+    ]),
     (SPS + 'ControlsClient', [
         ('touchButton("Strike", 140, Vector2.new(-360, -150), function() act("Light") end, nil, true)\n', 'touchButton("Strike", 140, Vector2.new(-360, -150), function() act("LightHold") end, function() act("LightRelease") end, true)' + A + '\n'),
         ('	if k == K.ButtonR1 then\n		act("Light")\n', '	if k == K.ButtonR1 then\n		act("LightHold")' + A + '\n'),

@@ -59,7 +59,7 @@ local N = {
 	BeneathYou = { above = 40, within = 60 }, ScarTissue = { chance = 0.5, time = 3600 }, StubbornBones = 10,
 	SteadyHands = { every = 30, grace = 1.5 }, FieldButcher = 0.6, FieldDressing = 0.75, StareItDown = { dot = 0.6, speed = 17, angry = 10 },
 	BattleReader = 3, LongGame = 45, MarginNotes = 60, ToldYouSo = 10, RedThread = { time = 15, every = 0.4, faster = 0.1, near = 5 },
-	LoudHeart = { below = 0.4, studs = 20 }, WarmShapes = 40, Canary = 40, StoneSense = 40,
+	LoudHeart = { below = 0.4, studs = 20 }, WarmShapes = 40, Canary = 40, StoneSense = 40, SeeAgain = 3,
 	MostParryFrames = 15, -- agreed with the combat thread: never a wider window than this, whatever adds to it
 }
 
@@ -76,18 +76,23 @@ local random = Random.new()
 function M.roll(): number return random:NextNumber() end -- the tests put their own here
 -- something only this player sees or hears (CardClient)
 local remote: any = nil
-function M.tell(f: Fighter, kind: string, data: Dict)
-	if not f.player then return end
+local function wire(): any
 	remote = remote or ReplicatedStorage:FindFirstChild("CardRemote")
 	if not remote then
 		remote = Instance.new("RemoteEvent")
 		remote.Name = "CardRemote"
 		remote.Parent = ReplicatedStorage
 	end
-	remote:FireClient(f.player, kind, data)
+	return remote
+end
+function M.tell(f: Fighter, kind: string, data: Dict)
+	if f.player then wire():FireClient(f.player, kind, data) end
 end
 
-function M.bind(fx: any) FX = fx end
+function M.bind(fx: any)
+	FX = fx
+	wire() -- there from the start: a player's CardClient listens for it once
+end
 
 local function stateOf(f: Fighter): State
 	local s = states[f]
@@ -818,7 +823,11 @@ local function look(f: Fighter, s: State, t: number)
 		for v in pairs(s.veins or {}) do if not key[v] then same = false end end
 		for v in pairs(key) do if not (s.veins and s.veins[v]) then same = false end end
 		s.veins = key
-		if not same then M.tell(f, "See", { what = "StoneSense", list = veins }) end
+		-- told again now and then: a vein that had not streamed in yet reached the player as nothing
+		if not same or #veins > 0 and t >= (s.veinsAt or 0) then
+			s.veinsAt = t + N.SeeAgain
+			M.tell(f, "See", { what = "StoneSense", list = veins })
+		end
 	elseif s.veins then
 		s.veins = nil
 		M.tell(f, "See", { what = "StoneSense", list = {} })
@@ -2595,7 +2604,7 @@ local function see(what: string, list: { any })
 		return
 	end
 	local want, count = {}, 0
-	for _, model in ipairs(list) do
+	for _, model in pairs(list) do -- a gap in the list: something that has not streamed in
 		if typeof(model) == "Instance" and count < SIGHT.most then want[model] = true count += 1 end
 	end
 	for model, o in pairs(outlines) do
@@ -2822,7 +2831,7 @@ local SHOW: { [string]: (any) -> () } = {
 	end,
 	Thread = function(d) if d.char then thread(d.char, d.time) end end,
 }
-local remote = ReplicatedStorage:WaitForChild("CardRemote", 60) :: RemoteEvent?
+local remote = ReplicatedStorage:WaitForChild("CardRemote") :: RemoteEvent?
 if remote then
 	remote.OnClientEvent:Connect(function(kind: string, d: any)
 		local fn = SHOW[kind]
@@ -5722,7 +5731,7 @@ local QualityService = require(ReplicatedStorage:WaitForChild("QualityService"))
 
 type Data = { [string]: any }
 type Effect = { key: any, kind: string, step: (number) -> boolean, done: () -> (), data: Data? }
-type Glyph = { part: any, gui: any, fill: any, still: any, moving: any, kind: string }
+type Glyph = { part: any, gui: any, fill: any, still: any, moving: any, kind: string, on: any? }
 
 local CAST = C.Abilities.Cast
 local CFG = {
@@ -5738,7 +5747,7 @@ local CFG = {
 	Closing = 1.9, -- how much wider the closing ring starts
 	Stroke = 0.026, Fine = 0.016, -- as a share of the sign
 	BoltSpeed = 85, BoltShare = 0.75, BoltSize = 0.55, -- studs a second; at most this share of the sign's time is flight
-	Fade = 0.22, Pulse = 0.35, Lift = 0.12,
+	Fade = 0.22, Pulse = 0.35, Lift = 0.3, Grass = 1, Step = 2, Hump = 1.5, Look = 0.15, -- a ground sign: studs over a floor, over open land with grass on it, a step that still counts as ground, the most a hump lifts it, seconds between two looks
 	Canvas = 512,
 }
 local Col, Strike = UI.Color, UI.Strike
@@ -5866,7 +5875,7 @@ local function wipe(parent: any) for _, s in ipairs(parent:GetChildren()) do str
 local function giveGlyph(g: Glyph)
 	wipe(g.still)
 	wipe(g.moving)
-	g.part.Parent = nil
+	g.part.Parent, g.on = nil, nil
 	if #spare[g.kind] < 16 then table.insert(spare[g.kind], g) else g.part:Destroy() end
 end
 -- one stroke between two points; the sign's own square goes from -1 to 1
@@ -5961,17 +5970,50 @@ end
 local rays = RaycastParams.new()
 rays.FilterType = Enum.RaycastFilterType.Exclude
 rays.RespectCanCollide = true
-local function floorAt(at: Vector3, char: any): (Vector3, Vector3)
+local UP = Vector3.new(0, 1, 0)
+local function floorAt(at: Vector3, char: any, more: number): (Vector3?, boolean)
 	rays.FilterDescendantsInstances = { holder, char or holder }
-	local hit = workspace:Raycast(at + Vector3.new(0, 3, 0), Vector3.new(0, -16, 0), rays)
-	if hit then return hit.Position + hit.Normal * CFG.Lift, hit.Normal end
-	return at - Vector3.new(0, 2.8, 0), Vector3.new(0, 1, 0)
+	local hit = workspace:Raycast(at + UP * (3 + more), UP * -(16 + 2 * more), rays)
+	if not hit then return nil, false end
+	return hit.Position, hit.Instance:FindFirstAncestor("Ground") ~= nil -- the land of the map; roads and floors are other parts
 end
--- flat on the ground, its top edge pointing where dir points
+-- How the ground lies under a sign: its middle, its upward direction, and how high a sign must float so that no hump of it sticks through.
+local function under(at: Vector3, dir: Vector3, long: number, wide: number, char: any): (Vector3, Vector3)
+	local hit, grass = floorAt(at, char, 0)
+	local middle = hit or at - Vector3.new(0, 2.8, 0)
+	local side = dir:Cross(UP)
+	-- a ledge or a roof beside it is not this ground: there the middle's own height counts
+	local steep = CFG.Step + 0.5 * math.max(long, wide)
+	local function height(x: number, y: number): number
+		local p = floorAt(middle + dir * y * long + side * x * wide, char, steep)
+		return p and math.abs(p.Y - middle.Y) <= steep and p.Y - middle.Y or 0
+	end
+	local ahead, behind, right, left = height(0, 0.9), height(0, -0.9), height(0.9, 0), height(-0.9, 0)
+	local up = (side * wide * 1.8 + UP * (right - left)):Cross(dir * long * 1.8 + UP * (ahead - behind)).Unit
+	if up.Y < 0 then up = -up end
+	-- the plane through the middle of the four; what stands above it lifts the sign
+	local along, across = (ahead + behind) / 2, (right + left) / 2
+	local base = (along + across) / 2
+	local lift = math.max(-base, along - base, across - base, 0)
+	for _, c in ipairs({ { 0.5, 0.5 }, { -0.5, 0.5 }, { 0.5, -0.5 }, { -0.5, -0.5 } }) do
+		lift = math.max(lift, height(c[1], c[2]) - base - (right - left) / 1.8 * c[1] - (ahead - behind) / 1.8 * c[2])
+	end
+	return middle + UP * (base + math.min(lift, CFG.Hump) + (grass and CFG.Grass or CFG.Lift)), up
+end
+-- Flat on the ground, the top of its canvas pointing where dir points. The top of a SurfaceGui on a part's upper face lies towards the
+-- part's -X, so the part's X runs along dir and its Z across. A sign that moves with its caster looks at the ground again now and then.
 local function lay(g: Glyph, at: Vector3, dir: Vector3, char: any)
-	local spot, up = floorAt(at, char)
-	local look = dir - up * dir:Dot(up)
-	g.part.CFrame = CFrame.lookAt(spot, spot + (look.Magnitude > 0.01 and look.Unit or dir), up)
+	local t = os.clock()
+	local on = g.on
+	if not on or t - on.t >= CFG.Look or (on.dir - dir).Magnitude > 0.05 then
+		local spot, up = under(at, dir, g.part.Size.X / 2, g.part.Size.Z / 2, char)
+		on = { t = t, dir = dir, up = up, high = spot.Y, x = at.X, z = at.Z }
+		g.on = on
+	end
+	local o = on :: any
+	local up = o.up :: Vector3
+	local spot = Vector3.new(at.X, o.high - (up.X * (at.X - o.x) + up.Z * (at.Z - o.z)) / up.Y, at.Z)
+	g.part.CFrame = CFrame.lookAt(spot, spot + dir:Cross(up), up)
 end
 
 ---------------------------------------------------------------------------
@@ -6121,7 +6163,7 @@ local function ground(d: Data, color: Color3, ends: number, seconds: number)
 	local mark, answer = color, d.answer
 	local thin = math.min(0.05, 0.22 / size * 2)
 	if shape == "line" then
-		g.part.Size = Vector3.new(d.r, 0.05, d.long)
+		g.part.Size = Vector3.new(d.long, 0.05, d.r)
 		local side = math.min(0.2, 0.2 / d.r)
 		local function bar(x: number, y: number, w: number, h: number)
 			local s = strokes:take() :: any
@@ -6248,7 +6290,7 @@ function FX.zone(d: Data)
 	local g = takeGlyph("flat", d.radius * 2)
 	local thin = math.min(0.05, 0.3 / d.radius)
 	if wide then
-		g.part.Size = Vector3.new(wide, 0.05, math.max(1, d.radius))
+		g.part.Size = Vector3.new(math.max(1, d.radius), 0.05, wide)
 		local s = strokes:take() :: any
 		s.Rotation, s.Position, s.Size = 0, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(1, 0.5)
 		s.BackgroundColor3, s.BackgroundTransparency, s.Parent = color, 0.2, g.still
@@ -6320,7 +6362,7 @@ function FX.line(char: any, reach: number, seconds: number)
 	if not root or not near(root.Position) then return end
 	clear("line", char)
 	local g = takeGlyph("flat", 1)
-	g.part.Size = Vector3.new(0.35, 0.05, reach)
+	g.part.Size = Vector3.new(reach, 0.05, 0.35)
 	local s = strokes:take() :: any
 	s.Rotation, s.Position, s.Size, s.BackgroundColor3, s.BackgroundTransparency, s.Parent = 0, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(1, 1), Col.Alarm, 0.25, g.still
 	local ends = os.clock() + seconds
@@ -7547,7 +7589,7 @@ local ROWS = {
 	{"Untouched","Untouched","Dexterity","Rare",{{"Dexterity",75}},"While you are at full health, your dodges cost 25% less stamina.","+3 health",{{"Health",3}}},
 	{"KeepTheSpeed","Keep the Speed","Dexterity","Common",{{"Dexterity",25}},"After a pole swing or a slide, you keep your speed for 3 more seconds.","+8 stamina",{{"Stamina",8}}},
 	{"FreeStep","Free Step","Dexterity","Common",{{"Dexterity",50}},"The first dodge within 1 second after you land a hit costs no stamina. 6 second cooldown.","+4 stamina",{{"Stamina",4}}},
-	{"TwiceInTheAir","Twice in the Air","Dexterity","Rare",{{"after TurnInTheAir",0},{"Dexterity",75}},"You can dash a second time in one jump. The second dash costs twice as much stamina.","+6 stamina",{{"Stamina",6}}},
+	{"TwiceInTheAir","Twice in the Air","Dexterity","Rare",{{"after TurnInTheAir",0},{"Dexterity",75}},"You can dash a second time in one jump.","+6 stamina",{{"Stamina",6}}},
 	{"Gone","Gone","Dexterity","Rare",{{"after SlipAway",0},{"Dexterity",100}},"When Slip Away breaks a lock, you are also invisible for 1.5 seconds. 30 second cooldown.","+4% stamina return",{{"StaminaReturn",4}}},
 	{"Rooted","Rooted","Endurance","Common",{{"Endurance",10}},"You are pushed back 30% less while blocking.","+6 poise",{{"Poise",6}}},
 	{"ShortRest","Short Rest","Endurance","Common",{{"Endurance",10}},"Sitting still outside a fight restores health and stamina twice as fast.","+8 stamina",{{"Stamina",8}}},
@@ -9389,6 +9431,19 @@ handlers.Charge = function(char, holding, _, at) -- [ElysiumAbilities] at: the f
 phase == "idle" or phase == "dash")
 ]=], [=[
 (phase == "idle" or phase == "dash") and not char:GetAttribute("NoJump")) -- [ElysiumAbilities]
+]=] } }, either = {  } })
+table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.HUDClient', hunks = { { [=[
+	Name = "Notice",
+	AnchorPoint = Vector2.new(0.5, 1),
+	Position = UDim2.new(0.5, 0, 1, -128),
+]=], [=[
+	Name = "Notice",
+	AnchorPoint = Vector2.new(0.5, 1),
+	Position = UDim2.new(0.5, 0, 1, -256), -- [ElysiumAbilities] above the ability slots and the waiting card
+]=] }, { [=[
+	Position = UDim2.new(0.5, 0, 1, -170),
+]=], [=[
+	Position = UDim2.new(0.5, 0, 1, -296), -- [ElysiumAbilities]
 ]=] } }, either = {  } })
 table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.ControlsClient', hunks = { { [=[
 touchButton("Strike", 140, Vector2.new(-360, -150), function() act("Light") end, nil, true)

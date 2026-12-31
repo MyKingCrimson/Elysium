@@ -22,3 +22,7 @@ Undo: `ServerStorage.ProgressionInstallBackup` and the installer's own backup.
     python3 roblox/progression/tests/run.py jobs <live scripts>
     python3 roblox/progression/tests/run.py server <live scripts>
     python3 roblox/progression/tests/screens/run.py <live scripts> <pictures and fonts> <out> [pc|phone|both]
+
+## Played (Dec 31, playtest file)
+
+Cards, abilities and job perks are installed and saved in the playtest file. Played there: one ability of each answer (parried, sent back, breaks guard, only dodge), charging, the four movement cards, First Light, Follow the Vein, Strike the Seam, Stone Sense, F2 tab Fighter, the card draw. 60 fps at Brewham before and after; about 40 in a foggy meadow, 36 with six casting there. Not played: two players, phone, gamepad, real saving, losing a character, the other job perks. Studio adds about 0.2 s to every remote, so a parry test by script must answer that much earlier.

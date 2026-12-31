@@ -51,7 +51,7 @@ local function see(what: string, list: { any })
 		return
 	end
 	local want, count = {}, 0
-	for _, model in ipairs(list) do
+	for _, model in pairs(list) do -- a gap in the list: something that has not streamed in
 		if typeof(model) == "Instance" and count < SIGHT.most then want[model] = true count += 1 end
 	end
 	for model, o in pairs(outlines) do
@@ -278,7 +278,7 @@ local SHOW: { [string]: (any) -> () } = {
 	end,
 	Thread = function(d) if d.char then thread(d.char, d.time) end end,
 }
-local remote = ReplicatedStorage:WaitForChild("CardRemote", 60) :: RemoteEvent?
+local remote = ReplicatedStorage:WaitForChild("CardRemote") :: RemoteEvent?
 if remote then
 	remote.OnClientEvent:Connect(function(kind: string, d: any)
 		local fn = SHOW[kind]

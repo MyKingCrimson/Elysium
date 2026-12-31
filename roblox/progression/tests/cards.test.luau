@@ -17,7 +17,9 @@ V.Dot = function(a, b) return a.X * b.X + a.Y * b.Y + a.Z * b.Z end
 Vector3 = { new = vec }
 local later = {}
 task = { defer = function(fn, ...) table.insert(later, table.pack(fn, ...)) end }
-game = { GetService = function() local s s = { WaitForChild = function(_, c) if c == "Skills" then return s end return { __mod = c } end } return s end }
+local made = {}
+Instance = { new = function(class) local i = { class = class, FireClient = function() end } table.insert(made, i) return i end }
+game = { GetService = function() local s s = { FindFirstChild = function() return nil end, WaitForChild = function(_, c) if c == "Skills" then return s end return { __mod = c } end } return s end }
 MODS.ProgressionService = function() return { awake = function(p, id) return p.cards[id] == true end, rating = function(p) return p.rating or 10 end, prey = function(p, kind) return p.prey and p.prey[kind] or 0 end } end
 local JOBS = { nearVeins = function() return {} end }
 MODS.JobPerkService = function() return JOBS end
@@ -46,6 +48,7 @@ local FX = {
 	hit = function(f, g, a) a.hits[g] = 0 did.shock = did.shock or {} did.shock[g] = a end,
 }
 M.bind(FX)
+check("the remote is there before a player listens for it", #made == 1 and made[1].Name == "CardRemote")
 -- a player with these cards
 local function man(weapon, cards, at)
 	local set = {}
@@ -255,7 +258,7 @@ do
 	local a, b = pair("Sword", { "LoudHeart" }, "Sword", {}) told = {} M.tick(a) check("Loud Heart not above 40%", last("See") == nil) a.hum.Health = 39 later2(a, 0.6) local d = last("See") check("Loud Heart", d and d.what == "LoudHeart" and #d.list == 1 and d.list[1] == b.char) told = {} later2(a, 0.6) check("sent only when it changed", #told == 0) b.root.Position = vec(0, 0, 25) later2(a, 0.6) d = last("See") check("20 studs", d and #d.list == 0)
 	a, b = pair("Sword", { "WarmShapes" }, "Sword") told = {} M.tick(a) check("Warm Shapes by day", #told == 0) did.night = true later2(a, 0.6) check("Warm Shapes", last("See") and #last("See").list == 1)
 	a, b = pair("Sword", { "Canary" }, "Sword") b.player, b.creature = nil, "Deer" a.player.attr.InCave = "Ruby" told = {} M.tick(a) check("a deer is no danger", #told == 0) b.creature = "Wolf" later2(a, 0.6) check("Canary", last("See") and last("See").what == "Canary" and #last("See").list == 1) a.player.attr.InCave = nil later2(a, 0.6) check("only underground", #last("See").list == 0)
-	a, b = pair("Sword", { "StoneSense", "StrikeTheSeam" }, "Sword") local vein = {} JOBS.nearVeins = function(_, _, studs) return studs == 40 and { vein } or {} end told = {} M.tick(a) check("Stone Sense", last("See") and last("See").what == "StoneSense" and last("See").list[1] == vein) told = {} later2(a, 0.6) check("not sent again", #told == 0) a.player.cards.StoneSense = nil later2(a, 0.6) check("gone with the card", last("See") and #last("See").list == 0)
+	a, b = pair("Sword", { "StoneSense", "StrikeTheSeam" }, "Sword") local vein = {} JOBS.nearVeins = function(_, _, studs) return studs == 40 and { vein } or {} end told = {} M.tick(a) check("Stone Sense", last("See") and last("See").what == "StoneSense" and last("See").list[1] == vein) told = {} later2(a, 0.6) check("not sent again", #told == 0) later2(a, 3) check("told again for veins that streamed in late", #told == 1) a.player.cards.StoneSense = nil later2(a, 0.6) check("gone with the card", last("See") and #last("See").list == 0)
 	local struck = 0 JOBS.seam = function(p) if p == a.player then struck += 1 end end local w = swing(a, "heavy", { charge = 0.5 }) a.state = "active" M.charged(a, w) M.tick(a) check("Strike the Seam needs a full charge", struck == 0) w = swing(a, "heavy", { charge = 1 }) M.charged(a, w) a.state = "windup" M.tick(a) check("not before the blow", struck == 0) a.state = "active" M.tick(a) M.tick(a) check("Strike the Seam, once", struck == 1)
 	a, b = pair("Sword", { "BattleReader", "LongGame" }, "Sword") told = {} for i = 1, 3 do check("Battle Reader after three", last("Bars") == nil) M.parried(a, b, { move = { id = "x" } }) end check("Battle Reader", last("Bars") and last("Bars").char == b.char and last("Bars").on)
 	for _ = 1, 10 do T += 5 M.damaged(b, a, 100, 99) M.damaged(a, b, 100, 99) M.tick(a) end T += 1 M.tick(a) check("Long Game", last("Skills") and last("Skills").char == b.char and last("Skills").player == b.player) T += 13 M.tick(a) check("both end with the fight", last("Bars").on == false and last("Skills").on == false)
