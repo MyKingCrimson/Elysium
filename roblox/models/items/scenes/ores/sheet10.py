@@ -1,8 +1,8 @@
 src=open('/tmp/mg/sheet.py').read().split("stack([head('Every ore")[0]
 exec(src)
 from PIL import ImageEnhance
-ST=['first hits: cracks open','half: they spread, gems light up','three quarters: a piece breaks off','last hit']
-NOTE={'Lead':'splits in squares, flying cubes','Gold':'the quartz breaks, gold shows in the cracks, no glow','Sapphire':'splits along and across the crystal','Obsidian':'breaks in shells, like glass','Ruby':'splits in the angles of its plates','Mithral':'long cracks, brightest light'}
+ST=['first hits: cracks open','half: light runs along the cracks','three quarters: a piece breaks off','last hit: big pieces drop and roll']
+NOTE={'Lead':'splits in squares, flying cubes','Gold':'the quartz breaks round the gold, no glow','Sapphire':'splits along and across the crystal','Obsidian':'breaks in shells, like glass','Ruby':'thin dark cracks, amber light deep inside','Mithral':'long cracks, brightest light'}
 P=[head('How the cracks grow','every hit throws chips, dust and a short light; frozen a moment after the hit'),names([((k+.5)/4,t) for k,t in enumerate(ST)])]
 for n in NOTE:
     s=Image.new('RGB',(W,int(W/4*.9)),BG); w=W//4

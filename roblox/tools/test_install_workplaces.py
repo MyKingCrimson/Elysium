@@ -218,6 +218,12 @@ do -- the five stages, played through at once: tweens land immediately
 	assert(flying() == VL.CFG.Quality[2].chips + 1, "chips of the first blow: " .. flying())
 	assert(emitted == VL.CFG.Quality[2].dust + VL.CFG.Quality[2].sparks, "dust and glints: " .. emitted)
 	step(0.01) assert(inside("Crack") > 0.8 * VL.CFG.HeatBlow * VL.CFG.Ore.Sapphire.heat, "light jumps in the crack")
+	step(0.5) assert(inside("Crack") == 0, "and goes out again")
+	step(1.5) assert(flying() == 0 and not frame, "nothing may run once all is still")
+	VL.stage(v, 2) is("Stone A B C Glow - Reach Loose -", "1/2")
+	local warm = VL.CFG.Ore.Sapphire.heat * VL.CFG.Heat[2]
+	assert(math.abs(inside("Reach") - warm) < 1e-6 and math.abs(inside("Loose") - warm) < 1e-6, "light in the cracks")
+	step(0.2) VL.hit(v, at, true)
 	do -- light runs along the cracks that start nearest, and stops at their ends
 		local trails = {}
 		for _, d in ground:GetDescendants() do if d.Name == "CrackLight" and d:IsA("Trail") then table.insert(trails, d) end end
@@ -229,11 +235,7 @@ do -- the five stages, played through at once: tweens land immediately
 		local off = at - stone.CFrame.Position
 		assert(math.abs(off.X) <= stone.Size.X / 2 + 2 and math.abs(off.Y) <= stone.Size.Y / 2 + 3 and math.abs(off.Z) <= stone.Size.Z / 2 + 2, "on the vein")
 	end
-	step(0.5) assert(inside("Crack") == 0, "and goes out again")
-	step(1.5) assert(flying() == 0 and not frame, "nothing may run once all is still")
-	VL.stage(v, 2) is("Stone A B C Glow - Reach Loose -", "1/2")
-	local warm = VL.CFG.Ore.Sapphire.heat * VL.CFG.Heat[2]
-	assert(math.abs(inside("Reach") - warm) < 1e-6 and math.abs(inside("Loose") - warm) < 1e-6, "light in the cracks")
+	step(2) step(2)
 	local ride = by.A.CFrame:ToObjectSpace(by.Loose.CFrame).Position
 	VL.stage(v, 3) is("Stone A B C Glow - Reach Loose -", "3/4, falling")
 	step(0.3) step(0.3)

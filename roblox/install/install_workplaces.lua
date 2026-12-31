@@ -1511,7 +1511,7 @@ local function run(vein: Instance, s: State, at: Vector3)
 		r.points, r.length, r.born, r.on = points, length, os.clock(), true
 		r.a.WorldPosition, r.b.WorldPosition = points[1], points[1] + Vector3.yAxis * CFG.RunWide
 		r.trail:Clear()
-		r.trail.Color = ColorSequence.new(shine(vein):Lerp(Color3.new(1, 1, 1), 0.3))
+		r.trail.Color = ColorSequence.new((if s.ore.core then Color3.fromHex(s.ore.core) else shine(vein)):Lerp(Color3.new(1, 1, 1), 0.3))
 		r.trail.Enabled = true
 	end
 	awake()
@@ -1533,7 +1533,7 @@ function VeinLook.hit(vein: Instance, at: Vector3, good: boolean)
 	flash(vein, s, at, 1)
 	if s.ore.heat > 0 and s.stage > 0 then
 		blows[s] = os.clock()
-		run(vein, s, at)
+		if s.stage > 1 then run(vein, s, at) end -- before that the cracks are still too short
 	end
 end
 

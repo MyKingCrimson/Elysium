@@ -47,13 +47,13 @@ def sparks(at,out_,count,t):
 mid=Vector(((L0[0]+H0[0])/2,(L0[1]+H0[1])/2,0)); tall=H0[2]
 if 0<mo<4:
     cr=[o for o in ob if o['k'] in('Crack','Reach')]; c=[o.matrix_world@v.co for o in cr for v in o.data.vertices]
-    fr=[q for q in c if q.y<mid.y-.2*(H0[1]-L0[1]) and 1<q.z<4.2] or c; at=min(fr,key=lambda q:q.y+.25*abs(q.x-mid.x)); at=Vector(at); o_=Vector((at.x-mid.x,at.y-mid.y,0)).normalized(); pw=.75+.15*mo
+    fr=[q for q in c if q.y<mid.y-.2*(H0[1]-L0[1]) and 1<q.z<4.2 and abs(q.x-mid.x)<.33*(H0[0]-L0[0])] or c; at=min(fr,key=lambda q:q.y+.25*abs(q.x-mid.x)); at=Vector(at); o_=Vector((at.x-mid.x,at.y-mid.y,0)).normalized(); pw=.75+.15*mo
     chips(at,o_,10+mo,pw); dust(at,o_,7,T)
     if O['spark']: sparks(at,o_,18,T); lamp(at+o_*.5,GC[n] if O['heat'] else 'ffe9cf',(420 if O['heat'] else 200)*(1-T/.4)**2,.3)
     if O['heat'] and mo>1:
         lamp(at+o_*1.2,GC[n],110*O['heat']*(mo-1),.6)
         if mo==3: [card(Vector((R.uniform(lo[0],hi[0]),lo[1]-.3,R.uniform(1,tall*.7))),.35,.35,'star',[x*.6+.4 for x in lin(GC[n])],1,4) for _ in range(9)]
-    if O['heat']:  # the light that runs along the cracks: how far it is after T seconds
+    if O['heat'] and mo>1:  # the light that runs along the cracks: how far it is after T seconds
         st=[o for o in ob if o['k']=='']; import json; bpy.context.view_layer.update(); me=st[0]; TURN=Matrix.Rotation(math.radians(14),4,'Z'); c=[TURN.inverted()@me.matrix_world@v.co for v in me.data.vertices]; lo_,hi_=(Vector([f(q[i] for q in c) for i in range(3)]) for f in(min,max)); m0,h0=(lo_+hi_)/2,(hi_-lo_)/2
         blows=[[[TURN@(m0+Vector([p[i]*h0[i]/1000 for i in range(3)])) for p in l] for l in b] for b in json.load(open(f'{D3}/Vein{n}.runs.json'))[n]]
         near=[]
@@ -67,7 +67,7 @@ if 0<mo<4:
                 if left<=0: break
             cu=bpy.data.curves.new('run','CURVE'); cu.dimensions='3D'; cu.bevel_depth=.035; sp=cu.splines.new('POLY'); sp.points.add(len(pts)-1)
             for i,q in enumerate(pts): sp.points[i].co=(*q,1); sp.points[i].radius=.35+.65*i/(len(pts)-1)
-            o=bpy.data.objects.new('run',cu); sc.collection.objects.link(o); cu.materials.append(glow(tuple(x*.7+.3 for x in lin(GC[n])) if not isinstance(GC[n],str) else ''.join(f'{int(int(GC[n][i:i+2],16)*.7+255*.3):02x}' for i in(0,2,4)),2.5))
+            o=bpy.data.objects.new('run',cu); sc.collection.objects.link(o); q=O['core'] or GC[n]; cu.materials.append(glow(''.join(f'{int(int(q[i:i+2],16)*.7+255*.3):02x}' for i in(0,2,4)),2.5))
     if mo==3:  # the first piece on its way down: 0.3 s after the blow
         bpy.ops.object.select_all(action='DESELECT'); bpy.ops.import_scene.fbx(filepath=f'{D3}/Vein{n}.fbx'); keep={}
         for o in [o for o in bpy.context.selected_objects if o.type=='MESH']:
