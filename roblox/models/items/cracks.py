@@ -28,7 +28,7 @@ SECOND = ("Coal", "Copper", "Iron", "Lead", "Silver", "ColdIron", "Gold", "Ameth
 
 # way: the headings (degrees from the mineral's own axis) a crack may take; None = wanders. run: studs between two kinks. arms: cracks from one blow.
 # on: the pieces it runs over, where the ore itself is too thin or the rock is what splits. blows, foot, aside, rim: where to look for the first blows.
-# short, pits: for small rocks, shorter cracks and smaller crushed spots. bend: how crooked. rings: shell-shaped breaks round the blow. axis: the mineral's axis in the vein. wide: the widest crack in studs.
+# riders: stones that start above this height fall with the first piece. short, pits: for small rocks, shorter cracks and smaller crushed spots. bend: how crooked. rings: shell-shaped breaks round the blow. axis: the mineral's axis in the vein. wide: the widest crack in studs.
 HABIT = {
     "Coal": dict(way=(0, 80, 180, 260), run=0.6, arms=4, bend=7, axis=(1, 0, 0.12), wide=0.7, pits=0.6, head=1.9, foot=0.5, blows=(0.0, 0.0, 0.0, 125.0, -125.0), aside=3.2),  # along the beds, down in steps
     "Copper": dict(short=0.6, pits=0.75, blows=(0.0, 0.0, 0.0, 0.0, 125.0, -125.0), foot=0.1, head=0.7, aside=4.0, way=None, run=0.65, arms=5, bend=22, axis=(0, 0, 1), wide=0.42),  # through tough lava
@@ -36,7 +36,7 @@ HABIT = {
     "Lead": dict(way=(0, 90, 180, 270), run=0.7, arms=3, bend=0, axis=(1, 0, 0.3), wide=0.62),  # cleaves in cubes
     "Silver": dict(on=("Stone",), short=0.6, pits=0.75, blows=(0.0, 0.0, 0.0, 0.0, 125.0, -125.0), foot=0.1, head=0.45, aside=4.0, way=(0, 75, 180, 255), run=0.8, arms=3, bend=3, axis=(1, 0, 0.35), wide=0.42),  # calcite: leaning blocks
     "ColdIron": dict(way=(0, 60, 120, 180, 240, 300), run=1.1, arms=4, bend=2, axis=(0.3, 0, 1), wide=0.6),  # along its crossed bands
-    "Gold": dict(on=("Stone",), blows=(20.0, -20.0, 60.0, -60.0, 180.0), foot=0.2, aside=1.6, way=None, run=0.5, arms=5, bend=26, axis=(0, 0, 1), wide=0.6),
+    "Gold": dict(riders=5.0, on=("Stone",), blows=(20.0, -20.0, 60.0, -60.0, 180.0), foot=0.2, aside=1.6, way=None, run=0.5, arms=5, bend=26, axis=(0, 0, 1), wide=0.6),
     "Amethyst": dict(rim=1, blows=(0.0, 0.0, 0.0, 0.0, 125.0, -125.0), foot=0.32, head=2.8, aside=5.0, way=None, run=0.8, arms=6, bend=18, axis=(0, 0, 1), wide=0.6, rings=1),
     "Sapphire": dict(way=(0, 90, 180, 270), run=0.9, arms=3, bend=14, axis=(0.2, 0, 1), wide=0.55),
     "Obsidian": dict(way=None, run=0.6, arms=5, bend=12, axis=(0, 0, 1), wide=0.5, rings=3),  # glass: shells
@@ -330,32 +330,61 @@ def draw(objects, name):
     return made
 
 
-def slim(o) -> None:
-    """Light is a small coal deep in the foot: a tall sheet of it would stand there bare once the first piece is gone."""
-    bm = bmesh.new()
-    bm.from_mesh(o.data)
-    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4)
-    todo, tall, small = set(bm.verts), [], 0
+def islands(bm) -> list:
+    todo, found = set(bm.verts), []
     while todo:
         part, edge = set(), [todo.pop()]
         while edge:
             v = edge.pop()
             part.add(v)
-            for e in v.link_edges:
-                w = e.other_vert(v)
+            for w in (e.other_vert(v) for e in v.link_edges):
                 if w in todo:
                     todo.discard(w)
                     edge.append(w)
-        z = [v.co.z for v in part]
-        if max(z) - min(z) > 2.5:
-            tall += part
-        else:
-            small += 1
-    if tall and small:
-        bmesh.ops.delete(bm, geom=tall, context="VERTS")
+        found.append(part)
+    return found
+
+
+def slim(o) -> None:
+    """Light is a small coal deep in the foot: a tall sheet of it would stand there bare once the first piece is gone."""
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4)
+    parts = islands(bm)
+    tall = [p for p in parts if max(v.co.z for v in p) - min(v.co.z for v in p) > 2.5]
+    if tall and len(tall) < len(parts):
+        bmesh.ops.delete(bm, geom=[v for p in tall for v in p], context="VERTS")
         bm.to_mesh(o.data)
         print("SLIM", o.name, len(o.data.polygons))
     bm.free()
+
+
+def riders(stone, first, above: float) -> None:
+    """Stones that lie on top of the first piece go down with it, or they would hang in the air."""
+    both = []
+    for keep in (True, False):
+        bm = bmesh.new()
+        bm.from_mesh(stone.data)
+        welded = bmesh.new()
+        welded.from_mesh(stone.data)
+        bmesh.ops.remove_doubles(welded, verts=welded.verts, dist=1e-4)
+        top = {tuple(round(c, 3) for c in v.co) for p in islands(welded) if min(v.co.z for v in p) > above for v in p}
+        welded.free()
+        bmesh.ops.delete(bm, geom=[v for v in bm.verts if (tuple(round(c, 3) for c in v.co) in top) == keep], context="VERTS")
+        me = stone.data.copy()
+        bm.to_mesh(me)
+        bm.free()
+        both.append(me)
+    stone.data = both[0]
+    print("RIDERS", stone.name, len(both[1].polygons))
+    if both[1].polygons:
+        o = bpy.data.objects.new("rider", both[1])
+        bpy.context.scene.collection.objects.link(o)
+        bpy.ops.object.select_all(action="DESELECT")
+        o.select_set(True)
+        first.select_set(True)
+        bpy.context.view_layer.objects.active = first
+        bpy.ops.object.join()
 
 
 def card(out: Path) -> None:
@@ -391,6 +420,8 @@ def main() -> None:
             if piece == "Glow":
                 slim(o)
         objects.sort(key=lambda o: o.name)
+        if "riders" in HABIT[name]:
+            riders(objects[0], next(o for o in objects if o.name.endswith("_A")), HABIT[name]["riders"])
         objects += draw(objects, name)
         path = forge.export(objects, out)
         path.replace(out / f"Vein{name}.fbx") if path.name != f"Vein{name}.fbx" else None
