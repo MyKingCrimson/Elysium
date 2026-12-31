@@ -1,8 +1,8 @@
 -- Elysium: Ringbearers — limb damage (server)
 -- Put this ModuleScript in ServerScriptService, named "LimbService".
--- CombatServer requires it: every clean or blocked hit calls LimbService.hit,
--- swings are slowed through LimbService.scaleAttack, and walk speed reads the
--- MoveMul attribute. GameServer calls LimbService.treat when a bandage heals.
+-- CombatServer requires it: every clean hit calls LimbService.hit, a blocked or
+-- parried one LimbService.fought, and it reads what a wound costs from the
+-- character's attributes. GameServer calls LimbService.treat when a bandage heals.
 -- The rules and numbers live in ReplicatedStorage.LimbData.
 --
 -- Hooks for other server scripts (traps, falls, healers, potions):
@@ -25,12 +25,7 @@ local CFG = {
 }
 
 local S = {}
-local tracked = {} -- [character] = { limbs, lastHit, baseJump, hum }
-
-local function twoHanded(char)
-	local w = WEAPONS[char:GetAttribute("Weapon") or ""]
-	return w and w.TwoHanded == true
-end
+local tracked = {} -- [character] = { limbs, lastHit, baseJump, hum, wounds, misses, had }: the last three belong to the fight that is going on
 
 -- Writes the limb table and its effects to the character's attributes.
 local function publish(char, st)
@@ -41,7 +36,7 @@ local function publish(char, st)
 		local b = l.broken or nil
 		if char:GetAttribute("LimbBroken_" .. id) ~= b then char:SetAttribute("LimbBroken_" .. id, b) end
 	end
-	local e = LIMB.effects(st.limbs, twoHanded(char))
+	local e = LIMB.effects(st.limbs)
 	for k, v in pairs(e) do
 		if type(v) == "number" then v = math.floor(v * 1000 + 0.5) / 1000 end
 		if char:GetAttribute(k) ~= v then char:SetAttribute(k, v) end
@@ -62,14 +57,11 @@ end
 function S.track(char)
 	if tracked[char] then return tracked[char] end
 	local hum = char:FindFirstChildOfClass("Humanoid")
-	local st = { limbs = LIMB.newLimbs(), lastHit = -math.huge, hum = hum }
+	local st = { limbs = LIMB.newLimbs(), lastHit = -math.huge, hum = hum, wounds = 0, misses = 0, had = {} }
 	if hum then st.baseJump = CFG.BaseJumpHeight or (hum.UseJumpPower and hum.JumpPower or hum.JumpHeight) end
 	tracked[char] = st
 	char:AddTag("LimbTracked") -- [ElysiumMagic] clients find bodies with limb health by this tag (InjuryFX)
 	publish(char, st)
-	char:GetAttributeChangedSignal("Weapon"):Connect(function()
-		if tracked[char] then publish(char, st) end
-	end)
 	char.AncestryChanged:Connect(function(_, parent)
 		if not parent then tracked[char] = nil end
 	end)
@@ -113,42 +105,47 @@ local function zoneOf(name)
 	return LIMB.SwingZones[name] or "mid"
 end
 
--- A hit from attackerChar on targetChar. kind: "Light" | "Heavy".
--- Returns the region hit and whether it broke.
-function S.hit(targetChar, attackerChar, atk, kind, chain, blocked)
-	if not (targetChar and atk) then return nil end
-	local st = tracked[targetChar] or S.track(targetChar)
-	local region
-	if blocked then
-		-- the guard takes it on the arms: both for two-handers, else the weapon arm
-		region = (twoHanded(targetChar) and math.random() < 0.5) and "LeftArm" or "RightArm"
-	else
-		local side = 0
-		local tr = targetChar:FindFirstChild("HumanoidRootPart")
-		local ar = attackerChar and attackerChar:FindFirstChild("HumanoidRootPart")
-		if tr and ar then
-			local x = tr.CFrame:PointToObjectSpace(ar.Position).X
-			side = x > 0.75 and 1 or (x < -0.75 and -1 or 0)
-		end
-		region = LIMB.pickRegion(zoneOf(swingName(atk, chain)), side)
-	end
-	local broke = S.damage(targetChar, region, LIMB.hitDamage(atk, kind, blocked))
-	-- [ElysiumMagic] what made the injury (cut, pierce, blunt), so clients can draw the right one (InjuryFX)
-	local held = attackerChar and WEAPONS[attackerChar:GetAttribute("Weapon") or ""]
-	local hurtBy = blocked and "blunt" or (LIMB.CFG.WoundKinds and LIMB.CFG.WoundKinds[held and held.Class or "fists"]) or "cut"
-	targetChar:SetAttribute("LimbHurt_" .. region, hurtBy)
-	if not blocked then st.lastHit = os.clock() end
-	return region, broke
+-- The fight goes on for this character: a blow was given, taken, blocked or parried.
+function S.fought(char)
+	local st = tracked[char]
+	if st then st.lastHit = os.clock() end
 end
 
--- A copy of an attack with its timing slowed by hurt arms.
-function S.scaleAttack(char, atk)
-	local mul = char:GetAttribute("SwingMul") or 1
-	if mul <= 1.001 then return atk end
-	local out = table.clone(atk)
-	out.Windup = atk.Windup * mul
-	out.Recovery = atk.Recovery * mul
-	return out
+-- A clean hit from attackerChar on targetChar. blow: what may wound ("Ending" |
+-- "Heavy" | "Critical", nil for any other). Returns the region hit and whether
+-- the blow wounded it. rand: for the tests.
+function S.hit(targetChar, attackerChar, atk, blow, rand)
+	if not (targetChar and atk) then return nil end
+	local st = tracked[targetChar] or S.track(targetChar)
+	local side = 0
+	local tr = targetChar:FindFirstChild("HumanoidRootPart")
+	local ar = attackerChar and attackerChar:FindFirstChild("HumanoidRootPart")
+	if tr and ar then
+		local x = tr.CFrame:PointToObjectSpace(ar.Position).X
+		side = x > 0.75 and 1 or (x < -0.75 and -1 or 0)
+	end
+	local W = LIMB.CFG.Wound
+	local zone = zoneOf(swingName(atk, 1))
+	local chance = LIMB.woundChance(blow, st.wounds, st.misses)
+	local wounds = chance > 0 and (rand or math.random)() < chance
+	local region = LIMB.pickRegion(zone, side, rand, wounds and st.had or nil)
+	if not region then wounds, region = false, LIMB.pickRegion(zone, side, rand) end
+	local l = st.limbs[region]
+	st.lastHit = os.clock()
+	if attackerChar then S.fought(attackerChar) end
+	if wounds then
+		st.wounds, st.misses, st.had[region] = st.wounds + 1, 0, true
+		if not l.broken then l.hp = math.min(l.hp, W.At) end
+		if region == "Head" or region == "Eyes" then l.passes = st.lastHit + W.HeadTime end
+	else
+		if chance > 0 then st.misses += 1 end
+		if l.hp > W.Closed then l.hp = math.max(W.Closed, l.hp - LIMB.bruise(atk)) end
+	end
+	-- [ElysiumMagic] what made the injury (cut, pierce, blunt), so clients can draw the right one (InjuryFX)
+	local held = attackerChar and WEAPONS[attackerChar:GetAttribute("Weapon") or ""]
+	targetChar:SetAttribute("LimbHurt_" .. region, (LIMB.CFG.WoundKinds and LIMB.CFG.WoundKinds[held and held.Class or "fists"]) or "cut")
+	publish(targetChar, st)
+	return region, wounds
 end
 
 function S.isHurt(char)
@@ -196,11 +193,22 @@ RunService.Heartbeat:Connect(function(dt)
 	local t = os.clock()
 	for char, st in pairs(tracked) do
 		local hum = st.hum
+		local eased = false
+		for _, id in ipairs({ "Head", "Eyes" }) do -- a dazed head clears while the fight goes on
+			local l = st.limbs[id]
+			if l.passes and t >= l.passes then
+				l.passes = nil
+				if not l.broken and l.hp < LIMB.CFG.Wound.Closed then l.hp, eased = LIMB.CFG.Wound.Closed, true end
+			end
+		end
+		if eased then publish(char, st) end
 		if hum and hum.Health > 0 and t - st.lastHit >= LIMB.CFG.RegenDelay
 			and (char:GetAttribute("CombatState") or "idle") == "idle" then
 			local changed = false
+			if st.wounds > 0 or st.misses > 0 then st.wounds, st.misses, st.had = 0, 0, {} end -- the fight is over
 			for _, l in pairs(st.limbs) do
 				if l.hp < LIMB.CFG.MaxHP then
+					if not l.broken and LIMB.wounded(l) then l.hp = LIMB.CFG.Wound.Closed end
 					l.hp = math.min(LIMB.CFG.MaxHP, l.hp + (l.broken and LIMB.CFG.BrokenRegenRate or LIMB.CFG.RegenRate) * step)
 					if l.broken and l.hp >= LIMB.CFG.BrokenUntil then l.broken = false end
 					changed = true

@@ -105,8 +105,9 @@ function T.analyse()
 			end
 			-- parry: the riposte must land inside the stagger
 			local riposte = fastest[id] + fr(ping) -- the parrier learns of the parry one trip late, the swing travels back
-			if riposte > fr(CFG.Parry.Stagger) then
-				table.insert(riposteFail, ("%s (%.0ff > %.0ff)"):format(id, riposte, fr(CFG.Parry.Stagger)))
+			local held = math.max(fr(CFG.Parry.Stagger), fastest[id] + CFG.Parry.RiposteSpare)
+			if riposte > held then
+				table.insert(riposteFail, ("%s (%.0ff > %.0ff)"):format(id, riposte, held))
 			end
 		end
 		-- a whiffed parry is punishable by every set

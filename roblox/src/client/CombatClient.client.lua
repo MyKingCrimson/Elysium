@@ -18,7 +18,7 @@
 --   F           parry on the press; held, the guard stays up as a block
 --   Q           dash, by build: shoulder charge / roll, slide, backflip / blink
 --   double-tap W or Left Ctrl   sprint         1-4   starter weapons
---   F6          weapon debug: edge direction and tip path
+--   F6          weapon debug: edge direction, tip path and hitboxes (only after an admin has switched it on in F2, Tools)
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -41,7 +41,12 @@ local PARKOUR = ReplicatedStorage:FindFirstChild("Parkour") and require(Replicat
 local LAYERS = require(ReplicatedStorage:WaitForChild("CharacterLayers"))
 local STYLES = require(ReplicatedStorage:WaitForChild("FightingStyles"))
 local DEBUG = require(ReplicatedStorage:WaitForChild("WeaponDebug"))
+local BOXES = require(ReplicatedStorage:WaitForChild("HitboxData"))
+local WAY = ReplicatedStorage:FindFirstChild("SwingWay") and require(ReplicatedStorage.SwingWay) -- [ElysiumStrikes] optional: the strikes read the blade's exact way from it
 local GHOSTS = require(ReplicatedStorage:WaitForChild("DashGhosts"))
+local GUESS = require(ReplicatedStorage:WaitForChild("TouchGuess"))
+local TRAVEL = require(ReplicatedStorage:WaitForChild("TravelCam")) -- the field of view without the wide roaming view on top
+local FOOTFALL = require(ReplicatedStorage:WaitForChild("Footfall"))
 -- riding poses, when the horse system is installed
 local RIDING
 do
@@ -433,15 +438,90 @@ end
 local function setRate(p, rate, t)
 	local frame = frameOf(p, t)
 	p.rate = rate
-	p.t0 = t - frame / (FPS * rate)
+	p.t0 = math.max(t, p.freezeUntil or 0) - frame / (FPS * rate) -- (a freeze still runs to its end)
 end
 
--- hit-stop: the clip freezes for a few frames on contact
-local function freeze(p, frames, t)
+-- hit-stop: the clip freezes for a few frames on contact. `touched` = the frame of the clip in which the server saw the
+-- weapon arrive: a fast blade that is still short of it here is shown in the target, and stands until its own time gets there.
+local function freeze(p, frames, t, touched)
 	if not p or p.holdAt then return end
-	p.freezeFrame = frameOf(p, t)
+	local feel, frame, ahead = ACFG.Feel, frameOf(p, t), 0
+	if touched and p.kind == "attack" then
+		ahead = math.min(touched + feel.HitStopIn, p.clip.marks.HitEnd) - frame
+		if ahead < 0 or ahead > feel.HitStopAhead then ahead = 0 end -- already past it, or a blow of an earlier clip
+	end
+	p.freezeFrame = frame + ahead
+	-- (a blow that meets two bodies stands still for both, one after the other, as on the server)
+	p.freezeUntil = math.max(t, p.freezeUntil or 0) + (frames + ahead / p.rate) / FPS
+	p.t0 = p.freezeUntil - p.freezeFrame / (FPS * p.rate)
+end
+
+local function bodyOf(char, at)
+	return GUESS.body(char, at, Players:GetPlayerFromCharacter(char) ~= nil)
+end
+
+local function aimOf(r, root)
+	local rig = KIN.rigOf(r.char)
+	rig.scale = r.char:GetScale()
+	return { root = root.CFrame, rig = rig, wdef = r.wdef, weapon = r.weapon }
+end
+
+-- Your own blow: word of a hit comes a whole ping after your blade went through. So it stops at the touch you see (TouchGuess), and the
+-- server's word only settles how long. Whatever it does not confirm is made up for in small steps.
+local function foresee(r, p, frame, t)
+	local feel, marks = ACFG.Feel, p.clip.marks
+	if not p.met then p.met, p.stops, p.told, p.owed, p.ticked = {}, {}, {}, 0, t end
+	while p.stops[1] and t - p.stops[1].at > feel.HitStopWait do -- it was no hit
+		p.owed += table.remove(p.stops, 1).frames
+	end
+	local most = (t - p.ticked) * FPS * feel.HitStopRepay
+	p.ticked = t
+	if p.freezeUntil and t < p.freezeUntil then return frame end
+	local paid = math.clamp(p.owed, -most, most)
+	p.owed, p.t0 = p.owed - paid, p.t0 - paid / FPS
+	local root = r.char:FindFirstChild("HumanoidRootPart")
+	if not root or frame <= marks.HitStart or (p.swept or 0) >= marks.HitEnd then return frame end
+	local bodies = {}
+	for char, o in pairs(rigs) do
+		local at = o ~= r and char:FindFirstChild("HumanoidRootPart")
+		if at and (at.Position - root.Position).Magnitude <= (r.wdef.Reach or 3) + 6 * r.char:GetScale() then table.insert(bodies, bodyOf(char, at)) end
+	end
+	if #bodies == 0 then return frame end
+	local body, touched = GUESS.sweep(p, frame, aimOf(r, root), bodies)
+	if not body then return frame end
+	local o, frames = rigs[body.char], p.told[body.char]
+	if frames then
+		p.told[body.char] = nil
+	else
+		frames = o and o.guardMode ~= "off" and feel.HitStop.block or feel.HitStop[p.move.kind] or feel.HitStop.light
+		table.insert(p.stops, { who = body.char, frames = frames, at = t })
+	end
+	p.freezeFrame = math.min(touched + feel.HitStopIn, marks.HitEnd)
 	p.freezeUntil = t + frames / FPS
-	p.t0 += frames / FPS
+	p.t0 = p.freezeUntil - p.freezeFrame / (FPS * p.rate)
+	return p.freezeFrame
+end
+
+-- The server's word on a blow: stops the clip, unless it stopped by itself already, or is about to.
+local function hitStop(r, who, frames, t, touched)
+	local p = r.play
+	if p and p.met then
+		for i, stop in ipairs(p.stops) do
+			if stop.who == who then
+				p.owed += stop.frames - frames
+				table.remove(p.stops, i)
+				return
+			end
+		end
+		local root, at = r.char:FindFirstChild("HumanoidRootPart"), who:FindFirstChild("HumanoidRootPart")
+		local body = root and at and bodyOf(who, at)
+		if body and not (p.met[who] and p.met[who].shown) and GUESS.ahead(p, frameOf(p, t), aimOf(r, root), body) then
+			p.told[who] = frames
+			return
+		end
+		p.met[who] = { near = math.huge, shown = frameOf(p, t), wound = touched } -- (no second stop for the same touch)
+	end
+	freeze(p, frames, t, touched)
 end
 
 local function stopPlay(r, blendFrames)
@@ -471,6 +551,9 @@ local function startAttack(r, move, rate, predicted)
 	local clip = MOVESETS.clip(r.weapon, r.wdef, r.set, move, grade)
 	local p = play(r, clip, { kind = "attack", move = move, rate = rate })
 	p.predicted = predicted and clock() or nil
+	if move.kind ~= "heavy" and move.kind ~= "skill" then
+		r.lightLast = BOXES.last(p.t0 + clip.marks.HitStart / FPS / p.rate, r.weapon, move.slot == "Light" and move.index or nil, r.set.Chain)
+	end
 	r.guardMode = "off"
 	return p
 end
@@ -497,6 +580,29 @@ end
 ---------------------------------------------------------------------------
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Exclude
+
+-- the ground under the feet: only what a body can stand on, only for bodies near the camera
+local footParams = RaycastParams.new()
+footParams.FilterType = Enum.RaycastFilterType.Exclude
+footParams.RespectCanCollide = true
+local function standHeight(hum, root) return hum.HipHeight + root.Size.Y / 2 end
+local function wireFeet(r, root, hum)
+	r.ground = function(x, z, y)
+		local stand = standHeight(hum, root)
+		footParams.FilterDescendantsInstances = { r.char }
+		local hit = workspace:Raycast(Vector3.new(x, y - stand + 1.6, z), Vector3.new(0, -3, 0), footParams)
+		if not hit then return nil end
+		local model = hit.Instance:FindFirstAncestorOfClass("Model")
+		if model and model:FindFirstChildOfClass("Humanoid") then return nil end -- never up on another's boots
+		return hit.Position.Y + stand - y, hit.Normal
+	end
+	r.onFoot = function(side, x, z, y, kind, strength)
+		-- (someone struck or falling has effects of their own)
+		if r.play and r.play.kind == "react" then return end
+		FOOTFALL.fire(r.char, side, Vector3.new(x, y - standHeight(hum, root), z), kind, strength)
+	end
+end
+local LEG_BLOWS = { LFoot = true, RFoot = true, LKnee = true, RKnee = true }
 local LEGS = { RH = true, LH = true, RK = true, LK = true, RA = true, LA = true }
 local clipScratch = {}
 local scratchAngles = { 0, 0, 0 }
@@ -537,11 +643,13 @@ local function sourcePose(r, t)
 		end
 		if p.kind == "attack" then
 			local move = p.move
+			if r.char == player.Character and not p.holdAt and not p.slowUntil then frame = foresee(r, p, frame, t) end
 			if marks.Glint and not p.fired.glint and frame >= marks.Glint then
 				p.fired.glint = true
 				glint(r.char, r.wdef, move)
 			end
 			local on = frame >= marks.HitStart - 2 and frame <= marks.HitEnd + K.FollowFrames
+			if WAY then WAY.note(r.char, clip, move, r.wdef, frame) end
 			if on and not p.fired.swing then
 				p.fired.swing = true
 				local heavy = move.kind ~= "light" and move.kind ~= "sprint"
@@ -622,11 +730,16 @@ RunService.PreSimulation:Connect(function(dt)
 			opts.carry = wantCarry and carryClass or nil
 			opts.hold = carryClass
 			opts.build = char:GetAttribute("Build")
+			opts.load = math.clamp(((char:GetAttribute("GearArmor") or 0) - ACFG.Loco.Load.From) / (ACFG.Loco.Load.Full - ACFG.Loco.Load.From), 0, 1)
 			opts.parkour = char:GetAttribute("Traverse") or (char == player.Character and PARKOUR and PARKOUR.Local.state) or char:GetAttribute("Parkour") opts.lean = char:GetAttribute("TraverseLean")
 			opts.baseR, opts.baseYaw, opts.sink = shown.R, yaw, cdrop
 			opts.feet = set and set.Feet and (set.Feet[r.stance] or set.Feet.Guard) or nil
 			opts.guard, opts.quiet, opts.upper = set ~= nil and not relaxed, math.max(r.legW, r.fullW), attackingNow and 0.35 or 1
-			opts.scale = r.scale
+			opts.scale, opts.skirt = r.scale, char:GetAttribute("LongSkirt") ~= nil
+			local cam = workspace.CurrentCamera
+			local near = not hum.SeatPart and cam and (cam.CFrame.Position - root.Position).Magnitude < ACFG.Loco.FeetRange
+			if near and not r.ground then wireFeet(r, root, hum) end
+			opts.ground, opts.onFoot = near and r.ground or nil, near and r.onFoot or nil
 			pose, drop, weights = LOCO.update(r.loco, dt, root, grounded, opts)
 			local seat = hum.SeatPart
 			if RIDING and seat and seat:GetAttribute("MountSeat") then
@@ -640,15 +753,16 @@ RunService.PreSimulation:Connect(function(dt)
 		r.riding = riding
 
 		-- carry: travelling out of guard, the weapon is carried, not presented
-		local carryTarget = wantCarry and (relaxed and weights.move or weights.run) or 0
+		local carryTarget = wantCarry and weights.travel or 0 -- all of it, also in the slow sprint of short or loaded legs: half a carry has the blade in the arm
 		r.carryW += (carryTarget - r.carryW) * (1 - math.exp(-9 * dt))
 		local carry = r.carryW > 0.01 and LOCO.carryPose(carryClass, weights.run, r.carryPose) or nil
 
 		local combatW = 1 - (weights.full or 0)
 		local moveW = 1 - r.fullW
 		-- whose legs: the movement layer's (its feet stand on the ground, stance included), a
-		-- clip's while it plays, shared when you strike on the move
-		local wantLegs = full and 1 or (r.play and 1 - 0.75 * math.max(weights.move, weights.air * 0.3)) or 0
+		-- clip's while it plays, shared when you strike on the move; a kick or knee always has its own
+		local src = r.play and r.play.move and r.play.move.src
+		local wantLegs = (full or src and LEG_BLOWS[src]) and 1 or (r.play and 1 - 0.75 * math.max(weights.move, weights.air * 0.3)) or 0
 		r.legW += (wantLegs - r.legW) * (1 - math.exp(-16 * dt))
 		if math.abs(wantLegs - r.legW) < 0.01 then r.legW = wantLegs end
 		-- the upper body of the stride gives way to an attack so the blade goes where the clip says
@@ -699,6 +813,8 @@ RunService.PreSimulation:Connect(function(dt)
 			joint.Transform = LAYERS.apply(char, key, joint, result) -- [ElysiumFight]
 		end
 
+		if LOCO.skirt then LOCO.skirt(char, r.joints, dt) end -- a long gown shortens the steps
+
 		-- two-handed weapons: the left hand finds the shaft --------------------------
 		local p = r.play
 		local wantIK = w and w.LeftHand and not riding and r.carryW < 0.5 and not relaxed and not LAYERS.casting(char)
@@ -728,6 +844,12 @@ RunService.PreSimulation:Connect(function(dt)
 				if not base then
 					base = weld.C0
 					r.welds[weld] = base
+				end
+				local left = weld.Part0 and weld.Part0.Name == "LeftHand" or weld.Part1 and weld.Part1.Name == "LeftHand"
+				local elbow, wrist = r.joints[left and "LE" or "RE"], r.joints[left and "LW" or "RW"]
+				local arm = char:FindFirstChild(left and "LeftUpperArm" or "RightUpperArm")
+				if elbow and wrist and arm and w and not w.LeftHand and (left or name == "EquippedWeapon") then
+					KIN.clearArm(elbow, wrist, base, left and -1 or 1, arm.Size, r, left and "clearL" or "clearR", dt, if p then 0 else 1 - (weights.full or 0)) -- (attacks and dashes keep clear by themselves)
 				end
 				local mine = (name == "OffHandWeapon") == (src2 == "L")
 				local ang = mine and roll or 0
@@ -788,6 +910,45 @@ local function blinkFx(from, to)
 	flashLight(to + Vector3.new(0, 1, 0), color, 4)
 end
 
+-- How much of a step is left before the walker stands `Gap` from somebody in the way (AnimConfig.Step).
+-- Great creatures are left to the ray: their root lies deep inside them.
+local STEP, RUNOUT = ACFG.Step, ACFG.Step.RunOut
+local bodyParams = OverlapParams.new()
+bodyParams.FilterType = Enum.RaycastFilterType.Exclude
+local function stopAtBodies(char, from, dir, dist, move)
+	local gap = ACFG.stepGap(move, move and KIN.rigOf(char).body)
+	bodyParams.FilterDescendantsInstances = { char }
+	for _, part in ipairs(workspace:GetPartBoundsInRadius(from, gap + dist, bodyParams)) do
+		local body = part.Name == "HumanoidRootPart" and part.Parent
+		local hum = body and body:FindFirstChildOfClass("Humanoid")
+		if hum and hum.Health > 0 and not body:HasTag("Creature") then
+			local to = part.Position - from
+			local ahead = to:Dot(dir)
+			local beside = (Vector3.new(to.X, 0, to.Z) - dir * ahead).Magnitude
+			if ahead > 0 and beside < STEP.Beside and math.abs(to.Y) < STEP.Height then
+				dist = math.min(dist, math.max(0, ahead - math.sqrt(gap * gap - beside * beside)))
+			end
+		end
+	end
+	return dist
+end
+
+-- Whoever keeps walking during a blow doesn't walk into the other body either: what the feet carried past the gap since the last frame is taken back.
+-- Only the walker's own steps count; an opponent who comes closer pushes nobody.
+local function walkedInto(char, root, p)
+	local was = p.stoodAt
+	if not was then return end
+	local walked = (root.Position - was) * Vector3.new(1, 0, 1)
+	local far = walked.Magnitude
+	if far < 1e-3 or far > 3 then return end
+	local dir = walked / far
+	local over = far - stopAtBodies(char, was, dir, far, p.move)
+	if over < 1e-3 then return end
+	root.CFrame -= dir * over
+	local v = root.AssemblyLinearVelocity
+	root.AssemblyLinearVelocity = v - dir * math.max(0, v:Dot(dir))
+end
+
 RunService.Heartbeat:Connect(function(dt)
 	local char = player.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart")
@@ -798,6 +959,8 @@ RunService.Heartbeat:Connect(function(dt)
 	-- the lunge of the attack clip
 	local r = rigs[char]
 	local p = r and r.play
+	local striking = p and p.kind == "attack" and p.clip.marks and p.clip.marks.HitEnd and frameOf(p, t) < p.clip.marks.HitEnd + RUNOUT.Frames
+	if striking then walkedInto(char, root, p) end
 	if p and p.kind == "attack" and p.clip.move then
 		local frame = math.min(frameOf(p, t), p.clip.len)
 		local d = CLIPS.track(p.clip.move, frame) - CLIPS.track(p.clip.move, p.lastMove)
@@ -805,6 +968,15 @@ RunService.Heartbeat:Connect(function(dt)
 		if math.abs(d) > 1e-4 then
 			local look = root.CFrame.LookVector
 			add += Vector3.new(look.X, 0, look.Z).Unit * d
+		end
+		-- an attack out of a run does not stop dead: what is left of the speed runs out after the blow
+		if p.move and p.move.kind == "sprint" then
+			local from = p.clip.marks.HitEnd - 1
+			local left = 1 - math.clamp((frame - from) / RUNOUT.Frames, 0, 1)
+			local gone = math.max(p.ranOut or 0, (1 - left * left * left) * RUNOUT.Speed * RUNOUT.Frames / FPS / 3) -- (a clip set back by the server never walks backwards)
+			local look = root.CFrame.LookVector
+			add += Vector3.new(look.X, 0, look.Z).Unit * (gone - (p.ranOut or 0))
+			p.ranOut = gone
 		end
 	end
 	-- slides: block push, stagger, knockback
@@ -820,6 +992,8 @@ RunService.Heartbeat:Connect(function(dt)
 	local d = dashMove
 	if d then
 		local def = d.def
+		local reach = d.reach or def.dist * (char:GetAttribute("DashMul") or 1) -- shorter on a wounded leg; the same to the end of this dash
+		d.reach = reach
 		local frame = (t - d.t0) * FPS
 		local u = math.clamp(frame / def.frames, 0, 1)
 		if def.teleportAt then
@@ -827,15 +1001,15 @@ RunService.Heartbeat:Connect(function(dt)
 			if not d.teleported and frame >= def.teleportAt then
 				d.teleported = true
 				rayParams.FilterDescendantsInstances = { char }
-				local hit = workspace:Raycast(root.Position, d.dir * (def.dist + 1.5), rayParams)
-				local dist = hit and math.max(0, hit.Distance - 1.5) or def.dist
+				local hit = workspace:Raycast(root.Position, d.dir * (reach + 1.5), rayParams)
+				local dist = hit and math.max(0, hit.Distance - 1.5) or reach
 				local from = root.Position
 				root.CFrame = root.CFrame + d.dir * dist
 				blinkFx(from, root.Position)
 			end
 		else
 			local s = CLIPS.track(ACFG.Dash.Curve, u)
-			add += d.dir * ((s - d.last) * def.dist)
+			add += d.dir * ((s - d.last) * reach)
 			d.last = s
 		end
 		if u >= 1 then
@@ -851,20 +1025,32 @@ RunService.Heartbeat:Connect(function(dt)
 		rayParams.FilterDescendantsInstances = { char }
 		local hit = workspace:Raycast(root.Position, dir * (dist + 1.3), rayParams)
 		if hit then dist = math.min(dist, math.max(0, hit.Distance - 1.3)) end
+		if not d then dist = stopAtBodies(char, root.Position, dir, dist, p and p.kind == "attack" and p.move) end
 		if dist > 0 then root.CFrame += dir * dist end
 	end
+	if striking then p.stoodAt = root.Position end
 end)
 
 ---------------------------------------------------------------------------
 -- Camera feel
 ---------------------------------------------------------------------------
 local sprintFov = 0
-fovKick = function()
-	local cam = workspace.CurrentCamera
-	if not cam then return end
-	local base = BASE_FOV + sprintFov
-	cam.FieldOfView = base + 8
-	TweenService:Create(cam, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { FieldOfView = base }):Play()
+-- The tween moves a number, not the camera: a tween on the camera could start from the lens of the wide roaming view.
+local eye = Instance.new("NumberValue")
+eye.Value = BASE_FOV
+eye.Changed:Connect(function(value) TRAVEL.setLens(value) end)
+local function easeLens(from, to, info)
+	eye.Value = from
+	local tween = TweenService:Create(eye, info, { Value = to })
+	tween:Play()
+	return tween
+end
+fovKick = function() -- widens over a few frames, then settles: never in a single one
+	local up = easeLens(TRAVEL.lens(), BASE_FOV + sprintFov + 7, TweenInfo.new(0.1, Enum.EasingStyle.Sine, Enum.EasingDirection.Out))
+	up.Completed:Once(function(state)
+		if state ~= Enum.PlaybackState.Completed then return end -- a sprint or the next kick took over
+		easeLens(eye.Value, BASE_FOV + sprintFov, TweenInfo.new(0.4, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut))
+	end)
 end
 
 ---------------------------------------------------------------------------
@@ -880,10 +1066,7 @@ local function setSprint(on)
 	sprinting = on
 	remote:FireServer("Sprint", on)
 	sprintFov = on and 6 or 0
-	local cam = workspace.CurrentCamera
-	if cam then
-		TweenService:Create(cam, TweenInfo.new(0.3, Enum.EasingStyle.Sine), { FieldOfView = BASE_FOV + sprintFov }):Play()
-	end
+	easeLens(TRAVEL.lens(), BASE_FOV + sprintFov, TweenInfo.new(0.5, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut))
 end
 
 local function watchSprint(char)
@@ -1047,7 +1230,7 @@ handlers.Parry = function(a, b, slowScale, slowTime)
 	end
 end
 
-handlers.Blocked = function(a, b, heavy, stop)
+handlers.Blocked = function(a, b, heavy, stop, touched)
 	local pos, dir = midpoint(a, b)
 	if pos then
 		local off = a:FindFirstChild("OffHandWeapon")
@@ -1056,7 +1239,7 @@ handlers.Blocked = function(a, b, heavy, stop)
 		playSound(wood and ACFG.Sounds.HitWood or ACFG.Sounds.HitMetal, a:FindFirstChild("HumanoidRootPart"), heavy and 0.85 or 1)
 	end
 	local rb = b and rigs[b]
-	if rb then freeze(rb.play, stop or ACFG.Feel.HitStop.block, clock()) end
+	if rb then hitStop(rb, a, stop or ACFG.Feel.HitStop.block, clock(), touched) end
 end
 
 handlers.Hit = function(a, b, _, _, finisher, info)
@@ -1071,7 +1254,7 @@ handlers.Hit = function(a, b, _, _, finisher, info)
 	end
 	local t = clock()
 	local rb = b and rigs[b]
-	if rb and (info.stop or 0) > 0 then freeze(rb.play, info.stop, t) end
+	if rb and (info.stop or 0) > 0 then hitStop(rb, a, info.stop, t, info.frame) end
 	-- one small kick on a heavy hit, given or taken; the camera never shakes
 	if a == player.Character or b == player.Character then
 		cameraKick(ACFG.Feel.CameraKick[info.kind or "light"] or 0, ACFG.Feel.CameraKickTime)
@@ -1128,6 +1311,8 @@ handlers.JumpOk = function()
 	end
 end
 
+handlers.Box = function(_, from, to, radius) DEBUG.box(from, to, radius) end
+
 handlers.Equip = function(char)
 	local r = char and rigs[char]
 	if r then refreshWeapon(r) end
@@ -1176,18 +1361,20 @@ local function localMove(kind)
 	else
 		return nil -- skills wait for the server (cooldown)
 	end
-	return r, MOVESETS.move(set, slot, index), slot, index
+	local move = MOVESETS.move(set, slot, index)
+	if kind == "Light" and move then -- the server lets the next light blow wait (HitboxData.wait): then it starts when the server says so
+		local marks = MOVESETS.clip(r.weapon, r.wdef, set, move, MOVESETS.grade(char:GetAttribute("WeaponLevel"))).marks
+		if BOXES.wait(r.lightLast, t, marks.HitStart / FPS, r.weapon, slot == "Light" and index or nil, set.Chain) > 0 then return nil end
+	end
+	return r, move, slot, index
 end
 
 local function act(kind, hold)
 	local r, move = localMove(kind)
 	if r and move then startAttack(r, move, 1, true) end
-	if kind == "Heavy" then
-		heavyDown = hold == true
-		remote:FireServer("Heavy", hold == true)
-	else
-		remote:FireServer(kind)
-	end
+	if kind == "Heavy" then heavyDown = hold == true end
+	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	remote:FireServer(kind, hold == true, hum ~= nil and hum.FloorMaterial == Enum.Material.Air)
 end
 
 local function doDodge()
@@ -1215,7 +1402,7 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	elseif input.KeyCode == Enum.KeyCode.Q then
 		doDodge()
 	elseif input.KeyCode == Enum.KeyCode.F6 then
-		DEBUG.enabled = not DEBUG.enabled
+		DEBUG.enabled = player:GetAttribute("HitboxView") == true and not DEBUG.enabled
 		if not DEBUG.enabled then DEBUG.clear() end
 	elseif input.KeyCode == Enum.KeyCode.LeftControl then
 		setSprint(not sprinting)
@@ -1225,7 +1412,8 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		lastW = t
 	else
 		local slot = ({ [Enum.KeyCode.One] = 1, [Enum.KeyCode.Two] = 2, [Enum.KeyCode.Three] = 3, [Enum.KeyCode.Four] = 4 })[input.KeyCode]
-		if slot then remote:FireServer("Equip", WEAPONS.Order[slot]) end
+		local talking = require(game:GetService("ReplicatedStorage"):WaitForChild("ElysiumUI")).Overlay.Dialogue -- the numbers pick a reply
+		if slot and not talking then remote:FireServer("Equip", WEAPONS.Order[slot]) end
 	end
 end)
 

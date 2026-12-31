@@ -85,6 +85,7 @@ function I.GetDescendants(o) local r = {} local function walk(x) for _, k in x.k
 function I.IsDescendantOf(o, x) local a = o.Parent while a and a ~= x do a = a.Parent end return a == x end
 function I.FindFirstAncestorWhichIsA(o, c) local a = o.Parent while a and not a:IsA(c) do a = a.Parent end return a end
 function I.SetStateEnabled() end
+function I.AddTag() end
 function I.GetServerTimeNow() return T end
 function I.Invoke(o, ...) return o.OnInvoke(...) end
 function I.GetNetworkPing() return 0 end
@@ -114,7 +115,7 @@ local services = {
 }
 game = { GetService = function(_, n) return services[n] end }
 local limbs = 0
-CACHE.LimbService = { track = function() end, scaleAttack = function(_, atk) return atk end, hit = function() limbs += 1 return "Torso" end }
+CACHE.LimbService = { track = function() end, fought = function() end, hit = function() limbs += 1 return "Torso" end }
 CACHE.StyleService = true
 CACHE.WeaponModels = { ensure = function() end }
 services.ReplicatedStorage.kids = rs.kids

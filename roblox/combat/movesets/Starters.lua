@@ -61,7 +61,8 @@ table.insert(sets, {
 		L("Silat2", "slash", { 10, 3, 12 }),
 		L("Silat3", "slash", { 10, 3, 13 }),
 		L("Silat4", "strike", { 11, 3, 14 }, { src = "RElbow" }),
-		L("SilatKick", "strike", { 15, 4, 31 }, { src = "RFoot", knockback = { 40, 12 } }),
+		L("SilatKick", "strike", { 15, 4, 31 }, { src = "RFoot", knockback = { 40, 12 }, plant = { at = 0.6 },
+			post = { { at = 0.17, pose = ANIM.Swings.SilatKick.follow }, { at = 0.36, pose = ANIM.Swings.SilatKick.wind } } }),
 	},
 	Heavy = L("SilatHeavy", "thrust", { 22, 5, 25 }, { armor = true }),
 	-- a low running rip across the thigh

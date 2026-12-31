@@ -22,7 +22,11 @@
 --   f = { startup, active, recovery } in frames at 60 fps, wind / hit / follow
 --   poses, pre / post extra keys, lunge / retreat (studs), spin (degrees),
 --   zone ("head" | "high" | "mid" | "low"), dmg / poise multipliers,
+--   pause = frames the wind-up pose is held before the blow, rest = frames the finished
+--   pose stays before the way back to guard (both inside f),
 --   knockback = { back, lift }, knockdown, armor (super armour in startup).
+--   For the picture of a kick only: plant = { at, ahead } (share of the recovery at which
+--   the kicking foot stands again, studs in front of the guard), hop (studs off the ground).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CFG = require(ReplicatedStorage:WaitForChild("AnimConfig"))

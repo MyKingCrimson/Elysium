@@ -8,7 +8,9 @@
 -- Convention (the same for every model, checked by OrientationAudit):
 --   "Grip" is the PrimaryPart, at the hand.
 --   The blade, shaft or head runs along the Grip's +Y.
---   The flat of a blade faces +-X; the TRUE EDGE faces -Z (WeaponData.Edge).
+--   In Specs the flat of a blade faces +-X and the TRUE EDGE -Z. The sculpted weapons
+--   carry it on +X (WeaponData.Edge = X): build() turns a stand-in for one of those
+--   a quarter turn, so the edge leads its cuts too.
 --   Axe and hammer heads sit on the -Z side, so they face the way of the cut.
 --   Shields: the face looks along -Z, the Grip is at the centre of the back.
 
@@ -167,6 +169,17 @@ WM.Specs = {
 	},
 }
 
+local QUARTER = CFrame.Angles(0, -math.pi / 2, 0) -- -Z to +X
+
+-- whether the weapon this stand-in serves has its true edge on +X
+function WM.turned(name)
+	local data = require(game:GetService("ReplicatedStorage"):WaitForChild("WeaponData"))
+	for id, def in pairs(data) do
+		if type(def) == "table" and (def.Model or id) == name then return def.Edge ~= nil and def.Edge.X > 0.5 end
+	end
+	return false
+end
+
 function WM.build(name)
 	local spec = WM.Specs[name]
 	if not spec then return nil end
@@ -180,6 +193,7 @@ function WM.build(name)
 	grip.Massless = true
 	grip.Parent = model
 	model.PrimaryPart = grip
+	local turned = WM.turned(name)
 	for _, s in ipairs(spec) do
 		local p = Instance.new("Part")
 		p.Name = s[1]
@@ -190,7 +204,7 @@ function WM.build(name)
 		local cf = CFrame.new(s[3][1], s[3][2], s[3][3])
 		if rot then cf = cf * CFrame.Angles(math.rad(rot[1]), math.rad(rot[2]), math.rad(rot[3])) end
 		if extra then cf = cf * CFrame.Angles(math.rad(extra[1]), math.rad(extra[2]), math.rad(extra[3])) end
-		p.CFrame = cf
+		p.CFrame = turned and QUARTER * cf or cf
 		p.Color = s[4]
 		p.Material = s[5] or Enum.Material.Metal
 		p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth

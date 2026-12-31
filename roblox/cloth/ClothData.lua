@@ -19,14 +19,15 @@ local ClothData = {
 		-- Grow: blocks that keep their armour and stand off by this many studs before and behind instead of BlockMargin (the sides stay close).
 		-- Open: its front is open and parts for a knee.
 		-- Lean: it hangs on an arm and follows it at most this many degrees away from the body's own down.
-		-- Over: a cloth kind worn under this one on the same body; this one is kept outside it.
-		Cape = { Mesh = "Cape", Hold = 15, Anchor = "UpperTorso", Torso = true, Legs = true, Arms = true, Outward = "Back", Over = "CoatSkirt",
+		-- Over: it is worn over the skirt (Ring, Legs) of the same body, whichever that is, and always drawn outside it.
+		-- Thick: studs its mesh stands out beyond its points (two layers sewn into one), added to that room.
+		Cape = { Mesh = "Cape", Hold = 15, Anchor = "UpperTorso", Torso = true, Legs = true, Arms = true, Outward = "Back", Over = true,
 			Blocks = { "UpperTorso", "LowerTorso", "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
 		-- A knight's cape: the same 5x7 points as Cape, with its folds modelled into the mesh and a rounded hem.
-		FoldedCape = { Mesh = "FoldedCape", Hold = 15, Anchor = "UpperTorso", Torso = true, Legs = true, Arms = true, Outward = "Back", Over = "ArmingSkirt",
+		FoldedCape = { Mesh = "FoldedCape", Hold = 15, Anchor = "UpperTorso", Torso = true, Legs = true, Arms = true, Outward = "Back", Over = true,
 			Blocks = { "UpperTorso", "LowerTorso", "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
 		-- The same cape grown long and torn into strips (the Mourner of the Wastes).
-		TornCape = { Mesh = "TornCape", Hold = 15, Anchor = "UpperTorso", Torso = true, Legs = true, Arms = true, Outward = "Back", Over = "ArmingSkirtLong",
+		TornCape = { Mesh = "TornCape", Hold = 15, Anchor = "UpperTorso", Torso = true, Legs = true, Arms = true, Outward = "Back", Over = true,
 			Blocks = { "UpperTorso", "LowerTorso", "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
 		CoatSkirt = { Mesh = "CoatSkirt", Hold = 90, Open = true, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
 			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" },
@@ -54,7 +55,7 @@ local ClothData = {
 			Grow = { LeftLowerLeg = 0.38, RightLowerLeg = 0.38, LeftFoot = 0.55, RightFoot = 0.55 } },
 		-- A lady's open gown, two layers sewn into one cloth with their own dyes (worn untinted). It is wide, so its points lie far apart:
 		-- the lower legs stand off further, or the trailing heel comes through between them in a sprint.
-		LadyGown = { Mesh = "LadyGown", Hold = 90, Open = true, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+		LadyGown = { Mesh = "LadyGown", Hold = 90, Thick = 0.25, Open = true, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
 			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" },
 			Grow = { LeftLowerLeg = 0.38, RightLowerLeg = 0.38, LeftFoot = 0.55, RightFoot = 0.55 } },
 		-- The ladies' own hems (petal_cloths.py, panel_cloths.py), one per metal, worn untinted. The first group is open in front and parts for a knee;
@@ -79,7 +80,7 @@ local ClothData = {
 		GlassWrap = { Mesh = "GlassWrap", Hold = 90, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
 			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
 		-- Copper's scarf: one tail down the back from the left shoulder.
-		ScarfCape = { Mesh = "ScarfCape", Hold = 15, Anchor = "UpperTorso", Torso = true, Legs = true, Arms = true, Outward = "Back", Over = "CaravanTunic",
+		ScarfCape = { Mesh = "ScarfCape", Hold = 15, Anchor = "UpperTorso", Torso = true, Legs = true, Arms = true, Outward = "Back", Over = true,
 			Blocks = { "UpperTorso", "LowerTorso", "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
 		-- Skirts short in front and long behind, open over the shins.
 		GownSkirt = { Mesh = "GownSkirt", Hold = 90, Open = true, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
@@ -106,11 +107,11 @@ local ClothData = {
 			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" },
 			Grow = { LeftLowerLeg = 0.38, RightLowerLeg = 0.38, LeftFoot = 0.55, RightFoot = 0.55 } },
 		-- Armour drapes (look.drapes on an armour item): a panel pinned along the belt, in front of or behind the legs.
-		Tabard = { Mesh = "Tabard", Hold = 20, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Front", Thin = true,
+		Tabard = { Mesh = "Tabard", Hold = 20, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Front", Thin = true, Over = true,
 			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
-		BackTabard = { Mesh = "BackTabard", Hold = 20, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Back", Thin = true,
+		BackTabard = { Mesh = "BackTabard", Hold = 20, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Back", Thin = true, Over = true,
 			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
-		FoldedTabard = { Mesh = "FoldedTabard", Hold = 20, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Front", Thin = true,
+		FoldedTabard = { Mesh = "FoldedTabard", Hold = 20, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Front", Thin = true, Over = true,
 			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
 		-- The cloak over the left arm: pinned under the shoulder cap, so it falls back over the shoulder when the arm goes up.
 		ArmCloak = { Mesh = "ArmCloak", Hold = 200, Lean = 20, Anchor = "LeftUpperArm", Torso = false, Legs = false, Arms = false, Outward = "Ring",
@@ -123,7 +124,7 @@ local ClothData = {
 		-- the parts that push the cloth away. Outward "Side" = the cloth stays on the outer side of where it hangs.
 		SaddleDrape = { Mesh = "SaddleDrape", Anchor = "", Torso = false, Legs = false, Arms = false, Outward = "Side" },
 		Pennant = { Mesh = "Pennant", Anchor = "", Torso = false, Legs = false, Arms = false, Outward = "None", Thin = true },
-	} :: { [string]: { Mesh: string, Anchor: string, Torso: boolean, Legs: boolean, Arms: boolean, Outward: string, Blocks: { string }?, Bare: { [string]: number }?, Grow: { [string]: number }?, Over: string?, Thin: boolean?, Hold: number?, Lean: number?, Open: boolean? } },
+	} :: { [string]: { Mesh: string, Anchor: string, Torso: boolean, Legs: boolean, Arms: boolean, Outward: string, Blocks: { string }?, Bare: { [string]: number }?, Grow: { [string]: number }?, Over: boolean?, Thick: number?, Thin: boolean?, Hold: number?, Lean: number?, Open: boolean? } },
 	OutwardAttribute = "ClothOutward", -- Vector3 on a hung cloth: the outer side, in its anchor part's space
 	AnchorName = "ClothAnchor", -- ObjectValue under a hung cloth: the part it hangs from
 	ColliderName = "ClothCollider", -- ObjectValues under a hung cloth: parts that push it away (as capsules along their longest side)
@@ -150,6 +151,12 @@ local ClothData = {
 	Skirt = { Damping = 14 } :: { [string]: number },
 	-- Thinner stuff (Kinds[..].Thin): banners and the narrow panels on armour. Only what differs.
 	Thin = { Gravity = 95, Damping = 4, Drag = 1.2 } :: { [string]: number },
+	-- Under water (the wearer's attribute WaterAttribute): nearly weightless, it streams after the swimmer and settles slowly. Only what differs.
+	Water = { Gravity = 9, Damping = 2.2, Drag = 3.4, Bend = 0.6 } :: { [string]: number },
+	WaterAttribute = "SeaSwim", WaterTime = 0.5, -- seconds in which water takes hold of a cloth, and lets go of it
+	WaterHold = 0.12, WaterFollow = 14, -- the share of Kinds[..].Hold that is left there; Follow, there
+	WaterLean = 180, WaterLimbHold = 0.4, -- and for a cloak on an arm: its Lean there, and the share of its Hold
+	WaterSway = 1.3, -- studs a second the water moves by itself, to and fro
 	-- How much of the body's own movement the cloth shares: nothing below the first number, CarryMost from the second.
 	CarrySpin = { 4, 11 }, -- radians a second (a turn on the spot is about 3, a roll 12)
 	CarrySpeed = { 34, 70 }, -- studs a second (a gallop is 33, a dash 70 to 126)
@@ -169,6 +176,8 @@ local ClothData = {
 	BodyMargin = 1.12, -- body capsules are this much wider than the limb, so cloth rides just off it
 	BlockMargin = 0.15, -- studs a block is larger than its limb all round
 	LimbFade = 0.45, -- studs beside a limb over which its push on a cloth with Hold fades
+	GroundGap = 0.12, GroundSteep = 0.5, GroundSpread = 0.2, -- studs cloth stays above the ground it lies on; a steeper face than this (its way up, Y) is a wall, not ground; the share of a skirt too long for its height that goes outward, the rest lies in folds
+	GroundTumble = 0.35, GroundSink = 3, GroundRise = 0.25, -- from this share of tipping over the ground drops away by so many studs, and takes so many seconds to come back
 	LiftTime = 0.03, -- seconds in which a limb lifts it
 	LimbFollow = 10, -- how fast such a cloak follows its arm, per second
 	SinkStill = 0.1, SinkSpeed = 10, -- ...and when the wearer stands; the full SinkTime from this speed on (studs/s)
@@ -181,7 +190,7 @@ local ClothData = {
 	ArmorPartAttribute = "BodyPart", -- on each worn piece: the limb it sits on
 	ArmorGap = 0.08, -- studs a skirt or cape keeps from worn armour that sticks out further than its own room round the limb
 	MaxArmorMargin = 0.6, -- studs of armour thickness counted at most (a pauldron's crest is not a wall)
-	OverRadius = 0.24, -- studs an outer cloth keeps from each point of the cloth under it
+	OverGap = 0.18, OverSink = 0.8, -- studs a cloth is drawn outside the skirt it is worn over; seconds in which it sinks back after the skirt has lifted it
 
 	-- Pay only for what can be seen: distances from the camera, in studs.
 	FullRange = 45, -- simulated every frame

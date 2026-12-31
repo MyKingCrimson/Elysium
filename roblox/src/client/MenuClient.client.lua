@@ -260,6 +260,12 @@ local function showSettings()
 	UI.choice("Menu camera", { { "Drift", true }, { "Still", false } }, UI.Settings.MenuMotion, function(v)
 		UI.setSetting("MenuMotion", v)
 	end, { LayoutOrder = 12, Parent = side })
+	-- read by TravelCam: the view opens up while you roam, never in a fight
+	if game:GetService("Lighting"):GetAttribute("TravelCam") == 1 then
+		UI.choice("Roaming camera", { { "Wide", true }, { "Close", false } }, UI.Settings.TravelCamera ~= false, function(v)
+			UI.setSetting("TravelCamera", v)
+		end, { LayoutOrder = 12, Parent = side })
+	end
 	-- QualityService follows the player's Quality attribute (0 lowest to 3 high, names as in QualityConfig.Levels)
 	local quality = player:GetAttribute("Quality")
 	UI.choice("Graphics", { { "Lowest", 0 }, { "Low", 1 }, { "Medium", 2 }, { "High", 3 } }, typeof(quality) == "number" and quality or 3, function(v)

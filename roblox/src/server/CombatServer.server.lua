@@ -28,6 +28,7 @@ local MOVESETS = require(ReplicatedStorage:WaitForChild("Movesets"))
 local MODELS = require(ReplicatedStorage:WaitForChild("WeaponModels"))
 MODELS.ensure() -- part-built stand-ins for weapons without a mesh
 local WEAPONS = require(ReplicatedStorage:WaitForChild("WeaponData"))
+local BOXES = require(ReplicatedStorage:WaitForChild("HitboxData")) -- how wide a blow is, how soon the next light one may land
 local TENDRILS = require(ReplicatedStorage:WaitForChild("KeeperAttacks")) -- [ElysiumKeeper]
 local STRIKES = require(ServerScriptService:WaitForChild("CreatureStrikes")) -- [ElysiumCreatures]
 -- what became of a creature's blow: Fire(creature, target, attack, "hit" | "blocked" | "parried" | "dodged") (CreatureService listens)
@@ -173,7 +174,6 @@ local function flash(f, kind) setTell(f, kind, 0.15) end
 ---------------------------------------------------------------------------
 -- Weapons in the hand
 ---------------------------------------------------------------------------
-local GRIP_OFFSET = KIN.GRIP
 local SHIELD_C0 = CFrame.new(-0.15, -0.3, 0.3) * CFrame.Angles(math.rad(-134), 0, 0) * CFrame.new(0, 0, -0.5) -- strapped in front of the left forearm, face forward in the shield guard
 local SHEATH_C0 = CFrame.new(-0.8, 0.15, -0.72) * CFrame.Angles(math.rad(121), 0, math.rad(17)) -- through the belt at the left, mouth forward where the right hand can draw
 
@@ -213,7 +213,7 @@ local function giveWeapon(char, name)
 	if not (hand and template) then return end
 	local model = template:Clone()
 	model:SetAttribute("WeaponName", name)
-	local c0 = GRIP_OFFSET * (def and def.GripCF or CFrame.identity) * CFrame.Angles(0, math.rad(def and def.GripRoll or 0), 0)
+	local c0 = KIN.shown(def, hand.Size.Z) * (def and def.GripCF or CFrame.identity) * CFrame.Angles(0, math.rad(def and def.GripRoll or 0), 0)
 	attach(char, model, "EquippedWeapon", hand, c0)
 	local off = def and def.OffHand
 	local offTemplate = off and folder:FindFirstChild(off.Model)
@@ -242,6 +242,7 @@ local LEGACY_STATE = { idle = "idle", windup = "windup", active = "windup", reco
 
 local function setState(f, state)
 	f.state = state
+	if state ~= "idle" then f.lightDue = nil end -- a light blow that was waiting for its time is off
 	local legacy = LEGACY_STATE[state] or state
 	if f.char:GetAttribute("CombatState") ~= legacy then f.char:SetAttribute("CombatState", legacy) end
 	f.char:SetAttribute("CombatPhase", state)
@@ -358,6 +359,7 @@ local function register(char, player)
 
 	char:GetAttributeChangedSignal("CarrySlow"):Connect(function() updateSpeed(f) end)
 	char:GetAttributeChangedSignal("MoveMul"):Connect(function() updateSpeed(f) end) -- [ElysiumFight]
+	char:GetAttributeChangedSignal("SprintMul"):Connect(function() updateSpeed(f) end)
 	char:GetAttributeChangedSignal("NoSprint"):Connect(function() updateSpeed(f) end)
 	char:GetAttributeChangedSignal("SkillRunMul"):Connect(function() updateSpeed(f) end) -- [ElysiumSkills] Dexterity run speed
 	char:GetAttributeChangedSignal("HeldMul"):Connect(function() updateSpeed(f) end) -- [ElysiumCreatures]
@@ -405,6 +407,7 @@ function updateSpeed(f)
 		local speed = math.max(4, (f.walkSpeed or (w and w.WalkSpeed) or CFG.WalkSpeed) * (f.char:GetAttribute("MoveMul") or 1) * (f.char:GetAttribute("SkillRunMul") or 1) -- [ElysiumFight] hurt legs, [ElysiumSkills] Dexterity
 			+ ((f.sprinting and s == "idle" and not f.char:GetAttribute("NoSprint")) and CFG.SprintBonus or 0)
 			- (f.char:GetAttribute("CarrySlow") or 0)) -- set by GameServer when over the carry limit
+		if f.sprinting and s == "idle" then speed *= f.char:GetAttribute("SprintMul") or 1 end -- a wounded leg
 		if f.atk and not f.atk.freed then speed *= ACFG.Input.AttackMove end
 		speed *= f.char:GetAttribute("HeldMul") or 1 -- [ElysiumCreatures] something sits on its back
 		speed *= f.char:GetAttribute("CastMoveMul") or 1 -- [ElysiumMagic] set by MagicService while a spell is being cast
@@ -433,6 +436,7 @@ end
 function toIdle(f)
 	f.stateUntil, f.stateNext = nil, nil
 	if f.state == "dead" or f.state == "downed" then return end
+	if f.state == "stunned" then f.freedAt = now() end
 	setState(f, "idle")
 	setTell(f, nil)
 	updateSpeed(f)
@@ -637,6 +641,7 @@ end
 -- Resolving one hit. th = the moment the weapon met the target.
 ---------------------------------------------------------------------------
 local HEAVY_KIND = { heavy = true, finisher = true, skill = true, air = true }
+local WOUNDS = { heavy = "Heavy", air = "Heavy", skill = "Critical", finisher = "Ending" } -- the blows that may wound a limb (LimbData.CFG.Wound); the end of a light string too
 local function legacyKind(kind) return (kind == "heavy" or kind == "skill") and "Heavy" or "Light" end
 
 local function facing(target, attacker, arc)
@@ -678,9 +683,10 @@ local function resolveHit(attacker, target, a, th)
 	-- PARRY: the hit met the deflection inside its window
 	if target.parryAt and not target.customWeapon then
 		local tset = movesetOf(target)
-		local window = (P.Window + (tdef.ParryBonus or (tset and tset.ParryBonus) or 0)) * (HEAVY_KIND[kind] and P.HeavyWindowMul or 1) / FPS
+		local window = ((target.parryFrames or P.Window) + (tdef.ParryBonus or (tset and tset.ParryBonus) or 0)) * (HEAVY_KIND[kind] and P.HeavyWindowMul or 1) / FPS
 		if th >= target.parryAt and th <= target.parryAt + window and facing(target, attacker, P.Arc) then
 			flash(target, "Parry")
+			LIMBS.fought(target.char) LIMBS.fought(attacker.char)
 			target.poise = math.min(CFG.MaxPoise, target.poise + P.PoiseRefund)
 			-- the riposte window: the parrier is free at once
 			target.blocking, target.parryAt = false, nil
@@ -696,22 +702,25 @@ local function resolveHit(attacker, target, a, th)
 				stun(attacker, B.GuardBreakStun, "Stunned", "guardbreak", -dir)
 				send("GuardBreak", attacker.char)
 			else
-				stun(attacker, P.Stagger, "Stunned", "parried", -dir)
+				-- long enough for the parrier's own weapon: a slow one must not lose the blow it has earned
+				local first = tset and MOVESETS.move(tset, "Light", 1)
+				local own = first and (MOVESETS.clip(target.weapon, tdef, tset, first).marks.HitStart + P.RiposteSpare) / FPS or 0
+				stun(attacker, math.max(P.Stagger, own), "Stunned", "parried", -dir)
 			end
 			if a.creature then struck:Fire(attacker.char, target.char, a.creature, "parried") end
 			return
 		end
 	end
-	-- BLOCK: the guard was already up and faces the blow
-	if target.blocking and th >= target.blockFrom and facing(target, attacker, B.Arc) then
+	-- BLOCK: the guard was already up and faces the blow. A press too early for the tighter window of a heavy blow is a block, never a hole
+	if target.blocking and th >= (target.parryAt or target.blockFrom) and facing(target, attacker, B.Arc) then
 		local heavy = HEAVY_KIND[kind] == true
 		applyDamage(target, atk.Damage * a.dmgMul * B.Chip, attacker, atk)
-		if not target.unhurt then LIMBS.hit(target.char, attacker.char, atk, lk, 1, true) end -- [ElysiumFight]
-		send("Blocked", target.char, attacker.char, heavy, ACFG.Feel.HitStop.block)
+		LIMBS.fought(target.char) LIMBS.fought(attacker.char) -- a blocked blow never wounds, it only keeps the fight going
+		send("Blocked", target.char, attacker.char, heavy, ACFG.Feel.HitStop.block, a.hits[target])
 		if a.creature then struck:Fire(attacker.char, target.char, a.creature, "blocked") end
 		hitStop(a, ACFG.Feel.HitStop.block, attacker)
 		target.resolve = math.max(0, target.resolve - atk.Poise * B.StaminaPerPoise)
-		local broke = damagePoise(target, atk.Poise)
+		local broke = damagePoise(target, atk.Poise * (target.char:GetAttribute("GuardCostMul") or 1)) -- a hurt left arm holds the guard badly
 		if (broke or target.resolve <= 0) and target.state ~= "downed" then
 			-- guard break: poise or stamina ran out
 			target.guardBrokenUntil = t + B.GuardBreakStun
@@ -727,11 +736,11 @@ local function resolveHit(attacker, target, a, th)
 	end
 	-- CLEAN HIT
 	local grounded = target.state == "knockdown"
-	local dmg = atk.Damage * a.dmgMul
+	local dmg = atk.Damage * a.dmgMul * (attacker.char:GetAttribute("HurtDamageMul") or 1) -- a hurt right arm strikes weaker
 	if t < target.guardBrokenUntil then dmg *= B.GuardBreakBonus end
 	if grounded then dmg *= ACFG.React.GroundedDamage end
 	applyDamage(target, dmg, attacker, atk)
-	local region = target.unhurt and "Torso" or LIMBS.hit(target.char, attacker.char, atk, lk, 1, false) -- [ElysiumFight]
+	local region = target.unhurt and "Torso" or LIMBS.hit(target.char, attacker.char, atk, a.ends and "Ending" or WOUNDS[kind]) -- [ElysiumFight]
 	local reaction = "flinch"
 	if target.state ~= "downed" and target.state ~= "dead" then
 		-- super armour: an armoured wind-up, a shoulder charge, or stagger immunity
@@ -763,16 +772,16 @@ local function resolveHit(attacker, target, a, th)
 			send("Pushed", target.char, attacker.char)
 		elseif HEAVY_KIND[kind] or kind == "sprint" or (move and move.knockdown) then
 			reaction = "stagger"
-			stun(target, ACFG.React.Stagger * (target.char:GetAttribute("StunMul") or 1), "Stunned", "stagger", dir)
+			stun(target, ACFG.React.Stagger, "Stunned", "stagger", dir)
 			push(target, dir, ACFG.React.StaggerPush.dist, ACFG.React.StaggerPush.frames)
 		else
-			stun(target, ACFG.React.Flinch * (target.char:GetAttribute("StunMul") or 1), "Stunned", "flinch", dir) -- [ElysiumFight]
+			stun(target, ACFG.React.Flinch, "Stunned", "flinch", dir) -- [ElysiumFight]
 		end
 	end
 	local stop = ACFG.Feel.HitStop[kind] or ACFG.Feel.HitStop.light
 	hitStop(a, stop, attacker)
 	send("Hit", target.char, attacker.char, region, lk, atk.Finisher == true,
-		{ kind = kind, reaction = reaction, stop = stop, charge = a.charge or 0 })
+		{ kind = kind, reaction = reaction, stop = stop, charge = a.charge or 0, frame = a.hits[target] })
 	if a.creature then struck:Fire(attacker.char, target.char, a.creature, "hit") end
 end
 
@@ -804,15 +813,25 @@ local function capsuleOf(target, pos)
 	if target.state == "knockdown" or target.state == "downed" then
 		return pos - Vector3.new(0, 2.7 * s, 0), pos - Vector3.new(0, 1.4 * s, 0), 2.1 * s
 	end
-	local top = 2.2
-	if target.dash and target.dash.def.low then top = 0.2 end
-	return pos - Vector3.new(0, 2.7 * s, 0), pos + Vector3.new(0, top * s, 0), 1.0 * s + 0.35
+	local top = 1.2 -- for the arms of creatures: one shape round all of a person; blades ask gapTo
+	if target.dash and target.dash.def.low then top = -0.5 end
+	return pos - Vector3.new(0, 1.9 * s, 0), pos + Vector3.new(0, top * s, 0), 0.9 * s + BOXES.Margin
+end
+
+local function stanceOf(target)
+	if target.state == "knockdown" or target.state == "downed" then return "lying" end
+	return if target.dash and target.dash.def.low then "low" else "stand"
 end
 
 -- [ElysiumCreatures] how near the line p0 p1 comes to a fighter; 0 or less: it touches. One with several bodies (`bodies`) turns with its root.
 local function gapTo(target, pos, p0, p1)
 	local bodies = target.hitBodies
 	if not bodies then
+		if not (target.hitBody or target.hitHalf) then
+			local stance = stanceOf(target)
+			local at = if stance == "lying" then CFrame.new(pos) else target.root.CFrame.Rotation + pos
+			return BOXES.bodyGap(KIN.segDist, at, target.scale or 1, stance, p0, p1)
+		end
 		local q0, q1, radius = capsuleOf(target, pos)
 		return KIN.segDist(p0, p1, q0, q1) - radius
 	end
@@ -823,8 +842,63 @@ local function gapTo(target, pos, p0, p1)
 	return least
 end
 
+-- An attack out of a run: the attacker's own body reaches the server Net.BodyDelay late, so its lunge is still on the way when the blow
+-- falls and a hit they see would miss. The place it strikes from is moved ahead by the part of the clip's own lunge that is
+-- still on the way. Nothing here comes from the client, and it is never more than that lunge or Net.LeadMax.
+local leadParams = RaycastParams.new()
+leadParams.FilterType = Enum.RaycastFilterType.Exclude
+local function fighterChars()
+	local chars = {}
+	for _, other in pairs(fighters) do table.insert(chars, other.char) end
+	return chars
+end
+local function leadRoom(f, a, look)
+	local track = (a.clip.hit or a.clip).move or a.clip.move
+	if not (f.player and a.move.kind == "sprint" and track) then return 0 end
+	if f.root.AssemblyLinearVelocity:Dot(look) < ACFG.Net.LeadSpeed then return 0 end -- it stands: nothing is on the way
+	leadParams.FilterDescendantsInstances = fighterChars()
+	local wall = workspace:Raycast(f.root.Position, look * (ACFG.Net.LeadMax + 1.3), leadParams)
+	return wall and math.max(0, wall.Distance - 1.3) or ACFG.Net.LeadMax, track
+end
+-- never nearer to a target than the lunge itself would end (AnimConfig.Step)
+local function leadTo(a, from, look, lead, pos)
+	local gap = ACFG.stepGap(a.move, a.rig.body)
+	local off = pos - from
+	local ahead = off:Dot(look)
+	local beside = (Vector3.new(off.X, 0, off.Z) - look * ahead).Magnitude
+	if ahead <= 0 or beside >= gap then return lead end
+	return math.min(lead, math.max(0, ahead - math.sqrt(gap * gap - beside * beside)))
+end
+
+-- A falling body is late as well, and a blow that lands on their screen would pass overhead. It is
+-- moved down by the fall that is still on the way, never through the ground and never more than Net.DropMax.
+local function dropRoom(f, a)
+	if not f.player then return 0 end
+	local late = ACFG.Net.BodyDelay
+	local fall = workspace.Gravity * late * late / 2 - f.root.AssemblyLinearVelocity.Y * late
+	if fall <= 0 then return 0 end
+	leadParams.FilterDescendantsInstances = fighterChars()
+	local stand = f.hum.HipHeight + f.root.Size.Y / 2
+	local ground = workspace:Raycast(f.root.Position, Vector3.yAxis * -(ACFG.Net.DropMax + stand), leadParams)
+	return math.min(fall, ACFG.Net.DropMax, ground and math.max(0, ground.Distance - stand) or math.huge)
+end
+
+-- Who has the hitboxes shown (F2, Tools: only an admin can set it) and stands near. Nil: nobody, the usual case.
+local BOX_RANGE = 120
+local function boxViewers(at)
+	local near
+	for _, f in pairs(fighters) do
+		if f.player and f.player:GetAttribute("HitboxView") and (f.root.Position - at).Magnitude < BOX_RANGE then
+			near = near or {}
+			table.insert(near, f.player)
+		end
+	end
+	return near
+end
+
 local function sweep(f, a, f0, f1, t)
-	local clip, move = a.clip, a.move
+	local clip, move, look = a.clip, a.move, f.root.CFrame.LookVector
+	look = Vector3.new(look.X, 0, look.Z).Unit
 	local path = clip.hit or clip -- a finished clip carries the path that wounds apart from what is shown
 	local rig = a.rig
 	local rootCF = f.root.CFrame
@@ -841,7 +915,9 @@ local function sweep(f, a, f0, f1, t)
 			end
 		end
 	end
-	if not cands then return end
+	local seen = boxViewers(rootCF.Position)
+	if not (cands or seen) then return end
+	cands = cands or {}
 	local rewind = math.min(pingOf(f) + (f.player and ACFG.Net.InterpDelay or 0), ACFG.Net.MaxRewind)
 	if a.creature then -- [ElysiumKeeper] its arms, not a blade
 		for _, target in ipairs(cands) do
@@ -855,6 +931,9 @@ local function sweep(f, a, f0, f1, t)
 	-- eight samples a frame: a great blade crosses its whole arc in a frame or two
 	local steps = math.clamp(math.ceil((f1 - f0) * 8), 1, 32)
 	local prevTip
+	local wide = BOXES.radius(f.weapon, move.src)
+	local room, track = leadRoom(f, a, look)
+	rootCF -= Vector3.yAxis * dropRoom(f, a)
 	for i = 0, steps do
 		local fr = f0 + (f1 - f0) * i / steps
 		local pose, roll, yaw = CLIPS.sample(path, fr, scratch)
@@ -868,18 +947,21 @@ local function sweep(f, a, f0, f1, t)
 			base = blade.grip.Position + blade.axis * math.min(0.5, (tip - blade.grip.Position).Magnitude)
 		end
 		local wb, wt = rootCF * base, rootCF * tip
+		local lead = room > 0 and math.clamp(CLIPS.track(track, fr) - CLIPS.track(track, fr - ACFG.Net.BodyDelay * FPS * a.rate), 0, room) or 0
 		for idx = #cands, 1, -1 do
 			local target = cands[idx]
 			local pos = rewind > 0.001 and posAt(target, t - rewind) or target.root.Position
-			local gap = gapTo(target, pos, wb, wt)
-			if gap > 0 and prevTip then gap = gapTo(target, pos, prevTip, wt) end -- the path of the point between samples
+			if lead > 0 then pos -= look * leadTo(a, rootCF.Position, look, lead, pos) end -- (the target nearer is the attacker further)
+			local gap = gapTo(target, pos, wb, wt) - wide
+			if gap > 0 and prevTip then gap = gapTo(target, pos, prevTip, wt) - wide end -- the path of the point between samples
 			if gap <= 0 then
 				table.remove(cands, idx)
 				queueHit(f, target, a, fr)
 			end
 		end
 		prevTip = wt
-		if #cands == 0 then return end
+		if seen and i == steps then for _, viewer in ipairs(seen) do sendTo(viewer, "Box", f.char, wb, wt, wide) end end
+		if #cands == 0 and not seen then return end
 	end
 end
 
@@ -887,7 +969,7 @@ end
 -- Attacks
 ---------------------------------------------------------------------------
 local function airborne(f)
-	return f.hum.FloorMaterial == Enum.Material.Air
+	return f.hum.FloorMaterial == Enum.Material.Air or f.root.AssemblyLinearVelocity.Y > 20 -- (a jump, before the floor is known to be gone)
 end
 local function flatSpeed(f)
 	local v = f.root.AssemblyLinearVelocity
@@ -948,6 +1030,10 @@ end
 
 function attack(f, kind)
 	local t = now()
+	-- whether they are in the air is the attacker's word, their body gets here later; the blow counts only once it was seen in the air
+	local inAir = f.saysAir
+	f.saysAir = nil
+	if inAir == nil then inAir = airborne(f) end
 	if f.state ~= "idle" or f.blocking then
 		-- an input made a moment too early is kept and fired when the fighter is free
 		if f.player and (attacking(f) or f.state == "dash" or f.state == "parry") then
@@ -963,7 +1049,7 @@ function attack(f, kind)
 	if not (wdef and set) then return false end
 	local slot, index = kind, 1
 	if kind == "Light" then
-		if airborne(f) and set.Air then
+		if inAir and set.Air then
 			slot = "Air"
 		elseif t <= (f.dashAttackUntil or 0) or (f.sprinting and flatSpeed(f) >= ACFG.Input.SprintAttackSpeed) then
 			slot = "Sprint"
@@ -972,7 +1058,7 @@ function attack(f, kind)
 			index = f.chain % set.Chain + 1
 		end
 	elseif kind == "Heavy" then
-		if airborne(f) and set.Air then slot = "Air" end
+		if inAir and set.Air then slot = "Air" end
 	elseif kind == "Skill" then
 		if not set.Skill or t < f.skillReadyAt then return false end
 	else
@@ -980,16 +1066,23 @@ function attack(f, kind)
 	end
 	local move = MOVESETS.move(set, slot, index)
 	if not move then return false end
-	-- numbers of the move on this weapon, then slowed by hurt arms and sped by Dexterity
+	-- numbers of the move on this weapon, sped by Dexterity. A wound never changes them
 	local base = MOVESETS.attackOf(wdef, move)
-	local atk = LIMBS.scaleAttack(f.char, base)
-	atk = skillsCall(SKILLS.scaleAttack, nil, f, atk) or atk -- [ElysiumSkills] DEX attack speed
+	local atk = skillsCall(SKILLS.scaleAttack, nil, f, base) or base -- [ElysiumSkills] DEX attack speed
 	if f.resolve < atk.Cost then return false end
 	-- speed changes play the same clip faster or slower; startup never drops below the kind's floor
 	local range = ACFG.Frames[move.kind]
 	local rate = base.Windup / math.max(atk.Windup, 1e-3)
 	rate = math.clamp(rate, 0.6, range and move.f[1] / range.startup[1] or 1.25)
 	local clip = MOVESETS.clip(f.weapon, wdef, set, move)
+	if kind == "Light" then -- quick strings, and between them a pause that nothing shortens (HitboxData.Strings)
+		local wait = BOXES.wait(f.lightLast, t, clip.marks.HitStart / FPS / rate, f.weapon, slot == "Light" and index or nil, set.Chain)
+		if wait > 0.001 then
+			f.lightDue = t + wait
+			return false
+		end
+		f.lightDue = nil
+	end
 	if slot == "Light" then f.chain = index else f.chain = 0 end
 	if slot == "Skill" then f.skillReadyAt = t + ACFG.Input.SkillCooldown end
 	f.dashAttackUntil = 0
@@ -999,7 +1092,9 @@ function attack(f, kind)
 	local a = {
 		move = move, clip = clip, atk = atk, kind = move.kind, slot = slot, wdef = wdef, set = set, rig = rig,
 		t0 = t, rate = rate, hits = {}, lastFrame = 0, dmgMul = 1, charge = 0,
+		ends = slot == "Light" and (index >= set.Chain or BOXES.opens(f.weapon, index + 1, set.Chain)) or nil, -- the last blow of a string
 		canCharge = move.charge ~= nil and clip.marks.ChargeAt ~= nil,
+		unseen = slot == "Air" and not airborne(f) or nil,
 	}
 	f.atk = a
 	f.lastAttackAt = t
@@ -1030,6 +1125,7 @@ local function stepAttack(f, t, dt)
 	end
 	local frame = (t - a.t0) * FPS * a.rate
 	local marks = clip.marks
+	if a.unseen and airborne(f) then a.unseen = nil end
 	-- a chargeable heavy holds at the top of its wind-up while the key is down
 	if a.canCharge and not a.charged and frame >= marks.ChargeAt and f.state == "windup" then
 		a.charged = true
@@ -1043,13 +1139,16 @@ local function stepAttack(f, t, dt)
 	if f.state == "windup" and frame >= marks.HitStart then
 		setState(f, "active")
 		a.lastFrame = marks.HitStart
+		if a.slot == "Light" or a.kind == "sprint" or a.kind == "air" then
+			f.lightLast = BOXES.last(t, f.weapon, a.slot == "Light" and f.chain or nil, a.set.Chain)
+		end
 	end
 	if f.state == "active" then
 		if a.simple then
 			for _, target in ipairs(findTargets(f, a.atk.Range, a.atk.Cone)) do
 				if not a.hits[target] then queueHit(f, target, a, frame) end
 			end
-		else
+		elseif not a.unseen then
 			sweep(f, a, a.lastFrame, math.min(frame, marks.HitEnd), t)
 		end
 		if f.atk ~= a then return end -- parried
@@ -1139,7 +1238,8 @@ function blockStart(f, noParry)
 	end
 	if not noParry and t >= f.parryReadyAt and not f.customWeapon then
 		local tdef = WEAPONS[f.weapon] or {}
-		local window = (P.Window + (tdef.ParryBonus or 0)) / FPS
+		f.parryFrames = if t - (f.freedAt or -math.huge) < P.StringFrames / FPS then P.StringWindow else P.Window
+		local window = (f.parryFrames + (tdef.ParryBonus or 0)) / FPS
 		f.parryAt = pressed
 		f.parryPressed = t
 		f.blockFrom = pressed + window -- the guard is a block from the end of the window
@@ -1268,7 +1368,7 @@ local function stepDash(f, t, dt)
 	-- NPCs: the server moves the body along the dash curve
 	if not f.player then
 		local u0, u1 = math.clamp((frame - dt * FPS) / def.frames, 0, 1), math.clamp(frame / def.frames, 0, 1)
-		local step = (CLIPS.track(ACFG.Dash.Curve, u1) - CLIPS.track(ACFG.Dash.Curve, u0)) * def.dist
+		local step = (CLIPS.track(ACFG.Dash.Curve, u1) - CLIPS.track(ACFG.Dash.Curve, u0)) * def.dist * (f.char:GetAttribute("DashMul") or 1)
 		nudge(f, d.dir, step)
 	end
 	local bump = def.bump
@@ -1299,6 +1399,7 @@ local function handle(player, action, arg, arg2)
 	if not f or f.state == "dead" then return end
 	if action == "Light" or action == "Heavy" or action == "Skill" then
 		if action == "Heavy" then f.heavyHeld = arg == true end
+		if type(arg2) == "boolean" then f.saysAir = arg2 end
 		attack(f, action)
 	elseif action == "HeavyRelease" then
 		f.heavyHeld = false
@@ -1368,6 +1469,10 @@ RunService.Heartbeat:Connect(function(dt)
 		if char.Parent then
 			record(f, t)
 			if f.atk and attacking(f) then stepAttack(f, t, dt) end
+			if f.lightDue and t >= f.lightDue then
+				f.lightDue = nil
+				if f.state == "idle" and not f.blocking then attack(f, "Light") end
+			end
 			if f.dash then stepDash(f, t, dt) end
 			if f.stateUntil and t >= f.stateUntil then
 				local fn = f.stateNext
@@ -1376,7 +1481,7 @@ RunService.Heartbeat:Connect(function(dt)
 			end
 			-- resources
 			if f.state ~= "downed" and f.state ~= "dead" then
-				f.resolve = math.min(CFG.MaxResolve, f.resolve + CFG.ResolveRegen * (char:GetAttribute("ResolveRegenMul") or 1) * (char:GetAttribute("SkillResolveMul") or 1) * dt) -- [ElysiumFight] [ElysiumSkills]
+				f.resolve = math.min(CFG.MaxResolve, f.resolve + CFG.ResolveRegen * (char:GetAttribute("SkillResolveMul") or 1) * dt) -- [ElysiumFight] [ElysiumSkills]
 				if not f.blocking and t >= f.poiseRegenAt then
 					f.poise = math.min(CFG.MaxPoise, f.poise + CFG.PoiseRegen * (char:GetAttribute("PoiseRegenMul") or 1) * dt) -- [ElysiumFight]
 				end
