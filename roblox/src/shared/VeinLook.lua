@@ -47,8 +47,8 @@ VeinLook.CFG = {
 	Settle = 0.14, -- seconds to come a stage looser
 	RunTime = 0.16, RunFade = 0.22, RunWide = 0.13, RunFrom = 3.5, -- light that runs from the hit along the cracks, then sinks away; only cracks this near to the hit
 	Seen = 0.02, -- a crack's Transparency: from here on Roblox blends its soft edges
-	Heat = { [0] = 0, [1] = 0, [2] = 30, [3] = 60 } :: { [number]: number }, -- EmissiveStrength inside the cracks, times the ore's heat; high because the gap itself is painted dark
-	HeatBlow = 60, -- added by a good blow, gone again after BlowFade
+	Heat = { [0] = 0, [1] = 0, [2] = 250, [3] = 600 } :: { [number]: number }, -- EmissiveStrength inside the cracks, times the ore's heat; high because the gap itself is painted dark
+	HeatBlow = 350, -- added by a good blow, gone again after BlowFade
 	BlowFade = 0.35,
 	Quality = { -- by the player's Quality: chips and particles of one blow, and how much more the burst throws
 		[0] = { chips = 2, dust = 0, sparks = 0, runs = 0, lamp = false, motes = 0, burst = 2 },
@@ -118,6 +118,14 @@ end
 
 local function play(part: Instance, seconds: number, goal: { [string]: any }, style: Enum.EasingStyle?, way: Enum.EasingDirection?)
 	TweenService:Create(part, TweenInfo.new(seconds, style or Enum.EasingStyle.Quad, way or Enum.EasingDirection.Out), goal):Play()
+end
+
+-- a piece that has lain long enough goes down into the ground: faded, it would show as a plain block without its picture
+local function sink(s: State, part: BasePart, turn: number)
+	play(part, CFG.Fade, { CFrame = part.CFrame - Vector3.yAxis * part.Size.Magnitude }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	task.delay(CFG.Fade, function()
+		if s.turn == turn then part.Transparency = 1 end
+	end)
 end
 
 local function show(s: State, name: string, seen: boolean)
@@ -565,8 +573,8 @@ function VeinLook.stage(vein: Instance, stage: number)
 		end)
 		task.delay(CFG.Fall + CFG.Lie, function()
 			if s.turn ~= turn then return end
-			play(a.part, CFG.Fade, { Transparency = 1 })
-			if loose then play(loose.part, CFG.Fade, { Transparency = 1 }) end
+			sink(s, a.part, turn)
+			if loose then loose.part.Transparency = 1 end
 		end)
 	end
 	motes(vein, s)
@@ -608,7 +616,7 @@ function VeinLook.burst(vein: Instance)
 			awake()
 			local turn = s.turn
 			task.delay(CFG.Roll + CFG.RollRest, function()
-				if s.turn == turn then play(home.part, CFG.Fade, { Transparency = 1 }) end
+				if s.turn == turn then sink(s, home.part, turn) end
 			end)
 		end
 	end

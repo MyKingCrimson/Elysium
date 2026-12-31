@@ -90,6 +90,7 @@ local function world_of(source)
 	new("ModuleScript", "CraftData", craft)
 	new("ModuleScript", "ElysiumTheme", RS)
 	require = function(m)
+		if m == nil or m.Name == "SeaFloat" then return { drowned = function() return false end } end -- the sea's own check, dry here
 		if m.Name == "ElysiumTheme" then return { worldTone = function(c) return c end, worldLabel = function() end } end
 		if m.Name == "CraftData" then return { C = CONFIG } end
 		assert(m.Name == "WorkplaceModels", tostring(m.Name))

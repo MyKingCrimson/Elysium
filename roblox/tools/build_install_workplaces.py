@@ -324,6 +324,8 @@ local PICTURES = {
 local CRACK_LIGHT = %CRACK_LIGHT% -- the grey picture of the light in the cracks, shared by all ores
 for name in pairs(PICTURES) do PICTURES[name] = STORE:GetAttribute(name .. "_Light") or PICTURES[name] end -- ids noted in the place after the upload win
 CRACK_LIGHT = STORE:GetAttribute("VeinCrack_Light") or CRACK_LIGHT
+-- metals the lamps wash out to white: seen in the Lead Cave on Dec 31
+local TINTS = { VeinLead = Color3.new(0.34, 0.36, 0.4), VeinColdIron = Color3.new(0.6, 0.6, 0.62), VeinSilver = Color3.new(0.75, 0.75, 0.77), VeinPlatinum = Color3.new(0.72, 0.73, 0.76) }
 local dark = {}
 if store and #trouble == 0 then
 	for _, mesh in ipairs(store:GetChildren()) do
@@ -343,6 +345,7 @@ if store and #trouble == 0 then
 			mesh.Material = Enum.Material.SmoothPlastic
 		end
 		local skin = vein and piece ~= "Glow" and not crack and mesh:FindFirstChildOfClass("SurfaceAppearance")
+		if skin and TINTS[vein] then skin.Color = TINTS[vein] end
 		local picture = vein and PICTURES[vein]
 		if skin and picture then
 			if picture > 0 then
