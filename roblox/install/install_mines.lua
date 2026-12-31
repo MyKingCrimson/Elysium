@@ -476,7 +476,7 @@ function P.build(site: any, W: any, gridOrigin: Vector3?, rng: Random): Record?
 	for _, v in ipairs(data.veins) do
 		local at = Vector3.new(v.at[1], v.at[2] - (v.hang and 0 or 0.4), v.at[3])
 		local cf = o * CFrame.lookAt(at, at + Vector3.new(v.face[1], 0, v.face[2]))
-		W.makeVein(id, v.ore, rng:NextNumber() < W.activeShare and "active" or "static", v.zone, cf, rng, v.hang)
+		W.makeVein(id, v.ore, rng:NextNumber() < W.activeShare and "active" or "static", v.zone, cf, rng, v.hang, v.hang and "Wall" or "Face") -- the last word: PR 54's vein shapes, a small one in a wall or a full one facing the way
 	end
 	P.records[id] = rec
 	return rec
