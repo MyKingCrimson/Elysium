@@ -543,7 +543,7 @@ def broken(make, flat: bool = False, level: bool = False) -> list:
             for o in S._flat(piece):
                 if min(v.co.z for v in o.data.vertices) < 0.7:
                     P.cut([o], (0, 0, high + 0.35 * math.sin(2.1 * i)), (0.16 * math.cos(a), 0.16 * math.sin(a), 1))
-                    if max(v.co.z for v in o.data.vertices) < high + 1.6:
+                    if max(v.co.z for v in o.data.vertices) < high + 0.95:
                         left.append(o)
                     else:  # a thin rim that did not close at the cut
                         S.bpy.data.objects.remove(o)
