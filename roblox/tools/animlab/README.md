@@ -28,6 +28,7 @@ measured and filmed without Studio. LUAU is a `luau` binary (github.com/luau-lan
 - `leap.py x.json` lists arms that get somewhere in a single frame between two blows.
 - `belt` keys in a move of `fights.luau` turn and lift the scabbard with the left hand: `{ frame, hilt to the right, hilt up, right, up, forward }`.
 - Extra film options: `track` lets the defender's camera turn with an attacker who leaves its middle, `alone` hides the defender, `ahead` shifts the side camera, `holds` prints "held pause", `names`/`namesize` label stills, `nomarks` and `markrow` place the move names.
+- `flat = 85` on a move turns the flat of the blade to the opponent while the wind-up is held; the edge comes forward in the last frames before the cut. A long haft has to pass beside the body at the hit (`h.x` about 0.75, right elbow lifted), or the solver tilts the weapon up over the head. `asis --warm` keeps the old tilt of the weapon: a wind-up with a new direction needs a full solve.
 - A move may name `pause` (frames the wind-up pose is held before the blow) and `rest` (frames the finished pose stays); without them it moves as it always did.
 - `node render.cjs out.mp4 '{"files":["before.json","after.json"], ...}'` films scenes side by side (needs THREE_DIR, and MODELS from `models.luau`). `reach` (studs of blade) draws the arc of the blade, `swing` only while the blow is on its way.
 

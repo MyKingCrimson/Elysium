@@ -201,7 +201,7 @@ function Choreo:move(m)
 		table.insert(self.loose, { ({ P = P, H = H, E = E, T = t0 + len })[q[1]] + q[2], q[3], q[4] or SOFT.follow })
 	end
 	table.insert(self.marks, { t0, m.id, P = P, H = H, hit = hitAt, E = E, stop = m.stop or 3, react = m.react })
-	if m.blade ~= false then table.insert(self.rolls, { a = P, b = E + 2, from = H, to = E }) end
+	if m.blade ~= false then table.insert(self.rolls, { a = P, b = E + 2, from = H, to = E, flat = m.flat }) end
 	for _, v in ipairs(m.sheath or {}) do self:key(t0 + v[1], { g = { v[2], v[3], v[4] or 0 } }) end
 	for _, v in ipairs(m.belt or {}) do self:key(t0 + v[1], { sy = { v[2], v[3], 0 }, sp = { v[5] or 0, v[4] or 0, -(v[6] or 0) } }) end -- { weight in the scabbard, studs drawn, hand open }
 	for _, v in ipairs(m.lift or {}) do self:key(t0 + v[1], { k = { v[2], v[3], v[4] }, kw = { v[5], v[6] or 0, 0 } }) end -- the kicking foot, its weight and tilt
@@ -395,7 +395,7 @@ function Choreo:build(tail)
 			if (g - hip).Magnitude > far and not (kw and kw.X > 0.5) then -- the heel comes up when the hips have gone too far
 				local flat = V3(g.X - hip.X, 0, g.Z - hip.Z)
 				local need = math.clamp((flat.Magnitude - math.sqrt(math.max(0.01, far * far - (hip.Y - g.Y) ^ 2))) * 0.6, 0, 0.5)
-				g += V3(0, need, 0) toe += need * 75
+				g += V3(0, need, 0) toe += need * 105 -- far enough that the toes stay on the ground
 				local h = hip.Y - g.Y
 				local max = math.sqrt(math.max(0.01, far * far - h * h))
 				flat = V3(g.X - hip.X, 0, g.Z - hip.Z)
@@ -931,7 +931,12 @@ function Choreo:edges(F, N)
 					end
 				end
 			end
-			if q.a > pts[#pts][1] + 1 and q.a < seen[1][1] then table.insert(pts, { q.a, seen[1][2] }) end
+			if q.a > pts[#pts][1] + 1 and q.a < seen[1][1] then
+				table.insert(pts, { q.a, seen[1][2] + (q.flat or 0) })
+				if q.flat then -- he shows the flat of the blade while he waits, and turns the edge forward as he starts
+					table.insert(pts, { seen[1][1] - 7, seen[1][2] + q.flat }) table.insert(pts, { seen[1][1] - 1, seen[1][2] })
+				end
+			end
 			for _, p in ipairs(seen) do if p[1] > pts[#pts][1] then table.insert(pts, { p[1], p[2] }) end end
 			if q.b > pts[#pts][1] then table.insert(pts, { q.b, pts[#pts][2] }) end
 		end
