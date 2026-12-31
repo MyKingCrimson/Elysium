@@ -334,3 +334,5 @@ SCENES = dict(meadow=country((-7936, -3384), rgb(74, 92, 40), rgb(128, 122, 112)
               shore=country((-8608, 1976), rgb(92, 88, 48), rgb(150, 92, 68), VIOLET, rgb(176, 156, 150)),
               moor=country((-7808, -12680), rgb(84, 82, 50), rgb(82, 92, 104), VIOLET, rgb(150, 148, 160)),
               hills=country((2768, -9976), rgb(70, 66, 54), rgb(62, 66, 72), VIOLET, rgb(134, 130, 142)), edge=edge, camp=camp, street=street, canal=canal, wood=wood)
+from wood_places import PLACES  # the Old War Wood's stretch
+SCENES.update(PLACES)

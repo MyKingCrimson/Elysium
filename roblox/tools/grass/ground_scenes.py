@@ -57,12 +57,17 @@ def material(name, col, kind="plain", scale=1.0, col2=None, rough=.9, bump=.3, i
     moss = None
     if kind == "mossy":
         kind, moss = "wood", noise(1.1, 5, src)
+    if kind == "bark": moss = noise(1.1, 5, src)
     if kind == "plain":
         c = mixc(ramp(noise(.5 * scale), .35, .7), a, b)
     elif kind == "leafy":  # vertex colour x object colour
         vc, oi = node("ShaderNodeVertexColor", layer_name="Col"), node("ShaderNodeObjectInfo")
         n = node("ShaderNodeMix", data_type="RGBA", blend_type="MULTIPLY"); n.inputs[0].default_value = 1
         L.new(vc.outputs[0], n.inputs[6]); L.new(oi.outputs["Color"], n.inputs[7]); c = n.outputs[2]
+    elif kind in ("bark", "leaves"):  # a picture on the model's own unwrap; leaves: x object colour, see-through where the picture is
+        uv, t = node("ShaderNodeUVMap"), node("ShaderNodeTexImage"); t.image = bpy.data.images.load(img, check_existing=True); L.new(uv.outputs[0], t.inputs[0]); n = node("ShaderNodeMix", data_type="RGBA", blend_type="MULTIPLY"); n.inputs[0].default_value = 1; L.new(t.outputs[0], n.inputs[6]); n.inputs[7].default_value = a
+        c = n.outputs[2]; height = t.outputs[0] if kind == "bark" else None; see = t.outputs[1]
+        if kind == "leaves": oi = node("ShaderNodeObjectInfo"); L.new(oi.outputs["Color"], n.inputs[7])
     elif kind == "wood":
         mp.inputs["Scale"].default_value = (5 * scale, 5 * scale, .35 * scale)
         f = noise(1.6, 5); c = mixc(ramp(f, .3, .7), b, a); height = f
@@ -146,9 +151,14 @@ def material(name, col, kind="plain", scale=1.0, col2=None, rough=.9, bump=.3, i
         bp = node("ShaderNodeBump"); bp.inputs["Strength"].default_value = bump; bp.inputs["Distance"].default_value = .25
         L.new(height, bp.inputs["Height"]); L.new(bp.outputs[0], bs.inputs["Normal"])
     surf = bs.outputs[0]
-    if kind == "leafy":
+    if kind in ("leafy", "leaves"):
         d, t, ms = node("ShaderNodeBsdfDiffuse"), node("ShaderNodeBsdfTranslucent"), node("ShaderNodeMixShader")
         L.new(c, d.inputs[0]); L.new(c, t.inputs[0]); ms.inputs[0].default_value = .45; L.new(d.outputs[0], ms.inputs[1]); L.new(t.outputs[0], ms.inputs[2]); surf = ms.outputs[0]
+    if FOG.get("lift"):  # Roblox lights every surface with the place's Ambient, also deep under trees
+        am, ad, hue = node("ShaderNodeEmission"), node("ShaderNodeAddShader"), node("ShaderNodeMix", data_type="RGBA", blend_type="MULTIPLY"); hue.inputs[0].default_value = 1
+        if hasattr(c, "links"): L.new(c, hue.inputs[6])
+        else: hue.inputs[6].default_value = c
+        hue.inputs[7].default_value = (*FOG["lift"], 1); L.new(hue.outputs[2], am.inputs[0]); L.new(surf, ad.inputs[0]); L.new(am.outputs[0], ad.inputs[1]); surf = ad.outputs[0]
     # mist
     cam, em, fm = node("ShaderNodeCameraData"), node("ShaderNodeEmission"), node("ShaderNodeMixShader")
     em.inputs[0].default_value = (*lin(FOG["col"]), 1); em.inputs[1].default_value = FOG.get("power", 1)
@@ -158,6 +168,7 @@ def material(name, col, kind="plain", scale=1.0, col2=None, rough=.9, bump=.3, i
     iv = node("ShaderNodeMath", operation="SUBTRACT", use_clamp=True); iv.inputs[0].default_value = 1; L.new(ex.outputs[0], iv.inputs[1])
     lp = node("ShaderNodeLightPath"); mu = node("ShaderNodeMath", operation="MULTIPLY"); L.new(iv.outputs[0], mu.inputs[0]); L.new(lp.outputs["Is Camera Ray"], mu.inputs[1])
     L.new(mu.outputs[0], fm.inputs[0]); L.new(surf, fm.inputs[1]); L.new(em.outputs[0], fm.inputs[2]); L.new(fm.outputs[0], out.inputs[0])
+    if kind == "leaves": hole, cut = node("ShaderNodeBsdfTransparent"), node("ShaderNodeMixShader"); L.new(see, cut.inputs[0]); L.new(hole.outputs[0], cut.inputs[1]); L.new(fm.outputs[0], cut.inputs[2]); L.new(cut.outputs[0], out.inputs[0])
     return m
 
 
@@ -482,7 +493,7 @@ def stage(eye, look, fov, sun, sunc=(1, .8, .58), power=4.2, sky=(rgb(120, 122, 
 def render(path, width, samples):
     sc = bpy.context.scene; sc.render.engine = "CYCLES"; c = sc.cycles
     c.device, c.samples, c.use_denoising, c.max_bounces, c.diffuse_bounces, c.transmission_bounces = "CPU", samples, True, 4, 3, 3
-    c.use_adaptive_sampling = True; c.adaptive_threshold = .03
+    c.transparent_max_bounces = 24; c.use_adaptive_sampling = True; c.adaptive_threshold = .03
     sc.render.resolution_x, sc.render.resolution_y = width, int(width * 9 / 16); sc.render.image_settings.file_format = "PNG"; sc.render.filepath = path
     bpy.ops.render.render(write_still=True)
 

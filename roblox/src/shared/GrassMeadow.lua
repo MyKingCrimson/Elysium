@@ -57,7 +57,7 @@ local LANDS = {
 	Ash = { rgb(112, 108, 94), rgb(132, 126, 108), rgb(146, 138, 120), rgb(164, 154, 134), rgb(100, 98, 88), tall = 0.7, stands = 0.3, weeds = 0.1 },
 	Upland = { rgb(84, 98, 56), rgb(116, 122, 70), rgb(142, 132, 82), rgb(168, 152, 106), rgb(72, 92, 62), tall = 0.82, stands = 1.1, weeds = 0.6 },
 	Alpine = { rgb(70, 92, 58), rgb(98, 116, 72), rgb(122, 124, 80), rgb(154, 146, 106), rgb(60, 86, 62), tall = 0.5, stands = 0.1, weeds = 0.3 },
-	Forest = { rgb(48, 78, 46), rgb(74, 104, 56), rgb(100, 106, 62), rgb(136, 124, 84), rgb(42, 72, 52), tall = 0.72, stands = 0.1, weeds = 1.2 },
+	Forest = { rgb(62, 78, 24), rgb(90, 102, 28), rgb(116, 106, 38), rgb(144, 118, 60), rgb(54, 72, 26), tall = 0.58, stands = 0.06, weeds = 1.5 },
 	Bank = { rgb(54, 86, 50), rgb(88, 118, 62), rgb(112, 122, 70), rgb(156, 146, 98), rgb(46, 80, 58), tall = 1.2, stands = 1.2, weeds = 0.8 },
 	Dune = { rgb(128, 124, 88), rgb(150, 144, 104), rgb(168, 158, 118), rgb(182, 170, 132), rgb(118, 116, 88), tall = 0.9, stands = 0, weeds = 0 },
 }
@@ -216,7 +216,7 @@ Meadow.tallness = tallness
 -- even. earth, straw = colours as they end on the blades; bare, dry = how much of the land they take (0..1);
 -- rough = how much the height jumps from tuft to tuft. By grass set, and for some stretches of country by place.
 local MIX = {
-	Meadow = { earth = rgb(92, 74, 55), straw = rgb(148, 130, 88), bare = 0.46, dry = 0.55, rough = 0.5 },
+	Meadow = { earth = rgb(92, 74, 55), straw = rgb(140, 131, 96), bare = 0.36, dry = 0.26, rough = 0.5 },
 	Lush = { earth = rgb(76, 60, 42), straw = rgb(136, 126, 82), bare = 0.2, dry = 0.3, rough = 0.5 },
 	Causse = { earth = rgb(120, 98, 70), straw = rgb(158, 138, 96), bare = 0.6, dry = 0.75, rough = 0.6 },
 	Coast = { earth = rgb(104, 84, 62), straw = rgb(138, 126, 84), bare = 0.45, dry = 0.45, rough = 0.45 },
@@ -225,7 +225,7 @@ local MIX = {
 	Marsh = { earth = rgb(56, 48, 36), straw = rgb(116, 104, 62), bare = 0.3, dry = 0.35, rough = 0.6 },
 	Upland = { earth = rgb(92, 74, 54), straw = rgb(144, 128, 88), bare = 0.45, dry = 0.65, rough = 0.6 },
 	Alpine = { earth = rgb(88, 80, 70), straw = rgb(132, 122, 86), bare = 0.6, dry = 0.4, rough = 0.4 },
-	Forest = { earth = rgb(66, 50, 38), straw = rgb(110, 98, 62), bare = 0, dry = 0.2, rough = 0.3 },
+	Forest = { earth = rgb(66, 50, 38), straw = rgb(110, 98, 62), bare = 0.3, dry = 0.2, rough = 0.3 },
 	Bank = { earth = rgb(74, 60, 44), straw = rgb(126, 116, 68), bare = 0.25, dry = 0.2, rough = 0.5 },
 	Dune = { earth = rgb(150, 134, 100), straw = rgb(158, 142, 98), bare = 0.4, dry = 0.6, rough = 0.4 },
 }

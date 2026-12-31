@@ -673,6 +673,19 @@ do
 	check(depth == 0, "none is left in the ground: " .. depth)
 end
 
+-- a camera that leaves its player takes the grass along; the ground round the player keeps its far grass
+do
+	go(0, 0) run(6)
+	local cam = workspace._.CurrentCamera
+	for _, q in { { 80, 90 }, { 101, 0 }, { 150, 40 }, { 260, 0 } } do
+		cam.CFrame = CFrame.new(q[1], groundY(q[1], q[2]) + 35, q[2]) run(30, 1 / 30)
+		local g = gaps(2, 110)
+		print("camera " .. q[1] .. ", " .. q[2] .. " from the player: bare round the player " .. g)
+		check(g < 0.004, "no bare square round the player: " .. g)
+	end
+	go(0, 0) run(6)
+end
+
 -- ground that streams in late
 loadedTo = 0 go(0, 0) run(6)
 loadedTo = math.huge run(30)
