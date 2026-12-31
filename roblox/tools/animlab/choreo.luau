@@ -48,6 +48,9 @@ local BLADES = {
 -- how many frames each part is ahead of (-) or behind (+) the blow and its follow-through: hips first, blade last
 local LAG = { hit = { R = -1, s = -0.8, W = -0.5, h = 0, d = 0.2, l = 0.6 }, follow = { R = 0, s = 0, W = 0.8, h = 1.2, d = 2, l = 2.4 }, out = { R = 0, s = 0, W = 1, h = 2, d = 3, l = 3 } }
 
+-- the free arm (Choreo:hang): spring in rest and in a blow (rad/s), damping, how far its wish turns with the chest, how much of the body's own push it feels,
+-- rounds of smoothing against the chest, breath (studs, frames), hanging of the hand (degrees), wrist trailing (degrees per stud/s, most)
+local SOFT = { calm = 9.5, blow = 15, damp = 0.78, follow = 0.6, drag = 0.45, even = 4, breath = 0.05, breathe = 130, droop = 10, wrist = 2.6, bend = 38 }
 Choreo = {}
 Choreo.__index = Choreo
 function Choreo.new(weapon, guard, feet)
@@ -141,9 +144,9 @@ function Choreo:move(m)
 	local function put(t, x, z, turn) table.insert(self.root, { t, r[2] + math.cos(y) * x + math.sin(y) * -z, r[3] - math.sin(y) * x - math.cos(y) * z, r[4] + turn }) end
 	if m.path then for _, p in ipairs(m.path) do put(t0 + p[1], p[2], p[3], p[4]) end else put(b, m.side or 0, go, m.turn or 0) end
 	for _, f in ipairs(m.feet or {}) do table.insert(self.steps[f[1]], { t0 + f[2], t0 + f[3], f[4], f[5], f[6] or 0.18 }) end
-	for _, q in ipairs(m.off or {}) do -- the free hand: { "P" | "H" | "E", frames after it, where it would like to be, seen from the chest }
+	for _, q in ipairs(m.off or {}) do -- the free hand: { "P" | "H" | "E", frames after it, where it would like to be, how far that turns with the chest (0: towards the opponent, however he is turned) }
 		self.loose = self.loose or {}
-		table.insert(self.loose, { ({ P = P, H = H, E = E, T = t0 + len })[q[1]] + q[2], q[3] })
+		table.insert(self.loose, { ({ P = P, H = H, E = E, T = t0 + len })[q[1]] + q[2], q[3], q[4] or SOFT.follow })
 	end
 	table.insert(self.marks, { t0, m.id, P = P, H = H, hit = hitAt, E = E, stop = m.stop or 3, react = m.react })
 	if m.blade ~= false then table.insert(self.rolls, { a = P, b = E + 2, from = H, to = E }) end
@@ -613,12 +616,13 @@ end
 
 -- A free arm has weight. Its hand is drawn to where it would like to be by a soft spring, so it trails when the body turns,
 -- swings past and settles; the wrist trails the hand. Nothing here is a pose: the keys only say where it is drawn to.
-local SOFT = { calm = 9.5, blow = 15, damp = 0.78, follow = 0.6, drag = 0.45, droop = 10, wrist = 2.6, bend = 38 } -- spring (rad/s) in rest and in a blow, damping, how far the wish turns with the chest, how much of the body's own push is felt, hanging of the hand, degrees per stud/s, most
 function Choreo:hang(F, N, root)
 	local keys = {}
-	table.insert(self.loose, 1, { 0, self.rest })
+	table.insert(self.loose, 1, { 0, self.rest, SOFT.follow })
 	for k = 1, 3 do local p = {} for _, q in ipairs(self.loose) do
 		if #p > 0 and q[1] <= p[#p][1] + 0.5 then p[#p][2] = q[2][k] else table.insert(p, { q[1], q[2][k] }) end end keys[k] = curve(p) end
+	local mix = {} for _, q in ipairs(self.loose) do if #mix > 0 and q[1] <= mix[#mix][1] + 0.5 then mix[#mix][2] = q[3] else table.insert(mix, { q[1], q[3] }) end end
+	mix = curve(mix)
 	local SH = V3(-1, 0.56, 0)
 	local chests, heads, shoulder = {}, {}, {}
 	for i = 0, N do
@@ -626,8 +630,9 @@ function Choreo:hang(F, N, root)
 		chests[i], heads[i], shoulder[i] = chest, head, F[i].root * (chest * SH)
 	end
 	local function wish(i, t)
-		local turned = F[i].root.Rotation * CFrame.identity:Lerp(chests[i].Rotation, SOFT.follow)
-		return turned * (V3(keys[1](t), keys[2](t), keys[3](t)) - SH)
+		local turned = F[i].root.Rotation * CFrame.identity:Lerp(chests[i].Rotation, mix(t))
+		local air = math.sin(t / SOFT.breathe * 2 * math.pi) * SOFT.breath
+		return turned * (V3(keys[1](t), keys[2](t) + air, keys[3](t)) - SH)
 	end
 	local at, v, free = wish(0, 0), V3(0, 0, 0), {}
 	local w = SOFT.calm
@@ -641,16 +646,20 @@ function Choreo:hang(F, N, root)
 			v += ((a:Lerp(b, s / 8) - at) * w * w - v * 2 * SOFT.damp * w - push) / 480
 			at += v / 480
 			local d = at.Magnitude -- an arm is only so long, and does not fold into itself
-			local to = math.clamp(d, 1.5, 1.88)
+			local to = math.clamp(d, 1.5, 1.925)
 			if to ~= d then local n = at.Unit at = n * to local out = v:Dot(n) if (d > to) == (out > 0) then v -= n * out end end
 		end
 		free[i], speed[i] = at, v
 	end
+	-- the turn of the trunk is over in two frames; seen from the chest the hand takes several for it, before and after
+	local seen = {} for i = 0, N do seen[i] = (F[i].root.Rotation * chests[i].Rotation):Inverse() * free[i] end
+	for _ = 1, SOFT.even do local new = {} for i = 0, N do new[i] = (seen[math.max(i - 1, 0)] + 2 * seen[i] + seen[math.min(i + 1, N)]) / 4 end seen = new end
+	for i = 0, N do local long = (free[i].Magnitude + seen[i].Magnitude) / 2 free[i] = F[i].root.Rotation * chests[i].Rotation * seen[i].Unit * long end
 	-- out of the body, the legs and the blade: pushed aside softly, the frames around it with it
 	local by = {} for i = 0, N do by[i] = V3(0, 0, 0) end
 	local function limbs(i, off)
 		local chest = chests[i]
-		local spot = chest * SH + F[i].root:VectorToObjectSpace(free[i] + off)
+		local spot = chest * SH + F[i].root:VectorToObjectSpace(free[i]) + chest:VectorToWorldSpace(off)
 		return arm(chest, "L", spot, V3(0, 0, -1), 0, V3(0.6, -0.75, 0.1), 0, PALM)
 	end
 	local function hurt(i, off)
@@ -663,7 +672,7 @@ function Choreo:hang(F, N, root)
 			c += sink(chests[i], HALF.W, q[2], q[1]) + sink(heads[i], HALF.N, q[2], q[1]) + sink(hips, HALF.R, q[2], q[1]) + sink(p.right.fore, HALF.E, q[2], q[1]) + sink(p.right.upper, HALF.S, q[2], q[1])
 			for _, k in ipairs({ "RH", "LH", "RK", "LK" }) do c += sink(KIN.part(RIG, p, k), k:sub(2) == "H" and HALF.T or HALF.K, q[2], q[1]) end
 		end
-		return c + sink(L.fore, HALF.E, self.blade, gf, 0.05) + sink(L.hand, V3(0.5, 0.15, 0.5), self.blade, gf, 0.05)
+		return c + sink(L.upper, HALF.S, SKULL, heads[i]) + sink(L.fore, HALF.E, self.blade, gf, 0.05) + sink(L.hand, V3(0.5, 0.15, 0.5), self.blade, gf, 0.05)
 	end
 	EASE = 0.14
 	for round = 1, 12 do
