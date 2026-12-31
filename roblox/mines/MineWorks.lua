@@ -509,8 +509,16 @@ local function admin(player: Player?, op: string, args: any): any
 			for _, q in ipairs(G.Mines[id].works or {}) do table.insert(w, { id = q.id, name = (q.thing or q.id):lower() }) end
 			table.insert(list, { id = id, name = (id:gsub("(%l)(%u)", "%1 %2")), works = w })
 		end
+		for id in pairs(P.joins) do table.insert(list, { id = id, name = (id:gsub("(%l)(%u)", "%1 %2")), works = {} }) end
 		table.sort(list, function(a, b) return a.id < b.id end)
 		return { ok = true, list = list }
+	end
+	local join = type(args.site) == "string" and P.joins[args.site]
+	if join and op == "go" and player and player.Character and rootOf(player) then -- "Go" is its mine's end, "Deep" the sea's end
+		local q = args.deep and join.path[#join.path - 1] or join.path[2]
+		if args.deep then player.Character:SetAttribute("Below", "Way") end
+		player.Character:PivotTo(join.copies[args.deep and "B" or "A"] * CFrame.new(q[1], q[2] + 4, q[3]))
+		return { ok = true, msg = "There." }
 	end
 	local rec = type(args.site) == "string" and P.records[args.site]
 	if not rec then return { ok = false, msg = "No such mine." } end
@@ -554,6 +562,10 @@ function M.start(service: any)
 			if cfg.notes then addNotes(rec, cfg.notes, runs) end
 		end)
 		if not ok then warn("[Mines] " .. id .. ": " .. tostring(err)) end
+	end
+	local joins = SSS:FindFirstChild("MineJoins")
+	if joins and next(P.records) then
+		for _, line in ipairs((require(joins) :: any).build()) do print("[Mines] " .. line) end
 	end
 	P.watch()
 	if next(P.records) then

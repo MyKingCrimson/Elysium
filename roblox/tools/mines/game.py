@@ -119,8 +119,10 @@ def vnorm(v, f):
 
 def run(name):
     t0 = time.time(); K = MINES[name]; W = f'{WORK}/{K["dir"]}'; os.chdir(W); sys.path[:0] = [W]
-    M = importlib.import_module(K['module']); WAYS = {k: np.asarray(v, float) for k, v in M.WAYS.items()}
-    r = dict(np.load('out/rock.npz'))
+    M = importlib.import_module(K['module'])
+    if K.get('now'): M.NOW = K['now']; M.WAYS = {K['now']: M.PATHS[K['now']]}
+    WAYS = {k: np.asarray(v, float) for k, v in {**M.WAYS, **(K['more_ways']() if K.get('more_ways') else {})}.items()}
+    r = dict(np.load(K.get('rockfile', 'out/rock.npz')))
     for x in K.get('also', []): q = np.load(x); r = dict(v=np.r_[r['v'], q['v']], f=np.r_[r['f'], q['f'] + len(r['v'])])
     S = np.load('out/static.npz'); J = json.load(open('out/scene.json')); O = Out(); say = []
     way = np.concatenate(list(WAYS.values())); from scipy.spatial import cKDTree; tw = cKDTree(way)

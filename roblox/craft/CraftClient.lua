@@ -685,8 +685,9 @@ end
 -- [ElysiumMines] a refined mine brings its own light (MineView)
 local function oldCave()
 	local id = player:GetAttribute("InCave")
-	local refined = workspace:FindFirstChild("Mines")
-	return id ~= nil and not (refined and refined:FindFirstChild(id))
+	if type(id) ~= "string" then return id ~= nil end
+	local refined, ways = workspace:FindFirstChild("Mines"), workspace:FindFirstChild("Passages")
+	return not (refined and refined:FindFirstChild(id) or ways and ways:FindFirstChild(id))
 end
 player:GetAttributeChangedSignal("InCave"):Connect(function()
 	applyCave(oldCave())

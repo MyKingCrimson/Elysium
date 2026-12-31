@@ -4,9 +4,9 @@
                           ../install/install_mines.lua and ../install/arrange_mines.lua"""
 import json, pathlib, sys
 d = pathlib.Path(__file__).resolve().parent; repo = d.parent; sys.path.insert(0, str(repo / 'tools/mines'))
-SITES = dict(delve='HearthholmDelve', lead='LeadCave', amethyst='AmethystCave', sapphire='SapphireCave', emerald='EmeraldCave', ruby='RubyCave', coal='CoalCave')
+SITES = dict(delve='HearthholmDelve', lead='LeadCave', amethyst='AmethystCave', sapphire='SapphireCave', emerald='EmeraldCave', ruby='RubyCave', coal='CoalCave', bend_stair='DrownedStair', bend_gallery='AxholmGallery', bend_run='GalleryRun')
 FILES = [('ReplicatedStorage', 'ModuleScript', 'MineConfig', 'MineConfig.lua'), ('ReplicatedStorage', 'ModuleScript', 'MineRules', 'MineRules.lua')] + [('Data', 'ModuleScript', s, f'Data/{s}.lua') for s in SITES.values()] + [
-    ('ServerScriptService', 'ModuleScript', 'MinePlace', 'MinePlace.lua'), ('ServerScriptService', 'ModuleScript', 'MineWorks', 'MineWorks.lua'), ('StarterPlayerScripts', 'LocalScript', 'MineView', 'MineView.client.lua')]
+    ('ServerScriptService', 'ModuleScript', 'MinePlace', 'MinePlace.lua'), ('ServerScriptService', 'ModuleScript', 'MineJoins', 'MineJoins.lua'), ('ServerScriptService', 'ModuleScript', 'MineWorks', 'MineWorks.lua'), ('StarterPlayerScripts', 'LocalScript', 'MineView', 'MineView.client.lua')]
 PATCHES = [
     ('CraftWorld', 'craft/CraftWorld.lua', "local caveSlot = 0\nlocal function caveOrigin()" , None),
     ('CraftWorld', 'craft/CraftWorld.lua', "-- the mine head on the surface: a timbered adit in a rocky outcrop; coal at the mouth\n", """-- [ElysiumMines] a refined mine takes the place of the old cave as soon as its model is in ServerStorage.MineModels.
@@ -69,8 +69,9 @@ applyCave(player:GetAttribute("InCave") ~= nil)
 """, """-- [ElysiumMines] a refined mine brings its own light (MineView)
 local function oldCave()
 	local id = player:GetAttribute("InCave")
-	local refined = workspace:FindFirstChild("Mines")
-	return id ~= nil and not (refined and refined:FindFirstChild(id))
+	if type(id) ~= "string" then return id ~= nil end
+	local refined, ways = workspace:FindFirstChild("Mines"), workspace:FindFirstChild("Passages")
+	return not (refined and refined:FindFirstChild(id) or ways and ways:FindFirstChild(id))
 end
 player:GetAttributeChangedSignal("InCave"):Connect(function()
 	applyCave(oldCave())

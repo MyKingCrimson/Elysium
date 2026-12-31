@@ -73,7 +73,7 @@ G.Ride = { speed = 16, empty = 34, ramp = 6, wait = 1.2 }
 G.Mines = {
 	HearthholmDelve = {
 		works = {
-			{ id = "pump", ask = { 13, -53.4, -27 }, text = "Work the pump", thing = "Old pump", hold = 3, open = 600, water = true, pieces = {}, swing = "pump" },
+			{ id = "pump", ask = { 13, -53.4, -27 }, near = { 160, -53, 126 }, saved = true, text = "Work the pump", thing = "Old pump", hold = 3, open = 600, water = true, pieces = {}, swing = "pump" },
 		},
 		rides = {
 			bucket = { thing = "Ore bucket", wheel = "wheel", far = "wharf", floor = { 4.0, 4.0, -4.0 }, rail = 2.6,
@@ -136,6 +136,19 @@ G.Mines = {
 		quiet = { below = -300, learn = 6, exposure = 1.5, cap = { colour = { 92, 214, 170 }, range = 34, power = 1.1 }, seam = { at = { 118, -370, 4 }, colour = { 170, 214, 224 }, range = 46, power = 1.4 },
 			eyes = { { 107, -391.4, -14 }, { 62, -390.8, -22 }, { 40, -391.2, 24 }, { 92, -391, 30 }, { 18, -391.3, -4 }, { 74, -384, 36 } } },
 	},
+}
+
+-- The ways to the sea below: where the mine's own rock ends (studs from the mouth, quarter turns) and where the way comes out below.
+-- One stands as soon as its mine has a mouth on the map, the Passage service is in and FallenPartsDestroyHeight is low enough.
+G.Joins = {
+	DrownedStair = { mine = "HearthholmDelve", at = { 168, -56, 152 }, turn = -1, sea = { -5990, -2960, 4040 } },
+	AxholmGallery = { mine = "CoalCave", at = { 32, -192, 92 }, turn = -1, sea = { -12250, -2640, -2900 } },
+}
+G.Join = {
+	Keep = 26, -- studs into the way in which the mine behind you stays awake: until the first corner hides it
+	Under = -1000, -- below this height nothing is a mine any more, it is the sea's
+	-- the sea's own light, until ReplicatedStorage.Below brings its table
+	Look = { ambient = { 20, 29, 34 }, exposure = 0.15, shine = 0.12, density = 0.38, haze = 1.6, mist = { 30, 48, 57 }, far = { 10, 17, 21 } },
 }
 
 G.LampKey = "L"

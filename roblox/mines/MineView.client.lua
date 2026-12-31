@@ -29,6 +29,7 @@ type View = {
 	site: string, data: any, cfg: any, model: Model, origin: CFrame, bin: { any }, home: Folder,
 	lamps: { Vector3 }, power: { number }, pool: { PointLight }, moving: { [any]: Moving },
 	quiet: any?, spin: { any },
+	join: { path: any, length: number, from: { number } }?, -- a way to the sea below: its light turns into the sea's
 }
 local view: View? = nil
 
@@ -36,12 +37,24 @@ local view: View? = nil
 -- Light. While inside, the sky system is asked to keep its hands off (SkyOverride), as the older caves do
 ---------------------------------------------------------------------------
 local saved: any = nil
+local toSea = 0 -- on a way down: 0 at the mine, 1 at the sea
 local depth, eyes = 0, 0 -- how deep in (0 to 1); how far the eyes have learned the dark (0 to 1)
 
 local function air(): Atmosphere? return Lighting:FindFirstChildOfClass("Atmosphere") end
 
+-- the sea's own light: its table if it is in the game
+local function seaLook(): any
+	local own = ReplicatedStorage:FindFirstChild("Below")
+	local ok, B = pcall(function() return own and own:IsA("ModuleScript") and (require(own) :: any).Look end)
+	if ok and B then return { ambient = B.Ambient, exposure = B.Exposure, shine = B.Shine, density = B.Density, haze = B.Haze, mist = B.Mist, far = B.MistFar } end
+	local l = G.Join.Look
+	return { ambient = rgb(l.ambient), exposure = l.exposure, shine = l.shine, density = l.density, haze = l.haze, mist = rgb(l.mist), far = rgb(l.far) }
+end
+local SEA: any = nil
+
 local function light(v: View?)
 	if not v or depth <= 0.001 then
+		if saved and player:GetAttribute("UnderSea") then return end -- came out at the sea: the day is given back when they are above again
 		if saved then
 			local s, a = saved, air()
 			saved = nil
@@ -64,19 +77,25 @@ local function light(v: View?)
 	end
 	local s, L, k = saved, G.Light, depth
 	local mist = v.data.look.mist
-	local function lit(f: number): Color3 return Color3.fromRGB(math.min(255, mist[1] * f), math.min(255, mist[2] * f), math.min(255, mist[3] * f)) end
+	local w = v.join and toSea or 0
+	SEA = SEA or v.join and seaLook()
+	local function lit(f: number, key: string): Color3
+		local c = Color3.fromRGB(math.min(255, mist[1] * f), math.min(255, mist[2] * f), math.min(255, mist[3] * f))
+		return w > 0 and c:Lerp(SEA[key], w) or c
+	end
+	local function mix(own: number, key: string): number return w > 0 and own + (SEA[key] - own) * w or own end
 	local quiet = v.quiet and eyes * v.cfg.quiet.exposure or 0
-	Lighting.Ambient = s.ambient:Lerp(lit(L.Ambient), k)
-	Lighting.OutdoorAmbient = s.outdoor:Lerp(lit(L.Outdoor), k)
+	Lighting.Ambient = s.ambient:Lerp(lit(L.Ambient, "ambient"), k)
+	Lighting.OutdoorAmbient = s.outdoor:Lerp(lit(L.Outdoor, "ambient"), k)
 	Lighting.Brightness = s.brightness + (L.Brightness - s.brightness) * k
-	Lighting.ExposureCompensation = s.exposure + (L.Exposure + quiet - s.exposure) * k
+	Lighting.ExposureCompensation = s.exposure + (mix(L.Exposure, "exposure") + quiet - s.exposure) * k
 	Lighting.EnvironmentDiffuseScale = s.diffuse * (1 - k)
-	Lighting.EnvironmentSpecularScale = s.specular + (0.15 - s.specular) * k
+	Lighting.EnvironmentSpecularScale = s.specular + (mix(0.15, "shine") - s.specular) * k
 	SoundService.AmbientReverb = k > 0.5 and Enum.ReverbType.Cave or s.reverb
 	if a and s.air then
-		a.Density = s.air[1] + (L.Density - s.air[1]) * k
-		a.Haze = s.air[2] + (L.Haze - s.air[2]) * k
-		a.Color, a.Decay, a.Glare = s.air[3]:Lerp(lit(1), k), s.air[4]:Lerp(lit(1), k), s.air[5] * (1 - k)
+		a.Density = s.air[1] + (mix(L.Density, "density") - s.air[1]) * k
+		a.Haze = s.air[2] + (mix(L.Haze, "haze") - s.air[2]) * k
+		a.Color, a.Decay, a.Glare = s.air[3]:Lerp(lit(1, "mist"), k), s.air[4]:Lerp(lit(1, "far"), k), s.air[5] * (1 - k)
 	end
 end
 
@@ -84,8 +103,15 @@ end
 local function depthOf(v: View): number
 	local root = rootPart()
 	if not root or player:GetAttribute("InCave") ~= v.site then return 0 end
+	if v.join then return 1 end
 	local q = v.origin:PointToObjectSpace(root.Position)
-	if not R.inside(v.data.air, q.X, q.Y, q.Z) then return 0 end
+	if not R.inside(v.data.air, q.X, q.Y, q.Z) then
+		for _, join in pairs(G.Joins) do -- the first studs of a way down still belong to its mine
+			local to = join.at
+			if join.mine == v.site and (q - Vector3.new(to[1], to[2], to[3])).Magnitude < G.Join.Keep + 10 then return 1 end
+		end
+		return 0
+	end
 	local m = v.data.mouth
 	local u = math.clamp((q - Vector3.new(m[1], m[2], m[3])).Magnitude / G.Light.Blend, 0, 1)
 	return u * u * (3 - 2 * u)
@@ -255,7 +281,7 @@ local function handLamp(on: boolean)
 			hand = l
 		end
 		local h = hand :: PointLight
-		h.Brightness += ((lampOut and 0 or G.Light.Hand.power * depth) - h.Brightness) * 0.35
+		h.Brightness += ((lampOut and 0 or G.Light.Hand.power * depth * (1 - toSea)) - h.Brightness) * 0.35 -- on the way down the sea's dark takes over
 	elseif hand then
 		hand:Destroy()
 		hand = nil
@@ -330,15 +356,18 @@ end
 ---------------------------------------------------------------------------
 -- Waking and sleeping
 ---------------------------------------------------------------------------
-local function close()
+-- keep: another mine or a way down begins at once, so the light must not jump back to the day in between
+local function close(keep: boolean?)
 	local v = view
 	if not v then return end
 	view = nil
 	for _, c in ipairs(v.bin) do c:Disconnect() end
 	v.home:Destroy()
-	depth, eyes = 0, 0
-	light(nil)
+	eyes = 0
 	offerLamp(false)
+	if keep then return end
+	depth, toSea = 0, 0
+	light(nil)
 	handLamp(false)
 end
 
@@ -356,7 +385,38 @@ local function day(v: View)
 	end
 end
 
+-- the copy of a way down in which the player stands
+local function standsIn(site: string): Model?
+	local all = workspace:FindFirstChild("Passages")
+	local home, root = all and all:FindFirstChild(site), rootPart()
+	local best: Model?, far = nil, math.huge
+	for _, m in ipairs(home and root and home:GetChildren() or {}) do
+		local at = m:IsA("Model") and m:GetAttribute("Origin")
+		if at and root then
+			local d = (at.Position - root.Position).Magnitude
+			if d < far then best, far = m :: Model, d end
+		end
+	end
+	return best
+end
+
+local function openJoin(site: string)
+	local model, dataModule, join = standsIn(site), (folder :: any).Data:FindFirstChild(site), G.Joins[site]
+	local from = join and (folder :: any).Data:FindFirstChild(join.mine)
+	if not (model and dataModule and from) then return end
+	local data = require(dataModule) :: any
+	local own = Instance.new("Folder")
+	own.Name = "MineView"
+	own.Parent = workspace.CurrentCamera
+	view = {
+		site = site, data = { air = data.air, look = (require(from) :: any).look }, cfg = {}, model = model, origin = model:GetAttribute("Origin"), bin = {}, home = own,
+		lamps = {}, power = {}, pool = {}, moving = {}, quiet = nil, spin = {},
+		join = { path = data.path, length = R.pathLength(data.path, 1, #data.path), from = data.path[1] },
+	}
+end
+
 local function open(site: string)
+	if G.Joins[site] then return openJoin(site) end
 	local home = workspace:FindFirstChild("Mines")
 	local model = home and home:FindFirstChild(site)
 	local cfg, dataModule = G.Mines[site], (folder :: any).Data:FindFirstChild(site)
@@ -442,7 +502,7 @@ local function run()
 	local last, slow = os.clock(), 0
 	while true do
 		local site = player:GetAttribute("NearMine")
-		if view and view.site ~= site then close() end
+		if view and view.site ~= site then close(site ~= nil and (G.Joins[site] ~= nil or view.join ~= nil)) end
 		if not site then break end
 		if not view then open(site) end
 		local v = view
@@ -451,6 +511,15 @@ local function run()
 		last = now
 		if v then
 			depth += (depthOf(v) - depth) * math.min(1, dt * 3)
+			local root, goal = rootPart(), 0
+			if v.join and root then
+				local here = standsIn(v.site) -- the Passage service may have moved us to the other copy: the same place on the way
+				if here then v.model, v.origin = here, here:GetAttribute("Origin") end
+				local q = v.origin:PointToObjectSpace(root.Position)
+				local u = math.clamp((R.nearestOn(v.join.path, q.X, q.Y, q.Z) - G.Join.Keep) / (v.join.length - G.Join.Keep * 2), 0, 1)
+				goal = u * u * (3 - 2 * u)
+			end
+			toSea += (goal - toSea) * math.min(1, dt * 3)
 			if depth < 0.002 then depth = 0 end
 			if v.quiet then stepQuiet(v, dt) end
 			light(v)
@@ -472,6 +541,9 @@ local function run()
 	running = false
 end
 
+player:GetAttributeChangedSignal("UnderSea"):Connect(function() -- up again by another way
+	if not view and not player:GetAttribute("UnderSea") then light(nil) end
+end)
 player:GetAttributeChangedSignal("NearMine"):Connect(function() task.spawn(run) end)
 task.spawn(run)
 

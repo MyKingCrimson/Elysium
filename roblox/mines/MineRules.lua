@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: the sums and rules of the mines that need no world: is a point inside, who may open what, where a ride is, how a piece stands.
 -- Dependencies: none, so it is tested outside Studio (offline-tests).
--- Public: inside, bounds, canOpen, rideTime, rideAt, along, pathLength, slab, frameAt, tune
+-- Public: inside, bounds, canOpen, rideTime, rideAt, along, nearestOn, pathLength, slab, frameAt, tune
 
 export type Box = { number } -- x, y, z, size x, size y, size z (corner first)
 export type Work = {
@@ -84,6 +84,21 @@ function R.along(path: { { number } }, from: number, to: number, s: number): (nu
 	end
 	local e = path[to]
 	return e[1], e[2], e[3]
+end
+
+-- how far along a path a point is (studs from its start)
+function R.nearestOn(path: { { number } }, x: number, y: number, z: number): number
+	local best, at, run = math.huge, 0, 0
+	for i = 1, #path - 1 do
+		local a, b = path[i], path[i + 1]
+		local dx, dy, dz = b[1] - a[1], b[2] - a[2], b[3] - a[3]
+		local len2 = dx * dx + dy * dy + dz * dz
+		local u = len2 > 0 and math.clamp(((x - a[1]) * dx + (y - a[2]) * dy + (z - a[3]) * dz) / len2, 0, 1) or 0
+		local d = (x - a[1] - dx * u) ^ 2 + (y - a[2] - dy * u) ^ 2 + (z - a[3] - dz * u) ^ 2
+		if d < best then best, at = d, run + u * math.sqrt(len2) end
+		run += math.sqrt(len2)
+	end
+	return at
 end
 
 -- the slice of a box between two heights: its lower edge and its height, or nothing

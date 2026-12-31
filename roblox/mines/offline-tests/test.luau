@@ -1,6 +1,7 @@
 -- the mines without Studio: arranges stand-in models, builds all seven, opens and rides everything, checks rules and places
 local RS, SSS, SS = game:GetService("ReplicatedStorage"), game:GetService("ServerScriptService"), game:GetService("ServerStorage")
 local PL = game:GetService("Players")
+workspace.FallenPartsDestroyHeight = -500
 local good, bad = 0, 0
 local function check(ok, what) if ok then good += 1 else bad += 1 print("FAIL " .. what) end end
 local function module(name, at) local m = Instance.new("ModuleScript") m.Name = name m.Parent = at return m end
@@ -8,7 +9,23 @@ local mines = Instance.new("Folder") mines.Name = "Mines" mines.Parent = RS
 module("MineConfig", mines) module("MineRules", mines)
 local dat = Instance.new("Folder") dat.Name = "Data" dat.Parent = mines
 for _, s in ipairs(SITES) do module(s, dat) end
-module("MinePlace", SSS) module("MineWorks", SSS)
+for _, s in ipairs(WAYS) do module(s, dat) end
+module("PassageService", SSS)
+REGISTERED = {}
+MODS.PassageService = function() -- asks what the real service asks of a bend
+	return { register = function(id, home, def)
+		local a, b = home:FindFirstChild("A"), home:FindFirstChild("B")
+		local function parts(m) local n = 0 for _, d in ipairs(m:GetDescendants()) do if d:IsA("BasePart") then n += 1 end end return n end
+		check(a.PrimaryPart and b.PrimaryPart and parts(a) == parts(b), id .. " two equal copies") check(parts(a) <= 300, id .. " parts " .. parts(a))
+		local n, long, last = 1, 0, nil
+		while a.Path:FindFirstChild(tostring(n)) do
+			local p = a.PrimaryPart.CFrame:PointToObjectSpace(a.Path:FindFirstChild(tostring(n)).CFrame.p) local q = b.PrimaryPart.CFrame:PointToObjectSpace(b.Path:FindFirstChild(tostring(n)).CFrame.p)
+			check((p - q).Magnitude < 0.01, id .. " same line in both") if last then long += (p - last).Magnitude end last = p n += 1
+		end
+		check(long - 90 > 90, id .. " long enough: " .. long) check(def.kind == "Bend", "bend") REGISTERED[id] = { a, b, long } return true
+	end }
+end
+module("MineJoins", SSS) module("MinePlace", SSS) module("MineWorks", SSS)
 local R, G, P = require(mines.MineRules), require(mines.MineConfig), require(SSS.MinePlace)
 
 -- rules
@@ -32,7 +49,7 @@ for site, list in pairs(PARTS) do
 	m.Parent = imp
 end
 ARRANGE()
-for _, s in ipairs(SITES) do check(P.has(s), s .. " arranged") end
+for _, s in ipairs(SITES) do check(P.has(s), s .. " arranged") end for _, s in ipairs(WAYS) do check(P.has(s), s .. " arranged") end
 
 -- the world: Lead Cave under a mouth of the map, turned; the rest in the deep grid
 G.Places.LeadCave = { 103, 21, -57, 1 }
@@ -179,4 +196,46 @@ check(#workspace.CurrentCamera:GetChildren() == 0, "nothing left behind")
 EVERY = nil
 check(not FAILED, "no script error")
 local hook = SS:FindFirstChild("MineAdmin") check(#hook.OnInvoke(nil, "list", {}).list == 7, "F2 list") check(hook.OnInvoke(me, "go", { site = "RubyCave", deep = true }).ok, "F2 go") check(hook.OnInvoke(me, "work", { site = "RubyCave", id = "great", open = true }).ok and M.state("RubyCave", "great"), "F2 work")
+-- the ways down: none without a mouth or under the end of the world, both with
+local J = require(SSS.MineJoins)
+workspace.FallenPartsDestroyHeight = -500
+for _, line in ipairs(J.build()) do check(line:find("waits until"), "a mine in the grid has no way down: " .. line) end
+G.Places.HearthholmDelve, G.Places.CoalCave = { -5600, 60, 5000, 2 }, { -12000, 300, -2800, 0 }
+check(P.build({ id = "CoalCave" }, W, nil, { NextNumber = function() return 0.4 end }), "coal under its mouth") G.Places.CoalCave[2] = -100
+check(P.build({ id = "CoalCave" }, W, nil, { NextNumber = function() return 0.4 end }) == nil, "too deep for the end of the world: not built") FAILED = false
+P.build({ id = "HearthholmDelve" }, W, nil, { NextNumber = function() return 0.4 end })
+for _, line in ipairs(J.build()) do check(line:find("FallenPartsDestroyHeight"), "no way down yet: " .. line) end
+workspace.FallenPartsDestroyHeight = -9000
+for _, line in ipairs(J.build()) do check(line:find("stands"), line) end
+EVERY = function() for _, f in ipairs(table.clone(RSv.PreSimulation.list)) do f(1 / 60) end end
+for id, join in pairs(P.joins) do
+	local cfg, data = G.Joins[id], join.data
+	local rec = P.records[join.mine]
+	local seam = join.copies.A * CFrame.new(0, 2, 0)
+	local q = rec.origin:PointToObjectSpace((join.copies.A * CFrame.new(-3, 2, 0)).p)
+	check(R.inside(rec.data.air, q.X, q.Y, q.Z), id .. " begins where the mine ends")
+	local last = data.path[#data.path]
+	local e = join.copies.B * Vector3.new(last[1], last[2], last[3]) check((e - Vector3.new(cfg.sea[1], cfg.sea[2], cfg.sea[3])).Magnitude < 0.01, id .. " comes out at the sea")
+	-- walk it: mine, way, unseen change in the middle, sea; the light may never jump
+	me:SetAttribute("UnderSea", nil) char:SetAttribute("Below", nil)
+	local w = rec.data.way[1] away() RUN(4)
+	char:PivotTo(join.copies.A * CFrame.new(-8, 3, 0)) RUN(5)
+	check(me:GetAttribute("NearMine") == join.mine and L.Brightness < 0.02, id .. " dark before the way " .. L.Brightness)
+	local before, worst, side = L.Ambient, 0, "A"
+	for i, p in ipairs(data.path) do
+		if i == math.floor(#data.path / 2) then side = "B" me:SetAttribute("UnderSea", true) end
+		char:PivotTo(join.copies[side] * CFrame.new(p[1], p[2] + 3, p[3]))
+		for _ = 1, 6 do
+			RUN(0.1) worst = math.max(worst, math.abs(L.Ambient[1] - before[1]), math.abs(L.Ambient[2] - before[2]), math.abs(L.Ambient[3] - before[3])) before = L.Ambient
+			check(L.Brightness < 0.02, id .. " no daylight on the way " .. L.Brightness)
+		end
+	end
+	check(worst < 5, id .. " light changes slowly, at most " .. worst) check(me:GetAttribute("InCave") == id and char:GetAttribute("Below") == "Way", id .. " knows its walker")
+	char:PivotTo(CFrame.new(cfg.sea[1], cfg.sea[2] - 20, cfg.sea[3] + 200)) RUN(2)
+	check(me:GetAttribute("NearMine") == nil and me:GetAttribute("InCave") == "Below" and L.Brightness < 0.02, id .. " out at the sea, no flash of day " .. tostring(me:GetAttribute("InCave")))
+	away() me:SetAttribute("UnderSea", nil) RUN(3)
+	check(me:GetAttribute("InCave") == nil and math.abs(L.Brightness - 2) < 1e-6 and L:GetAttribute("SkyOverride") == nil, id .. " the day comes back above " .. L.Brightness)
+	check(hook.OnInvoke(me, "go", { site = id, deep = true }).ok and char:GetAttribute("Below"), "F2 go below " .. id)
+end
+check(next(P.joins) and REGISTERED.DrownedStair and REGISTERED.AxholmGallery, "both ways stand") check(not FAILED, "no script error in the ways")
 print(("%d checks, %d failed"):format(good + bad, bad))

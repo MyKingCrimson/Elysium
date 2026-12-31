@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: puts a mine into the world (model, hollow ground, water, ore, ladders) and knows who is inside which mine.
 -- Dependencies: MineConfig, MineRules, Data (ReplicatedStorage.Mines); models in ServerStorage.MineModels; CraftWorld calls build.
--- Public: has(site), build(site, W, atPos?, rng) -> record?, watch(), siteAt(pos), records
+-- Public: has(site), build(site, W, atPos?, rng) -> record?, watch(), siteAt(pos) -> in, near; records, joins
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -18,6 +18,7 @@ export type Record = {
 
 local P = {}
 P.records = {} :: { [string]: Record }
+P.joins = {} :: { [string]: any } -- filled by MineJoins: the ways to the sea below
 
 local function models(): Instance?
 	return ServerStorage:FindFirstChild("MineModels")
@@ -77,6 +78,10 @@ function P.build(site: any, W: any, gridOrigin: Vector3?, rng: Random): Record?
 		origin = CFrame.new(math.round(gridOrigin.X / 4) * 4, math.ceil(y / 4) * 4, math.round(gridOrigin.Z / 4) * 4)
 	end
 	local o = origin :: CFrame
+	if o.Y + lo[2] < workspace.FallenPartsDestroyHeight + 20 then
+		warn(("[Mines] %s would reach down to %d, but the world ends at %d: not built"):format(id, o.Y + lo[2], workspace.FallenPartsDestroyHeight))
+		return nil
+	end
 
 	-- the ground gives way before the model stands in it
 	if placed then
@@ -125,6 +130,8 @@ function P.build(site: any, W: any, gridOrigin: Vector3?, rng: Random): Record?
 		home.Name = "Mines"
 		home.Parent = workspace
 	end
+	local old = home:FindFirstChild(id)
+	if old then old:Destroy() end
 	model.Parent = home
 
 	for _, v in ipairs(data.veins) do
@@ -142,6 +149,16 @@ end
 
 -- the mine this point is in; in the deep grid everything round the model counts, there is nothing else there
 function P.siteAt(pos: Vector3): (string?, string?)
+	for id, join in pairs(P.joins) do
+		for side, cf in pairs(join.copies) do
+			local q = cf:PointToObjectSpace(pos)
+			if R.inside(join.data.air, q.X, q.Y, q.Z) then
+				-- up to the first corner the mine can still be seen, so it stays awake
+				if side == "A" and R.nearestOn(join.path, q.X, q.Y, q.Z) < G.Join.Keep then return join.mine, join.mine end
+				return id, id
+			end
+		end
+	end
 	local near: string?
 	for id, rec in pairs(P.records) do
 		local q = rec.origin:PointToObjectSpace(pos)
@@ -166,6 +183,17 @@ function P.watch()
 				local root = player.Character and player.Character.PrimaryPart
 				if root then
 					local id, near = P.siteAt(root.Position)
+					local low = root.Position.Y < G.Join.Under
+					if id then -- whoever goes down on foot may be deeper than the old end of the world
+						local char = player.Character :: Model
+						if root.Position.Y < -300 and not char:GetAttribute("Below") then char:SetAttribute("Below", "Way") end
+						if root.Position.Y > -200 and char:GetAttribute("Below") then char:SetAttribute("Below", nil) end
+					elseif low and mine[player] then
+						mine[player] = nil
+						player:SetAttribute("InCave", "Below") -- no weather and no open sea under the continent
+					elseif not low and not mine[player] and player:GetAttribute("InCave") == "Below" then
+						player:SetAttribute("InCave", nil)
+					end
 					if player:GetAttribute("NearMine") ~= near then player:SetAttribute("NearMine", near) end
 					if id and mine[player] ~= id then
 						mine[player] = id
