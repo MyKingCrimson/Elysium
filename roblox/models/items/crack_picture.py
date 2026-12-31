@@ -62,25 +62,26 @@ for k, (mouth, floor) in enumerate(((0.44, 0.13), (0.40, 0.12), (0.34, 0.10), (0
         dc.polygon([a, b, c], (176, 172, 166))
 
 for k, oy in enumerate((1, 0)):  # v runs upward: the first hollow is the lower one
-    half, n = N / 4, 9 + 2 * k
-    cx, cy = N * 0.75, N * (0.25 + 0.5 * oy)
-    turn = np.sort((np.arange(n) + rng.uniform(-0.3, 0.3, n)) * 2 * np.pi / n)
-    rings = [half * r * rng.uniform(0.84, 1.12, n) for r in (0.74, 0.48, 0.24)]
-    P = lambda r, grow=1.0, shift=0.0: [(cx + a * grow * np.cos(t + shift), cy + a * grow * np.sin(t + shift)) for a, t in zip(r, turn)]
-    dr.polygon(P(rings[0], 1.045), 255)
-    dw.polygon(P(rings[0]), 255)
-    pts = [P(rings[0]), P(rings[1], 1, 0.16), P(rings[2], 1, -0.1)]
-    for level, (a, b) in enumerate(zip(pts, pts[1:])):  # a shallow bowl of flat faces, lighter where they are fresh and look at the light
-        for i in range(n):
-            j = (i + 1) % n
-            for tri in ((a[i], a[j], b[i]), (a[j], b[j], b[i])):
-                m = np.mean(tri, 0) - (cx, cy)
-                lit = 0.5 + 0.5 * np.dot(m / np.linalg.norm(m), (0.55, 0.83))  # lower right wall of a hollow faces a light from upper left
-                dc.polygon([tuple(q) for q in tri], tint((206, 202, 196), (0.42 + 0.58 * lit) * (0.96, 0.66)[level] * rng.uniform(0.88, 1.1)))
-                dd.polygon([tuple(q) for q in tri], (190, 105)[level])
-    dc.polygon(pts[2], FLOOR)
-    dd.polygon(pts[2], 25)
-    dg.polygon(pts[2], 255)
+    half, cx, cy = N / 4, N * 0.75, N * (0.25 + 0.5 * oy)
+    # a crooked chip of a few flat faces that meet in a slanting valley; never a ring round a dark middle, that reads as an eye
+    way = (0.6, -0.75)[k]
+    reach = ((0.92, 0.50, 0.66, 0.88, 0.44, 0.70), (0.86, 0.46, 0.74, 0.80, 0.52, 0.58, 0.42))[k]
+    turn = way + np.arange(len(reach)) * 2 * np.pi / len(reach) + rng.uniform(-0.2, 0.2, len(reach))
+    at = lambda r, t: np.array((cx + half * r * np.cos(t), cy + half * r * np.sin(t)))
+    rim_ = [at(r * 0.86, t) for r, t in zip(reach, turn)]
+    ends = [at(0.42, way + 0.2), at(0.30, way + np.pi + 0.25)]
+    near_ = [int(np.linalg.norm(p - ends[1]) < np.linalg.norm(p - ends[0])) for p in rim_]
+    out_ = [tuple(np.array((cx, cy)) + (p - (cx, cy)) * 1.025) for p in rim_]
+    dr.polygon(out_, 255)
+    dc.polygon(out_, (92, 88, 85))
+    for i in range(len(rim_)):
+        j = (i + 1) % len(rim_)
+        a, b, p, q = rim_[i], rim_[j], ends[near_[i]], ends[near_[j]]
+        face = [a, b, q] if near_[i] == near_[j] else [a, b, q, p]
+        m = np.mean(face, 0) - (cx, cy)
+        lit = 0.5 + 0.5 * np.dot(m / np.linalg.norm(m), (0.55, 0.83))  # the lower right side looks at a light from the upper left
+        dc.polygon([tuple(v) for v in face], tint((196, 191, 184), (0.5 + 0.5 * lit) * rng.uniform(0.92, 1.06)))
+        dd.polygon([tuple(v) for v in face], 170)
 
 
 def small(image):
@@ -107,7 +108,7 @@ C = C * R[..., None] + np.array(RIM) * (1 - R[..., None])
 # light: only at the bottom, hottest in the middle, a little on the foot of the walls
 core = np.clip((soft(G * 255, 1.6) / 255 - 0.35) / 0.55, 0, 1) ** 1.4 * G
 light = np.clip(core + 0.05 * soft(G * 255, 4) / 255 * W_ * (1 - G), 0, 1)
-light = np.where(cell[None, :], light, light * 0.7)
+light = np.where(cell[None, :], light, 0)
 H = soft(D, 1.0) / 255
 gx, gy = (np.roll(H, -1, 1) - np.roll(H, 1, 1)) * 2.4, (np.roll(H, -1, 0) - np.roll(H, 1, 0)) * 2.4
 nz = 1 / np.sqrt(gx ** 2 + gy ** 2 + 1)
