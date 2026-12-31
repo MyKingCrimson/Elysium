@@ -15,6 +15,14 @@ if want == 'server':
         src = (live / (path + '.lua')).read_text().replace('\r\n', '\n')
         for a, r in patches.get(path, []): src = src.replace(a, r)
         mods[m] = src
+    game = (live / 'ServerScriptService.GameServer.lua').read_text().replace('\r\n', '\n')
+    for a, r in patches['ServerScriptService.GameServer']:
+        assert game.count(a) == 1, 'GameServer: ' + a[:60]
+        game = game.replace(a, r)
+    # the stores the patched GameServer opens, seen by running its own lines
+    lines = [l for l in game.split('\n') if l.startswith('local STORE_NAME') or 'GetDataStore(' in l]
+    assert len(lines) == 2 and '"ElysiumProfiles_v1"' not in game, lines
+    mods['StoreProbe'] = '\n'.join(lines).replace('DataStoreService:', '({ GetDataStore = function(_, n) return n end }):') + '\nreturn result'
     mods['ProgressionService'] = (root / 'server/ProgressionService.lua').read_text()
     mods['SkillService'] = (roblox / 'skills/SkillService.lua').read_text()
 s = (roblox / 'craft/offline-tests/shim.luau').read_text()

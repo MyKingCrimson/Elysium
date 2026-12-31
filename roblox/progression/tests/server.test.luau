@@ -42,6 +42,7 @@ local function check(name, ok, detail)
 end
 local function near(a, b, e) return math.abs(a - b) <= (e or 0.01) end
 
+check("GameServer opens the playtest store, never the live one", require({ __mod = "StoreProbe" }) == "ElysiumProfiles_Playtest_v2", require({ __mod = "StoreProbe" }))
 local player = inst("Tester")
 local pushes = {}
 player.Character = inst("Tester", { CombatState = "idle" })

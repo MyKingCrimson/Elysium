@@ -41,6 +41,14 @@ table.insert(NEW, { path = 'ReplicatedStorage.Progression.ProgressionConfig', cl
 local C = {}
 
 ---------------------------------------------------------------------------
+-- SAVES
+-- The main game and older copies save in "ElysiumProfiles_v1" and cannot read a version 2 save. This file never opens that
+-- store. The day the system goes into the main game: set Store to "ElysiumProfiles_v1" THERE. Every save is then converted
+-- when it is loaded, and the old one is kept once under the player's key + "_v1".
+---------------------------------------------------------------------------
+C.Save = { Store = "ElysiumProfiles_Playtest_v2" }
+
+---------------------------------------------------------------------------
 -- STATS
 ---------------------------------------------------------------------------
 C.Stats = {
@@ -5097,6 +5105,9 @@ table.insert(PATCHES, { path = 'ServerScriptService.GameServer', hunks = { { [=[
 local SKILLS = require(game:GetService("ServerScriptService"):WaitForChild("SkillService"))]=], [=[
 local SKILLS = require(game:GetService("ServerScriptService"):WaitForChild("SkillService"))
 local PROG = SKILLS.PROG -- [ElysiumProgression] ProgressionService: stats, cards, abilities, shared jobs]=] }, { [=[
+local STORE_NAME = "ElysiumProfiles_v1"]=], [=[
+-- [ElysiumProgression] this file saves apart from the main game: see Save in ProgressionConfig before changing it
+local STORE_NAME = require(game:GetService("ReplicatedStorage"):WaitForChild("Progression"):WaitForChild("ProgressionConfig")).Save.Store]=] }, { [=[
 	local out = { version = 1, slots = {} }]=], [=[
 	-- [ElysiumProgression] version 2: jobs lie in account (shared by the slots), the fighting build in each slot
 	local out = { version = 2, slots = {}, account = PROG.packAccount(profile) }]=] }, { [=[

@@ -6,6 +6,14 @@
 local C = {}
 
 ---------------------------------------------------------------------------
+-- SAVES
+-- The main game and older copies save in "ElysiumProfiles_v1" and cannot read a version 2 save. This file never opens that
+-- store. The day the system goes into the main game: set Store to "ElysiumProfiles_v1" THERE. Every save is then converted
+-- when it is loaded, and the old one is kept once under the player's key + "_v1".
+---------------------------------------------------------------------------
+C.Save = { Store = "ElysiumProfiles_Playtest_v2" }
+
+---------------------------------------------------------------------------
 -- STATS
 ---------------------------------------------------------------------------
 C.Stats = {

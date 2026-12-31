@@ -25,6 +25,9 @@ PATCHES = [
         ('local SKILLS = require(game:GetService("ServerScriptService"):WaitForChild("SkillService"))',
          'local SKILLS = require(game:GetService("ServerScriptService"):WaitForChild("SkillService"))\n'
          'local PROG = SKILLS.PROG -- [ElysiumProgression] ProgressionService: stats, cards, abilities, shared jobs'),
+        ('local STORE_NAME = "ElysiumProfiles_v1"',
+         '-- [ElysiumProgression] this file saves apart from the main game: see Save in ProgressionConfig before changing it\n'
+         'local STORE_NAME = require(game:GetService("ReplicatedStorage"):WaitForChild("Progression"):WaitForChild("ProgressionConfig")).Save.Store'),
         ('	local out = { version = 1, slots = {} }',
          '	-- [ElysiumProgression] version 2: jobs lie in account (shared by the slots), the fighting build in each slot\n'
          '	local out = { version = 2, slots = {}, account = PROG.packAccount(profile) }'),
