@@ -139,10 +139,10 @@ function Choreo:move(m)
 		if m.pause.s then self.tr.s[#self.tr.s][2] = m.pause.s + 0.05 * load end
 	end
 	for _, v in ipairs(m.mid or {}) do self:key(H + v[1], v[2]) end
-	if m.snap then for f, power in pairs({ W = 2, h = 2.2, d = 2.6 }) do -- a heavy blow gathers speed all the way and is fastest where it lands
+	if m.snap then for f, power in pairs({ W = 2, h = 2.2, d = 2.6 }) do -- (sharp: above 1 it holds back longer and shoots out later) a heavy blow gathers speed all the way and is fastest where it lands
 		local from, to = self.tr[f][#self.tr[f]], m.hit[f]
 		local at, land = from[1], math.ceil(hitAt + (m.late or 0)) + 0.2 -- a whole frame: the hit stop holds what stands there
-		for _, u in ipairs({ 0.45, 0.75 }) do local v = {} for k = 1, 3 do v[k] = from[2][k] + (to[k] - from[2][k]) * u ^ power end table.insert(self.tr[f], { at + (land - at) * u, v }) end
+		for _, u in ipairs({ 0.45, 0.75 }) do local v = {} for k = 1, 3 do v[k] = from[2][k] + (to[k] - from[2][k]) * u ^ (power * (m.sharp or 1)) end table.insert(self.tr[f], { at + (land - at) * u, v }) end
 		table.insert(self.tr[f], { land, to })
 	end end
 	local hit = m.hit
@@ -723,6 +723,7 @@ end
 
 -- A free arm has weight. Its hand is drawn to where it would like to be by a soft spring, so it trails when the body turns,
 -- swings past and settles; the wrist trails the hand. Nothing here is a pose: the keys only say where it is drawn to.
+-- throw: how much harder than usual the hand is thrown out during a blow (a counterweight has to be there when the blow lands)
 function Choreo:hang(F, N, root)
 	local keys = {}
 	table.insert(self.loose, 1, { 0, self.rest, SOFT.follow })
@@ -749,7 +750,7 @@ function Choreo:hang(F, N, root)
 		local push = i > 0 and i < N and (shoulder[i + 1] - 2 * shoulder[i] + shoulder[i - 1]) * 3600 * SOFT.drag or V3(0, 0, 0)
 		if push.Magnitude > 90 then push = push.Unit * 90 end
 		for s = 1, 8 do
-			w += ((F[i].blow and SOFT.blow or SOFT.calm) - w) * 0.03
+			w += ((F[i].blow and SOFT.blow * (self.throw or 1) or SOFT.calm) - w) * 0.03
 			v += ((a:Lerp(b, s / 8) - at) * w * w - v * 2 * SOFT.damp * w - push) / 480
 			at += v / 480
 			local d = at.Magnitude -- an arm is only so long, and does not fold into itself
