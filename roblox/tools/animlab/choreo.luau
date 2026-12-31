@@ -123,7 +123,7 @@ function Choreo:move(m)
 	local toward = m.hit.W and w[2] - m.hit.W[2] or 1
 	local led = {}
 	if self.unwind then for f, by in pairs(LEAD) do local tr = #f == 1 and self.tr[f] if tr then -- hips first, then the chest, the fist, the blade last
-		local at, l = H - math.min(by, m.hold * LEAD.share * by / LEAD.R) * (m.snap or m.blade == false and LEAD.point or 1), tr[#tr]
+		local at, l = H - (m.lead and m.lead[f] or math.min(by, m.hold * LEAD.share * by / LEAD.R) * (m.snap or m.blade == false and LEAD.point or 1)), tr[#tr] -- lead: a part that starts sooner than that
 		if at > l[1] + 0.3 then table.insert(tr, { at, l[2] }) end
 		led[f] = #tr
 	end end end
@@ -141,7 +141,7 @@ function Choreo:move(m)
 	for _, v in ipairs(m.mid or {}) do self:key(H + v[1], v[2]) end
 	if m.snap then for f, power in pairs({ W = 2, h = 2.2, d = 2.6 }) do -- a heavy blow gathers speed all the way and is fastest where it lands
 		local from, to = self.tr[f][#self.tr[f]], m.hit[f]
-		local at, land = from[1], math.ceil(hitAt) + 0.2 -- a whole frame: the hit stop holds what stands there
+		local at, land = from[1], math.ceil(hitAt + (m.late or 0)) + 0.2 -- a whole frame: the hit stop holds what stands there
 		for _, u in ipairs({ 0.45, 0.75 }) do local v = {} for k = 1, 3 do v[k] = from[2][k] + (to[k] - from[2][k]) * u ^ power end table.insert(self.tr[f], { at + (land - at) * u, v }) end
 		table.insert(self.tr[f], { land, to })
 	end end
@@ -810,6 +810,17 @@ function Choreo:hang(F, N, root)
 		local swing = deg > 0.1 and CFrame.fromAxisAngle(bend.Unit, math.rad(deg)) or CFrame.identity
 		F[i].left = L
 		F[i].rot.LS, F[i].rot.LE, F[i].rot.LW = L.rot[1], L.rot[2], L.rot[3] * CFrame.Angles(math.rad(SOFT.droop), 0, 0) * swing
+	end
+	-- behind the back an elbow changes sides within a frame: the frames around it share that turn
+	for _ = 1, 10 do
+		local ease = {}
+		for i = 1, N do
+			local _, t = (F[i - 1].rot.LS:Inverse() * F[i].rot.LS):ToAxisAngle()
+			if math.deg(math.abs(t)) > SUDDEN then for q = math.max(1, i - 3), math.min(N - 1, i + 2) do ease[q] = true end end
+		end
+		local new = {}
+		for i in pairs(ease) do new[i] = {} for _, k in ipairs({ "LS", "LE", "LW" }) do new[i][k] = F[i].rot[k]:Lerp(F[i - 1].rot[k]:Lerp(F[i + 1].rot[k], 0.5), 0.5) end end
+		for i, r in pairs(new) do for k, v in pairs(r) do F[i].rot[k] = v end end
 	end
 end
 
