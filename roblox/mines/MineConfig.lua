@@ -5,9 +5,11 @@
 local G = {}
 
 -- Where a mine stands. Until the map gives it a mouth, a mine lies in the old deep grid behind the old entrance.
--- The map gives a mouth by putting a part named "<Site>Mouth" into ElysiumMap.Locations (its front looks out of the mine),
--- or by a line here: LeadCave = { x, y, z, quarter turns }. Places snap to 4 studs and quarter turns, the grain of the ground.
+-- The map gives a mouth by putting a part named "<Site>Mouth" into ElysiumMap.Locations: at the feet of the doorway, its front
+-- looks out of the mine. Or a line here says where the mine's own zero point stands: LeadCave = { x, y, z, quarter turns }.
+-- Both snap to quarter turns and to 4 studs sideways, the grain of the water; the height is taken as it is.
 G.Places = {}
+G.Door = { CoalCave = { -32, 0, 0 } } -- the doorway, where it is not the start of the mine's first way
 G.Deep = -470 -- nothing in the grid may lie lower: Workspace.FallenPartsDestroyHeight is -500
 G.Below = -260 -- the usual height there
 
@@ -152,6 +154,15 @@ G.Join = {
 	Under = -1000, -- below this height nothing is a mine any more, it is the sea's
 	-- the sea's own light, until ReplicatedStorage.Below brings its table
 	Look = { ambient = { 20, 29, 34 }, exposure = 0.15, shine = 0.12, density = 0.38, haze = 1.6, mist = { 30, 48, 57 }, far = { 10, 17, 21 } },
+}
+
+-- whoever slips through the ground is brought back to where they last stood (FallRescue)
+G.Fall = {
+	Tick = 0.5, -- seconds between looks
+	Speed = 120, -- studs a second downwards: divers and climbers never get there
+	Drop = 90, -- studs under the last firm ground
+	Look = 1200, -- studs down in which there has to be something to land on, or it is no real fall
+	Lift = 4,
 }
 
 G.LampKey = "L"

@@ -25,7 +25,7 @@ MODS.PassageService = function() -- asks what the real service asks of a bend
 		check(long - 90 > 90, id .. " long enough: " .. long) check(def.kind == "Bend", "bend") REGISTERED[id] = { a, b, long } return true
 	end }
 end
-module("MineJoins", SSS) module("MinePlace", SSS) module("MineWorks", SSS)
+module("MineJoins", SSS) module("MinePlace", SSS) module("MineWorks", SSS) module("FallRescue", SSS)
 local R, G, P = require(mines.MineRules), require(mines.MineConfig), require(SSS.MinePlace)
 
 -- rules
@@ -50,6 +50,25 @@ for site, list in pairs(PARTS) do
 end
 ARRANGE()
 for _, s in ipairs(SITES) do check(P.has(s), s .. " arranged") end for _, s in ipairs(WAYS) do check(P.has(s), s .. " arranged") end
+
+-- a mouth of the map: the doorway lies on it and the mine runs away from where the front looks, whichever way that is
+do
+	local map = Instance.new("Folder") map.Name = "ElysiumMap" map.Parent = workspace
+	local places = Instance.new("Folder") places.Name = "Locations" places.Parent = map
+	for _, s in ipairs(SITES) do
+		local data = require(dat:FindFirstChild(s)) local door = G.Door[s] or data.mouth
+		for q = 0, 3 do
+			local mark = Instance.new("Part") mark.Name = s .. "Mouth" mark.Parent = places
+			mark.CFrame = CFrame.new(-6520 + q * 40, 129.4, 4684) * CFrame.Angles(0, q * math.pi / 2, 0)
+			local o = P.placed(s, nil)
+			local d = o * Vector3.new(door[1], door[2], door[3]) - mark.CFrame.p
+			check(math.abs(d.X) <= 2.01 and math.abs(d.Z) <= 2.01 and math.abs(d.Y) < 1e-6, s .. " its door on the mark, quarter " .. q)
+			check(mark.CFrame:PointToObjectSpace(o * Vector3.new(door[1] + 50, door[2], door[3])).Z > 47, s .. " runs into the hill, quarter " .. q)
+			mark.Parent = nil
+		end
+	end
+	map.Parent = nil
+end
 
 -- the world: Lead Cave under a mouth of the map, turned; the rest in the deep grid
 G.Places.LeadCave = { 103, 21, -57, 1 }
@@ -96,7 +115,7 @@ local S = {
 	findPickaxe = function() return tier > 0 and { pick = { tier = tier } } or nil end, add = function(_, id, n) got[id] = (got[id] or 0) + n return 0 end,
 }
 local me = Instance.new("Player") me.Name = "Test"
-local char, root, hum = Instance.new("Model"), Instance.new("Part"), Instance.new("Humanoid")
+local char, root, hum = Instance.new("Model"), Instance.new("Part"), Instance.new("Humanoid") hum.FloorMaterial = Enum.Material.Air hum.Health = 100
 root.Parent = char hum.Health = 100 hum.Parent = char char.PrimaryPart = root me.Character = char
 PLAYERS = { me }
 local M = require(SSS.MineWorks)
@@ -239,4 +258,19 @@ for id, join in pairs(P.joins) do
 	check(hook.OnInvoke(me, "go", { site = id, deep = true }).ok and char:GetAttribute("Below"), "F2 go below " .. id)
 end
 check(next(P.joins) and REGISTERED.DrownedStair and REGISTERED.AxholmGallery, "both ways stand") check(not FAILED, "no script error in the ways")
+-- falling out of the world
+do
+	local F = require(SSS.FallRescue) local root = char.PrimaryPart local human = char:FindFirstChildOfClass("Humanoid")
+	local n = F.count local ground = nil
+	rawset(workspace, "Raycast", function() return ground end)
+	local function at(x, y, v, floor) root.AssemblyLinearVelocity = Vector3.new(0, v, 0) human.FloorMaterial = floor char:PivotTo(CFrame.new(x, y, 0)) RUN(0.6) end
+	local air, grass = Enum.Material.Air, Enum.Material.Grass
+	at(0, 100, 0, grass) at(20, 100, 0, grass)
+	at(24, -40, -200, air) check(F.count == n + 1 and math.abs(root.Position.Y - 104) < 0.1 and math.abs(root.Position.X) < 0.1, "brought back to firm ground " .. table.concat({ root.Position.X, root.Position.Y, F.count - n }, " "))
+	at(0, 100, 0, grass) ground = {} at(4, -40, -200, air) check(F.count == n + 1, "a real drop is left alone")
+	ground = nil at(4, -300, -30, air) check(F.count == n + 1, "a diver is left alone")
+	at(4, 40, -200, air) check(F.count == n + 1, "a short fall is left alone")
+	human.Health = 0 at(4, -400, -300, air) check(F.count == n + 1, "the dead stay") human.Health = 100
+end
+FAILED = false
 print(("%d checks, %d failed"):format(good + bad, bad))

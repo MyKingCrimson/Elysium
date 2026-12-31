@@ -12,9 +12,11 @@ local FILES = {
 local G = {}
 
 -- Where a mine stands. Until the map gives it a mouth, a mine lies in the old deep grid behind the old entrance.
--- The map gives a mouth by putting a part named "<Site>Mouth" into ElysiumMap.Locations (its front looks out of the mine),
--- or by a line here: LeadCave = { x, y, z, quarter turns }. Places snap to 4 studs and quarter turns, the grain of the ground.
+-- The map gives a mouth by putting a part named "<Site>Mouth" into ElysiumMap.Locations: at the feet of the doorway, its front
+-- looks out of the mine. Or a line here says where the mine's own zero point stands: LeadCave = { x, y, z, quarter turns }.
+-- Both snap to quarter turns and to 4 studs sideways, the grain of the water; the height is taken as it is.
 G.Places = {}
+G.Door = { CoalCave = { -32, 0, 0 } } -- the doorway, where it is not the start of the mine's first way
 G.Deep = -470 -- nothing in the grid may lie lower: Workspace.FallenPartsDestroyHeight is -500
 G.Below = -260 -- the usual height there
 
@@ -159,6 +161,15 @@ G.Join = {
 	Under = -1000, -- below this height nothing is a mine any more, it is the sea's
 	-- the sea's own light, until ReplicatedStorage.Below brings its table
 	Look = { ambient = { 20, 29, 34 }, exposure = 0.15, shine = 0.12, density = 0.38, haze = 1.6, mist = { 30, 48, 57 }, far = { 10, 17, 21 } },
+}
+
+-- whoever slips through the ground is brought back to where they last stood (FallRescue)
+G.Fall = {
+	Tick = 0.5, -- seconds between looks
+	Speed = 120, -- studs a second downwards: divers and climbers never get there
+	Drop = 90, -- studs under the last firm ground
+	Look = 1200, -- studs down in which there has to be something to land on, or it is no real fall
+	Lift = 4,
 }
 
 G.LampKey = "L"
@@ -342,14 +353,18 @@ local function cframe(p: { number }): CFrame -- { second, x, y, z, nine numbers 
 end
 P.cframe = cframe
 
--- the mouth the map gave this mine, if any: snapped to the grain of the ground (4 studs, quarter turns)
+-- where the mine's own zero point comes to stand, if the map gave it a mouth. The map's part stands at the feet of the doorway and
+-- its front looks out, so the first point of the mine's way lies on it. Quarter turns, and 4 studs sideways: the grain of the water.
 function P.placed(site: string, W: any): CFrame?
 	local cf: CFrame?
 	local map = workspace:FindFirstChild("ElysiumMap")
 	local places = map and map:FindFirstChild("Locations")
 	local mark = places and places:FindFirstChild(site .. "Mouth")
 	if mark and mark:IsA("BasePart") then
-		cf = mark.CFrame
+		local _, turn = mark.CFrame:ToOrientation()
+		local way = CFrame.Angles(0, math.round(turn / (math.pi / 2)) * math.pi / 2 - math.pi / 2, 0) -- the mine runs along its own x, away from where the front looks
+		local door = G.Door[site] or (require((folder :: any).Data[site]) :: any).mouth
+		cf = CFrame.new(mark.Position) * way * CFrame.new(-door[1], -door[2], -door[3])
 	elseif G.Places[site] then
 		local q = G.Places[site]
 		cf = CFrame.new(q[1], q[2], q[3]) * CFrame.Angles(0, (q[4] or 0) * math.pi / 2, 0)
@@ -357,7 +372,7 @@ function P.placed(site: string, W: any): CFrame?
 	if not cf then return nil end
 	local _, yaw = cf:ToOrientation()
 	local function snap(v: number): number return math.round(v / 4) * 4 end
-	return CFrame.new(snap(cf.X), snap(cf.Y), snap(cf.Z)) * CFrame.Angles(0, math.round(yaw / (math.pi / 2)) * math.pi / 2, 0)
+	return CFrame.new(snap(cf.X), cf.Y, snap(cf.Z)) * CFrame.Angles(0, math.round(yaw / (math.pi / 2)) * math.pi / 2, 0)
 end
 
 local function fill(origin: CFrame, x: number, y: number, z: number, sx: number, sy: number, sz: number, what: Enum.Material)
@@ -1207,6 +1222,8 @@ function M.start(service: any)
 		for _, line in ipairs((require(joins) :: any).build()) do print("[Mines] " .. line) end
 	end
 	P.watch()
+	local rescue = SSS:FindFirstChild("FallRescue")
+	if rescue then (require(rescue) :: any).start() end
 	if next(P.records) then
 		local hook = Instance.new("BindableFunction")
 		hook.Name = "MineAdmin"
@@ -1226,6 +1243,66 @@ function M.force(site: string, id: string, open: boolean)
 end
 
 return M
+]====] },
+	{ "ServerScriptService", "ModuleScript", "FallRescue", [====[
+--!strict
+-- Purpose: brings back a player who falls out of the world. The world ends at -9,000 for the ways to the sea, so nothing else catches them.
+-- Dependencies: MineConfig (Fall). Asks nothing of the client.
+-- Public: start(); hopeless(root) -> true when somebody falls fast with nothing under them; count (rescues so far)
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local G = require(ReplicatedStorage:WaitForChild("Mines"):WaitForChild("MineConfig")) :: any
+local F = G.Fall
+
+local R = { count = 0 }
+local params = RaycastParams.new()
+params.FilterType = Enum.RaycastFilterType.Exclude
+params.RespectCanCollide = true
+
+function R.hopeless(root: BasePart, char: Model): boolean
+	params.FilterDescendantsInstances = { char }
+	return workspace:Raycast(root.Position, Vector3.new(0, -F.Look, 0), params) == nil
+end
+
+-- the last two places a player stood on: the newest may be the very edge they slipped off
+type Stand = { now: CFrame, before: CFrame }
+
+function R.start()
+	local stood: { [Player]: Stand } = {}
+	Players.PlayerRemoving:Connect(function(p) stood[p] = nil end)
+	task.spawn(function()
+		while true do
+			for _, player in ipairs(Players:GetPlayers()) do
+				local char = player.Character
+				local root = char and char.PrimaryPart
+				local human = char and char:FindFirstChildOfClass("Humanoid")
+				if char and root and human and human.Health > 0 then
+					local at = stood[player]
+					if human.FloorMaterial ~= Enum.Material.Air then
+						if not at then
+							stood[player] = { now = root.CFrame, before = root.CFrame }
+						elseif (at.now.Position - root.Position).Magnitude > 6 then
+							stood[player] = { now = root.CFrame, before = at.now }
+						end
+					elseif at and root.AssemblyLinearVelocity.Y < -F.Speed and at.now.Y - root.Position.Y > F.Drop and R.hopeless(root, char) then
+						root.AssemblyLinearVelocity = Vector3.zero
+						local _, turn = at.before:ToOrientation()
+						char:PivotTo(CFrame.new(at.before.Position + Vector3.new(0, F.Lift, 0)) * CFrame.Angles(0, turn, 0))
+						R.count += 1
+						warn(("[FallRescue] %s fell out of the world near %d, %d, %d"):format(player.Name, at.now.X, at.now.Y, at.now.Z))
+					end
+				else
+					stood[player] = nil -- a new character starts from its own spawn
+				end
+			end
+			task.wait(F.Tick)
+		end
+	end)
+end
+
+return R
 ]====] },
 	{ "StarterPlayerScripts", "LocalScript", "MineView", [====[
 --!strict

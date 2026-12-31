@@ -568,6 +568,8 @@ function M.start(service: any)
 		for _, line in ipairs((require(joins) :: any).build()) do print("[Mines] " .. line) end
 	end
 	P.watch()
+	local rescue = SSS:FindFirstChild("FallRescue")
+	if rescue then (require(rescue) :: any).start() end
 	if next(P.records) then
 		local hook = Instance.new("BindableFunction")
 		hook.Name = "MineAdmin"

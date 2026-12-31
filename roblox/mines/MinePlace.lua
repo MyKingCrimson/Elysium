@@ -34,14 +34,18 @@ local function cframe(p: { number }): CFrame -- { second, x, y, z, nine numbers 
 end
 P.cframe = cframe
 
--- the mouth the map gave this mine, if any: snapped to the grain of the ground (4 studs, quarter turns)
+-- where the mine's own zero point comes to stand, if the map gave it a mouth. The map's part stands at the feet of the doorway and
+-- its front looks out, so the first point of the mine's way lies on it. Quarter turns, and 4 studs sideways: the grain of the water.
 function P.placed(site: string, W: any): CFrame?
 	local cf: CFrame?
 	local map = workspace:FindFirstChild("ElysiumMap")
 	local places = map and map:FindFirstChild("Locations")
 	local mark = places and places:FindFirstChild(site .. "Mouth")
 	if mark and mark:IsA("BasePart") then
-		cf = mark.CFrame
+		local _, turn = mark.CFrame:ToOrientation()
+		local way = CFrame.Angles(0, math.round(turn / (math.pi / 2)) * math.pi / 2 - math.pi / 2, 0) -- the mine runs along its own x, away from where the front looks
+		local door = G.Door[site] or (require((folder :: any).Data[site]) :: any).mouth
+		cf = CFrame.new(mark.Position) * way * CFrame.new(-door[1], -door[2], -door[3])
 	elseif G.Places[site] then
 		local q = G.Places[site]
 		cf = CFrame.new(q[1], q[2], q[3]) * CFrame.Angles(0, (q[4] or 0) * math.pi / 2, 0)
@@ -49,7 +53,7 @@ function P.placed(site: string, W: any): CFrame?
 	if not cf then return nil end
 	local _, yaw = cf:ToOrientation()
 	local function snap(v: number): number return math.round(v / 4) * 4 end
-	return CFrame.new(snap(cf.X), snap(cf.Y), snap(cf.Z)) * CFrame.Angles(0, math.round(yaw / (math.pi / 2)) * math.pi / 2, 0)
+	return CFrame.new(snap(cf.X), cf.Y, snap(cf.Z)) * CFrame.Angles(0, math.round(yaw / (math.pi / 2)) * math.pi / 2, 0)
 end
 
 local function fill(origin: CFrame, x: number, y: number, z: number, sx: number, sy: number, sz: number, what: Enum.Material)

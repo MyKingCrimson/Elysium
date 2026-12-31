@@ -219,3 +219,4 @@ do -- what the player's machine has
 	game:GetService("SoundService").AmbientReverb = "none"
 	workspace.CurrentCamera = Instance.new("Camera")
 end
+RaycastParams = { new = function() return {} end }
