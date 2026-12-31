@@ -19,7 +19,8 @@ return {
 		},
 	},
 	Air = { -- BelowAir: haze only behind the great shapes, the far air is near black
-		Layers = 5, Colour = Color3.fromRGB(62, 92, 104),
+		Layers = 3, Bright = 5, Colour = Color3.fromRGB(62, 92, 104), Amber = Color3.fromRGB(255, 160, 80),
+		Puff = "rbxasset://textures/particles/smoke_main.dds", Glint = "rbxasset://textures/particles/sparkles_main.dds", -- the engine's own pictures
 		Strips = { 6, 9, 12, 16 }, StripFar = 900, -- lamp light on the water, by quality level; none farther off than this
 		Haze = { -- at: the middle of the shape on the water; behind: how far beyond it; thick: 0 to 1; far: seen from no farther
 			{ at = Vector3.new(1130, -3000, -2525), behind = 260, wide = 900, tall = 420, thick = 0.5, far = 1700 }, -- Halfway Rock

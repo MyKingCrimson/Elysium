@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 local Folder = ReplicatedStorage:WaitForChild("LampThieves")
 local Data = require(Folder:WaitForChild("LampThiefData")) :: any
 local Road = require(Folder:WaitForChild("LampThiefRoad")) :: any
+Road.use(require(ReplicatedStorage:WaitForChild("Ships"):WaitForChild("ShipConfig")))
 local Mind = require(Folder:WaitForChild("LampThiefMind")) :: any
 local Live = require(Folder:WaitForChild("LivePose")) :: any
 local RIGS = { Stalk = require(Folder:WaitForChild("StalkRig")) :: any, Snuffer = require(Folder:WaitForChild("SnufferRig")) :: any }

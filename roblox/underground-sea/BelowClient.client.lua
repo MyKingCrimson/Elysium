@@ -113,6 +113,12 @@ local function hang(at: Vector3?)
 	curtain = folder
 end
 
+-- what the weather of the day keeps in the workspace; a change of the quality level builds it anew, so it is looked for again and again
+local SKY = { "ClientClouds", "ClientMist", "ClientMistSheets", "ClientWeather" }
+local function sky()
+	for _, name in SKY do hide(workspace:FindFirstChild(name), "Parent", nil) end
+end
+
 local function waters()
 	local terrain = workspace.Terrain
 	terrain.WaterColor, terrain.WaterTransparency, terrain.WaterReflectance = LOOK.Water, 0.1, 0.5
@@ -131,10 +137,7 @@ local function enter()
 	was.fog = { Lighting.FogStart, Lighting.FogEnd, Lighting.FogColor }
 	waters()
 	hide(terrain:FindFirstChildOfClass("Clouds"), "Enabled", false)
-	hide(workspace:FindFirstChild("ClientClouds"), "Parent", nil)
-	hide(workspace:FindFirstChild("ClientMist"), "Parent", nil)
-	hide(workspace:FindFirstChild("ClientMistSheets"), "Parent", nil)
-	hide(workspace:FindFirstChild("ClientWeather"), "Parent", nil) -- no rain under the ground
+	sky()
 	local gui = player:FindFirstChildOfClass("PlayerGui")
 	hide(gui and gui:FindFirstChild(Below.SkyGui), "Enabled", false)
 	local far = ring()
@@ -183,6 +186,7 @@ while task.wait(0.25) do -- four looks a second, no work between them
 	elseif under and (Lighting.Brightness ~= 0 or Lighting:FindFirstChildOfClass("Atmosphere")) then
 		look() -- something wrote the light of the day again
 	end
+	if under then sky() end
 	if under and camera then hang(camera.CFrame.Position) end
 	if under and Roof and camera and not core then Roof.show(camera.CFrame.Position) end -- works only when the camera enters another square
 	if under and Air and camera then Air.show(core) end

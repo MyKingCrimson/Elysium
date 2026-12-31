@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: where a lamp thief climbs: the timber of each ship from under the water up to her stern lamp, and the ship's frame. Pure numbers, the same on server and client.
 -- Dependencies: LivePose. No instances.
--- Public: Lines[hull], of(hull) -> road?, frame(x, y, z, yaw, pitch, roll) -> Frame, path(road, frame) -> world.path, coil(road, SnufferMotion.wind) -> the snuffer's road or nil, lamp(road, frame), at(frame, v), toGame(v) -> x, y, z, fromGame(x, y, z) -> vector, water / into / back (the ship's own water, see there).
+-- Public: Lines[hull], use(ShipConfig) once at the start, of(hull) -> road?, frame(x, y, z, yaw, pitch, roll) -> Frame, path(road, frame) -> world.path, coil(road, SnufferMotion.wind) -> the snuffer's road or nil, lamp(road, frame), at(frame, v), toGame(v) -> x, y, z, fromGame(x, y, z) -> vector, water / into / back (the ship's own water, see there).
 --
 -- Axes in here, for ships and for the world alike: (z, x, y) of the game, so x runs aft, y to starboard, z up. It is a turn, no mirror.
 local V, norm, len, cross = vector.create, vector.normalize, vector.magnitude, vector.cross
@@ -27,6 +27,25 @@ Road.Lines = {
 	Coaster = { deck = 20, x = 2.6, lamp = V(20, 2.6, 8.9), stern = { { -3, 20 }, { 1, 23 }, { 6.5, 25.5 } }, stalk = -8 },
 	BellTender = { deck = 20, x = 7.8, lamp = V(18.9, 7.8, 9.3), stern = { { -3, 22 }, { 1, 24 }, { 6, 23.5 } }, stalk = -7 },
 } :: { [string]: Line }
+
+-- The same for the smaller hulls some places still have (plain boxes until the fleet's meshes are in): a flat transom, and a post for the lantern where ShipConfig.LampPosts
+-- gives one: { aft, up } seen from the lamp.
+local SMALL = {
+	Coaster = { deck = 11, x = 0, stern = { { -3, 13 }, { 1, 13 }, { 2.6, 13 } }, stalk = -11 },
+	Longship = { deck = 28.6, x = 0, stern = {}, stalk = -9, turns = 2.1 },
+	WhiteOak = { deck = 34, x = 0, stern = { { -4, 41 }, { 8, 41 }, { 16, 41 } }, stalk = 1 },
+	Jaeger = { deck = 46, x = 0, stern = {}, stalk = 7, turns = 2 },
+} :: { [string]: any }
+
+function Road.use(config: any)
+	for hull, small in SMALL do
+		local l = (config.Lamps[hull] or {}).stern
+		if l and len(V(l.z, l.x, l.y) - Road.Lines[hull].lamp) > 6 then
+			local post = (config.LampPosts or {})[hull]
+			Road.Lines[hull] = { deck = small.deck, x = small.x, lamp = V(l.z, l.x, l.y), stern = small.stern, stalk = small.stalk, post = small.turns and post, turns = post and small.turns or nil }
+		end
+	end
+end
 
 local BELOW = 60 -- studs of road under the water: straight down, nobody sees it there
 local HALF = 0.75 -- half the thickness of what the hooks close round
@@ -83,7 +102,7 @@ function Road.of(hull: string): Road?
 	if not line then return nil end
 	local raw = {}
 	if #line.stern == 0 then
-		for _, q in CROOK do table.insert(raw, line.lamp + V(q[1], 0, q[2])) end
+		for _, q in line.post or CROOK do table.insert(raw, line.lamp + V(q[1], 0, q[2])) end
 	else
 		for _, q in line.stern do table.insert(raw, V(q[2] - HALF, line.x, q[1])) end
 	end

@@ -1573,7 +1573,7 @@ return Data
 	{ "", "LampThiefRoad", "ModuleScript", [=====[--!strict
 -- Purpose: where a lamp thief climbs: the timber of each ship from under the water up to her stern lamp, and the ship's frame. Pure numbers, the same on server and client.
 -- Dependencies: LivePose. No instances.
--- Public: Lines[hull], of(hull) -> road?, frame(x, y, z, yaw, pitch, roll) -> Frame, path(road, frame) -> world.path, coil(road, SnufferMotion.wind) -> the snuffer's road or nil, lamp(road, frame), at(frame, v), toGame(v) -> x, y, z, fromGame(x, y, z) -> vector, water / into / back (the ship's own water, see there).
+-- Public: Lines[hull], use(ShipConfig) once at the start, of(hull) -> road?, frame(x, y, z, yaw, pitch, roll) -> Frame, path(road, frame) -> world.path, coil(road, SnufferMotion.wind) -> the snuffer's road or nil, lamp(road, frame), at(frame, v), toGame(v) -> x, y, z, fromGame(x, y, z) -> vector, water / into / back (the ship's own water, see there).
 --
 -- Axes in here, for ships and for the world alike: (z, x, y) of the game, so x runs aft, y to starboard, z up. It is a turn, no mirror.
 local V, norm, len, cross = vector.create, vector.normalize, vector.magnitude, vector.cross
@@ -1599,6 +1599,25 @@ Road.Lines = {
 	Coaster = { deck = 20, x = 2.6, lamp = V(20, 2.6, 8.9), stern = { { -3, 20 }, { 1, 23 }, { 6.5, 25.5 } }, stalk = -8 },
 	BellTender = { deck = 20, x = 7.8, lamp = V(18.9, 7.8, 9.3), stern = { { -3, 22 }, { 1, 24 }, { 6, 23.5 } }, stalk = -7 },
 } :: { [string]: Line }
+
+-- The same for the smaller hulls some places still have (plain boxes until the fleet's meshes are in): a flat transom, and a post for the lantern where ShipConfig.LampPosts
+-- gives one: { aft, up } seen from the lamp.
+local SMALL = {
+	Coaster = { deck = 11, x = 0, stern = { { -3, 13 }, { 1, 13 }, { 2.6, 13 } }, stalk = -11 },
+	Longship = { deck = 28.6, x = 0, stern = {}, stalk = -9, turns = 2.1 },
+	WhiteOak = { deck = 34, x = 0, stern = { { -4, 41 }, { 8, 41 }, { 16, 41 } }, stalk = 1 },
+	Jaeger = { deck = 46, x = 0, stern = {}, stalk = 7, turns = 2 },
+} :: { [string]: any }
+
+function Road.use(config: any)
+	for hull, small in SMALL do
+		local l = (config.Lamps[hull] or {}).stern
+		if l and len(V(l.z, l.x, l.y) - Road.Lines[hull].lamp) > 6 then
+			local post = (config.LampPosts or {})[hull]
+			Road.Lines[hull] = { deck = small.deck, x = small.x, lamp = V(l.z, l.x, l.y), stern = small.stern, stalk = small.stalk, post = small.turns and post, turns = post and small.turns or nil }
+		end
+	end
+end
 
 local BELOW = 60 -- studs of road under the water: straight down, nobody sees it there
 local HALF = 0.75 -- half the thickness of what the hooks close round
@@ -1655,7 +1674,7 @@ function Road.of(hull: string): Road?
 	if not line then return nil end
 	local raw = {}
 	if #line.stern == 0 then
-		for _, q in CROOK do table.insert(raw, line.lamp + V(q[1], 0, q[2])) end
+		for _, q in line.post or CROOK do table.insert(raw, line.lamp + V(q[1], 0, q[2])) end
 	else
 		for _, q in line.stern do table.insert(raw, V(q[2] - HALF, line.x, q[1])) end
 	end
@@ -2015,6 +2034,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local Folder = ReplicatedStorage:WaitForChild("LampThieves")
 local Data = require(Folder:WaitForChild("LampThiefData")) :: any
 local Road = require(Folder:WaitForChild("LampThiefRoad")) :: any
+Road.use(require(ReplicatedStorage:WaitForChild("Ships"):WaitForChild("ShipConfig")))
 local Mind = require(Folder:WaitForChild("LampThiefMind")) :: any
 
 local FPS = 60
@@ -2450,6 +2470,7 @@ local RunService = game:GetService("RunService")
 local Folder = ReplicatedStorage:WaitForChild("LampThieves")
 local Data = require(Folder:WaitForChild("LampThiefData")) :: any
 local Road = require(Folder:WaitForChild("LampThiefRoad")) :: any
+Road.use(require(ReplicatedStorage:WaitForChild("Ships"):WaitForChild("ShipConfig")))
 local Mind = require(Folder:WaitForChild("LampThiefMind")) :: any
 local Live = require(Folder:WaitForChild("LivePose")) :: any
 local RIGS = { Stalk = require(Folder:WaitForChild("StalkRig")) :: any, Snuffer = require(Folder:WaitForChild("SnufferRig")) :: any }
@@ -2805,6 +2826,29 @@ button = "Move" },
 		{ op = "thief:next", title = "Lamp thief: go on", text = "ENDS ITS WAITING", button = "Next" },
 		{ op = "thief:strike", title = "Lamp thief: strike", text = "WHOEVER STANDS IN ITS REACH", button = "Strike" },
 		{ op = "thief:leave", title = "Lamp thief: send away", text = "THE LAMP COMES BACK", button = "Away" },
+]==] },
+	{ "ReplicatedStorage.Ships.ShipConfig", "-- Where new planks go on when the hull is mended at sea", [==[
+-- [ElysiumThieves] What her stern lantern hangs from on the plain stand-in hulls, { aft, up } seen from the lantern: the lamp thieves climb and wind round it.
+ShipConfig.LampPosts = {
+	Jaeger = { { 6, -29 }, { 7, -18 }, { 8, -9 }, { 8, -3 }, { 6, 3 }, { 2.5, 5 }, { 0, 3 } }, WhiteOak = { { 0, -17 }, { 0, -0.9 } },
+	Longship = { { 6, -22 }, { 7, -14 }, { 8, -6 }, { 8.5, -1 }, { 7, 3 }, { 3, 5 }, { 0, 3 } }, Coaster = { { 0, -4.6 }, { 0, -0.9 } },
+} :: { [string]: { { number } } }
+
+-- Where new planks go on when the hull is mended at sea]==] },
+	{ "ReplicatedStorage.Ships.ShipView", "	-- the wheel, and a block where each great bow of the broadside stands\n", [==[
+	-- [ElysiumThieves] the post of her stern lantern, and the lantern
+	local lamp, post = ShipConfig.Lamps[hullId].stern, ShipConfig.LampPosts[hullId]
+	for i = 2, #post do
+		local a, b = Vector3.new(lamp.x, lamp.y + post[i - 1][2], lamp.z + post[i - 1][1]), Vector3.new(lamp.x, lamp.y + post[i][2], lamp.z + post[i][1])
+		local beam = plain(Vector3.new(0.8, 0.8, (b - a).Magnitude + 0.5), dark, "LampPost")
+		beam.Material, beam.CFrame, beam.Parent = Enum.Material.Wood, CFrame.lookAt((a + b) / 2, b, Vector3.xAxis), m
+	end
+	local iron, hook = Color3.fromHex(ShipConfig.Nails), post[#post][2]
+	board("LampHook", iron, lamp.x - 0.1, lamp.x + 0.1, math.min(lamp.y + 0.9, lamp.y + hook), math.max(lamp.y + 0.9, lamp.y + hook), lamp.z - 0.1, lamp.z + 0.1, false)
+	board("LampCap", iron, lamp.x - 0.8, lamp.x + 0.8, lamp.y + 0.8, lamp.y + 1.1, lamp.z - 0.8, lamp.z + 0.8, false)
+	board("LampFoot", iron, lamp.x - 0.7, lamp.x + 0.7, lamp.y - 1.1, lamp.y - 0.8, lamp.z - 0.7, lamp.z + 0.7, false)
+	board("Lamp", Color3.fromHex(ShipConfig.LampCast), lamp.x - 0.55, lamp.x + 0.55, lamp.y - 0.8, lamp.y + 0.8, lamp.z - 0.55, lamp.z + 0.55, false)
+	-- the wheel, and a block where each great bow of the broadside stands
 ]==] },
 }
 local function find(path)

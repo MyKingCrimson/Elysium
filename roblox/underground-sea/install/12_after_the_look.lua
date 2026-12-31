@@ -33,7 +33,8 @@ return {
 		},
 	},
 	Air = { -- BelowAir: haze only behind the great shapes, the far air is near black
-		Layers = 5, Colour = Color3.fromRGB(62, 92, 104),
+		Layers = 3, Bright = 5, Colour = Color3.fromRGB(62, 92, 104), Amber = Color3.fromRGB(255, 160, 80),
+		Puff = "rbxasset://textures/particles/smoke_main.dds", Glint = "rbxasset://textures/particles/sparkles_main.dds", -- the engine's own pictures
 		Strips = { 6, 9, 12, 16 }, StripFar = 900, -- lamp light on the water, by quality level; none farther off than this
 		Haze = { -- at: the middle of the shape on the water; behind: how far beyond it; thick: 0 to 1; far: seen from no farther
 			{ at = Vector3.new(1130, -3000, -2525), behind = 260, wide = 900, tall = 420, thick = 0.5, far = 1700 }, -- Halfway Rock
@@ -65,6 +66,11 @@ return {
 	},
 	Calls = { -- rows of the F2 menu that are no island
 		{ op = "back", title = "The One Who Breathes", text = "BACK UP OR DOWN, TAKES A MINUTE", button = "Move" },
+		{ op = "thief:Stalk", title = "Stalk", text = "COMES FOR THE LAMP OF THE SHIP YOU STAND ON", button = "Call" }, -- [ElysiumThieves]
+		{ op = "thief:Snuffer", title = "Snuffer", text = "THE SAME, ONLY ON A LONGSHIP OR A JAEGER", button = "Call" },
+		{ op = "thief:next", title = "Lamp thief: go on", text = "ENDS ITS WAITING", button = "Next" },
+		{ op = "thief:strike", title = "Lamp thief: strike", text = "WHOEVER STANDS IN ITS REACH", button = "Strike" },
+		{ op = "thief:leave", title = "Lamp thief: send away", text = "THE LAMP COMES BACK", button = "Away" },
 	},
 	Islands = {
 		{ name = "RopeHarbour", title = "Rope Harbour", arrive = Vector3.new(-12590.0, -2992.0, -2369.4), look = Vector3.new(-12570.2, -2992.0, -2374.9) },
@@ -91,7 +97,7 @@ return {
 ]==],
 	BelowAir = [==[--!strict
 -- Purpose: what lies between the eye and a place under the continent: pale haze behind each great shape, broken lamp light on black water, the Falls far off.
--- Dependencies: ReplicatedStorage.Below (.Air). Client only; Beams without a picture, all out of fixed pools, nothing uploaded.
+-- Dependencies: ReplicatedStorage.Below (.Air). Client only; Beams with the engine's own soft pictures, all out of fixed pools, nothing uploaded.
 -- Public: BelowAir.show(core: boolean) a few times a second (chooses), BelowAir.frame() every frame (moves at most 16 strips), BelowAir.hide().
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
@@ -141,14 +147,15 @@ local function pair(): (Beam, Attachment, Attachment)
 	return beam, a, b
 end
 
--- a veil: upright strips inside each other, so that it thins out to the sides, and each fades towards its top
+-- a veil: a few soft puffs inside each other. Its brightest part lies at the water, half of it under it; so it thins out to the sides and the top without an edge
 local function veil(i: number): Veil
 	local v = veils[i]
 	if not v then
 		v = { beams = {}, foot = {}, head = {}, thick = -1 }
 		for k = 1, AIR.Layers do
 			local beam, a, b = pair()
-			beam.Segments = 12
+			beam.Segments, beam.Brightness = 12, AIR.Bright
+			beam.Texture, beam.TextureMode, beam.TextureLength, beam.TextureSpeed = AIR.Puff, Enum.TextureMode.Stretch, 0.97, 0
 			v.beams[k], v.foot[k], v.head[k] = beam, a, b
 		end
 		veils[i] = v
@@ -156,24 +163,22 @@ local function veil(i: number): Veil
 	return v
 end
 
-local function draw(v: Veil, at: Vector3, wide: number, tall: number, colour: Color3, thick: number)
-	local layers = math.min(AIR.Layers, 2 + level())
+-- sink and rise: how far it goes on under its foot and over its top, in parts of its height
+local function draw(v: Veil, at: Vector3, wide: number, tall: number, colour: Color3, thick: number, sink: number, rise: number)
+	local layers = math.min(AIR.Layers, 1 + level())
 	for k, beam in v.beams do
 		beam.Enabled = k <= layers and thick > 0.004
 		if beam.Enabled then
-			local w = wide * (1 - (k - 1) / layers * 0.85)
-			beam.Width0, beam.Width1 = w, w * 0.8
+			local w = wide * 1.7 * (1 - (k - 1) / AIR.Layers * 0.85)
+			beam.Width0, beam.Width1 = w, w
 			beam.Color = ColorSequence.new(colour)
-			v.foot[k].WorldPosition, v.head[k].WorldPosition = at - Vector3.new(0, 6, 0), at + Vector3.new(0, tall * (1 - (k - 1) * 0.06), 0)
+			v.foot[k].WorldPosition, v.head[k].WorldPosition = at - Vector3.new(0, tall * sink, 0), at + Vector3.new(0, tall * (1 + rise - (k - 1) * 0.06), 0)
 		end
 	end
 	if math.abs(v.thick - thick) > 0.004 then
 		v.thick = thick
-		local a = thick / layers
-		local fade = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 1 - a), NumberSequenceKeypoint.new(0.18, 1 - a * 0.85), NumberSequenceKeypoint.new(0.45, 1 - a * 0.45),
-			NumberSequenceKeypoint.new(0.75, 1 - a * 0.12), NumberSequenceKeypoint.new(1, 1),
-		})
+		local a = 1 - (1 - thick) ^ (AIR.Layers / layers) -- as thick with fewer layers
+		local fade = NumberSequence.new(1 - a) -- even all along: far off the engine only draws a beam's two ends, clear ends would take the veil away
 		for _, beam in v.beams do beam.Transparency = fade end
 	end
 end
@@ -200,7 +205,8 @@ local function strip(i: number): Strip
 	local s = strips[i]
 	if not s then
 		local beam, a, b = pair()
-		beam.Segments, beam.LightEmission, beam.Transparency = 40, 1, broken(i * 977)
+		beam.Segments, beam.LightEmission, beam.Transparency, beam.Brightness = 40, 1, broken(i * 977), 3
+		beam.Texture, beam.TextureMode, beam.TextureSpeed = AIR.Glint, Enum.TextureMode.Wrap, 0 -- each repeat is one glint, lying across
 		s = { beam = beam, near = a, far = b, lamp = nil, wide = 1 }
 		strips[i] = s
 	end
@@ -265,8 +271,7 @@ local function choose(eye: Vector3, core: boolean)
 		s.lamp = l and l.at or nil
 		if l then
 			s.wide = l.wide
-			s.beam.Color = ColorSequence.new(l.colour)
-			s.beam.Brightness = if core then 1.6 else 1.2
+			s.beam.Color = ColorSequence.new(if core then l.colour else l.colour:Lerp(AIR.Amber, 0.8))
 		end
 		s.beam.Enabled = l ~= nil
 	end
@@ -291,7 +296,8 @@ function BelowAir.frame()
 			local foot = Vector3.new(lamp.X, sea + 0.55, lamp.Z)
 			s.far.WorldPosition, s.near.WorldPosition = foot + to * a, foot + to * b
 			local depth = 1 + far * 0.004
-			s.beam.Width1, s.beam.Width0 = s.wide * depth, s.wide * depth * 1.25 -- Width0 is the end at the eye
+			local w = s.wide * depth * 2
+			s.beam.Width1, s.beam.Width0, s.beam.TextureLength = w, w * 1.25, w * 0.23 -- Width0 is the end at the eye
 		end
 	end
 end
@@ -311,7 +317,7 @@ function BelowAir.show(core: boolean)
 				-- it stands behind the shape as seen from here, and goes when one walks into it
 				local thick = h.thick * math.clamp((d - h.wide * 0.18) / (h.wide * 0.25), 0, 1) * math.clamp((h.far - d) / 400, 0, 1)
 				local at = h.at + (if d > 1 then to.Unit else Vector3.xAxis) * h.behind
-				draw(veil(n), at, h.wide, h.tall, h.colour or AIR.Colour, thick)
+				draw(veil(n), at, h.wide, h.tall, h.colour or AIR.Colour, thick, 1.4, 0.4)
 			end
 		end
 	end
@@ -324,9 +330,9 @@ function BelowAir.show(core: boolean)
 			local k = math.min(1, falls.Drawn / d)
 			local at = Vector3.new(eye.X, eye.Y + (Below.Sea - eye.Y) * k, eye.Z) + to * k
 			n += 1
-			draw(veil(n), at, falls.Wide * k, (Below.Roof.Height - Below.Sea) * k * 1.7, falls.Colour, falls.Thick) -- past the roof: a veil fades towards its top
+			draw(veil(n), at, falls.Wide * k, (Below.Roof.Height - Below.Sea) * k * 1.7, falls.Colour, falls.Thick, 0.2, 0.2) -- past the roof: a veil fades towards its top
 			n += 1
-			draw(veil(n), at, falls.Wide * 4 * k, 190 * k, falls.Colour, falls.Thick * 0.8)
+			draw(veil(n), at, falls.Wide * 4 * k, 190 * k, falls.Colour, falls.Thick * 0.8, 1.4, 0.4)
 		end
 	end
 	for i = n + 1, #veils do off(veils[i]) end
@@ -460,6 +466,12 @@ local function hang(at: Vector3?)
 	curtain = folder
 end
 
+-- what the weather of the day keeps in the workspace; a change of the quality level builds it anew, so it is looked for again and again
+local SKY = { "ClientClouds", "ClientMist", "ClientMistSheets", "ClientWeather" }
+local function sky()
+	for _, name in SKY do hide(workspace:FindFirstChild(name), "Parent", nil) end
+end
+
 local function waters()
 	local terrain = workspace.Terrain
 	terrain.WaterColor, terrain.WaterTransparency, terrain.WaterReflectance = LOOK.Water, 0.1, 0.5
@@ -478,10 +490,7 @@ local function enter()
 	was.fog = { Lighting.FogStart, Lighting.FogEnd, Lighting.FogColor }
 	waters()
 	hide(terrain:FindFirstChildOfClass("Clouds"), "Enabled", false)
-	hide(workspace:FindFirstChild("ClientClouds"), "Parent", nil)
-	hide(workspace:FindFirstChild("ClientMist"), "Parent", nil)
-	hide(workspace:FindFirstChild("ClientMistSheets"), "Parent", nil)
-	hide(workspace:FindFirstChild("ClientWeather"), "Parent", nil) -- no rain under the ground
+	sky()
 	local gui = player:FindFirstChildOfClass("PlayerGui")
 	hide(gui and gui:FindFirstChild(Below.SkyGui), "Enabled", false)
 	local far = ring()
@@ -530,6 +539,7 @@ while task.wait(0.25) do -- four looks a second, no work between them
 	elseif under and (Lighting.Brightness ~= 0 or Lighting:FindFirstChildOfClass("Atmosphere")) then
 		look() -- something wrote the light of the day again
 	end
+	if under then sky() end
 	if under and camera then hang(camera.CFrame.Position) end
 	if under and Roof and camera and not core then Roof.show(camera.CFrame.Position) end -- works only when the camera enters another square
 	if under and Air and camera then Air.show(core) end

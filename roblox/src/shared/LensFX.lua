@@ -276,6 +276,7 @@ local function step(dt: number)
 	if not screen then return end
 	local cover = Sky.cloudLook()
 	local dim = 1 - CFG.CloudDim * math.clamp(cover or 0, 0, 1)
+	if game:GetService("Players").LocalPlayer:GetAttribute("UnderSea") then dim = 0 end -- no sun under the continent
 	local any = false
 	frame += 1
 	for _, sun in suns do

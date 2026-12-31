@@ -12,6 +12,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local Folder = ReplicatedStorage:WaitForChild("LampThieves")
 local Data = require(Folder:WaitForChild("LampThiefData")) :: any
 local Road = require(Folder:WaitForChild("LampThiefRoad")) :: any
+Road.use(require(ReplicatedStorage:WaitForChild("Ships"):WaitForChild("ShipConfig")))
 local Mind = require(Folder:WaitForChild("LampThiefMind")) :: any
 
 local FPS = 60
