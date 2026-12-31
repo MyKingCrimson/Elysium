@@ -120,7 +120,8 @@ local function build(id: number, kind: string): Body?
 	local leave, rep = (CFG.Leave :: any)[kind] or {}, (CFG.Repeat :: any)[kind]
 	for _, mesh in store:GetChildren() do
 		local piece, detail = mesh:GetAttribute("Piece"), mesh:GetAttribute("Detail")
-		if mesh:IsA("MeshPart") and piece and not leave[piece] then
+		local colour = mesh:GetAttribute("Colour")
+		if mesh:IsA("MeshPart") and piece and not leave[piece] and (detail ~= "Glow" or colour) then -- a dim light is painted on the skin already
 			local first, last = 1, 1
 			if rep and rep.piece == piece then
 				first, last = 2, math.min(1 + rep.times, #clip.tracks)
@@ -133,7 +134,7 @@ local function build(id: number, kind: string): Body?
 				if where then
 					if detail == "Glow" then
 						part.Material, part.CastShadow = Enum.Material.Neon, false
-						part.Color = mesh:GetAttribute("Colour") or Color3.new(1, 1, 1)
+						part.Color = colour
 					end
 					table.insert(body.pieces, { part = part, seat = where, bends = bends, track = track, detail = detail, glow = detail == "Glow" })
 				else

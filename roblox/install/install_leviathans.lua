@@ -3674,6 +3674,9 @@ end
 
 -- She circles the place she holds while nobody is hunted by her. Clients draw the shadow from this attribute.
 local function showGuard(kindId: string)
+	if not world then
+		return -- the divers may name their places before this service starts; Service.start shows them
+	end
 	local at: Vector3? = guards[kindId]
 	for _, l in live do
 		if l.hunt.kind.id == kindId then
@@ -4387,6 +4390,9 @@ function Service.start()
 	world = Instance.new("Folder")
 	world.Name = "Leviathans"
 	world.Parent = workspace
+	for id in guards do
+		showGuard(id)
+	end
 	local remotes = Instance.new("Folder")
 	remotes.Name = "LeviathanRemotes"
 	event = Instance.new("RemoteEvent")

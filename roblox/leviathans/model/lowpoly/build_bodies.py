@@ -61,9 +61,7 @@ for _, r in ROWS do
 		mesh.Name, mesh.Anchored, mesh.CanCollide, mesh.CanTouch, mesh.CanQuery = r[1], true, false, false, false
 		mesh:SetAttribute("Piece", r[3])
 		mesh:SetAttribute("Detail", r[4])
-		if r[7] then
-			mesh:SetAttribute("Colour", Color3.new(r[7][1], r[7][2], r[7][3]))
-		end
+		mesh:SetAttribute("Colour", r[7] and Color3.new(r[7][1], r[7][2], r[7][3]) or nil) -- a light without a colour is not shown
 		mesh.Parent = folder
 		if holder and holder ~= workspace and holder:IsA("Model") and not holder:FindFirstChildWhichIsA("BasePart", true) then
 			holder.Parent = nil -- the empty shell the importer made round it

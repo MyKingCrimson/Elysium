@@ -22,12 +22,12 @@ local ROWS = { -- file, leviathan, piece, detail, size in studs, bones, colour o
 	{ "Lev_Lotan_Jaw", "Lotan", "Jaw", "Near", { 407.42, 688.2, 455.17 }, 16 },
 	{ "Lev_Lotan_JawMid", "Lotan", "Jaw", "Mid", { 407.42, 688.62, 455.01 }, 16 },
 	{ "Lev_Lotan_JawFar", "Lotan", "Jaw", "Far", { 409.04, 690.84, 464.46 }, 16 },
-	{ "Lev_Lotan_Body1Glow", "Lotan", "Body1", "Glow", { 965.79, 567.03, 843.55 }, 29, { 1, 1, 1 } },
-	{ "Lev_Lotan_Body2Glow", "Lotan", "Body2", "Glow", { 780.04, 450.6, 1075.9 }, 42, { 1, 1, 1 } },
-	{ "Lev_Lotan_Body3Glow", "Lotan", "Body3", "Glow", { 577.08, 335.02, 1260.04 }, 42, { 1, 1, 1 } },
-	{ "Lev_Lotan_Body4Glow", "Lotan", "Body4", "Glow", { 331.57, 226.58, 1233.54 }, 40, { 1, 1, 1 } },
-	{ "Lev_Lotan_Body5Glow", "Lotan", "Body5", "Glow", { 133.59, 38.15, 517.03 }, 36, { 1, 1, 1 } },
-	{ "Lev_Lotan_HeadGlow", "Lotan", "Head", "Glow", { 144.3, 12.07, 8.77 }, 5, { 1, 1, 1 } },
+	{ "Lev_Lotan_Body1Glow", "Lotan", "Body1", "Glow", { 965.79, 567.03, 843.55 }, 29 },
+	{ "Lev_Lotan_Body2Glow", "Lotan", "Body2", "Glow", { 780.04, 450.6, 1075.9 }, 42 },
+	{ "Lev_Lotan_Body3Glow", "Lotan", "Body3", "Glow", { 577.08, 335.02, 1260.04 }, 42 },
+	{ "Lev_Lotan_Body4Glow", "Lotan", "Body4", "Glow", { 331.57, 226.58, 1233.54 }, 40 },
+	{ "Lev_Lotan_Body5Glow", "Lotan", "Body5", "Glow", { 133.59, 38.15, 517.03 }, 36, { 0.58, 0.61, 0.74 } },
+	{ "Lev_Lotan_HeadGlow", "Lotan", "Head", "Glow", { 144.3, 12.07, 8.77 }, 5, { 0.72, 0.66, 1 } },
 	{ "Lev_Kishar_BodyBack", "Kishar", "BodyBack", "Near", { 1554.51, 865.51, 567.62 }, 2 },
 	{ "Lev_Kishar_BodyBackMid", "Kishar", "BodyBack", "Mid", { 1546.01, 865.51, 566.04 }, 2 },
 	{ "Lev_Kishar_BodyBackFar", "Kishar", "BodyBack", "Far", { 1560.46, 841.66, 562.25 }, 2 },
@@ -64,7 +64,7 @@ local ROWS = { -- file, leviathan, piece, detail, size in studs, bones, colour o
 	{ "Lev_Kishar_ClawR", "Kishar", "ClawR", "Near", { 792.01, 1085.51, 1158.86 }, 6 },
 	{ "Lev_Kishar_ClawRMid", "Kishar", "ClawR", "Mid", { 791.95, 1086.55, 1156.41 }, 6 },
 	{ "Lev_Kishar_ClawRFar", "Kishar", "ClawR", "Far", { 803.49, 1083.43, 1174.36 }, 6 },
-	{ "Lev_Kishar_HeadGlow", "Kishar", "Head", "Glow", { 400.96, 30.36, 23.43 }, 6, { 1, 1, 1 } },
+	{ "Lev_Kishar_HeadGlow", "Kishar", "Head", "Glow", { 400.96, 30.36, 23.43 }, 6, { 0.55, 0.54, 0.45 } },
 	{ "Lev_Nuru_Shell", "Nuru", "Shell", "Near", { 722.75, 1184.89, 822.89 }, 2 },
 	{ "Lev_Nuru_ShellMid", "Nuru", "Shell", "Mid", { 723.24, 1184.89, 824.89 }, 2 },
 	{ "Lev_Nuru_ShellFar", "Nuru", "Shell", "Far", { 733.21, 1162.25, 820.37 }, 2 },
@@ -101,8 +101,8 @@ local ROWS = { -- file, leviathan, piece, detail, size in studs, bones, colour o
 	{ "Lev_Nuru_Lamps", "Nuru", "Lamps", "Near", { 1434.37, 1003.92, 1813.24 }, 17 },
 	{ "Lev_Nuru_LampsMid", "Nuru", "Lamps", "Mid", { 1436.61, 1003.14, 1815.22 }, 17 },
 	{ "Lev_Nuru_LampsFar", "Nuru", "Lamps", "Far", { 1450.71, 993.52, 1814.96 }, 17 },
-	{ "Lev_Nuru_HeadGlow", "Nuru", "Head", "Glow", { 431.53, 76.65, 281.13 }, 5, { 1, 1, 1 } },
-	{ "Lev_Nuru_LampsGlow", "Nuru", "Lamps", "Glow", { 1113.74, 279.29, 874.32 }, 17, { 1, 1, 1 } },
+	{ "Lev_Nuru_HeadGlow", "Nuru", "Head", "Glow", { 431.53, 76.65, 281.13 }, 5 },
+	{ "Lev_Nuru_LampsGlow", "Nuru", "Lamps", "Glow", { 1113.74, 279.29, 874.32 }, 17, { 0.76, 1, 0.91 } },
 	{ "Lev_Labbu_RimBack", "Labbu", "RimBack", "Near", { 1311.6, 589.35, 706.92 }, 4 },
 	{ "Lev_Labbu_RimBackMid", "Labbu", "RimBack", "Mid", { 1311.95, 590.07, 707.27 }, 4 },
 	{ "Lev_Labbu_RimBackFar", "Labbu", "RimBack", "Far", { 1312.55, 587.22, 708.54 }, 4 },
@@ -130,10 +130,10 @@ local ROWS = { -- file, leviathan, piece, detail, size in studs, bones, colour o
 	{ "Lev_Labbu_StonesB", "Labbu", "StonesB", "Near", { 604.73, 774.82, 1381.83 }, 6 },
 	{ "Lev_Labbu_StonesBMid", "Labbu", "StonesB", "Mid", { 605.09, 777.4, 1381.58 }, 6 },
 	{ "Lev_Labbu_StonesBFar", "Labbu", "StonesB", "Far", { 614.86, 782.63, 1376.18 }, 6 },
-	{ "Lev_Labbu_RimBackGlow", "Labbu", "RimBack", "Glow", { 778.86, 16.18, 37.56 }, 4, { 1, 1, 1 } },
-	{ "Lev_Labbu_GulletGlow", "Labbu", "Gullet", "Glow", { 463.92, 94.72, 463.62 }, 10, { 1, 1, 1 } },
-	{ "Lev_Labbu_RimFrontGlow", "Labbu", "RimFront", "Glow", { 791.08, 24.06, 88.1 }, 4, { 1, 1, 1 } },
-	{ "Lev_Labbu_NeckGlow", "Labbu", "Neck", "Glow", { 1217.93, 479.87, 51.56 }, 7, { 1, 1, 1 } },
+	{ "Lev_Labbu_RimBackGlow", "Labbu", "RimBack", "Glow", { 778.86, 16.18, 37.56 }, 4 },
+	{ "Lev_Labbu_GulletGlow", "Labbu", "Gullet", "Glow", { 463.92, 94.72, 463.62 }, 10 },
+	{ "Lev_Labbu_RimFrontGlow", "Labbu", "RimFront", "Glow", { 791.08, 24.06, 88.1 }, 4 },
+	{ "Lev_Labbu_NeckGlow", "Labbu", "Neck", "Glow", { 1217.93, 479.87, 51.56 }, 7, { 0.44, 0.35, 0.3 } },
 	{ "Lev_Shaqum_Front", "Shaqum", "Front", "Near", { 636.25, 235.14, 1516.81 }, 32 },
 	{ "Lev_Shaqum_FrontMid", "Shaqum", "Front", "Mid", { 636.25, 237, 1516.9 }, 32 },
 	{ "Lev_Shaqum_FrontFar", "Shaqum", "Front", "Far", { 636.25, 244, 1517.01 }, 32 },
@@ -204,9 +204,7 @@ for _, r in ROWS do
 		mesh.Name, mesh.Anchored, mesh.CanCollide, mesh.CanTouch, mesh.CanQuery = r[1], true, false, false, false
 		mesh:SetAttribute("Piece", r[3])
 		mesh:SetAttribute("Detail", r[4])
-		if r[7] then
-			mesh:SetAttribute("Colour", Color3.new(r[7][1], r[7][2], r[7][3]))
-		end
+		mesh:SetAttribute("Colour", r[7] and Color3.new(r[7][1], r[7][2], r[7][3]) or nil) -- a light without a colour is not shown
 		mesh.Parent = folder
 		if holder and holder ~= workspace and holder:IsA("Model") and not holder:FindFirstChildWhichIsA("BasePart", true) then
 			holder.Parent = nil -- the empty shell the importer made round it

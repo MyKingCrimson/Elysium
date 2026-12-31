@@ -395,12 +395,7 @@
     "points": 3118,
     "bones": 29,
     "piece": "Body1",
-    "detail": "Glow",
-    "colour": [
-     1.0,
-     1.0,
-     1.0
-    ]
+    "detail": "Glow"
    },
    {
     "mesh": "Lev_Lotan_Body2Glow",
@@ -418,12 +413,7 @@
     "points": 3088,
     "bones": 42,
     "piece": "Body2",
-    "detail": "Glow",
-    "colour": [
-     1.0,
-     1.0,
-     1.0
-    ]
+    "detail": "Glow"
    },
    {
     "mesh": "Lev_Lotan_Body3Glow",
@@ -441,12 +431,7 @@
     "points": 3043,
     "bones": 42,
     "piece": "Body3",
-    "detail": "Glow",
-    "colour": [
-     1.0,
-     1.0,
-     1.0
-    ]
+    "detail": "Glow"
    },
    {
     "mesh": "Lev_Lotan_Body4Glow",
@@ -464,12 +449,7 @@
     "points": 1556,
     "bones": 40,
     "piece": "Body4",
-    "detail": "Glow",
-    "colour": [
-     1.0,
-     1.0,
-     1.0
-    ]
+    "detail": "Glow"
    },
    {
     "mesh": "Lev_Lotan_Body5Glow",
@@ -489,9 +469,9 @@
     "piece": "Body5",
     "detail": "Glow",
     "colour": [
-     1.0,
-     1.0,
-     1.0
+     0.58,
+     0.61,
+     0.74
     ]
    },
    {
@@ -512,9 +492,9 @@
     "piece": "Head",
     "detail": "Glow",
     "colour": [
-     1.0,
-     1.0,
-     1.0
+     0.72,
+     0.66,
+     1
     ]
    }
   ],
@@ -1736,9 +1716,9 @@
     "piece": "Head",
     "detail": "Glow",
     "colour": [
-     1.0,
-     1.0,
-     1.0
+     0.55,
+     0.54,
+     0.45
     ]
    }
   ],
@@ -2680,12 +2660,7 @@
     "points": 1812,
     "bones": 5,
     "piece": "Head",
-    "detail": "Glow",
-    "colour": [
-     1.0,
-     1.0,
-     1.0
-    ]
+    "detail": "Glow"
    },
    {
     "mesh": "Lev_Nuru_LampsGlow",
@@ -2705,9 +2680,9 @@
     "piece": "Lamps",
     "detail": "Glow",
     "colour": [
-     1.0,
-     1.0,
-     1.0
+     0.76,
+     1,
+     0.91
     ]
    }
   ],
@@ -3563,12 +3538,7 @@
     "points": 1232,
     "bones": 4,
     "piece": "RimBack",
-    "detail": "Glow",
-    "colour": [
-     1.0,
-     1.0,
-     1.0
-    ]
+    "detail": "Glow"
    },
    {
     "mesh": "Lev_Labbu_GulletGlow",
@@ -3586,12 +3556,7 @@
     "points": 2647,
     "bones": 10,
     "piece": "Gullet",
-    "detail": "Glow",
-    "colour": [
-     1.0,
-     1.0,
-     1.0
-    ]
+    "detail": "Glow"
    },
    {
     "mesh": "Lev_Labbu_RimFrontGlow",
@@ -3609,12 +3574,7 @@
     "points": 1232,
     "bones": 4,
     "piece": "RimFront",
-    "detail": "Glow",
-    "colour": [
-     1.0,
-     1.0,
-     1.0
-    ]
+    "detail": "Glow"
    },
    {
     "mesh": "Lev_Labbu_NeckGlow",
@@ -3634,9 +3594,9 @@
     "piece": "Neck",
     "detail": "Glow",
     "colour": [
-     1.0,
-     1.0,
-     1.0
+     0.44,
+     0.35,
+     0.3
     ]
    }
   ],

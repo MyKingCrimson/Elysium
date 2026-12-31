@@ -42,7 +42,7 @@ def make(w):
             while not write(f'Lev_{w.title()}_{p}'+(d if d!='Near' else ''),P[first],G,N[ok3],UV[ok3],names,z['j'][first],z['w'][first],m,q,true=np.ptp(P,axis=0),piece=p,detail=d): q*=1.35
         g=SRC/w/f'{p}_glow.png'
         if g.exists():
-            mk=np.array(Image.open(g).convert('RGB')).astype(float); side=len(mk); l=mk.max(-1); S=np.array([(1-(a+b)/4,a/4,b/4) for a in range(5) for b in range(5-a)]); uv=z['UV'][F]; x=np.clip(np.einsum('sc,tcd->tsd',S,uv)*side,0,side-1).astype(int); lit=l[x[...,1],x[...,0]]; hot=np.flatnonzero((lit>GLOWMIN).any(1))
+            b=np.load(SRC/w/f'{p}_lin.npy'); q=b[...,:3]/max(1,b[...,:3].max()); mk=np.where(q<=.0031308,q*12.92,1.055*q**(1/2.4)-.055)*255*(b[...,3:]>.37); side=len(mk); l=mk.max(-1); S=np.array([(1-(a+b)/4,a/4,b/4) for a in range(5) for b in range(5-a)]); uv=z['UV'][F]; x=np.clip(np.einsum('sc,tcd->tsd',S,uv)*side,0,side-1).astype(int); lit=l[x[...,1],x[...,0]]; hot=np.flatnonzero((lit>GLOWMIN).any(1))
             if len(hot): gl.append((p,z,hot,mk,l))
     c=None
     for g in gl: c=glow(w,[g],write)
