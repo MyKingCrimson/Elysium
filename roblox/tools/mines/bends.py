@@ -23,7 +23,7 @@ GALLERY = legs((0, 0, 0), 0, [(22, 74), (19, -82), (20, -76), (19, 84), (20, 78)
 RUN = legs((0, 0, 0), 0, [(28, 13), (26, -13), (26, 0)], [(0, 0), (300, 0)])
 NECK = np.array([V(80, -94, -116), V(92, -94, -117), V(104, -95, -113), V(118, -99, -99), V(132, -106, -84), V(146, -115, -70), V(157, -124, -57), V(165, -131, -55), V(168, -141, -56), V(168, -152, -56)])
 AME = np.array([V(-72, -156, 35), V(-64, -156, 34.6), V(-55, -155, 33.5), V(-47, -149, 32), V(-43, -139, 30), V(-46, -127, 27), V(-54, -115, 24), V(-62, -103, 20.5), V(-65, -90, 17), V(-62, -77, 13.5), V(-55, -65, 10.5), V(-49, -53, 8), V(-49, -40, 5.5), V(-53, -28, 3.5), V(-54, -16, 1.8), V(-48, -6, 0.6), V(-37, -1, 0.2), V(-28, 0, 0), V(-14, 0, 0), V(-4, 0, 0)])      # from the end of the standing entrance down into the ridge, to the crack
-RUBY = np.array([V(*p) for p in ((-120, -86, 66), (-120, -76, 65.4), (-126, -62, 61.5), (-140, -48, 56), (-158, -42, 50.5), (-174, -32, 45), (-182, -16, 39.5), (-178, 2, 34), (-167, 14, 29.5), (-160, 29, 24.5), (-148, 41, 19.5), (-133, 42, 15), (-124, 32, 11), (-125, 18, 7), (-123, 6, 3.4), (-115, 2.4, 1.2), (-108, 3, 0), (-100, 4.6, 0), (-94, 4.4, 0))])      # from the end of the standing entrance down to the foot of the crack
+RUBY = np.array([V(*p) for p in ((-120, -86, 66), (-120, -74, 65), (-124, -62, 61.6), (-133, -51, 57.4), (-146, -43, 52.8), (-160, -36, 48.2), (-172, -26, 43.6), (-179, -12, 38.9), (-180, 4, 34), (-174, 18, 29.4), (-163, 28, 24.9), (-149, 33, 20.4), (-135, 31, 16.1), (-126, 23, 12.4), (-123, 12, 8.8), (-120, 5, 6), (-114, 2.6, 2.6), (-108, 3, .4), (-100, 4.6, 0), (-94, 4.4, 0))])      # from the end of the standing entrance down to the foot of the crack
 SLOPE = np.array([V(*p) for p in ((-58, -57, 54.5), (-58, -44, 53.5), (-60, -30, 50.5), (-68, -14, 45), (-82, -2, 39), (-98, 2, 33.5), (-114, -1, 28), (-128, -9, 22), (-138, -20, 16.5), (-143, -33, 11), (-144, -42, 7), (-139, -48, 3.5), (-131, -47, 1.2), (-124, -41, .2), (-117, -36, 0), (-111, -34.7, 0))])      # the Delve's rails, from the end of the passage behind Hearthholm's mine door down to the old tunnel
 MOUTH = np.array([V(30, -42, -190), V(30, -56, -190), V(31, -70, -190.6), V(32, -82, -192), V(32, -92, -192)])
 
@@ -32,19 +32,22 @@ def fine(P, st=.7):
     s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; u = np.linspace(0, s[-1], int(s[-1] / st) + 1); return np.stack([np.interp(u, s, P[:, k]) for k in range(3)], 1), u
 
 
-def tube(P, w, h, seed=5, ends=(1, 1), st=1.):
+def tube(P, w, h, seed=5, ends=(1, 1), st=1., beds=False):
     """a way broken into the rock: w (half) and h wide and high, numbers or [(studs along, value)]"""
     from scipy.spatial import cKDTree; from scipy.ndimage import gaussian_filter; from skimage.measure import marching_cubes
     L, u = fine(P); lo, hi = L.min(0) - [16, 16, 6], L.max(0) + [16, 16, 26]; X, Y, Z = [np.arange(a, b, st) for a, b in zip(lo, hi)]; x, y, z = np.meshgrid(X, Y, Z, indexing='ij')
     dd, i = cKDTree(L * [1, 1, .6]).query(np.stack([x, y, (z - 1.5) * .6], -1), workers=4); q = L[i]; s = u[i]; f = lambda k: np.interp(s, *zip(*k)) if isinstance(k, list) else k; W, H = f(w), f(h)
     T = np.gradient(L, axis=0); T /= np.linalg.norm(T[:, :2], axis=1)[:, None] + 1e-9; al = ((x - q[..., 0]) * T[i, 0] + (y - q[..., 1]) * T[i, 1]); lat = np.hypot(x - q[..., 0], y - q[..., 1]); dz = z - q[..., 2]
-    d = np.maximum(np.maximum(lat - W - .35 * np.sin(x * .5 + y * .4 + z * .7) + np.maximum(0, dz - H * .5) * .6, dz - H - .5 * np.sin(x * .4 + y * .3)), -dz); amp = np.where(dz < 1.3, .13, .85)
+    d = np.maximum(np.maximum(lat - W - .35 * np.sin(x * .5 + y * .4 + z * .7) + np.maximum(0, dz - H * .5) * (.25 if beds else .6), dz - H - .5 * np.sin(x * .4 + y * .3)), -dz); amp = np.where(dz < 1.3, .13, .85)
     for e, k, sg in ((ends[0], 0, -1), (ends[1], len(L) - 1, 1)):                     # an open end is cut straight across
         if e: n = T[k] * [1, 1, 0]; o = ((x - L[k][0]) * n[0] + (y - L[k][1]) * n[1]) * sg; m = np.abs(s - u[k]) < 14; d = np.where(m, np.maximum(d, o + .01), d); amp = np.where(m & (np.abs(o) < 1.2), 0, amp)
     I = np.argwhere(np.abs(d) < 5); p = np.stack([X[I[:, 0]], Y[I[:, 1]], Z[I[:, 2]]], -1); g = np.random.default_rng(seed); out = np.zeros(len(p)); wob = np.stack([np.sin(p[:, 1] * .21 + p[:, 2] * .13), np.sin(p[:, 2] * .19 + p[:, 0] * .17), np.sin(p[:, 0] * .23 + p[:, 1] * .11)], -1); a, b = p.min(0) - 4, p.max(0) + 4
     for sz, k in (((13, 13, 7), 1.), ((7, 7, 4.4), .7), ((4, 4, 2.7), .34)):
         n = int(np.prod(b - a) / np.prod(sz)); C = g.uniform(a, b, (n, 3)) / sz; e, j = cKDTree(C).query((p + wob) / sz, k=2, workers=4); o = g.uniform(-.32, 1, n); R = g.normal(0, .24, (n, 3))
         A = o[j[:, 0]] + ((p / sz - C[j[:, 0]]) * R[j[:, 0]]).sum(-1); B = o[j[:, 1]] + ((p / sz - C[j[:, 1]]) * R[j[:, 1]]).sum(-1); t = ss(0, .05, e[:, 1] - e[:, 0]); out += k * (A * (.5 + .5 * t) + B * (.5 - .5 * t))
+    if beds:                                                                          # flat beds of stone, one a little further out than the next, each broken into blocks
+        c = np.cumsum(g.uniform(1.3, 3.6, 90)) + lo[2] - 6; k = np.searchsorted(c, p[:, 2] + .35 * np.sin(p[:, 0] * .11) + .3 * np.sin(p[:, 1] * .13)); a_ = g.uniform(0, 6.28, 91)[k]; j = np.floor((p[:, 0] * np.cos(a_) + p[:, 1] * np.sin(a_)) / g.uniform(5, 13, 91)[k]).astype(int)
+        out = .75 + g.uniform(-1, 1, 91)[k] * .75 + g.uniform(-1, 1, (91, 97))[k, j % 97] * .5 + (out - out.mean()) * .22
     d[tuple(I.T)] += (out - .75) * amp[tuple(I.T)]; g_ = gaussian_filter(d, .4); d = np.where(amp > .3, g_, d)
     v, f, _, _ = marching_cubes(d, 0.); v = v * st + lo; f = f[:, ::-1]                 # faces look into the way
     if ends != (1, 1) or True:                                                        # the straight cuts themselves are holes
@@ -172,10 +175,14 @@ if __name__ == '__main__':
             r_ = next(q for q in np.arange(9, 24, .5) if all(hull[int(17 + (q + e) * math.cos(a) + 160), int((q + e) * math.sin(a) + 160)] > 40 for e in (0, 1, 2, 3))) + 2.6; c = V(17 + r_ * math.cos(a), r_ * math.sin(a), 0); w = g.uniform(1.5, 2.5); d = V(-math.sin(a), math.cos(a), g.uniform(-.12, .12)); c[2] = fit.ground(c[:1], c[1:2])[0] + g.uniform(.2, .7); D.beam(B, c - d * w, c + d * w, g.uniform(1.7, 2.6), g.uniform(1.8, 3.2), t=D.tint(.9, .12), c=.3, seg=2)
         T['nold'] = B.arr(); np.savez(f'{WORK}/d/out/static_neck.npz', **{f'{k}|{i}': a for k, b in T.items() for i, a in enumerate(b)}); json.dump([q['p'] for q in lamps], open(f'{WORK}/d/out/neck.json', 'w'))
     elif what == 'ruby':
-        v, f = tube(RUBY, [(0, 5.), (30, 4.6), (190, 4.3), (999, 3.4)], [(0, 10.), (150, 9.5), (215, 12.), (999, 24.)], seed=12, ends=(1, 1)); sight(v, f, RUBY); join('ru', (v, f), only=lambda p: p[..., 0] > -107.)
-        sys.path.insert(0, f'{WORK}/coal'); import delve as D; from mathutils import Vector as Q; from mathutils.bvhtree import BVHTree; tr = BVHTree.FromPolygons(v.tolist(), f.tolist()); L, u = fine(RUBY, .5); T = dict(nwood=D.Bag(), niron=D.Bag()); lights = []
-        for s_, k in ((22, 1), (72, -1), (122, 1), (172, -1), (222, 1), (244, -1)):     # lamps on brackets, the last two in the foot of the crack
-            j = int(s_ / u[-1] * (len(L) - 1)); d = (L[j + 1] - L[j]) * [1, 1, 0]; d /= np.linalg.norm(d); n = V(-d[1], d[0], 0) * k; h = tr.ray_cast(Q(L[j] + [0, 0, 6.6]), Q(n), 30); q = np.array(h[0]); D.beam(T['nwood'], q + n * .8, q - n * 1.6, .32, .32, t=(.62, .54, .44)); q = q - n * 1.4 - [0, 0, 1.15]; lights.append(q.round(2).tolist())
+        v, f = tube(RUBY, [(0, 6.2), (200, 5.8), (225, 5.4), (999, 3.8)], [(0, 11.5), (205, 11.), (999, 24.)], seed=12, ends=(1, 1), beds=True); sight(v, f, RUBY); join('ru', (v, f), only=lambda p: p[..., 0] > -107.)
+        sys.path.insert(0, f'{WORK}/coal'); import delve as D; L, u = fine(RUBY, .5); T = dict(nwood=D.Bag(), niron=D.Bag()); lights = []; at = lambda s: np.array([np.interp(s, u, L[:, k]) for k in range(3)])
+        for i, s_ in enumerate((2, 27, 52, 77, 102, 127, 152, 177, 202, 226)):             # timber sets, every second one carries a lamp under its beam
+            p = at(s_); d = at(s_ + .6) - at(s_ - .6); d[2] = 0; d /= np.linalg.norm(d); n = V(-d[1], d[0], 0); w = 4.7; h = 9.; t = lambda: D.tint(.8, .14, (.98, .93, .86))
+            for k in (-1, 1): D.beam(T['nwood'], p + n * w * k - V(0, 0, .6), p + n * (w - .35) * k + V(0, 0, h), .95, .95, t=t()); D.beam(T['nwood'], p + n * (w - .3) * k + V(0, 0, h - 2.6), p + n * (w - 2.6) * k + V(0, 0, h - .1), .5, .5, t=t())
+            D.beam(T['nwood'], p - n * (w + .9) + V(0, 0, h + .45), p + n * (w + .9) + V(0, 0, h + .45), 1.05, 1.05, t=t())
+            if i % 2 and i != 9: continue
+            q = p + n * 1.9 * (1 if i % 4 else -1) + V(0, 0, h - 1.55); D.beam(T['niron'], q + V(0, 0, 1.2), q + V(0, 0, 1.9), .1, .1, (1, 0, 0), (1, 1, 1), seg=1, c=.01); lights.append(q.round(2).tolist())
             D.lathe(T['niron'], q + V(0, 0, .62), [(.5, 0), (.42, .12), (.08, .45), (.05, .7)], 8, (1, 1, 1)); D.lathe(T['niron'], q - V(0, 0, .75), [(.0, 0), (.5, .0), (.5, .14), (.4, .16)], 8, (1, 1, 1)); cage(D, T['niron'], q)
         np.savez(f'{WORK}/ru/out/static_neck.npz', **{f'{k}|{i}': a for k, b in T.items() for i, a in enumerate(b.arr())}); json.dump(lights, open(f'{WORK}/ru/out/neck.json', 'w'))
     elif what == 'mouth': join('coal', tube(MOUTH, 5.8, 10., seed=7))

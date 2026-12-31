@@ -57,6 +57,8 @@ for site, list in pairs(PARTS) do
 				local stone = s.own == "MineRock" and mat ~= "CoalFace" and look.stone
 				if stone and MaterialService:FindFirstChild(stone, true) then
 					p.MaterialVariant, p.Color = stone, rgb(look.tint)
+				elseif mat == "Floor" and look.ground then
+					p.Material = Enum.Material[look.ground] -- a floor of its own kind, plain Roblox sand in the Ruby Cave
 				elseif s.own and MaterialService:FindFirstChild(s.own, true) then
 					p.MaterialVariant = s.own
 					if s.tint then p.Color = rgb(s.tint) end

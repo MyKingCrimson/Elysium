@@ -152,6 +152,9 @@ def run(name):
     if K.get('flip'): vn, fn, f = -vn, -fn, f[:, ::-1]
     ao = occlusion(tr, v, vn); c = v[f].mean(1)
     floor = (fn[:, 2] > .74) & (tw.query(c)[0] < K.get('floor', 60)); 
+    if K.get('shelf'):                                                                  # small shelves in a wall are rock, only a real floor is floor
+        from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components; i_ = np.where(floor)[0]; k_ = np.repeat(np.arange(len(i_)), 3); lab = connected_components(coo_matrix((np.ones(len(k_)), (k_, len(i_) + f[i_].ravel())), (len(i_) + len(v),) * 2), directed=False)[1][:len(i_)]
+        ar = np.linalg.norm(np.cross(v[f[i_, 1]] - v[f[i_, 0]], v[f[i_, 2]] - v[f[i_, 0]]), axis=1) / 2; a_ = np.bincount(lab, ar)[lab]; near_ = np.zeros(lab.max() + 1, bool); np.logical_or.at(near_, lab, np.abs(tw.query(c[i_])[0]) < 2.5); floor[i_] = (a_ > K['shelf']) & near_[lab]
     tone = .90 + .20 * noise(v * [1, 1, 1.7], 11.) - .05 + .06 * noise(v, 3.1, 2)
     shade = (.42 + .58 * np.clip((ao - .12) / .62, 0, 1) ** .8) * tone
     col = np.repeat(shade[:, None], 3, 1)

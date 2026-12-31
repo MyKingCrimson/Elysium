@@ -10,8 +10,9 @@ col = lambda k: [((q / 255 + .055) / 1.055) ** 2.4 for q in k] + [1]
 LOOK = dict(Rock=('rock', L['rock'], .9), Floor=('floor_soft', L['floor'], .85), Land=('rock', L['rock'], 1), Turf=('turf', [84, 92, 56], 1), Timber=('wood*', L['timber'], .8), OldStone=('old*', [150, 150, 146], .85), Stone=('old*', [150, 146, 140], .9), Brick=('old*', [150, 96, 72], .9),
     Iron=(0, [92, 92, 96], .45, 1), Rope=(0, [255, 255, 255], 1), CoalLump=(0, [34, 34, 38], .35), LeadBar=(0, [110, 116, 128], .5, 1), CopperOre=(0, [255] * 3, .38, 1), LeadOre=(0, [255] * 3, .5, 1), SilverOre=(0, [255] * 3, .3, 1), silver=(0, [190, 200, 212], .3, 1), GreatSeam=(0, [255] * 3, .25, 1),
     Crystal=(0, [255] * 3, .15), CrystalGlow=(0, [255] * 3, .15, 0, .25), Heart=(0, [255, 190, 120], .2, 0, 6), Bronze=(0, [128, 96, 52], .4, 1), Root=(0, [255] * 3, .8), Bark=(0, [200, 196, 188], .8), Foliage=(0, [120, 150, 90], .8), FoliageGlow=(0, [255] * 3, .8, 0, .5), MushStem=(0, [255] * 3, .7), MushCap=(0, [255] * 3, .5), MushGill=(0, [62, 128, 104], .7, 0, .7))
-WS = '/mnt/project-files/world-surfaces/'; STONE = dict(MineRockWarm='mine_a', MineRockRed='ruby_a', MineRockSea='sea_a')      # '=' the picture brings its own colour: (file, studs a tile is wide, 0 = by its own place on the piece)
-if L.get('stone'): LOOK['Rock'] = LOOK['Land'] = (('=', WS + f'rock-v3/textures/{STONE[L["stone"]]}_Color.png', 20), L['tint'], .9)
+WS = '/mnt/project-files/world-surfaces/'; STONE = dict(MineRockWarm='mine_a', MineRockRed=None, MineRockSea='sea_a')      # '=' the picture brings its own colour: (file, studs a tile is wide, 0 = by its own place on the piece)
+if L.get('stone'): LOOK['Rock'] = LOOK['Land'] = (('=', (WS + f'rock-v3/textures/{STONE[L["stone"]]}_Color.png' if STONE[L['stone']] else f'/mnt/project-files/mines/upload/{L["stone"]}_Color.png'), 20), L['tint'], .9)
+if L.get('ground'): LOOK['Floor'] = (0, L['floor'], .95)
 LOOK['Timber'] = (('=', WS + 'rock-v3/textures/beams_Color.png', 0), [255] * 3, .8); LOOK['Root'] = (('=', WS + 'orchard/color/apple_bark.png', 9), [255] * 3, .9)
 FOG = [float(q) for q in os.environ['FOG'].split(',')] if 'FOG' in os.environ else None     # FOG=r,g,b,studs  mist colour and the distance at which two thirds are gone
 for m in bpy.data.materials:

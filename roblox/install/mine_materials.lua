@@ -5,7 +5,7 @@ local IDS = { -- colour, normal
 	MineRock = { "", "", base = "Rock", studs = 22 },
 	MineFloor = { "", "", base = "Ground", studs = 11 },
 	MineRockWarm = { "", "", base = "Rock", studs = 20 }, -- mine_a: Delve, Lead, Coal
-	MineRockRed = { "", "", base = "Rock", studs = 20 }, -- ruby_a
+	MineRockRed = { "", "", base = "Rock", studs = 20 }, -- mines/upload: own red sandstone, instead of the soft ruby_a
 	MineRockSea = { "", "", base = "Rock", studs = 20 }, -- sea_a: the ways down
 	MineBark = { "104455012121123", "89788648651100", base = "Wood", studs = 9 }, -- the orchard's bark, uploaded before
 	MineOldStone = { "", "", base = "Slate", studs = 10 },
