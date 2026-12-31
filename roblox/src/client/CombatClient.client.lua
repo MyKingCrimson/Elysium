@@ -992,6 +992,8 @@ RunService.Heartbeat:Connect(function(dt)
 	local d = dashMove
 	if d then
 		local def = d.def
+		local reach = d.reach or def.dist * (char:GetAttribute("DashMul") or 1) -- shorter on a wounded leg; the same to the end of this dash
+		d.reach = reach
 		local frame = (t - d.t0) * FPS
 		local u = math.clamp(frame / def.frames, 0, 1)
 		if def.teleportAt then
@@ -999,15 +1001,15 @@ RunService.Heartbeat:Connect(function(dt)
 			if not d.teleported and frame >= def.teleportAt then
 				d.teleported = true
 				rayParams.FilterDescendantsInstances = { char }
-				local hit = workspace:Raycast(root.Position, d.dir * (def.dist + 1.5), rayParams)
-				local dist = hit and math.max(0, hit.Distance - 1.5) or def.dist
+				local hit = workspace:Raycast(root.Position, d.dir * (reach + 1.5), rayParams)
+				local dist = hit and math.max(0, hit.Distance - 1.5) or reach
 				local from = root.Position
 				root.CFrame = root.CFrame + d.dir * dist
 				blinkFx(from, root.Position)
 			end
 		else
 			local s = CLIPS.track(ACFG.Dash.Curve, u)
-			add += d.dir * ((s - d.last) * def.dist)
+			add += d.dir * ((s - d.last) * reach)
 			d.last = s
 		end
 		if u >= 1 then

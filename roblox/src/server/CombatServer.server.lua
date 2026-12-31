@@ -359,6 +359,7 @@ local function register(char, player)
 
 	char:GetAttributeChangedSignal("CarrySlow"):Connect(function() updateSpeed(f) end)
 	char:GetAttributeChangedSignal("MoveMul"):Connect(function() updateSpeed(f) end) -- [ElysiumFight]
+	char:GetAttributeChangedSignal("SprintMul"):Connect(function() updateSpeed(f) end)
 	char:GetAttributeChangedSignal("NoSprint"):Connect(function() updateSpeed(f) end)
 	char:GetAttributeChangedSignal("SkillRunMul"):Connect(function() updateSpeed(f) end) -- [ElysiumSkills] Dexterity run speed
 	char:GetAttributeChangedSignal("HeldMul"):Connect(function() updateSpeed(f) end) -- [ElysiumCreatures]
@@ -406,6 +407,7 @@ function updateSpeed(f)
 		local speed = math.max(4, (f.walkSpeed or (w and w.WalkSpeed) or CFG.WalkSpeed) * (f.char:GetAttribute("MoveMul") or 1) * (f.char:GetAttribute("SkillRunMul") or 1) -- [ElysiumFight] hurt legs, [ElysiumSkills] Dexterity
 			+ ((f.sprinting and s == "idle" and not f.char:GetAttribute("NoSprint")) and CFG.SprintBonus or 0)
 			- (f.char:GetAttribute("CarrySlow") or 0)) -- set by GameServer when over the carry limit
+		if f.sprinting and s == "idle" then speed *= f.char:GetAttribute("SprintMul") or 1 end -- a wounded leg
 		if f.atk and not f.atk.freed then speed *= ACFG.Input.AttackMove end
 		speed *= f.char:GetAttribute("HeldMul") or 1 -- [ElysiumCreatures] something sits on its back
 		speed *= f.char:GetAttribute("CastMoveMul") or 1 -- [ElysiumMagic] set by MagicService while a spell is being cast
@@ -639,6 +641,7 @@ end
 -- Resolving one hit. th = the moment the weapon met the target.
 ---------------------------------------------------------------------------
 local HEAVY_KIND = { heavy = true, finisher = true, skill = true, air = true }
+local WOUNDS = { heavy = "Heavy", air = "Heavy", skill = "Critical", finisher = "Ending" } -- the blows that may wound a limb (LimbData.CFG.Wound); the end of a light string too
 local function legacyKind(kind) return (kind == "heavy" or kind == "skill") and "Heavy" or "Light" end
 
 local function facing(target, attacker, arc)
@@ -683,6 +686,7 @@ local function resolveHit(attacker, target, a, th)
 		local window = ((target.parryFrames or P.Window) + (tdef.ParryBonus or (tset and tset.ParryBonus) or 0)) * (HEAVY_KIND[kind] and P.HeavyWindowMul or 1) / FPS
 		if th >= target.parryAt and th <= target.parryAt + window and facing(target, attacker, P.Arc) then
 			flash(target, "Parry")
+			LIMBS.fought(target.char) LIMBS.fought(attacker.char)
 			target.poise = math.min(CFG.MaxPoise, target.poise + P.PoiseRefund)
 			-- the riposte window: the parrier is free at once
 			target.blocking, target.parryAt = false, nil
@@ -711,12 +715,12 @@ local function resolveHit(attacker, target, a, th)
 	if target.blocking and th >= (target.parryAt or target.blockFrom) and facing(target, attacker, B.Arc) then
 		local heavy = HEAVY_KIND[kind] == true
 		applyDamage(target, atk.Damage * a.dmgMul * B.Chip, attacker, atk)
-		if not target.unhurt then LIMBS.hit(target.char, attacker.char, atk, lk, 1, true) end -- [ElysiumFight]
+		LIMBS.fought(target.char) LIMBS.fought(attacker.char) -- a blocked blow never wounds, it only keeps the fight going
 		send("Blocked", target.char, attacker.char, heavy, ACFG.Feel.HitStop.block, a.hits[target])
 		if a.creature then struck:Fire(attacker.char, target.char, a.creature, "blocked") end
 		hitStop(a, ACFG.Feel.HitStop.block, attacker)
 		target.resolve = math.max(0, target.resolve - atk.Poise * B.StaminaPerPoise)
-		local broke = damagePoise(target, atk.Poise)
+		local broke = damagePoise(target, atk.Poise * (target.char:GetAttribute("GuardCostMul") or 1)) -- a hurt left arm holds the guard badly
 		if (broke or target.resolve <= 0) and target.state ~= "downed" then
 			-- guard break: poise or stamina ran out
 			target.guardBrokenUntil = t + B.GuardBreakStun
@@ -732,11 +736,11 @@ local function resolveHit(attacker, target, a, th)
 	end
 	-- CLEAN HIT
 	local grounded = target.state == "knockdown"
-	local dmg = atk.Damage * a.dmgMul
+	local dmg = atk.Damage * a.dmgMul * (attacker.char:GetAttribute("HurtDamageMul") or 1) -- a hurt right arm strikes weaker
 	if t < target.guardBrokenUntil then dmg *= B.GuardBreakBonus end
 	if grounded then dmg *= ACFG.React.GroundedDamage end
 	applyDamage(target, dmg, attacker, atk)
-	local region = target.unhurt and "Torso" or LIMBS.hit(target.char, attacker.char, atk, lk, 1, false) -- [ElysiumFight]
+	local region = target.unhurt and "Torso" or LIMBS.hit(target.char, attacker.char, atk, a.ends and "Ending" or WOUNDS[kind]) -- [ElysiumFight]
 	local reaction = "flinch"
 	if target.state ~= "downed" and target.state ~= "dead" then
 		-- super armour: an armoured wind-up, a shoulder charge, or stagger immunity
@@ -768,10 +772,10 @@ local function resolveHit(attacker, target, a, th)
 			send("Pushed", target.char, attacker.char)
 		elseif HEAVY_KIND[kind] or kind == "sprint" or (move and move.knockdown) then
 			reaction = "stagger"
-			stun(target, ACFG.React.Stagger * (target.char:GetAttribute("StunMul") or 1), "Stunned", "stagger", dir)
+			stun(target, ACFG.React.Stagger, "Stunned", "stagger", dir)
 			push(target, dir, ACFG.React.StaggerPush.dist, ACFG.React.StaggerPush.frames)
 		else
-			stun(target, ACFG.React.Flinch * (target.char:GetAttribute("StunMul") or 1), "Stunned", "flinch", dir) -- [ElysiumFight]
+			stun(target, ACFG.React.Flinch, "Stunned", "flinch", dir) -- [ElysiumFight]
 		end
 	end
 	local stop = ACFG.Feel.HitStop[kind] or ACFG.Feel.HitStop.light
@@ -1062,10 +1066,9 @@ function attack(f, kind)
 	end
 	local move = MOVESETS.move(set, slot, index)
 	if not move then return false end
-	-- numbers of the move on this weapon, then slowed by hurt arms and sped by Dexterity
+	-- numbers of the move on this weapon, sped by Dexterity. A wound never changes them
 	local base = MOVESETS.attackOf(wdef, move)
-	local atk = LIMBS.scaleAttack(f.char, base)
-	atk = skillsCall(SKILLS.scaleAttack, nil, f, atk) or atk -- [ElysiumSkills] DEX attack speed
+	local atk = skillsCall(SKILLS.scaleAttack, nil, f, base) or base -- [ElysiumSkills] DEX attack speed
 	if f.resolve < atk.Cost then return false end
 	-- speed changes play the same clip faster or slower; startup never drops below the kind's floor
 	local range = ACFG.Frames[move.kind]
@@ -1089,6 +1092,7 @@ function attack(f, kind)
 	local a = {
 		move = move, clip = clip, atk = atk, kind = move.kind, slot = slot, wdef = wdef, set = set, rig = rig,
 		t0 = t, rate = rate, hits = {}, lastFrame = 0, dmgMul = 1, charge = 0,
+		ends = slot == "Light" and (index >= set.Chain or BOXES.opens(f.weapon, index + 1, set.Chain)) or nil, -- the last blow of a string
 		canCharge = move.charge ~= nil and clip.marks.ChargeAt ~= nil,
 		unseen = slot == "Air" and not airborne(f) or nil,
 	}
@@ -1364,7 +1368,7 @@ local function stepDash(f, t, dt)
 	-- NPCs: the server moves the body along the dash curve
 	if not f.player then
 		local u0, u1 = math.clamp((frame - dt * FPS) / def.frames, 0, 1), math.clamp(frame / def.frames, 0, 1)
-		local step = (CLIPS.track(ACFG.Dash.Curve, u1) - CLIPS.track(ACFG.Dash.Curve, u0)) * def.dist
+		local step = (CLIPS.track(ACFG.Dash.Curve, u1) - CLIPS.track(ACFG.Dash.Curve, u0)) * def.dist * (f.char:GetAttribute("DashMul") or 1)
 		nudge(f, d.dir, step)
 	end
 	local bump = def.bump
@@ -1477,7 +1481,7 @@ RunService.Heartbeat:Connect(function(dt)
 			end
 			-- resources
 			if f.state ~= "downed" and f.state ~= "dead" then
-				f.resolve = math.min(CFG.MaxResolve, f.resolve + CFG.ResolveRegen * (char:GetAttribute("ResolveRegenMul") or 1) * (char:GetAttribute("SkillResolveMul") or 1) * dt) -- [ElysiumFight] [ElysiumSkills]
+				f.resolve = math.min(CFG.MaxResolve, f.resolve + CFG.ResolveRegen * (char:GetAttribute("SkillResolveMul") or 1) * dt) -- [ElysiumFight] [ElysiumSkills]
 				if not f.blocking and t >= f.poiseRegenAt then
 					f.poise = math.min(CFG.MaxPoise, f.poise + CFG.PoiseRegen * (char:GetAttribute("PoiseRegenMul") or 1) * dt) -- [ElysiumFight]
 				end
