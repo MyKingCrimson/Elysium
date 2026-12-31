@@ -156,7 +156,8 @@ function J.camera(dt)
 	if lock then framed(dt) end
 	if reduced() then kick, fovKick = 0, 0 return end
 	if kick > 0.001 then
-		cam.CFrame = cam.CFrame * CFrame.Angles(math.rad(kick), 0, 0)
+		-- the pitch kick only when framed: the free camera keeps last frame's look, so a kick there would add up
+		if lock then cam.CFrame = cam.CFrame * CFrame.Angles(math.rad(kick), 0, 0) end
 		kick = kick * math.exp(-dt * cfg().KickSettle)
 	end
 	if fovKick > 0.01 then
@@ -331,6 +332,7 @@ end)
 
 function J.hud(active)
 	local h = buildHud()
+	player:SetAttribute("Mining", active ~= nil) -- the combat client leaves left and right click alone while this is set
 	if active then J.lock(active.vein) else J.unlock() end
 	if not active then
 		h.frame.Visible = false

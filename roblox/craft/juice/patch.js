@@ -310,7 +310,12 @@ P['CraftClient.lua'] = (s, f) => {
 	// the soft spot: theme colours and a closing ring
 	s = block(s, 'local function makeMarker(r)', 'local mg = UI.panel(', 'local function makeMarker(r)\n\treturn JUICE.marker(r) -- [MiningJuice]\nend\n\n-- minigame HUD: hp bar and combo\n', f);
 	s = after(s, '\t\t\tactive.marker.CFrame = CFrame.new(wpos)\n', '\t\t\tJUICE.frame(active.marker, active.spot, serverNow(), active.combo) -- [MiningJuice]\n', f);
-	s = before(s, '\tif camShake > 0 then\n\t\tlocal cam = workspace.CurrentCamera', '\tJUICE.camera(dt) -- [MiningJuice]\n', f);
+	if (s.includes('RunService:BindToRenderStep("ElysiumMiningShake",')) {
+		// newer client: the shake has its own render steps; the minigame camera runs between Roblox's camera and the shake
+		s = before(s, 'RunService:BindToRenderStep("ElysiumMiningShake",', '-- [MiningJuice] the framed camera and its kicks: after Roblox\'s camera, before the shake\nRunService:BindToRenderStep("ElysiumMiningJuiceCamera", Enum.RenderPriority.Camera.Value + 3, function(dt) JUICE.camera(dt) end)\n\n', f);
+	} else {
+		s = before(s, '\tif camShake > 0 then\n\t\tlocal cam = workspace.CurrentCamera', '\tJUICE.camera(dt) -- [MiningJuice]\n', f);
+	}
 	s = rep(s, 'hl.FillColor = Color3.fromHex("#ffe3a0")', 'hl.FillColor = UI.Color.Ink -- [MiningJuice] no gold', f);
 	// the strike carries its own time (the server checks it)
 	s = rep(s, 'craftEvent:FireServer("MineHit", vein, point)', 'craftEvent:FireServer("MineHit", vein, point, serverNow()) -- [MiningJuice]', f);
