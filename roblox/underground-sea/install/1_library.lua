@@ -750,7 +750,8 @@ local SURFACES = { "ash", "band", "band_foot", "basalt", "basalt_foot", "copper"
 }
 local BOTH = { ["Anchor"] = true, ["Anvil"] = true, ["Awning1"] = true, ["Awning2"] = true, ["Awning3"] = true, ["Barrel"] = true, ["Basin1"] = true, ["Basin2"] = true, ["Basin3"] = true, ["Basin4"] = true, ["Birds"] = true, ["Bollard"] = true, ["BottleLamp"] = true, ["Bush"] = true, ["ChainDown"] = true, ["ChainEnd"] = true, ["ChainHut"] = true, ["ChartRoomOne"] = true, ["ChartTable"] = true, ["ClearIce"] = true, ["ClimberBasket"] = true, ["ColourMast"] = true, ["CrewChest"] = true, ["CrowsNest"] = true, ["Deck"] = true, ["Drape"] = true, ["Fang"] = true, ["Fern"] = true, ["Flight"] = true, ["FlightLeft"] = true, ["ForgeHall"] = true, ["GlassTeeth1"] = true, ["GlassTeeth2"] = true, ["GlassTeeth3"] = true, ["GreasePot"] = true, ["GreatChain"] = true, ["GreatShackle"] = true, ["HangRock1"] = true, ["Heap1"] = true, ["Heap2"] = true, ["Heap3"] = true, ["Hearth"] = true, ["HearthRing"] = true, ["HouseCrookedOne"] = true, ["HouseHullDark"] = true, ["HouseHullOne"] = true, ["HouseHungOne"] = true, ["HouseLoftDark"] = true, ["HouseLoftOne"] = true, ["HouseNarrowDark"] = true, ["HouseNarrowOne"] = true, ["HouseSailDark"] = true, ["HouseSailOne"] = true, ["HouseStoreDark"] = true, ["HouseStoreOne"] = true, ["HouseTallOne"] = true, ["HullRibs"] = true, ["LavaRun1"] = true, ["LavaRun2"] = true, ["Lime1"] = true, ["Lime2"] = true, ["Lime3"] = true, ["Lime4"] = true, ["Lobe1"] = true, ["Lobe2"] = true, ["Lobe3"] = true, ["Lookout"] = true, ["MastStair"] = true, ["MooringSail"] = true, ["OreCopper"] = true, ["OreIron"] = true, ["OreSilver"] = true, ["Pennant"] = true, ["PierBay"] = true, ["Plates"] = true, ["QuayBay"] = true, ["QuenchTub"] = true, ["Rail"] = true, ["Roost1"] = true, ["Roost2"] = true, ["Roost3"] = true, ["RopeCoil"] = true, ["RowBoat"] = true, ["Shingle"] = true, ["ShrineShelves"] = true, ["SilentBell"] = true, ["SilkEdge"] = true, ["Slide"] = true, ["SparRag"] = true, ["Stack"] = true, ["StillPool"] = true, ["SweptPlace"] = true, ["Tube"] = true, ["WarmRoom"] = true, ["Washing"] = true, ["WinchStage"] = true, ["WinchWheel"] = true, ["WreckRaft"] = true, ["hearth-spur.Stream"] = true, ["long-wall.Chain1"] = true, ["long-wall.Chain2"] = true, ["long-wall.Chain3"] = true, ["long-wall.Chain4"] = true, ["rope-harbour.BasaltBack"] = true, ["spine.AnchorChain"] = true
 }
-local NEON = { glow = { 255, 190, 120 }, lamp = { 255, 190, 120 }, green = { 120, 215, 130 }, flame = { 255, 120, 40 }, magma = { 255, 105, 30 }, ember = { 150, 52, 20 }, worm = { 52, 128, 118 }, wormdim = { 18, 52, 48 }, Glow = { 255, 190, 120 }, Pane = { 255, 170, 90 } }
+local NEON = { glow = { 255, 190, 120 }, lamp = { 255, 190, 120 }, green = { 120, 215, 130 }, flame = { 255, 120, 40 }, magma = { 255, 105, 30 }, ember = { 150, 52, 20 }, worm = { 52, 128, 118 }, wormdim = { 18, 52, 48 }, eyeglint = { 255, 100, 28 }, Glow = { 255, 190, 120 }, Pane = { 255, 170, 90 } }
+local SHINE = { core_fire = 2.2, holder_hot = 0.7 } -- how strong a surface glows where its picture says so
 local undo = _G.BelowUndo == true
 _G.BelowUndo = nil
 if undo then
@@ -778,6 +779,11 @@ for _, name in SURFACES do
 	if p then
 		p.Name, p.Anchored, p.Parent = name, true, plates
 		if not p:FindFirstChildOfClass("SurfaceAppearance") and p.TextureID == "" then table.insert(wrong, "surface without a picture: " .. name) end
+		local a = p:FindFirstChildOfClass("SurfaceAppearance")
+		if a and SHINE[name] then
+			local ok, mask = pcall(function() (a :: any).EmissiveStrength = SHINE[name] return (a :: any).EmissiveMaskContent end)
+			log(("%s glows: %s"):format(name, tostring(ok and mask ~= nil and mask ~= Content.none)))
+		end
 		filed += 1
 	elseif not plates:FindFirstChild(name) then table.insert(missing, "surface " .. name) end
 end

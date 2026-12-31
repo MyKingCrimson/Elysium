@@ -87,7 +87,17 @@ local LAY = [[
 29 0 0 0 0 1 0 0 0
 ]] -- piece, x, y, z, yaw, scale, tilt, lean, light (0 none, -1 a dark lamp, else its strength), 1 = belongs to what rises
 local SEA, WIDE, DEEP = -3000, 1600, 40
+local RING = nil -- a ring of water instead of a square: from, to, and how far the still dark surface reaches beyond
 local function flood(material) -- in blocks of 400, or the call is refused as too large
+	if RING then
+		for x = -RING[2] + 200, RING[2] - 200, 400 do for z = -RING[2] + 200, RING[2] - 200, 400 do
+			local d = math.sqrt(x * x + z * z)
+			if d > RING[1] and d < RING[2] then
+				workspace.Terrain:FillBlock(CFrame.new(ORIGIN.X + x, SEA - DEEP / 2, ORIGIN.Z + z), Vector3.new(400, DEEP, 400), material)
+			end
+		end end
+		return
+	end
 	local n = WIDE / 400
 	for i = 1, n do for k = 1, n do
 		workspace.Terrain:FillBlock(CFrame.new(ORIGIN.X + (i - 0.5 - n / 2) * 400, SEA - DEEP / 2, ORIGIN.Z + (k - 0.5 - n / 2) * 400), Vector3.new(400, DEEP, 400), material)
@@ -111,6 +121,10 @@ local bank, plates = lib.Pieces, lib.Surfaces
 local gone = {}
 for _, p in PIECES do if not bank:FindFirstChild(p) then table.insert(gone, p) end end
 assert(#gone == 0, "missing in the library: " .. table.concat(gone, ", "))
+local function lit(a): boolean -- has this surface a picture of where it glows?
+	local ok, mask = pcall(function() return a.EmissiveMaskContent end)
+	return ok and mask ~= nil and mask ~= Content.none
+end
 -- 2. the pieces of this island in its own skin, each made once
 local ready = {}
 for _, name in PIECES do
@@ -122,7 +136,13 @@ for _, name in PIECES do
 		local plate = plates:FindFirstChild(look)
 		if plate then
 			local a = plate:FindFirstChildOfClass("SurfaceAppearance")
-			if a then a:Clone().Parent = part else part.TextureID = plate.TextureID end
+			if a then
+				a:Clone().Parent = part
+				if look == "core_fire" and not lit(a) then -- the picture came in without its glow: plain glowing colour instead
+					part:FindFirstChildOfClass("SurfaceAppearance").Parent = nil
+					part.Material, part.Color = Enum.Material.Neon, Color3.fromRGB(255, 120, 40)
+				end
+			else part.TextureID = plate.TextureID end
 		elseif part.Material ~= Enum.Material.Neon and s ~= "Body" then
 			error("no surface " .. look .. " for " .. name)
 		end
@@ -201,7 +221,21 @@ for _, f in {  } do -- fires that belong to no lamp: x, y, z, range, green?
 	if f[4] * 10 > strongest then strongest, best = f[4] * 10, lamp end
 end
 if best then best.Shadows = true end -- the one light of the island that throws shadows
-for i = -1, 1, 2 do for k = -1, 1, 2 do -- the sea's floor, so that nobody falls out of the world
+local function slab(name, y, size, x, z, solid)
+	local p = Instance.new("Part")
+	p.Name, p.Anchored, p.CanTouch, p.CastShadow, p.CanCollide, p.CanQuery = name, true, false, false, solid, solid
+	p.Size, p.Color, p.Material = Vector3.new(size, 4, size), Color3.fromRGB(12, 7, 5), solid and Enum.Material.Slate or Enum.Material.Glass
+	p.Reflectance = solid and 0 or 0.12
+	p.CFrame = CFrame.new(ORIGIN.X + x, y, ORIGIN.Z + z)
+	p.Parent = model
+end
+if RING then -- the floor under the ring, and far off, where water is not loaded, its still surface
+	for x = -2400, 2400, 1600 do for z = -2400, 2400, 1600 do slab("SeaFloor", SEA - DEEP - 2, 1600, x, z, true) end end
+	local n = math.ceil(RING[3] / 1000)
+	for i = 1, n do for k = 1, n do slab("FarWater", SEA - 10, 2000, (i - 0.5 - n / 2) * 2000, (k - 0.5 - n / 2) * 2000, false) end end
+	model.ModelStreamingMode = Enum.ModelStreamingMode.PersistentPerPlayer -- BelowServer adds whoever is in the hall
+end
+for i = -1, RING and -2 or 1, 2 do for k = -1, 1, 2 do -- the sea's floor, so that nobody falls out of the world
 	local floor = Instance.new("Part")
 	floor.Name, floor.Anchored, floor.CanTouch, floor.CastShadow = "SeaFloor", true, false, false
 	floor.Size, floor.Color, floor.Material = Vector3.new(WIDE / 2, 4, WIDE / 2), Color3.fromRGB(8, 12, 14), Enum.Material.Slate

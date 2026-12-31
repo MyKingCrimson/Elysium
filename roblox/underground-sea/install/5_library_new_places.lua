@@ -267,7 +267,8 @@ local SURFACES = { "bell", "flute", "flute_foot", "hide", "hide_foot", "oldiron"
 }
 local BOTH = { ["BellLink"] = true, ["BendDark"] = true, ["Counter"] = true, ["Counterstone"] = true, ["Cradle"] = true, ["CradleBoom"] = true, ["DryLamp"] = true, ["FarColumn"] = true, ["FishLine"] = true, ["Garland"] = true, ["LampOne"] = true, ["Lamps1"] = true, ["Lamps2"] = true, ["LookPost"] = true, ["Mussels"] = true, ["NetRack"] = true, ["Pearls"] = true, ["Rag"] = true, ["RailArc"] = true, ["SalvorsHut"] = true, ["Scar"] = true, ["SeaChest"] = true, ["Shells"] = true, ["Shoal"] = true, ["SilkRack"] = true, ["SkinRope"] = true, ["SmokeHouse"] = true, ["SplitCollar"] = true, ["Striker"] = true, ["Stub1"] = true, ["Stub2"] = true, ["StuckDoor"] = true, ["Tangle"] = true, ["Vent"] = true, ["WardenStone"] = true, ["Weed"] = true, ["Worms1"] = true, ["Worms2"] = true, ["Yoke"] = true, ["bell-column.Crown1"] = true, ["bell-column.Crown2"] = true, ["bell-column.Shell1"] = true, ["bell-column.Shell2"] = true, ["bell-column.Shell3"] = true, ["bell-column.Shell4"] = true, ["bell-column.Shell5"] = true, ["bell-column.Shell6"] = true
 }
-local NEON = { glow = { 255, 190, 120 }, lamp = { 255, 190, 120 }, green = { 120, 215, 130 }, flame = { 255, 120, 40 }, magma = { 255, 105, 30 }, ember = { 150, 52, 20 }, worm = { 52, 128, 118 }, wormdim = { 18, 52, 48 }, Glow = { 255, 190, 120 }, Pane = { 255, 170, 90 } }
+local NEON = { glow = { 255, 190, 120 }, lamp = { 255, 190, 120 }, green = { 120, 215, 130 }, flame = { 255, 120, 40 }, magma = { 255, 105, 30 }, ember = { 150, 52, 20 }, worm = { 52, 128, 118 }, wormdim = { 18, 52, 48 }, eyeglint = { 255, 100, 28 }, Glow = { 255, 190, 120 }, Pane = { 255, 170, 90 } }
+local SHINE = { core_fire = 2.2, holder_hot = 0.7 } -- how strong a surface glows where its picture says so
 local undo = _G.BelowUndo == true
 _G.BelowUndo = nil
 if undo then
@@ -295,6 +296,11 @@ for _, name in SURFACES do
 	if p then
 		p.Name, p.Anchored, p.Parent = name, true, plates
 		if not p:FindFirstChildOfClass("SurfaceAppearance") and p.TextureID == "" then table.insert(wrong, "surface without a picture: " .. name) end
+		local a = p:FindFirstChildOfClass("SurfaceAppearance")
+		if a and SHINE[name] then
+			local ok, mask = pcall(function() (a :: any).EmissiveStrength = SHINE[name] return (a :: any).EmissiveMaskContent end)
+			log(("%s glows: %s"):format(name, tostring(ok and mask ~= nil and mask ~= Content.none)))
+		end
 		filed += 1
 	elseif not plates:FindFirstChild(name) then table.insert(missing, "surface " .. name) end
 end

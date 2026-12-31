@@ -33,6 +33,17 @@ do
 	end
 end
 
+-- the core's hall is wider than what is loaded round a player: whoever is in it gets all of it, and gives it back on leaving
+local inHall: { [Player]: boolean } = {}
+local function hall(player: Player, inside: boolean)
+	if (inHall[player] or false) == inside then return end
+	local all = workspace:FindFirstChild("Below")
+	local model = all and all:FindFirstChild("Below_" .. Below.Core.Island)
+	if not model or not model:IsA("Model") then return end
+	inHall[player] = inside or nil
+	if inside then model:AddPersistentPlayer(player) else model:RemovePersistentPlayer(player) end
+end
+
 local function put(player: Player, char: Model, at: CFrame)
 	pcall(function() player:RequestStreamAroundAsync(at.Position, 10) end) -- the island first, then the player
 	if char.Parent and player.Character == char then char:PivotTo(at) end
@@ -52,6 +63,7 @@ hook.OnInvoke = function(op, player, name)
 				end
 				if not char:GetAttribute("Below") then from[player] = char:GetPivot() end
 				char:SetAttribute("Below", name)
+				if name == Below.Core.Island then hall(player, true) end
 				put(player, char, CFrame.lookAt(place.arrive + Vector3.new(0, 5, 0), Vector3.new(place.look.X, place.arrive.Y + 5, place.look.Z)))
 				return { ok = true, msg = place.title }
 			end
@@ -70,19 +82,20 @@ hook.OnInvoke = function(op, player, name)
 	end
 	return { ok = false, msg = "Unknown." }
 end
-Players.PlayerRemoving:Connect(function(player) from[player] = nil end)
+Players.PlayerRemoving:Connect(function(player) from[player], inHall[player] = nil, nil end)
 
 while task.wait(0.5) do
 	if rising and os.clock() > nextAt then moveBack(not up) end
 	for _, player in Players:GetPlayers() do
 		local char = player.Character
 		local root = char and char:FindFirstChild("HumanoidRootPart")
+		if root then hall(player, root.Position.Y < Below.Core.Top) end
 		if root and root.Position.Y < Below.FallAt then
 			local name = char:GetAttribute("Below")
 			if not name then -- fell through the ground above: what the engine did at this height before
 				local human = char:FindFirstChildOfClass("Humanoid")
 				if human and human.Health > 0 then human.Health = 0 end
-			elseif root.Position.Y < Below.Sea - 60 then -- past the sea's floor: back to the nearest landing
+			elseif root.Position.Y < (inHall[player] and Below.Core.Sea or Below.Sea) - 60 then -- past the sea's floor: back to the nearest landing
 				local best, far = nil, math.huge
 				for _, place in Below.Islands do
 					local d = (place.arrive - root.Position).Magnitude

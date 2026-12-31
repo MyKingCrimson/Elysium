@@ -2,7 +2,7 @@ import bpy,json,glob,math,re,numpy as np,io,contextlib,sys
 from mathutils import Matrix,Vector
 from mathutils.bvhtree import BVHTree
 MESH={}
-for f in glob.glob('import/Below_*.glb')+glob.glob('/tmp/pk2/import/Below_*.glb'):
+for f in glob.glob('import/Below_*.glb')+glob.glob('/tmp/pk2/import/Below_*.glb')+glob.glob('/tmp/pk3/import/Below_*.glb'):
     if 'Surfaces' in f: continue
     for o in list(bpy.data.objects): bpy.data.objects.remove(o)
     with contextlib.redirect_stdout(io.StringIO()): bpy.ops.import_scene.gltf(filepath=f)
@@ -12,6 +12,7 @@ for f in glob.glob('import/Below_*.glb')+glob.glob('/tmp/pk2/import/Below_*.glb'
 T={}
 for f in ('res_files_0','res_files_1','res_props'): T.update(json.load(open(f+'.json')))
 [T.update(json.load(open(f'/tmp/pk2/res_files_{i}.json'))) for i in(0,1)]
+T.update(json.load(open('/tmp/pk3/res.json')))
 bad=[(n,len(MESH[n][1]),t['tris'],np.abs(np.ptp(MESH[n][0],axis=0)-t['size']).max()) for n,t in T.items() if len(MESH[n][1])!=t['tris'] or np.abs(np.ptp(MESH[n][0],axis=0)-t['size']).max()>.01]; print('files against table: wrong',len(bad),bad[:5])
 S={}
 for l in open('mock.out'):
@@ -22,7 +23,7 @@ for isle,L in S.items():
     V=[];F=[];n=0;tr=0;names=[]
     allV=0
     for nm,hit,a in L:
-        if nm in('SeaFloor','Fire','Root'): continue
+        if nm in('SeaFloor','FarWater','Fire','Root'): continue
         P,t=MESH[nm]; c=np.array(T[nm]['centre']); k=a[3:6].max()/max(T[nm]['size']); q=((P-c)*k)@a[6:15].reshape(3,3).T+a[:3]; tr+=len(t)
         allV+=len(P)
         if hit: V.append(q);F.append(t+n);n+=len(q);names+= [nm]*len(t)

@@ -10,6 +10,14 @@ return {
 		Density = 0.38, Haze = 1.6, Mist = Color3.fromRGB(30, 48, 57), MistFar = Color3.fromRGB(10, 17, 21),
 		Water = Color3.fromRGB(9, 18, 22),
 	},
+	Core = { -- the hall of the core, 3,400 under the sea: its own light, and all of it stays loaded for whoever is in it
+		Island = "CoreHall", Top = -4100, Sea = -6400,
+		Look = {
+			Ambient = Color3.fromRGB(58, 37, 25), Exposure = 0.1, Shine = 0.1,
+			Density = 0.24, Haze = 1.4, Mist = Color3.fromRGB(66, 36, 19), MistFar = Color3.fromRGB(28, 13, 7),
+			Water = Color3.fromRGB(20, 11, 7),
+		},
+	},
 	Rise = { Island = "BreathingWater", Depth = 150, Moves = 60, UpFor = 360, DownFor = 1980 }, -- the back: up every 40 minutes, for six
 	Roof = {
 		Height = -1560, -- the plane of the stars
@@ -40,5 +48,6 @@ return {
 		{ name = "GiantsTools", title = "The Giant's Tools", arrive = Vector3.new(-4046.0, -2997.5, 1222.0), look = Vector3.new(-4034.0, -2996.4, 1210.0) },
 		{ name = "PaleBanks", title = "The Pale Banks", arrive = Vector3.new(-5740.0, -2998.6, -2434.0), look = Vector3.new(-5732.0, -2997.6, -2460.0) },
 		{ name = "DriftLine", title = "The Drift Line", arrive = Vector3.new(4885.0, -2998.9, 2645.0), look = Vector3.new(4922.0, -2998.9, 2631.0) },
+		{ name = "CoreHall", title = "The Core's Hall", arrive = Vector3.new(7450.0, -6400.0, 3460.0), look = Vector3.new(9770.0, -6400.0, 2260.0), sea = -6400 }, -- no landing: one stands on a raft and looks
 	},
 }

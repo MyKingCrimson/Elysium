@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local Below = require(RS:WaitForChild("Below"))
 local player = Players.LocalPlayer
-local LOOK = Below.Look
+local LOOK = Below.Look -- or the light of the core's hall
 local roofModule = RS:FindFirstChild("BelowRoof")
 local okRoof, Roof = pcall(function() return roofModule and require(roofModule) end)
 if not okRoof then Roof = nil end
@@ -51,6 +51,12 @@ local function look()
 	end
 end
 
+local function waters()
+	local terrain = workspace.Terrain
+	terrain.WaterColor, terrain.WaterTransparency, terrain.WaterReflectance = LOOK.Water, 0.1, 0.35
+	terrain.WaterWaveSize, terrain.WaterWaveSpeed = 0.12, 6
+end
+
 local function enter()
 	under = true
 	player:SetAttribute("UnderSea", true)
@@ -60,8 +66,7 @@ local function enter()
 	end
 	local terrain = workspace.Terrain
 	was.water = { terrain.WaterColor, terrain.WaterTransparency, terrain.WaterReflectance, terrain.WaterWaveSize, terrain.WaterWaveSpeed }
-	terrain.WaterColor, terrain.WaterTransparency, terrain.WaterReflectance = LOOK.Water, 0.1, 0.35
-	terrain.WaterWaveSize, terrain.WaterWaveSpeed = 0.12, 6
+	waters()
 	hide(terrain:FindFirstChildOfClass("Clouds"), "Enabled", false)
 	hide(workspace:FindFirstChild("ClientClouds"), "Parent", nil)
 	hide(workspace:FindFirstChild("ClientMist"), "Parent", nil)
@@ -93,10 +98,17 @@ end
 while task.wait(0.25) do -- four looks a second, no work between them
 	local camera = workspace.CurrentCamera
 	local down = camera ~= nil and camera.CFrame.Position.Y < Below.Top
+	local core = down and camera.CFrame.Position.Y < Below.Core.Top
+	local want = core and Below.Core.Look or Below.Look
+	if want ~= LOOK then
+		LOOK = want
+		if under and down then look() waters() end
+		if core and Roof then Roof.hide() end
+	end
 	if down ~= under then
 		if down then enter() else leave() end
 	elseif under and Lighting.Brightness ~= 0 then
 		look() -- something wrote the light of the day again
 	end
-	if under and Roof and camera then Roof.show(camera.CFrame.Position) end -- works only when the camera enters another square
+	if under and Roof and camera and not core then Roof.show(camera.CFrame.Position) end -- works only when the camera enters another square
 end

@@ -29,6 +29,14 @@ return {
 		Density = 0.38, Haze = 1.6, Mist = Color3.fromRGB(30, 48, 57), MistFar = Color3.fromRGB(10, 17, 21),
 		Water = Color3.fromRGB(9, 18, 22),
 	},
+	Core = { -- the hall of the core, 3,400 under the sea: its own light, and all of it stays loaded for whoever is in it
+		Island = "CoreHall", Top = -4100, Sea = -6400,
+		Look = {
+			Ambient = Color3.fromRGB(58, 37, 25), Exposure = 0.1, Shine = 0.1,
+			Density = 0.24, Haze = 1.4, Mist = Color3.fromRGB(66, 36, 19), MistFar = Color3.fromRGB(28, 13, 7),
+			Water = Color3.fromRGB(20, 11, 7),
+		},
+	},
 	Rise = { Island = "BreathingWater", Depth = 150, Moves = 60, UpFor = 360, DownFor = 1980 }, -- the back: up every 40 minutes, for six
 	Roof = {
 		Height = -1560, -- the plane of the stars
@@ -59,6 +67,7 @@ return {
 		{ name = "GiantsTools", title = "The Giant's Tools", arrive = Vector3.new(-4046.0, -2997.5, 1222.0), look = Vector3.new(-4034.0, -2996.4, 1210.0) },
 		{ name = "PaleBanks", title = "The Pale Banks", arrive = Vector3.new(-5740.0, -2998.6, -2434.0), look = Vector3.new(-5732.0, -2997.6, -2460.0) },
 		{ name = "DriftLine", title = "The Drift Line", arrive = Vector3.new(4885.0, -2998.9, 2645.0), look = Vector3.new(4922.0, -2998.9, 2631.0) },
+		{ name = "CoreHall", title = "The Core's Hall", arrive = Vector3.new(7450.0, -6400.0, 3460.0), look = Vector3.new(9770.0, -6400.0, 2260.0), sea = -6400 }, -- no landing: one stands on a raft and looks
 	},
 }
 ]==] },
@@ -219,6 +228,17 @@ do
 	end
 end
 
+-- the core's hall is wider than what is loaded round a player: whoever is in it gets all of it, and gives it back on leaving
+local inHall: { [Player]: boolean } = {}
+local function hall(player: Player, inside: boolean)
+	if (inHall[player] or false) == inside then return end
+	local all = workspace:FindFirstChild("Below")
+	local model = all and all:FindFirstChild("Below_" .. Below.Core.Island)
+	if not model or not model:IsA("Model") then return end
+	inHall[player] = inside or nil
+	if inside then model:AddPersistentPlayer(player) else model:RemovePersistentPlayer(player) end
+end
+
 local function put(player: Player, char: Model, at: CFrame)
 	pcall(function() player:RequestStreamAroundAsync(at.Position, 10) end) -- the island first, then the player
 	if char.Parent and player.Character == char then char:PivotTo(at) end
@@ -238,6 +258,7 @@ hook.OnInvoke = function(op, player, name)
 				end
 				if not char:GetAttribute("Below") then from[player] = char:GetPivot() end
 				char:SetAttribute("Below", name)
+				if name == Below.Core.Island then hall(player, true) end
 				put(player, char, CFrame.lookAt(place.arrive + Vector3.new(0, 5, 0), Vector3.new(place.look.X, place.arrive.Y + 5, place.look.Z)))
 				return { ok = true, msg = place.title }
 			end
@@ -256,19 +277,20 @@ hook.OnInvoke = function(op, player, name)
 	end
 	return { ok = false, msg = "Unknown." }
 end
-Players.PlayerRemoving:Connect(function(player) from[player] = nil end)
+Players.PlayerRemoving:Connect(function(player) from[player], inHall[player] = nil, nil end)
 
 while task.wait(0.5) do
 	if rising and os.clock() > nextAt then moveBack(not up) end
 	for _, player in Players:GetPlayers() do
 		local char = player.Character
 		local root = char and char:FindFirstChild("HumanoidRootPart")
+		if root then hall(player, root.Position.Y < Below.Core.Top) end
 		if root and root.Position.Y < Below.FallAt then
 			local name = char:GetAttribute("Below")
 			if not name then -- fell through the ground above: what the engine did at this height before
 				local human = char:FindFirstChildOfClass("Humanoid")
 				if human and human.Health > 0 then human.Health = 0 end
-			elseif root.Position.Y < Below.Sea - 60 then -- past the sea's floor: back to the nearest landing
+			elseif root.Position.Y < (inHall[player] and Below.Core.Sea or Below.Sea) - 60 then -- past the sea's floor: back to the nearest landing
 				local best, far = nil, math.huge
 				for _, place in Below.Islands do
 					local d = (place.arrive - root.Position).Magnitude
@@ -290,7 +312,7 @@ local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local Below = require(RS:WaitForChild("Below"))
 local player = Players.LocalPlayer
-local LOOK = Below.Look
+local LOOK = Below.Look -- or the light of the core's hall
 local roofModule = RS:FindFirstChild("BelowRoof")
 local okRoof, Roof = pcall(function() return roofModule and require(roofModule) end)
 if not okRoof then Roof = nil end
@@ -335,6 +357,12 @@ local function look()
 	end
 end
 
+local function waters()
+	local terrain = workspace.Terrain
+	terrain.WaterColor, terrain.WaterTransparency, terrain.WaterReflectance = LOOK.Water, 0.1, 0.35
+	terrain.WaterWaveSize, terrain.WaterWaveSpeed = 0.12, 6
+end
+
 local function enter()
 	under = true
 	player:SetAttribute("UnderSea", true)
@@ -344,8 +372,7 @@ local function enter()
 	end
 	local terrain = workspace.Terrain
 	was.water = { terrain.WaterColor, terrain.WaterTransparency, terrain.WaterReflectance, terrain.WaterWaveSize, terrain.WaterWaveSpeed }
-	terrain.WaterColor, terrain.WaterTransparency, terrain.WaterReflectance = LOOK.Water, 0.1, 0.35
-	terrain.WaterWaveSize, terrain.WaterWaveSpeed = 0.12, 6
+	waters()
 	hide(terrain:FindFirstChildOfClass("Clouds"), "Enabled", false)
 	hide(workspace:FindFirstChild("ClientClouds"), "Parent", nil)
 	hide(workspace:FindFirstChild("ClientMist"), "Parent", nil)
@@ -377,12 +404,19 @@ end
 while task.wait(0.25) do -- four looks a second, no work between them
 	local camera = workspace.CurrentCamera
 	local down = camera ~= nil and camera.CFrame.Position.Y < Below.Top
+	local core = down and camera.CFrame.Position.Y < Below.Core.Top
+	local want = core and Below.Core.Look or Below.Look
+	if want ~= LOOK then
+		LOOK = want
+		if under and down then look() waters() end
+		if core and Roof then Roof.hide() end
+	end
 	if down ~= under then
 		if down then enter() else leave() end
 	elseif under and Lighting.Brightness ~= 0 then
 		look() -- something wrote the light of the day again
 	end
-	if under and Roof and camera then Roof.show(camera.CFrame.Position) end -- works only when the camera enters another square
+	if under and Roof and camera and not core then Roof.show(camera.CFrame.Position) end -- works only when the camera enters another square
 end
 ]==] },
 }
