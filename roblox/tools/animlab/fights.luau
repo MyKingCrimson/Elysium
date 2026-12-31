@@ -173,7 +173,8 @@ do
 				follow = { h = { 1.55, 1.4, -1.0 }, d = { 0.68, 0.7, -0.15 }, l = { -1.5, 0.2, -0.75 }, W = { 1, -22, 0 }, R = { 0, -10, 0 }, s = 0.22 },
 				feet = { { "R", 12.5, 16, 0.5, -1.0, 0.14 }, { "L", 19, 26, -0.55, 0.55 } } },
 			{ id = "3 Falling cut", travel = 11, hold = 24, active = 4, rec = 8, link = true, path = { { 0, 0, 0, 0 }, { 10, 0.1, -0.7, 3 }, { 34, 0.1, -0.7, 3 }, { 39, 0, 0.05, 0 } },
-				pause = { h = { 0.8, 2.2, -0.35 }, d = { 0.05, 0.98, 0.12 }, l = { -0.85, 0.8, -1.7 }, W = { 10, -12, 0 }, R = { 4, -8, 0 }, s = 0.1, e = { 0.9, 0.2, 0.1 } },
+				pause = { h = { 1.4, 2.45, -0.5 }, d = { -0.75, 0.6, 0.55 }, l = { -1.5, 0.35, -1.1 }, W = { 9, -26, 0 }, R = { 4, -14, 0 }, s = 0.16, e = { 1, 0.35, 0.1 } }, -- the blade lies across over the head: nothing else the sword does looks like it
+				mid = { { 1, { h = { 0.9, 2.0, -1.0 }, d = { -0.1, 0.95, 0.1 } } } },
 				hit = { h = { 0.2, 0.7, -1.9 }, d = { 0, 0.12, -1 }, l = { -1.4, 0.2, -0.6 }, W = { -13, 10, 0 }, R = { -6, 2, 0 }, s = 0.5, e = { 0.45, -0.7, -0.2 } },
 				follow = { h = { 0.3, -0.05, -1.65 }, d = { 0.02, -0.42, -0.9 }, l = { -1.7, 0.05, -0.2 }, W = { -19, 12, 0 }, R = { -7, 4, 0 }, s = 0.62 },
 				feet = { { "R", 1, 7, 0.55, -0.35, 0.12 }, { "L", 3, 10, -0.6, 0.6, 0.12 }, { "R", 34, 38, 0.5, -1.05, 0.22 }, { "L", 40.5, 46.5, -0.55, 0.45, 0.12 } } },
@@ -234,11 +235,12 @@ do
 			feet = { { "R", 2, 11, 0.75, 1.15, 0.14 }, { "L", 36, 40, -0.4, -1.25, 0.24 }, { "R", 45, 53, 0.65, 0.7, 0.12 }, { "L", 60, 70, -0.4, -0.6, 0.12 } } } },
 		-- the pin: one stride back and off the line, down behind the point; the thrust stays in and holds him at the spear's length, then sends him away
 		crit = { { id = "Critical Pin", travel = 20, hold = 22, active = 5, rec = 46, rest = 24, free = true, at = 0.7, stop = 8, react = "stagger", pin = 24, shove = { 2.2, 0.8 }, blade = false,
-			path = { { 2, 0, 0, 0 }, { 18, 1.7, -1.5, 11 }, { 41, 1.7, -1.5, 11 }, { 46.5, 0.2, 1.75, 0 }, { 70, 0.2, 1.75, 0 }, { 76, 0.15, 2.0, 0 }, { 92, 0.1, 1.5, 0 } },
+			path = { { 2, 0, 0, 0 }, { 18, 1.7, -1.5, 11 }, { 41, 1.7, -1.5, 11 }, { 46.5, 0.2, 0.6, 0 }, { 68, 0.2, 0.7, 0 }, { 75, 0.15, 0.3, 0 }, { 92, 0.1, 0.3, 0 } },
 			pause = { h = { 1.6, -0.75, 0.75 }, d = { -0.16, 0.32, -0.95 }, W = { 0, -56, 0 }, R = { 2, -24, 0 }, s = 0.82, e = { 0.6, -0.2, 0.9 }, le = { 0.5, -0.8, 0 } },
-			hit = { h = { 0.45, 0.35, -1.2 }, d = { -0.04, 0.14, -1 }, W = { -13, 4, 0 }, R = { -5, -10, 0 }, s = 0.76, e = { 0.6, -0.6, 0.1 }, le = { 0.5, -0.7, 0 } },
-			follow = { h = { 0.4, 0.38, -1.28 }, d = { -0.04, 0.15, -1 }, W = { -14, 8, 0 }, R = { -5, -8, 0 }, s = 0.78 },
-			after = { { 29, { h = { 0.4, 0.55, -1.45 }, d = { -0.04, 0.1, -1 }, W = { -14, 14, 0 }, R = { -7, -4, 0 }, s = 0.6 } } },
+			-- the same pull to the left and up as in the greatsword's overhead: aimed lower and to the right, so that the point stands on the breastbone
+			hit = { h = { 0.45, 0.35, -1.2 }, d = { 0.1, 0.02, -1 }, W = { -13, 4, 0 }, R = { -5, -10, 0 }, s = 0.76, e = { 0.6, -0.6, 0.1 }, le = { 0.5, -0.7, 0 } },
+			follow = { h = { 0.42, 0.36, -1.24 }, d = { 0.7, -0.03, -1 }, W = { -14, 6, 0 }, R = { -5, -9, 0 }, s = 0.78 },
+			after = { { 21, { h = { 0.42, 0.36, -1.24 }, d = { 0.9, -0.25, -1 }, W = { -15, 7, 0 }, R = { -5, -9, 0 }, s = 0.8 } }, { 28, { h = { 1.15, 0.2, 0.1 }, d = { 0.1, -0.05, -1 }, W = { 1, -34, 0 }, R = { 1, -26, 0 }, s = 0.5 } } }, -- in, held, and torn out
 			feet = { { "R", 3, 13, 1.0, 1.1, 0.16 }, { "L", 10, 18.5, -0.75, -1.1, 0.14 }, { "L", 41, 46, -0.45, -1.35, 0.24 }, { "R", 48, 55, 0.7, 0.95, 0.12 }, { "L", 78, 86, -0.4, -0.6, 0.12 }, { "R", 84, 93, 0.65, 0.95, 0.12 } } } },
 	}
 end
@@ -361,6 +363,13 @@ local function ribs(clip)
 	out.kind, out.full = "react", true
 	return out
 end
+-- on the point of the spear: pushed back, bent over the shaft, one hand on it, the sword arm sinks; there he stays until it is torn out
+local function pinned(len)
+	local held = foe.set.Guard
+	local over = { R = { -5, 0, 0 }, W = { -24, 4, 0 }, N = { -14, -6, 0 }, RS = { 8, 0, 14 }, RE = { 14, 0, 0 }, RW = { -20, 0, 0 }, LS = { 34, 0, 6 }, LE = { 62, 0, 0 }, LW = { 0, 0, 0 }, RH = { 26, 0, 4 }, RK = { -34, 0, 0 }, RA = { 10, 0, 0 }, LH = { -8, 0, -4 }, LK = { -22, 0, 0 }, LA = { 16, 0, 0 } }
+	local deep = table.clone(over) deep.W, deep.N, deep.RE, deep.LE = { -31, 5, 1 }, { -22, -8, 2 }, { 8, 0, 0 }, { 70, 0, 0 }
+	return CLIPS.fromFrames("React:pinned", { 0, 5, len * 0.6, len }, { held, over, deep, deep }, { 0, 0.22, 0.34, 0.34 })
+end
 local frames, other, marks, cams, stills, holds = {}, {}, {}, {}, {}, {}
 local function rec()
 	table.insert(frames, b:record()) table.insert(other, foe:record())
@@ -446,10 +455,13 @@ for i = 0, c.N do
 				rec()
 			end
 			if not parried then
-				foe:react(m.react or "stagger", m.react == "knockdown" and 0.9 or 0.4)
+				if list[k].pin then
+					local clip = pinned(list[k].pin + 6) clip.kind, clip.full = "react", true
+					foe:play(clip, nil, 3)
+				else foe:react(m.react or "stagger", m.react == "knockdown" and 0.9 or 0.4) end
 				if list[k].ribs then foe.clip = ribs(foe.clip) end
 				local shove = list[k].shove
-				if list[k].pin then freed = i + list[k].pin
+				if list[k].pin then freed, away = i + list[k].pin, 0.05
 				elseif shove then away, backs = shove[1] * 0.18, shove[2] elseif m.stop > 3 then away = 0.12 end
 			end
 		end
