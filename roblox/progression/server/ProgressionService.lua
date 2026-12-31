@@ -115,6 +115,15 @@ function P.daily(player: Player, name: string, spend: boolean?): boolean
 	local b, account = P.data(player)
 	return b ~= nil and B.daily(account, name, os.time(), spend)
 end
+-- how many of a kind of animal this character has skinned (Know Your Prey counts to ten)
+function P.prey(player: Player, kind: string): number
+	local b = P.data(player)
+	return b and b.prey[kind] or 0
+end
+function P.skinned(player: Player, kind: string)
+	local b = P.data(player)
+	if b then b.prey[kind] = math.min(C.Perks.PreyMost, (b.prey[kind] or 0) + 1) end
+end
 function P.damage(player: Player, class: string, magic: number?, pvp: boolean?): number
 	local b, account = P.data(player)
 	return b and R.damage(b.stats, worked(b, account).bonus, class, magic, pvp) or 1
@@ -150,6 +159,7 @@ function P.apply(player: Player)
 	set("LungsMul", P.awake(player, "DeepLungs") and C.Perks.DeepLungs or 1)
 	set("PlatePoise", P.awake(player, "IronMantle") and C.Perks.IronMantle or 0)
 	set("BarePoise", P.awake(player, "BareChest") and C.Perks.BareChest or 0)
+	set("ColdMul", P.awake(player, "Weathered") and C.Perks.Weathered or 1)
 	local full = char:GetAttribute("MaxMana")
 	if full ~= e.Mana then
 		local mana = char:GetAttribute("Mana")
@@ -176,6 +186,7 @@ function P.publish(player: Player)
 	c.attributes = c.attributes or {}
 	c.attributes.Vigor = b.stats.Vigor -- carry weight and breath under water read it there
 	-- the crafting book lets one bandage or bag be made without materials
+	for _, id in ipairs(C.Perks.OnClient) do set("Card" .. id, P.awake(player, id) or nil) end -- cards that move the player's own body
 	set("NeverEmpty", P.daily(player, "Never Empty") or nil)
 	P.apply(player)
 end

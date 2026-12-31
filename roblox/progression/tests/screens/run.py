@@ -15,6 +15,7 @@ def patched(path):
 mods = {p.stem: p.read_text() for p in (root / 'shared').glob('*.lua')}
 mods.update({p.stem: p.read_text() for p in (root / 'client').glob('Progression*.lua') if not p.name.endswith('.client.lua')})
 mods['AbilityFX'] = (root / 'client/AbilityFX.lua').read_text(); mods['AbilityClient'] = (root / 'client/AbilityClient.client.lua').read_text()
+mods['CardClient'] = (root / 'client/CardClient.client.lua').read_text()
 mods['ProgressionClient'] = (root / 'client/ProgressionClient.client.lua').read_text()
 mods['ProgressionService'] = (root / 'server/ProgressionService.lua').read_text()
 for m in ['ElysiumTheme', 'ElysiumUI']: mods[m] = patched('ReplicatedStorage.' + m)

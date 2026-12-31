@@ -87,7 +87,7 @@ end
 local GUI = "Position Size AnchorPoint AutomaticSize BackgroundColor3 BackgroundTransparency BorderSizePixel ClipsDescendants LayoutOrder Visible ZIndex Active Selectable SelectionImageObject Rotation "
 local TEXT = "Text TextColor3 TextSize TextTransparency TextWrapped TextXAlignment TextYAlignment TextTruncate LineHeight FontFace RichText TextStrokeTransparency "
 local PROPS = {
-	SurfaceGui = "Face SizingMode CanvasSize Adornee LightInfluence Brightness MaxDistance ClipsDescendants Enabled", BillboardGui = "Size Adornee LightInfluence Brightness MaxDistance ClipsDescendants Enabled StudsOffsetWorldSpace",
+	SurfaceGui = "Face SizingMode CanvasSize Adornee LightInfluence Brightness MaxDistance ClipsDescendants Enabled", BillboardGui = "Size Adornee LightInfluence Brightness MaxDistance ClipsDescendants Enabled StudsOffsetWorldSpace AlwaysOnTop",
 	Frame = GUI, TextLabel = GUI .. TEXT, TextButton = GUI .. TEXT .. "AutoButtonColor Modal", ImageLabel = GUI .. "Image ImageColor3 ImageTransparency ScaleType TileSize ImageRectSize ImageRectOffset",
 	ScrollingFrame = GUI .. "ScrollBarThickness ScrollBarImageColor3 CanvasSize CanvasPosition AutomaticCanvasSize ScrollingDirection",
 	UIListLayout = "Padding FillDirection HorizontalAlignment VerticalAlignment SortOrder", UIGridLayout = "CellPadding CellSize SortOrder",

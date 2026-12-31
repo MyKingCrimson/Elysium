@@ -178,9 +178,10 @@ def _merge(*sets):
         for path, hunks in ps: out.setdefault(path, []).extend(hunks)
     return list(out.items())
 _j = importlib.util.spec_from_file_location('jobs', pathlib.Path(__file__).with_name('patches_jobs.py')); J = importlib.util.module_from_spec(_j); _j.loader.exec_module(J)
-PATCHES = _merge(K.PATCHES, [(SSS + 'CombatServer', COMBAT)], OTHERS, J.PATCHES)
+_w = importlib.util.spec_from_file_location('world', pathlib.Path(__file__).with_name('patches_world.py')); W = importlib.util.module_from_spec(_w); _w.loader.exec_module(W)
+PATCHES = _merge(K.PATCHES, W.PATCHES, [(SSS + 'CombatServer', COMBAT)], OTHERS, J.PATCHES)
 EITHER = K.EITHER + [(SSS + 'CombatServer', alts) for alts in COMBAT_EITHER] + J.EITHER
-NEW = K.NEW + J.NEW + [
+NEW = K.NEW + W.NEW + J.NEW + [
     (K.FOLDER + 'ProgressionBuild', 'ModuleScript', P + 'shared/ProgressionBuild.lua'),
     (SSS + 'AbilityService', 'ModuleScript', P + 'server/AbilityService.lua'),
     (SSS + 'AbilityDeeds', 'ModuleScript', P + 'server/AbilityDeeds.lua'),

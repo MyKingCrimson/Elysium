@@ -15,7 +15,8 @@ table.insert(NEW, { path = 'ServerScriptService.CardEffects', class = 'ModuleScr
 --!strict
 -- Purpose: what the perk cards do in a fight. CombatServer tells what happens, this module answers with numbers and pushes; it never touches a swing's timing.
 -- Dependencies: ProgressionService (which cards a player has awake), Skills.SkillConfig (weapon classes).
--- Public API: bind, has, rise, hold, tearFree, spawned, swing, charged, damage, poise, stunFor, armored, parryFrames, canBlock, canSprint, canDodge, dodgeCost, feintCost, feinted, dodged, parried, blocked, hit, guardBroken, beaten, deadly, drew, stance, speed, blockSpeed, pushMul, regen, tick.
+-- Public API: bind, has, rise, hold, tearFree, spawned, swing, charged, damage, poise, stunFor, armored, parryFrames, canBlock, canSprint, canDodge, dodgeCost, feintCost, feinted, dodged, parried, blocked, hit, guardBroken, beaten, deadly, drew, stance, speed, blockSpeed, pushMul, regen, tick;
+--   for other scripts: touched, swapped, unshaken (bandages), steady (work), spared (death), breaks, healed, stubborn (limbs), skinTime, cowed (hunting), begins, answered, bled (spells); what only one player sees goes through tell (CardClient).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -52,6 +53,13 @@ local N = {
 	 WrongBeat = 5, LastWord = 0.2, WaitForIt = 5, NeverRushed = { gain = 20, lose = 15 }, -- held blows, agreed with the combat thread
 	ThreeGoodCuts = { within = 10, poise = 15 }, BellRinger = { time = 5, less = 0.2 }, SlowBlood = 0.5, Kindling = 0.25, SpreadingFire = 10,
 	WhatTheTideOwes = { studs = 15, push = 12 }, HeartOfTheMountain = 1, FractureLine = { after = 10, poise = 40 }, TearFree = 10,
+	OffTheWall = { within = 1, more = 0.15 }, EmptySaddle = { within = 1.5, gallop = 0.7, studs = 5, poise = 15 }, KnowYourPrey = { skins = 10, more = 0.1 },
+	Measure = { from = 0.75, more = 0.06 }, QuickSwap = 8, RedIron = { hold = 2, near = 5, hits = 3, burn = 4, time = 4, lasts = 30 },
+	LetItFall = { studs = 7, share = 0.5 }, Aftershock = { time = 4, slow = 0.2 },
+	BeneathYou = { above = 40, within = 60 }, ScarTissue = { chance = 0.5, time = 3600 }, StubbornBones = 10,
+	SteadyHands = { every = 30, grace = 1.5 }, FieldButcher = 0.6, FieldDressing = 0.75, StareItDown = { dot = 0.6, speed = 17, angry = 10 },
+	BattleReader = 3, LongGame = 45, MarginNotes = 60, ToldYouSo = 10, RedThread = { time = 15, every = 0.4, faster = 0.1, near = 5 },
+	LoudHeart = { below = 0.4, studs = 20 }, WarmShapes = 40, Canary = 40, StoneSense = 40,
 	MostParryFrames = 15, -- agreed with the combat thread: never a wider window than this, whatever adds to it
 }
 
@@ -60,8 +68,24 @@ local FX: any = nil -- what CombatServer lends: now, each, stun, knockdown, push
 
 type State = { fight: Dict, first: number, last: number, [string]: any }
 local states: { [Fighter]: State } = setmetatable({}, { __mode = "k" }) :: any
-type Life = { died: boolean?, killer: any }
+type Life = { died: boolean?, killer: any, killedAt: number?, scars: { [string]: number }?, spells: { [string]: boolean }? }
 local lives: { [any]: Life } = setmetatable({}, { __mode = "k" }) :: any -- per player, over their deaths
+local bodies: { [any]: Fighter } = setmetatable({}, { __mode = "k" }) :: any -- the fighter of a character, for scripts that only know the character
+local function jobs(): any return require(ServerScriptService:WaitForChild("JobPerkService")) end -- asked for late: it is newer than this module
+local random = Random.new()
+function M.roll(): number return random:NextNumber() end -- the tests put their own here
+-- something only this player sees or hears (CardClient)
+local remote: any = nil
+function M.tell(f: Fighter, kind: string, data: Dict)
+	if not f.player then return end
+	remote = remote or ReplicatedStorage:FindFirstChild("CardRemote")
+	if not remote then
+		remote = Instance.new("RemoteEvent")
+		remote.Name = "CardRemote"
+		remote.Parent = ReplicatedStorage
+	end
+	remote:FireClient(f.player, kind, data)
+end
 
 function M.bind(fx: any) FX = fx end
 
@@ -123,6 +147,7 @@ local function fighting(s: State): boolean return FX.now() - s.last <= N.FightEn
 -- Life and death
 ---------------------------------------------------------------------------
 function M.spawned(f: Fighter)
+	bodies[f.char] = f
 	local life = f.player and lives[f.player]
 	if life and life.died then
 		life.died = false
@@ -134,7 +159,7 @@ function M.died(f: Fighter, by: Fighter?)
 	local life = lives[f.player] or {}
 	lives[f.player] = life
 	life.died = true
-	if by and by ~= f then life.killer = identity(by) end
+	if by and by ~= f then life.killer, life.killedAt = identity(by), FX.now() end
 end
 
 -- by beat f: a creature died, a fighter went down. a: the swing, or nil
@@ -142,7 +167,7 @@ function M.beaten(f: Fighter, by: Fighter?, a: Swing?)
 	if f.player and by then
 		local life = lives[f.player] or {}
 		lives[f.player] = life
-		life.killer = identity(by)
+		life.killer, life.killedAt = identity(by), FX.now()
 	end
 	if not by then return end
 	local fire = states[f] and states[f].ills and states[f].ills.Burning
@@ -196,6 +221,9 @@ function M.swing(f: Fighter, a: Swing)
 	if a.slot == "Light" and f.chain == 1 or a.slot == "Heavy" then s.held = nil end
 	local quiet = t - (s.swungAt or s.first)
 	s.swungAt = t
+	a.offWall = s.wallAt ~= nil and t - s.wallAt <= N.OffTheWall.within and has(f, "OffTheWall") or nil
+	a.saddle = s.saddleAt ~= nil and t - s.saddleAt <= N.EmptySaddle.within and has(f, "EmptySaddle") or nil
+	if a.slot == "Air" and f.heavyHeld and armed(f, "LetItFall", "Heavy") then s.falling = a end
 	a.drawn = s.drewAt ~= nil and t - s.drewAt <= N.DrawnIsStruck.time and armed(f, "DrawnIsStruck", "Light") or nil
 	s.drewAt = nil
 	a.heldBack = quiet >= N.HeldBack.wait and fighting(s) and a.kind == "light" and armed(f, "HeldBack", "Light") or nil
@@ -208,9 +236,23 @@ function M.swing(f: Fighter, a: Swing)
 	end
 end
 function M.drew(f: Fighter) stateOf(f).drewAt = FX.now() end
+-- where on the blade a sweep met g: The Measure counts the last quarter
+function M.touched(f: Fighter, g: Fighter, a: Swing, at: Vector3, from: Vector3, tip: Vector3)
+	if not armed(f, "TheMeasure", "Medium") then return end
+	local blade = tip - from
+	if (at - from):Dot(blade) < N.Measure.from * blade:Dot(blade) then return end
+	a.tips = a.tips or {}
+	a.tips[g] = true
+end
+-- another weapon in the hand: how far the chain is now
+function M.swapped(f: Fighter, before: string, chain: number): number
+	if chain > 0 and K.Mastery.Class[before] == "Light" and armed(f, "QuickSwap", "Heavy") and ready(stateOf(f), "swapAt", N.QuickSwap) then return chain end
+	return 0
+end
 
 -- a charge was let go (a.charge 0 to 1)
 function M.charged(f: Fighter, a: Swing)
+	if a.charge >= 0.99 and has(f, "StrikeTheSeam") then a.seam = true end
 	if a.charge >= 0.99 and has(f, "AllIn") then
 		a.allIn = f.resolve / N.AllIn / 100
 		f.resolve = 0
@@ -311,6 +353,8 @@ function M.damage(f: Fighter, amount: number, by: Fighter?, atk: any, a: Swing?,
 		if has(by, "Duellist") and lone(by) then more += N.Duellist.share end
 		local life = by.player and lives[by.player]
 		if life and life.killer ~= nil and life.killer == identity(f) and has(by, "Again") then more += N.Again end
+		local kind = by.player and f.creature
+		if kind and has(by, "KnowYourPrey") and PROG.prey(by.player, kind) >= N.KnowYourPrey.skins then more += N.KnowYourPrey.more end
 		if has(by, "SlowToAnger") and fighting(s) then
 			local into = t - s.first
 			if into <= N.SlowToAnger.before then more -= N.SlowToAnger.less elseif into >= N.SlowToAnger.after then more += N.SlowToAnger.more end
@@ -324,6 +368,8 @@ function M.damage(f: Fighter, amount: number, by: Fighter?, atk: any, a: Swing?,
 			if a.drawn then more += N.DrawnIsStruck.more end
 			if a.heldBack then more += N.HeldBack.more end
 			if a.allIn then more += a.allIn end
+			if a.offWall then more += N.OffTheWall.more end
+			if a.tips and a.tips[f] then more += N.Measure.more end
 			if f.state == "knockdown" and has(by, "CrushingWeight") then more += N.CrushingWeight end
 			local count = s.small and s.small.on == f and s.small.n or 0
 			if a.kind == "light" or a.kind == "finisher" then
@@ -348,6 +394,7 @@ function M.damaged(f: Fighter, by: Fighter?, before: number, after: number)
 	local lost = before - after
 	if lost <= 0 then return end
 	local s = touch(f)
+	s.hurtAt = FX.now()
 	if by and by ~= f then
 		local o = touch(by)
 		s.hurtBy = by
@@ -462,6 +509,11 @@ function M.parried(f: Fighter, by: Fighter, a: Swing)
 		s.rhythm = { n = math.min(N.SteelRhythm.most, (r and r.till > t and r.n or 0) + 1), till = t + N.SteelRhythm.time }
 	end
 	s.riposteTill = t + N.Riposte.time
+	if has(f, "BattleReader") then
+		s.fight.read = s.fight.read or {}
+		s.fight.read[by] = (s.fight.read[by] or 0) + 1
+		if s.fight.read[by] == N.BattleReader then M.tell(f, "Bars", { char = by.char, on = true }) end
+	end
 	local seen = s.seen
 	if seen and a.move and seen.move == a.move.id and seen.till > t and armed(f, "OldAcquaintance", "Medium") then lose(by, N.OldAcquaintance) end
 	if has(f, "Spellblade") then
@@ -502,6 +554,24 @@ function M.hit(f: Fighter, by: Fighter, a: Swing, broke: boolean?)
 	if a.riposte then
 		s.riposteTill, a.riposte = nil, nil
 		if has(by, "AnswerInKind") and ready(s, "answerAt", N.AnswerInKind.every) then heal(by, N.AnswerInKind.health) end
+	end
+	if a.kind == "light" then o.lightAt = t end
+	if a.saddle then
+		a.saddle = nil
+		s.saddleAt = nil
+		FX.each(function(g: Fighter) if FX.foe(by, g) and apart(f, g) <= N.EmptySaddle.studs then FX.damagePoise(g, N.EmptySaddle.poise) end end)
+	end
+	if s.redHot and a.kind ~= "spell" and a.kind ~= "shock" then
+		if s.redHot.till > t and armed(by, "RedIron", "Heavy") then
+			M.burn(f, by, "Burning", N.RedIron.burn, N.RedIron.time)
+			s.redHot.left -= 1
+		else
+			s.redHot.left = 0
+		end
+		if s.redHot.left <= 0 then
+			s.redHot = nil
+			by.char:SetAttribute("RedHot", nil)
+		end
 	end
 	local mine = class(by)
 	local sort = a.kind == "spell" and "ability" or a.kind == "heavy" and "heavy" or (a.kind == "light" or a.kind == "finisher") and "light" or nil
@@ -612,10 +682,205 @@ end
 function M.speed(f: Fighter, speed: number): number
 	local slow, held = stateOf(f).slow, f.char:GetAttribute("HeldMul")
 	if type(held) == "number" and held > 0 and held < 1 and has(f, "HoldFast") then speed *= (1 - (1 - held) * (1 - N.HoldFast)) / held end
+	if stateOf(f).following then speed *= 1 + N.RedThread.faster end
 	return slow and slow.till > FX.now() and speed * (1 - slow.share) or speed
 end
 function M.blockSpeed(f: Fighter, speed: number, full: number): number return has(f, "MovingWall") and full or speed end
 function M.pushMul(f: Fighter): number return rock(f) and 0 or has(f, "Rooted") and 1 - N.Rooted or 1 end
+
+---------------------------------------------------------------------------
+-- Questions of the other scripts
+---------------------------------------------------------------------------
+local function of(who: any): Fighter? return bodies[who] or bodies[who and who.Character] end -- a character or a player
+
+-- GameServer: a bandage was hit. True: it was only a light blow, the bandage stays
+function M.unshaken(char: any): boolean
+	local f = of(char)
+	if not f or not has(f, "ThickSkin") then return false end
+	local s = stateOf(f)
+	return s.lightAt ~= nil and s.hurtAt ~= nil and math.abs(s.hurtAt - s.lightAt) < 0.05
+end
+function M.bandageTime(player: any, seconds: number): number return PROG.awake(player, "FieldDressing") and seconds * N.FieldDressing or seconds end
+-- mining and skinning: does the work go on although they were hit? For a moment after it nothing about the blow counts
+function M.steady(player: any, hit: boolean?): boolean
+	local f = of(player)
+	if not f then return false end
+	local s, t = stateOf(f), FX.now()
+	if (s.steadyTill or 0) > t then return true end
+	if not hit or not has(f, "SteadyHands") or not ready(s, "steadyAt", N.SteadyHands.every) then return false end
+	s.steadyTill = t + N.SteadyHands.grace
+	return true
+end
+-- death: does the bag stay shut, because someone far above them did it?
+function M.spared(player: any): boolean
+	local life = lives[player]
+	local by = life and life.killer
+	if not by or by == player or type(by) == "string" or FX.now() - (life.killedAt or -math.huge) > N.BeneathYou.within then return false end
+	return PROG.awake(player, "BeneathYou") and PROG.rating(by) - PROG.rating(player) >= N.BeneathYou.above
+end
+-- limbs: a limb is about to break. False: the scar holds
+function M.breaks(char: any, limb: string): boolean
+	local f = of(char)
+	local life = f and f.player and lives[f.player]
+	local scar = life and life.scars and life.scars[limb]
+	return not (scar and scar > FX.now() and has(f, "ScarTissue") and M.roll() < N.ScarTissue.chance)
+end
+function M.healed(char: any, limb: string)
+	local f = of(char)
+	if not (f and f.player) then return end
+	local life = lives[f.player] or {}
+	lives[f.player] = life
+	life.scars = life.scars or {}
+	;(life.scars :: any)[limb] = FX.now() + N.ScarTissue.time
+end
+-- seconds a limb that just broke keeps working
+function M.stubborn(char: any, limb: string): number
+	local f = of(char)
+	if not f or not has(f, "StubbornBones") then return 0 end
+	local s = touch(f)
+	if s.fight["bone" .. limb] then return 0 end
+	s.fight["bone" .. limb] = true
+	return N.StubbornBones
+end
+-- hunting
+function M.skinTime(player: any, seconds: number): number
+	local f = of(player)
+	return f and armed(f, "FieldButcher", "Light") and seconds * N.FieldButcher or seconds
+end
+-- does a wild animal of this level leave them alone, because they face it and walk? angryFor: seconds since they hurt it
+function M.cowed(player: any, at: Vector3, level: number, angryFor: number): boolean
+	local f = of(player)
+	if not f or angryFor < N.StareItDown.angry or not has(f, "StareItDown") or level >= PROG.rating(player) then return false end
+	local to = flat(at - f.root.Position)
+	if to.Magnitude < 0.1 or f.sprinting or flat(f.root.AssemblyLinearVelocity).Magnitude > N.StareItDown.speed then return false end
+	return f.root.CFrame.LookVector:Dot(to.Unit) >= N.StareItDown.dot
+end
+
+-- spells. f begins to charge this one: who has met it before reads its name
+local function knows(g: Fighter, id: string): boolean
+	local life = g.player and lives[g.player]
+	return life ~= nil and life.spells ~= nil and life.spells[id] == true and has(g, "MarginNotes")
+end
+function M.begins(f: Fighter, id: string)
+	FX.each(function(g: Fighter)
+		if g ~= f and knows(g, id) and FX.foe(g, f) and apart(f, g) <= N.MarginNotes then M.tell(g, "Named", { char = f.char, id = id }) end
+	end)
+end
+-- what became of a spell of f on g: "hit", "dodged", "blocked", "parried"
+function M.answered(g: Fighter, f: Fighter, id: string, group: string, what: string)
+	if what == "hit" then
+		if g.player then
+			local life = lives[g.player] or {}
+			lives[g.player] = life
+			life.spells = life.spells or {}
+			;(life.spells :: any)[id] = true
+		end
+		if group == "Blood" and has(f, "RedThread") then
+			stateOf(f).thread = { on = g, till = FX.now() + N.RedThread.time, next = 0, steps = {} }
+			M.tell(f, "Thread", { char = g.char, time = N.RedThread.time })
+		end
+	elseif (what == "dodged" or what == "blocked") and knows(g, id) and has(g, "ToldYouSo") then
+		local char = g.char
+		char:SetAttribute("Mana", math.min(char:GetAttribute("MaxMana") or 0, (char:GetAttribute("Mana") or 0) + N.ToldYouSo))
+	end
+end
+
+---------------------------------------------------------------------------
+-- What a card lets its owner see: looked up twice a second, sent only when it changed
+---------------------------------------------------------------------------
+-- a creature that would come for you; a hare or a deer is no danger
+local function wild(g: Fighter): boolean
+	local def = g.creature and K.Creatures[g.creature]
+	return def == nil or def.behaviour ~= "flee"
+end
+local function look(f: Fighter, s: State, t: number)
+	local function show(what: string, on: boolean, studs: number, test: ((Fighter) -> boolean)?)
+		local list, key = {}, {}
+		if on then
+			FX.each(function(g: Fighter)
+				if g ~= f and g.state ~= "dead" and apart(f, g) <= studs and (not test or test(g)) then table.insert(list, g.char) key[g.char] = true end
+			end)
+		end
+		s.shown = s.shown or {}
+		local old = s.shown[what] or {}
+		local same = true
+		for c in pairs(old) do if not key[c] then same = false end end
+		for c in pairs(key) do if not old[c] then same = false end end
+		s.shown[what] = key
+		if not same then M.tell(f, "See", { what = what, list = list }) end
+	end
+	local function foe(g: Fighter): boolean return FX.foe(f, g) end
+	if has(f, "StoneSense") then
+		local veins = jobs().nearVeins(f.player, f.root.Position, N.StoneSense)
+		local key = {}
+		for _, v in ipairs(veins) do key[v] = true end
+		local same = true
+		for v in pairs(s.veins or {}) do if not key[v] then same = false end end
+		for v in pairs(key) do if not (s.veins and s.veins[v]) then same = false end end
+		s.veins = key
+		if not same then M.tell(f, "See", { what = "StoneSense", list = veins }) end
+	elseif s.veins then
+		s.veins = nil
+		M.tell(f, "See", { what = "StoneSense", list = {} })
+	end
+	show("LoudHeart", f.hum.Health < f.hum.MaxHealth * N.LoudHeart.below and has(f, "LoudHeart"), N.LoudHeart.studs, foe)
+	show("WarmShapes", FX.night() and has(f, "WarmShapes"), N.WarmShapes, function(g) return g.player ~= nil or g.creature ~= nil end)
+	show("Canary", f.player:GetAttribute("InCave") ~= nil and has(f, "Canary"), N.Canary, function(g)
+		return g.player == nil and foe(g) and (g.creature ~= nil and wild(g) or g.char:GetAttribute("NpcMode") == "bandit")
+	end)
+	if has(f, "LongGame") then
+		for g, since in pairs(fighting(s) and s.fight.foes or {}) do
+			s.fight.studied = s.fight.studied or {}
+			if g.player and not s.fight.studied[g] and t - since >= N.LongGame then
+				s.fight.studied[g] = true
+				M.tell(f, "Skills", { char = g.char, player = g.player, on = true })
+			end
+		end
+	end
+	if not fighting(s) and s.reading then
+		s.reading = nil
+		M.tell(f, "Bars", { on = false })
+		M.tell(f, "Skills", { on = false })
+	elseif fighting(s) and (s.fight.read or s.fight.studied) then
+		s.reading = true
+	end
+end
+
+-- Red Thread and Follow the Red: where the bleeding one walked, and whether f runs along it
+local function follow(f: Fighter, s: State, t: number)
+	local th = s.thread
+	local on = false
+	if th and (t >= th.till or th.on.state == "dead") then
+		s.thread, th = nil, nil
+	end
+	if th then
+		if t >= th.next then
+			th.next = t + N.RedThread.every
+			table.insert(th.steps, th.on.root.Position)
+		end
+		if has(f, "FollowTheRed") and f.sprinting then
+			for i = 1, #th.steps - 1 do if flat(th.steps[i] - f.root.Position).Magnitude <= N.RedThread.near then on = true break end end
+		end
+	end
+	if on ~= (s.following == true) then
+		s.following = on or nil
+		FX.speed(f)
+	end
+end
+
+function M.shake(_at: Vector3, _studs: number, _seconds: number) end -- AbilityService draws it
+-- Let It Fall: the blow that came down with f strikes the ground
+local function land(f: Fighter, s: State, a: Swing)
+	local at, t = f.root.Position, FX.now()
+	local atk = { Damage = (a.atk and a.atk.Damage or 0) * N.LetItFall.share, Poise = (a.atk and a.atk.Poise or 0) * N.LetItFall.share }
+	FX.each(function(g: Fighter)
+		if FX.foe(f, g) and not a.hits[g] and g.state ~= "downed" and flat(g.root.Position - at).Magnitude <= N.LetItFall.studs and math.abs(g.root.Position.Y - at.Y) <= 6 then
+			FX.hit(f, g, { kind = "shock", slot = "Card", move = { id = "LetItFall" }, atk = atk, charge = 0, dmgMul = 1, hits = {}, wdef = a.wdef, set = a.set })
+		end
+	end)
+	if has(f, "Aftershock") then s.broken = { at = at, till = t + N.Aftershock.time } end
+	M.shake(at, N.LetItFall.studs, has(f, "Aftershock") and N.Aftershock.time or 0)
+end
 
 ---------------------------------------------------------------------------
 -- What runs on
@@ -689,6 +954,52 @@ function M.tick(f: Fighter)
 	end
 	if not (f.player or f.cards) or f.state == "dead" or f.state == "downed" then return end
 	if flat(f.root.AssemblyLinearVelocity).Magnitude > 0.5 then s.stillAt = nil elseif not s.stillAt then s.stillAt = t end
+	local move = f.char:GetAttribute("Parkour")
+	if move == "wallrunL" or move == "wallrunR" then s.wallAt = t end
+	if s.falling and not FX.airborne(f) then
+		local a = s.falling
+		s.falling = nil
+		if f.atk == a and f.state ~= "windup" then land(f, s, a) elseif f.atk == a then s.falling = a end -- it strikes when the blow does
+	elseif s.falling and f.atk ~= s.falling then
+		s.falling = nil
+	end
+	if s.broken then
+		if t >= s.broken.till then s.broken = nil else
+			FX.each(function(g: Fighter)
+				if FX.foe(f, g) and flat(g.root.Position - s.broken.at).Magnitude <= N.LetItFall.studs and not (s.slowed and (s.slowed[g] or 0) > t) then
+					s.slowed = s.slowed or {}
+					s.slowed[g] = t + 0.25
+					M.slow(g, N.Aftershock.slow, 0.35)
+				end
+			end)
+		end
+	end
+	if s.thread or s.following then follow(f, s, t) end
+	if f.atk and f.atk.seam and f.state == "active" then
+		f.atk.seam = nil
+		if f.player then jobs().seam(f.player, f.root.Position, f.root.CFrame.LookVector) end
+	end
+	if f.player and t >= (s.eyesAt or 0) then
+		s.eyesAt = t + 0.5
+		look(f, s, t)
+		local seat = f.hum.SeatPart
+		local horse = seat and seat.Parent
+		local gallop = horse and horse:GetAttribute("GallopSpeed")
+		if gallop and flat(seat.AssemblyLinearVelocity).Magnitude >= gallop * N.EmptySaddle.gallop then s.gallopAt = t end
+		-- Red Iron: standing still with the weapon at a fire
+		if s.stillAt and t - s.stillAt >= N.RedIron.hold and not s.redHot and f.state == "idle" and armed(f, "RedIron", "Heavy") and FX.fire(f.root.Position, N.RedIron.near) then
+			s.redHot = { left = N.RedIron.hits, till = t + N.RedIron.lasts }
+			f.char:SetAttribute("RedHot", true)
+			FX.say(f, "Your weapon glows. Its next three hits burn.")
+		elseif s.redHot and s.redHot.till <= t then
+			s.redHot = nil
+			f.char:SetAttribute("RedHot", nil)
+		end
+	end
+	if f.hum.SeatPart then s.seated = true elseif s.seated then
+		s.seated = nil
+		if s.gallopAt and t - s.gallopAt <= 1 then s.saddleAt = t end
+	end
 	if (s.fight.foes or s.weak) and t >= (s.lookAt or 0) then -- the weak point of who you have fought for a while
 		s.lookAt = t + 0.5
 		local on = fighting(s) and has(f, "FractureLine")
@@ -849,6 +1160,15 @@ function P.daily(player: Player, name: string, spend: boolean?): boolean
 	local b, account = P.data(player)
 	return b ~= nil and B.daily(account, name, os.time(), spend)
 end
+-- how many of a kind of animal this character has skinned (Know Your Prey counts to ten)
+function P.prey(player: Player, kind: string): number
+	local b = P.data(player)
+	return b and b.prey[kind] or 0
+end
+function P.skinned(player: Player, kind: string)
+	local b = P.data(player)
+	if b then b.prey[kind] = math.min(C.Perks.PreyMost, (b.prey[kind] or 0) + 1) end
+end
 function P.damage(player: Player, class: string, magic: number?, pvp: boolean?): number
 	local b, account = P.data(player)
 	return b and R.damage(b.stats, worked(b, account).bonus, class, magic, pvp) or 1
@@ -884,6 +1204,7 @@ function P.apply(player: Player)
 	set("LungsMul", P.awake(player, "DeepLungs") and C.Perks.DeepLungs or 1)
 	set("PlatePoise", P.awake(player, "IronMantle") and C.Perks.IronMantle or 0)
 	set("BarePoise", P.awake(player, "BareChest") and C.Perks.BareChest or 0)
+	set("ColdMul", P.awake(player, "Weathered") and C.Perks.Weathered or 1)
 	local full = char:GetAttribute("MaxMana")
 	if full ~= e.Mana then
 		local mana = char:GetAttribute("Mana")
@@ -910,6 +1231,7 @@ function P.publish(player: Player)
 	c.attributes = c.attributes or {}
 	c.attributes.Vigor = b.stats.Vigor -- carry weight and breath under water read it there
 	-- the crafting book lets one bandage or bag be made without materials
+	for _, id in ipairs(C.Perks.OnClient) do set("Card" .. id, P.awake(player, id) or nil) end -- cards that move the player's own body
 	set("NeverEmpty", P.daily(player, "Never Empty") or nil)
 	P.apply(player)
 end
@@ -1758,6 +2080,10 @@ C.Perks = {
 	-- cards whose main effect works in a fight already (their small bonus always does)
 	ManaSooner = 0.3, -- Clear Mind, seconds
 	WalkItOff = 0.5, TravellersPack = 1.1, DeepLungs = 1.5, IronMantle = 1, BareChest = 15, -- wounds close in half the time, load before you slow down, breath, poise for each piece of plate and without a chestpiece
+	Weathered = 0.5, PreyMost = 10,
+	Sight = { fill = 0.86, tag = 60, most = 12, step = 0.35, steps = 48, stepSize = 0.7, tone = "rbxasset://sounds/electronicpingshort.wav", volume = 0.18, speed = 0.5 }, -- what CardClient draws: outlines, names, footprints; the tone of Canary
+	OnClient = { "KeepTheSpeed", "SecondHandhold", "TwiceInTheAir", "CloakOnTheWind" }, -- published as Card<id>: the player's own movement asks for them
+	Move = { keep = 3, reach = 2, dashes = 1, cloak = 3 }, -- seconds a speed is kept, studs a ledge may be missed by, dashes more, seconds a cloak carries
 	LightPurse = { under = 100, more = 1.1, less = 0.95 }, -- combat XP by the gold carried
 	Working = {
 		ToughStart = true, Finisher = true, Grudge = true, LastCrack = true, KnuckleTap = true, Hamstring = true, DrawnIsStruck = true, BleedingEdge = true,
@@ -1774,6 +2100,10 @@ C.Perks = {
 		BorrowTheRain = true, GlassShield = true, UnfinishedSign = true, SecondSignature = true, RingOfSigns = true, RunningOver = true, TrainOfThought = true, WalkingWord = true,
 		PayInRed = true, Overdraw = true, OneSong = true, BurningLow = true, ShorterBreath = true, CutTheWord = true, LightningInTheHeel = true, BurnItShut = true,
 		WalkItOff = true, TravellersPack = true, DeepLungs = true,
+		FieldDressing = true, SteadyHands = true, BeneathYou = true, ThickSkin = true, ScarTissue = true, StubbornBones = true, Weathered = true, LoudHeart = true,
+		StareItDown = true, FieldButcher = true, KnowYourPrey = true, WarmShapes = true, OffTheWall = true, EmptySaddle = true, KeepTheSpeed = true, SecondHandhold = true,
+		TwiceInTheAir = true, CloakOnTheWind = true, TheMeasure = true, QuickSwap = true, LetItFall = true, Aftershock = true, RedIron = true, StoneSense = true,
+		StrikeTheSeam = true, Canary = true, BattleReader = true, LongGame = true, MarginNotes = true, ToldYouSo = true, RedThread = true, FollowTheRed = true,
 	} :: { [string]: boolean },
 }
 
@@ -1837,6 +2167,7 @@ C.Jobs = {
 		FurnaceTime = 0.7, Coal = 0.25, -- Full Furnace; Coal Saver: chance to get each piece of coal back
 		BandagesAtOnce = 5, FreeKinds = { Bandages = true, Bags = true }, -- Many Hands; Never Empty: recipe categories
 		PickTwice = 0.2, PickAgain = 2, Regrow = 0.7, -- Gentle Fingers: chance, seconds until it stands again; Regrowth
+		SeamReach = 7, SeenVeins = 6, -- Strike the Seam (studs), Stone Sense (outlines at once)
 		VeinShown = 90, VeinNear = 14, -- Follow the Vein: seconds the mark stays, studs at which it goes
 	},
 }
@@ -2210,11 +2541,300 @@ end
 
 return R
 ]=] })
+table.insert(NEW, { path = 'StarterPlayer.StarterPlayerScripts.CardClient', class = 'LocalScript', source = [=[
+--!strict
+-- Purpose: what perk cards show or do only for their owner: outlines behind walls, a name over a caster, bars and ready skills over an enemy, footprints, a warning tone, falling slowly under a cloak. Cosmetic, but for the cloak, which moves only the player's own body.
+-- Dependencies: CardEffects (ReplicatedStorage.CardRemote says what to show), player attribute CardCloakOnTheWind (ProgressionService), character attribute WornCloak (EquipmentService), ProgressionConfig.Perks, AbilityDeck (names), ElysiumUI, ObjectPool, Parkour.
+-- Public API: none.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local Folder = ReplicatedStorage:WaitForChild("Progression")
+local C = (require(Folder:WaitForChild("ProgressionConfig")) :: any)
+local Deck = require(Folder:WaitForChild("AbilityDeck")) :: any
+local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI")) :: any
+local PARKOUR = require(ReplicatedStorage:WaitForChild("Parkour")) :: any
+local player = Players.LocalPlayer :: Player
+local SIGHT, MOVE, SLOTS = C.Perks.Sight, C.Perks.Move, #C.Abilities.Slots
+
+local function rootOf(char: any): BasePart? return typeof(char) == "Instance" and char.Parent and char:FindFirstChild("HumanoidRootPart") or nil end
+
+---------------------------------------------------------------------------
+-- Outlines through walls: people and animals in ink, veins in the pale colour of stone
+---------------------------------------------------------------------------
+local folder = Instance.new("Folder")
+folder.Name = "CardSight"
+folder.Parent = workspace
+type Outline = { light: Highlight, by: { [string]: boolean } }
+local outlines: { [any]: Outline } = {}
+local spare: { Highlight } = {}
+
+local function drop(model: any)
+	local o = outlines[model]
+	if not o then return end
+	outlines[model] = nil
+	o.light.Enabled, o.light.Adornee = false, nil
+	table.insert(spare, o.light)
+end
+local function tone()
+	local s = Instance.new("Sound")
+	s.SoundId, s.Volume, s.PlaybackSpeed, s.Parent = SIGHT.tone, SIGHT.volume, SIGHT.speed, folder
+	s.Ended:Once(function() s:Destroy() end)
+	s:Play()
+	task.delay(4, function() if s.Parent then s:Destroy() end end)
+end
+local heard = false
+local function see(what: string, list: { any })
+	if what == "Canary" then
+		-- a creature came near underground: one soft tone, not one for every step it takes
+		if #list > 0 and not heard then tone() end
+		heard = #list > 0
+		return
+	end
+	local want, count = {}, 0
+	for _, model in ipairs(list) do
+		if typeof(model) == "Instance" and count < SIGHT.most then want[model] = true count += 1 end
+	end
+	for model, o in pairs(outlines) do
+		if o.by[what] and not want[model] then
+			o.by[what] = nil
+			if next(o.by) == nil then drop(model) end
+		end
+	end
+	for model in pairs(want) do
+		local o = outlines[model]
+		if not o then
+			local light = table.remove(spare)
+			if not light then
+				light = Instance.new("Highlight")
+				light.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+				light.Parent = folder
+			end
+			local h = light :: Highlight
+			local color = what == "StoneSense" and UI.Color.Tide or UI.Color.Ink
+			h.FillColor, h.OutlineColor, h.FillTransparency, h.OutlineTransparency = color, color, SIGHT.fill, 0.35
+			h.Adornee, h.Enabled = model, true
+			o = { light = h, by = {} }
+			outlines[model] = o
+		end
+		(o :: Outline).by[what] = true
+	end
+end
+
+---------------------------------------------------------------------------
+-- Over an enemy: the name of the spell they charge, their stamina and poise, their ready skills
+---------------------------------------------------------------------------
+type Board = { gui: BillboardGui, name: TextLabel, skills: TextLabel, bars: Frame, fills: { [string]: Frame }, spell: string?, reads: boolean?, who: Player?, clean: { RBXScriptConnection } }
+local boards: { [any]: Board } = {}
+
+local function refresh(char: any)
+	local b = boards[char]
+	if not b then return end
+	if b.spell and char:GetAttribute("Ability") ~= b.spell and char:GetAttribute("CombatState") ~= "casting" then b.spell = nil end
+	b.name.Text = b.spell and Deck.ById[b.spell].name or ""
+	b.name.Visible = b.spell ~= nil
+	b.bars.Visible = b.reads == true
+	for name, fill in pairs(b.fills) do
+		local most = char:GetAttribute("Max" .. name) or 100
+		fill.Size = UDim2.fromScale(math.clamp((char:GetAttribute(name) or 0) / math.max(1, most), 0, 1), 1)
+	end
+	local who = b.who
+	if who then
+		local now, ready = workspace:GetServerTimeNow(), {}
+		for i = 1, SLOTS do
+			local id = who:GetAttribute("Slot" .. i) :: any
+			if id and Deck.ById[id] and ((who:GetAttribute("CD_" .. id) :: any) or 0) <= now then table.insert(ready, Deck.ById[id].name) end
+		end
+		b.skills.Text = #ready > 0 and "Ready: " .. table.concat(ready, ", ") or "Nothing ready"
+	end
+	b.skills.Visible = who ~= nil
+	if not (b.spell or b.reads or b.who) or not char.Parent then
+		boards[char] = nil
+		for _, c in ipairs(b.clean) do c:Disconnect() end
+		b.gui:Destroy()
+	end
+end
+local function boardOf(char: any): Board?
+	if boards[char] then return boards[char] end
+	local root = rootOf(char)
+	if not root then return nil end
+	local gui = UI.new("BillboardGui", { Size = UDim2.fromOffset(260, 56), StudsOffsetWorldSpace = Vector3.new(0, 4.4, 0), AlwaysOnTop = true, LightInfluence = 0, MaxDistance = SIGHT.tag, Adornee = root, Parent = folder })
+	UI.list(gui, 2, Enum.FillDirection.Vertical, Enum.HorizontalAlignment.Center, Enum.VerticalAlignment.Bottom)
+	local centre = Enum.TextXAlignment.Center
+	local name = UI.text("Small", "", { Size = UDim2.new(1, 0, 0, 18), TextXAlignment = centre, TextColor3 = UI.Color.Ink, LayoutOrder = 1, Parent = gui })
+	local skills = UI.text("Small", "", { Size = UDim2.new(1, 0, 0, 16), TextXAlignment = centre, TextColor3 = UI.Color.InkSoft, TextTruncate = Enum.TextTruncate.AtEnd, LayoutOrder = 2, Parent = gui })
+	UI.halo(name)
+	UI.halo(skills)
+	local bars = UI.new("Frame", { Size = UDim2.fromOffset(90, 9), BackgroundTransparency = 1, LayoutOrder = 3, Parent = gui })
+	local fills = {}
+	for i, id in ipairs({ "Resolve", "Poise" }) do
+		local back = UI.new("Frame", { Position = UDim2.fromOffset(0, (i - 1) * 5), Size = UDim2.new(1, 0, 0, 4), BackgroundColor3 = UI.Color.Bg, BackgroundTransparency = 0.35, BorderSizePixel = 0, Parent = bars })
+		fills[id] = UI.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = UI.Color[id], BorderSizePixel = 0, Parent = back })
+	end
+	local b: Board = { gui = gui, name = name, skills = skills, bars = bars, fills = fills, clean = {} }
+	boards[char] = b
+	for _, id in ipairs({ "Resolve", "Poise", "Ability", "CombatState" }) do table.insert(b.clean, char:GetAttributeChangedSignal(id):Connect(function() refresh(char) end)) end
+	table.insert(b.clean, char.AncestryChanged:Connect(function() refresh(char) end))
+	return b
+end
+-- skills come back by the clock, nothing tells it: looked at while such a board stands
+local ticking = false
+local function watchClock()
+	if ticking then return end
+	ticking = true
+	task.spawn(function()
+		while true do
+			local any = false
+			for char, b in pairs(boards) do if b.who then any = true refresh(char) end end
+			if not any then break end
+			task.wait(0.5)
+		end
+		ticking = false
+	end)
+end
+local function clearAll(field: string)
+	for char, b in pairs(boards) do
+		(b :: any)[field] = nil
+		refresh(char)
+	end
+end
+
+---------------------------------------------------------------------------
+-- Red Thread: footprints
+---------------------------------------------------------------------------
+local prints: { Part } = {}
+local nextPrint, threads = 0, {} :: { [any]: number }
+local rays = RaycastParams.new()
+rays.FilterType = Enum.RaycastFilterType.Exclude
+local function step(root: BasePart, char: any, left: boolean, till: number)
+	rays.FilterDescendantsInstances = { char, folder }
+	local side = root.CFrame.RightVector * (left and -0.5 or 0.5)
+	local hit = workspace:Raycast(root.Position + side, Vector3.new(0, -8, 0), rays)
+	if not hit then return end
+	nextPrint = nextPrint % SIGHT.steps + 1
+	local p = prints[nextPrint]
+	if not p then
+		p = Instance.new("Part")
+		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+		p.Material, p.Color, p.Size = Enum.Material.Neon, UI.Strike.BloodEdge, Vector3.new(SIGHT.stepSize * 0.45, 0.05, SIGHT.stepSize)
+		prints[nextPrint] = p
+	end
+	local look = root.CFrame.LookVector
+	local ahead = look - hit.Normal * look:Dot(hit.Normal)
+	if ahead.Magnitude < 0.05 then return end
+	p.CFrame = CFrame.lookAt(hit.Position + hit.Normal * 0.03, hit.Position + hit.Normal * 0.03 + ahead, hit.Normal)
+	p.Transparency, p.Parent = 0.25, folder
+	local stamp = os.clock()
+	p:SetAttribute("Made", stamp)
+	task.delay(math.max(0.5, till - stamp), function() if p:GetAttribute("Made") == stamp then p.Parent = nil end end)
+end
+local function thread(char: any, seconds: number)
+	local running = threads[char] ~= nil
+	threads[char] = os.clock() + seconds
+	if running then return end
+	task.spawn(function()
+		local last: Vector3? = nil
+		local left = false
+		while threads[char] and os.clock() < threads[char] do
+			local root = rootOf(char)
+			if not root then break end
+			if not last or (root.Position - last).Magnitude > 2.2 then
+				last, left = root.Position, not left
+				step(root, char, left, threads[char])
+			end
+			task.wait(SIGHT.step / 3)
+		end
+		threads[char] = nil
+	end)
+end
+
+---------------------------------------------------------------------------
+-- Cloak on the Wind: hold jump in the air
+---------------------------------------------------------------------------
+local gliding: RBXScriptConnection? = nil
+local used = 0 -- seconds of this fall already carried
+local function stopGlide()
+	if gliding then gliding:Disconnect() end
+	gliding = nil
+end
+local function jumpHeld(hum: Humanoid): boolean
+	return UserInputService:IsKeyDown(Enum.KeyCode.Space) or UserInputService:IsGamepadButtonDown(Enum.UserInputType.Gamepad1, Enum.KeyCode.ButtonA) or hum.Jump
+end
+local function glide(char: Model, hum: Humanoid)
+	local root = rootOf(char)
+	if gliding or not root or player:GetAttribute("CardCloakOnTheWind") ~= true or not char:GetAttribute("WornCloak") then return end
+	local fallen = 0
+	gliding = RunService.Heartbeat:Connect(function(dt: number)
+		if hum.FloorMaterial ~= Enum.Material.Air or hum.Health <= 0 or not root.Parent or char:GetAttribute("Swim") then
+			used = 0
+			return stopGlide()
+		end
+		local v = root.AssemblyLinearVelocity
+		if v.Y >= 0 or PARKOUR.Local.busy or used >= MOVE.cloak or not jumpHeld(hum) then
+			fallen = 0
+			return
+		end
+		used += dt
+		-- a third of the speed they would fall at
+		fallen = math.max(fallen, -v.Y / 3) + workspace.Gravity * dt / 9
+		root.AssemblyLinearVelocity = Vector3.new(v.X, -fallen, v.Z)
+	end)
+end
+local function onCharacter(char: Model)
+	stopGlide()
+	local hum = char:WaitForChild("Humanoid", 20) :: Humanoid?
+	if not hum then return end
+	hum.StateChanged:Connect(function(_, new) if new == Enum.HumanoidStateType.Freefall then glide(char, hum) end end)
+end
+player.CharacterAdded:Connect(onCharacter)
+if player.Character then task.spawn(onCharacter, player.Character) end
+
+---------------------------------------------------------------------------
+-- From the server
+---------------------------------------------------------------------------
+local SHOW: { [string]: (any) -> () } = {
+	See = function(d) see(d.what, d.list) end,
+	Named = function(d)
+		local b = Deck.ById[d.id] and d.char and boardOf(d.char)
+		if not b then return end
+		b.spell = d.id
+		b.name.Text, b.name.Visible = Deck.ById[d.id].name, true
+		-- the charge may never be seen here (it came and went between two messages)
+		task.delay(6, function() if b.spell == d.id then b.spell = nil refresh(d.char) end end)
+		task.delay(0.4, function() refresh(d.char) end)
+	end,
+	Bars = function(d)
+		if not d.on then return clearAll("reads") end
+		local b = d.char and boardOf(d.char)
+		if b then b.reads = true refresh(d.char) end
+	end,
+	Skills = function(d)
+		if not d.on then return clearAll("who") end
+		local b = d.char and boardOf(d.char)
+		if b then
+			b.who = d.player
+			refresh(d.char)
+			watchClock()
+		end
+	end,
+	Thread = function(d) if d.char then thread(d.char, d.time) end end,
+}
+local remote = ReplicatedStorage:WaitForChild("CardRemote", 60) :: RemoteEvent?
+if remote then
+	remote.OnClientEvent:Connect(function(kind: string, d: any)
+		local fn = SHOW[kind]
+		if fn and type(d) == "table" then fn(d) end
+	end)
+end
+]=] })
 table.insert(NEW, { path = 'ServerScriptService.JobPerkService', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: what the permanent job perks do in mining, smithing, hunting, crafting and alchemy. The craft scripts each ask one small question here.
 -- Dependencies: ProgressionService (which perks a player chose, once a day), ProgressionConfig.Jobs.Perks (numbers), ItemData.
--- Public API: weights(player) -> (id, def) -> share, vein, veinGone, beats, grade, time, coal, skin, free, regrow, bloom. Each answers "no change" for a player without the perk.
+-- Public API: weights(player) -> (id, def) -> share, vein, veinGone, beats, grade, time, coal, skin, free, regrow, bloom. seam (Strike the Seam), nearVeins (Stone Sense). Each answers "no change" for a player without the perk.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -2273,6 +2893,37 @@ function J.veinGone(player: Player, vein: any, depleted: (any) -> boolean)
 	end
 	player:SetAttribute("NextVein", best and best:GetPivot().Position or nil)
 	player:SetAttribute("NextVeinOre", best and ore or nil)
+end
+
+-- set by MiningService: every vein { id = model }, whether this player worked one out, and taking one down by a blow
+J.veins = nil :: any
+J.depleted = nil :: any
+J.strike = nil :: any
+-- the vein in front of someone, or nil
+local function reach(vein: any): number return vein.PrimaryPart and vein.PrimaryPart.Size.Magnitude / 2 or 2 end
+function J.seam(player: Player, at: Vector3, dir: Vector3): boolean
+	if not (J.veins and PROG.awake(player, "StrikeTheSeam")) then return false end
+	local best, near = nil, N.SeamReach
+	for _, v in pairs(J.veins()) do
+		local to = v:GetPivot().Position - at
+		local gap = to.Magnitude - reach(v)
+		if gap < near and (to * Vector3.new(1, 0, 1)):Dot(dir) > 0.4 * to.Magnitude and not J.depleted(player, v:GetAttribute("VeinId")) then best, near = v, gap end
+	end
+	return best ~= nil and J.strike(player, best) == true
+end
+-- half of what a vein gives on average
+function J.half(yield: { number }): number return math.max(1, math.floor((yield[1] + yield[2]) / 4 + 0.5)) end
+-- Stone Sense: the nearest veins that still stand
+function J.nearVeins(player: Player, at: Vector3, studs: number): { any }
+	local list = {}
+	for _, v in pairs(J.veins and J.veins() or {}) do
+		local far = (v:GetPivot().Position - at).Magnitude
+		if far <= studs and v.Parent and not J.depleted(player, v:GetAttribute("VeinId")) then table.insert(list, { v, far }) end
+	end
+	table.sort(list, function(a, b) return a[2] < b[2] end)
+	local out = {}
+	for i = 1, math.min(#list, N.SeenVeins) do out[i] = list[i][1] end
+	return out
 end
 
 ---------------------------------------------------------------------------
@@ -2447,6 +3098,7 @@ export type Build = {
 	perks: { string }, hand: Hand?, hands: number, frozen: string?, marked: string?, markAge: number,
 	burned: { string }, picks: number, passed: { [string]: boolean }, fresh: { any },
 	abilities: { string }, abilityHand: Hand?, abilityHands: number, slots: { string },
+	prey: { [string]: number }, -- animals skinned, by kind (Know Your Prey)
 }
 export type Account = { v: number, xp: { [string]: number }, perks: { [string]: { [string]: number } }, daily: { [string]: number }, echoes: number, lost: { [string]: boolean } }
 
@@ -2466,7 +3118,7 @@ function B.new(): Build
 	local b: any = {
 		v = B.Version, xp = 0, free = C.Rating.StartPoints, held = 0, stats = {}, part = {}, use = {}, locks = {},
 		perks = {}, hands = 0, markAge = 0, burned = {}, picks = 0, passed = {}, fresh = {},
-		abilities = {}, abilityHands = 0, slots = {},
+		abilities = {}, abilityHands = 0, slots = {}, prey = {},
 	}
 	for _, id in ipairs(C.Stats.Order) do b.stats[id] = 0 end
 	for i = 1, #C.Abilities.Slots do b.slots[i] = "" end
@@ -2510,6 +3162,7 @@ function B.clean(raw: any): Build
 	for _, f in ipairs(tab(raw.fresh)) do
 		if type(f) == "table" and type(f[1]) == "string" and tonumber(f[2]) then table.insert(b.fresh, { f[1], tonumber(f[2]) }) end
 	end
+	for kind, n in pairs(tab(raw.prey)) do if type(kind) == "string" and #kind <= 40 then b.prey[kind] = math.clamp(math.floor(num(n)), 0, C.Perks.PreyMost) end end
 	b.abilities = ids(raw.abilities, R.Abilities)
 	b.abilityHands, b.abilityHand = num(raw.abilityHands), hand(raw.abilityHand, R.Abilities)
 	for i = 1, #C.Abilities.Slots do
@@ -3505,6 +4158,7 @@ function A.blow(c: Cast, g: Fighter, o: Dict)
 		return heavy and "stagger" or "flinch"
 	end
 	a.done = function(target: Fighter, what: string)
+		if def.magic then CARDS.answered(target, o.from or f, c.id, def.group, what) end
 		if what == "hit" then
 			c.landed = (c.landed or 0) + 1
 			if c.landed == 1 and def.magic and not o.back then A.struck(c) end
@@ -3839,7 +4493,10 @@ function A.begin(f: Fighter, id: string, aim: any, holding: boolean): (boolean, 
 		return true, nil
 	end
 	casts[f] = c
-	if def.magic then show(f.root.Position, "Charge", { char = f.char, id = id, held = 0 }) end
+	if def.magic then
+		show(f.root.Position, "Charge", { char = f.char, id = id, held = 0 })
+		CARDS.begins(f, id)
+	end
 	A.tick(c)
 	return true, nil
 end
@@ -4002,7 +4659,7 @@ function A.over(cards: any): any
 	function out.speed(f: Fighter, v: number): number return cards.speed(f, v) * product(f, "speed") end
 	function out.damage(f: Fighter, amount: number, by: Fighter?, atk: any, a: any, blocking: boolean?): number
 		amount = cards.damage(f, amount, by, atk, a, blocking)
-		local weapon = a ~= nil and a.kind ~= "spell"
+		local weapon = a ~= nil and a.kind ~= "spell" and a.kind ~= "shock"
 		if by then
 			local t = FX.now()
 			for _, m in pairs(mods[by] or {}) do
@@ -4076,7 +4733,7 @@ function A.over(cards: any): any
 		if by then for _, m in pairs(mods[by] or {}) do if m.onDeal and m.till > t then m.onDeal(by, f, lost) end end end
 	end
 	function out.hit(f: Fighter, by: Fighter, a: any, broke: any)
-		if a.kind ~= "spell" then
+		if a.kind ~= "spell" and a.kind ~= "shock" then
 			local c = casts[f]
 			if c and c.def.magic and not c.more and A.classOf(by) == "Light" and card(by, "CutTheWord") then c.more = P.CutTheWord end
 			for name, m in pairs(mods[by] or {}) do
@@ -4151,6 +4808,11 @@ end
 function A.bind(fx: any)
 	FX = fx
 	A.FX = fx
+	-- what a card does to the ground
+	function CARDS.shake(at: Vector3, studs: number, seconds: number)
+		show(at, "Quake", { at = at, r = studs, id = "Down" })
+		if seconds > 0 then show(at, "Zone", { id = "Down", at = at, radius = studs, time = seconds }) end
+	end
 	DEEDS = require(ServerScriptService:WaitForChild("AbilityDeeds"))(A)
 	A.Deeds = DEEDS
 end
@@ -5045,7 +5707,7 @@ table.insert(NEW, { path = 'ReplicatedStorage.Progression.AbilityFX', class = 'M
 --!strict
 -- Purpose: draws abilities on this client: the seal that fills while a spell is charged, the sign that says how to answer it, where it lands, and what lies on the ground or on a fighter. Cosmetic only.
 -- Dependencies: AbilityDeck (school, answer), ProgressionConfig (times), ElysiumTheme through ElysiumUI (colours), ObjectPool, QualityService. Pictures: none, everything is drawn from thin frames.
--- Public API: charge(d), sign(d), land(d), drop(d), zone(d), crawl(d), spark(d), blink(d), parried(d), line(char, reach, seconds), watch(char) -> stop, stats(), stop().
+-- Public API: charge(d), sign(d), land(d), drop(d), zone(d), quake(d), crawl(d), spark(d), blink(d), parried(d), line(char, reach, seconds), watch(char) -> stop, stats(), stop().
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -5615,6 +6277,12 @@ function FX.zone(d: Data)
 		end
 		return true
 	end, function() giveGlyph(g) end, data)
+end
+-- a blow that struck the ground (Let It Fall)
+function FX.quake(d: Data)
+	local color = colorOf(d.id)
+	pulse(d.at, d.r, color, nil)
+	burst(d.at, color)
 end
 function FX.crawl(d: Data)
 	local best, far = nil, 9
@@ -7548,7 +8216,7 @@ end)
 -- From the server
 ---------------------------------------------------------------------------
 local SHOW: { [string]: (any) -> () } = {
-	Charge = FX.charge, Sign = FX.sign, Land = FX.land, Zone = FX.zone, Crawl = FX.crawl, Spark = FX.spark, Blink = FX.blink, Parried = FX.parried,
+	Charge = FX.charge, Sign = FX.sign, Land = FX.land, Zone = FX.zone, Quake = FX.quake, Crawl = FX.crawl, Spark = FX.spark, Blink = FX.blink, Parried = FX.parried,
 	Mended = function(d) FX.spark({ target = d.target, id = "Mend" }) end,
 	Move = startMove,
 	Drop = function(d)
@@ -8022,6 +8690,18 @@ end
 ]=] }, { [=[
 (char:GetAttribute("SkillResolveMul") or 1) * dt)]=], [=[
 (char:GetAttribute("SkillResolveMul") or 1) * card("regen", 1, f) * dt)]=] }, { [=[
+				queueHit(f, target, a, fr)
+]=], [=[
+				card("touched", nil, f, target, a, pos, wb, wt) -- [ElysiumCards]
+				queueHit(f, target, a, fr)
+]=] }, { [=[
+	f.weapon = name
+	f.chain = 0
+]=], [=[
+	local before = f.weapon -- [ElysiumCards]
+	f.weapon = name
+	f.chain = card("swapped", 0, f, before, f.chain)
+]=] }, { [=[
 ---------------------------------------------------------------------------
 -- The frame loop
 ]=], [=[
@@ -8038,6 +8718,19 @@ if CARDS then
 			getUp(f)
 			return true
 		end,
+		airborne = airborne, hit = function(f, g, a) queueHit(f, g, a, 0) end,
+		-- a fire to hold a blade in: a furnace or forge, or a part that burns
+		fire = function(at, reach)
+			for _, part in ipairs(workspace:GetPartBoundsInRadius(at, reach)) do
+				local prompt = part:FindFirstChildWhichIsA("ProximityPrompt", true)
+				local station = prompt and prompt:GetAttribute("Station")
+				if station == "Furnace" or station == "GreatFurnace" or station == "CrimsonForge" or part:FindFirstChildWhichIsA("Fire") then return true end
+				local p = part:FindFirstChildWhichIsA("ParticleEmitter", true)
+				if p and (p.Name:find("Fire") or p.Name:find("Flame")) then return true end
+			end
+			return false
+		end,
+		night = function() local hour = game:GetService("Lighting").ClockTime return hour < 6 or hour > 18.5 end,
 		foe = function(f, g) return canHit(f, g) and (g.player ~= nil or not SKILLS.classify or SKILLS.classify(g) ~= "neutral") end,
 		hurt = function(f, amount, by, atk) if f.char.Parent and f.state ~= "dead" and f.state ~= "downed" then applyDamage(f, amount, by, atk) end end,
 		finish = function(f, by)
@@ -8271,6 +8964,379 @@ t - st.lastCast >= K.Mana.RegenDelay then]=], [=[
 t - st.lastCast >= K.Mana.RegenDelay - (char:GetAttribute("SkillManaSooner") or 0) then -- [ElysiumCards]]=] }, { [=[
 (char:GetAttribute("SkillManaReturn") or 1) * step)]=], [=[
 (char:GetAttribute("SkillManaReturn") or 1) * (tonumber(char:GetAttribute("ManaSlow")) or 1) * step)]=] } }, either = {  } })
+table.insert(PATCHES, { path = 'ServerScriptService.GameServer', hunks = { { [=[
+local function useItem(player, list, i)
+]=], [=[
+local CARDS = require(game:GetService("ServerScriptService"):WaitForChild("CardEffects")) -- [ElysiumCards]
+local function useItem(player, list, i)
+]=] }, { [=[
+	invRemote:FireClient(player, "Used", s.id, use.over)
+]=], [=[
+	local over = CARDS.bandageTime(player, use.over) -- [ElysiumCards]
+	invRemote:FireClient(player, "Used", s.id, over)
+]=] }, { [=[
+		local steps = math.max(1, math.floor(use.over / 0.25))
+]=], [=[
+		local steps = math.max(1, math.floor(over / 0.25))
+]=] }, { [=[
+			task.wait(use.over / steps)
+]=], [=[
+			task.wait(over / steps)
+]=] }, { [=[
+			if hum.Health < last - 0.01 then
+				notify(player, "The bandage slips.")
+]=], [=[
+			if hum.Health < last - 0.01 and not CARDS.unshaken(char) then -- [ElysiumCards]
+				notify(player, "The bandage slips.")
+]=] }, { [=[
+	if not c then return end
+	local lost, names = {}, {}
+]=], [=[
+	if not c then return end
+	if CARDS.spared(player) then -- [ElysiumCards]
+		notify(player, "Beneath You: your bag stayed shut.")
+		return
+	end
+	local lost, names = {}, {}
+]=] }, { [=[
+	elseif load > capacity then
+		slow = ITEMS.Carry.Slow
+]=], [=[
+	elseif load > capacity * (char:GetAttribute("CarryGrace") or 1) then -- [ElysiumAbilities]
+		slow = ITEMS.Carry.Slow
+]=] }, { [=[
+local function carry(c)
+	local load, bagBonus = 0, 0
+]=], [=[
+local JOBS = require(game:GetService("ServerScriptService"):WaitForChild("JobPerkService")) -- [ElysiumJobPerks]
+local function carry(c, player)
+	local share = JOBS.weights(player) -- [ElysiumJobPerks] ore, hides and meat
+	local load, bagBonus = 0, 0
+]=] }, { [=[
+				load += (def.weight or 0) * s.count
+]=], [=[
+				load += (def.weight or 0) * s.count * share(s.id, def) -- [ElysiumJobPerks]
+]=] }, { [=[
+	local load, capacity = carry(c)
+	local slow = 0
+]=], [=[
+	local load, capacity = carry(c, player)
+	local slow = 0
+]=] }, { [=[
+	local load, capacity = carry(c)
+]=], [=[
+	local load, capacity = carry(c, player)
+]=] } }, either = {  } })
+table.insert(PATCHES, { path = 'ServerScriptService.LimbService', hunks = { { [=[
+local S = {}
+local tracked = {}]=], [=[
+local CARDS = require(game:GetService("ServerScriptService"):WaitForChild("CardEffects")) -- [ElysiumCards]
+local S = {}
+local tracked = {}]=] }, { [=[
+	local e = LIMB.effects(st.limbs, twoHanded(char))
+]=], [=[
+	local works = st.limbs -- [ElysiumCards] a limb that broke a moment ago can still work
+	for _, id in ipairs(LIMB.Regions) do
+		local l = st.limbs[id]
+		if l.broken and (l.worksUntil or 0) > os.clock() then
+			if works == st.limbs then works = table.clone(st.limbs) end
+			works[id] = { hp = LIMB.CFG.MaxHP, broken = false }
+		end
+		if l.wasBroken and not l.broken then CARDS.healed(char, id) end
+		l.wasBroken = l.broken
+	end
+	local e = LIMB.effects(works, twoHanded(char))
+]=] }, { [=[
+	if l.hp <= 0 and not l.broken then
+		l.broken = true
+		broke = true
+	end
+]=], [=[
+	if l.hp <= 0 and not l.broken and not CARDS.breaks(char, regionId) then -- [ElysiumCards]
+		l.hp = 1
+	elseif l.hp <= 0 and not l.broken then
+		l.broken = true
+		broke = true
+		local works = CARDS.stubborn(char, regionId)
+		if works > 0 then
+			l.worksUntil = os.clock() + works
+			task.delay(works + 0.05, function() if tracked[char] == st then publish(char, st) end end)
+		end
+	end
+]=] }, { [=[
+t - st.lastHit >= LIMB.CFG.RegenDelay
+]=], [=[
+t - st.lastHit >= LIMB.CFG.RegenDelay * (char:GetAttribute("WoundCloseMul") or 1) -- [ElysiumAbilities]
+]=] } }, either = {  } })
+table.insert(PATCHES, { path = 'ServerScriptService.HuntingService', hunks = { { [=[
+local function nearestPlayer(pos, radius)
+]=], [=[
+local CARDS = require(game:GetService("ServerScriptService"):WaitForChild("CardEffects")) -- [ElysiumCards]
+local function cowed(st, r)
+	return CARDS.cowed(r.player, st.root.Position, st.def.level, os.clock() - (st.angryAt or -math.huge))
+end
+local function nearestPlayer(pos, radius, st)
+]=] }, { [=[
+		if d < radius and (not bd or d < bd) then best, bd = r, d end
+]=], [=[
+		if d < radius and (not bd or d < bd) and not (st and cowed(st, r)) then best, bd = r, d end
+]=] }, { [=[
+		if target and not (target.root.Parent and target.char.Parent) then target = nil end
+]=], [=[
+		if target and not (target.root.Parent and target.char.Parent) then target = nil end
+		if target and cowed(st, target) then -- [ElysiumCards] Stare It Down
+			target, st.target = nil, nil
+			hum:MoveTo(pos)
+		end
+]=] }, { [=[
+nearestPlayer(pos, def.aggro or 40)
+]=], [=[
+nearestPlayer(pos, def.aggro or 40, st)
+]=] }, { [=[
+	elseif r then
+		st.target = {]=], [=[
+	elseif r then
+		st.angryAt = os.clock() -- [ElysiumCards]
+		st.target = {]=] }, { [=[
+	local dur = D.skinSeconds(knife.tier)
+]=], [=[
+	local dur = CARDS.skinTime(player, D.skinSeconds(knife.tier)) -- [ElysiumCards]
+]=] }, { [=[
+			if (root.Position - s.start).Magnitude > HK.SkinMove then]=], [=[
+			local steady = CARDS.steady(player, hum.Health < s.hp - 0.01) -- [ElysiumCards] a blow does not end the work
+			if steady then s.start, s.hp = root.Position, math.min(s.hp, hum.Health) end
+			if (root.Position - s.start).Magnitude > HK.SkinMove then]=] }, { [=[
+			if cs and cs ~= "idle" then return endSession(player, "cancel") end
+]=], [=[
+			if cs and cs ~= "idle" and not (steady and cs == "stunned") then return endSession(player, "cancel") end
+]=] }, { [=[
+				cc.skinned[player] = true
+]=], [=[
+				cc.skinned[player] = true
+				PROG.skinned(player, cc.id) -- [ElysiumCards] Know Your Prey
+]=] }, { [=[
+-- the loot of one skin: { [itemId] = n }
+]=], [=[
+local PROG = require(game:GetService("ServerScriptService"):WaitForChild("ProgressionService")) -- [ElysiumCards]
+-- the loot of one skin: { [itemId] = n }
+]=] }, { [=[
+local function fits(player, adds)
+]=], [=[
+local JOBS = require(game:GetService("ServerScriptService"):WaitForChild("JobPerkService")) -- [ElysiumJobPerks]
+local function fits(player, adds)
+]=] }, { [=[
+	local loot = H.roll(c.id, lvl, knife, c.scorched)
+]=], [=[
+	local loot = JOBS.skin(player, H.roll(c.id, lvl, knife, c.scorched)) -- [ElysiumJobPerks]
+]=] } }, either = {  } })
+table.insert(PATCHES, { path = 'ServerScriptService.MiningService', hunks = { { [=[
+local M = {}
+local S, D, C, W
+]=], [=[
+local CARDS = require(game:GetService("ServerScriptService"):WaitForChild("CardEffects")) -- [ElysiumCards]
+local M = {}
+local S, D, C, W
+]=] }, { [=[
+	if state and state ~= "idle" then return nil, "Not while fighting." end
+]=], [=[
+	if state and state ~= "idle" and not (state == "stunned" and CARDS.steady(player, true)) then return nil, "Not while fighting." end -- [ElysiumCards]
+]=] }, { [=[
+M.stop = stop
+]=], [=[
+M.stop = stop
+
+-- [ElysiumCards] Strike the Seam: a charged blow takes the vein down at once, for half of its ore. Stone Sense asks for the veins
+JOBS.veins = function() return W and W.veins or {} end
+JOBS.depleted = isDepleted
+JOBS.strike = function(player, vein)
+	local oreId, id = vein:GetAttribute("Ore"), vein:GetAttribute("VeinId")
+	local ore = oreId and C.Ores[oreId]
+	if not ore or isDepleted(player, id) then return false end
+	if S.level(player, "Mining") < ore.lvl then
+		S.notify(player, ("Needs Mining level %d."):format(ore.lvl))
+		return false
+	end
+	local got = math.min(JOBS.half(C.Mining.Active.Yield), S.space(player, "Ore_" .. oreId))
+	if got <= 0 then
+		S.notify(player, "Your pack is full.")
+		return false
+	end
+	if sessions[player] then stop(player, "") end
+	S.add(player, "Ore_" .. oreId, got)
+	S.addXP(player, "Mining", ore.xp * got)
+	deplete(player, vein, prog(player, id))
+	S.notify(player, ("Strike the Seam: %d %s."):format(got, ore.name or "ore"))
+	return true
+end
+]=] }, { [=[
+local M = {}
+local S, D, C, W
+]=], [=[
+local M = {}
+local S, D, C, W
+local JOBS = require(game:GetService("ServerScriptService"):WaitForChild("JobPerkService")) -- [ElysiumJobPerks]
+]=] }, { [=[
+	S.fire(player, "VeinState", vein, "crumble", 3, respawn)
+]=], [=[
+	S.fire(player, "VeinState", vein, "crumble", 3, respawn)
+	JOBS.veinGone(player, vein, function(other) return isDepleted(player, other:GetAttribute("VeinId")) end) -- [ElysiumJobPerks]
+]=] } }, either = { { { [=[
+	local n = 0
+	for _, l in ipairs(lines) do n += l[2] end
+]=], [=[
+	local n = 0
+	for _, l in ipairs(JOBS.vein(player, base + luck, A, s.crits)) do table.insert(lines, l) end -- [ElysiumJobPerks]
+	for _, l in ipairs(lines) do n += l[2] end
+]=] }, { [=[
+		end
+	end
+	local room = S.space(player, "Ore_" .. oreId)
+]=], [=[
+		end
+	end
+	for _, l in ipairs(JOBS.vein(player, n, A, s.crits)) do n += l[2] end -- [ElysiumJobPerks]
+	local room = S.space(player, "Ore_" .. oreId)
+]=] } } } })
+table.insert(PATCHES, { path = 'ReplicatedStorage.Diving.DiveRules', hunks = { { [=[
+	squeezed: number, -- studs too deep
+]=], [=[
+	hardy: number?, -- [ElysiumCards] a card slows the cold down
+	squeezed: number, -- studs too deep
+]=] }, { [=[
+* env.kit.cold * env.cold
+]=], [=[
+* env.kit.cold * env.cold * (s.hardy or 1) -- [ElysiumCards]
+]=] }, { [=[
+	squeezed: number, -- studs too deep
+}
+]=], [=[
+	squeezed: number, -- studs too deep
+	lungs: number?, -- [ElysiumAbilities] a card makes the breath last longer
+}
+]=] }, { [=[
+	local most = math.min(B.Most, B.Full + s.vigor * B.PerVigor)
+]=], [=[
+	local most = math.min(B.Most, B.Full + s.vigor * B.PerVigor) * (s.lungs or 1) -- [ElysiumAbilities]
+]=] } }, either = {  } })
+table.insert(PATCHES, { path = 'ServerScriptService.DiveService', hunks = { { [=[
+	divers[player] = made
+]=], [=[
+	made.rules.hardy = char:GetAttribute("ColdMul") -- [ElysiumCards]
+	divers[player] = made
+]=] }, { [=[
+		local s = d.rules
+]=], [=[
+		d.rules.hardy = d.char:GetAttribute("ColdMul") -- [ElysiumCards]
+		local s = d.rules
+]=] }, { [=[
+			breath = s.breath, cold = s.cold,]=], [=[
+			hardy = s.hardy, -- [ElysiumCards]
+			breath = s.breath, cold = s.cold,]=] }, { [=[
+	divers[player] = made
+]=], [=[
+	made.rules.lungs = char:GetAttribute("LungsMul") -- [ElysiumAbilities]
+	made.rules.breath = Rules.full(made.rules)
+	divers[player] = made
+]=] }, { [=[
+		local s = d.rules
+		remote:FireClient(player, "state", {
+]=], [=[
+		local s = d.rules
+		s.lungs = d.char:GetAttribute("LungsMul") -- [ElysiumAbilities]
+		remote:FireClient(player, "state", {
+			lungs = s.lungs,
+]=] } }, either = {  } })
+table.insert(PATCHES, { path = 'ReplicatedStorage.Diving.DiveClient', hunks = { { [=[
+a.breath, a.cold, a.greased, a.wort, a.vigor
+]=], [=[
+a.breath, a.cold, a.greased, a.wort, a.vigor
+		rules.hardy = a.hardy -- [ElysiumCards]
+]=] }, { [=[
+a.breath, a.cold, a.greased, a.wort, a.vigor
+]=], [=[
+a.breath, a.cold, a.greased, a.wort, a.vigor
+		rules.lungs = a.lungs -- [ElysiumAbilities]
+]=] } }, either = {  } })
+table.insert(PATCHES, { path = 'ServerScriptService.EquipmentService', hunks = { { [=[
+	for k, v in pairs(totals(c)) do char:SetAttribute("Gear" .. k, v) end
+]=], [=[
+	for k, v in pairs(totals(c)) do char:SetAttribute("Gear" .. k, v) end
+	local cloak = false -- [ElysiumCards]
+	for _, worn in pairs(c.equipment) do if type(worn) == "table" and type(worn.id) == "string" and worn.id:find("Cloak") then cloak = true end end
+	char:SetAttribute("WornCloak", cloak or nil)
+]=] }, { [=[
+	for k, v in pairs(totals(c)) do char:SetAttribute("Gear" .. k, v) end
+]=], [=[
+	for k, v in pairs(totals(c)) do char:SetAttribute("Gear" .. k, v) end
+	local plate = 0 -- [ElysiumAbilities] what the poise cards count
+	for slot, worn in pairs(c.equipment) do
+		local def = worn and DEF[worn.id]
+		if def and def.look and def.look.style == "plate" and slot ~= "Underarmor" then plate += 1 end
+	end
+	char:SetAttribute("WornPlate", plate)
+	char:SetAttribute("BareChest", not c.equipment.Chest and true or nil)
+]=] } }, either = {  } })
+table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.ParkourClient', hunks = { { [=[
+local jumped, wantJump = false, 0]=], [=[
+local MOVE = require(ReplicatedStorage:WaitForChild("Progression"):WaitForChild("ProgressionConfig")).Perks.Move -- [ElysiumCards]
+local keepUntil = 0 -- Keep the Speed: until then the speed of a slide or a swing does not fade
+local function hasCard(id) return player:GetAttribute("Card" .. id) == true end
+local jumped, wantJump = false, 0]=] }, { [=[
+	launch(velocity, pose, pose and (seconds or PARKOUR.PoseTime[pose] or 0.3))
+]=], [=[
+	launch(velocity, pose, pose and (seconds or PARKOUR.PoseTime[pose] or 0.3))
+	if hasCard("KeepTheSpeed") then keepUntil = clock() + MOVE.keep end -- [ElysiumCards]
+]=] }, { [=[
+		carryDir = slideDir
+]=], [=[
+		carryDir = slideDir
+		if hasCard("KeepTheSpeed") then keepUntil = clock() + MOVE.keep end -- [ElysiumCards]
+]=] }, { [=[
+		if time > 0.1 then leave(true) clearShown() end
+]=], [=[
+		if time > 0.1 then
+			leave(true)
+			clearShown()
+			if hasCard("KeepTheSpeed") then keepUntil = clock() + MOVE.keep end -- [ElysiumCards]
+		end
+]=] }, { [=[
+or isWall(blocked) or not free() then
+		leave(true)
+]=], [=[
+or isWall(blocked) or not free() then
+		leave(true)
+		if hasCard("KeepTheSpeed") then keepUntil = clock() + MOVE.keep end -- [ElysiumCards]
+]=] }, { [=[
+			carry = math.max(0, carry - CFG.Carry.Decay * dt)
+]=], [=[
+			if clock() >= keepUntil then carry = math.max(0, carry - CFG.Carry.Decay * dt) end -- [ElysiumCards]
+]=] }, { [=[
+airDashes < CFG.AirDash.Charges then
+]=], [=[
+airDashes < CFG.AirDash.Charges + (hasCard("TwiceInTheAir") and MOVE.dashes or 0) then -- [ElysiumCards]
+]=] }, { [=[
+local function tryVault(fromAir)
+	local V = CFG.Vault
+]=], [=[
+local function tryVault(fromAir, missed) -- [ElysiumCards] missed: a hand that finds an edge a little out of reach
+	local V = CFG.Vault
+	if missed then
+		V = table.clone(V)
+		V.Reach += MOVE.reach
+		V.AirMax += MOVE.reach
+	end
+]=] }, { [=[
+			if hum.MoveDirection.Magnitude > 0.5 and vel.Y < 6 and tryVault(true) then return end
+]=], [=[
+			if hum.MoveDirection.Magnitude > 0.5 and vel.Y < 6 and tryVault(true) then return end
+			if hum.MoveDirection.Magnitude > 0.5 and vel.Y < -2 and hasCard("SecondHandhold") and tryVault(true, true) then return end -- [ElysiumCards]
+]=] }, { [=[
+	if not climbed then
+		local hit = ray(pos, look * CFG.Climb.Reach)
+]=], [=[
+	if not climbed and not (char and char:GetAttribute("Heavier")) then -- [ElysiumAbilities]
+		local hit = ray(pos, look * CFG.Climb.Reach)
+]=] } }, either = {  } })
 table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.CombatClient', hunks = { { [=[
 		local def = d.def
 		local frame = (t - d.t0) * FPS
@@ -8338,92 +9404,6 @@ touchButton("Strike", 140, Vector2.new(-360, -150), function() act("LightHold") 
 -- X is also the prompt button:]=], [=[
 UserInputService.InputEnded:Connect(function(input) if input.KeyCode == K.ButtonR1 then act("LightRelease") end end) -- [ElysiumAbilities]
 -- X is also the prompt button:]=] } }, either = {  } })
-table.insert(PATCHES, { path = 'ServerScriptService.LimbService', hunks = { { [=[
-t - st.lastHit >= LIMB.CFG.RegenDelay
-]=], [=[
-t - st.lastHit >= LIMB.CFG.RegenDelay * (char:GetAttribute("WoundCloseMul") or 1) -- [ElysiumAbilities]
-]=] } }, either = {  } })
-table.insert(PATCHES, { path = 'ServerScriptService.GameServer', hunks = { { [=[
-	elseif load > capacity then
-		slow = ITEMS.Carry.Slow
-]=], [=[
-	elseif load > capacity * (char:GetAttribute("CarryGrace") or 1) then -- [ElysiumAbilities]
-		slow = ITEMS.Carry.Slow
-]=] }, { [=[
-local function carry(c)
-	local load, bagBonus = 0, 0
-]=], [=[
-local JOBS = require(game:GetService("ServerScriptService"):WaitForChild("JobPerkService")) -- [ElysiumJobPerks]
-local function carry(c, player)
-	local share = JOBS.weights(player) -- [ElysiumJobPerks] ore, hides and meat
-	local load, bagBonus = 0, 0
-]=] }, { [=[
-				load += (def.weight or 0) * s.count
-]=], [=[
-				load += (def.weight or 0) * s.count * share(s.id, def) -- [ElysiumJobPerks]
-]=] }, { [=[
-	local load, capacity = carry(c)
-	local slow = 0
-]=], [=[
-	local load, capacity = carry(c, player)
-	local slow = 0
-]=] }, { [=[
-	local load, capacity = carry(c)
-]=], [=[
-	local load, capacity = carry(c, player)
-]=] } }, either = {  } })
-table.insert(PATCHES, { path = 'ServerScriptService.EquipmentService', hunks = { { [=[
-	for k, v in pairs(totals(c)) do char:SetAttribute("Gear" .. k, v) end
-]=], [=[
-	for k, v in pairs(totals(c)) do char:SetAttribute("Gear" .. k, v) end
-	local plate = 0 -- [ElysiumAbilities] what the poise cards count
-	for slot, worn in pairs(c.equipment) do
-		local def = worn and DEF[worn.id]
-		if def and def.look and def.look.style == "plate" and slot ~= "Underarmor" then plate += 1 end
-	end
-	char:SetAttribute("WornPlate", plate)
-	char:SetAttribute("BareChest", not c.equipment.Chest and true or nil)
-]=] } }, either = {  } })
-table.insert(PATCHES, { path = 'ReplicatedStorage.Diving.DiveRules', hunks = { { [=[
-	squeezed: number, -- studs too deep
-}
-]=], [=[
-	squeezed: number, -- studs too deep
-	lungs: number?, -- [ElysiumAbilities] a card makes the breath last longer
-}
-]=] }, { [=[
-	local most = math.min(B.Most, B.Full + s.vigor * B.PerVigor)
-]=], [=[
-	local most = math.min(B.Most, B.Full + s.vigor * B.PerVigor) * (s.lungs or 1) -- [ElysiumAbilities]
-]=] } }, either = {  } })
-table.insert(PATCHES, { path = 'ServerScriptService.DiveService', hunks = { { [=[
-	divers[player] = made
-]=], [=[
-	made.rules.lungs = char:GetAttribute("LungsMul") -- [ElysiumAbilities]
-	made.rules.breath = Rules.full(made.rules)
-	divers[player] = made
-]=] }, { [=[
-		local s = d.rules
-		remote:FireClient(player, "state", {
-]=], [=[
-		local s = d.rules
-		s.lungs = d.char:GetAttribute("LungsMul") -- [ElysiumAbilities]
-		remote:FireClient(player, "state", {
-			lungs = s.lungs,
-]=] } }, either = {  } })
-table.insert(PATCHES, { path = 'ReplicatedStorage.Diving.DiveClient', hunks = { { [=[
-a.breath, a.cold, a.greased, a.wort, a.vigor
-]=], [=[
-a.breath, a.cold, a.greased, a.wort, a.vigor
-		rules.lungs = a.lungs -- [ElysiumAbilities]
-]=] } }, either = {  } })
-table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.ParkourClient', hunks = { { [=[
-	if not climbed then
-		local hit = ray(pos, look * CFG.Climb.Reach)
-]=], [=[
-	if not climbed and not (char and char:GetAttribute("Heavier")) then -- [ElysiumAbilities]
-		local hit = ray(pos, look * CFG.Climb.Reach)
-]=] } }, either = {  } })
 table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.MagicClient', hunks = { { [=[
 	if UI.anyOverlay() or player:GetAttribute("CharacterName") == nil then return false end
 ]=], [=[
@@ -8450,35 +9430,6 @@ table.insert(PATCHES, { path = 'ServerScriptService.SkillServer', hunks = { { [=
 table.insert(PATCHES, { path = 'ReplicatedStorage.Skills.SkillConfig', hunks = { { [=[
 	Order = { "EmberBolt", "Mend", "Aegis" },]=], [=[
 	Order = { "Mend" }, -- [ElysiumAbilities] Ember Bolt and Aegis below are only for the self-tests; players draw abilities]=] } }, either = {  } })
-table.insert(PATCHES, { path = 'ServerScriptService.MiningService', hunks = { { [=[
-local M = {}
-local S, D, C, W
-]=], [=[
-local M = {}
-local S, D, C, W
-local JOBS = require(game:GetService("ServerScriptService"):WaitForChild("JobPerkService")) -- [ElysiumJobPerks]
-]=] }, { [=[
-	S.fire(player, "VeinState", vein, "crumble", 3, respawn)
-]=], [=[
-	S.fire(player, "VeinState", vein, "crumble", 3, respawn)
-	JOBS.veinGone(player, vein, function(other) return isDepleted(player, other:GetAttribute("VeinId")) end) -- [ElysiumJobPerks]
-]=] } }, either = { { { [=[
-	local n = 0
-	for _, l in ipairs(lines) do n += l[2] end
-]=], [=[
-	local n = 0
-	for _, l in ipairs(JOBS.vein(player, base + luck, A, s.crits)) do table.insert(lines, l) end -- [ElysiumJobPerks]
-	for _, l in ipairs(lines) do n += l[2] end
-]=] }, { [=[
-		end
-	end
-	local room = S.space(player, "Ore_" .. oreId)
-]=], [=[
-		end
-	end
-	for _, l in ipairs(JOBS.vein(player, n, A, s.crits)) do n += l[2] end -- [ElysiumJobPerks]
-	local room = S.space(player, "Ore_" .. oreId)
-]=] } } } })
 table.insert(PATCHES, { path = 'ServerScriptService.CraftFramework', hunks = { { [=[
 local F = {}
 local S, D, C, RS, SMITH
@@ -8528,16 +9479,6 @@ dur = rec.baseCraftTime * JOBS.time(player, rec) } -- [ElysiumJobPerks]]=] }, { 
 		local boxed = RS.giveOrBox(player, q.c, q.station, outId, rec.outputQty)
 		local coal = JOBS.coal(player, rec, inputs) -- [ElysiumJobPerks]
 		if coal > 0 then RS.giveOrBox(player, q.c, q.station, "Ore_Coal", coal) end
-]=] } }, either = {  } })
-table.insert(PATCHES, { path = 'ServerScriptService.HuntingService', hunks = { { [=[
-local function fits(player, adds)
-]=], [=[
-local JOBS = require(game:GetService("ServerScriptService"):WaitForChild("JobPerkService")) -- [ElysiumJobPerks]
-local function fits(player, adds)
-]=] }, { [=[
-	local loot = H.roll(c.id, lvl, knife, c.scorched)
-]=], [=[
-	local loot = JOBS.skin(player, H.roll(c.id, lvl, knife, c.scorched)) -- [ElysiumJobPerks]
 ]=] } }, either = {  } })
 table.insert(PATCHES, { path = 'ServerScriptService.AlchemyServer', hunks = { { [=[
 local function pick(player, siteId)

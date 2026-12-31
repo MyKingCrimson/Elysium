@@ -391,7 +391,7 @@ end)
 -- From the server
 ---------------------------------------------------------------------------
 local SHOW: { [string]: (any) -> () } = {
-	Charge = FX.charge, Sign = FX.sign, Land = FX.land, Zone = FX.zone, Crawl = FX.crawl, Spark = FX.spark, Blink = FX.blink, Parried = FX.parried,
+	Charge = FX.charge, Sign = FX.sign, Land = FX.land, Zone = FX.zone, Quake = FX.quake, Crawl = FX.crawl, Spark = FX.spark, Blink = FX.blink, Parried = FX.parried,
 	Mended = function(d) FX.spark({ target = d.target, id = "Mend" }) end,
 	Move = startMove,
 	Drop = function(d)

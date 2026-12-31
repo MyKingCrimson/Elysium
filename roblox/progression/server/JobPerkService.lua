@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: what the permanent job perks do in mining, smithing, hunting, crafting and alchemy. The craft scripts each ask one small question here.
 -- Dependencies: ProgressionService (which perks a player chose, once a day), ProgressionConfig.Jobs.Perks (numbers), ItemData.
--- Public API: weights(player) -> (id, def) -> share, vein, veinGone, beats, grade, time, coal, skin, free, regrow, bloom. Each answers "no change" for a player without the perk.
+-- Public API: weights(player) -> (id, def) -> share, vein, veinGone, beats, grade, time, coal, skin, free, regrow, bloom. seam (Strike the Seam), nearVeins (Stone Sense). Each answers "no change" for a player without the perk.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -60,6 +60,37 @@ function J.veinGone(player: Player, vein: any, depleted: (any) -> boolean)
 	end
 	player:SetAttribute("NextVein", best and best:GetPivot().Position or nil)
 	player:SetAttribute("NextVeinOre", best and ore or nil)
+end
+
+-- set by MiningService: every vein { id = model }, whether this player worked one out, and taking one down by a blow
+J.veins = nil :: any
+J.depleted = nil :: any
+J.strike = nil :: any
+-- the vein in front of someone, or nil
+local function reach(vein: any): number return vein.PrimaryPart and vein.PrimaryPart.Size.Magnitude / 2 or 2 end
+function J.seam(player: Player, at: Vector3, dir: Vector3): boolean
+	if not (J.veins and PROG.awake(player, "StrikeTheSeam")) then return false end
+	local best, near = nil, N.SeamReach
+	for _, v in pairs(J.veins()) do
+		local to = v:GetPivot().Position - at
+		local gap = to.Magnitude - reach(v)
+		if gap < near and (to * Vector3.new(1, 0, 1)):Dot(dir) > 0.4 * to.Magnitude and not J.depleted(player, v:GetAttribute("VeinId")) then best, near = v, gap end
+	end
+	return best ~= nil and J.strike(player, best) == true
+end
+-- half of what a vein gives on average
+function J.half(yield: { number }): number return math.max(1, math.floor((yield[1] + yield[2]) / 4 + 0.5)) end
+-- Stone Sense: the nearest veins that still stand
+function J.nearVeins(player: Player, at: Vector3, studs: number): { any }
+	local list = {}
+	for _, v in pairs(J.veins and J.veins() or {}) do
+		local far = (v:GetPivot().Position - at).Magnitude
+		if far <= studs and v.Parent and not J.depleted(player, v:GetAttribute("VeinId")) then table.insert(list, { v, far }) end
+	end
+	table.sort(list, function(a, b) return a[2] < b[2] end)
+	local out = {}
+	for i = 1, math.min(#list, N.SeenVeins) do out[i] = list[i][1] end
+	return out
 end
 
 ---------------------------------------------------------------------------

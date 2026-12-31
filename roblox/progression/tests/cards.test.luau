@@ -18,8 +18,10 @@ Vector3 = { new = vec }
 local later = {}
 task = { defer = function(fn, ...) table.insert(later, table.pack(fn, ...)) end }
 game = { GetService = function() local s s = { WaitForChild = function(_, c) if c == "Skills" then return s end return { __mod = c } end } return s end }
-MODS.ProgressionService = function() return { awake = function(p, id) return p.cards[id] == true end } end
-MODS.SkillConfig = function() return { Mastery = { Class = { Dagger = "Light", Sword = "Medium", Greataxe = "Heavy", Fists = "Light" } } } end
+MODS.ProgressionService = function() return { awake = function(p, id) return p.cards[id] == true end, rating = function(p) return p.rating or 10 end, prey = function(p, kind) return p.prey and p.prey[kind] or 0 end } end
+local JOBS = { nearVeins = function() return {} end }
+MODS.JobPerkService = function() return JOBS end
+MODS.SkillConfig = function() return { Mastery = { Class = { Dagger = "Light", Sword = "Medium", Greataxe = "Heavy", Fists = "Light" } }, Creatures = { Deer = { behaviour = "flee" }, Wolf = { behaviour = "hostile" } } } end
 local M = require({ __mod = "CardEffects" })
 local Deck, Config = require({ __mod = "PerkDeck" }), require({ __mod = "ProgressionConfig" })
 local N = M.N
@@ -40,6 +42,8 @@ local FX = {
 	hurt = function(f, n) f.hum.Health -= n end, finish = function(f, by) f.state = "downed" did.finish = f M.beaten(f, by) end,
 	rise = function(f) if f.state ~= 'knockdown' or f.early then return false end f.state = 'getup' return true end,
 	speed = function(f) did.speed = f end, say = function(_, w) did.say = w end,
+	airborne = function(f) return f.up == true end, night = function() return did.night == true end, fire = function() return did.fire == true end,
+	hit = function(f, g, a) a.hits[g] = 0 did.shock = did.shock or {} did.shock[g] = a end,
 }
 M.bind(FX)
 -- a player with these cards
@@ -52,7 +56,9 @@ local function man(weapon, cards, at)
 		char = { Name = "Man", attr = attr, GetAttribute = function(_, k) return attr[k] end, SetAttribute = function(_, k, v) attr[k] = v end },
 		hum = { Health = 100, MaxHealth = 100 },
 		root = { Position = at or vec(), AssemblyLinearVelocity = vec(), CFrame = { LookVector = vec(0, 0, 1) } } }
+	f.player.Character = f.char
 	table.insert(all, f)
+	M.spawned(f)
 	return f
 end
 local function fresh() all, did, later = {}, {}, {} T += 1000 end
@@ -205,6 +211,60 @@ do
 	a, b = pair("Sword", { "Kindling" }, "Sword") b.sprinting = true M.burn(b, a, "Burning", 8, 4) check("Kindling", near(burnt(b, 5), 10)) a, b = pair("Sword", { "Kindling" }, "Sword") M.burn(b, a, "Burning", 8, 4) check("only while they run", near(burnt(b, 5), 8))
 	a, b = pair("Sword", { "SpreadingFire" }, "Sword") local c, away = man("Sword", {}, vec(5)), man("Sword", {}, vec(20)) M.burn(b, a, "Burning", 8, 4) burnt(b, 1) M.beaten(b, a) check("Spreading Fire", c.char.attr.Burning and not away.char.attr.Burning) check("with what was left", near(burnt(c, 5), 6))
 end
+-- the third group
+local told = {}
+M.tell = function(f, kind, d) table.insert(told, { f = f, kind = kind, d = d }) end
+local function last(kind, f) for i = #told, 1, -1 do if told[i].kind == kind and (not f or told[i].f == f) then return told[i].d end end end
+local function later2(f, seconds) T += seconds M.tick(f) end
+do
+	-- blows
+	local a, b = pair("Sword", { "OffTheWall" }, "Sword") a.char.attr.Parkour = "wallrunL" M.tick(a) a.char.attr.Parkour = nil T += 0.9 check("Off the Wall", near(strike(a, b), 11.5)) T += 0.2 check("Off the Wall within a second", near(strike(a, b), 10))
+	a, b = pair("Sword", { "TheMeasure" }, "Sword") local s = swing(a) M.touched(a, b, s, vec(0, 0, 7), vec(), vec(0, 0, 10)) check("The Measure: not the middle of the blade", near(M.damage(b, 10, a, {}, s), 10)) M.touched(a, b, s, vec(0, 0, 8), vec(), vec(0, 0, 10)) check("The Measure", near(M.damage(b, 10, a, {}, s), 10.6))
+	a, b = pair("Dagger", { "TheMeasure" }, "Sword") s = swing(a) M.touched(a, b, s, vec(0, 0, 9), vec(), vec(0, 0, 10)) check("The Measure needs a medium weapon", near(M.damage(b, 10, a, {}, s), 10))
+	a, b = pair("Greataxe", { "QuickSwap" }, "Sword") check("Quick Swap", M.swapped(a, "Dagger", 2) == 2) check("Quick Swap waits 8 s", M.swapped(a, "Dagger", 2) == 0) T += 8 check("only from light to heavy", M.swapped(a, "Sword", 2) == 0 and M.swapped(a, "Dagger", 0) == 0 and M.swapped(a, "Dagger", 3) == 3) check("without the card the chain ends", M.swapped(b, "Dagger", 2) == 0)
+	a, b = pair("Sword", { "KnowYourPrey" }, "Sword") b.creature, b.player = "Wolf", nil a.player.prey = { Wolf = 9 } check("nine skins are not ten", near(strike(a, b), 10)) a.player.prey.Wolf = 10 check("Know Your Prey", near(strike(a, b), 11)) b.creature = "Deer" check("only that kind", near(strike(a, b), 10))
+	-- Let It Fall and Aftershock
+	a, b = pair("Greataxe", { "LetItFall", "Aftershock" }, "Sword") local far = man("Sword", {}, vec(8)) local shook M.shake = function(_, studs, time) shook = { studs, time } end
+	a.heavyHeld, a.up = true, true s = swing(a, "heavy", { slot = "Air", atk = { Damage = 20, Poise = 10 } }) a.state = "active" M.tick(a) check("not in the air", did.shock == nil) a.up = false M.tick(a)
+	check("Let It Fall", did.shock and did.shock[b] and not did.shock[far] and did.shock[b].atk.Damage == 10 and did.shock[b].kind == "shock") check("it shows", shook[1] == 7 and shook[2] == 4) did.shock = nil M.tick(a) check("once", did.shock == nil)
+	M.tick(a) check("Aftershock", near(M.speed(b, 10), 8) and M.speed(far, 10) == 10) a.atk, a.state = nil, "idle" later2(a, 5) T += 1 check("Aftershock ends", M.speed(b, 10) == 10)
+	a, b = pair("Greataxe", { "LetItFall" }, "Sword") a.up = true swing(a, "heavy", { slot = "Air", atk = { Damage = 20 } }) a.state = "active" a.up = false M.tick(a) check("a light blow from the air does not", did.shock == nil)
+	a, b = pair("Greataxe", { "LetItFall" }, "Sword") a.up, a.heavyHeld = true, true s = swing(a, "heavy", { slot = "Air", atk = { Damage = 20 } }) a.state = "active" s.hits[b] = 4 a.up = false M.tick(a) check("not twice on who the blade met", did.shock == nil)
+	-- Empty Saddle
+	a, b = pair("Sword", { "EmptySaddle" }, "Sword") local far2 = man("Sword", {}, vec(12)) local horse = { GetAttribute = function() return 44 end }
+	a.hum.SeatPart = { Parent = horse, AssemblyLinearVelocity = vec(20) } M.tick(a) a.hum.SeatPart = nil later2(a, 0.1) strike(a, b) check("Empty Saddle needs a gallop", b.poise == 100)
+	a.hum.SeatPart = { Parent = horse, AssemblyLinearVelocity = vec(40) } later2(a, 1) a.hum.SeatPart = nil later2(a, 0.1) T += 1 strike(a, b) check("Empty Saddle", b.poise == 85 and far2.poise == 100, b.poise) strike(a, b) check("once", b.poise == 85)
+	-- Red Iron
+	a, b = pair("Greataxe", { "RedIron" }, "Sword") M.tick(a) later2(a, 2.1) check("Red Iron needs a fire", not a.char.attr.RedHot) did.fire = true later2(a, 0.6) check("Red Iron", a.char.attr.RedHot == true) did.fire = false
+	strike(a, b) check("it burns", b.char.attr.Burning) strike(a, b) strike(a, b) check("three hits", a.char.attr.RedHot == nil) for _ = 1, 6 do T += 1.01 M.tick(b) end check("no longer burning", b.char.attr.Burning == nil) strike(a, b) check("the fourth does not burn", b.char.attr.Burning == nil)
+end
+do
+	-- wounds, bandages, work
+	local a, b = pair("Dagger", { "ThickSkin", "FieldDressing", "FieldButcher", "SteadyHands" }, "Sword") local function bite(kind) local w = swing(b, kind) M.damaged(a, b, 100, 95) M.hit(a, b, w) end
+	bite("light") check("Thick Skin", M.unshaken(a.char)) T += 1 bite("heavy") check("a heavy hit shakes the bandage", not M.unshaken(a.char)) check("only with the card", not M.unshaken(b.char)) check("a stranger's body", not M.unshaken({}))
+	check("Field Dressing", near(M.bandageTime(a.player, 4), 3) and M.bandageTime(b.player, 4) == 4) check("Field Butcher", near(M.skinTime(a.player, 10), 6)) a.weapon = "Sword" check("Field Butcher needs a light weapon", M.skinTime(a.player, 10) == 10)
+	check("Steady Hands: nothing before the blow", not M.steady(a.player)) check("Steady Hands", M.steady(a.player, true) and M.steady(a.player)) T += 2 check("once every 30 s", not M.steady(a.player, true)) T += 28 check("then again", M.steady(a.player, true)) check("not without the card", not M.steady(b.player, true))
+	a, b = pair("Sword", { "BeneathYou" }, "Sword") b.player.rating = 50 M.died(a, b) check("Beneath You", M.spared(a.player)) b.player.rating = 49 check("39 is not 40", not M.spared(a.player)) b.player.rating = 50 T += 61 check("only that death", not M.spared(a.player)) check("nobody did it", not M.spared(b.player))
+	b.player, b.creature = nil, "Wolf" M.died(a, b) check("a wolf has no rating", not M.spared(a.player))
+	a, b = pair("Sword", { "ScarTissue", "StubbornBones" }, "Sword") local dice = 0 M.roll = function() return dice end check("Scar Tissue: a limb never hurt breaks", M.breaks(a.char, "LeftArm")) M.healed(a.char, "LeftArm") check("Scar Tissue", not M.breaks(a.char, "LeftArm") and M.breaks(a.char, "RightArm")) dice = 0.5 check("half of the time", M.breaks(a.char, "LeftArm")) dice = 0 T += 3601 check("for an hour", M.breaks(a.char, "LeftArm"))
+	check("Stubborn Bones", M.stubborn(a.char, "LeftArm") == 10 and M.stubborn(a.char, "LeftArm") == 0 and M.stubborn(a.char, "LeftLeg") == 10 and M.stubborn(b.char, "LeftArm") == 0) T += 60 check("again in the next fight", M.stubborn(a.char, "LeftArm") == 10)
+	a, b = pair("Sword", { "StareItDown" }, "Sword") a.player.rating = 30 local front, never = vec(0, 0, 9), math.huge check("Stare It Down", M.cowed(a.player, front, 25, never)) check("not from behind", not M.cowed(a.player, vec(0, 0, -9), 25, never)) check("not a stronger one", not M.cowed(a.player, front, 30, never)) check("not one you hurt", not M.cowed(a.player, front, 25, 3)) a.sprinting = true check("not while you run", not M.cowed(a.player, front, 25, never)) check("not without the card", not M.cowed(b.player, front, 1, never))
+end
+do
+	-- sight
+	local a, b = pair("Sword", { "LoudHeart" }, "Sword", {}) told = {} M.tick(a) check("Loud Heart not above 40%", last("See") == nil) a.hum.Health = 39 later2(a, 0.6) local d = last("See") check("Loud Heart", d and d.what == "LoudHeart" and #d.list == 1 and d.list[1] == b.char) told = {} later2(a, 0.6) check("sent only when it changed", #told == 0) b.root.Position = vec(0, 0, 25) later2(a, 0.6) d = last("See") check("20 studs", d and #d.list == 0)
+	a, b = pair("Sword", { "WarmShapes" }, "Sword") told = {} M.tick(a) check("Warm Shapes by day", #told == 0) did.night = true later2(a, 0.6) check("Warm Shapes", last("See") and #last("See").list == 1)
+	a, b = pair("Sword", { "Canary" }, "Sword") b.player, b.creature = nil, "Deer" a.player.attr.InCave = "Ruby" told = {} M.tick(a) check("a deer is no danger", #told == 0) b.creature = "Wolf" later2(a, 0.6) check("Canary", last("See") and last("See").what == "Canary" and #last("See").list == 1) a.player.attr.InCave = nil later2(a, 0.6) check("only underground", #last("See").list == 0)
+	a, b = pair("Sword", { "StoneSense", "StrikeTheSeam" }, "Sword") local vein = {} JOBS.nearVeins = function(_, _, studs) return studs == 40 and { vein } or {} end told = {} M.tick(a) check("Stone Sense", last("See") and last("See").what == "StoneSense" and last("See").list[1] == vein) told = {} later2(a, 0.6) check("not sent again", #told == 0) a.player.cards.StoneSense = nil later2(a, 0.6) check("gone with the card", last("See") and #last("See").list == 0)
+	local struck = 0 JOBS.seam = function(p) if p == a.player then struck += 1 end end local w = swing(a, "heavy", { charge = 0.5 }) a.state = "active" M.charged(a, w) M.tick(a) check("Strike the Seam needs a full charge", struck == 0) w = swing(a, "heavy", { charge = 1 }) M.charged(a, w) a.state = "windup" M.tick(a) check("not before the blow", struck == 0) a.state = "active" M.tick(a) M.tick(a) check("Strike the Seam, once", struck == 1)
+	a, b = pair("Sword", { "BattleReader", "LongGame" }, "Sword") told = {} for i = 1, 3 do check("Battle Reader after three", last("Bars") == nil) M.parried(a, b, { move = { id = "x" } }) end check("Battle Reader", last("Bars") and last("Bars").char == b.char and last("Bars").on)
+	for _ = 1, 10 do T += 5 M.damaged(b, a, 100, 99) M.damaged(a, b, 100, 99) M.tick(a) end T += 1 M.tick(a) check("Long Game", last("Skills") and last("Skills").char == b.char and last("Skills").player == b.player) T += 13 M.tick(a) check("both end with the fight", last("Bars").on == false and last("Skills").on == false)
+	-- spells
+	a, b = pair("Sword", {}, "Sword", { "MarginNotes", "ToldYouSo" }) told = {} M.begins(a, "Spark") check("Margin Notes: not known yet", #told == 0) M.answered(b, a, "Spark", "Fire", "dodged") check("no mana for one unread", b.char.attr.Mana == 50) M.answered(b, a, "Spark", "Fire", "hit") M.begins(a, "Spark") check("Margin Notes", last("Named", b) and last("Named", b).id == "Spark" and last("Named", b).char == a.char) M.answered(b, a, "Spark", "Fire", "dodged") M.answered(b, a, "Spark", "Fire", "blocked") M.answered(b, a, "Spark", "Fire", "parried") check("Told You So", b.char.attr.Mana == 70)
+	a, b = pair("Sword", { "RedThread", "FollowTheRed" }, "Sword") told = {} M.answered(b, a, "Spark", "Fire", "hit") check("Red Thread is for blood magic", #told == 0) M.answered(b, a, "Vein", "Blood", "hit") check("Red Thread", last("Thread", a) and last("Thread", a).char == b.char and last("Thread", a).time == 15) M.tick(a) b.root.Position = vec(0, 0, 40) later2(a, 0.5) b.root.Position = vec(0, 0, 60) later2(a, 0.5) check("Follow the Red: only while running", M.speed(a, 10) == 10) a.sprinting = true M.tick(a) check("Follow the Red", near(M.speed(a, 10), 11)) a.root.Position = vec(30) M.tick(a) check("off the track", M.speed(a, 10) == 10) a.root.Position = vec() T += 15 M.tick(a) check("for 15 s", M.speed(a, 10) == 10)
+end
+-- done on the player's own machine or in a small question of another script: jobs.test.luau, shared.test.luau, dry run
+for _, id in ipairs({ "KeepTheSpeed", "SecondHandhold", "TwiceInTheAir", "CloakOnTheWind", "Weathered" }) do tried[id] = true end
 -- abilities.test.luau tries the cards of magic
 for _, id in ipairs({ "SteadyLight", "CleanLight", "Undertow", "OffYourFeet", "StruckTwice", "FireWithFire", "BorrowTheRain", "GlassShield", "UnfinishedSign", "SecondSignature", "RingOfSigns", "RunningOver", "TrainOfThought", "WalkingWord",
 	"PayInRed", "Overdraw", "OneSong", "BurningLow", "ShorterBreath", "CutTheWord", "LightningInTheHeel", "BurnItShut" }) do tried[id] = true end

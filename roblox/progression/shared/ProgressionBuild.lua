@@ -13,6 +13,7 @@ export type Build = {
 	perks: { string }, hand: Hand?, hands: number, frozen: string?, marked: string?, markAge: number,
 	burned: { string }, picks: number, passed: { [string]: boolean }, fresh: { any },
 	abilities: { string }, abilityHand: Hand?, abilityHands: number, slots: { string },
+	prey: { [string]: number }, -- animals skinned, by kind (Know Your Prey)
 }
 export type Account = { v: number, xp: { [string]: number }, perks: { [string]: { [string]: number } }, daily: { [string]: number }, echoes: number, lost: { [string]: boolean } }
 
@@ -32,7 +33,7 @@ function B.new(): Build
 	local b: any = {
 		v = B.Version, xp = 0, free = C.Rating.StartPoints, held = 0, stats = {}, part = {}, use = {}, locks = {},
 		perks = {}, hands = 0, markAge = 0, burned = {}, picks = 0, passed = {}, fresh = {},
-		abilities = {}, abilityHands = 0, slots = {},
+		abilities = {}, abilityHands = 0, slots = {}, prey = {},
 	}
 	for _, id in ipairs(C.Stats.Order) do b.stats[id] = 0 end
 	for i = 1, #C.Abilities.Slots do b.slots[i] = "" end
@@ -76,6 +77,7 @@ function B.clean(raw: any): Build
 	for _, f in ipairs(tab(raw.fresh)) do
 		if type(f) == "table" and type(f[1]) == "string" and tonumber(f[2]) then table.insert(b.fresh, { f[1], tonumber(f[2]) }) end
 	end
+	for kind, n in pairs(tab(raw.prey)) do if type(kind) == "string" and #kind <= 40 then b.prey[kind] = math.clamp(math.floor(num(n)), 0, C.Perks.PreyMost) end end
 	b.abilities = ids(raw.abilities, R.Abilities)
 	b.abilityHands, b.abilityHand = num(raw.abilityHands), hand(raw.abilityHand, R.Abilities)
 	for i = 1, #C.Abilities.Slots do

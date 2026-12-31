@@ -186,6 +186,7 @@ check("moving twice changes nothing", again.xp.Mining == 9000 and next(none) == 
 -- clean
 local c1 = B.clean({ stats = { Light = "50", Vigor = 0 / 0, Nope = 5 }, perks = { "QuickHands", "QuickHands", "NoSuch", 4 }, slots = { "Clap" }, hand = { cards = { "NoSuch" } }, xp = -4, free = 3.5 })
 check("a damaged save is cleaned", c1.stats.Light == 50 and c1.stats.Vigor == 0 and #c1.perks == 1 and c1.slots[1] == "" and c1.hand == nil and c1.xp == 0 and c1.free == 3)
+do local p = B.clean({ prey = { Wolf = 4, Deer = 99, [5] = 3, Boar = "x" } }) check("skins are counted, ten at most", p.prey.Wolf == 4 and p.prey.Deer == 10 and p.prey[5] == nil and (p.prey.Boar or 0) == 0 and next(B.clean({}).prey) == nil and B.clean(p).prey.Wolf == 4) end
 local b2 = B.clean(b) local same = b2.xp == b.xp and b2.free == b.free and #b2.slots == 6
 check("a good save survives cleaning", same)
 print(("%d passed, %d failed"):format(pass, fail))

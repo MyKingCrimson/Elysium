@@ -465,6 +465,7 @@ function A.blow(c: Cast, g: Fighter, o: Dict)
 		return heavy and "stagger" or "flinch"
 	end
 	a.done = function(target: Fighter, what: string)
+		if def.magic then CARDS.answered(target, o.from or f, c.id, def.group, what) end
 		if what == "hit" then
 			c.landed = (c.landed or 0) + 1
 			if c.landed == 1 and def.magic and not o.back then A.struck(c) end
@@ -799,7 +800,10 @@ function A.begin(f: Fighter, id: string, aim: any, holding: boolean): (boolean, 
 		return true, nil
 	end
 	casts[f] = c
-	if def.magic then show(f.root.Position, "Charge", { char = f.char, id = id, held = 0 }) end
+	if def.magic then
+		show(f.root.Position, "Charge", { char = f.char, id = id, held = 0 })
+		CARDS.begins(f, id)
+	end
 	A.tick(c)
 	return true, nil
 end
@@ -962,7 +966,7 @@ function A.over(cards: any): any
 	function out.speed(f: Fighter, v: number): number return cards.speed(f, v) * product(f, "speed") end
 	function out.damage(f: Fighter, amount: number, by: Fighter?, atk: any, a: any, blocking: boolean?): number
 		amount = cards.damage(f, amount, by, atk, a, blocking)
-		local weapon = a ~= nil and a.kind ~= "spell"
+		local weapon = a ~= nil and a.kind ~= "spell" and a.kind ~= "shock"
 		if by then
 			local t = FX.now()
 			for _, m in pairs(mods[by] or {}) do
@@ -1036,7 +1040,7 @@ function A.over(cards: any): any
 		if by then for _, m in pairs(mods[by] or {}) do if m.onDeal and m.till > t then m.onDeal(by, f, lost) end end end
 	end
 	function out.hit(f: Fighter, by: Fighter, a: any, broke: any)
-		if a.kind ~= "spell" then
+		if a.kind ~= "spell" and a.kind ~= "shock" then
 			local c = casts[f]
 			if c and c.def.magic and not c.more and A.classOf(by) == "Light" and card(by, "CutTheWord") then c.more = P.CutTheWord end
 			for name, m in pairs(mods[by] or {}) do
@@ -1111,6 +1115,11 @@ end
 function A.bind(fx: any)
 	FX = fx
 	A.FX = fx
+	-- what a card does to the ground
+	function CARDS.shake(at: Vector3, studs: number, seconds: number)
+		show(at, "Quake", { at = at, r = studs, id = "Down" })
+		if seconds > 0 then show(at, "Zone", { id = "Down", at = at, radius = studs, time = seconds }) end
+	end
 	DEEDS = require(ServerScriptService:WaitForChild("AbilityDeeds"))(A)
 	A.Deeds = DEEDS
 end

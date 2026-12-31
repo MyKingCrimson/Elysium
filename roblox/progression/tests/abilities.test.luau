@@ -41,9 +41,10 @@ MODS.SkillService = function() return {
 MODS.SpellService = function() local st = {} return { state = function() return st end } end
 MODS.LimbService = function() return { isHurt = function() return false end, treat = function() end } end
 MODS.SkillConfig = function() return { SpellXP = { CastShare = 0.05 }, Mastery = { Class = { Dagger = "Light", Sword = "Medium", Greataxe = "Heavy", Fists = "Light" } } } end
+CARDS_TOLD, ANSWERED = nil, {}
 MODS.CardEffects = function()
 	local ills = {}
-	return { ills = ills, has = function(f, id) return f.cards ~= nil and f.cards[id] == true end, tearFree = function(f, by) if f.cards and f.cards.TearFree then by.hum.Health -= 10 return true end return false end, speed = function(_, v) return v end, damage = function(_, n) return n end, damaged = function() end, hit = function() end, swing = function() end,
+	return { ills = ills, told = {}, begins = function(f, id) CARDS_TOLD = { f, id } end, answered = function(g, f, id, group, what) ANSWERED[what] = { g, f, id, group } end, has = function(f, id) return f.cards ~= nil and f.cards[id] == true end, tearFree = function(f, by) if f.cards and f.cards.TearFree then by.hum.Health -= 10 return true end return false end, speed = function(_, v) return v end, damage = function(_, n) return n end, damaged = function() end, hit = function() end, swing = function() end,
 		parried = function() end, dodged = function() end, blocked = function() end, canDodge = function() return true end, canSprint = function() return true end, dodgeCost = function(_, n) return n end,
 		noGuard = function() return false end, pushMul = function() return 1 end, onlyPushed = function() return false end, regen = function() return 1 end, stunFor = function(_, s) return s end,
 		armored = function() return false end, deadly = function() return false end, poise = function(_, n) return n end,
@@ -266,6 +267,8 @@ do
 	local sea for id, d in pairs(D) do if Deck.ById[id].group == "Sea" and Deck.ById[id].magic and d.push and d.s and (not sea or id < sea) then sea = id end end
 	with({ "Undertow" }, 8) cast(a, sea, FULL) run(2) check("Undertow (" .. sea .. ")", b.root.Position.Z < 8, b.root.Position.Z)
 	with({ "OffYourFeet" }, 10) A.pull({ f = a, def = Deck.ById[sea], id = sea }, b, 4) check("Off Your Feet", not H.canDodge(b) and b.char.attr.NoJump) run(0.7) check("half a second", H.canDodge(b) and not b.char.attr.NoJump)
+	with({}) CARDS_TOLD = nil ANSWERED = {} cast(a, "EmberBolt") check("the cards hear when a spell begins", CARDS_TOLD and CARDS_TOLD[1] == a and CARDS_TOLD[2] == "EmberBolt") run(1.5) local heard = ANSWERED.hit check("and what became of it", heard and heard[1] == b and heard[2] == a and heard[3] == "EmberBolt" and heard[4] == "Fire")
+	check("a blow into the ground is drawn by the abilities", pcall(CARDS.shake, a.root.Position, 7, 4))
 	check("no errors in the cards of magic", #warned == 0, warned[1])
 end
 -- what the players are told is what works

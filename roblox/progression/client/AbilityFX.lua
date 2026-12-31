@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: draws abilities on this client: the seal that fills while a spell is charged, the sign that says how to answer it, where it lands, and what lies on the ground or on a fighter. Cosmetic only.
 -- Dependencies: AbilityDeck (school, answer), ProgressionConfig (times), ElysiumTheme through ElysiumUI (colours), ObjectPool, QualityService. Pictures: none, everything is drawn from thin frames.
--- Public API: charge(d), sign(d), land(d), drop(d), zone(d), crawl(d), spark(d), blink(d), parried(d), line(char, reach, seconds), watch(char) -> stop, stats(), stop().
+-- Public API: charge(d), sign(d), land(d), drop(d), zone(d), quake(d), crawl(d), spark(d), blink(d), parried(d), line(char, reach, seconds), watch(char) -> stop, stats(), stop().
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -571,6 +571,12 @@ function FX.zone(d: Data)
 		end
 		return true
 	end, function() giveGlyph(g) end, data)
+end
+-- a blow that struck the ground (Let It Fall)
+function FX.quake(d: Data)
+	local color = colorOf(d.id)
+	pulse(d.at, d.r, color, nil)
+	burst(d.at, color)
 end
 function FX.crawl(d: Data)
 	local best, far = nil, 9

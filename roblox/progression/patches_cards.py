@@ -118,6 +118,8 @@ end
         # the loop
         ('			if f.dash then stepDash(f, t, dt) end\n', '			if f.dash then stepDash(f, t, dt) end\n			card("tick", nil, f)' + T + '\n'),
         ('(char:GetAttribute("SkillResolveMul") or 1) * dt)', '(char:GetAttribute("SkillResolveMul") or 1) * card("regen", 1, f) * dt)'),
+        ('				queueHit(f, target, a, fr)\n', '				card("touched", nil, f, target, a, pos, wb, wt)' + T + '\n				queueHit(f, target, a, fr)\n'),
+        ('	f.weapon = name\n	f.chain = 0\n', '	local before = f.weapon' + T + '\n	f.weapon = name\n	f.chain = card("swapped", 0, f, before, f.chain)\n'),
         # what the cards may do to a fight
         ('---------------------------------------------------------------------------\n-- The frame loop\n', '''-- [ElysiumCards] what CardEffects may do here
 if CARDS then
@@ -132,6 +134,19 @@ if CARDS then
 			getUp(f)
 			return true
 		end,
+		airborne = airborne, hit = function(f, g, a) queueHit(f, g, a, 0) end,
+		-- a fire to hold a blade in: a furnace or forge, or a part that burns
+		fire = function(at, reach)
+			for _, part in ipairs(workspace:GetPartBoundsInRadius(at, reach)) do
+				local prompt = part:FindFirstChildWhichIsA("ProximityPrompt", true)
+				local station = prompt and prompt:GetAttribute("Station")
+				if station == "Furnace" or station == "GreatFurnace" or station == "CrimsonForge" or part:FindFirstChildWhichIsA("Fire") then return true end
+				local p = part:FindFirstChildWhichIsA("ParticleEmitter", true)
+				if p and (p.Name:find("Fire") or p.Name:find("Flame")) then return true end
+			end
+			return false
+		end,
+		night = function() local hour = game:GetService("Lighting").ClockTime return hour < 6 or hour > 18.5 end,
 		foe = function(f, g) return canHit(f, g) and (g.player ~= nil or not SKILLS.classify or SKILLS.classify(g) ~= "neutral") end,
 		hurt = function(f, amount, by, atk) if f.char.Parent and f.state ~= "dead" and f.state ~= "downed" then applyDamage(f, amount, by, atk) end end,
 		finish = function(f, by)

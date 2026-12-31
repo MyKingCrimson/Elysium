@@ -98,6 +98,38 @@ for _, m in ipairs({ "Named", "BloodMark", "Bud", "Stubborn", "Mirror", "Borrowe
 Char:SetAttribute("Foresight", true) oroot.CFrame, oroot.Position = CFrame.new(Vector3.new(12, 0, -6)), Vector3.new(12, 0, -6)
 combat.OnClientEvent:Fire("Swing", other, "Katana", "Light", 1, 0.4) expect("a line under a swing", FX.stats().active == 1) run(0.5) run(0.1)
 expect("gone after it", FX.stats().active == 0)
+-- what perk cards show (CardClient)
+MODS.Parkour = function() return { Local = { busy = false } } end
+local cardRemote = make("RemoteEvent") RS.CardRemote = cardRemote
+local beats = {} SERVICES.RunService.Heartbeat = { Connect = function(_, fn) local c = {} c.Disconnect = function() beats[c] = nil end beats[c] = fn return c end }
+rawset(other, "AncestryChanged", signal()) rawset(Hum, "StateChanged", signal()) rawset(Hum, "FloorMaterial", Enum.Material.Air) rawset(Hum, "Jump", true) rawset(UIS, "IsKeyDown", function() return false end)
+Root.CFrame = setmetatable({ LookVector = Vector3.new(0, 0, -1), RightVector = Vector3.new(1, 0, 0) }, { __index = Root.CFrame }) oroot.CFrame = Root.CFrame
+MODS.CardClient({ Parent = make("Folder"), Name = "CardClient" })
+run(0.1)
+local sight for _, k in ipairs(Workspace:GetChildren()) do if k.p.Name == "CardSight" then sight = k end end
+local function count(class) local n = 0 for _, k in ipairs(sight:GetChildren()) do if k.ClassName == class and (class ~= "Highlight" or k.Enabled) then n += 1 end end return n end
+local function card(kind, d) cardRemote.OnClientEvent:Fire(kind, d) run(0.1) end
+card("See", { what = "LoudHeart", list = { other } }) card("See", { what = "WarmShapes", list = { other } }) expect("one outline for two cards", count("Highlight") == 1)
+card("See", { what = "LoudHeart", list = {} }) expect("it stays for the other", count("Highlight") == 1) card("See", { what = "WarmShapes", list = {} }) expect("and goes", count("Highlight") == 0)
+local many = {} for i = 1, 20 do many[i] = make("Model", "M") many[i].Parent = Workspace end card("See", { what = "WarmShapes", list = many }) expect("twelve at most", count("Highlight") == 12) card("See", { what = "WarmShapes", list = {} }) expect("put away", count("Highlight") == 0)
+local made = 0 local was = Instance.new Instance.new = function(c) local i = was(c) if c == "Sound" then made += 1 i.Ended = signal() rawset(i, "Play", function() end) i.Ended.Once = function() end end return i end
+card("See", { what = "Canary", list = { other } }) card("See", { what = "Canary", list = { other, many[1] } }) expect("one tone, not one for each step", made == 1) card("See", { what = "Canary", list = {} }) card("See", { what = "Canary", list = { other } }) expect("a new one when it comes again", made == 2)
+foe:SetAttribute("Slot1", "EmberBolt") foe:SetAttribute("Slot2", "Clap") foe:SetAttribute("CD_Clap", os.clock() + 100)
+other:SetAttribute("Resolve", 40) other:SetAttribute("MaxResolve", 80) other:SetAttribute("Poise", 100) other:SetAttribute("MaxPoise", 100)
+card("Bars", { char = other, on = true }) card("Skills", { char = other, player = foe, on = true }) other:SetAttribute("Ability", "TongueOfFire") card("Named", { char = other, id = "TongueOfFire" })
+expect("one board for all three", count("BillboardGui") == 1)
+local words = {} for _, k in ipairs(sight:GetChildren()) do if k.ClassName == "BillboardGui" then for _, l in ipairs(k:GetChildren()) do if l.ClassName == "TextLabel" and l.Visible then table.insert(words, l.Text) end end end end
+expect("the name and what is ready: " .. table.concat(words, " / "), words[1] == Deck.ById.TongueOfFire.name and words[2] == "Ready: " .. Deck.ById.EmberBolt.name)
+other:SetAttribute("Ability", nil) card("Bars", { on = false }) card("Skills", { on = false }) for _ = 1, 10 do run(0.1) end expect("all gone after the fight", count("BillboardGui") == 0)
+rawset(Workspace, "Raycast", function(_, from) return { Position = from, Normal = Vector3.new(0, 1, 0) } end)
+card("Thread", { char = other, time = 3 }) for i = 1, 10 do oroot.Position = Vector3.new(i * 3, 0, -6) run(0.2) end expect("footprints: " .. count("Part"), count("Part") >= 8) for _ = 1, 40 do run(0.1) end expect("they fade", count("Part") == 0)
+rawset(Workspace, "Raycast", function() return nil end)
+local function beat(dt) for _, fn in pairs(table.clone(beats)) do fn(dt) end end
+Root.AssemblyLinearVelocity = Vector3.new(5, -60, 0) Hum.StateChanged:Fire(nil, Enum.HumanoidStateType.Freefall) beat(0.1) expect("no cloak, no wind", Root.AssemblyLinearVelocity.Y == -60)
+Player:SetAttribute("CardCloakOnTheWind", true) Char:SetAttribute("WornCloak", true) Hum.StateChanged:Fire(nil, Enum.HumanoidStateType.Freefall) beat(0.1) expect("a third of the speed: " .. Root.AssemblyLinearVelocity.Y, math.abs(Root.AssemblyLinearVelocity.Y + 20 + 196 * 0.1 / 9) < 0.01 and Root.AssemblyLinearVelocity.X == 5)
+for _ = 1, 29 do beat(0.1) end local slow = Root.AssemblyLinearVelocity.Y expect("three seconds: " .. slow, slow > -90) Root.AssemblyLinearVelocity = Vector3.new(0, -100, 0) beat(0.1) expect("then you fall", Root.AssemblyLinearVelocity.Y == -100)
+rawset(Hum, "FloorMaterial", "Grass") beat(0.1) expect("nothing runs on the ground", next(beats) == nil)
+Instance.new = was
 -- the sheet of signs, as flat pictures
 LEVEL = 3
 local sheet = make("ScreenGui", "Sheet") sheet.Enabled, sheet.DisplayOrder = true, 90

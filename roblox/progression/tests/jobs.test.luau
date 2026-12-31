@@ -115,6 +115,24 @@ J.veinGone(player, here, function(v) return v == near end)
 check("a worked-out one is passed over", player.Attr.NextVein == far.pos)
 J.veinGone(player, gold, function() return false end)
 check("none left: the mark goes", player.Attr.NextVein == nil)
+do -- Strike the Seam and Stone Sense
+	local V = {}
+	V.__index = function(v, k) return k == "Magnitude" and math.sqrt(v.X ^ 2 + v.Y ^ 2 + v.Z ^ 2) or V[k] end
+	local function vec(x, y, z) return setmetatable({ X = x, Y = y, Z = z }, V) end
+	V.__sub = function(a, b) return vec(a.X - b.X, a.Y - b.Y, a.Z - b.Z) end
+	V.__mul = function(a, b) return type(b) == "number" and vec(a.X * b, a.Y * b, a.Z * b) or vec(a.X * b.X, a.Y * b.Y, a.Z * b.Z) end
+	function V.Dot(a, b) return a.X * b.X + a.Y * b.Y + a.Z * b.Z end
+	Vector3 = { new = vec }
+	local rock, gone, awake, taken = {}, {}, { StrikeTheSeam = true }, {}
+	for i, z in ipairs({ 5, 8, 20, 30, 35, 38, 39, 60, -4 }) do rock[i] = { Parent = true, PrimaryPart = { Size = vec(3, 0, 0) }, GetAttribute = function() return i end, GetPivot = function() return { Position = vec(0, 0, z) } end } end
+	check("no mines yet: nothing", not J.seam(player, vec(0, 0, 0), vec(0, 0, 1)) and #J.nearVeins(player, vec(0, 0, 0), 40) == 0)
+	J.veins, J.depleted, J.strike = function() return rock end, function(_, i) return gone[i] == true end, function(_, v) table.insert(taken, v) return true end
+	local P = require({ __mod = "ProgressionService" }) local was = P.awake P.awake = function(_, id) return awake[id] == true end
+	check("Strike the Seam takes the one in front", J.seam(player, vec(0, 0, 0), vec(0, 0, 1)) and taken[1] == rock[1]) gone[1] = true check("a worked-out one is passed over", J.seam(player, vec(0, 0, 0), vec(0, 0, 1)) and taken[2] == rock[2]) gone[2] = true check("too far", not J.seam(player, vec(0, 0, 0), vec(0, 0, 1)))
+	awake.StrikeTheSeam = nil check("only with the card", not J.seam(player, vec(0, 0, 0), vec(0, 0, -1))) P.awake = was
+	gone = {} local seen = J.nearVeins(player, vec(0, 0, 0), 40) check("Stone Sense: the nearest six", #seen == 6 and seen[1] == rock[9] and seen[6] == rock[5])
+	check("half of the ore", J.half({ 6, 10 }) == 4 and J.half({ 1, 1 }) == 1)
+end
 
 -- the forge, through the patched CraftFramework
 local D, Recipes = require({ __mod = "CraftData" }), require({ __mod = "Recipes" })
