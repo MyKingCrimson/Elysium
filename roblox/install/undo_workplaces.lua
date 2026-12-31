@@ -222,6 +222,22 @@ local craftRemote = ReplicatedStorage:WaitForChild("CraftRemote")
 	s.stage = stage
 ]=====] },
 		{ [=====[
+				if VeinLook.owns(vein) then -- [Workplaces]
+					VeinLook.hit(vein, from, true)
+				else
+					debris(from, rock.Color, 1, 28, 0.9) -- the chunk
+					debris(from, Color3.fromHex(C.Ores[vein:GetAttribute("Ore")].color), 4, 20, 0.3)
+				end
+]=====], [=====[
+				debris(from, rock.Color, 1, 28, 0.9) -- the chunk
+				debris(from, Color3.fromHex(C.Ores[vein:GetAttribute("Ore")].color), 4, 20, 0.3)
+]=====] },
+		{ [=====[
+	if not VeinLook.owns(vein) then debris(rock.Position, rock.Color, 14, 22, 0.5) end -- [Workplaces]
+]=====], [=====[
+	debris(rock.Position, rock.Color, 14, 22, 0.5)
+]=====] },
+		{ [=====[
 	local s = vs(vein)
 	s.hidden = hidden
 	if hidden and VeinLook.owns(vein) then VeinLook.hide(vein) end -- [Workplaces]

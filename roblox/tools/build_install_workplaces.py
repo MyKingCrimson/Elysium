@@ -139,6 +139,9 @@ SWAPS: dict[str, list[tuple[str, str]]] = {
         after('local craftRemote = ReplicatedStorage:WaitForChild("CraftRemote")\n', 'local VeinLook = require(ReplicatedStorage:WaitForChild("VeinLook")) -- [Workplaces] modelled veins break in stages\n'),
         ('\t\t\tif p:IsA("BasePart") then s.orig[p] =', '\t\t\tif p:IsA("BasePart") and p:GetAttribute("Piece") == nil then s.orig[p] ='),
         after("\tif stage == s.stage then return end\n\ts.stage = stage\n", "\tif VeinLook.owns(vein) then VeinLook.stage(vein, stage) return end -- [Workplaces]\n"),
+        ("\t\t\t\tdebris(from, rock.Color, 1, 28, 0.9) -- the chunk\n\t\t\t\tdebris(from, Color3.fromHex(C.Ores[vein:GetAttribute(\"Ore\")].color), 4, 20, 0.3)\n",
+         "\t\t\t\tif VeinLook.owns(vein) then -- [Workplaces]\n\t\t\t\t\tVeinLook.hit(vein, from, true)\n\t\t\t\telse\n\t\t\t\t\tdebris(from, rock.Color, 1, 28, 0.9) -- the chunk\n\t\t\t\t\tdebris(from, Color3.fromHex(C.Ores[vein:GetAttribute(\"Ore\")].color), 4, 20, 0.3)\n\t\t\t\tend\n"),
+        ("\tdebris(rock.Position, rock.Color, 14, 22, 0.5)\n", "\tif not VeinLook.owns(vein) then debris(rock.Position, rock.Color, 14, 22, 0.5) end -- [Workplaces]\n"),
         after("\tlocal s = vs(vein)\n\ts.hidden = hidden\n", "\tif hidden and VeinLook.owns(vein) then VeinLook.hide(vein) end -- [Workplaces]\n"),
         after("\tsound(C.Sounds.Crumble, rock, 0.8, 0.5)\n", "\tif VeinLook.owns(vein) then VeinLook.burst(vein) end -- [Workplaces]\n"),
         after("\tlocal s = vs(vein)\n\tsetHidden(vein, false)\n", "\tif VeinLook.owns(vein) then VeinLook.whole(vein) end -- [Workplaces]\n"),
@@ -315,11 +318,26 @@ end
 -- the light that shines through an ore: one grey picture a vein, shared by its stone and its pieces
 local PICTURES = {
 %PICTURES%}
+local CRACK_LIGHT = %CRACK_LIGHT% -- the grey picture of the light in the cracks, shared by all ores
 local dark = {}
 if store and #trouble == 0 then
 	for _, mesh in ipairs(store:GetChildren()) do
 		local vein, piece = string.match(mesh.Name, "^(Vein%a+)_?(%a*)$")
-		local skin = vein and piece ~= "Glow" and piece ~= "Crack" and mesh:FindFirstChildOfClass("SurfaceAppearance")
+		local crack = piece == "Crack" or piece == "Reach" or piece == "Loose"
+		if crack then -- all cracks wear the one picture that came in with the plate "VeinCrack"
+			local plate = store:FindFirstChild("VeinCrack")
+			local shared = plate and plate:FindFirstChildOfClass("SurfaceAppearance")
+			local old = mesh:FindFirstChildOfClass("SurfaceAppearance")
+			if shared then
+				if old then old:Destroy() end
+				local own = shared:Clone()
+				own.AlphaMode = Enum.AlphaMode.Transparency
+				if CRACK_LIGHT > 0 then own.EmissiveMaskContent, own.EmissiveStrength = Content.fromAssetId(CRACK_LIGHT), 0 end
+				own.Parent = mesh
+			end
+			mesh.Material = Enum.Material.SmoothPlastic
+		end
+		local skin = vein and piece ~= "Glow" and not crack and mesh:FindFirstChildOfClass("SurfaceAppearance")
 		local picture = vein and PICTURES[vein]
 		if skin and picture then
 			if picture > 0 then
@@ -390,7 +408,7 @@ def main() -> None:
     module = (ROOT / "src/server/WorkplaceModels.lua").read_text()
     fire = re.search(r"Fire = \{(.*?)\} ::", module).group(1)
     pictures = "".join(f"\tVein{n} = {PICTURES.get('Vein' + n, 0)},\n" for n in re.findall(r"(\w+) = true", fire))
-    body = INSTALL_BODY.replace("%PICTURES%", pictures).replace("%SIZES%", size_rows).replace("%MODULE%", module).replace("%LOOK%", (ROOT / "src/shared/VeinLook.lua").read_text())
+    body = INSTALL_BODY.replace("%PICTURES%", pictures).replace("%CRACK_LIGHT%", str(PICTURES.get("VeinCrack", 0))).replace("%SIZES%", size_rows).replace("%MODULE%", module).replace("%LOOK%", (ROOT / "src/shared/VeinLook.lua").read_text())
     for name, title, flip, tail in (("install_workplaces", "Modelled mines, smithies, stalls and loot bags", False, body), ("undo_workplaces", "Mines, smithies, stalls and loot bags back to plain parts", True, UNDO_BODY)):
         text = SCRIPT.replace("%TITLE%", title).replace("%SWAPS%", rows(flip)).replace("%BODY%", tail)
         (ROOT / f"install/{name}.lua").write_text(text)

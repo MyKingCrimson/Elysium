@@ -170,51 +170,84 @@ do -- the five stages, played through at once: tweens land immediately
 	CFrame.fromAxisAngle = CFrame.fromAxisAngle or function() return CFrame.identity end
 	Color3.new = function() return colour("k") end
 	local TS = { Create = function(_, part, _, goal) return { Play = function() for k, v in goal do part[k] = v end end } end }
-	game = setmetatable({}, { __index = function(_, k) if k == "GetService" then return function(_, n) return n == "TweenService" and TS or realGet(dm, n) end end return dm[k] end })
+	local clock, frame = 0, nil
+	local RunService = { PreRender = { Connect = function(_, f) frame = f return { Disconnect = function() frame = nil end } end } }
+	game = setmetatable({}, { __index = function(_, k) if k == "GetService" then return function(_, n) return n == "TweenService" and TS or n == "RunService" and RunService or realGet(dm, n) end end return dm[k] end })
 	NumberRange = { new = function(...) return { ... } end }
 	NumberSequence, NumberSequenceKeypoint, ColorSequence, Vector2 = NumberRange, NumberRange, NumberRange, NumberRange
 	CFrame.lookAlong = function(at) return CFrame.new(at) end
 	CFrame.Angles = function() return CFrame.identity end
 	local emitted = 0
+	local realOs = os
+	os = setmetatable({ clock = function() return clock end }, { __index = realOs })
+	local function step(dt) clock += dt if frame then frame(dt) end end
 	M.Emit = function(_, n) emitted += n end
 	local players = dm:GetService("Players")
 	players.LocalPlayer = players.LocalPlayer or new("Folder", "LocalPlayer", players)
 	local VL = loadstring(RS:FindFirstChild("VeinLook").Source)()
 	local W = world_of(S.CraftWorld.Source)
-	local v = W.makeVein("s", "Copper", "active", 1, CFrame.new(0, 0, 0), Random.new(3))
+	local v = W.makeVein("s", "Sapphire", "active", 1, CFrame.new(0, 0, 0), Random.new(3))
 	assert(VL.owns(v))
 	local by, home = {}, {}
 	for _, d in v:GetChildren() do local p = d:GetAttribute("Piece") if p then by[p], home[p] = d, d.CFrame.Position d.Transparency = d.Transparency or 0 end end
-	local function seen() local t = {} for _, p in { "Stone", "A", "B", "C", "Glow", "Crack", "Broken" } do table.insert(t, by[p].Transparency == 0 and p or "-") end return table.concat(t, " ") end
+	local function seen() local t = {} for _, p in { "Stone", "A", "B", "C", "Glow", "Crack", "Reach", "Loose", "Broken" } do table.insert(t, by[p].Transparency < 0.1 and p or "-") end return table.concat(t, " ") end
 	local function is(want, label) assert(seen() == want, label .. ": " .. seen()) print("stage", label, seen()) end
-	is("Stone A B C Glow - -", "whole")
-	VL.stage(v, 1) is("Stone A B C Glow Crack -", "1/4")
-	assert(by.Crack.Material == Enum.Material.SmoothPlastic)
-	VL.stage(v, 2) is("Stone A B C Glow Crack -", "1/2")
-	assert(by.Crack.Material == Enum.Material.Neon)
-	VL.stage(v, 3) is("Stone A B C Glow - -", "3/4, falling")
+	is("Stone A B C Glow - - - -", "whole")
+	local function inside(p) return by[p]:FindFirstChildOfClass("SurfaceAppearance").EmissiveStrength end
+	local ground = world:FindFirstChild("Terrain") or new("Folder", "Terrain", world)
+	local function flying() local n = 0 for _, c in ground:GetChildren() do if c.Name == "Chip" and c.Transparency < 1 then n += 1 end end return n end
+	local at = CFrame.new(0, 2, -4).Position
+	VL.stage(v, 1) VL.hit(v, at, true) is("Stone A B C Glow Crack - - -", "1/4")
+	assert(flying() == VL.CFG.Quality[2].chips + 1, "chips of the first blow: " .. flying())
+	assert(emitted == VL.CFG.Quality[2].dust + VL.CFG.Quality[2].sparks, "dust and glints: " .. emitted)
+	step(0.01) assert(inside("Crack") > 0.8 * VL.CFG.HeatBlow, "light jumps in the crack")
+	step(0.5) assert(inside("Crack") == 0, "and goes out again")
+	step(1.5) assert(flying() == 0 and not frame, "nothing may run once all is still")
+	VL.stage(v, 2) is("Stone A B C Glow - Reach Loose -", "1/2")
+	assert(inside("Reach") == VL.CFG.Heat[2] and inside("Loose") == VL.CFG.Heat[2])
+	local ride = by.A.CFrame:ToObjectSpace(by.Loose.CFrame).Position
+	VL.stage(v, 3) is("Stone A B C Glow - Reach Loose -", "3/4, falling")
+	step(0.3) step(0.3)
 	assert(by.A.CFrame.Position.Y < home.A.Y, "the first piece falls")
+	assert((by.A.CFrame:ToObjectSpace(by.Loose.CFrame).Position - ride).Magnitude < 0.01, "and takes its cracks along")
+	assert(not frame, "still again")
 	for _, f in delayed do f() end delayed = {}
-	is("Stone - B C Glow - -", "3/4")
-	for _, d in v:GetDescendants() do if d:IsA("SurfaceAppearance") and d.Parent.Name ~= "Broken" then assert(d.EmissiveStrength == VL.CFG.Fire[3], "the light in the foot grows") end end
+	is("Stone - B C Glow - Reach - -", "3/4")
+	for level = 0, 3 do -- the slowest devices still see chips and cracks, and nothing else
+		players.LocalPlayer:SetAttribute("Quality", level)
+		emitted = 0
+		VL.hit(v, at, true)
+		assert((emitted == 0) == (level == 0) and flying() == VL.CFG.Quality[level].chips + 3, "quality " .. level)
+		step(2)
+	end
+	players.LocalPlayer:SetAttribute("Quality", 2)
+	for _ = 1, 30 do VL.hit(v, at, true) end
+	local chips = 0
+	for _, c in ground:GetChildren() do if c.Name == "Chip" then chips += 1 end end
+	assert(chips <= 2 * VL.CFG.Chips, "never more parts than the pool holds: " .. chips)
+	step(2) step(2) emitted = 0
+	for _, d in v:GetDescendants() do if d:IsA("SurfaceAppearance") and d.Parent.Name ~= "Broken" and not table.find({ "Crack", "Reach", "Loose", "Glow" }, d.Parent.Name) then assert(d.EmissiveStrength == VL.CFG.Fire[3], "the light in the foot grows") end end
 	VL.burst(v)
 	local parts = #world:FindFirstChild("Terrain"):GetChildren()
-	assert(emitted == 2 + VL.CFG.Sparks[2] and parts == 1 + VL.CFG.Splinters[3], "star, sparks and splinters")
-	is("- - - - - - Broken", "burst")
-	VL.hide(v) is("- - - - - - Broken", "still broken")
-	VL.whole(v) is("Stone A B C Glow - -", "grown back")
+	assert(emitted == 2 + 3 * VL.CFG.Quality[2].dust + math.floor(2.4 * VL.CFG.Quality[2].sparks), "star, dust and glints: " .. emitted)
+	is("- - - - - - - - Broken", "burst")
+	VL.hide(v) is("- - - - - - - - Broken", "still broken")
+	VL.whole(v) is("Stone A B C Glow - - - -", "grown back")
 	for p, at in home do assert((by[p].CFrame.Position - at).Magnitude < 0.01, p .. " is not back in its place") end
-	for _ = 1, 5 do VL.burst(v) VL.whole(v) end
+	step(2) step(2)
+	for _ = 1, 5 do VL.burst(v) VL.whole(v) step(2) step(2) end
+	assert(not frame and flying() == 0)
 	assert(#world:FindFirstChild("Terrain"):GetChildren() == parts, "the effects are made once and used again")
-	do -- a plain ore shows no light until it cracks open
+	do -- a plain ore never shows a light, only its fresh edge
 		local iron = W.makeVein("s", "Iron", "active", 2, CFrame.new(40, 0, 0), Random.new(3))
 		local glow
 		for _, d in iron:GetChildren() do if d:GetAttribute("Piece") == "Glow" then glow = d end end
 		assert(glow.Transparency == 1 and not iron:GetAttribute("Fire"))
 		VL.stage(iron, 1) assert(glow.Transparency == 1)
-		VL.stage(iron, 2) assert(glow.Transparency == 0)
+		VL.stage(iron, 2) assert(glow.Transparency == 1)
+		for _, d in iron:GetDescendants() do if d:IsA("SurfaceAppearance") and d.Parent.Name == "Reach" then assert(d.EmissiveStrength == 0 and d.Color) end end
 	end
-	task = realTask
+	task, os = realTask, realOs
 	game = dm
 end
 do -- every ore, bar and gem shows its own piece, and the menu lists every vein and prop
@@ -249,12 +282,12 @@ assert(S.CraftWorld.Source == before, "when one script does not fit, none may ch
 do -- the light pictures, once they have been uploaded
 	for n in S do S[n].Source = LIVE[n] end
 	Content = { fromAssetId = function(id) return "content " .. id end }
-	run((string.gsub(INSTALL, "VeinCopper = 0", "VeinCopper = 77")))
+	run((string.gsub(string.gsub(INSTALL, "VeinRuby = 0", "VeinRuby = 77"), "CRACK_LIGHT = 0", "CRACK_LIGHT = 78")))
 	local store = dm:GetService("ServerStorage"):FindFirstChild("WorkplaceMeshes")
-	for name, want in { VeinCopper = "content 77", VeinCopper_A = "content 77", VeinCopper_Broken = "content 77" } do
+	for name, want in { VeinRuby = "content 77", VeinRuby_A = "content 77", VeinRuby_Broken = "content 77", VeinRuby_Crack = "content 78", VeinIron_Reach = "content 78" } do
 		assert(store:FindFirstChild(name):FindFirstChildOfClass("SurfaceAppearance").EmissiveMaskContent == want, name)
 	end
-	for _, name in { "VeinCopper_Glow", "VeinIron", "VeinCopperWall" } do assert(store:FindFirstChild(name):FindFirstChildOfClass("SurfaceAppearance").EmissiveMaskContent == nil, name) end
+	for _, name in { "VeinRuby_Glow", "VeinIron", "VeinCopperWall" } do assert(store:FindFirstChild(name):FindFirstChildOfClass("SurfaceAppearance").EmissiveMaskContent == nil, name) end
 end
 print("ok")
 '''

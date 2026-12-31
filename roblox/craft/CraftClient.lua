@@ -153,7 +153,7 @@ local function crumble(vein, respawn)
 			}):Play()
 		end
 	end
-	debris(rock.Position, rock.Color, 14, 22, 0.5)
+	if not VeinLook.owns(vein) then debris(rock.Position, rock.Color, 14, 22, 0.5) end -- [Workplaces]
 	task.delay(C.Mining.Respawn.Crumble, function()
 		if veinState[vein] == s then setHidden(vein, true) end
 	end)
@@ -581,8 +581,12 @@ craftEvent.OnClientEvent:Connect(function(kind, a, b, c, d, e, f, g, h)
 				TweenService:Create(hl, TweenInfo.new(0.18), { FillTransparency = 1 }):Play()
 				Debris:AddItem(hl, 0.2)
 				local from = active and active.marker and active.marker.Position or rock.Position
-				debris(from, rock.Color, 1, 28, 0.9) -- the chunk
-				debris(from, Color3.fromHex(C.Ores[vein:GetAttribute("Ore")].color), 4, 20, 0.3)
+				if VeinLook.owns(vein) then -- [Workplaces]
+					VeinLook.hit(vein, from, true)
+				else
+					debris(from, rock.Color, 1, 28, 0.9) -- the chunk
+					debris(from, Color3.fromHex(C.Ores[vein:GetAttribute("Ore")].color), 4, 20, 0.3)
+				end
 				camShake = math.min(1.2, 0.5 + combo * 0.05)
 				sound(C.Sounds.Spot, rock, 1 + math.min(combo, 12) * 0.07, 0.35)
 			else

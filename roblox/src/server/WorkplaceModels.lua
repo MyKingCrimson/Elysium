@@ -20,9 +20,9 @@ WorkplaceModels.CFG = {
 	-- meshes that shine by themselves: Neon in this colour, no pictures
 	Shine = { Furnace_Glow = Color3.fromHex("#c8501a"), Furnace_Heart = Color3.fromHex("#ffc060"), Crucible_Glow = Color3.fromHex("#ffb040") } :: { [string]: Color3 },
 	-- a vein is "Vein<Ore>" and these pieces, all on one origin (item-textures/ores/README.md)
-	-- ores with a light in their foot that shines through them; coal, iron, lead and the copper seams have none
-	Fire = { Copper = true, Silver = true, ColdIron = true, Gold = true, Amethyst = true, Sapphire = true, Obsidian = true, Emerald = true, Ruby = true, Platinum = true, Diamond = true, Mithral = true, Adamante = true, GlacialObsidian = true } :: { [string]: boolean },
-	Pieces = { "A", "B", "C", "Glow", "Crack", "Broken" },
+	-- ores with a light in their foot that shines through them; what light cannot pass has none, and gold only gleams
+	Fire = { Amethyst = true, Sapphire = true, Emerald = true, Ruby = true, Platinum = true, Diamond = true, Mithral = true, Adamante = true, GlacialObsidian = true } :: { [string]: boolean },
+	Pieces = { "A", "B", "C", "Glow", "Crack", "Reach", "Loose", "Broken" },
 	-- the light in the gap, by ore: full strength; VeinLook dims it while the vein is whole
 	VeinGlow = {
 		Coal = Color3.fromHex("#c2562a"),
@@ -181,13 +181,14 @@ function WorkplaceModels.vein(model: Model, rock: BasePart, oreId: string, origi
 		local piece = string.sub(meshName, #name + 2)
 		copy:SetAttribute("Piece", if piece == "" then "Stone" else piece)
 		if #piece == 1 then copy.Name = "Crystal" elseif piece ~= "" then copy.Name = piece end
-		if piece == "Glow" or piece == "Crack" then
+		if piece == "Glow" then
 			local surface = copy:FindFirstChildOfClass("SurfaceAppearance")
 			if surface then surface:Destroy() end
 			copy.Material, copy.Color, copy.CastShadow, copy.CanQuery = Enum.Material.Neon, glow, false, false
-			if piece == "Glow" then light = copy end
-		end
-		if piece == "Crack" or piece == "Broken" then
+			light = copy
+		elseif piece == "Crack" or piece == "Reach" or piece == "Loose" then
+			copy.Transparency, copy.CanQuery, copy.CastShadow = 1, false, false -- VeinLook opens them; the picture they share comes from the installer
+		elseif piece == "Broken" then
 			copy.Transparency, copy.CanQuery = 1, false
 		end
 	end })
@@ -197,7 +198,7 @@ function WorkplaceModels.vein(model: Model, rock: BasePart, oreId: string, origi
 	elseif light then
 		light.Transparency = 1 -- shown by VeinLook once the vein cracks open
 	end
-	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic -- the stages need all seven meshes at once
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic -- the stages need all of its meshes at once
 	return light
 end
 
