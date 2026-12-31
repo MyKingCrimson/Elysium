@@ -144,7 +144,7 @@ function Choreo:move(m)
 	end end
 	local hit = m.hit
 	if m.snap then hit = table.clone(hit) hit.W, hit.h, hit.d = nil, nil, nil end
-	self:key(hitAt, hit, "hit")
+	self:key(hitAt + (m.late or 0), hit, "hit") -- late: a long blow meets him before the middle of its window, so its pose stands later
 	if self.unwind and not m.pin then
 		for f, v in pairs(m.follow) do self:key(E + 1 + (THROUGH[f] or 0) * (m.snap or 1), { [f] = v }, "follow") end
 	else self:key(E + 1, m.follow, "follow") end
