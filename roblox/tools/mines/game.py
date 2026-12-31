@@ -300,6 +300,10 @@ def hollow(K, tr, tw, st=4.):
     return out(dug), W
 
 
+# the ore shapes of Dec 31 (item-textures/ores/*.sizes.json, PR 54): how high they stand and how far they come out from their middle
+VEIN = dict(Coal=(6.6, 3.4), Copper=(6., 2.7), Iron=(4.7, 3.2), Lead=(6.1, 3.1), Silver=(7., 3.2), ColdIron=(5.2, 3.9), Amethyst=(9.9, 4.2), Sapphire=(9.2, 3.5), Emerald=(9.1, 3.5), Ruby=(7.7, 3.6))
+
+
 def spots(K, WAYS, tr, tw):
     """places for the game's own ore veins: at the foot of a wall beside the way, never in it, at least 9 studs apart"""
     out = []; g = np.random.default_rng(7)
@@ -317,9 +321,13 @@ def spots(K, WAYS, tr, tw):
             q = np.array(h[0]) - d * 1.6; s = tr.ray_cast(Q(q + [0, 0, 1.]), Q((0, 0, -1)), 8); r_ = tr.ray_cast(Q(q), Q((0, 0, 1)), 40)
             if s[0] is None or abs(s[0].z - p[2]) > w.get('step', 3.) or s[1].z < .8 or (r_[0] is not None and r_[3] < 3.5): continue
             q[2] = s[0].z
+            top, half = VEIN[w['ore']]                          # it must stand free under the roof and leave the way open in front of it
+            if any((u_ := tr.ray_cast(Q(q - d * k + [0, 0, 1.5]), Q((0, 0, 1)), 40))[0] is not None and u_[3] + 1.5 < top - .4 for k in (0., 1.5)): continue
+            q[:2] += d[:2] * w.get('back', 0)                   # in a narrow place it stands deeper in the wall
+            if tw.query(q)[0] < half + 1.6: continue
             if tw.query(q)[0] < w.get('clear', 5.5) - 1.2 or any(np.linalg.norm(np.array(o['_']) - q) < w.get('gap', 9.) for o in out): continue
             out.append(dict(ore=w['ore'], zone=w.get('zone', 1), at=up(q), face=[round(-d[0], 3), 0, round(d[1], 3)], _=q.tolist())); got += 1
-        if got < w['n']: print('   only', got, 'of', w['n'], w['ore'], 'on', w['way'])
+        if got < w['n']: print('   only', got, 'of', w['n'], w['ore'], 'on', w['way'], list(WAYS))
     for o in out: o.pop('_')
     return out
 
