@@ -23,6 +23,7 @@ local Goddess = require((script.Parent :: any):WaitForChild("GoddessScene")) :: 
 local CFG = {
 	Key = "U", -- printed letter, like the other menus
 	Rings = 6, -- places on the water shown at once
+	Strip = { Long = 34, Least = 14, Most = 48, Fill = 0.62, Wide = 0.016, Clear = 0.35, Faint = 0.75 }, -- a place is a broken line of foam that rides the waves: studs per strip, how many, share that is line, width per stud of reach, how clear at the blow and when it appears
 	Cold = Color3.fromHex("#A9D6DE"), -- her light is cold and pale, never gold
 	Fade = 0.6,
 	Shadow = { Seen = 3500, Deep = 150, Size = Vector3.new(260, 60, 1500), Speed = 45, Clear = 0.35 }, -- her shape circling a place she holds
@@ -49,7 +50,7 @@ local Client = {}
 local ask: RemoteEvent
 local line: TextLabel, under: TextLabel, offer: TextButton
 local lineTill = 0
-type Ring = { part: BasePart, x: number, z: number, till: number, born: number }
+type Ring = { parts: { BasePart }, high: { number }, frames: { CFrame }, x: number, z: number, reach: number, till: number, born: number }
 local rings: { Ring } = {}
 local spare: { BasePart } = {}
 local beat: RBXScriptConnection? = nil
@@ -61,13 +62,27 @@ local function follow()
 	for i = #rings, 1, -1 do
 		local r = rings[i]
 		if t >= r.till then
-			r.part.Parent = nil
-			table.insert(spare, r.part)
+			for _, p in r.parts do
+				p.Parent = nil
+				table.insert(spare, p)
+			end
 			table.remove(rings, i)
 		else
-			local k = math.clamp((t - r.born) / CFG.Fade, 0, 1)
-			r.part.Transparency = 1 - 0.38 * k
-			r.part.CFrame = CFrame.new(r.x, Sea.height(r.x, r.z, t) + 0.6, r.z) * CFrame.Angles(0, 0, math.rad(90))
+			local S, n = CFG.Strip, #r.parts
+			local shown = math.clamp((t - r.born) / CFG.Fade, 0, 1)
+			local near = math.clamp((t - r.born) / math.max(r.till - r.born, 0.1), 0, 1) -- it hardens until the blow falls
+			local clear = 1 - (1 - (S.Faint + (S.Clear - S.Faint) * near)) * shown
+			local step = 2 * math.pi / n
+			for k = 1, n do
+				r.high[k] = Sea.height(r.x + math.cos(k * step) * r.reach, r.z + math.sin(k * step) * r.reach, t)
+			end
+			local arc = step * r.reach
+			for k = 1, n do
+				local rise = math.atan((r.high[k % n + 1] - r.high[(k - 2) % n + 1]) / (2 * arc))
+				r.frames[k] = CFrame.new(r.x + math.cos(k * step) * r.reach, r.high[k] + 0.5, r.z + math.sin(k * step) * r.reach) * CFrame.Angles(0, -k * step, 0) * CFrame.Angles(-rise, 0, 0)
+				r.parts[k].Transparency = clear
+			end
+			workspace:BulkMoveTo(r.parts, r.frames, Enum.BulkMoveMode.FireCFrameChanged)
 		end
 	end
 	if line.Visible and os.clock() > lineTill then
@@ -87,13 +102,20 @@ local function ring(x: number, z: number, radius: number, seconds: number)
 		rings[1].till = 0
 		follow()
 	end
-	local p = table.remove(spare) or Instance.new("Part")
-	p.Name, p.Shape, p.Material, p.Color = "SeaMark", Enum.PartType.Cylinder, Enum.Material.Neon, CFG.Cold
-	p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, false, false, false, false
-	p.Size, p.Transparency = Vector3.new(0.6, radius * 2, radius * 2), 1
-	p.Parent = workspace
+	local S = CFG.Strip
+	local n = math.clamp(math.ceil(2 * math.pi * radius / S.Long), S.Least, S.Most)
+	local long, wide = 2 * math.pi * radius / n * S.Fill, math.clamp(radius * S.Wide, 0.6, 5)
+	local parts = table.create(n)
+	for k = 1, n do
+		local p = table.remove(spare) or Instance.new("Part")
+		p.Name, p.Material, p.Color = "SeaMark", Enum.Material.SmoothPlastic, CFG.Cold
+		p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, false, false, false, false
+		p.Size, p.Transparency = Vector3.new(wide, 0.4, long * (0.7 + 0.3 * math.abs(math.sin(k * 2.4)))), 1 -- foam is never even
+		p.Parent = workspace
+		parts[k] = p
+	end
 	local t = workspace:GetServerTimeNow()
-	table.insert(rings, { part = p, x = x, z = z, born = t, till = t + seconds })
+	table.insert(rings, { parts = parts, high = {}, frames = {}, x = x, z = z, reach = radius, born = t, till = t + seconds })
 	wake()
 end
 
