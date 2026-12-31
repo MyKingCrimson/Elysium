@@ -107,13 +107,13 @@ def furnish(kind, P):
             if p[2] - q[2] > .15: w = 4.4 + g.uniform(-.35, .25); c = (p + q) / 2; c[2] = z - .5; o = g.uniform(-.3, .3); D.beam(T['cut'], c - n * w + n * o, c + n * w + n * o, 2.5, 1.0, t=D.tint(.85, .14, (.96, .99, 1.)), c=.16, seg=2)
             s += 1.9
         for s, k in ((10, 1), (52, -1), (112, 1), (172, -1), (end - 8, 1)): lamp(s, k)
-        for s in (.5, 9.5, end - 10, end - .5): frame(s, 4.9, 9.)
+        for s in (.5, 9.5, end - 10, end - .5): frame(s, 4.25, 8.3)
         for a, b, k in ((20, 88, -1), (128, 196, 1)):                                    # a rope to hold on to
             q = [at(s) + V(-way(s)[1], way(s)[0], 0) * 4.7 * k + V(0, 0, 3.2 - .5 * math.sin((s - a) % 8 / 8 * math.pi)) for s in np.arange(a, b, 2.)]; D.tubep(T['rope'], q, .12, (.42, .36, .26), 5)
             for s in np.arange(a, b, 8.): p = at(s) + V(-way(s)[1], way(s)[0], 0) * 4.9 * k; D.beam(T['iron'], p + V(0, 0, 3.2), p + V(-way(s)[1], way(s)[0], 0) * k * 1.4 + V(0, 0, 3.3), .16, .16, t=(1, 1, 1), seg=1)
     else:
-        for s in (.5, end - .5): frame(s, 5.1, 8.8)
-        for i, s in enumerate(np.arange(7, end - 3, 13.)): frame(s + g.uniform(-1, 1), 5.0, 8.6 + g.uniform(-.3, .3), g.uniform(-.3, .3))
+        for s in (.5, end - .5): frame(s, 4.6, 8.4)
+        for i, s in enumerate(np.arange(7, end - 3, 13.)): frame(s + g.uniform(-1, 1), 4.6, 8.2 + g.uniform(-.2, .2), g.uniform(-.3, .3))
         for s, k in ([(12, 1), (58, -1), (118, 1), (178, -1)] if kind == 'gallery' else [(40, 1)]): lamp(s, k)
         for k in (-1, 1):
             q = [at(s) + V(-way(s)[1], way(s)[0], 0) * 1.5 * k + V(0, 0, .32) for s in np.arange(0, end + .1, 1.5)]; [D.beam(T['iron'], a, b, .16, .26, t=(1, 1, 1), seg=1, c=.02) for a, b in zip(q[:-1], q[1:])]

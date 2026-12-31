@@ -30,6 +30,7 @@ G.Surfaces = {
 	Rock = { material = "Rock", own = "MineRock", colour = "rock", solid = "exact", fine = true },
 	Floor = { material = "Ground", own = "MineFloor", colour = "floor", solid = "exact", fine = true },
 	Land = { material = "Rock", own = "MineRock", colour = "rock", solid = "exact", fine = true },
+	Turf = { material = "Grass", colour = { 88, 96, 62 }, solid = "exact", fine = true }, -- the ground of the region outside the door; the map may colour it
 	CoalFace = { material = "Slate", own = "MineRock", colour = { 58, 56, 60 }, shine = 0.06, solid = "exact", fine = true },
 	Timber = { material = "Wood", own = "MineTimber", colour = "timber", solid = "exact" },
 	OldStone = { material = "Slate", own = "MineOldStone", colour = "old", solid = "exact" },
@@ -1254,7 +1255,7 @@ end
 type Moving = { pieces: { any }, parts: { any }, started: number, open: boolean, total: number, grow: number? }
 type View = {
 	site: string, data: any, cfg: any, model: Model, origin: CFrame, bin: { any }, home: Folder,
-	lamps: { Vector3 }, power: { number }, pool: { PointLight }, moving: { [any]: Moving },
+	lamps: { Vector3 }, power: { number }, tint: { [number]: { colour: Color3, when: string? } }, pool: { PointLight }, moving: { [any]: Moving },
 	quiet: any?, spin: { any },
 	join: { path: any, length: number, from: { number } }?, -- a way to the sea below: its light turns into the sea's
 }
@@ -1637,7 +1638,7 @@ local function openJoin(site: string)
 	own.Parent = workspace.CurrentCamera
 	view = {
 		site = site, data = { air = data.air, look = (require(from) :: any).look }, cfg = {}, model = model, origin = model:GetAttribute("Origin"), bin = {}, home = own,
-		lamps = {}, power = {}, pool = {}, moving = {}, quiet = nil, spin = {},
+		lamps = {}, power = {}, tint = {}, pool = {}, moving = {}, quiet = nil, spin = {},
 		join = { path = data.path, length = R.pathLength(data.path, 1, #data.path), from = data.path[1] },
 	}
 end
@@ -1654,13 +1655,15 @@ local function open(site: string)
 	own.Parent = workspace.CurrentCamera
 	local v: View = {
 		site = site, data = data, cfg = cfg, model = model, origin = model:GetAttribute("Origin"), bin = {}, home = own,
-		lamps = {}, power = {}, pool = {}, moving = {}, quiet = nil, spin = {},
+		lamps = {}, power = {}, tint = {}, pool = {}, moving = {}, quiet = nil, spin = {},
 	}
 	view = v
 	for _, l in ipairs(data.lamps) do
 		local at = v.origin * Vector3.new(l[1], l[2], l[3])
 		table.insert(v.lamps, at)
 		table.insert(v.power, l[4])
+		v.tint[#v.lamps] = l[5] and { colour = rgb(l[5]), when = l[6] } or nil
+		if l[5] then continue end -- light that comes out of the stone itself has no lamp
 		local g = Instance.new("Part") -- the amber glass
 		g.Shape, g.Size, g.Material, g.Color = Enum.PartType.Cylinder, Vector3.new(1.1, 0.74, 0.74), Enum.Material.Neon, rgb(G.Light.Lamp.colour)
 		g.Anchored, g.CanCollide, g.CanQuery, g.CanTouch, g.CastShadow = true, false, false, false, false
@@ -1699,16 +1702,24 @@ local function chooseLamps(v: View)
 		if d < G.Light.Sight then table.insert(list, { d, i }) end
 	end
 	table.sort(list, function(a, b) return a[1] < b[1] end)
-	for k, l in ipairs(v.pool) do
-		local e = list[k]
-		local part = l.Parent :: BasePart
-		if e then
-			part.Position = v.lamps[e[2]]
-			l:SetAttribute("Power", v.power[e[2]])
-			l:SetAttribute("Seed", e[2])
-			l.Enabled = true
-		else
-			l.Enabled = false
+	local want: { [number]: boolean } = {}
+	for k = 1, math.min(#list, #v.pool) do want[list[k][2]] = true end
+	local free = {}
+	for _, l in ipairs(v.pool) do -- a lamp that still counts keeps its light, so nothing blinks while walking
+		local has = l.Enabled and l:GetAttribute("Seed")
+		if has and want[has] then want[has] = nil else table.insert(free, l) end
+	end
+	for _, l in ipairs(free) do
+		local i = next(want)
+		l.Enabled = i ~= nil
+		if i then
+			want[i] = nil
+			local part = l.Parent :: BasePart
+			part.Position = v.lamps[i]
+			l.Color = v.tint[i] and v.tint[i].colour or rgb(G.Light.Lamp.colour)
+			l.Brightness = 0 -- and a new one comes up softly
+			l:SetAttribute("Power", v.power[i])
+			l:SetAttribute("Seed", i)
 		end
 	end
 end
@@ -1759,7 +1770,15 @@ local function run()
 			local L, live = G.Light.Lamp, quality() >= 1
 			for _, l in ipairs(v.pool) do
 				local s = l:GetAttribute("Seed") or 0
-				l.Brightness = L.power * (l:GetAttribute("Power") or 1) * (1 - (live and L.flicker * (0.5 + 0.5 * math.sin(now * 7.1 + s * 2.3) * math.sin(now * 3.7 + s)) or 0))
+				local tint = v.tint[s]
+				local on = 1
+				if tint and tint.when then -- burns only while that work is open: the heart, the bowl
+					local home = v.model:FindFirstChild("Works")
+					local node = home and home:FindFirstChild(tint.when)
+					on = node and node:GetAttribute("Open") and 1 or 0
+				end
+				local wave = not live and 0 or tint and 0.1 * (0.5 + 0.5 * math.sin(now * 0.8 + s)) or L.flicker * (0.5 + 0.5 * math.sin(now * 7.1 + s * 2.3) * math.sin(now * 3.7 + s))
+				l.Brightness += (L.power * (l:GetAttribute("Power") or 1) * on * (1 - wave) - l.Brightness) * math.min(1, dt * 5)
 			end
 		end
 		task.wait(v and 0.05 or 0.5)

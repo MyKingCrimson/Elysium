@@ -23,6 +23,7 @@ G.Surfaces = {
 	Rock = { material = "Rock", own = "MineRock", colour = "rock", solid = "exact", fine = true },
 	Floor = { material = "Ground", own = "MineFloor", colour = "floor", solid = "exact", fine = true },
 	Land = { material = "Rock", own = "MineRock", colour = "rock", solid = "exact", fine = true },
+	Turf = { material = "Grass", colour = { 88, 96, 62 }, solid = "exact", fine = true }, -- the ground of the region outside the door; the map may colour it
 	CoalFace = { material = "Slate", own = "MineRock", colour = { 58, 56, 60 }, shine = 0.06, solid = "exact", fine = true },
 	Timber = { material = "Wood", own = "MineTimber", colour = "timber", solid = "exact" },
 	OldStone = { material = "Slate", own = "MineOldStone", colour = "old", solid = "exact" },

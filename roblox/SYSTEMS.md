@@ -277,6 +277,27 @@ Mend is ONE spell (Dec 17): `SpellData.Spells.Mend`, key `SpellData.Input.Mend` 
 - Rule for new keys: check this list first. Letters by position for actions held with the left hand (they stay put on AZERTY); never bind a printed W, A, S, D, Z or Q (movement on QWERTY or AZERTY).
 - Dec 15 clash fixes (installer `roblox/install/install_controls.lua`, set `roblox/controls/patches.py`): Equipment C -> P (C is slide), horse call G -> N (G is Mend), Ember Bolt by position KeyCode.Z (printed Z is forward on AZERTY). Open on gamepad: B is both dash and slide, D-pad up both holster and hook.
 
+## Refined mines and the ways down to the sea
+
+Seven mines as walked places (`roblox/mines/`). Until a model lies in `ServerStorage.MineModels`, that mine stays the old cave. Not yet run in Studio.
+
+| Module | Where | API and events |
+|---|---|---|
+| `MineConfig` | `ReplicatedStorage.Mines` | every number: `Surfaces`, `Light`, `Ride`, `Mines[site].works / rides / notes / quiet`, `Joins`, `Places` |
+| `MineRules` | `ReplicatedStorage.Mines` | pure sums: `inside`, `bounds`, `canOpen`, `rideAt`, `along`, `nearestOn`, `slab`, `frameAt`, `tune` |
+| `Data/<Site>` | `ReplicatedStorage.Mines` | made by `tools/mines/lua.py`, never written by hand: lamps, veins, air, water, poses, ways |
+| `MinePlace` | `ServerScriptService` | `has(site)`, `build(site, W, at?, rng)`, `water(...)`, `siteAt(pos) -> in, near`, `watch()`, `records`, `joins` |
+| `MineWorks` | `ServerScriptService` | `start(CraftService)`, `state(site, id)`, `force(site, id, open)`; remote `Mines.MineEvent` (`Note`, `Tune`), bindable `ServerStorage.MineAdmin` |
+| `MineJoins` | `ServerScriptService` | `build() -> { line }`: `DrownedStair` and `AxholmGallery` as bends of the Passage service, in `Workspace.Passages` |
+| `MineView` | `StarterPlayerScripts` | light, mist, lamps by `Quality`, movements, the lamp key (L, DPadDown) |
+
+- A mouth: the map puts a part named `<Site>Mouth` into `ElysiumMap.Locations` (front looks out), or a line goes into `MineConfig.Places`. Without one the mine lies in the deep grid behind its old entrance.
+- Player attributes: `InCave` (site id, a way's id, or `"Below"` under the continent), `NearMine` (which mine's view is awake). Character attribute `Below` is set on the way down, so nobody dies at the old end of the world.
+- A way down stands only if its mine has a mouth, `PassageService` (PR 77) is in, and `Workspace.FallenPartsDestroyHeight` is under the lowest point. Otherwise the server log says why not.
+- Saved per player: `flags["mine_<site>_<work>"]` for shortcuts and gifts.
+- F2: tab "Mines" lists every mine, way and work by itself from `MineAdmin`.
+- Build: `tools/mines/bends.py`, `game.py`, `lua.py`, then `mines/build.py`. Tests: `mines/offline-tests/run.py`. Studio order: `/install` `install_mines`, `install_mines_data`, `mine_materials`, `arrange_mines`, `check_mines`.
+
 ## Alchemy (flowers, picking)
 
 | Service | Owner | Public API | Events | Config |

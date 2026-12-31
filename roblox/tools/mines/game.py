@@ -138,11 +138,23 @@ def run(name):
     shade = (.42 + .58 * np.clip((ao - .12) / .62, 0, 1) ** .8) * tone
     col = np.repeat(shade[:, None], 3, 1)
     if K.get('paint'): col = K['paint'](M, v, vn, col, noise)
+    if K.get('turf'): # small triangles along the edge between the mine's floor and the region's ground
+        p, rad, where = K['turf']
+        for _ in range(3):
+            c = v[f].mean(1); e = np.linalg.norm(v[f] - np.roll(v[f], 1, 1), axis=2).max(1); m = where(c) & (fn[:, 2] > .55) & (e > 2.2) & (np.abs(np.linalg.norm(c - p, axis=1) - rad) < 4 + e / 2)
+            if not m.any(): break
+            a, b, d = f[m].T; n0 = len(v); k = m.sum(); mid = [(v[x] + v[y]) / 2 for x, y in ((a, b), (b, d), (d, a))]; v = np.r_[v, *mid]; vn = np.r_[vn, *[(vn[x] + vn[y]) / 2 for x, y in ((a, b), (b, d), (d, a))]]; col = np.r_[col, *[(col[x] + col[y]) / 2 for x, y in ((a, b), (b, d), (d, a))]]
+            ab, bd, da = [n0 + q * k + np.arange(k) for q in range(3)]; new = np.r_[np.c_[a, ab, da], np.c_[ab, b, bd], np.c_[da, bd, d], np.c_[ab, bd, da]]; f = np.r_[f[~m], new]; fn = np.r_[fn[~m], np.tile(fn[m], (4, 1))]
+            floor = np.r_[floor[~m], np.tile(floor[m], 4)]
+        c = v[f].mean(1)
     # the corner normal leans to the flat face, so planes stay planes
     fl = K.get('flat', .55); cn = vn[f].reshape(-1, 3) * (1 - fl) + np.repeat(fn, 3, 0) * fl; cn /= np.linalg.norm(cn, axis=1)[:, None] + 1e-9
     P = v[f].reshape(-1, 3); C = col[f].reshape(-1, 3); land = K['land'](c, fn) if K.get('land') else np.array([fn[i, 2] > -.2 and tw.query(c[i])[0] > K.get('far', 24) and full.ray_cast(Q(c[i] + fn[i] * .5), Q((0, 0, 1)), 400)[0] is None for i in range(len(f))])
     kinds = [('Floor', floor & ~land), ('Rock', ~floor & ~land), ('Land', land)]
     if K.get('own'): own = K['own'][1](M, c, fn) & ~land; kinds = [(a, b & ~own) for a, b in kinds] + [(K['own'][0], own)]
+    if K.get('turf'): # the region's own ground begins some studs outside the door; the mine's floor creeps out to it with a ragged edge
+        p, rad, where = K['turf']; near_ = np.linalg.norm(c - p, axis=1) + 7 * (noise(c, 8.) - .5); t_ = where(c) & (fn[:, 2] > .55) & (near_ > rad); i_ = np.where(t_)[0]
+        t_[i_] = [full.ray_cast(Q(c[i] + fn[i] * .5), Q((0, 0, 1)), 400)[0] is None for i in i_]; kinds = [(a, b & ~t_) for a, b in kinds] + [('Turf', t_)]
     for kind, m in kinds:
         for i, idx in enumerate(split(c, np.where(m)[0], K.get('size', 72.)) if m.any() else []):
             q = (idx[:, None] * 3 + np.arange(3)).ravel(); O.add(f'{kind}_{i+1:02d}', P[q], cn[q], C[q], mat=kind, kind=kind)
@@ -190,9 +202,9 @@ def run(name):
         if r_['kind'] == 'Move' and r_['move'] not in poses: poses[r_['move']] = [[0] + cf((0, 0, 0), np.eye(3))]; say.append('no place given for ' + r_['move'])
     # ---- lamps, veins, ways
     air, waters = hollow(K, full, tw)
-    lamps = [dict(at=up(l['p']), e=round(l.get('e', 1.), 2)) for l in J.get('lamps', []) if not K.get('nolamp') or not K['nolamp'](l['p'])] + [dict(at=up(p), e=e) for p, e in K.get('lamps', [])]
-    veins = spots(K, WAYS, tr, tw)
     marks = {k: (up(q) if np.ndim(q) == 1 else [up(x) for x in q]) for k, q in K['marks'](M, J).items()} if K.get('marks') else {}
+    lamps = [dict(at=up(l['p']), e=round(l.get('e', 1.), 2)) for l in J.get('lamps', []) if not K.get('nolamp') or not K['nolamp'](l['p'])] + [dict(at=up(p), e=e) for p, e in K.get('lamps', [])] + [dict(at=[float(q) for q in p], e=e, colour=c, **({'when': w} if w else {})) for p, e, c, w in (K['glow'](marks) if K.get('glow') else [])]
+    veins = spots(K, WAYS, tr, tw)
     data = dict(site=K['site'], units='studs, Y up, mouth of the mine at 0', parts=O.parts, lamps=lamps, veins=veins, marks=marks, day=[dict(at=up(a), to=up(b), angle=w, e=e) for a, b, w, e in K.get('day', [])], extra=K['extra'](J) if K.get('extra') else {}, look=K['look'], poses=poses, rides=K['rides'](M, J) if K.get('rides') else {}, air=air, water=waters, climb=[[*up(a), round(float(h), 1)] for a, h in (K['climb'](M, lambda p, d: tr.ray_cast(Q([float(c) for c in p]), Q(d), 30)[0]) if K.get('climb') else [])],
                 ways={k: [up(p) for p in w[np.unique(np.linspace(0, len(w) - 1, max(2, int(np.linalg.norm(np.diff(w, axis=0), axis=1).sum() / 5))).astype(int))]] for k, w in WAYS.items()})
     os.makedirs(f'{OUT}/{name}', exist_ok=True); O.write(f'{OUT}/{name}/{K["site"]}.glb'); json.dump(data, open(f'{OUT}/{name}/{K["site"]}.json', 'w'))
