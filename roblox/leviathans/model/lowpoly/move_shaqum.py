@@ -6,9 +6,10 @@ for p in ('Head','Front','Middle'): HAS[p]=set(np.load(f'/tmp/g/out/shaqum/{p}.n
 UPc=lk.spine(Q_.UP,1400); BREAK=2.55; HIT=9.3
 P0,S0=UPc
 def way(t):
+    if B_: return B_['way']
     """how far along his own path the head has come: 0 = as in the approved picture, more = still below"""
     ks=[(0,64.),(1.6,61.5),(2.35,59.5),(3.7,14.),(4.8,1.),(6.,0.),(7.9,3.5),(8.5,5.),(9.3,2.),(12,0.)]; x=np.array(ks); return _pull(t,'way',x[:,0],x[:,1:],5.)[0]
-_S={}
+_S={}; B_=None                                                       # another blow (blows.py): how far along, look, sickles, feelers
 def _pull(t,key,tt,vv,w,z=.9):
     if key not in _S:
         n=int(DUR*96)+2; T_=np.arange(n)/96; G=np.stack([np.interp(T_,tt,vv[:,i]) for i in range(vv.shape[1])],1); X=G[0].copy(); v=X*0; o=[]
@@ -18,15 +19,15 @@ def _pull(t,key,tt,vv,w,z=.9):
 # where the head wants to be, away from the picture: looming to the left, drawn back and up, through the ship's bow, and still down there
 HD=np.array([(0,0,0,0),(4.6,0,0,0),(6.,-1.5,2.5,.5),(7.3,2.5,-1.,-2.),(8.55,-5.,7.,5.),(8.75,-5.,7.,5.5),(9.3,7.5,-10.5,-19.5),(10.2,7.,-11.,-20.5),(12,5.,-9.,-17.)])
 def curve_at(t):
-    s0=way(t); s=np.linspace(s0,s0+400,320); q=np.stack([np.interp(s,S0,P0[:,k]) for k in range(3)],1); r=s-s0; h=_pull(t,'head',HD[:,0],HD[:,1:],np.interp(0,[0],[7.])); g=np.clip(1-r/44.,0,1); g=g*g*(3-2*g); up=ss(-2,8,q[:,2]); q=q+h*(g*up if s0<20 else g*0)[:,None]
+    s0=way(t); g0=1-ss(10,20,s0) if B_ else float(s0<20); s=np.linspace(s0,s0+400,320); q=np.stack([np.interp(s,S0,P0[:,k]) for k in range(3)],1); r=s-s0; h=_pull(t,'head',HD[:,0],HD[:,1:],np.interp(0,[0],[7.])); g=np.clip(1-r/44.,0,1); g=g*g*(3-2*g); up=ss(-2,8,q[:,2]); q=q+h*(g*up*g0)[:,None]
     a=ss(-6,6,q[:,2]); a=a*ss(0,1,(t-2.6)/2.4); w=.85*t; q=q+np.stack([.8*np.sin(w-.085*r),1.*np.sin(.77*w-.075*r+1),.5*np.sin(1.2*w-.10*r+2)],1)*(a*np.interp(r,[0,40,60],[1.,1.,1.1]))[:,None]
-    q[:,2]-=17.*(1-ss(4.4,6.1,t))*ss(50,66,s); return q[::4]
+    q[:,2]-=17.*(B_['dip'] if B_ else 1-ss(4.4,6.1,t))*ss(50,66,s); return q[::4]
 def at(t):
     c=curve_at(t); c=[tuple(a) for a in c]; q,s=lk.spine(c,1200); up=V(-1,0,0) if abs(unit(V(*c[1])-V(*c[0]))[2])>.75 else V(0,0,1); tn,N,S=carry(q[::-1],V(0,0,1)); tn,N,S=-tn[::-1],N[::-1],S[::-1]        # carried from the far end forward, so the head never spins
     def frame(x): i=min(max(x,0)/s[-1]*1199,1198.); k=int(i); f=i-k; g=lambda A:A[k]*(1-f)+A[k+1]*f; t_=unit(g(tn)); n=g(N); n=unit(n-t_*(n@t_)); W=np.eye(4); W[:3,:3]=np.stack([-t_,np.cross(n,-t_),n],1); W[:3,3]=(g(q)+t_*max(0,x-s[-1]))*SC; return W
     e1=t-HIT; out=[]
-    tan=-unit(q[12]-q[0]); lk_=_pull(t,'look',np.array([0,2.4,4,5,7,8.6,9.2,12]),np.array([[0.],[0],[.5],[1],[1],[.8],[.55],[.6]]),6.)[0]; tgt=unit(V(29.,-33.,1.5)-q[0]); d=unit(tan*(1-lk_)+tgt*lk_)
-    sick=_pull(t,'sick',np.array([0,2.3,3.3,4.6,5.6,7.4,8.4,8.95,9.32,10.2,11,12]),np.array([[105.],[105],[-20],[4],[-6],[3],[17],[20],[-50],[-52],[-46],[-50]]),11.,.8)[0]
+    tan=-unit(q[12]-q[0]); lk_=B_['look'] if B_ else _pull(t,'look',np.array([0,2.4,4,5,7,8.6,9.2,12]),np.array([[0.],[0],[.5],[1],[1],[.8],[.55],[.6]]),6.)[0]; tgt=unit(V(29.,-33.,1.5)-q[0]); d=unit(tan*(1-lk_)+tgt*lk_)
+    sick=B_['sick'] if B_ else _pull(t,'sick',np.array([0,2.3,3.3,4.6,5.6,7.4,8.4,8.95,9.32,10.2,11,12]),np.array([[105.],[105],[-20],[4],[-6],[3],[17],[20],[-50],[-52],[-46],[-50]]),11.,.8)[0]
     for idx in range(NM+1):
         sh=0. if idx==0 else (idx-1)*(MB-MA); D={}; need=HAS['Head']|HAS['Front'] if idx==0 else HAS['Middle']; W={}
         def ww(n):
@@ -40,7 +41,7 @@ def at(t):
             elif n.startswith('Sickle'):
                 g=1 if n[-1]=='L' or n.endswith('LTip') else -1; big='Big' in n; e=sick if big else sick*.8+5*math.sin(2.1*t+g); M=M@spin((0,0,1),g*((e*.35 if n.endswith('Tip') else e*.8)+1.5*math.sin(.9*t+2*g)))
             elif n.startswith('Feel'):
-                i=int(n[4])-1; j=int(n[6]); e=t-.20*j; cl=np.interp(t,[0,2.4,4.4,8.7,9.2,10.5],[.9,.9,0,0,1,.7]); y=(0,.55,-.55,.95,-.95)[i]; M=M@spin((0,1,0),-cl*((-5 if j>1 else 26)) + (3.5+1.5*j)*math.sin(1.15*e+1.7*i)+(1+1.*j)*math.sin(2.7*e+i))@spin((0,0,1),-cl*(14*y if j<3 else 4*y)+(3+1.5*j)*math.sin(.93*e+2.3*i))
+                i=int(n[4])-1; j=int(n[6]); e=t-.20*j; cl=B_['curl'] if B_ else np.interp(t,[0,2.4,4.4,8.7,9.2,10.5],[.9,.9,0,0,1,.7]); y=(0,.55,-.55,.95,-.95)[i]; M=M@spin((0,1,0),-cl*((-5 if j>1 else 26)) + (3.5+1.5*j)*math.sin(1.15*e+1.7*i)+(1+1.*j)*math.sin(2.7*e+i))@spin((0,0,1),-cl*(14*y if j<3 else 4*y)+(3+1.5*j)*math.sin(.93*e+2.3*i))
             elif n[:3]=='Lip': M=M@spin((0,1,0),(-1 if n=='LipU' else 1)*(4+4*math.sin(1.1*t)+max(sick,0)*.9))
             W[n]=M; return M
         for n in need: D[n]=ww(n)@INV[n]

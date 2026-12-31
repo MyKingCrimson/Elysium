@@ -1,0 +1,357 @@
+-- Elysium: closes the holes in the leviathans (Dec 31). Run once in Edit mode, playtest file only; safe to run again. No upload.
+-- 1. every leviathan skin is drawn from both sides  2. LeviathanBody gets the version that puts a dark, closed throat in Shaqum
+local store = game:GetService("ReplicatedStorage"):FindFirstChild("LeviathanMeshes")
+assert(store, "LeviathanMeshes is not in this place")
+local n = 0
+for _, d in store:GetDescendants() do
+	if d:IsA("MeshPart") then
+		d.DoubleSided = true
+		n += 1
+	end
+end
+local found = {}
+for _, d in game:GetDescendants() do
+	local ok, is = pcall(function()
+		return d:IsA("ModuleScript") and d.Name == "LeviathanBody"
+	end)
+	if ok and is then
+		table.insert(found, d)
+	end
+end
+assert(#found == 1, "expected one LeviathanBody, found " .. #found)
+found[1].Source = [==[
+--!strict
+-- Purpose: her real body on this screen: puts the imported pieces together, lays them on the bones of the moment and changes to lighter pieces far away. Looks only, the server's parts take the hits.
+-- Dependencies: LeviathanMotion and Clips.Clip<Who> beside this module, Sea; ReplicatedStorage.LeviathanMeshes.<Who> (filed by install_leviathan_bodies.lua). Without the meshes nothing happens.
+-- Public: stage(id, stage, kindId), windup(id, what, x, z, seconds), ended(id); LeviathanClient calls them with the server's events.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Motion = require((script.Parent :: any):WaitForChild("LeviathanMotion")) :: any
+local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
+
+local CFG = {
+	Mid = 2600, Far = 6500, Slack = 0.12, -- studs from the eye where the lighter pieces take over; share they overlap, so nothing flickers between two
+	Beat = { Near = 0, Mid = 1 / 30, Far = 1 / 12 }, -- seconds between two poses
+	Repeat = { Shaqum = { piece = "Middle", times = 4 } }, -- the length of him that is laid down again and again
+	Throat = { Shaqum = { bone = "Head", at = Vector3.new(0, 0, 189), size = Vector3.new(162, 150, 108) } }, -- closes a gullet that ends open: a black egg behind the lip, in the rest frame of that bone (right, up, back)
+	Leave = { Shaqum = { Tail1 = true, Tail2 = true } }, -- always under the ice
+}
+
+type Bend = { bone: Bone, n: number, turn: CFrame }
+type Piece = { part: MeshPart, seat: CFrame, bends: { Bend }, track: number, detail: string, glow: boolean }
+type Body = { id: number, kind: string, clip: any, director: any, pieces: { Piece }, poses: { { number } }, from: { { number } }, shown: string, due: number, folder: Folder, was: Vector3?, speed: number, over: boolean?, throat: { part: BasePart, n: number, at: CFrame }? }
+
+local Body = {}
+local live: { [number]: Body } = {}
+local clips: { [string]: any } = {}
+local beat: RBXScriptConnection?
+
+---------------------------------------------------------------------- putting her together
+
+-- The 24 ways an importer can have turned a mesh.
+local WAYS: { CFrame } = {}
+for a = 0, 3 do
+	for b = 0, 3 do
+		table.insert(WAYS, CFrame.Angles(0, a * math.pi / 2, 0) * CFrame.Angles(b * math.pi / 2, 0, 0))
+	end
+	for _, c in { 1, -1 } do
+		table.insert(WAYS, CFrame.Angles(0, a * math.pi / 2, 0) * CFrame.Angles(0, 0, c * math.pi / 2))
+		table.insert(WAYS, CFrame.Angles(0, a * math.pi / 2, 0) * CFrame.Angles(0, 0, c * math.pi / 2) * CFrame.Angles(0, math.pi / 2, 0))
+	end
+end
+
+local function clipOf(kind: string): any
+	if clips[kind] == nil then
+		local folder = (script.Parent :: any):FindFirstChild("Clips")
+		local first = folder and folder:FindFirstChild("Clip" .. kind)
+		if not first then
+			return nil
+		end
+		local books = { (require(first) :: any) }
+		for i = 2, books[1].books or 1 do
+			table.insert(books, (require(folder:WaitForChild("Clip" .. kind .. i)) :: any))
+		end
+		clips[kind] = Motion.read(books)
+	end
+	return clips[kind]
+end
+
+-- Where every bone rests inside the mesh, seen from the part.
+local function rests(part: MeshPart): ({ [string]: { bone: Bone, at: CFrame } }, Vector3?)
+	local list, root = {}, nil
+	local function walk(node: Instance, frame: CFrame)
+		for _, b in node:GetChildren() do
+			if b:IsA("Bone") then
+				local at = frame * b.CFrame
+				if b.Name == "Root" then
+					root = at.Position
+				end
+				list[b.Name] = { bone = b, at = at }
+				walk(b, at)
+			end
+		end
+	end
+	walk(part, CFrame.new())
+	return list, root
+end
+
+-- Seats a piece by its bones: whichever way it was turned, the bones must lie where the clip says they rest.
+local function seat(part: MeshPart, track: any): (CFrame?, { Bend })
+	local bones, root = rests(part)
+	if not root then
+		return nil, {}
+	end
+	local best, off = WAYS[1], math.huge
+	for _, way in WAYS do
+		local sum = 0
+		for n, name in track.names do
+			local b = bones[name]
+			if b then
+				local r = track.rest[n]
+				sum += (b.at.Position - root - way * Vector3.new(r[1], r[2], r[3])).Magnitude
+			end
+		end
+		if sum < off then
+			best, off = way, sum
+		end
+	end
+	local bends = {}
+	for n, name in track.names do
+		local b = bones[name]
+		if b then
+			table.insert(bends, { bone = b.bone, n = n, turn = (best:Inverse() * b.at.Rotation).Rotation })
+		end
+	end
+	return (CFrame.new(root) * best):Inverse(), bends
+end
+
+local function build(id: number, kind: string): Body?
+	local meshes = ReplicatedStorage:FindFirstChild("LeviathanMeshes")
+	local store = meshes and meshes:FindFirstChild(kind)
+	local clip = store and clipOf(kind)
+	if not store or not clip then
+		return nil
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = "LeviathanBody" .. id
+	local body: Body = { id = id, kind = kind, clip = clip, director = Motion.new(kind, clip), pieces = {}, poses = {}, from = {}, shown = "", due = 0, folder = folder, was = nil, speed = 0 }
+	for i in clip.tracks do
+		body.poses[i], body.from[i] = {}, {}
+	end
+	local leave, rep = (CFG.Leave :: any)[kind] or {}, (CFG.Repeat :: any)[kind]
+	for _, mesh in store:GetChildren() do
+		local piece, detail = mesh:GetAttribute("Piece"), mesh:GetAttribute("Detail")
+		local colour = mesh:GetAttribute("Colour")
+		if mesh:IsA("MeshPart") and piece and not leave[piece] and (detail ~= "Glow" or colour) then -- a dim light is painted on the skin already
+			local first, last = 1, 1
+			if rep and rep.piece == piece then
+				first, last = 2, math.min(1 + rep.times, #clip.tracks)
+			end
+			for track = first, last do
+				local part = mesh:Clone()
+				part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery = true, false, false, false
+				part.CastShadow = detail == "Near"
+				local where, bends = seat(part, clip.tracks[track])
+				if where then
+					if detail == "Glow" then
+						part.Material, part.CastShadow = Enum.Material.Neon, false
+						part.Color = colour
+					end
+					table.insert(body.pieces, { part = part, seat = where, bends = bends, track = track, detail = detail, glow = detail == "Glow" })
+				else
+					warn("LeviathanBody: " .. mesh.Name .. " has no bone Root")
+				end
+			end
+		end
+	end
+	local throat = (CFG.Throat :: any)[kind]
+	local n = throat and table.find(clip.tracks[1].names, throat.bone)
+	if n then
+		local part = Instance.new("Part")
+		part.Name, part.Shape, part.Size = "Throat", Enum.PartType.Block, throat.size
+		part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = true, false, false, false, false
+		part.Color, part.Material = Color3.new(0, 0, 0), Enum.Material.SmoothPlastic
+		local egg = Instance.new("SpecialMesh") -- a Ball can't be longer than wide
+		egg.MeshType = Enum.MeshType.Sphere
+		egg.Parent = part
+		body.throat = { part = part, n = n, at = CFrame.new(throat.at) }
+	end
+	folder.Parent = workspace
+	return body
+end
+
+local function drop(id: number)
+	local body = live[id]
+	if not body then
+		return
+	end
+	live[id] = nil
+	for _, p in body.pieces do
+		p.part:Destroy()
+	end
+	if body.throat then
+		body.throat.part:Destroy()
+	end
+	body.folder:Destroy()
+	if not next(live) and beat then
+		beat:Disconnect()
+		beat = nil
+	end
+end
+
+---------------------------------------------------------------------- every picture
+
+local function detailAt(body: Body, far: number): string
+	local s = CFG.Slack
+	if body.shown == "Near" then
+		return far < CFG.Mid * (1 + s) and "Near" or "Mid"
+	elseif body.shown == "Far" then
+		return far > CFG.Far * (1 - s) and "Far" or "Mid"
+	elseif body.shown == "Mid" then
+		return far < CFG.Mid * (1 - s) and "Near" or far > CFG.Far * (1 + s) and "Far" or "Mid"
+	end
+	return far < CFG.Mid and "Near" or far < CFG.Far and "Mid" or "Far"
+end
+
+local function showOnly(body: Body, detail: string)
+	if body.shown == detail then
+		return
+	end
+	body.shown, body.due = detail, 0
+	for _, p in body.pieces do
+		local on = p.detail == detail or (p.glow and (detail == "Near" or detail == "Mid"))
+		p.part.Parent = on and body.folder or nil :: any
+	end
+	if body.throat then
+		body.throat.part.Parent = detail ~= "none" and body.folder or nil :: any
+	end
+end
+
+-- where a joint of the clip stands now, in her own frame
+local function joint(track: any, pose: { number }, n: number): CFrame
+	local q, rest, up = (n - 1) * 7, track.rest[n], track.parent[n]
+	local move = CFrame.new(pose[q + 5], pose[q + 6], pose[q + 7], pose[q + 1], pose[q + 2], pose[q + 3], pose[q + 4])
+	if up == 0 then
+		return CFrame.new(rest[1], rest[2], rest[3]) * move
+	end
+	local from = track.rest[up]
+	return joint(track, pose, up) * CFrame.new(rest[1] - from[1], rest[2] - from[2], rest[3] - from[3]) * move
+end
+
+local parts, frames = {}, {}
+local function swallow(body: Body, origin: CFrame)
+	local throat = body.throat
+	if throat and body.poses[1][1] then
+		table.insert(parts, throat.part)
+		table.insert(frames, origin * joint(body.clip.tracks[1], body.poses[1], throat.n) * throat.at)
+	end
+end
+
+local function draw(body: Body, t: number, dt: number, eye: Vector3)
+	local world = workspace:FindFirstChild("Leviathans")
+	local model = world and world:FindFirstChild(body.kind .. body.id)
+	local at: Vector3? = model and model:GetAttribute("At") or body.was -- x, yaw, z
+	if not at then
+		return
+	end
+	if body.was then
+		local v = math.sqrt((at.X - body.was.X) ^ 2 + (at.Z - body.was.Z) ^ 2)
+		if v > 0 then -- the server tells her place ten times a second
+			body.speed += (math.min(v / 0.1, 200) - body.speed) * 0.2
+		else
+			body.speed *= math.exp(-dt)
+		end
+	end
+	body.was = at
+	local show = body.director:step(t, at.X, at.Z, at.Y, body.speed)
+	if show.hidden then
+		showOnly(body, "none")
+		if body.over then
+			drop(body.id)
+		end
+		return
+	end
+	local origin = CFrame.new(show.x, Sea.level(show.x, show.z, t) - show.lower, show.z) * CFrame.Angles(0, show.yaw, 0)
+	showOnly(body, detailAt(body, (origin.Position - eye).Magnitude))
+	for _, p in body.pieces do
+		if p.part.Parent then
+			table.insert(parts, p.part)
+			table.insert(frames, origin * p.seat)
+		end
+	end
+	if t < body.due then
+		swallow(body, origin)
+		return
+	end
+	body.due = t + ((CFG.Beat :: any)[body.shown] or 0)
+	for i, track in body.clip.tracks do
+		Motion.pose(body.clip, track, show.at, body.poses[i])
+		if show.k < 1 then
+			Motion.pose(body.clip, track, show.from, body.from[i])
+			Motion.mix(body.poses[i], body.from[i], show.k)
+		end
+	end
+	swallow(body, origin)
+	for _, p in body.pieces do
+		if p.part.Parent then
+			local pose = body.poses[p.track]
+			for _, b in p.bends do
+				local q = (b.n - 1) * 7
+				local move = CFrame.new(pose[q + 5], pose[q + 6], pose[q + 7], pose[q + 1], pose[q + 2], pose[q + 3], pose[q + 4])
+				b.bone.Transform = b.turn:Inverse() * move * b.turn
+			end
+		end
+	end
+end
+
+local function every(dt: number)
+	local eye = workspace.CurrentCamera and workspace.CurrentCamera.CFrame.Position
+	if not eye then
+		return
+	end
+	table.clear(parts)
+	table.clear(frames)
+	local t = workspace:GetServerTimeNow()
+	for _, body in live do
+		draw(body, t, dt, eye)
+	end
+	if #parts > 0 then
+		workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
+	end
+end
+
+---------------------------------------------------------------------- what the server tells
+
+function Body.stage(id: number, stage: string, kind: string)
+	local body = live[id] or build(id, kind)
+	if not body then
+		return
+	end
+	live[id] = body
+	body.director:stage(stage, workspace:GetServerTimeNow())
+	if not beat then
+		beat = RunService.PreRender:Connect(every)
+	end
+end
+
+function Body.windup(id: number, what: string, x: number, z: number, seconds: number)
+	local body = live[id]
+	if body then
+		body.director:windup(what, x, z, seconds, workspace:GetServerTimeNow())
+	end
+end
+
+-- The server's model is gone at once; she stays for the seconds it takes her to go down.
+function Body.ended(id: number)
+	local body = live[id]
+	if body then
+		body.over = true
+		body.director:stage("over", workspace:GetServerTimeNow())
+	end
+end
+
+return Body
+]==]
+print(("[Leviathans] %d skins drawn from both sides (148 expected), new body script in %s"):format(n, found[1]:GetFullName()))

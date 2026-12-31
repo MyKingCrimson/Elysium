@@ -39,12 +39,15 @@ SHIP_=V(28,-25,2.)
 S_ARM=(7.5,11.5,16,21,26.5,33,40,49,60,72,86,100)
 def yaw_to(d): d=unit(d); up=unit(V(0,0,1)-d*d[2]) if abs(d[2])<.97 else V(1,0,0); return np.stack([d,np.cross(up,d),up],1)
 def rough(t,k): return math.sin(t*1.7+k*2.1)*.6+math.sin(t*2.9+k*4.7)*.4
-def at(film):
-    t=film-LATE; s0=way(t); c=curve_at(t); fr,T=frames(c,np.array(J['spine'])/SC+s0); T.s0=s0; nose=T.at(s0)[0]; N0=fr[0][:3,2]; tan=-T.at(s0+.5)[1]; g=SHIP_+V(2*rough(t*.4,1),0,2)-nose; g=unit(V(max(g[0],0)+14,g[1]*.55,0)); g=unit(g+V(0,0,-.42+.10*rough(t*.5,7))); q=np.interp(t,[-.4,.2,1.4,2.8,7.6,8.3,9],[.1,.22,.62,.80,.86,.45,0]); d=unit(tan*(1-q)+g*q); d=unit(d+V(0,0,.05*rough(t*.6,3))); up=unit(N0-d*(N0@d)); roll=math.radians(9*rough(t*.45,5)*np.interp(t,[0,7.4,8],[1,1,0])); S_=np.cross(up,d); up=up*math.cos(roll)+S_*math.sin(roll); H=np.stack([d,np.cross(up,d),up],1)
+def at(film,b=None):
+    """b = another blow (blows.py): its own curve, and what her face and sails do with it"""
+    t=film-LATE; s0=way(t); c=b['curve'] if b else curve_at(t); fr,T=frames(c,np.array(J['spine'])/SC+s0,*(b.get('upright',(52.,84.)) if b else ())); T.s0=s0; nose=T.at(s0)[0]; N0=fr[0][:3,2]; tan=-T.at(s0+.5)[1]; g=SHIP_+V(2*rough(t*.4,1),0,2)-nose; g=unit(V(max(g[0],0)+14,g[1]*.55,0)); g=unit(g+V(0,0,-.42+.10*rough(t*.5,7))); q=np.interp(t,[-.4,.2,1.4,2.8,7.6,8.3,9],[.1,.22,.62,.80,.86,.45,0]); d=unit(tan*(1-q)+g*q); d=unit(d+V(0,0,.05*rough(t*.6,3))); up=unit(N0-d*(N0@d)); roll=math.radians(9*rough(t*.45,5)*np.interp(t,[0,7.4,8],[1,1,0])); S_=np.cross(up,d); up=up*math.cos(roll)+S_*math.sin(roll); H=np.stack([d,np.cross(up,d),up],1)
     gape=np.interp(t,[-.2,.5,1.4,2.6,3.7,4.9,6.3,7.2,8.0,8.55,8.8,9.3],[9,14,26,50,32,20,28,48,56,56,16,8])+1.6*math.sin(t*1.9)*np.interp(t,[0,7,8],[1,1,0])          # she breathes through it, opens for the warning, shuts on the strike
-    tr={'Jaw':((0,1,0),gape-30)}; lu=np.interp(t,[0,6.9,7.8,8.5,9],[0,0,1,1,0]); tr['InnerUp']=((0,1,0),-14*lu-4*math.sin(t*2.3)); tr['InnerLow']=((0,1,0),14*lu+4*math.sin(t*2.3)); tr['Inner']=((0,1,0),(gape-30)*.42)
+    gape=b.get('gape',gape) if b else gape; tr={'Jaw':((0,1,0),gape-30)}; lu=np.interp(t,[0,6.9,7.8,8.5,9],[0,0,1,1,0]); tr['InnerUp']=((0,1,0),-14*lu-4*math.sin(t*2.3)); tr['InnerLow']=((0,1,0),14*lu+4*math.sin(t*2.3)); tr['Inner']=((0,1,0),(gape-30)*.42)
     fl=lambda u:np.interp(u,[0,1.,3.2,5,6.4,7.5,8.0,8.6,9.4,12],[8,8,6,-3,4,15,15,-8,-10,-8]); sw=lambda u:np.interp(u,[0,1,3.3,6.4,7.5,8.0,8.7,12],[0,0,0,0,10,10,-34,-26])        # sails: folded in the water, thrown open for the warning, laid flat for the strike
-    rage=np.interp(t,[-2,1.5,2.6,3.8,5,6.6,7.4,8.6,9.2],[0,0,1.,.35,.15,.4,1.,1.,.2]); br=.5+.5*math.sin(1.25*t)                             # what she feels: the brows come down, the snout wrinkles up, the gills stand open, the throat fills before the strike
+    rage=np.interp(t,[-2,1.5,2.6,3.8,5,6.6,7.4,8.6,9.2],[0,0,1.,.35,.15,.4,1.,1.,.2])
+    if b: rage=b.get('rage',rage); up_=b.get('sails',0.); fl0=fl; fl=lambda u:fl0(u)+up_
+    br=.5+.5*math.sin(1.25*t)                             # what she feels: the brows come down, the snout wrinkles up, the gills stand open, the throat fills before the strike
     for n,sg in (('L',1),('R',-1)): tr['Brow'+n]=(((0,1,0),26*rage),((1,0,0),-sg*9*rage)); tr['Gill'+n]=((0,0,1),-sg*(5+7*br+17*rage))
     tr['Snout']=((0,1,0),-15*rage+1.2*math.sin(2.1*t)); tr['Throat']=((0,1,0),4*br+15*np.interp(t,[-2,6.6,7.8,8.5,8.8],[0,0,1,1,0])-3)
     rows=T.P; z_=lambda s:float(np.interp(s,T.s,rows[:,2])); out_=lambda i:float(ss(-1.,9.,z_(S_ARM[i]+s0))) if t<6 else 1.                                       # the arms and sails open as each pair comes out of the sea

@@ -30,17 +30,20 @@ _S={}
 # raise and swing of upper arm, forearm, hand, and how far the claw stands open (0 = as in the picture)
 CR=[(0,(-24,-30,-26,12,-16,-26)),(3.,(-20,-24,-22,10,-14,-24)),(6.,(-10,-12,-10,6,-8,-14)),(8.6,(0,0,0,0,0,2)),(10.0,(9,4,10,0,10,9)),(10.6,(10,4,12,0,12,11)),(10.95,(-16,-16,-19,-8,-18,-4)),(11.2,(-15,-17,-17,-9,-10,-34)),(12.4,(-14,-17,-16,-9,-9,-35)),(14,(-6,-12,-6,-5,-4,-33))]
 CU=[(0,(10,-16,12,10,8,-18)),(4,(5,-9,7,6,5,-8)),(7,(8,-4,6,2,3,-15)),(8.6,(0,0,0,0,0,0)),(10.6,(3,-4,3,-3,2,4)),(11.2,(-2,2,-3,0,-3,-10)),(14,(2,0,2,0,2,-4))]
-def at(t):
-    Rb,to,c=body(t); D={'Body':mat(Rb,c,to)}; w3=lambda M,p:M[:3,:3]@p+M[:3,3]/SC
+def at(t,b=None):
+    """b = another blow (blows.py): turns and shifts her body, and puts single feet elsewhere"""
+    Rb,to,c=body(t)
+    if b: Rb=rot(*b['turn'])@Rb; to=to+V(*b['shift'])
+    D={'Body':mat(Rb,c,to)}; w3=lambda M,p:M[:3,:3]@p+M[:3,3]/SC
     for n,j,i in LEGS:
-        h,w=B[n+'A'][1],B[n+'C'][1]; f0=foot0(j,i); H=w3(D['Body'],h); F,_=foot(j,i,t); L1,L2=np.linalg.norm(w-h),np.linalg.norm(f0-w); d=F-H; L=min(np.linalg.norm(d),L1+L2-.4); u=unit(d); s=(-1,1)[j]; out=unit(V((w-h)[0],(w-h)[1],0)); pole=unit(V(0,0,1)*.9+out*.6); n0=unit(np.cross(w-h,f0-w)); pn=np.cross(u,pole); pn=unit(pn) if pn@n0>0 else -unit(pn); sd=unit(np.cross(pn,u)); a=math.acos(np.clip((L1*L1+L*L-L2*L2)/(2*L1*L),-1,1)); k=[H+u*L1*math.cos(a)+q*sd*L1*math.sin(a) for q in (1,-1)]; W_=max(k,key=lambda q:q[2])
+        h,w=B[n+'A'][1],B[n+'C'][1]; f0=foot0(j,i); H=w3(D['Body'],h); F,_=foot(j,i,t); F=b['feet'](n,F) if b else F; L1,L2=np.linalg.norm(w-h),np.linalg.norm(f0-w); d=F-H; L=min(np.linalg.norm(d),L1+L2-.4); u=unit(d); s=(-1,1)[j]; out=unit(V((w-h)[0],(w-h)[1],0)); pole=unit(V(0,0,1)*.9+out*.6); n0=unit(np.cross(w-h,f0-w)); pn=np.cross(u,pole); pn=unit(pn) if pn@n0>0 else -unit(pn); sd=unit(np.cross(pn,u)); a=math.acos(np.clip((L1*L1+L*L-L2*L2)/(2*L1*L),-1,1)); k=[H+u*L1*math.cos(a)+q*sd*L1*math.sin(a) for q in (1,-1)]; W_=max(k,key=lambda q:q[2])
         RA=fr(W_-H,pn)@fr(w-h,n0).T; RC=fr(F-W_,pn)@fr(f0-w,n0).T; D[n+'A']=D[n+'B']=mat(RA,h,H); D[n+'C']=D[n+'D']=mat(RC,w,W_)
     def child(n,axdeg):
         p,h=B[n]; M=np.eye(4)
         for ax,dg in axdeg: M=M@spin(ax,dg)
         T_=np.eye(4); T_[:3,3]=h*SC; I=np.eye(4); I[:3,3]=-h*SC; D[n]=D[p]@T_@M@I
     for a,ks,s in (('ArmL',CR,1),('ArmR',CU,-1)):
-        q=keyed(t,ks,6. if t<10.4 else 6.); liv=1.6*math.sin(.8*t+s); nx=[B[a+k][1] for k in 'ABC']+[B[a+'D'][1]]
+        q=keyed(t,ks,6. if t<10.4 else 6.); q=q+np.array(b['arms'][s]) if b and 'arms' in b else q; liv=1.6*math.sin(.8*t+s); nx=[B[a+k][1] for k in 'ABC']+[B[a+'D'][1]]
         for k in range(3):
             d=nx[k+1]-nx[k]; ax=unit(np.cross(d,V(0,0,1))); child(a+'ABC'[k],((tuple(ax),q[2*k if k<2 else 4]+liv*(1-.2*k)),((0,0,1),(q[2*k+1]*s if k<2 else 0)+.8*liv)))
         d=nx[3]-nx[2]; cl=(.86,-.36,-.42) if s>0 else (.80,.30,-.52); up=(.25,.1,1) if s>0 else (.45,.1,.85); side=unit(np.cross(V(*up),V(*cl))); child(a+'D',((tuple(side),-(q[5]+1.2*math.sin(1.1*t))),))

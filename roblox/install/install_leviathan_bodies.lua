@@ -212,6 +212,11 @@ for _, r in ROWS do
 		n += 1
 	end
 end
+for _, d in store:GetDescendants() do
+	if d:IsA("MeshPart") then
+		(d :: any).DoubleSided = true -- fins, hangings and throats are single skins: seen from inside they would be holes
+	end
+end
 for kind, ok in whole do
 	print("[LeviathanBodies] " .. kind .. (ok and ": whole" or ": NOT whole, left in Workspace"))
 end

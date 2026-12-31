@@ -11,15 +11,16 @@ def leg(k,t):
     """each leg opens out, reaches over the rim and rakes in; the reach runs round the mouth"""
     a=math.atan2(H0[f'Leg{k+1}A'][1],H0[f'Leg{k+1}A'][0]); ph=(.27*(t-OPEN)-a/(2*math.pi)*2+.07*math.sin(k*5.1))%1.; f=lambda q:(ss(0,.42,q%1.)-ss(.50,.80,q%1.)); g=hump(t,6.2,1.6); A,B,C=[float(f(ph-l)) for l in (0,.07,.14)]; r=1-hump(t,5.2+.05*(k%5),2.2)
     return a,(-24*A*g+26*r+1.2*math.sin(1.7*t+k),-20*B*g+20*r+1.5*math.sin(1.9*t+k+1),-26*C*g+16*r)
-def at(t):
-    sink=-24*(1-hump(t,2.2,3.6)); br=.12*math.sin(1.0*t); base=np.eye(4); base[2,3]=(AXZ+sink+br)*SC; W={}
+def at(t,b=None):
+    """b = another blow (blows.py): how the stones lean, how the legs stand, how far the throat shuts and lifts"""
+    sink=-24*(1-hump(t,2.2,3.6))+(b.get('lift',0.) if b else 0.); br=.12*math.sin(1.0*t); base=np.eye(4); base[2,3]=(AXZ+sink+br)*SC; W={}
     for n in NAMES:
         p=PAR[n]; L=np.eye(4); h=H0[n]*SC; T_=np.eye(4); T_[:3,3]=h; I=np.eye(4); I[:3,3]=-h; Q=np.eye(4)
         if n.startswith('Stone'):
-            i=int(n[5:])-1; a=labbu.ang(i); Q=spin((-math.sin(a),math.cos(a),0),-tilt(i,t)); T_[2,3]+=(lift(i,t)-sink)*SC
-        elif n.startswith('Leg'): k=int(n[3:-1])-1; a,q=leg(k,t); Q=spin((-math.sin(a),math.cos(a),0),-q['ABC'.index(n[-1])])
+            i=int(n[5:])-1; a=labbu.ang(i); Q=spin((-math.sin(a),math.cos(a),0),-tilt(i,t)-(b.get('stone',0.) if b else 0.)); T_[2,3]+=(lift(i,t)-sink)*SC
+        elif n.startswith('Leg'): k=int(n[3:-1])-1; a,q=leg(k,t); q=b['leg'](k,q) if b and 'leg' in b else q; Q=spin((-math.sin(a),math.cos(a),0),-q['ABC'.index(n[-1])]); Q=spin((0,0,1),q[3])@Q if len(q)>3 and n[-1]=='A' else Q      # a leg can swivel at its root
         elif n.startswith('Eye'): Q=spin((0,0,1),9*math.sin(.8*t+int(n[3:])*1.7)+4*math.sin(2.1*t+int(n[3:])))
-        elif n.startswith('Fold'): i=int(n[4:])-1; a=2*math.pi*i/8; sw_=math.sin(.8*t-.785*i*2)*hump(t,OPEN,2); Q=spin((-math.sin(a),math.cos(a),0),4.*sw_+25.*hump(t,11.6,1.6))      # the throat swallows, fold after fold
+        elif n.startswith('Fold'): i=int(n[4:])-1; a=2*math.pi*i/8; sw_=math.sin(.8*t-.785*i*2)*hump(t,OPEN,2); Q=spin((-math.sin(a),math.cos(a),0),4.*sw_+25.*(b.get('swallow',0.) if b else hump(t,11.6,1.6)))      # the throat swallows, fold after fold
         elif n[0]=='S' and n!='S00': Q=spin((0,1,0),1.1*math.sin(.8*t-.5*int(n[1:])))
         W[n]=(W[p] if p in W else base)@T_@Q@I
     return W,None,None
