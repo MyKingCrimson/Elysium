@@ -52,8 +52,10 @@ local LAG = { hit = { R = -1, s = -0.8, W = -0.5, h = 0, d = 0.2, l = 0.6 }, fol
 -- rounds of smoothing against the chest, breath (studs, frames), hanging of the hand (degrees), wrist trailing (degrees per stud/s, most)
 local SOFT = { calm = 9.5, blow = 15, damp = 0.78, follow = 0.6, drag = 0.45, even = 4, breath = 0.05, breathe = 130, droop = 10, wrist = 2.6, bend = 38 }
 -- a blow runs through the body from the ground up: so many frames before the hold ends each part starts (never more than its share of the hold), and so many later than told the follow-through ends
-local LEAD = { R = 7, s = 6, W = 5, h = 3.4, d = 2.6, share = 0.7 }
+local LEAD = { R = 6, s = 6, W = 4.6, h = 3.4, d = 2.6, share = 0.7 }
 local THROUGH = { R = 1, s = 2, W = 3, h = 3.5, d = 4.5 }
+-- the ground first: the front foot of a big blow stands so many frames before the contact, its step lasts so long; the body falls forward so many frames before the foot lifts and is over it so many before the contact; how high the back foot then drags along; how far the step swings out round the other leg
+local PLANT = { firm = 3.4, step = 7, first = 1.5, over = 1.8, drag = 0.07, bow = 0.42 }
 Choreo = {}
 Choreo.__index = Choreo
 function Choreo.new(weapon, guard, feet)
@@ -78,6 +80,29 @@ function Choreo:rootNow() return self.root[#self.root] end
 local OWN = { g = true, sy = true, sp = true, k = true, kw = true } -- the scabbard and the kicking foot keep their own time
 function Choreo:still(t) for f, tr in pairs(self.tr) do local l = tr[#tr] if t > l[1] + 0.3 and not OWN[f] then table.insert(tr, { t, l[2] }) end end end
 
+-- a blow struck from the ground: the step that carries it is put before the blow, and the body's way with it. Returns true if the blow has such a step
+function Choreo:plant(m, hit, go)
+	local H, E = m.travel + m.hold, m.travel + m.hold + m.active
+	local feet, front = table.clone(m.feet or {}), nil
+	for i, f in ipairs(feet) do if not front and f[5] < -0.5 and f[2] >= H - 5 and f[2] < E and f[3] > H - 1 then front = i end end
+	if not front then return false end
+	local f = feet[front]
+	local down = hit - PLANT.firm
+	local up = math.max(down - PLANT.step, m.travel - 1)
+	local path, late, off = {}, false, up
+	for _, p in ipairs(m.path or { { 0, 0, 0, 0 }, { H - 1, 0, 0, 0 }, { E, m.side or 0, go, m.turn or 0 } }) do table.insert(path, table.clone(p)) end
+	for i, p in ipairs(path) do
+		if p[1] >= H - 3 and p[1] <= H + 1 then p[1] = math.max(up - PLANT.first, i > 1 and path[i - 1][1] + 0.1 or 0) off = p[1]
+		elseif p[1] > H + 1 and not late then late = true p[1] = hit - PLANT.over end
+	end
+	f = { f[1], up, down, f[4], f[5], f[6], at = hit, bow = f.bow or PLANT.bow }
+	feet[front] = f
+	for i, q in ipairs(feet) do if q[1] ~= f[1] and q[2] > H and q[2] < E + 10 then q = table.clone(q) q[6] = PLANT.drag feet[i] = q
+	elseif q[1] ~= f[1] and q[3] > off and q[3] <= H then q = table.clone(q) q.at = off feet[i] = q end end -- the other foot was set down before the body fell forward
+	m.path, m.feet = path, feet
+	return true
+end
+
 --[[ m = { id, travel, hold, active, rec, rest, at = share of the active window in which it lands, pause, hit, follow, out (nil: guard),
      via = { { frame, pose } } on the way to the pause, mid = { { frames after the hold, pose } } between pause and blow,
      go = studs ahead, side, turn (degrees to the left), when = { from, to }; feet = { { foot, from, to, x, z, lift } } seen from the body at the end of the step ]]
@@ -95,7 +120,7 @@ function Choreo:move(m)
 	local toward = m.hit.W and w[2] - m.hit.W[2] or 1
 	local led = {}
 	if self.unwind then for f, by in pairs(LEAD) do local tr = self.tr[f] if tr then -- hips first, then the chest, the fist, the blade last
-		local at, l = H - math.min(by, m.hold * LEAD.share * by / LEAD.R), tr[#tr]
+		local at, l = H - math.min(by, m.hold * LEAD.share * by / LEAD.R) * (m.snap or 1), tr[#tr]
 		if at > l[1] + 0.3 then table.insert(tr, { at, l[2] }) end
 		led[f] = #tr
 	end end end
@@ -111,9 +136,17 @@ function Choreo:move(m)
 		if m.pause.s then self.tr.s[#self.tr.s][2] = m.pause.s + 0.05 * load end
 	end
 	for _, v in ipairs(m.mid or {}) do self:key(H + v[1], v[2]) end
-	self:key(hitAt, m.hit, "hit")
+	if m.snap then for f, power in pairs({ W = 2, h = 2.2, d = 2.6 }) do -- a heavy blow gathers speed all the way and is fastest where it lands
+		local from, to = self.tr[f][#self.tr[f]], m.hit[f]
+		local at, land = from[1], math.ceil(hitAt) + 0.2 -- a whole frame: the hit stop holds what stands there
+		for _, u in ipairs({ 0.45, 0.75 }) do local v = {} for k = 1, 3 do v[k] = from[2][k] + (to[k] - from[2][k]) * u ^ power end table.insert(self.tr[f], { at + (land - at) * u, v }) end
+		table.insert(self.tr[f], { land, to })
+	end end
+	local hit = m.hit
+	if m.snap then hit = table.clone(hit) hit.W, hit.h, hit.d = nil, nil, nil end
+	self:key(hitAt, hit, "hit")
 	if self.unwind and not m.pin then
-		for f, v in pairs(m.follow) do self:key(E + 1 + (THROUGH[f] or 0), { [f] = v }, "follow") end
+		for f, v in pairs(m.follow) do self:key(E + 1 + (THROUGH[f] or 0) * (m.snap or 1), { [f] = v }, "follow") end
 	else self:key(E + 1, m.follow, "follow") end
 	if m.rest and m.rest > 0 then self:still(E + 1 + m.rest) end
 	for _, v in ipairs(m.after or {}) do self:key(E + v[1], v[2]) end
@@ -151,11 +184,12 @@ function Choreo:move(m)
 			m.feet = f
 		end
 	end
+	if self.unwind and not m.glide then self:plant(m, hitAt - t0, go) end
 	table.insert(self.root, { m.path and t0 or a, r[2], r[3], r[4] })
 	local y = math.rad(r[4])
 	local function put(t, x, z, turn) table.insert(self.root, { t, r[2] + math.cos(y) * x + math.sin(y) * -z, r[3] - math.sin(y) * x - math.cos(y) * z, r[4] + turn }) end
 	if m.path then for _, p in ipairs(m.path) do put(t0 + p[1], p[2], p[3], p[4]) end else put(b, m.side or 0, go, m.turn or 0) end
-	for _, f in ipairs(m.feet or {}) do table.insert(self.steps[f[1]], { t0 + f[2], t0 + f[3], f[4], f[5], f[6] or 0.18 }) end
+	for _, f in ipairs(m.feet or {}) do table.insert(self.steps[f[1]], { t0 + f[2], t0 + f[3], f[4], f[5], f[6] or 0.18, f.at and t0 + f.at, f.bow }) end
 	for _, q in ipairs(m.off or {}) do -- the free hand: { "P" | "H" | "E", frames after it, where it would like to be, how far that turns with the chest (0: towards the opponent, however he is turned) }
 		self.loose = self.loose or {}
 		table.insert(self.loose, { ({ P = P, H = H, E = E, T = t0 + len })[q[1]] + q[2], q[3], q[4] or SOFT.follow })
@@ -309,7 +343,7 @@ function Choreo:build(tail)
 		table.sort(list, function(a, b) return a[1] < b[1] end)
 		local at = V3(self.stand[s][1], ANKLE + 3, self.stand[s][2])
 		spots[s] = { first = at }
-		for _, q in ipairs(list) do table.insert(spots[s], { q[1], q[2], root(q[2]) * V3(q[3], ANKLE, q[4]), q[5], math.abs(rootC[4](q[2]) - rootC[4](q[1])) > 50 and V3(q[3], ANKLE, q[4]) }) end
+		for _, q in ipairs(list) do table.insert(spots[s], { q[1], q[2], root(q[6] or q[2]) * V3(q[3], ANKLE, q[4]), q[5], math.abs(rootC[4](q[2]) - rootC[4](q[1])) > 50 and V3(q[3], ANKLE, q[4]), root(q[2]).RightVector * (s == "R" and 1 or -1) * (q[7] or 0) }) end
 	end
 	local wdef = self.wdef
 	local two = wdef.TwoHanded and wdef.LeftHand
@@ -340,6 +374,7 @@ function Choreo:build(tail)
 					if q[5] then pos = rcf * (root(q[1]):PointToObjectSpace(pos)):Lerp(q[5], u) -- in a full turn the foot in the air goes round with the body
 					else pos = pos:Lerp(q[3], u) end
 					u = math.clamp((i - q[1]) / math.max(1, q[2] - q[1]), 0, 1)
+					if u < 1 then pos += q[6] * math.sin(math.pi * u) end
 					if q[5] and u >= 1 then pos = q[3] end
 					up = u < 1 and q[4] * math.sin(math.pi * u ^ 0.8) or 0
 				end
