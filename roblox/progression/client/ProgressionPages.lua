@@ -715,6 +715,7 @@ function Pages.jobChoices(ctx: any): number
 	return n
 end
 
+local LATER = "Does nothing yet. It comes later."
 function Pages.Jobs(ctx: any): any
 	local L = ctx.L
 	local page: any = {}
@@ -770,6 +771,7 @@ function Pages.Jobs(ctx: any): any
 			if pick then
 				prose(L, "TileTitle", p[1 + pick][1], { LayoutOrder = 1, Parent = cell })
 				prose(L, "Soft", p[1 + pick][2], { LayoutOrder = 2, Parent = cell })
+				if not C.Jobs.Working[p[1 + pick][1]] then prose(L, "Soft", LATER, { LayoutOrder = 3, TextColor3 = Col.InkFaint, Parent = cell }) end
 			elseif reached then
 				text(L, "Key", "Choose one, for good", { LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 22), TextColor3 = Col.Alarm, Parent = cell })
 				for i = 1, 2 do
@@ -788,13 +790,13 @@ function Pages.Jobs(ctx: any): any
 					UI.list(b, 2)
 					prose(L, "TileTitle", p[1 + i][1], { LayoutOrder = 1, Parent = b })
 					prose(L, "Soft", p[1 + i][2], { LayoutOrder = 2, Parent = b })
-					if sure == key then prose(L, "Key", "Tap again to choose it", { LayoutOrder = 3, TextColor3 = Col.Alarm, Parent = b }) end
+					if not C.Jobs.Working[p[1 + i][1]] then prose(L, "Soft", LATER, { LayoutOrder = 3, TextColor3 = Col.InkFaint, Parent = b }) end
+					if sure == key then prose(L, "Key", "Tap again to choose it", { LayoutOrder = 4, TextColor3 = Col.Alarm, Parent = b }) end
 				end
 			else
 				prose(L, "Soft", p[2][1] .. " or " .. p[3][1], { TextColor3 = Col.InkFaint, Parent = cell })
 			end
 		end
-		if live then prose(L, "Soft", "Job perks can be chosen now. What they do comes job by job.", { LayoutOrder = at(), Parent = column }) end
 	end
 
 	function page.update()

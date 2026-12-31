@@ -838,6 +838,15 @@ function P.carry(c: any): (number, number)
 	if not hit then return c and c.build and R.effects(c.build.stats, {}).Carry or 1, 0 end
 	return hit.effects.Carry, hit.effects.CarryFlat
 end
+-- job perks (JobPerkService): chosen for good, shared by all characters
+function P.jobPerk(player: Player, name: string): boolean
+	local b, account = P.data(player)
+	return b ~= nil and B.hasJobPerk(account, name)
+end
+function P.daily(player: Player, name: string, spend: boolean?): boolean
+	local b, account = P.data(player)
+	return b ~= nil and B.daily(account, name, os.time(), spend)
+end
 function P.damage(player: Player, class: string, magic: number?, pvp: boolean?): number
 	local b, account = P.data(player)
 	return b and R.damage(b.stats, worked(b, account).bonus, class, magic, pvp) or 1
@@ -898,6 +907,8 @@ function P.publish(player: Player)
 	for i = 1, #C.Abilities.Slots do set("Slot" .. i, b.slots[i] and b.slots[i] ~= "" and b.slots[i] or nil) end -- AbilityClient draws them
 	c.attributes = c.attributes or {}
 	c.attributes.Vigor = b.stats.Vigor -- carry weight and breath under water read it there
+	-- the crafting book lets one bandage or bag be made without materials
+	set("NeverEmpty", P.daily(player, "Never Empty") or nil)
 	P.apply(player)
 end
 
@@ -1053,7 +1064,7 @@ function P.request(player: Player, action: string, a: any): (boolean, string?, D
 	if ok then
 		deal(b, account)
 		P.publish(player)
-		if api.sync and (action == "place" or action == "respec" or action == "keep" or action == "pick") then api.sync(player) end
+		if api.sync and (action == "place" or action == "respec" or action == "keep" or action == "pick" or action == "jobPerk") then api.sync(player) end
 	end
 	return ok, msg, P.state(player)
 end
@@ -1106,7 +1117,7 @@ function P.admin(player: Player, op: string, a: any): (boolean, string)
 		b.burned, b.picks = {}, 0
 		msg = "Burns and picks are back."
 	elseif op == "jobPerks" then
-		account.perks = {}
+		account.perks, account.daily = {}, {}
 		msg = "Job perks can be chosen again."
 	elseif op == "echoes" and whole then
 		account.echoes = math.clamp(whole, 0, C.Rating.Echo.Most)
@@ -1809,6 +1820,23 @@ C.Jobs = {
 	Live = { Mining = true, Smithing = true, Hunting = true, Crafting = true, Alchemy = true }, -- the jobs that give XP today; only their cards are in the deck
 	Max = 100,
 	Echoes = 4,
+	-- the job perks that do something today (JobPerkService); the screens say "Comes later" on every other one
+	Working = {
+		["Good Basket"] = true, ["Follow the Vein"] = true, ["First Light"] = true,
+		["Warm Hammer"] = true, ["Full Furnace"] = true, ["Coal Saver"] = true, ["Steady Grade"] = true,
+		["Nothing Wasted"] = true, ["Light Bundle"] = true,
+		["Many Hands"] = true, ["Never Empty"] = true,
+		["Gentle Fingers"] = true, ["Regrowth"] = true, ["Garden of One"] = true,
+	},
+	Day = 86400, -- seconds in "once a day"; a day starts at midnight UTC
+	Perks = {
+		OreWeight = 0.85, GameWeight = 0.75, -- Good Basket; Light Bundle
+		CritOre = 1, -- Double Strike: ore for each critical hit
+		FurnaceTime = 0.7, Coal = 0.25, -- Full Furnace; Coal Saver: chance to get each piece of coal back
+		BandagesAtOnce = 5, FreeKinds = { Bandages = true, Bags = true }, -- Many Hands; Never Empty: recipe categories
+		PickTwice = 0.2, PickAgain = 2, Regrow = 0.7, -- Gentle Fingers: chance, seconds until it stands again; Regrowth
+		VeinShown = 90, VeinNear = 14, -- Follow the Vein: seconds the mark stays, studs at which it goes
+	},
 }
 
 ---------------------------------------------------------------------------
@@ -2179,6 +2207,833 @@ function R.opens(id: string): { any }
 end
 
 return R
+]=] })
+table.insert(NEW, { path = 'ServerScriptService.JobPerkService', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: what the permanent job perks do in mining, smithing, hunting, crafting and alchemy. The craft scripts each ask one small question here.
+-- Dependencies: ProgressionService (which perks a player chose, once a day), ProgressionConfig.Jobs.Perks (numbers), ItemData.
+-- Public API: weights(player) -> (id, def) -> share, vein, veinGone, beats, grade, time, coal, skin, free, regrow, bloom. Each answers "no change" for a player without the perk.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
+
+local Folder = ReplicatedStorage:WaitForChild("Progression")
+local C = require(Folder:WaitForChild("ProgressionConfig")) :: any
+local PROG = require(ServerScriptService:WaitForChild("ProgressionService")) :: any
+local N = C.Jobs.Perks
+
+local J = {}
+local random = Random.new()
+function J.roll(): number return random:NextNumber() end -- the tests put their own here
+
+local has = PROG.jobPerk
+local COAL = "Ore_Coal"
+local GAME = { hide = true, meat = true } -- the icons of what an animal gives to carry
+
+---------------------------------------------------------------------------
+-- Carrying: Good Basket, Light Bundle
+---------------------------------------------------------------------------
+-- share of its weight an item keeps. Asked once per pack, so the two answers are worked out first.
+function J.weights(player: Player?): (string, any) -> number
+	local ore = player and has(player, "Good Basket") and N.OreWeight or 1
+	local meat = player and has(player, "Light Bundle") and N.GameWeight or 1
+	return function(id: string, def: any): number
+		if ore ~= 1 and string.sub(id, 1, 4) == "Ore_" then return ore end
+		if meat ~= 1 and def and GAME[def.icon] then return meat end
+		return 1
+	end
+end
+
+---------------------------------------------------------------------------
+-- Mining
+---------------------------------------------------------------------------
+-- extra ore of a vein that just broke, as lines { text, ore, kind } (the tally of the new minigame shows them).
+-- n: what it gives so far; active: CraftConfig.Mining.Active; crits: critical hits on this vein, where there are any
+function J.vein(player: Player, n: number, active: any, crits: number?): { any }
+	local lines = {}
+	if (crits or 0) > 0 and has(player, "Double Strike") then table.insert(lines, { "Double Strike", (crits :: number) * N.CritOre, "luck" }) end
+	if PROG.daily(player, "First Light", true) then
+		table.insert(lines, { "First Light", math.max(1, active.Yield[2] + active.BonusRolls - n), "luck" })
+	end
+	return lines
+end
+
+-- Follow the Vein: the nearest vein of the same ore that still stands. The client draws the mark from the attribute.
+function J.veinGone(player: Player, vein: any, depleted: (any) -> boolean)
+	if not has(player, "Follow the Vein") then return end
+	local ore, from = vein:GetAttribute("Ore"), vein:GetPivot().Position
+	local best, near = nil, math.huge
+	for _, v in ipairs(vein.Parent and vein.Parent:GetChildren() or {}) do
+		if v ~= vein and v:GetAttribute("Ore") == ore and not depleted(v) then
+			local d = (v:GetPivot().Position - from).Magnitude
+			if d < near then best, near = v, d end
+		end
+	end
+	player:SetAttribute("NextVein", best and best:GetPivot().Position or nil)
+	player:SetAttribute("NextVeinOre", best and ore or nil)
+end
+
+---------------------------------------------------------------------------
+-- Smithing
+---------------------------------------------------------------------------
+-- Warm Hammer: the first beat counts as struck well, whatever the hand did. The other taps are untouched.
+function J.beats(player: Player, plan: any, inputs: any): any
+	local first = plan and plan.beats and plan.beats[1]
+	if not first or type(inputs) ~= "table" or not has(player, "Warm Hammer") then return inputs end
+	local out, second = table.clone(inputs), plan.beats[2]
+	local hits = {}
+	-- the tap that was meant for it goes, so that it isn't counted for the second beat
+	local till = second and (first.t + second.t) / 2 or math.huge
+	for _, h in ipairs(type(inputs.hits) == "table" and inputs.hits or {}) do
+		if type(h) == "table" and type(h[1]) == "number" and h[1] >= till then table.insert(hits, h) end
+	end
+	table.insert(hits, 1, { first.t, first.x })
+	out.hits = hits
+	return out
+end
+
+-- Steady Grade: work done by hand is never more than one grade below the smith's best at that piece.
+-- The best is kept for every smith, in the recipe book that saves with the character.
+function J.grade(player: Player, book: any, rec: any, grade: string?, order: { string }): string?
+	local at = grade and table.find(order, grade)
+	if not at or rec.skill ~= "Smithing" or type(book) ~= "table" then return grade end
+	book.grades = type(book.grades) == "table" and book.grades or {}
+	local best = tonumber(book.grades[rec.id]) or 0
+	if has(player, "Steady Grade") then at = math.max(at, math.min(best - 1, #order)) end
+	book.grades[rec.id] = math.max(best, at :: number)
+	return order[at :: number]
+end
+
+-- how long one piece of a bulk craft takes, as a share: Full Furnace, Many Hands
+function J.time(player: Player, rec: any): number
+	if rec.minigame == "smelt" and has(player, "Full Furnace") then return N.FurnaceTime end
+	if rec.category == "Bandages" and has(player, "Many Hands") then return 1 / N.BandagesAtOnce end
+	return 1
+end
+
+-- Coal Saver: how much of the coal of one smelt comes back
+function J.coal(player: Player, rec: any, inputs: any): number
+	local coal = rec.minigame == "smelt" and inputs[COAL] or 0
+	if coal <= 0 or not has(player, "Coal Saver") then return 0 end
+	local back = 0
+	for _ = 1, coal do if J.roll() < N.Coal then back += 1 end end
+	return back
+end
+
+---------------------------------------------------------------------------
+-- Hunting: Nothing Wasted
+---------------------------------------------------------------------------
+function J.skin(player: Player, loot: { [string]: number }): { [string]: number }
+	if has(player, "Nothing Wasted") then
+		local id = J.roll() < 0.5 and "Sinew" or "Bone"
+		loot[id] = (loot[id] or 0) + 1
+	end
+	return loot
+end
+
+---------------------------------------------------------------------------
+-- Crafting: Never Empty. True once a day, when this may be made without materials and some are missing.
+---------------------------------------------------------------------------
+function J.free(player: Player, rec: any, enough: boolean): boolean
+	if enough or not N.FreeKinds[rec.category] then return false end
+	if not PROG.daily(player, "Never Empty", true) then return false end
+	player:SetAttribute("NeverEmpty", nil)
+	return true
+end
+
+---------------------------------------------------------------------------
+-- Alchemy
+---------------------------------------------------------------------------
+-- seconds until a picked flower stands again. twice: a table kept per player, so a flower is never picked a third time.
+local again: { [Player]: { [string]: boolean } } = setmetatable({}, { __mode = "k" }) :: any
+function J.regrow(player: Player, siteId: string, seconds: number): number
+	local mine = again[player]
+	if mine and mine[siteId] then
+		mine[siteId] = nil
+	elseif has(player, "Gentle Fingers") and J.roll() < N.PickTwice then
+		mine = mine or {}
+		mine[siteId] = true
+		again[player] = mine
+		return N.PickAgain
+	end
+	return has(player, "Regrowth") and seconds * N.Regrow or seconds
+end
+
+-- Garden of One: the rare bloom beside today's first flower, one this player has the level for and nobody hunts them for
+function J.bloom(player: Player, flowers: { [string]: any }, level: number): string?
+	if not PROG.daily(player, "Garden of One") then return nil end
+	local list = {}
+	for id, f in pairs(flowers) do
+		if f.rare and not f.inquisition and f.level <= level then table.insert(list, id) end
+	end
+	if #list == 0 then return nil end
+	table.sort(list)
+	PROG.daily(player, "Garden of One", true)
+	return list[math.min(#list, 1 + math.floor(J.roll() * #list))]
+end
+
+return J
+]=] })
+table.insert(NEW, { path = 'StarterPlayer.StarterPlayerScripts.JobPerkClient', class = 'LocalScript', source = [=[
+--!strict
+-- Purpose: Follow the Vein: a quiet mark on the next vein of the same ore, with the way to it in studs. Cosmetic; the server chose the vein.
+-- Dependencies: player attributes NextVein (Vector3) and NextVeinOre (JobPerkService), ProgressionConfig.Jobs.Perks, CraftConfig (the ore's name), ElysiumUI.
+-- Public API: none.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local player = Players.LocalPlayer :: Player
+local N = (require(ReplicatedStorage:WaitForChild("Progression"):WaitForChild("ProgressionConfig")) :: any).Jobs.Perks
+local Ores = (require(ReplicatedStorage:WaitForChild("Craft"):WaitForChild("CraftConfig")) :: any).Ores
+local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI")) :: any
+local EVERY = 0.25 -- seconds between two looks at how far it still is
+
+local anchor: Part? = nil
+local turn = 0
+
+local function clear()
+	turn += 1
+	if anchor then anchor:Destroy() end
+	anchor = nil
+end
+
+local function show()
+	clear()
+	local at = player:GetAttribute("NextVein")
+	if typeof(at) ~= "Vector3" then return end
+	local mine = turn
+	local part = Instance.new("Part")
+	part.Name = "NextVeinMark"
+	part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch, part.Transparency = true, false, false, false, 1
+	part.Size, part.Position, part.Parent = Vector3.one, at, workspace
+	anchor = part
+	local board = UI.new("BillboardGui", { Size = UDim2.fromOffset(160, 44), StudsOffsetWorldSpace = Vector3.new(0, 4, 0), AlwaysOnTop = true, LightInfluence = 0, Parent = part })
+	local ore = Ores[player:GetAttribute("NextVeinOre")]
+	local label = UI.text("Small", "", { Size = UDim2.fromScale(1, 0.6), TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = UI.Color.Ink, Parent = board })
+	local stem = UI.new("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 1), Size = UDim2.fromOffset(9, 9), Rotation = 45, BackgroundTransparency = 1, Parent = board })
+	UI.stroke(stem, UI.Color.Ink, 1.5)
+	task.spawn(function()
+		local ends = os.clock() + N.VeinShown
+		while turn == mine and os.clock() < ends do
+			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local far = root and (root.Position - at).Magnitude
+			if far and far <= N.VeinNear then break end
+			label.Text = far and ("%s, %d studs"):format(ore and ore.name or "Vein", math.floor(far + 0.5)) or ""
+			task.wait(EVERY)
+		end
+		if turn == mine then clear() end
+	end)
+end
+
+player:GetAttributeChangedSignal("NextVein"):Connect(show)
+player.CharacterRemoving:Connect(clear)
+]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.Progression.ProgressionBuild', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: one character's fighting build and one player's jobs as saved data, and every rule that changes them: levels, growth by use, points, locks, hands of cards, abilities, respec, moving old saves over.
+-- Dependencies: ProgressionRules (and its config and decks). Pure data in, pure data out: no players, no instances, so it runs in the offline tests. Only the server calls the functions that change something.
+-- Public API: new, clean, account, cleanAccount, migrate, who, gain, use, allocate, lock, deal, keep, freeze, burn, mark, pick, dealAbilities, keepAbility, equip, chooseJobPerk, hasJobPerk, daily, refund, refundPrice, passed.
+
+local R = require(script.Parent:WaitForChild("ProgressionRules")) :: any
+local C = R.C
+
+export type Hand = { cards: { string }, picked: boolean? }
+export type Build = {
+	v: number, xp: number, free: number, held: number,
+	stats: { [string]: number }, part: { [string]: number }, use: { [string]: number }, locks: { [string]: boolean },
+	perks: { string }, hand: Hand?, hands: number, frozen: string?, marked: string?, markAge: number,
+	burned: { string }, picks: number, passed: { [string]: boolean }, fresh: { any },
+	abilities: { string }, abilityHand: Hand?, abilityHands: number, slots: { string },
+}
+export type Account = { v: number, xp: { [string]: number }, perks: { [string]: { [string]: number } }, daily: { [string]: number }, echoes: number, lost: { [string]: boolean } }
+
+local B = { Version = 1, AccountVersion = 1 }
+
+---------------------------------------------------------------------------
+-- New, and cleaned from a save (a save is never trusted to be whole)
+---------------------------------------------------------------------------
+local function num(v: any, default: number?, least: number?): number
+	local n = tonumber(v)
+	if not n or n ~= n or n == math.huge or n == -math.huge then return default or 0 end
+	return math.max(least or 0, n)
+end
+local function tab(v: any): any return type(v) == "table" and v or {} end
+
+function B.new(): Build
+	local b: any = {
+		v = B.Version, xp = 0, free = C.Rating.StartPoints, held = 0, stats = {}, part = {}, use = {}, locks = {},
+		perks = {}, hands = 0, markAge = 0, burned = {}, picks = 0, passed = {}, fresh = {},
+		abilities = {}, abilityHands = 0, slots = {},
+	}
+	for _, id in ipairs(C.Stats.Order) do b.stats[id] = 0 end
+	for i = 1, #C.Abilities.Slots do b.slots[i] = "" end
+	return b
+end
+
+local function ids(list: any, deck: any, most: number?): { string }
+	local out, seen = {}, {}
+	for _, id in ipairs(tab(list)) do
+		if type(id) == "string" and deck.ById[id] and not seen[id] and #out < (most or 1000) then
+			seen[id] = true
+			table.insert(out, id)
+		end
+	end
+	return out
+end
+local function hand(raw: any, deck: any): Hand?
+	if type(raw) ~= "table" then return nil end
+	local cards = ids(raw.cards, deck, 5)
+	if #cards == 0 then return nil end
+	return { cards = cards }
+end
+
+function B.clean(raw: any): Build
+	local b: any = B.new()
+	raw = tab(raw)
+	b.xp, b.free, b.held = num(raw.xp), math.floor(num(raw.free)), num(raw.held)
+	for _, id in ipairs(C.Stats.Order) do
+		b.stats[id] = math.min(C.Stats.Devoted, math.floor(num(tab(raw.stats)[id])))
+		local part, used = num(tab(raw.part)[id]), num(tab(raw.use)[id])
+		b.part[id], b.use[id] = part > 0 and part or nil, used > 0 and used or nil
+		b.locks[id] = tab(raw.locks)[id] == true or nil
+	end
+	b.perks = ids(raw.perks, R.Perks)
+	b.burned = ids(raw.burned, R.Perks)
+	b.hands, b.picks, b.markAge = num(raw.hands), num(raw.picks), num(raw.markAge)
+	b.hand = hand(raw.hand, R.Perks)
+	b.frozen = R.Perks.ById[raw.frozen] and raw.frozen or nil
+	b.marked = R.Perks.ById[raw.marked] and raw.marked or nil
+	for key, on in pairs(tab(raw.passed)) do if on == true and type(key) == "string" then b.passed[key] = true end end
+	for _, f in ipairs(tab(raw.fresh)) do
+		if type(f) == "table" and type(f[1]) == "string" and tonumber(f[2]) then table.insert(b.fresh, { f[1], tonumber(f[2]) }) end
+	end
+	b.abilities = ids(raw.abilities, R.Abilities)
+	b.abilityHands, b.abilityHand = num(raw.abilityHands), hand(raw.abilityHand, R.Abilities)
+	for i = 1, #C.Abilities.Slots do
+		local id = tab(raw.slots)[i]
+		b.slots[i] = type(id) == "string" and table.find(b.abilities, id) and id or ""
+	end
+	return b
+end
+
+function B.account(): Account
+	local xp = {}
+	for _, j in ipairs(R.Jobs.List) do xp[j.id] = 0 end
+	return { v = B.AccountVersion, xp = xp, perks = {}, daily = {}, echoes = 0, lost = {} }
+end
+function B.cleanAccount(raw: any): Account
+	local a = B.account()
+	raw = tab(raw)
+	for _, j in ipairs(R.Jobs.List) do
+		a.xp[j.id] = num(tab(raw.xp)[j.id])
+		for _, p in ipairs(j.perks) do
+			local key = tostring(p[1])
+			local pick = tab(tab(raw.perks)[j.id])[key]
+			if pick == 1 or pick == 2 then
+				a.perks[j.id] = a.perks[j.id] or {}
+				a.perks[j.id][key] = pick
+			end
+			for i = 2, 3 do
+				local day = num(tab(raw.daily)[p[i][1]])
+				if day > 0 then a.daily[p[i][1]] = day end
+			end
+		end
+	end
+	a.echoes = math.min(C.Rating.Echo.Most, math.floor(num(raw.echoes)))
+	for key, on in pairs(tab(raw.lost)) do if on == true and type(key) == "string" then a.lost[key] = true end end
+	return a
+end
+
+---------------------------------------------------------------------------
+-- Old saves. Version 1 kept XP per skill in every slot: jobs in craft.xp and skills.xp, fighting in skills.xp.
+-- Jobs: the best of all slots becomes the player's own. Fighting: old levels (1 to 99) become points in the stat
+-- they stand for, and the rating is the one that many points belong to. Nobody loses a point until the last rating.
+---------------------------------------------------------------------------
+local OLD = { Strength = "Strength", Dexterity = "Dexterity", Magic = "Attunement", Light = "Light", Medium = "Medium", Heavy = "Heavy" }
+
+-- raw: the whole save as it lies on disk. levelOf(skill, xp): the old curve. Returns the account; builds[slot] for slots without one.
+function B.migrate(raw: any, levelOf: (string, number) -> number): (Account, { [number]: Build })
+	raw = tab(raw)
+	local acc = B.cleanAccount(raw.account)
+	local builds = {}
+	for slot, c in pairs(tab(raw.slots)) do
+		if type(c) == "table" and type(slot) == "number" then
+			local fight, craft = tab(tab(c.skills).xp), tab(tab(c.craft).xp)
+			if type(raw.account) ~= "table" then
+				for _, j in ipairs(R.Jobs.List) do
+					acc.xp[j.id] = math.max(acc.xp[j.id], num(fight[j.id]), num(craft[j.id]))
+				end
+			end
+			if type(c.build) ~= "table" then
+				local b = B.new()
+				local want: { [string]: number } = {}
+				for old, id in pairs(OLD) do want[id] = math.min(C.Stats.Cap, levelOf(old, num(fight[old])) - 1) end
+				want.Vigor = math.min(C.Stats.Cap, math.floor(num(tab(c.attributes).Vigor)))
+				-- more points than the last rating has: everything shrinks alike
+				local most, scale = R.pointsAt(C.Rating.Max), 1
+				while true do
+					for id, v in pairs(want) do b.stats[id] = math.floor(v * scale) end
+					if R.spent(b.stats) <= most then break end
+					scale -= 0.01
+				end
+				local spent = R.spent(b.stats)
+				local cr = 1
+				while R.pointsAt(cr) < spent do cr += 1 end
+				b.xp = R.xpForRating(cr)
+				b.free = R.pointsAt(cr) - spent
+				builds[slot] = b
+			end
+		end
+	end
+	return acc, builds
+end
+
+---------------------------------------------------------------------------
+-- Looking at a build
+---------------------------------------------------------------------------
+function B.who(b: Build, jobs: { [string]: number }): any
+	return { rating = R.ratingForXP(b.xp), stats = b.stats, jobs = jobs, perks = b.perks }
+end
+
+-- notes which marks (25, 50, 75 ...) are passed; new ones put their cards in the coming hands.
+-- quiet: a new or moved character starts with what it has, without a queue of old marks.
+function B.passed(b: Build, jobs: { [string]: number }, quiet: boolean?)
+	local function look(name: string, value: number, marks: { number })
+		for _, at in ipairs(marks) do
+			local key = name .. at
+			if value >= at and not b.passed[key] then
+				b.passed[key] = true
+				if not quiet then table.insert(b.fresh, 1, { name, at }) end
+			end
+		end
+	end
+	for _, id in ipairs(C.Stats.Order) do look(id, b.stats[id], C.Stats.Marks) end
+	for id in pairs(C.Jobs.Live) do look(id, jobs[id] or 1, C.Perks.JobMarks) end
+	while #b.fresh > 12 do table.remove(b.fresh) end
+end
+
+---------------------------------------------------------------------------
+-- Growing by fighting
+---------------------------------------------------------------------------
+function B.use(b: Build, stat: string, weight: number)
+	if weight > 0 and weight == weight and b.stats[stat] then b.use[stat] = (b.use[stat] or 0) + weight end
+end
+
+local function room(b: Build, id: string): boolean
+	-- fighting never devotes you by itself: past 100 is a point you place
+	return b.stats[id] < (R.devoted(b.stats) == id and C.Stats.Devoted or C.Stats.Cap)
+end
+
+-- gives points to what was fought with, each stat its share; fractions wait in b.part for the next level
+local function grow(b: Build, points: number)
+	local total, uses = 0, b.use
+	for id, w in pairs(uses) do if not b.locks[id] and room(b, id) then total += w end end
+	b.use = {}
+	points += b.held
+	b.held = 0
+	if total <= 0 then
+		b.held = math.min(C.Rating.HeldMost, points)
+		return
+	end
+	local open: { string } = {}
+	for id in pairs(uses) do if not b.locks[id] and room(b, id) then table.insert(open, id) end end
+	for _, id in ipairs(open) do
+		local part = (b.part[id] or 0) + points * uses[id] / total
+		while room(b, id) and part + 1e-6 >= R.stepCost(b.stats[id] + 1) do
+			b.stats[id] += 1
+			part -= R.stepCost(b.stats[id])
+		end
+		if not room(b, id) then -- full: what is left over waits
+			b.held = math.min(C.Rating.HeldMost, b.held + math.max(0, part))
+			part = 0
+		end
+		b.part[id] = part > 1e-6 and part or nil
+	end
+end
+
+-- XP from an enemy of the world. Returns how many ratings were gained.
+function B.gain(b: Build, amount: number, account: Account?): number
+	if not (amount > 0 and amount == amount and amount < math.huge) then return 0 end
+	local before = R.ratingForXP(b.xp)
+	local echo = account and account.echoes or 0
+	b.xp = math.min(b.xp + amount * (1 + C.Rating.Echo.Bonus * math.min(echo, C.Rating.Echo.Most)), R.xpForRating(C.Rating.Max))
+	local after = R.ratingForXP(b.xp)
+	if after > before then
+		b.free += C.Rating.FreePoints * (after - before)
+		grow(b, C.Rating.UsePoints * (after - before))
+	end
+	return after - before
+end
+
+---------------------------------------------------------------------------
+-- Points you place, locks, respec
+---------------------------------------------------------------------------
+-- wanted: { [stat] = points of value }. All of it or nothing.
+function B.allocate(b: Build, wanted: any): (boolean, string?)
+	if type(wanted) ~= "table" then return false, nil end
+	local stats, cost, any = table.clone(b.stats), 0, false
+	for id, n in pairs(wanted) do
+		if type(id) ~= "string" or not stats[id] or type(n) ~= "number" or n ~= math.floor(n) or n < 0 or n > C.Stats.Devoted then return false, nil end
+		if n > 0 then
+			any = true
+			cost += R.spentOn(stats[id] + n) - R.spentOn(stats[id])
+			stats[id] += n
+		end
+	end
+	if not any then return false, nil end
+	if cost > b.free then return false, "You have " .. b.free .. " to place." end
+	local over = 0
+	for _, id in ipairs(C.Stats.Order) do
+		if stats[id] > C.Stats.Devoted then return false, "That is as far as it goes." end
+		if stats[id] > C.Stats.Cap then over += 1 end
+	end
+	if over > 1 then return false, "Only one stat can go past " .. C.Stats.Cap .. "." end
+	b.stats = stats
+	b.free -= cost
+	return true, nil
+end
+
+function B.lock(b: Build, stat: any, on: any): boolean
+	if type(stat) ~= "string" or not b.stats[stat] then return false end
+	b.locks[stat] = on == true or nil
+	return true
+end
+
+function B.refundPrice(cr: number): number
+	return C.Respec.GoldBase + C.Respec.GoldPerRating * cr
+end
+-- takes up to ten points out of a stat and gives them back to place. Returns how many came back.
+function B.refund(b: Build, stat: any): number
+	if type(stat) ~= "string" or not b.stats[stat] then return 0 end
+	local back = 0
+	while b.stats[stat] > 0 and back + R.stepCost(b.stats[stat]) <= C.Respec.Points do
+		back += R.stepCost(b.stats[stat])
+		b.stats[stat] -= 1
+	end
+	b.free += back
+	return back
+end
+
+---------------------------------------------------------------------------
+-- Hands of cards. rng() gives 0 to 1. A hand is saved as dealt, so leaving and coming back never deals another.
+---------------------------------------------------------------------------
+type Rng = () -> number
+
+local function takeWeighted(pool: { any }, weight: (any) -> number, rng: Rng): any
+	local total = 0
+	for _, c in ipairs(pool) do total += weight(c) end
+	if total <= 0 then return nil end
+	local at = rng() * total
+	for i, c in ipairs(pool) do
+		at -= weight(c)
+		if at <= 0 or i == #pool then return table.remove(pool, i) end
+	end
+	return nil
+end
+local function takeId(pool: { any }, id: string): any
+	for i, c in ipairs(pool) do if c.id == id then return table.remove(pool, i) end end
+	return nil
+end
+
+-- every card this character could be dealt now
+function B.pool(b: Build, jobs: { [string]: number }): { any }
+	local who = B.who(b, jobs)
+	local legends = 0
+	for _, id in ipairs(b.perks) do if R.Perks.ById[id].rarity == "Legendary" then legends += 1 end end
+	local out = {}
+	for _, c in ipairs(R.Perks.List) do
+		if R.inDeck(c) and not table.find(b.perks, c.id) and not table.find(b.burned, c.id)
+			and not (c.rarity == "Legendary" and legends >= C.Perks.Legendaries) and not R.asleep(c, who) then
+			table.insert(out, c)
+		end
+	end
+	return out
+end
+
+function B.owed(b: Build): number
+	return math.max(0, R.handsDue(R.ratingForXP(b.xp)) - b.hands)
+end
+function B.abilityOwed(b: Build): number
+	return math.max(0, R.abilityHandsDue(R.ratingForXP(b.xp)) - b.abilityHands)
+end
+
+-- deals the next perk hand when one is owed and none is waiting. True when there is a hand.
+function B.deal(b: Build, jobs: { [string]: number }, rng: Rng): boolean
+	if b.hand then return true end
+	if B.owed(b) == 0 then return false end
+	local size, pool, cards = R.handSize(b.stats), B.pool(b, jobs), {}
+	local function add(c: any) if c then table.insert(cards, c.id) end end
+	if b.frozen then
+		add(takeId(pool, b.frozen))
+		b.frozen = nil
+	end
+	if b.marked then
+		if table.find(b.perks, b.marked) or table.find(b.burned, b.marked) then
+			b.marked = nil
+		elseif table.find(cards, b.marked) then
+			b.markAge = 0
+		else
+			local card = R.Perks.ById[b.marked]
+			if table.find(pool, card) then
+				b.markAge += 1
+				if #cards < size and rng() * (C.Perks.MarkWithin - b.markAge + 1) <= 1 then
+					add(takeId(pool, b.marked))
+					b.markAge = 0
+				end
+			end
+		end
+	end
+	-- what a stat or a job just opened: each mark brings one of its cards
+	local later = {}
+	for _, f in ipairs(b.fresh) do
+		local new = {}
+		for _, c in ipairs(pool) do
+			for _, a in ipairs(c.asks) do
+				if a[1] == f[1] and a[2] == f[2] then table.insert(new, c) break end
+			end
+		end
+		if #new > 0 then
+			if #cards < size then
+				add(takeId(pool, new[math.min(#new, 1 + math.floor(rng() * #new))].id))
+			else
+				table.insert(later, f)
+			end
+		end
+	end
+	b.fresh = later
+	while #cards < size and #pool > 0 do
+		add(takeWeighted(pool, function(c) return C.Perks.Weight[c.rarity] or 1 end, rng))
+	end
+	if #cards == 0 then return false end -- nothing qualifies yet: the hand waits
+	b.hand = { cards = cards }
+	return true
+end
+
+local function inHand(h: Hand?, id: any): number?
+	return h and type(id) == "string" and table.find(h.cards, id) or nil
+end
+
+local function take(b: Build, id: string)
+	table.insert(b.perks, id)
+	if b.marked == id then b.marked, b.markAge = nil, 0 end
+	if b.frozen == id then b.frozen = nil end
+	b.hand = nil
+	b.hands += 1
+end
+
+function B.keep(b: Build, id: any): boolean
+	if not inHand(b.hand, id) then return false end
+	take(b, id)
+	return true
+end
+
+function B.freeze(b: Build, id: any): (boolean, string?)
+	if R.ratingForXP(b.xp) < C.Perks.FreezeFrom then return false, "Freezing opens at Combat Rating " .. C.Perks.FreezeFrom .. "." end
+	if not inHand(b.hand, id) then return false, nil end
+	b.frozen = b.frozen ~= id and id or nil
+	return true, nil
+end
+
+function B.burnsLeft(b: Build): number
+	return math.max(0, R.burns(R.ratingForXP(b.xp), b.stats) - #b.burned)
+end
+function B.burn(b: Build, id: any): (boolean, string?)
+	local cr = R.ratingForXP(b.xp)
+	if cr < C.Perks.BurnFrom then return false, "Burning opens at Combat Rating " .. C.Perks.BurnFrom .. "." end
+	if B.burnsLeft(b) == 0 then return false, "You have no burns left." end
+	local at = inHand(b.hand, id)
+	if not at or not b.hand then return false, nil end
+	if #b.hand.cards <= 1 then return false, "Keep this one. It is the last of the hand." end
+	table.remove(b.hand.cards, at)
+	table.insert(b.burned, id)
+	if b.frozen == id then b.frozen = nil end
+	if b.marked == id then b.marked = nil end
+	return true, nil
+end
+
+function B.mark(b: Build, id: any): boolean
+	if id == nil or id == b.marked then
+		b.marked, b.markAge = nil, 0
+		return true
+	end
+	local card = type(id) == "string" and R.Perks.ById[id]
+	if not card or not R.inDeck(card) or table.find(b.perks, id) or table.find(b.burned, id) then return false end
+	b.marked, b.markAge = id, 0
+	return true
+end
+
+function B.picksLeft(b: Build): number
+	return math.max(0, R.picks(R.ratingForXP(b.xp)) - b.picks)
+end
+-- answers a waiting hand with any card you qualify for
+function B.pick(b: Build, id: any, jobs: { [string]: number }): (boolean, string?)
+	if B.picksLeft(b) == 0 then return false, nil end
+	if not b.hand then return false, "It takes the place of a hand. Wait for the next one." end
+	for _, c in ipairs(B.pool(b, jobs)) do
+		if c.id == id then
+			b.picks += 1
+			take(b, id)
+			return true, nil
+		end
+	end
+	return false, "You don't meet what it asks for yet."
+end
+
+---------------------------------------------------------------------------
+-- Abilities
+---------------------------------------------------------------------------
+local function schools(b: Build): ({ [string]: boolean }, number, boolean)
+	local own, n, godless = {}, 0, false
+	for _, id in ipairs(b.abilities) do
+		local a = R.Abilities.ById[id]
+		if a.group == "Godless" then godless = true end
+		if C.Abilities.Schools[a.group] and not C.Abilities.Open[id] and not own[a.group] then
+			own[a.group] = true
+			n += 1
+		end
+	end
+	return own, n, godless
+end
+
+function B.abilityPool(b: Build, jobs: { [string]: number }): { any }
+	local who = B.who(b, jobs)
+	local own, n, godless = schools(b)
+	local first = b.abilityHands == 0
+	local anyMagic = false
+	for _, id in ipairs(b.abilities) do if R.Abilities.ById[id].magic then anyMagic = true end end
+	local out = {}
+	for _, a in ipairs(R.Abilities.List) do
+		local ok = not table.find(b.abilities, a.id)
+		if ok then
+			ok = R.meets(who, a.asks)
+			if not ok and first then
+				ok = true
+				for _, q in ipairs(a.asks) do if q[2] > C.Abilities.FirstAsks then ok = false end end
+			end
+		end
+		if ok and a.magic and godless then ok = false end
+		if ok and a.group == "Godless" and anyMagic then ok = false end
+		if ok and C.Abilities.Schools[a.group] and not C.Abilities.Open[a.id] and not own[a.group] then
+			ok = n == 0 or (n == 1 and (b.stats.Attunement or 0) >= C.Abilities.SecondSchool)
+		end
+		if ok then table.insert(out, a) end
+	end
+	return out
+end
+
+function B.dealAbilities(b: Build, jobs: { [string]: number }, rng: Rng): boolean
+	if b.abilityHand then return true end
+	if B.abilityOwed(b) == 0 then return false end
+	local pool, cards = B.abilityPool(b, jobs), {}
+	-- one is always of your highest stat
+	local best, most = nil, 0
+	for _, id in ipairs(C.Stats.Order) do if b.stats[id] > most then best, most = id, b.stats[id] end end
+	if best then
+		local own = {}
+		for _, a in ipairs(pool) do
+			for _, q in ipairs(a.asks) do if q[1] == best and q[2] > 0 then table.insert(own, a) break end end
+		end
+		if #own > 0 then
+			local a = own[math.min(#own, 1 + math.floor(rng() * #own))]
+			table.insert(cards, takeId(pool, a.id).id)
+		end
+	end
+	while #cards < C.Abilities.Hand and #pool > 0 do
+		table.insert(cards, takeWeighted(pool, function() return 1 end, rng).id)
+	end
+	if #cards == 0 then return false end
+	b.abilityHand = { cards = cards }
+	return true
+end
+
+function B.keepAbility(b: Build, id: any): boolean
+	if not inHand(b.abilityHand, id) then return false end
+	table.insert(b.abilities, id)
+	b.abilityHand = nil
+	b.abilityHands += 1
+	local kind = R.Abilities.ById[id].kind
+	for i, now in ipairs(b.slots) do
+		if now == "" and R.fits(i, kind) then
+			B.equip(b, i, id)
+			break
+		end
+	end
+	return true
+end
+
+-- puts an ability in a slot; what was there goes to the place it came from when it fits. id "" empties the slot.
+function B.equip(b: Build, slot: any, id: any): (boolean, string?)
+	if type(slot) ~= "number" or not b.slots[slot] or type(id) ~= "string" then return false, nil end
+	if id == "" then
+		b.slots[slot] = ""
+		return true, nil
+	end
+	local a = R.Abilities.ById[id]
+	if not a or not table.find(b.abilities, id) or not R.fits(slot, a.kind) then return false, nil end
+	local from, other = table.find(b.slots, id), b.slots[slot]
+	if a.kind == "U" then
+		for i, x in ipairs(b.slots) do
+			if i ~= slot and x ~= id and x ~= "" and R.Abilities.ById[x].kind == "U" then return false, "You can carry one special at a time." end
+		end
+	end
+	if from then
+		b.slots[from] = other ~= "" and R.fits(from, R.Abilities.ById[other].kind) and other or ""
+	end
+	b.slots[slot] = id
+	return true, nil
+end
+
+---------------------------------------------------------------------------
+-- Jobs
+---------------------------------------------------------------------------
+-- a job's level picks one of two perks, for good and for every character
+function B.chooseJobPerk(acc: Account, jobs: { [string]: number }, job: any, level: any, pick: any): boolean
+	local def = type(job) == "string" and R.Jobs.ById[job]
+	if not def or not C.Jobs.Live[job] or (pick ~= 1 and pick ~= 2) then return false end
+	for _, p in ipairs(def.perks) do
+		if p[1] == level then
+			local key = tostring(level)
+			local own = acc.perks[job] or {}
+			if (jobs[job] or 1) < level or own[key] then return false end
+			own[key] = pick
+			acc.perks[job] = own
+			return true
+		end
+	end
+	return false
+end
+
+-- where each job perk stands: { job, level as text, 1 or 2 }
+local perkAt: { [string]: { any } } = {}
+for _, j in ipairs(R.Jobs.List) do
+	for _, p in ipairs(j.perks) do
+		for i = 1, 2 do perkAt[p[1 + i][1]] = { j.id, tostring(p[1]), i } end
+	end
+end
+function B.hasJobPerk(acc: Account, name: string): boolean
+	local at = perkAt[name]
+	local own = at and acc.perks[at[1]]
+	return own ~= nil and own[at[2]] == at[3]
+end
+-- perks that work once a day: still unused today? spend: use it now
+function B.daily(acc: Account, name: string, seconds: number, spend: boolean?): boolean
+	if not B.hasJobPerk(acc, name) then return false end
+	local today = math.floor(seconds / C.Jobs.Day)
+	if acc.daily[name] == today then return false end
+	if spend then acc.daily[name] = today end
+	return true
+end
+
+-- a character lost for good leaves an Echo when it had come far enough. id: that character, so it counts once.
+function B.lose(acc: Account, b: Build, id: string): boolean
+	if acc.echoes >= C.Rating.Echo.Most or acc.lost[id] or R.ratingForXP(b.xp) < C.Rating.Echo.From then return false end
+	acc.lost[id] = true
+	acc.echoes = math.min(C.Rating.Echo.Most, acc.echoes + 1)
+	return true
+end
+
+return B
 ]=] })
 table.insert(NEW, { path = 'ServerScriptService.AbilityService', class = 'ModuleScript', source = [=[
 --!strict
@@ -5751,6 +6606,7 @@ function Pages.jobChoices(ctx: any): number
 	return n
 end
 
+local LATER = "Does nothing yet. It comes later."
 function Pages.Jobs(ctx: any): any
 	local L = ctx.L
 	local page: any = {}
@@ -5806,6 +6662,7 @@ function Pages.Jobs(ctx: any): any
 			if pick then
 				prose(L, "TileTitle", p[1 + pick][1], { LayoutOrder = 1, Parent = cell })
 				prose(L, "Soft", p[1 + pick][2], { LayoutOrder = 2, Parent = cell })
+				if not C.Jobs.Working[p[1 + pick][1]] then prose(L, "Soft", LATER, { LayoutOrder = 3, TextColor3 = Col.InkFaint, Parent = cell }) end
 			elseif reached then
 				text(L, "Key", "Choose one, for good", { LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 22), TextColor3 = Col.Alarm, Parent = cell })
 				for i = 1, 2 do
@@ -5824,13 +6681,13 @@ function Pages.Jobs(ctx: any): any
 					UI.list(b, 2)
 					prose(L, "TileTitle", p[1 + i][1], { LayoutOrder = 1, Parent = b })
 					prose(L, "Soft", p[1 + i][2], { LayoutOrder = 2, Parent = b })
-					if sure == key then prose(L, "Key", "Tap again to choose it", { LayoutOrder = 3, TextColor3 = Col.Alarm, Parent = b }) end
+					if not C.Jobs.Working[p[1 + i][1]] then prose(L, "Soft", LATER, { LayoutOrder = 3, TextColor3 = Col.InkFaint, Parent = b }) end
+					if sure == key then prose(L, "Key", "Tap again to choose it", { LayoutOrder = 4, TextColor3 = Col.Alarm, Parent = b }) end
 				end
 			else
 				prose(L, "Soft", p[2][1] .. " or " .. p[3][1], { TextColor3 = Col.InkFaint, Parent = cell })
 			end
 		end
-		if live then prose(L, "Soft", "Job perks can be chosen now. What they do comes job by job.", { LayoutOrder = at(), Parent = column }) end
 	end
 
 	function page.update()
@@ -7438,6 +8295,28 @@ table.insert(PATCHES, { path = 'ServerScriptService.GameServer', hunks = { { [=[
 ]=], [=[
 	elseif load > capacity * (char:GetAttribute("CarryGrace") or 1) then -- [ElysiumAbilities]
 		slow = ITEMS.Carry.Slow
+]=] }, { [=[
+local function carry(c)
+	local load, bagBonus = 0, 0
+]=], [=[
+local JOBS = require(game:GetService("ServerScriptService"):WaitForChild("JobPerkService")) -- [ElysiumJobPerks]
+local function carry(c, player)
+	local share = JOBS.weights(player) -- [ElysiumJobPerks] ore, hides and meat
+	local load, bagBonus = 0, 0
+]=] }, { [=[
+				load += (def.weight or 0) * s.count
+]=], [=[
+				load += (def.weight or 0) * s.count * share(s.id, def) -- [ElysiumJobPerks]
+]=] }, { [=[
+	local load, capacity = carry(c)
+	local slow = 0
+]=], [=[
+	local load, capacity = carry(c, player)
+	local slow = 0
+]=] }, { [=[
+	local load, capacity = carry(c)
+]=], [=[
+	local load, capacity = carry(c, player)
 ]=] } }, either = {  } })
 table.insert(PATCHES, { path = 'ServerScriptService.EquipmentService', hunks = { { [=[
 	for k, v in pairs(totals(c)) do char:SetAttribute("Gear" .. k, v) end
@@ -7517,6 +8396,112 @@ table.insert(PATCHES, { path = 'ServerScriptService.SkillServer', hunks = { { [=
 table.insert(PATCHES, { path = 'ReplicatedStorage.Skills.SkillConfig', hunks = { { [=[
 	Order = { "EmberBolt", "Mend", "Aegis" },]=], [=[
 	Order = { "Mend" }, -- [ElysiumAbilities] Ember Bolt and Aegis below are only for the self-tests; players draw abilities]=] } }, either = {  } })
+table.insert(PATCHES, { path = 'ServerScriptService.MiningService', hunks = { { [=[
+local M = {}
+local S, D, C, W
+]=], [=[
+local M = {}
+local S, D, C, W
+local JOBS = require(game:GetService("ServerScriptService"):WaitForChild("JobPerkService")) -- [ElysiumJobPerks]
+]=] }, { [=[
+	S.fire(player, "VeinState", vein, "crumble", 3, respawn)
+]=], [=[
+	S.fire(player, "VeinState", vein, "crumble", 3, respawn)
+	JOBS.veinGone(player, vein, function(other) return isDepleted(player, other:GetAttribute("VeinId")) end) -- [ElysiumJobPerks]
+]=] } }, either = { { { [=[
+	local n = 0
+	for _, l in ipairs(lines) do n += l[2] end
+]=], [=[
+	local n = 0
+	for _, l in ipairs(JOBS.vein(player, base + luck, A, s.crits)) do table.insert(lines, l) end -- [ElysiumJobPerks]
+	for _, l in ipairs(lines) do n += l[2] end
+]=] }, { [=[
+		end
+	end
+	local room = S.space(player, "Ore_" .. oreId)
+]=], [=[
+		end
+	end
+	for _, l in ipairs(JOBS.vein(player, n, A, s.crits)) do n += l[2] end -- [ElysiumJobPerks]
+	local room = S.space(player, "Ore_" .. oreId)
+]=] } } } })
+table.insert(PATCHES, { path = 'ServerScriptService.CraftFramework', hunks = { { [=[
+local F = {}
+local S, D, C, RS, SMITH
+]=], [=[
+local F = {}
+local S, D, C, RS, SMITH
+local JOBS = require(game:GetService("ServerScriptService"):WaitForChild("JobPerkService")) -- [ElysiumJobPerks]
+]=] }, { [=[
+	return rec, Recipes.inputs(rec, gemId), lvl
+]=], [=[
+	local need = Recipes.inputs(rec, gemId)
+	if JOBS.free(player, rec, F.maxCraftable(player, need) > 0) then -- [ElysiumJobPerks] Never Empty hands over the materials once a day
+		local _, c = S.data(player)
+		for id, n in pairs(need) do RS.giveOrBox(player, c, kind, id, n) end
+		S.notify(player, "Never Empty: this one needs no materials.")
+	end
+	return rec, need, lvl
+]=] }, { [=[
+		score, parts = SMITH.scoreInputs(player, run.plan, inputs)
+]=], [=[
+		score, parts = SMITH.scoreInputs(player, run.plan, JOBS.beats(player, run.plan, inputs)) -- [ElysiumJobPerks]
+]=] }, { [=[
+Random.new():NextNumber() * 2 - 1)
+	end
+]=], [=[
+Random.new():NextNumber() * 2 - 1)
+		grade = JOBS.grade(player, k.book, rec, grade, C.Smithing.Grades.Order) -- [ElysiumJobPerks]
+	end
+	local used = k.reserved.inputs
+]=] }, { [=[
+	local boxed = RS.giveOrBox(player, c, run.kind, outId, rec.outputQty)
+]=], [=[
+	local boxed = RS.giveOrBox(player, c, run.kind, outId, rec.outputQty)
+	local coal = JOBS.coal(player, rec, used) -- [ElysiumJobPerks]
+	if coal > 0 then RS.giveOrBox(player, c, run.kind, "Ore_Coal", coal) end
+]=] } }, either = {  } })
+table.insert(PATCHES, { path = 'ServerScriptService.BulkService', hunks = { { [=[
+local S, D, C, RS, F
+]=], [=[
+local S, D, C, RS, F
+local JOBS = require(game:GetService("ServerScriptService"):WaitForChild("JobPerkService")) -- [ElysiumJobPerks]
+]=] }, { [=[
+dur = rec.baseCraftTime }]=], [=[
+dur = rec.baseCraftTime * JOBS.time(player, rec) } -- [ElysiumJobPerks]]=] }, { [=[
+		local boxed = RS.giveOrBox(player, q.c, q.station, outId, rec.outputQty)
+]=], [=[
+		local boxed = RS.giveOrBox(player, q.c, q.station, outId, rec.outputQty)
+		local coal = JOBS.coal(player, rec, inputs) -- [ElysiumJobPerks]
+		if coal > 0 then RS.giveOrBox(player, q.c, q.station, "Ore_Coal", coal) end
+]=] } }, either = {  } })
+table.insert(PATCHES, { path = 'ServerScriptService.HuntingService', hunks = { { [=[
+local function fits(player, adds)
+]=], [=[
+local JOBS = require(game:GetService("ServerScriptService"):WaitForChild("JobPerkService")) -- [ElysiumJobPerks]
+local function fits(player, adds)
+]=] }, { [=[
+	local loot = H.roll(c.id, lvl, knife, c.scorched)
+]=], [=[
+	local loot = JOBS.skin(player, H.roll(c.id, lvl, knife, c.scorched)) -- [ElysiumJobPerks]
+]=] } }, either = {  } })
+table.insert(PATCHES, { path = 'ServerScriptService.AlchemyServer', hunks = { { [=[
+local function pick(player, siteId)
+]=], [=[
+local JOBS = require(game:GetService("ServerScriptService"):WaitForChild("JobPerkService")) -- [ElysiumJobPerks]
+local function pick(player, siteId)
+]=] }, { [=[
+	mine[site.id] = now() + f.regrow * CFG.Regrow.Mult
+]=], [=[
+	mine[site.id] = now() + JOBS.regrow(player, site.id, f.regrow * CFG.Regrow.Mult) -- [ElysiumJobPerks]
+	local bloom = JOBS.bloom(player, F, lvl)
+	if bloom and give(player, bloom, 1) == 0 then notify(player, ("Garden of One: a %s grew beside it."):format(F[bloom].name)) end
+]=] } }, either = {  } })
+table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.CraftBookClient', hunks = { { [=[
+	elseif missing then why = "You're missing materials." end
+]=], [=[
+	elseif missing and not (player:GetAttribute("NeverEmpty") and (rec.category == "Bandages" or rec.category == "Bags")) then why = "You're missing materials." end -- [ElysiumJobPerks]
+]=] } }, either = {  } })
 
 -- 1. work out every patched source first; any missing anchor stops the whole install
 local planned = {}

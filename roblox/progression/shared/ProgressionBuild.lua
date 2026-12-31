@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: one character's fighting build and one player's jobs as saved data, and every rule that changes them: levels, growth by use, points, locks, hands of cards, abilities, respec, moving old saves over.
 -- Dependencies: ProgressionRules (and its config and decks). Pure data in, pure data out: no players, no instances, so it runs in the offline tests. Only the server calls the functions that change something.
--- Public API: new, clean, account, cleanAccount, migrate, who, gain, use, allocate, lock, deal, keep, freeze, burn, mark, pick, dealAbilities, keepAbility, equip, chooseJobPerk, refund, refundPrice, passed.
+-- Public API: new, clean, account, cleanAccount, migrate, who, gain, use, allocate, lock, deal, keep, freeze, burn, mark, pick, dealAbilities, keepAbility, equip, chooseJobPerk, hasJobPerk, daily, refund, refundPrice, passed.
 
 local R = require(script.Parent:WaitForChild("ProgressionRules")) :: any
 local C = R.C
@@ -14,7 +14,7 @@ export type Build = {
 	burned: { string }, picks: number, passed: { [string]: boolean }, fresh: { any },
 	abilities: { string }, abilityHand: Hand?, abilityHands: number, slots: { string },
 }
-export type Account = { v: number, xp: { [string]: number }, perks: { [string]: { [string]: number } }, echoes: number, lost: { [string]: boolean } }
+export type Account = { v: number, xp: { [string]: number }, perks: { [string]: { [string]: number } }, daily: { [string]: number }, echoes: number, lost: { [string]: boolean } }
 
 local B = { Version = 1, AccountVersion = 1 }
 
@@ -88,7 +88,7 @@ end
 function B.account(): Account
 	local xp = {}
 	for _, j in ipairs(R.Jobs.List) do xp[j.id] = 0 end
-	return { v = B.AccountVersion, xp = xp, perks = {}, echoes = 0, lost = {} }
+	return { v = B.AccountVersion, xp = xp, perks = {}, daily = {}, echoes = 0, lost = {} }
 end
 function B.cleanAccount(raw: any): Account
 	local a = B.account()
@@ -101,6 +101,10 @@ function B.cleanAccount(raw: any): Account
 			if pick == 1 or pick == 2 then
 				a.perks[j.id] = a.perks[j.id] or {}
 				a.perks[j.id][key] = pick
+			end
+			for i = 2, 3 do
+				local day = num(tab(raw.daily)[p[i][1]])
+				if day > 0 then a.daily[p[i][1]] = day end
 			end
 		end
 	end
@@ -566,6 +570,27 @@ function B.chooseJobPerk(acc: Account, jobs: { [string]: number }, job: any, lev
 		end
 	end
 	return false
+end
+
+-- where each job perk stands: { job, level as text, 1 or 2 }
+local perkAt: { [string]: { any } } = {}
+for _, j in ipairs(R.Jobs.List) do
+	for _, p in ipairs(j.perks) do
+		for i = 1, 2 do perkAt[p[1 + i][1]] = { j.id, tostring(p[1]), i } end
+	end
+end
+function B.hasJobPerk(acc: Account, name: string): boolean
+	local at = perkAt[name]
+	local own = at and acc.perks[at[1]]
+	return own ~= nil and own[at[2]] == at[3]
+end
+-- perks that work once a day: still unused today? spend: use it now
+function B.daily(acc: Account, name: string, seconds: number, spend: boolean?): boolean
+	if not B.hasJobPerk(acc, name) then return false end
+	local today = math.floor(seconds / C.Jobs.Day)
+	if acc.daily[name] == today then return false end
+	if spend then acc.daily[name] = today end
+	return true
 end
 
 -- a character lost for good leaves an Echo when it had come far enough. id: that character, so it counts once.

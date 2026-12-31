@@ -170,16 +170,18 @@ OTHERS = [
         ('	Order = { "EmberBolt", "Mend", "Aegis" },', '	Order = { "Mend" },' + A + ' Ember Bolt and Aegis below are only for the self-tests; players draw abilities'),
     ]),
 ]
-# one installer for cards and abilities
+# one installer for cards, abilities and job perks
 NAME, OUT = 'Abilities', 'install_abilities.lua'
 def _merge(*sets):
     out = {}
     for ps in sets:
         for path, hunks in ps: out.setdefault(path, []).extend(hunks)
     return list(out.items())
-PATCHES = _merge(K.PATCHES, [(SSS + 'CombatServer', COMBAT)], OTHERS)
-EITHER = K.EITHER + [(SSS + 'CombatServer', alts) for alts in COMBAT_EITHER]
-NEW = K.NEW + [
+_j = importlib.util.spec_from_file_location('jobs', pathlib.Path(__file__).with_name('patches_jobs.py')); J = importlib.util.module_from_spec(_j); _j.loader.exec_module(J)
+PATCHES = _merge(K.PATCHES, [(SSS + 'CombatServer', COMBAT)], OTHERS, J.PATCHES)
+EITHER = K.EITHER + [(SSS + 'CombatServer', alts) for alts in COMBAT_EITHER] + J.EITHER
+NEW = K.NEW + J.NEW + [
+    (K.FOLDER + 'ProgressionBuild', 'ModuleScript', P + 'shared/ProgressionBuild.lua'),
     (SSS + 'AbilityService', 'ModuleScript', P + 'server/AbilityService.lua'),
     (SSS + 'AbilityDeeds', 'ModuleScript', P + 'server/AbilityDeeds.lua'),
     (K.FOLDER + 'AbilityFX', 'ModuleScript', P + 'client/AbilityFX.lua'),

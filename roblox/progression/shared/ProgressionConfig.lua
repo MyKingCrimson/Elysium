@@ -166,6 +166,23 @@ C.Jobs = {
 	Live = { Mining = true, Smithing = true, Hunting = true, Crafting = true, Alchemy = true }, -- the jobs that give XP today; only their cards are in the deck
 	Max = 100,
 	Echoes = 4,
+	-- the job perks that do something today (JobPerkService); the screens say "Comes later" on every other one
+	Working = {
+		["Good Basket"] = true, ["Follow the Vein"] = true, ["First Light"] = true,
+		["Warm Hammer"] = true, ["Full Furnace"] = true, ["Coal Saver"] = true, ["Steady Grade"] = true,
+		["Nothing Wasted"] = true, ["Light Bundle"] = true,
+		["Many Hands"] = true, ["Never Empty"] = true,
+		["Gentle Fingers"] = true, ["Regrowth"] = true, ["Garden of One"] = true,
+	},
+	Day = 86400, -- seconds in "once a day"; a day starts at midnight UTC
+	Perks = {
+		OreWeight = 0.85, GameWeight = 0.75, -- Good Basket; Light Bundle
+		CritOre = 1, -- Double Strike: ore for each critical hit
+		FurnaceTime = 0.7, Coal = 0.25, -- Full Furnace; Coal Saver: chance to get each piece of coal back
+		BandagesAtOnce = 5, FreeKinds = { Bandages = true, Bags = true }, -- Many Hands; Never Empty: recipe categories
+		PickTwice = 0.2, PickAgain = 2, Regrow = 0.7, -- Gentle Fingers: chance, seconds until it stands again; Regrowth
+		VeinShown = 90, VeinNear = 14, -- Follow the Vein: seconds the mark stays, studs at which it goes
+	},
 }
 
 ---------------------------------------------------------------------------

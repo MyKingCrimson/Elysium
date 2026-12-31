@@ -106,6 +106,15 @@ function P.carry(c: any): (number, number)
 	if not hit then return c and c.build and R.effects(c.build.stats, {}).Carry or 1, 0 end
 	return hit.effects.Carry, hit.effects.CarryFlat
 end
+-- job perks (JobPerkService): chosen for good, shared by all characters
+function P.jobPerk(player: Player, name: string): boolean
+	local b, account = P.data(player)
+	return b ~= nil and B.hasJobPerk(account, name)
+end
+function P.daily(player: Player, name: string, spend: boolean?): boolean
+	local b, account = P.data(player)
+	return b ~= nil and B.daily(account, name, os.time(), spend)
+end
 function P.damage(player: Player, class: string, magic: number?, pvp: boolean?): number
 	local b, account = P.data(player)
 	return b and R.damage(b.stats, worked(b, account).bonus, class, magic, pvp) or 1
@@ -166,6 +175,8 @@ function P.publish(player: Player)
 	for i = 1, #C.Abilities.Slots do set("Slot" .. i, b.slots[i] and b.slots[i] ~= "" and b.slots[i] or nil) end -- AbilityClient draws them
 	c.attributes = c.attributes or {}
 	c.attributes.Vigor = b.stats.Vigor -- carry weight and breath under water read it there
+	-- the crafting book lets one bandage or bag be made without materials
+	set("NeverEmpty", P.daily(player, "Never Empty") or nil)
 	P.apply(player)
 end
 
@@ -321,7 +332,7 @@ function P.request(player: Player, action: string, a: any): (boolean, string?, D
 	if ok then
 		deal(b, account)
 		P.publish(player)
-		if api.sync and (action == "place" or action == "respec" or action == "keep" or action == "pick") then api.sync(player) end
+		if api.sync and (action == "place" or action == "respec" or action == "keep" or action == "pick" or action == "jobPerk") then api.sync(player) end
 	end
 	return ok, msg, P.state(player)
 end
@@ -374,7 +385,7 @@ function P.admin(player: Player, op: string, a: any): (boolean, string)
 		b.burned, b.picks = {}, 0
 		msg = "Burns and picks are back."
 	elseif op == "jobPerks" then
-		account.perks = {}
+		account.perks, account.daily = {}, {}
 		msg = "Job perks can be chosen again."
 	elseif op == "echoes" and whole then
 		account.echoes = math.clamp(whole, 0, C.Rating.Echo.Most)
