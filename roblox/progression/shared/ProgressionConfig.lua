@@ -141,7 +141,9 @@ C.Abilities = {
 		Shields = { Gladius = true, Hoplite = true, VikingAxe = true }, -- weapons whose guard is a shield
 		ShowRange = 160, MostZones = 40, Slowly = 0.1, Requests = 12, RequestsPerSecond = 8,
 	},
-	Keys = { "Z", "C", "V", "G", "X", "Y" }, -- by place on the keyboard. X stays Mend while the support slot is empty
+	Keys = { "Z", "V", "G", "LeftAlt", "X", "U" }, -- by place on the keyboard (C slides, Y throws the hook). X stays Mend while the support slot is empty
+	Pads = { "ButtonX", "ButtonB", "ButtonR1", "ButtonA", "ButtonR3", "ButtonL1" }, -- together with the left trigger; R3 alone
+	PadNames = { "LT X", "LT B", "LT RB", "LT A", "R3", "LT LB" },
 }
 
 ---------------------------------------------------------------------------

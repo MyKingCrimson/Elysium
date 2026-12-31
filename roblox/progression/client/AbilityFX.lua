@@ -1,0 +1,616 @@
+--!strict
+-- Purpose: draws abilities on this client: the seal that fills while a spell is charged, the sign that says how to answer it, where it lands, and what lies on the ground or on a fighter. Cosmetic only.
+-- Dependencies: AbilityDeck (school, answer), ProgressionConfig (times), ElysiumTheme through ElysiumUI (colours), ObjectPool, QualityService. Pictures: none, everything is drawn from thin frames.
+-- Public API: charge(d), sign(d), land(d), drop(d), zone(d), crawl(d), spark(d), blink(d), parried(d), line(char, reach, seconds), watch(char) -> stop, stats(), stop().
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Folder = ReplicatedStorage:WaitForChild("Progression")
+local Deck = require(Folder:WaitForChild("AbilityDeck")) :: any
+local C = require(Folder:WaitForChild("ProgressionConfig")) :: any
+local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI")) :: any
+local ObjectPool = require(ReplicatedStorage:WaitForChild("ObjectPool")) :: any
+local QualityService = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
+
+type Data = { [string]: any }
+type Effect = { key: any, kind: string, step: (number) -> boolean, done: () -> (), data: Data? }
+type Glyph = { part: any, gui: any, still: any, moving: any, kind: string }
+
+local CAST = C.Abilities.Cast
+local CFG = {
+	Range = 130, -- studs from the camera; further away nothing is drawn
+	Most = 40, -- effects at once; the oldest goes first
+	Segments = { [0] = 12, 18, 26, 32 }, -- how many strokes make a ring, by quality level
+	Wedges = { [0] = 0, 6, 8, 8 },
+	Sparks = { [0] = 0, 8, 16, 26 },
+	SealSize = 3.4, BlowSize = 2.1, TargetSize = 4.2, MarkSize = 1.1, -- studs
+	SealAhead = 1.8, SealUp = 0.9,
+	Closing = 1.9, -- how much wider the closing ring starts
+	Stroke = 0.026, Fine = 0.016, -- as a share of the sign
+	BoltSpeed = 85, BoltShare = 0.75, BoltSize = 0.55, -- studs a second; at most this share of the sign's time is flight
+	Fade = 0.22, Pulse = 0.35, Lift = 0.12,
+	Canvas = 512,
+}
+local Col, Strike = UI.Color, UI.Strike
+local WHITE: Color3 = Strike.Cut
+local SCHOOL: { [string]: Color3 } = {
+	Fire = Strike.Fire, Storm = Strike.StormGlow, Sea = Strike.Sea, Holy = Col.CastGold, Blood = Strike.BloodEdge:Lerp(Col.Ink, 0.25), Nature = Col.Verdigris,
+	Death = Col.KairosGreen, Force = Col.InkSoft, Ash = Col.InkFaint,
+}
+-- the middle of a seal, in wedge strokes: { x, y, x2, y2 } from -1 to 1
+local MIDDLE: { [string]: { { number } } } = {
+	Fire = { { 0, 0.3, 0, -0.35 }, { -0.2, 0.3, -0.1, -0.1 }, { 0.2, 0.3, 0.1, -0.1 } },
+	Storm = { { 0.12, -0.35, -0.12, 0 }, { -0.12, 0, 0.12, 0 }, { 0.12, 0, -0.12, 0.35 } },
+	Sea = { { -0.32, 0.1, -0.1, -0.1 }, { -0.1, -0.1, 0.1, 0.1 }, { 0.1, 0.1, 0.32, -0.1 } },
+	Holy = { { 0, -0.34, 0.24, 0 }, { 0.24, 0, 0, 0.34 }, { 0, 0.34, -0.24, 0 }, { -0.24, 0, 0, -0.34 } },
+	Blood = { { -0.24, -0.25, 0, 0.1 }, { 0.24, -0.25, 0, 0.1 }, { 0, 0.1, 0, 0.35 } },
+	Nature = { { 0, 0.35, 0, -0.3 }, { 0, 0, -0.25, -0.22 }, { 0, 0, 0.25, -0.22 } },
+	Death = { { -0.22, 0.32, -0.22, -0.28 }, { 0.22, 0.32, 0.22, -0.28 }, { -0.3, -0.28, 0.3, -0.28 } },
+	Force = { { -0.3, 0, 0.3, 0 }, { 0.1, -0.18, 0.3, 0 }, { 0.1, 0.18, 0.3, 0 } },
+	Ash = { { -0.34, 0.26, 0, -0.26 }, { 0, -0.26, 0.34, 0.26 }, { -0.16, 0.26, 0.16, 0.26 } },
+}
+-- what lies on a fighter and can be seen by everyone: attribute -> colour and strokes over the head
+local MARKS: { [string]: { color: Color3, lines: { { number } } } } = {
+	Named = { color = Col.Alarm, lines = { { -0.8, -0.8, 0, 0 }, { 0.8, -0.8, 0, 0 }, { 0, 0, 0, 0.9 } } },
+	BloodMark = { color = Strike.BloodEdge, lines = MIDDLE.Blood },
+	Bud = { color = Col.Verdigris, lines = MIDDLE.Nature },
+	Stubborn = { color = Col.Wine, lines = { { -0.7, 0, 0.7, 0 }, { 0, -0.7, 0, 0.7 } } },
+	Mirror = { color = Col.InkSoft, lines = { { 0.7, -0.4, -0.5, -0.4 }, { -0.7, 0.4, 0.5, 0.4 } } },
+	Borrowed = { color = Col.KairosGreen, lines = { { -0.5, -0.8, 0.5, 0.8 }, { 0.5, -0.8, -0.5, 0.8 }, { -0.5, -0.8, 0.5, -0.8 }, { -0.5, 0.8, 0.5, 0.8 } } },
+}
+
+local FX = {}
+local effects: { Effect } = {}
+local loop: RBXScriptConnection? = nil
+local holder = Instance.new("Folder")
+holder.Name = "AbilityFX"
+holder.Parent = workspace
+
+local function quality(): number return QualityService.GetLevel() end
+local function rootOf(char: any): any return typeof(char) == "Instance" and char.Parent and char:FindFirstChild("HumanoidRootPart") or nil end
+local function near(at: Vector3): boolean
+	local cam = workspace.CurrentCamera
+	return cam ~= nil and (cam.CFrame.Position - at).Magnitude <= CFG.Range
+end
+local function colorOf(id: string): Color3
+	local def = Deck.ById[id]
+	return def and SCHOOL[def.group] or WHITE
+end
+local function flat(v: Vector3): Vector3
+	local f = Vector3.new(v.X, 0, v.Z)
+	return f.Magnitude > 0.01 and f.Unit or Vector3.new(0, 0, -1)
+end
+
+---------------------------------------------------------------------------
+-- The frame loop: runs only while something is drawn
+---------------------------------------------------------------------------
+local function finish(i: number)
+	local e = table.remove(effects, i)
+	if e then e.done() end
+end
+local function frame()
+	local t = os.clock()
+	for i = #effects, 1, -1 do
+		local e = effects[i]
+		if e and not e.step(t) then finish(i) end
+	end
+	if #effects == 0 and loop then
+		loop:Disconnect()
+		loop = nil
+	end
+end
+local function add(kind: string, key: any, step: (number) -> boolean, done: () -> (), data: Data?): Effect
+	local e: Effect = { kind = kind, key = key, step = step, done = done, data = data }
+	table.insert(effects, e)
+	if #effects > CFG.Most then finish(1) end
+	if not loop then loop = RunService.RenderStepped:Connect(frame) end
+	return e
+end
+local function clear(kind: string, key: any)
+	for i = #effects, 1, -1 do
+		local e = effects[i]
+		if e and e.kind == kind and e.key == key then finish(i) end
+	end
+end
+
+---------------------------------------------------------------------------
+-- Glyphs: signs drawn from thin frames, facing the camera or flat on the ground
+---------------------------------------------------------------------------
+local function canvas(parent: any): any
+	return UI.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = parent })
+end
+local function newGlyph(flatOne: boolean): Glyph
+	local part = Instance.new("Part")
+	part.Name = flatOne and "GroundSign" or "Sign"
+	part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = true, false, false, false, false
+	part.Transparency, part.Size = 1, Vector3.new(0.1, 0.1, 0.1)
+	local gui: any = Instance.new(flatOne and "SurfaceGui" or "BillboardGui")
+	gui.LightInfluence, gui.Brightness, gui.MaxDistance = 0, 1.6, CFG.Range
+	gui.ClipsDescendants = false
+	if flatOne then
+		gui.Face, gui.SizingMode, gui.CanvasSize = Enum.NormalId.Top, Enum.SurfaceGuiSizingMode.FixedSize, Vector2.new(CFG.Canvas, CFG.Canvas)
+	end
+	gui.Adornee, gui.Parent = part, part
+	return { part = part, gui = gui, still = canvas(gui), moving = canvas(gui), kind = flatOne and "flat" or "board" }
+end
+local spare: { [string]: { Glyph } } = { flat = {}, board = {} }
+local strokes = ObjectPool.new(function(): Instance
+	return UI.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), BorderSizePixel = 0 })
+end, 600)
+
+local function takeGlyph(kind: string, size: number): Glyph
+	local g = table.remove(spare[kind]) or newGlyph(kind == "flat")
+	if kind == "board" then g.gui.Size = UDim2.fromScale(size, size) else g.part.Size = Vector3.new(size, 0.05, size) end
+	g.moving.Size = UDim2.fromScale(1, 1)
+	g.part.Parent = holder
+	return g
+end
+local function wipe(parent: any) for _, s in ipairs(parent:GetChildren()) do strokes:give(s) end end
+local function giveGlyph(g: Glyph)
+	wipe(g.still)
+	wipe(g.moving)
+	g.part.Parent = nil
+	if #spare[g.kind] < 16 then table.insert(spare[g.kind], g) else g.part:Destroy() end
+end
+-- one stroke between two points; the sign's own square goes from -1 to 1
+local function stroke(parent: any, x: number, y: number, x2: number, y2: number, thick: number, color: Color3): any
+	local s = strokes:take() :: any
+	local dx, dy = x2 - x, y2 - y
+	s.Position = UDim2.fromScale(0.5 + (x + x2) / 4, 0.5 + (y + y2) / 4)
+	s.Size = UDim2.fromScale(math.sqrt(dx * dx + dy * dy) / 2 + thick * 0.35, thick)
+	s.Rotation = math.deg(math.atan2(dy, dx))
+	s.BackgroundColor3, s.BackgroundTransparency = color, 0
+	s.Parent = parent
+	return s
+end
+-- a wedge pressed into clay: a broad head and a thin tail; on the lowest levels one plain stroke
+local function wedge(parent: any, x: number, y: number, x2: number, y2: number, color: Color3)
+	if quality() < 2 then
+		stroke(parent, x, y, x2, y2, CFG.Stroke * 1.4, color)
+		return
+	end
+	local hx, hy = x + (x2 - x) * 0.3, y + (y2 - y) * 0.3
+	stroke(parent, x, y, hx, hy, CFG.Stroke * 2.6, color)
+	stroke(parent, hx, hy, x + (x2 - x) * 0.6, y + (y2 - y) * 0.6, CFG.Stroke * 1.5, color)
+	stroke(parent, x + (x2 - x) * 0.6, y + (y2 - y) * 0.6, x2, y2, CFG.Stroke * 0.7, color)
+end
+local function arc(parent: any, radius: number, from: number, to: number, count: number, thick: number, color: Color3, skip: number?)
+	for i = 1, count do
+		if not skip or i % skip ~= 0 then
+			local a, b = from + (to - from) * (i - 1) / count, from + (to - from) * i / count
+			stroke(parent, math.sin(a) * radius, -math.cos(a) * radius, math.sin(b) * radius, -math.cos(b) * radius, thick, color)
+		end
+	end
+end
+local function ring(parent: any, radius: number, thick: number, color: Color3, skip: number?)
+	local n = CFG.Segments[quality()]
+	arc(parent, radius, 0, math.pi * 2, skip and 24 or n, thick, color, skip)
+end
+local function fade(parent: any, to: number) for _, s in ipairs(parent:GetChildren()) do (s :: any).BackgroundTransparency = to end end
+
+-- How to answer it: a whole ring is parried or blocked, an arrow is thrown (it can be sent back), a broken ring goes through a guard, a crossed ring can only be dodged
+local function answerMark(parent: any, answer: string, color: Color3, thick: number)
+	local r = 0.86
+	if answer == "G" then
+		ring(parent, r, thick * 1.5, color, 6)
+	elseif answer == "D" then
+		ring(parent, r, thick, color)
+		stroke(parent, -0.61, -0.61, 0.61, 0.61, thick * 1.5, color)
+		stroke(parent, 0.61, -0.61, -0.61, 0.61, thick * 1.5, color)
+	else
+		ring(parent, r, thick, color)
+		if answer == "R" then
+			stroke(parent, 0.46, -0.99, 0.61, -0.61, thick * 1.6, color)
+			stroke(parent, 0.21, -0.63, 0.61, -0.61, thick * 1.6, color)
+		end
+	end
+end
+local function markColor(answer: string, own: Color3): Color3 return (answer == "G" or answer == "D") and Col.Alarm or own end
+
+local function seal(parent: any, id: string, color: Color3)
+	local def = Deck.ById[id]
+	for _, l in ipairs(MIDDLE[def.group] or {}) do wedge(parent, l[1], l[2], l[3], l[4], color) end
+	local n = CFG.Wedges[quality()]
+	for i = 1, n do -- wedges round the middle, one long, one short
+		local a = (i - 0.5) / n * math.pi * 2
+		local from, to = 0.5, i % 2 == 0 and 0.74 or 0.66
+		wedge(parent, math.sin(a) * to, -math.cos(a) * to, math.sin(a) * from, -math.cos(a) * from, color)
+	end
+end
+-- in front of the caster's chest, at the side of the casting hand
+local function sealAt(root: any): Vector3
+	local cf = root.CFrame
+	return cf.Position + cf.LookVector * CFG.SealAhead + cf.RightVector * 0.7 + Vector3.new(0, CFG.SealUp, 0)
+end
+
+local rays = RaycastParams.new()
+rays.FilterType = Enum.RaycastFilterType.Exclude
+rays.RespectCanCollide = true
+local function floorAt(at: Vector3, char: any): (Vector3, Vector3)
+	rays.FilterDescendantsInstances = { holder, char or holder }
+	local hit = workspace:Raycast(at + Vector3.new(0, 3, 0), Vector3.new(0, -16, 0), rays)
+	if hit then return hit.Position + hit.Normal * CFG.Lift, hit.Normal end
+	return at - Vector3.new(0, 2.8, 0), Vector3.new(0, 1, 0)
+end
+-- flat on the ground, its top edge pointing where dir points
+local function lay(g: Glyph, at: Vector3, dir: Vector3, char: any)
+	local spot, up = floorAt(at, char)
+	local look = dir - up * dir:Dot(up)
+	g.part.CFrame = CFrame.lookAt(spot, spot + (look.Magnitude > 0.01 and look.Unit or dir), up)
+end
+
+---------------------------------------------------------------------------
+-- Small things that fly off
+---------------------------------------------------------------------------
+local bursts = ObjectPool.new(function(): Instance
+	local p = Instance.new("Part")
+	p.Name = "Burst"
+	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+	p.Transparency, p.Size = 1, Vector3.new(0.2, 0.2, 0.2)
+	local e = Instance.new("ParticleEmitter")
+	e.Name, e.Enabled, e.Rate = "Sparks", false, 0
+	e.LightEmission, e.LightInfluence = 0.7, 0
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.28), NumberSequenceKeypoint.new(1, 0) })
+	e.Lifetime, e.Speed = NumberRange.new(0.25, 0.5), NumberRange.new(5, 12)
+	e.SpreadAngle, e.Drag, e.Acceleration = Vector2.new(180, 180), 4, Vector3.new(0, -8, 0)
+	e.Parent = p
+	return p
+end, 12)
+local function burst(at: Vector3, color: Color3, share: number?)
+	local n = math.floor(CFG.Sparks[quality()] * (share or 1))
+	if n <= 0 or not near(at) then return end
+	local p = bursts:take() :: any
+	p.CFrame, p.Parent = CFrame.new(at), holder
+	p.Sparks.Color = ColorSequence.new(color)
+	p.Sparks:Emit(n)
+	local ends = os.clock() + 0.6
+	add("burst", nil, function(t) return t < ends end, function() bursts:give(p) end)
+end
+-- a ring that runs outward over the ground: the one thing every hit shows, also on the lowest level
+local function pulse(at: Vector3, radius: number, color: Color3, char: any?, seconds: number?)
+	if not near(at) then return end
+	local g = takeGlyph("flat", radius * 2)
+	ring(g.moving, 0.96, math.min(0.06, 0.5 / radius), color)
+	lay(g, at, Vector3.new(0, 0, -1), char)
+	local t0, time = os.clock(), seconds or CFG.Pulse
+	add("pulse", nil, function(t)
+		local u = (t - t0) / time
+		if u >= 1 then return false end
+		local e = 1 - (1 - u) * (1 - u)
+		g.moving.Size = UDim2.fromScale(0.25 + 0.75 * e, 0.25 + 0.75 * e)
+		fade(g.moving, u * u)
+		return true
+	end, function() giveGlyph(g) end)
+end
+
+local bolts = ObjectPool.new(function(): Instance
+	local p = Instance.new("Part")
+	p.Name, p.Shape, p.Material = "Bolt", Enum.PartType.Ball, Enum.Material.Neon
+	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+	p.Size = Vector3.one * CFG.BoltSize
+	local a, b = Instance.new("Attachment"), Instance.new("Attachment")
+	a.Position, b.Position = Vector3.new(0, CFG.BoltSize / 2, 0), Vector3.new(0, -CFG.BoltSize / 2, 0)
+	a.Parent, b.Parent = p, p
+	local trail = Instance.new("Trail")
+	trail.Name, trail.Attachment0, trail.Attachment1 = "Trail", a, b
+	trail.Lifetime, trail.LightEmission, trail.LightInfluence, trail.FaceCamera = 0.18, 0.7, 0, true
+	trail.Transparency = NumberSequence.new(0.2, 1)
+	trail.WidthScale = NumberSequence.new(1, 0)
+	trail.Parent = p
+	return p
+end, 12)
+-- leaves the hand so that it arrives when the sign ends: what you see is what you parry
+local function fly(from: any, target: any, id: string, ends: number, seconds: number)
+	local a, b = rootOf(from), rootOf(target)
+	if not (a and b) then return end
+	local time = math.clamp((a.Position - b.Position).Magnitude / CFG.BoltSpeed, 0.12, math.max(0.12, seconds * CFG.BoltShare))
+	local p: any, start: Vector3? = nil, nil
+	local color = colorOf(id)
+	add("bolt", from, function(t)
+		if t < ends - time then return true end
+		local to = rootOf(target)
+		if t >= ends or not to then return false end
+		if not p then
+			local r = rootOf(from)
+			if not r then return false end
+			start = sealAt(r)
+			p = bolts:take()
+			p.Color, p.Trail.Color = color, ColorSequence.new(color)
+			p.CFrame, p.Parent = CFrame.new(start :: Vector3), holder
+			p.Trail:Clear()
+		end
+		local u = 1 - (ends - t) / time
+		p.CFrame = CFrame.lookAt((start :: Vector3):Lerp(to.Position, u), to.Position)
+		return true
+	end, function() if p then bolts:give(p) end end)
+end
+
+---------------------------------------------------------------------------
+-- Charging: the ring draws itself, stroke by stroke, and is whole when the spell is full
+---------------------------------------------------------------------------
+function FX.charge(d: Data)
+	local root = rootOf(d.char)
+	if not root or not near(root.Position) then return end
+	clear("charge", d.char)
+	local color = colorOf(d.id)
+	local g = takeGlyph("board", CFG.SealSize)
+	seal(g.still, d.id, color)
+	ring(g.moving, 0.86, CFG.Stroke, color)
+	local parts = g.moving:GetChildren()
+	local t0 = os.clock() - (d.held or 0)
+	local most = CAST.Full + CAST.HoldFor + 1.5
+	add("charge", d.char, function(t)
+		local r = rootOf(d.char)
+		if not r or t - t0 > most then return false end
+		g.part.CFrame = CFrame.new(sealAt(r))
+		local u = math.clamp((t - t0) / CAST.Full, 0, 1)
+		for i, s in ipairs(parts) do (s :: any).BackgroundTransparency = u * #parts >= i and 0 or 0.85 end
+		-- whole: it breathes a little, so that the caster feels the moment without looking
+		local size = u >= 1 and 1 + 0.03 * math.sin((t - t0) * 9) or 0.8 + 0.2 * u
+		g.moving.Size = UDim2.fromScale(size, size)
+		return true
+	end, function() giveGlyph(g) end)
+end
+function FX.drop(d: Data)
+	local root = rootOf(d.char)
+	clear("charge", d.char)
+	clear("sign", d.char)
+	clear("bolt", d.char)
+	if not root or not near(root.Position) then return end
+	burst(sealAt(root), Col.Fog, 0.5) -- it flakes off like clay
+end
+
+---------------------------------------------------------------------------
+-- The sign: how to answer, where, and when
+---------------------------------------------------------------------------
+local function closing(d: Data, on: any, size: number, color: Color3, ends: number, seconds: number, withSeal: boolean)
+	local g = takeGlyph("board", size)
+	local mark = markColor(d.answer, color)
+	if withSeal then seal(g.still, d.id, color) end
+	answerMark(g.still, d.answer, mark, CFG.Stroke)
+	ring(g.moving, 0.86, CFG.Fine, mark)
+	add("sign", d.char, function(t)
+		local r = rootOf(on)
+		if not r or t >= ends then return false end
+		g.part.CFrame = CFrame.new(on == d.target and r.Position or sealAt(r))
+		local s = 1 + (CFG.Closing - 1) * math.clamp((ends - t) / seconds, 0, 1)
+		g.moving.Size = UDim2.fromScale(s, s)
+		return true
+	end, function() giveGlyph(g) end)
+end
+-- the ground it will hit; the inner line reaches the edge at the moment it lands
+local function ground(d: Data, color: Color3, ends: number, seconds: number)
+	local shape = d.shape
+	local size = shape == "line" and 1 or (d.r or d.long or 6) * 2
+	if shape == "cone" then size = (d.long or d.r) * 2 end
+	local g = takeGlyph("flat", size)
+	local mark = markColor(d.answer, color)
+	local thin = math.min(0.05, 0.22 / size * 2)
+	if shape == "line" then
+		g.part.Size = Vector3.new(d.r, 0.05, d.long)
+		local side = math.min(0.2, 0.2 / d.r)
+		for _, x in ipairs({ -1, 1 }) do
+			local s = strokes:take() :: any
+			s.Rotation, s.Position, s.Size = 0, UDim2.fromScale(0.5 + x * (0.5 - side / 2), 0.5), UDim2.fromScale(side, 1)
+			s.BackgroundColor3, s.BackgroundTransparency, s.Parent = mark, 0.15, g.still
+		end
+		local front = strokes:take() :: any
+		front.Rotation, front.Size, front.BackgroundColor3, front.BackgroundTransparency, front.Parent = 0, UDim2.fromScale(1, 0.2 / d.long), mark, 0, g.moving
+	elseif shape == "cone" then
+		local half = math.acos(math.clamp(d.arc or 0.5, -1, 1))
+		for _, p in ipairs({ g.still, g.moving }) do arc(p, 0.97, -half, half, math.max(6, math.floor(CFG.Segments[quality()] / 2)), thin, mark) end
+		for _, s in ipairs({ -1, 1 }) do stroke(g.still, 0, 0, math.sin(half) * s * 0.97, -math.cos(half) * 0.97, thin, mark) end
+	else
+		ring(g.still, 0.97, thin, mark)
+		ring(g.moving, 0.97, thin, mark)
+	end
+	add("sign", d.char, function(t)
+		if t >= ends then return false end
+		local r = rootOf(d.char)
+		local at, dir = d.at, d.dir or Vector3.new(0, 0, -1)
+		if not at then
+			if not r then return false end
+			at = r.Position
+			if not Deck.ById[d.id].magic then dir = flat(r.CFrame.LookVector) end
+			if shape == "line" then at += flat(dir) * d.long / 2 end
+		end
+		lay(g, at, flat(dir), d.char)
+		local u = 1 - math.clamp((ends - t) / seconds, 0, 1)
+		if shape == "line" then
+			local front = g.moving:GetChildren()[1] :: any
+			if front then front.Position = UDim2.fromScale(0.5, 1 - u) end
+		else
+			g.moving.Size = UDim2.fromScale(math.max(0.02, u), math.max(0.02, u))
+		end
+		return true
+	end, function() giveGlyph(g) end)
+end
+
+function FX.sign(d: Data)
+	local root = rootOf(d.char)
+	local def = Deck.ById[d.id]
+	if not (root and def) or not near(d.at or root.Position) then return end
+	if not d.back then clear("charge", d.char) end
+	local color = colorOf(d.id)
+	local now = os.clock()
+	local function one(ends: number, seconds: number, first: boolean)
+		if d.target then
+			closing(d, d.target, CFG.TargetSize, color, ends, seconds, false)
+			if def.magic then fly(d.char, d.target, d.id, ends, seconds) end
+		elseif d.at or d.shape == "around" or d.shape == "cone" or d.shape == "line" then
+			if d.r then ground(d, color, ends, seconds) end
+		end
+		if first and (def.magic or not d.target) then closing({ char = d.char, id = d.id, answer = d.answer }, d.char, def.magic and CFG.SealSize or CFG.BlowSize, color, ends, seconds, def.magic) end
+	end
+	one(now + d.time, d.time, true)
+	-- each later blow of the same ability gets a closing ring of its own
+	for i = 2, d.n or 1 do
+		local gap = d.gap or 0.2
+		local starts = now + d.time + (i - 2) * gap
+		local key = d.char
+		add("sign", key, function(t)
+			if t < starts then return true end
+			one(starts + gap, gap, false)
+			return false
+		end, function() end)
+	end
+end
+
+function FX.land(d: Data)
+	local root = rootOf(d.char)
+	if not root then return end
+	local color = colorOf(d.id)
+	local target = rootOf(d.target)
+	if target then
+		pulse(target.Position, 3, color, d.target)
+		burst(target.Position, color)
+	elseif d.at then
+		pulse(d.at, d.r or 4, color, nil)
+		burst(d.at + Vector3.new(0, 1, 0), color)
+	elseif d.shape == "around" then
+		pulse(root.Position, d.r or 6, color, d.char)
+		burst(root.Position, color)
+	elseif d.shape == "line" or d.shape == "cone" then
+		local dir = flat(d.dir or root.CFrame.LookVector)
+		for i = 1, quality() + 1 do burst(root.Position + dir * (d.long or 6) * i / (quality() + 1), color, 0.5) end
+		pulse(root.Position + dir * (d.long or 6) * 0.6, math.min(4, (d.long or 6) / 2), color, d.char)
+	end
+end
+
+---------------------------------------------------------------------------
+-- Things that stay on the ground
+---------------------------------------------------------------------------
+function FX.zone(d: Data)
+	local color = colorOf(d.id)
+	local wide = d.width
+	local g = takeGlyph("flat", d.radius * 2)
+	local thin = math.min(0.05, 0.3 / d.radius)
+	if wide then
+		g.part.Size = Vector3.new(wide, 0.05, math.max(1, d.radius))
+		local s = strokes:take() :: any
+		s.Rotation, s.Position, s.Size = 0, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(1, 0.5)
+		s.BackgroundColor3, s.BackgroundTransparency, s.Parent = color, 0.2, g.still
+	else
+		ring(g.still, 0.96, thin, color)
+		ring(g.moving, 0.88, thin * 0.6, color)
+	end
+	local t0 = os.clock()
+	local data: Data = { at = d.at, id = d.id }
+	local laid: Vector3? = nil
+	add("zone", d.id, function(t)
+		if t - t0 >= d.time then return false end
+		local on = d.on and rootOf(d.on)
+		if d.on and not on then return false end
+		local at = on and on.Position or data.at
+		-- it is laid down anew only when it has moved
+		if not laid or (laid - at).Magnitude > 0.2 then
+			laid = at
+			lay(g, at, flat(d.dir or Vector3.new(0, 0, -1)), d.on)
+		end
+		local left = d.time - (t - t0)
+		if left < CFG.Fade then fade(g.still, 1 - left / CFG.Fade) end
+		if not wide then
+			local s = 0.94 + 0.06 * math.sin((t - t0) * 3)
+			g.moving.Size = UDim2.fromScale(s, s)
+		end
+		return true
+	end, function() giveGlyph(g) end, data)
+end
+function FX.crawl(d: Data)
+	local best, far = nil, 9
+	for _, e in ipairs(effects) do
+		if e.kind == "zone" and e.key == d.id and e.data and e.data.at then
+			local off = (e.data.at - d.at).Magnitude
+			if off < far then best, far = e, off end
+		end
+	end
+	if best and best.data then best.data.at = d.at end
+	if quality() >= 1 then burst(d.at, colorOf(d.id), 0.2) end
+end
+
+function FX.spark(d: Data)
+	local r = rootOf(d.target)
+	local at = d.at or r and r.Position
+	if at then burst(at, colorOf(d.id), d.n and math.clamp(d.n / 4, 0.3, 1) or 0.6) end
+end
+function FX.blink(d: Data)
+	pulse(d.from, 3, Col.InkSoft, d.char)
+	pulse(d.to, 3, Col.InkSoft, d.char)
+	burst(d.from, Col.InkSoft, 0.6)
+end
+function FX.parried(d: Data)
+	local r = rootOf(d.by)
+	if not r then return end
+	clear("bolt", d.char)
+	pulse(r.Position, 4, WHITE, d.by, 0.25)
+	burst(r.Position + r.CFrame.LookVector * 1.5, colorOf(d.id), 0.7)
+end
+
+-- "Where It Will Be": a thin line along the way an attack is going to take
+function FX.line(char: any, reach: number, seconds: number)
+	local root = rootOf(char)
+	if not root or not near(root.Position) then return end
+	clear("line", char)
+	local g = takeGlyph("flat", 1)
+	g.part.Size = Vector3.new(0.35, 0.05, reach)
+	local s = strokes:take() :: any
+	s.Rotation, s.Position, s.Size, s.BackgroundColor3, s.BackgroundTransparency, s.Parent = 0, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(1, 1), Col.Alarm, 0.25, g.still
+	local ends = os.clock() + seconds
+	add("line", char, function(t)
+		local r = rootOf(char)
+		if not r or t >= ends then return false end
+		local dir = flat(r.CFrame.LookVector)
+		lay(g, r.Position + dir * reach / 2, dir, char)
+		return true
+	end, function() giveGlyph(g) end)
+end
+
+---------------------------------------------------------------------------
+-- What lies on a fighter: a small mark over the head
+---------------------------------------------------------------------------
+function FX.watch(char: any): () -> ()
+	local shown: { [string]: Glyph } = {}
+	local links: { RBXScriptConnection } = {}
+	local function refresh(name: string)
+		local look = MARKS[name]
+		local me = Players.LocalPlayer and Players.LocalPlayer.Character
+		local on = char:GetAttribute(name) ~= nil and not (me and me:GetAttribute("Colourless") and me ~= char)
+		if on and not shown[name] then
+			local head = char:FindFirstChild("Head")
+			if not head then return end
+			local g = takeGlyph("board", CFG.MarkSize)
+			for _, l in ipairs(look.lines) do stroke(g.still, l[1], l[2], l[3], l[4], 0.12, look.color) end
+			g.gui.Adornee, g.gui.StudsOffsetWorldSpace = head, Vector3.new(0, 1.9, 0)
+			shown[name] = g
+		elseif not on and shown[name] then
+			local g = shown[name]
+			shown[name] = nil
+			g.gui.Adornee, g.gui.StudsOffsetWorldSpace = g.part, Vector3.zero
+			giveGlyph(g)
+		end
+	end
+	for name in pairs(MARKS) do
+		table.insert(links, char:GetAttributeChangedSignal(name):Connect(function() refresh(name) end))
+		refresh(name)
+	end
+	return function()
+		for _, l in ipairs(links) do l:Disconnect() end
+		for name, g in pairs(shown) do
+			shown[name] = nil
+			g.gui.Adornee, g.gui.StudsOffsetWorldSpace = g.part, Vector3.zero
+			giveGlyph(g)
+		end
+	end
+end
+
+function FX.stats(): { active: number, spare: number, strokes: number }
+	return { active = #effects, spare = #spare.flat + #spare.board, strokes = strokes:size() }
+end
+function FX.stop()
+	for i = #effects, 1, -1 do finish(i) end
+	if loop then loop:Disconnect() loop = nil end
+end
+
+return FX

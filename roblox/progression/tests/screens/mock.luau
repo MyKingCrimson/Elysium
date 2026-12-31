@@ -3,7 +3,7 @@ local MODS, CACHE = {}, {}
 local function memo(make) return setmetatable({}, { __index = function(t, k) local v = make(k) rawset(t, k, v) return v end }) end
 Enum = memo(function(kind) return memo(function(name)
 	if name == "FromValue" then return nil end
-	return { Name = name, Kind = kind }
+	return { Name = name, Kind = kind, Value = 0 }
 end) end)
 typeof = function(v) if type(v) == "table" then return rawget(v, "__type") or (rawget(v, "Kind") and "EnumItem") or "table" end return type(v) end
 ---------------------------------------------------------------- values
@@ -23,14 +23,16 @@ local mkV2 = class("Vector2", {})
 Vector2 = { new = function(x, y) return mkV2({ X = x or 0, Y = y or 0 }) end }
 Vector2.zero = Vector2.new()
 local mkV3
-mkV3 = class("Vector3", { Magnitude = { get = function(v) return math.sqrt(v.X ^ 2 + v.Y ^ 2 + v.Z ^ 2) end }, Unit = { get = function(v) return v / v.Magnitude end } }, {
+mkV3 = class("Vector3", { Magnitude = { get = function(v) return math.sqrt(v.X ^ 2 + v.Y ^ 2 + v.Z ^ 2) end }, Unit = { get = function(v) return v / v.Magnitude end },
+	Dot = function(a, b) return a.X * b.X + a.Y * b.Y + a.Z * b.Z end, Lerp = function(a, b, t) return a + (b - a) * t end }, {
+	__unm = function(a) return Vector3.new(-a.X, -a.Y, -a.Z) end,
 	__add = function(a, b) return Vector3.new(a.X + b.X, a.Y + b.Y, a.Z + b.Z) end, __sub = function(a, b) return Vector3.new(a.X - b.X, a.Y - b.Y, a.Z - b.Z) end,
 	__mul = function(a, b) if type(b) == "number" then return Vector3.new(a.X * b, a.Y * b, a.Z * b) end return Vector3.new(a.X * b.X, a.Y * b.Y, a.Z * b.Z) end,
 	__div = function(a, b) return Vector3.new(a.X / b, a.Y / b, a.Z / b) end })
 Vector3 = { new = function(x, y, z) return mkV3({ X = x or 0, Y = y or 0, Z = z or 0 }) end }
-Vector3.zero, Vector3.zAxis = Vector3.new(), Vector3.new(0, 0, 1)
+Vector3.zero, Vector3.zAxis, Vector3.one = Vector3.new(), Vector3.new(0, 0, 1), Vector3.new(1, 1, 1)
 local mkCF
-mkCF = class("CFrame", { Lerp = function(a) return a end, VectorToWorldSpace = function(_, v) return v end })
+mkCF = class("CFrame", { Lerp = function(a) return a end, VectorToWorldSpace = function(_, v) return v end, RightVector = { get = function() return Vector3.new(1, 0, 0) end } }, { __add = function(a, v) return CFrame.new(a.Position + v) end })
 CFrame = { new = function(p) return mkCF({ Position = p or Vector3.zero, LookVector = Vector3.new(0, 0, -1) }) end, Angles = function() return CFrame.new() end, lookAt = function(p) return CFrame.new(p) end }
 local mkColor
 mkColor = class("Color3", {
@@ -85,12 +87,13 @@ end
 local GUI = "Position Size AnchorPoint AutomaticSize BackgroundColor3 BackgroundTransparency BorderSizePixel ClipsDescendants LayoutOrder Visible ZIndex Active Selectable SelectionImageObject Rotation "
 local TEXT = "Text TextColor3 TextSize TextTransparency TextWrapped TextXAlignment TextYAlignment TextTruncate LineHeight FontFace RichText TextStrokeTransparency "
 local PROPS = {
+	SurfaceGui = "Face SizingMode CanvasSize Adornee LightInfluence Brightness MaxDistance ClipsDescendants Enabled", BillboardGui = "Size Adornee LightInfluence Brightness MaxDistance ClipsDescendants Enabled StudsOffsetWorldSpace",
 	Frame = GUI, TextLabel = GUI .. TEXT, TextButton = GUI .. TEXT .. "AutoButtonColor Modal", ImageLabel = GUI .. "Image ImageColor3 ImageTransparency ScaleType TileSize ImageRectSize ImageRectOffset",
 	ScrollingFrame = GUI .. "ScrollBarThickness ScrollBarImageColor3 CanvasSize CanvasPosition AutomaticCanvasSize ScrollingDirection",
 	UIListLayout = "Padding FillDirection HorizontalAlignment VerticalAlignment SortOrder", UIGridLayout = "CellPadding CellSize SortOrder",
 	UIPadding = "PaddingTop PaddingBottom PaddingLeft PaddingRight", UIStroke = "Color Thickness Transparency ApplyStrokeMode", UICorner = "CornerRadius", UIScale = "Scale",
-	ScreenGui = "Enabled DisplayOrder ResetOnSpawn IgnoreGuiInset ZIndexBehavior", Camera = "ViewportSize CameraType CFrame", Humanoid = "Health MaxHealth",
-	Part = "Position CFrame",
+	ScreenGui = "Enabled DisplayOrder ResetOnSpawn IgnoreGuiInset ZIndexBehavior", Camera = "ViewportSize CameraType CFrame", Humanoid = "Health MaxHealth Sit DisplayDistanceType NameDisplayDistance FloorMaterial",
+	Part = "Position CFrame Size Anchored CanCollide CanQuery CanTouch CastShadow Transparency Shape Material Color AssemblyLinearVelocity LocalTransparencyModifier",
 }
 local FIRST = { Visible = true, Enabled = true, Active = false, LayoutOrder = 0, ZIndex = 1, BackgroundTransparency = 0, AnchorPoint = Vector2.new(), Position = UDim2.new(0, 0, 0, 0), Size = UDim2.new(0, 0, 0, 0), Scale = 1, TextTransparency = 0, ImageTransparency = 0, Transparency = 0, Thickness = 1, DisplayOrder = 0, TextBounds = Vector2.new(24, 24) }
 local EVENTS = { "Activated", "MouseButton1Click", "MouseEnter", "MouseLeave", "InputBegan", "InputEnded", "InputChanged", "SelectionGained", "SelectionLost", "Event", "HealthChanged", "CharacterAdded", "CharacterRemoving", "RenderStepped", "Heartbeat", "OnClientEvent", "LastInputTypeChanged" }
@@ -131,7 +134,7 @@ function M:GetDescendants() local out = {} local function go(x) for _, k in ipai
 function M:FindFirstChild(n) for _, c in ipairs(self.kids) do if c.p.Name == n then return c end end return nil end
 function M:WaitForChild(n) return self:FindFirstChild(n) or error("nothing called " .. n .. " in " .. self.p.Name, 2) end
 function M:FindFirstChildOfClass(n) for _, c in ipairs(self.kids) do if c.ClassName == n then return c end end return nil end
-function M:IsA(n) local c = self.ClassName return c == n or (n == "GuiObject" and PROPS[c] ~= nil and PROPS[c]:sub(1, 20) == GUI:sub(1, 20)) end
+function M:IsA(n) local c = self.ClassName return c == n or (n == "BasePart" and c == "Part") or (n == "GuiObject" and PROPS[c] ~= nil and PROPS[c]:sub(1, 20) == GUI:sub(1, 20)) end
 function M:IsDescendantOf() return true end
 function M:GetAttribute(n) return self.attr[n] end
 function M:SetAttribute(n, v) self.attr[n] = v local s = self.changed["@" .. n] if s then s:Fire() end end

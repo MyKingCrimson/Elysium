@@ -158,6 +158,7 @@ function P.publish(player: Player)
 	set("CombatRating", R.ratingForXP(b.xp))
 	for _, id in ipairs(C.Stats.Order) do set(id .. "Level", math.max(1, b.stats[id])) end
 	for old, id in pairs(C.Stats.Alias) do set(old .. "Level", math.max(1, b.stats[id])) end
+	for i = 1, #C.Abilities.Slots do set("Slot" .. i, b.slots[i] and b.slots[i] ~= "" and b.slots[i] or nil) end -- AbilityClient draws them
 	c.attributes = c.attributes or {}
 	c.attributes.Vigor = b.stats.Vigor -- carry weight and breath under water read it there
 	P.apply(player)

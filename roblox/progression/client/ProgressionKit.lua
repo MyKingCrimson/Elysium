@@ -204,6 +204,17 @@ function Kit.clear(frame: any)
 	end
 end
 
+-- the key that uses the ability in a slot, as it is printed on this keyboard
+function Kit.abilityKey(slot: number): string
+	local keys = require(script.Parent:WaitForChild("ProgressionConfig")) :: any
+	if UI.isTouch() then return tostring(slot) end
+	if UI.isGamepad() then return keys.Abilities.PadNames[slot] end
+	local name = keys.Abilities.Keys[slot]
+	if name == "LeftAlt" then return "Alt" end
+	local service = game:GetService("UserInputService")
+	local ok, printed = pcall(service.GetStringForKeyCode, service, (Enum.KeyCode :: any)[name])
+	return ok and type(printed) == "string" and printed ~= "" and string.upper(printed) or name
+end
 function Kit.count(n: number, one: string, many: string): string return n .. " " .. (n == 1 and one or many) end
 
 return Kit

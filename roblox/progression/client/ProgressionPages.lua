@@ -435,7 +435,7 @@ function Pages.Abilities(ctx: any): any
 				text(L, "StatName", a.name, { Position = UDim2.new(0, pw + 18, 0.5, -24), Size = UDim2.new(1, -pw - 60, 0, 24), TextTruncate = Enum.TextTruncate.AtEnd, Parent = row })
 				text(L, "Soft", a.group .. ", " .. string.lower(C.Abilities.KindNames[a.kind]), { Position = UDim2.new(0, pw + 18, 0.5, 0), Size = UDim2.new(1, -pw - 60, 0, 22), TextTruncate = Enum.TextTruncate.AtEnd, Parent = row })
 				local slot = table.find(s.slots, id)
-				if slot then UI.keycap(tostring(slot), { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(24, 24), Parent = row }) end
+				if slot then UI.keycap(Kit.abilityKey(slot), { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(24, 24), Parent = row }) end
 				list[id] = { paint = paint, press = row }
 			end
 			-- the first spells of the game, with keys of their own
@@ -463,7 +463,7 @@ function Pages.Abilities(ctx: any): any
 			local a = R.Abilities.ById[id]
 			local go = choosing and fits(i) and id ~= chosen
 			if a then Kit.picture(Art.ability(a), { Size = UDim2.new(1, 0, 0, L.slotPicture), Parent = b }) end
-			UI.keycap(tostring(i), { Position = UDim2.fromOffset(5, 5), ZIndex = 3, Parent = b })
+			UI.keycap(Kit.abilityKey(i), { Position = UDim2.fromOffset(5, 5), ZIndex = 3, Parent = b })
 			if not L.phone then
 				text(L, "Key", C.Abilities.SlotNames[i], { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -6), Size = UDim2.new(1, 0, 0, 18), TextXAlignment = Centre, TextSize = 10, TextColor3 = go and Col.Verdigris or Col.InkSoft, Parent = b })
 			elseif not a then

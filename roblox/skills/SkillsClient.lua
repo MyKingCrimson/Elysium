@@ -2,15 +2,13 @@
 -- Put this LocalScript in StarterPlayer > StarterPlayerScripts, named "SkillsClient".
 --
 --   The window (key J) is ProgressionClient's since [ElysiumProgression].
---   Z / X / V: Ember Bolt / Mend / Aegis (placeholder spells). The server picks
---     the target from where the camera looks.
---   XP popups, the mana bar, the skinning progress bar and spell effects.
+--   Abilities, their keys and slots are AbilityClient's; Mend without a slot is MagicClient's.
+--   XP popups, the mana bar, the skinning progress bar and the shield around a body.
 --   Creature legs, necks and tails swing from their speed (CreatureModels.animate).
 -- The server decides everything; this script draws it and asks.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
 local Debris = game:GetService("Debris")
 
@@ -20,19 +18,6 @@ local Skills = ReplicatedStorage:WaitForChild("Skills")
 local D = require(Skills:WaitForChild("SkillData"))
 local MODELS = require(Skills:WaitForChild("CreatureModels"))
 local K = D.K
--- [ElysiumControls] a spell's key: by position (keyCode) when it has one, else by printed letter
-local function spellKeyText(sp)
-	if sp.keyCode then
-		local ok, s = pcall(UserInputService.GetStringForKeyCode, UserInputService, sp.keyCode)
-		if ok and type(s) == "string" and s ~= "" then return string.upper(s) end
-	end
-	return sp.key
-end
-local function spellKeyIs(input, sp)
-	if sp.keyCode then return input.KeyCode == sp.keyCode end
-	return UI.keyIs(input, sp.key)
-end
-local skillRemote = ReplicatedStorage:WaitForChild("SkillRemote", 60)
 local skillEvent = ReplicatedStorage:WaitForChild("SkillEvent", 60)
 local Col = UI.Color
 
@@ -49,42 +34,17 @@ toggleHook.Parent = script
 local function playing() return player:GetAttribute("CharacterName") ~= nil end
 
 ---------------------------------------------------------------------------
--- HUD: mana, shield, spell keys, XP popups, skinning bar
+-- HUD: mana, shield, XP popups, skinning bar
 ---------------------------------------------------------------------------
 local hudRoot = UI.screen("SkillsHUD", 5)
 local hud = UI.new("Frame", {
-	Name = "Magic", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -118),
-	Size = UDim2.fromOffset(300, 46), BackgroundTransparency = 1, Visible = false, Parent = hudRoot,
+	Name = "Magic", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -178), -- the slots of AbilityClient stand below it
+	Size = UDim2.fromOffset(300, 6), BackgroundTransparency = 1, Visible = false, Parent = hudRoot,
 })
 local manaBar = UI.new("Frame", { Size = UDim2.new(1, 0, 0, 6), BackgroundColor3 = Col.Surface2, BorderSizePixel = 0, Parent = hud })
 UI.stroke(manaBar, Col.Line)
 local manaFill = UI.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = CFG.ManaColor, BorderSizePixel = 0, Parent = manaBar })
 local shieldLabel = UI.text("Caption", "", { Position = UDim2.fromOffset(0, -18), Size = UDim2.new(1, 0, 0, 16), TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = Col.Tide, Parent = hud })
-local spellRow = UI.new("Frame", { Position = UDim2.fromOffset(0, 12), Size = UDim2.new(1, 0, 0, 30), BackgroundTransparency = 1, Parent = hud })
-UI.list(spellRow, 8, Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Center, Enum.VerticalAlignment.Center)
-local spellTiles = {}
-for i, id in ipairs(K.Spells.Order) do
-	local sp = K.Spells[id]
-	local tile = UI.new("Frame", { LayoutOrder = i, Size = UDim2.fromOffset(92, 28), BackgroundColor3 = Col.Panel2, BackgroundTransparency = 0.25, BorderSizePixel = 0, Parent = spellRow })
-	UI.stroke(tile, Col.Line)
-	UI.text("Caption", spellKeyText(sp) .. "  " .. sp.name, { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, Parent = tile })
-	local cd = UI.new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Col.Black, BackgroundTransparency = 0.45, BorderSizePixel = 0, Parent = tile })
-	spellTiles[id] = { tile = tile, cd = cd, readyAt = 0, dur = sp.cooldown or 1 }
-	if sp.via == "Magic" then
-		-- run by MagicService (its key is bound by MagicClient): the tile follows the cooldown it publishes
-		local name = "CD_" .. id
-		local function follow()
-			local at = player:GetAttribute(name)
-			if typeof(at) ~= "number" then return end
-			local left = at - workspace:GetServerTimeNow()
-			spellTiles[id].readyAt = os.clock() + left
-			spellTiles[id].dur = math.max(left, 0.1)
-		end
-		player:GetAttributeChangedSignal(name):Connect(follow)
-		follow()
-	end
-end
-
 local skinBack = UI.new("Frame", {
 	AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.62, 0), Size = UDim2.fromOffset(260, 34),
 	BackgroundColor3 = Col.Panel, BackgroundTransparency = 0.15, BorderSizePixel = 0, Visible = false, Parent = hudRoot,
@@ -124,83 +84,11 @@ end)
 UI.OverlayChanged:Connect(refreshHUD)
 
 ---------------------------------------------------------------------------
--- Input
----------------------------------------------------------------------------
-local camera = workspace.CurrentCamera
-local function cast(id)
-	local tile = spellTiles[id]
-	if not tile or os.clock() < tile.readyAt then return end
-	-- a spell run by MagicService (Mend): MagicClient has its key, pad button and touch button
-	if K.Spells[id].via then return end
-	local look = (workspace.CurrentCamera or camera).CFrame.LookVector
-	task.spawn(function()
-		local ok, done = pcall(skillRemote.InvokeServer, skillRemote, "cast", id, look)
-		if ok and done then
-			tile.readyAt = os.clock() + K.Spells[id].cooldown
-		end
-	end)
-end
-
-UserInputService.InputBegan:Connect(function(input, processed)
-	if processed or UserInputService:GetFocusedTextBox() then return end
-	if input.UserInputType ~= Enum.UserInputType.Keyboard then return end
-	if not playing() or UI.anyOverlay() then return end
-	for _, id in ipairs(K.Spells.Order) do
-		if spellKeyIs(input, K.Spells[id]) then cast(id) return end
-	end
-end)
-
----------------------------------------------------------------------------
 -- Server events
 ---------------------------------------------------------------------------
 local fxFolder = Instance.new("Folder")
 fxFolder.Name = "SkillFX"
 fxFolder.Parent = workspace
-
-local function bolt(from, to)
-	local p = Instance.new("Part")
-	p.Shape = Enum.PartType.Ball
-	p.Size = Vector3.new(0.8, 0.8, 0.8)
-	p.Material = Enum.Material.Neon
-	p.Color = Color3.fromHex("#ff8a3a")
-	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch = true, false, false, false
-	p.CFrame = CFrame.new(from)
-	local fire = Instance.new("Fire")
-	fire.Size = 3
-	fire.Heat = 4
-	fire.Parent = p
-	local light = Instance.new("PointLight")
-	light.Color = p.Color
-	light.Range = 12
-	light.Parent = p
-	p.Parent = fxFolder
-	local dist = (to - from).Magnitude
-	local tw = game:GetService("TweenService"):Create(p, TweenInfo.new(math.clamp(dist / 120, 0.08, 0.5), Enum.EasingStyle.Linear), { CFrame = CFrame.new(to) })
-	tw:Play()
-	tw.Completed:Connect(function()
-		fire.Enabled = false
-		p.Transparency = 1
-		Debris:AddItem(p, 1)
-	end)
-end
-
-local function sparkle(model, color)
-	local r = model and (model:FindFirstChild("HumanoidRootPart") or model.PrimaryPart)
-	if not r then return end
-	local a = Instance.new("Attachment")
-	a.Parent = r
-	local pe = Instance.new("ParticleEmitter")
-	pe.Color = ColorSequence.new(color)
-	pe.LightEmission = 1
-	pe.Size = NumberSequence.new(0.35, 0)
-	pe.Lifetime = NumberRange.new(0.6, 1)
-	pe.Speed = NumberRange.new(2, 4)
-	pe.SpreadAngle = Vector2.new(180, 180)
-	pe.Rate = 0
-	pe.Parent = a
-	pe:Emit(30)
-	Debris:AddItem(a, 1.5)
-end
 
 skillEvent.OnClientEvent:Connect(function(kind, a, b, c, d, e)
 	if kind == "XP" then
@@ -228,29 +116,16 @@ skillEvent.OnClientEvent:Connect(function(kind, a, b, c, d, e)
 			local def = require(ReplicatedStorage:WaitForChild("ItemData")).Items[g.id]
 			popup(("%d x %s"):format(g.n, def and def.name or g.id), Col.Ink)
 		end
-	elseif kind == "CastFX" then
-		-- a = caster, b = spell, c = from, d = to, e = target
-		if b == "EmberBolt" and typeof(c) == "Vector3" and typeof(d) == "Vector3" then
-			bolt(c, d)
-		elseif b == "Mend" then
-			sparkle(e or a, Color3.fromHex("#9fe0a0"))
-		elseif b == "Aegis" then
-			sparkle(e or a, Color3.fromHex("#9fb4ff"))
-		end
 	end
 end)
 
 ---------------------------------------------------------------------------
--- Per frame: HUD bars, spell cooldowns, shields, creatures
+-- Per frame: HUD bars, shields, creatures
 ---------------------------------------------------------------------------
 local animState = setmetatable({}, { __mode = "k" })
 local bubbles = {} -- [char] = sphere
 RunService.RenderStepped:Connect(function(dt)
 	local t = os.clock()
-	for _, tile in pairs(spellTiles) do
-		local left = tile.readyAt - t
-		tile.cd.Size = UDim2.fromScale(left > 0 and math.clamp(left / tile.dur, 0, 1) or 0, 1)
-	end
 	if skinning then
 		skinFill.Size = UDim2.fromScale(math.clamp((t - skinning.t0) / skinning.dur, 0, 1), 1)
 	end

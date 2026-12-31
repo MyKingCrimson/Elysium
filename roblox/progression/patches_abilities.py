@@ -98,3 +98,54 @@ COMBAT_EITHER = [
     [('card("parryFrames", P.Window, target, P.Window + ', 'card("parryFrames", P.Window, target, (a.frames or P.Window) + '),
      ('card("parryFrames", P.Window, target, (target.parryFrames or P.Window) + ', 'card("parryFrames", P.Window, target, (a.frames or target.parryFrames or P.Window) + ')],
 ]
+
+A = ' -- [ElysiumAbilities]'
+CC, CD = SPS + 'CombatClient', RS + 'ControlsData'
+OTHERS = [
+    (CC, [
+        # an ability can make a dodge shorter; the server moves the same share
+        ('		local def = d.def\n		local frame = (t - d.t0) * FPS\n', '		local def = d.def\n		local reach = def.dist * (char:GetAttribute("Heavier") and 0.75 or 1)' + A + '\n		local frame = (t - d.t0) * FPS\n'),
+        ('			add += d.dir * ((s - d.last) * def.dist)\n', '			add += d.dir * ((s - d.last) * reach)\n'),
+        ('phase == "idle" or phase == "dash")\n', '(phase == "idle" or phase == "dash") and not char:GetAttribute("NoJump"))' + A + '\n'),
+    ]),
+    (SPS + 'ParkourClient', [
+        ('	if not climbed then\n		local hit = ray(pos, look * CFG.Climb.Reach)\n', '	if not climbed and not (char and char:GetAttribute("Heavier")) then' + A + '\n		local hit = ray(pos, look * CFG.Climb.Reach)\n'),
+    ]),
+    (SPS + 'MagicClient', [
+        ('	if UI.anyOverlay() or player:GetAttribute("CharacterName") == nil then return false end\n', '	if UI.anyOverlay() or player:GetAttribute("CharacterName") == nil then return false end\n	if player:GetAttribute("SupportSlot") ~= nil then return false end' + A + ' the key belongs to the ability in the support slot\n'),
+    ]),
+    (CD, [
+        ('		{ text = "Ember Bolt", kb = { spellKey("EmberBolt") or K.Z } },\n', '		{ text = "Abilities in your slots 1 to 4 and 6: hold a spell to charge it, let go to cast (gamepad: with LT)", kb = { K.Z, K.V, K.G, K.LeftAlt, K.U }, pad = { K.ButtonX, K.ButtonB, K.ButtonR1, K.ButtonA, K.ButtonL1 }, hud = "Abilities" },' + A + '\n'),
+        ('		{ text = "Mend: close wounds and set broken limbs (you or the ally you face)"', '		{ text = "The ability in your support slot; while it is empty, Mend: close wounds and set broken limbs (you or the ally you face)"'),
+        ('		{ text = "Aegis (shield)", kb = { spellKey("Aegis") or "=V" } },\n', ''),
+        ('[K.LeftControl] = "Ctrl",', '[K.LeftControl] = "Ctrl", [K.LeftAlt] = "Alt",'),
+    ]),
+    (SSS + 'SpellService', [
+        ('(char:GetAttribute("SkillManaReturn") or 1) * step)', '(char:GetAttribute("SkillManaReturn") or 1) * (tonumber(char:GetAttribute("ManaSlow")) or 1) * step)'),
+    ]),
+    (SSS + 'SkillServer', [
+        ('		if type(a) ~= "string" then return false end\n', '		if type(a) ~= "string" or not table.find(K.Spells.Order, a) then return false end' + A + ' the old test spells are abilities now\n'),
+    ]),
+    (RS + 'Skills.SkillConfig', [
+        ('	Order = { "EmberBolt", "Mend", "Aegis" },', '	Order = { "Mend" },' + A + ' Ember Bolt and Aegis below are only for the self-tests; players draw abilities'),
+    ]),
+]
+# one installer for cards and abilities
+NAME, OUT = 'Abilities', 'install_abilities.lua'
+def _merge(*sets):
+    out = {}
+    for ps in sets:
+        for path, hunks in ps: out.setdefault(path, []).extend(hunks)
+    return list(out.items())
+PATCHES = _merge(K.PATCHES, [(SSS + 'CombatServer', COMBAT)], OTHERS)
+EITHER = K.EITHER + [(SSS + 'CombatServer', alts) for alts in COMBAT_EITHER]
+NEW = K.NEW + [
+    (SSS + 'AbilityService', 'ModuleScript', P + 'server/AbilityService.lua'),
+    (SSS + 'AbilityDeeds', 'ModuleScript', P + 'server/AbilityDeeds.lua'),
+    (K.FOLDER + 'AbilityFX', 'ModuleScript', P + 'client/AbilityFX.lua'),
+    (K.FOLDER + 'ProgressionKit', 'ModuleScript', P + 'client/ProgressionKit.lua'),
+    (K.FOLDER + 'ProgressionPages', 'ModuleScript', P + 'client/ProgressionPages.lua'),
+    (K.FOLDER + 'PerkDeck', 'ModuleScript', P + 'shared/PerkDeck.lua'),
+    (SPS + 'AbilityClient', 'LocalScript', P + 'client/AbilityClient.client.lua'),
+    (SPS + 'SkillsClient', 'LocalScript', 'roblox/skills/SkillsClient.lua'),
+]

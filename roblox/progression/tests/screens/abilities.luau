@@ -1,0 +1,133 @@
+-- the real AbilityClient and AbilityFX on the stand-in client: keys, slots, every message the server sends, and a sheet of the signs
+MODS.ItemData = function() return { Items = {} } end
+MODS.QualityService = function() return { GetLevel = function() return LEVEL or 3 end } end
+MODS.ObjectPool = function() return POOLSRC end
+SERVICES.Lighting, SERVICES.Debris = make("Lighting"), { AddItem = function() end }
+local ears = "Camera"
+SERVICES.SoundService = { SetListener = function(_, t) ears = t.Name end }
+SERVICES.ContextActionService.BindAction = function() end
+rawset(UIS, "IsGamepadButtonDown", function() return TRIGGER == true end)
+rawset(UIS, "WindowFocusReleased", signal())
+rawset(Workspace, "GetServerTimeNow", function() return os.clock() end)
+rawset(Workspace, "Gravity", 196)
+rawset(Camera, "p", { Name = "Camera", CFrame = CFrame.new(Vector3.new(0, 5, 10)), ViewportSize = VIEW, CameraType = Enum.CameraType.Custom })
+for _, m in ipairs({ "SetStateEnabled", "ChangeState" }) do rawset(Hum, m, function(_, _, on) Hum.attr[m] = on end) end
+Hum.Sit = false
+local head = make("Part", "Head") head.Parent = Char
+Root.AssemblyLinearVelocity, Root.LocalTransparencyModifier, head.LocalTransparencyModifier = Vector3.zero, 0, 0
+local realNew = Instance.new
+Instance.new = function(c) local i = realNew(c)
+	if c == "ParticleEmitter" then rawset(i, "Emit", function() end) elseif c == "Trail" then rawset(i, "Clear", function() end) elseif c == "Part" then i.LocalTransparencyModifier = 0 end
+	return i end
+local failed, passed = 0, 0
+local function expect(name, ok) if ok then passed += 1 else failed += 1 print("FAIL " .. name) end end
+local sent = {}
+local remote, combat = make("RemoteEvent"), make("RemoteEvent")
+rawset(remote, "FireServer", function(_, ...) table.insert(sent, { ... }) end)
+RS.AbilityRemote, RS.CombatRemote = remote, combat
+local other = make("Model", "Foe") local oroot = make("Part", "HumanoidRootPart") oroot.CFrame, oroot.Position = CFrame.new(Vector3.new(0, 0, -20)), Vector3.new(0, 0, -20) oroot.LocalTransparencyModifier = 0 oroot.Parent = other make("Part", "Head").Parent = other
+other.Parent, Char.Parent = Workspace, Workspace
+local foe = make("Player", "Foe") rawset(foe, "Character", other)
+SERVICES.Players.GetPlayers = function() return { Player, foe } end
+local UI = require({ __mod = "ElysiumUI" })
+local Deck, C, FX = require({ __mod = "AbilityDeck" }), require({ __mod = "ProgressionConfig" }), require({ __mod = "AbilityFX" })
+Char:SetAttribute("MaxMana", 100) Char:SetAttribute("Mana", 60) Char:SetAttribute("Resolve", 90)
+Player:SetAttribute("CharacterName", "Kaelen Vey")
+for i, id in ipairs({ "EmberBolt", "TongueOfFire", "Clap", "StaticStep" }) do Player:SetAttribute("Slot" .. i, id) end
+MODS.AbilityClient({ Parent = make("Folder"), Name = "AbilityClient" })
+run(0.3)
+local function hand(name, state, slot) return bound[name .. slot].f(name .. slot, Enum.UserInputState[state]) end
+-- keys
+expect("a key is taken", hand("Ability", "Begin", 1).Name == "Sink")
+expect("hold is sent", #sent == 1 and sent[1][1] == "hold" and sent[1][2] == 1)
+run(0.4) hand("Ability", "End", 1)
+expect("release is sent", #sent == 2 and sent[2][1] == "release")
+expect("an empty slot lets the key pass", hand("Ability", "Begin", 5).Name == "Pass" and #sent == 2)
+expect("Mend keeps its key", Player:GetAttribute("SupportSlot") == nil)
+Player:SetAttribute("Slot5", "HotEdge") run(0.1)
+expect("a support ability takes the key", Player:GetAttribute("SupportSlot") == "HotEdge" and hand("Ability", "Begin", 5).Name == "Sink") hand("Ability", "End", 5)
+expect("a pad button alone passes", hand("AbilityPad", "Begin", 1).Name == "Pass")
+TRIGGER = true expect("with the trigger it casts", hand("AbilityPad", "Begin", 1).Name == "Sink" and hand("AbilityPad", "End", 1).Name == "Sink") TRIGGER = false
+expect("the release of an unused pad button passes", hand("AbilityPad", "End", 2).Name == "Pass")
+UI.setOverlay("Test", true) expect("a window has the keys", hand("Ability", "Begin", 2).Name == "Pass") UI.setOverlay("Test", false)
+Hum.Sit = true expect("not in the saddle", hand("Ability", "Begin", 2).Name == "Pass") Hum.Sit = false
+Player:SetAttribute("CD_TongueOfFire", os.clock() + 7.4)
+hand("Ability", "Begin", 1) run(0.5)
+shot("ability-hud")
+hand("Ability", "End", 1)
+-- every message, for every ability, at every level: nothing may fail and nothing may stay
+for level = 0, 3 do
+	LEVEL = level
+	for _, def in ipairs(Deck.List) do
+		local id = def.id
+		for _, shape in ipairs({ "bolt", "around", "cone", "line", "spot" }) do
+			remote.OnClientEvent:Fire("Charge", { char = other, id = id, held = 0 })
+			run(0.1)
+			local d = { char = other, id = id, answer = def.answer, time = 0.4, shape = shape, r = 4, long = 10, arc = 0.6, dir = Vector3.new(0, 0, -1), n = 2, gap = 0.2 }
+			if shape == "bolt" then d.target = Char elseif shape == "spot" then d.at = Vector3.new(2, 0, 2) end
+			remote.OnClientEvent:Fire("Sign", d) run(0.2)
+			remote.OnClientEvent:Fire("Land", d)
+			if level == 1 and shape == "cone" then remote.OnClientEvent:Fire("Drop", d) end
+		end
+	end
+	remote.OnClientEvent:Fire("Zone", { id = "SeaWall", at = Vector3.zero, radius = 2, time = 1, width = 12, dir = Vector3.new(1, 0, 0) })
+	remote.OnClientEvent:Fire("Zone", { id = "Kiln", on = other, radius = 6, time = 1 })
+	remote.OnClientEvent:Fire("Crawl", { id = "SeaWall", at = Vector3.new(1, 0, 0) })
+	remote.OnClientEvent:Fire("Spark", { id = "Fork", target = other, n = 3 })
+	remote.OnClientEvent:Fire("Blink", { char = other, from = Vector3.zero, to = Vector3.new(4, 0, 0) })
+	remote.OnClientEvent:Fire("Parried", { char = other, by = Char, id = "EmberBolt" })
+	remote.OnClientEvent:Fire("Mended", { char = other, target = Char })
+	run(0.3)
+	expect("never more than the cap", FX.stats().active <= 40)
+	for _ = 1, 40 do run(0.1) end
+	expect("nothing stays, level " .. level .. ": " .. FX.stats().active, FX.stats().active == 0)
+end
+-- being moved
+remote.OnClientEvent:Fire("Move", { dir = Vector3.new(1, 0, 0), dist = 12, time = 0.4, up = 24 })
+expect("up", Root.AssemblyLinearVelocity.Y == 24)
+for _ = 1, 8 do run(0.1) end
+expect("12 studs along: " .. Root.CFrame.Position.X, math.abs(Root.CFrame.Position.X - 12) < 0.01)
+-- what lies on you
+Char:SetAttribute("Deaf", true) expect("deaf", ears == "CFrame") Char:SetAttribute("Deaf", nil) expect("hears again", ears == "Camera")
+Char:SetAttribute("NoJump", true) expect("no jump", Hum.attr.SetStateEnabled == false) Char:SetAttribute("NoJump", nil) expect("jumps again", Hum.attr.SetStateEnabled == true)
+Char:SetAttribute("Colourless", 1) expect("grey", SERVICES.Lighting:FindFirstChild("AbilityColourless") ~= nil) Char:SetAttribute("Colourless", nil) run(1) expect("colours again", SERVICES.Lighting:FindFirstChild("AbilityColourless") == nil)
+other:SetAttribute("Veil", 15) for _ = 1, 4 do run(0.1) end expect("veiled from afar", oroot.LocalTransparencyModifier == 1)
+other:SetAttribute("Veil", 40) for _ = 1, 4 do run(0.1) end expect("seen from near", oroot.LocalTransparencyModifier == 0) other:SetAttribute("Veil", nil)
+for _, m in ipairs({ "Named", "BloodMark", "Bud", "Stubborn", "Mirror", "Borrowed" }) do other:SetAttribute(m, true) end run(0.3)
+for _, m in ipairs({ "Named", "BloodMark", "Bud", "Stubborn", "Mirror", "Borrowed" }) do other:SetAttribute(m, nil) end
+Char:SetAttribute("Foresight", true) oroot.CFrame, oroot.Position = CFrame.new(Vector3.new(12, 0, -6)), Vector3.new(12, 0, -6)
+combat.OnClientEvent:Fire("Swing", other, "Katana", "Light", 1, 0.4) expect("a line under a swing", FX.stats().active == 1) run(0.5) run(0.1)
+expect("gone after it", FX.stats().active == 0)
+-- the sheet of signs, as flat pictures
+LEVEL = 3
+local sheet = make("ScreenGui", "Sheet") sheet.Enabled, sheet.DisplayOrder = true, 90
+local ground = make("Frame", "Ground") ground.Size, ground.BackgroundColor3 = UDim2.fromScale(1, 1), UI.Color.Bg ground.Parent = sheet
+sheet.Parent = PlayerGui
+local n = 0
+local function copy(gui, x, y, w, h, words)
+	local f = make("Frame", "Copy") f.Position, f.Size, f.BackgroundTransparency = UDim2.fromOffset(x, y), UDim2.fromOffset(w, h), 1 f.Parent = ground
+	local function clone(k, up) local c = make(k.ClassName, k.p.Name) for a, v in pairs(k.p) do c.p[a] = v end c.Parent = up for _, x in ipairs(k:GetChildren()) do clone(x, c) end end
+	for _, k in ipairs(gui:GetChildren()) do clone(k, f) end
+	local t = make("TextLabel", "Words") t.Text, t.Position, t.Size, t.TextColor3, t.BackgroundTransparency, t.TextSize = words, UDim2.fromOffset(x - 20, y + h + 14), UDim2.fromOffset(w + 40, 24), UI.Color.Ink, 1, 16 t.Parent = ground
+end
+local folderOf = function() for _, k in ipairs(Workspace:GetChildren()) do if k.p.Name == "AbilityFX" then return k end end end
+local show = { { "EmberBolt", "R" }, { "TongueOfFire", "P" }, { "Clap", "G" }, { "TheSeaStandsUp", "D" }, { "Smite", "P" }, { "RedLash", "P" }, { "PetalCut", "P" }, { "Rust", "R" }, { "Shove", "P" }, { "WhyGoOn", "R" } }
+for i, s in ipairs(show) do
+	FX.stop()
+	FX.sign({ char = other, id = s[1], answer = s[2], time = 1, shape = "bolt" }) run(0.55)
+	for _, part in ipairs(folderOf():GetChildren()) do
+		local gui = part:FindFirstChildOfClass("BillboardGui")
+		if gui then copy(gui, 90 + ((i - 1) % 5) * 300, 60 + ((i - 1) // 5) * 260, 170, 170, Deck.ById[s[1]].name .. "  " .. s[2]) end
+	end
+end
+for i, s in ipairs({ { "cone", "TongueOfFire", "P" }, { "line", "NothingLeftToBurn", "D" }, { "around", "Clap", "G" }, { "spot", "Kiln", "P" } }) do
+	FX.stop()
+	FX.sign({ char = other, id = s[2], answer = s[3], time = 1, shape = s[1], r = 5, long = 12, arc = 0.8, dir = Vector3.new(0, 0, -1), at = s[1] == "spot" and Vector3.zero or nil }) run(0.7)
+	for _, part in ipairs(folderOf():GetChildren()) do
+		local gui = part:FindFirstChildOfClass("SurfaceGui")
+		if gui then copy(gui, 120 + (i - 1) * 380, 610, s[1] == "line" and 90 or 210, 210, s[1]) end
+	end
+end
+FX.stop()
+shot("ability-signs")
+print(passed .. " passed, " .. failed .. " failed")
