@@ -102,7 +102,7 @@ end
 do
 	local G = { h = { 1.25, 0.1, -1.05 }, d = { -0.1, 0.32, -0.93 }, l = { -0.75, 0.55, -1.6 }, W = { -10, 8, 0 }, R = { -2, -14, 0 }, s = 0.36, e = { 0.5, -0.8, 0.2 } }
 	-- the pause before the long stab: a coil close to the ground, knife out beside the hip, the free hand on the target. Nothing like the first stab
-	local LONGLOW = { h = { 2.05, -0.55, 0.3 }, d = { 0.6, 0.42, -0.75 }, l = { -0.2, 0.75, -2.0 }, W = { -18, -40, -4 }, R = { -8, -36, 0 }, s = 1.2, e = { 0.8, -0.5, 0.6 } }
+	local LONGLOW = { h = { 2.05, -0.55, 0.3 }, d = { 0.6, 0.42, -0.75 }, l = { -0.2, 0.75, -2.0 }, W = { -36, -34, -4 }, R = { -14, -30, 0 }, s = 1.3, e = { 0.8, -0.5, 0.6 } }
 	local DAGLOW = { h = { 1.95, -0.7, -0.45 }, d = { 0.55, -0.4, -0.75 }, l = { -1.85, -0.35, -0.6 }, W = { -12, -14, -4 }, R = { -5, -8, 0 }, s = 0.42, e = { 0.8, -0.5, 0.3 } } -- the chain is over: weapon low, open
 	W.Dagger = {
 		gap = 4.4, near = 2.9, feet = { R = { 0.55, 0.55 }, L = { -0.5, -0.45 } }, guard = G,
@@ -302,8 +302,10 @@ local SPAM = {
 	Dagger = { path = { { 0, 0, 0, 0 }, { 9.5, 1.75, -1.3, 17 }, { 33, 1.75, -1.35, 17 }, { 36.5, 0.2, 0.6, 0 }, { 52, 0.3, -1.3, 0 }, { 69, 0.2, -2.1, 0 } },
 		feet = { { "R", 1, 8, 0.65, 0.8, 0.14 }, { "L", 4, 10.5, -0.5, -0.45, 0.12 }, { "L", 33, 36, -0.45, -0.8, 0.14 }, { "R", 40, 47, 0.65, 0.9, 0.16 }, { "L", 46, 54, -0.6, 0.0, 0.14 }, { "R", 61, 68, 0.6, 0.7, 0.14 }, { "L", 66, 74, -0.5, -0.3, 0.14 } } },
 }
+local FREE -- the free hand of one-handed weapons, filled in below
 local function spammed(m, guard, plan)
 	m = table.clone(m)
+	m.off = FREE[WHAT] and FREE[WHAT].parried
 	local p, g = m.pause, guard
 	local function pose(from, W, s) local q = table.clone(from) q.W, q.s = W, s return q end
 	m.follow = pose(p, { 9, p.W[2] * 0.7, 0 }, 0.3) m.follow.R = { 4, (p.R or { 0, 0, 0 })[2] * 0.6, 0 }
@@ -356,17 +358,55 @@ local BIG = {
 		["Heavy Thrust"] = { sway = 1.1, pause = { h = { 1.5, 2.45, -0.05 }, d = { 0.35, -0.6, -0.7 }, l = { -2.0, 1.0, -0.65 }, W = { 18, -38, 8 }, R = { 7, -20, 0 }, s = 0.2, e = { 0.95, 0.45, 0.15 } } },
 	},
 }
+-- The free hand of a one-handed weapon tells who is fighting. It never does anything new in the last frames before a blow: the weapon is what
+-- has to be read. Frames count from the pause (P), the blow (H) and its end (E).
+local OUTWARD, HIP = { 1, 0.1, 0.35 }, { 0.9, -0.45, 0.4 }
+FREE = {
+	-- a duelist: the hand rests on the hip, measures the distance, opens wide, and is flung back behind the lunge
+	Sword = {
+		guard = { l = { -1.45, -0.3, -0.05 }, le = HIP },
+		["1 Shoulder cut"] = { { "P", -2, { -0.5, 0.95, -1.85 } }, { "P", 6, { -0.95, 0.9, -1.45 } }, { "H", -5, { -0.45, 1.0, -1.9 } }, { "H", 2, { -1.6, 0.25, -0.6 } }, { "E", 4, { -1.95, 0.7, 0.6 }, OUTWARD } },
+		["2 Rising cut"] = { { "P", 1, { -1.5, 1.35, 1.35 }, OUTWARD }, { "H", 1, { -1.75, 0.6, 0.3 } }, { "E", 5, { -1.0, 0.35, -1.5 } } },
+		["3 Falling cut"] = { { "P", -3, { -1.3, 0.0, -1.5 } }, { "P", 4, { -2.35, 0.7, -0.85 } }, { "P", 12, { -2.25, 1.85, -0.45 }, OUTWARD }, { "H", -4, { -2.1, 1.9, -0.75 }, OUTWARD }, { "H", 3, { -1.5, 0.15, -0.7 } }, { "E", 4, { -1.7, -0.1, 0.4 }, OUTWARD } },
+		["4 Thrust"] = { { "P", 0, { -0.45, 0.95, -1.95 } }, { "H", 1.5, { -1.7, 0.75, 0.3 }, OUTWARD }, { "E", 3, { -1.75, 1.5, 0.95 }, OUTWARD }, { "E", 14, { -1.8, 1.45, 0.9 }, OUTWARD }, { "E", 28, { -1.45, -0.3, -0.05 }, HIP } },
+		["Heavy From the tail"] = { { "P", 0, { -0.2, 0.9, -1.95 } }, { "P", 8, { -0.85, 0.75, -1.45 } }, { "H", -4, { -0.15, 1.0, -1.95 } }, { "H", 3, { -1.7, 0.4, 0.1 } }, { "E", 4, { -2.0, 1.3, 0.6 }, OUTWARD }, { "E", 15, { -1.95, 1.2, 0.55 }, OUTWARD }, { "E", 27, { -1.45, -0.3, -0.05 }, HIP } },
+		["Critical Wrath cut"] = { { "P", -8, { -1.9, 0.2, -0.8 } }, { "P", 1, { -0.85, 1.55, -1.5 } }, { "P", 11, { -0.15, 0.95, -1.95 } }, { "H", -3, { -0.15, 0.95, -1.95 } }, { "H", 3, { -1.7, 0.5, 0.2 } }, { "E", 4, { -1.95, 1.4, 0.8 }, OUTWARD }, { "E", 18, { -1.9, 1.3, 0.75 }, OUTWARD }, { "E", 31, { -1.45, -0.3, -0.05 }, HIP } },
+		parried = { { "P", -3, { -1.3, 0.0, -1.5 } }, { "P", 4, { -2.35, 0.7, -0.85 } }, { "P", 12, { -2.25, 1.85, -0.45 }, OUTWARD }, { "H", -4, { -2.1, 1.9, -0.75 }, OUTWARD }, { "H", 3, { -1.6, 0.6, -0.9 } }, { "E", 6, { -2.1, 1.35, -0.4 }, OUTWARD }, { "E", 16, { -1.8, 0.0, -0.7 } }, { "E", 46, { -1.7, 0.0, -0.8 } } },
+	},
+	-- a rogue: the hand lies about where the knife comes from, finds the ground, takes hold, and beckons
+	Dagger = {
+		["1 Stab"] = { { "P", -1, { -0.15, 1.2, -1.95 } }, { "P", 6, { -0.8, 0.8, -1.55 } }, { "H", -5, { -0.1, 1.25, -1.95 } }, { "H", 2, { -1.5, 0.25, -0.4 } }, { "E", 3, { -1.85, 0.2, 0.5 }, OUTWARD } },
+		["2 Backhand"] = { { "P", 0, { -1.85, -0.2, 0.7 }, OUTWARD }, { "H", 2, { -1.6, 0.3, -0.4 } }, { "E", 4, { -0.95, 1.0, -1.5 } } },
+		["3 Rising stab"] = { { "P", 0, { -1.95, 0.9, -0.95 } }, { "H", 2, { -1.7, 0.0, 0.1 } }, { "E", 5, { -1.85, 0.0, 0.3 }, OUTWARD } },
+		["4 Long stab"] = { { "P", -5, { -1.75, -0.2, -1.0 } }, { "P", 1, { -1.4, -1.62, -1.2 } }, { "H", -1, { -1.4, -1.62, -1.2 } }, { "H", 3, { -1.7, 0.2, -0.3 } }, { "E", 4, { -1.85, 0.9, 0.65 }, OUTWARD } },
+		["5 Push kick"] = { { "P", 0, { -1.7, 1.2, -1.0 } }, { "H", 3, { -2.15, 1.35, 0.0 }, OUTWARD }, { "E", 8, { -2.0, 0.8, -0.5 }, OUTWARD }, { "E", 18, { -1.15, 0.45, -1.75 } }, { "E", 24, { -1.15, 1.05, -1.25 } }, { "E", 30, { -1.1, 0.5, -1.75 } } },
+		["Heavy Thrust"] = { { "P", 0, { -0.7, 1.5, -1.8 } }, { "H", -2, { -0.65, 1.55, -1.85 } }, { "H", 2, { -0.75, 0.95, -1.9 } }, { "E", 8, { -0.8, 0.9, -1.85 } }, { "E", 17, { -1.8, 0.7, -0.7 } } },
+		parried = { { "P", -5, { -1.75, -0.2, -1.0 } }, { "P", 1, { -1.4, -1.62, -1.2 } }, { "H", -1, { -1.4, -1.62, -1.2 } }, { "H", 3, { -1.7, 0.4, -0.6 } }, { "E", 6, { -2.0, 1.3, -0.4 }, OUTWARD }, { "E", 16, { -1.8, -0.1, -0.8 } }, { "E", 46, { -1.7, 0.0, -0.9 } } },
+	},
+}
+for name, hand in pairs(FREE) do -- where a free hand has its own moves, the poses say nothing about it
+	for k, v in pairs(hand.guard or {}) do W[name].guard[k] = v end
+	for _, list in ipairs({ W[name].chain, W[name].heavy, W[name].crit }) do for _, m in ipairs(list) do
+		m.off = hand[m.id]
+	end end
+end
 local function further(v, by, most) return math.clamp(v * by, -math.max(most, math.abs(v)), math.max(most, math.abs(v))) end
 local function bold(m, opener) -- opener: the pose stands early and then waits. The blow itself swings through further than it did
 	local own = BIG[WHAT][m.id]
-	if not own then return m end -- already told clearly (the katana's draw, the dagger's slip)
+	if not own and not m.off then return m end -- already told clearly (the katana's draw, the dagger's slip)
 	m = table.clone(m)
+	own = own or {}
 	m.sway = own.sway
 	if own.pause then m.pause = own.pause m.early = opener and m.travel * 0.2 or 0 end
 	local f = table.clone(m.follow)
 	if f.W and not m.pin then f.W = { f.W[1] < 0 and math.max(math.min(f.W[1], -32), f.W[1] * 1.3) or f.W[1], further(f.W[2], 1.3, 55), f.W[3] } end
 	if f.R and not m.pin then f.R = { f.R[1], further(f.R[2], 1.15, 40), f.R[3] } end
 	m.follow = f
+	if m.off then
+		local function bare(p) if p then p = table.clone(p) p.l, p.le = nil, nil end return p end
+		m.pause, m.hit, m.follow = bare(m.pause), bare(m.hit), bare(m.follow)
+		local after = {} for i, q in ipairs(m.after or {}) do after[i] = { q[1], bare(q[2]) } end m.after = after
+	end
 	return m
 end
 local w = W[WHAT]
@@ -388,7 +428,7 @@ for _, m in ipairs(list) do
 		if m ~= list[1] then break end
 		m = table.clone(m)
 		for k, v in pairs(PARRIED[WHAT]) do m[k] = v end
-		m.out, m.rest = w.guard, 4
+		m.out, m.rest, m.off = w.guard, 4, nil
 	end
 	c:move(bold(m, SCENE ~= "chain" and SCENE ~= "spam" or opens(table.find(list, m) or 1)))
 end

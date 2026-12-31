@@ -70,7 +70,7 @@ function Choreo:at(field, t) return self.now and self.now[field] and self.now[fi
 function Choreo:rootNow() return self.root[#self.root] end
 -- a rest: whatever was set last still holds at t
 local OWN = { g = true, sy = true, sp = true, k = true, kw = true } -- the scabbard and the kicking foot keep their own time
-function Choreo:still(t) for f, tr in pairs(self.tr) do local l = tr[#tr] if t > l[1] + 0.3 and not OWN[f] then table.insert(tr, { t, l[2] }) end end end
+function Choreo:still(t) for f, tr in pairs(self.tr) do local l = tr[#tr] if t > l[1] + 0.3 and not OWN[f] and not (self.offhand and (f == "l" or f == "le")) then table.insert(tr, { t, l[2] }) end end end
 
 --[[ m = { id, travel, hold, active, rec, rest, at = share of the active window in which it lands, pause, hit, follow, out (nil: guard),
      via = { { frame, pose } } on the way to the pause, mid = { { frames after the hold, pose } } between pause and blow,
@@ -81,6 +81,7 @@ function Choreo:move(m)
 	local hitAt = H + m.active * (m.at or 0.5)
 	local E = H + m.active
 	local len = m.travel + m.hold + m.active + m.rec
+	self.offhand = m.off ~= nil
 	self:still(t0)
 	for _, v in ipairs(m.via or {}) do self:key(t0 + v[1], v[2]) end
 	self:key(P - (m.early or 0), m.pause) -- early: the pose of a blow that opens a string stands before the pause begins
@@ -103,6 +104,13 @@ function Choreo:move(m)
 	if m.rest and m.rest > 0 then self:still(E + 1 + m.rest) end
 	for _, v in ipairs(m.after or {}) do self:key(E + v[1], v[2]) end
 	local out = m.out or self.guard
+	if m.off then -- the free hand has its own dance: { "P" | "H" | "E", frames after it, where the hand is, where its elbow is drawn to }
+		local base = { P = P, H = H, E = E }
+		for _, q in ipairs(m.off) do self:key(base[q[1]] + q[2], { l = q[3], le = q[4] or { 0.5, -0.8, 0.1 } }) end
+		if not m.link then
+			out = table.clone(out) self:key(t0 + len - 2, { l = out.l, le = out.le or { 0.5, -0.8, 0.1 } }) out.l, out.le = nil, nil
+		end
+	end
 	if not m.link then self:key(t0 + len - (m.settle or 1), out, "out") end -- link: the next blow of the string takes over, no way back to the guard
 	-- the way of the body
 	local r = self:rootNow()
