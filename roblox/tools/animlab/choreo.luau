@@ -70,7 +70,7 @@ function Choreo:at(field, t) return self.now and self.now[field] and self.now[fi
 function Choreo:rootNow() return self.root[#self.root] end
 -- a rest: whatever was set last still holds at t
 local OWN = { g = true, sy = true, sp = true, k = true, kw = true } -- the scabbard and the kicking foot keep their own time
-function Choreo:still(t) for f, tr in pairs(self.tr) do local l = tr[#tr] if t > l[1] + 0.3 and not OWN[f] and not (self.offhand and (f == "l" or f == "le")) then table.insert(tr, { t, l[2] }) end end end
+function Choreo:still(t) for f, tr in pairs(self.tr) do local l = tr[#tr] if t > l[1] + 0.3 and not OWN[f] then table.insert(tr, { t, l[2] }) end end end
 
 --[[ m = { id, travel, hold, active, rec, rest, at = share of the active window in which it lands, pause, hit, follow, out (nil: guard),
      via = { { frame, pose } } on the way to the pause, mid = { { frames after the hold, pose } } between pause and blow,
@@ -81,7 +81,6 @@ function Choreo:move(m)
 	local hitAt = H + m.active * (m.at or 0.5)
 	local E = H + m.active
 	local len = m.travel + m.hold + m.active + m.rec
-	self.offhand = m.off ~= nil
 	self:still(t0)
 	for _, v in ipairs(m.via or {}) do self:key(t0 + v[1], v[2]) end
 	self:key(P - (m.early or 0), m.pause) -- early: the pose of a blow that opens a string stands before the pause begins
@@ -104,13 +103,6 @@ function Choreo:move(m)
 	if m.rest and m.rest > 0 then self:still(E + 1 + m.rest) end
 	for _, v in ipairs(m.after or {}) do self:key(E + v[1], v[2]) end
 	local out = m.out or self.guard
-	if m.off then -- the free hand has its own dance: { "P" | "H" | "E", frames after it, where the hand is, where its elbow is drawn to }
-		local base = { P = P, H = H, E = E }
-		for _, q in ipairs(m.off) do self:key(base[q[1]] + q[2], { l = q[3], le = q[4] or { 0.5, -0.8, 0.1 } }) end
-		if not m.link then
-			out = table.clone(out) self:key(t0 + len - 2, { l = out.l, le = out.le or { 0.5, -0.8, 0.1 } }) out.l, out.le = nil, nil
-		end
-	end
 	if not m.link then self:key(t0 + len - (m.settle or 1), out, "out") end -- link: the next blow of the string takes over, no way back to the guard
 	-- the way of the body
 	local r = self:rootNow()
@@ -149,6 +141,10 @@ function Choreo:move(m)
 	local function put(t, x, z, turn) table.insert(self.root, { t, r[2] + math.cos(y) * x + math.sin(y) * -z, r[3] - math.sin(y) * x - math.cos(y) * z, r[4] + turn }) end
 	if m.path then for _, p in ipairs(m.path) do put(t0 + p[1], p[2], p[3], p[4]) end else put(b, m.side or 0, go, m.turn or 0) end
 	for _, f in ipairs(m.feet or {}) do table.insert(self.steps[f[1]], { t0 + f[2], t0 + f[3], f[4], f[5], f[6] or 0.18 }) end
+	for _, q in ipairs(m.off or {}) do -- the free hand: { "P" | "H" | "E", frames after it, where it would like to be, seen from the chest }
+		self.loose = self.loose or {}
+		table.insert(self.loose, { ({ P = P, H = H, E = E, T = t0 + len })[q[1]] + q[2], q[3] })
+	end
 	table.insert(self.marks, { t0, m.id, P = P, H = H, hit = hitAt, E = E, stop = m.stop or 3, react = m.react })
 	if m.blade ~= false then table.insert(self.rolls, { a = P, b = E + 2, from = H, to = E }) end
 	for _, v in ipairs(m.sheath or {}) do self:key(t0 + v[1], { g = { v[2], v[3], v[4] or 0 } }) end
@@ -469,7 +465,7 @@ function Choreo:build(tail)
 	local function near(i) local l = {} if i > 0 then table.insert(l, F[i - 1]) end if i < N then table.insert(l, F[i + 1]) end return l end
 	local function cost(i, x, by) local c = 0 for _, v in ipairs(F[i].resid(x or F[i].x, by or near(i))) do c += v * v end return c end
 	local function relax(i, iters) keep(F[i], settle(F[i].x, STEP, function(x) return F[i].resid(x, near(i)) end, iters)) end
-	for round = (self.quick or self.polish) and 99 or WARM and 7 or 1, ROUNDS do
+	for round = (self.quick or self.polish or self.asis) and 99 or WARM and 7 or 1, ROUNDS do
 		HARD, EASE = round > 7 and 60 or round > 3 and 25 or 9, round > 7 and 0.1 or 0.06 -- first the calm way, then no exceptions
 		for q = 0, N do
 			local i = round % 2 == 1 and N - q or q
@@ -489,7 +485,7 @@ function Choreo:build(tail)
 		end
 		self:edges(F, N)
 	end
-	if not self.quick then
+	if not self.quick and not self.asis then
 		if not self.polish then self:mend(F, N, keep, cost, relax) end
 		-- the last tremble goes: every pose moves to the middle of its neighbours, and only where that touches something it is pushed back out
 		HARD, EASE, TIE = 60, 0.1, 8
@@ -601,6 +597,7 @@ function Choreo:build(tail)
 			end
 		end
 	end
+	if self.loose then self:hang(F, N, root) end
 	for i = 0, N do
 		local p, was = F[i], F[i - 1]
 		local R, L = p.right, p.left
@@ -612,6 +609,92 @@ function Choreo:build(tail)
 	end
 	self.F, self.N = F, N
 	return self
+end
+
+-- A free arm has weight. Its hand is drawn to where it would like to be by a soft spring, so it trails when the body turns,
+-- swings past and settles; the wrist trails the hand. Nothing here is a pose: the keys only say where it is drawn to.
+local SOFT = { calm = 9.5, blow = 15, damp = 0.78, follow = 0.6, drag = 0.45, droop = 10, wrist = 2.6, bend = 38 } -- spring (rad/s) in rest and in a blow, damping, how far the wish turns with the chest, how much of the body's own push is felt, hanging of the hand, degrees per stud/s, most
+function Choreo:hang(F, N, root)
+	local keys = {}
+	table.insert(self.loose, 1, { 0, self.rest })
+	for k = 1, 3 do local p = {} for _, q in ipairs(self.loose) do
+		if #p > 0 and q[1] <= p[#p][1] + 0.5 then p[#p][2] = q[2][k] else table.insert(p, { q[1], q[2][k] }) end end keys[k] = curve(p) end
+	local SH = V3(-1, 0.56, 0)
+	local chests, heads, shoulder = {}, {}, {}
+	for i = 0, N do
+		local _, chest, head = F[i].trunk(F[i].x)
+		chests[i], heads[i], shoulder[i] = chest, head, F[i].root * (chest * SH)
+	end
+	local function wish(i, t)
+		local turned = F[i].root.Rotation * CFrame.identity:Lerp(chests[i].Rotation, SOFT.follow)
+		return turned * (V3(keys[1](t), keys[2](t), keys[3](t)) - SH)
+	end
+	local at, v, free = wish(0, 0), V3(0, 0, 0), {}
+	local w = SOFT.calm
+	local speed = {}
+	for i = 0, N do
+		local a, b = i > 0 and wish(i - 1, i - 1) or wish(0, 0), wish(i, i)
+		local push = i > 0 and i < N and (shoulder[i + 1] - 2 * shoulder[i] + shoulder[i - 1]) * 3600 * SOFT.drag or V3(0, 0, 0)
+		if push.Magnitude > 90 then push = push.Unit * 90 end
+		for s = 1, 8 do
+			w += ((F[i].blow and SOFT.blow or SOFT.calm) - w) * 0.03
+			v += ((a:Lerp(b, s / 8) - at) * w * w - v * 2 * SOFT.damp * w - push) / 480
+			at += v / 480
+			local d = at.Magnitude -- an arm is only so long, and does not fold into itself
+			local to = math.clamp(d, 1.5, 1.88)
+			if to ~= d then local n = at.Unit at = n * to local out = v:Dot(n) if (d > to) == (out > 0) then v -= n * out end end
+		end
+		free[i], speed[i] = at, v
+	end
+	-- out of the body, the legs and the blade: pushed aside softly, the frames around it with it
+	local by = {} for i = 0, N do by[i] = V3(0, 0, 0) end
+	local function limbs(i, off)
+		local chest = chests[i]
+		local spot = chest * SH + F[i].root:VectorToObjectSpace(free[i] + off)
+		return arm(chest, "L", spot, V3(0, 0, -1), 0, V3(0.6, -0.75, 0.1), 0, PALM)
+	end
+	local function hurt(i, off)
+		local p = F[i]
+		local L = limbs(i, off)
+		local gf = p.b.grip * CFrame.Angles(0, math.rad(p.roll or 0), 0)
+		local hips = KIN.part(RIG, p, "R")
+		local c = 0
+		for _, q in ipairs({ { L.fore, FORE }, { L.hand, FIST } }) do
+			c += sink(chests[i], HALF.W, q[2], q[1]) + sink(heads[i], HALF.N, q[2], q[1]) + sink(hips, HALF.R, q[2], q[1]) + sink(p.right.fore, HALF.E, q[2], q[1]) + sink(p.right.upper, HALF.S, q[2], q[1])
+			for _, k in ipairs({ "RH", "LH", "RK", "LK" }) do c += sink(KIN.part(RIG, p, k), k:sub(2) == "H" and HALF.T or HALF.K, q[2], q[1]) end
+		end
+		return c + sink(L.fore, HALF.E, self.blade, gf, 0.05) + sink(L.hand, V3(0.5, 0.15, 0.5), self.blade, gf, 0.05)
+	end
+	EASE = 0.14
+	for round = 1, 12 do
+		for i = 0, N do
+			local c = hurt(i, by[i])
+			for _ = 1, 6 do
+				if c < 0.02 then break end
+				local g = V3(0, 0, 0)
+				for _, ax in ipairs({ V3(1, 0, 0), V3(0, 1, 0), V3(0, 0, 1) }) do g += ax * (hurt(i, by[i] + ax * 0.03) - hurt(i, by[i] - ax * 0.03)) end
+				if g.Magnitude < 1e-5 then break end
+				local to = by[i] - g.Unit * 0.05
+				local d = hurt(i, to)
+				if d >= c then break end
+				by[i], c = to, d
+			end
+		end
+		if round < 12 then for _ = 1, 3 do local new = {} for i = 0, N do new[i] = (by[math.max(i - 1, 0)] + 2 * by[i] + by[math.min(i + 1, N)]) / 4 end by = new end end
+	end
+	EASE = 0.1
+	local lag = V3(0, 0, 0)
+	for i = 0, N do
+		local L = limbs(i, by[i])
+		lag = lag:Lerp(speed[i], 0.35)
+		local hand = F[i].root.Rotation * L.hand.Rotation -- the wrist trails: the fingers point back along the way it came
+		local go = hand:VectorToObjectSpace(lag)
+		local bend = V3(-go.Z, 0, go.X) -- turns the hanging hand (-Y) against the way it goes
+		local deg = math.min(SOFT.bend, bend.Magnitude * SOFT.wrist)
+		local swing = deg > 0.1 and CFrame.fromAxisAngle(bend.Unit, math.rad(deg)) or CFrame.identity
+		F[i].left = L
+		F[i].rot.LS, F[i].rot.LE, F[i].rot.LW = L.rot[1], L.rot[2], L.rot[3] * CFrame.Angles(math.rad(SOFT.droop), 0, 0) * swing
+	end
 end
 
 -- Every frame has several ways to bend two elbows. Each is worked out, then the calmest way through all frames is taken.
