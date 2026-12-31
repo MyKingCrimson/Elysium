@@ -1,13 +1,14 @@
-"""Builds roblox/install/install_smooth_scripts.lua: CityGates (cities leave in pieces) and ForestLOD (no search per clump).
-Usage: python3 build_install_smooth.py OLD_CITYGATES OLD_FORESTLOD   (the sources the place holds now)"""
+"""Builds roblox/install/install_smooth_scripts.lua: CityGates (cities leave in pieces).
+ForestLOD is NOT in here any more (Dec 31): the art style thread's new tree version holds the same lookup table and installs itself.
+Usage: python3 build_install_smooth.py OLD_CITYGATES   (the source the place holds now)"""
 import os, sys
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
-JOBS = [('ServerScriptService/CityGates', 'map/runtime/CityGates.server.lua'), ('StarterPlayer/StarterPlayerScripts/ForestLOD', 'map/runtime/ForestLOD.client.lua')]
+JOBS = [('ServerScriptService/CityGates', 'map/runtime/CityGates.server.lua')]
 def quote(s): assert ']===]' not in s; return '[===[\n' + s + ']===]'
 rows = []
-for (where, new), old in zip(JOBS, sys.argv[1:3], strict=True):
+for (where, new), old in zip(JOBS, sys.argv[1:2], strict=True):
     rows.append('\t{ "%s", %s, %s },' % (where, quote(open(old).read()), quote(open(os.path.join(ROOT, new)).read())))
-out = '''-- Edit mode, command bar. Replaces two scripts, only where the place still holds the version this was made from.
+out = '''-- Edit mode, command bar. Replaces CityGates, only if the place still holds the version this was made from.
 -- One undo step. The old sources are kept in ServerStorage.SmoothBackup.
 local JOBS = {
 %s
