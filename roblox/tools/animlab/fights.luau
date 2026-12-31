@@ -385,6 +385,7 @@ local function bold(m, opener) -- opener: the pose stands early and then waits. 
 end
 local w = W[WHAT]
 local c = Choreo.new(WHAT, w.guard, w.feet)
+c.unwind = WHAT == "Sword"
 local GAP = w.gap
 c.foe, c.near = GAP, w.near
 c.t = 30

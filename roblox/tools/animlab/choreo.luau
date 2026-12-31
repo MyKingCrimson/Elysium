@@ -51,6 +51,9 @@ local LAG = { hit = { R = -1, s = -0.8, W = -0.5, h = 0, d = 0.2, l = 0.6 }, fol
 -- the free arm (Choreo:hang): spring in rest and in a blow (rad/s), damping, how far its wish turns with the chest, how much of the body's own push it feels,
 -- rounds of smoothing against the chest, breath (studs, frames), hanging of the hand (degrees), wrist trailing (degrees per stud/s, most)
 local SOFT = { calm = 9.5, blow = 15, damp = 0.78, follow = 0.6, drag = 0.45, even = 4, breath = 0.05, breathe = 130, droop = 10, wrist = 2.6, bend = 38 }
+-- a blow runs through the body from the ground up: so many frames before the hold ends each part starts (never more than its share of the hold), and so many later than told the follow-through ends
+local LEAD = { R = 7, s = 6, W = 5, h = 3.4, d = 2.6, share = 0.7 }
+local THROUGH = { R = 1, s = 2, W = 3, h = 3.5, d = 4.5 }
 Choreo = {}
 Choreo.__index = Choreo
 function Choreo.new(weapon, guard, feet)
@@ -90,7 +93,14 @@ function Choreo:move(m)
 	-- the pause breathes: the trunk draws back a little more
 	local w = m.pause.W or self.tr.W[#self.tr.W][2]
 	local toward = m.hit.W and w[2] - m.hit.W[2] or 1
+	local led = {}
+	if self.unwind then for f, by in pairs(LEAD) do local tr = self.tr[f] if tr then -- hips first, then the chest, the fist, the blade last
+		local at, l = H - math.min(by, m.hold * LEAD.share * by / LEAD.R), tr[#tr]
+		if at > l[1] + 0.3 then table.insert(tr, { at, l[2] }) end
+		led[f] = #tr
+	end end end
 	self:still(H - 0.6)
+	for f, n in pairs(led) do while #self.tr[f] > n do table.remove(self.tr[f]) end end
 	local load = math.clamp((m.hold - 8) / 12, 0, 1) -- a longer pause keeps loading: the trunk winds further, the fist draws back, the hips sink. Never a dead stop
 	self.tr.W[#self.tr.W][2] = { w[1] + 1.2 + load, w[2] + math.sign(toward) * (2 + 2.5 * load), w[3] }
 	if load > 0 and m.pause.h and m.hit.h then
@@ -102,7 +112,9 @@ function Choreo:move(m)
 	end
 	for _, v in ipairs(m.mid or {}) do self:key(H + v[1], v[2]) end
 	self:key(hitAt, m.hit, "hit")
-	self:key(E + 1, m.follow, "follow")
+	if self.unwind and not m.pin then
+		for f, v in pairs(m.follow) do self:key(E + 1 + (THROUGH[f] or 0), { [f] = v }, "follow") end
+	else self:key(E + 1, m.follow, "follow") end
 	if m.rest and m.rest > 0 then self:still(E + 1 + m.rest) end
 	for _, v in ipairs(m.after or {}) do self:key(E + v[1], v[2]) end
 	local out = m.out or self.guard
@@ -453,7 +465,7 @@ function Choreo:build(tail)
 		p.root, p.open = rcf, open
 		p.told = 1 -- in the pause and in the blow the body and the blade are where they were told to be: that is what the other one reads
 		for _, m in ipairs(self.marks) do
-			if i > m.H - 0.5 and i < m.E + 2 then p.blow, p.told = true, 3 end
+			if i > m.H - (self.unwind and 3 or 0.5) and i < m.E + 2 then p.blow, p.told = true, 3 end
 			if i > m.P - 3 and i <= m.H then p.told = math.max(p.told, 1 + 3 * math.min(1, (i - m.P + 3) / 3)) end
 		end
 		p.home = g and g.X > 0.97 and g.Y + 0.3 or nil
