@@ -1822,17 +1822,17 @@ table.insert(NEW, { path = 'ReplicatedStorage.Progression.ProgressionArt', class
 --!strict
 -- Purpose: which picture stands on which stat, job, card and ability. Pictures are cut from the game's own screenshots.
 -- Dependencies: none.
--- Public API: image(key) -> asset id or nil, stat(id), job(id), card(card), ability(ability) -> key.
+-- Public API: image(key) -> asset id or nil, stat(id), job(id), card(card), ability(ability) -> key, hand(things) -> keys, Part.
 
 local Art = {}
 
 -- asset ids, filled in after the upload (roblox/progression/UPLOADS.md). Without one a picture shows the wedge ornament.
 Art.Image = {
-	Alchemy = "", Cooking = "", Crafting = "", Delving = "", Farming = "", Fishing = "", Forestry = "", Hunting = "", Mining = "",
-	Sailing = "", Smithing = "", Taming = "",
-	air = "", answer = "", blade = "", breath = "", clap = "", duel = "", echo = "", eye = "", falls = "", fork = "", grudge = "",
-	hang2 = "", hanging = "", measure = "", mend = "", mind = "", rhythm = "", riposte = "", scar = "", soft = "", spellblade = "",
-	step = "", storm = "", third = "", thrust = "", twice = "", walking = "",
+	Alchemy = "rbxassetid://93441676503325", Cooking = "rbxassetid://72450982720658", Crafting = "rbxassetid://133992338949585", Delving = "rbxassetid://74600372655938", Farming = "rbxassetid://109855977596072", Fishing = "rbxassetid://81532453910871", Forestry = "rbxassetid://76325645421650", Hunting = "rbxassetid://93962638022779", Mining = "rbxassetid://125616177932064",
+	Sailing = "rbxassetid://77529825463314", Smithing = "rbxassetid://122682870776422", Taming = "rbxassetid://93928866832698",
+	air = "rbxassetid://124267498448440", answer = "rbxassetid://103846295381244", blade = "rbxassetid://86969183545008", breath = "rbxassetid://82930073791208", clap = "rbxassetid://114217550174848", duel = "rbxassetid://91509772226678", echo = "rbxassetid://136674728766400", eye = "rbxassetid://118165235514487", falls = "rbxassetid://109513755508424", fork = "rbxassetid://92937777340085", grudge = "rbxassetid://97127860659107",
+	hang2 = "rbxassetid://118617602233241", hanging = "rbxassetid://120148796929979", measure = "rbxassetid://123404755203403", mend = "rbxassetid://131237862231608", mind = "rbxassetid://95746354746710", rhythm = "rbxassetid://84693616326500", riposte = "rbxassetid://117472301240845", scar = "rbxassetid://86171534499050", soft = "rbxassetid://117672447495477", spellblade = "rbxassetid://118820150759224",
+	step = "rbxassetid://95598878966988", storm = "rbxassetid://88731188890924", third = "rbxassetid://77070650252051", thrust = "rbxassetid://92579179072998", twice = "rbxassetid://109645809641830", walking = "rbxassetid://93300631739340",
 } :: { [string]: string }
 
 local STAT = {
@@ -1848,22 +1848,42 @@ local OWN = {
 	["Ring of Signs"] = "storm", ["Second Breath"] = "breath", Fork = "fork", Clap = "clap", ["Third Strike"] = "third", ["Static Step"] = "step",
 	["Eye of the Storm"] = "eye", ["Hanging Bolt"] = "hanging", ["Long Thrust"] = "thrust", ["Blade and Word"] = "blade", Mend = "mend",
 } :: { [string]: string }
-local GROUP = {
-	Anyone = "grudge", Bargains = "twice", Legendary = "third", ["Two paths"] = "spellblade",
-	["Light weapons"] = "duel", ["Medium weapons"] = "blade", ["Heavy weapons"] = "rhythm", ["Ranged weapons"] = "Hunting",
-	["Sailing and diving"] = "Sailing",
-	Storm = "storm", Fire = "clap", Sea = "Delving", Holy = "mend", Blood = "scar", Nature = "soft", Death = "echo", Force = "hang2", Ash = "eye",
-	Brawler = "measure", Wrestler = "grudge", Godless = "riposte",
-} :: { [string]: string }
+-- the pictures a group shares; each of its cards always keeps the same one
+local POOL = {
+	Anyone = { "grudge", "walking", "falls" }, Bargains = { "twice", "hanging" }, Legendary = { "third", "twice", "eye", "hanging" },
+	["Two paths"] = { "spellblade", "answer", "fork", "third" },
+	["Light weapons"] = { "duel", "thrust", "air" }, ["Medium weapons"] = { "blade", "answer", "measure" }, ["Heavy weapons"] = { "rhythm", "scar", "riposte" },
+	["Ranged weapons"] = { "Hunting" }, ["Sailing and diving"] = { "Sailing" },
+	Strength = { "scar", "rhythm", "grudge" }, Dexterity = { "air", "thrust", "step" }, Endurance = { "walking", "falls", "breath" }, Vigor = { "breath", "grudge", "falls" },
+	Attunement = { "storm", "fork", "hang2", "eye" }, Intelligence = { "mind", "echo", "eye" }, Willpower = { "soft", "mind", "echo" },
+	Storm = { "storm", "clap", "hanging" }, Fire = { "Smithing" }, Sea = { "Delving" }, Holy = { "mend" }, Blood = { "scar" }, Nature = { "soft" }, Death = { "echo" },
+	Force = { "hang2" }, Ash = { "eye" }, Brawler = { "measure", "grudge" }, Wrestler = { "grudge", "scar" }, Godless = { "riposte", "answer" },
+} :: { [string]: { string } }
 
 -- the cards anyone can draw show what their small bonus is about
 local BONUS = {
-	Health = "breath", Stamina = "walking", Poise = "scar", Carry = "walking", Mana = "mind", ManaReturn = "mind", StaminaReturn = "step",
-	Light = "duel", Medium = "blade", Heavy = "rhythm", Ranged = "Hunting", Spell = "storm", Resist = "soft", Healing = "breath",
-} :: { [string]: string }
+	Health = { "breath", "falls", "answer" }, Stamina = { "walking", "air", "thrust" }, StaminaReturn = { "walking", "step", "measure" }, Poise = { "scar", "duel", "rhythm" },
+	Carry = { "walking", "Forestry" }, Mana = { "mind", "eye" }, ManaReturn = { "mind", "echo", "hang2" }, Healing = { "breath", "soft" }, Resist = { "soft", "echo" },
+	Light = { "duel", "thrust" }, Medium = { "blade", "measure" }, Heavy = { "rhythm", "scar" }, Ranged = { "Hunting" }, Spell = { "storm", "fork", "eye" },
+} :: { [string]: { string } }
 
-local function group(name: string): string
-	return GROUP[name] or STAT[name] or (Art.Image[name] and name) or "blade"
+local MAGIC = { Attunement = true, Intelligence = true, Anyone = true } :: { [string]: boolean }
+
+-- the part of each picture that shows, where an edge has to go
+Art.Part = { Mining = Vector2.new(616, 462) } :: { [string]: Vector2 }
+
+local function own(pool: { string }, name: string): string
+	local sum = 0
+	for i = 1, #name do sum += string.byte(name, i) * i end
+	return pool[sum % #pool + 1]
+end
+
+local function pool(thing: any): { string }
+	local group: string = thing.group
+	local bonus = thing.bonus and thing.bonus[1]
+	if MAGIC[group] and string.find(thing.effect, "fire", 1, true) then return POOL.Fire end
+	if bonus and (group == "Anyone" or group == "Bargains") and BONUS[bonus[1]] then return BONUS[bonus[1]] end
+	return POOL[group] or (Art.Image[group] and { group }) or POOL.Anyone
 end
 
 function Art.image(key: string): string?
@@ -1872,11 +1892,31 @@ function Art.image(key: string): string?
 end
 function Art.stat(id: string): string return STAT[id] or "blade" end
 function Art.job(id: string): string return id end
-function Art.card(card: any): string
-	local bonus = (card.group == "Anyone" or card.group == "Bargains") and card.bonus[1] and BONUS[card.bonus[1][1]]
-	return OWN[card.name] or bonus or group(card.group)
+-- a perk card or an ability
+function Art.card(thing: any): string return OWN[thing.name] or own(pool(thing), thing.name) end
+Art.ability = Art.card
+
+-- two pictures of the same scene count as one in a hand
+local TWIN = { blade = "answer", riposte = "rhythm", thrust = "measure", hanging = "clap" } :: { [string]: string }
+local function scene(key: string): string return TWIN[key] or key end
+
+-- the pictures of one hand, no picture twice as long as the groups have others
+function Art.hand(things: { any }): { string }
+	local used: { [string]: boolean }, keys: { string } = {}, {}
+	for i, thing in ipairs(things) do
+		local key = Art.card(thing)
+		if used[scene(key)] then
+			for _, set in ipairs({ pool(thing), POOL[thing.group] or {}, POOL.Anyone, { "measure", "air" } }) do
+				for _, other in ipairs(set) do
+					if used[scene(key)] and not used[scene(other)] then key = other end
+				end
+			end
+		end
+		used[scene(key)] = true
+		keys[i] = key
+	end
+	return keys
 end
-function Art.ability(ability: any): string return OWN[ability.name] or group(ability.group) end
 
 return Art
 ]=] })
@@ -1960,6 +2000,7 @@ function Kit.picture(key: string, props: any): any
 	local frame: any
 	if id then
 		frame = UI.new("ImageLabel", { Image = id, ScaleType = Enum.ScaleType.Crop, BackgroundColor3 = Col.Bg, BorderSizePixel = 0 })
+		if Art.Part[key] then frame.ImageRectSize = Art.Part[key] end
 	else
 		frame = UI.new("Frame", { BackgroundColor3 = Col.Bg, BorderSizePixel = 0 })
 		UI.image("Tailpiece", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.5, 0.36), Parent = frame }, Col.Fog)
@@ -2514,7 +2555,8 @@ function Pages.Abilities(ctx: any): any
 			table.clear(list)
 			local order = counter()
 			if #s.abilities == 0 then
-				prose(L, "Soft", "None yet. The first comes at Combat Rating " .. C.Abilities.First .. ".", { LayoutOrder = order(), Size = UDim2.new(1, -20, 0, 0), Parent = left.list })
+				local none = prose(L, "Soft", s.abilityHand and "None yet. Your first is waiting." or "None yet. The first comes at Combat Rating " .. C.Abilities.First .. ".", { LayoutOrder = order(), Parent = left.list })
+				new("UIPadding", { PaddingLeft = UDim.new(0, L.phone and 4 or 10), Parent = none })
 			end
 			for _, id in ipairs(s.abilities) do
 				local a = R.Abilities.ById[id]
@@ -2572,14 +2614,14 @@ function Pages.Abilities(ctx: any): any
 		if not a then
 			local column = right.open("storm", 0)
 			nameLine(L, "No ability yet", nil, 1, column)
-			prose(L, "Reading", "At Combat Rating " .. C.Abilities.First .. " you choose your first from three.", { LayoutOrder = 2, Parent = column })
+			prose(L, "Reading", s.abilityHand and "Draw, and choose your first from three." or "At Combat Rating " .. C.Abilities.First .. " you choose your first from three.", { LayoutOrder = 2, Parent = column })
 			return
 		end
 		local column, foot = right.open(Art.ability(a), L.footer)
 		local at = counter()
 		nameLine(L, a.name, nil, at(), column)
 		local level, stat, from = R.abilityLevel(a, s.stats)
-		local line = new("Frame", { LayoutOrder = at(), BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 20), Parent = column })
+		local line = new("Frame", { LayoutOrder = at(), Visible = stat ~= nil or level > 1, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 20), Parent = column })
 		local _, pips = UI.pips(C.Abilities.Levels, Col.Ink, line, 11)
 		pips[1].Parent.Position = UDim2.fromOffset(0, 4)
 		for i, p in ipairs(pips) do
@@ -2592,10 +2634,10 @@ function Pages.Abilities(ctx: any): any
 			text(L, "Key", "Hold to charge", { LayoutOrder = at(), Size = UDim2.new(1, 0, 0, 24), TextYAlignment = Enum.TextYAlignment.Bottom, Parent = column })
 			prose(L, "Reading", a.charged, { LayoutOrder = at(), Parent = column })
 		end
-		local facts = new("Frame", { LayoutOrder = at(), BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, L.phone and 54 or 74), Parent = column })
+		local facts = new("Frame", { LayoutOrder = at(), Visible = a.damage > 0 or a.cost > 0 or a.cooldown > 0, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, L.phone and 54 or 74), Parent = column })
 		Kit.rule({ Parent = facts })
 		Kit.rule({ AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Parent = facts })
-		for i, f in ipairs({ { a.damage > 0 and tostring(a.damage) or "None", "Damage" }, { tostring(a.cost), a.magic and "Mana" or "Stamina" }, { a.cooldown .. " s", "Cooldown" } }) do
+		for i, f in ipairs({ { a.damage > 0 and tostring(a.damage) or "None", "Damage" }, { a.cost > 0 and tostring(a.cost) or "None", a.magic and "Mana" or "Stamina" }, { a.cooldown > 0 and a.cooldown .. " s" or "None", "Cooldown" } }) do
 			local cell = new("Frame", { BackgroundTransparency = 1, Position = UDim2.fromScale((i - 1) / 3, 0), Size = UDim2.fromScale(1 / 3, 1), Parent = facts })
 			text(L, "Fact", f[1], { Position = UDim2.fromOffset(0, L.phone and 6 or 10), Size = UDim2.new(1, 0, 0, L.phone and 24 or 32), TextXAlignment = Centre, Parent = cell })
 			text(L, "Key", f[2], { Position = UDim2.fromOffset(0, L.phone and 30 or 44), Size = UDim2.new(1, 0, 0, 18), TextXAlignment = Centre, Parent = cell })
@@ -2734,7 +2776,7 @@ function Pages.Perks(ctx: any): any
 		if not c then
 			local column = right.open("spellblade", 0)
 			nameLine(L, "No cards yet", nil, 1, column)
-			prose(L, "Reading", "At Combat Rating " .. C.Perks.Every .. " you choose your first card from three.", { LayoutOrder = 2, Parent = column })
+			prose(L, "Reading", s.hand and "Draw, and choose your first card from three." or "At Combat Rating " .. C.Perks.Every .. " you choose your first card from three.", { LayoutOrder = 2, Parent = column })
 			prose(L, "Soft", "Look through the deck to see what your stats and jobs can bring you.", { LayoutOrder = 3, Parent = column })
 			return
 		end
@@ -2968,8 +3010,8 @@ function Draw.build(ctx: any, kind: string, onClose: () -> ()): any
 		text(L, "Key", a.group .. ", " .. C.Abilities.KindNames[a.kind], { LayoutOrder = 2, Size = UDim2.new(1, 0, 0, 16), Parent = column })
 		prose(L, "Reading", a.effect, { LayoutOrder = 3, Parent = column })
 		if a.damage > 0 then fact(L, "Damage", tostring(a.damage), 4, column) end
-		fact(L, a.magic and "Mana" or "Stamina", tostring(a.cost), 5, column)
-		fact(L, "Cooldown", a.cooldown .. " s", 6, column)
+		if a.cost > 0 then fact(L, a.magic and "Mana" or "Stamina", tostring(a.cost), 5, column) end
+		if a.cooldown > 0 then fact(L, "Cooldown", a.cooldown .. " s", 6, column) end
 		if not C.Abilities.Castable[a.id] then prose(L, "Soft", "Using it in a fight comes later.", { LayoutOrder = 7, Parent = column }) end
 	end
 
@@ -2981,15 +3023,18 @@ function Draw.build(ctx: any, kind: string, onClose: () -> ()): any
 		local total = n * w + (n - 1) * K.gap
 		row.CanvasSize = UDim2.fromOffset(total > width and total + 16 or 0, 0)
 		local left = total > width and 8 or (width - total) / 2
+		local things = {}
+		for i, id in ipairs(ids) do things[i] = perk and R.Perks.ById[id] or R.Abilities.ById[id] end
+		local pictures = Art.hand(things)
 		for i, id in ipairs(ids) do
-			local c = perk and R.Perks.ById[id] or R.Abilities.ById[id]
+			local c = things[i]
 			local at = UDim2.fromOffset(left + (i - 1) * (w + K.gap), LIFT + EDGE)
 			local card, paint = Kit.press({ Name = id, Position = at, Size = UDim2.fromOffset(w, K.height), Parent = row }, function()
 				chosen, burning = id, false
 				draw.update()
 			end)
 			card.BackgroundColor3 = Col.Surface
-			Kit.picture(perk and Art.card(c) or Art.ability(c), { Position = UDim2.fromOffset(2, 2), Size = UDim2.new(1, -4, 0, K.picture), Parent = card })
+			Kit.picture(pictures[i], { Position = UDim2.fromOffset(2, 2), Size = UDim2.new(1, -4, 0, K.picture), Parent = card })
 			local column = Kit.scroll({ Name = "Text", Position = UDim2.fromOffset(K.pad, K.picture + (L.phone and 6 or 16)), Size = UDim2.new(1, -2 * K.pad, 1, -K.picture - (L.phone and 10 or 26)), Active = false, Parent = card }, L.phone and 4 or 10)
 			prose(L, "CardName", c.name, { LayoutOrder = 1, Parent = column })
 			if perk then fillPerk(c, column) else fillAbility(c, column) end
@@ -3692,7 +3737,7 @@ end
 
 local function start(tab: string, kind: string?)
 	if not (playing() and state) then return end
-	open = { tab = tab, kind = kind, back = false }
+	open = { tab = tab, kind = kind, back = kind ~= nil } -- Later leads to the pages, never straight out
 	hideOthers()
 	gui.Enabled = true
 	UI.setOverlay(NAME, true)
@@ -3714,10 +3759,16 @@ local function start(tab: string, kind: string?)
 	end
 	if char and hum then
 		local health = hum.Health
+		-- points taken out of Vigor lower the health too, which is no blow
+		local mine, resized = open, 0
+		table.insert(whileOpen, hum:GetPropertyChangedSignal("MaxHealth"):Connect(function() resized = os.clock() end))
 		table.insert(whileOpen, hum.HealthChanged:Connect(function(now: number)
-			if now < health - 0.5 then close() return end
+			local fell = now < health - 0.5
 			health = now
 			vitals()
+			if fell then
+				task.delay(0.1, function() if open == mine and os.clock() - resized > 0.4 then close() end end)
+			end
 		end))
 		for _, name in ipairs({ "Mana", "Resolve" }) do table.insert(whileOpen, char:GetAttributeChangedSignal(name):Connect(vitals)) end
 	end
@@ -3774,7 +3825,7 @@ function ctx.openDraw(kind: string)
 		open.kind, open.back = kind, true
 		build()
 	else
-		start(lastTab, kind)
+		start(kind == "perk" and "Perks" or "Abilities", kind)
 	end
 end
 

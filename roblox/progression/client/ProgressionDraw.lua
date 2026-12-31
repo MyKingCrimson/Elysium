@@ -61,8 +61,8 @@ function Draw.build(ctx: any, kind: string, onClose: () -> ()): any
 		text(L, "Key", a.group .. ", " .. C.Abilities.KindNames[a.kind], { LayoutOrder = 2, Size = UDim2.new(1, 0, 0, 16), Parent = column })
 		prose(L, "Reading", a.effect, { LayoutOrder = 3, Parent = column })
 		if a.damage > 0 then fact(L, "Damage", tostring(a.damage), 4, column) end
-		fact(L, a.magic and "Mana" or "Stamina", tostring(a.cost), 5, column)
-		fact(L, "Cooldown", a.cooldown .. " s", 6, column)
+		if a.cost > 0 then fact(L, a.magic and "Mana" or "Stamina", tostring(a.cost), 5, column) end
+		if a.cooldown > 0 then fact(L, "Cooldown", a.cooldown .. " s", 6, column) end
 		if not C.Abilities.Castable[a.id] then prose(L, "Soft", "Using it in a fight comes later.", { LayoutOrder = 7, Parent = column }) end
 	end
 
@@ -74,15 +74,18 @@ function Draw.build(ctx: any, kind: string, onClose: () -> ()): any
 		local total = n * w + (n - 1) * K.gap
 		row.CanvasSize = UDim2.fromOffset(total > width and total + 16 or 0, 0)
 		local left = total > width and 8 or (width - total) / 2
+		local things = {}
+		for i, id in ipairs(ids) do things[i] = perk and R.Perks.ById[id] or R.Abilities.ById[id] end
+		local pictures = Art.hand(things)
 		for i, id in ipairs(ids) do
-			local c = perk and R.Perks.ById[id] or R.Abilities.ById[id]
+			local c = things[i]
 			local at = UDim2.fromOffset(left + (i - 1) * (w + K.gap), LIFT + EDGE)
 			local card, paint = Kit.press({ Name = id, Position = at, Size = UDim2.fromOffset(w, K.height), Parent = row }, function()
 				chosen, burning = id, false
 				draw.update()
 			end)
 			card.BackgroundColor3 = Col.Surface
-			Kit.picture(perk and Art.card(c) or Art.ability(c), { Position = UDim2.fromOffset(2, 2), Size = UDim2.new(1, -4, 0, K.picture), Parent = card })
+			Kit.picture(pictures[i], { Position = UDim2.fromOffset(2, 2), Size = UDim2.new(1, -4, 0, K.picture), Parent = card })
 			local column = Kit.scroll({ Name = "Text", Position = UDim2.fromOffset(K.pad, K.picture + (L.phone and 6 or 16)), Size = UDim2.new(1, -2 * K.pad, 1, -K.picture - (L.phone and 10 or 26)), Active = false, Parent = card }, L.phone and 4 or 10)
 			prose(L, "CardName", c.name, { LayoutOrder = 1, Parent = column })
 			if perk then fillPerk(c, column) else fillAbility(c, column) end

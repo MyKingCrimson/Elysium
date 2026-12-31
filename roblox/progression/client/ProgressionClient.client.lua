@@ -235,7 +235,7 @@ end
 
 local function start(tab: string, kind: string?)
 	if not (playing() and state) then return end
-	open = { tab = tab, kind = kind, back = false }
+	open = { tab = tab, kind = kind, back = kind ~= nil } -- Later leads to the pages, never straight out
 	hideOthers()
 	gui.Enabled = true
 	UI.setOverlay(NAME, true)
@@ -257,10 +257,16 @@ local function start(tab: string, kind: string?)
 	end
 	if char and hum then
 		local health = hum.Health
+		-- points taken out of Vigor lower the health too, which is no blow
+		local mine, resized = open, 0
+		table.insert(whileOpen, hum:GetPropertyChangedSignal("MaxHealth"):Connect(function() resized = os.clock() end))
 		table.insert(whileOpen, hum.HealthChanged:Connect(function(now: number)
-			if now < health - 0.5 then close() return end
+			local fell = now < health - 0.5
 			health = now
 			vitals()
+			if fell then
+				task.delay(0.1, function() if open == mine and os.clock() - resized > 0.4 then close() end end)
+			end
 		end))
 		for _, name in ipairs({ "Mana", "Resolve" }) do table.insert(whileOpen, char:GetAttributeChangedSignal(name):Connect(vitals)) end
 	end
@@ -317,7 +323,7 @@ function ctx.openDraw(kind: string)
 		open.kind, open.back = kind, true
 		build()
 	else
-		start(lastTab, kind)
+		start(kind == "perk" and "Perks" or "Abilities", kind)
 	end
 end
 

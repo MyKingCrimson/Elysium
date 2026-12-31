@@ -421,7 +421,8 @@ function Pages.Abilities(ctx: any): any
 			table.clear(list)
 			local order = counter()
 			if #s.abilities == 0 then
-				prose(L, "Soft", "None yet. The first comes at Combat Rating " .. C.Abilities.First .. ".", { LayoutOrder = order(), Size = UDim2.new(1, -20, 0, 0), Parent = left.list })
+				local none = prose(L, "Soft", s.abilityHand and "None yet. Your first is waiting." or "None yet. The first comes at Combat Rating " .. C.Abilities.First .. ".", { LayoutOrder = order(), Parent = left.list })
+				new("UIPadding", { PaddingLeft = UDim.new(0, L.phone and 4 or 10), Parent = none })
 			end
 			for _, id in ipairs(s.abilities) do
 				local a = R.Abilities.ById[id]
@@ -479,14 +480,14 @@ function Pages.Abilities(ctx: any): any
 		if not a then
 			local column = right.open("storm", 0)
 			nameLine(L, "No ability yet", nil, 1, column)
-			prose(L, "Reading", "At Combat Rating " .. C.Abilities.First .. " you choose your first from three.", { LayoutOrder = 2, Parent = column })
+			prose(L, "Reading", s.abilityHand and "Draw, and choose your first from three." or "At Combat Rating " .. C.Abilities.First .. " you choose your first from three.", { LayoutOrder = 2, Parent = column })
 			return
 		end
 		local column, foot = right.open(Art.ability(a), L.footer)
 		local at = counter()
 		nameLine(L, a.name, nil, at(), column)
 		local level, stat, from = R.abilityLevel(a, s.stats)
-		local line = new("Frame", { LayoutOrder = at(), BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 20), Parent = column })
+		local line = new("Frame", { LayoutOrder = at(), Visible = stat ~= nil or level > 1, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 20), Parent = column })
 		local _, pips = UI.pips(C.Abilities.Levels, Col.Ink, line, 11)
 		pips[1].Parent.Position = UDim2.fromOffset(0, 4)
 		for i, p in ipairs(pips) do
@@ -499,10 +500,10 @@ function Pages.Abilities(ctx: any): any
 			text(L, "Key", "Hold to charge", { LayoutOrder = at(), Size = UDim2.new(1, 0, 0, 24), TextYAlignment = Enum.TextYAlignment.Bottom, Parent = column })
 			prose(L, "Reading", a.charged, { LayoutOrder = at(), Parent = column })
 		end
-		local facts = new("Frame", { LayoutOrder = at(), BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, L.phone and 54 or 74), Parent = column })
+		local facts = new("Frame", { LayoutOrder = at(), Visible = a.damage > 0 or a.cost > 0 or a.cooldown > 0, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, L.phone and 54 or 74), Parent = column })
 		Kit.rule({ Parent = facts })
 		Kit.rule({ AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Parent = facts })
-		for i, f in ipairs({ { a.damage > 0 and tostring(a.damage) or "None", "Damage" }, { tostring(a.cost), a.magic and "Mana" or "Stamina" }, { a.cooldown .. " s", "Cooldown" } }) do
+		for i, f in ipairs({ { a.damage > 0 and tostring(a.damage) or "None", "Damage" }, { a.cost > 0 and tostring(a.cost) or "None", a.magic and "Mana" or "Stamina" }, { a.cooldown > 0 and a.cooldown .. " s" or "None", "Cooldown" } }) do
 			local cell = new("Frame", { BackgroundTransparency = 1, Position = UDim2.fromScale((i - 1) / 3, 0), Size = UDim2.fromScale(1 / 3, 1), Parent = facts })
 			text(L, "Fact", f[1], { Position = UDim2.fromOffset(0, L.phone and 6 or 10), Size = UDim2.new(1, 0, 0, L.phone and 24 or 32), TextXAlignment = Centre, Parent = cell })
 			text(L, "Key", f[2], { Position = UDim2.fromOffset(0, L.phone and 30 or 44), Size = UDim2.new(1, 0, 0, 18), TextXAlignment = Centre, Parent = cell })
@@ -641,7 +642,7 @@ function Pages.Perks(ctx: any): any
 		if not c then
 			local column = right.open("spellblade", 0)
 			nameLine(L, "No cards yet", nil, 1, column)
-			prose(L, "Reading", "At Combat Rating " .. C.Perks.Every .. " you choose your first card from three.", { LayoutOrder = 2, Parent = column })
+			prose(L, "Reading", s.hand and "Draw, and choose your first card from three." or "At Combat Rating " .. C.Perks.Every .. " you choose your first card from three.", { LayoutOrder = 2, Parent = column })
 			prose(L, "Soft", "Look through the deck to see what your stats and jobs can bring you.", { LayoutOrder = 3, Parent = column })
 			return
 		end

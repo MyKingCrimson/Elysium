@@ -18,7 +18,7 @@ mods['ProgressionClient'] = (root / 'client/ProgressionClient.client.lua').read_
 mods['ProgressionService'] = (root / 'server/ProgressionService.lua').read_text()
 for m in ['ElysiumTheme', 'ElysiumUI']: mods[m] = patched('ReplicatedStorage.' + m)
 for m in ['SkillConfig', 'SkillData']: mods[m] = patched('ReplicatedStorage.Skills.' + m)
-mods['ProgressionArt'] = re.sub(r'(\w+) = ""', r'\1 = "\1"', mods['ProgressionArt'])
+mods['ProgressionArt'] = re.sub(r'(\w+) = "(?:rbxassetid://\d+)?"', r'\1 = "\1"', mods['ProgressionArt'])
 def luau(w, h, phone):
     s = 'local VIEW, PHONE, live0\n' + (here / 'mock.luau').read_text().replace('local MODS, CACHE', f'PHONE = {str(phone).lower()}\nlocal MODS, CACHE', 1).replace('---------------------------------------------------------------- time', f'VIEW = Vector2.new({w}, {h})\n', 1)
     for m, src in mods.items():

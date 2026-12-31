@@ -77,6 +77,7 @@ function Kit.picture(key: string, props: any): any
 	local frame: any
 	if id then
 		frame = UI.new("ImageLabel", { Image = id, ScaleType = Enum.ScaleType.Crop, BackgroundColor3 = Col.Bg, BorderSizePixel = 0 })
+		if Art.Part[key] then frame.ImageRectSize = Art.Part[key] end
 	else
 		frame = UI.new("Frame", { BackgroundColor3 = Col.Bg, BorderSizePixel = 0 })
 		UI.image("Tailpiece", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.5, 0.36), Parent = frame }, Col.Fog)

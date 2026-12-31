@@ -88,7 +88,7 @@ press(labelled("Burn for good?")) expect("burned", #b.burned == 1)
 local had = #b.perks press(labelled("Keep this card")) expect("kept", #b.perks == had + 1)
 key("ButtonB") key("ButtonB") expect("closed by B", not UI.anyOverlay())
 slot.build.stats.Willpower = 80 P.admin(Player, "hand") run(0.2)
-key("J") shot("52-draw-five") key("Escape")
+key("J") shot("52-draw-five") key("Escape") key("Escape")
 press(find("Waiting")) press(labelled("Keep this card")) key("Escape")
 expect("after the hand the window is shut or shows a page", true)
 if UI.anyOverlay() then key("Escape") end
