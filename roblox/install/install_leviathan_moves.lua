@@ -285,12 +285,13 @@ local CFG = {
 	Mid = 2600, Far = 6500, Slack = 0.12, -- studs from the eye where the lighter pieces take over; share they overlap, so nothing flickers between two
 	Beat = { Near = 0, Mid = 1 / 30, Far = 1 / 12 }, -- seconds between two poses
 	Repeat = { Shaqum = { piece = "Middle", times = 4 } }, -- the length of him that is laid down again and again
+	Throat = { Shaqum = { bone = "Head", at = Vector3.new(0, 0, 189), size = Vector3.new(162, 150, 108) } }, -- closes a gullet that ends open: a black egg behind the lip, in the rest frame of that bone (right, up, back)
 	Leave = { Shaqum = { Tail1 = true, Tail2 = true } }, -- always under the ice
 }
 
 type Bend = { bone: Bone, n: number, turn: CFrame }
 type Piece = { part: MeshPart, seat: CFrame, bends: { Bend }, track: number, detail: string, glow: boolean }
-type Body = { id: number, kind: string, clip: any, director: any, pieces: { Piece }, poses: { { number } }, from: { { number } }, shown: string, due: number, folder: Folder, was: Vector3?, speed: number, over: boolean? }
+type Body = { id: number, kind: string, clip: any, director: any, pieces: { Piece }, poses: { { number } }, from: { { number } }, shown: string, due: number, folder: Folder, was: Vector3?, speed: number, over: boolean?, throat: { part: BasePart, n: number, at: CFrame }? }
 
 local Body = {}
 local live: { [number]: Body } = {}
@@ -415,6 +416,18 @@ local function build(id: number, kind: string): Body?
 			end
 		end
 	end
+	local throat = (CFG.Throat :: any)[kind]
+	local n = throat and table.find(clip.tracks[1].names, throat.bone)
+	if n then
+		local part = Instance.new("Part")
+		part.Name, part.Shape, part.Size = "Throat", Enum.PartType.Block, throat.size
+		part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = true, false, false, false, false
+		part.Color, part.Material = Color3.new(0, 0, 0), Enum.Material.SmoothPlastic
+		local egg = Instance.new("SpecialMesh") -- a Ball can't be longer than wide
+		egg.MeshType = Enum.MeshType.Sphere
+		egg.Parent = part
+		body.throat = { part = part, n = n, at = CFrame.new(throat.at) }
+	end
 	folder.Parent = workspace
 	return body
 end
@@ -427,6 +440,9 @@ local function drop(id: number)
 	live[id] = nil
 	for _, p in body.pieces do
 		p.part:Destroy()
+	end
+	if body.throat then
+		body.throat.part:Destroy()
 	end
 	body.folder:Destroy()
 	if not next(live) and beat then
@@ -458,9 +474,31 @@ local function showOnly(body: Body, detail: string)
 		local on = p.detail == detail or (p.glow and (detail == "Near" or detail == "Mid"))
 		p.part.Parent = on and body.folder or nil :: any
 	end
+	if body.throat then
+		body.throat.part.Parent = detail ~= "none" and body.folder or nil :: any
+	end
+end
+
+-- where a joint of the clip stands now, in her own frame
+local function joint(track: any, pose: { number }, n: number): CFrame
+	local q, rest, up = (n - 1) * 7, track.rest[n], track.parent[n]
+	local move = CFrame.new(pose[q + 5], pose[q + 6], pose[q + 7], pose[q + 1], pose[q + 2], pose[q + 3], pose[q + 4])
+	if up == 0 then
+		return CFrame.new(rest[1], rest[2], rest[3]) * move
+	end
+	local from = track.rest[up]
+	return joint(track, pose, up) * CFrame.new(rest[1] - from[1], rest[2] - from[2], rest[3] - from[3]) * move
 end
 
 local parts, frames = {}, {}
+local function swallow(body: Body, origin: CFrame)
+	local throat = body.throat
+	if throat and body.poses[1][1] then
+		table.insert(parts, throat.part)
+		table.insert(frames, origin * joint(body.clip.tracks[1], body.poses[1], throat.n) * throat.at)
+	end
+end
+
 local function draw(body: Body, t: number, dt: number, eye: Vector3)
 	local world = workspace:FindFirstChild("Leviathans")
 	local model = world and world:FindFirstChild(body.kind .. body.id)
@@ -494,6 +532,7 @@ local function draw(body: Body, t: number, dt: number, eye: Vector3)
 		end
 	end
 	if t < body.due then
+		swallow(body, origin)
 		return
 	end
 	body.due = t + ((CFG.Beat :: any)[body.shown] or 0)
@@ -504,6 +543,7 @@ local function draw(body: Body, t: number, dt: number, eye: Vector3)
 			Motion.mix(body.poses[i], body.from[i], show.k)
 		end
 	end
+	swallow(body, origin)
 	for _, p in body.pieces do
 		if p.part.Parent then
 			local pose = body.poses[p.track]
