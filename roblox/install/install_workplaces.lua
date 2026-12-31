@@ -523,37 +523,37 @@ local SIZES = {
 	["VeinAdamante_B"] = { size = Vector3.new(3.806, 9.946, 4.175), centre = Vector3.new(-4.272, 4.174, 1.367) },
 	["VeinAdamante_Broken"] = { size = Vector3.new(16.089, 5.36, 11.061), centre = Vector3.new(-0.075, 0.092, 0.473) },
 	["VeinAdamante_C"] = { size = Vector3.new(10.21, 5.305, 5.417), centre = Vector3.new(-0.031, 1.844, -3.169) },
-	["VeinAdamante_Crack"] = { size = Vector3.new(10.583, 4.771, 10.219), centre = Vector3.new(-1.094, 1.963, 0.282) },
+	["VeinAdamante_Crack"] = { size = Vector3.new(10.507, 4.81, 9.777), centre = Vector3.new(-1.435, 2.425, 0.585) },
 	["VeinAdamante_Glow"] = { size = Vector3.new(1.469, 0.757, 0.924), centre = Vector3.new(-0.258, 0.229, 0.439) },
-	["VeinAdamante_Loose"] = { size = Vector3.new(3.508, 9.068, 4.217), centre = Vector3.new(3.827, 6.342, 1.881) },
-	["VeinAdamante_Reach"] = { size = Vector3.new(12.255, 9.436, 11.328), centre = Vector3.new(-1.839, 3.875, -0.272) },
+	["VeinAdamante_Loose"] = { size = Vector3.new(3.429, 7.566, 4.558), centre = Vector3.new(3.276, 5.076, 1.662) },
+	["VeinAdamante_Reach"] = { size = Vector3.new(12.043, 6.509, 11.396), centre = Vector3.new(-2.201, 3.101, -0.225) },
 	["VeinAmethyst"] = { size = Vector3.new(9.217, 11.225, 7.657), centre = Vector3.new(0.062, 4.252, 1.887) },
 	["VeinAmethyst_A"] = { size = Vector3.new(4.363, 3.513, 2.474), centre = Vector3.new(-0.813, 6.582, 2.428) },
 	["VeinAmethyst_B"] = { size = Vector3.new(3.367, 7.094, 2.685), centre = Vector3.new(1.454, 4.077, 2.389) },
 	["VeinAmethyst_Broken"] = { size = Vector3.new(7.828, 4.091, 8.084), centre = Vector3.new(0.095, 0.685, 1.078) },
 	["VeinAmethyst_C"] = { size = Vector3.new(5.262, 5.606, 6.393), centre = Vector3.new(-0.842, 2.686, 0.59) },
-	["VeinAmethyst_Crack"] = { size = Vector3.new(8.829, 8.621, 8.082), centre = Vector3.new(-0.177, 4.017, 1.5) },
+	["VeinAmethyst_Crack"] = { size = Vector3.new(9.321, 8.004, 5.019), centre = Vector3.new(0.026, 4.129, 2.113) },
 	["VeinAmethyst_Glow"] = { size = Vector3.new(0.367, 0.757, 0.209), centre = Vector3.new(-0.011, 3.838, 3.762) },
-	["VeinAmethyst_Loose"] = { size = Vector3.new(2.51, 1.293, 2.066), centre = Vector3.new(-1.429, 5.534, 2.434) },
-	["VeinAmethyst_Reach"] = { size = Vector3.new(9.143, 9.89, 8.084), centre = Vector3.new(-0.02, 4.584, 1.496) },
+	["VeinAmethyst_Loose"] = { size = Vector3.new(2.523, 0.739, 2.032), centre = Vector3.new(-1.44, 5.759, 2.46) },
+	["VeinAmethyst_Reach"] = { size = Vector3.new(9.326, 8.445, 5.938), centre = Vector3.new(0.031, 4.229, 2.539) },
 	["VeinCoal"] = { size = Vector3.new(10.153, 7.381, 5.381), centre = Vector3.new(-0.129, 2.937, 0.342) },
 	["VeinCoal_A"] = { size = Vector3.new(5.664, 1.853, 3.165), centre = Vector3.new(1.646, 3.213, -0.616) },
 	["VeinCoal_B"] = { size = Vector3.new(5.767, 3.175, 4.497), centre = Vector3.new(1.442, 1.422, -1.537) },
 	["VeinCoal_Broken"] = { size = Vector3.new(10.153, 2.216, 6.712), centre = Vector3.new(-0.129, 0.354, -0.355) },
 	["VeinCoal_C"] = { size = Vector3.new(4.499, 4.734, 5.117), centre = Vector3.new(-1.952, 2.137, -1.371) },
-	["VeinCoal_Crack"] = { size = Vector3.new(8.632, 5.281, 5.379), centre = Vector3.new(0.161, 2.868, -0.449) },
+	["VeinCoal_Crack"] = { size = Vector3.new(6.431, 6.117, 5.733), centre = Vector3.new(0.817, 3.121, 0.215) },
 	["VeinCoal_Glow"] = { size = Vector3.new(0.369, 0.617, 0.294), centre = Vector3.new(-0.147, 1.956, -0.335) },
-	["VeinCoal_Loose"] = { size = Vector3.new(2.655, 1.194, 0.573), centre = Vector3.new(2.577, 3.117, -1.889) },
-	["VeinCoal_Reach"] = { size = Vector3.new(8.686, 6.512, 5.712), centre = Vector3.new(0.168, 3.086, -0.31) },
+	["VeinCoal_Loose"] = { size = Vector3.new(2.075, 1.22, 2.637), centre = Vector3.new(3.465, 3.051, -0.86) },
+	["VeinCoal_Reach"] = { size = Vector3.new(7.521, 6.632, 5.749), centre = Vector3.new(0.683, 3.378, 0.217) },
 	["VeinColdIron"] = { size = Vector3.new(8.819, 5.032, 7.776), centre = Vector3.new(-0.058, 0.619, 0.952) },
 	["VeinColdIron_A"] = { size = Vector3.new(5.159, 4.564, 3.575), centre = Vector3.new(-0.669, 2.854, 0.836) },
 	["VeinColdIron_B"] = { size = Vector3.new(6.243, 5.428, 4.399), centre = Vector3.new(0.327, 2.221, 0.462) },
 	["VeinColdIron_Broken"] = { size = Vector3.new(8.115, 3.613, 7.659), centre = Vector3.new(0.064, -0.09, 0.377) },
 	["VeinColdIron_C"] = { size = Vector3.new(6.979, 1.3, 2.152), centre = Vector3.new(-0.219, 0.45, -2.376) },
-	["VeinColdIron_Crack"] = { size = Vector3.new(5.269, 3.872, 5.202), centre = Vector3.new(1.123, 2.103, 0.859) },
+	["VeinColdIron_Crack"] = { size = Vector3.new(5.894, 3.465, 4.31), centre = Vector3.new(0.558, 2.002, 0.53) },
 	["VeinColdIron_Glow"] = { size = Vector3.new(0.369, 0.617, 0.294), centre = Vector3.new(-0.331, 1.285, -0.544) },
-	["VeinColdIron_Loose"] = { size = Vector3.new(3.464, 4.31, 3.063), centre = Vector3.new(-1.528, 3.044, 1.014) },
-	["VeinColdIron_Reach"] = { size = Vector3.new(6.268, 4.997, 5.706), centre = Vector3.new(0.395, 2.477, 1.06) },
+	["VeinColdIron_Loose"] = { size = Vector3.new(3.458, 3.186, 3.221), centre = Vector3.new(-1.588, 3.087, 0.991) },
+	["VeinColdIron_Reach"] = { size = Vector3.new(5.899, 4.188, 4.44), centre = Vector3.new(0.556, 2.102, 0.459) },
 	["VeinCopper"] = { size = Vector3.new(7.582, 3.274, 5.393), centre = Vector3.new(-0.063, 0.716, -0.136) },
 	["VeinCopperWall"] = { size = Vector3.new(9.825, 5.555, 3.339), centre = Vector3.new(0.065, 0.115, 0.973) },
 	["VeinCopperWallShort"] = { size = Vector3.new(5.253, 4.119, 3.244), centre = Vector3.new(0.034, -0.112, 0.973) },
@@ -561,144 +561,144 @@ local SIZES = {
 	["VeinCopperWallShort_B"] = { size = Vector3.new(2.149, 1.471, 1.632), centre = Vector3.new(-0.028, 0.276, -0.572) },
 	["VeinCopperWallShort_Broken"] = { size = Vector3.new(5.253, 4.119, 3.244), centre = Vector3.new(0.034, -0.112, 0.973) },
 	["VeinCopperWallShort_C"] = { size = Vector3.new(1.657, 1.883, 1.381), centre = Vector3.new(0.961, -0.92, -0.493) },
-	["VeinCopperWallShort_Crack"] = { size = Vector3.new(4.172, 1.793, 2.027), centre = Vector3.new(-0.397, 0.534, -0.412) },
+	["VeinCopperWallShort_Crack"] = { size = Vector3.new(3.679, 1.72, 2.134), centre = Vector3.new(-0.782, 0.969, -0.331) },
 	["VeinCopperWallShort_Glow"] = { size = Vector3.new(0.702, 2.256, 0.217), centre = Vector3.new(0.208, 0.155, 0.362) },
-	["VeinCopperWallShort_Loose"] = { size = Vector3.new(1.322, 1.334, 1.319), centre = Vector3.new(-0.52, 1.781, -0.548) },
-	["VeinCopperWallShort_Reach"] = { size = Vector3.new(4.817, 2.264, 3.704), centre = Vector3.new(-0.226, 0.808, 0.339) },
+	["VeinCopperWallShort_Loose"] = { size = Vector3.new(1.25, 1.11, 1.192), centre = Vector3.new(-0.62, 1.744, -0.649) },
+	["VeinCopperWallShort_Reach"] = { size = Vector3.new(3.688, 1.888, 3.612), centre = Vector3.new(-0.782, 1.053, 0.408) },
 	["VeinCopperWall_A"] = { size = Vector3.new(2.452, 1.447, 1.361), centre = Vector3.new(3.191, 0.959, -0.51) },
 	["VeinCopperWall_B"] = { size = Vector3.new(3.139, 2.196, 1.649), centre = Vector3.new(0.546, 0.451, -0.513) },
 	["VeinCopperWall_Broken"] = { size = Vector3.new(9.825, 5.555, 3.339), centre = Vector3.new(0.065, 0.115, 0.973) },
 	["VeinCopperWall_C"] = { size = Vector3.new(3.193, 1.967, 1.332), centre = Vector3.new(-2.67, -0.717, -0.445) },
-	["VeinCopperWall_Crack"] = { size = Vector3.new(6.87, 2.305, 2.875), centre = Vector3.new(-0.818, 0.97, 0.033) },
+	["VeinCopperWall_Crack"] = { size = Vector3.new(6.377, 1.788, 2.119), centre = Vector3.new(-1.391, 0.98, -0.314) },
 	["VeinCopperWall_Glow"] = { size = Vector3.new(1.946, 1.579, 0.22), centre = Vector3.new(0.394, 0.01, 0.347) },
-	["VeinCopperWall_Loose"] = { size = Vector3.new(1.208, 1.148, 0.895), centre = Vector3.new(2.704, 0.945, -0.493) },
-	["VeinCopperWall_Reach"] = { size = Vector3.new(7.286, 2.461, 3.8), centre = Vector3.new(-1.196, 1.26, 0.472) },
+	["VeinCopperWall_Loose"] = { size = Vector3.new(1.196, 0.921, 1.174), centre = Vector3.new(2.727, 1.069, -0.622) },
+	["VeinCopperWall_Reach"] = { size = Vector3.new(6.336, 2.409, 4.003), centre = Vector3.new(-1.412, 1.29, 0.628) },
 	["VeinCopper_A"] = { size = Vector3.new(3.432, 5.599, 2.112), centre = Vector3.new(-0.374, 3.16, -0.46) },
 	["VeinCopper_B"] = { size = Vector3.new(4.136, 4.247, 2.258), centre = Vector3.new(2.074, 2.134, -0.548) },
 	["VeinCopper_Broken"] = { size = Vector3.new(7.582, 2.778, 5.393), centre = Vector3.new(-0.063, 0.468, -0.136) },
 	["VeinCopper_C"] = { size = Vector3.new(4.324, 4.399, 2.563), centre = Vector3.new(-2.081, 2.263, -0.887) },
-	["VeinCopper_Crack"] = { size = Vector3.new(7.68, 2.649, 4.441), centre = Vector3.new(-0.084, 0.843, -0.208) },
+	["VeinCopper_Crack"] = { size = Vector3.new(7.642, 2.059, 4.156), centre = Vector3.new(-0.074, 1.105, 0.271) },
 	["VeinCopper_Glow"] = { size = Vector3.new(0.295, 0.617, 0.294), centre = Vector3.new(-0.025, 0.735, 0.756) },
-	["VeinCopper_Loose"] = { size = Vector3.new(2.423, 3.013, 0.811), centre = Vector3.new(-0.597, 3.097, -0.032) },
-	["VeinCopper_Reach"] = { size = Vector3.new(7.745, 2.656, 4.38), centre = Vector3.new(-0.096, 1.067, -0.02) },
+	["VeinCopper_Loose"] = { size = Vector3.new(0.356, 0.85, 0.373), centre = Vector3.new(-0.417, 3.465, -0.487) },
+	["VeinCopper_Reach"] = { size = Vector3.new(7.66, 2.405, 4.285), centre = Vector3.new(-0.048, 1.193, 0.217) },
 	["VeinCrack"] = { size = Vector3.new(2, 2, 0), centre = Vector3.new(0, 1, 0) },
 	["VeinDiamond"] = { size = Vector3.new(11.278, 7.332, 8.472), centre = Vector3.new(-0.06, 1.819, 0.486) },
 	["VeinDiamond_A"] = { size = Vector3.new(5.851, 11.356, 5.862), centre = Vector3.new(-0.1, 5.9, 0.4) },
 	["VeinDiamond_B"] = { size = Vector3.new(3.748, 6.835, 3.956), centre = Vector3.new(2.348, 3.54, -0.769) },
 	["VeinDiamond_Broken"] = { size = Vector3.new(11.278, 4.298, 8.416), centre = Vector3.new(-0.06, 0.302, 0.458) },
 	["VeinDiamond_C"] = { size = Vector3.new(4.607, 5.982, 4.046), centre = Vector3.new(-2.712, 3.117, -0.908) },
-	["VeinDiamond_Crack"] = { size = Vector3.new(8.504, 4.042, 8.198), centre = Vector3.new(-1.466, 1.805, 0.618) },
+	["VeinDiamond_Crack"] = { size = Vector3.new(8.383, 3.921, 3.705), centre = Vector3.new(-1.514, 1.913, 2.366) },
 	["VeinDiamond_Glow"] = { size = Vector3.new(1.483, 1.387, 1.03), centre = Vector3.new(-0.075, 0.615, 0.487) },
-	["VeinDiamond_Loose"] = { size = Vector3.new(5.666, 9.447, 5.092), centre = Vector3.new(0.028, 5.169, 0.801) },
-	["VeinDiamond_Reach"] = { size = Vector3.new(9.601, 4.725, 8.335), centre = Vector3.new(-0.95, 1.524, 0.551) },
+	["VeinDiamond_Loose"] = { size = Vector3.new(4.434, 7.979, 5.877), centre = Vector3.new(0.621, 4.308, 0.351) },
+	["VeinDiamond_Reach"] = { size = Vector3.new(8.411, 5.897, 4.365), centre = Vector3.new(-1.517, 2.575, 2.605) },
 	["VeinEmerald"] = { size = Vector3.new(11.147, 5.213, 7.034), centre = Vector3.new(-0.055, 1.118, 0.417) },
 	["VeinEmerald_A"] = { size = Vector3.new(3.151, 4.887, 3.245), centre = Vector3.new(-1.123, 6.649, -0.548) },
 	["VeinEmerald_B"] = { size = Vector3.new(7.332, 9.244, 5.706), centre = Vector3.new(1.447, 3.98, -0.323) },
 	["VeinEmerald_Broken"] = { size = Vector3.new(11.147, 4.272, 6.957), centre = Vector3.new(-0.055, 0.647, 0.023) },
 	["VeinEmerald_C"] = { size = Vector3.new(6.931, 5.997, 4.601), centre = Vector3.new(-1.839, 2.367, -1.307) },
-	["VeinEmerald_Crack"] = { size = Vector3.new(5.018, 5.94, 5.1), centre = Vector3.new(-0.213, 2.509, 0.868) },
+	["VeinEmerald_Crack"] = { size = Vector3.new(4.26, 4.763, 5.506), centre = Vector3.new(0.321, 2.622, 1.004) },
 	["VeinEmerald_Glow"] = { size = Vector3.new(0.445, 0.617, 0.294), centre = Vector3.new(-0.011, 0.736, -1.136) },
-	["VeinEmerald_Loose"] = { size = Vector3.new(3.145, 3.908, 3.109), centre = Vector3.new(-1.097, 7.088, -0.538) },
-	["VeinEmerald_Reach"] = { size = Vector3.new(6.793, 9.198, 6.631), centre = Vector3.new(0.275, 3.977, 0.664) },
+	["VeinEmerald_Loose"] = { size = Vector3.new(3.034, 4.261, 3.026), centre = Vector3.new(-1.063, 6.954, -0.55) },
+	["VeinEmerald_Reach"] = { size = Vector3.new(6.519, 8.446, 6.267), centre = Vector3.new(1.445, 4.303, 0.732) },
 	["VeinGlacialObsidian"] = { size = Vector3.new(18.026, 9, 9.226), centre = Vector3.new(-0.44, 1.638, -0.684) },
 	["VeinGlacialObsidian_A"] = { size = Vector3.new(12.626, 17.623, 4.845), centre = Vector3.new(1.867, 8.167, 1.377) },
 	["VeinGlacialObsidian_B"] = { size = Vector3.new(12.478, 13.367, 4.374), centre = Vector3.new(-1.334, 6.227, -0.437) },
 	["VeinGlacialObsidian_Broken"] = { size = Vector3.new(17.559, 6.341, 9.185), centre = Vector3.new(-0.206, 0.309, -0.704) },
 	["VeinGlacialObsidian_C"] = { size = Vector3.new(16.514, 7.635, 5.768), centre = Vector3.new(-0.458, 3.055, -2.996) },
-	["VeinGlacialObsidian_Crack"] = { size = Vector3.new(18.092, 5.666, 4.622), centre = Vector3.new(-0.416, 2.144, 1.602) },
+	["VeinGlacialObsidian_Crack"] = { size = Vector3.new(17.915, 5.205, 4.612), centre = Vector3.new(-0.376, 2.686, 1.666) },
 	["VeinGlacialObsidian_Glow"] = { size = Vector3.new(2.576, 1.065, 0.943), centre = Vector3.new(-0.288, 0.239, -0.305) },
-	["VeinGlacialObsidian_Loose"] = { size = Vector3.new(9.618, 10.642, 3.438), centre = Vector3.new(3.368, 8.877, 1.286) },
-	["VeinGlacialObsidian_Reach"] = { size = Vector3.new(18.31, 10.976, 5.398), centre = Vector3.new(-0.452, 4.13, 1.249) },
+	["VeinGlacialObsidian_Loose"] = { size = Vector3.new(7.072, 10.357, 3.635), centre = Vector3.new(4.677, 8.136, 1.235) },
+	["VeinGlacialObsidian_Reach"] = { size = Vector3.new(17.926, 10.534, 5.194), centre = Vector3.new(-0.37, 5.35, 1.375) },
 	["VeinGold"] = { size = Vector3.new(8.005, 7.383, 5.409), centre = Vector3.new(-0.079, 2.641, -0.083) },
 	["VeinGold_A"] = { size = Vector3.new(2.01, 3.257, 2.872), centre = Vector3.new(0.036, 5.371, 0.305) },
 	["VeinGold_B"] = { size = Vector3.new(3.446, 4.042, 3.26), centre = Vector3.new(0.258, 2.22, -0.018) },
 	["VeinGold_Broken"] = { size = Vector3.new(8.005, 3.275, 5.854), centre = Vector3.new(-0.079, 0.587, -0.306) },
 	["VeinGold_C"] = { size = Vector3.new(3.86, 5.022, 5.041), centre = Vector3.new(-0.669, 2.343, -0.713) },
-	["VeinGold_Crack"] = { size = Vector3.new(7.586, 5.156, 4.651), centre = Vector3.new(-0.235, 2.092, 0.267) },
+	["VeinGold_Crack"] = { size = Vector3.new(6.045, 3.992, 3.807), centre = Vector3.new(-1.125, 1.997, 0.736) },
 	["VeinGold_Glow"] = { size = Vector3.new(0.295, 0.617, 0.221), centre = Vector3.new(-0.124, 2.537, -0.46) },
-	["VeinGold_Loose"] = { size = Vector3.new(1.627, 2.508, 2.018), centre = Vector3.new(0.126, 5.697, 0.841) },
-	["VeinGold_Reach"] = { size = Vector3.new(7.628, 6.629, 4.722), centre = Vector3.new(-0.216, 3.08, 0.248) },
+	["VeinGold_Loose"] = { size = Vector3.new(1.626, 2.253, 2.849), centre = Vector3.new(0.096, 5.887, 0.301) },
+	["VeinGold_Reach"] = { size = Vector3.new(6.695, 4.978, 3.788), centre = Vector3.new(-0.798, 2.389, 0.746) },
 	["VeinIron"] = { size = Vector3.new(8.315, 4.031, 5.423), centre = Vector3.new(-0.082, 0.971, 0.81) },
 	["VeinIronWall"] = { size = Vector3.new(8.732, 5.577, 3.339), centre = Vector3.new(-0.023, 0.05, 0.973) },
 	["VeinIronWall_A"] = { size = Vector3.new(2.099, 3.826, 2.828), centre = Vector3.new(0.417, 0.538, -0.058) },
 	["VeinIronWall_B"] = { size = Vector3.new(2.213, 3.137, 2.334), centre = Vector3.new(1.694, -0.073, 0.018) },
 	["VeinIronWall_Broken"] = { size = Vector3.new(8.732, 5.577, 3.339), centre = Vector3.new(-0.023, 0.05, 0.973) },
 	["VeinIronWall_C"] = { size = Vector3.new(2.789, 3.415, 2.329), centre = Vector3.new(-1.106, -0.039, 0.089) },
-	["VeinIronWall_Crack"] = { size = Vector3.new(6.474, 2.594, 2.036), centre = Vector3.new(0.141, 0.381, -0.11) },
+	["VeinIronWall_Crack"] = { size = Vector3.new(5.661, 1.546, 2.045), centre = Vector3.new(0.851, 0.89, -0.078) },
 	["VeinIronWall_Glow"] = { size = Vector3.new(1.409, 1.387, 0.216), centre = Vector3.new(0.001, 0.025, 0.298) },
-	["VeinIronWall_Loose"] = { size = Vector3.new(1.16, 1.585, 2.689), centre = Vector3.new(0.876, 1.015, -0.159) },
-	["VeinIronWall_Reach"] = { size = Vector3.new(7.862, 3.431, 3.409), centre = Vector3.new(0.326, 0.284, 0.617) },
+	["VeinIronWall_Loose"] = { size = Vector3.new(1.44, 2.079, 2.617), centre = Vector3.new(0.388, 1.362, -0.242) },
+	["VeinIronWall_Reach"] = { size = Vector3.new(6.549, 1.567, 2.662), centre = Vector3.new(1.113, 0.888, 0.236) },
 	["VeinIron_A"] = { size = Vector3.new(5.292, 3.306, 3.737), centre = Vector3.new(0.65, 3.002, 0.738) },
 	["VeinIron_B"] = { size = Vector3.new(5.427, 3.852, 5.205), centre = Vector3.new(0.872, 1.437, -0.303) },
 	["VeinIron_Broken"] = { size = Vector3.new(8.315, 3.354, 6.395), centre = Vector3.new(-0.082, 0.503, 0.324) },
 	["VeinIron_C"] = { size = Vector3.new(3.895, 5.242, 4.738), centre = Vector3.new(-1.492, 1.447, -0.345) },
-	["VeinIron_Crack"] = { size = Vector3.new(5.678, 3.184, 5.117), centre = Vector3.new(-0.069, 1.653, 0.711) },
+	["VeinIron_Crack"] = { size = Vector3.new(6.391, 2.573, 4.631), centre = Vector3.new(0.9, 1.75, 0.489) },
 	["VeinIron_Glow"] = { size = Vector3.new(0.221, 0.462, 0.221), centre = Vector3.new(-0.218, 1.538, -0.045) },
-	["VeinIron_Loose"] = { size = Vector3.new(5.332, 2.197, 3.658), centre = Vector3.new(0.627, 3.26, 0.718) },
-	["VeinIron_Reach"] = { size = Vector3.new(6.306, 3.844, 5.436), centre = Vector3.new(0.246, 1.683, 0.87) },
+	["VeinIron_Loose"] = { size = Vector3.new(5.15, 2.152, 3.632), centre = Vector3.new(0.61, 3.581, 0.766) },
+	["VeinIron_Reach"] = { size = Vector3.new(8.328, 3.975, 4.758), centre = Vector3.new(-0.053, 2.075, 0.552) },
 	["VeinLead"] = { size = Vector3.new(8.207, 4.497, 5.485), centre = Vector3.new(-0.072, 1.121, 0.199) },
 	["VeinLead_A"] = { size = Vector3.new(4.581, 4.739, 4.22), centre = Vector3.new(0.266, 3.717, 0.201) },
 	["VeinLead_B"] = { size = Vector3.new(4.084, 3.892, 4.869), centre = Vector3.new(1.899, 1.613, -0.48) },
 	["VeinLead_Broken"] = { size = Vector3.new(8.207, 3.18, 6.098), centre = Vector3.new(-0.072, 0.462, -0.108) },
 	["VeinLead_C"] = { size = Vector3.new(5.221, 4.773, 5.224), centre = Vector3.new(-1.482, 2.022, -0.545) },
-	["VeinLead_Crack"] = { size = Vector3.new(7.081, 4.178, 4.994), centre = Vector3.new(-0.672, 1.834, 0.214) },
+	["VeinLead_Crack"] = { size = Vector3.new(6.971, 3.042, 5.549), centre = Vector3.new(-0.704, 1.551, -0.145) },
 	["VeinLead_Glow"] = { size = Vector3.new(0.295, 0.617, 0.221), centre = Vector3.new(-0.124, 2.137, -0.66) },
-	["VeinLead_Loose"] = { size = Vector3.new(4.317, 3.676, 3.923), centre = Vector3.new(0.188, 3.962, 0.063) },
-	["VeinLead_Reach"] = { size = Vector3.new(8.091, 4.708, 5.172), centre = Vector3.new(-0.165, 1.904, 0.247) },
+	["VeinLead_Loose"] = { size = Vector3.new(4.45, 3.565, 3.675), centre = Vector3.new(0.209, 4.15, 0.091) },
+	["VeinLead_Reach"] = { size = Vector3.new(7.578, 3.175, 5.627), centre = Vector3.new(-0.459, 1.725, -0.092) },
 	["VeinMithral"] = { size = Vector3.new(14.297, 9.586, 9.369), centre = Vector3.new(-0.27, 2.285, 0.282) },
 	["VeinMithral_A"] = { size = Vector3.new(7.942, 12.48, 1.433), centre = Vector3.new(-2.351, 5.165, 0.671) },
 	["VeinMithral_B"] = { size = Vector3.new(4.747, 10.441, 2.738), centre = Vector3.new(2.431, 4.169, -0.09) },
 	["VeinMithral_Broken"] = { size = Vector3.new(13.927, 5.665, 9.369), centre = Vector3.new(-0.085, 0.325, 0.282) },
 	["VeinMithral_C"] = { size = Vector3.new(8.205, 6.944, 2.767), centre = Vector3.new(-3.972, 2.785, -0.788) },
-	["VeinMithral_Crack"] = { size = Vector3.new(11.633, 5.78, 6.693), centre = Vector3.new(-1.585, 2.066, 1.486) },
+	["VeinMithral_Crack"] = { size = Vector3.new(10.684, 3.77, 6.01), centre = Vector3.new(-1.858, 2.082, 1.395) },
 	["VeinMithral_Glow"] = { size = Vector3.new(2.29, 1.217, 0.943), centre = Vector3.new(-0.099, 0.45, 0.104) },
-	["VeinMithral_Loose"] = { size = Vector3.new(4.303, 8.166, 0.884), centre = Vector3.new(-0.536, 4.873, 0.723) },
-	["VeinMithral_Reach"] = { size = Vector3.new(12.196, 8.79, 6.743), centre = Vector3.new(-1.381, 2.809, 1.625) },
+	["VeinMithral_Loose"] = { size = Vector3.new(2.795, 5.936, 0.802), centre = Vector3.new(-0.252, 3.53, 0.799) },
+	["VeinMithral_Reach"] = { size = Vector3.new(11.22, 7.067, 6.44), centre = Vector3.new(-1.824, 3.548, 1.612) },
 	["VeinObsidian"] = { size = Vector3.new(9.01, 4.176, 6.314), centre = Vector3.new(-0.051, 0.689, 0.202) },
 	["VeinObsidian_A"] = { size = Vector3.new(5.21, 4.597, 4.178), centre = Vector3.new(-0.313, 5.529, 0.516) },
 	["VeinObsidian_B"] = { size = Vector3.new(6.602, 6.42, 4.925), centre = Vector3.new(0.457, 2.557, 0.283) },
 	["VeinObsidian_Broken"] = { size = Vector3.new(9.01, 3.339, 6.883), centre = Vector3.new(-0.051, 0.27, -0.082) },
 	["VeinObsidian_C"] = { size = Vector3.new(5.45, 2.376, 3.023), centre = Vector3.new(-1.111, 0.799, -2.012) },
-	["VeinObsidian_Crack"] = { size = Vector3.new(5.83, 4.603, 4.862), centre = Vector3.new(-0.006, 2.433, 0.763) },
+	["VeinObsidian_Crack"] = { size = Vector3.new(5.564, 4.4, 4.652), centre = Vector3.new(-0.095, 2.431, 0.754) },
 	["VeinObsidian_Glow"] = { size = Vector3.new(0.292, 0.603, 0.261), centre = Vector3.new(0.006, 1.556, 0.954) },
-	["VeinObsidian_Loose"] = { size = Vector3.new(2.948, 3.87, 3.583), centre = Vector3.new(-1.355, 5.822, 0.689) },
-	["VeinObsidian_Reach"] = { size = Vector3.new(6.58, 5.7, 4.993), centre = Vector3.new(0.127, 2.892, 0.821) },
+	["VeinObsidian_Loose"] = { size = Vector3.new(3.522, 3.603, 3.985), centre = Vector3.new(-0.824, 6.104, 0.464) },
+	["VeinObsidian_Reach"] = { size = Vector3.new(5.577, 5.479, 4.799), centre = Vector3.new(-0.089, 2.865, 0.808) },
 	["VeinPlatinum"] = { size = Vector3.new(10.491, 8.633, 8.237), centre = Vector3.new(-0.005, 2.163, 0.529) },
 	["VeinPlatinum_A"] = { size = Vector3.new(7.243, 11.99, 5.96), centre = Vector3.new(0.098, 4.721, 2.572) },
 	["VeinPlatinum_B"] = { size = Vector3.new(6.001, 7.342, 5.053), centre = Vector3.new(2.343, 2.238, -0.449) },
 	["VeinPlatinum_Broken"] = { size = Vector3.new(10.93, 5.043, 8.94), centre = Vector3.new(-0.122, 0.367, 0.494) },
 	["VeinPlatinum_C"] = { size = Vector3.new(6.088, 5.497, 5.572), centre = Vector3.new(-2.547, 1.358, -1.19) },
-	["VeinPlatinum_Crack"] = { size = Vector3.new(8.88, 5.024, 7.986), centre = Vector3.new(-0.91, 1.631, 0.509) },
+	["VeinPlatinum_Crack"] = { size = Vector3.new(8.518, 3.649, 7.289), centre = Vector3.new(-1.051, 1.918, 0.849) },
 	["VeinPlatinum_Glow"] = { size = Vector3.new(1.631, 0.925, 0.735), centre = Vector3.new(-0.041, 0.429, -0.616) },
-	["VeinPlatinum_Loose"] = { size = Vector3.new(6.794, 8.875, 4.415), centre = Vector3.new(-0.017, 4.719, 2.302) },
-	["VeinPlatinum_Reach"] = { size = Vector3.new(9.435, 6.486, 8.111), centre = Vector3.new(-0.768, 2.025, 0.569) },
+	["VeinPlatinum_Loose"] = { size = Vector3.new(6.836, 8.762, 5.38), centre = Vector3.new(0.076, 4.803, 2.752) },
+	["VeinPlatinum_Reach"] = { size = Vector3.new(8.122, 5.002, 8.263), centre = Vector3.new(-1.565, 2.493, 0.368) },
 	["VeinRuby"] = { size = Vector3.new(8.87, 8.527, 6.319), centre = Vector3.new(0.053, 3.482, 0.309) },
 	["VeinRuby_A"] = { size = Vector3.new(3.737, 3.835, 3.483), centre = Vector3.new(-0.535, 5.681, -0.724) },
 	["VeinRuby_B"] = { size = Vector3.new(4.89, 6.629, 3.927), centre = Vector3.new(1.508, 3.222, -0.79) },
 	["VeinRuby_Broken"] = { size = Vector3.new(8.87, 3.102, 7.059), centre = Vector3.new(0.053, 0.769, -0.312) },
 	["VeinRuby_C"] = { size = Vector3.new(6.285, 6.191, 5.179), centre = Vector3.new(-1.006, 2.51, -1.251) },
-	["VeinRuby_Crack"] = { size = Vector3.new(7.823, 5.098, 6.167), centre = Vector3.new(-0.104, 2.795, 0.239) },
+	["VeinRuby_Crack"] = { size = Vector3.new(7.402, 4.976, 6.278), centre = Vector3.new(-0.259, 2.754, 0.3) },
 	["VeinRuby_Glow"] = { size = Vector3.new(0.295, 0.617, 0.294), centre = Vector3.new(-0.025, 1.635, -0.944) },
-	["VeinRuby_Loose"] = { size = Vector3.new(3.593, 2.849, 2.401), centre = Vector3.new(-0.554, 6.056, -1.307) },
-	["VeinRuby_Reach"] = { size = Vector3.new(8.064, 7.168, 6.497), centre = Vector3.new(-0.164, 3.727, 0.278) },
+	["VeinRuby_Loose"] = { size = Vector3.new(3.427, 2.909, 1.956), centre = Vector3.new(-0.559, 5.752, -1.476) },
+	["VeinRuby_Reach"] = { size = Vector3.new(7.462, 6.576, 6.347), centre = Vector3.new(-0.23, 3.435, 0.335) },
 	["VeinSapphire"] = { size = Vector3.new(8.356, 4.176, 5.342), centre = Vector3.new(-0.255, 0.789, 0.088) },
 	["VeinSapphire_A"] = { size = Vector3.new(3.585, 4.601, 3.791), centre = Vector3.new(-1.285, 6.912, -0.514) },
 	["VeinSapphire_B"] = { size = Vector3.new(8.065, 6.614, 4.955), centre = Vector3.new(1.016, 2.743, -0.641) },
 	["VeinSapphire_Broken"] = { size = Vector3.new(8.356, 3.411, 6.995), centre = Vector3.new(-0.255, 0.406, -0.224) },
 	["VeinSapphire_C"] = { size = Vector3.new(5.728, 4.336, 4.553), centre = Vector3.new(-2.334, 1.845, -1.445) },
-	["VeinSapphire_Crack"] = { size = Vector3.new(8.511, 4.243, 3.853), centre = Vector3.new(0.696, 2.711, -0.301) },
+	["VeinSapphire_Crack"] = { size = Vector3.new(4.229, 4.866, 4.916), centre = Vector3.new(-0.552, 2.88, 0.144) },
 	["VeinSapphire_Glow"] = { size = Vector3.new(0.445, 0.617, 0.294), centre = Vector3.new(-0.011, 0.636, -1.236) },
-	["VeinSapphire_Loose"] = { size = Vector3.new(3.415, 3.881, 3.406), centre = Vector3.new(-1.218, 7.124, -0.678) },
-	["VeinSapphire_Reach"] = { size = Vector3.new(9.431, 5.797, 4.644), centre = Vector3.new(0.389, 3.14, 0.006) },
+	["VeinSapphire_Loose"] = { size = Vector3.new(3.684, 3.929, 2.918), centre = Vector3.new(-1.283, 6.971, -0.834) },
+	["VeinSapphire_Reach"] = { size = Vector3.new(4.691, 5.497, 5.067), centre = Vector3.new(-0.724, 2.934, 0.207) },
 	["VeinSilver"] = { size = Vector3.new(7.618, 4.143, 5.784), centre = Vector3.new(-0.112, 0.814, 0.13) },
 	["VeinSilver_A"] = { size = Vector3.new(3.418, 5.832, 3.228), centre = Vector3.new(-1.117, 3.635, -0.874) },
 	["VeinSilver_B"] = { size = Vector3.new(4.891, 4.862, 3.461), centre = Vector3.new(1.44, 2.984, -1.002) },
 	["VeinSilver_Broken"] = { size = Vector3.new(7.618, 3.556, 5.845), centre = Vector3.new(-0.112, 0.521, 0.1) },
 	["VeinSilver_C"] = { size = Vector3.new(4.493, 6.199, 3.752), centre = Vector3.new(-2.101, 3.746, 0.165) },
-	["VeinSilver_Crack"] = { size = Vector3.new(7.585, 2.124, 5.395), centre = Vector3.new(-0.155, 0.564, 0.413) },
+	["VeinSilver_Crack"] = { size = Vector3.new(7.531, 1.872, 4.755), centre = Vector3.new(-0.176, 0.608, 0.538) },
 	["VeinSilver_Glow"] = { size = Vector3.new(0.443, 0.617, 0.368), centre = Vector3.new(-0.037, 0.935, -0.042) },
-	["VeinSilver_Loose"] = { size = Vector3.new(1.171, 3.398, 1.095), centre = Vector3.new(-0.088, 3.855, 0.003) },
-	["VeinSilver_Reach"] = { size = Vector3.new(7.683, 3.094, 5.145), centre = Vector3.new(-0.101, 0.827, 0.529) },
+	["VeinSilver_Loose"] = { size = Vector3.new(1.865, 4.235, 1.155), centre = Vector3.new(-0.373, 4.285, -0.015) },
+	["VeinSilver_Reach"] = { size = Vector3.new(7.6, 2.64, 4.628), centre = Vector3.new(-0.115, 1.116, 0.605) },
 	["Workbench"] = { size = Vector3.new(5.609, 4.157, 3.965), centre = Vector3.new(-0.065, 1.962, -0.497) },
 }
 -- the meshes: from the imported pack models in workspace, seated by their measured middle
@@ -984,6 +984,8 @@ function WorkplaceModels.vein(model: Model, rock: BasePart, oreId: string, origi
 	if wall or kind then -- chips and fallen pieces lie on the ground below, not in the air
 		local ground = workspace:Raycast((origin * CFrame.new(0, 0, -CFG.WallOut - 1)).Position, Vector3.yAxis * -20)
 		if ground then model:SetAttribute("Floor", ground.Position.Y) end
+	else
+		model:SetAttribute("Floor", origin.Position.Y) -- the rock itself reaches below the ground
 	end
 	local glow = CFG.VeinGlow[kind or oreId]
 	local light: BasePart?
@@ -1030,32 +1032,32 @@ local TweenService = game:GetService("TweenService")
 
 local VeinLook = {}
 
-type Ore = { chip: string, color: string, lip: string, dust: string, heat: number, spark: string? }
+type Ore = { chip: string, color: string, lip: string, core: string?, dust: string, heat: number, spark: string? }
 type Level = { chips: number, dust: number, sparks: number, lamp: boolean, motes: number, burst: number }
 
 VeinLook.CFG = {
 	Dim = { [0] = 0.72, [1] = 0.55, [2] = 0.25, [3] = 0 } :: { [number]: number }, -- how far the light in the gap is turned down at each stage
 	Fire = { [0] = 1, [1] = 1.3, [2] = 2.4, [3] = 3.6 } :: { [number]: number }, -- how strongly the light in the foot shines through ore and stone (EmissiveStrength)
-	-- How each ore breaks. chip = the shape that flies off, as the mineral really splits; lip = the fresh, crushed edge of a crack;
+	-- How each ore breaks. chip = the shape that flies off, as the mineral really splits; lip = the fresh wall inside a crack; core = its light, where that is not the ore's own;
 	-- dust = the rock it stands in; heat = how much light the cracks let out (0: none; gold never glows, that is holy magic's); spark = "Metal", "Glass" or nothing.
 	Ore = {
-		Coal = { chip = "Slab", color = "#1c1b20", lip = "#9c9ca6", dust = "#5a554f", heat = 0 },
-		Copper = { chip = "Shard", color = "#c8682f", lip = "#e79a68", dust = "#5d625c", heat = 0, spark = "Metal" },
-		Iron = { chip = "Needle", color = "#7a3328", lip = "#cf8d72", dust = "#7c4a36", heat = 0, spark = "Metal" },
+		Coal = { chip = "Slab", color = "#1c1b20", lip = "#55504c", dust = "#5a554f", heat = 0 },
+		Copper = { chip = "Shard", color = "#c8682f", lip = "#a8663e", dust = "#5d625c", heat = 0, spark = "Metal" },
+		Iron = { chip = "Needle", color = "#7a3328", lip = "#9c6650", dust = "#7c4a36", heat = 0, spark = "Metal" },
 		Lead = { chip = "Cube", color = "#7f8ba2", lip = "#d2dcf0", dust = "#8f897c", heat = 0, spark = "Metal" },
-		Silver = { chip = "Cube", color = "#e6e0d2", lip = "#f4f6fb", dust = "#b9b1a0", heat = 0, spark = "Metal" },
-		ColdIron = { chip = "Slab", color = "#5c6f82", lip = "#bcd0e2", dust = "#55565c", heat = 0.5, spark = "Metal" },
-		Gold = { chip = "Shard", color = "#e9e4da", lip = "#f2c14e", dust = "#c9c1b2", heat = 0, spark = "Metal" },
-		Amethyst = { chip = "Needle", color = "#8c5fd6", lip = "#d3bdf0", dust = "#77716f", heat = 1, spark = "Glass" },
-		Sapphire = { chip = "Slab", color = "#2458c8", lip = "#a8c4ff", dust = "#c4c0b8", heat = 1, spark = "Glass" },
-		Obsidian = { chip = "Shard", color = "#15121b", lip = "#8f86a4", dust = "#7b7874", heat = 0.8, spark = "Glass" },
-		Emerald = { chip = "Needle", color = "#128a4c", lip = "#a4e8c0", dust = "#5b5c60", heat = 1, spark = "Glass" },
-		Ruby = { chip = "Slab", color = "#a8143f", lip = "#e59aae", dust = "#5f7f62", heat = 1, spark = "Glass" },
+		Silver = { chip = "Cube", color = "#e6e0d2", lip = "#8f8778", dust = "#b9b1a0", heat = 0, spark = "Metal" },
+		ColdIron = { chip = "Slab", color = "#5c6f82", lip = "#8fa2b4", dust = "#55565c", heat = 0.4, spark = "Metal" },
+		Gold = { chip = "Shard", color = "#e9e4da", lip = "#8d6c30", dust = "#c9c1b2", heat = 0, spark = "Metal" },
+		Amethyst = { chip = "Needle", color = "#8c5fd6", lip = "#7d6a9a", dust = "#77716f", heat = 0.6, spark = "Glass" },
+		Sapphire = { chip = "Slab", color = "#2458c8", lip = "#3a62b4", dust = "#c4c0b8", heat = 0.6, spark = "Glass" },
+		Obsidian = { chip = "Shard", color = "#15121b", lip = "#3a3346", dust = "#7b7874", heat = 0.4, spark = "Glass" },
+		Emerald = { chip = "Needle", color = "#128a4c", lip = "#2c7f55", dust = "#5b5c60", heat = 0.6, spark = "Glass" },
+		Ruby = { chip = "Slab", color = "#a8143f", lip = "#4a1a24", core = "#ff9a78", dust = "#5f7f62", heat = 0.3, spark = "Glass" },
 		Platinum = { chip = "Shard", color = "#cfd4da", lip = "#8f98a4", dust = "#66666c", heat = 0.6, spark = "Metal" },
-		Diamond = { chip = "Shard", color = "#cdeefa", lip = "#7ea8bc", dust = "#55585e", heat = 1, spark = "Glass" },
-		Mithral = { chip = "Shard", color = "#a9d3e2", lip = "#6e98ad", dust = "#5a6470", heat = 1, spark = "Metal" },
-		Adamante = { chip = "Slab", color = "#2f7f5c", lip = "#9fd8b8", dust = "#4c524e", heat = 1, spark = "Metal" },
-		GlacialObsidian = { chip = "Shard", color = "#1d4a66", lip = "#b4dcf4", dust = "#8fa3ae", heat = 1, spark = "Glass" },
+		Diamond = { chip = "Shard", color = "#cdeefa", lip = "#5f8698", dust = "#55585e", heat = 0.7, spark = "Glass" },
+		Mithral = { chip = "Shard", color = "#a9d3e2", lip = "#567a8c", dust = "#5a6470", heat = 0.7, spark = "Metal" },
+		Adamante = { chip = "Slab", color = "#2f7f5c", lip = "#4c8f70", dust = "#4c524e", heat = 0.7, spark = "Metal" },
+		GlacialObsidian = { chip = "Shard", color = "#1d4a66", lip = "#5a8ba6", dust = "#8fa3ae", heat = 0.6, spark = "Glass" },
 	} :: { [string]: Ore },
 	Shapes = { -- one part each, as thick, wide and long as the piece breaks
 		Slab = { wedge = false, size = Vector3.new(0.6, 0.18, 0.48) },
@@ -1064,8 +1066,8 @@ VeinLook.CFG = {
 		Shard = { wedge = true, size = Vector3.new(0.13, 0.4, 0.56) },
 	} :: { [string]: { wedge: boolean, size: Vector3 } },
 	Seen = 0.02, -- a crack's Transparency: from here on Roblox blends its soft edges
-	Heat = { [0] = 0, [1] = 0, [2] = 45, [3] = 100 } :: { [number]: number }, -- EmissiveStrength inside the cracks, times the ore's heat; high because the gap itself is painted dark
-	HeatBlow = 90, -- added by a good blow, gone again after BlowFade
+	Heat = { [0] = 0, [1] = 0, [2] = 30, [3] = 60 } :: { [number]: number }, -- EmissiveStrength inside the cracks, times the ore's heat; high because the gap itself is painted dark
+	HeatBlow = 60, -- added by a good blow, gone again after BlowFade
 	BlowFade = 0.35,
 	Quality = { -- by the player's Quality: chips and particles of one blow, and how much more the burst throws
 		[0] = { chips = 2, dust = 0, sparks = 0, lamp = false, motes = 0, burst = 2 },
@@ -1081,7 +1083,7 @@ VeinLook.CFG = {
 	FallOut = 0.55, -- how far from the vein it lands, as a share of its distance from the middle, plus its own width
 	Lie = 2.5, -- seconds it lies there
 	Fade = 0.5,
-	Fly = 0.5, FlyOut = 5, FlyUp = 2.4, -- the burst
+	Roll = 0.9, RollOut = 3.4, RollUp = 1.6, RollRest = 0.5, -- the burst: heavy pieces tip out, drop and roll this many seconds, lie a moment and fade; only chips and dust fly
 	Flash = 0.12, -- seconds the light burns white in the burst
 	FlashLight = 9, FlashRange = 26, -- the lamp that goes off with it
 	Star = 0.75, -- the star of light, as a share of the vein's width
@@ -1112,7 +1114,7 @@ local function stateOf(vein: Instance): State
 				local skin = d:FindFirstChildOfClass("SurfaceAppearance")
 				if CRACKS[piece] then
 					if skin then
-						skin.Color, skin.EmissiveTint, skin.EmissiveStrength = Color3.fromHex(ore.lip), vein:GetAttribute("Shine") :: Color3, 0
+						skin.Color, skin.EmissiveTint, skin.EmissiveStrength = Color3.fromHex(ore.lip), (if ore.core then Color3.fromHex(ore.core) else vein:GetAttribute("Shine") :: Color3), 0
 						table.insert(cracks, skin)
 					end
 				elseif skin and vein:GetAttribute("Fire") then
@@ -1180,6 +1182,7 @@ local pools: { [boolean]: { BasePart } } = { [true] = {}, [false] = {} }
 local taken: { [boolean]: number } = { [true] = 0, [false] = 0 }
 local flying: { Chip } = {}
 local falling: { [State]: { a: Home, loose: Home?, to: CFrame, born: number } } = {}
+local rolling: { [Home]: { out: Vector3, floor: number, born: number } } = {}
 local blows: { [State]: number } = {}
 local loop: RBXScriptConnection?
 
@@ -1277,6 +1280,15 @@ local function frame(dt: number)
 		if f.loose then f.loose.part.CFrame = cf * f.a.cf:ToObjectSpace(f.loose.cf) end -- the cracks go down with their piece
 		if t >= 1 then falling[s] = nil end
 	end
+	for home, r in pairs(rolling) do
+		local t = math.min((now - r.born) / CFG.Roll, 1)
+		local gone = 1 - (1 - t) ^ 2 -- quick at first, then it comes to rest
+		local from = home.cf.Position
+		local fell = math.min(t / 0.6, 1) -- on the ground after six tenths, a small hop after that
+		local up = CFG.RollUp * 4 * fell * (1 - fell) * 0.5 + (r.floor - from.Y) * fell * fell + (if t > 0.6 then 0.3 * math.sin((t - 0.6) / 0.4 * math.pi) else 0)
+		home.part.CFrame = CFrame.new(from + r.out * CFG.RollOut * gone + Vector3.yAxis * up) * CFrame.fromAxisAngle(Vector3.yAxis:Cross(r.out), math.rad(150) * gone) * home.cf.Rotation
+		if t >= 1 then rolling[home] = nil end
+	end
 	for s, born in pairs(blows) do
 		local left = 1 - (now - born) / CFG.BlowFade
 		s.blow = math.max(left, 0) ^ 2
@@ -1290,10 +1302,15 @@ local function frame(dt: number)
 		lit = left > 0
 		e.lamp.Brightness, e.lamp.Enabled = e.lampPower * math.max(left, 0) ^ 2, lit
 	end
-	if loop and not lit and #flying == 0 and next(falling) == nil and next(blows) == nil then
+	if loop and not lit and #flying == 0 and next(falling) == nil and next(rolling) == nil and next(blows) == nil then
 		loop:Disconnect()
 		loop = nil
 	end
+end
+
+local function still(s: State) -- nothing of this vein moves any more
+	falling[s], blows[s] = nil, nil
+	for _, home in pairs(s.pieces) do rolling[home] = nil end
 end
 
 local function awake()
@@ -1320,7 +1337,7 @@ local function throw(s: State, at: Vector3, out: Vector3, count: number, power: 
 		for k, c in ipairs(flying) do -- a chip taken back from the pool stops its old flight
 			if c.part == p then table.remove(flying, k) break end
 		end
-		local big = rng:NextNumber(0.5, 1.25) * (0.8 + 0.2 * power)
+		local big = (if i % 5 == 1 then 1.7 elseif i % 5 < 4 then 1 else 0.5) * rng:NextNumber(0.85, 1.15) * (0.8 + 0.2 * power) -- few big ones, some middling, some crumbs
 		p.Size = shape.size * big
 		p.Color = if i % 3 == 0 then Color3.fromHex(s.ore.lip) else color -- some show the fresh side
 		p.Material = if s.ore.spark == "Glass" then Enum.Material.Glass elseif s.ore.spark == "Metal" and i % 3 == 0 then Enum.Material.Metal else Enum.Material.Slate
@@ -1453,7 +1470,7 @@ function VeinLook.hide(vein: Instance)
 	if s.gone then return end
 	s.gone, s.stage = true, 0
 	s.turn += 1
-	falling[s], blows[s] = nil, nil
+	still(s)
 	for name in pairs(s.pieces) do show(s, name, name == "Broken") end
 	motes(vein, s)
 end
@@ -1463,7 +1480,7 @@ function VeinLook.burst(vein: Instance)
 	if s.gone then return end
 	s.gone, s.stage = true, 0
 	s.turn += 1
-	falling[s], blows[s] = nil, nil
+	still(s)
 	show(s, "Stone", false)
 	for name in pairs(CRACKS) do show(s, name, false) end
 	show(s, "Broken", true)
@@ -1479,8 +1496,12 @@ function VeinLook.burst(vein: Instance)
 		local home = s.pieces[name]
 		if home and home.part.Transparency < 1 then
 			local out = outward(s, home)
-			play(home.part, CFG.Fly, { CFrame = CFrame.new(out * CFG.FlyOut + Vector3.yAxis * CFG.FlyUp) * CFrame.new(home.cf.Position) * CFrame.fromAxisAngle(Vector3.yAxis:Cross(out), math.rad(130)) * home.cf.Rotation })
-			play(home.part, CFG.Fly, { Transparency = 1 }, Enum.EasingStyle.Cubic, Enum.EasingDirection.In) -- solid while it flies, gone at the end
+			rolling[home] = { out = out, floor = s.floor + math.min(home.size.X, home.size.Y, home.size.Z) / 2, born = os.clock() }
+			awake()
+			local turn = s.turn
+			task.delay(CFG.Roll + CFG.RollRest, function()
+				if s.turn == turn then play(home.part, CFG.Fade, { Transparency = 1 }) end
+			end)
 		end
 	end
 end
@@ -1489,7 +1510,7 @@ function VeinLook.whole(vein: Instance, seconds: number?)
 	local s = stateOf(vein)
 	s.gone, s.stage, s.blow = false, 0, 0
 	s.turn += 1
-	falling[s], blows[s] = nil, nil
+	still(s)
 	local time_ = seconds or CFG.Grow
 	for name, home in pairs(s.pieces) do
 		local stays = name ~= "Broken" and not CRACKS[name]

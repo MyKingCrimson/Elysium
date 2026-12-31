@@ -216,11 +216,12 @@ do -- the five stages, played through at once: tweens land immediately
 	VL.stage(v, 1) VL.hit(v, at, true) is("Stone A B C Glow Crack - - -", "1/4")
 	assert(flying() == VL.CFG.Quality[2].chips + 1, "chips of the first blow: " .. flying())
 	assert(emitted == VL.CFG.Quality[2].dust + VL.CFG.Quality[2].sparks, "dust and glints: " .. emitted)
-	step(0.01) assert(inside("Crack") > 0.8 * VL.CFG.HeatBlow, "light jumps in the crack")
+	step(0.01) assert(inside("Crack") > 0.8 * VL.CFG.HeatBlow * VL.CFG.Ore.Sapphire.heat, "light jumps in the crack")
 	step(0.5) assert(inside("Crack") == 0, "and goes out again")
 	step(1.5) assert(flying() == 0 and not frame, "nothing may run once all is still")
 	VL.stage(v, 2) is("Stone A B C Glow - Reach Loose -", "1/2")
-	assert(inside("Reach") == VL.CFG.Heat[2] and inside("Loose") == VL.CFG.Heat[2])
+	local warm = VL.CFG.Ore.Sapphire.heat * VL.CFG.Heat[2]
+	assert(math.abs(inside("Reach") - warm) < 1e-6 and math.abs(inside("Loose") - warm) < 1e-6, "light in the cracks")
 	local ride = by.A.CFrame:ToObjectSpace(by.Loose.CFrame).Position
 	VL.stage(v, 3) is("Stone A B C Glow - Reach Loose -", "3/4, falling")
 	step(0.3) step(0.3)
@@ -246,6 +247,14 @@ do -- the five stages, played through at once: tweens land immediately
 	VL.burst(v)
 	local parts = #world:FindFirstChild("Terrain"):GetChildren()
 	assert(emitted == 2 + 3 * VL.CFG.Quality[2].dust + math.floor(2.4 * VL.CFG.Quality[2].sparks), "star, dust and glints: " .. emitted)
+	step(0.3) assert(by.B.CFrame.Position.Y < home.B.Y + 1.7 and frame, "heavy pieces drop, they do not fly")
+	step(0.4) step(0.4)
+	for _, p in { "B", "C" } do
+		local floor = by[p].CFrame.Position.Y - math.min(by[p].Size.X, by[p].Size.Y, by[p].Size.Z) / 2
+		assert(math.abs(floor - (v:GetAttribute("Floor") or 0)) < 0.02 and by[p].Transparency == 0, p .. " lies on the ground after the burst: " .. floor .. " " .. tostring(v:GetAttribute("Floor")) .. " " .. home[p].Y .. " t " .. by[p].Transparency)
+	end
+	step(2) assert(not frame, "still after the burst")
+	for _, f in delayed do f() end delayed = {}
 	is("- - - - - - - - Broken", "burst")
 	VL.hide(v) is("- - - - - - - - Broken", "still broken")
 	VL.whole(v) is("Stone A B C Glow - - - -", "grown back")

@@ -24,7 +24,7 @@ SHAPE=dict(Slab=(0,(.6,.18,.48)),Cube=(0,(.36,.34,.36)),Needle=(1,(.15,.17,.8)),
 def chips(at,out_,count,power,ground=0):
     w,sz=SHAPE[O['chip']]; side=Vector((out_.y,-out_.x,0))
     for i in range(1,count+1):
-        big=R.uniform(.5,1.25)*(.8+.2*power); s=[c*big/2 for c in sz]; age=T+R.uniform(0,.2); v=(out_*R.uniform(.35,1)+side*R.uniform(-.8,.8))*13*power; vz=11*R.uniform(.3,1)*power
+        big=(1.7 if i%5==1 else 1 if i%5<4 else .5)*R.uniform(.85,1.15)*(.8+.2*power); s=[c*big/2 for c in sz]; age=T+R.uniform(0,.2); v=(out_*R.uniform(.35,1)+side*R.uniform(-.8,.8))*13*power; vz=11*R.uniform(.3,1)*power
         p=at+side*R.uniform(-.4,.4)+v*age+Vector((0,0,vz*age-23*age*age)); p.z=max(p.z,s[1]); me=bpy.data.meshes.new('k'); x,y,z=s
         V=[(-x,-z,-y),(x,-z,-y),(x,z,-y),(-x,z,-y),(-x,-z,y),(x,-z,y),(x,z,y),(-x,z,y)]; F=[(0,1,2,3),(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)]
         if w: V=V[:4]+[(-x,z,y),(x,z,y)]; F=[(0,1,2,3),(0,1,5,4),(2,3,4,5),(0,3,4),(1,2,5)]
@@ -58,7 +58,7 @@ if 0<mo<4:
         for o in [o for o in bpy.context.selected_objects if o.type=='MESH']:
             k=o.name.split('.')[0].partition('_')[2]
             if k not in('A','Loose'): bpy.data.objects.remove(o); continue
-            o.data.materials.clear(); o.data.materials.append(v1.mat('Vein'+n,D3) if k=='A' else crackmat(n,HOT.get(n,0)*100)); o.matrix_world=Matrix.Rotation(math.radians(14),4,'Z')@o.matrix_world; keep[k]=o
+            o.data.materials.clear(); o.data.materials.append(v1.mat('Vein'+n,D3) if k=='A' else crackmat(n,HOT.get(n,0)*60)); o.matrix_world=Matrix.Rotation(math.radians(14),4,'Z')@o.matrix_world; keep[k]=o
         bpy.context.view_layer.update(); l,h=box([keep['A']]); c=Vector([(a+b)/2 for a,b in zip(l,h)]); d=Vector((c.x-mid.x,c.y-mid.y,0)); d=d.normalized() if d.length>.05 else Vector((0,-1,0)); sz=[b-a for a,b in zip(l,h)]; foot=Vector((mid.x,mid.y,0)); g=c+d*((c-foot).length*.55+sz[0]/2); g.z=min(sz[0],sz[1])/2; f=(.33/.45)**2
         q=Matrix.Translation(c.lerp(g,f))@Matrix.Rotation(math.radians(95*f),4,Vector((0,0,1)).cross(d))@Matrix.Translation(-c)
         for o in keep.values(): o.matrix_world=q@o.matrix_world
@@ -68,8 +68,8 @@ if mo==4:
     for o in [o for o in bpy.context.selected_objects if o.type=='MESH']:
         k=o.name.split('.')[0].partition('_')[2]
         if k not in('B','C'): bpy.data.objects.remove(o); continue
-        o.data.materials.clear(); m=M.copy(); m.node_tree.nodes['Principled BSDF'].inputs['Alpha'].default_value=1-(T/.5)**3; o.data.materials.append(m); o.matrix_world=Matrix.Rotation(math.radians(14),4,'Z')@o.matrix_world; bpy.context.view_layer.update(); l,h=box([o]); c=Vector([(a+b)/2 for a,b in zip(l,h)]); d=Vector((c.x-mid.x,c.y-mid.y,0)); d=d.normalized() if d.length>.05 else Vector((0,-1,0))
-        o.matrix_world=Matrix.Translation(c+(d*5+Vector((0,0,2.4)))*e)@Matrix.Rotation(math.radians(130*e),4,Vector((0,0,1)).cross(d))@Matrix.Translation(-c)@o.matrix_world
+        o.data.materials.clear(); m=M.copy(); m.node_tree.nodes['Principled BSDF'].inputs['Alpha'].default_value=1; o.data.materials.append(m); o.matrix_world=Matrix.Rotation(math.radians(14),4,'Z')@o.matrix_world; bpy.context.view_layer.update(); l,h=box([o]); c=Vector([(a+b)/2 for a,b in zip(l,h)]); d=Vector((c.x-mid.x,c.y-mid.y,0)); d=d.normalized() if d.length>.05 else Vector((0,-1,0))
+        t=T/.9; e=1-(1-t)**2; f=min(t/.6,1); fl=min(b-a for a,b in zip(l,h))/2; o.matrix_world=Matrix.Translation(c+d*3.4*e+Vector((0,0,1.6*2*f*(1-f)+(fl-c.z)*f*f)))@Matrix.Rotation(math.radians(150*e),4,Vector((0,0,1)).cross(d))@Matrix.Translation(-c)@o.matrix_world
     for i in range(3): a=i*2*math.pi/3; chips(heart,Vector((math.sin(a),-math.cos(a),0)),10,1.25)
     dust(heart,Vector((0,0,1)),21,T)
     if O['spark']: sparks(heart,Vector((0,0,1)),43,T); lamp(heart+view*2,GC[n] if O['heat'] else 'ffe9cf',(2600 if O['heat'] else 500)*(1-T/.4)**2,.6)

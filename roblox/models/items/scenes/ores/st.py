@@ -2,7 +2,7 @@
 import sys; ARGS=sys.argv[:]; sys.path.insert(0,'/tmp/mg'); from row import *; import v1
 v1.EM[0]=1.3
 LUA=open('/home/user/Elysium/roblox/src/shared/VeinLook.lua').read()
-ORE={m[0]:dict(chip=m[1],color=m[2],lip=m[3],dust=m[4],heat=float(m[5]),spark=m[6]) for m in re.findall(r'(\w+) = \{ chip = "(\w+)", color = "#(\w+)", lip = "#(\w+)", dust = "#(\w+)", heat = ([\d.]+)(?:, spark = "(\w+)")? \}',LUA)}
+ORE={m[0]:dict(chip=m[1],color=m[2],lip=m[3],core=m[4],dust=m[5],heat=float(m[6]),spark=m[7]) for m in re.findall(r'(\w+) = \{ chip = "(\w+)", color = "#(\w+)", lip = "#(\w+)"(?:, core = "#(\w+)")?, dust = "#(\w+)", heat = ([\d.]+)(?:, spark = "(\w+)")? \}',LUA)}
 for k in('CopperWall','CopperWallShort'): ORE[k]=ORE['Copper']
 ORE['IronWall']=ORE['Iron']
 LIP={k:v['lip'] for k,v in ORE.items()}; HOT={k:v['heat'] for k,v in ORE.items() if v['heat']}; METAL={k for k,v in ORE.items() if v['spark']=='Metal'}
@@ -14,10 +14,10 @@ def crackmat(n,power):
     c=im('Color'); x=N('ShaderNodeMix'); x.data_type='RGBA'; x.blend_type='MULTIPLY'; x.inputs[0].default_value=1; x.inputs[7].default_value=(*lin(LIP[n]),1); L(c.outputs[0],x.inputs[6]); L(x.outputs[2],p.inputs['Base Color']); L(c.outputs[1],p.inputs['Alpha'])
     k=N('ShaderNodeNormalMap'); L(im('Normal').outputs[0],k.inputs[1]); L(k.outputs[0],p.inputs['Normal']); p.inputs['Roughness'].default_value=.38 if n in METAL else .6
     if power:
-        y=N('ShaderNodeMix'); y.data_type='RGBA'; y.blend_type='MULTIPLY'; y.inputs[0].default_value=1; y.inputs[7].default_value=(*lin(GC[n]),1); L(c.outputs[0],y.inputs[6]); L(y.outputs[2],p.inputs['Emission Color']); e=N('ShaderNodeMath'); e.operation='MULTIPLY'; e.inputs[1].default_value=power; L(im('Emissive').outputs[0],e.inputs[0]); L(e.outputs[0],p.inputs['Emission Strength'])
+        y=N('ShaderNodeMix'); y.data_type='RGBA'; y.blend_type='MULTIPLY'; y.inputs[0].default_value=1; y.inputs[7].default_value=(*lin(ORE[n]['core'] or GC[n]),1); L(c.outputs[0],y.inputs[6]); L(y.outputs[2],p.inputs['Emission Color']); e=N('ShaderNodeMath'); e.operation='MULTIPLY'; e.inputs[1].default_value=power; L(im('Emissive').outputs[0],e.inputs[0]); L(e.outputs[0],p.inputs['Emission Strength'])
     return m
 SHOW={0:('','A','B','C','Glow'),1:('','A','B','C','Glow','Crack'),2:('','A','B','C','Glow','Reach','Loose'),3:('','B','C','Glow','Reach'),4:('Broken',)}
-POWER={1:0,2:45,3:100,4:0}
+POWER={1:0,2:30,3:60,4:0}
 def vein(n,stage,at=(0,0,0),yaw=14,flash=0):
     bpy.ops.object.select_all(action='DESELECT'); bpy.ops.import_scene.fbx(filepath=f'{D3}/Vein{n}.fbx'); keep=[]; M=v1.mat('Vein'+n,D3); C=crackmat(n,HOT.get(n,0)*POWER.get(stage,0)+flash)
     for o in [o for o in bpy.context.selected_objects if o.type=='MESH']:

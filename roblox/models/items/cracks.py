@@ -30,23 +30,23 @@ SECOND = ("Coal", "Copper", "Iron", "Lead", "Silver", "ColdIron", "Gold", "Ameth
 # on: the pieces it runs over, where the ore itself is too thin or the rock is what splits. blows, foot, aside, rim: where to look for the first blows.
 # riders: stones that start above this height fall with the first piece. short, pits: for small rocks, shorter cracks and smaller crushed spots. bend: how crooked. rings: shell-shaped breaks round the blow. axis: the mineral's axis in the vein. wide: the widest crack in studs.
 HABIT = {
-    "Coal": dict(way=(0, 80, 180, 260), run=0.6, arms=4, bend=7, axis=(1, 0, 0.12), wide=0.7, pits=0.6, head=1.9, foot=0.5, blows=(0.0, 0.0, 0.0, 125.0, -125.0), aside=3.2),  # along the beds, down in steps
-    "Copper": dict(short=0.6, pits=0.75, blows=(0.0, 0.0, 0.0, 0.0, 125.0, -125.0), foot=0.1, head=0.7, aside=4.0, way=None, run=0.65, arms=5, bend=22, axis=(0, 0, 1), wide=0.42),  # through tough lava
-    "Iron": dict(way=None, run=0.55, arms=6, bend=20, axis=(0, 0, 1), wide=0.6, rings=1),  # radiating, as the needles in it grow
+    "Coal": dict(way=(62, 80, 104, 242, 260, 284), run=0.6, arms=4, bend=7, axis=(1, 0, 0.12), wide=0.7, pits=0.6, head=1.9, foot=0.5, blows=(0.0, 0.0, 0.0, 125.0, -125.0), aside=3.2),  # upright through the beds, as coal splits
+    "Copper": dict(short=0.6, pits=0.75, blows=(0.0, 0.0, 0.0, 0.0, 125.0, -125.0), foot=0.1, head=0.7, aside=4.0, way=None, run=0.65, arms=5, bend=22, axis=(0, 0, 1), wide=0.55),  # through tough lava
+    "Iron": dict(way=None, run=0.55, arms=6, bend=20, axis=(0, 0, 1), wide=0.72, rings=1),  # radiating, as the needles in it grow
     "Lead": dict(way=(0, 90, 180, 270), run=0.7, arms=3, bend=0, axis=(1, 0, 0.3), wide=0.62),  # cleaves in cubes
-    "Silver": dict(on=("Stone",), short=0.6, pits=0.75, blows=(0.0, 0.0, 0.0, 0.0, 125.0, -125.0), foot=0.1, head=0.45, aside=4.0, way=(0, 75, 180, 255), run=0.8, arms=3, bend=3, axis=(1, 0, 0.35), wide=0.42),  # calcite: leaning blocks
+    "Silver": dict(on=("Stone",), short=0.6, pits=0.75, blows=(0.0, 0.0, 0.0, 0.0, 125.0, -125.0), foot=0.1, head=0.45, aside=4.0, way=(0, 40, 75, 128, 180, 220, 255, 308), run=0.8, arms=3, bend=3, axis=(1, 0, 0.35), wide=0.55),  # calcite: leaning blocks
     "ColdIron": dict(way=(0, 60, 120, 180, 240, 300), run=1.1, arms=4, bend=2, axis=(0.3, 0, 1), wide=0.6),  # along its crossed bands
-    "Gold": dict(riders=5.0, on=("Stone",), blows=(20.0, -20.0, 60.0, -60.0, 180.0), foot=0.2, aside=1.6, way=None, run=0.5, arms=5, bend=26, axis=(0, 0, 1), wide=0.6),
-    "Amethyst": dict(rim=1, blows=(0.0, 0.0, 0.0, 0.0, 125.0, -125.0), foot=0.32, head=2.8, aside=5.0, way=None, run=0.8, arms=6, bend=18, axis=(0, 0, 1), wide=0.6, rings=1),
-    "Sapphire": dict(way=(0, 90, 180, 270), run=0.9, arms=3, bend=14, axis=(0.2, 0, 1), wide=0.55),
-    "Obsidian": dict(way=None, run=0.6, arms=5, bend=12, axis=(0, 0, 1), wide=0.5, rings=3),  # glass: shells
-    "Emerald": dict(way=(0, 90, 180, 0, 180), run=1.0, arms=4, bend=10, axis=(0.1, 0, 1), wide=0.55),
-    "Ruby": dict(way=(0, 60, 120, 180, 240, 300), run=0.8, arms=5, bend=5, axis=(1, 0, 0.2), wide=0.55),
+    "Gold": dict(riders=5.0, on=("Stone",), blows=(20.0, -20.0, 60.0, -60.0, 180.0), foot=0.2, aside=1.6, way=None, run=0.5, arms=3, bend=26, axis=(0, 0, 1), wide=0.6),
+    "Amethyst": dict(rim=1, blows=(0.0, 0.0, 0.0, 0.0, 125.0, -125.0), foot=0.32, head=2.8, aside=5.0, way=None, run=0.8, arms=4, bend=18, axis=(0, 0, 1), wide=0.46),
+    "Sapphire": dict(way=(0, 48, 90, 132, 180, 228, 270, 312), run=0.9, arms=4, bend=8, axis=(0.2, 0, 1), wide=0.55),
+    "Obsidian": dict(way=None, run=0.6, arms=5, bend=12, axis=(0, 0, 1), wide=0.4, rings=1),  # glass: shells
+    "Emerald": dict(way=(0, 42, 90, 138, 180, 222, 270, 318), run=1.0, arms=4, bend=8, axis=(0.1, 0, 1), wide=0.55),
+    "Ruby": dict(way=(0, 60, 120, 180, 240, 300), run=0.8, arms=5, bend=5, axis=(1, 0, 0.2), wide=0.4),
     "Platinum": dict(way=None, run=0.6, arms=5, bend=20, axis=(0, 0, 1), wide=0.75),
     "Diamond": dict(way=(0, 60, 120, 180, 240, 300), run=1.3, arms=5, bend=0, axis=(0, 0, 1), wide=0.7),
     "Mithral": dict(way=None, run=1.0, arms=5, bend=22, axis=(0, 0, 1), wide=0.75),
     "Adamante": dict(way=(0, 45, 135, 180, 225, 315), run=1.2, arms=5, bend=4, axis=(0, 0, 1), wide=0.8),
-    "GlacialObsidian": dict(way=None, run=0.9, arms=5, bend=12, axis=(0, 0, 1), wide=0.7, rings=3),
+    "GlacialObsidian": dict(way=None, run=0.9, arms=5, bend=12, axis=(0, 0, 1), wide=0.7, rings=1),
     "CopperWall": dict(way=None, run=0.65, arms=5, bend=22, axis=(0, 0, 1), wide=0.6),
     "CopperWallShort": dict(way=None, run=0.65, arms=5, bend=22, axis=(0, 0, 1), wide=0.6),
     "IronWall": dict(way=None, run=0.6, arms=5, bend=26, axis=(0, 0, 1), wide=0.6),
@@ -130,7 +130,7 @@ class Drawer:
         return turned(d, n, r.choice((-1, 1)) * r.uniform(0.5, 1.6) * h["bend"])
 
     def crowded(self, p, own, room):
-        return any((p - q).length < room for q, tag in self.taken if tag != own)
+        return any((p - q).length < (room if tag != own else 0.42) for q, tag in self.taken)
 
     def run(self, p, n, d, length, keep, tag, room=0.5, start=0.35, curve=0.0):
         """Follows the surface; keep = the pieces it may lie on."""
@@ -138,7 +138,7 @@ class Drawer:
         while gone < length:
             if curve:
                 d = turned(d, n, curve * STEP)
-            elif since >= self.h["run"] * self.rng.uniform(0.7, 1.3):
+            elif since >= self.h["run"] * (1.0 if self.h["way"] else 1.7) * self.rng.uniform(0.7, 1.3):
                 flat = away - n * away.dot(n)
                 d, since = self.heading(flat.normalized() if flat.length > 0.1 else d, n), 0.0
             got = self.g.step(p, n, d, STEP)
@@ -170,15 +170,20 @@ class Drawer:
             if side.length < 1e-4:
                 continue
             side.normalize()
-            half = (w0 + (w1 - w0) * (at / whole) ** 1.3) / 2 * (min(1, 0.06 + at / point) if point else 1)
+            half = (w0 + (w1 - w0) * (at / whole) ** 0.9) / 2 * (min(1, 0.06 + at / point) if point else 1)
             line = []
             for k in (-1, 0, 1):
                 q = p + side * half * k
-                if k:
-                    down = self.g.hit(q + n * 0.3, -n, 0.55)
-                    q = down[0] + (down[1] + n).normalized() * LIFT if down else p + side * half * k * 0.6 + n * LIFT * 0.4
+                if k:  # the rim lies on the stone; past an edge it draws in instead of sticking out
+                    for much in (1.0, 0.6, 0.3):
+                        down = self.g.hit(p + side * half * k * much + n * 0.3, -n, 0.45)
+                        if down and down[1].dot(n) > 0.45:
+                            q = down[0] + (down[1] + n).normalized() * (LIFT + 0.015)
+                            break
+                    else:
+                        q = p + n * LIFT
                 else:
-                    q = q + n * (LIFT + 0.01)
+                    q = q + n * LIFT
                 line.append(bm.verts.new(q))
             v = v0 + at / (7 * max(0.35, (w0 + w1) / 2))
             if before:
@@ -190,24 +195,50 @@ class Drawer:
                         loop[uv].uv = c
             before = (line, v)
 
-    def pit(self, bm, uv, p, n, size, which):
-        """The crushed spot itself: a small net laid over the stone."""
-        x = turned(n.orthogonal().normalized(), n, self.rng.uniform(0, 360))
-        y, N, net = n.cross(x), 4, {}
+    def net(self, p, n, size):
+        """A small net laid over the stone, or None where the stone is not flat enough for it."""
+        up = Vector((0, 0, 1)) - n * n.z  # the picture's light comes from above, so it stays upright
+        y = up.normalized() if up.length > 0.2 else n.orthogonal().normalized()
+        x, N, net = y.cross(n), 4, {}
         for i in range(N + 1):
             for j in range(N + 1):
-                a, b = (i / N - 0.5) * size, (j / N - 0.5) * size
-                down = self.g.hit(p + x * a + y * b + n * 0.5, -n, 1.1)
-                if down and down[1].dot(n) > 0.2:
-                    net[i, j] = bm.verts.new(down[0] + (down[1] + n).normalized() * (LIFT + 0.03))
+                down = self.g.hit(p + x * (i / N - 0.5) * size + y * (j / N - 0.5) * size + n * 0.4, -n, 0.6)
+                if not down or down[1].dot(n) < 0.86 or abs((down[0] - p).dot(n)) > 0.16 * size:
+                    return None
+                net[i, j] = down[0] + n * 2 * LIFT  # over the cracks that start here
+        return net
+
+    def pit(self, bm, uv, p, n, size, which):
+        """The chipped hollow where the pick struck; smaller until it lies flat."""
+        N = 4
+        net = next((k for k in (self.net(p, n, size * f) for f in (1, 0.8, 0.62)) if k), None)
+        if not net:
+            return
+        net = {k: bm.verts.new(q) for k, q in net.items()}
         c = PITS[which]
         for i in range(N):
             for j in range(N):
                 k = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)]
                 if all(q in net for q in k):
                     f = bm.faces.new([net[q] for q in k])
+                    f.material_index = 1
                     for loop, q in zip(f.loops, k):
                         loop[uv].uv = (c[0] + 0.004 + q[0] / N * 0.492, c[1] + 0.004 + q[1] / N * 0.492)
+
+
+def clip(bm, g, crumb=0.7) -> None:
+    """Nothing sticks out past the stone and no crumbs are left: a face stays only if all of it lies close to the surface."""
+    def off(q):
+        return g.tree.find_nearest(q)[3]
+    def folded(f):
+        return abs(g.tree.find_nearest(f.calc_center_median())[1].dot(f.normal)) < 0.6
+    bm.normal_update()
+    bad = [f for f in bm.faces if f.material_index == 0 and (folded(f) or max([off(f.calc_center_median())] + [off(e.verts[0].co.lerp(e.verts[1].co, 0.5)) for e in f.edges] + [off(v.co) for v in f.verts]) > LIFT + 0.075)]
+    bmesh.ops.delete(bm, geom=bad, context="FACES")
+    for part in islands(bm):
+        size = max((max(v.co[i] for v in part) - min(v.co[i] for v in part)) for i in range(3))
+        if size < crumb:
+            bmesh.ops.delete(bm, geom=list(part), context="VERTS")
 
 
 def draw(objects, name):
@@ -235,7 +266,7 @@ def draw(objects, name):
             if any((got[0] - q).length < 2.4 for q in blown):
                 continue
             around = sum(1 for a in range(0, 360, 45) if g.step(got[0], got[1], turned(got[1].orthogonal().normalized(), got[1], a), 0.55))
-            score = around + 2 * got[1].dot(out) + (1.5 if got[2] == "B" else 0)
+            score = (5 if pen.net(got[0], got[1], wide * 2.1 * pits) else 2 if pen.net(got[0], got[1], wide * 1.35 * pits) else 0) + around + 2 * got[1].dot(out) + (1.5 if got[2] == "B" else 0)
             if best is None or score > best[0]:
                 best = (score, got)
         if not best:
@@ -244,35 +275,33 @@ def draw(objects, name):
         blown.append(p)
         tag += 1
         spot = tag
-        turning = pen.rng.bit_generator.state
-        pen.pit(*nets["Crack"], p, n, wide * 1.9 * pits, b % 2)
-        pen.rng.bit_generator.state = turning  # the same spot again, only larger
-        pen.pit(*nets["Reach"], p, n, wide * 2.6 * pits, b % 2)
+        pen.pit(*nets["Crack"], p, n, wide * 2.1 * pits, b % 2)
+        pen.pit(*nets["Reach"], p, n, wide * 2.7 * pits, b % 2)
         first = turned(n.orthogonal().normalized(), n, rng.uniform(0, 360))
         for i in range(habit["arms"]):
             d = turned(first, n, 360 * i / habit["arms"] + rng.uniform(-18, 18))
             if habit["way"]:
                 d = near(habit["way"], Vector(habit["axis"]), d, n)
-            row, e = pen.run(p, n, d, (tall * rng.uniform(0.13, 0.24) + 0.5) * short, body, spot)
+            row, e = pen.run(p, n, d, (tall * rng.uniform(0.13, 0.24) + 0.5) * short, body, spot, 0.5, 1.0)
             if len(row) > 2:
                 strip, v0 = int(rng.integers(0, 2)), rng.uniform()
-                pen.ribbon(*nets["Crack"], row, wide * 0.85, wide * 0.1, strip, v0)
-                on, e = pen.run(*row[-1], e, tall * 0.42 * short * rng.uniform(0.7, 1.2), body, spot, 0.5)
-                pen.ribbon(*nets["Reach"], row + on[1:], wide * 1.15, wide * 0.12, strip, v0)
+                pen.ribbon(*nets["Crack"], row, wide * 0.95, wide * 0.05, strip, v0, 0.3)
+                on, e = pen.run(*row[-1], e, tall * 0.42 * short * rng.uniform(0.7, 1.2), body, spot, 0.5, 0.7)
+                pen.ribbon(*nets["Reach"], row + on[1:], wide * 1.25, wide * 0.05, strip, v0, 0.3)
                 for q in (row[-1], on[len(on) // 2]):
                     away = turned((on[-1][0] - row[0][0]).normalized(), q[1], rng.choice((-1, 1)) * rng.uniform(35, 75))
                     flat = away - q[1] * away.dot(q[1])
                     if flat.length > 0.05:
                         ends.append((q, flat.normalized(), spot, wide * 0.6))
                 for q in row[2:-1:3]:  # hair branches
-                    if rng.uniform() < 0.7:
+                    if rng.uniform() < 0.35:
                         away = turned(row[-1][0] - row[0][0], q[1], rng.choice((-1, 1)) * rng.uniform(45, 80))
                         flat = away - q[1] * away.dot(q[1])
                         if flat.length > 0.05:
                             twig, _ = pen.run(q[0], q[1], flat.normalized(), rng.uniform(0.6, 1.3), body, spot, 0.25)
                             if len(twig) > 2:
                                 for k, w in (("Crack", 0.4), ("Reach", 0.55)):
-                                    pen.ribbon(*nets[k], twig, wide * w, wide * 0.06, 3, 0.3)
+                                    pen.ribbon(*nets[k], twig, wide * w, wide * 0.03, 3, 0.3)
         for r in range(habit.get("rings", 0)):  # shells round the blow
             far = wide * (1.5 + 1.25 * r)
             for a in range(3):
@@ -289,17 +318,17 @@ def draw(objects, name):
         count = 0
         while todo and count < most:
             (p, n), d, own, w = todo.pop(0)
-            row, e = pen.run(p, n, d, reach * rng.uniform(0.7, 1.2), keep, own, 0.5, 0.35)
+            row, e = pen.run(p, n, d, reach * rng.uniform(0.7, 1.2), keep, own, 0.5, 0.6)
             if len(row) < 3:
                 continue
             count += 1
-            pen.ribbon(*net, row, w, w * 0.1, int(rng.integers(0, 3)), rng.uniform(), 0.7)
+            pen.ribbon(*net, row, w, w * 0.05, int(rng.integers(0, 3)), rng.uniform(), 0.7)
             for q in (row[len(row) // 3], row[2 * len(row) // 3]):
                 away = turned((row[-1][0] - row[0][0]).normalized(), q[1], rng.choice((-1, 1)) * rng.uniform(35, 75))
                 flat = away - q[1] * away.dot(q[1])
                 if flat.length > 0.05 and w > wide * 0.3:
                     todo.append((q, flat.normalized(), own, w * 0.62))
-    spreads(ends, body, nets["Reach"], tall * 0.26 * short, 16)
+    spreads(ends, body, nets["Reach"], tall * 0.26 * short, 10)
     # the piece that will fall: cracks climb it from where it joins the rest
     seat = [g.tree.ray_cast(o_ + d * 20, -d, 40) for o_, d in ((Vector((middle.x + rng.uniform(-3, 3), middle.y + rng.uniform(-2, 2), rng.uniform(g.low.z, g.high.z))), Vector((math.sin(a), -math.cos(a), 0))) for a in rng.uniform(-math.pi, math.pi, 900))]
     top = sorted(((q[0], q[1] if q[1].dot(q[0] - middle) > 0 else -q[1]) for q in seat if q[0] is not None and g.owner[q[2]] == "A" and g.open(q[0], q[1])), key=lambda q: q[0].z)
@@ -319,8 +348,12 @@ def draw(objects, name):
             print("EMPTY", name, k)
             bm.free()
             continue
-        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0)
         bmesh.ops.triangulate(bm, faces=bm.faces)
+        clip(bm, g, 0.35 if k == "Loose" else 0.7)
+        if not bm.faces:
+            print("CLIPPED AWAY", name, k)
+        for f in bm.faces:
+            f.material_index = 0
         me = bpy.data.meshes.new(k)
         bm.to_mesh(me)
         me.shade_smooth()

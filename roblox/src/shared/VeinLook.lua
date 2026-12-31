@@ -8,32 +8,32 @@ local TweenService = game:GetService("TweenService")
 
 local VeinLook = {}
 
-type Ore = { chip: string, color: string, lip: string, dust: string, heat: number, spark: string? }
+type Ore = { chip: string, color: string, lip: string, core: string?, dust: string, heat: number, spark: string? }
 type Level = { chips: number, dust: number, sparks: number, lamp: boolean, motes: number, burst: number }
 
 VeinLook.CFG = {
 	Dim = { [0] = 0.72, [1] = 0.55, [2] = 0.25, [3] = 0 } :: { [number]: number }, -- how far the light in the gap is turned down at each stage
 	Fire = { [0] = 1, [1] = 1.3, [2] = 2.4, [3] = 3.6 } :: { [number]: number }, -- how strongly the light in the foot shines through ore and stone (EmissiveStrength)
-	-- How each ore breaks. chip = the shape that flies off, as the mineral really splits; lip = the fresh, crushed edge of a crack;
+	-- How each ore breaks. chip = the shape that flies off, as the mineral really splits; lip = the fresh wall inside a crack; core = its light, where that is not the ore's own;
 	-- dust = the rock it stands in; heat = how much light the cracks let out (0: none; gold never glows, that is holy magic's); spark = "Metal", "Glass" or nothing.
 	Ore = {
-		Coal = { chip = "Slab", color = "#1c1b20", lip = "#9c9ca6", dust = "#5a554f", heat = 0 },
-		Copper = { chip = "Shard", color = "#c8682f", lip = "#e79a68", dust = "#5d625c", heat = 0, spark = "Metal" },
-		Iron = { chip = "Needle", color = "#7a3328", lip = "#cf8d72", dust = "#7c4a36", heat = 0, spark = "Metal" },
+		Coal = { chip = "Slab", color = "#1c1b20", lip = "#55504c", dust = "#5a554f", heat = 0 },
+		Copper = { chip = "Shard", color = "#c8682f", lip = "#a8663e", dust = "#5d625c", heat = 0, spark = "Metal" },
+		Iron = { chip = "Needle", color = "#7a3328", lip = "#9c6650", dust = "#7c4a36", heat = 0, spark = "Metal" },
 		Lead = { chip = "Cube", color = "#7f8ba2", lip = "#d2dcf0", dust = "#8f897c", heat = 0, spark = "Metal" },
-		Silver = { chip = "Cube", color = "#e6e0d2", lip = "#f4f6fb", dust = "#b9b1a0", heat = 0, spark = "Metal" },
-		ColdIron = { chip = "Slab", color = "#5c6f82", lip = "#bcd0e2", dust = "#55565c", heat = 0.5, spark = "Metal" },
-		Gold = { chip = "Shard", color = "#e9e4da", lip = "#f2c14e", dust = "#c9c1b2", heat = 0, spark = "Metal" },
-		Amethyst = { chip = "Needle", color = "#8c5fd6", lip = "#d3bdf0", dust = "#77716f", heat = 1, spark = "Glass" },
-		Sapphire = { chip = "Slab", color = "#2458c8", lip = "#a8c4ff", dust = "#c4c0b8", heat = 1, spark = "Glass" },
-		Obsidian = { chip = "Shard", color = "#15121b", lip = "#8f86a4", dust = "#7b7874", heat = 0.8, spark = "Glass" },
-		Emerald = { chip = "Needle", color = "#128a4c", lip = "#a4e8c0", dust = "#5b5c60", heat = 1, spark = "Glass" },
-		Ruby = { chip = "Slab", color = "#a8143f", lip = "#e59aae", dust = "#5f7f62", heat = 1, spark = "Glass" },
+		Silver = { chip = "Cube", color = "#e6e0d2", lip = "#8f8778", dust = "#b9b1a0", heat = 0, spark = "Metal" },
+		ColdIron = { chip = "Slab", color = "#5c6f82", lip = "#8fa2b4", dust = "#55565c", heat = 0.4, spark = "Metal" },
+		Gold = { chip = "Shard", color = "#e9e4da", lip = "#8d6c30", dust = "#c9c1b2", heat = 0, spark = "Metal" },
+		Amethyst = { chip = "Needle", color = "#8c5fd6", lip = "#7d6a9a", dust = "#77716f", heat = 0.6, spark = "Glass" },
+		Sapphire = { chip = "Slab", color = "#2458c8", lip = "#3a62b4", dust = "#c4c0b8", heat = 0.6, spark = "Glass" },
+		Obsidian = { chip = "Shard", color = "#15121b", lip = "#3a3346", dust = "#7b7874", heat = 0.4, spark = "Glass" },
+		Emerald = { chip = "Needle", color = "#128a4c", lip = "#2c7f55", dust = "#5b5c60", heat = 0.6, spark = "Glass" },
+		Ruby = { chip = "Slab", color = "#a8143f", lip = "#4a1a24", core = "#ff9a78", dust = "#5f7f62", heat = 0.3, spark = "Glass" },
 		Platinum = { chip = "Shard", color = "#cfd4da", lip = "#8f98a4", dust = "#66666c", heat = 0.6, spark = "Metal" },
-		Diamond = { chip = "Shard", color = "#cdeefa", lip = "#7ea8bc", dust = "#55585e", heat = 1, spark = "Glass" },
-		Mithral = { chip = "Shard", color = "#a9d3e2", lip = "#6e98ad", dust = "#5a6470", heat = 1, spark = "Metal" },
-		Adamante = { chip = "Slab", color = "#2f7f5c", lip = "#9fd8b8", dust = "#4c524e", heat = 1, spark = "Metal" },
-		GlacialObsidian = { chip = "Shard", color = "#1d4a66", lip = "#b4dcf4", dust = "#8fa3ae", heat = 1, spark = "Glass" },
+		Diamond = { chip = "Shard", color = "#cdeefa", lip = "#5f8698", dust = "#55585e", heat = 0.7, spark = "Glass" },
+		Mithral = { chip = "Shard", color = "#a9d3e2", lip = "#567a8c", dust = "#5a6470", heat = 0.7, spark = "Metal" },
+		Adamante = { chip = "Slab", color = "#2f7f5c", lip = "#4c8f70", dust = "#4c524e", heat = 0.7, spark = "Metal" },
+		GlacialObsidian = { chip = "Shard", color = "#1d4a66", lip = "#5a8ba6", dust = "#8fa3ae", heat = 0.6, spark = "Glass" },
 	} :: { [string]: Ore },
 	Shapes = { -- one part each, as thick, wide and long as the piece breaks
 		Slab = { wedge = false, size = Vector3.new(0.6, 0.18, 0.48) },
@@ -42,8 +42,8 @@ VeinLook.CFG = {
 		Shard = { wedge = true, size = Vector3.new(0.13, 0.4, 0.56) },
 	} :: { [string]: { wedge: boolean, size: Vector3 } },
 	Seen = 0.02, -- a crack's Transparency: from here on Roblox blends its soft edges
-	Heat = { [0] = 0, [1] = 0, [2] = 45, [3] = 100 } :: { [number]: number }, -- EmissiveStrength inside the cracks, times the ore's heat; high because the gap itself is painted dark
-	HeatBlow = 90, -- added by a good blow, gone again after BlowFade
+	Heat = { [0] = 0, [1] = 0, [2] = 30, [3] = 60 } :: { [number]: number }, -- EmissiveStrength inside the cracks, times the ore's heat; high because the gap itself is painted dark
+	HeatBlow = 60, -- added by a good blow, gone again after BlowFade
 	BlowFade = 0.35,
 	Quality = { -- by the player's Quality: chips and particles of one blow, and how much more the burst throws
 		[0] = { chips = 2, dust = 0, sparks = 0, lamp = false, motes = 0, burst = 2 },
@@ -59,7 +59,7 @@ VeinLook.CFG = {
 	FallOut = 0.55, -- how far from the vein it lands, as a share of its distance from the middle, plus its own width
 	Lie = 2.5, -- seconds it lies there
 	Fade = 0.5,
-	Fly = 0.5, FlyOut = 5, FlyUp = 2.4, -- the burst
+	Roll = 0.9, RollOut = 3.4, RollUp = 1.6, RollRest = 0.5, -- the burst: heavy pieces tip out, drop and roll this many seconds, lie a moment and fade; only chips and dust fly
 	Flash = 0.12, -- seconds the light burns white in the burst
 	FlashLight = 9, FlashRange = 26, -- the lamp that goes off with it
 	Star = 0.75, -- the star of light, as a share of the vein's width
@@ -90,7 +90,7 @@ local function stateOf(vein: Instance): State
 				local skin = d:FindFirstChildOfClass("SurfaceAppearance")
 				if CRACKS[piece] then
 					if skin then
-						skin.Color, skin.EmissiveTint, skin.EmissiveStrength = Color3.fromHex(ore.lip), vein:GetAttribute("Shine") :: Color3, 0
+						skin.Color, skin.EmissiveTint, skin.EmissiveStrength = Color3.fromHex(ore.lip), (if ore.core then Color3.fromHex(ore.core) else vein:GetAttribute("Shine") :: Color3), 0
 						table.insert(cracks, skin)
 					end
 				elseif skin and vein:GetAttribute("Fire") then
@@ -158,6 +158,7 @@ local pools: { [boolean]: { BasePart } } = { [true] = {}, [false] = {} }
 local taken: { [boolean]: number } = { [true] = 0, [false] = 0 }
 local flying: { Chip } = {}
 local falling: { [State]: { a: Home, loose: Home?, to: CFrame, born: number } } = {}
+local rolling: { [Home]: { out: Vector3, floor: number, born: number } } = {}
 local blows: { [State]: number } = {}
 local loop: RBXScriptConnection?
 
@@ -255,6 +256,15 @@ local function frame(dt: number)
 		if f.loose then f.loose.part.CFrame = cf * f.a.cf:ToObjectSpace(f.loose.cf) end -- the cracks go down with their piece
 		if t >= 1 then falling[s] = nil end
 	end
+	for home, r in pairs(rolling) do
+		local t = math.min((now - r.born) / CFG.Roll, 1)
+		local gone = 1 - (1 - t) ^ 2 -- quick at first, then it comes to rest
+		local from = home.cf.Position
+		local fell = math.min(t / 0.6, 1) -- on the ground after six tenths, a small hop after that
+		local up = CFG.RollUp * 4 * fell * (1 - fell) * 0.5 + (r.floor - from.Y) * fell * fell + (if t > 0.6 then 0.3 * math.sin((t - 0.6) / 0.4 * math.pi) else 0)
+		home.part.CFrame = CFrame.new(from + r.out * CFG.RollOut * gone + Vector3.yAxis * up) * CFrame.fromAxisAngle(Vector3.yAxis:Cross(r.out), math.rad(150) * gone) * home.cf.Rotation
+		if t >= 1 then rolling[home] = nil end
+	end
 	for s, born in pairs(blows) do
 		local left = 1 - (now - born) / CFG.BlowFade
 		s.blow = math.max(left, 0) ^ 2
@@ -268,10 +278,15 @@ local function frame(dt: number)
 		lit = left > 0
 		e.lamp.Brightness, e.lamp.Enabled = e.lampPower * math.max(left, 0) ^ 2, lit
 	end
-	if loop and not lit and #flying == 0 and next(falling) == nil and next(blows) == nil then
+	if loop and not lit and #flying == 0 and next(falling) == nil and next(rolling) == nil and next(blows) == nil then
 		loop:Disconnect()
 		loop = nil
 	end
+end
+
+local function still(s: State) -- nothing of this vein moves any more
+	falling[s], blows[s] = nil, nil
+	for _, home in pairs(s.pieces) do rolling[home] = nil end
 end
 
 local function awake()
@@ -298,7 +313,7 @@ local function throw(s: State, at: Vector3, out: Vector3, count: number, power: 
 		for k, c in ipairs(flying) do -- a chip taken back from the pool stops its old flight
 			if c.part == p then table.remove(flying, k) break end
 		end
-		local big = rng:NextNumber(0.5, 1.25) * (0.8 + 0.2 * power)
+		local big = (if i % 5 == 1 then 1.7 elseif i % 5 < 4 then 1 else 0.5) * rng:NextNumber(0.85, 1.15) * (0.8 + 0.2 * power) -- few big ones, some middling, some crumbs
 		p.Size = shape.size * big
 		p.Color = if i % 3 == 0 then Color3.fromHex(s.ore.lip) else color -- some show the fresh side
 		p.Material = if s.ore.spark == "Glass" then Enum.Material.Glass elseif s.ore.spark == "Metal" and i % 3 == 0 then Enum.Material.Metal else Enum.Material.Slate
@@ -431,7 +446,7 @@ function VeinLook.hide(vein: Instance)
 	if s.gone then return end
 	s.gone, s.stage = true, 0
 	s.turn += 1
-	falling[s], blows[s] = nil, nil
+	still(s)
 	for name in pairs(s.pieces) do show(s, name, name == "Broken") end
 	motes(vein, s)
 end
@@ -441,7 +456,7 @@ function VeinLook.burst(vein: Instance)
 	if s.gone then return end
 	s.gone, s.stage = true, 0
 	s.turn += 1
-	falling[s], blows[s] = nil, nil
+	still(s)
 	show(s, "Stone", false)
 	for name in pairs(CRACKS) do show(s, name, false) end
 	show(s, "Broken", true)
@@ -457,8 +472,12 @@ function VeinLook.burst(vein: Instance)
 		local home = s.pieces[name]
 		if home and home.part.Transparency < 1 then
 			local out = outward(s, home)
-			play(home.part, CFG.Fly, { CFrame = CFrame.new(out * CFG.FlyOut + Vector3.yAxis * CFG.FlyUp) * CFrame.new(home.cf.Position) * CFrame.fromAxisAngle(Vector3.yAxis:Cross(out), math.rad(130)) * home.cf.Rotation })
-			play(home.part, CFG.Fly, { Transparency = 1 }, Enum.EasingStyle.Cubic, Enum.EasingDirection.In) -- solid while it flies, gone at the end
+			rolling[home] = { out = out, floor = s.floor + math.min(home.size.X, home.size.Y, home.size.Z) / 2, born = os.clock() }
+			awake()
+			local turn = s.turn
+			task.delay(CFG.Roll + CFG.RollRest, function()
+				if s.turn == turn then play(home.part, CFG.Fade, { Transparency = 1 }) end
+			end)
 		end
 	end
 end
@@ -467,7 +486,7 @@ function VeinLook.whole(vein: Instance, seconds: number?)
 	local s = stateOf(vein)
 	s.gone, s.stage, s.blow = false, 0, 0
 	s.turn += 1
-	falling[s], blows[s] = nil, nil
+	still(s)
 	local time_ = seconds or CFG.Grow
 	for name, home in pairs(s.pieces) do
 		local stays = name ~= "Broken" and not CRACKS[name]

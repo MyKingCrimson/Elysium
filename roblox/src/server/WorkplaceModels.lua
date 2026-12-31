@@ -191,6 +191,8 @@ function WorkplaceModels.vein(model: Model, rock: BasePart, oreId: string, origi
 	if wall or kind then -- chips and fallen pieces lie on the ground below, not in the air
 		local ground = workspace:Raycast((origin * CFrame.new(0, 0, -CFG.WallOut - 1)).Position, Vector3.yAxis * -20)
 		if ground then model:SetAttribute("Floor", ground.Position.Y) end
+	else
+		model:SetAttribute("Floor", origin.Position.Y) -- the rock itself reaches below the ground
 	end
 	local glow = CFG.VeinGlow[kind or oreId]
 	local light: BasePart?
