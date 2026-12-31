@@ -42,6 +42,9 @@ local BLADES = {
 	Katana = { { -0.7, 0.25, 0.05, 0.05, 4 }, { 0.3, 0.33, 0.18, 0.18, 1 }, { 0.5, 3.6, 0.085, 0.03, 9 }, wide = 0.06 },
 	Sword = { { -0.9, 0.15, 0.1, 0.1, 4 }, { 0.18, 0.32, 0.5, 0.1, 1 }, { 0.4, 3.45, 0.17, 0.04, 9 }, wide = 0.08 },
 	Spear = { { -3.4, 4.3, 0.075, 0.075, 18 }, { 4.3, 5.1, 0.17, 0.04, 3 }, wide = 0.05 },
+	Rapier = { { -0.5, 0.15, 0.09, 0.09, 3 }, { 0.14, 0.3, 0.45, 0.2, 1 }, { 0.35, 3.95, 0.045, 0.03, 10 }, wide = 0.04 },
+	Longsword = { { -1.05, 0.25, 0.1, 0.1, 4 }, { 0.27, 0.38, 0.55, 0.08, 1 }, { 0.4, 4.1, 0.13, 0.035, 10 }, wide = 0.07 },
+	Mace = { { -0.5, 1.7, 0.07, 0.07, 8 }, { 1.75, 2.4, 0.36, 0.36, 3 }, wide = 0.05 },
 	Dagger = { { -0.4, 0.2, 0.08, 0.08, 3 }, { 0.25, 1.42, 0.12, 0.03, 6 }, wide = 0.04 },
 }
 
@@ -647,6 +650,7 @@ function Choreo:build(tail)
 			end
 		end
 	end
+	if not self.quick then self:clear(F, N, limb) end
 	if self.loose then self:hang(F, N, root) end
 	for i = 0, N do
 		local p, was = F[i], F[i - 1]
@@ -659,6 +663,62 @@ function Choreo:build(tail)
 	end
 	self.F, self.N = F, N
 	return self
+end
+
+-- What still brushes in a frame or two after all the smoothing: the shoulder or the wrist gives way by a few degrees, and the frames around it with it.
+function Choreo:clear(F, N, limb)
+	local AX = { V3(1, 0, 0), V3(-1, 0, 0), V3(0, 1, 0), V3(0, -1, 0), V3(0, 0, 1), V3(0, 0, -1) }
+	local loose = self.loose ~= nil -- a free arm finds its own way later
+	local fine, far, long = {}, {}, block(0.35, 0.375, 0.35, 5) -- points as close together as clip.py has them
+	for _, q in ipairs(BLADES[self.weapon]) do
+		local n = math.ceil((q[2] - q[1]) / 0.16) + 1
+		for k = 0, n do for _, u in ipairs({ -1, 0, 1 }) do for _, w in ipairs({ -1, 1 }) do
+			local v = V3(q[3] * u, q[1] + (q[2] - q[1]) * k / n, q[4] * w)
+			table.insert(fine, v) if v.Y > 0.75 or v.Y < -1.5 then table.insert(far, v) end
+		end end end
+	end
+	REACH_OF[long], ENDS[fine], ENDS[far] = REACH_OF[FORE], ENDS[self.blade], ENDS[self.bladeFar]
+	local function hurt(p, key, turn)
+		local r = p.rot
+		local function of(k) return k == key and turn * r[k] or r[k] end
+		local _, chest, head = p.trunk(p.x)
+		local ru, rf, rh = limb(chest, "R", { of("RS"), r.RE, of("RW") })
+		local gf = rh * KIN.held(self.wdef) * CFrame.Angles(0, math.rad((self.wdef.GripRoll or 0) + (p.roll or 0)), 0)
+		local hips = KIN.part(RIG, p, "R")
+		local solid = { { chest, HALF.W }, { head, HALF.N }, { hips, HALF.R } }
+		for _, k in ipairs({ "RH", "LH", "RK", "LK" }) do table.insert(solid, { KIN.part(RIG, p, k), k:sub(2) == "H" and HALF.T or HALF.K }) end
+		local c = 0
+		for _, q in ipairs(solid) do c += sink(q[1], q[2], long, rf) + sink(q[1], q[2], FIST, rh) if not p.home then c += sink(q[1], q[2], fine, gf) end end
+		if not p.home then c += sink(ru, HALF.S, far, gf) + sink(rf, HALF.E, far, gf) end
+		if not loose then
+			local lu, lf, lh = limb(chest, "L", { of("LS"), r.LE, of("LW") })
+			for _, q in ipairs(solid) do c += sink(q[1], q[2], long, lf) + sink(q[1], q[2], FIST, lh) end
+			c += sink(rf, HALF.E, long, lf) + sink(lu, HALF.S, long, rf) + sink(lu, HALF.S, SKULL, head)
+			if not p.home then c += sink(lu, HALF.S, fine, gf) + sink(lf, HALF.E, fine, gf) end
+		end
+		return c
+	end
+	EASE = 0 -- clip.py counts from a tenth of a stud, with more points than there are here
+	for _ = 1, 3 do
+		for i = 1, N do
+			local p = F[i]
+			local first = hurt(p)
+			if first > 0.03 then
+				local least, best, key, turned = first, nil, nil, 0
+				for deg = 3, 15, 3 do
+					for _, k in ipairs(loose and { "RS", "RW" } or { "RS", "RW", "LS", "LW" }) do for _, ax in ipairs(AX) do
+						local c = hurt(p, k, CFrame.fromAxisAngle(ax, math.rad(deg))) + deg * 0.001
+						if c < least then least, best, key, turned = c, ax, k, deg end
+					end end
+				end
+				if best then for q = -4, 4 do
+					local f = F[i + q]
+					if f then f.rot[key] = CFrame.fromAxisAngle(best, math.rad(turned * (0.5 + 0.5 * math.cos(math.pi * q / 5)))) * f.rot[key] end
+				end end
+			end
+		end
+	end
+	EASE = 0.1
 end
 
 -- A free arm has weight. Its hand is drawn to where it would like to be by a soft spring, so it trails when the body turns,

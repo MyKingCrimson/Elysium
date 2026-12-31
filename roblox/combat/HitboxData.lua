@@ -76,6 +76,40 @@ HitboxData.Weapons = {
 		heavy = { id = "Heavy Over the rim", travel = 17, pause = 20, active = 4, recovery = 34, at = 0.7 },
 		crit = { { id = "Critical Pin", travel = 20, pause = 22, active = 5, recovery = 46, at = 0.7 } },
 	},
+	Rapier = {
+		radius = 0.1,
+		light = {
+			{ id = "1 Thrust", travel = 9, pause = 17, active = 3, recovery = 7, at = 0.7 },
+			{ id = "2 Under the guard", travel = 7, pause = 6, active = 3, recovery = 7, at = 0.7 },
+			{ id = "3 Whip cut", travel = 7, pause = 7, active = 3, recovery = 15 },
+			{ id = "4 Long lunge", travel = 13, pause = 26, active = 4, recovery = 44, at = 0.7 },
+		},
+		heavy = { id = "Heavy From above", travel = 15, pause = 18, active = 4, recovery = 34, at = 0.7 },
+		crit = { { id = "Critical The salute", travel = 20, pause = 22, active = 4, recovery = 44, at = 0.7 } },
+	},
+	Longsword = {
+		radius = 0.15,
+		light = {
+			{ id = "1 Wrath cut", travel = 12, pause = 18, active = 4, recovery = 9 },
+			{ id = "2 Thwart cut", travel = 9, pause = 7, active = 4, recovery = 15 },
+			{ id = "3 Ox thrust", travel = 12, pause = 26, active = 3, recovery = 8, at = 0.7 },
+			{ id = "4 Rising cut", travel = 9, pause = 8, active = 4, recovery = 16 },
+			{ id = "5 Parting blow", travel = 12, pause = 26, active = 4, recovery = 46 },
+		},
+		heavy = { id = "Heavy From the left tail", travel = 17, pause = 19, active = 6, recovery = 36 },
+		crit = { { id = "Critical Winding thrust", travel = 20, pause = 20, active = 4, recovery = 8, at = 0.7 }, { id = "Critical Crown cut", travel = 13, pause = 13, active = 6, recovery = 44 } },
+	},
+	Mace = {
+		radius = 0.35,
+		light = {
+			{ id = "1 Shoulder blow", travel = 12, pause = 20, active = 4, recovery = 22 },
+			{ id = "2 Backswing", travel = 12, pause = 22, active = 4, recovery = 10 },
+			{ id = "3 Rising blow", travel = 10, pause = 8, active = 4, recovery = 18 },
+			{ id = "4 Crown blow", travel = 14, pause = 25, active = 5, recovery = 50 },
+		},
+		heavy = { id = "Heavy Bell swing", travel = 18, pause = 20, active = 6, recovery = 38 },
+		crit = { { id = "Critical Knee", travel = 18, pause = 20, active = 4, recovery = 8 }, { id = "Critical Crown", travel = 13, pause = 13, active = 5, recovery = 46 } },
+	},
 } :: { [string]: Weapon }
 
 -- The light chain of every weapon: how many blows each quick string has. Between two strings lies the pause in which the defender parries, after the last one the
