@@ -403,12 +403,23 @@ def rows(flip: bool) -> str:
     return text
 
 
+def look() -> str:
+    """VeinLook with the lines light runs along filled in, for the ores that hold light: lines apart by ";", points by blanks."""
+    text = (ROOT / "src/shared/VeinLook.lua").read_text()
+    lit = [n for n, heat in re.findall(r"(\w+) = \{ chip = .*?heat = ([\d.]+)", text) if float(heat) > 0]
+    runs = json.loads((ROOT / "models/items/workplaces.runs.json").read_text())
+    rows_ = "".join(f'\t{n} = "' + ";".join(" ".join(",".join(map(str, p)) for p in line) for blow in runs[n] for line in blow) + '",\n' for n in lit)
+    empty = "VeinLook.Runs = {}"
+    assert text.count(empty) == 1
+    return text.replace(empty, "VeinLook.Runs = {\n" + rows_ + "}")
+
+
 def main() -> None:
     size_rows = "".join(f'\t["{n}"] = {{ size = {vec(m["size"])}, centre = {vec(m["centre"])} }},\n' for n, m in sorted(SIZES.items()))
     module = (ROOT / "src/server/WorkplaceModels.lua").read_text()
     fire = re.search(r"Fire = \{(.*?)\} ::", module).group(1)
     pictures = "".join(f"\tVein{n} = {PICTURES.get('Vein' + n, 0)},\n" for n in re.findall(r"(\w+) = true", fire))
-    body = INSTALL_BODY.replace("%PICTURES%", pictures).replace("%CRACK_LIGHT%", str(PICTURES.get("VeinCrack", 0))).replace("%SIZES%", size_rows).replace("%MODULE%", module).replace("%LOOK%", (ROOT / "src/shared/VeinLook.lua").read_text())
+    body = INSTALL_BODY.replace("%PICTURES%", pictures).replace("%CRACK_LIGHT%", str(PICTURES.get("VeinCrack", 0))).replace("%SIZES%", size_rows).replace("%MODULE%", module).replace("%LOOK%", look())
     for name, title, flip, tail in (("install_workplaces", "Modelled mines, smithies, stalls and loot bags", False, body), ("undo_workplaces", "Mines, smithies, stalls and loot bags back to plain parts", True, UNDO_BODY)):
         text = SCRIPT.replace("%TITLE%", title).replace("%SWAPS%", rows(flip)).replace("%BODY%", tail)
         (ROOT / f"install/{name}.lua").write_text(text)

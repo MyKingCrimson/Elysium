@@ -198,6 +198,7 @@ do -- the five stages, played through at once: tweens land immediately
 	os = setmetatable({ clock = function() return clock end }, { __index = realOs })
 	local function step(dt) clock += dt if frame then frame(dt) end end
 	M.Emit = function(_, n) emitted += n end
+	M.Clear = function() end
 	local players = dm:GetService("Players")
 	players.LocalPlayer = players.LocalPlayer or new("Folder", "LocalPlayer", players)
 	local VL = loadstring(RS:FindFirstChild("VeinLook").Source)()
@@ -217,6 +218,17 @@ do -- the five stages, played through at once: tweens land immediately
 	assert(flying() == VL.CFG.Quality[2].chips + 1, "chips of the first blow: " .. flying())
 	assert(emitted == VL.CFG.Quality[2].dust + VL.CFG.Quality[2].sparks, "dust and glints: " .. emitted)
 	step(0.01) assert(inside("Crack") > 0.8 * VL.CFG.HeatBlow * VL.CFG.Ore.Sapphire.heat, "light jumps in the crack")
+	do -- light runs along the cracks that start nearest, and stops at their ends
+		local trails = {}
+		for _, d in ground:GetDescendants() do if d.Name == "CrackLight" and d:IsA("Trail") then table.insert(trails, d) end end
+		assert(#trails > 0 and #trails <= VL.CFG.Quality[2].runs and trails[1].Enabled, "light runs along the cracks: " .. #trails)
+		local from = trails[1].Attachment0.WorldPosition
+		step(0.08) assert((trails[1].Attachment0.WorldPosition - from).Magnitude > 0.2, "it moves")
+		step(0.1) assert(not trails[1].Enabled, "it ends")
+		local stone, at = by.Stone, trails[1].Attachment0.WorldPosition
+		local off = at - stone.CFrame.Position
+		assert(math.abs(off.X) <= stone.Size.X / 2 + 2 and math.abs(off.Y) <= stone.Size.Y / 2 + 3 and math.abs(off.Z) <= stone.Size.Z / 2 + 2, "on the vein")
+	end
 	step(0.5) assert(inside("Crack") == 0, "and goes out again")
 	step(1.5) assert(flying() == 0 and not frame, "nothing may run once all is still")
 	VL.stage(v, 2) is("Stone A B C Glow - Reach Loose -", "1/2")
@@ -260,6 +272,24 @@ do -- the five stages, played through at once: tweens land immediately
 	VL.whole(v) is("Stone A B C Glow - - - -", "grown back")
 	for p, at in home do assert((by[p].CFrame.Position - at).Magnitude < 0.01, p .. " is not back in its place") end
 	step(2) step(2)
+	do -- plain ores: the pieces themselves come loose, further at every stage, and stand still again after the rattle
+		local c = W.makeVein("s", "Copper", "active", 3, CFrame.new(80, 0, 0), Random.new(3))
+		local b
+		for _, d in c:GetChildren() do d.Transparency = d.Transparency or 0 if d:GetAttribute("Piece") == "B" then b = d end end
+		local home_, last = b.CFrame.Position, 0
+		for stage = 1, 3 do
+			VL.stage(c, stage) step(0.2) step(0.1)
+			local gone = (b.CFrame.Position - home_).Magnitude
+			assert(gone > last + 0.05 and gone < 1.5, "looser at stage " .. stage .. ": " .. gone)
+			last = gone
+		end
+		VL.hit(c, CFrame.new(80, 2, -4).Position, true)
+		step(0.05) assert(frame, "rattles") step(0.5) step(2)
+		assert(math.abs((b.CFrame.Position - home_).Magnitude - last) < 0.01 and not frame, "settles where it hung")
+		VL.stage(c, 0) step(0.2) step(0.1) assert((b.CFrame.Position - home_).Magnitude < 0.01, "healed")
+		VL.stage(c, 2) VL.burst(c) step(1) step(1) VL.whole(c) assert((b.CFrame.Position - home_).Magnitude < 0.01, "grown back in its place") delayed = {}
+		step(2) parts = #world:FindFirstChild("Terrain"):GetChildren() -- its chips have another shape, so another pool
+	end
 	for _ = 1, 5 do VL.burst(v) VL.whole(v) step(2) step(2) end
 	assert(not frame and flying() == 0)
 	assert(#world:FindFirstChild("Terrain"):GetChildren() == parts, "the effects are made once and used again")

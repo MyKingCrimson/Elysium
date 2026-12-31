@@ -2,7 +2,7 @@
 import sys; ARGS=sys.argv[:]; sys.path.insert(0,'/tmp/mg'); from row import *; import v1
 v1.EM[0]=1.3
 LUA=open('/home/user/Elysium/roblox/src/shared/VeinLook.lua').read()
-ORE={m[0]:dict(chip=m[1],color=m[2],lip=m[3],core=m[4],dust=m[5],heat=float(m[6]),spark=m[7]) for m in re.findall(r'(\w+) = \{ chip = "(\w+)", color = "#(\w+)", lip = "#(\w+)"(?:, core = "#(\w+)")?, dust = "#(\w+)", heat = ([\d.]+)(?:, spark = "(\w+)")? \}',LUA)}
+ORE={m[0]:dict(chip=m[1],color=m[2],lip=m[3],core=m[4],dust=m[5],heat=float(m[6]),spark=m[7]) for m in re.findall(r'(\w+) = \{ chip = "(\w+)", color = "#(\w+)", lip = "#(\w+)"(?:, core = "#(\w+)")?, dust = "#(\w+)", heat = ([\d.]+)(?:, slack = [\d.]+)?(?:, spark = "(\w+)")? \}',LUA)}
 for k in('CopperWall','CopperWallShort'): ORE[k]=ORE['Copper']
 ORE['IronWall']=ORE['Iron']
 LIP={k:v['lip'] for k,v in ORE.items()}; HOT={k:v['heat'] for k,v in ORE.items() if v['heat']}; METAL={k for k,v in ORE.items() if v['spark']=='Metal'}
@@ -25,7 +25,20 @@ def vein(n,stage,at=(0,0,0),yaw=14,flash=0):
         if k not in SHOW[stage] or (k=='Glow' and n not in HOT): bpy.data.objects.remove(o); continue
         o.data.materials.clear(); o.data.materials.append(C if k in('Crack','Reach','Loose') else glow(GC[n],1+stage) if k=='Glow' else M); o['k']=k
         o.matrix_world=Matrix.Translation(at)@Matrix.Rotation(math.radians(yaw),4,'Z')@o.matrix_world; keep.append(o)
-    bpy.context.view_layer.update(); return keep
+    bpy.context.view_layer.update(); loosen(n,stage,keep); return keep
+SLACK={k:float(v) for k,v in re.findall(r'(\w+) = \{ chip.*?slack = ([\d.]+)',LUA)}
+def loosen(n,stage,keep):  # as pose() in VeinLook.lua
+    k0={1:.4,2:.8,3:1.15}.get(stage,0); st=[o for o in keep if o['k']=='']
+    if not k0 or not st: return
+    l,h=box(st); mid=Vector(((l[0]+h[0])/2,(l[1]+h[1])/2,0)); M={}
+    for o in keep:
+        if o['k'] not in 'ABC' or not o['k']: continue
+        k=k0*({'A':max(SLACK.get(n,0),.5),'C':SLACK.get(n,0)*.7}.get(o['k'],SLACK.get(n,0))); l,h=box([o]); foot=Vector(((l[0]+h[0])/2,(l[1]+h[1])/2,l[2])); d=Vector((foot.x-mid.x,foot.y-mid.y,0)); d=d.normalized() if d.length>.05 else Vector((0,-1,0))
+        M[o['k']]=Matrix.Translation(foot+d*.24*k+Vector((0,0,.05*k)))@Matrix.Rotation(math.radians(6*k),4,Vector((0,0,1)).cross(d))@Matrix.Translation(-foot)
+    for o in keep:
+        q=M.get('A' if o['k']=='Loose' else o['k'])
+        if q: o.matrix_world=q@o.matrix_world
+    bpy.context.view_layer.update()
 def box(obs):
     c=[o.matrix_world@v.co for o in obs for v in o.data.vertices]; return [min(q[i] for q in c) for i in range(3)],[max(q[i] for q in c) for i in range(3)]
 if __name__=='__main__':

@@ -541,10 +541,10 @@ local SIZES = {
 	["VeinCoal_B"] = { size = Vector3.new(5.767, 3.175, 4.497), centre = Vector3.new(1.442, 1.422, -1.537) },
 	["VeinCoal_Broken"] = { size = Vector3.new(10.153, 2.216, 6.712), centre = Vector3.new(-0.129, 0.354, -0.355) },
 	["VeinCoal_C"] = { size = Vector3.new(4.499, 4.734, 5.117), centre = Vector3.new(-1.952, 2.137, -1.371) },
-	["VeinCoal_Crack"] = { size = Vector3.new(6.431, 6.117, 5.733), centre = Vector3.new(0.817, 3.121, 0.215) },
+	["VeinCoal_Crack"] = { size = Vector3.new(6.358, 6.123, 5.026), centre = Vector3.new(0.433, 3.427, 0.643) },
 	["VeinCoal_Glow"] = { size = Vector3.new(0.369, 0.617, 0.294), centre = Vector3.new(-0.147, 1.956, -0.335) },
-	["VeinCoal_Loose"] = { size = Vector3.new(2.075, 1.22, 2.637), centre = Vector3.new(3.465, 3.051, -0.86) },
-	["VeinCoal_Reach"] = { size = Vector3.new(7.521, 6.632, 5.749), centre = Vector3.new(0.683, 3.378, 0.217) },
+	["VeinCoal_Loose"] = { size = Vector3.new(0.489, 0.861, 0.295), centre = Vector3.new(3.536, 3.172, -2.043) },
+	["VeinCoal_Reach"] = { size = Vector3.new(6.783, 6.468, 5.029), centre = Vector3.new(0.616, 3.418, 0.644) },
 	["VeinColdIron"] = { size = Vector3.new(8.819, 5.032, 7.776), centre = Vector3.new(-0.058, 0.619, 0.952) },
 	["VeinColdIron_A"] = { size = Vector3.new(5.159, 4.564, 3.575), centre = Vector3.new(-0.669, 2.854, 0.836) },
 	["VeinColdIron_B"] = { size = Vector3.new(6.243, 5.428, 4.399), centre = Vector3.new(0.327, 2.221, 0.462) },
@@ -577,10 +577,10 @@ local SIZES = {
 	["VeinCopper_B"] = { size = Vector3.new(4.136, 4.247, 2.258), centre = Vector3.new(2.074, 2.134, -0.548) },
 	["VeinCopper_Broken"] = { size = Vector3.new(7.582, 2.778, 5.393), centre = Vector3.new(-0.063, 0.468, -0.136) },
 	["VeinCopper_C"] = { size = Vector3.new(4.324, 4.399, 2.563), centre = Vector3.new(-2.081, 2.263, -0.887) },
-	["VeinCopper_Crack"] = { size = Vector3.new(7.642, 2.059, 4.156), centre = Vector3.new(-0.074, 1.105, 0.271) },
+	["VeinCopper_Crack"] = { size = Vector3.new(7.626, 2.304, 5.052), centre = Vector3.new(-0.098, 1.127, -0.185) },
 	["VeinCopper_Glow"] = { size = Vector3.new(0.295, 0.617, 0.294), centre = Vector3.new(-0.025, 0.735, 0.756) },
-	["VeinCopper_Loose"] = { size = Vector3.new(0.356, 0.85, 0.373), centre = Vector3.new(-0.417, 3.465, -0.487) },
-	["VeinCopper_Reach"] = { size = Vector3.new(7.66, 2.405, 4.285), centre = Vector3.new(-0.048, 1.193, 0.217) },
+	["VeinCopper_Loose"] = { size = Vector3.new(1.093, 2.466, 0.866), centre = Vector3.new(-0.706, 2.609, -0.179) },
+	["VeinCopper_Reach"] = { size = Vector3.new(7.664, 2.533, 5.224), centre = Vector3.new(-0.058, 1.136, -0.099) },
 	["VeinCrack"] = { size = Vector3.new(2, 2, 0), centre = Vector3.new(0, 1, 0) },
 	["VeinDiamond"] = { size = Vector3.new(11.278, 7.332, 8.472), centre = Vector3.new(-0.06, 1.819, 0.486) },
 	["VeinDiamond_A"] = { size = Vector3.new(5.851, 11.356, 5.862), centre = Vector3.new(-0.1, 5.9, 0.4) },
@@ -641,10 +641,10 @@ local SIZES = {
 	["VeinLead_B"] = { size = Vector3.new(4.084, 3.892, 4.869), centre = Vector3.new(1.899, 1.613, -0.48) },
 	["VeinLead_Broken"] = { size = Vector3.new(8.207, 3.18, 6.098), centre = Vector3.new(-0.072, 0.462, -0.108) },
 	["VeinLead_C"] = { size = Vector3.new(5.221, 4.773, 5.224), centre = Vector3.new(-1.482, 2.022, -0.545) },
-	["VeinLead_Crack"] = { size = Vector3.new(6.971, 3.042, 5.549), centre = Vector3.new(-0.704, 1.551, -0.145) },
+	["VeinLead_Crack"] = { size = Vector3.new(7.617, 1.861, 2.051), centre = Vector3.new(0.162, 1.047, 1.669) },
 	["VeinLead_Glow"] = { size = Vector3.new(0.295, 0.617, 0.221), centre = Vector3.new(-0.124, 2.137, -0.66) },
-	["VeinLead_Loose"] = { size = Vector3.new(4.45, 3.565, 3.675), centre = Vector3.new(0.209, 4.15, 0.091) },
-	["VeinLead_Reach"] = { size = Vector3.new(7.578, 3.175, 5.627), centre = Vector3.new(-0.459, 1.725, -0.092) },
+	["VeinLead_Loose"] = { size = Vector3.new(3.999, 2.466, 3.566), centre = Vector3.new(0.42, 4.322, -0.001) },
+	["VeinLead_Reach"] = { size = Vector3.new(8.208, 2.158, 2.05), centre = Vector3.new(-0.132, 1.149, 1.668) },
 	["VeinMithral"] = { size = Vector3.new(14.297, 9.586, 9.369), centre = Vector3.new(-0.27, 2.285, 0.282) },
 	["VeinMithral_A"] = { size = Vector3.new(7.942, 12.48, 1.433), centre = Vector3.new(-2.351, 5.165, 0.671) },
 	["VeinMithral_B"] = { size = Vector3.new(4.747, 10.441, 2.738), centre = Vector3.new(2.431, 4.169, -0.09) },
@@ -695,10 +695,10 @@ local SIZES = {
 	["VeinSilver_B"] = { size = Vector3.new(4.891, 4.862, 3.461), centre = Vector3.new(1.44, 2.984, -1.002) },
 	["VeinSilver_Broken"] = { size = Vector3.new(7.618, 3.556, 5.845), centre = Vector3.new(-0.112, 0.521, 0.1) },
 	["VeinSilver_C"] = { size = Vector3.new(4.493, 6.199, 3.752), centre = Vector3.new(-2.101, 3.746, 0.165) },
-	["VeinSilver_Crack"] = { size = Vector3.new(7.531, 1.872, 4.755), centre = Vector3.new(-0.176, 0.608, 0.538) },
+	["VeinSilver_Crack"] = { size = Vector3.new(7.648, 2.207, 4.803), centre = Vector3.new(-0.081, 0.858, 0.575) },
 	["VeinSilver_Glow"] = { size = Vector3.new(0.443, 0.617, 0.368), centre = Vector3.new(-0.037, 0.935, -0.042) },
-	["VeinSilver_Loose"] = { size = Vector3.new(1.865, 4.235, 1.155), centre = Vector3.new(-0.373, 4.285, -0.015) },
-	["VeinSilver_Reach"] = { size = Vector3.new(7.6, 2.64, 4.628), centre = Vector3.new(-0.115, 1.116, 0.605) },
+	["VeinSilver_Loose"] = { size = Vector3.new(1.363, 4.045, 1.157), centre = Vector3.new(-0.09, 3.781, -0.042) },
+	["VeinSilver_Reach"] = { size = Vector3.new(7.614, 2.544, 4.808), centre = Vector3.new(-0.088, 0.829, 0.575) },
 	["Workbench"] = { size = Vector3.new(5.609, 4.157, 3.965), centre = Vector3.new(-0.065, 1.962, -0.497) },
 }
 -- the meshes: from the imported pack models in workspace, seated by their measured middle
@@ -1023,7 +1023,7 @@ return WorkplaceModels
 	end
 	look.Source = [======[
 --!strict
--- Purpose: how a modelled vein breaks, played on one player's machine: every blow throws chips, dust and sparks; cracks open, spread and light up, a piece falls, the burst, growing back.
+-- Purpose: how a modelled vein breaks, played on one player's machine: every blow throws chips, dust and sparks; loose pieces rattle and gaps open, cracks spread, light runs along them, a piece falls, the burst, growing back.
 -- Dependencies: veins built by WorkplaceModels.vein (meshes with the attribute "Piece"; the vein's "Ore" and, for ores that hold light, its colour in "Shine").
 -- Public API: CFG, owns(vein), hit(vein, at, good), stage(vein, 0-3), burst(vein), hide(vein), whole(vein, seconds?), forget(vein)
 
@@ -1032,8 +1032,8 @@ local TweenService = game:GetService("TweenService")
 
 local VeinLook = {}
 
-type Ore = { chip: string, color: string, lip: string, core: string?, dust: string, heat: number, spark: string? }
-type Level = { chips: number, dust: number, sparks: number, lamp: boolean, motes: number, burst: number }
+type Ore = { chip: string, color: string, lip: string, core: string?, dust: string, heat: number, slack: number?, spark: string? }
+type Level = { chips: number, dust: number, sparks: number, runs: number, lamp: boolean, motes: number, burst: number }
 
 VeinLook.CFG = {
 	Dim = { [0] = 0.72, [1] = 0.55, [2] = 0.25, [3] = 0 } :: { [number]: number }, -- how far the light in the gap is turned down at each stage
@@ -1041,13 +1041,13 @@ VeinLook.CFG = {
 	-- How each ore breaks. chip = the shape that flies off, as the mineral really splits; lip = the fresh wall inside a crack; core = its light, where that is not the ore's own;
 	-- dust = the rock it stands in; heat = how much light the cracks let out (0: none; gold never glows, that is holy magic's); spark = "Metal", "Glass" or nothing.
 	Ore = {
-		Coal = { chip = "Slab", color = "#1c1b20", lip = "#55504c", dust = "#5a554f", heat = 0 },
-		Copper = { chip = "Shard", color = "#c8682f", lip = "#a8663e", dust = "#5d625c", heat = 0, spark = "Metal" },
+		Coal = { chip = "Slab", color = "#1c1b20", lip = "#4c4640", dust = "#5a554f", heat = 0, slack = 1 },
+		Copper = { chip = "Shard", color = "#c8682f", lip = "#d4875a", dust = "#5d625c", heat = 0, slack = 1.2, spark = "Metal" },
 		Iron = { chip = "Needle", color = "#7a3328", lip = "#9c6650", dust = "#7c4a36", heat = 0, spark = "Metal" },
-		Lead = { chip = "Cube", color = "#7f8ba2", lip = "#d2dcf0", dust = "#8f897c", heat = 0, spark = "Metal" },
-		Silver = { chip = "Cube", color = "#e6e0d2", lip = "#8f8778", dust = "#b9b1a0", heat = 0, spark = "Metal" },
+		Lead = { chip = "Cube", color = "#7f8ba2", lip = "#d2dcf0", dust = "#8f897c", heat = 0, slack = 1.2, spark = "Metal" },
+		Silver = { chip = "Cube", color = "#e6e0d2", lip = "#6d665a", dust = "#b9b1a0", heat = 0, slack = 1.9, spark = "Metal" },
 		ColdIron = { chip = "Slab", color = "#5c6f82", lip = "#8fa2b4", dust = "#55565c", heat = 0.4, spark = "Metal" },
-		Gold = { chip = "Shard", color = "#e9e4da", lip = "#8d6c30", dust = "#c9c1b2", heat = 0, spark = "Metal" },
+		Gold = { chip = "Shard", color = "#e9e4da", lip = "#8d6c30", dust = "#c9c1b2", heat = 0, slack = 0.7, spark = "Metal" },
 		Amethyst = { chip = "Needle", color = "#8c5fd6", lip = "#7d6a9a", dust = "#77716f", heat = 0.6, spark = "Glass" },
 		Sapphire = { chip = "Slab", color = "#2458c8", lip = "#3a62b4", dust = "#c4c0b8", heat = 0.6, spark = "Glass" },
 		Obsidian = { chip = "Shard", color = "#15121b", lip = "#3a3346", dust = "#7b7874", heat = 0.4, spark = "Glass" },
@@ -1065,15 +1065,20 @@ VeinLook.CFG = {
 		Needle = { wedge = true, size = Vector3.new(0.15, 0.17, 0.8) },
 		Shard = { wedge = true, size = Vector3.new(0.13, 0.4, 0.56) },
 	} :: { [string]: { wedge: boolean, size: Vector3 } },
+	Loose = { [0] = 0, [1] = 0.4, [2] = 0.8, [3] = 1.15 } :: { [number]: number }, -- how far the pieces have come off at each stage; times an ore's slack
+	Tilt = 6, Push = 0.24, Lift = 0.05, -- degrees, studs outward and studs up at 1
+	Rattle = 0.4, RattleTilt = 2.2, RattleBeat = 46, -- a good blow shakes the loose pieces this long
+	Settle = 0.14, -- seconds to come a stage looser
+	RunTime = 0.16, RunFade = 0.22, RunWide = 0.13, RunFrom = 3.5, -- light that runs from the hit along the cracks, then sinks away; only cracks this near to the hit
 	Seen = 0.02, -- a crack's Transparency: from here on Roblox blends its soft edges
 	Heat = { [0] = 0, [1] = 0, [2] = 30, [3] = 60 } :: { [number]: number }, -- EmissiveStrength inside the cracks, times the ore's heat; high because the gap itself is painted dark
 	HeatBlow = 60, -- added by a good blow, gone again after BlowFade
 	BlowFade = 0.35,
 	Quality = { -- by the player's Quality: chips and particles of one blow, and how much more the burst throws
-		[0] = { chips = 2, dust = 0, sparks = 0, lamp = false, motes = 0, burst = 2 },
-		[1] = { chips = 4, dust = 3, sparks = 6, lamp = false, motes = 0, burst = 2 },
-		[2] = { chips = 7, dust = 5, sparks = 12, lamp = true, motes = 3, burst = 3 },
-		[3] = { chips = 10, dust = 7, sparks = 18, lamp = true, motes = 5, burst = 3 },
+		[0] = { chips = 2, dust = 0, sparks = 0, runs = 0, lamp = false, motes = 0, burst = 2 },
+		[1] = { chips = 4, dust = 3, sparks = 6, runs = 2, lamp = false, motes = 0, burst = 2 },
+		[2] = { chips = 7, dust = 5, sparks = 12, runs = 5, lamp = true, motes = 3, burst = 3 },
+		[3] = { chips = 10, dust = 7, sparks = 18, runs = 6, lamp = true, motes = 5, burst = 3 },
 	} :: { [number]: Level },
 	Chips = 30, -- parts in each pool (blocks, wedges); the oldest is taken again
 	ChipLife = 1.1, ChipOut = 13, ChipUp = 11, Gravity = 46, Bounce = 0.3,
@@ -1089,10 +1094,23 @@ VeinLook.CFG = {
 	Star = 0.75, -- the star of light, as a share of the vein's width
 	Grow = 1.4, GrowFrom = 0.2,
 }
+VeinLook.Runs = {
+	ColdIron = "-276,559,-438 -216,532,-472 -157,505,-505 -98,478,-539 -38,451,-572 21,423,-606 80,394,-640 139,366,-673 198,338,-707;-276,559,-438 -254,338,-492 -231,118,-545 -113,64,-612 30,-62,-566 41,-60,-490 88,-141,-409 153,-45,-469 250,-8,-542;92,513,328 166,531,352 224,537,393 254,302,383 365,300,319 414,369,206 453,289,130 442,205,113 341,-21,82;93,506,328 111,529,317 166,523,350 147,612,362 133,700,395 107,773,449 57,928,418;-74,494,374 -66,433,406 -106,340,411 -146,268,426 -199,143,444 -243,49,416 -219,-54,381 -196,-149,339;692,563,118 746,492,-23 759,460,-102 764,445,-185 711,408,-348 635,275,-439 588,217,-494 526,197,-540 374,173,-518;692,563,118 730,642,74 789,803,-28 735,959,-29 687,1170,-38 716,1222,-63 758,1335,-153 728,1409,-304 754,1361,-234;692,563,118 605,620,170 558,704,186 519,776,217 479,833,259 433,1104,344 412,1220,338 380,1327,320 343,1430,295;692,563,118 682,447,93 619,327,37 576,213,-76 600,151,-111 623,79,-230 558,34,-375 516,27,-440 446,54,-503;139,366,-673 199,412,-693 259,459,-713 306,377,-635 337,320,-585 390,390,-603 415,413,-628 478,593,-624;-196,-149,339 -266,-147,328 -349,-195,360 -411,-174,331 -473,-154,301 -534,-133,271",
+	Amethyst = "424,483,-517 371,522,-413 373,552,-349 376,583,-284 378,606,-237 354,610,-165 304,634,-128 255,658,-90 206,682,-51;424,483,-517 567,543,-374 749,556,-346 807,547,-117 799,526,130 747,487,354 641,391,520 543,330,662 399,326,817;424,483,-517 419,493,-387 421,524,-322 417,552,-260 408,574,-203;702,-110,-522 685,-59,-510 642,-10,-549 608,94,-524 605,148,-520 603,201,-515 593,304,-516 614,360,-467 604,412,-478;702,-110,-522 755,-85,-501 826,-48,-573 885,-26,-577 937,-79,-500 926,-120,-442 939,-62,-454 942,-9,-467 840,20,-489;285,-609,-511 223,-607,-534 161,-606,-557 74,-630,-553 15,-650,-539 -44,-671,-526 -84,-674,-527 -154,-703,-486 -219,-702,-498;285,-609,-511 213,-650,-323 180,-686,-158 175,-672,-4 155,-569,148 165,-519,236 146,-464,122 127,-469,58 137,-484,187;285,-609,-511 342,-599,-474 398,-590,-438 404,-588,-448 480,-562,-401 530,-536,-404 569,-494,-410 609,-452,-417;-559,-388,-522 -605,-571,-440 -696,-711,-368 -722,-709,-206 -751,-662,33 -722,-592,240 -721,-537,370 -690,-408,529 -623,-272,641;-559,-388,-522 -585,-326,-502 -628,-237,-436 -634,-206,-343 -735,-176,-351 -805,-216,-258 -796,-233,-185 -780,-268,-38 -771,-285,35;-559,-388,-522 -493,-437,-375 -445,-522,-310 -421,-557,-271 -318,-623,-246 -225,-684,-219 -182,-698,-187 -75,-702,-98 24,-697,-11;-914,134,277 -866,72,392 -792,-6,571 -624,-54,723 -510,-70,795 -391,-91,865 -225,-152,916 -43,-242,929 76,-222,956;-914,134,277 -901,183,305 -888,232,333 -863,284,361 -839,332,379 -834,385,368;-914,134,277 -938,162,217 -960,193,152 -976,219,86 -991,245,20 -1006,272,-45;-914,134,277 -973,66,201 -1014,-35,90 -1007,-80,46 -1003,-173,-12 -996,-281,-47 -974,-337,-73 -911,-429,-106 -847,-520,-138;905,173,167 931,138,131 1009,56,57 1001,6,-10 960,-36,-157 947,-54,-219 943,-77,-289 920,-137,-423 907,-163,-490;905,173,167 910,203,111 914,247,51 899,317,-74 889,351,-131 869,392,-189 837,425,-334 822,441,-406 720,415,-452;905,173,167 889,205,214 884,244,266 872,291,314 849,333,367 797,352,448 739,367,474 681,382,500 623,399,528;905,173,167 912,127,206 931,43,293 933,-16,327 889,-97,432 840,-144,448 791,-171,480 714,-220,555 655,-267,602;206,682,-51 162,700,-91 111,719,-131 62,732,-155 3,732,-190 -114,725,-179 -175,709,-167 -230,693,-157 -248,690,-232;680,423,477 622,426,512 610,425,538 578,432,608 540,435,672 455,445,717 357,395,664;408,574,-203 425,549,-95 386,527,-13 349,564,-41 355,542,-47 418,495,-99 403,493,-94 396,505,-115 362,505,-41;593,304,-516 692,360,-449 730,369,-375 738,365,-298;-219,-702,-498 -284,-680,-472 -341,-664,-444 -398,-647,-416 -428,-637,-410 -471,-602,-440",
+	Sapphire = "-241,938,-716 -302,1009,-700 -364,1081,-684 -425,1153,-668 -487,1225,-652 -576,1442,-484 -581,1437,-462 -613,1644,-475 -619,1785,-490;-241,938,-716 -131,1270,-844 60,1484,-733 217,1601,-521 266,1693,-130 241,1682,91 146,1876,374 185,2121,296 196,2143,157;-241,938,-716 -103,656,-740 98,472,-617 203,475,-463 352,538,-164 313,767,109 291,976,259 229,860,465 281,660,379;-241,938,-716 -278,827,-673 -306,812,-657 -298,601,-628 -280,470,-591 -262,339,-554 -327,307,-513 -409,284,-420 -426,318,-314;-385,876,460 -311,1113,540 -278,1223,590 -198,1336,633 -132,1576,564 -117,1835,520 -116,1826,526 -135,2037,514 -168,2307,457;-385,876,460 -388,1034,435 -399,1175,429 -409,1317,422 -375,1426,473 -341,1535,523 -307,1643,574 -216,1770,582;-385,876,460 -440,854,389 -494,832,319 -549,810,248 -542,883,66;-385,876,460 -368,737,454 -351,597,448 -334,458,442 -311,322,443 -267,133,422 -242,-2,418 -188,-81,460 -135,-160,502;266,346,391 300,550,238 309,650,159 317,750,79 335,941,-86 331,1140,-259 267,1093,-434 213,1083,-507 157,1217,-590;266,346,391 331,438,540 371,517,610 396,487,851 349,416,915 229,207,967 120,21,984 65,-72,992 -35,-277,1011;-613,1644,-475 -627,1657,-365 -641,1669,-255 -655,1682,-145 -670,1763,-56 -686,1843,34 -618,1937,171 -566,1973,242 -513,2010,313;-426,318,-314 -396,193,-341 -366,67,-369 -245,1,-415 -182,-69,-415",
+	Obsidian = "200,262,-349 145,326,-355 46,462,-409 3,541,-453 -88,733,-557 -110,869,-573 -151,1023,-498 -110,1325,-543 -107,1465,-557;200,262,-349 267,481,-326 335,715,-364 345,827,-399 359,1045,-500 338,1416,-525 320,1533,-463 288,1757,-377 240,1991,-323;200,262,-349 161,177,-373 114,64,-417 -4,-205,-398 -66,-199,-362 -127,-193,-326 -241,-216,-292 -306,-247,-294 -339,-278,-268;-555,923,495 -578,739,335 -559,540,185 -454,367,77 -418,406,-9 -410,639,-49 -376,897,-42 -363,1170,-84 -336,1399,-166;-555,923,495 -524,792,519 -494,666,537 -423,412,562 -374,316,588 -323,217,606 -218,15,686 -180,-97,661 -142,-207,637;-555,923,495 -399,921,702 -211,1000,814 -10,1101,841 191,1169,793 380,1147,676 536,1164,501 600,1296,201 546,1119,-36;414,844,640 383,965,672 350,1089,700 282,1334,743 264,1472,747 244,1612,748 202,1890,741 182,2028,732 157,2165,719;414,844,640 291,870,734 161,902,797 76,929,805 -21,666,935 -116,289,964 -216,72,922 -299,-142,878 -307,-248,705;414,844,640 397,700,645 379,558,645 358,420,643 330,285,639;414,844,640 491,1057,565 527,1161,515 578,1389,417 599,1504,358 597,1734,227 562,1929,83 560,2018,19 557,2363,0;-110,869,-573 -160,940,-450 -178,962,-365 -211,995,-293 -246,1026,-222;338,1416,-525 380,1508,-491 426,1604,-466 485,1517,-346 479,1623,-298 487,1741,-246 500,1855,-198 516,1964,-147;-410,639,-49 -362,614,-99 -313,591,-162 -274,573,-229 -236,569,-305 -218,531,-386 -161,426,-476",
+	Emerald = "162,-56,-358 145,-51,-343 110,-78,-405 75,-105,-467 41,-171,-545 8,-245,-584 -25,-320,-622;162,-56,-358 115,69,-363 41,165,-465 39,394,-473 36,624,-481 34,739,-485 31,969,-493 27,1199,-503 22,1428,-515;162,-56,-358 255,221,-400 310,520,-435 309,885,-353 374,1194,-303 458,1483,-185 520,1768,-260 595,2034,-344 739,2056,-419;-317,479,90 -287,400,130 -257,320,170 -228,241,209 -207,146,302 -189,-70,251 -198,-138,248 -200,-253,244 -203,-368,240;-317,479,90 -267,661,158 -242,752,192 -217,844,226 -152,1049,287 -125,1266,247 -126,1379,235 -126,1493,222 -130,1719,183;316,548,359 341,830,165 345,1171,130 350,1400,113 328,1758,132 452,2000,239 457,2229,221 483,2556,232 475,2859,371;316,548,359 287,580,496 365,734,672 375,670,820 244,482,973 128,253,918 21,240,916 -130,291,928 -271,405,954;316,548,359 321,543,373 343,422,459 396,432,464 419,353,445 387,265,422 387,191,413 370,112,256 291,127,220;-25,-320,-622 -53,-338,-609 -73,-282,-676 -94,-225,-743 -117,-317,-779 -196,-375,-765 -267,-338,-691 -294,-273,-634 -265,-146,-548;36,624,-481 69,695,-438 134,835,-352 163,914,-253 146,1140,-234 138,1253,-225 130,1366,-215 106,1511,-88 87,1595,-28;288,780,-368 290,864,-310 292,949,-252 304,1030,-153 338,1026,-88 373,1021,-23 407,1016,42 487,934,57;492,1572,-181 532,1596,-127 572,1621,-72 652,1589,-32 703,1616,-47 809,1614,-74 855,1579,-189 855,1659,-128 794,1815,-82;347,1286,122 262,1373,106 229,1462,123 186,1553,213 235,1612,143",
+	Ruby = "243,-82,-929 371,-23,-869 468,47,-787 522,207,-665 475,335,-602 340,364,-510 257,480,-356 335,571,-278 256,737,-146;243,-82,-929 321,-61,-912 378,-39,-870 495,-33,-794 556,-50,-760 647,-23,-654 711,69,-533 708,77,-379 649,187,-273;243,-82,-929 283,-217,-943 309,-358,-915 191,-485,-699 326,-499,-708 463,-492,-711 600,-324,-721 627,-376,-548 620,-413,-509;243,-82,-929 182,-63,-959 47,-31,-981 -33,-51,-885 -92,-79,-757 -127,-33,-705 -119,59,-615 -155,118,-590 -198,172,-581;243,-82,-929 224,-15,-921 188,-5,-923 282,41,-907 338,63,-864 319,130,-856 290,193,-816 270,260,-807 196,270,-799;-794,-51,645 -807,91,636 -830,291,529 -802,415,501 -680,585,550 -567,676,558 -461,744,584 -257,726,750 -140,767,709;-794,-51,645 -857,-136,522 -838,-222,318 -790,-300,97 -763,-268,-98 -731,-260,-177 -801,-292,-438 -721,-266,-584 -596,-209,-723;-794,-51,645 -768,-194,648 -733,-332,634 -696,-469,582 -595,-550,647 -510,-571,671 -392,-614,663 -268,-648,719 -213,-790,659;-794,-51,645 -690,-104,766 -576,-162,844 -392,-162,856 -312,-81,964 -224,39,1018 -54,140,1007 76,105,949 151,195,877;-794,-51,645 -712,38,753 -534,-15,897 -452,94,936 -324,265,954 -236,371,951 -88,353,947 73,432,896 189,469,869;346,-532,613 314,-462,744 300,-428,826 279,-402,907 182,-256,993 46,-223,1014 -20,-208,1017 -89,-193,1018 -231,-170,958;346,-532,613 288,-541,660 189,-565,773 137,-581,830 39,-690,795 8,-748,736 -59,-742,740 -203,-712,732 -265,-697,703;346,-532,613 307,-588,595 268,-644,577 229,-699,558 195,-760,544;346,-532,613 385,-626,491 522,-688,373 630,-711,181 564,-659,-85 490,-607,-248 363,-624,-309 304,-669,-492 284,-630,-648;346,-532,613 433,-448,662 518,-369,759 586,-149,829 621,-4,816 703,93,735 706,288,686 726,392,610 736,456,408;647,-23,-654 704,-54,-625 749,-91,-558 782,-162,-403 753,-57,-367;-112,64,-598 -176,44,-589 -240,23,-580 -222,28,-580 -262,19,-659 -296,68,-709 -414,76,-719 -412,100,-698 -465,11,-742;-802,415,501 -793,479,465 -783,544,412 -743,610,348 -679,647,341 -616,671,329 -556,694,323 -497,727,329;-513,702,567 -471,668,701 -424,643,759 -380,595,801 -308,583,854 -247,561,885 -189,619,850",
+	Platinum = "143,-322,-763 95,-350,-739 46,-379,-714 35,-394,-717 -13,-409,-753 -43,-462,-780;143,-322,-763 44,-83,-684 -80,37,-601 -98,312,-564 -94,384,-364 -97,581,-335 144,657,-388 311,662,-351 224,647,-260;143,-322,-763 196,-200,-782 222,-140,-792 287,-127,-712 269,8,-738 173,76,-743 121,70,-713 69,64,-683 -36,52,-625;143,-322,-763 188,-355,-792 233,-387,-822 297,-398,-743 342,-472,-726;-923,-185,531 -942,-198,463 -979,-223,328 -998,-248,266 -987,-313,90 -955,-353,46 -924,-393,1 -949,-433,-57 -966,-463,-119;-923,-185,531 -933,-249,510 -936,-334,497 -931,-387,451 -926,-441,405;-923,-185,531 -914,-237,578 -865,-311,618 -821,-347,644 -776,-384,669 -732,-421,694 -691,-469,703 -585,-464,669;-923,-185,531 -904,-160,595 -807,-140,651 -758,-109,668 -689,-55,623 -657,-11,584 -626,33,544 -594,77,506;-923,-185,531 -926,15,470 -924,220,436 -899,431,403 -766,448,293 -858,526,136 -769,492,48 -838,319,-51 -775,504,52;441,-232,707 434,-163,714 428,-95,722 421,-26,729 415,43,736 408,112,743 390,175,761 373,239,780 337,313,782;441,-232,707 397,-213,751 354,-192,794 311,-172,837 268,-151,879 179,-129,966 88,-121,969 31,-127,960 -25,-134,951;-43,-462,-780 -84,-424,-810 -65,-364,-843 -52,-320,-897 -109,-207,-854 -137,-151,-832 -139,-90,-867 -216,-3,-973 -263,-23,-1010;-43,-462,-780 -48,-413,-845 -28,-382,-905 -72,-395,-1015 -221,-426,-1010 -278,-435,-884 -281,-374,-918 -283,-313,-952 -309,-188,-977;-85,106,-592 -37,137,-616 10,169,-639 57,201,-664 104,232,-688 170,343,-716 203,398,-730 268,406,-650 258,473,-667;17,58,-654 -35,44,-626 -86,30,-599 -188,1,-539 -236,-31,-514 -283,-62,-490 -382,-91,-437 -435,-88,-407 -485,-86,-373;-966,-463,-119 -988,-386,-236 -1000,-348,-295 -1028,-297,-422 -1044,-284,-491 -1076,-259,-629 -959,-282,-740 -904,-289,-762 -836,-236,-816",
+	Diamond = "-70,-218,487 -24,-259,478 22,-300,469 67,-341,460 126,-381,476 169,-424,494 213,-465,512;-70,-218,487 -251,-382,532 -479,-175,577 -424,-275,821 -238,-307,905 -57,-213,960 172,-253,992 377,-279,819 454,-291,600;-70,-218,487 -161,-136,504 -206,-93,514 -297,-12,537 -342,29,548 -433,111,571 -515,11,693 -523,-62,723 -476,-239,809;-70,-218,487 -70,111,486 -64,359,526 -61,673,626 -59,900,707 58,909,950 -3,994,824 -77,888,1027 -78,888,1026;-931,14,513 -883,-31,586 -857,-98,607 -830,-165,628 -804,-232,649 -806,-313,660 -815,-418,646;-931,14,513 -800,97,555 -728,170,473 -818,247,510 -921,249,454 -937,218,392 -943,146,390 -926,66,511 -848,-47,604;-931,14,513 -924,95,511 -916,176,508 -909,257,506 -824,273,505 -777,257,476 -732,238,413 -695,202,373;-931,14,513 -947,95,392 -966,176,272 -985,257,152 -934,362,38 -894,414,24 -848,570,152 -766,439,262 -747,317,349;-931,14,513 -946,-27,455 -961,-67,397 -977,-108,339 -992,-148,281 -999,-242,132 -975,-300,93 -951,-358,55 -927,-415,16;482,-286,725 457,-272,601 409,-248,581 360,-224,561 311,-201,541 311,-283,544 310,-365,547 309,-447,549;482,-286,725 494,-104,704 473,53,731 452,212,744 385,380,741 308,490,739 233,606,740 157,721,740 63,771,656;482,-286,725 413,-206,807 344,-126,890 275,-46,972 171,39,1011 124,244,1017 131,415,1004 82,536,1011 -18,612,1018;482,-286,725 440,-327,751 397,-366,777 354,-405,803 312,-444,829;-63,522,573 -110,555,586 -157,589,600 -205,622,614 -253,656,628 -300,689,644 -364,634,676 -385,560,689;-815,-418,646 -727,-333,671 -692,-296,629 -656,-259,588 -649,-367,580 -666,-448,578",
+	Mithral = "-127,-152,-389 -46,-152,-406 -67,-183,-240 13,-217,-248 -56,-297,-396 43,-335,-352 -30,-354,-230 -106,-350,-230 -6,-305,-240;-127,-152,-389 -98,-198,-389 -71,-241,-395 -42,-288,-401 -16,-331,-412 41,-374,-369 50,-436,-363;-127,-152,-389 -161,-189,-381 -163,-190,-273 -113,-139,-237 -72,-122,-242 -32,-102,-249 -18,-94,-361 -66,-131,-400;-127,-152,-389 -158,-113,-388 -191,-74,-391 -223,-35,-393 -256,4,-398 -290,43,-402;-127,-152,-389 -113,-93,-396 -99,-35,-402 -69,38,-362 -69,95,-334;-860,-217,554 -912,-253,460 -956,-286,336 -947,-303,262 -935,-278,137 -912,-255,4 -893,-232,-48 -806,-162,-99 -727,-127,-126;-860,-217,554 -691,-248,657 -530,-316,650 -453,-327,695 -282,-373,826 -142,-143,904 6,-154,931 165,-224,969 328,-310,868;-860,-217,554 -775,9,618 -694,151,539 -607,236,338 -733,327,325 -882,385,222 -1011,235,179 -988,51,199 -941,286,315;-860,-217,554 -909,-49,510 -956,120,464 -889,228,393 -793,321,315 -686,331,171 -619,283,123 -512,166,74 -437,21,155;447,-162,763 458,-222,751 469,-281,738 480,-340,725 491,-401,710 461,-385,611 424,-366,588 387,-346,566 372,-404,576;447,-162,763 501,-133,569 461,-111,539 513,-91,668 395,-130,815 296,-121,908 220,-41,948 182,-11,936 264,-164,935;447,-162,763 495,48,609 447,273,522 352,496,634 247,686,656 133,863,608 2,894,747 -75,925,729 -124,962,561;447,-162,763 417,-132,794 386,-102,825 355,-72,856 324,-42,886 293,-12,917 247,25,941 211,56,930;447,-162,763 419,-204,789 391,-244,813 363,-284,837 335,-325,861 307,-365,884 279,-405,908 251,-446,932;-912,-255,4 -906,-208,-37 -868,-130,-62 -824,-25,-62 -802,28,-62 -770,67,-70 -687,143,-63 -660,178,-31 -632,213,0;-806,-162,-99 -785,-213,-121 -765,-263,-144 -737,-317,-167 -717,-373,-168 -698,-428,-168;-454,-338,632 -445,-286,580 -437,-227,569 -446,-170,519 -450,-144,463 -456,-112,409 -482,-26,345 -501,28,336 -518,74,313",
+	Adamante = "-37,-265,-754 -120,-89,-873 -175,45,-781 -141,220,-795 -88,345,-908 -2,440,-1073 49,589,-1084 75,545,-1158 12,522,-1037;-37,-265,-754 40,-124,-717 52,85,-712 13,343,-665 -29,412,-758 67,400,-853 47,246,-923 62,285,-961 97,403,-1068;-561,-86,476 -567,-112,475 -599,-141,484 -632,-171,492 -664,-200,500 -690,-245,509 -717,-290,518 -743,-335,527 -783,-392,520;-561,-86,476 -528,-156,488 -497,-188,503 -438,-184,501 -411,-214,476 -412,-280,464 -413,-345,452;-561,-86,476 -504,18,528 -456,101,481 -466,196,423 -463,329,436 -468,549,449 -487,674,372 -476,537,458 -476,369,447;-561,-86,476 -540,139,444 -438,196,403 -350,196,378 -286,60,281 -278,34,205 -314,166,201 -296,145,129 -292,-16,10;493,-247,714 460,-277,636 427,-261,617 394,-246,598 360,-230,579;493,-247,714 406,-57,795 399,212,802 304,422,782 193,598,777 153,765,736 56,935,726 -12,991,536 -159,903,574;-607,55,383 -632,84,406 -664,99,428 -740,101,460 -740,35,471 -741,-97,493 -765,-213,513 -789,-263,522 -846,-351,430;-783,-392,520 -834,-375,444 -885,-357,368 -926,-260,321 -964,-160,256 -972,-155,190 -952,-252,107 -931,-346,37 -932,-254,-42;-413,-345,452 -381,-321,435 -349,-297,419 -317,-273,400 -285,-249,381 -268,-204,302 -273,-137,300 -277,-71,298;-482,595,432 -413,615,350 -390,573,253 -379,551,205 -366,436,130 -382,332,49 -395,276,26 -393,411,32 -396,559,46;-474,436,454 -439,437,436 -404,439,417 -383,456,333 -379,470,280 -374,425,240 -369,380,200 -365,335,160",
+	GlacialObsidian = "87,-154,56 8,-33,74 -59,105,79 -123,258,58 -186,411,36 -250,564,15 -313,717,-7 -367,881,-26 -407,1043,-63;87,-154,56 43,167,70 14,495,82 -41,808,98 -102,1117,117 -113,1516,124 -193,1807,223 -338,1970,239 -453,1911,373;87,-154,56 199,-12,35 264,103,227 148,138,305 218,347,298 314,619,316 367,864,326 421,1107,337 451,1319,410;-817,-149,858 -936,-98,634 -952,-70,361 -853,61,136 -720,164,107 -576,227,256 -526,214,324 -632,80,159 -531,212,385;-817,-149,858 -777,-174,883 -754,-222,888 -731,-270,893 -708,-317,898;-817,-149,858 -736,-74,863 -643,-5,842 -572,32,812 -487,-49,691 -482,-82,707 -535,-91,845 -630,-146,863 -694,-183,876;-817,-149,858 -819,125,838 -865,371,599 -846,551,424 -807,547,276 -787,527,271 -842,318,169 -799,499,172 -820,371,165;920,-119,921 973,-77,819 998,-63,699 1006,5,561 998,149,585 988,281,583 978,329,406 938,332,304 900,334,197;920,-119,921 925,224,882 872,604,792 895,893,665 913,879,288 930,924,323 966,773,357 975,903,373 915,870,279;920,-119,921 863,-60,954 834,-30,970 806,1,986 746,46,1014 692,124,907 675,157,862 657,190,816 609,197,727;920,-119,921 895,-166,917 870,-210,912 845,-254,906 820,-298,901 796,-342,895;920,-119,921 941,-168,903 961,-218,885 991,-252,843 983,-331,781;-228,513,22 -219,577,24 -210,641,26 -191,769,29 -188,807,22 -184,832,6 -213,828,23 -229,812,16 -258,780,8;-334,768,-14 -398,798,-34 -409,811,-52 -407,820,-51 -409,847,-100 -350,901,-94 -381,908,-100 -415,915,-102 -414,933,-47;-41,808,98 -25,867,96 -10,927,94 5,986,92 20,1045,89 35,1105,86 55,1157,82 87,1222,120 98,1267,154;-145,1633,132 -116,1702,186 -118,1682,294 -137,1615,339 -155,1560,343 -141,1620,340 -124,1697,289;182,240,295 138,339,302 107,444,336 89,497,355 65,603,354 93,710,410 100,760,429 132,877,431 121,972,428;354,803,324 384,830,328 414,857,332 445,884,336 475,911,341 490,934,353 508,977,387 528,1012,424;-823,86,123 -798,46,103 -774,6,82 -749,-32,61 -718,-78,48 -669,-169,55 -651,-225,55 -633,-304,107 -621,-345,152;-540,224,451 -526,193,400 -513,162,349 -521,105,265 -514,42,249 -506,-84,213 -504,-147,193 -503,-211,172 -515,-307,217",
+} -- filled in by build_install_workplaces.py from models/items/workplaces.runs.json: the cracks light runs along, in thousandths of half the stone's size
 local CFG = VeinLook.CFG
 
 type Home = { part: BasePart, cf: CFrame, size: Vector3 }
-type State = { ore: Ore, pieces: { [string]: Home }, skins: { SurfaceAppearance }, cracks: { SurfaceAppearance }, stage: number, gone: boolean, turn: number, foot: Vector3, floor: number, blow: number }
+type State = { ore: Ore, pieces: { [string]: Home }, skins: { SurfaceAppearance }, cracks: { SurfaceAppearance }, stage: number, gone: boolean, turn: number, foot: Vector3, floor: number, blow: number, loose: number }
 local CRACKS = { Crack = { 1, 1 }, Reach = { 2, 3 }, Loose = { 2, 3 } } -- the first and last stage each is seen in; "Loose" lies on the piece that falls
 
 local states: { [Instance]: State } = setmetatable({}, { __mode = "k" }) :: any
@@ -1124,7 +1142,7 @@ local function stateOf(vein: Instance): State
 		end
 		local stone = pieces.Stone
 		local foot = stone.cf.Position - Vector3.yAxis * (stone.size.Y / 2)
-		s = { ore = ore, pieces = pieces, skins = skins, cracks = cracks, stage = 0, gone = false, turn = 0, foot = foot, floor = (vein:GetAttribute("Floor") :: number?) or foot.Y, blow = 0 }
+		s = { ore = ore, pieces = pieces, skins = skins, cracks = cracks, stage = 0, gone = false, turn = 0, foot = foot, floor = (vein:GetAttribute("Floor") :: number?) or foot.Y, blow = 0, loose = 0 }
 		states[vein] = s
 	end
 	return s
@@ -1168,7 +1186,30 @@ local function outward(s: State, home: Home): Vector3
 	return if d.Magnitude > 0.05 then d.Unit else s.pieces.Stone.cf.LookVector
 end
 
+-- How far piece A, B or C has come off, plus a shake in degrees. It tips outward on its own foot.
+local function pose(s: State, name: string, home: Home, shake: number): CFrame
+	local slack = s.ore.slack or 0
+	if name == "A" then slack = math.max(slack, 0.5) elseif name == "C" then slack *= 0.7 end -- the first piece to fall hangs looser on every ore; on the others cracks hold B and C to the stone
+	local k = s.loose * slack
+	local out, foot = outward(s, home), home.cf.Position - Vector3.yAxis * (home.size.Y / 2)
+	local shift = foot + out * (CFG.Push * k) + Vector3.yAxis * (CFG.Lift * k)
+	return CFrame.new(shift) * CFrame.fromAxisAngle(Vector3.yAxis:Cross(out), math.rad(CFG.Tilt * k + math.min(slack, 1) * shake)) * CFrame.new(-foot) * home.cf
+end
+
+local function hold(s: State, shake: number)
+	for _, name in ipairs({ "A", "B", "C" }) do
+		local home = s.pieces[name]
+		if home and not (name == "A" and s.stage == 3) then
+			local cf = pose(s, name, home, shake)
+			home.part.CFrame = cf
+			local cracks = name == "A" and s.pieces.Loose
+			if cracks then cracks.part.CFrame = cf * home.cf:ToObjectSpace(cracks.cf) end
+		end
+	end
+end
+
 local function seat(s: State)
+	s.loose = 0
 	for _, home in pairs(s.pieces) do
 		home.part.CFrame, home.part.Size = home.cf, home.size
 	end
@@ -1181,8 +1222,11 @@ local shared: Set?
 local pools: { [boolean]: { BasePart } } = { [true] = {}, [false] = {} }
 local taken: { [boolean]: number } = { [true] = 0, [false] = 0 }
 local flying: { Chip } = {}
-local falling: { [State]: { a: Home, loose: Home?, to: CFrame, born: number } } = {}
-local rolling: { [Home]: { out: Vector3, floor: number, born: number } } = {}
+local falling: { [State]: { a: Home, loose: Home?, from: CFrame, to: CFrame, born: number } } = {}
+local moving: { [State]: { from: number, settle: number, shake: number } } = {} -- since when a vein comes looser, and rattles
+type Runner = { a: Attachment, b: Attachment, trail: Trail, points: { Vector3 }, length: number, born: number, on: boolean }
+local runners: { Runner } = {}
+local rolling: { [Home]: { from: CFrame, out: Vector3, floor: number, born: number } } = {}
 local blows: { [State]: number } = {}
 local loop: RBXScriptConnection?
 
@@ -1275,18 +1319,43 @@ local function frame(dt: number)
 	end
 	for s, f in pairs(falling) do
 		local t = math.min((now - f.born) / CFG.Fall, 1)
-		local cf = f.a.cf:Lerp(f.to, t * t)
+		local cf = f.from:Lerp(f.to, t * t)
 		f.a.part.CFrame = cf
 		if f.loose then f.loose.part.CFrame = cf * f.a.cf:ToObjectSpace(f.loose.cf) end -- the cracks go down with their piece
 		if t >= 1 then falling[s] = nil end
 	end
+	for s, m in pairs(moving) do
+		local t, shake = math.min((now - m.settle) / CFG.Settle, 1), math.max(1 - (now - m.shake) / CFG.Rattle, 0)
+		s.loose = m.from + (CFG.Loose[s.stage] - m.from) * t
+		hold(s, if shake > 0 then CFG.RattleTilt * shake * shake * math.sin((now - m.shake) * CFG.RattleBeat) else 0)
+		if t >= 1 and shake == 0 then moving[s] = nil end
+	end
+	local running = false
+	for _, r in ipairs(runners) do
+		if r.on then
+			local left = math.min((now - r.born) / CFG.RunTime, 1) * r.length
+			local at = r.points[#r.points]
+			for i = 2, #r.points do
+				local step = (r.points[i] - r.points[i - 1]).Magnitude
+				if left < step then
+					at = r.points[i - 1]:Lerp(r.points[i], left / step)
+					break
+				end
+				left -= step
+			end
+			r.a.WorldPosition, r.b.WorldPosition = at, at + Vector3.yAxis * CFG.RunWide
+			r.on = now - r.born < CFG.RunTime
+			running = running or r.on
+			if not r.on then r.trail.Enabled = false end -- what it drew fades by itself
+		end
+	end
 	for home, r in pairs(rolling) do
 		local t = math.min((now - r.born) / CFG.Roll, 1)
 		local gone = 1 - (1 - t) ^ 2 -- quick at first, then it comes to rest
-		local from = home.cf.Position
+		local from = r.from.Position
 		local fell = math.min(t / 0.6, 1) -- on the ground after six tenths, a small hop after that
 		local up = CFG.RollUp * 4 * fell * (1 - fell) * 0.5 + (r.floor - from.Y) * fell * fell + (if t > 0.6 then 0.3 * math.sin((t - 0.6) / 0.4 * math.pi) else 0)
-		home.part.CFrame = CFrame.new(from + r.out * CFG.RollOut * gone + Vector3.yAxis * up) * CFrame.fromAxisAngle(Vector3.yAxis:Cross(r.out), math.rad(150) * gone) * home.cf.Rotation
+		home.part.CFrame = CFrame.new(from + r.out * CFG.RollOut * gone + Vector3.yAxis * up) * CFrame.fromAxisAngle(Vector3.yAxis:Cross(r.out), math.rad(150) * gone) * r.from.Rotation
 		if t >= 1 then rolling[home] = nil end
 	end
 	for s, born in pairs(blows) do
@@ -1302,19 +1371,25 @@ local function frame(dt: number)
 		lit = left > 0
 		e.lamp.Brightness, e.lamp.Enabled = e.lampPower * math.max(left, 0) ^ 2, lit
 	end
-	if loop and not lit and #flying == 0 and next(falling) == nil and next(rolling) == nil and next(blows) == nil then
+	if loop and not lit and #flying == 0 and next(falling) == nil and next(rolling) == nil and next(moving) == nil and not running and next(blows) == nil then
 		loop:Disconnect()
 		loop = nil
 	end
 end
 
 local function still(s: State) -- nothing of this vein moves any more
-	falling[s], blows[s] = nil, nil
+	falling[s], blows[s], moving[s] = nil, nil, nil
 	for _, home in pairs(s.pieces) do rolling[home] = nil end
 end
 
 local function awake()
 	if not loop then loop = RunService.PreRender:Connect(frame) end
+end
+
+local function loosen(s: State, shaken: boolean)
+	local now, m = os.clock(), moving[s]
+	moving[s] = if shaken then { from = if m then m.from else s.loose, settle = if m then m.settle else now, shake = now } else { from = s.loose, settle = now, shake = if m then m.shake else -math.huge }
+	awake()
 end
 
 local function level(): Level
@@ -1377,6 +1452,71 @@ local function flash(vein: Instance, s: State, at: Vector3, much: number)
 	awake()
 end
 
+local lines: { [string]: { { Vector3 } } } = {} -- the cracks of an ore as points; read once
+
+local function linesOf(ore: string): { { Vector3 } }
+	local known = lines[ore]
+	if not known then
+		known = {}
+		for _, line in ipairs(string.split(VeinLook.Runs[ore] or "", ";")) do
+			local points = {}
+			for x, y, z in string.gmatch(line, "(-?%d+),(-?%d+),(-?%d+)") do
+				table.insert(points, Vector3.new(tonumber(x), tonumber(y), tonumber(z)) / 1000)
+			end
+			if #points > 1 then table.insert(known, points) end
+		end
+		lines[ore] = known
+	end
+	return known
+end
+
+local function runner(i: number): Runner
+	local r = runners[i]
+	if not (r and r.a.Parent) then
+		local a, b, trail = Instance.new("Attachment"), Instance.new("Attachment"), Instance.new("Trail")
+		a.Name, b.Name, trail.Name, trail.Enabled = "CrackLight", "CrackLight", "CrackLight", false
+		trail.Attachment0, trail.Attachment1, trail.FaceCamera, trail.Lifetime = a, b, true, CFG.RunFade
+		trail.LightEmission, trail.LightInfluence, trail.MinLength = 1, 0, 0.05
+		trail.WidthScale, trail.Transparency = sequence(0, 1, 1, 0.3), sequence(0, 0, 0.5, 0.3, 1, 1)
+		a.Parent, b.Parent, trail.Parent = workspace.Terrain, workspace.Terrain, a
+		r = { a = a, b = b, trail = trail, points = {}, length = 0, born = 0, on = false }
+		runners[i] = r
+	end
+	return r
+end
+
+-- Light shoots from the struck spot along the nearest cracks, from the point of each that lies closest to its farther end.
+local function run(vein: Instance, s: State, at: Vector3)
+	local count, stone = level().runs, s.pieces.Stone
+	if count == 0 then return end
+	local near_: { { points: { Vector3 }, first: number, d: number } } = {}
+	for _, line in ipairs(linesOf(vein:GetAttribute("Ore") :: string)) do
+		local points, first, d = {}, 1, math.huge
+		for k, p in ipairs(line) do
+			points[k] = stone.cf * (p * stone.size / 2)
+			local far = (points[k] - at).Magnitude
+			if far < d then first, d = k, far end
+		end
+		table.insert(near_, { points = points, first = first, d = d })
+	end
+	table.sort(near_, function(a, b) return a.d < b.d end)
+	for i, l in ipairs(near_) do
+		if i > count or i > 1 and l.d > CFG.RunFrom then break end
+		local last = if l.first - 1 > #l.points - l.first then 1 else #l.points
+		local r, points, length = runner(i), {}, 0
+		for k = l.first, last, if last > l.first then 1 else -1 do
+			table.insert(points, l.points[k])
+			if #points > 1 then length += (points[#points] - points[#points - 1]).Magnitude end
+		end
+		r.points, r.length, r.born, r.on = points, length, os.clock(), true
+		r.a.WorldPosition, r.b.WorldPosition = points[1], points[1] + Vector3.yAxis * CFG.RunWide
+		r.trail:Clear()
+		r.trail.Color = ColorSequence.new(shine(vein):Lerp(Color3.new(1, 1, 1), 0.3))
+		r.trail.Enabled = true
+	end
+	awake()
+end
+
 -- Every blow: chips in the shape the mineral splits in, dust of its rock, sparks, and light that jumps in the cracks. good = the soft spot was struck.
 function VeinLook.hit(vein: Instance, at: Vector3, good: boolean)
 	local s = stateOf(vein)
@@ -1388,10 +1528,12 @@ function VeinLook.hit(vein: Instance, at: Vector3, good: boolean)
 	throw(s, at, out, if good then q.chips + s.stage else math.ceil(q.chips / 3), power)
 	puff(s, at, if good then 1 else 0.5)
 	if not good then return end
+	loosen(s, true)
 	effects().at.WorldCFrame = CFrame.lookAlong(at, out) * CFrame.Angles(-math.pi / 2, 0, 0) -- emitters send along the top of their attachment
 	flash(vein, s, at, 1)
 	if s.ore.heat > 0 and s.stage > 0 then
 		blows[s] = os.clock()
+		run(vein, s, at)
 	end
 end
 
@@ -1408,7 +1550,7 @@ local function motes(vein: Instance, s: State)
 end
 
 local function fall(s: State, a: Home, loose: Home?, to: CFrame)
-	falling[s] = { a = a, loose = loose, to = to, born = os.clock() }
+	falling[s] = { from = a.part.CFrame, a = a, loose = loose, to = to, born = os.clock() }
 	awake()
 end
 
@@ -1435,10 +1577,12 @@ function VeinLook.stage(vein: Instance, stage: number)
 	s.stage = stage
 	s.turn += 1
 	light(vein, s, stage)
+	if before < 3 then loosen(s, false) end
 	if stage < 3 then
 		if before == 3 then -- the vein healed: everything stands again
 			seat(s)
 			show(s, "A", true)
+			loosen(s, false)
 			motes(vein, s)
 		end
 		return
@@ -1496,7 +1640,7 @@ function VeinLook.burst(vein: Instance)
 		local home = s.pieces[name]
 		if home and home.part.Transparency < 1 then
 			local out = outward(s, home)
-			rolling[home] = { out = out, floor = s.floor + math.min(home.size.X, home.size.Y, home.size.Z) / 2, born = os.clock() }
+			rolling[home] = { from = home.part.CFrame, out = out, floor = s.floor + math.min(home.size.X, home.size.Y, home.size.Z) / 2, born = os.clock() }
 			awake()
 			local turn = s.turn
 			task.delay(CFG.Roll + CFG.RollRest, function()
@@ -1508,7 +1652,7 @@ end
 
 function VeinLook.whole(vein: Instance, seconds: number?)
 	local s = stateOf(vein)
-	s.gone, s.stage, s.blow = false, 0, 0
+	s.gone, s.stage, s.blow, s.loose = false, 0, 0, 0
 	s.turn += 1
 	still(s)
 	local time_ = seconds or CFG.Grow

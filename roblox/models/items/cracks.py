@@ -30,11 +30,11 @@ SECOND = ("Coal", "Copper", "Iron", "Lead", "Silver", "ColdIron", "Gold", "Ameth
 # on: the pieces it runs over, where the ore itself is too thin or the rock is what splits. blows, foot, aside, rim: where to look for the first blows.
 # riders: stones that start above this height fall with the first piece. short, pits: for small rocks, shorter cracks and smaller crushed spots. bend: how crooked. rings: shell-shaped breaks round the blow. axis: the mineral's axis in the vein. wide: the widest crack in studs.
 HABIT = {
-    "Coal": dict(way=(62, 80, 104, 242, 260, 284), run=0.6, arms=4, bend=7, axis=(1, 0, 0.12), wide=0.7, pits=0.6, head=1.9, foot=0.5, blows=(0.0, 0.0, 0.0, 125.0, -125.0), aside=3.2),  # upright through the beds, as coal splits
-    "Copper": dict(short=0.6, pits=0.75, blows=(0.0, 0.0, 0.0, 0.0, 125.0, -125.0), foot=0.1, head=0.7, aside=4.0, way=None, run=0.65, arms=5, bend=22, axis=(0, 0, 1), wide=0.55),  # through tough lava
+    "Coal": dict(on=("Stone",), way=(62, 80, 104, 242, 260, 284), run=0.6, arms=4, bend=7, axis=(1, 0, 0.12), wide=0.9, crumb=0.4, loose=0.65, pits=0.6, head=1.9, foot=0.5, blows=(0.0, 0.0, 0.0, 125.0, -125.0), aside=3.2),  # upright through the beds, as coal splits; its loose lumps shift by themselves (VeinLook, slack)
+    "Copper": dict(on=("Stone",), crumb=0.5, short=0.95, pits=0.75, blows=(0.0, 0.0, 0.0, 0.0, 125.0, -125.0), foot=0.1, head=0.7, aside=4.0, way=None, run=0.65, arms=5, bend=22, axis=(0, 0, 1), wide=0.85),  # through tough lava
     "Iron": dict(way=None, run=0.55, arms=6, bend=20, axis=(0, 0, 1), wide=0.72, rings=1),  # radiating, as the needles in it grow
-    "Lead": dict(way=(0, 90, 180, 270), run=0.7, arms=3, bend=0, axis=(1, 0, 0.3), wide=0.62),  # cleaves in cubes
-    "Silver": dict(on=("Stone",), short=0.6, pits=0.75, blows=(0.0, 0.0, 0.0, 0.0, 125.0, -125.0), foot=0.1, head=0.45, aside=4.0, way=(0, 40, 75, 128, 180, 220, 255, 308), run=0.8, arms=3, bend=3, axis=(1, 0, 0.35), wide=0.55),  # calcite: leaning blocks
+    "Lead": dict(on=("Stone",), crumb=0.5, way=(0, 90, 180, 270), run=0.7, arms=3, bend=0, axis=(1, 0, 0.3), wide=0.62),  # cleaves in cubes
+    "Silver": dict(on=("Stone",), crumb=0.5, loose=0.65, short=0.95, pits=0.75, blows=(0.0, 0.0, 0.0, 0.0, 125.0, -125.0), foot=0.1, head=0.45, aside=4.0, way=(0, 40, 75, 128, 180, 220, 255, 308), run=0.8, arms=3, bend=3, axis=(1, 0, 0.35), wide=0.85),  # calcite: leaning blocks
     "ColdIron": dict(way=(0, 60, 120, 180, 240, 300), run=1.1, arms=4, bend=2, axis=(0.3, 0, 1), wide=0.6),  # along its crossed bands
     "Gold": dict(riders=5.0, on=("Stone",), blows=(20.0, -20.0, 60.0, -60.0, 180.0), foot=0.2, aside=1.6, way=None, run=0.5, arms=3, bend=26, axis=(0, 0, 1), wide=0.6),
     "Amethyst": dict(rim=1, blows=(0.0, 0.0, 0.0, 0.0, 125.0, -125.0), foot=0.32, head=2.8, aside=5.0, way=None, run=0.8, arms=4, bend=18, axis=(0, 0, 1), wide=0.46),
@@ -241,7 +241,22 @@ def clip(bm, g, crumb=0.7) -> None:
             bmesh.ops.delete(bm, geom=list(part), context="VERTS")
 
 
-def draw(objects, name):
+def left(line, there) -> list:
+    """The stretches of a line that still lie on a crack, from 1.2 studs on."""
+    parts, now = [], []
+    for p in line + [None]:
+        near = there.find_nearest(p)[3] if p is not None else None
+        if near is not None and near < 0.14:
+            now.append(p)
+            continue
+        if len(now) > 1 and sum((b - a).length for a, b in zip(now, now[1:])) > 1.2:
+            parts.append(now)
+        now = []
+    return parts
+
+
+def draw(objects, name, runs):
+    """runs is filled with the middle lines of the first arms, one list for each blow: the way light takes from the hit outward."""
     habit, rng = HABIT[name], np.random.default_rng(sum(map(ord, name)))
     whole = [o for o in objects if o.name.partition("_")[2] in ("", "A", "B", "C")]
     g = Ground(whole)
@@ -277,6 +292,7 @@ def draw(objects, name):
         spot = tag
         pen.pit(*nets["Crack"], p, n, wide * 2.1 * pits, b % 2)
         pen.pit(*nets["Reach"], p, n, wide * 2.7 * pits, b % 2)
+        runs.append([])
         first = turned(n.orthogonal().normalized(), n, rng.uniform(0, 360))
         for i in range(habit["arms"]):
             d = turned(first, n, 360 * i / habit["arms"] + rng.uniform(-18, 18))
@@ -287,6 +303,7 @@ def draw(objects, name):
                 strip, v0 = int(rng.integers(0, 2)), rng.uniform()
                 pen.ribbon(*nets["Crack"], row, wide * 0.95, wide * 0.05, strip, v0, 0.3)
                 on, e = pen.run(*row[-1], e, tall * 0.42 * short * rng.uniform(0.7, 1.2), body, spot, 0.5, 0.7)
+                runs[-1].append([q[0] + q[1] * 2 * LIFT for q in row + on[1:]])
                 pen.ribbon(*nets["Reach"], row + on[1:], wide * 1.25, wide * 0.05, strip, v0, 0.3)
                 for q in (row[-1], on[len(on) // 2]):
                     away = turned((on[-1][0] - row[0][0]).normalized(), q[1], rng.choice((-1, 1)) * rng.uniform(35, 75))
@@ -322,6 +339,8 @@ def draw(objects, name):
             if len(row) < 3:
                 continue
             count += 1
+            if keep is body:
+                runs.append([[q[0] + q[1] * 2 * LIFT for q in row]])
             pen.ribbon(*net, row, w, w * 0.05, int(rng.integers(0, 3)), rng.uniform(), 0.7)
             for q in (row[len(row) // 3], row[2 * len(row) // 3]):
                 away = turned((row[-1][0] - row[0][0]).normalized(), q[1], rng.choice((-1, 1)) * rng.uniform(35, 75))
@@ -349,9 +368,13 @@ def draw(objects, name):
             bm.free()
             continue
         bmesh.ops.triangulate(bm, faces=bm.faces)
-        clip(bm, g, 0.35 if k == "Loose" else 0.7)
+        clip(bm, g, habit.get("loose", 0.35) if k == "Loose" else habit.get("crumb", 0.7))
         if not bm.faces:
             print("CLIPPED AWAY", name, k)
+        if k == "Reach":  # light runs only where a crack is left
+            there = BVHTree.FromBMesh(bm)
+            for blow in runs:
+                blow[:] = [part for line in blow for part in left(line, there)]
         for f in bm.faces:
             f.material_index = 0
         me = bpy.data.meshes.new(k)
@@ -455,7 +478,8 @@ def main() -> None:
         objects.sort(key=lambda o: o.name)
         if "riders" in HABIT[name]:
             riders(objects[0], next(o for o in objects if o.name.endswith("_A")), HABIT[name]["riders"])
-        objects += draw(objects, name)
+        runs = []
+        objects += draw(objects, name, runs)
         path = forge.export(objects, out)
         path.replace(out / f"Vein{name}.fbx") if path.name != f"Vein{name}.fbx" else None
         for channel in ("Color", "Normal", "Roughness", "Metalness", "Emissive"):
@@ -467,6 +491,10 @@ def main() -> None:
             c = [v.co for v in o.data.vertices]
             lo, hi = (Vector(f(p[i] for p in c) for i in range(3)) for f in (min, max))
             sizes[o.name] = {"triangles": forge.triangles([o]), "size": [round(q, 4) for q in hi - lo], "middle": [round(q, 4) for q in (hi + lo) / 2]}
+        half, middle = Vector(sizes[f"Vein{name}"]["size"]) / 2, Vector(sizes[f"Vein{name}"]["middle"])
+        thin = lambda line: [line[round(i * (len(line) - 1) / 8)] for i in range(9)] if len(line) > 9 else line
+        share = lambda p: [round(1000 * (p[i] - middle[i]) / half[i]) for i in range(3)]
+        (out / f"Vein{name}.runs.json").write_text(json.dumps({name: [[[share(p) for p in thin(line)] for line in blow] for blow in runs if blow]}))
         (out / f"Vein{name}.sizes.json").write_text(json.dumps(sizes, indent=1))
         print("CRACKS", name, {k.partition("_")[2]: v["triangles"] for k, v in sizes.items()}, flush=True)
 
