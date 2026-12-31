@@ -50,6 +50,8 @@ WorkplaceModels.CFG = {
 	BoxTall = 5.5, -- and never taller than a pickaxe reaches
 	Sink = 0.3, -- the box starts this far under the ground
 	Headroom = 0.5, -- studs left between a vein and the roof
+	WallTall = 4.2, -- a vein without a seam of its own is at most this tall in a wall
+	WallOut = 2, -- and stands this far out of it
 	Smallest = 0.45, -- a vein in a low cave shrinks to fit, but never below this
 	Sack = Color3.fromHex("#c79e6a"),
 	DeathSack = Color3.fromHex("#8c6450"),
@@ -158,15 +160,26 @@ local function topOf(name: string): number
 end
 
 -- A whole vein over its box; returns the light in its gap. origin = the ground under its middle (for "CopperWall" and the
--- like, given as `kind`: on the wall's plane, looking out of the wall). The box stays PrimaryPart, so prompts, reach and
+-- like, given as `kind`: on the wall's plane, looking out of the wall). kind "Wall" picks the right look for a wall by itself, "Face" keeps a floor vein looking along `origin`. The box stays PrimaryPart, so prompts, reach and
 -- spots work as before; only its size follows the model. What each player sees of the breaking is VeinLook's.
 function WorkplaceModels.vein(model: Model, rock: BasePart, oreId: string, origin: CFrame, kind: string?): BasePart?
+	local wall = kind == "Wall"
+	if wall then -- ore in a cave wall: its own seam where there is one, otherwise the vein itself, smaller and half sunk into the rock
+		kind = if WorkplaceModels.ready("Vein" .. oreId .. "Wall") then oreId .. "Wall" else nil
+	elseif kind == "Face" then -- stands on the floor and looks where it is told
+		kind = nil
+	end
 	local name = "Vein" .. (kind or oreId)
 	if not WorkplaceModels.ready(name) then return nil end
 	WorkplaceModels.clear(model, { "Base", "Crystal" })
 	WorkplaceModels.veil(model, { "Rock" })
 	local scale, tall = 1, topOf(name)
-	if not kind then
+	if wall and not kind then
+		local stone = stored(name) :: MeshPart
+		local rel = (stone:GetAttribute("Rel") :: CFrame).Position
+		scale = math.min(CFG.Smallest, CFG.WallTall / tall)
+		origin *= CFrame.new(-rel.X * scale, -tall * scale / 2, -CFG.WallOut - (rel.Z - stone.Size.Z / 2) * scale)
+	elseif not kind then
 		local roof = workspace:Raycast(origin.Position + Vector3.yAxis, Vector3.yAxis * tall)
 		if roof then scale = math.clamp((roof.Position.Y - origin.Position.Y - CFG.Headroom) / tall, CFG.Smallest, 1) end
 	end
@@ -175,6 +188,10 @@ function WorkplaceModels.vein(model: Model, rock: BasePart, oreId: string, origi
 	local size = Vector3.new(stone.Size.X * CFG.BoxShare, math.min(tall, CFG.BoxTall), stone.Size.Z * CFG.BoxShare) * Vector3.new(scale, if kind then 1 else scale, scale)
 	rock.Size = size
 	rock.CFrame = origin * CFrame.new(middle.X, if kind then middle.Y else size.Y / 2 - CFG.Sink, middle.Z)
+	if wall or kind then -- chips and fallen pieces lie on the ground below, not in the air
+		local ground = workspace:Raycast((origin * CFrame.new(0, 0, -CFG.WallOut - 1)).Position, Vector3.yAxis * -20)
+		if ground then model:SetAttribute("Floor", ground.Position.Y) end
+	end
 	local glow = CFG.VeinGlow[kind or oreId]
 	local light: BasePart?
 	WorkplaceModels.put(name, origin, model, { scale = scale, shadow = true, query = true, name = "Stone", each = function(copy: MeshPart, meshName: string)

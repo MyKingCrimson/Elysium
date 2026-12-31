@@ -36,7 +36,7 @@ SWAPS: dict[str, list[tuple[str, str]]] = {
         after('local D = require(ReplicatedStorage:WaitForChild("Craft"):WaitForChild("CraftData"))\n',
               'local WM = require(script.Parent:WaitForChild("WorkplaceModels")) -- [Workplaces] modelled looks over the plain parts\n'),
         before('\tmodel.PrimaryPart = rock\n\tmodel:SetAttribute("VeinId", id)\n', '''\t-- [Workplaces]
-\tlocal growth = WM.vein(model, rock, oreId, kind and cf or cf * CFrame.Angles(0, rng:NextNumber() * math.pi * 2, 0), kind)
+\tlocal growth = WM.vein(model, rock, oreId, kind == "Face" and cf * CFrame.Angles(0, rng:NextNumber() * 0.7 - 0.35, 0) or kind and cf or cf * CFrame.Angles(0, rng:NextNumber() * math.pi * 2, 0), kind)
 \tif growth and o.glint > 0.4 then
 \t\tlocal light = Instance.new("PointLight")
 \t\tlight.Color, light.Brightness, light.Range, light.Shadows = crystalColor, 0.6 * o.glint, 9, false
@@ -44,7 +44,7 @@ SWAPS: dict[str, list[tuple[str, str]]] = {
 \tend
 '''),
         ("function W.makeVein(siteId, oreId, mode, zone, cf, rng, embedded)\n",
-         "function W.makeVein(siteId, oreId, mode, zone, cf, rng, embedded, kind) -- [Workplaces] kind: a seam in a wall (\"CopperWall\"), cf on its plane, looking out\n"),
+         "function W.makeVein(siteId, oreId, mode, zone, cf, rng, embedded, kind) -- [Workplaces] kind: \"Face\" (on the floor, looks along cf), \"Wall\" (cf on the wall's plane, looking out) or a seam by name (\"CopperWall\")\n"),
         # modelled veins are wider than the old boxes: they stand in a ring that leaves room for each
         after("\t\tlocal r = (i == 1) and 0 or (4 + rng:NextNumber() * spread)\n", """\t\tlocal span = WM.span(ore) -- [Workplaces]
 \t\tif span > 0 and i > 1 then a, r = (i + a / 20) * 2 * math.pi / (n - 1), math.max(r, span * 1.15) end

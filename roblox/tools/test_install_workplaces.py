@@ -155,6 +155,22 @@ import()
 run(INSTALL)
 for n, m in S do assert(m.Source == coded[n], n .. ": a second run must change nothing") end
 round("modelled:", true)
+do -- veins that keep their front, and veins in a wall
+	local W = world_of(S.CraftWorld.Source)
+	for _, ore in CONFIG.OreOrder do
+		for _, kind in { "Face", "Wall" } do
+			local v = W.makeVein("s", ore, "active", 1, CFrame.new(0, 10, 0), Random.new(3), kind == "Wall", kind)
+			local meshes, high, low = 0, -99, 99
+			for _, d in v:GetChildren() do if d:IsA("MeshPart") then
+				meshes += 1
+				if d.Name ~= "Broken" then high, low = math.max(high, d.CFrame.Position.Y + d.Size.Y / 2), math.min(low, d.CFrame.Position.Y - d.Size.Y / 2) end
+				if kind == "Wall" and d:GetAttribute("Piece") == "Stone" then assert(d.CFrame.Position.Z - d.Size.Z / 2 > -2.6, ore .. " stands too far out of the wall") end
+			end end
+			assert(meshes == 9, ore .. " " .. kind .. " has " .. meshes .. " meshes")
+			if kind == "Wall" then assert(high - low < 7, ore .. " is too tall for a wall: " .. high - low) end
+		end
+	end
+end
 do -- a low roof makes a vein smaller, never taller than the cave
 	roof = 16
 	local W = world_of(S.CraftWorld.Source)

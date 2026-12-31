@@ -17,7 +17,7 @@ VeinLook.CFG = {
 	-- How each ore breaks. chip = the shape that flies off, as the mineral really splits; lip = the fresh, crushed edge of a crack;
 	-- dust = the rock it stands in; heat = how much light the cracks let out (0: none; gold never glows, that is holy magic's); spark = "Metal", "Glass" or nothing.
 	Ore = {
-		Coal = { chip = "Slab", color = "#1c1b20", lip = "#9c9ca6", dust = "#3b3835", heat = 0 },
+		Coal = { chip = "Slab", color = "#1c1b20", lip = "#9c9ca6", dust = "#5a554f", heat = 0 },
 		Copper = { chip = "Shard", color = "#c8682f", lip = "#e79a68", dust = "#5d625c", heat = 0, spark = "Metal" },
 		Iron = { chip = "Needle", color = "#7a3328", lip = "#cf8d72", dust = "#7c4a36", heat = 0, spark = "Metal" },
 		Lead = { chip = "Cube", color = "#7f8ba2", lip = "#d2dcf0", dust = "#8f897c", heat = 0, spark = "Metal" },
@@ -36,10 +36,10 @@ VeinLook.CFG = {
 		GlacialObsidian = { chip = "Shard", color = "#1d4a66", lip = "#b4dcf4", dust = "#8fa3ae", heat = 1, spark = "Glass" },
 	} :: { [string]: Ore },
 	Shapes = { -- one part each, as thick, wide and long as the piece breaks
-		Slab = { wedge = false, size = Vector3.new(0.75, 0.22, 0.6) },
-		Cube = { wedge = false, size = Vector3.new(0.45, 0.42, 0.45) },
-		Needle = { wedge = true, size = Vector3.new(0.18, 0.2, 0.95) },
-		Shard = { wedge = true, size = Vector3.new(0.16, 0.5, 0.7) },
+		Slab = { wedge = false, size = Vector3.new(0.6, 0.18, 0.48) },
+		Cube = { wedge = false, size = Vector3.new(0.36, 0.34, 0.36) },
+		Needle = { wedge = true, size = Vector3.new(0.15, 0.17, 0.8) },
+		Shard = { wedge = true, size = Vector3.new(0.13, 0.4, 0.56) },
 	} :: { [string]: { wedge: boolean, size: Vector3 } },
 	Seen = 0.02, -- a crack's Transparency: from here on Roblox blends its soft edges
 	Heat = { [0] = 0, [1] = 0, [2] = 45, [3] = 100 } :: { [number]: number }, -- EmissiveStrength inside the cracks, times the ore's heat; high because the gap itself is painted dark
@@ -68,7 +68,7 @@ VeinLook.CFG = {
 local CFG = VeinLook.CFG
 
 type Home = { part: BasePart, cf: CFrame, size: Vector3 }
-type State = { ore: Ore, pieces: { [string]: Home }, skins: { SurfaceAppearance }, cracks: { SurfaceAppearance }, stage: number, gone: boolean, turn: number, foot: Vector3, blow: number }
+type State = { ore: Ore, pieces: { [string]: Home }, skins: { SurfaceAppearance }, cracks: { SurfaceAppearance }, stage: number, gone: boolean, turn: number, foot: Vector3, floor: number, blow: number }
 local CRACKS = { Crack = { 1, 1 }, Reach = { 2, 3 }, Loose = { 2, 3 } } -- the first and last stage each is seen in; "Loose" lies on the piece that falls
 
 local states: { [Instance]: State } = setmetatable({}, { __mode = "k" }) :: any
@@ -100,7 +100,7 @@ local function stateOf(vein: Instance): State
 		end
 		local stone = pieces.Stone
 		local foot = stone.cf.Position - Vector3.yAxis * (stone.size.Y / 2)
-		s = { ore = ore, pieces = pieces, skins = skins, cracks = cracks, stage = 0, gone = false, turn = 0, foot = foot, blow = 0 }
+		s = { ore = ore, pieces = pieces, skins = skins, cracks = cracks, stage = 0, gone = false, turn = 0, foot = foot, floor = (vein:GetAttribute("Floor") :: number?) or foot.Y, blow = 0 }
 		states[vein] = s
 	end
 	return s
@@ -307,7 +307,7 @@ local function throw(s: State, at: Vector3, out: Vector3, count: number, power: 
 			part = p, at = at + side * rng:NextNumber(-0.4, 0.4),
 			speed = (out * rng:NextNumber(0.35, 1) + side * rng:NextNumber(-0.8, 0.8)) * CFG.ChipOut * power + Vector3.yAxis * CFG.ChipUp * rng:NextNumber(0.3, 1) * power,
 			spin = Vector3.new(rng:NextNumber(-14, 14), rng:NextNumber(-14, 14), rng:NextNumber(-9, 9)),
-			turn = CFrame.Angles(rng:NextNumber(0, 6), rng:NextNumber(0, 6), 0), floor = s.foot.Y + p.Size.Y / 2, born = os.clock() - rng:NextNumber(0, 0.2),
+			turn = CFrame.Angles(rng:NextNumber(0, 6), rng:NextNumber(0, 6), 0), floor = s.floor + p.Size.Y / 2, born = os.clock() - rng:NextNumber(0, 0.2),
 		})
 	end
 	awake()
@@ -410,7 +410,7 @@ function VeinLook.stage(vein: Instance, stage: number)
 		local out = outward(s, a)
 		local reach = (a.cf.Position - s.foot).Magnitude * CFG.FallOut + a.size.X / 2
 		local ground = a.cf.Position + out * reach
-		ground = Vector3.new(ground.X, s.foot.Y + math.min(a.size.X, a.size.Z) / 2, ground.Z)
+		ground = Vector3.new(ground.X, s.floor + math.min(a.size.X, a.size.Z) / 2, ground.Z)
 		local lies = CFrame.new(ground) * CFrame.fromAxisAngle(Vector3.yAxis:Cross(out), math.rad(95)) * a.cf.Rotation
 		fall(s, a, loose, lies)
 		task.delay(CFG.Fall, function()

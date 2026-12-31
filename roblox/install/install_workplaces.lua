@@ -15,7 +15,7 @@ local WM = require(script.Parent:WaitForChild("WorkplaceModels")) -- [Workplaces
 	model:SetAttribute("VeinId", id)
 ]=====], [=====[
 	-- [Workplaces]
-	local growth = WM.vein(model, rock, oreId, kind and cf or cf * CFrame.Angles(0, rng:NextNumber() * math.pi * 2, 0), kind)
+	local growth = WM.vein(model, rock, oreId, kind == "Face" and cf * CFrame.Angles(0, rng:NextNumber() * 0.7 - 0.35, 0) or kind and cf or cf * CFrame.Angles(0, rng:NextNumber() * math.pi * 2, 0), kind)
 	if growth and o.glint > 0.4 then
 		local light = Instance.new("PointLight")
 		light.Color, light.Brightness, light.Range, light.Shadows = crystalColor, 0.6 * o.glint, 9, false
@@ -27,7 +27,7 @@ local WM = require(script.Parent:WaitForChild("WorkplaceModels")) -- [Workplaces
 		{ [=====[
 function W.makeVein(siteId, oreId, mode, zone, cf, rng, embedded)
 ]=====], [=====[
-function W.makeVein(siteId, oreId, mode, zone, cf, rng, embedded, kind) -- [Workplaces] kind: a seam in a wall ("CopperWall"), cf on its plane, looking out
+function W.makeVein(siteId, oreId, mode, zone, cf, rng, embedded, kind) -- [Workplaces] kind: "Face" (on the floor, looks along cf), "Wall" (cf on the wall's plane, looking out) or a seam by name ("CopperWall")
 ]=====] },
 		{ [=====[
 		local r = (i == 1) and 0 or (4 + rng:NextNumber() * spread)
@@ -616,6 +616,7 @@ local SIZES = {
 	["VeinGold_C"] = { size = Vector3.new(3.86, 5.022, 5.041), centre = Vector3.new(-0.669, 2.343, -0.713) },
 	["VeinGold_Crack"] = { size = Vector3.new(7.586, 5.156, 4.651), centre = Vector3.new(-0.235, 2.092, 0.267) },
 	["VeinGold_Glow"] = { size = Vector3.new(0.295, 0.617, 0.221), centre = Vector3.new(-0.124, 2.537, -0.46) },
+	["VeinGold_Loose"] = { size = Vector3.new(1.768, 1.758, 0.899), centre = Vector3.new(0.223, 5.322, 1.359) },
 	["VeinGold_Reach"] = { size = Vector3.new(7.628, 6.629, 4.722), centre = Vector3.new(-0.216, 3.08, 0.248) },
 	["VeinIron"] = { size = Vector3.new(8.315, 4.031, 5.423), centre = Vector3.new(-0.082, 0.971, 0.81) },
 	["VeinIronWall"] = { size = Vector3.new(8.732, 5.577, 3.339), centre = Vector3.new(-0.023, 0.05, 0.973) },
@@ -696,6 +697,7 @@ local SIZES = {
 	["VeinSilver_C"] = { size = Vector3.new(4.493, 6.199, 3.752), centre = Vector3.new(-2.101, 3.746, 0.165) },
 	["VeinSilver_Crack"] = { size = Vector3.new(7.585, 2.124, 5.395), centre = Vector3.new(-0.155, 0.564, 0.413) },
 	["VeinSilver_Glow"] = { size = Vector3.new(0.443, 0.617, 0.368), centre = Vector3.new(-0.037, 0.935, -0.042) },
+	["VeinSilver_Loose"] = { size = Vector3.new(1.171, 3.398, 1.095), centre = Vector3.new(-0.088, 3.855, 0.003) },
 	["VeinSilver_Reach"] = { size = Vector3.new(7.683, 3.094, 5.145), centre = Vector3.new(-0.101, 0.827, 0.529) },
 	["Workbench"] = { size = Vector3.new(5.609, 4.157, 3.965), centre = Vector3.new(-0.065, 1.962, -0.497) },
 }
@@ -841,6 +843,8 @@ WorkplaceModels.CFG = {
 	BoxTall = 5.5, -- and never taller than a pickaxe reaches
 	Sink = 0.3, -- the box starts this far under the ground
 	Headroom = 0.5, -- studs left between a vein and the roof
+	WallTall = 4.2, -- a vein without a seam of its own is at most this tall in a wall
+	WallOut = 2, -- and stands this far out of it
 	Smallest = 0.45, -- a vein in a low cave shrinks to fit, but never below this
 	Sack = Color3.fromHex("#c79e6a"),
 	DeathSack = Color3.fromHex("#8c6450"),
@@ -949,15 +953,26 @@ local function topOf(name: string): number
 end
 
 -- A whole vein over its box; returns the light in its gap. origin = the ground under its middle (for "CopperWall" and the
--- like, given as `kind`: on the wall's plane, looking out of the wall). The box stays PrimaryPart, so prompts, reach and
+-- like, given as `kind`: on the wall's plane, looking out of the wall). kind "Wall" picks the right look for a wall by itself, "Face" keeps a floor vein looking along `origin`. The box stays PrimaryPart, so prompts, reach and
 -- spots work as before; only its size follows the model. What each player sees of the breaking is VeinLook's.
 function WorkplaceModels.vein(model: Model, rock: BasePart, oreId: string, origin: CFrame, kind: string?): BasePart?
+	local wall = kind == "Wall"
+	if wall then -- ore in a cave wall: its own seam where there is one, otherwise the vein itself, smaller and half sunk into the rock
+		kind = if WorkplaceModels.ready("Vein" .. oreId .. "Wall") then oreId .. "Wall" else nil
+	elseif kind == "Face" then -- stands on the floor and looks where it is told
+		kind = nil
+	end
 	local name = "Vein" .. (kind or oreId)
 	if not WorkplaceModels.ready(name) then return nil end
 	WorkplaceModels.clear(model, { "Base", "Crystal" })
 	WorkplaceModels.veil(model, { "Rock" })
 	local scale, tall = 1, topOf(name)
-	if not kind then
+	if wall and not kind then
+		local stone = stored(name) :: MeshPart
+		local rel = (stone:GetAttribute("Rel") :: CFrame).Position
+		scale = math.min(CFG.Smallest, CFG.WallTall / tall)
+		origin *= CFrame.new(-rel.X * scale, -tall * scale / 2, -CFG.WallOut - (rel.Z - stone.Size.Z / 2) * scale)
+	elseif not kind then
 		local roof = workspace:Raycast(origin.Position + Vector3.yAxis, Vector3.yAxis * tall)
 		if roof then scale = math.clamp((roof.Position.Y - origin.Position.Y - CFG.Headroom) / tall, CFG.Smallest, 1) end
 	end
@@ -966,6 +981,10 @@ function WorkplaceModels.vein(model: Model, rock: BasePart, oreId: string, origi
 	local size = Vector3.new(stone.Size.X * CFG.BoxShare, math.min(tall, CFG.BoxTall), stone.Size.Z * CFG.BoxShare) * Vector3.new(scale, if kind then 1 else scale, scale)
 	rock.Size = size
 	rock.CFrame = origin * CFrame.new(middle.X, if kind then middle.Y else size.Y / 2 - CFG.Sink, middle.Z)
+	if wall or kind then -- chips and fallen pieces lie on the ground below, not in the air
+		local ground = workspace:Raycast((origin * CFrame.new(0, 0, -CFG.WallOut - 1)).Position, Vector3.yAxis * -20)
+		if ground then model:SetAttribute("Floor", ground.Position.Y) end
+	end
 	local glow = CFG.VeinGlow[kind or oreId]
 	local light: BasePart?
 	WorkplaceModels.put(name, origin, model, { scale = scale, shadow = true, query = true, name = "Stone", each = function(copy: MeshPart, meshName: string)
@@ -1020,7 +1039,7 @@ VeinLook.CFG = {
 	-- How each ore breaks. chip = the shape that flies off, as the mineral really splits; lip = the fresh, crushed edge of a crack;
 	-- dust = the rock it stands in; heat = how much light the cracks let out (0: none; gold never glows, that is holy magic's); spark = "Metal", "Glass" or nothing.
 	Ore = {
-		Coal = { chip = "Slab", color = "#1c1b20", lip = "#9c9ca6", dust = "#3b3835", heat = 0 },
+		Coal = { chip = "Slab", color = "#1c1b20", lip = "#9c9ca6", dust = "#5a554f", heat = 0 },
 		Copper = { chip = "Shard", color = "#c8682f", lip = "#e79a68", dust = "#5d625c", heat = 0, spark = "Metal" },
 		Iron = { chip = "Needle", color = "#7a3328", lip = "#cf8d72", dust = "#7c4a36", heat = 0, spark = "Metal" },
 		Lead = { chip = "Cube", color = "#7f8ba2", lip = "#d2dcf0", dust = "#8f897c", heat = 0, spark = "Metal" },
@@ -1039,10 +1058,10 @@ VeinLook.CFG = {
 		GlacialObsidian = { chip = "Shard", color = "#1d4a66", lip = "#b4dcf4", dust = "#8fa3ae", heat = 1, spark = "Glass" },
 	} :: { [string]: Ore },
 	Shapes = { -- one part each, as thick, wide and long as the piece breaks
-		Slab = { wedge = false, size = Vector3.new(0.75, 0.22, 0.6) },
-		Cube = { wedge = false, size = Vector3.new(0.45, 0.42, 0.45) },
-		Needle = { wedge = true, size = Vector3.new(0.18, 0.2, 0.95) },
-		Shard = { wedge = true, size = Vector3.new(0.16, 0.5, 0.7) },
+		Slab = { wedge = false, size = Vector3.new(0.6, 0.18, 0.48) },
+		Cube = { wedge = false, size = Vector3.new(0.36, 0.34, 0.36) },
+		Needle = { wedge = true, size = Vector3.new(0.15, 0.17, 0.8) },
+		Shard = { wedge = true, size = Vector3.new(0.13, 0.4, 0.56) },
 	} :: { [string]: { wedge: boolean, size: Vector3 } },
 	Seen = 0.02, -- a crack's Transparency: from here on Roblox blends its soft edges
 	Heat = { [0] = 0, [1] = 0, [2] = 45, [3] = 100 } :: { [number]: number }, -- EmissiveStrength inside the cracks, times the ore's heat; high because the gap itself is painted dark
@@ -1071,7 +1090,7 @@ VeinLook.CFG = {
 local CFG = VeinLook.CFG
 
 type Home = { part: BasePart, cf: CFrame, size: Vector3 }
-type State = { ore: Ore, pieces: { [string]: Home }, skins: { SurfaceAppearance }, cracks: { SurfaceAppearance }, stage: number, gone: boolean, turn: number, foot: Vector3, blow: number }
+type State = { ore: Ore, pieces: { [string]: Home }, skins: { SurfaceAppearance }, cracks: { SurfaceAppearance }, stage: number, gone: boolean, turn: number, foot: Vector3, floor: number, blow: number }
 local CRACKS = { Crack = { 1, 1 }, Reach = { 2, 3 }, Loose = { 2, 3 } } -- the first and last stage each is seen in; "Loose" lies on the piece that falls
 
 local states: { [Instance]: State } = setmetatable({}, { __mode = "k" }) :: any
@@ -1103,7 +1122,7 @@ local function stateOf(vein: Instance): State
 		end
 		local stone = pieces.Stone
 		local foot = stone.cf.Position - Vector3.yAxis * (stone.size.Y / 2)
-		s = { ore = ore, pieces = pieces, skins = skins, cracks = cracks, stage = 0, gone = false, turn = 0, foot = foot, blow = 0 }
+		s = { ore = ore, pieces = pieces, skins = skins, cracks = cracks, stage = 0, gone = false, turn = 0, foot = foot, floor = (vein:GetAttribute("Floor") :: number?) or foot.Y, blow = 0 }
 		states[vein] = s
 	end
 	return s
@@ -1310,7 +1329,7 @@ local function throw(s: State, at: Vector3, out: Vector3, count: number, power: 
 			part = p, at = at + side * rng:NextNumber(-0.4, 0.4),
 			speed = (out * rng:NextNumber(0.35, 1) + side * rng:NextNumber(-0.8, 0.8)) * CFG.ChipOut * power + Vector3.yAxis * CFG.ChipUp * rng:NextNumber(0.3, 1) * power,
 			spin = Vector3.new(rng:NextNumber(-14, 14), rng:NextNumber(-14, 14), rng:NextNumber(-9, 9)),
-			turn = CFrame.Angles(rng:NextNumber(0, 6), rng:NextNumber(0, 6), 0), floor = s.foot.Y + p.Size.Y / 2, born = os.clock() - rng:NextNumber(0, 0.2),
+			turn = CFrame.Angles(rng:NextNumber(0, 6), rng:NextNumber(0, 6), 0), floor = s.floor + p.Size.Y / 2, born = os.clock() - rng:NextNumber(0, 0.2),
 		})
 	end
 	awake()
@@ -1413,7 +1432,7 @@ function VeinLook.stage(vein: Instance, stage: number)
 		local out = outward(s, a)
 		local reach = (a.cf.Position - s.foot).Magnitude * CFG.FallOut + a.size.X / 2
 		local ground = a.cf.Position + out * reach
-		ground = Vector3.new(ground.X, s.foot.Y + math.min(a.size.X, a.size.Z) / 2, ground.Z)
+		ground = Vector3.new(ground.X, s.floor + math.min(a.size.X, a.size.Z) / 2, ground.Z)
 		local lies = CFrame.new(ground) * CFrame.fromAxisAngle(Vector3.yAxis:Cross(out), math.rad(95)) * a.cf.Rotation
 		fall(s, a, loose, lies)
 		task.delay(CFG.Fall, function()

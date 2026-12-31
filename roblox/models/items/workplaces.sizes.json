@@ -1962,6 +1962,19 @@
   ],
   "triangles": 40
  },
+ "VeinGold_Loose": {
+  "size": [
+   1.768,
+   1.758,
+   0.899
+  ],
+  "centre": [
+   0.223,
+   5.322,
+   1.359
+  ],
+  "triangles": 116
+ },
  "VeinGold_Reach": {
   "size": [
    7.628,
@@ -3001,6 +3014,19 @@
    -0.042
   ],
   "triangles": 44
+ },
+ "VeinSilver_Loose": {
+  "size": [
+   1.171,
+   3.398,
+   1.095
+  ],
+  "centre": [
+   -0.088,
+   3.855,
+   0.003
+  ],
+  "triangles": 156
  },
  "VeinSilver_Reach": {
   "size": [

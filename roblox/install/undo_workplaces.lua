@@ -12,7 +12,7 @@ local D = require(ReplicatedStorage:WaitForChild("Craft"):WaitForChild("CraftDat
 ]=====] },
 		{ [=====[
 	-- [Workplaces]
-	local growth = WM.vein(model, rock, oreId, kind and cf or cf * CFrame.Angles(0, rng:NextNumber() * math.pi * 2, 0), kind)
+	local growth = WM.vein(model, rock, oreId, kind == "Face" and cf * CFrame.Angles(0, rng:NextNumber() * 0.7 - 0.35, 0) or kind and cf or cf * CFrame.Angles(0, rng:NextNumber() * math.pi * 2, 0), kind)
 	if growth and o.glint > 0.4 then
 		local light = Instance.new("PointLight")
 		light.Color, light.Brightness, light.Range, light.Shadows = crystalColor, 0.6 * o.glint, 9, false
@@ -25,7 +25,7 @@ local D = require(ReplicatedStorage:WaitForChild("Craft"):WaitForChild("CraftDat
 	model:SetAttribute("VeinId", id)
 ]=====] },
 		{ [=====[
-function W.makeVein(siteId, oreId, mode, zone, cf, rng, embedded, kind) -- [Workplaces] kind: a seam in a wall ("CopperWall"), cf on its plane, looking out
+function W.makeVein(siteId, oreId, mode, zone, cf, rng, embedded, kind) -- [Workplaces] kind: "Face" (on the floor, looks along cf), "Wall" (cf on the wall's plane, looking out) or a seam by name ("CopperWall")
 ]=====], [=====[
 function W.makeVein(siteId, oreId, mode, zone, cf, rng, embedded)
 ]=====] },

@@ -123,7 +123,7 @@ local veinFolder
 local veinCount = 0
 local ROCK = { Enum.Material.Slate, Enum.Material.Basalt, Enum.Material.Rock }
 
-function W.makeVein(siteId, oreId, mode, zone, cf, rng, embedded, kind) -- [Workplaces] kind: a seam in a wall ("CopperWall"), cf on its plane, looking out
+function W.makeVein(siteId, oreId, mode, zone, cf, rng, embedded, kind) -- [Workplaces] kind: "Face" (on the floor, looks along cf), "Wall" (cf on the wall's plane, looking out) or a seam by name ("CopperWall")
 	local o = C.Ores[oreId]
 	veinCount += 1
 	local id = siteId .. "_" .. veinCount
@@ -168,7 +168,7 @@ function W.makeVein(siteId, oreId, mode, zone, cf, rng, embedded, kind) -- [Work
 		end
 	end
 	-- [Workplaces]
-	local growth = WM.vein(model, rock, oreId, kind and cf or cf * CFrame.Angles(0, rng:NextNumber() * math.pi * 2, 0), kind)
+	local growth = WM.vein(model, rock, oreId, kind == "Face" and cf * CFrame.Angles(0, rng:NextNumber() * 0.7 - 0.35, 0) or kind and cf or cf * CFrame.Angles(0, rng:NextNumber() * math.pi * 2, 0), kind)
 	if growth and o.glint > 0.4 then
 		local light = Instance.new("PointLight")
 		light.Color, light.Brightness, light.Range, light.Shadows = crystalColor, 0.6 * o.glint, 9, false

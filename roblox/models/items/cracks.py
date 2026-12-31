@@ -303,7 +303,7 @@ def draw(objects, name):
     # the piece that will fall: cracks climb it from where it joins the rest
     seat = [g.tree.ray_cast(o_ + d * 20, -d, 40) for o_, d in ((Vector((middle.x + rng.uniform(-3, 3), middle.y + rng.uniform(-2, 2), rng.uniform(g.low.z, g.high.z))), Vector((math.sin(a), -math.cos(a), 0))) for a in rng.uniform(-math.pi, math.pi, 900))]
     top = sorted(((q[0], q[1] if q[1].dot(q[0] - middle) > 0 else -q[1]) for q in seat if q[0] is not None and g.owner[q[2]] == "A" and g.open(q[0], q[1])), key=lambda q: q[0].z)
-    if top and "on" not in habit:
+    if top:
         foot, starts = top[: max(3, len(top) // 4)], []
         for want in (0.0, 2.1, -2.1, 1.0, -1.0):
             out = Vector((math.sin(want), -math.cos(want), 0))

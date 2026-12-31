@@ -20,7 +20,7 @@ def card(at,w,h,img,col,a=1,emit=0,turn=0,along=None):
     q=face
     if along is not None: inv=face.inverted()@along; turn=math.atan2(-inv.x,inv.y)
     o.matrix_world=Matrix.Translation(at)@face.to_matrix().to_4x4()@Matrix.Rotation(turn,4,'Z'); return o
-SHAPE=dict(Slab=(0,(.75,.22,.6)),Cube=(0,(.45,.42,.45)),Needle=(1,(.18,.2,.95)),Shard=(1,(.16,.5,.7)))
+SHAPE=dict(Slab=(0,(.6,.18,.48)),Cube=(0,(.36,.34,.36)),Needle=(1,(.15,.17,.8)),Shard=(1,(.13,.4,.56)))
 def chips(at,out_,count,power,ground=0):
     w,sz=SHAPE[O['chip']]; side=Vector((out_.y,-out_.x,0))
     for i in range(1,count+1):
@@ -75,6 +75,6 @@ if mo==4:
     if O['spark']: sparks(heart,Vector((0,0,1)),43,T); lamp(heart+view*2,GC[n] if O['heat'] else 'ffe9cf',(2600 if O['heat'] else 500)*(1-T/.4)**2,.6)
     if O['heat']: s=(H0[0]-L0[0])*.75*(1-.13/.22); [card(heart+view*3,s*1.6,s*1.6,'star',[x*.35+.65 for x in lin(GC[n])],1,5,t) for t in(0,.5)]
 wide=max(H0[0]-L0[0],H0[2]*1.0)+3.2; cx=(L0[0]+H0[0])/2; H=H0[2]; hall(cx-wide/2,cx+wide/2,10)
-area((cx-wide*.4,-16,H+13),(cx,0,H*.35),'ffd9ae',wide*150,8); area((cx+wide*.6,-6,H+9),(cx,2,H*.4),'86a4ff',wide*90,7); area((cx,8,H+8),(cx,-2,2),'9fb6ff',wide*60,wide*.5)
+area((cx-wide*.4,-16,H+13),(cx,0,H*.35),'ffd9ae',wide*230,8); area((cx+wide*.6,-6,H+9),(cx,2,H*.4),'86a4ff',wide*140,7); area((cx,8,H+8),(cx,-2,2),'9fb6ff',wide*60,wide*.5)
 cam=bpy.data.objects.new('c',bpy.data.cameras.new('c')); sc.collection.objects.link(cam); sc.camera=cam; cam.data.type='ORTHO'; cam.data.ortho_scale=wide; aim=Vector((cx,0,wide*.42-.6)); cam.location=aim+view*72; cam.rotation_euler=(aim-cam.location).to_track_quat('-Z','Y').to_euler()
 sc.cycles.transparent_max_bounces=24; finish(out,(px,int(px*.9)),sm)
