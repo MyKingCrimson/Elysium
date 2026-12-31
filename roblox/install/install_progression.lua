@@ -5161,15 +5161,20 @@ table.insert(PATCHES, { path = 'ServerScriptService.CraftService', hunks = { { [
 		S.notify(player, ("%s level %d."):format(skill, after))]=] } } })
 table.insert(PATCHES, { path = 'ServerScriptService.CombatServer', hunks = { { [=[
 	char:SetAttribute("MaxResolve", CFG.MaxResolve)]=], [=[
-	if not char:GetAttribute("MaxResolve") then char:SetAttribute("MaxResolve", CFG.MaxResolve) end -- [ElysiumProgression] Endurance may have set it]=] }, { [=[
+	if not char:GetAttribute("MaxResolve") then char:SetAttribute("MaxResolve", CFG.MaxResolve) end -- [ElysiumProgression] Endurance may have set it
+	f.resolve = char:GetAttribute("MaxResolve")
+	local born = now()
+	char:GetAttributeChangedSignal("MaxResolve"):Once(function() -- set just after the spawn: start full
+		if now() - born < 3 and f.state == "idle" then f.resolve = math.max(f.resolve, char:GetAttribute("MaxResolve")) end
+	end)]=] }, { [=[
 				f.resolve = math.min(CFG.MaxResolve, f.resolve +]=], [=[
 				f.resolve = math.min(char:GetAttribute("MaxResolve") or CFG.MaxResolve, f.resolve +]=] }, { [=[
 	local t = now()
 	cancelSwing(f, "hit")
 	f.chain = 0]=], [=[
 	local t = now()
-	-- [ElysiumProgression] Willpower shortens being staggered, never the opening a parry earns
-	if reaction ~= "parried" then duration *= f.char:GetAttribute("SkillStunMul") or 1 end
+	-- [ElysiumProgression] Willpower shortens being staggered, never the opening a parry earns, nor the flinch that links a string of light blows
+	if reaction and reaction ~= "parried" and reaction ~= "flinch" then duration *= f.char:GetAttribute("SkillStunMul") or 1 end
 	cancelSwing(f, "hit")
 	f.chain = 0]=] }, { [=[
 		send("Dodged", target.char, attacker.char)
