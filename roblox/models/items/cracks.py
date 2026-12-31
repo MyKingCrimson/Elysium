@@ -33,7 +33,7 @@ HABIT = {
     "Coal": dict(on=("Stone",), way=(62, 80, 104, 242, 260, 284), run=0.6, arms=4, bend=7, axis=(1, 0, 0.12), wide=0.9, crumb=0.4, loose=0.65, pits=0.6, head=1.9, foot=0.5, blows=(0.0, 0.0, 0.0, 125.0, -125.0), aside=3.2),  # upright through the beds, as coal splits; its loose lumps shift by themselves (VeinLook, slack)
     "Copper": dict(on=("Stone",), crumb=0.5, short=0.95, pits=0.75, blows=(0.0, 0.0, 0.0, 0.0, 125.0, -125.0), foot=0.1, head=0.7, aside=4.0, way=None, run=0.65, arms=5, bend=22, axis=(0, 0, 1), wide=0.85),  # through tough lava
     "Iron": dict(way=None, run=0.55, arms=6, bend=20, axis=(0, 0, 1), wide=0.72, rings=1),  # radiating, as the needles in it grow
-    "Lead": dict(on=("Stone",), crumb=0.5, way=(0, 90, 180, 270), run=0.7, arms=3, bend=0, axis=(1, 0, 0.3), wide=0.62),  # cleaves in cubes
+    "Lead": dict(dull=0.45, on=("Stone",), crumb=0.5, way=(0, 90, 180, 270), run=0.7, arms=3, bend=0, axis=(1, 0, 0.3), wide=0.62),  # cleaves in cubes
     "Silver": dict(on=("Stone",), crumb=0.5, loose=0.65, short=0.95, pits=0.75, blows=(0.0, 0.0, 0.0, 0.0, 125.0, -125.0), foot=0.1, head=0.45, aside=4.0, way=(0, 40, 75, 128, 180, 220, 255, 308), run=0.8, arms=3, bend=3, axis=(1, 0, 0.35), wide=0.85),  # calcite: leaning blocks
     "ColdIron": dict(way=(0, 60, 120, 180, 240, 300), run=1.1, arms=4, bend=2, axis=(0.3, 0, 1), wide=0.6),  # along its crossed bands
     "Gold": dict(riders=5.0, on=("Stone",), blows=(20.0, -20.0, 60.0, -60.0, 180.0), foot=0.2, aside=1.6, way=None, run=0.5, arms=3, bend=26, axis=(0, 0, 1), wide=0.6),
@@ -456,6 +456,19 @@ def card(out: Path) -> None:
     (out / "VeinCrack.sizes.json").write_text(json.dumps({"VeinCrack": {"triangles": 2, "size": [2, 0, 2], "middle": [0, 0, 1]}}))
 
 
+def dull(path: Path, keep: float) -> None:
+    """In a dark cave polished metal mirrors the dark and turns into a blob. A dull metal keeps this share of its shine and gets its own pale grey back instead."""
+    from PIL import Image
+
+    files = [path.with_name(f"{path.name}_{c}.png") for c in ("Metalness", "Color", "Roughness")]
+    metal, color, rough = (np.asarray(Image.open(f).convert(m), float) for f, m in zip(files, ("L", "RGB", "L")))
+    share = metal / 255
+    lift = 1 + 0.1 * np.clip(share / 0.55, 0, 1)
+    Image.fromarray((metal * keep).astype("uint8")).save(files[0])
+    Image.fromarray(np.clip(color * lift[..., None], 0, 255).astype("uint8")).save(files[1])
+    Image.fromarray(np.clip(rough + 25 * np.clip(share / 0.55, 0, 1), 0, 255).astype("uint8")).save(files[2])
+
+
 def main() -> None:
     source, out, asked = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
     card(out)
@@ -486,6 +499,8 @@ def main() -> None:
             picture = source / f"{baked}_{channel}.png"
             if picture.exists():
                 shutil.copy(picture, out / f"Vein{name}_{channel}.png")
+        if "dull" in HABIT[name]:
+            dull(out / f"Vein{name}", HABIT[name]["dull"])
         sizes = {}
         for o in objects:
             c = [v.co for v in o.data.vertices]
