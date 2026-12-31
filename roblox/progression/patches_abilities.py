@@ -1,0 +1,100 @@
+"""What using abilities changes in the live scripts, on top of patches_cards.py. AbilityService answers through the same card(...) calls as the cards."""
+import importlib.util, pathlib
+_s = importlib.util.spec_from_file_location('cards', pathlib.Path(__file__).with_name('patches_cards.py')); K = importlib.util.module_from_spec(_s); _s.loader.exec_module(K)
+SSS, RS, SPS, P = K.SSS, K.RS, K.SPS, K.P
+T = ' -- [ElysiumAbilities]'
+COMBAT = [
+    ('''	if ok and res then CARDS = res elseif not ok then warn("[ElysiumCards] " .. tostring(res)) end
+end
+local function card(name, fallback, ...)
+	if not CARDS then return fallback end
+	return skillsCall(CARDS[name], fallback, ...)
+end
+''', '''	if ok and res then CARDS = res elseif not ok then warn("[ElysiumCards] " .. tostring(res)) end
+end
+-- [ElysiumAbilities] AbilityService stands before the cards: every question below is answered by both
+local ABILITIES
+do
+	local mod = CARDS and ServerScriptService:FindFirstChild("AbilityService")
+	local ok, res = pcall(function() return mod and require(mod) end)
+	if ok and res then ABILITIES = res elseif not ok then warn("[ElysiumAbilities] " .. tostring(res)) end
+end
+local asked = ABILITIES and ABILITIES.over(CARDS) or CARDS
+local function card(name, fallback, ...)
+	local fn = asked and asked[name]
+	if not fn then return fallback end
+	return skillsCall(fn, fallback, ...)
+end
+'''),
+    # a light hit sets a charging spell back, it does not break it
+    ('	duration = card("stunFor", duration, f, duration, reaction)', '	if f.state == "casting" and reaction == "flinch" and card("setBack", false, f) then return end' + T + '\n	duration = card("stunFor", duration, f, duration, reaction)'),
+    # one hit
+    ('	local P, B = ACFG.Parry, ACFG.Block\n	local tdef = WEAPONS[target.weapon] or {}\n	-- PARRY', '	if card("caught", false, target, attacker, a) then return end' + T + ' someone stood ready for this blow\n	local P, B = ACFG.Parry, ACFG.Block\n	local tdef = WEAPONS[target.weapon] or {}\n	-- PARRY'),
+    ('	if target.parryAt and not target.customWeapon then\n', '	if target.parryAt and not target.customWeapon and not a.dodgeOnly then' + T + '\n'),
+    ('			if damagePoise(attacker, P.PoiseDamage) then\n', '			if a.done then a.done(target, "parried") end' + T + '\n			if a.parried and a.parried(target) then return end -- thrown from afar: nobody is left open\n			if damagePoise(attacker, P.PoiseDamage) then\n'),
+    ('		card("blocked", nil, target, attacker)\n', '		card("blocked", nil, target, attacker)\n		if a.done then a.done(target, "blocked") end' + T + '\n'),
+    ('		if a.creature then struck:Fire(attacker.char, target.char, a.creature, "dodged") end\n', '		if a.creature then struck:Fire(attacker.char, target.char, a.creature, "dodged") end\n		if a.done then a.done(target, "dodged") end' + T + '\n'),
+    ('	if a.creature then struck:Fire(attacker.char, target.char, a.creature, "hit") end\n', '	if a.creature then struck:Fire(attacker.char, target.char, a.creature, "hit") end\n	if a.done then a.done(target, "hit") end' + T + '\n'),
+    ('			reaction = "armor"\n		elseif move and move.knockdown and not target.noKnockdown and card(', '			reaction = "armor"\n		elseif a.react then' + T + ' an ability says itself what it does to a body\n			reaction = a.react(target, dir)\n		elseif move and move.knockdown and not target.noKnockdown and card('),
+    # block, parry, dodge and feint give up a spell that is still charging
+    ('	elseif action == "Feint" then\n		feint(f)\n', '	elseif action == "Feint" then\n		if not card("drop", false, f) then feint(f) end' + T + '\n'),
+    ('		f.blockHeld = true\n		blockStart(f)\n', '		f.blockHeld = true\n		card("drop", false, f)' + T + '\n		blockStart(f)\n'),
+    ('	elseif action == "Dodge" then\n		dodge(f, arg, arg2)\n', '	elseif action == "Dodge" then\n		card("drop", false, f)' + T + '\n		dodge(f, arg, arg2)\n'),
+    ('''---------------------------------------------------------------------------
+-- The frame loop
+---------------------------------------------------------------------------
+''', '''-- [ElysiumAbilities] what AbilityService may do here
+if ABILITIES then
+	ABILITIES.bind({
+		now = now, foe = canHit, push = push, damagePoise = damagePoise, speed = updateSpeed, idle = toIdle, airborne = airborne, knockdown = knockdown,
+		of = function(char) return fighters[char] end,
+		each = function(fn) for _, f in pairs(fighters) do if f.char.Parent and f.state ~= "dead" then fn(f) end end end,
+		hit = function(f, g, a) queueHit(f, g, a, 0) end,
+		stun = function(f, seconds, reaction, dir) stun(f, seconds, "Stunned", reaction, dir.Magnitude > 0.1 and dir.Unit or nil) end,
+		hurt = function(f, amount, by, atk) if f.char.Parent and f.state ~= "dead" and f.state ~= "downed" then applyDamage(f, amount, by, atk) end end,
+		raise = function(f, health)
+			if f.state ~= "downed" then return end
+			f.stateUntil, f.stateNext = nil, nil
+			f.hum.Health, f.poise, f.state = health, CFG.MaxPoise, "knockdown"
+			getUp(f)
+		end,
+		-- a fighter busy with an ability: no swing, no guard, no dodge until idle
+		state = function(f, name)
+			cancelSwing(f, "cast")
+			f.chain, f.buffered, f.stateUntil, f.stateNext = 0, nil, nil, nil
+			setState(f, name)
+			updateSpeed(f)
+		end,
+		-- the body shows a swing of the weapon in hand, timed so that it strikes when the sign ends
+		motion = function(f, slot, seconds)
+			local set, wdef = movesetOf(f), styledWeapon(f)
+			local move = set and wdef and MOVESETS.move(set, slot, 1)
+			if not move then return end
+			local clip = MOVESETS.clip(f.weapon, wdef, set, move)
+			local rate = clip.startup / FPS / seconds
+			setTell(f, legacyKind(move.kind), seconds)
+			send("Swing", f.char, f.weapon, legacyKind(move.kind), 1, seconds, clip.recovery / FPS / rate, { set = set.id, move = move.id, rate = rate, slot = slot, ability = true })
+		end,
+		say = function(f, words) if f.player and SKILLS.notify then SKILLS.notify(f.player, words) end end,
+	})
+	ABILITIES.start()
+end
+
+---------------------------------------------------------------------------
+-- The frame loop
+---------------------------------------------------------------------------
+'''),
+]
+# places that differ between the playtest file and PR 53
+COMBAT_EITHER = [
+    [('				stun(attacker, P.Stagger, "Stunned", "parried", -dir)\n', '				stun(attacker, P.Stagger + (a.longer or 0), "Stunned", "parried", -dir)' + T + '\n'),
+     ('				stun(attacker, math.max(P.Stagger, own), "Stunned", "parried", -dir)\n', '				stun(attacker, math.max(P.Stagger, own) + (a.longer or 0), "Stunned", "parried", -dir)' + T + '\n')],
+    [('	if target.blocking and th >= target.blockFrom and facing(target, attacker, B.Arc) then\n', '	if target.blocking and th >= target.blockFrom and not a.unblockable and (facing(target, attacker, B.Arc) or card("wideGuard", false, target)) then' + T + '\n'),
+     ('	if target.blocking and th >= (target.parryAt or target.blockFrom) and facing(target, attacker, B.Arc) then\n', '	if target.blocking and th >= (target.parryAt or target.blockFrom) and not a.unblockable and (facing(target, attacker, B.Arc) or card("wideGuard", false, target)) then' + T + '\n')],
+    # an ability can make a dodge shorter
+    [("CLIPS.track(ACFG.Dash.Curve, u0)) * def.dist\n", "CLIPS.track(ACFG.Dash.Curve, u0)) * def.dist * (f.char:GetAttribute(\"Heavier\") and 0.75 or 1)" + T + "\n"),
+     ("CLIPS.track(ACFG.Dash.Curve, u0)) * def.dist * (f.char:GetAttribute(\"DashMul\") or 1)\n", "CLIPS.track(ACFG.Dash.Curve, u0)) * def.dist * (f.char:GetAttribute(\"DashMul\") or 1) * (f.char:GetAttribute(\"Heavier\") and 0.75 or 1)" + T + "\n")],
+    # the parry window of a spell
+    [('card("parryFrames", P.Window, target, P.Window + ', 'card("parryFrames", P.Window, target, (a.frames or P.Window) + '),
+     ('card("parryFrames", P.Window, target, (target.parryFrames or P.Window) + ', 'card("parryFrames", P.Window, target, (a.frames or target.parryFrames or P.Window) + ')],
+]

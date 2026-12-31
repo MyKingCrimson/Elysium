@@ -512,6 +512,13 @@ function M.regen(f: Fighter): number
 	return s.stillAt and FX.now() - s.stillAt >= N.LeanOnIt.wait and armed(f, "LeanOnIt", "Heavy") and 1 + N.LeanOnIt.more or 1
 end
 
+function M.cure(f: Fighter, kind: string)
+	local s = states[f]
+	if not (s and s.ills and s.ills[kind]) then return end
+	s.ills[kind] = nil
+	f.char:SetAttribute(kind, nil)
+end
+
 function M.tick(f: Fighter)
 	local s = states[f]
 	if not s then
