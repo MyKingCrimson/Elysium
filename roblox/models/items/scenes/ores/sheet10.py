@@ -1,7 +1,7 @@
 src=open('/tmp/mg/sheet.py').read().split("stack([head('Every ore")[0]
 exec(src)
 from PIL import ImageEnhance
-ST=['first hits: cracks open','half: they spread and light up','three quarters: a piece breaks off','last hit']
+ST=['first hits: cracks open','half: they spread, gems light up','three quarters: a piece breaks off','last hit']
 NOTE={'Lead':'splits in squares, flying cubes','Gold':'the quartz breaks, gold shows in the cracks, no glow','Sapphire':'splits along and across the crystal','Obsidian':'breaks in shells, like glass','Ruby':'splits in the angles of its plates','Mithral':'long cracks, brightest light'}
 P=[head('How the cracks grow','every hit throws chips, dust and a short light; frozen a moment after the hit'),names([((k+.5)/4,t) for k,t in enumerate(ST)])]
 for n in NOTE:
@@ -12,5 +12,5 @@ stack(P,'10-how-the-cracks-grow.jpg')
 R=[['Coal','Copper','Iron','Lead'],['Silver','ColdIron','Gold','Amethyst'],['Sapphire','Obsidian','Emerald','Ruby'],['Platinum','Diamond','Mithral','Adamante','GlacialObsidian']]
 Q=[head('Every ore just before it bursts','cracks only, without the flying pieces')]
 for i,r in enumerate(R):
-    p=Image.open(f'/tmp/ck2/s{i+1}.png').convert('RGB'); Q+=[p.resize((W,int(p.height*W/p.width)))]; x=json.load(open(f'/tmp/ck2/s{i+1}.png.json')); Q+=[names([(x[n],NICE.get(n,n)) for n in r])]
+    p=Image.open(f'/tmp/ck2/s{i+1}.png').convert('RGB'); Q+=[p.resize((W,int(p.height*W/p.width)))]; x=json.load(open(f'/tmp/ck2/s{i+1}.png.json')); Q+=[names([(x[n][0],NICE.get(n,n)) for n in r])]
 stack(Q,'11-every-ore-cracked.jpg')

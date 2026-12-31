@@ -37,7 +37,7 @@ HABIT = {
     "Silver": dict(on=("Stone",), short=0.6, pits=0.75, blows=(0.0, 0.0, 0.0, 0.0, 125.0, -125.0), foot=0.1, head=0.45, aside=4.0, way=(0, 75, 180, 255), run=0.8, arms=3, bend=3, axis=(1, 0, 0.35), wide=0.42),  # calcite: leaning blocks
     "ColdIron": dict(way=(0, 60, 120, 180, 240, 300), run=1.1, arms=4, bend=2, axis=(0.3, 0, 1), wide=0.6),  # along its crossed bands
     "Gold": dict(on=("Stone",), blows=(20.0, -20.0, 60.0, -60.0, 180.0), foot=0.2, aside=1.6, way=None, run=0.5, arms=5, bend=26, axis=(0, 0, 1), wide=0.6),
-    "Amethyst": dict(rim=1, blows=(0.0, 0.0, 0.0, 0.0, 125.0, -125.0), foot=0.1, head=2.8, aside=5.0, way=None, run=0.8, arms=6, bend=18, axis=(0, 0, 1), wide=0.6, rings=1),
+    "Amethyst": dict(rim=1, blows=(0.0, 0.0, 0.0, 0.0, 125.0, -125.0), foot=0.32, head=2.8, aside=5.0, way=None, run=0.8, arms=6, bend=18, axis=(0, 0, 1), wide=0.6, rings=1),
     "Sapphire": dict(way=(0, 90, 180, 270), run=0.9, arms=3, bend=14, axis=(0.2, 0, 1), wide=0.55),
     "Obsidian": dict(way=None, run=0.6, arms=5, bend=12, axis=(0, 0, 1), wide=0.5, rings=3),  # glass: shells
     "Emerald": dict(way=(0, 90, 180, 0, 180), run=1.0, arms=4, bend=10, axis=(0.1, 0, 1), wide=0.55),
@@ -330,6 +330,34 @@ def draw(objects, name):
     return made
 
 
+def slim(o) -> None:
+    """Light is a small coal deep in the foot: a tall sheet of it would stand there bare once the first piece is gone."""
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4)
+    todo, tall, small = set(bm.verts), [], 0
+    while todo:
+        part, edge = set(), [todo.pop()]
+        while edge:
+            v = edge.pop()
+            part.add(v)
+            for e in v.link_edges:
+                w = e.other_vert(v)
+                if w in todo:
+                    todo.discard(w)
+                    edge.append(w)
+        z = [v.co.z for v in part]
+        if max(z) - min(z) > 2.5:
+            tall += part
+        else:
+            small += 1
+    if tall and small:
+        bmesh.ops.delete(bm, geom=tall, context="VERTS")
+        bm.to_mesh(o.data)
+        print("SLIM", o.name, len(o.data.polygons))
+    bm.free()
+
+
 def card(out: Path) -> None:
     """A small plate that carries the shared picture into Studio; the installer copies its surface onto every crack."""
     forge.reset()
@@ -360,6 +388,8 @@ def main() -> None:
                 continue
             o.name = f"Vein{name}" + (f"_{piece}" if piece else "")
             objects.append(o)
+            if piece == "Glow":
+                slim(o)
         objects.sort(key=lambda o: o.name)
         objects += draw(objects, name)
         path = forge.export(objects, out)
