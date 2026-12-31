@@ -468,6 +468,29 @@ function D.spotMoveSeconds(combo, oreId)
 	return math.max(A.SpotMoveMin, A.SpotMoveSeconds - A.SpotMoveFaster * (combo + tier - 1))
 end
 
+-- [MiningJuice] which heat (0 = Cold) a combo reaches
+function D.heatOf(combo)
+	local H = C.Mining.Active.Juice.Heat
+	local tier = 0
+	for i, h in ipairs(H) do
+		if (combo or 0) >= h.combo then tier = i - 1 end
+	end
+	return tier
+end
+
+-- seconds from the nearest moment the spot's ring closes (math.huge before the first close)
+function D.ringOff(spot, t)
+	local P = C.Mining.Active.Juice.RingPeriod
+	local u = (t - spot.t0) / P
+	if u < 0.5 then return math.huge end
+	return math.abs(u - math.floor(u + 0.5)) * P
+end
+
+function D.critChance(level)
+	local J = C.Mining.Active.Juice
+	return math.min(J.CritMax, J.CritBase + J.CritPerLevel * (level or 1))
+end
+
 -- where a drifting spot is at time t (shared so the client draws what the server checks)
 -- spot = { a = Vector3 (local), b = Vector3 (local), t0 = number, dur = number }
 -- the spot drifts a -> b -> a ... (ping-pong) until it is struck

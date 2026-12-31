@@ -149,6 +149,41 @@ C.Mining = {
 		GemChance = 0.05, -- per bonus roll: an embedded gem from the cave's gem table
 		DurPerClick = 0.25,
 		IdleReset = 6, -- s without a strike: the minigame ends
+		-- [MiningJuice] how the minigame feels and pays (all proposed)
+		Juice = {
+			RingPeriod = 1.1, -- s: a ring closes on the soft spot this often
+			Perfect = 0.12, -- s either side of the close that counts as PERFECT (judged by the server)
+			LagJitter = 0.08, -- s: how far a strike's own time may stray from the player's usual delay
+			PerfectMult = 1.6, PerfectCombo = 2, -- a perfect hits this much harder and adds this much combo
+			CritBase = 0.04, CritPerLevel = 0.0015, CritMax = 0.2, CritMult = 2, -- crit chance = base + level x per, at most max
+			-- heat: from this combo on. ore = extra ore when the vein breaks, xp = mining xp multiplier,
+			-- gem = one sure roll on the cave's gem table. color = an ElysiumTheme token
+			Heat = {
+				{ combo = 0, name = "Cold", ore = 0, xp = 1, gem = false, color = "Ink" },
+				{ combo = 3, name = "Warm", ore = 1, xp = 1.1, gem = false, color = "Alarm" },
+				{ combo = 6, name = "Hot", ore = 2, xp = 1.25, gem = false, color = "Wine" },
+				{ combo = 10, name = "Blazing", ore = 3, xp = 1.5, gem = true, color = "Tide" },
+			},
+			PerfectsPerOre = 3, -- every this many perfects on one vein: one more ore
+			FinishOre = 1, -- the blow that breaks the vein was perfect: one more ore
+			-- client only
+			Far = 120, -- studs: no popups, sparks or beams farther from the camera
+			RingFrom = 2.6, RingTarget = 1, -- the closing ring's size, as a share of the soft spot's gui
+			SpotLight = 7, -- studs (master prompt: at most 8)
+			PerfectColor = "Verdigris", CritColor = "Masterwork", LevelColor = "Verdigris", MythicColor = "Ink", -- never gold
+			KickHit = 0.4, KickPerfect = 0.9, KickCrit = 1.6, FovPerfect = 1.2, FovCrit = 2.5, KickSettle = 14, -- degrees
+			TickSeconds = 0.045, LineSeconds = 0.12, TallyHold = 2.4, TotalForMaxKick = 10,
+			BeamSeconds = 6, BeamHeight = { fine = 9, superior = 13, masterwork = 18, mythic = 26 },
+			Sounds = { -- stand-ins from Roblox's built-in sounds until real ones are made
+				Perfect = "rbxasset://sounds/electronicpingshort.wav",
+				Crit = "rbxasset://sounds/impact_explosion_03.mp3",
+				Heat = "rbxasset://sounds/swoosh.wav",
+				Tick = "rbxasset://sounds/clickfast.wav",
+				Total = "rbxasset://sounds/impact_explosion_03.mp3",
+				Rare = "rbxasset://sounds/victory.wav",
+				Level = "rbxasset://sounds/victory.wav",
+			},
+		},
 	},
 	-- Static veins give lower quality loot: no bonus rolls, no embedded gems.
 	Respawn = { Crumble = 1.2 }, -- crumble animation time before the vein disappears

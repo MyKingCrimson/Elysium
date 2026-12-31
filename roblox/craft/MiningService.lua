@@ -288,7 +288,7 @@ local function startActive(player, vein, best)
 	v.maxHp = v.maxHp or C.Ores[oreId].hp * A.HpMult
 	v.hp = v.hp or v.maxHp
 	local s = { player = player, vein = vein, mode = "active", alive = true, combo = 0, lastHit = 0, lastAct = os.clock(),
-		v = v, rng = Random.new(), ores = 0 }
+		v = v, rng = Random.new(), ores = 0, perfects = 0, crits = 0, best = 0, lastPerfect = false, lag = nil } -- [MiningJuice]
 	sessions[player] = s
 	local _, _, char = rootOf(player)
 	setAction(char, "MineActive", best.slot.id)
@@ -303,50 +303,69 @@ local function startActive(player, vein, best)
 	end)
 end
 
-local function breakActive(player, s)
+local function breakActive(player, s) -- [MiningJuice] every bonus is a line of the tally the player watches count up
 	local A = C.Mining.Active
+	local J = A.Juice
 	local vein = s.vein
 	local oreId = vein:GetAttribute("Ore")
 	local zone = vein:GetAttribute("Zone") or 1
 	local level = S.level(player, "Mining")
-	local n = s.rng:NextInteger(A.Yield[1], A.Yield[2])
+	local tier = D.heatOf(s.best)
+	local H = J.Heat[tier + 1]
+	local lines = {}
+	local base = s.rng:NextInteger(A.Yield[1], A.Yield[2])
+	table.insert(lines, { "Ore", base, "ore" })
+	local luck = 0
 	local gems = {}
-	for _ = 1, A.BonusRolls do
-		if s.rng:NextNumber() < A.BonusChance then n += 1 end
-		local tbl = C.Mining.VeinYieldGemTable[zone]
-		if tbl and #tbl > 0 and s.rng:NextNumber() < A.GemChance then
-			local w = {}
-			for _, e in ipairs(tbl) do
-				if level >= C.Ores[e[1]].lvl then w[e[1]] = e[2] end
-			end
-			if next(w) then
-				local g = W.weightedPick(w, s.rng)
-				gems[g] = (gems[g] or 0) + 1
-			end
+	local tbl = C.Mining.VeinYieldGemTable[zone]
+	local function gemRoll()
+		if not (tbl and #tbl > 0) then return end
+		local w = {}
+		for _, e in ipairs(tbl) do
+			if level >= C.Ores[e[1]].lvl then w[e[1]] = e[2] end
+		end
+		if next(w) then
+			local g = W.weightedPick(w, s.rng)
+			gems[g] = (gems[g] or 0) + 1
 		end
 	end
+	for _ = 1, A.BonusRolls do
+		if s.rng:NextNumber() < A.BonusChance then luck += 1 end
+		if s.rng:NextNumber() < A.GemChance then gemRoll() end
+	end
+	if luck > 0 then table.insert(lines, { "Lucky strikes", luck, "luck" }) end
+	if H.ore > 0 then table.insert(lines, { H.name .. " heat", H.ore, "heat" }) end
+	local fromPerfects = math.floor(s.perfects / J.PerfectsPerOre)
+	if fromPerfects > 0 then table.insert(lines, { ("%d perfect strikes"):format(s.perfects), fromPerfects, "perfect" }) end
+	if s.lastPerfect and J.FinishOre > 0 then table.insert(lines, { "Perfect finish", J.FinishOre, "perfect" }) end
+	if H.gem then gemRoll() end
+	local n = 0
+	for _, l in ipairs(lines) do n += l[2] end
 	local room = S.space(player, "Ore_" .. oreId)
 	local got = math.min(n, room)
 	if got > 0 then S.add(player, "Ore_" .. oreId, got) end
-	S.addXP(player, "Mining", C.Ores[oreId].xp * got)
+	local xp = C.Ores[oreId].xp * got * H.xp
+	S.addXP(player, "Mining", xp)
 	local loot = { { "Ore_" .. oreId, got } }
 	for g, k in pairs(gems) do
 		local left = S.add(player, "Ore_" .. g, k)
 		if k - left > 0 then
 			S.addXP(player, "Mining", C.Ores[g].xp * 0.5 * (k - left))
+			xp += C.Ores[g].xp * 0.5 * (k - left)
 			table.insert(loot, { "Ore_" .. g, k - left })
 		end
 	end
 	if got < n then S.notify(player, "Your pack is full: some ore was left behind.") end
 	s.ores += got
 	deplete(player, vein, s.v)
-	S.fire(player, "ActiveBreak", vein, loot)
+	S.fire(player, "ActiveBreak", vein, loot, { lines = lines, total = got, xp = xp, heat = tier, best = s.best, perfects = s.perfects, crits = s.crits })
 	stop(player, "")
 end
 
-function M.hit(player, vein, point)
+function M.hit(player, vein, point, ct) -- [MiningJuice] ct = when the player struck, by the server clock as they saw it
 	local s = sessions[player]
 	local A = C.Mining.Active
+	local J = A.Juice
 	if not (s and s.mode == "active" and s.vein == vein) then return end
 	if typeof(point) ~= "Vector3" then return end
 	local t = os.clock()
@@ -361,34 +380,55 @@ function M.hit(player, vein, point)
 	local best = S.findPickaxe(player, oreId)
 	if not best then stop(player, "Your pickaxe needs repair.") return end
 	s.lastHit, s.lastAct = t, t
-	-- spot test over the lag window (spots drift; the client saw an older frame)
-	local onSpot = false
+	-- when the strike happened: the player's own time, trusted only near their usual delay and inside the lag window
 	local st = now()
+	local times
+	if type(ct) == "number" and ct == ct then
+		local delay = st - ct
+		if delay >= -0.05 and delay <= A.LagWindow then
+			if not s.lag then s.lag = math.max(0, delay) end
+			if math.abs(delay - s.lag) > J.LagJitter then delay = s.lag + math.clamp(delay - s.lag, -J.LagJitter, J.LagJitter) end
+			s.lag = s.lag * 0.8 + math.max(0, delay) * 0.2
+			times = { st - delay }
+		end
+	end
+	if not times then -- an older client: the spot test over the whole lag window, never a perfect
+		times = {}
+		for k = 0, 7 do table.insert(times, st - A.LagWindow * k / 7) end
+	end
+	local onSpot, spotHit, at = false, nil, st
 	for _, spot in ipairs({ s.spot, s.prevSpot }) do
 		if spot and not onSpot then
-			for k = 0, 7 do
-				local tt = st - A.LagWindow * k / 7
+			for _, tt in ipairs(times) do
 				if tt >= spot.t0 - 0.05 and (not spot.until_ or tt <= spot.until_) then
 					local sp = D.spotAt(spot, tt)
-					if (lp - sp).Magnitude <= spot.r + A.Tolerance then onSpot = true break end
+					if (lp - sp).Magnitude <= spot.r + A.Tolerance then onSpot, spotHit, at = true, spot, tt break end
 				end
 			end
 		end
 	end
 	local power = best.pick.power
 	local dmg
+	local perfect, crit = false, false
 	if onSpot then
+		perfect = #times == 1 and D.ringOff(spotHit, at) <= J.Perfect
+		crit = s.rng:NextNumber() < D.critChance(S.level(player, "Mining"))
 		dmg = power * A.SpotDamage * D.comboMult(s.combo)
-		s.combo += 1
+		if perfect then dmg *= J.PerfectMult s.perfects += 1 end
+		if crit then dmg *= J.CritMult s.crits += 1 end
+		s.combo += perfect and J.PerfectCombo or 1
+		s.best = math.max(s.best, s.combo)
 	else
 		dmg = power * A.WeakDamage
 		s.combo = 0
 	end
+	s.lastPerfect = perfect
 	s.v.hp = math.max(0, s.v.hp - dmg)
 	local dur = S.wear(best.slot, best.def, A.DurPerClick)
 	local char = player.Character
 	swing(char, point)
-	S.fire(player, "SpotHit", vein, onSpot, s.combo, dmg, s.v.hp, s.v.maxHp, dur, stageOf(1 - s.v.hp / s.v.maxHp))
+	S.fire(player, "SpotHit", vein, onSpot, s.combo, dmg, s.v.hp, s.v.maxHp, dur, stageOf(1 - s.v.hp / s.v.maxHp),
+		{ perfect = perfect, crit = crit, heat = D.heatOf(s.combo), at = point })
 	if s.v.hp <= 0 then
 		breakActive(player, s)
 		return
