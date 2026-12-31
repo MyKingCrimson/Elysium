@@ -311,7 +311,7 @@ def bracken(seed):
         a, reach, h = k * math.tau / (7 if far else 10) + r.uniform(-.22, .22), r.uniform(1.5, 2.25), r.uniform(1.25, 1.95)
         c, s = math.cos(a), math.sin(a)
         at = lambda t: (c * reach * t ** 1.15, h * math.sin(min(1, t) * 2.35) / 1.0 * (1 if t < .67 else 1 - .25 * (t - .67)), s * reach * t ** 1.15)
-        col = rgb(98, 136, 62) if k % 5 else rgb(160, 122, 66)
+        col = rgb(98, 136, 62) if k % 5 else rgb(116, 99, 68)
         dim = lambda t: tuple(v * (.55 + .45 * t) for v in col)
         half = lambda t: .50 * math.sin(math.pi * min(1, (t - .12) / .9) ** .62) * (1 - t) ** .45 + .02  # widest low down, drawn out to a point
         n = lambda side: unit((c * .25 - s * side * .4, 1, s * .25 + c * side * .4))
@@ -354,7 +354,7 @@ def bramble(seed):
             m.stem(at(i / 4), at((i + 1) / 4), .075, rgb(124, 74, 62), .85)
         for i in range(6):
             t = .14 + i * .155
-            p, col = at(t), (rgb(78, 112, 56) if (i + k * 2) % 7 else rgb(146, 92, 56))
+            p, col = at(t), (rgb(78, 112, 56) if (i + k * 2) % 7 else rgb(118, 92, 58))
             way = a + (i % 2 * 2 - 1) * .95
             for j in ((0,) if far else (-1, 0, 1)):  # three leaflets on one stalk, the middle one longest
                 w, l = way + j * 1.05, (.46 if j == 0 else .34) * (1.5 if far else 1)

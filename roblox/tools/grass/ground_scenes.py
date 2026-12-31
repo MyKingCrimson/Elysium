@@ -25,7 +25,7 @@ R = random.Random(5)
 
 
 # ---- materials: one factory, so every surface melts into the same mist ---------------------------------------------
-def material(name, col, kind="plain", scale=1.0, col2=None, rough=.9, bump=.3, img=None, tile=(42, 28), turn=False, rimg=None):
+def material(name, col, kind="plain", scale=1.0, col2=None, rough=.9, bump=.3, img=None, tile=(42, 28), turn=False, rimg=None, blend=None):
     key = f"{name}"
     if key in bpy.data.materials: return bpy.data.materials[key]
     m = bpy.data.materials.new(key); m.use_nodes = True
@@ -122,6 +122,10 @@ def material(name, col, kind="plain", scale=1.0, col2=None, rough=.9, bump=.3, i
             t = node("ShaderNodeTexImage"); k = os.path.basename(path) + space; t.image = bpy.data.images.get(k) or bpy.data.images.load(path); t.image.name = k; t.image.colorspace_settings.name = space; t.interpolation = "Cubic"; L.new(cb.outputs[0], t.inputs[0]); return t.outputs[0]
         n = node("ShaderNodeMix", data_type="RGBA", blend_type="MULTIPLY"); n.inputs[0].default_value = 1; n.clamp_result = False
         L.new(pic(img, "sRGB"), n.inputs[6]); n.inputs[7].default_value = (*col, 1); c = n.outputs[2]; height = pic(img, "Non-Color")
+        if blend:  # (second picture, what it is multiplied by, X or Y -> 0..1 mask): one ground running into another, ragged
+            m2 = node("ShaderNodeMix", data_type="RGBA", blend_type="MULTIPLY"); m2.inputs[0].default_value = 1; m2.clamp_result = False
+            L.new(pic(blend[0], "sRGB"), m2.inputs[6]); m2.inputs[7].default_value = (*blend[1], 1)
+            c = mixc(ramp(ma("ADD", blend[2](ma, sep.outputs[0], sep.outputs[1]), ma("MULTIPLY", ma("SUBTRACT", noise(.35, 6, geo.outputs["Position"]), .5), 1.5)), .3, .7), c, m2.outputs[2])
         if rimg: L.new(pic(rimg, "Non-Color"), bs.inputs["Roughness"])
     elif kind == "water":
         c = mixc(ramp(noise(.12, 3), .4, .7), a, b); height = noise(.9, 3)
@@ -393,6 +397,10 @@ def lawn(put, g, kinds="T", dandelions=True, hgt=.5):
         x += s
 
 
+MAP = ""  # Luau that gives the meadow its MeadowMap
+WAYS = []  # x, y, direction x, y, half length, half width, reach of the scene's roads and paths
+
+
 def meadow_rows(g, at, wood, rev=None):
     """The meadow as the game's own GrassMeadow places it round the spot `at` of the map (wood: deep under trees).
     rev: a git revision, to draw the grass as it was."""
@@ -415,6 +423,8 @@ if {str(wood).lower()} then
 	B.sample = function(...) local m = sample(...) for i, n in B.ORDER do m.w[i] = if n == "Forest" then 1 else 0 end return m end
 end
 L.setLook(true)
+{MAP if not rev else ''}
+{'' if rev else ' '.join('L.addWay(%f,%f,%f,%f,%f,%f,%f)' % (x - g['x0'] + at[0], y - g['y0'] + at[1], wx, wy, lo, ha, re_) for x, y, wx, wy, lo, ha, re_ in WAYS)}
 local function out(kind, x, z, w, h, turn, c) print(string.format("%s %.2f %.2f %.3f %.3f %.3f %.4f %.4f %.4f", kind, x, z, w, h, turn, c.R, c.G, c.B)) end
 local yaw = L.windYaw()
 for cx = {x0} // 16, {x1} // 16 do for cz = {z0} // 16, {z1} // 16 do
@@ -427,13 +437,13 @@ for cx = {x0} // 16, {x1} // 16 do for cz = {z0} // 16, {z1} // 16 do
 		local x, z, a, b, c = (cx + r:NextNumber()) * 16, (cz + r:NextNumber()) * 16, r:NextNumber(), r:NextNumber(), r:NextNumber()
 		local s = L.spot(x, 60, z, "Grass")
 		local ok, share = L.grows(x, z, s.density)
-		if ok and share == 1 and not s.lawn then local c1, k = L.lit(s.color), 0.9 + 0.2 * a out("Clump" .. 1 + math.floor(b * 2.999), x, z, 2.3 + 0.7 * c, 1.75 * s.height * (0.8 + 0.4 * b), yaw + (c - 0.5) * 1.1, Color3.new(math.min(1, c1.R * k), math.min(1, c1.G * k), math.min(1, c1.B * k))) end
+		if ok and share == 1 and not s.lawn then local c1, k = L.lit(s.color), 0.9 + 0.2 * a out("Clump" .. 1 + math.floor(b * 2.999), x, z, (2.3 + 0.7 * c) * (s.slim or 1), 1.75 * s.height * (0.8 + 0.4 * b), yaw + (c - 0.5) * 1.1, Color3.new(math.min(1, c1.R * k), math.min(1, c1.G * k), math.min(1, c1.B * k))) end
 	end
 	for i = 0, 2 do for j = 0, 2 do
 		local x, z = (cx + (i + 0.5) / 3) * 16, (cz + (j + 0.5) / 3) * 16
 		local s = L.spot(x, 60, z, "Grass")
 		local ok, share = L.grows(x, z, s.density)
-		if ok then out(if r:NextNumber() > 0.5 then "Sward1" else "Sward2", x, z, 6.4, 1.5 * s.height * share * 0.84, yaw + (r:NextNumber() - 0.5) * 1.1, L.lit(s.color)) end
+		if ok then out(if r:NextNumber() > 0.5 then "Sward1" else "Sward2", x, z, 6.4 * (s.slim or 1), 1.5 * s.height * share * 0.84, yaw + (r:NextNumber() - 0.5) * 1.1, L.lit(s.color)) end
 	end end
 end end
 end
@@ -450,12 +460,12 @@ def real_meadow(put, g, at, wood, rev=None, eye=(0, -99), dark=1.0):
         x, y = x - at[0] + g["x0"], z - at[1] + g["y0"]; i, j = int((x - g["x0"]) // g["step"]), int((y - g["y0"]) // g["step"])
         if not (0 <= i < g["nx"] and 0 <= j < g["ny"]) or math.hypot(x - eye[0], y - eye[1]) < 4.5: continue
         k = j * g["nx"] + i
-        if g["kind"][k] != "G" or g["obs"][k] != "0" or (kind.startswith("Clump") and math.hypot(x - eye[0], y - eye[1]) > 52): continue
+        if g["kind"][k] != "G" or g["obs"][k] != "0" or (kind.startswith("Clump") and math.hypot(x - eye[0], y - eye[1]) > 78): continue
         put(kind, x, y, g["h"][k] - .1, w, h, -turn, tuple(v * dark for v in c))
 
 
 # ---- light, camera, render ----------------------------------------------------------------------------------------------
-def stage(eye, look, fov, sun, sunc=(1, .8, .58), power=4.2, sky=(rgb(120, 122, 156), rgb(196, 178, 174)), amb=.75, expo=0.0, soft=1.6):
+def stage(eye, look, fov, sun, sunc=(1, .8, .58), power=4.2, sky=(rgb(120, 122, 156), rgb(196, 178, 174)), amb=.75, expo=0.0, soft=1.6, top=.55):
     sc = bpy.context.scene
     cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam")); sc.collection.objects.link(cam); sc.camera = cam
     cam.location = eye; cam.rotation_euler = (Vector(look) - Vector(eye)).to_track_quat("-Z", "Y").to_euler(); cam.data.angle = math.radians(fov); cam.data.clip_end = 3000
@@ -463,7 +473,7 @@ def stage(eye, look, fov, sun, sunc=(1, .8, .58), power=4.2, sky=(rgb(120, 122, 
     s.rotation_euler = (-Vector(sun)).to_track_quat("-Z", "Y").to_euler()
     w = bpy.data.worlds.new("w"); sc.world = w; w.use_nodes = True; nt = w.node_tree; bg = nt.nodes["Background"]
     tc, sp, mr, mx = (nt.nodes.new(t) for t in ("ShaderNodeTexCoord", "ShaderNodeSeparateXYZ", "ShaderNodeMapRange", "ShaderNodeMix")); mx.data_type = "RGBA"
-    nt.links.new(tc.outputs["Generated"], sp.inputs[0]); nt.links.new(sp.outputs[2], mr.inputs[0]); mr.inputs[1].default_value, mr.inputs[2].default_value = .0, .55
+    nt.links.new(tc.outputs["Generated"], sp.inputs[0]); nt.links.new(sp.outputs[2], mr.inputs[0]); mr.inputs[1].default_value, mr.inputs[2].default_value = .0, top
     nt.links.new(mr.outputs[0], mx.inputs[0]); mx.inputs[6].default_value = (*lin(sky[1]), 1); mx.inputs[7].default_value = (*lin(sky[0]), 1)
     nt.links.new(mx.outputs[2], bg.inputs[0]); bg.inputs[1].default_value = amb
     sc.view_settings.view_transform = "Standard"; sc.view_settings.look = "None"; sc.view_settings.exposure = expo

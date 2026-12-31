@@ -331,6 +331,9 @@ local function gaps(from, to)
 		for _, p in grid[math.floor(x / 16) * 4096 + math.floor(z / 16)] or {} do
 			if math.abs(p.x - x) <= p.w / 2 and math.abs(p.z - z) <= p.w / 2 then hit = true break end
 		end
+		if not hit then -- bare earth, a trodden line and their edges are meant to be open
+			for dx = -20, 20, 4 do for dz = -20, 20, 4 do hit = hit or Look.spot(x + dx, 0, z + dz, "Grass").bare > 0.25 end end
+		end
 		if not hit then bare += 1 end
 	end
 	return bare / math.max(open, 1), open
@@ -704,7 +707,7 @@ local r0, g0, b0 = colours()
 Lighting._.attributes.MistAwe = 1 lookChanged() run(6, 1 / 60)
 check(count() == n0, "all the grass stands in the mist look")
 local r1, g1, b1 = colours()
-check(b1 / g1 < b0 / g0 - 0.08 and g1 < g0 and g1 > r1, `and is a deeper green: {r0} {g0} {b0} to {r1} {g1} {b1}`)
+check(g1 < g0 and g1 > r1 and b1 < 0.7 * g1, `and is deeper, still green: {r0} {g0} {b0} to {r1} {g1} {b1}`)
 print(string.format("today %d %d %d, mist look %d %d %d (before the mesh's own shade)", r0 * 255, g0 * 255, b0 * 255, r1 * 255, g1 * 255, b1 * 255))
 Lighting._.attributes.MistAwe = 0 lookChanged() run(6, 1 / 60)
 local r2, g2, b2 = colours()
@@ -828,6 +831,83 @@ if PART == "use" then
 	check(reeds1 > reeds0 * 0.4, "and the reeds stay elsewhere")
 	check(line0 > 0 and line1 == 0, "a line is trodden to it")
 	tagGone.Mooring(pier)
+	-- roads and paths: bare at the kerb, short, then tall grass; weeds keep away; never a straight line; cheap
+	do
+		local function strip(z0, reach)
+			local sum = table.create(8, 0)
+			local tall = table.create(8, 0)
+			for i = 1, 8 do
+				for x = 1000, 1190, 2 do
+					local s = Look.spot(x, 0, z0 + (i - 0.5) / 8 * reach, "Grass")
+					sum[i] += s.density / 96 tall[i] += s.height / 96
+				end
+			end
+			return sum, tall
+		end
+		local d0, h0 = strip(905, 12)
+		check(Look.addWay(1100, 900, 1, 0, 200, 5, 12) and not Look.addWay(1100, 900, 1, 0, 200, 5, 12), "a piece of road counts once")
+		local d1, h1 = strip(905, 12)
+		print(string.format("road edge, share of grass at 1, 4, 7, 11 studs: %.2f %.2f %.2f %.2f, height %.2f %.2f %.2f %.2f", d1[1] / d0[1], d1[3] / d0[3], d1[5] / d0[5], d1[8] / d0[8], h1[1] / h0[1], h1[3] / h0[3], h1[5] / h0[5], h1[8] / h0[8]))
+		check(d1[1] < 0.2 * d0[1] and d1[8] > 0.9 * d0[8] and h1[3] < 0.75 * h0[3] and h1[8] > 0.85 * h0[8], "the edge of a road rises in steps")
+		local lo, hi = 1, 0
+		for x = 1000, 1190, 2 do local w = Look.way(x, 909) lo, hi = math.min(lo, w), math.max(hi, w) end
+		check(hi - lo > 0.2, "and is never a straight line: " .. hi - lo)
+		check(select(2, Look.way(1100, 912)) > 0.8 and select(2, Look.way(1100, 940)) == 0 and Look.way(1100, 940) == 1, "light at the road, none further in")
+		Look.addWay(1100, 700, 0, 1, 30, 1.5, 4)
+		check(select(2, Look.way(1102, 700)) == 0 and Look.way(1102, 700) < 0.5 and Look.way(1112, 700) == 1, "a path is a small road without light")
+		local seen = 0
+		for i = -200, 200 do for j = 905, 945 do if (Look.way(1100 + i, j) < 1) ~= (Look.way(1100 + i, j) < 1) then seen += 1 end end end
+		check(seen == 0, "the same spot is always the same")
+		local t0 = realClock()
+		for i = 1, 2e5 do Look.way(1000 + i % 190, 890 + i % 40) end
+		print(string.format("asking for the road: %.2f millionths of a second", (realClock() - t0) * 5))
+		Look.clearWays()
+		-- the patchwork: many tones and three heights also in the mist look; bare earth; a drawn map leads where there is one
+		local wasLook = Look.setLook(true)
+		local function shares()
+			local hues, low, tall, bare = {}, 0, 0, 0
+			for i = -60, 60 do for j = -60, 60 do
+				local s = Look.spot(-7936 + i * 10, 102, -3384 + j * 10, "Grass")
+				table.insert(hues, (s.color:ToHSV()))
+				if s.height < 0.95 or s.bare > 0.5 then low += 1 end
+				if s.height > 1.4 then tall += 1 end
+				if s.bare > 0.5 then bare += 1 end
+			end end
+			table.sort(hues)
+			return hues[#hues * 9 // 10] - hues[#hues // 10], low / #hues, tall / #hues, bare / #hues
+		end
+		local spread, low, tall, open = shares()
+		print(string.format("Brewham: hue spread %.3f, without tall grass %.2f, tall clumps %.2f, bare %.2f", spread, low, tall, open))
+		check(spread > 0.05 and low > 0.2 and low < 0.7 and tall > 0.08 and open > 0.03 and open < 0.25, "a meadow of many tones and heights")
+		local kind, strength = "earth", 1
+		Look.setMap({ at = function(x) if x > 5000 then return nil end return kind, strength end })
+		local s = Look.spot(-7000, 100, -3000, "Grass")
+		check(s.bare == 1 and s.density < 0.45 and s.slim < 0.6, "earth on the map is bare")
+		kind = "path" local pd = Look.spot(-7001, 100, -3000, "Grass").density
+		check(pd < 0.1, "a path barer still " .. pd)
+		kind, strength = "grass", 1
+		check(Look.spot(-7002, 100, -3000, "Grass").bare == 0, "grass on the map is never bare")
+		kind = "dry" local dry = Look.spot(-7003, 100, -3000, "Grass").straw
+		kind = "moss" local wet = Look.spot(-7004, 100, -3000, "Grass").straw
+		check(dry > 0.9 and wet < 0.1, `dry and moss: {dry} {wet}`)
+		Look.setMap(nil)
+		check(math.abs(select(4, shares()) - open) < 1e-9, "without the map its own patches are back")
+		if wasLook then Look.setLook(false) end
+		-- a road that streams in late: the grass already standing there is placed again
+		go(0, 0) run(12, 1 / 60)
+		check(select(2, Rings.stats()) == 0, "all grass stands before the road comes")
+		local idle = rays
+		run(4, 1 / 60) idle = rays - idle
+		local walk = inst("Part", "Walk", inst("Folder", "Walk", inst("Folder", "GoldenRoad", inst("Folder", "Roads", map))))
+		walk._.Size, walk._.CFrame, walk._.Transparency, walk._.Anchored = v3(24, 1, 80), CFrame.new(30, groundY(30, 0), 0), 1, true
+		arrive(walk)
+		check(Look.way(30, 0) < 0.4 and Look.way(30, 38) < 0.4 and Look.way(-10, 0) == 1, "the road is known, its long way too")
+		local redo = rays
+		run(4, 1 / 60) redo = rays - redo
+		print("rays while idle", idle, "after a late road", redo)
+		check(redo > idle + 100, "and its edge is placed again")
+		Look.clearWays()
+	end
 	-- the same tile twice is the same list, and it is remembered
 	local a, r0 = Use.tile(5, 5), rays
 	check(a and Use.tile(5, 5) == a and rays == r0, "a tile is worked out once")

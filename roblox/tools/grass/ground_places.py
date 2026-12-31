@@ -19,6 +19,7 @@ def six(k):  # the style thread's six tiles as one picture of 42 x 28 studs
 
 def painted(k, tint=(1, 1, 1), bump=.35): return material(f"{k}{tint}", tint, "ground", img=os.path.join(PAINT, "wide", k + ".png"), rimg=os.path.join(PAINT, "wide", k + "_rough.png"), bump=bump)
 def walls(k, tint, tile=14): return material(f"wall-{k}{tint}", tint, "wall", img=f"{LOOK}color/{k}.png", tile=(tile, tile), bump=.5)
+GOLD = os.path.join(PAINT, "golden_road2.png")
 CANVAS, RED, BLUE = rgb(190, 172, 142), rgb(132, 58, 50), rgb(70, 82, 112)
 STONE, PALE, TIMBER = rgb(150, 142, 134), rgb(196, 186, 170), rgb(78, 56, 42)
 
@@ -250,17 +251,86 @@ def oak(x, y, r, h, seed, mossy=False):
 def gz(x, y): return .9 * math.sin(x / 13 + 1) * math.cos(y / 17) + .35 * math.sin(x / 5 + y / 6)
 
 
+def log(x, y, l, r, yaw):
+    c, s = math.cos(yaw) * l / 2, math.sin(yaw) * l / 2; z = gz(x, y) + r * .6
+    beam((x - c, y - s, z), (x + c, y + s, z + .2), r, material("bark", rgb(92, 76, 62), "mossy", .5, rgb(58, 47, 40), bump=.8), 11, r * .8)
+
+
+def edge(mode):
+    """Where the golden road passes a wood: road, pebbles, trodden earth, short grass, tall grass, ferns, trees."""
+    new = mode == "new"
+    FOG.update(col=rgb(150, 138, 136), dist=170, start=40, power=.95)
+    X0, HALF = 22, 21
+    h = lambda x, y: gz(x, y) * min(1, max(0, (abs(x - X0) - HALF - 1) / 16)) ** 1.4 * 1.3
+    out = lambda ma, X, Y: ma("DIVIDE", ma("SUBTRACT", ma("SUBTRACT", ma("ABSOLUTE", ma("SUBTRACT", X, X0), 0), HALF), 3.5), 12)
+    ground = painted("camp") if False else material("verge", (1.05, 1.0, .95), "ground", img=os.path.join(PAINT, "wide", "camp.png"), bump=.35, blend=(os.path.join(PAINT, "wide", "wood.png"), (1.7, 1.62, 1.5), out)) if new else material("woodsoil", rgb(74, 80, 46), "plain", 1, rgb(58, 62, 38))
+    for s in (-1, 1): sheet(lambda u, v: (lambda x, y: (x, y, h(x, y)))(X0 + s * (HALF - .5 + (62 * u if s < 0 else 60 * u)), -14 + 170 * v), 100, 200, ground, use=("Grass", 0, 0))
+    sheet(lambda u, v: (X0 + (u - .5) * 2 * HALF, -14 + 170 * v, .22 - .16 * (2 * u - 1) ** 2), 20, 60, material("goldroad", (.9, .88, .86), "ground", img=GOLD, bump=.5), use=("Paved", .7, 0))
+    r = random.Random(3)
+    for i in range(260):  # pebbles and small stones the wheels threw aside, half sunk
+        s = r.choice((-1, 1)); d = r.random() ** 1.7 * 4.5; x, y = X0 + s * (HALF - .3 + d), r.uniform(-8, 90); q = r.uniform(.10, .30); blob((x, y, h(x, y) + q * .1), q, material("peb%d" % (i % 3), [rgb(120, 112, 104), rgb(104, 98, 94), rgb(132, 120, 104)][i % 3], "plain", 2), i, .6)
+    for i, (x, y, rr, hh) in enumerate([(-27, 19, 2.1, 36), (-25, 40, 2.2, 36), (-38, 28, 2.4, 38), (-21, 62, 2, 36), (-36, 60, 2.2, 38), (-24, 88, 2.2, 38), (-44, 84, 2, 36), (-22, 116, 2.2, 40), (-46, 112, 2.2, 38), (66, 74, 2.1, 36), (60, 92, 2.3, 38), (72, 80, 2, 36), (61, 124, 2.2, 40), (-50, 46, 2.2, 38), (-30, 140, 2, 38), (-52, 150, 2.2, 38), (-60, 120, 2, 38), (-62, 80, 2, 36), (74, 110, 2, 38), (64, 146, 2, 38), (-24, 150, 2, 38)]): oak(x, y, rr, hh, i + 21, new)
+    log(-17, 26, 13, 1.1, 1.1)
+    person(8, 46, .2, 2.9, rgb(88, 68, 52), cape=rgb(86, 58, 44)); person(12, 49, .2, 3.3, rgb(74, 78, 88))
+    stage((5, -10, 6.4), (-5.5, 28, 3.4), 64, (.6, .62, .42), sunc=(1, .80, .56), power=7.5, sky=(rgb(120, 112, 152), rgb(206, 174, 160)), amb=1.35, expo=.2, soft=1.2, top=.34)
+    WAYS[:] = [(X0, 60, 0, 1, 90, HALF, 12)]
+    put, count = instances(); g = grids(-46, -9, 70, 100)
+    real_meadow(put, g, (-2989, 3002), True, None if new else "fd2bd04", (5, -10))
+    return count
+
+
 def wood(mode):
-    FOG.update(col=rgb(186, 184, 160), dist=150, start=34, power=.95)
+    WAYS.clear()
+    FOG.update(col=rgb(146, 136, 134), dist=135, start=30, power=.95)
     sheet(lambda u, v: (lambda x, y: (x, y, gz(x, y)))(-60 + 120 * u, -14 + 170 * v), 150, 200, painted("wood", (1.7, 1.62, 1.5)) if mode == "new" else material("woodsoil", rgb(74, 80, 46), "plain", 1, rgb(58, 62, 38)), use=("Grass", 0, 0))
     for i, (x, y, r, h) in enumerate([(-13, 15, 2.1, 34), (11.5, 23, 2.5, 38), (-4, 42, 2, 36), (24, 40, 2, 34), (-27, 34, 2.3, 36), (8, 62, 2.2, 38), (-19, 66, 2, 36), (30, 72, 2.4, 40), (-40, 58, 2, 34), (-6, 90, 2.2, 38), (17, 96, 2, 36), (-34, 92, 2.2, 38), (42, 100, 2.2, 38), (-14, 120, 2.2, 40), (28, 124, 2.2, 40), (4, 134, 2, 36), (-48, 124, 2, 36), (54, 60, 2, 36), (-56, 84, 2, 34)]): oak(x, y, r, h, i + 3, mode == "new")
     for i, (x, y, r) in enumerate([(5, 13, 1.5), (6.8, 14.6, .9), (-19, 27, 1.9), (17, 33, 1.4), (-9, 55, 2)]): blob((x, y, gz(x, y) + r * .1), r, material("rock", rgb(118, 116, 108), "plain", .8, rgb(82, 92, 58)), i, .7)
+    if mode == "new": log(9, 33, 17, 1.2, 2.7)
     person(1.5, 44, gz(1.5, 44), 2.9, rgb(88, 68, 52), cape=rgb(86, 58, 44))
-    stage((-1, -9, gz(-1, -9) + 5.4), (0, 22, 3.4), 62, (.5, .55, .72), sunc=(1, .87, .62), power=9, sky=(rgb(150, 156, 140), rgb(214, 204, 170)), amb=1.4, expo=.2, soft=1)
+    stage((-1, -9, gz(-1, -9) + 5.4), (0, 22, 3.4), 62, (.62, .60, .5), sunc=(1, .82, .58), power=6.5, sky=(rgb(120, 112, 152), rgb(200, 172, 160)), amb=1.5, expo=.2, soft=1, top=.3)
     put, count = instances(); g = grids(-46, -9, 46, 100)
     if mode == "new": real_meadow(put, g, (-2400, 3040), True, None, (-1, -9))
     else: real_meadow(put, g, (-2400, 3040), True, "fd2bd04", (-1, -9))
     return count
 
 
-SCENES = dict(camp=camp, street=street, canal=canal, wood=wood)
+PATCHES = "/mnt/project-files/world-surfaces/meadow-brewham/src/MeadowMap.lua"
+
+
+def patched(path, at):
+    """The ground in the colours of the drawn patch map (art style thread), and the same map for the grass."""
+    import subprocess, numpy as np, ground_scenes
+    text = open(path).read().replace("--!native", "").replace("export type", "type")
+    src = f"local M = (function()\n{text}\nend)()\n"
+    ground_scenes.MAP = f"L.setMap((function()\n{text}\nend)())"
+    p = os.path.join(OUT, "patches.lua"); W, H = 600, 700  # two dots a stud, from (0, 0) up and round again
+    open(p, "w").write(src + f"for j = 0, {H - 1} do for i = 0, {W - 1} do local x, y = i / 2, j / 2 if x > 150 then x -= 300 end if y > 330 then y -= 350 end local r, g, b = M.colour({at[0]} - 14 + x, {at[1]} - 132 + y) print(string.format('%.3f %.3f %.3f', r, g, b)) end end")
+    a = np.array(subprocess.check_output([ground_scenes.LUAU, p], text=True).split(), float).reshape(H, W, 3)
+    img = bpy.data.images.new("patches", W, H); img.pixels = np.concatenate([a, np.ones((H, W, 1))], 2).ravel().tolist()
+    img.filepath_raw = os.path.join(OUT, "patches.png"); img.file_format = "PNG"; img.save()
+    return material("patchland", (.62, .62, .54), "ground", img=img.filepath_raw, tile=(300, 350), bump=.0)
+
+
+def country(at, green, rock, sky, fog, patches=None, sunc=(1, .84, .62), power=6, amb=1.25):
+    """Open country round a sleeping boulder crab, at the spot of the map where it lies. The ground is one flat green, as the map paints it."""
+    def draw(mode):
+        WAYS.clear(); FOG.update(col=fog, dist=330, start=60, power=1)
+        g0 = tuple(v + (sum(green) / 3 - v) * (.45 if mode == "new" else 0) for v in green)  # the ground follows the same softer look
+        soil = material("land", tuple(v * .8 for v in g0), "plain", .3, tuple(v * .66 for v in g0))
+        if patches and mode == "new": soil = patched(patches, at)
+        h = lambda x, y: gz(x * .5, y * .5) * 1.6
+        sheet(lambda u, v: (lambda x, y: (x, y, h(x, y)))(-150 + 300 * u, -14 + 330 * v), 100, 110, soil, use=("Grass", 0, 0))
+        blob((14, 132, h(14, 132) + 13), 34, material("crab", rock, "plain", .12, tuple(v * .6 for v in rock)), 4, .62)
+        person(-9, 34, h(-9, 34), 2.9, rgb(88, 68, 52), cape=rgb(86, 58, 44)); person(-6, 37, h(-6, 37), 2.6, rgb(74, 78, 88))
+        stage((0, -10, h(0, -10) + 9.5), (2, 60, 5.5), 64, (-.7, .35, .42), sunc=sunc, power=power, sky=sky, amb=amb, expo=.2, soft=1.2, top=.4)
+        put, count = instances(); g = grids(-120, -9, 120, 230, .5)
+        real_meadow(put, g, (at[0] - 134, at[1] - 141), False, None if mode == "new" else "fd2bd04", (0, -10))
+        return count
+    return draw
+
+
+VIOLET = (rgb(120, 112, 152), rgb(206, 180, 166))
+SCENES = dict(meadow=country((-7936, -3384), rgb(74, 92, 40), rgb(128, 122, 112), VIOLET, rgb(168, 158, 160), PATCHES),
+              shore=country((-8608, 1976), rgb(92, 88, 48), rgb(150, 92, 68), VIOLET, rgb(176, 156, 150)),
+              moor=country((-7808, -12680), rgb(84, 82, 50), rgb(82, 92, 104), VIOLET, rgb(150, 148, 160)),
+              hills=country((2768, -9976), rgb(70, 66, 54), rgb(62, 66, 72), VIOLET, rgb(134, 130, 142)), edge=edge, camp=camp, street=street, canal=canal, wood=wood)

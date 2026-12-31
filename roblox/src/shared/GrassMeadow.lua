@@ -6,11 +6,13 @@
 --
 -- Public API
 --   Meadow.spot(x, y, z, groundKind) -> s    s.color, s.height, s.tall 0..1, s.wild 0..1, s.kept 0..1, s.density, s.shade,
---                                            s.lawn, s.thin. One table, reused: read it before the next call.
+--                                            s.lawn, s.thin, s.bare, s.straw 0..1, s.slim (width factor). One table, reused: read it before the next call.
 --   Meadow.plants(cx, cz) -> list            the weeds and tall stands of a 16-stud tile, before the ground is asked:
 --                                            { x, z, kind, size, turn, roll }. The same list every time.
 --   Meadow.plantColor(kind, spot, roll), Meadow.lit(color)
 --   Meadow.setLook(on) -> changed           the mist look: every colour drawn towards one deep olive green, as that look paints the ground
+--   Meadow.patch(x, z, bareShare, dryShare) -> bare, straw, tussock   the patchwork of open country
+--   Meadow.setMap({ at = function(x, z) -> kind, strength })  a drawn map of patches; ReplicatedStorage.MeadowMap is read by itself
 --   Meadow.mesh[name], Meadow.windYaw()      mesh data; the turn that makes a mesh lean downwind
 -- Look offline: roblox/tools/grass/meadow_preview.js (keep the rules in step).
 
@@ -27,13 +29,13 @@ local noise, clamp, floor = math.noise, math.clamp, math.floor
 local CFG = {
 	Tile = 16, -- studs per side of a tile of plants (the same as GrassSystem's chunks)
 	Lit = 1.35, -- parts are set this much brighter: the meshes darken their own roots (measured in Studio, Dec 24)
-	Grey = -0.35, -- and this far away from grey: Roblox's soft light washes pale blades out
+	Grey = -0.08, -- and this far away from grey (until Dec 31 -0.35: straw turned orange and green lime in the mist look)
 	Lawn = 1.8, -- the same for a mown lawn, over the ground's colour
 	Night = 0.5, -- by night every blade is this share brighter
 	Bare = 0.45, -- ground thicker than this never shows bare holes, only shorter grass
 	WeedTries = 36, StandTries = 16, -- candidates per tile
 	Wind = Vector3.new(1, 0, 0.35), -- the prevailing wind, until WindField says otherwise
-	Shade = 1.1, -- under trees the grass is this share brighter, or the look's deep shadow swallows it (black in the playtest)
+	Shade = 0.7, -- under trees the grass is this share brighter, or the look's deep shadow swallows it (black in the playtest)
 	ShadeThin = 0.5, -- share of the grass that is missing there: fern and leaf litter take its place
 	WeedScale = 1.12, -- weeds in wild places are this much larger
 }
@@ -127,6 +129,47 @@ local function prepare()
 	end
 end
 
+-- Roads and paths: the grass gathers beside them in steps, bare earth, short grass, tall grass, then weeds and fern.
+-- addWay says whether the piece was new. Every piece is a rectangle { x, z, wx, wz (its long way), long, half (half its length and width), reach }.
+local WAY = 32
+local ways, wayKeys = {}, {}
+function Meadow.addWay(x, z, wx, wz, long, half, reach)
+	local key = math.round(x * 2) .. " " .. math.round(z * 2)
+	if wayKeys[key] then return false end -- streaming brings the same piece again
+	wayKeys[key] = true
+	local q = { x = x, z = z, wx = wx, wz = wz, long = long, half = half, reach = reach }
+	local ex = math.abs(wx) * long + math.abs(wz) * half + reach * 2
+	local ez = math.abs(wz) * long + math.abs(wx) * half + reach * 2
+	for i = (x - ex) // WAY, (x + ex) // WAY do
+		for j = (z - ez) // WAY, (z + ez) // WAY do
+			local k = i * 65536 + j
+			local list = ways[k]
+			if not list then list = {} ways[k] = list end
+			table.insert(list, q)
+		end
+	end
+	return true
+end
+-- 0 at the edge of a road or on it, 1 where its influence ends (12 studs from a road, 4 from a path), never a straight line.
+-- Second: how much open sky a road lets into a wood here (0..1), so its edge is meadow and not forest floor.
+function Meadow.way(x, z)
+	local list = ways[x // WAY * 65536 + z // WAY]
+	if not list then return 1, 0 end
+	local best, road = 2, 2
+	for _, q in list do
+		local dx, dz = x - q.x, z - q.z
+		local u = math.max(math.abs(dx * q.wx + dz * q.wz) - q.long, 0)
+		local v = math.max(math.abs(dx * q.wz - dz * q.wx) - q.half, 0)
+		local r = math.sqrt(u * u + v * v) / q.reach
+		if r < best then best = r end
+		if q.reach > 8 and r < road then road = r end
+	end
+	local light = 1 - ss(0.9, 2, road)
+	if best >= 1.4 then return 1, light end
+	return clamp(best + 0.34 * noise(x / 6.5, z / 6.5, 31.7) + 0.12 * noise(x / 2.1, z / 2.1, 37.3), 0, 1), light
+end
+function Meadow.clearWays() ways, wayKeys = {}, {} end
+
 -- The care of a spot: wild, height factor, dry, fresh, thin.
 local cache = { x = nil, z = nil, wild = 0.5, tall = 1, dry = 0, fresh = 0, thin = 0 }
 local function care(x, z)
@@ -169,8 +212,80 @@ local function tallness(x, z)
 end
 Meadow.tallness = tallness
 
+-- The patchwork over the green: drifts of straw, bare earth, trodden lines, tussocks, 50 to 300 studs across and never
+-- even. earth, straw = colours as they end on the blades; bare, dry = how much of the land they take (0..1);
+-- rough = how much the height jumps from tuft to tuft. By grass set, and for some stretches of country by place.
+local MIX = {
+	Meadow = { earth = rgb(92, 74, 55), straw = rgb(148, 130, 88), bare = 0.46, dry = 0.55, rough = 0.5 },
+	Lush = { earth = rgb(76, 60, 42), straw = rgb(136, 126, 82), bare = 0.2, dry = 0.3, rough = 0.5 },
+	Causse = { earth = rgb(120, 98, 70), straw = rgb(158, 138, 96), bare = 0.6, dry = 0.75, rough = 0.6 },
+	Coast = { earth = rgb(104, 84, 62), straw = rgb(138, 126, 84), bare = 0.45, dry = 0.45, rough = 0.45 },
+	Heath = { earth = rgb(74, 56, 44), straw = rgb(122, 98, 66), bare = 0.5, dry = 0.6, rough = 0.6 },
+	Ash = { earth = rgb(64, 58, 54), straw = rgb(120, 110, 90), bare = 0.7, dry = 0.4, rough = 0.5 },
+	Marsh = { earth = rgb(56, 48, 36), straw = rgb(116, 104, 62), bare = 0.3, dry = 0.35, rough = 0.6 },
+	Upland = { earth = rgb(92, 74, 54), straw = rgb(144, 128, 88), bare = 0.45, dry = 0.65, rough = 0.6 },
+	Alpine = { earth = rgb(88, 80, 70), straw = rgb(132, 122, 86), bare = 0.6, dry = 0.4, rough = 0.4 },
+	Forest = { earth = rgb(66, 50, 38), straw = rgb(110, 98, 62), bare = 0, dry = 0.2, rough = 0.3 },
+	Bank = { earth = rgb(74, 60, 44), straw = rgb(126, 116, 68), bare = 0.25, dry = 0.2, rough = 0.5 },
+	Dune = { earth = rgb(150, 134, 100), straw = rgb(158, 142, 98), bare = 0.4, dry = 0.6, rough = 0.4 },
+}
+local STRETCH = {
+	{ x = -8950, z = 1980, r = 1050, earth = rgb(122, 66, 44), straw = rgb(152, 112, 68), bare = 0.62, dry = 0.65, rough = 0.6, name = "red shore by Vessina" },
+	{ x = -7808, z = -12680, r = 2600, earth = rgb(84, 60, 40), straw = rgb(126, 98, 60), bare = 0.72, dry = 0.8, rough = 0.6, name = "moor round Coppmansthorpe" },
+	{ x = 2768, z = -9976, r = 2400, earth = rgb(50, 44, 42), straw = rgb(98, 86, 68), bare = 0.85, dry = 0.65, rough = 0.6, name = "black hills over Ashen Fell" },
+}
+local MOSS = rgb(66, 82, 40) -- in the hollows
+Meadow.MIX, Meadow.STRETCH = MIX, STRETCH
+local mixOf = nil
+local mixed = { er = 0, eg = 0, eb = 0, sr = 0, sg = 0, sb = 0, bare = 0, dry = 0, rough = 0 }
+local function addMix(m, k)
+	local o = mixed
+	o.er += m.earth.R * k o.eg += m.earth.G * k o.eb += m.earth.B * k
+	o.sr += m.straw.R * k o.sg += m.straw.G * k o.sb += m.straw.B * k
+	o.bare += m.bare * k o.dry += m.dry * k o.rough += m.rough * k
+end
+local function scaleMix(k)
+	for name, v in mixed do mixed[name] = v * k end
+end
+-- the narrow line of sheep and people through open country: 1 in its middle
+local function line(x, z)
+	local f = noise(x / 210, z / 210, 53.9) + 0.13 * noise(x / 41, z / 41, 57.1)
+	if math.abs(f) > 0.03 then return 0 end
+	local gx = noise((x + 1) / 210, z / 210, 53.9) + 0.13 * noise((x + 1) / 41, z / 41, 57.1) - f
+	local gz = noise(x / 210, (z + 1) / 210, 53.9) + 0.13 * noise(x / 41, (z + 1) / 41, 57.1) - f
+	return 1 - ss(1.1, 3, math.abs(f) / math.max(math.sqrt(gx * gx + gz * gz), 1e-4))
+end
+-- A place may bring its own drawn map of patches, so ground and grass agree: ReplicatedStorage.MeadowMap (art style thread),
+-- at(x, z) -> "earth" | "path" | "dry" | "moss" | "grass", strength 0..1; nil where it has nothing to say.
+local mapAt = nil
+function Meadow.setMap(m)
+	mapAt = if type(m) == "table" and type(m.at) == "function" then m.at else nil
+end
+do
+	local inst = ReplicatedStorage:FindFirstChild("MeadowMap")
+	if not inst then
+		local ok, loaded = pcall(function() return game:IsLoaded() end)
+		if ok and not loaded then game.Loaded:Wait() inst = ReplicatedStorage:FindFirstChild("MeadowMap") end -- still on its way
+	end
+	if inst then
+		local ok, m = pcall(require, inst)
+		if ok then Meadow.setMap(m) end
+	end
+end
+-- -> bare 0..1, straw 0..1, tussock -1..1 at a spot; `bareShare`, `dryShare` = how much of the land
+function Meadow.patch(x, z, bareShare, dryShare)
+	local fine = noise(x / 8.5, z / 8.5, 12.3)
+	local b = fbm(x / 118, z / 118, 34.6) + 0.42 * noise(x / 24, z / 24, 36.2) + 0.2 * fine
+	local bare = ss(0.78 - 0.85 * bareShare, 1.02 - 0.85 * bareShare, b)
+	local d = fbm(x / 165, z / 165, 71.8) + 0.5 * noise(x / 31, z / 31, 73.4) + 0.35 * fine
+	local dry = ss(0.5 - 0.95 * dryShare, 1.05 - 0.95 * dryShare, d)
+	-- round a bare spot the grass is dry first
+	dry = math.max(dry, 0.7 * ss(0.5 - 0.85 * bareShare, 0.8 - 0.85 * bareShare, b))
+	return math.max(bare, line(x, z)), dry, noise(x / 5.2, z / 5.2, 15.8)
+end
+
 -- The mist look (Dec 24, settled by the owner): the same rule its ground repaint uses, so blades and ground stay one.
-local LOOK = { Hue = 0.222, Saturation = 0.27, Most = 0.78, Value = 0.7, Mix = 0.88, Weeds = 0.82 }
+local LOOK = { Hue = 0.2, Saturation = 0.06, Most = 0.48, Value = 0.82, Mix = 0.6, Weeds = 0.82 } -- until Dec 31 Mix 0.88 and Most 0.78: one loud green everywhere
 local look = false
 function Meadow.setLook(on)
 	on = on == true
@@ -234,7 +349,7 @@ function Meadow.haze(c, share)
 	return c:Lerp(if look then HAZE_LOOK else HAZE, share)
 end
 
-local spot = { color = Color3.new(), height = 1, tall = 0, wild = 0.5, kept = 0, density = 1, shade = 0, lawn = false, stands = 1, weeds = 1 }
+local spot = { color = Color3.new(), height = 1, tall = 0, wild = 0.5, kept = 0, density = 1, shade = 0, lawn = false, stands = 1, weeds = 1, slim = 1, bare = 0, straw = 0 }
 local five = table.create(15, 0)
 function Meadow.spot(x, y, z, groundKind)
 	if not palette then prepare() end
@@ -265,6 +380,10 @@ function Meadow.spot(x, y, z, groundKind)
 	local mown = kept * 0.85
 	local stripe = 0.35 + (if math.sin((x * 0.8 + z * 0.25) * 0.55) > 0 then 0.2 else 0)
 	local old = 0.3 * ss(0.65, 1, wild)
+	local way, light = Meadow.way(x, z)
+	landTall += (1.25 - landTall) * light * shade
+	local verge = light * shade -- the lit edge of a wood
+	shade *= 1 - 0.85 * light
 	local dark = 0.65 * shade
 	local out1, out2, out3 = 0, 0, 0
 	for k = 1, 3 do
@@ -279,15 +398,76 @@ function Meadow.spot(x, y, z, groundKind)
 	end
 	local lift = 1 + CFG.Shade * shade
 	local c1 = toned(Color3.new(out1, out2, out3))
-	local grey, soft = (c1.R + c1.G + c1.B) / 3, 0.4 * shade -- shade is soft light: a little greyer too
-	spot.color = Color3.new(math.min(1, (c1.R + (grey - c1.R) * soft) * lift), math.min(1, (c1.G + (grey - c1.G) * soft) * lift), math.min(1, (c1.B + (grey - c1.B) * soft) * lift))
+	local grey, soft = (c1.R + c1.G + c1.B) / 3, 0.58 * shade + 0.3 * verge -- shade is soft light: a little greyer too
+	local r, g, b = (c1.R + (grey - c1.R) * soft) * lift, (c1.G + (grey - c1.G) * soft) * lift, (c1.B + (grey - c1.B) * soft) * lift
+	-- the patchwork: straw, earth, tussocks
+	if not mixOf then
+		mixOf = {}
+		for i, name in Biomes.ORDER do mixOf[i] = MIX[name] or MIX.Meadow end
+	end
+	scaleMix(0)
+	for i in Biomes.ORDER do
+		if w[i] > 0 then addMix(mixOf[i], w[i]) end
+	end
+	for _, q in STRETCH do
+		local dx, dz = x - q.x, z - q.z
+		local d2 = dx * dx + dz * dz
+		if d2 < q.r * q.r then
+			local k = 1 - ss(0.6, 1, math.sqrt(d2) / q.r)
+			scaleMix(1 - k)
+			addMix(q, k)
+		end
+	end
+	local open = (1 - 0.75 * kept) * (1 - shade) * (1 - 0.8 * c.fresh)
+	local bare, straw, tuft = Meadow.patch(x, z, mixed.bare, mixed.dry)
+	-- groups of tall dry clumps over a base of ankle-high grass
+	local group = ss(0.1, 0.42, noise(x / 15, z / 15, 26.4) + 0.5 * noise(x / 47, z / 47, 28.2) + 0.25 * (t - 0.5)) * open
+	straw += (1 - straw) * 0.55 * group
+	local moss, worn = 0, 0
+	if mapAt then
+		local kind, k = mapAt(x, z)
+		if kind and k > 0 then
+			-- what the map names counts fully; the grass's own patches give way to it
+			if kind == "earth" or kind == "path" then
+				bare = math.max(bare, k)
+				if kind == "path" then worn = k end
+			else
+				bare *= 1 - k
+				if kind == "dry" then straw += (1 - straw) * k elseif kind == "moss" then straw *= 1 - k moss = k end
+			end
+		end
+	end
+	bare *= open
+	straw *= (1 - 0.55 * kept) * (1 - 0.7 * shade) * (1 - 0.8 * c.fresh)
+	local kd = clamp(straw * 0.72 + 0.16 * tuft * straw, 0, 0.9)
+	r += (mixed.sr - r) * kd g += (mixed.sg - g) * kd b += (mixed.sb - b) * kd
+	if moss > 0 then
+		local km = 0.7 * moss
+		r += (MOSS.R - r) * km g += (MOSS.G - g) * km b += (MOSS.B - b) * km
+	end
+	local ke = 0.88 * bare
+	r += (mixed.er - r) * ke g += (mixed.eg - g) * ke b += (mixed.eb - b) * ke
+	local v = 1 + 0.16 * tuft * (1 - shade)
+	spot.color = Color3.new(math.min(1, r * v), math.min(1, g * v), math.min(1, b * v))
+	spot.bare, spot.straw = bare, straw
 	spot.tall, spot.wild, spot.kept, spot.shade, spot.lawn = t, wild, kept, shade, kept > 0.5
-	local h = 0.72 + t
+	-- three heights: ankle-high, knee-high drifts, tall clumps
+	local h = 0.62 + 0.55 * ss(0.4, 0.8, t) + 0.8 * group * (1 - 0.8 * bare)
+	h += (0.72 + t - h) * shade
 	h += (0.56 - h) * kept
 	spot.height = h * (1 + 0.3 * ss(0.6, 1, wild)) * (1 - 0.3 * shade) * landTall * c.tall
+	spot.height *= math.max(1 + mixed.rough * tuft * (1 - 0.6 * kept), 0.45) * (1 - 0.4 * bare) * (1 - 0.35 * moss)
+	spot.slim = 1 - 0.52 * bare -- short blades as wide as tall ones look like loose triangles
 	if spot.lawn then spot.height *= 0.7 end
 	spot.density = m.density * (1 - c.thin) * (1 - CFG.ShadeThin * shade)
 	if shade > 0.3 then spot.density *= 1 - 0.95 * ss(0.3, 0.7, shade) * Meadow.floor(x, z) end
+	spot.density *= 1 - (0.6 + 0.35 * worn) * bare -- bare earth keeps drifts of short brown blades, a path hardly any
+	if way < 1 then
+		spot.density *= ss(0.12, 0.4, way)
+		spot.height *= 0.42 + 0.58 * ss(0.25, 0.8, way)
+		if way < 0.6 then weeds, stands = 0, 0 end
+	end
+	if bare > 0.4 then weeds, stands = weeds * 0.35, 0 end
 	spot.stands, spot.weeds = stands, weeds
 	return spot
 end
@@ -344,10 +524,11 @@ function Meadow.plants(cx, cz)
 		local drift = ss(0, 0.35, fbm(x / 17, z / 17, 66.2))
 		local far = ss(0.75, 0.95, wild)
 		local tame, rough = 0.02 + 0.5 * drift, 0.05 + 0.75 * drift * drift
-		local shade = Biomes.forestAt(x, z)
+		local way, light = Meadow.way(x, z)
+		local shade = Biomes.forestAt(x, z) * (1 - 0.35 * light)
 		-- a wood is never tame: fern stands in drifts under the trees, whatever the grass there is like
 		local many = math.max(quiet * (tame + (rough - tame) * far) * (0.14 + 0.86 * ss(0.45, 0.9, wild)), 0.34 * ss(0.3, 0.8, shade) * ss(-0.2, 0.25, fbm(x / 21, z / 21, 66.2)))
-		if q > many or (shade > 0.3 and Meadow.floor(x, z) > 0.35) then continue end
+		if q > many or (shade > 0.3 and Meadow.floor(x, z) > 0.35) or way < 0.62 then continue end
 		local sort = floor(hash(floor(x / 12 + noise(x / 9, z / 9, 5.1)), floor(z / 12 + noise(x / 13, z / 13, 6.2)), if pick < 0.3 then 72 else 71) * 100)
 		local kinds = if shade > 0.4 then SHADE elseif wild > 0.75 then WILD else OPEN
 		table.insert(list, {

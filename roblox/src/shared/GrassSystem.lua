@@ -196,7 +196,7 @@ local CFG = {
 		-- Village greens: grassy plates outside the ground folders, by name.
 		Greens = { Common = true },
 		-- Folders with nothing but trees, under any child of ElysiumMap: rays pass them, so a wood's floor grows grass.
-		TreeFolders = { Wood = true, Forests = true },
+		TreeFolders = { MeadowLife = true, Wood = true, Forests = true },
 		BareMaterials = { "Brick", "Cobblestone", "Concrete", "WoodPlanks", "Wood", "Slate", "Marble", "Granite",
 			"Pebble", "Metal", "CorrodedMetal", "DiamondPlate", "Glass", "Fabric", "Pavement", "Asphalt", "Basalt",
 			"Limestone", "Sandstone", "Sand", "Rock", "Salt", "Ice", "Glacier", "Snow", "ClayRoofTiles",
@@ -1165,7 +1165,7 @@ function Cover.growMeadow(data, upTo, topY)
 						flower = tonedTint(f[2][Cover.flowerKind(x, z, #f[2], warm)])
 					end
 				end
-				add(pos, windYaw + (turn - 0.5) * 1.1, 2.3 + 0.7 * wide, h, c,
+				add(pos, windYaw + (turn - 0.5) * 1.1, (2.3 + 0.7 * wide) * s.slim, h, c,
 					"Clump" .. 1 + math.floor(pick * 2.999), if pick > 0.5 then "Tuft1" else "Tuft2", turn * math.pi * 2, flower)
 			end
 		end
@@ -1841,7 +1841,14 @@ local function centre()
 	local plr = Players.LocalPlayer
 	local c = plr and plr.Character
 	local root = c and c:FindFirstChild("HumanoidRootPart")
-	if root then return root.Position end
+	if root then
+		-- a camera that has left its player (films, scenes) takes the grass along, or it looks at the coarse far patches
+		local cam = workspace.CurrentCamera
+		local eye = cam and cam.CFrame.Position
+		local away = eye and (eye - root.Position).Magnitude or 0
+		Cover.withCamera = away > (if Cover.withCamera then 70 else 95)
+		return if Cover.withCamera then eye else root.Position
+	end
 	local focus = ReplicatedStorage:GetAttribute("MenuFocus")
 	if typeof(focus) == "Vector3" then return focus end
 	local cam = workspace.CurrentCamera
@@ -1977,20 +1984,25 @@ function Cover.workLate(now)
 	if Cover.lateAt > #list then Cover.late, Cover.lateAt = {}, 1 end
 end
 function Cover.placeLate(p, now)
+	local way = Cover.wayNew[p]
+	Cover.wayNew[p] = nil
 	if not p.Parent then return end
-	for _, f in Cover.woods do
-		if p:IsDescendantOf(f) then return end -- rays pass the trees
+	if not way then
+		for _, f in Cover.woods do
+			if p:IsDescendantOf(f) then return end -- rays pass the trees
+		end
 	end
 	local cf, sz = p.CFrame, p.Size
 	local r, u, b = cf.RightVector, cf.UpVector, cf.LookVector
 	local hx = (math.abs(r.X) * sz.X + math.abs(u.X) * sz.Y + math.abs(b.X) * sz.Z) / 2
 	local hz = (math.abs(r.Z) * sz.X + math.abs(u.Z) * sz.Y + math.abs(b.Z) * sz.Z) / 2
 	if hx * hz < 2 then return end
+	if way then hx += 8 hz += 8 end -- its soft edge
 	local here = Cover.here or cf.Position
 	-- more ground changes nothing where all the ground was there already; a road, a wall or a roof does
 	local use = Cover.Use and Cover.Use.USES[groundKind(p) or ""]
 	if Cover.Use and (use or not isGround(p)) then Cover.Use.forget(cf.X - hx, cf.Z - hz, cf.X + hx, cf.Z + hz) end
-	local onlyGround = not use and isGround(p) and (groundKind(p) ~= nil or CFG.Ground.ByColour[p.Parent.Name] == true)
+	local onlyGround = not way and not use and isGround(p) and (groundKind(p) ~= nil or CFG.Ground.ByColour[p.Parent.Name] == true)
 	local size = CFG.ChunkSize
 	local reach = CFG.LateReach
 	local x0, x1 = math.max(cf.X - hx, here.X - reach), math.min(cf.X + hx, here.X + reach)
@@ -2904,6 +2916,28 @@ end
 
 -- Bedrolls lie on the grass but rays pass through them, so the grass would grow through the blanket.
 Cover.bedrolls = {}
+Cover.wayNew = {} -- roads and paths waiting in Cover.late
+-- The walked pieces of roads, and the plates that keep the paths in the woods clear, tell the meadow where people go.
+function Cover.way(d)
+	if d.ClassName ~= "Part" or not Cover.Look then return end
+	local reach
+	if d.Name == "NoGrass" then
+		reach = 4
+	elseif d.Name == "Walk" then
+		local at = d.Parent
+		at = at and at.Parent
+		at = at and at.Parent
+		if at and at.Name == "Roads" then reach = 12 end
+	end
+	if not reach then return end
+	local cf, size = d.CFrame, d.Size
+	local way, long, wide = cf.RightVector, size.X, size.Z
+	if wide > long then way, long, wide = cf.LookVector, size.Z, size.X end
+	local flat = math.max(math.sqrt(way.X * way.X + way.Z * way.Z), 1e-3)
+	-- grass that stood here before its road came in is placed again
+	if Cover.Look.addWay(cf.X, cf.Z, way.X / flat, way.Z / flat, long / 2, wide / 2, reach) then Cover.wayNew[d] = true table.insert(Cover.late, d) end
+end
+
 function Cover.bedroll(d)
 	if not (string.find(d.Name, "Bedroll", 1, true) and d:IsA("BasePart")) then return end
 	local at = d.Position
@@ -2974,6 +3008,7 @@ function Grass.start()
 				if not d:IsA("BasePart") then return end
 				Cover.arrived(d)
 				Cover.bedroll(d)
+				Cover.way(d)
 			end))
 			for i, d in map:GetDescendants() do -- smooth: ok a rest every 2000
 				if i % 2000 == 0 then
@@ -2981,6 +3016,7 @@ function Grass.start()
 					if not started then return end
 				end
 				Cover.bedroll(d)
+				Cover.way(d)
 			end
 		end
 	end)

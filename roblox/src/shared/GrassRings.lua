@@ -172,7 +172,7 @@ local function placePatch(ring, set, x, z, size, splits, topY)
 		plane = CFrame.fromMatrix(Vector3.new(x, math.min(pos.Y, mean), z), up:Cross(Vector3.zAxis).Unit, up),
 		turn = windYaw + (r2 - 0.5) * 1.1,
 		x = x, y = pos.Y, z = z, size = size,
-		w = size * ring.Wide,
+		w = size * ring.Wide * s.slim,
 		h = ring.Height * s.height * share * (0.9 + 0.2 * r3),
 		color = Color3.new(math.min(1, c.R * shade), math.min(1, c.G * shade), math.min(1, c.B * shade)),
 		ground = ground,
