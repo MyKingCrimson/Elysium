@@ -289,14 +289,17 @@ Seven mines as walked places (`roblox/mines/`). Until a model lies in `ServerSto
 | `MinePlace` | `ServerScriptService` | `has(site)`, `build(site, W, at?, rng)`, `water(...)`, `siteAt(pos) -> in, near`, `watch()`, `records`, `joins` |
 | `MineWorks` | `ServerScriptService` | `start(CraftService)`, `state(site, id)`, `force(site, id, open)`; remote `Mines.MineEvent` (`Note`, `Tune`), bindable `ServerStorage.MineAdmin` |
 | `MineJoins` | `ServerScriptService` | `build() -> { line }`: `DrownedStair` and `AxholmGallery` as bends of the Passage service, in `Workspace.Passages` |
+| `FallRescue` | `ServerScriptService` | started by `MineWorks`; brings back whoever falls under the ground outside mines, dive places and the sea below; numbers in `MineConfig.Fall` |
 | `MineView` | `StarterPlayerScripts` | light, mist, lamps by `Quality`, movements, the lamp key (L, DPadDown) |
 
 - A mouth: the map puts a part named `<Site>Mouth` into `ElysiumMap.Locations` (front looks out), or a line goes into `MineConfig.Places`. Without one the mine lies in the deep grid behind its old entrance.
+- Fitted places: `install/fit_ground.lua` cuts each mine's opening out of the ground plates (originals in `ServerStorage.MineGroundBackup`, `UNDO = true` puts them back) and leaves `Ground.Mine_<Site>`; that mine then stands on `MineConfig.Spots` and ignores the mouth. Both are written by `build.py` from `tools/mines/sites.py`. Fitted: Emerald, Sapphire, Coal, Lead, Amethyst.
+- Ground tools (no Studio): `tools/mines/ground/` reads a saved place, measures heights, runs the cut and checks that no hole is left. When the ground under a mine changes: `readplace.py`, `heights.py`, `game.py`, `trial.py`, `cover.py`.
 - Player attributes: `InCave` (site id, a way's id, or `"Below"` under the continent), `NearMine` (which mine's view is awake). Character attribute `Below` is set on the way down, so nobody dies at the old end of the world.
 - A way down stands only if its mine has a mouth, `PassageService` (PR 77) is in, and `Workspace.FallenPartsDestroyHeight` is under the lowest point. Otherwise the server log says why not.
 - Saved per player: `flags["mine_<site>_<work>"]` for shortcuts and gifts.
 - F2: tab "Mines" lists every mine, way and work by itself from `MineAdmin`.
-- Build: `tools/mines/bends.py`, `game.py`, `lua.py`, then `mines/build.py`. Tests: `mines/offline-tests/run.py`. Studio order: `/install` `install_mines`, `install_mines_data`, `mine_materials`, `arrange_mines`, `check_mines`.
+- Build: `tools/mines/bends.py`, `game.py`, `lua.py`, then `mines/build.py`. Tests: `mines/offline-tests/run.py`. Studio order: `/install` `install_mines`, `install_mines_data`, `mine_materials`, `arrange_mines`, `fit_ground`, `check_mines`.
 
 ## Alchemy (flowers, picking)
 

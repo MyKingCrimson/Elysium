@@ -15,6 +15,7 @@ import bpy, bmesh
 from mathutils import Vector as Q
 from mathutils.bvhtree import BVHTree
 from mines import MINES, WORK, OUT
+from sites import SITES_, Fit
 
 MAXT = 4000
 up = lambda p: [round(float(p[0]), 3), round(float(p[2]), 3), round(-float(p[1]), 3)]
@@ -140,7 +141,7 @@ def run(name):
     WAYS = {k: np.asarray(v, float) for k, v in {**M.WAYS, **(K['more_ways']() if K.get('more_ways') else {})}.items()}
     r = dict(np.load(K.get('rockfile', 'out/rock.npz')))
     for x in K.get('also', []): q = np.load(x); r = dict(v=np.r_[r['v'], q['v']], f=np.r_[r['f'], q['f'] + len(r['v'])])
-    S = np.load('out/static.npz'); J = json.load(open('out/scene.json')); O = Out(); say = []
+    S = dict(np.load('out/static.npz')); S.update(np.load(K['more']) if K.get('more') else {}); J = json.load(open('out/scene.json')); O = Out(); say = []
     way = np.concatenate(list(WAYS.values())); from scipy.spatial import cKDTree; tw = cKDTree(way)
     # ---- rock
     v, f = r['v'].astype(float), r['f']; full = BVHTree.FromPolygons(v.tolist(), f.tolist())
@@ -171,9 +172,23 @@ def run(name):
     if K.get('turf'): # the region's own ground begins some studs outside the door; the mine's floor creeps out to it with a ragged edge
         p, rad, where = K['turf']; near_ = np.linalg.norm(c - p, axis=1) + 7 * (noise(c, 8.) - .5); t_ = where(c) & (fn[:, 2] > .55) & (near_ > rad); i_ = np.where(t_)[0]
         t_[i_] = [full.ray_cast(Q(c[i] + fn[i] * .5), Q((0, 0, 1)), 400)[0] is None for i in i_]; kinds = [(a, b & ~t_) for a, b in kinds] + [('Turf', t_)]
+    fit = Fit(name, full) if 'outline' in SITES_.get(name, {}) else None
+    if fit: # the outside lies on the game's ground
+        w_ = fit.wants(c); kinds = [(a, b & w_ if a in ('Turf', 'Land') else b) for a, b in kinds]; v = fit.verts(v); vn, fn = vnorm(v, f); cn = vn[f].reshape(-1, 3) * (1 - fl) + np.repeat(fn, 3, 0) * fl; cn /= np.linalg.norm(cn, axis=1)[:, None] + 1e-9; P = v[f].reshape(-1, 3)
     for kind, m in kinds:
         for i, idx in enumerate(split(c, np.where(m)[0], K.get('size', 72.)) if m.any() else []):
             q = (idx[:, None] * 3 + np.arange(3)).ravel(); O.add(f'{kind}_{i+1:02d}', P[q], cn[q], C[q], mat=kind, kind=kind)
+    if fit:
+        if 'crag' in fit.S:
+            sv, sf, kinds_ = fit.quarry(); sn = vnorm(sv, sf)[0]
+            for k_, m_ in kinds_.items():
+                q = sv[sf[m_]].reshape(-1, 3); n_ = sn[sf[m_]].reshape(-1, 3); O.add(k_ + '_90', q, n_, np.repeat((.92 * (.9 + .2 * noise(q, 7.)))[:, None], 3, 1), mat=k_, kind=k_)
+        sv, sf = fit.skirt() if 'crag' not in fit.S else fit.foot()[:2]
+        if len(sf): sn = vnorm(sv, sf)[0]; q = sv[sf].reshape(-1, 3); O.add('Turf_93', q, sn[sf].reshape(-1, 3), np.repeat((.97 * (.95 + .1 * noise(q, 11.)))[:, None], 3, 1), mat='Turf', kind='Turf'); say.append(f'{len(sf)} triangles of ground added')
+        for k_, q in fit.cap().items() if 'cap' in fit.S else []:
+            n_ = np.repeat(np.cross(q[1::3] - q[::3], q[2::3] - q[::3]), 3, 0); n_ /= np.linalg.norm(n_, axis=1)[:, None] + 1e-9; O.add(k_ + '_92', q, n_, np.tile({'Land': [.7] * 3, 'Root': [.55, .5, .42], 'FoliageGlow': [.45, .85, .35]}[k_], (len(q), 1)), mat=k_, kind=k_)
+        if 'crag' in fit.S: fv, _, ff = fit.foot(); fn_ = np.repeat(np.cross(fv[ff[:, 1]] - fv[ff[:, 0]], fv[ff[:, 2]] - fv[ff[:, 0]]), 3, 0); fn_ /= np.linalg.norm(fn_, axis=1)[:, None] + 1e-9; O.add('Land_94', fv[ff].reshape(-1, 3), fn_, np.full((len(ff) * 3, 3), .85), mat='Land', kind='Land')
+        hv, hf = fit.hem(); hn = np.repeat(np.cross(hv[hf[:, 1]] - hv[hf[:, 0]], hv[hf[:, 2]] - hv[hf[:, 0]]), 3, 0); hn /= np.linalg.norm(hn, axis=1)[:, None] + 1e-9; O.add('Land_91', hv[hf].reshape(-1, 3), hn, np.full((len(hf) * 3, 3), .8), mat='Land', kind='Land')
     # ---- how far the lighter floor lies from the walk
     off = []; pts = []
     for k, w in WAYS.items():
@@ -182,7 +197,7 @@ def run(name):
             if a[0] is not None: pts.append([round(float(z), 1) for z in p]); off.append(99. if b[0] is None else abs(a[0].z - b[0].z))
     off = np.array(off); k = int(off.argmax()); say.append(f'floor off by {off.max():.2f} at most, {np.mean(off):.2f} on average ({len(off)} points), worst at {pts[k]}')
     # ---- things people and nature put there
-    names = sorted({k.split('|')[0] for k in S.files})
+    names = sorted({k.split('|')[0] for k in S})
     for n in names:
         spec = next((q for a, q in K['things'].items() if n == a or (a.endswith('*') and n.startswith(a[:-1]))), None)
         if spec is None: say.append(f'left out: {n} ({len(S[n+"|0"])//3} triangles)'); continue
@@ -191,6 +206,9 @@ def run(name):
             q = p.reshape(-1, 3, 3); m = sel(q.mean(1), t.reshape(-1, 3, 3)[:, 0], uv.reshape(-1, 3, 2).mean(1)) if sel else np.ones(len(q), bool)
             if not m.any(): continue
             kk = np.repeat(m, 3); a, b, d, e = p[kk], nn[kk], uv[kk], t[kk]
+            if fit:
+                a, w_ = fit.things(a, n); w_ = np.repeat(w_.reshape(-1, 3).all(1), 3); a, b, d, e = a[w_], b[w_], d[w_], e[w_]
+                if not len(a): continue
             if ratio == 'flat': a, b, d, e = planar(a, d, e)
             elif ratio < 1:                                     # only for grown shapes, their picture comes from the vertex colour
                 vv, ff = weld(a, 2e-3); vv, ff = decimate(vv, ff, ratio); vm, fm = vnorm(vv, ff); a = vv[ff].reshape(-1, 3); b = vm[ff].reshape(-1, 3); d = np.zeros((len(a), 2)); e = None

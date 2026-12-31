@@ -22,6 +22,7 @@ STAIR = legs((0, 0, 0), 0, [(16, 88), (13, -88), (16, -84), (14, 84), (17, 84), 
 GALLERY = legs((0, 0, 0), 0, [(22, 74), (19, -82), (20, -76), (19, 84), (20, 78), (19, -84), (20, -72), (19, 78), (22, 0)], [(0, 0), (300, 0)])
 RUN = legs((0, 0, 0), 0, [(28, 13), (26, -13), (26, 0)], [(0, 0), (300, 0)])
 NECK = np.array([V(80, -94, -116), V(92, -94, -117), V(104, -95, -113), V(118, -99, -99), V(132, -106, -84), V(146, -115, -70), V(157, -124, -57), V(165, -131, -55), V(168, -141, -56), V(168, -152, -56)])
+AME = np.array([V(-40, 116, 45), V(-32, 119, 44.6), V(-24, 119, 43), V(-17, 113, 41), V(-16, 103, 38), V(-20, 91, 34), V(-28, 79, 29.5), V(-37, 67, 25), V(-42, 54, 20), V(-41, 41, 15), V(-45, 28, 10), V(-48, 16, 5.5), V(-45, 6, 2), V(-37, 1, .4), V(-28, 0, 0), V(-14, 0, 0), V(-4, 0, 0)])      # from the end of the standing entrance down into the ridge, to the crack
 MOUTH = np.array([V(30, -42, -190), V(30, -56, -190), V(31, -70, -190.6), V(32, -82, -192), V(32, -92, -192)])
 
 
@@ -67,7 +68,7 @@ def sight(v, f, P, most=45.):
     print(f'   longest sight {far:.1f} studs, between {k}; way {u[-1]:.0f} studs'); return far
 
 
-def join(name, new, st=.75):
+def join(name, new, st=.75, only=None):         # only: where the old rock still counts; the rest of it (an outside the game does not need) goes
     """the new stretch and the old rock open into each other: round the seam both are measured on one grid and drawn again as one skin"""
     from mathutils import Vector as Q; from mathutils.bvhtree import BVHTree; from skimage.measure import marching_cubes
     r = np.load(f'{WORK}/{name}/out/rock.npz'); old = (r['v'].astype(float), r['f'].astype(int))
@@ -79,7 +80,8 @@ def join(name, new, st=.75):
                 h = t.find_nearest(Q(q)); c = np.array(h[0]); w = 1 / (np.linalg.norm(v[f[h[2]]] - c, axis=1) + .02); n = (vn[f[h[2]]] * w[:, None]).sum(0); o[i] = h[3] * (1 if (q - c) @ n > 0 else -1)
             return o
         return at
-    A, B = field(old), field(new); near = lambda v, w: v[((v > w.min(0) - 3) & (v < w.max(0) + 3)).all(1)]
+    if only: old = (old[0], old[1][only(old[0][old[1]].mean(1))]); full_ = field(old)
+    A, B = (lambda p: np.where(only(p), full_(p), -9.)) if only else field(old), field(new); near = lambda v, w: v[((v > w.min(0) - 3) & (v < w.max(0) + 3)).all(1)]
     a, b = near(old[0], new[0]), near(new[0], old[0]); P = np.r_[a[B(a) > -.9], b[A(b) > -.9]]; lo, hi = P.min(0) - 3, P.max(0) + 3
     X, Y, Z = [np.arange(p, q, st) for p, q in zip(lo, hi)]; g = np.stack(np.meshgrid(X, Y, Z, indexing='ij'), -1).reshape(-1, 3); d = np.maximum(A(g), B(g)).reshape(len(X), len(Y), len(Z)); top = np.array([X[-1], Y[-1], Z[-1]])
     v, f, _, _ = marching_cubes(-d, 0.); v = v * st + lo; f = f[:, ::-1]
@@ -142,4 +144,16 @@ if __name__ == '__main__':
         st, lamps = furnish(what, P); np.savez(d + '/out/rock.npz', v=v, f=f); np.savez(d + '/out/static.npz', **{f'{k}|{i}': a for k, q in st.items() for i, a in enumerate(q)}); json.dump(dict(dyn={}, lamps=lamps, path=fine(P, 6.)[0].tolist()), open(d + '/out/scene.json', 'w'))
         print(what, len(f), 'raw triangles, ends', P[0].round(1), P[-1].round(1), 'heading at the end', (P[-1] - P[-4]).round(2))
     elif what == 'neck': join('d', tube(NECK, [(0, 13.4), (22, 11.), (44, 6.4), (999, 5.3)], [(0, 20.), (22, 17.), (50, 10.8), (999, 10.2)], seed=6))
+    elif what == 'crack':
+        v, f = tube(AME, [(0, 5.), (30, 4.6), (110, 4.4), (999, 6.)], [(0, 10.), (100, 9.5), (150, 15.), (999, 26.)], seed=9, ends=(1, 1)); sight(v, f, AME); join('am', (v, f), only=lambda p: p[..., 0] > -9.)
+        P, N, U, T = [], [], [], []; g = np.random.default_rng(4); from mathutils import Vector as Q; from mathutils.bvhtree import BVHTree; tr = BVHTree.FromPolygons(v.tolist(), f.tolist()); L, u = fine(AME, .5); lights = []
+        for i, s_ in enumerate((34, 62, 84, 103, 120, 134, 146)):                         # the first crystals: single ones, then more, they light the way down
+            k = int(s_ / u[-1] * (len(L) - 1)); d = L[k + 1] - L[k]; side = V(-d[1], d[0], 0) * (1 if i % 2 else -1); side /= np.linalg.norm(side); h = tr.ray_cast(Q(L[k] + [0, 0, 1.2 + g.uniform(0, 2)]), Q(side), 30); q = np.array(h[0]); lights.append((q - side * 2.2 + [0, 0, 1.]).round(2).tolist())
+            for j in range(2 + i):
+                ax = -side * g.uniform(.5, 1.1) + V(*g.normal(0, .55, 3)) + [0, 0, .5]; ax /= np.linalg.norm(ax); l = g.uniform(1.2, 2.6) * (1 + i * .12); r = l * g.uniform(.14, .22); a = np.cross(ax, [0, 0, 1.]); a /= np.linalg.norm(a) + 1e-9; b = np.cross(ax, a); c0 = q + side * .5 + V(*g.normal(0, .5, 3))
+                ring = lambda z, r: [c0 + ax * z + (a * math.cos(t) + b * math.sin(t)) * r for t in np.arange(6) * math.pi / 3]; lo, hi, tip = ring(0, r * .8), ring(l * .78, r), c0 + ax * l
+                for m in range(6):
+                    n_ = (m + 1) % 6
+                    for tri, w in (((lo[m], lo[n_], hi[n_]), (0, 0, .78)), ((lo[m], hi[n_], hi[m]), (0, .78, .78)), ((hi[m], hi[n_], tip), (.78, .78, 1))): nn = np.cross(tri[1] - tri[0], tri[2] - tri[0]); nn /= np.linalg.norm(nn) + 1e-9; P += tri; N += [nn] * 3; U += [(0, 0)] * 3; T += [(e, 0, 0) for e in w]
+        np.savez(f'{WORK}/am/out/static_neck.npz', **{f'neck|{i}': np.array(a) for i, a in enumerate((P, N, U, T))}); json.dump(lights, open(f'{WORK}/am/out/neck.json', 'w'))
     elif what == 'mouth': join('coal', tube(MOUTH, 5.8, 10., seed=7))

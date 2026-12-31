@@ -41,6 +41,11 @@ function P.placed(site: string, W: any): CFrame?
 	local map = workspace:FindFirstChild("ElysiumMap")
 	local places = map and map:FindFirstChild("Locations")
 	local mark = places and places:FindFirstChild(site .. "Mouth")
+	local spot = G.Spots[site]
+	local ground = map and map:FindFirstChild("Ground")
+	if spot and ground and ground:FindFirstChild("Mine_" .. site) then
+		return CFrame.new(spot[1], spot[2], spot[3]) * CFrame.Angles(0, spot[4] * math.pi / 2, 0)
+	end
 	if mark and mark:IsA("BasePart") then
 		local _, turn = mark.CFrame:ToOrientation()
 		local way = CFrame.Angles(0, math.round(turn / (math.pi / 2)) * math.pi / 2 - math.pi / 2, 0) -- the mine runs along its own x, away from where the front looks

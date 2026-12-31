@@ -9,6 +9,15 @@ local G = {}
 -- looks out of the mine. Or a line here says where the mine's own zero point stands: LeadCave = { x, y, z, quarter turns }.
 -- Both snap to quarter turns and to 4 studs sideways, the grain of the water; the height is taken as it is.
 G.Places = {}
+-- the fitted places: where the ground was cut for a mine (install/fit_ground.lua), it stands exactly there and needs no mouth.
+-- Written by build.py from tools/mines/sites.py.
+G.Spots = {
+	EmeraldCave = { -6456, 119, -540, 2 },
+	SapphireCave = { 2480, 48, 2260, 1 },
+	CoalCave = { -11812, 116.5, -4224, 1 },
+	LeadCave = { -6424, 118, -2568, 1 },
+	AmethystCave = { -5220, 162, 4640, 2 },
+}
 G.Door = { CoalCave = { -32, 0, 0 } } -- the doorway, where it is not the start of the mine's first way
 G.Deep = -470 -- nothing in the grid may lie lower: Workspace.FallenPartsDestroyHeight is -500
 G.Below = -260 -- the usual height there

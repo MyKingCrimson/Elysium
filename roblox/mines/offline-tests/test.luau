@@ -67,6 +67,15 @@ do
 			mark.Parent = nil
 		end
 	end
+	-- where the ground was cut for a mine it stands on its fitted place, whatever the mark says; without the cut the mark counts
+	local ground = Instance.new("Folder") ground.Name = "Ground" ground.Parent = map
+	for s, q in pairs(G.Spots) do
+		check(q[1] % 4 == 0 and q[3] % 4 == 0, s .. " fitted place on the grain of the water")
+		check(P.placed(s, nil) == nil, s .. " no cut, no mark: not placed")
+		local cut = Instance.new("Folder") cut.Name = "Mine_" .. s cut.Parent = ground
+		local o = P.placed(s, nil)
+		check(o and (o.p - Vector3.new(q[1], q[2], q[3])).Magnitude < 1e-6, s .. " stands on its fitted place")
+	end
 	map.Parent = nil
 end
 

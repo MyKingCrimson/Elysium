@@ -127,6 +127,14 @@ for name, path, a, b in PATCHES:
     if b in s: continue
     if s.count(a) != 1: raise SystemExit(f'{path}: found {s.count(a)} times: {a[:70]!r}')
     s = s.replace(a, b); f.write_bytes((s.replace('\n', '\r\n') if crlf else s).encode('utf-8')); print('changed', path)
+from sites import SITES_
+num = lambda q: ('%.2f' % q).rstrip('0').rstrip('.')
+spots = {SITES[k]: v for k, v in SITES_.items() if 'outline' in v}
+c = (d / 'MineConfig.lua').read_text(); a = c.index('G.Spots = {'); b = c.index('}\n', c.index('\n', a) if c[a:].startswith('G.Spots = {\n') else a) + 2
+c = c[:a] + 'G.Spots = {\n' + ''.join(f"\t{k} = {{ {', '.join(num(q) for q in v['o'])}, {v['q']} }},\n" for k, v in spots.items()) + '}\n' + c[b:]; (d / 'MineConfig.lua').write_text(c)
+# the hole in the ground, in the mine's studs with y up: z = -y of the model
+L = ''.join(f"\t{k} = {{ at = {{ {', '.join(num(q) for q in v['o'])}, {v['q']} }}, outline = {{ {num(v['outline'][0])}, {num(v['outline'][1])}, {num(-v['outline'][3])}, {num(-v['outline'][2])} }}{', old = ' + chr(34) + v['old'] + chr(34) if v.get('old') else ''} }},\n" for k, v in spots.items())
+F = (d / 'fit-template.lua').read_text().replace('--SPOTS--', 'local SPOTS = { -- from tools/mines/sites.py\n' + L + '}'); (repo / 'install/fit_ground.lua').write_text(F); print('fit_ground.lua', len(F))
 T = (d / 'install-template.lua').read_text()
 T = T.replace('--FILES--', '\n'.join(f'\t{{ "{at}", "{cls}", "{name}", {long((d / f).read_text())} }},' for at, cls, name, f in FILES if at != 'Data'))
 T = T.replace('--PATCHES--', '\n'.join(f'\t{{ "{name}", {long(a)}, {long(b)} }},' for name, _, a, b in PATCHES))
