@@ -1,0 +1,491 @@
+--!strict
+-- Purpose: what a player sees of the mines: the light and mist of each one, lamps, day falling in, everything that moves, eyes that learn the dark.
+-- Dependencies: ReplicatedStorage.Mines (MineConfig, MineRules, Data, MineEvent); attributes NearMine and InCave set by MinePlace; Quality (0 to 3).
+-- Public: none. It sleeps while no mine is near, and gives the sky back when the player leaves.
+
+local ContextActionService = game:GetService("ContextActionService")
+local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local SoundService = game:GetService("SoundService")
+
+local folder = ReplicatedStorage:WaitForChild("Mines")
+local G = require(folder:WaitForChild("MineConfig")) :: any
+local R = require(folder:WaitForChild("MineRules"))
+local player = Players.LocalPlayer
+
+local function rgb(c: { number }): Color3 return Color3.fromRGB(c[1], c[2], c[3]) end
+local function quality(): number
+	local q = player:GetAttribute("Quality")
+	return type(q) == "number" and math.clamp(q, 0, 3) or 2
+end
+local function rootPart(): BasePart?
+	return player.Character and player.Character.PrimaryPart
+end
+
+type Moving = { pieces: { any }, parts: { any }, started: number, open: boolean, total: number, grow: number? }
+type View = {
+	site: string, data: any, cfg: any, model: Model, origin: CFrame, bin: { any }, home: Folder,
+	lamps: { Vector3 }, power: { number }, pool: { PointLight }, moving: { [any]: Moving },
+	quiet: any?, spin: { any },
+}
+local view: View? = nil
+
+---------------------------------------------------------------------------
+-- Light. While inside, the sky system is asked to keep its hands off (SkyOverride), as the older caves do
+---------------------------------------------------------------------------
+local saved: any = nil
+local depth, eyes = 0, 0 -- how deep in (0 to 1); how far the eyes have learned the dark (0 to 1)
+
+local function air(): Atmosphere? return Lighting:FindFirstChildOfClass("Atmosphere") end
+
+local function light(v: View?)
+	if not v or depth <= 0.001 then
+		if saved then
+			local s, a = saved, air()
+			saved = nil
+			Lighting.Ambient, Lighting.OutdoorAmbient, Lighting.Brightness = s.ambient, s.outdoor, s.brightness
+			Lighting.ExposureCompensation, Lighting.EnvironmentDiffuseScale, Lighting.EnvironmentSpecularScale = s.exposure, s.diffuse, s.specular
+			SoundService.AmbientReverb = s.reverb
+			if a and s.air then a.Density, a.Haze, a.Color, a.Decay, a.Glare = s.air[1], s.air[2], s.air[3], s.air[4], s.air[5] end
+			Lighting:SetAttribute("SkyOverride", nil)
+		end
+		return
+	end
+	local a = air()
+	if not saved then
+		saved = {
+			ambient = Lighting.Ambient, outdoor = Lighting.OutdoorAmbient, brightness = Lighting.Brightness, exposure = Lighting.ExposureCompensation,
+			diffuse = Lighting.EnvironmentDiffuseScale, specular = Lighting.EnvironmentSpecularScale, reverb = SoundService.AmbientReverb,
+			air = a and { a.Density, a.Haze, a.Color, a.Decay, a.Glare } or nil,
+		}
+		Lighting:SetAttribute("SkyOverride", true)
+	end
+	local s, L, k = saved, G.Light, depth
+	local mist = v.data.look.mist
+	local function lit(f: number): Color3 return Color3.fromRGB(math.min(255, mist[1] * f), math.min(255, mist[2] * f), math.min(255, mist[3] * f)) end
+	local quiet = v.quiet and eyes * v.cfg.quiet.exposure or 0
+	Lighting.Ambient = s.ambient:Lerp(lit(L.Ambient), k)
+	Lighting.OutdoorAmbient = s.outdoor:Lerp(lit(L.Outdoor), k)
+	Lighting.Brightness = s.brightness + (L.Brightness - s.brightness) * k
+	Lighting.ExposureCompensation = s.exposure + (L.Exposure + quiet - s.exposure) * k
+	Lighting.EnvironmentDiffuseScale = s.diffuse * (1 - k)
+	Lighting.EnvironmentSpecularScale = s.specular + (0.15 - s.specular) * k
+	SoundService.AmbientReverb = k > 0.5 and Enum.ReverbType.Cave or s.reverb
+	if a and s.air then
+		a.Density = s.air[1] + (L.Density - s.air[1]) * k
+		a.Haze = s.air[2] + (L.Haze - s.air[2]) * k
+		a.Color, a.Decay, a.Glare = s.air[3]:Lerp(lit(1), k), s.air[4]:Lerp(lit(1), k), s.air[5] * (1 - k)
+	end
+end
+
+-- how far inside: studs from the mouth, measured only while the player is under the rock
+local function depthOf(v: View): number
+	local root = rootPart()
+	if not root or player:GetAttribute("InCave") ~= v.site then return 0 end
+	local q = v.origin:PointToObjectSpace(root.Position)
+	if not R.inside(v.data.air, q.X, q.Y, q.Z) then return 0 end
+	local m = v.data.mouth
+	local u = math.clamp((q - Vector3.new(m[1], m[2], m[3])).Magnitude / G.Light.Blend, 0, 1)
+	return u * u * (3 - 2 * u)
+end
+
+---------------------------------------------------------------------------
+-- Pieces
+---------------------------------------------------------------------------
+local function cframe(p: { number }): CFrame
+	return CFrame.new(p[2], p[3], p[4], p[5], p[6], p[7], p[8], p[9], p[10], p[11], p[12], p[13])
+end
+
+local function drawWork(v: View, m: Moving, now: number): boolean
+	local t = math.min(now - m.started, m.total)
+	local at = m.open and t or m.total - t
+	for k, piece in ipairs(m.pieces) do
+		if m.grow then -- a root that grows link by link
+			local u = math.clamp((at - (k - 1) * m.grow) / 1.1, 0, 1)
+			for _, p in ipairs(piece.parts) do
+				p.part.Transparency = u <= 0.02 and 1 or 0
+				p.part.Size = p.size * math.max(0.05, u)
+			end
+		else
+			local a, b, u = R.frameAt(piece.poses, at)
+			piece.model:PivotTo(v.origin * cframe(piece.poses[a]):Lerp(cframe(piece.poses[b]), u))
+		end
+	end
+	return t < m.total
+end
+
+local function watchWork(v: View, node: Instance)
+	local cfg
+	for _, w in ipairs(v.cfg.works or {}) do if w.id == node.Name then cfg = w end end
+	if not cfg then return end
+	local function started()
+		local names = {}
+		for _, n in ipairs(cfg.pieces) do
+			if n:sub(1, 1) == "@" then for _, q in ipairs(v.data.groups[n:sub(2)] or {}) do table.insert(names, q) end else table.insert(names, n) end
+		end
+		local pieces, total = {}, 0.6
+		local box = v.model:FindFirstChild("Pieces")
+		for _, n in ipairs(names) do
+			local model, poses = box and box:FindFirstChild(n), v.data.poses[n]
+			if model and model:IsA("Model") and poses then
+				total = math.max(total, poses[#poses][1])
+				local parts = {}
+				if cfg.grow then
+					for _, p in ipairs(model:GetDescendants()) do
+						if p:IsA("BasePart") then
+							if not p:GetAttribute("Full") then p:SetAttribute("Full", p.Size) end
+							table.insert(parts, { part = p, size = p:GetAttribute("Full") })
+						end
+					end
+				end
+				table.insert(pieces, { model = model, poses = poses, parts = parts })
+			end
+		end
+		if cfg.vanish or #pieces == 0 then pieces = {} end
+		if cfg.grow then total = cfg.grow * #pieces + 1.2 end
+		v.moving[node] = { pieces = pieces, parts = {}, started = node:GetAttribute("At") or workspace:GetServerTimeNow(), open = node:GetAttribute("Open") == true, total = total, grow = cfg.grow }
+	end
+	table.insert(v.bin, node:GetAttributeChangedSignal("At"):Connect(function() task.defer(started) end)) -- after Open has come too
+end
+
+-- wheels, crane and the second bucket follow the ride itself, so they can never be out of step
+local function watchRide(v: View, body: Model)
+	local id = body:GetAttribute("Ride")
+	local cfg, way = v.cfg.rides and v.cfg.rides[id], v.data.rides[id]
+	local box = v.model:FindFirstChild("Pieces")
+	if not (cfg and way and box) then return end
+	local function piece(name: string?): (Model?, CFrame?)
+		local m = name and box:FindFirstChild(name)
+		return m and m:IsA("Model") and m or nil, name and v.data.poses[name] and v.origin * cframe(v.data.poses[name][1]) or nil
+	end
+	local wheel, wheelAt = piece(cfg.wheel)
+	local arm, armAt = piece(cfg.arm)
+	local other, otherAt = piece(way.counter)
+	table.insert(v.spin, function()
+		local floor = body.PrimaryPart
+		if not floor or not body:GetAttribute("Moving") then return end
+		local q = v.origin:PointToObjectSpace(floor.Position)
+		local down = way.path[1][2] - q.Y
+		if wheel and wheelAt then wheel:PivotTo(wheelAt * (way.counter and CFrame.Angles(-down / 19, 0, 0) or CFrame.Angles(0, 0, down / 5))) end
+		if arm and armAt then arm:PivotTo(v.origin * CFrame.Angles(0, math.atan2(-q.Z, q.X), 0)) end
+		if other and otherAt then other:PivotTo(otherAt + Vector3.new(0, down, 0)) end
+	end)
+end
+
+local function sound(id: string, at: Vector3, speed: number, volume: number)
+	local p = Instance.new("Attachment")
+	p.WorldPosition = at
+	p.Parent = workspace.Terrain
+	local s = Instance.new("Sound")
+	s.SoundId, s.PlaybackSpeed, s.Volume, s.RollOffMaxDistance = id, speed, volume, 220
+	s.Parent = p
+	s:Play()
+	task.delay(6, function() p:Destroy() end)
+end
+
+local function ring(v: View, at: Vector3, colour: Color3, range: number, power: number, seconds: number)
+	local p = Instance.new("Part")
+	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.Transparency, p.Size = true, false, false, false, 1, Vector3.one
+	p.Position = at
+	local l = Instance.new("PointLight")
+	l.Color, l.Range, l.Shadows = colour, range, false
+	l.Parent = p
+	p.Parent = v.home
+	task.spawn(function()
+		local t = 0
+		while t < seconds and p.Parent do
+			t += RunService.Heartbeat:Wait()
+			l.Brightness = power * (1 - t / seconds) ^ 2
+		end
+		p:Destroy()
+	end)
+end
+
+local function note(v: View, i: number, good: boolean)
+	local n, p = v.cfg.notes, v.data.marks.notes[i]
+	if not (n and p) then return end
+	local at = v.origin * Vector3.new(p[1], p[2] + 1, p[3])
+	local k = i >= n.tune[1] and i - n.tune[1] + 1 or math.min(i, #n.pitch)
+	sound("rbxasset://sounds/electronicpingshort.wav", at, n.pitch[k] * (good and 1 or 0.94), good and 0.8 or 0.5)
+	ring(v, at, good and Color3.fromRGB(190, 140, 255) or Color3.fromRGB(120, 90, 130), good and 40 or 14, good and 3 or 1, good and 1.8 or 0.5)
+	if good and i <= n.cross then -- the top that answers lights up for as long as it carries
+		local top = v.data.steps[("Step%02d"):format(i)]
+		if top then ring(v, v.origin * Vector3.new(top[1], top[2] + top[5] / 2 + 2, top[3]), Color3.fromRGB(170, 120, 255), 24, 2.6, n.hold) end
+	end
+end
+
+local function sinkTops(v: View, home: Instance)
+	local n = v.cfg.notes
+	for i = 1, n.cross do
+		local rest: { [BasePart]: CFrame } = {}
+		table.insert(v.bin, home:GetAttributeChangedSignal("Sink" .. i):Connect(function()
+			local name = ("Step%02d"):format(i)
+			local parts = {}
+			for _, p in ipairs(v.model:GetDescendants()) do
+				if p:IsA("BasePart") and p.Name:sub(1, 6) == name then
+					rest[p] = rest[p] or p.CFrame
+					table.insert(parts, p)
+				end
+			end
+			local t = 0
+			while t < n.down and v.home.Parent do
+				t += RunService.Heartbeat:Wait()
+				local u = math.min(t / n.down, 1)
+				for _, p in ipairs(parts) do p.CFrame = rest[p] * CFrame.new(0, -n.sink * u * u, 0) end
+			end
+		end))
+	end
+end
+
+---------------------------------------------------------------------------
+-- The Quiet: put the lamp out and the hall appears
+---------------------------------------------------------------------------
+local lampOut = false
+local hand: PointLight? = nil
+
+local function handLamp(on: boolean)
+	local root = rootPart()
+	if on and root then
+		if not hand or hand.Parent ~= root then
+			local l = Instance.new("PointLight")
+			l.Name, l.Color, l.Range, l.Brightness, l.Shadows = "MineHandLamp", rgb(G.Light.Hand.colour), G.Light.Hand.range, 0, false
+			l.Parent = root
+			hand = l
+		end
+		local h = hand :: PointLight
+		h.Brightness += ((lampOut and 0 or G.Light.Hand.power * depth) - h.Brightness) * 0.35
+	elseif hand then
+		hand:Destroy()
+		hand = nil
+	end
+end
+
+local bound = false
+local function offerLamp(on: boolean)
+	if on == bound then return end
+	bound = on
+	if on then
+		ContextActionService:BindAction("MineLamp", function(_, state: Enum.UserInputState): Enum.ContextActionResult
+			if state == Enum.UserInputState.Begin then lampOut = not lampOut end
+			return Enum.ContextActionResult.Pass
+		end, true, (Enum.KeyCode :: any)[G.LampKey], (Enum.KeyCode :: any)[G.LampPad])
+		ContextActionService:SetTitle("MineLamp", "Lamp")
+	else
+		ContextActionService:UnbindAction("MineLamp")
+		lampOut = false
+	end
+end
+
+local function buildQuiet(v: View)
+	local c = v.cfg.quiet
+	local function glow(at: { number }, spec: any): PointLight
+		local p = Instance.new("Part")
+		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.Transparency, p.Size = true, false, false, false, 1, Vector3.one
+		p.Position = v.origin * Vector3.new(at[1], at[2], at[3])
+		local l = Instance.new("PointLight")
+		l.Color, l.Range, l.Brightness, l.Shadows = rgb(spec.colour), spec.range, 0, false
+		l.Parent = p
+		p.Parent = v.home
+		return l
+	end
+	local q: any = { caps = {}, eyes = {}, gills = {} }
+	for i, at in ipairs(v.data.marks.caps) do
+		if i <= ({ [0] = 3, [1] = 5, [2] = 8, [3] = 11 })[quality()] then table.insert(q.caps, glow({ at[1], at[2] - 6, at[3] }, c.cap)) end
+	end
+	q.seam = glow(c.seam.at, c.seam)
+	for _, at in ipairs(c.eyes) do
+		for s = -1, 1, 2 do
+			local e = Instance.new("Part")
+			e.Shape, e.Size, e.Material, e.Color = Enum.PartType.Ball, Vector3.one * 0.16, Enum.Material.Neon, Color3.fromRGB(196, 214, 150)
+			e.Anchored, e.CanCollide, e.CanQuery, e.CanTouch, e.CastShadow, e.Transparency = true, false, false, false, false, 1
+			e.Position = v.origin * Vector3.new(at[1] + s * 0.26, at[2], at[3])
+			e.Parent = v.home
+			table.insert(q.eyes, e)
+		end
+	end
+	v.quiet = q
+end
+
+local function stepQuiet(v: View, dt: number)
+	local q, c = v.quiet, v.cfg.quiet
+	local root = rootPart()
+	local here = root ~= nil and v.origin:PointToObjectSpace(root.Position).Y < c.below
+	offerLamp(here)
+	local goal = here and lampOut and 1 or 0
+	eyes += math.clamp(goal - eyes, -dt * 1.5, dt / c.learn)
+	for i, l in ipairs(q.caps) do -- first overhead, then farther and farther
+		l.Brightness = c.cap.power * math.clamp(eyes * (1 + #q.caps * 0.12) - (i - 1) * 0.12, 0, 1)
+	end
+	q.seam.Brightness = c.seam.power * math.clamp(eyes * 2.2 - 1.2, 0, 1)
+	local blink = os.clock() % 5.3 < 0.16
+	for i, e in ipairs(q.eyes) do
+		local p = math.ceil(i / 2)
+		local on = math.clamp(eyes * 3 - 1.9 - p * 0.08, 0, 1)
+		e.Transparency = (blink and p % 2 == 0) and 1 or 1 - on
+	end
+end
+
+---------------------------------------------------------------------------
+-- Waking and sleeping
+---------------------------------------------------------------------------
+local function close()
+	local v = view
+	if not v then return end
+	view = nil
+	for _, c in ipairs(v.bin) do c:Disconnect() end
+	v.home:Destroy()
+	depth, eyes = 0, 0
+	light(nil)
+	offerLamp(false)
+	handLamp(false)
+end
+
+local function day(v: View)
+	for _, d in ipairs(v.data.day) do -- one lamp of daylight at each hole
+		local a, b = v.origin * Vector3.new(d.at[1], d.at[2], d.at[3]), v.origin * Vector3.new(d.to[1], d.to[2], d.to[3])
+		local p = Instance.new("Part")
+		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.Transparency, p.Size = true, false, false, false, 1, Vector3.one
+		p.CFrame = CFrame.lookAt(a, b, Vector3.xAxis)
+		local s = Instance.new("SpotLight")
+		s.Face, s.Angle, s.Range, s.Brightness = Enum.NormalId.Front, d.angle, 60, 2.4 * d.e
+		s.Color, s.Shadows = Color3.fromRGB(214, 226, 240), quality() >= 2
+		s.Parent = p
+		p.Parent = v.home
+	end
+end
+
+local function open(site: string)
+	local home = workspace:FindFirstChild("Mines")
+	local model = home and home:FindFirstChild(site)
+	local cfg, dataModule = G.Mines[site], (folder :: any).Data:FindFirstChild(site)
+	if not (model and model:IsA("Model") and cfg and dataModule) then return end
+	local data = require(dataModule) :: any
+	local own = Instance.new("Folder")
+	own.Name = "MineView"
+	own.Parent = workspace.CurrentCamera
+	local v: View = {
+		site = site, data = data, cfg = cfg, model = model, origin = model:GetAttribute("Origin"), bin = {}, home = own,
+		lamps = {}, power = {}, pool = {}, moving = {}, quiet = nil, spin = {},
+	}
+	view = v
+	for _, l in ipairs(data.lamps) do
+		local at = v.origin * Vector3.new(l[1], l[2], l[3])
+		table.insert(v.lamps, at)
+		table.insert(v.power, l[4])
+		local g = Instance.new("Part") -- the amber glass
+		g.Shape, g.Size, g.Material, g.Color = Enum.PartType.Cylinder, Vector3.new(1.1, 0.74, 0.74), Enum.Material.Neon, rgb(G.Light.Lamp.colour)
+		g.Anchored, g.CanCollide, g.CanQuery, g.CanTouch, g.CastShadow = true, false, false, false, false
+		g.CFrame = CFrame.new(at) * CFrame.Angles(0, 0, math.pi / 2)
+		g.Parent = own
+	end
+	for i = 1, math.min(#v.lamps, G.Light.Pool[quality()]) do
+		local p = Instance.new("Part")
+		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.Transparency, p.Size = true, false, false, false, 1, Vector3.one
+		local l = Instance.new("PointLight")
+		l.Color, l.Range, l.Shadows, l.Brightness = rgb(G.Light.Lamp.colour), G.Light.Lamp.range, false, 0
+		l.Parent = p
+		p.Parent = own
+		v.pool[i] = l
+	end
+	day(v)
+	if cfg.quiet then buildQuiet(v) end
+	-- anything may stream in later
+	local function came(d: Instance)
+		if d:IsA("Configuration") and d.Parent and d.Parent.Name == "Works" then watchWork(v, d)
+		elseif d:IsA("Configuration") and d.Name == "Notes" and cfg.notes then sinkTops(v, d)
+		elseif d:IsA("Model") and d:GetAttribute("Ride") then watchRide(v, d) end
+	end
+	for _, d in ipairs(model:GetDescendants()) do came(d) end
+	table.insert(v.bin, model.DescendantAdded:Connect(function(d) task.defer(came, d) end))
+	table.insert(v.bin, model.AncestryChanged:Connect(function() if not model:IsDescendantOf(workspace) then close() end end))
+end
+
+-- which lamps burn: the nearest ones, chosen again twice a second; the rest are only glass
+local function chooseLamps(v: View)
+	local root = rootPart()
+	if not root then return end
+	local list = {}
+	for i, at in ipairs(v.lamps) do
+		local d = (at - root.Position).Magnitude
+		if d < G.Light.Sight then table.insert(list, { d, i }) end
+	end
+	table.sort(list, function(a, b) return a[1] < b[1] end)
+	for k, l in ipairs(v.pool) do
+		local e = list[k]
+		local part = l.Parent :: BasePart
+		if e then
+			part.Position = v.lamps[e[2]]
+			l:SetAttribute("Power", v.power[e[2]])
+			l:SetAttribute("Seed", e[2])
+			l.Enabled = true
+		else
+			l.Enabled = false
+		end
+	end
+end
+
+local function frame(v: View)
+	local now = workspace:GetServerTimeNow()
+	for node, m in pairs(v.moving) do
+		if not drawWork(v, m, now) then v.moving[node] = nil end
+	end
+	for _, fn in ipairs(v.spin) do fn() end
+end
+
+local running = false
+local function run()
+	if running then return end
+	running = true
+	local render = RunService.PreSimulation:Connect(function() if view then frame(view) end end)
+	local last, slow = os.clock(), 0
+	while true do
+		local site = player:GetAttribute("NearMine")
+		if view and view.site ~= site then close() end
+		if not site then break end
+		if not view then open(site) end
+		local v = view
+		local now = os.clock()
+		local dt = now - last
+		last = now
+		if v then
+			depth += (depthOf(v) - depth) * math.min(1, dt * 3)
+			if depth < 0.002 then depth = 0 end
+			if v.quiet then stepQuiet(v, dt) end
+			light(v)
+			handLamp(depth > 0.05)
+			slow += dt
+			if slow > 0.5 then
+				slow = 0
+				chooseLamps(v)
+			end
+			local L, live = G.Light.Lamp, quality() >= 1
+			for _, l in ipairs(v.pool) do
+				local s = l:GetAttribute("Seed") or 0
+				l.Brightness = L.power * (l:GetAttribute("Power") or 1) * (1 - (live and L.flicker * (0.5 + 0.5 * math.sin(now * 7.1 + s * 2.3) * math.sin(now * 3.7 + s)) or 0))
+			end
+		end
+		task.wait(v and 0.05 or 0.5)
+	end
+	render:Disconnect()
+	running = false
+end
+
+player:GetAttributeChangedSignal("NearMine"):Connect(function() task.spawn(run) end)
+task.spawn(run)
+
+local event = folder:WaitForChild("MineEvent") :: RemoteEvent
+event.OnClientEvent:Connect(function(what: string, a: any, b: any, c: any)
+	local v = view
+	if not v then return end
+	if what == "Note" and a == v.site then
+		note(v, b, c)
+	elseif what == "Tune" and v.cfg.notes then -- the heart hums: its seven crystals light one after another
+		for _, k in ipairs(a) do
+			if view ~= v then return end
+			note(v, v.cfg.notes.tune[1] + k - 1, true)
+			task.wait(0.85)
+		end
+	end
+end)

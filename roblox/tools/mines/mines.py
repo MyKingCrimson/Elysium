@@ -1,0 +1,176 @@
+"""What each mine needs on its way into the game. Colours are 0 to 255, places in the mine's own studs."""
+import numpy as np
+WORK = '/tmp'                                   # the working folders with out/ and web/m/ (made by <mine>.py build and bake)
+OUT = '/mnt/project-files/mines/game'
+ALL = lambda mat, ratio=1., tint=None: [(mat, None, ratio, tint)]
+FLAT = lambda mat, tint=None: [(mat, None, 'flat', tint)]     # hewn or built: flat faces, their own picture
+ss = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
+lum = lambda e: np.clip(e, 0, 1)
+
+
+def grey(k):                                    # one quiet colour with a little life in it
+    k = np.array(k) / 255.
+    return lambda a, b, d, e, noise: k * (.82 + .36 * noise(a, 1.3))[:, None]
+
+
+def lumps(k):                                   # grown ore: dents dark, edges bright
+    k = np.array(k) / 255.
+    return lambda a, b, d, e, noise: k * (.55 + .30 * noise(a, .9) + .35 * np.clip(b[:, 2], 0, 1))[:, None]
+
+
+def leafs(share):                               # foliage: a part of the leaves (two triangles each), the game's grass does the rest
+    return lambda c, t, u: np.modf(np.abs(t.sum(1)) * 997.3)[0] < share
+
+
+def glass(foot, tip):                           # crystals: t[0] runs from the foot (0) to the point (1)
+    a, b = np.array(foot) / 255., np.array(tip) / 255.
+    return lambda p, n, d, e, noise: (a + (b - a) * np.clip(e[:, :1], 0, 1)) * (.72 + .5 * noise(p, 1.1))[:, None]
+
+
+def bark(k, moss):                              # roots: moss lies on top
+    k, m = np.array(k) / 255., np.array(moss) / 255.
+    return lambda a, b, d, e, noise: k * (.55 + .8 * noise(a * [1, 1, .4], 1.6))[:, None] * (1 - (q := (ss(.45, .85, b[:, 2]) * ss(.35, .6, noise(a, 5., 3)))[:, None])) + m * q
+
+
+TIMBER = dict(wood=FLAT('Timber'), old=FLAT('OldStone'), iron=FLAT('Iron'), rope=ALL('Rope'))
+GILL = lambda c, t, u: np.abs(t[:, 0] - 1) < .3
+notes = lambda lo, hi: (lambda c, t, u: (np.round(t[:, 2] * 32) >= lo) & (np.round(t[:, 2] * 32) <= hi))
+AME = glass((38, 24, 58), (150, 96, 214)); AMG = glass((58, 36, 92), (196, 150, 246))
+
+
+def coalpaint(M, v, n, c, noise):               # the black steps, and dust that people carried about
+    s = M.terr(v[:, 0], v[:, 1])[1]; hall = (v[:, 2] > -193) & (v[:, 2] < -92) & (v[:, 0] > 46)
+    k = np.where(hall, ss(-3., -.5, s + 2 * noise(v, 2.5) - 1), 0.) * (1 - .45 * ss(.75, .93, n[:, 2])); dust = .35 * ss(-196, -188, v[:, 2]) * ss(-92, -120, v[:, 2]) * ss(.4, .7, noise(v, 14., 5))
+    return c * (1 - .80 * k[:, None]) * (1 - dust)[:, None]
+
+
+
+def coalface(M, c, n):                          # the black steps are coal, not painted rock
+    return (M.terr(c[:, 0], c[:, 1])[1] > -1.) & (c[:, 2] > -191) & (c[:, 2] < -112) & (c[:, 0] > 46) & (n[:, 2] < .93)
+
+# ---- places and turnings of what moves: [(second, place, turning), ...], the first is how it stands before anybody touches it
+_r = lambda i, a: np.array([[[1, 0, 0], [0, np.cos(a), -np.sin(a)], [0, np.sin(a), np.cos(a)]], [[np.cos(a), 0, np.sin(a)], [0, 1, 0], [-np.sin(a), 0, np.cos(a)]], [[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]]][i], float)
+XYZ = lambda a, b, c: _r(0, a) @ _r(1, b) @ _r(2, c)
+I3 = np.eye(3)
+still = lambda p, R=I3: [(0, p, R)]
+
+
+def rotvec(a):
+    from scipy.spatial.transform import Rotation
+    return Rotation.from_rotvec(a).as_matrix()
+
+
+def boulders(places, seed=4):                   # a heap that closes a way: [(place, radius)]
+    from scipy.spatial import ConvexHull
+    g = np.random.default_rng(seed); P = []; N = []; C = []
+    for p, r in places:
+        q = g.normal(size=(26, 3)); q /= np.linalg.norm(q, axis=1)[:, None]; q *= r * g.uniform(.82, 1.08, (26, 1)) * [1, 1, .85]; h = ConvexHull(q); k = g.uniform(.62, .9)
+        for t, e in zip(h.simplices, h.equations):
+            a = q[t]; a = a if np.cross(a[1] - a[0], a[2] - a[0]) @ e[:3] > 0 else a[::-1]; P += list(a + p); N += [e[:3]] * 3; C += [[k * (.75 + .25 * e[2])] * 3] * 3
+    return np.array(P), np.array(N), np.zeros((len(P), 2)), np.array(C)
+
+
+def wall(at, face, w, h, seed):                 # boulders over a hole w wide and h high; face = the way through, as an angle
+    g = np.random.default_rng(seed); s = np.array([-np.sin(face), np.cos(face), 0]); f = np.array([np.cos(face), np.sin(face), 0]); at = np.array(at, float); L = []
+    for z in np.arange(1.2, h, 2.5):
+        for u in np.arange(-w + 1.2, w, 2.7): L.append((at + s * (u + g.uniform(-.4, .4)) + f * g.uniform(-.7, .7) + [0, 0, z + g.uniform(-.3, .3)], g.uniform(1.75, 2.3)))
+    return dict(rock=boulders(L, seed))
+
+
+def skip(M):                                    # the ore skip under the crane: floor at 0, hangs 9 under its hook
+    B, I = M.Bag(), M.Bag(); V = M.V
+    for k in range(5): M.beam(B, V(-2.4 + k * 1.2, -2.9, -.2), V(-2.4 + k * 1.2, 2.9, -.2), 1.12, .34, t=np.array([.9, .84, .76]), seg=1)
+    for a in (-1, 1):
+        for z in (.5, 1.5): M.beam(B, V(-2.9, a * 2.8, z), V(2.9, a * 2.8, z), .22, .7, t=np.array([.85, .78, .7]), seg=1); M.beam(B, V(a * 2.8, -2.9, z), V(a * 2.8, -1.4, z), .22, .7, t=np.array([.85, .78, .7]), seg=1); M.beam(B, V(a * 2.8, 1.4, z), V(a * 2.8, 2.9, z), .22, .7, t=np.array([.85, .78, .7]), seg=1)
+        for b in (-1, 1): M.beam(I, V(a * 2.7, b * 2.7, -.2), V(a * 2.7, b * 2.7, 2.2), .2, .2, t=np.ones(3), seg=1); M.beam(I, V(a * 2.7, b * 2.7, 2.2), V(0, 0, 8.7), .13, .13, t=np.ones(3), seg=1)
+    return dict(wood=B.arr(), iron=I.arr())
+
+
+def lead_poses(M, J):
+    L = np.array(J['last']); P = dict(prop=[(0, [101.6, 3.4, J['pz'] + .5], _r(2, .35) @ _r(0, -1.36)), (1.45, [101.6, 3.4, J['pz']], _r(2, .35))])
+    P['lastA'] = [(0, L, I3)] + [(1.2 + 1.6 * u, [L[0] - 3.2 * u * u, L[1] + 1.6 * u, L[2] - 5.4 * u * u], XYZ(-.5 * u * u, -1.25 * u * u, 0)) for u in (.25, .5, .75, 1.)] + [(3.6, L + [-3.2, 1.6, -11.4], XYZ(-.5, -1.25, 0))]
+    P['lastB'] = [(0, L, I3), (2.5, L, I3), (3.2, L - [0, 0, 5.5], I3)]
+    for i, c in enumerate(J['chunks']):
+        T = max(.35, (2 * max(c['c'][2] - c['e'][2], .5) / 46) ** .5) if c['k'] == 'roof' else .9
+        P[f'c{i}'] = [(0, c['c'], I3), (c['t'], c['c'], I3), (c['t'] + T * .5, np.array(c['c']) * .75 + np.array(c['e']) * .25, rotvec(np.array(c['a']) * .5)), (c['t'] + T, c['e'], rotvec(c['a']))]
+    return P
+
+
+def ame_poses(M, J):
+    b = J['bridge']; up_, dn = np.array(b['up'], float), np.array([np.cos(b['t']), 0, np.sin(b['t'])])
+    def base(e):
+        X = up_ * (1 - e) + dn * e; X /= np.linalg.norm(X); Y = np.array([0, 1, 0]) - X * X[1]; Y /= np.linalg.norm(Y); return np.stack([X, Y, np.cross(X, Y)], 1)
+    P = dict(bridge=[(0, b['a'], base(0))] + [(5. * u, b['a'], base(u ** 2.6)) for u in (.3, .5, .65, .8, .9, 1.)] + [(5.2, b['a'], base(.985)), (5.4, b['a'], base(1.))], core=still(J['heart']))
+    for i, p in enumerate(J['petals']):
+        e = [.50, .88, 1.22][p[4]]; t = .2 + .55 * (2 - p[4]); P[f'p{i}'] = [(0, p[:3], _r(2, p[3])), (t, p[:3], _r(2, p[3]))] + [(t + 2.6 * u, p[:3], _r(2, p[3]) @ _r(1, e * u * u * (3 - 2 * u))) for u in (.33, .66, 1.)]
+    for i, c in enumerate(J['chunks']): P[f'c{i}'] = [(0, c['c'], I3), (c['t'], c['c'], I3), (c['t'] + .35, np.array(c['c']) * .6 + np.array(c['e']) * .4 + [0, 0, .8], rotvec(np.array(c['a']) * .5)), (c['t'] + .8, c['e'], rotvec(c['a']))]
+    return P
+
+
+def ruby_ride(M, J):                            # the skip's way: over the gap, up to the crown, round the cave and down
+    pol = lambda r, a, z: [r * np.cos(a), r * np.sin(a), z]
+    edge = lambda f: float(M.rt(M.zf(f))) + 4.3
+    a0, a1, top = float(M.an(M.G0)), float(M.an(M.G1)), float(M.an(M.F1))
+    W = [pol(edge(M.G0) + 3.2, a0, 58.1), pol(edge(M.G0) + 6, a0 + .5 * (a1 - a0), 62.6), pol(edge(M.G1) + 3.2, a1, 66.1)]
+    up_ = [pol(24, a1 - .15, 72), pol(28, a1 - .3, 90), pol(24, 4.712, 106), pol(10.4, 4.712, 104.1)]
+    round_ = [pol(20, 4.712, 105)] + [pol(28, 4.712 + u * 7.854, 102 - 44 * u) for u in np.linspace(.04, 1, 26)] + [pol(28, np.pi, .7)]
+    return dict(crane=dict(piece='skip', stops=dict(gap=0, far=2, crown=6, foot=len(W + up_ + round_) - 1), path=[[round(float(q[0]), 2), round(float(q[2]), 2), round(float(-q[1]), 2)] for q in W + up_ + round_]))
+
+
+def coal_climb(M, ray):                         # foot of each piece of ladder and its height: the rope, then the rungs up the pillar and the chimney
+    out = [([M.HOLE[0], M.HOLE[1], M.Z4 + 1.], -262 - M.Z4)]; z = M.Z4 + .5
+    while z < M.Z2 - 1:
+        n = 12. if z > -316 else 8.; x = [h.x for q in np.arange(z + .5, z + n, 1.5) if (h := ray((M.GR[0] + (1.2 if q > -316 else 9.), M.GR[1], q), (-1, 0, 0))) is not None]
+        if x: out.append(([max(x) + .75, M.GR[1], z], min(n, M.Z2 - .5 - z)))
+        z += n
+    return out
+
+
+MINES = {
+    'delve': dict(dir='d', module='delve', site='HearthholmDelve', day=[([15, 1, 60], [0, 0, -58], 46, 1.), ([15, 1, 60], [-22, 4, 0], 30, .7)], rock=.28, look=dict(rock=[128, 118, 108], floor=[118, 106, 94], mist=[34, 32, 30], timber=[148, 116, 86], old=[96, 82, 68]),
+        paint=lambda M, v, n, c, noise: c * (1 - .35 * ss(-52, -59, v[:, 2]))[:, None],
+        things={**TIMBER, 'coal': ALL('CoalLump'), 'vein*': ALL('CopperOre', .2, lumps((214, 132, 88))), 'leaf': [('Foliage', leafs(.22), 1., None)]},
+        moving=dict(wheel={}, bucketF=dict(ore='CopperOre'), bucketE={}, pump={}),
+        water=[dict(level=-58., dry=-81.3)], poses=lambda M, J: dict(wheel=still([4, 0, M.WZ]), pump=still([14, 30, -46.6]), bucketE=still([4, M.WR + .15, 0]), bucketF=still([4, -M.WR - .15, -56])),
+        rides=lambda M, J: dict(bucket=dict(piece='bucketE', counter='bucketF', stops=dict(ledge=0, wharf=1), path=[[4, 0, -M.WR - .15], [4, -56, -M.WR - .15]])),
+        marks=lambda M, J: dict(wheel=[4, 0, M.WZ], pump=[14, 30, -46.6], bucketE=[4, M.WR + .15, 0], bucketF=[4, -M.WR - .15, -56], water=[0, 0, -58]),
+        veins=[dict(ore='Coal', way='pathA', n=3, zone=1), dict(ore='Copper', way='gallery', n=5, zone=1, reach=30), dict(ore='Copper', way='pathB', n=3, zone=2), dict(ore='Iron', way='gallery', n=3, zone=2, reach=40), dict(ore='Lead', way='stair', n=2, zone=2, reach=30, step=6)]),
+    'lead': dict(dir='lead', module='lead', site='LeadCave', day=[([147, 2, 60], [143, 4, -8], 50, 1.2)], rock=.24, look=dict(rock=[128, 118, 108], floor=[112, 104, 96], mist=[34, 33, 32], timber=[148, 116, 86], old=[96, 82, 68]),
+        things={**TIMBER, 'lead': FLAT('LeadBar'), 'stone': FLAT('Stone'), 'vein15': ALL('SilverOre', .25, lumps((176, 186, 200))), 'vein*': ALL('LeadOre', .30, lumps((112, 120, 134))), 'leaf': [('Foliage', lambda c, t, u: leafs(.12)(c, t, u) & (np.hypot(c[:, 0] - 147, c[:, 1] - 2) < 34), 1., None)]},
+        moving=dict(prop={}, lastA=dict(rock='Rock', rockd='Rock', lead='LeadOre'), lastB=dict(rock='Rock', rockd='Rock', lead='LeadOre'), **{f'c{i}': dict(rockd='Rock', lead='LeadOre') for i in range(37)}), poses=lead_poses,
+        extra=lambda J: dict(roof=[f'c{i}' for i, c in enumerate(J['chunks']) if c['k'] == 'roof'], old=[f'c{i}' for i, c in enumerate(J['chunks']) if c['k'] == 'old']),
+        marks=lambda M, J: dict(prop=[101.6, 3.4, J['pz']], last=J['last'], bay=J['bay'], hole=J['hole'], oldfall=J['old'], pillars=[[a[0], a[1], a[2]] for a in J['pill']]),
+        veins=[dict(ore='Lead', way='road', n=8, zone=1, reach=30, part=(.25, .95)), dict(ore='Lead', way='crawl', n=5, clear=3.9, zone=2, reach=30, step=4), dict(ore='Silver', way='run', n=2, zone=3, reach=40, step=6)]),
+    'amethyst': dict(dir='am', module='am', site='AmethystCave', rock=.20, look=dict(rock=[104, 98, 116], floor=[96, 90, 106], mist=[30, 24, 42], timber=[148, 116, 86], old=[96, 82, 68]),
+        things={'crys': [('Crystal', notes(0, 0), 'flat', AME)] + [('CrystalGlow', notes(k, k), 'flat', AMG, f'Note{k:02d}') for k in range(1, 33)], 'steps': [('Crystal', notes(0, 0), 'flat', AMG)] + [('CrystalGlow', notes(k, k), 'flat', AMG, f'Step{k:02d}') for k in range(1, 33)],
+                'stone': FLAT('Stone')},
+        moving=dict(bridge={'crys': 'CrystalGlow', 'steps': 'CrystalGlow', 'crysd': 'CrystalGlow'}, core={'crys': 'Heart', 'steps': 'Heart', 'crysd': 'Heart'}, **{f'p{i}': {'crys': 'CrystalGlow', 'steps': 'CrystalGlow', 'crysd': 'CrystalGlow'} for i in range(18)}, **{f'c{i}': dict(plug='Stone') for i in range(10)}), poses=ame_poses,
+        marks=lambda M, J: dict(notes=J['notes'], heart=J['heart'], petals=[p[:3] for p in J['petals']], bridge=J['bridge']['a'], plug=J['plug'], sit=[p[:3] for p in J['sit']], lights=[p[:3] for p in J['lights']]),
+        extra=lambda J: dict(petalTurn=[[round(p[3], 4), p[4]] for p in J['petals']], bridgeLean=J['bridge']['t']),
+        veins=[dict(ore='Amethyst', way='crack', n=2, zone=1, reach=40, step=8), dict(ore='Amethyst', way='round_heart', n=4, clear=3.9, zone=2, reach=60, step=8), dict(ore='Amethyst', way='exit', n=3, clear=2.4, zone=2, reach=12, hang=1)]),
+    'sapphire': dict(dir='sap', module='sap', site='SapphireCave', day=[([0, 0, 14], [6, 0, -20], 60, .8), ([95, 0, -17], [100, 4, -50], 80, .5)], rock=.36, look=dict(rock=[92, 104, 118], floor=[100, 106, 108], mist=[14, 32, 44], timber=[148, 116, 86], old=[96, 82, 68]),
+        things={**TIMBER, 'cut': FLAT('OldStone'), 'stone': FLAT('Stone'), 'bronze': FLAT('Bronze'), 'birch': ALL('Bark', .5), 'gem': [('Crystal', None, 'flat', glass((26, 38, 70), (64, 128, 236)))], 'leaf': [('Foliage', leafs(.25), 1., None)]},
+        moving=dict(wheel=dict(bronze='Bronze')), poses=lambda M, J: dict(wheel=still(J['wheel'])),
+        water=[dict(level=-.5, x=[-99, 47], dry=-50.), dict(level=-17., x=[47, 146.5], dry=-50.), dict(level=-21., x=[146.5, 999], dry=-50.)],
+        marks=lambda M, J: dict(wheel=J['wheel'], bells=[b[:3] for b in J['bells']], pool=[0, 0, 0]), extra=lambda J: dict(levels=J['lv'], bellRadius=[b[2] for b in J['bells']]),
+        veins=[dict(ore='Sapphire', way='street', n=4, zone=2, reach=40), dict(ore='Sapphire', way='west_stair', n=2, zone=2, reach=40, step=20), dict(ore='Sapphire', way='north_stair', n=3, zone=3, reach=40, step=20)]),
+    'emerald': dict(dir='em', module='em', site='EmeraldCave', day=[([51, -15, 4], [67.5, -6.9, -31.6], 24, 1.2)], rock=.36, look=dict(rock=[96, 100, 86], floor=[84, 78, 62], mist=[16, 30, 22], timber=[148, 116, 86], old=[96, 82, 68]),
+        things={**TIMBER, 'root': ALL('Root', .34, bark((112, 78, 58), (72, 92, 44))), 'tree': ALL('Root', .5, bark((120, 92, 70), (78, 96, 48))), 'gem': [('Crystal', None, 'flat', glass((30, 40, 30), (52, 186, 96)))], 'leaf': [('Foliage', leafs(.25), 1., None)], 'wake': ALL('FoliageGlow')},
+        moving=dict(arm=dict(root='Root')), links=dict(arm=('arm', 16)), poses=lambda M, J: {f'arm{i+1:02d}': still([0, 0, 0]) for i in range(16)}, marks=lambda M, J: dict(hole=J['hole'][:3], bowl=J['bowl'], ripe=J['ripe'], arm=J['arm']),
+        veins=[dict(ore='Emerald', way='root_stair', n=3, clear=2.6, zone=1, reach=12, hang=1), dict(ore='Emerald', way='mouth', n=2, zone=2, reach=50, step=30), dict(ore='Emerald', way='bridge', n=3, zone=2, reach=50, step=40)]),
+    'ruby': dict(dir='ru', module='ru', site='RubyCave', day=[([10, 8, 128], [0, 0, 60], 70, 1.2), ([-30, 30, 125], [20, -10, 20], 60, .8)], also=['out/tower.npz'], rock=.20, look=dict(rock=[132, 84, 74], floor=[122, 84, 72], mist=[40, 22, 20], timber=[148, 116, 86], old=[96, 82, 68]),
+        things={**TIMBER, 'gem': [('Crystal', None, 'flat', glass((60, 16, 20), (206, 28, 48)))]},
+        moving=dict(crane={}, hook={}, great=dict(gem='CrystalGlow'), vein=dict(gem='Crystal')), make=lambda M: dict(skip=skip(M)), rides=ruby_ride, climb=lambda M, ray: [([8.1 * np.cos(M.LA), 8.1 * np.sin(M.LA), 88.2], 17.5)],
+        poses=lambda M, J: dict(crane=still([0, 0, 0], _r(2, float(M.an(M.G0)))), hook=still([float(M.rt(58.)) + 7.5, 0, 0]), great=still([0, 0, 0]), vein=still([0, 0, 0]), skip=still([0, 0, 0])),
+        marks=lambda M, J: dict(great=J['gb'], vein=J['vein'], hand=J['hand'][:3]),
+        veins=[dict(ore='Ruby', way='foot', n=3, zone=1, reach=60, step=4), dict(ore='Ruby', way='ledge', n=5, clear=2.4, zone=2, reach=9, hang=1, gap=8), dict(ore='Ruby', way='ledge2', n=3, clear=2.4, zone=3, reach=9, hang=1)]),
+    'coal': dict(dir='coal', module='coal', site='CoalCave', rock=.30, paint=coalpaint, look=dict(rock=[104, 98, 96], floor=[104, 92, 80], mist=[24, 22, 26], timber=[148, 116, 86], old=[96, 82, 68]),
+        things={**TIMBER, 'stone': FLAT('Brick'), 'coal': ALL('CoalLump', .6), 'ore': ALL('GreatSeam', .7, lumps((150, 172, 178))),
+                'mush': [('MushStem', lambda c, t, u: t[:, 0] < .3, .5, lambda a, b, d, e, noise: np.array([.40, .50, .43]) * (.6 + .5 * noise(a * [1, 1, .3], 2.))[:, None]), ('MushGill', GILL, 1., lambda a, b, d, e, noise: np.ones((len(a), 3))),
+                         ('MushCap', lambda c, t, u: t[:, 0] > 1.5, 1., lambda a, b, d, e, noise: np.array([.10, .17, .15]) + np.array([.18, .28, .22]) * ss(.62, .72, noise(a, 1.9, 4))[:, None])]},
+        moving=dict(cage={}, wheel={}, grate={}), make=lambda M: dict(wall=wall([79.6, 27.4, M.Z2 - .4], .85, 4.4, 8.6, 6), wall2=wall([31.6, 47.6, M.Z3 - .8], -1.33, 3.6, 7.4, 9)), own=('CoalFace', coalface), climb=coal_climb, water=[],
+        poses=lambda M, J: dict(cage=still([0, 0, 0]), wheel=still([0, 0, 32.2]), wall=still([0, 0, 0]), wall2=still([0, 0, 0]), grate=[(0, J['grate'], I3)] + [(1.4 * u, np.array(J['grate']) + [-3 * (1 - np.cos(1.75 * u)), 0, 3 * np.sin(1.75 * u)], _r(1, -1.75 * u)) for u in (.25, .5, .75, 1.)]),
+        rides=lambda M, J: dict(cage=dict(piece='cage', stops=dict(head=0, day=1, steps=2, workings=3), path=[[0, 0, 0], [0, M.Z1, 0], [0, M.Z2, 0], [0, M.Z3, 0]])),
+        marks=lambda M, J: dict(cage=[0, 0, 0], wheel=[0, 0, 32.2], grate=J['grate'], furnace=J['fu'], anvil=J['anvil'], wall=J['plug'], pool=J['pool'], seam=J['seam'], hole=J['hole'], caps=[m['p'] for m in J['mush'] if not m['s']], floors=[[0, 0, M.Z1], [0, 0, M.Z2], [0, 0, M.Z3]]), extra=lambda J: dict(capRadius=[m['r'] for m in J['mush'] if not m['s']]),
+        veins=[dict(ore='Coal', way='hall', n=8, zone=1, reach=46, step=4, part=(.3, 1)), dict(ore='Coal', way='down', n=3, clear=3.9, zone=2, reach=30, step=5), dict(ore='Coal', way='work', n=5, clear=3.9, zone=2, reach=30, gap=8), dict(ore='Iron', way='work', n=2, clear=3.9, zone=2, reach=30, gap=7), dict(ore='ColdIron', way='quiet', n=5, zone=3, reach=70, step=7), dict(ore='Coal', way='down', n=3, clear=2.6, zone=3, reach=9, part=(.5, 1), hang=1)]),
+}

@@ -682,10 +682,16 @@ local function applyCave(inCave)
 		saved = nil
 	end
 end
+-- [ElysiumMines] a refined mine brings its own light (MineView)
+local function oldCave()
+	local id = player:GetAttribute("InCave")
+	local refined = workspace:FindFirstChild("Mines")
+	return id ~= nil and not (refined and refined:FindFirstChild(id))
+end
 player:GetAttributeChangedSignal("InCave"):Connect(function()
-	applyCave(player:GetAttribute("InCave") ~= nil)
+	applyCave(oldCave())
 end)
-applyCave(player:GetAttribute("InCave") ~= nil)
+applyCave(oldCave())
 
 -- veins already worked out when you (re)joined this server
 task.spawn(function()

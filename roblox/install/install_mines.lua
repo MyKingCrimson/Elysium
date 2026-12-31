@@ -1,0 +1,1729 @@
+-- Elysium mines, step 1: the code of the seven refined mines. Run in Studio (Edit mode). Safe to run again. One undo step.
+-- Then run install_mines_data.lua, and arrange_mines.lua once the models are imported.
+-- Without models in ServerStorage.MineModels nothing changes in the game: every mine stays the old cave until its model is there.
+-- Changes four older scripts at marked places, all or nothing. To undo everything: set UNDO = true and run again.
+local UNDO = false
+local FILES = {
+	{ "ReplicatedStorage", "ModuleScript", "MineConfig", [====[
+-- Purpose: every number and every working thing of the seven mines (lifts, gates, bridges, water, light).
+-- Dependencies: none. Places are studs from the mouth of each mine, y up, the same as in Data/<Site>.
+-- Public: a table. Levels, pickaxes, gifts and times marked PROPOSED wait for the owner.
+
+local G = {}
+
+-- Where a mine stands. Until the map gives it a mouth, a mine lies in the old deep grid behind the old entrance.
+-- The map gives a mouth by putting a part named "<Site>Mouth" into ElysiumMap.Locations (its front looks out of the mine),
+-- or by a line here: LeadCave = { x, y, z, quarter turns }. Places snap to 4 studs and quarter turns, the grain of the ground.
+G.Places = {}
+G.Deep = -470 -- nothing in the grid may lie lower: Workspace.FallenPartsDestroyHeight is -500
+G.Below = -260 -- the usual height there
+
+G.Tick = 0.5 -- seconds between looks at who is in which mine
+G.Near = 260 -- studs round a mine at which its lights and movements wake up on a player's machine
+G.Clear = 34 -- a thing closes again only when nobody is this near
+G.Ask = 11 -- studs from which a thing can be used
+G.CallGap = 0.6 -- seconds between two uses by one player
+
+-- what every surface is made of. `own` is a MaterialVariant of that name if the uploads are in, else the plain material.
+-- colour: a key of the mine's look, or a colour; the model's own shade is multiplied with it
+G.Surfaces = {
+	Rock = { material = "Rock", own = "MineRock", colour = "rock", solid = "exact", fine = true },
+	Floor = { material = "Ground", own = "MineFloor", colour = "floor", solid = "exact", fine = true },
+	Land = { material = "Rock", own = "MineRock", colour = "rock", solid = "exact", fine = true },
+	CoalFace = { material = "Slate", own = "MineRock", colour = { 58, 56, 60 }, shine = 0.06, solid = "exact", fine = true },
+	Timber = { material = "Wood", own = "MineTimber", colour = "timber", solid = "exact" },
+	OldStone = { material = "Slate", own = "MineOldStone", colour = "old", solid = "exact" },
+	Stone = { material = "Slate", own = "MineOldStone", colour = "rock", solid = "exact" },
+	Brick = { material = "Brick", colour = { 122, 88, 74 }, solid = "exact" },
+	Bark = { material = "Wood", colour = { 186, 178, 164 }, solid = "hull" },
+	Root = { material = "Wood", colour = { 255, 255, 255 }, solid = "exact" },
+	Crystal = { material = "Glass", colour = { 255, 255, 255 }, shine = 0.12, solid = "exact" },
+	CrystalGlow = { material = "Glass", colour = { 255, 255, 255 }, shine = 0.16, solid = "exact" },
+	Heart = { material = "Neon", colour = { 232, 150, 120 }, solid = "none" },
+	Bronze = { material = "Metal", colour = { 128, 104, 66 }, shine = 0.1, solid = "exact" },
+	Iron = { material = "Metal", colour = { 84, 80, 78 }, shine = 0.05, solid = "none" },
+	Rope = { material = "Fabric", colour = { 116, 94, 64 }, solid = "none" },
+	CoalLump = { material = "Slate", colour = { 52, 50, 54 }, shine = 0.06, solid = "none" },
+	LeadBar = { material = "Metal", colour = { 116, 122, 134 }, solid = "hull" },
+	CopperOre = { material = "Metal", colour = { 255, 255, 255 }, shine = 0.05, solid = "none" },
+	LeadOre = { material = "Metal", colour = { 255, 255, 255 }, shine = 0.05, solid = "none" },
+	SilverOre = { material = "Metal", colour = { 255, 255, 255 }, shine = 0.12, solid = "none" },
+	silver = { material = "Metal", colour = { 176, 186, 200 }, shine = 0.12, solid = "none" },
+	GreatSeam = { material = "Metal", colour = { 255, 255, 255 }, shine = 0.22, solid = "exact" },
+	Foliage = { material = "Grass", colour = { 82, 104, 52 }, solid = "none" },
+	FoliageGlow = { material = "Grass", colour = { 96, 158, 74 }, solid = "none" },
+	MushStem = { material = "Sand", colour = { 255, 255, 255 }, solid = "hull" },
+	MushCap = { material = "Sand", colour = { 255, 255, 255 }, solid = "none" },
+	MushGill = { material = "Neon", colour = { 62, 128, 104 }, solid = "none" },
+}
+
+-- inside light. The mist is the mine's own (Data.look.mist); these say how strong everything is
+G.Light = {
+	Blend = 60, -- studs of way from the mouth over which day turns into mine
+	Ambient = 1.15, Outdoor = 1.0, Brightness = 0, Exposure = 0.35, Density = 0.36, Haze = 0.6, -- PROPOSED until seen in Studio
+	Lamp = { colour = { 255, 190, 120 }, range = 30, power = 1.5, flicker = 0.12 },
+	Hand = { colour = { 255, 190, 120 }, range = 22, power = 0.9 }, -- the player's own small lamp, on in the dark
+	Pool = { [0] = 4, [1] = 8, [2] = 14, [3] = 22 }, -- lamps burning at once, by quality
+	Sight = 150, -- a lamp farther than this never burns
+}
+
+G.Ride = { speed = 16, empty = 34, ramp = 6, wait = 1.2 }
+
+--[[ A work is a thing that people move.
+  pieces  moving pieces of the model (Data.poses holds how each one goes); parts: still parts of the model that come and go with it
+  solid   "shut": only while closed; "moved": before and after; "open": only when open; "never"
+  ask     where the opener stands, what the button says, how long it is held; near: the button on the other side of a shortcut
+  open    seconds it stays open (nil: until the server ends); saved: remembered for the player who opened it
+  water   true: the mine's water sinks while it is open
+  gift    ore for the one who does it; once: only one time in a life
+  safe    where people are put who stand under it when it comes down (within `under` studs) ]]
+G.Mines = {
+	HearthholmDelve = {
+		works = {
+			{ id = "pump", ask = { 13, -53.4, -27 }, text = "Work the pump", thing = "Old pump", hold = 3, open = 600, water = true, pieces = {}, swing = "pump" },
+		},
+		rides = {
+			bucket = { thing = "Ore bucket", wheel = "wheel", far = "wharf", floor = { 4.0, 4.0, -4.0 }, rail = 2.6,
+				stops = { ledge = { at = { -2.5, 3, -18.5 }, name = "the ledge" }, wharf = { at = { 7, -53, -21 }, name = "the wharf" } } },
+		},
+	},
+	LeadCave = {
+		works = {
+			{ id = "prop", pieces = { "prop" }, solid = "moved", ask = { 101.6, -3.4, -6 }, text = "Set the prop", thing = "Sagging roof", hold = 2, open = 900 },
+			{ id = "last", pieces = { "lastA", "lastB", "@roof" }, solid = "moved", ask = { 139.9, -4, -3.2 }, text = "Cut the last pillar", thing = "The last pillar", hold = 3,
+				need = { tier = 2, level = 15 }, open = 1200, under = 24, at = { 143, -7.8, -4 }, safe = { 156, -5, 3.4 }, shake = true }, -- PROPOSED level
+			{ id = "oldfall", pieces = { "@old" }, solid = "shut", ask = { 4.8, 0.6, 43 }, near = { 2, 3, 29 }, text = "Dig through", thing = "Old fall", hold = 3, open = 300, saved = true },
+		},
+	},
+	AmethystCave = {
+		works = {
+			{ id = "bridge", pieces = { "bridge" }, solid = "moved", note = 8, open = 420 },
+			{ id = "heart", pieces = { "@petals" }, solid = "never", tune = true, open = 240, gift = { "Amethyst", 3 }, chord = true },
+			{ id = "plug", pieces = { "@plug" }, solid = "shut", ask = { 156, 27.6, -1 }, near = { 172, 33, 3 }, text = "Strike the thin wall", thing = "Daylight behind the stone", hold = 1.5,
+				need = { tier = 1 }, open = 300, saved = true },
+		},
+		-- the stone answers: a step carries for `hold` seconds after its note, else it sinks under whoever stands on it
+		notes = { cross = 7, hold = 45, sink = 7, down = 1.6, back = 5, tune = { 9, 15 }, pitch = { 0.5, 0.56, 0.63, 0.67, 0.75, 0.84, 0.94 } },
+	},
+	SapphireCave = {
+		works = {
+			{ id = "sluice", pieces = {}, ask = { 172.6, -16.6, -1.2 }, text = "Turn the sluice wheel", thing = "Sluice wheel", hold = 3, open = 420, water = true, swing = "wheel" },
+		},
+	},
+	EmeraldCave = {
+		works = {
+			{ id = "ripe", pieces = {}, ask = { 67.5, -30.6, 8.4 }, text = "Take it", thing = "The one that woke", hold = 1, open = 1, gift = { "Emerald", 2 }, once = true, saved = true, need = { level = 55 } }, -- PROPOSED level
+			{ id = "bowl", pieces = { "@arm" }, grow = 0.42, solid = "open", parts = { "FoliageGlow" }, ask = { 96.6, -37, -1.8 }, text = "Tip the bowl", thing = "Bowl of old sap", hold = 2, open = 900 },
+		},
+	},
+	RubyCave = {
+		works = {
+			{ id = "great", pieces = { "great" }, vanish = true, solid = "shut", ask = { -1.6, 106.6, 1 }, text = "Strike it loose", thing = "The great ruby", hold = 3, need = { tier = 4, level = 65 },
+				open = 1800, gift = { "Ruby", 3 }, red = true }, -- PROPOSED level
+		},
+		rides = {
+			crane = { thing = "Crane", hook = "hook", hang = 9, arm = "crane", floor = { 5.4, 5.4, 0 }, rail = 2.2,
+				stops = { gap = { name = "the gap" }, far = { name = "the far side of the gap" }, crown = { name = "the crown" }, foot = { name = "the foot of the tower" } } },
+		},
+	},
+	CoalCave = {
+		works = {
+			{ id = "wall", pieces = { "wall" }, vanish = true, solid = "shut", ask = { 78, -186.6, -25.6 }, text = "Break the wall", thing = "Walled up hole", hold = 3, need = { tier = 3, level = 35 }, open = 600 },
+			{ id = "wall2", pieces = { "wall2" }, vanish = true, solid = "shut", ask = { 31, -246.6, -51 }, text = "Break the wall", thing = "Fallen stones", hold = 4, need = { tier = 4, level = 65 }, open = 600 },
+			{ id = "grate", pieces = { "grate" }, solid = "shut", ask = { 28, -195, 12 }, near = { 32.5, -187, 12 }, text = "Lift the grate", thing = "Iron grate", hold = 1, open = 20, saved = true },
+		},
+		rides = {
+			cage = { thing = "The lift", wheel = "wheel", floor = { 9.4, 9.4, 0 }, rail = 4.4, gate = 1,
+				far = "workings", farOnly = true, -- the lift stops at the Old Workings only for those who once took it from there
+				stops = { head = { at = { -7.6, 3, 0 }, name = "the yard" }, day = { at = { 7.6, -35, 0 }, name = "the Day Level" }, steps = { at = { 7.6, -187, 0 }, name = "the Black Steps" },
+					workings = { at = { 0, -247, -7.8 }, name = "the Old Workings" } } },
+		},
+		pools = { { at = { 84, -396.2, 9 }, size = { 30, 20 } } },
+		-- the lowest hall: with the lamp out the eyes learn to see, and somebody looks back
+		quiet = { below = -300, learn = 6, exposure = 1.5, cap = { colour = { 92, 214, 170 }, range = 34, power = 1.1 }, seam = { at = { 118, -370, 4 }, colour = { 170, 214, 224 }, range = 46, power = 1.4 },
+			eyes = { { 107, -391.4, -14 }, { 62, -390.8, -22 }, { 40, -391.2, 24 }, { 92, -391, 30 }, { 18, -391.3, -4 }, { 74, -384, 36 } } },
+	},
+}
+
+G.LampKey = "L"
+G.LampPad = "DPadDown"
+
+-- which site already had a mining level or none stays as in CraftConfig; these ways in are open to everybody
+G.Inside = { CoalCave = { -9, 4, 0 } } -- where the old entrance lets people in, when it is not the start of the first way
+
+return G
+]====] },
+	{ "ReplicatedStorage", "ModuleScript", "MineRules", [====[
+--!strict
+-- Purpose: the sums and rules of the mines that need no world: is a point inside, who may open what, where a ride is, how a piece stands.
+-- Dependencies: none, so it is tested outside Studio (offline-tests).
+-- Public: inside, bounds, canOpen, rideTime, rideAt, along, pathLength, slab, frameAt, tune
+
+export type Box = { number } -- x, y, z, size x, size y, size z (corner first)
+export type Work = {
+	id: string, pieces: { string }?, open: number?, saved: boolean?,
+	need: { tier: number?, level: number? }?, once: boolean?,
+}
+
+local R = {}
+
+-- boxes come as one flat list of numbers, six for each box
+function R.inside(flat: { number }, x: number, y: number, z: number): boolean
+	for i = 1, #flat, 6 do
+		local dx, dy, dz = x - flat[i], y - flat[i + 1], z - flat[i + 2]
+		if dx >= 0 and dy >= 0 and dz >= 0 and dx < flat[i + 3] and dy < flat[i + 4] and dz < flat[i + 5] then return true end
+	end
+	return false
+end
+
+function R.bounds(flat: { number }): ({ number }, { number })
+	local lo, hi = { math.huge, math.huge, math.huge }, { -math.huge, -math.huge, -math.huge }
+	for i = 1, #flat, 6 do
+		for k = 0, 2 do
+			lo[k + 1] = math.min(lo[k + 1], flat[i + k])
+			hi[k + 1] = math.max(hi[k + 1], flat[i + k] + flat[i + k + 3])
+		end
+	end
+	return lo, hi
+end
+
+-- side: "far" (where a shortcut is opened for the first time) or "near"
+function R.canOpen(work: Work, side: string, saved: boolean, level: number, tier: number): (boolean, string?)
+	if side == "near" and not saved then return false, "It is closed from the other side." end
+	if work.once and saved then return false, "You have taken yours. It will not give twice." end
+	local need = work.need
+	if need and not (saved and work.saved) then
+		if need.level and level < need.level then return false, ("You need Mining %d for this."):format(need.level) end
+		if need.tier and tier < need.tier then return false, tier == 0 and "You need a pickaxe for this." or "Your pickaxe is too soft for this." end
+	end
+	return true, nil
+end
+
+-- a ride speeds up, runs, slows down: seconds it takes, and how far along it is after t seconds
+function R.rideTime(length: number, speed: number, ramp: number): number
+	local d = speed * speed / ramp
+	if length < d then return 2 * math.sqrt(length / ramp) end
+	return length / speed + speed / ramp
+end
+
+function R.rideAt(t: number, length: number, speed: number, ramp: number): number
+	local whole = R.rideTime(length, speed, ramp)
+	if t <= 0 then return 0 elseif t >= whole then return length end
+	local up = math.min(speed / ramp, whole / 2)
+	if t < up then return ramp * t * t / 2 end
+	if t > whole - up then return length - ramp * (whole - t) ^ 2 / 2 end
+	return ramp * up * up / 2 + ramp * up * (t - up)
+end
+
+function R.pathLength(path: { { number } }, from: number, to: number): number
+	local s = 0
+	for i = from, to - 1 do
+		local a, b = path[i], path[i + 1]
+		s += math.sqrt((b[1] - a[1]) ^ 2 + (b[2] - a[2]) ^ 2 + (b[3] - a[3]) ^ 2)
+	end
+	return s
+end
+
+-- the place s studs after point `from` on the way to point `to` (either may be the larger)
+function R.along(path: { { number } }, from: number, to: number, s: number): (number, number, number)
+	local step = to >= from and 1 or -1
+	local i = from
+	while i ~= to do
+		local a, b = path[i], path[i + step]
+		local d = math.sqrt((b[1] - a[1]) ^ 2 + (b[2] - a[2]) ^ 2 + (b[3] - a[3]) ^ 2)
+		if s <= d and d > 0 then
+			local u = s / d
+			return a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u, a[3] + (b[3] - a[3]) * u
+		end
+		s -= d
+		i += step
+	end
+	local e = path[to]
+	return e[1], e[2], e[3]
+end
+
+-- the slice of a box between two heights: its lower edge and its height, or nothing
+function R.slab(y: number, h: number, low: number, high: number): (number?, number?)
+	local a, b = math.max(y, low), math.min(y + h, high)
+	if b - a < 0.05 then return nil, nil end
+	return a, b - a
+end
+
+-- between which two frames of a movement second t lies, and how far
+function R.frameAt(poses: { { number } }, t: number): (number, number, number)
+	local n = #poses
+	if t <= poses[1][1] then return 1, 1, 0 end
+	for i = 2, n do
+		if t < poses[i][1] then
+			return i - 1, i, (t - poses[i - 1][1]) / math.max(poses[i][1] - poses[i - 1][1], 1e-3)
+		end
+	end
+	return n, n, 0
+end
+
+-- a tune of n notes, every note once; roll(a, b) gives a whole number
+function R.tune(n: number, roll: (number, number) -> number): { number }
+	local out = {}
+	for i = 1, n do out[i] = i end
+	for i = n, 2, -1 do
+		local j = roll(1, i)
+		out[i], out[j] = out[j], out[i]
+	end
+	return out
+end
+
+return R
+]====] },
+	{ "ServerScriptService", "ModuleScript", "MinePlace", [====[
+--!strict
+-- Purpose: puts a mine into the world (model, hollow ground, water, ore, ladders) and knows who is inside which mine.
+-- Dependencies: MineConfig, MineRules, Data (ReplicatedStorage.Mines); models in ServerStorage.MineModels; CraftWorld calls build.
+-- Public: has(site), build(site, W, atPos?, rng) -> record?, watch(), siteAt(pos), records
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+
+local folder = ReplicatedStorage:WaitForChild("Mines")
+local G = require(folder:WaitForChild("MineConfig")) :: any
+local R = require(folder:WaitForChild("MineRules"))
+
+export type Record = {
+	site: string, data: any, model: Model, origin: CFrame, pieces: { [string]: Model }, level: number, under: boolean,
+	lo: Vector3, hi: Vector3, mouth: CFrame,
+}
+
+local P = {}
+P.records = {} :: { [string]: Record }
+
+local function models(): Instance?
+	return ServerStorage:FindFirstChild("MineModels")
+end
+
+function P.has(site: string): boolean
+	local m = models()
+	return m ~= nil and m:FindFirstChild(site) ~= nil and folder:FindFirstChild("Data") ~= nil and (folder :: any).Data:FindFirstChild(site) ~= nil
+end
+
+local function cframe(p: { number }): CFrame -- { second, x, y, z, nine numbers of the turning }
+	return CFrame.new(p[2], p[3], p[4], p[5], p[6], p[7], p[8], p[9], p[10], p[11], p[12], p[13])
+end
+P.cframe = cframe
+
+-- the mouth the map gave this mine, if any: snapped to the grain of the ground (4 studs, quarter turns)
+function P.placed(site: string, W: any): CFrame?
+	local cf: CFrame?
+	local map = workspace:FindFirstChild("ElysiumMap")
+	local places = map and map:FindFirstChild("Locations")
+	local mark = places and places:FindFirstChild(site .. "Mouth")
+	if mark and mark:IsA("BasePart") then
+		cf = mark.CFrame
+	elseif G.Places[site] then
+		local q = G.Places[site]
+		cf = CFrame.new(q[1], q[2], q[3]) * CFrame.Angles(0, (q[4] or 0) * math.pi / 2, 0)
+	end
+	if not cf then return nil end
+	local _, yaw = cf:ToOrientation()
+	local function snap(v: number): number return math.round(v / 4) * 4 end
+	return CFrame.new(snap(cf.X), snap(cf.Y), snap(cf.Z)) * CFrame.Angles(0, math.round(yaw / (math.pi / 2)) * math.pi / 2, 0)
+end
+
+local function fill(origin: CFrame, x: number, y: number, z: number, sx: number, sy: number, sz: number, what: Enum.Material)
+	workspace.Terrain:FillBlock(origin * CFrame.new(x + sx / 2, y + sy / 2, z + sz / 2), Vector3.new(sx, sy, sz), what)
+end
+
+-- fills or empties the water of one basin between two heights
+function P.water(rec: Record, basin: any, low: number, high: number, wet: boolean)
+	local b = basin.boxes
+	for i = 1, #b, 6 do
+		local y, h = R.slab(b[i + 1], b[i + 4], low, high)
+		if y and h then fill(rec.origin, b[i], y, b[i + 2], b[i + 3], h, b[i + 5], wet and Enum.Material.Water or Enum.Material.Air) end
+	end
+end
+
+function P.build(site: any, W: any, gridOrigin: Vector3?, rng: Random): Record?
+	local id = site.id
+	if not P.has(id) then return nil end
+	local data = require((folder :: any).Data[id]) :: any
+	local placed = P.placed(id, W)
+	local lo, hi = R.bounds(data.air)
+	local origin = placed
+	if not origin then
+		if not gridOrigin then return nil end
+		local y = math.max(G.Below, G.Deep - lo[2])
+		origin = CFrame.new(math.round(gridOrigin.X / 4) * 4, math.ceil(y / 4) * 4, math.round(gridOrigin.Z / 4) * 4)
+	end
+	local o = origin :: CFrame
+
+	-- the ground gives way before the model stands in it
+	if placed then
+		local a = data.air
+		for i = 1, #a, 6 do fill(o, a[i], a[i + 1], a[i + 2], a[i + 3], a[i + 4], a[i + 5], Enum.Material.Air) end
+	end
+
+	local model = ((models() :: Instance):FindFirstChild(id) :: Model):Clone()
+	model.WorldPivot = CFrame.identity
+	model:PivotTo(o)
+	model:SetAttribute("Site", id)
+	model:SetAttribute("Origin", o)
+	model:SetAttribute("Placed", placed ~= nil)
+	local pieces: { [string]: Model } = {}
+	local box = model:FindFirstChild("Pieces")
+	for _, p in ipairs(box and box:GetChildren() or {}) do
+		local poses = data.poses[p.Name]
+		if p:IsA("Model") and poses then
+			p:PivotTo(o * cframe(poses[1]))
+			pieces[p.Name] = p
+		end
+	end
+	local rec: Record = {
+		site = id, data = data, model = model, origin = o, pieces = pieces, level = 0, under = placed ~= nil,
+		lo = Vector3.new(lo[1], lo[2], lo[3]), hi = Vector3.new(hi[1], hi[2], hi[3]),
+		mouth = o * CFrame.new(data.mouth[1], data.mouth[2] + 3, data.mouth[3]),
+	}
+	for _, basin in ipairs(data.water) do P.water(rec, basin, -1e4, basin.level, true) end
+
+	-- ropes and rungs are climbed on hidden trusses
+	local ladders = Instance.new("Folder")
+	ladders.Name = "Ladders"
+	for _, c in ipairs(data.climb) do
+		local t = Instance.new("TrussPart")
+		local h = math.max(2, math.floor(c[4] / 2) * 2)
+		t.Size = Vector3.new(2, h, 2)
+		t.CFrame = o * CFrame.new(c[1], c[2] + h / 2, c[3])
+		t.Anchored, t.Transparency, t.CastShadow = true, 1, false
+		t.Parent = ladders
+	end
+	ladders.Parent = model
+
+	local home = workspace:FindFirstChild("Mines")
+	if not home then
+		home = Instance.new("Folder")
+		home.Name = "Mines"
+		home.Parent = workspace
+	end
+	model.Parent = home
+
+	for _, v in ipairs(data.veins) do
+		local at = Vector3.new(v.at[1], v.at[2] - (v.hang and 0 or 0.4), v.at[3])
+		local cf = o * CFrame.lookAt(at, at + Vector3.new(v.face[1], 0, v.face[2]))
+		W.makeVein(id, v.ore, rng:NextNumber() < W.activeShare and "active" or "static", v.zone, cf, rng, v.hang)
+	end
+	P.records[id] = rec
+	return rec
+end
+
+function P.localOf(rec: Record, pos: Vector3): Vector3
+	return rec.origin:PointToObjectSpace(pos)
+end
+
+-- the mine this point is in; in the deep grid everything round the model counts, there is nothing else there
+function P.siteAt(pos: Vector3): (string?, string?)
+	local near: string?
+	for id, rec in pairs(P.records) do
+		local q = rec.origin:PointToObjectSpace(pos)
+		local lo, hi = rec.lo, rec.hi
+		local away = math.max(lo.X - q.X, q.X - hi.X, lo.Y - q.Y, q.Y - hi.Y, lo.Z - q.Z, q.Z - hi.Z)
+		if away < G.Near then
+			near = id
+			if not rec.under then return id, id end
+			if away < 0 and R.inside(rec.data.air, q.X, q.Y, q.Z) then return id, id end
+		end
+	end
+	return nil, near
+end
+
+-- tells every player's machine which mine they are in (InCave) and which one is near enough to wake (NearMine)
+function P.watch()
+	local mine: { [Player]: string } = {}
+	Players.PlayerRemoving:Connect(function(p) mine[p] = nil end)
+	task.spawn(function()
+		while next(P.records) do
+			for _, player in ipairs(Players:GetPlayers()) do
+				local root = player.Character and player.Character.PrimaryPart
+				if root then
+					local id, near = P.siteAt(root.Position)
+					if player:GetAttribute("NearMine") ~= near then player:SetAttribute("NearMine", near) end
+					if id and mine[player] ~= id then
+						mine[player] = id
+						player:SetAttribute("InCave", id)
+					elseif not id and mine[player] then
+						if player:GetAttribute("InCave") == mine[player] then player:SetAttribute("InCave", nil) end
+						mine[player] = nil
+					end
+				end
+			end
+			task.wait(G.Tick)
+		end
+	end)
+end
+
+return P
+]====] },
+	{ "ServerScriptService", "ModuleScript", "MineWorks", [====[
+--!strict
+-- Purpose: everything people move in a mine: gates and shortcuts, bridges, falling roofs, water, lifts, the stones that answer.
+--   The server decides and holds the result; the movement in between is drawn by MineView on each player's machine.
+-- Dependencies: MineConfig, MineRules, MinePlace, CraftService (levels, pickaxes, saved flags, gifts).
+-- Public: start(S), state(site, id), force(site, id, open) for tests and the admin menu
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local SSS = game:GetService("ServerScriptService")
+
+local folder = ReplicatedStorage:WaitForChild("Mines")
+local G = require(folder:WaitForChild("MineConfig")) :: any
+local R = require(folder:WaitForChild("MineRules"))
+local P = require(SSS:WaitForChild("MinePlace")) :: any
+
+type Running = {
+	rec: any, work: any, node: Configuration, pieces: { string }, parts: { BasePart }, total: number,
+	open: boolean, busy: boolean, turn: number, solids: { BasePart },
+}
+
+local M = {}
+local S: any
+local works: { [string]: { [string]: Running } } = {}
+local lastUse: { [Player]: number } = {}
+local event: RemoteEvent
+
+local function rootOf(player: Player): BasePart?
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	return hum and hum.Health > 0 and char and char.PrimaryPart or nil
+end
+
+local function flags(player: Player): any
+	local k = S.data(player)
+	return k and k.book.flags
+end
+local function key(site: string, id: string): string return "mine_" .. site .. "_" .. id end
+
+local function tierOf(player: Player): number
+	local found = S.findPickaxe(player)
+	return found and found.pick.tier or 0
+end
+
+-- one use each time, from close by: the prompt's own distance is checked again, a client may lie about it
+local function allowed(player: Player, at: Vector3): boolean
+	local root = rootOf(player)
+	local now = os.clock()
+	if not root or (root.Position - at).Magnitude > G.Ask + 6 then return false end
+	if lastUse[player] and now - lastUse[player] < G.CallGap then return false end
+	lastUse[player] = now
+	return true
+end
+
+local function button(rec: any, at: { number }, text: string, thing: string, hold: number?, parent: Instance?): (ProximityPrompt, Vector3)
+	local p = Instance.new("Part")
+	p.Name = "Ask"
+	p.Size = Vector3.new(1, 1, 1)
+	p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.Transparency = true, false, false, false, 1
+	p.CFrame = rec.origin * CFrame.new(at[1], at[2], at[3])
+	local a = Instance.new("ProximityPrompt")
+	a.ActionText, a.ObjectText = text, thing
+	a.HoldDuration = hold or 0
+	a.MaxActivationDistance = G.Ask
+	a.RequiresLineOfSight = false
+	a.Parent = p
+	p.Parent = parent or rec.model
+	return a, p.Position
+end
+
+local function nobodyNear(at: Vector3): boolean
+	for _, player in ipairs(Players:GetPlayers()) do
+		local root = rootOf(player)
+		if root and (root.Position - at).Magnitude < G.Clear then return false end
+	end
+	return true
+end
+
+---------------------------------------------------------------------------
+-- Works
+---------------------------------------------------------------------------
+local function solid(run: Running, state: string)
+	local rule = run.work.solid or "never"
+	local on = rule == "moved" and state ~= "moving" or rule == "shut" and state == "shut" or rule == "open" and state == "open"
+	for _, p in ipairs(run.solids) do p.CanCollide = on end
+	for _, p in ipairs(run.parts) do p.CanCollide = false end
+end
+
+local function stand(run: Running, last: boolean)
+	for _, name in ipairs(run.pieces) do
+		local piece, poses = run.rec.pieces[name], run.rec.data.poses[name]
+		if piece then piece:PivotTo(run.rec.origin * P.cframe(last and poses[#poses] or poses[1])) end
+	end
+end
+
+local function shown(run: Running, open: boolean)
+	-- a thing that is broken away is gone while open; a thing that grows is there only while open
+	local hide = run.work.vanish and open or run.work.grow and not open
+	if run.work.vanish or run.work.grow then
+		for _, p in ipairs(run.solids) do p.Transparency = hide and 1 or p:GetAttribute("Clear") or 0 end
+	end
+	for _, p in ipairs(run.parts) do p.Transparency = open and 0 or 1 end
+end
+
+local function move(run: Running, open: boolean)
+	run.turn += 1
+	local mine = run.turn
+	run.open, run.busy = open, true
+	solid(run, "moving")
+	local w = run.work
+	local center = run.rec.origin * CFrame.new(unpack((w.at or w.ask or run.rec.data.marks.heart or { 0, 0, 0 }) :: { number }))
+	run.node:SetAttribute("At", workspace:GetServerTimeNow())
+	run.node:SetAttribute("Open", open)
+	task.delay(run.total, function()
+		if run.turn ~= mine then return end
+		-- whoever stands where something heavy lands is put aside, never crushed
+		if open and w.under and w.safe then
+			local safe = run.rec.origin * CFrame.new(w.safe[1], w.safe[2], w.safe[3])
+			for _, player in ipairs(Players:GetPlayers()) do
+				local root = rootOf(player)
+				if root and (root.Position - center.Position).Magnitude < w.under and player.Character then player.Character:PivotTo(safe) end
+			end
+		end
+		stand(run, open)
+		shown(run, open)
+		solid(run, open and "open" or "shut")
+		run.busy = false
+	end)
+	if w.water then
+		task.spawn(function()
+			local steps = 24
+			for i = 1, steps do
+				task.wait(1)
+				if run.turn ~= mine then return end
+				for _, basin in ipairs(run.rec.data.water) do
+					if basin.dry then
+						local d = basin.level - basin.dry
+						if open then
+							P.water(run.rec, basin, basin.level - d * i / steps, basin.level - d * (i - 1) / steps, false)
+						else
+							P.water(run.rec, basin, basin.dry + d * (i - 1) / steps, basin.dry + d * i / steps, true)
+						end
+					end
+				end
+			end
+		end)
+	end
+	if open and w.open then
+		task.delay(w.open + run.total, function()
+			while run.turn == mine and not nobodyNear(center.Position) do task.wait(3) end
+			if run.turn == mine then move(run, false) end
+		end)
+	end
+end
+
+local function give(player: Player, run: Running)
+	local gift = run.work.gift
+	if not gift then return end
+	local left = S.add(player, "Ore_" .. gift[1], gift[2])
+	if left and left > 0 then S.notify(player, "Your pack is full. Some of it stays behind.") end
+	S.save(player)
+end
+
+local function use(run: Running, player: Player, side: string)
+	if run.busy then return end
+	local w, id = run.work, key(run.rec.site, run.work.id)
+	local f = flags(player)
+	if not f then return end
+	local saved = f[id] == true
+	local ok, why = R.canOpen(w, side, saved, S.level(player, "Mining"), w.need and w.need.tier and tierOf(player) or 0)
+	if not ok then
+		S.notify(player, why)
+		return
+	end
+	if run.open then return end
+	if w.saved and not saved then
+		f[id] = true
+		if not w.once then S.notify(player, "This way stays open for you.") end
+	end
+	move(run, true)
+	give(player, run)
+end
+
+local function names(rec: any, list: { string }): { string }
+	local out = {}
+	for _, n in ipairs(list) do
+		if n:sub(1, 1) == "@" then
+			for _, m in ipairs(rec.data.groups[n:sub(2)] or {}) do table.insert(out, m) end
+		else
+			table.insert(out, n)
+		end
+	end
+	return out
+end
+
+local function addWork(rec: any, w: any, home: Instance): Running
+	local node = Instance.new("Configuration")
+	node.Name = w.id
+	node:SetAttribute("Open", false)
+	local run: Running = { rec = rec, work = w, node = node, pieces = names(rec, w.pieces), parts = {}, total = 0.6, open = false, busy = false, turn = 0, solids = {} }
+	for _, name in ipairs(run.pieces) do
+		local poses, piece = rec.data.poses[name], rec.pieces[name]
+		if poses then run.total = math.max(run.total, poses[#poses][1]) end
+		if piece then
+			for _, p in ipairs(piece:GetDescendants()) do
+				if p:IsA("BasePart") then
+					if p.Transparency > 0 then p:SetAttribute("Clear", p.Transparency) end
+					if p:GetAttribute("Solid") then table.insert(run.solids, p) elseif w.vanish or w.grow then table.insert(run.solids, p) end
+				end
+			end
+		end
+	end
+	if w.grow then run.total = w.grow * #run.pieces + 1.2 end
+	if w.water then run.total = math.max(run.total, 3) end
+	for _, prefix in ipairs(w.parts or {}) do
+		for _, p in ipairs(rec.model:GetDescendants()) do
+			if p:IsA("BasePart") and p.Name:sub(1, #prefix) == prefix then table.insert(run.parts, p) end
+		end
+	end
+	if w.ask then
+		local a, at = button(rec, w.ask, w.text, w.thing, w.hold)
+		a.Triggered:Connect(function(player) if allowed(player, at) then use(run, player, "far") end end)
+	end
+	if w.near then
+		local a, at = button(rec, w.near, w.text, w.thing, w.hold)
+		a.Triggered:Connect(function(player) if allowed(player, at) then use(run, player, "near") end end)
+	end
+	shown(run, false)
+	solid(run, "shut")
+	node.Parent = home
+	return run
+end
+
+---------------------------------------------------------------------------
+-- Rides: a floor that really moves, so people stand on it
+---------------------------------------------------------------------------
+local function addRide(rec: any, id: string, r: any)
+	local way = rec.data.rides[id]
+	local piece: Model = rec.pieces[way.piece]
+	if not (way and piece) then return end
+	local path, stops = way.path, way.stops
+	local order = {}
+	for name, i in pairs(stops) do table.insert(order, { name = name, i = i }) end
+	table.sort(order, function(a, b) return a.i < b.i end)
+
+	-- floor and rails are plain boxes: the model itself never collides
+	local fw, fd, fy = r.floor[1], r.floor[2], r.floor[3]
+	local body = Instance.new("Model")
+	body.Name = "Ride_" .. id
+	local function plate(size: Vector3, at: CFrame): BasePart
+		local p = Instance.new("Part")
+		p.Size, p.Transparency, p.CanTouch, p.CastShadow = size, 1, false, false
+		p.CFrame = at
+		p.CustomPhysicalProperties = PhysicalProperties.new(4, 0.9, 0, 5, 1)
+		p.Parent = body
+		return p
+	end
+	local start = path[1]
+	local base = rec.origin * CFrame.new(start[1], start[2], start[3])
+	local floor = plate(Vector3.new(fw, 0.8, fd), base * CFrame.new(0, fy - 0.42, 0))
+	floor.Name = "Floor"
+	for _, s in ipairs({ { fw / 2, 0, 0.3, fd }, { -fw / 2, 0, 0.3, fd }, { 0, fd / 2, fw, 0.3 }, { 0, -fd / 2, fw, 0.3 } }) do
+		if r.gate and s[1] ~= 0 then continue end -- the open sides of the cage, where people step in and out
+		plate(Vector3.new(s[3], r.rail, s[4]), base * CFrame.new(s[1], fy + r.rail / 2, s[2]))
+	end
+	local function hang(model: Model, at: CFrame)
+		model:PivotTo(at)
+		for _, p in ipairs(model:GetDescendants()) do
+			if p:IsA("BasePart") then
+				p.CanCollide, p.Massless = false, true
+				p.Parent = body
+			end
+		end
+		model:Destroy()
+	end
+	hang(piece, base)
+	if r.hook and rec.pieces[r.hook] then hang(rec.pieces[r.hook], base * CFrame.new(0, r.hang, 0)) end
+	for _, p in ipairs(body:GetChildren()) do
+		if p:IsA("BasePart") and p ~= floor then
+			local w = Instance.new("WeldConstraint")
+			w.Part0, w.Part1, w.Parent = floor, p, floor
+			p.Anchored = false
+		end
+	end
+	local hold = Instance.new("Attachment")
+	hold.Position = Vector3.new(0, 0.42 - fy, 0)
+	hold.Parent = floor
+	local pos = Instance.new("AlignPosition")
+	pos.Mode, pos.Attachment0 = Enum.PositionAlignmentMode.OneAttachment, hold
+	pos.MaxForce, pos.MaxVelocity, pos.Responsiveness = math.huge, 80, 60
+	pos.Position = base.Position
+	pos.Parent = floor
+	local turn = Instance.new("AlignOrientation")
+	turn.Mode, turn.Attachment0 = Enum.OrientationAlignmentMode.OneAttachment, hold
+	turn.RigidityEnabled, turn.CFrame = true, base.Rotation
+	turn.Parent = floor
+	floor.Anchored = true
+	body.PrimaryPart = floor
+	body:SetAttribute("Ride", id)
+	body.Parent = rec.model
+
+	local counter: Model? = way.counter and rec.pieces[way.counter] or nil
+	local here, busy = 1, false
+	local function open(player: Player, i: number): boolean -- may this player go to stop i
+		if not r.farOnly or order[i].name ~= r.far then return true end
+		local f = flags(player)
+		return f ~= nil and f[key(rec.site, id)] == true
+	end
+	local function aboard(): boolean
+		for _, player in ipairs(Players:GetPlayers()) do
+			local root = rootOf(player)
+			if root then
+				local q = floor.CFrame:PointToObjectSpace(root.Position)
+				if math.abs(q.X) < fw / 2 + 1 and math.abs(q.Z) < fd / 2 + 1 and q.Y > 0 and q.Y < 8 then return true end
+			end
+		end
+		return false
+	end
+	local function go(i: number)
+		if busy or i == here or not order[i] then return end
+		busy = true
+		body:SetAttribute("Moving", true)
+		local from, to = order[here].i, order[i].i
+		local length = R.pathLength(path, math.min(from, to), math.max(from, to))
+		local speed = aboard() and G.Ride.speed or G.Ride.empty
+		task.wait(G.Ride.wait)
+		floor.Anchored = false
+		if floor:CanSetNetworkOwnership() then floor:SetNetworkOwner(nil) end
+		local t, whole = 0, R.rideTime(length, speed, G.Ride.ramp)
+		local first, last = path[from], path[to]
+		while t < whole do
+			t += RunService.Heartbeat:Wait()
+			local s = R.rideAt(t, length, speed, G.Ride.ramp)
+			local x, y, z = R.along(path, from, to, s)
+			pos.Position = rec.origin * Vector3.new(x, y, z)
+		end
+		local goal = rec.origin * Vector3.new(last[1], last[2], last[3])
+		local late = 0
+		while late < 4 and (hold.WorldPosition - goal).Magnitude > 0.08 do late += RunService.Heartbeat:Wait() end
+		floor.Anchored = true
+		body:PivotTo(CFrame.new(goal) * base.Rotation * CFrame.new(0, fy - 0.42, 0))
+		if counter then -- the other bucket has gone the other way; machines near it drew it moving
+			local c = rec.data.poses[way.counter][1]
+			counter:PivotTo(rec.origin * CFrame.new(c[2], c[3] + (first[2] - last[2]) * (i > here and 1 or 0), c[4]))
+		end
+		here, busy = i, false
+		body:SetAttribute("Moving", false)
+	end
+	body:SetAttribute("Moving", false)
+
+	local function ride(step: number)
+		return function(player: Player)
+			if busy or not allowed(player, floor.Position) then return end
+			if r.far and not r.farOnly and order[here].name ~= r.far and not (flags(player) or {})[key(rec.site, id)] then
+				S.notify(player, "It is tied down below. Somebody has to free it from there.")
+				return
+			end
+			local i = here + step
+			while order[i] and not open(player, i) do i += step end
+			if not order[i] then
+				S.notify(player, step > 0 and "It goes no farther from here." or "This is the top.")
+				return
+			end
+			local f = flags(player)
+			if r.far and order[here].name == r.far and f and not f[key(rec.site, id)] then
+				f[key(rec.site, id)] = true
+				S.notify(player, "From now on it carries you from every side.")
+			end
+			go(i)
+		end
+	end
+	for _, q in ipairs({ { "On", 1, 1.2 }, { "Back", -1, -1.2 } }) do
+		local a = Instance.new("ProximityPrompt")
+		local hook = Instance.new("Attachment")
+		hook.Position = Vector3.new(q[3] :: number, 3.4, 0)
+		hook.Parent = floor
+		a.ActionText, a.ObjectText = q[1] == "On" and (path[#path][2] < path[1][2] and "Down" or "On") or (path[#path][2] < path[1][2] and "Up" or "Back"), r.thing
+		a.KeyboardKeyCode = q[1] == "On" and Enum.KeyCode.E or Enum.KeyCode.R
+		a.GamepadKeyCode = q[1] == "On" and Enum.KeyCode.ButtonX or Enum.KeyCode.ButtonY
+		a.Exclusivity = Enum.ProximityPromptExclusivity.AlwaysShow
+		a.UIOffset = Vector2.new(0, q[1] == "On" and 0 or 76)
+		a.MaxActivationDistance, a.RequiresLineOfSight = 5, false
+		a.Parent = hook
+		a.Triggered:Connect(ride(q[2] :: number))
+	end
+	for i, stop in ipairs(order) do
+		local info = r.stops[stop.name]
+		local w = path[stop.i]
+		local a, at = button(rec, info.at or { w[1], w[2] + 3, w[3] }, "Call it", r.thing, 0)
+		a.Triggered:Connect(function(player)
+			if busy or here == i or not allowed(player, at) then return end
+			if r.far and not r.farOnly and stop.name ~= r.far and not (flags(player) or {})[key(rec.site, id)] then
+				S.notify(player, "The other end is tied down below.")
+				return
+			end
+			go(i)
+		end)
+	end
+end
+
+---------------------------------------------------------------------------
+-- The stone that answers (Amethyst Cave)
+---------------------------------------------------------------------------
+local function addNotes(rec: any, n: any, runs: { [string]: Running })
+	local places = rec.data.marks.notes
+	local home = Instance.new("Configuration")
+	home.Name = "Notes"
+	home.Parent = rec.model
+	local held: { number } = {}
+	local tunes: { [Player]: { order: { number }, at: number } } = {}
+	local rng = Random.new()
+	Players.PlayerRemoving:Connect(function(p) tunes[p] = nil end)
+
+	local function struck(player: Player, i: number)
+		local good = true
+		if i <= n.cross then
+			held[i] = os.clock() + n.hold
+			home:SetAttribute("Held" .. i, workspace:GetServerTimeNow() + n.hold)
+		elseif i == n.tune[1] - 1 then
+			local run = runs.bridge
+			if run and not run.open and not run.busy then move(run, true) end
+		else
+			local t = tunes[player]
+			local k = i - n.tune[1] + 1
+			local run = runs.heart
+			if t and run and not run.open then
+				good = t.order[t.at] == k
+				t.at = good and t.at + 1 or 1
+				if t.at > #t.order then
+					tunes[player] = nil
+					move(run, true)
+					give(player, run)
+				elseif not good then
+					event:FireClient(player, "Tune", t.order)
+				end
+			end
+		end
+		event:FireAllClients("Note", rec.site, i, good)
+	end
+	for i, p in ipairs(places) do
+		local a, at = button(rec, { p[1], p[2] + 0.6, p[3] }, "Strike it", "Crystal", 0)
+		a.MaxActivationDistance = 8
+		a.Triggered:Connect(function(player) if allowed(player, at) then struck(player, i) end end)
+	end
+	-- the heart hums its tune to whoever comes up to it and has none yet
+	local heart = rec.data.marks.heart
+	local a, at = button(rec, { heart[1] - 6, heart[2] + 2.4, heart[3] }, "Listen", "The closed heart", 0.6)
+	a.Triggered:Connect(function(player)
+		if not allowed(player, at) or (runs.heart and runs.heart.open) then return end
+		local t = tunes[player]
+		if not t then
+			t = { order = R.tune(n.tune[2] - n.tune[1] + 1, function(x, y) return rng:NextInteger(x, y) end), at = 1 }
+			tunes[player] = t
+		end
+		t.at = 1
+		event:FireClient(player, "Tune", t.order)
+	end)
+
+	-- the seven tops: one that was not asked first sinks under whoever stands on it
+	local tops: { { parts: { BasePart }, rest: { CFrame }, at: Vector3, r: number, busy: boolean } } = {}
+	for i = 1, n.cross do
+		local name = ("Step%02d"):format(i)
+		local b = rec.data.steps[name]
+		local parts, rest = {}, {}
+		for _, p in ipairs(rec.model:GetDescendants()) do
+			if p:IsA("BasePart") and p.Name:sub(1, 6) == name then
+				table.insert(parts, p)
+				table.insert(rest, p.CFrame)
+			end
+		end
+		if b then table.insert(tops, { parts = parts, rest = rest, at = Vector3.new(b[1], b[2] + b[5] / 2, b[3]), r = math.min(b[4], b[6]) / 2 + 0.6, busy = false }) end
+	end
+	local function sink(i: number)
+		local top = tops[i]
+		top.busy = true
+		home:SetAttribute("Sink" .. i, workspace:GetServerTimeNow())
+		task.wait(n.down)
+		for k, p in ipairs(top.parts) do p.CFrame = top.rest[k] * CFrame.new(0, -n.sink, 0) end
+		task.wait(n.back)
+		for k, p in ipairs(top.parts) do p.CFrame = top.rest[k] end
+		top.busy = false
+	end
+	task.spawn(function()
+		while rec.model.Parent do
+			task.wait(0.25)
+			for _, player in ipairs(Players:GetPlayers()) do
+				local root = player:GetAttribute("InCave") == rec.site and rootOf(player)
+				if root then
+					local q = rec.origin:PointToObjectSpace(root.Position)
+					for i, top in ipairs(tops) do
+						local dx, dz = q.X - top.at.X, q.Z - top.at.Z
+						if not top.busy and (held[i] or 0) < os.clock() and dx * dx + dz * dz < top.r * top.r and q.Y > top.at.Y and q.Y < top.at.Y + 4.2 then
+							task.spawn(sink, i)
+						end
+					end
+				end
+			end
+		end
+	end)
+end
+
+---------------------------------------------------------------------------
+function M.start(service: any)
+	S = service
+	event = Instance.new("RemoteEvent")
+	event.Name = "MineEvent"
+	event.Parent = folder
+	Players.PlayerRemoving:Connect(function(p) lastUse[p] = nil end)
+	for id, rec in pairs(P.records) do
+		local cfg = G.Mines[id]
+		local ok, err = pcall(function()
+			local home = Instance.new("Folder")
+			home.Name = "Works"
+			home.Parent = rec.model
+			local runs: { [string]: Running } = {}
+			works[id] = runs
+			for _, w in ipairs(cfg.works or {}) do runs[w.id] = addWork(rec, w, home) end
+			for name, r in pairs(cfg.rides or {}) do addRide(rec, name, r) end
+			if cfg.notes then addNotes(rec, cfg.notes, runs) end
+		end)
+		if not ok then warn("[Mines] " .. id .. ": " .. tostring(err)) end
+	end
+	P.watch()
+	if next(P.records) then
+		local hook = Instance.new("BindableFunction")
+		hook.Name = "MineAdmin"
+		hook.OnInvoke = admin
+		hook.Parent = game:GetService("ServerStorage")
+	end
+end
+
+-- F2 menu: list, go, work, forget (the caller, AdminServer, has checked that the player is an admin)
+local function admin(player: Player?, op: string, args: any): any
+	if op == "list" then
+		local list = {}
+		for id in pairs(P.records) do
+			local w = {}
+			for _, q in ipairs(G.Mines[id].works or {}) do table.insert(w, { id = q.id, name = (q.thing or q.id):lower() }) end
+			table.insert(list, { id = id, name = (id:gsub("(%l)(%u)", "%1 %2")), works = w })
+		end
+		table.sort(list, function(a, b) return a.id < b.id end)
+		return { ok = true, list = list }
+	end
+	local rec = type(args.site) == "string" and P.records[args.site]
+	if not rec then return { ok = false, msg = "No such mine." } end
+	if op == "work" then
+		if not (works[args.site] and works[args.site][args.id]) then return { ok = false, msg = "No such thing in this mine." } end
+		M.force(args.site, args.id, args.open == true)
+		return { ok = true, msg = args.open and "It opens." or "It closes." }
+	end
+	if not player then return { ok = false, msg = "No player." } end
+	if op == "go" then
+		if not (player.Character and rootOf(player)) then return { ok = false, msg = "You have no character." } end
+		local q = args.deep and rec.data.way[#rec.data.way] or (G.Inside[args.site] or rec.data.mouth)
+		player.Character:PivotTo(rec.origin * CFrame.new(q[1], q[2] + 4, q[3]))
+		return { ok = true, msg = "There." }
+	elseif op == "forget" then
+		local f = flags(player)
+		for k in pairs(f or {}) do
+			if type(k) == "string" and k:sub(1, #args.site + 6) == "mine_" .. args.site .. "_" then f[k] = nil end
+		end
+		return { ok = true, msg = "Your shortcuts and gifts in this mine are forgotten." }
+	end
+	return { ok = false, msg = "Unknown request." }
+end
+
+function M.state(site: string, id: string): boolean?
+	local run = works[site] and works[site][id]
+	return run and run.open
+end
+
+function M.force(site: string, id: string, open: boolean)
+	local run = works[site] and works[site][id]
+	if run and run.open ~= open then move(run, open) end
+end
+
+return M
+]====] },
+	{ "StarterPlayerScripts", "LocalScript", "MineView", [====[
+--!strict
+-- Purpose: what a player sees of the mines: the light and mist of each one, lamps, day falling in, everything that moves, eyes that learn the dark.
+-- Dependencies: ReplicatedStorage.Mines (MineConfig, MineRules, Data, MineEvent); attributes NearMine and InCave set by MinePlace; Quality (0 to 3).
+-- Public: none. It sleeps while no mine is near, and gives the sky back when the player leaves.
+
+local ContextActionService = game:GetService("ContextActionService")
+local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local SoundService = game:GetService("SoundService")
+
+local folder = ReplicatedStorage:WaitForChild("Mines")
+local G = require(folder:WaitForChild("MineConfig")) :: any
+local R = require(folder:WaitForChild("MineRules"))
+local player = Players.LocalPlayer
+
+local function rgb(c: { number }): Color3 return Color3.fromRGB(c[1], c[2], c[3]) end
+local function quality(): number
+	local q = player:GetAttribute("Quality")
+	return type(q) == "number" and math.clamp(q, 0, 3) or 2
+end
+local function rootPart(): BasePart?
+	return player.Character and player.Character.PrimaryPart
+end
+
+type Moving = { pieces: { any }, parts: { any }, started: number, open: boolean, total: number, grow: number? }
+type View = {
+	site: string, data: any, cfg: any, model: Model, origin: CFrame, bin: { any }, home: Folder,
+	lamps: { Vector3 }, power: { number }, pool: { PointLight }, moving: { [any]: Moving },
+	quiet: any?, spin: { any },
+}
+local view: View? = nil
+
+---------------------------------------------------------------------------
+-- Light. While inside, the sky system is asked to keep its hands off (SkyOverride), as the older caves do
+---------------------------------------------------------------------------
+local saved: any = nil
+local depth, eyes = 0, 0 -- how deep in (0 to 1); how far the eyes have learned the dark (0 to 1)
+
+local function air(): Atmosphere? return Lighting:FindFirstChildOfClass("Atmosphere") end
+
+local function light(v: View?)
+	if not v or depth <= 0.001 then
+		if saved then
+			local s, a = saved, air()
+			saved = nil
+			Lighting.Ambient, Lighting.OutdoorAmbient, Lighting.Brightness = s.ambient, s.outdoor, s.brightness
+			Lighting.ExposureCompensation, Lighting.EnvironmentDiffuseScale, Lighting.EnvironmentSpecularScale = s.exposure, s.diffuse, s.specular
+			SoundService.AmbientReverb = s.reverb
+			if a and s.air then a.Density, a.Haze, a.Color, a.Decay, a.Glare = s.air[1], s.air[2], s.air[3], s.air[4], s.air[5] end
+			Lighting:SetAttribute("SkyOverride", nil)
+		end
+		return
+	end
+	local a = air()
+	if not saved then
+		saved = {
+			ambient = Lighting.Ambient, outdoor = Lighting.OutdoorAmbient, brightness = Lighting.Brightness, exposure = Lighting.ExposureCompensation,
+			diffuse = Lighting.EnvironmentDiffuseScale, specular = Lighting.EnvironmentSpecularScale, reverb = SoundService.AmbientReverb,
+			air = a and { a.Density, a.Haze, a.Color, a.Decay, a.Glare } or nil,
+		}
+		Lighting:SetAttribute("SkyOverride", true)
+	end
+	local s, L, k = saved, G.Light, depth
+	local mist = v.data.look.mist
+	local function lit(f: number): Color3 return Color3.fromRGB(math.min(255, mist[1] * f), math.min(255, mist[2] * f), math.min(255, mist[3] * f)) end
+	local quiet = v.quiet and eyes * v.cfg.quiet.exposure or 0
+	Lighting.Ambient = s.ambient:Lerp(lit(L.Ambient), k)
+	Lighting.OutdoorAmbient = s.outdoor:Lerp(lit(L.Outdoor), k)
+	Lighting.Brightness = s.brightness + (L.Brightness - s.brightness) * k
+	Lighting.ExposureCompensation = s.exposure + (L.Exposure + quiet - s.exposure) * k
+	Lighting.EnvironmentDiffuseScale = s.diffuse * (1 - k)
+	Lighting.EnvironmentSpecularScale = s.specular + (0.15 - s.specular) * k
+	SoundService.AmbientReverb = k > 0.5 and Enum.ReverbType.Cave or s.reverb
+	if a and s.air then
+		a.Density = s.air[1] + (L.Density - s.air[1]) * k
+		a.Haze = s.air[2] + (L.Haze - s.air[2]) * k
+		a.Color, a.Decay, a.Glare = s.air[3]:Lerp(lit(1), k), s.air[4]:Lerp(lit(1), k), s.air[5] * (1 - k)
+	end
+end
+
+-- how far inside: studs from the mouth, measured only while the player is under the rock
+local function depthOf(v: View): number
+	local root = rootPart()
+	if not root or player:GetAttribute("InCave") ~= v.site then return 0 end
+	local q = v.origin:PointToObjectSpace(root.Position)
+	if not R.inside(v.data.air, q.X, q.Y, q.Z) then return 0 end
+	local m = v.data.mouth
+	local u = math.clamp((q - Vector3.new(m[1], m[2], m[3])).Magnitude / G.Light.Blend, 0, 1)
+	return u * u * (3 - 2 * u)
+end
+
+---------------------------------------------------------------------------
+-- Pieces
+---------------------------------------------------------------------------
+local function cframe(p: { number }): CFrame
+	return CFrame.new(p[2], p[3], p[4], p[5], p[6], p[7], p[8], p[9], p[10], p[11], p[12], p[13])
+end
+
+local function drawWork(v: View, m: Moving, now: number): boolean
+	local t = math.min(now - m.started, m.total)
+	local at = m.open and t or m.total - t
+	for k, piece in ipairs(m.pieces) do
+		if m.grow then -- a root that grows link by link
+			local u = math.clamp((at - (k - 1) * m.grow) / 1.1, 0, 1)
+			for _, p in ipairs(piece.parts) do
+				p.part.Transparency = u <= 0.02 and 1 or 0
+				p.part.Size = p.size * math.max(0.05, u)
+			end
+		else
+			local a, b, u = R.frameAt(piece.poses, at)
+			piece.model:PivotTo(v.origin * cframe(piece.poses[a]):Lerp(cframe(piece.poses[b]), u))
+		end
+	end
+	return t < m.total
+end
+
+local function watchWork(v: View, node: Instance)
+	local cfg
+	for _, w in ipairs(v.cfg.works or {}) do if w.id == node.Name then cfg = w end end
+	if not cfg then return end
+	local function started()
+		local names = {}
+		for _, n in ipairs(cfg.pieces) do
+			if n:sub(1, 1) == "@" then for _, q in ipairs(v.data.groups[n:sub(2)] or {}) do table.insert(names, q) end else table.insert(names, n) end
+		end
+		local pieces, total = {}, 0.6
+		local box = v.model:FindFirstChild("Pieces")
+		for _, n in ipairs(names) do
+			local model, poses = box and box:FindFirstChild(n), v.data.poses[n]
+			if model and model:IsA("Model") and poses then
+				total = math.max(total, poses[#poses][1])
+				local parts = {}
+				if cfg.grow then
+					for _, p in ipairs(model:GetDescendants()) do
+						if p:IsA("BasePart") then
+							if not p:GetAttribute("Full") then p:SetAttribute("Full", p.Size) end
+							table.insert(parts, { part = p, size = p:GetAttribute("Full") })
+						end
+					end
+				end
+				table.insert(pieces, { model = model, poses = poses, parts = parts })
+			end
+		end
+		if cfg.vanish or #pieces == 0 then pieces = {} end
+		if cfg.grow then total = cfg.grow * #pieces + 1.2 end
+		v.moving[node] = { pieces = pieces, parts = {}, started = node:GetAttribute("At") or workspace:GetServerTimeNow(), open = node:GetAttribute("Open") == true, total = total, grow = cfg.grow }
+	end
+	table.insert(v.bin, node:GetAttributeChangedSignal("At"):Connect(function() task.defer(started) end)) -- after Open has come too
+end
+
+-- wheels, crane and the second bucket follow the ride itself, so they can never be out of step
+local function watchRide(v: View, body: Model)
+	local id = body:GetAttribute("Ride")
+	local cfg, way = v.cfg.rides and v.cfg.rides[id], v.data.rides[id]
+	local box = v.model:FindFirstChild("Pieces")
+	if not (cfg and way and box) then return end
+	local function piece(name: string?): (Model?, CFrame?)
+		local m = name and box:FindFirstChild(name)
+		return m and m:IsA("Model") and m or nil, name and v.data.poses[name] and v.origin * cframe(v.data.poses[name][1]) or nil
+	end
+	local wheel, wheelAt = piece(cfg.wheel)
+	local arm, armAt = piece(cfg.arm)
+	local other, otherAt = piece(way.counter)
+	table.insert(v.spin, function()
+		local floor = body.PrimaryPart
+		if not floor or not body:GetAttribute("Moving") then return end
+		local q = v.origin:PointToObjectSpace(floor.Position)
+		local down = way.path[1][2] - q.Y
+		if wheel and wheelAt then wheel:PivotTo(wheelAt * (way.counter and CFrame.Angles(-down / 19, 0, 0) or CFrame.Angles(0, 0, down / 5))) end
+		if arm and armAt then arm:PivotTo(v.origin * CFrame.Angles(0, math.atan2(-q.Z, q.X), 0)) end
+		if other and otherAt then other:PivotTo(otherAt + Vector3.new(0, down, 0)) end
+	end)
+end
+
+local function sound(id: string, at: Vector3, speed: number, volume: number)
+	local p = Instance.new("Attachment")
+	p.WorldPosition = at
+	p.Parent = workspace.Terrain
+	local s = Instance.new("Sound")
+	s.SoundId, s.PlaybackSpeed, s.Volume, s.RollOffMaxDistance = id, speed, volume, 220
+	s.Parent = p
+	s:Play()
+	task.delay(6, function() p:Destroy() end)
+end
+
+local function ring(v: View, at: Vector3, colour: Color3, range: number, power: number, seconds: number)
+	local p = Instance.new("Part")
+	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.Transparency, p.Size = true, false, false, false, 1, Vector3.one
+	p.Position = at
+	local l = Instance.new("PointLight")
+	l.Color, l.Range, l.Shadows = colour, range, false
+	l.Parent = p
+	p.Parent = v.home
+	task.spawn(function()
+		local t = 0
+		while t < seconds and p.Parent do
+			t += RunService.Heartbeat:Wait()
+			l.Brightness = power * (1 - t / seconds) ^ 2
+		end
+		p:Destroy()
+	end)
+end
+
+local function note(v: View, i: number, good: boolean)
+	local n, p = v.cfg.notes, v.data.marks.notes[i]
+	if not (n and p) then return end
+	local at = v.origin * Vector3.new(p[1], p[2] + 1, p[3])
+	local k = i >= n.tune[1] and i - n.tune[1] + 1 or math.min(i, #n.pitch)
+	sound("rbxasset://sounds/electronicpingshort.wav", at, n.pitch[k] * (good and 1 or 0.94), good and 0.8 or 0.5)
+	ring(v, at, good and Color3.fromRGB(190, 140, 255) or Color3.fromRGB(120, 90, 130), good and 40 or 14, good and 3 or 1, good and 1.8 or 0.5)
+	if good and i <= n.cross then -- the top that answers lights up for as long as it carries
+		local top = v.data.steps[("Step%02d"):format(i)]
+		if top then ring(v, v.origin * Vector3.new(top[1], top[2] + top[5] / 2 + 2, top[3]), Color3.fromRGB(170, 120, 255), 24, 2.6, n.hold) end
+	end
+end
+
+local function sinkTops(v: View, home: Instance)
+	local n = v.cfg.notes
+	for i = 1, n.cross do
+		local rest: { [BasePart]: CFrame } = {}
+		table.insert(v.bin, home:GetAttributeChangedSignal("Sink" .. i):Connect(function()
+			local name = ("Step%02d"):format(i)
+			local parts = {}
+			for _, p in ipairs(v.model:GetDescendants()) do
+				if p:IsA("BasePart") and p.Name:sub(1, 6) == name then
+					rest[p] = rest[p] or p.CFrame
+					table.insert(parts, p)
+				end
+			end
+			local t = 0
+			while t < n.down and v.home.Parent do
+				t += RunService.Heartbeat:Wait()
+				local u = math.min(t / n.down, 1)
+				for _, p in ipairs(parts) do p.CFrame = rest[p] * CFrame.new(0, -n.sink * u * u, 0) end
+			end
+		end))
+	end
+end
+
+---------------------------------------------------------------------------
+-- The Quiet: put the lamp out and the hall appears
+---------------------------------------------------------------------------
+local lampOut = false
+local hand: PointLight? = nil
+
+local function handLamp(on: boolean)
+	local root = rootPart()
+	if on and root then
+		if not hand or hand.Parent ~= root then
+			local l = Instance.new("PointLight")
+			l.Name, l.Color, l.Range, l.Shadows = "MineHandLamp", rgb(G.Light.Hand.colour), G.Light.Hand.range, false
+			l.Parent = root
+			hand = l
+		end
+		local h = hand :: PointLight
+		h.Brightness += ((lampOut and 0 or G.Light.Hand.power * depth) - h.Brightness) * 0.35
+	elseif hand then
+		hand:Destroy()
+		hand = nil
+	end
+end
+
+local bound = false
+local function offerLamp(on: boolean)
+	if on == bound then return end
+	bound = on
+	if on then
+		ContextActionService:BindAction("MineLamp", function(_, state: Enum.UserInputState): Enum.ContextActionResult
+			if state == Enum.UserInputState.Begin then lampOut = not lampOut end
+			return Enum.ContextActionResult.Pass
+		end, true, (Enum.KeyCode :: any)[G.LampKey], (Enum.KeyCode :: any)[G.LampPad])
+		ContextActionService:SetTitle("MineLamp", "Lamp")
+	else
+		ContextActionService:UnbindAction("MineLamp")
+		lampOut = false
+	end
+end
+
+local function buildQuiet(v: View)
+	local c = v.cfg.quiet
+	local function glow(at: { number }, spec: any): PointLight
+		local p = Instance.new("Part")
+		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.Transparency, p.Size = true, false, false, false, 1, Vector3.one
+		p.Position = v.origin * Vector3.new(at[1], at[2], at[3])
+		local l = Instance.new("PointLight")
+		l.Color, l.Range, l.Brightness, l.Shadows = rgb(spec.colour), spec.range, 0, false
+		l.Parent = p
+		p.Parent = v.home
+		return l
+	end
+	local q: any = { caps = {}, eyes = {}, gills = {} }
+	for i, at in ipairs(v.data.marks.caps) do
+		if i <= ({ [0] = 3, [1] = 5, [2] = 8, [3] = 11 })[quality()] then table.insert(q.caps, glow({ at[1], at[2] - 6, at[3] }, c.cap)) end
+	end
+	q.seam = glow(c.seam.at, c.seam)
+	for _, at in ipairs(c.eyes) do
+		for s = -1, 1, 2 do
+			local e = Instance.new("Part")
+			e.Shape, e.Size, e.Material, e.Color = Enum.PartType.Ball, Vector3.one * 0.16, Enum.Material.Neon, Color3.fromRGB(196, 214, 150)
+			e.Anchored, e.CanCollide, e.CanQuery, e.CanTouch, e.CastShadow, e.Transparency = true, false, false, false, false, 1
+			e.Position = v.origin * Vector3.new(at[1] + s * 0.26, at[2], at[3])
+			e.Parent = v.home
+			table.insert(q.eyes, e)
+		end
+	end
+	v.quiet = q
+end
+
+local function stepQuiet(v: View, dt: number)
+	local q, c = v.quiet, v.cfg.quiet
+	local root = rootPart()
+	local here = root ~= nil and v.origin:PointToObjectSpace(root.Position).Y < c.below
+	offerLamp(here)
+	local goal = here and lampOut and 1 or 0
+	eyes += math.clamp(goal - eyes, -dt * 1.5, dt / c.learn)
+	for i, l in ipairs(q.caps) do -- first overhead, then farther and farther
+		l.Brightness = c.cap.power * math.clamp(eyes * (1 + #q.caps * 0.12) - (i - 1) * 0.12, 0, 1)
+	end
+	q.seam.Brightness = c.seam.power * math.clamp(eyes * 2.2 - 1.2, 0, 1)
+	local blink = os.clock() % 5.3 < 0.16
+	for i, e in ipairs(q.eyes) do
+		local p = math.ceil(i / 2)
+		local on = math.clamp(eyes * 3 - 1.9 - p * 0.08, 0, 1)
+		e.Transparency = (blink and p % 2 == 0) and 1 or 1 - on
+	end
+end
+
+---------------------------------------------------------------------------
+-- Waking and sleeping
+---------------------------------------------------------------------------
+local function close()
+	local v = view
+	if not v then return end
+	view = nil
+	for _, c in ipairs(v.bin) do c:Disconnect() end
+	v.home:Destroy()
+	depth, eyes = 0, 0
+	light(nil)
+	offerLamp(false)
+	handLamp(false)
+end
+
+local function day(v: View)
+	for _, d in ipairs(v.data.day) do -- one lamp of daylight at each hole
+		local a, b = v.origin * Vector3.new(d.at[1], d.at[2], d.at[3]), v.origin * Vector3.new(d.to[1], d.to[2], d.to[3])
+		local p = Instance.new("Part")
+		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.Transparency, p.Size = true, false, false, false, 1, Vector3.one
+		p.CFrame = CFrame.lookAt(a, b, Vector3.xAxis)
+		local s = Instance.new("SpotLight")
+		s.Face, s.Angle, s.Range, s.Brightness = Enum.NormalId.Front, d.angle, 60, 2.4 * d.e
+		s.Color, s.Shadows = Color3.fromRGB(214, 226, 240), quality() >= 2
+		s.Parent = p
+		p.Parent = v.home
+	end
+end
+
+local function open(site: string)
+	local home = workspace:FindFirstChild("Mines")
+	local model = home and home:FindFirstChild(site)
+	local cfg, dataModule = G.Mines[site], (folder :: any).Data:FindFirstChild(site)
+	if not (model and model:IsA("Model") and cfg and dataModule) then return end
+	local data = require(dataModule) :: any
+	local own = Instance.new("Folder")
+	own.Name = "MineView"
+	own.Parent = workspace.CurrentCamera
+	local v: View = {
+		site = site, data = data, cfg = cfg, model = model, origin = model:GetAttribute("Origin"), bin = {}, home = own,
+		lamps = {}, power = {}, pool = {}, moving = {}, quiet = nil, spin = {},
+	}
+	view = v
+	for _, l in ipairs(data.lamps) do
+		local at = v.origin * Vector3.new(l[1], l[2], l[3])
+		table.insert(v.lamps, at)
+		table.insert(v.power, l[4])
+		local g = Instance.new("Part") -- the amber glass
+		g.Shape, g.Size, g.Material, g.Color = Enum.PartType.Cylinder, Vector3.new(1.1, 0.74, 0.74), Enum.Material.Neon, rgb(G.Light.Lamp.colour)
+		g.Anchored, g.CanCollide, g.CanQuery, g.CanTouch, g.CastShadow = true, false, false, false, false
+		g.CFrame = CFrame.new(at) * CFrame.Angles(0, 0, math.pi / 2)
+		g.Parent = own
+	end
+	for i = 1, math.min(#v.lamps, G.Light.Pool[quality()]) do
+		local p = Instance.new("Part")
+		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.Transparency, p.Size = true, false, false, false, 1, Vector3.one
+		local l = Instance.new("PointLight")
+		l.Color, l.Range, l.Shadows, l.Brightness = rgb(G.Light.Lamp.colour), G.Light.Lamp.range, false, 0
+		l.Parent = p
+		p.Parent = own
+		v.pool[i] = l
+	end
+	day(v)
+	if cfg.quiet then buildQuiet(v) end
+	-- anything may stream in later
+	local function came(d: Instance)
+		if d:IsA("Configuration") and d.Parent and d.Parent.Name == "Works" then watchWork(v, d)
+		elseif d:IsA("Configuration") and d.Name == "Notes" and cfg.notes then sinkTops(v, d)
+		elseif d:IsA("Model") and d:GetAttribute("Ride") then watchRide(v, d) end
+	end
+	for _, d in ipairs(model:GetDescendants()) do came(d) end
+	table.insert(v.bin, model.DescendantAdded:Connect(function(d) task.defer(came, d) end))
+	table.insert(v.bin, model.AncestryChanged:Connect(function() if not model:IsDescendantOf(workspace) then close() end end))
+end
+
+-- which lamps burn: the nearest ones, chosen again twice a second; the rest are only glass
+local function chooseLamps(v: View)
+	local root = rootPart()
+	if not root then return end
+	local list = {}
+	for i, at in ipairs(v.lamps) do
+		local d = (at - root.Position).Magnitude
+		if d < G.Light.Sight then table.insert(list, { d, i }) end
+	end
+	table.sort(list, function(a, b) return a[1] < b[1] end)
+	for k, l in ipairs(v.pool) do
+		local e = list[k]
+		local part = l.Parent :: BasePart
+		if e then
+			part.Position = v.lamps[e[2]]
+			l:SetAttribute("Power", v.power[e[2]])
+			l:SetAttribute("Seed", e[2])
+			l.Enabled = true
+		else
+			l.Enabled = false
+		end
+	end
+end
+
+local function frame(v: View)
+	local now = workspace:GetServerTimeNow()
+	for node, m in pairs(v.moving) do
+		if not drawWork(v, m, now) then v.moving[node] = nil end
+	end
+	for _, fn in ipairs(v.spin) do fn() end
+end
+
+local running = false
+local function run()
+	if running then return end
+	running = true
+	local render = RunService.PreSimulation:Connect(function() if view then frame(view) end end)
+	local last, slow = os.clock(), 0
+	while true do
+		local site = player:GetAttribute("NearMine")
+		if view and view.site ~= site then close() end
+		if not site then break end
+		if not view then open(site) end
+		local v = view
+		local now = os.clock()
+		local dt = now - last
+		last = now
+		if v then
+			depth += (depthOf(v) - depth) * math.min(1, dt * 3)
+			if depth < 0.002 then depth = 0 end
+			if v.quiet then stepQuiet(v, dt) end
+			light(v)
+			handLamp(depth > 0.05)
+			slow += dt
+			if slow > 0.5 then
+				slow = 0
+				chooseLamps(v)
+			end
+			local L, live = G.Light.Lamp, quality() >= 1
+			for _, l in ipairs(v.pool) do
+				local s = l:GetAttribute("Seed") or 0
+				l.Brightness = L.power * (l:GetAttribute("Power") or 1) * (1 - (live and L.flicker * (0.5 + 0.5 * math.sin(now * 7.1 + s * 2.3) * math.sin(now * 3.7 + s)) or 0))
+			end
+		end
+		task.wait(v and 0.05 or 0.5)
+	end
+	render:Disconnect()
+	running = false
+end
+
+player:GetAttributeChangedSignal("NearMine"):Connect(function() task.spawn(run) end)
+task.spawn(run)
+
+local event = folder:WaitForChild("MineEvent") :: RemoteEvent
+event.OnClientEvent:Connect(function(what: string, a: any, b: any, c: any)
+	local v = view
+	if not v then return end
+	if what == "Note" and a == v.site then
+		note(v, b, c)
+	elseif what == "Tune" and v.cfg.notes then -- the heart hums: its seven crystals light one after another
+		for _, k in ipairs(a) do
+			if view ~= v then return end
+			note(v, v.cfg.notes.tune[1] + k - 1, true)
+			task.wait(0.85)
+		end
+	end
+end)
+]====] },
+}
+local PATCHES = {
+	{ "CraftWorld", [====[
+-- the mine head on the surface: a timbered adit in a rocky outcrop; coal at the mouth
+]====], [====[
+-- [ElysiumMines] a refined mine takes the place of the old cave as soon as its model is in ServerStorage.MineModels.
+-- With a mouth given by the map it stands under it and is walked into; without one it lies in the deep grid behind the old entrance.
+W.activeShare = C.Caves.ActiveShare
+local function refined()
+	local m = game:GetService("ServerScriptService"):FindFirstChild("MinePlace")
+	return m and ReplicatedStorage:FindFirstChild("Mines") and require(m) or nil
+end
+function W.buildRefined(site, entranceCF, rng)
+	local MP = refined()
+	if not (MP and MP.has(site.id)) then return nil end
+	local rec = MP.build(site, W, entranceCF and caveOrigin() or nil, rng)
+	if not rec then return nil end
+	local way, special = rec.data.way, require(ReplicatedStorage.Mines.MineConfig).Inside[site.id]
+	local from = special or { way[1][1], way[1][2] + 3.2, way[1][3] }
+	local look = special and { 0, from[2], 0 } or { way[2][1], from[2], way[2][3] }
+	local inside = rec.origin * CFrame.lookAt(Vector3.new(from[1], from[2], from[3]), Vector3.new(look[1], look[2], look[3]))
+	if entranceCF then
+		local lever = part({ Name = "WayOut", Size = Vector3.new(1, 1, 1), CFrame = inside * CFrame.new(0, 0, 4), Transparency = 1, CanCollide = false, CanQuery = false, Parent = rec.model })
+		local pr = Instance.new("ProximityPrompt")
+		pr.ActionText = "Go back out"
+		pr.ObjectText = site.name
+		pr.MaxActivationDistance = 9
+		pr.RequiresLineOfSight = false
+		pr.Parent = lever
+		lever:SetAttribute("CaveExit", site.id)
+	end
+	W.caves[site.id] = { entrance = entranceCF or inside, inside = inside, zones = {}, name = site.name, origin = rec.origin.Position, cavs = {},
+		minLevel = (C.Caves.Types[site.cave] or {}).minLevel }
+	return rec
+end
+-- [ElysiumMines] end
+
+-- the mine head on the surface: a timbered adit in a rocky outcrop; coal at the mouth
+]====] },
+	{ "CraftWorld", [====[
+				local pos
+				if site.live and site.anchor then
+]====], [====[
+				local MP = refined() -- [ElysiumMines]
+				if MP and MP.has(site.id) and MP.placed(site.id, W) then
+					W.buildRefined(site, nil, rng)
+					table.insert(report, "mine " .. site.id .. " stands under its mouth")
+					return
+				end
+				local pos
+				if site.live and site.anchor then
+]====] },
+	{ "CraftWorld", [====[
+					W.buildCave(site, entryCF)
+]====], [====[
+					if not W.buildRefined(site, entryCF, rng) then W.buildCave(site, entryCF) end -- [ElysiumMines]
+]====] },
+	{ "CraftServer", [====[
+ReplicatedStorage:SetAttribute("CraftReady", true)
+]====], [====[
+-- [ElysiumMines] lifts, gates, bridges and water of the refined mines
+if ReplicatedStorage:FindFirstChild("Mines") and SSS:FindFirstChild("MineWorks") then
+	local ok, err = pcall(function() require(SSS.MineWorks).start(S) end)
+	if not ok then warn("[Mines] " .. tostring(err)) end
+end
+ReplicatedStorage:SetAttribute("CraftReady", true)
+]====] },
+	{ "CraftClient", [====[
+player:GetAttributeChangedSignal("InCave"):Connect(function()
+	applyCave(player:GetAttribute("InCave") ~= nil)
+end)
+applyCave(player:GetAttribute("InCave") ~= nil)
+]====], [====[
+-- [ElysiumMines] a refined mine brings its own light (MineView)
+local function oldCave()
+	local id = player:GetAttribute("InCave")
+	local refined = workspace:FindFirstChild("Mines")
+	return id ~= nil and not (refined and refined:FindFirstChild(id))
+end
+player:GetAttributeChangedSignal("InCave"):Connect(function()
+	applyCave(oldCave())
+end)
+applyCave(oldCave())
+]====] },
+	{ "AdminServer", [====[
+local lastCall = {}
+local function invoke(player, action, a, b)
+]====], [====[
+-- [ElysiumMines] go into a refined mine, work its lifts, gates and water without level or pickaxe
+handlers.Mines = function(player, op, args)
+	local hook = ServerStorage:FindFirstChild("MineAdmin")
+	if not hook then return { ok = false, msg = "No refined mine stands in this world yet." } end
+	return hook:Invoke(player, op, type(args) == "table" and args or {})
+end
+
+local lastCall = {}
+local function invoke(player, action, a, b)
+]====] },
+	{ "AdminServer", [====[
+		lore = loreCatalog(),
+]====], [====[
+		lore = loreCatalog(),
+		mines = ServerStorage:FindFirstChild("MineAdmin") and ServerStorage.MineAdmin:Invoke(nil, "list", {}).list or nil, -- [ElysiumMines]
+]====] },
+	{ "AdminClient", [====[
+	end -- [ElysiumLore] end
+]====], [====[
+	end -- [ElysiumLore] end
+	-- [ElysiumMines] every refined mine with everything that moves in it
+	if cat.mines and #cat.mines > 0 then
+		local ml = scroller(addTab("Mines", 10), { Size = UDim2.fromScale(1, 1) })
+		local o = 0
+		for _, m in ipairs(cat.mines) do
+			o += 1
+			row(ml, m.name, nil, "GO TO ITS MOUTH, OR TO ITS LAST PLACE", {
+				{ text = "Go", width = 64, variant = "primary", onClick = function() call("Mines", "go", { site = m.id }) end },
+				{ text = "Deep", width = 70, onClick = function() call("Mines", "go", { site = m.id, deep = true }) end },
+				{ text = "Forget", width = 74, onClick = function() call("Mines", "forget", { site = m.id }) end },
+			}, o)
+			for _, w in ipairs(m.works) do
+				o += 1
+				row(ml, m.name .. ": " .. w.name, nil, "OPEN OR CLOSE IT, WITHOUT LEVEL OR PICKAXE", {
+					{ text = "Open", width = 70, onClick = function() call("Mines", "work", { site = m.id, id = w.id, open = true }) end },
+					{ text = "Close", width = 74, onClick = function() call("Mines", "work", { site = m.id, id = w.id, open = false }) end },
+				}, o)
+			end
+		end
+	end -- [ElysiumMines] end
+]====] },
+}
+local RS, SSS = game:GetService("ReplicatedStorage"), game:GetService("ServerScriptService")
+local SPS = game:GetService("StarterPlayer"):FindFirstChildOfClass("StarterPlayerScripts")
+local PLACES = { ReplicatedStorage = RS, ServerScriptService = SSS, StarterPlayerScripts = SPS }
+
+local function script(name)
+	for _, at in ipairs({ SSS, RS, SPS, game:GetService("StarterGui") }) do
+		local s = at and at:FindFirstChild(name, true)
+		if s and s:IsA("LuaSourceContainer") then return s end
+	end
+	return nil
+end
+local changed = {}
+for _, p in ipairs(PATCHES) do
+	local s = script(p[1])
+	if not s then
+		warn("[mines] " .. p[1] .. " not found, nothing changed")
+		return
+	end
+	local text = changed[s] or s.Source
+	local from, to = p[2], p[3]
+	if UNDO then from, to = to, from end
+	local done = #to > #from and text:find(to, 1, true) or (#to < #from and not text:find(from, 1, true))
+	if not done then
+		local a, b = text:find(from, 1, true)
+		if not a or text:find(from, b + 1, true) then
+			warn("[mines] " .. p[1] .. " is written differently in this file, nothing changed: " .. from:sub(1, 60))
+			return
+		end
+		text = text:sub(1, a - 1) .. to .. text:sub(b + 1)
+	end
+	changed[s] = text
+end
+for s, text in pairs(changed) do
+	if s.Source ~= text then s.Source = text end
+end
+local home = RS:FindFirstChild("Mines")
+if UNDO then
+	if home then home:Destroy() end
+	for _, f in ipairs(FILES) do
+		local s = PLACES[f[1]] and f[1] ~= "ReplicatedStorage" and PLACES[f[1]]:FindFirstChild(f[3])
+		if s then s:Destroy() end
+	end
+	print("[mines] taken out again")
+	return
+end
+if not home then
+	home = Instance.new("Folder")
+	home.Name = "Mines"
+	home.Parent = RS
+end
+for _, f in ipairs(FILES) do
+	local at = f[1] == "ReplicatedStorage" and home or PLACES[f[1]]
+	local s = at:FindFirstChild(f[3])
+	if s and s.ClassName ~= f[2] then
+		s:Destroy()
+		s = nil
+	end
+	if not s then
+		s = Instance.new(f[2])
+		s.Name = f[3]
+		s.Parent = at
+	end
+	s.Source = f[4]
+end
+print("[mines] code is in: " .. #FILES .. " scripts, " .. #PATCHES .. " places changed in older ones")

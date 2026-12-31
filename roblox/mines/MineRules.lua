@@ -1,0 +1,119 @@
+--!strict
+-- Purpose: the sums and rules of the mines that need no world: is a point inside, who may open what, where a ride is, how a piece stands.
+-- Dependencies: none, so it is tested outside Studio (offline-tests).
+-- Public: inside, bounds, canOpen, rideTime, rideAt, along, pathLength, slab, frameAt, tune
+
+export type Box = { number } -- x, y, z, size x, size y, size z (corner first)
+export type Work = {
+	id: string, pieces: { string }?, open: number?, saved: boolean?,
+	need: { tier: number?, level: number? }?, once: boolean?,
+}
+
+local R = {}
+
+-- boxes come as one flat list of numbers, six for each box
+function R.inside(flat: { number }, x: number, y: number, z: number): boolean
+	for i = 1, #flat, 6 do
+		local dx, dy, dz = x - flat[i], y - flat[i + 1], z - flat[i + 2]
+		if dx >= 0 and dy >= 0 and dz >= 0 and dx < flat[i + 3] and dy < flat[i + 4] and dz < flat[i + 5] then return true end
+	end
+	return false
+end
+
+function R.bounds(flat: { number }): ({ number }, { number })
+	local lo, hi = { math.huge, math.huge, math.huge }, { -math.huge, -math.huge, -math.huge }
+	for i = 1, #flat, 6 do
+		for k = 0, 2 do
+			lo[k + 1] = math.min(lo[k + 1], flat[i + k])
+			hi[k + 1] = math.max(hi[k + 1], flat[i + k] + flat[i + k + 3])
+		end
+	end
+	return lo, hi
+end
+
+-- side: "far" (where a shortcut is opened for the first time) or "near"
+function R.canOpen(work: Work, side: string, saved: boolean, level: number, tier: number): (boolean, string?)
+	if side == "near" and not saved then return false, "It is closed from the other side." end
+	if work.once and saved then return false, "You have taken yours. It will not give twice." end
+	local need = work.need
+	if need and not (saved and work.saved) then
+		if need.level and level < need.level then return false, ("You need Mining %d for this."):format(need.level) end
+		if need.tier and tier < need.tier then return false, tier == 0 and "You need a pickaxe for this." or "Your pickaxe is too soft for this." end
+	end
+	return true, nil
+end
+
+-- a ride speeds up, runs, slows down: seconds it takes, and how far along it is after t seconds
+function R.rideTime(length: number, speed: number, ramp: number): number
+	local d = speed * speed / ramp
+	if length < d then return 2 * math.sqrt(length / ramp) end
+	return length / speed + speed / ramp
+end
+
+function R.rideAt(t: number, length: number, speed: number, ramp: number): number
+	local whole = R.rideTime(length, speed, ramp)
+	if t <= 0 then return 0 elseif t >= whole then return length end
+	local up = math.min(speed / ramp, whole / 2)
+	if t < up then return ramp * t * t / 2 end
+	if t > whole - up then return length - ramp * (whole - t) ^ 2 / 2 end
+	return ramp * up * up / 2 + ramp * up * (t - up)
+end
+
+function R.pathLength(path: { { number } }, from: number, to: number): number
+	local s = 0
+	for i = from, to - 1 do
+		local a, b = path[i], path[i + 1]
+		s += math.sqrt((b[1] - a[1]) ^ 2 + (b[2] - a[2]) ^ 2 + (b[3] - a[3]) ^ 2)
+	end
+	return s
+end
+
+-- the place s studs after point `from` on the way to point `to` (either may be the larger)
+function R.along(path: { { number } }, from: number, to: number, s: number): (number, number, number)
+	local step = to >= from and 1 or -1
+	local i = from
+	while i ~= to do
+		local a, b = path[i], path[i + step]
+		local d = math.sqrt((b[1] - a[1]) ^ 2 + (b[2] - a[2]) ^ 2 + (b[3] - a[3]) ^ 2)
+		if s <= d and d > 0 then
+			local u = s / d
+			return a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u, a[3] + (b[3] - a[3]) * u
+		end
+		s -= d
+		i += step
+	end
+	local e = path[to]
+	return e[1], e[2], e[3]
+end
+
+-- the slice of a box between two heights: its lower edge and its height, or nothing
+function R.slab(y: number, h: number, low: number, high: number): (number?, number?)
+	local a, b = math.max(y, low), math.min(y + h, high)
+	if b - a < 0.05 then return nil, nil end
+	return a, b - a
+end
+
+-- between which two frames of a movement second t lies, and how far
+function R.frameAt(poses: { { number } }, t: number): (number, number, number)
+	local n = #poses
+	if t <= poses[1][1] then return 1, 1, 0 end
+	for i = 2, n do
+		if t < poses[i][1] then
+			return i - 1, i, (t - poses[i - 1][1]) / math.max(poses[i][1] - poses[i - 1][1], 1e-3)
+		end
+	end
+	return n, n, 0
+end
+
+-- a tune of n notes, every note once; roll(a, b) gives a whole number
+function R.tune(n: number, roll: (number, number) -> number): { number }
+	local out = {}
+	for i = 1, n do out[i] = i end
+	for i = n, 2, -1 do
+		local j = roll(1, i)
+		out[i], out[j] = out[j], out[i]
+	end
+	return out
+end
+
+return R

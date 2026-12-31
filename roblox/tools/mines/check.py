@@ -1,0 +1,35 @@
+"""One picture of a mine, drawn from its game pieces only (the glb and the json, as Studio gets them).
+    python3 check.py <mine> <out.jpg> cx,cy,cz lx,ly,lz [fov] [exposure] [extra lights x,y,z,r,g,b,watt ...]   places in the mine's own studs"""
+import bpy, json, sys, math, numpy as np
+from mathutils import Vector as Q
+from mines import MINES, OUT
+n, out, c, l = sys.argv[1:5]; fov = float(sys.argv[5]) if len(sys.argv) > 5 else 70; ex = float(sys.argv[6]) if len(sys.argv) > 6 else 0
+K = MINES[n]; D = json.load(open(f'{OUT}/{n}/{K["site"]}.json')); L = D['look']; TX = '/mnt/project-files/mines/delve/src/tex/'
+bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=f'{OUT}/{n}/{K["site"]}.glb')
+col = lambda k: [((q / 255 + .055) / 1.055) ** 2.4 for q in k] + [1]
+LOOK = dict(Rock=('rock', L['rock'], .9), Floor=('floor', L['floor'], .85), Land=('rock', [96, 104, 70], 1), Timber=('wood*', L['timber'], .8), OldStone=('old*', [150, 150, 146], .85), Stone=('old*', [150, 146, 140], .9), Brick=('old*', [150, 96, 72], .9),
+    Iron=(0, [92, 92, 96], .45, 1), Rope=(0, [255, 255, 255], 1), CoalLump=(0, [34, 34, 38], .35), LeadBar=(0, [110, 116, 128], .5, 1), CopperOre=(0, [255] * 3, .38, 1), LeadOre=(0, [255] * 3, .5, 1), SilverOre=(0, [255] * 3, .3, 1), silver=(0, [190, 200, 212], .3, 1), GreatSeam=(0, [255] * 3, .25, 1),
+    Crystal=(0, [255] * 3, .15), CrystalGlow=(0, [255] * 3, .15, 0, 1.6), Heart=(0, [255, 190, 120], .2, 0, 6), Bronze=(0, [128, 96, 52], .4, 1), Root=(0, [255] * 3, .8), Bark=(0, [200, 196, 188], .8), Foliage=(0, [120, 150, 90], .8), FoliageGlow=(0, [255] * 3, .8, 0, .5), MushStem=(0, [255] * 3, .7), MushCap=(0, [255] * 3, .5), MushGill=(0, [60, 200, 180], .7, 0, 1.2))
+for m in bpy.data.materials:
+    q = LOOK.get(m.name); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); N = nt.nodes.new; o = N('ShaderNodeOutputMaterial'); b = N('ShaderNodeBsdfPrincipled'); nt.links.new(b.outputs[0], o.inputs[0])
+    if q is None: print('no look for', m.name); q = (0, [255, 0, 255], 1)
+    b.inputs['Roughness'].default_value = q[2]; b.inputs['Metallic'].default_value = q[3] if len(q) > 3 else 0
+    a = N('ShaderNodeVertexColor'); a.layer_name = 'Color'; mx = N('ShaderNodeMix'); mx.data_type = 'RGBA'; mx.blend_type = 'MULTIPLY'; mx.inputs[0].default_value = 1; nt.links.new(a.outputs[0], mx.inputs[6]); mx.inputs[7].default_value = col(q[1]); last = mx.outputs[2]
+    if q[0]:
+        t = N('ShaderNodeTexImage'); t.image = bpy.data.images.load(TX + q[0].strip('*') + '.png', check_existing=True); m2 = N('ShaderNodeMix'); m2.data_type = 'RGBA'; m2.blend_type = 'MULTIPLY'; m2.inputs[0].default_value = 1; nt.links.new(last, m2.inputs[6])
+        if q[0][-1] != '*': t.projection = 'BOX'; t.projection_blend = .3; g = N('ShaderNodeNewGeometry'); s = N('ShaderNodeVectorMath'); s.operation = 'SCALE'; s.inputs[3].default_value = 1 / (22 if q[0] == 'rock' else 11); nt.links.new(g.outputs[0], s.inputs[0]); nt.links.new(s.outputs[0], t.inputs[0])
+        px = np.array(t.image.pixels[:4 * 40000]).reshape(-1, 4)[:, :3].mean(); gn = N('ShaderNodeVectorMath'); gn.operation = 'SCALE'; gn.inputs[3].default_value = .8 / max(px ** 2.2, .02) if q[0][:4] in ('rock', 'floo') else 1.6
+        bw = N('ShaderNodeRGBToBW'); nt.links.new(t.outputs[0], bw.inputs[0]); nt.links.new(bw.outputs[0], gn.inputs[0]); nt.links.new(gn.outputs[0], m2.inputs[7]); last = m2.outputs[2]; bp = N('ShaderNodeBump'); bp.inputs['Strength'].default_value = .5; bp.inputs['Distance'].default_value = .25; nt.links.new(bw.outputs[0], bp.inputs['Height']); nt.links.new(bp.outputs[0], b.inputs['Normal'])
+    nt.links.new(last, b.inputs['Base Color'])
+    if len(q) > 4: nt.links.new(last, b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value = q[4]
+M = D['marks']; z = lambda p: Q((p[0], -p[2], p[1]))
+for o in bpy.data.objects:
+    o.name.startswith('Move_') and [setattr(o, 'location', o.location + z(M[k])) for k in [o.name.split('_')[1]] if k in M and not isinstance(M[k][0], list)]
+def light(p, c, w, r=.5): d = bpy.data.lights.new('l', 'POINT'); d.color = c; d.energy = w; d.shadow_soft_size = r; o = bpy.data.objects.new('l', d); o.location = Q(p); bpy.context.collection.objects.link(o)
+for q in D['lamps']: light(z(q['at']), (1, .50, .19), 9000 * q['e'])
+for a in sys.argv[7:]: k = [float(q) for q in a.split(',')]; light(k[:3], k[3:6], k[6], 2.)
+for q in D['day']:
+    d = bpy.data.lights.new('s', 'SPOT'); d.color = (.72, .80, 1.); a, b = z(q['at']), z(q['to']); d.energy = 260 * (b - a).length ** 2 * q['e']; d.spot_size = math.radians(q['angle']); d.spot_blend = .6; d.shadow_soft_size = 3; o = bpy.data.objects.new('s', d); o.location = a; o.rotation_euler = (b - a).to_track_quat('-Z', 'Y').to_euler(); bpy.context.collection.objects.link(o)
+w = bpy.data.worlds.new('w'); bpy.context.scene.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (.42, .40, .62, 1); w.node_tree.nodes['Background'].inputs[1].default_value = .55
+cam = bpy.data.cameras.new('c'); cam.angle = math.radians(fov) * 1.33; o = bpy.data.objects.new('c', cam); bpy.context.collection.objects.link(o); c, l = [Q([float(q) for q in k.split(',')]) for k in (c, l)]; o.location = c; o.rotation_euler = (l - c).to_track_quat('-Z', 'Y').to_euler(); cam.clip_end = 2000
+S = bpy.context.scene; S.camera = o; S.render.engine = 'CYCLES'; S.cycles.samples = 22; S.cycles.use_denoising = True; S.cycles.max_bounces = 5; S.render.resolution_x, S.render.resolution_y = 960, 540; S.view_settings.view_transform = 'AgX'; S.view_settings.exposure = ex; S.render.image_settings.file_format = 'JPEG'; S.render.filepath = out; bpy.ops.render.render(write_still=True)

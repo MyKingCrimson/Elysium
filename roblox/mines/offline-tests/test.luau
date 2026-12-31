@@ -1,0 +1,182 @@
+-- the mines without Studio: arranges stand-in models, builds all seven, opens and rides everything, checks rules and places
+local RS, SSS, SS = game:GetService("ReplicatedStorage"), game:GetService("ServerScriptService"), game:GetService("ServerStorage")
+local PL = game:GetService("Players")
+local good, bad = 0, 0
+local function check(ok, what) if ok then good += 1 else bad += 1 print("FAIL " .. what) end end
+local function module(name, at) local m = Instance.new("ModuleScript") m.Name = name m.Parent = at return m end
+local mines = Instance.new("Folder") mines.Name = "Mines" mines.Parent = RS
+module("MineConfig", mines) module("MineRules", mines)
+local dat = Instance.new("Folder") dat.Name = "Data" dat.Parent = mines
+for _, s in ipairs(SITES) do module(s, dat) end
+module("MinePlace", SSS) module("MineWorks", SSS)
+local R, G, P = require(mines.MineRules), require(mines.MineConfig), require(SSS.MinePlace)
+
+-- rules
+check(math.abs(R.rideAt(1e9, 100, 16, 6) - 100) < 1e-6 and R.rideAt(0, 100, 16, 6) == 0, "ride ends")
+do
+	local last, jump = 0, 0
+	for i = 0, 1000 do local s = R.rideAt(i / 100, 100, 16, 6) check(s >= last - 1e-9, "ride goes on") jump = math.max(jump, s - last) last = s end
+	check(jump < 0.17 and jump > 0.15, "ride keeps its speed " .. jump)
+	check(math.abs(R.rideAt(R.rideTime(9, 16, 6) - 1e-6, 9, 16, 6) - 9) < 0.01, "short ride")
+end
+check(not R.canOpen({ id = "a", saved = true }, "near", false, 99, 9), "near side shut") check(R.canOpen({ id = "a", saved = true }, "near", true, 1, 0), "near side after")
+check(not R.canOpen({ id = "a", need = { tier = 3 } }, "far", false, 99, 2), "soft pickaxe") check(not R.canOpen({ id = "a", need = { level = 5 } }, "far", false, 4, 9), "level")
+check(not R.canOpen({ id = "a", once = true, saved = true }, "far", true, 9, 9), "gift once")
+do local seen = {} for _, k in ipairs(R.tune(7, function(a, b) return math.random(a, b) end)) do seen[k] = true end check(#seen == 7, "tune has every note") end
+
+-- stand-in for the importer, then the real arranging script
+local imp = Instance.new("Folder") imp.Name = "MineImport" imp.Parent = SS
+for site, list in pairs(PARTS) do
+	local m = Instance.new("Model") m.Name = site
+	for _, q in ipairs(list) do local p = Instance.new("MeshPart") p.Name = q[1] p.Size = Vector3.new(q[6], q[7], q[8]) p.Parent = m end
+	m.Parent = imp
+end
+ARRANGE()
+for _, s in ipairs(SITES) do check(P.has(s), s .. " arranged") end
+
+-- the world: Lead Cave under a mouth of the map, turned; the rest in the deep grid
+G.Places.LeadCave = { 103, 21, -57, 1 }
+local W = { activeShare = 0.5, n = 0, makeVein = function(id, ore, mode, zone, cf) check(cf.t == "CFrame" and ORES[ore], id .. " vein " .. ore) VEINS += 1 end }
+VEINS = 0
+for i, s in ipairs(SITES) do
+	BLOCKS.Air = 0
+	local rec = P.build({ id = s }, W, Vector3.new(i * 1000, 0, 0), { NextNumber = function() return 0.4 end })
+	check(rec ~= nil, s .. " built")
+	check((BLOCKS.Air > 0) == (s == "LeadCave"), s .. " ground dug only under its mouth")
+	local lo, hi = R.bounds(rec.data.air)
+	check(rec.under or rec.origin.Y + lo[2] >= -480, s .. " above the fall height")
+	local cfg = G.Mines[s]
+	local function near(q, what) -- a player must be able to stand within reach of it
+		local best = 1e9
+		for i = 1, #rec.data.air, 6 do
+			local a = rec.data.air
+			local dx = math.max(a[i] - q[1], 0, q[1] - a[i] - a[i + 3]) local dy = math.max(a[i + 1] - q[2], 0, q[2] - a[i + 1] - a[i + 4]) local dz = math.max(a[i + 2] - q[3], 0, q[3] - a[i + 2] - a[i + 5])
+			best = math.min(best, math.sqrt(dx * dx + dy * dy + dz * dz))
+		end
+		check(best < 4, ("%s %s is %.1f studs inside the rock"):format(s, what, best))
+	end
+	for _, w in ipairs(cfg.works or {}) do
+		if w.ask then near(w.ask, w.id) end
+		if w.near and not (w.id == "oldfall" or w.id == "plug") then near(w.near, w.id .. " near") end
+		for _, n in ipairs(w.pieces) do
+			if n:sub(1, 1) == "@" then check(rec.data.groups[n:sub(2)] and #rec.data.groups[n:sub(2)] > 0, s .. " group " .. n) else check(rec.pieces[n], s .. " piece " .. n) end
+		end
+	end
+	for name, r in pairs(cfg.rides or {}) do
+		local way = rec.data.rides[name]
+		check(way and rec.pieces[way.piece], s .. " ride " .. name)
+		for stop in pairs(way.stops) do check(r.stops[stop], s .. " stop " .. stop) end
+		for stop in pairs(r.stops) do check(way.stops[stop], s .. " stop " .. stop) end
+	end
+end
+check(VEINS > 80, "veins " .. VEINS)
+
+-- a player who may do everything
+local flags = {}
+local level, tier, got = 99, 6, {}
+local S = {
+	data = function() return { book = { flags = flags } } end, level = function() return level end, notify = function(_, t) SAID = t end, save = function() end,
+	findPickaxe = function() return tier > 0 and { pick = { tier = tier } } or nil end, add = function(_, id, n) got[id] = (got[id] or 0) + n return 0 end,
+}
+local me = Instance.new("Player") me.Name = "Test"
+local char, root, hum = Instance.new("Model"), Instance.new("Part"), Instance.new("Humanoid")
+root.Parent = char hum.Health = 100 hum.Parent = char char.PrimaryPart = root me.Character = char
+PLAYERS = { me }
+local M = require(SSS.MineWorks)
+M.start(S)
+local function ask(site, thing, text)
+	local list = {}
+	for _, d in ipairs(P.records[site].model:GetDescendants()) do
+		if d.ClassName == "ProximityPrompt" and d.ObjectText == thing and (not text or d.ActionText == text) then table.insert(list, d) end
+	end
+	return list
+end
+local function press(a) local p = a.Parent local at = p.ClassName == "Attachment" and p.WorldPosition or p.CFrame.p char:PivotTo(CFrame.new(at)) RUN(0.7) a.Triggered:Fire(me) RUN(0.1) end
+local function away() char:PivotTo(CFrame.new(0, 5000, 0)) end
+
+-- every work opens, moves its pieces, and shuts again when nobody is near
+for _, s in ipairs(SITES) do
+	for _, w in ipairs(G.Mines[s].works or {}) do
+		if w.ask then
+			local a = ask(s, w.thing)[1]
+			check(a, s .. " " .. w.id .. " has a button")
+			level, tier = 0, 0
+			if w.need then press(a) check(M.state(s, w.id) == false, s .. " " .. w.id .. " refuses a beginner") end
+			level, tier = 99, 6
+			press(a) check(M.state(s, w.id) == true, s .. " " .. w.id .. " opens")
+			RUN(9) away() RUN((w.open or 0) + 20)
+			check(M.state(s, w.id) == not w.open or not M.state(s, w.id), s .. " " .. w.id .. " shuts")
+		end
+	end
+end
+check(got.Ore_Emerald == 2 and got.Ore_Ruby == 3, "gifts") press(ask("EmeraldCave", "The one that woke")[1]) check(got.Ore_Emerald == 2, "gift only once: " .. tostring(SAID))
+-- shortcuts: closed from the near side for a stranger
+flags = {}
+for _, q in ipairs({ { "LeadCave", "Old fall", "oldfall" }, { "CoalCave", "Iron grate", "grate" }, { "AmethystCave", "Daylight behind the stone", "plug" } }) do
+	local a = ask(q[1], q[2])
+	press(a[2]) check(not M.state(q[1], q[3]), q[3] .. " shut from this side") press(a[1]) check(M.state(q[1], q[3]), q[3] .. " opens from behind") away() RUN(400) check(not M.state(q[1], q[3]), q[3] .. " shut again") press(a[2]) check(M.state(q[1], q[3]), q[3] .. " now from both sides")
+	away() RUN(400)
+end
+-- rides
+local function ride(site, id) for _, d in ipairs(P.records[site].model:GetDescendants()) do if d:GetAttribute("Ride") == id then return d end end end
+local function where(site, id) local f = ride(site, id).PrimaryPart return P.records[site].origin:PointToObjectSpace(f.CFrame.p) end
+flags = {}
+local down = ask("CoalCave", "The lift", "Down")[1]
+for i, y in ipairs({ -38, -190 }) do press(down) RUN(25) check(math.abs(where("CoalCave", "cage").Y - y) < 0.6, "cage at " .. y .. " is " .. where("CoalCave", "cage").Y) end
+press(down) RUN(25) check(math.abs(where("CoalCave", "cage").Y + 190) < 0.6, "the workings are boarded up: " .. tostring(SAID))
+for _, a in ipairs(ask("CoalCave", "The lift", "Call it")) do if a.Parent.CFrame.Y - P.records.CoalCave.origin.Y < -240 then press(a) RUN(15) end end
+check(math.abs(where("CoalCave", "cage").Y + 250) < 0.6, "called from the workings")
+press(ask("CoalCave", "The lift", "Up")[1]) RUN(20) check(flags.mine_CoalCave_cage, "lift remembered") press(down) RUN(20) check(math.abs(where("CoalCave", "cage").Y + 250) < 0.6, "now it stops there")
+press(ask("HearthholmDelve", "Ore bucket", "Down")[1]) RUN(12) check(math.abs(where("HearthholmDelve", "bucket").Y) < 6, "bucket tied: " .. tostring(SAID))
+local calls = ask("HearthholmDelve", "Ore bucket", "Call it") for _, a in ipairs(calls) do if a.Parent.CFrame.Y - P.records.HearthholmDelve.origin.Y < -30 then press(a) RUN(12) end end
+check(where("HearthholmDelve", "bucket").Y < -55, "bucket below") press(ask("HearthholmDelve", "Ore bucket", "Up")[1]) RUN(12) check(where("HearthholmDelve", "bucket").Y > -6 and flags.mine_HearthholmDelve_bucket, "bucket up with me")
+for _ = 1, 3 do press(ask("RubyCave", "Crane", "On")[1] or ask("RubyCave", "Crane", "Down")[1]) RUN(45) end
+check(where("RubyCave", "crane").Y < 2, "crane at the foot, " .. where("RubyCave", "crane").Y)
+-- the stone that answers
+local am = P.records.AmethystCave
+local notes = ask("AmethystCave", "Crystal")
+check(#notes == 15, "15 notes")
+local s2 = am.data.steps.Step02
+local top = am.origin * Vector3.new(s2[1], s2[2] + s2[5] / 2 + 3, s2[3])
+local function step() for _, p in ipairs(am.model:GetDescendants()) do if p:IsA("BasePart") and p.Name == "Step02_01" then return p.CFrame.Y end end end
+local rest = step() me:SetAttribute("InCave", "AmethystCave")
+press(notes[2]) char:PivotTo(CFrame.new(top)) RUN(4) check(math.abs(step() - rest) < 0.01, "a step that was asked carries") RUN(45) check(step() < rest - 5, "a step that was not asked sinks") away() RUN(8) check(math.abs(step() - rest) < 0.01, "and comes back")
+press(notes[8]) check(M.state("AmethystCave", "bridge"), "the great crystal leans") press(ask("AmethystCave", "The closed heart")[1])
+local tune = SENT[3] or SENT[2]
+check(type(tune) == "table" and #tune == 7, "a tune is given") for _, k in ipairs(tune) do press(notes[8 + k]) end
+check(M.state("AmethystCave", "heart") and got.Ore_Amethyst == 3, "the heart opens")
+-- who is inside
+char:PivotTo(P.records.LeadCave.origin * CFrame.new(90, -3, 0)) RUN(1) check(me:GetAttribute("InCave") == "LeadCave", "inside under the hill")
+char:PivotTo(P.records.LeadCave.origin * CFrame.new(90, 70, 0)) RUN(1) check(me:GetAttribute("InCave") == nil and me:GetAttribute("NearMine") == "LeadCave", "not inside on top of it")
+-- the player's side: walk into each mine, work it, look at the light, walk out
+PL.LocalPlayer = me
+local ev = mines:WaitForChild("MineEvent")
+local RSv = game:GetService("RunService")
+EVERY = function() for _, f in ipairs(table.clone(RSv.PreSimulation.list)) do f(1 / 60) end end
+module("MineView", RS)
+away() RUN(2)
+task.spawn(MODS.MineView)
+local L = game:GetService("Lighting")
+for _, q in ipairs({ 0, 3 }) do
+	me:SetAttribute("Quality", q)
+	for _, s in ipairs(SITES) do
+		local rec = P.records[s]
+		local w = rec.data.way[#rec.data.way]
+		char:PivotTo(rec.origin * CFrame.new(w[1], w[2] + 3, w[3])) RUN(3)
+		check(L.Brightness < 0.4 and L:GetAttribute("SkyOverride"), s .. " is dark inside " .. L.Brightness)
+		local lit = 0 for _, d in ipairs(workspace.CurrentCamera:GetDescendants()) do if d.ClassName == "PointLight" and d.Name == "PointLight" and d.Enabled ~= false and d.Brightness > 0 then lit += 1 end end
+		check(lit <= G.Light.Pool[q] + 2, s .. " lamps " .. lit)
+		for _, k in ipairs(G.Mines[s].works or {}) do M.force(s, k.id, true) RUN(0.8) end
+		for _, d in ipairs(rec.model:GetDescendants()) do if d:GetAttribute("Ride") then press(d.PrimaryPart:FindFirstChild("Attachment") and ask(s, G.Mines[s].rides[d:GetAttribute("Ride")].thing, "Up")[1] or ask(s, "Crane")[1]) RUN(2) end end
+		RUN(6)
+	end
+end
+for i = 1, 15 do ev.OnClientEvent:Fire("Note", "AmethystCave", i, true) end ev.OnClientEvent:Fire("Tune", { 1, 2, 3 }) RUN(3)
+char:PivotTo(P.records.CoalCave.origin * CFrame.new(60, -392, 0)) RUN(3) check(BOUND, "the lamp can be put out in the Quiet") local before = L.ExposureCompensation
+BOUND("MineLamp", Enum.UserInputState.Begin) RUN(9) check(L.ExposureCompensation > before + 1, "eyes learn the dark") away() RUN(3)
+check(math.abs(L.Brightness - 2) < 1e-6 and L:GetAttribute("SkyOverride") == nil and L.ExposureCompensation == 0, "the sky gets its light back")
+check(#workspace.CurrentCamera:GetChildren() == 0, "nothing left behind")
+EVERY = nil
+check(not FAILED, "no script error")
+local hook = SS:FindFirstChild("MineAdmin") check(#hook.OnInvoke(nil, "list", {}).list == 7, "F2 list") check(hook.OnInvoke(me, "go", { site = "RubyCave", deep = true }).ok, "F2 go") check(hook.OnInvoke(me, "work", { site = "RubyCave", id = "great", open = true }).ok and M.state("RubyCave", "great"), "F2 work")
+print(("%d checks, %d failed"):format(good + bad, bad))

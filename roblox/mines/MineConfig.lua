@@ -1,0 +1,147 @@
+-- Purpose: every number and every working thing of the seven mines (lifts, gates, bridges, water, light).
+-- Dependencies: none. Places are studs from the mouth of each mine, y up, the same as in Data/<Site>.
+-- Public: a table. Levels, pickaxes, gifts and times marked PROPOSED wait for the owner.
+
+local G = {}
+
+-- Where a mine stands. Until the map gives it a mouth, a mine lies in the old deep grid behind the old entrance.
+-- The map gives a mouth by putting a part named "<Site>Mouth" into ElysiumMap.Locations (its front looks out of the mine),
+-- or by a line here: LeadCave = { x, y, z, quarter turns }. Places snap to 4 studs and quarter turns, the grain of the ground.
+G.Places = {}
+G.Deep = -470 -- nothing in the grid may lie lower: Workspace.FallenPartsDestroyHeight is -500
+G.Below = -260 -- the usual height there
+
+G.Tick = 0.5 -- seconds between looks at who is in which mine
+G.Near = 260 -- studs round a mine at which its lights and movements wake up on a player's machine
+G.Clear = 34 -- a thing closes again only when nobody is this near
+G.Ask = 11 -- studs from which a thing can be used
+G.CallGap = 0.6 -- seconds between two uses by one player
+
+-- what every surface is made of. `own` is a MaterialVariant of that name if the uploads are in, else the plain material.
+-- colour: a key of the mine's look, or a colour; the model's own shade is multiplied with it
+G.Surfaces = {
+	Rock = { material = "Rock", own = "MineRock", colour = "rock", solid = "exact", fine = true },
+	Floor = { material = "Ground", own = "MineFloor", colour = "floor", solid = "exact", fine = true },
+	Land = { material = "Rock", own = "MineRock", colour = "rock", solid = "exact", fine = true },
+	CoalFace = { material = "Slate", own = "MineRock", colour = { 58, 56, 60 }, shine = 0.06, solid = "exact", fine = true },
+	Timber = { material = "Wood", own = "MineTimber", colour = "timber", solid = "exact" },
+	OldStone = { material = "Slate", own = "MineOldStone", colour = "old", solid = "exact" },
+	Stone = { material = "Slate", own = "MineOldStone", colour = "rock", solid = "exact" },
+	Brick = { material = "Brick", colour = { 122, 88, 74 }, solid = "exact" },
+	Bark = { material = "Wood", colour = { 186, 178, 164 }, solid = "hull" },
+	Root = { material = "Wood", colour = { 255, 255, 255 }, solid = "exact" },
+	Crystal = { material = "Glass", colour = { 255, 255, 255 }, shine = 0.12, solid = "exact" },
+	CrystalGlow = { material = "Glass", colour = { 255, 255, 255 }, shine = 0.16, solid = "exact" },
+	Heart = { material = "Neon", colour = { 232, 150, 120 }, solid = "none" },
+	Bronze = { material = "Metal", colour = { 128, 104, 66 }, shine = 0.1, solid = "exact" },
+	Iron = { material = "Metal", colour = { 84, 80, 78 }, shine = 0.05, solid = "none" },
+	Rope = { material = "Fabric", colour = { 116, 94, 64 }, solid = "none" },
+	CoalLump = { material = "Slate", colour = { 52, 50, 54 }, shine = 0.06, solid = "none" },
+	LeadBar = { material = "Metal", colour = { 116, 122, 134 }, solid = "hull" },
+	CopperOre = { material = "Metal", colour = { 255, 255, 255 }, shine = 0.05, solid = "none" },
+	LeadOre = { material = "Metal", colour = { 255, 255, 255 }, shine = 0.05, solid = "none" },
+	SilverOre = { material = "Metal", colour = { 255, 255, 255 }, shine = 0.12, solid = "none" },
+	silver = { material = "Metal", colour = { 176, 186, 200 }, shine = 0.12, solid = "none" },
+	GreatSeam = { material = "Metal", colour = { 255, 255, 255 }, shine = 0.22, solid = "exact" },
+	Foliage = { material = "Grass", colour = { 82, 104, 52 }, solid = "none" },
+	FoliageGlow = { material = "Grass", colour = { 96, 158, 74 }, solid = "none" },
+	MushStem = { material = "Sand", colour = { 255, 255, 255 }, solid = "hull" },
+	MushCap = { material = "Sand", colour = { 255, 255, 255 }, solid = "none" },
+	MushGill = { material = "Neon", colour = { 62, 128, 104 }, solid = "none" },
+}
+
+-- inside light. The mist is the mine's own (Data.look.mist); these say how strong everything is
+G.Light = {
+	Blend = 60, -- studs of way from the mouth over which day turns into mine
+	Ambient = 1.15, Outdoor = 1.0, Brightness = 0, Exposure = 0.35, Density = 0.36, Haze = 0.6, -- PROPOSED until seen in Studio
+	Lamp = { colour = { 255, 190, 120 }, range = 30, power = 1.5, flicker = 0.12 },
+	Hand = { colour = { 255, 190, 120 }, range = 22, power = 0.9 }, -- the player's own small lamp, on in the dark
+	Pool = { [0] = 4, [1] = 8, [2] = 14, [3] = 22 }, -- lamps burning at once, by quality
+	Sight = 150, -- a lamp farther than this never burns
+}
+
+G.Ride = { speed = 16, empty = 34, ramp = 6, wait = 1.2 }
+
+--[[ A work is a thing that people move.
+  pieces  moving pieces of the model (Data.poses holds how each one goes); parts: still parts of the model that come and go with it
+  solid   "shut": only while closed; "moved": before and after; "open": only when open; "never"
+  ask     where the opener stands, what the button says, how long it is held; near: the button on the other side of a shortcut
+  open    seconds it stays open (nil: until the server ends); saved: remembered for the player who opened it
+  water   true: the mine's water sinks while it is open
+  gift    ore for the one who does it; once: only one time in a life
+  safe    where people are put who stand under it when it comes down (within `under` studs) ]]
+G.Mines = {
+	HearthholmDelve = {
+		works = {
+			{ id = "pump", ask = { 13, -53.4, -27 }, text = "Work the pump", thing = "Old pump", hold = 3, open = 600, water = true, pieces = {}, swing = "pump" },
+		},
+		rides = {
+			bucket = { thing = "Ore bucket", wheel = "wheel", far = "wharf", floor = { 4.0, 4.0, -4.0 }, rail = 2.6,
+				stops = { ledge = { at = { -2.5, 3, -18.5 }, name = "the ledge" }, wharf = { at = { 7, -53, -21 }, name = "the wharf" } } },
+		},
+	},
+	LeadCave = {
+		works = {
+			{ id = "prop", pieces = { "prop" }, solid = "moved", ask = { 101.6, -3.4, -6 }, text = "Set the prop", thing = "Sagging roof", hold = 2, open = 900 },
+			{ id = "last", pieces = { "lastA", "lastB", "@roof" }, solid = "moved", ask = { 139.9, -4, -3.2 }, text = "Cut the last pillar", thing = "The last pillar", hold = 3,
+				need = { tier = 2, level = 15 }, open = 1200, under = 24, at = { 143, -7.8, -4 }, safe = { 156, -5, 3.4 }, shake = true }, -- PROPOSED level
+			{ id = "oldfall", pieces = { "@old" }, solid = "shut", ask = { 4.8, 0.6, 43 }, near = { 2, 3, 29 }, text = "Dig through", thing = "Old fall", hold = 3, open = 300, saved = true },
+		},
+	},
+	AmethystCave = {
+		works = {
+			{ id = "bridge", pieces = { "bridge" }, solid = "moved", note = 8, open = 420 },
+			{ id = "heart", pieces = { "@petals" }, solid = "never", tune = true, open = 240, gift = { "Amethyst", 3 }, chord = true },
+			{ id = "plug", pieces = { "@plug" }, solid = "shut", ask = { 156, 27.6, -1 }, near = { 172, 33, 3 }, text = "Strike the thin wall", thing = "Daylight behind the stone", hold = 1.5,
+				need = { tier = 1 }, open = 300, saved = true },
+		},
+		-- the stone answers: a step carries for `hold` seconds after its note, else it sinks under whoever stands on it
+		notes = { cross = 7, hold = 45, sink = 7, down = 1.6, back = 5, tune = { 9, 15 }, pitch = { 0.5, 0.56, 0.63, 0.67, 0.75, 0.84, 0.94 } },
+	},
+	SapphireCave = {
+		works = {
+			{ id = "sluice", pieces = {}, ask = { 172.6, -16.6, -1.2 }, text = "Turn the sluice wheel", thing = "Sluice wheel", hold = 3, open = 420, water = true, swing = "wheel" },
+		},
+	},
+	EmeraldCave = {
+		works = {
+			{ id = "ripe", pieces = {}, ask = { 67.5, -30.6, 8.4 }, text = "Take it", thing = "The one that woke", hold = 1, open = 1, gift = { "Emerald", 2 }, once = true, saved = true, need = { level = 55 } }, -- PROPOSED level
+			{ id = "bowl", pieces = { "@arm" }, grow = 0.42, solid = "open", parts = { "FoliageGlow" }, ask = { 96.6, -37, -1.8 }, text = "Tip the bowl", thing = "Bowl of old sap", hold = 2, open = 900 },
+		},
+	},
+	RubyCave = {
+		works = {
+			{ id = "great", pieces = { "great" }, vanish = true, solid = "shut", ask = { -1.6, 106.6, 1 }, text = "Strike it loose", thing = "The great ruby", hold = 3, need = { tier = 4, level = 65 },
+				open = 1800, gift = { "Ruby", 3 }, red = true }, -- PROPOSED level
+		},
+		rides = {
+			crane = { thing = "Crane", hook = "hook", hang = 9, arm = "crane", floor = { 5.4, 5.4, 0 }, rail = 2.2,
+				stops = { gap = { name = "the gap" }, far = { name = "the far side of the gap" }, crown = { name = "the crown" }, foot = { name = "the foot of the tower" } } },
+		},
+	},
+	CoalCave = {
+		works = {
+			{ id = "wall", pieces = { "wall" }, vanish = true, solid = "shut", ask = { 78, -186.6, -25.6 }, text = "Break the wall", thing = "Walled up hole", hold = 3, need = { tier = 3, level = 35 }, open = 600 },
+			{ id = "wall2", pieces = { "wall2" }, vanish = true, solid = "shut", ask = { 31, -246.6, -51 }, text = "Break the wall", thing = "Fallen stones", hold = 4, need = { tier = 4, level = 65 }, open = 600 },
+			{ id = "grate", pieces = { "grate" }, solid = "shut", ask = { 28, -195, 12 }, near = { 32.5, -187, 12 }, text = "Lift the grate", thing = "Iron grate", hold = 1, open = 20, saved = true },
+		},
+		rides = {
+			cage = { thing = "The lift", wheel = "wheel", floor = { 9.4, 9.4, 0 }, rail = 4.4, gate = 1,
+				far = "workings", farOnly = true, -- the lift stops at the Old Workings only for those who once took it from there
+				stops = { head = { at = { -7.6, 3, 0 }, name = "the yard" }, day = { at = { 7.6, -35, 0 }, name = "the Day Level" }, steps = { at = { 7.6, -187, 0 }, name = "the Black Steps" },
+					workings = { at = { 0, -247, -7.8 }, name = "the Old Workings" } } },
+		},
+		pools = { { at = { 84, -396.2, 9 }, size = { 30, 20 } } },
+		-- the lowest hall: with the lamp out the eyes learn to see, and somebody looks back
+		quiet = { below = -300, learn = 6, exposure = 1.5, cap = { colour = { 92, 214, 170 }, range = 34, power = 1.1 }, seam = { at = { 118, -370, 4 }, colour = { 170, 214, 224 }, range = 46, power = 1.4 },
+			eyes = { { 107, -391.4, -14 }, { 62, -390.8, -22 }, { 40, -391.2, 24 }, { 92, -391, 30 }, { 18, -391.3, -4 }, { 74, -384, 36 } } },
+	},
+}
+
+G.LampKey = "L"
+G.LampPad = "DPadDown"
+
+-- which site already had a mining level or none stays as in CraftConfig; these ways in are open to everybody
+G.Inside = { CoalCave = { -9, 4, 0 } } -- where the old entrance lets people in, when it is not the start of the first way
+
+return G

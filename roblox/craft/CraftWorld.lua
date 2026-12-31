@@ -778,6 +778,38 @@ function W.buildCave(site, entranceCF)
 	return model
 end
 
+-- [ElysiumMines] a refined mine takes the place of the old cave as soon as its model is in ServerStorage.MineModels.
+-- With a mouth given by the map it stands under it and is walked into; without one it lies in the deep grid behind the old entrance.
+W.activeShare = C.Caves.ActiveShare
+local function refined()
+	local m = game:GetService("ServerScriptService"):FindFirstChild("MinePlace")
+	return m and ReplicatedStorage:FindFirstChild("Mines") and require(m) or nil
+end
+function W.buildRefined(site, entranceCF, rng)
+	local MP = refined()
+	if not (MP and MP.has(site.id)) then return nil end
+	local rec = MP.build(site, W, entranceCF and caveOrigin() or nil, rng)
+	if not rec then return nil end
+	local way, special = rec.data.way, require(ReplicatedStorage.Mines.MineConfig).Inside[site.id]
+	local from = special or { way[1][1], way[1][2] + 3.2, way[1][3] }
+	local look = special and { 0, from[2], 0 } or { way[2][1], from[2], way[2][3] }
+	local inside = rec.origin * CFrame.lookAt(Vector3.new(from[1], from[2], from[3]), Vector3.new(look[1], look[2], look[3]))
+	if entranceCF then
+		local lever = part({ Name = "WayOut", Size = Vector3.new(1, 1, 1), CFrame = inside * CFrame.new(0, 0, 4), Transparency = 1, CanCollide = false, CanQuery = false, Parent = rec.model })
+		local pr = Instance.new("ProximityPrompt")
+		pr.ActionText = "Go back out"
+		pr.ObjectText = site.name
+		pr.MaxActivationDistance = 9
+		pr.RequiresLineOfSight = false
+		pr.Parent = lever
+		lever:SetAttribute("CaveExit", site.id)
+	end
+	W.caves[site.id] = { entrance = entranceCF or inside, inside = inside, zones = {}, name = site.name, origin = rec.origin.Position, cavs = {},
+		minLevel = (C.Caves.Types[site.cave] or {}).minLevel }
+	return rec
+end
+-- [ElysiumMines] end
+
 -- the mine head on the surface: a timbered adit in a rocky outcrop; coal at the mouth
 function W.buildEntrance(site, pos, parent, rng)
 	local m = Instance.new("Model")
@@ -1153,6 +1185,12 @@ function W.build()
 		local rng = Random.new(#site.id * 131 + 7)
 		local ok, err = pcall(function()
 			if site.kind == "cave" then
+				local MP = refined() -- [ElysiumMines]
+				if MP and MP.has(site.id) and MP.placed(site.id, W) then
+					W.buildRefined(site, nil, rng)
+					table.insert(report, "mine " .. site.id .. " stands under its mouth")
+					return
+				end
 				local pos
 				if site.live and site.anchor then
 					local a = anchorPos(site.anchor)
@@ -1168,7 +1206,7 @@ function W.build()
 				end
 				if pos then
 					local entryCF = W.buildEntrance(site, pos, entrances, rng)
-					W.buildCave(site, entryCF)
+					if not W.buildRefined(site, entryCF, rng) then W.buildCave(site, entryCF) end -- [ElysiumMines]
 					table.insert(report, ("cave %s at (%d, %d, %d)"):format(site.id, pos.X, pos.Y, pos.Z))
 				else
 					table.insert(report, "cave " .. site.id .. ": not placed")

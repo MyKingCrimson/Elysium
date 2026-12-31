@@ -1,0 +1,184 @@
+--!strict
+-- Purpose: puts a mine into the world (model, hollow ground, water, ore, ladders) and knows who is inside which mine.
+-- Dependencies: MineConfig, MineRules, Data (ReplicatedStorage.Mines); models in ServerStorage.MineModels; CraftWorld calls build.
+-- Public: has(site), build(site, W, atPos?, rng) -> record?, watch(), siteAt(pos), records
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+
+local folder = ReplicatedStorage:WaitForChild("Mines")
+local G = require(folder:WaitForChild("MineConfig")) :: any
+local R = require(folder:WaitForChild("MineRules"))
+
+export type Record = {
+	site: string, data: any, model: Model, origin: CFrame, pieces: { [string]: Model }, level: number, under: boolean,
+	lo: Vector3, hi: Vector3, mouth: CFrame,
+}
+
+local P = {}
+P.records = {} :: { [string]: Record }
+
+local function models(): Instance?
+	return ServerStorage:FindFirstChild("MineModels")
+end
+
+function P.has(site: string): boolean
+	local m = models()
+	return m ~= nil and m:FindFirstChild(site) ~= nil and folder:FindFirstChild("Data") ~= nil and (folder :: any).Data:FindFirstChild(site) ~= nil
+end
+
+local function cframe(p: { number }): CFrame -- { second, x, y, z, nine numbers of the turning }
+	return CFrame.new(p[2], p[3], p[4], p[5], p[6], p[7], p[8], p[9], p[10], p[11], p[12], p[13])
+end
+P.cframe = cframe
+
+-- the mouth the map gave this mine, if any: snapped to the grain of the ground (4 studs, quarter turns)
+function P.placed(site: string, W: any): CFrame?
+	local cf: CFrame?
+	local map = workspace:FindFirstChild("ElysiumMap")
+	local places = map and map:FindFirstChild("Locations")
+	local mark = places and places:FindFirstChild(site .. "Mouth")
+	if mark and mark:IsA("BasePart") then
+		cf = mark.CFrame
+	elseif G.Places[site] then
+		local q = G.Places[site]
+		cf = CFrame.new(q[1], q[2], q[3]) * CFrame.Angles(0, (q[4] or 0) * math.pi / 2, 0)
+	end
+	if not cf then return nil end
+	local _, yaw = cf:ToOrientation()
+	local function snap(v: number): number return math.round(v / 4) * 4 end
+	return CFrame.new(snap(cf.X), snap(cf.Y), snap(cf.Z)) * CFrame.Angles(0, math.round(yaw / (math.pi / 2)) * math.pi / 2, 0)
+end
+
+local function fill(origin: CFrame, x: number, y: number, z: number, sx: number, sy: number, sz: number, what: Enum.Material)
+	workspace.Terrain:FillBlock(origin * CFrame.new(x + sx / 2, y + sy / 2, z + sz / 2), Vector3.new(sx, sy, sz), what)
+end
+
+-- fills or empties the water of one basin between two heights
+function P.water(rec: Record, basin: any, low: number, high: number, wet: boolean)
+	local b = basin.boxes
+	for i = 1, #b, 6 do
+		local y, h = R.slab(b[i + 1], b[i + 4], low, high)
+		if y and h then fill(rec.origin, b[i], y, b[i + 2], b[i + 3], h, b[i + 5], wet and Enum.Material.Water or Enum.Material.Air) end
+	end
+end
+
+function P.build(site: any, W: any, gridOrigin: Vector3?, rng: Random): Record?
+	local id = site.id
+	if not P.has(id) then return nil end
+	local data = require((folder :: any).Data[id]) :: any
+	local placed = P.placed(id, W)
+	local lo, hi = R.bounds(data.air)
+	local origin = placed
+	if not origin then
+		if not gridOrigin then return nil end
+		local y = math.max(G.Below, G.Deep - lo[2])
+		origin = CFrame.new(math.round(gridOrigin.X / 4) * 4, math.ceil(y / 4) * 4, math.round(gridOrigin.Z / 4) * 4)
+	end
+	local o = origin :: CFrame
+
+	-- the ground gives way before the model stands in it
+	if placed then
+		local a = data.air
+		for i = 1, #a, 6 do fill(o, a[i], a[i + 1], a[i + 2], a[i + 3], a[i + 4], a[i + 5], Enum.Material.Air) end
+	end
+
+	local model = ((models() :: Instance):FindFirstChild(id) :: Model):Clone()
+	model.WorldPivot = CFrame.identity
+	model:PivotTo(o)
+	model:SetAttribute("Site", id)
+	model:SetAttribute("Origin", o)
+	model:SetAttribute("Placed", placed ~= nil)
+	local pieces: { [string]: Model } = {}
+	local box = model:FindFirstChild("Pieces")
+	for _, p in ipairs(box and box:GetChildren() or {}) do
+		local poses = data.poses[p.Name]
+		if p:IsA("Model") and poses then
+			p:PivotTo(o * cframe(poses[1]))
+			pieces[p.Name] = p
+		end
+	end
+	local rec: Record = {
+		site = id, data = data, model = model, origin = o, pieces = pieces, level = 0, under = placed ~= nil,
+		lo = Vector3.new(lo[1], lo[2], lo[3]), hi = Vector3.new(hi[1], hi[2], hi[3]),
+		mouth = o * CFrame.new(data.mouth[1], data.mouth[2] + 3, data.mouth[3]),
+	}
+	for _, basin in ipairs(data.water) do P.water(rec, basin, -1e4, basin.level, true) end
+
+	-- ropes and rungs are climbed on hidden trusses
+	local ladders = Instance.new("Folder")
+	ladders.Name = "Ladders"
+	for _, c in ipairs(data.climb) do
+		local t = Instance.new("TrussPart")
+		local h = math.max(2, math.floor(c[4] / 2) * 2)
+		t.Size = Vector3.new(2, h, 2)
+		t.CFrame = o * CFrame.new(c[1], c[2] + h / 2, c[3])
+		t.Anchored, t.Transparency, t.CastShadow = true, 1, false
+		t.Parent = ladders
+	end
+	ladders.Parent = model
+
+	local home = workspace:FindFirstChild("Mines")
+	if not home then
+		home = Instance.new("Folder")
+		home.Name = "Mines"
+		home.Parent = workspace
+	end
+	model.Parent = home
+
+	for _, v in ipairs(data.veins) do
+		local at = Vector3.new(v.at[1], v.at[2] - (v.hang and 0 or 0.4), v.at[3])
+		local cf = o * CFrame.lookAt(at, at + Vector3.new(v.face[1], 0, v.face[2]))
+		W.makeVein(id, v.ore, rng:NextNumber() < W.activeShare and "active" or "static", v.zone, cf, rng, v.hang)
+	end
+	P.records[id] = rec
+	return rec
+end
+
+function P.localOf(rec: Record, pos: Vector3): Vector3
+	return rec.origin:PointToObjectSpace(pos)
+end
+
+-- the mine this point is in; in the deep grid everything round the model counts, there is nothing else there
+function P.siteAt(pos: Vector3): (string?, string?)
+	local near: string?
+	for id, rec in pairs(P.records) do
+		local q = rec.origin:PointToObjectSpace(pos)
+		local lo, hi = rec.lo, rec.hi
+		local away = math.max(lo.X - q.X, q.X - hi.X, lo.Y - q.Y, q.Y - hi.Y, lo.Z - q.Z, q.Z - hi.Z)
+		if away < G.Near then
+			near = id
+			if not rec.under then return id, id end
+			if away < 0 and R.inside(rec.data.air, q.X, q.Y, q.Z) then return id, id end
+		end
+	end
+	return nil, near
+end
+
+-- tells every player's machine which mine they are in (InCave) and which one is near enough to wake (NearMine)
+function P.watch()
+	local mine: { [Player]: string } = {}
+	Players.PlayerRemoving:Connect(function(p) mine[p] = nil end)
+	task.spawn(function()
+		while next(P.records) do
+			for _, player in ipairs(Players:GetPlayers()) do
+				local root = player.Character and player.Character.PrimaryPart
+				if root then
+					local id, near = P.siteAt(root.Position)
+					if player:GetAttribute("NearMine") ~= near then player:SetAttribute("NearMine", near) end
+					if id and mine[player] ~= id then
+						mine[player] = id
+						player:SetAttribute("InCave", id)
+					elseif not id and mine[player] then
+						if player:GetAttribute("InCave") == mine[player] then player:SetAttribute("InCave", nil) end
+						mine[player] = nil
+					end
+				end
+			end
+			task.wait(G.Tick)
+		end
+	end)
+end
+
+return P

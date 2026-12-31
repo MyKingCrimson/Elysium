@@ -601,6 +601,26 @@ local function build()
 			}, nextO())
 		end
 	end -- [ElysiumLore] end
+	-- [ElysiumMines] every refined mine with everything that moves in it
+	if cat.mines and #cat.mines > 0 then
+		local ml = scroller(addTab("Mines", 10), { Size = UDim2.fromScale(1, 1) })
+		local o = 0
+		for _, m in ipairs(cat.mines) do
+			o += 1
+			row(ml, m.name, nil, "GO TO ITS MOUTH, OR TO ITS LAST PLACE", {
+				{ text = "Go", width = 64, variant = "primary", onClick = function() call("Mines", "go", { site = m.id }) end },
+				{ text = "Deep", width = 70, onClick = function() call("Mines", "go", { site = m.id, deep = true }) end },
+				{ text = "Forget", width = 74, onClick = function() call("Mines", "forget", { site = m.id }) end },
+			}, o)
+			for _, w in ipairs(m.works) do
+				o += 1
+				row(ml, m.name .. ": " .. w.name, nil, "OPEN OR CLOSE IT, WITHOUT LEVEL OR PICKAXE", {
+					{ text = "Open", width = 70, onClick = function() call("Mines", "work", { site = m.id, id = w.id, open = true }) end },
+					{ text = "Close", width = 74, onClick = function() call("Mines", "work", { site = m.id, id = w.id, open = false }) end },
+				}, o)
+			end
+		end
+	end -- [ElysiumMines] end
 	showTab("Items")
 	built = true
 	return true
