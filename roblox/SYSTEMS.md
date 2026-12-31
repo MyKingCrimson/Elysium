@@ -366,3 +366,13 @@ Standing rule from the owner: every item, craftable, horse, mount, NPC, pet and 
 - F2 admin menu: every lore NPC, townsfolk extra and quest object is in the NPCs tab (`lore:<id>`); the Lore tab moves any quest's stage (back, next, done, reset), spawns each quest fight, adds or removes standing with any faction, swears oaths, takes, marks, drops and un-cools feuds, and resets the character's story. Quest items appear in Items (kind `quest`).
 - Install: `python3 roblox/tools/build_install_lore.py` (rebuilds `roblox/install/install_lore.lua` and keeps the repo's patched scripts in step), then run the installer in Studio in Edit mode. Report: `ServerStorage.LoreInstallReport`.
 - Offline tests: `python3 roblox/lore/offline-tests/bundle.py roblox/lore/offline-tests/data_test.luau /tmp/d.luau && luau /tmp/d.luau` (every reference resolves, every outfit item exists), same with `core_test.luau` (full playthrough of The sealed keep, standing, oaths, feuds, save round trip). The installer also patches MenuClient (Journal entry), CombatServer (`CombatDefeat`) and upgrades rows from earlier installs with `swap` patches.
+
+## The underground sea: places, darkness, travel (Dec 31)
+
+- Owner: `roblox/underground-sea/`. In the place: `ReplicatedStorage.Below` (static data), `ServerScriptService.BelowServer`, `StarterPlayerScripts.BelowClient`, the islands under `Workspace.Below`, their pieces in `ServerStorage.BelowLibrary`.
+- API: `Below.Islands` (name, title, arrive, look; a new row appears in the F2 tab "Below" by itself), `Below.Look` (the light under the continent), `ServerStorage.BelowAdmin:Invoke("go", player, name)` and `("up", player)`, both answer `{ ok, msg }`.
+- Attributes: character `Below` = may be under the continent (whoever has none dies below -500, as before); player `UnderSea` = the camera is below -1,500 (client only).
+- Below -1,500 the client sets `InCave`, so weather, sky and open sea rest, and `Sea.covers` answers false there. `DiveService` leaves everybody below -1,500 alone.
+- `Workspace.FallenPartsDestroyHeight` is -9000.
+- Install: `roblox/underground-sea/install/`, in the order of the numbers; each script takes itself back with `_G.BelowUndo = true`. Steps: project file `underground-sea/studio-turn/STUDIO-TURN.md`.
+- Built by `tools/gen.py` from the island models in the project folder; `tools/mocktest.py` and `tools/e2e.py` play the whole install through outside Studio.
