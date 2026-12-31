@@ -18,7 +18,7 @@ type Player_ = Player
 type Dict = { [string]: any }
 
 local P = { R = R, B = B }
-local api: Dict = {} -- { current(player), account(player), sync(player), notify(player, text) }
+local api: any = {} -- { current(player), account(player), sync(player), notify(player, text) }
 local push: (Player, ...any) -> () = function() end
 local random = Random.new()
 local function craft(): any return require(ServerScriptService:WaitForChild("CraftService")) end -- asked for late: it needs this module too
@@ -220,7 +220,7 @@ end
 function P.award(player: Player, amount: number): number
 	local b, account = P.data(player)
 	if not b or not (amount > 0) then return 0 end
-	local before = table.clone(b.stats)
+	local before: any = table.clone(b.stats)
 	local gained = B.gain(b, amount, account)
 	if gained > 0 then
 		deal(b, account)
@@ -260,13 +260,13 @@ local function atShrine(player: Player): boolean
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if #shrines == 0 then return true end
 	if not root then return false end
-	for _, s in ipairs(shrines) do
+	for _, s in ipairs(shrines :: { any }) do
 		if s:IsA("BasePart") and (s.Position - root.Position).Magnitude <= C.Respec.Range then return true end
 	end
 	return false
 end
 
-local actions: { [string]: (Player, any, any, any, any) -> (boolean, string?) } = {}
+local actions: { [string]: (Player, any, any, any, any) -> ...any } = {}
 function actions.place(_, b, _, wanted) return B.allocate(b, wanted) end
 function actions.lock(_, b, _, how)
 	if type(how) ~= "table" then return false end

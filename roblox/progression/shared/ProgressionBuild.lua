@@ -35,7 +35,7 @@ function B.new(): Build
 		abilities = {}, abilityHands = 0, slots = {},
 	}
 	for _, id in ipairs(C.Stats.Order) do b.stats[id] = 0 end
-	for i in ipairs(C.Abilities.Slots) do b.slots[i] = "" end
+	for i = 1, #C.Abilities.Slots do b.slots[i] = "" end
 	return b
 end
 
@@ -52,7 +52,8 @@ end
 local function hand(raw: any, deck: any): Hand?
 	if type(raw) ~= "table" then return nil end
 	local cards = ids(raw.cards, deck, 5)
-	return #cards > 0 and { cards = cards } or nil
+	if #cards == 0 then return nil end
+	return { cards = cards }
 end
 
 function B.clean(raw: any): Build
@@ -77,7 +78,7 @@ function B.clean(raw: any): Build
 	end
 	b.abilities = ids(raw.abilities, R.Abilities)
 	b.abilityHands, b.abilityHand = num(raw.abilityHands), hand(raw.abilityHand, R.Abilities)
-	for i in ipairs(C.Abilities.Slots) do
+	for i = 1, #C.Abilities.Slots do
 		local id = tab(raw.slots)[i]
 		b.slots[i] = type(id) == "string" and table.find(b.abilities, id) and id or ""
 	end
@@ -130,7 +131,7 @@ function B.migrate(raw: any, levelOf: (string, number) -> number): (Account, { [
 			end
 			if type(c.build) ~= "table" then
 				local b = B.new()
-				local want = {}
+				local want: { [string]: number } = {}
 				for old, id in pairs(OLD) do want[id] = math.min(C.Stats.Cap, levelOf(old, num(fight[old])) - 1) end
 				want.Vigor = math.min(C.Stats.Cap, math.floor(num(tab(c.attributes).Vigor)))
 				-- more points than the last rating has: everything shrinks alike
@@ -199,7 +200,7 @@ local function grow(b: Build, points: number)
 		b.held = math.min(C.Rating.HeldMost, points)
 		return
 	end
-	local open = {}
+	local open: { string } = {}
 	for id in pairs(uses) do if not b.locks[id] and room(b, id) then table.insert(open, id) end end
 	for _, id in ipairs(open) do
 		local part = (b.part[id] or 0) + points * uses[id] / total

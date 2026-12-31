@@ -1,10 +1,7 @@
--- Elysium: Ringbearers — skills window, mana, spells, skinning and creature animation (client)
+-- Elysium: Ringbearers — mana, spells, skinning and creature animation (client)
 -- Put this LocalScript in StarterPlayer > StarterPlayerScripts, named "SkillsClient".
 --
---   J (printed letter) or the Skills button in the character menu (C): the Skills
---     window. Every skill's level, XP bar and current bonuses (Strength, Dexterity,
---     Magic Attunement, Hunting, plus Mining / Smithing / Crafting when present),
---     the skinning knife carried and the placeholder spells.
+--   The window (key J) is ProgressionClient's since [ElysiumProgression].
 --   Z / X / V: Ember Bolt / Mend / Aegis (placeholder spells). The server picks
 --     the target from where the camera looks.
 --   XP popups, the mana bar, the skinning progress bar and spell effects.
@@ -40,14 +37,11 @@ local skillEvent = ReplicatedStorage:WaitForChild("SkillEvent", 60)
 local Col = UI.Color
 
 local CFG = {
-	OpenKey = "J",
-	PanelSize = Vector2.new(980, 700),
 	ManaColor = Col.Mana,
-	-- a skill is told by its name, not a colour of its own: lines fill in ink-soft
-	SkillColor = { Strength = Col.InkSoft, Dexterity = Col.InkSoft, Magic = Col.InkSoft, Hunting = Col.InkSoft },
 	AnimRadius = 260,
 }
 
+-- the character menu's "Skills" button fires this; ProgressionClient opens the window
 local toggleHook = Instance.new("BindableEvent")
 toggleHook.Name = "ToggleSkills"
 toggleHook.Parent = script
@@ -124,168 +118,7 @@ local function refreshHUD()
 	end
 end
 
----------------------------------------------------------------------------
--- Skills window
----------------------------------------------------------------------------
-local root, gui = UI.screen("ElysiumSkills", 33)
-gui.Enabled = false
-local dim = UI.new("TextButton", {
-	AutoButtonColor = false, Text = "", Modal = true, BackgroundColor3 = Col.Bg, BackgroundTransparency = 1,
-	BorderSizePixel = 0, Selectable = false, Size = UDim2.fromScale(1, 1), Parent = root,
-})
-local panel = UI.panel({
-	Name = "Skills", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, UI.Size.HudMargin, 0.5, 0),
-	Size = UDim2.fromOffset(CFG.PanelSize.X, CFG.PanelSize.Y), Parent = root,
-})
-local scale = UI.new("UIScale", { Parent = panel })
-local function fit()
-	local s = root.AbsoluteSize
-	local ui = root:FindFirstChildOfClass("UIScale")
-	local k = ui and ui.Scale or 1
-	scale.Scale = math.min(1, (s.X / k - 24) / CFG.PanelSize.X, (s.Y / k - 24) / CFG.PanelSize.Y)
-end
-root:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
-fit()
-UI.text("Title", "Skills", { Position = UDim2.fromOffset(32, 22), Size = UDim2.fromOffset(300, 46), Parent = panel })
-local sub = UI.text("Caption", "Levels 1-99 · bonuses grow with every level", { Position = UDim2.fromOffset(34, 68), Size = UDim2.fromOffset(600, 16), Parent = panel })
-local closeBtn = UI.button("X", nil, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -28, 0, 26), Size = UDim2.fromOffset(44, 44), Parent = panel }, "ghost")
-local body = UI.new("ScrollingFrame", {
-	Position = UDim2.fromOffset(32, 96), Size = UDim2.new(1, -64, 1, -120), BackgroundTransparency = 1, BorderSizePixel = 0,
-	ScrollBarThickness = 4, ScrollBarImageColor3 = Col.Line, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, Parent = panel,
-})
-UI.list(body, 10, Enum.FillDirection.Vertical, Enum.HorizontalAlignment.Left, Enum.VerticalAlignment.Top)
-
-local cards = {}
-local function card(order, title, color)
-	local c = UI.new("Frame", { LayoutOrder = order, Size = UDim2.new(1, -8, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundColor3 = Col.Surface2, BorderSizePixel = 0, Parent = body })
-	UI.stroke(c, Col.Line)
-	UI.padding(c, 12, 16)
-	local name = UI.text("Subheading", title, { Size = UDim2.new(0.6, 0, 0, 24), Parent = c })
-	local lvl = UI.text("Heading", "1", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.new(0.4, 0, 0, 28),
-		TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = Col.Ink, Parent = c })
-	local track = UI.new("Frame", { Position = UDim2.fromOffset(0, 34), Size = UDim2.new(1, 0, 0, 3), BackgroundColor3 = Col.Bg, BorderSizePixel = 0, Parent = c })
-	local fill = UI.new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Col.InkSoft, BorderSizePixel = 0, Parent = track })
-	local xp = UI.text("Caption", "", { Position = UDim2.fromOffset(0, 42), Size = UDim2.new(1, 0, 0, 16), Parent = c })
-	local lines = UI.text("Small", "", { Position = UDim2.fromOffset(0, 62), Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
-		TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, TextColor3 = Col.Muted, Parent = c })
-	return { frame = c, lvl = lvl, fill = fill, xp = xp, lines = lines }
-end
-for i, skill in ipairs(K.Skills.Order) do cards[skill] = card(i, K.Skills.Names[skill], CFG.SkillColor[skill]) end
-for i, skill in ipairs(K.Skills.Others) do cards[skill] = card(10 + i, skill) end
--- [ElysiumMastery] one card per weapon class, with the weapons of that class you have used
-for i, class in ipairs(K.Skills.Weapons) do cards[class] = card(20 + i, K.Skills.Names[class]) end
-local WEAPONS = require(ReplicatedStorage:WaitForChild("WeaponData"))
-local GRADE_FROM = require(ReplicatedStorage:WaitForChild("AnimConfig")).Mastery.From
-local function weaponLines(class, classLevel)
-	local used = {}
-	for weapon, of in pairs(K.Mastery.Class) do
-		local xp = of == class and player:GetAttribute("WeaponXP_" .. weapon)
-		if xp then
-			local own = D.levelForXp("Weapon", xp)
-			local all = D.mastery(own, classLevel)
-			local look = all >= GRADE_FROM[3] and "master" or all >= GRADE_FROM[2] and ("adept, master at %d"):format(GRADE_FROM[3]) or ("adept at %d"):format(GRADE_FROM[2])
-			table.insert(used, { own = own, text = ("%s: weapon level %d, mastery %d (%s)"):format(WEAPONS[weapon] and WEAPONS[weapon].Name or weapon, own, all, look) })
-		end
-	end
-	if #used == 0 then return "Fight with one of these weapons to learn it." end
-	table.sort(used, function(a, b) return a.own > b.own or (a.own == b.own and a.text < b.text) end)
-	for i, u in ipairs(used) do used[i] = u.text end
-	return table.concat(used, "\n")
-end
-local extra = card(30, "Hunting kit and spells", Col.Ink)
-extra.lvl.Text = ""
-extra.fill.Parent.Visible = false
-
-local snap -- last snapshot from the server
-
-local function fmt(n) return tostring(math.floor(n)):reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "") end
-
-local function refreshWindow()
-	if not gui.Enabled then return end
-	for _, skill in ipairs(K.Skills.Order) do
-		local cdata = cards[skill]
-		local xp = player:GetAttribute(skill .. "XP") or 0
-		local p, l = D.progress(skill, xp)
-		cdata.lvl.Text = tostring(l)
-		cdata.fill.Size = UDim2.fromScale(p, 1)
-		local nextXp = l < K.Skills.MaxLevel and D.xpForLevel(skill, l + 1) or nil
-		cdata.xp.Text = nextXp and ("%s / %s XP  ·  %s to level %d"):format(fmt(xp), fmt(nextXp), fmt(nextXp - xp), l + 1) or (fmt(xp) .. " XP  ·  max level")
-		local txt = {}
-		for _, b in ipairs(D.bonusLines(skill, l)) do table.insert(txt, b.text) end
-		if skill == "Hunting" then table.insert(txt, ("Levels %.1fx faster than combat skills"):format(K.Skills.Speed.Hunting or 1)) end
-		cdata.lines.Text = table.concat(txt, "   ·   ")
-	end
-	for _, skill in ipairs(K.Skills.Others) do
-		local cdata = cards[skill]
-		local xp = player:GetAttribute(skill .. "XP")
-		cdata.frame.Visible = xp ~= nil
-		if xp then
-			local p, l = D.progress(skill, xp)
-			cdata.lvl.Text = tostring(l)
-			cdata.fill.Size = UDim2.fromScale(p, 1)
-			cdata.xp.Text = ("%s XP"):format(fmt(xp))
-			cdata.lines.Text = ""
-		end
-	end
-	for _, class in ipairs(K.Skills.Weapons) do -- [ElysiumMastery]
-		local cdata = cards[class]
-		local xp = player:GetAttribute(class .. "XP") or 0
-		local p, l = D.progress(class, xp)
-		cdata.lvl.Text = tostring(l)
-		cdata.fill.Size = UDim2.fromScale(p, 1)
-		cdata.xp.Text = l < K.Skills.MaxLevel and ("%s / %s XP"):format(fmt(xp), fmt(D.xpForLevel(class, l + 1))) or (fmt(xp) .. " XP  ·  max level")
-		cdata.lines.Text = weaponLines(class, l)
-	end
-	local t = {}
-	if snap and snap.knife then
-		table.insert(t, ("Skinning knife: %s (tier %d), %.1f s per skin"):format(snap.knife.mat, snap.knife.tier, D.skinSeconds(snap.knife.tier)))
-	else
-		table.insert(t, "No skinning knife: forge one at an anvil (Smithing) to skin what you hunt.")
-	end
-	local char = player.Character
-	local cost = char and char:GetAttribute("SkillSpellCost") or 1
-	for _, id in ipairs(K.Spells.Order) do
-		local sp = K.Spells[id]
-		table.insert(t, ("[%s] %s: %d mana, %.1f s. %s"):format(spellKeyText(sp), sp.name, math.floor(sp.cost * cost + 0.5), sp.cooldown, sp.desc))
-	end
-	extra.xp.Text = ""
-	extra.lines.Text = table.concat(t, "\n")
-end
-
-local function setOpen(on)
-	if on and not playing() then return end
-	gui.Enabled = on
-	UI.setOverlay("ElysiumSkills", on)
-	if on then
-		task.spawn(function()
-			local ok, s = pcall(skillRemote.InvokeServer, skillRemote, "snapshot")
-			if ok and s then snap = s end
-			refreshWindow()
-		end)
-		refreshWindow()
-	end
-	refreshHUD()
-end
-closeBtn.MouseButton1Click:Connect(function() setOpen(false) end)
-dim.MouseButton1Click:Connect(function() setOpen(false) end)
--- opened from the character menu (C): drawn on top of it; closing returns there
-toggleHook.Event:Connect(function() setOpen(not gui.Enabled) end)
-
-for _, skill in ipairs(K.Skills.Order) do
-	player:GetAttributeChangedSignal(skill .. "XP"):Connect(refreshWindow)
-end
-for _, skill in ipairs(K.Skills.Others) do
-	player:GetAttributeChangedSignal(skill .. "XP"):Connect(refreshWindow)
-end
-for _, class in ipairs(K.Skills.Weapons) do -- [ElysiumMastery]
-	player:GetAttributeChangedSignal(class .. "XP"):Connect(refreshWindow)
-end
-for weapon in pairs(K.Mastery.Class) do
-	player:GetAttributeChangedSignal("WeaponXP_" .. weapon):Connect(refreshWindow)
-end
 player:GetAttributeChangedSignal("CharacterName"):Connect(function()
-	if not playing() then setOpen(false) end
 	refreshHUD()
 end)
 UI.OverlayChanged:Connect(refreshHUD)
@@ -311,14 +144,6 @@ end
 UserInputService.InputBegan:Connect(function(input, processed)
 	if processed or UserInputService:GetFocusedTextBox() then return end
 	if input.UserInputType ~= Enum.UserInputType.Keyboard then return end
-	if UI.keyIs(input, CFG.OpenKey) then
-		setOpen(not gui.Enabled)
-		return
-	end
-	if input.KeyCode == Enum.KeyCode.Escape and gui.Enabled then
-		setOpen(false)
-		return
-	end
 	if not playing() or UI.anyOverlay() then return end
 	for _, id in ipairs(K.Spells.Order) do
 		if spellKeyIs(input, K.Spells[id]) then cast(id) return end

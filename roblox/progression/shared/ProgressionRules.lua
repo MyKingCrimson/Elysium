@@ -127,7 +127,7 @@ function R.ask(who: Who, name: string, value: number): (boolean, number)
 		have = who.stats[name] or 0
 		if value == 0 then return have == 0, have end -- the Godless: none at all
 	elseif ANY[name] then
-		local best = {}
+		local best: { number } = {}
 		for id in pairs(C.Jobs.Live) do table.insert(best, who.jobs[id] or 1) end
 		table.sort(best, function(a, b) return a > b end)
 		have = best[ANY[name]] or 0
@@ -199,7 +199,7 @@ function R.bonuses(who: Who): { [string]: number }
 	for _, id in ipairs(who.perks) do
 		local card = Perks.ById[id]
 		if card and not R.asleep(card, who) then
-			for _, b in ipairs(card.bonus) do out[b[1]] = (out[b[1]] or 0) + b[2] end
+			for _, b in ipairs(card.bonus :: { any }) do out[b[1]] = (out[b[1]] or 0) + b[2] end
 		end
 	end
 	for kind, v in pairs(out) do
@@ -248,7 +248,7 @@ function R.damage(stats: Stats, bonus: { [string]: number }, class: string, magi
 			pct = P.FistStrength * worth(stats.Strength) + P.FistDexterity * worth(stats.Dexterity)
 		else
 			pct = P.Class * worth(stats[class]) + (bonus[class] or 0)
-			for id, per in pairs(C.Stats.Support[class] or {}) do pct += per * worth(stats[id]) end
+			for id, per in pairs((C.Stats.Support[class] or {}) :: Stats) do pct += per * worth(stats[id]) end
 		end
 		local m = math.clamp(magic or 0, 0, 1)
 		pct = pct * (1 - m) + P.SpellMetal * worth(stats.Attunement) * m
@@ -319,7 +319,7 @@ function R.opens(id: string): { any }
 	end
 	add(Perks.List, "cards")
 	add(Abilities.List, "abilities")
-	local out = {}
+	local out: { any } = {}
 	for _, row in pairs(at) do table.insert(out, row) end
 	table.sort(out, function(a, b) return a.at < b.at end)
 	openCache[id] = out

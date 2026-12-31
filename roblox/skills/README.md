@@ -10,7 +10,7 @@
 | `SpellService.lua` | ServerScriptService (ModuleScript): mana and the three placeholder spells |
 | `SkillTests.lua` | ServerScriptService (ModuleScript): rule and exploit tests, XP/hour model |
 | `SkillServer.lua` | ServerScriptService (Script): remotes and the `ServerStorage.SkillDebug` hook |
-| `SkillsClient.lua` | StarterPlayerScripts (LocalScript): Skills window (J), mana bar, spells (Z/X/V), skinning bar, creature animation |
+| `SkillsClient.lua` | StarterPlayerScripts (LocalScript): mana bar, spells (Z/X/V), skinning bar, creature animation |
 
 Install: run `../install/install_skills.lua` in Studio's command bar (Edit mode) after the combat,
 UI, equipment, fighting and craft installers. It writes the files above and patches CombatServer,
@@ -23,3 +23,5 @@ Test in Play with a character slot playing:
 `("spawn", "Wolf", position)`, `("zones")`.
 
 The full write-up (curves, XP rates, XP/hour, tests, creatures, open questions) is in `SKILLS-REPORT.md`.
+
+Since Dec 31 the fighting stats, Combat Rating and the window on key J live in `roblox/progression/`.
