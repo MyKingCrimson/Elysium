@@ -847,6 +847,7 @@ local PARTS = {
 }
 local ServerStorage = game:GetService("ServerStorage")
 local MaterialService = game:GetService("MaterialService")
+local AssetService = game:GetService("AssetService")
 local folder = game:GetService("ReplicatedStorage"):FindFirstChild("Mines")
 local source = ServerStorage:FindFirstChild("MineImport")
 if not (folder and source) then
@@ -876,7 +877,7 @@ for site, list in pairs(PARTS) do
 		local pieces = Instance.new("Folder")
 		pieces.Name = "Pieces"
 		pieces.Parent = model
-		local missing, resized = {}, 0
+		local missing, soft, resized = {}, {}, 0
 		for _, q in ipairs(list) do
 			local name, mat, move = q[1], q[2], q[9]
 			local found = byName[name]
@@ -906,10 +907,19 @@ for site, list in pairs(PARTS) do
 				local picture = s.picture and ServerStorage:FindFirstChild(s.picture)
 				if picture then picture:Clone().Parent = p end -- hewn wood: the picture lies along every single beam
 				p.Reflectance = s.shine or 0
-				p.CollisionFidelity = SOLID[s.solid]
+				-- the property alone does not change the real collision: the mesh has to be made with it
+				local render = s.fine and Enum.RenderFidelity.Precise or Enum.RenderFidelity.Automatic -- rock pieces must meet without cracks
+				local ok, made = pcall(function()
+					return AssetService:CreateMeshPartAsync(p.MeshContent, { CollisionFidelity = SOLID[s.solid], RenderFidelity = render })
+				end)
+				if ok then
+					p:ApplyMesh(made)
+					p.Size = size
+				else
+					table.insert(soft, name)
+				end
 				p.CanCollide = s.solid ~= "none"
 				p.CanQuery = p.CanCollide
-				p.RenderFidelity = s.fine and Enum.RenderFidelity.Precise or Enum.RenderFidelity.Automatic -- rock pieces must meet without cracks
 				p.CastShadow = p.CanCollide
 				if move then
 					local m = pieces:FindFirstChild(move)
@@ -931,6 +941,7 @@ for site, list in pairs(PARTS) do
 		if old then old:Destroy() end
 		model.Parent = home
 		print(("[mines] %s: %d parts%s%s"):format(site, #list - #missing, resized > 0 and (", " .. resized .. " had another size (import scale?)") or "", #missing > 0 and (", MISSING " .. table.concat(missing, " ")) or ""))
+		if #soft > 0 then warn("[mines] " .. site .. ": no exact collision for " .. table.concat(soft, " ")) end
 	else
 		print("[mines] " .. site .. " is not imported yet")
 	end

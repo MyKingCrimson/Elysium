@@ -2,15 +2,15 @@
 -- Fill in the ids after uploading the eight pictures from the project folder: mines/upload/ and
 -- world-surfaces/rock-v3/textures/. An empty id is skipped. Safe to run again.
 local IDS = { -- colour, normal
-	MineRock = { "", "", base = "Rock", studs = 22 },
-	MineFloor = { "", "", base = "Ground", studs = 11 },
-	MineRockWarm = { "", "", base = "Rock", studs = 20 }, -- mine_a: Delve, Lead, Coal
-	MineRockRed = { "", "", base = "Rock", studs = 20 }, -- mines/upload: own red sandstone, instead of the soft ruby_a
-	MineRockSea = { "", "", base = "Rock", studs = 20 }, -- sea_a: the ways down
+	MineRock = { "136097339681731", "92412698161663", base = "Rock", studs = 22 },
+	MineFloor = { "122901812144318", "97792698760774", base = "Ground", studs = 11 },
+	MineRockWarm = { "139630879187633", "136434932140951", base = "Rock", studs = 20 }, -- mine_a: Delve, Lead, Coal
+	MineRockRed = { "95666517661056", "82955544234678", base = "Rock", studs = 20 }, -- mines/upload: own red sandstone, instead of the soft ruby_a
+	MineRockSea = { "136282089147664", "71839844575765", base = "Rock", studs = 20 }, -- sea_a: the ways down
 	MineBark = { "104455012121123", "89788648651100", base = "Wood", studs = 9 }, -- the orchard's bark, uploaded before
-	MineOldStone = { "", "", base = "Slate", studs = 10 },
+	MineOldStone = { "103551573310351", "101634818259204", base = "Slate", studs = 10 },
 }
-local BEAMS = { "", "", "" } -- beams: colour, normal, roughness
+local BEAMS = { "115431933465862", "98404705798776", "125477822583360" } -- beams: colour, normal, roughness
 local MaterialService = game:GetService("MaterialService")
 for name, q in pairs(IDS) do
 	if q[1] == "" then
