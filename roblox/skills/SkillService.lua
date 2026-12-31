@@ -16,7 +16,12 @@
 --   SKILLS.absorb(target, amount, attacker) -> amount          Aegis shields
 --   SKILLS.damaged(target, attacker, before, after, requested, atk)   XP and kill credit
 --   SKILLS.poiseMul(char)                 poise damage and knockback taken
--- Per character (c.skills): xp = { Strength =, Dexterity =, Magic =, Hunting = }
+--   SKILLS.use(f, deed, other)            a dodge or a broken guard ([ElysiumProgression])
+-- [ElysiumProgression] fighting skills are STATS now (0 to 150, ProgressionService, c.build): fighting gives one combat XP,
+-- the Combat Rating rises with it and the points go where the fighting was. level(), levels() and the <Skill>Level
+-- attributes still answer for Strength, Dexterity, Magic, Light, Medium and Heavy. Hunting and Alchemy are jobs: their XP
+-- lies in the player's account, shared by every character (c.skills.xp is that table).
+-- Per character (c.skills): weapons = { [weapon] = xp } for every weapon used ([ElysiumMastery]; SKILLS.weaponLevel(player, weapon))
 --
 -- Phase 1 rules (the damage ledger):
 --   * XP comes only from HP that was actually removed (before - after).
@@ -30,7 +35,6 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 
 local Skills = ReplicatedStorage:WaitForChild("Skills")
 local D = require(Skills:WaitForChild("SkillData"))
@@ -38,27 +42,42 @@ local K = D.K
 local ITEMS = require(ReplicatedStorage:WaitForChild("ItemData"))
 local DEF = ITEMS.Items
 
-local S = { D = D, K = K }
+local PROG = require(game:GetService("ServerScriptService"):WaitForChild("ProgressionService")) -- [ElysiumProgression]
+
+local S = { D = D, K = K, PROG = PROG }
 local api = {}
+
+-- the jobs kept here (Hunting, Alchemy); [ElysiumMastery] the levels at which attacks look adept and master
+local ALL = K.Skills.Order
+local WEAPONS = require(ReplicatedStorage:WaitForChild("WeaponData"))
+local GRADES = { { name = "adept" }, { name = "master" } }
+do
+	local mod = ReplicatedStorage:FindFirstChild("AnimConfig")
+	local ok, cfg = pcall(function() return mod and require(mod) end)
+	local from = ok and cfg and cfg.Mastery and cfg.Mastery.From or {}
+	for i, g in ipairs(GRADES) do g.from = from[i + 1] or math.huge end
+end
 
 ---------------------------------------------------------------------------
 -- Profile glue
 ---------------------------------------------------------------------------
 local function defaults(raw)
 	raw = type(raw) == "table" and raw or {}
-	local xp = type(raw.xp) == "table" and raw.xp or {}
-	local out = { xp = {} }
-	for _, skill in ipairs(K.Skills.Order) do
-		local v = tonumber(xp[skill]) or 0
-		out.xp[skill] = (v == v and v >= 0) and v or 0 -- drop NaN / negatives
+	local out = { xp = {}, weapons = {} } -- xp: the account's table takes its place when the slot starts
+	for weapon in pairs(K.Mastery.Class) do -- [ElysiumMastery] weapons no longer in the game are dropped
+		local v = type(raw.weapons) == "table" and tonumber(raw.weapons[weapon]) or 0
+		if v == v and v > 0 then out.weapons[weapon] = v end
 	end
 	return out
 end
 
-function S.init(a) api = a end
+function S.init(a)
+	api = a
+	PROG.init(a)
+end
 function S.pack(c)
 	local k = c.skills or defaults(nil)
-	return { xp = k.xp }
+	return { weapons = k.weapons }
 end
 function S.unpackInto(slot, raw)
 	slot.skills = defaults(raw and raw.skills)
@@ -86,77 +105,130 @@ end
 ---------------------------------------------------------------------------
 -- Levels, XP, published attributes
 ---------------------------------------------------------------------------
+-- a stat's value (never below 1) or a job's level
 function S.level(player, skill)
+	if PROG.R.stat(skill) then return PROG.level(player, skill) end
 	local k = S.data(player)
 	return k and D.levelForXp(skill, k.xp[skill] or 0) or 1
 end
 
+local FIGHTING = { "Strength", "Dexterity", "Magic", "Light", "Medium", "Heavy" }
 function S.levels(player)
 	local out = {}
-	local k = S.data(player)
-	for _, skill in ipairs(K.Skills.Order) do
-		out[skill] = k and D.levelForXp(skill, k.xp[skill] or 0) or 1
-	end
+	for _, skill in ipairs(FIGHTING) do out[skill] = PROG.level(player, skill) end
+	for _, skill in ipairs(ALL) do out[skill] = S.level(player, skill) end
 	return out
 end
 
--- the multipliers the combat code reads from the character (attributes replicate,
--- so the client shows the same numbers)
-local function applyBonuses(player)
-	local char = player.Character
-	if not char then return end
-	local L = S.levels(player)
-	local function set(name, v)
-		v = math.floor(v * 10000 + 0.5) / 10000
-		if char:GetAttribute(name) ~= v then char:SetAttribute(name, v) end
-	end
-	set("SkillRunMul", 1 + D.bonus("Dexterity", "RunSpeed", L.Dexterity))
-	set("SkillResolveMul", 1 + D.bonus("Dexterity", "Stamina", L.Dexterity))
-	set("SkillPoiseMul", 1 / (1 + D.bonus("Strength", "Poise", L.Strength)))
-	set("SkillSpellCost", 1 - D.bonus("Magic", "Cost", L.Magic))
-	set("SkillSpellEffect", 1 + D.bonus("Magic", "Effect", L.Magic))
+-- the numbers combat, magic and movement read from the character
+S.applyBonuses = PROG.apply
+
+-- [ElysiumMastery] how well this character knows a weapon: its own level and its class level together
+function S.weaponLevel(player, weapon)
+	local k = S.data(player)
+	if not k then return 1 end
+	local own = D.levelForXp("Weapon", k.weapons and k.weapons[weapon] or 0)
+	local class = K.Mastery.Class[weapon]
+	return class and D.mastery(own, math.min(PROG.level(player, class), K.Skills.MaxLevel)) or own
 end
-S.applyBonuses = applyBonuses
 
 function S.publish(player)
 	local k = S.data(player)
 	if not k then return end
-	for _, skill in ipairs(K.Skills.Order) do
+	for _, skill in ipairs(ALL) do
 		local xp = k.xp[skill] or 0
 		player:SetAttribute(skill .. "XP", math.floor(xp))
 		player:SetAttribute(skill .. "Level", D.levelForXp(skill, xp))
 	end
-	applyBonuses(player)
+	for weapon in pairs(K.Mastery.Class) do
+		local xp = k.weapons and k.weapons[weapon]
+		player:SetAttribute("WeaponXP_" .. weapon, xp and math.floor(xp) or nil)
+	end
+	PROG.publish(player)
 end
 
 local pending = {} -- [player] = { [skill] = xp } for batched popups
-local carryDirty = {}
+local function popup(player, skill, amount)
+	local p = pending[player] or {}
+	pending[player] = p
+	p[skill] = (p[skill] or 0) + amount
+end
+-- [ElysiumProgression] combat XP: the rating rises with it, and stat says where the points go (nil: told before)
+function S.addCombatXP(player, stat, amount)
+	if not (type(amount) == "number" and amount > 0 and amount == amount) then return 0 end
+	if stat then PROG.use(player, stat, amount) end
+	if PROG.award(player, amount) <= 0 then return 0 end
+	popup(player, "Combat", amount)
+	return amount
+end
 function S.addXP(player, skill, amount, why)
+	if PROG.R.stat(skill) then
+		-- a cast that hit nothing teaches where the points go, not more: only enemies of the world give combat XP
+		if why == "cast" then
+			if PROG.inFight(player) then PROG.use(player, skill, amount) end
+			return 0
+		end
+		return S.addCombatXP(player, skill, amount)
+	end
 	local k = S.data(player)
 	if not (k and type(amount) == "number" and amount > 0 and amount == amount and k.xp[skill]) then return 0 end
+	amount *= PROG.jobBonus(player, skill)
 	local before = D.levelForXp(skill, k.xp[skill])
 	local cap = D.xpForLevel(skill, K.Skills.MaxLevel) + 200000000
 	k.xp[skill] = math.min(k.xp[skill] + amount, cap)
 	local after = D.levelForXp(skill, k.xp[skill])
-	local p = pending[player] or {}
-	pending[player] = p
-	p[skill] = (p[skill] or 0) + amount
+	popup(player, skill, amount)
 	player:SetAttribute(skill .. "XP", math.floor(k.xp[skill]))
 	if after ~= before then
 		player:SetAttribute(skill .. "Level", after)
-		applyBonuses(player)
+		PROG.jobChanged(player)
 		S.notify(player, ("%s level %d."):format(K.Skills.Names[skill] or skill, after))
 		S.fire(player, "LevelUp", skill, after)
-		if skill == "Strength" and api.sync then carryDirty[player] = true end
 	end
 	return amount
 end
 
+-- [ElysiumMastery] one hit with a weapon: the weapon learns
+function S.addWeaponXP(player, weapon, base, factor)
+	local k = S.data(player)
+	local class = K.Mastery.Class[weapon]
+	if not (k and class and type(base) == "number" and base > 0 and base == base) then return end
+	k.weapons = k.weapons or {}
+	local before = S.weaponLevel(player, weapon)
+	local had = k.weapons[weapon] or 0
+	local cap = D.xpForLevel("Weapon", K.Skills.MaxLevel)
+	k.weapons[weapon] = math.min(had + base * factor(D.levelForXp("Weapon", had)), cap)
+	if math.floor(had) ~= math.floor(k.weapons[weapon]) then
+		player:SetAttribute("WeaponXP_" .. weapon, math.floor(k.weapons[weapon]))
+	end
+	local after = S.weaponLevel(player, weapon)
+	for _, g in ipairs(GRADES) do
+		if before < g.from and after >= g.from then
+			local def = WEAPONS[weapon]
+			S.notify(player, ("%s: you now fight as %s %s."):format(def and def.Name or weapon, g.name == "adept" and "an" or "a", g.name))
+		end
+	end
+end
+
+-- [ElysiumStats] set one weapon's own XP directly (admin / tests)
+function S.setWeaponXP(player, weapon, xp)
+	local k = S.data(player)
+	if not (k and K.Mastery.Class[weapon] and type(xp) == "number" and xp == xp) then return false end
+	k.weapons = k.weapons or {}
+	k.weapons[weapon] = xp > 0 and math.min(xp, D.xpForLevel("Weapon", K.Skills.MaxLevel)) or nil
+	S.publish(player)
+	return true
+end
+
 -- set XP directly (admin / tests)
 function S.setXP(player, skill, xp)
+	if type(xp) ~= "number" then return false end
+	local stat = PROG.R.stat(skill)
+	if stat then return (PROG.admin(player, "stat", { id = stat, level = D.levelForXp(skill, xp) })) end
 	local k = S.data(player)
-	if not (k and k.xp[skill] and type(xp) == "number") then return false end
+	if not (k and k.xp[skill]) then return false end
 	k.xp[skill] = math.max(0, xp)
+	PROG.jobChanged(player)
 	S.publish(player)
 	if api.sync then api.sync(player) end
 	return true
@@ -171,33 +243,25 @@ task.spawn(function()
 				for skill, amount in pairs(p) do S.fire(player, "XP", skill, amount) end
 			end
 		end
-		for player in pairs(carryDirty) do
-			carryDirty[player] = nil
-			if player.Parent and api.sync then pcall(api.sync, player) end
-		end
 	end
 end)
 
 function S.onPlay(player, c)
 	c.skills = c.skills or defaults(nil)
+	PROG.onPlay(player, c) -- the build, the shared jobs, hands of cards that are owed
 	S.publish(player)
 end
 
--- the Strength carry bonus (GameServer's carry limit x this)
+-- the Strength carry bonus (GameServer's carry limit x this), and what cards add on top
 function S.carryMul(c)
-	local k = c and c.skills
-	if not k then return 1 end
-	return 1 + D.bonus("Strength", "Carry", D.levelForXp("Strength", k.xp.Strength or 0))
+	return PROG.carry(c)
 end
 
 ---------------------------------------------------------------------------
 -- Gates
 ---------------------------------------------------------------------------
-function S.canWear(player, id, def)
-	local gate = D.gateFor(id, def or DEF[id])
-	if not gate then return true end
-	return D.meetsGate(gate, S.levels(player))
-end
+-- [ElysiumProgression] owner's ruling Dec 31: armour is never locked by a skill; weight is what it costs
+function S.canWear() return true end
 function S.canInstallImplant(player, upgradeId)
 	local u = K.Gates.Implants[upgradeId]
 	if not (u and u.skill) then return true end
@@ -223,8 +287,6 @@ function S.tagOf(f, atk)
 	return D.weaponTag(f.weapon, def)
 end
 
-local function isPlayerFighter(f) return f and f.player ~= nil end
-
 -- what kind of target f is for XP: creature | hostile | dummy | player | neutral
 function S.classify(f)
 	if not f then return "neutral" end
@@ -245,25 +307,28 @@ local function hostileSource(f)
 end
 S.hostileSource = hostileSource
 
-function S.scaleAttack(f, atk)
-	if not (f and f.player and atk) then return atk end
-	local shares = D.shares(S.tagOf(f, atk))
-	local dex = shares and shares.Dexterity
-	if not dex then return atk end
-	local mul = 1 + dex * D.bonus("Dexterity", "AttackSpeed", S.level(f.player, "Dexterity"))
-	if mul <= 1.0001 then return atk end
-	local out = table.clone(atk)
-	out.Windup = atk.Windup / mul
-	out.Recovery = atk.Recovery / mul
-	return out
+-- attacks keep their timing: a parry window must not depend on the attacker's stats
+function S.scaleAttack(_, atk) return atk end
+
+-- weapon class of a blow, and the share of it that a silver or gold blade deals as magic
+local function classOf(f, atk)
+	if atk and atk.Tag then
+		if (atk.Tag.MAG or 0) > 0 then return "Spell", 0 end
+	end
+	if not f or f.creature then return nil, 0 end
+	local weapon = f.weapon
+	if weapon == "Fists" then return "Fists", 0 end
+	local tag = D.weaponTag(weapon, f.player and S.heldDef(f.player) or nil)
+	local total = 0
+	for _, v in pairs(tag or {}) do total += v end
+	return K.Mastery.Class[weapon], total > 0 and (tag.MAG or 0) / total or 0
 end
 
 function S.outgoing(attacker, target, amount, atk)
 	if not (attacker and attacker.player and type(amount) == "number") then return amount end
-	local shares = D.shares(S.tagOf(attacker, atk))
-	if not shares then return amount end
-	local pvp = target and target.player ~= nil
-	return amount * D.damageMul(shares, S.levels(attacker.player), pvp)
+	local class, magic = classOf(attacker, atk)
+	if not class then return amount end
+	return amount * PROG.damage(attacker.player, class, magic, target ~= nil and target.player ~= nil)
 end
 
 function S.poiseMul(char)
@@ -313,7 +378,7 @@ function S.heal(healer, char, amount)
 	if not (hum and hum.Health > 0 and amount > 0) then return 0, 0 end
 	if char:GetAttribute("CombatState") == "downed" then return 0, 0 end
 	local before = hum.Health
-	hum.Health = math.min(hum.MaxHealth, before + amount)
+	hum.Health = math.min(hum.MaxHealth, before + amount * (char:GetAttribute("SkillHealMul") or 1))
 	local healed = hum.Health - before
 	local pool = wounds[char] or 0
 	local eligible = math.min(healed, pool)
@@ -355,6 +420,7 @@ local function targetInfo(f)
 end
 S.targetInfo = targetInfo
 
+local USE, RATE = PROG.R.C.Use, PROG.R.C.Rating
 local creatureListeners = {}
 function S.onCreatureDamaged(fn) table.insert(creatureListeners, fn) end
 
@@ -362,9 +428,11 @@ function S.damaged(target, attacker, before, after, requested, atk)
 	if not (target and target.hum) then return end
 	local eff = math.max(0, (before or 0) - math.max(after or 0, 0))
 	if before <= 0 then eff = 0 end -- already dead
-	-- players hurt by hostile NPCs and creatures build a wound pool (heal XP)
+	-- players hurt by hostile NPCs and creatures build a wound pool (heal XP), and learn to take it
 	if target.player and eff > 0 and hostileSource(attacker) then
 		wounds[target.char] = (wounds[target.char] or 0) + eff
+		PROG.fight(target.player)
+		PROG.use(target.player, "Vigor", eff * USE.Taken)
 	end
 	if not (attacker and attacker.player) then return end
 	local l = ledgerOf(target)
@@ -379,21 +447,53 @@ function S.damaged(target, attacker, before, after, requested, atk)
 	local eligible = math.min(eff, math.max(0, l.maxHp - l.credited))
 	if eligible <= 0 then return end
 	l.credited += eligible
-	local shares = D.shares(S.tagOf(attacker, atk))
-	if not shares then return end
+	local class = classOf(attacker, atk)
+	if not class then return end
 	local player = attacker.player
-	for skill, share in pairs(shares) do
-		local lvl = S.level(player, skill)
-		local m = mult
-		if kind == "dummy" and lvl >= K.CombatXP.Dummy.UntilLevel then m = 0 end
-		local xp = eligible * share * K.CombatXP.XPPerDamage * m * D.levelPenalty(lvl, tLevel)
-		if xp > 0 then S.addXP(player, skill, xp, "combat") end
+	local function factor(lvl) -- what a target is worth to a skill of this level
+		if kind == "dummy" and lvl >= K.CombatXP.Dummy.UntilLevel then return 0 end
+		return mult * D.levelPenalty(lvl, tLevel)
+	end
+	if class ~= "Spell" then S.addWeaponXP(player, attacker.weapon, eligible * K.CombatXP.XPPerDamage, factor) end -- [ElysiumMastery] spells train no weapon
+	-- [ElysiumProgression] one combat XP for the blow; what it was made of decides where the points go
+	local xp = eligible * K.CombatXP.XPPerDamage * factor(math.max(1, PROG.rating(player) * RATE.CreatureScale))
+	if xp <= 0 then return end
+	if kind ~= "dummy" then PROG.fight(player) end
+	if class == "Spell" then
+		PROG.use(player, "Attunement", xp * USE.Spell)
+	else
+		if class ~= "Fists" then PROG.use(player, class, xp * USE.Class) end
+		local swing = attacker.atk and attacker.atk.kind
+		if swing == "heavy" or swing == "finisher" or swing == "skill" or swing == "air" or class == "Heavy" then
+			PROG.use(player, "Strength", xp * USE.Heavy)
+		else
+			PROG.use(player, "Dexterity", xp * USE.Light)
+		end
+		PROG.use(player, "Endurance", (atk and atk.Cost or 0) * USE.Stamina)
+	end
+	local hum = attacker.hum
+	if l.last.killed and hum and hum.Health < hum.MaxHealth * 0.25 then
+		PROG.use(player, "Willpower", l.maxHp * USE.LastQuarter * mult)
+	end
+	S.addCombatXP(player, nil, xp)
+end
+
+-- [ElysiumProgression] deeds without damage. deed: "dodge" (f slipped a blow of other), "guard" (f broke other's guard),
+-- "block" (f held a blow of other; amount = stamina it cost)
+function S.use(f, deed, other, amount)
+	if not (f and f.player and hostileSource(other)) then return end
+	PROG.fight(f.player)
+	if deed == "dodge" then
+		PROG.use(f.player, "Dexterity", USE.Dodge)
+	elseif deed == "guard" then
+		PROG.use(f.player, "Strength", USE.GuardBreak)
+	elseif deed == "block" then
+		PROG.use(f.player, "Endurance", (amount or 0) * USE.Stamina)
 	end
 end
 
 Players.PlayerRemoving:Connect(function(p)
 	pending[p] = nil
-	carryDirty[p] = nil
 end)
 
 return S
