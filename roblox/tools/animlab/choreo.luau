@@ -83,7 +83,7 @@ function Choreo:move(m)
 	local len = m.travel + m.hold + m.active + m.rec
 	self:still(t0)
 	for _, v in ipairs(m.via or {}) do self:key(t0 + v[1], v[2]) end
-	self:key(P, m.pause)
+	self:key(P - (m.early or 0), m.pause) -- early: the pose of a blow that opens a string stands before the pause begins
 	-- the pause breathes: the trunk draws back a little more
 	local w = m.pause.W or self.tr.W[#self.tr.W][2]
 	local toward = m.hit.W and w[2] - m.hit.W[2] or 1
@@ -108,6 +108,34 @@ function Choreo:move(m)
 	local r = self:rootNow()
 	local go = m.free and m.go or math.min(m.go or 0, math.max(0, self.foe - (self.near or 3) + r[3]))
 	local a, b = t0 + (m.when and m.when[1] or m.travel + m.hold - 1), t0 + (m.when and m.when[2] or m.travel + m.hold + m.active)
+	if m.sway and m.sway ~= 0 then -- the wind-up steps out beside the line, turned to the other one, where his own body does not hide it. The blow brings him half the way back, the recovery the rest
+		local w, H0, E0 = m.sway, m.travel + m.hold, m.travel + m.hold + m.active
+		local was = m.path or { { 0, 0, 0, 0 }, { m.travel, 0, 0, 0 }, { H0 - 1, 0, 0, 0 }, { E0, 0, go, 0 } }
+		local path, back = {}, nil
+		local stay = m.blade == false and 0.2 or 0.55 -- a point has to come back onto the line, an edge sweeps across it
+		for i, p in ipairs(was) do
+			local share = p[1] < m.travel - 4 and 0 or p[1] <= H0 + 1 and 1 or not back and stay or 0
+			table.insert(path, { p[1], p[2] + w * share, p[3], p[4] + (m.path and 4 or 11) * w * share })
+			if share == stay then back = p end
+		end
+		if back == was[#was] then table.insert(path, { math.max(len - 1, back[1] + 4), back[2], back[3], back[4] }) end
+		m.path = path
+		local early = false
+		for _, f in ipairs(m.feet or {}) do early = early or f[3] <= m.travel + 1 end
+		if not early then
+			local function put(foot, from, to)
+				local last = self.steps[foot][#self.steps[foot]]
+				local x, z = last and last[3] or self.stand[foot][1], last and last[4] or self.stand[foot][2]
+				x = math.sign(x) * math.max(math.abs(x), 0.62)
+				local rear = (foot == "R") == (w > 0) -- the foot on the side he winds up to stands behind
+				return { foot, from, to, x, rear and math.clamp(z, 0.35, 0.7) or math.clamp(z, -0.6, -0.15), 0.13 }
+			end
+			local first, second = w > 0 and "R" or "L", w > 0 and "L" or "R"
+			local f = { put(first, 0, m.travel * 0.62), put(second, m.travel * 0.4, m.travel + 1) }
+			for _, q in ipairs(m.feet or {}) do table.insert(f, q) end
+			m.feet = f
+		end
+	end
 	table.insert(self.root, { m.path and t0 or a, r[2], r[3], r[4] })
 	local y = math.rad(r[4])
 	local function put(t, x, z, turn) table.insert(self.root, { t, r[2] + math.cos(y) * x + math.sin(y) * -z, r[3] - math.sin(y) * x - math.cos(y) * z, r[4] + turn }) end
