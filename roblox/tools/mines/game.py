@@ -64,6 +64,21 @@ def planar(P, uv, t):
     return p[g], np.repeat(fn / (L[:, None] + 1e-12), 3, 0)[g], u.reshape(-1, 2)[l][g], c.reshape(-1, 4)[l][g][:, :3]
 
 
+def boards(P, N):
+    """every beam and board gets one of the four boards of the picture, cut to its own width, and end grain on its ends"""
+    from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components
+    v, f = weld(P, 2e-3); n = len(v); lab = connected_components(coo_matrix((np.ones(len(f) * 2), (np.r_[f[:, 0], f[:, 1]], np.r_[f[:, 1], f[:, 2]])), (n, n)))[1][f[:, 0]]; U = np.zeros((len(P), 2)); T = P.reshape(-1, 3, 3); fn = N.reshape(-1, 3, 3)[:, 0]
+    order = np.argsort(lab, kind='stable'); cuts = np.flatnonzero(np.diff(lab[order])) + 1
+    for i, idx in enumerate(np.split(order, cuts)):
+        q = T[idx].reshape(-1, 3); m = (q.min(0) + q.max(0)) / 2; w, e = np.linalg.eigh(np.cov((q - m).T) + 1e-9 * np.eye(3)); d = e[:, 2]; r = np.random.default_rng(i); band, off, k = r.integers(4), r.random(), r.integers(5)
+        for j in idx:
+            t = T[j] - m; c = np.cross(fn[j], d); l = np.linalg.norm(c)
+            if l < .55: a, b = e[:, 0], e[:, 1]; hx, hy = np.abs((q - m) @ a).max() + 1e-6, np.abs((q - m) @ b).max() + 1e-6; x, y = (k + .5 + .44 * (t @ a) / hx) * .1885, .895 + .08 * (t @ b) / hy
+            else: c /= l; h = np.abs((q - m) @ c).max() + 1e-6; x, y = (t @ d) / 11. + off, band * .2 + .1 + .086 * (t @ c) / h
+            U[j * 3:j * 3 + 3] = np.c_[x, 1 - y]
+    return U
+
+
 def split(c, idx, size, maxt=MAXT):
     """cut a list of triangles (middles c) in halves until every part is small enough"""
     e = np.ptp(c[idx], axis=0)
@@ -88,6 +103,7 @@ class Out:
 
     def add(s, name, P, N, col=None, uv=None, mat='Rock', **k):
         """P, N per corner (3 for each triangle)"""
+        if mat == 'Timber': uv = boards(np.asarray(P, float), np.asarray(N, float))
         P = np.asarray(P, float); v, f = weld(P); ok = (f[:, 0] != f[:, 1]) & (f[:, 1] != f[:, 2]) & (f[:, 0] != f[:, 2]); ok[np.setdiff1d(np.arange(len(f)), np.unique(np.sort(f, 1), axis=0, return_index=True)[1])] = False
         f = f[ok]; keep = np.repeat(ok, 3); N = np.asarray(N, float)[keep]
         me = bpy.data.meshes.new(name); me.from_pydata(v.tolist(), [], f.tolist()); me.update()

@@ -33,6 +33,12 @@ def bark(k, moss):                              # roots: moss lies on top
 
 
 TIMBER = dict(wood=FLAT('Timber'), old=FLAT('OldStone'), iron=FLAT('Iron'), rope=ALL('Rope'))
+def rim(a, b, d, e, noise):                      # the glow of a cap: strongest at its rim, dark at the stem
+    from scipy.spatial import cKDTree; import json
+    m = json.load(open('out/scene.json'))['mush']; p = np.array([q['p'] for q in m], float); r = np.array([q['r'] for q in m], float); k = np.argmin(np.linalg.norm(a[:, None] - p[None], axis=2) / r, axis=1); t = np.clip(np.linalg.norm((a - p[k])[:, :2], axis=1) / r[k], 0, 1)
+    return np.repeat((.07 + .93 * t ** 2.6)[:, None], 3, 1)
+
+
 GILL = lambda c, t, u: np.abs(t[:, 0] - 1) < .3
 notes = lambda lo, hi: (lambda c, t, u: (np.round(t[:, 2] * 32) >= lo) & (np.round(t[:, 2] * 32) <= hi))
 AME = glass((38, 24, 58), (150, 96, 214)); AMG = glass((58, 36, 92), (196, 150, 246))
@@ -127,7 +133,7 @@ def coal_climb(M, ray):                         # foot of each piece of ladder a
 
 
 MINES = {
-    'delve': dict(dir='d', module='delve', site='HearthholmDelve', day=[([15, 1, 60], [0, 0, -58], 46, 1.), ([15, 1, 60], [-22, 4, 0], 30, .7)], rock=.28, look=dict(rock=[128, 118, 108], floor=[118, 106, 94], mist=[34, 32, 30], timber=[148, 116, 86], old=[96, 82, 68]),
+    'delve': dict(dir='d', module='delve', site='HearthholmDelve', day=[([15, 1, 60], [0, 0, -58], 46, 1.), ([15, 1, 60], [-22, 4, 0], 30, .7)], rock=.28, look=dict(stone='MineRockWarm', tint=[240, 236, 232], rock=[128, 118, 108], floor=[118, 106, 94], mist=[34, 32, 30], timber=[148, 116, 86], old=[96, 82, 68]),
         paint=lambda M, v, n, c, noise: c * (1 - .35 * ss(-52, -59, v[:, 2]))[:, None],
         things={**TIMBER, 'coal': ALL('CoalLump'), 'vein*': ALL('CopperOre', .2, lumps((214, 132, 88))), 'leaf': [('Foliage', leafs(.22), 1., None)]},
         moving=dict(wheel={}, bucketF=dict(ore='CopperOre'), bucketE={}, pump={}),
@@ -136,8 +142,8 @@ MINES = {
         rides=lambda M, J: dict(bucket=dict(piece='bucketE', counter='bucketF', stops=dict(ledge=0, wharf=1), path=[[4, 0, -M.WR - .15], [4, -56, -M.WR - .15]])),
         marks=lambda M, J: dict(wheel=[4, 0, M.WZ], pump=[14, 30, -46.6], bucketE=[4, M.WR + .15, 0], bucketF=[4, -M.WR - .15, -56], water=[0, 0, -58]),
         veins=[dict(ore='Coal', way='pathA', n=3, zone=1), dict(ore='Copper', way='gallery', n=5, zone=1, reach=30), dict(ore='Copper', way='pathB', n=3, zone=2), dict(ore='Iron', way='gallery', n=3, zone=2, reach=40), dict(ore='Lead', way='stair', n=2, zone=2, reach=30, step=6)]),
-    'lead': dict(dir='lead', module='lead', site='LeadCave', day=[([147, 2, 60], [143, 4, -8], 50, 1.2)], rock=.24, look=dict(rock=[128, 118, 108], floor=[112, 104, 96], mist=[34, 33, 32], timber=[148, 116, 86], old=[96, 82, 68]),
-        things={**TIMBER, 'lead': FLAT('LeadBar'), 'stone': FLAT('Stone'), 'vein15': ALL('SilverOre', .25, lumps((176, 186, 200))), 'vein*': ALL('LeadOre', .30, lumps((112, 120, 134))), 'leaf': [('Foliage', lambda c, t, u: leafs(.12)(c, t, u) & (np.hypot(c[:, 0] - 147, c[:, 1] - 2) < 34), 1., None)]},
+    'lead': dict(dir='lead', module='lead', site='LeadCave', day=[([147, 2, 60], [143, 4, -8], 50, 1.2)], rock=.24, look=dict(stone='MineRockWarm', tint=[226, 226, 230], rock=[128, 118, 108], floor=[112, 104, 96], mist=[34, 33, 32], timber=[148, 116, 86], old=[96, 82, 68]),
+        things={**TIMBER, 'lead': FLAT('LeadBar'), 'stone': FLAT('Rock'), 'vein15': ALL('SilverOre', .25, lumps((176, 186, 200))), 'vein*': ALL('LeadOre', .30, lumps((112, 120, 134))), 'leaf': [('Foliage', lambda c, t, u: leafs(.12)(c, t, u) & (np.hypot(c[:, 0] - 147, c[:, 1] - 2) < 34), 1., None)]},
         moving=dict(prop={}, lastA=dict(rock='Rock', rockd='Rock', lead='LeadOre'), lastB=dict(rock='Rock', rockd='Rock', lead='LeadOre'), **{f'c{i}': dict(rockd='Rock', lead='LeadOre') for i in range(37)}), poses=lead_poses,
         extra=lambda J: dict(roof=[f'c{i}' for i, c in enumerate(J['chunks']) if c['k'] == 'roof'], old=[f'c{i}' for i, c in enumerate(J['chunks']) if c['k'] == 'old']),
         marks=lambda M, J: dict(prop=[101.6, 3.4, J['pz']], last=J['last'], bay=J['bay'], hole=J['hole'], oldfall=J['old'], pillars=[[a[0], a[1], a[2]] for a in J['pill']]),
@@ -145,8 +151,8 @@ MINES = {
     'amethyst': dict(glow=lambda M: [(p, .5, [190, 122, 240], None) for p in M['lights'][:11]] + [(p, 1.3, [255, 176, 140], 'heart') for p in M['lights'][11:]] + [([130, 26, 0], .35, [255, 150, 120], None)],  # the crystals are the light
         turf=([-25, 0, 0], 20, lambda c: (c[:, 0] < -8) & (c[:, 2] > -14)), dir='am', module='am', site='AmethystCave', rock=.20, look=dict(rock=[104, 98, 116], floor=[96, 90, 106], mist=[30, 24, 42], timber=[148, 116, 86], old=[96, 82, 68]),
         things={'crys': [('Crystal', notes(0, 0), 'flat', AME)] + [('CrystalGlow', notes(k, k), 'flat', AMG, f'Note{k:02d}') for k in range(1, 33)], 'steps': [('Crystal', notes(0, 0), 'flat', AMG)] + [('CrystalGlow', notes(k, k), 'flat', AMG, f'Step{k:02d}') for k in range(1, 33)],
-                'stone': FLAT('Stone')},
-        moving=dict(bridge={'crys': 'CrystalGlow', 'steps': 'CrystalGlow', 'crysd': 'CrystalGlow'}, core={'crys': 'Heart', 'steps': 'Heart', 'crysd': 'Heart'}, **{f'p{i}': {'crys': 'CrystalGlow', 'steps': 'CrystalGlow', 'crysd': 'CrystalGlow'} for i in range(18)}, **{f'c{i}': dict(plug='Stone') for i in range(10)}), poses=ame_poses,
+                'stone': FLAT('Rock')},
+        moving=dict(bridge={'crys': 'CrystalGlow', 'steps': 'CrystalGlow', 'crysd': 'CrystalGlow'}, core={'crys': 'Heart', 'steps': 'Heart', 'crysd': 'Heart'}, **{f'p{i}': {'crys': 'CrystalGlow', 'steps': 'CrystalGlow', 'crysd': 'CrystalGlow'} for i in range(18)}, **{f'c{i}': dict(plug='Rock') for i in range(10)}), poses=ame_poses,
         marks=lambda M, J: dict(notes=J['notes'], heart=J['heart'], petals=[p[:3] for p in J['petals']], bridge=J['bridge']['a'], plug=J['plug'], sit=[p[:3] for p in J['sit']], lights=[p[:3] for p in J['lights']]),
         extra=lambda J: dict(petalTurn=[[round(p[3], 4), p[4]] for p in J['petals']], bridgeLean=J['bridge']['t']),
         veins=[dict(ore='Amethyst', way='crack', n=2, zone=1, reach=40, step=8), dict(ore='Amethyst', way='round_heart', n=4, clear=3.9, zone=2, reach=60, step=8), dict(ore='Amethyst', way='exit', n=3, clear=2.4, zone=2, reach=12, hang=1)]),
@@ -158,18 +164,18 @@ MINES = {
         veins=[dict(ore='Sapphire', way='street', n=4, zone=2, reach=40), dict(ore='Sapphire', way='west_stair', n=2, zone=2, reach=40, step=20), dict(ore='Sapphire', way='north_stair', n=3, zone=3, reach=40, step=20)]),
     'emerald': dict(glow=lambda M: [(p, .5, [120, 190, 120], None) for p in ([5, -8, 2], [14, -22, 0], [36, -25, 6], [54, -28, 13], [74, -30, 11], [70, -27, -17], [40, -23, -10])] + [([99, -36, -2], .7, [255, 176, 96], None)] + [(p, 1.5, [150, 214, 120], 'bowl') for p in ([46, -20, 22], [46, -18, -22], [80, -18, 24], [82, -18, -22], [98, -24, 4])],
         turf=([-10, 0, 0], 20, lambda c: c[:, 2] > -5), dir='em', module='em', site='EmeraldCave', day=[([51, -15, 4], [67.5, -6.9, -31.6], 24, 1.2)], rock=.36, look=dict(rock=[96, 100, 86], floor=[84, 78, 62], mist=[16, 30, 22], timber=[148, 116, 86], old=[96, 82, 68]),
-        things={**TIMBER, 'root': ALL('Root', .34, bark((112, 78, 58), (72, 92, 44))), 'tree': ALL('Root', .5, bark((120, 92, 70), (78, 96, 48))), 'gem': [('Crystal', None, 'flat', glass((30, 40, 30), (52, 186, 96)))], 'leaf': [('Foliage', leafs(.25), 1., None)], 'wake': ALL('FoliageGlow')},
+        things={**TIMBER, 'root': ALL('Root', .34, bark((236, 214, 200), (150, 186, 104))), 'tree': ALL('Root', .5, bark((244, 228, 214), (164, 194, 116))), 'gem': [('Crystal', None, 'flat', glass((30, 40, 30), (52, 186, 96)))], 'leaf': [('Foliage', leafs(.25), 1., None)], 'wake': ALL('FoliageGlow')},
         moving=dict(arm=dict(root='Root')), links=dict(arm=('arm', 16)), poses=lambda M, J: {f'arm{i+1:02d}': still([0, 0, 0]) for i in range(16)}, marks=lambda M, J: dict(hole=J['hole'][:3], bowl=J['bowl'], ripe=J['ripe'], arm=J['arm']),
         veins=[dict(ore='Emerald', way='root_stair', n=3, clear=2.6, zone=1, reach=12, hang=1), dict(ore='Emerald', way='mouth', n=2, zone=2, reach=50, step=30), dict(ore='Emerald', way='bridge', n=3, zone=2, reach=50, step=40)]),
-    'ruby': dict(dir='ru', module='ru', site='RubyCave', day=[([10, 8, 128], [0, 0, 60], 70, 1.2), ([-30, 30, 125], [20, -10, 20], 60, .8)], also=['out/tower.npz'], rock=.20, look=dict(rock=[132, 84, 74], floor=[122, 84, 72], mist=[40, 22, 20], timber=[148, 116, 86], old=[96, 82, 68]),
+    'ruby': dict(dir='ru', module='ru', site='RubyCave', day=[([10, 8, 128], [0, 0, 60], 70, 1.2), ([-30, 30, 125], [20, -10, 20], 60, .8)], also=['out/tower.npz'], rock=.20, look=dict(stone='MineRockRed', tint=[236, 226, 224], rock=[132, 84, 74], floor=[122, 84, 72], mist=[40, 22, 20], timber=[148, 116, 86], old=[96, 82, 68]),
         things={**TIMBER, 'gem': [('Crystal', None, 'flat', glass((60, 16, 20), (206, 28, 48)))]},
         moving=dict(crane={}, hook={}, great=dict(gem='CrystalGlow'), vein=dict(gem='Crystal')), make=lambda M: dict(skip=skip(M)), rides=ruby_ride, climb=lambda M, ray: [([8.1 * np.cos(M.LA), 8.1 * np.sin(M.LA), 88.2], 17.5)],
         poses=lambda M, J: dict(crane=still([0, 0, 0], _r(2, float(M.an(M.G0)))), hook=still([float(M.rt(58.)) + 7.5, 0, 0]), great=still([0, 0, 0]), vein=still([0, 0, 0]), skip=still([0, 0, 0])),
         marks=lambda M, J: dict(great=J['gb'], vein=J['vein'], hand=J['hand'][:3]),
         veins=[dict(ore='Ruby', way='foot', n=3, zone=1, reach=60, step=4), dict(ore='Ruby', way='ledge', n=5, clear=2.4, zone=2, reach=9, hang=1, gap=8), dict(ore='Ruby', way='ledge2', n=3, clear=2.4, zone=3, reach=9, hang=1)]),
-    'coal': dict(turf=([0, 0, 0], 20, lambda c: c[:, 2] > -8), dir='coal', module='coal', site='CoalCave', rock=.30, paint=coalpaint, look=dict(rock=[104, 98, 96], floor=[104, 92, 80], mist=[24, 22, 26], timber=[148, 116, 86], old=[96, 82, 68]),
+    'coal': dict(turf=([0, 0, 0], 20, lambda c: c[:, 2] > -8), dir='coal', module='coal', site='CoalCave', rock=.30, paint=coalpaint, look=dict(stone='MineRockWarm', tint=[186, 184, 190], rock=[104, 98, 96], floor=[104, 92, 80], mist=[24, 22, 26], timber=[148, 116, 86], old=[96, 82, 68]),
         things={**TIMBER, 'stone': FLAT('Brick'), 'coal': ALL('CoalLump', .6), 'ore': ALL('GreatSeam', .7, lumps((150, 172, 178))),
-                'mush': [('MushStem', lambda c, t, u: t[:, 0] < .3, .5, lambda a, b, d, e, noise: np.array([.40, .50, .43]) * (.6 + .5 * noise(a * [1, 1, .3], 2.))[:, None]), ('MushGill', GILL, 1., lambda a, b, d, e, noise: np.ones((len(a), 3))),
+                'mush': [('MushStem', lambda c, t, u: t[:, 0] < .3, .5, lambda a, b, d, e, noise: np.array([.40, .50, .43]) * (.6 + .5 * noise(a * [1, 1, .3], 2.))[:, None]), ('MushGill', GILL, 1., rim),
                          ('MushCap', lambda c, t, u: t[:, 0] > 1.5, 1., lambda a, b, d, e, noise: np.array([.10, .17, .15]) + np.array([.18, .28, .22]) * ss(.62, .72, noise(a, 1.9, 4))[:, None])]},
         rockfile='out/rock_joined.npz', more_ways=lambda: dict(gallery_mouth=__import__('bends').MOUTH), moving=dict(cage={}, wheel={}, grate={}), make=lambda M: dict(wall=wall([79.6, 27.4, M.Z2 - .4], .85, 4.4, 8.6, 6), wall2=wall([31.6, 47.6, M.Z3 - .8], -1.33, 3.6, 7.4, 9)), own=('CoalFace', coalface), climb=coal_climb, water=[],
         poses=lambda M, J: dict(cage=still([0, 0, 0]), wheel=still([0, 0, 32.2]), wall=still([0, 0, 0]), wall2=still([0, 0, 0]), grate=[(0, J['grate'], I3)] + [(1.4 * u, np.array(J['grate']) + [-3 * (1 - np.cos(1.75 * u)), 0, 3 * np.sin(1.75 * u)], _r(1, -1.75 * u)) for u in (.25, .5, .75, 1.)]),
@@ -188,7 +194,7 @@ def seam(k0, k1):                               # a join: the mine's own rock at
     return paint, [int(q) for q in top]
 
 
-SEA = [62, 70, 74]
+SEA = [80, 84, 82]                              # with the sea's own rock picture on it this comes to about 62, 70, 74
 for _n, _k, _site, _rock in (('bend_stair', 'stair', 'DrownedStair', [128, 118, 108]), ('bend_gallery', 'gallery', 'AxholmGallery', [104, 98, 96]), ('bend_run', 'run', 'GalleryRun', None)):
     _p, _top = seam(_rock or [104, 98, 96], SEA if _rock else [104, 98, 96])
-    MINES[_n] = dict(dir=_n, module='bends', now=_k, site=_site, rock=.16, far=1e9, look=dict(rock=_top, floor=[int(q * .92) for q in _top], mist=dict(stair=[34, 32, 30]).get(_k, [24, 22, 26]), sea=[20, 34, 42], timber=[118, 98, 80], old=[84, 80, 76]), paint=_p, things={**TIMBER, 'cut': FLAT('OldStone'), 'collar': FLAT('Rock')}, size=46., extra=lambda J: dict(path=[[q[0], q[2], -q[1]] for q in J['path']]))
+    MINES[_n] = dict(dir=_n, module='bends', now=_k, site=_site, rock=.16, far=1e9, look=dict(stone='MineRockSea' if _rock else 'MineRockWarm', tint=[226, 226, 226], rock=_top, floor=[int(q * .92) for q in _top], mist=dict(stair=[34, 32, 30]).get(_k, [24, 22, 26]), sea=[20, 34, 42], timber=[118, 98, 80], old=[84, 80, 76]), paint=_p, things={**TIMBER, 'cut': FLAT('OldStone'), 'collar': FLAT('Rock')}, size=46., extra=lambda J: dict(path=[[q[0], q[2], -q[1]] for q in J['path']]))

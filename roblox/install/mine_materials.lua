@@ -1,11 +1,16 @@
--- Elysium mines, step 2b (optional, before arrange_mines.lua): the four own surfaces as MaterialVariants. Run in Studio (Edit mode).
--- Fill in the ids after uploading the eight pictures from the project folder mines/upload/. An empty id is skipped. Safe to run again.
+-- Elysium mines, step 2b (optional, before arrange_mines.lua): the own surfaces: MaterialVariants, and the picture of the hewn beams. Run in Studio (Edit mode).
+-- Fill in the ids after uploading the eight pictures from the project folder: mines/upload/ and
+-- world-surfaces/rock-v3/textures/. An empty id is skipped. Safe to run again.
 local IDS = { -- colour, normal
 	MineRock = { "", "", base = "Rock", studs = 22 },
 	MineFloor = { "", "", base = "Ground", studs = 11 },
-	MineTimber = { "", "", base = "Wood", studs = 8 },
+	MineRockWarm = { "", "", base = "Rock", studs = 20 }, -- mine_a: Delve, Lead, Coal
+	MineRockRed = { "", "", base = "Rock", studs = 20 }, -- ruby_a
+	MineRockSea = { "", "", base = "Rock", studs = 20 }, -- sea_a: the ways down
+	MineBark = { "104455012121123", "89788648651100", base = "Wood", studs = 9 }, -- the orchard's bark, uploaded before
 	MineOldStone = { "", "", base = "Slate", studs = 10 },
 }
+local BEAMS = { "", "", "" } -- beams: colour, normal, roughness
 local MaterialService = game:GetService("MaterialService")
 for name, q in pairs(IDS) do
 	if q[1] == "" then
@@ -18,4 +23,14 @@ for name, q in pairs(IDS) do
 		v.Parent = MaterialService
 		print("[mines] " .. name .. " is in")
 	end
+end
+if BEAMS[1] == "" then
+	print("[mines] MineBeams has no picture yet, the timber stays plain Roblox wood")
+else
+	local home = game:GetService("ServerStorage")
+	local s = home:FindFirstChild("MineBeams") or Instance.new("SurfaceAppearance")
+	s.Name = "MineBeams"
+	s.ColorMap, s.NormalMap, s.RoughnessMap = "rbxassetid://" .. BEAMS[1], "rbxassetid://" .. BEAMS[2], "rbxassetid://" .. BEAMS[3]
+	s.Parent = home
+	print("[mines] MineBeams is in")
 end

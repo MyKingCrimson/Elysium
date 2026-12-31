@@ -1,7 +1,7 @@
 -- AxholmGallery: made by tools/mines/lua.py from the model, do not write here. Studs from the mouth, y up.
 return {
-	look = { rock = { 104, 98, 96 }, floor = { 95, 90, 88 }, mist = { 24, 22, 26 }, sea = { 20, 34, 42 }, timber = { 118, 98, 80 }, old = { 84, 80, 76 } },
-	lamps = { { 12, 6.05, -3.9, 1 }, { 40.198, 6.05, -21.422, 1 }, { 78.634, 6.05, 1.289, 1 }, { 119.062, 6.05, -16.049, 1 } },
+	look = { stone = "MineRockSea", tint = { 226, 226, 226 }, rock = { 104, 98, 96 }, floor = { 95, 90, 88 }, mist = { 24, 22, 26 }, sea = { 20, 34, 42 }, timber = { 118, 98, 80 }, old = { 84, 80, 76 } },
+	lamps = { { 12, 6.05, -3.1, 0.5 }, { 40.309, 6.05, -22.214, 0.5 }, { 78.634, 6.05, 2.089, 0.5 }, { 119.146, 6.05, -16.845, 0.5 } },
 	veins = {},
 	day = {},
 	marks = {  },

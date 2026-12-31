@@ -54,7 +54,15 @@ for site, list in pairs(PARTS) do
 				p.Anchored, p.CanTouch, p.Massless = true, false, false
 				p.Color = rgb(type(s.colour) == "string" and look[s.colour] or s.colour)
 				p.Material = Enum.Material[s.material]
-				if s.own and MaterialService:FindFirstChild(s.own, true) then p.MaterialVariant = s.own end
+				local stone = s.own == "MineRock" and mat ~= "CoalFace" and look.stone
+				if stone and MaterialService:FindFirstChild(stone, true) then
+					p.MaterialVariant, p.Color = stone, rgb(look.tint)
+				elseif s.own and MaterialService:FindFirstChild(s.own, true) then
+					p.MaterialVariant = s.own
+					if s.tint then p.Color = rgb(s.tint) end
+				end
+				local picture = s.picture and ServerStorage:FindFirstChild(s.picture)
+				if picture then picture:Clone().Parent = p end -- hewn wood: the picture lies along every single beam
 				p.Reflectance = s.shine or 0
 				p.CollisionFidelity = SOLID[s.solid]
 				p.CanCollide = s.solid ~= "none"

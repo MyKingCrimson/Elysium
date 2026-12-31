@@ -18,6 +18,7 @@ G.Ask = 11 -- studs from which a thing can be used
 G.CallGap = 0.6 -- seconds between two uses by one player
 
 -- what every surface is made of. `own` is a MaterialVariant of that name if the uploads are in, else the plain material.
+-- tint: the colour of the part once that picture is in, because the picture brings its own (rock: `stone` and `tint` of the mine's look)
 -- colour: a key of the mine's look, or a colour; the model's own shade is multiplied with it
 G.Surfaces = {
 	Rock = { material = "Rock", own = "MineRock", colour = "rock", solid = "exact", fine = true },
@@ -25,12 +26,12 @@ G.Surfaces = {
 	Land = { material = "Rock", own = "MineRock", colour = "rock", solid = "exact", fine = true },
 	Turf = { material = "Grass", colour = { 88, 96, 62 }, solid = "exact", fine = true }, -- the ground of the region outside the door; the map may colour it
 	CoalFace = { material = "Slate", own = "MineRock", colour = { 58, 56, 60 }, shine = 0.06, solid = "exact", fine = true },
-	Timber = { material = "Wood", own = "MineTimber", colour = "timber", solid = "exact" },
+	Timber = { material = "Wood", colour = "timber", solid = "exact", picture = "MineBeams" },
 	OldStone = { material = "Slate", own = "MineOldStone", colour = "old", solid = "exact" },
 	Stone = { material = "Slate", own = "MineOldStone", colour = "rock", solid = "exact" },
 	Brick = { material = "Brick", colour = { 122, 88, 74 }, solid = "exact" },
 	Bark = { material = "Wood", colour = { 186, 178, 164 }, solid = "hull" },
-	Root = { material = "Wood", colour = { 255, 255, 255 }, solid = "exact" },
+	Root = { material = "Wood", own = "MineBark", colour = { 134, 100, 78 }, tint = { 255, 255, 255 }, solid = "exact" },
 	Crystal = { material = "Glass", colour = { 255, 255, 255 }, shine = 0.12, solid = "exact" },
 	CrystalGlow = { material = "Glass", colour = { 255, 255, 255 }, shine = 0.16, solid = "exact" },
 	Heart = { material = "Neon", colour = { 232, 150, 120 }, solid = "none" },

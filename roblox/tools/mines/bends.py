@@ -99,7 +99,7 @@ def furnish(kind, P):
     L, u = fine(P, .5); at = lambda s: np.array([np.interp(s, u, L[:, k]) for k in range(3)]); way = lambda s: (lambda d: d / np.linalg.norm(d))((at(s + .6) - at(s - .6)) * [1, 1, 0]); g = np.random.default_rng(3); T = {k: D.Bag() for k in ('wood', 'iron', 'cut', 'rope')}; lamps = []
     WET = (.72, .70, .68); end = u[-1]
     def lamp(s, side, h=7.2, wall=4.6):
-        p = at(s); d = way(s); n = V(-d[1], d[0], 0) * side; q = p + n * wall + [0, 0, h]; D.beam(T['wood'], q + n * 1.5, q - n * .9, .32, .32, t=D.tint(.7, .1, WET)); q = q - n * .7 - [0, 0, 1.15]; lamps.append(dict(p=[float(c) for c in q], e=1.))
+        p = at(s); d = way(s); n = V(-d[1], d[0], 0) * side; q = p + n * wall + [0, 0, h]; D.beam(T['wood'], q + n * 1.5, q - n * 1.7, .32, .32, t=D.tint(.7, .1, WET)); q = q - n * 1.5 - [0, 0, 1.15]; lamps.append(dict(p=[float(c) for c in q], e=.5))
         D.lathe(T['iron'], q + V(0, 0, .62), [(.5, 0), (.42, .12), (.08, .45), (.05, .7)], 8, (1, 1, 1)); D.lathe(T['iron'], q - V(0, 0, .75), [(.0, 0), (.5, .0), (.5, .14), (.4, .16)], 8, (1, 1, 1))
     def frame(s, w, h, lean=0.):
         p = at(s); d = way(s); n = V(-d[1], d[0], 0); a, b = p - n * w, p + n * w; k = lambda: D.tint(.68, .16, WET); D.beam(T['wood'], a - V(0, 0, .6), a + n * .4 + d * lean + V(0, 0, h), .85, .85, t=k()); D.beam(T['wood'], b - V(0, 0, .6), b - n * .4 + d * lean + V(0, 0, h), .85, .85, t=k()); D.beam(T['wood'], a - n * .5 + d * lean + V(0, 0, h + .4), b + n * .5 + d * lean + V(0, 0, h + .4), .95, .95, t=k())
