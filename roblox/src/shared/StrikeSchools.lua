@@ -27,7 +27,8 @@ export type Host = {
 	level: () -> number,
 }
 export type Swing = {
-	row: any,
+	row: any, -- fitted to the weapon
+	base: any, -- the same row as it stands in the data
 	body: Model,
 	strength: number,
 	points: { Vector3 }, -- the blade's path, at row.Along
@@ -304,6 +305,7 @@ end
 -- Throws the puffs of a row named in `names` from one point. Each call uses its own point, because particles take
 -- the place their attachment has when the frame is drawn, not when Emit was called.
 local function burst(row: any, names: { string }, position: Vector3, direction: Vector3, carry: Vector3, times: number, size: number)
+	size *= row.Fit or 1
 	local parent = holderPart()
 	local cap = DATA.Nodes[host.level()] or 1
 	nextNode = nextNode % cap + 1
@@ -1242,12 +1244,51 @@ function StrikeSchools.rowOf(body: Model?): any
 	return if row and row.New then nil else row
 end
 
+-- Copies `at` along one path of names and multiplies what lies at its end by k; a list on the way means every one in it.
+local function grown(at: any, path: { string }, i: number, k: number): any
+	if type(at) == "number" then return at * k end
+	if type(at) ~= "table" then return at end
+	local name = path[i]
+	local copy = table.clone(at)
+	if name and at[name] ~= nil then
+		copy[name] = grown(at[name], path, i + 1, k)
+	elseif not name or #at > 0 then
+		for key, value in at do copy[key] = grown(value, path, i, k) end
+	end
+	return copy
+end
+
+-- The row at the size of the weapon in the hand, made once for each size. Fits = "Group.Name", or { "Group.Name", power }.
+local fits: { [any]: { [number]: any } } = {}
+local function fitted(row: any, body: Model?): any
+	local held = body and body:GetAttribute("Weapon")
+	local size = if type(held) == "string" then DATA.WeaponSize[held] or 1 else 1
+	if size == 1 or not row.Fits then return row end
+	local made = fits[row]
+	if not made then
+		made = {}
+		fits[row] = made
+	end
+	local own = made[size]
+	if not own then
+		own = row
+		for _, fit in row.Fits do
+			local path, power = if type(fit) == "table" then fit[1] else fit, if type(fit) == "table" then fit[2] else 1
+			own = grown(own, string.split(path, "."), 1, size ^ power)
+		end
+		own.Fit = size
+		made[size] = own
+	end
+	return own
+end
+
 -- A swing starts. Plain strikes get a record too: the flash gate counts one flash per swing.
 function StrikeSchools.begin(body: Model?, strength: number, tip: Vector3): Swing?
 	if not body then return nil end
-	local row = StrikeSchools.rowOf(body)
+	local base = StrikeSchools.rowOf(body)
+	local row = base and fitted(base, body)
 	local swing: Swing = {
-		row = row, body = body, strength = strength, points = {}, last = nil, velocity = Vector3.zero, travelled = 0,
+		row = row, base = base, body = body, strength = strength, points = {}, last = nil, velocity = Vector3.zero, travelled = 0,
 		near = row ~= nil and near(tip), done = false, ended = os.clock(), spent = false, claimed = false, water = nil, struck = nil, struckAt = 0,
 	}
 	flashedAt[body] = nil
@@ -1290,10 +1331,10 @@ function StrikeSchools.hit(attacker: Model?, target: Model, position: Vector3, b
 	local row = StrikeSchools.rowOf(attacker)
 	if not row or not near(position) then return false, false end
 	local s = attacker and swings[attacker]
-	if s and (s.row ~= row or (s.done and os.clock() - s.ended > DATA.Remember)) then s = nil end
+	if s and (s.base ~= row or (s.done and os.clock() - s.ended > DATA.Remember)) then s = nil end
 	local element = elements[row.Element]
 	if element.hit then
-		element.hit(s, row, { target = target, attacker = attacker, position = position, blow = blow, strength = strength, finisher = finisher, bright = bright })
+		element.hit(s, fitted(row, attacker), { target = target, attacker = attacker, position = position, blow = blow, strength = strength, finisher = finisher, bright = bright })
 	end
 	return not row.KeepsBlood and (not row.Shapes or shapeOf(row.Shapes[1]) ~= nil), row.OwnHit == true
 end

@@ -288,6 +288,12 @@ local StrikeData = {
 		Waiting = {} :: { [string]: boolean },
 		Order = { "fire", "storm", "sea", "holy", "blood", "nature", "death", "force", "ash" },
 		Far = 60, -- studs from the camera beyond which only the cut is drawn, in the school's colour
+		-- how big a strike is, by the weapon in the hand (its attribute "Weapon"): a dagger never throws a greatsword's wave. A weapon that
+		-- is not here has the full size. What it scales in a row is that row's Fits; what a row throws as particles follows by itself.
+		WeaponSize = {
+			Fists = 0.7, Dagger = 0.7, Karambit = 0.7, Kali = 0.75, TwinBlades = 0.75, Gladius = 0.8,
+			Rapier = 0.85, Sabre = 0.87, Katana = 0.87, Sword = 0.87, Mace = 0.87, VikingAxe = 0.87, Bo = 0.9, Longsword = 0.93,
+		} :: { [string]: number },
 		Remember = 0.35, -- seconds a finished swing still owns the hit that lands late
 		Night = { From = 18.5, To = 5.5 }, -- Lighting.ClockTime between which the night values are used
 		-- flashing safety, for every strike of every player together on this screen: at most PerSecond big flashes in any

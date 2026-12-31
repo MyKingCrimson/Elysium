@@ -85,7 +85,9 @@ end
 local function breaker(row: any, m: Mark, n: number, cut: Vector3, away: Vector3)
 	local B = row.Breaker
 	local q = kit.host.level()
-	local way = unit(cut * FLAT * 0.92 + away * 0.38, away)
+	-- never back at the one who strikes, whichever way the blade came
+	local flat = cut * FLAT
+	local way = unit((flat - away * math.min(0, flat:Dot(away))) * 0.92 + away * 0.45, away)
 	local tilt = math.clamp(cut.Y, -0.5, 0.5)
 	local middle = m.root.Position
 	local high, size = B.High[n], B.Size[n]

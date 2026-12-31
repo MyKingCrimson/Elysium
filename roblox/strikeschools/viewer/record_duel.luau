@@ -76,6 +76,7 @@ camera(OPT.cams[1])
 place(hero, OPT.me[1], vec(0, 0, -1))
 place(foe, OPT.foe[1], vec(0, 0, 1))
 hero:SetAttribute("StrikeSchool", OPT.school)
+hero:SetAttribute("Weapon", OPT.weapon)
 StrikeFX.start()
 ws.DescendantAdded:fire(trail)
 for _ = 1, 9 * 20 do

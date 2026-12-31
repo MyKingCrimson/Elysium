@@ -53,6 +53,7 @@ return {
 	fireHeavy = {
 		Name = "Fire", Element = "FireHeavy", OwnHit = true, NoSparks = true, NoDust = true, BigFrom = BigFrom,
 		Needs = { "FireTongue", "FireBlade", "FireEdge", "FireWake", "FireEaten", "FireDry", "FirePillar" },
+		Fits = { "Wake.Layers.Wide", "Glow.Size", "Line.Long", "Dry.Size", "Fan.Rows.Away", "Fan.Rows.Wide", "Pool.Size" }, -- what follows the size of the weapon (Schools.WeaponSize)
 		Cut = { Body = S.FireCore, Rim = S.FireHot, Linger = { 0.1, 0.14 }, Width = 0.12, Emission = 0.8 },
 		Light = { Color = S.FireHot, Brightness = 4, Day = 0.75, Range = 30, Fade = 0.6 },
 		Along = 1, Cap = { [0] = 1, 2, 3, 4 }, -- struck ones at once
@@ -108,6 +109,7 @@ return {
 	seaHeavy = { -- the power of the sea in your hands (owner, Dec 30: a mix of the burst main, the wave on the wall and the breaker, fitted to the swings; no whip, no pool)
 		Name = "Sea", Element = "SeaHeavy", OwnHit = true, NoLines = true, NoSparks = true, NoDust = true, BigFrom = BigFrom,
 		Needs = { "SeaTorn", "SeaJet", "SeaMist", "SeaBand" },
+		Fits = { "Wake.Layers.Wide", "Breaker.High", "Breaker.Deep", "Main.Long", "Main.Layers.Wide", "Wall.Half", "Wall.Columns.High", "Wall.Columns.Wide", "Wall.Columns.At", { "Wall.Sinks", 5 } }, -- what follows the size of the weapon (Schools.WeaponSize)
 		Cut = { Body = S.SeaPale, Rim = S.SeaFoam, Linger = { 0.05, 0.06 }, Width = 0.1, Emission = 0.1 },
 		Along = 1, Cap = { [0] = 1, 2, 3, 4 }, Lasts = 1.5, -- struck ones at once; seconds a combo waits for its next hit
 		Wake = { -- the water the blade drags: a hard white lip, torn behind it
@@ -154,6 +156,7 @@ return {
 	holyHeavy = {
 		Name = "Holy", Element = "HolyHeavy", OwnHit = true, NoSparks = true, NoDust = true, BigFrom = BigFrom,
 		Needs = { "HolyChain", "HolyCuff", "HolyShaft", "HolyFall", "HolyPool", "HolyBand" },
+		Fits = { "Wake.Layers.Wide", "Chain.Wide", "Fall.Layers.Wide", "Pool.Size" }, -- what follows the size of the weapon (Schools.WeaponSize)
 		Cut = { Body = S.HolyCore, Rim = S.Holy, Linger = { 0.05, 0.06 }, Width = 0.12, Emission = 0.3 },
 		Along = 1, Cap = { [0] = 1, 2, 3, 4 }, -- struck ones at once
 		Lasts = 1.8, Rejoin = 6, -- seconds the chains wait for another hit; studs they may walk before new ones start
@@ -200,6 +203,7 @@ return {
 	bloodHeavy = {
 		Element = "BloodHeavy", NoSparks = true, BigFrom = BigFrom,
 		Needs = { "BloodBand", "BloodThread", "BloodCoat", "BloodPool" }, -- a key that is not here comes from Schools.Rows.blood
+		Fits = { "Wake.Layers.Wide", "Reach", "Pool.Size", "Pool.Lift.High" }, -- what follows the size of the weapon (Schools.WeaponSize)
 		Along = 1,
 		Wake = { -- the liquid the blade drags
 			Element = "BloodWake", Cap = { [0] = 1, 2, 4, 6 }, Pieces = { [0] = 5, 8, 12, 16 }, Piece = 1.1, Picture = 8, Life = 0.24, Swell = 0.1, Clear = { 0.7, 2.4, 0.12 }, Lean = 0.5, Corner = 0.8,
@@ -224,6 +228,7 @@ return {
 	natureHeavy = {
 		Name = "Nature", Element = "NatureHeavy", OwnHit = true, NoSparks = true, NoDust = true, BigFrom = BigFrom,
 		Needs = { "NaturePetal", "NaturePetalStream", "NatureLeaf", "NatureLeafStream", "NatureNeedle", "NatureNeedleStream", "NatureSeed", "NatureSeedStream", "NatureBloom", "NatureBloomStream" },
+		Fits = { "Wake.Layers.Wide", "Circle.Wide", "River.Wide", "River.High" }, -- what follows the size of the weapon (Schools.WeaponSize)
 		Cut = { Body = S.Petal, Rim = S.PetalDeep, Linger = { 0.05, 0.06 }, Width = 0.12, Emission = 0.1 },
 		Along = 1, Cap = { [0] = 1, 2, 2, 3 }, Night = 0.4, -- struck ones at once; how much darker petals are at night
 		Lasts = 1.5, Loose = 1.1, -- seconds the storm waits for another hit; studs of the blade's way between two loose petals
@@ -265,7 +270,7 @@ return {
 			},
 		},
 		Wind = { Parts = { [0] = 2, 3, 4, 4 }, Segments = { [0] = 5, 6, 8, 8 }, Picture = 8, Emission = 0.05 }, -- one ribbon of it; studs one picture is long
-		Circle = { Most = { [0] = 1, 2, 3, 4 }, PerHit = { [0] = 1, 1, 1, 2 }, High = { 2.3, 4, 1.1, 3.2 }, Tilt = { 0.8, -0.9, -0.5, 1.5 }, Far = { 2.4, 2.1, 2.9, 3 }, Half = 2.2, Wide = 2.6, Speed = 11, Comes = 0.25, Dies = 0.4 }, -- half the arc in radians; studs a second
+		Circle = { Most = { [0] = 1, 2, 3, 4 }, PerHit = { [0] = 1, 1, 1, 2 }, High = { 2.3, 4, 1.1, 3.2 }, Tilt = { 0.8, -0.9, -0.5, 1.5 }, Far = { 2.4, 2.1, 2.9, 3 }, Half = 2.2, Wide = 2.6, Speed = 11, Comes = 0.25, Dies = 0.4, Rests = 0.28, Low = 0.5, Thin = 0.3 }, -- half the arc in radians; studs a second
 		Shut = { Time = 0.3, Far = 0.5, Faster = 2.5 }, -- the last blow: seconds until it is shut round them, how near it comes, how much faster it flies
 		River = { Count = { { [0] = 0, 1, 2, 2 }, { [0] = 1, 3, 4, 5 } }, Far = { 2, 7 }, Fan = 5, High = 19, Wide = { 1.9, 5 }, Lives = { 0.42, 1.05 }, Head = 0.55, Tail = 0.3, Turns = 0.8, Speed = 34 }, -- by a hit, after the last one
 		Send = { Strength = 1, Size = 4, Seconds = 0.8 },
@@ -280,6 +285,7 @@ return {
 	deathHeavy = {
 		Name = "Death", Element = "DeathHeavy", OwnHit = true, NoSparks = true, NoDust = true, BigFrom = BigFrom,
 		Needs = { "DeathBand", "DeathBound", "DeathRot", "DeathShred", "DeathFlash" },
+		Fits = { "Wake.Layers.Wide", "Bound.Long", "Bound.Before", "Shatter.Size", "Shatter.Far", "End.Size", { "End.Sinks", 5 }, { "End.Still", 3 } }, -- what follows the size of the weapon (Schools.WeaponSize)
 		Cut = { Body = S.DeathDark, Rim = S.Death, Linger = { 0.05, 0.06 }, Width = 0.1, Emission = 0 },
 		Along = 1, Cap = { [0] = 1, 2, 2, 3 }, -- struck ones at once
 		Lasts = 1.5, -- seconds it goes on eating without another hit
@@ -290,7 +296,7 @@ return {
 		},
 		Bound = { -- straight lines through them: ruled on one side, in pieces on the other (owner, Dec 30: the primordials' bounds, entropy)
 			Count = { { [0] = 1, 1, 1, 2 }, { [0] = 1, 1, 1, 1 }, { [0] = 1, 1, 2, 2 }, { [0] = 2, 3, 4, 5 } }, Most = { [0] = 4, 6, 8, 10 }, -- new ones per hit; at once
-			Long = 10, Before = 4.5, Wide = 1.9, Picture = 29, Draws = 0.06, Up = 0.16, -- studs: whole, how much of it before them, picture; seconds to draw it; how much it climbs
+			Long = 10, Before = 4.5, Calm = 0.3, Pale = 0.8, Wide = 1.9, Picture = 29, Draws = 0.06, Up = 0.16, -- studs: whole, how much of it before them, picture; seconds to draw it; how much it climbs
 			Leans = { { 0.1, 0.15, 0 }, { -0.42, 0.3, 0.5 }, { 0.5, 0.45, -0.3 }, { -0.12, 0.85, 0.9 }, { 0.3, -0.2, -1 }, { -0.62, 0.2, 0.2 }, { 0.72, 0.5, 0.1 } }, -- up, behind them, studs higher
 			Runs = { 0.3, 2 }, Jumps = 0.1, Turns = 0.14, Snap = 0.1, Over = 0.12, -- how fast the disorder climbs (shares of its way a second, before and in the last blow), in jerks; seconds: they turn one way, are pulled through; the last ones come one after another
 		},
@@ -316,6 +322,7 @@ return {
 	forceHeavy = {
 		Name = "Force", Element = "ForceHeavy", OwnHit = true, NoSparks = true, NoDust = true, BigFrom = BigFrom,
 		Needs = { "ForceCap", "ForceRing", "ForceCrater", "ForceBand" },
+		Fits = { "Wake.Layers.Wide", { "Load.Size", 2 }, { "Load.Out", 2 }, "Shove.Wide", "Shove.Far", "Slam.Wide", "Slam.Far", "Crater.Size", "Ring.Size", "Blocks.Rows.Big", "Blocks.Rows.Out", { "Knees", 3 } }, -- what follows the size of the weapon (Schools.WeaponSize)
 		Cut = { Body = S.Force, Rim = S.Force, Linger = { 0.03, 0.04 }, Width = 0.06, Emission = 0 },
 		Along = 1, Cap = { [0] = 1, 2, 3, 4 }, -- struck ones at once
 		Lasts = 1.5, Rejoin = 5, -- seconds the ground waits for another hit; studs they may walk before it gives way anew
@@ -345,6 +352,7 @@ return {
 	plainHeavy = {
 		Name = "Plain", Element = "PlainHeavy", OwnHit = true, KeepsBlood = true, NoDust = true, NoLines = true, BigFrom = BigFrom,
 		Needs = { "PlainBand", "PlainLine", "PlainGrass", "PlainArc" },
+		Fits = { "Wake.Layers.Wide", "Line.Long", "Flight.Far", "Flight.Half", "Flight.Wide" }, -- what follows the size of the weapon (Schools.WeaponSize)
 		Cut = { Body = S.Cut, Rim = S.Cut, Linger = { 0.03, 0.04 }, Width = 0.06, Emission = 0 },
 		Along = 1, Cap = { [0] = 2, 4, 6, 8 }, Big = 1.7,
 		Wake = {
@@ -364,6 +372,7 @@ return {
 	ashHeavy = {
 		Name = "Ash", Element = "AshHeavy", OwnHit = true, NoSparks = true, NoDust = true, BigFrom = BigFrom,
 		Needs = { "AshInk", "AshFlake", "AshGround", "AshBand" },
+		Fits = { "Wake.Layers.Wide", "Drain.Long", "Seep.Long", "Shadow.Size", "Ground.Size" }, -- what follows the size of the weapon (Schools.WeaponSize)
 		Cut = { Body = S.AshPale, Rim = S.Ash, Linger = { 0.04, 0.05 }, Width = 0.08, Emission = 0 },
 		Along = 1, Cap = { [0] = 1, 2, 2, 3 }, -- struck ones at once
 		Lasts = 2, Rejoin = 7,
@@ -421,6 +430,7 @@ return {
 	stormHeavy = {
 		Name = "Storm", Element = "StormHeavy", OwnHit = true, NoSparks = true, NoDust = true, BigFrom = BigFrom,
 		Needs = { "StormBoltA", "StormBoltB", "StormBoltC", "StormArcA", "StormMark", "StormCutCloud", "StormCutVeins", "StormScorch", "StormChar", "StormRing", "StormBurst", "StormSmoke" },
+		Fits = { "Wake.Layers.Wide", "Mark.Off", "Mark.Long", "Bolt.Layers.Wide", "Sign.Size", "Arms.Long", "Gash.Long", "Pool.Size", "RingWide" }, -- what follows the size of the weapon (Schools.WeaponSize)
 		Cut = { Body = S.StormCore, Rim = S.StormCore, Linger = { 0.1, 0.13 }, Width = 0.5, Emission = 0.5 }, -- the white cut every strike has; the cloud hangs under it
 		Light = { Color = S.StormLight:Lerp(S.StormCore, 0.35), Brightness = 6, Range = 30, Fade = 0.6, Hard = 0.05, Rest = 0.55, Flash = true },
 		Along = 1, Cap = { [0] = 1, 2, 2, 3 }, -- power moves at once

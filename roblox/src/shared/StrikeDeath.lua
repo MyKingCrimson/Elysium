@@ -52,6 +52,8 @@ end
 
 local function rule(row: any, m: Mark, now: number, dt: number, going: number)
 	local B = row.Bound
+	-- between two strings they pale, so that whoever is held sees the weapon that is raised against them
+	if not m.ends then going = math.max(going, B.Pale * smooth((now - m.last - B.Calm) / 0.25)) end
 	local close = if m.ends then smooth(1 - (m.ends - B.Snap - now) / B.Turns) else 0 -- the last blow turns them all one way
 	for _, b in m.bounds do
 		local age = now - b.born

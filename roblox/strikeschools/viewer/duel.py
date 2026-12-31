@@ -12,7 +12,7 @@ o = a.parse_args(); LUAU = os.environ.get('LUAU', '/tmp/luau/luau'); shared = os
 read = lambda *p: open(os.path.join(*p), encoding='utf-8').read()
 D = json.load(gzip.open(os.path.join(HERE, 'duel', o.weapon + '.json.gz'))); W = json.load(open(os.path.join(HERE, 'duel', 'weapons.json')))
 for c in D['cams']: c[3] += .38 # the player looks a little past their own shoulder, as one does in a fight
-BLADE = {'Greatsword': (.8, 5.1), 'Katana': (.35, 3.62), 'Sword': (.35, 3.45)}[re.sub('(Chain|Heavy|Crit)$', '', o.weapon)]
+BLADE = {'Greatsword': (.8, 5.1), 'Katana': (.35, 3.62), 'Sword': (.35, 3.45), 'Dagger': (.3, 1.6)}[re.sub('(Chain|Heavy|Crit)$', '', o.weapon)]
 def source(name):
     text, n = read(SRC, name + '.lua'), iter(range(900000001, 900000099))
     return re.sub(r'(\t\w+ = )0(, -- \[\w+\.png\])', lambda m: m[1] + str(next(n)) + m[2], text) if name == 'StrikeData' else text
@@ -63,7 +63,7 @@ rest = D['frames'][-1]
 parts += ['M.service("Players").LocalPlayer = M.new("Player") M.service("Players").LocalPlayer.CharacterAdded = M.signal()',
   'local fx = env.require(storage:FindFirstChild("StrikeFX")) math.randomseed(5)',
   'env.TOUCHES = env.require(storage:FindFirstChild("WorldTouch")).sent',
-  'local OPT = { quality=%d, clock=%d, school=%r, look=%r, kind=%r, reduced=%s, tip=%g, base=%g, swings={%s}, cams=%s, me=%s, foe=%s }' % (o.q, 23 if o.night else 12, o.school, o.look, o.kind, 'env.require(storage:FindFirstChild("StrikeData")).Schools.Flash.Attribute' if o.reduced else 'nil', BLADE[1], BLADE[0], ','.join(swings), lst(D['cams']), lst(D['frames']), lst(D['foe']['frames'])),
+  'local OPT = { weapon="%s", quality=%d, clock=%d, school=%r, look=%r, kind=%r, reduced=%s, tip=%g, base=%g, swings={%s}, cams=%s, me=%s, foe=%s }' % (re.sub('(Chain|Heavy|Crit)$', '', o.weapon), o.q, 23 if o.night else 12, o.school, o.look, o.kind, 'env.require(storage:FindFirstChild("StrikeData")).Schools.Flash.Attribute' if o.reduced else 'nil', BLADE[1], BLADE[0], ','.join(swings), lst(D['cams']), lst(D['frames']), lst(D['foe']['frames'])),
   'setfenv(assert(loadstring(%s, "=record")), env)(M, fx, OPT, env.require(storage:FindFirstChild("SwingWay")), setfenv(assert(loadstring(%s, "=frame")), env), env.require(storage:FindFirstChild("CharacterLayers")))' % (quote(read(HERE, 'record_duel.luau')), quote(read(HERE, 'frame.luau')))]
 SCENE = tempfile.mkdtemp(); f = os.path.join(SCENE, 'r.luau'); open(f, 'w').write('\n'.join(parts))
 r = subprocess.run([LUAU, f], capture_output=True, text=True); lines = [l for l in r.stdout.splitlines() if l.startswith('{"t"')]

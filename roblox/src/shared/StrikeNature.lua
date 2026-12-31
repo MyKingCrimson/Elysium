@@ -34,7 +34,7 @@ end
 -- What flies here: the grass knows the place, the calendar the season
 ---------------------------------------------------------------------------
 local base: any = nil -- the row as it stands in StrikeComboData
-local dressed: { [string]: any } = {} -- that row in the clothes of one kind
+local dressed: { [string]: any } = {} -- that row in the clothes of one kind, for one size of weapon
 
 function StrikeNature.kindAt(position: Vector3): string
 	local asked = workspace:GetAttribute("StrikeNature") -- to look at one of them (F2 menu, films)
@@ -50,14 +50,15 @@ end
 
 local function dress(row: any, name: string): any
 	base = base or row
-	local v = dressed[name]
+	local key = name .. (row.Fit or 1)
+	local v = dressed[key]
 	if v then return v end
 	local K = base.Kinds[name]
-	v = table.clone(base)
+	v = table.clone(row)
 	v.Kind, v.Stream, v.Tints = name, "Nature" .. K.Shape .. "Stream", K.Tints
-	v.Wake = table.clone(base.Wake)
+	v.Wake = table.clone(row.Wake)
 	v.Wake.Layers = {}
-	for i, layer in base.Wake.Layers do
+	for i, layer in row.Wake.Layers do
 		local own = table.clone(layer)
 		own.Picture, own.Tint = v.Stream, K.Tints[i]
 		v.Wake.Layers[i] = own
@@ -71,7 +72,7 @@ local function dress(row: any, name: string): any
 		v.Of[puff] = name .. puff -- its own name: emitters are kept by name
 		v.Puffs[name .. puff] = own
 	end
-	dressed[name] = v
+	dressed[key] = v
 	return v
 end
 
@@ -140,7 +141,7 @@ local function circle(v: any, m: Mark)
 	local i = m.winds
 	local high, tilt, far, turn = C.High[i], C.Tilt[i], C.Far[i], math.random() * 6
 	local dir = if i % 2 == 0 then -1 else 1 -- half of them fly the other way
-	local flown, before = 0, 0
+	local flown, before, low = 0, 0, 0
 	local side = m.away:Cross(UP)
 	ribbon(v, i, 0.4 + 0.08 * i, function(t: number)
 		local now = os.clock()
@@ -149,16 +150,19 @@ local function circle(v: any, m: Mark)
 		local calm = math.clamp((now - m.last - v.Lasts) / C.Dies, 0, 1)
 		if shut >= 1 or (calm >= 1 and not m.burst) or m.over then return nil, 0, 0, nil end
 		flown += (t - before) * C.Speed * (1 + v.Shut.Faster * shut)
+		-- between two strings it sinks and thins round their legs, so that whoever is held sees the weapon raised against them; the next hit throws it up again
+		local rest = if m.burst then 0 else smooth((now - m.last - C.Rests) / 0.3)
+		low += (rest - low) * math.min(1, (t - before) * (if rest > low then 8 else 18))
 		before = t
 		local came = smooth(t / C.Comes)
 		local half = lerp(0.3, C.Half, came) * (1 + 0.15 * shut)
-		local centre = m.root.Position * FLAT + UP * (m.foot.Y + lerp(high, 3, 0.6 * shut) + 0.12 * math.sin(now * 2.1 + turn))
+		local centre = m.root.Position * FLAT + UP * (m.foot.Y + lerp(lerp(high, 3, 0.6 * shut), C.Low + 0.3 * i, low) + 0.12 * math.sin(now * 2.1 + turn))
 		local wide = far * lerp(1.25, 1, came) * lerp(1, v.Shut.Far, shut * shut) + 0.5 * calm
 		return function(k: number): Vector3
 			local a = (k * 2 - 1) * half * dir
 			local r = wide + 0.16 * math.sin(a * 3 + now * 3 + turn)
-			return centre + (m.away * math.cos(a) + side * math.sin(a)) * r + UP * (math.sin(a) * tilt * (1 - 0.4 * shut) + 0.15 * math.sin(a * 2 - now * 2.6))
-		end, C.Wide * (0.45 + 0.55 * came), flown, function(k: number): number return ends(k, 0.3, calm) end
+			return centre + (m.away * math.cos(a) + side * math.sin(a)) * r + UP * (math.sin(a) * tilt * (1 - 0.4 * shut) * (1 - 0.7 * low) + 0.15 * math.sin(a * 2 - now * 2.6))
+		end, C.Wide * (0.45 + 0.55 * came), flown, function(k: number): number return ends(k, 0.3, math.max(calm, C.Thin * low)) end
 	end, function() m.alive -= 1 end)
 end
 
