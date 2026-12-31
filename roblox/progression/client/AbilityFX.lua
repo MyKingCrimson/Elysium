@@ -16,7 +16,7 @@ local QualityService = require(ReplicatedStorage:WaitForChild("QualityService"))
 
 type Data = { [string]: any }
 type Effect = { key: any, kind: string, step: (number) -> boolean, done: () -> (), data: Data? }
-type Glyph = { part: any, gui: any, still: any, moving: any, kind: string }
+type Glyph = { part: any, gui: any, fill: any, still: any, moving: any, kind: string }
 
 local CAST = C.Abilities.Cast
 local CFG = {
@@ -27,6 +27,8 @@ local CFG = {
 	Sparks = { [0] = 0, 8, 16, 26 },
 	SealSize = 3.4, BlowSize = 2.1, TargetSize = 4.2, MarkSize = 1.1, -- studs
 	SealAhead = 1.8, SealUp = 0.9,
+	Middle = 1.5, Spikes = 10, -- the school's symbol against its drawing below; spikes round a sign that can only be dodged
+	Faint = 0.55, Fill = 0.86, -- how see-through the small wedges and the ground of a spot are
 	Closing = 1.9, -- how much wider the closing ring starts
 	Stroke = 0.026, Fine = 0.016, -- as a share of the sign
 	BoltSpeed = 85, BoltShare = 0.75, BoltSize = 0.55, -- studs a second; at most this share of the sign's time is flight
@@ -37,7 +39,8 @@ local Col, Strike = UI.Color, UI.Strike
 local WHITE: Color3 = Strike.Cut
 local SCHOOL: { [string]: Color3 } = {
 	Fire = Strike.Fire, Storm = Strike.StormGlow, Sea = Strike.Sea, Holy = Col.CastGold, Blood = Strike.BloodEdge:Lerp(Col.Ink, 0.25), Nature = Col.Verdigris,
-	Death = Col.KairosGreen, Force = Col.InkSoft, Ash = Col.InkFaint,
+	Death = Col.Alarm:Lerp(Col.Wax, 0.5):Lerp(Col.Bg, 0.12), -- rust, much duller than fire
+	Force = Col.InkSoft, Ash = Col.Tide:Lerp(Col.Ink, 0.5), -- a cold pale grey-blue
 }
 -- the middle of a seal, in wedge strokes: { x, y, x2, y2 } from -1 to 1
 local MIDDLE: { [string]: { { number } } } = {
@@ -55,12 +58,12 @@ local MIDDLE: { [string]: { { number } } } = {
 local MARKS: { [string]: { color: Color3, lines: { { number } }, count: boolean? } } = {
 	Named = { color = Col.Alarm, lines = { { -0.8, -0.8, 0, 0 }, { 0.8, -0.8, 0, 0 }, { 0, 0, 0, 0.9 } } },
 	WeakPoint = { color = Col.Alarm, lines = { { -0.7, 0, -0.2, 0 }, { 0.7, 0, 0.2, 0 }, { 0, -0.7, 0, -0.2 }, { 0, 0.7, 0, 0.2 } } },
-	Signs = { color = Col.KairosGreen, lines = { { -0.8, -0.4, -0.8, 0.4 }, { -0.4, -0.4, -0.4, 0.4 }, { 0, -0.4, 0, 0.4 }, { 0.4, -0.4, 0.4, 0.4 }, { 0.8, -0.4, 0.8, 0.4 } }, count = true }, -- Ring of Signs: one stroke for each
+	Signs = { color = Col.InkSoft, lines = { { -0.8, -0.4, -0.8, 0.4 }, { -0.4, -0.4, -0.4, 0.4 }, { 0, -0.4, 0, 0.4 }, { 0.4, -0.4, 0.4, 0.4 }, { 0.8, -0.4, 0.8, 0.4 } }, count = true }, -- Ring of Signs: one stroke for each
 	BloodMark = { color = Strike.BloodEdge, lines = MIDDLE.Blood },
 	Bud = { color = Col.Verdigris, lines = MIDDLE.Nature },
 	Stubborn = { color = Col.Wine, lines = { { -0.7, 0, 0.7, 0 }, { 0, -0.7, 0, 0.7 } } },
 	Mirror = { color = Col.InkSoft, lines = { { 0.7, -0.4, -0.5, -0.4 }, { -0.7, 0.4, 0.5, 0.4 } } },
-	Borrowed = { color = Col.KairosGreen, lines = { { -0.5, -0.8, 0.5, 0.8 }, { 0.5, -0.8, -0.5, 0.8 }, { -0.5, -0.8, 0.5, -0.8 }, { -0.5, 0.8, 0.5, 0.8 } } },
+	Borrowed = { color = SCHOOL.Death, lines = { { -0.5, -0.8, 0.5, 0.8 }, { 0.5, -0.8, -0.5, 0.8 }, { -0.5, -0.8, 0.5, -0.8 }, { -0.5, 0.8, 0.5, 0.8 } } },
 }
 
 local FX = {}
@@ -135,7 +138,11 @@ local function newGlyph(flatOne: boolean): Glyph
 		gui.Face, gui.SizingMode, gui.CanvasSize = Enum.NormalId.Top, Enum.SurfaceGuiSizingMode.FixedSize, Vector2.new(CFG.Canvas, CFG.Canvas)
 	end
 	gui.Adornee, gui.Parent = part, part
-	return { part = part, gui = gui, still = canvas(gui), moving = canvas(gui), kind = flatOne and "flat" or "board" }
+	local fill = canvas(gui)
+	fill.Name = "Round"
+	fill.Size, fill.BackgroundTransparency, fill.Visible = UDim2.fromScale(0.96, 0.96), CFG.Fill, false
+	UI.new("UICorner", { CornerRadius = UDim.new(0.5, 0), Parent = fill })
+	return { part = part, gui = gui, fill = fill, still = canvas(gui), moving = canvas(gui), kind = flatOne and "flat" or "board" }
 end
 local spare: { [string]: { Glyph } } = { flat = {}, board = {} }
 local strokes = ObjectPool.new(function(): Instance
@@ -145,7 +152,7 @@ end, 600)
 local function takeGlyph(kind: string, size: number): Glyph
 	local g = table.remove(spare[kind]) or newGlyph(kind == "flat")
 	if kind == "board" then g.gui.Size = UDim2.fromScale(size, size) else g.part.Size = Vector3.new(size, 0.05, size) end
-	g.moving.Size = UDim2.fromScale(1, 1)
+	g.moving.Size, g.fill.Visible = UDim2.fromScale(1, 1), false
 	g.part.Parent = holder
 	return g
 end
@@ -168,15 +175,16 @@ local function stroke(parent: any, x: number, y: number, x2: number, y2: number,
 	return s
 end
 -- a wedge pressed into clay: a broad head and a thin tail; on the lowest levels one plain stroke
-local function wedge(parent: any, x: number, y: number, x2: number, y2: number, color: Color3)
+local function wedge(parent: any, x: number, y: number, x2: number, y2: number, color: Color3, share: number?, clear: number?)
+	local thick, see = CFG.Stroke * (share or 1), clear or 0
 	if quality() < 2 then
-		stroke(parent, x, y, x2, y2, CFG.Stroke * 1.4, color)
+		stroke(parent, x, y, x2, y2, thick * 1.4, color).BackgroundTransparency = see
 		return
 	end
 	local hx, hy = x + (x2 - x) * 0.3, y + (y2 - y) * 0.3
-	stroke(parent, x, y, hx, hy, CFG.Stroke * 2.6, color)
-	stroke(parent, hx, hy, x + (x2 - x) * 0.6, y + (y2 - y) * 0.6, CFG.Stroke * 1.5, color)
-	stroke(parent, x + (x2 - x) * 0.6, y + (y2 - y) * 0.6, x2, y2, CFG.Stroke * 0.7, color)
+	stroke(parent, x, y, hx, hy, thick * 2.6, color).BackgroundTransparency = see
+	stroke(parent, hx, hy, x + (x2 - x) * 0.6, y + (y2 - y) * 0.6, thick * 1.5, color).BackgroundTransparency = see
+	stroke(parent, x + (x2 - x) * 0.6, y + (y2 - y) * 0.6, x2, y2, thick * 0.7, color).BackgroundTransparency = see
 end
 local function arc(parent: any, radius: number, from: number, to: number, count: number, thick: number, color: Color3, skip: number?)
 	for i = 1, count do
@@ -192,33 +200,50 @@ local function ring(parent: any, radius: number, thick: number, color: Color3, s
 end
 local function fade(parent: any, to: number) for _, s in ipairs(parent:GetChildren()) do (s :: any).BackgroundTransparency = to end end
 
--- How to answer it: a whole ring is parried or blocked, an arrow is thrown (it can be sent back), a broken ring goes through a guard, a crossed ring can only be dodged
-local function answerMark(parent: any, answer: string, color: Color3, thick: number)
-	local r = 0.86
-	if answer == "G" then
-		ring(parent, r, thick * 1.5, color, 6)
-	elseif answer == "D" then
-		ring(parent, r, thick, color)
-		stroke(parent, -0.61, -0.61, 0.61, 0.61, thick * 1.5, color)
-		stroke(parent, 0.61, -0.61, -0.61, 0.61, thick * 1.5, color)
-	else
-		ring(parent, r, thick, color)
-		if answer == "R" then
-			stroke(parent, 0.46, -0.99, 0.61, -0.61, thick * 1.6, color)
-			stroke(parent, 0.21, -0.63, 0.61, -0.61, thick * 1.6, color)
-		end
+-- How to answer it is told by the outline alone, on a fighter and on the ground, always in the school's own colour:
+--   P (and N) a whole ring: parry or block. R a ring with one arrowhead outside, turned back at the caster: a parry sends it back.
+--   G four thick pieces with wide gaps: it goes through a guard. D no ring, spikes outward: only a dodge helps.
+-- A shape on the ground ends exactly where the blow ends, so there the spikes and the arrowhead lie inside.
+local function spikes(parent: any, count: number, from: number, to: number, a: number, b: number, thick: number, color: Color3)
+	for i = 1, count do
+		local at = a + (b - a) * (i - 0.5) / count
+		local x, y, mid = math.sin(at), -math.cos(at), from + (to - from) * 0.55
+		stroke(parent, x * from, y * from, x * mid, y * mid, thick * 2.6, color)
+		stroke(parent, x * mid, y * mid, x * to, y * to, thick * 1.2, color)
 	end
 end
-local function markColor(answer: string, own: Color3): Color3 return (answer == "G" or answer == "D") and Col.Alarm or own end
+local function pieces(parent: any, r: number, a: number, b: number, count: number, thick: number, color: Color3)
+	local part = (b - a) / count
+	for i = 1, count do
+		local mid = a + part * (i - 0.5)
+		arc(parent, r, mid - part * 0.28, mid + part * 0.28, 4, thick * 2.4, color)
+	end
+end
+local function arrow(parent: any, x: number, y: number, size: number, thick: number, color: Color3) -- its tip points down, to the caster
+	stroke(parent, x - size, y - size * 0.75, x, y, thick * 3.4, color)
+	stroke(parent, x + size, y - size * 0.75, x, y, thick * 3.4, color)
+end
+-- bare: the closing copy of an outline, without the arrowhead
+local function outline(parent: any, answer: string, thick: number, color: Color3, onGround: boolean?, bare: boolean?)
+	local r = onGround and 0.97 or 0.86
+	if answer == "G" then
+		pieces(parent, r, 0, math.pi * 2, 4, thick, color)
+	elseif answer == "D" then
+		spikes(parent, CFG.Spikes, onGround and 0.5 or 0.74, onGround and 0.97 or 1.18, 0, math.pi * 2, onGround and thick * 0.6 or thick, color)
+	else
+		ring(parent, r, thick, color)
+		if answer == "R" and not bare then arrow(parent, 0, onGround and 0.86 or 1.62, onGround and 0.2 or 0.55, thick, color) end
+	end
+end
 
 local function seal(parent: any, id: string, color: Color3)
 	local def = Deck.ById[id]
-	for _, l in ipairs(MIDDLE[def.group] or {}) do wedge(parent, l[1], l[2], l[3], l[4], color) end
+	for _, l in ipairs(MIDDLE[def.group] or {}) do wedge(parent, l[1] * CFG.Middle, l[2] * CFG.Middle, l[3] * CFG.Middle, l[4] * CFG.Middle, color, 1.3) end
 	local n = CFG.Wedges[quality()]
 	for i = 1, n do -- wedges round the middle, one long, one short
 		local a = (i - 0.5) / n * math.pi * 2
-		local from, to = 0.5, i % 2 == 0 and 0.74 or 0.66
-		wedge(parent, math.sin(a) * to, -math.cos(a) * to, math.sin(a) * from, -math.cos(a) * from, color)
+		local from, to = 0.6, i % 2 == 0 and 0.76 or 0.71
+		wedge(parent, math.sin(a) * to, -math.cos(a) * to, math.sin(a) * from, -math.cos(a) * from, color, 0.6, CFG.Faint)
 	end
 end
 -- in front of the caster's chest, at the side of the casting hand
@@ -339,7 +364,7 @@ function FX.charge(d: Data)
 	local color = colorOf(d.id)
 	local g = takeGlyph("board", CFG.SealSize)
 	seal(g.still, d.id, color)
-	ring(g.moving, 0.86, CFG.Stroke, color)
+	outline(g.moving, Deck.ById[d.id].answer, CFG.Stroke, color)
 	local parts = g.moving:GetChildren()
 	local t0 = os.clock() - (d.held or 0)
 	local most = CAST.Full + CAST.HoldFor + 1.5
@@ -369,10 +394,9 @@ end
 ---------------------------------------------------------------------------
 local function closing(d: Data, on: any, size: number, color: Color3, ends: number, seconds: number, withSeal: boolean)
 	local g = takeGlyph("board", size)
-	local mark = markColor(d.answer, color)
 	if withSeal then seal(g.still, d.id, color) end
-	answerMark(g.still, d.answer, mark, CFG.Stroke)
-	ring(g.moving, 0.86, CFG.Fine, mark)
+	outline(g.still, d.answer, CFG.Stroke, color)
+	outline(g.moving, d.answer, CFG.Fine, color, false, true)
 	add("sign", d.char, function(t)
 		local r = rootOf(on)
 		if not r or t >= ends then return false end
@@ -382,31 +406,58 @@ local function closing(d: Data, on: any, size: number, color: Color3, ends: numb
 		return true
 	end, function() giveGlyph(g) end)
 end
--- the ground it will hit; the inner line reaches the edge at the moment it lands
+-- the ground it will hit, in the same outlines. From the caster outward the inner line reaches the edge as it lands; a spot is filled faintly and closes to its middle.
 local function ground(d: Data, color: Color3, ends: number, seconds: number)
 	local shape = d.shape
 	local size = shape == "line" and 1 or (d.r or d.long or 6) * 2
 	if shape == "cone" then size = (d.long or d.r) * 2 end
 	local g = takeGlyph("flat", size)
-	local mark = markColor(d.answer, color)
+	local mark, answer = color, d.answer
 	local thin = math.min(0.05, 0.22 / size * 2)
 	if shape == "line" then
 		g.part.Size = Vector3.new(d.r, 0.05, d.long)
 		local side = math.min(0.2, 0.2 / d.r)
-		for _, x in ipairs({ -1, 1 }) do
+		local function bar(x: number, y: number, w: number, h: number)
 			local s = strokes:take() :: any
-			s.Rotation, s.Position, s.Size = 0, UDim2.fromScale(0.5 + x * (0.5 - side / 2), 0.5), UDim2.fromScale(side, 1)
-			s.BackgroundColor3, s.BackgroundTransparency, s.Parent = mark, 0.15, g.still
+			s.Rotation, s.Position, s.Size = 0, UDim2.fromScale(x, y), UDim2.fromScale(w, h)
+			s.BackgroundColor3, s.BackgroundTransparency, s.Parent = mark, 0.1, g.still
+		end
+		for _, x in ipairs({ -1, 1 }) do
+			if answer == "D" then -- teeth along both sides, pointing out
+				local count = math.max(4, math.floor(d.long / 1.4))
+				local long, thick = 0.34, math.min(0.5 / count, 0.4 / d.long)
+				for i = 1, count do
+					bar(0.5 + x * (0.5 - long * 0.75), (i - 0.5) / count, long / 2, thick * 1.8)
+					bar(0.5 + x * (0.5 - long * 0.25), (i - 0.5) / count, long / 2, thick * 0.8)
+				end
+			elseif answer == "G" then
+				for i = 1, 3 do bar(0.5 + x * (0.5 - side), (i - 0.5) / 3, side * 2, 0.19) end
+			else
+				bar(0.5 + x * (0.5 - side / 2), 0.5, side, 1)
+			end
+		end
+		if answer == "R" then -- the arrowhead at the caster's end, as steps because a long face stretches slanted strokes
+			for i = 0, 2 do bar(0.5, 1 - (0.35 + i * 0.35) / d.long, 0.12 + i * 0.16, 0.3 / d.long) end
 		end
 		local front = strokes:take() :: any
 		front.Rotation, front.Size, front.BackgroundColor3, front.BackgroundTransparency, front.Parent = 0, UDim2.fromScale(1, 0.2 / d.long), mark, 0, g.moving
 	elseif shape == "cone" then
 		local half = math.acos(math.clamp(d.arc or 0.5, -1, 1))
-		for _, p in ipairs({ g.still, g.moving }) do arc(p, 0.97, -half, half, math.max(6, math.floor(CFG.Segments[quality()] / 2)), thin, mark) end
+		for _, p in ipairs({ g.still, g.moving }) do
+			if answer == "D" then
+				spikes(p, math.max(4, math.floor(half * 5)), 0.55, 0.97, -half, half, thin * 0.6, mark)
+			elseif answer == "G" then
+				pieces(p, 0.95, -half, half, 3, thin, mark)
+			else
+				arc(p, 0.97, -half, half, math.max(6, math.floor(CFG.Segments[quality()] / 2)), thin, mark)
+			end
+		end
+		if answer == "R" then arrow(g.still, 0, -0.28, 0.14, thin, mark) end
 		for _, s in ipairs({ -1, 1 }) do stroke(g.still, 0, 0, math.sin(half) * s * 0.97, -math.cos(half) * 0.97, thin, mark) end
 	else
-		ring(g.still, 0.97, thin, mark)
-		ring(g.moving, 0.97, thin, mark)
+		outline(g.still, answer, thin, mark, true)
+		outline(g.moving, answer, thin * 0.7, mark, true, true)
+		if shape == "spot" then g.fill.BackgroundColor3, g.fill.Visible = mark, true end
 	end
 	add("sign", d.char, function(t)
 		if t >= ends then return false end
@@ -424,7 +475,8 @@ local function ground(d: Data, color: Color3, ends: number, seconds: number)
 			local front = g.moving:GetChildren()[1] :: any
 			if front then front.Position = UDim2.fromScale(0.5, 1 - u) end
 		else
-			g.moving.Size = UDim2.fromScale(math.max(0.02, u), math.max(0.02, u))
+			local wide = math.max(0.02, shape == "spot" and 1 - u or u)
+			g.moving.Size = UDim2.fromScale(wide, wide)
 		end
 		return true
 	end, function() giveGlyph(g) end)

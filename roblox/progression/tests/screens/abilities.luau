@@ -108,24 +108,32 @@ local function copy(gui, x, y, w, h, words)
 	local f = make("Frame", "Copy") f.Position, f.Size, f.BackgroundTransparency = UDim2.fromOffset(x, y), UDim2.fromOffset(w, h), 1 f.Parent = ground
 	local function clone(k, up) local c = make(k.ClassName, k.p.Name) for a, v in pairs(k.p) do c.p[a] = v end c.Parent = up for _, x in ipairs(k:GetChildren()) do clone(x, c) end end
 	for _, k in ipairs(gui:GetChildren()) do clone(k, f) end
-	local t = make("TextLabel", "Words") t.Text, t.Position, t.Size, t.TextColor3, t.BackgroundTransparency, t.TextSize = words, UDim2.fromOffset(x - 20, y + h + 14), UDim2.fromOffset(w + 40, 24), UI.Color.Ink, 1, 16 t.Parent = ground
+	local t = make("TextLabel", "Words") t.Text, t.Position, t.Size, t.TextColor3, t.BackgroundTransparency, t.TextSize = words, UDim2.fromOffset(x - 70, y + h + 46), UDim2.fromOffset(w + 140, 24), UI.Color.Ink, 1, 16 t.Parent = ground
 end
 local folderOf = function() for _, k in ipairs(Workspace:GetChildren()) do if k.p.Name == "AbilityFX" then return k end end end
-local show = { { "EmberBolt", "R" }, { "TongueOfFire", "P" }, { "Clap", "G" }, { "TheSeaStandsUp", "D" }, { "Smite", "P" }, { "RedLash", "P" }, { "PetalCut", "P" }, { "Rust", "R" }, { "Shove", "P" }, { "WhyGoOn", "R" } }
+local WORDS = { P = "parry", R = "parry sends it back", G = "breaks a guard", D = "only a dodge" }
+local show = { { "TongueOfFire", "P" }, { "EmberBolt", "R" }, { "Clap", "G" }, { "TheSeaStandsUp", "D" }, { "Smite", "P" }, { "RedLash", "P" }, { "PetalCut", "P" }, { "Rust", "R" }, { "Shove", "P" }, { "WhyGoOn", "R" } }
 for i, s in ipairs(show) do
-	FX.stop()
-	FX.sign({ char = other, id = s[1], answer = s[2], time = 1, shape = "bolt" }) run(0.55)
-	for _, part in ipairs(folderOf():GetChildren()) do
-		local gui = part:FindFirstChildOfClass("BillboardGui")
-		if gui then copy(gui, 90 + ((i - 1) % 5) * 300, 60 + ((i - 1) // 5) * 260, 170, 170, Deck.ById[s[1]].name .. "  " .. s[2]) end
+	local x, y = 90 + ((i - 1) % 5) * 300, 50 + ((i - 1) // 5) * 240
+	for k, level in ipairs({ 3, 0 }) do -- large on the highest level; small beside it as seen from afar on the lowest
+		LEVEL = level
+		FX.stop()
+		FX.sign({ char = other, id = s[1], answer = s[2], time = 1, shape = "bolt" }) run(0.72)
+		for _, part in ipairs(folderOf():GetChildren()) do
+			local gui = part:FindFirstChildOfClass("BillboardGui")
+			if gui then
+				if k == 1 then copy(gui, x, y, 130, 130, Deck.ById[s[1]].name .. ": " .. WORDS[s[2]]) else copy(gui, x + 172, y + 90, 34, 34, "") end
+			end
+		end
 	end
 end
-for i, s in ipairs({ { "cone", "TongueOfFire", "P" }, { "line", "NothingLeftToBurn", "D" }, { "around", "Clap", "G" }, { "spot", "Kiln", "P" } }) do
+LEVEL = 3
+for i, s in ipairs({ { "cone", "TongueOfFire", "P" }, { "around", "Clap", "G" }, { "around", "PulledApart", "D" }, { "line", "NothingLeftToBurn", "D" }, { "spot", "Kiln", "P" }, { "spot", "TheWholeMeadow", "D" } }) do
 	FX.stop()
-	FX.sign({ char = other, id = s[2], answer = s[3], time = 1, shape = s[1], r = 5, long = 12, arc = 0.8, dir = Vector3.new(0, 0, -1), at = s[1] == "spot" and Vector3.zero or nil }) run(0.7)
+	FX.sign({ char = other, id = s[2], answer = s[3], time = 1, shape = s[1], r = s[1] == "line" and 4 or 5, long = 12, arc = 0.8, dir = Vector3.new(0, 0, -1), at = s[1] == "spot" and Vector3.zero or nil }) run(0.6)
 	for _, part in ipairs(folderOf():GetChildren()) do
 		local gui = part:FindFirstChildOfClass("SurfaceGui")
-		if gui then copy(gui, 120 + (i - 1) * 380, 610, s[1] == "line" and 90 or 210, 210, s[1]) end
+		if gui then copy(gui, 60 + (i - 1) * 255, 570, s[1] == "line" and 70 or 200, 200, s[1] .. ": " .. WORDS[s[3]]) end
 	end
 end
 FX.stop()
