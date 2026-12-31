@@ -146,10 +146,11 @@ G.Mines = {
 	},
 }
 
--- The ways to the sea below: where the mine's own rock ends (studs from the mouth, quarter turns) and where the way comes out below.
+-- The ways to the sea below: where the mine's own rock ends (studs from the mouth, quarter turns) and where the way comes out below
+-- (its floor, and quarter turns if the place there asks for a direction: -1 walks towards +z; else it goes on as at the mine).
 -- One stands as soon as its mine has a mouth on the map, the Passage service is in and FallenPartsDestroyHeight is low enough.
 G.Joins = {
-	DrownedStair = { mine = "HearthholmDelve", at = { 168, -56, 152 }, turn = -1, sea = { -5990, -2960, 4040 } },
+	DrownedStair = { mine = "HearthholmDelve", at = { 168, -56, 152 }, turn = -1, sea = { -6028, -2929.7, 3834 }, seaTurn = -1 }, -- at the top of the wet steps behind the hearth hall, walking south,
 	AxholmGallery = { mine = "CoalCave", at = { 32, -192, 92 }, turn = -1, sea = { -12250, -2640, -2900 } },
 }
 G.Join = {
@@ -593,7 +594,7 @@ local function one(id: string, join: any): string
 	local data = require((folder :: any).Data[id]) :: any
 	local a = rec.origin * CFrame.new(join.at[1], join.at[2], join.at[3]) * CFrame.Angles(0, join.turn * math.pi / 2, 0)
 	local last = data.path[#data.path]
-	local b = CFrame.new(join.sea[1], join.sea[2], join.sea[3]) * a.Rotation * CFrame.new(-last[1], -last[2], -last[3])
+	local b = CFrame.new(join.sea[1], join.sea[2], join.sea[3]) * (join.seaTurn and CFrame.Angles(0, join.seaTurn * math.pi / 2, 0) or a.Rotation) * CFrame.new(-last[1], -last[2], -last[3])
 	local lowest = math.min(a.Y, b.Y, b.Y + last[2]) - 60
 	if workspace.FallenPartsDestroyHeight > lowest then
 		return ("%s: Workspace.FallenPartsDestroyHeight is %d, it has to be under %d first"):format(id, workspace.FallenPartsDestroyHeight, lowest)

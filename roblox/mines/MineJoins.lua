@@ -73,7 +73,7 @@ local function one(id: string, join: any): string
 	local data = require((folder :: any).Data[id]) :: any
 	local a = rec.origin * CFrame.new(join.at[1], join.at[2], join.at[3]) * CFrame.Angles(0, join.turn * math.pi / 2, 0)
 	local last = data.path[#data.path]
-	local b = CFrame.new(join.sea[1], join.sea[2], join.sea[3]) * a.Rotation * CFrame.new(-last[1], -last[2], -last[3])
+	local b = CFrame.new(join.sea[1], join.sea[2], join.sea[3]) * (join.seaTurn and CFrame.Angles(0, join.seaTurn * math.pi / 2, 0) or a.Rotation) * CFrame.new(-last[1], -last[2], -last[3])
 	local lowest = math.min(a.Y, b.Y, b.Y + last[2]) - 60
 	if workspace.FallenPartsDestroyHeight > lowest then
 		return ("%s: Workspace.FallenPartsDestroyHeight is %d, it has to be under %d first"):format(id, workspace.FallenPartsDestroyHeight, lowest)

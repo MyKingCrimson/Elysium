@@ -191,4 +191,4 @@ def seam(k0, k1):                               # a join: the mine's own rock at
 SEA = [62, 70, 74]
 for _n, _k, _site, _rock in (('bend_stair', 'stair', 'DrownedStair', [128, 118, 108]), ('bend_gallery', 'gallery', 'AxholmGallery', [104, 98, 96]), ('bend_run', 'run', 'GalleryRun', None)):
     _p, _top = seam(_rock or [104, 98, 96], SEA if _rock else [104, 98, 96])
-    MINES[_n] = dict(dir=_n, module='bends', now=_k, site=_site, rock=.16, far=1e9, look=dict(rock=_top, floor=[int(q * .92) for q in _top], mist=dict(stair=[34, 32, 30]).get(_k, [24, 22, 26]), sea=[20, 34, 42], timber=[118, 98, 80], old=[84, 80, 76]), paint=_p, things={**TIMBER, 'cut': FLAT('OldStone')}, size=46., extra=lambda J: dict(path=[[q[0], q[2], -q[1]] for q in J['path']]))
+    MINES[_n] = dict(dir=_n, module='bends', now=_k, site=_site, rock=.16, far=1e9, look=dict(rock=_top, floor=[int(q * .92) for q in _top], mist=dict(stair=[34, 32, 30]).get(_k, [24, 22, 26]), sea=[20, 34, 42], timber=[118, 98, 80], old=[84, 80, 76]), paint=_p, things={**TIMBER, 'cut': FLAT('OldStone'), 'collar': FLAT('Rock')}, size=46., extra=lambda J: dict(path=[[q[0], q[2], -q[1]] for q in J['path']]))

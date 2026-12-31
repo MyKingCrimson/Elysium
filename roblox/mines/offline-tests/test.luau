@@ -216,6 +216,7 @@ for id, join in pairs(P.joins) do
 	check(R.inside(rec.data.air, q.X, q.Y, q.Z), id .. " begins where the mine ends")
 	local last = data.path[#data.path]
 	local e = join.copies.B * Vector3.new(last[1], last[2], last[3]) check((e - Vector3.new(cfg.sea[1], cfg.sea[2], cfg.sea[3])).Magnitude < 0.01, id .. " comes out at the sea")
+	if cfg.seaTurn then local d = join.copies.B * CFrame.new(1, 0, 0) check((d.p - join.copies.B.p).Z > 0.99, id .. " comes out walking south") end
 	-- walk it: mine, way, unseen change in the middle, sea; the light may never jump
 	me:SetAttribute("UnderSea", nil) char:SetAttribute("Below", nil)
 	local w = rec.data.way[1] away() RUN(4)

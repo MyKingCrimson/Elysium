@@ -90,6 +90,9 @@ def join(name, new, st=.75):
     print(f'   {name}: seam from {lo.round()} to {top.round()}, {len(f)} triangles drawn again; {len(old[1])} + {len(new[1])} to {len(F)}')
 
 
+ROCK_END = (62 / 128, 70 / 118, 74 / 108)          # the sea's wet rock on top of the Delve's rock colour
+
+
 def furnish(kind, P):
     """what people left there: wet old timber, steps, rails; lamps thin out to one in 60 studs"""
     sys.path.insert(0, f'{WORK}/coal'); import delve as D
@@ -119,6 +122,14 @@ def furnish(kind, P):
             q = [at(s) + V(-way(s)[1], way(s)[0], 0) * 1.5 * k + V(0, 0, .32) for s in np.arange(0, end + .1, 1.5)]; [D.beam(T['iron'], a, b, .16, .26, t=(1, 1, 1), seg=1, c=.02) for a, b in zip(q[:-1], q[1:])]
         for s in np.arange(.6, end, 2.1):
             if g.random() > .1: p = at(s); n = V(-way(s)[1], way(s)[0], 0); D.beam(T['wood'], p - n * 2.3 + V(0, 0, .1), p + n * 2.3 + V(0, 0, .1), .6, .26, t=D.tint(.62, .2, WET), seg=1)
+    if kind == 'stair':                                                                # a collar of rock round the last frame: it shuts the wider tunnel on the Hearth Spur (15.4 wide, 23 high)
+        T['collar'] = D.Bag(); e = L[-1]; ys = [-11, -8.6, -6.4, -4.4, -1.5, 1.5, 4.4, 6.4, 8.6, 11]; zs = [-1.5, .9, 3.3, 6, 8.7, 11, 13.6, 16.2, 19, 22, 26.5]; q = {}
+        for i, y in enumerate(ys):
+            for j, z in enumerate(zs): rim = abs(y) <= 4.4 and z <= 8.7; q[i, j] = e + V(-.35 if rim else -g.uniform(.1, 2.4), y + (0 if rim or abs(y) > 10 else g.uniform(-.7, .7)), z + (0 if rim or j in (0, 10) else g.uniform(-.8, .8)))
+        for i in range(len(ys) - 1):
+            for j in range(len(zs) - 1):
+                if ys[i] >= -4.4 and ys[i + 1] <= 4.4 and zs[j + 1] <= 8.7: continue
+                c = np.array(ROCK_END) * g.uniform(.82, 1.08); T['collar'].quad([q[i, j], q[i + 1, j], q[i + 1, j + 1], q[i, j + 1]], [(0, 0), (1, 0), (1, 1), (0, 1)], c)
     return {k: b.arr() for k, b in T.items() if b.P}, lamps
 
 

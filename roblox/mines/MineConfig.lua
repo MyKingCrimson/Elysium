@@ -139,10 +139,11 @@ G.Mines = {
 	},
 }
 
--- The ways to the sea below: where the mine's own rock ends (studs from the mouth, quarter turns) and where the way comes out below.
+-- The ways to the sea below: where the mine's own rock ends (studs from the mouth, quarter turns) and where the way comes out below
+-- (its floor, and quarter turns if the place there asks for a direction: -1 walks towards +z; else it goes on as at the mine).
 -- One stands as soon as its mine has a mouth on the map, the Passage service is in and FallenPartsDestroyHeight is low enough.
 G.Joins = {
-	DrownedStair = { mine = "HearthholmDelve", at = { 168, -56, 152 }, turn = -1, sea = { -5990, -2960, 4040 } },
+	DrownedStair = { mine = "HearthholmDelve", at = { 168, -56, 152 }, turn = -1, sea = { -6028, -2929.7, 3834 }, seaTurn = -1 }, -- at the top of the wet steps behind the hearth hall, walking south,
 	AxholmGallery = { mine = "CoalCave", at = { 32, -192, 92 }, turn = -1, sea = { -12250, -2640, -2900 } },
 }
 G.Join = {
