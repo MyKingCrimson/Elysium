@@ -52,8 +52,10 @@ local MIDDLE: { [string]: { { number } } } = {
 	Ash = { { -0.34, 0.26, 0, -0.26 }, { 0, -0.26, 0.34, 0.26 }, { -0.16, 0.26, 0.16, 0.26 } },
 }
 -- what lies on a fighter and can be seen by everyone: attribute -> colour and strokes over the head
-local MARKS: { [string]: { color: Color3, lines: { { number } } } } = {
+local MARKS: { [string]: { color: Color3, lines: { { number } }, count: boolean? } } = {
 	Named = { color = Col.Alarm, lines = { { -0.8, -0.8, 0, 0 }, { 0.8, -0.8, 0, 0 }, { 0, 0, 0, 0.9 } } },
+	WeakPoint = { color = Col.Alarm, lines = { { -0.7, 0, -0.2, 0 }, { 0.7, 0, 0.2, 0 }, { 0, -0.7, 0, -0.2 }, { 0, 0.7, 0, 0.2 } } },
+	Signs = { color = Col.KairosGreen, lines = { { -0.8, -0.4, -0.8, 0.4 }, { -0.4, -0.4, -0.4, 0.4 }, { 0, -0.4, 0, 0.4 }, { 0.4, -0.4, 0.4, 0.4 }, { 0.8, -0.4, 0.8, 0.4 } }, count = true }, -- Ring of Signs: one stroke for each
 	BloodMark = { color = Strike.BloodEdge, lines = MIDDLE.Blood },
 	Bud = { color = Col.Verdigris, lines = MIDDLE.Nature },
 	Stubborn = { color = Col.Wine, lines = { { -0.7, 0, 0.7, 0 }, { 0, -0.7, 0, 0.7 } } },
@@ -577,11 +579,18 @@ function FX.watch(char: any): () -> ()
 		local look = MARKS[name]
 		local me = Players.LocalPlayer and Players.LocalPlayer.Character
 		local on = char:GetAttribute(name) ~= nil and not (me and me:GetAttribute("Colourless") and me ~= char)
+		if look.count and shown[name] then
+			local g = shown[name]
+			shown[name] = nil
+			g.gui.Adornee, g.gui.StudsOffsetWorldSpace = g.part, Vector3.zero
+			giveGlyph(g)
+		end
 		if on and not shown[name] then
 			local head = char:FindFirstChild("Head")
 			if not head then return end
 			local g = takeGlyph("board", CFG.MarkSize)
-			for _, l in ipairs(look.lines) do stroke(g.still, l[1], l[2], l[3], l[4], 0.12, look.color) end
+			local most = look.count and tonumber(char:GetAttribute(name)) or #look.lines
+			for i, l in ipairs(look.lines) do if i > most then break end stroke(g.still, l[1], l[2], l[3], l[4], 0.12, look.color) end
 			g.gui.Adornee, g.gui.StudsOffsetWorldSpace = head, Vector3.new(0, 1.9, 0)
 			shown[name] = g
 		elseif not on and shown[name] then

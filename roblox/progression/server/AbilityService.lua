@@ -36,12 +36,32 @@ local fought: { [Fighter]: { [Fighter]: number } } = setmetatable({}, { __mode =
 local ready: { [any]: { [string]: number } } = setmetatable({}, { __mode = "k" }) :: any -- per player (or fighter): ability -> when it is ready
 local soon: { Dict } = {} -- things to do later: { at, fn }
 local zones: { Dict } = {}
+local arts: { [Fighter]: Dict } = setmetatable({}, { __mode = "k" }) :: any -- what the cards of magic count: signs, the last spells
 local taken: { [Fighter]: { Dict } } = setmetatable({}, { __mode = "k" }) :: any -- damage of the last seconds, for abilities that count it
 
 local function flat(v: Vector3): Vector3 return Vector3.new(v.X, 0, v.Z) end
 local function alive(f: Fighter?): boolean return f ~= nil and f.char.Parent ~= nil and f.state ~= "dead" and f.state ~= "downed" end
 local function key(f: Fighter): any return f.player or f end
 A.flat, A.alive = flat, alive
+local P = N.Cards
+local function art(f: Fighter): Dict
+	local s = arts[f]
+	if not s then
+		s = { signs = 0, row = {}, full = 0 }
+		arts[f] = s
+	end
+	return s
+end
+function A.card(f: Fighter, id: string): boolean return CARDS.has(f, id) end
+local card = A.card
+local function setSigns(f: Fighter, n: number)
+	art(f).signs = n
+	f.char:SetAttribute("Signs", n > 0 and n or nil)
+end
+local function raining(): boolean
+	local now = ReplicatedStorage:GetAttribute("W_To")
+	return now == "Rain" or now == "Storm"
+end
 
 ---------------------------------------------------------------------------
 -- Telling the clients
@@ -220,6 +240,7 @@ end
 function A.pull(c: Cast, g: Fighter, studs: number)
 	local off = flat(c.f.root.Position - g.root.Position)
 	A.push(g, off, math.min(studs, math.max(0, off.Magnitude - 3)))
+	if c.def.group == "Sea" and card(c.f, "OffYourFeet") then A.mod(g, "OffFeet", P.OffYourFeet, { bad = true, by = c.f, noDodge = true, attr = "NoJump" }) end
 end
 function A.stop(g: Fighter, seconds: number, dir: Vector3?)
 	if alive(g) and not any(g, "sturdy") then FX.stun(g, seconds, "stagger", dir or Vector3.zero) end
@@ -267,7 +288,10 @@ function A.zone(c: Cast, z: Dict): Dict
 	show(z.at or z.on.root.Position, "Zone", { id = c.id, at = z.at, on = z.on and z.on.char, radius = z.radius, time = z.time, width = z.width, dir = z.dir, answer = z.answer })
 	return z
 end
-function A.shield(c: Cast, g: Fighter, points: number, seconds: number) S.setShield(g.char, points * c.power, seconds, c.f.player) end
+function A.shield(c: Cast, g: Fighter, points: number, seconds: number)
+	if c.id == "Aegis" and card(c.f, "GlassShield") then art(g).glass = { by = c.f, till = FX.now() + seconds - 0.05 } end
+	S.setShield(g.char, points * c.power, seconds, c.f.player)
+end
 function A.unshield(g: Fighter) if g.char:GetAttribute("Shield") then S.setShield(g.char, 0, 0, nil) g.char:SetAttribute("Shield", nil) end end
 -- the caster's next blows with a weapon. o: count, damage, only ("heavy"), fn(by, g, swing)
 function A.next(c: Cast, seconds: number, o: Dict) o.nextBlow = true o.good = true A.mod(c.f, c.id, seconds, o) end
@@ -362,6 +386,16 @@ function A.blow(c: Cast, g: Fighter, o: Dict)
 	local answer = o.answer or def.answer
 	if o.grab and A.has(g, "Thrown") then return end -- nobody is grabbed again so soon
 	local thrown = answer == "R" or c.deed.thrown
+	local other = casts[g]
+	if thrown and def.magic and not o.back and other and other.stage == "sign" and other.def.magic and other.def.group == def.group and (card(f, "FireWithFire") or card(g, "FireWithFire")) then
+		-- two spells of one school meet: both are gone
+		show(g.root.Position, "Parried", { char = f.char, by = g.char, id = c.id })
+		if card(f, "FireWithFire") then A.gain(f, "mana", c.paid or 0) end
+		if card(g, "FireWithFire") then A.gain(g, "mana", other.paid or 0) end
+		c.parried = true
+		A.drop(g, "hit")
+		return
+	end
 	if def.group == "Storm" then
 		for _, z in ipairs(zones) do
 			if z.pin and z.c.f ~= f and flat(z.at - g.root.Position).Magnitude <= z.radius then
@@ -411,23 +445,30 @@ function A.blow(c: Cast, g: Fighter, o: Dict)
 		return true
 	end
 	a.react = function(target: Fighter, dir: Vector3): string
-		if o.grab then A.mod(target, "Thrown", N.GrabAgain) end
+		if o.grab then
+			A.mod(target, "Thrown", N.GrabAgain)
+			if CARDS.tearFree(target, f) then return "armor" end
+		end
+		local pull = def.group == "Sea" and def.magic and o.push and card(f, "Undertow")
 		if o.react == "none" then return "armor" end
 		if o.hold then
 			A.stop(target, o.hold, dir)
 			return "stagger"
 		end
 		if o.react == "down" then
-			A.knock(target, dir, o.push)
+			A.knock(target, pull and -dir or dir, pull and P.Undertow or o.push)
 			return "knockdown"
 		end
 		local heavy = o.react == "stagger" or (o.poise or 0) >= N.StaggerPoise and o.react ~= "flinch"
 		FX.stun(target, heavy and 0.55 or 0.3, heavy and "stagger" or "flinch", dir)
-		if o.push then A.push(target, dir, o.push) end
+		if pull then A.pull(c, target, P.Undertow) elseif o.push then A.push(target, dir, o.push) end
 		return heavy and "stagger" or "flinch"
 	end
 	a.done = function(target: Fighter, what: string)
-		if what == "hit" then c.landed = (c.landed or 0) + 1 end
+		if what == "hit" then
+			c.landed = (c.landed or 0) + 1
+			if c.landed == 1 and def.magic and not o.back then A.struck(c) end
+		end
 		if what == "hit" and o.on and target.state ~= "dead" then o.on(target) end
 		if o.done then o.done(target, what) end
 	end
@@ -475,13 +516,78 @@ local function armedFor(f: Fighter, def: Dict): string?
 	if need == "Fists" then return f.weapon ~= "Fists" and "You need empty hands." or nil end
 	return (f.weapon == "Fists" or K.Mastery.Class[f.weapon] ~= need) and ("You need a %s weapon."):format(need:lower()) or nil
 end
+-- Pay in Red: health in place of mana
+local function red(c: Cast): boolean
+	return c.def.group == "Blood" and c.def.magic and c.f.hum.Health < c.f.hum.MaxHealth * P.PayInRed.below and c.f.hum.Health > P.PayInRed.health and card(c.f, "PayInRed")
+end
 local function price(c: Cast): number
 	local mul = c.def.magic and (c.f.char:GetAttribute("SkillSpellCost") or 1) or 1
+	if c.def.magic then
+		if red(c) then return 0 end
+		if card(c.f, "OneSong") then mul *= 1 - P.OneSong.cost end
+		if (c.def.group == "Sea" or c.def.group == "Storm") and raining() and card(c.f, "BorrowTheRain") then mul *= 1 - P.BorrowTheRain end
+		if c.full and (art(c.f).quickTill or 0) > FX.now() and card(c.f, "UnfinishedSign") then mul *= 1 - P.UnfinishedSign.less end
+	end
 	return c.def.cost * mul * (c.perfect and 1 - N.PerfectSaves or 1) * (c.cheap or 1)
 end
 local function canPay(c: Cast): boolean
-	if c.def.magic then return c.f.char:GetAttribute("MaxMana") == nil or (c.f.char:GetAttribute("Mana") or 0) >= price(c) end
+	if c.def.magic then
+		local missing = price(c) - (c.f.char:GetAttribute("Mana") or 0)
+		return c.f.char:GetAttribute("MaxMana") == nil or missing <= 0 or card(c.f, "Overdraw") and c.f.hum.Health > missing / P.Overdraw
+	end
 	return c.f.resolve >= price(c)
+end
+local function pay(c: Cast)
+	local f, cost = c.f, price(c)
+	c.paid = cost
+	if not c.def.magic then return A.gain(f, "stamina", -cost) end
+	if red(c) then f.hum.Health -= P.PayInRed.health end
+	local missing = cost - (f.char:GetAttribute("Mana") or cost)
+	if missing > 0 and f.char:GetAttribute("MaxMana") then f.hum.Health = math.max(1, f.hum.Health - missing / P.Overdraw) end
+	return A.gain(f, "mana", -cost)
+end
+local function refund(c: Cast) A.gain(c.f, c.def.magic and "mana" or "stamina", c.paid or price(c)) end
+local function cooldown(c: Cast): number
+	return c.def.cooldown * (c.def.magic and card(c.f, "OneSong") and 1 - P.OneSong.cooldown or 1) + (c.more or 0)
+end
+-- the cards of magic, as a spell is paid for: how much stronger it is. mana: the share left before paying
+local function spoken(c: Cast, mana: number): number
+	local f, s, t, power = c.f, art(c.f), FX.now(), 1
+	if s.last == c.id and card(f, "SecondSignature") then power *= 1 + P.SecondSignature end
+	s.last = c.id
+	if card(f, "BurningLow") then power *= mana < 0.5 and 1 + P.BurningLow.more or 1 - P.BurningLow.less end
+	if c.full and s.signs > 0 then
+		if card(f, "RingOfSigns") then power *= 1 + P.RingOfSigns.each * s.signs end
+		setSigns(f, 0)
+	end
+	s.quickTill = not c.full and t + P.UnfinishedSign.within or nil
+	if card(f, "TrainOfThought") then
+		if table.find(s.row, c.id) then s.row = {} end
+		table.insert(s.row, c.id)
+		if #s.row == 3 then
+			s.row = {}
+			A.gain(f, "mana", P.TrainOfThought)
+		end
+	end
+	if c.def.group == "Storm" and card(f, "LightningInTheHeel") then s.heelTill, s.heel = t + P.LightningInTheHeel.within, {} end
+	if c.def.group == "Fire" and f.char:GetAttribute("Bleeding") and f.hum.Health > P.BurnItShut and card(f, "BurnItShut") then
+		A.stanch(f)
+		f.hum.Health -= P.BurnItShut
+	end
+	return power
+end
+-- the first hit of a spell
+function A.struck(c: Cast)
+	local f = c.f
+	if card(f, "RingOfSigns") then setSigns(f, math.min(P.RingOfSigns.most, art(f).signs + 1)) end
+	if card(f, "ShorterBreath") then
+		for id, at in pairs(A.readyAt(f)) do
+			if id ~= c.id and at > FX.now() and Deck.ById[id].magic then
+				A.setReady(f, id, at - P.ShorterBreath)
+				tell(f, "Cooldown", { id = id, time = math.max(0, at - P.ShorterBreath - FX.now()) })
+			end
+		end
+	end
 end
 -- nil when it may start, else the reason
 local function refused(f: Fighter, id: string, def: Dict): string?
@@ -491,6 +597,14 @@ local function refused(f: Fighter, id: string, def: Dict): string?
 	if f.char:GetAttribute("Swim") or f.char:GetAttribute("Skinning") or f.hum.Sit then return "Not here." end
 	if A.readyAt(f)[id] and A.readyAt(f)[id] > FX.now() then return "" end
 	if def.magic and any(f, "silent") then return "Your magic doesn't answer." end
+	if def.magic and card(f, "OneSong") then
+		local n = 0
+		for slot = 1, #C.Abilities.Slots do
+			local x = A.slotOf(f, slot)
+			if x and x ~= "" and Deck.ById[x].magic then n += 1 end
+		end
+		if n > 1 then return "One Song: you can carry only one spell." end
+	end
 	return armedFor(f, def)
 end
 
@@ -506,7 +620,7 @@ end
 -- the ability found nothing to work on: the price comes back
 function A.refund(c: Cast, words: string)
 	FX.say(c.f, words)
-	A.gain(c.f, c.def.magic and "mana" or "stamina", price(c))
+	refund(c)
 	A.setReady(c.f, c.id, FX.now())
 	tell(c.f, "Cooldown", { id = c.id, time = 0 })
 end
@@ -539,14 +653,16 @@ local function go(c: Cast)
 		for k, v in pairs(c.deed.full) do merged[k] = v end
 		c.deed = merged
 	end
-	A.gain(f, def.magic and "mana" or "stamina", -price(c))
-	A.setReady(f, c.id, FX.now() + def.cooldown)
+	local mana = (f.char:GetAttribute("Mana") or 0) / math.max(1, f.char:GetAttribute("MaxMana") or 1)
+	pay(c)
+	local wait = cooldown(c)
+	A.setReady(f, c.id, FX.now() + wait)
 	if f.player then
 		if def.magic then
 			SPELL.state(f.player).lastCast = FX.now()
 			S.addXP(f.player, "Magic", def.cost * K.SpellXP.CastShare, "cast")
 		end
-		tell(f, "Cooldown", { id = c.id, time = def.cooldown })
+		tell(f, "Cooldown", { id = c.id, time = wait })
 	end
 	c.power = (1 + N.PerLevel * (level(f, def) - 1)) * (c.power or 1)
 	if def.magic and def.damage == 0 then c.power *= f.char:GetAttribute("SkillSpellEffect") or 1 end
@@ -559,12 +675,13 @@ local function go(c: Cast)
 	end
 	if deed.needs and not c.target then
 		-- nobody there: nothing is spent
-		A.gain(f, def.magic and "mana" or "stamina", price(c))
+		refund(c)
 		A.setReady(f, c.id, FX.now())
 		FX.say(f, "Nobody there.")
 		A.drop(f, "cost")
 		return
 	end
+	if def.magic then c.power *= spoken(c, mana) end
 	if def.windup <= 0 or deed.now then return run(c) end
 	c.stage, c.till = "sign", FX.now() + def.windup
 	c.at = c.target and c.target.root.Position or A.ground(f, c.dir, deed.s == "spot" and deed.r or 1)
@@ -723,7 +840,7 @@ function A.tick(c: Cast)
 		c.stage = "charge"
 		FX.state(f, "casting")
 		f.char:SetAttribute("Ability", c.id)
-		f.char:SetAttribute("CastMoveMul", N.ChargeWalk)
+		f.char:SetAttribute("CastMoveMul", c.def.magic and card(f, "WalkingWord") and 1 or N.ChargeWalk)
 		FX.speed(f)
 	end
 	if f.state ~= "casting" then
@@ -748,7 +865,7 @@ function A.tick(c: Cast)
 	end
 end
 
-local zoneAt = 0
+local zoneAt, brimAt = 0, 0
 function A.step()
 	local t = FX.now()
 	for i = #soon, 1, -1 do
@@ -769,8 +886,32 @@ function A.step()
 			casts[f] = nil
 		end
 	end
+	for f, s in pairs(arts) do
+		if s.heelTill and f.dash and s.heelTill > t then
+			for _, g in ipairs(A.near(f, f.root.Position, P.LightningInTheHeel.studs)) do
+				if s.heel[g] ~= f.dash then
+					s.heel[g] = f.dash
+					FX.hurt(g, P.LightningInTheHeel.damage, f, { Ability = "StaticStep" })
+				end
+			end
+		end
+	end
 	if t < zoneAt then return end
 	zoneAt = t + N.Slowly
+	if t >= brimAt then
+		brimAt = t + 1
+		FX.each(function(f: Fighter)
+			if not (alive(f) and (f.player or f.cards)) or not card(f, "RunningOver") then return end
+			local s, has = art(f), f.char:GetAttribute("Shield") or 0
+			if has > (s.brim or 0) or (f.char:GetAttribute("Mana") or 0) < (f.char:GetAttribute("MaxMana") or math.huge) then
+				s.brim = has <= (s.brim or 0) and has or nil
+				if s.brim and s.brim > 0 then S.setShield(f.char, s.brim, 2.5, nil) end -- what was built stays, but grows no more
+				return
+			end
+			s.brim = math.min(P.RunningOver, has + 1)
+			S.setShield(f.char, s.brim, 2.5, nil)
+		end)
+	end
 	for f, list in pairs(mods) do
 		if not f.char.Parent then
 			mods[f] = nil
@@ -872,6 +1013,14 @@ function A.over(cards: any): any
 	function out.drop(f: Fighter): boolean return A.drop(f, "guard") end
 	function out.damaged(f: Fighter, by: Fighter?, before: number, after: number)
 		cards.damaged(f, by, before, after)
+		local glass = arts[f] and arts[f].glass
+		if glass and not f.char:GetAttribute("Shield") then
+			arts[f].glass = nil
+			if FX.now() < glass.till then
+				for _, g in ipairs(A.near(glass.by, f.root.Position, P.GlassShield.studs)) do if g ~= f then FX.hurt(g, P.GlassShield.damage, glass.by, { Ability = "Aegis" }) end end
+				show(f.root.Position, "Spark", { at = f.root.Position, id = "Aegis" })
+			end
+		end
 		local lost = before - after
 		if lost <= 0 then return end
 		local t = FX.now()
@@ -888,6 +1037,8 @@ function A.over(cards: any): any
 	end
 	function out.hit(f: Fighter, by: Fighter, a: any, broke: any)
 		if a.kind ~= "spell" then
+			local c = casts[f]
+			if c and c.def.magic and not c.more and A.classOf(by) == "Light" and card(by, "CutTheWord") then c.more = P.CutTheWord end
 			for name, m in pairs(mods[by] or {}) do
 				if m.nextBlow and m.till > FX.now() and (m.only ~= "heavy" or a.kind == "heavy") then
 					m.count = (m.count or 1) - 1
@@ -932,7 +1083,9 @@ function A.over(cards: any): any
 	function out.stunFor(f: Fighter, seconds: number, reaction: string?): number
 		-- what a parry or a broken guard earns is never taken away
 		if reaction ~= "parried" and reaction ~= "guardbreak" and any(f, "sturdy") then return 0 end
-		return cards.stunFor(f, seconds, reaction)
+		seconds = cards.stunFor(f, seconds, reaction)
+		if seconds > 0 and reaction ~= "flinch" and arts[f] and arts[f].signs > 0 then setSigns(f, 0) end
+		return seconds
 	end
 	function out.armored(f: Fighter, by: Fighter, a: any): boolean
 		local m = any(f, "steady")

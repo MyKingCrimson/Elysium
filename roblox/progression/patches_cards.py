@@ -91,6 +91,22 @@ end
         ('	a.dmgMul = 1 + a.charge * (a.move.charge.bonus or 0)\n', '	a.dmgMul = 1 + a.charge * (a.move.charge.bonus or 0)\n	card("charged", nil, f, a)' + T + '\n'),
         ('	if f.resolve < ACFG.Input.FeintCost then return end\n	f.resolve -= ACFG.Input.FeintCost\n', '	local price = card("feintCost", ACFG.Input.FeintCost, f, ACFG.Input.FeintCost)' + T + '\n	if f.resolve < price then return end\n	f.resolve -= price\n	card("feinted", nil, f)\n'),
         ('	if f.state ~= "idle" or f.blocking then\n		-- an input made', '	if kind == "Heavy" and f.blocking and f.state == "idle" and card("stance", false, f) then return false end' + T + '\n	if f.state ~= "idle" or f.blocking then\n		-- an input made'),
+        # held blows: the raised weapon waits while the key is down, once per chain, for at most what the card allows; it is seen by everyone
+        ('	local a = f.atk\n	local clip = a.clip\n	if a.charging then\n', '''	local a = f.atk
+	local clip = a.clip
+	if a.heldAt then''' + T + ''' a blow held back
+		if (a.slot == "Heavy" and f.heavyHeld or a.slot == "Light" and f.lightHeld) and t - a.heldAt < a.holdFor then return end
+		a.t0 = t - a.heldFrame / FPS / a.rate
+		a.heldAt = nil
+		send("Charge", f.char, false, 0)
+	end
+	if a.charging then
+'''),
+        ('	if a.charging then return a.clip.marks.ChargeAt end\n', '	if a.charging then return a.clip.marks.ChargeAt end\n	if a.heldAt then return a.heldFrame end' + T + '\n'),
+        ('	if action == "Light" or action == "Heavy" or action == "Skill" then\n		if action == "Heavy" then f.heavyHeld = arg == true end\n',
+         '	if f.state == "knockdown" and (action == "Light" or action == "Heavy" or action == "Dodge") and card("rise", false, f, action) then return end' + T + '\n'
+         '	if action == "LightRelease" then f.lightHeld = false return end\n'
+         '	if action == "Light" or action == "Heavy" or action == "Skill" then\n		if action == "Heavy" then f.heavyHeld = arg == true end\n		if action == "Light" then f.lightHeld = arg == true end\n'),
         # guard
         ('	setTell(f, "Block")\n	updateSpeed(f)\nend\n', '	if card("noGuard", false, f) then f.blockFrom = math.huge end' + T + ' a parry still counts, the guard behind it holds nothing\n	card("guardUp", nil, f)\n	setTell(f, "Block")\n	updateSpeed(f)\nend\n'),
         # dodging, sprinting, drawing
@@ -109,6 +125,13 @@ if CARDS then
 		now = now, stun = function(f, seconds, reaction, dir) stun(f, seconds, "Stunned", reaction, dir.Magnitude > 0.1 and dir.Unit or nil) end,
 		knockdown = knockdown, push = push, damagePoise = damagePoise, speed = updateSpeed, maxPoise = CFG.MaxPoise,
 		each = function(fn) for _, f in pairs(fighters) do if f.char.Parent and f.state ~= "dead" then fn(f) end end end,
+		-- up from the ground at once; the fall itself is never cut short
+		rise = function(f)
+			if f.state ~= "knockdown" or not f.stateUntil or f.stateUntil - now() > ACFG.React.Knockdown.lie then return false end
+			f.stateUntil, f.stateNext = nil, nil
+			getUp(f)
+			return true
+		end,
 		foe = function(f, g) return canHit(f, g) and (g.player ~= nil or not SKILLS.classify or SKILLS.classify(g) ~= "neutral") end,
 		hurt = function(f, amount, by, atk) if f.char.Parent and f.state ~= "dead" and f.state ~= "downed" then applyDamage(f, amount, by, atk) end end,
 		finish = function(f, by)
@@ -128,7 +151,24 @@ end
     ]),
 ]
 # lines that differ between the playtest file and the combat thread's PR 53: (script, one of these anchors, its text)
+_HIT = '	if f.state == "windup" and frame >= marks.HitStart then\n		setState(f, "active")\n		a.lastFrame = marks.HitStart\n'
+def _held(opens): return '''	if f.state == "windup" and not a.asked and not a.simple and frame >= marks.HitStart - 8 and frame < marks.HitStart then''' + T + ''' may it wait here?
+		a.asked = true
+		if a.slot == "Heavy" and f.heavyHeld or a.slot == "Light" and f.lightHeld then
+			local most = card("hold", 0, f, a, ''' + opens + ''')
+			if most > 0 then
+				a.heldAt, a.holdFor, a.heldFrame = t, most, frame
+				send("Charge", f.char, true, 0, frame)
+				return
+			end
+		end
+	end
+'''
 EITHER = [
+    (SSS + 'CombatServer', [
+        (_HIT + '	end\n', _held('f.chain > 1') + _HIT + '	end\n'),
+        (_HIT + '		if a.slot == "Light"', _held('BOXES.opens(f.weapon, f.chain, a.set.Chain)') + _HIT + '		if a.slot == "Light"'),
+    ]),
     (SSS + 'CombatServer', [
         ('		local window = (P.Window + (tdef.ParryBonus or (tset and tset.ParryBonus) or 0)) * (', '		local window = card("parryFrames", P.Window, target, P.Window + (tdef.ParryBonus or (tset and tset.ParryBonus) or 0), attacker, a) * ('),
         ('		local window = ((target.parryFrames or P.Window) + (tdef.ParryBonus or (tset and tset.ParryBonus) or 0)) * (', '		local window = card("parryFrames", P.Window, target, (target.parryFrames or P.Window) + (tdef.ParryBonus or (tset and tset.ParryBonus) or 0), attacker, a) * ('),

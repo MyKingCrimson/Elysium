@@ -15,7 +15,7 @@ table.insert(NEW, { path = 'ServerScriptService.CardEffects', class = 'ModuleScr
 --!strict
 -- Purpose: what the perk cards do in a fight. CombatServer tells what happens, this module answers with numbers and pushes; it never touches a swing's timing.
 -- Dependencies: ProgressionService (which cards a player has awake), Skills.SkillConfig (weapon classes).
--- Public API: bind, has, spawned, swing, charged, damage, poise, stunFor, armored, parryFrames, canBlock, canSprint, canDodge, dodgeCost, feintCost, feinted, dodged, parried, blocked, hit, guardBroken, beaten, deadly, drew, stance, speed, blockSpeed, pushMul, regen, tick.
+-- Public API: bind, has, rise, hold, tearFree, spawned, swing, charged, damage, poise, stunFor, armored, parryFrames, canBlock, canSprint, canDodge, dodgeCost, feintCost, feinted, dodged, parried, blocked, hit, guardBroken, beaten, deadly, drew, stance, speed, blockSpeed, pushMul, regen, tick.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -47,6 +47,10 @@ local N = {
 	HoldFast = 0.25, Unmoved = 0.5, StillUnmoved = 4, Again = 0.06, OnlyPushed = { studs = 5, every = 15 },
 	Spellblade = 10, Duellist = { studs = 20, share = 0.03 }, WardensStance = { after = 2, less = 0.1 }, DancingGuard = { studs = 8, slow = 0.2, time = 2 },
 	GlassEdge = 0.08, NoGuard = { more = 0.15, dodge = 0.5, frames = 5 }, AllIn = 4, SlowToAnger = { before = 10, less = 0.03, after = 20, more = 0.1 }, ColdShoulder = 0.3,
+	Kick = { damage = 5, push = 6, reach = 10 }, KipUp = 20,
+	HoldMost = 0.25, WrongBeat = 5, LastWord = 0.2, WaitForIt = 5, NeverRushed = { gain = 20, lose = 15 }, -- held blows, agreed with the combat thread
+	ThreeGoodCuts = { within = 10, poise = 15 }, BellRinger = { time = 5, less = 0.2 }, SlowBlood = 0.5, Kindling = 0.25, SpreadingFire = 10,
+	WhatTheTideOwes = { studs = 15, push = 12 }, HeartOfTheMountain = 1, FractureLine = { after = 10, poise = 40 }, TearFree = 10,
 	MostParryFrames = 15, -- agreed with the combat thread: never a wider window than this, whatever adds to it
 }
 
@@ -65,6 +69,8 @@ local function stateOf(f: Fighter): State
 	if not s then
 		s = { fight = {}, first = 0, last = -math.huge }
 		states[f] = s
+	elseif next(s.fight) ~= nil and FX.now() - s.last > N.FightEnds then
+		s.fight = {} -- that fight is over: what counts once per fight is ready again
 	end
 	return s
 end
@@ -138,6 +144,14 @@ function M.beaten(f: Fighter, by: Fighter?, a: Swing?)
 		life.killer = identity(by)
 	end
 	if not by then return end
+	local fire = states[f] and states[f].ills and states[f].ills.Burning
+	if fire and has(fire.by, "SpreadingFire") then
+		local best, far = nil, N.SpreadingFire
+		FX.each(function(g: Fighter)
+			if g ~= f and FX.foe(fire.by, g) and g.state ~= "downed" and apart(f, g) <= far then best, far = g, apart(f, g) end
+		end)
+		if best then M.burn(best, fire.by, "Burning", fire.each * fire.left, fire.left) end
+	end
 	local s = stateOf(by)
 	if has(by, "Finisher") then gain(by, N.Finisher) end
 	if a and (a.charge or 0) > 0 and armed(by, "Momentum", "Heavy") then s.momentum = FX.now() + N.Momentum end
@@ -153,6 +167,17 @@ end
 function M.deadly(f: Fighter, by: Fighter?): boolean
 	local s = stateOf(f)
 	if s.dying then return true end
+	if by and by ~= f and not s.fight.tide and has(f, "WhatTheTideOwes") then
+		touch(f).fight.tide = true
+		f.hum.Health = 1
+		FX.each(function(g: Fighter)
+			if FX.foe(f, g) and apart(f, g) <= N.WhatTheTideOwes.studs then
+				local away = flat(g.root.Position - f.root.Position)
+				FX.push(g, away.Magnitude > 0.1 and away.Unit or f.root.CFrame.LookVector, N.WhatTheTideOwes.push, 20)
+			end
+		end)
+		return true
+	end
 	if not by or s.fight.goodbye or not has(f, "LongGoodbye") then return false end
 	touch(f).fight.goodbye = true
 	f.hum.Health = 1
@@ -166,7 +191,8 @@ end
 -- a new attack a of f has begun
 function M.swing(f: Fighter, a: Swing)
 	local s, t = stateOf(f), FX.now()
-	s.tough = nil
+	s.tough, s.stillAt = nil, nil
+	if a.slot == "Light" and f.chain == 1 or a.slot == "Heavy" then s.held = nil end
 	local quiet = t - (s.swungAt or s.first)
 	s.swungAt = t
 	a.drawn = s.drewAt ~= nil and t - s.drewAt <= N.DrawnIsStruck.time and armed(f, "DrawnIsStruck", "Light") or nil
@@ -215,6 +241,49 @@ function M.stance(f: Fighter): boolean
 	s.stance = s.stance == "Open" and "Closed" or "Open"
 	f.char:SetAttribute("CardStance", s.stance)
 	FX.say(f, s.stance == "Open" and "Open stance: you deal and take 8% more." or "Closed stance: you deal and take 8% less.")
+	return true
+end
+
+-- may this blow wait at the top of its swing while the key is down? Seconds, 0: no. opens: it begins a new string of light blows, after a pause
+function M.hold(f: Fighter, a: Swing, opens: boolean?): number
+	local s = stateOf(f)
+	if s.held or a.canCharge then return 0 end
+	local last = a.slot == "Light" and a.set ~= nil and f.chain == a.set.Chain
+	local price = nil
+	if f.weapon == "Fists" then
+		if (last or a.slot == "Heavy") and has(f, "WaitForIt") then price = N.WaitForIt end
+	elseif opens and f.chain > 1 and a.slot == "Light" and armed(f, "WrongBeat", "Light") then
+		price = N.WrongBeat
+	elseif last and armed(f, "LastWord", "Medium") then
+		price = 0
+		a.late = true
+	end
+	if not price or f.resolve < price then return 0 end
+	lose(f, price)
+	s.held, a.held = true, true
+	return N.HoldMost
+end
+-- lying on the ground: a key brings f back up at once. True when it did
+function M.rise(f: Fighter, action: string): boolean
+	if action == "Dodge" then
+		if f.resolve < N.KipUp or not has(f, "KipUp") or not FX.rise(f) then return false end
+		lose(f, N.KipUp)
+		return true
+	end
+	if not has(f, "BackOnYourFeet") or not FX.rise(f) then return false end
+	local by = stateOf(f).hurtBy
+	if by and FX.foe(f, by) and by.state ~= "downed" and apart(f, by) <= N.Kick.reach then
+		FX.hurt(by, N.Kick.damage, f, { Ill = "Kick" })
+		local away = flat(by.root.Position - f.root.Position)
+		FX.push(by, away.Magnitude > 0.1 and away.Unit or f.root.CFrame.LookVector, N.Kick.push, 14)
+	end
+	return true
+end
+-- someone grabs f. True: f tears free
+function M.tearFree(f: Fighter, by: Fighter): boolean
+	if stateOf(f).fight.torn or not has(f, "TearFree") then return false end
+	touch(f).fight.torn = true
+	FX.hurt(by, N.TearFree, f, { Ill = "Torn" })
 	return true
 end
 
@@ -276,8 +345,13 @@ end
 function M.damaged(f: Fighter, by: Fighter?, before: number, after: number)
 	local lost = before - after
 	if lost <= 0 then return end
-	if by and by ~= f then touch(by) end
 	local s = touch(f)
+	if by and by ~= f then
+		local o = touch(by)
+		s.hurtBy = by
+		s.fight.foes, o.fight.foes = s.fight.foes or {}, o.fight.foes or {}
+		s.fight.foes[by], o.fight.foes[f] = s.fight.foes[by] or FX.now(), o.fight.foes[f] or FX.now()
+	end
 	if after <= 0 or f.state == "downed" or f.state == "dead" then return end
 	if lost >= N.BloodUp.damage and has(f, "BloodUp") then
 		gain(f, N.BloodUp.stamina)
@@ -292,6 +366,7 @@ end
 -- poise damage of a blow
 function M.poise(f: Fighter, amount: number, by: Fighter, a: Swing, blocking: boolean?): number
 	if a.kind == "finisher" and has(by, "HeavyHitter") then amount *= 1 + N.HeavyHitter end
+	if a.late then amount *= 1 + N.LastWord end
 	if blocking then
 		if HEAVY[a.kind] and armed(by, "Shieldbreaker", "Heavy") then amount *= 1 + N.Shieldbreaker end
 		if HEAVY[a.kind] and has(f, "Grip") then amount *= 1 - N.Grip end
@@ -303,6 +378,17 @@ end
 -- Stuns
 ---------------------------------------------------------------------------
 -- how long a stun lasts on f; 0: none at all. The opening a parry earns is never made shorter, nor the flinch that links a string of light blows
+-- Heart of the Mountain: who stands still for a second is as firm as a rock
+local function rock(f: Fighter): boolean
+	local s = stateOf(f)
+	return s.stillAt ~= nil and FX.now() - s.stillAt >= N.HeartOfTheMountain and has(f, "HeartOfTheMountain")
+end
+-- It Said No: the first thing in a fight that would hold f
+local function no(f: Fighter): boolean
+	if stateOf(f).fight.no or not has(f, "ItSaidNo") then return false end
+	touch(f).fight.no = true
+	return true
+end
 function M.stunFor(f: Fighter, seconds: number, reaction: string?): number
 	if reaction == "parried" or reaction == "flinch" or f.atk then return seconds end -- a parry can also break the poise of the attacker: that is why f.atk
 	local s, t = stateOf(f), FX.now()
@@ -313,6 +399,7 @@ function M.stunFor(f: Fighter, seconds: number, reaction: string?): number
 		f.guardBrokenUntil = 0
 		return 0
 	end
+	if reaction ~= "guardbreak" and (rock(f) or no(f)) then return 0 end
 	local share = 1
 	if reaction == "stagger" and has(f, "QuickRecovery") then share -= N.QuickRecovery end
 	if has(f, "ColdShoulder") then share *= 1 - N.ColdShoulder end
@@ -338,6 +425,7 @@ end
 
 -- true: f is pushed back instead of falling
 function M.onlyPushed(f: Fighter, dir: Vector3): boolean
+	if rock(f) or no(f) then return true end
 	if not (has(f, "OnlyPushed") and ready(stateOf(f), "pushedAt", N.OnlyPushed.every)) then return false end
 	FX.push(f, dir, N.OnlyPushed.studs, 14)
 	return true
@@ -363,6 +451,10 @@ function M.guardUp(f: Fighter) stateOf(f).guardAt = FX.now() end
 function M.parried(f: Fighter, by: Fighter, a: Swing)
 	local s, t = touch(f), FX.now()
 	touch(by)
+	if a.held and has(f, "NeverRushed") then
+		gain(f, N.NeverRushed.gain)
+		lose(by, N.NeverRushed.lose)
+	end
 	if armed(f, "SteelRhythm", "Medium") then
 		local r = s.rhythm
 		s.rhythm = { n = math.min(N.SteelRhythm.most, (r and r.till > t and r.n or 0) + 1), till = t + N.SteelRhythm.time }
@@ -410,6 +502,25 @@ function M.hit(f: Fighter, by: Fighter, a: Swing, broke: boolean?)
 		if has(by, "AnswerInKind") and ready(s, "answerAt", N.AnswerInKind.every) then heal(by, N.AnswerInKind.health) end
 	end
 	local mine = class(by)
+	local sort = a.kind == "spell" and "ability" or a.kind == "heavy" and "heavy" or (a.kind == "light" or a.kind == "finisher") and "light" or nil
+	if sort and armed(by, "ThreeGoodCuts", "Medium") then
+		s.cuts = s.cuts and s.cuts.on == f and s.cuts or { on = f }
+		s.cuts[sort] = t
+		local since = t - N.ThreeGoodCuts.within
+		if (s.cuts.ability or 0) >= since and (s.cuts.heavy or 0) >= since and (s.cuts.light or 0) >= since then
+			s.cuts = nil
+			FX.damagePoise(f, N.ThreeGoodCuts.poise)
+		end
+	end
+	if a.kind == "heavy" and (a.charge or 0) >= 0.99 and armed(by, "BellRinger", "Heavy") then
+		o.bellTill = t + N.BellRinger.time
+		f.char:SetAttribute("Deaf", true)
+	end
+	if a.kind == "heavy" and s.weak and s.weak[f] then
+		s.weak[f] = false
+		f.char:SetAttribute("WeakPoint", nil)
+		FX.damagePoise(f, N.FractureLine.poise)
+	end
 	if a.kind == "light" or a.kind == "finisher" then
 		if mine == "Light" then
 			local n = (s.small and s.small.on == f and s.small.n or 0) + 1
@@ -502,7 +613,7 @@ function M.speed(f: Fighter, speed: number): number
 	return slow and slow.till > FX.now() and speed * (1 - slow.share) or speed
 end
 function M.blockSpeed(f: Fighter, speed: number, full: number): number return has(f, "MovingWall") and full or speed end
-function M.pushMul(f: Fighter): number return has(f, "Rooted") and 1 - N.Rooted or 1 end
+function M.pushMul(f: Fighter): number return rock(f) and 0 or has(f, "Rooted") and 1 - N.Rooted or 1 end
 
 ---------------------------------------------------------------------------
 -- What runs on
@@ -516,6 +627,10 @@ function M.burn(f: Fighter, by: Fighter, kind: string, damage: number, seconds: 
 		seconds *= N.Clotting
 		damage *= N.Clotting
 	end
+	if kind ~= "Bleeding" and has(f, "SlowBlood") then
+		seconds *= N.SlowBlood
+		damage *= N.SlowBlood
+	end
 	s.ills[kind] = { by = by, left = math.floor(seconds + 0.5), each = damage / math.max(1, math.floor(seconds + 0.5)), at = FX.now() + 1 }
 	f.char:SetAttribute(kind, true)
 end
@@ -523,7 +638,8 @@ end
 -- how fast stamina comes back
 function M.regen(f: Fighter): number
 	local s = stateOf(f)
-	return s.stillAt and FX.now() - s.stillAt >= N.LeanOnIt.wait and armed(f, "LeanOnIt", "Heavy") and 1 + N.LeanOnIt.more or 1
+	local more = s.stillAt and FX.now() - s.stillAt >= N.LeanOnIt.wait and armed(f, "LeanOnIt", "Heavy") and 1 + N.LeanOnIt.more or 1
+	return s.bellTill and s.bellTill > FX.now() and more * (1 - N.BellRinger.less) or more
 end
 
 function M.cure(f: Fighter, kind: string)
@@ -552,13 +668,17 @@ function M.tick(f: Fighter)
 					s.ills[kind] = nil
 					f.char:SetAttribute(kind, nil)
 				end
-				FX.hurt(f, ill.each, ill.by, { Ill = kind })
+				FX.hurt(f, ill.each * (kind == "Burning" and f.sprinting and has(ill.by, "Kindling") and 1 + N.Kindling or 1), ill.by, { Ill = kind })
 			end
 		end
 	end
 	if s.slow and s.slow.till <= t then
 		s.slow = nil
 		FX.speed(f)
+	end
+	if s.bellTill and t >= s.bellTill then
+		s.bellTill = nil
+		f.char:SetAttribute("Deaf", nil)
 	end
 	if s.dying and t >= s.dying.till then
 		local by = s.dying.by
@@ -567,6 +687,26 @@ function M.tick(f: Fighter)
 	end
 	if not (f.player or f.cards) or f.state == "dead" or f.state == "downed" then return end
 	if flat(f.root.AssemblyLinearVelocity).Magnitude > 0.5 then s.stillAt = nil elseif not s.stillAt then s.stillAt = t end
+	if (s.fight.foes or s.weak) and t >= (s.lookAt or 0) then -- the weak point of who you have fought for a while
+		s.lookAt = t + 0.5
+		local on = fighting(s) and has(f, "FractureLine")
+		s.weak = s.weak or setmetatable({}, { __mode = "k" }) -- true: it shows, false: already struck
+		if on then
+			for g, since in pairs(s.fight.foes or {}) do
+				if s.weak[g] == nil and t - since >= N.FractureLine.after and g.state ~= "dead" and g.state ~= "downed" then
+					s.weak[g] = true
+					g.char:SetAttribute("WeakPoint", true)
+				end
+			end
+		else
+			for g, shows in pairs(s.weak) do
+				if shows then
+					s.weak[g] = nil
+					g.char:SetAttribute("WeakPoint", nil)
+				end
+			end
+		end
+	end
 	if f.resolve < 1 and has(f, "SecondWind") then
 		local third = has(f, "ThirdWind")
 		if ready(s, "windAt", N.SecondWind.every - (third and N.SecondWind.sooner or 0)) then
@@ -728,6 +868,11 @@ function P.apply(player: Player)
 	set("SkillHealMul", e.Healing)
 	set("MaxResolve", e.Stamina)
 	set("SkillManaSooner", P.awake(player, "ClearMind") and C.Perks.ManaSooner or 0)
+	set("WoundCloseMul", P.awake(player, "WalkItOff") and C.Perks.WalkItOff or 1)
+	set("CarryGrace", P.awake(player, "TravellersPack") and C.Perks.TravellersPack or 1)
+	set("LungsMul", P.awake(player, "DeepLungs") and C.Perks.DeepLungs or 1)
+	set("PlatePoise", P.awake(player, "IronMantle") and C.Perks.IronMantle or 0)
+	set("BarePoise", P.awake(player, "BareChest") and C.Perks.BareChest or 0)
 	local full = char:GetAttribute("MaxMana")
 	if full ~= e.Mana then
 		local mana = char:GetAttribute("Mana")
@@ -1324,7 +1469,10 @@ function S.outgoing(attacker, target, amount, atk)
 end
 
 function S.poiseMul(char)
-	return char and char:GetAttribute("SkillPoiseMul") or 1
+	if not char then return 1 end
+	local mul = char:GetAttribute("SkillPoiseMul") or 1
+	local more = (char:GetAttribute("PlatePoise") or 0) * (char:GetAttribute("WornPlate") or 0) + (char:GetAttribute("BareChest") and char:GetAttribute("BarePoise") or 0) -- [ElysiumCards]
+	return more > 0 and 1 / (1 / mul + more / 100) or mul
 end
 
 ---------------------------------------------------------------------------
@@ -1596,6 +1744,7 @@ C.Perks = {
 	PointsMost = 15,
 	-- cards whose main effect works in a fight already (their small bonus always does)
 	ManaSooner = 0.3, -- Clear Mind, seconds
+	WalkItOff = 0.5, TravellersPack = 1.1, DeepLungs = 1.5, IronMantle = 1, BareChest = 15, -- wounds close in half the time, load before you slow down, breath, poise for each piece of plate and without a chestpiece
 	LightPurse = { under = 100, more = 1.1, less = 0.95 }, -- combat XP by the gold carried
 	Working = {
 		ToughStart = true, Finisher = true, Grudge = true, LastCrack = true, KnuckleTap = true, Hamstring = true, DrawnIsStruck = true, BleedingEdge = true,
@@ -1606,6 +1755,12 @@ C.Perks = {
 		MovingWall = true, BloodUp = true, PaidBack = true, SecondBreath = true, Clotting = true, LongGoodbye = true, ClearMind = true, HoldFast = true,
 		Unmoved = true, StillUnmoved = true, Again = true, OnlyPushed = true, Spellblade = true, WeightOfTheSwing = true, Duellist = true, WardensStance = true,
 		DancingGuard = true, BaitTaken = true, GlassEdge = true, LightPurse = true, NoGuard = true, AllIn = true, SlowToAnger = true, ColdShoulder = true,
+		BackOnYourFeet = true, KipUp = true, WrongBeat = true, LastWord = true, WaitForIt = true, NeverRushed = true, ThreeGoodCuts = true, BellRinger = true,
+		SlowBlood = true, WhatTheTideOwes = true, HeartOfTheMountain = true, ItSaidNo = true, FractureLine = true, TearFree = true, IronMantle = true, BareChest = true,
+		SteadyLight = true, CleanLight = true, Kindling = true, Undertow = true, OffYourFeet = true, SpreadingFire = true, StruckTwice = true, FireWithFire = true,
+		BorrowTheRain = true, GlassShield = true, UnfinishedSign = true, SecondSignature = true, RingOfSigns = true, RunningOver = true, TrainOfThought = true, WalkingWord = true,
+		PayInRed = true, Overdraw = true, OneSong = true, BurningLow = true, ShorterBreath = true, CutTheWord = true, LightningInTheHeel = true, BurnItShut = true,
+		WalkItOff = true, TravellersPack = true, DeepLungs = true,
 	} :: { [string]: boolean },
 }
 
@@ -1634,6 +1789,12 @@ C.Abilities = {
 		Aim = 0.7, Body = 1.5, Tall = 8, Follow = 1.25, -- how straight you must look (dot), a body's radius, height of what hits around a point, how far past its range a thrown thing still arrives (factor)
 		FriendAfter = 30, Remember = 12, PerLevel = 0.08, GodlessTakes = 0.8,
 		Shields = { Gladius = true, Hoplite = true, VikingAxe = true }, -- weapons whose guard is a shield
+		Cards = { -- what perk cards do to spells
+			OffYourFeet = 0.5, Undertow = 6, UnfinishedSign = { within = 4, less = 0.3 }, SecondSignature = 0.15, BorrowTheRain = 0.15, RingOfSigns = { most = 5, each = 0.04 },
+			GlassShield = { damage = 10, studs = 8 }, RunningOver = 10, TrainOfThought = 20, PayInRed = { below = 0.4, health = 5 }, Overdraw = 2, -- mana for one health
+			OneSong = { cost = 0.4, cooldown = 0.3 }, BurningLow = { more = 0.15, less = 0.05 }, ShorterBreath = 1, CutTheWord = 3,
+			LightningInTheHeel = { within = 3, damage = 8, studs = 3 }, BurnItShut = 5,
+		},
 		ShowRange = 160, MostZones = 40, Slowly = 0.1, Requests = 12, RequestsPerSecond = 8,
 	},
 	Keys = { "Z", "V", "G", "LeftAlt", "X", "U" }, -- by place on the keyboard (C slides, Y throws the hook). X stays Mend while the support slot is empty
@@ -2058,12 +2219,32 @@ local fought: { [Fighter]: { [Fighter]: number } } = setmetatable({}, { __mode =
 local ready: { [any]: { [string]: number } } = setmetatable({}, { __mode = "k" }) :: any -- per player (or fighter): ability -> when it is ready
 local soon: { Dict } = {} -- things to do later: { at, fn }
 local zones: { Dict } = {}
+local arts: { [Fighter]: Dict } = setmetatable({}, { __mode = "k" }) :: any -- what the cards of magic count: signs, the last spells
 local taken: { [Fighter]: { Dict } } = setmetatable({}, { __mode = "k" }) :: any -- damage of the last seconds, for abilities that count it
 
 local function flat(v: Vector3): Vector3 return Vector3.new(v.X, 0, v.Z) end
 local function alive(f: Fighter?): boolean return f ~= nil and f.char.Parent ~= nil and f.state ~= "dead" and f.state ~= "downed" end
 local function key(f: Fighter): any return f.player or f end
 A.flat, A.alive = flat, alive
+local P = N.Cards
+local function art(f: Fighter): Dict
+	local s = arts[f]
+	if not s then
+		s = { signs = 0, row = {}, full = 0 }
+		arts[f] = s
+	end
+	return s
+end
+function A.card(f: Fighter, id: string): boolean return CARDS.has(f, id) end
+local card = A.card
+local function setSigns(f: Fighter, n: number)
+	art(f).signs = n
+	f.char:SetAttribute("Signs", n > 0 and n or nil)
+end
+local function raining(): boolean
+	local now = ReplicatedStorage:GetAttribute("W_To")
+	return now == "Rain" or now == "Storm"
+end
 
 ---------------------------------------------------------------------------
 -- Telling the clients
@@ -2242,6 +2423,7 @@ end
 function A.pull(c: Cast, g: Fighter, studs: number)
 	local off = flat(c.f.root.Position - g.root.Position)
 	A.push(g, off, math.min(studs, math.max(0, off.Magnitude - 3)))
+	if c.def.group == "Sea" and card(c.f, "OffYourFeet") then A.mod(g, "OffFeet", P.OffYourFeet, { bad = true, by = c.f, noDodge = true, attr = "NoJump" }) end
 end
 function A.stop(g: Fighter, seconds: number, dir: Vector3?)
 	if alive(g) and not any(g, "sturdy") then FX.stun(g, seconds, "stagger", dir or Vector3.zero) end
@@ -2289,7 +2471,10 @@ function A.zone(c: Cast, z: Dict): Dict
 	show(z.at or z.on.root.Position, "Zone", { id = c.id, at = z.at, on = z.on and z.on.char, radius = z.radius, time = z.time, width = z.width, dir = z.dir, answer = z.answer })
 	return z
 end
-function A.shield(c: Cast, g: Fighter, points: number, seconds: number) S.setShield(g.char, points * c.power, seconds, c.f.player) end
+function A.shield(c: Cast, g: Fighter, points: number, seconds: number)
+	if c.id == "Aegis" and card(c.f, "GlassShield") then art(g).glass = { by = c.f, till = FX.now() + seconds - 0.05 } end
+	S.setShield(g.char, points * c.power, seconds, c.f.player)
+end
 function A.unshield(g: Fighter) if g.char:GetAttribute("Shield") then S.setShield(g.char, 0, 0, nil) g.char:SetAttribute("Shield", nil) end end
 -- the caster's next blows with a weapon. o: count, damage, only ("heavy"), fn(by, g, swing)
 function A.next(c: Cast, seconds: number, o: Dict) o.nextBlow = true o.good = true A.mod(c.f, c.id, seconds, o) end
@@ -2384,6 +2569,16 @@ function A.blow(c: Cast, g: Fighter, o: Dict)
 	local answer = o.answer or def.answer
 	if o.grab and A.has(g, "Thrown") then return end -- nobody is grabbed again so soon
 	local thrown = answer == "R" or c.deed.thrown
+	local other = casts[g]
+	if thrown and def.magic and not o.back and other and other.stage == "sign" and other.def.magic and other.def.group == def.group and (card(f, "FireWithFire") or card(g, "FireWithFire")) then
+		-- two spells of one school meet: both are gone
+		show(g.root.Position, "Parried", { char = f.char, by = g.char, id = c.id })
+		if card(f, "FireWithFire") then A.gain(f, "mana", c.paid or 0) end
+		if card(g, "FireWithFire") then A.gain(g, "mana", other.paid or 0) end
+		c.parried = true
+		A.drop(g, "hit")
+		return
+	end
 	if def.group == "Storm" then
 		for _, z in ipairs(zones) do
 			if z.pin and z.c.f ~= f and flat(z.at - g.root.Position).Magnitude <= z.radius then
@@ -2433,23 +2628,30 @@ function A.blow(c: Cast, g: Fighter, o: Dict)
 		return true
 	end
 	a.react = function(target: Fighter, dir: Vector3): string
-		if o.grab then A.mod(target, "Thrown", N.GrabAgain) end
+		if o.grab then
+			A.mod(target, "Thrown", N.GrabAgain)
+			if CARDS.tearFree(target, f) then return "armor" end
+		end
+		local pull = def.group == "Sea" and def.magic and o.push and card(f, "Undertow")
 		if o.react == "none" then return "armor" end
 		if o.hold then
 			A.stop(target, o.hold, dir)
 			return "stagger"
 		end
 		if o.react == "down" then
-			A.knock(target, dir, o.push)
+			A.knock(target, pull and -dir or dir, pull and P.Undertow or o.push)
 			return "knockdown"
 		end
 		local heavy = o.react == "stagger" or (o.poise or 0) >= N.StaggerPoise and o.react ~= "flinch"
 		FX.stun(target, heavy and 0.55 or 0.3, heavy and "stagger" or "flinch", dir)
-		if o.push then A.push(target, dir, o.push) end
+		if pull then A.pull(c, target, P.Undertow) elseif o.push then A.push(target, dir, o.push) end
 		return heavy and "stagger" or "flinch"
 	end
 	a.done = function(target: Fighter, what: string)
-		if what == "hit" then c.landed = (c.landed or 0) + 1 end
+		if what == "hit" then
+			c.landed = (c.landed or 0) + 1
+			if c.landed == 1 and def.magic and not o.back then A.struck(c) end
+		end
 		if what == "hit" and o.on and target.state ~= "dead" then o.on(target) end
 		if o.done then o.done(target, what) end
 	end
@@ -2497,13 +2699,78 @@ local function armedFor(f: Fighter, def: Dict): string?
 	if need == "Fists" then return f.weapon ~= "Fists" and "You need empty hands." or nil end
 	return (f.weapon == "Fists" or K.Mastery.Class[f.weapon] ~= need) and ("You need a %s weapon."):format(need:lower()) or nil
 end
+-- Pay in Red: health in place of mana
+local function red(c: Cast): boolean
+	return c.def.group == "Blood" and c.def.magic and c.f.hum.Health < c.f.hum.MaxHealth * P.PayInRed.below and c.f.hum.Health > P.PayInRed.health and card(c.f, "PayInRed")
+end
 local function price(c: Cast): number
 	local mul = c.def.magic and (c.f.char:GetAttribute("SkillSpellCost") or 1) or 1
+	if c.def.magic then
+		if red(c) then return 0 end
+		if card(c.f, "OneSong") then mul *= 1 - P.OneSong.cost end
+		if (c.def.group == "Sea" or c.def.group == "Storm") and raining() and card(c.f, "BorrowTheRain") then mul *= 1 - P.BorrowTheRain end
+		if c.full and (art(c.f).quickTill or 0) > FX.now() and card(c.f, "UnfinishedSign") then mul *= 1 - P.UnfinishedSign.less end
+	end
 	return c.def.cost * mul * (c.perfect and 1 - N.PerfectSaves or 1) * (c.cheap or 1)
 end
 local function canPay(c: Cast): boolean
-	if c.def.magic then return c.f.char:GetAttribute("MaxMana") == nil or (c.f.char:GetAttribute("Mana") or 0) >= price(c) end
+	if c.def.magic then
+		local missing = price(c) - (c.f.char:GetAttribute("Mana") or 0)
+		return c.f.char:GetAttribute("MaxMana") == nil or missing <= 0 or card(c.f, "Overdraw") and c.f.hum.Health > missing / P.Overdraw
+	end
 	return c.f.resolve >= price(c)
+end
+local function pay(c: Cast)
+	local f, cost = c.f, price(c)
+	c.paid = cost
+	if not c.def.magic then return A.gain(f, "stamina", -cost) end
+	if red(c) then f.hum.Health -= P.PayInRed.health end
+	local missing = cost - (f.char:GetAttribute("Mana") or cost)
+	if missing > 0 and f.char:GetAttribute("MaxMana") then f.hum.Health = math.max(1, f.hum.Health - missing / P.Overdraw) end
+	return A.gain(f, "mana", -cost)
+end
+local function refund(c: Cast) A.gain(c.f, c.def.magic and "mana" or "stamina", c.paid or price(c)) end
+local function cooldown(c: Cast): number
+	return c.def.cooldown * (c.def.magic and card(c.f, "OneSong") and 1 - P.OneSong.cooldown or 1) + (c.more or 0)
+end
+-- the cards of magic, as a spell is paid for: how much stronger it is. mana: the share left before paying
+local function spoken(c: Cast, mana: number): number
+	local f, s, t, power = c.f, art(c.f), FX.now(), 1
+	if s.last == c.id and card(f, "SecondSignature") then power *= 1 + P.SecondSignature end
+	s.last = c.id
+	if card(f, "BurningLow") then power *= mana < 0.5 and 1 + P.BurningLow.more or 1 - P.BurningLow.less end
+	if c.full and s.signs > 0 then
+		if card(f, "RingOfSigns") then power *= 1 + P.RingOfSigns.each * s.signs end
+		setSigns(f, 0)
+	end
+	s.quickTill = not c.full and t + P.UnfinishedSign.within or nil
+	if card(f, "TrainOfThought") then
+		if table.find(s.row, c.id) then s.row = {} end
+		table.insert(s.row, c.id)
+		if #s.row == 3 then
+			s.row = {}
+			A.gain(f, "mana", P.TrainOfThought)
+		end
+	end
+	if c.def.group == "Storm" and card(f, "LightningInTheHeel") then s.heelTill, s.heel = t + P.LightningInTheHeel.within, {} end
+	if c.def.group == "Fire" and f.char:GetAttribute("Bleeding") and f.hum.Health > P.BurnItShut and card(f, "BurnItShut") then
+		A.stanch(f)
+		f.hum.Health -= P.BurnItShut
+	end
+	return power
+end
+-- the first hit of a spell
+function A.struck(c: Cast)
+	local f = c.f
+	if card(f, "RingOfSigns") then setSigns(f, math.min(P.RingOfSigns.most, art(f).signs + 1)) end
+	if card(f, "ShorterBreath") then
+		for id, at in pairs(A.readyAt(f)) do
+			if id ~= c.id and at > FX.now() and Deck.ById[id].magic then
+				A.setReady(f, id, at - P.ShorterBreath)
+				tell(f, "Cooldown", { id = id, time = math.max(0, at - P.ShorterBreath - FX.now()) })
+			end
+		end
+	end
 end
 -- nil when it may start, else the reason
 local function refused(f: Fighter, id: string, def: Dict): string?
@@ -2513,6 +2780,14 @@ local function refused(f: Fighter, id: string, def: Dict): string?
 	if f.char:GetAttribute("Swim") or f.char:GetAttribute("Skinning") or f.hum.Sit then return "Not here." end
 	if A.readyAt(f)[id] and A.readyAt(f)[id] > FX.now() then return "" end
 	if def.magic and any(f, "silent") then return "Your magic doesn't answer." end
+	if def.magic and card(f, "OneSong") then
+		local n = 0
+		for slot = 1, #C.Abilities.Slots do
+			local x = A.slotOf(f, slot)
+			if x and x ~= "" and Deck.ById[x].magic then n += 1 end
+		end
+		if n > 1 then return "One Song: you can carry only one spell." end
+	end
 	return armedFor(f, def)
 end
 
@@ -2528,7 +2803,7 @@ end
 -- the ability found nothing to work on: the price comes back
 function A.refund(c: Cast, words: string)
 	FX.say(c.f, words)
-	A.gain(c.f, c.def.magic and "mana" or "stamina", price(c))
+	refund(c)
 	A.setReady(c.f, c.id, FX.now())
 	tell(c.f, "Cooldown", { id = c.id, time = 0 })
 end
@@ -2561,14 +2836,16 @@ local function go(c: Cast)
 		for k, v in pairs(c.deed.full) do merged[k] = v end
 		c.deed = merged
 	end
-	A.gain(f, def.magic and "mana" or "stamina", -price(c))
-	A.setReady(f, c.id, FX.now() + def.cooldown)
+	local mana = (f.char:GetAttribute("Mana") or 0) / math.max(1, f.char:GetAttribute("MaxMana") or 1)
+	pay(c)
+	local wait = cooldown(c)
+	A.setReady(f, c.id, FX.now() + wait)
 	if f.player then
 		if def.magic then
 			SPELL.state(f.player).lastCast = FX.now()
 			S.addXP(f.player, "Magic", def.cost * K.SpellXP.CastShare, "cast")
 		end
-		tell(f, "Cooldown", { id = c.id, time = def.cooldown })
+		tell(f, "Cooldown", { id = c.id, time = wait })
 	end
 	c.power = (1 + N.PerLevel * (level(f, def) - 1)) * (c.power or 1)
 	if def.magic and def.damage == 0 then c.power *= f.char:GetAttribute("SkillSpellEffect") or 1 end
@@ -2581,12 +2858,13 @@ local function go(c: Cast)
 	end
 	if deed.needs and not c.target then
 		-- nobody there: nothing is spent
-		A.gain(f, def.magic and "mana" or "stamina", price(c))
+		refund(c)
 		A.setReady(f, c.id, FX.now())
 		FX.say(f, "Nobody there.")
 		A.drop(f, "cost")
 		return
 	end
+	if def.magic then c.power *= spoken(c, mana) end
 	if def.windup <= 0 or deed.now then return run(c) end
 	c.stage, c.till = "sign", FX.now() + def.windup
 	c.at = c.target and c.target.root.Position or A.ground(f, c.dir, deed.s == "spot" and deed.r or 1)
@@ -2745,7 +3023,7 @@ function A.tick(c: Cast)
 		c.stage = "charge"
 		FX.state(f, "casting")
 		f.char:SetAttribute("Ability", c.id)
-		f.char:SetAttribute("CastMoveMul", N.ChargeWalk)
+		f.char:SetAttribute("CastMoveMul", c.def.magic and card(f, "WalkingWord") and 1 or N.ChargeWalk)
 		FX.speed(f)
 	end
 	if f.state ~= "casting" then
@@ -2770,7 +3048,7 @@ function A.tick(c: Cast)
 	end
 end
 
-local zoneAt = 0
+local zoneAt, brimAt = 0, 0
 function A.step()
 	local t = FX.now()
 	for i = #soon, 1, -1 do
@@ -2791,8 +3069,32 @@ function A.step()
 			casts[f] = nil
 		end
 	end
+	for f, s in pairs(arts) do
+		if s.heelTill and f.dash and s.heelTill > t then
+			for _, g in ipairs(A.near(f, f.root.Position, P.LightningInTheHeel.studs)) do
+				if s.heel[g] ~= f.dash then
+					s.heel[g] = f.dash
+					FX.hurt(g, P.LightningInTheHeel.damage, f, { Ability = "StaticStep" })
+				end
+			end
+		end
+	end
 	if t < zoneAt then return end
 	zoneAt = t + N.Slowly
+	if t >= brimAt then
+		brimAt = t + 1
+		FX.each(function(f: Fighter)
+			if not (alive(f) and (f.player or f.cards)) or not card(f, "RunningOver") then return end
+			local s, has = art(f), f.char:GetAttribute("Shield") or 0
+			if has > (s.brim or 0) or (f.char:GetAttribute("Mana") or 0) < (f.char:GetAttribute("MaxMana") or math.huge) then
+				s.brim = has <= (s.brim or 0) and has or nil
+				if s.brim and s.brim > 0 then S.setShield(f.char, s.brim, 2.5, nil) end -- what was built stays, but grows no more
+				return
+			end
+			s.brim = math.min(P.RunningOver, has + 1)
+			S.setShield(f.char, s.brim, 2.5, nil)
+		end)
+	end
 	for f, list in pairs(mods) do
 		if not f.char.Parent then
 			mods[f] = nil
@@ -2894,6 +3196,14 @@ function A.over(cards: any): any
 	function out.drop(f: Fighter): boolean return A.drop(f, "guard") end
 	function out.damaged(f: Fighter, by: Fighter?, before: number, after: number)
 		cards.damaged(f, by, before, after)
+		local glass = arts[f] and arts[f].glass
+		if glass and not f.char:GetAttribute("Shield") then
+			arts[f].glass = nil
+			if FX.now() < glass.till then
+				for _, g in ipairs(A.near(glass.by, f.root.Position, P.GlassShield.studs)) do if g ~= f then FX.hurt(g, P.GlassShield.damage, glass.by, { Ability = "Aegis" }) end end
+				show(f.root.Position, "Spark", { at = f.root.Position, id = "Aegis" })
+			end
+		end
 		local lost = before - after
 		if lost <= 0 then return end
 		local t = FX.now()
@@ -2910,6 +3220,8 @@ function A.over(cards: any): any
 	end
 	function out.hit(f: Fighter, by: Fighter, a: any, broke: any)
 		if a.kind ~= "spell" then
+			local c = casts[f]
+			if c and c.def.magic and not c.more and A.classOf(by) == "Light" and card(by, "CutTheWord") then c.more = P.CutTheWord end
 			for name, m in pairs(mods[by] or {}) do
 				if m.nextBlow and m.till > FX.now() and (m.only ~= "heavy" or a.kind == "heavy") then
 					m.count = (m.count or 1) - 1
@@ -2954,7 +3266,9 @@ function A.over(cards: any): any
 	function out.stunFor(f: Fighter, seconds: number, reaction: string?): number
 		-- what a parry or a broken guard earns is never taken away
 		if reaction ~= "parried" and reaction ~= "guardbreak" and any(f, "sturdy") then return 0 end
-		return cards.stunFor(f, seconds, reaction)
+		seconds = cards.stunFor(f, seconds, reaction)
+		if seconds > 0 and reaction ~= "flinch" and arts[f] and arts[f].signs > 0 then setSigns(f, 0) end
+		return seconds
 	end
 	function out.armored(f: Fighter, by: Fighter, a: any): boolean
 		local m = any(f, "steady")
@@ -3120,7 +3434,16 @@ return function(A)
 	----------------------------------------------------------------- STORM
 	D.HangingBolt = { now = true, pick = true, r = 45, act = function(c)
 		local at = c.target and c.target.root.Position or A.ground(c.f, c.dir, 45)
-		local function fall(where) strikeAt(c, where, 3.5, 0.6, { damage = c.def.damage, poise = c.def.poise }) end
+		local function fall(where)
+			strikeAt(c, where, 3.5, 0.6, { damage = c.def.damage, poise = c.def.poise })
+			if not A.card(c.f, "StruckTwice") then return end
+			local best, far = nil, 10
+			for _, g in ipairs(A.near(c.f, where, 10)) do
+				local off = (g.root.Position - where).Magnitude
+				if off > 5 and off <= far then best, far = g, off end
+			end
+			if best then strikeAt(c, best.root.Position, 2, 0.6, { damage = c.def.damage / 2, poise = c.def.poise / 2 }) end
+		end
 		if not c.full then return A.later(0.4, function() fall(at) end) end
 		local z
 		z = A.zone(c, { at = at, radius = 3, time = 6, wait = 0.4, every = 0.1, each = function()
@@ -3209,6 +3532,18 @@ return function(A)
 		local g = A.aimed(c.f, c.dir, 28, 0.8, "friend") or c.f
 		A.heal(c, g, c.full and 22 or 14)
 		A.mendLimbs(c.f, g, c.full and 60 or 35)
+		local healed = { g }
+		if A.card(c.f, "SteadyLight") then
+			for _, x in ipairs(A.friends(c.f, 40)) do
+				if x ~= g and x ~= c.f and (x.root.Position - g.root.Position).Magnitude <= 10 then
+					A.heal(c, x, (c.full and 22 or 14) * 0.4)
+					A.mendLimbs(c.f, x, (c.full and 60 or 35) * 0.4)
+					table.insert(healed, x)
+					break
+				end
+			end
+		end
+		if A.card(c.f, "CleanLight") then for _, x in ipairs(healed) do A.stanch(x) A.douse(x) end end
 	end }
 	D.FirstLink = { s = "bolt", r = 35, thrown = true, hit = function(c, g) A.mod(g, "Chained", 2, { bad = true, by = c.f, chained = true }) A.slow(c, g, c.full and 0.35 or 0.2, 2) end }
 	D.StandHere = { act = function(c)
@@ -3904,8 +4239,10 @@ local MIDDLE: { [string]: { { number } } } = {
 	Ash = { { -0.34, 0.26, 0, -0.26 }, { 0, -0.26, 0.34, 0.26 }, { -0.16, 0.26, 0.16, 0.26 } },
 }
 -- what lies on a fighter and can be seen by everyone: attribute -> colour and strokes over the head
-local MARKS: { [string]: { color: Color3, lines: { { number } } } } = {
+local MARKS: { [string]: { color: Color3, lines: { { number } }, count: boolean? } } = {
 	Named = { color = Col.Alarm, lines = { { -0.8, -0.8, 0, 0 }, { 0.8, -0.8, 0, 0 }, { 0, 0, 0, 0.9 } } },
+	WeakPoint = { color = Col.Alarm, lines = { { -0.7, 0, -0.2, 0 }, { 0.7, 0, 0.2, 0 }, { 0, -0.7, 0, -0.2 }, { 0, 0.7, 0, 0.2 } } },
+	Signs = { color = Col.KairosGreen, lines = { { -0.8, -0.4, -0.8, 0.4 }, { -0.4, -0.4, -0.4, 0.4 }, { 0, -0.4, 0, 0.4 }, { 0.4, -0.4, 0.4, 0.4 }, { 0.8, -0.4, 0.8, 0.4 } }, count = true }, -- Ring of Signs: one stroke for each
 	BloodMark = { color = Strike.BloodEdge, lines = MIDDLE.Blood },
 	Bud = { color = Col.Verdigris, lines = MIDDLE.Nature },
 	Stubborn = { color = Col.Wine, lines = { { -0.7, 0, 0.7, 0 }, { 0, -0.7, 0, 0.7 } } },
@@ -4429,11 +4766,18 @@ function FX.watch(char: any): () -> ()
 		local look = MARKS[name]
 		local me = Players.LocalPlayer and Players.LocalPlayer.Character
 		local on = char:GetAttribute(name) ~= nil and not (me and me:GetAttribute("Colourless") and me ~= char)
+		if look.count and shown[name] then
+			local g = shown[name]
+			shown[name] = nil
+			g.gui.Adornee, g.gui.StudsOffsetWorldSpace = g.part, Vector3.zero
+			giveGlyph(g)
+		end
 		if on and not shown[name] then
 			local head = char:FindFirstChild("Head")
 			if not head then return end
 			local g = takeGlyph("board", CFG.MarkSize)
-			for _, l in ipairs(look.lines) do stroke(g.still, l[1], l[2], l[3], l[4], 0.12, look.color) end
+			local most = look.count and tonumber(char:GetAttribute(name)) or #look.lines
+			for i, l in ipairs(look.lines) do if i > most then break end stroke(g.still, l[1], l[2], l[3], l[4], 0.12, look.color) end
 			g.gui.Adornee, g.gui.StudsOffsetWorldSpace = head, Vector3.new(0, 1.9, 0)
 			shown[name] = g
 		elseif not on and shown[name] then
@@ -6702,6 +7046,34 @@ local function applyDamage(target, amount, attacker, atk, swing, guarded) -- [El
 	if kind == "Heavy" and f.blocking and f.state == "idle" and card("stance", false, f) then return false end -- [ElysiumCards]
 	if f.state ~= "idle" or f.blocking then
 		-- an input made]=] }, { [=[
+	local a = f.atk
+	local clip = a.clip
+	if a.charging then
+]=], [=[
+	local a = f.atk
+	local clip = a.clip
+	if a.heldAt then -- [ElysiumCards] a blow held back
+		if (a.slot == "Heavy" and f.heavyHeld or a.slot == "Light" and f.lightHeld) and t - a.heldAt < a.holdFor then return end
+		a.t0 = t - a.heldFrame / FPS / a.rate
+		a.heldAt = nil
+		send("Charge", f.char, false, 0)
+	end
+	if a.charging then
+]=] }, { [=[
+	if a.charging then return a.clip.marks.ChargeAt end
+]=], [=[
+	if a.charging then return a.clip.marks.ChargeAt end
+	if a.heldAt then return a.heldFrame end -- [ElysiumCards]
+]=] }, { [=[
+	if action == "Light" or action == "Heavy" or action == "Skill" then
+		if action == "Heavy" then f.heavyHeld = arg == true end
+]=], [=[
+	if f.state == "knockdown" and (action == "Light" or action == "Heavy" or action == "Dodge") and card("rise", false, f, action) then return end -- [ElysiumCards]
+	if action == "LightRelease" then f.lightHeld = false return end
+	if action == "Light" or action == "Heavy" or action == "Skill" then
+		if action == "Heavy" then f.heavyHeld = arg == true end
+		if action == "Light" then f.lightHeld = arg == true end
+]=] }, { [=[
 	setTell(f, "Block")
 	updateSpeed(f)
 end
@@ -6748,6 +7120,13 @@ if CARDS then
 		now = now, stun = function(f, seconds, reaction, dir) stun(f, seconds, "Stunned", reaction, dir.Magnitude > 0.1 and dir.Unit or nil) end,
 		knockdown = knockdown, push = push, damagePoise = damagePoise, speed = updateSpeed, maxPoise = CFG.MaxPoise,
 		each = function(fn) for _, f in pairs(fighters) do if f.char.Parent and f.state ~= "dead" then fn(f) end end end,
+		-- up from the ground at once; the fall itself is never cut short
+		rise = function(f)
+			if f.state ~= "knockdown" or not f.stateUntil or f.stateUntil - now() > ACFG.React.Knockdown.lie then return false end
+			f.stateUntil, f.stateNext = nil, nil
+			getUp(f)
+			return true
+		end,
 		foe = function(f, g) return canHit(f, g) and (g.player ~= nil or not SKILLS.classify or SKILLS.classify(g) ~= "neutral") end,
 		hurt = function(f, amount, by, atk) if f.char.Parent and f.state ~= "dead" and f.state ~= "downed" then applyDamage(f, amount, by, atk) end end,
 		finish = function(f, by)
@@ -6890,6 +7269,46 @@ end
 -- The frame loop
 ---------------------------------------------------------------------------
 ]=] } }, either = { { { [=[
+	if f.state == "windup" and frame >= marks.HitStart then
+		setState(f, "active")
+		a.lastFrame = marks.HitStart
+	end
+]=], [=[
+	if f.state == "windup" and not a.asked and not a.simple and frame >= marks.HitStart - 8 and frame < marks.HitStart then -- [ElysiumCards] may it wait here?
+		a.asked = true
+		if a.slot == "Heavy" and f.heavyHeld or a.slot == "Light" and f.lightHeld then
+			local most = card("hold", 0, f, a, f.chain > 1)
+			if most > 0 then
+				a.heldAt, a.holdFor, a.heldFrame = t, most, frame
+				send("Charge", f.char, true, 0, frame)
+				return
+			end
+		end
+	end
+	if f.state == "windup" and frame >= marks.HitStart then
+		setState(f, "active")
+		a.lastFrame = marks.HitStart
+	end
+]=] }, { [=[
+	if f.state == "windup" and frame >= marks.HitStart then
+		setState(f, "active")
+		a.lastFrame = marks.HitStart
+		if a.slot == "Light"]=], [=[
+	if f.state == "windup" and not a.asked and not a.simple and frame >= marks.HitStart - 8 and frame < marks.HitStart then -- [ElysiumCards] may it wait here?
+		a.asked = true
+		if a.slot == "Heavy" and f.heavyHeld or a.slot == "Light" and f.lightHeld then
+			local most = card("hold", 0, f, a, BOXES.opens(f.weapon, f.chain, a.set.Chain))
+			if most > 0 then
+				a.heldAt, a.holdFor, a.heldFrame = t, most, frame
+				send("Charge", f.char, true, 0, frame)
+				return
+			end
+		end
+	end
+	if f.state == "windup" and frame >= marks.HitStart then
+		setState(f, "active")
+		a.lastFrame = marks.HitStart
+		if a.slot == "Light"]=] } }, { { [=[
 		local window = (P.Window + (tdef.ParryBonus or (tset and tset.ParryBonus) or 0)) * (]=], [=[
 		local window = card("parryFrames", P.Window, target, P.Window + (tdef.ParryBonus or (tset and tset.ParryBonus) or 0), attacker, a) * (]=] }, { [=[
 		local window = ((target.parryFrames or P.Window) + (tdef.ParryBonus or (tset and tset.ParryBonus) or 0)) * (]=], [=[
@@ -6953,9 +7372,117 @@ table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.CombatClient'
 ]=], [=[
 			add += d.dir * ((s - d.last) * reach)
 ]=] }, { [=[
+		act("Light")
+	elseif input.UserInputType == Enum.UserInputType.MouseButton2]=], [=[
+		act("Light", true) -- [ElysiumAbilities]
+	elseif input.UserInputType == Enum.UserInputType.MouseButton2]=] }, { [=[
+UserInputService.InputEnded:Connect(function(input)
+	if input.KeyCode == Enum.KeyCode.F then
+]=], [=[
+UserInputService.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 then remote:FireServer("LightRelease") end -- [ElysiumAbilities]
+	if input.KeyCode == Enum.KeyCode.F then
+]=] }, { [=[
+	if action == "Light" or action == "Skill" then
+		act(action)
+]=], [=[
+	if action == "Light" or action == "Skill" then
+		act(action)
+	elseif action == "LightHold" then -- [ElysiumAbilities]
+		act("Light", true)
+	elseif action == "LightRelease" then
+		remote:FireServer("LightRelease")
+]=] }, { [=[
+handlers.Charge = function(char, holding)
+]=], [=[
+handlers.Charge = function(char, holding, _, at) -- [ElysiumAbilities] at: the frame a card holds the blow at
+]=] }, { [=[
+	if not (p and p.kind == "attack" and p.clip.marks.ChargeAt) or char == player.Character then return end
+	local t = clock()
+	if holding then
+		p.holdAt = p.clip.marks.ChargeAt
+]=], [=[
+	if not (p and p.kind == "attack") then return end
+	if not (at or p.cardHold) and (not p.clip.marks.ChargeAt or char == player.Character) then return end
+	local t = clock()
+	if holding then
+		p.holdAt = at and math.max(at, math.min(frameOf(p, t), p.clip.marks.HitStart - 1)) or p.clip.marks.ChargeAt
+		p.cardHold = at ~= nil
+]=] }, { [=[
 phase == "idle" or phase == "dash")
 ]=], [=[
 (phase == "idle" or phase == "dash") and not char:GetAttribute("NoJump")) -- [ElysiumAbilities]
+]=] } }, either = {  } })
+table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.ControlsClient', hunks = { { [=[
+touchButton("Strike", 140, Vector2.new(-360, -150), function() act("Light") end, nil, true)
+]=], [=[
+touchButton("Strike", 140, Vector2.new(-360, -150), function() act("LightHold") end, function() act("LightRelease") end, true) -- [ElysiumAbilities]
+]=] }, { [=[
+	if k == K.ButtonR1 then
+		act("Light")
+]=], [=[
+	if k == K.ButtonR1 then
+		act("LightHold") -- [ElysiumAbilities]
+]=] }, { [=[
+-- X is also the prompt button:]=], [=[
+UserInputService.InputEnded:Connect(function(input) if input.KeyCode == K.ButtonR1 then act("LightRelease") end end) -- [ElysiumAbilities]
+-- X is also the prompt button:]=] } }, either = {  } })
+table.insert(PATCHES, { path = 'ServerScriptService.LimbService', hunks = { { [=[
+t - st.lastHit >= LIMB.CFG.RegenDelay
+]=], [=[
+t - st.lastHit >= LIMB.CFG.RegenDelay * (char:GetAttribute("WoundCloseMul") or 1) -- [ElysiumAbilities]
+]=] } }, either = {  } })
+table.insert(PATCHES, { path = 'ServerScriptService.GameServer', hunks = { { [=[
+	elseif load > capacity then
+		slow = ITEMS.Carry.Slow
+]=], [=[
+	elseif load > capacity * (char:GetAttribute("CarryGrace") or 1) then -- [ElysiumAbilities]
+		slow = ITEMS.Carry.Slow
+]=] } }, either = {  } })
+table.insert(PATCHES, { path = 'ServerScriptService.EquipmentService', hunks = { { [=[
+	for k, v in pairs(totals(c)) do char:SetAttribute("Gear" .. k, v) end
+]=], [=[
+	for k, v in pairs(totals(c)) do char:SetAttribute("Gear" .. k, v) end
+	local plate = 0 -- [ElysiumAbilities] what the poise cards count
+	for slot, worn in pairs(c.equipment) do
+		local def = worn and DEF[worn.id]
+		if def and def.look and def.look.style == "plate" and slot ~= "Underarmor" then plate += 1 end
+	end
+	char:SetAttribute("WornPlate", plate)
+	char:SetAttribute("BareChest", not c.equipment.Chest and true or nil)
+]=] } }, either = {  } })
+table.insert(PATCHES, { path = 'ReplicatedStorage.Diving.DiveRules', hunks = { { [=[
+	squeezed: number, -- studs too deep
+}
+]=], [=[
+	squeezed: number, -- studs too deep
+	lungs: number?, -- [ElysiumAbilities] a card makes the breath last longer
+}
+]=] }, { [=[
+	local most = math.min(B.Most, B.Full + s.vigor * B.PerVigor)
+]=], [=[
+	local most = math.min(B.Most, B.Full + s.vigor * B.PerVigor) * (s.lungs or 1) -- [ElysiumAbilities]
+]=] } }, either = {  } })
+table.insert(PATCHES, { path = 'ServerScriptService.DiveService', hunks = { { [=[
+	divers[player] = made
+]=], [=[
+	made.rules.lungs = char:GetAttribute("LungsMul") -- [ElysiumAbilities]
+	made.rules.breath = Rules.full(made.rules)
+	divers[player] = made
+]=] }, { [=[
+		local s = d.rules
+		remote:FireClient(player, "state", {
+]=], [=[
+		local s = d.rules
+		s.lungs = d.char:GetAttribute("LungsMul") -- [ElysiumAbilities]
+		remote:FireClient(player, "state", {
+			lungs = s.lungs,
+]=] } }, either = {  } })
+table.insert(PATCHES, { path = 'ReplicatedStorage.Diving.DiveClient', hunks = { { [=[
+a.breath, a.cold, a.greased, a.wort, a.vigor
+]=], [=[
+a.breath, a.cold, a.greased, a.wort, a.vigor
+		rules.lungs = a.lungs -- [ElysiumAbilities]
 ]=] } }, either = {  } })
 table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.ParkourClient', hunks = { { [=[
 	if not climbed then

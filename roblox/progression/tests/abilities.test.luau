@@ -29,7 +29,8 @@ workspace = { Raycast = function(_, from, way) local p = walls and walls(from, f
 local sent = {}
 Instance = { new = function() return { FireClient = function(_, _, k, d) table.insert(sent, { k, d }) end, OnServerEvent = { Connect = function() end } } end }
 local everyone = {}
-local svc = { GetPlayers = function() return everyone end, PlayerRemoving = { Connect = function() end }, Heartbeat = { Connect = function() end }, FindFirstChild = function() return nil end }
+weather = 'Clear'
+local svc = { GetPlayers = function() return everyone end, PlayerRemoving = { Connect = function() end }, Heartbeat = { Connect = function() end }, FindFirstChild = function() return nil end, GetAttribute = function(_, k) return k == 'W_To' and weather or nil end }
 game = { GetService = function() local s s = setmetatable({ WaitForChild = function(_, c) if c == "Skills" or c == "Progression" then return s end return { __mod = c } end }, { __index = svc }) return s end }
 
 local shields = {}
@@ -42,7 +43,7 @@ MODS.LimbService = function() return { isHurt = function() return false end, tre
 MODS.SkillConfig = function() return { SpellXP = { CastShare = 0.05 }, Mastery = { Class = { Dagger = "Light", Sword = "Medium", Greataxe = "Heavy", Fists = "Light" } } } end
 MODS.CardEffects = function()
 	local ills = {}
-	return { ills = ills, has = function() return false end, speed = function(_, v) return v end, damage = function(_, n) return n end, damaged = function() end, hit = function() end, swing = function() end,
+	return { ills = ills, has = function(f, id) return f.cards ~= nil and f.cards[id] == true end, tearFree = function(f, by) if f.cards and f.cards.TearFree then by.hum.Health -= 10 return true end return false end, speed = function(_, v) return v end, damage = function(_, n) return n end, damaged = function() end, hit = function() end, swing = function() end,
 		parried = function() end, dodged = function() end, blocked = function() end, canDodge = function() return true end, canSprint = function() return true end, dodgeCost = function(_, n) return n end,
 		noGuard = function() return false end, pushMul = function() return 1 end, onlyPushed = function() return false end, regen = function() return 1 end, stunFor = function(_, s) return s end,
 		armored = function() return false end, deadly = function() return false end, poise = function(_, n) return n end,
@@ -232,6 +233,40 @@ do
 	a, b = done("MirrorLesson", 0.02) check("Mirror Lesson with nobody to copy costs nothing", a.resolve == 100 and A.readyAt(a).MirrorLesson <= T)
 	a, b = done("Refuse", 0.02) A.stop(a, 1) check("Refuse", a.state ~= "stunned")
 	check("no errors in the single ones", #warned == 0, warned[1])
+end
+---------------------------------------------------------------- the cards of magic
+do
+	local a, b
+	local function with(cards, gap) a, b = pair(gap or 10) a.cards = {} for _, id in ipairs(cards) do a.cards[id] = true end end
+	local function mana() return a.char.attr.Mana end
+	local function price(id, held) local had = mana() cast(a, id, held) run(1.5) A.setReady(a, id, 0) return had - mana() end
+	local E = Deck.ById.EmberBolt.cost
+	with({ "UnfinishedSign" }) check("Unfinished Sign: quick is the full price", near(price("EmberBolt", 0.3), E)) check("then 30% off a full one", near(price("EmberBolt", FULL), E * 0.7)) check("once", near(price("EmberBolt", FULL), E))
+	with({ "SecondSignature" }) cast(a, "EmberBolt") run(1.5) local h = b.hum.Health A.setReady(a, "EmberBolt", 0) cast(a, "EmberBolt") run(1.5) check("Second Signature", near(h - b.hum.Health, (100 - h) * 1.15), h - b.hum.Health)
+	with({ "BorrowTheRain" }) weather = "Rain" local storm = Deck.ById.Fork check("Borrow the Rain", near(price("Fork", 0.3), storm.cost * 0.85)) check("not for fire", near(price("EmberBolt", 0.3), E)) weather = "Clear"
+	with({ "RingOfSigns" }) cast(a, "EmberBolt") run(1.5) check("Ring of Signs: one for each hit", a.char.attr.Signs == 1) a.char.attr.Mana = 100 for i = 1, 5 do A.setReady(a, "EmberBolt", 0) a.char.attr.Mana = 100 b.hum.Health = 100 cast(a, "EmberBolt") run(1.5) end check("five at most", a.char.attr.Signs == 5)
+	a.char.attr.Mana, b.hum.Health = 100, 100 A.setReady(a, "EmberBolt", 0) cast(a, "EmberBolt", FULL) run(1.5) check("a full spell uses them: 20% stronger", near(100 - b.hum.Health, 12 * 1.2), 100 - b.hum.Health) check("and starts anew with its own hit", a.char.attr.Signs == 1) FX.stun(a, 0.5, "stagger") check("a stagger breaks them", a.char.attr.Signs == nil)
+	with({ "TrainOfThought" }) price("EmberBolt", 0.3) price("Fork", 0.3) local had = mana() cast(a, "FirstLink") run(1.5) check("Train of Thought", near(mana(), had - Deck.ById.FirstLink.cost + 20), mana() - had)
+	with({ "WalkingWord" }) a.slots[1] = "EmberBolt" A.hold(a, 1, vec(0, 0, 1)) run(0.4) check("Walking Word", a.char.attr.CastMoveMul == 1)
+	local blood for id in pairs(C.Abilities.Castable) do local x = Deck.ById[id] if x.group == "Blood" and x.magic and x.cost > 0 and x.answer == "R" and (not blood or id < blood) then blood = id end end
+	with({ "PayInRed" }) check("Pay in Red: above 40% it costs mana", price(blood, 0.3) > 0, blood) with({ "PayInRed" }) a.hum.Health = 30 check("below it no mana", price(blood, 0.3) == 0) check("but 5 health", a.hum.Health <= 30 and a.hum.Health >= 25 and a.hum.Health ~= 30, a.hum.Health)
+	with({ "Overdraw" }) a.char.attr.Mana = 5 cast(a, "EmberBolt") run(1.5) check("Overdraw", mana() == 0 and near(a.hum.Health, 100 - (E - 5) / 2), a.hum.Health) with({}) a.char.attr.Mana = 5 cast(a, "EmberBolt") run(1.5) check("not without the card", b.hum.Health == 100 and mana() == 5)
+	with({ "OneSong" }) check("One Song costs 40% less", near(price("EmberBolt", 0.3), E * 0.6)) cast(a, "EmberBolt") run(0.4) check("and waits 30% shorter", near(A.readyAt(a).EmberBolt - T, Deck.ById.EmberBolt.cooldown * 0.7, 0.5)) a.slots[2] = "Fork" A.setReady(a, "EmberBolt", 0) check("only with one spell", not (cast(a, "EmberBolt")))
+	with({ "BurningLow" }) cast(a, "EmberBolt") run(1.5) check("Burning Low above half", near(100 - b.hum.Health, 12 * 0.95)) b.hum.Health, a.char.attr.Mana = 100, 40 A.setReady(a, "EmberBolt", 0) cast(a, "EmberBolt") run(1.5) check("Burning Low", near(100 - b.hum.Health, 12 * 1.15))
+	with({ "ShorterBreath" }) A.setReady(a, "Fork", T + 20) A.setReady(a, "Haymaker", T + 20) local f0, h0 = A.readyAt(a).Fork, A.readyAt(a).Haymaker cast(a, "EmberBolt") run(1.5) check("Shorter Breath", near(A.readyAt(a).Fork, f0 - 1) and A.readyAt(a).Haymaker == h0)
+	with({}) b.cards, b.weapon = { CutTheWord = true }, "Dagger" a.slots[1] = "EmberBolt" A.hold(a, 1, vec(0, 0, 1)) run(0.4) FX.hit(b, a, { kind = "light", atk = { Damage = 1 }, dmgMul = 1 }) A.release(a, vec(0, 0, 1)) run(0.1) check("Cut the Word", near(A.readyAt(a).EmberBolt - T, Deck.ById.EmberBolt.cooldown + 3, 0.6), A.readyAt(a).EmberBolt - T)
+	with({ "BurnItShut" }) a.char.attr.Bleeding = true cast(a, "EmberBolt") run(1) check("Burn It Shut", a.char.attr.Bleeding == nil and a.hum.Health == 95)
+	with({ "LightningInTheHeel" }, 10) cast(a, "Fork") run(1.5) h = b.hum.Health a.dash = {} a.root.CFrame = frame(vec(0, 0, 9)) run(0.2) a.dash = nil run(0.2) check("Lightning in the Heel, once per dash", near(b.hum.Health, h - 8), h - b.hum.Health)
+	with({ "GlassShield" }, 6) cast(a, "Aegis") run(1) a.char.attr.Shield = nil FX.hit(b, a, { kind = "light", atk = { Damage = 1 }, dmgMul = 1 }) check("Glass Shield", b.hum.Health == 90, b.hum.Health) FX.hit(b, a, { kind = "light", atk = { Damage = 1 }, dmgMul = 1 }) check("once", b.hum.Health == 90)
+	with({ "RunningOver" }) run(12) check("Running Over", a.char.attr.Shield == 10, a.char.attr.Shield) with({ "RunningOver" }) a.char.attr.Mana = 90 run(4) check("only at full mana", a.char.attr.Shield == nil)
+	with({ "RunningOver" }) a.char.attr.Shield = 20 run(3) check("never over another shield", a.char.attr.Shield == 20)
+	with({ "FireWithFire" }) b.slots[1] = "EmberBolt" cast(a, "EmberBolt", 0.3) a.char.attr.Mana = 50 A.hold(b, 1, vec(0, 0, -1)) run(0.1) A.release(b, vec(0, 0, -1)) run(2) local spared = a.hum.Health == 100 or b.hum.Health == 100 check("Fire with Fire: both vanish", a.hum.Health == 100 and b.hum.Health == 100 and spared, a.hum.Health .. " " .. b.hum.Health) check("yours comes back", near(mana(), 50 + E), mana())
+	with({ "StruckTwice" }) local c = man(vec(7, 0, 10)) cast(a, "HangingBolt") run(2.5) check("Struck Twice", near(100 - c.hum.Health, (100 - b.hum.Health) / 2) and c.hum.Health < 100, c.hum.Health)
+	with({ "SteadyLight", "CleanLight" }, 5) c = man(vec(0, 0, 9)) b.friend, c.friend, b.hum.Health, c.hum.Health, b.char.attr.Bleeding, c.char.attr.Burning = true, true, 50, 50, true, true cast(a, "Mend") run(1) check("Steady Light", near(b.hum.Health, 64) and near(c.hum.Health, 55.6), b.hum.Health .. " " .. c.hum.Health) check("Clean Light", b.char.attr.Bleeding == nil and c.char.attr.Burning == nil)
+	local sea for id, d in pairs(D) do if Deck.ById[id].group == "Sea" and Deck.ById[id].magic and d.push and d.s and (not sea or id < sea) then sea = id end end
+	with({ "Undertow" }, 8) cast(a, sea, FULL) run(2) check("Undertow (" .. sea .. ")", b.root.Position.Z < 8, b.root.Position.Z)
+	with({ "OffYourFeet" }, 10) A.pull({ f = a, def = Deck.ById[sea], id = sea }, b, 4) check("Off Your Feet", not H.canDodge(b) and b.char.attr.NoJump) run(0.7) check("half a second", H.canDodge(b) and not b.char.attr.NoJump)
+	check("no errors in the cards of magic", #warned == 0, warned[1])
 end
 -- what the players are told is what works
 local listed = 0

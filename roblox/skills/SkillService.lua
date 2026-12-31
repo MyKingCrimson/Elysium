@@ -332,7 +332,10 @@ function S.outgoing(attacker, target, amount, atk)
 end
 
 function S.poiseMul(char)
-	return char and char:GetAttribute("SkillPoiseMul") or 1
+	if not char then return 1 end
+	local mul = char:GetAttribute("SkillPoiseMul") or 1
+	local more = (char:GetAttribute("PlatePoise") or 0) * (char:GetAttribute("WornPlate") or 0) + (char:GetAttribute("BareChest") and char:GetAttribute("BarePoise") or 0) -- [ElysiumCards]
+	return more > 0 and 1 / (1 / mul + more / 100) or mul
 end
 
 ---------------------------------------------------------------------------

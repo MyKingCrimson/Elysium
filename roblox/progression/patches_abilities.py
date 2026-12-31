@@ -106,7 +106,47 @@ OTHERS = [
         # an ability can make a dodge shorter; the server moves the same share
         ('		local def = d.def\n		local frame = (t - d.t0) * FPS\n', '		local def = d.def\n		local reach = def.dist * (char:GetAttribute("Heavier") and 0.75 or 1)' + A + '\n		local frame = (t - d.t0) * FPS\n'),
         ('			add += d.dir * ((s - d.last) * def.dist)\n', '			add += d.dir * ((s - d.last) * reach)\n'),
+        # a blow that a card lets wait: the key is told to the server, and everyone sees the weapon stop
+        ('		act("Light")\n	elseif input.UserInputType == Enum.UserInputType.MouseButton2', '		act("Light", true)' + A + '\n	elseif input.UserInputType == Enum.UserInputType.MouseButton2'),
+        ('UserInputService.InputEnded:Connect(function(input)\n	if input.KeyCode == Enum.KeyCode.F then\n', 'UserInputService.InputEnded:Connect(function(input)\n	if input.UserInputType == Enum.UserInputType.MouseButton1 then remote:FireServer("LightRelease") end' + A + '\n	if input.KeyCode == Enum.KeyCode.F then\n'),
+        ('	if action == "Light" or action == "Skill" then\n		act(action)\n', '	if action == "Light" or action == "Skill" then\n		act(action)\n	elseif action == "LightHold" then' + A + '\n		act("Light", true)\n	elseif action == "LightRelease" then\n		remote:FireServer("LightRelease")\n'),
+        ('handlers.Charge = function(char, holding)\n', 'handlers.Charge = function(char, holding, _, at)' + A + ' at: the frame a card holds the blow at\n'),
+        ('	if not (p and p.kind == "attack" and p.clip.marks.ChargeAt) or char == player.Character then return end\n	local t = clock()\n	if holding then\n		p.holdAt = p.clip.marks.ChargeAt\n',
+         '	if not (p and p.kind == "attack") then return end\n	if not (at or p.cardHold) and (not p.clip.marks.ChargeAt or char == player.Character) then return end\n	local t = clock()\n	if holding then\n		p.holdAt = at and math.max(at, math.min(frameOf(p, t), p.clip.marks.HitStart - 1)) or p.clip.marks.ChargeAt\n		p.cardHold = at ~= nil\n'),
         ('phase == "idle" or phase == "dash")\n', '(phase == "idle" or phase == "dash") and not char:GetAttribute("NoJump"))' + A + '\n'),
+    ]),
+    (SPS + 'ControlsClient', [
+        ('touchButton("Strike", 140, Vector2.new(-360, -150), function() act("Light") end, nil, true)\n', 'touchButton("Strike", 140, Vector2.new(-360, -150), function() act("LightHold") end, function() act("LightRelease") end, true)' + A + '\n'),
+        ('	if k == K.ButtonR1 then\n		act("Light")\n', '	if k == K.ButtonR1 then\n		act("LightHold")' + A + '\n'),
+        ('-- X is also the prompt button:', 'UserInputService.InputEnded:Connect(function(input) if input.KeyCode == K.ButtonR1 then act("LightRelease") end end)' + A + '\n-- X is also the prompt button:'),
+    ]),
+    (SSS + 'LimbService', [
+        ('t - st.lastHit >= LIMB.CFG.RegenDelay\n', 't - st.lastHit >= LIMB.CFG.RegenDelay * (char:GetAttribute("WoundCloseMul") or 1)' + A + '\n'),
+    ]),
+    (SSS + 'GameServer', [
+        ('	elseif load > capacity then\n		slow = ITEMS.Carry.Slow\n', '	elseif load > capacity * (char:GetAttribute("CarryGrace") or 1) then' + A + '\n		slow = ITEMS.Carry.Slow\n'),
+    ]),
+    (SSS + 'EquipmentService', [
+        ('	for k, v in pairs(totals(c)) do char:SetAttribute("Gear" .. k, v) end\n', '''	for k, v in pairs(totals(c)) do char:SetAttribute("Gear" .. k, v) end
+	local plate = 0''' + A + ''' what the poise cards count
+	for slot, worn in pairs(c.equipment) do
+		local def = worn and DEF[worn.id]
+		if def and def.look and def.look.style == "plate" and slot ~= "Underarmor" then plate += 1 end
+	end
+	char:SetAttribute("WornPlate", plate)
+	char:SetAttribute("BareChest", not c.equipment.Chest and true or nil)
+'''),
+    ]),
+    (RS + 'Diving.DiveRules', [
+        ('	squeezed: number, -- studs too deep\n}\n', '	squeezed: number, -- studs too deep\n	lungs: number?,' + A + ' a card makes the breath last longer\n}\n'),
+        ('	local most = math.min(B.Most, B.Full + s.vigor * B.PerVigor)\n', '	local most = math.min(B.Most, B.Full + s.vigor * B.PerVigor) * (s.lungs or 1)' + A + '\n'),
+    ]),
+    (SSS + 'DiveService', [
+        ('	divers[player] = made\n', '	made.rules.lungs = char:GetAttribute("LungsMul")' + A + '\n	made.rules.breath = Rules.full(made.rules)\n	divers[player] = made\n'),
+        ('		local s = d.rules\n		remote:FireClient(player, "state", {\n', '		local s = d.rules\n		s.lungs = d.char:GetAttribute("LungsMul")' + A + '\n		remote:FireClient(player, "state", {\n			lungs = s.lungs,\n'),
+    ]),
+    (RS + 'Diving.DiveClient', [
+        ('a.breath, a.cold, a.greased, a.wort, a.vigor\n', 'a.breath, a.cold, a.greased, a.wort, a.vigor\n		rules.lungs = a.lungs' + A + '\n'),
     ]),
     (SPS + 'ParkourClient', [
         ('	if not climbed then\n		local hit = ray(pos, look * CFG.Climb.Reach)\n', '	if not climbed and not (char and char:GetAttribute("Heavier")) then' + A + '\n		local hit = ray(pos, look * CFG.Climb.Reach)\n'),

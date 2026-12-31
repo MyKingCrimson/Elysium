@@ -100,7 +100,16 @@ return function(A)
 	----------------------------------------------------------------- STORM
 	D.HangingBolt = { now = true, pick = true, r = 45, act = function(c)
 		local at = c.target and c.target.root.Position or A.ground(c.f, c.dir, 45)
-		local function fall(where) strikeAt(c, where, 3.5, 0.6, { damage = c.def.damage, poise = c.def.poise }) end
+		local function fall(where)
+			strikeAt(c, where, 3.5, 0.6, { damage = c.def.damage, poise = c.def.poise })
+			if not A.card(c.f, "StruckTwice") then return end
+			local best, far = nil, 10
+			for _, g in ipairs(A.near(c.f, where, 10)) do
+				local off = (g.root.Position - where).Magnitude
+				if off > 5 and off <= far then best, far = g, off end
+			end
+			if best then strikeAt(c, best.root.Position, 2, 0.6, { damage = c.def.damage / 2, poise = c.def.poise / 2 }) end
+		end
 		if not c.full then return A.later(0.4, function() fall(at) end) end
 		local z
 		z = A.zone(c, { at = at, radius = 3, time = 6, wait = 0.4, every = 0.1, each = function()
@@ -189,6 +198,18 @@ return function(A)
 		local g = A.aimed(c.f, c.dir, 28, 0.8, "friend") or c.f
 		A.heal(c, g, c.full and 22 or 14)
 		A.mendLimbs(c.f, g, c.full and 60 or 35)
+		local healed = { g }
+		if A.card(c.f, "SteadyLight") then
+			for _, x in ipairs(A.friends(c.f, 40)) do
+				if x ~= g and x ~= c.f and (x.root.Position - g.root.Position).Magnitude <= 10 then
+					A.heal(c, x, (c.full and 22 or 14) * 0.4)
+					A.mendLimbs(c.f, x, (c.full and 60 or 35) * 0.4)
+					table.insert(healed, x)
+					break
+				end
+			end
+		end
+		if A.card(c.f, "CleanLight") then for _, x in ipairs(healed) do A.stanch(x) A.douse(x) end end
 	end }
 	D.FirstLink = { s = "bolt", r = 35, thrown = true, hit = function(c, g) A.mod(g, "Chained", 2, { bad = true, by = c.f, chained = true }) A.slow(c, g, c.full and 0.35 or 0.2, 2) end }
 	D.StandHere = { act = function(c)

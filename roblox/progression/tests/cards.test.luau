@@ -38,6 +38,7 @@ local FX = {
 	knockdown = function(f) did.knockdown = f end, push = function(f, _, d) did.push = did.push or {} did.push[f] = d end,
 	damagePoise = function(f, n) f.poise = math.max(0, f.poise - n) end,
 	hurt = function(f, n) f.hum.Health -= n end, finish = function(f, by) f.state = "downed" did.finish = f M.beaten(f, by) end,
+	rise = function(f) if f.state ~= 'knockdown' or f.early then return false end f.state = 'getup' return true end,
 	speed = function(f) did.speed = f end, say = function(_, w) did.say = w end,
 }
 M.bind(FX)
@@ -173,6 +174,42 @@ do
 	a, b = pair("Sword", { "NoGuard" }, "Sword") check("No Guard", near(strike(a, b), 11.5) and M.noGuard(a) and M.dodgeCost(a, 20) == 10 and M.parryFrames(a, 8) == 13) check("never more than 15 frames", M.parryFrames(a, 12) == 15)
 	a, b = pair("Sword", { "ColdShoulder" }, "Sword") check("Cold Shoulder", near(M.stunFor(a, 1, "stagger"), 0.7))
 end
+-- the second group
+do
+	-- held blows
+	local a, b = pair("Dagger", { "WrongBeat" }, "Sword", { "NeverRushed" })
+	local set = { Chain = 4 }
+	a.chain = 1 local s1 = swing(a, "light", { set = set }) check("Wrong Beat not on the first blow", M.hold(a, s1, true) == 0)
+	a.chain = 3 local s3 = swing(a, "light", { set = set }) check("Wrong Beat needs the pause", M.hold(a, s3, false) == 0) check("Wrong Beat", M.hold(a, s3, true) == 0.25 and a.resolve == 45) a.chain = 4 local s4 = swing(a, "light", { set = set }) check("once per chain", M.hold(a, s4, true) == 0)
+	M.parried(b, a, s3) check("Never Rushed", b.resolve == 70 and a.resolve == 30) M.parried(b, a, s4) check("Never Rushed only for held blows", b.resolve == 70)
+	a.chain = 1 swing(a, "light", { set = set }) a.chain = 3 check("again in the next chain", M.hold(a, swing(a, "light", { set = set }), true) == 0.25)
+	a, b = pair("Sword", { "LastWord" }, "Sword") a.chain = 3 check("Last Word: only the last", M.hold(a, swing(a, "light", { set = set }), true) == 0) a.chain = 4 local last = swing(a, "finisher", { set = set }) check("Last Word", M.hold(a, last, false) == 0.25 and a.resolve == 50 and M.poise(b, 10, a, last) == 12)
+	a, b = pair("Fists", { "WaitForIt" }, "Sword") local hay = swing(a, "heavy", { slot = "Heavy" }) check("Wait for It", M.hold(a, hay, false) == 0.25 and a.resolve == 45) check("not a heavy that can be charged", M.hold(a, swing(a, "heavy", { slot = "Heavy", canCharge = true }), false) == 0) a.resolve = 4 check("not without stamina", M.hold(a, swing(a, "heavy", { slot = "Heavy" }), false) == 0)
+	check("nobody holds without a card", M.hold(b, swing(b, "heavy", { slot = "Heavy" }), true) == 0)
+	-- from the ground
+	a, b = pair("Sword", { "KipUp" }, "Sword") a.state = "knockdown" a.early = true check("not while still falling", not M.rise(a, "Dodge") and a.resolve == 50) a.early = nil check("Kip-up is the dodge key", not M.rise(a, "Light")) check("Kip-up", M.rise(a, "Dodge") and a.resolve == 30)
+	a, b = pair("Sword", { "BackOnYourFeet" }, "Sword") M.damaged(a, b, 100, 90) a.state = "knockdown" check("Back on Your Feet", M.rise(a, "Light") and b.hum.Health == 95 and did.push[b] == 6)
+	-- poise and blows
+	a, b = pair("Sword", { "ThreeGoodCuts" }, "Sword") strike(a, b) strike(a, b, "heavy") check("two are not three", b.poise == 100) T += 11 strike(a, b, "spell") check("within ten seconds", b.poise == 100) strike(a, b) strike(a, b, "heavy") check("Three Good Cuts", b.poise == 85)
+	a, b = pair("Greataxe", { "BellRinger" }, "Sword") strike(a, b, "heavy", { charge = 0.5 }) check("Bell Ringer needs a full charge", b.char.attr.Deaf == nil) strike(a, b, "heavy", { charge = 1 }) check("Bell Ringer", b.char.attr.Deaf and near(M.regen(b), 0.8)) T += 5 M.tick(b) check("Bell Ringer ends", b.char.attr.Deaf == nil and M.regen(b) == 1)
+	a, b = pair("Sword", { "FractureLine" }, "Sword") M.damaged(b, a, 100, 90) M.tick(a) T += 9 M.damaged(b, a, 90, 85) M.tick(a) check("Fracture Line after 10 s", b.char.attr.WeakPoint == nil) T += 1 M.tick(a) check("the weak point shows", b.char.attr.WeakPoint) strike(a, b, "heavy") check("Fracture Line", b.poise == 60 and b.char.attr.WeakPoint == nil) T += 1 M.tick(a) check("once per enemy", b.char.attr.WeakPoint == nil)
+	a, b = pair("Sword", { "FractureLine" }, "Sword") M.damaged(b, a, 100, 90) T += 10 M.tick(a) T += 10 M.tick(a) check("it goes when the fight is over", b.char.attr.WeakPoint == nil)
+	-- standing firm
+	a, b = pair("Sword", { "HeartOfTheMountain" }, "Sword") M.tick(a) T += 0.9 check("Heart of the Mountain needs a second", M.stunFor(a, 1, "stagger") == 1) T += 0.1 check("Heart of the Mountain", M.stunFor(a, 1, "stagger") == 0 and M.pushMul(a) == 0 and M.onlyPushed(a, vec(0, 0, 1)) and not did.push) check("a parry still opens you", M.stunFor(a, 1, "parried") == 1) swing(a) a.atk = nil check("until you attack", M.pushMul(a) == 1)
+	a, b = pair("Sword", { "ItSaidNo" }, "Sword") check("It Said No", M.stunFor(a, 1, "stagger") == 0 and M.stunFor(a, 1, "stagger") == 1 and not M.onlyPushed(a, vec(0, 0, 1))) T += 13 check("in every fight", M.onlyPushed(a, vec(0, 0, 1)))
+	a, b = pair("Sword", { "WhatTheTideOwes" }, "Sword") local far = man("Sword", {}, vec(16)) check("What the Tide Owes", M.deadly(a, b) and a.hum.Health == 1 and did.push[b] and not did.push[far]) check("once per fight", not M.deadly(a, b))
+	a, b = pair("Sword", { "TearFree" }, "Sword") check("Tear Free", M.tearFree(a, b) and b.hum.Health == 90) check("once per fight", not M.tearFree(a, b))
+	-- burning
+	local function burnt(f, n) for _ = 1, n do T += 1.01 M.tick(f) end return 100 - f.hum.Health end
+	a, b = pair("Sword", {}, "Sword", { "SlowBlood" }) M.burn(b, a, "Burning", 6, 6) check("Slow Blood", near(burnt(b, 8), 3)) M.burn(b, a, "Bleeding", 6, 6) check("not for bleeding", near(burnt(b, 8), 9))
+	a, b = pair("Sword", { "Kindling" }, "Sword") b.sprinting = true M.burn(b, a, "Burning", 8, 4) check("Kindling", near(burnt(b, 5), 10)) a, b = pair("Sword", { "Kindling" }, "Sword") M.burn(b, a, "Burning", 8, 4) check("only while they run", near(burnt(b, 5), 8))
+	a, b = pair("Sword", { "SpreadingFire" }, "Sword") local c, away = man("Sword", {}, vec(5)), man("Sword", {}, vec(20)) M.burn(b, a, "Burning", 8, 4) burnt(b, 1) M.beaten(b, a) check("Spreading Fire", c.char.attr.Burning and not away.char.attr.Burning) check("with what was left", near(burnt(c, 5), 6))
+end
+-- abilities.test.luau tries the cards of magic
+for _, id in ipairs({ "SteadyLight", "CleanLight", "Undertow", "OffYourFeet", "StruckTwice", "FireWithFire", "BorrowTheRain", "GlassShield", "UnfinishedSign", "SecondSignature", "RingOfSigns", "RunningOver", "TrainOfThought", "WalkingWord",
+	"PayInRed", "Overdraw", "OneSong", "BurningLow", "ShorterBreath", "CutTheWord", "LightningInTheHeel", "BurnItShut" }) do tried[id] = true end
+-- numbers read by the live scripts: wounds, load, breath, poise
+for _, id in ipairs({ "WalkItOff", "TravellersPack", "DeepLungs", "IronMantle", "BareChest" }) do tried[id] = true end
 -- kept elsewhere: Clear Mind (SpellService), Light Purse (ProgressionService)
 tried.ClearMind, tried.LightPurse = true, true
 for id in pairs(Config.Perks.Working) do check(id .. " is marked Working and tested", tried[id] and Deck.ById[id] ~= nil) end
