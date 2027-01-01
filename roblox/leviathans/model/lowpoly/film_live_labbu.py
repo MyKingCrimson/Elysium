@@ -4,7 +4,7 @@ SC_,K=sys.argv[1],float(sys.argv[2]); ONLY=eval(sys.argv[3]) if len(sys.argv)>3 
 from live_labbu import run,joint,Z,H; V=lambda *a:np.array(a,float); M='if f==0 then a:stage("measure",t) end '; S0='if f==0 then a:stage("hunt",t) end '; W=lambda id,at,wind,z=-700:f'if f==60*{at} then a:windup("{id}",0,{z},{wind},t) end'
 SIDE=((50,-58,13.),(3,0,5.),37); DECK=((43,-7.,4.4),(0,1.,8.5),22); HIGH=((52,-52,31.),(2,0,1.),36)
 SC=dict(
- rise=dict(t=[2.6,3.4,4.2,5.2,6.4,9.],ev=M,cam=SIDE),
+ rise=dict(t=[3.95,4.2,4.6,5.2,6.4,9.],ev=M,cam=SIDE),
  time=dict(t=[9,17,23,27,31,37],ev=M+'if f==60*33 then a:stage("hunt",t) end',cam=HIGH),
  warning=dict(t=[17.3,21.0,17.1],cam=DECK),
  stones=dict(t=[14.8,17.2,17.62,17.8,18.1,19.4],ev=S0+W('stones',15,2.8,0),cam=SIDE),
@@ -26,7 +26,7 @@ for i,(t,mode,D) in enumerate(R):
         P,N=pose.bend(Z[p],D); me=o.data; me.vertices.foreach_set('co',(P/30).astype('f').ravel()); me.normals_split_custom_set_from_vertices(N.tolist()); me.update(); o.hide_render=bool(P[:,2].max()<-60)
     deep=float(-(D['Mouth']@np.r_[0,0,0,1])[2]/30); S=[]; b=[joint(D,n) for n,_ in N_]
     for q in b:
-        if q[2]>-9: S.append((q[0]*1.02,q[1]*1.02,3.9,3.9,4.5))
+        if q[2]>-9: S.append((q[0]*1.02,q[1]*1.02,3.9,3.9,4.5 if SC_ not in('time','rise') else 1.2))
     at={'feeler':(23.3,0.)}.get(SC_,(0.,0.)); u=t-HIT; wide=0. if SC_=='feeler' else 15.; big=1. if SC_=='feeler' else 1.5; wave=[]
     if 0<=u<3: wave=[(*at,wide+5+13*u,1.*math.exp(-u*.45))]+([] if wide else [(*at,1+13*u,-.6*math.exp(-u*.55))])
     c=dict(C0); hole=2.3*ss_(15,19,t)*(1-ss_(21.4,22.2,t)) if SC_=='drink' or SC_=='warning' and i==1 else 0.
@@ -34,7 +34,7 @@ for i,(t,mode,D) in enumerate(R):
     sea.set(t,wave+[(x,y,2.,.35) for x,y,*_ in S]); c['surf']=S; c['t']=t; c['rs']=1000+i
     for o in DEEP: o.data.energy=9000*(.25+.75*ss_(7,3,deep))
     dr=[]
-    if SC_=='rise': dr=[(0,.5,2200,lambda q,x=x,y=y:(x,y),3.6,6.,2.4,.08) for (x,y,*_),q in zip(S,b)]; sp.set(*film.Drops(dr).at(.5)) if dr else None
+    if SC_=='rise' and t<5.5: dr=[(0,.5,7000,lambda q,x=x,y=y:(x,y),3.9,4.5,1.6,.045) for (x,y,*_),q in zip(S,b)]; sp.set(*film.Drops(dr).at(.5)) if dr else None
     elif 0<=u<2.4 and SC_=='feeler': sp.set(*film.Drops([(0,.30,40000,lambda q:at,.9,20.,2.4,.10),(.02,.3,40000,lambda q:at,2.6,15.,3.8,.09),(.05,.35,25000,lambda q:at,5.,6.,11.,.07)],seed=5).at(.12+u))
     elif 0<=u<2.4: sp.set(*film.Drops([(0,.3,90000,lambda q:at,18.5,9.,2.2,.085),(.02,.35,90000,lambda q:at,19.5,15.,3.4,.08),(.05,.4,50000,lambda q:at,20.5,5.,9.,.07)],seed=5).at(.12+u))
     elif sp.o: bpy.data.meshes.remove(sp.o.data); sp.o=None
