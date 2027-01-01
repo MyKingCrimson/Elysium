@@ -28,7 +28,7 @@ Meshes that carry get their new collision through `AssetService:CreateMeshPartAs
 - pocket under the fishing bay at (324, -2586): one unseen block
 - trough between the last house and Vessina's town wall at (-5991, 1121): two pieces of ground; only after Vessina's repair
 - (-5430, 4895) is the second mouth of the amethyst mine and stays open; do not lay ground there
-- the small closed pocket at (1473, 329, -6301) lies inside the sealed cave and is not reachable from outside
+- after it, a walk of 800 x 800 studs round the mine finds 803 places of 648,096 without a way out on foot, all small steep slopes climbing solves; the closed pocket at (1473, 329, -6301) is no longer reached
 
 ## Places of Amaria's corrupted (`install_amaria_places.lua`)
 
