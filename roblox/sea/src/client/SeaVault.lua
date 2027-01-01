@@ -129,7 +129,7 @@ function SeaVault.step(self: any, dt: number, eye: Vector3, look: Vector3, still
 			slot.full = math.min(slot.full + dt * M.Ease, 1)
 		end
 		local i = slot.light
-		local full = if i then slot.full * self.roof.glow(i, now) else 0
+		local full = if i and lights[i].size > 0 then slot.full * self.roof.glow(i, now) else 0
 		for piece = 1, M.Pieces do
 			local k = ((n - 1) * M.Pieces + piece) * 4 - 3
 			if i and full > 0 then

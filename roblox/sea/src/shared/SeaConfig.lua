@@ -293,10 +293,13 @@ Config.Heart = {
 -- The surface Sunless Sea is pitch black at every hour. From and Full = share of its region at the eye where that begins and is whole, Left = what stays of red, green and blue,
 -- Neon = how black it must be to go back to the engine's light, and to leave it (SeaRender).
 -- On = false until the sky over it is dark as well (the roof of ash comes with the burning oil): black water under a bright day would look broken.
-Config.Dark = { On = false, From = 0.45, Full = 0.9, Left = { 0.03, 0.04, 0.055 }, Neon = { 0.85, 0.95 } }
+Config.Dark = { On = false, From = 0.45, Full = 0.9, Left = { 0.03, 0.04, 0.055 }, Neon = { 0.85, 0.95 }, Pale = 0.88 }
 
 -- Burning whale oil on the water (SeaRender.shine). Light = its colour, Pale = how far the water's own colour is washed out under it, Gain and Sheen = how much of it dark water throws back.
 Config.Fire = { Light = { 1, 0.13, 0.035 }, Pale = 0.85, Gain = 1.5, Sheen = 0.02 }
+
+-- A ship's lanterns on the black water (SeaRender.lanterns). Light = washed-out amber, Reach = studs, Near and Count = which are painted, Water and Foam = how much of it each throws back.
+Config.Lantern = { Light = { 1, 0.56, 0.27 }, Reach = 60, Near = 260, Count = 8, Water = 0.2, Foam = 0.9 }
 
 -- Looking into the water (SeaClear). The water's own colour comes first; what is below is only hinted at.
 -- Rings = how many of the finest rings let the eye through, per quality level (each ring doubles the 128 studs of the first),

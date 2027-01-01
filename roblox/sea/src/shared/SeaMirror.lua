@@ -26,7 +26,7 @@ function SeaMirror.choose(lights: { Light }, ex: number, ey: number, ez: number,
 	local list: { number }, worth: { [number]: number } = {}, {}
 	for i, light in lights do
 		local x, z, d = SeaMirror.spot(light, ex, ey, ez, still)
-		if d > M.From and d < M.To and ((x - ex) * lookX + (z - ez) * lookZ) > d * M.Ahead then
+		if light.size > 0 and d > M.From and d < M.To and ((x - ex) * lookX + (z - ez) * lookZ) > d * M.Ahead then
 			worth[i] = light.size * (0.4 + 0.6 * d / sqrt(d * d + (ey - still) ^ 2))
 			table.insert(list, i)
 		end

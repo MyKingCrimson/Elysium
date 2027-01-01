@@ -167,7 +167,7 @@ function SeaSurface.new(layout: Layout, palette: Palette, water: any?)
 		alpha = table.create(count, 1), shelf = zeros(), shut = zeros(), window = nil :: number?, under = { 0, 0, 0 }, below = {} :: { any }, night = 0, still = 0, -- how closed the water is, how near its floor, how much a whirlpool closes it, the dark behind it; set by the client: half the width of the clear water, what swims below, the dark hours, the height of still water
 		clear = zeros(), low = zeros(), time = 0, -- how much the floor shows, how deep in a trough, the moment worked out
 		air = nil :: any, eye = nil :: { number }?, -- set by the client: SeaLight.air() and the camera's place
-		dark = 0, left = { 1, 1, 1 }, shine = nil :: ((number, number, number, number, number, number) -> (number, number))?, flare = zeros(), -- set by the client: how black it is here, what that leaves of each colour, the firelight (SeaRender.shine); flare = its strength on the foam
+		dark = 0, left = { 1, 1, 1 }, shine = nil :: ((number, number, number, number, number, number) -> (number, number))?, flare = zeros(), gleam = zeros(), lanterns = {} :: { any }, ash = 0, -- set by the client: how black it is here, what that leaves of each colour, the firelight (SeaRender.shine); flare = its strength on the foam
 		foam = zeros(), light = zeros(), up = zeros(), -- up: what raise added at each corner
 	}, SeaSurface)
 end
@@ -527,7 +527,7 @@ function SeaSurface.slope(self: any, a: number, z1: number)
 	self:shade(a, z1)
 end
 
-local CLEARING, FIRE = Config.Clear, Config.Fire
+local CLEARING, FIRE, LAMP = Config.Clear, Config.Fire, Config.Lantern
 
 -- Beside a hull the water is closed: 1 at her planks, 0 where it is as clear as anywhere.
 local function besideHull(ships: { any }, x: number, z: number): number
@@ -590,6 +590,7 @@ function SeaSurface.shade(self: any, a: number, z1: number)
 	local ships, shine, flare = self.ships, self.shine, self.flare
 	local SUNK = self.water.sunk
 	local kr, kg, kb = self.left[1], self.left[2], self.left[3]
+	local ash, black, lanterns, gleam = self.ash, self.dark, self.lanterns, self.gleam
 	for i = a, z1 do
 		if Y[i] == SUNK then
 			continue
@@ -602,7 +603,7 @@ function SeaSurface.shade(self: any, a: number, z1: number)
 			local k = 0.35 + 0.4 * thin[i]
 			alpha[i] = if window and max(math.abs(gx[i]), math.abs(gz[i])) < window * 0.95 then CLEARING.FromBelow else 1
 			R[i], G[i], B[i] = (WR[i] + (look[10] - WR[i]) * k) * kr, (WG[i] + (look[11] - WG[i]) * k) * kg, (WB[i] + (look[12] - WB[i]) * k) * kb
-			flare[i] = 0
+			flare[i], gleam[i] = 0, 0
 			continue
 		end
 		vx, vy, vz = vx / m, vy / m, vz / m
@@ -688,6 +689,10 @@ function SeaSurface.shade(self: any, a: number, z1: number)
 			r, g, b = r / top, g / top, b / top
 		end
 		r, g, b = r * kr, g * kg, b * kb
+		if ash > 0 then
+			local mean = (r + g + b) / 3
+			r, g, b = r + (mean - r) * ash, g + (mean - g) * ash, b + (mean - b) * ash
+		end
 		if shine then
 			-- firelight falls on the water's own colour, washed out: red on blue would stay black. What it adds closes the clear water just enough to carry it
 			local water, lace = shine(X[i], Y[i], Z[i], NX[i], NY[i], NZ[i])
@@ -701,6 +706,20 @@ function SeaSurface.shade(self: any, a: number, z1: number)
 				local shown = max(a, min(max(fr, fg, fb), 1))
 				r, g, b, a = min((r * a + fr) / shown, 1), min((g * a + fg) / shown, 1), min((b * a + fb) / shown, 1), shown
 			end
+		end
+		local warm = 0
+		for _, l in lanterns do
+			local lx, ly, lz = l.x - X[i], l.y - Y[i], l.z - Z[i]
+			local d = sqrt(lx * lx + ly * ly + lz * lz) + 1e-6
+			if d < LAMP.Reach then
+				warm += (1 - d / LAMP.Reach) ^ 2 * max((NX[i] * lx + NY[i] * ly + NZ[i] * lz) / d, 0) * black
+			end
+		end
+		gleam[i] = warm * LAMP.Foam
+		if warm > 0 then
+			local L, k = LAMP.Light, warm * LAMP.Water
+			local shown = max(a, min(L[1] * k, 1))
+			r, g, b, a = min((r * a + L[1] * k) / shown, 1), min((g * a + L[2] * k) / shown, 1), min((b * a + L[3] * k) / shown, 1), shown
 		end
 		alpha[i], R[i], G[i], B[i] = a, r, g, b
 	end

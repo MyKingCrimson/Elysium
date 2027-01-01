@@ -564,6 +564,16 @@ return function(mods: { [string]: (any) -> any }, theme: (any) -> any, real: any
 			local _, _, _, r, g, b = render.at(x, z)
 			assert(water().Material == neon, "not Neon in the dark")
 			assert(math.max(r, g, b) < 0.06, `not black: {r} {g} {b}`)
+			render.lanterns("ships", { { x = x, y = render.at(x, z) + 12, z = z } })
+			run(60)
+			local _, _, _, lr, lg, lb = render.at(x, z)
+			assert(lr > r + 0.05 and lr < 0.35 and lr > lg and lg > lb, `a lantern gives no warm light: {lr} {lg} {lb}`)
+			local _, _, _, off = render.at(x + 90, z)
+			assert(off < 0.06, "a lantern reaches too far")
+			render.lanterns("ships", nil)
+			run(60)
+			local _, _, _, out = render.at(x, z)
+			assert(out < 0.06, "the lantern is out and its light still there")
 			local calls = 0
 			render.shine(function(px, py, pz)
 				calls += 1
