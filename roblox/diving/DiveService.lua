@@ -268,7 +268,7 @@ local function swim(player: Player, dt: number, now: number)
 	d.pool = pool ~= nil or below
 	if pool and not d.human.Sit then
 		surface = pool
-	elseif not d.human.Sit and p.Y < SeaConfig.Look.Reach and Sea.covers(p.X, p.Z) then -- false in a dry mine
+	elseif not d.human.Sit and p.Y < SeaConfig.Look.Reach and Sea.covers(p.X, p.Z) then -- [ElysiumBelow] false in a dry mine
 		surface = Sea.height(p.X, p.Z, now)
 	end
 	local feet = p.Y - d.root.Size.Y / 2 - d.human.HipHeight

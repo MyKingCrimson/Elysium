@@ -456,7 +456,7 @@ function Client.step(dt: number)
 	end
 	local p = root.Position
 	Sea.into(player, p)
-	if not Sea.covers(p.X, p.Z) then -- nor in a dry mine
+	if not Sea.covers(p.X, p.Z) then -- [ElysiumMines] false in a dry mine as well
 		leave()
 		Edge.air(dt, nil, 0, 0)
 		feel(dt, p, Vector3.yAxis, false)
