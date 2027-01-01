@@ -19,9 +19,11 @@ if module then
 	end
 end
 
-local KIND = { add = "Ink", perfect = "Verdigris", luck = "Verdigris", mult = "Tide", crit = "Masterwork", miss = "Alarm", soft = "InkSoft" }
+-- the design system keeps green and blue for bars: whatever can be read is ink, a masterwork rose, trouble amber
+local KIND = { crit = "Masterwork", miss = "Alarm", soft = "InkSoft" }
+local SHARED = { crit = "crit", miss = "miss", soft = "good" } -- the same in CraftJuice's words
 function J.color(kind: string?): Color3
-	return UI.Color[KIND[kind or "add"] or "Ink"] or Color3.fromHex("#D9837B") -- the rose of a masterwork
+	return UI.Color[KIND[kind or ""] or "Ink"] or Color3.fromHex("#D9837B") -- the rose of a masterwork
 end
 local function still(): boolean return UI.Settings.ReducedMotion == true end
 
@@ -38,7 +40,7 @@ function J.sound(name: string, speed: number?, volume: number?)
 end
 
 function J.word(at: Vector3, text: string, kind: string)
-	if CJ then return CJ.judge(at, text, kind == "soft" and "good" or kind) end
+	if CJ then return CJ.judge(at, text, SHARED[kind] or "add") end
 	local a = Instance.new("Attachment")
 	a.WorldPosition = at
 	a.Parent = workspace.Terrain
@@ -54,7 +56,11 @@ function J.punch(n: number) if CJ and not still() then CJ.punch(n) end end
 
 -- the count: one line after the other; returns how long that takes
 function J.tally(parent: Instance, lines: { { any } }, props: any): number
-	if CJ then return (CJ.tally(parent, { lines = lines, position = props.Position, size = props.Size })) end
+	if CJ then
+		lines = table.clone(lines)
+		for i, l in lines do lines[i] = { l[1], l[2], SHARED[l[3]] or "add" } end
+		return (CJ.tally(parent, { lines = lines, position = props.Position, size = props.Size }))
+	end
 	local panel = UI.new("Frame", { Name = "CraftTally", BackgroundTransparency = 1, Position = props.Position, Size = props.Size, Parent = parent })
 	UI.list(panel, 0)
 	local gap = still() and 0 or 0.17

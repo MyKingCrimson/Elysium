@@ -36,6 +36,13 @@ local function book(player: Player): any
 	return k.hunt
 end
 
+-- the first few hunts are told what to do
+local function green(player: Player): boolean
+	local n, b = 0, book(player)
+	for _, e in b and b.kinds or {} do n += e.n end
+	return n < C.Stalk.FirstHunts
+end
+
 local function world(): any
 	local w = { hour = 12, weather = ReplicatedStorage:GetAttribute("W_To") or "Clear", fullMoon = false }
 	local m = ReplicatedStorage:FindFirstChild("WorldTime")
@@ -128,16 +135,18 @@ function M.hurt(st: any) -- struck by anything: no more listening
 	if st.def.behaviour == "flee" and st.q and st.q.by then st.bolted = os.clock() end
 end
 
--- grass and brambles, once the grass thread's module is installed: how much further away you seem to be
+-- how much further away you seem to be: crouched (the stance's own NoticeWild), and in the grass once that thread's module is installed
 local function cover(r: Root): number
+	local low = r.char:GetAttribute("Stance") == "crouch"
+	local still = math.clamp(r.char:GetAttribute("NoticeWild") or 1, 0.3, 1)
 	local module = ReplicatedStorage:FindFirstChild("GrassCover")
-	if not module then return 1 end
+	if not module then return 1 / still end
 	local feet = r.root.Position - Vector3.new(0, 3, 0)
 	local ok, v = pcall(function()
 		local G = require(module) :: any
-		return (1 + G.hide(feet, C.Stalk.Stands)) / G.noise(feet)
+		return (1 + G.hide(feet, low and C.Stalk.Crouched or C.Stalk.Stands)) / G.noise(feet)
 	end)
-	return ok and v or 1
+	return (ok and v or 1) / still
 end
 local function raised(player: Player): boolean
 	local h = hunters[player]
@@ -159,6 +168,7 @@ local function mindStep(st: any, t: number, roots: { Root })
 		if not (st.q and st.q.by) then setMood(st, nil, t) end -- alone again: back to its usual ways
 		return
 	end
+	st.hears = near.player
 	local v = flat(near.root.AssemblyLinearVelocity).Magnitude
 	local says = R.alarm(st.mood, t - st.moodFrom, dist, v, cover(near))
 	if says == "gone" then return provoke(st, near, t, dist < S_.Touch and "close" or "moved") end
@@ -174,6 +184,24 @@ local function mindStep(st: any, t: number, roots: { Root })
 		st.hum.WalkSpeed = 4
 		local a = rng:NextNumber() * math.pi * 2
 		st.hum:MoveTo(st.root.Position + Vector3.new(math.cos(a), 0, math.sin(a)) * 4)
+	end
+end
+-- While one of them looks for you nobody looses: the string is held, the ring is gone. It starts anew when the head goes down
+local function watchStep(roots: { Root }, t: number)
+	local eyes: { [Player]: boolean } = {}
+	for _, st in H.creatures() do
+		if (st.mood == "rise" or st.mood == "listen") and st.hears and st.hum.Health > 0 then eyes[st.hears] = true end
+	end
+	for _, r in roots do
+		local h = hunters[r.player]
+		if h and (h.watched ~= nil) ~= (eyes[r.player] == true) then
+			h.watched = eyes[r.player] and now() or nil
+			if not h.watched and h.draw then
+				h.draw = now()
+				r.char:SetAttribute("HuntDraw", h.draw)
+			end
+			push(r.player, "Watch", { on = h.watched ~= nil, draw = h.draw })
+		end
 	end
 end
 -- HuntingService asks before its own behaviour: true = this animal is being stalked, leave it be
@@ -225,7 +253,7 @@ local function begin(player: Player, h: any, r: Root, forced: string?, coat: num
 				q = { by = player, id = id, size = R.size(rng), coat = coat, rank = R.rank(levelOf(player)), faults = 0, spooked = 0 },
 				need = R.signs(known, coat), i = 0, sign = p, yaw = yaw, phase = "seek",
 			}
-			push(player, "Sign", { at = p, print = C.Species[id].print })
+			push(player, "Sign", { at = p, yaw = yaw, print = C.Species[id].print })
 			return true
 		end
 	end
@@ -244,7 +272,7 @@ local function release(player: Player, h: any, r: Root): boolean
 		if st then
 			tr.phase, tr.st = "stalk", st
 			setMood(st, "feed", os.clock(), R.feed(rng, tr.q.rank, false))
-			push(player, "Near", { model = model, at = p })
+			push(player, "Near", { model = model, at = p, new = green(player) })
 			return true
 		end
 	end
@@ -257,7 +285,7 @@ local function readSign(player: Player, h: any, r: Root)
 	local q = tr.q
 	tr.i += 1
 	local sp, name = C.Species[q.id], K.Creatures[q.id].name
-	local told: any = { i = tr.i, need = tr.need, name = C.Stalk.Ranks[q.rank].name .. name, sign = sp.sign }
+	local told: any = { i = tr.i, need = tr.need, name = C.Stalk.Ranks[q.rank].name .. name, sign = sp.sign, new = green(player) }
 	if tr.i >= 2 or tr.need <= 2 then told.kg, told.large = R.kg(q.id, q.size), q.size >= C.Count.LargeFrom end
 	if q.coat and tr.i >= tr.need - 1 then told.coat, told.rare = sp.coats[q.coat][2], q.coat end
 	if tr.fresh or tr.i >= tr.need then
@@ -296,7 +324,7 @@ local function trailStep(player: Player, h: any, r: Root, t: number)
 			local p = tr.q.spooked < 2 and grounded(pos - Vector3.new(0, 3, 0), yawOf(dir), rng:NextNumber(T.FreshLeg[1], T.FreshLeg[2]))
 			if p then
 				tr.phase, tr.fresh, tr.sign, tr.yaw, tr.st = "seek", true, p, yawOf(dir), nil
-				return push(player, "Sign", { at = p, print = C.Species[tr.q.id].print, fresh = true })
+				return push(player, "Sign", { at = p, yaw = tr.yaw, print = C.Species[tr.q.id].print, fresh = true })
 			end
 			dropChain(player)
 			return endTrail(player, h, "lost")
@@ -379,7 +407,7 @@ local function hunterStep(player: Player, r: Root, t: number)
 	end
 	if h.bow then
 		if h.char ~= r.char or not canHold(r.char) then lower(player, h, "busy")
-		elseif h.draw and now() - h.draw > C.Bow.MaxHold then h.draw = nil h.char:SetAttribute("HuntDraw", nil) push(player, "Slack") end
+		elseif h.draw and not h.watched and now() - h.draw > C.Bow.MaxHold then h.draw = nil h.char:SetAttribute("HuntDraw", nil) push(player, "Slack") end
 	end
 	if h.trail then return trailStep(player, h, r, t) end
 	if not (h.gear and h.zone) or r.char:GetAttribute("Skinning") then return end
@@ -399,6 +427,7 @@ local function step()
 	for _, st in H.creatures() do
 		if (st.mood or bows) and st.hum.Health > 0 and st.root.Parent then mindStep(st, t, roots) end
 	end
+	watchStep(roots, t)
 end
 
 ---------------------------------------------------------------------------
@@ -469,6 +498,7 @@ function actions.loose(player: Player, h: any, a: any): any
 	local held = t - h.draw
 	h.draw = nil
 	h.char:SetAttribute("HuntDraw", nil)
+	if h.watched and t >= h.watched then return { word = "watched" } end -- it is looking at you: the string is eased, nothing flies
 	if held < C.Bow.Period * 0.5 then return { word = "slack" } end
 	h.ready = os.clock() + C.Bow.Cooldown
 	dir = dir.Unit

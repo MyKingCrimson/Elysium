@@ -6,7 +6,7 @@ H = ' -- [ElysiumHunt]'
 REQ = 'local HUNT = require(script.Parent:WaitForChild("HuntService"))' + H + '\n'
 CFG = 'require(game:GetService("ReplicatedStorage"):WaitForChild("Hunting"):WaitForChild("%s"))'
 NEW = [('ReplicatedStorage.Hunting', 'Folder', None)] + [(RS + 'Hunting.' + m, 'ModuleScript', 'roblox/hunting/%s/%s.lua' % (d, m)) for d, m in
-       [('shared', 'HuntConfig'), ('shared', 'HuntRules'), ('client', 'HuntJuice'), ('client', 'HuntView'), ('client', 'HuntHud')]] + [
+       [('shared', 'HuntConfig'), ('shared', 'HuntRules'), ('shared', 'BeastMotion'), ('animals', 'DeerRig'), ('client', 'HuntJuice'), ('client', 'HuntView'), ('client', 'HuntHud'), ('client', 'BeastView')]] + [
     (SSS + 'HuntService', 'ModuleScript', 'roblox/hunting/server/HuntService.lua'),
     (SPS + 'HuntClient', 'LocalScript', 'roblox/hunting/client/HuntClient.client.lua')]
 NEW = [n for n in NEW if n[2]]
@@ -76,6 +76,7 @@ end
         ('local installed = false\nfunction D.install(itemTable)\n', 'for id, def in pairs(HUNT.items(hex)) do Items[id] = def end' + H + ' bows and the journal\n\nlocal installed = false\nfunction D.install(itemTable)\n'),
     ]),
     (RS + 'Skills.CreatureModels', [
+        ('function M.animate(model, state, dt)\n', 'function M.animate(model, state, dt)\n	if require(game:GetService("ReplicatedStorage"):WaitForChild("Hunting"):WaitForChild("BeastView")).animate(model, state, dt) then return end' + H + ' its sculpted body, where one is filed\n'),
         ('				m.Transform = CFrame.Angles(dead and 0.6 or math.sin(state.phase * 2) * 0.06 * (0.3 + amp), 0, 0)\n',
          '''				local mood, view = model:GetAttribute("Mood"), ''' + CFG % 'HuntConfig' + '''.View''' + H + ''' head down to feed, up to listen
 				local to = mood == "feed" and view.NeckFeed or mood and view.NeckListen or 0

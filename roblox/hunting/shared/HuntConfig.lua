@@ -25,7 +25,9 @@ C.Trail = {
 C.Stalk = {
 	Tick = 0.1, Feed = { 1.8, 3.0 }, Tell = 0.5, Listen = { 1.1, 1.9 }, Grace = 0.3, -- grace: what a slow line costs is not your fault
 	Still = 3, Run = 20, -- studs/s: below Still you are standing, above Run you are heard
-	Hear = 75, HearRun = 45, Touch = 8, Stands = 5, -- Stands: a standing body in studs, for how much of it the grass hides
+	Hear = 75, HearRun = 45, Touch = 8, Stands = 5, Crouched = 3, -- a standing and a crouched body in studs, for how much of it the grass hides
+	LeastFeed = 1.5, -- seconds it always feeds: long enough for one ring to close
+	FirstHunts = 3, -- so many hunts long the game says what to do, after that the animal says it
 	Downwind = 0.65, DownwindDot = 0.5, -- your scent on the wind: it feeds this much shorter
 	Watch = 95, -- studs: animals further from every raised bow are left to their usual ways
 	Bolt = 3.5, Abandon = 30, -- seconds
@@ -106,7 +108,7 @@ C.Scale = { 0.9, 1.18 } -- the smallest and largest body against today's model
 -- id, words (%s = species), v = { lowest, highest }
 C.Asks = {
 	{ id = "clean", words = "A %s with one clean shot" },
-	{ id = "near", words = "A clean %s from within %d studs", v = { 22, 34 } },
+	{ id = "near", words = "A clean %s from within %d paces", v = { 22, 34 } },
 	{ id = "heavy", words = "A %s of at least %s kg", v = { 0.55, 0.75 } },
 	{ id = "seam", words = "A %s without a slip on the seam" },
 	{ id = "trail", words = "A %s without losing the trail" },
@@ -114,7 +116,7 @@ C.Asks = {
 C.AskSwap = 300 -- seconds between two swaps
 C.BookDry = 500 -- cap of the counter of hunts without a coat
 
-C.View = { Range = 160, Prints = 7, PrintGap = 3.4, Ray = 12, ArrowRange = 200, NeckFeed = -0.95, NeckListen = 0.4, NeckRate = 9 }
+C.View = { Range = 160, Prints = 7, PrintWide = 1.7, Lift = 0.07, Hush = { 4, 90 }, Told = 6, Ray = 12, ArrowRange = 200, NeckFeed = -0.95, NeckListen = 0.4, NeckRate = 9 }
 
 ---------------------------------------------------------------------------
 -- Items: prime hides (materials), three bows, the journal

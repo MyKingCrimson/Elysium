@@ -8,6 +8,16 @@ Follow three signs, stalk the animal, loose the hunting bow, cut the seam, see t
     LUAU=<luau> python3 roblox/hunting/tests/run.py syntax
     python3 roblox/hunting/build_install.py                     # writes install/install_hunt.lua and install/undo_hunt.lua
 
-Before an install: read the live scripts out of the place again and run the dry run, other threads change HuntingService, SkillService, GameServer and AdminServer too. No uploads are needed.
+Before an install: read the live scripts out of the place again and run the dry run, other threads change HuntingService, SkillService, GameServer and AdminServer too. The rules need no uploads.
+
+## The deer's body
+
+    python3 animals/deer.py OUT                     # sculpts it: deer.npz, DeerRig.lua (copy that one here when it changed)
+    python3 animals/export.py OUT/deer.npz FILES     # Hunt_Deer.fbx (near, one picture inside), Hunt_DeerFar.fbx, Animals.json
+    python3 animals/build_animals.py FILES/Animals.json   # writes install/install_hunt_animals.lua
+    python3 animals/test_animals.py <luau> [shim]; python3 animals/test_beast.py <luau> <roblox folder with the creature base>
+
+In Studio: creature base first (PR 82), import the two FBX files, run `install_hunt_animals.lua`, then `install_hunt.lua`. Check in Play that the coat's colour shows through the picture (AlphaMode Overlay).
+Before or after: the grass thread's `GrassCover` and `GrassTrail` (without them no grass bends round a print, and low grass may hide it), the progression thread's stances (without them nobody crouches).
 
 Not checked outside Studio: bow in the hand, place of the ring, sounds, phone, gamepad, two players, frame rate, memory and network.

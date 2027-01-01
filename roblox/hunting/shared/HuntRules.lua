@@ -100,7 +100,7 @@ end
 -- the stalk --------------------------------------------------------------------
 function R.feed(rng: any, rank: number, downwind: boolean): number
 	local S = C.Stalk
-	return between(rng, S.Feed) * S.Ranks[rank].feed * (downwind and S.Downwind or 1)
+	return math.max(S.LeastFeed, between(rng, S.Feed) * S.Ranks[rank].feed * (downwind and S.Downwind or 1))
 end
 -- is your scent carried to it? wind in degrees (0 = blowing towards +X); dx, dz from you to the animal
 function R.downwind(windDeg: number, dx: number, dz: number): boolean
@@ -130,7 +130,7 @@ function R.count(h: Hunt): ({ { any } }, number, string, boolean)
 	if s then
 		add(s.word == "clean" and "Clean shot" or "Hit", s.word == "clean" and N.Clean or N.Hit, s.word == "clean" and "perfect" or "add")
 		if s.unaware then
-			add(("Nerve, %d studs"):format(math.floor(s.dist + 0.5)), math.floor(N.Nerve * math.clamp(1 - (s.dist - C.Bow.Near) / (N.NerveFar - C.Bow.Near), 0, 1) + 0.5), "add")
+			add(("Nerve, %d paces"):format(math.floor(s.dist + 0.5)), math.floor(N.Nerve * math.clamp(1 - (s.dist - C.Bow.Near) / (N.NerveFar - C.Bow.Near), 0, 1) + 0.5), "add")
 		end
 	end
 	local faults = h.faults + h.spooked

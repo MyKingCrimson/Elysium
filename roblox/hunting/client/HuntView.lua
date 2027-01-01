@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: what a hunt looks like in the world: signs, lines of prints, the bow in the hand, arrows, the moods of an animal.
--- Dependencies: HuntConfig, ObjectPool, CharacterLayers (arm poses), ElysiumUI, QualityService. Client only.
--- Public: sign(at, print, fresh), lines(from, list, print), cold(i), clear(), bow(char, id, draw), arrow(from, to), mood(model, hints), step(dt).
+-- Dependencies: HuntConfig, ObjectPool, CharacterLayers (arm poses), ElysiumUI, QualityService, GrassTrail (optional). Client only.
+-- Public: sign(at, print, fresh, yaw), lines(from, list, print), cold(i), clear(), hush(on), bow(char, id, draw), arrow(from, to), mood(model, hints), step(dt).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Hunting")
@@ -17,86 +17,111 @@ folder.Name = "HuntView"
 folder.Parent = workspace
 
 ---------------------------------------------------------------------------
--- Prints: a dark mark on the ground and a small mark above the grass, so you follow them with your head up
+-- Prints: pressed flat into the earth. A fresh one is dark, sharp and wet with a pale lip; an old one has crumbled and holds leaves
 ---------------------------------------------------------------------------
-local EARTH = Color3.fromHex("#2a201a")
--- toes of each kind of print: { x, z, width, length } on a mark one stud wide
+local EARTH = { soil = Color3.fromHex("#2c2017"), pit = Color3.fromHex("#17100b"), lip = Color3.fromHex("#a08a66"), wet = Color3.fromHex("#8f9a94"), leaf = { Color3.fromHex("#6d5230"), Color3.fromHex("#7f6a3a") } }
+-- toes of each kind of print: { x, z, width, length, turn }, a share of the middle of a mark; round them the damp soil they were pressed into
+local MIDDLE = 0.62
 local SHAPE = {
-	hoof = { { -0.17, 0, 0.26, 0.8 }, { 0.17, 0, 0.26, 0.8 } },
-	paw = { { 0, 0.2, 0.56, 0.44 }, { -0.28, -0.2, 0.2, 0.28 }, { 0, -0.34, 0.2, 0.28 }, { 0.28, -0.2, 0.2, 0.28 } },
-	pad = { { -0.18, -0.2, 0.22, 0.5 }, { 0.18, -0.2, 0.22, 0.5 }, { 0, 0.3, 0.2, 0.26 } },
-	bird = { { 0, -0.1, 0.12, 0.8 }, { -0.22, -0.2, 0.12, 0.5 }, { 0.22, -0.2, 0.12, 0.5 } },
+	hoof = { { -0.165, -0.02, 0.3, 0.78, 8 }, { 0.165, -0.02, 0.3, 0.78, -8 } },
+	paw = { { 0, 0.2, 0.5, 0.4, 0 }, { -0.28, -0.14, 0.19, 0.27, -14 }, { 0, -0.3, 0.19, 0.28, 0 }, { 0.28, -0.14, 0.19, 0.27, 14 } },
+	pad = { { -0.18, -0.2, 0.2, 0.48, 0 }, { 0.18, -0.2, 0.2, 0.48, 0 }, { 0, 0.3, 0.19, 0.26, 0 } },
+	bird = { { 0, -0.1, 0.11, 0.78, 0 }, { -0.2, -0.16, 0.1, 0.5, -32 }, { 0.2, -0.16, 0.1, 0.5, 32 } },
 }
+local SOIL = { { 0, 0, 1.5, 1.55, 0 }, { 0.05, -0.05, 1.25, 1.35, 20 }, { -0.04, 0.04, 1.02, 1.15, -15 } }
+local LEAVES = { { -0.12, 0.2, 0.3, 0.15, 35 }, { 0.2, -0.16, 0.26, 0.13, -50 } }
 local pool = ObjectPool.new(function()
 	local p = Instance.new("Part")
 	p.Name = "Print"
 	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
 	p.Transparency = 1
-	p.Size = Vector3.new(1, 0.05, 1)
-	local g = UI.new("SurfaceGui", { Name = "Ground", Face = Enum.NormalId.Top, SizingMode = Enum.SurfaceGuiSizingMode.FixedSize, CanvasSize = Vector2.new(64, 64), LightInfluence = 1, MaxDistance = 90, Parent = p })
-	local b = UI.new("BillboardGui", { Name = "Mark", Size = UDim2.fromScale(0.75, 0.75), StudsOffsetWorldSpace = Vector3.new(0, 0.5, 0), AlwaysOnTop = true, LightInfluence = 0, MaxDistance = 75, Parent = p })
-	for i = 1, 4 do
-		for _, gui in { g, b } do
-			local f = UI.new("Frame", { Name = "Toe" .. i, AnchorPoint = Vector2.new(0.5, 0.5), BorderSizePixel = 0, Parent = gui })
-			UI.new("UICorner", { CornerRadius = UDim.new(1, 0), Parent = f })
-		end
+	local g = UI.new("SurfaceGui", { Name = "Ground", Face = Enum.NormalId.Top, SizingMode = Enum.SurfaceGuiSizingMode.FixedSize, CanvasSize = Vector2.new(96, 96), LightInfluence = 1, MaxDistance = 90, ZIndexBehavior = Enum.ZIndexBehavior.Global, Parent = p })
+	local function oval(name: string, z: number)
+		local f = UI.new("Frame", { Name = name, AnchorPoint = Vector2.new(0.5, 0.5), BorderSizePixel = 0, ZIndex = z, Visible = false, Parent = g })
+		UI.new("UICorner", { CornerRadius = UDim.new(1, 0), Parent = f })
 	end
+	for i in SOIL do oval("Soil" .. i, 1) end
+	for i = 1, 4 do
+		oval("Lip" .. i, 2)
+		oval("Pit" .. i, 3)
+		oval("Wet" .. i, 4)
+	end
+	for i in LEAVES do oval("Leaf" .. i, 5) end
 	return p
 end, 40)
 
-local function shape(p: any, kind: string, strength: number)
-	local toes = SHAPE[kind] or SHAPE.paw
-	for _, gui in { p.Ground, p.Mark } do
-		local mark = gui == p.Mark
-		for i = 1, 4 do
-			local f, s = gui["Toe" .. i], toes[i]
-			f.Visible = s ~= nil
-			if s then
-				f.Position, f.Size = UDim2.fromScale(0.5 + s[1], 0.5 + s[2]), UDim2.fromScale(s[3], s[4])
-				f.BackgroundColor3 = mark and UI.Color.Ink or EARTH
-				f.BackgroundTransparency = mark and (1 - strength * 0.75) or (1 - strength * 0.85)
-			end
-		end
-	end
+local function lay(f: any, s: { number }?, color: Color3, clear: number, grow: number, dz: number)
+	f.Visible = s ~= nil and clear < 1
+	if not s then return end
+	f.Position, f.Size = UDim2.fromScale(0.5 + s[1] * MIDDLE, 0.5 + (s[2] + dz) * MIDDLE), UDim2.fromScale(s[3] * grow * MIDDLE, s[4] * grow * MIDDLE)
+	f.Rotation, f.BackgroundColor3, f.BackgroundTransparency = s[5], color, clear
 end
+local function shape(p: any, kind: string, fresh: number)
+	local toes, g = SHAPE[kind] or SHAPE.paw, p.Ground
+	local sharp = fresh > 0.5
+	for i, s in SOIL do lay(g["Soil" .. i], s, EARTH.soil, sharp and 0.5 or 0.75, 1, 0) end
+	for i = 1, 4 do
+		local s = toes[i]
+		lay(g["Lip" .. i], s, EARTH.lip, sharp and 0.8 or 0.9, 1.08, 0.05)
+		lay(g["Pit" .. i], s, EARTH.pit, sharp and 0.06 or 0.5, sharp and 1 or 1.08, 0)
+		lay(g["Wet" .. i], s, EARTH.wet, sharp and 0.84 or 1, 0.3, -0.2 * s[4])
+	end
+	for i, s in LEAVES do lay(g["Leaf" .. i], s, EARTH.leaf[i], sharp and 1 or 0.1, 1, 0) end
+end
+
+-- the grass thread's module, once it is installed: blades bend round a print, and it knows where none can be left
+local trailModule = ReplicatedStorage:FindFirstChild("GrassTrail")
+local GRASS: any = trailModule and require(trailModule) or nil
+local GRASS_ID = "hunt"
 
 local ground = RaycastParams.new()
 ground.FilterType = Enum.RaycastFilterType.Exclude
-local function put(at: Vector3, yaw: number, kind: string, strength: number, size: number): any
-	ground.FilterDescendantsInstances = { folder, workspace:FindFirstChild("Creatures") :: any, game:GetService("Players").LocalPlayer.Character :: any }
-	local hit = workspace:Raycast(at + Vector3.new(0, C.View.Ray, 0), Vector3.new(0, -C.View.Ray * 2, 0), ground)
-	local p = pool:take() :: Part
-	local pos, up = hit and hit.Position or at, hit and hit.Normal or Vector3.yAxis
+local function put(at: Vector3, yaw: number, kind: string, fresh: number, size: number, bend: boolean?): any
 	local ahead = Vector3.new(-math.sin(yaw), 0, -math.cos(yaw))
+	local cf: CFrame?
+	if bend and GRASS and GRASS.print then
+		cf = GRASS.print(GRASS_ID, at, ahead, { Width = size * MIDDLE, Seconds = 90, Fresh = fresh })
+		if not cf then return nil end -- stone keeps no print
+	else
+		ground.FilterDescendantsInstances = { folder, workspace:FindFirstChild("Creatures") :: any, game:GetService("Players").LocalPlayer.Character :: any }
+		local hit = workspace:Raycast(at + Vector3.new(0, C.View.Ray, 0), Vector3.new(0, -C.View.Ray * 2, 0), ground)
+		local pos, up = hit and hit.Position or at, hit and hit.Normal or Vector3.yAxis
+		cf = CFrame.lookAt(pos, pos + (ahead - up * ahead:Dot(up)).Unit, up)
+	end
+	local p = pool:take() :: Part
 	p.Size = Vector3.new(size, 0.05, size)
-	p.CFrame = CFrame.lookAt(pos, pos + (ahead - up * ahead:Dot(up)).Unit, up) + up * 0.04
-	shape(p, kind, strength)
+	p.CFrame = (cf :: CFrame) + (cf :: CFrame).UpVector * (C.View.Lift - 0.025) -- clear of the other flat layers on the ground
+	shape(p, kind, fresh)
 	p.Parent = folder
 	return p
 end
 
-local shown: { { any } } = {} -- one list per line; list 0 = the sign itself
+local shown: { { any } } = {} -- one list per line; before the first line, the sign itself
 local beacon: any = nil
 local function drop(list: { any }?) for _, p in list or {} do pool:give(p) end end
 
 function V.clear()
 	for _, l in shown do drop(l) end
 	table.clear(shown)
+	if GRASS then GRASS.clear(GRASS_ID) end
 	if beacon then beacon:Destroy() beacon = nil end
 end
 
--- a sign to walk to: a cluster of prints, and one word above it with how far it is
-function V.sign(at: Vector3, kind: string, fresh: boolean?)
+-- a sign to walk to: a few prints crossing each other, and one word above them
+function V.sign(at: Vector3, kind: string, fresh: boolean?, yaw: number?)
 	V.clear()
 	local list = {}
-	for i = 1, 4 do table.insert(list, put(at + Vector3.new(math.cos(i * 1.9) * 1.6, 0, math.sin(i * 1.9) * 1.6), i * 1.3, kind, 1, 1)) end
-	shown[#shown + 1] = list
-	local p = list[1]
-	beacon = UI.new("BillboardGui", { Size = UDim2.fromOffset(200, 34), StudsOffsetWorldSpace = Vector3.new(0, 3.2, 0), AlwaysOnTop = true, LightInfluence = 0, MaxDistance = 150, Adornee = p, Parent = folder })
-	UI.halo(UI.text("HudValue", fresh and "Fresh sign" or "Prints", { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = fresh and UI.Color.Verdigris or UI.Color.Ink, Parent = beacon }))
+	for i = 1, 4 do
+		local p = put(at + Vector3.new(math.cos(i * 1.9) * 1.3, 0, math.sin(i * 1.9) * 1.3), (yaw or i * 1.3) + math.sin(i * 2.4) * 0.5, kind, 1, C.View.PrintWide, true)
+		if p then table.insert(list, p) end
+	end
+	if #list == 0 then table.insert(list, put(at, yaw or 0, kind, 1, C.View.PrintWide)) end
+	shown[1] = list
+	beacon = UI.new("BillboardGui", { Size = UDim2.fromOffset(200, 34), StudsOffsetWorldSpace = Vector3.new(0, 3.2, 0), AlwaysOnTop = true, LightInfluence = 0, MaxDistance = 150, Adornee = list[1], Parent = folder })
+	UI.halo(UI.text("HudValue", fresh and "Fresh prints" or "Prints", { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, Parent = beacon }))
 end
 
--- the lines leading off a sign. The true one is crisp and even, the others blur and wander
+-- the lines leading off a sign. The true one is sharp, even and the grass lies bent along it; the others are old and wander
 function V.lines(from: Vector3, list: { any }, kind: string)
 	V.clear()
 	local per = Quality.GetLevel() == 0 and math.ceil(C.View.Prints * 0.6) or C.View.Prints
@@ -106,9 +131,11 @@ function V.lines(from: Vector3, list: { any }, kind: string)
 		local dir = way.Unit
 		local side, yaw = Vector3.new(-dir.Z, 0, dir.X), math.atan2(-dir.X, -dir.Z)
 		local gap, prints = way.Magnitude / (per + 1), {}
+		if crisp and GRASS then GRASS.set(GRASS_ID, { from, to }, { Width = 1.2, Seconds = 90 }) end
 		for k = 1, per do
 			local off = (k % 2 == 0 and 0.45 or -0.45) + (crisp and 0 or math.noise(k * 1.7, i) * 2.2)
-			table.insert(prints, put(from + dir * (gap * k + 1) + side * off, yaw + (crisp and 0 or math.noise(i, k * 2.3) * 1.2), kind, crisp and 1 or 0.55, crisp and 1 or 0.85))
+			local p = put(from + dir * (gap * k + 1) + side * off, yaw + (crisp and 0 or math.noise(i, k * 2.3) * 1.2), kind, crisp and 1 or 0.3, C.View.PrintWide * (crisp and 1 or 0.85), crisp)
+			if p then table.insert(prints, p) end
 		end
 		shown[i] = prints
 	end
@@ -116,6 +143,10 @@ end
 function V.cold(i: number)
 	drop(shown[i])
 	shown[i] = {}
+end
+-- the moment it looks for you: the grass about you stands still, until it feeds again
+function V.hush(on: boolean)
+	if GRASS and GRASS.hush then GRASS.hush(on and C.View.Hush[1] or 0, C.View.Hush[2]) end
 end
 
 ---------------------------------------------------------------------------
@@ -198,6 +229,7 @@ function V.bow(char: Model, id: string?, draw: number?)
 		end
 		bows[char] = b
 	end
+	if b.draw and not draw then b.empty = os.clock() + C.Bow.Cooldown * 0.6 end
 	b.draw = draw
 end
 
@@ -213,7 +245,7 @@ local function string_(b: any)
 		w.C0 = CFrame.lookAt(mid, tip) * CFrame.Angles(math.rad(90), 0, 0)
 	end
 	local arrow = b.cords[3]
-	arrow.Transparency = b.draw and 0 or 1;
+	arrow.Transparency = (b.empty or 0) > os.clock() and 1 or 0; -- an arrow always lies ready, but for the breath after a shot
 	(arrow:FindFirstChildOfClass("Weld") :: Weld).C0 = CFrame.new(0.12, 0, nock.Z - 1.15)
 end
 

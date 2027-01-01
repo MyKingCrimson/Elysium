@@ -132,6 +132,8 @@ MODS.CardEffects = function() return { cowed = function() return false end, skin
 MODS.JobPerkService = function() return { skin = function(_, loot) return loot end } end
 MODS.ProgressionService = function() return { skinned = function() end } end
 local function shared(_, n) return { __mod = n } end
+-- the sea floor of the diving thread: none here
+MODS.SeaFloat = function() return setmetatable({}, { __index = function() return function() return nil end end }) end
 RS.WaitForChild = function(_, n) return (n == "Hunting" or n == "Skills") and { WaitForChild = shared } or { __mod = n } end
 
 local D = require({ __mod = "SkillData" })
@@ -190,7 +192,7 @@ local function tick(dt)
 		end
 	end
 end
-local function last(what) for i = #sent, 1, -1 do if sent[i].kind == "Hunt" and sent[i].what == what then return sent[i].data, i end end end
+local function last(what) for i = #sent, 1, -1 do if sent[i].kind == "Hunt" and sent[i].what == what and (what ~= "Watch" or sent[i].p == me) then return sent[i].data, i end end end
 local function forget() sent = {} end
 local function till(what, seconds) for _ = 1, seconds * 10 do if last(what) then return last(what) end tick(0.1) end return nil end
 
@@ -237,6 +239,10 @@ local function stalk(st, near)
 end
 local function shoot(st, late)
 	goal = nil
+	for _ = 1, 100 do -- the arrow waits for the moment its head goes down
+		if st.mood == "feed" and st.moodTo - os.clock() > C.Bow.Period + (late or 0) + 0.2 then break end
+		tick(0.05)
+	end
 	local t = clock
 	check("draw", HUNT.request(me, "draw", t) == true)
 	tick(C.Bow.Period + (late or 0))
@@ -352,6 +358,43 @@ tick(1)
 res = HUNT.request(me, "loose", { clock, (hare.root.Position - me.head.Position).Unit })
 check("not through a wall", res.hit == false and hare.hum.Health == 20)
 wall = false
+
+---------------------------------------------------------------- 4b. while it looks at you: no shot, and the ring starts anew when it feeds
+tick(6)
+H.zones()[1].weights = { Deer = 1 }
+other.root.Position = me.root.Position + v3(0, 0, 300)
+local deer = H.creatures()[H.spawn("Deer", me.root.Position + v3(0, 0, -40))]
+if not me.Character.attr.HuntBow then HUNT.raise(me, { bow = "HuntingBow" }) end
+for _ = 1, 100 do if deer.mood == "rise" or deer.mood == "listen" then break end tick(0.05) end
+tick(0.15)
+check("its eyes are on you", last("Watch") and last("Watch").on == true)
+HUNT.request(me, "draw", clock)
+tick(1)
+if deer.mood ~= "feed" then
+	res = HUNT.request(me, "loose", { clock, (deer.root.Position - me.head.Position).Unit })
+	check("nothing flies while it looks at you", res.word == "watched" and deer.mood ~= nil and deer.hum.Health > 0, res.word)
+end
+for _ = 1, 100 do if deer.mood == "rise" then break end tick(0.05) end
+HUNT.request(me, "draw", clock)
+tick(0.15)
+for _ = 1, 100 do if deer.mood == "feed" then break end tick(0.05) end
+tick(0.15)
+local w = last("Watch")
+check("the string was held and the ring is a new one", w.on == false and w.draw and clock - w.draw < 0.5 and deer.mood == "feed", w.draw and ("%s %.2f %s"):format(tostring(w.on), clock - w.draw, tostring(deer.mood)))
+check("one ring fits in every time it feeds", deer.moodTo - w.draw > C.Bow.Period)
+tick(w.draw + C.Bow.Period - clock)
+res = HUNT.request(me, "loose", { w.draw + C.Bow.Period, (deer.root.Position - me.head.Position).Unit })
+check("and it can be met", res.word == "clean" and res.hit, res.word)
+me.Character.attr.Stance, me.Character.attr.NoticeWild = "crouch", 0.5
+deer = H.creatures()[H.spawn("Deer", me.root.Position + v3(0, 0, -45))]
+pace = 8
+tick(0.3)
+for _ = 1, 100 do if deer.mood == "listen" then break end tick(0.05) end
+goal = deer.root.Position
+tick(0.8)
+check("crouched it takes you for further away", deer.mood ~= nil)
+goal, me.Character.attr.Stance, me.Character.attr.NoticeWild, pace = nil, nil, nil, 16
+H.despawn(deer)
 
 ---------------------------------------------------------------- 5. admin, a rare coat, leaving
 forget()

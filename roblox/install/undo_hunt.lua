@@ -4,9 +4,12 @@ local FORCE = false -- true: scripts whose lines were changed since go back to t
 local NEW, PATCHES = {}, {}
 table.insert(NEW, 'ReplicatedStorage.Hunting.HuntConfig')
 table.insert(NEW, 'ReplicatedStorage.Hunting.HuntRules')
+table.insert(NEW, 'ReplicatedStorage.Hunting.BeastMotion')
+table.insert(NEW, 'ReplicatedStorage.Hunting.DeerRig')
 table.insert(NEW, 'ReplicatedStorage.Hunting.HuntJuice')
 table.insert(NEW, 'ReplicatedStorage.Hunting.HuntView')
 table.insert(NEW, 'ReplicatedStorage.Hunting.HuntHud')
+table.insert(NEW, 'ReplicatedStorage.Hunting.BeastView')
 table.insert(NEW, 'ServerScriptService.HuntService')
 table.insert(NEW, 'StarterPlayer.StarterPlayerScripts.HuntClient')
 table.insert(PATCHES, { path = 'ServerScriptService.HuntingService', hunks = { { [=[
@@ -163,6 +166,11 @@ local installed = false
 function D.install(itemTable)
 ]=] } } })
 table.insert(PATCHES, { path = 'ReplicatedStorage.Skills.CreatureModels', hunks = { { [=[
+function M.animate(model, state, dt)
+]=], [=[
+function M.animate(model, state, dt)
+	if require(game:GetService("ReplicatedStorage"):WaitForChild("Hunting"):WaitForChild("BeastView")).animate(model, state, dt) then return end -- [ElysiumHunt] its sculpted body, where one is filed
+]=] }, { [=[
 				m.Transform = CFrame.Angles(dead and 0.6 or math.sin(state.phase * 2) * 0.06 * (0.3 + amp), 0, 0)
 ]=], [=[
 				local mood, view = model:GetAttribute("Mood"), require(game:GetService("ReplicatedStorage"):WaitForChild("Hunting"):WaitForChild("HuntConfig")).View -- [ElysiumHunt] head down to feed, up to listen

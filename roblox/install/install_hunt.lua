@@ -39,7 +39,9 @@ C.Trail = {
 C.Stalk = {
 	Tick = 0.1, Feed = { 1.8, 3.0 }, Tell = 0.5, Listen = { 1.1, 1.9 }, Grace = 0.3, -- grace: what a slow line costs is not your fault
 	Still = 3, Run = 20, -- studs/s: below Still you are standing, above Run you are heard
-	Hear = 75, HearRun = 45, Touch = 8, Stands = 5, -- Stands: a standing body in studs, for how much of it the grass hides
+	Hear = 75, HearRun = 45, Touch = 8, Stands = 5, Crouched = 3, -- a standing and a crouched body in studs, for how much of it the grass hides
+	LeastFeed = 1.5, -- seconds it always feeds: long enough for one ring to close
+	FirstHunts = 3, -- so many hunts long the game says what to do, after that the animal says it
 	Downwind = 0.65, DownwindDot = 0.5, -- your scent on the wind: it feeds this much shorter
 	Watch = 95, -- studs: animals further from every raised bow are left to their usual ways
 	Bolt = 3.5, Abandon = 30, -- seconds
@@ -120,7 +122,7 @@ C.Scale = { 0.9, 1.18 } -- the smallest and largest body against today's model
 -- id, words (%s = species), v = { lowest, highest }
 C.Asks = {
 	{ id = "clean", words = "A %s with one clean shot" },
-	{ id = "near", words = "A clean %s from within %d studs", v = { 22, 34 } },
+	{ id = "near", words = "A clean %s from within %d paces", v = { 22, 34 } },
 	{ id = "heavy", words = "A %s of at least %s kg", v = { 0.55, 0.75 } },
 	{ id = "seam", words = "A %s without a slip on the seam" },
 	{ id = "trail", words = "A %s without losing the trail" },
@@ -128,7 +130,7 @@ C.Asks = {
 C.AskSwap = 300 -- seconds between two swaps
 C.BookDry = 500 -- cap of the counter of hunts without a coat
 
-C.View = { Range = 160, Prints = 7, PrintGap = 3.4, Ray = 12, ArrowRange = 200, NeckFeed = -0.95, NeckListen = 0.4, NeckRate = 9 }
+C.View = { Range = 160, Prints = 7, PrintWide = 1.7, Lift = 0.07, Hush = { 4, 90 }, Told = 6, Ray = 12, ArrowRange = 200, NeckFeed = -0.95, NeckListen = 0.4, NeckRate = 9 }
 
 ---------------------------------------------------------------------------
 -- Items: prime hides (materials), three bows, the journal
@@ -279,7 +281,7 @@ end
 -- the stalk --------------------------------------------------------------------
 function R.feed(rng: any, rank: number, downwind: boolean): number
 	local S = C.Stalk
-	return between(rng, S.Feed) * S.Ranks[rank].feed * (downwind and S.Downwind or 1)
+	return math.max(S.LeastFeed, between(rng, S.Feed) * S.Ranks[rank].feed * (downwind and S.Downwind or 1))
 end
 -- is your scent carried to it? wind in degrees (0 = blowing towards +X); dx, dz from you to the animal
 function R.downwind(windDeg: number, dx: number, dz: number): boolean
@@ -309,7 +311,7 @@ function R.count(h: Hunt): ({ { any } }, number, string, boolean)
 	if s then
 		add(s.word == "clean" and "Clean shot" or "Hit", s.word == "clean" and N.Clean or N.Hit, s.word == "clean" and "perfect" or "add")
 		if s.unaware then
-			add(("Nerve, %d studs"):format(math.floor(s.dist + 0.5)), math.floor(N.Nerve * math.clamp(1 - (s.dist - C.Bow.Near) / (N.NerveFar - C.Bow.Near), 0, 1) + 0.5), "add")
+			add(("Nerve, %d paces"):format(math.floor(s.dist + 0.5)), math.floor(N.Nerve * math.clamp(1 - (s.dist - C.Bow.Near) / (N.NerveFar - C.Bow.Near), 0, 1) + 0.5), "add")
 		end
 	end
 	local faults = h.faults + h.spooked
@@ -427,6 +429,296 @@ end
 
 return R
 ]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.Hunting.BeastMotion', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: how a four-legged animal to hunt moves: steps that hold the ground, grazing, the head that shoots up, flight, a blow, its fall. Maths only.
+-- Dependencies: BoneRig, MotionMath (the creature base). One table of numbers per animal (Kinds).
+-- Public: new(parts, kind, seed) -> state; update(state, dt, input) -> pose, lift (CFrame of the body's origin). input = { at: CFrame of the spot on the ground under it,
+--         speed, mood: "feed" | "rise" | "listen" | nil, since (seconds in that mood), look: Vector3? (from it, in its own axes), ground: ((Vector3) -> number)?, hurt, dead (seconds) }.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RIG = require(ReplicatedStorage:WaitForChild("BoneRig")) :: any
+local MM = require(ReplicatedStorage:WaitForChild("MotionMath")) :: any
+local V3, CF, ANG, rad, sin, cos, pi = Vector3.new, CFrame.new, CFrame.Angles, math.rad, math.sin, math.cos, math.pi
+
+local M = {}
+-- gaits: at = studs a second, stride, duty = share of a stride a hoof stands, when each hoof lands (share of a stride), lift, bounce, pitch in degrees, bend of the back
+M.Kinds = {
+	Deer = {
+		gaits = {
+			{ at = 0, stride = 3.3, duty = 0.66, off = { HL = 0, FL = 0.24, HR = 0.5, FR = 0.74 }, lift = 0.42, bounce = 0.05, pitch = 0.8, back = 1 },
+			{ at = 9, stride = 6.2, duty = 0.46, off = { HL = 0, FL = 0.5, HR = 0.5, FR = 0 }, lift = 0.7, bounce = 0.16, pitch = 1, back = 1 },
+			{ at = 17, stride = 12.5, duty = 0.22, off = { HL = 0, HR = 0.07, FL = 0.47, FR = 0.56 }, lift = 1.15, bounce = 0.62, pitch = 9, back = 13 },
+		},
+		-- degrees from rest: Neck, Neck2, Head (minus = down)
+		graze = { -80, -16, -4 }, bow = 19, high = { 17, 10, -23 }, walk = { -8, -4, 6 }, run = { -14, -2, 13 }, crouch = 0.3,
+	},
+}
+local LEGS = {
+	FL = { "ArmL", "ForeL", "CannonL", "HoofL" }, FR = { "ArmR", "ForeR", "CannonR", "HoofR" },
+	HL = { "ThighL", "ShinL", "HockL", "FootL" }, HR = { "ThighR", "ShinR", "HockR", "FootR" },
+}
+local ORDER = { "HL", "HR", "FL", "FR" }
+local ELBOW, KNEE = ANG(rad(-72), 0, 0), ANG(rad(72), 0, 0) -- an elbow always bends back, a knee ahead
+
+export type State = any
+function M.new(parts: any, kind: string, seed: number): State
+	local st: any = { rig = RIG.new(parts), kind = M.Kinds[kind], seed = seed, t = seed * 7.3 % 20, phase = seed * 0.37 % 1, pace = 0, feet = {}, off = {}, alert = 0, beat = 0, turn = 0 }
+	for name, chain in LEGS do
+		local foot, hock = parts[chain[4]].pivot, parts[chain[3]].pivot
+		st.feet[name] = { chain = chain, home = V3(foot.X, 0, foot.Z), up = foot.Y, shank = hock - foot, air = false, front = name:sub(1, 1) == "F" }
+	end
+	return st
+end
+
+local function mix(a: number, b: number, u: number): number return a + (b - a) * u end
+-- the gait for this speed, one flowing into the next
+local function gaitOf(kind: any, v: number): (any, any, number)
+	local g = kind.gaits
+	for i = #g, 2, -1 do
+		if v >= g[i].at then return g[i], g[i], 0 end
+		if v >= g[i - 1].at then return g[i - 1], g[i], MM.smooth((v - g[i - 1].at) / (g[i].at - g[i - 1].at)) end
+	end
+	return g[1], g[1], 0
+end
+-- a small thing that happens now and then: 0, and for `long` seconds a swell. Never at the same beat twice
+local function now_(st: any, every: number, long: number, n: number): number
+	local i = math.floor(st.t / every)
+	local from = i * every + MM.chance(i * 3.1 + n + st.seed) * (every - long)
+	return if st.t > from and st.t < from + long then sin((st.t - from) / long * pi) else 0
+end
+
+-- where each hoof is, in the world: it stays where it stands until it is lifted
+local function steps(st: any, dt: number, input: any, g1: any, g2: any, u: number, v: number)
+	local at, duty, stride = input.at :: CFrame, mix(g1.duty, g2.duty, u), mix(g1.stride, g2.stride, u)
+	local worst = 0
+	for _, name in ORDER do
+		local f = st.feet[name]
+		if f.stand and not f.air then worst = math.max(worst, ((at:PointToObjectSpace(f.stand) - f.home) * V3(1, 0, 1)).Magnitude) end
+	end
+	local moving = v > 0.6
+	st.beat = if moving then v / stride elseif worst > 0.55 then 1.1 elseif st.beat > 0 and worst > 0.2 then 0.9 else 0
+	st.phase = (st.phase + st.beat * dt) % 1
+	for _, name in ORDER do
+		local f = st.feet[name]
+		local a, b = g1.off[name], g2.off[name]
+		local want = a + (((b - a) + 0.5) % 1 - 0.5) * u
+		st.off[name] = st.off[name] or want
+		st.off[name] += (((want - st.off[name]) + 0.5) % 1 - 0.5) * (1 - math.exp(-5 * dt))
+		local p = (st.phase - st.off[name]) % 1
+		-- where it would land: ahead of its place by half of what the body travels while it stands
+		local lead = if moving then duty * stride / 2 else 0
+		local way = st.way or V3(0, 0, -1)
+		local land = at:PointToWorldSpace(f.home + way * lead)
+		local function grounded(w: Vector3): Vector3 return V3(w.X, if input.ground then input.ground(w) else at.Y, w.Z) end
+		if not f.stand then f.stand = grounded(at:PointToWorldSpace(f.home)) f.pos = f.stand end
+		-- left too far behind (it has just set off): this hoof comes up before its turn
+		if moving and f.stand and not f.air and p < duty and (at:PointToObjectSpace(f.stand) - f.home):Dot(way) < -duty * stride * 0.56 then f.p0 = p end
+		if f.p0 and p < f.p0 - 0.01 then f.p0 = nil end
+		if (p < duty and not f.p0) or st.beat == 0 then
+			if f.air then f.stand, f.air = grounded(f.aim or land), false end
+			f.pos, f.fold, f.early = f.stand, 0, 0
+		else
+			local p0 = f.p0 or duty
+			local s = math.clamp((p - p0) / (1 - p0), 0, 1)
+			if not f.air then f.air, f.from = true, f.stand end
+			-- the landing place is guessed anew until just before it comes down, then it holds
+			if s < 0.8 or not f.aim then f.aim = grounded(land + at:VectorToWorldSpace(way) * (if moving then (1 - s) * (1 - p0) * stride else 0)) end
+			local go = MM.smooth(s)
+			f.pos = f.from:Lerp(f.aim, go) + V3(0, mix(g1.lift, g2.lift, u) * (if moving then 1 else 0.6) * sin(pi * s ^ 0.8), 0)
+			f.fold, f.early = sin(pi * s) ^ 2, sin(pi * s ^ 0.6) ^ 2
+		end
+	end
+end
+
+function M.update(st: State, dt: number, input: any): ({ [string]: CFrame }, CFrame)
+	local rig, K = st.rig, st.kind
+	local S = RIG.soft
+	st.t += dt
+	local dead = input.dead or 0
+	local v = S(rig, "v", if dead > 0 then 0 else input.speed, 9, dt)
+	if v < 0.05 then v = 0 end
+	local g1, g2, u = gaitOf(K, v)
+	local at: CFrame = input.at
+	-- the way it goes in its own axes (it may still be turning), and how fast it turns
+	if input.way then st.way = input.way end
+	local yaw = math.atan2(-at.LookVector.X, -at.LookVector.Z)
+	local spun = ((yaw - (st.yaw or yaw) + pi) % (2 * pi) - pi) / math.max(dt, 1e-3)
+	st.yaw = yaw
+	local turn = S(rig, "turn", math.clamp(spun, -4, 4), 6, dt)
+	steps(st, dt, input, g1, g2, u, v)
+
+	local mood, since = input.mood, input.since or 0
+	local going = math.clamp(v / 3, 0, 1)
+	local run = MM.smooth((v - 12) / 6)
+	-- feeding: head down; now and then a look up, without fear. Alarm: the ears first, then the head, past its place and back; then nothing moves
+	local alarm = mood == "rise" or mood == "listen"
+	local gaze = if mood == nil and v < 1 then (if (st.t / 9 + st.seed) % 1 < 0.6 then 1 else 0) elseif mood == "feed" then 1 else 0
+	if mood == "feed" and since > 0.35 and since < 0.75 and st.was then gaze = 0.35 end -- a feint: half down, a last look, then it eats
+	if mood == "listen" then st.was = true elseif mood == nil then st.was = false end
+	local down = S(rig, "down", if dead > 0 or alarm then 0 else gaze * (1 - going * 0.5) * (1 - run), if alarm then 17 else 3.6, dt)
+	local high = RIG.swung(rig, "high", if alarm and since > 0.07 then 1 else 0, if alarm then 15 else 4, if alarm then 0.62 else 1, dt)
+	local ears = S(rig, "ears", if alarm then 1 else 0, if alarm then 30 else 5, dt)
+	local still = S(rig, "still", if mood == "listen" then 1 else 0, 8, dt) -- holds its breath
+	local calm = 1 - math.max(still, run)
+
+	-- the body: breath, weight, bounce
+	local phase = st.phase * 2 * pi
+	local bounce, pitch, back = mix(g1.bounce, g2.bounce, u), mix(g1.pitch, g2.pitch, u), mix(g1.back, g2.back, u)
+	local bound = MM.smooth((v - 11) / 6)
+	local breath = sin(st.t * (1.7 + 5 * run)) * (1 - 0.75 * still)
+	local lean = S(rig, "lean", if v < 1 and not alarm then (MM.chance(math.floor(st.t / 5) + st.seed) - 0.5) * 2 else 0, 1.4, dt) * (1 - going)
+	local high2 = if bound > 0 then (sin(phase - 1.5) + 0.35) * bounce * bound else 0
+	local low = -bounce * cos(phase * 2) * going * (1 - bound) + high2 - 0.5 * down * (1 - going)
+	local tilt = (sin(phase - 0.35) * pitch * bound - sin(phase * 2) * pitch * (1 - bound) * 0.6) * going
+	local flex = sin(phase + 2.35) * back * bound * going
+	local coil = if alarm then 0.1 * high else 0
+	if input.hurt and input.hurt < 0.6 then
+		local q = MM.pulse(input.hurt, 0.07, 0.5)
+		low -= 0.35 * q
+		lean += 1.6 * q
+	end
+	local front, hind = (st.feet.FL.pos.Y + st.feet.FR.pos.Y) / 2 - at.Y, (st.feet.HL.pos.Y + st.feet.HR.pos.Y) / 2 - at.Y
+	if run > 0 then front, hind = front * (1 - run), hind * (1 - run) end
+	local slope = S(rig, "slope", math.atan2(front - hind, 2.4) * (if going > 0 then 0.6 else 1), 5, dt)
+	local sink = S(rig, "sink", math.clamp((front + hind) / 2, -0.8, 0.8) * (if going > 0 then 0.5 else 1), 5, dt)
+
+	-- its death: the knees give first, then it goes over to its side and lies heavy
+	local fall, roll, rest = 0, 0, 0
+	if dead > 0 then
+		fall = MM.between(dead, 0, 0.42)
+		local r = MM.between(dead, 0.2, 0.95)
+		roll = r - 0.05 * MM.swell(dead, 0.9, 1.02, 1.02, 1.25)
+		rest = MM.between(dead, 0.55, 1.5)
+	end
+	local lift = CF(0, sink * (1 - roll) + coil, 0) * ANG(0, 0, rad(turn * v * 0.16) * (1 - roll))
+	local flat = input.flat or 0.62 -- how high its middle lies on its side
+	local body = CF(0, low - fall * 0.9 * (1 - roll), 0) * ANG(slope + rad(tilt) - rad(7) * fall * (1 - roll), 0, 0)
+	if roll > 0 then body = CF(0, mix(0, flat, roll), 0) * ANG(0, 0, rad(88) * roll) * CF(0, -rig.parts.Chest.pivot.Y * roll * 0.94, 0) * body end
+
+	RIG.place(rig, "Hips", CF()) -- seats its pivot; then it is carried by the body
+	local hips = body * CF(lean * 0.05, 0, 0) * CF(rig.parts.Hips.pivot) * ANG(rad(-flex * 0.55), rad(-turn * 1.2), rad(lean * 2.2 + sin(phase) * 2 * going * (1 - bound)))
+	rig.world.Hips, rig.pose.Hips = hips, CF(rig.parts.Hips.pivot):Inverse() * hips
+	RIG.place(rig, "Spine", ANG(rad(flex + breath * 0.25), rad(turn * 1.5), rad(-sin(phase) * 1.3 * going * (1 - bound) - lean)))
+	RIG.place(rig, "Chest", ANG(rad(flex * 0.5 - breath * 0.5 - K.bow * down * (1 - going)), rad(turn * 2), rad(-sin(phase) * 1.3 * going * (1 - bound) - lean)))
+
+	-- neck and head
+	local side, rise = 0, 0
+	if input.look and alarm then
+		local l = input.look :: Vector3
+		side = math.clamp(math.deg(math.atan2(-l.X, -l.Z)), -105, 105)
+		rise = math.clamp(math.deg(math.atan2(l.Y - 5.2, math.max(V3(l.X, 0, l.Z).Magnitude, 4))), -18, 12)
+	elseif gaze == 0 and v < 1 and dead == 0 then side = (MM.chance(math.floor(st.t / 2.3) * 1.7 + st.seed) - 0.5) * 90
+	end
+	local face = S(rig, "face", side, if alarm then 13 else 3, dt)
+	local nose = S(rig, "nose", rise * high, 10, dt)
+	-- it eats: short pulls at the grass, in bursts, and the head wanders from tuft to tuft
+	local eats = down * (1 - going) * (1 - ears)
+	local burst = if MM.chance(math.floor(st.t / 1.6) + st.seed * 3) > 0.25 then 1 else 0
+	local pull = S(rig, "pull", burst, 6, dt) * sin(st.t * 15) * eats
+	local sway = S(rig, "sway", (MM.chance(math.floor(st.t / 1.1) * 2.3 + st.seed) - 0.5) * 34, 3.5, dt) * eats
+	local gw, gr = going * (1 - run), run
+	local function neck(i: number): number
+		local a = K.graze[i] * down + K.high[i] * high + (K.walk[i] * gw + K.run[i] * gr) * (1 - down) * (1 - math.min(high, 1))
+		return a * (1 - rest) + (if i == 3 then -12 else -16) * rest
+	end
+	local nod = (sin(phase * 2 + 0.9) * 2.6 * (1 - bound) + sin(phase + 0.5) * 6 * bound) * going
+	RIG.place(rig, "Neck", ANG(rad(neck(1) + nod - tilt * 0.45 * going + pull * 1.1), rad(face * 0.3 + sway * 0.35 - turn * 3), rad(-7 * rest)))
+	RIG.place(rig, "Neck2", ANG(rad(neck(2) - nod * 0.4 + pull * 0.8), rad(face * 0.34 + sway * 0.3), 0))
+	RIG.place(rig, "Head", ANG(rad(neck(3) - nod * 0.6 - tilt * 0.45 * going + nose + pull * 1.5), rad(face * 0.36 + sway * 0.3), rad(face * 0.05 - 5 * rest)))
+	local chew = math.max(0, sin(st.t * 11)) * (if gaze == 0 and not alarm and v < 1 then 0.8 else 0)
+	RIG.place(rig, "Jaw", ANG(rad(-(chew * 7 + math.abs(pull) * 9 + run * 5 + 6 * rest)), 0, 0))
+	for n, s in { L = 1, R = -1 } do
+		-- at ease each ear listens where it likes; in alarm both point at what it heard; running they lie back
+		local own = (MM.chance(math.floor(st.t / 0.9 + s) * 1.3 + s * 5 + st.seed) - 0.5) * 50 * (1 - ears) * (1 - run)
+		local flick = now_(st, 2.6, 0.16, s) * 42 * calm
+		local a = S(rig, "ear" .. n, own, 12, dt)
+		RIG.place(rig, "Ear" .. n, ANG(rad(-38 * run + 16 * ears), rad(s * (-34 * ears + a + flick + 46 * run)), rad(s * (-14 * ears + 22 * run + 20 * rest + 9 * eats))))
+	end
+	local flag = S(rig, "flag", if run > 0.3 or (alarm and since > 0.3) then 1 else 0, 9, dt)
+	local wag = now_(st, 2.1, 0.5, 9) * sin(st.t * 24) * 26 * calm * (1 - going)
+	RIG.place(rig, "Tail", ANG(rad(-74 * flag * (1 - rest) + tilt * 1.5), rad(wag + sin(phase) * 7 * going), 0))
+
+	-- legs: each hoof at its place, the joints between as they must
+	local inv = (at * lift):Inverse()
+	for _, name in ORDER do
+		local f = st.feet[name]
+		local top, mid, can, hoof = f.chain[1], f.chain[2], f.chain[3], f.chain[4]
+		local foot = inv * (f.pos + V3(0, f.up, 0))
+		local seat = f.seat or rig.offsets[top]
+		f.seat = seat
+		local held = rig.world[rig.parts[top].parent]
+		local root = held * seat
+		local lag = math.atan2((foot - root).Z, root.Y - foot.Y) -- how far the leg leans back
+		-- the lower leg trails as the hoof comes up: in front it folds under the knee, behind it swings through late
+		local a = if f.front then -lag * 0.9 - rad(80) * f.fold * (0.6 + 0.4 * run) else -lag * 0.8 - rad(30) * f.early
+		local way = ANG(a, 0, 0)
+		if dead > 0 then -- the legs let go of the ground and lie with the body
+			local k = MM.between(dead, 0.16, 0.8)
+			local up = if name:sub(2, 2) == "L" then 1 else -1
+			local lying = body * (f.home + V3(-up * 0.12, f.up + 0.35 + 0.2 * up, (if f.front then 0.75 else -0.45) + 0.35 * up))
+			foot = foot:Lerp(lying, k)
+			way = way:Lerp(body.Rotation * ANG(rad(if f.front then 34 else -4), 0, 0), k)
+		end
+		if dead > 0 then foot = V3(foot.X, math.max(foot.Y, f.up), foot.Z) end
+		local hock = foot + way * f.shank
+		if dead > 0 then hock = V3(hock.X, math.max(hock.Y, 0.16), hock.Z) end
+		-- a leg never stretches past itself: then the hoof comes up off the ground with it
+		local limb = (rig.parts[mid].pivot - rig.parts[top].pivot).Magnitude + (rig.parts[can].pivot - rig.parts[mid].pivot).Magnitude
+		local away = hock - root
+		local far, near = limb * 0.985, limb * 0.5 -- and it folds only so far, softly
+		local len = away.Magnitude
+		if len < near * 1.5 then len = near + near * 0.5 * math.exp((len - near * 1.5) / (near * 0.5)) end
+		-- the shoulder blade glides under the skin (behind, the hip gives a little): that is where a long step comes from
+		local unit, more = away.Unit, math.max(0, len - far * 0.96)
+		local glide = held:VectorToObjectSpace(unit * (more / (1 + more / (if f.front then 0.5 else 0.3))))
+		rig.offsets[top], rig.seated[top] = seat + glide, CF(seat + glide)
+		root = held * (seat + glide)
+		hock = root + unit * math.min(len - glide.Magnitude, far)
+		RIG.hold(rig, { top, mid, can }, 1, 2, 3, hock, way, 0, if f.front then ELBOW else KNEE)
+		rig.pose[top] = CF(glide) * rig.pose[top]
+		RIG.stand(rig, hoof, if dead > 0 then way * ANG(rad(-26) * rest, 0, 0) else ANG(a * f.fold - rad(38) * f.early, 0, 0))
+	end
+	return rig.pose, lift
+end
+
+return M
+]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.Hunting.DeerRig', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: the deer's bones, in studs from the spot on the ground under it. Generated by roblox/hunting/animals/deer.py; do not edit.
+-- Dependencies: none.
+-- Public: Parts (as BoneRig reads them).
+return {
+	Parts = {
+		Hips = { pivot = Vector3.new(0, 3.906, 1.29), centre = Vector3.new(0, 3.906, 1.29) },
+		Spine = { parent = "Hips", pivot = Vector3.new(0, 4.017, 0.3685), centre = Vector3.new(0, 4.017, 0.3685) },
+		Chest = { parent = "Spine", pivot = Vector3.new(0, 3.906, -0.5527), centre = Vector3.new(0, 3.906, -0.5527) },
+		Neck = { parent = "Chest", pivot = Vector3.new(0, 4.127, -1.437), centre = Vector3.new(0, 4.127, -1.437) },
+		Neck2 = { parent = "Neck", pivot = Vector3.new(0, 4.901, -1.916), centre = Vector3.new(0, 4.901, -1.916) },
+		Head = { parent = "Neck2", pivot = Vector3.new(0, 5.638, -2.285), centre = Vector3.new(0, 5.638, -2.285) },
+		Jaw = { parent = "Head", pivot = Vector3.new(0, 5.527, -2.432), centre = Vector3.new(0, 5.527, -2.432) },
+		Tail = { parent = "Hips", pivot = Vector3.new(0, 4.238, 2.211), centre = Vector3.new(0, 4.238, 2.211) },
+		EarL = { parent = "Head", pivot = Vector3.new(-0.2653, 5.911, -2.196), centre = Vector3.new(-0.2653, 5.911, -2.196) },
+		ArmL = { parent = "Chest", pivot = Vector3.new(-0.3685, 3.685, -0.9213), centre = Vector3.new(-0.3685, 3.685, -0.9213) },
+		ForeL = { parent = "ArmL", pivot = Vector3.new(-0.4275, 2.911, -0.7739), centre = Vector3.new(-0.4275, 2.911, -0.7739) },
+		CannonL = { parent = "ForeL", pivot = Vector3.new(-0.4275, 1.585, -0.9581), centre = Vector3.new(-0.4275, 1.585, -0.9581) },
+		HoofL = { parent = "CannonL", pivot = Vector3.new(-0.4275, 0.4422, -0.9581), centre = Vector3.new(-0.4275, 0.4422, -0.9581) },
+		ThighL = { parent = "Hips", pivot = Vector3.new(-0.3685, 3.685, 1.437), centre = Vector3.new(-0.3685, 3.685, 1.437) },
+		ShinL = { parent = "ThighL", pivot = Vector3.new(-0.4569, 2.616, 1.105), centre = Vector3.new(-0.4569, 2.616, 1.105) },
+		HockL = { parent = "ShinL", pivot = Vector3.new(-0.4422, 1.695, 1.879), centre = Vector3.new(-0.4422, 1.695, 1.879) },
+		FootL = { parent = "HockL", pivot = Vector3.new(-0.4422, 0.4422, 1.732), centre = Vector3.new(-0.4422, 0.4422, 1.732) },
+		EarR = { parent = "Head", pivot = Vector3.new(0.2653, 5.911, -2.196), centre = Vector3.new(0.2653, 5.911, -2.196) },
+		ArmR = { parent = "Chest", pivot = Vector3.new(0.3685, 3.685, -0.9213), centre = Vector3.new(0.3685, 3.685, -0.9213) },
+		ForeR = { parent = "ArmR", pivot = Vector3.new(0.4275, 2.911, -0.7739), centre = Vector3.new(0.4275, 2.911, -0.7739) },
+		CannonR = { parent = "ForeR", pivot = Vector3.new(0.4275, 1.585, -0.9581), centre = Vector3.new(0.4275, 1.585, -0.9581) },
+		HoofR = { parent = "CannonR", pivot = Vector3.new(0.4275, 0.4422, -0.9581), centre = Vector3.new(0.4275, 0.4422, -0.9581) },
+		ThighR = { parent = "Hips", pivot = Vector3.new(0.3685, 3.685, 1.437), centre = Vector3.new(0.3685, 3.685, 1.437) },
+		ShinR = { parent = "ThighR", pivot = Vector3.new(0.4569, 2.616, 1.105), centre = Vector3.new(0.4569, 2.616, 1.105) },
+		HockR = { parent = "ShinR", pivot = Vector3.new(0.4422, 1.695, 1.879), centre = Vector3.new(0.4422, 1.695, 1.879) },
+		FootR = { parent = "HockR", pivot = Vector3.new(0.4422, 0.4422, 1.732), centre = Vector3.new(0.4422, 0.4422, 1.732) },
+	},
+}
+]=] })
 table.insert(NEW, { path = 'ReplicatedStorage.Hunting.HuntJuice', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: the feel of a hunt (words, sparks, sounds, the count) through the jobs' shared CraftJuice, or a plain stand-in until that is installed.
@@ -449,9 +741,11 @@ if module then
 	end
 end
 
-local KIND = { add = "Ink", perfect = "Verdigris", luck = "Verdigris", mult = "Tide", crit = "Masterwork", miss = "Alarm", soft = "InkSoft" }
+-- the design system keeps green and blue for bars: whatever can be read is ink, a masterwork rose, trouble amber
+local KIND = { crit = "Masterwork", miss = "Alarm", soft = "InkSoft" }
+local SHARED = { crit = "crit", miss = "miss", soft = "good" } -- the same in CraftJuice's words
 function J.color(kind: string?): Color3
-	return UI.Color[KIND[kind or "add"] or "Ink"] or Color3.fromHex("#D9837B") -- the rose of a masterwork
+	return UI.Color[KIND[kind or ""] or "Ink"] or Color3.fromHex("#D9837B") -- the rose of a masterwork
 end
 local function still(): boolean return UI.Settings.ReducedMotion == true end
 
@@ -468,7 +762,7 @@ function J.sound(name: string, speed: number?, volume: number?)
 end
 
 function J.word(at: Vector3, text: string, kind: string)
-	if CJ then return CJ.judge(at, text, kind == "soft" and "good" or kind) end
+	if CJ then return CJ.judge(at, text, SHARED[kind] or "add") end
 	local a = Instance.new("Attachment")
 	a.WorldPosition = at
 	a.Parent = workspace.Terrain
@@ -484,7 +778,11 @@ function J.punch(n: number) if CJ and not still() then CJ.punch(n) end end
 
 -- the count: one line after the other; returns how long that takes
 function J.tally(parent: Instance, lines: { { any } }, props: any): number
-	if CJ then return (CJ.tally(parent, { lines = lines, position = props.Position, size = props.Size })) end
+	if CJ then
+		lines = table.clone(lines)
+		for i, l in lines do lines[i] = { l[1], l[2], SHARED[l[3]] or "add" } end
+		return (CJ.tally(parent, { lines = lines, position = props.Position, size = props.Size }))
+	end
 	local panel = UI.new("Frame", { Name = "CraftTally", BackgroundTransparency = 1, Position = props.Position, Size = props.Size, Parent = parent })
 	UI.list(panel, 0)
 	local gap = still() and 0 or 0.17
@@ -506,8 +804,8 @@ return J
 table.insert(NEW, { path = 'ReplicatedStorage.Hunting.HuntView', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: what a hunt looks like in the world: signs, lines of prints, the bow in the hand, arrows, the moods of an animal.
--- Dependencies: HuntConfig, ObjectPool, CharacterLayers (arm poses), ElysiumUI, QualityService. Client only.
--- Public: sign(at, print, fresh), lines(from, list, print), cold(i), clear(), bow(char, id, draw), arrow(from, to), mood(model, hints), step(dt).
+-- Dependencies: HuntConfig, ObjectPool, CharacterLayers (arm poses), ElysiumUI, QualityService, GrassTrail (optional). Client only.
+-- Public: sign(at, print, fresh, yaw), lines(from, list, print), cold(i), clear(), hush(on), bow(char, id, draw), arrow(from, to), mood(model, hints), step(dt).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Hunting")
@@ -523,86 +821,111 @@ folder.Name = "HuntView"
 folder.Parent = workspace
 
 ---------------------------------------------------------------------------
--- Prints: a dark mark on the ground and a small mark above the grass, so you follow them with your head up
+-- Prints: pressed flat into the earth. A fresh one is dark, sharp and wet with a pale lip; an old one has crumbled and holds leaves
 ---------------------------------------------------------------------------
-local EARTH = Color3.fromHex("#2a201a")
--- toes of each kind of print: { x, z, width, length } on a mark one stud wide
+local EARTH = { soil = Color3.fromHex("#2c2017"), pit = Color3.fromHex("#17100b"), lip = Color3.fromHex("#a08a66"), wet = Color3.fromHex("#8f9a94"), leaf = { Color3.fromHex("#6d5230"), Color3.fromHex("#7f6a3a") } }
+-- toes of each kind of print: { x, z, width, length, turn }, a share of the middle of a mark; round them the damp soil they were pressed into
+local MIDDLE = 0.62
 local SHAPE = {
-	hoof = { { -0.17, 0, 0.26, 0.8 }, { 0.17, 0, 0.26, 0.8 } },
-	paw = { { 0, 0.2, 0.56, 0.44 }, { -0.28, -0.2, 0.2, 0.28 }, { 0, -0.34, 0.2, 0.28 }, { 0.28, -0.2, 0.2, 0.28 } },
-	pad = { { -0.18, -0.2, 0.22, 0.5 }, { 0.18, -0.2, 0.22, 0.5 }, { 0, 0.3, 0.2, 0.26 } },
-	bird = { { 0, -0.1, 0.12, 0.8 }, { -0.22, -0.2, 0.12, 0.5 }, { 0.22, -0.2, 0.12, 0.5 } },
+	hoof = { { -0.165, -0.02, 0.3, 0.78, 8 }, { 0.165, -0.02, 0.3, 0.78, -8 } },
+	paw = { { 0, 0.2, 0.5, 0.4, 0 }, { -0.28, -0.14, 0.19, 0.27, -14 }, { 0, -0.3, 0.19, 0.28, 0 }, { 0.28, -0.14, 0.19, 0.27, 14 } },
+	pad = { { -0.18, -0.2, 0.2, 0.48, 0 }, { 0.18, -0.2, 0.2, 0.48, 0 }, { 0, 0.3, 0.19, 0.26, 0 } },
+	bird = { { 0, -0.1, 0.11, 0.78, 0 }, { -0.2, -0.16, 0.1, 0.5, -32 }, { 0.2, -0.16, 0.1, 0.5, 32 } },
 }
+local SOIL = { { 0, 0, 1.5, 1.55, 0 }, { 0.05, -0.05, 1.25, 1.35, 20 }, { -0.04, 0.04, 1.02, 1.15, -15 } }
+local LEAVES = { { -0.12, 0.2, 0.3, 0.15, 35 }, { 0.2, -0.16, 0.26, 0.13, -50 } }
 local pool = ObjectPool.new(function()
 	local p = Instance.new("Part")
 	p.Name = "Print"
 	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
 	p.Transparency = 1
-	p.Size = Vector3.new(1, 0.05, 1)
-	local g = UI.new("SurfaceGui", { Name = "Ground", Face = Enum.NormalId.Top, SizingMode = Enum.SurfaceGuiSizingMode.FixedSize, CanvasSize = Vector2.new(64, 64), LightInfluence = 1, MaxDistance = 90, Parent = p })
-	local b = UI.new("BillboardGui", { Name = "Mark", Size = UDim2.fromScale(0.75, 0.75), StudsOffsetWorldSpace = Vector3.new(0, 0.5, 0), AlwaysOnTop = true, LightInfluence = 0, MaxDistance = 75, Parent = p })
-	for i = 1, 4 do
-		for _, gui in { g, b } do
-			local f = UI.new("Frame", { Name = "Toe" .. i, AnchorPoint = Vector2.new(0.5, 0.5), BorderSizePixel = 0, Parent = gui })
-			UI.new("UICorner", { CornerRadius = UDim.new(1, 0), Parent = f })
-		end
+	local g = UI.new("SurfaceGui", { Name = "Ground", Face = Enum.NormalId.Top, SizingMode = Enum.SurfaceGuiSizingMode.FixedSize, CanvasSize = Vector2.new(96, 96), LightInfluence = 1, MaxDistance = 90, ZIndexBehavior = Enum.ZIndexBehavior.Global, Parent = p })
+	local function oval(name: string, z: number)
+		local f = UI.new("Frame", { Name = name, AnchorPoint = Vector2.new(0.5, 0.5), BorderSizePixel = 0, ZIndex = z, Visible = false, Parent = g })
+		UI.new("UICorner", { CornerRadius = UDim.new(1, 0), Parent = f })
 	end
+	for i in SOIL do oval("Soil" .. i, 1) end
+	for i = 1, 4 do
+		oval("Lip" .. i, 2)
+		oval("Pit" .. i, 3)
+		oval("Wet" .. i, 4)
+	end
+	for i in LEAVES do oval("Leaf" .. i, 5) end
 	return p
 end, 40)
 
-local function shape(p: any, kind: string, strength: number)
-	local toes = SHAPE[kind] or SHAPE.paw
-	for _, gui in { p.Ground, p.Mark } do
-		local mark = gui == p.Mark
-		for i = 1, 4 do
-			local f, s = gui["Toe" .. i], toes[i]
-			f.Visible = s ~= nil
-			if s then
-				f.Position, f.Size = UDim2.fromScale(0.5 + s[1], 0.5 + s[2]), UDim2.fromScale(s[3], s[4])
-				f.BackgroundColor3 = mark and UI.Color.Ink or EARTH
-				f.BackgroundTransparency = mark and (1 - strength * 0.75) or (1 - strength * 0.85)
-			end
-		end
-	end
+local function lay(f: any, s: { number }?, color: Color3, clear: number, grow: number, dz: number)
+	f.Visible = s ~= nil and clear < 1
+	if not s then return end
+	f.Position, f.Size = UDim2.fromScale(0.5 + s[1] * MIDDLE, 0.5 + (s[2] + dz) * MIDDLE), UDim2.fromScale(s[3] * grow * MIDDLE, s[4] * grow * MIDDLE)
+	f.Rotation, f.BackgroundColor3, f.BackgroundTransparency = s[5], color, clear
 end
+local function shape(p: any, kind: string, fresh: number)
+	local toes, g = SHAPE[kind] or SHAPE.paw, p.Ground
+	local sharp = fresh > 0.5
+	for i, s in SOIL do lay(g["Soil" .. i], s, EARTH.soil, sharp and 0.5 or 0.75, 1, 0) end
+	for i = 1, 4 do
+		local s = toes[i]
+		lay(g["Lip" .. i], s, EARTH.lip, sharp and 0.8 or 0.9, 1.08, 0.05)
+		lay(g["Pit" .. i], s, EARTH.pit, sharp and 0.06 or 0.5, sharp and 1 or 1.08, 0)
+		lay(g["Wet" .. i], s, EARTH.wet, sharp and 0.84 or 1, 0.3, -0.2 * s[4])
+	end
+	for i, s in LEAVES do lay(g["Leaf" .. i], s, EARTH.leaf[i], sharp and 1 or 0.1, 1, 0) end
+end
+
+-- the grass thread's module, once it is installed: blades bend round a print, and it knows where none can be left
+local trailModule = ReplicatedStorage:FindFirstChild("GrassTrail")
+local GRASS: any = trailModule and require(trailModule) or nil
+local GRASS_ID = "hunt"
 
 local ground = RaycastParams.new()
 ground.FilterType = Enum.RaycastFilterType.Exclude
-local function put(at: Vector3, yaw: number, kind: string, strength: number, size: number): any
-	ground.FilterDescendantsInstances = { folder, workspace:FindFirstChild("Creatures") :: any, game:GetService("Players").LocalPlayer.Character :: any }
-	local hit = workspace:Raycast(at + Vector3.new(0, C.View.Ray, 0), Vector3.new(0, -C.View.Ray * 2, 0), ground)
-	local p = pool:take() :: Part
-	local pos, up = hit and hit.Position or at, hit and hit.Normal or Vector3.yAxis
+local function put(at: Vector3, yaw: number, kind: string, fresh: number, size: number, bend: boolean?): any
 	local ahead = Vector3.new(-math.sin(yaw), 0, -math.cos(yaw))
+	local cf: CFrame?
+	if bend and GRASS and GRASS.print then
+		cf = GRASS.print(GRASS_ID, at, ahead, { Width = size * MIDDLE, Seconds = 90, Fresh = fresh })
+		if not cf then return nil end -- stone keeps no print
+	else
+		ground.FilterDescendantsInstances = { folder, workspace:FindFirstChild("Creatures") :: any, game:GetService("Players").LocalPlayer.Character :: any }
+		local hit = workspace:Raycast(at + Vector3.new(0, C.View.Ray, 0), Vector3.new(0, -C.View.Ray * 2, 0), ground)
+		local pos, up = hit and hit.Position or at, hit and hit.Normal or Vector3.yAxis
+		cf = CFrame.lookAt(pos, pos + (ahead - up * ahead:Dot(up)).Unit, up)
+	end
+	local p = pool:take() :: Part
 	p.Size = Vector3.new(size, 0.05, size)
-	p.CFrame = CFrame.lookAt(pos, pos + (ahead - up * ahead:Dot(up)).Unit, up) + up * 0.04
-	shape(p, kind, strength)
+	p.CFrame = (cf :: CFrame) + (cf :: CFrame).UpVector * (C.View.Lift - 0.025) -- clear of the other flat layers on the ground
+	shape(p, kind, fresh)
 	p.Parent = folder
 	return p
 end
 
-local shown: { { any } } = {} -- one list per line; list 0 = the sign itself
+local shown: { { any } } = {} -- one list per line; before the first line, the sign itself
 local beacon: any = nil
 local function drop(list: { any }?) for _, p in list or {} do pool:give(p) end end
 
 function V.clear()
 	for _, l in shown do drop(l) end
 	table.clear(shown)
+	if GRASS then GRASS.clear(GRASS_ID) end
 	if beacon then beacon:Destroy() beacon = nil end
 end
 
--- a sign to walk to: a cluster of prints, and one word above it with how far it is
-function V.sign(at: Vector3, kind: string, fresh: boolean?)
+-- a sign to walk to: a few prints crossing each other, and one word above them
+function V.sign(at: Vector3, kind: string, fresh: boolean?, yaw: number?)
 	V.clear()
 	local list = {}
-	for i = 1, 4 do table.insert(list, put(at + Vector3.new(math.cos(i * 1.9) * 1.6, 0, math.sin(i * 1.9) * 1.6), i * 1.3, kind, 1, 1)) end
-	shown[#shown + 1] = list
-	local p = list[1]
-	beacon = UI.new("BillboardGui", { Size = UDim2.fromOffset(200, 34), StudsOffsetWorldSpace = Vector3.new(0, 3.2, 0), AlwaysOnTop = true, LightInfluence = 0, MaxDistance = 150, Adornee = p, Parent = folder })
-	UI.halo(UI.text("HudValue", fresh and "Fresh sign" or "Prints", { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = fresh and UI.Color.Verdigris or UI.Color.Ink, Parent = beacon }))
+	for i = 1, 4 do
+		local p = put(at + Vector3.new(math.cos(i * 1.9) * 1.3, 0, math.sin(i * 1.9) * 1.3), (yaw or i * 1.3) + math.sin(i * 2.4) * 0.5, kind, 1, C.View.PrintWide, true)
+		if p then table.insert(list, p) end
+	end
+	if #list == 0 then table.insert(list, put(at, yaw or 0, kind, 1, C.View.PrintWide)) end
+	shown[1] = list
+	beacon = UI.new("BillboardGui", { Size = UDim2.fromOffset(200, 34), StudsOffsetWorldSpace = Vector3.new(0, 3.2, 0), AlwaysOnTop = true, LightInfluence = 0, MaxDistance = 150, Adornee = list[1], Parent = folder })
+	UI.halo(UI.text("HudValue", fresh and "Fresh prints" or "Prints", { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, Parent = beacon }))
 end
 
--- the lines leading off a sign. The true one is crisp and even, the others blur and wander
+-- the lines leading off a sign. The true one is sharp, even and the grass lies bent along it; the others are old and wander
 function V.lines(from: Vector3, list: { any }, kind: string)
 	V.clear()
 	local per = Quality.GetLevel() == 0 and math.ceil(C.View.Prints * 0.6) or C.View.Prints
@@ -612,9 +935,11 @@ function V.lines(from: Vector3, list: { any }, kind: string)
 		local dir = way.Unit
 		local side, yaw = Vector3.new(-dir.Z, 0, dir.X), math.atan2(-dir.X, -dir.Z)
 		local gap, prints = way.Magnitude / (per + 1), {}
+		if crisp and GRASS then GRASS.set(GRASS_ID, { from, to }, { Width = 1.2, Seconds = 90 }) end
 		for k = 1, per do
 			local off = (k % 2 == 0 and 0.45 or -0.45) + (crisp and 0 or math.noise(k * 1.7, i) * 2.2)
-			table.insert(prints, put(from + dir * (gap * k + 1) + side * off, yaw + (crisp and 0 or math.noise(i, k * 2.3) * 1.2), kind, crisp and 1 or 0.55, crisp and 1 or 0.85))
+			local p = put(from + dir * (gap * k + 1) + side * off, yaw + (crisp and 0 or math.noise(i, k * 2.3) * 1.2), kind, crisp and 1 or 0.3, C.View.PrintWide * (crisp and 1 or 0.85), crisp)
+			if p then table.insert(prints, p) end
 		end
 		shown[i] = prints
 	end
@@ -622,6 +947,10 @@ end
 function V.cold(i: number)
 	drop(shown[i])
 	shown[i] = {}
+end
+-- the moment it looks for you: the grass about you stands still, until it feeds again
+function V.hush(on: boolean)
+	if GRASS and GRASS.hush then GRASS.hush(on and C.View.Hush[1] or 0, C.View.Hush[2]) end
 end
 
 ---------------------------------------------------------------------------
@@ -704,6 +1033,7 @@ function V.bow(char: Model, id: string?, draw: number?)
 		end
 		bows[char] = b
 	end
+	if b.draw and not draw then b.empty = os.clock() + C.Bow.Cooldown * 0.6 end
 	b.draw = draw
 end
 
@@ -719,7 +1049,7 @@ local function string_(b: any)
 		w.C0 = CFrame.lookAt(mid, tip) * CFrame.Angles(math.rad(90), 0, 0)
 	end
 	local arrow = b.cords[3]
-	arrow.Transparency = b.draw and 0 or 1;
+	arrow.Transparency = (b.empty or 0) > os.clock() and 1 or 0; -- an arrow always lies ready, but for the breath after a shot
 	(arrow:FindFirstChildOfClass("Weld") :: Weld).C0 = CFrame.new(0.12, 0, nock.Z - 1.15)
 end
 
@@ -812,7 +1142,7 @@ local K = (require(ReplicatedStorage:WaitForChild("Skills"):WaitForChild("SkillD
 local Col = UI.Color
 local CENTER = Enum.TextXAlignment.Center
 
-local Hud = { onSwap = nil :: (() -> ())? }
+local Hud = { onSwap = nil :: (() -> ())?, green = true } -- green: one of the first hunts, which are told what to do
 local root = UI.screen("HuntHUD", 6)
 
 ---------------------------------------------------------------------------
@@ -835,24 +1165,34 @@ local function stepsTo(i: number, need: number)
 		d.BackgroundTransparency = k <= i and 0 or 0.5
 	end
 end
-function Hud.told(d: any)
+-- what is told goes again by itself: the trail is on the ground, not on the screen
+local shownAt = 0
+local function show()
+	shownAt = os.clock()
 	top.Visible = true
+	local mark = shownAt
+	task.delay(C.View.Told, function() if shownAt == mark then top.Visible = false end end)
+end
+function Hud.told(d: any)
+	show()
+	Hud.green = d.new == true
+	under.TextColor3 = Col.InkSoft
 	stepsTo(d.i, d.need)
 	local parts = {}
 	if d.kg then table.insert(parts, ("%s kg"):format(tostring(d.kg)) .. (d.large and ", a large one" or "")) end
 	if d.coat then table.insert(parts, d.coat .. " hair on a thorn") end
 	title.Text = d.name .. (#parts > 0 and "  ·  " .. table.concat(parts, "  ·  ") or "")
 	title.TextColor3 = d.coat and J.color("crit") or Col.Ink
-	under.Text = d.lines and d.sign .. ". Follow the sharper prints." or d.sign .. ". It is close now."
+	under.Text = d.sign .. (not d.lines and ". It is close now." or d.new and ". Follow the sharper prints." or "")
 end
 function Hud.say(text: string, kind: string?)
-	top.Visible = true
+	show()
 	under.Text = text
 	under.TextColor3 = kind and J.color(kind) or Col.InkSoft
 end
 function Hud.gone()
-	local mark = title.Text
-	task.delay(2.5, function() if title.Text == mark then top.Visible = false title.Text = "" under.TextColor3 = Col.InkSoft end end)
+	local mark = shownAt
+	task.delay(2.5, function() if shownAt == mark then top.Visible = false end end)
 end
 
 ---------------------------------------------------------------------------
@@ -888,9 +1228,9 @@ end
 -- The seam: a drawn line with five points; the knife runs along it
 ---------------------------------------------------------------------------
 local WIDE = 340
-local seamBox = UI.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.7), Size = UDim2.fromOffset(WIDE, 60), BackgroundTransparency = 1, Visible = false, Parent = root })
+local seamBox = UI.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.84), Size = UDim2.fromOffset(WIDE, 60), BackgroundTransparency = 1, Visible = false, Parent = root })
 UI.new("Frame", { Position = UDim2.new(0, 0, 0.5, -1), Size = UDim2.new(1, 0, 0, 2), BackgroundColor3 = Col.InkFaint, BorderSizePixel = 0, Parent = seamBox })
-local hint = UI.text("HudLabel", "", { Position = UDim2.fromOffset(0, -18), Size = UDim2.new(1, 0, 0, 16), TextXAlignment = CENTER, Parent = seamBox })
+local hint = UI.text("HudLabel", "", { Position = UDim2.new(0, 0, 1, 0), Size = UDim2.new(1, 0, 0, 16), TextXAlignment = CENTER, Parent = seamBox })
 UI.halo(hint)
 local points, bands = {}, {}
 for i = 1, C.Seam.Points do
@@ -902,6 +1242,7 @@ local seam: any = nil
 function Hud.seam(view: any)
 	seam = view
 	seamBox.Visible = true
+	hint.Visible = Hud.green
 	hint.Text = UI.styleText("HudLabel", UI.isTouch() and "Tap on each point" or "Press on each point")
 	for i, p in points do
 		p.BackgroundColor3, p.Size = Col.InkSoft, UDim2.fromOffset(9, 9)
@@ -911,7 +1252,7 @@ end
 function Hud.cut(word: string, i: number)
 	local p = points[i]
 	if not p then return end
-	p.BackgroundColor3 = J.color(word == "clean" and "perfect" or word == "hit" and "add" or "miss")
+	p.BackgroundColor3 = word == "clean" and Col.Verdigris or word == "hit" and Col.Ink or Col.Alarm
 	if word ~= "miss" then p.Size = UDim2.fromOffset(15, 15) UI.tween(p, 0.2, { Size = UDim2.fromOffset(11, 11) }) end
 end
 function Hud.seamEnd()
@@ -929,6 +1270,7 @@ end
 ---------------------------------------------------------------------------
 local card: any = nil
 function Hud.count(d: any)
+	Hud.seamEnd() -- the seam is off the screen before the count comes
 	if card then card:Destroy() end
 	local rows = #d.lines
 	local panel = UI.panel({ AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -UI.Size.HudMargin, 0.5, 0), Size = UDim2.fromOffset(280, 134 + rows * 20 + (d.asked and 20 or 0)), Parent = root }, { plate = true })
@@ -938,7 +1280,7 @@ function Hud.count(d: any)
 	local notes = { tostring(d.kg) .. " kg" }
 	if d.record then table.insert(notes, "your largest") end
 	if d.coat then table.insert(notes, d.coat .. " coat" .. (d.fresh and ", new in your journal" or "")) end
-	UI.text("Small", table.concat(notes, "  ·  "), { Position = UDim2.fromOffset(16, 34), Size = UDim2.new(1, -32, 0, 18), TextColor3 = (d.record or d.fresh) and J.color("luck") or Col.InkSoft, Parent = panel })
+	UI.text("Small", table.concat(notes, "  ·  "), { Position = UDim2.fromOffset(16, 34), Size = UDim2.new(1, -32, 0, 18), TextColor3 = (d.record or d.fresh) and Col.Ink or Col.InkSoft, Parent = panel })
 	local lasts = J.tally(panel, d.lines, { Position = UDim2.fromOffset(16, 60), Size = UDim2.new(1, -32, 0, rows * 20) })
 	task.delay(lasts, function()
 		if panel ~= card then return end
@@ -946,7 +1288,7 @@ function Hud.count(d: any)
 		UI.grade(d.grade, { Position = UDim2.fromOffset(16, y), Size = UDim2.new(0.6, 0, 0, 16), Parent = panel }, { reveal = true })
 		UI.text("HudValue", tostring(d.total), { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0, y), Size = UDim2.fromOffset(60, 16), TextXAlignment = Enum.TextXAlignment.Right, Parent = panel })
 		if d.prime > 0 then UI.text("Small", d.prime == 1 and "1 prime hide" or d.prime .. " prime hides", { Position = UDim2.fromOffset(16, y + 20), Size = UDim2.new(1, -32, 0, 18), TextColor3 = Col.Ink, Parent = panel }) end
-		if d.asked then UI.text("Small", "Asked for, and brought in", { Position = UDim2.fromOffset(16, y + 40), Size = UDim2.new(1, -32, 0, 18), TextColor3 = Col.Verdigris, Parent = panel }) end
+		if d.asked then UI.text("Small", "Asked for, and brought in", { Position = UDim2.fromOffset(16, y + 40), Size = UDim2.new(1, -32, 0, 18), TextColor3 = Col.Ink, Parent = panel }) end
 		if d.xp > 0 then UI.text("HudValue", ("+%d Hunting"):format(d.xp), { Position = UDim2.new(0, 16, 1, -26), Size = UDim2.new(1, -32, 0, 16), TextColor3 = Col.InkSoft, Parent = panel }) end
 		J.sound(d.grade == "masterwork" and "slam" or "ring", 1, 0.35)
 	end)
@@ -973,32 +1315,49 @@ local function outNow(id: string, i: number): boolean
 	for _, o in data.out or {} do if o[1] == id and o[2] == i then return true end end
 	return false
 end
+-- a book is paper: the light sheet of the design system (UI.Vellum), ink on it, no colour but the coats' own
+local P = UI.Vellum
+local function write(kind: string, text: string, props: any): TextLabel
+	props.TextColor3 = props.TextColor3 or P.Ink
+	return UI.text(kind, text, props)
+end
+local function press(text: string, run: () -> (), props: any): TextButton
+	local b = UI.new("TextButton", { AutoButtonColor = true, BackgroundColor3 = P.Surface2, BorderSizePixel = 0, FontFace = UI.Font.LabelBold, TextSize = 12, TextColor3 = P.Ink, Text = string.upper(text) })
+	for k, v in props do b[k] = v end
+	UI.corner(b, UI.Radius)
+	UI.stroke(b, P.InkFaint)
+	b.Activated:Connect(run)
+	return b
+end
 function Hud.openBook()
 	Hud.closeBook()
 	if not data then return end
-	page = UI.panel({ AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, UI.Size.HudMargin, 0.5, 0), Size = UDim2.fromOffset(460, 590), Parent = root }, { frieze = true })
+	page = UI.panel({ AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, UI.Size.HudMargin, 0.5, 0), Size = UDim2.fromOffset(460, 622), BackgroundColor3 = P.Bg, Parent = root })
+	for _, line in page:GetChildren() do if line:IsA("UIStroke") then line.Color = P.Rule end end
+	UI.topRule(page, P.Wine)
 	UI.setOverlay("HuntJournal", true)
-	UI.text("WindowTitle", "Hunter's journal", { Position = UDim2.fromOffset(20, 24), Size = UDim2.new(1, -40, 0, 28), Parent = page })
-	UI.text("Eyebrow", "Asked for now", { Position = UDim2.fromOffset(20, 62), Size = UDim2.new(1, -40, 0, 14), Parent = page })
-	UI.text("CardTitle", data.ask or "Nothing yet", { Position = UDim2.fromOffset(20, 78), Size = UDim2.new(1, -170, 0, 24), TextWrapped = true, Parent = page })
-	local swap = UI.button(data.swap > 0 and ("In %d min"):format(math.ceil(data.swap / 60)) or "Ask for another", function() if data.swap <= 0 and Hud.onSwap then Hud.onSwap() end end, { Position = UDim2.new(1, -150, 0, 68), Size = UDim2.fromOffset(130, 38), Parent = page })
-	UI.text("Small", ("Brought in: %d  ·  Chain of clean hunts: %d of %d"):format(data.asks, data.chain, C.Count.ChainMost), { Position = UDim2.fromOffset(20, 108), Size = UDim2.new(1, -40, 0, 18), Parent = page })
-	UI.divider({ Position = UDim2.fromOffset(20, 130), Size = UDim2.new(1, -40, 0, 9), Parent = page })
+	write("WindowTitle", "Hunter's journal", { Position = UDim2.fromOffset(24, 18), Size = UDim2.new(1, -48, 0, 30), Parent = page })
+	write("Eyebrow", "Asked for now", { Position = UDim2.fromOffset(24, 58), Size = UDim2.new(1, -48, 0, 14), TextColor3 = P.InkSoft, Parent = page })
+	write("CardTitle", data.ask or "Nothing yet", { Position = UDim2.fromOffset(24, 74), Size = UDim2.new(1, -190, 0, 24), TextWrapped = true, Parent = page })
+	local swap = press(data.swap > 0 and ("In %d min"):format(math.ceil(data.swap / 60)) or "Ask for another", function() if data.swap <= 0 and Hud.onSwap then Hud.onSwap() end end, { Position = UDim2.new(1, -154, 0, 64), Size = UDim2.fromOffset(130, 38), Parent = page })
+	write("Small", ("Brought in: %d  ·  Chain of clean hunts: %d of %d"):format(data.asks, data.chain, C.Count.ChainMost), { Position = UDim2.fromOffset(24, 104), Size = UDim2.new(1, -48, 0, 18), TextColor3 = P.InkSoft, Parent = page })
+	UI.divider({ Position = UDim2.fromOffset(24, 125), Size = UDim2.new(1, -48, 0, 9), Parent = page }, { color = P.Rule })
+	write("Small", "Rare coats, and when they show themselves", { Position = UDim2.fromOffset(24, 136), Size = UDim2.new(1, -48, 0, 18), TextColor3 = P.InkSoft, Parent = page })
 	for n, id in K.CreatureOrder do
 		local sp, e = C.Species[id], data.kinds[id]
 		if not sp then continue end
-		local row = UI.new("Frame", { Position = UDim2.fromOffset(20, 88 + n * 54), Size = UDim2.new(1, -40, 0, 50), BackgroundTransparency = 1, Parent = page })
-		UI.text("CardTitle", K.Creatures[id].name, { Size = UDim2.new(0.5, 0, 0, 22), TextColor3 = e and Col.Ink or Col.InkFaint, Parent = row })
-		UI.text("Small", e and ("%d taken  ·  largest %s kg"):format(e.n, tostring(e.best)) or "Not taken yet", { Position = UDim2.fromScale(0.5, 0), Size = UDim2.new(0.5, 0, 0, 22), TextXAlignment = Enum.TextXAlignment.Right, Parent = row })
+		local row = UI.new("Frame", { Position = UDim2.fromOffset(24, 108 + n * 54), Size = UDim2.new(1, -48, 0, 50), BackgroundTransparency = 1, Parent = page })
+		write("CardTitle", K.Creatures[id].name, { Size = UDim2.new(0.5, 0, 0, 22), TextColor3 = e and P.Ink or P.InkFaint, Parent = row })
+		write("Small", e and ("%d taken  ·  largest %s kg"):format(e.n, tostring(e.best)) or "Not taken yet", { Position = UDim2.fromScale(0.5, 0), Size = UDim2.new(0.5, 0, 0, 22), TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = P.InkSoft, Parent = row })
 		for i, c in sp.coats do
-			local has = R.hasCoat(e, i)
+			local has, out = R.hasCoat(e, i), outNow(id, i)
 			local cell = UI.new("Frame", { Position = UDim2.new((i - 1) / 3, 0, 0, 24), Size = UDim2.new(1 / 3, -6, 0, 20), BackgroundTransparency = 1, Parent = row })
-			local chip = UI.new("Frame", { Position = UDim2.fromOffset(0, 4), Size = UDim2.fromOffset(12, 12), BackgroundColor3 = has and Color3.fromHex(c[3]) or Col.Surface2, BorderSizePixel = 0, Parent = cell })
-			UI.stroke(chip, has and Col.InkSoft or Col.Rule)
-			UI.text("Flag", has and c[2] or WHEN[c[5]], { Position = UDim2.fromOffset(18, 0), Size = UDim2.new(1, -18, 1, 0), TextColor3 = has and Col.Ink or outNow(id, i) and Col.Verdigris or Col.InkFaint, Parent = cell })
+			local chip = UI.new("Frame", { Position = UDim2.fromOffset(0, 4), Size = UDim2.fromOffset(12, 12), BackgroundColor3 = has and Color3.fromHex(c[3]) or P.Surface2, BorderSizePixel = 0, Parent = cell })
+			UI.stroke(chip, (has or out) and P.Ink or P.InkFaint)
+			write("Flag", has and c[2] or WHEN[c[5]] .. (out and ", now" or ""), { Position = UDim2.fromOffset(18, 0), Size = UDim2.new(1, -18, 1, 0), TextColor3 = (has or out) and P.Ink or P.InkFaint, Parent = cell })
 		end
 	end
-	UI.button("Close", Hud.closeBook, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -16), Size = UDim2.fromOffset(140, 38), Parent = page })
+	press("Close", Hud.closeBook, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14), Size = UDim2.fromOffset(140, 36), Parent = page })
 	UI.select(swap)
 end
 function Hud.setBook(d: any)
@@ -1020,6 +1379,170 @@ function Hud.touch(text: string?, down: (() -> ())?, up: (() -> ())?)
 end
 
 return Hud
+]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.Hunting.BeastView', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: dresses an animal to hunt in its sculpted body and moves it (BeastMotion); the block body the server built stays below, out of sight.
+-- Dependencies: BeastMotion, <Animal>Rig, the creature base (BoneRig, MotionMath, CreatureMeshes), ReplicatedStorage.Creatures.Hunt<Animal> (install_hunt_animals.lua). Client only.
+-- Public: animate(model, state, dt) -> true when this animal is ours to move; false = the block body moves as before (no body filed, or the base is not in).
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Shared = ReplicatedStorage:WaitForChild("Hunting")
+local V3, FLAT = Vector3.new, Vector3.new(1, 0, 1)
+
+local CFG = {
+	Full = 55, Half = 120, -- studs: every frame, every second frame, beyond that every fourth
+	Ground = 45, -- studs: nearer than this each hoof asks for its own ground
+	Reach = 2.5, -- studs a hoof goes up or down to find it
+	Look = 0.4, Eye = 110, -- seconds between two looks for who it listens to, and how far it sees
+}
+local M = {}
+local parts: any = nil -- the modules, once; false when the creature base is missing
+local function load_(): any
+	if parts ~= nil then return parts end
+	local ok, res = pcall(function()
+		for _, name in { "BoneRig", "MotionMath", "CreatureMeshes", "CreatureEyeLights" } do assert(ReplicatedStorage:FindFirstChild(name), name) end
+		return { B = require(Shared:WaitForChild("BeastMotion")) :: any, MESH = require(ReplicatedStorage:FindFirstChild("CreatureMeshes") :: any) :: any, rigs = {} }
+	end)
+	parts = ok and res or false
+	return parts
+end
+local function rigOf(P: any, id: string): any
+	if P.rigs[id] == nil then
+		local m = Shared:FindFirstChild(id .. "Rig")
+		P.rigs[id] = m and (require(m) :: any).Parts or false
+	end
+	return P.rigs[id]
+end
+
+local rays = RaycastParams.new()
+rays.FilterType = Enum.RaycastFilterType.Exclude
+local function exclude() -- people and animals are no ground
+	local out: { Instance } = {}
+	for _, name in { "Creatures", "HuntView" } do
+		local f = workspace:FindFirstChild(name)
+		if f then table.insert(out, f) end
+	end
+	for _, p in Players:GetPlayers() do if p.Character then table.insert(out, p.Character) end end
+	rays.FilterDescendantsInstances = out
+end
+
+local function dress(model: Model, root: BasePart): any
+	local id = model:GetAttribute("CreatureId") :: string
+	local P = load_()
+	local folder = ReplicatedStorage:FindFirstChild("Creatures")
+	local template = folder and folder:FindFirstChild("Hunt" .. tostring(id))
+	local rig = P and template and P.B.Kinds[id] and rigOf(P, id)
+	local hum, body = model:FindFirstChildOfClass("Humanoid"), model:FindFirstChild("Body") :: BasePart?
+	if not (rig and hum and body) then return false end
+	local size = root.Size.Z / (template:GetAttribute("Long") :: number) -- this animal against the one that was sculpted
+	local skin = template:Clone() :: Model
+	skin.Name = "Skin"
+	skin:ScaleTo(size)
+	for _, piece in skin:GetChildren() do
+		if not piece:IsA("BasePart") then continue end
+		local rest = piece:GetAttribute("Rest") :: CFrame
+		piece:SetAttribute("Rest", rest.Rotation + rest.Position * size)
+		piece.Color, piece.Anchored = body.Color, false -- its coat: the picture is clear where there is only hair
+		local weld = Instance.new("Weld")
+		weld.Name, weld.Part0, weld.Part1, weld.Parent = "ToRoot", root, piece, piece
+	end
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then d.LocalTransparencyModifier = 1 end
+	end
+	skin.Parent = model
+	local st: any = {
+		id = id, size = size, hum = hum, under = hum.HipHeight + root.Size.Y / 2, root = root, skin = skin, P = P,
+		motion = P.B.new(rig, id, math.random(1, 9999)), view = P.MESH.new(skin, rig, 0), wait = 0, owed = 0, since = 0, hp = hum.Health, look = 0, pose = {},
+	}
+	model.Destroying:Connect(function() P.MESH.drop(st.view) end)
+	return st
+end
+
+-- whom it listens to: the nearest person; where that is, seen from it
+local function watched(st: any, at: CFrame): Vector3?
+	local best: Vector3?, far = nil, CFG.Eye
+	for _, p in Players:GetPlayers() do
+		local head = p.Character and p.Character:FindFirstChild("Head") :: BasePart?
+		local d = head and (head.Position - at.Position).Magnitude or far
+		if head and d < far then best, far = head.Position, d end
+	end
+	return best
+end
+
+local function move(model: Model, st: any, dt: number, dist: number)
+	local root, size = st.root :: BasePart, st.size
+	local dead = model:GetAttribute("Corpse") ~= nil or st.hum.Health <= 0
+	local cf = root.CFrame
+	local at: CFrame
+	if dead then
+		if not st.dead then
+			st.dead = st.at and 0 or 30 -- seen falling, or found lying
+			local way = cf.LookVector * FLAT
+			st.at = st.at or CFrame.lookAlong(cf.Position - V3(0, root.Size.X / 2, 0), way.Magnitude > 0.1 and way or Vector3.zAxis)
+		end
+		st.dead += dt
+		at = st.at
+		if st.dead > 6 and st.lies then return st.P.MESH.place(st.view, root, at) end -- it lies still: nothing left to work out
+		st.lies = st.dead > 6
+	else
+		local way = cf.LookVector * FLAT
+		at = CFrame.lookAlong(cf.Position - V3(0, st.under, 0), way.Magnitude > 0.1 and way or Vector3.zAxis)
+		st.at = at
+	end
+	local mood = model:GetAttribute("Mood")
+	st.since = mood == st.mood and st.since + dt or 0
+	st.mood = mood
+	if st.hum.Health < st.hp - 0.5 then st.hurt = 0 elseif st.hurt then st.hurt = st.hurt < 1 and st.hurt + dt or nil end
+	st.hp = st.hum.Health
+	st.look -= dt
+	if st.look <= 0 then
+		st.look = CFG.Look
+		exclude()
+		st.sees = mood and mood ~= "feed" and watched(st, at) or nil
+	elseif mood == "rise" and not st.sees then st.sees = watched(st, at) end
+	local v = dead and Vector3.zero or root.AssemblyLinearVelocity * FLAT
+	local speed = v.Magnitude
+	local here = CFrame.new(at.Position / size) * at.Rotation -- worked out at the size it was sculpted in
+	local pose, lift = st.P.B.update(st.motion, dt, {
+		at = here, speed = speed / size, mood = not dead and mood or nil, since = st.since, hurt = st.hurt, dead = dead and math.max(st.dead, 1e-3) or nil,
+		way = speed > 0.6 and at:VectorToObjectSpace(v.Unit) or nil,
+		look = st.sees and here:PointToObjectSpace(st.sees / size) or nil,
+		ground = dist < CFG.Ground and function(w: Vector3): number
+			local hit = workspace:Raycast(V3(w.X * size, at.Y + CFG.Reach, w.Z * size), V3(0, -CFG.Reach * 2, 0), rays)
+			return (hit and hit.Position.Y or at.Y) / size
+		end or nil,
+	})
+	for name, turn in pose do st.pose[name] = size == 1 and turn or turn.Rotation + turn.Position * size end
+	st.P.MESH.pose(st.view, st.pose)
+	st.P.MESH.place(st.view, root, at * (lift.Rotation + lift.Position * size))
+end
+
+-- called every frame for each animal near (SkillsClient, through CreatureModels.animate)
+function M.animate(model: Model, state: any, dt: number): boolean
+	local st = state.beast
+	if st == false then return false end
+	local root = model.PrimaryPart
+	if not root then return false end
+	if not st then
+		st = dress(model, root)
+		state.beast = st
+		if not st then return false end
+	end
+	local dist = (workspace.CurrentCamera.CFrame.Position - root.Position).Magnitude
+	st.owed += dt
+	st.wait -= 1
+	if st.wait > 0 then return true end
+	st.wait = dist < CFG.Full and 1 or dist < CFG.Half and 2 or 4
+	local step = math.min(st.owed, 0.1)
+	st.owed = 0
+	st.P.MESH.choose(st.view, dist)
+	move(model, st, step, dist)
+	return true
+end
+
+return M
 ]=] })
 table.insert(NEW, { path = 'ServerScriptService.HuntService', class = 'ModuleScript', source = [=[
 --!strict
@@ -1058,6 +1581,13 @@ local function book(player: Player): any
 	if not k then return nil end
 	k.hunt = k.hunt or R.book(nil)
 	return k.hunt
+end
+
+-- the first few hunts are told what to do
+local function green(player: Player): boolean
+	local n, b = 0, book(player)
+	for _, e in b and b.kinds or {} do n += e.n end
+	return n < C.Stalk.FirstHunts
 end
 
 local function world(): any
@@ -1152,16 +1682,18 @@ function M.hurt(st: any) -- struck by anything: no more listening
 	if st.def.behaviour == "flee" and st.q and st.q.by then st.bolted = os.clock() end
 end
 
--- grass and brambles, once the grass thread's module is installed: how much further away you seem to be
+-- how much further away you seem to be: crouched (the stance's own NoticeWild), and in the grass once that thread's module is installed
 local function cover(r: Root): number
+	local low = r.char:GetAttribute("Stance") == "crouch"
+	local still = math.clamp(r.char:GetAttribute("NoticeWild") or 1, 0.3, 1)
 	local module = ReplicatedStorage:FindFirstChild("GrassCover")
-	if not module then return 1 end
+	if not module then return 1 / still end
 	local feet = r.root.Position - Vector3.new(0, 3, 0)
 	local ok, v = pcall(function()
 		local G = require(module) :: any
-		return (1 + G.hide(feet, C.Stalk.Stands)) / G.noise(feet)
+		return (1 + G.hide(feet, low and C.Stalk.Crouched or C.Stalk.Stands)) / G.noise(feet)
 	end)
-	return ok and v or 1
+	return (ok and v or 1) / still
 end
 local function raised(player: Player): boolean
 	local h = hunters[player]
@@ -1183,6 +1715,7 @@ local function mindStep(st: any, t: number, roots: { Root })
 		if not (st.q and st.q.by) then setMood(st, nil, t) end -- alone again: back to its usual ways
 		return
 	end
+	st.hears = near.player
 	local v = flat(near.root.AssemblyLinearVelocity).Magnitude
 	local says = R.alarm(st.mood, t - st.moodFrom, dist, v, cover(near))
 	if says == "gone" then return provoke(st, near, t, dist < S_.Touch and "close" or "moved") end
@@ -1198,6 +1731,24 @@ local function mindStep(st: any, t: number, roots: { Root })
 		st.hum.WalkSpeed = 4
 		local a = rng:NextNumber() * math.pi * 2
 		st.hum:MoveTo(st.root.Position + Vector3.new(math.cos(a), 0, math.sin(a)) * 4)
+	end
+end
+-- While one of them looks for you nobody looses: the string is held, the ring is gone. It starts anew when the head goes down
+local function watchStep(roots: { Root }, t: number)
+	local eyes: { [Player]: boolean } = {}
+	for _, st in H.creatures() do
+		if (st.mood == "rise" or st.mood == "listen") and st.hears and st.hum.Health > 0 then eyes[st.hears] = true end
+	end
+	for _, r in roots do
+		local h = hunters[r.player]
+		if h and (h.watched ~= nil) ~= (eyes[r.player] == true) then
+			h.watched = eyes[r.player] and now() or nil
+			if not h.watched and h.draw then
+				h.draw = now()
+				r.char:SetAttribute("HuntDraw", h.draw)
+			end
+			push(r.player, "Watch", { on = h.watched ~= nil, draw = h.draw })
+		end
 	end
 end
 -- HuntingService asks before its own behaviour: true = this animal is being stalked, leave it be
@@ -1249,7 +1800,7 @@ local function begin(player: Player, h: any, r: Root, forced: string?, coat: num
 				q = { by = player, id = id, size = R.size(rng), coat = coat, rank = R.rank(levelOf(player)), faults = 0, spooked = 0 },
 				need = R.signs(known, coat), i = 0, sign = p, yaw = yaw, phase = "seek",
 			}
-			push(player, "Sign", { at = p, print = C.Species[id].print })
+			push(player, "Sign", { at = p, yaw = yaw, print = C.Species[id].print })
 			return true
 		end
 	end
@@ -1268,7 +1819,7 @@ local function release(player: Player, h: any, r: Root): boolean
 		if st then
 			tr.phase, tr.st = "stalk", st
 			setMood(st, "feed", os.clock(), R.feed(rng, tr.q.rank, false))
-			push(player, "Near", { model = model, at = p })
+			push(player, "Near", { model = model, at = p, new = green(player) })
 			return true
 		end
 	end
@@ -1281,7 +1832,7 @@ local function readSign(player: Player, h: any, r: Root)
 	local q = tr.q
 	tr.i += 1
 	local sp, name = C.Species[q.id], K.Creatures[q.id].name
-	local told: any = { i = tr.i, need = tr.need, name = C.Stalk.Ranks[q.rank].name .. name, sign = sp.sign }
+	local told: any = { i = tr.i, need = tr.need, name = C.Stalk.Ranks[q.rank].name .. name, sign = sp.sign, new = green(player) }
 	if tr.i >= 2 or tr.need <= 2 then told.kg, told.large = R.kg(q.id, q.size), q.size >= C.Count.LargeFrom end
 	if q.coat and tr.i >= tr.need - 1 then told.coat, told.rare = sp.coats[q.coat][2], q.coat end
 	if tr.fresh or tr.i >= tr.need then
@@ -1320,7 +1871,7 @@ local function trailStep(player: Player, h: any, r: Root, t: number)
 			local p = tr.q.spooked < 2 and grounded(pos - Vector3.new(0, 3, 0), yawOf(dir), rng:NextNumber(T.FreshLeg[1], T.FreshLeg[2]))
 			if p then
 				tr.phase, tr.fresh, tr.sign, tr.yaw, tr.st = "seek", true, p, yawOf(dir), nil
-				return push(player, "Sign", { at = p, print = C.Species[tr.q.id].print, fresh = true })
+				return push(player, "Sign", { at = p, yaw = tr.yaw, print = C.Species[tr.q.id].print, fresh = true })
 			end
 			dropChain(player)
 			return endTrail(player, h, "lost")
@@ -1403,7 +1954,7 @@ local function hunterStep(player: Player, r: Root, t: number)
 	end
 	if h.bow then
 		if h.char ~= r.char or not canHold(r.char) then lower(player, h, "busy")
-		elseif h.draw and now() - h.draw > C.Bow.MaxHold then h.draw = nil h.char:SetAttribute("HuntDraw", nil) push(player, "Slack") end
+		elseif h.draw and not h.watched and now() - h.draw > C.Bow.MaxHold then h.draw = nil h.char:SetAttribute("HuntDraw", nil) push(player, "Slack") end
 	end
 	if h.trail then return trailStep(player, h, r, t) end
 	if not (h.gear and h.zone) or r.char:GetAttribute("Skinning") then return end
@@ -1423,6 +1974,7 @@ local function step()
 	for _, st in H.creatures() do
 		if (st.mood or bows) and st.hum.Health > 0 and st.root.Parent then mindStep(st, t, roots) end
 	end
+	watchStep(roots, t)
 end
 
 ---------------------------------------------------------------------------
@@ -1493,6 +2045,7 @@ function actions.loose(player: Player, h: any, a: any): any
 	local held = t - h.draw
 	h.draw = nil
 	h.char:SetAttribute("HuntDraw", nil)
+	if h.watched and t >= h.watched then return { word = "watched" } end -- it is looking at you: the string is eased, nothing flies
 	if held < C.Bow.Period * 0.5 then return { word = "slack" } end
 	h.ready = os.clock() + C.Bow.Cooldown
 	dir = dir.Unit
@@ -1701,6 +2254,7 @@ local function now(): number return workspace:GetServerTimeNow() end
 local PRIORITY = 3000 -- above the sword's keys: a click with the bow up is the bow's
 local drawn: number? = nil -- server time of the draw
 local bowUp: string? = nil
+local watched = false -- an animal is looking for you: nobody looses now
 local turned: Humanoid? = nil
 
 local function aim(): (Vector2, Vector3?)
@@ -1745,6 +2299,7 @@ local WORD = { clean = { "Clean", "perfect" }, hit = { "Hit", "add" }, miss = { 
 local function loose()
 	if not drawn then return end
 	local t = now()
+	if watched then return slack() end -- eased, not shot
 	local early = t - drawn < C.Bow.Period * 0.5
 	drawn = nil
 	local _, dir = aim()
@@ -1755,7 +2310,7 @@ local function loose()
 	J.punch(0.2)
 	task.spawn(function()
 		local res = request("loose", { t, dir.Unit })
-		if not res or not res.to then return end
+		if not res or not res.to then return end -- eased: too early, or its head had just come up
 		V.arrow(head.Position, res.to)
 		local w = (WORD :: any)[res.word]
 		task.wait((res.to - head.Position).Magnitude / C.Bow.Arrow)
@@ -1836,32 +2391,20 @@ end
 -- What the server tells
 ---------------------------------------------------------------------------
 local print_ = "paw"
--- the grass lies flat along the true line, once the grass thread's module is installed
-local trailModule = ReplicatedStorage:FindFirstChild("GrassTrail")
-local GRASS: any = trailModule and require(trailModule) or nil
-local function flatten(from: Vector3?, to: Vector3?)
-	if not GRASS then return end
-	if from and to then GRASS.set("hunt", { from, to }, { Width = 1.2, Seconds = 90 }) else GRASS.clear("hunt") end
-end
 local quarry: Model? = nil
 local ENDS = { lost = "It is gone. A fresh trail will show as you walk on.", far = "You left the trail behind.", ground = "The trail ends on hard ground.", other = "Another hunter took it." }
 local GONE = { moved = "It saw you move.", close = "Too close.", arrow = "The arrow went wide." }
 local told: { [string]: (any) -> () } = {
 	Sign = function(d)
 		print_, quarry = d.print, nil
-		V.sign(d.at, d.print, d.fresh)
+		V.sign(d.at, d.print, d.fresh, d.yaw)
 		if d.fresh then Hud.say("It ran, but it left a fresh sign.", "luck") end
 	end,
 	Read = function(d)
 		J.sound("ring", d.coat and 1.4 or 1, 0.25)
 		if d.coat then J.sound("slam", 1.2, 0.2) end
 		Hud.told(d)
-		if d.lines then
-			V.lines(d.at, d.lines, print_)
-			for _, l in d.lines do if l[2] == 1 then flatten(d.at, l[1]) end end
-		else
-			V.clear()
-		end
+		if d.lines then V.lines(d.at, d.lines, print_) else V.clear() end
 	end,
 	Cold = function(d)
 		V.cold(d.i)
@@ -1870,7 +2413,12 @@ local told: { [string]: (any) -> () } = {
 	end,
 	Near = function(d)
 		quarry = d.model
-		Hud.say("Walk while it feeds, stand still when its head comes up.")
+		if d.new then Hud.say("Crouch in the high grass. Move while it feeds, stand still when it looks up.") end
+	end,
+	Watch = function(d)
+		watched = d.on
+		if not d.on and drawn and d.draw then drawn = d.draw end -- the ring starts anew
+		V.hush(d.on)
 	end,
 	Gone = function(d)
 		J.sound("slam", 1.5, 0.25)
@@ -1879,7 +2427,6 @@ local told: { [string]: (any) -> () } = {
 	End = function(d)
 		quarry = nil
 		V.clear()
-		flatten()
 		if d and ENDS[d.why] then Hud.say(ENDS[d.why]) end
 		Hud.gone()
 	end,
@@ -1923,13 +2470,13 @@ RunService.RenderStepped:Connect(function(dt)
 		local folder = workspace:FindFirstChild("Creatures")
 		for _, m in folder and folder:GetChildren() or {} do
 			local root = (m :: Model).PrimaryPart
-			if root then V.mood(m, (bowUp ~= nil or m == quarry) and (root.Position - eye).Magnitude < 110) end
+			if root then V.mood(m, Hud.green and (bowUp ~= nil or m == quarry) and (root.Position - eye).Magnitude < 110) end
 		end
 	end
 	local at, dir
 	if bowUp then
 		at, dir = aim()
-		Hud.ring(not UI.anyOverlay() and { at = at, held = drawn and now() - drawn or nil, window = windowNow(dir) } or nil)
+		Hud.ring(not watched and not UI.anyOverlay() and { at = at, held = drawn and now() - drawn or nil, window = windowNow(dir) } or nil)
 	end
 	face(dir)
 	V.step(dt)
@@ -2090,6 +2637,11 @@ local installed = false
 function D.install(itemTable)
 ]=] } }, either = {  } })
 table.insert(PATCHES, { path = 'ReplicatedStorage.Skills.CreatureModels', hunks = { { [=[
+function M.animate(model, state, dt)
+]=], [=[
+function M.animate(model, state, dt)
+	if require(game:GetService("ReplicatedStorage"):WaitForChild("Hunting"):WaitForChild("BeastView")).animate(model, state, dt) then return end -- [ElysiumHunt] its sculpted body, where one is filed
+]=] }, { [=[
 				m.Transform = CFrame.Angles(dead and 0.6 or math.sin(state.phase * 2) * 0.06 * (0.3 + amp), 0, 0)
 ]=], [=[
 				local mood, view = model:GetAttribute("Mood"), require(game:GetService("ReplicatedStorage"):WaitForChild("Hunting"):WaitForChild("HuntConfig")).View -- [ElysiumHunt] head down to feed, up to listen

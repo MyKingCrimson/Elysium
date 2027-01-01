@@ -13,7 +13,7 @@ local K = (require(ReplicatedStorage:WaitForChild("Skills"):WaitForChild("SkillD
 local Col = UI.Color
 local CENTER = Enum.TextXAlignment.Center
 
-local Hud = { onSwap = nil :: (() -> ())? }
+local Hud = { onSwap = nil :: (() -> ())?, green = true } -- green: one of the first hunts, which are told what to do
 local root = UI.screen("HuntHUD", 6)
 
 ---------------------------------------------------------------------------
@@ -36,24 +36,34 @@ local function stepsTo(i: number, need: number)
 		d.BackgroundTransparency = k <= i and 0 or 0.5
 	end
 end
-function Hud.told(d: any)
+-- what is told goes again by itself: the trail is on the ground, not on the screen
+local shownAt = 0
+local function show()
+	shownAt = os.clock()
 	top.Visible = true
+	local mark = shownAt
+	task.delay(C.View.Told, function() if shownAt == mark then top.Visible = false end end)
+end
+function Hud.told(d: any)
+	show()
+	Hud.green = d.new == true
+	under.TextColor3 = Col.InkSoft
 	stepsTo(d.i, d.need)
 	local parts = {}
 	if d.kg then table.insert(parts, ("%s kg"):format(tostring(d.kg)) .. (d.large and ", a large one" or "")) end
 	if d.coat then table.insert(parts, d.coat .. " hair on a thorn") end
 	title.Text = d.name .. (#parts > 0 and "  ·  " .. table.concat(parts, "  ·  ") or "")
 	title.TextColor3 = d.coat and J.color("crit") or Col.Ink
-	under.Text = d.lines and d.sign .. ". Follow the sharper prints." or d.sign .. ". It is close now."
+	under.Text = d.sign .. (not d.lines and ". It is close now." or d.new and ". Follow the sharper prints." or "")
 end
 function Hud.say(text: string, kind: string?)
-	top.Visible = true
+	show()
 	under.Text = text
 	under.TextColor3 = kind and J.color(kind) or Col.InkSoft
 end
 function Hud.gone()
-	local mark = title.Text
-	task.delay(2.5, function() if title.Text == mark then top.Visible = false title.Text = "" under.TextColor3 = Col.InkSoft end end)
+	local mark = shownAt
+	task.delay(2.5, function() if shownAt == mark then top.Visible = false end end)
 end
 
 ---------------------------------------------------------------------------
@@ -89,9 +99,9 @@ end
 -- The seam: a drawn line with five points; the knife runs along it
 ---------------------------------------------------------------------------
 local WIDE = 340
-local seamBox = UI.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.7), Size = UDim2.fromOffset(WIDE, 60), BackgroundTransparency = 1, Visible = false, Parent = root })
+local seamBox = UI.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.84), Size = UDim2.fromOffset(WIDE, 60), BackgroundTransparency = 1, Visible = false, Parent = root })
 UI.new("Frame", { Position = UDim2.new(0, 0, 0.5, -1), Size = UDim2.new(1, 0, 0, 2), BackgroundColor3 = Col.InkFaint, BorderSizePixel = 0, Parent = seamBox })
-local hint = UI.text("HudLabel", "", { Position = UDim2.fromOffset(0, -18), Size = UDim2.new(1, 0, 0, 16), TextXAlignment = CENTER, Parent = seamBox })
+local hint = UI.text("HudLabel", "", { Position = UDim2.new(0, 0, 1, 0), Size = UDim2.new(1, 0, 0, 16), TextXAlignment = CENTER, Parent = seamBox })
 UI.halo(hint)
 local points, bands = {}, {}
 for i = 1, C.Seam.Points do
@@ -103,6 +113,7 @@ local seam: any = nil
 function Hud.seam(view: any)
 	seam = view
 	seamBox.Visible = true
+	hint.Visible = Hud.green
 	hint.Text = UI.styleText("HudLabel", UI.isTouch() and "Tap on each point" or "Press on each point")
 	for i, p in points do
 		p.BackgroundColor3, p.Size = Col.InkSoft, UDim2.fromOffset(9, 9)
@@ -112,7 +123,7 @@ end
 function Hud.cut(word: string, i: number)
 	local p = points[i]
 	if not p then return end
-	p.BackgroundColor3 = J.color(word == "clean" and "perfect" or word == "hit" and "add" or "miss")
+	p.BackgroundColor3 = word == "clean" and Col.Verdigris or word == "hit" and Col.Ink or Col.Alarm
 	if word ~= "miss" then p.Size = UDim2.fromOffset(15, 15) UI.tween(p, 0.2, { Size = UDim2.fromOffset(11, 11) }) end
 end
 function Hud.seamEnd()
@@ -130,6 +141,7 @@ end
 ---------------------------------------------------------------------------
 local card: any = nil
 function Hud.count(d: any)
+	Hud.seamEnd() -- the seam is off the screen before the count comes
 	if card then card:Destroy() end
 	local rows = #d.lines
 	local panel = UI.panel({ AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -UI.Size.HudMargin, 0.5, 0), Size = UDim2.fromOffset(280, 134 + rows * 20 + (d.asked and 20 or 0)), Parent = root }, { plate = true })
@@ -139,7 +151,7 @@ function Hud.count(d: any)
 	local notes = { tostring(d.kg) .. " kg" }
 	if d.record then table.insert(notes, "your largest") end
 	if d.coat then table.insert(notes, d.coat .. " coat" .. (d.fresh and ", new in your journal" or "")) end
-	UI.text("Small", table.concat(notes, "  ·  "), { Position = UDim2.fromOffset(16, 34), Size = UDim2.new(1, -32, 0, 18), TextColor3 = (d.record or d.fresh) and J.color("luck") or Col.InkSoft, Parent = panel })
+	UI.text("Small", table.concat(notes, "  ·  "), { Position = UDim2.fromOffset(16, 34), Size = UDim2.new(1, -32, 0, 18), TextColor3 = (d.record or d.fresh) and Col.Ink or Col.InkSoft, Parent = panel })
 	local lasts = J.tally(panel, d.lines, { Position = UDim2.fromOffset(16, 60), Size = UDim2.new(1, -32, 0, rows * 20) })
 	task.delay(lasts, function()
 		if panel ~= card then return end
@@ -147,7 +159,7 @@ function Hud.count(d: any)
 		UI.grade(d.grade, { Position = UDim2.fromOffset(16, y), Size = UDim2.new(0.6, 0, 0, 16), Parent = panel }, { reveal = true })
 		UI.text("HudValue", tostring(d.total), { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0, y), Size = UDim2.fromOffset(60, 16), TextXAlignment = Enum.TextXAlignment.Right, Parent = panel })
 		if d.prime > 0 then UI.text("Small", d.prime == 1 and "1 prime hide" or d.prime .. " prime hides", { Position = UDim2.fromOffset(16, y + 20), Size = UDim2.new(1, -32, 0, 18), TextColor3 = Col.Ink, Parent = panel }) end
-		if d.asked then UI.text("Small", "Asked for, and brought in", { Position = UDim2.fromOffset(16, y + 40), Size = UDim2.new(1, -32, 0, 18), TextColor3 = Col.Verdigris, Parent = panel }) end
+		if d.asked then UI.text("Small", "Asked for, and brought in", { Position = UDim2.fromOffset(16, y + 40), Size = UDim2.new(1, -32, 0, 18), TextColor3 = Col.Ink, Parent = panel }) end
 		if d.xp > 0 then UI.text("HudValue", ("+%d Hunting"):format(d.xp), { Position = UDim2.new(0, 16, 1, -26), Size = UDim2.new(1, -32, 0, 16), TextColor3 = Col.InkSoft, Parent = panel }) end
 		J.sound(d.grade == "masterwork" and "slam" or "ring", 1, 0.35)
 	end)
@@ -174,32 +186,49 @@ local function outNow(id: string, i: number): boolean
 	for _, o in data.out or {} do if o[1] == id and o[2] == i then return true end end
 	return false
 end
+-- a book is paper: the light sheet of the design system (UI.Vellum), ink on it, no colour but the coats' own
+local P = UI.Vellum
+local function write(kind: string, text: string, props: any): TextLabel
+	props.TextColor3 = props.TextColor3 or P.Ink
+	return UI.text(kind, text, props)
+end
+local function press(text: string, run: () -> (), props: any): TextButton
+	local b = UI.new("TextButton", { AutoButtonColor = true, BackgroundColor3 = P.Surface2, BorderSizePixel = 0, FontFace = UI.Font.LabelBold, TextSize = 12, TextColor3 = P.Ink, Text = string.upper(text) })
+	for k, v in props do b[k] = v end
+	UI.corner(b, UI.Radius)
+	UI.stroke(b, P.InkFaint)
+	b.Activated:Connect(run)
+	return b
+end
 function Hud.openBook()
 	Hud.closeBook()
 	if not data then return end
-	page = UI.panel({ AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, UI.Size.HudMargin, 0.5, 0), Size = UDim2.fromOffset(460, 590), Parent = root }, { frieze = true })
+	page = UI.panel({ AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, UI.Size.HudMargin, 0.5, 0), Size = UDim2.fromOffset(460, 622), BackgroundColor3 = P.Bg, Parent = root })
+	for _, line in page:GetChildren() do if line:IsA("UIStroke") then line.Color = P.Rule end end
+	UI.topRule(page, P.Wine)
 	UI.setOverlay("HuntJournal", true)
-	UI.text("WindowTitle", "Hunter's journal", { Position = UDim2.fromOffset(20, 24), Size = UDim2.new(1, -40, 0, 28), Parent = page })
-	UI.text("Eyebrow", "Asked for now", { Position = UDim2.fromOffset(20, 62), Size = UDim2.new(1, -40, 0, 14), Parent = page })
-	UI.text("CardTitle", data.ask or "Nothing yet", { Position = UDim2.fromOffset(20, 78), Size = UDim2.new(1, -170, 0, 24), TextWrapped = true, Parent = page })
-	local swap = UI.button(data.swap > 0 and ("In %d min"):format(math.ceil(data.swap / 60)) or "Ask for another", function() if data.swap <= 0 and Hud.onSwap then Hud.onSwap() end end, { Position = UDim2.new(1, -150, 0, 68), Size = UDim2.fromOffset(130, 38), Parent = page })
-	UI.text("Small", ("Brought in: %d  ·  Chain of clean hunts: %d of %d"):format(data.asks, data.chain, C.Count.ChainMost), { Position = UDim2.fromOffset(20, 108), Size = UDim2.new(1, -40, 0, 18), Parent = page })
-	UI.divider({ Position = UDim2.fromOffset(20, 130), Size = UDim2.new(1, -40, 0, 9), Parent = page })
+	write("WindowTitle", "Hunter's journal", { Position = UDim2.fromOffset(24, 18), Size = UDim2.new(1, -48, 0, 30), Parent = page })
+	write("Eyebrow", "Asked for now", { Position = UDim2.fromOffset(24, 58), Size = UDim2.new(1, -48, 0, 14), TextColor3 = P.InkSoft, Parent = page })
+	write("CardTitle", data.ask or "Nothing yet", { Position = UDim2.fromOffset(24, 74), Size = UDim2.new(1, -190, 0, 24), TextWrapped = true, Parent = page })
+	local swap = press(data.swap > 0 and ("In %d min"):format(math.ceil(data.swap / 60)) or "Ask for another", function() if data.swap <= 0 and Hud.onSwap then Hud.onSwap() end end, { Position = UDim2.new(1, -154, 0, 64), Size = UDim2.fromOffset(130, 38), Parent = page })
+	write("Small", ("Brought in: %d  ·  Chain of clean hunts: %d of %d"):format(data.asks, data.chain, C.Count.ChainMost), { Position = UDim2.fromOffset(24, 104), Size = UDim2.new(1, -48, 0, 18), TextColor3 = P.InkSoft, Parent = page })
+	UI.divider({ Position = UDim2.fromOffset(24, 125), Size = UDim2.new(1, -48, 0, 9), Parent = page }, { color = P.Rule })
+	write("Small", "Rare coats, and when they show themselves", { Position = UDim2.fromOffset(24, 136), Size = UDim2.new(1, -48, 0, 18), TextColor3 = P.InkSoft, Parent = page })
 	for n, id in K.CreatureOrder do
 		local sp, e = C.Species[id], data.kinds[id]
 		if not sp then continue end
-		local row = UI.new("Frame", { Position = UDim2.fromOffset(20, 88 + n * 54), Size = UDim2.new(1, -40, 0, 50), BackgroundTransparency = 1, Parent = page })
-		UI.text("CardTitle", K.Creatures[id].name, { Size = UDim2.new(0.5, 0, 0, 22), TextColor3 = e and Col.Ink or Col.InkFaint, Parent = row })
-		UI.text("Small", e and ("%d taken  ·  largest %s kg"):format(e.n, tostring(e.best)) or "Not taken yet", { Position = UDim2.fromScale(0.5, 0), Size = UDim2.new(0.5, 0, 0, 22), TextXAlignment = Enum.TextXAlignment.Right, Parent = row })
+		local row = UI.new("Frame", { Position = UDim2.fromOffset(24, 108 + n * 54), Size = UDim2.new(1, -48, 0, 50), BackgroundTransparency = 1, Parent = page })
+		write("CardTitle", K.Creatures[id].name, { Size = UDim2.new(0.5, 0, 0, 22), TextColor3 = e and P.Ink or P.InkFaint, Parent = row })
+		write("Small", e and ("%d taken  ·  largest %s kg"):format(e.n, tostring(e.best)) or "Not taken yet", { Position = UDim2.fromScale(0.5, 0), Size = UDim2.new(0.5, 0, 0, 22), TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = P.InkSoft, Parent = row })
 		for i, c in sp.coats do
-			local has = R.hasCoat(e, i)
+			local has, out = R.hasCoat(e, i), outNow(id, i)
 			local cell = UI.new("Frame", { Position = UDim2.new((i - 1) / 3, 0, 0, 24), Size = UDim2.new(1 / 3, -6, 0, 20), BackgroundTransparency = 1, Parent = row })
-			local chip = UI.new("Frame", { Position = UDim2.fromOffset(0, 4), Size = UDim2.fromOffset(12, 12), BackgroundColor3 = has and Color3.fromHex(c[3]) or Col.Surface2, BorderSizePixel = 0, Parent = cell })
-			UI.stroke(chip, has and Col.InkSoft or Col.Rule)
-			UI.text("Flag", has and c[2] or WHEN[c[5]], { Position = UDim2.fromOffset(18, 0), Size = UDim2.new(1, -18, 1, 0), TextColor3 = has and Col.Ink or outNow(id, i) and Col.Verdigris or Col.InkFaint, Parent = cell })
+			local chip = UI.new("Frame", { Position = UDim2.fromOffset(0, 4), Size = UDim2.fromOffset(12, 12), BackgroundColor3 = has and Color3.fromHex(c[3]) or P.Surface2, BorderSizePixel = 0, Parent = cell })
+			UI.stroke(chip, (has or out) and P.Ink or P.InkFaint)
+			write("Flag", has and c[2] or WHEN[c[5]] .. (out and ", now" or ""), { Position = UDim2.fromOffset(18, 0), Size = UDim2.new(1, -18, 1, 0), TextColor3 = (has or out) and P.Ink or P.InkFaint, Parent = cell })
 		end
 	end
-	UI.button("Close", Hud.closeBook, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -16), Size = UDim2.fromOffset(140, 38), Parent = page })
+	press("Close", Hud.closeBook, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14), Size = UDim2.fromOffset(140, 36), Parent = page })
 	UI.select(swap)
 end
 function Hud.setBook(d: any)

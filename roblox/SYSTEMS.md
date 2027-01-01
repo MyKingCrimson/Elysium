@@ -300,10 +300,12 @@ Mend is ONE spell (Dec 17): `SpellData.Spells.Mend`, key `SpellData.Input.Mend` 
 | The hunt | `hunting/server/HuntService.lua` (ServerScriptService) | `init(H, S)`, `raise(player, def)`, `openBook(player)`, `request(player, what, a)` (`draw`, `slack`, `loose`, `cut`, `book`, `swap`), `admin(player, species?, coat?)`; for HuntingService only: `quarry, dress, born, minds, hurt, fell, seam, seamView, most, finish` | server decides trail, alarm, hit, seam, grade, XP. One 0.1 s loop, only over running hunts and their animal |
 | Rules | `hunting/shared/HuntRules.lua` (ReplicatedStorage.Hunting) | pure functions, no instances; tested offline | none |
 | Numbers | `hunting/shared/HuntConfig.lua` (ReplicatedStorage.Hunting) | Trail, Mood, Bow, Seam, Count, XP, Species, Asks, Materials, Tools, Recipes | `extend(K)`, `items(hex)` feed SkillData and RecipeConfig |
+| The living body | `hunting/client/BeastView.lua`, `hunting/shared/BeastMotion.lua`, `hunting/animals/DeerRig.lua` (ReplicatedStorage.Hunting) | `BeastView.animate(model, state, dt) -> boolean`, called by `CreatureModels.animate`; `BeastMotion.new(parts, kind, seed)`, `update(state, dt, input) -> pose, lift` | dresses the block body in `ReplicatedStorage.Creatures.Hunt<Animal>` (filed by `install/install_hunt_animals.lua`), on the creature base (BoneRig, MotionMath, CreatureMeshes). No body filed or no base: the blocks move as before. Coat = the mesh's Color under a partly clear picture |
 | Client | `hunting/client/` HuntClient, HuntView (prints, bow, arrows), HuntHud, HuntJuice | none | uses `Craft.CraftJuice` when it is there |
 
 - Requests: `ReplicatedStorage.SkillRemote`, action `hunt` (rate limited there). Pushes: `SkillEvent`, skill `Hunt`. No new remotes.
 - Attributes: character `HuntBow` (bow id), `HuntDraw` (server time of the draw); animal `Mood` (feed, rise, listen), `Quarry` (UserId of its hunter).
+- While an animal looks for you (`Mood` rise or listen) nobody can loose: push `Watch { on, draw }`, the ring starts anew when it feeds. Crouching counts through the character's `Stance` and `NoticeWild`.
 - Save: `skills.hunt` (journal, chain, current ask), through SkillService's own saving; read by `HuntRules.book`, which accepts old or missing data.
 - The bow hits only HuntingService's animals, never players or other creatures. A distance and line-of-sight check on the server decides; the client sends no hit.
 - Job perks read by name through `S.PROG.jobPerk`: Fresh Print, Clean Knife, Season Book, Perfect Hide.

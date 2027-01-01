@@ -32,6 +32,7 @@ local function now(): number return workspace:GetServerTimeNow() end
 local PRIORITY = 3000 -- above the sword's keys: a click with the bow up is the bow's
 local drawn: number? = nil -- server time of the draw
 local bowUp: string? = nil
+local watched = false -- an animal is looking for you: nobody looses now
 local turned: Humanoid? = nil
 
 local function aim(): (Vector2, Vector3?)
@@ -76,6 +77,7 @@ local WORD = { clean = { "Clean", "perfect" }, hit = { "Hit", "add" }, miss = { 
 local function loose()
 	if not drawn then return end
 	local t = now()
+	if watched then return slack() end -- eased, not shot
 	local early = t - drawn < C.Bow.Period * 0.5
 	drawn = nil
 	local _, dir = aim()
@@ -86,7 +88,7 @@ local function loose()
 	J.punch(0.2)
 	task.spawn(function()
 		local res = request("loose", { t, dir.Unit })
-		if not res or not res.to then return end
+		if not res or not res.to then return end -- eased: too early, or its head had just come up
 		V.arrow(head.Position, res.to)
 		local w = (WORD :: any)[res.word]
 		task.wait((res.to - head.Position).Magnitude / C.Bow.Arrow)
@@ -167,32 +169,20 @@ end
 -- What the server tells
 ---------------------------------------------------------------------------
 local print_ = "paw"
--- the grass lies flat along the true line, once the grass thread's module is installed
-local trailModule = ReplicatedStorage:FindFirstChild("GrassTrail")
-local GRASS: any = trailModule and require(trailModule) or nil
-local function flatten(from: Vector3?, to: Vector3?)
-	if not GRASS then return end
-	if from and to then GRASS.set("hunt", { from, to }, { Width = 1.2, Seconds = 90 }) else GRASS.clear("hunt") end
-end
 local quarry: Model? = nil
 local ENDS = { lost = "It is gone. A fresh trail will show as you walk on.", far = "You left the trail behind.", ground = "The trail ends on hard ground.", other = "Another hunter took it." }
 local GONE = { moved = "It saw you move.", close = "Too close.", arrow = "The arrow went wide." }
 local told: { [string]: (any) -> () } = {
 	Sign = function(d)
 		print_, quarry = d.print, nil
-		V.sign(d.at, d.print, d.fresh)
+		V.sign(d.at, d.print, d.fresh, d.yaw)
 		if d.fresh then Hud.say("It ran, but it left a fresh sign.", "luck") end
 	end,
 	Read = function(d)
 		J.sound("ring", d.coat and 1.4 or 1, 0.25)
 		if d.coat then J.sound("slam", 1.2, 0.2) end
 		Hud.told(d)
-		if d.lines then
-			V.lines(d.at, d.lines, print_)
-			for _, l in d.lines do if l[2] == 1 then flatten(d.at, l[1]) end end
-		else
-			V.clear()
-		end
+		if d.lines then V.lines(d.at, d.lines, print_) else V.clear() end
 	end,
 	Cold = function(d)
 		V.cold(d.i)
@@ -201,7 +191,12 @@ local told: { [string]: (any) -> () } = {
 	end,
 	Near = function(d)
 		quarry = d.model
-		Hud.say("Walk while it feeds, stand still when its head comes up.")
+		if d.new then Hud.say("Crouch in the high grass. Move while it feeds, stand still when it looks up.") end
+	end,
+	Watch = function(d)
+		watched = d.on
+		if not d.on and drawn and d.draw then drawn = d.draw end -- the ring starts anew
+		V.hush(d.on)
 	end,
 	Gone = function(d)
 		J.sound("slam", 1.5, 0.25)
@@ -210,7 +205,6 @@ local told: { [string]: (any) -> () } = {
 	End = function(d)
 		quarry = nil
 		V.clear()
-		flatten()
 		if d and ENDS[d.why] then Hud.say(ENDS[d.why]) end
 		Hud.gone()
 	end,
@@ -254,13 +248,13 @@ RunService.RenderStepped:Connect(function(dt)
 		local folder = workspace:FindFirstChild("Creatures")
 		for _, m in folder and folder:GetChildren() or {} do
 			local root = (m :: Model).PrimaryPart
-			if root then V.mood(m, (bowUp ~= nil or m == quarry) and (root.Position - eye).Magnitude < 110) end
+			if root then V.mood(m, Hud.green and (bowUp ~= nil or m == quarry) and (root.Position - eye).Magnitude < 110) end
 		end
 	end
 	local at, dir
 	if bowUp then
 		at, dir = aim()
-		Hud.ring(not UI.anyOverlay() and { at = at, held = drawn and now() - drawn or nil, window = windowNow(dir) } or nil)
+		Hud.ring(not watched and not UI.anyOverlay() and { at = at, held = drawn and now() - drawn or nil, window = windowNow(dir) } or nil)
 	end
 	face(dir)
 	V.step(dt)
