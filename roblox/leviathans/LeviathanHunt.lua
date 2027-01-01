@@ -595,6 +595,10 @@ local function land(self: Hunt)
 		self.upAt = self.t + Config.Living.Back
 	end
 	self.ctx.emit("blow", self, a.id, x, z)
+	if ring(self) and Config.Living.Ring[a.id] then -- what the closing stones squeeze out, and the slow swell when the sea comes back
+		local w = Config.Living.Ring[a.id]
+		wave(self, { kind = "ring", x = x, z = z, radius = w.radius, height = w.height, speed = w.speed }, w.long, w.late)
+	end
 	if a.wave and a.id ~= "drink" then -- her whirlpool began with the warning
 		wave(self, { kind = a.wave.kind, x = x, z = z, radius = a.wave.radius, height = a.wave.height, speed = a.wave.speed, spin = a.wave.spin }, 7)
 	end

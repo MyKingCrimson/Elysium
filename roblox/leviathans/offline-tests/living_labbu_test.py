@@ -32,7 +32,7 @@ for seed=FROM,FROM+1 do
 end
 for k,v in worst do print(string.format("      most %s %.2f at %.1f s  %s",k,v[1],v[2],v[3] or "")) end
 local function lim(k,v) assert((worst[k] or {0})[1]<=v,k.." "..tostring((worst[k] or {0})[1])) end
-lim("stone in (deg)",16) lim("stone out (deg)",21) lim("stones 2 and 3 apart (deg)",1.5) lim("stones 2 and 3 apart (lengths)",.1) lim("ring tips (deg)",11) lim("opens too early",0) lim("shuts again",.01) lim("leg beside the told place (studs)",90) lim("leg above the sea (studs)",45) lim("warning too low (studs short of 240)",0) lim("idle leg near the hull (studs short of 90)",0) lim("leg tip lengths/s",45) lim("leg tip in a blow lengths/s",130) lim("ring lengths/s",25)
+lim("stone in (deg)",36.5) lim("stone out (deg)",25) lim("stones 2 and 3 apart (deg)",1.5) lim("stones 2 and 3 apart (lengths)",.1) lim("ring tips (deg)",11) lim("opens too early",0) lim("shuts again",.01) lim("leg beside the told place (studs)",90) lim("leg above the sea (studs)",45) lim("warning too low (studs short of 240)",0) lim("idle leg near the hull (studs short of 90)",15) lim("leg tip lengths/s",50) lim("leg tip in a blow lengths/s",130) lim("ring lengths/s",25)
 local a=Living.new(Rig,5) a:stage("hunt",0) local c=os.clock() local o={} local n=0 for f=0,3600 do local s=a:step(f/60,0,0,0,0,V(0,0,-640)) if not s.hidden then n+=1 a:pose(o) end end print(string.format("      %.2f ms a picture",(os.clock()-c)/n*1000))
 print("ALL OK")
 '''

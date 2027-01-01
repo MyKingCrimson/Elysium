@@ -3724,11 +3724,13 @@ local CFG = {
 	Down = 30, Closed = 6.6, Open = 2.1, -- lengths the mouth lies under the sea: hidden, shut, open
 	Climb = 6.4, Sink = 4.2, Leap = 400, -- seconds to come up and to go; studs of a jump of the told place that mean: she is somewhere else now
 	Patience = 30, -- seconds the ship has to leave; she opens with them
-	Bud = 9, Wide = -4, Lean = 4, -- degrees a stone leans in while she is shut, and out while she is open; how far the whole ring tips towards the ship
+	Bud = 9, Wide = -3, Lean = 4, -- degrees a stone leans in while she is shut, and out while she is open; how far the whole ring tips towards the ship
 	Apart = 0.16, -- seconds one stone is later than the next
 	Limit = { a = { -80, 62 }, b = { -70, 66 } }, -- degrees a leg bends at the root, and at elbow and knee
 	Reach = { 650, 740 }, -- studs from the middle where two legs can come down (LeviathanData has the same: arm)
-	Shut = 13, Low = 3.2, -- degrees in when the stones have closed; seconds a blow takes to be over
+	Shut = { 16, 19, 19, 35, 25, 35, 35, 30 }, Thrown = -24, Last = { [1] = true, [5] = true }, -- degrees each stone is in when the tips have met (measured on the skin: no stone goes through another), and out before that; the pair that comes a moment after the others
+	Feel = { Every = 3.4, Long = 6.8, Reach = 16 }, -- seconds between two legs that feel over the rim, seconds each is out, lengths from the middle where it comes down
+	Low = 3.2, -- seconds a blow takes to be over
 }
 local ORDER = { 1, 6, 3, 8, 5, 2, 7, 4 } -- in which the stones come up, and go
 
@@ -3741,49 +3743,6 @@ end
 local function spin(v: V, axis: V, deg: number): V
 	local c, s = cos(deg * DEG), sin(deg * DEG)
 	return v * c + cross(axis, v) * s + axis * (dot(axis, v) * (1 - c))
-end
-
-local Ring = {}
-Ring.__index = Ring
-local STANDS = { hunt = true, slack = true, carcass = true }
-
-function Ring.new(rig: any, seed: number, bare: boolean?): any
-	local self = setmetatable({
-		rig = rig, seed = seed % 997 * 5.31, bare = bare == true, calm = false, clock = 0, mode = "hidden", since = 0, asked = nil :: string?, tired = false, dead = false, hurry = false,
-		p = create(0, 0, 0), yaw = 0, spot = create(0, 0, 0), look = nil :: V?, toward = create(0, 0, -1), waited = 0,
-		deep = CFG.Down, deepRate = 0, open = 0, openRate = 0, tip = { 0, 0 }, tipRate = { 0, 0 }, still = 0, gulp = 0,
-		stone = {} :: any, leg = {} :: any, eyes = {} :: any, glance = 0, nextGlance = 0, nextTwitch = 3,
-		blow = nil :: any, splash = create(0, 0, 0), splashAt = -100, struck = -100, wet = 0, index = {} :: { [string]: number },
-	}, Ring)
-	for i, name in rig.names do
-		self.index[name] = i
-	end
-	local function at(name: string): V
-		local h = rig.rest[self.index[name]]
-		return create(h[1], h[2], h[3])
-	end
-	local function tip(i: number): V
-		return create(rig.tips[i][1], rig.tips[i][2], rig.tips[i][3])
-	end
-	self.mouthAt = at("Mouth")
-	local function hinge(v: V): V -- the axis a limb at this place bends about: positive turns lean outwards
-		return unit(cross(UP, create(v.x, 0, v.z)))
-	end
-	for i = 1, 8 do
-		local h = at("Stone" .. i)
-		self.stone[i] = { n = self.index["Stone" .. i], at = h, axis = hinge(h), out = unit(create(h.x, 0, h.z)), top = tip(16 + i), lean = CFG.Bud, leanRate = 0, lift = -34, liftRate = 0, heavy = 1.25 - 0.3 * hash(seed + i), over = false, turn = table.find(ORDER, i), shove = 0, shoveAt = -100 }
-	end
-	for i = 1, 16 do
-		local a, b, c = at("Leg" .. i .. "A"), at("Leg" .. i .. "B"), at("Leg" .. i .. "C")
-		local t = tip(i)
-		local l: any = { n = { self.index["Leg" .. i .. "A"], self.index["Leg" .. i .. "B"], self.index["Leg" .. i .. "C"] }, root = a, axis = hinge(a), out = unit(create(a.x, 0, a.z)), bone = { b - a, c - b, t - c }, q = { 26, 20, 16, 0 }, v = { 0, 0, 0, 0 }, go = { 26, 20, 16, 0 }, round = math.atan2(a.z, a.x), pair = math.ceil(i / 2), mood = hash(seed * 1.7 + i) }
-		self.leg[i] = l
-	end
-	for i = 1, 4 do
-		local h = at("Eye" .. i)
-		self.eyes[i] = { n = self.index["Eye" .. i], out = math.atan2(h.z, h.x), q = 0, at = h }
-	end
-	return self
 end
 
 ---------------------------------------------------------------------- a leg of the mouth
@@ -3823,6 +3782,51 @@ local function reach(l: any, to: V, guess: { number }, joints: number?): { numbe
 		end
 	end
 	return q
+end
+
+local Ring = {}
+Ring.__index = Ring
+local STANDS = { hunt = true, slack = true, carcass = true }
+
+function Ring.new(rig: any, seed: number, bare: boolean?): any
+	local self = setmetatable({
+		rig = rig, seed = seed % 997 * 5.31, bare = bare == true, calm = false, clock = 0, mode = "hidden", since = 0, asked = nil :: string?, tired = false, dead = false, hurry = false,
+		p = create(0, 0, 0), yaw = 0, spot = create(0, 0, 0), look = nil :: V?, toward = create(0, 0, -1), waited = 0,
+		deep = CFG.Down, deepRate = 0, open = 0, openRate = 0, tip = { 0, 0 }, tipRate = { 0, 0 }, still = 0, gulp = 0,
+		stone = {} :: any, leg = {} :: any, eyes = {} :: any, glance = 0, nextGlance = 0, nextTwitch = 3,
+		blow = nil :: any, splash = create(0, 0, 0), splashAt = -100, struck = -100, wet = 0, index = {} :: { [string]: number },
+	}, Ring)
+	for i, name in rig.names do
+		self.index[name] = i
+	end
+	local function at(name: string): V
+		local h = rig.rest[self.index[name]]
+		return create(h[1], h[2], h[3])
+	end
+	local function tip(i: number): V
+		return create(rig.tips[i][1], rig.tips[i][2], rig.tips[i][3])
+	end
+	self.mouthAt = at("Mouth")
+	local function hinge(v: V): V -- the axis a limb at this place bends about: positive turns lean outwards
+		return unit(cross(UP, create(v.x, 0, v.z)))
+	end
+	for i = 1, 8 do
+		local h = at("Stone" .. i)
+		self.stone[i] = { n = self.index["Stone" .. i], at = h, axis = hinge(h), round = math.atan2(h.z, h.x), out = unit(create(h.x, 0, h.z)), top = tip(16 + i), lean = CFG.Bud, leanRate = 0, lift = -34, liftRate = 0, heavy = 1.25 - 0.3 * hash(seed + i), over = false, turn = table.find(ORDER, i), shove = 0, shoveAt = -100 }
+	end
+	for i = 1, 16 do
+		local a, b, c = at("Leg" .. i .. "A"), at("Leg" .. i .. "B"), at("Leg" .. i .. "C")
+		local t = tip(i)
+		local l: any = { n = { self.index["Leg" .. i .. "A"], self.index["Leg" .. i .. "B"], self.index["Leg" .. i .. "C"] }, root = a, axis = hinge(a), out = unit(create(a.x, 0, a.z)), bone = { b - a, c - b, t - c }, q = { 26, 20, 16, 0 }, v = { 0, 0, 0, 0 }, go = { 26, 20, 16, 0 }, round = math.atan2(a.z, a.x), pair = math.ceil(i / 2), mood = hash(seed * 1.7 + i) }
+		self.leg[i] = l
+		local turned = dot(l.bone[1], cross(UP, l.out)) > 0 and -173 or 173 -- half about on its root, so that the knee looks out over the rim
+		l.feel = reach(l, l.out * (CFG.Feel.Reach * U) + UP * ((CFG.Open + 0.3) * U), { -13, 38, -49, turned }, 3)
+	end
+	for i = 1, 4 do
+		local h = at("Eye" .. i)
+		self.eyes[i] = { n = self.index["Eye" .. i], out = math.atan2(h.z, h.x), q = 0, at = h }
+	end
+	return self
 end
 
 ---------------------------------------------------------------------- will
@@ -3889,7 +3893,7 @@ function Ring.windup(self: any, id: string, x: number, z: number, seconds: numbe
 			end
 			b.pair[two + k] = {
 				late = k * 0.07,
-				warn = reach(l, seat(l.root * 1 + create(0, -l.root.y, 0) + d * (2.2 * U) + across * (side * 1.1 * U) + UP * (8.6 * U)), { -13, -62, -34, s }, 3),
+				warn = reach(l, seat(l.root * 1 + create(0, -l.root.y, 0) + d * (3.6 * U) + across * (side * 3.4 * U) + UP * (8.4 * U)), { -13, -62, -34, s }),
 				hit = reach(l, seat(d * far + across * (side * 0.7 * U) + UP * (-0.6 * U)), { -13, 38, -49, s }),
 				drag = reach(l, seat(d * (far - 5 * U) + across * (side * 0.5 * U) + UP * (-1.2 * U)), { -6, 46, -20, s }),
 			}
@@ -3939,10 +3943,10 @@ local function ring(self: any, h: number)
 		deep, lean = CFG.Open + 1.2, -3
 	elseif b and b.id == "stones" then -- she draws herself down and together, and comes up under what she takes
 		local r, s, c = soft(-2.6, -1.2, e), soft(-0.45, 0.05, e), soft(1, 3, e)
-		deep, w, lean = deep + 2 * r * (1 - s) - 2.6 * s * (1 - c), e > -0.5 and e < 1 and 6 or 2, lean * (1 - r * (1 - c))
+		deep, w, lean = deep + 0.7 * r * (1 - s) - 2.6 * s * (1 - c), e > -0.5 and e < 1 and 6 or 2, lean * (1 - r * (1 - c))
 	elseif b and b.id == "drink" then
 		local r, s, c = soft(-6.3, -3, e), soft(-0.4, 0.06, e), soft(1, 3, e)
-		deep, w, lean = deep + 1.8 * r * (1 - s) - 3.2 * s * (1 - c), e > -0.5 and e < 1 and 6 or 1.8, lean * (1 - r * (1 - c))
+		deep, w, lean = deep - 0.9 * r * (1 - s) - 3.2 * s * (1 - c), e > -0.5 and e < 1 and 6 or 1.8, lean * (1 - r * (1 - c))
 	elseif b and b.id == "feeler" then -- leans away from the ship, then the whole rim goes down on that side
 		local r, s, c = soft(-2.5, -1.2, e), soft(-0.55, 0.02, e), soft(1.1, 3, e)
 		deep, w, lean = deep - 1.2 * r * (1 - c), e > -0.6 and e < 1 and 5.5 or 2, lean * (1 - r) - 3.5 * r * (1 - s) + 8 * s * (1 - c)
@@ -3971,7 +3975,7 @@ local function ring(self: any, h: number)
 		local twin = i == 3 and self.stone[2] or s -- two of them grow so close that they move as one
 		local late = (twin.turn - 1) * CFG.Apart
 		local to = CFG.Bud + (CFG.Wide - CFG.Bud) * self.open
-		to += 0.7 * br * alive * (0.5 + 0.5 * self.open) + 0.8 * sin(0.37 * t - 0.785 * (i == 3 and 2 or i)) * alive * self.open
+		to += 2 * sin(self.breath * 0.8 - twin.round) * alive * (0.35 + 0.65 * self.open) -- one breath that runs round the ring
 		local u = t - twin.shoveAt
 		to += twin.shove * soft(0, 0.5, u) * (1 - soft(0.7, 2.8, u)) * alive * (b and 0 or 1)
 		local ws, ds, lift = 1.35 / s.heavy, 0.62, 0
@@ -3986,12 +3990,13 @@ local function ring(self: any, h: number)
 			to, ws = -8 - 5 * hash(i * 1.7 + (i == 3 and -1.7 or 0)) + 1.5 * br, 0.7
 		elseif b and b.id == "stones" then
 			local el = e + late * 0.35
-			if e < -0.46 then
-				to, ws, ds = to + (-17 - to) * soft(-2.6, -1.9, el), 4.5, 0.85 -- thrown wide, one after another, and held
+			local last = CFG.Last[i] and 0.13 or 0
+			if e < -0.5 + last then
+				to, ws, ds = to + (CFG.Thrown - to) * soft(-2.6, -1.7, el), 4.5, 0.85 -- thrown wide, one after another, and held
 			elseif e < 1.1 then
-				to, ws, ds = CFG.Shut, 9.5, 0.62 -- they meet, and shudder
+				to, ws, ds = CFG.Shut[i], 10.5, 0.82 -- the tips meet, one pair a moment after the others
 			else
-				to, ws = CFG.Shut + (to - CFG.Shut) * soft(1.1 + late, 3.2 + late, e), 1.8
+				to, ws = CFG.Shut[i] + (to - CFG.Shut[i]) * soft(1.1 + late, 3.2 + late, e), 1.8
 			end
 		elseif b and b.id == "drink" then
 			local k = soft(-6.3, -3.4, e) * (1 - soft(-0.4, 0, e))
@@ -4028,6 +4033,21 @@ local function legs(self: any, h: number)
 		bb = 20 * fold - 22 * rake(u - 0.07) * eager + 2.2 * sin(1.9 * t + i + 1) * alive
 		c = 16 * fold - 24 * rake(u - 0.14) * eager + 3 * sin(2.3 * t + i * 2) * alive
 		s = 9 * wander(self.seed + i * 1.9, t * 0.3) * g * alive
+		-- now and then one comes up, turns about and feels over the rim; the next one is on another side
+		if not b and not self.tired and g > 0.9 then
+			local slot = math.floor(t / CFG.Feel.Every)
+			for n = slot - 1, slot do
+				if n * 7 % 16 + 1 == i then
+					local q, f = t - n * CFG.Feel.Every, l.feel
+					local there = soft(1.9, 3, q) * (1 - soft(4.3, 5.2, q))
+					local up = soft(0, 0.9, q) * (1 - soft(5.6, CFG.Feel.Long, q))
+					local pat = 5 * sin(3.1 * t + i) * there
+					a, bb, c = a + (-13 - a) * up, bb + (-62 - bb) * up, c + (-34 - c) * up
+					a, bb, c = a + (f[1] - a) * there + 0.4 * pat, bb + (f[2] - bb) * there + pat, c + (f[3] - c) * there - pat
+					s, w = s + (f[4] - s) * soft(0.5, 2, q) * (1 - soft(4.9, 6.2, q)), 4
+				end
+			end
+		end
 		if self.dead then
 			a, bb, c, s, w = -38 - 16 * l.mood, -18, -10 - 20 * l.mood, 20 * (l.mood - 0.5), 0.9
 		elseif self.tired then
@@ -4037,7 +4057,7 @@ local function legs(self: any, h: number)
 		elseif b and b.id == "drink" and e < 2.8 then
 			if e < -0.42 then -- the crown: all sixteen upright, tips bent in, still
 				local k = soft(-5.6 + 0.12 * (i % 5), -2.6 + 0.12 * (i % 5), e)
-				a, bb, c, s, w = a + (-27 - a) * k, bb + (-46 - bb) * k, c + (-8 - c) * k, s * (1 - k), 3.2
+				a, bb, c, s, w = a + (-30 - a) * k, bb + (-58 - bb) * k, c + (-42 - c) * k, s * (1 - k), 3.2
 				bb += 2.4 * sin(2.3 * t + i * 1.9) * alive * k
 			elseif e < 1.3 then -- and over the hole with all of them
 				a, bb, c, s, w, z = 34, 30, 26, 0, 12, 0.8
@@ -4156,6 +4176,23 @@ end
 function Ring.water(self: any): (V, number, V, number, number)
 	local u = self.clock - self.splashAt
 	local s = self.stone[1 + math.floor(self.clock * 1.7) % 8]
+	local b = self.blow
+	if b and self.clock < b.at + 1.5 then -- what stands up against the sky drips, and so the warning is seen
+		local n, drips = math.floor(self.clock * 7), nil
+		if b.id == "stones" then
+			s = self.stone[1 + n % 8]
+			drips = out(self, s.at + s.out * (1.5 * U) + UP * (11 * U))
+		elseif b.id == "drink" then
+			drips = self:foot(1 + n * 5 % 16)
+		else
+			for i in b.pair do
+				if drips == nil or n % 2 == 0 then
+					drips = self:foot(i)
+				end
+			end
+		end
+		return self.splash, u < 2.6 and max(1 - soft(0.2, 1, u), 0.4 * (1 - soft(1.2, 2.5, u))) or 0, drips, soft(0.3, 1.2, self.clock - b.told), self.struck
+	end
 	return self.splash, u < 2.6 and max(1 - soft(0.2, 1, u), 0.4 * (1 - soft(1.2, 2.5, u))) or 0, out(self, s.at + s.out * (-2 * U) + UP * (9 * U)), self.mode ~= "sink" and self.wet > 0.05 and self.wet or 0, self.struck
 end
 
@@ -4169,8 +4206,10 @@ end
 function Ring.pose(self: any, o: { number })
 	local index, t = self.index, self.clock
 	turns(o, index.Mouth, self.axis, self.angle, nil, nil, UP * (-self.deep * U))
+	local e = self.blow and self.blow.id == "stones" and t - self.blow.at - 0.06 or -1
+	local shake = e > 0 and e < 1.4 and 1.1 * sin(46 * e) * exp(-3.2 * e) or 0 -- a short shudder through all eight
 	for _, s in self.stone do
-		turns(o, s.n, s.axis, -s.lean, nil, nil, UP * (s.lift * U))
+		turns(o, s.n, s.axis, -s.lean - shake, nil, nil, UP * (s.lift * U))
 	end
 	for _, l in self.leg do
 		turns(o, l.n[1], UP, l.q[4], l.axis, -l.q[1]) -- bent first, then swung round
@@ -4183,7 +4222,7 @@ function Ring.pose(self: any, o: { number })
 	for i = 1, 8 do
 		local h = self.rig.rest[index["Fold" .. i]]
 		local axis = unit(cross(UP, create(h[1], 0, h[3])))
-		turns(o, index["Fold" .. i], axis, 4 * sin(self.gulp * 1.6 - 1.57 * i) * self.open + (self.swallow or 0) * (0.75 + 0.25 * sin(self.gulp * 3 - 1.57 * i)))
+		turns(o, index["Fold" .. i], axis, (3 * sin(self.gulp * 1.6 - 1.57 * i) + 6 * sin(self.breath * 0.8 - math.atan2(h[3], h[1]))) * self.open + (self.swallow or 0) * (0.75 + 0.25 * sin(self.gulp * 3 - 1.57 * i)))
 	end
 	-- the long body under her goes on hanging straight, whatever the rim does, and a slow wave runs down it
 	for k = 0, 18 do
@@ -4242,6 +4281,7 @@ local SHAPE = {
 	Faces = { Head = true, Jaw = true, Front = true, Body1 = true, Neck = true, Beak = true },
 	Light = { Eyes = 0.7, Rest = 0.3 }, -- the same for what glows, in its own colour: the eyes first
 	Dark = { Lotan = Color3.fromRGB(14, 13, 28), Kishar = Color3.fromRGB(22, 17, 16), Shaqum = Color3.fromRGB(17, 16, 24), Nuru = Color3.fromRGB(10, 18, 22), Labbu = Color3.fromRGB(20, 14, 22) },
+	Pale = { Labbu = { MouthLegs = Color3.fromRGB(186, 196, 198) } }, PaleMost = 0.55, -- wet limbs that must be seen against the sky: paler than the haze, not darker
 	Rim = Color3.fromRGB(172, 188, 230), Day = 0.88, Night = 0.6, -- colour of the wet edge, and how thin it is
 	Beat = 0.2, Ease = 1.6, -- seconds between two looks at what is out of the water; and how fast a piece follows, so nothing jumps
 	Mist = { size = Vector3.new(420, 20, 420), rate = 9, life = NumberRange.new(5, 8), wide = 210, thick = 0.74 }, -- lies round her foot from afar
@@ -4376,10 +4416,12 @@ local function build(id: number, kind: string): Body?
 					local tint = Instance.new("Highlight")
 					tint.DepthMode, tint.Enabled, tint.Adornee = Enum.HighlightDepthMode.Occluded, false, part
 					tint.FillColor, tint.OutlineColor = glow and (colour :: Color3):Lerp(Color3.new(1, 1, 1), 0.3) or (SHAPE.Dark :: any)[kind] or SHAPE.Dark.Lotan, SHAPE.Rim
+					local pale = not glow and (SHAPE.Pale :: any)[kind] and (SHAPE.Pale :: any)[kind][piece]
+					tint.FillColor = pale or tint.FillColor
 					tint.FillTransparency, tint.OutlineTransparency = 1, 1
 					tint.Parent = part
 					local face = (SHAPE.Faces :: any)[piece] == true
-					local most = glow and (face and SHAPE.Light.Eyes or SHAPE.Light.Rest) or face and SHAPE.Face or SHAPE.Most
+					local most = glow and (face and SHAPE.Light.Eyes or SHAPE.Light.Rest) or face and SHAPE.Face or pale and SHAPE.PaleMost or SHAPE.Most
 					if glow and living and body.director.lamps then -- a lantern lights the skin round it; how bright, her own brain says
 						for bone in body.director:lamps() do
 							local b = part:FindFirstChild(bone, true)

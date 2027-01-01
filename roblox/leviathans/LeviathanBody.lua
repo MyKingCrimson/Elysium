@@ -34,6 +34,7 @@ local SHAPE = {
 	Faces = { Head = true, Jaw = true, Front = true, Body1 = true, Neck = true, Beak = true },
 	Light = { Eyes = 0.7, Rest = 0.3 }, -- the same for what glows, in its own colour: the eyes first
 	Dark = { Lotan = Color3.fromRGB(14, 13, 28), Kishar = Color3.fromRGB(22, 17, 16), Shaqum = Color3.fromRGB(17, 16, 24), Nuru = Color3.fromRGB(10, 18, 22), Labbu = Color3.fromRGB(20, 14, 22) },
+	Pale = { Labbu = { MouthLegs = Color3.fromRGB(186, 196, 198) } }, PaleMost = 0.55, -- wet limbs that must be seen against the sky: paler than the haze, not darker
 	Rim = Color3.fromRGB(172, 188, 230), Day = 0.88, Night = 0.6, -- colour of the wet edge, and how thin it is
 	Beat = 0.2, Ease = 1.6, -- seconds between two looks at what is out of the water; and how fast a piece follows, so nothing jumps
 	Mist = { size = Vector3.new(420, 20, 420), rate = 9, life = NumberRange.new(5, 8), wide = 210, thick = 0.74 }, -- lies round her foot from afar
@@ -168,10 +169,12 @@ local function build(id: number, kind: string): Body?
 					local tint = Instance.new("Highlight")
 					tint.DepthMode, tint.Enabled, tint.Adornee = Enum.HighlightDepthMode.Occluded, false, part
 					tint.FillColor, tint.OutlineColor = glow and (colour :: Color3):Lerp(Color3.new(1, 1, 1), 0.3) or (SHAPE.Dark :: any)[kind] or SHAPE.Dark.Lotan, SHAPE.Rim
+					local pale = not glow and (SHAPE.Pale :: any)[kind] and (SHAPE.Pale :: any)[kind][piece]
+					tint.FillColor = pale or tint.FillColor
 					tint.FillTransparency, tint.OutlineTransparency = 1, 1
 					tint.Parent = part
 					local face = (SHAPE.Faces :: any)[piece] == true
-					local most = glow and (face and SHAPE.Light.Eyes or SHAPE.Light.Rest) or face and SHAPE.Face or SHAPE.Most
+					local most = glow and (face and SHAPE.Light.Eyes or SHAPE.Light.Rest) or face and SHAPE.Face or pale and SHAPE.PaleMost or SHAPE.Most
 					if glow and living and body.director.lamps then -- a lantern lights the skin round it; how bright, her own brain says
 						for bone in body.director:lamps() do
 							local b = part:FindFirstChild(bone, true)

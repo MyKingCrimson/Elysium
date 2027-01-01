@@ -147,7 +147,7 @@ Data.Kinds = {
 		question = "Will you leave in time?", ask = { kind = "leave", radius = 1400, time = 30 }, zones = labbu, gift = "ring", bone = "LabbuHeartBone",
 		parts = { "WhirlKeel", "StandingTooth" },
 		attacks = {
-			{ id = "drink", kind = "jaw", near = 0, far = 1700, windup = 6.5, rest = 8, reach = 520, amount = 320, wave = { kind = "hollow", radius = 1000, height = 70, spin = 2.2 }, tell = "She drinks. The sea turns towards her." },
+			{ id = "drink", kind = "jaw", near = 0, far = 1700, windup = 6.5, rest = 8, reach = 520, amount = 320, wave = { kind = "hollow", radius = 1000, height = 130, spin = 2.2 }, tell = "She drinks. The sea turns towards her." },
 			{ id = "stones", kind = "jaw", near = 0, far = 620, windup = 2.8, rest = 6, reach = 560, amount = 220, group = "stone", splash = true, tell = "The stones bend inwards." },
 			{ id = "feeler", kind = "tail", near = 0, far = 1200, windup = 2.6, rest = 5, reach = 170, amount = 130, push = 16, hold = 0.35, group = "feeler", arm = { 650, 740 }, tell = "A leg as long as the ship reaches over the rim." },
 		},
