@@ -124,6 +124,7 @@ hero:SetAttribute("StrikeSchool", OPT.school)
 hero:SetAttribute("Weapon", OPT.weapon)
 if OPT.wish ~= "" then hero:SetAttribute("StrikeWish", OPT.wish) end
 StrikeFX.start()
+require(M.service("ReplicatedStorage"):FindFirstChild("StrikeGuard")).take()
 ws.DescendantAdded:fire(trail)
 for _ = 1, 9 * 20 do
 	now += 1 / 20
@@ -225,7 +226,7 @@ for f, F in OPT.me do
 	end
 	local answer = OPT.answers[f]
 	if answer then
-		if answer[1] == "GuardBreak" then remote.OnClientEvent:fire("GuardBreak", foe) else remote.OnClientEvent:fire(answer[1], foe, hero, answer[2]) end
+		if answer[1] == "GuardBreak" or answer[1] == "Dash" then remote.OnClientEvent:fire(answer[1], foe) else remote.OnClientEvent:fire(answer[1], foe, hero, answer[2]) end
 	end
 	local opening = OPT.swings[1]
 	if (opening.kind == "first" or opening.kind == "skill") and f == opening.from - 38 then remote.OnClientEvent:fire("Swing", hero, OPT.weapon, "Heavy", 1, 40 / 60, 0.7, { slot = "Skill" }) end

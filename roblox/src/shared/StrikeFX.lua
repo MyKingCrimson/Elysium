@@ -1695,7 +1695,7 @@ local function onHit(target: any, attacker: any, region: any, _: any, finisher: 
 end
 
 local BREAKER = 12 -- studs: a blade farther off did not break this guard
-local DEFENCE: { [any]: boolean } = { Parry = true, Blocked = true, GuardBreak = true, Dodged = true }
+local DEFENCE: { [any]: boolean } = { Parry = true, Blocked = true, GuardBreak = true, Dodged = true, Dash = true }
 -- The server's word that a blow was answered: (who answered, who struck, heavy), only the broken one for "GuardBreak".
 local function onDefence(event: string, body: any, by: any, heavy: any)
 	local function model(v: any): Model?
@@ -1713,7 +1713,7 @@ local function onDefence(event: string, body: any, by: any, heavy: any)
 			if far < best then best, other = far, s.body end
 		end
 	end
-	if other and event ~= "Dodged" then
+	if other and event ~= "Dodged" and event ~= "Dash" then
 		answered[other] = true
 		for _, s in sampling do
 			if s.body ~= other then continue end
@@ -1725,12 +1725,19 @@ local function onDefence(event: string, body: any, by: any, heavy: any)
 	end
 	if event == "Parry" then
 		Guard.parry(one, other)
+	elseif event == "Dash" then
+		Guard.step(one)
 	elseif event == "Blocked" then
 		Guard.block(one, other, heavy == true)
 	elseif event == "GuardBreak" then
 		Guard.broke(one, other)
 	else
-		Guard.dodge(one, other)
+		if other then
+			for _, s in sampling do
+				if s.body == other and s.school then s.school.faint = Guard.faint() end
+			end
+		end
+		Guard.dodge(one)
 	end
 end
 

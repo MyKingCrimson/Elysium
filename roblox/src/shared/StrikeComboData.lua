@@ -43,37 +43,38 @@ return {
 	},
 	-- What a defence looks like (coordinator's order, Jan 1). StrikeGuard draws it. Steel and dark iron, never gold: gold is Mend and holy magic.
 	guard = {
-		Element = "Guard", Fit = 1, Steel = S.Cut:Lerp(S.Force, 0.12), Back = Theme.Color.Bg:Lerp(Theme.Color.Fog, 0.25), BackOff = 0.62, BackWide = 1.15, BackAlpha = 0.15, Emission = { 0.1, 0.25 }, Night = 0.28, -- pale edge and its dark back: how far inside, its width, transparency; light of its own by day and night
+		Element = "Guard", Fit = 1, Steel = S.Cut:Lerp(S.Force, 0.12), Body = S.Cut:Lerp(Theme.Color.Bg, 0.52), Back = Theme.Color.Bg:Lerp(Theme.Color.Fog, 0.15), RimWide = 0.24, BackWide = 0.34, Emission = { 0.1, 0.25 }, Night = 0.28, -- bright rim, grey body, dark inner edge; rim and edge as shares of the body's width; the rim's own light by day and night
 		Quick = 0.4, -- an answered cut is gone in this share of its time
-		Hilt = 0.9, Gap = 2.6, Off = 3, Between = 0.45, Chest = 0.9, -- studs of weapon below its trail; two weapons this close have met, this near the middle of the two fighters; else where between them, studs above the root
+		Hilt = 0.9, Gap = 1.6, Blade = { 0.34, 0.9 }, Between = 0.45, Chest = 0.9, -- studs of weapon below its trail; two weapons this close have met; where on a weapon that can be, as a share of its length; else where between them, studs above the root
 		-- CombatClient holds both bodies still from the same moment: the attacker 8 frames, the one who parried 5 at most. The ring is full by frame 4 and gone by frame 12
 		Parry = {
-			Most = { [0] = 1, 2, 3, 4 }, Links = { [0] = 2, 3, 4, 5 }, Z = 3, Gap = 0.12, Least = 0.5, -- radians free on each side of a blade
-			Opens = 4 / 60, Holds = 7 / 60, Gone = 12 / 60, Radius = 1.75, Starts = 0.45, Drifts = 0.1, Narrow = 0.82, Wide = 0.3, Light = 0.3,
-			Echo = { After = 3 / 60, Far = 1.5, Wide = 0.07, Alpha = 0.25 }, -- a second, hair-thin ring that runs on: the sound of it
+			Most = { [0] = 1, 2, 3, 3 }, Links = { [0] = 2, 3, 4, 5 }, Z = 3, Gap = 0.12, Least = 0.5, -- radians free on each side of a blade
+			Opens = 4 / 60, Holds = 7 / 60, Gone = 12 / 60, Radius = 1.18, Hand = 0.38, Starts = 0.45, Drifts = 0.1, Narrow = 0.86, Wide = 0.34, Light = 0.45,
+			Echo = { After = 3 / 60, Far = 1.5, Wide = 0.05, Alpha = 0.25 }, -- a second, hair-thin ring that runs on: the sound of it
 		},
 		Block = {
-			Most = { [0] = 1, 3, 4, 5 }, Links = { [0] = 2, 2, 3, 3 }, Z = 3, Turn = 1.3, Opens = 2 / 60, Gone = 0.2, Heavy = 1.3, Gap = 0.16, Dull = 0.12, Pressed = 0.5, Stands = 0.45,
+			Most = { [0] = 1, 3, 4, 4 }, Links = { [0] = 2, 2, 3, 3 }, Z = 0.8, Turn = 1.3, Opens = 2 / 60, Gone = 0.2, Heavy = 1.3, Gap = 0.16, Dull = 0.22, Before = 2.75, Top = 0.7, Beside = 2.5, Pressed = 0.35, Stands = 0.45,
 			Forms = { -- Half = studs to a horn's end, Open = how far round it goes (radians), Deep = how hard it bends, Push = how far it is driven in, Heel = the width of the marks their heels leave
-				edge = { Half = 1.9, Open = 1.3, Deep = 1, Wide = 0.28, Push = 1, Lasts = 1, Puff = "Spark", Ground = 2, Heel = 1 },
-				thin = { Half = 2.3, Open = 1.25, Deep = 0.8, Wide = 0.2, Push = 0.5, Lasts = 0.9, Puff = "Skid", Ground = 1, Heel = 0.8, Slides = true },
-				point = { Half = 1.1, Open = 1.2, Deep = 1.7, Wide = 0.24, Push = 1.5, Lasts = 0.85, Puff = "Spark", Ground = 1, Heel = 0.8 },
-				blunt = { Half = 1.6, Open = 1.45, Deep = 1.1, Wide = 0.42, Push = 1.3, Lasts = 1.25, Puff = "Chip", Ground = 4, Heel = 1.4 },
+				edge = { Half = 1.7, Open = 1.25, Deep = 0.6, Wide = 0.36, Push = 1, Lasts = 1, Puff = "Spark", Ground = 2, Heel = 1 },
+				thin = { Half = 2, Open = 1.2, Deep = 0.5, Wide = 0.27, Push = 0.5, Lasts = 0.9, Puff = "Skid", Ground = 1, Heel = 0.8, Slides = true },
+				point = { Half = 1.1, Open = 1.25, Deep = 1, Wide = 0.34, Push = 1.5, Lasts = 0.85, Puff = "Spark", Ground = 1, Heel = 0.8 },
+				blunt = { Half = 1.4, Open = 1.35, Deep = 0.7, Wide = 0.6, Push = 1.3, Lasts = 1.25, Puff = "Chip", Ground = 4, Heel = 1.4 },
 			} :: { [string]: any },
 		},
 		Heels = { From = 1, Apart = 0.45, Least = 0.35, Wide = 0.5, Slides = 0.32, Stays = 1.1, Sinks = 0.5, Every = 0.7, Soil = SOIL, Lip = LIP }, -- studs beside the middle, shortest mark, seconds it follows the slide and lies there
 		Break = {
-			Most = { [0] = 1, 1, 2, 3 }, Pieces = { [0] = 2, 4, 6, 8 }, Links = 5, Z = 3, Remember = 0.6,
-			Before = 1.2, Half = 2.9, Open = 1.35, Split = 0.05, Deep = 0.9, Lean = 0.75, Wide = 0.5, Whole = 3 / 60, Gone = 0.42, -- the arc stands whole for Whole seconds, then its halves are thrown open
-			Out = 13, Past = 7, Spin = 7, Sliver = { 0.2, 0.34 }, Flies = { 8, 17 }, Drag = 4, Falls = 8, Dust = 7,
+			Most = { [0] = 1, 1, 2, 3 }, Pieces = { [0] = 4, 5, 6, 6 }, Z = 3, Remember = 0.6, Dull = 0.45,
+			Before = 1.2, Half = 2.5, Open = 1.25, Deep = 0.7, Lean = 0.75, Wide = 0.62, Uneven = { 0.7, 1.9 }, Corner = { 0.15, 0.4 }, Whole = 2 / 60, Gone = 0.32, -- studs before the body, the arc it was; how unlike the splinters are, how far a corner stands out; seconds until they fly and until they are gone
+			Out = { 11, 21 }, Aside = { 4, 15 }, Past = { 1, 8 }, Up = { 2, 7 }, Spin = { 5, 13 }, Drag = 3, Falls = 62, Dust = 7,
 			Rim = { Fill = 0.3, Holds = 1, Alpha = 0.75 }, -- how dark they stand, seconds (the server's stun is 1.2)
 		},
-		Dodge = { Most = { [0] = 0, 2, 3, 4 }, Half = 1.5, Wide = 0.06, Alpha = 0.35, Gone = 0.13, Ahead = 3 },
+		Dodge = { Most = { [0] = 1, 2, 3, 4 }, Wide = 0.09, Alpha = 0.15, Gone = 0.3, High = 0.75, Remember = 0.6, Back = 0.15, Cut = 0.5 }, -- studs above the ground; seconds a dash is remembered; else seconds back along their speed; what is left of the cut that missed
 		Puffs = {
 			Spark = { Asset = "Spark", Life = { 0.16, 0.34 }, Speed = { 12, 26 }, Spread = 38, Drag = 3, Rise = -46, Size = { 0.1, 0.04 }, Alpha = { 0, 0.2 }, Emission = 0.6, Velocity = true, Squash = 1.5, Colors = { S.Cut, S.Force }, ZOffset = 0.8, Count = { [0] = 0, 4, 7, 10 } },
 			Skid = { Asset = "Spark", Life = { 0.14, 0.26 }, Speed = { 16, 32 }, Spread = 7, Drag = 3, Rise = -20, Size = { 0.09, 0.03 }, Alpha = { 0, 0.2 }, Emission = 0.6, Velocity = true, Squash = 1.8, Colors = { S.Cut, S.Force }, ZOffset = 0.8, Count = { [0] = 0, 4, 7, 11 } },
 			Chip = { Asset = "Spark", Life = { 0.2, 0.34 }, Speed = { 8, 16 }, Spread = 50, Drag = 2, Rise = -60, Squash = 1, Size = { 0.1, 0.06 }, Alpha = { 0, 0.1 }, Emission = 0.1, Velocity = true, Colors = { S.Force, DUST }, ZOffset = 0.8, Count = { [0] = 0, 2, 3, 5 } },
 			Dust = { Asset = "Dust", Lit = true, Life = { 0.3, 0.55 }, Speed = { 4, 10 }, Spread = 30, Drag = 5, Rise = -2, Size = { 0.5, 1.5 }, Alpha = { 0.5, 1 }, Emission = 0, Colors = { DUST }, ZOffset = 0.2, Count = { [0] = 0, 1, 1, 1 } },
+			Low = { Asset = "Dust", Lit = true, Life = { 0.35, 0.55 }, Speed = { 1, 4 }, Spread = 28, Drag = 5, Rise = 0, Size = { 1.3, 3 }, Alpha = { 0.1, 1 }, Emission = 0, Colors = { DUST }, ZOffset = 0.2, Count = { [0] = 0, 4, 6, 9 } },
 			Grit = { Asset = "PlainGrass", Lit = true, Life = { 0.35, 0.6 }, Speed = { 5, 11 }, Spread = 30, Drag = 1, Rise = -40, Turn = 360, Size = { 0.2, 0.14 }, Alpha = { 0, 0 }, Hold = true, Emission = 0, Colors = { SOIL }, ZOffset = 0.3, Count = { [0] = 0, 1, 1, 2 } },
 		},
 	},

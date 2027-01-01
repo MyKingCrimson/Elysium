@@ -10,7 +10,7 @@ def find(name):
 def save(name, D, c, kind, event, start):
     D.pop('x', None); cut = lambda l: l[start:]; c -= start
     D['frames'], D['cams'], D['foe']['frames'] = ([[round(v, 4) for v in f] for f in cut(l)] for l in (D['frames'], D['cams'], D['foe']['frames']))
-    D['hits'] = [[c + 1, kind]]; D['ons'] = list(range(c - 4, c + 4)); D['moments'] = [[max(1, c - 24), c - 4, c, c + 4, kind]]; D['src'] = [None]; D['answers'] = [[c + 1, event, kind == 'heavy']]
+    D['hits'] = [[c + 1, kind]]; D['ons'] = list(range(c - 4, c + 4)); D['moments'] = [[max(1, c - 24), c - 4, c, c + 4, kind]]; D['src'] = [None]; D['answers'] = [[c + 1, event, kind == 'heavy']] + ([[c - 8, 'Dash', False]] if event == 'Dodged' else [])
     for k in ('boxes', 'parry', 'server', 'stills', 'holds', 'marks'): D[k] = []
     json.dump(D, gzip.open(os.path.join(HERE, 'duel', name + '.json.gz'), 'wt')); print(name, 'contact', c, 'of', len(D['frames']))
 for w in ('Longsword', 'Mace'):

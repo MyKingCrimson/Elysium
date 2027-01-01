@@ -297,6 +297,8 @@ do
 	local level = me:GetAttribute("Quality")
 	local model = a[1].model
 	local before = model:GetAttribute("Weapon")
+	assert(not Guard.on(), "the defence is drawn before CombatClient has handed it over")
+	Guard.take()
 	assert(Guard.on() == (LOOK == "heavy"), "who draws the defence")
 	local function drawn()
 		local s = Guard.stats()
@@ -311,7 +313,7 @@ do
 				for _, e in { { "Parry", foe.model, model }, { "Blocked", foe.model, model, false }, { "Blocked", foe.model, model, true }, { "GuardBreak", foe.model }, { "Dodged", foe.model, model } } do
 					remote.OnClientEvent:fire(table.unpack(e))
 					frame(1 / 60)
-					local want = if LOOK ~= "heavy" or q == 0 and e[1] == "Dodged" then 0 else 1
+					local want = if LOOK ~= "heavy" then 0 else 1
 					assert(drawn() == want, e[1] .. " at quality " .. q .. ": " .. drawn())
 					rest(2.5, 1 / 60)
 					assert(#M.errors == 0, e[1] .. ": " .. tostring(M.errors[1]))

@@ -9,10 +9,15 @@ a.add_argument('--night', action='store_true'); a.add_argument('--t', default=''
 a.add_argument('--cam', default='', help='a second look: side or close'); a.add_argument('--reduced', action='store_true'); a.add_argument('--stats', action='store_true'); a.add_argument('--reach', action='store_true', help='how far behind and beside the struck one each hit is seen, in studs, to size its hitbox'); a.add_argument('--kind', default='', help='which kind of the nature strike (StrikeComboData.natureHeavy.Kinds)')
 a.add_argument('--take', default='', help='a rough idea of the last hit instead of the strike: breach, wall, breaker (sea_takes.js)')
 a.add_argument('--wish', default='', help="which of Amaria's wishes (StrikeComboData.corruptionHeavy.Wishes)"); a.add_argument('--orbit', default='', help='degrees walked round the struck one before each later hit, as in a fight: 70,60'); a.add_argument('--mine', default='', help='foe = this is the struck one\'s own screen (with --cam foe)'); a.add_argument('--houses', action='store_true', help='the place round the fight as pieces that can be copied (to be held)')
+a.add_argument('--beside', default='', help='a second fight at the same time, as weapon,right,back: GreatswordBreak,8,-3'); a.add_argument('--dump', default='', help='(used by --beside)'); a.add_argument('--shift', default='')
 o = a.parse_args(); LUAU = os.environ.get('LUAU', '/tmp/luau/luau'); shared = os.environ.get('SCENE', '/tmp/fx3'); GREEN = os.environ.get('GREEN', '/tmp')
 read = lambda *p: open(os.path.join(*p), encoding='utf-8').read()
 D = json.load(gzip.open(os.path.join(HERE, 'duel', o.weapon + '.json.gz'))); W = json.load(open(os.path.join(HERE, 'duel', 'weapons.json')))
 for c in D['cams']: c[3] += .38 # the player looks a little past their own shoulder, as one does in a fight
+if o.shift:
+    sx, sz = map(float, o.shift.split(','))
+    for F in D['frames'] + D['foe']['frames']:
+        for j in range(0, len(F) - 6, 7): F[j] += sx; F[j + 2] += sz
 FLATME = [list(f) for f in D['frames']]; TURNS = []
 if o.orbit: # everything turns about the struck one between two hits; the world stands still
     import math
@@ -89,6 +94,15 @@ r = subprocess.run([LUAU, f], capture_output=True, text=True); lines = [l for l 
 if len(lines) < len(D['frames']): sys.exit(r.stdout[-1500:] + r.stderr[-2500:])
 for l in r.stdout.splitlines():
     if l.startswith('FOE '): f, v = l[4:].split(' '); D['foe']['frames'][int(f) - 1][:105] = map(float, v.split(','))
+if o.dump: json.dump({'lines': lines, 'D': D}, open(o.dump, 'w')); sys.exit()
+if o.beside: # its own run, moved aside, seen by the same eye; the two are drawn as one
+    w2, sx, sz = o.beside.split(','); other = os.path.join(SCENE, 'other.json')
+    subprocess.check_call([sys.executable, os.path.abspath(__file__), o.school, o.out, '--weapon', w2, '--cam', o.cam, '--shift=%s,%s' % (sx, sz), '--dump', other] + (['--night'] if o.night else []))
+    B = json.load(open(other)); E = B['D']; D['beside'] = {'weapon': E['weapon'], 'frames': E['frames'], 'foe': E['foe']}
+    for i in range(min(len(lines), len(B['lines']))):
+        x, y = json.loads(lines[i]), json.loads(B['lines'][i])
+        for k in ('beams', 'bursts', 'stones', 'lights', 'meshes', 'ice', 'touch', 'air'): x[k] = x[k] + y[k]
+        x['high'] += [dict(h, who=h['who'] + '2') for h in y['high']]; lines[i] = json.dumps(x)
 TAKE = ''
 if o.take: # the strike's own effect goes, the one who is hit is thrown
     import math; hit = [h[0] for h in D['hits'] if h[1] == 'heavy'][0] - 1; new = []
