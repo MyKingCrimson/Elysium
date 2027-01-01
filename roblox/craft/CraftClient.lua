@@ -690,6 +690,7 @@ local function oldCave()
 	return not (refined and refined:FindFirstChild(id) or ways and ways:FindFirstChild(id))
 end
 player:GetAttributeChangedSignal("InCave"):Connect(function()
+	if not saved and player:GetAttribute("InCave") == "Below" and player:GetAttribute("UnderSea") then return end -- on foot through a mine: the sea has its light already
 	applyCave(oldCave())
 end)
 applyCave(oldCave())

@@ -66,6 +66,15 @@ local function addRide(rec: any, id: string, r: any, runs: { [string]: Running }
 	end
 ]==] },
 	{ "ServerScriptService.MineWorks", [==[
+		local a, at = button(rec, info.at or { w[1], w[2] + 3, w[3] }, "Call it", r.thing, 0)
+		a.Triggered:Connect(function(player)
+]==], [==[
+		local a, at = button(rec, info.at or { w[1], w[2] + 3, w[3] }, "Call it", r.thing, 0)
+		-- a pump or a door often stands beside it: with one key for both, the camera chose which of them offered itself
+		a.KeyboardKeyCode, a.GamepadKeyCode, a.Exclusivity, a.UIOffset = Enum.KeyCode.G, Enum.KeyCode.ButtonY, Enum.ProximityPromptExclusivity.AlwaysShow, Vector2.new(0, -110)
+		a.Triggered:Connect(function(player)
+]==] },
+	{ "ServerScriptService.MineWorks", [==[
 			for _, w in ipairs(cfg.works or {}) do runs[w.id] = addWork(rec, w, home) end
 			for name, r in pairs(cfg.rides or {}) do addRide(rec, name, r) end
 			if cfg.notes then addNotes(rec, cfg.notes, runs) end

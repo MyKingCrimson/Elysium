@@ -59,7 +59,7 @@ G.Surfaces = {
 	Iron = { material = "Metal", colour = { 84, 80, 78 }, shine = 0.05, solid = "none" },
 	Rope = { material = "Fabric", colour = { 116, 94, 64 }, solid = "none" },
 	CoalLump = { material = "Slate", colour = { 52, 50, 54 }, shine = 0.06, solid = "none" },
-	LeadBar = { material = "Metal", colour = { 116, 122, 134 }, solid = "hull" },
+	LeadBar = { material = "Metal", colour = { 116, 122, 134 }, solid = "exact" },
 	CopperOre = { material = "SmoothPlastic", colour = { 255, 255, 255 }, shine = 0.05, solid = "none" },
 	LeadOre = { material = "SmoothPlastic", colour = { 255, 255, 255 }, shine = 0.05, solid = "none" },
 	SilverOre = { material = "SmoothPlastic", colour = { 255, 255, 255 }, shine = 0.12, solid = "none" },
@@ -67,7 +67,7 @@ G.Surfaces = {
 	GreatSeam = { material = "Metal", colour = { 255, 255, 255 }, shine = 0.22, solid = "exact" },
 	Foliage = { material = "SmoothPlastic", colour = { 255, 255, 255 }, solid = "none" },
 	FoliageGlow = { material = "Grass", colour = { 96, 158, 74 }, solid = "none" },
-	MushStem = { material = "Sand", colour = { 255, 255, 255 }, solid = "hull" },
+	MushStem = { material = "Sand", colour = { 255, 255, 255 }, solid = "exact" },
 	MushCap = { material = "Sand", colour = { 255, 255, 255 }, solid = "none" },
 	MushGill = { material = "Neon", colour = { 62, 128, 104 }, solid = "none" },
 }
@@ -113,7 +113,7 @@ G.Ride = { speed = 16, empty = 34, ramp = 6, wait = 1.2 }
 G.Mines = {
 	HearthholmDelve = {
 		works = {
-			{ id = "pump", ask = { 13, -53.4, -27 }, near = { 160, -53, 126 }, saved = true, text = "Work the pump", thing = "Old pump", hold = 3, open = 600, water = true, pieces = {}, swing = "pump" },
+			{ id = "pump", ask = { 13, -53.4, -27 }, near = { 160, -53, 126 }, saved = true, text = "Work the pump", thing = "Old pump", hold = 3, open = 600, water = true, pieces = {}, swing = "pump", both = true, at = { 90, -95, 70 }, clear = 125, said = "The water is sinking. There are old steps under it, and a light." },
 		},
 		rides = {
 			bucket = { thing = "Ore bucket", wheel = "wheel", far = "wharf", floor = { 4.0, 4.0, -4.0 }, rail = 2.6,
@@ -165,12 +165,13 @@ G.Mines = {
 			{ id = "wall", pieces = { "wall" }, vanish = true, solid = "shut", ask = { 78, -186.6, -25.6 }, text = "Break the wall", thing = "Walled up hole", hold = 3, need = { tier = 3, level = 35 }, open = 600 },
 			{ id = "wall2", pieces = { "wall2" }, vanish = true, solid = "shut", ask = { 31, -246.6, -51 }, text = "Break the wall", thing = "Fallen stones", hold = 4, need = { tier = 4, level = 65 }, open = 600 },
 			{ id = "grate", pieces = { "grate" }, solid = "shut", ask = { 28, -195, 12 }, near = { 32.5, -187, 12 }, text = "Lift the grate", thing = "Iron grate", hold = 1, open = 20, saved = true },
+			{ id = "boards", pieces = { "doorbar", "leafleft", "leafright" }, solid = "shut", ask = { 0, -246.6, -9.5 }, text = "Lift the bar", thing = "Boarded up door", hold = 2, open = 60 },
 		},
 		rides = {
-			cage = { thing = "The lift", wheel = "wheel", floor = { 9.4, 9.4, 0 }, rail = 4.4, gate = 1,
+			cage = { thing = "The lift", wheel = "wheel", floor = { 9.4, 9.4, 0 }, rail = 4.4, gate = 3,
 				far = "workings", farOnly = true, -- the lift stops at the Old Workings only for those who once took it from there
 				stops = { head = { at = { -7.6, 3, 0 }, name = "the yard" }, day = { at = { 7.6, -35, 0 }, name = "the Day Level" }, steps = { at = { 7.6, -187, 0 }, name = "the Black Steps" },
-					workings = { at = { 0, -247, -7.8 }, name = "the Old Workings" } } },
+					workings = { at = { 3.6, -246.6, -12 }, name = "the Old Workings", opens = "boards" } } },
 		},
 		pools = { { at = { 84, -396.2, 9 }, size = { 30, 20 } } },
 		-- the lowest hall: with the lamp out the eyes learn to see, and somebody looks back
@@ -220,6 +221,8 @@ G.Fall = {
 	Drop = 90, -- studs under the last firm ground
 	Look = 1200, -- studs down in which there has to be something to land on, or it is no real fall
 	Lift = 4,
+	-- places one can fall into and not leave (mine, studs from its mouth: from, to, and where one stands again after Wait seconds)
+	Pits = { { "CoalCave", -6.5, -264, -6.5, 6.5, -254, 6.5, 9.5, -187, 0 } }, -- the foot of the lift shaft, whose doorway is boarded up
 }
 
 G.LampKey = "L"
@@ -239,7 +242,7 @@ return G
 export type Box = { number } -- x, y, z, size x, size y, size z (corner first)
 export type Work = {
 	id: string, pieces: { string }?, open: number?, saved: boolean?,
-	need: { tier: number?, level: number? }?, once: boolean?,
+	need: { tier: number?, level: number? }?, once: boolean?, both: boolean?,
 }
 
 local R = {}
@@ -266,7 +269,7 @@ end
 
 -- side: "far" (where a shortcut is opened for the first time) or "near"
 function R.canOpen(work: Work, side: string, saved: boolean, level: number, tier: number): (boolean, string?)
-	if side == "near" and not saved then return false, "It is closed from the other side." end
+	if side == "near" and not saved and not work.both then return false, "It is closed from the other side." end
 	if work.once and saved then return false, "You have taken yours. It will not give twice." end
 	local need = work.need
 	if need and not (saved and work.saved) then
@@ -931,6 +934,7 @@ local function use(run: Running, player: Player, side: string)
 		f[id] = true
 		if not w.once then S.notify(player, "This way stays open for you.") end
 	end
+	if w.said then S.notify(player, w.said) end
 	move(run, true)
 	give(player, run)
 end
@@ -998,7 +1002,7 @@ end
 -- Rides: a floor that really moves, so people stand on it
 ---------------------------------------------------------------------------
 local GUARD = 9 -- height of the unseen sides of a ride on its way
-local function addRide(rec: any, id: string, r: any)
+local function addRide(rec: any, id: string, r: any, runs: { [string]: Running })
 	local way = rec.data.rides[id]
 	local piece: Model = rec.pieces[way.piece]
 	if not (way and piece) then return end
@@ -1024,7 +1028,7 @@ local function addRide(rec: any, id: string, r: any)
 	local floor = plate(Vector3.new(fw, 0.8, fd), base * CFrame.new(0, fy - 0.42, 0))
 	floor.Name = "Floor"
 	for _, s in ipairs({ { fw / 2, 0, 0.3, fd }, { -fw / 2, 0, 0.3, fd }, { 0, fd / 2, fw, 0.3 }, { 0, -fd / 2, fw, 0.3 } }) do
-		if r.gate and s[1] ~= 0 then continue end -- the open sides of the cage, where people step in and out
+		if r.gate and (s[1] ~= 0 or r.gate == 3 and s[2] < 0) then continue end -- the open sides of the cage, where people step in and out
 		plate(Vector3.new(s[3], r.rail, s[4]), base * CFrame.new(s[1], fy + r.rail / 2, s[2]))
 	end
 	local guards: { BasePart } = {} -- high sides on every edge, solid only on the way: nobody falls out over a crest
@@ -1149,6 +1153,8 @@ local function addRide(rec: any, id: string, r: any)
 		guard(false)
 		here, busy = i, false
 		body:SetAttribute("Moving", false)
+		local door = runs[r.stops[order[i].name].opens]
+		if door and not door.open and aboard() then move(door, true) end -- barred from the far side; whoever may ride there is let out
 	end
 	body:SetAttribute("Moving", false)
 
@@ -1191,6 +1197,8 @@ local function addRide(rec: any, id: string, r: any)
 		local info = r.stops[stop.name]
 		local w = path[stop.i]
 		local a, at = button(rec, info.at or { w[1], w[2] + 3, w[3] }, "Call it", r.thing, 0)
+		-- a pump or a door often stands beside it: with one key for both, the camera chose which of them offered itself
+		a.KeyboardKeyCode, a.GamepadKeyCode, a.Exclusivity, a.UIOffset = Enum.KeyCode.G, Enum.KeyCode.ButtonY, Enum.ProximityPromptExclusivity.AlwaysShow, Vector2.new(0, -110)
 		a.Triggered:Connect(function(player)
 			if busy or here == i or not allowed(player, at) then return end
 			if r.far and not r.farOnly and stop.name ~= r.far and not (flags(player) or {})[key(rec.site, id)] then
@@ -1399,7 +1407,7 @@ function M.start(service: any)
 			local runs: { [string]: Running } = {}
 			works[id] = runs
 			for _, w in ipairs(cfg.works or {}) do runs[w.id] = addWork(rec, w, home) end
-			for name, r in pairs(cfg.rides or {}) do addRide(rec, name, r) end
+			for name, r in pairs(cfg.rides or {}) do addRide(rec, name, r, runs) end
 			if cfg.notes then addNotes(rec, cfg.notes, runs) end
 		end)
 		if not ok then warn("[Mines] " .. id .. ": " .. tostring(err)) end
@@ -1451,6 +1459,7 @@ return M
 	{ "ServerScriptService", "ModuleScript", "FallRescue", [====[
 --!strict
 -- Purpose: brings back a player who falls out of the world. The world ends at -9,000 for the ways to the sea, so nothing else catches them.
+-- Older than the game: the playtest file has roblox/safety/FallRescue.lua (PR 77), which also knows pits, hollows and wedged players.
 -- Dependencies: MineConfig (Fall). Asks nothing of the client.
 -- Public: start(); hopeless(root) -> true when somebody falls fast with nothing under them; count (rescues so far)
 
@@ -1609,16 +1618,22 @@ local function below(k: number)
 	if k > 0.5 and own and not sea then
 		for _, d in ipairs(own:GetDescendants()) do veil(d, true) end
 		sea = own.DescendantAdded:Connect(function(d) veil(d, true) end)
+		own:SetAttribute("Unseen", true) -- SeaRender lets its waves rest meanwhile
 	elseif k <= 0.5 and sea then
 		sea:Disconnect()
 		sea = nil
+		if own then own:SetAttribute("Unseen", nil) end
 		for _, d in ipairs(own and own:GetDescendants() or {}) do veil(d, false) end
 	end
 end
 
 local function light(v: View?)
 	if not v or depth <= 0.001 then
-		if saved and player:GetAttribute("UnderSea") then return end -- came out at the sea: the day is given back when they are above again
+		if saved and player:GetAttribute("UnderSea") then -- came out at the sea: the day is given back when they are above again, the water at once
+			below(0)
+			Lighting.Brightness = 0.01 -- BelowClient takes any light but its own for a stranger's and writes the sea's again
+			return
+		end
 		if saved then
 			local s, a = saved, air()
 			saved = nil
@@ -2378,6 +2393,7 @@ local function oldCave()
 	return not (refined and refined:FindFirstChild(id) or ways and ways:FindFirstChild(id))
 end
 player:GetAttributeChangedSignal("InCave"):Connect(function()
+	if not saved and player:GetAttribute("InCave") == "Below" and player:GetAttribute("UnderSea") then return end -- on foot through a mine: the sea has its light already
 	applyCave(oldCave())
 end)
 applyCave(oldCave())

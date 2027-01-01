@@ -109,7 +109,11 @@ end
 
 local function light(v: View?)
 	if not v or depth <= 0.001 then
-		if saved and player:GetAttribute("UnderSea") then return end -- came out at the sea: the day is given back when they are above again
+		if saved and player:GetAttribute("UnderSea") then -- came out at the sea: the day is given back when they are above again, the water at once
+			below(0)
+			Lighting.Brightness = 0.01 -- BelowClient takes any light but its own for a stranger's and writes the sea's again
+			return
+		end
 		if saved then
 			local s, a = saved, air()
 			saved = nil

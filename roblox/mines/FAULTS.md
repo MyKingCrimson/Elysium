@@ -1,6 +1,6 @@
 # Studio turn: the mines' unseen floors, blocks and pits, and the 42 fps view
 
-About 20 minutes, playtest file only. No uploads, no screen needed. Built and tried offline on the saved file of 1 January; the script texts also on the newer one of 21:54 (74,578,922 bytes). Not yet run in Studio.
+About 20 minutes, playtest file only. No uploads, no screen needed. Built and tried offline on the saved file of 1 January; the script texts also on the newer one of 21:54 (74,578,922 bytes). **Done in the playtest file on 1 January, 23:35 Brussels (75,131,148 bytes).**
 
 ## Steps
 1. Backup. `mine_faults.lua` in Edit with MODE "check": it must say `ready: 8 texts to change, 504 lids, 993 triangles of floor` (7 when the sea's update already went in). Anything else: nothing was changed, read what it says.
@@ -30,3 +30,15 @@ The sea's `update_sea_playtest.lua` accepts `SeaRender` before and after this in
 
 ## The lift stop "the Old Workings"
 A part of its own with one upload, `mines/lift-stop/`: see the README there. It runs after this installer.
+
+## Done on 1 January, and what the walk found
+Both installers ran and answered with nothing left to change. Four repairs were then made by hand in Studio; the sources here have them, `mine_faults.lua` does not:
+| Script | Change |
+|---|---|
+| `MineView` (function `light`) | on foot into the underground sea the water stayed unseen and the mine's grade stayed on |
+| `CraftClient` (the `InCave` handler) | wrote an old cave's near-black light over the sea's |
+| `MineWorks` (`addRide`) | "Call it" on G / pad Y: on E it and the pump or the door bar hid each other |
+| `Data/CoalCave` | one coal vein stood in the lift's shaft and stopped the cage 5 studs too high |
+
+Measured: 20 points of grass round Hearthholm's mouth without a hole; lift Down 8 s, Up 8 s and 13 s, no drift; outside to the shore in about two and a half minutes with the pump, health 100, no errors; 60 fps swimming off the beach (Studio, desktop).
+Not done: Amethyst's hall (probe), Emerald's roots, the Lead shaft's fall, the rescue at the foot of Coal's shaft, two players, touch, gamepad.

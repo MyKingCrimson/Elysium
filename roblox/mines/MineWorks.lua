@@ -446,6 +446,8 @@ local function addRide(rec: any, id: string, r: any, runs: { [string]: Running }
 		local info = r.stops[stop.name]
 		local w = path[stop.i]
 		local a, at = button(rec, info.at or { w[1], w[2] + 3, w[3] }, "Call it", r.thing, 0)
+		-- a pump or a door often stands beside it: with one key for both, the camera chose which of them offered itself
+		a.KeyboardKeyCode, a.GamepadKeyCode, a.Exclusivity, a.UIOffset = Enum.KeyCode.G, Enum.KeyCode.ButtonY, Enum.ProximityPromptExclusivity.AlwaysShow, Vector2.new(0, -110)
 		a.Triggered:Connect(function(player)
 			if busy or here == i or not allowed(player, at) then return end
 			if r.far and not r.farOnly and stop.name ~= r.far and not (flags(player) or {})[key(rec.site, id)] then
