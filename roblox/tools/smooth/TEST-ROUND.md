@@ -52,3 +52,6 @@ Stop Play, wait 8 s, save. Copy the file to `place-backups/` with the name of th
 Not covered: a phone, a real mouse at the wheel, Roblox's lowest graphics level, more than two players.
 
 ## Results
+
+## Once Lumengard's 37 people are in (PR 49)
+Fps before and after, High and Lowest, one minute each: the muster square (-2330, 208, 5300), about 50,000 triangles more and 20 people already at the South gate; the High Hall's council door (-2560, 264, 4868), about 35,000 more, only with the map's round 3. Pass: 60 on High, nobody doubled, nobody off the floor.
