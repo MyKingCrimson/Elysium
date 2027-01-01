@@ -198,7 +198,7 @@ local function arrive(self: any, place: V, yaw: number)
 	self.vel, self.v = create(0, 0, 0), create(0, 0, 0)
 	self.p = create(self.plan.x, (24 - CFG.Deep) * U, self.plan.z)
 	self.was = self.p
-	self.pitch, self.roll, self.high, self.wet, self.blow = 27, 0, 0, 0, nil
+	self.pitch, self.roll, self.high, self.wet, self.blow = 46, 0, 0, 0, nil
 	for i, f in self.foot do
 		f.at, f.air, f.t1, f.ok = home(self, f, self.plan, yaw), false, -1, self.clock + hash(self.seed + i) * 0.5
 		f.at += ahead(yaw) * (4 * U * (hash(self.seed + i * 3) - 0.5))
@@ -493,7 +493,7 @@ local function carryShell(self: any, h: number)
 	acc = m > 1500 and acc * (1500 / m) or acc
 	self.push += (acc - self.push) * min(1, h * 10)
 	self.was = self.v
-	local slope = self.mode == "rise" and 27 * soft(0, 26, self.deep) or self.mode == "sink" and 13 * soft(0, 20, self.deep) or 0
+	local slope = self.mode == "rise" and 46 * soft(6, 34, self.deep) or self.mode == "sink" and 13 * soft(0, 20, self.deep) or 0
 	local calm = 1 - self.still
 	local nod = (0.9 * wander(self.seed + 7, t * 0.19) + 0.25 * sin(self.breath + 1)) * calm
 	local rock = 0.8 * wander(self.seed + 8, t * 0.17) * calm
@@ -520,7 +520,7 @@ local function arms(self: any, h: number)
 			go(self, s, "dead", 4)
 			w = 1.6
 		elseif self.mode == "rise" then
-			local out = self.p.y > 8 * U -- her face comes up first, then the claws follow it out of the water
+			local out = self.p.y > 3 * U -- her face comes up first, then the claws follow it out of the water
 			go(self, s, out and (s == 1 and "high" or "up") or (s == 1 and "rest" or "tuck"), out and 2.2 or 0.1)
 			arm.next = t + 0.6 + s
 		elseif self.tired or self.mode == "sink" then
@@ -545,10 +545,8 @@ local function arms(self: any, h: number)
 			elseif b.id == "stamp" then
 				go(self, s, s == 1 and "back" or "hold", 1.5)
 			else
-				go(self, s, e < -0.5 and "wide" or "low", e < -0.5 and 1.8 or 0.7)
-				if s == 2 and e >= -0.5 then
-					go(self, s, "pick", 0.7)
-				end
+				local up = e < -0.5
+				go(self, s, up and "wide" or s == 1 and "low" or "pick", up and 1.8 or 0.7)
 			end
 			arm.next = t + 1.2 + s * 0.7
 		elseif t - self.low > CFG.Low * 0.8 or s == 2 then
