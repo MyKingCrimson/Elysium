@@ -174,11 +174,13 @@ local ENDS = { lost = "It is gone. A fresh trail will show as you walk on.", far
 local GONE = { moved = "It saw you move.", close = "Too close.", arrow = "The arrow went wide." }
 local told: { [string]: (any) -> () } = {
 	Sign = function(d)
-		print_, quarry = d.print, nil
-		V.sign(d.at, d.print, d.fresh, d.yaw)
-		if d.fresh then Hud.say("It ran, but it left a fresh sign.", "luck") end
+		quarry = nil
+		V.signs(d)
+		if d[1].fresh then Hud.say("It is out of breath. Run!")
+		elseif d[2] and d[1].tell then Hud.say("Two trails. Take one, the other goes cold.") end
 	end,
 	Read = function(d)
+		print_ = d.print
 		J.sound("ring", d.coat and 1.4 or 1, 0.25)
 		if d.coat then J.sound("slam", 1.2, 0.2) end
 		Hud.told(d)
@@ -191,7 +193,8 @@ local told: { [string]: (any) -> () } = {
 	end,
 	Near = function(d)
 		quarry = d.model
-		if d.new then Hud.say("Crouch in the high grass. Move while it feeds, stand still when it looks up.") end
+		if d.winded then Hud.say("You ran it down. It stands and blows.")
+		elseif d.new then Hud.say("Crouch in the high grass. Move while it feeds, stand still when it looks up.") end
 	end,
 	Watch = function(d)
 		watched = d.on
@@ -200,7 +203,7 @@ local told: { [string]: (any) -> () } = {
 	end,
 	Gone = function(d)
 		J.sound("slam", 1.5, 0.25)
-		Hud.say((GONE[d.why] or "It heard you.") .. (d.prey and "" or " It is coming for you."), "miss")
+		Hud.say((GONE[d.why] or "It heard you.") .. (d.prey and (d.new and " One quick arrow, or follow it." or "") or " It is coming for you."), "miss")
 	end,
 	End = function(d)
 		quarry = nil

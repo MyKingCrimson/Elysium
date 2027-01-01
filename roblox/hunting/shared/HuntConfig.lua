@@ -14,10 +14,13 @@ C.Trail = {
 	TwoWrongFrom = 20, -- Hunting level from which a sign can have two wrong lines
 	Arrive = 9, -- studs
 	First = { 24, 38 }, FirstCone = 35, -- where the first sign lies, ahead of the way you go
-	FirstWait = { 6, 10 }, NextWait = { 4, 8 }, -- seconds of walking in hunting grounds before a fresh trail shows
+	FirstWait = { 5, 8 }, NextWait = { 2, 4 }, -- seconds of walking in hunting grounds before a fresh trail shows
 	LoseAt = 130, LoseAfter = 12, -- studs and seconds away from the trail before it is given up (no fault)
 	Quarry = { 48, 58 }, -- studs from the last sign to the animal
-	FreshLeg = { 34, 44 }, -- after the first bolt: one fresh sign this far on
+	-- two trails show at once and you take one: the other is of another kind, or older and deeper: one more sign, a heavier animal
+	Pair = { Apart = { 28, 48 }, Want = 0.5, Deep = 0.6 }, -- degrees to either side; chance that the second is the kind you are asked for; the least size of a deep print
+	FreshLeg = { 44, 56 }, -- after the first bolt: one fresh sign this far on
+	Heels = 3, WindedFeed = 1.35, WindedQuarry = { 38, 46 }, -- reach it in so many seconds and the animal is out of breath: near, and slow to look up
 	Gear = 2, Grounds = 90, -- seconds between looks at pack and place; studs round a zone that still count
 }
 
@@ -57,11 +60,12 @@ C.Bows = {
 }
 
 -- SEAM: five points along a drawn line, a ring on each. Doing nothing still ends with a common hide.
-C.Seam = { Points = 5, Lead = 0.5, Beat = { 0.55, 0.1 }, Window = 0.16, PerTier = 0.01, CleanShare = 0.5, MostPrime = 3 } -- beat = [1] + [2] x the knife's old time
+C.Seam = { Points = 5, Lead = 0.5, Beat = { 0.55, 0.1 }, Window = 0.16, PerTier = 0.01, CleanShare = 0.5, MostPrime = 3 } -- a species' own rhythm is its `seam`. beat = [1] + [2] x the knife's old time
 
 -- COUNT: what the hide is worth, line by line
 C.Count = {
 	Clean = 30, Hit = 15, Nerve = 20, NerveFar = 65,
+	Heels = 8, -- you ran it out of breath: part of what the first fright cost
 	Trail = 20, TrailFault = 10, Roaming = 5, SeamClean = 6, SeamHit = 3,
 	Chain = 4, ChainMost = 3, Large = 10, LargeFrom = 0.75, Coat = { 8, 14, 22 },
 	Grades = { { "common", 0 }, { "fine", 50 }, { "superior", 78 }, { "masterwork", 102 } },
@@ -81,35 +85,39 @@ C.Temper = {
 
 -- EXPERIENCE of a whole tracked hunt (on top of today's kill and skin XP), by level: about 80 hours to 100
 C.XP = {
-	Points = { { 1, 20 }, { 10, 60 }, { 30, 170 }, { 50, 430 }, { 70, 900 }, { 85, 1350 }, { 100, 1550 } },
+	Points = { { 1, 20 }, { 10, 60 }, { 30, 170 }, { 50, 430 }, { 70, 810 }, { 85, 1190 }, { 100, 1360 } },
 	Grade = { common = 0.7, fine = 1, superior = 1.2, masterwork = 1.45 },
-	Chain = 0.05, Want = 0.5,
+	Chain = 0.05, Want = 0.35,
 }
 
 -- COATS: chance per hunt when its hour or weather is right; every hunt without one adds Dry
 C.Coat = { Dry = 0.004, DryMost = 0.12 }
+-- THE TALE: every tracked hunt of a species brings its rarest coat nearer. Once it has been seen, its trail shows at its hour
+-- First: steps until then, each one found makes the next that much longer; Slip: lost by a mistake, it keeps away for so many
+C.Tale = { First = 12, Most = 96, Clean = 2, Plain = 1, Slip = 4, Size = 0.8 }
+-- seam: how long each of the five cuts takes against the others (together 5, none under 0.7)
 -- teach: the level up to which the species still teaches at full worth. kg = lightest, heaviest
 -- coats: id, name, colour, belly, when = any | dawn | dusk | night | rain | fog | fullmoon, chance, extra = item it always gives
 C.Species = {
-	Hare = { teach = 20, kg = { 2, 6.5 }, prime = "PrimeHarePelt", print = "pad", sign = "Nibbled clover and round droppings", coats = {
+	Hare = { teach = 20, seam = { 1, 1, 1, 1, 1 }, kg = { 2, 6.5 }, prime = "PrimeHarePelt", print = "pad", sign = "Nibbled clover and round droppings", coats = {
 		{ "Russet", "Russet", "#7a5238", "#d6b08c", "dusk", 0.06 }, { "Ash", "Ash", "#5c5a5a", "#a9a6a2", "rain", 0.03 },
 		{ "Silver", "Silver", "#d9dde2", "#f2f4f6", "dawn", 0.012, extra = "SilverHarePelt" } } },
-	Grouse = { teach = 20, kg = { 0.5, 1.4 }, prime = "PrimePlume", print = "bird", sign = "A dust bath and one loose feather", coats = {
+	Grouse = { teach = 20, seam = { 0.7, 0.7, 1.45, 0.7, 1.45 }, kg = { 0.5, 1.4 }, prime = "PrimePlume", print = "bird", sign = "A dust bath and one loose feather", coats = {
 		{ "Copper", "Copper", "#96532f", "#c99a6a", "dusk", 0.06 }, { "Slate", "Slate", "#4b5560", "#8f9aa5", "fog", 0.03 },
 		{ "Snow", "Snow", "#e8e9ea", "#ffffff", "dawn", 0.012 } } },
-	Deer = { teach = 45, kg = { 55, 210 }, prime = "PrimeDeerHide", print = "hoof", sign = "Split hooves and a browsed twig", coats = {
+	Deer = { teach = 45, seam = { 1.2, 1.2, 0.7, 0.7, 1.2 }, kg = { 55, 210 }, prime = "PrimeDeerHide", print = "hoof", sign = "Split hooves and a browsed twig", coats = {
 		{ "Dark", "Dark", "#4d3424", "#8b6b4c", "rain", 0.06 }, { "Dappled", "Dappled", "#b98a5a", "#ecd9b8", "dawn", 0.03 },
 		{ "White", "White", "#ece8df", "#fbf9f4", "fog", 0.01, extra = "WhiteStagAntler" } } },
-	Boar = { teach = 60, kg = { 45, 190 }, prime = "PrimeBoarHide", print = "hoof", sign = "Turned earth and a muddied trunk", coats = {
+	Boar = { teach = 60, seam = { 1.3, 0.7, 1.3, 0.7, 1 }, kg = { 45, 190 }, prime = "PrimeBoarHide", print = "hoof", sign = "Turned earth and a muddied trunk", coats = {
 		{ "Rust", "Rust", "#6a4a30", "#9a7654", "dusk", 0.06 }, { "Black", "Black", "#211d1b", "#3c3532", "night", 0.03 },
 		{ "Bristleback", "Silver Bristleback", "#8f9193", "#4a4340", "fog", 0.012 } } },
-	Wolf = { teach = 80, kg = { 26, 72 }, prime = "PrimeWolfPelt", print = "paw", sign = "Four toes and claw marks", coats = {
+	Wolf = { teach = 80, seam = { 0.8, 0.8, 0.8, 1.6, 1 }, kg = { 26, 72 }, prime = "PrimeWolfPelt", print = "paw", sign = "Four toes and claw marks", coats = {
 		{ "Dun", "Dun", "#8c7350", "#c6b08a", "any", 0.05 }, { "Black", "Black", "#262626", "#4a4846", "rain", 0.03 },
 		{ "Alpha", "Alpha", "#4f4b47", "#8d877f", "night", 0.012, extra = "AlphaWolfPelt" } } },
-	Bear = { teach = 100, kg = { 110, 430 }, prime = "PrimeBearPelt", print = "paw", sign = "A clawed trunk, hair in the bark", coats = {
+	Bear = { teach = 100, seam = { 1.5, 1.3, 0.7, 0.7, 0.8 }, kg = { 110, 430 }, prime = "PrimeBearPelt", print = "paw", sign = "A clawed trunk, hair in the bark", coats = {
 		{ "Cinnamon", "Cinnamon", "#8a5330", "#a8724a", "dusk", 0.05 }, { "Black", "Black", "#1f1c1b", "#3a3431", "night", 0.03 },
 		{ "Pale", "Pale", "#cbbfa8", "#e3dac8", "fog", 0.01, extra = "GreatBearHeart" } } },
-	MoonmarkedWolf = { teach = 100, kg = { 80, 165 }, prime = "PrimeMoonPelt", print = "paw", sign = "Prints that hold the moonlight", coats = {
+	MoonmarkedWolf = { teach = 100, seam = { 0.7, 1.4, 0.7, 1.4, 0.8 }, kg = { 80, 165 }, prime = "PrimeMoonPelt", print = "paw", sign = "Prints that hold the moonlight", coats = {
 		{ "Frost", "Frost", "#aebfd8", "#dfe8f5", "any", 0.05 }, { "Eclipse", "Eclipse", "#2b3045", "#596080", "fog", 0.03 },
 		{ "FullMoon", "Full Moon", "#f0f3fb", "#ffffff", "fullmoon", 0.02, extra = "MoonCore" } } },
 }

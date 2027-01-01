@@ -9,7 +9,7 @@ local R = {}
 export type Shot = { word: string, dist: number, unaware: boolean }
 export type Hunt = {
 	id: string, size: number, coat: number?, rank: number, tracked: boolean, faults: number, spooked: number,
-	shot: Shot?, seam: { clean: number, hit: number }, chain: number,
+	shot: Shot?, seam: { clean: number, hit: number }, chain: number, heels: boolean?,
 }
 
 local function lerp(a: number, b: number, t: number): number return a + (b - a) * t end
@@ -47,9 +47,9 @@ function R.rank(level: number): number
 	for i, r in C.Stalk.Ranks do if level >= r.from then rank = i end end
 	return rank
 end
-function R.signs(known: number, coat: number?): number
+function R.signs(known: number, coat: number?, deep: boolean?): number
 	local T = C.Trail
-	return (known >= T.KnownAfter and T.KnownSigns or T.Signs) + (coat and 1 or 0)
+	return math.min(T.CoatSigns, (known >= T.KnownAfter and T.KnownSigns or T.Signs) + (coat and 1 or 0) + (deep and 1 or 0))
 end
 -- the lines that lead off a sign: { { yaw (radians), leg (studs), true } }, in no order that tells
 function R.lines(rng: any, heading: number, level: number): { { any } }
@@ -97,6 +97,33 @@ function R.coat(rng: any, id: string, w: World, dry: number): number?
 	return nil
 end
 
+-- THE TALE of the rarest coat: how many steps of hunting until it is seen, and whether this is the hour it walks
+function R.taleNeed(found: number): number return math.min(C.Tale.Most, C.Tale.First * (1 + found)) end
+function R.taleStage(e: any): number -- 0 nothing yet, 1 hunters speak of it, 2 its tracks were found, 3 it has been seen
+	if not e then return 0 end
+	return math.clamp(math.floor((e.tale or 0) / R.taleNeed(e.found or 0) * 3), 0, 3)
+end
+function R.taleOut(b: any, id: string, w: World): boolean
+	local coats = C.Species[id].coats
+	return R.taleStage(b.kinds[id]) >= 3 and R.fits(coats[#coats][5], w)
+end
+
+-- the seam -----------------------------------------------------------------------
+-- when each of the five cuts is due, in beats from the start: every species has its own rhythm
+function R.points(id: string): { number }
+	local out, at = {}, 0
+	for i = 1, C.Seam.Points do
+		at += C.Species[id] and C.Species[id].seam[i] or 1
+		out[i] = at
+	end
+	return out
+end
+function R.nearest(points: { number }, at: number): number
+	local best = 1
+	for i, p in points do if math.abs(p - at) < math.abs(points[best] - at) then best = i end end
+	return best
+end
+
 -- the stalk --------------------------------------------------------------------
 function R.feed(rng: any, rank: number, downwind: boolean): number
 	local S = C.Stalk
@@ -135,6 +162,7 @@ function R.count(h: Hunt): ({ { any } }, number, string, boolean)
 	end
 	local faults = h.faults + h.spooked
 	if h.tracked then add(faults == 0 and "Trail held" or "Trail", math.max(0, N.Trail - N.TrailFault * faults), faults == 0 and "perfect" or "add") else add("Chance meeting", N.Roaming, "add") end
+	if h.heels then add("On its heels", N.Heels, "add") end
 	add("Seam", h.seam.clean * N.SeamClean + h.seam.hit * N.SeamHit, h.seam.clean >= C.Seam.Points and "perfect" or "add")
 	if h.size >= N.LargeFrom then add("Large animal", N.Large, "luck") end
 	if h.coat then add(C.Species[h.id].coats[h.coat][2] .. " coat", N.Coat[h.coat], "crit") end
@@ -205,7 +233,7 @@ function R.meets(a: Ask, h: Hunt): boolean
 end
 
 -- the journal ------------------------------------------------------------------------------
-export type Entry = { n: number, best: number, coats: number } -- coats: 1, 2, 4 added up
+export type Entry = { n: number, best: number, coats: number, tale: number, found: number } -- coats: 1, 2, 4 added up; tale: steps towards the rarest coat; found: how many of those
 export type Book = { kinds: { [string]: Entry }, chain: number, dry: number, ask: Ask?, asks: number }
 local function num(v: any, lo: number, hi: number): number
 	v = tonumber(v)
@@ -217,7 +245,7 @@ function R.book(raw: any): Book
 	local out: Book = { kinds = {}, chain = math.floor(num(raw.chain, 0, C.Count.ChainMost)), dry = math.floor(num(raw.dry, 0, C.BookDry)), asks = math.floor(num(raw.asks, 0, 1e9)), ask = nil }
 	for id, e in type(raw.kinds) == "table" and raw.kinds or {} do
 		if C.Species[id] and type(e) == "table" then
-			out.kinds[id] = { n = math.floor(num(e.n, 0, 1e9)), best = num(e.best, 0, C.Species[id].kg[2]), coats = math.floor(num(e.coats, 0, 7)) }
+			out.kinds[id] = { n = math.floor(num(e.n, 0, 1e9)), best = num(e.best, 0, C.Species[id].kg[2]), coats = math.floor(num(e.coats, 0, 7)), tale = num(e.tale, 0, C.Tale.Most), found = math.floor(num(e.found, 0, 1e6)) }
 		end
 	end
 	local a = raw.ask
@@ -228,9 +256,16 @@ function R.book(raw: any): Book
 	end
 	return out
 end
+-- what a hunt does to the tale; h = nil: the rarest coat got away
+function R.tell(e: any, h: Hunt?)
+	local T, rarest = C.Tale, h and h.coat == #C.Species[h.id].coats
+	if rarest then e.tale, e.found = 0, (e.found or 0) + 1
+	elseif h then e.tale = math.min(T.Most, (e.tale or 0) + (R.clean(h) and T.Clean or T.Plain))
+	else e.tale = math.min(e.tale or 0, math.max(0, R.taleNeed(e.found or 0) - T.Slip)) end
+end
 -- writes one finished hunt; returns whether the weight and the coat are new
 function R.write(book: Book, h: Hunt): (boolean, boolean)
-	local e = book.kinds[h.id] or { n = 0, best = 0, coats = 0 }
+	local e = book.kinds[h.id] or { n = 0, best = 0, coats = 0, tale = 0, found = 0 }
 	book.kinds[h.id] = e
 	local kg, hadOne = R.kg(h.id, h.size), e.n > 0
 	local record = kg > e.best
@@ -239,6 +274,7 @@ function R.write(book: Book, h: Hunt): (boolean, boolean)
 	local bit = h.coat and 2 ^ (h.coat - 1) or 0
 	local fresh = bit > 0 and math.floor(e.coats / bit) % 2 == 0
 	if fresh then e.coats += bit end
+	if h.tracked then R.tell(e, h) end
 	if h.tracked then book.dry = h.coat and 0 or math.min(book.dry + 1, C.BookDry) end
 	return record and hadOne, fresh
 end

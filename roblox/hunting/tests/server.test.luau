@@ -203,7 +203,7 @@ local function track(wrong)
 	local sign = till("Sign", 60)
 	assert(sign, "no trail showed")
 	local from, seconds = clock, 0
-	goal = sign.at
+	goal = sign[1].at
 	while true do
 		local near = last("Near")
 		if near then break end
@@ -240,8 +240,8 @@ local function stalk(st, near)
 end
 local function shoot(st, late)
 	goal = nil
-	for _ = 1, 100 do -- the arrow waits for the moment its head goes down
-		if st.mood == "feed" and st.moodTo - os.clock() > C.Bow.Period + (late or 0) + 0.2 then break end
+	for _ = 1, 1500 do -- the arrow waits for the moment its head goes down
+		if st.mood == "feed" and st.moodTo - os.clock() > C.Bow.Period + (late or 0) + 0.1 then break end
 		tick(0.05)
 	end
 	local t = clock
@@ -258,7 +258,7 @@ local function skin(st, cuts)
 	local s = H.session(me)
 	if cuts then
 		for i = 1, C.Seam.Points do
-			tick(s.seam.t0 + i * s.seam.beat - clock)
+			tick(s.seam.t0 + s.seam.points[i] * s.seam.beat - clock)
 			local res = HUNT.request(me, "cut", clock)
 			check("a cut on the point", res and res.i == i and res.word == "clean", res and res.word)
 			check("one cut a point", HUNT.request(me, "cut", clock) == nil)
@@ -300,13 +300,14 @@ for _ = 1, 400 do if not st.mood then break end tick(0.05) end
 check("walking on while it listens startles it", st.mood == nil and last("Gone") ~= nil)
 forget()
 goal = nil
-tick(6)
-local fresh = last("Sign")
-check("it leaves one fresh sign", fresh and fresh.fresh == true)
-if fresh then goal = fresh.at end
+local fresh = till("Sign", 8)
+check("it leaves one fresh sign", fresh and fresh[1].fresh == true and fresh[1].lasts == C.Trail.Heels)
+if fresh then goal, pace = fresh[1].at, 22 end
 local near = till("Near", 15)
 st = near and H.creatures()[near.model]
 check("the same animal again", st and st.q.spooked == 1 and st.q.faults == 2)
+check("reached at a run: it is out of breath", near and near.winded == true and st.winded and st.q.heels == true)
+pace = 16
 goal = st.root.Position
 for _ = 1, 400 do if not st.mood then break end tick(0.05) end
 goal = nil
@@ -321,7 +322,7 @@ check("an older animal for a better hunter", st.q.rank == 2 and st.model.Name:fi
 tick(1)
 HUNT.raise(me, { bow = "HuntingBow" })
 stalk(st, 35)
-res = shoot(st, 0.4)
+res = shoot(st, 0.3)
 check("off the ring is wide, and it comes for you", res.word == "miss" and st.target ~= nil and st.mood == nil and st.hum.Health == 140, res.word)
 me.Character.attr.CombatState = "stunned"
 tick(0.3)
@@ -393,10 +394,16 @@ for _ = 1, 100 do if deer.mood == "feed" then break end tick(0.05) end
 tick(0.15)
 local w = last("Watch")
 check("the string was held and the ring is a new one", w.on == false and w.draw and clock - w.draw < 0.5 and deer.mood == "feed", w.draw and ("%s %.2f %s"):format(tostring(w.on), clock - w.draw, tostring(deer.mood)))
+local hare2 = H.creatures()[H.spawn("Hare", me.root.Position + v3(0, 0, 60))]
+hare2.fleeUntil = 0
+tick(0.1)
+hare2.mood, hare2.moodFrom, hare2.moodTo, hare2.hears = "listen", clock, clock + 60, me
+local held = last("Watch")
 check("one ring fits in every time it feeds", deer.moodTo - w.draw > C.Bow.Period)
 tick(w.draw + C.Bow.Period - clock)
 res = HUNT.request(me, "loose", { w.draw + C.Bow.Period, (deer.root.Position - me.head.Position).Unit })
-check("and it can be met", res.word == "clean" and res.hit, res.word)
+check("and it can be met, though a hare behind you looks up", res.word == "clean" and res.hit and held.on == false, res.word)
+H.despawn(hare2)
 me.Character.attr.Stance, me.Character.attr.NoticeWild = "crouch", 0.5
 deer = H.creatures()[H.spawn("Deer", me.root.Position + v3(0, 0, -45))]
 pace = 8
@@ -408,10 +415,60 @@ check("crouched it takes you for further away", deer.mood ~= nil)
 goal, me.Character.attr.Stance, me.Character.attr.NoticeWild, pace = nil, nil, nil, 16
 H.despawn(deer)
 
+---------------------------------------------------------------- 4c. two trails to choose from; the rarest coat, once it has been seen
+if me.Character.attr.HuntBow then HUNT.raise(me, { bow = "HuntingBow" }) end
+local function fresh2() -- walks until a trail shows, without going to it
+	forget()
+	goal, pace = me.root.Position + v3(0, 0, -4000), 16
+	local s = till("Sign", 60)
+	goal = nil
+	return s
+end
+local function leave(s) -- far away from it, until it is given up
+	me.root.Position = me.root.Position + v3(0, 0, 900)
+	check("a trail left behind ends without a fault", till("End", 40) and last("End").why == "far")
+end
+me.skills.hunt.kinds.Deer.n = 5
+me.skills.hunt.ask = { id = "clean", species = "Deer" }
+H.zones()[1].weights = { Deer = 1 }
+local pair = fresh2()
+check("two trails show, and one is older and deeper", pair and #pair == 2 and pair[2].deep == true and not pair[1].deep and pair[1].name == "Deer" and (pair[1].at - pair[2].at).Magnitude > 2 * C.Trail.Arrive, pair and #pair)
+goal = pair[2].at
+local told = till("Read", 10)
+check("the deep one has one more sign", told and told.need == 4 and told.print == "hoof", told and told.need)
+leave()
+me.skills.hunt.kinds.Deer.tale, me.skills.hunt.kinds.Deer.found = C.Tale.First, 0
+pair = fresh2()
+check("seen, but not its hour: no strange prints", pair and not pair[2].strange)
+leave()
+RS.attr.W_To = "Fog"
+pair = fresh2()
+check("in the fog its prints are there", pair and pair[2] and pair[2].strange == true)
+goal = pair[2].at
+told = till("Read", 10)
+for _ = 1, 6 do
+	if last("Near") then break end
+	local read = till("Read", 20)
+	if not (read and read.lines) then break end
+	for _, l in ipairs(read.lines) do if l[2] == 1 then goal = l[1] end end
+	forget()
+end
+goal = nil
+deer = H.creatures()[till("Near", 5).model]
+check("it is the white one, and a large one", deer.q.coat == 3 and deer.q.size >= C.Tale.Size)
+deer.q.spooked = 2
+goal = deer.root.Position
+for _ = 1, 400 do if not deer.mood then break end tick(0.05) end
+goal = nil
+tick(8)
+check("lost, the tale goes on", last("End") and last("End").why == "lost" and me.skills.hunt.kinds.Deer.tale == C.Tale.First - C.Tale.Slip, me.skills.hunt.kinds.Deer.tale)
+RS.attr.W_To = "Clear"
+me.skills.hunt.kinds.Deer.n = 1
+
 ---------------------------------------------------------------- 5. admin, a rare coat, leaving
 forget()
 check("F2: a trail of any kind with any coat", HUNT.admin(me, "Wolf", 3) == true and HUNT.admin(me, "Dragon") == false)
-goal = last("Sign").at
+goal = last("Sign")[1].at
 st = nil
 for _ = 1, 8 do
 	local read = till("Read", 20)
@@ -452,11 +509,11 @@ check("nobody left: its temper cools", st.model.attr.Temper == nil and st.temper
 goal = nil
 local bear = H.creatures()[H.spawn("Bear", me.root.Position + v3(0, 0, 18))]
 bear.home, bear.target = bear.root.Position, { player = me, root = me.root, char = me.Character }
-tick(0.15)
+for _ = 1, 20 do if bear.model.attr.Temper then break end tick(0.05) end
 local stood = bear.root.Position
 check("the bear stands up first", bear.model.attr.Temper == "warn", bear.model.attr.Temper)
 n0 = attacks
-tick(C.Temper.Bear.Warn - 0.35)
+tick(C.Temper.Bear.Warn - 0.2)
 check("and stays where it is", bear.model.attr.Temper == "warn" and (bear.root.Position - stood).Magnitude < 0.5 and attacks == n0)
 local stands, last_ = 0, bear.model.attr.Temper
 for _ = 1, 200 do tick(0.05) if bear.model.attr.Temper == "warn" and last_ ~= "warn" then stands += 1 end last_ = bear.model.attr.Temper end

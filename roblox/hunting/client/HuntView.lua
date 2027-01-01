@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: what a hunt looks like in the world: signs, lines of prints, the bow in the hand, arrows, the moods of an animal.
 -- Dependencies: HuntConfig, ObjectPool, CharacterLayers (arm poses), ElysiumUI, QualityService, GrassTrail (optional). Client only.
--- Public: sign(at, print, fresh, yaw), lines(from, list, print), cold(i), clear(), hush(on), bow(char, id, draw), arrow(from, to), mood(model, hints), step(dt).
+-- Public: signs(list), lines(from, list, print), cold(i), clear(), hush(on), bow(char, id, draw), arrow(from, to), mood(model, hints), step(dt).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Hunting")
@@ -97,28 +97,41 @@ local function put(at: Vector3, yaw: number, kind: string, fresh: number, size: 
 end
 
 local shown: { { any } } = {} -- one list per line; before the first line, the sign itself
-local beacon: any = nil
+local beacons: { any } = {} -- the words over the signs you can walk to
 local function drop(list: { any }?) for _, p in list or {} do pool:give(p) end end
 
 function V.clear()
 	for _, l in shown do drop(l) end
 	table.clear(shown)
 	if GRASS then GRASS.clear(GRASS_ID) end
-	if beacon then beacon:Destroy() beacon = nil end
+	for _, b in beacons do b:Destroy() end
+	table.clear(beacons)
 end
 
--- a sign to walk to: a few prints crossing each other, and one word above them
-function V.sign(at: Vector3, kind: string, fresh: boolean?, yaw: number?)
+-- the signs you can walk to (one, or two to choose from): a few prints crossing each other, a word above them, and what makes them different
+-- each = { at, yaw, print, name?, fresh?, lasts?, deep?, strange? }
+function V.signs(all: { any })
 	V.clear()
-	local list = {}
-	for i = 1, 4 do
-		local p = put(at + Vector3.new(math.cos(i * 1.9) * 1.3, 0, math.sin(i * 1.9) * 1.3), (yaw or i * 1.3) + math.sin(i * 2.4) * 0.5, kind, 1, C.View.PrintWide, true)
-		if p then table.insert(list, p) end
+	for n, s in all do
+		local list = {}
+		local size = C.View.PrintWide * (s.deep and 1.25 or 1)
+		for i = 1, 4 do
+			local p = put(s.at + Vector3.new(math.cos(i * 1.9) * 1.3, 0, math.sin(i * 1.9) * 1.3), s.yaw + math.sin(i * 2.4) * 0.5, s.print, 1, size, true)
+			if p then table.insert(list, p) end
+		end
+		if #list == 0 then table.insert(list, put(s.at, s.yaw, s.print, 1, size)) end
+		shown[n] = list
+		local word = s.fresh and "Fresh prints" or s.strange and "Strange prints" or s.name and s.name .. " prints" or "Prints"
+		local why = s.strange and "Nothing you know" or s.deep and "Deeper and older" or nil
+		local b = UI.new("BillboardGui", { Size = UDim2.fromOffset(220, 46), StudsOffsetWorldSpace = Vector3.new(0, 3.4, 0), AlwaysOnTop = true, LightInfluence = 0, MaxDistance = 150, Adornee = list[1], Parent = folder })
+		table.insert(beacons, b)
+		UI.halo(UI.text("HudValue", word, { Size = UDim2.new(1, 0, 0, 26), TextXAlignment = Enum.TextXAlignment.Center, Parent = b }))
+		if why then UI.halo(UI.text("Small", why, { Position = UDim2.fromOffset(0, 25), Size = UDim2.new(1, 0, 0, 18), TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = UI.Color.InkSoft, Parent = b })) end
+		if s.lasts then -- so long the animal is still out of breath
+			local bar = UI.new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 30), Size = UDim2.fromOffset(110, 3), BackgroundColor3 = UI.Color.Ink, BorderSizePixel = 0, Parent = b })
+			game:GetService("TweenService"):Create(bar, TweenInfo.new(s.lasts, Enum.EasingStyle.Linear), { Size = UDim2.fromOffset(0, 3) }):Play()
+		end
 	end
-	if #list == 0 then table.insert(list, put(at, yaw or 0, kind, 1, C.View.PrintWide)) end
-	shown[1] = list
-	beacon = UI.new("BillboardGui", { Size = UDim2.fromOffset(200, 34), StudsOffsetWorldSpace = Vector3.new(0, 3.2, 0), AlwaysOnTop = true, LightInfluence = 0, MaxDistance = 150, Adornee = list[1], Parent = folder })
-	UI.halo(UI.text("HudValue", fresh and "Fresh prints" or "Prints", { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, Parent = beacon }))
 end
 
 -- the lines leading off a sign. The true one is sharp, even and the grass lies bent along it; the others are old and wander

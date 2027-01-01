@@ -105,8 +105,8 @@ local hint = UI.text("HudLabel", "", { Position = UDim2.new(0, 0, 1, 0), Size = 
 UI.halo(hint)
 local points, bands = {}, {}
 for i = 1, C.Seam.Points do
-	bands[i] = UI.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(i / C.Seam.Points, 0.5), BackgroundColor3 = Col.Ink, BackgroundTransparency = 0.75, BorderSizePixel = 0, Parent = seamBox })
-	points[i] = UI.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(i / C.Seam.Points, 0.5), Size = UDim2.fromOffset(9, 9), Rotation = 45, BorderSizePixel = 0, Parent = seamBox })
+	bands[i] = UI.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Col.Ink, BackgroundTransparency = 0.75, BorderSizePixel = 0, Parent = seamBox })
+	points[i] = UI.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(9, 9), Rotation = 45, BorderSizePixel = 0, Parent = seamBox })
 end
 local knife = UI.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(3, 34), BackgroundColor3 = Col.Ink, BorderSizePixel = 0, Parent = seamBox })
 local seam: any = nil
@@ -116,6 +116,8 @@ function Hud.seam(view: any)
 	hint.Visible = Hud.green
 	hint.Text = UI.styleText("HudLabel", UI.isTouch() and "Tap on each point" or "Press on each point")
 	for i, p in points do
+		local at = UDim2.fromScale(view.points[i] / view.n, 0.5) -- every species has its own rhythm
+		p.Position, bands[i].Position = at, at
 		p.BackgroundColor3, p.Size = Col.InkSoft, UDim2.fromOffset(9, 9)
 		bands[i].Size = UDim2.fromOffset(view.window * 2 / view.beat * WIDE / view.n, 18)
 	end
@@ -139,6 +141,15 @@ end
 ---------------------------------------------------------------------------
 -- The count
 ---------------------------------------------------------------------------
+local WHEN = { any = "at any hour", dawn = "at dawn", dusk = "at dusk", night = "by night", rain = "in the rain", fog = "in fog", fullmoon = "under a full moon" }
+-- what hunters say of a species' rarest coat: 1 a rumour, 2 its tracks, 3 it has been seen and walks at its hour
+function Hud.tale(id: string, stage: number): string
+	local coats = C.Species[id].coats
+	local c = coats[#coats]
+	local name = c[2] .. " " .. K.Creatures[id].name
+	if stage >= 3 then return ("The %s has been seen. It walks %s."):format(name, WHEN[c[5]]) end
+	return (stage == 2 and "Tracks of a %s were found. Keep hunting its kind." or "Hunters speak of a %s."):format(name)
+end
 local card: any = nil
 function Hud.count(d: any)
 	Hud.seamEnd() -- the seam is off the screen before the count comes
@@ -150,6 +161,7 @@ function Hud.count(d: any)
 	UI.text("CardTitle", d.name, { Position = UDim2.fromOffset(16, 12), Size = UDim2.new(1, -32, 0, 22), Parent = panel })
 	local notes = { tostring(d.kg) .. " kg" }
 	if d.record then table.insert(notes, "your largest") end
+	if d.tale then task.delay(1.5, Hud.say, Hud.tale(d.tale[1], d.tale[2])) end
 	if d.coat then table.insert(notes, d.coat .. " coat" .. (d.fresh and ", new in your journal" or "")) end
 	UI.text("Small", table.concat(notes, "  ·  "), { Position = UDim2.fromOffset(16, 34), Size = UDim2.new(1, -32, 0, 18), TextColor3 = (d.record or d.fresh) and Col.Ink or Col.InkSoft, Parent = panel })
 	local lasts = J.tally(panel, d.lines, { Position = UDim2.fromOffset(16, 60), Size = UDim2.new(1, -32, 0, rows * 20) })
@@ -173,7 +185,6 @@ end
 ---------------------------------------------------------------------------
 -- The journal
 ---------------------------------------------------------------------------
-local WHEN = { any = "any hour", dawn = "at dawn", dusk = "at dusk", night = "by night", rain = "in the rain", fog = "in fog", fullmoon = "under a full moon" }
 local data: any = nil
 local page: any = nil
 function Hud.closeBook()
@@ -213,7 +224,7 @@ function Hud.openBook()
 	local swap = press(data.swap > 0 and ("In %d min"):format(math.ceil(data.swap / 60)) or "Ask for another", function() if data.swap <= 0 and Hud.onSwap then Hud.onSwap() end end, { Position = UDim2.new(1, -154, 0, 64), Size = UDim2.fromOffset(130, 38), Parent = page })
 	write("Small", ("Brought in: %d  ·  Chain of clean hunts: %d of %d"):format(data.asks, data.chain, C.Count.ChainMost), { Position = UDim2.fromOffset(24, 104), Size = UDim2.new(1, -48, 0, 18), TextColor3 = P.InkSoft, Parent = page })
 	UI.divider({ Position = UDim2.fromOffset(24, 125), Size = UDim2.new(1, -48, 0, 9), Parent = page }, { color = P.Rule })
-	write("Small", "Rare coats, and when they show themselves", { Position = UDim2.fromOffset(24, 136), Size = UDim2.new(1, -48, 0, 18), TextColor3 = P.InkSoft, Parent = page })
+	write("Small", data.tale and Hud.tale(data.tale[1], data.tale[2]) or "Rare coats, and when they show themselves", { Position = UDim2.fromOffset(24, 136), Size = UDim2.new(1, -48, 0, 18), TextColor3 = P.InkSoft, Parent = page })
 	for n, id in K.CreatureOrder do
 		local sp, e = C.Species[id], data.kinds[id]
 		if not sp then continue end
@@ -225,7 +236,7 @@ function Hud.openBook()
 			local cell = UI.new("Frame", { Position = UDim2.new((i - 1) / 3, 0, 0, 24), Size = UDim2.new(1 / 3, -6, 0, 20), BackgroundTransparency = 1, Parent = row })
 			local chip = UI.new("Frame", { Position = UDim2.fromOffset(0, 4), Size = UDim2.fromOffset(12, 12), BackgroundColor3 = has and Color3.fromHex(c[3]) or P.Surface2, BorderSizePixel = 0, Parent = cell })
 			UI.stroke(chip, (has or out) and P.Ink or P.InkFaint)
-			write("Flag", has and c[2] or WHEN[c[5]] .. (out and ", now" or ""), { Position = UDim2.fromOffset(18, 0), Size = UDim2.new(1, -18, 1, 0), TextColor3 = (has or out) and P.Ink or P.InkFaint, Parent = cell })
+			write("Flag", has and c[2] or (c[5] == "any" and "any hour" or WHEN[c[5]]) .. (out and ", now" or ""), { Position = UDim2.fromOffset(18, 0), Size = UDim2.new(1, -18, 1, 0), TextColor3 = (has or out) and P.Ink or P.InkFaint, Parent = cell })
 		end
 	end
 	press("Close", Hud.closeBook, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14), Size = UDim2.fromOffset(140, 36), Parent = page })

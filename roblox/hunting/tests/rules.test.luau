@@ -32,6 +32,25 @@ local lines, low, g3 = R.count({ id = "Hare", size = 0.4, rank = 1, tracked = fa
 check("count: doing nothing still gives a common hide", g3 == "common" and low < 45 and #lines > 0)
 check("count: good work is superior, the best is a masterwork", g1 == "superior" and g2 == "masterwork", good .. " " .. top)
 check("chain: one step down, never all", R.chain(3, false) == 2 and R.chain(0, false) == 0 and R.chain(3, true) == 3)
+for id, sp in pairs(C.Species) do
+	local sum, least = 0, 9
+	for _, g in ipairs(sp.seam) do sum += g least = math.min(least, g) end
+	check("seam: " .. id .. " is five beats, none too quick", #sp.seam == C.Seam.Points and math.abs(sum - 5) < 1e-6 and least >= 0.7, sum)
+end
+check("seam: the nearest point is meant", R.nearest(R.points("Deer"), 3.0) == 3 and R.nearest(R.points("Deer"), 99) == 5 and R.nearest(R.points("Deer"), -1) == 1)
+check("signs: a deep print costs one more, never more than four", R.signs(99, nil, true) == 3 and R.signs(0, 3, true) == 4)
+do -- the tale
+	local b, fog, sun = R.book({ kinds = { Deer = { n = 4, best = 100, coats = 0 } } }), { hour = 12, weather = "Fog" }, { hour = 12, weather = "Clear" }
+	check("tale: an old save has none", R.taleStage(b.kinds.Deer) == 0 and not R.taleOut(b, "Deer", fog))
+	for _ = 1, C.Tale.First do R.tell(b.kinds.Deer, hunt({ spooked = 1 })) end
+	check("tale: after enough hunts it has been seen, and walks at its hour only", R.taleStage(b.kinds.Deer) == 3 and R.taleOut(b, "Deer", fog) and not R.taleOut(b, "Deer", sun))
+	R.tell(b.kinds.Deer, nil)
+	check("tale: lost, it keeps away for a few hunts", R.taleStage(b.kinds.Deer) == 2 and b.kinds.Deer.tale == C.Tale.First - C.Tale.Slip)
+	R.tell(b.kinds.Deer, nil)
+	check("tale: lost by chance twice costs nothing more", b.kinds.Deer.tale == C.Tale.First - C.Tale.Slip)
+	R.tell(b.kinds.Deer, hunt({ coat = 3 }))
+	check("tale: found, the next takes longer", b.kinds.Deer.tale == 0 and R.taleNeed(b.kinds.Deer.found) == 2 * C.Tale.First and R.book(b).kinds.Deer.found == 1)
+end
 check("clean", R.clean(hunt()) and not R.clean(hunt({ spooked = 1 })) and not R.clean(hunt({ faults = 1 })))
 local book = R.book({ chain = 99, dry = -4, kinds = { Deer = { n = 3, best = 0 / 0, coats = 44 }, Dragon = { n = 1 } }, ask = { id = "near", species = "Deer" } })
 check("book: a broken save is mended", book.chain == 3 and book.dry == 0 and book.kinds.Deer.coats == 7 and book.kinds.Dragon == nil and book.ask == nil and book.kinds.Deer.best == 0)
@@ -65,15 +84,19 @@ for l = 1, 99 do pts += math.floor(l + K.A * 2 ^ (l / K.B)) need[l + 1] = math.c
 local KILL = { Hare = { 25, 1 }, Grouse = { 20, 1 }, Deer = { 50, 5 }, Boar = { 110, 15 }, Wolf = { 160, 25 }, Bear = { 350, 40 } }
 local AROUND = 1.25 -- selling, mending, the way to other grounds
 local function play(skill)
-	local xp, level, secs, hunts, b, grades, longest = 0, 1, 0, 0, R.book(nil), {}, 0
+	local xp, level, secs, hunts, b, grades, longest, tales = 0, 1, 0, 0, R.book(nil), {}, 0, 0
 	local marks = {}
 	while level < 100 do
 		local open = {}
 		for id, k in pairs(KILL) do if k[2] <= level and C.Species[id].teach >= math.min(level, 100) then table.insert(open, id) end end
 		local id = open[rng:NextInteger(1, #open)]
-		local t = rng:NextNumber(4, 8) + 31 / 20 -- a trail shows, you walk to it
-		local coat = R.coat(rng, id, { hour = rng:NextNumber(0, 24), weather = "Clear", fullMoon = false }, b.dry)
-		local signs, faults, spooked = R.signs(b.kinds[id] and b.kinds[id].n or 0, coat), 0, 0
+		local t = rng:NextNumber(C.Trail.NextWait[1], C.Trail.NextWait[2]) + 31 / 20 -- a trail shows, you walk to it
+		local w = { hour = rng:NextNumber(0, 24), weather = "Clear", fullMoon = false }
+		if b.ask and rng:NextNumber() < C.Trail.Pair.Want then id = b.ask.species end -- two trails: you take the one you are asked for
+		local coat = R.taleOut(b, id, w) and 3 or R.coat(rng, id, w, b.dry)
+		local deep = rng:NextNumber() < 0.2
+		if coat == 3 then tales += 1 end
+		local signs, faults, spooked = R.signs(b.kinds[id] and b.kinds[id].n or 0, coat, deep), 0, 0
 		for _ = 1, signs - 1 do
 			t += 34 / 18 + 1.5
 			if rng:NextNumber() > 0.75 + skill * 0.2 then faults += 1 t += 5 end
@@ -85,18 +108,18 @@ local function play(skill)
 			dist = math.max(14, dist - 16 * feed * 0.7)
 			t += feed + 0.5 + rng:NextNumber(C.Stalk.Listen[1], C.Stalk.Listen[2])
 		end
-		if rng:NextNumber() > 0.7 + skill * 0.25 then spooked = 1 t += 14 end
+		if rng:NextNumber() > 0.7 + skill * 0.25 then spooked = 1 t += 13 end
 		local off = math.abs(rng:NextNumber(-1, 1)) * (0.16 - 0.1 * skill)
 		local word = R.judge(off, R.window(dist, bow, rank), C.Bow.CleanShare)
 		t += 1.6
-		if word == "miss" then spooked += 1 t += 14 word = "hit" end
+		if word == "miss" then spooked += 1 t += 13 word = "hit" end
 		if spooked >= 2 then b.chain = R.chain(b.chain, false) secs += t hunts += 1 continue end
 		local fights = id == "Boar" or id == "Wolf" or id == "Bear"
 		if fights then t += id == "Bear" and 16 or 9 end
 		t += dist / 18 + 6 + 3 -- over to it, the seam, the count
 		local seam = { clean = 0, hit = 0 }
 		for _ = 1, 5 do local x = rng:NextNumber() if x < 0.25 + skill * 0.5 then seam.clean += 1 elseif x < 0.9 then seam.hit += 1 end end
-		local h = { id = id, size = R.size(rng), coat = coat, rank = rank, tracked = true, faults = faults, spooked = spooked, shot = { word = word, dist = dist, unaware = spooked == 0 }, seam = seam, chain = 0 }
+		local h = { id = id, size = deep and rng:NextNumber(C.Trail.Pair.Deep, 0.85) or R.size(rng), heels = spooked > 0, coat = coat, rank = rank, tracked = true, faults = faults, spooked = spooked, shot = { word = word, dist = dist, unaware = spooked == 0 }, seam = seam, chain = 0 }
 		b.chain = R.chain(b.chain, R.clean(h))
 		h.chain = b.chain
 		local _, _, grade = R.count(h)
@@ -111,14 +134,14 @@ local function play(skill)
 		longest = math.max(longest, t)
 		while level < 100 and xp >= need[level + 1] do level += 1 if level % 20 == 0 or level == 10 then marks[level] = secs * AROUND / 3600 end end
 	end
-	return secs * AROUND / 3600, hunts, grades, secs / hunts, marks, longest
+	return secs * AROUND / 3600, hunts, grades, secs / hunts, marks, longest, tales
 end
 local worst, best = 1e9, 0
 for _, skill in ipairs({ 0.2, 0.5, 0.9 }) do
-	local hours, hunts, g, mean, marks, longest = play(skill)
+	local hours, hunts, g, mean, marks, longest, tales = play(skill)
 	local n = (g.common or 0) + (g.fine or 0) + (g.superior or 0) + (g.masterwork or 0)
-	print(("skill %.1f: %.0f h to 100, %d hunts of %.0f s (longest %.0f); level 10 after %.1f h, 20 %.1f, 40 %.1f, 60 %.1f, 80 %.1f; common %d%% fine %d%% superior %d%% masterwork %d%%"):format(
-		skill, hours, hunts, mean, longest, marks[10], marks[20], marks[40], marks[60], marks[80], (g.common or 0) / n * 100, (g.fine or 0) / n * 100, (g.superior or 0) / n * 100, (g.masterwork or 0) / n * 100))
+	print(("skill %.1f: %.0f h to 100, %d hunts of %.0f s (longest %.0f); level 10 after %.1f h, 20 %.1f, 40 %.1f, 60 %.1f, 80 %.1f; common %d%% fine %d%% superior %d%% masterwork %d%%; rarest coats %d"):format(
+		skill, hours, hunts, mean, longest, marks[10], marks[20], marks[40], marks[60], marks[80], (g.common or 0) / n * 100, (g.fine or 0) / n * 100, (g.superior or 0) / n * 100, (g.masterwork or 0) / n * 100, tales))
 	if skill == 0.5 then check("about 80 hours to level 100", hours > 70 and hours < 92, hours) end
 	check("a hunt is about a minute", mean > 35 and mean < 80, mean)
 end

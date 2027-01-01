@@ -305,7 +305,10 @@ Mend is ONE spell (Dec 17): `SpellData.Spells.Mend`, key `SpellData.Input.Mend` 
 
 - Requests: `ReplicatedStorage.SkillRemote`, action `hunt` (rate limited there). Pushes: `SkillEvent`, skill `Hunt`. No new remotes.
 - Attributes: character `HuntBow` (bow id), `HuntDraw` (server time of the draw); animal `Mood` (feed, rise, listen), `Quarry` (UserId of its hunter).
-- While an animal looks for you (`Mood` rise or listen) nobody can loose: push `Watch { on, draw }`, the ring starts anew when it feeds. Crouching counts through the character's `Stance` and `NoticeWild`.
+- Trails: after the first three hunts a push `Sign` carries a list of two to choose from (`deep` = one more sign, a heavier animal; `strange` = the rarest coat, already seen). The coat is rolled when a trail is taken (`take`), not when it shows. A fresh sign after a bolt carries `lasts` (Trail.Heels): reached in time, the animal is out of breath (`winded`).
+- The tale: `skills.hunt.kinds[id].tale` and `.found` (old saves read as 0). `HuntRules.taleStage`, `taleOut`, `tell`; numbers in `HuntConfig.Tale`.
+- Seam: each species has its own rhythm (`Species.<id>.seam`, five shares that add up to 5); `seamView` sends `points`.
+- While the animal you stalk (your quarry, else the nearest) looks for you (`Mood` rise or listen) you cannot loose: push `Watch { on, draw }`, the ring starts anew when it feeds. Crouching counts through the character's `Stance` and `NoticeWild`.
 - Save: `skills.hunt` (journal, chain, current ask), through SkillService's own saving; read by `HuntRules.book`, which accepts old or missing data.
 - The bow hits only HuntingService's animals, never players or other creatures. A distance and line-of-sight check on the server decides; the client sends no hit.
 - Job perks read by name through `S.PROG.jobPerk`: Fresh Print, Clean Knife, Season Book, Perfect Hide.

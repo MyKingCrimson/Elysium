@@ -28,10 +28,13 @@ C.Trail = {
 	TwoWrongFrom = 20, -- Hunting level from which a sign can have two wrong lines
 	Arrive = 9, -- studs
 	First = { 24, 38 }, FirstCone = 35, -- where the first sign lies, ahead of the way you go
-	FirstWait = { 6, 10 }, NextWait = { 4, 8 }, -- seconds of walking in hunting grounds before a fresh trail shows
+	FirstWait = { 5, 8 }, NextWait = { 2, 4 }, -- seconds of walking in hunting grounds before a fresh trail shows
 	LoseAt = 130, LoseAfter = 12, -- studs and seconds away from the trail before it is given up (no fault)
 	Quarry = { 48, 58 }, -- studs from the last sign to the animal
-	FreshLeg = { 34, 44 }, -- after the first bolt: one fresh sign this far on
+	-- two trails show at once and you take one: the other is of another kind, or older and deeper: one more sign, a heavier animal
+	Pair = { Apart = { 28, 48 }, Want = 0.5, Deep = 0.6 }, -- degrees to either side; chance that the second is the kind you are asked for; the least size of a deep print
+	FreshLeg = { 44, 56 }, -- after the first bolt: one fresh sign this far on
+	Heels = 3, WindedFeed = 1.35, WindedQuarry = { 38, 46 }, -- reach it in so many seconds and the animal is out of breath: near, and slow to look up
 	Gear = 2, Grounds = 90, -- seconds between looks at pack and place; studs round a zone that still count
 }
 
@@ -71,11 +74,12 @@ C.Bows = {
 }
 
 -- SEAM: five points along a drawn line, a ring on each. Doing nothing still ends with a common hide.
-C.Seam = { Points = 5, Lead = 0.5, Beat = { 0.55, 0.1 }, Window = 0.16, PerTier = 0.01, CleanShare = 0.5, MostPrime = 3 } -- beat = [1] + [2] x the knife's old time
+C.Seam = { Points = 5, Lead = 0.5, Beat = { 0.55, 0.1 }, Window = 0.16, PerTier = 0.01, CleanShare = 0.5, MostPrime = 3 } -- a species' own rhythm is its `seam`. beat = [1] + [2] x the knife's old time
 
 -- COUNT: what the hide is worth, line by line
 C.Count = {
 	Clean = 30, Hit = 15, Nerve = 20, NerveFar = 65,
+	Heels = 8, -- you ran it out of breath: part of what the first fright cost
 	Trail = 20, TrailFault = 10, Roaming = 5, SeamClean = 6, SeamHit = 3,
 	Chain = 4, ChainMost = 3, Large = 10, LargeFrom = 0.75, Coat = { 8, 14, 22 },
 	Grades = { { "common", 0 }, { "fine", 50 }, { "superior", 78 }, { "masterwork", 102 } },
@@ -95,35 +99,39 @@ C.Temper = {
 
 -- EXPERIENCE of a whole tracked hunt (on top of today's kill and skin XP), by level: about 80 hours to 100
 C.XP = {
-	Points = { { 1, 20 }, { 10, 60 }, { 30, 170 }, { 50, 430 }, { 70, 900 }, { 85, 1350 }, { 100, 1550 } },
+	Points = { { 1, 20 }, { 10, 60 }, { 30, 170 }, { 50, 430 }, { 70, 810 }, { 85, 1190 }, { 100, 1360 } },
 	Grade = { common = 0.7, fine = 1, superior = 1.2, masterwork = 1.45 },
-	Chain = 0.05, Want = 0.5,
+	Chain = 0.05, Want = 0.35,
 }
 
 -- COATS: chance per hunt when its hour or weather is right; every hunt without one adds Dry
 C.Coat = { Dry = 0.004, DryMost = 0.12 }
+-- THE TALE: every tracked hunt of a species brings its rarest coat nearer. Once it has been seen, its trail shows at its hour
+-- First: steps until then, each one found makes the next that much longer; Slip: lost by a mistake, it keeps away for so many
+C.Tale = { First = 12, Most = 96, Clean = 2, Plain = 1, Slip = 4, Size = 0.8 }
+-- seam: how long each of the five cuts takes against the others (together 5, none under 0.7)
 -- teach: the level up to which the species still teaches at full worth. kg = lightest, heaviest
 -- coats: id, name, colour, belly, when = any | dawn | dusk | night | rain | fog | fullmoon, chance, extra = item it always gives
 C.Species = {
-	Hare = { teach = 20, kg = { 2, 6.5 }, prime = "PrimeHarePelt", print = "pad", sign = "Nibbled clover and round droppings", coats = {
+	Hare = { teach = 20, seam = { 1, 1, 1, 1, 1 }, kg = { 2, 6.5 }, prime = "PrimeHarePelt", print = "pad", sign = "Nibbled clover and round droppings", coats = {
 		{ "Russet", "Russet", "#7a5238", "#d6b08c", "dusk", 0.06 }, { "Ash", "Ash", "#5c5a5a", "#a9a6a2", "rain", 0.03 },
 		{ "Silver", "Silver", "#d9dde2", "#f2f4f6", "dawn", 0.012, extra = "SilverHarePelt" } } },
-	Grouse = { teach = 20, kg = { 0.5, 1.4 }, prime = "PrimePlume", print = "bird", sign = "A dust bath and one loose feather", coats = {
+	Grouse = { teach = 20, seam = { 0.7, 0.7, 1.45, 0.7, 1.45 }, kg = { 0.5, 1.4 }, prime = "PrimePlume", print = "bird", sign = "A dust bath and one loose feather", coats = {
 		{ "Copper", "Copper", "#96532f", "#c99a6a", "dusk", 0.06 }, { "Slate", "Slate", "#4b5560", "#8f9aa5", "fog", 0.03 },
 		{ "Snow", "Snow", "#e8e9ea", "#ffffff", "dawn", 0.012 } } },
-	Deer = { teach = 45, kg = { 55, 210 }, prime = "PrimeDeerHide", print = "hoof", sign = "Split hooves and a browsed twig", coats = {
+	Deer = { teach = 45, seam = { 1.2, 1.2, 0.7, 0.7, 1.2 }, kg = { 55, 210 }, prime = "PrimeDeerHide", print = "hoof", sign = "Split hooves and a browsed twig", coats = {
 		{ "Dark", "Dark", "#4d3424", "#8b6b4c", "rain", 0.06 }, { "Dappled", "Dappled", "#b98a5a", "#ecd9b8", "dawn", 0.03 },
 		{ "White", "White", "#ece8df", "#fbf9f4", "fog", 0.01, extra = "WhiteStagAntler" } } },
-	Boar = { teach = 60, kg = { 45, 190 }, prime = "PrimeBoarHide", print = "hoof", sign = "Turned earth and a muddied trunk", coats = {
+	Boar = { teach = 60, seam = { 1.3, 0.7, 1.3, 0.7, 1 }, kg = { 45, 190 }, prime = "PrimeBoarHide", print = "hoof", sign = "Turned earth and a muddied trunk", coats = {
 		{ "Rust", "Rust", "#6a4a30", "#9a7654", "dusk", 0.06 }, { "Black", "Black", "#211d1b", "#3c3532", "night", 0.03 },
 		{ "Bristleback", "Silver Bristleback", "#8f9193", "#4a4340", "fog", 0.012 } } },
-	Wolf = { teach = 80, kg = { 26, 72 }, prime = "PrimeWolfPelt", print = "paw", sign = "Four toes and claw marks", coats = {
+	Wolf = { teach = 80, seam = { 0.8, 0.8, 0.8, 1.6, 1 }, kg = { 26, 72 }, prime = "PrimeWolfPelt", print = "paw", sign = "Four toes and claw marks", coats = {
 		{ "Dun", "Dun", "#8c7350", "#c6b08a", "any", 0.05 }, { "Black", "Black", "#262626", "#4a4846", "rain", 0.03 },
 		{ "Alpha", "Alpha", "#4f4b47", "#8d877f", "night", 0.012, extra = "AlphaWolfPelt" } } },
-	Bear = { teach = 100, kg = { 110, 430 }, prime = "PrimeBearPelt", print = "paw", sign = "A clawed trunk, hair in the bark", coats = {
+	Bear = { teach = 100, seam = { 1.5, 1.3, 0.7, 0.7, 0.8 }, kg = { 110, 430 }, prime = "PrimeBearPelt", print = "paw", sign = "A clawed trunk, hair in the bark", coats = {
 		{ "Cinnamon", "Cinnamon", "#8a5330", "#a8724a", "dusk", 0.05 }, { "Black", "Black", "#1f1c1b", "#3a3431", "night", 0.03 },
 		{ "Pale", "Pale", "#cbbfa8", "#e3dac8", "fog", 0.01, extra = "GreatBearHeart" } } },
-	MoonmarkedWolf = { teach = 100, kg = { 80, 165 }, prime = "PrimeMoonPelt", print = "paw", sign = "Prints that hold the moonlight", coats = {
+	MoonmarkedWolf = { teach = 100, seam = { 0.7, 1.4, 0.7, 1.4, 0.8 }, kg = { 80, 165 }, prime = "PrimeMoonPelt", print = "paw", sign = "Prints that hold the moonlight", coats = {
 		{ "Frost", "Frost", "#aebfd8", "#dfe8f5", "any", 0.05 }, { "Eclipse", "Eclipse", "#2b3045", "#596080", "fog", 0.03 },
 		{ "FullMoon", "Full Moon", "#f0f3fb", "#ffffff", "fullmoon", 0.02, extra = "MoonCore" } } },
 }
@@ -201,7 +209,7 @@ local R = {}
 export type Shot = { word: string, dist: number, unaware: boolean }
 export type Hunt = {
 	id: string, size: number, coat: number?, rank: number, tracked: boolean, faults: number, spooked: number,
-	shot: Shot?, seam: { clean: number, hit: number }, chain: number,
+	shot: Shot?, seam: { clean: number, hit: number }, chain: number, heels: boolean?,
 }
 
 local function lerp(a: number, b: number, t: number): number return a + (b - a) * t end
@@ -239,9 +247,9 @@ function R.rank(level: number): number
 	for i, r in C.Stalk.Ranks do if level >= r.from then rank = i end end
 	return rank
 end
-function R.signs(known: number, coat: number?): number
+function R.signs(known: number, coat: number?, deep: boolean?): number
 	local T = C.Trail
-	return (known >= T.KnownAfter and T.KnownSigns or T.Signs) + (coat and 1 or 0)
+	return math.min(T.CoatSigns, (known >= T.KnownAfter and T.KnownSigns or T.Signs) + (coat and 1 or 0) + (deep and 1 or 0))
 end
 -- the lines that lead off a sign: { { yaw (radians), leg (studs), true } }, in no order that tells
 function R.lines(rng: any, heading: number, level: number): { { any } }
@@ -289,6 +297,33 @@ function R.coat(rng: any, id: string, w: World, dry: number): number?
 	return nil
 end
 
+-- THE TALE of the rarest coat: how many steps of hunting until it is seen, and whether this is the hour it walks
+function R.taleNeed(found: number): number return math.min(C.Tale.Most, C.Tale.First * (1 + found)) end
+function R.taleStage(e: any): number -- 0 nothing yet, 1 hunters speak of it, 2 its tracks were found, 3 it has been seen
+	if not e then return 0 end
+	return math.clamp(math.floor((e.tale or 0) / R.taleNeed(e.found or 0) * 3), 0, 3)
+end
+function R.taleOut(b: any, id: string, w: World): boolean
+	local coats = C.Species[id].coats
+	return R.taleStage(b.kinds[id]) >= 3 and R.fits(coats[#coats][5], w)
+end
+
+-- the seam -----------------------------------------------------------------------
+-- when each of the five cuts is due, in beats from the start: every species has its own rhythm
+function R.points(id: string): { number }
+	local out, at = {}, 0
+	for i = 1, C.Seam.Points do
+		at += C.Species[id] and C.Species[id].seam[i] or 1
+		out[i] = at
+	end
+	return out
+end
+function R.nearest(points: { number }, at: number): number
+	local best = 1
+	for i, p in points do if math.abs(p - at) < math.abs(points[best] - at) then best = i end end
+	return best
+end
+
 -- the stalk --------------------------------------------------------------------
 function R.feed(rng: any, rank: number, downwind: boolean): number
 	local S = C.Stalk
@@ -327,6 +362,7 @@ function R.count(h: Hunt): ({ { any } }, number, string, boolean)
 	end
 	local faults = h.faults + h.spooked
 	if h.tracked then add(faults == 0 and "Trail held" or "Trail", math.max(0, N.Trail - N.TrailFault * faults), faults == 0 and "perfect" or "add") else add("Chance meeting", N.Roaming, "add") end
+	if h.heels then add("On its heels", N.Heels, "add") end
 	add("Seam", h.seam.clean * N.SeamClean + h.seam.hit * N.SeamHit, h.seam.clean >= C.Seam.Points and "perfect" or "add")
 	if h.size >= N.LargeFrom then add("Large animal", N.Large, "luck") end
 	if h.coat then add(C.Species[h.id].coats[h.coat][2] .. " coat", N.Coat[h.coat], "crit") end
@@ -397,7 +433,7 @@ function R.meets(a: Ask, h: Hunt): boolean
 end
 
 -- the journal ------------------------------------------------------------------------------
-export type Entry = { n: number, best: number, coats: number } -- coats: 1, 2, 4 added up
+export type Entry = { n: number, best: number, coats: number, tale: number, found: number } -- coats: 1, 2, 4 added up; tale: steps towards the rarest coat; found: how many of those
 export type Book = { kinds: { [string]: Entry }, chain: number, dry: number, ask: Ask?, asks: number }
 local function num(v: any, lo: number, hi: number): number
 	v = tonumber(v)
@@ -409,7 +445,7 @@ function R.book(raw: any): Book
 	local out: Book = { kinds = {}, chain = math.floor(num(raw.chain, 0, C.Count.ChainMost)), dry = math.floor(num(raw.dry, 0, C.BookDry)), asks = math.floor(num(raw.asks, 0, 1e9)), ask = nil }
 	for id, e in type(raw.kinds) == "table" and raw.kinds or {} do
 		if C.Species[id] and type(e) == "table" then
-			out.kinds[id] = { n = math.floor(num(e.n, 0, 1e9)), best = num(e.best, 0, C.Species[id].kg[2]), coats = math.floor(num(e.coats, 0, 7)) }
+			out.kinds[id] = { n = math.floor(num(e.n, 0, 1e9)), best = num(e.best, 0, C.Species[id].kg[2]), coats = math.floor(num(e.coats, 0, 7)), tale = num(e.tale, 0, C.Tale.Most), found = math.floor(num(e.found, 0, 1e6)) }
 		end
 	end
 	local a = raw.ask
@@ -420,9 +456,16 @@ function R.book(raw: any): Book
 	end
 	return out
 end
+-- what a hunt does to the tale; h = nil: the rarest coat got away
+function R.tell(e: any, h: Hunt?)
+	local T, rarest = C.Tale, h and h.coat == #C.Species[h.id].coats
+	if rarest then e.tale, e.found = 0, (e.found or 0) + 1
+	elseif h then e.tale = math.min(T.Most, (e.tale or 0) + (R.clean(h) and T.Clean or T.Plain))
+	else e.tale = math.min(e.tale or 0, math.max(0, R.taleNeed(e.found or 0) - T.Slip)) end
+end
 -- writes one finished hunt; returns whether the weight and the coat are new
 function R.write(book: Book, h: Hunt): (boolean, boolean)
-	local e = book.kinds[h.id] or { n = 0, best = 0, coats = 0 }
+	local e = book.kinds[h.id] or { n = 0, best = 0, coats = 0, tale = 0, found = 0 }
 	book.kinds[h.id] = e
 	local kg, hadOne = R.kg(h.id, h.size), e.n > 0
 	local record = kg > e.best
@@ -431,6 +474,7 @@ function R.write(book: Book, h: Hunt): (boolean, boolean)
 	local bit = h.coat and 2 ^ (h.coat - 1) or 0
 	local fresh = bit > 0 and math.floor(e.coats / bit) % 2 == 0
 	if fresh then e.coats += bit end
+	if h.tracked then R.tell(e, h) end
 	if h.tracked then book.dry = h.coat and 0 or math.min(book.dry + 1, C.BookDry) end
 	return record and hadOne, fresh
 end
@@ -1722,7 +1766,7 @@ table.insert(NEW, { path = 'ReplicatedStorage.Hunting.HuntView', class = 'Module
 --!strict
 -- Purpose: what a hunt looks like in the world: signs, lines of prints, the bow in the hand, arrows, the moods of an animal.
 -- Dependencies: HuntConfig, ObjectPool, CharacterLayers (arm poses), ElysiumUI, QualityService, GrassTrail (optional). Client only.
--- Public: sign(at, print, fresh, yaw), lines(from, list, print), cold(i), clear(), hush(on), bow(char, id, draw), arrow(from, to), mood(model, hints), step(dt).
+-- Public: signs(list), lines(from, list, print), cold(i), clear(), hush(on), bow(char, id, draw), arrow(from, to), mood(model, hints), step(dt).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Hunting")
@@ -1818,28 +1862,41 @@ local function put(at: Vector3, yaw: number, kind: string, fresh: number, size: 
 end
 
 local shown: { { any } } = {} -- one list per line; before the first line, the sign itself
-local beacon: any = nil
+local beacons: { any } = {} -- the words over the signs you can walk to
 local function drop(list: { any }?) for _, p in list or {} do pool:give(p) end end
 
 function V.clear()
 	for _, l in shown do drop(l) end
 	table.clear(shown)
 	if GRASS then GRASS.clear(GRASS_ID) end
-	if beacon then beacon:Destroy() beacon = nil end
+	for _, b in beacons do b:Destroy() end
+	table.clear(beacons)
 end
 
--- a sign to walk to: a few prints crossing each other, and one word above them
-function V.sign(at: Vector3, kind: string, fresh: boolean?, yaw: number?)
+-- the signs you can walk to (one, or two to choose from): a few prints crossing each other, a word above them, and what makes them different
+-- each = { at, yaw, print, name?, fresh?, lasts?, deep?, strange? }
+function V.signs(all: { any })
 	V.clear()
-	local list = {}
-	for i = 1, 4 do
-		local p = put(at + Vector3.new(math.cos(i * 1.9) * 1.3, 0, math.sin(i * 1.9) * 1.3), (yaw or i * 1.3) + math.sin(i * 2.4) * 0.5, kind, 1, C.View.PrintWide, true)
-		if p then table.insert(list, p) end
+	for n, s in all do
+		local list = {}
+		local size = C.View.PrintWide * (s.deep and 1.25 or 1)
+		for i = 1, 4 do
+			local p = put(s.at + Vector3.new(math.cos(i * 1.9) * 1.3, 0, math.sin(i * 1.9) * 1.3), s.yaw + math.sin(i * 2.4) * 0.5, s.print, 1, size, true)
+			if p then table.insert(list, p) end
+		end
+		if #list == 0 then table.insert(list, put(s.at, s.yaw, s.print, 1, size)) end
+		shown[n] = list
+		local word = s.fresh and "Fresh prints" or s.strange and "Strange prints" or s.name and s.name .. " prints" or "Prints"
+		local why = s.strange and "Nothing you know" or s.deep and "Deeper and older" or nil
+		local b = UI.new("BillboardGui", { Size = UDim2.fromOffset(220, 46), StudsOffsetWorldSpace = Vector3.new(0, 3.4, 0), AlwaysOnTop = true, LightInfluence = 0, MaxDistance = 150, Adornee = list[1], Parent = folder })
+		table.insert(beacons, b)
+		UI.halo(UI.text("HudValue", word, { Size = UDim2.new(1, 0, 0, 26), TextXAlignment = Enum.TextXAlignment.Center, Parent = b }))
+		if why then UI.halo(UI.text("Small", why, { Position = UDim2.fromOffset(0, 25), Size = UDim2.new(1, 0, 0, 18), TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = UI.Color.InkSoft, Parent = b })) end
+		if s.lasts then -- so long the animal is still out of breath
+			local bar = UI.new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 30), Size = UDim2.fromOffset(110, 3), BackgroundColor3 = UI.Color.Ink, BorderSizePixel = 0, Parent = b })
+			game:GetService("TweenService"):Create(bar, TweenInfo.new(s.lasts, Enum.EasingStyle.Linear), { Size = UDim2.fromOffset(0, 3) }):Play()
+		end
 	end
-	if #list == 0 then table.insert(list, put(at, yaw or 0, kind, 1, C.View.PrintWide)) end
-	shown[1] = list
-	beacon = UI.new("BillboardGui", { Size = UDim2.fromOffset(200, 34), StudsOffsetWorldSpace = Vector3.new(0, 3.2, 0), AlwaysOnTop = true, LightInfluence = 0, MaxDistance = 150, Adornee = list[1], Parent = folder })
-	UI.halo(UI.text("HudValue", fresh and "Fresh prints" or "Prints", { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, Parent = beacon }))
 end
 
 -- the lines leading off a sign. The true one is sharp, even and the grass lies bent along it; the others are old and wander
@@ -2151,8 +2208,8 @@ local hint = UI.text("HudLabel", "", { Position = UDim2.new(0, 0, 1, 0), Size = 
 UI.halo(hint)
 local points, bands = {}, {}
 for i = 1, C.Seam.Points do
-	bands[i] = UI.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(i / C.Seam.Points, 0.5), BackgroundColor3 = Col.Ink, BackgroundTransparency = 0.75, BorderSizePixel = 0, Parent = seamBox })
-	points[i] = UI.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(i / C.Seam.Points, 0.5), Size = UDim2.fromOffset(9, 9), Rotation = 45, BorderSizePixel = 0, Parent = seamBox })
+	bands[i] = UI.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Col.Ink, BackgroundTransparency = 0.75, BorderSizePixel = 0, Parent = seamBox })
+	points[i] = UI.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(9, 9), Rotation = 45, BorderSizePixel = 0, Parent = seamBox })
 end
 local knife = UI.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(3, 34), BackgroundColor3 = Col.Ink, BorderSizePixel = 0, Parent = seamBox })
 local seam: any = nil
@@ -2162,6 +2219,8 @@ function Hud.seam(view: any)
 	hint.Visible = Hud.green
 	hint.Text = UI.styleText("HudLabel", UI.isTouch() and "Tap on each point" or "Press on each point")
 	for i, p in points do
+		local at = UDim2.fromScale(view.points[i] / view.n, 0.5) -- every species has its own rhythm
+		p.Position, bands[i].Position = at, at
 		p.BackgroundColor3, p.Size = Col.InkSoft, UDim2.fromOffset(9, 9)
 		bands[i].Size = UDim2.fromOffset(view.window * 2 / view.beat * WIDE / view.n, 18)
 	end
@@ -2185,6 +2244,15 @@ end
 ---------------------------------------------------------------------------
 -- The count
 ---------------------------------------------------------------------------
+local WHEN = { any = "at any hour", dawn = "at dawn", dusk = "at dusk", night = "by night", rain = "in the rain", fog = "in fog", fullmoon = "under a full moon" }
+-- what hunters say of a species' rarest coat: 1 a rumour, 2 its tracks, 3 it has been seen and walks at its hour
+function Hud.tale(id: string, stage: number): string
+	local coats = C.Species[id].coats
+	local c = coats[#coats]
+	local name = c[2] .. " " .. K.Creatures[id].name
+	if stage >= 3 then return ("The %s has been seen. It walks %s."):format(name, WHEN[c[5]]) end
+	return (stage == 2 and "Tracks of a %s were found. Keep hunting its kind." or "Hunters speak of a %s."):format(name)
+end
 local card: any = nil
 function Hud.count(d: any)
 	Hud.seamEnd() -- the seam is off the screen before the count comes
@@ -2196,6 +2264,7 @@ function Hud.count(d: any)
 	UI.text("CardTitle", d.name, { Position = UDim2.fromOffset(16, 12), Size = UDim2.new(1, -32, 0, 22), Parent = panel })
 	local notes = { tostring(d.kg) .. " kg" }
 	if d.record then table.insert(notes, "your largest") end
+	if d.tale then task.delay(1.5, Hud.say, Hud.tale(d.tale[1], d.tale[2])) end
 	if d.coat then table.insert(notes, d.coat .. " coat" .. (d.fresh and ", new in your journal" or "")) end
 	UI.text("Small", table.concat(notes, "  ·  "), { Position = UDim2.fromOffset(16, 34), Size = UDim2.new(1, -32, 0, 18), TextColor3 = (d.record or d.fresh) and Col.Ink or Col.InkSoft, Parent = panel })
 	local lasts = J.tally(panel, d.lines, { Position = UDim2.fromOffset(16, 60), Size = UDim2.new(1, -32, 0, rows * 20) })
@@ -2219,7 +2288,6 @@ end
 ---------------------------------------------------------------------------
 -- The journal
 ---------------------------------------------------------------------------
-local WHEN = { any = "any hour", dawn = "at dawn", dusk = "at dusk", night = "by night", rain = "in the rain", fog = "in fog", fullmoon = "under a full moon" }
 local data: any = nil
 local page: any = nil
 function Hud.closeBook()
@@ -2259,7 +2327,7 @@ function Hud.openBook()
 	local swap = press(data.swap > 0 and ("In %d min"):format(math.ceil(data.swap / 60)) or "Ask for another", function() if data.swap <= 0 and Hud.onSwap then Hud.onSwap() end end, { Position = UDim2.new(1, -154, 0, 64), Size = UDim2.fromOffset(130, 38), Parent = page })
 	write("Small", ("Brought in: %d  ·  Chain of clean hunts: %d of %d"):format(data.asks, data.chain, C.Count.ChainMost), { Position = UDim2.fromOffset(24, 104), Size = UDim2.new(1, -48, 0, 18), TextColor3 = P.InkSoft, Parent = page })
 	UI.divider({ Position = UDim2.fromOffset(24, 125), Size = UDim2.new(1, -48, 0, 9), Parent = page }, { color = P.Rule })
-	write("Small", "Rare coats, and when they show themselves", { Position = UDim2.fromOffset(24, 136), Size = UDim2.new(1, -48, 0, 18), TextColor3 = P.InkSoft, Parent = page })
+	write("Small", data.tale and Hud.tale(data.tale[1], data.tale[2]) or "Rare coats, and when they show themselves", { Position = UDim2.fromOffset(24, 136), Size = UDim2.new(1, -48, 0, 18), TextColor3 = P.InkSoft, Parent = page })
 	for n, id in K.CreatureOrder do
 		local sp, e = C.Species[id], data.kinds[id]
 		if not sp then continue end
@@ -2271,7 +2339,7 @@ function Hud.openBook()
 			local cell = UI.new("Frame", { Position = UDim2.new((i - 1) / 3, 0, 0, 24), Size = UDim2.new(1 / 3, -6, 0, 20), BackgroundTransparency = 1, Parent = row })
 			local chip = UI.new("Frame", { Position = UDim2.fromOffset(0, 4), Size = UDim2.fromOffset(12, 12), BackgroundColor3 = has and Color3.fromHex(c[3]) or P.Surface2, BorderSizePixel = 0, Parent = cell })
 			UI.stroke(chip, (has or out) and P.Ink or P.InkFaint)
-			write("Flag", has and c[2] or WHEN[c[5]] .. (out and ", now" or ""), { Position = UDim2.fromOffset(18, 0), Size = UDim2.new(1, -18, 1, 0), TextColor3 = (has or out) and P.Ink or P.InkFaint, Parent = cell })
+			write("Flag", has and c[2] or (c[5] == "any" and "any hour" or WHEN[c[5]]) .. (out and ", now" or ""), { Position = UDim2.fromOffset(18, 0), Size = UDim2.new(1, -18, 1, 0), TextColor3 = (has or out) and P.Ink or P.InkFaint, Parent = cell })
 		end
 	end
 	press("Close", Hud.closeBook, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14), Size = UDim2.fromOffset(140, 36), Parent = page })
@@ -2550,6 +2618,7 @@ type Root = { player: Player, root: BasePart, char: Model }
 local function now(): number return workspace:GetServerTimeNow() end
 local function flat(v: Vector3): Vector3 return Vector3.new(v.X, 0, v.Z) end
 local function push(player: Player, what: string, data: any?) S.fire(player, "Hunt", what, data) end
+local function between(r: { number }): number return rng:NextNumber(r[1], r[2]) end
 local function perk(player: Player, name: string): boolean
 	local P = S.PROG
 	return P ~= nil and P.jobPerk ~= nil and P.jobPerk(player, name) == true
@@ -2565,11 +2634,12 @@ local function book(player: Player): any
 end
 
 -- the first few hunts are told what to do
-local function green(player: Player): boolean
+local function hunts(player: Player): number
 	local n, b = 0, book(player)
 	for _, e in b and b.kinds or {} do n += e.n end
-	return n < C.Stalk.FirstHunts
+	return n
 end
+local function green(player: Player): boolean return hunts(player) < C.Stalk.FirstHunts end
 
 local function world(): any
 	local w = { hour = 12, weather = ReplicatedStorage:GetAttribute("W_To") or "Clear", fullMoon = false }
@@ -2600,7 +2670,12 @@ local function bookView(player: Player): any
 	local ask, h = currentAsk(player, b), hunters[player]
 	local out: any = { kinds = {}, chain = b.chain, asks = b.asks, swap = h and math.max(0, C.AskSwap - (os.clock() - (h.swapped or -C.AskSwap))) or 0 }
 	out.ask = ask and R.askWords(ask, K.Creatures[ask.species].name) or nil
-	for id, e in b.kinds do out.kinds[id] = { n = e.n, best = e.best, coats = e.coats } end
+	local most = 0
+	for id, e in b.kinds do
+		out.kinds[id] = { n = e.n, best = e.best, coats = e.coats }
+		local stage = R.taleStage(e)
+		if stage > most then most, out.tale = stage, { id, stage } end
+	end
 	if perk(player, "Season Book") then
 		out.out = {}
 		local w = world()
@@ -2638,6 +2713,9 @@ local function setMood(st: any, mood: string?, t: number, lasts: number?)
 	st.mood, st.moodFrom, st.moodTo = mood, t, t + (lasts or 0)
 	st.model:SetAttribute("Mood", mood)
 end
+local function feedOf(st: any, downwind: boolean): number
+	return R.feed(rng, st.q.rank, downwind) * (st.winded and C.Trail.WindedFeed or 1)
+end
 local function owner(st: any): (Player?, any)
 	local by = st.q and st.q.by
 	local h = by and hunters[by]
@@ -2648,7 +2726,7 @@ local function provoke(st: any, r: Root?, t: number, why: string)
 	if not st.mood then return end
 	setMood(st, nil, t)
 	local by = owner(st)
-	if by then push(by, "Gone", { why = why, prey = st.def.behaviour == "flee" }) end
+	if by then push(by, "Gone", { why = why, prey = st.def.behaviour == "flee", new = green(by) }) end
 	if st.q and st.q.by then st.q.spooked += 1 end
 	if st.def.behaviour == "flee" then
 		st.fleeFrom, st.fleeUntil = r and r.root.Position or st.root.Position, t + C.Stalk.Bolt
@@ -2708,18 +2786,26 @@ local function mindStep(st: any, t: number, roots: { Root })
 	elseif st.mood == "rise" and t >= st.moodTo then
 		setMood(st, "listen", t, rng:NextNumber(S_.Listen[1], S_.Listen[2]))
 	elseif st.mood == "listen" and t >= st.moodTo then
-		setMood(st, "feed", t, R.feed(rng, st.q.rank, st.scent))
+		setMood(st, "feed", t, feedOf(st, st.scent))
 		st.hum.WalkSpeed = 4
 		local a = rng:NextNumber() * math.pi * 2
 		st.hum:MoveTo(st.root.Position + Vector3.new(math.cos(a), 0, math.sin(a)) * 4)
 	end
 end
--- While one of them looks for you nobody looses: the string is held, the ring is gone. It starts anew when the head goes down
+-- While the one you stalk looks for you (your quarry, or else the nearest) you can't loose: the string is held, the ring is gone. It starts anew when the head goes down
+-- The others round it are not asked: two or three that look up in turn would leave no time for a shot
 local function watchStep(roots: { Root }, t: number)
-	local eyes: { [Player]: boolean } = {}
+	local at: { [Player]: Vector3 }, best: { [Player]: any }, near: { [Player]: number } = {}, {}, {}
+	for _, r in roots do at[r.player] = r.root.Position end
 	for _, st in H.creatures() do
-		if (st.mood == "rise" or st.mood == "listen") and st.hears and st.hum.Health > 0 then eyes[st.hears] = true end
+		local p = st.mood and st.hears
+		if p and at[p] and st.hum.Health > 0 then
+			local d = st.q.by == p and 0 or (st.root.Position - at[p]).Magnitude
+			if d < (near[p] or math.huge) then best[p], near[p] = st, d end
+		end
 	end
+	local eyes: { [Player]: boolean } = {}
+	for p, st in best do eyes[p] = st.mood == "rise" or st.mood == "listen" end
 	for _, r in roots do
 		local h = hunters[r.player]
 		if h and (h.watched ~= nil) ~= (eyes[r.player] == true) then
@@ -2838,39 +2924,89 @@ local function dropChain(player: Player)
 	if b then b.chain = R.chain(b.chain, false) end
 end
 
--- which animal made this trail: what lives here now, what your level can skin; rather what still teaches you
-local function choose(player: Player, zone: any): string?
+-- the rarest coat got away: it keeps to itself for a few hunts, but the tale goes on
+local function missed(player: Player, q: any)
+	local b = book(player)
+	local e = b and b.kinds[q.id]
+	if e and q.coat == #C.Species[q.id].coats then R.tell(e, nil) end
+end
+
+-- which animal made this trail: what lives here now, what your level can skin; rather what still teaches you. want: this one or none
+local function choose(player: Player, zone: any, want: string?): string?
 	local level, weights = levelOf(player), {}
 	for id, w in zone and zone.weights or {} do
 		local sp, def = C.Species[id], K.Creatures[id]
 		if sp and def and def.huntLvl <= level then weights[id] = w * (sp.teach >= level and 1 or 0.3) end
 	end
 	local w = world()
-	return H.pick({ weights = weights }, w.hour >= 6 and w.hour < 18, w.fullMoon)
+	local day = w.hour >= 6 and w.hour < 18
+	if want then return weights[want] and H.pick({ weights = { [want] = 1 } }, day, w.fullMoon) or nil end
+	return H.pick({ weights = weights }, day, w.fullMoon)
+end
+-- the species whose rarest coat walks here at this hour, if hunters have seen one
+local function walking(player: Player, b: any, zone: any): string?
+	local w = world()
+	for id in b.kinds do
+		if R.taleOut(b, id, w) and choose(player, zone, id) then return id end
+	end
+	return nil
 end
 
+-- one set of prints ahead of you, off to a side by so many degrees
+local function prints(player: Player, b: any, r: Root, id: string, heading: number, side: number): any
+	for try = 0, 7 do
+		local yaw = heading + math.rad(side) + (try == 0 and 0 or rng:NextNumber(-0.3, 0.3))
+		local p = grounded(r.root.Position - Vector3.new(0, 3, 0), yaw, rng:NextNumber(C.Trail.First[1], C.Trail.First[2]))
+		if p then
+			return { at = p, yaw = yaw, print = C.Species[id].print, name = b.kinds[id] and K.Creatures[id].name or nil,
+				q = { by = player, id = id, size = R.size(rng), rank = R.rank(levelOf(player)), faults = 0, spooked = 0 } }
+		end
+	end
+	return nil
+end
+local function shown(o: any): any return { at = o.at, yaw = o.yaw, print = o.print, name = o.name, deep = o.deep, strange = o.strange } end
+-- you take one of the trails: now it is settled how many signs it has and what coat waits at its end
+local function take(player: Player, h: any, o: any)
+	local tr, q, b = h.trail, o.q, book(player)
+	tr.choice, tr.q, tr.sign, tr.yaw = nil, q, o.at, o.yaw
+	if o.strange then q.coat, q.size = #C.Species[q.id].coats, math.max(q.size, C.Tale.Size) end
+	q.coat = q.coat or R.coat(rng, q.id, world(), b.dry)
+	tr.need = R.signs(b.kinds[q.id] and b.kinds[q.id].n or 0, q.coat, o.deep)
+end
+
+-- a fresh trail shows. After the first hunts there are two, and the walk there is a choice: another animal, or an older and deeper print
 local function begin(player: Player, h: any, r: Root, forced: string?, coat: number?): boolean
 	local b = book(player)
 	local id = forced or choose(player, h.zone)
 	if not (b and id) then return false end
+	local P = C.Trail.Pair
 	local v = flat(r.root.AssemblyLinearVelocity)
 	local heading = yawOf(v.Magnitude > 1 and v or r.root.CFrame.LookVector)
-	for _ = 1, 8 do
-		local cone = math.rad(C.Trail.FirstCone)
-		local yaw = heading + rng:NextNumber(-cone, cone)
-		local p = grounded(r.root.Position - Vector3.new(0, 3, 0), yaw, rng:NextNumber(C.Trail.First[1], C.Trail.First[2]))
-		if p then
-			local known = b.kinds[id] and b.kinds[id].n or 0
-			coat = coat or R.coat(rng, id, world(), b.dry)
-			h.trail = {
-				q = { by = player, id = id, size = R.size(rng), coat = coat, rank = R.rank(levelOf(player)), faults = 0, spooked = 0 },
-				need = R.signs(known, coat), i = 0, sign = p, yaw = yaw, phase = "seek",
-			}
-			push(player, "Sign", { at = p, yaw = yaw, print = C.Species[id].print })
-			return true
-		end
+	local two = not forced and not green(player)
+	local side = (rng:NextNumber() < 0.5 and 1 or -1) * (two and rng:NextNumber(P.Apart[1], P.Apart[2]) or rng:NextNumber(0, C.Trail.FirstCone))
+	local one = prints(player, b, r, id, heading, side)
+	if not one then return false end
+	one.q.coat = coat
+	h.trail = { i = 0, phase = "seek", sign = one.at }
+	if not two then
+		take(player, h, one)
+		push(player, "Sign", { shown(one) })
+		return true
 	end
-	return false
+	local strange = walking(player, b, h.zone)
+	local asked = b.ask and b.ask.species ~= id and rng:NextNumber() < P.Want and choose(player, h.zone, b.ask.species) or nil
+	local other = strange or asked or choose(player, h.zone) :: string
+	local second = prints(player, b, r, other, heading, -side)
+	h.trail.choice = { one, second }
+	if second then
+		second.strange = strange ~= nil
+		second.deep = other == id and not strange
+		if second.deep then second.q.size = math.max(R.size(rng), P.Deep + rng:NextNumber() * (1 - P.Deep) * 0.6) end
+	end
+	local told = { shown(one), second and shown(second) or nil }
+	told[1].tell = hunts(player) < C.Stalk.FirstHunts * 2 -- the first few times it is said that you choose
+	push(player, "Sign", told)
+	return true
 end
 
 local function release(player: Player, h: any, r: Root): boolean
@@ -2879,13 +3015,14 @@ local function release(player: Player, h: any, r: Root): boolean
 	local base = tr.yaw or yawOf(away.Magnitude > 1 and away or r.root.CFrame.LookVector)
 	for try = 0, 9 do
 		local yaw = base + (try % 2 == 0 and 1 or -1) * math.ceil(try / 2) * 0.3
-		local p = grounded(tr.sign, yaw, rng:NextNumber(C.Trail.Quarry[1], C.Trail.Quarry[2]))
+		local p = grounded(tr.sign, yaw, between(tr.winded and C.Trail.WindedQuarry or C.Trail.Quarry))
 		local model = p and H.spawn(tr.q.id, p, nil, tr.q)
 		local st = model and H.creatures()[model]
 		if st then
 			tr.phase, tr.st = "stalk", st
-			setMood(st, "feed", os.clock(), R.feed(rng, tr.q.rank, false))
-			push(player, "Near", { model = model, at = p, new = green(player) })
+			st.winded = tr.winded -- out of breath: it stands and blows
+			setMood(st, "feed", os.clock(), feedOf(st, false))
+			push(player, "Near", { model = model, at = p, new = green(player), winded = tr.winded })
 			return true
 		end
 	end
@@ -2897,8 +3034,9 @@ local function readSign(player: Player, h: any, r: Root)
 	local tr = h.trail
 	local q = tr.q
 	tr.i += 1
+	if tr.fresh and tr.fast and os.clock() <= tr.fast then tr.winded, q.heels = true, true end
 	local sp, name = C.Species[q.id], K.Creatures[q.id].name
-	local told: any = { i = tr.i, need = tr.need, name = C.Stalk.Ranks[q.rank].name .. name, sign = sp.sign, new = green(player) }
+	local told: any = { i = tr.i, need = tr.need, name = C.Stalk.Ranks[q.rank].name .. name, sign = sp.sign, print = sp.print, new = green(player) }
 	if tr.i >= 2 or tr.need <= 2 then told.kg, told.large = R.kg(q.id, q.size), q.size >= C.Count.LargeFrom end
 	if q.coat and tr.i >= tr.need - 1 then told.coat, told.rare = sp.coats[q.coat][2], q.coat end
 	if tr.fresh or tr.i >= tr.need then
@@ -2937,9 +3075,11 @@ local function trailStep(player: Player, h: any, r: Root, t: number)
 			local p = tr.q.spooked < 2 and grounded(pos - Vector3.new(0, 3, 0), yawOf(dir), rng:NextNumber(T.FreshLeg[1], T.FreshLeg[2]))
 			if p then
 				tr.phase, tr.fresh, tr.sign, tr.yaw, tr.st = "seek", true, p, yawOf(dir), nil
-				return push(player, "Sign", { at = p, yaw = tr.yaw, print = C.Species[tr.q.id].print, fresh = true })
+				tr.fast = t + T.Heels
+				return push(player, "Sign", { { at = p, yaw = tr.yaw, print = C.Species[tr.q.id].print, fresh = true, lasts = T.Heels } })
 			end
 			dropChain(player)
+			missed(player, tr.q)
 			return endTrail(player, h, "lost")
 		end
 		if d < T.LoseAt then tr.far = nil return end
@@ -2948,7 +3088,15 @@ local function trailStep(player: Player, h: any, r: Root, t: number)
 		return
 	end
 	local d = flat(tr.sign - pos).Magnitude
-	if tr.phase == "seek" and d < T.Arrive then return readSign(player, h, r) end
+	for _, o in tr.choice or {} do -- two trails show: the one you walk up to is yours
+		local e = flat(o.at - pos).Magnitude
+		if e < T.Arrive then
+			take(player, h, o)
+			return readSign(player, h, r)
+		end
+		d = math.min(d, e)
+	end
+	if tr.phase == "seek" and not tr.choice and d < T.Arrive then return readSign(player, h, r) end
 	if tr.phase == "follow" then
 		for i, l in tr.lines do
 			local e = flat(l.to - pos).Magnitude
@@ -3166,20 +3314,20 @@ function M.seam(player: Player, s: any, corpse: any): number
 	local N = C.Seam
 	local knife = H.bestKnife(player)
 	local beat = N.Beat[1] + N.Beat[2] * s.dur -- a better knife still works faster
-	s.seam = { t0 = now() + N.Lead, beat = beat, window = N.Window + N.PerTier * (knife and knife.tier or 1), clean = 0, hit = 0, last = 0 }
+	s.seam = { points = R.points(corpse.id), t0 = now() + N.Lead, beat = beat, window = N.Window + N.PerTier * (knife and knife.tier or 1), clean = 0, hit = 0, last = 0 }
 	s.dur = N.Lead + beat * N.Points + 0.35
 	s.corpse = corpse
 	return s.dur
 end
-function M.seamView(s: any): any return { t0 = s.seam.t0, beat = s.seam.beat, window = s.seam.window, n = C.Seam.Points } end
+function M.seamView(s: any): any return { t0 = s.seam.t0, beat = s.seam.beat, window = s.seam.window, n = C.Seam.Points, points = s.seam.points } end
 function actions.cut(player: Player, _, a: any): any
 	local s, t = H.session(player), when(a)
 	if not (s and s.seam and t) then return nil end
 	local m = s.seam
-	local i = math.clamp(math.floor((t - m.t0) / m.beat + 0.5), 1, C.Seam.Points)
+	local i = R.nearest(m.points, (t - m.t0) / m.beat)
 	if i <= m.last then return nil end -- one cut a point
 	m.last = i
-	local word = R.judge(math.abs(t - m.t0 - i * m.beat), m.window, C.Seam.CleanShare)
+	local word = R.judge(math.abs(t - m.t0 - m.points[i] * m.beat), m.window, C.Seam.CleanShare)
 	if word == "miss" and perk(player, "Clean Knife") then word = "hit" end
 	if word ~= "miss" then m[word] += 1 end
 	return { i = i, word = word }
@@ -3205,7 +3353,7 @@ function M.finish(player: Player, corpse: any, s: any)
 	local mine = q.by == player
 	local hunt = {
 		id = corpse.id, size = q.size, coat = mine and q.coat or nil, rank = q.rank, tracked = mine, faults = mine and q.faults or 0, spooked = mine and q.spooked or 0,
-		shot = corpse.shots and corpse.shots[player] or nil, seam = { clean = m.clean, hit = m.hit }, chain = 0,
+		shot = corpse.shots and corpse.shots[player] or nil, seam = { clean = m.clean, hit = m.hit }, chain = 0, heels = mine and q.heels or nil,
 	}
 	if mine then
 		b.chain = R.chain(b.chain, R.clean(hunt))
@@ -3219,7 +3367,9 @@ function M.finish(player: Player, corpse: any, s: any)
 	if prime > 0 then s.loot[sp.prime] = (s.loot[sp.prime] or 0) + prime end
 	local coat = hunt.coat and sp.coats[hunt.coat]
 	if coat and coat.extra then s.loot[coat.extra] = (s.loot[coat.extra] or 0) + 1 end
+	local before = R.taleStage(b.kinds[corpse.id])
 	local record, fresh = R.write(b, hunt)
+	local stage = R.taleStage(b.kinds[corpse.id])
 	local xp = R.xp(hunt, levelOf(player), grade, asked)
 	if xp > 0 then S.addXP(player, "Hunting", xp, "hunt") end
 	if asked then
@@ -3229,6 +3379,7 @@ function M.finish(player: Player, corpse: any, s: any)
 	push(player, "Count", {
 		lines = lines, total = total, grade = grade, flawless = flawless, xp = xp, name = C.Stalk.Ranks[q.rank].name .. K.Creatures[corpse.id].name,
 		kg = R.kg(corpse.id, q.size), record = record, coat = coat and coat[2] or nil, fresh = fresh, chain = hunt.chain, prime = prime,
+		tale = stage > before and { corpse.id, stage } or nil,
 		asked = asked and R.askWords(ask, K.Creatures[ask.species].name) or nil,
 	})
 	push(player, "Book", bookView(player))
@@ -3463,11 +3614,13 @@ local ENDS = { lost = "It is gone. A fresh trail will show as you walk on.", far
 local GONE = { moved = "It saw you move.", close = "Too close.", arrow = "The arrow went wide." }
 local told: { [string]: (any) -> () } = {
 	Sign = function(d)
-		print_, quarry = d.print, nil
-		V.sign(d.at, d.print, d.fresh, d.yaw)
-		if d.fresh then Hud.say("It ran, but it left a fresh sign.", "luck") end
+		quarry = nil
+		V.signs(d)
+		if d[1].fresh then Hud.say("It is out of breath. Run!")
+		elseif d[2] and d[1].tell then Hud.say("Two trails. Take one, the other goes cold.") end
 	end,
 	Read = function(d)
+		print_ = d.print
 		J.sound("ring", d.coat and 1.4 or 1, 0.25)
 		if d.coat then J.sound("slam", 1.2, 0.2) end
 		Hud.told(d)
@@ -3480,7 +3633,8 @@ local told: { [string]: (any) -> () } = {
 	end,
 	Near = function(d)
 		quarry = d.model
-		if d.new then Hud.say("Crouch in the high grass. Move while it feeds, stand still when it looks up.") end
+		if d.winded then Hud.say("You ran it down. It stands and blows.")
+		elseif d.new then Hud.say("Crouch in the high grass. Move while it feeds, stand still when it looks up.") end
 	end,
 	Watch = function(d)
 		watched = d.on
@@ -3489,7 +3643,7 @@ local told: { [string]: (any) -> () } = {
 	end,
 	Gone = function(d)
 		J.sound("slam", 1.5, 0.25)
-		Hud.say((GONE[d.why] or "It heard you.") .. (d.prey and "" or " It is coming for you."), "miss")
+		Hud.say((GONE[d.why] or "It heard you.") .. (d.prey and (d.new and " One quick arrow, or follow it." or "") or " It is coming for you."), "miss")
 	end,
 	End = function(d)
 		quarry = nil

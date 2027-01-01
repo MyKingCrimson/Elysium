@@ -10,6 +10,18 @@ Follow three signs, stalk the animal, loose the hunting bow, cut the seam, see t
 
 Before an install: read the live scripts out of the place again and run the dry run, other threads change HuntingService, SkillService, GameServer and AdminServer too. The rules need no uploads.
 
+## The dull minutes
+
+    LUAU=<luau> python3 roblox/hunting/tests/run.py play         # whole hunts in numbers: seconds per part, and how many ask nothing of you
+
+Measured Jan 1, before and after. Nothing to do: 17 of 33 s becomes 12 of 30 (new player, hare), 13 of 29 becomes 8 of 25 (deer), 12 of 43 becomes 7 of 40 (bear).
+
+1. The empty walk between two hunts: half as long, and two trails show at once. The other one is another animal (half the time the one you are asked for) or an older, deeper print: one more sign, a heavier animal.
+2. After a miss you only followed: now you race. Its fresh prints reached within 3 s, it stands out of breath, nearer and slower to look up.
+3. The rarest coat came by luck alone, a white stag after about 610 deer: now hunters speak of it, its tracks are found, it is seen, and then its "strange prints" show at its hour. First after about 14 deer, each one found makes the next longer. Lost, it keeps away for a few hunts.
+
+Also: each species has its own rhythm in the seam, and only the animal you stalk can stop your shot, not every other one that looks up.
+
 ## The animals' bodies
 
     python3 animals/sculpt.py NAME OUT                # deer, boar, wolf, hare, grouse or bear: name.npz, <Name>Rig.lua (copy that one here when it changed)
