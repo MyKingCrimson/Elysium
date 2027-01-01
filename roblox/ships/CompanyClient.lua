@@ -108,7 +108,7 @@ local function costLines(cost: any): (string, boolean)
 	table.sort(ids)
 	for _, id in ids do
 		local have, need = view.have[id] or view.parts[id] or 0, cost.items[id]
-		part(("%s %d / %d"):format(itemName(id), have, need), have >= need)
+		part(("%s: needs %d, you have %d"):format(itemName(id), need, have), have >= need)
 	end
 	return #out == 0 and "Free" or table.concat(out, "  ·  "), ok
 end
@@ -592,8 +592,10 @@ local function worksPage(body: any)
 	end
 	wrap("Small", "Small things, earned by what you do at sea. The deeds are yours and stay with you; each ship is fitted for a small price, at any yard.", list, 1)
 	for i, id in Data.WorkOrder do
-		local w, step, earned, done = Data.Works[id], h.work[id] or 0, Company.earned(c, id), c.deeds[id] or 0
-		local row = UI.panel({ Name = "Work_" .. id, Size = U(1, -8, 0, 76), LayoutOrder = 10 + i, Parent = list }, { raised = true })
+		local w, step, earned, done = Data.Works[id], h.work[id] or 0, Company.earned(c, id), math.floor(c.deeds[id] or 0)
+		local ready, next = earned > step, math.min(3, step + 1)
+		local goal = w.need[next]
+		local row = UI.panel({ Name = "Work_" .. id, Size = U(1, -8, 0, 100), LayoutOrder = 10 + i, Parent = list }, { raised = true })
 		UI.text("CardTitle", w.name, { Position = off(14, 8), Size = off(170, 22), Parent = row })
 		local pips = UI.pips(3, C.Rule, row, 10)
 		pips.Position = off(190, 14)
@@ -603,18 +605,22 @@ local function worksPage(body: any)
 				pip[pip:IsA("ImageLabel") and "ImageColor3" or "BackgroundColor3"] = n <= step and C.Ink or C.InkFaint
 			end
 		end
-		UI.text("Flag", ("%s  %s"):format(w.does, step > 0 and percent(1 + w.per * step) or ""), { Position = off(250, 8), Size = off(330, 22), TextColor3 = C.InkSoft, Parent = row })
-		local goal = w.need[math.min(3, earned + 1)]
-		UI.text("Small", w.deed, { Position = off(14, 32), Size = off(240, 18), Parent = row })
-		UI.text("HudValue", earned == 3 and "All three earned" or ("%d / %d"):format(math.floor(done), goal), { Position = off(400, 32), Size = off(170, 18), TextXAlignment = RIGHT, Parent = row })
+		local function gives(n: number): string
+			return n > 0 and percent(1 + w.per * n) or "nothing yet"
+		end
+		UI.text("Flag", step == 3 and ("%s  %s"):format(w.does, gives(3)) or ("%s  %s now, %s after"):format(w.does, gives(step), gives(next)), { Position = off(250, 8), Size = off(330, 22), TextColor3 = C.InkSoft, Parent = row })
+		-- a step that waits for the yard is told first; the next one counts only when this one is on her
+		local words = step == 3 and ("All three: %s."):format(w.looks[3]) or ready and ("Step %d is ready: %s."):format(next, w.looks[next]) or ("Step %d: %s."):format(next, w.looks[next])
+		UI.text("Small", words, { Position = off(14, 32), Size = off(556, 18), TextColor3 = ready and C.Ink or C.InkSoft, Parent = row })
 		local back = UI.new("Frame", { BackgroundColor3 = C.Surface2, BorderSizePixel = 0, Size = off(556, 6), Position = off(14, 56), Parent = row })
-		UI.new("Frame", { Name = "Fill", BackgroundColor3 = earned == 3 and C.Ink or C.InkSoft, BorderSizePixel = 0, Size = UDim2.fromScale(math.clamp(done / goal, 0, 1), 1), Parent = back })
+		UI.new("Frame", { Name = "Fill", BackgroundColor3 = (ready or step == 3) and C.Ink or C.InkSoft, BorderSizePixel = 0, Size = UDim2.fromScale((ready or step == 3) and 1 or math.clamp(done / goal, 0, 1), 1), Parent = back })
+		local price, why = Company.workCost(c, id)
+		local below = step == 3 and ("%s: %d"):format(w.deed, done) or ready and price and (costLines(price)) or ("%s: needs %d, you have %d"):format(w.deed, goal, done)
+		UI.text("Small", below, { Name = "Needs", Position = off(14, 70), Size = off(556, 20), Parent = row })
 		if step == 3 then
-			UI.text("Small", "Done", { Position = U(1, -134, 0, 26), Size = off(120, 22), TextXAlignment = Enum.TextXAlignment.Center, Parent = row })
+			UI.text("Small", "Done", { Position = U(1, -144, 0, 39), Size = off(130, 22), TextXAlignment = Enum.TextXAlignment.Center, Parent = row })
 		elseif not view.crew then
-			local price, why = Company.workCost(c, id)
-			UI.text("Small", price and (costLines(price)) or "", { Position = U(1, -180, 0, 52), Size = off(166, 18), TextSize = 12, TextXAlignment = RIGHT, TextTruncate = Enum.TextTruncate.AtEnd, Parent = row })
-			local b = deal(row, why and "Not yet" or view.place.harbour and "Fit it" or "At a yard", "work", { id = id }, { Position = U(1, -134, 0, 10), Size = off(120, 36) }, not why and "primary" or nil)
+			local b = deal(row, why and "Not yet" or view.place.harbour and ("Fit step %d"):format(next) or "At a yard", "work", { id = id }, { Position = U(1, -144, 0, 26), Size = off(130, 48) }, not why and "primary" or nil)
 			b.Active = b.Active and not view.out
 		end
 	end
@@ -790,14 +796,14 @@ render = function()
 	if harbour then
 		UI.text("Lede", harbour.line, { Position = off(0, 50), Size = U(1, 0, 0, 24), TextSize = 15, TextTruncate = Enum.TextTruncate.AtEnd, Parent = page })
 	end
-	local tabs = frame(page, off(0, 84), U(1, 0, 0, 32))
+	local tabs = frame(page, off(0, 82), U(1, 0, 0, 42))
 	UI.list(tabs, 6, ROW)
 	for i, t in CFG.TABS do
 		if view.crew and t[2] == "yard" then
 			continue
 		end
 		local b, set = UI.tabButton(t[1], tabs)
-		b.LayoutOrder, b.Size = i, off(98, 32)
+		b.LayoutOrder, b.Size = i, off(98, 42)
 		set(tab == t[2] and not tale)
 		b.Activated:Connect(function()
 			tab, tale, slot = t[2], nil, nil

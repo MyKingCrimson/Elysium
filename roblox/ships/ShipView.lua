@@ -29,6 +29,7 @@ local CFG = {
 	DarkStep = 0.06, -- the smallest change of darkness that is acted on
 	NetPull = 5, NetDrag = 0.7, NetMost = 0.6, -- how a net swings: pull to the plumb line (1/s2), drag (1/s), radians at most
 	DigSpray = 0.35, -- how deep the bow must be under (0 to 1) before it throws spray
+	FarWorks = { Caulking = true, StemBands = true, TakenBoards = true, DeckLamps = true }, -- these tell a much-travelled ship from a new one at fighting distance, and so does every third step: drawn as far as she is
 	Near = 220, NearBack = 200, -- studs beyond which the small works on her deck are not drawn, and at which they are again; on quality 0 never
 	Far = 700, FarBack = 620, -- studs from the camera at which the light version takes over, and at which she is drawn whole again
 	SailStep = 0.012, BreathStep = 0.03, -- the smallest change of a sail that is drawn
@@ -334,7 +335,7 @@ function ShipView.new(id: number, hullId: string): any
 	model.Parent = folder
 	return setmetatable({
 		id = id, hull = hullId, model = model, parts = parts, rel = rel, frames = table.create(#parts), sails = sails, sprayAt = 0, dips = {} :: { Vector3 },
-		spars = spars, loose = loose, mast = nil :: any, bare = #parts, glass = {}, small = {}, isNear = true, bow = nil :: any, deep = false, darkAt = 0, lit = false, dyed = {}, cloth = cloth, hiding = hiding, cleared = false, planked = 0, holed = 0, turning = turning, stays = stays, nets = nets, swing = { angle = 0, speed = 0, at = 0 }, distant = nil :: any, isFar = false,
+		spars = spars, loose = loose, mast = nil :: any, bare = #parts, glass = {}, small = {}, gear = nil :: any, isNear = true, bow = nil :: any, deep = false, darkAt = 0, lit = false, dyed = {}, cloth = cloth, hiding = hiding, cleared = false, planked = 0, holed = 0, turning = turning, stays = stays, nets = nets, swing = { angle = 0, speed = 0, at = 0 }, distant = nil :: any, isFar = false,
 	}, ShipView)
 end
 
@@ -369,6 +370,11 @@ function ShipView.fit(self: any, ids: { string })
 	table.clear(self.dyed)
 	table.clear(self.glass)
 	table.clear(self.small)
+	local was = self.gear and table.find(self.stays, self.gear)
+	if was then
+		table.remove(self.stays, was)
+	end
+	self.gear = nil
 	self.bow, self.darkAt = nil, -1
 	self.isNear = true
 	local meshes = ReplicatedStorage:FindFirstChild("ShipMeshes")
@@ -396,7 +402,14 @@ function ShipView.fit(self: any, ids: { string })
 				table.insert(self.rel, p.CFrame)
 				if id:sub(1, 5) == "Work_" then
 					p.CastShadow = false
-					table.insert(self.small, p)
+					local work, step = id:match("^Work_(%a+)(%d)$")
+					if step ~= "3" and not CFG.FarWorks[work] then
+						table.insert(self.small, p)
+					elseif id == "Work_RunningGear3" then -- it hangs from her mast and goes with it
+						self.gear = p
+						p.Transparency = self.mast and 1 or 0
+						table.insert(self.stays, p)
+					end
 				end
 				if tail == "Light" then
 					table.insert(self.glass, p)
@@ -749,7 +762,7 @@ local function swingNet(self: any, cf: CFrame, now: number)
 	end
 end
 
--- Buckets, hooks and coils: too small to see from another ship's far side, so they cost nothing there.
+-- Coils, racks and first hooks: too small to see from another ship's far side, so they cost nothing there.
 local function smallWorks(self: any, distance: number)
 	local near = quality > 0 and distance < (self.isNear and CFG.Near or CFG.NearBack)
 	if near ~= self.isNear then

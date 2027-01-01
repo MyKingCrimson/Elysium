@@ -123,6 +123,9 @@ module.exports={
  E.wet_deepmaw={...go('one_deepmaw',[-250,84,-345,50],[30,0],30,[2.506,87.4,-15992,949],STORM,{fov:57,lead:3.4}),long:9.5};
  // three fitted ships as one meets them in a fight
  E.fight_whiteoak={...E.one_whiteoak,...STORM,rough:undefined,storm:0,o:{...STORM.o,haze:[40,700]},helm:[-225,38,-70,27],at:[75,0],fov:50,ship:{...E.one_whiteoak.ship,v:22},long:5};E.fight_whiteoak.dress={...E.fight_whiteoak.dress,fit:['SilentTusk','WaveBoard','WhirlKeel'],others:[{model:'cog',at:[90,0,190],yaw:.25,roll:.05,fit:['ShoreShellPlating','BoardingBridge']},{model:'ironside',at:[-225,-33,60],yaw:-.5,roll:-.04,pitch:.03,fit:['StandingTooth','CoilKeel','BoardingBridge']}]};
+ // new, and after many voyages: the same ship from the same place, as one meets them in a fight
+ const ALL=['Caulking','StemBands','BoltRacks','TakenBoards','RunningGear','DeckLamps','LashedBarrels','Grapnels','StormLines','SandBuckets'].flatMap(w=>[1,2,3].map(n=>'Work_'+w+n));
+ for(const [k,d,up,m] of [['cutter',135,20,[2.899,78.8,-15826,1550]],['cog',150,24,[2.506,49,-14992,1686]],['longship',150,22,[3.292,48.2,-15043,1821]],['jaeger',260,40,[2.899,78.8,-15826,1550]]])for(const [n,fit] of [['new',[]],['old',ALL]]){const q=n+'_'+k;E[q]=go('one_'+k,[d*.28,up,-d*.95,up*1.25],[0,0],14,m,{...STORM,grey:0,o:{...STORM.o,haze:[40,d*5.5]}},{fov:50});E[q].dress={...E[q].dress,fit}}
  // the same from the captain's own place (ShipCamera)
  E.wet_wheel=go('see_longship',E.see_longship.helm,E.see_longship.at,24,[3.292,48.2,-15043,1821],{...STORM,az:75,el:44},{fov:70});E.wet_wheel.stick=.75;
  // the same seas from the wheel of each great hull
