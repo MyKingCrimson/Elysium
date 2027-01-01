@@ -163,6 +163,7 @@ local function band(cut: any)
 				local f = math.clamp((want - along[at]) / math.max(along[at + 1] - along[at], 1e-4), 0, 1)
 				local b0, b3 = math.max(1, at - 1), math.min(n, at + 2)
 				frames[k + 1] = { tip = flow(tips[b0], tips[at], tips[at + 1], tips[b3], f), inside = flow(insides[b0], insides[at], insides[at + 1], insides[b3], f) }
+				if cut.move then frames[k + 1] = { tip = cut.move * frames[k + 1].tip, inside = cut.move * frames[k + 1].inside } end -- a swing that stays can be carried elsewhere
 				s0s[k + 1] = want
 			end
 			-- a blade that swings back before it cuts makes a sharp corner: the band begins after it
@@ -306,12 +307,46 @@ local function room(attacker: Model?, at: Vector3, way: Vector3, long: number): 
 	return if to:Dot(way) > 0 and off.Magnitude < 2 then math.clamp(to:Dot(way) - 1, 0.3, long) else long
 end
 
--- Which side of the struck one the weapon is on, seen along `right`: -1 or 1, 0 when there is none to see. What a school leaves
--- hanging in a pause goes to the other side, so that the blow that comes can be read.
-local function armed(attacker: Model?, at: Vector3, right: Vector3): number
+-- Which side of the struck one the weapon and the one who holds it are on, seen along `right`: -1 or 1, 0 when there is none to see.
+-- What a school leaves hanging in a pause goes to the other side, so that the blow that comes can be read. was: the answer before; it
+-- changes only when they are clearly on the other side.
+local function armed(attacker: Model?, at: Vector3, right: Vector3, was: number?): number
 	local tip = if attacker then attacker:FindFirstChild("TrailTip", true) else nil
-	if not tip or not tip:IsA("Attachment") then return 0 end
-	return if (tip.WorldPosition - at):Dot(right) < 0 then -1 else 1
+	local root = if attacker then kit.rootOf(attacker) else nil
+	if not tip or not tip:IsA("Attachment") or not root then return 0 end
+	local off = ((tip.WorldPosition + (tip.Parent :: BasePart).CFrame.Position + root.Position) / 3 - at):Dot(right)
+	if was and was ~= 0 and math.abs(off) < 0.5 then return was end
+	return if off < 0 then -1 else 1
+end
+
+-- How much of something at p may be seen where it stands before `behind`, as this player sees them: 0 within `near` studs of it on the screen.
+local function before(V: any, behind: Vector3, p: Vector3, near: number): number
+	local camera = workspace.CurrentCamera
+	if not camera then return 1 end
+	local eye = camera.CFrame.Position
+	local sight = behind - eye
+	local f = (p - eye):Dot(sight) / math.max(sight:Dot(sight), 1e-3)
+	if f > 1.06 or f < 0.05 then return 1 end
+	local off = ((p - eye) / f - sight).Magnitude
+	return math.clamp((off - near) / V.Soft, 0, 1)
+end
+
+-- The same for the one who strikes, both hands and the raised weapon, so that the next blow can be read. V = { Sight, Near, Soft, Weapon }
+local function reads(V: any, attacker: Model?): (p: Vector3) -> number
+	local tip = if attacker then attacker:FindFirstChild("TrailTip", true) else nil
+	local striker = if attacker then kit.rootOf(attacker) else nil
+	return function(p: Vector3): number
+		if not striker then return 1 end
+		local left = before(V, striker.Position + UP * 0.9, p, V.Sight)
+		if left > 0 then left *= before(V, striker.Position - UP * 0.6, p, V.Sight) end
+		if left > 0 and tip and tip:IsA("Attachment") then
+			local a, b = tip.WorldPosition, (tip.Parent :: BasePart).CFrame.Position
+			for _, k in V.Weapon do
+				if left > 0 then left *= before(V, a:Lerp(b, k), p, V.Near) end
+			end
+		end
+		return left
+	end
 end
 
 -- The contact itself: a lens of light along the cut, whole for two frames, then it closes to a line.
@@ -482,6 +517,7 @@ StrikeHeavy.waver, StrikeHeavy.pull, StrikeHeavy.buckle, StrikeHeavy.letGo = wav
 StrikeHeavy.lerp, StrikeHeavy.between, StrikeHeavy.unit, StrikeHeavy.around, StrikeHeavy.aside = lerp, between, unit, around, aside
 StrikeHeavy.onGround, StrikeHeavy.limbOf, StrikeHeavy.shed, StrikeHeavy.sprinkle = onGround, limbOf, shed, sprinkle
 StrikeHeavy.after, StrikeHeavy.gash, StrikeHeavy.room, StrikeHeavy.armed, StrikeHeavy.aged = after, gash, room, armed, aged
+StrikeHeavy.before, StrikeHeavy.reads = before, reads
 StrikeHeavy.band, StrikeHeavy.feed, StrikeHeavy.cutOf = band, feed, cutOf
 StrikeHeavy.shades, StrikeHeavy.grade, StrikeHeavy.share = shades, grade, share
 

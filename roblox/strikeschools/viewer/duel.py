@@ -24,7 +24,7 @@ if o.orbit: # everything turns about the struck one between two hits; the world 
             for j in range(0, len(F) - 6, 7):
                 F[j], F[j + 2] = spot(F[j], F[j + 2]); w, x, y, z = F[j + 3:j + 7]; F[j + 3:j + 7] = [hc * w - hs * y, hc * x + hs * z, hc * y + hs * w, hc * z - hs * x]
         c = D['cams'][i]; c[0], c[2] = spot(c[0], c[2]); c[3] += t
-BLADE = {'Greatsword': (.8, 5.1), 'Katana': (.35, 3.62), 'Sword': (.35, 3.45), 'Dagger': (.3, 1.6)}[re.sub('(Chain|Heavy|Crit)$', '', o.weapon)]
+BLADE = {'Greatsword': (.8, 5.1), 'Katana': (.35, 3.62), 'Sword': (.35, 3.45), 'Dagger': (.3, 1.6), 'Spear': (3.8, 5.05), 'Rapier': (.35, 3.98), 'Longsword': (.5, 4.14), 'Mace': (1.3, 2.55), 'Sabre': (.35, 3.42), 'Greataxe': (.86, 3.45), 'Bo': (.96, 3.2)}[re.sub('(Chain|Heavy|Crit)$', '', o.weapon)]
 def source(name):
     text, n = read(SRC, name + '.lua'), iter(range(900000001, 900000099))
     return re.sub(r'(\t\w+ = )0(, -- \[\w+\.png\])', lambda m: m[1] + str(next(n)) + m[2], text) if name == 'StrikeData' else text
@@ -32,6 +32,7 @@ def quote(s):
     n = 1
     while ']' + '=' * n + ']' in s: n += 1
     return '[%s[\n%s]%s]' % ('=' * n, s, '=' * n)
+BUTT = {'Spear': (0, -3.5), 'Bo': (0, -3.2)}.get(re.sub('(Chain|Heavy|Crit)$', '', o.weapon)) # the other end, for the blows that strike with it
 outs = os.path.join(RB, 'models', 'strikefx', 'out')
 skins = json.load(open(os.path.join(outs, 'blood', 'splashes.json'))); skins.update(json.load(open(os.path.join(outs, 'combo', 'sheet.json'))))
 # swings: where the trail is on (1-based frames), the hit in it
@@ -43,7 +44,8 @@ swings = []
 for g in groups:
     hit = [h for h in D['hits'] if g[0] <= h[0] <= g[-1] + 9]
     kind = hit[0][1] if hit else 'light'; wide, life = {'light': (.55, .11), 'heavy': (1, .22)}[kind]
-    swings.append('{from=%d,to=%d,hit=%d,kind="%s",life=%g,width=%g}' % (g[0], g[-1], hit[0][0] if hit else -1, kind, life, wide))
+    src = D.get('src', [None] * 9)[[h[0] for h in D['hits']].index(hit[0][0])] if hit else None; base, tip = BUTT if src == 'Butt' else BLADE
+    swings.append('{from=%d,to=%d,hit=%d,kind="%s",life=%g,width=%g,base=%g,tip=%g}' % (g[0], g[-1], hit[0][0] if hit else -1, kind, life, wide, base, tip))
 lst = lambda rows: '{%s}' % ',\n'.join('{%s}' % ','.join('%g' % v for v in r) for r in rows)
 # the hit-stop holds the blade: the move's own clock stands still there
 clock, x = [], 0
@@ -59,7 +61,7 @@ function W.frame() return CLOCK_[W.now] end
 function W.at(_, f) local a = rows[math.clamp(math.floor(f), 0, #rows)] local b = rows[math.clamp(math.ceil(f), 0, #rows)] or a
  local p, u = pose(a) local q, v = pose(b) local k = f %% 1 local at, up = p:Lerp(q, k), u
  local d = math.clamp(u:Dot(v), -1, 1) local th = math.acos(d) if th > 1e-3 and th < 3.1 then up = u * (math.sin((1 - k) * th) / math.sin(th)) + v * (math.sin(k * th) / math.sin(th)) end
- local s = W.swing and W.swing.width or 1 return at + up * (TIP + (BASE - TIP) * s), at + up * TIP end
+ local s, tip, base = 1, TIP, BASE if W.swing then s, tip, base = W.swing.width, W.swing.tip, W.swing.base end return at + up * (tip + (base - tip) * s), at + up * tip end
 function W.clip() local s = W.swing if not s then return nil, 0, 0 end return s, CLOCK_[s.from], CLOCK_[s.to] end
 return W''' % (lst(FLATME), ','.join(map(str, clock)), BLADE[1], BLADE[0])
 TOUCH = 'local W = { sent = {} } function W.send(kind, p, o) local s = { kind = kind, p = p, size = o and o.Size or 1, n = #W.sent } table.insert(W.sent, s) return s end function W.reach() return 0 end function W.field() return 0 end return W'

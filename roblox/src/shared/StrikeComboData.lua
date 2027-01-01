@@ -10,6 +10,9 @@ local DEEP = S.StormLight:Lerp(Theme.Color.Bg, 0.72) -- the dark violet of a sto
 local DUST = Theme.Color.Fog:Lerp(S.Cut, 0.7)
 local WHITE = Color3.new(1, 1, 1) -- a picture in its own colours
 local SOOT = Theme.Color.Fog:Lerp(Theme.Color.Bg, 0.72)
+-- In a pause nothing stands before the one who strikes or the weapon they raise: studs on the screen round the body, round the weapon, over which it comes back; where
+-- along the weapon is looked (tip 0, hand 1); seconds after the hit it gives way; what is left of a mark
+local READS = { Sight = 1.3, Near = 0.6, Soft = 0.8, Weapon = { 0, 0.35, 0.7, 1, 1.25 }, Calm = 0.2, Least = 0.08 }
 local BigFrom = 0.75 -- strength from which a hit is a power move (heavy, skill, finisher): the school shows its last act
 
 return {
@@ -154,6 +157,7 @@ return {
 
 	-- Holy as a heavy strike (owner, Dec 30: chains from the heavens, no gore): StrikeHoly draws it. Pairs { day, night }.
 	holyHeavy = {
+		Reads = READS,
 		Name = "Holy", Element = "HolyHeavy", OwnHit = true, NoSparks = true, NoDust = true, BigFrom = BigFrom,
 		Needs = { "HolyChain", "HolyCuff", "HolyShaft", "HolyFall", "HolyPool", "HolyBand" },
 		Fits = { "Wake.Layers.Wide", "Chain.Wide", "Fall.Layers.Wide", "Pool.Size" }, -- what follows the size of the weapon (Schools.WeaponSize)
@@ -167,7 +171,7 @@ return {
 		},
 		Chain = {
 			Tint = WHITE, Emission = { 0.05, 0.3 }, Bright = { 1, 1.1 }, Wide = 0.85, Picture = 3.4, High = 30, -- studs: its width, one picture of four links, how far up it hangs
-			Calm = 0.2, Over = Vector3.new(11, 0, -7), Falls = 0.07, Shuts = 0.06, Trembles = 0.12, Leaves = 0.2, Cuff = { 0.8, 1.45 }, Most = { [0] = 4, 4, 5, 5 }, -- seconds: down from the sky, the shackle shuts, it shakes; it is gone; its length and width
+			Calm = 0.2, Changes = 9, Sees = { 0.3, 0.5, 0.65, 0.8, 0.9, 1 }, Over = Vector3.new(11, 0, -7), Falls = 0.07, Shuts = 0.06, Trembles = 0.12, Leaves = 0.2, Cuff = { 0.8, 1.45 }, Most = { [0] = 4, 4, 5, 5 }, -- seconds: down from the sky, the shackle shuts, it shakes; it is gone; its length and width
 			-- which limb, which way the last blow drags it (right, up, forward of the one who is hit), where from in the sky, the joints it drags (WeaponAnims' angles), how far along the limb
 			Holds = {
 				{ Limb = "RightLowerArm", Out = Vector3.new(15, 8, 1), Sky = Vector3.new(4, 0, -5), Pose = { RS = { 0, 0, 112 }, RE = { 0, 0, 0 }, RW = { 0, 0, 0 } }, At = -0.3 },
@@ -383,8 +387,8 @@ return {
 		},
 		Stand = { Most = 4, Least = 0.1, Calm = 0.06, Sight = 1.9, Near = 0.9, Soft = 1.2, Weapon = { 0, 0.5, 1, 1.5 } }, -- swings that stay at once; seconds after the hit they give way; studs on the screen round the two who fight, and round the raised weapon (Weapon = where along it, tip 0, its middle 1, the hand 1.5)
 		Lines = { Gap = 0.74, Over = 6.1, First = 7, Z = 0.75, Chest = { [0] = 1, 3, 3, 3 }, Limbs = { [0] = 3, 6, 11, 11 }, Swings = 0.16, Pitch = 62, Rings = 0.14, Blurs = { 0.07, 0.3 }, Stays = 0.5, Leaves = 0.4, Fades = 0.4 }, -- studs between two, the point above them they are measured from, the first one's number; limbs; how far they swing (in gaps), how fast, for how long; seconds they stay
-		Twin = { Count = { [0] = 0, 1, 2, 3 }, Ruled = { [0] = 0, 0, 3, 7 }, Parts = 48, Near = { 1.8, 3 }, Own = 0.35, Sight = 1.7, Every = 1 / 61, Most = 40, After = 0.1, Waits = 0.4, Gives = 1.5, Pale = S.Wish, Dark = S.WishDim, Night = 0.5 }, -- copies of the one who strikes, limbs with lines on them; studs they must have left that place; how much of a copy the struck one sees; seconds between two pictures of the swing, how many, how long after it; until a swing that hit nobody is given up
-		Back = { Waits = 0.9, Draws = 0.45, Left = 0.06, Strikes = 0.22, Wider = 1.5, Turns = 48, Steps = 1.3, Goes = 0.2 }, -- seconds they hold their breath, draw back in it, how much of their swing is left then; the blow made again, how much broader, degrees they turn back first, studs they step into it; until they are gone
+		Twin = { Count = { [0] = 0, 1, 2, 3 }, Ruled = { [0] = 0, 0, 3, 7 }, Parts = 48, Near = { 1.8, 3 }, Own = 0.35, Sight = 1.7, Before = 2.6, Every = 1 / 61, Most = 40, After = 0.1, Waits = 0.4, Gives = 1.5, Pale = S.Wish, Dark = S.WishDim, Night = 0.5 }, -- copies of the one who strikes, limbs with lines on them; studs they must have left that place; how much of a copy the struck one sees; seconds between two pictures of the swing, how many, how long after it; until a swing that hit nobody is given up
+		Back = { Waits = 0.9, Draws = 0.45, Left = 0.06, Strikes = 0.22, Wider = 1.5, Turns = 48, Steps = 1.3, Goes = 0.2, Clear = 4.5, Aside = { 64, -64, 130 }, Parts = 0.35, Room = 4.8 }, -- seconds they hold their breath, draw back in it, how much of their swing is left then; the blow made again, how much broader, degrees they turn back first, studs they step into it; until they are gone; nearer than this to the one who strikes (studs) they step aside, by so many degrees round the struck one, in so many seconds, and at least so far from them (studs)
 		Slips = { Most = { [0] = 0, 24, 52, 72 } },
 		Known = { Limbs = { [0] = 0, 4, 7, 11 }, Opens = 0.04, Holds = 0.09, Closes = 0.11, Turn = 105, Front = 150, Thick = 0.07, Pale = 0.5, Dark = 0.97 },
 		Seen = { Copies = { [0] = 0, 2, 3, 3 }, Far = 2.6, Out = 0.06, Holds = 0.1, Back = 0.08, Faces = 1.5, Lies = 0.04 }, -- whole people who step out (with their own body: one to every side), studs; seconds; the faces that stay
@@ -397,6 +401,7 @@ return {
 
 	-- Ash (owner, Dec 30: it should drain your colour and your will to live, never look like flour). StrikeAsh draws it.
 	ashHeavy = {
+		Reads = READS,
 		Name = "Ash", Element = "AshHeavy", OwnHit = true, NoSparks = true, NoDust = true, BigFrom = BigFrom,
 		Needs = { "AshInk", "AshFlake", "AshGround", "AshBand" },
 		Fits = { "Wake.Layers.Wide", "Drain.Long", "Seep.Long", "Shadow.Size", "Ground.Size" }, -- what follows the size of the weapon (Schools.WeaponSize)
@@ -456,6 +461,7 @@ return {
 
 	-- The storm as a heavy strike (owner, Dec 30: "the strikes need heavy vfx work"): StrikeStorm draws it.
 	stormHeavy = {
+		Reads = READS,
 		Name = "Storm", Element = "StormHeavy", OwnHit = true, NoSparks = true, NoDust = true, BigFrom = BigFrom,
 		Needs = { "StormBoltA", "StormBoltB", "StormBoltC", "StormArcA", "StormMark", "StormCutCloud", "StormCutVeins", "StormScorch", "StormChar", "StormRing", "StormBurst", "StormSmoke" },
 		Fits = { "Wake.Layers.Wide", "Mark.Off", "Mark.Long", "Bolt.Layers.Wide", "Sign.Size", "Arms.Long", "Gash.Long", "Pool.Size", "RingWide" }, -- what follows the size of the weapon (Schools.WeaponSize)
@@ -477,7 +483,7 @@ return {
 		},
 		Tendrils = { First = 1.5, Apart = { 1.3, 2.4 }, Count = { [0] = 0, 2, 3, 4 }, Long = { 1.8, 3.2 }, Wide = 0.8, Life = { 0.14, 0.24 } },
 		-- the splinter a light hit leaves hanging: where round them (right or left, up, away), one more with every hit, three at most
-		Mark = { Ways = { { 1, 0.62, 0.3 }, { -1, 0.72, 0.3 }, { 0, 1.6, 0.3 } }, Free = { { 1.1, 0.5, 0.35 }, { 0.62, 1.25, 0.35 }, { 0.05, 1.7, 0.35 } }, Calm = 0.2, Drifts = 11, Off = 3.3, Long = 4, Slim = 0.3333, Flies = 0.14, Tie = 0.38, Settles = 0.25, Flare = 2.6, Bright = 1.5, Alpha = 0.12, Shade = 1.3, ShadeAlpha = 0.15, Fades = 0.3, OneByOne = 0.16, Sparks = 0.35, Bursts = 0.12 },
+		Mark = { Ways = { { 1, 0.62, 0.3 }, { -1, 0.72, 0.3 }, { 0, 1.6, 0.3 } }, Free = { { 1.1, 0.5, 0.35 }, { 0.95, 1.15, 0.35 }, { 0.6, 1.75, 0.35 } }, Calm = 0.2, Drifts = 11, Off = 3.3, Long = 4, Slim = 0.3333, Flies = 0.14, Tie = 0.38, Settles = 0.25, Flare = 2.6, Bright = 1.5, Alpha = 0.12, Shade = 1.3, ShadeAlpha = 0.15, Fades = 0.3, OneByOne = 0.16, Sparks = 0.35, Bursts = 0.12 },
 		HitSize = { 0.75, 0.9, 1.15 },
 		ShadeTint = DEEP,
 		-- the hit

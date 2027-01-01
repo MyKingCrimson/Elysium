@@ -211,8 +211,8 @@ for f, F in OPT.me do
 		local share = s.width
 		if f >= s.from - 1 and f <= s.to + 1 then
 			local c = pose(F, 16)
-			at.TrailTip = c * vec(0, OPT.tip, 0)
-			at.TrailBase = c * vec(0, OPT.tip + (OPT.base - OPT.tip) * share, 0)
+			at.TrailTip = c * vec(0, s.tip, 0)
+			at.TrailBase = c * vec(0, s.tip + (s.base - s.tip) * share, 0)
 		end
 		if f == s.from then
 			WAY.swing = s

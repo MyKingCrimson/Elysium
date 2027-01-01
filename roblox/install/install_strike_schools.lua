@@ -108,6 +108,9 @@ local DEEP = S.StormLight:Lerp(Theme.Color.Bg, 0.72) -- the dark violet of a sto
 local DUST = Theme.Color.Fog:Lerp(S.Cut, 0.7)
 local WHITE = Color3.new(1, 1, 1) -- a picture in its own colours
 local SOOT = Theme.Color.Fog:Lerp(Theme.Color.Bg, 0.72)
+-- In a pause nothing stands before the one who strikes or the weapon they raise: studs on the screen round the body, round the weapon, over which it comes back; where
+-- along the weapon is looked (tip 0, hand 1); seconds after the hit it gives way; what is left of a mark
+local READS = { Sight = 1.3, Near = 0.6, Soft = 0.8, Weapon = { 0, 0.35, 0.7, 1, 1.25 }, Calm = 0.2, Least = 0.08 }
 local BigFrom = 0.75 -- strength from which a hit is a power move (heavy, skill, finisher): the school shows its last act
 
 return {
@@ -252,6 +255,7 @@ return {
 
 	-- Holy as a heavy strike (owner, Dec 30: chains from the heavens, no gore): StrikeHoly draws it. Pairs { day, night }.
 	holyHeavy = {
+		Reads = READS,
 		Name = "Holy", Element = "HolyHeavy", OwnHit = true, NoSparks = true, NoDust = true, BigFrom = BigFrom,
 		Needs = { "HolyChain", "HolyCuff", "HolyShaft", "HolyFall", "HolyPool", "HolyBand" },
 		Fits = { "Wake.Layers.Wide", "Chain.Wide", "Fall.Layers.Wide", "Pool.Size" }, -- what follows the size of the weapon (Schools.WeaponSize)
@@ -265,7 +269,7 @@ return {
 		},
 		Chain = {
 			Tint = WHITE, Emission = { 0.05, 0.3 }, Bright = { 1, 1.1 }, Wide = 0.85, Picture = 3.4, High = 30, -- studs: its width, one picture of four links, how far up it hangs
-			Calm = 0.2, Over = Vector3.new(11, 0, -7), Falls = 0.07, Shuts = 0.06, Trembles = 0.12, Leaves = 0.2, Cuff = { 0.8, 1.45 }, Most = { [0] = 4, 4, 5, 5 }, -- seconds: down from the sky, the shackle shuts, it shakes; it is gone; its length and width
+			Calm = 0.2, Changes = 9, Sees = { 0.3, 0.5, 0.65, 0.8, 0.9, 1 }, Over = Vector3.new(11, 0, -7), Falls = 0.07, Shuts = 0.06, Trembles = 0.12, Leaves = 0.2, Cuff = { 0.8, 1.45 }, Most = { [0] = 4, 4, 5, 5 }, -- seconds: down from the sky, the shackle shuts, it shakes; it is gone; its length and width
 			-- which limb, which way the last blow drags it (right, up, forward of the one who is hit), where from in the sky, the joints it drags (WeaponAnims' angles), how far along the limb
 			Holds = {
 				{ Limb = "RightLowerArm", Out = Vector3.new(15, 8, 1), Sky = Vector3.new(4, 0, -5), Pose = { RS = { 0, 0, 112 }, RE = { 0, 0, 0 }, RW = { 0, 0, 0 } }, At = -0.3 },
@@ -481,8 +485,8 @@ return {
 		},
 		Stand = { Most = 4, Least = 0.1, Calm = 0.06, Sight = 1.9, Near = 0.9, Soft = 1.2, Weapon = { 0, 0.5, 1, 1.5 } }, -- swings that stay at once; seconds after the hit they give way; studs on the screen round the two who fight, and round the raised weapon (Weapon = where along it, tip 0, its middle 1, the hand 1.5)
 		Lines = { Gap = 0.74, Over = 6.1, First = 7, Z = 0.75, Chest = { [0] = 1, 3, 3, 3 }, Limbs = { [0] = 3, 6, 11, 11 }, Swings = 0.16, Pitch = 62, Rings = 0.14, Blurs = { 0.07, 0.3 }, Stays = 0.5, Leaves = 0.4, Fades = 0.4 }, -- studs between two, the point above them they are measured from, the first one's number; limbs; how far they swing (in gaps), how fast, for how long; seconds they stay
-		Twin = { Count = { [0] = 0, 1, 2, 3 }, Ruled = { [0] = 0, 0, 3, 7 }, Parts = 48, Near = { 1.8, 3 }, Own = 0.35, Sight = 1.7, Every = 1 / 61, Most = 40, After = 0.1, Waits = 0.4, Gives = 1.5, Pale = S.Wish, Dark = S.WishDim, Night = 0.5 }, -- copies of the one who strikes, limbs with lines on them; studs they must have left that place; how much of a copy the struck one sees; seconds between two pictures of the swing, how many, how long after it; until a swing that hit nobody is given up
-		Back = { Waits = 0.9, Draws = 0.45, Left = 0.06, Strikes = 0.22, Wider = 1.5, Turns = 48, Steps = 1.3, Goes = 0.2 }, -- seconds they hold their breath, draw back in it, how much of their swing is left then; the blow made again, how much broader, degrees they turn back first, studs they step into it; until they are gone
+		Twin = { Count = { [0] = 0, 1, 2, 3 }, Ruled = { [0] = 0, 0, 3, 7 }, Parts = 48, Near = { 1.8, 3 }, Own = 0.35, Sight = 1.7, Before = 2.6, Every = 1 / 61, Most = 40, After = 0.1, Waits = 0.4, Gives = 1.5, Pale = S.Wish, Dark = S.WishDim, Night = 0.5 }, -- copies of the one who strikes, limbs with lines on them; studs they must have left that place; how much of a copy the struck one sees; seconds between two pictures of the swing, how many, how long after it; until a swing that hit nobody is given up
+		Back = { Waits = 0.9, Draws = 0.45, Left = 0.06, Strikes = 0.22, Wider = 1.5, Turns = 48, Steps = 1.3, Goes = 0.2, Clear = 4.5, Aside = { 64, -64, 130 }, Parts = 0.35, Room = 4.8 }, -- seconds they hold their breath, draw back in it, how much of their swing is left then; the blow made again, how much broader, degrees they turn back first, studs they step into it; until they are gone; nearer than this to the one who strikes (studs) they step aside, by so many degrees round the struck one, in so many seconds, and at least so far from them (studs)
 		Slips = { Most = { [0] = 0, 24, 52, 72 } },
 		Known = { Limbs = { [0] = 0, 4, 7, 11 }, Opens = 0.04, Holds = 0.09, Closes = 0.11, Turn = 105, Front = 150, Thick = 0.07, Pale = 0.5, Dark = 0.97 },
 		Seen = { Copies = { [0] = 0, 2, 3, 3 }, Far = 2.6, Out = 0.06, Holds = 0.1, Back = 0.08, Faces = 1.5, Lies = 0.04 }, -- whole people who step out (with their own body: one to every side), studs; seconds; the faces that stay
@@ -495,6 +499,7 @@ return {
 
 	-- Ash (owner, Dec 30: it should drain your colour and your will to live, never look like flour). StrikeAsh draws it.
 	ashHeavy = {
+		Reads = READS,
 		Name = "Ash", Element = "AshHeavy", OwnHit = true, NoSparks = true, NoDust = true, BigFrom = BigFrom,
 		Needs = { "AshInk", "AshFlake", "AshGround", "AshBand" },
 		Fits = { "Wake.Layers.Wide", "Drain.Long", "Seep.Long", "Shadow.Size", "Ground.Size" }, -- what follows the size of the weapon (Schools.WeaponSize)
@@ -554,6 +559,7 @@ return {
 
 	-- The storm as a heavy strike (owner, Dec 30: "the strikes need heavy vfx work"): StrikeStorm draws it.
 	stormHeavy = {
+		Reads = READS,
 		Name = "Storm", Element = "StormHeavy", OwnHit = true, NoSparks = true, NoDust = true, BigFrom = BigFrom,
 		Needs = { "StormBoltA", "StormBoltB", "StormBoltC", "StormArcA", "StormMark", "StormCutCloud", "StormCutVeins", "StormScorch", "StormChar", "StormRing", "StormBurst", "StormSmoke" },
 		Fits = { "Wake.Layers.Wide", "Mark.Off", "Mark.Long", "Bolt.Layers.Wide", "Sign.Size", "Arms.Long", "Gash.Long", "Pool.Size", "RingWide" }, -- what follows the size of the weapon (Schools.WeaponSize)
@@ -575,7 +581,7 @@ return {
 		},
 		Tendrils = { First = 1.5, Apart = { 1.3, 2.4 }, Count = { [0] = 0, 2, 3, 4 }, Long = { 1.8, 3.2 }, Wide = 0.8, Life = { 0.14, 0.24 } },
 		-- the splinter a light hit leaves hanging: where round them (right or left, up, away), one more with every hit, three at most
-		Mark = { Ways = { { 1, 0.62, 0.3 }, { -1, 0.72, 0.3 }, { 0, 1.6, 0.3 } }, Free = { { 1.1, 0.5, 0.35 }, { 0.62, 1.25, 0.35 }, { 0.05, 1.7, 0.35 } }, Calm = 0.2, Drifts = 11, Off = 3.3, Long = 4, Slim = 0.3333, Flies = 0.14, Tie = 0.38, Settles = 0.25, Flare = 2.6, Bright = 1.5, Alpha = 0.12, Shade = 1.3, ShadeAlpha = 0.15, Fades = 0.3, OneByOne = 0.16, Sparks = 0.35, Bursts = 0.12 },
+		Mark = { Ways = { { 1, 0.62, 0.3 }, { -1, 0.72, 0.3 }, { 0, 1.6, 0.3 } }, Free = { { 1.1, 0.5, 0.35 }, { 0.95, 1.15, 0.35 }, { 0.6, 1.75, 0.35 } }, Calm = 0.2, Drifts = 11, Off = 3.3, Long = 4, Slim = 0.3333, Flies = 0.14, Tie = 0.38, Settles = 0.25, Flare = 2.6, Bright = 1.5, Alpha = 0.12, Shade = 1.3, ShadeAlpha = 0.15, Fades = 0.3, OneByOne = 0.16, Sparks = 0.35, Bursts = 0.12 },
 		HitSize = { 0.75, 0.9, 1.15 },
 		ShadeTint = DEEP,
 		-- the hit
@@ -849,6 +855,7 @@ local function band(cut: any)
 				local f = math.clamp((want - along[at]) / math.max(along[at + 1] - along[at], 1e-4), 0, 1)
 				local b0, b3 = math.max(1, at - 1), math.min(n, at + 2)
 				frames[k + 1] = { tip = flow(tips[b0], tips[at], tips[at + 1], tips[b3], f), inside = flow(insides[b0], insides[at], insides[at + 1], insides[b3], f) }
+				if cut.move then frames[k + 1] = { tip = cut.move * frames[k + 1].tip, inside = cut.move * frames[k + 1].inside } end -- a swing that stays can be carried elsewhere
 				s0s[k + 1] = want
 			end
 			-- a blade that swings back before it cuts makes a sharp corner: the band begins after it
@@ -992,12 +999,46 @@ local function room(attacker: Model?, at: Vector3, way: Vector3, long: number): 
 	return if to:Dot(way) > 0 and off.Magnitude < 2 then math.clamp(to:Dot(way) - 1, 0.3, long) else long
 end
 
--- Which side of the struck one the weapon is on, seen along `right`: -1 or 1, 0 when there is none to see. What a school leaves
--- hanging in a pause goes to the other side, so that the blow that comes can be read.
-local function armed(attacker: Model?, at: Vector3, right: Vector3): number
+-- Which side of the struck one the weapon and the one who holds it are on, seen along `right`: -1 or 1, 0 when there is none to see.
+-- What a school leaves hanging in a pause goes to the other side, so that the blow that comes can be read. was: the answer before; it
+-- changes only when they are clearly on the other side.
+local function armed(attacker: Model?, at: Vector3, right: Vector3, was: number?): number
 	local tip = if attacker then attacker:FindFirstChild("TrailTip", true) else nil
-	if not tip or not tip:IsA("Attachment") then return 0 end
-	return if (tip.WorldPosition - at):Dot(right) < 0 then -1 else 1
+	local root = if attacker then kit.rootOf(attacker) else nil
+	if not tip or not tip:IsA("Attachment") or not root then return 0 end
+	local off = ((tip.WorldPosition + (tip.Parent :: BasePart).CFrame.Position + root.Position) / 3 - at):Dot(right)
+	if was and was ~= 0 and math.abs(off) < 0.5 then return was end
+	return if off < 0 then -1 else 1
+end
+
+-- How much of something at p may be seen where it stands before `behind`, as this player sees them: 0 within `near` studs of it on the screen.
+local function before(V: any, behind: Vector3, p: Vector3, near: number): number
+	local camera = workspace.CurrentCamera
+	if not camera then return 1 end
+	local eye = camera.CFrame.Position
+	local sight = behind - eye
+	local f = (p - eye):Dot(sight) / math.max(sight:Dot(sight), 1e-3)
+	if f > 1.06 or f < 0.05 then return 1 end
+	local off = ((p - eye) / f - sight).Magnitude
+	return math.clamp((off - near) / V.Soft, 0, 1)
+end
+
+-- The same for the one who strikes, both hands and the raised weapon, so that the next blow can be read. V = { Sight, Near, Soft, Weapon }
+local function reads(V: any, attacker: Model?): (p: Vector3) -> number
+	local tip = if attacker then attacker:FindFirstChild("TrailTip", true) else nil
+	local striker = if attacker then kit.rootOf(attacker) else nil
+	return function(p: Vector3): number
+		if not striker then return 1 end
+		local left = before(V, striker.Position + UP * 0.9, p, V.Sight)
+		if left > 0 then left *= before(V, striker.Position - UP * 0.6, p, V.Sight) end
+		if left > 0 and tip and tip:IsA("Attachment") then
+			local a, b = tip.WorldPosition, (tip.Parent :: BasePart).CFrame.Position
+			for _, k in V.Weapon do
+				if left > 0 then left *= before(V, a:Lerp(b, k), p, V.Near) end
+			end
+		end
+		return left
+	end
 end
 
 -- The contact itself: a lens of light along the cut, whole for two frames, then it closes to a line.
@@ -1168,6 +1209,7 @@ StrikeHeavy.waver, StrikeHeavy.pull, StrikeHeavy.buckle, StrikeHeavy.letGo = wav
 StrikeHeavy.lerp, StrikeHeavy.between, StrikeHeavy.unit, StrikeHeavy.around, StrikeHeavy.aside = lerp, between, unit, around, aside
 StrikeHeavy.onGround, StrikeHeavy.limbOf, StrikeHeavy.shed, StrikeHeavy.sprinkle = onGround, limbOf, shed, sprinkle
 StrikeHeavy.after, StrikeHeavy.gash, StrikeHeavy.room, StrikeHeavy.armed, StrikeHeavy.aged = after, gash, room, armed, aged
+StrikeHeavy.before, StrikeHeavy.reads = before, reads
 StrikeHeavy.band, StrikeHeavy.feed, StrikeHeavy.cutOf = band, feed, cutOf
 StrikeHeavy.shades, StrikeHeavy.grade, StrikeHeavy.share = shades, grade, share
 
@@ -1468,6 +1510,7 @@ local function hang(row: any, m: Mark, root: BasePart, info: HitInfo, cut: Vecto
 	local mine: Hung = { called = nil, off = off, last = root.Position, side = right * (spot[1] * m.side) }
 	m.hung[n] = mine
 	local wound = info.position - root.Position
+	local reads = StrikeHeavy.reads(row.Reads, info.attacker)
 	local tie = 0
 	local lean = unit(-right * (spot[1] * m.side) * 0.55 - UP, UP) -- its tail points down at them
 	local night = kit.isNight()
@@ -1486,7 +1529,7 @@ local function hang(row: any, m: Mark, root: BasePart, info: HitInfo, cut: Vecto
 				freed = 0
 			elseif not mine.called and not m.still then
 				-- between two strings it drifts to where no weapon is: that one is the thing to watch
-				if freed == 0 then freed = -StrikeHeavy.armed(info.attacker, mine.last, right) end
+				freed = -StrikeHeavy.armed(info.attacker, mine.last, right, -freed)
 				mine.off = mine.off:Lerp(right * (K.Free[n][1] * freed) + UP * K.Free[n][2] + ahead * K.Free[n][3], math.min(1, dt * K.Drifts))
 			end
 			local alpha, bright, size = K.Alpha * settled, lerp(K.Flare, K.Bright, settled), lerp(1.35, 1, settled)
@@ -1520,7 +1563,11 @@ local function hang(row: any, m: Mark, root: BasePart, info: HitInfo, cut: Vecto
 				long = size * (1 + 0.35 * pull)
 			end
 			local half = way * (K.Long * long / 2)
-			if t >= tie and not called then
+			-- where it still hangs before the one who strikes it is hardly there
+			local calm = if called or m.still then 0 else math.clamp((now - m.last - K.Calm) / 0.15, 0, 1)
+			local seen = if calm > 0 then lerp(1, lerp(row.Reads.Least, 1, math.min(reads(at - half * 0.8), reads(at), reads(at + half * 0.8))), calm) else 1
+			alpha = lerp(1, alpha, seen)
+			if t >= tie and not called and seen > 0.6 then
 				-- a thread back to the wound it came from, close at first, then now and then
 				tie = t + (if fly < 1 then 0.05 else K.Tie * lerp(0.7, 1.4, math.random()))
 				zap(row, function(): (Vector3?, Vector3?)
@@ -2772,7 +2819,7 @@ local FLAT = Vector3.new(1, 0, 1)
 
 type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean }
 type Chain = { hold: any, links: { any }, born: number, side: Vector3, shut: boolean, broken: boolean, at: Vector3 }
-type Mark = { target: Model, root: BasePart, chains: { Chain }, hits: number, last: number, foot: Vector3, normal: Vector3, away: Vector3, falls: number?, glow: number, gone: boolean, touch: any, attacker: Model?, free: number }
+type Mark = { target: Model, root: BasePart, chains: { Chain }, hits: number, last: number, foot: Vector3, normal: Vector3, away: Vector3, falls: number?, glow: number, gone: boolean, touch: any, attacker: Model?, free: number, lean: number, reads: (p: Vector3) -> number }
 
 local StrikeHeavy = require((script.Parent :: Instance):WaitForChild("StrikeHeavy")) :: any
 local lerp, unit, around = StrikeHeavy.lerp, StrikeHeavy.unit, StrikeHeavy.around
@@ -2824,7 +2871,7 @@ local function bind(row: any, m: Mark, count: number, along: Vector3)
 	end
 end
 
-local function moveChains(row: any, m: Mark, now: number)
+local function moveChains(row: any, m: Mark, now: number, dt: number)
 	local C, D, F = row.Chain, row.Doom, row.Fall
 	local blow = if m.falls then now - m.falls - D.Waits - F.Drops else -1 -- seconds since the light has struck
 	-- one hard jerk, then they go on pulling for as long as the shackles hold
@@ -2836,9 +2883,11 @@ local function moveChains(row: any, m: Mark, now: number)
 	-- between two strings no rope hangs before the weapon: one that is tied there runs up over their back to the other side
 	local calm = if m.falls then 0 else smooth((now - m.last - C.Calm) / 0.2)
 	if calm <= 0 then
-		m.free = 0
-	elseif m.free == 0 then
-		m.free = -StrikeHeavy.armed(m.attacker, m.root.Position, right)
+		m.free, m.lean = 0, 0
+	else
+		local new = m.free == 0
+		m.free = -StrikeHeavy.armed(m.attacker, m.root.Position, right, -m.free)
+		m.lean = if new then m.free else lerp(m.lean, m.free, math.min(1, dt * C.Changes))
 	end
 	for i, chain in m.chains do
 		local hold = chain.hold
@@ -2852,7 +2901,8 @@ local function moveChains(row: any, m: Mark, now: number)
 		if limb and limb:IsA("BasePart") and not chain.broken then chain.at = limb.CFrame:PointToWorldSpace(Vector3.new(0, hold.At, 0)) end
 		local at = chain.at
 		local sky: Vector3 = hold.Sky
-		if sky.X * m.free < 0 then sky = sky:Lerp(Vector3.new(C.Over.X * m.free, 0, C.Over.Z), calm) end
+		local over = -math.sign(sky.X) * m.lean
+		if over > 0 then sky = sky:Lerp(Vector3.new(-C.Over.X * math.sign(sky.X), 0, C.Over.Z), calm * over) end
 		local high = m.root.Position + right * sky.X + ahead * sky.Z + UP * C.High
 		local out = m.root.Position + (right * hold.Out.X + UP * hold.Out.Y + ahead * hold.Out.Z) * (1 + D.Further * strain)
 		-- its far end is torn from the sky to its own side
@@ -2889,7 +2939,12 @@ local function moveChains(row: any, m: Mark, now: number)
 			rope.beam.TextureLength = tiles
 			rope.beam:SetTextureOffset(-tiles % 1) -- the links stay where they are on the chain while it runs out
 			local far = math.max(0, free / C.Leaves) ^ 2
-			rope.beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, far), NumberSequenceKeypoint.new(1, far) })
+			local keys = { NumberSequenceKeypoint.new(0, 1) }
+			for _, k in C.Sees do
+				local seen = if calm > 0 then lerp(1, m.reads(a:Lerp(b, k)), calm) else 1
+				table.insert(keys, NumberSequenceKeypoint.new(k, 1 - (1 - far) * seen))
+			end
+			rope.beam.Transparency = NumberSequence.new(keys)
 			rope.beam.Enabled = true
 		end
 		-- the shackle flies open on the chain's end and snaps shut
@@ -3009,7 +3064,7 @@ StrikeHoly.element = {
 		if m and (m.falls or m.gone or ((m.foot - foot) * FLAT).Magnitude > row.Rejoin) then m = nil :: any end
 		if not m then
 			if not kit.claim(row) then return end
-			local made: Mark = { target = info.target, root = root, chains = {}, hits = 0, last = now, foot = foot, normal = normal, away = away, falls = nil, glow = 0, gone = false, touch = nil, attacker = info.attacker, free = 0 }
+			local made: Mark = { target = info.target, root = root, chains = {}, hits = 0, last = now, foot = foot, normal = normal, away = away, falls = nil, glow = 0, gone = false, touch = nil, attacker = info.attacker, free = 0, lean = 0, reads = StrikeHeavy.reads(row.Reads, info.attacker) }
 			m = made
 			marks[info.target] = made
 			local P = row.Pool
@@ -3019,10 +3074,10 @@ StrikeHoly.element = {
 				return math.max(0.1, made.glow)
 			end, function(t: number): number return P.Alpha + 0.06 * math.sin(t * 6) end)
 			kit.host.run({
-				step = function(t: number): boolean
+				step = function(t: number, dt: number): boolean
 					if not made.root:IsDescendantOf(workspace) then return false end
 					local over = if made.falls then made.falls + D.Waits + F.Drops + D.Holds + row.Chain.Leaves else made.last + row.Lasts
-					moveChains(row, made, t)
+					moveChains(row, made, t, dt)
 					return t < over
 				end,
 				done = function()
@@ -3041,7 +3096,7 @@ StrikeHoly.element = {
 		kit.burst(row, { "Glint" }, info.position, along, Vector3.zero, if big then 0.8 else 0.5, 1)
 		if big then
 			m.falls = now
-			m.away = away
+			m.away, m.foot, m.normal = away, foot, normal -- where they stand now: a heavy chain walks them along
 			local much = share(row, m.foot, info)
 			after(D.Waits - F.Hush, function()
 				if m.root:IsDescendantOf(workspace) then descend(row, m, info, much) end
@@ -4519,10 +4574,11 @@ local AWAY = CFrame.new(0, -500, 0)
 type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean }
 type Line = { limb: BasePart, link: any }
 type Twin = { model: Model, parts: { BasePart }, source: { BasePart }, whole: boolean, at: Vector3, record: { { CFrame } }, struck: number, shown: number, colour: number, lines: { Line } }
-type Stand = { cut: any, twin: Twin? }
+type Stand = { cut: any, twin: Twin?, foe: Vector3, aside: number? } -- where the struck one stood; degrees round them that it steps aside
 type Mark = { target: Model, root: BasePart, attacker: Model?, away: Vector3, hits: number, last: number, lines: { Line }, stands: { Stand }, wish: string?, ends: number?, plucked: number, copies: { Twin }, share: number, over: boolean, place: any? }
 
 local StrikeHeavy = require((script.Parent :: Instance):WaitForChild("StrikeHeavy")) :: any
+local before = StrikeHeavy.before
 local lerp, unit, after = StrikeHeavy.lerp, StrikeHeavy.unit, StrikeHeavy.after
 local shades, grade, share = StrikeHeavy.shades, StrikeHeavy.grade, StrikeHeavy.share
 
@@ -4702,7 +4758,8 @@ local function pose(row: any, twin: Twin, frame: number, shown: number, dark: nu
 		end
 		twin.shown, twin.colour = shown, dark
 	end
-	for _, line in twin.lines do rule(row, line, twin.at, nil, nil, swing, 1 - shown) end
+	local middle = if move then move * twin.at else twin.at
+	for _, line in twin.lines do rule(row, line, middle, nil, nil, swing, 1 - shown) end
 end
 
 -- Keeps every movement of the one who strikes, from the first moment of the swing until it is over, so that a copy can make it again.
@@ -5147,41 +5204,20 @@ function StrikeCorruption.wishOf(row: any, attacker: Model?): string
 	return if type(own) == "string" and table.find(row.Wishes, own) then own else row.Wishes[1]
 end
 
--- How much of something at p may be seen: little where it stands before one of the two who fight, as this player sees them.
-local function before(row: any, behind: Vector3?, p: Vector3, near: number): number
-	local camera = workspace.CurrentCamera
-	if not camera or not behind then return 1 end
-	local eye = camera.CFrame.Position
-	local sight = behind - eye
-	local f = (p - eye):Dot(sight) / math.max(sight:Dot(sight), 1e-3)
-	if f > 1.06 or f < 0.05 then return 1 end
-	local off = ((p - eye) / f - sight).Magnitude
-	return math.clamp((off - near) / row.Stand.Soft, 0, 1)
-end
-
 -- How much of a standing swing is left before the two who fight, their hands and the weapon that is raised again, so that the next blow can be read.
 local function veil(row: any, attacker: Model?, m: Mark): (p: Vector3) -> number
 	local V = row.Stand
-	local tip = if attacker then attacker:FindFirstChild("TrailTip", true) else nil
-	local striker = if attacker then kit.rootOf(attacker) else nil
+	local reads = StrikeHeavy.reads(V, attacker)
 	return function(p: Vector3): number
 		if m.ends then return 1 end
 		local clear = smooth((os.clock() - m.last - V.Calm) / 0.1)
 		if clear <= 0 then return 1 end
-		local left = before(row, m.root.Position + UP * 0.6, p, V.Sight)
-		if striker and left > 0 then
-			left *= before(row, striker.Position + UP * 0.9, p, V.Sight) * before(row, striker.Position - UP * 0.6, p, V.Sight)
-		end
-		if left > 0 and tip and tip:IsA("Attachment") then
-			local a, b = tip.WorldPosition, (tip.Parent :: BasePart).CFrame.Position
-			for _, k in V.Weapon do left *= before(row, a:Lerp(b, k), p, V.Near) end
-		end
-		return lerp(1, left, clear)
+		return lerp(1, before(V, m.root.Position + UP * 0.6, p, V.Sight) * reads(p), clear)
 	end
 end
 
 -- How a copy throws its whole body into the blow: turned back against the cut (back 0..1, below 0 = past it), then a step towards the struck one (step 0..1).
-local function wound(row: any, m: Mark, cut: any, twin: Twin, back: number, step: number): CFrame
+local function wound(row: any, foe: Vector3, cut: any, twin: Twin, back: number, step: number): CFrame
 	local B = row.Back
 	local tips = cut.tips
 	local first, last = tips[1], tips[#tips]
@@ -5190,8 +5226,28 @@ local function wound(row: any, m: Mark, cut: any, twin: Twin, back: number, step
 		local level = ((first - twin.at) * FLAT):Cross((last - twin.at) * FLAT).Y
 		turn = -math.sign(level) * math.rad(B.Turns) * back
 	end
-	local way = unit((m.root.Position - twin.at) * FLAT, Vector3.xAxis)
+	local way = unit((foe - twin.at) * FLAT, Vector3.xAxis)
 	return CFrame.new(twin.at + way * (B.Steps * step - 0.5 * math.max(0, back))) * CFrame.Angles(0, turn, 0) * CFrame.new(-twin.at)
+end
+
+-- Where the one who strikes still stands there, their copies step out to both sides of the struck one, and their swings with them: so they never cover each other, and every blow reaches.
+local function sides(row: any, m: Mark)
+	local from = if m.attacker then kit.rootOf(m.attacker) else nil
+	local n = 0
+	for _, stand in m.stands do
+		if not stand.twin then
+			if row.Twin.Count[kit.host.level()] > 0 then stand.cut.held = false end -- more swings than copies: these are let go
+		elseif from and ((from.Position - stand.twin.at) * FLAT).Magnitude < row.Back.Clear then
+			n += 1
+			stand.aside = row.Back.Aside[n]
+		end
+	end
+end
+
+local function steppedAside(m: Mark, stand: Stand, k: number, room: number): CFrame
+	local shift = (m.root.Position - stand.foe) * FLAT
+	local back = if stand.twin then (stand.twin.at - stand.foe) * FLAT else Vector3.zero
+	return CFrame.new(stand.foe + shift * k) * CFrame.Angles(0, math.rad(stand.aside or 0) * k, 0) * CFrame.new(unit(back, Vector3.zero) * (math.max(0, room - back.Magnitude) * k) - stand.foe)
 end
 
 local function attend(row: any, m: Mark)
@@ -5231,12 +5287,15 @@ local function attend(row: any, m: Mark)
 					local w = B.Waits + e -- since the last blow
 					dark = smooth(w / 0.3) * (1 - smooth(e / 0.05))
 					local drawn = smooth(w / B.Draws)
+					local out = if stand.aside then steppedAside(m, stand, smooth(w / B.Parts), B.Room) else nil
+					local foe = if out then stand.foe else m.root.Position
+					cut.move = out
 					if e < 0 then
 						-- they draw back, and their swing is reeled in onto the blade
 						cut.sweep = lerp(1, B.Left, drawn)
 						if twin then
 							frame = lerp(twin.struck, 1, drawn)
-							move = wound(row, m, cut, twin, drawn, 0)
+							move = wound(row, foe, cut, twin, drawn, 0)
 						end
 					else
 						-- and all of them strike, the whole blow from its beginning
@@ -5244,17 +5303,24 @@ local function attend(row: any, m: Mark)
 						cut.sweep, cut.trails, cut.wide = lerp(B.Left, 1, k), 0.8, lerp(1, B.Wider, k)
 						if twin then
 							frame = lerp(1, #twin.record, k)
-							move = wound(row, m, cut, twin, 1 - k * 1.5, k)
+							move = wound(row, foe, cut, twin, 1 - k * 1.5, k)
 						end
 						if e >= B.Strikes then cut.held = false end
 						gone = smooth((e - B.Strikes - 0.08) / B.Goes)
 					end
+					if out then move = if move then out * move else out end
 					cut.dim, cut.dims = T.Dark, dark
 				end
 				if not twin then continue end
-				local apart = if from_ then ((from_.Position - twin.at) * FLAT).Magnitude else 99
+				local apart = if from_ then ((from_.Position - (if move then move * twin.at else twin.at)) * FLAT).Magnitude else 99
 				local shown = smooth((apart - T.Near[1]) / (T.Near[2] - T.Near[1])) * (if own then T.Own else 1)
-				if not m.ends then shown *= lerp(row.Stand.Least, 1, before(row, m.root.Position, twin.at, T.Sight)) end
+				-- before the two who fight a copy gives way, until it has stepped aside
+				local parted = if not m.ends then 0 elseif stand.aside then smooth((B.Waits + e) / B.Parts) else 1
+				if parted < 1 then
+					local clear = before(row.Stand, m.root.Position, twin.at, T.Sight)
+					if from_ and clear > 0 then clear *= math.min(before(row.Stand, from_.Position + UP, twin.at + UP, T.Before), before(row.Stand, from_.Position + UP, twin.at - UP, T.Before)) end
+					shown *= lerp(lerp(row.Stand.Least, 1, clear), 1, parted)
+				end
 				pose(row, twin, frame, shown * (1 - gone), dark, 0.05 * dark * math.sin(now * L.Pitch), move)
 			end
 			if e >= 0 and not struck then
@@ -5297,6 +5363,7 @@ local function release(row: any, m: Mark, info: HitInfo, foot: Vector3, normal: 
 	m.wish = wish
 	m.ends = now + (if wish == "back" then row.Back.Waits else 0)
 	m.plucked = now
+	if wish == "back" then sides(row, m) end
 	-- every limb is ruled now
 	for _, limb in limbsOf(row, m.target, row.Lines.Limbs[kit.host.level()]) do
 		local has = false
@@ -5366,7 +5433,7 @@ StrikeCorruption.element = {
 					end
 				end
 			end
-			table.insert(m.stands, { cut = s, twin = twin })
+			table.insert(m.stands, { cut = s, twin = twin, foe = root.Position, aside = nil })
 		end
 		-- the people who will step out are made ready one at a time, before the last blow
 		if wish == "seen" and #m.copies < row.Seen.Copies[q] then
@@ -5419,7 +5486,7 @@ local UP = Vector3.yAxis
 local FLAT = Vector3.new(1, 0, 1)
 
 type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean }
-type Mark = { target: Model, foot: Vector3, normal: Vector3, away: Vector3, hits: number, last: number, size: number, want: number, grey: number, sad: number, share: number, colours: { Color3 }, over: boolean, drained: boolean }
+type Mark = { target: Model, foot: Vector3, normal: Vector3, away: Vector3, hits: number, last: number, size: number, want: number, grey: number, sad: number, share: number, colours: { Color3 }, over: boolean, drained: boolean, seen: (p: Vector3) -> number }
 
 local StrikeHeavy = require((script.Parent :: Instance):WaitForChild("StrikeHeavy")) :: any
 local lerp, unit, around, between = StrikeHeavy.lerp, StrikeHeavy.unit, StrikeHeavy.around, StrikeHeavy.between
@@ -5471,7 +5538,7 @@ local function coloursOf(row: any, body: Model): { Color3 }
 	return found
 end
 
-local function strand(row: any, limb: BasePart, colour: Color3, way: Vector3, long: number, wide: number, late: number, holds: number)
+local function strand(row: any, limb: BasePart, colour: Color3, way: Vector3, long: number, wide: number, late: number, holds: number, seen: (p: Vector3) -> number)
 	local T = row.Strand
 	local own = dull(colour, row.Night)
 	local dead = dull(row.Dead, row.Night)
@@ -5516,12 +5583,13 @@ local function strand(row: any, limb: BasePart, colour: Color3, way: Vector3, lo
 				link.beam:SetTextureOffset((n - i) / n)
 				local function tint(d: number): Color3 return own:Lerp(dead, smooth((d / long - front) / 0.45 + 0.5)) end
 				link.beam.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, tint(d0)), ColorSequenceKeypoint.new(0.5, tint((d0 + d1) / 2)), ColorSequenceKeypoint.new(1, tint(d1)) })
-				link.beam.Transparency = NumberSequence.new(gone ^ 1.5)
+				link.beam.Transparency = NumberSequence.new(1 - (1 - gone ^ 1.5) * seen(p0), 1 - (1 - gone ^ 1.5) * seen(p1))
 				link.beam.Enabled = true
 			end
 			if t > T.Grows * 0.6 and now > shed then
 				shed = now + T.Sheds[q]
-				kit.burst(row, { "Flake" }, at(lerp(foot, head, 1 - 0.6 * math.random() * (0.4 + gone))), way, Vector3.zero, 1, 1)
+				local from = at(lerp(foot, head, 1 - 0.6 * math.random() * (0.4 + gone)))
+				if seen(from) > 0.5 then kit.burst(row, { "Flake" }, from, way, Vector3.zero, 1, 1) end
 			end
 			return true
 		end,
@@ -5529,14 +5597,14 @@ local function strand(row: any, limb: BasePart, colour: Color3, way: Vector3, lo
 	})
 end
 
-local function drain(row: any, body: Model, colours: { Color3 }, away: Vector3, count: number, long: { number }, wide: number, holds: number, up: number)
+local function drain(row: any, body: Model, colours: { Color3 }, away: Vector3, count: number, long: { number }, wide: number, holds: number, up: number, seen: (p: Vector3) -> number)
 	local side = UP:Cross(away)
 	local first = math.random(#row.Limbs)
 	for i = 1, count do
 		local limb = body:FindFirstChild(row.Limbs[(first + i) % #row.Limbs + 1])
 		if not limb or not limb:IsA("BasePart") then continue end
 		local f = if count > 1 then 2 * (i - 1) / (count - 1) - 1 else 0
-		strand(row, limb, colours[(first + i) % #colours + 1], unit(away + side * (f * 0.75) + UP * (up + 0.3 * math.random()), away), between(long), wide * between({ 0.8, 1.2 }), 0.02 * (i - 1), holds)
+		strand(row, limb, colours[(first + i) % #colours + 1], unit(away + side * (f * 0.75) + UP * (up + 0.3 * math.random()), away), between(long), wide * between({ 0.8, 1.2 }), 0.02 * (i - 1), holds, seen)
 	end
 end
 
@@ -5589,7 +5657,7 @@ local function wither(row: any, m: Mark)
 			if t < W.For and now > seep then
 				local n = if m.drained then 4 else math.min(3, m.hits)
 				seep = now + W.Every[n] * between({ 0.8, 1.2 }) / math.max(0.3, W.Share[kit.host.level()])
-				drain(row, m.target, m.colours, m.away, 1, W.Long, W.Wide * between({ 0.7, 1.1 }), W.Holds, W.Up)
+				drain(row, m.target, m.colours, m.away, 1, W.Long, W.Wide * between({ 0.7, 1.1 }), W.Holds, W.Up, m.seen)
 			end
 			-- after the last blow it comes down like the first snow of a bad winter
 			if m.drained and t < row.Fall.For and now > flake then
@@ -5642,7 +5710,12 @@ StrikeAsh.element = {
 			if not kit.claim(row) then return end
 			local ignore: { Instance } = if info.attacker then { info.target, info.attacker } else { info.target }
 			local under, normal = help.groundUnder(root.Position, ignore)
-			local made: Mark = { target = info.target, foot = under, normal = normal or UP, away = away, hits = 0, last = now, size = 0.3, want = 0.3, grey = 0, sad = 0, share = if ownBody(info.target) then share(row, root.Position, info) else 0, colours = coloursOf(row, info.target), over = false, drained = false }
+			local made: Mark = { target = info.target, foot = under, normal = normal or UP, away = away, hits = 0, last = now, size = 0.3, want = 0.3, grey = 0, sad = 0, share = if ownBody(info.target) then share(row, root.Position, info) else 0, colours = coloursOf(row, info.target), over = false, drained = false, seen = function(): number return 1 end }
+			local reads = StrikeHeavy.reads(row.Reads, info.attacker)
+			made.seen = function(p: Vector3): number -- between two hits nothing of it stands before the one who strikes
+				local calm = if made.drained then 0 else smooth((os.clock() - made.last - row.Reads.Calm) / 0.25)
+				return if calm > 0 then lerp(1, reads(p), calm) else 1
+			end
 			m = made
 			marks[info.target] = made
 			wither(row, made)
@@ -5653,7 +5726,7 @@ StrikeAsh.element = {
 		m.drained = big
 		m.grey, m.sad, m.want = row.Grey.Weight[n], row.SadBy[n], row.Ground.Size[n]
 		local D = row.Drain
-		drain(row, info.target, m.colours, away, D.Count[n][q], D.Long[n], D.Wide[n], D.Holds[n], row.Drain.Up)
+		drain(row, info.target, m.colours, away, D.Count[n][q], D.Long[n], D.Wide[n], D.Holds[n], row.Drain.Up, m.seen)
 		-- small and clear: here it struck. What comes off them is dark from the first blow on, torn along the cut
 		local _, along = StrikeHeavy.cutOf(info)
 		kit.burst(row, { "Tick" }, info.position, unit(away + UP * 0.2, UP), Vector3.zero, 1, 1)

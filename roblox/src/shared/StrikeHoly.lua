@@ -9,7 +9,7 @@ local FLAT = Vector3.new(1, 0, 1)
 
 type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean }
 type Chain = { hold: any, links: { any }, born: number, side: Vector3, shut: boolean, broken: boolean, at: Vector3 }
-type Mark = { target: Model, root: BasePart, chains: { Chain }, hits: number, last: number, foot: Vector3, normal: Vector3, away: Vector3, falls: number?, glow: number, gone: boolean, touch: any, attacker: Model?, free: number }
+type Mark = { target: Model, root: BasePart, chains: { Chain }, hits: number, last: number, foot: Vector3, normal: Vector3, away: Vector3, falls: number?, glow: number, gone: boolean, touch: any, attacker: Model?, free: number, lean: number, reads: (p: Vector3) -> number }
 
 local StrikeHeavy = require((script.Parent :: Instance):WaitForChild("StrikeHeavy")) :: any
 local lerp, unit, around = StrikeHeavy.lerp, StrikeHeavy.unit, StrikeHeavy.around
@@ -61,7 +61,7 @@ local function bind(row: any, m: Mark, count: number, along: Vector3)
 	end
 end
 
-local function moveChains(row: any, m: Mark, now: number)
+local function moveChains(row: any, m: Mark, now: number, dt: number)
 	local C, D, F = row.Chain, row.Doom, row.Fall
 	local blow = if m.falls then now - m.falls - D.Waits - F.Drops else -1 -- seconds since the light has struck
 	-- one hard jerk, then they go on pulling for as long as the shackles hold
@@ -73,9 +73,11 @@ local function moveChains(row: any, m: Mark, now: number)
 	-- between two strings no rope hangs before the weapon: one that is tied there runs up over their back to the other side
 	local calm = if m.falls then 0 else smooth((now - m.last - C.Calm) / 0.2)
 	if calm <= 0 then
-		m.free = 0
-	elseif m.free == 0 then
-		m.free = -StrikeHeavy.armed(m.attacker, m.root.Position, right)
+		m.free, m.lean = 0, 0
+	else
+		local new = m.free == 0
+		m.free = -StrikeHeavy.armed(m.attacker, m.root.Position, right, -m.free)
+		m.lean = if new then m.free else lerp(m.lean, m.free, math.min(1, dt * C.Changes))
 	end
 	for i, chain in m.chains do
 		local hold = chain.hold
@@ -89,7 +91,8 @@ local function moveChains(row: any, m: Mark, now: number)
 		if limb and limb:IsA("BasePart") and not chain.broken then chain.at = limb.CFrame:PointToWorldSpace(Vector3.new(0, hold.At, 0)) end
 		local at = chain.at
 		local sky: Vector3 = hold.Sky
-		if sky.X * m.free < 0 then sky = sky:Lerp(Vector3.new(C.Over.X * m.free, 0, C.Over.Z), calm) end
+		local over = -math.sign(sky.X) * m.lean
+		if over > 0 then sky = sky:Lerp(Vector3.new(-C.Over.X * math.sign(sky.X), 0, C.Over.Z), calm * over) end
 		local high = m.root.Position + right * sky.X + ahead * sky.Z + UP * C.High
 		local out = m.root.Position + (right * hold.Out.X + UP * hold.Out.Y + ahead * hold.Out.Z) * (1 + D.Further * strain)
 		-- its far end is torn from the sky to its own side
@@ -126,7 +129,12 @@ local function moveChains(row: any, m: Mark, now: number)
 			rope.beam.TextureLength = tiles
 			rope.beam:SetTextureOffset(-tiles % 1) -- the links stay where they are on the chain while it runs out
 			local far = math.max(0, free / C.Leaves) ^ 2
-			rope.beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, far), NumberSequenceKeypoint.new(1, far) })
+			local keys = { NumberSequenceKeypoint.new(0, 1) }
+			for _, k in C.Sees do
+				local seen = if calm > 0 then lerp(1, m.reads(a:Lerp(b, k)), calm) else 1
+				table.insert(keys, NumberSequenceKeypoint.new(k, 1 - (1 - far) * seen))
+			end
+			rope.beam.Transparency = NumberSequence.new(keys)
 			rope.beam.Enabled = true
 		end
 		-- the shackle flies open on the chain's end and snaps shut
@@ -246,7 +254,7 @@ StrikeHoly.element = {
 		if m and (m.falls or m.gone or ((m.foot - foot) * FLAT).Magnitude > row.Rejoin) then m = nil :: any end
 		if not m then
 			if not kit.claim(row) then return end
-			local made: Mark = { target = info.target, root = root, chains = {}, hits = 0, last = now, foot = foot, normal = normal, away = away, falls = nil, glow = 0, gone = false, touch = nil, attacker = info.attacker, free = 0 }
+			local made: Mark = { target = info.target, root = root, chains = {}, hits = 0, last = now, foot = foot, normal = normal, away = away, falls = nil, glow = 0, gone = false, touch = nil, attacker = info.attacker, free = 0, lean = 0, reads = StrikeHeavy.reads(row.Reads, info.attacker) }
 			m = made
 			marks[info.target] = made
 			local P = row.Pool
@@ -256,10 +264,10 @@ StrikeHoly.element = {
 				return math.max(0.1, made.glow)
 			end, function(t: number): number return P.Alpha + 0.06 * math.sin(t * 6) end)
 			kit.host.run({
-				step = function(t: number): boolean
+				step = function(t: number, dt: number): boolean
 					if not made.root:IsDescendantOf(workspace) then return false end
 					local over = if made.falls then made.falls + D.Waits + F.Drops + D.Holds + row.Chain.Leaves else made.last + row.Lasts
-					moveChains(row, made, t)
+					moveChains(row, made, t, dt)
 					return t < over
 				end,
 				done = function()
@@ -278,7 +286,7 @@ StrikeHoly.element = {
 		kit.burst(row, { "Glint" }, info.position, along, Vector3.zero, if big then 0.8 else 0.5, 1)
 		if big then
 			m.falls = now
-			m.away = away
+			m.away, m.foot, m.normal = away, foot, normal -- where they stand now: a heavy chain walks them along
 			local much = share(row, m.foot, info)
 			after(D.Waits - F.Hush, function()
 				if m.root:IsDescendantOf(workspace) then descend(row, m, info, much) end

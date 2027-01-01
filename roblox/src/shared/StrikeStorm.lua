@@ -275,6 +275,7 @@ local function hang(row: any, m: Mark, root: BasePart, info: HitInfo, cut: Vecto
 	local mine: Hung = { called = nil, off = off, last = root.Position, side = right * (spot[1] * m.side) }
 	m.hung[n] = mine
 	local wound = info.position - root.Position
+	local reads = StrikeHeavy.reads(row.Reads, info.attacker)
 	local tie = 0
 	local lean = unit(-right * (spot[1] * m.side) * 0.55 - UP, UP) -- its tail points down at them
 	local night = kit.isNight()
@@ -293,7 +294,7 @@ local function hang(row: any, m: Mark, root: BasePart, info: HitInfo, cut: Vecto
 				freed = 0
 			elseif not mine.called and not m.still then
 				-- between two strings it drifts to where no weapon is: that one is the thing to watch
-				if freed == 0 then freed = -StrikeHeavy.armed(info.attacker, mine.last, right) end
+				freed = -StrikeHeavy.armed(info.attacker, mine.last, right, -freed)
 				mine.off = mine.off:Lerp(right * (K.Free[n][1] * freed) + UP * K.Free[n][2] + ahead * K.Free[n][3], math.min(1, dt * K.Drifts))
 			end
 			local alpha, bright, size = K.Alpha * settled, lerp(K.Flare, K.Bright, settled), lerp(1.35, 1, settled)
@@ -327,7 +328,11 @@ local function hang(row: any, m: Mark, root: BasePart, info: HitInfo, cut: Vecto
 				long = size * (1 + 0.35 * pull)
 			end
 			local half = way * (K.Long * long / 2)
-			if t >= tie and not called then
+			-- where it still hangs before the one who strikes it is hardly there
+			local calm = if called or m.still then 0 else math.clamp((now - m.last - K.Calm) / 0.15, 0, 1)
+			local seen = if calm > 0 then lerp(1, lerp(row.Reads.Least, 1, math.min(reads(at - half * 0.8), reads(at), reads(at + half * 0.8))), calm) else 1
+			alpha = lerp(1, alpha, seen)
+			if t >= tie and not called and seen > 0.6 then
 				-- a thread back to the wound it came from, close at first, then now and then
 				tie = t + (if fly < 1 then 0.05 else K.Tie * lerp(0.7, 1.4, math.random()))
 				zap(row, function(): (Vector3?, Vector3?)

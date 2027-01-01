@@ -7,7 +7,7 @@ local UP = Vector3.yAxis
 local FLAT = Vector3.new(1, 0, 1)
 
 type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean }
-type Mark = { target: Model, foot: Vector3, normal: Vector3, away: Vector3, hits: number, last: number, size: number, want: number, grey: number, sad: number, share: number, colours: { Color3 }, over: boolean, drained: boolean }
+type Mark = { target: Model, foot: Vector3, normal: Vector3, away: Vector3, hits: number, last: number, size: number, want: number, grey: number, sad: number, share: number, colours: { Color3 }, over: boolean, drained: boolean, seen: (p: Vector3) -> number }
 
 local StrikeHeavy = require((script.Parent :: Instance):WaitForChild("StrikeHeavy")) :: any
 local lerp, unit, around, between = StrikeHeavy.lerp, StrikeHeavy.unit, StrikeHeavy.around, StrikeHeavy.between
@@ -59,7 +59,7 @@ local function coloursOf(row: any, body: Model): { Color3 }
 	return found
 end
 
-local function strand(row: any, limb: BasePart, colour: Color3, way: Vector3, long: number, wide: number, late: number, holds: number)
+local function strand(row: any, limb: BasePart, colour: Color3, way: Vector3, long: number, wide: number, late: number, holds: number, seen: (p: Vector3) -> number)
 	local T = row.Strand
 	local own = dull(colour, row.Night)
 	local dead = dull(row.Dead, row.Night)
@@ -104,12 +104,13 @@ local function strand(row: any, limb: BasePart, colour: Color3, way: Vector3, lo
 				link.beam:SetTextureOffset((n - i) / n)
 				local function tint(d: number): Color3 return own:Lerp(dead, smooth((d / long - front) / 0.45 + 0.5)) end
 				link.beam.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, tint(d0)), ColorSequenceKeypoint.new(0.5, tint((d0 + d1) / 2)), ColorSequenceKeypoint.new(1, tint(d1)) })
-				link.beam.Transparency = NumberSequence.new(gone ^ 1.5)
+				link.beam.Transparency = NumberSequence.new(1 - (1 - gone ^ 1.5) * seen(p0), 1 - (1 - gone ^ 1.5) * seen(p1))
 				link.beam.Enabled = true
 			end
 			if t > T.Grows * 0.6 and now > shed then
 				shed = now + T.Sheds[q]
-				kit.burst(row, { "Flake" }, at(lerp(foot, head, 1 - 0.6 * math.random() * (0.4 + gone))), way, Vector3.zero, 1, 1)
+				local from = at(lerp(foot, head, 1 - 0.6 * math.random() * (0.4 + gone)))
+				if seen(from) > 0.5 then kit.burst(row, { "Flake" }, from, way, Vector3.zero, 1, 1) end
 			end
 			return true
 		end,
@@ -117,14 +118,14 @@ local function strand(row: any, limb: BasePart, colour: Color3, way: Vector3, lo
 	})
 end
 
-local function drain(row: any, body: Model, colours: { Color3 }, away: Vector3, count: number, long: { number }, wide: number, holds: number, up: number)
+local function drain(row: any, body: Model, colours: { Color3 }, away: Vector3, count: number, long: { number }, wide: number, holds: number, up: number, seen: (p: Vector3) -> number)
 	local side = UP:Cross(away)
 	local first = math.random(#row.Limbs)
 	for i = 1, count do
 		local limb = body:FindFirstChild(row.Limbs[(first + i) % #row.Limbs + 1])
 		if not limb or not limb:IsA("BasePart") then continue end
 		local f = if count > 1 then 2 * (i - 1) / (count - 1) - 1 else 0
-		strand(row, limb, colours[(first + i) % #colours + 1], unit(away + side * (f * 0.75) + UP * (up + 0.3 * math.random()), away), between(long), wide * between({ 0.8, 1.2 }), 0.02 * (i - 1), holds)
+		strand(row, limb, colours[(first + i) % #colours + 1], unit(away + side * (f * 0.75) + UP * (up + 0.3 * math.random()), away), between(long), wide * between({ 0.8, 1.2 }), 0.02 * (i - 1), holds, seen)
 	end
 end
 
@@ -177,7 +178,7 @@ local function wither(row: any, m: Mark)
 			if t < W.For and now > seep then
 				local n = if m.drained then 4 else math.min(3, m.hits)
 				seep = now + W.Every[n] * between({ 0.8, 1.2 }) / math.max(0.3, W.Share[kit.host.level()])
-				drain(row, m.target, m.colours, m.away, 1, W.Long, W.Wide * between({ 0.7, 1.1 }), W.Holds, W.Up)
+				drain(row, m.target, m.colours, m.away, 1, W.Long, W.Wide * between({ 0.7, 1.1 }), W.Holds, W.Up, m.seen)
 			end
 			-- after the last blow it comes down like the first snow of a bad winter
 			if m.drained and t < row.Fall.For and now > flake then
@@ -230,7 +231,12 @@ StrikeAsh.element = {
 			if not kit.claim(row) then return end
 			local ignore: { Instance } = if info.attacker then { info.target, info.attacker } else { info.target }
 			local under, normal = help.groundUnder(root.Position, ignore)
-			local made: Mark = { target = info.target, foot = under, normal = normal or UP, away = away, hits = 0, last = now, size = 0.3, want = 0.3, grey = 0, sad = 0, share = if ownBody(info.target) then share(row, root.Position, info) else 0, colours = coloursOf(row, info.target), over = false, drained = false }
+			local made: Mark = { target = info.target, foot = under, normal = normal or UP, away = away, hits = 0, last = now, size = 0.3, want = 0.3, grey = 0, sad = 0, share = if ownBody(info.target) then share(row, root.Position, info) else 0, colours = coloursOf(row, info.target), over = false, drained = false, seen = function(): number return 1 end }
+			local reads = StrikeHeavy.reads(row.Reads, info.attacker)
+			made.seen = function(p: Vector3): number -- between two hits nothing of it stands before the one who strikes
+				local calm = if made.drained then 0 else smooth((os.clock() - made.last - row.Reads.Calm) / 0.25)
+				return if calm > 0 then lerp(1, reads(p), calm) else 1
+			end
 			m = made
 			marks[info.target] = made
 			wither(row, made)
@@ -241,7 +247,7 @@ StrikeAsh.element = {
 		m.drained = big
 		m.grey, m.sad, m.want = row.Grey.Weight[n], row.SadBy[n], row.Ground.Size[n]
 		local D = row.Drain
-		drain(row, info.target, m.colours, away, D.Count[n][q], D.Long[n], D.Wide[n], D.Holds[n], row.Drain.Up)
+		drain(row, info.target, m.colours, away, D.Count[n][q], D.Long[n], D.Wide[n], D.Holds[n], row.Drain.Up, m.seen)
 		-- small and clear: here it struck. What comes off them is dark from the first blow on, torn along the cut
 		local _, along = StrikeHeavy.cutOf(info)
 		kit.burst(row, { "Tick" }, info.position, unit(away + UP * 0.2, UP), Vector3.zero, 1, 1)

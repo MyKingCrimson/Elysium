@@ -13,10 +13,11 @@ local AWAY = CFrame.new(0, -500, 0)
 type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean }
 type Line = { limb: BasePart, link: any }
 type Twin = { model: Model, parts: { BasePart }, source: { BasePart }, whole: boolean, at: Vector3, record: { { CFrame } }, struck: number, shown: number, colour: number, lines: { Line } }
-type Stand = { cut: any, twin: Twin? }
+type Stand = { cut: any, twin: Twin?, foe: Vector3, aside: number? } -- where the struck one stood; degrees round them that it steps aside
 type Mark = { target: Model, root: BasePart, attacker: Model?, away: Vector3, hits: number, last: number, lines: { Line }, stands: { Stand }, wish: string?, ends: number?, plucked: number, copies: { Twin }, share: number, over: boolean, place: any? }
 
 local StrikeHeavy = require((script.Parent :: Instance):WaitForChild("StrikeHeavy")) :: any
+local before = StrikeHeavy.before
 local lerp, unit, after = StrikeHeavy.lerp, StrikeHeavy.unit, StrikeHeavy.after
 local shades, grade, share = StrikeHeavy.shades, StrikeHeavy.grade, StrikeHeavy.share
 
@@ -196,7 +197,8 @@ local function pose(row: any, twin: Twin, frame: number, shown: number, dark: nu
 		end
 		twin.shown, twin.colour = shown, dark
 	end
-	for _, line in twin.lines do rule(row, line, twin.at, nil, nil, swing, 1 - shown) end
+	local middle = if move then move * twin.at else twin.at
+	for _, line in twin.lines do rule(row, line, middle, nil, nil, swing, 1 - shown) end
 end
 
 -- Keeps every movement of the one who strikes, from the first moment of the swing until it is over, so that a copy can make it again.
@@ -641,41 +643,20 @@ function StrikeCorruption.wishOf(row: any, attacker: Model?): string
 	return if type(own) == "string" and table.find(row.Wishes, own) then own else row.Wishes[1]
 end
 
--- How much of something at p may be seen: little where it stands before one of the two who fight, as this player sees them.
-local function before(row: any, behind: Vector3?, p: Vector3, near: number): number
-	local camera = workspace.CurrentCamera
-	if not camera or not behind then return 1 end
-	local eye = camera.CFrame.Position
-	local sight = behind - eye
-	local f = (p - eye):Dot(sight) / math.max(sight:Dot(sight), 1e-3)
-	if f > 1.06 or f < 0.05 then return 1 end
-	local off = ((p - eye) / f - sight).Magnitude
-	return math.clamp((off - near) / row.Stand.Soft, 0, 1)
-end
-
 -- How much of a standing swing is left before the two who fight, their hands and the weapon that is raised again, so that the next blow can be read.
 local function veil(row: any, attacker: Model?, m: Mark): (p: Vector3) -> number
 	local V = row.Stand
-	local tip = if attacker then attacker:FindFirstChild("TrailTip", true) else nil
-	local striker = if attacker then kit.rootOf(attacker) else nil
+	local reads = StrikeHeavy.reads(V, attacker)
 	return function(p: Vector3): number
 		if m.ends then return 1 end
 		local clear = smooth((os.clock() - m.last - V.Calm) / 0.1)
 		if clear <= 0 then return 1 end
-		local left = before(row, m.root.Position + UP * 0.6, p, V.Sight)
-		if striker and left > 0 then
-			left *= before(row, striker.Position + UP * 0.9, p, V.Sight) * before(row, striker.Position - UP * 0.6, p, V.Sight)
-		end
-		if left > 0 and tip and tip:IsA("Attachment") then
-			local a, b = tip.WorldPosition, (tip.Parent :: BasePart).CFrame.Position
-			for _, k in V.Weapon do left *= before(row, a:Lerp(b, k), p, V.Near) end
-		end
-		return lerp(1, left, clear)
+		return lerp(1, before(V, m.root.Position + UP * 0.6, p, V.Sight) * reads(p), clear)
 	end
 end
 
 -- How a copy throws its whole body into the blow: turned back against the cut (back 0..1, below 0 = past it), then a step towards the struck one (step 0..1).
-local function wound(row: any, m: Mark, cut: any, twin: Twin, back: number, step: number): CFrame
+local function wound(row: any, foe: Vector3, cut: any, twin: Twin, back: number, step: number): CFrame
 	local B = row.Back
 	local tips = cut.tips
 	local first, last = tips[1], tips[#tips]
@@ -684,8 +665,28 @@ local function wound(row: any, m: Mark, cut: any, twin: Twin, back: number, step
 		local level = ((first - twin.at) * FLAT):Cross((last - twin.at) * FLAT).Y
 		turn = -math.sign(level) * math.rad(B.Turns) * back
 	end
-	local way = unit((m.root.Position - twin.at) * FLAT, Vector3.xAxis)
+	local way = unit((foe - twin.at) * FLAT, Vector3.xAxis)
 	return CFrame.new(twin.at + way * (B.Steps * step - 0.5 * math.max(0, back))) * CFrame.Angles(0, turn, 0) * CFrame.new(-twin.at)
+end
+
+-- Where the one who strikes still stands there, their copies step out to both sides of the struck one, and their swings with them: so they never cover each other, and every blow reaches.
+local function sides(row: any, m: Mark)
+	local from = if m.attacker then kit.rootOf(m.attacker) else nil
+	local n = 0
+	for _, stand in m.stands do
+		if not stand.twin then
+			if row.Twin.Count[kit.host.level()] > 0 then stand.cut.held = false end -- more swings than copies: these are let go
+		elseif from and ((from.Position - stand.twin.at) * FLAT).Magnitude < row.Back.Clear then
+			n += 1
+			stand.aside = row.Back.Aside[n]
+		end
+	end
+end
+
+local function steppedAside(m: Mark, stand: Stand, k: number, room: number): CFrame
+	local shift = (m.root.Position - stand.foe) * FLAT
+	local back = if stand.twin then (stand.twin.at - stand.foe) * FLAT else Vector3.zero
+	return CFrame.new(stand.foe + shift * k) * CFrame.Angles(0, math.rad(stand.aside or 0) * k, 0) * CFrame.new(unit(back, Vector3.zero) * (math.max(0, room - back.Magnitude) * k) - stand.foe)
 end
 
 local function attend(row: any, m: Mark)
@@ -725,12 +726,15 @@ local function attend(row: any, m: Mark)
 					local w = B.Waits + e -- since the last blow
 					dark = smooth(w / 0.3) * (1 - smooth(e / 0.05))
 					local drawn = smooth(w / B.Draws)
+					local out = if stand.aside then steppedAside(m, stand, smooth(w / B.Parts), B.Room) else nil
+					local foe = if out then stand.foe else m.root.Position
+					cut.move = out
 					if e < 0 then
 						-- they draw back, and their swing is reeled in onto the blade
 						cut.sweep = lerp(1, B.Left, drawn)
 						if twin then
 							frame = lerp(twin.struck, 1, drawn)
-							move = wound(row, m, cut, twin, drawn, 0)
+							move = wound(row, foe, cut, twin, drawn, 0)
 						end
 					else
 						-- and all of them strike, the whole blow from its beginning
@@ -738,17 +742,24 @@ local function attend(row: any, m: Mark)
 						cut.sweep, cut.trails, cut.wide = lerp(B.Left, 1, k), 0.8, lerp(1, B.Wider, k)
 						if twin then
 							frame = lerp(1, #twin.record, k)
-							move = wound(row, m, cut, twin, 1 - k * 1.5, k)
+							move = wound(row, foe, cut, twin, 1 - k * 1.5, k)
 						end
 						if e >= B.Strikes then cut.held = false end
 						gone = smooth((e - B.Strikes - 0.08) / B.Goes)
 					end
+					if out then move = if move then out * move else out end
 					cut.dim, cut.dims = T.Dark, dark
 				end
 				if not twin then continue end
-				local apart = if from_ then ((from_.Position - twin.at) * FLAT).Magnitude else 99
+				local apart = if from_ then ((from_.Position - (if move then move * twin.at else twin.at)) * FLAT).Magnitude else 99
 				local shown = smooth((apart - T.Near[1]) / (T.Near[2] - T.Near[1])) * (if own then T.Own else 1)
-				if not m.ends then shown *= lerp(row.Stand.Least, 1, before(row, m.root.Position, twin.at, T.Sight)) end
+				-- before the two who fight a copy gives way, until it has stepped aside
+				local parted = if not m.ends then 0 elseif stand.aside then smooth((B.Waits + e) / B.Parts) else 1
+				if parted < 1 then
+					local clear = before(row.Stand, m.root.Position, twin.at, T.Sight)
+					if from_ and clear > 0 then clear *= math.min(before(row.Stand, from_.Position + UP, twin.at + UP, T.Before), before(row.Stand, from_.Position + UP, twin.at - UP, T.Before)) end
+					shown *= lerp(lerp(row.Stand.Least, 1, clear), 1, parted)
+				end
 				pose(row, twin, frame, shown * (1 - gone), dark, 0.05 * dark * math.sin(now * L.Pitch), move)
 			end
 			if e >= 0 and not struck then
@@ -791,6 +802,7 @@ local function release(row: any, m: Mark, info: HitInfo, foot: Vector3, normal: 
 	m.wish = wish
 	m.ends = now + (if wish == "back" then row.Back.Waits else 0)
 	m.plucked = now
+	if wish == "back" then sides(row, m) end
 	-- every limb is ruled now
 	for _, limb in limbsOf(row, m.target, row.Lines.Limbs[kit.host.level()]) do
 		local has = false
@@ -860,7 +872,7 @@ StrikeCorruption.element = {
 					end
 				end
 			end
-			table.insert(m.stands, { cut = s, twin = twin })
+			table.insert(m.stands, { cut = s, twin = twin, foe = root.Position, aside = nil })
 		end
 		-- the people who will step out are made ready one at a time, before the last blow
 		if wish == "seen" and #m.copies < row.Seen.Copies[q] then
