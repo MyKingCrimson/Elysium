@@ -58,7 +58,10 @@ local function runCost(f: Fighter, s: Dict): number
 	end
 	return s.road and 0 or N.Run * (has(f, "LongRoad") and N.LongRoad or 1) * (A.breakfast and A.breakfast(f) or 1)
 end
-local function moving(f: Fighter, s: Dict, dt: number)
+-- on the move on a wall, not hanging still
+local function climbs(f: Fighter): boolean return f.root.AssemblyLinearVelocity.Magnitude >= N.ScaleMoves end
+-- rest: what cards and spells leave of the usual recovery, 0 to 1 and over
+local function moving(f: Fighter, s: Dict, dt: number, rest: number)
 	local pose = f.char:GetAttribute("Parkour")
 	if pose ~= s.pose then
 		s.pose = pose
@@ -66,7 +69,11 @@ local function moving(f: Fighter, s: Dict, dt: number)
 		if once then f.resolve = math.max(0, f.resolve - once * (has(f, "ClimbersArms") and N.ClimbersArms or 1)) end
 	end
 	if pose == "scale" then
-		if math.abs(f.root.AssemblyLinearVelocity.Y) >= N.ScaleMoves then f.resolve = math.max(0, f.resolve - N.Scale * (has(f, "ClimbersArms") and N.ClimbersArms or 1) * dt) end
+		if climbs(f) then
+			f.resolve = math.max(0, f.resolve - N.Scale * (has(f, "ClimbersArms") and N.ClimbersArms or 1) * dt)
+		elseif not f.char:GetAttribute("Winded") then
+			A.gain(f, "stamina", N.Hang * rest * dt) -- some breath, unless it is gone already
+		end
 		if f.resolve < 1 then winded(f, true) end
 	elseif f.sprinting then
 		if A.flat(f.root.AssemblyLinearVelocity).Magnitude > 1 then f.resolve = math.max(math.min(f.resolve, N.Spare), f.resolve - runCost(f, s) * dt) end
@@ -142,10 +149,10 @@ function M.over(hooks: any): any
 		local s, t = stateOf(f), A.now()
 		local dt = math.min(t - s.at, 0.1)
 		s.at = t
-		if f.state ~= "downed" then moving(f, s, dt) end
+		if f.state ~= "downed" then moving(f, s, dt, hooks.regen(f)) end
 		falling(f, s)
 	end
-	-- nothing comes back while you run or climb
+	-- nothing comes back while you run or climb; what hanging still gives back is in moving()
 	function out.regen(f: Fighter): number
 		if f.player and (f.sprinting or f.char:GetAttribute("Parkour") == "scale") then return 0 end
 		return hooks.regen(f)

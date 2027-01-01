@@ -1679,7 +1679,7 @@ B.Stamina = {
 	Run = 2, RunInFight = 4, -- a second
 	Spare = 20, Again = 35, -- running never takes the last ones; it starts again from here
 	Climb = { climb = 5, wallrun = 5 } :: { [string]: number }, -- once for each
-	Scale = 3, ScaleMoves = 1, -- a second while the height changes by this many studs a second
+	Scale = 3, ScaleMoves = 1, Hang = 2, -- a second while you move on the wall at so many studs a second; what comes back a second while you hang still
 	ArrowHabit = { cost = 5, front = 0.3 }, -- stamina for each; front: how straight it must come (dot)
 	LongRoad = 0.5, ClimbersArms = 0.7,
 	Runner = { time = 4, wait = 40, away = 0.5 }, -- away: how straight from the fight (dot)
@@ -1749,6 +1749,7 @@ B.Tune = {
 	{ id = "Climb", name = "Climbing up a wall", note = "STAMINA, ONCE", path = { "Stamina", "Climb", "climb" }, least = 0, most = 40, step = 1 },
 	{ id = "WallRun", name = "Running along a wall", note = "STAMINA, ONCE", path = { "Stamina", "Climb", "wallrun" }, least = 0, most = 40, step = 1 },
 	{ id = "Scale", name = "Slow climbing", note = "STAMINA A SECOND WHILE YOU MOVE", path = { "Stamina", "Scale" }, least = 0, most = 20, step = 0.5 },
+	{ id = "Hang", name = "Breath while hanging on a wall", note = "STAMINA A SECOND THAT COMES BACK", path = { "Stamina", "Hang" }, least = 0, most = 10, step = 0.5 },
 	{ id = "FallFree", name = "Free fall height", note = "STUDS THAT DO NO HARM", path = { "Fall", "Free" }, least = 5, most = 200, step = 5 },
 	{ id = "FallEach", name = "Fall damage", note = "HEALTH FOR EACH STUD AFTER THAT", path = { "Fall", "Each" }, least = 0, most = 5, step = 0.1 },
 	{ id = "FallRoll", name = "Fall damage after a roll", note = "SHARE THAT IS LEFT, 0 TO 1", path = { "Fall", "Roll" }, least = 0, most = 1, step = 0.1 },
@@ -2366,7 +2367,10 @@ local function runCost(f: Fighter, s: Dict): number
 	end
 	return s.road and 0 or N.Run * (has(f, "LongRoad") and N.LongRoad or 1) * (A.breakfast and A.breakfast(f) or 1)
 end
-local function moving(f: Fighter, s: Dict, dt: number)
+-- on the move on a wall, not hanging still
+local function climbs(f: Fighter): boolean return f.root.AssemblyLinearVelocity.Magnitude >= N.ScaleMoves end
+-- rest: what cards and spells leave of the usual recovery, 0 to 1 and over
+local function moving(f: Fighter, s: Dict, dt: number, rest: number)
 	local pose = f.char:GetAttribute("Parkour")
 	if pose ~= s.pose then
 		s.pose = pose
@@ -2374,7 +2378,11 @@ local function moving(f: Fighter, s: Dict, dt: number)
 		if once then f.resolve = math.max(0, f.resolve - once * (has(f, "ClimbersArms") and N.ClimbersArms or 1)) end
 	end
 	if pose == "scale" then
-		if math.abs(f.root.AssemblyLinearVelocity.Y) >= N.ScaleMoves then f.resolve = math.max(0, f.resolve - N.Scale * (has(f, "ClimbersArms") and N.ClimbersArms or 1) * dt) end
+		if climbs(f) then
+			f.resolve = math.max(0, f.resolve - N.Scale * (has(f, "ClimbersArms") and N.ClimbersArms or 1) * dt)
+		elseif not f.char:GetAttribute("Winded") then
+			A.gain(f, "stamina", N.Hang * rest * dt) -- some breath, unless it is gone already
+		end
 		if f.resolve < 1 then winded(f, true) end
 	elseif f.sprinting then
 		if A.flat(f.root.AssemblyLinearVelocity).Magnitude > 1 then f.resolve = math.max(math.min(f.resolve, N.Spare), f.resolve - runCost(f, s) * dt) end
@@ -2450,10 +2458,10 @@ function M.over(hooks: any): any
 		local s, t = stateOf(f), A.now()
 		local dt = math.min(t - s.at, 0.1)
 		s.at = t
-		if f.state ~= "downed" then moving(f, s, dt) end
+		if f.state ~= "downed" then moving(f, s, dt, hooks.regen(f)) end
 		falling(f, s)
 	end
-	-- nothing comes back while you run or climb
+	-- nothing comes back while you run or climb; what hanging still gives back is in moving()
 	function out.regen(f: Fighter): number
 		if f.player and (f.sprinting or f.char:GetAttribute("Parkour") == "scale") then return 0 end
 		return hooks.regen(f)
