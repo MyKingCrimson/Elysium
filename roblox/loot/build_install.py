@@ -48,6 +48,10 @@ def build():
     for path, cls, f in NEW:
         src = getattr(_mod, 'INSTALLED', lambda t: t)(open(os.path.join(REPO, f), encoding='utf-8').read())
         out.append('table.insert(NEW, { path = %r, class = %r, source = %s })' % (path, cls, long(src)))
+    base = getattr(_mod, 'BASE', None)
+    if base: # replaces whole scripts: only those it was made against
+        out.append('local BASE = { %s }' % ', '.join('[%r] = %d' % kv for kv in base.items()))
+        out.append('for _, n in ipairs(NEW) do local s = find(n.path) local src = s and s.Source:gsub("\\r\\n", "\\n") assert(not src or src == n.source or #src == BASE[n.path], n.path .. " has changed since this installer was made, nothing was changed") end')
     for path, ps in PATCHES:
         items = ', '.join('{ %s, %s }' % (long(a), long(r)) for a, r in ps)
         out.append('table.insert(PATCHES, { path = %r, hunks = { %s } })' % (path, items))
