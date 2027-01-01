@@ -87,7 +87,7 @@ Data.Kinds = {
 	Kishar = {
 		id = "Kishar", name = "Kishar", title = "The Drowned Shore", region = "orchard", length = 4300, body = "island", girth = 1100, room = 760, speed = 85, turn = 0.14, depth = 900, ride = 0,
 		-- with the living body she walks the sea floor, in any direction, and always faces the ship. room = studs she keeps; speed, haste, spin as in LeviathanLivingKishar; land = where a blow comes down: ahead of her middle, and to her left; back, long = the shell to stand on
-		strides = { zones = kisharAlive, room = 1700, far = 2200, speed = 162, haste = 255, spin = 0.34, drift = 0.1, set = 1.45, reach = 360, back = -1000, long = 1700, land = { claw = { 1740, -36 }, stamp = { 1410, 510 } } },
+		strides = { zones = kisharAlive, room = 1700, far = 2200, speed = 162, haste = 255, spin = 0.34, drift = 0.1, set = 1.45, reach = 360, back = -1000, long = 1700, land = { claw = { 1755, 114 }, stamp = { 1410, 510 } } },
 		question = "What will you take?", ask = { kind = "give" }, zones = kishar, gift = "reef", bone = "KisharHeartBone",
 		parts = { "ShoreShellPlating", "DrownedBell" },
 		attacks = {

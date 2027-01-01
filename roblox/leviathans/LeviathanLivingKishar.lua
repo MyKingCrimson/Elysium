@@ -36,10 +36,10 @@ type Pose = { number }
 local BIG: { [string]: Pose } = {
 	show = { 0, 0, 0, 0, 0, 2 },
 	guard = { -17, 30, 12, -62, -11, -24 }, -- across her face, like a door
-	low = { 7, 11, -46, -16, 16, -20 }, -- hangs in the water, waiting
+	low = { 10, 43, -30, -10, -46, -18 }, -- hangs in the water beside her, never where the ship lies
 	wide = { 9, 50, -40, -18, 52, 4 }, -- thrown out to the side
 	high = { -6, 30, 22, -38, 28, 0 },
-	warn = { 4, 17, 60, -18, 12, 20 }, -- the one warning of the claw: straight up over her town, as open as it goes, dead still
+	warn = { 5, 46, 20, 19, 56, 22 }, -- the one warning of the claw: wide open over the masts and beside her face, all of it in sight from the deck, dead still
 	hit = { -5, 10, -23, -33, -9, -36 },
 	drag = { -16, 2, -28, -20, -6, -36 },
 	back = { 12, 34, 30, -30, 34, 6 }, -- out of the way
@@ -68,7 +68,7 @@ local LEGS = { "LegR1", "LegR2", "LegR3", "LegR4", "LegL1", "LegL2", "LegL3", "L
 -- feet as in the approved picture, ahead and left
 local FEET = { { 29.5, -39.57 }, { 9, -44.39 }, { -11, -43.43 }, { -35.5, -34.74 }, { 26.75, 39.57 }, { 11.25, 44.39 }, { -13, 43.43 }, { -33, 34.74 } }
 local STAMP = { leg = 5, at = { 47, 17 } } -- which foot she stamps with, and where it comes down: ahead, left
-local CLAW = { 58, -1.2 } -- where the pincer shuts on the told moment, measured on the moving body: ahead, left (LeviathanData has the same in studs)
+local CLAW = { 58.5, 3.8 } -- where the pincer shuts on the told moment, measured on the moving body: ahead, left (LeviathanData has the same in studs)
 
 local UP = create(0, 1, 0)
 local function ahead(a: number): V
