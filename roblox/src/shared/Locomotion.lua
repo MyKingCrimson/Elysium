@@ -90,6 +90,7 @@ function L.new()
 		fw = FOOT.new(),
 		frame = { x = 0, y = 0, z = 0, yaw = 0, point = 0, face = 0, scale = 1, rx = 1, rz = 0, bx = 0, bz = 1, vx = 0, vz = 0, speed = 0, grounded = true, dashing = false, aim = 0, own = 1 },
 		yield = {}, -- follow-through of each joint (carryOn)
+		trail = 1,
 		kneeOut = {}, -- how far each leg is turned out of the hip in a crouch (radians)
 		gait = { phase = 0, duty = 0.5, swing = 0.2, alongX = 0, alongZ = -1, contact = 1, front = 0.5,
 			R = { x = 0, z = 0, up = 0, toe = 0, u = 0, ahead = 0, homeX = 0, homeZ = 0, homeUp = 0 },
@@ -673,6 +674,8 @@ local function carryOn(st, pose, dt, keys, share, lively)
 		if not v then v = { 0, 0, 0 } pose[key] = v end
 		if not m then m = { v[1], v[2], v[3], 0, 0, 0, 0, 0, 0, 0, 0, 0 } st.yield[key] = m end -- last angle, its speed, offset, the offset's speed
 		local most = c[1] * (1 + FL.Lively * lively) * h
+		local wait = c[3] -- a joint further from the hips goes on as it was for a moment after a change, then is taken along
+		if wait and st.turned then most *= 0.06 + 0.94 * math.clamp((st.turned - wait * st.trail) / 0.034, 0, 1) end
 		for i = 1, 3 do
 			local x = v[i]
 			local speed = (x - m[i]) / h
@@ -824,6 +827,18 @@ function L.update(st, dt, root, grounded, opts)
 		end
 		st.phase = TAU * (st.lead > 0 and 0.27 or 0.77)
 		FOOT.free(fw)
+	end
+	-- a new push, a stop, a turn, a take-off or a landing: from here the upper joints follow one after another (carryOn)
+	local ax, az = (vel.X - (st.velX or vel.X)) / math.max(dt, 1e-3), (vel.Z - (st.velZ or vel.Z)) / math.max(dt, 1e-3)
+	st.velX, st.velZ = vel.X, vel.Z
+	local change = math.sqrt((ax - (st.accX or 0)) ^ 2 + (az - (st.accZ or 0)) ^ 2)
+	local keep = math.exp(-20 * dt)
+	st.accX, st.accZ = ax + ((st.accX or 0) - ax) * keep, az + ((st.accZ or 0) - az) * keep
+	st.turned = math.min((st.turned or 1) + dt, 1)
+	if st.turned > 0.2 and (change > LC.Follow.Push or st.down ~= grounded) then
+		st.turned = 0
+		st.trail = if grounded and not st.down and st.speed > 3 then -2 else 1 -- (no wait: into a run the arms are in the stride already)
+		st.waking = grounded and st.speed < 3 -- off from a stand: the first swing of the arms is the follow-through
 	end
 	st.airArm = approach(st.airArm or 0, grounded and 0 or 1, grounded and 13 or 17, dt) -- the arms float down after the body
 	st.down = grounded
@@ -1393,7 +1408,8 @@ function L.update(st, dt, root, grounded, opts)
 				end
 			end
 		end
-		local hand = (armed == "none" and 1 or LT.Armed) * mine
+		st.awake = approach(st.awake or 1, st.waking and st.turned < 0.3 and 0 or 1, 14, dt)
+		local hand = (armed == "none" and 1 or LT.Armed) * mine * st.awake
 		add(pose, "W", -(lt[1] - nowF) * LT.Chest, 0, -(lt[7] - nowR) * LT.Chest, mine)
 		local swing, fore, out = -(lt[2] - nowF) * LT.Arm, (lt[2] - lt[3]) * LT.Fore, -(lt[8] - nowR) * LT.Arm * 0.5
 		for sg = 1, -1, -2 do
@@ -1406,7 +1422,8 @@ function L.update(st, dt, root, grounded, opts)
 	carryOn(st, pose, dt, UPPER_BODY, mine, run)
 
 	weightsOut.move = math.max(move, dw)
-	weightsOut.travel = math.max(going, st.air) -- also off the ground: a carried weapon stays carried
+	st.travel = approach(st.travel or 0, math.max(going, st.air), 32, dt) -- (the arm with the weapon gathers speed too)
+	weightsOut.travel = st.travel -- also off the ground: a carried weapon stays carried
 	weightsOut.run = run
 	weightsOut.air = st.air
 	weightsOut.full = full
