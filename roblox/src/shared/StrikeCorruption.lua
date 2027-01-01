@@ -189,7 +189,7 @@ local function pose(row: any, twin: Twin, frame: number, shown: number, dark: nu
 	workspace:BulkMoveTo(twin.parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
 	if math.abs(shown - twin.shown) > 0.02 or math.abs(dark - twin.colour) > 0.05 then
 		local T = row.Twin
-		local tint = T.Pale:Lerp(T.Dark, dark)
+		local tint = T.Pale:Lerp(T.Dark, math.max(T.Matt, dark)) -- never white, not in the blow either
 		if kit.isNight() then tint = tint:Lerp(Color3.new(), T.Night) end
 		for _, part in twin.parts do
 			part.Transparency = 1 - shown

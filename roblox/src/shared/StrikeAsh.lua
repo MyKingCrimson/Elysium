@@ -7,7 +7,7 @@ local UP = Vector3.yAxis
 local FLAT = Vector3.new(1, 0, 1)
 
 type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean }
-type Mark = { target: Model, foot: Vector3, normal: Vector3, away: Vector3, hits: number, last: number, size: number, want: number, grey: number, sad: number, share: number, colours: { Color3 }, over: boolean, drained: boolean, seen: (p: Vector3) -> number }
+type Mark = { target: Model, foot: Vector3, normal: Vector3, away: Vector3, hits: number, last: number, size: number, want: number, grey: number, sad: number, share: number, colours: { Color3 }, over: boolean, drained: boolean, seen: (p: Vector3) -> number, sink: (p: Vector3) -> Vector3 }
 
 local StrikeHeavy = require((script.Parent :: Instance):WaitForChild("StrikeHeavy")) :: any
 local lerp, unit, around, between = StrikeHeavy.lerp, StrikeHeavy.unit, StrikeHeavy.around, StrikeHeavy.between
@@ -59,8 +59,9 @@ local function coloursOf(row: any, body: Model): { Color3 }
 	return found
 end
 
-local function strand(row: any, limb: BasePart, colour: Color3, way: Vector3, long: number, wide: number, late: number, holds: number, seen: (p: Vector3) -> number)
+local function strand(row: any, limb: BasePart, colour: Color3, way: Vector3, long: number, wide: number, late: number, holds: number, m: Mark)
 	local T = row.Strand
+	local seen = m.seen
 	local own = dull(colour, row.Night)
 	local dead = dull(row.Dead, row.Night)
 	local q = kit.host.level()
@@ -83,7 +84,7 @@ local function strand(row: any, limb: BasePart, colour: Color3, way: Vector3, lo
 			local head, foot = grown * long * (1 + 0.15 * gone), long * 0.9 * gone ^ 1.6
 			local function at(d: number): Vector3
 				local u = d / long
-				return anchor + way * d + UP * (T.Rise * u * u - 1.4 * gone * gone * u) + side * (swing * math.sin(u * 4.2 + seed + t * 1.3) * u) + UP * (0.35 * math.sin(u * 5 + seed * 2 - t * 1.7) * u)
+				return m.sink(anchor + way * d + UP * (T.Rise * u * u - 1.4 * gone * gone * u) + side * (swing * math.sin(u * 4.2 + seed + t * 1.3) * u) + UP * (0.35 * math.sin(u * 5 + seed * 2 - t * 1.7) * u))
 			end
 			-- grey comes back along it towards the body
 			local front = 1.35 - 1.75 * smooth((t / (T.Grows + holds) - 0.45) / 0.75)
@@ -118,14 +119,14 @@ local function strand(row: any, limb: BasePart, colour: Color3, way: Vector3, lo
 	})
 end
 
-local function drain(row: any, body: Model, colours: { Color3 }, away: Vector3, count: number, long: { number }, wide: number, holds: number, up: number, seen: (p: Vector3) -> number)
+local function drain(row: any, body: Model, colours: { Color3 }, away: Vector3, count: number, long: { number }, wide: number, holds: number, up: number, m: Mark)
 	local side = UP:Cross(away)
 	local first = math.random(#row.Limbs)
 	for i = 1, count do
 		local limb = body:FindFirstChild(row.Limbs[(first + i) % #row.Limbs + 1])
 		if not limb or not limb:IsA("BasePart") then continue end
 		local f = if count > 1 then 2 * (i - 1) / (count - 1) - 1 else 0
-		strand(row, limb, colours[(first + i) % #colours + 1], unit(away + side * (f * 0.75) + UP * (up + 0.3 * math.random()), away), between(long), wide * between({ 0.8, 1.2 }), 0.02 * (i - 1), holds, seen)
+		strand(row, limb, colours[(first + i) % #colours + 1], unit(away + side * (f * 0.75) + UP * (up + 0.3 * math.random()), away), between(long), wide * between({ 0.8, 1.2 }), 0.02 * (i - 1), holds, m)
 	end
 end
 
@@ -175,10 +176,10 @@ local function wither(row: any, m: Mark)
 			end
 			-- between the hits it goes on leaving them, a wisp at a time, more of it the more hits there were
 			local W = row.Seep
-			if t < W.For and now > seep then
+			if t < (if m.drained then W.For else row.Reads.Calm) and now > seep then
 				local n = if m.drained then 4 else math.min(3, m.hits)
 				seep = now + W.Every[n] * between({ 0.8, 1.2 }) / math.max(0.3, W.Share[kit.host.level()])
-				drain(row, m.target, m.colours, m.away, 1, W.Long, W.Wide * between({ 0.7, 1.1 }), W.Holds, W.Up, m.seen)
+				drain(row, m.target, m.colours, m.away, 1, W.Long, W.Wide * between({ 0.7, 1.1 }), W.Holds, W.Up, m)
 			end
 			-- after the last blow it comes down like the first snow of a bad winter
 			if m.drained and t < row.Fall.For and now > flake then
@@ -231,11 +232,18 @@ StrikeAsh.element = {
 			if not kit.claim(row) then return end
 			local ignore: { Instance } = if info.attacker then { info.target, info.attacker } else { info.target }
 			local under, normal = help.groundUnder(root.Position, ignore)
-			local made: Mark = { target = info.target, foot = under, normal = normal or UP, away = away, hits = 0, last = now, size = 0.3, want = 0.3, grey = 0, sad = 0, share = if ownBody(info.target) then share(row, root.Position, info) else 0, colours = coloursOf(row, info.target), over = false, drained = false, seen = function(): number return 1 end }
+			local made: Mark = { target = info.target, foot = under, normal = normal or UP, away = away, hits = 0, last = now, size = 0.3, want = 0.3, grey = 0, sad = 0, share = if ownBody(info.target) then share(row, root.Position, info) else 0, colours = coloursOf(row, info.target), over = false, drained = false, seen = function(): number return 1 end, sink = function(p: Vector3): Vector3 return p end }
 			local reads = StrikeHeavy.reads(row.Reads, info.attacker)
+			local function resting(): number
+				return if made.drained then 0 else smooth((os.clock() - made.last - row.Reads.Calm) / row.Rests.Takes)
+			end
 			made.seen = function(p: Vector3): number -- between two hits nothing of it stands before the one who strikes
-				local calm = if made.drained then 0 else smooth((os.clock() - made.last - row.Reads.Calm) / 0.25)
-				return if calm > 0 then lerp(1, reads(p), calm) else 1
+				local calm = resting()
+				return if calm > 0 then lerp(1, reads(p) * row.Rests.Left, calm) else 1
+			end
+			made.sink = function(p: Vector3): Vector3 -- and what there is has come down to the ground round them
+				local calm = resting()
+				return if calm > 0 then p - UP * math.max(0, (p.Y - under.Y - row.Rests.High) * calm * 0.9) else p
 			end
 			m = made
 			marks[info.target] = made
@@ -247,7 +255,7 @@ StrikeAsh.element = {
 		m.drained = big
 		m.grey, m.sad, m.want = row.Grey.Weight[n], row.SadBy[n], row.Ground.Size[n]
 		local D = row.Drain
-		drain(row, info.target, m.colours, away, D.Count[n][q], D.Long[n], D.Wide[n], D.Holds[n], row.Drain.Up, m.seen)
+		drain(row, info.target, m.colours, away, D.Count[n][q], D.Long[n], D.Wide[n], D.Holds[n], row.Drain.Up, m)
 		-- small and clear: here it struck. What comes off them is dark from the first blow on, torn along the cut
 		local _, along = StrikeHeavy.cutOf(info)
 		kit.burst(row, { "Tick" }, info.position, unit(away + UP * 0.2, UP), Vector3.zero, 1, 1)

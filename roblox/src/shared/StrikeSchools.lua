@@ -1258,26 +1258,31 @@ local function grown(at: any, path: { string }, i: number, k: number): any
 	return copy
 end
 
--- The row at the size of the weapon in the hand, made once for each size. Fits = "Group.Name", or { "Group.Name", power }.
-local fits: { [any]: { [number]: any } } = {}
+-- The row at the size and in the form of the weapon in the hand, made once for each pair. Fits = "Group.Name", or { "Group.Name", power };
+-- Forms = { thin = { ["Group.Name"] = times } }.
+local fits: { [any]: { [string]: any } } = {}
 local function fitted(row: any, body: Model?): any
 	local held = body and body:GetAttribute("Weapon")
 	local size = if type(held) == "string" then DATA.WeaponSize[held] or 1 else 1
-	if size == 1 or not row.Fits then return row end
+	local form = if type(held) == "string" then DATA.WeaponForm[held] else nil
+	local forms = if form and row.Forms then row.Forms[form] else nil
+	if (size == 1 or not row.Fits) and not forms then return row end
+	local key = `{size}{form}`
 	local made = fits[row]
 	if not made then
 		made = {}
 		fits[row] = made
 	end
-	local own = made[size]
+	local own = made[key]
 	if not own then
-		own = row
-		for _, fit in row.Fits do
+		own = table.clone(row)
+		for _, fit in row.Fits or {} do
 			local path, power = if type(fit) == "table" then fit[1] else fit, if type(fit) == "table" then fit[2] else 1
 			own = grown(own, string.split(path, "."), 1, size ^ power)
 		end
-		own.Fit = size
-		made[size] = own
+		for path, times in forms or {} do own = grown(own, string.split(path, "."), 1, times) end
+		own.Fit, own.Form = size, form
+		made[key] = own
 	end
 	return own
 end

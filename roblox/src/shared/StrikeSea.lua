@@ -110,8 +110,7 @@ end
 ---------------------------------------------------------------------------
 -- Burst main: one jet, dead straight, on and off at once
 ---------------------------------------------------------------------------
-local function main(row: any, m: Mark, cut: Vector3, away: Vector3)
-	local J = row.Main
+local function main(row: any, m: Mark, cut: Vector3, away: Vector3, J: any, much: number)
 	local q = kit.host.level()
 	local way = unit(away + UP * math.clamp(cut.Y, 0, 1) * J.Up + cut * FLAT * 0.25, away)
 	local links = {}
@@ -120,6 +119,8 @@ local function main(row: any, m: Mark, cut: Vector3, away: Vector3)
 	end
 	local t0 = os.clock()
 	local lasts = J.Opens + J.Runs
+	local b = if much > 0 then { dark = 0, hard = 0, ease = 0, look = row.Screen } else nil
+	if b then shades[m] = b end
 	kit.host.run({
 		step = function(now: number): boolean
 			local t = now - t0
@@ -144,12 +145,20 @@ local function main(row: any, m: Mark, cut: Vector3, away: Vector3)
 				link.beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, math.max(spec.Alpha, 0.1)), NumberSequenceKeypoint.new(0.15, spec.Alpha), NumberSequenceKeypoint.new(0.5, lerp(spec.Alpha, 1, 0.15)), NumberSequenceKeypoint.new(1, 1) })
 				link.beam.Enabled = true
 			end
+			if b then
+				b.dark = much * smooth(t / 0.09) * (1 - smooth((t - 0.12) / lasts))
+				grade()
+			end
 			return true
 		end,
 		done = function()
 			local all = {}
 			for _, link in links do table.insert(all, link) end
 			kit.giveAll(all)
+			if b then
+				shades[m] = nil
+				grade()
+			end
 		end,
 	})
 	local side = unit(way:Cross(UP), Vector3.xAxis)
@@ -159,7 +168,7 @@ local function main(row: any, m: Mark, cut: Vector3, away: Vector3)
 		if not m.root:IsDescendantOf(workspace) then return end
 		local at = m.root.Position
 		-- where it meets them it can only go sideways; the rest tears past them, out behind their back
-		for i = 1, if q >= 2 then 2 else 1 do
+		for i = 1, if k > (J.Parts or 1) then 0 elseif q >= 2 then 2 else 1 do
 			local a = (k * 9 + i + math.random()) * math.pi
 			local out = side * math.cos(a) + over * math.sin(a)
 			kit.burst(row, { "Side" }, at - way * J.Side + out * J.Rim, unit(out * J.Turn + way, way), Vector3.zero, 1, some(0.8, 1.2))
@@ -170,7 +179,7 @@ local function main(row: any, m: Mark, cut: Vector3, away: Vector3)
 			kit.burst(row, { "Skin" }, at + way * some(J.From, 1) + (side * math.cos(a) + over * math.sin(a)) * 0.35, way, Vector3.zero, 1, some(0.8, 1.2))
 		end
 		local a = turn + k * 14
-		kit.burst(row, if q >= 2 and k < 0.8 then { "Past", "Mist" } else { "Past" }, at + way * J.Past + (side * math.cos(a) + over * math.sin(a)) * 0.6, way, Vector3.zero, 1, some(0.85, 1.2))
+		kit.burst(row, if J.Out then J.Out elseif q >= 2 and k < 0.8 then { "Past", "Mist" } else { "Past" }, at + way * J.Past + (side * math.cos(a) + over * math.sin(a)) * 0.6, way, Vector3.zero, 1, some(0.85, 1.2) * (J.Torn or 1))
 	end)
 	yield(m, way, J.Lean, lasts, 0)
 end
@@ -234,9 +243,9 @@ local function wall(row: any, m: Mark, foot: Vector3, away: Vector3, much: numbe
 		for i = 1, W.Each[q] do
 			-- the middle first and highest, its ends later and lower
 			local s = ((i - 0.5) / W.Each[q] * 2 - 1) * (0.35 + 0.65 * math.min(1, k * 1.6)) + some(-0.12, 0.12)
-			local tall = math.exp(-s * s * 1.9)
+			local tall = math.exp(-s * s * 1.9) * W.Tall
 			local at = base + side * s * W.Half + away * some(-0.3, 0.3) + UP * (0.5 + 1.6 * tall * math.random())
-			kit.burst(row, { if tall > 0.8 then "Peak" elseif tall > 0.45 then "Up" else "Low" }, at, unit(UP + side * s * 0.12 + away * some(-0.02, 0.12), UP), Vector3.zero, 1, lerp(W.Size[2], W.Size[1], tall) * some(0.75, 1.1))
+			kit.burst(row, { if tall > 0.8 then "Peak" elseif tall > 0.45 then "Up" else "Low" }, at, unit(UP + side * s * 0.12 + away * some(-0.02, 0.12), UP), Vector3.zero, 1, lerp(W.Size[2], W.Size[1], tall / W.Tall) * some(0.75, 1.1))
 		end
 		if k < 0.6 then
 			for _, s in { -1, 1 } do kit.burst(row, { "Side", "Mist" }, base + side * s * 1.4 + UP * 0.9, unit(side * s * 0.8 + away * 0.15 + UP, UP), Vector3.zero, 1, 1.2) end
@@ -311,11 +320,12 @@ StrikeSea.element = {
 		local thrust = points ~= nil and cut:Dot(points) > 0.8
 		if big then
 			local foot = help.groundUnder(root.Position, if info.attacker then { info.target, info.attacker } else { info.target })
-			wall(row, m, foot, away, share(row, root.Position, info))
+			local much = share(row, root.Position, info)
+			if row.Form == "point" then main(row, m, cut, away, row.Pierce, much) else wall(row, m, foot, away, much) end
 			help.touch("Press", foot, { Size = row.Send.Size, Strength = row.Send.Strength, Seconds = row.Send.Seconds })
 			m.hits = 0
 		elseif thrust or n == 3 or cut.Y > row.Rising then
-			main(row, m, cut, away)
+			main(row, m, cut, away, row.Main, 0)
 		else
 			breaker(row, m, n, cut, away)
 		end

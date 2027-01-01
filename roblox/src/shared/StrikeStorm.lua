@@ -327,9 +327,12 @@ local function hang(row: any, m: Mark, root: BasePart, info: HitInfo, cut: Vecto
 				at += UP * (0.5 * pull) + Vector3.new(math.sin(now * 61 + n), math.sin(now * 53), math.sin(now * 47 + n)) * (0.07 * pull)
 				long = size * (1 + 0.35 * pull)
 			end
+			-- between two strings it is smaller and duller: the eye belongs to the weapon that is raised
+			local calm = if called or m.still then 0 else math.clamp((now - m.last - K.Calm) / 0.15, 0, 1)
+			local rests = lerp(1, K.Rests, calm)
+			size, long, bright = size * rests, long * rests, bright * rests
 			local half = way * (K.Long * long / 2)
 			-- where it still hangs before the one who strikes it is hardly there
-			local calm = if called or m.still then 0 else math.clamp((now - m.last - K.Calm) / 0.15, 0, 1)
 			local seen = if calm > 0 then lerp(1, lerp(row.Reads.Least, 1, math.min(reads(at - half * 0.8), reads(at), reads(at + half * 0.8))), calm) else 1
 			alpha = lerp(1, alpha, seen)
 			if t >= tie and not called and seen > 0.6 then

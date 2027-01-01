@@ -233,12 +233,13 @@ end
 
 -- A blow drives the flames through them: a spray of tongues that leaves on the far side.
 local function spray(row: any, root: BasePart, away: Vector3, along: Vector3, count: number, size: number)
+	local J = row.Jets
 	for i = 1, count do
 		after(0.05 * (i - 1) / count, function()
 			if not root:IsDescendantOf(workspace) then return end
 			local side = (2 * (i - 0.5) / count - 1)
-			local way = unit(away + along * side * 0.75 + UP * (0.25 + 0.5 * math.random()), away)
-			kit.burst(row, { "Jet" }, root.Position + away * (0.9 + size * 0.35) + along * side * 0.7 + UP * (math.random() - 0.3), way, Vector3.zero, 1, size * lerp(0.7, 1.2, math.random()))
+			local way = unit(away + along * side * J.Side + UP * ((0.25 + 0.5 * math.random()) * J.Up), away)
+			kit.burst(row, { "Jet" }, root.Position + away * (0.9 + size * 0.35) + along * side * J.Side * 0.93 + UP * ((math.random() - 0.3) * math.min(1, J.Side * 2)), way, Vector3.zero, 1, size * lerp(0.7, 1.2, math.random()))
 		end)
 	end
 end

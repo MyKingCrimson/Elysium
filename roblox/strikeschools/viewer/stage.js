@@ -10,7 +10,7 @@ const SKY=night?['#0d1022','#2a2d4a']:['#6f8fc0','#d9cfd6'];sc.background=null;s
 const dome=new T.Mesh(new T.SphereGeometry(450,32,16),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,fog:false,uniforms:{a:{value:new T.Color(SKY[0])},b:{value:new T.Color(SKY[1])}},vertexShader:'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'uniform vec3 a,b;varying vec3 p;void main(){float h=clamp(normalize(p).y*2.2,0.,1.);gl_FragColor=vec4(mix(b,a,sqrt(h)),1.);\n#include <colorspace_fragment>\n}'}));dome.renderOrder=-10;sc.add(dome);
 const sun=new T.DirectionalLight(night?'#8fa0dc':'#ffe9c8',night?.8:2.6);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0006;Object.assign(sun.shadow.camera,{left:-30,right:30,top:30,bottom:-30,far:120});sc.add(sun,sun.target);
 const hemi=new T.HemisphereLight(night?'#4a5080':'#d3d8ee',night?'#1a1c18':'#6f7450',night?.9:1.5);sc.add(hemi);
-const mat=(c,m)=>new T.MeshStandardMaterial({color:c,roughness:m?.35:.8,metalness:m?.3:0});
+const mat=(c,m)=>new T.MeshStandardMaterial({color:c,roughness:m?.6:.8,metalness:m?.3:0});
 // the place
 const P_=new Float32Array(await(await fetch('green_p.bin')).arrayBuffer()),C_=new Uint8Array(await(await fetch('green_c.bin')).arrayBuffer());
 {const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(P_,3));g.setAttribute('color',new T.BufferAttribute(C_,3,true));g.computeVertexNormals();const m=new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true,roughness:1,flatShading:true,side:T.DoubleSide}));m.castShadow=m.receiveShadow=true;sc.add(m)}
