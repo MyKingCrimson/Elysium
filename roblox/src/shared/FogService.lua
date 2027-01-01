@@ -69,6 +69,7 @@ local Looks: { [string]: Look } = {
 	Clear = look(0.22, 0.15, 0.2, 320, 0, 0), -- also the zone look inside a FogWall
 	Cloudy = look(0.24, 0.22, 0.2, 280, 0.05, 0),
 	Overcast = look(0.28, 0.32, 0.16, 220, 0.15, 0),
+	Drizzle = look(0.31, 0.4, 0.14, 180, 0.2, 0.12),
 	Rain = look(0.33, 0.45, 0.12, 150, 0.25, 0.1),
 	Storm = look(0.38, 0.55, 0.1, 110, 0.3, 0.1),
 	Fog = look(0.4, 1.0, 0.08, 60, 0.5, 0.7), -- the Fog weather: a soft mist day, not a wall

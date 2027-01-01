@@ -27,8 +27,8 @@ Outline.CFG = {
 	Line = 1.5, -- times Fine: a middle column this close to the line between its neighbours means a straight slope
 	Jump = 0.12, -- share of the box: a larger step that was not looked into stays a step, never a made-up slope
 	Across = 2, -- pixels the outline is read at, from left to right
-	Area = 4, -- square pixels a strip may be wrong by, before strips run out
-	Loosen = 2, -- the allowed error grows by this until the outline fits the strips there are
+	Area = 1.5, -- square pixels a strip may be wrong by, before strips run out
+	Loosen = 1.3, -- the allowed error grows by this until the outline fits the strips there are
 }
 local CFG = Outline.CFG
 

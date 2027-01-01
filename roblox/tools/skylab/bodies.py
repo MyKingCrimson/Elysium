@@ -50,7 +50,8 @@ for _, s in B.Painted.Layers do
 	local c = Color3.new(1, 1, 1)
 	if s.Tint then c = if type(s.Tint) == "table" then pal[s.Tint[1]]:Lerp(pal[s.Tint[2]], high) else pal[s.Tint] end
 	local q = s.SquashY or (if s.Squash then 1 + (CFG.Paint.Squash - 1) * low else 1)
-	print(s.Image, s.Size, c.R, c.G, c.B, s.Alpha * w, q)
+	local a = if type(s.Alpha) == "table" then s.Alpha[1] + (s.Alpha[2] - s.Alpha[1]) * high else s.Alpha
+	print(s.Image, s.Size, c.R, c.G, c.B, a * w, q)
 end""")
     rows = [line.split("\t") for line in out if line]
     return [(r[0], float(r[1]), tuple(map(float, r[2:5])), float(r[5]), float(r[6])) for r in rows]

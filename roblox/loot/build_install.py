@@ -46,7 +46,8 @@ def build():
            'end',
            'local NEW = {}', 'local PATCHES = {}']
     for path, cls, f in NEW:
-        src = open(os.path.join(REPO, f), encoding='utf-8').read()
+        # a Folder has no file: it only holds what follows
+        src = open(os.path.join(REPO, f), encoding='utf-8').read() if f else ''
         out.append('table.insert(NEW, { path = %r, class = %r, source = %s })' % (path, cls, long(src)))
     for path, ps in PATCHES:
         items = ', '.join('{ %s, %s }' % (long(a), long(r)) for a, r in ps)
@@ -102,7 +103,7 @@ for _, n in ipairs(NEW) do
 		s.Name = name
 		s.Parent = parent
 	end
-	s.Source = n.source
+	if s:IsA("LuaSourceContainer") then s.Source = n.source end
 	log(("wrote %s (%d chars)"):format(n.path, #n.source))
 end
 -- 4. patches

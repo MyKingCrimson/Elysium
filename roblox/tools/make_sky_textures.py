@@ -140,9 +140,10 @@ def paint(dirs, look):
     return np.minimum(img, LIGHTEST)
 
 
-def face_dirs(face, n=N):
+def face_dirs(face, n=N, pad=0):
+    """Directions of a cube face's pixels; `pad` = pixels past its edges, all round."""
     f, r, u = FACES[face]
-    c = (np.arange(n) + 0.5) / n * 2 - 1
+    c = (np.arange(-pad, n + pad) + 0.5) / n * 2 - 1
     x, yy = np.meshgrid(c, -c)
     d = f[None, None, :] + x[..., None] * r[None, None, :] + yy[..., None] * u[None, None, :]
     return d / np.linalg.norm(d, axis=-1, keepdims=True)

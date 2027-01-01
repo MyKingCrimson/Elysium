@@ -24,7 +24,7 @@ local CFG = {
 	Transition = { 150, 300 }, -- real seconds to blend into a new state
 	Prevailing = 20, -- degrees the wind usually blows towards (0 = east/+X, 90 = south/+Z)
 	-- the wind veers from the prevailing direction as the weather turns bad and comes back after
-	Veer = { Clear = 0, Cloudy = 12, Overcast = 28, Rain = 45, Storm = 70, Fog = -10 },
+	Veer = { Clear = 0, Cloudy = 12, Overcast = 28, Drizzle = 34, Rain = 45, Storm = 70, Fog = -10 },
 	VeerJitter = 8, -- random degrees either way so no two fronts are identical
 	WetRate = 1 / 150, -- wetness per second at full rain (wet in ~2.5 min)
 	DryRateDay = 1 / 420, -- drying per second by day (~7 min)

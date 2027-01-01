@@ -3,7 +3,8 @@
 Usage: python3 roblox/tools/horizon_data.py <heightplan.json> <biomes.json> [out.lua]
 
 The horizon ring (HorizonRing.lua) paints the far land from this coarse height map. Cells
-are CELL studs. A corner takes the plan's height there, pulled PEAK of the way to the highest height
+are CELL studs of the plan. The world was built at cfg.layoutScale of the plan, so a cell covers
+CELL * layoutScale studs of the game; biomes.json is in the game's studs. A corner takes the plan's height there, pulled PEAK of the way to the highest height
 round it, so summits survive and valleys stay valleys. Lands holds one character per cell: the
 index of its country in Theme.Sky.Horizon.Lands (0 = the open country, then biomes.json in order). Heights are packed two characters per cell (base 64, whole studs,
 offset by OFFSET) into one string, decoded once on the client.
@@ -24,6 +25,8 @@ def main(src, biomes, out):
     h = np.array(d["heights"], np.float32).reshape(d["h"], d["w"])
     c = d["cfg"]
     k = CELL // c["cell"]
+    scale = c.get("layoutScale", 1)
+    cell, x0, z0 = round(CELL * scale), round(c["x0"] * scale), round(c["z0"] * scale)
     rows, cols = h.shape[0] // k, h.shape[1] // k
     at = h[: rows * k : k, : cols * k : k]
     padded = np.pad(h, 1, mode="edge")
@@ -31,7 +34,7 @@ def main(src, biomes, out):
     around = around[: rows * k : k, : cols * k : k]
     pooled = np.where(at > 0, at + (around - at) * PEAK, at)
     zs, xs = np.mgrid[0:rows, 0:cols]
-    xs, zs = c["x0"] + (xs + 0.5) * CELL, c["z0"] + (zs + 0.5) * CELL
+    xs, zs = x0 + (xs + 0.5) * cell, z0 + (zs + 0.5) * cell
     lands, near = np.zeros((rows, cols), int), np.ones((rows, cols))
     for i, b in enumerate(json.load(open(biomes))):
         away = np.hypot(xs - b["x"], zs - b["z"]) / b["r"]
@@ -51,9 +54,9 @@ def main(src, biomes, out):
 -- Dependencies: none. Made by roblox/tools/horizon_data.py from the map remake's heightplan.json.
 -- API: the table below; HorizonRing decodes Heights (two base-64 characters per cell, row by row) and Lands (one per cell).
 return {{
-	Cell = {CELL}, -- studs per cell
-	X0 = {c["x0"]}, -- world X of the first column
-	Z0 = {c["z0"]}, -- world Z of the first row
+	Cell = {cell}, -- studs per cell
+	X0 = {x0}, -- world X of the first column
+	Z0 = {z0}, -- world Z of the first row
 	Width = {cols},
 	Height = {rows},
 	Offset = {OFFSET}, -- subtracted after decoding

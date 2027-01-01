@@ -1,5 +1,5 @@
 --!strict
--- Elysium: Ringbearers — paints the sky bodies' images (suns, moon) into pixel buffers, a few rows at a time.
+-- Elysium: Ringbearers — paints the sky bodies' images (suns, moon, stars) into pixel buffers, a few rows at a time.
 -- Dependencies: none (pure Luau: math, buffer). SkySystem turns the buffers into EditableImages.
 -- API: SkyPainter.job(kind, size, opts) -> Job; SkyPainter.step(job, deadline) -> done; SkyPainter.KINDS.
 --
@@ -64,6 +64,16 @@ KINDS.bloom = function(opts)
 	end
 end
 
+-- Moonlight in thin air: a wide soft light and one very faint broad ring in it (`Ring` = where, `Wide` = how broad, shares of the picture).
+KINDS.corona = function(opts)
+	local ring, wide, share = opts.Ring or 0.62, opts.Wide or 0.12, opts.Share or 0.3
+	return function(_, _, r)
+		if r >= 1 then return 1, 1, 1, 0 end
+		local off = (r - ring) / wide
+		return 1, 1, 1, ((1 - r) ^ 2.4 + share * math.exp(-off * off)) * (1 - smooth(0.8, 1, r))
+	end
+end
+
 -- Broad soft shafts (not lens spikes), already soft at their sides and ends.
 KINDS.rays = function(opts)
 	local count = opts.Count or 10
@@ -94,6 +104,7 @@ end
 KINDS.crown = function(opts)
 	local seed, disc = opts.Seed or 11, opts.Disc or 0.5
 	local count, wild = opts.Arches or 3, opts.Wild or 1
+	local skin = opts.Skin or 0.45 -- how bright the thin line on the rim is
 	local rnd = randoms(seed, math.max(1, count) * 4)
 	local arches = table.create(count)
 	for i = 1, count do
@@ -119,7 +130,7 @@ KINDS.crown = function(opts)
 		thin = 0.5 + (thin - 0.5) * wild
 		local length = 0.05 + (0.20 * math.clamp(broad, 0, 1) ^ 2 + 0.05 * thin) * wild + 0.05 * (1 - wild)
 		local a = math.exp(-out / length) * (0.42 + 0.3 * thin)
-		a += math.exp(-out / 0.018) * 0.45 -- the burning skin
+		a += math.exp(-out / 0.018) * skin -- the burning skin
 		for _, h in arches do
 			local dx, dy = x - h.x, y - h.y
 			local up = dx * h.c + dy * h.s
@@ -171,7 +182,7 @@ KINDS.face = function(opts)
 			local t = heat * 2 - 1
 			cr, cg, cb = edge.R + (centre.R - edge.R) * t, edge.G + (centre.G - edge.G) * t, edge.B + (centre.B - edge.B) * t
 		end
-		return cr, cg, cb, 1 - smooth(0.91, 1, r) -- a soft edge: the crown starts inside it
+		return cr, cg, cb, 1 - smooth(opts.Soft or 0.91, 1, r) -- a soft edge: the crown starts inside it
 	end
 end
 
@@ -194,6 +205,7 @@ local BASINS = { -- the seas: middle x, y, half width, half height on the disc
 }
 KINDS.moon = function(opts)
 	local lit = opts.Lit or 1
+	local soft = opts.Soft or 0.975 -- where the edge begins to run out
 	local tint: Color3, sea: Color3, earth: Color3, seed = opts.Tint, opts.Sea or opts.Tint, opts.Earth, opts.Seed or 5
 	local a = math.acos(math.clamp(1 - 2 * lit, -1, 1))
 	local lx, lz = math.sin(a), -math.cos(a)
@@ -287,7 +299,38 @@ KINDS.moon = function(opts)
 		return (tint.R + (sea.R - tint.R) * s) * v + earthR * dark,
 			(tint.G + (sea.G - tint.G) * s) * v + earthG * dark,
 			(tint.B + (sea.B - tint.B) * s) * v + earthB * dark,
-			(1 - smooth(0.975, 1, r)) * (0.5 + 0.5 * day)
+			(1 - smooth(soft, 1, r)) * (0.5 + 0.5 * day)
+	end
+end
+
+-- A star: a round heart `Core` wide (share of the picture) that runs out softly. White, tinted in game.
+KINDS.star = function(opts)
+	local core = opts.Core or 0.5
+	return function(_, _, r)
+		return 1, 1, 1, 1 - smooth(core, 1, r)
+	end
+end
+
+-- The glow round a star: bright close to it, gone long before the edge.
+KINDS.starGlow = function(_)
+	return function(_, _, r)
+		return 1, 1, 1, math.clamp(0.75 * math.exp(-r * r / 0.03) + 0.3 * math.exp(-r / 0.22), 0, 1) * (1 - smooth(0.55, 1, r))
+	end
+end
+
+-- The eight-pointed light of the brightest stars: four long hair-thin points, four short ones between.
+KINDS.starPoints = function(_)
+	return function(x, y, r)
+		if r >= 1 then return 1, 1, 1, 0 end
+		local function point(along: number, across: number, long: number): number
+			local t = 1 - math.abs(along) / long
+			if t <= 0 then return 0 end
+			return t ^ 2.4 * math.exp(-(across / (0.012 + 0.03 * t)) ^ 2)
+		end
+		local d = math.sqrt(0.5)
+		local u, v = (x + y) * d, (x - y) * d
+		local a = math.max(point(x, y, 1), point(y, x, 1), point(u, v, 0.5) * 0.8, point(v, u, 0.5) * 0.8)
+		return 1, 1, 1, a
 	end
 end
 

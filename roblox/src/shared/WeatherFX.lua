@@ -6,7 +6,10 @@
 --     calm nights) and sets workspace.GlobalWind from it every frame. Terrain grass, Roblox clouds, particles with WindAffectsDrag,
 --     the custom grass (GrassSystem) and the tree sway below all read it, so
 --     they move together.
---   * Rain / snow: a pool of thin parts falling around the camera only, moved
+--   * Rain: RainAir (in the air) and RainLands (where it lands) draw it; this
+--     module only tells them how hard it rains. Where a device refuses them the
+--     plain drops below fall instead.
+--   * Snow (and plain rain): a pool of thin parts falling around the camera only, moved
 --     with one BulkMoveTo per frame. Each drop is aimed at the first surface
 --     under it (so roofs keep the rain off) and leaves a small splash. Above
 --     CFG.SnowLine it snows instead.
@@ -30,6 +33,10 @@ local SoundService = game:GetService("SoundService")
 
 local WeatherData = require(ReplicatedStorage:WaitForChild("WeatherData"))
 local WindField = require(ReplicatedStorage:WaitForChild("WindField"))
+local LightningBolt = require(ReplicatedStorage:WaitForChild("LightningBolt"))
+local RainAir = require(ReplicatedStorage:WaitForChild("RainAir"))
+local RainMesh = require(ReplicatedStorage:WaitForChild("RainMesh"))
+local RainLands = require(ReplicatedStorage:WaitForChild("RainLands"))
 local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme"))
 
 local FX = {}
@@ -40,6 +47,7 @@ local CFG = {
 	RainTop = 42, -- studs above the camera drops start
 	RainSpeed = 85, -- studs per second
 	RainWindLean = 0.35, -- how much the wind slants the rain
+	RainLocalLean = 1, -- the same in a place with a wind of its own (the whirlpool's storm)
 	RainNear = 7, -- studs around the camera drops don't start in: up close they looked like white sticks (VFX critic, Dec 23)
 	DropSize = Vector3.new(0.05, 2.4, 0.05),
 	DropColor = Theme.Sky.Rain.Drop,
@@ -54,6 +62,7 @@ local CFG = {
 	SoundSpeed = 1030, -- studs per second for thunder (343 m/s at 3 studs per metre)
 	BoltRange = 4500, -- studs; further strikes only flash the sky
 	BoltHeight = 900,
+	BoltLean = 80, -- the top stands at most this far aside of the foot
 	FlashRange = 6000,
 	-- wet ground
 	WetDarken = 0.28, -- terrain colours this much darker when soaked
@@ -158,6 +167,7 @@ local function buildRain()
 	end
 end
 
+local lean = CFG.RainWindLean -- this frame's
 local function spawnDrop(d, cam, snowing)
 	local a = rng:NextNumber() * math.pi * 2
 	local near = CFG.RainNear / CFG.RainArea
@@ -165,7 +175,7 @@ local function spawnDrop(d, cam, snowing)
 	-- start upwind so slanted rain still lands around the camera
 	local fall = snowing and CFG.SnowSpeed or CFG.RainSpeed
 	local t = CFG.RainTop / fall
-	local drift = wind * (snowing and 0.6 or CFG.RainWindLean) * t * 0.5
+	local drift = wind * (snowing and 0.6 or lean) * t * 0.5
 	local x, z = cam.X + math.cos(a) * r - drift.X, cam.Z + math.sin(a) * r - drift.Z
 	local top = cam.Y + CFG.RainTop * rng:NextNumber(0.5, 1)
 	local hit = workspace:Raycast(Vector3.new(x, top, z), Vector3.new(0, -CFG.RainTop * 3, 0), rayParams)
@@ -208,9 +218,13 @@ end
 local rainParts, rainCFs = {}, {}
 local function stepRain(dt, w, cam)
 	local snowing = cam.Y > CFG.SnowLine or (w.Rain > 0 and overSnow(cam))
-	local want = math.floor(#drops * math.clamp(w.Rain, 0, 1))
+	local rain = if snowing then 0 else math.clamp(w.Rain, 0, 1)
+	RainAir.step(dt, cam, rain, Sky.flashLevel())
+	RainLands.step(dt, cam)
+	local want = if not snowing and RainAir.ready() then 0 else math.floor(#drops * math.clamp(w.Rain, 0, 1))
 	local fallV = snowing and CFG.SnowSpeed or CFG.RainSpeed
-	local vel = Vector3.new(0, -fallV, 0) + wind * (snowing and 0.6 or CFG.RainWindLean)
+	lean = CFG.RainWindLean + (CFG.RainLocalLean - CFG.RainWindLean) * WindField.localShare(cam.X, cam.Z)
+	local vel = Vector3.new(0, -fallV, 0) + wind * (snowing and 0.6 or lean)
 	local rot = CFrame.lookAt(Vector3.zero, vel.Unit) * CFrame.Angles(math.pi / 2, 0, 0)
 	local n = 0
 	local now = os.clock()
@@ -303,40 +317,9 @@ local function playOnce(key, delay)
 	end)
 end
 
-local function bolt(groundPos, seed)
-	local r = Random.new(seed)
-	local top = groundPos + Vector3.new(r:NextNumber(-80, 80), CFG.BoltHeight, r:NextNumber(-80, 80))
-	local segs = 14
-	local parts = {}
-	local prev = top
-	for i = 1, segs do
-		local k = i / segs
-		local target = top:Lerp(groundPos, k)
-		if i < segs then
-			target += Vector3.new(r:NextNumber(-1, 1), 0, r:NextNumber(-1, 1)) * 40 * (1 - k * 0.6)
-		end
-		local len = (target - prev).Magnitude
-		local p = newPart("Bolt", Vector3.new(2.2, 2.2, len), Theme.Sky.Lightning.Bolt, 0)
-		p.Material = Enum.Material.Neon
-		p.CFrame = CFrame.lookAt((prev + target) / 2, target)
-		p.Parent = folder
-		table.insert(parts, p)
-		prev = target
-	end
-	local light = Instance.new("PointLight")
-	light.Range = 60
-	light.Brightness = 10
-	light.Color = Theme.Sky.Lightning.Light
-	light.Parent = parts[#parts]
-	-- flicker twice, then gone
-	task.spawn(function()
-		task.wait(0.07)
-		for _, p in ipairs(parts) do p.Transparency = 0.8 end
-		task.wait(0.06)
-		for _, p in ipairs(parts) do p.Transparency = 0 end
-		task.wait(0.1)
-		for _, p in ipairs(parts) do p:Destroy() end
-	end)
+-- Thunder of a strike this many studs away, late by the way it has to come.
+function FX.thunder(distance)
+	playOnce("Thunder", distance / CFG.SoundSpeed)
 end
 
 local function onLightning(pos, seed)
@@ -344,14 +327,15 @@ local function onLightning(pos, seed)
 	local flat = Vector3.new(pos.X - cam.X, 0, pos.Z - cam.Z).Magnitude
 	if flat > CFG.FlashRange then return end
 	local strength = math.clamp(1.15 - flat / CFG.FlashRange, 0.15, 1)
-	Sky.flash(strength)
-	task.delay(0.12, function() Sky.flash(strength * 0.6) end)
+	Sky.flash(strength) -- one hard flash that fades: a second one right behind it is a flicker
 	if flat < CFG.BoltRange then
 		local hit = workspace:Raycast(Vector3.new(pos.X, cam.Y + 1500, pos.Z), Vector3.new(0, -4000, 0), rayParams)
-		bolt(hit and hit.Position or Vector3.new(pos.X, cam.Y - 20, pos.Z), seed)
+		local foot = hit and hit.Position or Vector3.new(pos.X, cam.Y - 20, pos.Z)
+		local r = Random.new(seed)
+		local lean = CFG.BoltLean
+		LightningBolt.strike(foot + Vector3.new(r:NextNumber(-lean, lean), CFG.BoltHeight, r:NextNumber(-lean, lean)), foot, seed)
 	end
-	local dist = (pos - cam).Magnitude
-	playOnce("Thunder", dist / CFG.SoundSpeed)
+	FX.thunder((pos - cam).Magnitude)
 end
 
 ---------------------------------------------------------------------------
@@ -696,6 +680,10 @@ function FX.start(skySystem)
 	folder.Name = "ClientWeather"
 	folder.Parent = workspace
 	buildRain()
+	RainAir.setRays(rayParams)
+	RainLands.setRays(rayParams)
+	RainAir.start(folder)
+	RainLands.start(folder)
 	for i = 1, Q.Puddles do
 		local p = newPart("Puddle", Vector3.new(0.06, 4, 4), CFG.PuddleColor, CFG.PuddleTransparency, Enum.PartType.Cylinder)
 		p.Reflectance = CFG.PuddleReflectance
@@ -742,6 +730,9 @@ function FX.stop()
 	for _, rec in pairs(swaying) do restoreTree(rec) end
 	table.clear(swaying)
 	stopTreeIndex()
+	RainLands.stop()
+	RainAir.stop()
+	RainMesh.free()
 	for _, s in pairs(sounds) do s:Destroy() end
 	table.clear(sounds)
 	if folder then folder:Destroy() end

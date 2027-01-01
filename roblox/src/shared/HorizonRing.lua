@@ -1,7 +1,7 @@
 --!strict
 -- Elysium: Ringbearers — the far land beyond streaming: a ring of panels round the camera painted from the height map.
 -- Dependencies: HorizonData (coarse heights), ElysiumTheme (Theme.Sky.Horizon colours). SkySystem starts and steps it.
--- API: HorizonRing.start(), HorizonRing.stop(), HorizonRing.step(cam, landTint, haze, hazeOpacity, toLight), HorizonRing.blocked(dir),
+-- API: HorizonRing.start(), HorizonRing.stop(), HorizonRing.step(cam, landTint, haze, hazeOpacity, toLight, sides), HorizonRing.blocked(dir),
 --   HorizonRing.setQuality(0..3), HorizonRing.CFG.
 --
 -- Real ground streams in only near the player (StreamingTargetRadius), and what Roblox shows
@@ -28,7 +28,7 @@ local CFG = {
 	Reach = 42000, -- studs: farthest land painted (the whole continent)
 	Step = 20, -- studs: first march step, growing by Growth each step up to MaxStep
 	Growth = 1.012,
-	MaxStep = 200, -- studs: one height cell, so no ridge is stepped over
+	MaxStep = 160, -- studs: one height cell, so no ridge is stepped over
 	-- degrees the panels cover: a fine band round the skyline and a coarse one below it
 	-- (looking down from a peak), stacked in one picture
 	Elevation = { High = 20, Split = -4, Low = -35 },
@@ -41,15 +41,19 @@ local CFG = {
 	-- the ground is drawn in flat facets like the real low-poly ground
 	Snow = { Line = 980, Steep = 620, Ragged = 260 }, -- studs; lower on gentle slopes, wavering by Ragged
 	Rock = { Slope = 0.13, From = 520 }, -- 1 - normal.Y above which bare rock shows; or this high up
-	Basalt = { East = 4000, Feather = 3000 }, -- world X where the Colum turns to black basalt (design system)
+	Basalt = { East = 3200, Feather = 2400 }, -- world X where the Colum turns to black basalt (design system)
 	Woods = { From = 40, To = 620, Size = 1500, Share = 0.02 }, -- heights, patch size (studs), noise above this is wood
 	Earth = { Size = 900, Share = 0.22 }, -- bare earth patches in the grass
 	Vary = 0.09, -- brightness difference between neighbouring facets
 	SeaVary = 0.2, -- share of that on open water
 	Shade = { Ambient = 0.56, Direct = 0.62, Relief = 1.5 }, -- light on a facet; Relief steepens it for the light only
 	Light = { MinHeight = 0.34, Turn = 0.94 }, -- lowest light (look.Y); repainted when it has turned past this cosine
-	-- the far Colum may be drawn taller than it is (design choice; 1 = true height)
-	Colum = { Scale = 1, North = -7500, Feather = 2500, From = 6000, FromFeather = 6000, Base = 300 },
+	-- far mountains stand taller and paler than they are, so a range still towers behind a city's walls (sense of scale,
+	-- Dec 24). Only what rises above Base grows: hills keep their height and the highest range of a view stands out.
+	-- It fades in with distance (From .. From + Feather), so nobody sees a mountain shrink on the way to it; Scale 1 = true height
+	Grand = { Scale = 1.5, Base = 260, From = 3600, Feather = 5200, Pale = 0.14, Foot = { 0.82, 180, 780 }, Ends = { 180, 720 }, Lower = 0.45, Wide = 12 }, -- haze added at full growth: Pale up high, Foot[1] at the foot, clearing between these heights
+	-- Ends: a range grows only where the land round a peak (Wide cells each way) is this high on average; at its ends it sinks instead (Lower: share of the growth), so it steps down and ends in no wall
+	Side = { Step = 0.03 }, -- radians the sun moves before a two-sided haze is turned after it
 	Stacks = 2, -- the panels lie in this many rows in the picture (a picture is at most 1024 wide)
 	Gap = 2, -- empty rows between them, so one row never bleeds into the next
 	-- per QualityService level: columns per panel, rows in the fine band, rows in the coarse band
@@ -74,6 +78,27 @@ local cell = HorizonData.Cell
 local x0, z0 = HorizonData.X0, HorizonData.Z0
 local DEEP = -320 -- the sea floor outside the map
 local summit = 0 -- the highest land there is
+local grows: { number } = {} -- per cell: how much of CFG.Grand's growth it takes, -Lower..1
+
+local function smooth(a: number, b: number, x: number): number
+	local t = math.clamp((x - a) / (b - a), 0, 1)
+	return t * t * (3 - 2 * t)
+end
+
+-- The land's height averaged over (2 * reach + 1) cells along rows or columns.
+local function averaged(from: { number }, reach: number, step: number, count: number, lines: number, nextLine: number): { number }
+	local out = table.create(#from, 0)
+	for line = 0, lines - 1 do
+		local first = line * nextLine + 1
+		local sum = 0
+		for k = -reach, reach do sum += from[first + math.clamp(k, 0, count - 1) * step] end
+		for k = 0, count - 1 do
+			out[first + k * step] = sum / (2 * reach + 1)
+			sum += from[first + math.min(k + reach + 1, count - 1) * step] - from[first + math.max(k - reach, 0) * step]
+		end
+	end
+	return out
+end
 
 local function decode()
 	if #heights > 0 then return end
@@ -92,12 +117,13 @@ local function decode()
 		lands[i] = lookup[string.byte(l, i)] + 1
 		summit = math.max(summit, heights[i])
 	end
-	if CFG.Colum.Scale > 1 then summit = summit * CFG.Colum.Scale end
-end
-
-local function smooth(a: number, b: number, x: number): number
-	local t = math.clamp((x - a) / (b - a), 0, 1)
-	return t * t * (3 - 2 * t)
+	local G = CFG.Grand
+	local land = table.create(#heights)
+	for i, h in heights do land[i] = math.max(h, 0) end
+	local wide = averaged(averaged(land, G.Wide, 1, mapW, mapH, mapW), G.Wide, mapW, mapH, mapW, 1)
+	grows = table.create(#heights)
+	for i, h in wide do grows[i] = smooth(G.Ends[1], G.Ends[2], h) * (1 + G.Lower) - G.Lower end
+	summit = math.max(summit, summit + (summit - CFG.Grand.Base) * (CFG.Grand.Scale - 1))
 end
 
 -- Which facet lies at world (x, z): the cell's index and its half. The cells' diagonals
@@ -124,12 +150,15 @@ local function heightAt(x: number, z: number): number
 	return a + (d - c) * fx + (c - a) * fz
 end
 
--- The far Colum drawn taller (CFG.Colum.Scale), fading in with distance and northwards.
+-- Far mountains drawn taller (CFG.Grand), fading in with distance.
 local function shownHeight(x: number, z: number, h: number, dist: number): number
-	local C = CFG.Colum
-	if C.Scale == 1 or h <= C.Base then return h end
-	local k = smooth(0, 1, (C.North - z) / C.Feather) * smooth(0, 1, (dist - C.From) / C.FromFeather)
-	return h + (h - C.Base) * (C.Scale - 1) * k
+	local G = CFG.Grand
+	if G.Scale == 1 or h <= G.Base or dist <= G.From then return h end
+	local gx, gz = (x - x0) / cell, (z - z0) / cell -- h is over Base, so this is on the map
+	local ix, iz = math.floor(gx), math.floor(gz)
+	local fx, fz, i = gx - ix, gz - iz, iz * mapW + ix + 1
+	local g = (grows[i] * (1 - fx) + grows[i + 1] * fx) * (1 - fz) + (grows[i + mapW] * (1 - fx) + grows[i + mapW + 1] * fx) * fz
+	return h + (h - G.Base) * (G.Scale - 1) * g * smooth(G.From, G.From + G.Feather, dist)
 end
 
 ---------------------------------------------------------------------------
@@ -270,7 +299,7 @@ local function paintColumn(p: Paint, col: number)
 	local fineScale, lowScale = fine / (tanHigh - tanSplit), low / (tanSplit - tanLow)
 	local base = (col // p.width) * (rows + CFG.Gap) * p.width + col % p.width
 	local ox, oy, oz = p.origin.X, p.origin.Y, p.origin.Z
-	local H = CFG.Haze
+	local H, G = CFG.Haze, CFG.Grand
 
 	local left = rows -- rows still free, counted from the top
 	local edge = rows :: number -- exact row the land so far ends at
@@ -303,6 +332,8 @@ local function paintColumn(p: Paint, col: number)
 					local rgb = colourAt(ox + dx * s, oz + dz * s)
 					local alt = math.max(0, oy + v * s)
 					local hz = 1 - math.exp(-s / H.Reach * (1 + (H.Valley - 1) * math.exp(-alt / H.Height)))
+					local far = smooth(G.From, G.From + G.Feather, s)
+					if far > 0 then hz += (1 - hz) * far * (G.Pale + (G.Foot[1] - G.Pale) * (1 - smooth(G.Foot[2], G.Foot[3], alt))) end
 					local r, g, b = rgb // 65536, (rgb // 256) % 256, rgb % 256
 					if y == left and edgeColour >= 0 then
 						local k = math.clamp(left + 1 - edge, 0, 1) -- the nearer land's share of this row
@@ -330,6 +361,13 @@ local function paintColumn(p: Paint, col: number)
 	p.crest[col + 1] = edge
 end
 
+-- The share of row y under a straight line that runs from height a to height b (in rows, counted down).
+local function under(y: number, a: number, b: number): number
+	if math.abs(a - b) < 0.02 then return math.clamp(y + 1 - (a + b) / 2, 0, 1) end
+	local function sum(t: number): number return if t <= 0 then 0 elseif t < 1 then t * t / 2 else t - 0.5 end
+	return (sum(y + 1 - math.min(a, b)) - sum(y + 1 - math.max(a, b))) / math.abs(a - b)
+end
+
 -- The skyline of one column, softened: the crest runs in a straight line to the next columns'
 -- crests, and each row is covered by the share of the column under that line. The land's
 -- colour goes on one row past its edge at no opacity, so no dark fringe is blended in.
@@ -348,11 +386,7 @@ local function softenCrest(p: Paint, col: number)
 	local rgb = buffer.readu32(p.land, from) % 16777216
 	local haze = buffer.readu8(p.haze, from + 3)
 	for y = first, last do
-		-- the share under the line in each half of the column, from its height at the quarter points
-		local cover = 0
-		for _, line in { (before * 3 + here) / 4, (before + here * 3) / 4, (after + here * 3) / 4, (after * 3 + here) / 4 } do
-			cover += math.clamp(y + 1 - line, 0, 1) / 4
-		end
+		local cover = (under(y, before, here) + under(y, here, after)) / 2 -- both halves of the column; exact, or a steep flank shows teeth
 		local i = (base + y * p.width) * 4
 		if y > filled then
 			rgb = buffer.readu32(p.land, i) % 16777216
@@ -387,6 +421,7 @@ local folder: Folder? = nil
 local parts: { BasePart } = {}
 local landLabels: { { ImageLabel } } = {} -- per panel: fine band, coarse band
 local hazeLabels: { { ImageLabel } } = {}
+local hazeSides: { { UIGradient } } = {}
 local landImage: EditableImage? = nil
 local hazeImage: EditableImage? = nil
 local painting: Paint? = nil
@@ -395,6 +430,8 @@ local cframes: { CFrame } = {}
 local started = false
 local refused = false -- EditableImage refused: nothing more is painted
 local lastTint: Color3?, lastHaze: Color3?, lastOpacity = nil, nil, -1
+export type Sides = { sun: number, toward: Color3, away: Color3 } -- the sun's azimuth (radians, 0 = -Z, turning right) and the haze on both sides
+local lastSides: Sides? = nil
 
 -- The fine band fills the panel from its top down to Split, the coarse band the rest.
 local fineShare = (tanHigh - tanSplit) / (tanHigh - tanLow)
@@ -434,6 +471,13 @@ local function buildPanels()
 		gui.Parent = part
 		landLabels[i] = { panelLabel(gui, 1, true), panelLabel(gui, 1, false) }
 		hazeLabels[i] = { panelLabel(gui, 2, true), panelLabel(gui, 2, false) }
+		hazeSides[i] = {}
+		for k, label in hazeLabels[i] do
+			local gradient = Instance.new("UIGradient")
+			gradient.Enabled = false
+			gradient.Parent = label
+			hazeSides[i][k] = gradient
+		end
 		part.Parent = f
 		parts[i] = part
 	end
@@ -504,6 +548,8 @@ function HorizonRing.stop()
 	table.clear(parts)
 	table.clear(landLabels)
 	table.clear(hazeLabels)
+	table.clear(hazeSides)
+	lastTint, lastHaze, lastOpacity, lastSides = nil, nil, -1, nil
 end
 
 function HorizonRing.setQuality(level: number)
@@ -514,10 +560,29 @@ function HorizonRing.setQuality(level: number)
 	if shown then shown.origin = Vector3.new(math.huge, 0, 0) end
 end
 
+-- A sunset's haze has a warm and a cool side: the panels' haze runs from one into the other round the horizon.
+local function paintSides(sides: Sides?)
+	local was = lastSides
+	if sides == was then return end
+	if sides and was and sides.toward == was.toward and sides.away == was.away and math.abs(sides.sun - was.sun) < CFG.Side.Step then return end
+	lastSides = sides
+	local function at(edge: number): Color3
+		local s = sides :: Sides
+		local near = (1 + math.cos(edge / CFG.Panels * 2 * math.pi - math.pi - s.sun)) / 2
+		return s.away:Lerp(s.toward, near * near * (3 - 2 * near))
+	end
+	for i, pair in hazeSides do
+		for _, gradient in pair do
+			gradient.Enabled = sides ~= nil
+			if sides then gradient.Color = ColorSequence.new(at(i - 1), at(i)) end
+		end
+	end
+end
+
 -- Every frame from SkySystem: keep the panels on the camera, tint them, paint when due.
 -- landTint = the light of the hour on far land; haze = the sky's haze colour; hazeOpacity 0..1;
 -- toLight = where the sun (by night the moon) stands: the far slopes are lit from there.
-function HorizonRing.step(cam: Camera, landTint: Color3, haze: Color3, hazeOpacity: number, toLight: Vector3?)
+function HorizonRing.step(cam: Camera, landTint: Color3, haze: Color3, hazeOpacity: number, toLight: Vector3?, sides: Sides?)
 	if not started or refused then return end
 	local pos = cam.CFrame.Position
 	if not painting then
@@ -550,6 +615,8 @@ function HorizonRing.step(cam: Camera, landTint: Color3, haze: Color3, hazeOpaci
 		cframes[i] = CFrame.lookAt(at, at - dir)
 	end
 	workspace:BulkMoveTo(parts, cframes, Enum.BulkMoveMode.FireCFrameChanged)
+	paintSides(sides)
+	if sides then haze = Color3.new(1, 1, 1) end -- the gradients carry the colour
 	if landTint ~= lastTint or haze ~= lastHaze or hazeOpacity ~= lastOpacity then
 		lastTint, lastHaze, lastOpacity = landTint, haze, hazeOpacity
 		for i = 1, CFG.Panels do
