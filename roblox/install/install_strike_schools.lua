@@ -118,7 +118,7 @@ local BigFrom = 0.75 -- strength from which a hit is a power move (heavy, skill,
 return {
 	-- What a weapon's critical hit adds (owner, Dec 30: every weapon its own style and critical). StrikeCritical draws it, in the colours of the school in hand.
 	critical = {
-		LastFrom = { Greatsword = 43, Longsword = 38, Mace = 38, Bo = 36, Sabre = 28, Dagger = 11 }, -- criticals of two blows: the frame (weapon styles, skill.windows) from which a hit is the last one. Before it the school answers as to a light hit
+		LastFrom = { Greatsword = 43, Longsword = 38, Mace = 38, Bo = 36, Sabre = 28, Dagger = 11, Battleaxe = 38, Moonglaive = 38, Qiang = 36, Ribcleaver = 43, Drakespine = 38, Doubletide = 36, Bellbreaker = 38, GraveScythe = 38, Gatekey = 36 }, -- criticals of two blows: the frame (weapon styles, skill.windows) from which a hit is the last one. Before it the school answers as to a light hit
 		First = 0.5, -- strength of a first blow
 		Quiet = 1.6, -- seconds after the wind-up in which its blows stay plain white if the last one never lands; until then nothing of the school shows
 		-- The server parries a critical in 7 frames (0.7 of the usual 10): who answers the glint at the point a quarter to a third of a second after it stands is in time
@@ -8453,12 +8453,14 @@ local StrikeData = {
 		WeaponSize = {
 			Fists = 0.7, Dagger = 0.7, Karambit = 0.7, Kali = 0.75, TwinBlades = 0.75, Gladius = 0.8,
 			Rapier = 0.85, Sabre = 0.87, Katana = 0.87, Sword = 0.87, Mace = 0.87, VikingAxe = 0.87, Bo = 0.9, Longsword = 0.93,
+			Doubletide = 0.9, Drakespine = 0.93,
 		} :: { [string]: number },
 		-- and what shape it has (owner's critic, Jan 1: weight from shape, not only from size): "point" drives one narrow stream straight through,
 		-- "thin" is wide, slim and quick, "blunt" is short, broad and low and the ground answers. A row's Forms say by how much its numbers change.
 		WeaponForm = {
 			Rapier = "point", Spear = "point", Qiang = "point", Hoplite = "point", Sabre = "thin", Karambit = "thin",
 			Mace = "blunt", Greataxe = "blunt", Battleaxe = "blunt", VikingAxe = "blunt",
+			Gatekey = "point", Bellbreaker = "blunt",
 		} :: { [string]: string },
 		Remember = 0.35, -- seconds a finished swing still owns the hit that lands late
 		Night = { From = 18.5, To = 5.5 }, -- Lighting.ClockTime between which the night values are used

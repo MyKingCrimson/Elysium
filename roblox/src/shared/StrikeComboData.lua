@@ -20,7 +20,7 @@ local BigFrom = 0.75 -- strength from which a hit is a power move (heavy, skill,
 return {
 	-- What a weapon's critical hit adds (owner, Dec 30: every weapon its own style and critical). StrikeCritical draws it, in the colours of the school in hand.
 	critical = {
-		LastFrom = { Greatsword = 43, Longsword = 38, Mace = 38, Bo = 36, Sabre = 28, Dagger = 11 }, -- criticals of two blows: the frame (weapon styles, skill.windows) from which a hit is the last one. Before it the school answers as to a light hit
+		LastFrom = { Greatsword = 43, Longsword = 38, Mace = 38, Bo = 36, Sabre = 28, Dagger = 11, Battleaxe = 38, Moonglaive = 38, Qiang = 36, Ribcleaver = 43, Drakespine = 38, Doubletide = 36, Bellbreaker = 38, GraveScythe = 38, Gatekey = 36 }, -- criticals of two blows: the frame (weapon styles, skill.windows) from which a hit is the last one. Before it the school answers as to a light hit
 		First = 0.5, -- strength of a first blow
 		Quiet = 1.6, -- seconds after the wind-up in which its blows stay plain white if the last one never lands; until then nothing of the school shows
 		-- The server parries a critical in 7 frames (0.7 of the usual 10): who answers the glint at the point a quarter to a third of a second after it stands is in time

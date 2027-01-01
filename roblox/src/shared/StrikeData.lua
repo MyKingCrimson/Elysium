@@ -298,12 +298,14 @@ local StrikeData = {
 		WeaponSize = {
 			Fists = 0.7, Dagger = 0.7, Karambit = 0.7, Kali = 0.75, TwinBlades = 0.75, Gladius = 0.8,
 			Rapier = 0.85, Sabre = 0.87, Katana = 0.87, Sword = 0.87, Mace = 0.87, VikingAxe = 0.87, Bo = 0.9, Longsword = 0.93,
+			Doubletide = 0.9, Drakespine = 0.93,
 		} :: { [string]: number },
 		-- and what shape it has (owner's critic, Jan 1: weight from shape, not only from size): "point" drives one narrow stream straight through,
 		-- "thin" is wide, slim and quick, "blunt" is short, broad and low and the ground answers. A row's Forms say by how much its numbers change.
 		WeaponForm = {
 			Rapier = "point", Spear = "point", Qiang = "point", Hoplite = "point", Sabre = "thin", Karambit = "thin",
 			Mace = "blunt", Greataxe = "blunt", Battleaxe = "blunt", VikingAxe = "blunt",
+			Gatekey = "point", Bellbreaker = "blunt",
 		} :: { [string]: string },
 		Remember = 0.35, -- seconds a finished swing still owns the hit that lands late
 		Night = { From = 18.5, To = 5.5 }, -- Lighting.ClockTime between which the night values are used
