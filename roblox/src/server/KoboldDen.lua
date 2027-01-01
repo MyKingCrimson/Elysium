@@ -14,19 +14,30 @@ local CFG = {
 	},
 	Range = { 14, 74 }, -- from here to there they are at home; the stair, the mouth of Needle Lake and twelve studs round the lift stay free
 	Breadth = 9, High = 9, -- somebody this near to the way counts as in their home
-	Side = 2.2, -- how far from the middle they walk
-	Tight = { { 30, 36, 0 }, { 43, 51, -1.2 }, { 51.5, 57, 1.8 } }, -- a fallen prop or their own heap in the way: between these two, at least so far to the left
-	Nest = { s = 47, side = -3.9, ring = 2.6 }, -- the heap of what they carried off; the lessons are held before it
+	Side = 2.8, -- how far from the middle they walk: along the walls, the middle is for whoever comes through
+	Tight = { { 30, 36, 0 }, { 39.5, 52.5, -1.7 }, { 51.5, 57, 1.8 } }, -- a fallen prop or their own heap in the way: between these two, at least so far to the left
+	Nest = { s = 50.9, side = -4.2, ring = 2.6 }, -- the heap of what they carried off; the lessons are held before it
+	Corner = { -- what they have made of the place beside it (tools/kobolds/nest.py builds the shapes for these spots)
+		Bed = { s = 43.2, side = -3.75 }, Crate = { s = 46.9, side = -4.1 }, -- sacks, cloth and straw; a crate upside down for a table, what they have learned scratched into the wall behind it
+		Sack = { s = 46.3, side = 3.5 }, Find = { s = 47.45, side = -3.7, up = 0.95 }, Held = { s = 48, side = -2.2, up = 1.3 }, -- what two of them pull at; what the Elder shows, and where it holds it up
+		Lantern = { s = 46.85, side = -4.3, up = 0.9 },
+	},
 	People = { "KoboldTail", "KoboldClaw", "KoboldHorn", "KoboldScale", "KoboldElder", "KoboldTail", "KoboldYoung", "KoboldYoung" }, -- who lives there at first
 	Size = "Small", -- which of them: people work here and the gallery is low, so the small ones ("" for the full grown)
 	Bands = { -- two pairs and a group; each goes about together, whoever comes first in Lead leads it
-		Scouts = { post = 25, far = 9, most = 2 }, -- a pair at the near end: they see everybody first
-		Carriers = { post = 64, far = 8, most = 2 }, -- a pair at the far end, where the things come from
-		Hearth = { post = 48, far = 5, most = 99 }, -- the Elder, the young ones and who is left, round the heap
+		-- Spots: where each stands when they are at it, whoever leads first, and what it looks at ({ s, side }); does: what it does there as soon as `with` stands there too
+		Scouts = { post = 52, far = 9, side = 2.8, Spots = { -- a pair beyond the corner, nose to nose: they see first who comes from the lift
+			{ at = { 51.3, 3.1 }, to = { 52.7, 1.3 } }, { at = { 52.7, 1.3 }, to = { 51.3, 3.1 } } } },
+		Carriers = { post = 45.8, far = 9, side = 2.8, Spots = { -- a pair across from the corner; both want the sack
+			{ at = { 44.7, 4.1 }, to = { 47.9, 2.9 }, does = "tug", with = 2 }, { at = { 47.9, 2.9 }, to = { 44.7, 4.1 }, does = "tug", with = 1 } } },
+		Hearth = { post = 46.5, far = 5, side = -1.7, Spots = { -- the Elder, the young ones and who is left, in their corner: the Elder shows what it found
+			{ at = { 48.55, -2.8 }, to = { 45.5, -2.9 }, does = "show", with = 3 }, { at = { 50.3, -1.5 }, to = { 47.8, -2.7 } }, { at = { 45.2, -3 }, to = { 48.3, -2.7 } }, { at = { 43.3, -3.4 }, to = { 47, -3.2 } },
+			{ at = { 43.6, -2.2 }, to = { 47, -3.3 } }, { at = { 46.9, -2 }, to = { 47.6, -3.4 } }, { at = { 41, -2.4 }, to = { 44, -3.2 } }, { at = { 51.2, -2.2 }, to = { 48, -3 } } } },
 	},
+	Doing = { Long = { 14, 30 }, Between = { 5, 11 } }, -- seconds they are at it, and seconds they go about before they come back to it
 	Order = { "Scouts", "Carriers", "Hearth" },
 	Lead = { KoboldElder = 1, KoboldClaw = 2, KoboldHorn = 3, KoboldScale = 4, KoboldTail = 5, KoboldYoung = 6 },
-	Beside = { { 0, 0 }, { -1.9, 1.5 }, { 2.1, -1.4 }, { -3.9, -1.5 }, { 4.1, 1.5 }, { -5.8, 1.4 }, { 6, -1.5 }, { -7.6, -1.5 } }, -- where each goes beside the one who leads: along the way, and to the side
+	Beside = { { 0, 0 }, { -2.1, 0.5 }, { 2.2, -0.4 }, { -4, -0.4 }, { 4.2, 0.5 }, { -5.9, 0.4 }, { 6.1, -0.5 }, { -7.7, -0.4 } }, -- where each goes beside the one who leads: along the way, and nearer to the wall or farther from it
 	Follow = { Late = { 0.2, 0.9 }, Loose = 1.3, Talk = { 1.6, 4 } }, -- seconds until they come after; studs out of place before they move up; seconds they look at one of them before they look at another
 	Most = 12,
 	Know = { -- PROPOSED numbers

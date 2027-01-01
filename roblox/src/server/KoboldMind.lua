@@ -35,11 +35,6 @@ local function watch(b: any, at: Vector3)
 	World.face(b, at)
 end
 
-local function stay(b: any)
-	World.halt(b)
-	World.keep(b)
-end
-
 local function within(s: number): number
 	return math.clamp(s, CFG.Range[1], CFG.Range[2])
 end
@@ -90,6 +85,7 @@ function KoboldMind.rouse(den: any, char: Model?, now: number)
 	local who = char
 	if not who then return end
 	den.anger = { who = who, till = now + ANGER.Lasts, seen = now }
+	table.clear(den.does)
 	den.lesson = nil
 end
 
@@ -117,6 +113,7 @@ local function visitors(den: any, dt: number)
 		elseif not one then
 			one = { still = 0, touch = 0, taught = 0 }
 			den.seen[char] = one
+			den.pass(char)
 		end
 		local speed = root.AssemblyLinearVelocity.Magnitude
 		one.s, one.root = s, root
@@ -206,7 +203,7 @@ local function lead(b: any, band: any, now: number)
 	end
 	local to = own.s + between(def.own.Dash) * (if math.random() < 0.5 then 1 else -1)
 	if math.abs(to - band.post) > band.far then to = band.post + band.far * (math.random() * 2 - 1) end
-	own.to, own.side = within(to), (math.random() * 2 - 1) * CFG.Side * 0.5
+	own.to, own.side = within(to), band.side
 	own.toUntil = now + math.abs(own.to - own.s) / def.stroll * 2 + 3
 end
 
@@ -236,13 +233,46 @@ local function follow(b: any, first: any, now: number)
 		if now >= own.comes then own.behind, own.comes, own.behindUntil = true, nil, now + off / def.stroll * 2 + 2 end
 	end
 	if own.behind then
-		run(b, to, beside[2], def.stroll * (if off > 4 then 1.8 else 1.12)) -- who fell back trots
+		run(b, to, CFG.Bands[own.band].side + beside[2], def.stroll * (if off > 4 then 1.8 else 1.12)) -- who fell back trots
 	else
 		KoboldMind.talk(b, now)
 	end
 end
 
+-- What their company does when nobody is there: each to its own spot, out of the way, and at it. True while they are.
+local function busy(b: any, now: number): boolean
+	local own, list = b.own, b.own.den.bands[b.own.band]
+	local does = own.den.does[own.band]
+	if not does or now > does.till then
+		local at = not (does and does.at)
+		does = { at = at, till = now + between(if at then CFG.Doing.Long else CFG.Doing.Between) }
+		own.den.does[own.band] = does
+	end
+	local spots = CFG.Bands[own.band].Spots
+	local spot = spots[own.rank]
+	if not (does.at and spot) then
+		own.there = false
+		return false
+	end
+	local at = placeOf(own.den, spot.at[1], spot.at[2])
+	local off = at - b.root.Position
+	local far = Vector3.new(off.X, 0, off.Z).Magnitude
+	if far > (if own.there then 0.9 else 0.35) and now < (own.thereBy or math.huge) then
+		own.there = false
+		own.thereBy = own.thereBy or now + 20
+		show(b, "roam")
+		if math.abs(spot.at[1] - own.s) > 3 then run(b, spot.at[1], CFG.Bands[own.band].side, b.def.stroll * 1.1) else World.go(b, at, b.def.stroll * 0.8) end
+		return true
+	end
+	own.there, own.thereBy, own.to, own.behind = true, nil, nil, nil
+	local mate = list[spot.with or 0]
+	watch(b, placeOf(own.den, spot.to[1], spot.to[2]))
+	show(b, if mate and alive(mate) and mate.own.there then spot.does else "roam")
+	return true
+end
+
 local function stroll(b: any, now: number)
+	if busy(b, now) then return end
 	show(b, "roam")
 	local own = b.own
 	local first = own.den.bands[own.band][1]
@@ -267,7 +297,7 @@ end
 local function bolt(b: any, to: number, now: number)
 	local own = b.own
 	own.fleeTo, own.fleeUntil = to, now + math.abs(to - own.s) / b.def.speed * 1.6 + 1
-	own.side, own.corner = CFG.Beside[math.min(own.rank, #CFG.Beside)][2], nil
+	own.side, own.corner, own.there = if own.rank % 2 == 1 then CFG.Side else -CFG.Side, nil, false -- along the walls, past whoever it is
 	show(b, "scurry")
 	run(b, to, own.side, b.def.speed)
 end

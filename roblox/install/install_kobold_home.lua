@@ -33,6 +33,7 @@ function KoboldSmall.bodies()
 		local model = whole:Clone()
 		model:ScaleTo(whole:GetScale() * def.size)
 		for _, piece in model:GetDescendants() do
+			if def.tint and piece:IsA("SurfaceAppearance") then piece.Color = def.tint end
 			local rest = piece:GetAttribute("Rest")
 			if not (piece:IsA("BasePart") and typeof(rest) == "CFrame") then continue end
 			local near = rest.Rotation + rest.Position * def.size
@@ -88,19 +89,30 @@ local CFG = {
 	},
 	Range = { 14, 74 }, -- from here to there they are at home; the stair, the mouth of Needle Lake and twelve studs round the lift stay free
 	Breadth = 9, High = 9, -- somebody this near to the way counts as in their home
-	Side = 2.2, -- how far from the middle they walk
-	Tight = { { 30, 36, 0 }, { 43, 51, -1.2 }, { 51.5, 57, 1.8 } }, -- a fallen prop or their own heap in the way: between these two, at least so far to the left
-	Nest = { s = 47, side = -3.9, ring = 2.6 }, -- the heap of what they carried off; the lessons are held before it
+	Side = 2.8, -- how far from the middle they walk: along the walls, the middle is for whoever comes through
+	Tight = { { 30, 36, 0 }, { 39.5, 52.5, -1.7 }, { 51.5, 57, 1.8 } }, -- a fallen prop or their own heap in the way: between these two, at least so far to the left
+	Nest = { s = 50.9, side = -4.2, ring = 2.6 }, -- the heap of what they carried off; the lessons are held before it
+	Corner = { -- what they have made of the place beside it (tools/kobolds/nest.py builds the shapes for these spots)
+		Bed = { s = 43.2, side = -3.75 }, Crate = { s = 46.9, side = -4.1 }, -- sacks, cloth and straw; a crate upside down for a table, what they have learned scratched into the wall behind it
+		Sack = { s = 46.3, side = 3.5 }, Find = { s = 47.45, side = -3.7, up = 0.95 }, Held = { s = 48, side = -2.2, up = 1.3 }, -- what two of them pull at; what the Elder shows, and where it holds it up
+		Lantern = { s = 46.85, side = -4.3, up = 0.9 },
+	},
 	People = { "KoboldTail", "KoboldClaw", "KoboldHorn", "KoboldScale", "KoboldElder", "KoboldTail", "KoboldYoung", "KoboldYoung" }, -- who lives there at first
 	Size = "Small", -- which of them: people work here and the gallery is low, so the small ones ("" for the full grown)
 	Bands = { -- two pairs and a group; each goes about together, whoever comes first in Lead leads it
-		Scouts = { post = 25, far = 9, most = 2 }, -- a pair at the near end: they see everybody first
-		Carriers = { post = 64, far = 8, most = 2 }, -- a pair at the far end, where the things come from
-		Hearth = { post = 48, far = 5, most = 99 }, -- the Elder, the young ones and who is left, round the heap
+		-- Spots: where each stands when they are at it, whoever leads first, and what it looks at ({ s, side }); does: what it does there as soon as `with` stands there too
+		Scouts = { post = 52, far = 9, side = 2.8, Spots = { -- a pair beyond the corner, nose to nose: they see first who comes from the lift
+			{ at = { 51.3, 3.1 }, to = { 52.7, 1.3 } }, { at = { 52.7, 1.3 }, to = { 51.3, 3.1 } } } },
+		Carriers = { post = 45.8, far = 9, side = 2.8, Spots = { -- a pair across from the corner; both want the sack
+			{ at = { 44.7, 4.1 }, to = { 47.9, 2.9 }, does = "tug", with = 2 }, { at = { 47.9, 2.9 }, to = { 44.7, 4.1 }, does = "tug", with = 1 } } },
+		Hearth = { post = 46.5, far = 5, side = -1.7, Spots = { -- the Elder, the young ones and who is left, in their corner: the Elder shows what it found
+			{ at = { 48.55, -2.8 }, to = { 45.5, -2.9 }, does = "show", with = 3 }, { at = { 50.3, -1.5 }, to = { 47.8, -2.7 } }, { at = { 45.2, -3 }, to = { 48.3, -2.7 } }, { at = { 43.3, -3.4 }, to = { 47, -3.2 } },
+			{ at = { 43.6, -2.2 }, to = { 47, -3.3 } }, { at = { 46.9, -2 }, to = { 47.6, -3.4 } }, { at = { 41, -2.4 }, to = { 44, -3.2 } }, { at = { 51.2, -2.2 }, to = { 48, -3 } } } },
 	},
+	Doing = { Long = { 14, 30 }, Between = { 5, 11 } }, -- seconds they are at it, and seconds they go about before they come back to it
 	Order = { "Scouts", "Carriers", "Hearth" },
 	Lead = { KoboldElder = 1, KoboldClaw = 2, KoboldHorn = 3, KoboldScale = 4, KoboldTail = 5, KoboldYoung = 6 },
-	Beside = { { 0, 0 }, { -1.9, 1.5 }, { 2.1, -1.4 }, { -3.9, -1.5 }, { 4.1, 1.5 }, { -5.8, 1.4 }, { 6, -1.5 }, { -7.6, -1.5 } }, -- where each goes beside the one who leads: along the way, and to the side
+	Beside = { { 0, 0 }, { -2.1, 0.5 }, { 2.2, -0.4 }, { -4, -0.4 }, { 4.2, 0.5 }, { -5.9, 0.4 }, { 6.1, -0.5 }, { -7.7, -0.4 } }, -- where each goes beside the one who leads: along the way, and nearer to the wall or farther from it
 	Follow = { Late = { 0.2, 0.9 }, Loose = 1.3, Talk = { 1.6, 4 } }, -- seconds until they come after; studs out of place before they move up; seconds they look at one of them before they look at another
 	Most = 12,
 	Know = { -- PROPOSED numbers
@@ -279,11 +291,6 @@ local function watch(b: any, at: Vector3)
 	World.face(b, at)
 end
 
-local function stay(b: any)
-	World.halt(b)
-	World.keep(b)
-end
-
 local function within(s: number): number
 	return math.clamp(s, CFG.Range[1], CFG.Range[2])
 end
@@ -334,6 +341,7 @@ function KoboldMind.rouse(den: any, char: Model?, now: number)
 	local who = char
 	if not who then return end
 	den.anger = { who = who, till = now + ANGER.Lasts, seen = now }
+	table.clear(den.does)
 	den.lesson = nil
 end
 
@@ -361,6 +369,7 @@ local function visitors(den: any, dt: number)
 		elseif not one then
 			one = { still = 0, touch = 0, taught = 0 }
 			den.seen[char] = one
+			den.pass(char)
 		end
 		local speed = root.AssemblyLinearVelocity.Magnitude
 		one.s, one.root = s, root
@@ -450,7 +459,7 @@ local function lead(b: any, band: any, now: number)
 	end
 	local to = own.s + between(def.own.Dash) * (if math.random() < 0.5 then 1 else -1)
 	if math.abs(to - band.post) > band.far then to = band.post + band.far * (math.random() * 2 - 1) end
-	own.to, own.side = within(to), (math.random() * 2 - 1) * CFG.Side * 0.5
+	own.to, own.side = within(to), band.side
 	own.toUntil = now + math.abs(own.to - own.s) / def.stroll * 2 + 3
 end
 
@@ -480,13 +489,46 @@ local function follow(b: any, first: any, now: number)
 		if now >= own.comes then own.behind, own.comes, own.behindUntil = true, nil, now + off / def.stroll * 2 + 2 end
 	end
 	if own.behind then
-		run(b, to, beside[2], def.stroll * (if off > 4 then 1.8 else 1.12)) -- who fell back trots
+		run(b, to, CFG.Bands[own.band].side + beside[2], def.stroll * (if off > 4 then 1.8 else 1.12)) -- who fell back trots
 	else
 		KoboldMind.talk(b, now)
 	end
 end
 
+-- What their company does when nobody is there: each to its own spot, out of the way, and at it. True while they are.
+local function busy(b: any, now: number): boolean
+	local own, list = b.own, b.own.den.bands[b.own.band]
+	local does = own.den.does[own.band]
+	if not does or now > does.till then
+		local at = not (does and does.at)
+		does = { at = at, till = now + between(if at then CFG.Doing.Long else CFG.Doing.Between) }
+		own.den.does[own.band] = does
+	end
+	local spots = CFG.Bands[own.band].Spots
+	local spot = spots[own.rank]
+	if not (does.at and spot) then
+		own.there = false
+		return false
+	end
+	local at = placeOf(own.den, spot.at[1], spot.at[2])
+	local off = at - b.root.Position
+	local far = Vector3.new(off.X, 0, off.Z).Magnitude
+	if far > (if own.there then 0.9 else 0.35) and now < (own.thereBy or math.huge) then
+		own.there = false
+		own.thereBy = own.thereBy or now + 20
+		show(b, "roam")
+		if math.abs(spot.at[1] - own.s) > 3 then run(b, spot.at[1], CFG.Bands[own.band].side, b.def.stroll * 1.1) else World.go(b, at, b.def.stroll * 0.8) end
+		return true
+	end
+	own.there, own.thereBy, own.to, own.behind = true, nil, nil, nil
+	local mate = list[spot.with or 0]
+	watch(b, placeOf(own.den, spot.to[1], spot.to[2]))
+	show(b, if mate and alive(mate) and mate.own.there then spot.does else "roam")
+	return true
+end
+
 local function stroll(b: any, now: number)
+	if busy(b, now) then return end
 	show(b, "roam")
 	local own = b.own
 	local first = own.den.bands[own.band][1]
@@ -511,7 +553,7 @@ end
 local function bolt(b: any, to: number, now: number)
 	local own = b.own
 	own.fleeTo, own.fleeUntil = to, now + math.abs(to - own.s) / b.def.speed * 1.6 + 1
-	own.side, own.corner = CFG.Beside[math.min(own.rank, #CFG.Beside)][2], nil
+	own.side, own.corner, own.there = if own.rank % 2 == 1 then CFG.Side else -CFG.Side, nil, false -- along the walls, past whoever it is
 	show(b, "scurry")
 	run(b, to, own.side, b.def.speed)
 end
@@ -752,7 +794,7 @@ return KoboldMind
 table.insert(NEW, { path = 'ServerScriptService.KoboldHome', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: the kobolds' home in the Old Workings of the Coal Cave: fills it when somebody is in the mine, puts it away when nobody is, and remembers who is left and what they know.
--- Dependencies: KoboldDen (numbers), KoboldSmall (their bodies), KoboldMind (what each does), CreatureService's World, MinePlace (where the mine stands; the players' InCave and NearMine), ItemModels (the heap of what they carried off).
+-- Dependencies: KoboldDen (numbers), KoboldSmall (their bodies), KoboldMind (what each does), CreatureService's World, MinePlace (where the mine stands; the players' InCave and NearMine), ItemModels (the heap of what they carried off), ServerStorage.KoboldCorner (the shapes of tools/kobolds/nest.py; without them they live there just the same).
 -- Public: start(world, hunter), by CreatureMinds; state(), learn(), reset(), empty(); ServerStorage.KoboldHome:Invoke(action, player?) -> { ok, msg } for the F2 menu.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -778,13 +820,26 @@ local HEAP: { { item: any, at: { number }, turn: { number }, size: number? } } =
 	{ item = { model = "Coins" }, at = { 1.2, 0.2, -1.2 }, turn = { 0, 0, 0 }, size = 1.1 },
 }
 
+-- Where the middle of each shape of their corner is, studs from the mine's mouth (printed by tools/kobolds/nest.py).
+local CORNER: { [string]: { number } } = {
+	KoboldSacks = { 8.294, -249.521, -50.670 },
+	KoboldCloth = { 8.290, -249.676, -50.163 },
+	KoboldStraw = { 8.483, -249.659, -50.186 },
+	KoboldCrate = { 3.735, -249.555, -48.238 },
+	KoboldSack = { 8.601, -249.712, -42.410 },
+	KoboldCage = { 3.640, -248.786, -48.422 },
+	KoboldScratches = { 3.994, -246.639, -49.862 },
+}
+
 local KoboldHome = {}
 local World: any = nil
 local den: any = nil
 local kinds: { string } = table.clone(CFG.People) -- who lives there while they are put away
 local know = 0
+local corner: Folder? = nil
 local leftAt, emptyAt = 0, 0 -- when nobody was there any more; when the last of them fell
 local filled, heap = false, nil :: Model?
+local WARM = Color3.fromRGB(255, 176, 92) -- their lantern, the light of KoboldData.Glow.Lamp
 
 local function kindsNow(): { string }
 	if not filled then return kinds end
@@ -793,12 +848,37 @@ local function kindsNow(): { string }
 	return list
 end
 
+-- Nobody gets stuck on one of them: whoever comes through goes past them as through grass. Their blows and yours still meet.
+local function pass(b: any, char: Model)
+	for _, part in char:GetChildren() do
+		if not (part:IsA("BasePart") and part.CanCollide) then continue end
+		local free = Instance.new("NoCollisionConstraint")
+		free.Part0, free.Part1 = b.root, part
+		free.Parent = b.root -- and goes when the kobold goes
+		part.Destroying:Once(function() free:Destroy() end)
+	end
+end
+
+local function passAll(char: Model)
+	for _, b in den.people do
+		if not b.own.passes[char] then
+			b.own.passes[char] = true
+			pass(b, char)
+		end
+	end
+end
+
 local function settle(kind: string, s: number, side: number, facing: Vector3?): any
 	local at = den.origin:PointToWorldSpace(den.way:at(s, side))
-	local b = World.bear(kind .. CFG.Size, CFrame.lookAt(at, at + (facing or den.origin:VectorToWorldSpace(den.way:turn(s)))))
+	local size, n = CFG.Size, 0
+	for _, other in den.people do n += if other.own.kind == "KoboldYoung" then 1 else 0 end
+	if kind == "KoboldYoung" and n % 2 == 1 and size ~= "" then size = "Tiny" end -- no two beside each other alike
+	local b = World.bear(kind .. size, CFrame.lookAt(at, at + (facing or den.origin:VectorToWorldSpace(den.way:turn(s)))))
 	if not b then return nil end
 	MIND.settle(b, den, kind, s)
 	table.insert(den.people, b)
+	b.own.passes = setmetatable({}, { __mode = "k" })
+	for char in den.seen do passAll(char) end
 	return b
 end
 
@@ -842,6 +922,61 @@ local function buildHeap()
 	heap = model
 end
 
+local function still(part: BasePart)
+	part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = true, false, false, false, false
+end
+
+-- The nest, the table, the scratches, the lantern, and the two things they have in their hands (KoboldPoses moves those on each client; Rest is where they lie).
+local function buildCorner()
+	local folder = Instance.new("Folder")
+	folder.Name = "KoboldCorner"
+	local shapes = ServerStorage:FindFirstChild("KoboldCorner")
+	for name, at in CORNER do
+		local shape = shapes and shapes:FindFirstChild(name, true)
+		if not (shape and shape:IsA("BasePart")) then continue end
+		local part = shape:Clone()
+		still(part)
+		part.CFrame = den.origin * CFrame.new(at[1], at[2], at[3]) * (shape:GetAttribute("Turn") or CFrame.identity)
+		part.Parent = folder
+	end
+	local function spot(one: any): CFrame
+		local at = den.origin:PointToWorldSpace(den.way:at(one.s, one.side))
+		at = (World.ground(at, 3) or at) + Vector3.new(0, one.up or 0, 0)
+		return CFrame.lookAt(at, at + den.origin:VectorToWorldSpace(den.way:turn(one.s)))
+	end
+	local sack = folder:FindFirstChild("KoboldSack") :: BasePart?
+	if sack then -- its frame lies from the one who pulls to the other; Sits: how the mesh lies in that frame
+		local one, two = CFG.Bands.Carriers.Spots[1].at, CFG.Bands.Carriers.Spots[2].at
+		local along = (den.way:at(two[1], two[2]) - den.way:at(one[1], one[2])) * Vector3.new(1, 0, 1)
+		local rest = CFrame.lookAt(sack.Position, sack.Position + den.origin:VectorToWorldSpace(along))
+		sack:SetAttribute("Sits", rest:ToObjectSpace(sack.CFrame))
+		sack:SetAttribute("Rest", rest)
+	end
+	local items = ReplicatedStorage:FindFirstChild("ItemModels")
+	local gem = items and (require(items) :: any).build({ model = "CutGem", iconColor = Color3.fromRGB(240, 170, 60) })
+	if gem then
+		gem.Name = "KoboldFind"
+		for _, part in gem:GetDescendants() do
+			if part:IsA("BasePart") then still(part) end
+		end
+		local lies = spot(CFG.Corner.Find)
+		gem:PivotTo(lies)
+		gem:SetAttribute("Rest", lies)
+		gem:SetAttribute("Held", spot(CFG.Corner.Held))
+		gem.Parent = folder
+	end
+	local flame = Instance.new("Part")
+	flame.Name, flame.Shape, flame.Size, flame.Material, flame.Color = "KoboldLantern", Enum.PartType.Ball, Vector3.one * 0.3, Enum.Material.Neon, WARM
+	still(flame)
+	flame.CFrame = spot(CFG.Corner.Lantern) * CFrame.new(0, 0.28, 0)
+	local light = Instance.new("PointLight")
+	light.Color, light.Range, light.Brightness, light.Shadows = WARM, 15, 1.5, false
+	light.Parent = flame
+	flame.Parent = folder
+	folder.Parent = workspace
+	corner = folder
+end
+
 local function fill()
 	if filled then return end
 	local now = os.clock()
@@ -851,16 +986,18 @@ local function fill()
 	den.know, den.lookedAt, den.anger, den.lesson = know, now, nil, nil
 	table.clear(den.seen)
 	table.clear(den.strikers)
+	table.clear(den.does)
 	local bands, n = DEN.bands(kinds), {}
 	for i, kind in kinds do
 		local band = bands[i]
 		n[band] = (n[band] or 0) + 1
-		local beside = CFG.Beside[math.min(n[band], #CFG.Beside)]
-		local s = math.clamp(CFG.Bands[band].post + beside[1], CFG.Range[1], CFG.Range[2])
-		settle(kind, s, DEN.side(s, beside[2]))
+		local spots = CFG.Bands[band].Spots
+		local spot = spots[math.min(n[band], #spots)]
+		settle(kind, spot.at[1], spot.at[2])
 	end
 	MIND.company(den)
 	buildHeap()
+	buildCorner()
 end
 
 local function putAway()
@@ -871,7 +1008,8 @@ local function putAway()
 	den.people = {}
 	for _, b in all do b.model:Destroy() end
 	if heap then heap:Destroy() end
-	heap = nil
+	if corner then corner:Destroy() end
+	heap, corner = nil, nil
 end
 
 -- One of them lies there no longer, or was taken away.
@@ -967,7 +1105,7 @@ function KoboldHome.start(world: any, hunter: any)
 		local found = script.Parent:FindFirstChild("MinePlace")
 		local rec = found and (require(found) :: any).records[CFG.Mine]
 		if not rec then return end -- this place has no Coal Cave
-		den = { origin = rec.origin, way = DEN.way(CFG.Way), people = {}, seen = {}, strikers = {}, bands = {}, know = 0, lookedAt = 0, born = born, left = left }
+		den = { origin = rec.origin, way = DEN.way(CFG.Way), people = {}, seen = {}, strikers = {}, bands = {}, does = {}, know = 0, lookedAt = 0, born = born, left = left, pass = passAll }
 		leftAt = os.clock()
 		local hook = Instance.new("BindableFunction")
 		hook.Name = "KoboldHome"
@@ -1056,19 +1194,18 @@ KoboldData.Glow = { Crack = Color3.fromRGB(236, 142, 60), Lamp = Color3.fromRGB(
 
 -- The small ones, for narrow places where people work: two thirds as large, quicker on their feet, weaker alone. They come in pairs and groups. PROPOSED numbers.
 local SMALL = {
-	Size = 0.65, Young = 0.72, -- times as large
+	Size = 0.65, Young = 0.72, Tiny = 0.58, -- times as large; Tiny: the youngest, a young one that only just fell off
+	TinyTint = Color3.fromRGB(190, 214, 188), -- and paler, greener
 	Health = 0.55, Damage = 0.6, Poise = 0.6, Knockback = 0.5, Speed = 0.9,
 	Top = 3.1, -- a blade swung over the ground at hip height still finds them: studs from the ground to where a blow can meet them
 	MidFrom = 22, FarFrom = 52, -- studs from which on they wear the lighter meshes
 }
 KoboldData.Small = SMALL
 
-local function smaller(kind: string): any
+local function smaller(kind: string, k: number, called: string): any
 	local row = table.clone(KoboldData.Kinds[kind])
-	local k = if kind == "KoboldYoung" then SMALL.Young else SMALL.Size
 	local function rounded(n: number): number return math.floor(n + 0.5) end
-	row.size, row.template, row.body = k, row.body, row.body .. "Small"
-	row.name = if kind == "KoboldYoung" then "Tiny Kobold" else "Little " .. row.name
+	row.size, row.template, row.body, row.name = k, row.body, row.body .. "Small", called
 	row.health = rounded(row.health * SMALL.Health)
 	row.speed, row.stroll = row.speed * SMALL.Speed, row.stroll * SMALL.Speed
 	row.root, row.float, row.wide = row.root * k, row.float * k, row.wide * k
@@ -1087,16 +1224,20 @@ end
 for _, kind in table.clone(KoboldData.Order) do
 	KoboldData.Kinds[kind].tribe = "Kobold" -- they do not wound one another
 	local small = kind .. "Small"
-	KoboldData.Kinds[small] = smaller(kind)
+	KoboldData.Kinds[small] = if kind == "KoboldYoung" then smaller(kind, SMALL.Young, "Tiny Kobold") else smaller(kind, SMALL.Size, "Little " .. KoboldData.Kinds[kind].name)
 	KoboldData.Who[small] = KoboldData.Who[kind]
 	table.insert(KoboldData.Order, small)
 end
+local tiny = smaller("KoboldYoung", SMALL.Tiny, "Kobold Hatchling")
+tiny.body, tiny.tint = "KoboldYoungTiny", SMALL.TinyTint
+KoboldData.Kinds.KoboldYoungTiny, KoboldData.Who.KoboldYoungTiny = tiny, KoboldData.Who.KoboldYoung
+table.insert(KoboldData.Order, "KoboldYoungTiny")
 
 return KoboldData
 ]=] })
 table.insert(NEW, { path = 'ReplicatedStorage.KoboldPoses', class = 'ModuleScript', source = [=[
 --!strict
--- Purpose: how a kobold looks at a moment on this client: stands, walks, runs as fast as it goes, looks at whom it hunts, strikes, is struck, falls; its glowing crack or lamp.
+-- Purpose: how a kobold looks at a moment on this client: stands, walks, runs as fast as it goes, looks at whom it hunts, strikes, is struck, falls; what it does with its hands at home (tug at a sack, show what it found); its glowing crack or lamp.
 -- Dependencies: KoboldData, KoboldRig, KoboldClips, CreatureClips, ObjectPool, QualityService. CreaturePoses.Kobold<Name> are made here.
 -- Public: of(kind) -> { Parts, new, update, show, drop } as CreaturePoses describes them.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -1119,6 +1260,12 @@ local CFG = {
 	Out = { Crack = { 1.7, 2.6 } }, -- seconds into its death in which that light goes; a lamp goes on burning
 	Lamp = { Range = 11, Brightness = 1.1, Far = 70, From = 1 }, -- a small light, up to so many studs away, from this quality level on
 }
+-- What they have in their hands at home: which part of workspace.KoboldCorner; where the two hands take hold of it (studs, in its own frame: -z along the way); seconds until they have it.
+local HOLDS: { [string]: any } = {
+	tug = { Thing = "KoboldSack", Grip = 0.93, Wide = 0.13, Lift = 0.72, Lean = 0.2, Pull = 0.17, Ease = 3 },
+	show = { Thing = "KoboldFind", Grip = 0, Wide = 0.14, Lift = 0, Lean = -0.06, Pull = 0, Ease = 2.5 },
+}
+local SIDES: { [string]: number } = { L = -1, R = 1 } -- which way its left and its right is
 local NECK = { "Neck1", "Neck2", "Head" }
 local PLAYS = { strike = "Strike", stunned = "Hit", dying = "Die" } -- the clip that belongs to a mode
 
@@ -1139,6 +1286,29 @@ local function gait(was: string, pace: number, walk: number): string
 	return if pace > walk * (if was == "Run" then CFG.Slow else CFG.Trot) then "Run" else "Walk"
 end
 
+-- Where the thing is at a moment, the same on every client: pulled to and fro by fits and starts, or held up and turned to the light. `w` from 0, lying there, to 1, in their hands.
+local function held(mode: string, rest: CFrame, high: CFrame?, now: number, w: number): (CFrame, number)
+	local hold = HOLDS[mode]
+	now %= 7200
+	local pull, turn, sway = 0, 0, 0
+	if mode == "tug" then
+		local beat = math.sin(now * 2.3 + 1.7 * math.sin(now * 0.61))
+		pull = hold.Pull * (beat * math.abs(beat) + 0.35 * math.sin(now * 0.43)) -- it gives, and holds, and gives
+		sway = 0.05 * math.sin(now * 9.1) * math.abs(beat)
+	else
+		turn = 0.9 * math.sin(now * 0.7 + math.sin(now * 0.31) * 2)
+		sway = 0.1 * math.max(0, math.sin(now * 0.9 + 2 * math.sin(now * 0.23)))
+	end
+	local from = if high then rest:Lerp(high, w) else rest
+	return from * CFrame.new(0, (hold.Lift + sway) * w, -pull * w) * CFrame.Angles(0, turn * w, sway * w), pull
+end
+
+-- The turn that brings one direction onto another.
+local function arc(from: Vector3, to: Vector3): CFrame
+	local axis, dot = from:Cross(to), from:Dot(to)
+	return if axis.Magnitude < 1e-4 then CFrame.identity else CFrame.fromAxisAngle(axis.Unit, math.atan2(axis.Magnitude, dot))
+end
+
 function KoboldPoses.of(kind: string): any
 	local who = DATA.Who[kind]
 	local size = DATA.Kinds[kind].size or 1
@@ -1155,6 +1325,39 @@ function KoboldPoses.of(kind: string): any
 	while link do
 		table.insert(chain, 1, link)
 		link = parts[link].parent
+	end
+
+	-- Both hands take hold of something: shoulder and elbow turn so that each hand comes to its spot, as far as the arm reaches. Everything in studs of the small one, seen from the ground under it.
+	local bones = RIG[who]
+	local function grasp(pose: { [string]: CFrame }, spots: { L: Vector3, R: Vector3 }, lean: number, w: number)
+		local hips = pose.Hips or CFrame.identity
+		pose.Hips = CFrame.new(hips.Position) * CFrame.Angles(lean * w, 0, 0) * hips.Rotation
+		for _, name in { "ThighL", "ThighR" } do -- its feet stay where they are
+			local cf = pose[name]
+			if cf then pose[name] = CFrame.new(cf.Position) * CFrame.Angles(-lean * w, 0, 0) * cf.Rotation end
+		end
+		local chest, before = CFrame.identity, Vector3.zero
+		for _, name in { "Hips", "Waist", "Chest" } do
+			chest = chest * CFrame.new(bones[name].pivot - before) * (pose[name] or CFrame.identity)
+			before = bones[name].pivot
+		end
+		for side, way in SIDES do
+			local arm, fore, hand = bones["Arm" .. side].pivot, bones["Fore" .. side].pivot, bones["Hand" .. side].pivot
+			local upper, lower = fore - arm, hand - fore
+			local to = (chest * CFrame.new(arm - before)):PointToObjectSpace((spots :: any)[side] / size)
+			local a, c = upper.Magnitude, lower.Magnitude
+			local far = math.clamp(to.Magnitude, math.abs(a - c) + 0.03, a + c - 0.02)
+			local ahead = to.Unit
+			local out = Vector3.new(way * 0.8, -1, 0.3)
+			out = (out - ahead * out:Dot(ahead)).Unit -- its elbows go out and down
+			local cos = math.clamp((a * a + far * far - c * c) / (2 * a * far), -1, 1)
+			local elbow = (ahead * cos + out * math.sqrt(1 - cos * cos)) * a
+			local first = arc(upper, elbow)
+			local second = arc(lower, first:VectorToObjectSpace(ahead * far - elbow))
+			local one, two = "Arm" .. side, "Fore" .. side
+			pose[one] = (pose[one] or CFrame.identity):Lerp(first, w)
+			pose[two] = (pose[two] or CFrame.identity):Lerp(second, w)
+		end
 	end
 
 	function Looks.new(seed: number): any
@@ -1229,6 +1432,33 @@ function KoboldPoses.of(kind: string): any
 
 		CLIPS.apply(state.mix, pose, dt)
 		own.since = since
+
+		-- at home: its hands are on something
+		local hold = if clip == "Idle" and not dying then HOLDS[mode] else nil
+		if hold and (own.thing == nil or own.thing.Parent == nil) then
+			local corner = workspace:FindFirstChild("KoboldCorner")
+			own.thing, own.holds = corner and corner:FindFirstChild(hold.Thing), mode
+		end
+		local thing = own.thing
+		if thing then
+			local at = HOLDS[own.holds]
+			own.grip = math.clamp((own.grip or 0) + dt * (if hold and own.holds == mode then at.Ease / 3 else -2.5), 0, 1)
+			local w = own.grip * own.grip * (3 - 2 * own.grip)
+			local rest = thing:GetAttribute("Rest")
+			if rest and w > 0 then
+				local cf, pull = held(own.holds, rest, thing:GetAttribute("Held"), workspace:GetServerTimeNow(), w)
+				if thing:IsA("Model") then thing:PivotTo(cf) else thing.CFrame = cf * (thing:GetAttribute("Sits") or CFrame.identity) end
+				local away = if rest:PointToObjectSpace(place.Position).Z > 0 then 1 else -1 -- which end is its own
+				local middle = place:PointToObjectSpace((cf * CFrame.new(0, 0, at.Grip * away)).Position)
+				local wide = Vector3.new(at.Wide, 0, 0)
+				grasp(pose, { L = middle - wide, R = middle + wide }, at.Lean - pull * away * 0.5, w)
+			elseif w == 0 then
+				if rest then
+					if thing:IsA("Model") then thing:PivotTo(rest) else thing.CFrame = rest * (thing:GetAttribute("Sits") or CFrame.identity) end
+				end
+				own.thing = nil
+			end
+		end
 		local drawn = state.drawn
 		if not drawn then return pose, place end
 		for name, cf in pose do drawn[name] = cf.Rotation + cf.Position * size end

@@ -50,8 +50,20 @@ function PARTS.kobold_home()
 	-- among themselves, somebody close by who is not with them: they think as often as when they are seen
 	put(foe, 44) foe.CFrame += Vector3.new(0, 30, 0)
 	local apart, alone, n = {}, 0, 0
+	local open, does = 0, {}
 	go(90, function()
 		look()
+		local low, high = { -4.9, -4.9, -4.9 }, { 4.9, 4.9, 4.9 } -- how wide the way stays past each company
+		for _, k in people() do
+			does[mode(k)] = (does[mode(k)] or 0) + 1
+			local at = origin:PointToObjectSpace(k:FindFirstChild("HumanoidRootPart").Position)
+			local s = WAY:of(at)
+			local d, t = at - WAY:at(s), WAY:turn(s)
+			local side = d.X * t.Z - d.Z * t.X
+			local i = if s < 40 then 1 elseif s < 53 then 2 else 3
+			if side > 0 then high[i] = math.min(high[i], side - 0.6) else low[i] = math.max(low[i], side + 0.6) end
+		end
+		for i = 1, 3 do open += (high[i] - low[i]) / 3 end
 		local list = people()
 		for a, b in { { 1, 2 }, { 3, 4 } } do apart[a] = (apart[a] or 0) + math.abs(spot(list[b[1]]) - spot(list[b[2]])) end
 		for i = 6, 8 do apart[i] = (apart[i] or 0) + math.abs(spot(list[i]) - spot(list[5])) end
@@ -62,6 +74,8 @@ function PARTS.kobold_home()
 		end
 		n += 1
 	end)
+	print(string.format("the way past them is %.1f studs wide; tugging %.0f%%, showing %.0f%% of the time", open / n, (does.tug or 0) / n / 2 * 100, (does.show or 0) / n * 100))
+	assert(does.tug and does.show, "busy") assert(open / n > 5, "two can pass")
 	print(string.format("on average %.1f and %.1f studs between the two of a pair, %.1f, %.1f, %.1f from the Elder; alone %.1f%% of the time", apart[1] / n, apart[2] / n, apart[6] / n, apart[7] / n, apart[8] / n, alone / n / 8 * 100))
 	assert(apart[1] / n < 4 and apart[2] / n < 4 and alone / n / 8 < 0.05, "never alone")
 	report("90 s among themselves")
@@ -132,6 +146,47 @@ function PARTS.kobold_home()
 	HOME.empty() pl:SetAttribute("InCave", "CoalCave")
 	assert(#people() == 1 and people()[1]:GetAttribute("Kind") == "KoboldYoungSmall", "the piece that was left")
 	HOME.reset() assert(#people() == 8)
+	-- hands on what they have: each comes to its grip, whoever it is
+	local POSES, RIG = require({ __mod = "KoboldPoses" }), require({ __mod = "KoboldRig" })
+	local thing = { Parent = true, attrs = {} }
+	function thing:GetAttribute(n) return self.attrs[n] end
+	function thing:IsA(n) return n == "BasePart" end
+	local find = workspace.FindFirstChild
+	workspace.FindFirstChild = function(w, n, ...) if n == "KoboldCorner" then return { FindFirstChild = function() return thing end } end return find(w, n, ...) end
+	-- the Elder where it stands, turned as it stands, seen from there
+	local E, C = CFG.Bands.Hearth.Spots[1], CFG.Corner
+	local from, to = WAY:at(E.at[1], E.at[2]), WAY:at(E.to[1], E.to[2])
+	local stands = CFrame.lookAt(from, Vector3.new(to.X, from.Y, to.Z))
+	local function seen(one) return stands:ToObjectSpace(CFrame.new(WAY:at(one.s, one.side) + Vector3.new(0, one.up, 0))) end
+	local ELDER, lies, high = Vector3.zero, seen(C.Find), seen(C.Held)
+	for what, grip in { tug = { Vector3.new(0, 0, 1.7), Vector3.new(0, 0.15, 0), 0.93, 0.13 }, show = { ELDER, lies.Position, 0, 0.14 } } do
+		for _, kind in { "KoboldClawSmall", "KoboldHornSmall", "KoboldScaleSmall", "KoboldTailSmall", "KoboldElderSmall", "KoboldYoungSmall" } do
+			if (what == "show") ~= (kind == "KoboldElderSmall") then continue end
+			local looks, size = POSES.of(kind), DATA.Kinds[kind].size
+			local root = { CFrame = CFrame.new(grip[1]) }
+			local model = { GetAttribute = function(_, n) return if n == "Mode" then what else 0 end }
+			local body = { own = {}, state = looks.new(3), model = model, hum = { Health = 9 }, root = root, lift = 0 }
+			thing.attrs.Rest = CFrame.new(grip[2])
+			thing.attrs.Held = if what == "show" then high else nil
+			local most, sum, c = 0, 0, 0
+			for i = 1, 900 do
+				local pose = looks.update(body, 1 / 60, i / 60)
+				if i < 150 then continue end
+				local cf, before, at = CFrame.identity, Vector3.zero, {}
+				for _, name in { "Hips", "Waist", "Chest" } do cf = cf * CFrame.new(looks.Parts[name].pivot - before) * (pose[name] or CFrame.identity) before = looks.Parts[name].pivot end
+				for side, way in { L = -1, R = 1 } do
+					local c2, b2 = cf, before
+					for _, name in { "Arm" .. side, "Fore" .. side } do c2 = c2 * CFrame.new(looks.Parts[name].pivot - b2) * (pose[name] or CFrame.identity) b2 = looks.Parts[name].pivot end
+					local hand = root.CFrame * (c2 * (looks.Parts["Hand" .. side].pivot - b2))
+					local want = root.CFrame * (root.CFrame:PointToObjectSpace((thing.CFrame * CFrame.new(0, 0, grip[3])).Position) + Vector3.new(way * grip[4], 0, 0))
+					local off = (hand - want).Magnitude
+					most, sum, c = math.max(most, off), sum + off, c + 1
+				end
+			end
+			print(string.format("%s %s: its hands are %.2f studs off their grip on average, at most %.2f", what, kind, sum / c, most))
+		end
+	end
+	workspace.FindFirstChild = find
 	-- who keeps company with whom
 	local function bands(list, was) return table.concat(DEN.bands(list, was), " ") end
 	assert(bands(CFG.People) == "Scouts Scouts Carriers Carriers Hearth Hearth Hearth Hearth", bands(CFG.People))

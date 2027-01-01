@@ -19,6 +19,7 @@ function KoboldSmall.bodies()
 		local model = whole:Clone()
 		model:ScaleTo(whole:GetScale() * def.size)
 		for _, piece in model:GetDescendants() do
+			if def.tint and piece:IsA("SurfaceAppearance") then piece.Color = def.tint end
 			local rest = piece:GetAttribute("Rest")
 			if not (piece:IsA("BasePart") and typeof(rest) == "CFrame") then continue end
 			local near = rest.Rotation + rest.Position * def.size

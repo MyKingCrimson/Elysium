@@ -1,5 +1,5 @@
 --!strict
--- Purpose: how a kobold looks at a moment on this client: stands, walks, runs as fast as it goes, looks at whom it hunts, strikes, is struck, falls; its glowing crack or lamp.
+-- Purpose: how a kobold looks at a moment on this client: stands, walks, runs as fast as it goes, looks at whom it hunts, strikes, is struck, falls; what it does with its hands at home (tug at a sack, show what it found); its glowing crack or lamp.
 -- Dependencies: KoboldData, KoboldRig, KoboldClips, CreatureClips, ObjectPool, QualityService. CreaturePoses.Kobold<Name> are made here.
 -- Public: of(kind) -> { Parts, new, update, show, drop } as CreaturePoses describes them.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -22,6 +22,12 @@ local CFG = {
 	Out = { Crack = { 1.7, 2.6 } }, -- seconds into its death in which that light goes; a lamp goes on burning
 	Lamp = { Range = 11, Brightness = 1.1, Far = 70, From = 1 }, -- a small light, up to so many studs away, from this quality level on
 }
+-- What they have in their hands at home: which part of workspace.KoboldCorner; where the two hands take hold of it (studs, in its own frame: -z along the way); seconds until they have it.
+local HOLDS: { [string]: any } = {
+	tug = { Thing = "KoboldSack", Grip = 0.93, Wide = 0.13, Lift = 0.72, Lean = 0.2, Pull = 0.17, Ease = 3 },
+	show = { Thing = "KoboldFind", Grip = 0, Wide = 0.14, Lift = 0, Lean = -0.06, Pull = 0, Ease = 2.5 },
+}
+local SIDES: { [string]: number } = { L = -1, R = 1 } -- which way its left and its right is
 local NECK = { "Neck1", "Neck2", "Head" }
 local PLAYS = { strike = "Strike", stunned = "Hit", dying = "Die" } -- the clip that belongs to a mode
 
@@ -42,6 +48,29 @@ local function gait(was: string, pace: number, walk: number): string
 	return if pace > walk * (if was == "Run" then CFG.Slow else CFG.Trot) then "Run" else "Walk"
 end
 
+-- Where the thing is at a moment, the same on every client: pulled to and fro by fits and starts, or held up and turned to the light. `w` from 0, lying there, to 1, in their hands.
+local function held(mode: string, rest: CFrame, high: CFrame?, now: number, w: number): (CFrame, number)
+	local hold = HOLDS[mode]
+	now %= 7200
+	local pull, turn, sway = 0, 0, 0
+	if mode == "tug" then
+		local beat = math.sin(now * 2.3 + 1.7 * math.sin(now * 0.61))
+		pull = hold.Pull * (beat * math.abs(beat) + 0.35 * math.sin(now * 0.43)) -- it gives, and holds, and gives
+		sway = 0.05 * math.sin(now * 9.1) * math.abs(beat)
+	else
+		turn = 0.9 * math.sin(now * 0.7 + math.sin(now * 0.31) * 2)
+		sway = 0.1 * math.max(0, math.sin(now * 0.9 + 2 * math.sin(now * 0.23)))
+	end
+	local from = if high then rest:Lerp(high, w) else rest
+	return from * CFrame.new(0, (hold.Lift + sway) * w, -pull * w) * CFrame.Angles(0, turn * w, sway * w), pull
+end
+
+-- The turn that brings one direction onto another.
+local function arc(from: Vector3, to: Vector3): CFrame
+	local axis, dot = from:Cross(to), from:Dot(to)
+	return if axis.Magnitude < 1e-4 then CFrame.identity else CFrame.fromAxisAngle(axis.Unit, math.atan2(axis.Magnitude, dot))
+end
+
 function KoboldPoses.of(kind: string): any
 	local who = DATA.Who[kind]
 	local size = DATA.Kinds[kind].size or 1
@@ -58,6 +87,39 @@ function KoboldPoses.of(kind: string): any
 	while link do
 		table.insert(chain, 1, link)
 		link = parts[link].parent
+	end
+
+	-- Both hands take hold of something: shoulder and elbow turn so that each hand comes to its spot, as far as the arm reaches. Everything in studs of the small one, seen from the ground under it.
+	local bones = RIG[who]
+	local function grasp(pose: { [string]: CFrame }, spots: { L: Vector3, R: Vector3 }, lean: number, w: number)
+		local hips = pose.Hips or CFrame.identity
+		pose.Hips = CFrame.new(hips.Position) * CFrame.Angles(lean * w, 0, 0) * hips.Rotation
+		for _, name in { "ThighL", "ThighR" } do -- its feet stay where they are
+			local cf = pose[name]
+			if cf then pose[name] = CFrame.new(cf.Position) * CFrame.Angles(-lean * w, 0, 0) * cf.Rotation end
+		end
+		local chest, before = CFrame.identity, Vector3.zero
+		for _, name in { "Hips", "Waist", "Chest" } do
+			chest = chest * CFrame.new(bones[name].pivot - before) * (pose[name] or CFrame.identity)
+			before = bones[name].pivot
+		end
+		for side, way in SIDES do
+			local arm, fore, hand = bones["Arm" .. side].pivot, bones["Fore" .. side].pivot, bones["Hand" .. side].pivot
+			local upper, lower = fore - arm, hand - fore
+			local to = (chest * CFrame.new(arm - before)):PointToObjectSpace((spots :: any)[side] / size)
+			local a, c = upper.Magnitude, lower.Magnitude
+			local far = math.clamp(to.Magnitude, math.abs(a - c) + 0.03, a + c - 0.02)
+			local ahead = to.Unit
+			local out = Vector3.new(way * 0.8, -1, 0.3)
+			out = (out - ahead * out:Dot(ahead)).Unit -- its elbows go out and down
+			local cos = math.clamp((a * a + far * far - c * c) / (2 * a * far), -1, 1)
+			local elbow = (ahead * cos + out * math.sqrt(1 - cos * cos)) * a
+			local first = arc(upper, elbow)
+			local second = arc(lower, first:VectorToObjectSpace(ahead * far - elbow))
+			local one, two = "Arm" .. side, "Fore" .. side
+			pose[one] = (pose[one] or CFrame.identity):Lerp(first, w)
+			pose[two] = (pose[two] or CFrame.identity):Lerp(second, w)
+		end
 	end
 
 	function Looks.new(seed: number): any
@@ -132,6 +194,33 @@ function KoboldPoses.of(kind: string): any
 
 		CLIPS.apply(state.mix, pose, dt)
 		own.since = since
+
+		-- at home: its hands are on something
+		local hold = if clip == "Idle" and not dying then HOLDS[mode] else nil
+		if hold and (own.thing == nil or own.thing.Parent == nil) then
+			local corner = workspace:FindFirstChild("KoboldCorner")
+			own.thing, own.holds = corner and corner:FindFirstChild(hold.Thing), mode
+		end
+		local thing = own.thing
+		if thing then
+			local at = HOLDS[own.holds]
+			own.grip = math.clamp((own.grip or 0) + dt * (if hold and own.holds == mode then at.Ease / 3 else -2.5), 0, 1)
+			local w = own.grip * own.grip * (3 - 2 * own.grip)
+			local rest = thing:GetAttribute("Rest")
+			if rest and w > 0 then
+				local cf, pull = held(own.holds, rest, thing:GetAttribute("Held"), workspace:GetServerTimeNow(), w)
+				if thing:IsA("Model") then thing:PivotTo(cf) else thing.CFrame = cf * (thing:GetAttribute("Sits") or CFrame.identity) end
+				local away = if rest:PointToObjectSpace(place.Position).Z > 0 then 1 else -1 -- which end is its own
+				local middle = place:PointToObjectSpace((cf * CFrame.new(0, 0, at.Grip * away)).Position)
+				local wide = Vector3.new(at.Wide, 0, 0)
+				grasp(pose, { L = middle - wide, R = middle + wide }, at.Lean - pull * away * 0.5, w)
+			elseif w == 0 then
+				if rest then
+					if thing:IsA("Model") then thing:PivotTo(rest) else thing.CFrame = rest * (thing:GetAttribute("Sits") or CFrame.identity) end
+				end
+				own.thing = nil
+			end
+		end
 		local drawn = state.drawn
 		if not drawn then return pose, place end
 		for name, cf in pose do drawn[name] = cf.Rotation + cf.Position * size end

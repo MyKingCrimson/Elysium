@@ -72,19 +72,18 @@ KoboldData.Glow = { Crack = Color3.fromRGB(236, 142, 60), Lamp = Color3.fromRGB(
 
 -- The small ones, for narrow places where people work: two thirds as large, quicker on their feet, weaker alone. They come in pairs and groups. PROPOSED numbers.
 local SMALL = {
-	Size = 0.65, Young = 0.72, -- times as large
+	Size = 0.65, Young = 0.72, Tiny = 0.58, -- times as large; Tiny: the youngest, a young one that only just fell off
+	TinyTint = Color3.fromRGB(190, 214, 188), -- and paler, greener
 	Health = 0.55, Damage = 0.6, Poise = 0.6, Knockback = 0.5, Speed = 0.9,
 	Top = 3.1, -- a blade swung over the ground at hip height still finds them: studs from the ground to where a blow can meet them
 	MidFrom = 22, FarFrom = 52, -- studs from which on they wear the lighter meshes
 }
 KoboldData.Small = SMALL
 
-local function smaller(kind: string): any
+local function smaller(kind: string, k: number, called: string): any
 	local row = table.clone(KoboldData.Kinds[kind])
-	local k = if kind == "KoboldYoung" then SMALL.Young else SMALL.Size
 	local function rounded(n: number): number return math.floor(n + 0.5) end
-	row.size, row.template, row.body = k, row.body, row.body .. "Small"
-	row.name = if kind == "KoboldYoung" then "Tiny Kobold" else "Little " .. row.name
+	row.size, row.template, row.body, row.name = k, row.body, row.body .. "Small", called
 	row.health = rounded(row.health * SMALL.Health)
 	row.speed, row.stroll = row.speed * SMALL.Speed, row.stroll * SMALL.Speed
 	row.root, row.float, row.wide = row.root * k, row.float * k, row.wide * k
@@ -103,9 +102,13 @@ end
 for _, kind in table.clone(KoboldData.Order) do
 	KoboldData.Kinds[kind].tribe = "Kobold" -- they do not wound one another
 	local small = kind .. "Small"
-	KoboldData.Kinds[small] = smaller(kind)
+	KoboldData.Kinds[small] = if kind == "KoboldYoung" then smaller(kind, SMALL.Young, "Tiny Kobold") else smaller(kind, SMALL.Size, "Little " .. KoboldData.Kinds[kind].name)
 	KoboldData.Who[small] = KoboldData.Who[kind]
 	table.insert(KoboldData.Order, small)
 end
+local tiny = smaller("KoboldYoung", SMALL.Tiny, "Kobold Hatchling")
+tiny.body, tiny.tint = "KoboldYoungTiny", SMALL.TinyTint
+KoboldData.Kinds.KoboldYoungTiny, KoboldData.Who.KoboldYoungTiny = tiny, KoboldData.Who.KoboldYoung
+table.insert(KoboldData.Order, "KoboldYoungTiny")
 
 return KoboldData
