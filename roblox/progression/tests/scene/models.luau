@@ -1,7 +1,9 @@
 -- builds every model of the camp and the kitchen with the real theme: a part without a size, a place, a colour or a material fails
 workspace = Instance.new("Folder") workspace.Name = "Workspace"
 local function find(_, n) return { __mod = n, WaitForChild = find, FindFirstChild = find } end
-game = { GetService = function(_, n) return n == "CollectionService" and { AddTag = function() end } or { WaitForChild = find, FindFirstChild = find } end }
+local STORE
+game = { GetService = function(_, n) return n == "ServerStorage" and STORE or n == "CollectionService" and { AddTag = function() end } or { WaitForChild = find, FindFirstChild = find } end }
+STORE = campSet(CARVED)
 local K, B = require({ __mod = "CookConfig" }), require({ __mod = "BodyConfig" })
 local CAMP, MODELS = require({ __mod = "CampModels" }), require({ __mod = "CookModels" })
 local seen = 0

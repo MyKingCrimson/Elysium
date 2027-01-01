@@ -6,6 +6,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local N = require(ReplicatedStorage:WaitForChild("Progression"):WaitForChild("CampConfig")) :: any
 local T = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
+local SET = require(game:GetService("ServerScriptService"):WaitForChild("CampSet")) :: any -- the carved pieces, when they are there
 
 local M = {}
 local STONES, LOGS = 7, 3
@@ -29,12 +30,13 @@ end
 function M.fire(at: Vector3, truce: boolean): Model
 	local m = Instance.new("Model")
 	m.Name = truce and "TruceFire" or "Campfire"
-	for i = 1, STONES do
+	local carved = SET.place(m, "Campfire", CFrame.new(at)) ~= nil
+	for i = 1, carved and 0 or STONES do
 		local turn = i / STONES * 2 * math.pi
 		local size = Vector3.new(0.9, 0.55 + 0.1 * (i % 3), 0.7)
 		part(m, "Stone", size, CFrame.new(at) * CFrame.Angles(0, turn, 0) * CFrame.new(0, size.Y * 0.35, 1.35) * CFrame.Angles(0.1 * (i % 2), 0.3 * (i % 3), 0), T.Sea.Finds.Metal, Enum.Material.Slate)
 	end
-	for i = 1, LOGS do
+	for i = 1, carved and 0 or LOGS do
 		part(m, "Log", Vector3.new(0.35, 0.35, 1.9), CFrame.new(at) * CFrame.Angles(0, i / LOGS * math.pi, 0) * CFrame.new(0, 0.35, 0) * CFrame.Angles(0.25, 0, 0), T.Sea.Finds.Wood, Enum.Material.Wood)
 	end
 	-- other scripts look for this name: a blade is held in any fire (Red Iron)
@@ -55,8 +57,15 @@ function M.fire(at: Vector3, truce: boolean): Model
 end
 
 local function wood(m: Instance, name: string, size: Vector3, at: CFrame): Part return part(m, name, size, at, T.Sea.Finds.Wood, Enum.Material.Wood) end
-function M.post(m: Model, at: Vector3)
+-- what: "Pelt" or "Heart"
+function M.post(m: Model, at: Vector3, what: string?)
 	local p = CFrame.new(at + Vector3.new(2.6, 0, 0))
+	local hung = what or "Pelt"
+	if SET.has("TrophyPost") and SET.has(hung) then
+		SET.place(m, "TrophyPost", p)
+		SET.place(m, hung, p)
+		return
+	end
 	wood(m, "Post", Vector3.new(0.3, 4.6, 0.3), p * CFrame.new(0, 2.3, 0))
 	wood(m, "Arm", Vector3.new(1.7, 0.22, 0.22), p * CFrame.new(0, 4.1, 0))
 	part(m, "Trophy", Vector3.new(1.4, 1.9, 0.14), p * CFrame.new(0, 3, 0.16), T.Sea.Finds.Metal, Enum.Material.Fabric)
@@ -120,6 +129,12 @@ function M.banner(at: Vector3): Model
 	local m = Instance.new("Model")
 	m.Name = "Banner"
 	local p = CFrame.new(at)
+	if SET.has("Banner") and SET.has("BannerCloth") then
+		m.PrimaryPart = SET.place(m, "Banner", p)
+		SET.place(m, "BannerCloth", p, 1, T.Color.Blood)
+		m.Parent = folder()
+		return m
+	end
 	m.PrimaryPart = wood(m, "Pole", Vector3.new(0.25, 9, 0.25), p * CFrame.new(0, 4.5, 0))
 	wood(m, "Yard", Vector3.new(2.6, 0.18, 0.18), p * CFrame.new(0, 8.3, 0))
 	part(m, "Cloth", Vector3.new(2.3, 4.2, 0.1), p * CFrame.new(0, 6.1, 0.1), T.Color.Blood, Enum.Material.Fabric)

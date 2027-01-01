@@ -50,6 +50,7 @@ K.Scene = {
 	Seat = 3.6, Elbow = 2.3, Tries = { 0, 45, -45, 90, -90, 135, -135, 180 }, -- where the cook sits, how far from the next person, degrees round the fire to try
 	Turned = { 82, -38, -158 }, Apex = 4.7, Poles = 2.05, Rim = 2.05, Wide = 0.95, Forks = 1.75, Steam = { 3, 14 }, -- the three poles: where round the fire (none before the cook or the camera), how high, how wide; the pot's rim and half its width, the forks of a spit; steam at the start and at the end, puffs a second
 	Held = { 0, -0.32, -1.18 }, Lean = 20, Hold = 7, Scoop = 1.2, -- a bowl before the chest; seconds it stays in the hands; seconds until it is handed out
+	Carved = { down = 0.1, wide = 1.68, ladle = 1.6, meal = 0.09 }, -- with the carved pieces: studs the broth stands under the rim, how wide it is; times the ladle's size; studs the meal lies deeper
 	Clay = "#8A6A50", Bone = "#E3D8C0",
 	In = { -- what one good turn puts in
 		meat = { n = 5, size = { 0.34, 0.2, 0.28 } }, bone = { n = 3, size = { 0.5, 0.14, 0.14 }, color = "#E3D8C0", round = true },
@@ -218,16 +219,57 @@ end
 
 return K
 ]=] })
+table.insert(NEW, { path = 'ServerScriptService.CampSet', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: the carved pieces of the camp (fire, pot, spit, ladle, bowl, trophy post, pelt, heart, banner), set down where the code wants them. A piece that was not imported is nil, and the caller builds its plain stand-in.
+-- Dependencies: CampConfig (Set: each piece's size and where its middle lies); ServerStorage.CampSet, a folder with one MeshPart for each piece, named as in Set.
+-- Public API: place(parent, id, at, scale?, tint?) -> MeshPart?: at is the piece's own origin (middle of the fire on the ground, foot of the post, middle of the scoop or the bowl); has(id) -> boolean.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+local SET = (require(ReplicatedStorage:WaitForChild("Progression"):WaitForChild("CampConfig")) :: any).Set
+
+local M = {}
+
+local function find(id: string): BasePart?
+	local folder = ServerStorage:FindFirstChild("CampSet")
+	local piece = folder and folder:FindFirstChild(id)
+	return piece and SET[id] and piece:IsA("BasePart") and piece or nil
+end
+function M.has(id: string): boolean return find(id) ~= nil end
+
+function M.place(parent: Instance, id: string, at: CFrame, scale: number?, tint: Color3?): BasePart?
+	local from = find(id)
+	if not from then return nil end
+	local row, by = SET[id], scale or 1
+	local p = from:Clone()
+	local middle = Vector3.new(row.at[1], row.at[2], row.at[3]) * by
+	-- size and middle come from the table, not from the import: an importer may scale a model or move its pivot
+	p.Name, p.Size, p.PivotOffset = id, Vector3.new(row.size[1], row.size[2], row.size[3]) * by, CFrame.new(-middle)
+	p.CFrame = at * CFrame.new(middle)
+	p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery = true, false, false, false
+	local skin = p:FindFirstChildWhichIsA("SurfaceAppearance")
+	if tint then
+		p.Color = tint
+		if skin then (skin :: any).Color = tint end
+	end
+	p.Parent = parent
+	return p
+end
+
+return M
+]=] })
 table.insert(NEW, { path = 'ServerScriptService.CookModels', class = 'ModuleScript', source = [=[
 --!strict
--- Purpose: what stands over the fire while somebody cooks: a pot on a chain under three poles, or a roast on a spit; what each good turn changes in it; the ladle; the bowls in people's hands. Plain stand-ins from a few parts, until the modelled camp set arrives.
--- Dependencies: ElysiumTheme (colours), CookConfig (Scene: sizes, colours, what goes in).
+-- Purpose: what stands over the fire while somebody cooks: a pot on a chain under three poles, or a roast on a spit; what each good turn changes in it; the ladle; the bowls in people's hands. Carved pieces where CampSet has them, else plain stand-ins from a few parts.
+-- Dependencies: ElysiumTheme (colours), CookConfig (Scene: sizes, colours, what goes in), CampSet (PotRack, Spit, Ladle, Bowl).
 -- Public API: kitchen(camp, at, toward, dish) -> Model (tag "CookPot"; attributes Turn, Goal, Spit: CookScene moves the ladle on each client); season(kitchen, dish, n, of); burnt(kitchen); served(kitchen) (the ladle goes); bowl(char, torso, dish) -> Model.
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local K = require(ReplicatedStorage:WaitForChild("Progression"):WaitForChild("CookConfig")) :: any
 local T = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
+local SET = require(game:GetService("ServerScriptService"):WaitForChild("CampSet")) :: any
 local S = K.Scene
 
 local M = {}
@@ -266,7 +308,15 @@ local function colour(dish: any, done: number): Color3
 	return Color3.fromHex(look.from):Lerp(Color3.fromHex(look.to), done)
 end
 
+-- the broth and where the ladle goes round; down: how far under the rim, wide: of the broth
+local function broth(m: Model, f: CFrame, dish: any, down: number, wide: number)
+	local food = part(m, "Food", V(0.06, wide, wide), f * CF(0, S.Rim - down - 0.02, 0) * UP, colour(dish, 0), FOOD, "Cylinder")
+	food.Reflectance = 0.06
+	m:SetAttribute("Goal", f * V(0, S.Rim - down, 0))
+	m:SetAttribute("Stir", S.Wide * 0.45)
+end
 local function hung(m: Model, f: CFrame, dish: any)
+	if SET.place(m, "PotRack", f) then return broth(m, f, dish, S.Carved.down, S.Carved.wide) end
 	local iron, dark = T.Sea.Finds.Metal, T.Sea.Finds.Metal:Lerp(T.Color.Bg, 0.6)
 	local top = f * V(0, S.Apex, 0)
 	for _, turn in ipairs(S.Turned) do
@@ -283,19 +333,18 @@ local function hung(m: Model, f: CFrame, dish: any)
 	for i = 1, 14 do
 		part(m, "Lip", V(0.14, 0.16, S.Wide * 2 * math.sin(math.pi / 14) + 0.04), f * CF(0, S.Rim, 0) * ANG(0, i / 14 * 2 * math.pi, 0) * CF(S.Wide, 0, 0), iron, METAL)
 	end
-	local broth = part(m, "Food", V(0.06, S.Wide * 1.9, S.Wide * 1.9), f * CF(0, S.Rim - 0.02, 0) * UP, colour(dish, 0), FOOD, "Cylinder")
-	broth.Reflectance = 0.06
-	m:SetAttribute("Goal", f * V(0, S.Rim, 0))
-	m:SetAttribute("Stir", S.Wide * 0.45)
+	broth(m, f, dish, 0, S.Wide * 1.9)
 end
 local function spit(m: Model, f: CFrame, dish: any)
 	local big = dish.way == "feast" and 1.35 or 1
-	for _, side in ipairs({ -1, 1 }) do
+	local carved = SET.place(m, "Spit", f) ~= nil
+	for _, side in ipairs(carved and {} or { -1, 1 }) do
 		local foot = f * V(side * S.Forks, 0, 0)
 		rod(m, "Fork", foot, f * V(side * S.Forks, S.Rim + 0.1, 0), 0.2, T.Sea.Finds.Wood, WOOD)
 		for _, lean in ipairs({ -1, 1 }) do rod(m, "Prong", f * V(side * S.Forks, S.Rim, 0), f * V(side * S.Forks, S.Rim + 0.45, lean * 0.26), 0.13, T.Sea.Finds.Wood, WOOD) end
 	end
-	rod(m, "Bar", f * V(-S.Forks - 0.5, S.Rim + 0.2, 0), f * V(S.Forks + 0.5, S.Rim + 0.2, 0), 0.1, T.Sea.Finds.Metal, METAL)
+	local bar = rod(m, "Bar", f * V(-S.Forks - 0.5, S.Rim + 0.2, 0), f * V(S.Forks + 0.5, S.Rim + 0.2, 0), 0.1, T.Sea.Finds.Metal, METAL)
+	if carved then bar.Transparency = 1 end -- still the axis the roast turns round
 	-- a joint tied on the bar: broad at the shoulder, two legs pressed along it
 	local at, c = f * CF(0, S.Rim + 0.2, 0), colour(dish, 0)
 	part(m, "Food", V(1.5, 0.95, 0.9) * big, at, c, FOOD, "Egg")
@@ -319,8 +368,10 @@ function M.kitchen(camp: Instance, at: Vector3, toward: Vector3, dish: any, cook
 	if K.look(dish).spit then spit(m, f, dish) else hung(m, f, dish) end
 	local goal = m:GetAttribute("Goal") :: Vector3
 	local rest = goal + f.LookVector * 1.3 + V(0, 0.6, 0)
-	rod(m, "Ladle", goal, rest, 0.11, T.Sea.Finds.Wood, WOOD)
-	part(m, "Scoop", V(0.4, 0.26, 0.4), CF(goal), T.Sea.Finds.Metal, METAL, "Egg")
+	if not SET.place(m, "Ladle", CF(goal), S.Carved.ladle) then
+		rod(m, "Ladle", goal, rest, 0.11, T.Sea.Finds.Wood, WOOD)
+		part(m, "Scoop", V(0.4, 0.26, 0.4), CF(goal), T.Sea.Finds.Metal, METAL, "Egg")
+	end
 	steam(m:FindFirstChild("Food") :: BasePart, S.Steam[1])
 	m:SetAttribute("Turn", 0)
 	m:SetAttribute("Cook", cook and cook.UserId or nil)
@@ -367,10 +418,14 @@ function M.bowl(char: Instance, torso: BasePart, dish: any): Model
 	m.Name = "MealBowl"
 	local at = torso.CFrame * CF(S.Held[1], S.Held[2], S.Held[3]) * ANG(rad(S.Lean), 0, 0)
 	local clay, food = Color3.fromHex(S.Clay), colour(dish, 1)
-	part(m, "Foot", V(0.16, 0.5, 0.5), at * CF(0, -0.2, 0) * UP, clay:Lerp(T.Color.Bg, 0.3), Enum.Material.Slate, "Cylinder")
-	part(m, "Bowl", V(0.3, 0.84, 0.84), at * UP, clay, Enum.Material.Slate, "Cylinder")
-	part(m, "Meal", V(0.05, 0.72, 0.72), at * CF(0, 0.15, 0) * UP, food, FOOD, "Cylinder")
-	for i = 1, 4 do part(m, "Piece", V(0.2, 0.13, 0.16), at * CF(0.2 * math.cos(i * 2.4), 0.19, 0.2 * math.sin(i * 2.4)) * ANG(0, i, 0.2), i == 4 and Color3.fromHex(S.In.herb.color) or food:Lerp(T.Color.Ink, 0.18), FOOD) end
+	local deep = S.Carved.meal
+	if not SET.place(m, "Bowl", at) then
+		deep = 0
+		part(m, "Foot", V(0.16, 0.5, 0.5), at * CF(0, -0.2, 0) * UP, clay:Lerp(T.Color.Bg, 0.3), Enum.Material.Slate, "Cylinder")
+		part(m, "Bowl", V(0.3, 0.84, 0.84), at * UP, clay, Enum.Material.Slate, "Cylinder")
+	end
+	part(m, "Meal", V(0.05, 0.72, 0.72), at * CF(0, 0.15 - deep, 0) * UP, food, FOOD, "Cylinder")
+	for i = 1, 4 do part(m, "Piece", V(0.2, 0.13, 0.16), at * CF(0.2 * math.cos(i * 2.4), 0.19 - deep, 0.2 * math.sin(i * 2.4)) * ANG(0, i, 0.2), i == 4 and Color3.fromHex(S.In.herb.color) or food:Lerp(T.Color.Ink, 0.18), FOOD) end
 	for _, p in ipairs(m:GetChildren()) do
 		local b = p :: BasePart
 		b.Massless, b.CastShadow = true, false
@@ -859,7 +914,7 @@ local function cook(k: Kitchen): Model?
 end
 local function ladle(k: Kitchen, char: Model?)
 	local rod, scoop = k.m:FindFirstChild("Ladle") :: BasePart?, k.m:FindFirstChild("Scoop") :: BasePart?
-	if not (rod and scoop) then return end
+	if not rod then return end
 	local hand = char and char:FindFirstChild("RightHand") :: BasePart?
 	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local right, back = Vector3.xAxis, Vector3.zAxis
@@ -874,6 +929,10 @@ local function ladle(k: Kitchen, char: Model?)
 	local way = top - low
 	if way.Magnitude < 0.1 or way.Magnitude > V.Longest then return end -- the cook sits elsewhere or has gone
 	local long = way.Magnitude + V.Past
+	if not scoop then -- the carved ladle is one piece: its origin is the scoop, the stem goes up
+		rod.CFrame = CFrame.lookAt(low, top) * CFrame.Angles(math.rad(-90), 0, 0) * CFrame.new(-rod.PivotOffset.Position)
+		return
+	end
 	rod.Size = Vector3.new(long, rod.Size.Y, rod.Size.Z)
 	rod.CFrame = CFrame.lookAt(low + way.Unit * long / 2, low + way.Unit * (long + 1)) * CFrame.Angles(0, math.rad(90), 0)
 	scoop.CFrame = CFrame.new(low)
@@ -2501,12 +2560,24 @@ return {
 	Trophy = { less = 0.05, time = 3600, rest = 5, -- seconds of sitting by it
 		Of = { -- what can hang there -> the kinds of creature it speaks of
 			{ id = "AlphaWolfPelt", name = "wolves", kinds = { Wolf = true } },
-			{ id = "GreatBearHeart", name = "bears", kinds = { Bear = true } },
+			{ id = "GreatBearHeart", piece = "Heart", name = "bears", kinds = { Bear = true } },
 			{ id = "MoonmarkedPelt", name = "moonmarked wolves", kinds = { MoonmarkedWolf = true } },
 		},
 	},
 	Banner = { studs = 30, more = 1.2, time = 600 },
 	Truce = { studs = 15, time = 180 },
+	Set = { -- the carved pieces in ServerStorage.CampSet: studs; at: the middle of the piece from its own origin (the front of a camp is -Z, trophy and cloth hang at +Z)
+		Campfire = { size = { 3.503, 0.769, 3.532 }, at = { 0.056, 0.291, 0.028 } },
+		PotRack = { size = { 3.517, 5.655, 3.761 }, at = { -0.366, 2.676, 0.144 } },
+		Spit = { size = { 5.021, 2.776, 0.606 }, at = { 0.152, 1.276, 0.027 } },
+		TrophyPost = { size = { 1.842, 4.969, 0.89 }, at = { -0.019, 2.312, 0.01 } },
+		Pelt = { size = { 1.511, 2.281, 0.364 }, at = { -0.017, 3.123, 0.191 } },
+		Heart = { size = { 0.915, 1.683, 0.655 }, at = { 0.008, 3.418, 0.223 } },
+		Banner = { size = { 2.684, 9.414, 0.89 }, at = { -0.008, 4.548, 0.01 } },
+		BannerCloth = { size = { 2.298, 4.659, 0.633 }, at = { -0.002, 6.109, 0.26 } },
+		Bowl = { size = { 0.852, 0.447, 0.854 }, at = { -0.002, -0.059, 0.001 } },
+		Ladle = { size = { 0.41, 1.716, 0.402 }, at = { 0.007, 0.696, -0.001 } },
+	},
 }
 ]=] })
 table.insert(NEW, { path = 'ServerScriptService.CampModels', class = 'ModuleScript', source = [=[
@@ -2518,6 +2589,7 @@ table.insert(NEW, { path = 'ServerScriptService.CampModels', class = 'ModuleScri
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local N = require(ReplicatedStorage:WaitForChild("Progression"):WaitForChild("CampConfig")) :: any
 local T = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
+local SET = require(game:GetService("ServerScriptService"):WaitForChild("CampSet")) :: any -- the carved pieces, when they are there
 
 local M = {}
 local STONES, LOGS = 7, 3
@@ -2541,12 +2613,13 @@ end
 function M.fire(at: Vector3, truce: boolean): Model
 	local m = Instance.new("Model")
 	m.Name = truce and "TruceFire" or "Campfire"
-	for i = 1, STONES do
+	local carved = SET.place(m, "Campfire", CFrame.new(at)) ~= nil
+	for i = 1, carved and 0 or STONES do
 		local turn = i / STONES * 2 * math.pi
 		local size = Vector3.new(0.9, 0.55 + 0.1 * (i % 3), 0.7)
 		part(m, "Stone", size, CFrame.new(at) * CFrame.Angles(0, turn, 0) * CFrame.new(0, size.Y * 0.35, 1.35) * CFrame.Angles(0.1 * (i % 2), 0.3 * (i % 3), 0), T.Sea.Finds.Metal, Enum.Material.Slate)
 	end
-	for i = 1, LOGS do
+	for i = 1, carved and 0 or LOGS do
 		part(m, "Log", Vector3.new(0.35, 0.35, 1.9), CFrame.new(at) * CFrame.Angles(0, i / LOGS * math.pi, 0) * CFrame.new(0, 0.35, 0) * CFrame.Angles(0.25, 0, 0), T.Sea.Finds.Wood, Enum.Material.Wood)
 	end
 	-- other scripts look for this name: a blade is held in any fire (Red Iron)
@@ -2567,8 +2640,15 @@ function M.fire(at: Vector3, truce: boolean): Model
 end
 
 local function wood(m: Instance, name: string, size: Vector3, at: CFrame): Part return part(m, name, size, at, T.Sea.Finds.Wood, Enum.Material.Wood) end
-function M.post(m: Model, at: Vector3)
+-- what: "Pelt" or "Heart"
+function M.post(m: Model, at: Vector3, what: string?)
 	local p = CFrame.new(at + Vector3.new(2.6, 0, 0))
+	local hung = what or "Pelt"
+	if SET.has("TrophyPost") and SET.has(hung) then
+		SET.place(m, "TrophyPost", p)
+		SET.place(m, hung, p)
+		return
+	end
 	wood(m, "Post", Vector3.new(0.3, 4.6, 0.3), p * CFrame.new(0, 2.3, 0))
 	wood(m, "Arm", Vector3.new(1.7, 0.22, 0.22), p * CFrame.new(0, 4.1, 0))
 	part(m, "Trophy", Vector3.new(1.4, 1.9, 0.14), p * CFrame.new(0, 3, 0.16), T.Sea.Finds.Metal, Enum.Material.Fabric)
@@ -2632,6 +2712,12 @@ function M.banner(at: Vector3): Model
 	local m = Instance.new("Model")
 	m.Name = "Banner"
 	local p = CFrame.new(at)
+	if SET.has("Banner") and SET.has("BannerCloth") then
+		m.PrimaryPart = SET.place(m, "Banner", p)
+		SET.place(m, "BannerCloth", p, 1, T.Color.Blood)
+		m.Parent = folder()
+		return m
+	end
 	m.PrimaryPart = wood(m, "Pole", Vector3.new(0.25, 9, 0.25), p * CFrame.new(0, 4.5, 0))
 	wood(m, "Yard", Vector3.new(2.6, 0.18, 0.18), p * CFrame.new(0, 8.3, 0))
 	part(m, "Cloth", Vector3.new(2.3, 4.2, 0.1), p * CFrame.new(0, 6.1, 0.1), T.Color.Blood, Enum.Material.Fabric)
@@ -2815,7 +2901,7 @@ local function cards(KEYED: { [string]: (Fighter, Vector3) -> boolean })
 		for _, t in ipairs(N.Trophy.Of) do
 			if (hook("CountItem", f.player, t.id) or 0) > 0 then
 				c.trophy = t
-				MODELS.post(c.model, c.at)
+				MODELS.post(c.model, c.at, t.piece)
 				return true
 			end
 		end

@@ -1,12 +1,13 @@
 --!strict
--- Purpose: what stands over the fire while somebody cooks: a pot on a chain under three poles, or a roast on a spit; what each good turn changes in it; the ladle; the bowls in people's hands. Plain stand-ins from a few parts, until the modelled camp set arrives.
--- Dependencies: ElysiumTheme (colours), CookConfig (Scene: sizes, colours, what goes in).
+-- Purpose: what stands over the fire while somebody cooks: a pot on a chain under three poles, or a roast on a spit; what each good turn changes in it; the ladle; the bowls in people's hands. Carved pieces where CampSet has them, else plain stand-ins from a few parts.
+-- Dependencies: ElysiumTheme (colours), CookConfig (Scene: sizes, colours, what goes in), CampSet (PotRack, Spit, Ladle, Bowl).
 -- Public API: kitchen(camp, at, toward, dish) -> Model (tag "CookPot"; attributes Turn, Goal, Spit: CookScene moves the ladle on each client); season(kitchen, dish, n, of); burnt(kitchen); served(kitchen) (the ladle goes); bowl(char, torso, dish) -> Model.
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local K = require(ReplicatedStorage:WaitForChild("Progression"):WaitForChild("CookConfig")) :: any
 local T = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
+local SET = require(game:GetService("ServerScriptService"):WaitForChild("CampSet")) :: any
 local S = K.Scene
 
 local M = {}
@@ -45,7 +46,15 @@ local function colour(dish: any, done: number): Color3
 	return Color3.fromHex(look.from):Lerp(Color3.fromHex(look.to), done)
 end
 
+-- the broth and where the ladle goes round; down: how far under the rim, wide: of the broth
+local function broth(m: Model, f: CFrame, dish: any, down: number, wide: number)
+	local food = part(m, "Food", V(0.06, wide, wide), f * CF(0, S.Rim - down - 0.02, 0) * UP, colour(dish, 0), FOOD, "Cylinder")
+	food.Reflectance = 0.06
+	m:SetAttribute("Goal", f * V(0, S.Rim - down, 0))
+	m:SetAttribute("Stir", S.Wide * 0.45)
+end
 local function hung(m: Model, f: CFrame, dish: any)
+	if SET.place(m, "PotRack", f) then return broth(m, f, dish, S.Carved.down, S.Carved.wide) end
 	local iron, dark = T.Sea.Finds.Metal, T.Sea.Finds.Metal:Lerp(T.Color.Bg, 0.6)
 	local top = f * V(0, S.Apex, 0)
 	for _, turn in ipairs(S.Turned) do
@@ -62,19 +71,18 @@ local function hung(m: Model, f: CFrame, dish: any)
 	for i = 1, 14 do
 		part(m, "Lip", V(0.14, 0.16, S.Wide * 2 * math.sin(math.pi / 14) + 0.04), f * CF(0, S.Rim, 0) * ANG(0, i / 14 * 2 * math.pi, 0) * CF(S.Wide, 0, 0), iron, METAL)
 	end
-	local broth = part(m, "Food", V(0.06, S.Wide * 1.9, S.Wide * 1.9), f * CF(0, S.Rim - 0.02, 0) * UP, colour(dish, 0), FOOD, "Cylinder")
-	broth.Reflectance = 0.06
-	m:SetAttribute("Goal", f * V(0, S.Rim, 0))
-	m:SetAttribute("Stir", S.Wide * 0.45)
+	broth(m, f, dish, 0, S.Wide * 1.9)
 end
 local function spit(m: Model, f: CFrame, dish: any)
 	local big = dish.way == "feast" and 1.35 or 1
-	for _, side in ipairs({ -1, 1 }) do
+	local carved = SET.place(m, "Spit", f) ~= nil
+	for _, side in ipairs(carved and {} or { -1, 1 }) do
 		local foot = f * V(side * S.Forks, 0, 0)
 		rod(m, "Fork", foot, f * V(side * S.Forks, S.Rim + 0.1, 0), 0.2, T.Sea.Finds.Wood, WOOD)
 		for _, lean in ipairs({ -1, 1 }) do rod(m, "Prong", f * V(side * S.Forks, S.Rim, 0), f * V(side * S.Forks, S.Rim + 0.45, lean * 0.26), 0.13, T.Sea.Finds.Wood, WOOD) end
 	end
-	rod(m, "Bar", f * V(-S.Forks - 0.5, S.Rim + 0.2, 0), f * V(S.Forks + 0.5, S.Rim + 0.2, 0), 0.1, T.Sea.Finds.Metal, METAL)
+	local bar = rod(m, "Bar", f * V(-S.Forks - 0.5, S.Rim + 0.2, 0), f * V(S.Forks + 0.5, S.Rim + 0.2, 0), 0.1, T.Sea.Finds.Metal, METAL)
+	if carved then bar.Transparency = 1 end -- still the axis the roast turns round
 	-- a joint tied on the bar: broad at the shoulder, two legs pressed along it
 	local at, c = f * CF(0, S.Rim + 0.2, 0), colour(dish, 0)
 	part(m, "Food", V(1.5, 0.95, 0.9) * big, at, c, FOOD, "Egg")
@@ -98,8 +106,10 @@ function M.kitchen(camp: Instance, at: Vector3, toward: Vector3, dish: any, cook
 	if K.look(dish).spit then spit(m, f, dish) else hung(m, f, dish) end
 	local goal = m:GetAttribute("Goal") :: Vector3
 	local rest = goal + f.LookVector * 1.3 + V(0, 0.6, 0)
-	rod(m, "Ladle", goal, rest, 0.11, T.Sea.Finds.Wood, WOOD)
-	part(m, "Scoop", V(0.4, 0.26, 0.4), CF(goal), T.Sea.Finds.Metal, METAL, "Egg")
+	if not SET.place(m, "Ladle", CF(goal), S.Carved.ladle) then
+		rod(m, "Ladle", goal, rest, 0.11, T.Sea.Finds.Wood, WOOD)
+		part(m, "Scoop", V(0.4, 0.26, 0.4), CF(goal), T.Sea.Finds.Metal, METAL, "Egg")
+	end
 	steam(m:FindFirstChild("Food") :: BasePart, S.Steam[1])
 	m:SetAttribute("Turn", 0)
 	m:SetAttribute("Cook", cook and cook.UserId or nil)
@@ -146,10 +156,14 @@ function M.bowl(char: Instance, torso: BasePart, dish: any): Model
 	m.Name = "MealBowl"
 	local at = torso.CFrame * CF(S.Held[1], S.Held[2], S.Held[3]) * ANG(rad(S.Lean), 0, 0)
 	local clay, food = Color3.fromHex(S.Clay), colour(dish, 1)
-	part(m, "Foot", V(0.16, 0.5, 0.5), at * CF(0, -0.2, 0) * UP, clay:Lerp(T.Color.Bg, 0.3), Enum.Material.Slate, "Cylinder")
-	part(m, "Bowl", V(0.3, 0.84, 0.84), at * UP, clay, Enum.Material.Slate, "Cylinder")
-	part(m, "Meal", V(0.05, 0.72, 0.72), at * CF(0, 0.15, 0) * UP, food, FOOD, "Cylinder")
-	for i = 1, 4 do part(m, "Piece", V(0.2, 0.13, 0.16), at * CF(0.2 * math.cos(i * 2.4), 0.19, 0.2 * math.sin(i * 2.4)) * ANG(0, i, 0.2), i == 4 and Color3.fromHex(S.In.herb.color) or food:Lerp(T.Color.Ink, 0.18), FOOD) end
+	local deep = S.Carved.meal
+	if not SET.place(m, "Bowl", at) then
+		deep = 0
+		part(m, "Foot", V(0.16, 0.5, 0.5), at * CF(0, -0.2, 0) * UP, clay:Lerp(T.Color.Bg, 0.3), Enum.Material.Slate, "Cylinder")
+		part(m, "Bowl", V(0.3, 0.84, 0.84), at * UP, clay, Enum.Material.Slate, "Cylinder")
+	end
+	part(m, "Meal", V(0.05, 0.72, 0.72), at * CF(0, 0.15 - deep, 0) * UP, food, FOOD, "Cylinder")
+	for i = 1, 4 do part(m, "Piece", V(0.2, 0.13, 0.16), at * CF(0.2 * math.cos(i * 2.4), 0.19 - deep, 0.2 * math.sin(i * 2.4)) * ANG(0, i, 0.2), i == 4 and Color3.fromHex(S.In.herb.color) or food:Lerp(T.Color.Ink, 0.18), FOOD) end
 	for _, p in ipairs(m:GetChildren()) do
 		local b = p :: BasePart
 		b.Massless, b.CastShadow = true, false

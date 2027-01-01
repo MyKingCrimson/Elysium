@@ -38,6 +38,8 @@ local IF = {}
 function IF:GetChildren() return table.clone(self.kids) end
 function IF:FindFirstChild(n, deep) for _, k in ipairs(self.kids) do if k.Name == n then return k end if deep then local x = k:FindFirstChild(n, true) if x then return x end end end end
 IF.WaitForChild = IF.FindFirstChild
+IF.FindFirstChildWhichIsA = function() return nil end
+function IF:Clone() local c = Instance.new(self.Class) for k, v in pairs(self) do if rawget(c, k) == nil or k == 'Name' then rawset(c, k, v) end end return c end
 function IF:IsA(c) return self.Class == c or c == "BasePart" and (self.Class == "Part" or self.Class == "MeshPart") end
 function IF:GetAttribute(k) return self.attrs[k] end
 function IF:SetAttribute(k, v) self.attrs[k] = v if self.sigs[k] then self.sigs[k]:Fire() end end
@@ -45,3 +47,11 @@ function IF:GetAttributeChangedSignal(k) self.sigs[k] = self.sigs[k] or signal()
 function IF:IsDescendantOf() return true end function IF:Emit() end function IF:Play() end function IF:Destroy() local p = rawget(self, "parent") if p then table.remove(p.kids, table.find(p.kids, self)) end end
 N.__index = function(s, k) if k == "Parent" then return rawget(s, "parent") end return IF[k] end
 N.__newindex = function(s, k, v) if v == nil and k ~= "Parent" and k ~= "PrimaryPart" then error(s.Name .. "." .. k .. " is set to nil", 2) end if k == "Parent" then rawset(s, "parent", v) if v then table.insert(v.kids, s) v.ChildAdded:Fire(s) end else rawset(s, k, v) end end
+
+-- the carved pieces, as if they had been imported: shapes only, scene.html fetches the meshes
+function campSet(there)
+	local store = Instance.new("Folder") local set = Instance.new("Folder") set.Name = "CampSet"
+	if there then set.Parent = store end
+	for id in pairs(require({ __mod = "CampConfig" }).Set) do local p = Instance.new("MeshPart") p.Name, p.Material, p.Color = id, "Carved", Color3.new(1, 1, 1) p.Parent = set end
+	return store
+end

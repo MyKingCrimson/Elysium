@@ -26,7 +26,7 @@ local function cook(k: Kitchen): Model?
 end
 local function ladle(k: Kitchen, char: Model?)
 	local rod, scoop = k.m:FindFirstChild("Ladle") :: BasePart?, k.m:FindFirstChild("Scoop") :: BasePart?
-	if not (rod and scoop) then return end
+	if not rod then return end
 	local hand = char and char:FindFirstChild("RightHand") :: BasePart?
 	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local right, back = Vector3.xAxis, Vector3.zAxis
@@ -41,6 +41,10 @@ local function ladle(k: Kitchen, char: Model?)
 	local way = top - low
 	if way.Magnitude < 0.1 or way.Magnitude > V.Longest then return end -- the cook sits elsewhere or has gone
 	local long = way.Magnitude + V.Past
+	if not scoop then -- the carved ladle is one piece: its origin is the scoop, the stem goes up
+		rod.CFrame = CFrame.lookAt(low, top) * CFrame.Angles(math.rad(-90), 0, 0) * CFrame.new(-rod.PivotOffset.Position)
+		return
+	end
 	rod.Size = Vector3.new(long, rod.Size.Y, rod.Size.Z)
 	rod.CFrame = CFrame.lookAt(low + way.Unit * long / 2, low + way.Unit * (long + 1)) * CFrame.Angles(0, math.rad(90), 0)
 	scoop.CFrame = CFrame.new(low)

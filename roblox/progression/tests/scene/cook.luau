@@ -12,8 +12,10 @@ MODS.WeaponAnims = function() return { toJoint = function(joint, a)
 	if joint == "RS" or joint == "LS" then local s = math.clamp(math.sin(x), 0, 1) return CFrame.Angles(0, y - z * s, 0) * CFrame.Angles(x, 0, 0) * CFrame.Angles(0, 0, z * (1 - s)) end
 	return CFrame.Angles(x, y, z) end } end
 local function find(_, n) return { __mod = n, WaitForChild = find, FindFirstChild = find } end
-game = { GetService = function(_, n) return n == "CollectionService" and { AddTag = function(_, x) table.insert(tagged, x) end, GetTagged = function() return tagged end, GetInstanceAddedSignal = signal, GetInstanceRemovedSignal = signal }
+local STORE
+game = { GetService = function(_, n) return n == "ServerStorage" and STORE or n == "CollectionService" and { AddTag = function(_, x) table.insert(tagged, x) end, GetTagged = function() return tagged end, GetInstanceAddedSignal = signal, GetInstanceRemovedSignal = signal }
 	or n == "Players" and { GetPlayerByUserId = function(_, id) return players[id] end } or n == "RunService" and { RenderStepped = stepped } or { WaitForChild = find, FindFirstChild = find } end }
+STORE = campSet(CARVED)
 local POSES, K = require({ __mod = "StancePoses" }), require({ __mod = "CookConfig" })
 local people = {}
 local function person(id, at, toward, hands)

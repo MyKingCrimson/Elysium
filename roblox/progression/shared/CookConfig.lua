@@ -36,6 +36,7 @@ K.Scene = {
 	Seat = 3.6, Elbow = 2.3, Tries = { 0, 45, -45, 90, -90, 135, -135, 180 }, -- where the cook sits, how far from the next person, degrees round the fire to try
 	Turned = { 82, -38, -158 }, Apex = 4.7, Poles = 2.05, Rim = 2.05, Wide = 0.95, Forks = 1.75, Steam = { 3, 14 }, -- the three poles: where round the fire (none before the cook or the camera), how high, how wide; the pot's rim and half its width, the forks of a spit; steam at the start and at the end, puffs a second
 	Held = { 0, -0.32, -1.18 }, Lean = 20, Hold = 7, Scoop = 1.2, -- a bowl before the chest; seconds it stays in the hands; seconds until it is handed out
+	Carved = { down = 0.1, wide = 1.68, ladle = 1.6, meal = 0.09 }, -- with the carved pieces: studs the broth stands under the rim, how wide it is; times the ladle's size; studs the meal lies deeper
 	Clay = "#8A6A50", Bone = "#E3D8C0",
 	In = { -- what one good turn puts in
 		meat = { n = 5, size = { 0.34, 0.2, 0.28 } }, bone = { n = 3, size = { 0.5, 0.14, 0.14 }, color = "#E3D8C0", round = true },

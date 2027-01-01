@@ -6,6 +6,7 @@ P, SSS, RS, SPS, FOLDER = F.P, F.SSS, F.RS, F.SPS, F.FOLDER
 K = ' -- [ElysiumCook]'
 NEW = [
     (FOLDER + 'CookConfig', 'ModuleScript', P + 'shared/CookConfig.lua'),
+    (SSS + 'CampSet', 'ModuleScript', P + 'server/CampSet.lua'),
     (SSS + 'CookModels', 'ModuleScript', P + 'server/CookModels.lua'),
     (SSS + 'CookService', 'ModuleScript', P + 'server/CookService.lua'),
     (FOLDER + 'CookScene', 'ModuleScript', P + 'shared/CookScene.lua'),

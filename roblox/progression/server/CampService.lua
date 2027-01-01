@@ -171,7 +171,7 @@ local function cards(KEYED: { [string]: (Fighter, Vector3) -> boolean })
 		for _, t in ipairs(N.Trophy.Of) do
 			if (hook("CountItem", f.player, t.id) or 0) > 0 then
 				c.trophy = t
-				MODELS.post(c.model, c.at)
+				MODELS.post(c.model, c.at, t.piece)
 				return true
 			end
 		end
