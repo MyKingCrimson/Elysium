@@ -1,6 +1,6 @@
 -- Elysium: installer of the twelve carved weapons (items, recipes, F2 menu, fighting data, models for hand and pictures) and the camp set.
 -- Built by roblox/models/items/build_install.py: do not edit. Runs in Edit mode, uploads nothing, can be run again.
--- First bring in twelve-weapons.glb and camp-set.glb through the Import window; both stand in the workspace then. Goes AFTER install_weapon_styles.lua.
+-- First bring in twelve-weapons.glb and camp-set.glb through the Import window; both stand in the workspace or in ServerStorage then. Goes AFTER install_weapon_styles.lua.
 --   MODE "check"    changes nothing: says whether every place fits and every piece is there
 --   MODE "install"  only if all fits; keeps what it replaces in ServerStorage.CarvedWeaponsBackup
 --   MODE "undo"     takes exactly these changes out again
@@ -311,7 +311,7 @@ for _, p in ipairs(PATCHES) do
 	if done > 0 then table.insert(planned, { script = s, source = src, path = p.path, places = done }) end
 end
 
--- 2. the pieces: a set as it came out of the Import window (one thing in the workspace that holds them all), or already filed
+-- 2. the pieces: a set as it came out of the Import window (one thing in the workspace or ServerStorage that holds them all), or already filed
 local meshes = ReplicatedStorage:FindFirstChild("ItemMeshes")
 local weapons = ReplicatedStorage:FindFirstChild("Weapons")
 if not (meshes and weapons) then bad("MISSING ReplicatedStorage.ItemMeshes or ReplicatedStorage.Weapons") end
@@ -325,6 +325,9 @@ end
 local function imported(want, what)
 	local best, most = nil, 0
 	local places = workspace:GetChildren()
+	for _, child in ipairs(ServerStorage:GetChildren()) do -- (brought in on an earlier turn and parked here)
+		if child.Name ~= "CampSet" and child.Name ~= BACKUP then table.insert(places, child) end
+	end
 	local kept = ServerStorage:FindFirstChild(BACKUP)
 	kept = kept and kept:FindFirstChild("Carved") -- (taken out with "undo" before)
 	if kept then table.insert(places, kept) end
@@ -375,7 +378,7 @@ if not back then
 		elseif filed[set.id] then
 			log(set.name .. " is already in its place")
 		else
-			bad(set.name .. " is not in the workspace: bring it in through the Import window first")
+			bad(set.name .. " is neither in the workspace nor in ServerStorage: bring it in through the Import window first")
 		end
 	end
 end
