@@ -32,7 +32,7 @@ B.Fear = {
 	Again = 90, -- seconds before the same creature can frighten the same person
 	Look = 0.5, -- seconds between two looks around
 	Dark = 1.25, -- times as long in the dark without a light
-	Run = 1.1, Slow = 0.2, -- speed while you run from it; slower instead with No Name for It
+	Run = 1.12, Slow = 0.2, -- speed while you run from it; slower instead with No Name for It
 	Company = { studs = 20, less = 0.25 }, -- Steady Company
 	StareBack = { slow = 0.2, time = 3 },
 }
@@ -99,7 +99,7 @@ B.Lamp = {
 B.Rescue = {
 	Reach = 7, -- studs
 	Raise = { time = 4, health = 0.3, trust = 0.85 }, -- seconds the key is held; share of the health they get up with; share of the time the server must have seen
-	Carry = { hold = 0.4, speed = 0.65, ahead = 2.5, at = { 0.2, 2.15, 0.25 } }, -- share of the walk; studs: where over the shoulders, face down
+	Carry = { hold = 0.4, speed = 0.55, ahead = 2.5, at = { 0.2, 1.75, 0.25 } }, -- share of the walk; studs: where over the shoulders, face down
 	Meadow = { studs = 12, time = 10, faster = 0.5, flowers = 12 }, -- Where They Fell
 }
 
@@ -134,6 +134,7 @@ B.Tune = {
 	{ id = "LampNotice", name = "Noticed with a lit lamp", note = "SHARE OF THE DISTANCE, 1 TO 3", path = { "Lamp", "notice" }, least = 1, most = 3, step = 0.1 },
 	{ id = "RaiseTime", name = "Raising the fallen", note = "SECONDS THE KEY IS HELD", path = { "Rescue", "Raise", "time" }, least = 0.5, most = 15, step = 0.5 },
 	{ id = "RaiseHealth", name = "Health when raised", note = "SHARE OF THE HEALTH, 0.05 TO 1", path = { "Rescue", "Raise", "health" }, least = 0.05, most = 1, step = 0.05 },
+	{ id = "FrightSpeed", name = "Running from a fright", note = "TIMES YOUR USUAL SPEED", path = { "Fear", "Run" }, least = 0.5, most = 1.6, step = 0.02 },
 	{ id = "CarrySpeed", name = "Walking with somebody on your back", note = "SHARE OF THE WALK, 0.1 TO 1", path = { "Rescue", "Carry", "speed" }, least = 0.1, most = 1, step = 0.05 },
 	{ id = "FearWarn", name = "Warning before fear", note = "SECONDS TO RAISE YOUR GUARD", path = { "Fear", "Warn" }, least = 0.3, most = 4, step = 0.1 },
 	{ id = "FearAgain", name = "Time between fears", note = "SECONDS, FOR THE SAME CREATURE", path = { "Fear", "Again" }, least = 5, most = 600, step = 5 },

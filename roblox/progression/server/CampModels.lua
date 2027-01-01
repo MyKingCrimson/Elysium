@@ -32,10 +32,10 @@ function M.fire(at: Vector3, truce: boolean): Model
 	for i = 1, STONES do
 		local turn = i / STONES * 2 * math.pi
 		local size = Vector3.new(0.9, 0.55 + 0.1 * (i % 3), 0.7)
-		part(m, "Stone", size, CFrame.new(at) * CFrame.Angles(0, turn, 0) * CFrame.new(0, size.Y * 0.35, 1.35) * CFrame.Angles(0.1 * (i % 2), 0.3 * (i % 3), 0), T.Dive.Finds.Metal, Enum.Material.Slate)
+		part(m, "Stone", size, CFrame.new(at) * CFrame.Angles(0, turn, 0) * CFrame.new(0, size.Y * 0.35, 1.35) * CFrame.Angles(0.1 * (i % 2), 0.3 * (i % 3), 0), T.Sea.Finds.Metal, Enum.Material.Slate)
 	end
 	for i = 1, LOGS do
-		part(m, "Log", Vector3.new(0.35, 0.35, 1.9), CFrame.new(at) * CFrame.Angles(0, i / LOGS * math.pi, 0) * CFrame.new(0, 0.35, 0) * CFrame.Angles(0.25, 0, 0), T.Dive.Finds.Wood, Enum.Material.Wood)
+		part(m, "Log", Vector3.new(0.35, 0.35, 1.9), CFrame.new(at) * CFrame.Angles(0, i / LOGS * math.pi, 0) * CFrame.new(0, 0.35, 0) * CFrame.Angles(0.25, 0, 0), T.Sea.Finds.Wood, Enum.Material.Wood)
 	end
 	-- other scripts look for this name: a blade is held in any fire (Red Iron)
 	local core = part(m, "Flames", Vector3.new(1, 0.6, 1), CFrame.new(at + Vector3.new(0, 0.5, 0)), T.Strike.Fire, Enum.Material.Neon)
@@ -54,17 +54,17 @@ function M.fire(at: Vector3, truce: boolean): Model
 	return m
 end
 
-local function wood(m: Instance, name: string, size: Vector3, at: CFrame): Part return part(m, name, size, at, T.Dive.Finds.Wood, Enum.Material.Wood) end
+local function wood(m: Instance, name: string, size: Vector3, at: CFrame): Part return part(m, name, size, at, T.Sea.Finds.Wood, Enum.Material.Wood) end
 function M.post(m: Model, at: Vector3)
 	local p = CFrame.new(at + Vector3.new(2.6, 0, 0))
 	wood(m, "Post", Vector3.new(0.3, 4.6, 0.3), p * CFrame.new(0, 2.3, 0))
 	wood(m, "Arm", Vector3.new(1.7, 0.22, 0.22), p * CFrame.new(0, 4.1, 0))
-	part(m, "Trophy", Vector3.new(1.4, 1.9, 0.14), p * CFrame.new(0, 3, 0.16), T.Dive.Finds.Metal, Enum.Material.Fabric)
+	part(m, "Trophy", Vector3.new(1.4, 1.9, 0.14), p * CFrame.new(0, 3, 0.16), T.Sea.Finds.Metal, Enum.Material.Fabric)
 end
 -- the flower itself, from the same pieces as those in the grass
 function M.pot(m: Model, at: Vector3, id: string, parts: { [string]: any })
 	local p = CFrame.new(at + Vector3.new(-2.5, 0, 0))
-	part(m, "Pot", Vector3.new(0.9, 0.5, 0.9), p * CFrame.new(0, 0.25, 0), T.Dive.Finds.Metal, Enum.Material.Slate)
+	part(m, "Pot", Vector3.new(0.9, 0.5, 0.9), p * CFrame.new(0, 0.25, 0), T.Sea.Finds.Metal, Enum.Material.Slate)
 	local flowers = require(ReplicatedStorage:WaitForChild("Alchemy"):WaitForChild("AlchemyData")) :: any
 	for name, spec in pairs(parts) do
 		local b = flowers.newPart(id, name, 1) :: BasePart
@@ -79,7 +79,7 @@ function M.lamp(char: Model, root: BasePart, n: any): (Model, PointLight)
 	m.Name = "BeltLamp"
 	local at = root.CFrame * CFrame.new(1.05, -0.95, -0.35)
 	local glass = part(m, "Glass", Vector3.new(0.26, 0.34, 0.26), at, Color3.fromRGB(n.colour[1], n.colour[2], n.colour[3]), Enum.Material.Neon)
-	for _, up in ipairs({ 0.21, -0.21 }) do part(m, "Cap", Vector3.new(0.34, 0.09, 0.34), at * CFrame.new(0, up, 0), T.Dive.Finds.Metal, Enum.Material.Metal) end
+	for _, up in ipairs({ 0.21, -0.21 }) do part(m, "Cap", Vector3.new(0.34, 0.09, 0.34), at * CFrame.new(0, up, 0), T.Sea.Finds.Metal, Enum.Material.Metal) end
 	for _, p in ipairs(m:GetChildren()) do
 		if p:IsA("BasePart") then
 			p.Massless, p.CastShadow = true, false

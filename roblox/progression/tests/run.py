@@ -20,6 +20,11 @@ if want in ('abilities', 'deeds', 'groups', 'gearcards', 'body', 'camp', 'rescue
     mods['BeastLore'] = (root / 'shared/BeastLore.lua').read_text(); mods['CreatureData'] = 'return { Kinds = { BoulderYoung = { name = "Young Boulder Crab", wide = 28 } } }'
     mods['CampConfig'] = (root / 'shared/CampConfig.lua').read_text()
     mods['CampModels'] = 'local function m(kind) return { kind = kind, Destroy = function(s) s.gone = true end } end return { fire = function(at, t) return m(t and "truce" or "fire") end, post = function(c) c.post = true end, pot = function(c, at, id) c.pot = id end, lamp = function() LAMP = m("lamp") LAMP.light = { Range = 0 } return LAMP, LAMP.light end, meadow = function() return m("meadow") end, banner = function() return m("banner") end }'
+if want in ('deeds', 'groups', 'gearcards', 'body', 'camp', 'rescue', 'beasts', 'lamp', 'footwork', 'cook', 'abilities'): mods['CookModels'] = '''local M = { made = {}, bowls = {}, seasoned = {} }
+function M.kitchen(camp, at, toward, dish) local k = { dish = dish, toward = toward, at = at, attrs = {}, SetAttribute = function(s, n, v) s.attrs[n] = v end, Destroy = function(s) s.gone = true end } table.insert(M.made, k) return k end
+function M.season(k, dish, n, of) assert(n <= of) k.good = n end function M.burnt(k) k.burnt = true end function M.served(k) k.served = true end
+function M.bowl(char, torso, dish) local b = { dish = dish, Destroy = function(s) s.gone = true char.bowl = nil end } char.bowl = b table.insert(M.bowls, b) return b end
+return M'''
 if want == 'cook': mods['JobPerkService'] = (root / 'server/JobPerkService.lua').read_text()
 if want == 'cards': mods['CardEffects'] = (root / 'server/CardEffects.lua').read_text()
 if want == 'jobs':

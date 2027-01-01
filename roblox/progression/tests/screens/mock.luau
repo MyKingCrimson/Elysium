@@ -207,8 +207,8 @@ local function dump(x)
 	for _, c in ipairs(x.kids) do if c.ClassName ~= "BillboardGui" then table.insert(kids, dump(c)) end end -- marks in the world have no place on a flat picture
 	return ('{"c":"%s","p":{%s},"k":[%s]}'):format(x.ClassName, table.concat(parts, ","), table.concat(kids, ","))
 end
-local function shot(name)
-	run(1)
+local function shot(name, settle)
+	run(settle or 1)
 	local out = {}
 	for _, g in ipairs(PlayerGui.kids) do if g.ClassName == "ScreenGui" and g.Enabled then table.insert(out, dump(g)) end end
 	print(("SHOT\t%s\t%g\t%g\t[%s]"):format(name, VIEW.X, VIEW.Y, table.concat(out, ",")))

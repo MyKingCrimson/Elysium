@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: cooking: every dish, what goes into it and what it gives, the turns of the pot, and all numbers. Pure: no players, no instances.
 -- Dependencies: none (the flowers' catalogue is handed in).
--- Public API: Dishes, List, install(Items, trade), flower(need, flowers, count) -> id, needs(dish, perks) -> { { id, n } }, makes, turns(dish, roll) -> times, judge(off, wide) -> score, result(scores), bonus(meals, now) -> bonuses, clean(raw).
+-- Public API: Scene, View, look(dish) -> what stands over the fire, Dishes, List, install(Items, trade), flower(need, flowers, count) -> id, needs(dish, perks) -> { { id, n } }, makes, turns(dish, roll) -> times, judge(off, wide) -> score, result(scores), bonus(meals, now) -> bonuses, clean(raw).
 
 export type Dish = {
 	id: string, name: string, way: string, meat: string?, level: number, xp: number, makes: number, time: number,
@@ -26,6 +26,23 @@ K.Cards = {
 	Gift = { Hare = { Stamina = 20 }, Wolf = { Resist = 10 }, Bear = { Poise = 10 } }, -- You Are What You Ate
 }
 K.Perks = { OnePot = 1, Leftovers = 1 } -- pieces of meat less, portions more
+-- what stands over the fire, in studs from its middle and from the ground
+K.View = { -- what each client draws of it: studs, seconds
+	Far = 90, Stir = 1.1, Dip = 0.12, Longest = 4.5, Past = 0.8, -- drawn up to here; one round of the ladle; how deep it hangs, how long it can be, how far it sticks out of the hand
+	Behind = 2.3, Right = 4.4, Up = 6.3, At = 1.75, Beside = 0, Least = 3, Fov = 52, Ease = 0.7, Pull = 1.4, -- the camera over the cook's shoulder
+	Slide = 0.35, Hiss = { id = "rbxasset://sounds/impact_water.mp3", volume = 0.22, speed = 1.9 },
+}
+K.Scene = {
+	Seat = 3.6, Elbow = 2.3, Tries = { 0, 45, -45, 90, -90, 135, -135, 180 }, -- where the cook sits, how far from the next person, degrees round the fire to try
+	Turned = { 82, -38, -158 }, Apex = 4.7, Poles = 2.05, Rim = 2.05, Wide = 0.95, Forks = 1.75, Steam = { 3, 14 }, -- the three poles: where round the fire (none before the cook or the camera), how high, how wide; the pot's rim and half its width, the forks of a spit; steam at the start and at the end, puffs a second
+	Held = { 0, -0.32, -1.18 }, Lean = 20, Hold = 7, Scoop = 1.2, -- a bowl before the chest; seconds it stays in the hands; seconds until it is handed out
+	Clay = "#8A6A50", Bone = "#E3D8C0",
+	In = { -- what one good turn puts in
+		meat = { n = 5, size = { 0.34, 0.2, 0.28 } }, bone = { n = 3, size = { 0.5, 0.14, 0.14 }, color = "#E3D8C0", round = true },
+		root = { n = 5, size = { 0.3, 0.18, 0.2 }, color = "#C07B3E", round = true }, herb = { n = 7, size = { 0.3, 0.05, 0.12 }, color = "#7E9150" },
+		petal = { n = 6, size = { 0.28, 0.05, 0.18 }, color = "#9DB4D2", round = true },
+	},
+}
 
 -- the ways to cook: from which level, over how many levels the animals spread, what goes in, what comes out
 local Ways = {
@@ -91,14 +108,23 @@ for _, w in ipairs(Ways) do
 end
 table.sort(K.List, function(a, b) return a.level == b.level and a.id < b.id or a.level < b.level end)
 
-local SHAPES = { roast = "roast", broth = "bowl", stew = "bowl", pot = "pot", bloom = "blooms", feast = "feast" } -- drawn in ElysiumUI
+local OVER = {
+	roast = { spit = true, puts = { "herb" } }, feast = { spit = true, puts = { "herb", "petal" } }, broth = { puts = { "bone", "herb" } },
+	stew = { puts = { "meat", "root", "herb" } }, pot = { puts = { "meat", "root", "meat", "herb" } }, bloom = { puts = { "meat", "root", "herb", "petal" } },
+}
+-- spit or pot, its colour before and after, and what goes in turn by turn
+function K.look(d: Dish): { spit: boolean?, puts: { string }, from: string, to: string }
+	local o = OVER[d.way]
+	return { spit = o.spit, puts = o.puts, from = o.spit and "#CDB496" or "#8F8468", to = LOOK[d.id] }
+end
+local SHAPES = { roast = "roast", broth = "broth", stew = "stew", pot = "pot", bloom = "blooms", feast = "feast" } -- drawn in ElysiumUI, one for each animal
 -- meals are ordinary items: they stack, trade, drop and lie in the F2 menu like the others
 function K.install(items: any, trade: any?)
 	for _, d in ipairs(K.List) do
 		local value = math.floor(4 + d.xp / d.makes * 0.05 + 0.5)
 		rawset(items, d.id, {
 			name = d.name, kind = "consumable", rarity = d.way == "feast" and "rare" or d.way == "bloom" and "uncommon" or "common", stack = 20, weight = 0.5,
-			icon = SHAPES[d.way], iconColor = Color3.fromHex(LOOK[d.id]), caption = "Meal", meal = true, value = value,
+			icon = d.meat and ("%s_%s"):format(SHAPES[d.way], d.meat:lower()) or SHAPES[d.way], iconColor = Color3.fromHex(LOOK[d.id]), caption = "Meal", meal = true, value = value,
 			desc = ("%s %s for %d minutes. Sit down to eat."):format(d.words, K.tell(d.bonus), d.time / 60),
 			craft = { cat = "cooking", lvl = d.level },
 		})

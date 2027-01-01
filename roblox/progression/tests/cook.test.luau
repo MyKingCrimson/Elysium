@@ -35,6 +35,7 @@ local function person(at, ...)
 	local p = { Parent = true, Character = f.char, cards = cards, bag = {}, GetAttribute = function(_, k) return attrs[k] end, SetAttribute = function(_, k, v) attrs[k] = v end }
 	f.player, f.cards, stance[f] = p, cards, "sit"
 	f.char.FindFirstChildWhichIsA = function() return nil end
+	f.char.FindFirstChild = function(c, n) return n == "UpperTorso" and { Name = n } or n == "MealBowl" and c.bowl or nil end
 	H.spawned(f)
 	return f, p
 end
@@ -50,6 +51,22 @@ local ids, last = {}, 0
 for _, d in ipairs(K.List) do check(d.id .. " once", not ids[d.id]) ids[d.id] = true check(d.id .. " in order, reachable", d.level >= last and d.level <= 100) last = d.level for k, v in pairs(d.bonus) do check(d.id .. " stays small", v <= 14, k) end check(d.id .. " says what it does", #K.tell(d.bonus) > 5) end
 check("31 dishes", #K.List == 31)
 local items, trade = {}, {} Color3 = Color3 or {} K.install(items, trade) check("every dish is an item and can be traded", items.Meal_stew_Deer.meal and trade.Meal_stew_Deer and items.Meal_feast_Bear.weight == 0.5)
+
+---------------------------------------------------------------- what everybody sees
+do
+	local MO = require({ __mod = "CookModels" })
+	local f, p = fresh() local g, q = person(vec(6, 3, 2)) mates[f], mates[g] = { [g] = true }, { [f] = true }
+	check("it starts", begin(p, "Meal_stew_Deer")) local k = MO.made[#MO.made]
+	check("the cook sits at the pot", p.pot.seat and near((p.pot.seat - vec(3, 3, 0)).Magnitude, K.Scene.Seat, 0.01), p.pot.seat and (p.pot.seat - vec(3, 3, 0)).Magnitude)
+	check("with the ladle", f.char.attr.Hands == "ladle") check("told where the fire is", p.pot.fire and p.pot.kitchen == k)
+	check("one pot over a fire", select(2, begin(q, "Meal_roast_Hare")) == "Somebody is cooking here already." or q.bag.RawHare == nil)
+	p.pot.turns = p.pot.turns turn(p, 1, 0) check("a good turn changes the food", k.good == 1 and k.attrs.Turn == 1) turn(p, 2, 0.5) check("a missed one does not", k.good == 1 and k.attrs.Turn == 2) turn(p, 3, 0) check("the next does", k.good == 2) run(1.2 + K.Scene.Scoop)
+	check("a portion for who sits here, the last stays with the cook", q.bag.Meal_stew_Deer == 1 and p.bag.Meal_stew_Deer == 1, q.bag.Meal_stew_Deer) check("everybody holds a bowl", f.char.bowl and g.char.bowl and f.char.attr.Hands == "bowl" and g.char.attr.Hands == "bowl")
+	run(K.Scene.Hold + 0.5) check("then the hands are free and the pot is gone", not f.char.bowl and not g.char.bowl and f.char.attr.Hands == nil and k.gone)
+	begin(p, "Meal_stew_Deer") stance[f] = nil run(1.5) H.tick(f) run(K.Scene.Scoop + 0.1) check("who stands up lets go of the ladle", f.char.attr.Hands == nil) stance[f] = "sit" run(1) check("no second portion for who has one", q.bag.Meal_stew_Deer == 1, q.bag.Meal_stew_Deer)
+	run(8) begin(p, "Meal_roast_Hare") local first = MO.made[#MO.made] run(5) check("a new pot takes the place of the old one", begin(p, "Meal_roast_Hare") and first.gone)
+	for _, d in ipairs(K.List) do local l = K.look(d) check(d.id .. " has a picture and a pot", #l.puts > 0 and l.to and K.Scene.In[l.puts[1]]) end
+end
 
 ---------------------------------------------------------------- the pot
 local f, p = fresh()

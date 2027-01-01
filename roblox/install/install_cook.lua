@@ -15,7 +15,7 @@ table.insert(NEW, { path = 'ReplicatedStorage.Progression.CookConfig', class = '
 --!strict
 -- Purpose: cooking: every dish, what goes into it and what it gives, the turns of the pot, and all numbers. Pure: no players, no instances.
 -- Dependencies: none (the flowers' catalogue is handed in).
--- Public API: Dishes, List, install(Items, trade), flower(need, flowers, count) -> id, needs(dish, perks) -> { { id, n } }, makes, turns(dish, roll) -> times, judge(off, wide) -> score, result(scores), bonus(meals, now) -> bonuses, clean(raw).
+-- Public API: Scene, View, look(dish) -> what stands over the fire, Dishes, List, install(Items, trade), flower(need, flowers, count) -> id, needs(dish, perks) -> { { id, n } }, makes, turns(dish, roll) -> times, judge(off, wide) -> score, result(scores), bonus(meals, now) -> bonuses, clean(raw).
 
 export type Dish = {
 	id: string, name: string, way: string, meat: string?, level: number, xp: number, makes: number, time: number,
@@ -40,6 +40,23 @@ K.Cards = {
 	Gift = { Hare = { Stamina = 20 }, Wolf = { Resist = 10 }, Bear = { Poise = 10 } }, -- You Are What You Ate
 }
 K.Perks = { OnePot = 1, Leftovers = 1 } -- pieces of meat less, portions more
+-- what stands over the fire, in studs from its middle and from the ground
+K.View = { -- what each client draws of it: studs, seconds
+	Far = 90, Stir = 1.1, Dip = 0.12, Longest = 4.5, Past = 0.8, -- drawn up to here; one round of the ladle; how deep it hangs, how long it can be, how far it sticks out of the hand
+	Behind = 2.3, Right = 4.4, Up = 6.3, At = 1.75, Beside = 0, Least = 3, Fov = 52, Ease = 0.7, Pull = 1.4, -- the camera over the cook's shoulder
+	Slide = 0.35, Hiss = { id = "rbxasset://sounds/impact_water.mp3", volume = 0.22, speed = 1.9 },
+}
+K.Scene = {
+	Seat = 3.6, Elbow = 2.3, Tries = { 0, 45, -45, 90, -90, 135, -135, 180 }, -- where the cook sits, how far from the next person, degrees round the fire to try
+	Turned = { 82, -38, -158 }, Apex = 4.7, Poles = 2.05, Rim = 2.05, Wide = 0.95, Forks = 1.75, Steam = { 3, 14 }, -- the three poles: where round the fire (none before the cook or the camera), how high, how wide; the pot's rim and half its width, the forks of a spit; steam at the start and at the end, puffs a second
+	Held = { 0, -0.32, -1.18 }, Lean = 20, Hold = 7, Scoop = 1.2, -- a bowl before the chest; seconds it stays in the hands; seconds until it is handed out
+	Clay = "#8A6A50", Bone = "#E3D8C0",
+	In = { -- what one good turn puts in
+		meat = { n = 5, size = { 0.34, 0.2, 0.28 } }, bone = { n = 3, size = { 0.5, 0.14, 0.14 }, color = "#E3D8C0", round = true },
+		root = { n = 5, size = { 0.3, 0.18, 0.2 }, color = "#C07B3E", round = true }, herb = { n = 7, size = { 0.3, 0.05, 0.12 }, color = "#7E9150" },
+		petal = { n = 6, size = { 0.28, 0.05, 0.18 }, color = "#9DB4D2", round = true },
+	},
+}
 
 -- the ways to cook: from which level, over how many levels the animals spread, what goes in, what comes out
 local Ways = {
@@ -105,14 +122,23 @@ for _, w in ipairs(Ways) do
 end
 table.sort(K.List, function(a, b) return a.level == b.level and a.id < b.id or a.level < b.level end)
 
-local SHAPES = { roast = "roast", broth = "bowl", stew = "bowl", pot = "pot", bloom = "blooms", feast = "feast" } -- drawn in ElysiumUI
+local OVER = {
+	roast = { spit = true, puts = { "herb" } }, feast = { spit = true, puts = { "herb", "petal" } }, broth = { puts = { "bone", "herb" } },
+	stew = { puts = { "meat", "root", "herb" } }, pot = { puts = { "meat", "root", "meat", "herb" } }, bloom = { puts = { "meat", "root", "herb", "petal" } },
+}
+-- spit or pot, its colour before and after, and what goes in turn by turn
+function K.look(d: Dish): { spit: boolean?, puts: { string }, from: string, to: string }
+	local o = OVER[d.way]
+	return { spit = o.spit, puts = o.puts, from = o.spit and "#CDB496" or "#8F8468", to = LOOK[d.id] }
+end
+local SHAPES = { roast = "roast", broth = "broth", stew = "stew", pot = "pot", bloom = "blooms", feast = "feast" } -- drawn in ElysiumUI, one for each animal
 -- meals are ordinary items: they stack, trade, drop and lie in the F2 menu like the others
 function K.install(items: any, trade: any?)
 	for _, d in ipairs(K.List) do
 		local value = math.floor(4 + d.xp / d.makes * 0.05 + 0.5)
 		rawset(items, d.id, {
 			name = d.name, kind = "consumable", rarity = d.way == "feast" and "rare" or d.way == "bloom" and "uncommon" or "common", stack = 20, weight = 0.5,
-			icon = SHAPES[d.way], iconColor = Color3.fromHex(LOOK[d.id]), caption = "Meal", meal = true, value = value,
+			icon = d.meat and ("%s_%s"):format(SHAPES[d.way], d.meat:lower()) or SHAPES[d.way], iconColor = Color3.fromHex(LOOK[d.id]), caption = "Meal", meal = true, value = value,
 			desc = ("%s %s for %d minutes. Sit down to eat."):format(d.words, K.tell(d.bonus), d.time / 60),
 			craft = { cat = "cooking", lvl = d.level },
 		})
@@ -192,10 +218,177 @@ end
 
 return K
 ]=] })
+table.insert(NEW, { path = 'ServerScriptService.CookModels', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: what stands over the fire while somebody cooks: a pot on a chain under three poles, or a roast on a spit; what each good turn changes in it; the ladle; the bowls in people's hands. Plain stand-ins from a few parts, until the modelled camp set arrives.
+-- Dependencies: ElysiumTheme (colours), CookConfig (Scene: sizes, colours, what goes in).
+-- Public API: kitchen(camp, at, toward, dish) -> Model (tag "CookPot"; attributes Turn, Goal, Spit: CookScene moves the ladle on each client); season(kitchen, dish, n, of); burnt(kitchen); served(kitchen) (the ladle goes); bowl(char, torso, dish) -> Model.
+
+local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local K = require(ReplicatedStorage:WaitForChild("Progression"):WaitForChild("CookConfig")) :: any
+local T = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
+local S = K.Scene
+
+local M = {}
+local V, CF, ANG, rad = Vector3.new, CFrame.new, CFrame.Angles, math.rad
+local WOOD, METAL, FOOD = Enum.Material.Wood, Enum.Material.Metal, Enum.Material.SmoothPlastic
+local UP = ANG(0, 0, rad(90)) -- a cylinder lies along its X: this stands it up
+
+local function part(m: Instance, name: string, size: Vector3, at: CFrame, color: Color3, material: Enum.Material, shape: string?): Part
+	local p = Instance.new("Part")
+	p.Name, p.Size, p.CFrame, p.Color, p.Material = name, size, at, color, material
+	p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery = true, false, false, false
+	p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+	if shape == "Cylinder" then p.Shape = Enum.PartType.Cylinder end
+	if shape == "Egg" then -- a ball part is always round: the mesh lets it be longer than it is high
+		local s = Instance.new("SpecialMesh")
+		s.MeshType, s.Parent = Enum.MeshType.Sphere, p
+	end
+	p.Parent = m
+	return p
+end
+-- a pole between two points
+local function rod(m: Instance, name: string, a: Vector3, b: Vector3, thick: number, color: Color3, material: Enum.Material): Part
+	return part(m, name, V((b - a).Magnitude, thick, thick), CFrame.lookAt((a + b) / 2, b) * ANG(0, rad(90), 0), color, material, "Cylinder")
+end
+local function steam(from: BasePart, rate: number): ParticleEmitter
+	local e = Instance.new("ParticleEmitter")
+	e.Name, e.Rate, e.Lifetime, e.Speed = "Steam", rate, NumberRange.new(1.4, 2.4), NumberRange.new(1.2, 2)
+	e.Texture, e.Color = "rbxasset://textures/particles/smoke_main.dds", ColorSequence.new(T.Color.Ink)
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 1.8) })
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.75), NumberSequenceKeypoint.new(1, 1) })
+	e.SpreadAngle, e.EmissionDirection, e.LightInfluence, e.Parent = Vector2.new(14, 14), Enum.NormalId.Top, 0.6, from
+	return e
+end
+local function colour(dish: any, done: number): Color3
+	local look = K.look(dish)
+	return Color3.fromHex(look.from):Lerp(Color3.fromHex(look.to), done)
+end
+
+local function hung(m: Model, f: CFrame, dish: any)
+	local iron, dark = T.Sea.Finds.Metal, T.Sea.Finds.Metal:Lerp(T.Color.Bg, 0.6)
+	local top = f * V(0, S.Apex, 0)
+	for _, turn in ipairs(S.Turned) do
+		local foot = f * (ANG(0, rad(turn), 0) * V(0, 0, -S.Poles))
+		rod(m, "Pole", foot, top + (top - foot).Unit * 0.5, 0.22, T.Sea.Finds.Wood, WOOD)
+	end
+	part(m, "Knot", V(0.3, 0.42, 0.42), CF(top - V(0, 0.12, 0)) * UP, T.Sea.Finds.Wood:Lerp(T.Color.Ink, 0.3), Enum.Material.Fabric, "Cylinder")
+	rod(m, "Chain", top, f * V(0, S.Rim + 0.95, 0), 0.09, iron, METAL)
+	for _, side in ipairs({ -1, 1 }) do rod(m, "Handle", f * V(0, S.Rim + 0.95, 0), f * V(side * S.Wide, S.Rim, 0), 0.08, iron, METAL) end
+	-- the belly, narrower towards the fire
+	for _, c in ipairs({ { 0.98, 0.2, 0.62 }, { 0.8, 0.22, 0.84 }, { 0.5, 0.42, 1 }, { 0.16, 0.3, 0.95 } }) do
+		part(m, "Belly", V(c[2], S.Wide * 2 * c[3], S.Wide * 2 * c[3]), f * CF(0, S.Rim - c[1], 0) * UP, dark, METAL, "Cylinder")
+	end
+	for i = 1, 14 do
+		part(m, "Lip", V(0.14, 0.16, S.Wide * 2 * math.sin(math.pi / 14) + 0.04), f * CF(0, S.Rim, 0) * ANG(0, i / 14 * 2 * math.pi, 0) * CF(S.Wide, 0, 0), iron, METAL)
+	end
+	local broth = part(m, "Food", V(0.06, S.Wide * 1.9, S.Wide * 1.9), f * CF(0, S.Rim - 0.02, 0) * UP, colour(dish, 0), FOOD, "Cylinder")
+	broth.Reflectance = 0.06
+	m:SetAttribute("Goal", f * V(0, S.Rim, 0))
+	m:SetAttribute("Stir", S.Wide * 0.45)
+end
+local function spit(m: Model, f: CFrame, dish: any)
+	local big = dish.way == "feast" and 1.35 or 1
+	for _, side in ipairs({ -1, 1 }) do
+		local foot = f * V(side * S.Forks, 0, 0)
+		rod(m, "Fork", foot, f * V(side * S.Forks, S.Rim + 0.1, 0), 0.2, T.Sea.Finds.Wood, WOOD)
+		for _, lean in ipairs({ -1, 1 }) do rod(m, "Prong", f * V(side * S.Forks, S.Rim, 0), f * V(side * S.Forks, S.Rim + 0.45, lean * 0.26), 0.13, T.Sea.Finds.Wood, WOOD) end
+	end
+	rod(m, "Bar", f * V(-S.Forks - 0.5, S.Rim + 0.2, 0), f * V(S.Forks + 0.5, S.Rim + 0.2, 0), 0.1, T.Sea.Finds.Metal, METAL)
+	-- a joint tied on the bar: broad at the shoulder, two legs pressed along it
+	local at, c = f * CF(0, S.Rim + 0.2, 0), colour(dish, 0)
+	part(m, "Food", V(1.5, 0.95, 0.9) * big, at, c, FOOD, "Egg")
+	part(m, "Food", V(0.95, 1.05, 1) * big, at * CF(-0.4 * big, 0.02, 0), c, FOOD, "Egg")
+	for _, z in ipairs({ -1, 1 }) do
+		part(m, "Food", V(0.95, 0.42, 0.4) * big, at * CF(0.62 * big, 0.06, z * 0.26 * big) * ANG(0, rad(z * 10), rad(-8)), c, FOOD, "Egg")
+		part(m, "Bone", V(0.42, 0.13, 0.13) * big, at * CF(1.16 * big, -0.02, z * 0.33 * big) * ANG(0, rad(z * 10), rad(-8)), Color3.fromHex(S.Bone), FOOD, "Cylinder")
+	end
+	for _, x in ipairs({ { -0.66, 0.99 }, { -0.16, 1.03 }, { 0.4, 0.86 } }) do part(m, "String", V(0.07, x[2], x[2]) * big, at * CF(x[1] * big, 0.01, 0), Color3.fromHex(S.Bone), Enum.Material.Fabric, "Egg") end
+	m:SetAttribute("Goal", at * V(0, 0.55 * big, 0))
+	m:SetAttribute("Stir", 0.2)
+	m:SetAttribute("Spit", true)
+end
+
+-- toward: where the cook sits. The camp takes it along when the fire goes out
+function M.kitchen(camp: Instance, at: Vector3, toward: Vector3, dish: any, cook: Player?): Model
+	local m = Instance.new("Model")
+	m.Name = "Kitchen"
+	local flat = (toward - at) * V(1, 0, 1)
+	local f = CFrame.lookAt(at, at + (flat.Magnitude > 0.05 and flat or V(0, 0, -1)))
+	if K.look(dish).spit then spit(m, f, dish) else hung(m, f, dish) end
+	local goal = m:GetAttribute("Goal") :: Vector3
+	local rest = goal + f.LookVector * 1.3 + V(0, 0.6, 0)
+	rod(m, "Ladle", goal, rest, 0.11, T.Sea.Finds.Wood, WOOD)
+	part(m, "Scoop", V(0.4, 0.26, 0.4), CF(goal), T.Sea.Finds.Metal, METAL, "Egg")
+	steam(m:FindFirstChild("Food") :: BasePart, S.Steam[1])
+	m:SetAttribute("Turn", 0)
+	m:SetAttribute("Cook", cook and cook.UserId or nil)
+	CollectionService:AddTag(m, "CookPot")
+	m.Parent = camp
+	return m
+end
+
+-- one more good turn: deeper colour, more steam, and the next thing goes in
+function M.season(m: Model, dish: any, n: number, of: number)
+	local look = K.look(dish)
+	local goal = m:GetAttribute("Goal") :: Vector3
+	local c = colour(dish, n / of)
+	for _, p in ipairs(m:GetChildren()) do if p.Name == "Food" then (p :: BasePart).Color = c end end
+	local e = m:FindFirstChild("Steam", true) :: ParticleEmitter?
+	if e then
+		e.Rate = S.Steam[1] + (S.Steam[2] - S.Steam[1]) * n / of
+		e:Emit(6)
+	end
+	local what = S.In[look.puts[math.min(n, #look.puts)]]
+	for i = 1, look.spit and 5 or what.n do
+		local a = (n * 1.7 + i) * 2.4 -- the golden angle: spread without rows
+		local r = (look.spit and 0.3 or S.Wide * 0.72) * math.sqrt((i - 0.4) / what.n)
+		local at = CF(goal) * ANG(0, a, 0) * CF(r, look.spit and 0.02 or 0.03, 0) * ANG(rad(12 * (i % 3 - 1)), a, rad(8))
+		part(m, "Piece", V(what.size[1], what.size[2], what.size[3]), at, Color3.fromHex(what.color or look.to):Lerp(T.Color.Ink, 0.08 * (i % 3)), FOOD, what.round and "Egg" or nil)
+	end
+end
+-- the ladle is out of the cook's hand
+function M.served(m: Model)
+	for _, id in ipairs({ "Ladle", "Scoop" }) do
+		local p = m:FindFirstChild(id)
+		if p then p:Destroy() end
+	end
+end
+function M.burnt(m: Model)
+	for _, p in ipairs(m:GetChildren()) do if p.Name == "Food" then (p :: BasePart).Color = T.Color.Surface2 end end
+	local e = m:FindFirstChild("Steam", true) :: ParticleEmitter?
+	if e then e.Color, e.Rate = ColorSequence.new(T.Color.Fog), S.Steam[2] end
+end
+
+-- between both hands of somebody who sits; it goes with the body
+function M.bowl(char: Instance, torso: BasePart, dish: any): Model
+	local m = Instance.new("Model")
+	m.Name = "MealBowl"
+	local at = torso.CFrame * CF(S.Held[1], S.Held[2], S.Held[3]) * ANG(rad(S.Lean), 0, 0)
+	local clay, food = Color3.fromHex(S.Clay), colour(dish, 1)
+	part(m, "Foot", V(0.16, 0.5, 0.5), at * CF(0, -0.2, 0) * UP, clay:Lerp(T.Color.Bg, 0.3), Enum.Material.Slate, "Cylinder")
+	part(m, "Bowl", V(0.3, 0.84, 0.84), at * UP, clay, Enum.Material.Slate, "Cylinder")
+	part(m, "Meal", V(0.05, 0.72, 0.72), at * CF(0, 0.15, 0) * UP, food, FOOD, "Cylinder")
+	for i = 1, 4 do part(m, "Piece", V(0.2, 0.13, 0.16), at * CF(0.2 * math.cos(i * 2.4), 0.19, 0.2 * math.sin(i * 2.4)) * ANG(0, i, 0.2), i == 4 and Color3.fromHex(S.In.herb.color) or food:Lerp(T.Color.Ink, 0.18), FOOD) end
+	for _, p in ipairs(m:GetChildren()) do
+		local b = p :: BasePart
+		b.Massless, b.CastShadow = true, false
+		local w = Instance.new("WeldConstraint")
+		w.Part0, w.Part1, w.Parent = torso, b, b
+		b.Anchored = false
+	end
+	steam(m:FindFirstChild("Meal") :: BasePart, S.Steam[1]).Size = NumberSequence.new(0.3, 0.8)
+	m.Parent = char
+	return m
+end
+
+return M
+]=] })
 table.insert(NEW, { path = 'ServerScriptService.CookService', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: cooking at a campfire and eating: the turns of the pot, portions, the job Cooking, what a meal does, and the cards and job perks about food.
--- Dependencies: CookConfig (all rules and numbers), CampService (fires), StanceService (who sits), CardEffects, ProgressionService, SkillService, GroupService through AbilityService (handed in by bind), ServerStorage hooks CountItem, TakeItem, GiveItem.
+-- Dependencies: CookConfig (all rules and numbers), CookModels (the pot over the fire, bowls), CampService (fires), StanceService (who sits), CardEffects, ProgressionService, SkillService, GroupService through AbilityService (handed in by bind), ServerStorage hooks CountItem, TakeItem, GiveItem.
 -- Public API: bind(A), over(hooks) -> hooks, request(player, a) -> ok, words, state (SkillRemote "cook": look, start, turn, take, eat, share); use(player, id) (GameServer.useItem); admin(player). CardRemote "Cooked" tells how a dish came out.
 
 local Players = game:GetService("Players")
@@ -208,13 +401,14 @@ local K = require(Progression:WaitForChild("CookConfig")) :: any
 local BODY = require(Progression:WaitForChild("BodyConfig")) :: any
 local STANCE = require(ServerScriptService:WaitForChild("StanceService")) :: any
 local CAMP = require(ServerScriptService:WaitForChild("CampService")) :: any
+local MODELS = require(ServerScriptService:WaitForChild("CookModels")) :: any
 local CARDS = require(ServerScriptService:WaitForChild("CardEffects")) :: any
 local FEAR = require(ServerScriptService:WaitForChild("FearService")) :: any
 local PROG = require(ServerScriptService:WaitForChild("ProgressionService")) :: any
 
 type Fighter = any
 type Dict = { [string]: any }
-type Pot = { dish: any, times: number, turns: { number }, at: number, next: number, sum: number, wide: number, fire: any, flower: string?, done: boolean? }
+type Pot = { dish: any, times: number, turns: { number }, at: number, next: number, sum: number, wide: number, fire: any, flower: string?, done: boolean?, good: number, kitchen: any, char: any }
 
 local M = {}
 local A: any
@@ -283,17 +477,77 @@ local function put(player: Player, id: string, n: number)
 	left = type(left) == "number" and left or n
 	kept[player] = left > 0 and { id = id, n = left } or nil
 end
+-- a bowl in both hands for a while
+local function hold(f: Fighter, d: any, seconds: number)
+	local torso = f.char:FindFirstChild("UpperTorso")
+	if not torso or f.char:FindFirstChild("MealBowl") then return end
+	local bowl = MODELS.bowl(f.char, torso, d)
+	f.char:SetAttribute("Hands", "bowl")
+	A.later(seconds, function()
+		bowl:Destroy()
+		if f.char:GetAttribute("Hands") == "bowl" then f.char:SetAttribute("Hands", nil) end
+	end)
+end
+-- who of the group sits by this fire
+local function guests(f: Fighter, fire: any): { Fighter }
+	local out = {}
+	for _, g in ipairs(A.friends(f, K.Near * 2)) do
+		if g ~= f and g.player and A.mates(f, g) and sits(g) and (g.root.Position - fire.at).Magnitude <= K.Near then table.insert(out, g) end
+	end
+	return out
+end
+local function hand(f: Fighter, g: Fighter, d: any): boolean
+	if hook("GiveItem", g.player, d.id, 1) ~= 0 then return false end
+	A.FX.say(g, ("%s hands you %s."):format(f.player:GetAttribute("CharacterName") or "Somebody", d.name))
+	return true
+end
+-- the pot is off the fire: a portion for everybody of the group who sits here and has none yet, the last one always stays with the cook
+local function serve(f: Fighter, p: Pot, n: number): (number, { Fighter })
+	local holds = { f }
+	for _, g in ipairs(guests(f, p.fire)) do
+		if n > 1 and count(g.player, p.dish.id) == 0 and hand(f, g, p.dish) then n -= 1 end
+		if count(g.player, p.dish.id) > 0 then table.insert(holds, g) end
+	end
+	return n, holds
+end
 local function finish(player: Player, p: Pot)
 	if p.done then return end
 	p.done = true
 	if pots[player] == p then pots[player] = nil end
+	local holds: { Fighter } = {}
+	p.kitchen:SetAttribute("Turn", #p.turns + 1) -- the last time round: the ladle fills the bowls
+	A.later(K.Scene.Scoop, function()
+		if p.char:GetAttribute("Hands") == "ladle" then p.char:SetAttribute("Hands", nil) end
+		MODELS.served(p.kitchen)
+		for _, g in ipairs(holds) do if g.char.Parent and sits(g) then hold(g, p.dish, K.Scene.Hold) end end
+	end)
+	A.later(K.Scene.Scoop + K.Scene.Hold, function() p.kitchen:Destroy() end)
 	if not player.Parent then return end
 	local score = p.sum / #p.turns
 	local how, n, share = K.result(p.dish, p.times, score, PROG.jobPerk(player, "Never Burnt"))
 	if (p.dish.way == "pot" or p.dish.way == "feast") and PROG.jobPerk(player, "Leftovers") then n += K.Perks.Leftovers end
+	if how == "scorched" then MODELS.burnt(p.kitchen) end
+	local f = of(player)
+	local made = n
+	if f and not p.fire.out and sits(f) then n, holds = serve(f, p, n) end
 	put(player, p.dish.id, n)
 	skills().addXP(player, "Cooking", math.floor(p.dish.xp * p.times * share + 0.5))
-	CARDS.send(player, "Cooked", { id = p.dish.id, how = how, n = n, kept = kept[player] and kept[player].n or nil })
+	CARDS.send(player, "Cooked", { id = p.dish.id, how = how, n = made, kept = kept[player] and kept[player].n or nil })
+end
+-- a free place at the pot, as near as can be to where the cook sits now; nil when there is none, then the cook stays and the ladle moves alone
+local function seat(f: Fighter, fire: any): Vector3?
+	local S = K.Scene
+	local out = A.flat(f.root.Position - fire.at)
+	local from = out.Magnitude > 0.1 and out.Unit or Vector3.new(0, 0, 1)
+	for _, turned in ipairs(S.Tries) do
+		local a = math.rad(turned)
+		local way = Vector3.new(from.X * math.cos(a) + from.Z * math.sin(a), 0, from.Z * math.cos(a) - from.X * math.sin(a))
+		local at = Vector3.new(fire.at.X, f.root.Position.Y, fire.at.Z) + way * S.Seat
+		local free = not A.wall(f.root.Position, at)
+		if free then A.FX.each(function(g: Fighter) if g ~= f and (g.root.Position - at).Magnitude < S.Elbow then free = false end end) end
+		if free then return at end
+	end
+	return nil
 end
 local function start(player: Player, a: Dict): (boolean, string?, Dict?)
 	local f = of(player)
@@ -307,6 +561,7 @@ local function start(player: Player, a: Dict): (boolean, string?, Dict?)
 	if CARDS.fighting(player) then return false, "Not in a fight.", nil end
 	local fire = CAMP.near(f.root.Position, K.Near)
 	if not fire then return false, "You need a campfire.", nil end
+	if fire.cooks and not fire.cooks.done then return false, "Somebody is cooking here already.", nil end
 	local level = skills().level(player, "Cooking")
 	if level < d.level then return false, ("Needs Cooking %d."):format(d.level), nil end
 	if (d.way == "pot" or d.way == "feast") and fire.owner ~= player and not PROG.jobPerk(player, "Any Fire") then return false, "A pot this size needs your own fire.", nil end
@@ -330,11 +585,18 @@ local function start(player: Player, a: Dict): (boolean, string?, Dict?)
 	end
 	local p: Pot = {
 		dish = d, times = times, turns = K.turns(d, level, M.roll), at = A.now(), next = 1, sum = 0,
-		wide = has(f, "TasteItFirst") and K.Cards.TasteItFirst or 1, fire = fire, flower = flower,
+		wide = has(f, "TasteItFirst") and K.Cards.TasteItFirst or 1, fire = fire, flower = flower, good = 0, char = f.char,
 	}
+	if fire.cooks then fire.cooks.kitchen:Destroy() end
+	local old = f.char:FindFirstChild("MealBowl")
+	if old then old:Destroy() end
+	fire.cooks = p
+	local spot = seat(f, fire)
+	p.kitchen = MODELS.kitchen(fire.model, fire.at, spot or f.root.Position, d, player)
+	if spot then f.char:SetAttribute("Hands", "ladle") end
 	pots[player] = p
 	A.later(p.turns[#p.turns] + K.Window.good * p.wide + K.Window.late + 0.1, function() finish(player, p) end)
-	return true, nil, { turns = p.turns, wide = p.wide, id = d.id, flower = flower }
+	return true, nil, { turns = p.turns, wide = p.wide, id = d.id, flower = flower, fire = fire.at, seat = spot, kitchen = p.kitchen }
 end
 -- one press. The player's clock says when, the server's own clock how far that can be true
 local function turn(player: Player, a: Dict): (boolean, string?, Dict?)
@@ -347,6 +609,11 @@ local function turn(player: Player, a: Dict): (boolean, string?, Dict?)
 	p.next = i + 1
 	local score = K.judge(at - p.turns[i], p.wide)
 	p.sum += score
+	if score > 0 then
+		p.good += 1
+		MODELS.season(p.kitchen, p.dish, p.good, #p.turns)
+	end
+	p.kitchen:SetAttribute("Turn", i) -- the ladle goes round for everybody who looks
 	return true, nil, { score = score }
 end
 
@@ -423,6 +690,7 @@ local function eat(player: Player, id: any): (boolean, string?, Dict?)
 	if count(player, d.id) < 1 then return false, nil, nil end
 	local this = A.now()
 	eating[player] = this
+	if sits(f) and not pots[player] then hold(f, d, K.Eat.time + 1) end
 	A.later(K.Eat.time, function()
 		if eating[player] ~= this then return end
 		eating[player] = nil
@@ -444,15 +712,13 @@ local function share(player: Player, id: any): (boolean, string?, Dict?)
 	local fire = f and CAMP.near(f.root.Position, K.Near)
 	if not f or not d or not fire then return false, "You need a campfire.", nil end
 	local n = 0
-	for _, g in ipairs(A.friends(f, K.Near * 2)) do
-		if g ~= f and g.player and A.mates(f, g) and sits(g) and (g.root.Position - fire.at).Magnitude <= K.Near and count(player, d.id) > 0 then
-			if (hook("TakeItem", player, d.id, 1) or 0) == 1 then
-				if hook("GiveItem", g.player, d.id, 1) == 0 then
-					n += 1
-					A.FX.say(g, ("%s hands you %s."):format(player:GetAttribute("CharacterName") or "Somebody", d.name))
-				else
-					hook("GiveItem", player, d.id, 1)
-				end
+	for _, g in ipairs(guests(f, fire)) do
+		if count(player, d.id) > 0 and (hook("TakeItem", player, d.id, 1) or 0) == 1 then
+			if hand(f, g, d) then
+				n += 1
+				hold(g, d, K.Scene.Hold)
+			else
+				hook("GiveItem", player, d.id, 1)
 			end
 		end
 	end
@@ -564,10 +830,169 @@ end)
 
 return M
 ]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.Progression.CookScene', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: what moves while somebody cooks, on every client near a fire: the ladle follows the cook's hand and goes round, the roast turns on its bar, the pot hisses. Also the camera over the cook's shoulder.
+-- Dependencies: CookConfig (View), StancePoses (the arm), CookModels (tag "CookPot"; attributes Goal, Stir, Spit, Turn, Cook; parts Ladle, Scoop, Food, Bone, String, Piece).
+-- Public API: watch(); stir(kitchen) (at once for who pressed; the others see it through the attribute Turn); hiss(kitchen); look(fire, seat) -> release() (the camera), pull(far).
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Folder = ReplicatedStorage:WaitForChild("Progression")
+local V = (require(Folder:WaitForChild("CookConfig")) :: any).View
+local POSES = require(Folder:WaitForChild("StancePoses")) :: any
+
+type Kitchen = { m: Model, goal: Vector3, wide: number, spit: boolean, turned: number, toward: number, rest: { [BasePart]: CFrame }, at: number, conns: { RBXScriptConnection } }
+
+local M = {}
+local pots: { [Model]: Kitchen } = {}
+local frame: RBXScriptConnection? = nil
+local TURNS = { Food = true, Bone = true, String = true, Piece = true }
+
+local function cook(k: Kitchen): Model?
+	local id = k.m:GetAttribute("Cook")
+	local p = id and Players:GetPlayerByUserId(id :: number)
+	local char = p and p.Character
+	return char and char:GetAttribute("Hands") == "ladle" and char or nil
+end
+local function ladle(k: Kitchen, char: Model?)
+	local rod, scoop = k.m:FindFirstChild("Ladle") :: BasePart?, k.m:FindFirstChild("Scoop") :: BasePart?
+	if not (rod and scoop) then return end
+	local hand = char and char:FindFirstChild("RightHand") :: BasePart?
+	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local right, back = Vector3.xAxis, Vector3.zAxis
+	if root then right, back = root.CFrame.RightVector, -root.CFrame.LookVector end
+	local a = 0
+	if char then a = POSES.stirred(char) else
+		local t = math.clamp((os.clock() - k.at) / V.Stir, 0, 1)
+		a = t * t * (3 - 2 * t) * 2 * math.pi
+	end
+	local low = k.goal + right * math.cos(a) * k.wide + back * math.sin(a) * k.wide - Vector3.new(0, V.Dip, 0)
+	local top = hand and hand.CFrame * Vector3.new(0, -0.15, 0) or k.goal + back * 1.3 + Vector3.new(0, 0.7, 0)
+	local way = top - low
+	if way.Magnitude < 0.1 or way.Magnitude > V.Longest then return end -- the cook sits elsewhere or has gone
+	local long = way.Magnitude + V.Past
+	rod.Size = Vector3.new(long, rod.Size.Y, rod.Size.Z)
+	rod.CFrame = CFrame.lookAt(low + way.Unit * long / 2, low + way.Unit * (long + 1)) * CFrame.Angles(0, math.rad(90), 0)
+	scoop.CFrame = CFrame.new(low)
+end
+local function roast(k: Kitchen, dt: number)
+	if k.turned == k.toward and next(k.rest) then return end
+	k.turned = math.abs(k.toward - k.turned) < 0.01 and k.toward or k.turned + (k.toward - k.turned) * (1 - math.exp(-dt * 5))
+	local bar = k.m:FindFirstChild("Bar") :: BasePart?
+	if not bar then return end
+	local axis = bar.CFrame
+	for _, p in ipairs(k.m:GetChildren()) do
+		if p:IsA("BasePart") and TURNS[p.Name] then
+			if not k.rest[p] then k.rest[p] = CFrame.Angles(-k.turned, 0, 0) * axis:ToObjectSpace(p.CFrame) end
+			p.CFrame = axis * CFrame.Angles(k.turned, 0, 0) * k.rest[p]
+		end
+	end
+end
+local function step(dt: number)
+	local cam = workspace.CurrentCamera
+	for m, k in pairs(pots) do
+		if cam and (cam.CFrame.Position - k.goal).Magnitude <= V.Far then
+			ladle(k, cook(k))
+			if k.spit then roast(k, dt) end
+		end
+	end
+end
+function M.stir(m: Model?)
+	local k = m and pots[m]
+	if not k or os.clock() - k.at < V.Stir * 0.6 then return end -- the server tells the cook what the cook already saw
+	k.at = os.clock()
+	k.toward += math.pi
+	local char = cook(k)
+	if char then POSES.stir(char) end
+end
+function M.hiss(m: Model?)
+	local food = m and m:FindFirstChild("Food")
+	if not food then return end
+	local s = food:FindFirstChild("Hiss") :: Sound?
+	if not s then
+		local new = Instance.new("Sound")
+		new.Name, new.SoundId, new.Volume, new.PlaybackSpeed, new.RollOffMaxDistance, new.Parent = "Hiss", V.Hiss.id, V.Hiss.volume, V.Hiss.speed, V.Far, food
+		s = new
+	end
+	(s :: Sound):Play()
+end
+local function add(x: Instance)
+	local goal = x:GetAttribute("Goal")
+	if not x:IsA("Model") or not x:IsDescendantOf(workspace) or typeof(goal) ~= "Vector3" or pots[x] then return end
+	local k: Kitchen = { m = x, goal = goal :: Vector3, wide = x:GetAttribute("Stir") :: number? or 0.3, spit = x:GetAttribute("Spit") == true, turned = 0, toward = 0, rest = {}, at = -math.huge, conns = {} }
+	pots[x] = k
+	table.insert(k.conns, x:GetAttributeChangedSignal("Turn"):Connect(function() M.stir(x) end))
+	table.insert(k.conns, x.ChildAdded:Connect(function(p) if k.spit and p:IsA("BasePart") and TURNS[p.Name] then k.rest[p] = CFrame.Angles(-k.turned, 0, 0) * ((x:FindFirstChild("Bar") :: BasePart).CFrame:ToObjectSpace(p.CFrame)) end end))
+	frame = frame or RunService.RenderStepped:Connect(step)
+end
+local function remove(x: Instance)
+	local k = pots[x :: Model]
+	if not k then return end
+	for _, c in ipairs(k.conns) do c:Disconnect() end
+	pots[x :: Model] = nil
+	if frame and not next(pots) then
+		frame:Disconnect()
+		frame = nil
+	end
+end
+function M.watch()
+	CollectionService:GetInstanceAddedSignal("CookPot"):Connect(add)
+	CollectionService:GetInstanceRemovedSignal("CookPot"):Connect(remove)
+	for _, x in ipairs(CollectionService:GetTagged("CookPot")) do add(x) end
+end
+
+---------------------------------------------------------------------------
+-- The camera: over the right shoulder, the pot in the middle, whoever sits across from you behind it
+---------------------------------------------------------------------------
+local held: { cam: Camera, kind: Enum.CameraType, fov: number, from: CFrame, to: CFrame, t: number, conn: RBXScriptConnection }? = nil
+function M.release()
+	local h = held
+	held = nil
+	if not h then return end
+	h.conn:Disconnect()
+	if h.cam.CameraType == Enum.CameraType.Scriptable then h.cam.CameraType, h.cam.FieldOfView = h.kind, h.fov end -- unless a menu has taken it since
+end
+-- fire: on the ground; seat: where the cook's root is
+function M.look(fire: Vector3, seat: Vector3, skip: { Instance })
+	M.release()
+	local cam = workspace.CurrentCamera
+	if not cam or cam.CameraType == Enum.CameraType.Scriptable then return end
+	local out = (seat - fire) * Vector3.new(1, 0, 1)
+	if out.Magnitude < 0.1 then return end
+	local way = out.Unit
+	local right = Vector3.new(way.Z, 0, -way.X) -- of somebody who looks at the fire
+	local at = fire + Vector3.new(0, V.At, 0) + right * V.Beside
+	local eye = fire + way * (out.Magnitude + V.Behind) + right * V.Right + Vector3.new(0, V.Up, 0)
+	local rules = RaycastParams.new()
+	rules.FilterType, rules.FilterDescendantsInstances = Enum.RaycastFilterType.Exclude, skip
+	local hit = workspace:Raycast(at, eye - at, rules)
+	if hit then eye = at + (eye - at).Unit * math.max(V.Least, (hit.Position - at).Magnitude - 0.5) end
+	local h: any = { cam = cam, kind = cam.CameraType, fov = cam.FieldOfView, from = cam.CFrame, to = CFrame.lookAt(eye, at), t = 0 }
+	cam.CameraType = Enum.CameraType.Scriptable
+	h.conn = RunService.RenderStepped:Connect(function(dt: number)
+		if cam.CameraType ~= Enum.CameraType.Scriptable then return M.release() end
+		if h.t >= 1 then return end
+		h.t = math.min(1, h.t + dt / V.Ease)
+		local w = h.t * h.t * (3 - 2 * h.t)
+		cam.CFrame, cam.FieldOfView = h.from:Lerp(h.to, w), cam.FieldOfView + (V.Fov - cam.FieldOfView) * w
+	end)
+	held = h
+end
+-- a little further back, for the moment when the bowls go round
+function M.pull(far: number)
+	local h = held
+	if h then h.from, h.to, h.t = h.cam.CFrame, h.to * CFrame.new(0, far * 0.25, far), 0 end
+end
+
+return M
+]=] })
 table.insert(NEW, { path = 'StarterPlayer.StarterPlayerScripts.CookClient', class = 'LocalScript', source = [=[
 --!strict
--- Purpose: cooking: the window with the dishes, your meals and your bag, and the pot with its closing ring. Turn the pot as the ring meets the rim.
--- Dependencies: CookService (SkillRemote "cook"; CardRemote "Cooked", "Ate"), CookConfig, ElysiumUI, ItemData; BodyClient opens the window through _G.CookUI (hold the crouch key while you sit by a fire).
+-- Purpose: cooking: the window with the dishes and your bag, and the turning of the pot over the fire: a ring closes round the real pot, press as it meets the rim.
+-- Dependencies: CookService (SkillRemote "cook"; CardRemote "Cooked", "Ate"), CookConfig, CookScene (ladle, hiss, camera), ElysiumUI, ItemData; BodyClient opens the window through _G.CookUI (hold the crouch key while you sit by a fire).
 -- Public API: _G.CookUI.near() -> boolean, _G.CookUI.open().
 
 local ContextActionService = game:GetService("ContextActionService")
@@ -577,6 +1002,7 @@ local RunService = game:GetService("RunService")
 
 local player = Players.LocalPlayer :: Player
 local K = require(ReplicatedStorage:WaitForChild("Progression"):WaitForChild("CookConfig")) :: any
+local SCENE = require(ReplicatedStorage:WaitForChild("Progression"):WaitForChild("CookScene")) :: any
 local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI")) :: any
 local ITEMS = require(ReplicatedStorage:WaitForChild("ItemData")) :: any
 local skills = ReplicatedStorage:WaitForChild("SkillRemote") :: RemoteFunction
@@ -585,7 +1011,7 @@ local Col = UI.Color
 local U, off, V2 = UDim2.new, UDim2.fromOffset, Vector2.new
 local CUT, CENTRE = Enum.TextTruncate.AtEnd, Enum.TextXAlignment.Center
 
-local CFG = { Window = { 480, 800 }, Order = 30, Line = 62, Icon = 52, Ahead = 2, Missing = 6, Pot = 148, Wide = 2, Shown = 2.4 }
+local CFG = { Window = { 480, 800 }, Order = 30, Line = 64, Icon = 60, Ahead = 2, Missing = 6, Button = { 86, 44 }, Touch = { 102, 62 }, Pot = 260, Phone = 1.22, Words = 1.45, Wide = 2, Dot = 18, Shown = 4.5, Late = 4 } -- Pot: the rim at 1080p; Phone: how much larger it is there, Words: the plate under it once more
 type Dict = { [string]: any }
 
 local function itemName(id: string): string
@@ -641,7 +1067,17 @@ local function fit()
 	window.Size = off(CFG.Window[1], math.min(CFG.Window[2], high - 2 * UI.Size.HudMargin / s))
 end
 local said = 0
-local function rest(): string return state and ("Level %d"):format(state.level) or "" end
+local function minutes(seconds: number): string
+	local n = math.max(1, math.floor(seconds / 60 + 0.5))
+	return UI.isTouch() and n .. " min" or n == 1 and "1 minute" or n .. " minutes"
+end
+-- the line under the title: your level, and the meal you have in you
+local function rest(): string
+	if not state then return "" end
+	local out = { ("Level %d"):format(state.level) }
+	for _, m in ipairs(state.meals) do table.insert(out, ("%s, %s"):format(itemName(m.id), minutes(m.left))) end
+	return table.concat(out, "  ·  ")
+end
 local function say(words: string, bad: boolean?)
 	if not open then return UI.toast("Cooking", words, nil, bad and "warn" or nil, 4) end
 	said += 1
@@ -676,40 +1112,43 @@ local function heading(words: string) UI.text("Eyebrow", words, { Size = U(1, -8
 local function prose(words: string) UI.text("Small", words, { Size = U(1, -8, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, TextWrapped = true, LayoutOrder = nextO(), Parent = page }) end
 type Act = { text: string, run: () -> (), primary: boolean? }
 -- one dish: its picture, its name, one or two words under it, and what you can do
-local function line(id: string, name: string, first: string, second: string?, acts: { Act }, faint: boolean?)
-	local f = UI.panel({ Size = U(1, -8, 0, second and CFG.Line + 16 or CFG.Line), LayoutOrder = nextO(), Parent = page }, { raised = true })
+local function line(id: string, name: string, first: string, second: string?, acts: { Act }, missing: boolean?)
+	local b = UI.isTouch() and CFG.Touch or CFG.Button
+	local step = b[1] + 6
+	local f = UI.panel({ Size = U(1, -8, 0, second and CFG.Line + 16 or math.max(CFG.Line, b[2] + 8)), LayoutOrder = nextO(), Parent = page }, { raised = true })
 	local well = UI.new("Frame", { BackgroundTransparency = 1, AnchorPoint = V2(0, 0.5), Position = U(0, 8, 0.5, 0), Size = off(CFG.Icon, CFG.Icon), Parent = f })
 	local def = ITEMS.Items and ITEMS.Items[id]
 	if def then UI.itemIcon(def, well) end
-	local wide = -(CFG.Icon + 24 + #acts * 92)
+	local wide = -(CFG.Icon + 24 + #acts * step)
 	local x = CFG.Icon + 18
-	local tint = faint and Col.InkFaint or nil
+	local tint = missing and Col.InkSoft or nil
 	UI.text("CardTitle", name, { Position = off(x, 9), Size = U(1, wide, 0, 20), TextTruncate = CUT, TextColor3 = tint or Col.Ink, Parent = f })
-	UI.text("Small", first, { Position = off(x, 32), Size = U(1, wide, 0, 16), TextTruncate = CUT, TextColor3 = tint or Col.InkSoft, Parent = f })
-	if second then UI.text("Small", second, { Position = off(x, 50), Size = U(1, wide, 0, 16), TextTruncate = CUT, TextColor3 = tint or Col.InkSoft, Parent = f }) end
+	UI.text("Small", first, { Position = off(x, 32), Size = U(1, wide, 0, 16), TextTruncate = CUT, TextColor3 = missing and Col.Alarm or Col.InkSoft, Parent = f })
+	if second then UI.text("Small", second, { Position = off(x, 50), Size = U(1, wide, 0, 16), TextTruncate = CUT, Parent = f }) end
 	for i, a in ipairs(acts) do
-		UI.button(a.text, a.run, { AnchorPoint = V2(1, 0.5), Position = U(1, -4 - (#acts - i) * 92, 0.5, 0), Size = off(86, 44), Parent = f }, a.primary and "primary" or nil)
+		UI.button(a.text, a.run, { AnchorPoint = V2(1, 0.5), Position = U(1, -6 - (#acts - i) * step, 0.5, 0), Size = off(b[1], b[2]), Parent = f }, a.primary and "primary" or nil)
 	end
 end
-local function minutes(seconds: number): string
-	local n = math.max(1, math.floor(seconds / 60 + 0.5))
-	return n == 1 and "1 minute" or n .. " minutes"
-end
-
--- what a dish needs, in words, and how often there is enough for it
-local function needs(s: Dict, d: any): (string, number)
-	local parts, often = {}, math.huge
+-- what a dish needs, in words; how often there is enough for it; and what is missing
+local function needs(s: Dict, d: any): (string, number, string)
+	local parts, often, lacks = {}, math.huge, {}
 	for _, n in ipairs(K.needs(d, 1, { onePot = s.onePot })) do
+		local short = n[2] - (s.have[n[1]] or 0)
 		table.insert(parts, ("%d %s"):format(n[2], itemName(n[1])))
+		if short > 0 then table.insert(lacks, ("%d %s"):format(short, itemName(n[1]))) end
 		often = math.min(often, math.floor((s.have[n[1]] or 0) / n[2]))
 	end
 	local way = K.Ways[d.way]
 	if way.flowers then
 		local id = s.flowers[d.way == "broth" and "stew" or d.way]
-		table.insert(parts, ("%d %s"):format(way.flowers, id and itemName(id) or way.rare and "rare bloom" or (way.flowers == 1 and "flower" or "flowers")))
-		if not id then often = 0 end
+		local words = ("%d %s"):format(way.flowers, id and itemName(id) or way.rare and "rare bloom" or (way.flowers == 1 and "flower" or "flowers"))
+		table.insert(parts, words)
+		if not id then
+			often = 0
+			table.insert(lacks, words)
+		end
 	end
-	return table.concat(parts, ", "), often
+	return table.concat(parts, ", "), often, table.concat(lacks, ", ")
 end
 function render()
 	if not open then return end
@@ -721,24 +1160,10 @@ function render()
 		heading("Still in the pot")
 		line(s.kept.id, itemName(s.kept.id), ("%d did not fit in your bag"):format(s.kept.n), nil, { { text = "Take", run = function() ask("take") end, primary = true } })
 	end
-	if #s.meals > 0 then
-		heading("What you ate")
-		for _, m in ipairs(s.meals) do line(m.id, itemName(m.id), K.tell(K.bonus({ { id = m.id, till = math.huge, more = m.more } }, 0), true), minutes(m.left) .. " left", {}) end
-	end
-	if #s.bag > 0 then
-		heading("In your bag")
-		for _, b in ipairs(s.bag) do
-			local d = K.Dishes[b.id]
-			line(b.id, ("%s x%d"):format(d.name, b.n), K.tell(d.bonus, true), nil, {
-				{ text = "Share", run = function() ask("share", { id = b.id }) end }, { text = "Eat", run = function() ask("eat", { id = b.id }) say("You start to eat.") end },
-			})
-		end
-		prose("Share hands one to everybody of your group who sits by this fire.")
-	end
 	local ready, short, later = {}, {}, {}
 	for _, d in ipairs(K.List) do
-		local words, often = needs(s, d)
-		table.insert(d.level > s.level and later or often > 0 and ready or short, { d = d, words = words, often = often })
+		local words, often, lacks = needs(s, d)
+		table.insert(d.level > s.level and later or often > 0 and ready or short, { d = d, words = words, often = often, lacks = lacks })
 	end
 	heading(#ready > 0 and "You can cook" or "Nothing to cook yet")
 	if #ready == 0 then prose("Hunters bring meat and bones, flowers grow in every region. Both are sold at the market.") end
@@ -751,15 +1176,25 @@ function render()
 			{ text = "Cook", run = function() ask("start", { id = d.id, times = times }) end, primary = i == #ready },
 		})
 	end
+	if #s.bag > 0 then
+		heading("In your bag")
+		for _, b in ipairs(s.bag) do
+			local d = K.Dishes[b.id]
+			line(b.id, ("%s x%d"):format(d.name, b.n), K.tell(d.bonus, true), nil, {
+				{ text = "Share", run = function() ask("share", { id = b.id }) end }, { text = "Eat", run = function() ask("eat", { id = b.id }) say("You start to eat.") end },
+			})
+		end
+		prose("Share hands one to everybody of your group who sits by this fire.")
+	end
 	if #short > 0 then heading("You know how, but something is missing") end
 	for i = #short, math.max(1, #short - CFG.Missing + 1), -1 do
 		local d = short[i].d
-		line(d.id, d.name, short[i].words, ("%s, %s"):format(K.tell(d.bonus, true), minutes(d.time)), {}, true)
+		line(d.id, d.name, "Missing: " .. short[i].lacks, ("%s, %s"):format(K.tell(d.bonus, true), minutes(d.time)), {}, true)
 	end
 	if #later > 0 then heading("Later") end
 	for i = 1, math.min(CFG.Ahead, #later) do
 		local d = later[i].d
-		line(d.id, d.name, ("Cooking %d"):format(d.level), ("%s, %s"):format(K.tell(d.bonus, true), minutes(d.time)), {}, true)
+		line(d.id, d.name, ("At level %d"):format(d.level), ("%s, %s"):format(K.tell(d.bonus, true), minutes(d.time)), {})
 	end
 	if UI.isGamepad() then UI.select(close) end
 end
@@ -787,28 +1222,45 @@ end)
 player:GetAttributeChangedSignal("CharacterName"):Connect(function() if player:GetAttribute("CharacterName") == nil then setOpen(false) end end)
 
 ---------------------------------------------------------------------------
--- The pot: a ring closes on its rim. Press as the two meet
+-- The pot: it hangs over the fire in the world. On the screen only a rim round it, a ring that closes, and a dot for every turn
 ---------------------------------------------------------------------------
 local hud, hudGui = UI.screen("CookHUD", CFG.Order - 1)
 hudGui.Enabled = false
-local board = UI.new("Frame", { Name = "Pot", BackgroundTransparency = 1, AnchorPoint = V2(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.44), Size = off(380, 420), Visible = false, Parent = hud })
+local board = UI.new("Frame", { Name = "Pot", BackgroundTransparency = 1, AnchorPoint = V2(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = off(CFG.Pot, CFG.Pot), Visible = false, ZIndex = 2, Parent = hud })
 local boardScale = UI.new("UIScale", { Parent = board })
+-- anywhere on the screen counts, also where the phone has its own buttons
+local anywhere = UI.new("TextButton", { Name = "Anywhere", BackgroundTransparency = 1, Text = "", AutoButtonColor = false, Selectable = false, Size = UDim2.fromScale(1, 1), Visible = false, Parent = hud })
 local function round(size: number, props: Dict): any
-	props.AnchorPoint, props.Position, props.Size, props.BorderSizePixel = V2(0.5, 0.5), UDim2.fromScale(0.5, 0.5), off(size, size), 0
+	props.AnchorPoint, props.Position, props.Size, props.BorderSizePixel, props.BackgroundTransparency, props.Parent = V2(0.5, 0.5), UDim2.fromScale(0.5, 0.5), off(size, size), 0, 1, board
 	local f = UI.new("Frame", props)
 	UI.new("UICorner", { CornerRadius = UDim.new(1, 0), Parent = f })
 	return f
 end
-local belly = round(CFG.Pot, { Name = "Belly", BackgroundColor3 = Col.Bg, BackgroundTransparency = 0.12, Parent = board })
-local rim = UI.stroke(belly, Col.Ink, 3)
-local picture = UI.new("Frame", { Name = "Dish", BackgroundTransparency = 1, AnchorPoint = V2(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.7, 0.7), Parent = belly })
-local ring = round(CFG.Pot, { Name = "Ring", BackgroundTransparency = 1, Visible = false, Parent = board })
-local ringLine = UI.stroke(ring, Col.Ink, 3)
-UI.panel({ Name = "Plate", AnchorPoint = V2(0.5, 0), Position = U(0.5, 0, 0.5, 144), Size = off(340, 66), Parent = board }, { plate = true })
-local name = UI.text("CardTitle", "", { Name = "Name", AnchorPoint = V2(0.5, 0), Position = U(0.5, 0, 0.5, 156), Size = off(360, 22), TextXAlignment = CENTRE, Parent = board })
-local word = UI.text("Body", "", { Name = "Word", AnchorPoint = V2(0.5, 0), Position = U(0.5, 0, 0.5, 180), Size = off(360, 22), TextXAlignment = CENTRE, Parent = board })
-local dots = UI.new("Frame", { Name = "Turns", BackgroundTransparency = 1, AnchorPoint = V2(0.5, 1), Position = U(0.5, 0, 0.5, -156), Size = off(200, 14), Parent = board })
-UI.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 8), Parent = dots })
+local glow = UI.stroke(round(CFG.Pot, { Name = "Glow" }), Col.Ink, 16) -- lights up as the two meet
+glow.Transparency = 1
+local rim = UI.stroke(round(CFG.Pot, { Name = "Rim" }), Col.Ink, 4)
+local ring = round(CFG.Pot, { Name = "Ring", Visible = false })
+local ringLine = UI.stroke(ring, Col.Wine, 7)
+-- under the rim: the turns, the dish, what the last turn was
+local foot = UI.new("Frame", { Name = "Foot", BackgroundTransparency = 1, AnchorPoint = V2(0.5, 0), Position = U(0.5, 0, 1, 16), Size = off(300, 94), Parent = board })
+local footScale = UI.new("UIScale", { Parent = foot })
+UI.panel({ Name = "Plate", Size = UDim2.fromScale(1, 1), Parent = foot }, { plate = true })
+local dots = UI.new("Frame", { Name = "Turns", BackgroundTransparency = 1, Position = off(0, 8), Size = U(1, 0, 0, 26), Parent = foot })
+local name = UI.text("CardTitle", "", { Name = "Name", Position = off(0, 38), Size = U(1, 0, 0, 22), TextXAlignment = CENTRE, Parent = foot })
+local word = UI.text("Body", "", { Name = "Word", Position = off(0, 62), Size = U(1, 0, 0, 22), TextXAlignment = CENTRE, Parent = foot })
+UI.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder, Parent = dots })
+
+local buzzer: any = nil
+local function buzz()
+	if not buzzer then
+		local made, h = pcall(function() return Instance.new("HapticEffect" :: any) :: any end)
+		if not made then return end
+		buzzer = h
+		h.Type = (Enum :: any).HapticEffectType.UIClick
+		h.Parent = workspace
+	end
+	pcall(function() buzzer:Play() end)
+end
 
 local KEYS = "CookTurn"
 local pot: Dict? = nil
@@ -816,17 +1268,21 @@ local frame: RBXScriptConnection? = nil
 local function stop()
 	if frame then frame:Disconnect() end
 	frame = nil
-	ring.Visible = false
+	ring.Visible, anywhere.Visible, glow.Transparency = false, false, 1
 	ContextActionService:UnbindAction(KEYS)
 end
 local function mark(p: Dict, i: number, score: number)
 	local d = p.dots[i]
-	d.BackgroundTransparency, d.BackgroundColor3 = score == 0 and 0.6 or 0, score == 0 and Col.InkFaint or Col.Ink
-	d.Size = score == K.Score.perfect and off(14, 14) or off(10, 10)
-	word.Text = score == K.Score.perfect and "Just right" or score > 0 and "Good" or "Missed"
-	rim.Thickness = score > 0 and 6 or 2
-	UI.tween(rim, UI.Motion.Panel, { Thickness = 3 })
+	local good = score > 0
+	d.dot.BackgroundColor3, d.dot.BackgroundTransparency, d.edge.Color = good and Col.Ink or Col.Alarm, good and 0 or 1, good and Col.Ink or Col.Alarm
+	d.dot.Size = score == K.Score.perfect and off(CFG.Dot + 6, CFG.Dot + 6) or off(CFG.Dot, CFG.Dot)
+	word.Text, word.TextColor3 = score == K.Score.perfect and "Just right" or good and "Good" or "Missed", good and Col.Ink or Col.Alarm
+	rim.Thickness, rim.Color = good and 10 or 3, good and Col.Ink or Col.Alarm
+	UI.tween(rim, UI.Motion.Panel, { Thickness = 4, Color = Col.Ink })
+	glow.Transparency = 1
+	if good then SCENE.stir(p.kitchen) end
 end
+local close_: () -> ()
 local function press()
 	local p = pot
 	if not p then return end
@@ -852,11 +1308,46 @@ local function step()
 	local left = due and due - at or nil
 	ring.Visible = left ~= nil and left <= K.Turn.ring
 	if left and ring.Visible then
-		local wide = math.max(0.8, 1 + (CFG.Wide - 1) * left / K.Turn.ring)
+		local wide = math.max(0.85, 1 + (CFG.Wide - 1) * left / K.Turn.ring)
 		ring.Size = off(CFG.Pot * wide, CFG.Pot * wide)
-		ringLine.Transparency = math.clamp((left / K.Turn.ring - 0.7) / 0.3, 0, 0.9)
-		ringLine.Color = math.abs(left) <= K.Window.good * p.wide and Col.Tide or Col.Ink
+		ringLine.Transparency = math.clamp((left / K.Turn.ring - 0.75) / 0.25, 0, 0.9)
+		-- the two meet: the rim lights up, the pot hisses, the phone buzzes once
+		local meet = math.clamp(1 - math.abs(left) / (K.Window.good * p.wide), 0, 1)
+		glow.Transparency = 1 - 0.75 * meet
+		rim.Thickness = 4 + 5 * meet
+		if left <= K.Window.perfect and p.told ~= i then
+			p.told = i
+			SCENE.hiss(p.kitchen)
+			buzz()
+		end
 	end
+	if at > p.turns[#p.turns] + CFG.Late then close_() end -- the server never answered
+end
+-- the rim lies round the real pot, wherever the camera shows it
+local function place()
+	local p, cam = pot, workspace.CurrentCamera
+	local goal = p and p.kitchen and p.kitchen.Parent and p.kitchen:GetAttribute("Goal")
+	if not cam or typeof(goal) ~= "Vector3" then return end
+	local at, seen = cam:WorldToViewportPoint(goal - Vector3.new(0, 0.35, 0))
+	if seen then board.Position = UDim2.fromScale(math.clamp(at.X / cam.ViewportSize.X, 0.2, 0.8), math.clamp(at.Y / cam.ViewportSize.Y, 0.25, 0.56)) end
+end
+function close_()
+	stop()
+	pot = nil
+	board.Visible, hudGui.Enabled = false, false
+	SCENE.release()
+end
+-- a few steps to the pot, turned to the fire
+local function slide(p: Dict)
+	local char = player.Character
+	local body = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not (char and body and p.fire) then return end
+	local seat: Vector3 = p.seat or body.Position
+	if p.seat then
+		local goal = CFrame.lookAt(seat, Vector3.new(p.fire.X, seat.Y, p.fire.Z))
+		game:GetService("TweenService"):Create(body, TweenInfo.new(K.View.Slide, Enum.EasingStyle.Sine), { CFrame = goal }):Play()
+	end
+	SCENE.look(p.fire, seat, { char, workspace:FindFirstChild("Camps") :: any })
 end
 function begin(p: Dict)
 	setOpen(false)
@@ -865,24 +1356,31 @@ function begin(p: Dict)
 	pot = p
 	for _, x in ipairs(dots:GetChildren()) do if x:IsA("Frame") then x:Destroy() end end
 	for i = 1, #p.turns do
-		local d = UI.new("Frame", { BackgroundColor3 = Col.InkFaint, BackgroundTransparency = 0.3, BorderSizePixel = 0, Size = off(10, 10), LayoutOrder = i, Parent = dots })
+		local d = UI.new("Frame", { BackgroundColor3 = Col.Bg, BackgroundTransparency = 0.5, BorderSizePixel = 0, Size = off(CFG.Dot, CFG.Dot), LayoutOrder = i, Parent = dots })
 		UI.new("UICorner", { CornerRadius = UDim.new(1, 0), Parent = d })
-		p.dots[i] = d
+		p.dots[i] = { dot = d, edge = UI.stroke(d, Col.Ink, 2) }
 	end
-	picture:ClearAllChildren()
-	local def = ITEMS.Items and ITEMS.Items[p.id]
-	if def then UI.itemIcon(def, picture) end
 	name.Text = itemName(p.id)
+	word.TextColor3 = Col.Ink
 	word.Text = UI.isTouch() and "Tap as the ring meets the rim" or UI.isGamepad() and "Press A as the ring meets the rim" or "Press Space as the ring meets the rim"
-	boardScale.Scale = math.min(finger(hud), 1.6)
-	hudGui.Enabled, board.Visible = true, true
+	boardScale.Scale, footScale.Scale = UI.isTouch() and CFG.Phone or 1, UI.isTouch() and CFG.Words or 1
+	hudGui.Enabled, board.Visible, anywhere.Visible = true, true, true
+	slide(p)
 	ContextActionService:BindActionAtPriority(KEYS, function(_, press_: Enum.UserInputState): Enum.ContextActionResult
 		if UI.anyOverlay() then return Enum.ContextActionResult.Pass end
 		if press_ == Enum.UserInputState.Begin then press() end
 		return Enum.ContextActionResult.Sink
-	end, false, Enum.ContextActionPriority.High.Value, Enum.KeyCode.Space, Enum.KeyCode.ButtonA, Enum.UserInputType.MouseButton1, Enum.UserInputType.Touch)
-	frame = RunService.RenderStepped:Connect(step)
+	end, false, Enum.ContextActionPriority.High.Value, Enum.KeyCode.Space, Enum.KeyCode.ButtonA)
+	frame = RunService.RenderStepped:Connect(function()
+		place()
+		step()
+	end)
 end
+anywhere.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then press() end
+end)
+player.CharacterRemoving:Connect(function() if pot then close_() end end)
+SCENE.watch()
 local OUT = { fine = "Cooked to perfection", plain = "Done", scorched = "Scorched, half of it is lost" }
 remote.OnClientEvent:Connect(function(kind: string, d: any)
 	if type(d) ~= "table" then return end
@@ -892,12 +1390,12 @@ remote.OnClientEvent:Connect(function(kind: string, d: any)
 		stop()
 		local this = pot
 		name.Text = ("%s x%d"):format(itemName(d.id), d.n)
-		word.Text = OUT[d.how] or "Done"
+		word.Text, word.TextColor3 = OUT[d.how] or "Done", d.how == "scorched" and Col.Alarm or Col.Ink
+		SCENE.pull(K.View.Pull) -- the bowls go round
 		if d.kept then UI.toast("Cooking", ("Your bag is full: %d wait in the pot."):format(d.kept), nil, "warn", 5) end
 		task.delay(CFG.Shown, function()
 			if pot ~= this then return end
-			pot = nil
-			board.Visible, hudGui.Enabled = false, false
+			close_()
 			if near() and not UI.anyOverlay() then setOpen(true) end -- the next dish is one press away
 		end)
 	end
@@ -1161,7 +1659,7 @@ B.Fear = {
 	Again = 90, -- seconds before the same creature can frighten the same person
 	Look = 0.5, -- seconds between two looks around
 	Dark = 1.25, -- times as long in the dark without a light
-	Run = 1.1, Slow = 0.2, -- speed while you run from it; slower instead with No Name for It
+	Run = 1.12, Slow = 0.2, -- speed while you run from it; slower instead with No Name for It
 	Company = { studs = 20, less = 0.25 }, -- Steady Company
 	StareBack = { slow = 0.2, time = 3 },
 }
@@ -1228,7 +1726,7 @@ B.Lamp = {
 B.Rescue = {
 	Reach = 7, -- studs
 	Raise = { time = 4, health = 0.3, trust = 0.85 }, -- seconds the key is held; share of the health they get up with; share of the time the server must have seen
-	Carry = { hold = 0.4, speed = 0.65, ahead = 2.5, at = { 0.2, 2.15, 0.25 } }, -- share of the walk; studs: where over the shoulders, face down
+	Carry = { hold = 0.4, speed = 0.55, ahead = 2.5, at = { 0.2, 1.75, 0.25 } }, -- share of the walk; studs: where over the shoulders, face down
 	Meadow = { studs = 12, time = 10, faster = 0.5, flowers = 12 }, -- Where They Fell
 }
 
@@ -1263,6 +1761,7 @@ B.Tune = {
 	{ id = "LampNotice", name = "Noticed with a lit lamp", note = "SHARE OF THE DISTANCE, 1 TO 3", path = { "Lamp", "notice" }, least = 1, most = 3, step = 0.1 },
 	{ id = "RaiseTime", name = "Raising the fallen", note = "SECONDS THE KEY IS HELD", path = { "Rescue", "Raise", "time" }, least = 0.5, most = 15, step = 0.5 },
 	{ id = "RaiseHealth", name = "Health when raised", note = "SHARE OF THE HEALTH, 0.05 TO 1", path = { "Rescue", "Raise", "health" }, least = 0.05, most = 1, step = 0.05 },
+	{ id = "FrightSpeed", name = "Running from a fright", note = "TIMES YOUR USUAL SPEED", path = { "Fear", "Run" }, least = 0.5, most = 1.6, step = 0.02 },
 	{ id = "CarrySpeed", name = "Walking with somebody on your back", note = "SHARE OF THE WALK, 0.1 TO 1", path = { "Rescue", "Carry", "speed" }, least = 0.1, most = 1, step = 0.05 },
 	{ id = "FearWarn", name = "Warning before fear", note = "SECONDS TO RAISE YOUR GUARD", path = { "Fear", "Warn" }, least = 0.3, most = 4, step = 0.1 },
 	{ id = "FearAgain", name = "Time between fears", note = "SECONDS, FOR THE SAME CREATURE", path = { "Fear", "Again" }, least = 5, most = 600, step = 5 },
@@ -1297,15 +1796,15 @@ return B
 table.insert(NEW, { path = 'ReplicatedStorage.Progression.StancePoses', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: how a body crouches, sits on the ground, lies, crawls, carries and is carried: a drop of the hips and turns of the joints over whatever CombatClient shows. Plain stand-ins until the drawn clips come.
--- Dependencies: BodyConfig, WeaponAnims (toJoint); character attribute Stance (StanceService).
--- Public API: sink(char, dt, pace) -> studs the hips go down; apply(char, key, joint, result) -> CFrame.
+-- Dependencies: BodyConfig, WeaponAnims (toJoint); character attributes Stance (StanceService) and Hands ("ladle", "bowl": CookService).
+-- Public API: sink(char, dt, pace) -> studs the hips go down; apply(char, key, joint, result) -> CFrame; stir(char) (one round of the ladle), stirred(char) -> radians, 0 to 1.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local N = (require(script.Parent:WaitForChild("BodyConfig")) :: any).Stance
 local ANIM = require(ReplicatedStorage:WaitForChild("WeaponAnims")) :: any
 
 type Angles = { [string]: { number } }
-type Body = { stance: string, w: number, sunk: number, stride: number, goes: number }
+type Body = { stance: string, w: number, sunk: number, stride: number, goes: number, hands: string?, h: number, holds: string }
 
 local P = {}
 local bodies: { [Model]: Body } = setmetatable({}, { __mode = "k" }) :: any
@@ -1316,6 +1815,14 @@ local SIT: Angles = {
 	RH = { 135, 0, 7 }, LH = { 135, 0, -7 }, RK = { -99, 0, 0 }, LK = { -99, 0, 0 }, RA = { -36, 0, 0 }, LA = { -36, 0, 0 },
 	RS = { 62, 0, -6 }, LS = { 62, 0, 6 }, RE = { 34, 0, 0 }, LE = { 34, 0, 0 },
 }
+-- at the pot: the right hand leads a ladle round (Mid, and how far it goes with the cosine and the sine of the round); in both hands a bowl before the chest
+local AT_FIRE: { [string]: Angles } = {
+	ladle = { W = { -20, 0, 0 }, N = { 4, 0, 0 }, RS = { 100, 39, -29 }, RE = { 73, 0, 0 } },
+	bowl = { W = { -10, 0, 0 }, N = { -6, 0, 0 }, RS = { 25, 47, -21 }, RE = { 116, 0, 0 }, LS = { 25, -47, 21 }, LE = { 116, 0, 0 } },
+}
+local ROUND: { [string]: { { number } } } = { RS = { { -1.4, -2.5, 2.6 }, { -7.4, 6.3, -6 } }, RE = { { 9.5, 0, 0 }, { 18, 0, 0 } } }
+local STIR, HANDS = 1.1, 0.35 -- seconds for one round; seconds until the hands are there
+local stirs: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
 -- flat on the front, the chin up, the arms folded under it
 local LIE: Angles = {
 	R = { -86, 0, 0 }, W = { 4, 0, 0 }, N = { 52, 0, 0 },
@@ -1358,13 +1865,16 @@ function P.sink(char: Model, dt: number, pace: number): number
 	local stance = char:GetAttribute("Stance") :: string?
 	if not b then
 		if not stance then return 0 end
-		b = { stance = stance, w = 0, sunk = 0, stride = 0, goes = 0 }
+		b = { stance = stance, w = 0, sunk = 0, stride = 0, goes = 0, hands = nil, h = 0, holds = "bowl" }
 		bodies[char] = b
 	end
 	if stance and stance ~= b.stance then b.stance = stance end
 	b.goes = b.stance == "crawl" and math.clamp(pace / N.Crawl.speed, 0, 1.3) or 0
 	b.stride = (b.stride + dt * 5 * b.goes) % (2 * math.pi)
 	local ease = 1 - math.exp(-dt * 3 / N.Ease)
+	b.hands = char:GetAttribute("Hands") :: string?
+	if b.hands and b.h < 0.05 then b.holds = b.hands end
+	b.h += ((b.hands == b.holds and 1 or 0) - b.h) * (1 - math.exp(-dt * 3 / HANDS)) -- from the ladle to the bowl by way of the knees
 	b.w += ((stance and 1 or 0) - b.w) * ease
 	-- somebody down already kneels: the clip has let the hips down
 	local goal = stance == "crouch" and N.Crouch.sink or stance == "sit" and N.Sit.sink or stance == "lie" and N.Lie.sink or 0
@@ -1376,7 +1886,23 @@ function P.sink(char: Model, dt: number, pace: number): number
 	return b.sunk
 end
 
+-- the ladle goes round once; CookScene puts the ladle itself into the hand
+function P.stir(char: Model) stirs[char] = os.clock() end
+function P.stirred(char: Model): (number, number)
+	local t = math.clamp((os.clock() - (stirs[char] or -math.huge)) / STIR, 0, 1)
+	return t * t * (3 - 2 * t) * 2 * math.pi, t < 1 and math.sin(t * math.pi) or 0
+end
+
 local turn = { 0, 0, 0 }
+local function sitting(b: Body, char: Model, key: string): { number }?
+	local rest, at = SIT[key], AT_FIRE[b.holds] and AT_FIRE[b.holds][key]
+	if b.h < 0.01 or not rest or not at then return rest end
+	local w = b.h * b.h * (3 - 2 * b.h)
+	local round = b.holds == "ladle" and ROUND[key]
+	local a = round and P.stirred(char) or 0
+	for i = 1, 3 do turn[i] = rest[i] + (at[i] + (round and round[1][i] * math.cos(a) + round[2][i] * math.sin(a) or 0) - rest[i]) * w end
+	return turn
+end
 function P.apply(char: Model, key: string, joint: any, result: CFrame): CFrame
 	local b = bodies[char]
 	if not b then return result end
@@ -1387,7 +1913,7 @@ function P.apply(char: Model, key: string, joint: any, result: CFrame): CFrame
 		turn[1] = a[1] * w
 		return ANIM.toJoint(joint, turn) * result
 	end
-	local a = (b.stance == "sit" and SIT or b.stance == "lie" and LIE or b.stance == "carried" and CARRIED or b.stance == "carry" and CARRY or crawling(b.stride))[key]
+	local a = b.stance == "sit" and sitting(b, char, key) or (b.stance == "sit" and SIT or b.stance == "lie" and LIE or b.stance == "carried" and CARRIED or b.stance == "carry" and CARRY or crawling(b.stride))[key]
 	if not a then return result end
 	local goal = ANIM.toJoint(joint, a)
 	if key == "R" and b.stance ~= "carried" then return CFrame.new(result.Position) * result.Rotation:Lerp(goal, w) end -- the hips keep their height
@@ -1995,10 +2521,10 @@ function M.fire(at: Vector3, truce: boolean): Model
 	for i = 1, STONES do
 		local turn = i / STONES * 2 * math.pi
 		local size = Vector3.new(0.9, 0.55 + 0.1 * (i % 3), 0.7)
-		part(m, "Stone", size, CFrame.new(at) * CFrame.Angles(0, turn, 0) * CFrame.new(0, size.Y * 0.35, 1.35) * CFrame.Angles(0.1 * (i % 2), 0.3 * (i % 3), 0), T.Dive.Finds.Metal, Enum.Material.Slate)
+		part(m, "Stone", size, CFrame.new(at) * CFrame.Angles(0, turn, 0) * CFrame.new(0, size.Y * 0.35, 1.35) * CFrame.Angles(0.1 * (i % 2), 0.3 * (i % 3), 0), T.Sea.Finds.Metal, Enum.Material.Slate)
 	end
 	for i = 1, LOGS do
-		part(m, "Log", Vector3.new(0.35, 0.35, 1.9), CFrame.new(at) * CFrame.Angles(0, i / LOGS * math.pi, 0) * CFrame.new(0, 0.35, 0) * CFrame.Angles(0.25, 0, 0), T.Dive.Finds.Wood, Enum.Material.Wood)
+		part(m, "Log", Vector3.new(0.35, 0.35, 1.9), CFrame.new(at) * CFrame.Angles(0, i / LOGS * math.pi, 0) * CFrame.new(0, 0.35, 0) * CFrame.Angles(0.25, 0, 0), T.Sea.Finds.Wood, Enum.Material.Wood)
 	end
 	-- other scripts look for this name: a blade is held in any fire (Red Iron)
 	local core = part(m, "Flames", Vector3.new(1, 0.6, 1), CFrame.new(at + Vector3.new(0, 0.5, 0)), T.Strike.Fire, Enum.Material.Neon)
@@ -2017,17 +2543,17 @@ function M.fire(at: Vector3, truce: boolean): Model
 	return m
 end
 
-local function wood(m: Instance, name: string, size: Vector3, at: CFrame): Part return part(m, name, size, at, T.Dive.Finds.Wood, Enum.Material.Wood) end
+local function wood(m: Instance, name: string, size: Vector3, at: CFrame): Part return part(m, name, size, at, T.Sea.Finds.Wood, Enum.Material.Wood) end
 function M.post(m: Model, at: Vector3)
 	local p = CFrame.new(at + Vector3.new(2.6, 0, 0))
 	wood(m, "Post", Vector3.new(0.3, 4.6, 0.3), p * CFrame.new(0, 2.3, 0))
 	wood(m, "Arm", Vector3.new(1.7, 0.22, 0.22), p * CFrame.new(0, 4.1, 0))
-	part(m, "Trophy", Vector3.new(1.4, 1.9, 0.14), p * CFrame.new(0, 3, 0.16), T.Dive.Finds.Metal, Enum.Material.Fabric)
+	part(m, "Trophy", Vector3.new(1.4, 1.9, 0.14), p * CFrame.new(0, 3, 0.16), T.Sea.Finds.Metal, Enum.Material.Fabric)
 end
 -- the flower itself, from the same pieces as those in the grass
 function M.pot(m: Model, at: Vector3, id: string, parts: { [string]: any })
 	local p = CFrame.new(at + Vector3.new(-2.5, 0, 0))
-	part(m, "Pot", Vector3.new(0.9, 0.5, 0.9), p * CFrame.new(0, 0.25, 0), T.Dive.Finds.Metal, Enum.Material.Slate)
+	part(m, "Pot", Vector3.new(0.9, 0.5, 0.9), p * CFrame.new(0, 0.25, 0), T.Sea.Finds.Metal, Enum.Material.Slate)
 	local flowers = require(ReplicatedStorage:WaitForChild("Alchemy"):WaitForChild("AlchemyData")) :: any
 	for name, spec in pairs(parts) do
 		local b = flowers.newPart(id, name, 1) :: BasePart
@@ -2042,7 +2568,7 @@ function M.lamp(char: Model, root: BasePart, n: any): (Model, PointLight)
 	m.Name = "BeltLamp"
 	local at = root.CFrame * CFrame.new(1.05, -0.95, -0.35)
 	local glass = part(m, "Glass", Vector3.new(0.26, 0.34, 0.26), at, Color3.fromRGB(n.colour[1], n.colour[2], n.colour[3]), Enum.Material.Neon)
-	for _, up in ipairs({ 0.21, -0.21 }) do part(m, "Cap", Vector3.new(0.34, 0.09, 0.34), at * CFrame.new(0, up, 0), T.Dive.Finds.Metal, Enum.Material.Metal) end
+	for _, up in ipairs({ 0.21, -0.21 }) do part(m, "Cap", Vector3.new(0.34, 0.09, 0.34), at * CFrame.new(0, up, 0), T.Sea.Finds.Metal, Enum.Material.Metal) end
 	for _, p in ipairs(m:GetChildren()) do
 		if p:IsA("BasePart") then
 			p.Massless, p.CastShadow = true, false
@@ -9165,63 +9691,153 @@ table.insert(PATCHES, { path = 'ReplicatedStorage.Skills.SkillData', hunks = { {
 table.insert(PATCHES, { path = 'ReplicatedStorage.ElysiumUI', hunks = { { [=[
 function SHAPE.bar(m, c)
 ]=], [=[
--- [ElysiumCook] meals: a roast on its board, a bowl, the great pot, a dish with blooms, a laid platter
-local CLAY = hex("#7A6250")
-local BONE = hex("#DDD2BC")
-function SHAPE.roast(m, c)
-	mk(m, V3(1.9, 0.14, 1.2), CF(0, -0.42, 0), TIMBER, WOODM)
-	mk(m, V3(1.05, 0.8, 0.85), CF(-0.15, 0, 0), c, Enum.Material.SmoothPlastic, "Ball")
-	mk(m, V3(0.95, 0.72, 0.72), CF(0.2, -0.04, 0), c:Lerp(Color3.new(0, 0, 0), 0.12), Enum.Material.SmoothPlastic, "Ball")
-	mk(m, V3(0.85, 0.15, 0.15), CF(0.75, 0.1, 0) * ANG(0, 0, rad(18)), BONE, Enum.Material.SmoothPlastic, "Cylinder")
-	mk(m, V3(0.24, 0.24, 0.24), CF(1.14, 0.25, 0), BONE, Enum.Material.SmoothPlastic, "Ball")
+-- [ElysiumCook] meals. Each animal has its own roast: a leg of hare, a whole grouse, a rack of venison, a tied ham of boar, wolf on a stick, a thick rib of bear; the other ways show that roast in their own dish
+local CLAY, BONE, CRUMB = hex("#8A6A50"), hex("#E3D8C0"), hex("#C9A36A")
+local ROOT, HERB, BLACK, PETAL = hex("#C07B3E"), hex("#7E9150"), Color3.new(0, 0, 0), UI.Rarity.rare
+local function egg(m, size, cf, color) -- a ball part is always round; the mesh lets it be long or flat
+	local p = mk(m, size, cf, color)
+	local s = Instance.new("SpecialMesh")
+	s.MeshType = Enum.MeshType.Sphere
+	s.Parent = p
+	return p
+end
+local function bone(m, at, long, thick)
+	mk(m, V3(long, thick, thick), at, BONE, Enum.Material.SmoothPlastic, "Cylinder")
+	for _, z in ipairs({ -1, 1 }) do egg(m, V3(thick * 1.5, thick * 1.5, thick * 1.3), at * CF(long / 2, 0, z * thick * 0.5), BONE) end
+end
+local function sprig(m, at, n, s)
+	for i = 1, n do egg(m, V3(0.34 * s, 0.07 * s, 0.15 * s), at * CF(0.16 * s * i, 0, 0) * ANG(0, rad(i % 2 == 0 and 48 or -48), rad(12)) * CF(0.13 * s, 0, 0), HERB:Lerp(BONE, 0.12 * (i % 3))) end
+	mk(m, V3(0.18 * s * n, 0.05 * s, 0.05 * s), at * CF(0.09 * s * n, 0, 0), HERB:Lerp(BLACK, 0.3), nil, "Cylinder")
+end
+-- at: the middle; s: how large; c: the browned skin
+local ROASTS = {}
+function ROASTS.hare(m, at, s, c) -- a hind leg, torn off: thick above, thin below, the bone out
+	egg(m, V3(1.15, 0.8, 0.72) * s, at * CF(-0.32 * s, 0, 0) * ANG(0, 0, rad(-14)), c)
+	egg(m, V3(0.8, 0.5, 0.48) * s, at * CF(0.28 * s, 0.1 * s, 0) * ANG(0, 0, rad(16)), c:Lerp(BLACK, 0.1))
+	egg(m, V3(0.34, 0.56, 0.5) * s, at * CF(-0.84 * s, -0.1 * s, 0) * ANG(0, 0, rad(-14)), c:Lerp(BONE, 0.45)) -- where it was torn: pale
+	for i = -1, 1 do egg(m, V3(0.12, 0.05, 0.62) * s, at * CF((-0.34 + i * 0.25) * s, (0.37 - 0.04 * i * i) * s, 0.02 * s) * ANG(0, rad(18), rad(-14)), c:Lerp(BLACK, 0.4)) end
+	bone(m, at * CF(0.82 * s, 0.27 * s, 0) * ANG(0, 0, rad(18)), 0.55 * s, 0.13 * s)
+end
+function ROASTS.grouse(m, at, s, c) -- the whole bird on its back, the legs up, a wing at each side
+	egg(m, V3(1.25, 0.86, 1.02) * s, at, c)
+	egg(m, V3(0.9, 0.5, 0.78) * s, at * CF(-0.24 * s, 0.22 * s, 0) * ANG(0, 0, rad(12)), c:Lerp(BONE, 0.1))
+	for _, z in ipairs({ -1, 1 }) do
+		egg(m, V3(0.66, 0.4, 0.36) * s, at * CF(0.42 * s, 0.18 * s, z * 0.4 * s) * ANG(0, rad(z * 14), rad(38)), c:Lerp(BLACK, 0.12))
+		bone(m, at * CF(0.76 * s, 0.47 * s, z * 0.46 * s) * ANG(0, rad(z * 14), rad(38)), 0.4 * s, 0.1 * s)
+		egg(m, V3(0.56, 0.17, 0.28) * s, at * CF(-0.24 * s, 0, z * 0.53 * s) * ANG(rad(z * 24), rad(z * -14), 0), c:Lerp(BLACK, 0.26))
+	end
+end
+function ROASTS.deer(m, at, s, c) -- a rack: five ribs, the crust dark on the back of it
+	for i = -2, 2 do
+		local r = at * ANG(0, rad(i * 7), 0) * CF(i * 0.3 * s, 0, 0)
+		egg(m, V3(0.44, 0.74, 0.66) * s, r * CF(0, -0.14 * s, 0), c:Lerp(BLACK, 0.06 * (i % 2)))
+		egg(m, V3(0.4, 0.3, 0.6) * s, r * CF(0, 0.1 * s, -0.1 * s), c:Lerp(BLACK, 0.36))
+		bone(m, r * CF(0, 0.52 * s, 0.13 * s) * ANG(rad(16), 0, rad(90)), 0.66 * s, 0.1 * s)
+	end
+	egg(m, V3(0.1, 0.44, 0.42) * s, at * ANG(0, rad(-14), 0) * CF(-0.82 * s, -0.14 * s, 0), c:Lerp(BONE, 0.4))
+end
+function ROASTS.boar(m, at, s, c) -- a ham, scored crosswise, tied
+	egg(m, V3(1.35, 0.98, 1) * s, at * CF(-0.15 * s, 0, 0), c)
+	egg(m, V3(0.66, 0.62, 0.62) * s, at * CF(0.55 * s, 0.05 * s, 0), c:Lerp(BLACK, 0.1))
+	for i = -2, 2 do egg(m, V3(0.06, 1.01 - 0.07 * i * i, 1.03 - 0.07 * i * i) * s, at * CF((-0.15 + i * 0.24) * s, 0.01 * s, 0) * ANG(0, 0, rad(14)), (i == 0 or i == 2) and BONE or c:Lerp(BLACK, 0.42)) end
+	egg(m, V3(1.3, 1, 0.06) * s, at * CF(-0.15 * s, 0.015 * s, 0.13 * s), c:Lerp(BLACK, 0.42))
+	bone(m, at * CF(0.98 * s, 0.1 * s, 0) * ANG(0, 0, rad(6)), 0.46 * s, 0.17 * s)
+end
+function ROASTS.wolf(m, at, s, c) -- rough pieces on a green stick, a slice of root between
+	local r = at * ANG(0, 0, rad(16))
+	mk(m, V3(2.3, 0.09, 0.09) * s, r, HERB:Lerp(TIMBER, 0.6), WOODM, "Cylinder")
+	for i, x in ipairs({ -0.72, -0.16, 0.42 }) do egg(m, V3(0.5, 0.56 + 0.06 * (i % 2), 0.5) * s, r * CF(x * s, 0, 0) * ANG(rad(i * 50), 0, rad(i * 9)), c:Lerp(BLACK, 0.14 * (i % 2))) egg(m, V3(0.3, 0.2, 0.36) * s, r * CF(x * s, 0.19 * s, 0.05 * s), c:Lerp(BLACK, 0.42)) end
+	for _, x in ipairs({ -0.44, 0.14, 0.72 }) do mk(m, V3(0.12, 0.44, 0.44) * s, r * CF(x * s, 0, 0), ROOT, nil, "Cylinder") end
+end
+function ROASTS.bear(m, at, s, c) -- one rib as thick as a fist, its bone long and bent
+	local r = at * ANG(rad(-20), 0, rad(-12))
+	mk(m, V3(0.42, 1.12, 1.12) * s, r * CF(-0.42 * s, 0, 0) * ANG(0, rad(90), 0), c:Lerp(BLACK, 0.3), nil, "Cylinder")
+	egg(m, V3(1.06, 1.06, 0.5) * s, r * CF(-0.42 * s, 0, 0), c)
+	egg(m, V3(0.3, 0.44, 0.56) * s, r * CF(-0.3 * s, 0.05 * s, 0.01 * s), c:Lerp(BONE, 0.3))
+	for i = -1, 1 do mk(m, V3(0.78, 0.07, 0.06) * s, r * CF((-0.42 + i * 0.05) * s, i * 0.26 * s, 0.235 * s) * ANG(0, 0, rad(35)), c:Lerp(BLACK, 0.5)) end
+	local last = V3(-0.02, 0.12, 0)
+	for i = 1, 6 do
+		local to = V3(-0.02 + i * 0.22, 0.12 + i * 0.05 + i * i * 0.011, 0)
+		mk(m, V3((to - last).Magnitude + 0.05, 0.17, 0.17) * s, r * CF((to + last) / 2 * s) * ANG(0, 0, math.atan2(to.Y - last.Y, to.X - last.X)), BONE, nil, "Cylinder")
+		last = to
+	end
+	for _, z in ipairs({ -1, 1 }) do egg(m, V3(0.26, 0.26, 0.2) * s, r * CF(last * s) * CF(0, 0, z * 0.07 * s), BONE) end
 end
 local function vessel(m, radius, high, color, broth)
-	mk(m, V3(high * 0.45, radius * 1.3, radius * 1.3), CF(0, -high * 0.4, 0) * ANG(0, 0, rad(90)), color:Lerp(Color3.new(0, 0, 0), 0.25), STONE, "Cylinder")
-	mk(m, V3(high * 0.7, radius * 1.85, radius * 1.85), CF(0, 0, 0) * ANG(0, 0, rad(90)), color, STONE, "Cylinder")
-	band(m, radius, 0.16, CF(0, high * 0.36, 0), color:Lerp(Color3.new(1, 1, 1), 0.12), STONE, 14)
-	mk(m, V3(0.06, radius * 1.84, radius * 1.84), CF(0, high * 0.38, 0) * ANG(0, 0, rad(90)), broth, Enum.Material.SmoothPlastic, "Cylinder")
+	for i, w in ipairs({ 1.2, 1.55, 1.8 }) do mk(m, V3(high * 0.3, radius * w, radius * w), CF(0, high * (0.27 * i - 0.72), 0) * ANG(0, 0, rad(90)), color:Lerp(BLACK, 0.3 - 0.08 * i), STONE, "Cylinder") end
+	band(m, radius * 0.94, 0.13, CF(0, high * 0.26, 0), color:Lerp(Color3.new(1, 1, 1), 0.14), STONE, 18)
+	mk(m, V3(0.06, radius * 1.82, radius * 1.82), CF(0, high * 0.24, 0) * ANG(0, 0, rad(90)), broth, Enum.Material.SmoothPlastic, "Cylinder")
 end
-local function chunks(m, c, radius, y, n)
+-- slices of root, lumps of meat and green, spread without rows
+local function swims(m, c, radius, y, n)
 	for i = 1, n do
-		local a = i * 2.4
-		local r = radius * (0.25 + 0.5 * ((i * 0.37) % 1))
-		mk(m, V3(0.3, 0.22, 0.26), CF(math.cos(a) * r, y, math.sin(a) * r) * ANG(0, a, 0.2), c:Lerp(Color3.new(1, 1, 1), 0.16 * (i % 2)), Enum.Material.SmoothPlastic)
+		local a, r = i * 2.4, radius * 0.86 * math.sqrt((i - 0.3) / n)
+		local at = CF(math.cos(a) * r, y, math.sin(a) * r) * ANG(rad(12 * (i % 3 - 1)), a, rad(8))
+		if i % 3 == 0 then mk(m, V3(0.1, 0.27, 0.27), at * ANG(0, 0, rad(78)), ROOT:Lerp(BONE, 0.1 * (i % 2)), nil, "Cylinder")
+		elseif i % 3 == 1 then egg(m, V3(0.32, 0.05, 0.14), at, HERB)
+		else egg(m, V3(0.32, 0.22, 0.26), at, c:Lerp(BONE, 0.2)) end
 	end
 end
-function SHAPE.bowl(m, c)
-	vessel(m, 0.85, 0.8, CLAY, c:Lerp(Color3.new(0, 0, 0), 0.2))
-	chunks(m, c:Lerp(BONE, 0.25), 0.85, 0.34, 5)
+local function blossom(m, at, s)
+	for i = 1, 5 do egg(m, V3(0.34, 0.06, 0.2) * s, at * ANG(0, i / 5 * math.pi * 2, 0) * CF(0.2 * s, 0, 0) * ANG(0, 0, rad(24)), PETAL) end
+	egg(m, V3(0.15, 0.12, 0.15) * s, at * CF(0, 0.05 * s, 0), ROOT)
 end
-function SHAPE.pot(m, c)
-	vessel(m, 0.95, 1.3, IRON, c:Lerp(Color3.new(0, 0, 0), 0.2))
-	chunks(m, c:Lerp(BONE, 0.25), 0.95, 0.52, 7)
-	for _, side in ipairs({ -1, 1 }) do mk(m, V3(0.3, 0.14, 0.5), CF(side * 1.08, 0.25, 0), IRON, METAL) end
+local function oatcake(m, at, s)
+	mk(m, V3(0.13, 0.72, 0.72) * s, at * ANG(0, 0, rad(90)), CRUMB, Enum.Material.Sand, "Cylinder")
+	for i = 1, 4 do egg(m, V3(0.1, 0.03, 0.08) * s, at * CF(math.cos(i * 2.4) * 0.2 * s, 0.07 * s, math.sin(i * 2.4) * 0.2 * s), CRUMB:Lerp(BLACK, 0.35)) end
 end
-local function petals(m, x, y, z)
-	for i = 1, 5 do
-		local a = i / 5 * math.pi * 2
-		mk(m, V3(0.28, 0.06, 0.16), CF(x, y, z) * ANG(0, a, 0) * CF(0.16, 0, 0) * ANG(0, 0, rad(25)), UI.Rarity.rare, Enum.Material.SmoothPlastic)
+local function plate(m, wide, deep, color)
+	local p = egg(m, V3(wide, 0.24, deep), CF(0, -0.52, 0), color:Lerp(BLACK, 0.2))
+	egg(m, V3(wide * 0.9, 0.2, deep * 0.88), CF(0, -0.46, 0), color)
+	return p
+end
+function SHAPE.broth(m, c)
+	vessel(m, 0.95, 0.95, CLAY, c)
+	bone(m, CF(0.1, 0.34, 0) * ANG(0, rad(35), rad(20)), 0.9, 0.17)
+	for i = 1, 5 do egg(m, V3(0.3, 0.05, 0.13), CF(math.cos(i * 2.4) * 0.6, 0.27, math.sin(i * 2.4) * 0.6) * ANG(0, i, 0), HERB) end
+end
+for kind, roast in pairs(ROASTS) do
+	SHAPE["roast_" .. kind] = function(m, c)
+		roast(m, CF(0, 0, 0), 1, c)
+		sprig(m, CF(-0.75, -0.44, 0.5) * ANG(0, rad(10), 0), 5, 1)
 	end
-	mk(m, V3(0.12, 0.12, 0.12), CF(x, y + 0.03, z), BONE, Enum.Material.SmoothPlastic, "Ball")
-end
-function SHAPE.blooms(m, c)
-	mk(m, V3(0.12, 2, 2), CF(0, -0.35, 0) * ANG(0, 0, rad(90)), CLAY, STONE, "Cylinder")
-	for i = -1, 1 do mk(m, V3(0.75, 0.75, 0.75), CF(i * 0.4, 0, -0.2 + 0.1 * i), c:Lerp(Color3.new(0, 0, 0), 0.08 * (i + 1)), Enum.Material.SmoothPlastic, "Ball") end
-	petals(m, -0.45, -0.22, 0.55)
-	petals(m, 0.35, -0.2, 0.6)
-end
-function SHAPE.feast(m, c)
-	mk(m, V3(2.5, 0.12, 1.5), CF(0, -0.45, 0), TIMBER, WOODM)
-	mk(m, V3(1.3, 0.95, 0.95), CF(-0.35, 0.02, -0.15), c, Enum.Material.SmoothPlastic, "Ball")
-	mk(m, V3(0.7, 0.14, 0.14), CF(0.4, 0.2, -0.15) * ANG(0, 0, rad(20)), BONE, Enum.Material.SmoothPlastic, "Cylinder")
-	mk(m, V3(0.6, 0.34, 0.34), CF(0.75, -0.22, -0.3), c:Lerp(BONE, 0.5), Enum.Material.Sand, "Cylinder")
-	petals(m, 0.35, -0.28, 0.45)
-	petals(m, -0.75, -0.28, 0.5)
+	SHAPE["stew_" .. kind] = function(m, c)
+		vessel(m, 0.95, 0.95, CLAY, c:Lerp(BLACK, 0.15))
+		swims(m, c, 0.95, 0.27, 9)
+		roast(m, CF(0.06, 0.5, -0.18) * ANG(0, rad(-12), rad(12)), 0.56, c)
+	end
+	SHAPE["pot_" .. kind] = function(m, c)
+		vessel(m, 1.05, 1.5, IRON:Lerp(BLACK, 0.35), c:Lerp(BLACK, 0.15))
+		swims(m, c, 1.05, 0.42, 14)
+		roast(m, CF(0.05, 0.66, -0.2) * ANG(0, rad(-12), rad(14)), 0.62, c)
+		for _, x in ipairs({ -1, 1 }) do band(m, 0.2, 0.08, CF(x * 1.12, 0.3, 0) * ANG(rad(90), 0, 0), IRON, METAL, 8) end
+	end
+	SHAPE["blooms_" .. kind] = function(m, c)
+		plate(m, 2.3, 1.7, CLAY)
+		roast(m, CF(0, 0, -0.2), 0.82, c)
+		for _, p in ipairs({ { -0.78, 0.35 }, { -0.28, 0.56 }, { 0.3, 0.56 }, { 0.8, 0.32 } }) do blossom(m, CF(p[1], -0.3, p[2]) * ANG(rad(16), 0, 0), 0.9) end
+	end
+	SHAPE["feast_" .. kind] = function(m, c)
+		plate(m, 3, 2.1, IRON:Lerp(BONE, 0.2))
+		roast(m, CF(-0.1, 0.16, -0.32), 1.1, c)
+		for i, p in ipairs({ { 0.95, 0.42, 20 }, { 0.72, 0.56, -8 }, { 0.5, 0.62, 12 } }) do oatcake(m, CF(p[1], -0.4 + 0.1 * i, p[2]) * ANG(rad(18), 0, rad(p[3])), 0.8) end
+		for i = 0, 2 do egg(m, V3(0.62, 0.24, 0.24), CF(-0.95 + i * 0.2, -0.3 + 0.03 * i, 0.5 + 0.12 * i) * ANG(0, rad(-25 - i * 12), 0), ROOT:Lerp(BONE, 0.08 * i)) end
+		blossom(m, CF(-0.05, -0.28, 0.76) * ANG(rad(16), 0, 0), 0.8)
+		sprig(m, CF(-1.3, -0.34, 0.1) * ANG(0, rad(60), 0), 4, 0.8)
+	end
 end
 function SHAPE.bar(m, c)
 ]=] }, { [=[
 	loaf = { 25, 30, 0 }, roll]=], [=[
-	roast = { 24, 28, 0 }, bowl = { 32, 20, 0 }, pot = { 28, 25, 0 }, blooms = { 34, 20, 0 }, feast = { 26, 24, 0 }, loaf = { 25, 30, 0 }, roll]=] } }, either = {  } })
+	broth = { 34, 20, 0 }, loaf = { 25, 30, 0 }, roll]=] }, { [=[
+
+-- A Model of the item, or nil when nothing can be shown.]=], [=[
+for kind in pairs(ROASTS) do -- [ElysiumCook]
+	POSE["roast_" .. kind], POSE["stew_" .. kind], POSE["pot_" .. kind] = { 20, 24, 0 }, { 36, 20, 0 }, { 34, 24, 0 }
+	POSE["blooms_" .. kind], POSE["feast_" .. kind] = { 30, 18, 0 }, { 30, 20, 0 }
+end
+
+-- A Model of the item, or nil when nothing can be shown.]=] } }, either = {  } })
 table.insert(PATCHES, { path = 'ServerScriptService.GameServer', hunks = { { [=[
 	if DIVE.handles(def) then DIVE.use(player, list, i) return end -- [ElysiumDiving]
 ]=], [=[

@@ -1,6 +1,6 @@
 --!strict
 -- Purpose: cooking at a campfire and eating: the turns of the pot, portions, the job Cooking, what a meal does, and the cards and job perks about food.
--- Dependencies: CookConfig (all rules and numbers), CampService (fires), StanceService (who sits), CardEffects, ProgressionService, SkillService, GroupService through AbilityService (handed in by bind), ServerStorage hooks CountItem, TakeItem, GiveItem.
+-- Dependencies: CookConfig (all rules and numbers), CookModels (the pot over the fire, bowls), CampService (fires), StanceService (who sits), CardEffects, ProgressionService, SkillService, GroupService through AbilityService (handed in by bind), ServerStorage hooks CountItem, TakeItem, GiveItem.
 -- Public API: bind(A), over(hooks) -> hooks, request(player, a) -> ok, words, state (SkillRemote "cook": look, start, turn, take, eat, share); use(player, id) (GameServer.useItem); admin(player). CardRemote "Cooked" tells how a dish came out.
 
 local Players = game:GetService("Players")
@@ -13,13 +13,14 @@ local K = require(Progression:WaitForChild("CookConfig")) :: any
 local BODY = require(Progression:WaitForChild("BodyConfig")) :: any
 local STANCE = require(ServerScriptService:WaitForChild("StanceService")) :: any
 local CAMP = require(ServerScriptService:WaitForChild("CampService")) :: any
+local MODELS = require(ServerScriptService:WaitForChild("CookModels")) :: any
 local CARDS = require(ServerScriptService:WaitForChild("CardEffects")) :: any
 local FEAR = require(ServerScriptService:WaitForChild("FearService")) :: any
 local PROG = require(ServerScriptService:WaitForChild("ProgressionService")) :: any
 
 type Fighter = any
 type Dict = { [string]: any }
-type Pot = { dish: any, times: number, turns: { number }, at: number, next: number, sum: number, wide: number, fire: any, flower: string?, done: boolean? }
+type Pot = { dish: any, times: number, turns: { number }, at: number, next: number, sum: number, wide: number, fire: any, flower: string?, done: boolean?, good: number, kitchen: any, char: any }
 
 local M = {}
 local A: any
@@ -88,17 +89,77 @@ local function put(player: Player, id: string, n: number)
 	left = type(left) == "number" and left or n
 	kept[player] = left > 0 and { id = id, n = left } or nil
 end
+-- a bowl in both hands for a while
+local function hold(f: Fighter, d: any, seconds: number)
+	local torso = f.char:FindFirstChild("UpperTorso")
+	if not torso or f.char:FindFirstChild("MealBowl") then return end
+	local bowl = MODELS.bowl(f.char, torso, d)
+	f.char:SetAttribute("Hands", "bowl")
+	A.later(seconds, function()
+		bowl:Destroy()
+		if f.char:GetAttribute("Hands") == "bowl" then f.char:SetAttribute("Hands", nil) end
+	end)
+end
+-- who of the group sits by this fire
+local function guests(f: Fighter, fire: any): { Fighter }
+	local out = {}
+	for _, g in ipairs(A.friends(f, K.Near * 2)) do
+		if g ~= f and g.player and A.mates(f, g) and sits(g) and (g.root.Position - fire.at).Magnitude <= K.Near then table.insert(out, g) end
+	end
+	return out
+end
+local function hand(f: Fighter, g: Fighter, d: any): boolean
+	if hook("GiveItem", g.player, d.id, 1) ~= 0 then return false end
+	A.FX.say(g, ("%s hands you %s."):format(f.player:GetAttribute("CharacterName") or "Somebody", d.name))
+	return true
+end
+-- the pot is off the fire: a portion for everybody of the group who sits here and has none yet, the last one always stays with the cook
+local function serve(f: Fighter, p: Pot, n: number): (number, { Fighter })
+	local holds = { f }
+	for _, g in ipairs(guests(f, p.fire)) do
+		if n > 1 and count(g.player, p.dish.id) == 0 and hand(f, g, p.dish) then n -= 1 end
+		if count(g.player, p.dish.id) > 0 then table.insert(holds, g) end
+	end
+	return n, holds
+end
 local function finish(player: Player, p: Pot)
 	if p.done then return end
 	p.done = true
 	if pots[player] == p then pots[player] = nil end
+	local holds: { Fighter } = {}
+	p.kitchen:SetAttribute("Turn", #p.turns + 1) -- the last time round: the ladle fills the bowls
+	A.later(K.Scene.Scoop, function()
+		if p.char:GetAttribute("Hands") == "ladle" then p.char:SetAttribute("Hands", nil) end
+		MODELS.served(p.kitchen)
+		for _, g in ipairs(holds) do if g.char.Parent and sits(g) then hold(g, p.dish, K.Scene.Hold) end end
+	end)
+	A.later(K.Scene.Scoop + K.Scene.Hold, function() p.kitchen:Destroy() end)
 	if not player.Parent then return end
 	local score = p.sum / #p.turns
 	local how, n, share = K.result(p.dish, p.times, score, PROG.jobPerk(player, "Never Burnt"))
 	if (p.dish.way == "pot" or p.dish.way == "feast") and PROG.jobPerk(player, "Leftovers") then n += K.Perks.Leftovers end
+	if how == "scorched" then MODELS.burnt(p.kitchen) end
+	local f = of(player)
+	local made = n
+	if f and not p.fire.out and sits(f) then n, holds = serve(f, p, n) end
 	put(player, p.dish.id, n)
 	skills().addXP(player, "Cooking", math.floor(p.dish.xp * p.times * share + 0.5))
-	CARDS.send(player, "Cooked", { id = p.dish.id, how = how, n = n, kept = kept[player] and kept[player].n or nil })
+	CARDS.send(player, "Cooked", { id = p.dish.id, how = how, n = made, kept = kept[player] and kept[player].n or nil })
+end
+-- a free place at the pot, as near as can be to where the cook sits now; nil when there is none, then the cook stays and the ladle moves alone
+local function seat(f: Fighter, fire: any): Vector3?
+	local S = K.Scene
+	local out = A.flat(f.root.Position - fire.at)
+	local from = out.Magnitude > 0.1 and out.Unit or Vector3.new(0, 0, 1)
+	for _, turned in ipairs(S.Tries) do
+		local a = math.rad(turned)
+		local way = Vector3.new(from.X * math.cos(a) + from.Z * math.sin(a), 0, from.Z * math.cos(a) - from.X * math.sin(a))
+		local at = Vector3.new(fire.at.X, f.root.Position.Y, fire.at.Z) + way * S.Seat
+		local free = not A.wall(f.root.Position, at)
+		if free then A.FX.each(function(g: Fighter) if g ~= f and (g.root.Position - at).Magnitude < S.Elbow then free = false end end) end
+		if free then return at end
+	end
+	return nil
 end
 local function start(player: Player, a: Dict): (boolean, string?, Dict?)
 	local f = of(player)
@@ -112,6 +173,7 @@ local function start(player: Player, a: Dict): (boolean, string?, Dict?)
 	if CARDS.fighting(player) then return false, "Not in a fight.", nil end
 	local fire = CAMP.near(f.root.Position, K.Near)
 	if not fire then return false, "You need a campfire.", nil end
+	if fire.cooks and not fire.cooks.done then return false, "Somebody is cooking here already.", nil end
 	local level = skills().level(player, "Cooking")
 	if level < d.level then return false, ("Needs Cooking %d."):format(d.level), nil end
 	if (d.way == "pot" or d.way == "feast") and fire.owner ~= player and not PROG.jobPerk(player, "Any Fire") then return false, "A pot this size needs your own fire.", nil end
@@ -135,11 +197,18 @@ local function start(player: Player, a: Dict): (boolean, string?, Dict?)
 	end
 	local p: Pot = {
 		dish = d, times = times, turns = K.turns(d, level, M.roll), at = A.now(), next = 1, sum = 0,
-		wide = has(f, "TasteItFirst") and K.Cards.TasteItFirst or 1, fire = fire, flower = flower,
+		wide = has(f, "TasteItFirst") and K.Cards.TasteItFirst or 1, fire = fire, flower = flower, good = 0, char = f.char,
 	}
+	if fire.cooks then fire.cooks.kitchen:Destroy() end
+	local old = f.char:FindFirstChild("MealBowl")
+	if old then old:Destroy() end
+	fire.cooks = p
+	local spot = seat(f, fire)
+	p.kitchen = MODELS.kitchen(fire.model, fire.at, spot or f.root.Position, d, player)
+	if spot then f.char:SetAttribute("Hands", "ladle") end
 	pots[player] = p
 	A.later(p.turns[#p.turns] + K.Window.good * p.wide + K.Window.late + 0.1, function() finish(player, p) end)
-	return true, nil, { turns = p.turns, wide = p.wide, id = d.id, flower = flower }
+	return true, nil, { turns = p.turns, wide = p.wide, id = d.id, flower = flower, fire = fire.at, seat = spot, kitchen = p.kitchen }
 end
 -- one press. The player's clock says when, the server's own clock how far that can be true
 local function turn(player: Player, a: Dict): (boolean, string?, Dict?)
@@ -152,6 +221,11 @@ local function turn(player: Player, a: Dict): (boolean, string?, Dict?)
 	p.next = i + 1
 	local score = K.judge(at - p.turns[i], p.wide)
 	p.sum += score
+	if score > 0 then
+		p.good += 1
+		MODELS.season(p.kitchen, p.dish, p.good, #p.turns)
+	end
+	p.kitchen:SetAttribute("Turn", i) -- the ladle goes round for everybody who looks
 	return true, nil, { score = score }
 end
 
@@ -228,6 +302,7 @@ local function eat(player: Player, id: any): (boolean, string?, Dict?)
 	if count(player, d.id) < 1 then return false, nil, nil end
 	local this = A.now()
 	eating[player] = this
+	if sits(f) and not pots[player] then hold(f, d, K.Eat.time + 1) end
 	A.later(K.Eat.time, function()
 		if eating[player] ~= this then return end
 		eating[player] = nil
@@ -249,15 +324,13 @@ local function share(player: Player, id: any): (boolean, string?, Dict?)
 	local fire = f and CAMP.near(f.root.Position, K.Near)
 	if not f or not d or not fire then return false, "You need a campfire.", nil end
 	local n = 0
-	for _, g in ipairs(A.friends(f, K.Near * 2)) do
-		if g ~= f and g.player and A.mates(f, g) and sits(g) and (g.root.Position - fire.at).Magnitude <= K.Near and count(player, d.id) > 0 then
-			if (hook("TakeItem", player, d.id, 1) or 0) == 1 then
-				if hook("GiveItem", g.player, d.id, 1) == 0 then
-					n += 1
-					A.FX.say(g, ("%s hands you %s."):format(player:GetAttribute("CharacterName") or "Somebody", d.name))
-				else
-					hook("GiveItem", player, d.id, 1)
-				end
+	for _, g in ipairs(guests(f, fire)) do
+		if count(player, d.id) > 0 and (hook("TakeItem", player, d.id, 1) or 0) == 1 then
+			if hand(f, g, d) then
+				n += 1
+				hold(g, d, K.Scene.Hold)
+			else
+				hook("GiveItem", player, d.id, 1)
 			end
 		end
 	end
