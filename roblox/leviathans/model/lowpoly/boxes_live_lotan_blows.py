@@ -12,6 +12,7 @@ def blow(id,wind,first,last,FROM,TILL,along):
         P=skin.get(a); q,e=H[a],H[b]; u=e-q
         if P is None or len(P)<5: rad.append(rad[-1]); continue
         rad.append(float(np.quantile(abs(P[:,1]-q[1]),.95)))   # half as thick as she is, not the crest
+    if along: rad=[(r+12)/.85 for r in rad]                                       # her backs stop a hand's breadth from the planks so nothing passes through; the fins do touch
     X=[]
     for seed,(x,z) in ((3,(300,-900)),(11,(0,-700)),(58,(-250,-1050))):
         yaw=.7; T=20+wind; R=run([T+FROM+i/RATE for i in range(n)],f'if f==0 then a:stage("measure",t) end if f==60*20 then a:windup("{id}",{x},{z},{wind},t,{yaw},24) end',look=f'return vector.create({x},0,{z})',seed=seed)

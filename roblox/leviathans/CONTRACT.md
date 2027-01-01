@@ -149,6 +149,9 @@ Measured on a game photo by day, ship to head about 1,000 to 1,700 studs: sky 16
 - `tail`, `coil` and `bolt` are given standing: she does not dive after them. `windup(id, x, z, seconds, t, heading, beam)` takes the ship's heading and beam, sent by the server with the warning, so the coil lies along the hull and shuts on her rails.
 - Tail and coil: her backs go under (1.5 s), her hinder part changes its place out of sight (0.5 s) and comes up at the ship; after the blow the same way back. What a joint does there depends only on place, heading and seconds from the blow, so all players and the server see the same.
 - Warnings: tail 5.2 s, coil 5.4 s, lightning 3.2 s; each pose is held 0.6 s or longer. `Config.Living.Free` = seconds until she can strike again, `Lift` = the sea that rises over what comes up.
-- Lightning: the server sends two strikes to `WorldRemotes.Lightning` (drawn by WeatherFX), one into her raised hands, one where it lands.
+- Tail: her head and shoulders turn to the place where the tail stands before it falls. It is bent back like a whip and comes down across the ship at the told moment.
+- Coil: one back on each side (`Rail`), stopping at the planks; her neck pulls back as she tightens. The sea lifts the ship (`Lift.coil`), LeviathanHunt `squeeze` rolls a held ship at each beat of `Squeeze` (seconds after the blow, push) and lets go at the end.
+- Lightning: head back, mouth to the sky. `Living.sparks(line)` gives the points of the pale line that runs up her belly from the water to her throat in 0.8 s, and how bright the flash lights her; LeviathanBody draws it (table `SPARK`, pooled parts, nothing beyond `Seen`). Then ONE strike on `WorldRemotes.Lightning`, with its height (`CLOUD`, 2,600 studs) as third value: WeatherFX `bolt(pos, seed, high)`. An older WeatherFX ignores it and draws its usual bolt.
+- `water()` also runs off tail and arches as sheets while they stand in the air.
 - Hitboxes: `also` of Lotan in LeviathanBoxesLive, written by `model/lowpoly/boxes_live_lotan_blows.py --write` (run it after `boxes_live.py`). `along = true`: the frames lie along the ship.
-- Stills: `model/lowpoly/film_live_lotan_blows.py tail|coil|bolt|deck k`.
+- Stills: `model/lowpoly/film_live_lotan_blows.py tail|sweep|coil|grip|bolt|deck k`.

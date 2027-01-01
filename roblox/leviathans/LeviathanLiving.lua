@@ -48,8 +48,9 @@ local SHAPES: { [string]: { { number } } } = {
 	aside = { { 9.5, 13.5, 17 }, { 5, 13.5, 23 }, { -1.5, 12, 27 }, { -8.5, 9, 26 }, { -12.5, 6, 20 }, { -11, 4, 12.5 }, { -6.8, 3, 4.5 }, { -3.5, 3, -4 } }, -- leans away and sinks: her weight is going into the tail
 	flung = { { -3, 13, 27 }, { -8, 13, 32 }, { -14, 11.5, 31.5 }, { -17, 8.5, 26.5 }, { -15.5, 5.5, 19.5 }, { -11, 4, 12 }, { -6.5, 3, 4.5 }, { -3.5, 3, -4 } },
 	hang = { { 30, -6, 29 }, { 24.5, -5, 34 }, { 17, -3.5, 36.5 }, { 8, -1.5, 34.5 }, { 0.5, 0.4, 27.5 }, { -4, 1.8, 17.5 }, { -4.8, 2.4, 7 }, { -3.5, 3, -4 } }, -- over the ship, waiting
+	haul = { { 11, -1.5, 33 }, { 6, -0.5, 38.5 }, { -1, 0.8, 40.5 }, { -8.5, 1.6, 37 }, { -13, 2, 29.5 }, { -12.5, 2.2, 20 }, { -7.5, 2.5, 8 }, { -3.5, 3, -4 } }, -- she pulls: the neck goes back as the rope shuts
 	press = { { 31, -5, 18 }, { 27, -4.5, 24.5 }, { 20, -3.5, 29 }, { 11, -2, 29.5 }, { 2.5, 0, 24.5 }, { -3, 1.6, 16 }, { -4.6, 2.4, 6.4 }, { -3.5, 3, -4 } },
-	call = { { -6, 2.5, 55 }, { -6.5, 2.8, 48.5 }, { -7.5, 3, 41 }, { -9, 2.8, 33 }, { -10.2, 2.5, 25 }, { -9.3, 2.3, 16 }, { -6, 2.4, 6 }, { -3.5, 3, -4 } }, -- one mast of flesh, her throat to the sky
+	call = { { 5.5, 2.5, 37.5 }, { 0.5, 2.6, 33 }, { -2, 2.7, 26.5 }, { -5.5, 2.7, 20.5 }, { -9, 2.6, 15 }, { -9.5, 2.6, 9 }, { -6.4, 2.8, 2 }, { -3.5, 3, -4 } }, -- chest out, her open mouth to the sky
 	cast = { { 23, -4, 33 }, { 17.5, -3, 38.5 }, { 9.5, -1.8, 41 }, { 1.5, -0.4, 37 }, { -4, 1, 29 }, { -6, 2, 18.5 }, { -5.2, 2.5, 7 }, { -3.5, 3, -4 } },
 	gone = { { 92, -4, -17 }, { 76, -8, -17 }, { 60, -11.5, -16 }, { 46, -13, -11 }, { 36, -12, -3 }, { 27, -9.4, 5 }, { 17, -5.6, 8.8 }, { 7, -1.6, 7 }, { 0.6, 1.4, 2 }, { -2.8, 3, -5 } },
 }
@@ -61,13 +62,13 @@ local STRIKE: { [string]: { { any } } } = {
 -- comes up at the ship; `first` = the joint of the spine from which it does (`back` = where the first arch begins). What lies between runs deep and unseen.
 local ACT: { [string]: any } = {
 	tail = { keys = { { -2.9, "aside" }, { -0.7, "aside" }, { 0.15, "flung" }, { 1.6, "back" }, { 4, "tall" } }, over = 5.4, first = 45 },
-	coil = { keys = { { -3.1, "loom" }, { -1.2, "hang" }, { -0.35, "hang" }, { 0.2, "press" }, { 3, "press" }, { 5.6, "tall" } }, over = 7.8, first = 35, back = 37 },
+	coil = { keys = { { -3.1, "loom" }, { -1.2, "hang" }, { -0.45, "hang" }, { 0.25, "haul" }, { 3.1, "haul" }, { 3.6, "loom" }, { 5.6, "tall" } }, over = 7.8, first = 35, back = 37 },
 	bolt = { keys = { { -1.15, "call" }, { -0.05, "call" }, { 0.3, "cast" }, { 1.3, "loom" }, { 3, "tall" } }, over = 3.2 },
 }
 local HIND = {
 	Under = 1.5, Swap = 0.5, Deep = 32, -- seconds until her backs are gone, seconds for the way below, and how deep they lie then
-	Tail = { Off = 13, Turn = -0.85, Foot = -6.5, Low = 50, Up = { -3.1, -1.45 }, Down = { 1, 2.2 } }, -- lengths from the ship to where it stands; radians off the line to her, so it stands in sight; its lowest joint
-	Coil = { Half = 10.5, Wide = 7, Rail = { 86, 75 }, High = { 5.2, 0.7 }, Up = { -3.2, -1.5 }, Down = { 3.3, 4.7 } }, -- two arches beside the hull: half their length, how far from her keel while they wait, half her own thickness where the first arch begins and how much less at the end of the second, how high before and then
+	Tail = { Off = 19, Turn = -0.5, Foot = -6.5, Low = 50, Up = { -3.1, -1.45 }, Down = { 1, 2.2 } }, -- lengths from the ship to where it stands; radians off the line to her, so it stands in sight; its lowest joint
+	Coil = { Half = 10.5, Wide = 7, Rail = { 106, 76 }, High = { 5.2, 0.7 }, Up = { -3.2, -1.5 }, Down = { 3.3, 4.7 } }, -- two arches beside the hull: half their length, how far from her keel while they wait, half her own thickness and a hand of water, where the first arch begins, and how much less at the end of the second: they stop at the planks, how high before and then
 }
 local LAND = { ahead = 33 - CFG.Root[1], left = -13 - CFG.Root[2] } -- where the head comes down, from the root
 -- what she may choose next: shape, how often, tilt of the head in degrees, how long she may stare (0 to 1)
@@ -549,9 +550,9 @@ local function tail(self: any, act: any, e: number)
 	q[first], r[first] = p, side
 	for i = first + 1, many do
 		local u = ((spine[i] + spine[i - 1]) * 0.5 - spine[first]) / long
-		local w = e - 0.2 * u
+		local w = e - 0.2 * (u - 0.46) -- the part over the ship lands at the told moment
 		local k = clamp((w + 0.78) / 0.78, 0, 1) ^ 2
-		local stand = 90 + 34 * u * u + 15 * u * soft(-1.3, -0.8, e) + (17 * (1 - soft(-1.9, -1.3, e)) + 2) * sin(2.6 * e - 3.4 * u)
+		local stand = 86 + 78 * u * u + 12 * u * soft(-1.3, -0.8, e) + (17 * (1 - soft(-1.9, -1.3, e)) + 2) * sin(2.6 * e - 3.4 * u)
 		local lie = 66 * (1 - soft(0, 0.28, u)) - 2 + 9 * exp(-3.2 * max(0, w)) * sin(8.5 * max(0, w) - 5 * u) * u - 20 * down * u
 		local a = (stand + (lie - stand) * k) * pi / 180
 		p += (g * cos(a) + UP * sin(a)) * (spine[i] - spine[i - 1])
@@ -567,7 +568,7 @@ local function coil(self: any, act: any, e: number)
 	local up, down = soft(C.Up[1], C.Up[2], e), soft(C.Down[1], C.Down[2], e)
 	local shut = clamp((e + 0.5) / 0.5, 0, 1) ^ 2
 	local pulse = e > 0 and (exp(-((e - 1.1) / 0.22) ^ 2) + exp(-((e - 2.2) / 0.22) ^ 2)) * (1 - down) or 0 -- she squeezes twice more
-	local apart = C.Wide + 0.9 * soft(-1, -0.6, e) + 2.5 * down + 1.3 * (e > 0 and soft(0.25, 0.8, e) or 0) - 1.3 * pulse
+	local apart = C.Wide + 0.9 * soft(-1, -0.6, e) + 2.5 * down + 0.7 * (e > 0 and soft(0.25, 0.8, e) or 0) - 0.7 * pulse
 	local high = C.High[1] + 0.9 * soft(-1, -0.6, e) + (C.High[2] - C.High[1] - 0.9) * shut + 0.9 * (e > 0 and soft(0.25, 0.8, e) or 0) - 0.9 * pulse
 	local low = -17 * (1 - up) - 17 * down
 	local last = 40
@@ -614,8 +615,8 @@ local function coil(self: any, act: any, e: number)
 		local d = q[max(i - 1, first)] - q[min(i + 1, many)]
 		local flat = sqrt(d.x * d.x + d.z * d.z)
 		r[i] = flat > 1 and create(-d.z / flat, 0, d.x / flat) or r[i - 1] or w
-		local lean = dot(act.place - q[i], r[i]) > 0 and -1 or 1 -- her crest bends in over the ship
-		r[i] = normalize(r[i] + UP * (lean * 0.38 * shut * (1 - down)))
+		local lean = dot(act.place - q[i], r[i]) > 0 and -1 or 1 -- her crest bends away from the rigging
+		r[i] = normalize(r[i] + UP * (lean * -0.16 * shut * (1 - down)))
 	end
 end
 
@@ -796,6 +797,11 @@ local function face(self: any, h: number)
 			self.glance = create(0, 0, 0)
 		end
 	end
+	local act = self.act
+	local ae = act and t - act.at or -99
+	if act and act.id == "tail" and act.foot then -- she turns to it first
+		look += (act.foot - look) * soft(act.told, act.told + 0.5, t) * (1 - soft(-1.5, -0.9, ae))
+	end
 	local to = look + self.glance - at
 	local toward = math.atan2(-to.x, -to.z) - self.heading[1] -- she looks past her neck by no more than it can bend
 	toward = self.heading[1] + clamp((toward + pi) % (2 * pi) - pi, -0.85, 0.85)
@@ -804,11 +810,9 @@ local function face(self: any, h: number)
 	local want = normalize(flat + UP * (down * 0.72 - 0.05 + 0.06 * wander(self.seed + 3, t * 0.5)))
 	local q = (self.mode == "stand" and 0.84 or self.mode == "rise" and 0.8 * soft(30, 2, self.slid) or 0) * (1 - soft(-0.75, -0.1, e))
 	want = normalize(tangent * (1 - q) + want * q)
-	local act = self.act
-	local ae = act and t - act.at or -99
 	if act and act.id == "bolt" then -- her face to the clouds, then down at the ship
 		local sky = soft(-2, -1.1, ae) * (1 - soft(-0.05, 0.22, ae))
-		want = normalize(want * (1 - sky) + (UP + flat * 0.25) * sky)
+		want = normalize(want * (1 - sky) + (UP * 0.72 + flat * 0.9) * sky)
 	end
 	local angle = dot(want, tangent)
 	if angle < 0.66 then -- a neck can only bend so far
@@ -834,7 +838,7 @@ local function face(self: any, h: number)
 		gape = e < -0.95 and gape + 6 * soft(-3, -1, e) or e < 0.05 and 56 or max(8, 56 - 320 * (e - 0.05))
 	elseif act then
 		if act.id == "bolt" then
-			gape = 14 + 40 * soft(-1.9, -1.1, ae) * (1 - soft(0.9, 2, ae)) - 30 * soft(-0.12, 0, ae) * (1 - soft(0.1, 0.3, ae))
+			gape = 14 + 44 * soft(-1.9, -1.1, ae) * (1 - soft(0.9, 2, ae)) - 30 * soft(-0.12, 0, ae) * (1 - soft(0.1, 0.3, ae))
 		elseif act.id == "coil" then
 			gape += 12 * soft(-1.5, -0.6, ae) * (1 - soft(2.6, 3.6, ae))
 		end
@@ -991,6 +995,12 @@ local function tick(self: any, h: number)
 	elseif self.mode == "stand" then
 		local act = self.act
 		if act then
+			if act.id == "tail" then -- and her shoulders with her head
+				local off = act.to
+				self.turnOff = 0.5 * soft(act.told, act.told + 0.7, t) * (1 - soft(act.at - 1.5, act.at - 0.7, t))
+				act.foot = act.foot or act.place - create(off.x * cos(HIND.Tail.Turn) - off.z * sin(HIND.Tail.Turn), 0, off.z * cos(HIND.Tail.Turn) + off.x * sin(HIND.Tail.Turn)) * (HIND.Tail.Off * U)
+				self.poseAt = act.told - 3
+			end
 			if act.def.first then
 				local back = act.at + act.def.over
 				self.deep = HIND.Deep * soft(act.told, act.told + HIND.Under, t) * (1 - soft(back - 2.5, back, t))
@@ -1189,8 +1199,44 @@ end
 -- where she last broke the sea and how hard, what still runs off her neck, and the moment of her last blow
 function Living.water(self: any): (V, number, V, number, number)
 	local u = self.clock - self.splashAt
+	local act, hind = self.act, self.act and self.act.def.first and away(self.act, self.clock) or 0
+	if hind >= 1 then -- it runs in sheets off what stands over the ship
+		local e = self.clock - act.at
+		local i = act.id == "tail" and 48 or e % 0.5 < 0.25 and 39 or 45 -- one arch and the other in turn
+		local p = self.p[i]
+		return self.splash, u < 2.6 and max(1 - soft(0.2, 1, u), 0.4 * (1 - soft(1.2, 2.5, u))) or 0, p, p.y > 0 and 1 - soft(0, 2.5, e) or 0, self.struck
+	end
 	local wet = self.mode ~= "swim" and 1 - soft(1.5, 9, self.clock - self.upSince) or 0
 	return self.splash, u < 2.6 and max(1 - soft(0.2, 1, u), 0.4 * (1 - soft(1.2, 2.5, u))) or 0, self.p[9], self.p[9].y > 0 and wet or 0, self.struck
+end
+
+-- The pale lines on her throat side: they wake at the water, run up to her throat while she calls, and go out after the blow.
+-- Fills `line` with { place, brightness } from her throat down and gives back how many, and how brightly the lightning lights her (0 to 1).
+function Living.sparks(self: any, line: { { any } }): (number, number)
+	local act = self.act
+	if not act or act.id ~= "bolt" or self.bare then
+		return 0, 0
+	end
+	local e = self.clock - act.at
+	local last = 2
+	while last < 30 and self.p[last].y > 0 do
+		last += 1
+	end
+	local front = last - (last - 3) * soft(-1.35, -0.55, e) ^ 0.8
+	local out = 1 - soft(0.12, 0.7, e)
+	local n = 0
+	for i = 3, last do
+		for s = 1, 2 do
+			n += 1
+			local o = line[n] or {}
+			line[n] = o
+			local k = hash(i * 3.1 + s * 7.7)
+			local p = self.p[i] + (self.p[i + 1] - self.p[i]) * (s == 1 and 0 or 0.5)
+			o[1] = p - self.u[i] * (148 - i) + self.r[i] * (((i + s) % 2 == 0 and 11 or -11) + 92 * (k - 0.5))
+			o[2] = clamp(i + 0.5 * s - front, 0, 1) * out * (0.72 + 0.28 * sin(self.clock * (31 + 9 * k) + 11 * k)) * (e > -1.4 and 1 or 0)
+		end
+	end
+	return n, e >= 0 and exp(-e / 0.16) or 0
 end
 
 -- what strikes: the head and the first lengths of the neck, as they are now

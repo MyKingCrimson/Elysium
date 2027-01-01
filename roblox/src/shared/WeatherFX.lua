@@ -303,9 +303,10 @@ local function playOnce(key, delay)
 	end)
 end
 
-local function bolt(groundPos, seed)
+local function bolt(groundPos, seed, high) -- high: from a cloud farther up than usual (a leviathan calls it), thicker to match
+	local tall = (high or CFG.BoltHeight) / CFG.BoltHeight
 	local r = Random.new(seed)
-	local top = groundPos + Vector3.new(r:NextNumber(-80, 80), CFG.BoltHeight, r:NextNumber(-80, 80))
+	local top = groundPos + Vector3.new(r:NextNumber(-80, 80), high or CFG.BoltHeight, r:NextNumber(-80, 80))
 	local segs = 14
 	local parts = {}
 	local prev = top
@@ -313,10 +314,10 @@ local function bolt(groundPos, seed)
 		local k = i / segs
 		local target = top:Lerp(groundPos, k)
 		if i < segs then
-			target += Vector3.new(r:NextNumber(-1, 1), 0, r:NextNumber(-1, 1)) * 40 * (1 - k * 0.6)
+			target += Vector3.new(r:NextNumber(-1, 1), 0, r:NextNumber(-1, 1)) * 40 * tall * (1 - k * 0.6)
 		end
 		local len = (target - prev).Magnitude
-		local p = newPart("Bolt", Vector3.new(2.2, 2.2, len), Theme.Sky.Lightning.Bolt, 0)
+		local p = newPart("Bolt", Vector3.new(2.2 * tall, 2.2 * tall, len), Theme.Sky.Lightning.Bolt, 0)
 		p.Material = Enum.Material.Neon
 		p.CFrame = CFrame.lookAt((prev + target) / 2, target)
 		p.Parent = folder
@@ -339,7 +340,7 @@ local function bolt(groundPos, seed)
 	end)
 end
 
-local function onLightning(pos, seed)
+local function onLightning(pos, seed, high)
 	local cam = cameraPos()
 	local flat = Vector3.new(pos.X - cam.X, 0, pos.Z - cam.Z).Magnitude
 	if flat > CFG.FlashRange then return end
@@ -348,7 +349,7 @@ local function onLightning(pos, seed)
 	task.delay(0.12, function() Sky.flash(strength * 0.6) end)
 	if flat < CFG.BoltRange then
 		local hit = workspace:Raycast(Vector3.new(pos.X, cam.Y + 1500, pos.Z), Vector3.new(0, -4000, 0), rayParams)
-		bolt(hit and hit.Position or Vector3.new(pos.X, cam.Y - 20, pos.Z), seed)
+		bolt(hit and hit.Position or Vector3.new(pos.X, cam.Y - 20, pos.Z), seed, high)
 	end
 	local dist = (pos - cam).Magnitude
 	playOnce("Thunder", dist / CFG.SoundSpeed)

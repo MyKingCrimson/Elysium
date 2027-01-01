@@ -577,9 +577,30 @@ local function touch(self: Hunt)
 			hitBody(self, c, who, share, splash)
 		end
 	end
+	if c.def.id == "coil" and coils(self) then -- held: she squeezes again
+		self.grip = { at = c.at, hit = c.hit, b = b, n = 1 }
+	end
 	self.contact = nil
 	if ctx.shapes then
 		ctx.shapes({}, still)
+	end
+end
+
+-- each squeeze heels the ship over to the other side; she drops when the swell under her goes
+local function squeeze(self: Hunt)
+	local g = self.grip
+	local beat = g and Config.Living.Squeeze[g.n]
+	if not beat or self.t < g.at + beat[1] then
+		return
+	end
+	g.n += 1
+	for id in g.hit do
+		if type(id) == "number" then
+			self.ctx.push(id, cos(g.b.yaw) * beat[2], math.abs(beat[2]) * 0.3, -sin(g.b.yaw) * beat[2])
+		end
+	end
+	if not Config.Living.Squeeze[g.n] then
+		self.grip = nil
 	end
 end
 
@@ -826,6 +847,7 @@ function Hunt.step(self: Hunt, t: number)
 			else
 				fight(self, prey, dt)
 				touch(self)
+				squeeze(self)
 			end
 		end
 	end

@@ -39,11 +39,12 @@ local SHAPE = {
 	Beat = 0.2, Ease = 1.6, -- seconds between two looks at what is out of the water; and how fast a piece follows, so nothing jumps
 	Mist = { size = Vector3.new(420, 20, 420), rate = 9, life = NumberRange.new(5, 8), wide = 210, thick = 0.74 }, -- lies round her foot from afar
 }
+local SPARK = { Colour = Color3.fromRGB(196, 212, 255), Thick = 7, Seen = 4500, Lit = Color3.fromRGB(150, 168, 210), Most = 0.5 } -- the lines that light up on a body before she throws lightning, and how much it lights her
 local SMOKE = "rbxasset://textures/particles/smoke_main.dds" -- the engine's own soft puff
 local ASIDE = CFrame.new(0, 30000, 0) -- where a piece waits that nobody can see (up, because the engine destroys what falls too deep)
 
 type Bend = { bone: Bone, n: number, turn: CFrame }
-type Piece = { part: MeshPart, seat: CFrame, bends: { Bend }, track: number, detail: string, glow: boolean, tint: Highlight, share: number, want: number, most: number, new: boolean }
+type Piece = { part: MeshPart, seat: CFrame, bends: { Bend }, track: number, detail: string, glow: boolean, tint: Highlight, share: number, want: number, most: number, new: boolean, dark: Color3? }
 type Body = { id: number, kind: string, clip: any, director: any, pieces: { Piece }, poses: { { number } }, from: { { number } }, shown: string, due: number, folder: Folder, was: Vector3?, speed: number, living: boolean, over: boolean?, throat: { part: BasePart, n: number, at: CFrame }?, water: { [string]: { part: BasePart, emitter: ParticleEmitter } }?, mist: { part: BasePart, emitter: ParticleEmitter }?, looked: number, tinted: number, struck: number?, lamps: { part: MeshPart, colour: Color3, lights: { [string]: PointLight } }? }
 
 local Body = {}
@@ -270,6 +271,52 @@ local function pour(body: Body, t: number, far: number)
 	end
 end
 
+local spare: { BasePart } = {}
+-- lightning that crawls up her skin: thin bright pieces between one point of her line and the next
+local function crackle(body: Body, t: number, far: number)
+	if not body.director.sparks then
+		return
+	end
+	local b = body :: any
+	b.line, b.arcs = b.line or {}, b.arcs or {}
+	local n, lit = body.director:sparks(b.line)
+	n = far < SPARK.Seen and n or 0
+	for i = 2, n do
+		local a, c, k = b.line[i - 1][1], b.line[i][1], b.line[i][2]
+		local p = b.arcs[i - 1]
+		if not p then
+			p = table.remove(spare) or Instance.new("Part")
+			p.Name, p.Material, p.Color = "Spark", Enum.Material.Neon, SPARK.Colour
+			p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, false, false, false, false
+			p.Parent = body.folder
+			b.arcs[i - 1] = p
+		end
+		local sea = Sea.level(a.x, a.z, t)
+		local from, to = Vector3.new(a.x, a.y + sea, a.z), Vector3.new(c.x, c.y + sea, c.z)
+		p.Transparency = 1 - k
+		p.Size = Vector3.new(SPARK.Thick * (0.4 + 0.6 * k), SPARK.Thick * (0.4 + 0.6 * k), (to - from).Magnitude + 3)
+		p.CFrame = CFrame.lookAt((from + to) / 2, to)
+	end
+	for i = #b.arcs, math.max(n, 1), -1 do
+		local p = table.remove(b.arcs)
+		p.Parent = nil
+		table.insert(spare, p)
+	end
+	if lit > 0.02 or b.lit then -- for a moment the bolt shows all of her
+		b.lit = lit > 0.02
+		for _, p in body.pieces do
+			if not p.glow and p.part.Parent then
+				p.dark = p.dark or p.tint.FillColor
+				p.tint.FillColor = (p.dark :: Color3):Lerp(SPARK.Lit, lit)
+				if lit > 0.02 then
+					p.tint.Enabled = true
+					p.tint.FillTransparency = math.min(p.tint.FillTransparency, 1 - SPARK.Most * lit)
+				end
+			end
+		end
+	end
+end
+
 local function drop(id: number)
 	local body = live[id]
 	if not body then
@@ -428,6 +475,7 @@ local function draw(body: Body, t: number, dt: number, eye: Vector3)
 	showOnly(body, detailAt(body, far))
 	pour(body, t, far)
 	outline(body, t, far)
+	crackle(body, t, far)
 	local lamps = body.lamps
 	if lamps then
 		local most = 0
