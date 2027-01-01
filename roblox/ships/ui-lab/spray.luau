@@ -32,7 +32,7 @@ rawset(asset, "CreateEditableImage", function(_, o)
 	end, Destroy = function() images -= 1 end }
 end)
 Content = { fromObject = function(o) return o end }
-MODS.SeaFixed = function() return { finish = function(m) return m, Instance.new("MeshPart") end } end
+MODS.SeaFixed = function() return { new = function() return game:GetService("AssetService"):CreateEditableMesh() end, finish = function(m) return m, Instance.new("MeshPart") end } end
 local me = game:GetService("Players").LocalPlayer
 local scripts = me:FindFirstChild("PlayerScripts") or Instance.new("Folder", me) scripts.Name = "PlayerScripts"
 local module = Instance.new("ModuleScript", scripts) module.Name = "SeaFixed"

@@ -566,6 +566,7 @@ ShipConfig.Flow = {
 ShipConfig.Water = {
 	Ships = { [0] = 1, 1, 2, 3 }, Range = 620, Others = 1, -- how many hulls by quality, from how near; every hull but the nearest gets at most this quality
 	Every = 1 / 30, Still = 1 / 15, Aside = 1 / 20, Afar = 1 / 10, Far = 220, -- how often the water is worked out: round the nearest ship, when she lies still, round the others, and round those farther than so many studs
+	Again = 45, -- seconds until a hull whose meshes found no room is tried again
 	Builds = 200, -- corners or faces a frame while a hull's meshes are made
 	Rests = 2, -- studs a second: slower than this, and throwing nothing, she lies still
 	Paints = 0.0012, -- seconds a frame for the pictures, until they are done (once a session)

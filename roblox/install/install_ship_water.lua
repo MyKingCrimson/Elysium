@@ -36,6 +36,7 @@ ShipConfig.Flow = {
 ]=], [=[
 	Ships = { [0] = 1, 1, 2, 3 }, Range = 620, Others = 1, -- how many hulls by quality, from how near; every hull but the nearest gets at most this quality
 	Every = 1 / 30, Still = 1 / 15, Aside = 1 / 20, Afar = 1 / 10, Far = 220, -- how often the water is worked out: round the nearest ship, when she lies still, round the others, and round those farther than so many studs
+	Again = 45, -- seconds until a hull whose meshes found no room is tried again
 	Builds = 200, -- corners or faces a frame while a hull's meshes are made
 	Rests = 2, -- studs a second: slower than this, and throwing nothing, she lies still
 	Paints = 0.0012, -- seconds a frame for the pictures, until they are done (once a session)
@@ -587,6 +588,7 @@ local drawn: { [any]: Drawn } = {}
 local folder: Folder?
 local askAt = 0 -- when to look again for what is missing
 local finish: any -- the sea's own finish(mesh, ids); without it (an old sea) nothing is drawn here and ShipView's plain burst stays
+local fresh: any -- the sea's own way to a new mesh, where it has one: meshes take turns, so that the water itself never goes short
 local render: any -- the sea's SeaRender: how the water is drawn
 local pictures: { [string]: EditableImage } = {}
 local painting: { name: string, out: buffer, row: number }?
@@ -609,7 +611,8 @@ local function ready(): boolean
 	if not sea.at then
 		return false
 	end
-	render, finish = sea, (require(module) :: any).finish
+	local maker = require(module) :: any
+	render, finish, fresh = sea, maker.finish, maker.new
 	return true
 end
 
@@ -650,7 +653,12 @@ local function paintAll(): boolean
 end
 
 local function skin(name: string, corners: number, faces: { { number } }, reach: number, turns: boolean, image: EditableImage?): Skin?
-	local mesh = AssetService:CreateEditableMesh()
+	local mesh: EditableMesh? = nil
+	if fresh then
+		mesh = fresh()
+	else
+		mesh = AssetService:CreateEditableMesh()
+	end
 	if not mesh then
 		return nil -- the device's memory for editable meshes is spent
 	end
@@ -865,6 +873,11 @@ local function begin(ship: any, level: number): Drawn
 		d.busy = false
 		if not ok then
 			warn("ShipSpray: no water round " .. ship.hull .. ":", why)
+			task.delay(C.Again, function() -- the device may have room for it by then
+				if drawn[ship] == d then
+					drawn[ship] = nil
+				end
+			end)
 		end
 		if d.dead or not ok then
 			free(d)
