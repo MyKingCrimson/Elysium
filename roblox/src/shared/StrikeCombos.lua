@@ -16,6 +16,7 @@ local StrikeForce = require((script.Parent :: Instance):WaitForChild("StrikeForc
 local StrikeCorruption = require((script.Parent :: Instance):WaitForChild("StrikeCorruption")) :: any
 local StrikeAsh = require((script.Parent :: Instance):WaitForChild("StrikeAsh")) :: any
 local StrikePlain = require((script.Parent :: Instance):WaitForChild("StrikePlain")) :: any
+local StrikeCritical = require((script.Parent :: Instance):WaitForChild("StrikeCritical")) :: any
 local StrikeStorm = require((script.Parent :: Instance):WaitForChild("StrikeStorm")) :: any
 
 local UP = Vector3.yAxis
@@ -25,7 +26,7 @@ local ALONG, ACROSS = 9, 5 -- joints of the sea sheet (models/strikefx/sea_sheet
 
 local StrikeCombos = {}
 
-type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean }
+type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean, away: Vector3? }
 
 local kit: any
 local touchModule: any = nil
@@ -1236,6 +1237,7 @@ function StrikeCombos.install(lent: any, elements: { [string]: any })
 	StrikeAsh.install(lent, helpers)
 	StrikeCorruption.install(lent, helpers)
 	StrikePlain.install(lent, helpers)
+	StrikeCritical.install(lent)
 	elements.PlainHeavy = StrikePlain.element
 	elements.CorruptHeavy = StrikeCorruption.element
 	elements.ForceHeavy, elements.AshHeavy = StrikeForce.element, StrikeAsh.element
@@ -1271,6 +1273,7 @@ function StrikeCombos.stop()
 	StrikeAsh.stop()
 	StrikeCorruption.stop()
 	StrikePlain.stop()
+	StrikeCritical.stop()
 	StrikeHeavy.stop()
 	if stonePool then stonePool:destroy() end
 	stonePool = nil

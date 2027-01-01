@@ -114,6 +114,34 @@ local READS = { Sight = 1.3, Near = 0.6, Soft = 0.8, Weapon = { 0, 0.35, 0.7, 1,
 local BigFrom = 0.75 -- strength from which a hit is a power move (heavy, skill, finisher): the school shows its last act
 
 return {
+	-- What a weapon's critical hit adds (owner, Dec 30: every weapon its own style and critical). StrikeCritical draws it, in the colours of the school in hand.
+	critical = {
+		LastFrom = { Greatsword = 43, Longsword = 38, Mace = 38, Bo = 36, Sabre = 28, Dagger = 11 }, -- criticals of two blows: the frame (weapon styles, skill.windows) from which a hit is the last one. Before it the school answers as to a light hit
+		First = 0.5, -- strength of a first blow
+		Tell = { Before = 0.34, Time = 0.26, Most = { [0] = 1, 2, 4, 6 }, Long = 0.5, Wide = 0.6, Tail = 0.8, Emission = { 0.35, 0.6 }, Z = 0.8, Glint = { From = 0.6, Long = 1.1, Wide = 0.34, For = 0.1 } }, -- seconds before the blow starts to move, and up the blade; blades at once; its length as a share of the blade; Glint: at the point, when it gets there, half its length and seconds
+		Breath = {
+			Most = { [0] = 1, 2, 3, 4 }, Holds = { 0.06, 0.14 }, Leaves = 0.16, Shoots = 0.034, -- the blow's own hit-stop, within these seconds
+			Long = 4.1, Wide = 0.85, Closes = 0.35, Form = { point = 0.8, thin = 0.65, blunt = 1.5 }, Shade = 3.2, Dark = 0.35, Z = 1.9,
+			Drawn = { Count = { [0] = 0, 4, 7, 10 }, Fan = 105, High = { -0.25, 0.9 }, Far = { 3, 5 }, Wide = 0.34 }, -- degrees to both sides of straight behind them
+			Still = 0.7, -- how dark the one who is struck stands in it
+			Night = { Theme.Color.Bg, 0.8 }, -- a silhouette keeps its own colour in the dark, so at night it goes this far towards black
+			Passed = 0.35, -- below this much of the first direction the striker counts as having run past
+			Screen = { From = 1, Near = 35, Far = 70, Dark = { -0.06, 0.04, -0.5 }, DarkNight = { -0.03, 0.06, -0.4 }, Hard = { 0, 0, 0 }, HardNight = { 0, 0, 0 }, After = { 0, 0, 0 }, Tint = WHITE }, In = 0.03, Out = 0.12, -- the picture goes quiet for the two who fight
+		},
+		Looks = { -- by a row's Name
+			Plain = { Tint = S.Cut, Shade = SOOT, Emission = 0.2 },
+			Fire = { Tint = S.FireCore, Shade = S.Soil:Lerp(Theme.Color.Bg, 0.75), Emission = 0.6 },
+			Storm = { Tint = S.StormCore, Shade = DEEP, Emission = 0.6 },
+			Sea = { Tint = S.SeaFoam, Shade = S.SeaDeep, Emission = 0.2 },
+			Holy = { Tint = S.HolyCore, Shade = S.Soil:Lerp(Theme.Color.Bg, 0.45), Emission = 0.6 },
+			Blood = { Tint = S.BloodEdge, Shade = S.Blood, Emission = 0 },
+			Nature = { Tint = S.Petal, Shade = S.Leaf:Lerp(Theme.Color.Bg, 0.72), Emission = 0.1 },
+			Death = { Tint = S.DeathPale, Shade = S.DeathDark, Emission = 0.3 },
+			Force = { Tint = S.Force, Shade = S.ForceDeep, Emission = 0 },
+			Ash = { Tint = S.AshPale, Shade = S.AshDark, Emission = 0 },
+			Corruption = { Tint = S.Wish, Shade = S.WishHollow, Emission = 0 },
+		},
+	},
 	fire = {
 		Name = "Fire", Element = "FireHunger", OwnHit = true, NoSparks = true, NoDust = true, BigFrom = BigFrom,
 		Needs = { "FireStrikeLickA", "FireStrikeLickB", "FireStrikeGround" }, -- not uploaded = the older look of this school is drawn
@@ -2081,7 +2109,7 @@ table.insert(NEW, { path = 'ReplicatedStorage.StrikeFire', class = 'ModuleScript
 local UP = Vector3.yAxis
 local FLAT = Vector3.new(1, 0, 1)
 
-type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean }
+type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean, away: Vector3? }
 type Blade = { a0: Attachment, a1: Attachment, long: number, untilT: number, heat: number, want: number, most: number, next: number, still: boolean }
 type Mark = { target: Model, hits: number, last: number, foot: Vector3, normal: Vector3, dry: number, holes: number, touch: any, over: boolean, spent: boolean }
 
@@ -2303,7 +2331,7 @@ end
 ---------------------------------------------------------------------------
 local function awayFrom(info: HitInfo, root: BasePart): Vector3
 	local from = if info.attacker then kit.rootOf(info.attacker) else nil
-	return unit((if from then root.Position - from.Position else info.blow) * FLAT, Vector3.xAxis)
+	return unit((info.away or if from then root.Position - from.Position else info.blow) * FLAT, Vector3.xAxis)
 end
 
 -- A blow drives the flames through them: a spray of tongues that leaves on the far side.
@@ -2519,7 +2547,7 @@ table.insert(NEW, { path = 'ReplicatedStorage.StrikeSea', class = 'ModuleScript'
 local UP = Vector3.yAxis
 local FLAT = Vector3.new(1, 0, 1)
 
-type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean }
+type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean, away: Vector3? }
 type Mark = { target: Model, root: BasePart, hits: number, last: number, busy: number, over: boolean }
 
 local StrikeHeavy = require((script.Parent :: Instance):WaitForChild("StrikeHeavy")) :: any
@@ -2803,7 +2831,7 @@ StrikeSea.element = {
 		if not root then return end
 		local now = os.clock()
 		local from = if info.attacker then kit.rootOf(info.attacker) else nil
-		local away = unit((if from then root.Position - from.Position else info.blow) * FLAT, Vector3.xAxis)
+		local away = unit((info.away or if from then root.Position - from.Position else info.blow) * FLAT, Vector3.xAxis)
 		local big = help.isBig(row, info)
 		local m = marks[info.target]
 		if not m or m.over then
@@ -2873,7 +2901,7 @@ table.insert(NEW, { path = 'ReplicatedStorage.StrikeHoly', class = 'ModuleScript
 local UP = Vector3.yAxis
 local FLAT = Vector3.new(1, 0, 1)
 
-type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean }
+type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean, away: Vector3? }
 type Chain = { hold: any, links: { any }, born: number, side: Vector3, shut: boolean, broken: boolean, at: Vector3 }
 type Mark = { target: Model, root: BasePart, chains: { Chain }, hits: number, last: number, foot: Vector3, normal: Vector3, away: Vector3, falls: number?, glow: number, gone: boolean, touch: any, attacker: Model?, free: number, lean: number, reads: (p: Vector3) -> number }
 
@@ -3114,7 +3142,7 @@ StrikeHoly.element = {
 		local now = os.clock()
 		local foot, normal = help.groundUnder(root.Position, if info.attacker then { info.target, info.attacker } else { info.target })
 		local from = if info.attacker then kit.rootOf(info.attacker) else nil
-		local away = unit((if from then root.Position - from.Position else info.blow) * FLAT, Vector3.xAxis)
+		local away = unit((info.away or if from then root.Position - from.Position else info.blow) * FLAT, Vector3.xAxis)
 		local big = help.isBig(row, info)
 		local D, F = row.Doom, row.Fall
 		local m = marks[info.target]
@@ -3453,7 +3481,7 @@ table.insert(NEW, { path = 'ReplicatedStorage.StrikeNature', class = 'ModuleScri
 local UP = Vector3.yAxis
 local FLAT = Vector3.new(1, 0, 1)
 
-type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean }
+type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean, away: Vector3? }
 type Mark = { target: Model, root: BasePart, foot: Vector3, away: Vector3, row: any, hits: number, last: number, burst: number?, over: boolean, winds: number, alive: number }
 type Shape = (t: number) -> (((k: number) -> Vector3)?, number, number, ((k: number) -> number)?) -- where it runs (k = 0 to 1 along it), its width, studs its petals have flown, how clear it is; nil = over
 
@@ -3659,7 +3687,7 @@ StrikeNature.element = {
 		local now = os.clock()
 		local q = kit.host.level()
 		local from = if info.attacker then kit.rootOf(info.attacker) else nil
-		local away = unit((if from then root.Position - from.Position else info.blow) * FLAT, Vector3.xAxis)
+		local away = unit((info.away or if from then root.Position - from.Position else info.blow) * FLAT, Vector3.xAxis)
 		local big = help.isBig(row, info)
 		local m = marks[info.target]
 		if m and (m.burst or m.over) then m = nil :: any end
@@ -3752,7 +3780,7 @@ local UP = Vector3.yAxis
 local FLAT = Vector3.new(1, 0, 1)
 local WHITE = Color3.new(1, 1, 1)
 
-type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean }
+type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean, away: Vector3? }
 type Rot = { limb: BasePart, link: any, born: number, start: number }
 type Bound = { link: any, way: Vector3, through: Vector3, level: Vector3, born: number, run: number }
 type Mark = { target: Model, root: BasePart, away: Vector3, course: Vector3, behind: number, bounds: { Bound }, hits: number, last: number, weight: number, rots: { Rot }, ends: number?, share: number, over: boolean }
@@ -4107,7 +4135,7 @@ StrikeDeath.element = {
 		local now = os.clock()
 		local q = kit.host.level()
 		local from = if info.attacker then kit.rootOf(info.attacker) else nil
-		local away = unit((if from then root.Position - from.Position else info.blow) * FLAT, Vector3.xAxis)
+		local away = unit((info.away or if from then root.Position - from.Position else info.blow) * FLAT, Vector3.xAxis)
 		local big = help.isBig(row, info)
 		local m = marks[info.target]
 		if m and m.ends then
@@ -4178,7 +4206,7 @@ table.insert(NEW, { path = 'ReplicatedStorage.StrikeForce', class = 'ModuleScrip
 local UP = Vector3.yAxis
 local MAX_DT = 0.05
 
-type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean }
+type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean, away: Vector3? }
 type Block = { part: Part, home: CFrame, high: number, late: number }
 type Stone = { part: Part, at: Vector3, from: Vector3, along: number, out: number, turn: number, rises: number, seat: CFrame, home: boolean, loud: boolean, loose: boolean, lies: boolean, told: boolean, turned: number, spin: Vector3, born: number, speed: Vector3 }
 type Load = { body: Model, hits: number, last: number, stones: { Stone }, slam: { at: Vector3, away: Vector3, when: number, broken: boolean }?, drops: number?, foot: Vector3, normal: Vector3, away: Vector3 }
@@ -4554,7 +4582,7 @@ StrikeForce.element = {
 		local now = os.clock()
 		local big = help.isBig(row, info)
 		local from = if info.attacker then kit.rootOf(info.attacker) else nil
-		local away = unit((if from then root.Position - from.Position else info.blow) * Vector3.new(1, 0, 1), Vector3.xAxis)
+		local away = unit((info.away or if from then root.Position - from.Position else info.blow) * Vector3.new(1, 0, 1), Vector3.xAxis)
 		local m = marks[info.target]
 		if m and (m.over or m.fallen or ((root.Position - m.foot) * Vector3.new(1, 0, 1)).Magnitude > row.Rejoin) then m = nil :: any end
 		if not m then
@@ -4628,7 +4656,7 @@ local FLAT = Vector3.new(1, 0, 1)
 local WHITE = Color3.new(1, 1, 1)
 local AWAY = CFrame.new(0, -500, 0)
 
-type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean }
+type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean, away: Vector3? }
 type Line = { limb: BasePart, link: any }
 type Twin = { model: Model, parts: { BasePart }, source: { BasePart }, whole: boolean, at: Vector3, record: { { CFrame } }, struck: number, shown: number, colour: number, lines: { Line } }
 type Stand = { cut: any, twin: Twin?, foe: Vector3, aside: number? } -- where the struck one stood; degrees round them that it steps aside
@@ -5455,7 +5483,7 @@ StrikeCorruption.element = {
 		local now = os.clock()
 		local q = kit.host.level()
 		local from = if info.attacker then kit.rootOf(info.attacker) else nil
-		local away = unit((if from then root.Position - from.Position else info.blow) * FLAT, Vector3.xAxis)
+		local away = unit((info.away or if from then root.Position - from.Position else info.blow) * FLAT, Vector3.xAxis)
 		local m = marks[info.target]
 		if m and m.ends then
 			if now < m.ends + row.Lines.Stays then return end -- a wish is being granted already
@@ -5542,7 +5570,7 @@ table.insert(NEW, { path = 'ReplicatedStorage.StrikeAsh', class = 'ModuleScript'
 local UP = Vector3.yAxis
 local FLAT = Vector3.new(1, 0, 1)
 
-type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean }
+type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean, away: Vector3? }
 type Mark = { target: Model, foot: Vector3, normal: Vector3, away: Vector3, hits: number, last: number, size: number, want: number, grey: number, sad: number, share: number, colours: { Color3 }, over: boolean, drained: boolean, calm: () -> number, seen: (p: Vector3) -> number, sink: (p: Vector3) -> Vector3 }
 
 local StrikeHeavy = require((script.Parent :: Instance):WaitForChild("StrikeHeavy")) :: any
@@ -5757,7 +5785,7 @@ StrikeAsh.element = {
 		local now = os.clock()
 		local q = kit.host.level()
 		local from = if info.attacker then kit.rootOf(info.attacker) else nil
-		local away = unit((if from then root.Position - from.Position else info.blow) * FLAT, Vector3.xAxis)
+		local away = unit((info.away or if from then root.Position - from.Position else info.blow) * FLAT, Vector3.xAxis)
 		local big = help.isBig(row, info)
 		local m = marks[info.target]
 		if m and (m.over or m.drained or ((root.Position - m.foot) * FLAT).Magnitude > row.Rejoin) then
@@ -5828,7 +5856,7 @@ table.insert(NEW, { path = 'ReplicatedStorage.StrikePlain', class = 'ModuleScrip
 
 local UP = Vector3.yAxis
 
-type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean }
+type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean, away: Vector3? }
 
 local StrikeHeavy = require((script.Parent :: Instance):WaitForChild("StrikeHeavy")) :: any
 local lerp, unit, aside, between = StrikeHeavy.lerp, StrikeHeavy.unit, StrikeHeavy.aside, StrikeHeavy.between
@@ -5949,7 +5977,7 @@ StrikePlain.element = {
 		local ignore: { Instance } = if info.attacker then { info.target, info.attacker } else { info.target }
 		local foot, _, soft = help.groundUnder(root.Position, ignore)
 		local striker = if info.attacker then kit.rootOf(info.attacker) else nil
-		local away = unit((if striker then root.Position - striker.Position else info.blow) * Vector3.new(1, 0, 1), info.blow)
+		local away = unit((info.away or if striker then root.Position - striker.Position else info.blow) * Vector3.new(1, 0, 1), info.blow)
 		if kit.host.level() >= row.Flight.From then fly(row, root.Position + away * 0.9 + UP * 0.3, unit(along - away * along:Dot(away), aside(away)), away, size, if soft then foot + away * 0.9 else nil) end
 		sprinkle(row, "Dust", foot, if big then 7 else 3, if big then 1.4 else 0.7, 0.7, if big then 1.3 else 0.8)
 		if soft then sprinkle(row, "Grass", foot, if big then 9 else 5, if big then 1.8 else 1, 1.6, if big then 1.2 else 1) end
@@ -5971,6 +5999,200 @@ end
 
 return StrikePlain
 ]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.StrikeCritical', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: what a weapon's critical hit adds to its school's strike (client). Before it: a gleam runs up the blade while it is held, to its point as the blow starts. On the last blow: a breath is held for as long as the blow stands still, one line right through them and what is near drawn into it, and only then the school's ending breaks out.
+-- Dependencies: StrikeHeavy (the pieces all heavy strikes share); StrikeSchools lends its beams and loop (through StrikeCombos.install) and asks for both; numbers in StrikeComboData.critical.
+-- Public: blowOf(weapon, info), still(row), tell(attacker, row, startup), breathe(row, info, form, size, seconds, release), install(kit), stats(), stop(). Looks only: what a critical does is the server's.
+
+local UP = Vector3.yAxis
+local parent = script.Parent :: Instance
+local StrikeHeavy = require(parent:WaitForChild("StrikeHeavy")) :: any
+local C = (require(parent:WaitForChild("StrikeComboData")) :: any).critical
+local lerp, unit, aside, between = StrikeHeavy.lerp, StrikeHeavy.unit, StrikeHeavy.aside, StrikeHeavy.between
+
+type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean, away: Vector3? }
+
+local StrikeCritical = {}
+local kit: any
+local alive = { tells = 0, breaths = 0 }
+
+local function smooth(x: number): number
+	x = math.clamp(x, 0, 1)
+	return x * x * (3 - 2 * x)
+end
+
+local function lay(link: any, a: Vector3, b: Vector3, wide0: number, wide1: number, alpha: NumberSequence)
+	local way = unit(b - a, UP)
+	link.a0.WorldCFrame, link.a1.WorldCFrame = CFrame.fromMatrix(a, way, aside(way)), CFrame.fromMatrix(b, way, aside(way))
+	link.beam.Width0, link.beam.Width1 = wide0, wide1
+	link.beam.Transparency = alpha
+	link.beam.Enabled = true
+end
+
+-- Which blow of a critical this hit was: "first" when another one of the same critical is still to come, "last", or nil for any other hit.
+function StrikeCritical.blowOf(weapon: any, info: any): string?
+	if type(info) ~= "table" or info.kind ~= "skill" then return nil end
+	local last = type(weapon) == "string" and C.LastFrom[weapon]
+	return if last and type(info.frame) == "number" and info.frame < last then "first" else "last"
+end
+
+-- The gleam lies on the blade itself, so nothing hangs before it; it tells both of them when the blow comes.
+function StrikeCritical.tell(attacker: Model, row: any, startup: number)
+	local T = C.Tell
+	local most = T.Most[kit.host.level()]
+	local tip, base = attacker:FindFirstChild("TrailTip", true), attacker:FindFirstChild("TrailBase", true)
+	if alive.tells >= most or not tip or not base or not tip:IsA("Attachment") or not base:IsA("Attachment") then return end
+	local looks = C.Looks[row and row.Name or "Plain"] or C.Looks.Plain
+	local link = kit.takeLink(kit.image("PlainLine"), looks.Tint, if kit.isNight() then T.Emission[2] else T.Emission[1], T.Z, 1)
+	local glint = kit.takeLink(kit.image("StrikeGlow"), looks.Tint, if kit.isNight() then T.Emission[2] else T.Emission[1], T.Z, 1)
+	local t0 = os.clock() + math.max(0, startup - T.Before)
+	alive.tells += 1
+	kit.host.run({
+		step = function(now: number): boolean
+			local t = now - t0
+			if t < 0 then return attacker.Parent ~= nil end
+			local u = t / T.Time
+			if t >= T.Time + T.Glint.For or not attacker.Parent then return false end
+			local a, b = (base :: Attachment).WorldPosition, (tip :: Attachment).WorldPosition
+			local flare = (t - T.Time * T.Glint.From) / (T.Time * (1 - T.Glint.From) + T.Glint.For)
+			if flare > 0 then
+				local k = math.sin(math.pi * math.min(1, flare))
+				local camera = workspace.CurrentCamera
+				local look = if camera then unit(b - camera.CFrame.Position, UP) else UP
+				local side = unit((b - a):Cross(look), UP) * (T.Glint.Long * k)
+				lay(glint, b - side, b + side, T.Glint.Wide * k, T.Glint.Wide * k, NumberSequence.new(0))
+			end
+			if u >= 1 then
+				link.beam.Enabled = false
+				return true
+			end
+			local at = smooth(u) * (1 + T.Long)
+			local from, to = math.max(0, at - T.Long), math.min(1, at)
+			if to - from < 0.02 then
+				link.beam.Enabled = false
+				return true
+			end
+			lay(link, a:Lerp(b, to), a:Lerp(b, from), T.Wide, 0, NumberSequence.new(0, T.Tail))
+			return true
+		end,
+		done = function()
+			kit.giveAll({ link, glint })
+			alive.tells -= 1
+		end,
+	})
+end
+
+-- The colour the struck one stands in while the breath is held.
+function StrikeCritical.still(row: any): (Color3, number)
+	local shade = (C.Looks[row and row.Name or "Plain"] or C.Looks.Plain).Shade
+	return if kit.isNight() then shade:Lerp(C.Breath.Night[1], C.Breath.Night[2]) else shade, C.Breath.Still
+end
+
+-- seconds: how long the blow stands still. A thrust's line runs on through them, every other one lies along the cut.
+function StrikeCritical.breathe(row: any, info: HitInfo, form: string?, size: number, seconds: number, release: () -> ())
+	local B = C.Breath
+	local q = kit.host.level()
+	if alive.breaths >= B.Most[q] then return release() end
+	alive.breaths += 1
+	local looks = C.Looks[row.Name] or C.Looks.Plain
+	local _, along = StrikeHeavy.cutOf(info)
+	if form == "point" then along = info.blow end
+	local at = info.position
+	local wide = B.Wide * (B.Form[form or ""] or 1)
+	local night = kit.isNight()
+	local root = kit.rootOf(info.target)
+	local striker = if info.attacker then kit.rootOf(info.attacker) else nil
+	local away = unit((if striker and root then root.Position - striker.Position else info.blow) * Vector3.new(1, 0, 1), info.blow)
+	local shade = if q >= 1 then kit.takeLink(kit.image("StrikeGlow"), looks.Shade, 0, B.Z - 0.1, 1) else nil
+	local links = { kit.takeLink(kit.image("PlainLine"), looks.Tint, if night then 0.6 else looks.Emission, B.Z, 4), kit.takeLink(kit.image("PlainLine"), looks.Tint, if night then 0.6 else looks.Emission, B.Z, 4) }
+	local lines = #links
+	local room = { StrikeHeavy.room(info.attacker, at, along, B.Long * size), StrikeHeavy.room(info.attacker, at, -along, B.Long * size) }
+	-- what is near is drawn in, from behind them only: never across the one who strikes
+	local drawn: { { from: Vector3, late: number } } = {}
+	for i = 1, B.Drawn.Count[q] do
+		local turn = math.rad(lerp(-B.Drawn.Fan, B.Drawn.Fan, (i - 0.5) / B.Drawn.Count[q]) + between({ -8, 8 }))
+		local way = unit(CFrame.Angles(0, turn, 0) * away + UP * between(B.Drawn.High), away)
+		table.insert(links, kit.takeLink(kit.image("PlainLine"), looks.Tint, if night then 0.5 else looks.Emission * 0.7, B.Z - 0.2, 1))
+		table.insert(drawn, { from = at + way * (between(B.Drawn.Far) * size), late = between({ 0, 0.25 }) })
+	end
+	local shared = StrikeHeavy.share(B, at, info)
+	local quiet = if shared > 0 then { dark = 0, hard = 0, ease = 0, look = B.Screen } else nil
+	if quiet then StrikeHeavy.shades[quiet] = quiet end
+	local holds = math.clamp(seconds, B.Holds[1], B.Holds[2])
+	local t0 = os.clock()
+	local let = false
+	kit.host.run({
+		step = function(now: number): boolean
+			local t = now - t0
+			if t >= holds and not let then
+				let = true
+				-- who has struck in passing stands behind them by now: what breaks out goes to the side that is free
+				if striker and root then
+					local past = (root.Position - striker.Position) * Vector3.new(1, 0, 1)
+					if past.Magnitude > 0.1 and past.Unit:Dot(away) < B.Passed then
+						local side = unit(Vector3.new(-away.Z, 0, away.X), Vector3.xAxis)
+						info.away = if past:Dot(side) < 0 then -side else side
+					end
+				end
+				release()
+			end
+			if quiet then
+				quiet.dark = shared * math.min(1, t / B.In) * math.clamp(1 - (t - holds) / B.Out, 0, 1)
+				StrikeHeavy.grade()
+			end
+			local over = (t - holds) / B.Leaves
+			if over >= 1 then return false end
+			local shot = math.min(1, t / B.Shoots)
+			local gone = math.max(0, over)
+			local thin = wide * (1 - gone) ^ 1.5 * lerp(1, B.Closes, math.min(1, t / holds)) -- it closes while the breath is held
+			for i = 1, 2 do
+				local way = along * (if i == 1 then 1 else -1)
+				lay(links[i], at + way * (room[i] * shot), at, thin, thin, NumberSequence.new(0))
+			end
+			if shade then
+				local dark = wide * B.Shade * (1 - gone)
+				lay(shade, at + along * (room[1] * shot), at - along * (room[2] * shot), dark, dark, NumberSequence.new(lerp(B.Dark, 1, gone)))
+			end
+			for i, d in drawn do
+				local link = links[lines + i]
+				local u = math.clamp((t / holds - d.late) / (1 - d.late), 0, 1)
+				if u <= 0 or u >= 1 then
+					link.beam.Enabled = false
+				else
+					local near = math.min(1, u * u * 1.15)
+					local head, tail = d.from:Lerp(at, near), d.from:Lerp(at, near * near * 0.8)
+					lay(link, tail, head, 0, B.Drawn.Wide, NumberSequence.new(0.9 - 0.8 * u, 0.1))
+				end
+			end
+			return true
+		end,
+		done = function()
+			kit.giveAll(links)
+			if shade then kit.giveAll({ shade }) end
+			if quiet then
+				StrikeHeavy.shades[quiet] = nil
+				StrikeHeavy.grade()
+			end
+			alive.breaths -= 1
+		end,
+	})
+end
+
+function StrikeCritical.install(lent: any)
+	kit = lent
+end
+
+function StrikeCritical.stats(): { tells: number, breaths: number }
+	return table.clone(alive)
+end
+
+function StrikeCritical.stop()
+	alive.tells, alive.breaths = 0, 0
+end
+
+return StrikeCritical
+]=] })
 table.insert(NEW, { path = 'ReplicatedStorage.StrikeCombos', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: the school strikes drawn as whole combos (client): fire hungers outward from its victim, storm waits and then falls, sea trails the blade and rolls on when it stops, holy draws a sign line by line.
@@ -5990,6 +6212,7 @@ local StrikeForce = require((script.Parent :: Instance):WaitForChild("StrikeForc
 local StrikeCorruption = require((script.Parent :: Instance):WaitForChild("StrikeCorruption")) :: any
 local StrikeAsh = require((script.Parent :: Instance):WaitForChild("StrikeAsh")) :: any
 local StrikePlain = require((script.Parent :: Instance):WaitForChild("StrikePlain")) :: any
+local StrikeCritical = require((script.Parent :: Instance):WaitForChild("StrikeCritical")) :: any
 local StrikeStorm = require((script.Parent :: Instance):WaitForChild("StrikeStorm")) :: any
 
 local UP = Vector3.yAxis
@@ -5999,7 +6222,7 @@ local ALONG, ACROSS = 9, 5 -- joints of the sea sheet (models/strikefx/sea_sheet
 
 local StrikeCombos = {}
 
-type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean }
+type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean, away: Vector3? }
 
 local kit: any
 local touchModule: any = nil
@@ -7210,6 +7433,7 @@ function StrikeCombos.install(lent: any, elements: { [string]: any })
 	StrikeAsh.install(lent, helpers)
 	StrikeCorruption.install(lent, helpers)
 	StrikePlain.install(lent, helpers)
+	StrikeCritical.install(lent)
 	elements.PlainHeavy = StrikePlain.element
 	elements.CorruptHeavy = StrikeCorruption.element
 	elements.ForceHeavy, elements.AshHeavy = StrikeForce.element, StrikeAsh.element
@@ -7245,6 +7469,7 @@ function StrikeCombos.stop()
 	StrikeAsh.stop()
 	StrikeCorruption.stop()
 	StrikePlain.stop()
+	StrikeCritical.stop()
 	StrikeHeavy.stop()
 	if stonePool then stonePool:destroy() end
 	stonePool = nil
@@ -7768,6 +7993,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CFG = require(ReplicatedStorage:WaitForChild("StrikeData"))
 local ObjectPool = require(ReplicatedStorage:WaitForChild("ObjectPool"))
 local StrikeCombos = require(ReplicatedStorage:WaitForChild("StrikeCombos"))
+local StrikeCritical = require((script.Parent :: Instance):WaitForChild("StrikeCritical")) :: any
 local DATA = CFG.Schools
 local COMBO = DATA.Combo :: { [string]: any }
 local ASSETS, STAND_IN = CFG.Assets :: { [string]: any }, CFG.Schools.StandIn :: { [string]: string }
@@ -8131,7 +8357,7 @@ end
 ---------------------------------------------------------------------------
 -- Elements: each may have start(swing), feed(swing, at, from), stop(swing), hit(swing?, row, info)
 ---------------------------------------------------------------------------
-type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean }
+type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean, away: Vector3? }
 type Element = {
 	start: ((s: Swing) -> ())?,
 	feed: ((s: Swing, at: Vector3, base: Vector3) -> ())?,
@@ -8785,7 +9011,7 @@ elements.Blood = {
 		local size = (if own then row.Own.Size else 1) * lerp(row.Reach[1], row.Reach[2], info.strength)
 		local clear = if own then row.Own.Alpha else 0
 		local from = rootOf(info.attacker)
-		local away = (if from then root.Position - from.Position else root.CFrame.LookVector) * Vector3.new(1, 0, 1)
+		local away = (info.away or if from then root.Position - from.Position else root.CFrame.LookVector) * Vector3.new(1, 0, 1)
 		away = if away.Magnitude > 1e-3 then away.Unit else Vector3.zAxis
 		-- the cut's own line: how the blade crossed the body
 		local cut = info.blow - away * info.blow:Dot(away)
@@ -9087,16 +9313,32 @@ function StrikeSchools.finish(s: Swing)
 	if element.stop then element.stop(s) end
 end
 
--- A strike landed. First: true when StrikeFX must leave the plain blood drops out (magic never draws them; blood does only while
+-- A critical hit is being wound up: seconds until the blow starts to move.
+function StrikeSchools.tell(attacker: Model, startup: number)
+	local root = rootOf(attacker)
+	if root and near(root.Position) then StrikeCritical.tell(attacker, StrikeSchools.rowOf(attacker), startup) end
+end
+
+-- A strike landed. critical: which blow of a critical it was and the seconds the blow stands still. First: true when StrikeFX must leave the plain blood drops out (magic never draws them; blood does only while
 -- its meshes are missing). Second: true when the school has its own mark for the hit, so no star is drawn.
-function StrikeSchools.hit(attacker: Model?, target: Model, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean): (boolean, boolean)
+function StrikeSchools.hit(attacker: Model?, target: Model, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean, critical: { blow: string, stop: number }?): (boolean, boolean)
 	local row = StrikeSchools.rowOf(attacker)
 	if not row or not near(position) then return false, false end
 	local s = attacker and swings[attacker]
 	if s and (s.base ~= row or (s.done and os.clock() - s.ended > DATA.Remember)) then s = nil end
 	local element = elements[row.Element]
 	if element.hit then
-		element.hit(s, fitted(row, attacker), { target = target, attacker = attacker, position = position, blow = blow, strength = strength, finisher = finisher, bright = bright })
+		local own = fitted(row, attacker)
+		local info = { target = target, attacker = attacker, position = position, blow = blow, strength = strength, finisher = finisher, bright = bright }
+		if critical and critical.blow == "last" then
+			info.strength = 1
+			local held = attacker and attacker:GetAttribute("Weapon")
+			local form, size = if type(held) == "string" then DATA.WeaponForm[held] else nil, if type(held) == "string" then DATA.WeaponSize[held] or 1 else 1
+			StrikeCritical.breathe(own, info, form, size, critical.stop, function() element.hit(s, own, info) end)
+		else
+			if critical then info.strength = COMBO.critical.First end
+			element.hit(s, own, info)
+		end
 	end
 	return not row.KeepsBlood and (not row.Shapes or shapeOf(row.Shapes[1]) ~= nil), row.OwnHit == true
 end
@@ -9139,6 +9381,7 @@ local RunService = game:GetService("RunService")
 local CFG = require(ReplicatedStorage:WaitForChild("StrikeData"))
 local ObjectPool = require(ReplicatedStorage:WaitForChild("ObjectPool"))
 local Schools = require(ReplicatedStorage:WaitForChild("StrikeSchools"))
+local Critical = require((script.Parent :: Instance):WaitForChild("StrikeCritical")) :: any
 local LimbData = require(ReplicatedStorage:WaitForChild("LimbData")) :: any
 
 local WIND, BLOOD, CRACK, DEBRIS = CFG.Wind, CFG.Blood, CFG.Crack, CFG.Debris
@@ -10624,7 +10867,7 @@ function emitterFor(slot: Slot, layer: string, spec: any): ParticleEmitter?
 end
 
 -- The body that was hit flashes in the strike's colour for an instant (a smooth swell, not a hard flash).
-local function flash(target: Model, colour: Color3)
+local function flash(target: Model, colour: Color3, alpha: number?, holds: number?)
 	local F = CONTACT.Flash
 	local cap = F.Max[level()] or 0
 	local h: Highlight? = nil
@@ -10645,7 +10888,8 @@ local function flash(target: Model, colour: Color3)
 	end
 	local light = h :: Highlight
 	light.FillColor = colour
-	local peak = 1 - (if Schools.reduced() then F.Reduced else F.Alpha)
+	local peak = alpha or 1 - (if Schools.reduced() then F.Reduced else F.Alpha)
+	local stays = F.In + (holds or 0)
 	light.FillTransparency = 1
 	light.Adornee = target
 	light.Parent = fxFolder()
@@ -10653,8 +10897,8 @@ local function flash(target: Model, colour: Color3)
 	run({
 		step = function(now: number): boolean
 			local t = now - t0
-			if t >= F.In + F.Out or not target.Parent then return false end
-			local a = if t < F.In then t / F.In else 1 - (t - F.In) / F.Out
+			if t >= stays + F.Out or not target.Parent then return false end
+			local a = if t < F.In then t / F.In elseif t < stays then 1 else 1 - (t - stays) / F.Out
 			light.FillTransparency = 1 - peak * a
 			return true
 		end,
@@ -10697,7 +10941,7 @@ end
 
 -- Where a hit lands: where the blade touches, thrown along the blade's travel (else along the line between the two bodies).
 -- True when the strike's school draws its own blood.
-local function contact(target: Model, attacker: Model?, region: string?, kind: string): boolean
+local function contact(target: Model, attacker: Model?, region: string?, kind: string, critical: { blow: string, stop: number }?): boolean
 	local strength = CONTACT.Kinds[kind]
 	if not strength then return false end
 	local host = hostOf(target, region)
@@ -10728,7 +10972,7 @@ local function contact(target: Model, attacker: Model?, region: string?, kind: s
 		end
 	end
 	local bright = Schools.allowFlash(attacker) -- one big flash per strike, few per second on the whole screen
-	local ownBlood, ownHit = Schools.hit(attacker, target, position, blow, strength, finisher, bright)
+	local ownBlood, ownHit = Schools.hit(attacker, target, position, blow, strength, finisher, bright, critical)
 	local school = Schools.rowOf(attacker)
 	local bleeds = not ownBlood and (BLOOD.Drops[kind] or 0) > 0
 	for layer, spec in CONTACT.Layers do
@@ -10748,7 +10992,12 @@ local function contact(target: Model, attacker: Model?, region: string?, kind: s
 			e:Emit(math.max(1, math.floor(count * (0.5 + 0.5 * strength) + 0.5)))
 		end
 	end
-	flash(target, colours.rim)
+	if critical and critical.blow == "last" then
+		local dark, alpha = Critical.still(school)
+		flash(target, dark, alpha, critical.stop)
+	else
+		flash(target, colours.rim)
+	end
 	if attacker and not (school and school.NoLines) then speedLines(attacker, strength, colours.rim) end
 	return ownBlood
 end
@@ -10799,7 +11048,9 @@ local function onHit(target: any, attacker: any, region: any, _: any, finisher: 
 	local by = if typeof(attacker) == "Instance" and attacker:IsA("Model") and attacker ~= target then attacker else nil
 	if finisher == true then kind = "finisher" end
 	local where = if type(region) == "string" then region else nil
-	if not contact(target, by, where, kind) then StrikeFX.blood(target, by, where, kind) end
+	local blow = if by then Critical.blowOf(by:GetAttribute("Weapon"), info) else nil
+	local critical = if blow then { blow = blow, stop = (tonumber(info.stop) or 0) / 60 } else nil -- hit-stops are counted in frames of 60 a second
+	if not contact(target, by, where, kind, critical) then StrikeFX.blood(target, by, where, kind) end
 	if finisher == true or (reaction and CRACK.Reactions[reaction]) then
 		watchThrow(target, by, if finisher == true then "knockdown" else reaction)
 	end
@@ -10972,7 +11223,12 @@ function StrikeFX.start()
 	local remote = ReplicatedStorage:WaitForChild("CombatRemote", 30)
 	if remote and remote:IsA("RemoteEvent") then
 		table.insert(connections, remote.OnClientEvent:Connect(function(event: any, ...: any)
-			if event == "Hit" then onHit(...) end
+			if event == "Hit" then
+				onHit(...)
+			elseif event == "Swing" then
+				local body, _, _, _, startup, _, info = ...
+				if type(info) == "table" and info.slot == "Skill" and typeof(body) == "Instance" and body:IsA("Model") and type(startup) == "number" then Schools.tell(body, startup) end
+			end
 		end))
 	end
 end

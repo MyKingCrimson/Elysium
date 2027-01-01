@@ -16,6 +16,34 @@ local READS = { Sight = 1.3, Near = 0.6, Soft = 0.8, Weapon = { 0, 0.35, 0.7, 1,
 local BigFrom = 0.75 -- strength from which a hit is a power move (heavy, skill, finisher): the school shows its last act
 
 return {
+	-- What a weapon's critical hit adds (owner, Dec 30: every weapon its own style and critical). StrikeCritical draws it, in the colours of the school in hand.
+	critical = {
+		LastFrom = { Greatsword = 43, Longsword = 38, Mace = 38, Bo = 36, Sabre = 28, Dagger = 11 }, -- criticals of two blows: the frame (weapon styles, skill.windows) from which a hit is the last one. Before it the school answers as to a light hit
+		First = 0.5, -- strength of a first blow
+		Tell = { Before = 0.34, Time = 0.26, Most = { [0] = 1, 2, 4, 6 }, Long = 0.5, Wide = 0.6, Tail = 0.8, Emission = { 0.35, 0.6 }, Z = 0.8, Glint = { From = 0.6, Long = 1.1, Wide = 0.34, For = 0.1 } }, -- seconds before the blow starts to move, and up the blade; blades at once; its length as a share of the blade; Glint: at the point, when it gets there, half its length and seconds
+		Breath = {
+			Most = { [0] = 1, 2, 3, 4 }, Holds = { 0.06, 0.14 }, Leaves = 0.16, Shoots = 0.034, -- the blow's own hit-stop, within these seconds
+			Long = 4.1, Wide = 0.85, Closes = 0.35, Form = { point = 0.8, thin = 0.65, blunt = 1.5 }, Shade = 3.2, Dark = 0.35, Z = 1.9,
+			Drawn = { Count = { [0] = 0, 4, 7, 10 }, Fan = 105, High = { -0.25, 0.9 }, Far = { 3, 5 }, Wide = 0.34 }, -- degrees to both sides of straight behind them
+			Still = 0.7, -- how dark the one who is struck stands in it
+			Night = { Theme.Color.Bg, 0.8 }, -- a silhouette keeps its own colour in the dark, so at night it goes this far towards black
+			Passed = 0.35, -- below this much of the first direction the striker counts as having run past
+			Screen = { From = 1, Near = 35, Far = 70, Dark = { -0.06, 0.04, -0.5 }, DarkNight = { -0.03, 0.06, -0.4 }, Hard = { 0, 0, 0 }, HardNight = { 0, 0, 0 }, After = { 0, 0, 0 }, Tint = WHITE }, In = 0.03, Out = 0.12, -- the picture goes quiet for the two who fight
+		},
+		Looks = { -- by a row's Name
+			Plain = { Tint = S.Cut, Shade = SOOT, Emission = 0.2 },
+			Fire = { Tint = S.FireCore, Shade = S.Soil:Lerp(Theme.Color.Bg, 0.75), Emission = 0.6 },
+			Storm = { Tint = S.StormCore, Shade = DEEP, Emission = 0.6 },
+			Sea = { Tint = S.SeaFoam, Shade = S.SeaDeep, Emission = 0.2 },
+			Holy = { Tint = S.HolyCore, Shade = S.Soil:Lerp(Theme.Color.Bg, 0.45), Emission = 0.6 },
+			Blood = { Tint = S.BloodEdge, Shade = S.Blood, Emission = 0 },
+			Nature = { Tint = S.Petal, Shade = S.Leaf:Lerp(Theme.Color.Bg, 0.72), Emission = 0.1 },
+			Death = { Tint = S.DeathPale, Shade = S.DeathDark, Emission = 0.3 },
+			Force = { Tint = S.Force, Shade = S.ForceDeep, Emission = 0 },
+			Ash = { Tint = S.AshPale, Shade = S.AshDark, Emission = 0 },
+			Corruption = { Tint = S.Wish, Shade = S.WishHollow, Emission = 0 },
+		},
+	},
 	fire = {
 		Name = "Fire", Element = "FireHunger", OwnHit = true, NoSparks = true, NoDust = true, BigFrom = BigFrom,
 		Needs = { "FireStrikeLickA", "FireStrikeLickB", "FireStrikeGround" }, -- not uploaded = the older look of this school is drawn

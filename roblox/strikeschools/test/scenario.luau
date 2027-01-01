@@ -255,5 +255,40 @@ if table.find(ONLY, "corruption") then
 	me.Character = own
 	me:SetAttribute("Quality", level)
 end
+-- Criticals of two blows: the gleam, a first blow that is only a light hit, the breath held on the last one, and nothing left behind
+do
+	local Critical = require(storage:FindFirstChild("StrikeCritical"))
+	local me = M.service("Players").LocalPlayer
+	local level = me:GetAttribute("Quality")
+	local model = a[1].model
+	local before = model:GetAttribute("Weapon")
+	model:SetAttribute("Weapon", "Longsword")
+	assert(Critical.blowOf("Longsword", { kind = "skill", frame = 2 }) == "first" and Critical.blowOf("Longsword", { kind = "skill", frame = 40 }) == "last", "which blow of a longsword's critical")
+	assert(Critical.blowOf("Spear", { kind = "skill", frame = 2 }) == "last" and Critical.blowOf("Longsword", { kind = "light", frame = 2 }) == nil, "a critical of one blow, or none at all")
+	for q = 0, 3 do
+		me:SetAttribute("Quality", q)
+		for _, school in ONLY do
+			model:SetAttribute("StrikeSchool", if school == "plain" then nil else school)
+			remote.OnClientEvent:fire("Swing", model, "Longsword", "heavy", 1, 0.5, 0.5, { slot = "Skill" })
+			rest(0.3, 1 / 60)
+			assert(Critical.stats().tells == 1, school .. ": no gleam before a critical")
+			rest(0.4, 1 / 60)
+			assert(Critical.stats().tells == 0, school .. ": the gleam stayed")
+			remote.OnClientEvent:fire("Hit", foe.model, model, "Torso", "L", false, { kind = "skill", reaction = "stagger", stop = 6, frame = 2 })
+			rest(1 / 60, 1 / 60)
+			assert(Critical.stats().breaths == 0, school .. ": the first blow held the breath")
+			rest(0.5, 1 / 60)
+			remote.OnClientEvent:fire("Hit", foe.model, model, "Torso", "L", true, { kind = "skill", reaction = "knockdown", stop = 6, frame = 40 })
+			rest(1 / 60, 1 / 60)
+			assert(Critical.stats().breaths == 1 or school == "plain" and LOOK ~= "heavy", school .. ": the last blow held no breath")
+			rest(9, 1 / 60)
+			assert(#M.errors == 0, school .. " critical: " .. tostring(M.errors[1]))
+			assert(Critical.stats().breaths == 0, school .. ": the breath never ended")
+		end
+	end
+	model:SetAttribute("Weapon", before)
+	me:SetAttribute("Quality", level)
+	print("criticals: done, nothing left")
+end
 print("beams made in all: " .. (M.made.Beam or 0) .. ", emitters: " .. (M.made.ParticleEmitter or 0))
 print("ALL PASSED")

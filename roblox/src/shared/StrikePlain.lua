@@ -5,7 +5,7 @@
 
 local UP = Vector3.yAxis
 
-type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean }
+type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean, away: Vector3? }
 
 local StrikeHeavy = require((script.Parent :: Instance):WaitForChild("StrikeHeavy")) :: any
 local lerp, unit, aside, between = StrikeHeavy.lerp, StrikeHeavy.unit, StrikeHeavy.aside, StrikeHeavy.between
@@ -126,7 +126,7 @@ StrikePlain.element = {
 		local ignore: { Instance } = if info.attacker then { info.target, info.attacker } else { info.target }
 		local foot, _, soft = help.groundUnder(root.Position, ignore)
 		local striker = if info.attacker then kit.rootOf(info.attacker) else nil
-		local away = unit((if striker then root.Position - striker.Position else info.blow) * Vector3.new(1, 0, 1), info.blow)
+		local away = unit((info.away or if striker then root.Position - striker.Position else info.blow) * Vector3.new(1, 0, 1), info.blow)
 		if kit.host.level() >= row.Flight.From then fly(row, root.Position + away * 0.9 + UP * 0.3, unit(along - away * along:Dot(away), aside(away)), away, size, if soft then foot + away * 0.9 else nil) end
 		sprinkle(row, "Dust", foot, if big then 7 else 3, if big then 1.4 else 0.7, 0.7, if big then 1.3 else 0.8)
 		if soft then sprinkle(row, "Grass", foot, if big then 9 else 5, if big then 1.8 else 1, 1.6, if big then 1.2 else 1) end

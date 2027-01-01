@@ -6,7 +6,12 @@ name = re.sub('(Chain|Heavy|Crit)$', '', sys.argv[2]); text = open(sys.argv[3] i
 block = re.search(r'\n\t%s = \{\n(.*?)\n\t\},' % name, text, re.S)[1]; rows = re.search(r'light = \{\n(.*?)\n\t\t\},', block, re.S)[1].split('\n')
 num = lambda r, k, d: float((re.search(r'\b%s = ([\d.]+)' % k, r) or [0, d])[1])
 D = json.load(open(sys.argv[1])); D.pop('x', None); M, src = [], []
-assert len(rows) == len(D['server']), (len(rows), D['server'])
+if sys.argv[2].endswith('Crit'): # a critical: each blow as the record shows it (its boxes, hit-stops included); the pause before it from `holds`
+    b = [x[0] for x in D['boxes']]; cuts = [0] + [i + 1 for i in range(len(b) - 1) if b[i + 1] - b[i] > 1] + [len(b)]; parts = [b[i:j] for i, j in zip(cuts, cuts[1:])]
+    assert len(parts) == len(D['server']), (len(parts), D['server'])
+    for i, (p, c) in enumerate(zip(parts, D['server'])): M.append([D['holds'][min(i, len(D['holds']) - 1)][0], p[0] - 2, round(c), p[-1] + 2, 'skill' if i == len(parts) - 1 else 'first']); src.append(None)
+    rows = []
+assert not rows or len(rows) == len(D['server']), (len(rows), D['server'])
 for i, (r, c) in enumerate(zip(rows, D['server'])):
     active = num(r, 'active', 3); start = c - active * num(r, 'at', .5); last = i == len(rows) - 1; s = re.search(r'src = "(\w+)"', r)
     M.append([max(1, round(start - num(r, 'pause', 5))), round(start - 2), round(c), round(start + active + 3), 'heavy' if last else 'light']); src.append(s[1] if s else None)

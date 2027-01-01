@@ -6,7 +6,7 @@
 local UP = Vector3.yAxis
 local FLAT = Vector3.new(1, 0, 1)
 
-type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean }
+type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean, away: Vector3? }
 type Mark = { target: Model, root: BasePart, foot: Vector3, away: Vector3, row: any, hits: number, last: number, burst: number?, over: boolean, winds: number, alive: number }
 type Shape = (t: number) -> (((k: number) -> Vector3)?, number, number, ((k: number) -> number)?) -- where it runs (k = 0 to 1 along it), its width, studs its petals have flown, how clear it is; nil = over
 
@@ -212,7 +212,7 @@ StrikeNature.element = {
 		local now = os.clock()
 		local q = kit.host.level()
 		local from = if info.attacker then kit.rootOf(info.attacker) else nil
-		local away = unit((if from then root.Position - from.Position else info.blow) * FLAT, Vector3.xAxis)
+		local away = unit((info.away or if from then root.Position - from.Position else info.blow) * FLAT, Vector3.xAxis)
 		local big = help.isBig(row, info)
 		local m = marks[info.target]
 		if m and (m.burst or m.over) then m = nil :: any end

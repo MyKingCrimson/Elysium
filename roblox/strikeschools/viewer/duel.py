@@ -40,10 +40,11 @@ groups = []
 for f in D['ons']:
     if groups and f - groups[-1][-1] < 9: groups[-1].append(f)
     else: groups.append([f])
+if any(m[4] in ('first', 'skill') for m in D.get('moments', [])): groups = [list(range(m[1], m[3] + 1)) for m in D['moments']] # the two blows of a critical may follow without a gap
 swings = []
 for g in groups:
     hit = [h for h in D['hits'] if g[0] <= h[0] <= g[-1] + 9]
-    kind = hit[0][1] if hit else 'light'; wide, life = {'light': (.55, .11), 'heavy': (1, .22)}[kind]
+    kind = hit[0][1] if hit else 'light'; wide, life = {'light': (.55, .11), 'heavy': (1, .22), 'first': (.55, .11), 'skill': (1, .22)}[kind]
     src = D.get('src', [None] * 9)[[h[0] for h in D['hits']].index(hit[0][0])] if hit else None; base, tip = BUTT if src == 'Butt' else BLADE
     swings.append('{from=%d,to=%d,hit=%d,kind="%s",life=%g,width=%g,base=%g,tip=%g}' % (g[0], g[-1], hit[0][0] if hit else -1, kind, life, wide, base, tip))
 lst = lambda rows: '{%s}' % ',\n'.join('{%s}' % ','.join('%g' % v for v in r) for r in rows)
@@ -66,7 +67,7 @@ function W.clip() local s = W.swing if not s then return nil, 0, 0 end return s,
 return W''' % (lst(FLATME), ','.join(map(str, clock)), BLADE[1], BLADE[0])
 TOUCH = 'local W = { sent = {} } function W.send(kind, p, o) local s = { kind = kind, p = p, size = o and o.Size or 1, n = #W.sent } table.insert(W.sent, s) return s end function W.reach() return 0 end function W.field() return 0 end return W'
 LAYERS = 'local all = {} return { all = all, get = function(b) all[b] = all[b] or { over = {}, overW = {}, drop = 0 } return all[b] end, peek = function(b) return all[b] end }' # as in the game: joints pulled towards a pose by weight
-names = ['ElysiumTheme', 'ObjectPool', 'LimbData', 'StrikeComboData', 'StrikeData', 'StrikeHeavy', 'StrikeStorm', 'StrikeFire', 'StrikeSea', 'StrikeHoly', 'StrikeBlood', 'StrikeNature', 'StrikeDeath', 'StrikeForce', 'StrikeAsh', 'StrikeCorruption', 'StrikePlain', 'StrikeCombos', 'StrikeSchools', 'StrikeFX']
+names = ['ElysiumTheme', 'ObjectPool', 'LimbData', 'StrikeComboData', 'StrikeData', 'StrikeHeavy', 'StrikeStorm', 'StrikeFire', 'StrikeSea', 'StrikeHoly', 'StrikeBlood', 'StrikeNature', 'StrikeDeath', 'StrikeForce', 'StrikeAsh', 'StrikeCorruption', 'StrikePlain', 'StrikeCritical', 'StrikeCombos', 'StrikeSchools', 'StrikeFX']
 parts = ['local M = (function()\n' + read(T, 'mock.luau') + '\nend)()', 'local CLOCK = os.clock', 'local env = setmetatable(M.env, { __index = getfenv() }) env.CLOCK = CLOCK', 'local storage = M.service("ReplicatedStorage")', 'local loaded, sources = {}, {}',
   'env.require = function(m) local n = m.Name if loaded[n] == nil then local f = assert(loadstring(sources[n], "=" .. n)) local e = setmetatable({ script = m }, { __index = env }) loaded[n] = setfenv(f, e)() end return loaded[n] end',
   'local assets = M.new("Folder") assets.Name = "StrikeAssets" assets.Parent = storage']

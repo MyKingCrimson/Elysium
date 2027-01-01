@@ -10,7 +10,7 @@ local FLAT = Vector3.new(1, 0, 1)
 local WHITE = Color3.new(1, 1, 1)
 local AWAY = CFrame.new(0, -500, 0)
 
-type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean }
+type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean, away: Vector3? }
 type Line = { limb: BasePart, link: any }
 type Twin = { model: Model, parts: { BasePart }, source: { BasePart }, whole: boolean, at: Vector3, record: { { CFrame } }, struck: number, shown: number, colour: number, lines: { Line } }
 type Stand = { cut: any, twin: Twin?, foe: Vector3, aside: number? } -- where the struck one stood; degrees round them that it steps aside
@@ -837,7 +837,7 @@ StrikeCorruption.element = {
 		local now = os.clock()
 		local q = kit.host.level()
 		local from = if info.attacker then kit.rootOf(info.attacker) else nil
-		local away = unit((if from then root.Position - from.Position else info.blow) * FLAT, Vector3.xAxis)
+		local away = unit((info.away or if from then root.Position - from.Position else info.blow) * FLAT, Vector3.xAxis)
 		local m = marks[info.target]
 		if m and m.ends then
 			if now < m.ends + row.Lines.Stays then return end -- a wish is being granted already

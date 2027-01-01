@@ -207,6 +207,8 @@ for f, F in OPT.me do
 		at.TrailTip = c * vec(0, OPT.tip, 0)
 		at.TrailBase = c * vec(0, OPT.tip + (OPT.base - OPT.tip) * 0.55, 0)
 	end
+	local opening = OPT.swings[1]
+	if (opening.kind == "first" or opening.kind == "skill") and f == opening.from - 38 then remote.OnClientEvent:fire("Swing", hero, OPT.weapon, "Heavy", 1, 40 / 60, 0.7, { slot = "Skill" }) end
 	for _, s in OPT.swings do
 		local share = s.width
 		if f >= s.from - 1 and f <= s.to + 1 then
@@ -219,7 +221,7 @@ for f, F in OPT.me do
 			trail.Lifetime = s.life
 			trail.Enabled = true
 		elseif f == s.to then trail.Enabled = false end
-		if f == s.hit then remote.OnClientEvent:fire("Hit", foe, hero, "Torso", "L", false, { kind = s.kind, reaction = "flinch" }) end
+		if f == s.hit then remote.OnClientEvent:fire("Hit", foe, hero, "Torso", "L", false, { kind = if s.kind == "first" then "skill" else s.kind, reaction = "flinch", stop = if s.kind == "skill" then 6 else 0, frame = if s.kind == "first" then 0 else 99 }) end
 	end
 	local t0 = CLOCK()
 	M.service("RunService").Heartbeat:fire(1 / 60)

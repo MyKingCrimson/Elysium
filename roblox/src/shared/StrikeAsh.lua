@@ -6,7 +6,7 @@
 local UP = Vector3.yAxis
 local FLAT = Vector3.new(1, 0, 1)
 
-type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean }
+type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean, away: Vector3? }
 type Mark = { target: Model, foot: Vector3, normal: Vector3, away: Vector3, hits: number, last: number, size: number, want: number, grey: number, sad: number, share: number, colours: { Color3 }, over: boolean, drained: boolean, calm: () -> number, seen: (p: Vector3) -> number, sink: (p: Vector3) -> Vector3 }
 
 local StrikeHeavy = require((script.Parent :: Instance):WaitForChild("StrikeHeavy")) :: any
@@ -221,7 +221,7 @@ StrikeAsh.element = {
 		local now = os.clock()
 		local q = kit.host.level()
 		local from = if info.attacker then kit.rootOf(info.attacker) else nil
-		local away = unit((if from then root.Position - from.Position else info.blow) * FLAT, Vector3.xAxis)
+		local away = unit((info.away or if from then root.Position - from.Position else info.blow) * FLAT, Vector3.xAxis)
 		local big = help.isBig(row, info)
 		local m = marks[info.target]
 		if m and (m.over or m.drained or ((root.Position - m.foot) * FLAT).Magnitude > row.Rejoin) then

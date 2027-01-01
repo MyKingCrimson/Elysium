@@ -6,7 +6,7 @@
 local UP = Vector3.yAxis
 local FLAT = Vector3.new(1, 0, 1)
 
-type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean }
+type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean, away: Vector3? }
 type Blade = { a0: Attachment, a1: Attachment, long: number, untilT: number, heat: number, want: number, most: number, next: number, still: boolean }
 type Mark = { target: Model, hits: number, last: number, foot: Vector3, normal: Vector3, dry: number, holes: number, touch: any, over: boolean, spent: boolean }
 
@@ -228,7 +228,7 @@ end
 ---------------------------------------------------------------------------
 local function awayFrom(info: HitInfo, root: BasePart): Vector3
 	local from = if info.attacker then kit.rootOf(info.attacker) else nil
-	return unit((if from then root.Position - from.Position else info.blow) * FLAT, Vector3.xAxis)
+	return unit((info.away or if from then root.Position - from.Position else info.blow) * FLAT, Vector3.xAxis)
 end
 
 -- A blow drives the flames through them: a spray of tongues that leaves on the far side.

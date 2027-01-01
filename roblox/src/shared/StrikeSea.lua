@@ -6,7 +6,7 @@
 local UP = Vector3.yAxis
 local FLAT = Vector3.new(1, 0, 1)
 
-type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean }
+type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean, away: Vector3? }
 type Mark = { target: Model, root: BasePart, hits: number, last: number, busy: number, over: boolean }
 
 local StrikeHeavy = require((script.Parent :: Instance):WaitForChild("StrikeHeavy")) :: any
@@ -290,7 +290,7 @@ StrikeSea.element = {
 		if not root then return end
 		local now = os.clock()
 		local from = if info.attacker then kit.rootOf(info.attacker) else nil
-		local away = unit((if from then root.Position - from.Position else info.blow) * FLAT, Vector3.xAxis)
+		local away = unit((info.away or if from then root.Position - from.Position else info.blow) * FLAT, Vector3.xAxis)
 		local big = help.isBig(row, info)
 		local m = marks[info.target]
 		if not m or m.over then

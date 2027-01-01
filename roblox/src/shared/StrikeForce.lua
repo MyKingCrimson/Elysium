@@ -6,7 +6,7 @@
 local UP = Vector3.yAxis
 local MAX_DT = 0.05
 
-type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean }
+type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean, away: Vector3? }
 type Block = { part: Part, home: CFrame, high: number, late: number }
 type Stone = { part: Part, at: Vector3, from: Vector3, along: number, out: number, turn: number, rises: number, seat: CFrame, home: boolean, loud: boolean, loose: boolean, lies: boolean, told: boolean, turned: number, spin: Vector3, born: number, speed: Vector3 }
 type Load = { body: Model, hits: number, last: number, stones: { Stone }, slam: { at: Vector3, away: Vector3, when: number, broken: boolean }?, drops: number?, foot: Vector3, normal: Vector3, away: Vector3 }
@@ -382,7 +382,7 @@ StrikeForce.element = {
 		local now = os.clock()
 		local big = help.isBig(row, info)
 		local from = if info.attacker then kit.rootOf(info.attacker) else nil
-		local away = unit((if from then root.Position - from.Position else info.blow) * Vector3.new(1, 0, 1), Vector3.xAxis)
+		local away = unit((info.away or if from then root.Position - from.Position else info.blow) * Vector3.new(1, 0, 1), Vector3.xAxis)
 		local m = marks[info.target]
 		if m and (m.over or m.fallen or ((root.Position - m.foot) * Vector3.new(1, 0, 1)).Magnitude > row.Rejoin) then m = nil :: any end
 		if not m then

@@ -12,6 +12,7 @@ local RunService = game:GetService("RunService")
 local CFG = require(ReplicatedStorage:WaitForChild("StrikeData"))
 local ObjectPool = require(ReplicatedStorage:WaitForChild("ObjectPool"))
 local Schools = require(ReplicatedStorage:WaitForChild("StrikeSchools"))
+local Critical = require((script.Parent :: Instance):WaitForChild("StrikeCritical")) :: any
 local LimbData = require(ReplicatedStorage:WaitForChild("LimbData")) :: any
 
 local WIND, BLOOD, CRACK, DEBRIS = CFG.Wind, CFG.Blood, CFG.Crack, CFG.Debris
@@ -1497,7 +1498,7 @@ function emitterFor(slot: Slot, layer: string, spec: any): ParticleEmitter?
 end
 
 -- The body that was hit flashes in the strike's colour for an instant (a smooth swell, not a hard flash).
-local function flash(target: Model, colour: Color3)
+local function flash(target: Model, colour: Color3, alpha: number?, holds: number?)
 	local F = CONTACT.Flash
 	local cap = F.Max[level()] or 0
 	local h: Highlight? = nil
@@ -1518,7 +1519,8 @@ local function flash(target: Model, colour: Color3)
 	end
 	local light = h :: Highlight
 	light.FillColor = colour
-	local peak = 1 - (if Schools.reduced() then F.Reduced else F.Alpha)
+	local peak = alpha or 1 - (if Schools.reduced() then F.Reduced else F.Alpha)
+	local stays = F.In + (holds or 0)
 	light.FillTransparency = 1
 	light.Adornee = target
 	light.Parent = fxFolder()
@@ -1526,8 +1528,8 @@ local function flash(target: Model, colour: Color3)
 	run({
 		step = function(now: number): boolean
 			local t = now - t0
-			if t >= F.In + F.Out or not target.Parent then return false end
-			local a = if t < F.In then t / F.In else 1 - (t - F.In) / F.Out
+			if t >= stays + F.Out or not target.Parent then return false end
+			local a = if t < F.In then t / F.In elseif t < stays then 1 else 1 - (t - stays) / F.Out
 			light.FillTransparency = 1 - peak * a
 			return true
 		end,
@@ -1570,7 +1572,7 @@ end
 
 -- Where a hit lands: where the blade touches, thrown along the blade's travel (else along the line between the two bodies).
 -- True when the strike's school draws its own blood.
-local function contact(target: Model, attacker: Model?, region: string?, kind: string): boolean
+local function contact(target: Model, attacker: Model?, region: string?, kind: string, critical: { blow: string, stop: number }?): boolean
 	local strength = CONTACT.Kinds[kind]
 	if not strength then return false end
 	local host = hostOf(target, region)
@@ -1601,7 +1603,7 @@ local function contact(target: Model, attacker: Model?, region: string?, kind: s
 		end
 	end
 	local bright = Schools.allowFlash(attacker) -- one big flash per strike, few per second on the whole screen
-	local ownBlood, ownHit = Schools.hit(attacker, target, position, blow, strength, finisher, bright)
+	local ownBlood, ownHit = Schools.hit(attacker, target, position, blow, strength, finisher, bright, critical)
 	local school = Schools.rowOf(attacker)
 	local bleeds = not ownBlood and (BLOOD.Drops[kind] or 0) > 0
 	for layer, spec in CONTACT.Layers do
@@ -1621,7 +1623,12 @@ local function contact(target: Model, attacker: Model?, region: string?, kind: s
 			e:Emit(math.max(1, math.floor(count * (0.5 + 0.5 * strength) + 0.5)))
 		end
 	end
-	flash(target, colours.rim)
+	if critical and critical.blow == "last" then
+		local dark, alpha = Critical.still(school)
+		flash(target, dark, alpha, critical.stop)
+	else
+		flash(target, colours.rim)
+	end
 	if attacker and not (school and school.NoLines) then speedLines(attacker, strength, colours.rim) end
 	return ownBlood
 end
@@ -1672,7 +1679,9 @@ local function onHit(target: any, attacker: any, region: any, _: any, finisher: 
 	local by = if typeof(attacker) == "Instance" and attacker:IsA("Model") and attacker ~= target then attacker else nil
 	if finisher == true then kind = "finisher" end
 	local where = if type(region) == "string" then region else nil
-	if not contact(target, by, where, kind) then StrikeFX.blood(target, by, where, kind) end
+	local blow = if by then Critical.blowOf(by:GetAttribute("Weapon"), info) else nil
+	local critical = if blow then { blow = blow, stop = (tonumber(info.stop) or 0) / 60 } else nil -- hit-stops are counted in frames of 60 a second
+	if not contact(target, by, where, kind, critical) then StrikeFX.blood(target, by, where, kind) end
 	if finisher == true or (reaction and CRACK.Reactions[reaction]) then
 		watchThrow(target, by, if finisher == true then "knockdown" else reaction)
 	end
@@ -1845,7 +1854,12 @@ function StrikeFX.start()
 	local remote = ReplicatedStorage:WaitForChild("CombatRemote", 30)
 	if remote and remote:IsA("RemoteEvent") then
 		table.insert(connections, remote.OnClientEvent:Connect(function(event: any, ...: any)
-			if event == "Hit" then onHit(...) end
+			if event == "Hit" then
+				onHit(...)
+			elseif event == "Swing" then
+				local body, _, _, _, startup, _, info = ...
+				if type(info) == "table" and info.slot == "Skill" and typeof(body) == "Instance" and body:IsA("Model") and type(startup) == "number" then Schools.tell(body, startup) end
+			end
 		end))
 	end
 end

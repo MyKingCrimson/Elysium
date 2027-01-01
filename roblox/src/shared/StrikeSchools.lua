@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CFG = require(ReplicatedStorage:WaitForChild("StrikeData"))
 local ObjectPool = require(ReplicatedStorage:WaitForChild("ObjectPool"))
 local StrikeCombos = require(ReplicatedStorage:WaitForChild("StrikeCombos"))
+local StrikeCritical = require((script.Parent :: Instance):WaitForChild("StrikeCritical")) :: any
 local DATA = CFG.Schools
 local COMBO = DATA.Combo :: { [string]: any }
 local ASSETS, STAND_IN = CFG.Assets :: { [string]: any }, CFG.Schools.StandIn :: { [string]: string }
@@ -374,7 +375,7 @@ end
 ---------------------------------------------------------------------------
 -- Elements: each may have start(swing), feed(swing, at, from), stop(swing), hit(swing?, row, info)
 ---------------------------------------------------------------------------
-type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean }
+type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean, away: Vector3? }
 type Element = {
 	start: ((s: Swing) -> ())?,
 	feed: ((s: Swing, at: Vector3, base: Vector3) -> ())?,
@@ -1028,7 +1029,7 @@ elements.Blood = {
 		local size = (if own then row.Own.Size else 1) * lerp(row.Reach[1], row.Reach[2], info.strength)
 		local clear = if own then row.Own.Alpha else 0
 		local from = rootOf(info.attacker)
-		local away = (if from then root.Position - from.Position else root.CFrame.LookVector) * Vector3.new(1, 0, 1)
+		local away = (info.away or if from then root.Position - from.Position else root.CFrame.LookVector) * Vector3.new(1, 0, 1)
 		away = if away.Magnitude > 1e-3 then away.Unit else Vector3.zAxis
 		-- the cut's own line: how the blade crossed the body
 		local cut = info.blow - away * info.blow:Dot(away)
@@ -1330,16 +1331,32 @@ function StrikeSchools.finish(s: Swing)
 	if element.stop then element.stop(s) end
 end
 
--- A strike landed. First: true when StrikeFX must leave the plain blood drops out (magic never draws them; blood does only while
+-- A critical hit is being wound up: seconds until the blow starts to move.
+function StrikeSchools.tell(attacker: Model, startup: number)
+	local root = rootOf(attacker)
+	if root and near(root.Position) then StrikeCritical.tell(attacker, StrikeSchools.rowOf(attacker), startup) end
+end
+
+-- A strike landed. critical: which blow of a critical it was and the seconds the blow stands still. First: true when StrikeFX must leave the plain blood drops out (magic never draws them; blood does only while
 -- its meshes are missing). Second: true when the school has its own mark for the hit, so no star is drawn.
-function StrikeSchools.hit(attacker: Model?, target: Model, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean): (boolean, boolean)
+function StrikeSchools.hit(attacker: Model?, target: Model, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean, critical: { blow: string, stop: number }?): (boolean, boolean)
 	local row = StrikeSchools.rowOf(attacker)
 	if not row or not near(position) then return false, false end
 	local s = attacker and swings[attacker]
 	if s and (s.base ~= row or (s.done and os.clock() - s.ended > DATA.Remember)) then s = nil end
 	local element = elements[row.Element]
 	if element.hit then
-		element.hit(s, fitted(row, attacker), { target = target, attacker = attacker, position = position, blow = blow, strength = strength, finisher = finisher, bright = bright })
+		local own = fitted(row, attacker)
+		local info = { target = target, attacker = attacker, position = position, blow = blow, strength = strength, finisher = finisher, bright = bright }
+		if critical and critical.blow == "last" then
+			info.strength = 1
+			local held = attacker and attacker:GetAttribute("Weapon")
+			local form, size = if type(held) == "string" then DATA.WeaponForm[held] else nil, if type(held) == "string" then DATA.WeaponSize[held] or 1 else 1
+			StrikeCritical.breathe(own, info, form, size, critical.stop, function() element.hit(s, own, info) end)
+		else
+			if critical then info.strength = COMBO.critical.First end
+			element.hit(s, own, info)
+		end
 	end
 	return not row.KeepsBlood and (not row.Shapes or shapeOf(row.Shapes[1]) ~= nil), row.OwnHit == true
 end
