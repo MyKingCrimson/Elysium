@@ -700,6 +700,13 @@ handlers.WeaponLevel = function(player, level)
 	return { ok = true, msg = if level then "Attacks shown at weapon level " .. player:GetAttribute("WeaponLevelOverride") .. "." else "Attacks shown at your own level." }
 end
 
+-- [ElysiumCombat] draws the hitboxes the server sweeps, for this admin only (CombatServer, WeaponDebug)
+handlers.Hitboxes = function(player)
+	local on = not player:GetAttribute("HitboxView")
+	player:SetAttribute("HitboxView", on or nil)
+	return { ok = true, msg = if on then "Hitboxes of weapons are shown to you. F6 adds edge and tip path." else "Hitboxes are hidden." }
+end
+
 -- [ElysiumMagic] spells go through the real spell service, so cast time and cooldown apply
 handlers.CastSpell = function(player, spellId)
 	local hook = ServerStorage:FindFirstChild("CastSpell")

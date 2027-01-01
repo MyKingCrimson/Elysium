@@ -88,7 +88,7 @@ local function animate(name, wdef, set, move, take, final)
 	local su, ac, re = move.f[1], move.f[2], move.f[3]
 	local len = su + ac + re
 	local hitAt = su + math.max(1, round(ac * K.HitAt))
-	local windAt = math.max(2, round(su * K.WindAt))
+	local windAt = CLIPS.windAt(move)
 	local function at(f)
 		local o = {}
 		for k, v in pairs((CLIPS.sample(old, f, {}))) do o[k] = { v[1], v[2], v[3] } end
@@ -139,7 +139,7 @@ local function animate(name, wdef, set, move, take, final)
 			end
 			local pts = { { 0, g } }
 			for _, p in ipairs(keyed) do table.insert(pts, { p.f, comp(p.pose, key, c) }) end
-			local tw = clampn(windAt + 1 + heavy * 3 + o.wind * lead, 2, su - 3)
+			local tw = clampn(windAt + (move.pause and 0 or 1 + heavy * 3) + o.wind * lead, 2, su - 3)
 			-- the coil keeps drawing back until this part of the body lets go
 			local go = math.max(tw + 1, su - 0.6 + take.shift + o.go * lead)
 			table.insert(pts, { tw, w - (w - g) * 0.07 })
@@ -149,7 +149,7 @@ local function animate(name, wdef, set, move, take, final)
 			-- through the target and beyond: the follow pose is passed at speed, then runs out
 			local tf = su + ac + take.shift * 0.5 + 0.5 + o.follow * (0.8 + heavy * 0.4)
 			table.insert(pts, { tf, fo + (fo - h) * 0.12 })
-			local from = math.max(tf + 1, su + ac + re * (0.26 + o.back))
+			local from = math.max(tf + 1, su + ac + re * (0.26 + o.back), move.rest and su + ac + move.rest + re * o.back or 0)
 			local lastV = fo + (fo - h) * 0.03
 			for i, p in ipairs(posts) do
 				local pf = p.f + math.max(-1, o.follow * 0.5 - 1)
@@ -673,11 +673,13 @@ local function animate(name, wdef, set, move, take, final)
 	-- where the fight's own path meets someone straight ahead, the eye has to see it meet him too: a blow that would pass
 	-- in front of him is reached out to his body, at the moment it is nearest (last, because keeping clear of the own body is what often draws the blow back)
 	if final and (armed or move.src == "RFist" or move.src == "LFist") then
+		local HIT = require({ __mod = "HitboxData" })
+		local wide = HIT.radius(w.Name or "", move.src)
 		local function gapTo(pose, D)
 			local base, tip, b = KIN.striker(RIG, pose, wdef, move.src, 0)
 			if not base then return 0 end
 			if old.type == "thrust" and b and b.grip and move.src ~= "Butt" then base = b.grip.Position + b.axis * math.min(0.5, (tip - b.grip.Position).Magnitude) end
-			return KIN.segDist(base, tip, V3(0, -2.7, -D), V3(0, 2.2, -D)) - 1.35, tip
+			return HIT.bodyGap(KIN.segDist, CFrame.new(0, 0, -D), 1, "stand", base, tip) - wide, tip
 		end
 		local far -- the furthest standing body (from its middle, studs) that the path touches
 		for _, D in ipairs({ 3, 3.5, 4 }) do
@@ -687,7 +689,7 @@ local function animate(name, wdef, set, move, take, final)
 				pose.yaw = ya
 				local gap, tip = gapTo(pose, D)
 				-- (as the server: also what the point passes between two looks)
-				if gap <= 0 or last and KIN.segDist(last, tip, V3(0, -2.7, -D), V3(0, 2.2, -D)) <= 1.35 then far = D break end
+				if gap <= 0 or last and HIT.bodyGap(KIN.segDist, CFrame.new(0, 0, -D), 1, "stand", last, tip) <= wide then far = D break end
 				last = tip
 			end
 		end

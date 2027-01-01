@@ -32,6 +32,10 @@ C.Sheets = { Enabled = true }
 -- baked from its key poses when it is first used, as before.
 C.Bank = { Enabled = true }
 
+-- Every weapon's own fighting style from the approved films (ReplicatedStorage.WeaponStyles, tools/animlab/styles_bake.py).
+-- false: the weapon fights with its old light chain and heavy again. Read when the game starts, on the server and on every client.
+C.OwnStyles = { Enabled = true }
+
 -- How a weapon's level changes the look of its attacks (never frames or hits).
 -- From: the level at which beginner, adept and master start. Bank: ending of their ClipBank modules.
 C.Mastery = { From = { 1, 30, 65 }, Bank = { "", "Adept", "Master" } } -- (proposed)
@@ -94,7 +98,7 @@ C.Step = {
 	Gap = 3, -- (proposed) studs between the middles of the two: an arm's length
 	GapOf = { -- what only wounds closer up: a move's id, or what it strikes with (Movesets `src`)
 		Shoulder = 1.8, Body = 1.8, Head = 1.9, LKnee = 1.8, RKnee = 1.8, LElbow = 2.2, RElbow = 2,
-		Dagger3 = 2.5, DaggerKick = 2.8, Silat3 = 2.4, SilatKick = 3.2, SilatSprint = 2.7, Kali3 = 2.8, KaliRedonda = 2.6, Spear2 = 1.8,
+		Dagger3 = 2.5, DaggerKick = 2.8, Silat3 = 2.4, SilatKick = 3.2, SilatSprint = 2.7, Kali3 = 2.8, KaliRedonda = 1.9, Spear2 = 1.4, MoonGibbous = 3.4,
 		Brawl2 = 2.8, Muay3 = 3.2, Fist1 = 3.2, Fist2 = 2.9, Fist3 = 2.5, FistHeavy = 2.8,
 		-- the sole or the knuckles touch the body here, instead of going into it (tools/animlab/reach.luau)
 		MuaySprint = 3.4, FistSprint = 3.3, BrawlSprint = 2.4, SwordShove = 3.4, FistShove = 3.5, BrawlOverhand = 3.3, MuayTeep = 2.8,
@@ -107,6 +111,7 @@ C.Step = {
 }
 -- Where a move's step ends, for a striker of this size (`body` of Kinematics.rigOf, 1 = human): short legs step in closer, or a dwarf's kick would fall short.
 function C.stepGap(move, body)
+	if move and move.gap then return C.Step.Chest + (move.gap - C.Step.Chest) * (body or 1) end -- a weapon's own style knows its distance
 	local gap = move and (C.Step.GapOf[move.id] or C.Step.GapOf[move.src])
 	if not gap then return C.Step.Gap end
 	return C.Step.Chest + (gap - C.Step.Chest) * (body or 1)
@@ -220,12 +225,14 @@ C.Block = {
 }
 
 C.Parry = {
-	ClipFrames = 34, -- (proposed; 30 in the brief) long enough that the slowest light still punishes a whiff at 150 ms
-	Window = 8, -- (proposed) active frames, from the first; weapons add ParryBonus (-2..+2)
+	ClipFrames = 36, -- (proposed; 30 in the brief) long enough that the slowest light still punishes a whiff at 150 ms
+	Window = 10, -- (proposed Dec 31, was 8) active frames, from the first; weapons add ParryBonus (-2..+2). 0.17 s: Sekiro gives 0.20, and takes it back from who hammers the key, as the cooldown below does
+	StringWindow = 8, StringFrames = 12, -- (proposed Dec 31) the window of a press within so many frames after a hit has let go: a parry between two quick blows is on the beat, not a key held down
 	HeavyWindowMul = 0.7, -- (proposed) heavies, finishers and skills are parried in a tighter window
 	HoldToBlockFrame = 18, -- (proposed) letting go of the key before this frame is a tapped parry: no guard, the full clip plays out (punishable). Held past the window, the guard stays up as a block
 	CooldownFrames = 30, -- (proposed) 0.5 s after the clip before the next parry; a press in between only blocks
-	Stagger = 0.6, -- seconds the parried attacker cannot act: the riposte window
+	Stagger = 0.6, -- seconds the parried attacker cannot act, at least: the riposte window
+	RiposteSpare = 10, -- (proposed Dec 31) frames left over after the parrier's own first light blow: with every weapon one parry earns one sure blow
 	PoiseDamage = 40, PoiseRefund = 20,
 	Arc = 0.0, -- a parry covers the front half
 }

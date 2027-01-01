@@ -28,7 +28,7 @@ local function gap(nm, move, path, f, D)
  local b, t, bl = KIN.striker(RIG, pose, WEAPONS[nm], move.src, roll)
  if not b then return 9 end
  if path.type == "thrust" and bl and bl.grip and move.src ~= "Butt" then b = bl.grip.Position + bl.axis * math.min(0.5, (t - bl.grip.Position).Magnitude) end
- return KIN.segDist(b, t, Vector3.new(0, -2.7, -D), Vector3.new(0, 2.2, -D)) - 1.35
+ return R_("HitboxData").bodyGap(KIN.segDist, CFrame.new(0, 0, -D), 1, "stand", b, t)
 end
 local sum = {}
 local function add(k, x) sum[k] = sum[k] or { 0, 0, 0 } local q = sum[k] q[1] += 1 q[2] += x q[3] = math.max(q[3], x) end

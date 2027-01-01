@@ -9,11 +9,13 @@ local frames, marks, cams = {}, {}, {}
 local camYaw, camOn = 0, nil -- the game's own camera, behind the player and slow to follow: view it with "cam":1
 local DT = 1 / FPS
 local vel = Vector3.zero
+local foe, foeFrames = nil, {} -- the other fighter of S.duel
 local function run(n, fn)
 	for i = 1, n do
 		if fn then fn(i / n, i) end
 		b:step(DT, vel)
 		table.insert(frames, b:record())
+		if foe then foe:step(DT) table.insert(foeFrames, foe:record()) end
 		local off = ((camOn or b.head) - camYaw + math.pi) % (2 * math.pi) - math.pi
 		camYaw += off * (1 - math.exp(-2.2 * DT))
 		table.insert(cams, string.format("[%.3f,%.3f,%.3f,%.4f]", b.pos.X, b.pos.Y + 1.5, b.pos.Z, camYaw))
@@ -52,6 +54,58 @@ S.combo = function()
 		run(b.clip.len - 1)
 	end
 	run(20) mark("heavy") b:attack("Heavy") run(b.clip.len) run(30)
+end
+-- Two fighters. ARGS[3] = the other's weapon, ARGS[4] = the exchange, for instance "Light1:hit Light2:block Heavy:parry Skill:miss":
+-- each blow of b and what the other one does. The blow meets the body where its weapon first touches it, then both stand still for the
+-- game's own hit-stop.
+S.duel = function()
+	local KIN, CLIPS, SETS, FEEL = require({ __mod = "Kinematics" }), require({ __mod = "Clips" }), require({ __mod = "Movesets" }), require({ __mod = "AnimConfig" }).Feel
+	local rig = KIN.stockRig(1)
+	foe = Body.new(ARGS[3])
+	foe.head = math.pi
+	local gap = tonumber(ARGS[5] or "7")
+	local function touches() -- does the weapon pass within reach of the other's body this frame?
+		local f = (b.t - b.t0) * 60
+		local pose, roll, yaw = CLIPS.sample(b.clip, f, {})
+		pose.yaw = yaw
+		local base, tip = KIN.striker(rig, pose, b.wdef, b.move.src, roll)
+		if not base then return false end
+		for i = 0, 8 do
+			local p = b.root.CFrame * base:Lerp(tip, i / 8)
+			local dy = p.Y - math.clamp(p.Y, foe.pos.Y - 2.7, foe.pos.Y + 2.2)
+			if Vector3.new(p.X - foe.pos.X, dy, p.Z - foe.pos.Z).Magnitude < 1.35 then return true end
+		end
+		return false
+	end
+	local function place(d) foe.pos = Vector3.new(b.pos.X, 3, b.pos.Z - d) end
+	place(gap) run(1) foe.loco = b.loco and foe.loco
+	run(40)
+	for slot, i, what in string.gmatch(ARGS[4], "(%a+)(%d*):(%a+)") do
+		local move = SETS.move(b.set, slot, tonumber(i) or 1)
+		mark(move.id)
+		b:attack(slot, tonumber(i) or 1)
+		local clip = b.clip
+		local parryAt = what == "parry" and clip.marks.HitStart - 5
+		if what == "block" then foe:setStance("Block") end
+		local met = false
+		for f = 1, clip.len do
+			if parryAt == f then foe:play(SETS.parryClip(foe.set), nil, 3) end
+			run(1)
+			-- an attack stops short of the opponent's middle
+			if foe.pos.Z > b.pos.Z - 3 then b.pos = Vector3.new(b.pos.X, b.pos.Y, foe.pos.Z + 3) end
+			if not met and what ~= "miss" and b.clip and f >= clip.marks.HitStart and f <= clip.marks.HitEnd + 1 and touches() then
+				met = true
+				local stop = what == "hit" and FEEL.HitStop[move.kind] or FEEL.HitStop[what] or 3
+				for _ = 1, stop do
+					table.insert(frames, frames[#frames]) table.insert(foeFrames, foeFrames[#foeFrames]) table.insert(cams, cams[#cams])
+				end
+				if what == "hit" then foe:react("stagger", move.kind == "light" and 0.4 or 0.6)
+				elseif what == "parry" then b:react("stagger", 0.7) for _ = 1, 42 do run(1) end break end
+			end
+		end
+		if what == "block" then foe:setStance("Guard") end
+	end
+	run(40)
 end
 S.move = function() run(20) b:attack(ARGS[3], tonumber(ARGS[4] or "1")) run(b.clip.len) run(20) end
 S.react = function()
@@ -259,4 +313,5 @@ S.traverse = function()
 end
 S[scene]()
 local o = b.wdef and b.wdef.OffHand
-print(string.format('{"weapon":"%s","off":"%s","kind":"%s","two":%s,"props":[%s],"marks":[%s],"cams":[%s],"frames":[%s]}', b.wdef and b.wdef.Model or "", o and o.Model or "", o and o.Kind or "", tostring(b.wdef ~= nil and b.wdef.LeftHand ~= nil), table.concat(props, ","), table.concat(marks, ","), table.concat(cams, ","), table.concat(frames, ",")))
+print(string.format('{"weapon":"%s","off":"%s","kind":"%s","two":%s,"props":[%s],"marks":[%s],"cams":[%s],"frames":[%s]%s}', b.wdef and b.wdef.Model or "", o and o.Model or "", o and o.Kind or "", tostring(b.wdef ~= nil and b.wdef.LeftHand ~= nil), table.concat(props, ","), table.concat(marks, ","), table.concat(cams, ","), table.concat(frames, ","),
+	foe and string.format(',"foe":{"weapon":"%s","off":"%s","frames":[%s]}', foe.wdef and foe.wdef.Model or "", foe.wdef and foe.wdef.OffHand and foe.wdef.OffHand.Model or "", table.concat(foeFrames, ",")) or ""))

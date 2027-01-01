@@ -52,7 +52,7 @@ def pairs(models, d):
         if d["kind"] == "sheath":  # inside the scabbard it may pass the hip
             u, v = R[:, 15, :, 1], R[:, 16, :, 1]
             sh = (np.einsum("fi,fi->f", u, v) > .97) & (np.linalg.norm(np.cross(cf[:, 15] - cf[:, 16], v), axis=-1) < .5)
-        far = w[:, c[:, 1] > .75]
+        far = w[:, (c[:, 1] > .75) | (c[:, 1] < -1.5)]
         for k in ORDER:
             if k == "RW": continue
             q = depth(far if k in ("RE", "RS") else w, cf, R, k) if k != "LW" else 0 * sh

@@ -18,7 +18,7 @@
 --   F           parry on the press; held, the guard stays up as a block
 --   Q           dash, by build: shoulder charge / roll, slide, backflip / blink
 --   double-tap W or Left Ctrl   sprint         1-4   starter weapons
---   F6          weapon debug: edge direction and tip path
+--   F6          weapon debug: edge direction, tip path and hitboxes (only after an admin has switched it on in F2, Tools)
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -41,6 +41,7 @@ local PARKOUR = ReplicatedStorage:FindFirstChild("Parkour") and require(Replicat
 local LAYERS = require(ReplicatedStorage:WaitForChild("CharacterLayers"))
 local STYLES = require(ReplicatedStorage:WaitForChild("FightingStyles"))
 local DEBUG = require(ReplicatedStorage:WaitForChild("WeaponDebug"))
+local BOXES = require(ReplicatedStorage:WaitForChild("HitboxData"))
 local WAY = ReplicatedStorage:FindFirstChild("SwingWay") and require(ReplicatedStorage.SwingWay) -- [ElysiumStrikes] optional: the strikes read the blade's exact way from it
 local GHOSTS = require(ReplicatedStorage:WaitForChild("DashGhosts"))
 local GUESS = require(ReplicatedStorage:WaitForChild("TouchGuess"))
@@ -463,7 +464,7 @@ end
 local function aimOf(r, root)
 	local rig = KIN.rigOf(r.char)
 	rig.scale = r.char:GetScale()
-	return { root = root.CFrame, rig = rig, wdef = r.wdef }
+	return { root = root.CFrame, rig = rig, wdef = r.wdef, weapon = r.weapon }
 end
 
 -- Your own blow: word of a hit comes a whole ping after your blade went through. So it stops at the touch you see (TouchGuess), and the
@@ -551,6 +552,9 @@ local function startAttack(r, move, rate, predicted)
 	local clip = MOVESETS.clip(r.weapon, r.wdef, r.set, move, grade)
 	local p = play(r, clip, { kind = "attack", move = move, rate = rate })
 	p.predicted = predicted and clock() or nil
+	if move.kind ~= "heavy" and move.kind ~= "skill" then
+		r.lightLast = BOXES.last(p.t0 + clip.marks.HitStart / FPS / p.rate, r.weapon, move.slot == "Light" and move.index or nil, r.set.Chain)
+	end
 	r.guardMode = "off"
 	return p
 end
@@ -599,6 +603,7 @@ local function wireFeet(r, root, hum)
 		FOOTFALL.fire(r.char, side, Vector3.new(x, y - standHeight(hum, root), z), kind, strength)
 	end
 end
+local TWIST = KIN.Twist -- the joints whose turn about their own length is told apart
 local LEG_BLOWS = { LFoot = true, RFoot = true, LKnee = true, RKnee = true }
 local LEGS = { RH = true, LH = true, RK = true, LK = true, RA = true, LA = true }
 local clipScratch = {}
@@ -616,7 +621,7 @@ local function sourcePose(r, t)
 				if p.move.kind == "finisher" then r.chain = 0 end
 				r.chainExpires = t + ACFG.Input.ChainResetFrames / FPS
 			end
-			stopPlay(r, K.BlendOut)
+			stopPlay(r, clip.settle or K.BlendOut)
 			return stancePose(r), 0, 0, stanceSink(r), false
 		end
 		if p.predicted and t - p.predicted > 0.45 then
@@ -645,8 +650,9 @@ local function sourcePose(r, t)
 				p.fired.glint = true
 				glint(r.char, r.wdef, move)
 			end
-			local on = frame >= marks.HitStart - 2 and frame <= marks.HitEnd + K.FollowFrames
+			local on = if clip.windows then CLIPS.wounds(clip, frame, 2) else frame >= marks.HitStart - 2 and frame <= marks.HitEnd + K.FollowFrames
 			if WAY then WAY.note(r.char, clip, move, r.wdef, frame) end
+			if not on and clip.windows then p.fired.swing = nil end -- the second blow is heard as well
 			if on and not p.fired.swing then
 				p.fired.swing = true
 				local heavy = move.kind ~= "light" and move.kind ~= "sprint"
@@ -796,6 +802,11 @@ RunService.PreSimulation:Connect(function(dt)
 				if cw > 0.001 and (cx ~= 0 or cy ~= 0 or cz ~= 0) then
 					scratchAngles[1], scratchAngles[2], scratchAngles[3] = cx * cw, cy * cw, cz * cw
 					combat = ANIM.toJoint(joint, scratchAngles)
+					local twist = TWIST[key] and shown[TWIST[key]]
+					if twist and twist[1] ~= 0 then
+						scratchAngles[1], scratchAngles[2], scratchAngles[3] = 0, twist[1] * cw, 0
+						combat *= ANIM.toJoint(joint, scratchAngles)
+					end
 				end
 				result = combat
 				local mw = moveW * ((riding and key == "R") and 1 or upperMove)
@@ -869,9 +880,16 @@ RunService.PreSimulation:Connect(function(dt)
 				end
 				local mine = (name == "OffHandWeapon") == (src2 == "L")
 				local ang = mine and roll or 0
-				if weld:GetAttribute("Roll") ~= ang then
-					weld:SetAttribute("Roll", ang)
-					weld.C0 = base * CFrame.Angles(0, math.rad(ang), 0)
+				-- a draw from the scabbard: the blade lies in it, and the left hand turns it out of the belt
+				local carried = p and p.kind == "attack" and CLIPS.carried(p.clip, math.min(frameOf(p, t), p.clip.len), mine and "slip" or "sheath")
+				if not carried and not mine and r.belt then
+					carried = r.belt:Lerp(CFrame.identity, 1 - math.exp(-12 * dt)) -- cut off in the middle of it: back into the belt
+					if carried.Position.Magnitude < 0.01 then carried = nil end
+				end
+				if not mine then r.belt = carried or nil end
+				if carried or weld:GetAttribute("Roll") ~= ang then
+					weld:SetAttribute("Roll", not carried and ang or nil)
+					weld.C0 = base * CFrame.Angles(0, math.rad(ang), 0) * (carried or CFrame.identity)
 				end
 			end
 		end
@@ -985,6 +1003,11 @@ RunService.Heartbeat:Connect(function(dt)
 			local look = root.CFrame.LookVector
 			add += Vector3.new(look.X, 0, look.Z).Unit * d
 		end
+		if p.clip.side then
+			local right, was = root.CFrame.RightVector, p.lastSide or 0
+			p.lastSide = CLIPS.track(p.clip.side, frame)
+			add += Vector3.new(right.X, 0, right.Z).Unit * (p.lastSide - was)
+		end
 		-- an attack out of a run does not stop dead: what is left of the speed runs out after the blow
 		if p.move and p.move.kind == "sprint" then
 			local from = p.clip.marks.HitEnd - 1
@@ -1008,6 +1031,8 @@ RunService.Heartbeat:Connect(function(dt)
 	local d = dashMove
 	if d then
 		local def = d.def
+		local reach = d.reach or def.dist * (char:GetAttribute("DashMul") or 1) -- shorter on a wounded leg; the same to the end of this dash
+		d.reach = reach
 		local frame = (t - d.t0) * FPS
 		local u = math.clamp(frame / def.frames, 0, 1)
 		if def.teleportAt then
@@ -1015,15 +1040,15 @@ RunService.Heartbeat:Connect(function(dt)
 			if not d.teleported and frame >= def.teleportAt then
 				d.teleported = true
 				rayParams.FilterDescendantsInstances = { char }
-				local hit = workspace:Raycast(root.Position, d.dir * (def.dist + 1.5), rayParams)
-				local dist = hit and math.max(0, hit.Distance - 1.5) or def.dist
+				local hit = workspace:Raycast(root.Position, d.dir * (reach + 1.5), rayParams)
+				local dist = hit and math.max(0, hit.Distance - 1.5) or reach
 				local from = root.Position
 				root.CFrame = root.CFrame + d.dir * dist
 				blinkFx(from, root.Position)
 			end
 		else
 			local s = CLIPS.track(ACFG.Dash.Curve, u)
-			add += d.dir * ((s - d.last) * def.dist)
+			add += d.dir * ((s - d.last) * reach)
 			d.last = s
 		end
 		if u >= 1 then
@@ -1325,6 +1350,8 @@ handlers.JumpOk = function()
 	end
 end
 
+handlers.Box = function(_, from, to, radius) DEBUG.box(from, to, radius) end
+
 handlers.Equip = function(char)
 	local r = char and rigs[char]
 	if r then refreshWeapon(r) end
@@ -1373,7 +1400,12 @@ local function localMove(kind)
 	else
 		return nil -- skills wait for the server (cooldown)
 	end
-	return r, MOVESETS.move(set, slot, index), slot, index
+	local move = MOVESETS.move(set, slot, index)
+	if kind == "Light" and move then -- the server lets the next light blow wait (HitboxData.wait): then it starts when the server says so
+		local marks = MOVESETS.clip(r.weapon, r.wdef, set, move, MOVESETS.grade(char:GetAttribute("WeaponLevel"))).marks
+		if BOXES.wait(r.lightLast, t, marks.HitStart / FPS, r.weapon, slot == "Light" and index or nil, set.Chain) > 0 then return nil end
+	end
+	return r, move, slot, index
 end
 
 local function act(kind, hold)
@@ -1409,7 +1441,7 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	elseif input.KeyCode == Enum.KeyCode.Q then
 		doDodge()
 	elseif input.KeyCode == Enum.KeyCode.F6 then
-		DEBUG.enabled = not DEBUG.enabled
+		DEBUG.enabled = player:GetAttribute("HitboxView") == true and not DEBUG.enabled
 		if not DEBUG.enabled then DEBUG.clear() end
 	elseif input.KeyCode == Enum.KeyCode.LeftControl then
 		setSprint(not sprinting)

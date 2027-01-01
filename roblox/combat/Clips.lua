@@ -10,6 +10,9 @@
 --   clip.roll   = { { f, degrees } }   weapon turned about its own axis: the edge leads the cut
 --   clip.yaw    = { { f, degrees } }   whole-body spin (+ = to the character's left)
 --   clip.move   = { { f, studs } }     distance travelled forward so far (lunge; negative = retreat)
+--   clip.side   = { { f, studs } }     the same to the right: a blow with its own way of the body (ReplicatedStorage.WeaponStyles)
+--   clip.slip, clip.sheath   how the weapon leaves its place in the fist, and the scabbard its place at the belt (Clips.carried)
+--   clip.settle = frames in which the body finds its guard again when nothing follows the blow
 --   clip.marks  = { HitStart, HitEnd, Cancel, ChargeAt, Glint }
 --   clip.len, clip.startup, clip.active, clip.recovery
 --
@@ -130,6 +133,7 @@ function Clips.signature(move, guard, wdef)
 		end
 	end
 	for i = 1, 3 do eat(move.f[i]) end
+	if move.pause then eat(move.pause) eat(move.rest) end
 	eatPose(guard) eatPose(move.wind) eatPose(move.hit) eatPose(move.follow)
 	for _, list in ipairs({ move.pre or {}, move.post or {} }) do
 		for _, p in ipairs(list) do eat(p.at) eatPose(p.pose) end
@@ -142,6 +146,9 @@ function Clips.signature(move, guard, wdef)
 	return tostring(h)
 end
 Clips.JointOrder = { "R", "W", "N", "RS", "RE", "RW", "LS", "LE", "LW", "RH", "RK", "RA", "LH", "LK", "LA" }
+local SHOWN = table.clone(Clips.JointOrder) -- what is blended on screen: also the twist of the upper arms (Kinematics.Twist)
+table.insert(SHOWN, "RT")
+table.insert(SHOWN, "LT")
 
 local function listTrack(knots, values)
 	if values == nil then return nil end
@@ -176,6 +183,17 @@ function Clips.fromBank(entry, move)
 	clip.yaw = listTrack(knots, clip.yawK)
 	clip.roll = listTrack(knots, clip.rollK)
 	clip.first = firstKnots(knots, clip.len)
+	if entry.settle then -- a blow of WeaponStyles carries its own way of the body
+		clip.settle, clip.cut = entry.settle, entry.cut and table.find(knots, entry.cut)
+		clip.move, clip.side = listTrack(knots, unpackChannel(entry.ahead, 0.005)), listTrack(knots, unpackChannel(entry.side, 0.005))
+	end
+	for _, name in ipairs({ "slip", "sheath" }) do
+		if entry[name] then
+			local tracks = table.create(6)
+			for c, text in ipairs(entry[name]) do tracks[c] = listTrack(knots, unpackChannel(text, c < 4 and 0.01 or 0.1)) end
+			clip[name] = tracks
+		end
+	end
 	-- the path the server sweeps for hits: eighths of a frame through the active window
 	if entry.hit then
 		local path = { knots = table.create(ac * 8 + 1), tracks = {}, len = su + ac, move = clip.move, dropK = 0 }
@@ -232,6 +250,10 @@ local function sampleBank(clip, f, out)
 	local u2, u3 = u * u, u * u * u
 	local h00, h10, h01, h11 = 2 * u3 - 3 * u2 + 1, u3 - 2 * u2 + u, 3 * u2 - 2 * u3, u3 - u2
 	local i0, i3 = math.max(i - 1, 1), math.min(i + 2, n)
+	if clip.cut then -- an arm's angles change their way of telling here while the arm stands still: nothing is joined across it
+		if i == clip.cut then u2, u3, h00, h10, h01, h11 = 0, 0, 1, 0, 0, 0 end
+		if i == clip.cut + 1 then i0 = i elseif i + 1 == clip.cut then i3 = i + 1 end
+	end
 	local s0 = i > 1 and h / (b - knots[i0]) or 0 -- ends start and stop at rest
 	local s1 = i + 1 < n and h / (knots[i3] - a) or 0
 	local w0, w1, w2, w3 = -h10 * s0, h00 - h11 * s1, h01 + h10 * s0, h11 * s1
@@ -455,7 +477,7 @@ local function solveEdge(clip, wdef, rig)
 		end
 		table.insert(keys, { sm[1], ang or 0, "lin" })
 	end
-	local windAt = round(clip.startup * CFG.Keying.WindAt)
+	local windAt = clip.windAt
 	local roll = { { 0, 0 }, { math.max(1, windAt - 2), 0 }, { math.max(windAt, s - 1), keys[1][2], "inout" } }
 	for _, k in ipairs(keys) do table.insert(roll, k) end
 	table.insert(roll, { e + CFG.Keying.FollowFrames, keys[#keys][2], "lin" })
@@ -592,7 +614,7 @@ local function solveThrustOnce(clip, wdef, rig, hitKey, followKey, straighten)
 			end
 		end
 	end
-	local windAt = round(clip.startup * CFG.Keying.WindAt)
+	local windAt = clip.windAt
 	local carry -- the bend found on the previous key: neighbours stay on the same side
 	for _, key in ipairs(clip.keys) do
 		if key.f >= windAt and key.f <= followKey.f then
@@ -800,13 +822,38 @@ local function solveFloor(clip, wdef, rig)
 end
 
 -- The part of a clip that is pure frame data: length, marks and the lunge in studs.
+-- The frame in which the wind-up pose is reached; it is then held until the blow. move.pause
+-- names that hold in frames, a move without it keeps the share every move had before.
+function Clips.windAt(move)
+	local su = move.f[1]
+	return math.max(2, move.pause and su - move.pause or round(su * CFG.Keying.WindAt))
+end
+
+-- How far a carried thing ("slip": the weapon, "sheath": the scabbard) is from where the server hung it; nil when the clip leaves it there.
+function Clips.carried(clip, f, name)
+	local tracks = clip[name]
+	if not tracks then return nil end
+	local v = table.create(6)
+	for c = 1, 6 do v[c] = track(tracks[c], f) end
+	return CFrame.new(v[1], v[2], v[3]) * CFrame.Angles(math.rad(v[4]), math.rad(v[5]), math.rad(v[6]))
+end
+
+-- Does the clip wound at this frame? slack: frames more on both sides.
+function Clips.wounds(clip, f, slack)
+	local near = slack or 0
+	for _, w in ipairs(clip.windows or {}) do
+		if f >= w[1] - near and f <= w[2] + near then return true end
+	end
+	return clip.windows == nil and f >= clip.marks.HitStart - near and f <= clip.marks.HitEnd + near
+end
+
 function Clips.frameData(move)
 	local K = CFG.Keying
 	local su, ac, re = move.f[1], move.f[2], move.f[3]
 	local len = su + ac + re
 	local clip = {
 		id = move.id, kind = move.kind, type = move.type or "slash", src = move.src,
-		len = len, startup = su, active = ac, recovery = re,
+		len = len, startup = su, active = ac, recovery = re, windAt = Clips.windAt(move),
 		marks = {
 			HitStart = su, HitEnd = su + ac,
 			Cancel = su + ac + round(re * ((CFG.Input.DashCancelFromKind or {})[move.kind] or CFG.Input.DashCancelFrom)),
@@ -815,11 +862,15 @@ function Clips.frameData(move)
 		},
 		charge = move.charge,
 	}
+	if move.windows then -- several blows in one: the frames in which each of them wounds
+		clip.windows = {}
+		for i, w in ipairs(move.windows) do clip.windows[i] = { su + w[1], su + w[2] } end
+	end
 	-- root motion: the lunge comes from the clip, in studs
 	local lunge = move.lunge or 0
 	local retreat = move.retreat or 0
 	if lunge ~= 0 or retreat ~= 0 then
-		local from = round(su * (move.lungeFrom or 0.6))
+		local from = move.pause and su - 2 or round(su * (move.lungeFrom or 0.6))
 		clip.move = { { 0, 0 }, { from, 0 }, { su + ac, lunge, "inout" } }
 		if retreat ~= 0 then
 			table.insert(clip.move, { su + ac + K.FollowFrames, lunge })
@@ -844,7 +895,7 @@ function Clips.bake(move, guard, wdef)
 	local exag = move.exag or (move.legacy and (LEGACY_EXAG[move.kind] or LEGACY_EXAG.light)) or { 1, 1 }
 	local wind = scaleFrom(guard, move.wind, exag[1])
 	local follow = scaleFrom(move.hit, move.follow or move.hit, exag[2])
-	local windAt = math.max(2, round(su * K.WindAt))
+	local windAt = Clips.windAt(move)
 	local hitAt = su + math.max(1, round(ac * K.HitAt))
 	local followAt = su + ac + K.FollowFrames
 	local settleAt = su + ac + math.max(K.FollowFrames + 2, round(re * K.SettleAt))
@@ -996,12 +1047,13 @@ function Clips.blendApply(r, src, roll, yaw, drop, t)
 	if b.fresh then
 		b.fresh = nil
 		local span = b.dur / math.max(b.gap or 1 / 60, 1 / 240)
-		for _, key in ipairs(Clips.JointOrder) do
+		for _, key in ipairs(SHOWN) do
 			local o, l, n = out[key] or NOTHING, last[key] or NOTHING, src[key] or NOTHING
 			local off, vel = b.off[key], b.vel[key]
 			if not off then off, vel = { 0, 0, 0 }, { 0, 0, 0 } b.off[key], b.vel[key] = off, vel end
 			for c = 1, 3 do
 				off[c] = o[c] - n[c]
+				if math.abs(off[c]) > 270 and not (c == 3 and (key == "RS" or key == "LS")) then off[c] = wrap180(off[c]) end -- a full turn is no way to go
 				vel[c] = math.clamp((o[c] - l[c]) * span, -100, 100)
 			end
 		end
@@ -1015,7 +1067,7 @@ function Clips.blendApply(r, src, roll, yaw, drop, t)
 		if u >= 1 then b.live = nil else k0, k1 = (1 - u) ^ 2 * (1 + 2 * u), (1 - u) ^ 2 * u end
 	end
 	b.gap, b.t = t - b.t, t
-	for _, key in ipairs(Clips.JointOrder) do
+	for _, key in ipairs(SHOWN) do
 		local n = src[key]
 		local o, l = out[key], last[key]
 		if not o then o, l = { 0, 0, 0 }, { 0, 0, 0 } out[key], last[key] = o, l end

@@ -112,6 +112,7 @@ C.__index = function(m, k)
 end
 C.__mul = function(p, q) if q.a then return mul(p, q) end return CM.PointToWorldSpace(p, q) end
 C.__add = function(p, v) local o = mul(p, CFrame.identity) o.X += v.X o.Y += v.Y o.Z += v.Z return o end
+C.__sub = function(p, v) return p + v * -1 end
 
 local function col(r, g, b) return { r = r, g = g, b = b, hex = string.format("#%02x%02x%02x", r, g, b), Lerp = function(a, o, t) return Color3.fromRGB(a.r + (o.r - a.r) * t, a.g + (o.g - a.g) * t, a.b + (o.b - a.b) * t) end } end
 Color3 = { fromRGB = function(r, g, b) return col(math.floor(r), math.floor(g), math.floor(b)) end,

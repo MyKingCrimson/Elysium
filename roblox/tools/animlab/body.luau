@@ -52,7 +52,7 @@ do
 		self.fT0, self.fDur = self.t, math.max(1, frames) / FPS
 	end
 	function Body:setStance(s, frames) if s ~= self.stance then self:fade(frames or 10) self.stance = s end end
-	function Body:play(clip, move, blend) self:fade(blend or K.BlendIn) self.clip, self.move, self.t0, self.lastMove = clip, move, self.t, 0 end
+	function Body:play(clip, move, blend) self:fade(blend or K.BlendIn) self.clip, self.move, self.t0, self.lastMove, self.lastSide = clip, move, self.t, 0, 0 end
 	function Body:attack(slot, i)
 		local m = MOVESETS.move(self.set, slot, i)
 		self:play(MOVESETS.clip(self.wname, self.wdef, self.set, m, self.grade), m)
@@ -73,7 +73,7 @@ do
 		if self.clip then
 			local f = (t - self.t0) * FPS * self.rate
 			if f >= self.clip.len and not self.clip.hold then
-				self:fade(K.BlendOut) self.clip, self.move = nil, nil
+				self:fade(self.clip.settle or K.BlendOut) self.clip, self.move = nil, nil
 				src = self:stancePose()
 			else
 				local c = self.clip
@@ -88,6 +88,11 @@ do
 					local d = CLIPS.track(c.move, f) - CLIPS.track(c.move, self.lastMove)
 					self.lastMove = f
 					self.pos += CFrame.Angles(0, self.head, 0).LookVector * d
+				end
+				if c.side then
+					local d = CLIPS.track(c.side, f) - self.lastSide
+					self.lastSide += d
+					self.pos += CFrame.Angles(0, self.head, 0).RightVector * d
 				end
 			end
 		end
@@ -210,6 +215,8 @@ do
 				joint.Transform = a
 			else
 				local combat = ANIM.toJoint(joint, { cx * combatW, cy * combatW, cz * combatW })
+				local twist = KIN.Twist[key] and shown[KIN.Twist[key]]
+				if twist then combat *= ANIM.toJoint(joint, { 0, twist[1] * combatW, 0 }) end
 				local mw = moveW * upperMove
 				local mv = ANIM.toJoint(joint, { mp[1] * mw, mp[2] * mw, mp[3] * mw })
 				if key == "R" then
@@ -263,7 +270,7 @@ do
 			put(self.parts.LW.CFrame * KIN.shown(self.wdef, self.gloveDepth or 1) * CFrame.Angles(0, math.rad((self.wdef.GripRoll or 0) + (mine and self.roll or 0)), 0))
 		elseif off and off.Kind == "shield" then
 			put(self.parts.LE.CFrame * CFrame.new(-0.15, -0.3, 0.3) * CFrame.Angles(math.rad(-134), 0, 0) * CFrame.new(0, 0, -0.5))
-		elseif off and off.Kind == "sheath" then put(self.parts.R.CFrame * CFrame.new(-0.8, 0.15, -0.72) * CFrame.Angles(math.rad(121), 0, math.rad(17)))
+		elseif off and off.Kind == "sheath" then put(self.parts.R.CFrame * (self.saya or CFrame.new(-0.8, 0.15, -0.72) * CFrame.Angles(math.rad(121), 0, math.rad(17))))
 		else put(CFrame.identity) end
 		return "[" .. table.concat(out, ",") .. "]"
 	end

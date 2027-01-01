@@ -10,6 +10,8 @@
 --                                active frames, grey otherwise); for a thrust
 --                                the dots turn red when the point strays from its path
 -- and prints the worst error of each attack once it ends.
+-- D.box(from, to, radius): the box the SERVER swept in this frame, red, for a third of a second. The server sends it only to
+-- players with the attribute HitboxView (F2, Tools), whether F6 is on or not.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Debris = game:GetService("Debris")
@@ -120,6 +122,16 @@ function D.step(char, wdef, clip, frame, move)
 	end
 	s.lastTip = tip
 	s.lastRoot = root and root.Position
+end
+
+local RED_BOX = Color3.fromRGB(230, 45, 40)
+function D.box(from, to, radius)
+	local wide = math.max(radius, 0.05) * 2
+	local rod = part(RED_BOX, Enum.PartType.Cylinder)
+	rod.Size = Vector3.new(math.max((to - from).Magnitude, 0.05), wide, wide)
+	rod.CFrame = CFrame.lookAt((from + to) / 2, to) * CFrame.Angles(0, math.pi / 2, 0)
+	rod.Transparency = 0.45
+	Debris:AddItem(rod, 0.33)
 end
 
 function D.clear()
