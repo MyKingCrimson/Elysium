@@ -343,7 +343,7 @@ function Life.step(self: any, road: Road, now: number, dt: number, eye: Vector3?
 		local h = dt / steps
 		local t = (self.last :: number) + h * i
 		self:feel(road, t, h, eye, calm)
-		self:hang(t, h, calm, free)
+		self:hang(t, h, calm, free, act)
 	end
 	self.last = now
 	for i = 1, #out do
@@ -457,7 +457,7 @@ function Life.step(self: any, road: Road, now: number, dt: number, eye: Vector3?
 end
 
 -- Limbs, threads, breath: each bone is pulled to where the one before it was a moment ago, so a stroke runs out to the tip and the tip comes last.
-function Life.hang(self: any, now: number, dt: number, calm: number, free: number)
+function Life.hang(self: any, now: number, dt: number, calm: number, free: number, act: number?)
 	local kind, chains = self.kind, self.data.chains
 	local function ease(name: string): number
 		return if self.struck[name] then calm else free
@@ -495,6 +495,21 @@ function Life.hang(self: any, now: number, dt: number, calm: number, free: numbe
 				local x = self:limbOf(name .. axis .. i .. k, to, 5.5 - k, 0.62, dt)
 				bone(name, k)[axis] += x * (if k == 1 then 1 else 0.55)
 				to = x
+			end
+		end
+	end
+	local brace = kind.brace
+	if brace then -- the limbs that do not strike take part: spread against the water while the body draws back, thrown back with it when it goes
+		local since = if act then act - brace.at else -math.huge
+		local drawn = if act then soft(act / (brace.at * 0.65)) * (1 - soft((since + 0.1) / 0.2)) else 0
+		local thrown = if act then soft((since + 0.06) / 0.16) * (1 - soft((since - 0.3) / 0.7)) else 0
+		for i, limb in brace.limbs do
+			for c, name in limb[1] do
+				local to = limb[3] * drawn + limb[4] * thrown
+				for k = 1, chains[name][2] do -- the tip comes last
+					to = self:limbOf(name .. "brace" .. i .. k, to, 15 - 2.5 * k + c % 3, 0.62, dt)
+					bone(name, k)[limb[2]] += to * (if k == 1 then 1 else 0.5)
+				end
 			end
 		end
 	end

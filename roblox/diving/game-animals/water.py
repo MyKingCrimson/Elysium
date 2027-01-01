@@ -35,6 +35,7 @@ for f = 0, J.n - 1 do
 	local act = J.act and t - J.act or nil
 	if act and (act <= 0 or act >= Animal.seconds(J.kind)) then act = nil end
 	life.due = if act then 0 else 99
+	life.ground = J.ground
 	local c, o = life:step(road, t, 1 / 60, eye, act, Animal)
 	if J.fright and f == J.fright then life.fright = t end
 	w:step(life, c, o, t, act, J.seed, J.open, J.ground, hex(J.tone), J.lit, if J.cam then Vector3.new(J.cam[1], J.cam[2], J.cam[3]) else c.Position)

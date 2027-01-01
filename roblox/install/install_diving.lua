@@ -2216,6 +2216,7 @@ table.insert(NEW, { path = 'ReplicatedStorage.Diving.SeaAnimalWill', class = 'Mo
 
 export type Kind = {
 	strikes: { string }, -- the limbs of its blow, as in SeaAnimalBlows
+	brace: { at: number, limbs: { { any } } }?, -- what the other limbs do in that blow: seconds at which it is let go (as in SeaAnimalBlows); { chains, axis, degrees while the body draws back, degrees while it is thrown }
 	pace: number, -- studs a second on the way, the mean of hurry and rest
 	high: number, -- studs from its middle to the top of its back
 	air: { number }?, -- it breathes air: seconds from one breath to the next, seconds up (and down), seconds at the surface, studs its back stands out
@@ -2271,6 +2272,7 @@ Will.Kinds = {
 	-- a shark of the bottom: lies still, smells, then throws itself forward and slides out
 	cobbleshark = {
 		strikes = { "fore" },
+		brace = { at = 1.08, limbs = { { two("fin"), 1, -20, 16 }, { two("fin"), 3, -16, 26 } } },
 		pace = 3.4, high = 2.3, hurry = { { 13, 0.3 }, { 5.3, 0.15 } }, rest = { 12.5, 0.3, 0.52, 0.55, 0.9 },
 		body = { axis = 3, root = 4, tip = 20, waves = 0.95, beat = { 1.3, 4.2 }, glide = 0.2 },
 		recoil = 0.55, bank = 9, stiff = 1,
@@ -2281,6 +2283,7 @@ Will.Kinds = {
 	-- two pulls with both fore flippers, then a long straight slide with them laid along the body; half on its side in a bend, the hind flippers steer
 	seal = {
 		strikes = { "fore", "jaw" },
+		brace = { at = 1.1, limbs = { { two("fin"), 1, -14, 10 }, { two("fin"), 3, -22, 34 } } },
 		pace = 8.5, high = 2.5, air = { 97, 7, 5, 1.1 }, hurry = { { 11, 0.38 }, { 4.9, 0.34 } },
 		body = { axis = 2, root = 1, tip = 8, waves = 0.45, beat = { 1.5, 3.8 }, glide = 0.1 },
 		recoil = 0.35, bank = 52, stiff = 1, steer = 16,
@@ -2292,6 +2295,7 @@ Will.Kinds = {
 	-- wings in a wave from the shoulder to the tip, down hard and up slowly, then a glide with the tips high
 	ray = {
 		strikes = { "back" },
+		brace = { at = 1.24, limbs = { { two("wing"), 1, 9, -10 } } },
 		pace = 7, high = 2, hurry = { { 19, 0.14 }, { 8.3, 0.08 } },
 		body = { axis = 2, root = 0.4, tip = 2.6, waves = 0.5, beat = { 2.3, 4.6 }, glide = 0.4 },
 		recoil = 0.3, bank = 30, stiff = 1,
@@ -2302,6 +2306,7 @@ Will.Kinds = {
 	-- stiff in front, all its strength behind: short hard beats that run out into the long tail, then a straight slide
 	thresher = {
 		strikes = { "back" },
+		brace = { at = 1.24, limbs = { { two("fin"), 1, -18, 14 }, { two("fin"), 3, -12, 16 } } },
 		pace = 10, high = 5.9, hurry = { { 7.3, 0.4 }, { 2.9, 0.34 } },
 		body = { axis = 3, root = 2.6, tip = 9, waves = 0.85, beat = { 1.15, 2.6 }, glide = 0.16 },
 		recoil = 0.3, bank = 26, stiff = 0.8, whip = 7,
@@ -2312,6 +2317,7 @@ Will.Kinds = {
 	-- a lizard in the sea: legs laid back, the whole trunk winds; when it slows the legs come out and feel for the ground
 	saltdrake = {
 		strikes = { "fore", "jaw" },
+		brace = { at = 1.12, limbs = { { two("arm"), 3, -24, 42 }, { two("arm"), 1, 14, -8 }, { two("leg"), 3, 16, 30 }, { two("leg"), 1, -14, 8 } } },
 		pace = 8, high = 3.5, hurry = { { 12.3, 0.48 }, { 5.1, 0.3 } },
 		body = { axis = 3, root = 4, tip = 18, waves = 1.05, beat = { 1.7, 3.9 }, glide = 0.2 },
 		recoil = 0.45, bank = 18, stiff = 1,
@@ -2323,6 +2329,7 @@ Will.Kinds = {
 	-- hangs almost still with a bend in its body, its lamp swinging; then it is somewhere else
 	viper = {
 		strikes = { "fore", "jaw" },
+		brace = { at = 1.16, limbs = { { two("fin"), 1, 24, -12 }, { two("fin"), 3, -24, 30 }, { { "rod" }, 2, 10, -26 } } },
 		pace = 3.6, high = 4, hurry = { { 10.9, 0.3 }, { 3.9, 0.2 } }, rest = { 15, 0.5, 0.7, 0.5, 0.86 },
 		body = { axis = 3, root = 3.5, tip = 13, waves = 1.25, beat = { 1, 4.8 }, glide = 0.3 },
 		recoil = 0.35, bank = 10, stiff = 1,
@@ -2334,6 +2341,7 @@ Will.Kinds = {
 	-- forty tons: one beat in six seconds, a glide of ten; turns on its side to look at a diver; the breath of its throat; threads that follow long after
 	whale = {
 		strikes = { "back" },
+		brace = { at = 2.25, limbs = { { two("fin"), 1, 14, -14 }, { two("fin"), 3, -14, 16 } } },
 		pace = 6, high = 5.7, air = { 131, 11, 6, 3 }, hurry = { { 23, 0.4 }, { 11.7, 0.26 } },
 		body = { axis = 2, root = 4, tip = 9, waves = 0.42, beat = { 4.6, 9 }, glide = 0.18 },
 		recoil = 0.35, bank = 12, stiff = 1,
@@ -2356,6 +2364,7 @@ Will.Kinds = {
 	-- five pairs of oars beat in a wave from the last to the first and never quite stop; the eyes look each its own way; the club lies folded against its chest until it strikes; startled it snaps its tail and is gone, backwards
 	caskbreaker = {
 		strikes = { "clubL", "clubR" },
+		brace = { at = 1.1, limbs = { { two("horn"), 2, 16, -14 }, { two("horn"), 3, -8, 16 }, { all({ "oar0", "oar1", "oar2", "oar3", "oar4" }), 2, -22, 34 }, { all({ "leg0", "leg1", "leg2" }), 2, -10, 16 } } },
 		pace = 3.8, high = 2.6, hurry = { { 8.3, 0.52 }, { 3.1, 0.34 } },
 		body = { axis = 2, root = 0.8, tip = 3, waves = 0.5, beat = { 1.1, 3.1 }, glide = 0.35 },
 		recoil = 0.2, bank = 13, stiff = 1, dart = { back = 13, curl = 15 },
@@ -2714,7 +2723,7 @@ function Life.step(self: any, road: Road, now: number, dt: number, eye: Vector3?
 		local h = dt / steps
 		local t = (self.last :: number) + h * i
 		self:feel(road, t, h, eye, calm)
-		self:hang(t, h, calm, free)
+		self:hang(t, h, calm, free, act)
 	end
 	self.last = now
 	for i = 1, #out do
@@ -2828,7 +2837,7 @@ function Life.step(self: any, road: Road, now: number, dt: number, eye: Vector3?
 end
 
 -- Limbs, threads, breath: each bone is pulled to where the one before it was a moment ago, so a stroke runs out to the tip and the tip comes last.
-function Life.hang(self: any, now: number, dt: number, calm: number, free: number)
+function Life.hang(self: any, now: number, dt: number, calm: number, free: number, act: number?)
 	local kind, chains = self.kind, self.data.chains
 	local function ease(name: string): number
 		return if self.struck[name] then calm else free
@@ -2866,6 +2875,21 @@ function Life.hang(self: any, now: number, dt: number, calm: number, free: numbe
 				local x = self:limbOf(name .. axis .. i .. k, to, 5.5 - k, 0.62, dt)
 				bone(name, k)[axis] += x * (if k == 1 then 1 else 0.55)
 				to = x
+			end
+		end
+	end
+	local brace = kind.brace
+	if brace then -- the limbs that do not strike take part: spread against the water while the body draws back, thrown back with it when it goes
+		local since = if act then act - brace.at else -math.huge
+		local drawn = if act then soft(act / (brace.at * 0.65)) * (1 - soft((since + 0.1) / 0.2)) else 0
+		local thrown = if act then soft((since + 0.06) / 0.16) * (1 - soft((since - 0.3) / 0.7)) else 0
+		for i, limb in brace.limbs do
+			for c, name in limb[1] do
+				local to = limb[3] * drawn + limb[4] * thrown
+				for k = 1, chains[name][2] do -- the tip comes last
+					to = self:limbOf(name .. "brace" .. i .. k, to, 15 - 2.5 * k + c % 3, 0.62, dt)
+					bone(name, k)[limb[2]] += to * (if k == 1 then 1 else 0.5)
+				end
 			end
 		end
 	end
@@ -3135,7 +3159,7 @@ local LOOK = {
 -- tips = { chain, joint, point seen from it } whose sweep rolls swirls off; feet = the same for what it steps with; lures = lights that show the specks; drags = its tail draws a cloud along the ground; specks = how much hanging stuff it carries with it; roll = how large its swirls are.
 Water.Kinds = {
 	cobbleshark = { mouth = v(3.4, -0.5, 0), eye = v(1.4, 1.12, 2.13), on = { "fore", 2 }, silt = 1.5, burst = 0.45, tips = { { "back", 6, v(-4, 0, 0) } } },
-	seal = { mouth = v(3.5, -0.4, 0), eye = v(1.21, 0.46, 1.21), air = 12, silt = 0.3, burst = 1, cone = true, hole = v(3.2, 0.3, 0), tips = { { "back", 5, v(-3.6, 0, 0) }, { "finL", 2, v(-2.4, -0.6, 0) }, { "finR", 2, v(-2.4, -0.6, 0) } } },
+	seal = { mouth = v(3.5, -0.4, 0), eye = v(1.21, 0.46, 1.21), air = 12, silt = 0.3, burst = 0.94, cone = true, hole = v(3.2, 0.3, 0), tips = { { "back", 5, v(-3.6, 0, 0) }, { "finL", 2, v(-2.4, -0.6, 0) }, { "finR", 2, v(-2.4, -0.6, 0) } } },
 	ray = { mouth = v(3.3, -0.2, 0), eye = v(4.5, 0.93, 0.78), on = { "wingR", 1, "wingL" }, silt = 1.1, burst = 0.4, tips = { { "wingL", 4, v(-2.4, 1, -3) }, { "wingR", 4, v(-2.4, 0.6, 3) }, { "back", 7, v(-5, -1, 0.7) } } },
 	thresher = { mouth = v(3.3, -0.3, 0), eye = v(1.2, 0.39, 1.5), silt = 0.4, burst = 1.5, tips = { { "back", 10, v(-3, 0.9, 1.4) }, { "back", 7, v(0, 0, 0) } } },
 	saltdrake = { mouth = v(3.2, 0.1, 0), eye = v(1.15, 0.56, 1.72), air = 12, silt = 1.4, burst = 0.5, drags = true, tips = { { "back", 8, v(-3.4, 0, 0.6) } },

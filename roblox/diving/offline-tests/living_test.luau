@@ -71,6 +71,11 @@ for _, place in Places.List do
 	for i, a in place.animals do
 		local hit, seed = Blows.Kinds[a.kind], Blows.seed(place, i)
 		for _, c in Will.Kinds[a.kind].strikes do check(hit.line[c] ~= nil, a.kind .. " strikes with " .. c) end
+		local brace = Will.Kinds[a.kind].brace
+		if brace then
+			check(brace.at == hit.from, a.kind .. " braces for the moment at which its hitbox goes on")
+			for _, limb in brace.limbs do for _, c in limb[1] do check(hit.line[c] == nil, a.kind .. " does not brace with a limb that strikes: " .. c) end end
+		end
 		for c in hit.line do check(table.find(Will.Kinds[a.kind].strikes, c) ~= nil, a.kind .. ": its temper knows that it strikes with " .. c) end
 		check(hit and hit.from < hit.to and hit.to < Animal.seconds(a.kind), a.kind .. " has a hitbox")
 		local long = -1 -- seconds into the blow or until it

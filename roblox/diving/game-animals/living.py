@@ -19,6 +19,7 @@ local out = {}
 for _, j in JOBS do
 	local r = Living.road(road(j.road), j.closed)
 	local life = Living.new(j.kind, j.seed, j.size)
+	life.ground = j.ground
 	local t0, rows = os.clock(), {}
 	local long = Animal.seconds(j.kind)
 	for f = 0, j.n - 1 do
@@ -42,7 +43,7 @@ end
 '''
 def record(luau,jobs):
     L=lambda v:'nil' if v is None else '{%s}'%','.join('%.4f'%x for x in np.ravel(v))
-    J='JOBS = {\n'+''.join('{ kind="%s", road=%s, closed=%s, fps=%g, n=%d, start=%g, eye=%s, act=%s, seed=%g, size=%g, keep=%s },\n'%(j['kind'],L(j['road']),str(j.get('closed',True)).lower(),j.get('fps',30),round(j['seconds']*j.get('fps',30)),j.get('start',0),L(j.get('eye')),j.get('act') if j.get('act') is not None else 'nil',j.get('seed',3),j.get('size',1),str(j.get('keep',True)).lower()) for j in jobs)+'}\n'
+    J='JOBS = {\n'+''.join('{ kind="%s", road=%s, closed=%s, fps=%g, n=%d, start=%g, eye=%s, act=%s, seed=%g, size=%g, ground=%s, keep=%s },\n'%(j['kind'],L(j['road']),str(j.get('closed',True)).lower(),j.get('fps',30),round(j['seconds']*j.get('fps',30)),j.get('start',0),L(j.get('eye')),j.get('act') if j.get('act') is not None else 'nil',j.get('seed',3),j.get('size',1),'nil' if j.get('ground') is None else '%g'%j['ground'],str(j.get('keep',True)).lower()) for j in jobs)+'}\n'
     with tempfile.NamedTemporaryFile('w',suffix='.luau',delete=False) as f: f.write('MODS = {}\n'+STUB+''.join(mod(n) for n in ('SeaAnimalWill','SeaAnimalMoves','SeaAnimalLiving','SeaAnimal'))+J+MAIN)
     r=subprocess.run([luau,f.name],capture_output=True,text=True); os.unlink(f.name)
     if r.returncode: raise SystemExit(r.stderr[-1500:]+r.stdout[-300:])
