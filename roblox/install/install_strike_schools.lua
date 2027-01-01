@@ -10912,7 +10912,16 @@ table.insert(PATCHES, { path = 'ReplicatedStorage.ElysiumTheme', hunks = { { [=[
 	CastGold = hex("#FFD275"), -- magic being cast (owner, Dec 21: "ethereal gold"): Gold's hue lit from inside; effects only, not UI
 	OnWine = hex("#14110F"), -- text on a wine fill
 ]=] }, { [=[
--- BackgroundTransparency for the tokens that carry an alpha.
+-- Sword strikes (owner, Dec 21-22: plain white, with a look per school of magic). Effects only, never UI.
+UI.Strike = {
+	Cut = hex("#FFFFFF"), -- the plain strike
+	FireDeep = hex("#801405"), Fire = hex("#F25210"), FireHot = hex("#FFAE40"), FireCore = hex("#FFEBBF"),
+	Storm = hex("#B8B4E8"), StormGlow = hex("#9985FF"), StormCore = hex("#F7F5FF"), StormLight = hex("#7A55FF"),
+	SeaDeep = hex("#1A476B"), Sea = hex("#3D8AAD"), SeaPale = hex("#9ED6E6"), SeaFoam = hex("#F0F7F5"),
+	Frost = hex("#8CC4DC"), FrostPale = hex("#DCF0F7"), -- a creature's cold breath and its ice
+	Holy = UI.Color.CastGold, HolyLight = hex("#FFA63D"), HolyCore = hex("#FFF0CC"), -- the light it throws (orange, or grass turns olive), the hot middle
+	Blood = hex("#1A0710"), BloodEdge = hex("#7C1F5E"), BloodGlow = hex("#4A1A66"), -- near-black with a faint glow (owner's pick, Dec 22); never red
+}
 ]=], [=[
 -- Sword strikes (owner, Dec 21-22: plain white, with a look per school of magic). Effects only, never UI.
 UI.Strike = {
@@ -10943,7 +10952,6 @@ UI.Strike = {
 	Wish = hex("#EEE4D6"), WishDim = hex("#A89A90"), WishHollow = hex("#130C0F"), WishInk = hex("#3A0816"), -- Amaria: pale linen, the same while it holds its breath, what is inside (nothing), her lines
 	Blood = hex("#1A0710"), BloodEdge = hex("#7C1F5E"), BloodGlow = hex("#4A1A66"), -- near-black with a faint glow (owner's pick, Dec 22); never red
 }
--- BackgroundTransparency for the tokens that carry an alpha.
 ]=] } } })
 table.insert(PATCHES, { path = 'ServerScriptService.AdminServer', hunks = { { [=[
 -- [ElysiumStrikes] draws your sword]=], [=[

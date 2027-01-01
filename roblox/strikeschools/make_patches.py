@@ -8,6 +8,7 @@ import importlib.util, os, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, '..', '..'))
 BASE = sys.argv[1] if len(sys.argv) > 1 else '1c95f53'
+LIVE_STRIKE = '519f1c88' # the commit whose UI.Strike the playtest file holds
 spec = importlib.util.spec_from_file_location('mp', os.path.join(REPO, 'roblox', 'playtestfix', 'make_patches.py'))
 mp = importlib.util.module_from_spec(spec); spec.loader.exec_module(mp)
 
@@ -50,7 +51,7 @@ for path, f in FILES:
         assert check.count(a) == 1
         check = check.replace(a, r)
     assert check == new, f
-    # the live place already holds the strike rows, the strike handler and an older UI.Strike: only what is new goes in, beside them
+    # the live place already holds the strike rows, the strike handler and an older UI.Strike: rows and handler only gain what is new, the table is replaced
     if path.endswith('AdminClient'):
         end = '\t\t\trow(tl, who.name, nil, who.caption, buttons, 37 + i)\n\t\tend\n\tend\n'
         hs = [(end, end + new[new.index('\t-- [ElysiumWish]'):new.index('\t-- [ElysiumTraverse] test course')])]
@@ -58,8 +59,9 @@ for path, f in FILES:
         head = '-- [ElysiumStrikes] draws your sword'
         hs = [(head, new[new.index('-- [ElysiumWish]'):new.index(head)] + head)]
     elif path.endswith('ElysiumTheme'):
-        tail = '-- BackgroundTransparency for the tokens that carry an alpha.\n' # after the older table, so that the whole new one counts
-        hs = [h for h in hs if 'UI.Strike = {' not in h[1]] + [(tail, new[new.index('-- Sword strikes (owner'):new.index(tail)] + tail)]
+        block = lambda text: text[text.index('-- Sword strikes (owner'):text.index('\n}\n', text.index('UI.Strike = {')) + 3]
+        live = subprocess.run(['git', 'show', '%s:%s' % (LIVE_STRIKE, f)], cwd=REPO, capture_output=True, text=True, check=True).stdout
+        hs = [h for h in hs if 'UI.Strike = {' not in h[1]] + [(block(live), block(new))] # the older table is replaced whole
     lines.append('\t(%r, [' % path)
     for a, r in hs:
         lines.append('\t\t(%r,\n\t\t %r),' % (a, r))
