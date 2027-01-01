@@ -9,6 +9,7 @@ local SHOW = { "R", "W", "N", "RE", "RW", "LE", "LW", "RA", "LA" }
 local function body(weapon, stance)
 	local b = Body.new(weapon ~= "none" and weapon or nil)
 	b.stance = stance or "Idle"
+	if ARGS[2] == "crouch" then b.low = b.stance == "Guard" and "guard" or weapon == "none" and "free" or "armed" end -- the same checks in a crouch
 	b.loco.seed = 3 -- the same idle every run
 	return b
 end
@@ -70,7 +71,7 @@ for _, weapon in ipairs(WEAPONS) do
 		row("stop", weapon, "from " .. sp, "both feet down " .. tostring(feetAt), "still " .. tostring(quietAt))
 	end
 	-- 3. eight directions at a walk, a run and locked-on pace: share of the way a standing foot slides ----------
-	for _, sp in ipairs({ 8, 12, 16 }) do
+	for _, sp in ipairs(ARGS[3] and { tonumber(ARGS[3]) } or { 8, 12, 16 }) do
 		for _, d in ipairs(DIRS) do
 			local b = body(weapon, "Guard")
 			local vel, want = Vector3.zero, Vector3.new(d[2], 0, d[3]) * sp
