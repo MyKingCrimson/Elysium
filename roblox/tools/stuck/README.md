@@ -1,0 +1,16 @@
+# Where does a player get stuck? (offline, from a saved .rbxl)
+
+Reads the REAL collision shapes of the saved file (MeshPart.PhysicalConfigData: convex hulls and, for precise meshes, triangles; parts and wedges
+are exact; terrain holds water only) and lets a body walk over all of it, in columns of half a stud.
+
+1. `python3 scene.py file.rbxl` writes `scene.pkl` (every part of the workspace); `python3 terr.py file.rbxl` writes `terr.pkl` (water). Both beside each other.
+2. `g++ -O3 -march=native -fopenmp -o <folder of scene.pkl>/walk walk.cpp`
+3. `python3 sweep.py scene.pkl outdir [x0 z0 x1 z1]`: the land in tiles of 1,000 studs, one json per tile; a finished tile is skipped, so it goes on after a stop.
+4. One region: `collide.py scene.pkl out.bin x0 z0 x1 z1 sx sy sz` (start point), `walk out.bin res.bin`, `spots.py scene.pkl out.bin res.bin picture.png <least square studs>`.
+5. `at.py scene.pkl x z ...`: everything that stands over and under a point, solid or AIR.
+
+The body (agreed with the movement thread): radius 0.9, free from 1.6 to 5.0 above the feet; walks a step of 1.2 on ground up to 60 degrees; pulls itself up to 6.4
+onto a top flatter than 45 degrees within 2 studs; falls any height; swims. STUCK = reached, but no way back. VOID = no floor at all.
+Not in it: climbing faces steeper than 45 degrees (up to 11 studs in the game). A shaft with one such face at least 2 wide and 2.5 studs of room is no fault.
+"hang" 1.0 = the place is only a slope too steep to stand on: in the game one slides off, look at those last.
+"cut" = it runs on over the tile's border even with the wider look: check by hand.
