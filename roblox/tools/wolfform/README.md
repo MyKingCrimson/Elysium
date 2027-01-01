@@ -29,7 +29,7 @@ Order in Studio: import the FBX files, run `install_wolf_form.lua`, look at both
 
 ## Movements and the game (Jan 1)
 
-Needs the creature base and the kobolds (PR 73), which the playtest file has. Eight movements, 60 pictures a second: idle 12 s, walk 3.84 studs/s, run on all fours 18.4 studs/s, howl, rake (right hand, wounds in pictures 64 to 76), bite (62 to 73), hit, die.
+Needs the creature base and the kobolds (PR 73), which the playtest file has. Eight movements, 60 pictures a second: idle 12 s, walk (his 3.3 studs/s, short and rolling; hers 5, long and low), run on all fours (18.4 and 20), howl, rake (front foot, hips, claws; the right hand wounds in pictures 70 to 82), bite (a lunge; the jaws wound as they shut, 69 to 74), hit, die. He may begin something else at picture 166, she at 124 (`FREE` in mkclips.py).
 
 - `anim.py` (needs MODELS: `make.py`'s files; `move.py` is the skeleton) makes the clips. Hips begin, the rest follows late; tail, ears, braids and hackles hang on springs; hands and body are set on the ground by the skin. `check.py` measures sliding feet, sinking in, jumps.
 - `mkclips.py MODELS BASE` packs them: `WolfClips`, `WolfTextHis`, `WolfTextHers`, and `WolfReach`, where claws and jaws are while they strike (the unseen hitbox, server side).

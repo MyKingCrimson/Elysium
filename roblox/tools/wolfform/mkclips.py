@@ -6,8 +6,8 @@ SRC, BASE = map(pathlib.Path, sys.argv[1:3]); sys.path.insert(0, str(BASE / "rob
 ROOT = pathlib.Path(__file__).resolve().parents[2]; SH, SV = ROOT / "src/shared", ROOT / "src/server"
 SC = 1 / 2.5; C = np.array([[0, -1, 0], [0, 0, 1], [-1, 0, 0.]])                         # x ahead, y left, z up -> right, up, back
 WHO = {"his": "His", "hers": "Hers"}; LOOPS = ("idle", "walk", "run"); CLIPS = ("idle", "walk", "run", "howl", "rake", "bite", "hit", "die")
-# what strikes: bones whose skin it is, pictures from..to, when it may begin something else
-STRIKES = dict(rake=(("HandR", "Index2R", "Middle2R", "Ring2R", "Little2R"), 64, 76, 150), bite=(("Head", "Jaw"), 62, 73, 142))
+# what strikes: bones whose skin it is, pictures from..to (claws on their way down and across; jaws as they shut), when it may begin something else: he stands long after a blow, she is soon away
+STRIKES = dict(rake=(("HandR", "Index2R", "Middle2R", "Ring2R", "Little2R"), 70, 82), bite=(("Head", "Jaw"), 69, 74)); FREE = dict(his=166, hers=124)
 num = lambda x, d=2: (lambda s: "0" if s in ("-0", "") else s)(("%.*f" % (d, x)).rstrip("0").rstrip("."))
 
 
@@ -50,7 +50,7 @@ for name, who in WHO.items():
         if c in LOOPS[1:]: row[id_ + "Speed"] = float(n["v"]) * SC
         print(f"{who:5}{id_:6} {len(M):4} pictures {keys:5} keys {len(texts[id_]) // 1024:4} KB of text")
         if c in STRIKES:                                                                  # where what strikes is, read off the finished movement: from the joint to the tip of every claw, or along both jaws
-            bones, lo, hi, free = STRIKES[c]; tips = []
+            (bones, lo, hi), free = STRIKES[c], FREE[name]; tips = []
             for b in bones[1:] if c == "rake" else bones:
                 mine = P[main == ix[b]]; far = mine[np.argsort(-(np.linalg.norm(mine - HD[ix[b]], axis=1) if c == "rake" else mine[:, 0]))[:12]].mean(0); tips.append((ix[b], far))
             lines = []
