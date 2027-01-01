@@ -32,12 +32,12 @@ local function grain(u: number, v: number, many: number, layer: number): number 
 end
 
 -- 1 on the border between two bubbles, 0 in the middle of one.
-local function bubbles(u: number, v: number, many: number, layer: number): number
-	local x, y = u * many, v * many
+local function bubbles(u: number, v: number, many: number, long: number, layer: number): number -- long: how many lie one behind the other, fewer makes them long
+	local x, y = u * many, v * long
 	local X, Y = floor(x), floor(y)
 	local one, two = 9, 9
 	for j = Y - 1, Y + 1 do
-		local row = j % many * LATTICE
+		local row = j % long * LATTICE
 		for i = X - 1, X + 1 do
 			local at = row + (i % many + layer) % LATTICE + 1
 			local dx, dy = i + 0.15 + 0.7 * dice[at] - x, j + 0.15 + 0.7 * dice[at + LATTICE * LATTICE] - y
@@ -64,10 +64,10 @@ local function lace(out: buffer, y: number, from: number, over: number)
 		local u = x / size
 		local wu, wv = grain(u, v, 5, 41) - 0.5, grain(u, v, 5, 53) - 0.5 -- pulled about, so that no net is even
 		local bu, bv = u + 0.11 * wu + 0.03 * (grain(u, v, 12, 3) - 0.5), v + 0.11 * wv + 0.03 * (grain(u, v, 12, 29) - 0.5)
-		local patch = grain(bu, bv, 4, 11) * 0.5 + grain(bu, bv, 9, 17) * 0.5
+		local patch = grain(bu, bv, 4, 11) * 0.6 + grain(bu, bv, 9, 17) * 0.4
 		local wide = clamp((grain(u, v, 6, 7) - 0.38) * 5, 0, 1) -- here large holes, there small ones
-		local holes = bubbles(bu, bv, 8, 5) * wide + bubbles(bu, bv, 24, 37) * (1 - wide)
-		local field = 0.8 * patch + 0.5 * holes + 0.2 * bubbles(bu, bv, 45, 19) + 0.16 * grain(bu, bv, 64, 23)
+		local holes = bubbles(bu, bv, 9, 3, 5) * wide + bubbles(bu, bv, 19, 6, 37) * (1 - wide)
+		local field = 0.8 * patch + 0.5 * holes + 0.1 * bubbles(bu, bv, 40, 14, 19) + 0.16 * grain(bu, bv, 64, 23)
 		local solid = clamp((field - from) / over, 0, 1)
 		local lump = grain(bu, bv, 24, 9) * 0.6 + grain(bu, bv, 60, 1) * 0.4
 		writeu32(out, (y * size + x) * 4, dot(0.84 + 0.24 * lump, solid * solid * (3 - 2 * solid) * (0.86 + 0.14 * lump)))

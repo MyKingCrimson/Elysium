@@ -691,10 +691,10 @@ local function wave(self: any, q: number, dt: number): number
 		local place = (ALONG[j] + g.gone - self.run) / size
 		local wild = 1 + 0.5 * noise(place * 0.1, g.seed, 0.5) + 0.1 * low
 		local tongue = F.Tongues * noise(place * 0.24, g.seed, 7.5)
-		local fade = min((n - j + 1 - part) / 4, 1) * min((j - 0.9 + part) / 2.4, 1) * clamp((LAST - age) / 4, 0, 1) * ((l1 == j or l2 == j) and 0.1 or 1)
+		local fade = min((n - j + 1 - part) / 4, 1) * clamp((LAST - age) / 4, 0, 1) * ((l1 == j or l2 == j) and 0.1 or 1)
 		local u = (ALONG[j] + g.gone) / lace - turned
 		local pale, older = 1 / (F.Pales * p * size), max(age - HELD, 0) * 0.08
-		local tip = 0
+		local start, tip = (j - 0.8 + part) / 2.2, 0 -- its foremost end is ragged
 		for c = 1, ACROSS do
 			local q1, q2, q3, q4 = i1 + c, s2 + c, s3 + c, s4 + c
 			local t = wild + tongue * c
@@ -704,6 +704,9 @@ local function wave(self: any, q: number, dt: number): number
 			WHITE[o + c] = clamp(0.1 + up * size * pale + older, 0, 1) -- clear green at its foot, white at its lip, white all through once it comes down
 			local state = STATE[q1] * w1 + STATE[q2] * w2 + STATE[q3] * w3 + STATE[q4] * w4
 			local much = min(MUCH[q1] * w1 + MUCH[q2] * w2 + MUCH[q3] * w3 + MUCH[q4] * w4, 1) * fade
+			if start < 1.5 then
+				much *= clamp(start + 0.9 * noise(c * 0.45, start * 2.5, g.seed) * min(start * 4, 1), 0, 1)
+			end
 			local k = o + c
 			AT[k] = vec(px + dx * e, sea + slope * (e < widest and e or widest) + (up > 0 and up * t or up) * size, pz + dz * e)
 			U[k], V[k] = u, e / lace
@@ -791,7 +794,8 @@ local function breaks(self: any, dt: number)
 			local c = r * wide + i
 			AT[c] = vec(a1 * x + b1 * y + c1 * z, a2 * x + b2 * y + c2 * z, a3 * x + b3 * y + c3 * z)
 			U[c], V[c] = x / lace, z / lace * 0.6 - gone
-			local edge = smooth(min(v * 3.2, (1 - v) * 2.5, 1) + lump * 0.5) * (r > 0 and r < g.rows - 1 and 1 or 0)
+			local edge = (1 - (g.roof > 0 and 0.3 or 0.8) * over) * smooth(min((v - (g.roof > 0 and 0.04 or 0.16)) * 3, -- where it climbs steeply before her stem only spray shows
+				 (1 - v) * 1.8, (1 - abs(a)) * 1.9, 0.9) + lump * 0.9 - 0.12) * (r > 0 and r < g.rows - 1 and i > 1 and i < wide and 1 or 0)
 			local white = clamp(0.15 + arch * 0.9 + lump * 0.5 + sinks, 0, 1)
 			WHITE[c] = white
 			local shreds = noise(a * 4.5 + g.seed, v * 4 - age * 1.2, 8.1)
@@ -833,13 +837,17 @@ local function aboard(self: any, dt: number)
 			local AT, X, Y, Z, WHITE, MUCH, U, V, A, B, U0, V0 = deck.at, green.x, green.y, green.z, green.white, green.much, deck.u, deck.v, deck.a, deck.b, green.u, green.v
 			local THIN, DAMP, SHADE, cols = green.thin, green.damp, deck.s, green.cols
 			local x0, y0, z0, lace = pose.x, pose.y, pose.z, F.Lace * 0.5
-			local turned = floor(U0[1] / lace)
+			local turned, turnedAt = floor(U0[1] / lace), green.run / green.gap * 0.55 -- it runs along with the water
 			for c = 1, deck.corners do
 				AT[c] = vec(X[c] - x0, Y[c] - y0, Z[c] - z0)
-				U[c], V[c] = U0[c] / lace - turned, V0[c] / lace
+				U[c], V[c] = V0[c] / lace, U0[c] / lace - turned
 				-- a thin sheet hardly hides the boards; where it has run off they stay dark and shine until they are dry
-				local much, thin, damp = MUCH[c], THIN[c], DAMP[(c - 1) // cols + 1]
-				B[c], A[c] = max(much * 0.88, thin * 0.62, damp * F.Damp), max(much, thin * 0.8) * WHITE[c]
+				local row, col = (c - 1) // cols, (c - 1) % cols
+				local much, thin, damp = MUCH[c], THIN[c], DAMP[row + 1]
+				-- torn, and soft at all its ends: the boards' own edge is never the water's
+				local ends = min(col, cols - 1 - col, row, 2) * 0.5
+				local torn = clamp(ends * 1.1 + 1.3 * noise(row * 0.55 - turnedAt, col * 0.8, 2.7) - 0.15, 0, 1)
+				B[c], A[c] = max(max(much * 0.88, thin * 0.5) * torn, damp * F.Damp * min(ends + 0.3, 1)), max(much, thin * 0.7) * WHITE[c] * torn * F.Milk
 				SHADE[c] = F.Dark + (1 - F.Dark) * max(much, thin * 0.75)
 			end
 		end

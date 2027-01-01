@@ -31,7 +31,7 @@ ShipConfig.Flow = {
 	Heaves = 0.33, -- so much higher where a great bow plunges hard
 	Breaks = { 0.5, 0.4, 0.9, 2, 40 }, Sheet = { 10, 26, 3, 4 }, Roofs = { Ironside = 12 }, Sheets = { [0] = 0, 6, 8, 9 }, -- the sea over her bow: from which plunge, seconds until it stands, until it falls, until it is gone, what it brings on deck; how high, how far aft, how far ahead, how far over her rails (studs for 100 of hull); places along it; how high a roof stands over that deck
 	Pales = 0.2, Clears = 11, Foot = 0.5, -- height at which thrown water is white (by its throw), and a patch of spray (studs); how clear a patch is at its foot
-	Damp = 0.4, Dark = 0.2, Pours = 2.5, -- wet boards: how strongly they darken, how dark; how much more of what is thrown stays on deck
+	Milk = 0.75, Damp = 0.4, Dark = 0.2, Pours = 2.5, -- how white the water on deck is at most; wet boards: how strongly they darken, how dark; how much more of what is thrown stays on deck
 	Glass = 11, -- corners across a slice, for the streaks in it
 	Drawn = 1.9, Torn = 0.5, -- foam: drawn out so much along her way, torn so much far from her
 	Lace = 84, Lasts = 8, Spread = 0.4, Froth = 0.045, Lands = 0.045, Rubs = 0.02, Mark = 16, -- foam: studs its picture covers, seconds, how it spreads outwards, what rubbing and landing water leave, how wide
@@ -1818,10 +1818,10 @@ local function wave(self: any, q: number, dt: number): number
 		local place = (ALONG[j] + g.gone - self.run) / size
 		local wild = 1 + 0.5 * noise(place * 0.1, g.seed, 0.5) + 0.1 * low
 		local tongue = F.Tongues * noise(place * 0.24, g.seed, 7.5)
-		local fade = min((n - j + 1 - part) / 4, 1) * min((j - 0.9 + part) / 2.4, 1) * clamp((LAST - age) / 4, 0, 1) * ((l1 == j or l2 == j) and 0.1 or 1)
+		local fade = min((n - j + 1 - part) / 4, 1) * clamp((LAST - age) / 4, 0, 1) * ((l1 == j or l2 == j) and 0.1 or 1)
 		local u = (ALONG[j] + g.gone) / lace - turned
 		local pale, older = 1 / (F.Pales * p * size), max(age - HELD, 0) * 0.08
-		local tip = 0
+		local start, tip = (j - 0.8 + part) / 2.2, 0 -- its foremost end is ragged
 		for c = 1, ACROSS do
 			local q1, q2, q3, q4 = i1 + c, s2 + c, s3 + c, s4 + c
 			local t = wild + tongue * c
@@ -1831,6 +1831,9 @@ local function wave(self: any, q: number, dt: number): number
 			WHITE[o + c] = clamp(0.1 + up * size * pale + older, 0, 1) -- clear green at its foot, white at its lip, white all through once it comes down
 			local state = STATE[q1] * w1 + STATE[q2] * w2 + STATE[q3] * w3 + STATE[q4] * w4
 			local much = min(MUCH[q1] * w1 + MUCH[q2] * w2 + MUCH[q3] * w3 + MUCH[q4] * w4, 1) * fade
+			if start < 1.5 then
+				much *= clamp(start + 0.9 * noise(c * 0.45, start * 2.5, g.seed) * min(start * 4, 1), 0, 1)
+			end
 			local k = o + c
 			AT[k] = vec(px + dx * e, sea + slope * (e < widest and e or widest) + (up > 0 and up * t or up) * size, pz + dz * e)
 			U[k], V[k] = u, e / lace
@@ -1918,7 +1921,8 @@ local function breaks(self: any, dt: number)
 			local c = r * wide + i
 			AT[c] = vec(a1 * x + b1 * y + c1 * z, a2 * x + b2 * y + c2 * z, a3 * x + b3 * y + c3 * z)
 			U[c], V[c] = x / lace, z / lace * 0.6 - gone
-			local edge = smooth(min(v * 3.2, (1 - v) * 2.5, 1) + lump * 0.5) * (r > 0 and r < g.rows - 1 and 1 or 0)
+			local edge = (1 - (g.roof > 0 and 0.3 or 0.8) * over) * smooth(min((v - (g.roof > 0 and 0.04 or 0.16)) * 3, -- where it climbs steeply before her stem only spray shows
+				 (1 - v) * 1.8, (1 - abs(a)) * 1.9, 0.9) + lump * 0.9 - 0.12) * (r > 0 and r < g.rows - 1 and i > 1 and i < wide and 1 or 0)
 			local white = clamp(0.15 + arch * 0.9 + lump * 0.5 + sinks, 0, 1)
 			WHITE[c] = white
 			local shreds = noise(a * 4.5 + g.seed, v * 4 - age * 1.2, 8.1)
@@ -1960,13 +1964,17 @@ local function aboard(self: any, dt: number)
 			local AT, X, Y, Z, WHITE, MUCH, U, V, A, B, U0, V0 = deck.at, green.x, green.y, green.z, green.white, green.much, deck.u, deck.v, deck.a, deck.b, green.u, green.v
 			local THIN, DAMP, SHADE, cols = green.thin, green.damp, deck.s, green.cols
 			local x0, y0, z0, lace = pose.x, pose.y, pose.z, F.Lace * 0.5
-			local turned = floor(U0[1] / lace)
+			local turned, turnedAt = floor(U0[1] / lace), green.run / green.gap * 0.55 -- it runs along with the water
 			for c = 1, deck.corners do
 				AT[c] = vec(X[c] - x0, Y[c] - y0, Z[c] - z0)
-				U[c], V[c] = U0[c] / lace - turned, V0[c] / lace
+				U[c], V[c] = V0[c] / lace, U0[c] / lace - turned
 				-- a thin sheet hardly hides the boards; where it has run off they stay dark and shine until they are dry
-				local much, thin, damp = MUCH[c], THIN[c], DAMP[(c - 1) // cols + 1]
-				B[c], A[c] = max(much * 0.88, thin * 0.62, damp * F.Damp), max(much, thin * 0.8) * WHITE[c]
+				local row, col = (c - 1) // cols, (c - 1) % cols
+				local much, thin, damp = MUCH[c], THIN[c], DAMP[row + 1]
+				-- torn, and soft at all its ends: the boards' own edge is never the water's
+				local ends = min(col, cols - 1 - col, row, 2) * 0.5
+				local torn = clamp(ends * 1.1 + 1.3 * noise(row * 0.55 - turnedAt, col * 0.8, 2.7) - 0.15, 0, 1)
+				B[c], A[c] = max(max(much * 0.88, thin * 0.5) * torn, damp * F.Damp * min(ends + 0.3, 1)), max(much, thin * 0.7) * WHITE[c] * torn * F.Milk
 				SHADE[c] = F.Dark + (1 - F.Dark) * max(much, thin * 0.75)
 			end
 		end
@@ -2196,12 +2204,12 @@ local function grain(u: number, v: number, many: number, layer: number): number 
 end
 
 -- 1 on the border between two bubbles, 0 in the middle of one.
-local function bubbles(u: number, v: number, many: number, layer: number): number
-	local x, y = u * many, v * many
+local function bubbles(u: number, v: number, many: number, long: number, layer: number): number -- long: how many lie one behind the other, fewer makes them long
+	local x, y = u * many, v * long
 	local X, Y = floor(x), floor(y)
 	local one, two = 9, 9
 	for j = Y - 1, Y + 1 do
-		local row = j % many * LATTICE
+		local row = j % long * LATTICE
 		for i = X - 1, X + 1 do
 			local at = row + (i % many + layer) % LATTICE + 1
 			local dx, dy = i + 0.15 + 0.7 * dice[at] - x, j + 0.15 + 0.7 * dice[at + LATTICE * LATTICE] - y
@@ -2228,10 +2236,10 @@ local function lace(out: buffer, y: number, from: number, over: number)
 		local u = x / size
 		local wu, wv = grain(u, v, 5, 41) - 0.5, grain(u, v, 5, 53) - 0.5 -- pulled about, so that no net is even
 		local bu, bv = u + 0.11 * wu + 0.03 * (grain(u, v, 12, 3) - 0.5), v + 0.11 * wv + 0.03 * (grain(u, v, 12, 29) - 0.5)
-		local patch = grain(bu, bv, 4, 11) * 0.5 + grain(bu, bv, 9, 17) * 0.5
+		local patch = grain(bu, bv, 4, 11) * 0.6 + grain(bu, bv, 9, 17) * 0.4
 		local wide = clamp((grain(u, v, 6, 7) - 0.38) * 5, 0, 1) -- here large holes, there small ones
-		local holes = bubbles(bu, bv, 8, 5) * wide + bubbles(bu, bv, 24, 37) * (1 - wide)
-		local field = 0.8 * patch + 0.5 * holes + 0.2 * bubbles(bu, bv, 45, 19) + 0.16 * grain(bu, bv, 64, 23)
+		local holes = bubbles(bu, bv, 9, 3, 5) * wide + bubbles(bu, bv, 19, 6, 37) * (1 - wide)
+		local field = 0.8 * patch + 0.5 * holes + 0.1 * bubbles(bu, bv, 40, 14, 19) + 0.16 * grain(bu, bv, 64, 23)
 		local solid = clamp((field - from) / over, 0, 1)
 		local lump = grain(bu, bv, 24, 9) * 0.6 + grain(bu, bv, 60, 1) * 0.4
 		writeu32(out, (y * size + x) * 4, dot(0.84 + 0.24 * lump, solid * solid * (3 - 2 * solid) * (0.86 + 0.14 * lump)))

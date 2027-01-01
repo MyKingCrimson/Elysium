@@ -562,7 +562,7 @@ ShipConfig.Flow = {
 	Heaves = 0.33, -- so much higher where a great bow plunges hard
 	Breaks = { 0.5, 0.4, 0.9, 2, 40 }, Sheet = { 10, 26, 3, 4 }, Roofs = { Ironside = 12 }, Sheets = { [0] = 0, 6, 8, 9 }, -- the sea over her bow: from which plunge, seconds until it stands, until it falls, until it is gone, what it brings on deck; how high, how far aft, how far ahead, how far over her rails (studs for 100 of hull); places along it; how high a roof stands over that deck
 	Pales = 0.2, Clears = 11, Foot = 0.5, -- height at which thrown water is white (by its throw), and a patch of spray (studs); how clear a patch is at its foot
-	Damp = 0.4, Dark = 0.2, Pours = 2.5, -- wet boards: how strongly they darken, how dark; how much more of what is thrown stays on deck
+	Milk = 0.75, Damp = 0.4, Dark = 0.2, Pours = 2.5, -- how white the water on deck is at most; wet boards: how strongly they darken, how dark; how much more of what is thrown stays on deck
 	Glass = 11, -- corners across a slice, for the streaks in it
 	Drawn = 1.9, Torn = 0.5, -- foam: drawn out so much along her way, torn so much far from her
 	Lace = 84, Lasts = 8, Spread = 0.4, Froth = 0.045, Lands = 0.045, Rubs = 0.02, Mark = 16, -- foam: studs its picture covers, seconds, how it spreads outwards, what rubbing and landing water leave, how wide
