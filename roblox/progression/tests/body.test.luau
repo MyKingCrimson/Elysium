@@ -93,6 +93,9 @@ says("NoNameForIt", 20) f, g = long("NoNameForIt") FEAR.frighten(f, g, 2) check(
 says("HardStareBack", 20, 3) f, g = long("HardStareBack") FEAR.frighten(f, g, 1) go(1.3) check("slowed back", near(H.speed(g, 10), 8)) go(3.1) check("for 3 s", near(H.speed(g, 10), 10))
 says("SteadyCompany", 20, 25) f, g = long() local usual = time(f, g) check("2 s are 2 s", near(usual, 2, 0.15), usual) f, g = long() local h = other(vec(15, 0, 0), "SteadyCompany") mates = { [f] = true, [h] = true } check("a friend near: 25% shorter", near(time(f, g) / usual, 0.75, 0.05)) h.root.CFrame = frame(vec(25, 0, 0)) check("20 studs", near(time(f, g), usual, 0.1))
 f, g = long() Light.ClockTime = 23 check("longer in the dark", near(time(f, g) / usual, 1.25, 0.05)) f.lamp = true check("not with a light", near(time(f, g), usual, 0.1)) Light.ClockTime = 12
+do local old = FX.of FX.of = function(c) for _, x in ipairs(all) do if x.char == c then return x end end return nil end
+f, g = long() g.creature = "FeralDrake" check("a roar warns who is near", FEAR.around(g.char, 1e3, 1.6) == 1) check("not again at once", FEAR.around(g.char, 1e3, 1.6) == 0) go(1.1) check("then the fear", at(f, "Afraid") ~= nil)
+f, g = long() g.creature = "FeralDrake" check("not from afar", FEAR.around(g.char, 0.5, 1.6) == 0) check("an unknown body does nothing", FEAR.around({}, 75, 1.6) == 0) FX.of = old end
 f, g = long("ColdShoulder") check("Cold Shoulder: 30% shorter", near(time(f, g) / usual, 0.7, 0.05)) f, g = long("ItSaidNo") check("It Said No", time(f, g) == 0) f, g = long() cast(f, "Refuse") run(0.1) check("Refuse", not FEAR.frighten(f, g, 2)) f, g = long() FEAR.frighten(f, g, 5) cast(f, "SteadyBreath") run(0.3) check("Steady Breath ends it", at(f, "Afraid") == nil)
 
 ---------------------------------------------------------------- blinding

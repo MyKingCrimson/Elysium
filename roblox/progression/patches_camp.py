@@ -1,4 +1,4 @@
-"""Camps with a fire and the cards that need one, on top of everything of install_body.lua (it holds that whole piece, so either of them may run first). Goes LAST of the progression installers, and once more whenever another of them runs again."""
+"""DELIVERED as it stands: do not build it again, its scripts now ask for those of patches_field.py. Camps with a fire and the cards that need one, on top of everything of install_body.lua (it holds that whole piece, so either of them may run first). Goes LAST of the progression installers, and once more whenever another of them runs again."""
 NAME, OUT = 'Camp', 'install_camp.lua'
 P = 'roblox/progression/'
 SSS, RS, SPS = 'ServerScriptService.', 'ReplicatedStorage.', 'StarterPlayer.StarterPlayerScripts.'

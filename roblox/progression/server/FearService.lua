@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: fear (the great creatures frighten whoever they see first) and blinding (fully charged bright or dark spells), with the cards about them: No Name for It, Hard Stare Back, Steady Company, Eyes Front, Night Eyes.
 -- Dependencies: BodyConfig, CardEffects, AbilityService (handed in by bind), the character's Lantern light and the player attribute InCave. BodyClient shows it.
--- Public API: bind(A), over(hooks) -> hooks, warn(fighter, by, seconds, studs) (a warning, then the fear), frighten(fighter, by, seconds) -> boolean, blind(fighter, "Bright" | "Dark"). Any creature of another thread may call warn.
+-- Public API: bind(A), over(hooks) -> hooks, around(model, studs, seconds) -> how many were warned (a roar), warn(fighter, by, seconds, studs) (a warning, then the fear), frighten(fighter, by, seconds) -> boolean, blind(fighter, "Bright" | "Dark"). Any creature of another thread may call warn.
 
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -76,6 +76,22 @@ function M.warn(f: Fighter, by: Fighter, seconds: number, studs: number)
 		end
 		M.frighten(f, by, seconds)
 	end)
+end
+
+-- a creature's roar: everybody within studs whom it can see is warned, each at most once in N.Again seconds by the same creature
+function M.around(model: Model, studs: number, seconds: number): number
+	local by = A and A.of(model)
+	if not by or not up(by) then return 0 end
+	local n = 0
+	A.FX.each(function(f: Fighter)
+		if f == by or not f.player or not up(f) or (f.root.Position - by.root.Position).Magnitude > studs then return end
+		local met = stateOf(f).met
+		if A.now() < (met[by] or 0) or not A.sees(by, f) then return end
+		met[by] = A.now() + N.Again
+		n += 1
+		M.warn(f, by, seconds, studs)
+	end)
+	return n
 end
 
 local function look(f: Fighter, s: Dict)
