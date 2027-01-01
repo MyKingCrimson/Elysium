@@ -25,6 +25,11 @@ FBX = os.path.join(HERE, "..", "..", "assets", "grass_meadow.fbx")
 LUA = os.path.join(HERE, "..", "..", "src", "shared", "GrassMeadowMeshes.lua")
 
 
+# The woods' own models, copied inside the place by the installer (GrassWoodFloor.BORROWED): box from the playtest file of Jan 1,
+# never uploaded. Their triangles are not known outside Studio; 400 is a guess for the tests.
+BORROWED = {"WoodBell": (3.398, 1.889, 3.109, .5), "WoodMoss": (4.802, .992, 3.169, .42), "WoodDrift": (12.149, 1.842, 6.545, .42)}
+
+
 def single(mesh):
     """Every second triangle is the first one seen from behind."""
     out = dict(mesh, tris=mesh["tris"] // 2)
@@ -60,6 +65,8 @@ def main():
         ob.select_set(True)
         lines.append("\t%s = { W = %.3f, H = %.3f, Size = Vector3.new(%.4f, %.4f, %.4f), Off = Vector3.new(%.4f, %.4f, %.4f), Tris = %d },"
                      % (name, w, h, *size, *off, m["tris"]))
+    if not only:
+        lines += ["\t%s = { W = %.3f, H = %.3f, Size = Vector3.new(1.0000, 1.0000, %.4f), Off = Vector3.new(0.0000, %.4f, 0.0000), Tris = 400 }," % (k, w, h, d / w, o) for k, (w, h, d, o) in BORROWED.items()]
     fbx = os.path.join(os.path.dirname(FBX), "grass_wood_floor.fbx" if only == list(floors.NEW) else "grass_ground_in_use.fbx") if only else FBX
     if only:
         known = open(LUA).read()

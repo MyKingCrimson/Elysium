@@ -29,7 +29,7 @@ return {
 	Cells = {
 ''' + txt + '''	},
 	Rings = { ''' + ", ".join("{ x = %s, z = %s }" % (r[0], r[2]) for r in rings) + ''' },
-	Yards = { { x = -2613.1, z = -1541.3, r = 34 } }, -- the charcoal burner's: trodden bare as far as r
+	Yards = { { x = -2612.5, z = -1554.0, r = 36 } }, -- the charcoal burner's: trodden bare as far as r
 }
 ''')
 print({w: sum(map(len, r.values())) for w, r in S.items()})

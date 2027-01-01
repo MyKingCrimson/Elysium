@@ -54,6 +54,10 @@ return {
 	BilberryFar = { W = 2.805, H = 1.035, Size = Vector3.new(0.9523, 0.8237, 0.9586), Off = Vector3.new(-0.0239, 0.5881, -0.0020), Tris = 156 },
 	IvyFar = { W = 4.838, H = 0.542, Size = Vector3.new(0.9489, 0.7179, 0.8409), Off = Vector3.new(0.0255, 0.6411, 0.0505), Tris = 280 },
 	ShootsFar = { W = 5.179, H = 2.973, Size = Vector3.new(0.9920, 1.0000, 0.9906), Off = Vector3.new(0.0023, 0.5000, -0.0047), Tris = 168 },
+	WoodBellFar = { W = 3.321, H = 1.837, Size = Vector3.new(0.8809, 1.0000, 0.7409), Off = Vector3.new(-0.0595, 0.5000, -0.0373), Tris = 82 },
 	Clump1Single = { W = 2.899, H = 1.482, Size = Vector3.new(0.8697, 1.0000, 0.9111), Off = Vector3.new(0.0652, 0.5000, -0.0444), Tris = 72 },
 	Sward1Single = { W = 5.923, H = 1.253, Size = Vector3.new(0.9943, 1.0000, 0.9886), Off = Vector3.new(0.0028, 0.5000, -0.0057), Tris = 150 },
+	WoodBell = { W = 3.398, H = 1.889, Size = Vector3.new(1.0000, 1.0000, 0.9149), Off = Vector3.new(0.0000, 0.5000, 0.0000), Tris = 400 },
+	WoodMoss = { W = 4.802, H = 0.992, Size = Vector3.new(1.0000, 1.0000, 0.6599), Off = Vector3.new(0.0000, 0.4200, 0.0000), Tris = 400 },
+	WoodDrift = { W = 12.149, H = 1.842, Size = Vector3.new(1.0000, 1.0000, 0.5387), Off = Vector3.new(0.0000, 0.4200, 0.0000), Tris = 400 },
 }

@@ -13,6 +13,10 @@ SHAPES = re.findall(r'"(\w+)"', re.search(r"^Floor\.NEW = .*$", new["GrassWoodFl
 W = {}
 for n in SHAPES:
     w, h, x, y, z = map(float, re.search(rf"\t{n} = {{ W = ([\d.]+), H = ([\d.]+), Size = Vector3\.new\(([\d.]+), ([\d.]+), ([\d.]+)\)", new["GrassMeadowMeshes"]).groups()); W[n] = (w * x, h * y, w * z)
+BORROWED = dict(re.findall(r'(\w+) = "(\w+)"', re.search(r"^Floor\.BORROWED = .*$", new["GrassWoodFloor"], re.M).group()))
+B = {}
+for n in BORROWED:
+    w, h, z = map(float, re.search(rf"\t{n} = {{ W = ([\d.]+), H = ([\d.]+), Size = Vector3\.new\(1\.0000, 1\.0000, ([\d.]+)\)", new["GrassMeadowMeshes"]).groups()); B[n] = (w, h, w * z)
 GUARD = '''if game:GetService("RunService"):IsRunning() then return "stopped, end Play first" end
 if not string.find(string.lower(game.Name), "playtest", 1, true) then return "stopped, this file is not the playtest: " .. game.Name end
 local RS, SS = game:GetService("ReplicatedStorage"), game:GetService("ServerStorage")
@@ -27,6 +31,8 @@ local NEW = {
 	GrassWoodPlaces = ''' + quote(new["GrassWoodPlaces"]) + ''',
 }
 local WANT = { ''' + ", ".join("%s = { %.3f, %.3f, %.3f }" % (n, *W[n]) for n in SHAPES) + ''' }
+-- these stand in the woods already: one of each is copied, nothing is uploaded for them
+local BORROW = { ''' + ", ".join('%s = { "%s", %.3f, %.3f, %.3f }' % (n, BORROWED[n], *B[n]) for n in BORROWED) + ''' }
 if SS:FindFirstChild("GrassBeforeWoodFloor") or RS:FindFirstChild("GrassWoodFloor") then return "stopped, nothing changed: it is in already (undo first to put it in again)" end
 if not (SS:FindFirstChild("GrassBeforeUse") and RS:FindFirstChild("GrassMeadowParts")) then return "stopped, nothing changed: install ground-in-use first" end
 local sources = {}
@@ -58,10 +64,28 @@ for _, d in workspace:GetDescendants() do
 end
 if got < count then return "stopped, nothing changed: " .. got .. " of the " .. count .. " shapes are in Workspace, import grass_wood_floor.fbx first" end
 if #wrong > 0 then return "stopped, nothing changed: wrong size (import scale?): " .. table.concat(wrong, "; ") end
+local own, map = {}, workspace:FindFirstChild("ElysiumMap")
+for _, d in if map then map:GetDescendants() else {} do
+	if not d:IsA("MeshPart") then continue end
+	for n, w in BORROW do
+		if not own[n] and d.Name == w[1] then
+			local z = d.Size -- the woods carry it in many sizes: its proportions tell whether it is the known one
+			if math.abs(z.Y / z.X - w[3] / w[2]) < 0.02 and math.abs(z.Z / z.X - w[4] / w[2]) < 0.02 then own[n] = d end
+		end
+	end
+end
+for n, w in BORROW do
+	if not own[n] then return "stopped, nothing changed: no " .. w[1] .. " of the known shape in the woods" end
+end
 local bak = Instance.new("Folder")
 bak.Name = "GrassBeforeWoodFloor"
 for name in SWAPS do RS[name]:Clone().Parent = bak end
 bak.Parent = SS
+for n, d in own do
+	local c = d:Clone()
+	c.Size = Vector3.new(BORROW[n][2], BORROW[n][3], BORROW[n][4])
+	found[n] = c
+end
 for n, d in found do
 	for _, c in d:GetChildren() do c:Destroy() end
 	d.Name = n
@@ -80,7 +104,7 @@ for name, s in NEW do
 	local m = Instance.new("ModuleScript")
 	m.Name, m.Source, m.Parent = name, s, RS
 end
-return "the floors of the five woods are in: " .. got .. " shapes"
+return "the floors of the five woods are in: " .. got .. " new shapes, 3 of the woods' own"
 '''
 undo = '''-- Elysium playtest: takes the floors of the five woods out again. Edit mode. Before 2-undo-ground-in-use.lua.
 ''' + GUARD + '''local bak = SS:FindFirstChild("GrassBeforeWoodFloor")
@@ -89,7 +113,7 @@ local NAMES = { ''' + ", ".join(f'"{n}"' for n in NAMES) + ''' }
 for _, n in NAMES do if not (bak:FindFirstChild(n) and RS:FindFirstChild(n)) then return "stopped, nothing changed: missing " .. n end end
 for _, n in NAMES do RS[n].Source = bak[n].Source end
 for _, n in { "GrassWoodFloor", "GrassWoodPlaces" } do if RS:FindFirstChild(n) then RS[n]:Destroy() end end
-for _, n in { ''' + ", ".join(f'"{n}"' for n in SHAPES) + ''' } do
+for _, n in { ''' + ", ".join(f'"{n}"' for n in [*SHAPES, *BORROWED]) + ''' } do
 	local p = RS.GrassMeadowParts:FindFirstChild(n)
 	if p then p:Destroy() end
 end
@@ -113,10 +137,15 @@ local WANT = { ''' + ", ".join("%s = { %.3f, %.3f, %.3f }" % (n, *W[n]) for n in
 for n, w in WANT do inst("MeshPart", "MW_" .. n, m).Size = Vector3.new(w[1], w[2], w[3]) end
 RS.GrassRings.Source = "-- other\\n" .. string.sub(OLD.GrassRings, 1, 9000)
 say("GrassRings is not the known one", INSTALL())
+RS.GrassRings.Source = OLD.GrassRings
+say("no ", INSTALL())
+local plants = inst("Folder", "Plants", inst("Folder", "GoldenWood", inst("Folder", "ElysiumMap", workspace)))
+inst("MeshPart", "Bell1", plants).Size = Vector3.new(9, 9, 9)
+for n, w in { ''' + ", ".join('%s = { "%s", %.3f, %.3f, %.3f }' % (n, BORROWED[n], *B[n]) for n in BORROWED) + ''' } do inst("MeshPart", w[1], plants).Size = Vector3.new(w[2] * 1.2, w[3] * 1.2, w[4] * 1.2) end
 RS.GrassRings.Source = string.gsub(OLD.GrassRings, "\\n", "\\r\\n")
 say("are in", INSTALL())
 for n, s in NEW do assert(RS[n].Source == s, n) end
-assert(#RS.GrassMeadowParts:GetChildren() == ''' + str(len(SHAPES)) + ''' and not workspace:FindFirstChild("grass_wood_floor"))
+assert(#RS.GrassMeadowParts:GetChildren() == ''' + str(len(SHAPES) + len(BORROWED)) + ''' and #plants:GetChildren() == 4 and not workspace:FindFirstChild("grass_wood_floor"))
 say("in already", INSTALL())
 say("are out", UNDO())
 for n, s in OLD do assert(string.gsub(RS[n].Source, "\\r\\n", "\\n") == s, n) end

@@ -216,6 +216,23 @@ def bell(seed):
     return m.done()
 
 
+def bellfar(seed):
+    """The woods' own bluebells (Bell1) seen from further off: a drooping violet spray on each stalk, little else."""
+    m, r = Weed(seed), random.Random(seed + 1)
+    for i in range(7):
+        m.leaf((math.cos(i * 2.4) * .8, 0, math.sin(i * 2.4) * .7), i * 2.4 + 1, r.uniform(.8, 1.2), .2, rgb(78, 108, 60), .55, .35)
+    for k in range(11):
+        a, d, h = k * 2.4, .44 * math.sqrt(k), r.uniform(1.3, 1.85)
+        x, z, way = math.cos(a) * d, math.sin(a) * d * .9, r.random() * TAU
+        c, s = math.cos(way), math.sin(way)
+        low, top, tip = (x, h * .45, z), (x + c * .12, h, z + s * .12), (x + c * .44, h * .76, z + s * .44)
+        light, deep = rgb(106, 102, 154), rgb(78, 76, 128)
+        m.both((low, UP, deep), (top, UP, light), (tip, UP, light))
+        m.both(((x - s * .15, h * .74, z + c * .22), UP, deep), ((x + s * .15, h * .74, z - c * .22), UP, deep), (top, UP, light))
+        m.both(((x - .05, 0, z), UP, rgb(70, 92, 58)), ((x + .05, 0, z), UP, rgb(70, 92, 58)), (top, UP, rgb(92, 112, 76)))
+    return m.done()
+
+
 def caps(seed):
     m, r = Weed(seed), random.Random(seed + 1)
     for k in range(6):
@@ -227,7 +244,7 @@ def caps(seed):
     return m.done()
 
 
-NEW = ("LaceFern", "LaceFernFar", "PaleCaps", "Bilberry", "BilberryFar", "Ivy", "IvyFar", "Shoots", "ShootsFar")
+NEW = ("LaceFern", "LaceFernFar", "PaleCaps", "Bilberry", "BilberryFar", "Ivy", "IvyFar", "Shoots", "ShootsFar", "WoodBellFar")
 
 
 def build():
@@ -236,6 +253,7 @@ def build():
         out[name] = make(seed)
     Weed.lite = True
     out["LaceFernFar"], out["BilberryFar"], out["IvyFar"], out["ShootsFar"] = lacefern(701), bilberry(721), ivy(731), shoots(741)
+    out["WoodBellFar"] = bellfar(771)
     Weed.lite = False
     for name, make in (("Game_Drift", drift(OAK, 751)), ("Game_DriftWine", drift(WINE, 752)), ("Game_Litter", litter(OAK, 753)), ("Game_LitterWine", litter(WINE, 754)),
                        ("Game_MossPad", lambda: mosspad(761)), ("Game_Bell", lambda: bell(771)), ("Game_Caps", lambda: caps(781))):

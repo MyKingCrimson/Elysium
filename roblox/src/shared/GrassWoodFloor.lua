@@ -16,11 +16,12 @@
 --   Floor.start(groundAt), Floor.stop()     groundAt(x, z, fromY) -> position or nil: where the meadow could grow
 --   Floor.tile(cx, cz, topY, rest) -> list  Floor.plants on the real world, remembered; nil outside the five woods
 --   Floor.woodAt(x, z) -> name or nil       which wood a spot belongs to
---   Floor.meadow(x, z) -> { Density, Height, Color, Mix } or nil   what the wood does to the meadow's own grass
+--   Floor.meadow(x, z, shade) -> { Density, Height, Color, Mix, Bare } or nil   what the wood does to the meadow's own grass
 --   Floor.forget(x0, z0, x1, z1)            something arrived over this box: work it out again when asked
 --   The grass layers (Grass = true) are for drawings: in the game the meadow's own blades follow Floor.meadow instead.
---   Kinds named Game_ are the woods' own models (MossPad, Drift, Litter, Bell, Caps); in the game those already stand there,
---   Floor.plants leaves them out unless ask.extra is true.
+--   Kinds named Game_ are stand-ins for the woods' own models, for drawings (ask.extra = true). In the game a layer with
+--   Own grows that model itself: Floor.BORROWED says which one, the installer copies it into GrassMeadowParts, nothing is
+--   uploaded. OwnColor = its tint. A layer without Own is left to the models that stand there.
 
 local Floor = {}
 local TILE = 16
@@ -49,7 +50,7 @@ local GREEN = { rgb(88, 112, 66), rgb(120, 136, 78) }
 Floor.WOODS = {
 	-- moss over everything; lacy fern in drifts; small pale mushrooms and one ring of them
 	Elven = {
-		{ Kinds = { "Game_MossPad" }, Cell = 4.2, Base = -0.05, Patch = 0.5, Scale = 19, Seed = 1, Path = 2.5, By = { Trunk = { 6, 0.7 }, Stone = { 6, 0.7 } }, W = { 3, 6 }, H = { 0.4, 0.8 }, Room = 1.2, Color = { rgb(176, 200, 180), rgb(214, 216, 184) } },
+		{ Kinds = { "Game_MossPad" }, Own = "WoodMoss", OwnColor = { rgb(196, 222, 214), rgb(226, 236, 226) }, Cell = 4.2, Base = -0.05, Patch = 0.5, Scale = 19, Seed = 1, Path = 4, By = { Trunk = { 6, 0.7 }, Stone = { 6, 0.7 } }, W = { 3, 6 }, H = { 0.4, 0.8 }, Room = 1.2, Color = { rgb(88, 116, 94), rgb(108, 126, 98) } },
 		{ Kinds = { "LaceFern" }, Cell = 2.2, Base = 0.24, Patch = 1.5, Scale = 21, Seed = 21, Path = 2.6, W = { 2.6, 4.2 }, H = { 1.1, 1.9 }, Room = 1.05, Clear = 1, Color = { rgb(180, 204, 186), rgb(232, 226, 190) } },
 		{ Kinds = { "PaleCaps" }, Cell = 3, Base = -0.16, Patch = 0.4, Scale = 9, Seed = 33, Path = 1, By = { Trunk = { 4, 0.35 } }, W = { 0.8, 1.4 }, H = { 0.4, 0.75 }, Color = WHITE },
 		{ Ring = "PaleCaps", Around = "Ring", At = { -12.5, 9.5 }, Radius = 4.2, Count = 21, W = { 0.7, 1.15 }, H = { 0.45, 0.8 }, Color = WHITE },
@@ -59,18 +60,18 @@ Floor.WOODS = {
 	-- needles: bare. Bilberry and pale moss only where the stones are warm; grass lies flat where the deer sleep
 	Hollow = {
 		{ Kinds = { "Bilberry" }, Cell = 2.9, Base = -0.34, Patch = 0.55, Scale = 15, Seed = 5, Path = 2.4, By = { Stone = { 17, 0.95 } }, W = { 2.4, 4.2 }, H = { 0.8, 1.5 }, Room = 1.1, Clear = 0.6, Color = { rgb(220, 224, 200), rgb(255, 244, 214) } },
-		{ Kinds = { "Game_MossPad" }, Cell = 3.4, Base = -0.3, Patch = 0.4, Scale = 11, Seed = 1, Path = 1.2, By = { Stone = { 11, 0.95 } }, W = { 2.2, 4.8 }, H = { 0.35, 0.8 }, Room = 1.2, Color = { rgb(212, 208, 186), rgb(236, 230, 206) } },
+		{ Kinds = { "Game_MossPad" }, Own = "WoodMoss", Cell = 3.4, Base = -0.3, Patch = 0.4, Scale = 11, Seed = 1, Path = 1.2, By = { Stone = { 11, 0.95 } }, W = { 2.2, 4.8 }, H = { 0.35, 0.8 }, Room = 1.2, Color = { rgb(212, 208, 186), rgb(236, 230, 206) } },
 		{ Ring = "Trodden1", Around = "Bed", At = { 0, 0 }, Radius = 3.2, Count = 11, Fill = true, W = { 2.6, 3.6 }, H = { 0.3, 0.5 }, Color = { rgb(178, 160, 108), rgb(204, 182, 124) } },
 		grass({ Base = -0.2, Patch = 0.42, Scale = 13, Seed = 47, By = { Stone = { 15, 0.3 }, Bed = { 9, 0.5 } }, H = { 0.4, 1.0 }, Color = { rgb(160, 150, 98), rgb(192, 174, 114) } }),
 	},
-	-- bluebells lead; short gold-green grass; oak leaves blown against the old walls
+	-- bluebells lead, in wide drifts up to three studs from the path; short gold-green grass; oak leaves blown against the old walls
 	Golden = {
-		{ Kinds = { "Game_Drift" }, Along = true, Cell = 4, Base = -0.6, Patch = 0.3, Scale = 11, Seed = 6, Path = 1.8, By = { Wall = { 5, 1.6 }, Built = { 4, 1.1 } }, W = { 6, 10 }, H = { 0.7, 1.5 }, Room = 2.5, Clear = -1, Color = WHITE },
-		{ Kinds = { "Game_Bell" }, Cell = 2.3, Base = 0.02, Patch = 1.25, Scale = 21, Seed = 61, Path = 1.6, W = { 2.4, 3.6 }, H = { 1.3, 2 }, Room = 0.7, Clear = 0.5, Color = WHITE },
+		{ Kinds = { "Game_Drift" }, Own = "WoodDrift", Along = true, Cell = 4, Base = -0.6, Patch = 0.3, Scale = 11, Seed = 6, Path = 1.8, By = { Wall = { 5, 1.6 }, Built = { 4, 1.1 } }, W = { 6, 10 }, H = { 0.7, 1.5 }, Room = 2.5, Clear = -1, Color = WHITE },
+		{ Kinds = { "Game_Bell" }, Own = "WoodBell", Cell = 2.9, Base = 0.3, Patch = 2.4, Scale = 30, Seed = 61, Path = 3.2, W = { 3.6, 5.2 }, H = { 1.7, 2.6 }, Room = 0.8, Clear = 0.5, Color = WHITE },
 		{ Kinds = { "LaceFern" }, Cell = 4, Base = -0.25, Patch = 0.5, Scale = 23, Seed = 21, Path = 5, By = { Wall = { 7, 0.45 }, Trunk = { 7, 0.25 } }, W = { 2.4, 3.6 }, H = { 1.1, 1.8 }, Room = 1.2, Clear = 0.8, Color = { rgb(255, 232, 168), rgb(255, 214, 140) } },
 		{ Kinds = { "Game_Caps" }, Cell = 5, Base = -0.2, Patch = 0.15, Scale = 9, Seed = 33, Path = 2, By = { Trunk = { 3.5, 0.5 } }, W = { 2, 3.4 }, H = { 0.8, 1.4 }, Color = WHITE },
-		grass({ Base = 0.5, Patch = 0.6, Scale = 15, Seed = 44, H = { 0.55, 1.2 }, Color = { rgb(146, 146, 78), rgb(194, 172, 94) } }),
-		pressed({ rgb(168, 158, 88), rgb(200, 180, 102) }, 0.12),
+		grass({ Base = 0.5, Patch = 0.6, Scale = 15, Seed = 44, H = { 0.55, 1.2 }, Color = { rgb(160, 154, 62), rgb(212, 182, 74) } }),
+		pressed({ rgb(178, 164, 72), rgb(212, 186, 82) }, 0.12),
 	},
 	-- the burner's yard is trodden black; whatever boots leave alone stands at its edge, and the stumps shoot again
 	Working = {
@@ -83,7 +84,7 @@ Floor.WOODS = {
 	},
 	-- wine-red leaves blown against the terraces; ivy over the ground; tall dry grass
 	Vine = {
-		{ Kinds = { "Game_DriftWine" }, Along = true, Cell = 3.6, Base = -0.5, Patch = 0.4, Scale = 11, Seed = 6, Path = 0.4, By = { Wall = { 6, 1.7 }, Trunk = { 4, 0.5 } }, W = { 6, 11 }, H = { 0.8, 1.7 }, Room = 2.2, Clear = -1, Color = WHITE },
+		{ Kinds = { "Game_DriftWine" }, Own = "WoodDrift", OwnColor = { rgb(214, 112, 100), rgb(255, 150, 120) }, Along = true, Cell = 3.6, Base = -0.5, Patch = 0.4, Scale = 11, Seed = 6, Path = 0.4, By = { Wall = { 6, 1.7 }, Trunk = { 4, 0.5 } }, W = { 6, 11 }, H = { 0.8, 1.7 }, Room = 2.2, Clear = -1, Color = WHITE },
 		{ Kinds = { "Ivy" }, Cell = 2.6, Base = 0.05, Patch = 0.9, Scale = 17, Seed = 81, Path = 1.2, By = { Wall = { 9, 0.6 }, Trunk = { 6, 0.45 } }, W = { 3.4, 5.4 }, H = { 0.4, 0.75 }, Room = 1, Color = { rgb(226, 230, 200), rgb(255, 250, 220) } },
 		{ Kinds = { "Bramble" }, Cell = 5, Base = -0.3, Patch = 0.6, Scale = 21, Seed = 71, Path = 5, By = { Wall = { 9, 0.25 } }, W = { 4.4, 6 }, H = { 1.2, 2 }, Room = 2, Clear = 1, Color = { rgb(232, 196, 170), rgb(250, 220, 190) } },
 		{ Kinds = { "Stand1", "Stand2" }, Cell = 2.6, Base = -0.12, Patch = 0.95, Scale = 19, Seed = 83, Path = 4.5, W = { 2.8, 4 }, H = { 1.7, 2.7 }, Room = 0.8, Clear = 0.5, Color = { rgb(196, 168, 104), rgb(224, 194, 122) } },
@@ -93,24 +94,30 @@ Floor.WOODS = {
 }
 
 -- the newest kinds have a lighter form for further off, like the meadow's weeds
-Floor.NEW = { "LaceFern", "LaceFernFar", "PaleCaps", "Bilberry", "BilberryFar", "Ivy", "IvyFar", "Shoots", "ShootsFar" }
+Floor.NEW = { "LaceFern", "LaceFernFar", "PaleCaps", "Bilberry", "BilberryFar", "Ivy", "IvyFar", "Shoots", "ShootsFar", "WoodBellFar" }
+-- and these stand in the woods already: [name in GrassMeadowParts] = the part's name there
+Floor.BORROWED = { WoodBell = "Bell1", WoodMoss = "MossPad0", WoodDrift = "Drift1" }
 
 -- What each wood does to the meadow's own blades: how many stand, how high, and the colour they lean to.
 local MEADOW = {
 	Elven = { Density = 1, Height = 0.72, Color = Color3.fromRGB(92, 118, 72), Mix = 0.45 },
 	Hollow = { Density = 0.14, Height = 0.7, Color = Color3.fromRGB(128, 116, 76), Mix = 0.7 },
-	Golden = { Density = 1, Height = 0.8, Color = Color3.fromRGB(140, 130, 70), Mix = 0.6 },
+	Golden = { Density = 1, Height = 0.8, Color = Color3.fromRGB(150, 136, 58), Mix = 0.65 },
 	Working = { Density = 0.7, Height = 0.75, Color = Color3.fromRGB(104, 108, 62), Mix = 0.45 },
 	Vine = { Density = 0.85, Height = 1.05, Color = Color3.fromRGB(150, 128, 76), Mix = 0.6 },
 }
 
+local BARE = { Density = 0, Height = 0.6, Color = Color3.fromRGB(96, 88, 62), Mix = 0.7, Bare = true } -- a trodden yard
+local OPEN = 0.15 -- thinner shade than this is no wood
+
 local CLEAR = { "Trunk", "Stone", "Wall", "Stump", "Built" }
 
-local LOW = { Game_MossPad = true, Game_Drift = true, Game_DriftWine = true, Ivy = true, Bilberry = true, Trodden1 = true, Trodden2 = true }
+local LOW = { Game_MossPad = true, Game_Drift = true, Game_DriftWine = true, Ivy = true, Bilberry = true, Trodden1 = true, Trodden2 = true, WoodMoss = true, WoodDrift = true }
 local function add(list, L, ask, x, z, kind, b, c, turn, size, size2)
 	local y = ask.ground(x, z)
 	if not y then return end
-	local one, other = L.Color[1], L.Color[2]
+	local colors = if kind == L.Own and L.OwnColor then L.OwnColor else L.Color
+	local one, other = colors[1], colors[2]
 	local t = clamp(0.5 + 0.9 * noise(x / 11, z / 11, 90.1) + 0.35 * (c - 0.5), 0, 1)
 	-- what lies low follows the slope: how much the ground rises per stud along x and z
 	local sx, sz = 0, 0
@@ -167,7 +174,7 @@ local function scatter(list, taken, index, L, cx, cz, ask)
 			if not free then continue end
 			-- plants grow smaller towards a path and towards the rim of their own patch
 			local k = (0.62 + 0.38 * clamp((path - L.Path) / 5, 0, 1)) * (0.78 + 0.22 * clamp((v - a) * 2.5, 0, 1))
-			add(list, L, ask, x, z, L.Kinds[1 + math.floor(d * #L.Kinds)], b, c, if along then along + 0.3 * (c - 0.5) else d * 97 % 6.283, (L.W[1] + (L.W[2] - L.W[1]) * b) * k, (L.H[1] + (L.H[2] - L.H[1]) * (0.5 * b + 0.5 * c)) * k)
+			add(list, L, ask, x, z, if L.Own and not ask.extra then L.Own else L.Kinds[1 + math.floor(d * #L.Kinds)], b, c, if along then along + 0.3 * (c - 0.5) else d * 97 % 6.283, (L.W[1] + (L.W[2] - L.W[1]) * b) * k, (L.H[1] + (L.H[2] - L.H[1]) * (0.5 * b + 0.5 * c)) * k)
 			if L.Room then table.insert(taken, { x, z, L.Room * k }) end
 		end
 	end
@@ -218,7 +225,7 @@ function Floor.plants(name, cx, cz, ask)
 	for index, L in Floor.WOODS[name] do
 		if L.Ring then
 			around(list, taken, index, L, cx, cz, ask)
-		elseif ask.extra or not L.Grass and string.sub(L.Kinds[1], 1, 5) ~= "Game_" then
+		elseif ask.extra or L.Own or not L.Grass and string.sub(L.Kinds[1], 1, 5) ~= "Game_" then
 			scatter(list, taken, index, L, cx, cz, ask)
 		end
 	end
@@ -273,7 +280,14 @@ end
 
 local groundAt, isWay = nil, nil
 function Floor.start(ground, way) groundAt, isWay = ground, way end
-function Floor.meadow(x, z)
+function Floor.meadow(x, z, shade)
+	if not cells then read() end
+	for _, q in if places then places.Yards else {} do
+		local dx, dz = x - q.x, z - q.z
+		local d = dx * dx + dz * dz
+		if d < (q.r + 4) ^ 2 and math.sqrt(d) + 4 * noise(x / 6.1, z / 6.1, 15.2) < q.r then return BARE end
+	end
+	if shade and shade <= OPEN then return nil end
 	local name = Floor.woodAt(x, z)
 	return name and MEADOW[name]
 end

@@ -43,10 +43,10 @@ Meadow.CFG = CFG
 -- the plants of GrassGround; FLAT = they lie on the water, wind and feet do not move them
 local USED = { Trodden1 = true, Trodden2 = true, Joint = true, Wallweed = true, Reed = true,
 	ReedFar = true, Cattail = true, Sedge = true, Lily = true }
-Meadow.FLAT = { Lily = true, Ivy = true, IvyFar = true, PaleCaps = true }
+Meadow.FLAT = { Lily = true, Ivy = true, IvyFar = true, PaleCaps = true, WoodMoss = true, WoodDrift = true }
 -- the plants of GrassWoodFloor: everything else works without them
 local FLOOR = { LaceFern = true, LaceFernFar = true, PaleCaps = true, Bilberry = true, BilberryFar = true, Ivy = true,
-	IvyFar = true, Shoots = true, ShootsFar = true }
+	IvyFar = true, Shoots = true, ShootsFar = true, WoodBell = true, WoodBellFar = true, WoodMoss = true, WoodDrift = true }
 
 -- Colours per grass set of GrassBiomes: deep, fresh, dry, seed heads, shade. tall = height factor, stands = how many
 -- patches of tall seed grass, weeds = how many weeds.
@@ -501,13 +501,14 @@ function Meadow.spot(x, y, z, groundKind)
 		if way < 0.6 then weeds, stands = 0, 0 end
 	end
 	if bare > 0.4 then weeds, stands = weeds * 0.35, 0 end
-	local wood = shade > 0.15 and Meadow.Floor and Meadow.Floor.meadow(x, z)
+	local wood = Meadow.Floor and Meadow.Floor.meadow(x, z, shade)
 	if wood then -- one of the five woods: its own floor
-		local k = ss(0.15, 0.5, shade)
+		local k = if wood.Bare then 1 else ss(0.15, 0.5, shade)
 		spot.density *= 1 + (wood.Density - 1) * k
 		spot.height *= 1 + (wood.Height - 1) * k
 		spot.color = spot.color:Lerp(wood.Color, wood.Mix * k)
 		weeds *= 1 - k -- its ferns, nettles and brambles come from GrassWoodFloor
+		if wood.Bare then stands = 0 end
 	end
 	spot.stands, spot.weeds = stands, weeds
 	return spot

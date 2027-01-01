@@ -1,11 +1,13 @@
 """A plain test picture of a wood's floor: true ground, trunks as posts, the plants of wood_floor.py. Only to judge the floor.
   python wood_floor_look.py <five-woods folder> <plants folder> <things.json> <out.png> <Wood> [width] [samples]"""
-import json, math, sys
+import json, math, os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy, numpy as np
 from mathutils import Matrix, Vector
 src, plants, things, out, wood = sys.argv[1:6]; W = int(sys.argv[6]) if len(sys.argv) > 6 else 900; SPP = int(sys.argv[7]) if len(sys.argv) > 7 else 24
 bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene
 g = np.load(f"{src}/src/ground-{wood}.npz"); n = 268; x0, z0 = float(g["x0"]), float(g["z0"]); H, D, MO = g["height"], g["path_distance"], g["moss"]; ex, ez = map(float, g["eye"]); lx, lz, lu = map(float, g["look"])
+from wood_floor import EYES
+if wood in EYES: ex, ez, lx, lz = EYES[wood]
 hg = lambda x, z: float(H[int(round((x - x0) / 3)), int(round((z - z0) / 3))])
 FL = dict(Hollow=("f_needle", "f_moss"), Elven=("f_moss", "f_litter"), Golden=("f_litter", "f_moss"), Working=("f_litter", "f_moss"), Vine=("f_wine", "f_moss"))[wood]
 SUN = dict(Hollow=(.50, -.56, -.55), Elven=(.55, -.62, -.30), Golden=(.35, -.52, .62), Working=(.62, -.55, -.20), Vine=(.55, -.55, .30))[wood]

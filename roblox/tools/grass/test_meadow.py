@@ -256,7 +256,7 @@ local parts = inst("Folder", "GrassMeadowParts", ReplicatedStorage)
 for name in MESH do inst("MeshPart", name, parts) end
 -- a wood of our own far off; the real map's woods lie where the other tests ride
 inst("ModuleScript", "GrassWoodPlaces", ReplicatedStorage)
-loaders.GrassWoodPlaces = function() return { Cell = 64, Cells = { Elven = "80:-3+5;81:-3+5;82:-3+5;83:-3+5", Hollow = "90:-3+5;91:-3+5;92:-3+5;93:-3+5" }, Rings = { { x = 5270, z = 0 } }, Yards = {} } end
+loaders.GrassWoodPlaces = function() return { Cell = 64, Cells = { Elven = "80:-3+5;81:-3+5;82:-3+5;83:-3+5", Hollow = "90:-3+5;91:-3+5;92:-3+5;93:-3+5", Golden = "100:-3+5;101:-3+5;102:-3+5;103:-3+5" }, Rings = { { x = 5270, z = 0 } }, Yards = { { x = 7000, z = 0, r = 36 } } } end
 local heads = inst("Folder", "GrassSprigs", ReplicatedStorage)
 for _, n in { "Grass1", "Tall1", "Clover1", "Carpet1", "Carpet2", "CarpetFar1", "CarpetFar2", "FlowerDaisy", "FlowerCup", "FlowerPink", "FlowerCorn", "FlowerSpike" } do inst("MeshPart", n, heads) end
 
@@ -1053,6 +1053,19 @@ if PART == "floor" then
 	end
 	check(onPath == 0 and inTrunk == 0, `the path, the trunk and the ring stay free: {onPath}, {inTrunk}`)
 	check(ring >= 19 and ring <= 24, "one whole ring of mushrooms, over the tiles' borders: " .. ring)
+	local pads = 0
+	for _, p in list do if p.kind == "WoodMoss" then pads += 1 check(math.abs(p.z + 20) > 5.8, "moss pads keep four studs from the path") end end
+	check(pads > 20, "the Elven Wood's moss pads: " .. pads)
+	path._.CFrame = CFrame.new(6530, 0, -20)
+	local golden, bells = all(6410, 6650, -180, 180)
+	path._.CFrame = CFrame.new(5250, 0, -20)
+	print("Golden", golden.WoodBell, "bluebells")
+	check((golden.WoodBell or 0) > 400 and golden.WoodBell > 3 * (golden.LaceFern or 0) and golden.WoodBell < 4500, "the bluebells lead in the Golden Wood")
+	for _, p in bells do if p.kind == "WoodBell" then check(math.abs(p.z + 20) > 5, "they stay three studs from the path") end end
+	-- a trodden yard: nothing of the meadow, also where no tree stands over it
+	check(Floor.meadow(7000, 0, 0).Density == 0 and Floor.meadow(7020, 10, 0.9).Density == 0 and not Floor.meadow(7050, 0, 0), "the yard is bare, the ground round it is not")
+	check(Look.spot(7000, 0, 0, "Grass").density == 0 and Look.spot(7000, 0, 0, "Grass").weeds == 0 and Look.spot(7070, 0, 0, "Grass").density > 0, "no blade in the yard")
+	check(not Floor.meadow(5250, 0, 0.1) and Floor.meadow(5250, 0, 0.5) and Floor.meadow(5250, 0), "in the open the meadow stays as it was")
 	local hollow, far = all(5770, 6010, -180, 180)
 	local near = 0
 	for _, p in far do if p.kind == "Bilberry" and math.abs(p.x - 5810) < 24 and math.abs(p.z - 20) < 24 then near += 1 end end

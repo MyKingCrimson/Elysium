@@ -8,11 +8,12 @@ import numpy as np
 import make_meadow_meshes as meadow, make_wood_floor_meshes as woodm
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+EYES = dict(Hollow=(-993, -5540, -912, -5568), Elven=(1772, 2243, 1826, 2184), Working=(-2655, -1590, -2594, -1532))  # newer than the ground files: eye, look
 REACH = dict(all=125, small=70)  # studs from the eye
 
 
 def rows(luau, wood, g, things, added):
-    eye, x0, z0, step = g["eye"], float(g["x0"]), float(g["z0"]), float(g["step"])
+    eye, x0, z0, step = EYES.get(wood, g["eye"])[:2], float(g["x0"]), float(g["z0"]), float(g["step"])
     n = g["height"].shape[0]
     num = lambda a: '"' + ",".join("%.2f" % v for v in np.asarray(a).ravel()) + '"'
     size = lambda t: max(.6, min(t[5], t[7]) * .5)
@@ -26,7 +27,7 @@ def rows(luau, wood, g, things, added):
         T.append((t[0], t[2], t[4], half[0], half[1], t[8]))
     for k, x, z, s, r in added: T.append(("Trunk", x, z, 1.9 * s, 1.9 * s, 0))
     if wood == "Hollow": T += [("Bed", -946., -5549., 2.7, 2.7, 0), ("Bed", -952.5, -5557.5, 2.7, 2.7, 0), ("Stone", -938, -5558, 4, 4, 0)]
-    if wood == "Working": T.append(("Yard", -2612, -1556, 20, 20, 0))
+    if wood == "Working": T.append(("Yard", -2612.5, -1554, 36, 36, 0))
     T = [t for t in T if math.hypot(t[1] - eye[0], t[2] - eye[1]) < 190]
     lua = '''local Random={new=function(seed) local s=seed%2147483647 if s<=0 then s+=2147483646 end return {NextNumber=function() s=s*48271%2147483647 return s/2147483647 end} end}
 local Color3={fromRGB=function() end}
@@ -60,14 +61,15 @@ end end
     return [[q[0]] + [float(v) for v in q[1:]] for q in (l.split() for l in out.stdout.splitlines())]
 
 
-def thin(rows, g):
+def thin(rows, g, wood):
     """What a picture from one eye needs: nothing behind it, light forms far off, the look at the wood's own thing kept open."""
-    ex, ez = g["eye"][:2]; lx, lz = g["look"][:2]; L = math.hypot(lx - ex, lz - ez); fx, fz = (lx - ex) / L, (lz - ez) / L
+    (ex, ez), (lx, lz) = (EYES[wood][:2], EYES[wood][2:]) if wood in EYES else (g["eye"][:2], g["look"][:2]); L = math.hypot(lx - ex, lz - ez); fx, fz = (lx - ex) / L, (lz - ez) / L
     for q in rows:
         k, x, y, z, w, h = q[:6]; dx, dz = x - ex, z - ez; f, s, d = dx * fx + dz * fz, abs(dz * fx - dx * fz), math.hypot(dx, dz)
         if f < -3 or s > max(f, 0) * 1.1 + 12 or d > REACH["all"] or d < 3.4: continue
         if k in ("PaleCaps", "Game_Caps", "Trodden1", "Trodden2") and d > REACH["small"]: continue
         if k in ("LaceFern", "Bilberry", "Ivy", "Shoots") and d > 48: q[0] += "Far"
+        if k == "Game_Bell" and d > 48: q[0] = "WoodBellFar"
         if k in ("Bramble", "Nettle", "Dock") and d > 60: q[0] += "Far"
         if k.startswith("Tuft") and d < 34: q[0] = "Clump%d" % (1 + int(q[6] * 10) % 3)
         if s < 3 + f * .1 and 0 < f < L * .9 and h > 1.8: q[5] = 1.8
@@ -107,7 +109,7 @@ if __name__ == "__main__":
     luau, src, things, out = sys.argv[1:5]; M = {**meadow.build(), **woodm.build()}; things = json.load(open(things)); os.makedirs(out, exist_ok=True)
     for wood in sys.argv[5:]:
         g = np.load(f"{src}/src/ground-{wood}.npz"); added = json.load(open(f"{src}/src/plan-{wood}.json"))["added"]
-        R = list(thin(rows(luau, wood, g, things[wood], added), g)); kinds = sorted({q[0] for q in R})
+        R = list(thin(rows(luau, wood, g, things[wood], added), g, wood)); kinds = sorted({q[0] for q in R})
         glb(f"{out}/{wood}.glb", {k: M[k] for k in kinds})
         json.dump(dict(wood=wood, columns=["kind", "x", "y", "z", "width", "height", "turn", "r", "g", "b", "slope_x", "slope_z"], plants=[[q[0]] + [round(v, 3) for v in q[1:]] for q in R]), open(f"{out}/{wood}.json", "w"))
         open(f"{out}/plants.py", "w").write(open(os.path.join(HERE, "wood_floor_add.py")).read())
