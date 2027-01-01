@@ -1,0 +1,169 @@
+-- Amaria's corrupted people on the creature base, offline: run.py. Uses what creatures/test.luau sets up (player, go, until_, spawnHook).
+local AMA = require({ __mod = "AmariaData" })
+local ARIG, ACLIPS, AREACH = require({ __mod = "AmariaRig" }), require({ __mod = "AmariaClips" }), require({ __mod = "AmariaReach" })
+local PARTSOF = { Known1 = {}, Known2 = {}, Known3 = { "B" }, Known4 = { "B", "C", "Child" }, Seen1 = { "Skin", "Hair" }, Back4 = { "Coat", "Lost" }, Held1 = {}, Held2 = {}, Held3 = { "Edge" }, Held4 = { "Edge", "Two" } }
+for _, s in { 2, 3, 4 } do PARTSOF["Seen" .. s] = { "Strands", "Skin", "Hair" } end
+for _, s in { 1, 2, 3 } do PARTSOF["Back" .. s] = { "Coat" } end
+local worn = {}
+
+function AMARIA_BODY(rig, id)
+	local kind, person = string.match(id, "^(%w+)_(%w+)$")
+	assert(kind, "a person: " .. id)
+	worn[id] = true
+	local who = AMA.Who[kind]
+	local root, b = rig:FindFirstChild("HumanoidRootPart"), new("Model", id)
+	b:SetAttribute("MidFrom", 50)
+	local function piece(shape, detail)
+		local rest = CFrame.new(0, 3, 0)
+		local mesh = new("MeshPart", (shape or "Body") .. detail, b, { Color = Color3.fromRGB(200, 200, 200), Transparency = 0, CFrame = root.CFrame * rest })
+		if shape then mesh:SetAttribute("Shape", shape) end
+		if shape == "Skin" then mesh:SetAttribute("Clear", 0.6) end
+		mesh:SetAttribute("Detail", detail) mesh:SetAttribute("Rest", rest)
+		new("Weld", "ToRoot", mesh, { C0 = rest, Part0 = root, Part1 = mesh })
+		if shape ~= "Two" then for name in ARIG[who] do new("Bone", name, mesh, { Transform = CFrame.new(), TransformedWorldCFrame = CFrame.new() }) end end
+	end
+	piece(nil, "Near") piece(nil, "Mid")
+	for _, shape in PARTSOF[who] do piece(shape, "Near") end
+	b.Parent = rig
+	return b
+end
+shown = function() return 1 end -- several parts show at once here
+
+local function part(k, name, detail) return k:FindFirstChild(DATA.Kinds[k:GetAttribute("Kind")].body):FindFirstChild(name .. (detail or "Near")) end
+local function spawned(kind, z, options) return assert(spawnHook:Invoke(kind, Vector3.new(0, 3, z), options), kind .. " spawns") end
+
+-- Each notices, comes, strikes somebody who stands still, misses somebody who steps back in time, can be parried, is struck, dies part by part and is gone
+function PARTS.amaria_fight()
+	for _, kind in AMA.Order do
+		clear()
+		local def, who = DATA.Kinds[kind], AMA.Who[kind]
+		local _, char, root, hum = player(0, 0)
+		local k = spawned(kind, -def.notice * 0.8)
+		local kr, khum = k:FindFirstChild("HumanoidRootPart"), k:FindFirstChild("Humanoid")
+		until_(k, "alert", 3) until_(k, "hunt", def.own.Alert + 1) until_(k, "strike", 14)
+		local tries, hits, was = 0, 0, k:GetAttribute("At")
+		go(40, function()
+			local at = k:GetAttribute("At")
+			if mode(k) == "strike" and at ~= was then was = at tries += 1 end
+			if hum.Health < 100 then hits += 1 hum.Health = 100 end
+		end)
+		local far = (kr.Position - root.Position).Magnitude
+		assert(tries >= 4 and hits >= tries * 0.85, string.format("%s wounds who stands still: %d of %d at %.1f", kind, hits, tries, far))
+		-- the warning is long enough: whoever steps back in the second before the blow is not touched
+		local dodged, warns = 0, AREACH[who].Strike.hit[1] / 60
+		for _ = 1, 3 do
+			until_(k, "strike", 14)
+			go(0.25) hum.Health = 100
+			local away = (root.Position - kr.Position) * Vector3.new(1, 0, 1)
+			for _ = 1, math.round((warns - 0.3) * 60) do root.CFrame += away.Unit * 16 / 60 go(1 / 60) end
+			go(1) if hum.Health == 100 then dodged += 1 end hum.Health = 100
+		end
+		assert(dodged >= 2, kind .. ": nobody can step out of it: " .. dodged)
+		-- struck: its own clip plays, and is played on after the stun
+		until_(k, "fight", 14)
+		k:SetAttribute("CombatState", "stunned") go(0.5) assert(mode(k) == "stunned") k:SetAttribute("CombatState", "idle") go(0.4)
+		-- it dies: every part goes in its time, and all of it is gone before it is taken away
+		workspace.CurrentCamera.CFrame = CFrame.new(kr.Position + Vector3.new(0, 3, 24)) -- seen: nothing behind the camera is drawn
+		khum.Health = 0
+		assert(mode(k) == "dying")
+		local fades, most = ACLIPS.of(who).fades, 0
+		for _, span in fades do most = math.max(most, span[2]) end
+		assert(most < DATA.Service.Remains + def.remains, kind .. " is taken away before it has gone")
+		go(0.2) assert(part(k, "Body").Transparency < 0.05, "there at first")
+		local two = part(k, "Two") if two then assert(two.Transparency == 1) go(4.5) assert(two.Transparency < 0.1 and part(k, "Body").Transparency == 1, "the first two stand there: " .. two.Transparency) go(most - 4.7) else go(most - 0.2) end
+		for _, p in k:FindFirstChild(def.body).kids do assert(p.Transparency > 0.97, kind .. " " .. p.Name .. " is left: " .. tostring(p.Transparency)) end
+		go(DATA.Service.Remains + def.remains - most + 0.3) assert(SERVICE.count() == 0, "gone")
+		print(string.format("%-13s strikes %d in 40 s, wounds %d, from %.1f studs; stepped out of it %d of 3", kind, tries, hits, far, dodged))
+	end
+	local n = 0 for _ in worn do n += 1 end print(n .. " people worn")
+end
+
+-- "To have her back" lies as long as nobody is there, gets up once, and is not thrown about by a parry; the child of "to be known" cannot be seen while the coats are closed
+function PARTS.amaria_rest()
+	clear()
+	local _, _, root = player(0, 200)
+	local k = spawned("AmariaBack4", 0)
+	local function bent(from) -- degrees all of its bones have turned since
+		local now, sum = {}, 0
+		for name in ARIG.Back4 do
+			local at = part(k, "Body"):FindFirstChild(name).Transform
+			now[name] = at
+			if from then sum += math.deg(math.acos(math.clamp(from[name].LookVector:Dot(at.LookVector), -1, 1))) end
+		end
+		return now, sum
+	end
+	go(6) local lies = bent() go(3) local _, breath = bent(lies) assert(breath < 120, "it lies still: " .. breath) assert(mode(k) == "roam")
+	root.CFrame = CFrame.new(0, 3, 30) until_(k, "alert", 2) go(2.9) local _, rose = bent(lies) assert(rose > 200, "it has risen: " .. rose) print("breathes", breath, "rises", rose) until_(k, "strike", 14)
+	k:FindFirstChild("Humanoid").Health = 0
+	clear()
+	player(0, 0)
+	local m = spawned("AmariaKnown4", -12) until_(m, "strike", 16) local child = part(m, "Child")
+	assert(child.Transparency == 0) go(0.8) assert(child.Transparency == 1, "the child is out of sight while it strikes") go(2.8) assert(child.Transparency == 0, "and there again")
+	clear() print("rest, rise, hidden child: as they should")
+end
+
+-- A parry saves whoever parries; the long arm stays where it struck, where another one is thrown out of its blow
+function PARTS.amaria_parry()
+	for _, kind in { "AmariaKnown3", "AmariaBack3" } do
+		clear()
+		local found, k = false, nil
+		for early = 0, 26, 2 do
+			clear()
+			local _, char, _, hum = player(0, 0)
+			k = spawned(kind, -8)
+			until_(k, "strike", 14)
+			local at = k:GetAttribute("At")
+			go((AREACH[AMA.Who[kind]].Strike.hit[1] + 6 - early) / 60) combat("block", char, true)
+			go(0.4)
+			for _, l in logs do found = found or l[1] == "Parry" end
+			if found then
+				assert(hum.Health == 100, "the parry saves")
+				if kind == "AmariaBack3" then assert(mode(k) == "strike" and k:GetAttribute("At") == at, "she goes on: " .. mode(k)) end
+				break
+			end
+		end
+		assert(found, kind .. " can be parried")
+		print(kind .. " parried; it is then: " .. tostring(mode(k)))
+	end
+end
+
+-- Twelve at once: what a picture costs, and that nothing is left over
+function PARTS.amaria_crowd()
+	for _, set in { { "AmariaKnown4", "AmariaSeen4", "AmariaBack4", "AmariaHeld4" }, { "AmariaKnown1", "AmariaSeen2", "AmariaBack3", "AmariaHeld2" } } do
+		clear()
+		local _, _, _, hum = player(0, 0)
+		hum.MaxHealth, hum.Health = 1e6, 1e6
+		for i = 1, 12 do assert(spawnHook:Invoke(set[(i - 1) % 4 + 1], Vector3.new(math.sin(i) * 20, 3, math.cos(i) * 20))) end
+		go(5)
+		local c = CLOCK()
+		for _ = 1, 600 do services.RunService.PreAnimation:Fire(1 / 60) end
+		print(string.format("twelve of %s and others close by: %.3f ms of client work a picture on this machine", set[1], (CLOCK() - c) / 600 * 1000))
+		for _, q in { 0, 3 } do level = q go(0.5) end
+		SERVICE.clear() go(0.2) assert(SERVICE.count() == 0)
+	end
+end
+
+-- The poses the game plays, for check.py
+function PARTS.amaria_look()
+	local out = {}
+	for _, kind in AMA.Order do
+		local who = AMA.Who[kind]
+		local clips = ACLIPS.of(who)
+		for id, frames in clips.frames do
+			for _, u in { 0, 0.13, 0.31, 0.5, 0.77, 1 } do
+				local pose, f = {}, math.floor(frames * u)
+				clips.book:sample(id, f, pose)
+				local done = {}
+				local function world(name)
+					if done[name] then return done[name] end
+					local rig = ARIG[who][name]
+					local before = rig.parent and world(rig.parent) or CFrame.identity
+					done[name] = before * CFrame.new(rig.pivot - (rig.parent and ARIG[who][rig.parent].pivot or Vector3.zero)) * (pose[name] or CFrame.identity)
+					return done[name]
+				end
+				for name in ARIG[who] do local p = world(name).Position table.insert(out, string.format("P %s %s %d %s %.4f %.4f %.4f", who, id, f, name, p.X, p.Y, p.Z)) end
+			end
+		end
+	end
+	print(table.concat(out, "\n"))
+end
