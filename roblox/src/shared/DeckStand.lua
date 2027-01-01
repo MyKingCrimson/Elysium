@@ -327,11 +327,12 @@ end
 function DeckStand.wade(char: Model, root: BasePart, tall: number): any
 	local Sea, Clock = lazy("Sea"), lazy("SeaClock")
 	local p = root.Position
-	if not Sea or not Clock or char:GetAttribute("SeaSwim") ~= nil or not Sea.covers(p.X, p.Z) then
+	local who = Players:GetPlayerFromCharacter(char)
+	if not Sea or not Clock or char:GetAttribute("SeaSwim") ~= nil or p.Y < -1500 or who and who:GetAttribute("InCave") or not Sea.covers(p.X, p.Z) then
 		return nil
 	end
 	local depth = Sea.height(p.X, p.Z, Clock.now()) - (p.Y - tall)
-	return if depth > 0.1 then WaterEdge.wade(depth) else nil -- (looks only; the slower walk comes from the server)
+	return if depth > 0.1 and depth < tall * 2 then WaterEdge.wade(depth) else nil -- (looks only; the slower walk comes from the server. Far below the surface is a dry cave, which the sea's map doesn't know)
 end
 
 return DeckStand

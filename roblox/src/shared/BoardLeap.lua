@@ -13,11 +13,11 @@ BoardLeap.CFG = {
 	Low = 14, LowFar = 8, -- and how much lower: a leap down, and hands on a rail far below
 	High = 4.5, HighMost = 14, -- studs from her deck to the top of her rail: over the first the feet land on the rail and step down from there, over the second nobody jumps
 	Spring = 6, -- studs/s upwards a leap has at least, also one that goes down
-	StepSeconds = 0.22, -- onto the own rail
+	StepSeconds = 0.36, Coil = 0.6, Crouch = 0.85, -- onto the own rail, the part of it until the push begins, and how deep the knees go before it
 	Speed = 25, Least = 0.5, Most = 1.02, -- studs/s over the water, and the shortest and longest time in the air
 	Fall = 46, -- studs/s2: how heavy the body is in the air
 	Over = 3.4, -- studs behind her rail where the feet come down
-	Hang = 0.26, HangUp = -2.95, HangBack = 1.45, -- caught: seconds until the haul begins, and where the body hangs from the rail
+	Hang = 0.44, Stretch = 0.3, Brake = 1.95, HangUp = -2.95, HangBack = 1.45, -- caught: seconds until the haul begins, and where the body hangs from the rail; Stretch: how much further the arms give under the weight; Brake: studs under the body's middle where the feet meet her planks
 	Drop = 64, -- studs/s2: down from her rail
 	Run = 17, -- studs/s it goes on with
 }
@@ -57,11 +57,13 @@ local NAMES = { "W", "N", "RS", "RSz", "RE", "LS", "LSz", "LE", "RH", "RK", "RA"
 local KEY: { [string]: { number } } = {
 	--        W,   N,  RS, RSz, RE,  LS, LSz, LE,  RH,  RK,  RA,  LH,  LK,  LA, lean
 	run = { -8, 6, -42, 6, 70, 48, -6, 80, 52, -78, 0, -22, -34, -20, 14 },
+	coil = { -26, 30, -58, 14, 34, -62, -14, 30, 70, -92, 10, 74, -108, 30, 20 }, -- deep knees on the rail, both arms back
 	push = { -4, 10, 88, 16, 62, -48, -16, 48, 76, -84, 6, -30, -8, -38, 17 }, -- the left foot leaves the rail, the right knee is up
 	fly = { -8, 8, 52, 46, 30, -20, -58, 34, 62, -40, 4, -24, -48, -34, 8 }, -- one long stride over the water
 	land = { -16, 2, 10, 44, 44, 38, -36, 52, 46, -20, 10, 6, -70, -20, 3 }, -- the right foot reaches for the deck
 	reach = { 6, 26, 158, 14, 14, 152, -14, 18, 34, -56, -12, 6, -52, -26, -4 }, -- both hands go for the rail
 	hang = { 10, 30, 172, 8, 8, 172, -8, 8, 62, -76, -16, 42, -62, -22, 2 }, -- the legs come through against her side
+	swing = { 16, 34, 176, 6, 2, 176, -6, 2, 70, -40, 6, 52, -24, 2, -12 }, -- arms long, the feet go ahead to brake on her planks
 	over = { -4, 4, -45, 12, 75, 55, -12, 80, -6, -22, 0, 62, -88, -10, 25 }, -- the end of WaterEdge.climb
 	low = { 6, 28, 168, 8, 12, 168, -8, 12, 14, -36, -28, 2, -36, -28, 4 },
 }
@@ -88,12 +90,15 @@ function BoardLeap.step(s: State, dt: number, live: Live, run: number): Shape
 	local out: Shape = { root = CFrame.identity, pose = {}, speed = 0, done = false, mode = s.mode, handR = palm(1), handL = palm(-1), hands = 0,
 		footR = live.lip, footL = live.rail + Vector3.new(0, 0.42, 0) - across * 0.3, onFootR = 0, onFootL = 0 }
 	local at, v = Vector3.zero, KEY.run
+	local planks = function(sg: number, low: number): Vector3 return live.lip + across * (0.5 * sg) - into * 0.45 + Vector3.new(0, C.HangUp - C.Brake - low, 0) end
+	if s.mode == "hang" then out.footR, out.footL = planks(1, 0), planks(-1, 0.55) end
 	if s.mode == "step" then -- the last stride goes up onto the rail
 		local u = s.t / C.StepSeconds
 		local top = live.rail + Vector3.new(0, s.stand - 0.25, 0) + into * 0.55
 		local k = math.min(u, 1)
-		at = s.from:Lerp(top, k) + Vector3.new(0, (top.Y - s.from.Y) * (smooth(k) - k) * 0.7, 0)
-		v = mix(KEY.run, KEY.push, smooth(u))
+		local deep = smooth(k / C.Coil) * (1 - smooth((k - C.Coil) / (1 - C.Coil))) -- down into the knees, then all of it into the leap
+		at = s.from:Lerp(top, k) + Vector3.new(0, (top.Y - s.from.Y) * (smooth(k / 0.75) - k) * 0.7 - C.Crouch * deep, 0)
+		v = mix(mix(KEY.run, KEY.coil, smooth(k / C.Coil)), KEY.push, smooth((k - C.Coil) / (1 - C.Coil)))
 		out.onFootL = smooth(u / 0.45)
 		if u >= 1 then s.mode, s.t, s.start = "air", 0, at end
 	elseif s.mode == "air" then
@@ -126,9 +131,11 @@ function BoardLeap.step(s: State, dt: number, live: Live, run: number): Shape
 		local u = s.t / C.Hang
 		local give = s.t * math.exp(-15 * s.t)
 		local inward = math.min(s.speed:Dot(into), 22)
-		at = live.lip + Vector3.new(0, C.HangUp, 0) - into * C.HangBack + into * (inward * give * 0.8) + Vector3.new(0, math.max(s.speed.Y, -22) * give, 0)
-		v = mix(mix(KEY.reach, KEY.hang, smooth(u / 0.4)), KEY.low, smooth((u - 0.45) / 0.55))
+		at = live.lip + Vector3.new(0, C.HangUp, 0) - into * C.HangBack + into * (inward * give * 0.8) + Vector3.new(0, math.max(s.speed.Y, -22) * give - C.Stretch * math.sin(math.pi * math.min(u, 1)), 0)
+		v = mix(mix(KEY.reach, KEY.swing, smooth(u / 0.35)), KEY.low, smooth((u - 0.5) / 0.5))
 		out.hands = 1
+		-- the boots meet her side, one a little before and above the other, and take the swing
+		out.onFootR, out.onFootL = smooth((u - 0.08) / 0.3), smooth((u - 0.2) / 0.3)
 		if u >= 1 then
 			s.mode, s.t = "haul", 0
 			s.lead = math.rad(v[#v])
@@ -161,6 +168,11 @@ function BoardLeap.step(s: State, dt: number, live: Live, run: number): Shape
 		out.footR = live.lip + into * 0.1 + across * 0.35 + Vector3.new(0, 0.42, 0)
 		local u = s.t / WaterEdge.seconds(s.climb)
 		out.onFootR = smooth((u - 0.2) / 0.3) * (1 - smooth((u - 0.6) / 0.24))
+		local push = 1 - smooth(s.t / 0.2) -- the feet push off her side
+		if push > 0 then
+			out.footR, out.footL = planks(1, 0):Lerp(out.footR, smooth(s.t / 0.2)), planks(-1, 0.55)
+			out.onFootR, out.onFootL = math.max(out.onFootR, push), push
+		end
 		if w.done then -- over: a step down from the rail to her planks
 			s.mode, s.t, s.lead, s.start, s.last = "drop", 0, w.speed, w.root.Position, nil
 		end

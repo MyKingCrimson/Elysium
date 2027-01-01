@@ -7,16 +7,19 @@ local RigClimb = {}
 
 RigClimb.CFG = {
 	Rung = 1.35, -- studs between two ratlines
-	Up = 7, UpFast = 8.8, Down = 7, Gain = 5, -- studs/s along the ropes, and how quickly the body gets there (per second)
+	Up = 4.8, UpFast = 6.2, Down = 5.4, Gain = 5, -- studs/s along the ropes, and how quickly the body gets there (per second)
 	Slide = 30, SlidePull = 34, SlideBrake = 62, -- studs/s, studs/s2: letting go, and catching oneself before the rail
 	SwingSeconds = 0.66, OffSeconds = 0.56, -- round the shrouds from the deck, and back
 	First = 2.7, Last = 5.4, -- the body's middle over the foot of a bulwark's steps, and under the top of the ropes at the highest place
 	Out = 1.5, OutSlide = 1.62, Lift = 0.22, -- studs from the ropes to the middle of the body, and how much taller it stands than its rungs
-	Beside = 2.4, -- studs from the rope one swung in by to the middle of the body: wide ropes are climbed along that side and lead to their middle by themselves
+	Beside = 1.5, -- studs from the rope one swung in by to the middle of the body: near enough for one hand to close round it. Wide ropes are climbed along that side and lead to their middle by themselves
+	Reach = 1.6, -- a side rope this near beside the body is held; else the rung
+	FootShare = 0.56, -- of every rung's height: a foot steps up first, then the hand across; never two at once
+	Push = 0.75, -- how much of the way up the legs give while a foot steps (the rest is a small sink while the hand reaches)
 	Hand = 0.62, Foot = 0.42, -- half the width between the hands and between the feet, where the ropes leave room
 	WallHalf = 0.45, WallOver = 0.6, WallIn = 0.3, -- steps inside a bulwark: half their width, how far the body's middle comes over the rail, seconds from the deck onto them
 	Slack = 14, -- studs the server allows between a climber and the ropes
-	Turn = math.rad(82), -- how far the lookout opens away from the ropes
+	Turn = math.rad(50), -- how far the lookout opens away from the ropes
 }
 local C = RigClimb.CFG
 
@@ -98,16 +101,12 @@ local function beside(l: Ladder, s: number): number
 	return if l.taper == 0 then 0 else math.sign(l.gate) * math.max(0, room(l, s) - l.beside)
 end
 
--- One hand or foot on its rungs. low: how high over the body's middle it lets go. off: half a cycle for the other diagonal. Returns its height along the ropes and how far it is off them.
-local function limb(s: number, rung: number, low: number, off: number): (number, number)
-	local cycle = 2 * rung
-	local q = s / cycle + off
-	local k, p = math.floor(q), q % 1
-	local base = (k - off) * cycle + low -- the rung it leaves; on it for the second half of the last cycle
-	if p < 0.5 then
-		return base + cycle * smooth(p * 2), math.sin(math.pi * p * 2)
-	end
-	return base + cycle, 0
+-- One hand or foot on its rungs. h: how many rungs up the body is; odd: 0 or 1, in which of two rungs it moves; lead: rungs over the body's middle where it arrives.
+-- Returns the rung it leaves (or stands on), the one it goes to, and how far it is on its way.
+local function limb(h: number, odd: number, lead: number, from: number, till: number): (number, number, number)
+	local n = math.floor(h + 1e-6)
+	if n % 2 ~= odd then return n - 1 + lead, n - 1 + lead, 1 end
+	return n - 2 + lead, n + lead, math.clamp((h - n - from) / (till - from), 0, 1)
 end
 
 local POSE = { "R", "W", "N", "RS", "RE", "RW", "LS", "LE", "LW", "RH", "RK", "RA", "LH", "LK", "LA" }
@@ -115,65 +114,71 @@ local POSE = { "R", "W", "N", "RS", "RE", "RW", "LS", "LE", "LW", "RH", "RK", "R
 local function climbing(s: State, ask: Ask): Shape
 	local l = s.ladder
 	local right = l.right -- facing the ropes from outside, or a bulwark from inside
-	local q = s.s / (2 * l.rung)
-	local wave = math.sin(q * 2 * math.pi) -- +: the right hand and left foot are carrying
+	local h = s.s / l.rung
+	local wave = -math.sin(h * math.pi) -- the weight: over the left foot while the right one steps
 	local on = 1 - s.slide
 	local look = s.look
-	local moving = math.clamp(math.abs(s.v) / 6, 0, 1) * on
-	local up = s.s + C.Lift + 0.13 * math.sin(q * 4 * math.pi + 0.6) * on -- each pull is a push of the legs, then a short glide
+	local moving = math.clamp(math.abs(s.v) / 4, 0, 1) * on
+	local up = s.s + C.Lift + C.Push * l.rung / (2 * math.pi) * math.sin(2 * math.pi * (h - C.FootShare * 0.6)) * on -- each step is a push of the legs, then the body sinks a little into the arms
 	local half = room(l, s.s)
 	local aft = s.aft * half * 0.5 * -l.side -- sliding: between the middle rope and the last
-	local out = mix(C.Out, C.OutSlide + 0.3 * s.brake, s.slide) + s.sway + 0.12 * math.abs(math.cos(q * 2 * math.pi)) * moving + 0.15 * look
+	local out = mix(C.Out, C.OutSlide + 0.3 * s.brake, s.slide) + s.sway * (1 - 0.6 * look) - 0.3 * look
 	local open = l.side * look -- the lookout opens towards the bow: to the right on starboard, to the left on port
-	local x = aft + 0.13 * wave * on * (1 - look) + 0.85 * open
+	local x = aft + 0.16 * wave * on * (1 - look) + 0.3 * open
 	local middle = spot(l, right, up - 0.25 * s.brake * s.slide, x, out) + l.along * beside(l, up)
 	-- the body: back a little away from the ropes, hips and shoulders against each other
 	local back = -l.out
 	local face = CFrame.fromMatrix(middle, right, l.up, -back)
-	local lean = mix(0.06 + 0.04 * moving, 0.2 + 0.22 * s.brake, s.slide)
+	local lean = mix(0.02 - 0.5 * s.sway, 0.2 + 0.22 * s.brake, s.slide) -- hanging out, the hips fall away from the ropes and the arms stretch; leaning in, the chest comes to them
 	local root = face * CFrame.Angles(lean, 0, -0.16 * open) * CFrame.Angles(0, -open * C.Turn, 0) * CFrame.Angles(0, 0, -0.07 * wave * moving)
 	local pose: { [string]: { number } } = {}
 	for _, k in POSE do pose[k] = { 0, 0, 0 } end
-	pose.R = { 0, 7 * wave * moving, 0 }
-	pose.W = { mix(-8, -14 - 8 * s.brake, s.slide) - 4 * look, -13 * wave * moving - 8 * open, 5 * wave * moving }
-	pose.N = { mix(if s.v < -1 then -16 else 20 * (1 - look), -24, s.slide) - 6 * look, 20 * l.side * s.slide - 14 * open, 0 }
+	pose.R = { 0, 7 * wave * moving, 4 * wave * moving }
+	pose.W = { mix(-8, -14 - 8 * s.brake, s.slide) - 4 * look, -11 * wave * moving - 20 * open, 5 * wave * moving }
+	pose.N = { mix(if s.v < -1 then -16 else 20 * (1 - look), -24, s.slide) - 6 * look, 20 * l.side * s.slide - 34 * open, 0 }
 	pose.RS, pose.LS = { 50, 0, 30 }, { 50, 0, -30 }
 	pose.RE, pose.LE = { 70, 0, 0 }, { 70, 0, 0 }
 	pose.RH, pose.LH, pose.RK, pose.LK = { 50, 0, 8 }, { 50, 0, -8 }, { -70, 0, 0 }, { -70, 0, 0 }
 	pose.RA, pose.LA = { -8, 0, 0 }, { -8, 0, 0 }
 	local free, hold = if l.side > 0 then "R" else "L", if l.side > 0 then "L" else "R"
-	if look > 0 then -- one hand over the eyes, the leg on that side hangs free
+	if look > 0 then -- one hand over the eyes, the other arm hooked through the ropes, both feet on their rungs
 		local function to(k: string, a: number, b: number, c: number)
 			local p = pose[k]
 			pose[k] = { mix(p[1], a, look), mix(p[2], b, look), mix(p[3], c, look) }
 		end
 		to(free .. "S", 70, 0, 62 * l.side)
 		to(free .. "E", 122, 0, 0)
-		to(free .. "H", 14, 0, 12 * l.side)
-		to(free .. "K", -38, 0, 0)
-		to(free .. "A", -26, 0, 0)
-		to(hold .. "S", 40, 0, -60 * l.side)
+		to(hold .. "S", 50, 0, -50 * l.side)
 	end
 	-- hands and feet
-	local hR, oR = limb(s.s, l.rung, l.rung, 0)
-	local hL, oL = limb(s.s, l.rung, l.rung, 0.5)
-	local fL, pL = limb(s.s, l.rung, -2 * l.rung, 0)
-	local fR, pR = limb(s.s, l.rung, -2 * l.rung, 0.5)
-	local function grip(h: number, off: number, sg: number, wide: number, glide: number): Vector3
-		local s1 = mix(h, s.s + glide, s.slide)
+	local near = math.sign(l.gate) * math.sign(right:Dot(l.along)) -- the side of the rope one swung in by
+	local function wide(rung: number, sg: number, hand: boolean): Vector3
+		local s1 = math.max(0, rung * l.rung)
 		if l.taper == 0 then s1 = math.min(s1, l.long + 0.12) end -- (over a bulwark there is nothing to hold but its edge)
-		local w = mix(math.min(wide, math.max(room(l, s1), 0.12)), math.clamp(room(l, s1) * 0.5, 0.14, 1.2), s.slide)
-		return spot(l, right, s1, sg * w + (s.aft * room(l, s1) * 0.5 * -l.side), (0.12 + 0.34 * off) * on + 0.1 * s.slide) + l.along * beside(l, s1)
+		local r, aside = room(l, s1), beside(l, s1)
+		local side = if near == sg or near == 0 then r - math.abs(aside) else r + math.abs(aside)
+		local w = if hand and side <= C.Reach then math.max(side, 0.1) else math.min(if hand then C.Hand else C.Foot, math.max(r, 0.12))
+		return spot(l, right, s1, sg * w, 0) + l.along * aside
+	end
+	local function grip(hand: boolean, sg: number, odd: number, glide: number): Vector3
+		local a, b, k = limb(h, odd, if hand then 3 else 0, if hand then C.FootShare else 0.02, if hand then 0.98 else C.FootShare)
+		local held = wide(a, sg, hand):Lerp(wide(b, sg, hand), smooth(k)) + l.out * ((if hand then 0.06 else 0.1) + 0.42 * math.sin(math.pi * k))
+		if s.slide <= 0 then return held end
+		local s1 = s.s + glide
+		if l.taper == 0 then s1 = math.min(s1, l.long + 0.12) end
+		local w = math.clamp(room(l, s1) * 0.5, 0.14, 1.2)
+		return held:Lerp(spot(l, right, s1, sg * w + (s.aft * room(l, s1) * 0.5 * -l.side), 0.1) + l.along * beside(l, s1), s.slide)
 	end
 	local brow = (root * CFrame.new(0.72 * l.side, 1.72, -0.78)).Position -- the edge of the hand over the eyes
-	local handR, handL = grip(hR, oR, 1, C.Hand, 2.5 + 0.5 * s.brake), grip(hL, oL, -1, C.Hand, 1.95 + 0.5 * s.brake)
-	if free == "R" then handR = handR:Lerp(brow, look) else handL = handL:Lerp(brow, look) end
+	local handR, handL = grip(true, 1, 1, 2.5 + 0.5 * s.brake), grip(true, -1, 0, 1.95 + 0.5 * s.brake)
+	local hook = spot(l, right, s.s + 1.05, -0.5 * l.side, -0.5) + l.along * beside(l, s.s) -- through between the ropes, the rung in the bend of the arm
+	if free == "R" then handR, handL = handR:Lerp(brow, look), handL:Lerp(hook, look) else handL, handR = handL:Lerp(brow, look), handR:Lerp(hook, look) end
 	return {
 		root = root, pose = pose, handR = handR, handL = handL,
-		-- (an ankle stands over the rung and a little outside it)
-		footR = grip(fR, pR, 1, C.Foot, -2.95) + l.up * 0.34 + l.out * 0.34, footL = grip(fL, pL, -1, C.Foot, -2.6) + l.up * 0.34 + l.out * 0.34,
+		-- (the front of the boot is on the rung: the ankle stands behind it and a little higher)
+		footR = grip(false, 1, 0, -2.95) + l.up * 0.34 + l.out * 0.44, footL = grip(false, -1, 1, -2.6) + l.up * 0.34 + l.out * 0.44,
 		onHandR = 1, onHandL = 1,
-		onFootR = if free == "R" then 1 - look else 1, onFootL = if free == "L" then 1 - look else 1, done = false, mode = s.mode,
+		onFootR = 1, onFootL = 1, done = false, mode = s.mode,
 	}
 end
 
@@ -323,11 +328,11 @@ end
 type Set = More & { at: { number } }
 local SETS: { [string]: { Set } } = {
 	StormCutter = { { at = { 7.65, 5.73, -5.94, 7.95, 5.67, -1.35, 0.81, 58.05, -4.03 } } },
-	Longship = { { at = { 9.68, 5.94, 2.70, 9.55, 5.95, 8.10, 0.81, 58.05, 1.62 }, wall = { 9.75, 2.16, 8.85, 5.95 } } },
+	Longship = { { at = { 9.68, 5.94, 2.70, 9.55, 5.95, 8.10, 0.81, 58.05, 1.62 }, wall = { 9.75, 2.16, 8.85, 5.95 }, beside = 2.4 } },
 	Cog = { { at = { 14.94, 12.42, -1.35, 14.63, 12.81, 10.53, 0.81, 74.25, -0.42 }, wall = { 14.75, 8.64, 13.65, 12.81 }, middle = true, beside = 3.6 } },
-	WhiteOak = { { at = { 17.41, 17.97, -15.60, 17.78, 17.70, -9.88, 0.78, 78.00, -15.98 }, cap = 54, wall = { 17.1, 11.8, 15.6, 18.0 }, entry = -1, lift = 1.4 } }, -- (spare timber lies inside the other ropes)
+	WhiteOak = { { at = { 17.41, 17.97, -15.60, 17.78, 17.70, -9.88, 0.78, 78.00, -15.98 }, cap = 54, wall = { 17.1, 11.8, 15.6, 18.0 }, entry = -1, lift = 1.4, beside = 2.4 } }, -- (spare timber lies inside the other ropes)
 	Jaeger = { -- between two of her ribs
-		{ at = { 18.83, 20.43, 13.26, 18.62, 20.59, 18.98, 0.78, 85.80, 11.31 }, cap = 54, wall = { 18.3, 13.6, 16.6, 20.5 }, lift = 2.2, above = 1, through = true, middle = true },
+		{ at = { 18.83, 20.43, 13.26, 18.62, 20.59, 18.98, 0.78, 85.80, 11.31 }, cap = 54, wall = { 18.3, 13.6, 16.6, 20.5 }, lift = 2.2, above = 1, through = true, middle = true, beside = 2.4 },
 		{ at = { 15.80, 22.66, -39.00, 16.73, 21.93, -33.28, 0.78, 78.00, -38.10 }, cap = 44, wall = { 15.9, 13.6, 13.9, 22.6 }, lift = 0.5, through = true, middle = true },
 	},
 	-- her ropes stand on the walk behind the battlements, clear of them

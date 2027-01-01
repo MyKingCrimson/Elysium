@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: your own body up a ship's shrouds, on lookout, down the ropes again, and over to a ship lashed alongside; and how everybody else doing it is shown.
 -- Dependencies: RigClimb, BoardLeap (how it looks), DeckStand (rails), WeaponAnims, TraverseLocal + TraverseData (who owns the body, the one remote); Ships.ShipClient and Ships.ShipSim, looked up later: without ships nothing here ever starts.
--- Public: Rigging.start(); .aboard(ship?, lens) and .move(ship, dt) -> (CFrame?, shipId?, velocity?) for ShipClient.carry; .sight() -> Vector3? for its sails; .plant(char, root, joints, dt) for CombatClient; .busy() -> boolean
+-- Public: Rigging.start(); .aboard(ship?, lens) and .move(ship, dt) -> (CFrame?, shipId?, velocity?) for ShipClient.carry; .sight() -> Vector3? for its sails; .plant(char, root, joints, dt) for CombatClient; .busy() -> "rig" | "board" | nil
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -37,6 +37,9 @@ local CFG = {
 	Fade = 0.2, -- seconds from the walk into the climb and back
 	OthersFrom = 2.4, OthersTo = 4.5, -- how near its ropes somebody else's body must be to be shown on them
 	ShowRange = 220, -- studs from the camera
+	LandSeconds = 0.6, LandDeep = 1.2, -- behind her rail: into the knees with one hand down, and up again, while one already runs on
+	ViewOut = 0.9, ViewAft = 0.55, ViewRate = 2.4, ViewMost = 1.3, ViewSeconds = 3, -- the view goes once to the open sea side of a climber (shares outboard and aft; how fast; radians/s; seconds), until a hand moves it
+	ViewFar = 17, ViewPace = 6, -- and back to this many studs; studs/s
 	DropKey = Enum.KeyCode.C, DropPad = Enum.KeyCode.ButtonB,
 }
 local DROP = "RiggingLetGo"
@@ -45,9 +48,9 @@ local Rigging = {}
 
 type Act = {
 	kind: string, state: any, ship: number, hull: string, shape: any, tilt: CFrame, since: number, up: number, rest: number, leave: boolean, slide: boolean,
-	to: any?, z: number, z2: number, side: number, side2: number, into: Vector3, tall: number, over: boolean, char: Model, board: boolean, turn: CFrame, cross: number,
+	to: any?, z: number, z2: number, side: number, side2: number, into: Vector3, tall: number, over: boolean, char: Model, board: boolean, turn: CFrame, cross: number, look: number?,
 }
-type Shown = { w: number, shape: any, tilt: CFrame, on: boolean, act: Act?, last: number, v: number, slide: number, look: number, still: number, kind: string?, cross: number, was: { [string]: CFrame } }
+type Shown = { w: number, shape: any, tilt: CFrame, on: boolean, act: Act?, last: number, v: number, slide: number, look: number, still: number, kind: string?, cross: number, was: { [string]: CFrame }, land: number? }
 
 local act: Act? = nil
 local shown: { [Model]: Shown } = setmetatable({}, { __mode = "k" }) :: any
@@ -266,8 +269,8 @@ end
 
 ---------------------------------------------------------------------- one frame, from ShipClient.carry
 
-function Rigging.busy(): boolean
-	return act ~= nil
+function Rigging.busy(): string?
+	return if act then act.kind else nil
 end
 
 -- True while the mast these ropes lead to lies over the side.
@@ -287,6 +290,66 @@ function Rigging.sight(): Vector3?
 	return Vector3.new(0, at.Y, at.Z + CFG.SightAft)
 end
 
+-- The sails would hide a climber from a view over the deck: once, as they begin, the view swings out over the open sea and a little further back. A hand on
+-- the camera ends it at once. The zoom goes back where it was at the end.
+local zoom: { was: number, min: number, max: number, at: number, back: boolean }? = nil
+local function calm(): boolean
+	local m = ReplicatedStorage:FindFirstChild("ElysiumUI")
+	local ok, UI = pcall(require :: any, m)
+	return ok and type(UI) == "table" and type(UI.Settings) == "table" and UI.Settings.ReducedMotion == true
+end
+local function far(cam: Camera): number
+	return (cam.CFrame.Position - cam.Focus.Position).Magnitude
+end
+local function view(a: Act, mine: CFrame, side: number, dt: number)
+	local cam = workspace.CurrentCamera
+	local t = os.clock() - a.since
+	if not cam or a.look == math.huge or cam.CameraType ~= Enum.CameraType.Custom then
+		return
+	end
+	local now = yawOf(cam.CFrame.LookVector)
+	local function turn(x: number): number
+		return (x + math.pi) % (2 * math.pi) - math.pi
+	end
+	local last = a.look
+	if t > CFG.ViewSeconds or far(cam) < 2 or last and math.abs(turn(now - last)) > 0.03 or not last and calm() then
+		a.look = math.huge
+		return
+	end
+	local to = -mine:VectorToWorldSpace(Vector3.new(side * CFG.ViewOut, 0, CFG.ViewAft))
+	local by = math.clamp(turn(yawOf(to) - now) * CFG.ViewRate, -CFG.ViewMost, CFG.ViewMost) * math.min(1, t * 2.5) * dt
+	local focus = cam.Focus.Position
+	cam.CFrame = CFrame.new(focus) * CFrame.Angles(0, by, 0) * CFrame.new(-focus) * cam.CFrame
+	a.look = now + by
+	if not zoom and far(cam) < CFG.ViewFar then
+		local p = Players.LocalPlayer
+		zoom = { was = far(cam), min = p.CameraMinZoomDistance, max = p.CameraMaxZoomDistance, at = far(cam), back = false }
+	end
+end
+local zoomAt = 0
+local function zooming(dt: number)
+	zoomAt = os.clock()
+	local z = zoom
+	if not z then
+		return
+	end
+	local p = Players.LocalPlayer
+	if not z.back then -- out, and then the player has it again
+		z.at = math.min(z.at + CFG.ViewPace * dt, CFG.ViewFar, z.max)
+		p.CameraMinZoomDistance = if z.at < math.min(CFG.ViewFar, z.max) and act then z.at else z.min
+		if not act then
+			z.back = true
+			z.at = if workspace.CurrentCamera then math.min(far(workspace.CurrentCamera), CFG.ViewFar) else z.was
+		end
+	else
+		z.at -= CFG.ViewPace * dt
+		p.CameraMaxZoomDistance = math.max(z.at, z.was, z.min)
+		if z.at <= z.was or act then
+			p.CameraMaxZoomDistance, zoom = z.max, nil
+		end
+	end
+end
+
 -- ship: the one I stand on. -> where my root is now, and at the end of a leap: the ship I am on, and how fast I run on (world).
 function Rigging.move(ship: any, dt: number): (CFrame?, number?, Vector3?)
 	local a = act
@@ -300,6 +363,7 @@ function Rigging.move(ship: any, dt: number): (CFrame?, number?, Vector3?)
 	local mine = frameOf(ship.predict.pose)
 	local s: any
 	if a.kind == "rig" then
+		view(a, mine, a.state.main.side, dt)
 		local st = a.state
 		if Rigging.fallen(ship, st.main) and st.mode ~= "wall" then -- the ropes come down with the mast
 			finish(Vector3.zero)
@@ -429,6 +493,49 @@ local function wear(char: Model, root: BasePart, joints: { [string]: any }, s: a
 	end
 end
 
+-- Down behind her rail: the knees take it, one hand goes to the planks; the feet stay where the run has them. u: 0..1
+local function settle(char: Model, root: BasePart, joints: { [string]: any }, u: number)
+	local function ease(t: number): number
+		t = math.clamp(t, 0, 1)
+		return t * t * (3 - 2 * t)
+	end
+	local w = ease(u / 0.2) * (1 - ease((u - 0.34) / 0.66))
+	local R, W = joints.R, joints.W
+	if not R or not W or w <= 0.01 then
+		return
+	end
+	local feet = {}
+	local hips = after(root.CFrame, R)
+	local floor = math.huge
+	for _, q in { "R", "L" } do
+		local up, low, tip = joints[q .. "H"], joints[q .. "K"], joints[q .. "A"]
+		if up and low and tip then
+			feet[q] = (after(after(hips, up), low) * ends(tip)).Position
+			floor = math.min(floor, feet[q].Y)
+		end
+	end
+	local c0 = ends(R)
+	R.Transform = c0:Inverse() * CFrame.new(0, -CFG.LandDeep * w, 0.25 * w) * CFrame.Angles(-0.35 * w, 0, 0) * c0 * R.Transform
+	W.Transform *= CFrame.Angles(-0.5 * w, 0.25 * w, 0)
+	hips = after(root.CFrame, R)
+	for q, at in feet do
+		local x, y = Anims.legTo(char, q == "R", at, hips, 0.35)
+		if x then
+			joints[q .. "H"].Transform, joints[q .. "K"].Transform = x, y
+		end
+	end
+	local up, low, tip = joints.LS, joints.LE, joints.LW
+	if up and low and tip and floor < math.huge then
+		local chest = after(hips, W)
+		local own = (after(after(chest, up), low) * ends(tip) * CFrame.new(0, -0.25, 0)).Position
+		local down = root.Position + root.CFrame.LookVector * 1.2 - root.CFrame.RightVector * 0.8
+		local x, y = Anims.armTo(char, false, soft(chest, up, low, tip, 0.25, own:Lerp(Vector3.new(down.X, floor, down.Z), ease(w * 1.3))), chest)
+		if x then
+			up.Transform, low.Transform = x, y
+		end
+	end
+end
+
 -- Somebody else: their place on the ship says how far up they are, and that says where every hand and foot is.
 local function other(char: Model, root: BasePart, kind: string, o: Shown, dt: number): (any, CFrame?)
 	local Client = ships("ShipClient")
@@ -537,16 +644,17 @@ function Rigging.plant(char: Model, root: BasePart, joints: { [string]: any }, d
 		if o.on then
 			o.cross = 0 -- (the hands let go; the arms follow softly)
 		end
+		if o.kind == "board" then o.land = 0 end
 		o.on, o.kind = false, nil
 	end
 	o.w = math.clamp(o.w + (if o.on then dt else -dt) / CFG.Fade, 0, 1)
-	if o.w <= 0 then
+	if o.w <= 0 and not o.land then
 		if not want then
 			shown[char] = nil
 		end
 		return
 	end
-	if o.shape then
+	if o.shape and o.w > 0 then
 		wear(char, root, joints, o.shape, o.tilt, o.w, if o.on then cf else nil)
 		if o.cross < 1 then
 			o.cross = math.min(1, o.cross + dt / CFG.Cross)
@@ -560,6 +668,10 @@ function Rigging.plant(char: Model, root: BasePart, joints: { [string]: any }, d
 		for key, joint in joints do
 			o.was[key] = joint.Transform
 		end
+	end
+	if o.land then
+		o.land = (o.land :: number) + dt
+		if want or (o.land :: number) >= CFG.LandSeconds then o.land = nil else settle(char, root, joints, (o.land :: number) / CFG.LandSeconds) end
 	end
 end
 
@@ -658,6 +770,9 @@ end
 
 -- Once a frame: the ship I stand on, or nil. lens: where the camera is.
 function Rigging.aboard(ship: any, lens: Vector3)
+	if zoom then
+		zooming(math.min(os.clock() - zoomAt, 0.1))
+	end
 	local part = spot
 	if not part or not (ships("ShipSim") and ships("ShipDeck") and ships("ShipConfig") and ships("ShipClient")) then
 		return
