@@ -2,11 +2,11 @@
 -- Run in Edit mode after importing the five Amaria_Sign_*.fbx files. Files each as ServerStorage.AmariaSigns.<wish>; AmariaPlaces sets them up. One that is not whole stays out and is named. Safe to run again.
 local SS, CollectionService = game:GetService("ServerStorage"), game:GetService("CollectionService")
 local SIGNS = {
-	Back = { size = Vector3.new(7.539, 3.709, 2.88), centre = Vector3.new(-0.163, 1.845, 0.001), solid = { { Vector3.new(0, 1.3, 0), Vector3.new(4.4, 2.6, 2.9) }, { Vector3.new(2.9, 0.8, 0), Vector3.new(1.5, 1.6, 1.5) }, { Vector3.new(-3.1, 0.8, 0.1), Vector3.new(1.5, 1.6, 1.5) } }, lights = { { Vector3.new(0, 3.5, 0.1), 13, 0.8, Color3.fromRGB(255, 168, 96) } } },
-	Held = { size = Vector3.new(5.43, 7.135, 1.999), centre = Vector3.new(0.102, 3.567, 1.077), solid = {  }, lights = { { Vector3.new(0, 4.4, -0.2), 17, 1, Color3.fromRGB(255, 190, 120) } }, panel = { Vector3.new(0, 4.62, 1.95), Vector3.new(3.5, 4.2, 0.04), Color3.fromRGB(255, 214, 158) } },
-	Seen = { size = Vector3.new(7.434, 3.743, 6.736), centre = Vector3.new(0.03, 1.859, -1.448), solid = { { Vector3.new(0, 1, 1.2), Vector3.new(1.4, 2, 1.4) }, { Vector3.new(2.88, 0.8, 0.37), Vector3.new(1.5, 1.6, 1.5) }, { Vector3.new(2.25, 0.8, -1.48), Vector3.new(1.5, 1.6, 1.5) }, { Vector3.new(-1.93, 0.8, -1.78), Vector3.new(1.5, 1.6, 1.5) }, { Vector3.new(-2.87, 0.8, 0.16), Vector3.new(1.5, 1.6, 1.5) }, { Vector3.new(0.36, 0.8, -3.99), Vector3.new(1.5, 1.6, 1.5) }, { Vector3.new(2.37, 0.8, -3.88), Vector3.new(1.5, 1.6, 1.5) }, { Vector3.new(-1.55, 0.8, -3.87), Vector3.new(1.5, 1.6, 1.5) } }, lights = { { Vector3.new(0, 3, 0.5), 14, 0.8, Color3.fromRGB(255, 168, 96) } } },
-	Known = { size = Vector3.new(7.236, 4.365, 7.082), centre = Vector3.new(-0.348, 2.173, -1.553), solid = { { Vector3.new(1.3, 2.1, 0.1), Vector3.new(3.9, 4.2, 3.2) }, { Vector3.new(-2.6, 0.5, 0.7), Vector3.new(2.3, 1, 1.4) } }, lights = {  } },
-	Rest = { size = Vector3.new(6.864, 3.118, 7.417), centre = Vector3.new(-0.372, 1.55, -0.001), solid = { { Vector3.new(0, 0.85, 0), Vector3.new(3.9, 1.7, 7.4) }, { Vector3.new(-3.1, 0.85, 2.6), Vector3.new(1.4, 1.7, 1.4) } }, lights = {  }, pillow = { Vector3.new(0, 2, 2.6), Vector3.new(2.6, 0.4, 1.35) } },
+	Back = { size = Vector3.new(8.201, 3.71, 4.794), centre = Vector3.new(0.371, 1.845, -0.959), solid = { { Vector3.new(0, 1.3, 0), Vector3.new(4.4, 2.6, 2.9) }, { Vector3.new(3.55, 0.8, -0.35), Vector3.new(1.5, 1.6, 1.5) }, { Vector3.new(-2.95, 0.8, 0.1), Vector3.new(1.5, 1.6, 1.5) } }, lights = { { Vector3.new(0, 3.5, 0.15), 13, 0.8, Color3.fromRGB(255, 168, 96) } }, flames = { Vector3.new(0, 3.2, 0.15) } },
+	Held = { size = Vector3.new(4.517, 7.155, 5.966), centre = Vector3.new(-0.002, 3.557, -0.909), solid = {  }, lights = { { Vector3.new(0, 4.4, -0.2), 17, 1, Color3.fromRGB(255, 190, 120) } }, panel = { Vector3.new(0, 4.62, 1.95), Vector3.new(3.5, 4.2, 0.04), Color3.fromRGB(255, 214, 158) } },
+	Seen = { size = Vector3.new(7.439, 3.74, 6.735), centre = Vector3.new(0.032, 1.86, -1.448), solid = { { Vector3.new(0, 1, 1.2), Vector3.new(1.4, 2, 1.4) }, { Vector3.new(2.88, 0.8, 0.37), Vector3.new(1.5, 1.6, 1.5) }, { Vector3.new(2.25, 0.8, -1.48), Vector3.new(1.5, 1.6, 1.5) }, { Vector3.new(-1.5, 0.8, -1.11), Vector3.new(1.5, 1.6, 1.5) }, { Vector3.new(-2.87, 0.8, 0.16), Vector3.new(1.5, 1.6, 1.5) }, { Vector3.new(0.36, 0.8, -3.99), Vector3.new(1.5, 1.6, 1.5) }, { Vector3.new(2.37, 0.8, -3.88), Vector3.new(1.5, 1.6, 1.5) }, { Vector3.new(-1.55, 0.8, -3.87), Vector3.new(1.5, 1.6, 1.5) } }, lights = { { Vector3.new(0, 3, 0.5), 14, 0.8, Color3.fromRGB(255, 168, 96) } }, flames = { Vector3.new(0.52, 2.2, 1.05), Vector3.new(-0.52, 2.28, 1.05) } },
+	Known = { size = Vector3.new(7.217, 4.363, 7.604), centre = Vector3.new(-0.349, 2.174, -1.804), solid = { { Vector3.new(1.3, 2.1, 0.1), Vector3.new(3.9, 4.2, 3.2) }, { Vector3.new(-2.6, 0.5, 0.7), Vector3.new(2.3, 1, 1.4) } }, lights = {  } },
+	Rest = { size = Vector3.new(6.912, 3.121, 9.732), centre = Vector3.new(-0.35, 1.55, -1.157), solid = { { Vector3.new(0, 0.85, 0), Vector3.new(3.9, 1.7, 7.4) }, { Vector3.new(-3.1, 0.85, 2.6), Vector3.new(1.4, 1.7, 1.4) } }, lights = {  }, smoke = { Vector3.new(-3.1, 2.06, 2.6) }, pillow = { Vector3.new(0, 2, 2.6), Vector3.new(2.6, 0.4, 1.35) } },
 }
 local log, found, tops = {}, {}, {}
 for _, top in ipairs(workspace:GetChildren()) do
@@ -66,6 +66,22 @@ local function file(name, sign, folder)
 		local light = Instance.new("PointLight")
 		light.Range, light.Brightness, light.Color, light.Shadows = l[2], l[3], l[4], false
 		light.Parent = part("Light", l[1], Vector3.new(0.2, 0.2, 0.2), model)
+	end
+	for _, at in ipairs(sign.flames or {}) do
+		local p = part("Flame", at, Vector3.new(0.12, 0.34, 0.12), model)
+		p.Transparency, p.Material, p.Color = 0, Enum.Material.Neon, Color3.fromRGB(255, 178, 92)
+		local round = Instance.new("SpecialMesh")
+		round.MeshType = Enum.MeshType.Sphere
+		round.Parent = p
+	end
+	for _, at in ipairs(sign.smoke or {}) do -- one candle has only just gone out
+		local wisp = Instance.new("ParticleEmitter")
+		wisp.Texture, wisp.Color = "rbxasset://textures/particles/smoke_main.dds", ColorSequence.new(Color3.fromRGB(150, 156, 166))
+		wisp.Rate, wisp.Lifetime, wisp.Speed, wisp.SpreadAngle = 3, NumberRange.new(2, 2.6), NumberRange.new(0.7, 0.9), Vector2.new(3, 3)
+		wisp.Size = NumberSequence.new(0.1, 0.35)
+		wisp.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.15, 0.72), NumberSequenceKeypoint.new(1, 1) })
+		wisp.LightEmission, wisp.LightInfluence = 0, 1
+		wisp.Parent = part("Smoke", at, Vector3.new(0.05, 0.05, 0.05), model)
 	end
 	if sign.panel then
 		local p = part("Morning", sign.panel[1], sign.panel[2], model)

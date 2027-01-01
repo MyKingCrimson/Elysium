@@ -63,6 +63,22 @@ local function file(name, sign, folder)
 		light.Range, light.Brightness, light.Color, light.Shadows = l[2], l[3], l[4], false
 		light.Parent = part("Light", l[1], Vector3.new(0.2, 0.2, 0.2), model)
 	end
+	for _, at in ipairs(sign.flames or {}) do
+		local p = part("Flame", at, Vector3.new(0.12, 0.34, 0.12), model)
+		p.Transparency, p.Material, p.Color = 0, Enum.Material.Neon, Color3.fromRGB(255, 178, 92)
+		local round = Instance.new("SpecialMesh")
+		round.MeshType = Enum.MeshType.Sphere
+		round.Parent = p
+	end
+	for _, at in ipairs(sign.smoke or {}) do -- one candle has only just gone out
+		local wisp = Instance.new("ParticleEmitter")
+		wisp.Texture, wisp.Color = "rbxasset://textures/particles/smoke_main.dds", ColorSequence.new(Color3.fromRGB(150, 156, 166))
+		wisp.Rate, wisp.Lifetime, wisp.Speed, wisp.SpreadAngle = 3, NumberRange.new(2, 2.6), NumberRange.new(0.7, 0.9), Vector2.new(3, 3)
+		wisp.Size = NumberSequence.new(0.1, 0.35)
+		wisp.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.15, 0.72), NumberSequenceKeypoint.new(1, 1) })
+		wisp.LightEmission, wisp.LightInfluence = 0, 1
+		wisp.Parent = part("Smoke", at, Vector3.new(0.05, 0.05, 0.05), model)
+	end
 	if sign.panel then
 		local p = part("Morning", sign.panel[1], sign.panel[2], model)
 		p.Transparency, p.Material, p.Color = 0, Enum.Material.Neon, sign.panel[3]
