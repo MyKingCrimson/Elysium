@@ -7759,7 +7759,7 @@ local places: { [string]: { Bark } } = {
 
 return { rules = rules, places = places }
 ]=] },
-	{ where = "story", name = "NpcOutfits", known = { 149616048, 296958600, 908993735, 937281174, 1272775172, 1374487949, 1484653613, 1931766191, 2003445088 }, awake = [=[
+	{ where = "story", name = "NpcOutfits", known = { 149616048, 257353250, 908993735, 937281174, 1272775172, 1374487949, 1484653613, 1931766191, 2003445088 }, awake = [=[
 ]=], asleep = [=[
 ]=],
 		text = [=[
@@ -8191,7 +8191,7 @@ local gear: { [string]: { Piece } } = {
 	ma_hod = worn({ { model = "NpcMaCap", part = "Head" }, { model = "NpcMagsHod", part = "UpperTorso" }, { model = "NpcPaverBelt", part = "LowerTorso" } }, both("NpcMaWoolCuff", "LowerArm"), both("NpcMaMitten", "Hand"), both("NpcMaShin", "LowerLeg"), ration, masonShoes),
 	ca_driver = worn({ { model = "NpcCaDriver", part = "UpperTorso" }, { model = "NpcCaDriverHat", part = "Head" }, { model = "NpcCarterBelt", part = "LowerTorso" } }, both("NpcLuMitten", "Hand"), ration, campShoes),
 	ca_load = worn({ { model = "NpcCaLoad", part = "UpperTorso" }, { model = "NpcPaverBelt", part = "LowerTorso" } }, both("NpcLuWoolCuff", "LowerArm"), both("NpcLuGaiterShin", "LowerLeg"), ration, campShoes),
-	ca_run = worn({ { model = "NpcCaRun", part = "UpperTorso" }, { model = "NpcMenderCap", part = "Head" } }, both("NpcLuWoolCuff", "LowerArm"), both("NpcLuShin", "LowerLeg"), ration, campShoes),
+	ca_run = worn({ { model = "NpcCaRun", part = "UpperTorso" }, { model = "NpcMaCap", part = "Head" } }, both("NpcLuWoolCuff", "LowerArm"), both("NpcLuShin", "LowerLeg"), ration, campShoes),
 	-- the golden road: waystations, crew, travellers -----------------------------------------------------------------------
 	-- red collar, the guest book with a ribbon for every priest not back yet
 	hild = worn({ { model = "NpcHild", part = "UpperTorso" }, { model = "NpcHildRobe", part = "LowerTorso", skirt = true } }, shoes),
