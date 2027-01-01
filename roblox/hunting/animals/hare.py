@@ -22,7 +22,7 @@ def coat(m, n, part=None):
     if part: over(np.ones(len(m)), "#efe6d6", .8); return p.C, p.A
     wave = np.sin(x * 9) * .05; back = np.interp(x, (-2.5, -1.4, -.3, .8, 1.5, 2.2), (2.9, 3.1, 3.15, 2.9, 3.0, 3.9))
     over((z - back + .3 + wave) / .4 * (x < 2.6), "#33271c", .5); over(np.clip(-n[:, 2] * 1.6 - .1, 0, 1) * (z > .9) * (z < 3.1) * (x < 1.7), "#f2eadc", .82); over(blob(m, (.5, .6, 1.95), (1.5, .6, .35), 1), "#e3cfae", .4)   # dark back, white belly
-    over((z < .5) * (.6 - z) * 3, "#efe2ca", .4); over(blob(m, (2.45, .5, 3.35), (.4, .4, .3), .8), "#f0e6d4", .6); over((x > 2.9) * (z > 3.5), "#8a6a5c", .75); over(blob(m, (2.45, .42, 3.84), (.3, .3, .2), .5), "#f3ead9", .65)      # cheeks, nose, ring of the eye
+    over((z < .5) * (.6 - z) * 3, "#efe2ca", .4); over(blob(m, (2.45, .5, 3.35), (.4, .4, .3), .8), "#f0e6d4", .6); over(blob(m, (3.12, 0, 3.55), (.2, .24, .16), .9), "#8a6a5c", .75); over(blob(m, (2.45, .42, 3.84), (.3, .3, .2), .5), "#f3ead9", .65)      # cheeks, nose, ring of the eye
     over((z > 5.75) * 1., "#15100c", .95); over((z > 4.3) * (z <= 5.75) * (n[:, 0] > .3), "#c9a68c", .6); over((x < -2.5) * (z > 2.1) * 1., "#f6f0e4", .95); over((x < -2.45) * (n[:, 0] > .1) * (z > 2.45), "#17110d", .95)                  # ears, scut
     return p.C, p.A
 def extras(b, near, V, F, W):

@@ -6,7 +6,7 @@ H = ' -- [ElysiumHunt]'
 REQ = 'local HUNT = require(script.Parent:WaitForChild("HuntService"))' + H + '\n'
 CFG = 'require(game:GetService("ReplicatedStorage"):WaitForChild("Hunting"):WaitForChild("%s"))'
 NEW = [('ReplicatedStorage.Hunting', 'Folder', None)] + [(RS + 'Hunting.' + m, 'ModuleScript', 'roblox/hunting/%s/%s.lua' % (d, m)) for d, m in
-       [('shared', 'HuntConfig'), ('shared', 'HuntRules'), ('shared', 'BeastMotion'), ('animals', 'DeerRig'), ('animals', 'BoarRig'), ('animals', 'WolfRig'), ('client', 'HuntJuice'), ('client', 'HuntView'), ('client', 'HuntHud'), ('client', 'BeastView')]] + [
+       [('shared', 'HuntConfig'), ('shared', 'HuntRules'), ('shared', 'BeastMotion'), ('animals', 'DeerRig'), ('animals', 'BoarRig'), ('animals', 'WolfRig'), ('animals', 'HareRig'), ('client', 'HuntJuice'), ('client', 'HuntView'), ('client', 'HuntHud'), ('client', 'BeastView')]] + [
     (SSS + 'HuntService', 'ModuleScript', 'roblox/hunting/server/HuntService.lua'),
     (SPS + 'HuntClient', 'LocalScript', 'roblox/hunting/client/HuntClient.client.lua')]
 NEW = [n for n in NEW if n[2]]

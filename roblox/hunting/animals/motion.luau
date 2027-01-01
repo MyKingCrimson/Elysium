@@ -1,7 +1,7 @@
 -- offline: what the deer does, as numbers. ARGS: nothing. Prints JSON poses for look.py, checks go to lines starting with "#"
 local function run(name)
 	name = name or "Deer"
-	local Rig = require({ __mod = name .. "Rig" }) local B = require({ __mod = "BeastMotion" })
+	local Rig = require({ __mod = name .. "Rig" }) local B = require({ __mod = if name == "Grouse" then "BirdMotion" else "BeastMotion" })
 	local st = B.new(Rig.Parts, name, 3)
 	return st, B, Rig
 end
@@ -29,7 +29,7 @@ local function go(st, B, plan, shots, yaw)
 		z -= p[2] * dt
 		local _, lift = B.update(st, dt, { at = CFrame.new(0, 0, z), speed = p[2], mood = mood, since = t - from, look = Vector3.new(14, 4.5, -18), dead = p[4] and t - p[4] or nil, angry = p[5], blow = p[6] and t >= p[6] and t - p[6] < p[8] + 0.3 and t - p[6] or nil, hit = p[7], over = p[8], warn = p[9] })
 		for n, f in st.feet do
-			if not f.air and not p[4] then
+			if f.stand and not f.air and not p[4] then
 				local hoof = CFrame.new(0, 0, z) * lift * st.rig.world[f.chain[4]]
 				local w = hoof.Position
 				if stands[n] and (stands[n].s - f.stand).Magnitude < 1e-6 then local d = (w - stands[n].w).Magnitude if d > slip and t > 1.2 then slip, SL = d, n .. string.format(" %.2f", t) end else stands[n] = { s = f.stand, w = w } end

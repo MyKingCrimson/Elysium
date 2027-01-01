@@ -32,7 +32,7 @@ M.Kinds = {
 		},
 		graze = { -52, -22, 44 }, bow = 12, reach = 0.1, sink = 0.2, apart = 0.25,
 		high = { 16, 12, -12 }, walk = { -6, -4, 6 }, run = { -26, -14, 26 },
-		runs = { 24, 16 }, hop = { 0.3, 2 }, eye = 3.2, flat = 0.7, drop = 0.5, fold = 0.24, lies = -20, long = 0.8, flag = -30,
+		runs = { 24, 16 }, hop = { 0.3, 2 }, eye = 3.2, flat = 0.78, rests = -0.1, knee = 0.75, drop = 0.5, float = 0.85, fold = 0.2, lies = -20, long = 0.8, flag = -30,
 		ears = { 30, 44, 0.35 }, -- laid back at ease, further in flight, how far they turn
 	},
 	Boar = {
@@ -203,7 +203,7 @@ function M.update(st: State, dt: number, input: any): ({ [string]: CFrame }, CFr
 	local bound = MM.smooth((v - (K.hop or K.runs)[1]) / (K.hop or K.runs)[2])
 	local breath = sin(st.t * (1.7 + 5 * run)) * (1 - 0.75 * still)
 	local lean = S(rig, "lean", if v < 1 and not alarm then (MM.chance(math.floor(st.t / 5) + st.seed) - 0.5) * 2 else 0, 1.4, dt) * (1 - going)
-	local high2 = if bound > 0 then (sin(phase - 1.5) + 0.35) * bounce * bound else 0
+	local high2 = if bound > 0 then (sin(phase - 1.5) + (K.float or 0.35)) * bounce * bound else 0
 	local low = -bounce * cos(phase * 2) * going * (1 - bound) + high2 - K.sink * down * (1 - going)
 	if A then low -= A.sink * wrath * (1 - thrust) + blow.sink * wind - blow.rise * air + 0.1 * land end
 	local tilt = (sin(phase - 0.35) * pitch * bound - sin(phase * 2) * pitch * (1 - bound) * 0.6) * going
@@ -277,7 +277,7 @@ function M.update(st: State, dt: number, input: any): ({ [string]: CFrame }, CFr
 		local own = (MM.chance(math.floor(st.t / 0.9 + s) * 1.3 + s * 5 + st.seed) - 0.5) * 50 * (1 - ears) * (1 - run)
 		local flick = now_(st, 2.6, 0.16, s) * 42 * calm
 		local a = S(rig, "ear" .. n, own, 12, dt)
-		RIG.place(rig, "Ear" .. n, ANG(rad((if K.ears then K.ears[1] * (1 - ears) * (1 - run) + K.ears[2] * run else 38 * run + 16 * ears) + (if A then A.ears * wrath else 0)), rad(s * (-34 * ears + a + flick + 46 * run) * (if K.ears then K.ears[3] else 1)), rad(s * (-14 * ears + 22 * run + 20 * rest + 9 * eats))))
+		RIG.place(rig, "Ear" .. n, ANG(rad((if K.ears then K.ears[1] * (1 - ears) * (1 - run) + K.ears[2] * run + 62 * rest else 38 * run + 16 * ears) + (if A then A.ears * wrath else 0)), rad(s * (-34 * ears + a + flick + 46 * run) * (if K.ears then K.ears[3] else 1)), rad(s * (-14 * ears + 22 * run + (if K.ears then -4 else 20) * rest + 9 * eats))))
 	end
 	local flag = S(rig, "flag", if run > 0.3 or (alarm and since > 0.3) then 1 else 0, 9, dt)
 	local wag = now_(st, 2.1, 0.5, 9) * sin(st.t * 24) * 26 * calm * (1 - going)
@@ -317,11 +317,12 @@ function M.update(st: State, dt: number, input: any): ({ [string]: CFrame }, CFr
 		local lag = math.atan2((foot - root).Z, root.Y - foot.Y) -- how far the leg leans back
 		-- the lower leg trails as the hoof comes up: in front it folds under the knee, behind it swings through late
 		local a = if f.front then -lag * 0.9 - rad(80) * f.fold * (0.6 + 0.4 * run) else -lag * 0.8 - rad(30) * f.early
+		if K.hop and not f.front then a = math.min(a, math.max(0, f.pos.Y - at.Y) / f.shank.Magnitude * 0.9) end -- a long hind foot: its heel stays above the ground
 		local way = ANG(a, 0, 0)
 		if dead > 0 then -- the legs let go of the ground and lie with the body
 			local k = MM.between(dead, 0.16, 0.8)
 			local up = if name:sub(2, 2) == "L" then 1 else -1
-			local lying = body * (f.home + (V3(-up * 0.12, 0.35 + 0.2 * up, (if f.front then 0.75 else -0.45) + 0.35 * up) * K.long + V3(if up < 0 then -f.home.X * 1.25 else 0, f.up, 0)))
+			local lying = body * (f.home + (V3(-up * 0.12, 0.35 + 0.2 * up, (if f.front then 0.75 else K.rests or -0.45) + 0.35 * up) * K.long + V3(if up < 0 then -f.home.X * 1.25 else 0, f.up, 0)))
 			foot = foot:Lerp(lying, k)
 			way = way:Lerp(body.Rotation * ANG(rad(if f.front then 34 else -4), 0, 0), k)
 		end
@@ -340,7 +341,7 @@ function M.update(st: State, dt: number, input: any): ({ [string]: CFrame }, CFr
 		rig.offsets[top], rig.seated[top] = seat + glide, CF(seat + glide)
 		root = held * (seat + glide)
 		hock = root + unit * math.min(len - glide.Magnitude, far)
-		RIG.hold(rig, { top, mid, can }, 1, 2, 3, hock, way, 0, if f.front then ELBOW else KNEE)
+		RIG.hold(rig, { top, mid, can }, 1, 2, 3, hock, way, if dead > 0 and name == "HL" then (K.knee or 0) * MM.between(dead, 0.16, 0.8) else 0, if f.front then ELBOW else KNEE)
 		rig.pose[top] = CF(glide) * rig.pose[top]
 		RIG.stand(rig, hoof, if dead > 0 then way * ANG(rad(-26) * rest, 0, 0) else ANG(a * f.fold - rad(38) * f.early, 0, 0))
 	end
