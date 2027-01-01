@@ -1,6 +1,6 @@
 --!strict
 -- Purpose: draws what OilLook and OilSheet have chosen: the film of oil on the water, upright flame pictures, far glows, one mesh of burning strokes, sparks, low flames on the film, a few lamps. Makes everything once, then only moves it.
--- Dependencies: OilConfig, OilField, OilLook, OilSheet, QualityService, ElysiumTheme, Sea, SeaRender and SeaMesh (each used when there). Client only.
+-- Dependencies: OilConfig, OilField, OilLook, OilSheet, OilWater, QualityService, ElysiumTheme, Sea, SeaRender and SeaMesh (each used when there). Client only.
 -- Public: start(), stop(), stats().
 
 local AssetService = game:GetService("AssetService")
@@ -13,6 +13,7 @@ local Config = require(here:WaitForChild("OilConfig")) :: any
 local OilField = require(here:WaitForChild("OilField")) :: any
 local OilLook = require(here:WaitForChild("OilLook")) :: any
 local OilSheet = require(here:WaitForChild("OilSheet")) :: any
+local OilWater = require(here:WaitForChild("OilWater")) :: any
 local Quality = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
 local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
 local LOOK, SHEETS, NET = Config.Look, Config.Sheets, Config.Net
@@ -36,7 +37,8 @@ local embers: { { at: Attachment, throw: ParticleEmitter, key: number, half: num
 local look: any, flames: { Flame }, flares: { Flame }, lamps: { { at: Attachment, light: PointLight } } = nil, {}, {}, {}
 local mesh: EditableMesh?, meshPart: MeshPart?, verts, spots = nil, nil, {} :: { number }, {} :: { Vector3 }
 local Sea: any, SeaRender: any, Ships: any = nil, nil, nil
-local whirls: { any } = {}
+-- the seas, the one the eye is at (its number), and the oil that lies on it: fires on another sea are neither seen nor worked out
+local waters: any, on, mine: { [number]: any } = OilWater.new(nil, nil), 1, {}
 local links: { RBXScriptConnection } = {}
 local beat: RBXScriptConnection? = nil
 local clock = 0
@@ -45,12 +47,7 @@ local hulls: { number } = {}
 local eyeX, eyeY, eyeZ = 0, 0, 0
 
 local function whirlAt(x: number, z: number): any
-	for _, w in whirls do
-		if (x - w.x) ^ 2 + (z - w.z) ^ 2 < w.reach ^ 2 then
-			return w
-		end
-	end
-	return nil
+	return waters:whirl(on, x, z)
 end
 
 -- The drawn water where it is drawn finely, else the sum behind it.
@@ -378,7 +375,7 @@ local function drawStrokes(eye: Vector3)
 	if not m or not part then
 		return
 	end
-	local home = Vector3.new(eye.X, 0, eye.Z)
+	local home = Vector3.new(eye.X, if on == 1 then 0 else height(eye.X, eye.Z), eye.Z) -- the seas below lie thousands of studs under nought
 	for i, s in look.marks do
 		local n = i * 8 - 7
 		if s.open > 0 then
@@ -423,7 +420,7 @@ local function drawFilms()
 			f.part.Parent = folder
 		end
 		local mid = slot.at[1]
-		local home = Vector3.new(mid.X, 0, mid.Z)
+		local home = Vector3.new(mid.X, if on == 1 then 0 else mid.Y, mid.Z)
 		for k = 1, sheet.count do
 			f.spots[k] = slot.at[k] - home
 			local c = slot.tone[k]
@@ -528,10 +525,16 @@ local function step(dt: number)
 	local cf, focus, screen = camera.CFrame, camera.Focus.Position, camera.ViewportSize
 	local at, way = cf.Position, Vector3.new(cf.LookVector.X, 0, cf.LookVector.Z)
 	way = if way.Magnitude > 0.01 then way.Unit else Vector3.zAxis
+	on = waters:index(at.Y)
+	Sea = waters:of(on)
+	table.clear(mine)
 	local alive = false
 	for id, p in patches do
 		if OilField.left(p, clock) > 0 then
 			alive = true
+			if p.water == on then
+				mine[id] = p
+			end
 		else
 			patches[id] = nil
 		end
@@ -540,7 +543,7 @@ local function step(dt: number)
 		x = at.X, y = at.Y, z = at.Z, fx = focus.X, fy = focus.Y, fz = focus.Z, lx = way.X, lz = way.Z, ly = cf.LookVector.Y, lh = math.sqrt(math.max(1 - cf.LookVector.Y ^ 2, 0)),
 		tan = math.tan(math.rad(camera.FieldOfView / 2)), wide = screen.X / math.max(screen.Y, 1), hulls = hullsNow(),
 	}
-	look:step(math.min(dt, 0.1), clock, patches, view, height, whirlAt)
+	look:step(math.min(dt, 0.1), clock, mine, view, height, whirlAt)
 	sheet:step(math.min(dt, 0.1), clock, look.rows, view, height, look.shine, Sea)
 	eyeX, eyeY, eyeZ = at.X, at.Y, at.Z
 	drawFilms()
@@ -586,14 +589,9 @@ function OilView.start()
 		return
 	end
 	local config = ReplicatedStorage:FindFirstChild("SeaConfig")
-	if config then
-		local water = require(config) :: any
-		for _, w in if water.SunlessOurs and water.Whirls then water.Whirls else {} do -- a whirlpool that is not in the sea carries nothing
-			table.insert(whirls, w)
-		end
-	end
 	local sea = ReplicatedStorage:FindFirstChild("Sea")
-	Sea = sea and require(sea) :: any
+	waters = OilWater.new(sea and require(sea), config and require(config))
+	Sea = waters:of(1)
 	local render = Players.LocalPlayer:WaitForChild("PlayerScripts"):FindFirstChild("SeaRender", true)
 	SeaRender = render and require(render) :: any
 	local ships = ReplicatedStorage:FindFirstChild("Ships")

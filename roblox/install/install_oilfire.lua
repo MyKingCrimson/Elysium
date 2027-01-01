@@ -349,16 +349,16 @@ function OilField.feed(p: Patch, casks: number, t: number)
 	p.goal = clamp((left / P.Burn) ^ P.Grow, max(size, 1), P.MostSize)
 end
 
-function OilField.new(id: number, owner: number, x: number, z: number, hx: number, hz: number, casks: number, t: number): Patch
+function OilField.new(id: number, owner: number, x: number, z: number, hx: number, hz: number, casks: number, t: number, water: number?): Patch
 	return {
-		id = id, owner = owner, x = x, z = z, born = t, hx = hx, hz = hz,
+		water = water or 1, id = id, owner = owner, x = x, z = z, born = t, hx = hx, hz = hz,
 		fed = t, left0 = min(P.Burn * casks, P.MostBurn), was = P.From, goal = clamp(casks ^ P.Grow, 1, P.MostSize),
 	}
 end
 
 -- One short text per patch goes to the screens, once when it bursts and once whenever it is fed.
 function OilField.pack(p: Patch): string
-	return string.format("%d,%.1f,%.1f,%.2f,%.2f,%.2f,%.2f,%.1f,%.2f,%.2f", p.owner, p.x, p.z, p.born, p.hx, p.hz, p.fed - p.born, p.left0, p.was, p.goal)
+	return string.format("%d,%.1f,%.1f,%.2f,%.2f,%.2f,%.2f,%.1f,%.2f,%.2f,%d", p.owner, p.x, p.z, p.born, p.hx, p.hz, p.fed - p.born, p.left0, p.was, p.goal, p.water)
 end
 
 function OilField.read(id: number, text: string): Patch?
@@ -370,10 +370,10 @@ function OilField.read(id: number, text: string): Patch?
 		end
 		table.insert(v, n)
 	end
-	if #v ~= 10 then
+	if #v ~= 11 then
 		return nil
 	end
-	return { id = id, owner = v[1], x = v[2], z = v[3], born = v[4], hx = v[5], hz = v[6], fed = v[4] + v[7], left0 = v[8], was = v[9], goal = v[10] }
+	return { id = id, owner = v[1], x = v[2], z = v[3], born = v[4], hx = v[5], hz = v[6], fed = v[4] + v[7], left0 = v[8], was = v[9], goal = v[10], water = v[11] }
 end
 
 return OilField
@@ -382,14 +382,14 @@ table.insert(NEW, { path = 'ReplicatedStorage.OilFire.OilStore', class = 'Module
 --!strict
 -- Purpose: the server's list of burning patches: takes a spill, feeds, merges, keeps every limit, forgets what has burnt out. No engine calls, so it is tested offline.
 -- Dependencies: OilConfig, OilField.
--- Public: new(whirlAt, changed) -> store; store:spill(x, z, casks, owner, hx, hz, t) -> id?, why; store:heat(x, z, t), store:hull(points, t) -> share, x, z; store:sweep(t), store.list, store.count.
+-- Public: new(whirlAt, changed) -> store; store:spill(x, z, casks, owner, hx, hz, t, water?) -> id?, why; store:heat(x, z, t, water?), store:hull(points, t, water?) -> share, x, z; store:sweep(t), store.list, store.count.
 
 local Config = require(script and script.Parent:WaitForChild("OilConfig") or "./OilConfig") :: any
 local OilField = require(script and script.Parent:WaitForChild("OilField") or "./OilField") :: any
 local LIMITS, PATCH = Config.Limits, Config.Patch
 
 type Patch = any
-type WhirlAt = (x: number, z: number) -> any
+type WhirlAt = (x: number, z: number, water: number) -> any
 
 local OilStore = {}
 OilStore.__index = OilStore
@@ -404,7 +404,7 @@ local function finite(n: any): boolean
 end
 
 function OilStore.whirl(self: any, p: Patch): any
-	return self.whirlAt(p.x, p.z)
+	return self.whirlAt(p.x, p.z, p.water)
 end
 
 -- The pools as they lie at t; worked out once per moment, however many ask.
@@ -472,6 +472,9 @@ local function closeUp(self: any, t: number, test: (Patch) -> boolean)
 		local cp = self:pools(p, t)
 		for j = i + 1, #some do
 			local cq = self:pools(some[j], t)
+			if p.water ~= some[j].water then
+				continue
+			end
 			local d = (cp.x - cq.x) ^ 2 + (cp.z - cq.z) ^ 2
 			if OilField.left(p, t) + OilField.left(some[j], t) > PATCH.MostBurn then
 				d += LIMITS.Half ^ 2 -- together they would hold more than one patch may: only when no other pair is left
@@ -500,7 +503,8 @@ function OilStore.sweep(self: any, t: number)
 	end
 end
 
-function OilStore.spill(self: any, x: number, z: number, casks: number, owner: number, hx: number, hz: number, t: number): (number?, string?)
+function OilStore.spill(self: any, x: number, z: number, casks: number, owner: number, hx: number, hz: number, t: number, water: number?): (number?, string?)
+	local on = water or 1
 	if not (finite(x) and finite(z) and finite(casks) and finite(hx) and finite(hz)) or casks <= 0 then
 		return nil, "bad place or amount"
 	end
@@ -514,7 +518,7 @@ function OilStore.spill(self: any, x: number, z: number, casks: number, owner: n
 	self:sweep(t)
 	for _, p in self.list do
 		local c = self:pools(p, t)
-		if (c.x - x) ^ 2 + (c.z - z) ^ 2 < LIMITS.Merge ^ 2 then
+		if p.water == on and (c.x - x) ^ 2 + (c.z - z) ^ 2 < LIMITS.Merge ^ 2 then
 			feed(self, p, casks, t)
 			return p.id
 		end
@@ -525,7 +529,7 @@ function OilStore.spill(self: any, x: number, z: number, casks: number, owner: n
 		if owner ~= 0 and p.owner == owner then
 			mine += 1
 		end
-		if (c.x - x) ^ 2 + (c.z - z) ^ 2 < LIMITS.NearReach ^ 2 then
+		if p.water == on and (c.x - x) ^ 2 + (c.z - z) ^ 2 < LIMITS.NearReach ^ 2 then
 			near += 1
 		end
 	end
@@ -536,7 +540,7 @@ function OilStore.spill(self: any, x: number, z: number, casks: number, owner: n
 	elseif near >= LIMITS.Near then
 		closeUp(self, t, function(p)
 			local c = self:pools(p, t)
-			return (c.x - x) ^ 2 + (c.z - z) ^ 2 < LIMITS.NearReach ^ 2
+			return p.water == on and (c.x - x) ^ 2 + (c.z - z) ^ 2 < LIMITS.NearReach ^ 2
 		end)
 	elseif self.count >= LIMITS.World then
 		closeUp(self, t, function()
@@ -550,7 +554,7 @@ function OilStore.spill(self: any, x: number, z: number, casks: number, owner: n
 		hx, hz = 0, 0
 	end
 	self.nextId += 1
-	local p = OilField.new(self.nextId, owner, x, z, hx, hz, casks, t)
+	local p = OilField.new(self.nextId, owner, x, z, hx, hz, casks, t, on)
 	self.list[p.id] = p
 	self.count += 1
 	self.changed(p.id, p)
@@ -558,9 +562,12 @@ function OilStore.spill(self: any, x: number, z: number, casks: number, owner: n
 end
 
 -- 0 to 1: how hard it burns at a place.
-function OilStore.heat(self: any, x: number, z: number, t: number): number
-	local most = 0
+function OilStore.heat(self: any, x: number, z: number, t: number, water: number?): number
+	local most, on = 0, water or 1
 	for _, p in self.list do
+		if p.water ~= on then
+			continue
+		end
 		local c = self:pools(p, t)
 		if (c.x - x) ^ 2 + (c.z - z) ^ 2 < c.far * c.far then
 			most = math.max(most, OilField.heat(p, x, z, t, self:whirl(p)))
@@ -570,10 +577,10 @@ function OilStore.heat(self: any, x: number, z: number, t: number): number
 end
 
 -- How much of a hull stands in fire: points = x1, z1, x2, z2, ... Returns the mean heat and the place where it burns most.
-function OilStore.hull(self: any, points: { number }, t: number): (number, number, number)
+function OilStore.hull(self: any, points: { number }, t: number, water: number?): (number, number, number)
 	local sum, most, mx, mz = 0, 0, points[1], points[2]
 	for i = 1, #points, 2 do
-		local h = self:heat(points[i], points[i + 1], t)
+		local h = self:heat(points[i], points[i + 1], t, water)
 		sum += h
 		if h > most then
 			most, mx, mz = h, points[i], points[i + 1]
@@ -1417,7 +1424,7 @@ local FIREEDGE = LOOK.SheetFire
 
 -- r, g, b each: dark = oil no fire has reached; first = the blue lip of the front; young = just caught; hot = the pale rim and the fresh heart; oil = the burning film; low = the last of it.
 export type Tones = { dark: vector, sheen: vector, lantern: vector, first: vector, young: vector, hot: vector, oil: vector, low: vector }
-export type Slot = { key: number, on: number, want: boolean, open: boolean, fresh: boolean, row: any, place: any, ready: number, last: number, gap: number, goal: number, done: number, wu: number, wv: number, far: number, at: { vector }, from: { vector }, to: { vector }, pend: { vector }, tone: { vector }, tone0: { vector }, tone1: { vector }, tone2: { vector }, uv: { vector }, uv2: { vector }, heat: { number }, heat2: { number } }
+export type Slot = { key: number, on: number, want: boolean, open: boolean, fresh: boolean, row: any, place: any, sea: any, ready: number, last: number, gap: number, goal: number, done: number, wu: number, wv: number, far: number, at: { vector }, from: { vector }, to: { vector }, pend: { vector }, tone: { vector }, tone0: { vector }, tone1: { vector }, tone2: { vector }, uv: { vector }, uv2: { vector }, heat: { number }, heat2: { number } }
 
 local OilSheet = {}
 OilSheet.__index = OilSheet
@@ -1445,7 +1452,7 @@ function OilSheet.new(level: number, tones: Tones): any
 		local function list(): any
 			return table.create(count, vector.zero)
 		end
-		slots[i] = { key = 0, on = 0, want = false, open = false, fresh = true, row = nil, place = nil, ready = 0, last = -1, gap = 1, goal = 0, done = 0, wu = 0, wv = 0, far = 0, at = list(), from = list(), to = list(), pend = list(), tone = list(), tone0 = list(), tone1 = list(), tone2 = list(), uv = list(), uv2 = list(), heat = table.create(count, 0), heat2 = table.create(count, 0) }
+		slots[i] = { key = 0, on = 0, want = false, open = false, fresh = true, row = nil, place = nil, sea = nil, ready = 0, last = -1, gap = 1, goal = 0, done = 0, wu = 0, wv = 0, far = 0, at = list(), from = list(), to = list(), pend = list(), tone = list(), tone0 = list(), tone1 = list(), tone2 = list(), uv = list(), uv2 = list(), heat = table.create(count, 0), heat2 = table.create(count, 0) }
 	end
 	-- corner 1 is the middle, then ring by ring
 	local faces = {}
@@ -1481,7 +1488,7 @@ local function corner(self: any, slot: Slot, i: number, row: any, u: number, v: 
 	if slot.place then
 		-- it goes up, down and to and fro with the very water it lies on, as the drawn sea does
 		local ox, oz
-		y, ox, oz = sea.ride(slot.place, x, z, t)
+		y, ox, oz = slot.sea.ride(slot.place, x, z, t)
 		x, z = x + ox, z + oz
 	else
 		y = height(x, z, ahead)
@@ -1554,6 +1561,7 @@ end
 -- What the sea knows of this stretch of coast is asked once for a whole sheet. Near the shore it changes from corner to corner, so there each asks for itself.
 local function begin(slot: Slot, sea: any)
 	slot.done = 0
+	slot.sea = sea -- a place belongs to the sea that made it, and the eye may change seas
 	slot.place = if sea and sea.ride then sea.place(slot.row.x, slot.row.z) else nil
 	local place = slot.place
 	if place and (place.shore < LOOK.SheetOpen or (place.great > 0 and place.shore < LOOK.SheetGreat)) then
@@ -1701,10 +1709,49 @@ end
 
 return OilSheet
 ]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.OilFire.OilWater', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: which sea a patch of oil lies on: the upper one, or one of those under the continent, and which whirlpool carries it there.
+-- Dependencies: none of its own; it is handed the Sea module and, for a sea that knows no others, SeaConfig.
+-- Public: new(Sea?, SeaConfig?) -> waters; waters:index(y?) -> 1 (upper), 2, 3; waters:of(index) -> sea?; waters:whirl(index, x, z) -> whirl?
+
+local OilWater = {}
+OilWater.__index = OilWater
+
+function OilWater.new(sea: any, config: any): any
+	local list, old = { sea }, nil
+	if sea and sea.at then
+		-- the order is the number a patch carries over the network
+		for _, below in { sea.under or false, sea.core or false } do
+			if below then
+				table.insert(list, below)
+			end
+		end
+	elseif config and config.SunlessOurs and config.Whirls then
+		old = config.Whirls.upper -- a whirlpool that is not in the sea carries nothing
+	end
+	return setmetatable({ list = list, many = #list > 1, old = old }, OilWater)
+end
+
+function OilWater.index(self: any, y: number?): number
+	return if y and self.many then table.find(self.list, self.list[1].at(y)) or 1 else 1
+end
+
+function OilWater.of(self: any, index: number): any
+	return self.list[index] or self.list[1]
+end
+
+function OilWater.whirl(self: any, index: number, x: number, z: number): any
+	local w = if self.many then self:of(index).whirlpool else self.old
+	return if w and (x - w.x) ^ 2 + (z - w.z) ^ 2 < w.reach ^ 2 then w else nil
+end
+
+return OilWater
+]=] })
 table.insert(NEW, { path = 'ReplicatedStorage.OilFire.OilView', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: draws what OilLook and OilSheet have chosen: the film of oil on the water, upright flame pictures, far glows, one mesh of burning strokes, sparks, low flames on the film, a few lamps. Makes everything once, then only moves it.
--- Dependencies: OilConfig, OilField, OilLook, OilSheet, QualityService, ElysiumTheme, Sea, SeaRender and SeaMesh (each used when there). Client only.
+-- Dependencies: OilConfig, OilField, OilLook, OilSheet, OilWater, QualityService, ElysiumTheme, Sea, SeaRender and SeaMesh (each used when there). Client only.
 -- Public: start(), stop(), stats().
 
 local AssetService = game:GetService("AssetService")
@@ -1717,6 +1764,7 @@ local Config = require(here:WaitForChild("OilConfig")) :: any
 local OilField = require(here:WaitForChild("OilField")) :: any
 local OilLook = require(here:WaitForChild("OilLook")) :: any
 local OilSheet = require(here:WaitForChild("OilSheet")) :: any
+local OilWater = require(here:WaitForChild("OilWater")) :: any
 local Quality = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
 local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
 local LOOK, SHEETS, NET = Config.Look, Config.Sheets, Config.Net
@@ -1740,7 +1788,8 @@ local embers: { { at: Attachment, throw: ParticleEmitter, key: number, half: num
 local look: any, flames: { Flame }, flares: { Flame }, lamps: { { at: Attachment, light: PointLight } } = nil, {}, {}, {}
 local mesh: EditableMesh?, meshPart: MeshPart?, verts, spots = nil, nil, {} :: { number }, {} :: { Vector3 }
 local Sea: any, SeaRender: any, Ships: any = nil, nil, nil
-local whirls: { any } = {}
+-- the seas, the one the eye is at (its number), and the oil that lies on it: fires on another sea are neither seen nor worked out
+local waters: any, on, mine: { [number]: any } = OilWater.new(nil, nil), 1, {}
 local links: { RBXScriptConnection } = {}
 local beat: RBXScriptConnection? = nil
 local clock = 0
@@ -1749,12 +1798,7 @@ local hulls: { number } = {}
 local eyeX, eyeY, eyeZ = 0, 0, 0
 
 local function whirlAt(x: number, z: number): any
-	for _, w in whirls do
-		if (x - w.x) ^ 2 + (z - w.z) ^ 2 < w.reach ^ 2 then
-			return w
-		end
-	end
-	return nil
+	return waters:whirl(on, x, z)
 end
 
 -- The drawn water where it is drawn finely, else the sum behind it.
@@ -2082,7 +2126,7 @@ local function drawStrokes(eye: Vector3)
 	if not m or not part then
 		return
 	end
-	local home = Vector3.new(eye.X, 0, eye.Z)
+	local home = Vector3.new(eye.X, if on == 1 then 0 else height(eye.X, eye.Z), eye.Z) -- the seas below lie thousands of studs under nought
 	for i, s in look.marks do
 		local n = i * 8 - 7
 		if s.open > 0 then
@@ -2127,7 +2171,7 @@ local function drawFilms()
 			f.part.Parent = folder
 		end
 		local mid = slot.at[1]
-		local home = Vector3.new(mid.X, 0, mid.Z)
+		local home = Vector3.new(mid.X, if on == 1 then 0 else mid.Y, mid.Z)
 		for k = 1, sheet.count do
 			f.spots[k] = slot.at[k] - home
 			local c = slot.tone[k]
@@ -2232,10 +2276,16 @@ local function step(dt: number)
 	local cf, focus, screen = camera.CFrame, camera.Focus.Position, camera.ViewportSize
 	local at, way = cf.Position, Vector3.new(cf.LookVector.X, 0, cf.LookVector.Z)
 	way = if way.Magnitude > 0.01 then way.Unit else Vector3.zAxis
+	on = waters:index(at.Y)
+	Sea = waters:of(on)
+	table.clear(mine)
 	local alive = false
 	for id, p in patches do
 		if OilField.left(p, clock) > 0 then
 			alive = true
+			if p.water == on then
+				mine[id] = p
+			end
 		else
 			patches[id] = nil
 		end
@@ -2244,7 +2294,7 @@ local function step(dt: number)
 		x = at.X, y = at.Y, z = at.Z, fx = focus.X, fy = focus.Y, fz = focus.Z, lx = way.X, lz = way.Z, ly = cf.LookVector.Y, lh = math.sqrt(math.max(1 - cf.LookVector.Y ^ 2, 0)),
 		tan = math.tan(math.rad(camera.FieldOfView / 2)), wide = screen.X / math.max(screen.Y, 1), hulls = hullsNow(),
 	}
-	look:step(math.min(dt, 0.1), clock, patches, view, height, whirlAt)
+	look:step(math.min(dt, 0.1), clock, mine, view, height, whirlAt)
 	sheet:step(math.min(dt, 0.1), clock, look.rows, view, height, look.shine, Sea)
 	eyeX, eyeY, eyeZ = at.X, at.Y, at.Z
 	drawFilms()
@@ -2290,14 +2340,9 @@ function OilView.start()
 		return
 	end
 	local config = ReplicatedStorage:FindFirstChild("SeaConfig")
-	if config then
-		local water = require(config) :: any
-		for _, w in if water.SunlessOurs and water.Whirls then water.Whirls else {} do -- a whirlpool that is not in the sea carries nothing
-			table.insert(whirls, w)
-		end
-	end
 	local sea = ReplicatedStorage:FindFirstChild("Sea")
-	Sea = sea and require(sea) :: any
+	waters = OilWater.new(sea and require(sea), config and require(config))
+	Sea = waters:of(1)
 	local render = Players.LocalPlayer:WaitForChild("PlayerScripts"):FindFirstChild("SeaRender", true)
 	SeaRender = render and require(render) :: any
 	local ships = ReplicatedStorage:FindFirstChild("Ships")
@@ -2339,8 +2384,8 @@ return OilView
 table.insert(NEW, { path = 'ServerScriptService.OilService', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: burning oil on the server: takes the casks ships drop, tells every screen once, burns swimmers and tells the ships which hull stands in fire.
--- Dependencies: OilStore, OilField, OilConfig, Sea + SeaConfig (whirlpool, water height), ShipService (required late, only for the hulls).
--- Public: start(), spill(x, z, casks, shipId?, dirX?, dirZ?) -> id?, why; heat(x, z) -> 0..1; count(); clear(); events Touched(shipId, share, x, z) twice a second, Spilled(x, z, seconds).
+-- Dependencies: OilStore, OilField, OilWater, OilConfig, Sea + SeaConfig (whirlpool, water height), ShipService (required late, only for the hulls).
+-- Public: start(), spill(x, z, casks, shipId?, dirX?, dirZ?, y?) -> id?, why; heat(x, z, y?) -> 0..1 (y tells which of the seas, without it the upper one); count(); clear(); events Touched(shipId, share, x, z) twice a second, Spilled(x, z, seconds).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -2351,6 +2396,7 @@ local modules = ReplicatedStorage:WaitForChild("OilFire") :: any
 local Config = require(modules:WaitForChild("OilConfig")) :: any
 local OilField = require(modules:WaitForChild("OilField")) :: any
 local OilStore = require(modules:WaitForChild("OilStore")) :: any
+local OilWater = require(modules:WaitForChild("OilWater")) :: any
 local HARM, NET = Config.Harm, Config.Net
 
 local OilService = {}
@@ -2360,7 +2406,7 @@ OilService.Spilled = spilled.Event
 
 local folder: Folder
 local store: any
-local Sea: any, whirls: { any } = nil, {}
+local waters: any = OilWater.new(nil, nil)
 local Ships: any = nil
 local started = false
 
@@ -2369,13 +2415,8 @@ local function now(): number
 end
 
 -- The whirlpool that carries oil which burst here; nil on open water.
-local function whirlAt(x: number, z: number): any
-	for _, w in whirls do
-		if (x - w.x) ^ 2 + (z - w.z) ^ 2 < w.reach ^ 2 then
-			return w
-		end
-	end
-	return nil
+local function whirlAt(x: number, z: number, water: number): any
+	return waters:whirl(water, x, z)
 end
 
 -- One attribute per patch: the engine sends only what changed, and gives the whole list to whoever joins later.
@@ -2383,20 +2424,20 @@ local function changed(id: number, p: any)
 	folder:SetAttribute(NET.Prefix .. id, if p then OilField.pack(p) else nil)
 end
 
-function OilService.spill(x: number, z: number, casks: number, shipId: number?, dirX: number?, dirZ: number?): (number?, string?)
+function OilService.spill(x: number, z: number, casks: number, shipId: number?, dirX: number?, dirZ: number?, y: number?): (number?, string?)
 	if not started then
 		return nil, "not started"
 	end
 	local t = now()
-	local id, why = store:spill(x, z, casks, shipId or 0, dirX or 0, dirZ or 0, t)
+	local id, why = store:spill(x, z, casks, shipId or 0, dirX or 0, dirZ or 0, t, waters:index(y))
 	if id then
 		spilled:Fire(x, z, OilField.left(store.list[id], t))
 	end
 	return id, why
 end
 
-function OilService.heat(x: number, z: number): number
-	return if started and store.count > 0 then store:heat(x, z, math.floor(now() / HARM.Tick) * HARM.Tick) else 0
+function OilService.heat(x: number, z: number, y: number?): number
+	return if started and store.count > 0 then store:heat(x, z, math.floor(now() / HARM.Tick) * HARM.Tick, waters:index(y)) else 0
 end
 
 function OilService.count(): number
@@ -2418,12 +2459,14 @@ local function burnSwimmers(t: number)
 			continue
 		end
 		local at = root.Position
-		local heat = store:heat(at.X, at.Z, t)
+		local on = waters:index(at.Y)
+		local heat = store:heat(at.X, at.Z, t, on)
 		if heat <= 0 then
 			continue
 		end
 		-- whoever stands on a deck is above the flames' feet; the hull takes the fire for him
-		local y = if Sea then Sea.height(at.X, at.Z, now()) else at.Y
+		local sea = waters:of(on)
+		local y = if sea then sea.height(at.X, at.Z, now()) else at.Y
 		if at.Y < y + HARM.Above and at.Y > y - HARM.Below then
 			human:TakeDamage(HARM.Swimmer * HARM.Tick * heat)
 		end
@@ -2450,7 +2493,7 @@ local function burnHulls(t: number)
 				continue
 			end
 			seen[ship.id] = true
-			local x, _, z, yaw = Ships.pose(ship.id)
+			local x, y, z, yaw = Ships.pose(ship.id)
 			if not x then
 				continue
 			end
@@ -2462,7 +2505,7 @@ local function burnHulls(t: number)
 				table.insert(points, x + fx * half * along)
 				table.insert(points, z + fz * half * along)
 			end
-			local share, hx, hz = store:hull(points, t)
+			local share, hx, hz = store:hull(points, t, waters:index(y))
 			if share > 0 then
 				touched:Fire(ship.id, share, hx, hz)
 			end
@@ -2494,14 +2537,8 @@ end
 -- Late and safe: neither the sea nor the ships need to be there for the fire to work.
 local function meet()
 	local config = ReplicatedStorage:FindFirstChild("SeaConfig")
-	if config then
-		local water = require(config) :: any
-		for _, w in if water.SunlessOurs and water.Whirls then water.Whirls else {} do -- a whirlpool that is not in the sea carries nothing
-			table.insert(whirls, w)
-		end
-	end
 	local sea = ReplicatedStorage:FindFirstChild("Sea")
-	Sea = sea and require(sea) :: any
+	waters = OilWater.new(sea and require(sea), config and require(config))
 	local ships = ServerScriptService:WaitForChild("ShipService", 30)
 	if not ships then
 		return
@@ -2513,7 +2550,8 @@ local function meet()
 		if ship and math.abs(ship.state.u or 0) > HARM.Under then
 			dx, dz = -math.sin(ship.state.yaw), -math.cos(ship.state.yaw)
 		end
-		OilService.spill(x, z, 1, shipId, dx, dz)
+		local _, y = Ships.pose(shipId)
+		OilService.spill(x, z, 1, shipId, dx, dz, y)
 	end)
 end
 
@@ -2529,7 +2567,7 @@ local function admin(player: Player, what: string): (boolean, string)
 	end
 	local look = root.CFrame.LookVector
 	local at = root.Position + Vector3.new(look.X, 0, look.Z) * HARM.Admin
-	local id, why = OilService.spill(at.X, at.Z, 1, nil, look.X, look.Z)
+	local id, why = OilService.spill(at.X, at.Z, 1, nil, look.X, look.Z, at.Y)
 	return id ~= nil, if id then "A cask of whale oil burns before you" else why or "refused"
 end
 

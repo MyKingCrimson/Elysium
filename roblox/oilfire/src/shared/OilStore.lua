@@ -1,14 +1,14 @@
 --!strict
 -- Purpose: the server's list of burning patches: takes a spill, feeds, merges, keeps every limit, forgets what has burnt out. No engine calls, so it is tested offline.
 -- Dependencies: OilConfig, OilField.
--- Public: new(whirlAt, changed) -> store; store:spill(x, z, casks, owner, hx, hz, t) -> id?, why; store:heat(x, z, t), store:hull(points, t) -> share, x, z; store:sweep(t), store.list, store.count.
+-- Public: new(whirlAt, changed) -> store; store:spill(x, z, casks, owner, hx, hz, t, water?) -> id?, why; store:heat(x, z, t, water?), store:hull(points, t, water?) -> share, x, z; store:sweep(t), store.list, store.count.
 
 local Config = require(script and script.Parent:WaitForChild("OilConfig") or "./OilConfig") :: any
 local OilField = require(script and script.Parent:WaitForChild("OilField") or "./OilField") :: any
 local LIMITS, PATCH = Config.Limits, Config.Patch
 
 type Patch = any
-type WhirlAt = (x: number, z: number) -> any
+type WhirlAt = (x: number, z: number, water: number) -> any
 
 local OilStore = {}
 OilStore.__index = OilStore
@@ -23,7 +23,7 @@ local function finite(n: any): boolean
 end
 
 function OilStore.whirl(self: any, p: Patch): any
-	return self.whirlAt(p.x, p.z)
+	return self.whirlAt(p.x, p.z, p.water)
 end
 
 -- The pools as they lie at t; worked out once per moment, however many ask.
@@ -91,6 +91,9 @@ local function closeUp(self: any, t: number, test: (Patch) -> boolean)
 		local cp = self:pools(p, t)
 		for j = i + 1, #some do
 			local cq = self:pools(some[j], t)
+			if p.water ~= some[j].water then
+				continue
+			end
 			local d = (cp.x - cq.x) ^ 2 + (cp.z - cq.z) ^ 2
 			if OilField.left(p, t) + OilField.left(some[j], t) > PATCH.MostBurn then
 				d += LIMITS.Half ^ 2 -- together they would hold more than one patch may: only when no other pair is left
@@ -119,7 +122,8 @@ function OilStore.sweep(self: any, t: number)
 	end
 end
 
-function OilStore.spill(self: any, x: number, z: number, casks: number, owner: number, hx: number, hz: number, t: number): (number?, string?)
+function OilStore.spill(self: any, x: number, z: number, casks: number, owner: number, hx: number, hz: number, t: number, water: number?): (number?, string?)
+	local on = water or 1
 	if not (finite(x) and finite(z) and finite(casks) and finite(hx) and finite(hz)) or casks <= 0 then
 		return nil, "bad place or amount"
 	end
@@ -133,7 +137,7 @@ function OilStore.spill(self: any, x: number, z: number, casks: number, owner: n
 	self:sweep(t)
 	for _, p in self.list do
 		local c = self:pools(p, t)
-		if (c.x - x) ^ 2 + (c.z - z) ^ 2 < LIMITS.Merge ^ 2 then
+		if p.water == on and (c.x - x) ^ 2 + (c.z - z) ^ 2 < LIMITS.Merge ^ 2 then
 			feed(self, p, casks, t)
 			return p.id
 		end
@@ -144,7 +148,7 @@ function OilStore.spill(self: any, x: number, z: number, casks: number, owner: n
 		if owner ~= 0 and p.owner == owner then
 			mine += 1
 		end
-		if (c.x - x) ^ 2 + (c.z - z) ^ 2 < LIMITS.NearReach ^ 2 then
+		if p.water == on and (c.x - x) ^ 2 + (c.z - z) ^ 2 < LIMITS.NearReach ^ 2 then
 			near += 1
 		end
 	end
@@ -155,7 +159,7 @@ function OilStore.spill(self: any, x: number, z: number, casks: number, owner: n
 	elseif near >= LIMITS.Near then
 		closeUp(self, t, function(p)
 			local c = self:pools(p, t)
-			return (c.x - x) ^ 2 + (c.z - z) ^ 2 < LIMITS.NearReach ^ 2
+			return p.water == on and (c.x - x) ^ 2 + (c.z - z) ^ 2 < LIMITS.NearReach ^ 2
 		end)
 	elseif self.count >= LIMITS.World then
 		closeUp(self, t, function()
@@ -169,7 +173,7 @@ function OilStore.spill(self: any, x: number, z: number, casks: number, owner: n
 		hx, hz = 0, 0
 	end
 	self.nextId += 1
-	local p = OilField.new(self.nextId, owner, x, z, hx, hz, casks, t)
+	local p = OilField.new(self.nextId, owner, x, z, hx, hz, casks, t, on)
 	self.list[p.id] = p
 	self.count += 1
 	self.changed(p.id, p)
@@ -177,9 +181,12 @@ function OilStore.spill(self: any, x: number, z: number, casks: number, owner: n
 end
 
 -- 0 to 1: how hard it burns at a place.
-function OilStore.heat(self: any, x: number, z: number, t: number): number
-	local most = 0
+function OilStore.heat(self: any, x: number, z: number, t: number, water: number?): number
+	local most, on = 0, water or 1
 	for _, p in self.list do
+		if p.water ~= on then
+			continue
+		end
 		local c = self:pools(p, t)
 		if (c.x - x) ^ 2 + (c.z - z) ^ 2 < c.far * c.far then
 			most = math.max(most, OilField.heat(p, x, z, t, self:whirl(p)))
@@ -189,10 +196,10 @@ function OilStore.heat(self: any, x: number, z: number, t: number): number
 end
 
 -- How much of a hull stands in fire: points = x1, z1, x2, z2, ... Returns the mean heat and the place where it burns most.
-function OilStore.hull(self: any, points: { number }, t: number): (number, number, number)
+function OilStore.hull(self: any, points: { number }, t: number, water: number?): (number, number, number)
 	local sum, most, mx, mz = 0, 0, points[1], points[2]
 	for i = 1, #points, 2 do
-		local h = self:heat(points[i], points[i + 1], t)
+		local h = self:heat(points[i], points[i + 1], t, water)
 		sum += h
 		if h > most then
 			most, mx, mz = h, points[i], points[i + 1]

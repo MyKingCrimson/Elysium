@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: burning oil on the server: takes the casks ships drop, tells every screen once, burns swimmers and tells the ships which hull stands in fire.
--- Dependencies: OilStore, OilField, OilConfig, Sea + SeaConfig (whirlpool, water height), ShipService (required late, only for the hulls).
--- Public: start(), spill(x, z, casks, shipId?, dirX?, dirZ?) -> id?, why; heat(x, z) -> 0..1; count(); clear(); events Touched(shipId, share, x, z) twice a second, Spilled(x, z, seconds).
+-- Dependencies: OilStore, OilField, OilWater, OilConfig, Sea + SeaConfig (whirlpool, water height), ShipService (required late, only for the hulls).
+-- Public: start(), spill(x, z, casks, shipId?, dirX?, dirZ?, y?) -> id?, why; heat(x, z, y?) -> 0..1 (y tells which of the seas, without it the upper one); count(); clear(); events Touched(shipId, share, x, z) twice a second, Spilled(x, z, seconds).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -12,6 +12,7 @@ local modules = ReplicatedStorage:WaitForChild("OilFire") :: any
 local Config = require(modules:WaitForChild("OilConfig")) :: any
 local OilField = require(modules:WaitForChild("OilField")) :: any
 local OilStore = require(modules:WaitForChild("OilStore")) :: any
+local OilWater = require(modules:WaitForChild("OilWater")) :: any
 local HARM, NET = Config.Harm, Config.Net
 
 local OilService = {}
@@ -21,7 +22,7 @@ OilService.Spilled = spilled.Event
 
 local folder: Folder
 local store: any
-local Sea: any, whirls: { any } = nil, {}
+local waters: any = OilWater.new(nil, nil)
 local Ships: any = nil
 local started = false
 
@@ -30,13 +31,8 @@ local function now(): number
 end
 
 -- The whirlpool that carries oil which burst here; nil on open water.
-local function whirlAt(x: number, z: number): any
-	for _, w in whirls do
-		if (x - w.x) ^ 2 + (z - w.z) ^ 2 < w.reach ^ 2 then
-			return w
-		end
-	end
-	return nil
+local function whirlAt(x: number, z: number, water: number): any
+	return waters:whirl(water, x, z)
 end
 
 -- One attribute per patch: the engine sends only what changed, and gives the whole list to whoever joins later.
@@ -44,20 +40,20 @@ local function changed(id: number, p: any)
 	folder:SetAttribute(NET.Prefix .. id, if p then OilField.pack(p) else nil)
 end
 
-function OilService.spill(x: number, z: number, casks: number, shipId: number?, dirX: number?, dirZ: number?): (number?, string?)
+function OilService.spill(x: number, z: number, casks: number, shipId: number?, dirX: number?, dirZ: number?, y: number?): (number?, string?)
 	if not started then
 		return nil, "not started"
 	end
 	local t = now()
-	local id, why = store:spill(x, z, casks, shipId or 0, dirX or 0, dirZ or 0, t)
+	local id, why = store:spill(x, z, casks, shipId or 0, dirX or 0, dirZ or 0, t, waters:index(y))
 	if id then
 		spilled:Fire(x, z, OilField.left(store.list[id], t))
 	end
 	return id, why
 end
 
-function OilService.heat(x: number, z: number): number
-	return if started and store.count > 0 then store:heat(x, z, math.floor(now() / HARM.Tick) * HARM.Tick) else 0
+function OilService.heat(x: number, z: number, y: number?): number
+	return if started and store.count > 0 then store:heat(x, z, math.floor(now() / HARM.Tick) * HARM.Tick, waters:index(y)) else 0
 end
 
 function OilService.count(): number
@@ -79,12 +75,14 @@ local function burnSwimmers(t: number)
 			continue
 		end
 		local at = root.Position
-		local heat = store:heat(at.X, at.Z, t)
+		local on = waters:index(at.Y)
+		local heat = store:heat(at.X, at.Z, t, on)
 		if heat <= 0 then
 			continue
 		end
 		-- whoever stands on a deck is above the flames' feet; the hull takes the fire for him
-		local y = if Sea then Sea.height(at.X, at.Z, now()) else at.Y
+		local sea = waters:of(on)
+		local y = if sea then sea.height(at.X, at.Z, now()) else at.Y
 		if at.Y < y + HARM.Above and at.Y > y - HARM.Below then
 			human:TakeDamage(HARM.Swimmer * HARM.Tick * heat)
 		end
@@ -111,7 +109,7 @@ local function burnHulls(t: number)
 				continue
 			end
 			seen[ship.id] = true
-			local x, _, z, yaw = Ships.pose(ship.id)
+			local x, y, z, yaw = Ships.pose(ship.id)
 			if not x then
 				continue
 			end
@@ -123,7 +121,7 @@ local function burnHulls(t: number)
 				table.insert(points, x + fx * half * along)
 				table.insert(points, z + fz * half * along)
 			end
-			local share, hx, hz = store:hull(points, t)
+			local share, hx, hz = store:hull(points, t, waters:index(y))
 			if share > 0 then
 				touched:Fire(ship.id, share, hx, hz)
 			end
@@ -155,14 +153,8 @@ end
 -- Late and safe: neither the sea nor the ships need to be there for the fire to work.
 local function meet()
 	local config = ReplicatedStorage:FindFirstChild("SeaConfig")
-	if config then
-		local water = require(config) :: any
-		for _, w in if water.SunlessOurs and water.Whirls then water.Whirls else {} do -- a whirlpool that is not in the sea carries nothing
-			table.insert(whirls, w)
-		end
-	end
 	local sea = ReplicatedStorage:FindFirstChild("Sea")
-	Sea = sea and require(sea) :: any
+	waters = OilWater.new(sea and require(sea), config and require(config))
 	local ships = ServerScriptService:WaitForChild("ShipService", 30)
 	if not ships then
 		return
@@ -174,7 +166,8 @@ local function meet()
 		if ship and math.abs(ship.state.u or 0) > HARM.Under then
 			dx, dz = -math.sin(ship.state.yaw), -math.cos(ship.state.yaw)
 		end
-		OilService.spill(x, z, 1, shipId, dx, dz)
+		local _, y = Ships.pose(shipId)
+		OilService.spill(x, z, 1, shipId, dx, dz, y)
 	end)
 end
 
@@ -190,7 +183,7 @@ local function admin(player: Player, what: string): (boolean, string)
 	end
 	local look = root.CFrame.LookVector
 	local at = root.Position + Vector3.new(look.X, 0, look.Z) * HARM.Admin
-	local id, why = OilService.spill(at.X, at.Z, 1, nil, look.X, look.Z)
+	local id, why = OilService.spill(at.X, at.Z, 1, nil, look.X, look.Z, at.Y)
 	return id ~= nil, if id then "A cask of whale oil burns before you" else why or "refused"
 end
 

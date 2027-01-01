@@ -14,7 +14,7 @@ local FIREEDGE = LOOK.SheetFire
 
 -- r, g, b each: dark = oil no fire has reached; first = the blue lip of the front; young = just caught; hot = the pale rim and the fresh heart; oil = the burning film; low = the last of it.
 export type Tones = { dark: vector, sheen: vector, lantern: vector, first: vector, young: vector, hot: vector, oil: vector, low: vector }
-export type Slot = { key: number, on: number, want: boolean, open: boolean, fresh: boolean, row: any, place: any, ready: number, last: number, gap: number, goal: number, done: number, wu: number, wv: number, far: number, at: { vector }, from: { vector }, to: { vector }, pend: { vector }, tone: { vector }, tone0: { vector }, tone1: { vector }, tone2: { vector }, uv: { vector }, uv2: { vector }, heat: { number }, heat2: { number } }
+export type Slot = { key: number, on: number, want: boolean, open: boolean, fresh: boolean, row: any, place: any, sea: any, ready: number, last: number, gap: number, goal: number, done: number, wu: number, wv: number, far: number, at: { vector }, from: { vector }, to: { vector }, pend: { vector }, tone: { vector }, tone0: { vector }, tone1: { vector }, tone2: { vector }, uv: { vector }, uv2: { vector }, heat: { number }, heat2: { number } }
 
 local OilSheet = {}
 OilSheet.__index = OilSheet
@@ -42,7 +42,7 @@ function OilSheet.new(level: number, tones: Tones): any
 		local function list(): any
 			return table.create(count, vector.zero)
 		end
-		slots[i] = { key = 0, on = 0, want = false, open = false, fresh = true, row = nil, place = nil, ready = 0, last = -1, gap = 1, goal = 0, done = 0, wu = 0, wv = 0, far = 0, at = list(), from = list(), to = list(), pend = list(), tone = list(), tone0 = list(), tone1 = list(), tone2 = list(), uv = list(), uv2 = list(), heat = table.create(count, 0), heat2 = table.create(count, 0) }
+		slots[i] = { key = 0, on = 0, want = false, open = false, fresh = true, row = nil, place = nil, sea = nil, ready = 0, last = -1, gap = 1, goal = 0, done = 0, wu = 0, wv = 0, far = 0, at = list(), from = list(), to = list(), pend = list(), tone = list(), tone0 = list(), tone1 = list(), tone2 = list(), uv = list(), uv2 = list(), heat = table.create(count, 0), heat2 = table.create(count, 0) }
 	end
 	-- corner 1 is the middle, then ring by ring
 	local faces = {}
@@ -78,7 +78,7 @@ local function corner(self: any, slot: Slot, i: number, row: any, u: number, v: 
 	if slot.place then
 		-- it goes up, down and to and fro with the very water it lies on, as the drawn sea does
 		local ox, oz
-		y, ox, oz = sea.ride(slot.place, x, z, t)
+		y, ox, oz = slot.sea.ride(slot.place, x, z, t)
 		x, z = x + ox, z + oz
 	else
 		y = height(x, z, ahead)
@@ -151,6 +151,7 @@ end
 -- What the sea knows of this stretch of coast is asked once for a whole sheet. Near the shore it changes from corner to corner, so there each asks for itself.
 local function begin(slot: Slot, sea: any)
 	slot.done = 0
+	slot.sea = sea -- a place belongs to the sea that made it, and the eye may change seas
 	slot.place = if sea and sea.ride then sea.place(slot.row.x, slot.row.z) else nil
 	local place = slot.place
 	if place and (place.shore < LOOK.SheetOpen or (place.great > 0 and place.shore < LOOK.SheetGreat)) then

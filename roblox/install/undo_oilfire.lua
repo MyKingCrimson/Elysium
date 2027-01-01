@@ -44,7 +44,7 @@ table.insert(PATCHES, { path = "StarterPlayer.StarterPlayerScripts.AdminClient",
 			{ text = "Put out", width = 90, onClick = function() call("OilFire", "clear") end },
 		}, 29)
 		row(tl, "Break my limbs", nil,]=] } } })
-local NEW = { "StarterPlayer.StarterPlayerScripts.OilClient", "ServerScriptService.OilServer", "ServerScriptService.OilService", "ReplicatedStorage.OilFire.OilView", "ReplicatedStorage.OilFire.OilSheet", "ReplicatedStorage.OilFire.OilLook", "ReplicatedStorage.OilFire.OilStore", "ReplicatedStorage.OilFire.OilField", "ReplicatedStorage.OilFire.OilConfig", "ReplicatedStorage.OilFire" }
+local NEW = { "StarterPlayer.StarterPlayerScripts.OilClient", "ServerScriptService.OilServer", "ServerScriptService.OilService", "ReplicatedStorage.OilFire.OilView", "ReplicatedStorage.OilFire.OilWater", "ReplicatedStorage.OilFire.OilSheet", "ReplicatedStorage.OilFire.OilLook", "ReplicatedStorage.OilFire.OilStore", "ReplicatedStorage.OilFire.OilField", "ReplicatedStorage.OilFire.OilConfig", "ReplicatedStorage.OilFire" }
 local planned = {}
 for _, p in PATCHES do
 	local s = find(p.path)

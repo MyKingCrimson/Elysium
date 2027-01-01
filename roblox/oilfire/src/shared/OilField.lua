@@ -231,16 +231,16 @@ function OilField.feed(p: Patch, casks: number, t: number)
 	p.goal = clamp((left / P.Burn) ^ P.Grow, max(size, 1), P.MostSize)
 end
 
-function OilField.new(id: number, owner: number, x: number, z: number, hx: number, hz: number, casks: number, t: number): Patch
+function OilField.new(id: number, owner: number, x: number, z: number, hx: number, hz: number, casks: number, t: number, water: number?): Patch
 	return {
-		id = id, owner = owner, x = x, z = z, born = t, hx = hx, hz = hz,
+		water = water or 1, id = id, owner = owner, x = x, z = z, born = t, hx = hx, hz = hz,
 		fed = t, left0 = min(P.Burn * casks, P.MostBurn), was = P.From, goal = clamp(casks ^ P.Grow, 1, P.MostSize),
 	}
 end
 
 -- One short text per patch goes to the screens, once when it bursts and once whenever it is fed.
 function OilField.pack(p: Patch): string
-	return string.format("%d,%.1f,%.1f,%.2f,%.2f,%.2f,%.2f,%.1f,%.2f,%.2f", p.owner, p.x, p.z, p.born, p.hx, p.hz, p.fed - p.born, p.left0, p.was, p.goal)
+	return string.format("%d,%.1f,%.1f,%.2f,%.2f,%.2f,%.2f,%.1f,%.2f,%.2f,%d", p.owner, p.x, p.z, p.born, p.hx, p.hz, p.fed - p.born, p.left0, p.was, p.goal, p.water)
 end
 
 function OilField.read(id: number, text: string): Patch?
@@ -252,10 +252,10 @@ function OilField.read(id: number, text: string): Patch?
 		end
 		table.insert(v, n)
 	end
-	if #v ~= 10 then
+	if #v ~= 11 then
 		return nil
 	end
-	return { id = id, owner = v[1], x = v[2], z = v[3], born = v[4], hx = v[5], hz = v[6], fed = v[4] + v[7], left0 = v[8], was = v[9], goal = v[10] }
+	return { id = id, owner = v[1], x = v[2], z = v[3], born = v[4], hx = v[5], hz = v[6], fed = v[4] + v[7], left0 = v[8], was = v[9], goal = v[10], water = v[11] }
 end
 
 return OilField

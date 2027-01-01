@@ -2,7 +2,15 @@ local n, bad = 0, 0
 local function ok(name, v) n += 1 if not v then bad += 1 print("FAIL", name) end end
 -- the neighbours
 module(ReplicatedStorage, "SeaConfig", function() return { SunlessOurs = true, Whirls = { { x = 9770, z = 2260, reach = 2400, fade = 500, brim = 190, stream = 26000, pull = 34 } } } end)
-module(ReplicatedStorage, "Sea", function() return { height = function(x, z, t) return 3 * math.sin(x / 90 + t) end, place = function() return { shore = 9000, great = 0 } end, ride = function(_, x, _, t) return 3 * math.sin(x / 90 + t), 0, 0 end } end)
+local function water(level, pool)
+	return { whirlpool = pool, height = function(x, z, t) return level + 3 * math.sin(x / 90 + t) end, place = function() return { shore = 9000, great = 0, level = level } end, ride = function(at, x, _, t) assert(at.level == level, "a place of another sea") return level + 3 * math.sin(x / 90 + t), 0, 0 end }
+end
+local UPPER = water(0, { x = 9770, z = 2260, reach = 2400, fade = 500, brim = 190, stream = 26000, pull = 34 })
+if not OLDSEA then
+	UPPER.under, UPPER.core = water(-3000), water(-6400)
+	UPPER.at = function(y) return if y > -1500 then UPPER elseif y > -4100 then UPPER.under else UPPER.core end
+end
+module(ReplicatedStorage, "Sea", function() return UPPER end)
 local changedLevel = signal()
 local LEVEL = 3
 module(ReplicatedStorage, "QualityService", function() return { GetLevel = function() return LEVEL end, OnChanged = function(f) return changedLevel:Connect(f) end } end)
@@ -24,7 +32,7 @@ rawset(Players, "GetPlayers", function() return { me } end)
 Players.LocalPlayer = me
 local scripts = named("Folder", "PlayerScripts", me)
 local shine
-module(scripts, "SeaRender", function() return { at = function() return 1 end, shine = function(f) shine = f end } end)
+module(scripts, "SeaRender", function() return { at = function() return if workspace.CurrentCamera.CFrame.Position.Y < -1500 then -2999 else 1 end, shine = function(f) shine = f end } end)
 local body = named("Model", "Body")
 local human = named("Humanoid", "Humanoid", body)
 human.Health = 100
@@ -69,6 +77,39 @@ LEVEL = 0
 changedLevel:Fire(0)
 frames(60)
 ok("still drawn at the lowest quality", View.stats().flames > 0 and View.stats().screens <= 0.75)
+-- the sea below: the same place on the map, another water
+if not OLDSEA then
+	body.PrimaryPart.Position = V(0, -3000, 0)
+	before = human.Health
+	frames(60)
+	ok("the fire above spares a swimmer below", human.Health == before and Service.heat(0, 0, -3000) == 0 and Service.heat(0, 0) > 0)
+	workspace.CurrentCamera.CFrame.Position = V(0, -2970, 260)
+	workspace.CurrentCamera.Focus.Position = V(0, -2990, 200)
+	frames(90)
+	ok("fires of the upper sea are not seen below", View.stats().flames == 0)
+	local id = Service.spill(0, 0, 1, nil, 0, 0, -2990)
+	ok("a cask below burns beside the one above, not into it", id ~= nil and Service.count() == 2)
+	frames(240)
+	ok("it is drawn there", View.stats().flames > 0)
+	local low, any = true, false
+	local function walk(o)
+		if o.ClassName == "BillboardGui" and o.Enabled then
+			local y = o.Parent.Position.Y
+			any = true
+			low = low and y < -2800 and y > -3100
+		end
+		for _, c in o.__children do walk(c) end
+	end
+	walk(workspace.OilView)
+	ok("its flames stand on that water", any and low)
+	ok("a swimmer below burns", human.Health < before and Service.heat(0, 0, -3000) > 0.06)
+	workspace.CurrentCamera.CFrame.Position = V(0, 30, 260)
+	workspace.CurrentCamera.Focus.Position = V(0, 10, 200)
+	Service.clear()
+	advance(5)
+	dropped:Fire(0, 0, 0, 180, 7)
+	frames(240)
+end
 -- the admin menu's cask, and all out
 rawset(ServerStorage.OilAdmin, "Invoke", function(s, ...) return s.OnInvoke(...) end)
 advance(5)
