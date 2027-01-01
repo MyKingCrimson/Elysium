@@ -10611,7 +10611,9 @@ function StrikeFX.start()
 	started = true
 	Schools.init({ run = run, folder = fxFolder, ray = worldRay, level = level })
 	stepConnection = RunService.Heartbeat:Connect(step)
-	table.insert(connections, workspace.DescendantAdded:Connect(hookTrail))
+	-- Arrivals (smoothness thread) hands over new trails only; without it every object that streams in would be looked at
+	local arrivals = game:GetService("ReplicatedStorage"):FindFirstChild("Arrivals")
+	table.insert(connections, if arrivals then (require(arrivals) :: any).now("Trail", hookTrail) else workspace.DescendantAdded:Connect(hookTrail))
 	for _, other in Players:GetPlayers() do
 		if other.Character then
 			for _, inst in other.Character:GetDescendants() do hookTrail(inst) end
