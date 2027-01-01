@@ -143,9 +143,9 @@ return {
 			Beats = { [0] = 1, 3, 5, 8 }, Side = 0.1, Rim = 0.7, Turn = 0.75, Past = 1.2, -- how often water is thrown while it runs: where it meets them it is torn apart round them (that far before them, that far from its middle, so much sideways for one part on), on behind their back
 		},
 		Pierce = { -- the last blow of a thrusting weapon: the same jet, drilled through them, longer and harder
-			Opens = 0.03, Runs = 0.3, Shuts = 0.08, Long = 6.5, From = -2.2, Speed = 230, Picture = 13, Up = 0, Lean = 46,
+			Opens = 0.03, Runs = 0.3, Shuts = 0.08, Long = 5, From = -2.2, Speed = 230, Picture = 13, Up = 0, Lean = 46,
 			Layers = { { Wide = 1.7, Z = 0.9, Level = 0, Alpha = 0 }, { Wide = 2.6, Z = -0.6, Level = 2, Alpha = 0.45 } },
-			Beats = { [0] = 2, 5, 8, 12 }, Side = 0.1, Rim = 0.4, Turn = 0.45, Past = 1.2, Torn = 1.9, Parts = 0.25, Out = { "Skin" }, -- Parts = only for that share of it something goes sideways; Out = what flies on behind them
+			Beats = { [0] = 2, 5, 8, 12 }, Side = 0.1, Rim = 0.4, Turn = 0.45, Past = 0.3, Torn = 1.9, Parts = 0.25, Out = { "Skin" }, -- Parts = only for that share of it something goes sideways; Out = what flies on behind them
 		},
 		-- Wall: the last blow. A wave that is stopped dead and has only one way left, straight up
 		Wall = {
