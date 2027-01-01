@@ -1,9 +1,9 @@
 # Studio turn: the mines' unseen floors, blocks and pits, and the 42 fps view
 
-About 20 minutes, playtest file only. No uploads, no screen needed. Built and tried offline on the saved file of 1 January (74,263,355 bytes). Not yet run in Studio.
+About 20 minutes, playtest file only. No uploads, no screen needed. Built and tried offline on the saved file of 1 January; the script texts also on the newer one of 21:54 (74,578,922 bytes). Not yet run in Studio.
 
 ## Steps
-1. Backup. `mine_faults.lua` in Edit with MODE "check": it must say `ready: 9 texts to change, 504 lids, 993 triangles of floor` (fewer texts when the sea's update already went in). Anything else: nothing was changed, read what it says.
+1. Backup. `mine_faults.lua` in Edit with MODE "check": it must say `ready: 8 texts to change, 504 lids, 993 triangles of floor` (7 when the sea's update already went in). Anything else: nothing was changed, read what it says.
 2. MODE "install". It may run again; "undo" puts everything back.
 3. Play. Walk: the grass round the mouth of Hearthholm's mine, the Lead Cave's daylight shaft (fall through it, climb back out of the grassy bowl), the Coal Cave's galleries over the drop, round the giant mushrooms, Emerald's hall floor and up a root, between Amethyst's crystals, the foot of the Coal Cave's lift shaft (three seconds, then one stands on the Black Steps).
 4. Put the character at (-5428, 205, 4901), wait 15 seconds, run `mine_fps_probe.lua` on the client. It compares the view with the sea moving and at rest, then without sun shadows, land outside and lamps.

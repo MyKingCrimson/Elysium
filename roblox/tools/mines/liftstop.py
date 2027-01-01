@@ -8,7 +8,7 @@ import game
 from game import Out, up, cf
 from mathutils import Vector as Q, Matrix as Mx
 MO = '/mnt/project-files/mines/studio-turn-joins/MineOpenings.glb'; CO = '/mnt/project-files/mines/studio-turn-31dec/CoalCave.glb'; OUT = os.environ.get('LIFT', '/tmp/lift'); os.makedirs(OUT, exist_ok=True)
-Z3 = -250.; HX, HY = 3.85, 7.15                       # hinges: so far from the middle, so far from the shaft's axis
+Z3 = -250.; DK = (.42, .41, .43); HX, HY = 3.85, 7.15                       # hinges: so far from the middle, so far from the shaft's axis
 TIMES = np.linspace(0, 1, 7)
 ease = lambda t: t * t * (3 - 2 * t)
 def corners(o):
@@ -29,13 +29,16 @@ def build():
     def add(name, bag, mat, move): a = bag.arr(); O.add(f'CoalCave__Move_{move}_{name}', a[0], a[1], np.clip(a[3], 0, 1), a[2], mat=mat, move=move)
     for s, name in ((-1, 'leafleft'), (1, 'leafright')):       # a leaf about its own hinge: crooked old boards, two battens, two straps
         w, i = Bag(), Bag(); d = -s
-        for j in range(6): z = 1.0 + j * 1.15; a, b = rb.uniform(-.1, .1, 2); beam(w, (d * (.05 if j % 2 else -.02), 0, z + a), (d * (HX - rb.uniform(.1, .32)), 0, z + b), .24, 1.02, t=tint(.62, .25, WD), seg=1)
-        for x in (.75, 3.0): beam(w, (d * x, .26, .5), (d * x, .26, 7.3), .62, .28, t=tint(.75, .15, WD), seg=1)
-        for z in (1.9, 6.0): beam(i, (d * -.1, .18, z), (d * 2.3, .18, z), .08, .34, t=IR, seg=1, c=.02); beam(i, (0, .1, z - .35), (0, .1, z + .35), .3, .3, t=IR, seg=1, c=.06)
-        beam(i, (d * 2.5, .5, 3.55), (d * 2.5, 1.15, 3.55), .3, .1, t=IR, seg=1, c=.02); beam(i, (d * 2.5, 1.15, 3.5), (d * 2.5, 1.15, 4.0), .3, .1, t=IR, seg=1, c=.02)
-        add('wood', w, 'Timber', name); add('iron', i, 'Iron', name); poses[name] = [[round(.5 + 1.5 * t, 2) if t else .5] + cf((s * HX, HY, Z3), rot(d * ease(t) * math.radians(98))) for t in TIMES]; poses[name] = [[0] + poses[name][0][1:]] + poses[name]
-    w = Bag(); beam(w, (-3.3, 0, 0), (3.3, 0, .08), .42, .42, t=tint(.85, .1, WD)); add('wood', w, 'Timber', 'doorbar')
-    fall = lambda t: cf((.25 * t, HY + .85 + 2.2 * t, Z3 + 3.85 + 1.0 * t * (1 - t) - 3.6 * t * t), rot(.16 * t)); poses['doorbar'] = [[round(.6 * t, 2)] + fall(t) for t in TIMES]
+        for j in range(6): z = 1.0 + j * 1.15; a, b = rb.uniform(-.1, .1, 2); beam(w, (d * (.05 if j % 2 else -.02), 0, z + a), (d * (HX - rb.uniform(.1, .32)), 0, z + b), .24, .93, t=tint(.4, .18, WD), seg=1)
+        for x in (.75, 3.0): beam(w, (d * x, .26, .5), (d * x, .26, 7.3), .62, .28, t=tint(.4, .08, WD), seg=1)
+        for z in (1.9, 6.0): beam(i, (d * -.1, .18, z), (d * 2.3, .18, z), .08, .34, t=DK, seg=1, c=.02); beam(i, (0, .1, z - .35), (0, .1, z + .35), .3, .3, t=DK, seg=1, c=.06)
+        beam(i, (d * 2.3, .4, 3.48), (d * 2.3, 1.32, 3.48), .5, .16, t=DK, seg=1, c=.02); beam(i, (d * 2.3, 1.32, 3.4), (d * 2.3, 1.32, 4.3), .5, .16, t=DK, seg=1, c=.02)
+        add('wood', w, 'Timber', name); add('iron', i, 'Iron', name); poses[name] = [[round(.9 + 1.5 * t, 2)] + cf((s * HX, HY, Z3), rot(d * ease(t) * math.radians(98))) for t in TIMES]; poses[name] = [[0] + poses[name][0][1:]] + poses[name]
+    w, i = Bag(), Bag(); beam(w, (-3.2, 0, 0), (3.2, 0, 0), .6, .66, t=(1.6, 1.6, 1.55), seg=6); [beam(i, (x - .16, 0, 0), (x + .16, 0, 0), .68, .74, t=DK, seg=1, c=.06) for x in (-2.95, 2.95)]; add('wood', w, 'Timber', 'doorbar'); add('iron', i, 'Iron', 'doorbar')      # pale where hands have worn it, shod with iron
+    def lift(t):      # out of its hooks and back, then on end against the rock beside the door
+        a = ease(max(0, t * 1.25 - .25)); b = ease(min(1, t * 1.6)); A = math.radians(98.5) * a
+        return cf((-3.66 * a, HY + .9 + (12.3 - HY - .9) * b, Z3 + 3.87 + .7 * math.sin(math.pi * min(1, t * 2)) * (1 - a) - .6 * a), np.array([[math.cos(A), 0, -math.sin(A)], [0, 1, 0], [math.sin(A), 0, math.cos(A)]]))
+    poses['doorbar'] = [[round(1.5 * t, 2)] + lift(t) for t in np.linspace(0, 1, 11)]
     # the cage: one railed side (south), the others stay open for the stops, a rope hangs coiled at the posts
     w, i = Bag(), Bag();
     for j in range(9): beam(w, (-4.6 + j * 1.15, -4.6, -.2), (-4.6 + j * 1.15, 4.6, -.2), 1.08, .34, t=tint(.95, .2, WD), seg=1)
@@ -56,7 +59,7 @@ def still():
     for o in bpy.data.objects:
         o.name = o.name.replace('CoalCave__', '')
         for s_ in o.material_slots: n = s_.material.name.split('.')[0]; s_.material = bpy.data.materials.get(n) or s_.material
-    here = f'{OUT}/now'; os.makedirs(here + '/coal', exist_ok=True); base['poses'].update(D['poses']); base['poses']['cage'] = [[0] + cf((0, 0, Z3), np.eye(3))] if state == 'open' else [[0] + cf((0, 0, -190), np.eye(3))]
+    here = f'{OUT}/now'; os.makedirs(here + '/coal', exist_ok=True); base['poses'].update(D['poses']); base['poses']['cage'] = [[0] + cf((0, 0, Z3), np.eye(3))]
     if state != 'open': base['poses'] = {k: v[:1] for k, v in base['poses'].items()}
     [base['marks'].pop(k, None) for k in D['poses'].keys() | {'cage'}]; base['lamps'] = [q for q in base['lamps'] if abs(q['at'][1] + 250) < 40]
     bpy.ops.object.select_all(action='SELECT'); bpy.ops.export_scene.gltf(filepath=f'{here}/coal/CoalCave.glb', export_yup=True, export_image_format='NONE', export_vertex_color='ACTIVE', export_all_vertex_colors=False); json.dump(base, open(f'{here}/coal/CoalCave.json', 'w'))

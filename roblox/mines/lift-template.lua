@@ -31,8 +31,8 @@ for _, c in ipairs(PATCHES) do
 	local at, from, to = at_(c[1]), c[2], c[3]
 	if MODE == "undo" then from, to = to, from end
 	if not at then table.insert(wrong, c[1] .. " is missing")
-	elseif once(at.Source, from) and not once(at.Source, to) then table.insert(todo, { at, from, to })
-	elseif once(at.Source, to) then table.insert(said, at.Name .. ": already done")
+	elseif (at.Source:find(c[3], 1, true) == nil) == (MODE == "undo") and at.Source:find(to, 1, true) then table.insert(said, at.Name .. ": already done")
+	elseif once(at.Source, from) then table.insert(todo, { at, from, to })
 	else table.insert(wrong, at.Name .. ": the text to change is not there once (did mine_faults.lua run first?): " .. from:sub(1, 70)) end
 end
 local found = {}

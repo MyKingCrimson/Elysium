@@ -44,7 +44,7 @@ for _, c in ipairs(PATCHES) do
 	if not at then table.insert(wrong, c[1] .. " is missing") continue end
 	local from, to = c[2], c[3]
 	if MODE == "undo" then from, to = to, from end
-	if once(at.Source, to) and not at.Source:find(from, 1, true) then say(at.Name .. ": already done")
+	if (at.Source:find(c[3], 1, true) == nil) == (MODE == "undo") and at.Source:find(to, 1, true) then say(at.Name .. ": already done")
 	elseif once(at.Source, from) then table.insert(todo, { at, from, to })
 	else table.insert(wrong, at.Name .. ": the text to change is not there once: " .. from:sub(1, 60)) end
 end

@@ -3,7 +3,7 @@
 import json, pathlib, subprocess, sys, tempfile
 here = pathlib.Path(__file__).resolve().parent; src = here.parent; I = (src.parent / 'install/lift_stop.lua').read_text(); q = lambda s: '[======[\n' + s + ']======]'
 F = {'ReplicatedStorage.Mines.MineConfig': 'MineConfig.lua', 'ServerScriptService.MineWorks': 'MineWorks.lua', 'ReplicatedStorage.Mines.Data.CoalCave': 'Data/CoalCave.lua'}
-git = lambda f: subprocess.run(['git', 'show', f'6f70d4e6:./{f}'], cwd=src, capture_output=True, text=True, check=True).stdout
+git = lambda f: subprocess.run(['git', 'show', f'6f70d4e6:./{f}'], cwd=src, capture_output=True, text=True, check=True).stdout.replace(', Wait = 3', '')
 s = (here / 'world.luau').read_text() + '''
 local function add(path, source) local at = game local names = string.split(path, ".") for i, n in ipairs(names) do local k = i == 1 and game:GetService(n) or at:FindFirstChild(n) if not k then k = Instance.new(i == #names and "ModuleScript" or "Folder") k.Name = n k.Parent = at end at = k end if source then at.Source = source end return at end
 OLD, NEW = {}, {}

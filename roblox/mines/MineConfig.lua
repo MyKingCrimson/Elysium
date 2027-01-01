@@ -215,7 +215,7 @@ G.Fall = {
 	Look = 1200, -- studs down in which there has to be something to land on, or it is no real fall
 	Lift = 4,
 	-- places one can fall into and not leave (mine, studs from its mouth: from, to, and where one stands again after Wait seconds)
-	Pits = { { "CoalCave", -6.5, -264, -6.5, 6.5, -254, 6.5, 9.5, -187, 0 } }, Wait = 3, -- the foot of the lift shaft, whose doorway is boarded up
+	Pits = { { "CoalCave", -6.5, -264, -6.5, 6.5, -254, 6.5, 9.5, -187, 0 } }, -- the foot of the lift shaft, whose doorway is boarded up
 }
 
 G.LampKey = "L"

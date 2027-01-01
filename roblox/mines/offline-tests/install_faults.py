@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""mine_faults.lua without Studio: check, install, install again, undo.   python3 install_faults.py <luau> <folder with the saved file's scripts> [another SeaRender.lua]"""
+"""mine_faults.lua without Studio: check, install, install again, undo.   python3 install_faults.py <luau> <folder with the saved file's scripts> [FallRescue before,after  SeaRender.lua]"""
 import pathlib, re, subprocess, sys, tempfile
 here = pathlib.Path(__file__).resolve().parent; src = here.parent; base = pathlib.Path(sys.argv[2]); I = (src.parent / 'install/mine_faults.lua').read_text(); q = lambda s: '[======[\n' + s + ']======]'
 F = {'ReplicatedStorage.Mines.MineConfig': 'MineConfig.lua', 'ServerScriptService.FallRescue': 'FallRescue.lua', 'StarterPlayer.StarterPlayerScripts.MineView': 'MineView.client.lua'}
-S = 'StarterPlayer.StarterPlayerScripts.SeaRender'; old = {k: (base / f'{k}.lua').read_text() for k in [*F, S]}; new = {k: subprocess.run(['git', 'show', f'6f70d4e6:./{f}'], cwd=src, capture_output=True, text=True, check=True).stdout for k, f in F.items()}
-if len(sys.argv) > 3: old[S] = pathlib.Path(sys.argv[3]).read_text()
+S = 'StarterPlayer.StarterPlayerScripts.SeaRender'; old = {k: (base / f'{k}.lua').read_text() for k in [*F, S]}; new = {k: subprocess.run(['git', 'show', f'6f70d4e6:./{f}'], cwd=src, capture_output=True, text=True, check=True).stdout.replace(', Wait = 3', '') for k, f in F.items()}
+if len(sys.argv) > 4: old['ServerScriptService.FallRescue'], new['ServerScriptService.FallRescue'] = [pathlib.Path(p).read_text() for p in sys.argv[3].split(',')]
+if len(sys.argv) > 4: old[S] = pathlib.Path(sys.argv[4]).read_text()
 new[S] = old[S].replace('if nearest > REST.Asleep then', 'if nearest > REST.Asleep or folder:GetAttribute("Unseen") then')
 s = (here / 'world.luau').read_text() + '''
 local function add(path, source) local at = game local names = string.split(path, ".") for i, n in ipairs(names) do local k = i == 1 and game:GetService(n) or at:FindFirstChild(n) if not k then k = Instance.new(i == #names and "ModuleScript" or "Folder") k.Name = n k.Parent = at end at = k end if source then at.Source = source end return at end

@@ -83,84 +83,8 @@ local PATCHES = {
 ]==], [==[
 	Lift = 4,
 	-- places one can fall into and not leave (mine, studs from its mouth: from, to, and where one stands again after Wait seconds)
-	Pits = { { "CoalCave", -6.5, -264, -6.5, 6.5, -254, 6.5, 9.5, -187, 0 } }, Wait = 3, -- the foot of the lift shaft, whose doorway is boarded up
+	Pits = { { "CoalCave", -6.5, -264, -6.5, 6.5, -254, 6.5, 9.5, -187, 0 } }, -- the foot of the lift shaft, whose doorway is boarded up
 }
-]==] },
-	{ "ServerScriptService.FallRescue", [==[
---!strict
--- Purpose: brings back a player who falls out of the world. The world ends at -9,000 for the ways to the sea, so nothing else catches them.
--- Dependencies: MineConfig (Fall). Asks nothing of the client.
-]==], [==[
---!strict
--- Purpose: brings back a player who falls out of the world or into a pit without a way out. The world ends at -9,000 for the ways to the sea, so nothing else catches them.
--- Dependencies: MineConfig (Fall). Asks nothing of the client.
-]==] },
-	{ "ServerScriptService.FallRescue", [==[
-
--- the last two places a player stood on: the newest may be the very edge they slipped off
-type Stand = { now: CFrame, before: CFrame }
-
-function R.start()
-	local stood: { [Player]: Stand } = {}
-	Players.PlayerRemoving:Connect(function(p) stood[p] = nil end)
-	task.spawn(function()
-]==], [==[
-
--- in a pit of MineConfig.Fall.Pits: the place beside it to stand on again, else nil. Their mines stand in workspace.Mines and say where their mouth is
-function R.pit(at: Vector3): CFrame?
-	local mines = workspace:FindFirstChild("Mines")
-	for _, b in ipairs(F.Pits) do
-		local mine = mines and mines:FindFirstChild(b[1])
-		local origin = mine and mine:GetAttribute("Origin")
-		if typeof(origin) == "CFrame" then
-			local p = origin:PointToObjectSpace(at)
-			if p.X > b[2] and p.Y > b[3] and p.Z > b[4] and p.X < b[5] and p.Y < b[6] and p.Z < b[7] then return origin * CFrame.new(b[8], b[9], b[10]) end
-		end
-	end
-	return nil
-end
-
--- the last two places a player stood on: the newest may be the very edge they slipped off
-type Stand = { now: CFrame, before: CFrame }
-
-local function back(char: Model, root: BasePart, to: CFrame)
-	root.AssemblyLinearVelocity = Vector3.zero
-	local _, turn = to:ToOrientation()
-	char:PivotTo(CFrame.new(to.Position + Vector3.new(0, F.Lift, 0)) * CFrame.Angles(0, turn, 0))
-	R.count += 1
-end
-
-function R.start()
-	local stood: { [Player]: Stand }, trapped: { [Player]: number } = {}, {}
-	Players.PlayerRemoving:Connect(function(p) stood[p], trapped[p] = nil, nil end)
-	task.spawn(function()
-]==] },
-	{ "ServerScriptService.FallRescue", [==[
-					local at = stood[player]
-					if human.FloorMaterial ~= Enum.Material.Air then
-]==], [==[
-					local at = stood[player]
-					local out = R.pit(root.Position)
-					if out then
-						local since = trapped[player] or os.clock()
-						trapped[player] = since
-						if os.clock() - since > F.Wait then back(char, root, out) end
-						continue
-					end
-					trapped[player] = nil
-					if human.FloorMaterial ~= Enum.Material.Air then
-]==] },
-	{ "ServerScriptService.FallRescue", [==[
-					elseif at and root.AssemblyLinearVelocity.Y < -F.Speed and at.now.Y - root.Position.Y > F.Drop and R.hopeless(root, char) then
-						root.AssemblyLinearVelocity = Vector3.zero
-						local _, turn = at.before:ToOrientation()
-						char:PivotTo(CFrame.new(at.before.Position + Vector3.new(0, F.Lift, 0)) * CFrame.Angles(0, turn, 0))
-						R.count += 1
-						warn(("[FallRescue] %s fell out of the world near %d, %d, %d"):format(player.Name, at.now.X, at.now.Y, at.now.Z))
-]==], [==[
-					elseif at and root.AssemblyLinearVelocity.Y < -F.Speed and at.now.Y - root.Position.Y > F.Drop and R.hopeless(root, char) then
-						back(char, root, at.before)
-						warn(("[FallRescue] %s fell out of the world near %d, %d, %d"):format(player.Name, at.now.X, at.now.Y, at.now.Z))
 ]==] },
 	{ "StarterPlayer.StarterPlayerScripts.MineView", [==[
 		sea = own.DescendantAdded:Connect(function(d) veil(d, true) end)
@@ -180,6 +104,44 @@ function R.start()
 	{ "StarterPlayer.StarterPlayerScripts.SeaRender", [==[
 if nearest > REST.Asleep then]==], [==[
 if nearest > REST.Asleep or folder:GetAttribute("Unseen") then]==] },
+	{ "ServerScriptService.FallRescue", [==[
+-- Public: start(); hopeless(root, char) -> true when nothing lies under them; wedged(root, char) -> true when no way is open; hollow(feet) -> the known hollow; count (rescues so far)
+]==], [==[
+-- Public: start(); hopeless(root, char) -> true when nothing lies under them; wedged(root, char) -> true when no way is open; hollow(feet) -> the known hollow; pit(at) -> where one stands again after a pit in a mine; count (rescues so far)
+]==] },
+	{ "ServerScriptService.FallRescue", [==[
+-- solid ground that stays where it is, flat enough to stand on
+]==], [==[
+-- in a pit of MineConfig.Fall.Pits: the place beside it to stand on again, else nil. Their mines stand in workspace.Mines and say where their mouth is
+function R.pit(at: Vector3): Vector3?
+	local mines = workspace:FindFirstChild("Mines")
+	for _, b in F.Pits or {} do
+		local mine = mines and mines:FindFirstChild(b[1])
+		local origin = mine and mine:GetAttribute("Origin")
+		if typeof(origin) == "CFrame" then
+			local p = origin:PointToObjectSpace(at)
+			if p.X > b[2] and p.Y > b[3] and p.Z > b[4] and p.X < b[5] and p.Y < b[6] and p.Z < b[7] then return origin * Vector3.new(b[8], b[9], b[10]) end
+		end
+	end
+	return nil
+end
+
+-- solid ground that stays where it is, flat enough to stand on
+]==] },
+	{ "ServerScriptService.FallRescue", [==[
+	local hollow = if cave then nil else R.hollow(root.Position - Vector3.new(0, CFG.Hip, 0))
+	if hollow then
+		w.hollowAt = w.hollowAt or now
+		if calm and now - (w.hollowAt :: number) >= CFG.Hollow then
+			put(player, w, root, back(w, char) or hollow.out + Vector3.new(0, CFG.Hip, 0), "was in a hollow without a way out")
+]==], [==[
+	local hollow = if cave then nil else R.hollow(root.Position - Vector3.new(0, CFG.Hip, 0))
+	local pit = if cave then R.pit(root.Position) else nil
+	if hollow or pit then
+		w.hollowAt = w.hollowAt or now
+		if calm and now - (w.hollowAt :: number) >= CFG.Hollow then
+			put(player, w, root, pit or back(w, char) or hollow.out + Vector3.new(0, CFG.Hip, 0), "was in a hollow without a way out")
+]==] },
 }
 assert(not game:GetService("RunService"):IsRunning(), "Edit mode only")
 local AssetService, Tags, SES = game:GetService("AssetService"), game:GetService("CollectionService"), game:GetService("ScriptEditorService")
@@ -211,7 +173,7 @@ for _, c in ipairs(PATCHES) do
 	if not at then table.insert(wrong, c[1] .. " is missing") continue end
 	local from, to = c[2], c[3]
 	if MODE == "undo" then from, to = to, from end
-	if once(at.Source, to) and not at.Source:find(from, 1, true) then say(at.Name .. ": already done")
+	if (at.Source:find(c[3], 1, true) == nil) == (MODE == "undo") and at.Source:find(to, 1, true) then say(at.Name .. ": already done")
 	elseif once(at.Source, from) then table.insert(todo, { at, from, to })
 	else table.insert(wrong, at.Name .. ": the text to change is not there once: " .. from:sub(1, 60)) end
 end
