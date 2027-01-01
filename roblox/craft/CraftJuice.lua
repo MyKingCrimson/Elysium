@@ -17,7 +17,7 @@
 --   CraftJuice.punch(strength)          camera kick, 0..1 (1 = a critical)
 --   CraftJuice.sound(id, speed, volume) a one-shot sound
 --   CraftJuice.tally(parent, spec)      the count-up tally; returns the seconds it takes
---        spec = { title, subtitle?, lines = { {label, value, kind} ... }, total, totalLabel?, xp?, skill?, position?, size? }
+--        spec = { subtitle?, lines = { {label, value, kind} ... }, total?, totalLabel?, position?, size? }
 --        line kind = "add" (ink) | "perfect" (verdigris) | "mult" (tide) | "crit"/"master" (rose) | "luck" (verdigris)
 --   CraftJuice.levelUp(skill, level)    the ring and banner for a level gained (true if shown)
 --   CraftJuice.juiceSkill(skill)        let a job's level-ups use the ring and banner (e.g. "Hunting")
@@ -98,6 +98,7 @@ function CJ.tally(parent, spec)
 	end
 	local per = 0
 	for _, ln in ipairs(spec.lines or {}) do per += math.clamp(math.abs(ln[2]), 1, 8) * TICKS + LINE end
+	if spec.total then per += red and 0 or 0.35 end
 	local duration = per + (red and 0 or 0.5)
 	task.spawn(function()
 		local running = 0
@@ -121,6 +122,21 @@ function CJ.tally(parent, spec)
 			s.Parent = r.v
 			fx.tween(s, 0.15, { Scale = 1 }, Enum.EasingStyle.Back)
 			task.wait(LINE)
+		end
+		-- the total slams down
+		if spec.total and panel.Parent then
+			UI.divider({ LayoutOrder = 90, Parent = panel })
+			local row = UI.new("Frame", { LayoutOrder = 91, Size = UDim2.new(1, 0, 0, 30), BackgroundTransparency = 1, Parent = panel })
+			UI.text("Judgement", spec.totalLabel or "Score", { Size = UDim2.new(0.5, 0, 1, 0), TextSize = 20, Parent = row })
+			local tv = UI.text("Judgement", tostring(spec.total), {
+				AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.new(0.5, 0, 1, 0),
+				TextXAlignment = Enum.TextXAlignment.Right, Parent = row,
+			})
+			local s = Instance.new("UIScale")
+			s.Scale = red and 1 or 2.2
+			s.Parent = tv
+			fx.tween(s, 0.22, { Scale = 1 }, Enum.EasingStyle.Back)
+			fx.sound(SLAM, nil, 0.9 + math.clamp((spec.total or 0) / 100, 0, 1) * 0.3, 0.5)
 		end
 	end)
 	return duration, panel
