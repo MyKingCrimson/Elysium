@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""python3 build_weapon_styles.py LIVE_DIR JOINED_DIR NEW_LIST OUT.lua
+"""python3 build_weapon_styles.py LIVE_DIR JOINED_DIR NEW_LIST OUT.lua [BACKUP_NAME [TITLE]]
 Makes the installer that lays the weapons' own styles over the live combat scripts: small anchored replacements (never a whole script), new modules, a check
 without writing and a way back. LIVE_DIR: the game's scripts as loot/rbxl_scripts writes them; JOINED_DIR: the same scripts with this work in them."""
-import difflib, pathlib, re, sys
+import difflib, json, pathlib, re, sys
 
 live_dir, joined_dir, new_list, out = map(pathlib.Path, sys.argv[1:5])
+backup = sys.argv[5] if len(sys.argv) > 5 else "WeaponStylesInstallBackup"  # every installer keeps its own copies
+title = sys.argv[6] if len(sys.argv) > 6 else None  # first line of the installer
 read = lambda p: p.read_bytes().decode().replace("\r\n", "\n")
 new = new_list.read_text().split()
 
@@ -41,13 +43,21 @@ def quote(s):
     return f"[{'=' * n}[\n{s}]{'=' * n}]"
 
 
+def standing(script, fresh):
+    """the form another installer gives the same place, if it has one: it counts as done and stays as it is"""
+    for f in FORMS:
+        if f["script"] == script and f["mark"] in fresh: return [f["form"], f["form"]]
+    return []
+
+
+FORMS = json.loads((pathlib.Path(__file__).resolve().parent / "weapon_styles_forms.json").read_text())
 parts, count = [], 0
 for p in sorted(joined_dir.glob("*.lua")):
     if p.stem in new: continue
     hs = hunks(read(live_dir / p.name), read(p)); count += len(hs)
-    parts.append(f"table.insert(PATCHES, {{ path = \"{p.stem}\", hunks = {{\n" + ",\n".join(f"{{ {quote(x)}, {quote(y)} }}" for x, y in hs) + "\n} })\n")
+    parts.append(f"table.insert(PATCHES, {{ path = \"{p.stem}\", hunks = {{\n" + ",\n".join("{ " + ", ".join(map(quote, [x, y, *standing(p.stem, y)])) + " }" for x, y in hs) + "\n} })\n")
     print(f"{p.stem}: {len(hs)} places")
 for n in sorted(new, key=lambda n: n.count(".")): parts.append(f"table.insert(NEW, {{ path = \"{n}\", source = {quote(read(joined_dir / (n + '.lua')))} }})\n")
 frame = (pathlib.Path(__file__).resolve().parent / "weapon_styles_install.luau").read_text()
-out.write_text(frame.replace("--PARTS--\n", "".join(parts)))
+out.write_text(frame.replace("the weapons' own fighting styles (eleven weapons), hitboxes that follow the blade, strings with a parry pause, limb wounds by an earned roll.", title or "the weapons' own fighting styles (eleven weapons), hitboxes that follow the blade, strings with a parry pause, limb wounds by an earned roll.").replace("WeaponStylesInstallBackup", backup).replace("--PARTS--\n", "".join(parts)))
 print(f"{out.name}: {out.stat().st_size} bytes, {count} places in {len(parts) - len(new)} scripts, {len(new)} new modules")

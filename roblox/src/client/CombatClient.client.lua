@@ -266,11 +266,12 @@ local function gripOf(char, name)
 end
 
 local function strikerPart(char, wdef, src)
-	if src == nil or src == "R" or src == "Butt" then
+	if src == nil or src == "R" or src == "Butt" or src == "Both" then
 		local grip = gripOf(char, "EquippedWeapon")
 		if grip then
 			local reach = wdef and wdef.Reach or 3
 			if src == "Butt" then return grip, 0, -(wdef and wdef.Butt or 1) end
+			if src == "Both" then return grip, -(wdef and wdef.Butt or 1), reach end
 			return grip, reach * (wdef and wdef.StrikeFrom or 0.2), reach
 		end
 		src = "RFist"
@@ -721,6 +722,7 @@ RunService.PreSimulation:Connect(function(dt)
 		local pose, drop, weights
 		local riding = false
 		local sprinting = char:GetAttribute("Sprinting") == true
+		r.upperMove = (r.upperMove or 1) + ((attackingNow and 0.35 or 1) - (r.upperMove or 1)) * (1 - math.exp(-22 * dt)) -- eased: a blow out of a vault or a slide must not jump
 		local carryClass = w and w.Carry ~= "none" and w.Carry or nil
 		local wantCarry = carryClass and not r.play and r.guardMode == "off" and (relaxed or sprinting)
 		if root and hum and hum.Health > 0 then
@@ -739,7 +741,7 @@ RunService.PreSimulation:Connect(function(dt)
 			opts.parkour = char:GetAttribute("Traverse") or (char == player.Character and PARKOUR and PARKOUR.Local.state) or char:GetAttribute("Parkour") opts.lean = char:GetAttribute("TraverseLean")
 			opts.baseR, opts.baseYaw, opts.sink = shown.R, yaw, cdrop
 			opts.feet = set and set.Feet and (set.Feet[r.stance] or set.Feet.Guard) or nil
-			opts.guard, opts.quiet, opts.upper = set ~= nil and not relaxed, math.max(r.legW, r.fullW), attackingNow and 0.35 or 1
+			opts.guard, opts.quiet, opts.upper = set ~= nil and not relaxed, math.max(r.legW, r.fullW), r.upperMove
 			opts.scale, opts.skirt = r.scale, char:GetAttribute("LongSkirt") ~= nil
 			local cam = workspace.CurrentCamera
 			local near = not hum.SeatPart and cam and (cam.CFrame.Position - root.Position).Magnitude < ACFG.Loco.FeetRange
@@ -778,7 +780,7 @@ RunService.PreSimulation:Connect(function(dt)
 		r.legW += (wantLegs - r.legW) * (1 - math.exp(-16 * dt))
 		if math.abs(wantLegs - r.legW) < 0.01 then r.legW = wantLegs end
 		-- the upper body of the stride gives way to an attack so the blade goes where the clip says
-		local upperMove = attackingNow and 0.35 or 1
+		local upperMove = r.upperMove
 
 		for key, joint in pairs(r.joints) do
 			local c = shown[key] or ZERO
@@ -889,7 +891,12 @@ RunService.PreSimulation:Connect(function(dt)
 					if carried.Position.Magnitude < 0.01 then carried = nil end
 				end
 				if not mine then r.belt = carried or nil end
-				if carried or weld:GetAttribute("Roll") ~= ang then
+				local stow = name == "EquippedWeapon" and not left and LOCO.stowed and weights.stowClass and weights.stow or 0
+				local hand = stow > 0 and KIN.handOnChest(r.joints)
+				if hand then -- both hands climb: the long weapon hangs on the back
+					weld:SetAttribute("Roll", nil)
+					weld.C0 = hand:Inverse() * LOCO.stowed(weights.stowClass, CFrame.identity, hand * base, stow)
+				elseif carried or weld:GetAttribute("Roll") ~= ang then
 					weld:SetAttribute("Roll", not carried and ang or nil)
 					weld.C0 = base * CFrame.Angles(0, math.rad(ang), 0) * (carried or CFrame.identity)
 				end

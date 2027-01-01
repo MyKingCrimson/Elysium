@@ -1,4 +1,4 @@
--- Elysium: installer of the weapons' own fighting styles (eight weapons), hitboxes that follow the blade, strings with a parry pause, limb wounds by an earned roll.
+-- Elysium: installer of the weapons' own fighting styles (eleven weapons), hitboxes that follow the blade, strings with a parry pause, limb wounds by an earned roll.
 -- Built by roblox/combat/build_weapon_styles.py: do not edit. Runs in Edit mode, uploads nothing, can be run again.
 --   MODE "check"    changes nothing: says for every place whether it fits, is already there, or doesn't fit
 --   MODE "install"  only if every place fits; keeps a copy of each script first (ServerStorage.WeaponStylesInstallBackup)
@@ -39,9 +39,13 @@ for _, p in ipairs(PATCHES) do
 	local src, done = string.gsub(s.Source, "\r\n", "\n"), 0
 	for i = 1, #p.hunks do
 		local h = p.hunks[back and #p.hunks + 1 - i or i]
-		local from, to = h[back and 2 or 1], h[back and 1 or 2]
+		local o = 0 -- a place with two forms (the climbing installer writes the second): the one that stands here counts
+		if h[3] and times(src, h[1]) == 0 and times(src, h[2]) == 0 then o = 2 end
+		local from, to = h[o + (back and 2 or 1)], h[o + (back and 1 or 2)]
 		local n, at = times(src, from)
-		if n == 1 then
+		if from == to and n == 1 then
+			there += 1
+		elseif n == 1 then
 			src = string.sub(src, 1, at - 1) .. to .. string.sub(src, at + #from)
 			done += 1
 		elseif n == 0 and times(src, to) == 1 then

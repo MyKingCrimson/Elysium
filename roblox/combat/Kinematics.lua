@@ -184,8 +184,10 @@ function K.blade(rig, pose, wdef, hand, roll)
 	local from = (wdef and wdef.StrikeFrom or 0.2) * reach
 	local up = g.UpVector
 	local edge = g:VectorToWorldSpace(wdef and wdef.Edge or Vector3.new(0, 0, -1))
+	local side = wdef and wdef.StrikeSide -- { base, tip }: how far the steel stands beside the line of the grip, in studs towards the edge (an axe head, a curved blade)
+	local out = edge * (rig.scale or 1)
 	return {
-		grip = g, base = g.Position + up * from, tip = g.Position + up * reach, axis = up, edge = edge,
+		grip = g, base = g.Position + up * from + out * (side and side[1] or 0), tip = g.Position + up * reach + out * (side and side[2] or 0), axis = up, edge = edge,
 		butt = g.Position - up * ((wdef and wdef.Butt or 0.4) * (rig.scale or 1)),
 	}
 end
@@ -207,7 +209,7 @@ function K.limb(rig, pose, name)
 end
 
 -- The striking segment of a move at a pose: { base, tip } in root space.
--- src: "R" / "L" (weapon in that hand), "Butt" (other end of a shaft), or a limb name.
+-- src: "R" / "L" (weapon in that hand), "Butt" (other end of a shaft), "Both" (a staff that strikes with one end, then the other), or a limb name.
 function K.striker(rig, pose, wdef, src, roll)
 	if src == nil or src == "R" or src == "L" then
 		local b = K.blade(rig, pose, wdef, src or "R", roll)
@@ -215,6 +217,9 @@ function K.striker(rig, pose, wdef, src, roll)
 	elseif src == "Butt" then
 		local b = K.blade(rig, pose, wdef, "R", roll)
 		return b.grip.Position, b.butt, b
+	elseif src == "Both" then
+		local b = K.blade(rig, pose, wdef, "R", roll)
+		return b.butt, b.tip, b
 	elseif src == "Shield" then
 		local cf = partCF(rig, pose, "LE", {})
 		local c = cf:PointToWorldSpace(Vector3.new(-0.35, -0.3, -0.2) * (rig.scale or 1))
@@ -421,6 +426,18 @@ function K.forearm(root, joints, left)
 	for _, key in ipairs(if left then LEFT_ARM else RIGHT_ARM) do
 		local j = joints[key]
 		local c0, c1
+		if j then c0, c1 = jointFrames(j) end
+		if not c0 then return nil end
+		cf = cf * c0 * j.Transform * c1:Inverse()
+	end
+	return cf
+end
+
+-- The right hand as the chest holds it in this very frame (the parts themselves still stand where the last one left them). joints: the rig's own, by key.
+function K.handOnChest(joints)
+	local cf = CFrame.identity
+	for _, key in ipairs({ "RS", "RE", "RW" }) do
+		local j, c0, c1 = joints[key], nil, nil
 		if j then c0, c1 = jointFrames(j) end
 		if not c0 then return nil end
 		cf = cf * c0 * j.Transform * c1:Inverse()

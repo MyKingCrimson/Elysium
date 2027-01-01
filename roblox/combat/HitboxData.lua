@@ -144,6 +144,40 @@ HitboxData.Weapons = {
 		heavy = { id = "Heavy Roof beam", travel = 16, pause = 18, active = 5, recovery = 36 },
 		crit = { { id = "Critical From the ground", travel = 18, pause = 20, active = 4, recovery = 8, src = "Butt" }, { id = "Critical Falling beam", travel = 12, pause = 12, active = 5, recovery = 46 } },
 	},
+	-- (second group of the later weapons: not in the first installer)
+	Battleaxe = {
+		radius = 0.6,
+		light = {
+			{ id = "1 Gut ripper", travel = 13, pause = 22, active = 5, recovery = 22 },
+			{ id = "2 Skull chop", travel = 13, pause = 26, active = 5, recovery = 12 },
+			{ id = "3 Backhand", travel = 11, pause = 9, active = 5, recovery = 12 },
+			{ id = "4 Into the ground", travel = 13, pause = 9, active = 6, recovery = 50 },
+		},
+		heavy = { id = "Heavy Shoulder first", travel = 17, pause = 20, active = 6, recovery = 40 },
+		crit = { { id = "Critical Up through him", travel = 18, pause = 21, active = 5, recovery = 9 }, { id = "Critical Down the same road", travel = 12, pause = 12, active = 6, recovery = 48 } },
+	},
+	Qiang = {
+		radius = 0.17,
+		light = {
+			{ id = "1 Out of the ring", travel = 12, pause = 18, active = 3, recovery = 8, at = 0.7 },
+			{ id = "2 Butt from below", travel = 10, pause = 8, active = 3, recovery = 18, src = "Butt" },
+			{ id = "3 Falling shaft", travel = 12, pause = 24, active = 4, recovery = 9 },
+			{ id = "4 The dragon lifts its head", travel = 9, pause = 7, active = 3, recovery = 45, at = 0.7 },
+		},
+		heavy = { id = "Heavy Back turned", travel = 19, pause = 19, active = 4, recovery = 38, at = 0.7 },
+		crit = { { id = "Critical Iron broom", travel = 18, pause = 20, active = 4, recovery = 8 }, { id = "Critical Nine suns", travel = 12, pause = 12, active = 4, recovery = 46, at = 0.7 } },
+	},
+	Moonglaive = {
+		radius = 0.3,
+		light = {
+			{ id = "1 Waxing", travel = 13, pause = 19, active = 4, recovery = 10 },
+			{ id = "2 Quarter moon", travel = 11, pause = 9, active = 4, recovery = 10 },
+			{ id = "3 Waning", travel = 11, pause = 9, active = 4, recovery = 22 },
+			{ id = "4 Gibbous", travel = 13, pause = 25, active = 4, recovery = 48 },
+		},
+		heavy = { id = "Heavy Full moon", travel = 17, pause = 20, active = 5, recovery = 38 },
+		crit = { { id = "Critical New moon", travel = 19, pause = 21, active = 4, recovery = 9 }, { id = "Critical The moon falls", travel = 12, pause = 13, active = 5, recovery = 46 } },
+	},
 } :: { [string]: Weapon }
 
 -- The light chain of every weapon: how many blows each quick string has. Between two strings lies the pause in which the defender parries, after the last one the
@@ -156,8 +190,8 @@ HitboxData.Strings = {
 	Dagger = chain({ 3, 2 }, 22, 52, 66), Karambit = chain({ 2, 3 }, 22, 50, 66),
 	Sword = chain({ 2, 2 }, 25, 54, 72), Rapier = chain({ 3, 1 }, 23, 54, 70), Katana = chain({ 2, 2 }, 22, 58, 74), Sabre = chain({ 1, 3 }, 24, 52, 72), Gladius = chain({ 2, 2 }, 22, 48, 66),
 	Longsword = chain({ 2, 2, 1 }, 27, 56, 78), Greatsword = chain({ 1, 2 }, 37, 64, 92), Twinsun = chain({ 2, 2 }, 34, 64, 90),
-	Spear = chain({ 2, 1 }, 34, 62, 78), Qiang = chain({ 2, 2 }, 25, 54, 74), Hoplite = chain({ 1, 3 }, 26, 54, 74), Moonglaive = chain({ 3, 1 }, 30, 60, 82), Bo = chain({ 3, 2 }, 24, 54, 74),
-	Greataxe = chain({ 1, 1, 2 }, 38, 64, 94), Battleaxe = chain({ 1, 3 }, 33, 62, 88), VikingAxe = chain({ 2, 2 }, 28, 56, 78), Mace = chain({ 1, 2, 1 }, 32, 60, 84),
+	Spear = chain({ 2, 1 }, 34, 62, 78), Qiang = chain({ 2, 2 }, 28, 54, 74), Hoplite = chain({ 1, 3 }, 26, 54, 74), Moonglaive = chain({ 3, 1 }, 34, 60, 82), Bo = chain({ 3, 2 }, 24, 54, 74),
+	Greataxe = chain({ 1, 1, 2 }, 38, 64, 94), Battleaxe = chain({ 1, 3 }, 37, 62, 88), VikingAxe = chain({ 2, 2 }, 28, 56, 78), Mace = chain({ 1, 2, 1 }, 32, 60, 84),
 	Kali = chain({ 4, 1 }, 22, 54, 70), TwinBlades = chain({ 2, 4 }, 22, 56, 76), Fists = chain({ 3, 1 }, 22, 50, 66),
 } :: { [string]: Chain }
 
