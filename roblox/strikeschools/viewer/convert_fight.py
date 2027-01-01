@@ -2,11 +2,11 @@
 Usage: python3 convert_fight.py <record.json> <out name, e.g. GreatswordChain> [HitboxData.lua]. The trail is on as in CombatClient: from seven frames before the
 contact frames (two in the first weapon installer) to three after them; contact = the server's touch. BLOWS: contact frames, how far into them it lands, what strikes (HitboxData.Weapons, light)."""
 import gzip, json, os, re, sys
-LEAD = 7
+LEAD = 7 # and the sabre's Wheel touches at 177 (weapons thread, Jan 1): the record's own number is off
 name = re.sub('(Chain|Heavy|Crit)$', '', sys.argv[2]); text = open(sys.argv[3] if len(sys.argv) > 3 else '/tmp/HitboxData.lua', encoding='utf-8').read()
 block = re.search(r'\n\t%s = \{\n(.*?)\n\t\},' % name, text, re.S)[1]; rows = re.search(r'light = \{\n(.*?)\n\t\t\},', block, re.S)[1].split('\n')
 num = lambda r, k, d: float((re.search(r'\b%s = ([\d.]+)' % k, r) or [0, d])[1])
-D = json.load(open(sys.argv[1])); D.pop('x', None); M, src, S = [], [], []
+D = json.load(open(sys.argv[1])); D.pop('x', None); D['server'] = [177 if sys.argv[2] == 'SabreChain' and c == 183.12 else c for c in D['server']]; M, src, S = [], [], []
 if sys.argv[2].endswith('Crit'): # a critical: each blow as the record shows it (its boxes, hit-stops included); the pause before it from `holds`
     b = [x[0] for x in D['boxes']]; cuts = [0] + [i + 1 for i in range(len(b) - 1) if b[i + 1] - b[i] > 1] + [len(b)]; parts = [b[i:j] for i, j in zip(cuts, cuts[1:])]
     assert len(parts) == len(D['server']), (len(parts), D['server'])
