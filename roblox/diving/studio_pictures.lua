@@ -2,10 +2,10 @@
 -- Nothing is touched while an id is missing or belongs to another picture. What stood there before is kept as attributes Was... on each mesh; to go back set BACK = true.
 local BACK = false
 local IDS = { -- picture name without .png = its number
-	bubble = 0, swirl = 0, ring = 0,
-	caskbreaker_skin_v2 = 0, caskbreaker_rough = 0, cobbleshark_skin_v2 = 0, cobbleshark_rough = 0, kraken_skin_v2 = 0, kraken_rough = 0,
-	ray_skin_v2 = 0, ray_rough = 0, saltdrake_skin_v2 = 0, saltdrake_rough = 0, seal_skin_v2 = 0, seal_rough = 0,
-	thresher_skin_v2 = 0, thresher_rough = 0, viper_skin_v2 = 0, viper_rough = 0, whale_skin_v2 = 0, whale_rough = 0,
+	bubble = 81755644165622, swirl = 135977513583261, ring = 104695951830258,
+	caskbreaker_skin_v2 = 104253316252505, caskbreaker_rough = 126246368785832, cobbleshark_skin_v2 = 108273677120405, cobbleshark_rough = 86366565550903, kraken_skin_v2 = 126492181620032, kraken_rough = 87364560365509,
+	ray_skin_v2 = 95851078231734, ray_rough = 122669023162506, saltdrake_skin_v2 = 113961710827183, saltdrake_rough = 124542968803996, seal_skin_v2 = 106052043217811, seal_rough = 101063930436152,
+	thresher_skin_v2 = 136493458171288, thresher_rough = 107403850052626, viper_skin_v2 = 90338179463015, viper_rough = 125500170481653, whale_skin_v2 = 118300662696182, whale_rough = 130717247209055,
 }
 local KINDS = { "caskbreaker", "cobbleshark", "kraken", "ray", "saltdrake", "seal", "thresher", "viper", "whale" }
 local Market = game:GetService("MarketplaceService")
