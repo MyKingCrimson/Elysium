@@ -17,7 +17,7 @@ V.__div = function(a, b) return vec(a.X / b, a.Y / b, a.Z / b) end
 V.__unm = function(a) return vec(-a.X, -a.Y, -a.Z) end
 V.Dot = function(a, b) return a.X * b.X + a.Y * b.Y + a.Z * b.Z end
 Vector3 = { new = vec, zero = vec() }
-typeof = function(v) return getmetatable(v) == V and "Vector3" or type(v) end
+typeof = function(v) return getmetatable(v) == V and "Vector3" or type(v) == "table" and rawget(v, "IsA") and "Instance" or type(v) end
 local function frame(p, look) look = look or vec(0, 0, 1) return setmetatable({ p = p, LookVector = look, RightVector = vec(-look.Z, 0, look.X) }, CF) end
 CF.__index = function(c, k) if k == "Rotation" then return c end return CF[k] end
 CF.__add = function(c, v) return frame(v, c.LookVector) end
@@ -30,7 +30,7 @@ local sent = {}
 Instance = { new = function() return { FireClient = function(_, _, k, d) table.insert(sent, { k, d }) end, OnServerEvent = { Connect = function() end } } end }
 local everyone = {}
 weather = 'Clear'
-local svc = { GetPlayers = function() return everyone end, PlayerRemoving = { Connect = function() end }, Heartbeat = { Connect = function() end }, FindFirstChild = function() return nil end, GetAttribute = function(_, k) return k == 'W_To' and weather or nil end }
+local svc = { GetPlayers = function() return everyone end, PlayerRemoving = { Connect = function() end }, PlayerAdded = { Connect = function() end }, GetPlayerByUserId = function(_, id) for _, p in ipairs(everyone) do if p.UserId == id then return p end end return nil end, Heartbeat = { Connect = function() end }, FindFirstChild = function() return nil end, GetAttribute = function(_, k) return k == 'W_To' and weather or nil end }
 game = { GetService = function() local s s = setmetatable({ WaitForChild = function(_, c) if c == "Skills" or c == "Progression" then return s end return { __mod = c } end }, { __index = svc }) return s end }
 
 local shields = {}
@@ -39,8 +39,8 @@ MODS.SkillService = function() return {
 	heal = function(_, char, n) char.hum.Health = math.min(char.hum.MaxHealth, char.hum.Health + n) return n end,
 	setShield = function(char, n) char:SetAttribute("Shield", n > 0 and n or nil) shields[char] = n end, addXP = function() end } end
 MODS.SpellService = function() local st = {} return { state = function() return st end } end
-MODS.LimbService = function() return { isHurt = function() return false end, treat = function() end } end
-MODS.SkillConfig = function() return { SpellXP = { CastShare = 0.05 }, Mastery = { Class = { Dagger = "Light", Sword = "Medium", Greataxe = "Heavy", Fists = "Light" } } } end
+MODS.LimbService = function() return { isHurt = function() return false end, treat = function() end, get = function() return { LeftArm = { hp = 80 } } end, damage = function(char, limb, n) LIMB_HITS = LIMB_HITS or {} table.insert(LIMB_HITS, { char, limb, n }) end } end
+MODS.SkillConfig = function() return { SpellXP = { CastShare = 0.05 }, Creatures = { Deer = { behaviour = "flee" }, Wolf = { behaviour = "hostile" } }, Mastery = { Class = { Dagger = "Light", Sword = "Medium", Greataxe = "Heavy", Fists = "Light" } } } end
 CARDS_TOLD, ANSWERED = nil, {}
 MODS.CardEffects = function()
 	local ills = {}
@@ -230,7 +230,7 @@ do
 	a, b = done("Duel", 0.02) run(0.1) local c = man(vec(3, 0, 0)) FX.hit(c, a, { kind = "light", atk = { Damage = 20 }, dmgMul = 1 }) check("Duel: 25% less from others", a.hum.Health == 85) FX.hit(b, a, { kind = "light", atk = { Damage = 10 }, dmgMul = 1 }) check("not from each other", a.hum.Health == 75)
 	a, b = done("StartOver", 0.02) A.setReady(a, "StartOver", 0) A.setReady(a, "Haymaker", T + 30) cast(a, "StartOver", 0.02) check("Start Over", A.readyAt(a).Haymaker <= T)
 	a, b = done("NotYours", 0.02, 4) A.setReady(a, "NotYours", 0) A.mod(a, "Slow", 5, { bad = true, speed = 0.5, by = b }) cast(a, "NotYours", 0.02) check("Not Yours", H.speed(a, 10) == 10 and H.speed(b, 10) == 5)
-	a, b = pair() a.friend = true b.friend, b.state = true, "downed" cast(a, "GetUp", 0.02) check("Get Up", b.hum.Health == 15 and b.state == "idle")
+	a, b = pair() A.mates = function(f, g) return f ~= g end b.state = "downed" cast(a, "GetUp", 0.02) check("Get Up", b.hum.Health == 15 and b.state == "idle") A.mates = function() return false end
 	a, b = done("MirrorLesson", 0.02) check("Mirror Lesson with nobody to copy costs nothing", a.resolve == 100 and A.readyAt(a).MirrorLesson <= T)
 	a, b = done("Refuse", 0.02) A.stop(a, 1) check("Refuse", a.state ~= "stunned")
 	check("no errors in the single ones", #warned == 0, warned[1])

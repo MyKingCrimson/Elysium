@@ -16,11 +16,16 @@ NEW = [
     (FOLDER + 'AbilityFX', 'ModuleScript', P + 'client/AbilityFX.lua'),
     (SPS + 'AbilityClient', 'LocalScript', P + 'client/AbilityClient.client.lua'),
     (SPS + 'CardClient', 'LocalScript', P + 'client/CardClient.client.lua'),
+    (SSS + 'GroupService', 'ModuleScript', P + 'server/GroupService.lua'),
+    (SSS + 'GroupCards', 'ModuleScript', P + 'server/GroupCards.lua'),
+    (FOLDER + 'ProgressionAdmin', 'ModuleScript', P + 'shared/ProgressionAdmin.lua'),
+    (SPS + 'GroupClient', 'LocalScript', P + 'client/GroupClient.client.lua'),
     (SSS + 'SailingJob', 'ModuleScript', P + 'server/SailingJob.lua'),
     (SPS + 'JobPerkClient', 'LocalScript', P + 'client/JobPerkClient.client.lua'),
     (SPS + 'CardKeyClient', 'LocalScript', P + 'client/CardKeyClient.client.lua'),
 ]
 J = ' -- [ElysiumJobPerks]'
+GR = ' -- [ElysiumGroups]'
 SAIL = 'local SAILING = require(ServerScriptService:WaitForChild("SailingJob")) :: any' + J + '\n'
 # DiveService also carries these lines in the diving thread's own sources: without SailingJob nothing changes there
 DIVE_SAIL = '''local job = game:GetService("ServerScriptService"):FindFirstChild("SailingJob") -- [ElysiumJobPerks]
@@ -73,6 +78,15 @@ PATCHES = [
         ('		card("drop", false, f) -- [ElysiumAbilities]\n		blockStart(f)\n', '		card("drop", false, f) -- [ElysiumAbilities]\n		if card("guardKey", false, f) then return end' + T + ' the key struck with the hilt\n		blockStart(f)\n'),
         # Come Back Here: a thrown weapon can't be drawn
         ('	if f.weapon == name then return true end\n', '	if f.weapon == name then return true end\n	if not card("canHold", true, f, name) then return false end' + T + '\n'),
+        # groups: friends hurt each other for a share, a heavy blow of theirs only makes you flinch and can't finish you
+        ('	amount = skillsCall(SKILLS.outgoing, amount, attacker, target, amount, atk)\n', '	amount = skillsCall(SKILLS.outgoing, amount, attacker, target, amount, atk)\n	if attacker and attacker ~= target then amount *= card("groupShare", 1, target, attacker) end' + GR + '\n'),
+        ('	if target.state == "downed" then\n		if lk == "Heavy" then\n', '	if target.state == "downed" then\n		if lk == "Heavy" and not card("gentle", false, target, attacker) then' + GR + '\n'),
+        ('		elseif a.react then -- [ElysiumAbilities]', '		elseif card("gentle", false, target, attacker) then' + GR + ' a blow of a friend\n			stun(target, ACFG.React.Flinch, "Stunned", "flinch", dir)\n		elseif a.react then -- [ElysiumAbilities]'),
+        ('			if damagePoise(target, atk.Poise * ACFG.React.ArmorPoise) then\n', '			if damagePoise(target, atk.Poise * ACFG.React.ArmorPoise * card("groupShare", 1, target, attacker)) then' + GR + '\n'),
+        ('		target.resolve = math.max(0, target.resolve - atk.Poise * B.StaminaPerPoise)\n', '		target.resolve = math.max(0, target.resolve - atk.Poise * B.StaminaPerPoise * card("groupShare", 1, target, attacker))' + GR + '\n'),
+        ('			if not d.bumped[target] and canHit(f, target) and target.state ~= "knockdown"', '			if not d.bumped[target] and canHit(f, target) and not card("gentle", false, target, f) and target.state ~= "knockdown"'),
+        ('CFG.PoiseRegen * (char:GetAttribute("PoiseRegenMul") or 1) * dt', 'CFG.PoiseRegen * (char:GetAttribute("PoiseRegenMul") or 1) * card("poiseRegen", 1, f) * dt'),
+        ('		foe = function(f, g) return canHit(f, g) and ', '		foe = function(f, g) return canHit(f, g) and not card("gentle", false, g, f) and '),
         # what the cards may do here
         ('		of = function(char) return fighters[char] end,\n', '''		of = function(char) return fighters[char] end,
 		-- [ElysiumDeeds] a weapon in the hand, a shield gone for a while, the numbers of the heavy blow
@@ -88,6 +102,13 @@ PATCHES = [
 		end,
 '''),
     ]),
+    (SPS + 'MenuClient', [
+        ('{ "Journal", "journal" }, { "Characters", "tomenu" }', '{ "Journal", "journal" }, { "Group", "group" }, { "Characters", "tomenu" }'),
+        ('			elseif e[2] == "tomenu" then\n', '			elseif e[2] == "group" then' + GR + '\n				closeMenu()\n				if _G.GroupUI then task.delay(0.2, _G.GroupUI.open, true) end\n			elseif e[2] == "tomenu" then\n'),
+    ]),
+    (SPS + 'MenuMouse', [
+        ('"LoreHUD", "LoreMenus",\n', '"LoreHUD", "LoreMenus",\n	"ElysiumGroup",' + GR + '\n'),
+    ]),
     (SPS + 'CombatClient', [
         ('(t - p.holdT0) * FPS >= clip.charge.max) then\n', '(t - p.holdT0) * FPS >= clip.charge.max + (r.char:GetAttribute("ChargeMore") or 0)) then' + T + '\n'),
     ]),
@@ -96,6 +117,7 @@ PATCHES = [
         _bandage('use.heal'), _bandage('per'),
     ]),
     (RS + 'ControlsData', [
+        ('		{ text = "Journal: quests and standing",', '		{ text = "Your group: ask people in, leave", kb = { "Menu, then Group" }, pad = { "Menu, then Group" } },' + GR + '\n		{ text = "An invitation into a group: yes, no", kb = { K.Y, K.N }, pad = { "Menu, then Group" } },\n		{ text = "Journal: quests and standing",'),
         ('		{ text = "The ability in your support slot; while it is empty,', '		{ text = "The cards you use yourself: tap for the chosen one, hold for the next (gamepad: with LT)", kb = { K.Tab }, pad = { K.ButtonY, K.DPadRight } },' + T + '\n		{ text = "The ability in your support slot; while it is empty,'),
     ]),
     # ---- the job Sailing: XP, seven perks, six cards (SailingJob)

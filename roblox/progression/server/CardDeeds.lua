@@ -545,7 +545,7 @@ return function(A: any): any
 			local look = d and d.dir or f.root.CFrame.LookVector
 			for _, g in ipairs(A.near(f, f.root.Position, N.UnderTheGuard.reach - C.Abilities.Cast.Body)) do
 				local off = A.flat(g.root.Position - f.root.Position)
-				if g.blocking and off.Magnitude > 0.1 and off.Unit:Dot(look) > 0.4 then
+				if g.blocking and not A.gentle(f, g) and off.Magnitude > 0.1 and off.Unit:Dot(look) > 0.4 then
 					s.underAt = t + N.UnderTheGuard.every
 					local behind = g.root.Position - A.flat(g.root.CFrame.LookVector).Unit * 3.5
 					A.place(f, Vector3.new(behind.X, f.root.Position.Y, behind.Z), g.root.Position)
@@ -626,7 +626,7 @@ return function(A: any): any
 			end
 			if has(f, "BeltGrab") and t >= (of(f).beltAt or 0) then
 				for _, g in ipairs(A.near(f, f.root.Position, N.BeltGrab.reach - C.Abilities.Cast.Body)) do
-					if g.dash and not A.any(g, "sturdy") then
+					if g.dash and not A.any(g, "sturdy") and not A.gentle(f, g) then
 						ready(f, "beltAt", N.BeltGrab.every)
 						g.iEnd = 0
 						A.FX.stun(g, 0.3, "flinch", A.flat(g.root.Position - f.root.Position))

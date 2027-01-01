@@ -6,7 +6,7 @@ See "Progression" in `roblox/SYSTEMS.md` for the API and what works in a fight t
 - `data/`, `gen_data.py`: the approved designs the decks are made from. `data/` also holds cards players must not know about; they are left out of the decks.
 - `patches.py`: every change to live scripts. `build_install.py`: makes `roblox/install/install_progression.lua`; `--dry <live scripts>` checks the anchors.
 - `patches_cards.py`, `patches_world.py` (bandages, limbs, skinning, mining, movement), `patches_abilities.py`, `patches_jobs.py`: what cards, abilities and job perks change in live scripts, one installer: `python3 roblox/loot/build_install.py --set progression:patches_abilities [--dry <live scripts>]` makes `roblox/install/install_abilities.lua`. The combat patches fit the playtest file and PR 53, the mining ones the playtest file and PR 80 (`EITHER`).
-- `patches_deeds.py`: the newest 42 cards, on top of the above: `python3 roblox/loot/build_install.py --set progression:patches_deeds [--dry <live scripts>]` makes `roblox/install/install_card_deeds.lua`.
+- `patches_deeds.py`: the newest 59 cards, the job Sailing and groups of players, on top of the above: `python3 roblox/loot/build_install.py --set progression:patches_deeds [--dry <live scripts>]` makes `roblox/install/install_card_deeds.lua`.
 - `art/`, `UPLOADS.md`: pictures.
 
 ## Installing (playtest file only)
@@ -17,7 +17,7 @@ Undo: `ServerStorage.ProgressionInstallBackup` and the installer's own backup.
 
 ## The newest cards and the job Sailing (Jan 1, built offline, not yet in the playtest file)
 
-Install: save a copy, extract the live scripts, run the dry run above on them, then run `install_card_deeds.lua` in the command bar in Edit mode. No uploads. It fits the playtest file as it is and also with the weapons installer of PR 53: run offline in both orders, the 16 shared scripts come out the same.
+Install: save a copy, extract the live scripts, run the dry run above on them, then run `install_card_deeds.lua` in the command bar in Edit mode. No uploads. It fits the playtest file as it is and also with the weapons installer of PR 53: run offline in both orders (also with the eleven weapons of Jan 1), the scripts both change come out the same.
 Then play: F2, tab Fighter, give Pocket Full of Knives, The Cloak Stays and Falling Star; Tab uses the chosen card, held it takes the next.
 
 Work now: Quick Hands, Quicker Still, Come Back Here, Pocket Full of Knives, Pommel Strike, Past the Limit, Drag the Iron, Leave It Hanging, Belt Grab, Send Them Back, Living Shield, Hook and Blade, Soft Feet, False Seal, Clean Slate, Turn the Page, Bite the Tongue, Say It Aloud, Look Twice, Under the Guard, The Knife Says It, Falling Star, Full Load, Rope and Rider, Borrowed Spell, Shield Throw, Lance Arm, Turn With It, Old Friend, Late Medicine, Smoke Flower, Fire Water, Good Snare, The Long Hunt, The Cloak Stays, The Kindest Theft, Two Hands One Seal, The Calm, Ring of Roots, Harvest Home, Moon on a Hook, Counterweight. Paper Cuts starts working by itself when the limb wounds of PR 53 are installed.
@@ -33,13 +33,22 @@ Play: F2, Sailing to 100; sail Siren's End to another pier and read the XP; dive
 
 Tried offline on top of the diving thread's installer 6 (PR 74) and before and after the ship crews installer. The diving thread's sources carry the marked lines too (they do nothing without `SailingJob`), so a later diving install keeps the perks.
 
-Job perks that wait: Dry Hold (nothing spoils), Known Waters (no sea chart), Named Ship (no names or flags on ships); Sharp Eye, Clean Break, Mine Cart, Rest Below, Sort It Below (rich veins, carts and camps don't exist), Company Lift (groups), Double Strike (the critical hits of PR 80); Save the Scraps (failed work is already given back), Two Tries, Pattern Book, Tool Maker, Signature, Nothing Lost (maker's marks and melting).
+Job perks that wait: Dry Hold (nothing spoils), Known Waters (no sea chart), Named Ship (no names or flags on ships); Sharp Eye, Clean Break, Mine Cart, Rest Below, Sort It Below (rich veins, carts and camps don't exist), Company Lift (ore too heavy for one, which does not exist), Double Strike (the critical hits of PR 80); Save the Scraps (failed work is already given back), Two Tries, Pattern Book, Tool Maker, Signature, Nothing Lost (maker's marks and melting).
+
+### Groups of players (in the same installer)
+
+`GroupService` (who belongs together), `GroupCards` (what it means in a fight, and the cards), `GroupClient` (the list, invitations, the window: Menu, then Group). Numbers: `C.Groups`.
+The owner's choices: up to eight; blows between friends do a quarter in a group of two and more with each member, everything in a group of eight (25, 37.5, 50, 62.5, 75, 87.5, 100%).
+Our own additions: poise, guard stamina and the chance of a wound follow the same steps. Below eight a friend's blow only makes you flinch, can't finish you while you are down, and nothing of an ability holds, pushes, slows or throws a friend; aiming passes friends by, healing finds them. Nobody can ask, join or be asked during a fight, and who leaves in one goes when it is over (a lost connection: at once). The first member leads: asks and removes. Sworn rivals can't group. A ship's crew is something else.
+Cards: Never Alone, Bad Company, Last One Up, Lone Wolf (alone: also without a group), Battle Cry, Point Them Out, Up You Go (card key), Trading Places, Behind You (creatures that attack, bandits, strangers with a weapon in the hand), Shared Burden, In One Voice. The ability Get Up now asks for a member of your group, as its text says.
+Wounds: the chance follows the group only with the limb wounds of PR 53, which go in first. With the older limbs a friend wears a limb down as a stranger does.
+Play alone: F2, tab Fighter, Group, Joins: the nearest dummy becomes a friend (several times for a bigger group). Two players have not been tried.
 
 ### What waits, and for what
 
 | Needs first | Cards |
 |---|---|
-| groups of players | Lone Wolf, Never Alone, Bad Company, Battle Cry, Trading Places, Behind You, Point Them Out, Steady Company, Shared Burden, In One Voice, Last One Up, Lecture, Mapmaker, Where They Fell, Up You Go, Broad Back, Warm Company |
+| something besides a group: fear, resting, a map, carrying, raising the fallen by hand, looking long at a creature | Steady Company, Warm Company, Mapmaker, Broad Back, Where They Fell, Lecture |
 | bows and guns | the 14 ranged cards, Hit and Run, Lightning Rod, Too Close, One White Arrow |
 | armour that lowers damage | Half Sword, Hammer and Anvil, The Gap in the Plate |
 | lock-on | Dust Cloud, Slip Away, Gone |
@@ -56,8 +65,6 @@ Job perks that wait: Dry Hold (nothing spoils), Known Waters (no sea chart), Nam
 | a word from the animation work (changes recovery) | Follow the Weight |
 | a change somewhere else first | Wind-Up (turning while charging is not limited today), Let Them Flinch (every heavy can be held already), Three for One (only one region has a common and a rarer flower), Loyal Horse, Needlework, Quick Strap, Tower and Gate, Turn in the Air |
 
-Groups open the most fighting cards at once.
-
 ### The foggy meadow
 
 Measured offline, game logic only: 60 fighters, one with every card, cost 0.009 ms a frame, the ability service 0.0002 ms at rest, six zones 0.014 ms. Between 60 and 40 fps lie about 8 ms. Readings on High from before the install also show about 40 (10:12) and 53 (15:09) in open country. So these scripts are very unlikely to be the cause; it is not proven in Studio. To prove it: same spot, with `AbilityClient`, `CardClient`, `CardKeyClient` and `ProgressionClient` off and on. The extra 4 fps lost while six people cast is drawing of the signs and is not explained by this. The ability and card rows now write to the screen only when something changes.
@@ -70,6 +77,7 @@ Not checked: any of it in Studio, two players, a real phone or gamepad, real cos
     python3 roblox/progression/tests/run.py cards
     python3 roblox/progression/tests/run.py abilities
     python3 roblox/progression/tests/run.py deeds
+    python3 roblox/progression/tests/run.py groups
     python3 roblox/progression/tests/run.py jobs <live scripts>
     python3 roblox/progression/tests/run.py server <live scripts>
     python3 roblox/progression/tests/run.py sailing <live scripts> <folder written by the dry run with --out>

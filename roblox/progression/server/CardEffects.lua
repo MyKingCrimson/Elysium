@@ -72,9 +72,8 @@ local function wire(): any
 	end
 	return remote
 end
-function M.tell(f: Fighter, kind: string, data: Dict)
-	if f.player then wire():FireClient(f.player, kind, data) end
-end
+function M.send(player: any, kind: string, data: Dict) wire():FireClient(player, kind, data) end
+function M.tell(f: Fighter, kind: string, data: Dict) if f.player then M.send(f.player, kind, data) end end
 
 function M.bind(fx: any)
 	FX = fx
@@ -704,12 +703,31 @@ function M.pushMul(f: Fighter): number return rock(f) and 0 or has(f, "Rooted") 
 ---------------------------------------------------------------------------
 local function of(who: any): Fighter? return bodies[who] or bodies[who and who.Character] end -- a character or a player
 
+-- groups (GroupCards puts the real ones here): what a blow is worth between friends; somebody near takes the wound
+function M.share(_attacker: any, _target: any): number return 1 end
+function M.burden(_f: Fighter, _limb: string): boolean return false end
+-- is a player (or a dummy's model) in a fight? Blows within the last seconds, or lying down
+function M.fighting(who: any): boolean
+	local f = of(who)
+	local s = f and states[f]
+	return f ~= nil and f.state ~= "dead" and (f.state == "downed" or s ~= nil and fighting(s))
+end
+-- the admin menu: the model of the nearest body without a player
+function M.nearestDummy(player: any, test: (any) -> boolean): any
+	local f = of(player)
+	local best, far = nil, 60
+	if f then
+		FX.each(function(g: Fighter) if not g.player and g.state ~= "dead" and apart(f, g) < far and test(g.char) then best, far = g.char, apart(f, g) end end)
+	end
+	return best
+end
+
 -- LimbService: the chance that this blow wounds. blow "Ending" is the last one of a light chain
-function M.woundChance(attacker: any, _target: any, blow: string?, chance: number): number
+function M.woundChance(attacker: any, target: any, blow: string?, chance: number): number
 	local f = of(attacker)
 	local s = f and states[f]
-	if blow == "Ending" and f and s and (s.strokes or 0) > 1 and (s.landed or 0) >= s.strokes - 1 and armed(f, "PaperCuts", "Light") then return chance + N.PaperCuts end
-	return chance
+	if blow == "Ending" and f and s and (s.strokes or 0) > 1 and (s.landed or 0) >= s.strokes - 1 and armed(f, "PaperCuts", "Light") then chance += N.PaperCuts end
+	return chance * M.share(attacker, target)
 end
 -- healing is about to reach someone. True: it comes later and stronger, through give(amount)
 function M.medicine(char: any, amount: number, give: (number) -> ()): boolean
@@ -758,7 +776,8 @@ function M.breaks(char: any, limb: string): boolean
 	local f = of(char)
 	local life = f and f.player and lives[f.player]
 	local scar = life and life.scars and life.scars[limb]
-	return not (scar and scar > FX.now() and has(f, "ScarTissue") and M.roll() < N.ScarTissue.chance)
+	if scar and scar > FX.now() and has(f, "ScarTissue") and M.roll() < N.ScarTissue.chance then return false end
+	return not (f and M.burden(f, limb))
 end
 function M.healed(char: any, limb: string)
 	local f = of(char)
@@ -828,6 +847,8 @@ local function wild(g: Fighter): boolean
 	local def = g.creature and K.Creatures[g.creature]
 	return def == nil or def.behaviour ~= "flee"
 end
+-- a creature or a bandit that means harm
+function M.wild(g: Fighter): boolean return g.creature ~= nil and wild(g) or g.char:GetAttribute("NpcMode") == "bandit" end
 local function look(f: Fighter, s: State, t: number)
 	local function show(what: string, on: boolean, studs: number, test: ((Fighter) -> boolean)?)
 		local list, key = {}, {}
@@ -865,7 +886,7 @@ local function look(f: Fighter, s: State, t: number)
 	show("LoudHeart", f.hum.Health < f.hum.MaxHealth * N.LoudHeart.below and has(f, "LoudHeart"), N.LoudHeart.studs, foe)
 	show("WarmShapes", FX.night() and has(f, "WarmShapes"), N.WarmShapes, function(g) return g.player ~= nil or g.creature ~= nil end)
 	show("Canary", f.player:GetAttribute("InCave") ~= nil and has(f, "Canary"), N.Canary, function(g)
-		return g.player == nil and foe(g) and (g.creature ~= nil and wild(g) or g.char:GetAttribute("NpcMode") == "bandit")
+		return g.player == nil and foe(g) and M.wild(g)
 	end)
 	if has(f, "LongGame") then
 		for g, since in pairs(fighting(s) and s.fight.foes or {}) do

@@ -66,6 +66,10 @@ function M.build(parts: any)
 	row(list, "Job perks", nil, "CHOOSE THEM AGAIN", { { text = "Clear", width = 80, onClick = function() ask("jobPerks") end } }, nextO())
 	local echoes = {}
 	for n = 0, C.Rating.Echo.Most do table.insert(echoes, { text = tostring(n), width = 40, onClick = function() ask("echoes", { level = n }) end }) end
+	row(list, "Group", nil, "THE NEAREST DUMMY OR CREATURE JOINS YOU, UP TO " .. C.Groups.Most, {
+		{ text = "Joins", width = 70, onClick = function() ask("group", { how = "dummy" }) end },
+		{ text = "Leave", width = 70, onClick = function() ask("group", { how = "leave" }) end },
+	}, nextO())
 	row(list, "Echoes", nil, "LOST LIVES THAT SPEED UP THIS ONE", echoes, nextO())
 
 	-- every card and ability, found by name

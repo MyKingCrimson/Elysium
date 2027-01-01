@@ -559,7 +559,7 @@ return function(A: any): any
 			local look = d and d.dir or f.root.CFrame.LookVector
 			for _, g in ipairs(A.near(f, f.root.Position, N.UnderTheGuard.reach - C.Abilities.Cast.Body)) do
 				local off = A.flat(g.root.Position - f.root.Position)
-				if g.blocking and off.Magnitude > 0.1 and off.Unit:Dot(look) > 0.4 then
+				if g.blocking and not A.gentle(f, g) and off.Magnitude > 0.1 and off.Unit:Dot(look) > 0.4 then
 					s.underAt = t + N.UnderTheGuard.every
 					local behind = g.root.Position - A.flat(g.root.CFrame.LookVector).Unit * 3.5
 					A.place(f, Vector3.new(behind.X, f.root.Position.Y, behind.Z), g.root.Position)
@@ -640,7 +640,7 @@ return function(A: any): any
 			end
 			if has(f, "BeltGrab") and t >= (of(f).beltAt or 0) then
 				for _, g in ipairs(A.near(f, f.root.Position, N.BeltGrab.reach - C.Abilities.Cast.Body)) do
-					if g.dash and not A.any(g, "sturdy") then
+					if g.dash and not A.any(g, "sturdy") and not A.gentle(f, g) then
 						ready(f, "beltAt", N.BeltGrab.every)
 						g.iEnd = 0
 						A.FX.stun(g, 0.3, "flinch", A.flat(g.root.Position - f.root.Position))
@@ -785,9 +785,8 @@ local function wire(): any
 	end
 	return remote
 end
-function M.tell(f: Fighter, kind: string, data: Dict)
-	if f.player then wire():FireClient(f.player, kind, data) end
-end
+function M.send(player: any, kind: string, data: Dict) wire():FireClient(player, kind, data) end
+function M.tell(f: Fighter, kind: string, data: Dict) if f.player then M.send(f.player, kind, data) end end
 
 function M.bind(fx: any)
 	FX = fx
@@ -1417,12 +1416,31 @@ function M.pushMul(f: Fighter): number return rock(f) and 0 or has(f, "Rooted") 
 ---------------------------------------------------------------------------
 local function of(who: any): Fighter? return bodies[who] or bodies[who and who.Character] end -- a character or a player
 
+-- groups (GroupCards puts the real ones here): what a blow is worth between friends; somebody near takes the wound
+function M.share(_attacker: any, _target: any): number return 1 end
+function M.burden(_f: Fighter, _limb: string): boolean return false end
+-- is a player (or a dummy's model) in a fight? Blows within the last seconds, or lying down
+function M.fighting(who: any): boolean
+	local f = of(who)
+	local s = f and states[f]
+	return f ~= nil and f.state ~= "dead" and (f.state == "downed" or s ~= nil and fighting(s))
+end
+-- the admin menu: the model of the nearest body without a player
+function M.nearestDummy(player: any, test: (any) -> boolean): any
+	local f = of(player)
+	local best, far = nil, 60
+	if f then
+		FX.each(function(g: Fighter) if not g.player and g.state ~= "dead" and apart(f, g) < far and test(g.char) then best, far = g.char, apart(f, g) end end)
+	end
+	return best
+end
+
 -- LimbService: the chance that this blow wounds. blow "Ending" is the last one of a light chain
-function M.woundChance(attacker: any, _target: any, blow: string?, chance: number): number
+function M.woundChance(attacker: any, target: any, blow: string?, chance: number): number
 	local f = of(attacker)
 	local s = f and states[f]
-	if blow == "Ending" and f and s and (s.strokes or 0) > 1 and (s.landed or 0) >= s.strokes - 1 and armed(f, "PaperCuts", "Light") then return chance + N.PaperCuts end
-	return chance
+	if blow == "Ending" and f and s and (s.strokes or 0) > 1 and (s.landed or 0) >= s.strokes - 1 and armed(f, "PaperCuts", "Light") then chance += N.PaperCuts end
+	return chance * M.share(attacker, target)
 end
 -- healing is about to reach someone. True: it comes later and stronger, through give(amount)
 function M.medicine(char: any, amount: number, give: (number) -> ()): boolean
@@ -1471,7 +1489,8 @@ function M.breaks(char: any, limb: string): boolean
 	local f = of(char)
 	local life = f and f.player and lives[f.player]
 	local scar = life and life.scars and life.scars[limb]
-	return not (scar and scar > FX.now() and has(f, "ScarTissue") and M.roll() < N.ScarTissue.chance)
+	if scar and scar > FX.now() and has(f, "ScarTissue") and M.roll() < N.ScarTissue.chance then return false end
+	return not (f and M.burden(f, limb))
 end
 function M.healed(char: any, limb: string)
 	local f = of(char)
@@ -1541,6 +1560,8 @@ local function wild(g: Fighter): boolean
 	local def = g.creature and K.Creatures[g.creature]
 	return def == nil or def.behaviour ~= "flee"
 end
+-- a creature or a bandit that means harm
+function M.wild(g: Fighter): boolean return g.creature ~= nil and wild(g) or g.char:GetAttribute("NpcMode") == "bandit" end
 local function look(f: Fighter, s: State, t: number)
 	local function show(what: string, on: boolean, studs: number, test: ((Fighter) -> boolean)?)
 		local list, key = {}, {}
@@ -1578,7 +1599,7 @@ local function look(f: Fighter, s: State, t: number)
 	show("LoudHeart", f.hum.Health < f.hum.MaxHealth * N.LoudHeart.below and has(f, "LoudHeart"), N.LoudHeart.studs, foe)
 	show("WarmShapes", FX.night() and has(f, "WarmShapes"), N.WarmShapes, function(g) return g.player ~= nil or g.creature ~= nil end)
 	show("Canary", f.player:GetAttribute("InCave") ~= nil and has(f, "Canary"), N.Canary, function(g)
-		return g.player == nil and foe(g) and (g.creature ~= nil and wild(g) or g.char:GetAttribute("NpcMode") == "bandit")
+		return g.player == nil and foe(g) and M.wild(g)
 	end)
 	if has(f, "LongGame") then
 		for g, since in pairs(fighting(s) and s.fight.foes or {}) do
@@ -1888,6 +1909,8 @@ A.show, A.tell = show, tell
 ---------------------------------------------------------------------------
 -- What lies on a fighter for a while (mods). Fields: see `over`
 ---------------------------------------------------------------------------
+function A.gentle(_f: Fighter, _g: Fighter): boolean return false end -- friends of one group, whose blows count for less (GroupCards puts the real ones here)
+function A.mates(_f: Fighter, _g: Fighter): boolean return false end
 function A.mod(f: Fighter, name: string, seconds: number, fields: Dict?): Dict
 	local list = mods[f]
 	if not list then
@@ -1896,6 +1919,10 @@ function A.mod(f: Fighter, name: string, seconds: number, fields: Dict?): Dict
 	end
 	local m: Dict = fields or {}
 	m.name, m.till = name, FX.now() + seconds
+	if m.bad and (m.by and A.gentle(m.by, f) or A.spared(f)) then -- between friends nothing bad stays
+		m.till = 0
+		return m
+	end
 	if m.bad and m.speed and m.by and CARDS.stateOf(f).calm == m.by then m.speed = nil end -- Say It Aloud: the one you named can't slow you
 	if m.bad and m.speed and CARDS.has(f, "HoldFast") then m.speed = 1 - (1 - m.speed) * 0.75 end
 	list[name] = m
@@ -1942,7 +1969,20 @@ A.any = any
 -- What a deed may do
 ---------------------------------------------------------------------------
 function A.now(): number return FX.now() end
-function A.later(seconds: number, fn: () -> ()) table.insert(soon, { at = FX.now() + seconds, fn = fn }) end
+-- who acts right now: what they do to a friend of their group holds nobody, pushes nobody and throws nobody, while blows between them count for less
+local acting: Fighter? = nil
+local function as(f: Fighter?, fn: (...any) -> (), ...: any)
+	local was = acting
+	acting = f
+	fn(...)
+	acting = was
+end
+local function spared(g: Fighter): boolean return acting ~= nil and A.gentle(acting, g) end
+A.spared = spared
+function A.later(seconds: number, fn: () -> ())
+	local who = acting
+	table.insert(soon, { at = FX.now() + seconds, fn = who and function() as(who, fn) end or fn })
+end
 function A.of(char: any): Fighter? return FX.of(char) end
 
 local eyes = RaycastParams.new()
@@ -1963,6 +2003,7 @@ end
 -- friend: a player who has not traded blows with you lately
 function A.friendly(f: Fighter, g: Fighter): boolean
 	if f == g then return true end
+	if A.mates(f, g) then return true end
 	if not (g.player or g.friend) then return false end
 	local t, a, b = FX.now(), fought[f], fought[g]
 	return t - (a and a[g] or -math.huge) > N.FriendAfter and t - (b and b[f] or -math.huge) > N.FriendAfter
@@ -1980,7 +2021,7 @@ function A.aimed(f: Fighter, dir: Vector3, range: number, dot: number?, want: st
 	FX.each(function(g: Fighter)
 		if g == f then return end
 		local friend = want == "friend" or want == "fallen"
-		if friend and not A.friendly(f, g) or not friend and not FX.foe(f, g) then return end
+		if want == "fallen" and not A.mates(f, g) or friend and not A.friendly(f, g) or not friend and (not FX.foe(f, g) or A.gentle(f, g)) then return end
 		if (want == "fallen") ~= (g.state == "downed") or hiddenFrom(f, g) then return end
 		local off = g.root.Position - f.root.Position
 		local d = A.gap(f, g)
@@ -2037,10 +2078,10 @@ end
 function A.burn(c: Cast, g: Fighter, damage: number, seconds: number) CARDS.burn(g, c.f, "Burning", damage, seconds) end
 function A.bleed(c: Cast, g: Fighter, damage: number, seconds: number) CARDS.burn(g, c.f, "Bleeding", damage, seconds) end
 function A.slow(c: Cast, g: Fighter, share: number, seconds: number)
-	if any(g, "sturdy") then return end
+	if any(g, "sturdy") or A.gentle(c.f, g) then return end
 	A.mod(g, "Slow", seconds, { speed = 1 - share, bad = true, by = c.f })
 end
-local function held(g: Fighter): boolean return any(g, "sturdy") ~= nil or any(g, "anchor") ~= nil end
+local function held(g: Fighter): boolean return spared(g) or any(g, "sturdy") ~= nil or any(g, "anchor") ~= nil end
 function A.push(g: Fighter, dir: Vector3, studs: number, frames: number?)
 	if held(g) or flat(dir).Magnitude < 0.01 then return end
 	FX.push(g, flat(dir).Unit, studs * CARDS.pushMul(g), frames or 14)
@@ -2051,10 +2092,10 @@ function A.pull(c: Cast, g: Fighter, studs: number)
 	if c.def.group == "Sea" and card(c.f, "OffYourFeet") then A.mod(g, "OffFeet", P.OffYourFeet, { bad = true, by = c.f, noDodge = true, attr = "NoJump" }) end
 end
 function A.stop(g: Fighter, seconds: number, dir: Vector3?)
-	if alive(g) and not any(g, "sturdy") then FX.stun(g, seconds, "stagger", dir or Vector3.zero) end
+	if alive(g) and not any(g, "sturdy") and not spared(g) then FX.stun(g, seconds, "stagger", dir or Vector3.zero) end
 end
 function A.knock(g: Fighter, dir: Vector3, studs: number?)
-	if not alive(g) or any(g, "sturdy") or any(g, "steady") then return end
+	if not alive(g) or any(g, "sturdy") or any(g, "steady") or spared(g) then return end
 	if g.noKnockdown then return FX.stun(g, 0.55, "stagger", dir) end
 	if CARDS.onlyPushed(g, dir) then return end
 	FX.knockdown(g, dir, held(g) and 0 or studs or 3)
@@ -2286,8 +2327,8 @@ function A.blow(c: Cast, g: Fighter, o: Dict)
 			c.landed = (c.landed or 0) + 1
 			if c.landed == 1 and def.magic and not o.back then A.struck(c) end
 		end
-		if what == "hit" and o.on and target.state ~= "dead" then o.on(target) end
-		if o.done then o.done(target, what) end
+		if what == "hit" and o.on and target.state ~= "dead" then as(f, o.on, target) end
+		if o.done then as(f, o.done, target, what) end
 	end
 	FX.hit(f, g, a)
 	return a
@@ -2367,6 +2408,7 @@ local function refund(c: Cast) A.gain(c.f, c.def.magic and "mana" or "stamina", 
 local function cooldown(c: Cast): number
 	return c.def.cooldown * (c.def.magic and card(c.f, "OneSong") and 1 - P.OneSong.cooldown or 1) + (c.more or 0)
 end
+function A.voice(_c: Cast) end -- In One Voice (GroupCards)
 -- the cards of magic, as a spell is paid for: how much stronger it is. mana: the share left before paying
 local function spoken(c: Cast, mana: number): number
 	local f, s, t, power = c.f, art(c.f), FX.now(), 1
@@ -2445,9 +2487,11 @@ end
 local function run(c: Cast)
 	local f, deed = c.f, c.deed
 	c.stage = "act"
-	if deed.act then deed.act(c) end
-	if deed.s then A.strike(c) end
-	if deed.after then deed.after(c) end
+	as(f, function()
+		if deed.act then deed.act(c) end
+		if deed.s then A.strike(c) end
+		if deed.after then deed.after(c) end
+	end)
 	local stay = deed.stay or (deed.s and N.Stay or 0)
 	if deed.grab and not c.landed then stay = math.max(stay, N.MissedGrab) end -- a missed grab leaves you open
 	stay += ((deed.n or 1) - 1) * (deed.gap or 0)
@@ -2506,7 +2550,10 @@ local function go(c: Cast)
 		A.drop(f, "cost")
 		return
 	end
-	if def.magic then c.power *= spoken(c, mana) end
+	if def.magic then
+		c.power *= spoken(c, mana)
+		A.voice(c)
+	end
 	if def.windup <= 0 or deed.now then return run(c) end
 	c.stage, c.till = "sign", FX.now() + def.windup
 	c.at = c.target and c.target.root.Position or A.ground(f, c.dir, deed.s == "spot" and deed.r or 1)
@@ -2517,7 +2564,7 @@ local function go(c: Cast)
 		local far = c.target and math.max(0, A.gap(f, c.target) - 2) or deed.lunge
 		A.dash(f, c.target and flat(c.target.root.Position - f.root.Position) or c.dir, math.min(far, deed.lunge), { time = def.windup, up = deed.leap })
 	end
-	if deed.start then deed.start(c) end
+	if deed.start then as(f, deed.start, c) end
 	A.sign(c, def.windup)
 end
 
@@ -2603,6 +2650,7 @@ local function carry(c: Cast): Dict?
 		SPELL.state(f.player).lastCast = FX.now()
 		S.addXP(f.player, "Magic", def.cost * K.SpellXP.CastShare, "cast")
 	end
+	A.voice(c)
 	return { f = f, id = c.id, full = c.full, power = (1 + N.PerLevel * (level(f, def) - 1)) * spoken(c, mana) }
 end
 -- takes the spell f is charging out of their hand, paid for
@@ -2727,8 +2775,10 @@ function A.use(f: Fighter, id: string, aim: any, full: boolean?, share: number?)
 	c.target = A.aimed(f, c.dir, c.deed.r or 8, c.deed.dot)
 	c.at = c.target and c.target.root.Position or A.ground(f, c.dir, c.deed.r or 1)
 	if c.deed.needs and not c.target then return nil end
-	if c.deed.act then c.deed.act(c) end
-	if c.deed.s then A.strike(c) end
+	as(f, function()
+		if c.deed.act then c.deed.act(c) end
+		if c.deed.s then A.strike(c) end
+	end)
 	return c
 end
 
@@ -2769,6 +2819,7 @@ end
 local zoneAt, brimAt = 0, 0
 function A.step()
 	local t = FX.now()
+	acting = nil -- an error inside a deed may have left somebody here
 	for i = #soon, 1, -1 do
 		if t >= soon[i].at then
 			local fn = table.remove(soon, i).fn
@@ -2842,7 +2893,7 @@ function A.step()
 			if z.each then
 				for _, g in ipairs(z.width and A.near(z.c.f, at, z.radius) or A.near(z.c.f, at, z.radius)) do
 					if z.gone then break end
-					if not z.width or math.abs(flat(g.root.Position - at):Dot(Vector3.new(-z.dir.Z, 0, z.dir.X))) <= z.width / 2 + N.Body then z.each(g, z) end
+					if not z.width or math.abs(flat(g.root.Position - at):Dot(Vector3.new(-z.dir.Z, 0, z.dir.X))) <= z.width / 2 + N.Body then as(z.c.f, z.each, g, z) end
 				end
 			end
 			if z.friends then
@@ -3005,7 +3056,7 @@ function A.over(cards: any): any
 	end
 	CDEEDS = require(ServerScriptService:WaitForChild("CardDeeds"))(A)
 	A.CardDeeds = CDEEDS
-	return CDEEDS.over(out)
+	return require(ServerScriptService:WaitForChild("GroupCards"))(A, CDEEDS).over(CDEEDS.over(out))
 end
 
 ---------------------------------------------------------------------------
@@ -3417,10 +3468,12 @@ function actions.respec(player, b, _, id)
 	return true
 end
 
-function P.handles(action: any): boolean return action == "progress" or (type(action) == "string" and actions[action] ~= nil) end
+function P.handles(action: any): boolean return action == "progress" or action == "group" or (type(action) == "string" and actions[action] ~= nil) end
 
 -- returns ok, message, state
+local function groups(): any return require(ServerScriptService:WaitForChild("GroupService")) end -- asked for late: it needs the combat modules
 function P.request(player: Player, action: string, a: any): (boolean, string?, Dict?)
+	if action == "group" then return groups().request(player, a) end
 	local b, account = P.data(player)
 	if not b then return false, nil, nil end
 	if action == "progress" then return true, nil, P.state(player) end
@@ -3444,6 +3497,7 @@ function P.admin(player: Player, op: string, a: any): (boolean, string)
 	local b, account, c = P.data(player)
 	if not b then return false, "Play a character first." end
 	a = type(a) == "table" and a or {}
+	if op == "group" then return groups().admin(player, a.how) end
 	local n = tonumber(a.level)
 	local whole = n and n == n and math.floor(n) or nil
 	local msg
@@ -4135,6 +4189,7 @@ C.Perks = {
 		SmokeFlower = { wait = 40 }, FireWater = { wait = 30 }, GoodSnare = { wait = 0 }, TheLongHunt = { wait = 180 }, TheCloakStays = { wait = 45 }, TheKindestTheft = { wait = 0 },
 		TheCalm = { wait = 90 }, RingOfRoots = { wait = 60 }, HarvestHome = { wait = 180 }, MoonOnAHook = { wait = 60 }, Counterweight = { wait = 45 },
 		SafetyLine = { wait = 120 },
+		BattleCry = { wait = 45 }, PointThemOut = { wait = 60 }, UpYouGo = { wait = 8 },
 	} :: { [string]: { wait: number } },
 	Working = {
 		QuickHands = true, QuickerStill = true, ComeBackHere = true, PocketFullOfKnives = true, PommelStrike = true, PastTheLimit = true, DragTheIron = true, LeaveItHanging = true,
@@ -4142,6 +4197,7 @@ C.Perks = {
 		SayItAloud = true, LookTwice = true, UnderTheGuard = true, TheKnifeSaysIt = true, FallingStar = true, FullLoad = true, RopeAndRider = true, BorrowedSpell = true,
 		ShieldThrow = true, LanceArm = true, TurnWithIt = true, OldFriend = true, LateMedicine = true, SmokeFlower = true, FireWater = true, GoodSnare = true,
 		TheLongHunt = true, TheCloakStays = true, TheKindestTheft = true, TwoHandsOneSeal = true, TheCalm = true, RingOfRoots = true, HarvestHome = true, MoonOnAHook = true, Counterweight = true,
+		NeverAlone = true, BadCompany = true, LastOneUp = true, LoneWolf = true, BattleCry = true, PointThemOut = true, TradingPlaces = true, BehindYou = true, SharedBurden = true, InOneVoice = true, UpYouGo = true,
 		SafetyLine = true, FirstAboard = true, SingThemOn = true, UsedToTheDeep = true, SwimInIron = true, WhereItSank = true,
 		ToughStart = true, Finisher = true, Grudge = true, LastCrack = true, KnuckleTap = true, Hamstring = true, DrawnIsStruck = true, BleedingEdge = true,
 		CloseQuarters = true, OffBalance = true, SevenSmallWounds = true, HeldBack = true, NowhereToRun = true, WideBerth = true, ChangeOfMind = true, SteelRhythm = true,
@@ -4277,6 +4333,14 @@ do
 	local ok, limb = pcall(function(): any return (require :: any)((game:GetService("ReplicatedStorage") :: any).LimbData) end)
 	if ok and type(limb) == "table" and limb.woundChance then C.Perks.Working.PaperCuts = true end
 end
+
+-- groups of players. Two choices of the game's owner: how many, and how much a blow between friends does
+C.Groups = {
+	Most = 8,
+	Share = { two = 0.25, full = 1 }, -- of damage, poise and wounds: this much in a group of two, in even steps up to a group of Most
+	Invite = { time = 30, every = 2, again = 20 }, -- seconds an invitation stands, between two invitations, before the same player can be asked again
+	Near = 100, -- studs: players this close stand first in the list
+}
 
 return C
 ]=] })
@@ -6460,6 +6524,1041 @@ if remote then
 	end)
 end
 ]=] })
+table.insert(NEW, { path = 'ServerScriptService.GroupService', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: groups of players: who belongs together, invitations, leaving, and how much friends hurt each other. Knows nothing of fights but what it is told.
+-- Dependencies: ProgressionConfig.Groups (numbers), ReputationService (sworn rivals; asked for when needed), CardEffects (is somebody in a fight; a way to tell a player's screen).
+-- Public API: of(key) -> Group?, members(key), size(key), mates(a, b), share(a, b) -> 0..1, request(player, { op, id }) -> ok, message, state, state(player), drop(key), step(), admin(player, how).
+--   A key is a Player, or the model of a dummy that the admin menu put into a group. The first of a group leads it.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
+
+local C = require(ReplicatedStorage:WaitForChild("Progression"):WaitForChild("ProgressionConfig")) :: any
+local CFG = C.Groups
+
+type Key = any
+type Group = { members: { Key }, going: { [Key]: string } } -- going: who leaves as soon as their fight is over, and the words the others read then
+type Dict = { [string]: any }
+
+local G = {}
+local groups: { [Key]: Group } = {}
+local invites: { [Player]: { [Player]: number } } = {} -- to whom, from whom, until when
+local asked: { [Player]: { at: number, who: { [Player]: number } } } = {}
+local goers = 0
+
+local function cards(): any return require(ServerScriptService:WaitForChild("CardEffects")) end -- asked for late: it needs the combat modules
+local function isPlayer(key: Key): boolean return typeof(key) == "Instance" and key:IsA("Player") end
+local function nameOf(key: Key): string
+	if not isPlayer(key) then return key.Name end
+	return key:GetAttribute("CharacterName") or key.DisplayName
+end
+local function say(key: Key, words: string) if isPlayer(key) then cards().send(key, "GroupSays", { text = words }) end end
+local function inFight(key: Key): boolean return cards().fighting(key) end
+
+---------------------------------------------------------------------------
+-- Reading
+---------------------------------------------------------------------------
+function G.of(key: Key): Group? return groups[key] end
+function G.members(key: Key): { Key }
+	local g = groups[key]
+	return g and g.members or {}
+end
+function G.size(key: Key): number return #G.members(key) end
+function G.mates(a: Key, b: Key): boolean return a ~= b and groups[a] ~= nil and groups[a] == groups[b] end
+-- what a blow from a to b is worth between friends; strangers: all of it
+function G.shareAt(size: number): number
+	local s = CFG.Share
+	return s.two + (s.full - s.two) * math.clamp((size - 2) / math.max(1, CFG.Most - 2), 0, 1)
+end
+function G.share(a: Key, b: Key): number
+	if not G.mates(a, b) then return 1 end
+	return G.shareAt(#groups[a].members)
+end
+
+function G.state(player: Player): Dict
+	local g, list = groups[player], {}
+	for i, key in ipairs(g and g.members or {}) do
+		list[i] = { id = isPlayer(key) and key.UserId or nil, char = not isPlayer(key) and key or nil, name = nameOf(key), lead = i == 1, going = (g :: Group).going[key] ~= nil }
+	end
+	return { members = list, share = g and G.shareAt(#list) or nil, most = CFG.Most }
+end
+
+---------------------------------------------------------------------------
+-- Changing
+---------------------------------------------------------------------------
+local function tell(g: Group)
+	for _, key in ipairs(g.members) do if isPlayer(key) then cards().send(key, "Group", G.state(key)) end end
+end
+-- out of the group now. words: what the others read
+function G.drop(key: Key, words: string?)
+	local g = groups[key]
+	if not g then return end
+	groups[key] = nil
+	if g.going[key] then goers -= 1 end
+	g.going[key] = nil
+	table.remove(g.members, table.find(g.members, key) :: number)
+	if isPlayer(key) then cards().send(key, "Group", { members = {}, most = CFG.Most }) end
+	if words then for _, other in ipairs(g.members) do say(other, words) end end
+	local players = 0
+	for _, other in ipairs(g.members) do if isPlayer(other) then players += 1 end end
+	if #g.members < 2 or players == 0 then
+		for _, other in ipairs(table.clone(g.members)) do
+			if g.going[other] then goers -= 1 end
+			groups[other] = nil
+			if isPlayer(other) then cards().send(other, "Group", { members = {}, most = CFG.Most }) end
+		end
+		g.members, g.going = {}, {}
+		return
+	end
+	tell(g)
+end
+-- at once, or after the fight: nobody turns into a stranger between two blows
+local function goes(key: Key, words: string): boolean
+	local g = groups[key] :: Group
+	if not inFight(key) then
+		G.drop(key, words)
+		return true
+	end
+	if not g.going[key] then goers += 1 end
+	g.going[key] = words
+	tell(g)
+	return false
+end
+function G.step()
+	if goers <= 0 then return end
+	for key, g in pairs(table.clone(groups)) do
+		local words = g.going[key]
+		if words and not inFight(key) then G.drop(key, words) end
+	end
+end
+
+local function rivals(a: Player, b: Player): boolean
+	local service = ServerScriptService:FindFirstChild("ReputationService")
+	if not service then return false end
+	local ok, hostile = pcall(function(): boolean return (require(service) :: any).hostile(a, b) end)
+	return ok and hostile == true
+end
+local function playing(p: Player): boolean return p.Parent ~= nil and p:GetAttribute("CharacterName") ~= nil end
+local function join(key: Key, lead: Player)
+	local g: Group = groups[lead] or { members = { lead }, going = {} }
+	groups[lead], groups[key] = g, g
+	table.insert(g.members, key)
+	tell(g)
+end
+
+---------------------------------------------------------------------------
+-- What a player may ask for
+---------------------------------------------------------------------------
+-- why `to` can't join the group of `from` now, or nil. The same things are asked when the invitation goes out and when it is accepted
+local function against(from: Player, to: Player): string?
+	local g = groups[from]
+	if not playing(to) or not playing(from) then return "They are not here." end
+	if g and g.members[1] ~= from then return "Only the one who leads can ask people in." end
+	if g and #g.members >= CFG.Most then return ("A group holds %d."):format(CFG.Most) end
+	if groups[to] then return nameOf(to) .. " already has a group." end
+	if inFight(from) or inFight(to) then return "Not during a fight." end
+	if rivals(from, to) then return "You are sworn to rivals." end
+	return nil
+end
+local actions: { [string]: (Player, any) -> (boolean, string?) } = {}
+function actions.state() return true end
+function actions.ask(player, id)
+	local to = type(id) == "number" and Players:GetPlayerByUserId(id) or nil
+	if not to or to == player then return false, "They are not here." end
+	local why, t = against(player, to), os.clock()
+	if why then return false, why end
+	local a = asked[player] or { at = -math.huge, who = setmetatable({}, { __mode = "k" }) :: any }
+	asked[player] = a
+	if t - a.at < CFG.Invite.every or t < (a.who[to] or 0) then return false, "Give them a moment." end
+	a.at, a.who[to] = t, t + CFG.Invite.time
+	invites[to] = invites[to] or {}
+	invites[to][player] = t + CFG.Invite.time
+	cards().send(to, "GroupAsk", { id = player.UserId, name = nameOf(player), time = CFG.Invite.time, size = math.max(1, G.size(player)) })
+	return true, "You asked " .. nameOf(to) .. "."
+end
+local function invitation(player: Player, id: any): Player?
+	local from = type(id) == "number" and Players:GetPlayerByUserId(id) or nil
+	local till = from and invites[player] and invites[player][from]
+	if not (from and till) then return nil end
+	invites[player][from] = nil
+	return till > os.clock() and from or nil
+end
+function actions.accept(player, id)
+	local from = invitation(player, id)
+	if not from then return false, "That invitation is over." end
+	local why = against(from, player)
+	if why then return false, groups[player] and "You already have a group." or why end
+	for _, other in ipairs(G.members(from)) do say(other, nameOf(player) .. " joins your group.") end
+	if not groups[from] then say(from, nameOf(player) .. " joins your group.") end
+	join(player, from)
+	return true
+end
+function actions.decline(player, id)
+	local from = invitation(player, id)
+	if not from then return true end
+	if asked[from] then asked[from].who[player] = os.clock() + CFG.Invite.again end
+	say(from, nameOf(player) .. " would rather not.")
+	return true
+end
+function actions.leave(player)
+	if not groups[player] then return false end
+	return true, goes(player, nameOf(player) .. " left the group.") and "You left the group." or "You leave the group once this fight is over."
+end
+function actions.stay(player) -- thought better of it, before the fight was over
+	local g = groups[player]
+	if not (g and g.going[player]) or g.going[player] ~= nameOf(player) .. " left the group." then return false end
+	g.going[player] = nil
+	goers -= 1
+	tell(g)
+	return true
+end
+-- id: a user id, or the place in the list for somebody without one
+function actions.remove(player, id)
+	local g = groups[player]
+	if not g or g.members[1] ~= player then return false end
+	local who: Key = type(id) == "number" and id > 0 and Players:GetPlayerByUserId(id) or nil
+	if type(id) == "string" then
+		local key = g.members[tonumber(id) or 0]
+		who = key and not isPlayer(key) and key or nil
+	end
+	if not who or who == player or groups[who] ~= g then return false end
+	local name = nameOf(who)
+	local now = goes(who, name .. " is no longer in your group.")
+	say(who, now and "You are no longer in the group." or "You are out of the group once this fight is over.")
+	return true, not now and name .. " goes once this fight is over." or nil
+end
+
+function G.request(player: Player, a: any): (boolean, string?, Dict?)
+	local fn = type(a) == "table" and type(a.op) == "string" and actions[a.op]
+	if not fn then return false, nil, nil end
+	local ok, words = fn(player, a.id)
+	return ok, words, G.state(player)
+end
+
+---------------------------------------------------------------------------
+-- Admin (F2): groups can be tried alone, with dummies as friends
+---------------------------------------------------------------------------
+function G.admin(player: Player, how: any): (boolean, string)
+	if how == "leave" then
+		if not groups[player] then return false, "You have no group." end
+		G.drop(player)
+		return true, "You left the group."
+	elseif how ~= "dummy" then
+		return false, "That can't be set."
+	end
+	if groups[player] and groups[player].members[1] ~= player then return false, "Only the one who leads can do that." end
+	if G.size(player) >= CFG.Most then return false, ("A group holds %d."):format(CFG.Most) end
+	local char = cards().nearestDummy(player, function(key: Key): boolean return groups[key] == nil end)
+	if not char then return false, "No dummy or creature near you." end
+	join(char, player)
+	char.Destroying:Once(function() G.drop(char) end)
+	return true, ("%s is in your group of %d."):format(char.Name, G.size(player))
+end
+
+---------------------------------------------------------------------------
+-- Who comes and goes
+---------------------------------------------------------------------------
+local function watch(p: Player)
+	p:GetAttributeChangedSignal("CharacterName"):Connect(function()
+		if groups[p] and p:GetAttribute("CharacterName") == nil then G.drop(p, p.DisplayName .. " left the group.") end -- back to the list of characters
+	end)
+end
+Players.PlayerAdded:Connect(watch)
+for _, p in ipairs(Players:GetPlayers()) do watch(p) end
+Players.PlayerRemoving:Connect(function(p: Player)
+	G.drop(p, nameOf(p) .. " left the group.")
+	invites[p], asked[p] = nil, nil
+	for _, from in pairs(invites) do from[p] = nil end
+end)
+
+return G
+]=] })
+table.insert(NEW, { path = 'ServerScriptService.GroupCards', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: groups of players in a fight: how much friends hurt each other, and the perk cards that need a group.
+-- Dependencies: GroupService (who belongs together), AbilityService (its helpers, handed in), CardDeeds (the card key), CardEffects (who has which card), LimbService (Shared Burden).
+-- Public API: require(GroupCards)(AbilityService, CardDeeds) -> { over(hooks) -> hooks, mates(f, studs?) }. CombatServer asks over() for gentle(f, by), groupShare(f, by) and poiseRegen(f) besides the hooks it already knew.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
+
+local GROUPS = require(ServerScriptService:WaitForChild("GroupService")) :: any
+local LIMB = require(ReplicatedStorage:WaitForChild("LimbData")) :: any
+local CARDS = require(ServerScriptService:WaitForChild("CardEffects")) :: any
+
+type Fighter = any
+type Dict = { [any]: any }
+
+-- the numbers of these cards. One that a card's text names must be the same here (tests compare them)
+local N = {
+	Look = 0.5, -- seconds between two looks at who is near
+	NeverAlone = { studs = 25, more = 0.15 }, BadCompany = 8, LastOneUp = 0.15, LoneWolf = { studs = 60, share = 0.04 },
+	BattleCry = { studs = 20, stamina = 20 }, PointThemOut = { studs = 80, aim = 0.8, time = 10 },
+	TradingPlaces = { ahead = 3.5, side = 2, every = 15 },
+	BehindYou = { studs = 30, back = -0.35, rest = 8 }, -- back: how far behind counts (dot); rest: seconds between two warnings for the same friend
+	SharedBurden = 15, InOneVoice = { within = 1, share = 0.5 },
+	UpYouGo = { reach = 6, aim = 0.3, high = 14, spare = 1.5, studs = 5, wait = 0.3 }, -- spare: studs above the ledge; then studs forward, once they are this many seconds in the air
+}
+
+return function(A: any, CDEEDS: any): any
+	local M: Dict = { N = N }
+	local has = CARDS.has
+	local function key(f: Fighter): any return f.player or f.char end
+	local function friends(f: Fighter, g: Fighter): boolean return GROUPS.mates(key(f), key(g)) end
+	local function share(by: Fighter?, f: Fighter): number return by and GROUPS.share(key(by), key(f)) or 1 end
+	-- a friend whose blows count for less: they hurt and make you flinch, nothing more
+	local function gentle(f: Fighter, g: Fighter): boolean return share(f, g) < 1 end
+	A.mates, A.gentle = friends, gentle
+	function CARDS.share(by: any, target: any): number -- both characters (LimbService)
+		local f, g = by and A.of(by), target and A.of(target)
+		return f and g and share(f, g) or 1
+	end
+
+	local kept: { [Fighter]: Dict } = setmetatable({}, { __mode = "k" }) :: any
+	local function of(f: Fighter): Dict
+		local s = kept[f]
+		if not s then
+			s = {}
+			kept[f] = s
+		end
+		return s
+	end
+	local function up(f: Fighter): boolean return f.state ~= "downed" and f.state ~= "dead" and f.hum.Health > 0 end
+	local function apart(f: Fighter, g: Fighter): number return (f.root.Position - g.root.Position).Magnitude end
+	-- the others of the group who are in the world, lying down or not
+	local function all(f: Fighter): { Fighter }
+		local out = {}
+		if GROUPS.size(key(f)) > 1 then A.FX.each(function(g: Fighter) if friends(f, g) then table.insert(out, g) end end) end
+		return out
+	end
+	local function near(f: Fighter, studs: number): { Fighter }
+		local out = {}
+		for _, g in ipairs(all(f)) do if up(g) and apart(f, g) <= studs then table.insert(out, g) end end
+		return out
+	end
+	function M.mates(f: Fighter, studs: number?): { Fighter } return studs and near(f, studs) or all(f) end
+
+	-- g is seen through walls by `viewer` for some seconds, because of this card
+	local function reveal(viewer: Fighter, card: string, g: Fighter, seconds: number)
+		local s = of(viewer)
+		s.seen = s.seen or {}
+		local list = s.seen[card] or {}
+		s.seen[card] = list
+		list[g.char] = A.now() + seconds
+		local function send()
+			local chars = {}
+			for char, till in pairs(list) do
+				if till > A.now() + 0.01 and char.Parent then table.insert(chars, char) else list[char] = nil end
+			end
+			CARDS.tell(viewer, "See", { what = card, list = chars })
+		end
+		send()
+		A.later(seconds, send)
+	end
+
+	-------------------------------------------------------------------------
+	-- With the card key
+	-------------------------------------------------------------------------
+	local KEYED = CDEEDS.Keyed
+	local function say(f: Fighter, words: string): boolean
+		A.FX.say(f, words)
+		return false
+	end
+	KEYED.BattleCry = function(f: Fighter): boolean
+		local list = near(f, N.BattleCry.studs)
+		table.insert(list, f)
+		for _, g in ipairs(list) do
+			A.gain(g, "stamina", N.BattleCry.stamina)
+			A.show(g.root.Position, "Spark", { target = g.char, id = "BattleCry" })
+		end
+		return true
+	end
+	KEYED.PointThemOut = function(f: Fighter, dir: Vector3): boolean
+		local n = N.PointThemOut
+		local g = A.aimed(f, dir, n.studs, n.aim)
+		if not g then return say(f, "Nobody there.") end
+		reveal(f, "PointThemOut", g, n.time)
+		for _, m in ipairs(all(f)) do reveal(m, "PointThemOut", g, n.time) end
+		return true
+	end
+	KEYED.UpYouGo = function(f: Fighter, dir: Vector3): boolean
+		local n = N.UpYouGo
+		local best, far = nil, n.reach
+		for _, g in ipairs(near(f, n.reach)) do
+			local off = A.flat(g.root.Position - f.root.Position)
+			if g.state == "idle" and not g.hum.Sit and (off.Magnitude < 1 or off.Unit:Dot(dir) >= n.aim) and apart(f, g) <= far then best, far = g, apart(f, g) end
+		end
+		if not best then return say(f, "Nobody of your group stands before you.") end
+		A.FX.motion(f, "Heavy", 0.2)
+		A.toss(best, dir, 0, math.sqrt(2 * workspace.Gravity * (n.high + n.spare)))
+		A.later(n.wait, function() if A.alive(best) then A.toss(best, dir, n.studs, 0) end end)
+		return true
+	end
+
+	-------------------------------------------------------------------------
+	-- By themselves
+	-------------------------------------------------------------------------
+	-- Shared Burden: somebody close takes the wound. Never handed on a second time
+	local taking = false
+	function CARDS.burden(f: Fighter, limb: string): boolean
+		if taking then return false end
+		for _, g in ipairs(near(f, N.SharedBurden)) do
+			local s = CARDS.stateOf(g)
+			if has(g, "SharedBurden") and not s.fight.burden then
+				s.fight.burden, s.last = true, A.now()
+				local LIMBS = require(ServerScriptService:WaitForChild("LimbService")) :: any
+				local wound = LIMB.CFG.Wound -- limb wounds (PR 53) begin above zero
+				local own = LIMBS.get(g.char)
+				local hp = own and own[limb] and own[limb].hp or 100
+				taking = true
+				local ok, err = pcall(LIMBS.damage, g.char, limb, math.max(0, hp - (wound and wound.At or 0)))
+				taking = false
+				if not ok then warn("[GroupCards] " .. tostring(err)) return false end
+				A.show(g.root.Position, "Spark", { target = g.char, id = "SharedBurden" })
+				return true
+			end
+		end
+		return false
+	end
+
+	-- In One Voice: the same spell from two friends, nearly together
+	local voices: { [Fighter]: Dict } = setmetatable({}, { __mode = "k" }) :: any
+	function A.voice(c: Dict)
+		local f, n = c.f, N.InOneVoice
+		voices[f] = { c = c, at = A.now() }
+		for _, g in ipairs(all(f)) do
+			local v = voices[g]
+			if v and not v.done and v.c.id == c.id and A.now() - v.at <= n.within and (has(f, "InOneVoice") or has(g, "InOneVoice")) then
+				v.done, voices[f].done = true, true
+				for _, x in ipairs({ c, v.c }) do
+					local back = (x.paid or 0) * n.share
+					x.paid = (x.paid or 0) - back
+					A.gain(x.f, "mana", back)
+					A.show(x.f.root.Position, "Spark", { target = x.f.char, id = c.id })
+				end
+				return
+			end
+		end
+	end
+
+	local function enemy(g: Fighter): boolean
+		if g.player then return g.weapon ~= "Fists" or g.state == "casting" end
+		return CARDS.wild(g)
+	end
+	-- Behind You: an enemy steps behind a friend
+	local function watchBacks(f: Fighter, s: Dict, t: number)
+		s.backs = s.backs or setmetatable({}, { __mode = "k" })
+		for _, m in ipairs(all(f)) do
+			if up(m) then
+				local b = s.backs[m] or { who = setmetatable({}, { __mode = "k" }), at = -math.huge }
+				s.backs[m] = b
+				local new = false
+				A.FX.each(function(g: Fighter)
+					local off = A.flat(g.root.Position - m.root.Position)
+					local behind = g ~= f and g ~= m and up(g) and apart(m, g) <= N.BehindYou.studs and off.Magnitude > 0.1 and off.Unit:Dot(m.root.CFrame.LookVector) < N.BehindYou.back
+						and A.FX.foe(f, g) and not friends(f, g) and enemy(g)
+					if behind and not b.who[g] then new = true end
+					b.who[g] = behind or nil
+				end)
+				if new and t - b.at >= N.BehindYou.rest then
+					b.at = t
+					CARDS.tell(f, "Behind", { char = m.char })
+					CARDS.tell(m, "Behind", {})
+				end
+			end
+		end
+	end
+	-- Trading Places: a dodge through a friend
+	local function trade(f: Fighter, s: Dict, t: number)
+		local n, d = N.TradingPlaces, f.dash
+		for _, g in ipairs(near(f, n.ahead + 2)) do
+			local off = A.flat(g.root.Position - f.root.Position)
+			local along = off:Dot(d.dir)
+			if along > 0 and along <= n.ahead and (off - d.dir * along).Magnitude <= n.side and not g.hum.Sit and not g.char:GetAttribute("Swim") then
+				s.tradeAt = t + n.every
+				local mine, theirs = f.root.Position, g.root.Position
+				local look = g.root.CFrame.LookVector
+				d.from = theirs -- CombatServer measures the dodge from here
+				A.place(f, theirs, theirs + d.dir)
+				A.place(g, mine, mine + look)
+				return
+			end
+		end
+	end
+
+	local stepAt = 0
+	local function tick(f: Fighter)
+		local t = A.now()
+		if t >= stepAt then
+			stepAt = t + 1
+			GROUPS.step()
+		end
+		local s = kept[f]
+		if GROUPS.size(key(f)) < 2 then
+			if s then s.calm = nil end
+			return
+		end
+		s = s or of(f)
+		if not up(f) then return end
+		if f.dash and t >= (s.tradeAt or 0) and has(f, "TradingPlaces") then trade(f, s, t) end
+		if t < (s.lookAt or 0) then return end
+		s.lookAt = t + N.Look
+		local own, calm = has(f, "NeverAlone"), false
+		for _, g in ipairs(near(f, N.NeverAlone.studs)) do calm = calm or own or has(g, "NeverAlone") end
+		s.calm = calm
+		if has(f, "BehindYou") then watchBacks(f, s, t) end
+	end
+
+	function M.over(hooks: any): any
+		local out = setmetatable({}, { __index = hooks })
+		function out.gentle(f: Fighter, by: Fighter): boolean return gentle(by, f) end
+		function out.groupShare(f: Fighter, by: Fighter?): number return share(by, f) end
+		function out.poiseRegen(f: Fighter): number return kept[f] and kept[f].calm and 1 + N.NeverAlone.more or 1 end
+		function out.tick(f: Fighter)
+			hooks.tick(f)
+			tick(f)
+		end
+		function out.poise(f: Fighter, amount: number, by: Fighter, a: any, blocking: boolean?): number
+			return hooks.poise(f, amount, by, a, blocking) * share(by, f)
+		end
+		function out.damage(f: Fighter, amount: number, by: Fighter?, atk: any, a: any, blocking: boolean?): number
+			amount = hooks.damage(f, amount, by, atk, a, blocking)
+			if by and by ~= f and has(by, "LoneWolf") then amount *= 1 + (#near(by, N.LoneWolf.studs) > 0 and -N.LoneWolf.share or N.LoneWolf.share) end
+			if GROUPS.size(key(f)) > 1 and has(f, "LastOneUp") then
+				local last = true
+				for _, g in ipairs(all(f)) do last = last and not up(g) end
+				if last then amount *= 1 - N.LastOneUp end
+			end
+			return amount
+		end
+		-- what cards do to whoever is hit, they do not do to a friend
+		function out.hit(f: Fighter, by: Fighter, a: any, broke: any)
+			if not gentle(by, f) then hooks.hit(f, by, a, broke) end
+		end
+		function out.beaten(f: Fighter, by: Fighter?, a: any)
+			hooks.beaten(f, by, a)
+			if not by or by == f or friends(f, by) then return end
+			local list, holder = all(f), false
+			for _, g in ipairs(list) do holder = holder or has(g, "BadCompany") end
+			if not holder then return end
+			table.insert(list, f)
+			for _, g in ipairs(list) do reveal(g, "BadCompany", by, N.BadCompany) end
+		end
+		return out
+	end
+	return M
+end
+]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.Progression.ProgressionAdmin', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: the "Fighter" tab of the F2 admin menu: Combat Rating, stats, points, hands, every perk card, every ability, jobs' choices and Echoes.
+-- Dependencies: ProgressionRules (decks and stats), the menu's own building blocks (handed in by AdminClient). The server checks and does everything (ProgressionService.admin).
+-- Public API: build(parts).
+
+local R = require(script.Parent:WaitForChild("ProgressionRules")) :: any
+local C = R.C
+
+local SHOWN = 24 -- list rows on screen at once
+
+local M = {}
+
+-- parts: { player, list (scrolling frame), row, textBox, label, call, heading }
+function M.build(parts: any)
+	local player, list, row, textBox = parts.player, parts.list, parts.row, parts.textBox
+	local order = 0
+	local function nextO(): number order += 1 return order end
+	local function ask(op: string, a: any?) return parts.call("Stats", "fighter", { op = op, a = a or {} }) end
+
+	local function number(name: string, note: string, least: number, most: number, read: () -> number, attr: string?, op: string, id: string?)
+		local function set(n: number) ask(op, { id = id, level = math.clamp(n, least, most) }) end
+		local buttons = {}
+		for _, step in ipairs({ -10, -1, 1, 10 }) do
+			table.insert(buttons, { text = (step > 0 and "+" or "") .. step, width = 48, onClick = function() set(read() + step) end })
+		end
+		local r = row(list, name, nil, note, buttons, nextO())
+		local box = textBox(r, tostring(least), 60, tostring(read()))
+		box.AnchorPoint = Vector2.new(1, 0.5)
+		box.Position = UDim2.new(1, -228, 0.5, 0)
+		box.FocusLost:Connect(function()
+			local n = tonumber(box.Text)
+			if n and math.floor(n) ~= read() then set(math.floor(n)) end
+			box.Text = tostring(read())
+		end)
+		if attr then
+			player:GetAttributeChangedSignal(attr):Connect(function() if not box:IsFocused() then box.Text = tostring(read()) end end)
+		end
+	end
+
+	row(list, "Everything at once", nil, "RATING AND ALL STATS", {
+		{ text = "New fighter", width = 110, onClick = function() ask("reset") end },
+		{ text = "All to 100", width = 100, variant = "primary", onClick = function() ask("all", { max = true }) end },
+	}, nextO())
+	number("Combat Rating", "1 TO " .. C.Rating.Max .. ". ITS POINTS ARE THERE TO PLACE", 1, C.Rating.Max, function() return player:GetAttribute("CombatRating") or 1 end, "CombatRating", "rating")
+	local gifts = {}
+	for _, n in ipairs({ 100, 1000, 10000 }) do table.insert(gifts, { text = "+" .. n, width = 70, onClick = function() ask("xp", { level = n }) end }) end
+	row(list, "Combat XP", nil, "AS IF WON IN A FIGHT", gifts, nextO())
+	local points = {}
+	for _, n in ipairs({ 0, 10, 50, 200 }) do table.insert(points, { text = tostring(n), width = 48, onClick = function() ask("points", { level = n }) end }) end
+	row(list, "Points to place", nil, "SETS HOW MANY ARE WAITING", points, nextO())
+
+	parts.heading("Stats", nextO())
+	for _, id in ipairs(C.Stats.Order) do
+		number(id, "0 TO " .. C.Stats.Devoted .. ", ANY MIX", 0, C.Stats.Devoted, function()
+			local v = player:GetAttribute(id .. "Level") or 1
+			return v <= 1 and 0 or v
+		end, id .. "Level", "stat", id)
+	end
+
+	parts.heading("Cards, abilities, jobs", nextO())
+	row(list, "Deal a hand", nil, "FROM WHAT YOUR STATS AND JOBS ALLOW", {
+		{ text = "Abilities", width = 90, onClick = function() ask("abilityHand") end },
+		{ text = "Perk cards", width = 100, variant = "primary", onClick = function() ask("hand") end },
+	}, nextO())
+	row(list, "Burns and picks", nil, "BURNED CARDS COME BACK TOO", { { text = "Refill", width = 80, onClick = function() ask("refill") end } }, nextO())
+	row(list, "Job perks", nil, "CHOOSE THEM AGAIN", { { text = "Clear", width = 80, onClick = function() ask("jobPerks") end } }, nextO())
+	local echoes = {}
+	for n = 0, C.Rating.Echo.Most do table.insert(echoes, { text = tostring(n), width = 40, onClick = function() ask("echoes", { level = n }) end }) end
+	row(list, "Group", nil, "THE NEAREST DUMMY OR CREATURE JOINS YOU, UP TO " .. C.Groups.Most, {
+		{ text = "Joins", width = 70, onClick = function() ask("group", { how = "dummy" }) end },
+		{ text = "Leave", width = 70, onClick = function() ask("group", { how = "leave" }) end },
+	}, nextO())
+	row(list, "Echoes", nil, "LOST LIVES THAT SPEED UP THIS ONE", echoes, nextO())
+
+	-- every card and ability, found by name
+	local finder = row(list, "Find a card or ability", nil, "NAME, GROUP OR RARITY. GIVE AND TAKE", {}, nextO())
+	local box = textBox(finder, "Type a name", 240, "")
+	box.AnchorPoint = Vector2.new(1, 0.5)
+	box.Position = UDim2.new(1, -8, 0.5, 0)
+	local all: { any } = {}
+	for _, c in ipairs(R.Perks.List) do table.insert(all, { op = "perk", id = c.id, name = c.name, note = ("CARD · %s · %s"):format(c.group, c.rarity) }) end
+	for _, a in ipairs(R.Abilities.List) do table.insert(all, { op = "ability", id = a.id, name = a.name, note = ("ABILITY · %s"):format(a.group) }) end
+	for _, e in ipairs(all) do e.find = (e.name .. " " .. e.note):lower() end
+	local shown: { GuiObject } = {}
+	local first = order
+	local function search()
+		for _, r in ipairs(shown) do r:Destroy() end
+		table.clear(shown)
+		local want = box.Text:lower()
+		for _, e in ipairs(all) do
+			if #shown >= SHOWN then break end
+			if want == "" or e.find:find(want, 1, true) then
+				table.insert(shown, row(list, e.name, nil, e.note:upper(), { { text = "Give / take", width = 100, onClick = function() ask(e.op, { id = e.id }) end } }, first + 1 + #shown))
+			end
+		end
+	end
+	box:GetPropertyChangedSignal("Text"):Connect(search)
+	search()
+end
+
+return M
+]=] })
+table.insert(NEW, { path = 'StarterPlayer.StarterPlayerScripts.GroupClient', class = 'LocalScript', source = [=[
+--!strict
+-- Purpose: your group on the screen: who is in it and how they fare, a mark over each of them, invitations, the Group window (asking people in, leaving) and the warning of Behind You. The server decides everything.
+-- Dependencies: GroupService (SkillRemote "group"; CardRemote "Group", "GroupAsk", "GroupSays"), GroupCards (CardRemote "Behind"), ProgressionConfig.Groups, ElysiumUI; MenuClient opens the window through _G.GroupUI.
+-- Public API: _G.GroupUI.open(on).
+
+local ContextActionService = game:GetService("ContextActionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local player = Players.LocalPlayer :: Player
+local C = require(ReplicatedStorage:WaitForChild("Progression"):WaitForChild("ProgressionConfig")) :: any
+local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI")) :: any
+local skills = ReplicatedStorage:WaitForChild("SkillRemote") :: RemoteFunction
+local remote = ReplicatedStorage:WaitForChild("CardRemote") :: RemoteEvent
+local Col = UI.Color
+local U, off, V2 = UDim2.new, UDim2.fromOffset, Vector2.new
+local CUT, RIGHT, CENTRE = Enum.TextTruncate.AtEnd, Enum.TextXAlignment.Right, Enum.TextXAlignment.Center
+
+local CFG = {
+	Row = 34, Wide = 210, Order = 7, -- the list at the edge of the screen: pixels at 1080p
+	TouchTop = 232, TouchList = 1.4, -- on touch the bars stand in the upper left corner: below them
+	MarkFar = 300, MarkHigh = 4.2, -- studs: how far the mark over a friend is seen, and how high it stands
+	Window = { 440, 760 }, WindowOrder = 30, Line = 52,
+	Warn = 2.5, -- seconds a warning stands
+}
+
+type Member = { id: number?, char: Model?, name: string, lead: boolean, going: boolean }
+type State = { members: { Member }, share: number?, most: number }
+type Row = { frame: any, name: any, fill: any, note: any, mark: any?, at: string, clean: { RBXScriptConnection } }
+local state: State = { members = {}, most = C.Groups.Most }
+local rows: { Row } = {}
+local render: () -> ()
+
+local function mine(m: Member): boolean return m.id == player.UserId end
+local function charOf(m: Member): Model?
+	if m.char then return m.char end
+	local p = m.id and Players:GetPlayerByUserId(m.id)
+	return p and p.Character or nil
+end
+local notice: any, noticed = nil, 0 -- a line in the window: notices would cover its corner
+local function toast(words: string, bad: boolean?)
+	if not (notice and notice.Visible) then return UI.toast("Group", words, nil, bad and "warn" or nil, 4) end
+	noticed += 1
+	local this = noticed
+	notice.Text, notice.TextColor3 = words, bad and Col.Alarm or Col.Ink
+	task.delay(5, function() if noticed == this then notice.Text = "" end end)
+end
+-- asks the server; what it answers is the state as it stands now
+local function ask(op: string, id: any?)
+	task.spawn(function()
+		local sent, ok, words, now = pcall(function(): (any, any, any) return skills:InvokeServer("group", { op = op, id = id }) end)
+		if not sent then return end
+		if words then toast(words, not ok) end
+		if now then
+			state = now
+			render()
+		end
+	end)
+end
+
+---------------------------------------------------------------------------
+-- The others at the edge of the screen, and a mark over each of them
+---------------------------------------------------------------------------
+local hudRoot, hudGui = UI.screen("GroupHUD", CFG.Order)
+local list = UI.new("Frame", { Name = "Friends", BackgroundTransparency = 1, Size = off(CFG.Wide, 0), AutomaticSize = Enum.AutomaticSize.Y, Parent = hudRoot })
+UI.list(list, 4)
+local listScale, cardScale, warnScale = UI.new("UIScale", { Parent = list }), UI.new("UIScale", {}), UI.new("UIScale", {})
+-- on a phone the 1080p design is drawn at half size: what a finger has to hit gets its size back
+local function finger(screen: any): number
+	local scale = screen:FindFirstChildOfClass("UIScale")
+	return UI.isTouch() and math.clamp(1 / (scale and scale.Scale or 1), 1, 2) or 1
+end
+local function place()
+	local touch = UI.isTouch()
+	local s = finger(hudRoot)
+	listScale.Scale, cardScale.Scale, warnScale.Scale = math.min(s, CFG.TouchList), s, math.min(s, CFG.TouchList)
+	list.AnchorPoint = V2(0, touch and 0 or 0.5)
+	list.Position = touch and off(UI.Size.HudMargin, CFG.TouchTop) or U(0, UI.Size.HudMargin, 0.5, 0)
+end
+
+local function fare(row: Row, m: Member)
+	local char = charOf(m)
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	local down = char and char:GetAttribute("CombatState") == "downed"
+	local full = hum and math.clamp(hum.Health / math.max(1, hum.MaxHealth), 0, 1) or 0
+	row.fill.Size = UDim2.fromScale(full, 1)
+	row.note.Text = not hum and "Far away" or down and "Down" or hum.Health <= 0 and "Fallen" or m.going and "Leaving" or ""
+	row.name.Size = U(1, row.note.Text == "" and -20 or -86, 0, 16)
+	row.note.TextColor3 = (down or hum and hum.Health <= 0) and Col.WineOnSurface or Col.InkFaint
+end
+local function unwatch(row: Row)
+	for _, c in ipairs(row.clean) do c:Disconnect() end
+	table.clear(row.clean)
+	if row.mark then
+		row.mark:Destroy()
+		row.mark = nil
+	end
+end
+local function watch(row: Row, m: Member)
+	unwatch(row)
+	local char = charOf(m)
+	local owner = m.id and Players:GetPlayerByUserId(m.id)
+	if owner then table.insert(row.clean, owner.CharacterAdded:Connect(function() watch(row, m) end)) end
+	if char then
+		-- the body may still be streaming in, or go and come back
+		table.insert(row.clean, char.ChildAdded:Connect(function(x) if x:IsA("Humanoid") or x.Name == "HumanoidRootPart" then watch(row, m) end end))
+		table.insert(row.clean, char:GetAttributeChangedSignal("CombatState"):Connect(function() fare(row, m) end))
+		local hum, root = char:FindFirstChildOfClass("Humanoid"), char:FindFirstChild("HumanoidRootPart")
+		if hum then table.insert(row.clean, hum.HealthChanged:Connect(function() fare(row, m) end)) end
+		if root then
+			local gui = UI.new("BillboardGui", { Name = "Friend", Size = off(180, 20), StudsOffsetWorldSpace = Vector3.new(0, CFG.MarkHigh, 0), AlwaysOnTop = true, LightInfluence = 0, MaxDistance = CFG.MarkFar, Adornee = root, Parent = hudGui })
+			UI.halo(UI.text("Small", m.name, { Size = UDim2.fromScale(1, 1), TextXAlignment = CENTRE, TextColor3 = Col.Tide, TextTruncate = CUT, Parent = gui }))
+			row.mark = gui
+		end
+	end
+	fare(row, m)
+end
+local function newRow(i: number): Row
+	local f = UI.panel({ Name = "Friend", Size = U(1, 0, 0, CFG.Row), LayoutOrder = i, Parent = list }, { plate = true })
+	local name = UI.text("Small", "", { Position = off(10, 5), Size = U(1, -80, 0, 16), TextColor3 = Col.Ink, TextTruncate = CUT, Parent = f })
+	local note = UI.text("Small", "", { Position = U(1, -80, 0, 5), Size = off(70, 16), TextXAlignment = RIGHT, Parent = f })
+	local back = UI.new("Frame", { Position = U(0, 10, 1, -9), Size = U(1, -20, 0, 4), BackgroundColor3 = Col.Panel2, BorderSizePixel = 0, Parent = f })
+	local fill = UI.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Col.Health, BorderSizePixel = 0, Parent = back })
+	return { frame = f, name = name, note = note, fill = fill, at = "", clean = {} }
+end
+local function shown(): boolean return #state.members > 1 and player:GetAttribute("CharacterName") ~= nil and not UI.anyOverlay("GroupHUD") end
+local function renderHud()
+	local n = 0
+	for _, m in ipairs(state.members) do
+		if not mine(m) then
+			n += 1
+			local row = rows[n] or newRow(n)
+			rows[n] = row
+			row.frame.Visible = true
+			row.name.Text = m.name
+			local at = ("%s/%s"):format(tostring(m.id or m.char), m.name)
+			if row.at ~= at then
+				row.at = at
+				watch(row, m)
+			else
+				fare(row, m)
+			end
+		end
+	end
+	for i = n + 1, #rows do
+		if rows[i].at ~= "" then unwatch(rows[i]) end
+		rows[i].at = ""
+		rows[i].frame.Visible = false
+	end
+	list.Visible = shown()
+end
+
+---------------------------------------------------------------------------
+-- An invitation
+---------------------------------------------------------------------------
+type Invite = { id: number, name: string, size: number }
+local invites: { Invite } = {}
+local KEYS = "GroupAnswer"
+local card = UI.panel({ Name = "Invitation", AnchorPoint = V2(1, 0.5), Position = U(1, -UI.Size.HudMargin, 0.5, 0), Size = off(320, 124), Visible = false, Parent = hudRoot }, { plate = true })
+UI.padding(card, 14, 16)
+cardScale.Parent = card
+local cardTitle = UI.text("CardTitle", "", { Size = U(1, 0, 0, 22), TextTruncate = CUT, Parent = card })
+local cardNote = UI.text("Small", "", { Position = off(0, 23), Size = U(1, 0, 0, 18), TextTruncate = CUT, Parent = card })
+local keys = {}
+local showCard: () -> ()
+local function answer(yes: boolean)
+	local i = table.remove(invites, 1)
+	showCard()
+	if i then ask(yes and "accept" or "decline", i.id) end
+end
+UI.button("Join", function() answer(true) end, { Position = off(0, 52), Size = off(138, 44), Parent = card }, "primary")
+UI.button("Not now", function() answer(false) end, { Position = off(150, 52), Size = off(138, 44), Parent = card })
+for i, letter in ipairs({ "Y", "N" }) do keys[i] = UI.keycap(letter, { AnchorPoint = V2(1, 0), Position = off(i == 1 and 138 or 288, 44), ZIndex = 3, Parent = card }) end
+local bound = false
+function showCard()
+	local i = invites[1]
+	card.Visible = i ~= nil
+	if i then
+		cardTitle.Text = i.name .. " asks you along"
+		cardNote.Text = i.size > 1 and ("Their group has %d people."):format(i.size) or "The two of you would be a group."
+		if UI.isGamepad() then cardNote.Text = "Answer in the menu, under Group." end
+		for _, k in ipairs(keys) do k.Visible = not (UI.isTouch() or UI.isGamepad()) end
+	end
+	-- the two keys belong to the card while it stands
+	if i and not bound then
+		bound = true
+		ContextActionService:BindActionAtPriority(KEYS, function(_, press: Enum.UserInputState, input: InputObject)
+			if UI.anyOverlay("GroupHUD") then return Enum.ContextActionResult.Pass end
+			if press == Enum.UserInputState.Begin then answer(input.KeyCode == Enum.KeyCode.Y) end
+			return Enum.ContextActionResult.Sink
+		end, false, Enum.ContextActionPriority.High.Value, Enum.KeyCode.Y, Enum.KeyCode.N)
+	elseif not i and bound then
+		bound = false
+		ContextActionService:UnbindAction(KEYS)
+	end
+end
+local function invited(d: any)
+	for _, i in ipairs(invites) do if i.id == d.id then return end end
+	local one: Invite = { id = d.id, name = d.name, size = d.size or 1 }
+	table.insert(invites, one)
+	showCard()
+	render()
+	task.delay(d.time or C.Groups.Invite.time, function()
+		local at = table.find(invites, one)
+		if not at then return end
+		table.remove(invites, at)
+		showCard()
+		render()
+	end)
+end
+
+---------------------------------------------------------------------------
+-- The window
+---------------------------------------------------------------------------
+local root, gui = UI.screen("ElysiumGroup", CFG.WindowOrder)
+gui.Enabled = false
+local window = UI.panel({ Name = "Group", Size = off(CFG.Window[1], CFG.Window[2]), Visible = false, Parent = root })
+local dock = UI.dock(window, "right", CFG.Window[1], CFG.Window[2])
+UI.padding(window, 18, 22)
+UI.text("WindowTitle", "Group", { Size = U(1, -100, 0, 28), Parent = window })
+local windowScale = UI.new("UIScale", { Parent = window })
+local function fit()
+	local s = finger(root)
+	local cam = workspace.CurrentCamera
+	local own = root:FindFirstChildOfClass("UIScale")
+	local high = (cam and cam.ViewportSize.Y or 1080) / (own and own.Scale or 1) / s
+	windowScale.Scale = s
+	window.Size = off(CFG.Window[1], math.min(CFG.Window[2], high - 2 * UI.Size.HudMargin / s))
+end
+notice = UI.text("Small", "", { Name = "Notice", Position = off(0, 32), Size = U(1, -100, 0, 18), TextTruncate = CUT, Visible = false, Parent = window })
+local open = false
+local setOpen: (boolean) -> ()
+local close = UI.button("Close", function() setOpen(false) end, { AnchorPoint = V2(1, 0), Position = U(1, 0, 0, -6), Size = off(88, 44), Parent = window })
+local page = UI.new("ScrollingFrame", {
+	Name = "Page", BackgroundTransparency = 1, BorderSizePixel = 0, Position = off(0, 54), Size = U(1, 0, 1, -54), CanvasSize = U(0, 0, 0, 0),
+	AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 4, ScrollBarImageColor3 = Col.Rule, Parent = window,
+})
+UI.list(page, 6)
+UI.new("UIPadding", { PaddingLeft = UDim.new(0, 2), PaddingTop = UDim.new(0, 2), PaddingBottom = UDim.new(0, 2), Parent = page }) -- room for the edges
+
+local order = 0
+local function nextO(): number order += 1 return order end
+local function prose(kind: string, words: string) UI.text(kind, words, { Size = U(1, -8, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, TextWrapped = true, LayoutOrder = nextO(), Parent = page }) end
+-- one line: a name, a word under it, and what you can do about it
+local function line(name: string, note: string?, button: string?, act: (() -> ())?, primary: boolean?): any
+	local f = UI.panel({ Size = U(1, -8, 0, CFG.Line), LayoutOrder = nextO(), Parent = page }, { raised = true })
+	local wide = button and -140 or -24
+	UI.text("CardTitle", name, { Position = off(12, note and 7 or 16), Size = U(1, wide, 0, 20), TextTruncate = CUT, Parent = f })
+	if note then UI.text("Small", note, { Position = off(12, 28), Size = U(1, wide, 0, 16), TextTruncate = CUT, Parent = f }) end
+	if button and act then UI.button(button, act, { AnchorPoint = V2(1, 0.5), Position = U(1, -4, 0.5, 0), Size = off(116, 44), Parent = f }, primary and "primary" or nil) end
+	return f
+end
+local function heading(words: string) UI.text("Eyebrow", words, { Size = U(1, -8, 0, 24), TextYAlignment = Enum.TextYAlignment.Bottom, LayoutOrder = nextO(), Parent = page }) end
+local function percent(n: number): string
+	local p = n * 100
+	return (p % 1 == 0 and "%d%%" or "%.1f%%"):format(p)
+end
+
+local function others(): { Player }
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local near, out = {}, {}
+	local inGroup = {}
+	for _, m in ipairs(state.members) do if m.id then inGroup[m.id] = true end end
+	for _, p in ipairs(Players:GetPlayers()) do
+		if p ~= player and not inGroup[p.UserId] and p:GetAttribute("CharacterName") then
+			local r = p.Character and p.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			near[p] = root ~= nil and r ~= nil and (r.Position - root.Position).Magnitude <= C.Groups.Near
+			table.insert(out, p)
+		end
+	end
+	table.sort(out, function(a, b)
+		if near[a] ~= near[b] then return near[a] end
+		return tostring(a:GetAttribute("CharacterName")):lower() < tostring(b:GetAttribute("CharacterName")):lower()
+	end)
+	return out
+end
+
+local function renderWindow()
+	if not open then return end
+	for _, x in ipairs(page:GetChildren()) do if x:IsA("GuiObject") then x:Destroy() end end
+	order = 0
+	local n, lead = #state.members, false
+	for _, i in ipairs(invites) do
+		line(i.name .. " asks you along", nil, "Join", function()
+			table.remove(invites, table.find(invites, i) or 1)
+			showCard()
+			ask("accept", i.id)
+		end, true)
+	end
+	if n > 1 then
+		local going = false
+		heading(("%d of %d"):format(n, state.most))
+		for at, m in ipairs(state.members) do
+			if mine(m) then lead, going = m.lead, m.going end
+		end
+		for at, m in ipairs(state.members) do
+			local note = m.going and "Goes once this fight is over" or m.lead and "Leads the group" or nil
+			line(mine(m) and m.name .. " (you)" or m.name, note, lead and not mine(m) and not m.going and "Remove" or nil, function() ask("remove", m.id or tostring(at)) end)
+		end
+		prose("Small", (state.share or 1) < 1 and ("Blows between you do %s of their damage. The bigger the group, the more they do: everything in a group of %d."):format(percent(state.share or 1), state.most)
+			or "In a group this big, blows between you do all of their damage.")
+		UI.button(going and "Stay after all" or "Leave the group", function() ask(going and "stay" or "leave") end, { Size = off(190, 44), LayoutOrder = nextO(), Parent = page })
+	else
+		prose("Lede", ("Up to %d people can travel and fight as one group. Blows between you do less, and some perk cards work only with friends beside you."):format(state.most))
+	end
+	if n <= 1 or lead and n < state.most then
+		heading("Ask somebody along")
+		local found = others()
+		for _, p in ipairs(found) do line(tostring(p:GetAttribute("CharacterName")), nil, "Ask", function() ask("ask", p.UserId) end) end
+		if #found == 0 then prose("Small", "Nobody else is awake in this world.") end
+	elseif n > 1 and not lead then
+		prose("Small", "Only the one who leads can ask people along.")
+	end
+	if UI.isGamepad() then UI.select(close) end
+end
+function setOpen(on: boolean)
+	if on == open or on and (player:GetAttribute("CharacterName") == nil or UI.anyOverlay("Group")) then return end
+	open = on
+	notice.Visible, notice.Text = on, ""
+	UI.setOverlay("Group", on)
+	if on then
+		gui.Enabled = true
+		fit()
+		renderWindow()
+		dock.show()
+		ask("state")
+	else
+		dock.hide()
+		if UI.isGamepad() then UI.clearSelection() end
+		task.delay(UI.dur(UI.Motion.Panel) + 0.05, function() if not open then gui.Enabled = false end end)
+	end
+end
+_G.GroupUI = { open = function(on: any) setOpen(on ~= false) end }
+-- people come and go while the window stands
+Players.PlayerAdded:Connect(function(p)
+	p:GetAttributeChangedSignal("CharacterName"):Connect(renderWindow)
+end)
+Players.PlayerRemoving:Connect(function() task.defer(renderWindow) end)
+game:GetService("UserInputService").InputBegan:Connect(function(input)
+	if open and (input.KeyCode == Enum.KeyCode.Escape or input.KeyCode == Enum.KeyCode.ButtonB) then setOpen(false) end
+end)
+
+---------------------------------------------------------------------------
+-- Behind You
+---------------------------------------------------------------------------
+local warning = UI.text("CardTitle", "", { Name = "Warning", AnchorPoint = V2(0.5, 1), Position = U(0.5, 0, 0.68, 0), Size = off(420, 26), TextXAlignment = CENTRE, TextColor3 = Col.WineOnSurface, Visible = false, Parent = hudRoot })
+UI.halo(warning)
+warnScale.Parent = warning
+local warned = 0
+local function behind(d: any)
+	local name = nil
+	for _, m in ipairs(state.members) do if d.char and charOf(m) == d.char then name = m.name end end
+	if d.char and not name then return end
+	warned += 1
+	local this = warned
+	warning.Text = name and "Somebody is behind " .. name or "Somebody is behind you"
+	warning.Visible = true
+	local tone = C.Perks.Sight
+	local s = Instance.new("Sound")
+	s.SoundId, s.Volume, s.PlaybackSpeed, s.Parent = tone.tone, tone.volume, tone.speed, hudGui
+	s:Play()
+	task.delay(CFG.Warn, function()
+		s:Destroy()
+		if warned == this then warning.Visible = false end
+	end)
+end
+
+---------------------------------------------------------------------------
+-- From the server
+---------------------------------------------------------------------------
+function render()
+	place()
+	renderHud()
+	renderWindow()
+end
+remote.OnClientEvent:Connect(function(kind: string, d: any)
+	if type(d) ~= "table" then return end
+	if kind == "Group" then
+		state = d
+		render()
+	elseif kind == "GroupAsk" then
+		invited(d)
+	elseif kind == "GroupSays" then
+		toast(d.text)
+	elseif kind == "Behind" then
+		behind(d)
+	end
+end)
+UI.InputModeChanged:Connect(function()
+	place()
+	showCard()
+end)
+UI.OverlayChanged:Connect(function() list.Visible = shown() end)
+player:GetAttributeChangedSignal("CharacterName"):Connect(function()
+	if player:GetAttribute("CharacterName") == nil then
+		table.clear(invites)
+		showCard()
+		setOpen(false)
+	end
+	renderHud()
+end)
+render()
+ask("state")
+]=] })
 table.insert(NEW, { path = 'ServerScriptService.SailingJob', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: the job Sailing (sailing and diving in one): what earns its XP, its permanent perks, and the sailing cards that need the sea. The ship and dive scripts each ask one small question here.
@@ -7042,6 +8141,35 @@ table.insert(PATCHES, { path = 'ServerScriptService.CombatServer', hunks = { { [
 	if f.weapon == name then return true end
 	if not card("canHold", true, f, name) then return false end -- [ElysiumDeeds]
 ]=] }, { [=[
+	amount = skillsCall(SKILLS.outgoing, amount, attacker, target, amount, atk)
+]=], [=[
+	amount = skillsCall(SKILLS.outgoing, amount, attacker, target, amount, atk)
+	if attacker and attacker ~= target then amount *= card("groupShare", 1, target, attacker) end -- [ElysiumGroups]
+]=] }, { [=[
+	if target.state == "downed" then
+		if lk == "Heavy" then
+]=], [=[
+	if target.state == "downed" then
+		if lk == "Heavy" and not card("gentle", false, target, attacker) then -- [ElysiumGroups]
+]=] }, { [=[
+		elseif a.react then -- [ElysiumAbilities]]=], [=[
+		elseif card("gentle", false, target, attacker) then -- [ElysiumGroups] a blow of a friend
+			stun(target, ACFG.React.Flinch, "Stunned", "flinch", dir)
+		elseif a.react then -- [ElysiumAbilities]]=] }, { [=[
+			if damagePoise(target, atk.Poise * ACFG.React.ArmorPoise) then
+]=], [=[
+			if damagePoise(target, atk.Poise * ACFG.React.ArmorPoise * card("groupShare", 1, target, attacker)) then -- [ElysiumGroups]
+]=] }, { [=[
+		target.resolve = math.max(0, target.resolve - atk.Poise * B.StaminaPerPoise)
+]=], [=[
+		target.resolve = math.max(0, target.resolve - atk.Poise * B.StaminaPerPoise * card("groupShare", 1, target, attacker)) -- [ElysiumGroups]
+]=] }, { [=[
+			if not d.bumped[target] and canHit(f, target) and target.state ~= "knockdown"]=], [=[
+			if not d.bumped[target] and canHit(f, target) and not card("gentle", false, target, f) and target.state ~= "knockdown"]=] }, { [=[
+CFG.PoiseRegen * (char:GetAttribute("PoiseRegenMul") or 1) * dt]=], [=[
+CFG.PoiseRegen * (char:GetAttribute("PoiseRegenMul") or 1) * card("poiseRegen", 1, f) * dt]=] }, { [=[
+		foe = function(f, g) return canHit(f, g) and ]=], [=[
+		foe = function(f, g) return canHit(f, g) and not card("gentle", false, g, f) and ]=] }, { [=[
 		of = function(char) return fighters[char] end,
 ]=], [=[
 		of = function(char) return fighters[char] end,
@@ -7056,6 +8184,22 @@ table.insert(PATCHES, { path = 'ServerScriptService.CombatServer', hunks = { { [
 			local move = set and wdef and MOVESETS.move(set, "Heavy", 1)
 			return move and MOVESETS.attackOf(wdef, move)
 		end,
+]=] } }, either = {  } })
+table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.MenuClient', hunks = { { [=[
+{ "Journal", "journal" }, { "Characters", "tomenu" }]=], [=[
+{ "Journal", "journal" }, { "Group", "group" }, { "Characters", "tomenu" }]=] }, { [=[
+			elseif e[2] == "tomenu" then
+]=], [=[
+			elseif e[2] == "group" then -- [ElysiumGroups]
+				closeMenu()
+				if _G.GroupUI then task.delay(0.2, _G.GroupUI.open, true) end
+			elseif e[2] == "tomenu" then
+]=] } }, either = {  } })
+table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.MenuMouse', hunks = { { [=[
+"LoreHUD", "LoreMenus",
+]=], [=[
+"LoreHUD", "LoreMenus",
+	"ElysiumGroup", -- [ElysiumGroups]
 ]=] } }, either = {  } })
 table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.CombatClient', hunks = { { [=[
 (t - p.holdT0) * FPS >= clip.charge.max) then
@@ -7077,6 +8221,10 @@ hum.Health = math.min(hum.MaxHealth, hum.Health + per)
 if not CARDS.medicine(char, per, function(n) if hum.Health > 0 then hum.Health = math.min(hum.MaxHealth, hum.Health + n) end end) then hum.Health = math.min(hum.MaxHealth, hum.Health + per) end -- [ElysiumDeeds]
 ]=] } }, either = {  } })
 table.insert(PATCHES, { path = 'ReplicatedStorage.ControlsData', hunks = { { [=[
+		{ text = "Journal: quests and standing",]=], [=[
+		{ text = "Your group: ask people in, leave", kb = { "Menu, then Group" }, pad = { "Menu, then Group" } }, -- [ElysiumGroups]
+		{ text = "An invitation into a group: yes, no", kb = { K.Y, K.N }, pad = { "Menu, then Group" } },
+		{ text = "Journal: quests and standing",]=] }, { [=[
 		{ text = "The ability in your support slot; while it is empty,]=], [=[
 		{ text = "The cards you use yourself: tap for the chosen one, hold for the next (gamepad: with LT)", kb = { K.Tab }, pad = { K.ButtonY, K.DPadRight } }, -- [ElysiumDeeds]
 		{ text = "The ability in your support slot; while it is empty,]=] } }, either = {  } })

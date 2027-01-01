@@ -82,6 +82,8 @@ A.show, A.tell = show, tell
 ---------------------------------------------------------------------------
 -- What lies on a fighter for a while (mods). Fields: see `over`
 ---------------------------------------------------------------------------
+function A.gentle(_f: Fighter, _g: Fighter): boolean return false end -- friends of one group, whose blows count for less (GroupCards puts the real ones here)
+function A.mates(_f: Fighter, _g: Fighter): boolean return false end
 function A.mod(f: Fighter, name: string, seconds: number, fields: Dict?): Dict
 	local list = mods[f]
 	if not list then
@@ -90,6 +92,10 @@ function A.mod(f: Fighter, name: string, seconds: number, fields: Dict?): Dict
 	end
 	local m: Dict = fields or {}
 	m.name, m.till = name, FX.now() + seconds
+	if m.bad and (m.by and A.gentle(m.by, f) or A.spared(f)) then -- between friends nothing bad stays
+		m.till = 0
+		return m
+	end
 	if m.bad and m.speed and m.by and CARDS.stateOf(f).calm == m.by then m.speed = nil end -- Say It Aloud: the one you named can't slow you
 	if m.bad and m.speed and CARDS.has(f, "HoldFast") then m.speed = 1 - (1 - m.speed) * 0.75 end
 	list[name] = m
@@ -136,7 +142,20 @@ A.any = any
 -- What a deed may do
 ---------------------------------------------------------------------------
 function A.now(): number return FX.now() end
-function A.later(seconds: number, fn: () -> ()) table.insert(soon, { at = FX.now() + seconds, fn = fn }) end
+-- who acts right now: what they do to a friend of their group holds nobody, pushes nobody and throws nobody, while blows between them count for less
+local acting: Fighter? = nil
+local function as(f: Fighter?, fn: (...any) -> (), ...: any)
+	local was = acting
+	acting = f
+	fn(...)
+	acting = was
+end
+local function spared(g: Fighter): boolean return acting ~= nil and A.gentle(acting, g) end
+A.spared = spared
+function A.later(seconds: number, fn: () -> ())
+	local who = acting
+	table.insert(soon, { at = FX.now() + seconds, fn = who and function() as(who, fn) end or fn })
+end
 function A.of(char: any): Fighter? return FX.of(char) end
 
 local eyes = RaycastParams.new()
@@ -157,6 +176,7 @@ end
 -- friend: a player who has not traded blows with you lately
 function A.friendly(f: Fighter, g: Fighter): boolean
 	if f == g then return true end
+	if A.mates(f, g) then return true end
 	if not (g.player or g.friend) then return false end
 	local t, a, b = FX.now(), fought[f], fought[g]
 	return t - (a and a[g] or -math.huge) > N.FriendAfter and t - (b and b[f] or -math.huge) > N.FriendAfter
@@ -174,7 +194,7 @@ function A.aimed(f: Fighter, dir: Vector3, range: number, dot: number?, want: st
 	FX.each(function(g: Fighter)
 		if g == f then return end
 		local friend = want == "friend" or want == "fallen"
-		if friend and not A.friendly(f, g) or not friend and not FX.foe(f, g) then return end
+		if want == "fallen" and not A.mates(f, g) or friend and not A.friendly(f, g) or not friend and (not FX.foe(f, g) or A.gentle(f, g)) then return end
 		if (want == "fallen") ~= (g.state == "downed") or hiddenFrom(f, g) then return end
 		local off = g.root.Position - f.root.Position
 		local d = A.gap(f, g)
@@ -231,10 +251,10 @@ end
 function A.burn(c: Cast, g: Fighter, damage: number, seconds: number) CARDS.burn(g, c.f, "Burning", damage, seconds) end
 function A.bleed(c: Cast, g: Fighter, damage: number, seconds: number) CARDS.burn(g, c.f, "Bleeding", damage, seconds) end
 function A.slow(c: Cast, g: Fighter, share: number, seconds: number)
-	if any(g, "sturdy") then return end
+	if any(g, "sturdy") or A.gentle(c.f, g) then return end
 	A.mod(g, "Slow", seconds, { speed = 1 - share, bad = true, by = c.f })
 end
-local function held(g: Fighter): boolean return any(g, "sturdy") ~= nil or any(g, "anchor") ~= nil end
+local function held(g: Fighter): boolean return spared(g) or any(g, "sturdy") ~= nil or any(g, "anchor") ~= nil end
 function A.push(g: Fighter, dir: Vector3, studs: number, frames: number?)
 	if held(g) or flat(dir).Magnitude < 0.01 then return end
 	FX.push(g, flat(dir).Unit, studs * CARDS.pushMul(g), frames or 14)
@@ -245,10 +265,10 @@ function A.pull(c: Cast, g: Fighter, studs: number)
 	if c.def.group == "Sea" and card(c.f, "OffYourFeet") then A.mod(g, "OffFeet", P.OffYourFeet, { bad = true, by = c.f, noDodge = true, attr = "NoJump" }) end
 end
 function A.stop(g: Fighter, seconds: number, dir: Vector3?)
-	if alive(g) and not any(g, "sturdy") then FX.stun(g, seconds, "stagger", dir or Vector3.zero) end
+	if alive(g) and not any(g, "sturdy") and not spared(g) then FX.stun(g, seconds, "stagger", dir or Vector3.zero) end
 end
 function A.knock(g: Fighter, dir: Vector3, studs: number?)
-	if not alive(g) or any(g, "sturdy") or any(g, "steady") then return end
+	if not alive(g) or any(g, "sturdy") or any(g, "steady") or spared(g) then return end
 	if g.noKnockdown then return FX.stun(g, 0.55, "stagger", dir) end
 	if CARDS.onlyPushed(g, dir) then return end
 	FX.knockdown(g, dir, held(g) and 0 or studs or 3)
@@ -480,8 +500,8 @@ function A.blow(c: Cast, g: Fighter, o: Dict)
 			c.landed = (c.landed or 0) + 1
 			if c.landed == 1 and def.magic and not o.back then A.struck(c) end
 		end
-		if what == "hit" and o.on and target.state ~= "dead" then o.on(target) end
-		if o.done then o.done(target, what) end
+		if what == "hit" and o.on and target.state ~= "dead" then as(f, o.on, target) end
+		if o.done then as(f, o.done, target, what) end
 	end
 	FX.hit(f, g, a)
 	return a
@@ -561,6 +581,7 @@ local function refund(c: Cast) A.gain(c.f, c.def.magic and "mana" or "stamina", 
 local function cooldown(c: Cast): number
 	return c.def.cooldown * (c.def.magic and card(c.f, "OneSong") and 1 - P.OneSong.cooldown or 1) + (c.more or 0)
 end
+function A.voice(_c: Cast) end -- In One Voice (GroupCards)
 -- the cards of magic, as a spell is paid for: how much stronger it is. mana: the share left before paying
 local function spoken(c: Cast, mana: number): number
 	local f, s, t, power = c.f, art(c.f), FX.now(), 1
@@ -639,9 +660,11 @@ end
 local function run(c: Cast)
 	local f, deed = c.f, c.deed
 	c.stage = "act"
-	if deed.act then deed.act(c) end
-	if deed.s then A.strike(c) end
-	if deed.after then deed.after(c) end
+	as(f, function()
+		if deed.act then deed.act(c) end
+		if deed.s then A.strike(c) end
+		if deed.after then deed.after(c) end
+	end)
 	local stay = deed.stay or (deed.s and N.Stay or 0)
 	if deed.grab and not c.landed then stay = math.max(stay, N.MissedGrab) end -- a missed grab leaves you open
 	stay += ((deed.n or 1) - 1) * (deed.gap or 0)
@@ -700,7 +723,10 @@ local function go(c: Cast)
 		A.drop(f, "cost")
 		return
 	end
-	if def.magic then c.power *= spoken(c, mana) end
+	if def.magic then
+		c.power *= spoken(c, mana)
+		A.voice(c)
+	end
 	if def.windup <= 0 or deed.now then return run(c) end
 	c.stage, c.till = "sign", FX.now() + def.windup
 	c.at = c.target and c.target.root.Position or A.ground(f, c.dir, deed.s == "spot" and deed.r or 1)
@@ -711,7 +737,7 @@ local function go(c: Cast)
 		local far = c.target and math.max(0, A.gap(f, c.target) - 2) or deed.lunge
 		A.dash(f, c.target and flat(c.target.root.Position - f.root.Position) or c.dir, math.min(far, deed.lunge), { time = def.windup, up = deed.leap })
 	end
-	if deed.start then deed.start(c) end
+	if deed.start then as(f, deed.start, c) end
 	A.sign(c, def.windup)
 end
 
@@ -797,6 +823,7 @@ local function carry(c: Cast): Dict?
 		SPELL.state(f.player).lastCast = FX.now()
 		S.addXP(f.player, "Magic", def.cost * K.SpellXP.CastShare, "cast")
 	end
+	A.voice(c)
 	return { f = f, id = c.id, full = c.full, power = (1 + N.PerLevel * (level(f, def) - 1)) * spoken(c, mana) }
 end
 -- takes the spell f is charging out of their hand, paid for
@@ -921,8 +948,10 @@ function A.use(f: Fighter, id: string, aim: any, full: boolean?, share: number?)
 	c.target = A.aimed(f, c.dir, c.deed.r or 8, c.deed.dot)
 	c.at = c.target and c.target.root.Position or A.ground(f, c.dir, c.deed.r or 1)
 	if c.deed.needs and not c.target then return nil end
-	if c.deed.act then c.deed.act(c) end
-	if c.deed.s then A.strike(c) end
+	as(f, function()
+		if c.deed.act then c.deed.act(c) end
+		if c.deed.s then A.strike(c) end
+	end)
 	return c
 end
 
@@ -963,6 +992,7 @@ end
 local zoneAt, brimAt = 0, 0
 function A.step()
 	local t = FX.now()
+	acting = nil -- an error inside a deed may have left somebody here
 	for i = #soon, 1, -1 do
 		if t >= soon[i].at then
 			local fn = table.remove(soon, i).fn
@@ -1036,7 +1066,7 @@ function A.step()
 			if z.each then
 				for _, g in ipairs(z.width and A.near(z.c.f, at, z.radius) or A.near(z.c.f, at, z.radius)) do
 					if z.gone then break end
-					if not z.width or math.abs(flat(g.root.Position - at):Dot(Vector3.new(-z.dir.Z, 0, z.dir.X))) <= z.width / 2 + N.Body then z.each(g, z) end
+					if not z.width or math.abs(flat(g.root.Position - at):Dot(Vector3.new(-z.dir.Z, 0, z.dir.X))) <= z.width / 2 + N.Body then as(z.c.f, z.each, g, z) end
 				end
 			end
 			if z.friends then
@@ -1199,7 +1229,7 @@ function A.over(cards: any): any
 	end
 	CDEEDS = require(ServerScriptService:WaitForChild("CardDeeds"))(A)
 	A.CardDeeds = CDEEDS
-	return CDEEDS.over(out)
+	return require(ServerScriptService:WaitForChild("GroupCards"))(A, CDEEDS).over(CDEEDS.over(out))
 end
 
 ---------------------------------------------------------------------------
