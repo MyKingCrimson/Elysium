@@ -5,7 +5,7 @@ const fs = require("fs"), path = require("path"), os = require("os"), cp = requi
 const here = __dirname, [rt, rootArg, script, ...args] = process.argv.slice(2);
 const root = path.resolve(rootArg), has = p => fs.existsSync(path.join(root, p));
 const mods = {};
-for (const n of ["AnimConfig", "Kinematics", "Clips", "Tech", "SheetPoses", "Movesets", "Reactions", "WeaponModels", "OrientationAudit"]) mods[n] = `combat/${n}.lua`;
+for (const n of ["AnimConfig", "Kinematics", "Clips", "Tech", "SheetPoses", "Movesets", "Reactions", "LowStances", "WeaponModels", "OrientationAudit"]) mods[n] = `combat/${n}.lua`;
 for (const n of ["WeaponAnims", "WeaponData", "Locomotion", "HitReactions", "CharacterLayers", "FightingStyles"]) mods[n] = `src/shared/${n}.lua`;
 for (const n of ["Footwork", "DeckLegs", "WaterEdge", "DeckStand", "RigClimb", "BoardLeap", "MoveBank"]) if (has(`src/shared/${n}.lua`)) mods[n] = `src/shared/${n}.lua`;
 if (has("parkour/TravelCam.lua")) mods.TravelCam = "parkour/TravelCam.lua";

@@ -301,4 +301,7 @@ function R.clip(name, seconds, stance)
 	return mine[id]
 end
 
+-- for LowStances (sitting, lying, crawling): the same baker and the poses a body already lies in
+R.bake, R.standing, R.frames, R.Poses = bake, standing, fr, { OnFace = ON_FACE, OnBack = ON_BACK, Kneel = KNEEL, Push = PUSH, Rise = RISE }
+
 return R
