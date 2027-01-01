@@ -217,33 +217,35 @@ end
 -- whole move, found by tools/animlab/long_arms.luau so that blade and shaft stay out of the legs, the chest and the
 -- ground. Per move and carry class: shoulder x, y, out, elbow, wrist x, y, z. No row = the one-handed arm of the bank.
 L.LongHold = { greatsword = true, spear = true, staff = true }
+-- the haft stood up before the shoulder, close in: it clears ground, legs and the edge on the way in and out as well
+local UPRIGHT = { 100, 0, 15, 85, -75, 0, 0 }
 L.LongArm = { -- found by tools/animlab/long_arms.luau
 	vaultstep = { greatsword = { 120, 0, 20, 125, -15, 0, 0 },
-		spear = { 165, 0, 5, 120, 120, 0, 0 },
-		staff = { -90, 0, 0, 0, -145, 0, -30 },
+		spear = UPRIGHT,
+		staff = UPRIGHT,
 		shieldspear = { -90, 0, 15, 0, 150, 0, 0 } },
 	vaultside = { greatsword = { 95, 0, 15, 125, -5, 0, 0 },
-		spear = { 155, 0, 15, 120, 115, 0, -20 },
-		staff = { -85, 0, 0, 0, -165, 0, 0 },
+		spear = UPRIGHT,
+		staff = UPRIGHT,
 		shieldspear = { -90, 0, 10, 0, 120, 0, 0 } },
 	vault = { greatsword = { 160, 0, 40, 90, 0, 0, 0 },
-		spear = { -95, 0, 0, 0, -175, 0, -20 },
-		staff = { -85, 0, 0, 25, -180, 15, -45 },
+		spear = UPRIGHT,
+		staff = UPRIGHT,
 		shieldspear = { -100, 0, 0, 0, 180, -15, -35 } },
 	slide = { greatsword = { 40, 0, 5, 30, -30, 0, 0 },
-		spear = { -25, 0, 85, 115, -95, 0, 0 },
-		staff = { 100, 0, 15, 85, -75, 0, 0 },
+		spear = UPRIGHT,
+		staff = UPRIGHT,
 		shieldspear = { -80, 0, 45, 0, 180, 0, 0 } },
 	-- a roll: one pose for each quarter of it. Only the spear beside a shield has a clean one; greatsword, spear and
 	-- staff keep the arm of the bank (every pose tried swept them through the ground between the quarters)
 	roll = { shieldspear = { { -40, 0, 10, 30, 210, 0, 0 }, { 40, 0, 0, 30, 330, 0, 0 }, { 100, 0, 5, 30, 330, 0, 0 }, { 100, 0, 5, 30, 300, 0, 0 } } },
 	climb = { greatsword = { 110, 0, 90, 120, -150, 0, 10 },
-		spear = { -95, 0, 0, 0, -145, 0, -20 },
-		staff = { -90, 0, 0, 0, -145, 0, -20 },
+		spear = UPRIGHT,
+		staff = UPRIGHT,
 		shieldspear = { -65, 0, 0, 0, 365, 0, 0 } },
 	airdash = { greatsword = { 40, 0, 0, 125, -30, 0, 0 },
 		spear = { -15, 0, 15, 90, -30, 0, 0 },
-		staff = { 0, 0, 0, 80, -80, 0, 0 },
+		staff = UPRIGHT,
 		shieldspear = { -28, 0, 14, 40, 182, 0, 0 } },
 }
 for name, rows in pairs(L.LongArm) do if MOVES[name] then MOVES[name].long = rows end end
@@ -552,6 +554,7 @@ end
 -- Puts an ankle at (x, z) of root space, `up` above standing. pel: the hips' rotation;
 -- px, py, pz: the hips' pivot. Writes the leg angles into out (weight w over what is there).
 local REACH = LEG.Thigh + LEG.Shin - 0.015
+local ANKLE = 30 -- degrees a standing foot may be turned against its shin before it gives way
 local STAND = LEG.Thigh + LEG.Shin -- hip above a standing ankle
 -- turn: degrees the foot points away from the hips; weight: 0..1, how far it stands on the ground.
 local function plant(pose, side, x, z, up, toe, pel, px, py, pz, w, turn, weight)
@@ -582,7 +585,12 @@ local function plant(pose, side, x, z, up, toe, pel, px, py, pz, w, turn, weight
 		local a = shin:Inverse() * CFrame.Angles(0, math.atan2(-pl.X, -pl.Z) + math.rad(turn), 0) * CFrame.Angles(-math.rad(toe), 0, 0)
 		local back, rightV, upV = -a.LookVector, a.RightVector, a.UpVector -- Rx * Ry * Rz read back
 		if math.abs(back.X) < 0.98 then
-			ax, ay, az = math.deg(math.atan2(-back.Y, back.Z)), math.deg(math.asin(back.X)), math.deg(math.atan2(-upV.X, rightV.X))
+			local sx, sy, sz = math.deg(math.atan2(-back.Y, back.Z)), math.deg(math.asin(back.X)), math.deg(math.atan2(-upV.X, rightV.X))
+			-- no ankle twists further than this: in a hard turn the foot comes round with the leg instead of snapping after it
+			local past = math.max(0, math.abs(sy) - ANKLE)
+			local give = math.min(1, past / 45)
+			ax, az = sx + (ax - sx) * give, sz + (az - sz) * give
+			ay = sy - math.sign(sy) * past * 0.7
 		end
 	end
 	local v = 1 - w
