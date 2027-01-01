@@ -1004,7 +1004,7 @@ def drakewing():
         s.stairs(sd * 13, 15, 28, 28, 12, 5); s.stairs(sd * 11, 15, 25, -50, -10, 5); s.balusters([(sd * 10.2, 28, 40.6), (sd * 10.2, 15, 28.4)], 3, 1.8, oak, .2)
     # one mast of timber on her middle line, and from it three spines laid back with the tall fin between them: edge on to whoever steers
     with s.falling():
-        was, s._over = s._over, {**s._over, "Iron": "MastIronMain"}; M = s.mast(-46, 15, 122, 3.0, .02, bands=8, breaks=13); s._over = was; sp = s.m("SpinesMain", "eelskin", 60, EEL); S_ = []
+        was, s._over = s._over, {**s._over, "Iron": "MastIronMain"}; M = s.mast(-46, 15, 122, 3.0, .02, bands=8, breaks=13); s._over = was; sp = s.m("MastSpinesMain", "eelskin", 60, EEL); S_ = []
         for y, l, r in ((56, 27, 1.5), (88, 40, 1.7), (118, 37, 1.4)):
             a = M(y); Q = bez([a, a + V(0, .42 * l, .45 * l), a + V(0, .72 * l, l), a + V(0, .74 * l, 1.26 * l)], 11); sp.tube(Q, list(np.linspace(r, .12, 11)), 7, up=(1, 0, 0)); S_.append(Q)
             for e in (-1.2, 0, 1.2): s.rope.loft([ring(a + V(0, e + q, 0), 3.0 * (1 - .62 * (y - 15) / 122) + .35, 8) for q in (-.35, .35)], capends=False)
