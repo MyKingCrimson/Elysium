@@ -297,6 +297,14 @@ local function room(attacker: Model?, at: Vector3, way: Vector3, long: number): 
 	return if to:Dot(way) > 0 and off.Magnitude < 2 then math.clamp(to:Dot(way) - 1, 0.3, long) else long
 end
 
+-- Which side of the struck one the weapon is on, seen along `right`: -1 or 1, 0 when there is none to see. What a school leaves
+-- hanging in a pause goes to the other side, so that the blow that comes can be read.
+local function armed(attacker: Model?, at: Vector3, right: Vector3): number
+	local tip = if attacker then attacker:FindFirstChild("TrailTip", true) else nil
+	if not tip or not tip:IsA("Attachment") then return 0 end
+	return if (tip.WorldPosition - at):Dot(right) < 0 then -1 else 1
+end
+
 -- The contact itself: a lens of light along the cut, whole for two frames, then it closes to a line.
 local function gash(row: any, at: Vector3, along: Vector3, size: number, attacker: Model?)
 	local G = row.Gash
@@ -464,7 +472,7 @@ end
 StrikeHeavy.waver, StrikeHeavy.pull, StrikeHeavy.buckle, StrikeHeavy.letGo = waver, pull, buckle, letGo
 StrikeHeavy.lerp, StrikeHeavy.between, StrikeHeavy.unit, StrikeHeavy.around, StrikeHeavy.aside = lerp, between, unit, around, aside
 StrikeHeavy.onGround, StrikeHeavy.limbOf, StrikeHeavy.shed, StrikeHeavy.sprinkle = onGround, limbOf, shed, sprinkle
-StrikeHeavy.after, StrikeHeavy.gash, StrikeHeavy.room, StrikeHeavy.aged = after, gash, room, aged
+StrikeHeavy.after, StrikeHeavy.gash, StrikeHeavy.room, StrikeHeavy.armed, StrikeHeavy.aged = after, gash, room, armed, aged
 StrikeHeavy.band, StrikeHeavy.feed, StrikeHeavy.cutOf = band, feed, cutOf
 StrikeHeavy.shades, StrikeHeavy.grade, StrikeHeavy.share = shades, grade, share
 

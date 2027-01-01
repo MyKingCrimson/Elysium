@@ -64,7 +64,7 @@ return {
 			Layers = { { Picture = "FireWake", Tint = WHITE, Emission = 0.05, Night = 0.25, Wide = 2.8, Out = 0.15, Alpha = 0, Ends = 1, Z = 0, Flow = 0.35, Bright = 1.3 } },
 		},
 		Blade = {
-			Tint = WHITE, Emission = 0.7, Bright = { 1.2, 1.7 }, Dull = 0.7, Cooled = 0.5, Wide = 1.1, Shown = 0.55, Most = 6, Stays = 1.7, Leaves = 0.5, -- Shown = share of the blade the trail of a light cut covers
+			Tint = WHITE, Emission = 0.7, Bright = { 1.2, 1.7 }, Dull = 0.7, Cooled = 0.5, Wide = 1.1, Shown = 0.55, Rim = { Tint = S.Fire:Lerp(S.FireHot, 0.35), Emission = 0.5, Wide = 1, Past = 0.15, Alpha = 0.15 }, Most = 6, Stays = 1.7, Leaves = 0.5, -- Shown = share of the blade the trail of a light cut covers
 			Heat = { 0.25, 0.5, 0.75, 1 }, HazeEvery = { [0] = 0.4, 0.22, 0.14, 0.1 }, -- how hot it is before the first hit, after the first, second, third
 		},
 		Glow = { -- what the hot cut lights: first, second, third hit
@@ -131,9 +131,9 @@ return {
 		},
 		-- Wall: the last blow. A wave that is stopped dead and has only one way left, straight up
 		Wall = {
-			Seconds = 0.15, Beats = { [0] = 2, 4, 6, 9 }, Each = { [0] = 1, 2, 5, 8 }, Half = 3.4, Behind = 0.5, Size = { 1.5, 0.9 }, Lean = 46, Sinks = 0.8, -- half its breadth across the blow, studs behind the middle of them, size in its middle and at its ends
+			Seconds = 0.09, Beats = { [0] = 2, 4, 6, 9 }, Each = { [0] = 1, 2, 5, 8 }, Half = 3.4, Behind = 2.3, Size = { 1.5, 0.9 }, Lean = 46, Sinks = 0.8, -- half its breadth across the blow, studs behind the middle of them, size in its middle and at its ends
 			Columns = { { At = 0, High = 19, Wide = 3.6 }, { At = -1.7, High = 13, Wide = 3 }, { At = 1.8, High = 11, Wide = 3 }, { At = 0.6, High = 8, Wide = 4.4 } }, From = { [0] = 1, 2, 3, 4 }, -- the mass in its middle: how many, by quality
-			Up = 0.09, Stands = 0.1, Tears = 0.24, Speed = 120, Picture = 14, Alpha = 0.05,
+			Up = 0.06, Stands = 0.02, Tears = 0.14, Speed = 120, Picture = 14, Alpha = 0.05,
 		},
 		Air = { Most = { [0] = 0, 0, 3, 5 }, Beyond = 0.8, Rise = 2 },
 		Screen = { From = 1, Near = 35, Far = 70, Dark = { -0.045, 0.05, -0.1 }, DarkNight = { -0.02, 0.03, -0.1 }, Hard = { 0, 0, 0 }, HardNight = { 0, 0, 0 }, After = { 0, 0, 0 }, Tint = Color3.new(0.9, 0.97, 1) },
@@ -145,9 +145,9 @@ return {
 			Side = { Asset = "SeaTorn", Flipbook = 4, Velocity = true, Squash = 1.3, Life = { 0.09, 0.16 }, Speed = { 38, 62 }, Spread = 9, Drag = 8, Rise = -14, Size = { 0.9, 1.7 }, Alpha = { 0, 0.1 }, Emission = 0, Lit = 0.7, Colors = { WHITE }, ZOffset = 0.2, Count = { [0] = 1, 1, 2, 3 } },
 			Past = { Asset = "SeaTorn", Flipbook = 4, Velocity = true, Squash = 0.8, Life = { 0.16, 0.3 }, Speed = { 24, 44 }, Spread = 24, Drag = 8, Rise = -14, Size = { 2, 3.8 }, Alpha = { 0, 0.1 }, Emission = 0, Lit = 0.7, Colors = { WHITE }, ZOffset = 0, Count = { [0] = 1, 1, 2, 2 } },
 			Skin = { Asset = "SeaTorn", Flipbook = 4, Velocity = true, Squash = 1.2, Life = { 0.08, 0.14 }, Speed = { 50, 80 }, Spread = 3, Drag = 9, Rise = -14, Size = { 1.2, 2.2 }, Alpha = { 0, 0.1 }, Emission = 0, Lit = 0.7, Colors = { WHITE }, ZOffset = 0.5, Count = { [0] = 1, 1, 2, 2 } },
-			Peak = { Asset = "SeaTorn", Flipbook = 4, Velocity = true, Squash = 0.75, Life = { 0.4, 0.75 }, Speed = { 34, 82 }, Spread = 4, Drag = 1.6, Rise = -52, Size = { 2.2, 3.6 }, Alpha = { 0, 0.1 }, Emission = 0, Lit = 0.7, Colors = { WHITE }, ZOffset = 0, Count = { [0] = 1, 1, 1, 1 } },
-			Up = { Asset = "SeaTorn", Flipbook = 4, Velocity = true, Squash = 0.65, Life = { 0.35, 0.6 }, Speed = { 18, 48 }, Spread = 4, Drag = 1.6, Rise = -52, Size = { 2.4, 3.8 }, Alpha = { 0, 0.1 }, Emission = 0, Lit = 0.7, Colors = { WHITE }, ZOffset = 0, Count = { [0] = 1, 1, 1, 1 } },
-			Low = { Asset = "SeaTorn", Flipbook = 4, Velocity = true, Squash = 0.4, Life = { 0.25, 0.42 }, Speed = { 8, 24 }, Spread = 4, Drag = 1.6, Rise = -52, Size = { 2, 3 }, Alpha = { 0, 0.1 }, Emission = 0, Lit = 0.7, Colors = { S.SeaShade }, ZOffset = 0, Count = { [0] = 1, 1, 1, 1 } },
+			Peak = { Asset = "SeaTorn", Flipbook = 4, Velocity = true, Squash = 0.75, Life = { 0.24, 0.4 }, Speed = { 48, 96 }, Spread = 4, Drag = 1.6, Rise = -52, Size = { 2.2, 3.6 }, Alpha = { 0, 0.1 }, Emission = 0, Lit = 0.7, Colors = { WHITE }, ZOffset = 0, Count = { [0] = 1, 1, 1, 1 } },
+			Up = { Asset = "SeaTorn", Flipbook = 4, Velocity = true, Squash = 0.65, Life = { 0.14, 0.26 }, Speed = { 36, 66 }, Spread = 4, Drag = 1.6, Rise = -52, Size = { 2.4, 3.8 }, Alpha = { 0, 0.1 }, Emission = 0, Lit = 0.7, Colors = { WHITE }, ZOffset = 0, Count = { [0] = 1, 1, 1, 1 } },
+			Low = { Asset = "SeaTorn", Flipbook = 4, Velocity = true, Squash = 0.4, Life = { 0.08, 0.14 }, Speed = { 12, 30 }, Spread = 4, Drag = 1.6, Rise = -52, Size = { 2, 3 }, Alpha = { 0, 0.1 }, Emission = 0, Lit = 0.7, Colors = { S.SeaShade }, ZOffset = 0, Count = { [0] = 1, 1, 1, 1 } },
 			Mist = { Asset = "SeaMist", Life = { 0.3, 0.6 }, Speed = { 6, 16 }, Spread = 40, Drag = 4, Rise = -2, Turn = 180, Size = { 2.4, 5.5 }, Alpha = { 0.6, 0.85 }, Emission = 0, Lit = 0.7, Colors = { WHITE }, ZOffset = -0.5, Count = { [0] = 0, 1, 1, 1 } },
 		},
 	},
@@ -167,7 +167,7 @@ return {
 		},
 		Chain = {
 			Tint = WHITE, Emission = { 0.05, 0.3 }, Bright = { 1, 1.1 }, Wide = 0.85, Picture = 3.4, High = 30, -- studs: its width, one picture of four links, how far up it hangs
-			Falls = 0.07, Shuts = 0.06, Trembles = 0.12, Leaves = 0.2, Cuff = { 0.8, 1.45 }, Most = { [0] = 4, 4, 5, 5 }, -- seconds: down from the sky, the shackle shuts, it shakes; it is gone; its length and width
+			Calm = 0.2, Over = Vector3.new(11, 0, -7), Falls = 0.07, Shuts = 0.06, Trembles = 0.12, Leaves = 0.2, Cuff = { 0.8, 1.45 }, Most = { [0] = 4, 4, 5, 5 }, -- seconds: down from the sky, the shackle shuts, it shakes; it is gone; its length and width
 			-- which limb, which way the last blow drags it (right, up, forward of the one who is hit), where from in the sky, the joints it drags (WeaponAnims' angles), how far along the limb
 			Holds = {
 				{ Limb = "RightLowerArm", Out = Vector3.new(15, 8, 1), Sky = Vector3.new(4, 0, -5), Pose = { RS = { 0, 0, 112 }, RE = { 0, 0, 0 }, RW = { 0, 0, 0 } }, At = -0.3 },
@@ -302,7 +302,7 @@ return {
 		},
 		Shatter = { -- the body breaks: plates of it in its own colours, then black, out along the bounds (owner, Dec 30: more of the shattering of the victim itself)
 			Count = { { [0] = 2, 4, 7, 9 }, { [0] = 2, 5, 9, 12 }, { [0] = 3, 7, 12, 15 }, { [0] = 6, 16, 28, 38 } }, Most = { [0] = 10, 28, 56, 84 }, Big = { 0.85, 1, 1.1, 1.15 }, Near = 5, -- plates per hit, of all bodies together, how big; how many limbs round the blow
-			Size = { 0.75, 1.5 }, Thick = 0.16, Lift = { 0.5, 0.65, 0.8, 1.3 }, Breaks = 0.06, Spreads = 0.05, Hangs = { 0.16, 0.5 }, Holds = 0.1, Blackens = 0.2, Lives = { 0.24, 0.5 }, Far = { 5, 10 }, Spin = 3.5, Steps = 5, Edge = 0.1, -- studs; seconds: it is out, one after another, hangs there, keeps its colour, turns black, runs out; studs it gets; jerks
+			Size = { 0.75, 1.5 }, Thick = 0.16, Behind = 0.9, Lift = { 0.5, 0.65, 0.8, 1.3 }, Breaks = 0.06, Spreads = 0.05, Hangs = { 0.16, 0.5 }, Holds = 0.1, Blackens = 0.2, Lives = { 0.24, 0.5 }, Far = { 5, 10 }, Spin = 3.5, Steps = 5, Edge = 0.1, -- studs; seconds: it is out, one after another, hangs there, keeps its colour, turns black, runs out; studs it gets; jerks
 		},
 		Rot = { Limbs = { 3, 6, 9, 11 }, Most = { [0] = 2, 5, 8, 11 }, Weight = { 0.3, 0.48, 0.66, 0.94 }, Over = 1.22, Picture = 6, Z = 0.7, Grows = 0.12, Every = { 0.1, 0.2 }, Leaves = 0.35 }, -- limbs by hit, how black the rest of them is; seconds between two jerks
 		Hide = { Fill = S.DeathDark, Edge = S.Death, Rim = 0.75, Flash = S.DeathPale },
@@ -321,21 +321,18 @@ return {
 	-- Force (owner's yes to the idea, Dec 30): gravity. No glow, only bent air. StrikeForce draws it.
 	forceHeavy = {
 		Name = "Force", Element = "ForceHeavy", OwnHit = true, NoSparks = true, NoDust = true, BigFrom = BigFrom,
-		Needs = { "ForceCap", "ForceRing", "ForceCrater", "ForceBand" },
-		Fits = { "Wake.Layers.Wide", { "Load.Size", 2 }, { "Load.Out", 2 }, "Shove.Wide", "Shove.Far", "Slam.Wide", "Slam.Far", "Crater.Size", "Ring.Size", "Blocks.Rows.Big", "Blocks.Rows.Out", { "Knees", 3 } }, -- what follows the size of the weapon (Schools.WeaponSize)
-		Cut = { Body = S.Force, Rim = S.Force, Linger = { 0.03, 0.04 }, Width = 0.06, Emission = 0 },
+		Needs = { "ForceCap", "ForceRing", "ForceCrater" },
+		Fits = { { "Load.Size", 2 }, { "Load.Out", 2 }, "Shove.Wide", "Shove.Far", "Slam.Wide", "Slam.Far", "Crater.Size", "Ring.Size", "Blocks.Rows.Big", "Blocks.Rows.Out", { "Knees", 3 } }, -- what follows the size of the weapon (Schools.WeaponSize)
+		Cut = { Body = S.ForceEarth, Rim = S.ForceEarth, Linger = { 0.03, 0.04 }, Width = 0, Emission = 0 },
 		Along = 1, Cap = { [0] = 1, 2, 3, 4 }, -- struck ones at once
 		Lasts = 1.5, Rejoin = 5, -- seconds the ground waits for another hit; studs they may walk before it gives way anew
-		Wake = {
-			Element = "ForceWake", Cap = { [0] = 1, 2, 4, 6 }, Pieces = { [0] = 5, 8, 12, 16 }, Piece = 1.1, Picture = 9, Life = 0.12, Swell = 0.6, Clear = { 0.7, 2.4, 0.12 }, Lean = 0.5, Corner = 0.8,
-			Layers = { { Picture = "ForceBand", Tint = WHITE, Dull = 0.45, Emission = 0, Wide = 2.5, Out = 0.1, Alpha = 0, Ends = 1, Z = 0, Flow = 0 } },
-		},
 		Air = { Most = { [0] = 0, 0, 5, 9 }, Beyond = 0.8, Rise = -1 }, -- glass that bends what is behind it (StrikeHeavy.waver)
 		Tint = WHITE, Night = 0.45, -- there is no light in it: it goes dark with the night
 		Knees = { 0.25, 0.42, 0.6, 1.15 }, KneesFor = 0.45, -- studs they sink under the first, second, third hit, the last one; seconds
-		Load = { Count = { { [0] = 0, 3, 6, 8 }, { [0] = 0, 3, 7, 10 }, { [0] = 0, 4, 8, 11 } }, Size = { { 0.5, 0.75 }, { 0.65, 1 }, { 0.85, 1.3 } }, Out = { 0.22, 0.42, 0.68 }, Along = { 0.62, 1.04 }, Rises = 0.34, Late = 0.012, Lifts = 1.6, Slams = 0.05, Breaks = 0.6, Lasts = 1.6, Swells = 0.28 }, -- stones the blade draws to itself per hit, their size, how far from the steel they lock and between which shares of it; seconds they take, how high they hang first; until the mass strikes the ground, until its pieces are gone; how long the weapon keeps them
-		Answers = { 0, 0.62, 0.85 }, -- how big the ground that rises is at the second and the third hit
-		Shove = { Count = { [0] = 1, 2, 3, 4 }, Far = { 3.2, 3.7, 4.2 }, Wide = { 3, 3.9, 4.8 }, Lasts = 0.26 }, -- a light hit: pressed air goes through them and on
+		Load = { Count = { { [0] = 0, 3, 6, 8 }, { [0] = 0, 3, 7, 10 }, { [0] = 0, 4, 8, 11 } }, Size = { { 0.5, 0.75 }, { 0.65, 1 }, { 0.85, 1.3 } }, Out = { 0.22, 0.42, 0.68 }, Along = { 0.62, 1.04 }, Flies = 0.07, Holds = 0.07, Misses = 0.4, Falls = 70, Jumps = { 9, 17 }, Late = 0.008, Lifts = 0.6, Slams = 0.05, Breaks = 0.6, Lasts = 1.6 }, -- stones a hit throws out of the ground: how many and how big by hit, how far from the steel they lock and between which shares of it; seconds of a swing until they are on the blade, after the hit until they let go (or after a miss), how they fall and jump; until the mass strikes the ground, until its pieces are gone; seconds they lie
+		Answers = { 0.5, 0.66, 0.85 }, -- how big the ground that jumps up is at the first, the second and the third hit
+		Dent = { Every = 0.035, Size = 2.6, Lasts = 0.16 }, -- the air gives way before the blade
+		Shove = { Count = { [0] = 1, 1, 1, 1 }, Alpha = 0.45, Far = { 3.2, 3.7, 4.2 }, Wide = { 3, 3.9, 4.8 }, Lasts = 0.26 }, -- a light hit: pressed air goes through them and on
 		Slam = { Falls = 0.05, Down = { [0] = 1, 2, 3, 4 }, Ahead = { [0] = 1, 1, 3, 3 }, Wide = 5.4, Far = 5, Lasts = 0.3, Dark = 0.45 }, -- the last hit: down with the blade, then away over the ground
 		Crater = { Size = { 2.4, 3.6, 4.8, 9.5 }, Alpha = 0.04, Pace = 26, Stays = 1.3, Heals = 0.6 },
 		Ring = { Size = { 3.6, 4.4, 5, 6.5 }, Seconds = { 0.24, 0.42 }, Alpha = 0.15 },
@@ -373,13 +370,13 @@ return {
 		Name = "Ash", Element = "AshHeavy", OwnHit = true, NoSparks = true, NoDust = true, BigFrom = BigFrom,
 		Needs = { "AshInk", "AshFlake", "AshGround", "AshBand" },
 		Fits = { "Wake.Layers.Wide", "Drain.Long", "Seep.Long", "Shadow.Size", "Ground.Size" }, -- what follows the size of the weapon (Schools.WeaponSize)
-		Cut = { Body = S.AshPale, Rim = S.Ash, Linger = { 0.04, 0.05 }, Width = 0.08, Emission = 0 },
+		Cut = { Body = S.AshDark, Rim = S.AshDark, Linger = { 0.04, 0.05 }, Width = 0.08, Emission = 0 },
 		Along = 1, Cap = { [0] = 1, 2, 2, 3 }, -- struck ones at once
 		Lasts = 2, Rejoin = 7,
 		Limbs = { "UpperTorso", "RightLowerArm", "LeftUpperLeg", "Head", "LowerTorso", "LeftLowerArm", "RightUpperLeg", "RightUpperArm", "LeftUpperArm" }, -- where colour leaves them
 		Wake = {
 			Element = "AshWake", Cap = { [0] = 1, 2, 4, 6 }, Pieces = { [0] = 5, 8, 12, 16 }, Piece = 1.1, Picture = 9, Life = 0.4, Swell = 0.4, Clear = { 0.7, 2.4, 0.12 }, Lean = 0.5, Corner = 0.8,
-			Layers = { { Picture = "AshBand", Tint = WHITE, Dull = 0.55, Emission = 0, Wide = 2, Out = 0.1, Alpha = 0.05, Ends = 1, Z = 0, Flow = 0 } },
+			Layers = { { Picture = "AshBand", Tint = S.Ash:Lerp(S.AshDark, 0.55), Dull = 0.55, Emission = 0, Wide = 2, Out = 0.1, Alpha = 0.05, Ends = 1, Z = 0, Flow = 0 } },
 		},
 		Night = 0.55, Dead = S.Ash, Colours = { Color3.fromRGB(82, 122, 128), Color3.fromRGB(104, 108, 146), Color3.fromRGB(106, 124, 92) }, -- always lost with their own
 		Strand = { Parts = { [0] = 1, 1, 2, 3 }, Segments = { [0] = 5, 7, 8, 8 }, Rich = { 0.95, 1.05, 0.46 }, Rose = 0.36, Least = 0.15, Most = 4, Grows = 0.85, Dies = 1, Rise = 2.6, Swing = { 0.5, 1.3 }, Sheds = { [0] = 0.5, 0.4, 0.32, 0.26 } }, -- Rich: how much stronger the colour is in the air than on the body, and how bright at least
@@ -394,6 +391,7 @@ return {
 		Send = { Strength = 1, Size = 6, Seconds = 1 },
 		Puffs = {
 			Tick = { Asset = "AshFlake", Flipbook = 4, Lit = true, Life = { 0.25, 0.45 }, Speed = { 3, 7 }, Spread = 35, Drag = 6, Rise = -2, Size = { 0.3, 0.2 }, Alpha = { 0, 0.1 }, Hold = true, Turn = 90, Emission = 0, Colors = { WHITE }, ZOffset = 0.6, Count = { [0] = 2, 3, 5, 6 } },
+			Torn = { Asset = "AshFlake", Flipbook = 4, Lit = true, Life = { 0.5, 1 }, Speed = { 4, 13 }, Spread = 26, Drag = 4.5, Rise = -3, Size = { 0.62, 0.34 }, Alpha = { 0, 0.1 }, Hold = true, Turn = 120, Emission = 0, Colors = { S.AshDark }, ZOffset = 0.6, Count = { [0] = 3, 6, 9, 12 } },
 			Flake = { Asset = "AshFlake", Flipbook = 4, Lit = true, Life = { 0.7, 1.3 }, Speed = { 0.4, 1.8 }, Spread = 90, Drag = 1.5, Rise = -3.2, Size = { 0.34, 0.24 }, Alpha = { 0, 0.1 }, Hold = true, Turn = 90, Emission = 0, Colors = { WHITE }, ZOffset = 0.5, Count = { [0] = 1, 1, 1, 2 } },
 			Snow = { Asset = "AshFlake", Flipbook = 4, Lit = true, Life = { 1, 1.5 }, Speed = { 0.3, 1.2 }, Spread = 60, Drag = 1, Rise = -3, Size = { 0.26, 0.2 }, Alpha = { 0, 0.2 }, Hold = true, Turn = 90, Emission = 0, Colors = { WHITE }, ZOffset = 0.3, Count = { [0] = 1, 1, 1, 2 } },
 		},
@@ -438,7 +436,7 @@ return {
 		ArcPictures = { "StormArcA" }, Arcs = { [0] = 4, 14, 26, 40 }, -- arcs alive at once
 		Limbs = { "UpperTorso", "Head", "RightUpperArm", "LeftUpperArm", "RightHand", "LeftHand", "RightLowerLeg", "LeftLowerLeg", "LowerTorso" },
 		-- charge on the blade
-		Blade = { Stays = 0.8, Every = { [0] = 0, 0.14, 0.11, 0.09 }, Wide = 0.6, Bright = 1.8, Drip = 0.09 },
+		Blade = { Stays = 0.18, Every = { [0] = 0, 0.14, 0.11, 0.09 }, Wide = 0.6, Bright = 1.8, Drip = 0.09 },
 		-- the cut
 		Wake = {
 			Element = "StormWake", Cap = { [0] = 0, 2, 4, 6 }, Pieces = { [0] = 0, 8, 12, 16 }, Piece = 1.1, Picture = 9, Life = 0.24, Swell = 0.35, Clear = { 0.7, 2.4, 0.12 }, Lean = 0.5, Corner = 0.8, -- Piece = studs each covers; Picture = studs one length of the picture covers; Swell = how much wider it hangs before it is gone
@@ -449,7 +447,7 @@ return {
 		},
 		Tendrils = { First = 1.5, Apart = { 1.3, 2.4 }, Count = { [0] = 0, 2, 3, 4 }, Long = { 1.8, 3.2 }, Wide = 0.8, Life = { 0.14, 0.24 } },
 		-- the splinter a light hit leaves hanging: where round them (right or left, up, away), one more with every hit, three at most
-		Mark = { Ways = { { 1, 0.62, 0.3 }, { -1, 0.72, 0.3 }, { 0, 1.6, 0.3 } }, Off = 3.3, Long = 4, Slim = 0.3333, Flies = 0.14, Tie = 0.38, Settles = 0.25, Flare = 2.6, Bright = 1.5, Alpha = 0.12, Shade = 1.3, ShadeAlpha = 0.15, Fades = 0.3, OneByOne = 0.16, Sparks = 0.35, Bursts = 0.12 },
+		Mark = { Ways = { { 1, 0.62, 0.3 }, { -1, 0.72, 0.3 }, { 0, 1.6, 0.3 } }, Free = { { 1.1, 0.5, 0.35 }, { 0.62, 1.25, 0.35 }, { 0.05, 1.7, 0.35 } }, Calm = 0.2, Drifts = 11, Off = 3.3, Long = 4, Slim = 0.3333, Flies = 0.14, Tie = 0.38, Settles = 0.25, Flare = 2.6, Bright = 1.5, Alpha = 0.12, Shade = 1.3, ShadeAlpha = 0.15, Fades = 0.3, OneByOne = 0.16, Sparks = 0.35, Bursts = 0.12 },
 		HitSize = { 0.75, 0.9, 1.15 },
 		ShadeTint = DEEP,
 		-- the hit
@@ -473,7 +471,7 @@ return {
 				{ Picture = "StormBoltC", Tint = S.Storm, Day = 0.5, Night = 0.9, Bright = 1.8, Wide = 6.2, Z = -1.1, From = 1, Drift = 1.6, Keys = { { 0.2, 0.7, 1 }, { 0.28, 0.9, 0 }, { 0.42, 0.8, 0.1 }, { 0.7, 0.45, 1 } } }, -- it breaks up into beads
 			},
 		},
-		Gash = { Tint = S.StormCore, Emission = 0.6, Bright = 1.8, Long = 3.2, Wide = 1.25, Life = 0.12, Holds = 0.034 },
+		Gash = { Tint = S.StormCore, Emission = 0.6, Bright = 1.8, Long = 2, Wide = 0.85, Life = 0.12, Holds = 0.034 },
 		Pool = { Tint = S.StormLight, Emission = 0.8, Bright = 0.8, Alpha = 0.5, Size = { 4, 5, 6.5, 12 } }, -- light on the grass: first, second, third hit, power move
 		Smoulder = { [0] = 0, 0.16, 0.11, 0.08 }, LitCloud = { [0] = 0, 2, 3, 4 },
 		RingWide = 12.5, WaveRing = { [0] = 0, 7, 11, 15 }, Plume = { [0] = 0, 1, 2, 2 },
@@ -481,8 +479,8 @@ return {
 		-- the screen, only near the fight: {brightness, contrast, saturation}. Hard is the one flash of the strike (left out with reduced flashing)
 		Screen = { From = 1, Near = 35, Far = 70, Dark = { -0.11, 0.1, -0.35 }, DarkNight = { -0.02, 0, -0.3 }, Hard = { -0.32, 1.2, -1 }, HardNight = { 0.24, 0.6, -1 }, After = { 0.1, 0.25, -0.3 }, Tint = Color3.new(0.86, 0.85, 1), HardFor = 0.034, HardOut = 0.06, AfterFor = 0.22, Back = 0.45 },
 		Puffs = {
-			Star = { Asset = "StormBurst", Flipbook = 4, Squash = 0.75, Life = { 0.18, 0.22 }, Speed = { 1.5, 2 }, Spread = 0, Size = { 2.3, 3 }, Velocity = true, Alpha = { 0, 0 }, Emission = 0.6, Bright = 1.7, Colors = { S.StormCore, S.Storm:Lerp(S.StormGlow, 0.5) }, ZOffset = 1.6, Count = { [0] = 1, 1, 1, 1 } },
-			StarDark = { Asset = "StormBurst", Flipbook = 4, Squash = 0.75, Life = { 0.22, 0.26 }, Speed = { 1.5, 2 }, Spread = 0, Size = { 3, 3.9 }, Velocity = true, Alpha = { 0.1, 0.3 }, Emission = 0, Colors = { DEEP }, ZOffset = 1.4, Count = { [0] = 0, 1, 1, 1 } },
+			Star = { Asset = "StormBurst", Flipbook = 4, Squash = 0.75, Life = { 0.18, 0.22 }, Speed = { 1.5, 2 }, Spread = 0, Size = { 1.2, 1.6 }, Velocity = true, Alpha = { 0, 0 }, Emission = 0.6, Bright = 1.7, Colors = { S.StormCore, S.Storm:Lerp(S.StormGlow, 0.5) }, ZOffset = 1.6, Count = { [0] = 1, 1, 1, 1 } },
+			StarDark = { Asset = "StormBurst", Flipbook = 4, Squash = 0.75, Life = { 0.22, 0.26 }, Speed = { 1.5, 2 }, Spread = 0, Size = { 1.6, 2.1 }, Velocity = true, Alpha = { 0.1, 0.3 }, Emission = 0, Colors = { DEEP }, ZOffset = 1.4, Count = { [0] = 0, 1, 1, 1 } },
 			Nova = { Asset = "StormBurst", Flipbook = 4, Life = { 0.2, 0.24 }, Speed = { 0, 0 }, Spread = 0, Size = { 4.4, 5.6 }, Turn = 180, Alpha = { 0, 0.1 }, Emission = 0.5, Bright = 1.5, Colors = { S.StormCore, S.Storm:Lerp(S.StormGlow, 0.5) }, ZOffset = -1.8, Count = { [0] = 1, 1, 1, 1 } }, -- behind the one who is struck
 			Splinter = { Asset = "Spark", Squash = 2.2, Life = { 0.16, 0.42 }, Speed = { 14, 52 }, Spread = 55, Drag = 6, Rise = -20, Size = { 0.26, 0.04 }, Alpha = { 0, 0.2 }, Emission = 0.8, Bright = 2.5, Velocity = true, Colors = { S.StormCore, S.Storm }, ZOffset = 1.5, Count = { [0] = 5, 9, 14, 20 } },
 			Drip = { Asset = "Spark", Squash = 0.7, Life = { 0.25, 0.45 }, Speed = { 0.5, 3 }, Spread = 80, Rise = -30, Size = { 0.13, 0.02 }, Alpha = { 0, 0.3 }, Emission = 1, Bright = 2.5, Velocity = true, Colors = { S.StormCore, S.Storm }, ZOffset = 0.4, Count = { [0] = 0, 0, 1, 2 } },

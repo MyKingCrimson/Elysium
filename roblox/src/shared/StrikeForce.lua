@@ -8,8 +8,8 @@ local MAX_DT = 0.05
 
 type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean }
 type Block = { part: Part, home: CFrame, high: number, late: number }
-type Stone = { part: Part, at: Vector3, from: Vector3, along: number, out: number, turn: number, rises: number, seat: CFrame, home: boolean, loud: boolean, spin: Vector3, born: number, speed: Vector3 }
-type Load = { body: Model, hits: number, last: number, stones: { Stone }, slam: { at: Vector3, away: Vector3, when: number, broken: boolean }? }
+type Stone = { part: Part, at: Vector3, from: Vector3, along: number, out: number, turn: number, rises: number, seat: CFrame, home: boolean, loud: boolean, loose: boolean, lies: boolean, told: boolean, turned: number, spin: Vector3, born: number, speed: Vector3 }
+type Load = { body: Model, hits: number, last: number, stones: { Stone }, slam: { at: Vector3, away: Vector3, when: number, broken: boolean }?, drops: number?, foot: Vector3, normal: Vector3, away: Vector3 }
 type Mark = {
 	target: Model, foot: Vector3, normal: Vector3, away: Vector3, hits: number, last: number, size: number, want: number, fallen: number?, over: boolean,
 	bent: number, sag: number, blocks: { Block },
@@ -27,6 +27,7 @@ local help: any -- StrikeCombos' own helpers: groundUnder, onSlope, touch, isBig
 local marks: { [Model]: Mark } = setmetatable({}, { __mode = "k" }) :: any
 local loads: { [Model]: Load } = setmetatable({}, { __mode = "k" }) :: any -- what each weapon carries
 local pool: any = nil
+local FLAT = Vector3.new(1, 0, 1)
 local out = 0 -- blocks in use
 
 local function smooth(t: number): number
@@ -63,13 +64,33 @@ local function takeBlock(row: any, size: Vector3, stone: boolean?): Part?
 	return part
 end
 
--- The weapon draws stones out of the ground. They hang round the blade, trail behind it when it swings, and are still there for the next cut.
-local function load(row: any, body: Model): Load?
+-- They let go of the blade, a little way towards the one who was struck.
+local function drop(row: any, mine: Load, now: number)
+	mine.drops = nil
+	for _, s in mine.stones do
+		if s.loose then continue end
+		s.loose, s.lies, s.told, s.born, s.turned = true, false, false, now, 0
+		s.speed = mine.away * between({ 2, 7 }) + around(s.turn) * between({ 0.5, 3 }) + UP * between({ 0, 4 })
+	end
+end
+
+-- A swing calls them: off the ground and onto the steel while it runs, so that every blow lands with their weight.
+local function summon(row: any, mine: Load, now: number)
+	local L = row.Load
+	mine.drops = now + L.Misses
+	for i, s in mine.stones do
+		if not s.loose then continue end
+		s.loose, s.home, s.from, s.born, s.rises, s.speed = false, false, s.at, now + L.Late * (i % 4), L.Flies, Vector3.zero
+	end
+end
+
+-- The weapon's stones: thrown out of the ground by each hit, on the blade only while it cuts, on the ground between.
+local function load(row: any, body: Model, m: Mark): Load?
 	local mine = loads[body]
 	if mine then return mine end
 	local base, tip = body:FindFirstChild("TrailBase", true), body:FindFirstChild("TrailTip", true)
 	if not base or not tip or not base:IsA("Attachment") or not tip:IsA("Attachment") then return nil end
-	local made: Load = { body = body, hits = 0, last = os.clock(), stones = {}, slam = nil }
+	local made: Load = { body = body, hits = 0, last = os.clock(), stones = {}, slam = nil, drops = nil, foot = m.foot, normal = m.normal, away = m.away }
 	loads[body] = made
 	local L = row.Load
 	kit.host.run({
@@ -84,9 +105,15 @@ local function load(row: any, body: Model): Load?
 			local slam = made.slam
 			if slam and now >= slam.when + L.Slams and not slam.broken then
 				slam.broken = true
-				for _, s in made.stones do s.speed = unit(slam.away * between({ 0.2, 1.3 }) + around(s.turn) * 0.75, slam.away) * between({ 7, 20 }) + UP * between({ 4, 17 }) end
+				for _, s in made.stones do
+					-- to both sides and away, never back at the one who strikes
+					local out_ = around(s.turn) * 0.75
+					out_ -= slam.away * math.min(0, out_:Dot(slam.away))
+					s.speed = unit(slam.away * between({ 0.2, 1.3 }) + out_, slam.away) * between({ 7, 20 }) + UP * between({ 4, 17 })
+				end
 			end
 			local tired = now - made.last - L.Lasts
+			if not slam and made.drops and now >= made.drops then drop(row, made, now) end
 			local parts: { BasePart }, frames: { CFrame } = {}, {}
 			for i, s in made.stones do
 				local t = math.max(0, now - s.born)
@@ -97,8 +124,25 @@ local function load(row: any, body: Model): Load?
 					parts[i], frames[i] = s.part, CFrame.new(s.at) * CFrame.Angles(s.spin.X * t, s.spin.Y * t, s.spin.Z * t)
 					continue
 				elseif tired > 0 then
-					s.speed -= UP * (60 * dt)
-					s.at += s.speed * dt
+					s.at -= UP * (4 * dt) -- back into the ground they came from
+				elseif s.loose then
+					-- between the blows they lie on the ground: the blade is free and can be read
+					if s.lies then
+						if s.told then continue end
+						s.told = true
+					else
+						s.speed -= UP * (L.Falls * dt)
+						s.at += s.speed * dt
+						local floor = help.onSlope(made.foot, made.normal, s.at.X, s.at.Z).Y + s.part.Size.Y * 0.25
+						if s.at.Y < floor and s.speed.Y < 0 then
+							s.at = Vector3.new(s.at.X, floor, s.at.Z)
+							s.lies = true
+							if s.loud then kit.burst(row, { "Grit" }, s.at, UP, Vector3.zero, 0.3, 1) end
+						end
+						s.turned = t
+					end
+					parts[i], frames[i] = s.part, CFrame.new(s.at) * CFrame.Angles(s.spin.X * s.turned, s.spin.Y * s.turned, s.spin.Z * s.turned)
+					continue
 				else
 					-- out of the ground slowly, then home into its place on the blade: there it sits, rigid with the steel, one mass
 					local a = s.turn
@@ -140,15 +184,16 @@ local function gather(row: any, mine: Load, m: Mark, count: number, n: number)
 		local size = between(L.Size[n])
 		local part = takeBlock(row, Vector3.new(size * between({ 0.55, 0.8 }), size * between({ 0.9, 1.3 }), size * between({ 0.8, 1.2 })), true)
 		if not part then return end
-		local at = m.foot + around(math.random() * 2 * math.pi) * lerp(0.8, 2.6, math.random())
+		-- beside and behind them, never under the one who strikes
+		local at = m.foot + unit(around(math.random() * 2 * math.pi) + m.away * 0.9, m.away) * lerp(1, 2.8, math.random())
 		local from = help.onSlope(m.foot, m.normal, at.X, at.Z) - UP * size
 		part.CFrame = CFrame.new(from)
 		local k = #mine.stones
 		-- packed from the point down, layer on layer: the golden angle leaves no gap twice
 		table.insert(mine.stones, {
 			part = part, at = from, from = from, turn = k * 2.39996, along = lerp(L.Along[2], L.Along[1], ((k * 0.618) % 1)), out = L.Out[n] * between({ 0.8, 1.1 }),
-			rises = L.Rises * lerp(0.75, 1, i / count), seat = CFrame.Angles(between({ -0.5, 0.5 }), math.random() * 6.3, between({ -0.5, 0.5 })), home = false, loud = i % 3 == 1,
-			spin = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 9, born = os.clock() + L.Late * (i - 1), speed = Vector3.zero,
+			rises = L.Flies, loose = true, lies = false, told = false, turned = 0, seat = CFrame.Angles(between({ -0.5, 0.5 }), math.random() * 6.3, between({ -0.5, 0.5 })), home = false, loud = i % 3 == 1,
+			spin = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 9, born = os.clock(), speed = UP * between(L.Jumps) + unit((at - m.foot) * FLAT, m.away) * between({ 0, 2.5 }),
 		})
 	end
 end
@@ -318,10 +363,18 @@ end
 StrikeForce.element = {
 	start = function(s: any)
 		local mine = loads[s.body]
-		s.wide = 1 + s.row.Load.Swells * math.min(3, if mine then mine.hits else 0) -- the heavier the blade, the more air it drags
-		StrikeHeavy.band(s)
+		if mine and not mine.slam then summon(s.row, mine, os.clock()) end
+		-- no arc: the air itself gives way before the blade (and the cut's way is still noted for the hit)
+		s.tips, s.insides, s.along = {}, {}, {}
 	end,
-	feed = function(s: any, at: Vector3, base: Vector3) StrikeHeavy.feed(s, at, base) end,
+	feed = function(s: any, at: Vector3, base: Vector3)
+		StrikeHeavy.feed(s, at, base)
+		local D = s.row.Dent
+		local now = os.clock()
+		if now < (s.dents or 0) then return end
+		s.dents = now + D.Every
+		waver(s.row, function(): Vector3? return at:Lerp(base, 0.3) end, D.Size, D.Lasts)
+	end,
 	stop = function(_: any) end,
 	hit = function(_: any, row: any, info: HitInfo)
 		local root = kit.rootOf(info.target)
@@ -344,10 +397,12 @@ StrikeForce.element = {
 		m.hits += 1
 		m.last = now
 		m.away = away
-		local mine = if info.attacker then load(row, info.attacker) else nil
+		local mine = if info.attacker then load(row, info.attacker, m) else nil
 		if mine then
 			mine.hits += 1
 			mine.last = now
+			mine.foot, mine.normal, mine.away = m.foot, m.normal, away
+			if not big then mine.drops = now + row.Load.Holds end
 		end
 		local n = math.min(3, if mine then math.max(mine.hits, m.hits) else m.hits)
 		m.sag = row.Knees[n]
@@ -358,10 +413,10 @@ StrikeForce.element = {
 		local P = row.Shove
 		m.want = row.Crater.Size[n]
 		local way = unit(away - UP * 0.12, away)
-		for i = 1, math.min(P.Count[kit.host.level()], n + 1) do shove(row, info.position - away * 0.4, way, P.Far[n] * (1 - 0.16 * (i - 1)), P.Lasts, P.Wide[n] * (1 - 0.14 * (i - 1)), 0.04 + 0.16 * (i - 1), 0.035 * (i - 1)) end
+		for i = 1, math.min(P.Count[kit.host.level()], n + 1) do shove(row, info.position - away * 0.4, way, P.Far[n] * (1 - 0.16 * (i - 1)), P.Lasts, P.Wide[n] * (1 - 0.14 * (i - 1)), P.Alpha, 0.035 * (i - 1)) end
 		ring(row, m, row.Ring.Size[n], row.Ring.Seconds[1])
 		kit.burst(row, { "Dust", "Grit" }, m.foot + away * 1.2 + UP * 0.4, unit(away + UP * 0.25, UP), Vector3.zero, 0.8 + 0.5 * n, 0.7 + 0.2 * n)
-		if n >= 2 and n == m.hits then tilt(row, m, 1, row.Answers[n]) end -- the ground answers, higher every time
+		if n == m.hits or m.hits == 1 then tilt(row, m, 1, row.Answers[n]) end -- the ground answers, higher every time
 		if mine then gather(row, mine, m, row.Load.Count[n][kit.host.level()], n) end
 		waver(row, function(): Vector3? return root.Position + away * (1 + P.Far[n] * 2 * (os.clock() - now)) end, P.Wide[n] * 1.1, 0.35)
 	end,

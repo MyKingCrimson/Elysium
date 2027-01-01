@@ -242,7 +242,10 @@ StrikeAsh.element = {
 		m.grey, m.sad, m.want = row.Grey.Weight[n], row.SadBy[n], row.Ground.Size[n]
 		local D = row.Drain
 		drain(row, info.target, m.colours, away, D.Count[n][q], D.Long[n], D.Wide[n], D.Holds[n], row.Drain.Up)
-		kit.burst(row, { "Tick" }, info.position, unit(away + UP * 0.2, UP), Vector3.zero, 1, 1) -- small and clear: here it struck
+		-- small and clear: here it struck. What comes off them is dark from the first blow on, torn along the cut
+		local _, along = StrikeHeavy.cutOf(info)
+		kit.burst(row, { "Tick" }, info.position, unit(away + UP * 0.2, UP), Vector3.zero, 1, 1)
+		kit.burst(row, { "Torn" }, info.position + away * 0.6, unit(along + away * 0.9 + UP * 0.25, away), Vector3.zero, 0.8 + 0.2 * n, 1)
 		if big then help.touch("Press", m.foot, { Size = row.Send.Size, Strength = row.Send.Strength, Seconds = row.Send.Seconds }) end
 	end,
 }

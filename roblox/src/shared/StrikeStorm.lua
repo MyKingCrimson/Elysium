@@ -271,6 +271,7 @@ local function hang(row: any, m: Mark, root: BasePart, info: HitInfo, cut: Vecto
 	if n == 1 then m.side = if cut and cut:Dot(right) < 0 then -1 else 1 end
 	local spot = K.Ways[n]
 	local off = right * (spot[1] * m.side) + UP * spot[2] + ahead * spot[3]
+	local freed = 0
 	local mine: Hung = { called = nil, off = off, last = root.Position, side = right * (spot[1] * m.side) }
 	m.hung[n] = mine
 	local wound = info.position - root.Position
@@ -283,11 +284,18 @@ local function hang(row: any, m: Mark, root: BasePart, info: HitInfo, cut: Vecto
 	local t0 = os.clock()
 	local spark = t0 + K.Sparks
 	kit.host.run({
-		step = function(now: number): boolean
+		step = function(now: number, dt: number): boolean
 			if root:IsDescendantOf(workspace) then mine.last = root.Position end
 			local t = now - t0
 			if not mine.called and now - m.last > row.Hang + K.OneByOne * (n - 1) then mine.called, mine.fades = now, true end
 			local settled = math.clamp((t - 0.05) / K.Settles, 0, 1)
+			if now - m.last < K.Calm then
+				freed = 0
+			elseif not mine.called and not m.still then
+				-- between two strings it drifts to where no weapon is: that one is the thing to watch
+				if freed == 0 then freed = -StrikeHeavy.armed(info.attacker, mine.last, right) end
+				mine.off = mine.off:Lerp(right * (K.Free[n][1] * freed) + UP * K.Free[n][2] + ahead * K.Free[n][3], math.min(1, dt * K.Drifts))
+			end
 			local alpha, bright, size = K.Alpha * settled, lerp(K.Flare, K.Bright, settled), lerp(1.35, 1, settled)
 			local woke = mine.woke
 			if woke and now >= woke then

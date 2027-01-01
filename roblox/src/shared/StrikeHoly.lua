@@ -9,7 +9,7 @@ local FLAT = Vector3.new(1, 0, 1)
 
 type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean }
 type Chain = { hold: any, links: { any }, born: number, side: Vector3, shut: boolean, broken: boolean, at: Vector3 }
-type Mark = { target: Model, root: BasePart, chains: { Chain }, hits: number, last: number, foot: Vector3, normal: Vector3, away: Vector3, falls: number?, glow: number, gone: boolean, touch: any }
+type Mark = { target: Model, root: BasePart, chains: { Chain }, hits: number, last: number, foot: Vector3, normal: Vector3, away: Vector3, falls: number?, glow: number, gone: boolean, touch: any, attacker: Model?, free: number }
 
 local StrikeHeavy = require((script.Parent :: Instance):WaitForChild("StrikeHeavy")) :: any
 local lerp, unit, around = StrikeHeavy.lerp, StrikeHeavy.unit, StrikeHeavy.around
@@ -50,11 +50,11 @@ end
 local function bind(row: any, m: Mark, count: number, along: Vector3)
 	local C = row.Chain
 	local right = m.away:Cross(UP) * -1
-	local first = if along:Dot(right) > 0 then 1 else 0
+	local first = if along:Dot(right) > 0 then 0 else 1
 	for i = 1, count do
 		local n = #m.chains
 		if n >= C.Most[kit.host.level()] then return end
-		-- arms first, then legs, the body last; the first arm is the one on the cut's side
+		-- arms first, then legs, the body last. The blade comes back over the side the cut came from: the first arm is the other one
 		local index = if n < 2 then (n + first) % 2 + 1 else n + 1
 		if n == 1 and m.chains[1].hold == C.Holds[index] then index = 3 - index end
 		call_(row, m, C.Holds[index], 0.035 * (i - 1))
@@ -70,6 +70,13 @@ local function moveChains(row: any, m: Mark, now: number)
 	local free = if m.falls then blow - D.Holds else now - m.last - row.Lasts + C.Leaves -- without a last blow they let go by themselves
 	local ahead = -m.away -- the one who is hit looks at the striker
 	local right = ahead:Cross(UP)
+	-- between two strings no rope hangs before the weapon: one that is tied there runs up over their back to the other side
+	local calm = if m.falls then 0 else smooth((now - m.last - C.Calm) / 0.2)
+	if calm <= 0 then
+		m.free = 0
+	elseif m.free == 0 then
+		m.free = -StrikeHeavy.armed(m.attacker, m.root.Position, right)
+	end
 	for i, chain in m.chains do
 		local hold = chain.hold
 		local limb = m.target:FindFirstChild(hold.Limb)
@@ -81,7 +88,9 @@ local function moveChains(row: any, m: Mark, now: number)
 		end
 		if limb and limb:IsA("BasePart") and not chain.broken then chain.at = limb.CFrame:PointToWorldSpace(Vector3.new(0, hold.At, 0)) end
 		local at = chain.at
-		local high = m.root.Position + right * hold.Sky.X + ahead * hold.Sky.Z + UP * C.High
+		local sky: Vector3 = hold.Sky
+		if sky.X * m.free < 0 then sky = sky:Lerp(Vector3.new(C.Over.X * m.free, 0, C.Over.Z), calm) end
+		local high = m.root.Position + right * sky.X + ahead * sky.Z + UP * C.High
 		local out = m.root.Position + (right * hold.Out.X + UP * hold.Out.Y + ahead * hold.Out.Z) * (1 + D.Further * strain)
 		-- its far end is torn from the sky to its own side
 		local from = high:Lerp(out, wrench)
@@ -237,7 +246,7 @@ StrikeHoly.element = {
 		if m and (m.falls or m.gone or ((m.foot - foot) * FLAT).Magnitude > row.Rejoin) then m = nil :: any end
 		if not m then
 			if not kit.claim(row) then return end
-			local made: Mark = { target = info.target, root = root, chains = {}, hits = 0, last = now, foot = foot, normal = normal, away = away, falls = nil, glow = 0, gone = false, touch = nil }
+			local made: Mark = { target = info.target, root = root, chains = {}, hits = 0, last = now, foot = foot, normal = normal, away = away, falls = nil, glow = 0, gone = false, touch = nil, attacker = info.attacker, free = 0 }
 			m = made
 			marks[info.target] = made
 			local P = row.Pool

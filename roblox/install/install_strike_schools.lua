@@ -162,7 +162,7 @@ return {
 			Layers = { { Picture = "FireWake", Tint = WHITE, Emission = 0.05, Night = 0.25, Wide = 2.8, Out = 0.15, Alpha = 0, Ends = 1, Z = 0, Flow = 0.35, Bright = 1.3 } },
 		},
 		Blade = {
-			Tint = WHITE, Emission = 0.7, Bright = { 1.2, 1.7 }, Dull = 0.7, Cooled = 0.5, Wide = 1.1, Shown = 0.55, Most = 6, Stays = 1.7, Leaves = 0.5, -- Shown = share of the blade the trail of a light cut covers
+			Tint = WHITE, Emission = 0.7, Bright = { 1.2, 1.7 }, Dull = 0.7, Cooled = 0.5, Wide = 1.1, Shown = 0.55, Rim = { Tint = S.Fire:Lerp(S.FireHot, 0.35), Emission = 0.5, Wide = 1, Past = 0.15, Alpha = 0.15 }, Most = 6, Stays = 1.7, Leaves = 0.5, -- Shown = share of the blade the trail of a light cut covers
 			Heat = { 0.25, 0.5, 0.75, 1 }, HazeEvery = { [0] = 0.4, 0.22, 0.14, 0.1 }, -- how hot it is before the first hit, after the first, second, third
 		},
 		Glow = { -- what the hot cut lights: first, second, third hit
@@ -229,9 +229,9 @@ return {
 		},
 		-- Wall: the last blow. A wave that is stopped dead and has only one way left, straight up
 		Wall = {
-			Seconds = 0.15, Beats = { [0] = 2, 4, 6, 9 }, Each = { [0] = 1, 2, 5, 8 }, Half = 3.4, Behind = 0.5, Size = { 1.5, 0.9 }, Lean = 46, Sinks = 0.8, -- half its breadth across the blow, studs behind the middle of them, size in its middle and at its ends
+			Seconds = 0.09, Beats = { [0] = 2, 4, 6, 9 }, Each = { [0] = 1, 2, 5, 8 }, Half = 3.4, Behind = 2.3, Size = { 1.5, 0.9 }, Lean = 46, Sinks = 0.8, -- half its breadth across the blow, studs behind the middle of them, size in its middle and at its ends
 			Columns = { { At = 0, High = 19, Wide = 3.6 }, { At = -1.7, High = 13, Wide = 3 }, { At = 1.8, High = 11, Wide = 3 }, { At = 0.6, High = 8, Wide = 4.4 } }, From = { [0] = 1, 2, 3, 4 }, -- the mass in its middle: how many, by quality
-			Up = 0.09, Stands = 0.1, Tears = 0.24, Speed = 120, Picture = 14, Alpha = 0.05,
+			Up = 0.06, Stands = 0.02, Tears = 0.14, Speed = 120, Picture = 14, Alpha = 0.05,
 		},
 		Air = { Most = { [0] = 0, 0, 3, 5 }, Beyond = 0.8, Rise = 2 },
 		Screen = { From = 1, Near = 35, Far = 70, Dark = { -0.045, 0.05, -0.1 }, DarkNight = { -0.02, 0.03, -0.1 }, Hard = { 0, 0, 0 }, HardNight = { 0, 0, 0 }, After = { 0, 0, 0 }, Tint = Color3.new(0.9, 0.97, 1) },
@@ -243,9 +243,9 @@ return {
 			Side = { Asset = "SeaTorn", Flipbook = 4, Velocity = true, Squash = 1.3, Life = { 0.09, 0.16 }, Speed = { 38, 62 }, Spread = 9, Drag = 8, Rise = -14, Size = { 0.9, 1.7 }, Alpha = { 0, 0.1 }, Emission = 0, Lit = 0.7, Colors = { WHITE }, ZOffset = 0.2, Count = { [0] = 1, 1, 2, 3 } },
 			Past = { Asset = "SeaTorn", Flipbook = 4, Velocity = true, Squash = 0.8, Life = { 0.16, 0.3 }, Speed = { 24, 44 }, Spread = 24, Drag = 8, Rise = -14, Size = { 2, 3.8 }, Alpha = { 0, 0.1 }, Emission = 0, Lit = 0.7, Colors = { WHITE }, ZOffset = 0, Count = { [0] = 1, 1, 2, 2 } },
 			Skin = { Asset = "SeaTorn", Flipbook = 4, Velocity = true, Squash = 1.2, Life = { 0.08, 0.14 }, Speed = { 50, 80 }, Spread = 3, Drag = 9, Rise = -14, Size = { 1.2, 2.2 }, Alpha = { 0, 0.1 }, Emission = 0, Lit = 0.7, Colors = { WHITE }, ZOffset = 0.5, Count = { [0] = 1, 1, 2, 2 } },
-			Peak = { Asset = "SeaTorn", Flipbook = 4, Velocity = true, Squash = 0.75, Life = { 0.4, 0.75 }, Speed = { 34, 82 }, Spread = 4, Drag = 1.6, Rise = -52, Size = { 2.2, 3.6 }, Alpha = { 0, 0.1 }, Emission = 0, Lit = 0.7, Colors = { WHITE }, ZOffset = 0, Count = { [0] = 1, 1, 1, 1 } },
-			Up = { Asset = "SeaTorn", Flipbook = 4, Velocity = true, Squash = 0.65, Life = { 0.35, 0.6 }, Speed = { 18, 48 }, Spread = 4, Drag = 1.6, Rise = -52, Size = { 2.4, 3.8 }, Alpha = { 0, 0.1 }, Emission = 0, Lit = 0.7, Colors = { WHITE }, ZOffset = 0, Count = { [0] = 1, 1, 1, 1 } },
-			Low = { Asset = "SeaTorn", Flipbook = 4, Velocity = true, Squash = 0.4, Life = { 0.25, 0.42 }, Speed = { 8, 24 }, Spread = 4, Drag = 1.6, Rise = -52, Size = { 2, 3 }, Alpha = { 0, 0.1 }, Emission = 0, Lit = 0.7, Colors = { S.SeaShade }, ZOffset = 0, Count = { [0] = 1, 1, 1, 1 } },
+			Peak = { Asset = "SeaTorn", Flipbook = 4, Velocity = true, Squash = 0.75, Life = { 0.24, 0.4 }, Speed = { 48, 96 }, Spread = 4, Drag = 1.6, Rise = -52, Size = { 2.2, 3.6 }, Alpha = { 0, 0.1 }, Emission = 0, Lit = 0.7, Colors = { WHITE }, ZOffset = 0, Count = { [0] = 1, 1, 1, 1 } },
+			Up = { Asset = "SeaTorn", Flipbook = 4, Velocity = true, Squash = 0.65, Life = { 0.14, 0.26 }, Speed = { 36, 66 }, Spread = 4, Drag = 1.6, Rise = -52, Size = { 2.4, 3.8 }, Alpha = { 0, 0.1 }, Emission = 0, Lit = 0.7, Colors = { WHITE }, ZOffset = 0, Count = { [0] = 1, 1, 1, 1 } },
+			Low = { Asset = "SeaTorn", Flipbook = 4, Velocity = true, Squash = 0.4, Life = { 0.08, 0.14 }, Speed = { 12, 30 }, Spread = 4, Drag = 1.6, Rise = -52, Size = { 2, 3 }, Alpha = { 0, 0.1 }, Emission = 0, Lit = 0.7, Colors = { S.SeaShade }, ZOffset = 0, Count = { [0] = 1, 1, 1, 1 } },
 			Mist = { Asset = "SeaMist", Life = { 0.3, 0.6 }, Speed = { 6, 16 }, Spread = 40, Drag = 4, Rise = -2, Turn = 180, Size = { 2.4, 5.5 }, Alpha = { 0.6, 0.85 }, Emission = 0, Lit = 0.7, Colors = { WHITE }, ZOffset = -0.5, Count = { [0] = 0, 1, 1, 1 } },
 		},
 	},
@@ -265,7 +265,7 @@ return {
 		},
 		Chain = {
 			Tint = WHITE, Emission = { 0.05, 0.3 }, Bright = { 1, 1.1 }, Wide = 0.85, Picture = 3.4, High = 30, -- studs: its width, one picture of four links, how far up it hangs
-			Falls = 0.07, Shuts = 0.06, Trembles = 0.12, Leaves = 0.2, Cuff = { 0.8, 1.45 }, Most = { [0] = 4, 4, 5, 5 }, -- seconds: down from the sky, the shackle shuts, it shakes; it is gone; its length and width
+			Calm = 0.2, Over = Vector3.new(11, 0, -7), Falls = 0.07, Shuts = 0.06, Trembles = 0.12, Leaves = 0.2, Cuff = { 0.8, 1.45 }, Most = { [0] = 4, 4, 5, 5 }, -- seconds: down from the sky, the shackle shuts, it shakes; it is gone; its length and width
 			-- which limb, which way the last blow drags it (right, up, forward of the one who is hit), where from in the sky, the joints it drags (WeaponAnims' angles), how far along the limb
 			Holds = {
 				{ Limb = "RightLowerArm", Out = Vector3.new(15, 8, 1), Sky = Vector3.new(4, 0, -5), Pose = { RS = { 0, 0, 112 }, RE = { 0, 0, 0 }, RW = { 0, 0, 0 } }, At = -0.3 },
@@ -400,7 +400,7 @@ return {
 		},
 		Shatter = { -- the body breaks: plates of it in its own colours, then black, out along the bounds (owner, Dec 30: more of the shattering of the victim itself)
 			Count = { { [0] = 2, 4, 7, 9 }, { [0] = 2, 5, 9, 12 }, { [0] = 3, 7, 12, 15 }, { [0] = 6, 16, 28, 38 } }, Most = { [0] = 10, 28, 56, 84 }, Big = { 0.85, 1, 1.1, 1.15 }, Near = 5, -- plates per hit, of all bodies together, how big; how many limbs round the blow
-			Size = { 0.75, 1.5 }, Thick = 0.16, Lift = { 0.5, 0.65, 0.8, 1.3 }, Breaks = 0.06, Spreads = 0.05, Hangs = { 0.16, 0.5 }, Holds = 0.1, Blackens = 0.2, Lives = { 0.24, 0.5 }, Far = { 5, 10 }, Spin = 3.5, Steps = 5, Edge = 0.1, -- studs; seconds: it is out, one after another, hangs there, keeps its colour, turns black, runs out; studs it gets; jerks
+			Size = { 0.75, 1.5 }, Thick = 0.16, Behind = 0.9, Lift = { 0.5, 0.65, 0.8, 1.3 }, Breaks = 0.06, Spreads = 0.05, Hangs = { 0.16, 0.5 }, Holds = 0.1, Blackens = 0.2, Lives = { 0.24, 0.5 }, Far = { 5, 10 }, Spin = 3.5, Steps = 5, Edge = 0.1, -- studs; seconds: it is out, one after another, hangs there, keeps its colour, turns black, runs out; studs it gets; jerks
 		},
 		Rot = { Limbs = { 3, 6, 9, 11 }, Most = { [0] = 2, 5, 8, 11 }, Weight = { 0.3, 0.48, 0.66, 0.94 }, Over = 1.22, Picture = 6, Z = 0.7, Grows = 0.12, Every = { 0.1, 0.2 }, Leaves = 0.35 }, -- limbs by hit, how black the rest of them is; seconds between two jerks
 		Hide = { Fill = S.DeathDark, Edge = S.Death, Rim = 0.75, Flash = S.DeathPale },
@@ -419,21 +419,18 @@ return {
 	-- Force (owner's yes to the idea, Dec 30): gravity. No glow, only bent air. StrikeForce draws it.
 	forceHeavy = {
 		Name = "Force", Element = "ForceHeavy", OwnHit = true, NoSparks = true, NoDust = true, BigFrom = BigFrom,
-		Needs = { "ForceCap", "ForceRing", "ForceCrater", "ForceBand" },
-		Fits = { "Wake.Layers.Wide", { "Load.Size", 2 }, { "Load.Out", 2 }, "Shove.Wide", "Shove.Far", "Slam.Wide", "Slam.Far", "Crater.Size", "Ring.Size", "Blocks.Rows.Big", "Blocks.Rows.Out", { "Knees", 3 } }, -- what follows the size of the weapon (Schools.WeaponSize)
-		Cut = { Body = S.Force, Rim = S.Force, Linger = { 0.03, 0.04 }, Width = 0.06, Emission = 0 },
+		Needs = { "ForceCap", "ForceRing", "ForceCrater" },
+		Fits = { { "Load.Size", 2 }, { "Load.Out", 2 }, "Shove.Wide", "Shove.Far", "Slam.Wide", "Slam.Far", "Crater.Size", "Ring.Size", "Blocks.Rows.Big", "Blocks.Rows.Out", { "Knees", 3 } }, -- what follows the size of the weapon (Schools.WeaponSize)
+		Cut = { Body = S.ForceEarth, Rim = S.ForceEarth, Linger = { 0.03, 0.04 }, Width = 0, Emission = 0 },
 		Along = 1, Cap = { [0] = 1, 2, 3, 4 }, -- struck ones at once
 		Lasts = 1.5, Rejoin = 5, -- seconds the ground waits for another hit; studs they may walk before it gives way anew
-		Wake = {
-			Element = "ForceWake", Cap = { [0] = 1, 2, 4, 6 }, Pieces = { [0] = 5, 8, 12, 16 }, Piece = 1.1, Picture = 9, Life = 0.12, Swell = 0.6, Clear = { 0.7, 2.4, 0.12 }, Lean = 0.5, Corner = 0.8,
-			Layers = { { Picture = "ForceBand", Tint = WHITE, Dull = 0.45, Emission = 0, Wide = 2.5, Out = 0.1, Alpha = 0, Ends = 1, Z = 0, Flow = 0 } },
-		},
 		Air = { Most = { [0] = 0, 0, 5, 9 }, Beyond = 0.8, Rise = -1 }, -- glass that bends what is behind it (StrikeHeavy.waver)
 		Tint = WHITE, Night = 0.45, -- there is no light in it: it goes dark with the night
 		Knees = { 0.25, 0.42, 0.6, 1.15 }, KneesFor = 0.45, -- studs they sink under the first, second, third hit, the last one; seconds
-		Load = { Count = { { [0] = 0, 3, 6, 8 }, { [0] = 0, 3, 7, 10 }, { [0] = 0, 4, 8, 11 } }, Size = { { 0.5, 0.75 }, { 0.65, 1 }, { 0.85, 1.3 } }, Out = { 0.22, 0.42, 0.68 }, Along = { 0.62, 1.04 }, Rises = 0.34, Late = 0.012, Lifts = 1.6, Slams = 0.05, Breaks = 0.6, Lasts = 1.6, Swells = 0.28 }, -- stones the blade draws to itself per hit, their size, how far from the steel they lock and between which shares of it; seconds they take, how high they hang first; until the mass strikes the ground, until its pieces are gone; how long the weapon keeps them
-		Answers = { 0, 0.62, 0.85 }, -- how big the ground that rises is at the second and the third hit
-		Shove = { Count = { [0] = 1, 2, 3, 4 }, Far = { 3.2, 3.7, 4.2 }, Wide = { 3, 3.9, 4.8 }, Lasts = 0.26 }, -- a light hit: pressed air goes through them and on
+		Load = { Count = { { [0] = 0, 3, 6, 8 }, { [0] = 0, 3, 7, 10 }, { [0] = 0, 4, 8, 11 } }, Size = { { 0.5, 0.75 }, { 0.65, 1 }, { 0.85, 1.3 } }, Out = { 0.22, 0.42, 0.68 }, Along = { 0.62, 1.04 }, Flies = 0.07, Holds = 0.07, Misses = 0.4, Falls = 70, Jumps = { 9, 17 }, Late = 0.008, Lifts = 0.6, Slams = 0.05, Breaks = 0.6, Lasts = 1.6 }, -- stones a hit throws out of the ground: how many and how big by hit, how far from the steel they lock and between which shares of it; seconds of a swing until they are on the blade, after the hit until they let go (or after a miss), how they fall and jump; until the mass strikes the ground, until its pieces are gone; seconds they lie
+		Answers = { 0.5, 0.66, 0.85 }, -- how big the ground that jumps up is at the first, the second and the third hit
+		Dent = { Every = 0.035, Size = 2.6, Lasts = 0.16 }, -- the air gives way before the blade
+		Shove = { Count = { [0] = 1, 1, 1, 1 }, Alpha = 0.45, Far = { 3.2, 3.7, 4.2 }, Wide = { 3, 3.9, 4.8 }, Lasts = 0.26 }, -- a light hit: pressed air goes through them and on
 		Slam = { Falls = 0.05, Down = { [0] = 1, 2, 3, 4 }, Ahead = { [0] = 1, 1, 3, 3 }, Wide = 5.4, Far = 5, Lasts = 0.3, Dark = 0.45 }, -- the last hit: down with the blade, then away over the ground
 		Crater = { Size = { 2.4, 3.6, 4.8, 9.5 }, Alpha = 0.04, Pace = 26, Stays = 1.3, Heals = 0.6 },
 		Ring = { Size = { 3.6, 4.4, 5, 6.5 }, Seconds = { 0.24, 0.42 }, Alpha = 0.15 },
@@ -471,13 +468,13 @@ return {
 		Name = "Ash", Element = "AshHeavy", OwnHit = true, NoSparks = true, NoDust = true, BigFrom = BigFrom,
 		Needs = { "AshInk", "AshFlake", "AshGround", "AshBand" },
 		Fits = { "Wake.Layers.Wide", "Drain.Long", "Seep.Long", "Shadow.Size", "Ground.Size" }, -- what follows the size of the weapon (Schools.WeaponSize)
-		Cut = { Body = S.AshPale, Rim = S.Ash, Linger = { 0.04, 0.05 }, Width = 0.08, Emission = 0 },
+		Cut = { Body = S.AshDark, Rim = S.AshDark, Linger = { 0.04, 0.05 }, Width = 0.08, Emission = 0 },
 		Along = 1, Cap = { [0] = 1, 2, 2, 3 }, -- struck ones at once
 		Lasts = 2, Rejoin = 7,
 		Limbs = { "UpperTorso", "RightLowerArm", "LeftUpperLeg", "Head", "LowerTorso", "LeftLowerArm", "RightUpperLeg", "RightUpperArm", "LeftUpperArm" }, -- where colour leaves them
 		Wake = {
 			Element = "AshWake", Cap = { [0] = 1, 2, 4, 6 }, Pieces = { [0] = 5, 8, 12, 16 }, Piece = 1.1, Picture = 9, Life = 0.4, Swell = 0.4, Clear = { 0.7, 2.4, 0.12 }, Lean = 0.5, Corner = 0.8,
-			Layers = { { Picture = "AshBand", Tint = WHITE, Dull = 0.55, Emission = 0, Wide = 2, Out = 0.1, Alpha = 0.05, Ends = 1, Z = 0, Flow = 0 } },
+			Layers = { { Picture = "AshBand", Tint = S.Ash:Lerp(S.AshDark, 0.55), Dull = 0.55, Emission = 0, Wide = 2, Out = 0.1, Alpha = 0.05, Ends = 1, Z = 0, Flow = 0 } },
 		},
 		Night = 0.55, Dead = S.Ash, Colours = { Color3.fromRGB(82, 122, 128), Color3.fromRGB(104, 108, 146), Color3.fromRGB(106, 124, 92) }, -- always lost with their own
 		Strand = { Parts = { [0] = 1, 1, 2, 3 }, Segments = { [0] = 5, 7, 8, 8 }, Rich = { 0.95, 1.05, 0.46 }, Rose = 0.36, Least = 0.15, Most = 4, Grows = 0.85, Dies = 1, Rise = 2.6, Swing = { 0.5, 1.3 }, Sheds = { [0] = 0.5, 0.4, 0.32, 0.26 } }, -- Rich: how much stronger the colour is in the air than on the body, and how bright at least
@@ -492,6 +489,7 @@ return {
 		Send = { Strength = 1, Size = 6, Seconds = 1 },
 		Puffs = {
 			Tick = { Asset = "AshFlake", Flipbook = 4, Lit = true, Life = { 0.25, 0.45 }, Speed = { 3, 7 }, Spread = 35, Drag = 6, Rise = -2, Size = { 0.3, 0.2 }, Alpha = { 0, 0.1 }, Hold = true, Turn = 90, Emission = 0, Colors = { WHITE }, ZOffset = 0.6, Count = { [0] = 2, 3, 5, 6 } },
+			Torn = { Asset = "AshFlake", Flipbook = 4, Lit = true, Life = { 0.5, 1 }, Speed = { 4, 13 }, Spread = 26, Drag = 4.5, Rise = -3, Size = { 0.62, 0.34 }, Alpha = { 0, 0.1 }, Hold = true, Turn = 120, Emission = 0, Colors = { S.AshDark }, ZOffset = 0.6, Count = { [0] = 3, 6, 9, 12 } },
 			Flake = { Asset = "AshFlake", Flipbook = 4, Lit = true, Life = { 0.7, 1.3 }, Speed = { 0.4, 1.8 }, Spread = 90, Drag = 1.5, Rise = -3.2, Size = { 0.34, 0.24 }, Alpha = { 0, 0.1 }, Hold = true, Turn = 90, Emission = 0, Colors = { WHITE }, ZOffset = 0.5, Count = { [0] = 1, 1, 1, 2 } },
 			Snow = { Asset = "AshFlake", Flipbook = 4, Lit = true, Life = { 1, 1.5 }, Speed = { 0.3, 1.2 }, Spread = 60, Drag = 1, Rise = -3, Size = { 0.26, 0.2 }, Alpha = { 0, 0.2 }, Hold = true, Turn = 90, Emission = 0, Colors = { WHITE }, ZOffset = 0.3, Count = { [0] = 1, 1, 1, 2 } },
 		},
@@ -536,7 +534,7 @@ return {
 		ArcPictures = { "StormArcA" }, Arcs = { [0] = 4, 14, 26, 40 }, -- arcs alive at once
 		Limbs = { "UpperTorso", "Head", "RightUpperArm", "LeftUpperArm", "RightHand", "LeftHand", "RightLowerLeg", "LeftLowerLeg", "LowerTorso" },
 		-- charge on the blade
-		Blade = { Stays = 0.8, Every = { [0] = 0, 0.14, 0.11, 0.09 }, Wide = 0.6, Bright = 1.8, Drip = 0.09 },
+		Blade = { Stays = 0.18, Every = { [0] = 0, 0.14, 0.11, 0.09 }, Wide = 0.6, Bright = 1.8, Drip = 0.09 },
 		-- the cut
 		Wake = {
 			Element = "StormWake", Cap = { [0] = 0, 2, 4, 6 }, Pieces = { [0] = 0, 8, 12, 16 }, Piece = 1.1, Picture = 9, Life = 0.24, Swell = 0.35, Clear = { 0.7, 2.4, 0.12 }, Lean = 0.5, Corner = 0.8, -- Piece = studs each covers; Picture = studs one length of the picture covers; Swell = how much wider it hangs before it is gone
@@ -547,7 +545,7 @@ return {
 		},
 		Tendrils = { First = 1.5, Apart = { 1.3, 2.4 }, Count = { [0] = 0, 2, 3, 4 }, Long = { 1.8, 3.2 }, Wide = 0.8, Life = { 0.14, 0.24 } },
 		-- the splinter a light hit leaves hanging: where round them (right or left, up, away), one more with every hit, three at most
-		Mark = { Ways = { { 1, 0.62, 0.3 }, { -1, 0.72, 0.3 }, { 0, 1.6, 0.3 } }, Off = 3.3, Long = 4, Slim = 0.3333, Flies = 0.14, Tie = 0.38, Settles = 0.25, Flare = 2.6, Bright = 1.5, Alpha = 0.12, Shade = 1.3, ShadeAlpha = 0.15, Fades = 0.3, OneByOne = 0.16, Sparks = 0.35, Bursts = 0.12 },
+		Mark = { Ways = { { 1, 0.62, 0.3 }, { -1, 0.72, 0.3 }, { 0, 1.6, 0.3 } }, Free = { { 1.1, 0.5, 0.35 }, { 0.62, 1.25, 0.35 }, { 0.05, 1.7, 0.35 } }, Calm = 0.2, Drifts = 11, Off = 3.3, Long = 4, Slim = 0.3333, Flies = 0.14, Tie = 0.38, Settles = 0.25, Flare = 2.6, Bright = 1.5, Alpha = 0.12, Shade = 1.3, ShadeAlpha = 0.15, Fades = 0.3, OneByOne = 0.16, Sparks = 0.35, Bursts = 0.12 },
 		HitSize = { 0.75, 0.9, 1.15 },
 		ShadeTint = DEEP,
 		-- the hit
@@ -571,7 +569,7 @@ return {
 				{ Picture = "StormBoltC", Tint = S.Storm, Day = 0.5, Night = 0.9, Bright = 1.8, Wide = 6.2, Z = -1.1, From = 1, Drift = 1.6, Keys = { { 0.2, 0.7, 1 }, { 0.28, 0.9, 0 }, { 0.42, 0.8, 0.1 }, { 0.7, 0.45, 1 } } }, -- it breaks up into beads
 			},
 		},
-		Gash = { Tint = S.StormCore, Emission = 0.6, Bright = 1.8, Long = 3.2, Wide = 1.25, Life = 0.12, Holds = 0.034 },
+		Gash = { Tint = S.StormCore, Emission = 0.6, Bright = 1.8, Long = 2, Wide = 0.85, Life = 0.12, Holds = 0.034 },
 		Pool = { Tint = S.StormLight, Emission = 0.8, Bright = 0.8, Alpha = 0.5, Size = { 4, 5, 6.5, 12 } }, -- light on the grass: first, second, third hit, power move
 		Smoulder = { [0] = 0, 0.16, 0.11, 0.08 }, LitCloud = { [0] = 0, 2, 3, 4 },
 		RingWide = 12.5, WaveRing = { [0] = 0, 7, 11, 15 }, Plume = { [0] = 0, 1, 2, 2 },
@@ -579,8 +577,8 @@ return {
 		-- the screen, only near the fight: {brightness, contrast, saturation}. Hard is the one flash of the strike (left out with reduced flashing)
 		Screen = { From = 1, Near = 35, Far = 70, Dark = { -0.11, 0.1, -0.35 }, DarkNight = { -0.02, 0, -0.3 }, Hard = { -0.32, 1.2, -1 }, HardNight = { 0.24, 0.6, -1 }, After = { 0.1, 0.25, -0.3 }, Tint = Color3.new(0.86, 0.85, 1), HardFor = 0.034, HardOut = 0.06, AfterFor = 0.22, Back = 0.45 },
 		Puffs = {
-			Star = { Asset = "StormBurst", Flipbook = 4, Squash = 0.75, Life = { 0.18, 0.22 }, Speed = { 1.5, 2 }, Spread = 0, Size = { 2.3, 3 }, Velocity = true, Alpha = { 0, 0 }, Emission = 0.6, Bright = 1.7, Colors = { S.StormCore, S.Storm:Lerp(S.StormGlow, 0.5) }, ZOffset = 1.6, Count = { [0] = 1, 1, 1, 1 } },
-			StarDark = { Asset = "StormBurst", Flipbook = 4, Squash = 0.75, Life = { 0.22, 0.26 }, Speed = { 1.5, 2 }, Spread = 0, Size = { 3, 3.9 }, Velocity = true, Alpha = { 0.1, 0.3 }, Emission = 0, Colors = { DEEP }, ZOffset = 1.4, Count = { [0] = 0, 1, 1, 1 } },
+			Star = { Asset = "StormBurst", Flipbook = 4, Squash = 0.75, Life = { 0.18, 0.22 }, Speed = { 1.5, 2 }, Spread = 0, Size = { 1.2, 1.6 }, Velocity = true, Alpha = { 0, 0 }, Emission = 0.6, Bright = 1.7, Colors = { S.StormCore, S.Storm:Lerp(S.StormGlow, 0.5) }, ZOffset = 1.6, Count = { [0] = 1, 1, 1, 1 } },
+			StarDark = { Asset = "StormBurst", Flipbook = 4, Squash = 0.75, Life = { 0.22, 0.26 }, Speed = { 1.5, 2 }, Spread = 0, Size = { 1.6, 2.1 }, Velocity = true, Alpha = { 0.1, 0.3 }, Emission = 0, Colors = { DEEP }, ZOffset = 1.4, Count = { [0] = 0, 1, 1, 1 } },
 			Nova = { Asset = "StormBurst", Flipbook = 4, Life = { 0.2, 0.24 }, Speed = { 0, 0 }, Spread = 0, Size = { 4.4, 5.6 }, Turn = 180, Alpha = { 0, 0.1 }, Emission = 0.5, Bright = 1.5, Colors = { S.StormCore, S.Storm:Lerp(S.StormGlow, 0.5) }, ZOffset = -1.8, Count = { [0] = 1, 1, 1, 1 } }, -- behind the one who is struck
 			Splinter = { Asset = "Spark", Squash = 2.2, Life = { 0.16, 0.42 }, Speed = { 14, 52 }, Spread = 55, Drag = 6, Rise = -20, Size = { 0.26, 0.04 }, Alpha = { 0, 0.2 }, Emission = 0.8, Bright = 2.5, Velocity = true, Colors = { S.StormCore, S.Storm }, ZOffset = 1.5, Count = { [0] = 5, 9, 14, 20 } },
 			Drip = { Asset = "Spark", Squash = 0.7, Life = { 0.25, 0.45 }, Speed = { 0.5, 3 }, Spread = 80, Rise = -30, Size = { 0.13, 0.02 }, Alpha = { 0, 0.3 }, Emission = 1, Bright = 2.5, Velocity = true, Colors = { S.StormCore, S.Storm }, ZOffset = 0.4, Count = { [0] = 0, 0, 1, 2 } },
@@ -955,6 +953,14 @@ local function room(attacker: Model?, at: Vector3, way: Vector3, long: number): 
 	return if to:Dot(way) > 0 and off.Magnitude < 2 then math.clamp(to:Dot(way) - 1, 0.3, long) else long
 end
 
+-- Which side of the struck one the weapon is on, seen along `right`: -1 or 1, 0 when there is none to see. What a school leaves
+-- hanging in a pause goes to the other side, so that the blow that comes can be read.
+local function armed(attacker: Model?, at: Vector3, right: Vector3): number
+	local tip = if attacker then attacker:FindFirstChild("TrailTip", true) else nil
+	if not tip or not tip:IsA("Attachment") then return 0 end
+	return if (tip.WorldPosition - at):Dot(right) < 0 then -1 else 1
+end
+
 -- The contact itself: a lens of light along the cut, whole for two frames, then it closes to a line.
 local function gash(row: any, at: Vector3, along: Vector3, size: number, attacker: Model?)
 	local G = row.Gash
@@ -1122,7 +1128,7 @@ end
 StrikeHeavy.waver, StrikeHeavy.pull, StrikeHeavy.buckle, StrikeHeavy.letGo = waver, pull, buckle, letGo
 StrikeHeavy.lerp, StrikeHeavy.between, StrikeHeavy.unit, StrikeHeavy.around, StrikeHeavy.aside = lerp, between, unit, around, aside
 StrikeHeavy.onGround, StrikeHeavy.limbOf, StrikeHeavy.shed, StrikeHeavy.sprinkle = onGround, limbOf, shed, sprinkle
-StrikeHeavy.after, StrikeHeavy.gash, StrikeHeavy.room, StrikeHeavy.aged = after, gash, room, aged
+StrikeHeavy.after, StrikeHeavy.gash, StrikeHeavy.room, StrikeHeavy.armed, StrikeHeavy.aged = after, gash, room, armed, aged
 StrikeHeavy.band, StrikeHeavy.feed, StrikeHeavy.cutOf = band, feed, cutOf
 StrikeHeavy.shades, StrikeHeavy.grade, StrikeHeavy.share = shades, grade, share
 
@@ -1419,6 +1425,7 @@ local function hang(row: any, m: Mark, root: BasePart, info: HitInfo, cut: Vecto
 	if n == 1 then m.side = if cut and cut:Dot(right) < 0 then -1 else 1 end
 	local spot = K.Ways[n]
 	local off = right * (spot[1] * m.side) + UP * spot[2] + ahead * spot[3]
+	local freed = 0
 	local mine: Hung = { called = nil, off = off, last = root.Position, side = right * (spot[1] * m.side) }
 	m.hung[n] = mine
 	local wound = info.position - root.Position
@@ -1431,11 +1438,18 @@ local function hang(row: any, m: Mark, root: BasePart, info: HitInfo, cut: Vecto
 	local t0 = os.clock()
 	local spark = t0 + K.Sparks
 	kit.host.run({
-		step = function(now: number): boolean
+		step = function(now: number, dt: number): boolean
 			if root:IsDescendantOf(workspace) then mine.last = root.Position end
 			local t = now - t0
 			if not mine.called and now - m.last > row.Hang + K.OneByOne * (n - 1) then mine.called, mine.fades = now, true end
 			local settled = math.clamp((t - 0.05) / K.Settles, 0, 1)
+			if now - m.last < K.Calm then
+				freed = 0
+			elseif not mine.called and not m.still then
+				-- between two strings it drifts to where no weapon is: that one is the thing to watch
+				if freed == 0 then freed = -StrikeHeavy.armed(info.attacker, mine.last, right) end
+				mine.off = mine.off:Lerp(right * (K.Free[n][1] * freed) + UP * K.Free[n][2] + ahead * K.Free[n][3], math.min(1, dt * K.Drifts))
+			end
 			local alpha, bright, size = K.Alpha * settled, lerp(K.Flare, K.Bright, settled), lerp(1.35, 1, settled)
 			local woke = mine.woke
 			if woke and now >= woke then
@@ -2009,6 +2023,7 @@ local function hold(row: any, body: Model, big: boolean)
 	local blade: Blade = { a0 = base, a1 = tip, long = math.max(0.5, long(base, tip)), untilT = now + B.Stays, heat = 0, want = B.Heat[1], most = 0, next = now, still = false }
 	blades[body] = blade
 	local coal, edge = kit.takeLink(kit.image("FireBlade"), dull(B.Tint), 0, 0.28, 16), kit.takeLink(kit.image("FireEdge"), B.Tint, if kit.isNight() then 1 else B.Emission, 0.32, 16)
+	local rim = kit.takeLink(kit.image("StrikeGlow"), B.Rim.Tint, if kit.isNight() then 1 else B.Rim.Emission, 0.2, 1)
 	local seed = math.random() * 9
 	kit.host.run({
 		step = function(t: number, dt: number): boolean
@@ -2023,6 +2038,9 @@ local function hold(row: any, body: Model, big: boolean)
 			-- it chars the weapon from the point down, a quarter with every hit: the rest is still the player's own blade
 			blade.most = math.max(blade.most, heat)
 			coal.beam.Transparency = fromPoint(blade.most, 0.1, gone ^ 2)
+			-- a thin line of glow round what is charred, or a black blade is lost in front of dark trees
+			lay(rim, p, q + (q - p).Unit * B.Rim.Past, B.Rim.Wide, B.Rim.Wide)
+			rim.beam.Transparency = fromPoint(blade.most, 0.1, lerp(B.Rim.Alpha, 1, gone))
 			lay(edge, p, q, B.Wide, B.Wide)
 			-- and in each charred quarter the cracks burn through; when it lets go they die down from the hilt on, to a last dull glow
 			edge.beam.Transparency = fromPoint(heat, 0.02, gone, if blade.most >= 0.97 then lerp(B.Dull, 1, gone) else nil, B.Cooled) -- the newest burns brightest
@@ -2042,7 +2060,7 @@ local function hold(row: any, body: Model, big: boolean)
 		end,
 		done = function()
 			if blades[body] == blade then blades[body] = nil end
-			kit.giveAll({ coal, edge })
+			kit.giveAll({ coal, edge, rim })
 		end,
 	})
 end
@@ -2715,7 +2733,7 @@ local FLAT = Vector3.new(1, 0, 1)
 
 type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean }
 type Chain = { hold: any, links: { any }, born: number, side: Vector3, shut: boolean, broken: boolean, at: Vector3 }
-type Mark = { target: Model, root: BasePart, chains: { Chain }, hits: number, last: number, foot: Vector3, normal: Vector3, away: Vector3, falls: number?, glow: number, gone: boolean, touch: any }
+type Mark = { target: Model, root: BasePart, chains: { Chain }, hits: number, last: number, foot: Vector3, normal: Vector3, away: Vector3, falls: number?, glow: number, gone: boolean, touch: any, attacker: Model?, free: number }
 
 local StrikeHeavy = require((script.Parent :: Instance):WaitForChild("StrikeHeavy")) :: any
 local lerp, unit, around = StrikeHeavy.lerp, StrikeHeavy.unit, StrikeHeavy.around
@@ -2756,11 +2774,11 @@ end
 local function bind(row: any, m: Mark, count: number, along: Vector3)
 	local C = row.Chain
 	local right = m.away:Cross(UP) * -1
-	local first = if along:Dot(right) > 0 then 1 else 0
+	local first = if along:Dot(right) > 0 then 0 else 1
 	for i = 1, count do
 		local n = #m.chains
 		if n >= C.Most[kit.host.level()] then return end
-		-- arms first, then legs, the body last; the first arm is the one on the cut's side
+		-- arms first, then legs, the body last. The blade comes back over the side the cut came from: the first arm is the other one
 		local index = if n < 2 then (n + first) % 2 + 1 else n + 1
 		if n == 1 and m.chains[1].hold == C.Holds[index] then index = 3 - index end
 		call_(row, m, C.Holds[index], 0.035 * (i - 1))
@@ -2776,6 +2794,13 @@ local function moveChains(row: any, m: Mark, now: number)
 	local free = if m.falls then blow - D.Holds else now - m.last - row.Lasts + C.Leaves -- without a last blow they let go by themselves
 	local ahead = -m.away -- the one who is hit looks at the striker
 	local right = ahead:Cross(UP)
+	-- between two strings no rope hangs before the weapon: one that is tied there runs up over their back to the other side
+	local calm = if m.falls then 0 else smooth((now - m.last - C.Calm) / 0.2)
+	if calm <= 0 then
+		m.free = 0
+	elseif m.free == 0 then
+		m.free = -StrikeHeavy.armed(m.attacker, m.root.Position, right)
+	end
 	for i, chain in m.chains do
 		local hold = chain.hold
 		local limb = m.target:FindFirstChild(hold.Limb)
@@ -2787,7 +2812,9 @@ local function moveChains(row: any, m: Mark, now: number)
 		end
 		if limb and limb:IsA("BasePart") and not chain.broken then chain.at = limb.CFrame:PointToWorldSpace(Vector3.new(0, hold.At, 0)) end
 		local at = chain.at
-		local high = m.root.Position + right * hold.Sky.X + ahead * hold.Sky.Z + UP * C.High
+		local sky: Vector3 = hold.Sky
+		if sky.X * m.free < 0 then sky = sky:Lerp(Vector3.new(C.Over.X * m.free, 0, C.Over.Z), calm) end
+		local high = m.root.Position + right * sky.X + ahead * sky.Z + UP * C.High
 		local out = m.root.Position + (right * hold.Out.X + UP * hold.Out.Y + ahead * hold.Out.Z) * (1 + D.Further * strain)
 		-- its far end is torn from the sky to its own side
 		local from = high:Lerp(out, wrench)
@@ -2943,7 +2970,7 @@ StrikeHoly.element = {
 		if m and (m.falls or m.gone or ((m.foot - foot) * FLAT).Magnitude > row.Rejoin) then m = nil :: any end
 		if not m then
 			if not kit.claim(row) then return end
-			local made: Mark = { target = info.target, root = root, chains = {}, hits = 0, last = now, foot = foot, normal = normal, away = away, falls = nil, glow = 0, gone = false, touch = nil }
+			local made: Mark = { target = info.target, root = root, chains = {}, hits = 0, last = now, foot = foot, normal = normal, away = away, falls = nil, glow = 0, gone = false, touch = nil, attacker = info.attacker, free = 0 }
 			m = made
 			marks[info.target] = made
 			local P = row.Pool
@@ -3681,7 +3708,8 @@ local function wreck(row: any): Model
 	return model
 end
 
-local function shatter(row: any, m: Mark, n: number, at: Vector3?, ends: number?)
+local function shatter(row: any, m: Mark, n: number, at: Vector3?, ends: number?, attacker: Model?)
+	local way: Vector3? = nil
 	local S = row.Shatter
 	local count, big, far = S.Count[n][kit.host.level()], S.Big[n], S.Lift[n]
 	local most = S.Most[kit.host.level()]
@@ -3694,6 +3722,12 @@ local function shatter(row: any, m: Mark, n: number, at: Vector3?, ends: number?
 		if limb and limb:IsA("BasePart") then table.insert(limbs, limb) end
 	end
 	if #limbs == 0 then return end
+	-- nothing breaks loose between them and the one who strikes: the weapon and the hand that holds it stay in sight
+	local beyond: { BasePart } = {}
+	for _, limb in limbs do
+		if (limb.Position - m.root.Position):Dot(m.away) > -0.5 then table.insert(beyond, limb) end
+	end
+	if #beyond > 0 then limbs = beyond end
 	-- where the blade went in it breaks first
 	if at then table.sort(limbs, function(a: BasePart, b: BasePart): boolean return (a.Position - at).Magnitude < (b.Position - at).Magnitude end) end
 	local span = if at then math.min(#limbs, S.Near) else #limbs
@@ -3703,6 +3737,7 @@ local function shatter(row: any, m: Mark, n: number, at: Vector3?, ends: number?
 		local half = limb.Size / 2
 		-- on one of its four sides
 		local side = around4[(i + math.floor(i / 4)) % 4 + 1]
+		if limb.CFrame:VectorToWorldSpace(side):Dot(m.away) < -0.3 then side = -side end
 		local off = side * half * 1.02 + Vector3.new(1 - math.abs(side.X), 1, 1 - math.abs(side.Z)) * half * Vector3.new(between({ -0.8, 0.8 }), between({ -0.85, 0.85 }), between({ -0.8, 0.8 }))
 		local wide = between(S.Size) * big
 		local part = plates:take() :: Part
@@ -3734,11 +3769,18 @@ local function shatter(row: any, m: Mark, n: number, at: Vector3?, ends: number?
 				local gone = ended[p]
 				if u <= 0 or not gone then
 					local turn = p.limb.CFrame.Rotation
-					gone = { at = p.limb.CFrame:PointToWorldSpace(p.off + p.out * lift), turn = turn * p.seat }
+					gone = { at = p.limb.CFrame:PointToWorldSpace(p.off + p.out * lift) + m.away * (S.Behind * lift / far), turn = turn * p.seat }
 					ended[p] = gone
 				end
 				local k = math.max(0, u)
-				local place = gone.at + m.course * (p.far * k ^ 1.7) + (gone.at - m.root.Position) * (0.35 * k)
+				if k > 0 and not way then
+					-- where they run out to: never past the weapon that hangs there between two blows
+					way = m.course
+					local right = UP:Cross(m.away)
+					local aside_ = m.course:Dot(right)
+					if not ends and aside_ * StrikeHeavy.armed(attacker, m.root.Position, right) > 0 then way = unit(m.course - right * (1.6 * aside_) + m.away * 0.5, m.away) end
+				end
+				local place = gone.at + (way or m.course) * (p.far * k ^ 1.7) + (gone.at - m.root.Position) * (0.35 * k)
 				table.insert(parts, p.part)
 				table.insert(frames, CFrame.new(place) * gone.turn * CFrame.Angles(p.spin.X * k, p.spin.Y * k, p.spin.Z * k))
 				-- less and less of it, in jerks, never smoothly
@@ -3837,7 +3879,9 @@ local function decay(row: any, m: Mark)
 					r.link.beam.Width0, r.link.beam.Width1 = wide * grown, wide * grown
 					r.link.beam.TextureLength = long / R.Picture
 					r.link.beam:SetTextureOffset(r.start)
-					r.link.beam.Transparency = NumberSequence.new(going)
+					-- on the arm they hold out it thins between two blows: behind it is the hand that holds the weapon
+					local front = if m.ends then 0 else row.Bound.Pale * smooth((t - row.Bound.Calm) / 0.25) * smooth(((m.root.Position - middle):Dot(m.away) - 0.3) / 0.5)
+					r.link.beam.Transparency = NumberSequence.new(math.max(going, front))
 				end
 			end
 			if shade then
@@ -3947,7 +3991,7 @@ StrikeDeath.element = {
 			m.weight = row.Rot.Weight[n]
 			spread(row, m)
 			draw(row, m, info.position, B.Count[n][q], 0.05)
-			shatter(row, m, n, info.position, nil)
+			shatter(row, m, n, info.position, nil, info.attacker)
 			kit.burst(row, { "Shred" }, info.position, m.course, Vector3.zero, 1 + n, 1)
 		end
 	end,
@@ -3985,8 +4029,8 @@ local MAX_DT = 0.05
 
 type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean }
 type Block = { part: Part, home: CFrame, high: number, late: number }
-type Stone = { part: Part, at: Vector3, from: Vector3, along: number, out: number, turn: number, rises: number, seat: CFrame, home: boolean, loud: boolean, spin: Vector3, born: number, speed: Vector3 }
-type Load = { body: Model, hits: number, last: number, stones: { Stone }, slam: { at: Vector3, away: Vector3, when: number, broken: boolean }? }
+type Stone = { part: Part, at: Vector3, from: Vector3, along: number, out: number, turn: number, rises: number, seat: CFrame, home: boolean, loud: boolean, loose: boolean, lies: boolean, told: boolean, turned: number, spin: Vector3, born: number, speed: Vector3 }
+type Load = { body: Model, hits: number, last: number, stones: { Stone }, slam: { at: Vector3, away: Vector3, when: number, broken: boolean }?, drops: number?, foot: Vector3, normal: Vector3, away: Vector3 }
 type Mark = {
 	target: Model, foot: Vector3, normal: Vector3, away: Vector3, hits: number, last: number, size: number, want: number, fallen: number?, over: boolean,
 	bent: number, sag: number, blocks: { Block },
@@ -4004,6 +4048,7 @@ local help: any -- StrikeCombos' own helpers: groundUnder, onSlope, touch, isBig
 local marks: { [Model]: Mark } = setmetatable({}, { __mode = "k" }) :: any
 local loads: { [Model]: Load } = setmetatable({}, { __mode = "k" }) :: any -- what each weapon carries
 local pool: any = nil
+local FLAT = Vector3.new(1, 0, 1)
 local out = 0 -- blocks in use
 
 local function smooth(t: number): number
@@ -4040,13 +4085,33 @@ local function takeBlock(row: any, size: Vector3, stone: boolean?): Part?
 	return part
 end
 
--- The weapon draws stones out of the ground. They hang round the blade, trail behind it when it swings, and are still there for the next cut.
-local function load(row: any, body: Model): Load?
+-- They let go of the blade, a little way towards the one who was struck.
+local function drop(row: any, mine: Load, now: number)
+	mine.drops = nil
+	for _, s in mine.stones do
+		if s.loose then continue end
+		s.loose, s.lies, s.told, s.born, s.turned = true, false, false, now, 0
+		s.speed = mine.away * between({ 2, 7 }) + around(s.turn) * between({ 0.5, 3 }) + UP * between({ 0, 4 })
+	end
+end
+
+-- A swing calls them: off the ground and onto the steel while it runs, so that every blow lands with their weight.
+local function summon(row: any, mine: Load, now: number)
+	local L = row.Load
+	mine.drops = now + L.Misses
+	for i, s in mine.stones do
+		if not s.loose then continue end
+		s.loose, s.home, s.from, s.born, s.rises, s.speed = false, false, s.at, now + L.Late * (i % 4), L.Flies, Vector3.zero
+	end
+end
+
+-- The weapon's stones: thrown out of the ground by each hit, on the blade only while it cuts, on the ground between.
+local function load(row: any, body: Model, m: Mark): Load?
 	local mine = loads[body]
 	if mine then return mine end
 	local base, tip = body:FindFirstChild("TrailBase", true), body:FindFirstChild("TrailTip", true)
 	if not base or not tip or not base:IsA("Attachment") or not tip:IsA("Attachment") then return nil end
-	local made: Load = { body = body, hits = 0, last = os.clock(), stones = {}, slam = nil }
+	local made: Load = { body = body, hits = 0, last = os.clock(), stones = {}, slam = nil, drops = nil, foot = m.foot, normal = m.normal, away = m.away }
 	loads[body] = made
 	local L = row.Load
 	kit.host.run({
@@ -4061,9 +4126,15 @@ local function load(row: any, body: Model): Load?
 			local slam = made.slam
 			if slam and now >= slam.when + L.Slams and not slam.broken then
 				slam.broken = true
-				for _, s in made.stones do s.speed = unit(slam.away * between({ 0.2, 1.3 }) + around(s.turn) * 0.75, slam.away) * between({ 7, 20 }) + UP * between({ 4, 17 }) end
+				for _, s in made.stones do
+					-- to both sides and away, never back at the one who strikes
+					local out_ = around(s.turn) * 0.75
+					out_ -= slam.away * math.min(0, out_:Dot(slam.away))
+					s.speed = unit(slam.away * between({ 0.2, 1.3 }) + out_, slam.away) * between({ 7, 20 }) + UP * between({ 4, 17 })
+				end
 			end
 			local tired = now - made.last - L.Lasts
+			if not slam and made.drops and now >= made.drops then drop(row, made, now) end
 			local parts: { BasePart }, frames: { CFrame } = {}, {}
 			for i, s in made.stones do
 				local t = math.max(0, now - s.born)
@@ -4074,8 +4145,25 @@ local function load(row: any, body: Model): Load?
 					parts[i], frames[i] = s.part, CFrame.new(s.at) * CFrame.Angles(s.spin.X * t, s.spin.Y * t, s.spin.Z * t)
 					continue
 				elseif tired > 0 then
-					s.speed -= UP * (60 * dt)
-					s.at += s.speed * dt
+					s.at -= UP * (4 * dt) -- back into the ground they came from
+				elseif s.loose then
+					-- between the blows they lie on the ground: the blade is free and can be read
+					if s.lies then
+						if s.told then continue end
+						s.told = true
+					else
+						s.speed -= UP * (L.Falls * dt)
+						s.at += s.speed * dt
+						local floor = help.onSlope(made.foot, made.normal, s.at.X, s.at.Z).Y + s.part.Size.Y * 0.25
+						if s.at.Y < floor and s.speed.Y < 0 then
+							s.at = Vector3.new(s.at.X, floor, s.at.Z)
+							s.lies = true
+							if s.loud then kit.burst(row, { "Grit" }, s.at, UP, Vector3.zero, 0.3, 1) end
+						end
+						s.turned = t
+					end
+					parts[i], frames[i] = s.part, CFrame.new(s.at) * CFrame.Angles(s.spin.X * s.turned, s.spin.Y * s.turned, s.spin.Z * s.turned)
+					continue
 				else
 					-- out of the ground slowly, then home into its place on the blade: there it sits, rigid with the steel, one mass
 					local a = s.turn
@@ -4117,15 +4205,16 @@ local function gather(row: any, mine: Load, m: Mark, count: number, n: number)
 		local size = between(L.Size[n])
 		local part = takeBlock(row, Vector3.new(size * between({ 0.55, 0.8 }), size * between({ 0.9, 1.3 }), size * between({ 0.8, 1.2 })), true)
 		if not part then return end
-		local at = m.foot + around(math.random() * 2 * math.pi) * lerp(0.8, 2.6, math.random())
+		-- beside and behind them, never under the one who strikes
+		local at = m.foot + unit(around(math.random() * 2 * math.pi) + m.away * 0.9, m.away) * lerp(1, 2.8, math.random())
 		local from = help.onSlope(m.foot, m.normal, at.X, at.Z) - UP * size
 		part.CFrame = CFrame.new(from)
 		local k = #mine.stones
 		-- packed from the point down, layer on layer: the golden angle leaves no gap twice
 		table.insert(mine.stones, {
 			part = part, at = from, from = from, turn = k * 2.39996, along = lerp(L.Along[2], L.Along[1], ((k * 0.618) % 1)), out = L.Out[n] * between({ 0.8, 1.1 }),
-			rises = L.Rises * lerp(0.75, 1, i / count), seat = CFrame.Angles(between({ -0.5, 0.5 }), math.random() * 6.3, between({ -0.5, 0.5 })), home = false, loud = i % 3 == 1,
-			spin = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 9, born = os.clock() + L.Late * (i - 1), speed = Vector3.zero,
+			rises = L.Flies, loose = true, lies = false, told = false, turned = 0, seat = CFrame.Angles(between({ -0.5, 0.5 }), math.random() * 6.3, between({ -0.5, 0.5 })), home = false, loud = i % 3 == 1,
+			spin = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 9, born = os.clock(), speed = UP * between(L.Jumps) + unit((at - m.foot) * FLAT, m.away) * between({ 0, 2.5 }),
 		})
 	end
 end
@@ -4295,10 +4384,18 @@ end
 StrikeForce.element = {
 	start = function(s: any)
 		local mine = loads[s.body]
-		s.wide = 1 + s.row.Load.Swells * math.min(3, if mine then mine.hits else 0) -- the heavier the blade, the more air it drags
-		StrikeHeavy.band(s)
+		if mine and not mine.slam then summon(s.row, mine, os.clock()) end
+		-- no arc: the air itself gives way before the blade (and the cut's way is still noted for the hit)
+		s.tips, s.insides, s.along = {}, {}, {}
 	end,
-	feed = function(s: any, at: Vector3, base: Vector3) StrikeHeavy.feed(s, at, base) end,
+	feed = function(s: any, at: Vector3, base: Vector3)
+		StrikeHeavy.feed(s, at, base)
+		local D = s.row.Dent
+		local now = os.clock()
+		if now < (s.dents or 0) then return end
+		s.dents = now + D.Every
+		waver(s.row, function(): Vector3? return at:Lerp(base, 0.3) end, D.Size, D.Lasts)
+	end,
 	stop = function(_: any) end,
 	hit = function(_: any, row: any, info: HitInfo)
 		local root = kit.rootOf(info.target)
@@ -4321,10 +4418,12 @@ StrikeForce.element = {
 		m.hits += 1
 		m.last = now
 		m.away = away
-		local mine = if info.attacker then load(row, info.attacker) else nil
+		local mine = if info.attacker then load(row, info.attacker, m) else nil
 		if mine then
 			mine.hits += 1
 			mine.last = now
+			mine.foot, mine.normal, mine.away = m.foot, m.normal, away
+			if not big then mine.drops = now + row.Load.Holds end
 		end
 		local n = math.min(3, if mine then math.max(mine.hits, m.hits) else m.hits)
 		m.sag = row.Knees[n]
@@ -4335,10 +4434,10 @@ StrikeForce.element = {
 		local P = row.Shove
 		m.want = row.Crater.Size[n]
 		local way = unit(away - UP * 0.12, away)
-		for i = 1, math.min(P.Count[kit.host.level()], n + 1) do shove(row, info.position - away * 0.4, way, P.Far[n] * (1 - 0.16 * (i - 1)), P.Lasts, P.Wide[n] * (1 - 0.14 * (i - 1)), 0.04 + 0.16 * (i - 1), 0.035 * (i - 1)) end
+		for i = 1, math.min(P.Count[kit.host.level()], n + 1) do shove(row, info.position - away * 0.4, way, P.Far[n] * (1 - 0.16 * (i - 1)), P.Lasts, P.Wide[n] * (1 - 0.14 * (i - 1)), P.Alpha, 0.035 * (i - 1)) end
 		ring(row, m, row.Ring.Size[n], row.Ring.Seconds[1])
 		kit.burst(row, { "Dust", "Grit" }, m.foot + away * 1.2 + UP * 0.4, unit(away + UP * 0.25, UP), Vector3.zero, 0.8 + 0.5 * n, 0.7 + 0.2 * n)
-		if n >= 2 and n == m.hits then tilt(row, m, 1, row.Answers[n]) end -- the ground answers, higher every time
+		if n == m.hits or m.hits == 1 then tilt(row, m, 1, row.Answers[n]) end -- the ground answers, higher every time
 		if mine then gather(row, mine, m, row.Load.Count[n][kit.host.level()], n) end
 		waver(row, function(): Vector3? return root.Position + away * (1 + P.Far[n] * 2 * (os.clock() - now)) end, P.Wide[n] * 1.1, 0.35)
 	end,
@@ -4610,7 +4709,10 @@ StrikeAsh.element = {
 		m.grey, m.sad, m.want = row.Grey.Weight[n], row.SadBy[n], row.Ground.Size[n]
 		local D = row.Drain
 		drain(row, info.target, m.colours, away, D.Count[n][q], D.Long[n], D.Wide[n], D.Holds[n], row.Drain.Up)
-		kit.burst(row, { "Tick" }, info.position, unit(away + UP * 0.2, UP), Vector3.zero, 1, 1) -- small and clear: here it struck
+		-- small and clear: here it struck. What comes off them is dark from the first blow on, torn along the cut
+		local _, along = StrikeHeavy.cutOf(info)
+		kit.burst(row, { "Tick" }, info.position, unit(away + UP * 0.2, UP), Vector3.zero, 1, 1)
+		kit.burst(row, { "Torn" }, info.position + away * 0.6, unit(along + away * 0.9 + UP * 0.25, away), Vector3.zero, 0.8 + 0.2 * n, 1)
 		if big then help.touch("Press", m.foot, { Size = row.Send.Size, Strength = row.Send.Strength, Seconds = row.Send.Seconds }) end
 	end,
 }
@@ -6171,7 +6273,6 @@ local StrikeData = {
 		ForceCap = 0, -- [force_cap.png] the front of the weight, seen from the side
 		ForceRing = 0, -- [force_ring.png] the shock that runs out over the ground
 		ForceCrater = 0, -- [force_crater.png] ground that has given way, its cracks
-		ForceBand = 0, -- [force_band.png] the cut: only bent air, tiles along it
 		-- The ash strike, made by roblox/models/strikefx/ash_textures.py (out/heavy). While one is 0 its strikes are plain white.
 		AshInk = 0, -- [ash_ink.png] a strand of colour that leaves a body, white so it takes any colour
 		AshFlake = 0, -- [ash_flake.png] 4x4 flipbook: a burnt flake that curls as it falls
@@ -6614,7 +6715,7 @@ local swings: { [Model]: Swing } = setmetatable({}, { __mode = "k" }) :: any
 local flashTimes: { number } = {}
 local flashedAt: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
 local splashes: { any } = {}
-local WARM = { "StrikeCut", "FireStrikeFlame", "StrikeGlow", "StormStrikeBolt", "SeaStrikeWater", "SeaStrikeFoam", "SeaStrikeDrop", "HolyStrikeShaft", "BloodStrikeSplash", "Starburst", "Core", "Spark", "Dust", "FireStrikeLickA", "FireStrikeLickB", "FireStrikeGround", "SeaStrikeSkin", "HolyStrikeWedge", "HolyStrikeStar", "BreathFrostCloud", "StormBoltA", "StormBoltB", "StormBoltC", "StormArcA", "StormMark", "StormCutCloud", "StormCutVeins", "StormScorch", "StormChar", "StormRing", "StormBurst", "StormSmoke", "FireTongue", "FireBlade", "FireEdge", "FireWake", "FireEaten", "FireDry", "FirePillar", "SeaTorn", "SeaJet", "SeaMist", "SeaBand", "HolyChain", "HolyCuff", "HolyShaft", "HolyFall", "HolyPool", "HolyBand", "BloodBand", "BloodThread", "BloodCoat", "BloodPool", "NaturePetal", "NaturePetalStream", "NatureLeaf", "NatureLeafStream", "NatureNeedle", "NatureNeedleStream", "NatureSeed", "NatureSeedStream", "NatureBloom", "NatureBloomStream", "DeathBand", "DeathBound", "DeathRot", "DeathShred", "DeathFlash", "PlainBand", "PlainLine", "PlainGrass", "PlainArc", "ForceCap", "ForceRing", "ForceCrater", "ForceBand", "AshInk", "AshFlake", "AshGround", "AshBand" }
+local WARM = { "StrikeCut", "FireStrikeFlame", "StrikeGlow", "StormStrikeBolt", "SeaStrikeWater", "SeaStrikeFoam", "SeaStrikeDrop", "HolyStrikeShaft", "BloodStrikeSplash", "Starburst", "Core", "Spark", "Dust", "FireStrikeLickA", "FireStrikeLickB", "FireStrikeGround", "SeaStrikeSkin", "HolyStrikeWedge", "HolyStrikeStar", "BreathFrostCloud", "StormBoltA", "StormBoltB", "StormBoltC", "StormArcA", "StormMark", "StormCutCloud", "StormCutVeins", "StormScorch", "StormChar", "StormRing", "StormBurst", "StormSmoke", "FireTongue", "FireBlade", "FireEdge", "FireWake", "FireEaten", "FireDry", "FirePillar", "SeaTorn", "SeaJet", "SeaMist", "SeaBand", "HolyChain", "HolyCuff", "HolyShaft", "HolyFall", "HolyPool", "HolyBand", "BloodBand", "BloodThread", "BloodCoat", "BloodPool", "NaturePetal", "NaturePetalStream", "NatureLeaf", "NatureLeafStream", "NatureNeedle", "NatureNeedleStream", "NatureSeed", "NatureSeedStream", "NatureBloom", "NatureBloomStream", "DeathBand", "DeathBound", "DeathRot", "DeathShred", "DeathFlash", "PlainBand", "PlainLine", "PlainGrass", "PlainArc", "ForceCap", "ForceRing", "ForceCrater", "AshInk", "AshFlake", "AshGround", "AshBand" }
 local WARM_AFTER, WARM_AGAIN = 2, 300 -- seconds after a spawn, and at least this long between two warm-ups
 local WARM_SECONDS, WARM_SIZE, WARM_COLUMNS, WARM_CLEAR = 12, 3, 5, 0.98 -- how long, studs per image, images side by side, how clear
 

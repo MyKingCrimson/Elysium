@@ -79,6 +79,7 @@ local function hold(row: any, body: Model, big: boolean)
 	local blade: Blade = { a0 = base, a1 = tip, long = math.max(0.5, long(base, tip)), untilT = now + B.Stays, heat = 0, want = B.Heat[1], most = 0, next = now, still = false }
 	blades[body] = blade
 	local coal, edge = kit.takeLink(kit.image("FireBlade"), dull(B.Tint), 0, 0.28, 16), kit.takeLink(kit.image("FireEdge"), B.Tint, if kit.isNight() then 1 else B.Emission, 0.32, 16)
+	local rim = kit.takeLink(kit.image("StrikeGlow"), B.Rim.Tint, if kit.isNight() then 1 else B.Rim.Emission, 0.2, 1)
 	local seed = math.random() * 9
 	kit.host.run({
 		step = function(t: number, dt: number): boolean
@@ -93,6 +94,9 @@ local function hold(row: any, body: Model, big: boolean)
 			-- it chars the weapon from the point down, a quarter with every hit: the rest is still the player's own blade
 			blade.most = math.max(blade.most, heat)
 			coal.beam.Transparency = fromPoint(blade.most, 0.1, gone ^ 2)
+			-- a thin line of glow round what is charred, or a black blade is lost in front of dark trees
+			lay(rim, p, q + (q - p).Unit * B.Rim.Past, B.Rim.Wide, B.Rim.Wide)
+			rim.beam.Transparency = fromPoint(blade.most, 0.1, lerp(B.Rim.Alpha, 1, gone))
 			lay(edge, p, q, B.Wide, B.Wide)
 			-- and in each charred quarter the cracks burn through; when it lets go they die down from the hilt on, to a last dull glow
 			edge.beam.Transparency = fromPoint(heat, 0.02, gone, if blade.most >= 0.97 then lerp(B.Dull, 1, gone) else nil, B.Cooled) -- the newest burns brightest
@@ -112,7 +116,7 @@ local function hold(row: any, body: Model, big: boolean)
 		end,
 		done = function()
 			if blades[body] == blade then blades[body] = nil end
-			kit.giveAll({ coal, edge })
+			kit.giveAll({ coal, edge, rim })
 		end,
 	})
 end

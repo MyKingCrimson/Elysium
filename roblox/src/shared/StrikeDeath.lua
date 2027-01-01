@@ -114,7 +114,8 @@ local function wreck(row: any): Model
 	return model
 end
 
-local function shatter(row: any, m: Mark, n: number, at: Vector3?, ends: number?)
+local function shatter(row: any, m: Mark, n: number, at: Vector3?, ends: number?, attacker: Model?)
+	local way: Vector3? = nil
 	local S = row.Shatter
 	local count, big, far = S.Count[n][kit.host.level()], S.Big[n], S.Lift[n]
 	local most = S.Most[kit.host.level()]
@@ -127,6 +128,12 @@ local function shatter(row: any, m: Mark, n: number, at: Vector3?, ends: number?
 		if limb and limb:IsA("BasePart") then table.insert(limbs, limb) end
 	end
 	if #limbs == 0 then return end
+	-- nothing breaks loose between them and the one who strikes: the weapon and the hand that holds it stay in sight
+	local beyond: { BasePart } = {}
+	for _, limb in limbs do
+		if (limb.Position - m.root.Position):Dot(m.away) > -0.5 then table.insert(beyond, limb) end
+	end
+	if #beyond > 0 then limbs = beyond end
 	-- where the blade went in it breaks first
 	if at then table.sort(limbs, function(a: BasePart, b: BasePart): boolean return (a.Position - at).Magnitude < (b.Position - at).Magnitude end) end
 	local span = if at then math.min(#limbs, S.Near) else #limbs
@@ -136,6 +143,7 @@ local function shatter(row: any, m: Mark, n: number, at: Vector3?, ends: number?
 		local half = limb.Size / 2
 		-- on one of its four sides
 		local side = around4[(i + math.floor(i / 4)) % 4 + 1]
+		if limb.CFrame:VectorToWorldSpace(side):Dot(m.away) < -0.3 then side = -side end
 		local off = side * half * 1.02 + Vector3.new(1 - math.abs(side.X), 1, 1 - math.abs(side.Z)) * half * Vector3.new(between({ -0.8, 0.8 }), between({ -0.85, 0.85 }), between({ -0.8, 0.8 }))
 		local wide = between(S.Size) * big
 		local part = plates:take() :: Part
@@ -167,11 +175,18 @@ local function shatter(row: any, m: Mark, n: number, at: Vector3?, ends: number?
 				local gone = ended[p]
 				if u <= 0 or not gone then
 					local turn = p.limb.CFrame.Rotation
-					gone = { at = p.limb.CFrame:PointToWorldSpace(p.off + p.out * lift), turn = turn * p.seat }
+					gone = { at = p.limb.CFrame:PointToWorldSpace(p.off + p.out * lift) + m.away * (S.Behind * lift / far), turn = turn * p.seat }
 					ended[p] = gone
 				end
 				local k = math.max(0, u)
-				local place = gone.at + m.course * (p.far * k ^ 1.7) + (gone.at - m.root.Position) * (0.35 * k)
+				if k > 0 and not way then
+					-- where they run out to: never past the weapon that hangs there between two blows
+					way = m.course
+					local right = UP:Cross(m.away)
+					local aside_ = m.course:Dot(right)
+					if not ends and aside_ * StrikeHeavy.armed(attacker, m.root.Position, right) > 0 then way = unit(m.course - right * (1.6 * aside_) + m.away * 0.5, m.away) end
+				end
+				local place = gone.at + (way or m.course) * (p.far * k ^ 1.7) + (gone.at - m.root.Position) * (0.35 * k)
 				table.insert(parts, p.part)
 				table.insert(frames, CFrame.new(place) * gone.turn * CFrame.Angles(p.spin.X * k, p.spin.Y * k, p.spin.Z * k))
 				-- less and less of it, in jerks, never smoothly
@@ -270,7 +285,9 @@ local function decay(row: any, m: Mark)
 					r.link.beam.Width0, r.link.beam.Width1 = wide * grown, wide * grown
 					r.link.beam.TextureLength = long / R.Picture
 					r.link.beam:SetTextureOffset(r.start)
-					r.link.beam.Transparency = NumberSequence.new(going)
+					-- on the arm they hold out it thins between two blows: behind it is the hand that holds the weapon
+					local front = if m.ends then 0 else row.Bound.Pale * smooth((t - row.Bound.Calm) / 0.25) * smooth(((m.root.Position - middle):Dot(m.away) - 0.3) / 0.5)
+					r.link.beam.Transparency = NumberSequence.new(math.max(going, front))
 				end
 			end
 			if shade then
@@ -380,7 +397,7 @@ StrikeDeath.element = {
 			m.weight = row.Rot.Weight[n]
 			spread(row, m)
 			draw(row, m, info.position, B.Count[n][q], 0.05)
-			shatter(row, m, n, info.position, nil)
+			shatter(row, m, n, info.position, nil, info.attacker)
 			kit.burst(row, { "Shred" }, info.position, m.course, Vector3.zero, 1 + n, 1)
 		end
 	end,

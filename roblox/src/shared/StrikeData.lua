@@ -106,7 +106,6 @@ local StrikeData = {
 		ForceCap = 0, -- [force_cap.png] the front of the weight, seen from the side
 		ForceRing = 0, -- [force_ring.png] the shock that runs out over the ground
 		ForceCrater = 0, -- [force_crater.png] ground that has given way, its cracks
-		ForceBand = 0, -- [force_band.png] the cut: only bent air, tiles along it
 		-- The ash strike, made by roblox/models/strikefx/ash_textures.py (out/heavy). While one is 0 its strikes are plain white.
 		AshInk = 0, -- [ash_ink.png] a strand of colour that leaves a body, white so it takes any colour
 		AshFlake = 0, -- [ash_flake.png] 4x4 flipbook: a burnt flake that curls as it falls
