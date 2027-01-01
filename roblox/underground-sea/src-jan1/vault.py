@@ -104,12 +104,12 @@ def far(f,reg):
                 if reg[cell[i,j]]==g and sum(keep[q] for q in c)>=3: F.append(tuple(at(*q) for q in c))
         for i in np.where(reg[f['lk']]==g)[0]:
             k=f['kind'][i]
-            if k==0 and rng.random()<.45: continue
-            b=f['lb'][i]; n=N[b]; t=np.cross(n,[0,0,1.]) if abs(n[2])<.95 else np.array([1.,0,0]); t/=np.linalg.norm(t); u=np.cross(n,t); p=f['lights'][i]+n*9; r=(8,11,14)[k]*f['size'][i]; c=np.minimum(BG+f['C'][b]*.5+np.array([.50,.78,.76])*(.62,.85,1.)[k],1)
-            if k==0: o=len(VV); VV+=[p+t*r,p+u*r,p-t*r,p-u*r]; CC+=[c]*4; F.append((o,o+1,o+2,o+3)); continue
-            o=len(VV); q_=p+n*5; VV+=[q_+t*r*.6,q_+u*r*.6,q_-t*r*.6,q_-u*r*.6]; CC+=[c]*4; F.append((o,o+1,o+2,o+3)); o=len(VV); R=r*2.3; rim=BG+f['C'][b]*(1-BG); VV.append(p); CC.append(rim+(c-rim)*.38)
-            for w in range(6): VV.append(p-n*7+(t*math.cos(w*1.0472)+u*math.sin(w*1.0472))*R); CC.append(rim)
-            F+=[(o,o+1+w,o+1+(w+1)%6) for w in range(6)]
+            if k==0 and rng.random()<.42: continue
+            b=f['lb'][i]; n=N[b]; t=np.cross(n,[0,0,1.]) if abs(n[2])<.95 else np.array([1.,0,0]); t/=np.linalg.norm(t); u=np.cross(n,t); p=f['lights'][i]+n*9; r=(6,8.5,11.5)[k]*f['size'][i]; c=np.minimum(BG+f['C'][b]*.5+np.array([.50,.78,.76])*(.62,.85,1.)[k],1)
+            m=(5,7,9)[k]; rim=BG+f['C'][b]*(1-BG); w=rng.uniform(0,6.28)+np.arange(m)*2*math.pi/m; ring=t*np.cos(w)[:,None]+u*np.sin(w)[:,None]; o=len(VV); VV.append(p); c=rim+(c-rim)*(.72,.85,1.)[k]; CC.append(c)     # soft: bright in the middle, the rock's own colour at the rim
+            if k==0: VV+=list(p-n*6+ring*r*1.9); CC+=[rim]*m; F+=[(o,o+1+w_,o+1+(w_+1)%m) for w_ in range(m)]; continue
+            VV+=list(p-n*2+ring*r*.95); CC+=[rim*.62+c*.38]*m; VV+=list(p-n*8+ring*r*2.9); CC+=[rim]*m
+            for w_ in range(m): h_=(w_+1)%m; F+=[(o,o+1+w_,o+1+h_),(o+1+w_,o+1+m+w_,o+1+m+h_),(o+1+w_,o+1+m+h_,o+1+h_)]
         for t,q in th:
             if q!=g: continue
             for x,y,z,l,bow,da,ph in t:
