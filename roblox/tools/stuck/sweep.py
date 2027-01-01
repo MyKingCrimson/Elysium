@@ -43,7 +43,7 @@ def tile(d, top, x, z, out, here, EDGE=EDGE):
     b, o = f'{out}/t.bin', f'{out}/t.out'; 
     if os.path.exists(o): os.remove(o)
     collide.cut(d, b, x-EDGE, z-EDGE, x+STEP+EDGE, z+STEP+EDGE, (0, 1e9, 0), terr=top)
-    r = subprocess.run([f'{here}/walk', b, o], capture_output=True, text=True); rows = []
+    r = subprocess.run([f'{here}/walk', b, o]+os.environ.get('PULL', '').split(), capture_output=True, text=True); rows = []
     if not os.path.exists(o) or not os.path.getsize(o): return rows, r.stderr
     x0, z0, nx, nz, a = spots.load(b, o); fl = a['f'] >> 8; kind = a['f'] & 255; stuck = (fl & 1) == 0
     from scipy.spatial import cKDTree
@@ -73,6 +73,7 @@ if __name__ == '__main__':
     key = lambda t: min(np.hypot(loc[:, 0]-(t[0]+.5)*STEP, loc[:, 2]-(t[1]+.5)*STEP))
     T = sorted(G, key=key)
     if len(sys.argv) > 3: a = list(map(float, sys.argv[3:7])); T = [t for t in T if a[0] <= t[0]*STEP <= a[2] and a[1] <= t[1]*STEP <= a[3]]
+    if os.environ.get('ONLY'): T = [t for t in T if f'{t[0]}_{t[1]}' in os.environ['ONLY'].split(',')]
     print(len(T), 'tiles', flush=True)
     for x, z in T:
         f = f'{out}/{x}_{z}.json'

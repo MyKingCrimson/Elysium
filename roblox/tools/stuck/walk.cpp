@@ -1,6 +1,6 @@
 // Where does a body get stuck? Reads the collision world of one region (regions.bin of collide.py), stands a body in every column and looks
 // where it can go in, and from where it can't come out again. Numbers of the body = Parkour's and the movement thread's rules.
-// Build: g++ -O3 -march=native -fopenmp -o walk walk.cpp    Run: ./walk in.bin out.bin [pull]
+// Build: g++ -O3 -march=native -fopenmp -o walk walk.cpp    Run: ./walk in.bin out.bin [pull: 6.4; more than 20 = the climbing of Jan 1]
 #include <cstdio>
 #include <cstdlib>
 #include <cstdint>
@@ -8,12 +8,12 @@
 #include <vector>
 #include <algorithm>
 using namespace std;
-static const float RAD=0.9f, H0=1.6f, TALL=5.0f, STEP=1.25f, CEL=0.5f, VOID_=-1e6f; static float PULL=6.4f; static const int FAR=4;
+static const float RAD=0.9f, H0=1.6f, TALL=5.0f, STEP=1.25f, CEL=0.5f, VOID_=-1e6f; static float PULL=6.4f; static bool CLIMB=false; static const int FAR=4;
 struct Sp{float lo,hi;int id;uint8_t k;}; // k: 0 steep floor, 1 walkable (<=60), 2 flat enough to pull up on (<45), 3 body-only
 struct Node{float y,c;int id;uint8_t k;}; // y feet height, c highest feet height before the head touches
 template<class T> T rd(FILE*f){T v; if(fread(&v,sizeof v,1,f)!=1) exit(2); return v;}
 int main(int n,char**a){
-  if(n>3) PULL=atof(a[3]);
+  if(n>3) PULL=atof(a[3]); CLIMB=PULL>20; // every steep face is climbed, without an end
   FILE*f=fopen(a[1],"rb"); float x0=rd<float>(f),z0=rd<float>(f); int NX=rd<int>(f),NZ=rd<int>(f); size_t NC=(size_t)NX*NZ;
   vector<float> water(NC,VOID_); if(fread(water.data(),4,NC,f)!=NC) return 2;
   vector<vector<Sp>> col(NC);
@@ -60,7 +60,7 @@ int main(int n,char**a){
   auto src=[&](uint32_t i){ float w=water[cn[i]]; return (w>N[i].y+3)? min(w-3,N[i].c):N[i].y; }; // a swimmer starts from the water
   auto wet=[&](uint32_t i){ return water[cn[i]]>N[i].y+3; };
   auto edge=[&](uint32_t A,uint32_t B,int d)->bool{ const Node&p=N[A],&q=N[B]; if(p.k==4) return false; float y=src(A); bool g=firm[A]||wet(A);
-    if(d==1){ float up=q.y-y; float m=max(y,q.y); if(m<=p.c&&m<=q.c){ if(up<=0.05f) return true; if(g&&up<=STEP&&(q.k!=0||up<=0.3f)) return true; } }
+    if(d==1){ float up=q.y-y; float m=max(y,q.y); if(m<=p.c&&m<=q.c){ if(up<=0.05f) return true; if(g&&up<=STEP&&(q.k!=0||up<=0.3f)) return true; if(CLIMB&&g&&up<=3) return true; } }
     if(!g||!firm[B]||q.k<2&&!(q.k==3)) return false; if(q.k==3) return false; float up=q.y-y; if(up<=0.05f||up>PULL||q.y>p.c+1.6f) return false;
     int x=cn[A]%NX,z=cn[A]/NX,X=cn[B]%NX,Z=cn[B]/NX; int sx=(X>x)-(X<x),sz=(Z>z)-(Z<z);
     for(int s=1;s<d;s++){ size_t c=(size_t)(z+sz*s)*NX+x+sx*s; bool ok=false; for(uint32_t j=st[c];j<st[c+1];j++) if(N[j].y<=q.y+0.3f&&N[j].c>=q.y-0.05f) ok=true; if(!ok) return false; }
