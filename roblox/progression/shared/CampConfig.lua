@@ -15,6 +15,7 @@ return {
 	Warm = { studs = 12, more = 1.5 }, -- sitting this near heals so many times as fast
 	Light = 24, -- studs, for the lamp and for who counts as standing in the light
 	Fire = { -- low flames between the logs: under a pot they end at its foot. The engine thins all of it on weak devices, and CookScene by quality level
+		Far = 250, Slack = 15, Look = 1, -- studs from the camera where flames and flicker stop, and only the lamp burns on; seconds between two looks
 		up = 0.42, wide = 1.1, power = 2.4, warm = 0.35, -- studs over the ground; studs across; how strong the lamp is; 0 to 1 from the flame's colour to the hottest
 		Flame = { texture = "rbxasset://textures/particles/fire_main.dds", rate = 24, life = { 0.4, 0.8 }, speed = { 0.9, 1.7 }, spread = 9, turn = 20, size = { { 0, 0.7 }, { 0.3, 0.9 }, { 1, 0.15 } }, clear = { { 0, 0.55 }, { 0.2, 0.15 }, { 0.7, 0.35 }, { 1, 1 } }, glow = 0.85, lit = 0 },
 		Sparks = { texture = "rbxasset://textures/particles/sparkles_main.dds", rate = 5, life = { 1.1, 2.2 }, speed = { 1.4, 2.8 }, spread = 24, turn = 90, size = { { 0, 0.16 }, { 1, 0.05 } }, clear = { { 0, 0 }, { 0.7, 0.2 }, { 1, 1 } }, glow = 1, lit = 0 },

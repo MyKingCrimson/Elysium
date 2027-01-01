@@ -114,34 +114,73 @@ local function remove(x: Instance)
 	end
 end
 ---------------------------------------------------------------------------
--- Every campfire lives: two slow beats on its lamp that never meet. The engine runs them, no frame of ours
+-- Every campfire near you lives: flames, sparks, smoke, and two slow beats on its lamp that never meet (the engine
+-- runs them, no frame of ours). Far away only the lamp burns
 ---------------------------------------------------------------------------
-local beats: { [Instance]: { Tween } } = {}
+type Fire = { lamp: PointLight, shown: number, beats: { Tween } }
+local fires: { [BasePart]: Fire } = {}
+local looking = false
+local function still(f: Fire)
+	for _, t in ipairs(f.beats) do t:Cancel() end
+	f.beats = {}
+	f.lamp.Brightness, f.lamp.Range = FIRE.power, CAMP.Light
+end
+-- level: of the quality, or -1 for a fire too far away
+local function show(core: BasePart, f: Fire, level: number)
+	if f.shown == level then return end
+	f.shown = level
+	for _, name in ipairs({ "Flame", "Sparks", "Smoke" }) do
+		local e = core:FindFirstChild(name) :: ParticleEmitter?
+		if e then
+			e.Enabled = level >= (name == "Smoke" and 2 or 0)
+			e.Rate = FIRE[name].rate * (name == "Smoke" and 1 or FIRE.Share[math.max(level, 0)] or 1)
+		end
+	end
+	still(f)
+	if level < 1 then return end
+	local F = FIRE.Flicker
+	local function beat(seconds: number, goal: { [string]: any })
+		local t = TweenService:Create(f.lamp, TweenInfo.new(seconds, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), goal)
+		t:Play()
+		table.insert(f.beats, t)
+	end
+	beat(F.every, { Brightness = FIRE.power * (1 - F.power) })
+	beat(F.beat, { Range = CAMP.Light * (1 - F.reach) })
+end
+local function tend()
+	local cam = workspace.CurrentCamera
+	if not cam then return end
+	local eye, level = cam.CFrame.Position, QUALITY.GetLevel()
+	for core, f in pairs(fires) do
+		local far = (core.Position - eye).Magnitude
+		-- a little slack, so that nobody at the edge sees it start and stop
+		show(core, f, far <= FIRE.Far + (f.shown >= 0 and FIRE.Slack or 0) and level or -1)
+	end
+end
 local function dies(core: Instance)
-	for _, t in ipairs(beats[core] or {}) do t:Cancel() end
-	beats[core] = nil
+	local f = fires[core :: BasePart]
+	if f then still(f) end
+	fires[core :: BasePart] = nil
 end
 local function lives(core: Instance)
 	local lamp = core:WaitForChild("PointLight", 5) :: PointLight?
-	if not (lamp and core.Parent) or beats[core] then return end
-	local level = QUALITY.GetLevel()
-	for name, n in pairs({ Flame = FIRE.Flame, Sparks = FIRE.Sparks, Smoke = FIRE.Smoke }) do
-		local e = core:FindFirstChild(name) :: ParticleEmitter?
-		if e then e.Rate = n.rate * (name == "Smoke" and (level >= 2 and 1 or 0) or FIRE.Share[level] or 1) end
-	end
-	if level == 0 then return end
-	local F = FIRE.Flicker
-	lamp.Brightness, lamp.Range = FIRE.power, CAMP.Light
-	local function beat(seconds: number, goal: { [string]: any }): Tween
-		local t = TweenService:Create(lamp, TweenInfo.new(seconds, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), goal)
-		t:Play()
-		return t
-	end
-	beats[core] = { beat(F.every, { Brightness = FIRE.power * (1 - F.power) }), beat(F.beat, { Range = CAMP.Light * (1 - F.reach) }) }
+	if not (lamp and core:IsA("BasePart") and core.Parent) or fires[core] then return end
+	fires[core] = { lamp = lamp, shown = -2, beats = {} }
+	tend()
+	if looking then return end
+	looking = true
+	task.spawn(function() -- only while there is a fire anywhere
+		while next(fires) do
+			task.wait(FIRE.Look)
+			tend()
+		end
+		looking = false
+	end)
 end
 function M.watch()
 	CollectionService:GetInstanceAddedSignal("CampFlames"):Connect(lives)
 	CollectionService:GetInstanceRemovedSignal("CampFlames"):Connect(dies)
+	QUALITY.OnChanged(tend)
 	for _, x in ipairs(CollectionService:GetTagged("CampFlames")) do task.spawn(lives, x) end
 	CollectionService:GetInstanceAddedSignal("CookPot"):Connect(add)
 	CollectionService:GetInstanceRemovedSignal("CookPot"):Connect(remove)

@@ -8,7 +8,7 @@ models = sys.argv[2:3] == ['models']
 live, three, out, dish, good, last = sys.argv[1:7] if not models else [sys.argv[1], '', '', 'Meal_stew_Deer', '0', '0']; rest = (['set=x'] if sys.argv[3:4] == ['set'] else []) if models else sys.argv[7:]; end = 'end' in rest
 size = next((x for x in rest if re.fullmatch(r'\d+x\d+', x)), '1600x900'); carved = next((x[4:] for x in rest if x.startswith('set=')), ''); eye = next((x for x in rest if x.startswith('eye=')), '')
 mods = {m: (root / f / (m + '.lua')).read_text() for f, ms in {'shared': ['CookConfig', 'StancePoses', 'CookScene', 'BodyConfig', 'CampConfig'], 'server': ['CookModels', 'CampModels', 'CampSet']}.items() for m in ms}
-mods['QualityService'] = 'return { GetLevel = function() return 3 end }'
+mods['QualityService'] = 'LEVEL = 3 return { GetLevel = function() return LEVEL end, OnChanged = function(f) CHANGED = f end }'
 mods['ElysiumTheme'] = (pathlib.Path(live) / 'ReplicatedStorage.ElysiumTheme.lua').read_text().replace('\r\n', '\n')
 s = (here / 'rbx.luau').read_text() + '\nlocal MODS, CACHE = {}, {}\nscript = setmetatable({}, { __index = function(_, k) return k == "Parent" and { WaitForChild = function(_, n) return { __mod = n } end } or nil end })\nfunction require(x) local m = x.__mod if CACHE[m] == nil then CACHE[m] = MODS[m]() end return CACHE[m] end\n'
 for m, src in mods.items(): s += 'MODS["%s"] = function()\n%s\nend\n' % (m, re.sub(r'^export type', 'type', src.replace('--!strict', ''), flags=re.M))

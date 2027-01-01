@@ -46,3 +46,21 @@ c = body("sit") assert(run(c, 1) < 1e-6 and not moved(c, "RS") and not moved(c, 
 c = body("sit", "ladle") run(c, 2) assert(math.abs(off(c, "RS") - arm) < 0.02 and not moved(c, "RH"), "the arm at the pot, the legs of the clip")
 c:SetAttribute("Hands", "bowl") run(c, 2) assert(moved(c, "LS"), "then the bowl") c:SetAttribute("Hands", nil) c:SetAttribute("Stance", nil) run(c, 2) assert(not moved(c, "LS") and P.low(c) == 0, "up again: nothing stays")
 print("stances: stand-ins, drawn crouch and seat, the cook's arm: fine")
+
+-- every fire: alive near by, only its lamp far away, and the quality counts at once
+local added, removed, WAIT = signal(), signal(), nil
+local flames = camp:FindFirstChild("Flames") flames.Position = Vector3.zero
+local service = game.GetService
+game.GetService = function(g, n) return n == "CollectionService" and { GetTagged = function(_, t) return t == "CampFlames" and { flames } or {} end, GetInstanceAddedSignal = function(_, t) return t == "CampFlames" and added or signal() end, GetInstanceRemovedSignal = function(_, t) return t == "CampFlames" and removed or signal() end } or service(g, n) end
+workspace.CurrentCamera = { CFrame = CFrame.new(0, 5, 20) }
+task = { spawn = function(f, ...) local c = coroutine.create(f) assert(coroutine.resume(c, ...)) if coroutine.status(c) ~= "dead" then WAIT = c end end, wait = function() coroutine.yield() end }
+local function look() if WAIT then assert(coroutine.resume(WAIT)) end end
+require({ __mod = "CookScene" }).watch()
+local lamp, e = flames:FindFirstChild("PointLight"), function(n) return flames:FindFirstChild(n) end
+assert(lamp.beats == 2 and e("Flame").Enabled and e("Smoke").Enabled, "near: alive") look() assert(lamp.beats == 2, "and not started twice")
+workspace.CurrentCamera.CFrame = CFrame.new(0, 5, 260) look() assert(lamp.beats == 2, "the slack") workspace.CurrentCamera.CFrame = CFrame.new(0, 5, 300) look()
+assert(lamp.beats == 0 and not e("Flame").Enabled and not e("Sparks").Enabled and not e("Smoke").Enabled and lamp.Brightness > 0, "far: only the lamp")
+workspace.CurrentCamera.CFrame = CFrame.new(0, 5, 260) look() assert(not e("Flame").Enabled, "not yet") workspace.CurrentCamera.CFrame = CFrame.new(0, 5, 20) look() assert(lamp.beats == 2 and e("Flame").Enabled, "back again")
+local full = e("Flame").Rate LEVEL = 0 CHANGED() assert(lamp.beats == 0 and e("Flame").Enabled and e("Flame").Rate < full and not e("Smoke").Enabled, "graphics turned down: at once") LEVEL = 3 CHANGED() assert(e("Smoke").Enabled and e("Flame").Rate == full and lamp.beats == 2, "and up")
+removed:Fire(flames) assert(lamp.beats == 0, "gone: nothing runs on") look() assert(coroutine.status(WAIT) == "dead", "and nobody looks any more")
+print("fires: near, far, quality, gone: fine")

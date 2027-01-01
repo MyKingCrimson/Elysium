@@ -1024,34 +1024,73 @@ local function remove(x: Instance)
 	end
 end
 ---------------------------------------------------------------------------
--- Every campfire lives: two slow beats on its lamp that never meet. The engine runs them, no frame of ours
+-- Every campfire near you lives: flames, sparks, smoke, and two slow beats on its lamp that never meet (the engine
+-- runs them, no frame of ours). Far away only the lamp burns
 ---------------------------------------------------------------------------
-local beats: { [Instance]: { Tween } } = {}
+type Fire = { lamp: PointLight, shown: number, beats: { Tween } }
+local fires: { [BasePart]: Fire } = {}
+local looking = false
+local function still(f: Fire)
+	for _, t in ipairs(f.beats) do t:Cancel() end
+	f.beats = {}
+	f.lamp.Brightness, f.lamp.Range = FIRE.power, CAMP.Light
+end
+-- level: of the quality, or -1 for a fire too far away
+local function show(core: BasePart, f: Fire, level: number)
+	if f.shown == level then return end
+	f.shown = level
+	for _, name in ipairs({ "Flame", "Sparks", "Smoke" }) do
+		local e = core:FindFirstChild(name) :: ParticleEmitter?
+		if e then
+			e.Enabled = level >= (name == "Smoke" and 2 or 0)
+			e.Rate = FIRE[name].rate * (name == "Smoke" and 1 or FIRE.Share[math.max(level, 0)] or 1)
+		end
+	end
+	still(f)
+	if level < 1 then return end
+	local F = FIRE.Flicker
+	local function beat(seconds: number, goal: { [string]: any })
+		local t = TweenService:Create(f.lamp, TweenInfo.new(seconds, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), goal)
+		t:Play()
+		table.insert(f.beats, t)
+	end
+	beat(F.every, { Brightness = FIRE.power * (1 - F.power) })
+	beat(F.beat, { Range = CAMP.Light * (1 - F.reach) })
+end
+local function tend()
+	local cam = workspace.CurrentCamera
+	if not cam then return end
+	local eye, level = cam.CFrame.Position, QUALITY.GetLevel()
+	for core, f in pairs(fires) do
+		local far = (core.Position - eye).Magnitude
+		-- a little slack, so that nobody at the edge sees it start and stop
+		show(core, f, far <= FIRE.Far + (f.shown >= 0 and FIRE.Slack or 0) and level or -1)
+	end
+end
 local function dies(core: Instance)
-	for _, t in ipairs(beats[core] or {}) do t:Cancel() end
-	beats[core] = nil
+	local f = fires[core :: BasePart]
+	if f then still(f) end
+	fires[core :: BasePart] = nil
 end
 local function lives(core: Instance)
 	local lamp = core:WaitForChild("PointLight", 5) :: PointLight?
-	if not (lamp and core.Parent) or beats[core] then return end
-	local level = QUALITY.GetLevel()
-	for name, n in pairs({ Flame = FIRE.Flame, Sparks = FIRE.Sparks, Smoke = FIRE.Smoke }) do
-		local e = core:FindFirstChild(name) :: ParticleEmitter?
-		if e then e.Rate = n.rate * (name == "Smoke" and (level >= 2 and 1 or 0) or FIRE.Share[level] or 1) end
-	end
-	if level == 0 then return end
-	local F = FIRE.Flicker
-	lamp.Brightness, lamp.Range = FIRE.power, CAMP.Light
-	local function beat(seconds: number, goal: { [string]: any }): Tween
-		local t = TweenService:Create(lamp, TweenInfo.new(seconds, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), goal)
-		t:Play()
-		return t
-	end
-	beats[core] = { beat(F.every, { Brightness = FIRE.power * (1 - F.power) }), beat(F.beat, { Range = CAMP.Light * (1 - F.reach) }) }
+	if not (lamp and core:IsA("BasePart") and core.Parent) or fires[core] then return end
+	fires[core] = { lamp = lamp, shown = -2, beats = {} }
+	tend()
+	if looking then return end
+	looking = true
+	task.spawn(function() -- only while there is a fire anywhere
+		while next(fires) do
+			task.wait(FIRE.Look)
+			tend()
+		end
+		looking = false
+	end)
 end
 function M.watch()
 	CollectionService:GetInstanceAddedSignal("CampFlames"):Connect(lives)
 	CollectionService:GetInstanceRemovedSignal("CampFlames"):Connect(dies)
+	QUALITY.OnChanged(tend)
 	for _, x in ipairs(CollectionService:GetTagged("CampFlames")) do task.spawn(lives, x) end
 	CollectionService:GetInstanceAddedSignal("CookPot"):Connect(add)
 	CollectionService:GetInstanceRemovedSignal("CookPot"):Connect(remove)
@@ -2611,6 +2650,7 @@ return {
 	Warm = { studs = 12, more = 1.5 }, -- sitting this near heals so many times as fast
 	Light = 24, -- studs, for the lamp and for who counts as standing in the light
 	Fire = { -- low flames between the logs: under a pot they end at its foot. The engine thins all of it on weak devices, and CookScene by quality level
+		Far = 250, Slack = 15, Look = 1, -- studs from the camera where flames and flicker stop, and only the lamp burns on; seconds between two looks
 		up = 0.42, wide = 1.1, power = 2.4, warm = 0.35, -- studs over the ground; studs across; how strong the lamp is; 0 to 1 from the flame's colour to the hottest
 		Flame = { texture = "rbxasset://textures/particles/fire_main.dds", rate = 24, life = { 0.4, 0.8 }, speed = { 0.9, 1.7 }, spread = 9, turn = 20, size = { { 0, 0.7 }, { 0.3, 0.9 }, { 1, 0.15 } }, clear = { { 0, 0.55 }, { 0.2, 0.15 }, { 0.7, 0.35 }, { 1, 1 } }, glow = 0.85, lit = 0 },
 		Sparks = { texture = "rbxasset://textures/particles/sparkles_main.dds", rate = 5, life = { 1.1, 2.2 }, speed = { 1.4, 2.8 }, spread = 24, turn = 90, size = { { 0, 0.16 }, { 1, 0.05 } }, clear = { { 0, 0 }, { 0.7, 0.2 }, { 1, 1 } }, glow = 1, lit = 0 },
