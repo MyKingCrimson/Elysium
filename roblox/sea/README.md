@@ -51,18 +51,14 @@ From Brewham looking east about 335 flat pieces are in view: 4,000 triangles. Th
 
 The horizon is the same on every quality level, so nobody sees further by turning the quality down.
 
-## Old water that stays
-
-| | Surface cells |
-|---|---|
-| Sunless Sea | 5.11 million |
-| Rivers, lakes and Vessina's water | 1.13 million |
-| Under Siren's End | 0.02 million |
-
-**Choice for later (needs the user's word):** the Sunless Sea could get the same flat pieces, with today's still look, until its own sea is built. That would take away the last large weight.
+## One water everywhere (Jan 1 2027)
+- The Sunless Sea (81.8 million square studs of engine water), Siren's End's harbour and the plates at the River of Wine's mouth are this sea now. Rivers, lakes and ponds keep the engine's water (about 1.13 million surface cells).
+- Below the continent lie two more bodies of the same water (`Sea.under`, `Sea.core`): no tide, waves of 1.2 studs at most, all south. The same meshes go over to whichever water the camera is in, so nothing is drawn or worked out twice.
+- Counted offline, script time in a slow interpreter: a frame below costs about half of one above (5.1 against 11.0 ms on High, 0.6 against 1.6 on Lowest). In the game these numbers are far smaller; only the ratio counts.
+- The lamps' light on the water is the underground sea's `BelowAir`; the installer lifts it from 0.55 to 1.3 studs so that it lies on the waves.
 
 ## What keeps working
-- **Swimming:** Terrain no longer carries swimmers in the open sea, `SeaSwim` does. Rivers and the Sunless Sea keep the engine's own swimming.
+- **Swimming:** Terrain no longer carries swimmers in the open sea, `SeaSwim` does. Rivers keep the engine's own swimming.
 - **Horses:** `SeaFloat.horse` lifts them, `HorseGait` lets the legs paddle, both through `SeaFloat`.
 - **Rivers and falls:** untouched, still `WaterSystem`. The sea now keeps its full height exactly where each river meets it. Before this check the sea would have sunk away up to 27 studs beside two mouths.
 - **Edge of the Sunless Sea:** the tide fades out before it. Before this check there would have been a wall of water up to 14 studs high.

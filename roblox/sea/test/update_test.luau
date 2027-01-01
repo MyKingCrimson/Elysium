@@ -107,6 +107,8 @@ return function(files: { [string]: string }, update: () -> any, undo: () -> any,
 		elseif string.find(key, "BelowClient") then
 			assert(not string.find(after[key], "WaterColor", 1, true) and not string.find(after[key], "waters", 1, true) and not string.find(after[key], "`floor", 1, true), "old water in BelowClient")
 			assert(string.find(after[key], "`lid", 1, true) and string.find(after[key], "hide(terrain", 1, true), "too much taken out of BelowClient")
+		elseif string.find(key, "BelowAir") then
+			assert(string.find(after[key], "sea + 1.3, lamp.Z", 1, true), "lamp light still lies in the waves")
 		elseif not string.find(key, "%.Sea") then assert(after[key] == text, key .. " is not the sea's") end
 	end
 	assert(#tree.ReplicatedStorage:FindFirstChild("CoastLandmarks"):GetDescendants() == 3, "landmarks")

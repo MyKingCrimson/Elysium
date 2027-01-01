@@ -370,11 +370,12 @@ Standing rule from the owner: every item, craftable, horse, mount, NPC, pet and 
 
 ## Sea: tides, waves, swimming, finds on the bared reef
 
-Not in the game yet: run `roblox/sea/install/install_sea.lua` on a copy first. Once it is in, `Sea` owns all open sea. `WaterSystem` keeps rivers, waterfalls, wading there, and the Sunless Sea, which is reserved: no tide, waves only south, built later. Never add a second source of sea height.
+Not in the game yet: run `roblox/sea/install/install_sea.lua` on a copy first. Once it is in, `Sea` owns all open sea. `WaterSystem` keeps rivers, waterfalls and wading there. The Sunless Sea is this sea too since Jan 1 2027 (`SeaConfig.SunlessOurs`): no tide, waves only south; its great whirlpool stays shut until `SeaConfig.WhirlOpen`. Never add a second source of sea height.
 
 | Service | Owner | Public API | Events | Config |
 | --- | --- | --- | --- | --- |
 | Sea (pure function, both sides) | `sea/src/shared/Sea.lua` (ReplicatedStorage.Sea) | `height(x,z,t)`, `sample` (height, normal, velocity), `level`, `depth`, `current`, `bed`, `shore` (studs offshore, negative on land), `region`, `deepness`, `nextGreat(x,z,t)` (seconds to the next great wave there, its strength), `covers(x,z)`, `tide(t)`; `place`, `surface`, `mercy` for the drawn water | none | `SeaConfig` |
+| SeaWater | `sea/src/shared/SeaWater.lua` | one body of water: `build({ id, base, bottom, field, whirl, tide }) -> Water`. `Sea` is the open sea (level 0), `Sea.under` the sea below the continent (-3,000), `Sea.core` the core's ring (-6,400), all with the same functions and world heights; `Sea.at(y)` picks by height, `Sea.all` lists them. No tide below, calm, all south. Something that can be below asks `Sea.at(y)` once, never `Sea` itself | none | `SeaConfig.Below`, regions `under`, `core`; colours `Theme.Sea.under/core/Below` |
 | SeaClock | `sea/src/shared/SeaClock.lua` | `start()`, `now()`, `tide()`. Always pass `now()` as t | `Changed` | WorldTime's and the weather's attributes |
 | SeaFloat | `sea/src/shared/SeaFloat.lua` | `drowned(p)`, `wet(p)`, `surface(x,z,ground)`, `horse(human, root)`: what older scripts ask now that the open sea is no Terrain water | none | `SeaConfig.Swim.Horse` |
 | SeaWhirl | `sea/src/shared/SeaWhirl.lua` | the great whirlpool, pure numbers: `shape(w,x,z,t)` (rise, white water, arm), `ridge(...)` (the long waves along the arms), `flow(...)` (picture coordinates that run with the water), `current(...)`, `arm(...)`. Ships ask `Sea.whirl(x,z,t)` (studs from the middle or nil, arm 0..1, the way the water runs). Off while `SeaConfig.SunlessOurs` is false | none | `SeaConfig.Whirls` |
@@ -398,5 +399,7 @@ Not in the game yet: run `roblox/sea/install/install_sea.lua` on a copy first. O
 - PvP: 45 s before the flood `SeaTurns` is set, players on the reef get a toast. The flood's edge moves at most 3.3 studs/s, a player walks 16.
 - F2 admin menu, Tools tab: tide, every find, every beach, disturbances (`handlers.Sea`, `ServerStorage.SeaAdmin`). `SeaCoral` and `SeaPearl` are in Items.
 - Install: `python3 roblox/sea/install/build.py <folder with live scripts>` checks the lines it hangs on to and writes `install_sea.lua` and `undo_sea.lua`.
+- Playtest file, which has an older sea: `update_sea_playtest.lua` / `undo_sea_playtest.lua` (third argument of build.py = folder with that file's scripts), after the diving installer.
+- `SeaService.disturb/beast` records and each `ShipClient.Wakes` entry: `water` or `y` say which water; without it the open sea.
 - Offline tests: `sh roblox/sea/test/run.sh <luau>`, `sh roblox/sea/test/install_test.sh <luau> <folder with live scripts>`.
 - Needs ground: six tidal beaches (`SeaConfig.Beaches`), baked by `sea/tools/make_sea_field.py`.

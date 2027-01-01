@@ -133,6 +133,8 @@ end
 		end
 	end
 """, ""),
+    # the lamps' broken light lay half a stud over flat water; our calm waves reach 1.2
+    ("ReplicatedStorage", "BelowAir", "sea + 0.55", "sea + 1.3"),
 ]
 # flat plates of older waters that lay on the sea: the mouth of the River of Wine, and the far ring of the core's hall
 PLATES = ["NLA_Water20_1_7", "NLA_Water21_0_8", "NLA_Water21_1_9", "NLA_Water21_2_12", "NLA_Water22_0_10", "NLA_Water22_1_11", "NLA_Water22_2_13", "FarWater"]

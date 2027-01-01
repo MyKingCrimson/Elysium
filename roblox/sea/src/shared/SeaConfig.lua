@@ -81,7 +81,7 @@ Config.Regions = {
 	{
 		id = "under", name = "The Sea Below", range = 0, breaker = 0, great = 0, drift = { 0, 2 },
 		seeds = {}, waves = {
-			{ L = 170, A = 0.4, dir = 90, Q = 0.4 }, { L = 74, A = 0.22, dir = 96, Q = 0.4 }, { L = 37, A = 0.1, dir = 83, Q = 0.4 },
+			{ L = 170, A = 0.6, dir = 90, Q = 0.4 }, { L = 74, A = 0.4, dir = 96, Q = 0.4 }, { L = 37, A = 0.24, dir = 83, Q = 0.4 },
 		},
 	},
 	{

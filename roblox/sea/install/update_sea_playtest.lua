@@ -85,7 +85,7 @@ Config.Regions = {
 	{
 		id = "under", name = "The Sea Below", range = 0, breaker = 0, great = 0, drift = { 0, 2 },
 		seeds = {}, waves = {
-			{ L = 170, A = 0.4, dir = 90, Q = 0.4 }, { L = 74, A = 0.22, dir = 96, Q = 0.4 }, { L = 37, A = 0.1, dir = 83, Q = 0.4 },
+			{ L = 170, A = 0.6, dir = 90, Q = 0.4 }, { L = 74, A = 0.4, dir = 96, Q = 0.4 }, { L = 37, A = 0.24, dir = 83, Q = 0.4 },
 		},
 	},
 	{
@@ -8125,13 +8125,13 @@ local PATCHES = {
 { place = "ReplicatedStorage", name = "ElysiumTheme", find = [=[
 	foam = UI.Strike.SeaFoam, sand =]=], put = [=[
 	-- the seas under the ground are black, never brown or red: that would read as blood
-	under = { deep = hex("#0E1D24"), mid = hex("#182C34"), shallow = hex("#2A454C"), glow = hex("#35555D") },
+	under = { deep = hex("#122833"), mid = hex("#203C48"), shallow = hex("#365A63"), glow = hex("#44707A") },
 	core = { deep = hex("#060709"), mid = hex("#0C0E11"), shallow = hex("#181C20"), glow = hex("#20262A") },
 	foam = UI.Strike.SeaFoam, sand =]=] },
 { place = "ReplicatedStorage", name = "ElysiumTheme", find = [=[
 	Under = { Tint]=], put = [=[
 	Below = { -- what that water mirrors (low towards the light, low away from it, overhead), its foam, and the shallows over its stones
-		under = { toward = hex("#1C323B"), away = hex("#101F26"), high = hex("#0A1318"), foam = hex("#5E7C82"), sand = hex("#22363B") },
+		under = { toward = hex("#4A7480"), away = hex("#14262E"), high = hex("#0A1318"), foam = hex("#5E7C82"), sand = hex("#22363B") },
 		core = { toward = hex("#15181B"), away = hex("#0B0D0F"), high = hex("#050607"), foam = hex("#3A4145"), sand = hex("#14181B") },
 	},
 	Under = { Tint]=] },
@@ -8172,6 +8172,9 @@ look() end]=] },
 	end
 ]=], put = [=[
 ]=] },
+{ place = "ReplicatedStorage", name = "BelowAir", find = [=[
+sea + 0.55]=], put = [=[
+sea + 1.3]=] },
 }
 local PLATES = { "NLA_Water20_1_7", "NLA_Water21_0_8", "NLA_Water21_1_9", "NLA_Water21_2_12", "NLA_Water22_0_10", "NLA_Water22_1_11", "NLA_Water22_2_13", "FarWater" }
 local OLD_WATER = {

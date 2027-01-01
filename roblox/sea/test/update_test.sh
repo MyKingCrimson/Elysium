@@ -13,7 +13,7 @@ out = ["--!nocheck", "local env: any = {}", "local real = require", "local game,
 for f in sorted(os.listdir(live)):
     place, name = f[:-4].rsplit(".", 1)
     place = place.replace("StarterPlayer.StarterPlayerScripts", "StarterPlayerScripts")
-    if place in ("ReplicatedStorage", "ServerScriptService", "StarterPlayerScripts") and name.isalnum() and (name.startswith("Sea") or name in ("WaterSystem", "ElysiumTheme", "AdminServer", "BelowClient")):
+    if place in ("ReplicatedStorage", "ServerScriptService", "StarterPlayerScripts") and name.isalnum() and (name.startswith("Sea") or name in ("WaterSystem", "ElysiumTheme", "AdminServer", "BelowClient", "BelowAir")):
         out.append(f'["{place}.{name}"] = {build.quote(build.read(live, f))},')
 out.append("}")
 for n, file in (("update", "update_sea_playtest.lua"), ("undo", "undo_sea_playtest.lua")):
