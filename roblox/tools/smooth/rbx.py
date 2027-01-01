@@ -111,6 +111,11 @@ class Place:
                 k, = struct.unpack_from('<I', d, off); off += 4
                 out.append(np.frombuffer(d, '<f4', 3*k, off).reshape(k, 3)); off += 12*k
             return out
+        if t == 0x22: # Content: where each comes from (0 nothing, 1 an address, 2 an object), then the addresses of those that have one
+            kind = _i32(d, off, n); off += 4*n; k, = struct.unpack_from('<I', d, off); off += 4; uri = []
+            for _ in range(k):
+                s, off = _str(d, off); uri.append(s.decode('utf-8', 'replace'))
+            it = iter(uri); return [next(it) if v == 1 else '' for v in kind]
         if t == 0x17: return np.frombuffer(d, '<f4', 2*n, off).reshape(n, 2)
         return None
 
