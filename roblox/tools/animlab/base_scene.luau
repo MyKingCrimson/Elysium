@@ -19,6 +19,23 @@ elseif what:sub(1, 6) == "crouch" then
 	b.low = how
 	local v = what == "crouchwalk" and Vector3.new(0, 0, -8) or what == "crouchleft" and Vector3.new(-8, 0, 0) or what == "crouchback" and Vector3.new(0, 0, 8) or Vector3.zero
 	run(90, v) run(tonumber(ARGS[3] or "40"), v, true)
+elseif what == "start" or what == "stop" or what == "turn" or what == "leap" then
+	-- the change itself, at the game's own pace of speeding up (190 studs/s per s)
+	b.stance = "Idle"
+	local v = what == "stop" and Vector3.new(0, 0, -25) or what == "turn" and Vector3.new(0, 0, -16) or Vector3.zero
+	b.sprinting = what == "stop"
+	run(100, v) table.insert(frames, b:record())
+	local to = what == "start" and Vector3.new(0, 0, -16) or what == "turn" and Vector3.new(0, 0, 16) or Vector3.zero
+	if what == "leap" then b.grounded, b.vy = false, 50 end
+	for _ = 1, tonumber(ARGS[3] or "60") do
+		local d = to - v
+		v = d.Magnitude <= 190 * DT and to or v + d.Unit * 190 * DT
+		if not b.grounded then
+			b.vy -= 196.2 * DT
+			if b.pos.Y <= 3 and b.vy < 0 then b.pos = Vector3.new(b.pos.X, 3, b.pos.Z) b.grounded, b.vy = true, nil end
+		end
+		b:step(DT, v) table.insert(frames, b:record())
+	end
 elseif what == "run" or what == "sprint" then
 	b.stance, b.sprinting = "Idle", what == "sprint"
 	local v = Vector3.new(0, 0, what == "sprint" and -25 or -16) run(90, v) run(tonumber(ARGS[3] or "40"), v, true)

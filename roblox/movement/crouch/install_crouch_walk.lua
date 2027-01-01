@@ -10,7 +10,101 @@ table.insert(PATCHES, { path = "ReplicatedStorage.AnimConfig", hunks = {
 { [=[
 	ArmBack = 22,]=], [=[
 	Crouch = { stride = 0.9, side = 0.85, lift = 0.16, toe = 0.6, bob = 0.3, roll = 0.3, sway = 0.5, open = 72, wide = 0.12, round = 0.3, TurnRate = 14, Knee = 0.5, Ankle = 45 }, -- walking with the hips at knee height: multipliers on the gait; lift, wide (feet apart) and round (how far a foot swings out past the knee) in studs, open in degrees
-	ArmBack = 22,]=] }
+	-- follow-through (Locomotion, carryOn): { the most speed a joint may gain in a second (degrees/s per s), its spring's rate }; Lively: how much more at a full run
+	Follow = { Damp = 0.62, Most = 90, Lively = 2,
+		R = { 7000, 26 }, W = { 3500, 20 }, N = { 2500, 14 }, RS = { 4000, 17 }, LS = { 4000, 17 }, RE = { 2600, 14 }, LE = { 2600, 14 }, RW = { 2600, 12 }, LW = { 2600, 12 } },
+	-- momentum after a start, stop, turn or landing: spring rates of chest, arms, head; degrees of each per degree of lean it runs behind; Land: lean a landing counts as
+	Late = { Rate = { 15, 13, 11 }, Damp = 0.5, Chest = 0.35, Arm = 1, Fore = 1.2, Head = 0.4, Armed = 0.3, Land = 14 },
+	ArmBack = 22,]=] },
+{ [=[
+every = { 7, 13 } }]=], [=[
+every = { 7, 13 }, ring = { chest = 1.1, head = 0.9, arm = 1.6 } }]=] },
+{ [=[
+		DipRate = 16,]=], [=[
+		DipSoft = 45, DipRate = 16,]=] }
+} })
+table.insert(PATCHES, { path = "ReplicatedStorage.Footwork", hunks = {
+{ [=[
+	shiftX: number, shiftZ: number, shiftVX: number, shiftVZ: number, -- world, studs the hips trail the body
+	dip: number, dipV: number, -- studs the knees give
+	hip: number, hipV: number, chest: number, chestV: number, -- headings (world, radians)
+	lastVX: number, lastVZ: number, lastAX: number, lastAZ: number, lastRootY: number?, stairs: number, primed: boolean, speed0: number,
+}
+]=], [=[
+	shiftX: number, shiftZ: number, shiftVX: number, shiftVZ: number, -- world, studs the hips trail the body
+	dip: number, dipV: number, push: number, -- studs the knees give
+	hip: number, hipV: number, chest: number, chestV: number, -- headings (world, radians)
+	lastVX: number, lastVZ: number, lastAX: number, lastAZ: number, lastRootY: number?, stairs: number, primed: boolean, speed0: number, push: number, stood: boolean,
+	come: { [number]: { number } }?, -- where the feet were seen in the air, for the landing: right, back (studs from the body), up, heel (degrees)
+}
+]=] },
+{ [=[
+		leanX = 0, leanZ = 0, leanVX = 0, leanVZ = 0, shiftX = 0, shiftZ = 0, shiftVX = 0, shiftVZ = 0,
+		dip = 0, dipV = 0, hip = 0, hipV = 0, chest = 0, chestV = 0,
+		lastVX = 0, lastVZ = 0, lastAX = 0, lastAZ = 0, lastRootY = nil, stairs = 0, primed = false, speed0 = 0 }
+end
+]=], [=[
+		leanX = 0, leanZ = 0, leanVX = 0, leanVZ = 0, shiftX = 0, shiftZ = 0, shiftVX = 0, shiftVZ = 0,
+		dip = 0, dipV = 0, push = 0, hip = 0, hipV = 0, chest = 0, chestV = 0,
+		lastVX = 0, lastVZ = 0, lastAX = 0, lastAZ = 0, lastRootY = nil, stairs = 0, stood = false, primed = false, speed0 = 0 }
+end
+]=] },
+{ [=[
+function Footwork.touch(s: State, impact: number, moving: number)
+	s.dipV += math.min(impact, WC.DipMost) * WC.DipKick * (1 - WC.DipMoving * moving)
+end
+]=], [=[
+function Footwork.touch(s: State, impact: number, moving: number)
+	s.push += math.min(impact, WC.DipMost) * WC.DipKick * (1 - WC.DipMoving * moving)
+end
+]=] },
+{ [=[
+		s.shiftZ += s.shiftVZ * h
+		s.dipV -= (dw * dw * s.dip + 2 * dz * dw * s.dipV) * h
+]=], [=[
+		s.shiftZ += s.shiftVZ * h
+		local part = s.push * (1 - math.exp(-WC.DipSoft * h)) -- the ground takes a few hundredths of a second to push back, not one frame
+		s.push -= part
+		s.dipV += part
+		s.dipV -= (dw * dw * s.dip + 2 * dz * dw * s.dipV) * h
+]=] },
+{ [=[
+	local last = s.lastRootY
+	if last and f.grounded and not f.dashing then
+		local hop = f.y - last
+]=], [=[
+	local last = s.lastRootY
+	if last and f.grounded and s.stood and not f.dashing then -- (coming out of the air is a landing, no step)
+		local hop = f.y - last
+]=] },
+{ [=[
+	end
+	s.lastRootY = f.y
+	s.stairs *= math.exp(-WC.StairRate * dt)
+]=], [=[
+	end
+	s.lastRootY, s.stood = f.y, f.grounded
+	s.stairs *= math.exp(-WC.StairRate * dt)
+]=] },
+{ [=[
+			ft.x, ft.z = if gait then gx else hx, if gait then gz else hz
+			ft.up, ft.toe, ft.step, ft.due, ft.yaw = 0, 0, -1, 0, if gait then f.point else f.face
+			ft.down = if gait then w.u < g.duty else true
+]=], [=[
+			ft.x, ft.z = if gait then gx else hx, if gait then gz else hz
+			local a = if s.come then s.come[ft.side] else nil
+			if a and not gait then
+				ft.x = math.clamp(f.x + f.rx * a[1] + f.bx * a[2], hx - 0.4 * sc, hx + 0.4 * sc)
+				ft.z = math.clamp(f.z + f.rz * a[1] + f.bz * a[2], hz - 0.4 * sc, hz + 0.4 * sc)
+			elseif a then -- out of the air: the stride begins with the foot where it is seen, not where it ought to be
+				ft.ox = math.clamp(f.x + f.rx * a[1] + f.bx * a[2] - gx, -FC.Slack * sc, FC.Slack * sc)
+				ft.oz = math.clamp(f.z + f.rz * a[1] + f.bz * a[2] - gz, -FC.Slack * sc, FC.Slack * sc)
+				ft.x, ft.z = gx + ft.ox, gz + ft.oz
+				ft.ou, ft.ot = math.clamp(a[3], 0, 0.8) - w.up, a[4] - w.toe
+			end
+			ft.up, ft.toe, ft.step, ft.due, ft.yaw = if a then math.clamp(a[3], 0, 0.8) else 0, if a then a[4] else 0, -1, 0, if gait then f.point else f.face
+			ft.down = if gait then w.u < g.duty else true
+]=] }
 } })
 table.insert(PATCHES, { path = "ReplicatedStorage.Locomotion", hunks = {
 { [=[
@@ -18,6 +112,7 @@ table.insert(PATCHES, { path = "ReplicatedStorage.Locomotion", hunks = {
 		gait = { phase = 0, duty = 0.5, swing = 0.2, alongX = 0, alongZ = -1, contact = 1, front = 0.5,
 ]=], [=[
 		frame = { x = 0, y = 0, z = 0, yaw = 0, point = 0, face = 0, scale = 1, rx = 1, rz = 0, bx = 0, bz = 1, vx = 0, vz = 0, speed = 0, grounded = true, dashing = false, aim = 0, own = 1 },
+		yield = {}, -- follow-through of each joint (carryOn)
 		kneeOut = {}, -- how far each leg is turned out of the hip in a crouch (radians)
 		gait = { phase = 0, duty = 0.5, swing = 0.2, alongX = 0, alongZ = -1, contact = 1, front = 0.5,
 ]=] },
@@ -121,14 +216,16 @@ local function plant(pose, side, x, z, up, toe, pel, px, py, pz, w, turn, weight
 		p[1] = p[1] * v + (i == 1 and hx or i == 2 and k or ax) * w
 		p[2] = p[2] * v + (i == 3 and ay or 0) * w
 		p[3] = p[3] * v + (i == 1 and hz or i == 3 and az or 0) * w
-	end
-end
-
 ]=], [=[
 		p[1] = p[1] * v + (i == 1 and hx or i == 2 and k or ax) * w
 		p[2] = p[2] * v + (i == 3 and ay or i == 1 and hipY or 0) * w
 		p[3] = p[3] * v + (i == 1 and hz or i == 3 and az or 0) * w
-	end
+]=] },
+{ [=[
+end
+
+-- Small things a body does when nothing happens, one at a time, seconds apart. Each adds
+]=], [=[
 end
 
 -- leans a joint forward or back after the turn it already has
@@ -140,6 +237,42 @@ local function pitch(pose, key, deg)
 	v[1], v[2], v[3] = math.deg(math.atan2(-bk.Y, bk.Z)), math.deg(math.asin(math.clamp(bk.X, -1, 1))), math.deg(math.atan2(-up.X, rt.X))
 end
 
+-- Follow-through. A stop, a turn or a landing changes what a joint should do within one frame, and a joint that simply obeys
+-- looks like a switch. Each joint may gain or lose only so much speed per frame; what is too much goes into an offset that a
+-- spring takes back, a looser one the further out the joint is: the chest answers first, then the arm, the forearm, the hand
+-- and the head, and they swing a little past and settle. Even motion passes through untouched, so nothing lags behind a stride.
+local function carryOn(st, pose, dt, keys, share, lively)
+	local FL = LC.Follow
+	local h = math.clamp(dt, 1 / 240, 1 / 20)
+	for _, key in ipairs(keys) do
+		local v, c, m = pose[key], FL[key], st.yield[key]
+		if not v then v = { 0, 0, 0 } pose[key] = v end
+		if not m then m = { v[1], v[2], v[3], 0, 0, 0, 0, 0, 0, 0, 0, 0 } st.yield[key] = m end -- last angle, its speed, offset, the offset's speed
+		local most = c[1] * (1 + FL.Lively * lively) * h
+		for i = 1, 3 do
+			local x = v[i]
+			local speed = (x - m[i]) / h
+			local gain = speed - m[i + 3]
+			m[i], m[i + 3] = x, speed
+			if share > 0 then m[i + 9] -= (gain - math.clamp(gain, -most, most)) * share end
+			-- solved in two halves so it is as steady at 30 frames as at 144
+			for _ = 1, 2 do
+				m[i + 9] -= (c[2] * c[2] * m[i + 6] + 2 * FL.Damp * c[2] * m[i + 9]) * h / 2
+				m[i + 6] += m[i + 9] * h / 2
+			end
+			if share <= 0 then
+				m[i + 6] *= math.exp(-30 * h)
+				m[i + 9] *= math.exp(-30 * h)
+			end
+			m[i + 6] = math.clamp(m[i + 6], -FL.Most, FL.Most)
+			v[i] = x + m[i + 6]
+		end
+	end
+end
+local ZERO3 = { 0, 0, 0 }
+local HIPS, UPPER_BODY = { "R" }, { "W", "RS", "LS", "RE", "LE", "RW", "LW", "N" }
+
+-- Small things a body does when nothing happens, one at a time, seconds apart. Each adds
 ]=] },
 { [=[
 		g.lift += 0.62 * wade.lift * math.clamp(st.speed / 4, 0, 1)
@@ -150,7 +283,7 @@ end
 		g.lift += 0.62 * wade.lift * math.clamp(st.speed / 4, 0, 1)
 	end
 	-- crouched (opts.low 0..1): the hips stay down, so the steps are low and level and the feet go round the knees, not under them
-	local low, CR = full_.low or 0, LC.Crouch
+	local low, CR = math.clamp(full_.low or 0, 0, 1), LC.Crouch
 	if low > 0 then
 		short *= lerp(1, lerp(CR.stride, CR.side, sa * sa), low)
 		g.lift, g.toe, g.strike = lerp(g.lift, CR.lift, low), g.toe * lerp(1, CR.toe, low), g.strike * (1 - low)
@@ -170,6 +303,32 @@ end
 	st.open = approach(st.open or 0, open, 12, dt)
 ]=] },
 { [=[
+	add(pose, "N", 0, 0, 1.4 * shift, idle)
+	local glance = math.sin(tm * 0.37) * 0.6 + math.sin(tm * 0.13 + 2.1) * 0.4
+]=], [=[
+	add(pose, "N", 0, 0, 1.4 * shift, idle)
+	-- a living body never stands quite still: its weight goes round over the feet, the arms hang in slow rings of their own, the eyes wander
+	-- (rings, because something on a ring has no turning point where it stops)
+	local RING = ID.ring
+	add(pose, "W", RING.chest * math.cos(tm * 1.07), 0, RING.chest * math.sin(tm * 1.07), idle)
+	add(pose, "N", RING.head * math.sin(tm * 0.83), 0, RING.head * math.cos(tm * 0.83), idle)
+	add(pose, "RS", RING.arm * math.sin(tm * 0.91), 0, RING.arm * math.cos(tm * 0.91), idle * rArm)
+	add(pose, "LS", RING.arm * math.cos(tm * 1.19), 0, RING.arm * math.sin(tm * 1.19), idle * lArm)
+	local glance = math.sin(tm * 0.37) * 0.6 + math.sin(tm * 0.13 + 2.1) * 0.4
+]=] },
+{ [=[
+	addPose(pose, LAND_HARD, lh)
+	add(pose, "R", -16 * dip, 0, 0, 1)
+	add(pose, "W", -12 * dip - 0.5 * math.clamp(fw.dipV, -8, 8), 0, 0, 1)
+	add(pose, "RS", 14 * dip, 0, 26 * dip, armed == "none" and 1 or 0.25)
+]=], [=[
+	addPose(pose, LAND_HARD, lh)
+	st.fold = approach(st.fold or 0, dip, 15, dt) -- the knees first, then the back
+	add(pose, "R", -8 * dip - 8 * st.fold, 0, 0, 1)
+	add(pose, "W", -12 * st.fold - 0.5 * math.clamp(fw.dipV, -8, 8), 0, 0, 1)
+	add(pose, "RS", 14 * dip, 0, 26 * dip, armed == "none" and 1 or 0.25)
+]=] },
+{ [=[
 	end
 
 	sink += dip + 0.55 * lh
@@ -177,6 +336,9 @@ end
 ]=], [=[
 	end
 
+	-- (a dash, a vault or a clip that owns the body has its own timing)
+	local mine = full < 0.02 and st.dashT <= 0 and not pk and (st.pkW or 0) <= 0 and (1 - quiet) or 0
+	carryOn(st, pose, dt, HIPS, mine, run)
 	local neckR, neckW = pose.R, pose.W -- what the neck answers to
 	if low > 0 and full_.baseR then
 		-- hips turned to the side must not carry the stance's forward lean with them, or the body tips over its shoulder: the waist leans instead
@@ -188,6 +350,16 @@ end
 	end
 	sink += dip + 0.55 * lh
 	if full_.skirt then sink *= L.Skirt.Sink end -- legs that may not bend cannot let the hips down
+]=] },
+{ [=[
+	-- feet on the ground: solved from where they stand -------------------------------
+	local own = (1 - full) * (spots and 1 or 1 - (st.dashKind and dw or 0)) * (1 - smooth(a * 1.3))
+	if rising then own = math.max(own, smooth((1 - full) * 2.2)) end -- the feet find the ground before the body is all the way up
+]=], [=[
+	-- feet on the ground: solved from where they stand -------------------------------
+	if grounded and (a < 0.03 or full > 0.5) then fw.come = nil end
+	local own = (1 - full) * (spots and 1 or 1 - (st.dashKind and dw or 0)) * (if grounded and fw.come then 1 else 1 - smooth(a * 1.3)) -- (landing, the feet go on from where the air left them)
+	if rising then own = math.max(own, smooth((1 - full) * 2.2)) end -- the feet find the ground before the body is all the way up
 ]=] },
 { [=[
 			if deck then half += deck.wide * 0.7 * sg end
@@ -207,13 +379,73 @@ end
 			if deck then pose[side .. "A"][3] += math.deg(math.atan(deck.sideR)) * own * (1 - math.clamp(ft.up * 2, 0, 1)) end -- the sole lies on the slanting plank
 ]=] },
 { [=[
+	end
 	-- head stabilisation: the neck takes back a share of what the body below it does
 	local r, wst = pose.R, pose.W
 	-- angles are wrapped first: a whole turn (roll, flip) ends at 360, which is no lean at all,
 ]=], [=[
+	end
+	if not grounded then
+		-- where the feet are seen, for the stride they will land in
+		local come = fw.come or { [1] = { 0, 0, 0, 0 }, [-1] = { 0, 0, 0, 0 } }
+		fw.come = come
+		local r, br = pose.R, full_.baseR
+		local pel = CFrame.new(swayX, -(drop + (full_.sink or 0)) / scale, swayZ) * CFrame.Angles(math.rad(r[1]), math.rad(r[2] + (full_.baseYaw or 0)), math.rad(r[3]))
+		if br then pel *= CFrame.Angles(math.rad(br[1]), math.rad(br[2]), math.rad(br[3])) end
+		for sg = 1, -1, -2 do
+			local side = sg > 0 and "R" or "L"
+			local h, k, an = pose[side .. "H"] or ZERO3, pose[side .. "K"] or ZERO3, pose[side .. "A"] or ZERO3
+			local ankle = pel * CFrame.new(LEG.HipX * sg, 0, 0) * CFrame.Angles(math.rad(h[1]), math.rad(h[2]), math.rad(h[3])) * CFrame.new(0, -LEG.Thigh, 0)
+				* CFrame.Angles(math.rad(k[1]), 0, 0) * CFrame.new(0, -LEG.Shin, 0)
+			local foot = ankle * CFrame.Angles(math.rad(an[1]), math.rad(an[2]), math.rad(an[3]))
+			local q, p_ = come[sg], ankle.Position
+			local toe = math.clamp(-math.deg(math.asin(math.clamp(foot.LookVector.Y, -1, 1))), -40, 60)
+			local da, du = rolled(toe)
+			q[1], q[2], q[3], q[4] = p_.X, p_.Z + da, p_.Y + STAND - du, toe
+		end
+	end
 	-- head stabilisation: the neck takes back a share of what the body below it does
 	local r, wst = neckR or pose.R, neckW or pose.W
 	-- angles are wrapped first: a whole turn (roll, flip) ends at 360, which is no lean at all,
+]=] },
+{ [=[
+	add(pose, "N", -(rx + wst[1]) * hs, math.clamp(-(ry + wst[2]) * (hs + 0.1), -70, 70) + headLook, -(rz + wst[3]) * hs * 0.85, 1)
+
+	weightsOut.move = math.max(move, dw)
+]=], [=[
+	add(pose, "N", -(rx + wst[1]) * hs, math.clamp(-(ry + wst[2]) * (hs + 0.1), -70, 70) + headLook, -(rz + wst[3]) * hs * 0.85, 1)
+
+	-- momentum runs up the body: the chest swings after the hips, the arms after the chest, the head last, and each
+	-- swings a little past before it rests (after a start, a stop, a turn and a landing; nothing of it while the pace holds)
+	do
+		local LT, lt = LC.Late, st.late
+		local nowF, nowR = pushF + LT.Land * dip, pushR
+		if not lt then lt = { nowF, nowF, nowF, 0, 0, 0, nowR, nowR, nowR, 0, 0, 0 } st.late = lt end
+		for _ = 1, 2 do
+			local h = math.clamp(dt, 1 / 240, 1 / 20) / 2
+			for o = 0, 6, 6 do
+				local to = o == 0 and nowF or nowR
+				for i = 1, 3 do
+					local rate = LT.Rate[i]
+					lt[o + i + 3] += (rate * rate * (to - lt[o + i]) - 2 * LT.Damp * rate * lt[o + i + 3]) * h
+					lt[o + i] += lt[o + i + 3] * h
+					to = lt[o + i]
+				end
+			end
+		end
+		local hand = (armed == "none" and 1 or LT.Armed) * mine
+		add(pose, "W", -(lt[1] - nowF) * LT.Chest, 0, -(lt[7] - nowR) * LT.Chest, mine)
+		local swing, fore, out = -(lt[2] - nowF) * LT.Arm, (lt[2] - lt[3]) * LT.Fore, -(lt[8] - nowR) * LT.Arm * 0.5
+		for sg = 1, -1, -2 do
+			local side = sg > 0 and "R" or "L"
+			add(pose, side .. "S", swing, 0, out, hand)
+			add(pose, side .. "E", math.max(fore, 0), 0, 0, hand)
+		end
+		add(pose, "N", -(lt[3] - lt[1]) * LT.Head, 0, -(lt[9] - lt[7]) * LT.Head, mine)
+	end
+	carryOn(st, pose, dt, UPPER_BODY, mine, run)
+
+	weightsOut.move = math.max(move, dw)
 ]=] }
 } })
 local ServerStorage = game:GetService("ServerStorage")

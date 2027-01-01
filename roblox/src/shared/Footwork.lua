@@ -31,9 +31,10 @@ export type State = {
 	R: Foot, L: Foot, order: { Foot }, live: boolean, gait: boolean, phase: number,
 	leanX: number, leanZ: number, leanVX: number, leanVZ: number, -- world, degrees toward the acceleration
 	shiftX: number, shiftZ: number, shiftVX: number, shiftVZ: number, -- world, studs the hips trail the body
-	dip: number, dipV: number, -- studs the knees give
+	dip: number, dipV: number, push: number, -- studs the knees give
 	hip: number, hipV: number, chest: number, chestV: number, -- headings (world, radians)
-	lastVX: number, lastVZ: number, lastAX: number, lastAZ: number, lastRootY: number?, stairs: number, primed: boolean, speed0: number,
+	lastVX: number, lastVZ: number, lastAX: number, lastAZ: number, lastRootY: number?, stairs: number, primed: boolean, speed0: number, push: number, stood: boolean,
+	come: { [number]: { number } }?, -- where the feet were seen in the air, for the landing: right, back (studs from the body), up, heel (degrees)
 }
 -- One frame of the body in the world, filled by Locomotion and used again every frame.
 export type Frame = {
@@ -73,8 +74,8 @@ function Footwork.new(): State
 	local r, l = newFoot(1), newFoot(-1)
 	return { R = r, L = l, order = { r, l }, live = false, gait = false, phase = 0,
 		leanX = 0, leanZ = 0, leanVX = 0, leanVZ = 0, shiftX = 0, shiftZ = 0, shiftVX = 0, shiftVZ = 0,
-		dip = 0, dipV = 0, hip = 0, hipV = 0, chest = 0, chestV = 0,
-		lastVX = 0, lastVZ = 0, lastAX = 0, lastAZ = 0, lastRootY = nil, stairs = 0, primed = false, speed0 = 0 }
+		dip = 0, dipV = 0, push = 0, hip = 0, hipV = 0, chest = 0, chestV = 0,
+		lastVX = 0, lastVZ = 0, lastAX = 0, lastAZ = 0, lastRootY = nil, stairs = 0, stood = false, primed = false, speed0 = 0 }
 end
 
 -- The feet belong to someone else for now (a dash, a wall, the air): forget their spots.
@@ -87,7 +88,7 @@ end
 ---------------------------------------------------------------------------
 -- A landing at `impact` studs/s pushes the knees down; on the move part of it rolls into the next stride.
 function Footwork.touch(s: State, impact: number, moving: number)
-	s.dipV += math.min(impact, WC.DipMost) * WC.DipKick * (1 - WC.DipMoving * moving)
+	s.push += math.min(impact, WC.DipMost) * WC.DipKick * (1 - WC.DipMoving * moving)
 end
 
 -- a heading that follows another with some give; returns heading, speed
@@ -127,6 +128,9 @@ function Footwork.weight(s: State, dt: number, f: Frame)
 		s.shiftVZ -= (sw * sw * s.shiftZ + 2 * sz * sw * s.shiftVZ) * h
 		s.shiftX += s.shiftVX * h
 		s.shiftZ += s.shiftVZ * h
+		local part = s.push * (1 - math.exp(-WC.DipSoft * h)) -- the ground takes a few hundredths of a second to push back, not one frame
+		s.push -= part
+		s.dipV += part
 		s.dipV -= (dw * dw * s.dip + 2 * dz * dw * s.dipV) * h
 		s.dip += s.dipV * h
 		s.hip, s.hipV = follow(s.hip, s.hipV, f.yaw, hw, WC.TurnDamp, h)
@@ -144,14 +148,14 @@ function Footwork.weight(s: State, dt: number, f: Frame)
 	end
 	-- stairs lift the body at once: the hips take a moment to follow
 	local last = s.lastRootY
-	if last and f.grounded and not f.dashing then
+	if last and f.grounded and s.stood and not f.dashing then -- (coming out of the air is a landing, no step)
 		local hop = f.y - last
 		-- (what a slope gives per frame passes; a jump in height is a step)
 		if math.abs(hop) > f.speed * dt * 0.9 + 0.04 and math.abs(hop) < 2.2 then
 			s.stairs = math.clamp(s.stairs - hop, -WC.StairMost, WC.StairMost)
 		end
 	end
-	s.lastRootY = f.y
+	s.lastRootY, s.stood = f.y, f.grounded
 	s.stairs *= math.exp(-WC.StairRate * dt)
 end
 
@@ -238,7 +242,17 @@ function Footwork.feet(s: State, dt: number, f: Frame, g: Gait)
 		if fresh then
 			ft.ox, ft.oz, ft.ou, ft.ot, ft.vx, ft.vz, ft.vu, ft.vt = 0, 0, 0, 0, 0, 0, 0, 0
 			ft.x, ft.z = if gait then gx else hx, if gait then gz else hz
-			ft.up, ft.toe, ft.step, ft.due, ft.yaw = 0, 0, -1, 0, if gait then f.point else f.face
+			local a = if s.come then s.come[ft.side] else nil
+			if a and not gait then
+				ft.x = math.clamp(f.x + f.rx * a[1] + f.bx * a[2], hx - 0.4 * sc, hx + 0.4 * sc)
+				ft.z = math.clamp(f.z + f.rz * a[1] + f.bz * a[2], hz - 0.4 * sc, hz + 0.4 * sc)
+			elseif a then -- out of the air: the stride begins with the foot where it is seen, not where it ought to be
+				ft.ox = math.clamp(f.x + f.rx * a[1] + f.bx * a[2] - gx, -FC.Slack * sc, FC.Slack * sc)
+				ft.oz = math.clamp(f.z + f.rz * a[1] + f.bz * a[2] - gz, -FC.Slack * sc, FC.Slack * sc)
+				ft.x, ft.z = gx + ft.ox, gz + ft.oz
+				ft.ou, ft.ot = math.clamp(a[3], 0, 0.8) - w.up, a[4] - w.toe
+			end
+			ft.up, ft.toe, ft.step, ft.due, ft.yaw = if a then math.clamp(a[3], 0, 0.8) else 0, if a then a[4] else 0, -1, 0, if gait then f.point else f.face
 			ft.down = if gait then w.u < g.duty else true
 			sample(ft, f, ft.x, ft.z)
 			ft.floor, ft.pitch = ft.floorTo, ft.pitchTo
