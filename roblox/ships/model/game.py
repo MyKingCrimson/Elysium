@@ -187,6 +187,24 @@ def toppled(id, k, o, q):
                 w.f.append([at[i] for i in m.f[j]]); w.uv.append(m.uv[j])
 
 
+def drowned(o, s, q):
+    """Years on the sea bed: sand drifted up against her, higher on the lee side, and weed on everything that stands out of it. Both are meshes of their own."""
+    P = np.array([p for m in list(o.meshes.values()) for p in m.v]); low = P[P[:, 1] < s.D * .9][:, (0, 2)]; low = low[::max(1, len(low) // 1500)]
+    lo, hi = low.min(0) - s.B * 1.1, low.max(0) + s.B * 1.1; X, Z = np.linspace(lo[0], hi[0], 26), np.linspace(lo[1], hi[1], 44)
+    def high(x, z):
+        d = np.sqrt(((low - (x, z)) ** 2).sum(1)).min(); e = min(1, min(x - lo[0], hi[0] - x, z - lo[1], hi[1] - z) / (s.B * .8)); near = max(0, 1 - d / (s.B * 1.0)); near = near * near * (3 - 2 * near)
+        waves = .62 + .22 * math.sin(x * .21 + z * .10 + 1) + .16 * math.sin(z * .27 - x * .08)
+        return -.5 + e * (near * s.D * (.52 if x > 0 else .30) * waves + .18 * math.sin(z * .55 + 1.3 * math.sin(x * .2)))
+    sand = o.m("Sand", "paintpale", 60, (.60, .55, .44)); n0 = len(sand.f)
+    sand.quadgrid([[(x, high(x, z), z) for x in X] for z in Z], lambda i, j: (.30 + X[j] * .0004, .545 + Z[i] * .0002))  # one clean spot of the pale paint: sand has no planks
+    sand.facing(n0, lambda p: (0, 1, 0))
+    weed = o.m("Weed", "paintpale", 60, (.42, .50, .25)); T = P[P[:, 1] > s.D * .45]; q.shuffle(T)
+    for p in T[:130]:
+        l, w, a = s.D * (.25 + .55 * q.random()), .16 + .035 * s.D * (.6 + q.random()), q.random() * 2 * PI; side, drift = V(math.cos(a), 0, math.sin(a)), V(.55, 0, .25)
+        g = [[p + V(0, l * t, 0) + drift * l * .55 * t * t + side * (k * w * (1 - t) ** .6 + .10 * l * math.sin(t * 5 + a)) for k in (-1, 1)] for t in (0, .3, .55, .8, 1)]
+        for f in (1, -1): n0 = len(weed.f); weed.quadgrid(g, lambda i, j: (.30 + j * .004, .545 + i * .002)); weed.facing(n0, lambda p, f=f: np.cross(side, (0, 1, 0)) * f)
+
+
 def relics(id, k, broke, q):
     """Her fern, plates or bones as they lie with each half: whole pieces of the ready ship, the small ones thinned out."""
     if id not in RELICS: return
@@ -243,6 +261,7 @@ def wreck(id):
         c, sn = math.cos(lean), math.sin(lean); R = np.array([[c, -sn, 0], [sn, c, 0], [0, 0, 1]]) @ rotx(.07 if half == "Fore" else -.05); all_ = [p for m in (h, r, d) for p in m.v]; mid = np.array(all_).mean(0) * V(0, 0, 1); low = min((R @ (p - mid))[1] for p in all_)
         for m in (h, r, d, *kept.values()): m.v = [R @ (p - mid) - V(0, low + s.D * .95, 0) + V(0, 0, mid[2] + (-s.L * .16 if half == "Fore" else s.L * .12)) for p in m.v]
     toppled(id, k, o, q)
+    if id in ("bulwark", "deepmaw"): drowned(o, s, q)
     if s.post:  # her mast beside her
         a, b = V(s.B * 1.5, .3, -s.L * .55), V(s.B * 2.2, .1, s.L * .75); o.m("RibsFore", "wood_hull", 30).tube([a + (b - a) * e for e in np.linspace(0, 1, 5)], [.45, .42, .36, .28, .18], 6, up=(0, 1, 0))
     return o.grow(k)

@@ -529,11 +529,11 @@ ShipConfig.Wash = {
 ShipConfig.Deck = {
 	Shortest = 70, -- a smaller hull shakes it off before anyone sees it run
 	Rows = { [0] = 10, 14, 22, 32 }, Across = { [0] = 8, 8, 9, 11 }, -- by quality: places along her deck and across it (8 at least)
-	Fills = 7, Most = 5, Rush = 20, -- how soon it stands as high as the sea outside, the deepest it stands (for 100 studs of hull), how fast it comes aft
+	Fills = 7, Most = 3.2, Rush = 24, -- how soon it stands as high as the sea outside, the deepest it stands (for 100 studs of hull), how fast it comes aft
 	Fall = 40, Rubs = 0.5, Fastest = 55, -- studs/s2 down the slope of her deck, 1/s it is held by planks and gear, studs/s
-	Drains = 2.6, Leans = 5, Clears = 5, -- seconds until most has run out, how much sooner when she leans, until its foam is gone
+	Drains = 1.7, Leans = 5, Clears = 5, -- seconds until most has run out, how much sooner when she leans, until its foam is gone
 	Pours = 0.16, Poured = 1.6, -- how much of what is thrown over the rail stays, and the deepest that alone makes it
-	Tips = 0.5, Rough = 0.45, Awash = 1.2, -- share of her lean at which it heaps up, how uneven it runs, depth from which it hides the planks
+	Tips = 0.8, Rough = 0.8, Awash = 2.4, Camber = 0.7, -- share of her lean at which it heaps up, how uneven it runs, depth from which it hides the planks, how much higher her deck is in the middle (100 studs of hull)
 }
 
 -- The strip of finer sea round a hull (ShipSkirt). Studs from the planks outwards (inside them below zero), by quality.

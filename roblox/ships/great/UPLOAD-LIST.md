@@ -2,18 +2,18 @@
 
 The user's yes: Jan 1 2027, card "Monsters and great ships", for the PLAYTEST file only. The main file stays untouched. Never run in Studio so far.
 
-## Uploads: eight files, 162 meshes, three new pictures
+## Uploads: eight files, 167 meshes, three new pictures
 
 | File | Meshes | Triangles | New pictures in it |
 | --- | --- | --- | --- |
-| Bulwark.glb | 36 | 51,448 | none |
+| Bulwark.glb | 37 | 51,448 | none |
 | BulwarkFits.glb (upgrades one can see) | 18 | 3,792 | none |
 | BulwarkFar.glb (from afar) | 6 | 355 | none |
-| BulwarkWreck.glb | 12 | 13,074 | none |
+| BulwarkWreck.glb | 14 | 16,134 | none |
 | Deepmaw.glb | 51 | 66,590 | finskin, eelskin, oldbone |
 | DeepmawFits.glb | 18 | 3,792 | none |
 | DeepmawFar.glb | 6 | 475 | finskin, eelskin |
-| DeepmawWreck.glb | 15 | 23,577 | eelskin |
+| DeepmawWreck.glb | 17 | 26,637 | eelskin |
 
 - The pictures are hide, fin skin and old bone, 512 x 512, grey-green and ochre. Six copies go up, because three files hold them. Nothing red, no blood, no open flesh, no signs on sails.
 - No mesh over 20,000 triangles, none over 2,048 studs.

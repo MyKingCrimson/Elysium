@@ -694,8 +694,9 @@ def jaeger():
 def pane(s, p, T, w, h, lit=True, sill=True):
     """A window in a thick wall: a frame of timber, a pointed head, glass behind iron bars; or shuttered for the storm."""
     fr = s.m("Frames", "wood_deck", 25, (.50, .42, .36)); at = lambda x, y, z: p + T @ V(x, y, z)
-    if lit:
-        s.glow.poly([at(x * w / 2, y * h, -.12) for x, y in ((-1, -.5), (1, -.5), (1, .26), (0, .5), (-1, .26))], [(.2, 0), (.8, 0), (.8, .7), (.5, 1), (.2, .7)]); s.glow.facing(len(s.glow.f) - 1, lambda q: T @ V(0, 0, -1))
+    if lit:  # every other one is asleep: the same glass with no lamp behind it
+        s.panes = getattr(s, "panes", 0) + 1; asleep = s.panes % 7 in (1, 3, 4, 6); glass = s.m("DarkGlass", "painttar", 20, (.34, .42, .52)) if asleep else s.glow
+        glass.poly([at(x * w / 2, y * h, -.12) for x, y in ((-1, -.5), (1, -.5), (1, .26), (0, .5), (-1, .26))], [(.2, 0), (.8, 0), (.8, .7), (.5, 1), (.2, .7)]); glass.facing(len(glass.f) - 1, lambda q: T @ V(0, 0, -1))
         s.iron.box(at(0, 0, -.22), (.14 * w, h * .96, .2), T); s.iron.box(at(0, -.04 * h, -.22), (w, .05 * h, .2), T)
     else:
         for x in (-.25, .25): fr.box(at(x * w, -.06 * h, -.2), (w * .46, h * .86, .3), T)
@@ -872,7 +873,7 @@ def bulwark():
     s.hatch(-22, D0, 11, 11); s.hatch(20, D0, 11, 9); s.coil((6, D0 + .1, -40), 1.8, 4, .24); s.coil((-7, D0 + .1, 6), 1.7, 3, .24); s.rudder(10, 2)
     # two great bows by the gate, on the wall over it: they look ahead
     for sd in (1, -1): w.tube([(sd * 5, D1 - 2, -73), (sd * 5, D1 + 5.6, -73)], [1.3, .9], 7, up=(0, 0, 1)); s.bow((sd * 5, D1 + 6.4, -73.6), 0, 1.5)
-    s.windows(25, 7, 3.4, 5.4); s.balusters([(-23, D1, 39), (-13, D1, 39)], 3, 2, r=.22); s.balusters([(-11, D1, 39), (11, D1, 39)], 3, 2, r=.22); s.balusters([(13, D1, 39), (23, D1, 39)], 3, 2, r=.22)
+    s.windows(25, 7, 3.4, 5.4, asleep=(0, 2, 3, 6)); s.balusters([(-23, D1, 39), (-13, D1, 39)], 3, 2, r=.22); s.balusters([(-11, D1, 39), (11, D1, 39)], 3, 2, r=.22); s.balusters([(13, D1, 39), (23, D1, 39)], 3, 2, r=.22)
     s.fan(15.4, 5.4, trim, 11, .8)
     for sd in (1, -1): s.lantern(sd * 21, D1 + 13, 94.5, 2.2, (sd * 21, D1 + 5, 90))
     s.places["lamp"] = (0, 133, kz); wall, roof = ("Stone", "paintpale", (.70, .73, .74)), ("Roof", "copper", VERDIGRIS); s.solids = [((0, 63, kz), (37, 62, 37), wall), ((0, 101, kz), (43, 18, 43), wall), ((0, 116, kz), (26, 14, 26), roof, .4), ((0, 145, kz), (9, 10, 9), roof, .1)]

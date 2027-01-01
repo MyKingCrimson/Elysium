@@ -149,7 +149,7 @@ function DeckWash.lay(self: any)
 			-- it lies level while she leans, heaps up against her low side, and is never smooth
 			local deep = h > 0 and h - clamp(across * lean, -1.6 * h, 1.6 * h) or 0
 			deep *= 1 + C.Rough * noise(self.at[r] * 0.16 - self.run * 0.16, across * 0.21, self.time * 0.9) * 2
-			deep = max(deep, 0)
+			deep = max(deep - C.Camber * self.size * (1 - side * side) * min(h / (0.4 * self.size), 1), 0) -- her deck is higher in the middle: it bares first, and what is left runs along her sides to the scuppers
 			X[c], Y[c], Z[c] = ShipSim.toWorld(s, across, self.floor[r] + (deep > 0.03 and deep + 0.08 or -0.6), self.at[r])
 			NX[c], NY[c], NZ[c] = ux, uy, uz
 			M[c] = smooth(deep / C.Awash)

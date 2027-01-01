@@ -179,14 +179,14 @@ class Ship:
             self.wood.facing(n0, lambda p: (0, 0, 1))
             self.wood.tube([(q * (x - lean + .2), y + h + .4 * (1 - q * q), z + .3 * h + .5 * (1 - abs(q))) for q in (-1, -.5, 0, .5, 1)], thick * 1.2, 4, 1, twist=PI / 4)
 
-    def windows(self, y, n, w, h, z=None, span=None, tilt=.2, frame=None, glow=None):
+    def windows(self, y, n, w, h, z=None, span=None, tilt=.2, frame=None, glow=None, asleep=()):
         """A row of lit windows across the stern."""
         x0 = span or self.inside(self.L * .98, y) * .78
         fr, gl = frame or self.iron, glow or self.glow
         for i in range(n):
             x = 0 if n == 1 else -x0 + 2 * x0 * i / (n - 1)
             c, T = V(x, y, (z if z is not None else self.aft(y) + .75)), rotx(tilt)
-            gl.box(c, (w, h, .3), T)
+            (self.m("DarkGlass", "painttar", 20, (.34, .42, .52)) if i in asleep else gl).box(c, (w, h, .3), T)
             for d in (-w / 2, 0, w / 2): fr.box(c + T @ V(d, 0, .14), (.12 * w if d else .07 * w, h * 1.12, .4), T)
             for d in (-h / 2, 0, h / 2): fr.box(c + T @ V(0, d, .14), (w * 1.14, .08 * h, .4), T)
 

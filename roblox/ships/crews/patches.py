@@ -5,10 +5,10 @@ import importlib.util, os
 _s = importlib.util.spec_from_file_location('ships', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'patches.py'))
 _m = importlib.util.module_from_spec(_s); _s.loader.exec_module(_m)
 NAME, OUT = "ShipCrews", "install_ship_crews.lua"
-CHANGED = ('ShipConfig', 'ShipDeck', 'SailorData', 'ShipFigures', 'SailorPose', 'ShipCrew', 'ShipView', 'ShipClient', 'Muster', 'CompanyData', 'ShipStation', 'ShipSailors', 'ShipServer')
+CHANGED = ('ShipConfig', 'DeckWash', 'ShipDeck', 'SailorData', 'ShipFigures', 'SailorPose', 'ShipCrew', 'ShipView', 'ShipClient', 'Muster', 'CompanyData', 'ShipStation', 'ShipSailors', 'ShipServer')
 NEW, INSTALLED = [n for n in _m.NEW if n[0].split(".")[-1] in CHANGED], _m.INSTALLED # the others stand there word for word already, among them ShipService, MusterService and CompanyService
 # how long each of them is in "part-1-done 1jan 1945": another length means that somebody changed it since, and the installer stops
-BASE = {'ReplicatedStorage.Ships.ShipConfig': 50694, 'ReplicatedStorage.Ships.ShipDeck': 12461, 'ReplicatedStorage.Ships.SailorData': 4884, 'ReplicatedStorage.Ships.SailorPose': 36258, 'ReplicatedStorage.Ships.ShipCrew': 36532, 'ReplicatedStorage.Ships.ShipView': 40526, 'ReplicatedStorage.Ships.ShipClient': 40148, 'ReplicatedStorage.Ships.Muster': 17337, 'ReplicatedStorage.Ships.CompanyData': 34771, 'ReplicatedStorage.Ships.ShipStation': 20476, 'ServerScriptService.ShipServer': 441}
+BASE = {'ReplicatedStorage.Ships.DeckWash': 6993, 'ReplicatedStorage.Ships.ShipConfig': 50694, 'ReplicatedStorage.Ships.ShipDeck': 12461, 'ReplicatedStorage.Ships.SailorData': 4884, 'ReplicatedStorage.Ships.SailorPose': 36258, 'ReplicatedStorage.Ships.ShipCrew': 36532, 'ReplicatedStorage.Ships.ShipView': 40526, 'ReplicatedStorage.Ships.ShipClient': 40148, 'ReplicatedStorage.Ships.Muster': 17337, 'ReplicatedStorage.Ships.CompanyData': 34771, 'ReplicatedStorage.Ships.ShipStation': 20476, 'ServerScriptService.ShipServer': 441}
 SHIP = 'require(game:GetService("ServerScriptService"):WaitForChild("CompanyService")).init({ current = current, notify = notify }) -- [ElysiumShips]\n'
 DIVE = '''-- [ElysiumDiving] swimming and diving: breath, cold, finds, diver's kit
 local DIVE = require(game:GetService("ServerScriptService"):WaitForChild("DiveService"))
