@@ -2,7 +2,9 @@
 local S, R = require({ __mod = "StanceService" }), require({ __mod = "RescueService" })
 local B, Perks = require({ __mod = "BodyConfig" }).Rescue, require({ __mod = "PerkDeck" })
 task = { delay = function(s, fn) A.later(s, fn) end, defer = function(fn) fn() end, spawn = function(fn) fn() end }
-CFrame.new = function() return frame(vec()) end CFrame.Angles = CFrame.new CF.__mul = function(a) return a end
+local placed = nil
+CFrame.new = function(x, y, z) if type(x) == "number" then placed = { x, y, z } end return frame(vec()) end CFrame.Angles = function() return frame(vec()) end CF.__mul = function(a) return a end
+local DRAWN = { -0.4, 1.15, 0.56 } if not BARE then MODS.LowStances = function() return { Carried = { at = DRAWN } } end svc.FindFirstChild = function(_, n) return n == "LowStances" and { __mod = n } or nil end end -- the drawn clips of the animation thread
 CARDS.bind(setmetatable({ maxPoise = 100, night = function() return false end, fire = function() return false end, rise = function() return true end, finish = function() end }, { __index = FX }))
 local told = {}
 CARDS.send = function(p, kind) told[kind] = (told[kind] or 0) + 1 end
@@ -45,7 +47,8 @@ f, g = fresh() raise, carry = fall(g) f.stranger = true hold(f, raise, 5) done(f
 f, g = fresh() raise, carry = fall(g) f.root.CFrame = frame(vec(0, 3, 40)) f.root.Position = vec(0, 3, 40) hold(f, raise, 5) done(f, raise) check("not from afar", g.state == "downed")
 
 -- carrying
-f, g = fresh() raise, carry = fall(g) local free = H.speed(f, 10) carry.Triggered.fire(f.player)
+f, g = fresh() raise, carry = fall(g) local free = H.speed(f, 10) placed = nil carry.Triggered.fire(f.player)
+check("where the clips say, else the own number", placed ~= nil and placed[2] == (if BARE then B.Carry.at[2] else DRAWN[2]))
 check("over the shoulder", R.carriedBy(g) == f and S.of(f) == "carry" and S.of(g) == "carried" and g.hum.PlatformStand and not carry.Enabled) go(1) check("and stays there", R.carriedBy(g) == f and S.of(g) == "carried")
 check("slower", near(H.speed(f, 10), free * B.Carry.speed)) check("no running", not H.canSprint(f))
 S.request(f.player, { want = "stand" }) check("the crouch key puts them down", R.carriedBy(g) == nil and not g.hum.PlatformStand and S.of(f) == nil and carry.Enabled and g.state == "downed")

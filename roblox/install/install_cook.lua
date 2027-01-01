@@ -2926,7 +2926,7 @@ return M
 table.insert(NEW, { path = 'ServerScriptService.RescueService', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: the fallen: raising a group member by hand, carrying them away over the shoulder, and the cards about it (Broad Back, Where They Fell).
--- Dependencies: BodyConfig (Rescue), CampModels (flowers), StanceService (stances "carry" and "carried"), CardEffects (who has which card), AbilityService (handed in by bind).
+-- Dependencies: BodyConfig (Rescue), LowStances (Carried.at, when it is there), CampModels (flowers), StanceService (stances "carry" and "carried"), CardEffects (who has which card), AbilityService (handed in by bind).
 -- Public API: bind(A), over(hooks) -> hooks, putDown(fighter), carriedBy(fighter) -> fighter?, admin(player). Prompts carry the tag Fallen; BodyClient shows them to the group only.
 
 local CollectionService = game:GetService("CollectionService")
@@ -2988,9 +2988,21 @@ end
 ---------------------------------------------------------------------------
 -- Carrying
 ---------------------------------------------------------------------------
+-- where on the back: the drawn clips know it better than the stand-in poses do, so their number wins once they are in the game
+local place: { number }? = nil
+local function onTheBack(): { number }
+	if place then return place end
+	local drawn = ReplicatedStorage:FindFirstChild("LowStances")
+	local ok, clips = false, nil :: any
+	if drawn then ok, clips = pcall(require, drawn :: any) end
+	local at = ok and type(clips) == "table" and type(clips.Carried) == "table" and clips.Carried.at
+	local found: { number } = if type(at) == "table" and #at == 3 then at else N.Carry.at
+	place = found
+	return found
+end
 -- whoever is carried weighs nothing and has no say: one body, moved by the one who walks
 local function pickUp(f: Fighter, g: Fighter)
-	local at = N.Carry.at
+	local at = onTheBack()
 	local OVER = CFrame.new(at[1], at[2], at[3]) * CFrame.Angles(0, math.rad(90), 0) * CFrame.Angles(math.rad(-90), 0, 0)
 	local weld = Instance.new("Weld")
 	local light: { [BasePart]: boolean } = {}
