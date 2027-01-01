@@ -1,6 +1,6 @@
 --!strict
 -- Purpose: how Amaria's corrupted people look at a moment on this client: they stand, go as fast as they really go, get up from their rest, strike, are struck, and go part by part.
--- Dependencies: AmariaData, AmariaRig, AmariaClips, AmariaMist, AmariaStrands, CreatureClips. CreaturePoses.Amaria<Wish><Stage> are made here.
+-- Dependencies: AmariaData, AmariaRig, AmariaClips, AmariaMist, AmariaStrands, AmariaRestPoses, CreatureClips. CreaturePoses.Amaria<Wish><Stage> are made here.
 -- Public: of(kind) -> { Parts, new, update, show, drop } as CreaturePoses describes them.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local DATA = require(ReplicatedStorage:WaitForChild("AmariaData")) :: any
@@ -8,6 +8,7 @@ local RIG = require(ReplicatedStorage:WaitForChild("AmariaRig")) :: any
 local BOOKS = require(ReplicatedStorage:WaitForChild("AmariaClips")) :: any
 local MIST = require(ReplicatedStorage:WaitForChild("AmariaMist")) :: any
 local STRANDS = require(ReplicatedStorage:WaitForChild("AmariaStrands")) :: any
+local REST = require(ReplicatedStorage:WaitForChild("AmariaRestPoses")) :: any
 local CLIPS = require(ReplicatedStorage:WaitForChild("CreatureClips")) :: any
 
 local CFG = {
@@ -28,6 +29,7 @@ end
 local AmariaPoses = {}
 
 function AmariaPoses.of(kind: string): any
+	if DATA.Rest[kind] then return REST.of(kind) end -- a shadow has no bones to bake
 	local who = DATA.Who[kind]
 	local hidden, mist = DATA.Hidden[who], DATA.Mist[who]
 	local strands = DATA.Strands[who] and STRANDS.new(who)

@@ -1,4 +1,4 @@
-"""Where Amaria's corrupted live: four places, one stage a night, the patch that must be burned, keepsakes, lined cloth and wishes. No uploads.
+"""Where Amaria's corrupted live: five places, one stage a night, the patch that must be burned, keepsakes, lined cloth and wishes. No uploads.
 Installer: python3 roblox/loot/build_install.py --set amaria-life. Run it after install_amaria.lua. A place begins once the map has its marker (AmariaLife.Places); F2 can begin one anywhere."""
 NAME = 'AmariaLife'
 OUT = 'install_amaria_life.lua'

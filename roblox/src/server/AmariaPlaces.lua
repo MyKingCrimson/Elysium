@@ -1,5 +1,5 @@
 --!strict
--- Purpose: Amaria's corrupted in the world: four places, one person each, one stage a night. Shows them while somebody is near, lets I and II greet, leaves the patch that must be burned.
+-- Purpose: Amaria's corrupted in the world: five places, one person each, one stage a night. Shows them while somebody is near, lets I and II greet, leaves the patch that must be burned.
 -- Dependencies: AmariaLife (numbers, items, rules), CreatureMinds.Hunter and the World CreatureService hands over, WorldTime, LootService, ReputationService, the hooks TakeItem and CountItem, InventoryRemote (notices), map markers.
 -- Public: start(world, hunter), by CreatureMinds; state() for tests; ServerStorage.AmariaPlaces:Invoke(action, player?) -> { ok, msg } for the F2 menu.
 local CollectionService = game:GetService("CollectionService")

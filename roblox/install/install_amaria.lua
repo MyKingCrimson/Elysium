@@ -206,14 +206,433 @@ end
 
 return CreatureClips
 ]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.AmariaRestMotion', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: how "to rest" moves: a flat soft shadow on its feet, the one who lies asleep in the shadow's place, and the dark strip that warns. Worked out, not baked, so that what is seen and what strikes are the same.
+-- Dependencies: none (maths only). AmariaRestPoses (what clients draw), AmariaReach (what strikes) and tools/amaria/rest_pack.py (the models) read the same numbers.
+-- Public: Stages[1..4], rig(stage) -> bones, shadow(stage, clip, seconds, pace?) -> Shape, points(stage, shape) -> places and ways, put(pose, prefix, places, ways, across?), person(pose, stage, clip, seconds, step), strip(stage, seconds) -> studs, how dark; reach(stage), fades(stage).
+local RestMotion = {}
+
+local V = Vector3.new
+RestMotion.Links = 11 -- each of the three flat ones hangs on this many stretches, one bone at every end
+local N, FINE = RestMotion.Links, 3
+
+-- Studs: length and width of the shadow, of the sleeper. Seconds of a blow: the strip has reached its end, it lets itself fall, it is down, it lifts itself off again, it stands, all is over.
+RestMotion.Stages = {
+	{ long = 8.4, wide = 6.2, flat = 2.2, base = V(1, 0, 0.3), bow = 4, at = { 0.6, 0.75, 0.97, 2.0, 2.8, 3.0 }, idle = 6, die = 4.2 },
+	{ long = 8.2, wide = 6.6, flat = 0, base = V(0, 0, 1.5), bow = 6, at = { 0.65, 0.82, 1.06, 2.3, 3.2, 3.4 }, idle = 6, die = 4.4 },
+	{ long = 10, wide = 7.2, flat = 0, base = V(0, 0, 0), bow = 8, at = { 0.72, 0.92, 1.18, 2.6, 3.6, 3.8 }, idle = 7, die = 4.8, sleeper = { long = 8.4, wide = 5.9 } },
+	{ long = 15.5, wide = 9.4, flat = 0, base = V(0, 0, 0), bow = 15, at = { 0.85, 1.08, 1.38, 3.0, 4.2, 4.4 }, idle = 8, die = 5.2, sleeper = { long = 12.5, wide = 6.6 } },
+} :: { any }
+RestMotion.HitSeconds = 1
+
+local STAGES = RestMotion.Stages
+local ASIDE = V(0.62, 0, 0.78).Unit -- where the first one's shadow lies before it sits up: behind and beside them
+RestMotion.Body = { -- of somebody who still stands on their own legs: parent, pivot
+	Chest = { pivot = V(0, 2.7, 0) }, Head = { parent = "Chest", pivot = V(0, 4.7, 0) }, ArmR = { parent = "Chest", pivot = V(-1.5, 4.45, 0) }, ArmL = { parent = "Chest", pivot = V(1.5, 4.45, 0) },
+	LegR = { pivot = V(-0.5, 2.7, 0) }, LegL = { pivot = V(0.5, 2.7, 0) },
+} :: { [string]: { parent: string?, pivot: Vector3 } }
+
+export type Shape = { base: Vector3, long: number, flat: number, lean: number, bow: number, from: number, sway: number, toe: number, wave: number, phase: number }
+
+local function ease(x: number): number
+	x = math.clamp(x, 0, 1)
+	return x * x * (3 - 2 * x)
+end
+local function part(t: number, from: number, to: number): number
+	return math.clamp((t - from) / (to - from), 0, 1)
+end
+
+-- At rest: upright, its head bowed a little. lean and bow in degrees, forward above 0; bow is what its upper part (from `from` on) leans further.
+local function standing(stage: number): Shape
+	local s = STAGES[stage]
+	return { base = s.base, long = s.long, flat = s.flat, lean = 0, bow = s.bow, from = 0.45, sway = 0, toe = 0, wave = 0, phase = 0 }
+end
+
+function RestMotion.length(stage: number, clip: string): number
+	local s = STAGES[stage]
+	return if clip == "Strike" then s.at[6] elseif clip == "Die" then s.die elseif clip == "Hit" then RestMotion.HitSeconds else s.idle
+end
+
+function RestMotion.shadow(stage: number, clip: string, t: number, pace: number?): Shape
+	local s, k = STAGES[stage], standing(stage)
+	local turn = 2 * math.pi * t / s.idle
+	k.sway, k.bow = 0.022 * s.long * math.sin(turn), k.bow + 2.5 * math.sin(turn - 1)
+	local go = math.clamp((pace or 0) / 6, -0.5, 1.2) -- it leans into its way, and a slow wave runs up it
+	k.lean, k.wave, k.phase = 7 * go, 0.05 + 0.16 * math.abs(go), 2 * math.pi * t / 1.9
+	if clip == "Strike" then
+		local a = s.at
+		local back, fall, up = ease(part(t, 0.15, a[1])), part(t, a[2], a[3]), ease(part(t, a[4], a[5]))
+		local calm = 1 - ease(part(t, 0, 0.3)) + up
+		k.sway, k.wave = k.sway * calm, k.wave * calm
+		k.flat = s.flat * (1 - back + up * up)
+		k.base = s.base:Lerp(V(s.base.X, 0, 0), back * (1 - up))
+		-- onto its toes and back; then the whole length at once, the head a little later than the rest; then it peels itself off the ground from the feet on
+		local drop = fall ^ 2.3
+		k.toe = 0.22 * back * (1 - drop)
+		k.lean = (-9 * back * (1 - drop) + 90 * drop) * (1 - up)
+		k.bow = k.bow * (1 - back) - 5 * back * (1 - drop) - 24 * math.sin(math.pi * drop) + (k.bow + 26 * math.sin(math.pi * up)) * up
+		if up > 0 then k.from = 0.45 - 0.35 * math.sin(math.pi * up) end
+	elseif clip == "Hit" then -- it gives like cloth, from the middle on
+		local jolt = math.exp(-4.2 * t) * math.sin(math.min(t * 11, math.pi * 3)) * (1 - ease(part(t, 0.7, 1)))
+		k.lean, k.bow, k.wave = k.lean - 10 * jolt, k.bow - 30 * jolt, k.wave + 0.5 * math.abs(jolt)
+	elseif clip == "Die" then -- it lies down behind the feet it belongs to, no longer than a shadow has to be
+		local u = ease(part(t, 0.35, 1.7))
+		k.lean, k.bow = -90 * u, k.bow * (1 - u) + 18 * math.sin(math.pi * u)
+		k.long = s.long + (5.6 - s.long) * ease(part(t, 0.9, 2.2))
+		k.flat, k.base = s.flat * (1 - u), s.base:Lerp(V(0, 0, 0.1), u)
+		k.sway, k.wave = k.sway * (1 - u), k.wave * (1 - u)
+	end
+	return k
+end
+
+-- The places of its bones from the feet up, and the way it goes at each.
+function RestMotion.points(k: Shape): ({ Vector3 }, { Vector3 })
+	local places, ways = table.create(N + 1), table.create(N + 1)
+	local at, step = k.base + V(0, 0.06 + k.toe, 0), k.long / (N * FINE)
+	local raw = table.create(N * FINE + 1)
+	raw[1] = at
+	for i = 1, N * FINE do
+		local u = (i - 0.5) / (N * FINE)
+		local angle = math.rad(k.lean + k.bow * math.max(0, (u - k.from) / (1 - k.from)) ^ 1.3)
+		local way = V(0, math.cos(angle), -math.sin(angle))
+		if k.flat > 0 then way = (ASIDE:Lerp(way, ease((u * k.long - k.flat) / 0.6 + 0.5))).Unit end
+		at += way * step
+		raw[i + 1] = at
+	end
+	for i, p in raw do
+		local u = (i - 1) / (N * FINE)
+		raw[i] = V(p.X + k.sway * u * u, math.max(p.Y, 0.07), p.Z + k.wave * u * math.sin(k.phase - u * 7))
+	end
+	for i = 0, N do
+		local here = i * FINE + 1
+		places[i + 1] = raw[here]
+		ways[i + 1] = (raw[math.min(here + 1, #raw)] - raw[math.max(here - 1, 1)]).Unit
+	end
+	return places, ways
+end
+
+local function frame(way: Vector3, across: Vector3): CFrame
+	local x = (across - way * across:Dot(way)).Unit
+	return CFrame.fromMatrix(Vector3.zero, x, way, x:Cross(way))
+end
+-- How each of the three lies in its model: the shadow upright, the sleeper (Z) on the ground behind, the strip (T) on the ground ahead.
+local LIES: { [string]: { way: Vector3, across: Vector3 } } = {
+	S = { way = V(0, 1, 0), across = V(1, 0, 0) }, Z = { way = V(0, 0, 1), across = V(-1, 0, 0) }, T = { way = V(0, 0, -1), across = V(1, 0, 0) },
+}
+local REST = {}
+for prefix, lies in LIES do REST[prefix] = frame(lies.way, lies.across):Inverse() end
+
+function RestMotion.pivot(stage: number, prefix: string, i: number): Vector3
+	local s = STAGES[stage]
+	return V(0, 0.06, 0) + LIES[prefix].way * ((if prefix == "Z" then s.sleeper.long else s.long) * i / N)
+end
+
+local PIVOTS: { [number]: { [string]: { Vector3 } } } = {}
+for stage in STAGES do
+	PIVOTS[stage] = {}
+	for prefix in LIES do
+		if prefix == "Z" and not STAGES[stage].sleeper then continue end
+		PIVOTS[stage][prefix] = {}
+		for i = 0, N do PIVOTS[stage][prefix][i + 1] = RestMotion.pivot(stage, prefix, i) end
+	end
+end
+
+local NAMES: { [string]: { string } } = {}
+for prefix in LIES do
+	NAMES[prefix] = {}
+	for i = 0, N do NAMES[prefix][i + 1] = prefix .. i end
+end
+
+-- Its bones, all on the Root but for the person's own.
+function RestMotion.rig(stage: number): { [string]: { parent: string?, pivot: Vector3 } }
+	local bones = table.clone(RestMotion.Body)
+	for prefix, pivots in PIVOTS[stage] do
+		for i, pivot in pivots do bones[NAMES[prefix][i]] = { pivot = pivot } end
+	end
+	return bones
+end
+
+-- turned: degrees its width turns about the upright, so that whoever looks sees all of it.
+function RestMotion.put(pose: { [string]: CFrame }, stage: number, prefix: string, places: { Vector3 }, ways: { Vector3 }, across: Vector3?)
+	local names, pivots, rest = NAMES[prefix], PIVOTS[stage][prefix], REST[prefix]
+	local side = across or LIES[prefix].across
+	for i, at in places do
+		pose[names[i]] = CFrame.new(at - pivots[i]) * frame(ways[i], side) * rest
+	end
+end
+
+local function turned(pose: { [string]: CFrame }, name: string, x: number, y: number, z: number)
+	pose[name] = CFrame.Angles(math.rad(x), math.rad(y), math.rad(z))
+end
+
+-- Somebody who is very tired: small steps, arms hanging, the head a little to one side. step: 0 to 1, one pair of steps. Clip Die: one deep breath, upright, awake.
+function RestMotion.person(pose: { [string]: CFrame }, stage: number, clip: string, t: number, pace: number, step: number)
+	local breath, sits = math.sin(2 * math.pi * t / 4), stage == 2 and clip ~= "Die"
+	local go = math.clamp(pace / 3, 0, 1)
+	local swing = math.sin(2 * math.pi * step) * 15 * go
+	local nod, turn, lean = -9 - 2 * breath, 3 * math.sin(2 * math.pi * t / 6), -4 + 1.2 * breath
+	if clip == "Strike" then -- as it falls past them they only bow their head
+		local a = STAGES[stage].at
+		nod -= 12 * ease(part(t, a[2], a[3])) * (1 - ease(part(t, a[4], a[5])))
+	elseif clip == "Die" then
+		local s = STAGES[stage]
+		local wake = ease(part(t, 1.6, 2.4))
+		local deep = math.sin(math.pi * part(t, 2.1, 3.5))
+		nod, lean = nod + (11 + 6 * deep) * wake, lean + (3 + 5 * deep) * wake
+		turn = turn * (1 - wake) + 16 * ease(part(t, 3.1, s.die - 0.6))
+	end
+	turned(pose, "Chest", lean, 0, 0)
+	turned(pose, "Head", nod, turn, 3)
+	turned(pose, "ArmR", -swing * 0.6 - lean, 0, -3)
+	turned(pose, "ArmL", swing * 0.6 - lean, 0, 3)
+	turned(pose, "LegR", if sits then 0 else swing, 0, 0)
+	turned(pose, "LegL", if sits then 0 else -swing, 0, 0)
+end
+
+-- The strip on the ground: studs it has grown, and how dark it is (0 to 1).
+function RestMotion.strip(stage: number, t: number): (number, number)
+	local a = STAGES[stage].at
+	return STAGES[stage].long * (1 - (1 - part(t, 0.08, a[1])) ^ 1.7), math.min(part(t, 0, 0.25), 1 - part(t, a[3] - 0.05, a[3] + 0.1))
+end
+
+-- Seconds into the clip Die in which each part goes; Person comes first (from Wakes), then goes.
+function RestMotion.fades(stage: number): { [string]: { number } }
+	local most = STAGES[stage].die
+	return { Body = { most - 1.3, most - 0.3 }, Sleep = { 1.3, 1.9 }, Sits = { 1.5, 2.0 }, Person = { most - 1.1, most }, Awake = { most - 1.1, most } }
+end
+RestMotion.Wakes = { 1.4, 2.0 }
+
+-- What strikes: two lines along its length, wherever it is in that picture, from its last quarter of the fall until it lies. As AmariaReach has them for the others.
+function RestMotion.reach(stage: number): any
+	local s = STAGES[stage]
+	local lo, hi, frames = math.floor((s.at[3] - 0.1) * 60), math.ceil(s.at[3] * 60) + 1, math.floor(s.at[6] * 60 + 0.5)
+	local half, rows = s.wide * 0.13, {}
+	for picture = lo, hi do
+		local places = RestMotion.points(RestMotion.shadow(stage, "Strike", picture / 60))
+		local left, right = {}, {}
+		for i = 1, N, 2 do -- its crown is only a soft edge
+			for _, side in { { left, -half }, { right, half } } do
+				local p, line = places[i], side[1] :: { number }
+				table.insert(line, p.X + side[2] :: number)
+				table.insert(line, math.max(p.Y, 0.6))
+				table.insert(line, p.Z)
+			end
+		end
+		table.insert(rows, { left, right })
+	end
+	return { thick = half, Strike = { hit = { lo, hi }, free = frames - 12, frames = frames, near = { [0] = rows } } }
+end
+
+return RestMotion
+]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.AmariaRestPoses', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: how "to rest" looks at a moment on this client: the shadow that always shows its full width, the sleeper it drags over every step and sill, the strip that grows over the ground before it falls, and the flames that go out along it.
+-- Dependencies: AmariaRestMotion, AmariaData. AmariaPoses hands the kinds AmariaRest1 to 4 on to it.
+-- Public: of(kind) -> { Parts, new, update, show, drop } as CreaturePoses describes them.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local DATA = require(ReplicatedStorage:WaitForChild("AmariaData")) :: any
+local MOTION = require(ReplicatedStorage:WaitForChild("AmariaRestMotion")) :: any
+
+local CFG = {
+	Follow = 8, Walks = 3.2, -- how fast its steps follow how fast it goes; studs of one pair of steps
+	Ease = 0.18, -- seconds from one movement into the next
+	GroundHz = 8, Up = 3.5, Down = 5, -- looks at the ground under the sleeper; studs over and under its feet that still count as the ground it lies on
+	Aside = 32, Curl = 4, Settle = 0.5, -- degrees the sleeper lies to one side of straight behind, and bends with every link, so that whoever stands before the shadow sees them too; how fast they slide there
+	Turn = 5, -- how fast its width turns to whoever looks
+	Strip = 0.42, -- how clear the strip is at its darkest
+	Dark = 6, -- seconds the flames along the strip stay out
+	Flames = 12, -- at most so many at once
+}
+local PLAYS = { strike = "Strike", stunned = "Hit", dying = "Die" }
+local N = MOTION.Links
+local BEHIND = CFrame.Angles(0, math.rad(CFG.Aside), 0) * Vector3.zAxis
+local CURL = CFrame.Angles(0, math.rad(CFG.Curl), 0)
+
+local RestPoses = {}
+
+-- The flames in the strip's way, nearest first.
+local function flames(place: CFrame, long: number, wide: number): { { light: any, at: number } }
+	local found = {}
+	local params = OverlapParams.new()
+	params.MaxParts = 400
+	for _, piece in workspace:GetPartBoundsInBox(place * CFrame.new(0, 2, -long / 2), Vector3.new(wide, 6, long), params) do
+		for _, light in piece:GetDescendants() do
+			if #found >= CFG.Flames then break end
+			if (light:IsA("Light") or light:IsA("Fire") or light:IsA("ParticleEmitter")) and light.Enabled then
+				table.insert(found, { light = light, at = -place:PointToObjectSpace(piece.Position).Z })
+			end
+		end
+	end
+	return found
+end
+
+function RestPoses.of(kind: string): any
+	local stage = DATA.Rest[kind]
+	local s = MOTION.Stages[stage]
+	local fades = MOTION.fades(stage)
+	local Looks = { Parts = MOTION.rig(stage) }
+
+	function Looks.new(seed: number): any
+		return { pose = {}, last = {}, was = {}, idle = seed * 1.7 % s.idle, step = 0, clip = "Idle", eased = 1 }
+	end
+
+	-- The sleeper is dragged by the feet, every part of it over the ground the part before it came by.
+	local function dragged(body: any, place: CFrame, dt: number)
+		local own, gap = body.own, s.sleeper.long / N
+		local feet = place.Position
+		local trail: { Vector3 } = own.trail
+		if not trail or (trail[1] - feet).Magnitude > 12 then
+			trail = table.create(N + 1)
+			for i = 0, N do trail[i + 1] = place * Vector3.new(0, 0, gap * i) end
+			own.trail, own.heights, own.looked = trail, table.create(N + 1, feet.Y), 1
+		end
+		trail[1] = feet
+		local settle = 1 - math.exp(-CFG.Settle * dt)
+		for i = 2, N + 1 do
+			local way = (trail[i] - trail[i - 1]) * Vector3.new(1, 0, 1)
+			way = if way.Magnitude > 0.01 then way.Unit else -place.LookVector
+			local want = if i == 2 then place:VectorToWorldSpace(BEHIND) else CURL * ((trail[i - 1] - trail[i - 2]) * Vector3.new(1, 0, 1)).Unit
+			way = (way + (want - way) * settle).Unit
+			trail[i] = trail[i - 1] + way * gap
+		end
+		own.looked += dt * CFG.GroundHz
+		local look = own.looked >= 1
+		if look then own.looked = 0 end
+		local places, ways = own.places or table.create(N + 1), own.ways or table.create(N + 1)
+		own.places, own.ways = places, ways
+		local before = feet.Y
+		for i = 1, N + 1 do
+			if look then
+				local hit = body.ground(Vector3.new(trail[i].X, before, trail[i].Z), CFG.Up)
+				local y = if hit and hit.Position.Y > before - CFG.Down then hit.Position.Y else before
+				own.goals = own.goals or table.create(N + 1, feet.Y)
+				own.goals[i], before = y, y
+			end
+			own.heights[i] += ((own.goals and own.goals[i] or feet.Y) - own.heights[i]) * (1 - math.exp(-10 * dt))
+			trail[i] = Vector3.new(trail[i].X, own.heights[i], trail[i].Z)
+			places[i] = place:PointToObjectSpace(trail[i] + Vector3.new(0, 0.08, 0))
+		end
+		for i = 1, N + 1 do ways[i] = (places[math.min(i + 1, N + 1)] - places[math.max(i - 1, 1)]).Unit end
+		local way = ways[1]
+		MOTION.put(body.state.pose, stage, "Z", places, ways, Vector3.new(-way.Z, 0, way.X))
+	end
+
+	local function strip(body: any, place: CFrame, t: number)
+		local own = body.own
+		local long, dark = MOTION.strip(stage, t)
+		own.strip = dark
+		if dark <= 0 then return end
+		local places, ways = table.create(N + 1), table.create(N + 1)
+		local aim = s.base.X
+		for i = 0, N do
+			local at = Vector3.new(aim, 0, -long * i / N)
+			local hit = body.ground(place * at, 2)
+			local y = if hit then place:PointToObjectSpace(hit.Position).Y else 0
+			places[i + 1] = Vector3.new(aim, math.clamp(y, -3, 2) + 0.05, at.Z)
+		end
+		for i = 1, N + 1 do ways[i] = (places[math.min(i + 1, N + 1)] - places[math.max(i - 1, 1)]) + Vector3.new(0, 0, -0.01) ways[i] = ways[i].Unit end
+		MOTION.put(body.state.pose, stage, "T", places, ways)
+		-- the flames it reaches go out, one by one
+		if own.flamesAt ~= body.model:GetAttribute("At") then
+			own.flamesAt = body.model:GetAttribute("At")
+			own.flames = flames(place, s.long, s.wide * 0.8)
+		end
+		for i = #own.flames, 1, -1 do
+			local flame = own.flames[i]
+			if flame.at > long then continue end
+			table.remove(own.flames, i)
+			flame.light.Enabled = false
+			task.delay(CFG.Dark, function()
+				if flame.light.Parent then flame.light.Enabled = true end
+			end)
+		end
+	end
+
+	function Looks.update(body: any, dt: number, since: number): ({ [string]: CFrame }, CFrame)
+		local own, state, model = body.own, body.state, body.model
+		local place = body.root.CFrame * CFrame.new(0, -body.lift, 0)
+		own.pace = own.pace or 0
+		if own.place and dt > 0 then
+			own.pace += (math.clamp(-own.place:PointToObjectSpace(place.Position).Z / dt, -6, 14) - own.pace) * (1 - math.exp(-CFG.Follow * dt))
+		end
+		own.place = place
+		state.idle = (state.idle + dt) % (s.idle * 19) -- 19: the wave that runs up it joins too
+		state.step = (state.step + own.pace * dt / CFG.Walks) % 1
+
+		local clip = if body.hum.Health <= 0 then "Die" else PLAYS[model:GetAttribute("Mode")] or "Idle"
+		local t = since
+		if clip ~= "Idle" and clip ~= "Die" and t >= MOTION.length(stage, clip) then clip = "Idle" end
+		if clip == "Idle" then t = state.idle else t = math.min(t, MOTION.length(stage, clip)) end
+		if clip ~= state.clip then
+			state.clip, state.eased = clip, 0
+			for name, cf in state.pose do state.was[name] = cf end
+		end
+		local pose = state.pose
+		MOTION.person(pose, stage, clip, t, if stage == 2 then 0 else own.pace, state.step)
+		local shape = MOTION.shadow(stage, clip, t, own.pace)
+		local places, ways = MOTION.points(shape)
+		-- upright it turns its width to the camera, as a shadow shows the same to everybody; to strike it turns to where it falls
+		local camera = workspace.CurrentCamera
+		local eye = if camera then place:PointToObjectSpace(camera.CFrame.Position) else Vector3.new(0, 0, -1)
+		local want = math.atan2(-eye.X, -eye.Z)
+		if clip == "Strike" or clip == "Die" then want = 0 end
+		own.turn = own.turn or want
+		local about = want - own.turn
+		about -= math.round(about / math.pi) * math.pi -- its back is as good as its front
+		own.turn += about * (1 - math.exp(-CFG.Turn * (if clip == "Strike" then 2.4 else 1) * dt))
+		own.turn -= math.round(own.turn / (2 * math.pi)) * 2 * math.pi
+		MOTION.put(pose, stage, "S", places, ways, Vector3.new(math.cos(own.turn), 0, -math.sin(own.turn)))
+		if s.sleeper then dragged(body, place, dt) end
+		own.strip = 0
+		if clip == "Strike" then strip(body, place, t) end
+		-- from one movement into the next: only the shadow and the person, the ground stays where it is
+		if state.eased < 1 then
+			state.eased = math.min(1, state.eased + dt / CFG.Ease)
+			for name, cf in state.was do
+				local first = string.sub(name, 1, 1)
+				if first ~= "Z" and first ~= "T" then pose[name] = cf:Lerp(pose[name], state.eased) end
+			end
+		end
+		own.seconds = t
+		return pose, place
+	end
+
+	local function gone(state: any, name: string, t: number, strip_: number): number
+		if name == "Strip" then return 1 - strip_ * (1 - CFG.Strip) end
+		local dying = state.clip == "Die"
+		if name == "Person" and not dying then return 1 end
+		if not dying then return 0 end
+		local span = fades[if name == "" then "Body" else name]
+		local away = math.clamp((t - span[1]) / (span[2] - span[1]), 0, 1)
+		if name == "Person" then away = math.max(away, 1 - math.clamp((t - MOTION.Wakes[1]) / (MOTION.Wakes[2] - MOTION.Wakes[1]), 0, 1)) end
+		return away
+	end
+
+	function Looks.show(body: any, _dt: number, _now: number, _dist: number, _dark: number, faded: number)
+		for name, shape in body.meshes.shapes do
+			local wanted = math.floor(math.max(faded, gone(body.state, name, body.own.seconds or 0, body.own.strip or 0)) * 40 + 0.5) / 40
+			for _, piece in shape.sets[shape.detail].pieces do
+				if piece.Transparency ~= wanted then piece.Transparency = wanted end
+			end
+		end
+	end
+
+	return Looks
+end
+
+return RestPoses
+]=] })
 table.insert(NEW, { path = 'ReplicatedStorage.AmariaData', class = 'ModuleScript', source = [=[
 --!strict
--- Purpose: the rows of Amaria's corrupted people for CreatureData.Kinds: four wishes, each in four stages, from somebody still human to what she made of them.
--- Dependencies: none.
--- Public: Kinds[kind], Order, Who[kind] = the name in AmariaRig, AmariaClips and AmariaReach, Hidden, Strands, Ring, Near, Mist, Two.
+-- Purpose: the rows of Amaria's corrupted people for CreatureData.Kinds: five wishes, each in four stages, from somebody still human to what she made of them.
+-- Dependencies: AmariaRestMotion (when the shadow of "to rest" stands and when it lies).
+-- Public: Kinds[kind], Order, Who[kind] = the name in AmariaRig, AmariaClips and AmariaReach, Hidden, Strands, Ring, Near, Mist, Two, Rest[kind] = its stage.
 --
--- To be known (coats within coats), to be seen (pulled at by every look), to have her back (carries whom they lost), to be held (does not let go).
+-- To be known (coats within coats), to be seen (pulled at by every look), to have her back (carries whom they lost), to be held (does not let go), to rest (the shadow is the monster, the person lies in the shadow's place).
 -- Every one strikes one blow with a long warning, and stays in it for a moment: that is the players' chance.
+local MOTION = require(game:GetService("ReplicatedStorage"):WaitForChild("AmariaRestMotion")) :: any
 local AmariaData = {}
 
 type Stage = {
@@ -222,6 +641,7 @@ type Stage = {
 }
 
 local FOUR, SIX = { "f1", "m1", "f2", "m2" }, { "f1", "m1", "f2", "m2", "f3", "m3" }
+local PAIR = { "f2", "m3" }
 local NUMBER = { "I", "II", "III", "IV" }
 local V = Vector3.new
 
@@ -286,6 +706,21 @@ local WISHES: { { id: string, name: string, desc: { string }, stages: { Stage } 
 			{ health = 620, speed = 6.4, walk = 2.5, damage = 26, poise = 50, reach = { 5, 11.4 }, rest = { 1.5, 3 }, root = V(5, 4, 4), turn = 2.6, radius = 4.4, above = 10.4, wide = 20, remains = 1.5, people = { "a", "b" } },
 		},
 	},
+	{
+		id = "Rest", name = "To rest",
+		desc = {
+			"Somebody who has not slept for a long time. Their shadow has sat up beside them.",
+			"They have sat down. It is the shadow that stands now.",
+			"The two have changed places. Whoever lies there is asleep, flat as paint on the floor, and cannot be hurt.",
+			"The shadow is the monster. A dark strip grows over the floor towards you, the candles in it go out, and it falls its whole length. While it lies there, it can be struck anywhere.",
+		},
+		stages = {
+			{ health = 90, speed = 7.6, walk = 2.6, damage = 10, poise = 20, reach = { 0, 6.4 }, rest = { 1, 2 }, root = V(2, 2, 1.6), turn = 5, radius = 1.3, above = 2.6, wide = 10, remains = 0, people = PAIR },
+			{ health = 140, speed = 7.4, walk = 2.6, damage = 14, poise = 26, reach = { 0, 6.4 }, rest = { 1, 2.2 }, root = V(2.4, 2.4, 2), turn = 4.5, radius = 1.5, above = 4.4, wide = 10, remains = 0, people = PAIR },
+			{ health = 230, speed = 7.2, walk = 2.6, damage = 20, poise = 34, reach = { 0, 8 }, rest = { 1.2, 2.4 }, root = V(2.4, 2.4, 2), turn = 3.6, radius = 1.6, above = 7, wide = 12, remains = 0, people = PAIR },
+			{ health = 460, speed = 6.8, walk = 2.6, damage = 28, poise = 46, reach = { 0, 12.4 }, rest = { 1.4, 2.8 }, root = V(3, 3, 2.4), turn = 2.6, radius = 2, above = 11, wide = 18, remains = 0.6, people = PAIR },
+		},
+	},
 }
 
 AmariaData.Kinds = {} :: { [string]: any }
@@ -299,6 +734,17 @@ local ARCH = {
 	{ from = V(0, 6.6, 3), to = V(0, 9, 0.6), radius = 1.1 },
 	{ from = V(0, 9.1, -0.6), to = V(0, 9.4, -4.6), radius = 1.4 },
 }
+-- The shadow for blades: upright while it stands; its whole length on the ground while it lies there after its fall (`strike`, `upright`: seconds of the blow in which a body counts, or does not).
+local function shadowBodies(stage: number, radius: number): { any }
+	local s = MOTION.Stages[stage]
+	local down, up = s.at[3] - 0.05, s.at[4] + 0.5
+	local x, half = s.base.X, s.wide * 0.16
+	return {
+		{ from = V(x, 1, s.base.Z * 0.5), to = V(x, s.long * 0.82, s.base.Z), radius = radius, upright = { down, up } },
+		{ from = V(x, 0.7, -0.5), to = V(x, 0.7, -s.long * 0.86), radius = half, strike = { down, up } },
+	}
+end
+AmariaData.Rest = {} :: { [string]: number }
 local FLOAT = 0.6 -- studs its root part hangs over the ground: it climbs steps and never drags
 
 for _, wish in WISHES do
@@ -307,9 +753,9 @@ for _, wish in WISHES do
 		AmariaData.Kinds[kind] = {
 			name = `{wish.name} {NUMBER[stage]}`, desc = wish.desc[stage], mind = "Hunter", body = kind, people = n.people,
 			health = n.health, speed = n.speed, stroll = n.walk, notice = 26 + 6 * stage, giveUp = 70 + 10 * stage,
-			root = n.root, float = FLOAT, turn = n.turn, wide = n.wide, remains = n.remains, fades = 0.3, steady = wish.id == "Back" or nil,
+			root = n.root, float = FLOAT, turn = n.turn, wide = n.wide, remains = n.remains, fades = 0.3, steady = wish.id == "Back" or wish.id == "Rest" or nil,
 			hit = { radius = n.radius, below = FLOAT + n.root.Y / 2 - 0.2, above = n.above, back = n.back or 0 },
-			bodies = if who == "Back4" then ARCH else nil,
+			bodies = if who == "Back4" then ARCH elseif wish.id == "Rest" then shadowBodies(stage, n.radius) else nil,
 			attacks = { Strike = { kind = n.kind or "heavy", damage = n.damage, poise = n.poise, knockback = 4 + 3 * stage, reach = n.reach, rest = n.rest } },
 			own = {
 				Alert = n.alert or (0.8 + 0.2 * stage), Engage = n.reach[2] * 1.5, Rouse = 0.4, Dash = if n.alert then { 0, 0 } else { 4, if stage > 2 then 9 else 13 },
@@ -319,6 +765,7 @@ for _, wish in WISHES do
 		}
 		table.insert(AmariaData.Order, kind)
 		AmariaData.Who[kind] = who
+		if wish.id == "Rest" then AmariaData.Rest[kind] = stage end
 	end
 end
 
@@ -1211,7 +1658,7 @@ return AmariaStrands
 table.insert(NEW, { path = 'ReplicatedStorage.AmariaPoses', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: how Amaria's corrupted people look at a moment on this client: they stand, go as fast as they really go, get up from their rest, strike, are struck, and go part by part.
--- Dependencies: AmariaData, AmariaRig, AmariaClips, AmariaMist, AmariaStrands, CreatureClips. CreaturePoses.Amaria<Wish><Stage> are made here.
+-- Dependencies: AmariaData, AmariaRig, AmariaClips, AmariaMist, AmariaStrands, AmariaRestPoses, CreatureClips. CreaturePoses.Amaria<Wish><Stage> are made here.
 -- Public: of(kind) -> { Parts, new, update, show, drop } as CreaturePoses describes them.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local DATA = require(ReplicatedStorage:WaitForChild("AmariaData")) :: any
@@ -1219,6 +1666,7 @@ local RIG = require(ReplicatedStorage:WaitForChild("AmariaRig")) :: any
 local BOOKS = require(ReplicatedStorage:WaitForChild("AmariaClips")) :: any
 local MIST = require(ReplicatedStorage:WaitForChild("AmariaMist")) :: any
 local STRANDS = require(ReplicatedStorage:WaitForChild("AmariaStrands")) :: any
+local REST = require(ReplicatedStorage:WaitForChild("AmariaRestPoses")) :: any
 local CLIPS = require(ReplicatedStorage:WaitForChild("CreatureClips")) :: any
 
 local CFG = {
@@ -1239,6 +1687,7 @@ end
 local AmariaPoses = {}
 
 function AmariaPoses.of(kind: string): any
+	if DATA.Rest[kind] then return REST.of(kind) end -- a shadow has no bones to bake
 	local who = DATA.Who[kind]
 	local hidden, mist = DATA.Hidden[who], DATA.Mist[who]
 	local strands = DATA.Strands[who] and STRANDS.new(who)
@@ -1365,7 +1814,7 @@ return AmariaPoses
 table.insert(NEW, { path = 'ServerScriptService.AmariaReach', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: where what Amaria's corrupted people strike with is, picture by picture, as CreatureReach has it for the others: the same arms, strands and bodies that are seen, and only while they come down.
--- Dependencies: none. Made by tools/amaria/mkclips.py from the clips; do not edit.
+-- Dependencies: AmariaRestMotion. Made by tools/amaria/mkclips.py from the clips; do not edit.
 -- Public: AmariaReach[who] = { thick, Strike = { hit = { from, to }, free, frames, near = { [0] = { [picture - hit[1] + 1] = lines } } } }; a line is a row of x, y, z: studs from the spot on the ground under it, forward -Z; thick: studs round a line.
 local AmariaReach: { [string]: any } = {
 	Known1 = { thick = 0.47, Strike = { hit = { 49, 55 }, free = 179, frames = 191, near = { [0] = {
@@ -1575,6 +2024,9 @@ local AmariaReach: { [string]: any } = {
 	} } } },
 }
 
+local REST = require(game:GetService("ReplicatedStorage"):WaitForChild("AmariaRestMotion")) :: any -- "to rest" is worked out, not baked
+for stage in REST.Stages do AmariaReach["Rest" .. stage] = REST.reach(stage) end
+
 return AmariaReach
 ]=] })
 table.insert(PATCHES, { path = 'ReplicatedStorage.CreatureData', hunks = { { [=[
@@ -1627,6 +2079,10 @@ table.insert(PATCHES, { path = 'ServerScriptService.CreatureMinds', hunks = { { 
 	b.own.locksAt = now + (STRIKES.hitAt(b.kind, id) - LOCKS) / 60 -- [ElysiumKobolds]
 ]=] } } })
 table.insert(PATCHES, { path = 'ServerScriptService.CreatureService', hunks = { { [=[
+		table.insert(list, { from = body.from - down, to = body.to - down, radius = body.radius })
+]=], [=[
+		table.insert(list, { from = body.from - down, to = body.to - down, radius = body.radius, strike = body.strike, upright = body.upright })
+]=] }, { [=[
 	local ok, err = pcall(VISUALS.attach, model, def.body)
 ]=], [=[
 	local ok, err = pcall(function() -- [ElysiumAmaria] one kind may be several people; clients find the body under the name of the kind
@@ -1637,6 +2093,15 @@ table.insert(PATCHES, { path = 'ServerScriptService.CreatureService', hunks = { 
 	if def.steady then model:SetAttribute("Steady", true) end
 ]=] } } })
 table.insert(PATCHES, { path = 'ServerScriptService.CombatServer', hunks = { { [=[
+	local cf, least = target.root.CFrame.Rotation + pos, math.huge
+	for _, body in ipairs(bodies) do
+]=], [=[
+	local cf, least = target.root.CFrame.Rotation + pos, math.huge
+	local struck = if target.char:GetAttribute("Mode") == "strike" then workspace:GetServerTimeNow() - (target.char:GetAttribute("At") or 0) else -1 -- [ElysiumAmaria]
+	for _, body in ipairs(bodies) do
+		local only, never = body.strike, body.upright
+		if only and (struck < only[1] or struck > only[2]) or never and struck >= never[1] and struck <= never[2] then continue end
+]=] }, { [=[
 			if damagePoise(attacker, P.PoiseDamage) then
 ]=], [=[
 			if attacker.char:GetAttribute("Steady") then

@@ -90,7 +90,7 @@ function PARTS.amaria_life()
 		assert(hook:Invoke("night", pl).ok) go(0.1)
 		assert(homes.Held.beast.kind == "AmariaHeld" .. stage, "before your eyes") homes.Held.beast.calm = true World = nil homes.Held.beast.prey = nil
 	end
-	print(hook:Invoke("state").msg) assert(hook:Invoke("go:Back", pl).ok and not hook:Invoke("nonsense", pl).ok and not hook:Invoke("night", nil).msg:find("Unknown"))
+	assert(hook:Invoke("here:Rest", pl).ok) print(hook:Invoke("state").msg) assert(hook:Invoke("go:Back", pl).ok and not hook:Invoke("nonsense", pl).ok and not hook:Invoke("night", nil).msg:find("Unknown"))
 	hum.Health = 100
 	clear()
 end

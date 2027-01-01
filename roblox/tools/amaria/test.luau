@@ -4,7 +4,14 @@ local ARIG, ACLIPS, AREACH = require({ __mod = "AmariaRig" }), require({ __mod =
 local PARTSOF = { Known1 = {}, Known2 = {}, Known3 = { "B" }, Known4 = { "B", "C", "Child" }, Seen1 = { "Skin", "Hair" }, Back4 = { "Coat", "Lost" }, Held1 = {}, Held2 = {}, Held3 = { "Edge" }, Held4 = { "Edge", "Two" } }
 for _, s in { 2, 3, 4 } do PARTSOF["Seen" .. s] = { "Strands", "Skin", "Hair" } end
 for _, s in { 1, 2, 3 } do PARTSOF["Back" .. s] = { "Coat" } end
+local REST = require({ __mod = "AmariaRestMotion" })
+for stage in REST.Stages do
+	ARIG["Rest" .. stage] = REST.rig(stage)
+	PARTSOF["Rest" .. stage] = if stage == 1 then { "Strip", "Awake" } elseif stage == 2 then { "Strip", "Sits", "Person" } else { "Strip", "Sleep", "Person" }
+end
 local worn = {}
+OverlapParams = { new = function() return {} end }
+function I.GetPartBoundsInBox() return FLAMES or {} end
 
 function AMARIA_BODY(rig, id)
 	local kind, person = string.match(id, "^(%w+)_(%w+)$")
@@ -66,7 +73,7 @@ function PARTS.amaria_fight()
 		workspace.CurrentCamera.CFrame = CFrame.new(kr.Position + Vector3.new(0, 3, 24)) -- seen: nothing behind the camera is drawn
 		khum.Health = 0
 		assert(mode(k) == "dying")
-		local fades, most = ACLIPS.of(who).fades, 0
+		local fades, most = if AMA.Rest[kind] then REST.fades(AMA.Rest[kind]) else ACLIPS.of(who).fades, 0
 		for _, span in fades do most = math.max(most, span[2]) end
 		assert(most < DATA.Service.Remains + def.remains, kind .. " is taken away before it has gone")
 		go(0.2) assert(part(k, "Body").Transparency < 0.05, "there at first")
@@ -178,9 +185,59 @@ function PARTS.amaria_strands()
 	end
 end
 
+-- "To rest": the strip reaches its end before the shadow falls, the flames in it go out one by one and burn again; the shadow can be struck along its whole length while it lies, and nowhere on the ground while it stands;
+-- the sleeper lies on the ground behind, never stretched, and nobody jumps from one picture to the next
+function PARTS.amaria_shadow()
+	for stage = 1, 4 do
+		clear()
+		local kind, s = "AmariaRest" .. stage, REST.Stages[stage]
+		local _, char, root = player(0, 0)
+		local k = spawned(kind, -10)
+		local kr = k:FindFirstChild("HumanoidRootPart")
+		local lamp = new("Part", "Candle", nil, { CFrame = CFrame.new(), Enabled = true }) lamp.Position = nil
+		local light = new("PointLight", "Light", lamp, { Enabled = true })
+		local isA = light.IsA light.IsA = function(_, c) return c == "Light" end
+		FLAMES = { lamp }
+		until_(k, "strike", 14)
+		local function foot() return kr.CFrame * CFrame.new(0, -(DATA.Kinds[kind].float + DATA.Kinds[kind].root.Y / 2), 0) end
+		local function world(prefix, i) local name = prefix .. i return foot() * (ARIG["Rest" .. stage][name].pivot + part(k, if prefix == "S" then "Body" else "Strip"):FindFirstChild(name).Transform.Position) end
+		lamp.CFrame = foot() * CFrame.new(0, 0, -s.long * 0.5)
+		go(s.at[2] - 0.05)
+		local far = (world("T", 11) - foot().Position).Magnitude
+		assert(far > s.long * 0.97, kind .. ": the strip has reached its end " .. far) assert(part(k, "Strip").Transparency < 0.5, "dark " .. part(k, "Strip").Transparency) assert(not light.Enabled, "the candle has gone out")
+		assert(world("S", 11).Y > s.long * 0.9 and (world("S", 11) - foot().Position).Y > 0, "it stands, leaning back")
+		go(s.at[3] - s.at[2] + 0.25)
+		local top = foot():PointToObjectSpace(world("S", 11)) assert(top.Y < 0.4 and -top.Z > s.long * 0.95, kind .. " lies: " .. tostring(top)) assert(part(k, "Strip").Transparency == 1, "strip gone")
+		for _, far_ in { 1, s.long * 0.5, s.long * 0.8 } do
+			local at = foot() * Vector3.new(s.base.X, 1, -far_)
+			assert(GAP(k, at, at + Vector3.new(0.1, 0, 0)) <= 0, kind .. " can be struck where it lies, at " .. far_)
+		end
+		go(s.at[5] - s.at[3] + 0.3)
+		local ahead = foot() * Vector3.new(s.base.X, 1, -s.long * 0.7) assert(GAP(k, ahead, ahead + Vector3.new(0.1, 0, 0)) > 0, "the empty ground cannot") assert(GAP(k, foot() * Vector3.new(s.base.X, 3, -1), foot() * Vector3.new(s.base.X, 3, 0)) <= 0, kind .. " where it stands " .. GAP(k, foot() * Vector3.new(s.base.X, 3, -1), foot() * Vector3.new(s.base.X, 3, 0)))
+		FLAMES = nil local dark = 0 while not light.Enabled and dark < 9 do go(0.1) dark += 0.1 end assert(light.Enabled, "and burns again")
+		-- hunting: pictures without jumps, the sleeper whole and on the ground
+		local last, jump, least, most = {}, 0, 99, 0
+		go(8, function()
+			root.CFrame = CFrame.new(math.sin(os.clock()) * 25, 3, math.cos(os.clock()) * 25) k:SetAttribute("Calm", nil)
+			services.RunService.PreAnimation:Fire(1 / 60)
+			for i = 0, 11 do
+				local at = world("S", i) if last[i] then jump = math.max(jump, (at - last[i]).Magnitude) end last[i] = at
+				if s.sleeper and i > 0 then
+					local a, b = "Z" .. i, "Z" .. i - 1 local z = part(k, "Sleep") local p = function(n) return ARIG["Rest" .. stage][n].pivot + z:FindFirstChild(n).Transform.Position end
+					local gap = (p(a) - p(b)).Magnitude / (s.sleeper.long / 11) least, most = math.min(least, gap), math.max(most, gap)
+					assert(math.abs((foot() * p(a)).Y - 0.08) < 0.1, "on the ground " .. (foot() * p(a)).Y)
+				end
+			end
+		end)
+		print(string.format("%s: farthest in one picture %.2f studs; the sleeper's links %.2f to %.2f of their length", kind, jump, least, most))
+		assert(least > 0.9 and most < 1.1 or not s.sleeper, "stretched")
+	end
+	clear()
+end
+
 -- Twelve at once: what a picture costs, and that nothing is left over
 function PARTS.amaria_crowd()
-	for _, set in { { "AmariaKnown4", "AmariaSeen4", "AmariaBack4", "AmariaHeld4" }, { "AmariaKnown1", "AmariaSeen2", "AmariaBack3", "AmariaHeld2" } } do
+	for _, set in { { "AmariaKnown4", "AmariaSeen4", "AmariaBack4", "AmariaHeld4" }, { "AmariaKnown1", "AmariaSeen2", "AmariaRest4", "AmariaHeld2" } } do
 		clear()
 		local _, _, _, hum = player(0, 0)
 		hum.MaxHealth, hum.Health = 1e6, 1e6

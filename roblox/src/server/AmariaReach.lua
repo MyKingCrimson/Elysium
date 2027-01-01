@@ -1,6 +1,6 @@
 --!strict
 -- Purpose: where what Amaria's corrupted people strike with is, picture by picture, as CreatureReach has it for the others: the same arms, strands and bodies that are seen, and only while they come down.
--- Dependencies: none. Made by tools/amaria/mkclips.py from the clips; do not edit.
+-- Dependencies: AmariaRestMotion. Made by tools/amaria/mkclips.py from the clips; do not edit.
 -- Public: AmariaReach[who] = { thick, Strike = { hit = { from, to }, free, frames, near = { [0] = { [picture - hit[1] + 1] = lines } } } }; a line is a row of x, y, z: studs from the spot on the ground under it, forward -Z; thick: studs round a line.
 local AmariaReach: { [string]: any } = {
 	Known1 = { thick = 0.47, Strike = { hit = { 49, 55 }, free = 179, frames = 191, near = { [0] = {
@@ -209,5 +209,8 @@ local AmariaReach: { [string]: any } = {
 		{ { -1.2, 2.8, -7.8, -0.6, 2, -9.1 }, { -0.6, 2, -9.1, 0, 1.3, -10.2 }, { 0, 1.3, -10.2, 0.5, 0.7, -11.3 }, { 0.5, 0.7, -11.3, 1, 0, -12.4 } },
 	} } } },
 }
+
+local REST = require(game:GetService("ReplicatedStorage"):WaitForChild("AmariaRestMotion")) :: any -- "to rest" is worked out, not baked
+for stage in REST.Stages do AmariaReach["Rest" .. stage] = REST.reach(stage) end
 
 return AmariaReach

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""python3 run.py LUAU [fight | parry | strands | rest | crowd | look]   Runs Amaria's corrupted people on the creature base offline (test.luau), with the installer's patches in place."""
+"""python3 run.py LUAU [fight | parry | strands | rest | shadow | crowd | look]   Runs Amaria's corrupted people on the creature base offline (test.luau), with the installer's patches in place."""
 import importlib.util, os, pathlib, subprocess, sys, tempfile
 here = pathlib.Path(__file__).resolve().parent; root = here.parent.parent; lab = here.parent / "animlab"
 spec = importlib.util.spec_from_file_location("patches", root / "amaria/patches.py"); P = importlib.util.module_from_spec(spec); spec.loader.exec_module(P)
@@ -25,12 +25,13 @@ test = (here.parent / "creatures/test.luau").read_text()
 old = "	local root, b = rig:FindFirstChild(\"HumanoidRootPart\"), new(\"Model\", id)\n"
 assert test.count(old) == 1
 test = test.replace(old, """	if string.sub(id, 1, 6) == "Amaria" then return AMARIA_BODY(rig, id) end\n""" + old)
+s = s.replace('-- An attack out of a run:', 'GAP = function(char, p0, p1) local t = fighters[char] return gapTo(t, t.root.Position, p0, p1) end\n-- An attack out of a run:', 1)
 test = test.replace('require({ __mod = "CombatServer" })\n', 'CACHE.BoulderDust = setmetatable({}, { __index = function() return function() end end })\n' + 'CACHE.AmariaMist = { start = function(at) table.insert(RINGS, { mist = at }) return {} end, stop = function() table.insert(RINGS, { over = true }) end }\nrequire({ __mod = "CombatServer" })\n', 1)
 cut = test.index("PARTS[ARGS[1]]()")
 engine = (lab / "engine.luau").read_text(); at = "	function s:Connect(f)"; assert engine.count(at) == 1
 engine = engine.replace(at, "	function s:Once(f) local c c = s:Connect(function(...) c.Disconnect() f(...) end) return c end\n" + at)
 s += engine + test[:cut] + "\n" + (here / "test.luau").read_text() + test[cut:]
-PARTS = sys.argv[2:] or ["fight", "parry", "strands", "rest", "crowd"]
+PARTS = sys.argv[2:] or ["fight", "parry", "strands", "rest", "shadow", "crowd"]
 with tempfile.TemporaryDirectory() as d:
     f = pathlib.Path(d) / "amaria.luau"; f.write_text(s)
     runs = [subprocess.Popen([sys.executable, str(lab / "run.py"), sys.argv[1], str(root), str(f), "amaria_" + part]) for part in PARTS]

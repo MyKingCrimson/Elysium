@@ -41,14 +41,15 @@ AmariaLife.Places = {
 	{ id = "Held", marker = "amaria.held", name = "Hearthholm, under the sealed keep", family = "hearthholm", night = {}, signs = "It is warm at this door, and there is morning light in the shutter." },
 	{ id = "Seen", marker = "amaria.seen", name = "Aurumvale, the wards far from the golden road", family = "mafia", night = { 3 }, signs = "Every chair has been turned to face one spot." },
 	{ id = "Known", marker = "amaria.known", name = "Lumengard, by the Inquisition's watch houses", family = "asthopholean", night = {}, signs = "Every drawer and every shutter stands open." },
+	{ id = "Rest", marker = "amaria.rest", name = "Lumengard, the clerics' sleeping hall", family = "asthopholean", night = { 3 }, signs = "Every candle here has burned down, and nobody has slept." },
 } :: { Place }
 
 local function hex(s: string): Color3
 	return Color3.fromHex(s)
 end
 
-local KEEPSAKE = { Back = "SecondBowl", Held = "MittensOnACord", Seen = "BlankMirror", Known = "NamedButton" }
-local WISH = { Back = "WishBack", Held = "WishHeld", Seen = "WishSeen", Known = "WishKnown" }
+local KEEPSAKE = { Back = "SecondBowl", Held = "MittensOnACord", Seen = "BlankMirror", Known = "NamedButton", Rest = "CandleEnd" }
+local WISH = { Back = "WishBack", Held = "WishHeld", Seen = "WishSeen", Known = "WishKnown", Rest = "WishRest" }
 AmariaLife.Keepsake, AmariaLife.Wish = KEEPSAKE, WISH
 
 local function keepsake(name: string, icon: string, colour: string, of: string, desc: string): any
@@ -62,6 +63,7 @@ AmariaLife.Items = {
 	MittensOnACord = keepsake("Mittens on a Cord", "roll", "#8E7B6A", "Held", "Two mittens on one cord, so that neither could be lost without the other."),
 	BlankMirror = keepsake("Blank Hand Mirror", "coin", "#B9B2A6", "Seen", "Held up so often that the silver has worn away. It shows whoever looks nothing at all."),
 	NamedButton = keepsake("Coat Button", "coin", "#6E5A44", "Known", "Plain horn. On the inside, where nobody would ever have looked, there is a name."),
+	CandleEnd = keepsake("Candle End", "horn", "#CDBD9A", "Rest", "It was set beside a bed every evening. The wick is still white."),
 	LinedCloth = {
 		name = "Lined Cloth", kind = "material", rarity = "rare", stack = 10, weight = 0.4, icon = "roll", iconColor = hex("#D9CDB8"), caption = "Material",
 		desc = "Linen with dark red lines in it, straight and evenly spaced. They are not dyed, not woven, and they do not wash out.",
@@ -70,6 +72,7 @@ AmariaLife.Items = {
 	WishHeld = wish("To Be Held", "Held", "It weighs nothing, and it is warm."),
 	WishSeen = wish("To Be Seen", "Seen", "It weighs nothing. Strangers look up as you pass."),
 	WishKnown = wish("To Be Known", "Known", "It weighs nothing. You catch yourself about to say something you never told anybody."),
+	WishRest = wish("To Rest", "Rest", "It weighs nothing. Your shadow is a little slower than you are."),
 } :: { [string]: any }
 
 function AmariaLife.kindOf(id: string, stage: number): string

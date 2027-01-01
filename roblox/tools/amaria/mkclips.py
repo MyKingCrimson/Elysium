@@ -92,8 +92,8 @@ return AmariaClips
 """)
 (SV / "AmariaReach.lua").write_text("""--!strict
 -- Purpose: where what Amaria's corrupted people strike with is, picture by picture, as CreatureReach has it for the others: the same arms, strands and bodies that are seen, and only while they come down.
--- Dependencies: none. Made by tools/amaria/mkclips.py from the clips; do not edit.
+-- Dependencies: AmariaRestMotion. Made by tools/amaria/mkclips.py from the clips; do not edit.
 -- Public: AmariaReach[who] = { thick, Strike = { hit = { from, to }, free, frames, near = { [0] = { [picture - hit[1] + 1] = lines } } } }; a line is a row of x, y, z: studs from the spot on the ground under it, forward -Z; thick: studs round a line.
 local AmariaReach: { [string]: any } = {
-""" + reach + "}\n\nreturn AmariaReach\n")
+""" + reach + '}\n\nlocal REST = require(game:GetService("ReplicatedStorage"):WaitForChild("AmariaRestMotion")) :: any -- "to rest" is worked out, not baked\nfor stage in REST.Stages do AmariaReach["Rest" .. stage] = REST.reach(stage) end\n\nreturn AmariaReach\n')
 np.savez_compressed("/tmp/amaria_ref.npz", **ref); print("all", total // 1024, "KB of text")

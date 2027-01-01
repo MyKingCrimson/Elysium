@@ -1,10 +1,11 @@
 --!strict
--- Purpose: the rows of Amaria's corrupted people for CreatureData.Kinds: four wishes, each in four stages, from somebody still human to what she made of them.
--- Dependencies: none.
--- Public: Kinds[kind], Order, Who[kind] = the name in AmariaRig, AmariaClips and AmariaReach, Hidden, Strands, Ring, Near, Mist, Two.
+-- Purpose: the rows of Amaria's corrupted people for CreatureData.Kinds: five wishes, each in four stages, from somebody still human to what she made of them.
+-- Dependencies: AmariaRestMotion (when the shadow of "to rest" stands and when it lies).
+-- Public: Kinds[kind], Order, Who[kind] = the name in AmariaRig, AmariaClips and AmariaReach, Hidden, Strands, Ring, Near, Mist, Two, Rest[kind] = its stage.
 --
--- To be known (coats within coats), to be seen (pulled at by every look), to have her back (carries whom they lost), to be held (does not let go).
+-- To be known (coats within coats), to be seen (pulled at by every look), to have her back (carries whom they lost), to be held (does not let go), to rest (the shadow is the monster, the person lies in the shadow's place).
 -- Every one strikes one blow with a long warning, and stays in it for a moment: that is the players' chance.
+local MOTION = require(game:GetService("ReplicatedStorage"):WaitForChild("AmariaRestMotion")) :: any
 local AmariaData = {}
 
 type Stage = {
@@ -13,6 +14,7 @@ type Stage = {
 }
 
 local FOUR, SIX = { "f1", "m1", "f2", "m2" }, { "f1", "m1", "f2", "m2", "f3", "m3" }
+local PAIR = { "f2", "m3" }
 local NUMBER = { "I", "II", "III", "IV" }
 local V = Vector3.new
 
@@ -77,6 +79,21 @@ local WISHES: { { id: string, name: string, desc: { string }, stages: { Stage } 
 			{ health = 620, speed = 6.4, walk = 2.5, damage = 26, poise = 50, reach = { 5, 11.4 }, rest = { 1.5, 3 }, root = V(5, 4, 4), turn = 2.6, radius = 4.4, above = 10.4, wide = 20, remains = 1.5, people = { "a", "b" } },
 		},
 	},
+	{
+		id = "Rest", name = "To rest",
+		desc = {
+			"Somebody who has not slept for a long time. Their shadow has sat up beside them.",
+			"They have sat down. It is the shadow that stands now.",
+			"The two have changed places. Whoever lies there is asleep, flat as paint on the floor, and cannot be hurt.",
+			"The shadow is the monster. A dark strip grows over the floor towards you, the candles in it go out, and it falls its whole length. While it lies there, it can be struck anywhere.",
+		},
+		stages = {
+			{ health = 90, speed = 7.6, walk = 2.6, damage = 10, poise = 20, reach = { 0, 6.4 }, rest = { 1, 2 }, root = V(2, 2, 1.6), turn = 5, radius = 1.3, above = 2.6, wide = 10, remains = 0, people = PAIR },
+			{ health = 140, speed = 7.4, walk = 2.6, damage = 14, poise = 26, reach = { 0, 6.4 }, rest = { 1, 2.2 }, root = V(2.4, 2.4, 2), turn = 4.5, radius = 1.5, above = 4.4, wide = 10, remains = 0, people = PAIR },
+			{ health = 230, speed = 7.2, walk = 2.6, damage = 20, poise = 34, reach = { 0, 8 }, rest = { 1.2, 2.4 }, root = V(2.4, 2.4, 2), turn = 3.6, radius = 1.6, above = 7, wide = 12, remains = 0, people = PAIR },
+			{ health = 460, speed = 6.8, walk = 2.6, damage = 28, poise = 46, reach = { 0, 12.4 }, rest = { 1.4, 2.8 }, root = V(3, 3, 2.4), turn = 2.6, radius = 2, above = 11, wide = 18, remains = 0.6, people = PAIR },
+		},
+	},
 }
 
 AmariaData.Kinds = {} :: { [string]: any }
@@ -90,6 +107,17 @@ local ARCH = {
 	{ from = V(0, 6.6, 3), to = V(0, 9, 0.6), radius = 1.1 },
 	{ from = V(0, 9.1, -0.6), to = V(0, 9.4, -4.6), radius = 1.4 },
 }
+-- The shadow for blades: upright while it stands; its whole length on the ground while it lies there after its fall (`strike`, `upright`: seconds of the blow in which a body counts, or does not).
+local function shadowBodies(stage: number, radius: number): { any }
+	local s = MOTION.Stages[stage]
+	local down, up = s.at[3] - 0.05, s.at[4] + 0.5
+	local x, half = s.base.X, s.wide * 0.16
+	return {
+		{ from = V(x, 1, s.base.Z * 0.5), to = V(x, s.long * 0.82, s.base.Z), radius = radius, upright = { down, up } },
+		{ from = V(x, 0.7, -0.5), to = V(x, 0.7, -s.long * 0.86), radius = half, strike = { down, up } },
+	}
+end
+AmariaData.Rest = {} :: { [string]: number }
 local FLOAT = 0.6 -- studs its root part hangs over the ground: it climbs steps and never drags
 
 for _, wish in WISHES do
@@ -98,9 +126,9 @@ for _, wish in WISHES do
 		AmariaData.Kinds[kind] = {
 			name = `{wish.name} {NUMBER[stage]}`, desc = wish.desc[stage], mind = "Hunter", body = kind, people = n.people,
 			health = n.health, speed = n.speed, stroll = n.walk, notice = 26 + 6 * stage, giveUp = 70 + 10 * stage,
-			root = n.root, float = FLOAT, turn = n.turn, wide = n.wide, remains = n.remains, fades = 0.3, steady = wish.id == "Back" or nil,
+			root = n.root, float = FLOAT, turn = n.turn, wide = n.wide, remains = n.remains, fades = 0.3, steady = wish.id == "Back" or wish.id == "Rest" or nil,
 			hit = { radius = n.radius, below = FLOAT + n.root.Y / 2 - 0.2, above = n.above, back = n.back or 0 },
-			bodies = if who == "Back4" then ARCH else nil,
+			bodies = if who == "Back4" then ARCH elseif wish.id == "Rest" then shadowBodies(stage, n.radius) else nil,
 			attacks = { Strike = { kind = n.kind or "heavy", damage = n.damage, poise = n.poise, knockback = 4 + 3 * stage, reach = n.reach, rest = n.rest } },
 			own = {
 				Alert = n.alert or (0.8 + 0.2 * stage), Engage = n.reach[2] * 1.5, Rouse = 0.4, Dash = if n.alert then { 0, 0 } else { 4, if stage > 2 then 9 else 13 },
@@ -110,6 +138,7 @@ for _, wish in WISHES do
 		}
 		table.insert(AmariaData.Order, kind)
 		AmariaData.Who[kind] = who
+		if wish.id == "Rest" then AmariaData.Rest[kind] = stage end
 	end
 end
 
