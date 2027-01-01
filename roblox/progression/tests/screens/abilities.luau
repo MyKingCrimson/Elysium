@@ -146,6 +146,10 @@ expect("one board for all three", count("BillboardGui") == 1)
 local words = {} for _, k in ipairs(sight:GetChildren()) do if k.ClassName == "BillboardGui" then for _, l in ipairs(k:GetChildren()) do if l.ClassName == "TextLabel" and l.Visible then table.insert(words, l.Text) end end end end
 expect("the name and what is ready: " .. table.concat(words, " / "), words[1] == Deck.ById.TongueOfFire.name and words[2] == "Ready: " .. Deck.ById.EmberBolt.name)
 other:SetAttribute("Ability", nil) card("Bars", { on = false }) card("Skills", { on = false }) for _ = 1, 10 do run(0.1) end expect("all gone after the fight", count("BillboardGui") == 0)
+card("Beast", { char = other, name = "Wolf", weak = { "Light", "Fire" }, resists = { "Sea" }, time = 1 })
+words = {} for _, k in ipairs(sight:GetChildren()) do if k.ClassName == "BillboardGui" then for _, l in ipairs(k:GetChildren()) do if l.ClassName == "TextLabel" and l.Visible then table.insert(words, l.Text) end end end end
+expect("a creature read: " .. table.concat(words, " / "), #words == 3 and words[2] == "Weak to: light weapons, fire" and words[3] == "Resists: sea and ice")
+for _ = 1, 15 do run(0.1) end expect("and it goes after its time", count("BillboardGui") == 0)
 rawset(Workspace, "Raycast", function(_, from) return { Position = from, Normal = Vector3.new(0, 1, 0) } end)
 card("Thread", { char = other, time = 3 }) for i = 1, 10 do oroot.Position = Vector3.new(i * 3, 0, -6) run(0.2) end expect("footprints: " .. count("Part"), count("Part") >= 8) for _ = 1, 40 do run(0.1) end expect("they fade", count("Part") == 0)
 rawset(Workspace, "Raycast", function() return nil end)

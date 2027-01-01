@@ -293,6 +293,11 @@ Mend is ONE spell (Dec 17): `SpellData.Spells.Mend`, key `SpellData.Input.Mend` 
 - Meshes: `assets/flowers/flowers_all.obj` (66 parts, `tools/alchemy/combine_obj.py`), imported once into `ReplicatedStorage.Alchemy.FlowerParts` by `alchemy/setup_flowerparts.lua`. Without them plain parts stand in.
 - Installer: `install/install_alchemy.lua`, built by `alchemy/build_install.py` (patches in `alchemy/patches.py`; SkillConfig, SkillData, ItemData, ElysiumUI, CharacterLayers, AdminServer, AdminClient).
 
+## The fallen, weaknesses of creatures, the belt lamp
+- `RescueService`: `putDown(fighter)`, `carriedBy(fighter)` -> who carries them or nil. Stances `carry` and `carried` (attribute `Stance`). Prompts on the fallen carry the tag `Fallen`; BodyClient shows them to the group only. Numbers: `BodyConfig.Rescue`.
+- `BeastLore` (shared): `Of[creature] = { weak, resists, stone }`, `of(id)` (small and tiny kobolds share a row), `mul(creature, class, school)`, `line(list)`. A new creature gets its row HERE. `BeastService` applies it to every blow of a player and tells CardClient `Beast`.
+- `LampService`: `light(fighter, on)`; asked with the stance request (`lampOn`, `lampOff`). Character attribute `Lamp`, model `BeltLamp` with the PointLight `BeltLight`. `StanceService.noticed(fighter)` works out `Notice` and `NoticeWild` from stance and lamp. Numbers: `BodyConfig.Lamp`.
+
 ## Progression: Combat Rating, stats, cards, abilities, jobs (Dec 31)
 
 - Code: `roblox/progression/` (README there). In the game: folder `ReplicatedStorage.Progression` (shared modules + screens), `ServerScriptService.ProgressionService`, `StarterPlayerScripts.ProgressionClient`. Installer `roblox/install/install_progression.lua`, built by `roblox/progression/build_install.py`.

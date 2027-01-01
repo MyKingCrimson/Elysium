@@ -77,7 +77,7 @@ Seven card texts changed with the rules: Arrow Habit (5 stamina each), Quiet Roo
 Poses are plain stand-ins until the drawn clips come from the animation work.
 Play: F2, Fighter, row Body: Down, Frighten, Dazzle, Darken, Fall 60. Then run until you walk, jump off 25, 40 and 60 studs with and without the roll, C and held C, Braced against a boar. Look at the feet of a crouched walk and at the knees of somebody who sits. With two players: is a crouched caster's charge hidden? Not tried in Studio; two players, touch and gamepad not tried.
 
-### Camps with a fire (its own installer, `install_camp.lua`)
+### Camps with a fire (`install_camp.lua`, now part of `install_field.lua`)
 
 The owner chose this piece on a card (Jan 1). Install LAST of the four, and once more whenever another of them runs again. It holds all of `install_body.lua` as well, so that one may be left out. No uploads. A second run changes nothing (tried offline). Don't build `patches_body` again: its scripts now ask for `CampService`.
 `CampConfig` holds every number, `CampService` the rules, `CampModels` the look (plain stand-ins from a few parts). Our own rules, none of them asked for one by one:
@@ -87,13 +87,20 @@ The owner chose this piece on a card (Jan 1). Install LAST of the four, and once
 - Four card texts changed to say this: Warm Hands, Trophy on the Wall, Hothouse, Banner.
 Play: F2, Fighter, Camp, Light; then the cards from F2. Look at the fire at night and in a cave, at a slope and beside an anvil; leave and come back for the flower. With two players: a blow into the fire of truce, a friend's blade, the banner. Not tried in Studio; two players, touch and gamepad not tried. The fire has one light without shadows and 14 particles a second; frame rate not measured.
 
+### The fallen, weaknesses, the lamp (`install_field.lua`, the last installer)
+
+`patches_field.py` holds all of `install_body.lua` and `install_camp.lua`. Order: `install_card_deeds.lua`, `install_gear.lua`, `install_field.lua`; once more whenever another of them runs again. No uploads. 241 of 380 cards work. Our own rules, none asked for one by one:
+- The fallen (`RescueService`, numbers `BodyConfig.Rescue`): only their own group. Hold E 4 s: up with 30% health; a blow breaks it off. Hold G: over the shoulder, at 65% of the walk, no running; fighting, guarding, dodging, water or a saddle let them go, the crouch key puts them down. Who lies still wakes after 20 s, also in somebody's arms. Cards: Broad Back (full speed, and you may run), Where They Fell.
+- Weaknesses (`BeastLore`, `BeastService`): everybody does 15% more to a weakness and 15% less to what is resisted; by weapon class, or by school for spells. Kobolds and boulder crabs checked by the creatures thread; the feral drake's row is proposed; the rest are first guesses. Cards: Read the Beast and Lecture (face a creature 5 s within 45 studs; either card alone reads), Miner's Arm (boulder crabs; its text lost "armour made of stone", there is none).
+- The lamp (`LampService`, numbers `BodyConfig.Lamp`): L (pad LT + down), at night and in the mines. Others see it, the dark no longer makes fear last longer, creatures notice you from 1.3 times as far. Daylight and water put it out. In the mines `MineView` tells the server about its lamp (three marked spots). Card: Longer Light.
+
+Play: F2, Fighter. Group, Joins beside a training dummy, then Fallen, Friend down; raise it, carry it, put it down with C. Creature, Read. L at night, and in a mine. Look at: how the carried body lies, whether it drags the one who carries, feet, the prompts on a phone, a carried player's own screen, two players. Nothing of this has run in Studio.
+
 ### What waits, and for what
 
 | Needs first | Cards |
 |---|---|
-| something besides a group: a map, carrying, raising the fallen by hand (owner asked Jan 1) | Mapmaker, Broad Back, Where They Fell |
-| lights carried in the hand (owner asked Jan 1) | Longer Light |
-| weak spots of creatures (owner asked Jan 1) | Read the Beast, Lecture, Miner's Arm |
+| a map | Mapmaker |
 | bows and guns | the 14 ranged cards, Hit and Run, Lightning Rod, Too Close, One White Arrow |
 | an attack of its own, or bows | Half Sword (armour counts now; the short thrust is a new move), The Gap in the Plate |
 | lock-on | Dust Cloud, Slip Away, Gone |
@@ -125,6 +132,9 @@ Not checked: any of it in Studio, two players, a real phone or gamepad, real cos
     python3 roblox/progression/tests/run.py gearcards
     python3 roblox/progression/tests/run.py body
     python3 roblox/progression/tests/run.py camp
+    python3 roblox/progression/tests/run.py rescue
+    python3 roblox/progression/tests/run.py beasts
+    python3 roblox/progression/tests/run.py lamp
     python3 roblox/progression/tests/run.py gear <live scripts> <folder written by the dry run of patches_gear with --out>
     python3 roblox/progression/tests/run.py jobs <live scripts>
     python3 roblox/progression/tests/run.py server <live scripts>

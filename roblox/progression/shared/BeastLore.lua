@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: what every creature is weak to and what it resists, and the numbers of the cards about it (Read the Beast, Lecture, Miner's Arm).
 -- Dependencies: none. Ids are those of SkillConfig.Creatures and CreatureData.Kinds; kinds of blows are the weapon classes and the magic schools.
--- Public API: More, Less, Look, Lecture, Stone, Of[creature] = { weak, resists, stone }, Words[kind], mul(creature, class?, school?) -> number, line(list) -> text.
+-- Public API: More, Less, Look, Lecture, Stone, Of[creature] = { weak, resists, stone }, Words[kind], of(creature), mul(creature, class?, school?) -> number, line(list) -> text.
 
 type Beast = { weak: { string }, resists: { string }?, stone: boolean? }
 local B = {}
@@ -29,6 +29,7 @@ B.Of = {
 	KoboldTail = { weak = { "Light", "Sea" } },
 	KoboldElder = { weak = { "Light" }, resists = { "Force" } },
 	KoboldYoung = { weak = { "Force" } },
+	FeralDrake = { weak = { "Heavy", "Storm" }, resists = { "Fire", "Sea" } }, -- proposed by the creatures thread
 	BoulderMeadow = stone(), BoulderShore = stone(), BoulderMoor = stone(), BoulderForest = stone(), BoulderBasalt = stone(), BoulderYoung = stone(),
 } :: { [string]: Beast }
 
@@ -37,8 +38,13 @@ B.Words = {
 	Fire = "fire", Storm = "storm", Sea = "sea and ice", Holy = "holy magic", Blood = "blood magic", Nature = "nature", Death = "death magic", Force = "force", Ash = "ash",
 } :: { [string]: string }
 
+-- the small and tiny ones share the row of the full grown
+function B.of(creature: any): Beast?
+	if type(creature) ~= "string" then return nil end
+	return B.Of[creature] or B.Of[(creature:gsub("Small$", ""):gsub("Tiny$", ""))]
+end
 function B.mul(creature: string, class: string?, school: string?): number
-	local b = B.Of[creature]
+	local b = B.of(creature)
 	local kind = school or class
 	if not (b and kind) then return 1 end
 	if table.find(b.weak, kind) then return 1 + B.More end

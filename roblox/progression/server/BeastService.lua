@@ -12,8 +12,6 @@ local Deck = require(Progression:WaitForChild("AbilityDeck")) :: any
 local SCHOOLS = (require(Progression:WaitForChild("ProgressionConfig")) :: any).Abilities.Schools
 local K = require(ReplicatedStorage:WaitForChild("Skills"):WaitForChild("SkillConfig")) :: any
 local CARDS = require(ServerScriptService:WaitForChild("CardEffects")) :: any
-local data = ReplicatedStorage:FindFirstChild("CreatureData")
-local KINDS: any = data and (require(data) :: any).Kinds or {}
 
 type Fighter = any
 type Looking = { at: Fighter?, since: number, seen: number, next: number }
@@ -24,13 +22,17 @@ local has = CARDS.has
 local looks: { [Fighter]: Looking } = setmetatable({}, { __mode = "k" }) :: any
 local lessons: { [Fighter]: { [Fighter]: number } } = setmetatable({}, { __mode = "k" }) :: any -- creature -> who taught it -> until when
 
-local function row(id: string): any return KINDS[id] or K.Creatures[id] end
+local function kindOf(id: string): any
+	local data = ReplicatedStorage:FindFirstChild("CreatureData")
+	return data and (require(data) :: any).Kinds[id] or nil
+end
+local function row(id: string): any return kindOf(id) or K.Creatures[id] end
 local function nameOf(id: string): string
 	local def = row(id)
 	return def and def.name or id
 end
 local function tell(f: Fighter, g: Fighter, seconds: number)
-	local b = L.Of[g.creature]
+	local b = L.of(g.creature)
 	CARDS.tell(f, "Beast", { char = g.char, name = nameOf(g.creature), weak = b and b.weak or {}, resists = b and b.resists or {}, time = seconds })
 end
 
@@ -42,7 +44,7 @@ local function faced(f: Fighter): Fighter?
 	A.FX.each(function(g: Fighter)
 		if not g.creature or not A.alive(g) then return end
 		local off = A.flat(g.root.Position - f.root.Position)
-		local def = KINDS[g.creature]
+		local def = kindOf(g.creature)
 		if off.Magnitude > L.Look.studs + (def and def.wide or 0) / 2 or off.Magnitude < 0.1 then return end
 		local dot = look.Unit:Dot(off.Unit)
 		if dot >= most and not A.wall(f.root.Position, g.root.Position) then best, most = g, dot end
@@ -98,7 +100,7 @@ function M.over(hooks: any): any
 		local school = def and SCHOOLS[def.group] and def.group or nil
 		amount *= L.mul(f.creature, not (def and def.magic) and A.classOf(by) or nil, school)
 		if taught(by, f) then amount *= 1 + L.Lecture.more end
-		local b = L.Of[f.creature]
+		local b = L.of(f.creature)
 		if b and b.stone and has(by, "MinersArm") then amount *= 1 + L.Stone end
 		return amount
 	end
@@ -114,7 +116,7 @@ function M.admin(player: Player): (boolean, string)
 	end
 	if not (f and best) then return false, "No creature near." end
 	tell(f, best, L.Look.known)
-	local b = L.Of[best.creature]
+	local b = L.of(best.creature)
 	return true, ("%s: weak to %s."):format(nameOf(best.creature), L.line(b and b.weak))
 end
 

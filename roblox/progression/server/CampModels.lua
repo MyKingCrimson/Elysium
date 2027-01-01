@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: what a camp is made of: the fire in its ring of stones, a trophy on a post, a flower in a pot, a banner. Plain stand-ins from a few parts.
 -- Dependencies: ElysiumTheme (colours), CampConfig, AlchemyData (the pieces of a flower).
--- Public API: fire(at, truce) -> Model; post(model, at), pot(model, at, id, parts) -> added to a fire; banner(at) -> Model; meadow(at, studs, count) -> Model? (Where They Fell).
+-- Public API: fire(at, truce) -> Model; post(model, at), pot(model, at, id, parts) -> added to a fire; banner(at) -> Model; meadow(at, studs, count) -> Model? (Where They Fell); lamp(char, root, numbers) -> Model, PointLight.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local N = require(ReplicatedStorage:WaitForChild("Progression"):WaitForChild("CampConfig")) :: any
@@ -72,6 +72,26 @@ function M.pot(m: Model, at: Vector3, id: string, parts: { [string]: any })
 		b.CFrame = p * CFrame.new(spec.offset + Vector3.new(0, 0.45, 0))
 		b.Parent = m
 	end
+end
+-- the small lamp at somebody's belt; its light is named for LampService and BodyClient
+function M.lamp(char: Model, root: BasePart, n: any): (Model, PointLight)
+	local m = Instance.new("Model")
+	m.Name = "BeltLamp"
+	local at = root.CFrame * CFrame.new(1.05, -0.95, -0.35)
+	local glass = part(m, "Glass", Vector3.new(0.26, 0.34, 0.26), at, Color3.fromRGB(n.colour[1], n.colour[2], n.colour[3]), Enum.Material.Neon)
+	for _, up in ipairs({ 0.21, -0.21 }) do part(m, "Cap", Vector3.new(0.34, 0.09, 0.34), at * CFrame.new(0, up, 0), T.Dive.Finds.Metal, Enum.Material.Metal) end
+	for _, p in ipairs(m:GetChildren()) do
+		if p:IsA("BasePart") then
+			p.Massless, p.CastShadow = true, false
+			local w = Instance.new("WeldConstraint")
+			w.Part0, w.Part1, w.Parent = root, p, p
+			p.Anchored = false
+		end
+	end
+	local light = Instance.new("PointLight")
+	light.Name, light.Color, light.Range, light.Brightness, light.Shadows, light.Parent = "BeltLight", glass.Color, n.range, n.power, false, glass
+	m.Parent = char
+	return m, light
 end
 -- a ring of the flowers of the fields around somebody who fell
 function M.meadow(at: Vector3, studs: number, count: number): Model?

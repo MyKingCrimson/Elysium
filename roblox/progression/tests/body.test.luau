@@ -1,5 +1,7 @@
 -- crouching, sitting, crawling, fear, blinding, stamina and falls (StanceService, FearService, StaminaService), behind the real cards and abilities and the stand-in fight of abilities.test.luau
 local S, FEAR, STAM = require({ __mod = "StanceService" }), require({ __mod = "FearService" }), require({ __mod = "StaminaService" })
+Vector2 = Vector2 or { new = function() end } svc.AddTag = function() end -- the prompts on the fallen (rescue.test.luau tries them)
+do local make = Instance.new Instance.new = function(class, ...) local o = make(class, ...) local e = { Connect = function() end } if class == "ProximityPrompt" then o = { PromptButtonHoldBegan = e, PromptButtonHoldEnded = e, Triggered = e, Destroy = function() end } end return o end end
 local B, Perks = require({ __mod = "BodyConfig" }), require({ __mod = "PerkDeck" })
 task = { delay = function(s, fn) A.later(s, fn) end, defer = function(fn) fn() end, spawn = function(fn) fn() end }
 CARDS.bind(setmetatable({ maxPoise = 100, night = function() return false end, fire = function() return false end, rise = function() return true end, finish = function() end }, { __index = FX }))

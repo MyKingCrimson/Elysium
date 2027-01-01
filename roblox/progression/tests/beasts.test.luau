@@ -2,6 +2,7 @@
 local L, Perks, Config = require({ __mod = "BeastLore" }), require({ __mod = "PerkDeck" }), C
 CARDS.bind(setmetatable({ maxPoise = 100, night = function() return false end, fire = function() return false end, rise = function() return true end, finish = function() end }, { __index = FX }))
 svc.ClockTime = 12
+svc.FindFirstChild = function(_, n) return n == "CreatureData" and { __mod = n } or nil end
 local told = {}
 CARDS.send = function(p, kind, d) if kind == "Beast" then table.insert(told, { p = p, d = d }) end end
 task = { delay = function(s, fn) A.later(s, fn) end, defer = function(fn) fn() end, spawn = function(fn) fn() end }
@@ -32,6 +33,7 @@ local other = person(vec(0, 3, 5), "Sword") check("nothing changes between playe
 local fire for _, a in ipairs(Deck.List) do if a.group == "Fire" and a.magic then fire = a.id break end end
 check("fire on a wolf", near(blow(f, beast("Wolf"), fire) / blow(f, beast("Hare"), fire), 1 + L.More)) check("fire on stone, dagger or not", near(blow(f, beast("BoulderYoung"), fire) / blow(f, beast("Hare"), fire), 1 - L.Less))
 
+check("small kobolds like the big ones", L.of("KoboldScaleSmall") == L.Of.KoboldScale and L.of("KoboldYoungTiny") == L.Of.KoboldYoung)
 -- the look
 f = fresh("Sword", "ReadTheBeast") local g = beast("Wolf") go(L.Look.time - 0.5) check("not before five seconds", #told == 0) go(1) check("read", #told == 1 and told[1].d.weak[1] == "Light" and told[1].d.resists[1] == "Sea" and told[1].p == f.player)
 f = fresh("Sword", "ReadTheBeast") g = beast("Wolf") go(3) g.root.Position = vec(0, 3, -20) go(1) g.root.Position = vec(0, 3, 20) go(3) check("looking away begins again", #told == 0)

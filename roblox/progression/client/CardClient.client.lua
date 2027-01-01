@@ -137,7 +137,7 @@ local function refresh(char: any)
 	if b.beasts then b.beasts.Visible = beast ~= nil end
 	if beast then
 		b.name.Visible, b.skills.Visible = true, true
-		b.name.Text = ("%s, health %d of %d"):format(beast.name, hum and math.ceil(hum.Health) or 0, hum and math.ceil(hum.MaxHealth) or 0)
+		b.name.Text = hum and ("%s, health %d of %d"):format(beast.name, math.ceil(hum.Health), math.ceil(hum.MaxHealth)) or beast.name
 		b.skills.Text = "Weak to: " .. BEASTS.line(beast.weak)
 		if b.beasts then b.beasts.Text = "Resists: " .. BEASTS.line(beast.resists) end
 	end

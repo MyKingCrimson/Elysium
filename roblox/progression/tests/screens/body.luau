@@ -9,7 +9,8 @@ rawset(UIS, "IsGamepadButtonDown", function() return TRIGGER == true end)
 local steps = {}
 rawset(SERVICES.RunService, "BindToRenderStep", function(_, n, _, f) steps[n] = f end)
 Enum.RenderPriority = { Input = { Value = 100 }, Camera = { Value = 200 } }
-rawset(UIS, "JumpRequest", signal())
+rawset(UIS, "JumpRequest", signal()) rawset(Char, "ChildAdded", signal()) rawset(Player, "CharacterAdded", signal())
+SERVICES.CollectionService = { GetTagged = function() return {} end, GetInstanceAddedSignal = function() return signal() end } rawset(SERVICES.ContextActionService, "UnbindAction", function() end)
 rawset(SERVICES.ContextActionService, "SetTitle", function() end)
 rawset(Camera, "CFrame", CFrame.new(Vector3.new(0, 5, 10)))
 props.Humanoid.MoveDirection, props.Humanoid.FloorMaterial, props.Humanoid.SeatPart = true, true, true

@@ -89,6 +89,46 @@ UserInputService.JumpRequest:Connect(function()
 end)
 
 ---------------------------------------------------------------------------
+-- The lamp at the belt: in the dark under the open sky here, in the mines by MineView
+---------------------------------------------------------------------------
+local offered = false
+local function lampKey(_: string, state: Enum.UserInputState, input: InputObject): Enum.ContextActionResult
+	local pad = input.KeyCode == (Enum.KeyCode :: any)[B.Lamp.Pad]
+	if state ~= Enum.UserInputState.Begin or UI.anyOverlay() or pad and not UserInputService:IsGamepadButtonDown(Enum.UserInputType.Gamepad1, Enum.KeyCode.ButtonL2) then return Enum.ContextActionResult.Pass end
+	local char = player.Character
+	if char then ask(char:GetAttribute("Lamp") and "lampOff" or "lampOn") end
+	return pad and Enum.ContextActionResult.Sink or Enum.ContextActionResult.Pass
+end
+local function offerLamp()
+	local hour = Lighting.ClockTime
+	local want = (hour > B.Lamp.Night[1] or hour < B.Lamp.Night[2]) and player:GetAttribute("InCave") == nil
+	if want == offered then return end
+	offered = want
+	if not want then return ContextActionService:UnbindAction("BodyLamp") end
+	ContextActionService:BindActionAtPriority("BodyLamp", lampKey, true, PRIORITY, (Enum.KeyCode :: any)[B.Lamp.Key], (Enum.KeyCode :: any)[B.Lamp.Pad])
+	ContextActionService:SetTitle("BodyLamp", "Lamp")
+end
+Lighting:GetPropertyChangedSignal("ClockTime"):Connect(offerLamp)
+player:GetAttributeChangedSignal("InCave"):Connect(offerLamp)
+offerLamp()
+-- in the mines MineView already lights the way for its own player: not twice
+local function ownLamp()
+	local char = player.Character
+	local light = char and char:FindFirstChild("BeltLight", true)
+	if light and light:IsA("PointLight") then light.Enabled = player:GetAttribute("InCave") == nil end
+end
+local function watchLamp(char: Model)
+	char.ChildAdded:Connect(function(x)
+		if x.Name ~= "BeltLamp" then return end
+		local glass = x:WaitForChild("Glass", 2)
+		if glass and glass:WaitForChild("BeltLight", 2) then ownLamp() end
+	end)
+end
+if player.Character then watchLamp(player.Character) end
+player.CharacterAdded:Connect(watchLamp)
+player:GetAttributeChangedSignal("InCave"):Connect(ownLamp)
+
+---------------------------------------------------------------------------
 -- The picture: dark edges before a fear, a pale or dark veil when blinded
 ---------------------------------------------------------------------------
 local root = UI.screen("ElysiumBody", 3)

@@ -6,7 +6,8 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
-local N = (require(ReplicatedStorage:WaitForChild("Progression"):WaitForChild("BodyConfig")) :: any).Stance
+local BODY = require(ReplicatedStorage:WaitForChild("Progression"):WaitForChild("BodyConfig")) :: any
+local N, LAMP = BODY.Stance, BODY.Lamp
 local CARDS = require(ServerScriptService:WaitForChild("CardEffects")) :: any
 
 local meadow = ReplicatedStorage:FindFirstChild("MeadowMap")
@@ -32,17 +33,24 @@ local function flatSpeed(f: Fighter): number return A.flat(f.root.AssemblyLinear
 
 function M.of(f: Fighter): string? return kept[f] and kept[f].stance end
 
+-- how far creatures notice somebody: how low they keep, and whether their lamp burns (LampService calls this too)
+function M.noticed(f: Fighter)
+	local stance, lamp = M.of(f), f.char:GetAttribute("Lamp") and LAMP.notice or 1
+	local low = stance == "crouch"
+	local notice = stance == "lie" and N.Lie.notice or low and (f.char:GetAttribute("Loud") and N.Plate.notice or N.Crouch.notice) or 1
+	local wild = low and has(f, "SameWind") and N.SameWind or notice
+	f.char:SetAttribute("Notice", notice * lamp ~= 1 and notice * lamp or nil)
+	f.char:SetAttribute("NoticeWild", wild * lamp ~= 1 and wild * lamp or nil)
+end
 function M.set(f: Fighter, stance: string?)
 	local s = stateOf(f)
 	if s.stance == stance then return end
 	s.stance, s.changedAt, s.restAt = stance, A.now(), A.now() + 1
 	local low, lies = stance == "crouch", stance == "lie"
 	local loud = low and (f.char:GetAttribute("WornPlate") or 0) >= N.Plate.from and not has(f, "QuietPlate")
-	local notice = lies and N.Lie.notice or loud and N.Plate.notice or low and N.Crouch.notice or nil
 	f.char:SetAttribute("Stance", stance)
 	f.char:SetAttribute("Loud", loud or nil)
-	f.char:SetAttribute("Notice", notice)
-	f.char:SetAttribute("NoticeWild", low and has(f, "SameWind") and N.SameWind or notice)
+	M.noticed(f)
 	if lies then A.mod(f, "LieLow", FOREVER, { good = true, veil = N.Lie.studs, attr = "Veil", value = N.Lie.studs }) else A.unmod(f, "LieLow") end
 	A.FX.speed(f)
 end
@@ -72,6 +80,10 @@ function M.request(player: Player, a: any): (boolean, string?, Dict?)
 	local want = type(a) == "table" and a.want
 	local f = A and player.Character and A.of(player.Character)
 	if not f or f.state == "dead" or f.state == "downed" then return false, nil, nil end
+	if want == "lampOn" or want == "lampOff" then
+		(require(ServerScriptService:WaitForChild("LampService")) :: any).light(f, want == "lampOn")
+		return true, nil, nil
+	end
 	local s = stateOf(f)
 	if s.stance == "carry" then -- any use of the key puts down whom you carry
 		(require(ServerScriptService:WaitForChild("RescueService")) :: any).putDown(f)
