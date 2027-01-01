@@ -57,6 +57,6 @@ for k,q in enumerate(T):
     low=np.clip((hz-yy)/(H*.05),0,1)[...,None]; b2=np.maximum(back,MIST); s_=b2*(1-a)+np.maximum(rgb,0)*a+(b2-MIST)*a*.8            # the mist over the water lies in front of it
     bl=Image.fromarray((np.clip(rgb*a,0,1)*255).astype('uint8')); g1=np.asarray(bl.filter(ImageFilter.GaussianBlur(W/320))).astype(float)/255; g2=np.asarray(bl.filter(ImageFilter.GaussianBlur(W/60))).astype(float)/255; s_=s_+np.clip(g1-.12,0,1)*.55+np.clip(g2-.07,0,1)*.45
     REF=mirrored(None,k); S.render.film_transparent=True
-    o_=s_*(1-al[...,None])+base*al[...,None]+REF*water[...,None]*1.3; np.savez_compressed(OUT+f'_{k}.npz',sky=(np.clip(s_,0,1)*255).astype('uint8'),al=(al*255).astype('uint8'),hz=hz)
+    o_=s_*(1-al[...,None])+base*al[...,None]+REF*water[...,None]*1.3*(1-a*(eye[1]>-2500)); np.savez_compressed(OUT+f'_{k}.npz',sky=(np.clip(s_,0,1)*255).astype('uint8'),al=(al*255).astype('uint8'),hz=hz)
     Image.fromarray((np.clip(o_,0,1)*255).astype('uint8')).save(OUT+f'_{k}.png')
 print('yaw',math.degrees(yaw),'fields',[(round(x[5]),int(x[1])) for x in F],'body',[len(q['S']) for q in T])

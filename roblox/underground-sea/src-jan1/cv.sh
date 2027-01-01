@@ -1,0 +1,2 @@
+W=$1; shift; cd /tmp/r2
+for v in "$@"; do case $v in lies|hall|seam|shaft|cut) cp b_$v.png v_${v}_0.png;; *) python3 wet.py /tmp/r2/b_$v >/dev/null; case $v in above) M="2.3 5 1 .5";; turn) M="2.0 .8 1 0";; *) M="1.35 1 1 0";; esac; python3 bmist.py $v $M; python3 /home/user/Elysium/roblox/underground-sea/src-jan1/vault_view.py /tmp/r2/v_$v /tmp/r2/b_$v.npz /tmp/r2/b_${v}f.png 11954 8022 8541 $W 2>&1 | grep -A5 Traceback;; esac; done
