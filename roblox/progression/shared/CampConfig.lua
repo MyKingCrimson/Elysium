@@ -14,6 +14,14 @@ return {
 	Alone = 120, Look = 5, Keep = 60, -- seconds a fire burns with nobody within Keep studs; seconds between two looks
 	Warm = { studs = 12, more = 1.5 }, -- sitting this near heals so many times as fast
 	Light = 24, -- studs, for the lamp and for who counts as standing in the light
+	Fire = { -- low flames between the logs: under a pot they end at its foot. The engine thins all of it on weak devices, and CookScene by quality level
+		up = 0.42, wide = 1.1, power = 2.4, warm = 0.35, -- studs over the ground; studs across; how strong the lamp is; 0 to 1 from the flame's colour to the hottest
+		Flame = { texture = "rbxasset://textures/particles/fire_main.dds", rate = 24, life = { 0.4, 0.8 }, speed = { 0.9, 1.7 }, spread = 9, turn = 20, size = { { 0, 0.7 }, { 0.3, 0.9 }, { 1, 0.15 } }, clear = { { 0, 0.55 }, { 0.2, 0.15 }, { 0.7, 0.35 }, { 1, 1 } }, glow = 0.85, lit = 0 },
+		Sparks = { texture = "rbxasset://textures/particles/sparkles_main.dds", rate = 5, life = { 1.1, 2.2 }, speed = { 1.4, 2.8 }, spread = 24, turn = 90, size = { { 0, 0.16 }, { 1, 0.05 } }, clear = { { 0, 0 }, { 0.7, 0.2 }, { 1, 1 } }, glow = 1, lit = 0 },
+		Smoke = { texture = "rbxasset://textures/particles/smoke_main.dds", rate = 1.6, life = { 3, 4.5 }, speed = { 1.5, 2 }, spread = 4, turn = 25, size = { { 0, 0.35 }, { 1, 1.5 } }, clear = { { 0, 1 }, { 0.2, 0.76 }, { 1, 1 } }, glow = 0, lit = 1 },
+		Share = { [0] = 0.5, 0.75, 1, 1 }, -- of the flames and sparks by quality level; smoke only from level 2
+		Flicker = { power = 0.22, every = 0.31, reach = 0.06, beat = 0.47 }, -- the lamp: how far down it goes and in how many seconds, the same for how far it shines; the two never meet
+	},
 	Hammer = 50, -- Camp Hammer: the wear that is left
 	Edge = { more = 0.03, time = 1800, studs = 10 },
 	Trophy = { less = 0.05, time = 3600, rest = 5, -- seconds of sitting by it

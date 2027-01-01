@@ -6,10 +6,12 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local N = require(ReplicatedStorage:WaitForChild("Progression"):WaitForChild("CampConfig")) :: any
 local T = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
+local CollectionService = game:GetService("CollectionService")
 local SET = require(game:GetService("ServerScriptService"):WaitForChild("CampSet")) :: any -- the carved pieces, when they are there
 
 local M = {}
 local STONES, LOGS = 7, 3
+local FIRE = N.Fire
 
 local function folder(): Instance
 	local f = workspace:FindFirstChild("Camps")
@@ -27,6 +29,22 @@ local function part(parent: Instance, name: string, size: Vector3, at: CFrame, c
 	return p
 end
 
+local function curve(list: { { number } }): NumberSequence
+	local keys = {}
+	for i, k in ipairs(list) do keys[i] = NumberSequenceKeypoint.new(k[1], k[2]) end
+	return NumberSequence.new(keys)
+end
+local function burns(core: BasePart, name: string, color: ColorSequence)
+	local n = FIRE[name]
+	local e = Instance.new("ParticleEmitter")
+	e.Name, e.Texture, e.Color, e.Rate = name, n.texture, color, n.rate
+	e.Lifetime, e.Speed, e.SpreadAngle = NumberRange.new(n.life[1], n.life[2]), NumberRange.new(n.speed[1], n.speed[2]), Vector2.new(n.spread, n.spread)
+	e.Rotation, e.RotSpeed = NumberRange.new(-n.turn, n.turn), NumberRange.new(-n.turn, n.turn)
+	e.Size, e.Transparency = curve(n.size), curve(n.clear)
+	e.LightEmission, e.LightInfluence, e.EmissionDirection = n.glow, n.lit, Enum.NormalId.Top
+	e.Parent = core
+end
+
 function M.fire(at: Vector3, truce: boolean): Model
 	local m = Instance.new("Model")
 	m.Name = truce and "TruceFire" or "Campfire"
@@ -40,17 +58,15 @@ function M.fire(at: Vector3, truce: boolean): Model
 		part(m, "Log", Vector3.new(0.35, 0.35, 1.9), CFrame.new(at) * CFrame.Angles(0, i / LOGS * math.pi, 0) * CFrame.new(0, 0.35, 0) * CFrame.Angles(0.25, 0, 0), T.Sea.Finds.Wood, Enum.Material.Wood)
 	end
 	-- other scripts look for this name: a blade is held in any fire (Red Iron)
-	local core = part(m, "Flames", Vector3.new(1, 0.6, 1), CFrame.new(at + Vector3.new(0, 0.5, 0)), T.Strike.Fire, Enum.Material.Neon)
+	local core = part(m, "Flames", Vector3.new(FIRE.wide, 0.3, FIRE.wide), CFrame.new(at + Vector3.new(0, FIRE.up, 0)), T.Strike.Fire, Enum.Material.Neon)
 	core.Transparency, core.CanQuery = 1, true
 	local hot, cool = truce and T.Color.Ink or T.Strike.FireHot, truce and T.Color.Tide or T.Strike.Fire
-	local e = Instance.new("ParticleEmitter")
-	e.Name, e.Rate, e.Lifetime, e.Speed = "Fire", 14, NumberRange.new(0.5, 0.9), NumberRange.new(1.8, 3)
-	e.Color, e.LightEmission = ColorSequence.new(hot, cool), 0.8
-	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.9), NumberSequenceKeypoint.new(1, 0.1) })
-	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 1) })
-	e.SpreadAngle, e.Parent = Vector2.new(12, 12), core
+	burns(core, "Flame", ColorSequence.new(hot, cool))
+	burns(core, "Sparks", ColorSequence.new(hot, cool))
+	burns(core, "Smoke", ColorSequence.new(T.Color.Fog))
 	local light = Instance.new("PointLight")
-	light.Color, light.Range, light.Brightness, light.Shadows, light.Parent = hot, N.Light, 1.6, false, core
+	light.Color, light.Range, light.Brightness, light.Shadows, light.Parent = cool:Lerp(hot, FIRE.warm), N.Light, FIRE.power, false, core
+	CollectionService:AddTag(core, "CampFlames") -- each client lets it flicker (CookScene)
 	m.PrimaryPart = core
 	m.Parent = folder()
 	return m

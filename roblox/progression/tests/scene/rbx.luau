@@ -29,15 +29,16 @@ Co.__index = Co function Co.Lerp(a, b, t) return Color3.new(a.R + (b.R - a.R) * 
 Color3 = { new = function(r, g, b) return setmetatable({ R = r or 0, G = g or 0, B = b or 0 }, Co) end } Color3.fromRGB = function(r, g, b) return Color3.new(r / 255, g / 255, b / 255) end
 Color3.fromHex = function(h) h = h:gsub("#", "") return Color3.fromRGB(tonumber(h:sub(1, 2), 16), tonumber(h:sub(3, 4), 16), tonumber(h:sub(5, 6), 16)) end
 local any = setmetatable({}, { __index = function(_, k) return setmetatable({}, { __index = function(_, n) return n end }) end }) Enum = any
-Vector2 = { new = function() return {} end } NumberRange, ColorSequence, NumberSequence, NumberSequenceKeypoint = Vector2, Vector2, Vector2, Vector2
-RaycastParams = Vector2 Font = { new = function() return {} end, fromId = function() return {} end, fromEnum = function() return {} end } UDim = Vector2 UDim2 = Vector2 TweenInfo = Vector2 task = { spawn = function(f) f() end }
+Vector2 = { new = function() return {} end } Vector2.new = function(x, y) return { X = x, Y = y } end
+NumberRange = { new = function(a, b) return { a, b or a } end } ColorSequence = { new = function(a, b) return { a, b or a } end } NumberSequenceKeypoint = { new = function(t, v) return { t, v } end } NumberSequence = { new = function(a, b) return type(a) == 'table' and a or { { 0, a }, { 1, b or a } } end }
+RaycastParams = Vector2 Font = { new = function() return {} end, fromId = function() return {} end, fromEnum = function() return {} end } UDim = Vector2 UDim2 = Vector2 TweenInfo = Vector2 task = { spawn = function(f, ...) f(...) end }
 local function signal() local s = { fns = {} } function s:Connect(f) s.fns[f] = true return { Disconnect = function() s.fns[f] = nil end } end function s:Fire(...) for f in pairs(s.fns) do f(...) end end return s end
 local N = {}
 Instance = { new = function(class) local o = setmetatable({ Class = class, Name = class, kids = {}, attrs = {}, sigs = {}, ChildAdded = signal() }, N) return o end }
 local IF = {}
 function IF:GetChildren() return table.clone(self.kids) end
 function IF:FindFirstChild(n, deep) for _, k in ipairs(self.kids) do if k.Name == n then return k end if deep then local x = k:FindFirstChild(n, true) if x then return x end end end end
-IF.WaitForChild = IF.FindFirstChild
+IF.WaitForChild = function(s, n) return s:FindFirstChild(n) end
 IF.FindFirstChildWhichIsA = function() return nil end
 function IF:Clone() local c = Instance.new(self.Class) for k, v in pairs(self) do if rawget(c, k) == nil or k == 'Name' then rawset(c, k, v) end end return c end
 function IF:IsA(c) return self.Class == c or c == "BasePart" and (self.Class == "Part" or self.Class == "MeshPart") end
@@ -49,6 +50,8 @@ N.__index = function(s, k) if k == "Parent" then return rawget(s, "parent") end 
 N.__newindex = function(s, k, v) if v == nil and k ~= "Parent" and k ~= "PrimaryPart" then error(s.Name .. "." .. k .. " is set to nil", 2) end if k == "Parent" then rawset(s, "parent", v) if v then table.insert(v.kids, s) v.ChildAdded:Fire(s) end else rawset(s, k, v) end end
 
 -- the carved pieces, as if they had been imported: shapes only, scene.html fetches the meshes
+TweenInfo = { new = function() return {} end }
+TWEENS = { Create = function(_, x) return { Play = function() x.beats = (x.beats or 0) + 1 end, Cancel = function() x.beats -= 1 end } end }
 function campSet(there)
 	local store = Instance.new("Folder") local set = Instance.new("Folder") set.Name = "CampSet"
 	if there then set.Parent = store end

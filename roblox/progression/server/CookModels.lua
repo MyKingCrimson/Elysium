@@ -37,7 +37,7 @@ local function steam(from: BasePart, rate: number): ParticleEmitter
 	e.Name, e.Rate, e.Lifetime, e.Speed = "Steam", rate, NumberRange.new(1.4, 2.4), NumberRange.new(1.2, 2)
 	e.Texture, e.Color = "rbxasset://textures/particles/smoke_main.dds", ColorSequence.new(T.Color.Ink)
 	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 1.8) })
-	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.75), NumberSequenceKeypoint.new(1, 1) })
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.58), NumberSequenceKeypoint.new(1, 1) })
 	e.SpreadAngle, e.EmissionDirection, e.LightInfluence, e.Parent = Vector2.new(14, 14), Enum.NormalId.Top, 0.6, from
 	return e
 end

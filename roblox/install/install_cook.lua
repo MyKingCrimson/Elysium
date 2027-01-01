@@ -299,7 +299,7 @@ local function steam(from: BasePart, rate: number): ParticleEmitter
 	e.Name, e.Rate, e.Lifetime, e.Speed = "Steam", rate, NumberRange.new(1.4, 2.4), NumberRange.new(1.2, 2)
 	e.Texture, e.Color = "rbxasset://textures/particles/smoke_main.dds", ColorSequence.new(T.Color.Ink)
 	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 1.8) })
-	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.75), NumberSequenceKeypoint.new(1, 1) })
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.58), NumberSequenceKeypoint.new(1, 1) })
 	e.SpreadAngle, e.EmissionDirection, e.LightInfluence, e.Parent = Vector2.new(14, 14), Enum.NormalId.Top, 0.6, from
 	return e
 end
@@ -887,16 +887,20 @@ return M
 ]=] })
 table.insert(NEW, { path = 'ReplicatedStorage.Progression.CookScene', class = 'ModuleScript', source = [=[
 --!strict
--- Purpose: what moves while somebody cooks, on every client near a fire: the ladle follows the cook's hand and goes round, the roast turns on its bar, the pot hisses. Also the camera over the cook's shoulder.
--- Dependencies: CookConfig (View), StancePoses (the arm), CookModels (tag "CookPot"; attributes Goal, Stir, Spit, Turn, Cook; parts Ladle, Scoop, Food, Bone, String, Piece).
+-- Purpose: what moves while somebody cooks, on every client near a fire: the ladle follows the cook's hand and goes round, the roast turns on its bar, the pot hisses; the light of every campfire flickers. Also the camera over the cook's shoulder.
+-- Dependencies: CookConfig (View), CampConfig (Fire; tag "CampFlames": CampModels), QualityService, StancePoses (the arm), CookModels (tag "CookPot"; attributes Goal, Stir, Spit, Turn, Cook; parts Ladle, Scoop, Food, Bone, String, Piece).
 -- Public API: watch(); stir(kitchen) (at once for who pressed; the others see it through the attribute Turn); hiss(kitchen); look(fire, seat) -> release() (the camera), pull(far).
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 local Folder = ReplicatedStorage:WaitForChild("Progression")
 local V = (require(Folder:WaitForChild("CookConfig")) :: any).View
+local CAMP = require(Folder:WaitForChild("CampConfig")) :: any
+local FIRE = CAMP.Fire
+local QUALITY = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
 local POSES = require(Folder:WaitForChild("StancePoses")) :: any
 
 type Kitchen = { m: Model, goal: Vector3, wide: number, spit: boolean, turned: number, toward: number, rest: { [BasePart]: CFrame }, at: number, conns: { RBXScriptConnection } }
@@ -997,7 +1001,36 @@ local function remove(x: Instance)
 		frame = nil
 	end
 end
+---------------------------------------------------------------------------
+-- Every campfire lives: two slow beats on its lamp that never meet. The engine runs them, no frame of ours
+---------------------------------------------------------------------------
+local beats: { [Instance]: { Tween } } = {}
+local function dies(core: Instance)
+	for _, t in ipairs(beats[core] or {}) do t:Cancel() end
+	beats[core] = nil
+end
+local function lives(core: Instance)
+	local lamp = core:WaitForChild("PointLight", 5) :: PointLight?
+	if not (lamp and core.Parent) or beats[core] then return end
+	local level = QUALITY.GetLevel()
+	for name, n in pairs({ Flame = FIRE.Flame, Sparks = FIRE.Sparks, Smoke = FIRE.Smoke }) do
+		local e = core:FindFirstChild(name) :: ParticleEmitter?
+		if e then e.Rate = n.rate * (name == "Smoke" and (level >= 2 and 1 or 0) or FIRE.Share[level] or 1) end
+	end
+	if level == 0 then return end
+	local F = FIRE.Flicker
+	lamp.Brightness, lamp.Range = FIRE.power, CAMP.Light
+	local function beat(seconds: number, goal: { [string]: any }): Tween
+		local t = TweenService:Create(lamp, TweenInfo.new(seconds, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), goal)
+		t:Play()
+		return t
+	end
+	beats[core] = { beat(F.every, { Brightness = FIRE.power * (1 - F.power) }), beat(F.beat, { Range = CAMP.Light * (1 - F.reach) }) }
+end
 function M.watch()
+	CollectionService:GetInstanceAddedSignal("CampFlames"):Connect(lives)
+	CollectionService:GetInstanceRemovedSignal("CampFlames"):Connect(dies)
+	for _, x in ipairs(CollectionService:GetTagged("CampFlames")) do task.spawn(lives, x) end
 	CollectionService:GetInstanceAddedSignal("CookPot"):Connect(add)
 	CollectionService:GetInstanceRemovedSignal("CookPot"):Connect(remove)
 	for _, x in ipairs(CollectionService:GetTagged("CookPot")) do add(x) end
@@ -2555,6 +2588,14 @@ return {
 	Alone = 120, Look = 5, Keep = 60, -- seconds a fire burns with nobody within Keep studs; seconds between two looks
 	Warm = { studs = 12, more = 1.5 }, -- sitting this near heals so many times as fast
 	Light = 24, -- studs, for the lamp and for who counts as standing in the light
+	Fire = { -- low flames between the logs: under a pot they end at its foot. The engine thins all of it on weak devices, and CookScene by quality level
+		up = 0.42, wide = 1.1, power = 2.4, warm = 0.35, -- studs over the ground; studs across; how strong the lamp is; 0 to 1 from the flame's colour to the hottest
+		Flame = { texture = "rbxasset://textures/particles/fire_main.dds", rate = 24, life = { 0.4, 0.8 }, speed = { 0.9, 1.7 }, spread = 9, turn = 20, size = { { 0, 0.7 }, { 0.3, 0.9 }, { 1, 0.15 } }, clear = { { 0, 0.55 }, { 0.2, 0.15 }, { 0.7, 0.35 }, { 1, 1 } }, glow = 0.85, lit = 0 },
+		Sparks = { texture = "rbxasset://textures/particles/sparkles_main.dds", rate = 5, life = { 1.1, 2.2 }, speed = { 1.4, 2.8 }, spread = 24, turn = 90, size = { { 0, 0.16 }, { 1, 0.05 } }, clear = { { 0, 0 }, { 0.7, 0.2 }, { 1, 1 } }, glow = 1, lit = 0 },
+		Smoke = { texture = "rbxasset://textures/particles/smoke_main.dds", rate = 1.6, life = { 3, 4.5 }, speed = { 1.5, 2 }, spread = 4, turn = 25, size = { { 0, 0.35 }, { 1, 1.5 } }, clear = { { 0, 1 }, { 0.2, 0.76 }, { 1, 1 } }, glow = 0, lit = 1 },
+		Share = { [0] = 0.5, 0.75, 1, 1 }, -- of the flames and sparks by quality level; smoke only from level 2
+		Flicker = { power = 0.22, every = 0.31, reach = 0.06, beat = 0.47 }, -- the lamp: how far down it goes and in how many seconds, the same for how far it shines; the two never meet
+	},
 	Hammer = 50, -- Camp Hammer: the wear that is left
 	Edge = { more = 0.03, time = 1800, studs = 10 },
 	Trophy = { less = 0.05, time = 3600, rest = 5, -- seconds of sitting by it
@@ -2589,10 +2630,12 @@ table.insert(NEW, { path = 'ServerScriptService.CampModels', class = 'ModuleScri
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local N = require(ReplicatedStorage:WaitForChild("Progression"):WaitForChild("CampConfig")) :: any
 local T = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
+local CollectionService = game:GetService("CollectionService")
 local SET = require(game:GetService("ServerScriptService"):WaitForChild("CampSet")) :: any -- the carved pieces, when they are there
 
 local M = {}
 local STONES, LOGS = 7, 3
+local FIRE = N.Fire
 
 local function folder(): Instance
 	local f = workspace:FindFirstChild("Camps")
@@ -2610,6 +2653,22 @@ local function part(parent: Instance, name: string, size: Vector3, at: CFrame, c
 	return p
 end
 
+local function curve(list: { { number } }): NumberSequence
+	local keys = {}
+	for i, k in ipairs(list) do keys[i] = NumberSequenceKeypoint.new(k[1], k[2]) end
+	return NumberSequence.new(keys)
+end
+local function burns(core: BasePart, name: string, color: ColorSequence)
+	local n = FIRE[name]
+	local e = Instance.new("ParticleEmitter")
+	e.Name, e.Texture, e.Color, e.Rate = name, n.texture, color, n.rate
+	e.Lifetime, e.Speed, e.SpreadAngle = NumberRange.new(n.life[1], n.life[2]), NumberRange.new(n.speed[1], n.speed[2]), Vector2.new(n.spread, n.spread)
+	e.Rotation, e.RotSpeed = NumberRange.new(-n.turn, n.turn), NumberRange.new(-n.turn, n.turn)
+	e.Size, e.Transparency = curve(n.size), curve(n.clear)
+	e.LightEmission, e.LightInfluence, e.EmissionDirection = n.glow, n.lit, Enum.NormalId.Top
+	e.Parent = core
+end
+
 function M.fire(at: Vector3, truce: boolean): Model
 	local m = Instance.new("Model")
 	m.Name = truce and "TruceFire" or "Campfire"
@@ -2623,17 +2682,15 @@ function M.fire(at: Vector3, truce: boolean): Model
 		part(m, "Log", Vector3.new(0.35, 0.35, 1.9), CFrame.new(at) * CFrame.Angles(0, i / LOGS * math.pi, 0) * CFrame.new(0, 0.35, 0) * CFrame.Angles(0.25, 0, 0), T.Sea.Finds.Wood, Enum.Material.Wood)
 	end
 	-- other scripts look for this name: a blade is held in any fire (Red Iron)
-	local core = part(m, "Flames", Vector3.new(1, 0.6, 1), CFrame.new(at + Vector3.new(0, 0.5, 0)), T.Strike.Fire, Enum.Material.Neon)
+	local core = part(m, "Flames", Vector3.new(FIRE.wide, 0.3, FIRE.wide), CFrame.new(at + Vector3.new(0, FIRE.up, 0)), T.Strike.Fire, Enum.Material.Neon)
 	core.Transparency, core.CanQuery = 1, true
 	local hot, cool = truce and T.Color.Ink or T.Strike.FireHot, truce and T.Color.Tide or T.Strike.Fire
-	local e = Instance.new("ParticleEmitter")
-	e.Name, e.Rate, e.Lifetime, e.Speed = "Fire", 14, NumberRange.new(0.5, 0.9), NumberRange.new(1.8, 3)
-	e.Color, e.LightEmission = ColorSequence.new(hot, cool), 0.8
-	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.9), NumberSequenceKeypoint.new(1, 0.1) })
-	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 1) })
-	e.SpreadAngle, e.Parent = Vector2.new(12, 12), core
+	burns(core, "Flame", ColorSequence.new(hot, cool))
+	burns(core, "Sparks", ColorSequence.new(hot, cool))
+	burns(core, "Smoke", ColorSequence.new(T.Color.Fog))
 	local light = Instance.new("PointLight")
-	light.Color, light.Range, light.Brightness, light.Shadows, light.Parent = hot, N.Light, 1.6, false, core
+	light.Color, light.Range, light.Brightness, light.Shadows, light.Parent = cool:Lerp(hot, FIRE.warm), N.Light, FIRE.power, false, core
+	CollectionService:AddTag(core, "CampFlames") -- each client lets it flicker (CookScene)
 	m.PrimaryPart = core
 	m.Parent = folder()
 	return m

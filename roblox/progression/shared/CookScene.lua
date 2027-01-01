@@ -1,14 +1,18 @@
 --!strict
--- Purpose: what moves while somebody cooks, on every client near a fire: the ladle follows the cook's hand and goes round, the roast turns on its bar, the pot hisses. Also the camera over the cook's shoulder.
--- Dependencies: CookConfig (View), StancePoses (the arm), CookModels (tag "CookPot"; attributes Goal, Stir, Spit, Turn, Cook; parts Ladle, Scoop, Food, Bone, String, Piece).
+-- Purpose: what moves while somebody cooks, on every client near a fire: the ladle follows the cook's hand and goes round, the roast turns on its bar, the pot hisses; the light of every campfire flickers. Also the camera over the cook's shoulder.
+-- Dependencies: CookConfig (View), CampConfig (Fire; tag "CampFlames": CampModels), QualityService, StancePoses (the arm), CookModels (tag "CookPot"; attributes Goal, Stir, Spit, Turn, Cook; parts Ladle, Scoop, Food, Bone, String, Piece).
 -- Public API: watch(); stir(kitchen) (at once for who pressed; the others see it through the attribute Turn); hiss(kitchen); look(fire, seat) -> release() (the camera), pull(far).
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 local Folder = ReplicatedStorage:WaitForChild("Progression")
 local V = (require(Folder:WaitForChild("CookConfig")) :: any).View
+local CAMP = require(Folder:WaitForChild("CampConfig")) :: any
+local FIRE = CAMP.Fire
+local QUALITY = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
 local POSES = require(Folder:WaitForChild("StancePoses")) :: any
 
 type Kitchen = { m: Model, goal: Vector3, wide: number, spit: boolean, turned: number, toward: number, rest: { [BasePart]: CFrame }, at: number, conns: { RBXScriptConnection } }
@@ -109,7 +113,36 @@ local function remove(x: Instance)
 		frame = nil
 	end
 end
+---------------------------------------------------------------------------
+-- Every campfire lives: two slow beats on its lamp that never meet. The engine runs them, no frame of ours
+---------------------------------------------------------------------------
+local beats: { [Instance]: { Tween } } = {}
+local function dies(core: Instance)
+	for _, t in ipairs(beats[core] or {}) do t:Cancel() end
+	beats[core] = nil
+end
+local function lives(core: Instance)
+	local lamp = core:WaitForChild("PointLight", 5) :: PointLight?
+	if not (lamp and core.Parent) or beats[core] then return end
+	local level = QUALITY.GetLevel()
+	for name, n in pairs({ Flame = FIRE.Flame, Sparks = FIRE.Sparks, Smoke = FIRE.Smoke }) do
+		local e = core:FindFirstChild(name) :: ParticleEmitter?
+		if e then e.Rate = n.rate * (name == "Smoke" and (level >= 2 and 1 or 0) or FIRE.Share[level] or 1) end
+	end
+	if level == 0 then return end
+	local F = FIRE.Flicker
+	lamp.Brightness, lamp.Range = FIRE.power, CAMP.Light
+	local function beat(seconds: number, goal: { [string]: any }): Tween
+		local t = TweenService:Create(lamp, TweenInfo.new(seconds, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), goal)
+		t:Play()
+		return t
+	end
+	beats[core] = { beat(F.every, { Brightness = FIRE.power * (1 - F.power) }), beat(F.beat, { Range = CAMP.Light * (1 - F.reach) }) }
+end
 function M.watch()
+	CollectionService:GetInstanceAddedSignal("CampFlames"):Connect(lives)
+	CollectionService:GetInstanceRemovedSignal("CampFlames"):Connect(dies)
+	for _, x in ipairs(CollectionService:GetTagged("CampFlames")) do task.spawn(lives, x) end
 	CollectionService:GetInstanceAddedSignal("CookPot"):Connect(add)
 	CollectionService:GetInstanceRemovedSignal("CookPot"):Connect(remove)
 	for _, x in ipairs(CollectionService:GetTagged("CookPot")) do add(x) end

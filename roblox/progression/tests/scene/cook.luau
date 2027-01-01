@@ -13,7 +13,7 @@ MODS.WeaponAnims = function() return { toJoint = function(joint, a)
 	return CFrame.Angles(x, y, z) end } end
 local function find(_, n) return { __mod = n, WaitForChild = find, FindFirstChild = find } end
 local STORE
-game = { GetService = function(_, n) return n == "ServerStorage" and STORE or n == "CollectionService" and { AddTag = function(_, x) table.insert(tagged, x) end, GetTagged = function() return tagged end, GetInstanceAddedSignal = signal, GetInstanceRemovedSignal = signal }
+game = { GetService = function(_, n) return n == "ServerStorage" and STORE or n == "TweenService" and TWEENS or n == "CollectionService" and { AddTag = function(_, x, t) tagged[t] = tagged[t] or {} table.insert(tagged[t], x) end, GetTagged = function(_, t) return tagged[t] or {} end, GetInstanceAddedSignal = signal, GetInstanceRemovedSignal = signal }
 	or n == "Players" and { GetPlayerByUserId = function(_, id) return players[id] end } or n == "RunService" and { RenderStepped = stepped } or { WaitForChild = find, FindFirstChild = find } end }
 STORE = campSet(CARVED)
 local POSES, K = require({ __mod = "StancePoses" }), require({ __mod = "CookConfig" })
@@ -57,5 +57,9 @@ local function dump(m, who)
 	end
 end
 dump(fire, "fire") for _, p in ipairs(people) do dump(p.Character, p.Character.Name) end
+local function list(l) local o = {} for _, k in ipairs(l) do table.insert(o, type(k) == "table" and "[" .. n(k[1]) .. "," .. n(k[2]) .. "]" or n(k)) end return "[" .. table.concat(o, ",") .. "]" end
+local function emits(m) for _, p in ipairs(m.kids) do emits(p) if p.Class == "ParticleEmitter" then local b = p.parent local at, s, a, z = b.CFrame.Position, b.Size, p.Color[1], p.Color[2]
+	print("EMIT\t" .. ('{"name":"%s","rate":%s,"life":%s,"speed":%s,"spread":%s,"size":%s,"clear":%s,"from":%s,"to":%s,"glow":%s,"at":%s,"box":%s}'):format(p.Name, n(p.Rate), list(p.Lifetime), list(p.Speed), n(p.SpreadAngle.X), list(p.Size), list(p.Transparency), list({ a.R, a.G, a.B }), list({ z.R, z.G, z.B }), n(p.LightEmission or 0), list({ at.X, at.Y, at.Z }), list({ s.X, s.Y, s.Z }))) end end end
+emits(fire) for _, p in ipairs(people) do emits(p.Character) end
 local c = workspace.CurrentCamera print("CAM\t" .. table.concat({ n(c.CFrame.Position.X), n(c.CFrame.Position.Y), n(c.CFrame.Position.Z), n(c.CFrame.LookVector.X), n(c.CFrame.LookVector.Y), n(c.CFrame.LookVector.Z), n(c.FieldOfView) }, ","))
 local g = kitchen:GetAttribute("Goal") print("GOAL\t" .. n(g.X) .. "," .. n(g.Y) .. "," .. n(g.Z))
