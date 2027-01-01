@@ -228,7 +228,7 @@ L.LongArm = { -- found by tools/animlab/long_arms.luau
 	-- a roll: one pose for each quarter of it. Only the spear beside a shield has a clean one; greatsword, spear and
 	-- staff keep the arm of the bank (every pose tried swept them through the ground between the quarters)
 	roll = { shieldspear = { { -40, 0, 10, 30, 210, 0, 0 }, { 40, 0, 0, 30, 330, 0, 0 }, { 100, 0, 5, 30, 330, 0, 0 }, { 100, 0, 5, 30, 300, 0, 0 } } },
-	airdash = { greatsword = { 40, 0, 0, 125, -30, 0, 0 },
+	airdash = { greatsword = { 40, 0, 28, 128, 68, 0, 0 }, -- trails behind the body, like in the slide
 		spear = { -15, 0, 15, 90, -30, 0, 0 },
 		staff = { 0, 0, 0, 80, -80, 0, 0 },
 		shieldspear = { -28, 0, 14, 40, 182, 0, 0 } },
