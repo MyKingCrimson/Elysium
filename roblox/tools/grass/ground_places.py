@@ -237,6 +237,65 @@ def canal(mode):
     return count
 
 
+def winebank(mode):
+    """The River of Wine below the vineyards, with its towpath. Today nothing grows on its new ground."""
+    WAYS.clear(); PIERS.clear(); FOG.update(col=rgb(206, 172, 166), dist=230, start=45, power=.95)
+    shore = lambda y: 3 + 2.4 * math.sin(y / 15) + 1.1 * math.sin(y / 5.3 + 1) + 9 * math.sin(max(0, y - 30) / 75) ** 2
+    way = lambda y: shore(y) * .55 - 15
+    def bz(x, y):
+        d = x - shore(y); w = abs(x - way(y))
+        if d > 0: return -min(6, d * .24)
+        up = min(3.4, -d * .33); up += .9 * min(1, max(0, way(y) - 6 - x) / 9)
+        return up + .07 * math.sin(x * 1.3 + y) * (d < -1) * (w > 5) - .12 * max(0, 1 - w / 6)
+    earth = painted("camp", (.86, .80, .70))
+    lay = lambda u0, u1, use, mat: sheet(lambda u, v: (lambda y: (lambda x: (x, y, bz(x, y)))(u0(y) + (u1(y) - u0(y)) * u))(-14 + 190 * v), 60, 300, mat, use=use)
+    lay(lambda y: way(y) + 5, lambda y: shore(y) + 30, ("Bank", .35, 0), earth)
+    lay(lambda y: way(y) - 5, lambda y: way(y) + 5, None, painted("camp", (.98, .90, .78)))
+    lay(lambda y: -64, lambda y: way(y) - 5, ("Grass", 0, 0), earth)
+    solid([(-60, -60, 0), (230, -60, 0), (230, 620, 0), (-60, 620, 0)], [(0, 1, 2, 3)], material("canal", rgb(56, 20, 38), "water", 1, rgb(42, 15, 32), .1, .035), soft=True)
+    st, cap = material("vwall", rgb(150, 134, 116), "brick", .5, rgb(122, 108, 96), bump=.5), material("cap", rgb(168, 152, 134), "plain", 2)
+    soil, post = material("vsoil", rgb(104, 78, 58), "plain", 1, rgb(86, 62, 46)), material("beam", TIMBER, "wood")
+    leaf = [rgb(96, 98, 48), rgb(138, 90, 46), rgb(116, 54, 42), rgb(118, 108, 54)]
+    r = random.Random(4)
+    from wood_places import crown, join, leafmat, obj, spray  # leaves, not balls
+    cm, sm = leafmat("crownleaf"), leafmat("sprayleaf", .5)
+    tall = [join(f"po{i}", crown(10 + i, 34), [cm], True) for i in range(2)]; airy = [join(f"pa{i}", spray(20 + i, 30000, (10 + i, 34, .8)), [sm], False) for i in range(2)]
+    bush, loose = [join(f"vi{i}", crown(50 + i, 13), [cm], True) for i in range(3)], [join(f"vl{i}", spray(60 + i, 1600, (50 + i, 13, 2.2)), [sm], False) for i in range(3)]
+    def vine(x, y, z, w, c):
+        k = r.randrange(3); M = Matrix.Translation((x, y, z)) @ Matrix.Rotation(r.random() * T, 4, "Z") @ Matrix.Diagonal((w, w, w * .9, 1)); obj(bush[k], M, c, True); obj(loose[k], M, c, True)
+    for k in range(3):  # terraces
+        x = -38 - k * 16; z = 4 + k * 7
+        box((x - 40, 90, z + 1.5), (80, 240, 8), soil); box((x, 90, z + 1.6), (1.6, 240, 8.2), st); box((x + .1, 90, z + 5.9), (2.1, 240, .5), cap)
+        for row in range(2):
+            for i in range(54):
+                y = -12 + i * 3.1; vine(x - 4 - row * 6, y, z + 8.2, 4.4 + r.uniform(-.4, .6), leaf[r.randrange(4)])
+                if i % 3 == 0: beam((x - 4 - row * 6, y, z + 5), (x - 4 - row * 6, y, z + 10.3), .16, post, 5)
+    for k in range(6):  # the other bank
+        x = 74 + k * 13; z = 1 + k * 6.5
+        box((x + 50, 170, z), (100, 460, 7), soil); box((x, 170, z + .2), (1.6, 460, 7.2), st)
+        for i in range(90): vine(x + 5, -20 + i * 4.6, z + 5, 6.4, leaf[r.randrange(4)])
+    for i, (x, y) in enumerate([(-25, 40), (-24, 64), (-22, 92), (-20, 124), (-17, 160), (62, 60), (64, 128), (66, 200)]):
+        h = 34 + (i * 7) % 9; z = 4; beam((x, y, z - 1), (x, y, z + 8), .8, material("bark", rgb(92, 76, 62), "wood", .5, rgb(58, 47, 40), bump=.8), 8)
+        M = Matrix.Translation((x, y, z + 5 + h * .47)) @ Matrix.Rotation(i * 1.3, 4, "Z") @ Matrix.Diagonal((9.5, 9.5, h * 1.08, 1)); obj(tall[i % 2], M, rgb(70, 84, 46), True); obj(airy[i % 2], M, rgb(78, 92, 48), True)
+    def hull(u, v): a = (u - .5) * 2; w = 4.2 * (1 - abs(a) ** 3); t = (v - .5) * 2; return (shore(70) + 20 + t * w * (.75 + .25 * abs(t)), 70 + a * 17, -.6 + 3.2 * abs(t) ** 2 + 1.6 * abs(a) ** 3)
+    sheet(hull, 24, 10, material("barge", rgb(104, 68, 50), "plank", .9, rgb(80, 52, 40)))
+    for i in range(4): barrel(shore(70) + 20 + (-1) ** i * 1.3, 62 + i * 4.2, 0, 1.15)
+    for i, (x, y, q) in enumerate([(-1.5, 15, 1.1), (1.5, 17.5, .8), (3, 46, 1.6), (6, 52, 1.0)]): blob((x, y, bz(x, y) + .1), q, material("rock", rgb(112, 106, 102), "plain", .8, rgb(84, 80, 70)), i, .6)
+    person(way(58) - 1, 58, bz(way(58), 58), 2.8, rgb(104, 76, 58)); person(way(62) + 2, 63, bz(way(62), 62), 3.3, rgb(80, 82, 92))
+    far = material("far", rgb(186, 164, 152), "plain", .1, bump=0)  # Vessina's church
+    for x in (-2, 30): lathe([(0, 6), (70, 5.4), (71, 6.4), (118, .2)], far, (x, 345, 0), 8)
+    box((14, 352, 22), (26, 40, 44), far); sheet(lambda u, v: (14 + (u - .5) * 26, 332 + 40 * v, 44 + 16 * (1 - abs(2 * u - 1))), 2, 1, far)
+    stage((-8, -9, 8.4), (0.5, 30, 1.9), 64, (-.55, .5, .36), sunc=(1, .78, .56), power=7, sky=(rgb(124, 122, 162), rgb(232, 190, 164)), amb=1.25, expo=.25, soft=1.2)
+    FLOWS[:] = [1]; put, count = instances(); g = grids(-37, -9, 34, 110)
+    # as in the game: the bank's own plants near the wine, the meadow from 2.8 studs above it
+    if mode == "new":
+        grow(put, g, (-8, -9)); FLOWS.clear()
+        g["kind"] = "".join("G" if k == "G" or (k == "B" and h > 2.8) else "-" for k, h in zip(g["kind"], g["h"]))
+        WAYS[:] = [(way(y), y, 0, 1, 6, 5, 5) for y in range(-6, 110, 10)]
+        real_meadow(put, g, (-5770, 2640), False, None, (-8, -9)); WAYS.clear()
+    return count
+
+
 def oak(x, y, r, h, seed, mossy=False):
     q = random.Random(seed); bark, leaf = material("bark", rgb(92, 76, 62), "mossy" if mossy else "wood", .5, rgb(58, 47, 40), bump=.8), material("crown", rgb(74, 92, 46), "plain", .5, rgb(48, 64, 36), bump=.6)
     lean = q.uniform(-2, 2); z = gz(x, y)
@@ -333,6 +392,6 @@ VIOLET = (rgb(120, 112, 152), rgb(206, 180, 166))
 SCENES = dict(meadow=country((-7936, -3384), rgb(74, 92, 40), rgb(128, 122, 112), VIOLET, rgb(168, 158, 160), PATCHES),
               shore=country((-8608, 1976), rgb(92, 88, 48), rgb(150, 92, 68), VIOLET, rgb(176, 156, 150)),
               moor=country((-7808, -12680), rgb(84, 82, 50), rgb(82, 92, 104), VIOLET, rgb(150, 148, 160)),
-              hills=country((2768, -9976), rgb(70, 66, 54), rgb(62, 66, 72), VIOLET, rgb(134, 130, 142)), edge=edge, camp=camp, street=street, canal=canal, wood=wood)
+              hills=country((2768, -9976), rgb(70, 66, 54), rgb(62, 66, 72), VIOLET, rgb(134, 130, 142)), edge=edge, camp=camp, street=street, canal=canal, winebank=winebank, wood=wood)
 from wood_places import PLACES  # the Old War Wood's stretch
 SCENES.update(PLACES)

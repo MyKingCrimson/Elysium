@@ -272,6 +272,7 @@ def instances():
     return put, count
 
 
+FLOWS = []  # not empty: the water of this scene runs, no lilies
 PIERS = []  # x, y, direction x, y, half length, half width of the scene's moorings
 
 
@@ -323,7 +324,7 @@ local rays=0
 local function at(x,z) local i,j=(x-X0)//S,(z-Y0)//S if i<0 or j<0 or i>=NX or j>=NY then return nil end return j*NX+i+1 end
 local function full(x,z,tall) local k=at(x,z) local b=k and string.byte(OBS,k) return b==50 or (not tall and b==49) end
 local ask={{rest=function() end}}
-function ask.piece(x,z,rough) rays+=1 local k=at(x,z) if not k or (not rough and full(x,z)) then return nil end return names[string.sub(KIND,k,k)],H[k],WEAR[k],WAT[k] end
+function ask.piece(x,z,rough) rays+=1 local k=at(x,z) if not k or (not rough and full(x,z)) then return nil end return names[string.sub(KIND,k,k)],H[k],WEAR[k],WAT[k],{str(bool(FLOWS)).lower()} end
 local PIERS={{{",".join("{x=%f,z=%f,wx=%f,wz=%f,long=%f,half=%f}" % q for q in PIERS)}}}
 if #PIERS>0 then function ask.pier(x,z) return Ground.nearPier(PIERS,x,z) end end
 function ask.open() return true end
@@ -377,7 +378,7 @@ def grow(put, g, eye=(0, -99)):
     """The new ground: exactly what GrassGround answers for this scene."""
     lit = lambda c, k: tuple(min(1, v * k) for v in c)
     for kind, x, y, z, w, h, turn, tone, own in plants(g):
-        if math.hypot(x - eye[0], y - eye[1]) < (15 if kind in ("Dock", "Nettle") else 8): continue  # in front of the lens
+        if math.hypot(x - eye[0], y - eye[1]) < (15 if kind in ("Dock", "Nettle", "Dandelion") else 8): continue  # in front of the lens
         put(kind, x, y, z, w, h, math.pi - turn, (tone,) * 3 if own else lit(grasscol(x, y), 1.45 * tone))
 
 

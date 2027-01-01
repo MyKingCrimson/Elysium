@@ -195,6 +195,7 @@ function M.Raycast(_, from, dir, params)
 	if dir.Y == 0 then return walls and walls(from, dir) end
 	if streamTo and from.X > landTo then return nil end
 	if math.sqrt(from.X ^ 2 + from.Z ^ 2) > (loadedTo or math.huge) then return nil end
+	if from.Y + dir.Y > groundY(from.X, from.Z) then return nil end -- it ends above the ground
 	local top = override and override(from.X, from.Z, params)
 	if top then return { Instance = top, Normal = v3(0, 1, 0), Material = top._.Material or Enum.Material.SmoothPlastic, Position = v3(from.X, groundY(from.X, from.Z), from.Z) } end
 	return { Instance = if isRoad(from.X, from.Z) then road else ground, Normal = v3(0, 1, 0), Material = if isRoad(from.X, from.Z) then Enum.Material.Cobblestone elseif painted then Enum.Material.Plaster else Enum.Material.SmoothPlastic, Position = v3(from.X, groundY(from.X, from.Z), from.Z) }
@@ -820,6 +821,28 @@ if PART == "use" then
 	check(common == 0, "no meadow on the bank: " .. common)
 	check((found.Sedge or 0) > 4, "sedge on the wet edge: " .. (found.Sedge or 0))
 	check((found.Reed or 0) + (found.ReedFar or 0) + (found.Cattail or 0) > 4, "reeds in the shallows")
+	-- a river bank that is meadow ground too: its own plants at the water, the meadow from 2.8 studs above it
+	do
+		local river = piece("Bank", -100, -100, { WaterY = groundY(-100, -100) - 1, WaterSlope = v3(-0.05, 0, 0) })
+		river._.Parent = land
+		there = { camp, street, bankp, river }
+		tagAdded.GroundUse(river) arrive(river)
+		go(-60, -40) run(14)
+		local low, high, wrong = 0, 0, 0
+		for _, e in patches() do
+			if math.abs(e.p.x + 100) < 39 and math.abs(e.p.z + 100) < 39 then
+				local up = groundY(e.p.x, e.p.z) - (groundY(-100, -100) - 1 - 0.05 * (e.p.x + 100))
+				local water = names[e.p.name]
+				if water then low += 1 elseif up > 2.8 then high += 1 end
+				if water and up > 3.7 then wrong += 1 end
+			end
+		end
+		print("river bank: its own plants", low, "meadow above", high, "out of place", wrong)
+		check(low > 20 and high > 20 and wrong == 0, "the meadow comes down to the bank and the bank's plants stay at the water")
+		check(Use.meadow(river, v3(-100, groundY(-100, -100), -100)) == false and Use.meadow(river, v3(-62, groundY(-100, -100), -100)) == true, "the water falls with the river")
+		there = all
+		tagGone.GroundUse(river)
+	end
 	-- a pier on the bank: a clear lane of water round it, and a line trodden bare on land
 	local function wet()
 		local inLane, reeds, onLine = 0, 0, 0

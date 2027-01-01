@@ -872,6 +872,7 @@ local function groundAt(x, z, topY, depth)
 		if BARE_MATERIALS[hit.Material] and not (painted and (kind or isGround(inst))) then
 			return nil, true, nil, nil, "material", inst
 		end
+		if kind == "Bank" and Cover.Use and Cover.Use.meadow(inst, hit.Position) then kind = "Grass" end -- up from the water
 		if kind then
 			if not CFG.Ground.Kinds[kind] then return nil, true, nil, nil, "kind", inst end
 		elseif not GREEN_MATERIALS[hit.Material] then
@@ -1338,6 +1339,7 @@ Cover.MEADOW_LOD = {
 	{ upTo = 9, keep = 0.45, height = 1, tint = 0, noFlowers = true },
 }
 -- How far the sprigs reach now.
+Cover.Sea = ReplicatedStorage:FindFirstChild("SeaField") and require(ReplicatedStorage:WaitForChild("SeaField")) :: any
 function Cover.radius()
 	return Cover.meadow and Q.Meadow.Near or Cover.on and Q.Carpet.Near or Q.Radius
 end
@@ -2307,6 +2309,13 @@ local function step(dt)
 		mid = here + (if v.Magnitude > most then v.Unit * most else v)
 	end
 
+	-- out at sea, farther from land than any blade is drawn: once the last of it is put away all of this rests
+	local out = here.Z < 15000 and here.Y > -60 and here.Y < 150 and Cover.Sea and Cover.Sea.shore(here.X, here.Z) > Cover.radius() + 150
+	Cover.sea = if out then Cover.sea or now else nil
+	if Cover.sea and now - Cover.sea > 4 and not planPending and #Cover.drop == 0 and not Cover.job then
+		return
+	end
+
 	-- 1. chunks: while some are still growing every frame, otherwise only when
 	-- you cross a chunk edge or the interval is up
 	mapGround() -- looks for the map's folders again every few seconds
@@ -3004,11 +3013,14 @@ function Grass.start()
 		local map = workspace:WaitForChild("ElysiumMap", 30)
 		if map and started then
 			-- smooth: ok one listener on the map alone; it only looks at the kind and size and puts large pieces in a queue
-			table.insert(connections, map.DescendantAdded:Connect(function(d)
-				if not d:IsA("BasePart") then return end
+			local function arrived(d: any)
 				Cover.arrived(d)
 				Cover.bedroll(d)
 				Cover.way(d)
+			end
+			local arrivals = ReplicatedStorage:FindFirstChild("Arrivals") :: any -- one shared listener for the whole game, where it is installed
+			table.insert(connections, if arrivals then require(arrivals).parts(30, map, arrived) else map.DescendantAdded:Connect(function(d) -- smooth: ok only where Arrivals is not installed
+				if d:IsA("BasePart") then arrived(d) end
 			end))
 			for i, d in map:GetDescendants() do -- smooth: ok a rest every 2000
 				if i % 2000 == 0 then

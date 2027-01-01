@@ -11,6 +11,9 @@
 --              grass and weeds only where no boot comes: against tents, walls, wheels and stacks, and along the meadow.
 --   "Paved"    streets and squares. Weeds only at the foot of walls, in corners, and in a few joints near them.
 --   "Bank"     silt, a slope or a ledge that dips into water. Needs the attribute WaterY (height of the surface).
+--              A river that falls: WaterY at the piece's middle and WaterSlope = Vector3 (rise per stud along x and z).
+--              Give the piece the tag "GrassGround" too and the meadow takes over from 2.8 studs above the water,
+--              up to MeadowTo studs above it (left out: all the way; the earth between vines stays bare).
 --              Bulrush and reed in the shallows, water lilies further out, sedge on the wet edge.
 -- Piers, steps and moorings: tag the piece "Mooring" (long side = the way people walk). Reeds and lilies then leave a
 -- clear lane of water round it and out from its end, and a trodden line leads to it over the bank.
@@ -21,8 +24,9 @@
 --   Ground.plants(cx, cz, ask) -> list     everything on a 16-stud tile: { x, y, z, kind, w, h, turn, tone, own }
 --                                          w, h in studs; turn about the upright axis; tone multiplies the colour;
 --                                          own = the mesh has its own colours (else: take the grass colour there)
---       ask.piece(x, z) -> kind, y, wear, waterY   the marked piece on top there, or nil
---       ask.wall(x, y, z, dx, dz, reach) -> distance, nx, nz   the first standing thing that way, or nil
+--       ask.piece(x, z) -> kind, y, wear, waterY, flows   the marked piece on top there, or nil (no lilies where it flows)
+--       ask.wall(x, y, z, dx, dz, reach) -> distance, nx, nz, door   the first standing thing that way, or nil;
+--                                                  door = the middle of a house front, where people go in and out
 --       ask.open(x, y, z) -> bool                  nothing overhead there (grass does not start under a roof)
 --       ask.pier(x, z) -> along, side, half, track  studs past the end of the nearest pier or mooring, studs from its
 --                                                  middle line, half its width, studs from the trodden line that bends away
@@ -31,6 +35,7 @@
 --       ask.piece(x, z, true) may skip looking whether something stands there
 --   Ground.start(params), Ground.stop()    follows the tagged pieces; params = RaycastParams that pass grass and people
 --   Ground.tile(cx, cz, rest) -> list      Ground.plants on the real world, remembered; nil where no such ground lies
+--   Ground.meadow(piece, position) -> bool whether the meadow grows at this spot of a Bank
 --   Ground.forget(x0, z0, x1, z1)          something arrived over this box: work it out again when asked
 -- The same tile always gives the same plants.
 
@@ -51,6 +56,9 @@ local CFG = {
 	Turn = 7, -- studs from a pier's end to where its trodden line turns along the water
 	Lane = 26, Path = 40, -- studs the clear water, and the trodden line on land, go on past a pier's ends
 	WetEdge = 1.3, -- height above the water where the wet edge ends
+	Meadow = 2.8, Top = 3.6, -- height above the water where the meadow begins, and where the bank's own plants end
+	Sky = 260, -- anything standing up to this high over a spot is a roof
+	Door = 3, -- studs each side of the middle of a house front that stay free
 }
 Ground.CFG = CFG
 
@@ -67,12 +75,12 @@ for i = 0, 7 do DIRS[i + 1] = { math.cos(i * math.pi / 4), math.sin(i * math.pi 
 
 -- The nearest standing thing within reach: distance and the way it faces, or nil.
 local function nearest(ask, x, y, z, reach, step)
-	local best, nx, nz = nil, 0, 0
+	local best, nx, nz, door = nil, 0, 0, nil
 	for i = 1, 8, step do
-		local d, a, b = ask.wall(x, y, z, DIRS[i][1], DIRS[i][2], reach)
-		if d and (not best or d < best) then best, nx, nz = d, a, b end
+		local d, a, b, c = ask.wall(x, y, z, DIRS[i][1], DIRS[i][2], reach)
+		if d and (not best or d < best) then best, nx, nz, door = d, a, b, c end
 	end
-	return best, nx, nz
+	return best, nx, nz, door
 end
 
 local function put(list, x, y, z, kind, w, h, turn, tone, own)
@@ -120,13 +128,15 @@ local function foot(list, taken, x, z, nx, nz, wear, rng, ask)
 	local face = math.atan2(nx, nz) -- a wall weed leans to its +z
 	for i = -4, 4 do
 		local a, b, c = rng:NextNumber(), rng:NextNumber(), rng:NextNumber()
+		-- bare stretches between the groups, or a long wall gets a hedge
+		if noise((x + tx * i * 1.25) / 4.3, (z + tz * i * 1.25) / 4.3, 57.3) < -0.08 then continue end
 		if a > rich * (1 - 0.11 * math.abs(i)) then continue end
 		local px, pz = x + tx * (i * 1.25 + b * 0.6), z + tz * (i * 1.25 + b * 0.6)
 		local kind, y = ask.piece(px + nx * 0.3, pz + nz * 0.3)
 		if kind ~= "Paved" then continue end
 		-- the wall must still be there (not a doorway: people walk through those)
-		local d = ask.wall(px + nx * 1.2, y + 0.7, pz + nz * 1.2, -nx, -nz, 2)
-		if not d then continue end
+		local d, _, _, door = ask.wall(px + nx * 1.2, y + 0.7, pz + nz * 1.2, -nx, -nz, 2)
+		if not d or door then continue end
 		local qx, qz = px + nx * (1.2 - d + 0.1), pz + nz * (1.2 - d + 0.1)
 		local key = qx // 1.1 * 4096 + qz // 1.1 -- one plant to a place, however often this wall is found
 		if taken[key] then continue end
@@ -169,8 +179,8 @@ local function paved(list, x0, z0, rng, ask)
 		local a, b, c = rng:NextNumber(), rng:NextNumber(), rng:NextNumber()
 		local kind, y, wear = ask.piece(x, z)
 		if kind ~= "Paved" or a > 0.95 - 0.6 * wear + 0.5 * fbm(x / 7, z / 7, 44.1) or not ask.open(x, y, z) then continue end
-		local d, nx, nz = nearest(ask, x, y + 0.7, z, 5, 2)
-		if d and d > 0.4 and b > d / 5 then
+		local d, nx, nz, door = nearest(ask, x, y + 0.7, z, 5, 2)
+		if d and not door and d > 0.4 and b > d / 5 then
 			local k = (0.35 + 0.4 * c) * (1.15 - d / 8)
 			put(list, x, y, z, if a < 0.14 then "Dandelion" else "Joint", 1.5 * k, 1.05 * k, math.atan2(nx, nz) + (if b > 0.8 then 1.571 else 0), 0.85 + 0.2 * c, true)
 		end
@@ -179,14 +189,14 @@ local function paved(list, x0, z0, rng, ask)
 end
 
 -- The water's edge ------------------------------------------------------------------------------------------------
-local function bank(list, x, y, z, wear, water, rng, ask)
+local function bank(list, x, y, z, wear, water, flows, rng, ask)
 	local along, side, half, track = nil, 0, 0, 0
 	if ask.pier then along, side, half, track = ask.pier(x, z) end
 	local a, b, c, turn = rng:NextNumber(), rng:NextNumber(), rng:NextNumber(), rng:NextNumber() * 6.283
 	local up = y - water
 	local drift = 0.5 + 1.25 * fbm(x / 15, z / 15, 71.9) -- reeds stand in a few beds with open water between them
 	local quiet = 1.15 - 0.8 * wear
-	if up < -CFG.Shallow then return end
+	if up < -CFG.Shallow or up > CFG.Meadow + (CFG.Top - CFG.Meadow) * a then return end -- too deep, or the meadow's
 	local lean = (a - 0.5) * 1.2
 	if along then
 		local ragged = 1.6 * noise(x / 5, z / 5, 8.8)
@@ -208,7 +218,7 @@ local function bank(list, x, y, z, wear, water, rng, ask)
 			local tall = 0.72 + 0.4 * c
 			local kind = if noise(x / 14, z / 14, 5.1) > -0.05 then "Reed" else "Cattail"
 			put(list, x, y - 0.1, z, kind, (if kind == "Reed" then 4.4 else 3) * (0.8 + 0.3 * a), (if kind == "Reed" then 6.6 else 5.2) * tall, lean, 0.88 + 0.2 * c, true)
-		elseif drift < 0.42 and up < -0.5 and b < 0.16 * quiet then
+		elseif not flows and drift < 0.42 and up < -0.5 and b < 0.16 * quiet then
 			put(list, x, water + 0.12, z, "Lily", 3.4 + 2 * a, 0.26, turn, 0.9 + 0.2 * c, true)
 		elseif up > -0.5 and b < 0.55 then
 			put(list, x, y - 0.1, z, "Sedge", 2.2 + 0.9 * a, 1.5 + 0.7 * c, turn, 0.85 + 0.2 * c, true)
@@ -270,14 +280,14 @@ function Ground.plants(cx, cz, ask)
 	for i = 0, n - 1 do
 		for j = 0, n - 1 do
 			local x, z = x0 + (i + rng:NextNumber()) * cell, z0 + (j + rng:NextNumber()) * cell
-			local kind, y, wear, water = ask.piece(x, z)
+			local kind, y, wear, water, flows = ask.piece(x, z)
 			if kind and kind ~= "Paved" and not ask.open(x, y, z) then
 				kind = nil
 			end
 			if kind == "Trodden" then
 				trodden(list, x, y, z, wear, rng, ask, inland)
 			elseif kind == "Bank" and water then
-				bank(list, x, y, z, wear, water, rng, ask)
+				bank(list, x, y, z, wear, water, flows, rng, ask)
 			end
 			ask.rest()
 		end
@@ -368,6 +378,23 @@ function Ground.pier(x, z)
 	return Ground.nearPier(piers, x, z)
 end
 
+local function waterAt(p, x, z)
+	local y = p:GetAttribute("WaterY")
+	local slope = y and p:GetAttribute("WaterSlope")
+	if slope then
+		local at = p.Position
+		y += slope.X * (x - at.X) + slope.Z * (z - at.Z)
+	end
+	return y
+end
+function Ground.meadow(p, at)
+	local y = waterAt(p, at.X, at.Z)
+	if not y or at.Y - y < CFG.Meadow or at.Y - y > (p:GetAttribute("MeadowTo") or math.huge) then return false end
+	if next(piers) == nil then return true end
+	local along, _, half, track = Ground.pier(at.X, at.Z)
+	return not along or along > CFG.Path or track > math.max(half, 1.5) + 3
+end
+
 function Ground.start(params)
 	around = params
 	if #conns > 0 then return end
@@ -396,21 +423,29 @@ local function real(pieces, y0, y1, rest)
 		if not hit or hit.Normal.Y < 0.6 then return nil end
 		local p, y = hit.Instance, hit.Position.Y
 		if not rough then
-			local top = workspace:Raycast(Vector3.new(x, y + 2.6, z), Vector3.new(0, -2.25, 0), around)
+			local top = workspace:Raycast(Vector3.new(x, y + 2.6, z), Vector3.new(0, -2.55, 0), around)
 			if top and not boxes[top.Instance] then return nil end -- a crate, a step, a road over it
 		end
-		return p:GetAttribute("Ground"), y, p:GetAttribute("Wear") or CFG.Wear, p:GetAttribute("WaterY")
+		return p:GetAttribute("Ground"), y, p:GetAttribute("Wear") or CFG.Wear, waterAt(p, x, z), p:GetAttribute("WaterSlope") ~= nil
 	end
 	function ask.wall(x, y, z, dx, dz, reach)
 		local hit = workspace:Raycast(Vector3.new(x, y, z), Vector3.new(dx * reach, 0, dz * reach), around)
-		if not hit or boxes[hit.Instance] or not hit.Instance.Anchored then return nil end -- a cart rolls on: no weed grows round it
+		local p = hit and hit.Instance
+		if not p or boxes[p] or not p.Anchored then return nil end -- a cart rolls on: no weed grows round it
 		local n = hit.Normal
 		local flat = math.sqrt(n.X * n.X + n.Z * n.Z)
 		if flat < 0.5 then return nil end
-		return hit.Distance, n.X / flat, n.Z / flat
+		-- a house is one box with its front drawn on it: the door is taken to be in the middle
+		local door, sz = nil, p.Size
+		if sz.Y >= 10 and sz.X >= 14 and sz.Z >= 14 then
+			local at, face = p.CFrame:PointToObjectSpace(hit.Position), p.CFrame:VectorToObjectSpace(n)
+			door = math.abs(if math.abs(face.X) > math.abs(face.Z) then at.Z else at.X) < CFG.Door
+		end
+		return hit.Distance, n.X / flat, n.Z / flat, door
 	end
 	function ask.open(x, y, z)
-		return workspace:Raycast(Vector3.new(x, y + 1, z), Vector3.new(0, 60, 0), around) == nil
+		-- from above, so that a spot inside a solid house is not taken for open ground
+		return workspace:Raycast(Vector3.new(x, y + CFG.Sky, z), Vector3.new(0, 1 - CFG.Sky, 0), around) == nil
 	end
 	return ask
 end
