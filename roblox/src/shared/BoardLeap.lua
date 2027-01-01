@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: boarding a ship lashed alongside: a foot on the own rail, the leap, and either landing on her deck in a run or catching her rail and hauling over it. Pure maths, no instances.
 -- Dependencies: WaterEdge (the haul over the rail is the same one as out of the water). Whoever moves the body places the root by `Shape` and plants hands and feet with WeaponAnims.armTo / legTo.
--- Public: BoardLeap.reach(gap, rise) -> "land" | "catch" | nil; .new(from, gap, rise, stand) -> State; .step(s, dt, live, run) -> Shape; .CFG
+-- Public: BoardLeap.reach(gap, rise, high) -> "land" | "top" | "catch" | nil; .new(from, gap, rise, stand, high?) -> State; .step(s, dt, live, run) -> Shape; .CFG
 
 local WaterEdge = require(script.Parent:WaitForChild("WaterEdge"))
 
@@ -10,6 +10,9 @@ local BoardLeap = {}
 BoardLeap.CFG = {
 	Clear = 13, Far = 26, -- studs between the two sides: up to the first the feet reach her deck, up to the second (ShipConfig.Combat.BoardRange) the hands reach her rail
 	Rise = 1.6, RiseFar = 6, -- how much higher her rail may stand than the own one for either
+	Low = 14, LowFar = 8, -- and how much lower: a leap down, and hands on a rail far below
+	High = 4.5, HighMost = 14, -- studs from her deck to the top of her rail: over the first the feet land on the rail and step down from there, over the second nobody jumps
+	Spring = 6, -- studs/s upwards a leap has at least, also one that goes down
 	StepSeconds = 0.22, -- onto the own rail
 	Speed = 25, Least = 0.5, Most = 1.02, -- studs/s over the water, and the shortest and longest time in the air
 	Fall = 46, -- studs/s2: how heavy the body is in the air
@@ -34,14 +37,20 @@ local function smooth(t: number): number
 	return t * t * (3 - 2 * t)
 end
 
-function BoardLeap.reach(gap: number, rise: number): string?
-	if gap <= C.Clear and rise <= C.Rise then return "land" end
-	if gap <= C.Far and rise <= C.RiseFar then return "catch" end
+function BoardLeap.reach(gap: number, rise: number, high: number): string?
+	if high > C.HighMost then return nil end
+	if gap <= C.Clear and rise <= C.Rise and rise >= -C.Low then return if high > C.High then "top" else "land" end
+	if gap <= C.Far and rise <= C.RiseFar and rise >= -C.LowFar then return "catch" end
 	return nil
 end
 
-function BoardLeap.new(from: Vector3, gap: number, rise: number, stand: number): State
-	return { mode = "step", t = 0, kind = BoardLeap.reach(gap, rise) or "catch", from = from, long = math.clamp((gap + 1) / C.Speed, C.Least, C.Most), gap = gap, stand = stand, start = nil, last = nil, speed = Vector3.zero, climb = nil, lead = 0 }
+-- high: her rail over her deck
+function BoardLeap.new(from: Vector3, gap: number, rise: number, stand: number, high: number?): State
+	local kind = BoardLeap.reach(gap, rise, high or 0) or "catch"
+	local down = math.max(0, -(if kind == "land" then rise - (high or 0) else rise))
+	local fall = (C.Spring + math.sqrt(C.Spring * C.Spring + 2 * C.Fall * down)) / C.Fall -- a leap down takes as long as the fall
+	local long = math.clamp(math.max((gap + 1) / C.Speed, if down > 1 then fall else 0), C.Least, C.Most)
+	return { mode = "step", t = 0, kind = kind, from = from, long = long, gap = gap, stand = stand, start = nil, last = nil, speed = Vector3.zero, climb = nil, lead = 0 }
 end
 
 local NAMES = { "W", "N", "RS", "RSz", "RE", "LS", "LSz", "LE", "RH", "RK", "RA", "LH", "LK", "LA", "lean" }
@@ -92,9 +101,10 @@ function BoardLeap.step(s: State, dt: number, live: Live, run: number): Shape
 		local T = s.long
 		local u = math.min(1, s.t / T)
 		local goal = if s.kind == "land" then Vector3.new(live.lip.X, live.deck + s.stand, live.lip.Z) + into * C.Over
+			elseif s.kind == "top" then live.lip + Vector3.new(0, s.stand - 0.25, 0) + into * 0.15
 			else live.lip + Vector3.new(0, C.HangUp, 0) - into * C.HangBack
 		at = from:Lerp(goal, u) + Vector3.new(0, 0.5 * C.Fall * T * T * u * (1 - u), 0)
-		if s.kind == "land" then
+		if s.kind ~= "catch" then
 			v = mix(mix(KEY.push, KEY.fly, smooth(u / 0.4)), KEY.land, smooth((u - 0.5) / 0.42))
 		else
 			v = mix(mix(KEY.push, KEY.fly, smooth(u / 0.34)), KEY.reach, smooth((u - 0.36) / 0.4))
@@ -104,7 +114,13 @@ function BoardLeap.step(s: State, dt: number, live: Live, run: number): Shape
 		if u >= 1 then
 			s.t = 0
 			s.speed = if s.last then (at - s.last) / math.max(dt, 1 / 1000) else Vector3.zero
-			if s.kind == "land" then out.done, out.speed = true, C.Run * run else s.mode = "hang" end
+			if s.kind == "land" then
+				out.done, out.speed = true, C.Run * run
+			elseif s.kind == "top" then -- one foot on her bulwark, and on
+				s.mode, s.lead, s.start, s.last = "drop", C.Run * math.max(run, 0.45) * 0.75, at, nil
+			else
+				s.mode = "hang"
+			end
 		end
 	elseif s.mode == "hang" then -- the weight comes into the arms: down and in towards her side, and back
 		local u = s.t / C.Hang
@@ -123,8 +139,10 @@ function BoardLeap.step(s: State, dt: number, live: Live, run: number): Shape
 		local T = math.sqrt(2 * math.max(high, 0.1) / C.Drop)
 		local u = math.min(1, s.t / T)
 		s.start = (s.start :: Vector3) + into * (s.lead * dt)
-		at = (s.start :: Vector3) + Vector3.new(0, live.lip.Y + s.stand - (s.start :: Vector3).Y - high * u * u, 0)
-		v = mix(KEY.over, KEY.land, smooth(u))
+		local off = if s.kind == "top" then 0.25 * (1 - u) else 0 -- (the foot on the bulwark was a little bent)
+		at = (s.start :: Vector3) + Vector3.new(0, live.lip.Y + s.stand - off - (s.start :: Vector3).Y - high * u * u, 0)
+		v = if s.kind == "top" then mix(KEY.land, KEY.fly, 0.8 * math.sin(math.pi * u)) else mix(KEY.over, KEY.land, smooth(u))
+		if s.kind == "top" then out.footR, out.onFootR = live.lip + into * 0.1 + Vector3.new(0, 0.42, 0), 1 - smooth(s.t / 0.12) end
 		out.speed, out.done = s.lead, u >= 1
 	else
 		s.climb.lip, s.climb.yaw = live.lip, yaw

@@ -10,7 +10,7 @@ RigClimb.CFG = {
 	Up = 11, UpFast = 15, Down = 9, Gain = 5, -- studs/s along the ropes, and how quickly the body gets there (per second)
 	Slide = 30, SlidePull = 34, SlideBrake = 62, -- studs/s, studs/s2: letting go, and catching oneself before the rail
 	SwingSeconds = 0.66, OffSeconds = 0.56, -- round the shrouds from the deck, and back
-	First = 2.7, Last = 5.4, -- the body's middle over the foot of the ropes at the lowest place, and under their top at the highest
+	First = 2.7, Last = 5.4, -- the body's middle over the foot of a bulwark's steps, and under the top of the ropes at the highest place
 	Out = 1.5, OutSlide = 1.62, Lift = 0.22, -- studs from the ropes to the middle of the body, and how much taller it stands than its rungs
 	Hand = 0.62, Foot = 0.42, -- half the width between the hands and between the feet, where the ropes leave room
 	WallHalf = 0.45, WallOver = 0.6, WallIn = 0.3, -- steps inside a bulwark: half their width, how far the body's middle comes over the rail, seconds from the deck onto them
@@ -18,7 +18,7 @@ RigClimb.CFG = {
 }
 local C = RigClimb.CFG
 
-export type Ladder = { foot: Vector3, top: Vector3, long: number, half: number, up: Vector3, along: Vector3, out: Vector3, right: Vector3, side: number, entry: number, gate: number, lift: number, first: number, last: number, wall: Ladder?, taper: number, middle: boolean }
+export type Ladder = { foot: Vector3, top: Vector3, long: number, half: number, up: Vector3, along: Vector3, out: Vector3, right: Vector3, side: number, entry: number, gate: number, lift: number, first: number, last: number, wall: Ladder?, taper: number, middle: boolean, rung: number, strung: boolean }
 export type State = {
 	ladder: Ladder, main: Ladder, enter: CFrame?, mode: string, t: number, s: number, v: number, from: Vector3, yaw: number, way: Vector3,
 	look: number, slide: number, sway: number, swayV: number, brake: number, aft: number, done: boolean, down: boolean?,
@@ -42,8 +42,8 @@ end
 -- What else there is to know about a set of ropes, besides where they are.
 -- cap: highest place of the body's middle, where a yard or a platform is in the way; wall: the inside of a bulwark too high to step over, its foot on the deck and its upper edge { x, y, x, y } (starboard);
 -- entry: 1 = round the last rope, from aft of it, -1 = round the first, from ahead of it; through: round the first rope from aft of it, in between the ropes, where something stands beside them;
--- lift: studs the body goes higher over the rail; middle: the slide keeps to the middle of the ropes
-export type More = { cap: number?, wall: { number }?, entry: number?, through: boolean?, lift: number?, middle: boolean? }
+-- lift: studs the body goes higher over the rail; middle: the slide keeps to the middle of the ropes; strung: the model has every ratline, one each Rung of height; above: rungs the climb begins higher, where something stands at the foot
+export type More = { cap: number?, wall: { number }?, entry: number?, through: boolean?, lift: number?, middle: boolean?, strung: boolean?, above: number? }
 
 -- fore, aft: where the first and the last rope of the set are made fast; top: where they meet
 function RigClimb.ladder(fore: Vector3, aft: Vector3, top: Vector3, more: More?): Ladder
@@ -59,8 +59,10 @@ function RigClimb.ladder(fore: Vector3, aft: Vector3, top: Vector3, more: More?)
 	local long = (top - foot).Magnitude
 	local most = math.min(long - C.Last, cap or math.huge)
 	local half = (aft - fore).Magnitude * 0.5
-	local l: Ladder = { foot = foot, top = top, long = long, half = half, up = up, along = along, out = out, right = up:Cross(out), side = side, entry = e, gate = if m.through then -half else half * e, lift = m.lift or 0, middle = m.middle == true,
-		first = C.First, last = C.First + math.floor((most - C.First) / C.Rung) * C.Rung, wall = nil, taper = 1 }
+	local rung = if m.strung then C.Rung * long / (top.Y - fore.Y) else C.Rung
+	local low = (2 + (m.above or 0)) * rung
+	local l: Ladder = { foot = foot, top = top, long = long, half = half, up = up, along = along, out = out, right = up:Cross(out), side = side, entry = e, gate = if m.through then -half else half * e, lift = m.lift or 0, middle = m.middle == true, rung = rung, strung = m.strung == true,
+		first = low, last = low + math.floor((most - low) / rung) * rung, wall = nil, taper = 1 }
 	if wall then
 		local z = (foot + along * l.gate).Z + 1.6 * e
 		local low, high = Vector3.new(side * wall[1], wall[2], z), Vector3.new(side * wall[3], wall[4], z)
@@ -68,7 +70,7 @@ function RigClimb.ladder(fore: Vector3, aft: Vector3, top: Vector3, more: More?)
 		local way = (high - low).Unit
 		local inboard = way:Cross(Vector3.zAxis)
 		if inboard.X * side > 0 then inboard = -inboard end
-		l.wall = { foot = low, top = high, long = rise, half = C.WallHalf, up = way, along = Vector3.zAxis, out = inboard, right = way:Cross(inboard), side = side, entry = e, gate = 0, lift = 0, middle = false,
+		l.wall = { foot = low, top = high, long = rise, half = C.WallHalf, up = way, along = Vector3.zAxis, out = inboard, right = way:Cross(inboard), side = side, entry = e, gate = 0, lift = 0, middle = false, rung = C.Rung, strung = false,
 			first = C.First, last = math.max(rise + C.WallOver, C.First + 0.2), wall = nil, taper = 0 }
 	end
 	return l
@@ -90,8 +92,8 @@ local function room(l: Ladder, s: number): number
 end
 
 -- One hand or foot on its rungs. low: how high over the body's middle it lets go. off: half a cycle for the other diagonal. Returns its height along the ropes and how far it is off them.
-local function limb(s: number, low: number, off: number): (number, number)
-	local cycle = 2 * C.Rung
+local function limb(s: number, rung: number, low: number, off: number): (number, number)
+	local cycle = 2 * rung
 	local q = s / cycle + off
 	local k, p = math.floor(q), q % 1
 	local base = (k - off) * cycle + low -- the rung it leaves; on it for the second half of the last cycle
@@ -107,7 +109,7 @@ local POSE = { "R", "W", "N", "RS", "RE", "RW", "LS", "LE", "LW", "RH", "RK", "R
 local function climbing(s: State, ask: Ask): Shape
 	local l = s.ladder
 	local right = l.right -- facing the ropes from outside, or a bulwark from inside
-	local q = s.s / (2 * C.Rung)
+	local q = s.s / (2 * l.rung)
 	local wave = math.sin(q * 2 * math.pi) -- +: the right hand and left foot are carrying
 	local on = 1 - s.slide
 	local look = s.look
@@ -147,10 +149,10 @@ local function climbing(s: State, ask: Ask): Shape
 		to(hold .. "S", 40, 0, -60 * l.side)
 	end
 	-- hands and feet
-	local hR, oR = limb(s.s, C.Rung, 0)
-	local hL, oL = limb(s.s, C.Rung, 0.5)
-	local fL, pL = limb(s.s, -2 * C.Rung, 0)
-	local fR, pR = limb(s.s, -2 * C.Rung, 0.5)
+	local hR, oR = limb(s.s, l.rung, l.rung, 0)
+	local hL, oL = limb(s.s, l.rung, l.rung, 0.5)
+	local fL, pL = limb(s.s, l.rung, -2 * l.rung, 0)
+	local fR, pR = limb(s.s, l.rung, -2 * l.rung, 0.5)
 	local function grip(h: number, off: number, sg: number, wide: number, glide: number): Vector3
 		local s1 = mix(h, s.s + glide, s.slide)
 		if l.taper == 0 then s1 = math.min(s1, l.long + 0.12) end -- (over a bulwark there is nothing to hold but its edge)
@@ -291,7 +293,7 @@ function RigClimb.step(s: State, dt: number, ask: Ask): Shape
 			s.v += (go * speed - s.v) * (1 - math.exp(-C.Gain * dt))
 		else -- finish the step: come to rest where every hand and foot is on its rung
 			local ahead = s.s + s.v * 0.16
-			local goal = math.clamp(math.round(ahead / C.Rung) * C.Rung, l.first, l.last)
+			local goal = math.clamp(math.round(ahead / l.rung) * l.rung, l.first, l.last)
 			local w = 9
 			s.v += ((goal - s.s) * w * w - 2 * w * s.v) * dt
 		end
@@ -321,14 +323,14 @@ local SETS: { [string]: { Set } } = {
 	StormCutter = { { at = { 7.65, 5.73, -5.94, 7.95, 5.67, -1.35, 0.81, 58.05, -4.03 } } },
 	Longship = { { at = { 9.68, 5.94, 2.70, 9.55, 5.95, 8.10, 0.81, 58.05, 1.62 }, wall = { 9.75, 2.16, 8.85, 5.95 } } },
 	Cog = { { at = { 14.94, 12.42, -1.35, 14.63, 12.81, 10.53, 0.81, 74.25, -0.42 }, wall = { 14.75, 8.64, 13.65, 12.81 }, middle = true } },
-	WhiteOak = { { at = { 18.08, 18.66, -16.20, 18.46, 18.38, -10.26, 0.81, 81.00, -16.59 }, cap = 56, wall = { 17.5, 11.8, 16.0, 18.66 }, entry = -1, lift = 0.9 } }, -- (spare timber lies inside the other ropes)
+	WhiteOak = { { at = { 17.41, 17.97, -15.60, 17.78, 17.70, -9.88, 0.78, 78.00, -15.98 }, cap = 54, wall = { 17.1, 11.8, 15.6, 18.0 }, entry = -1, lift = 1.4 } }, -- (spare timber lies inside the other ropes)
 	Jaeger = { -- between two of her ribs
-		{ at = { 19.55, 21.22, 13.77, 19.34, 21.38, 19.71, 0.81, 89.10, 11.75 }, cap = 56, wall = { 19.0, 13.6, 17.3, 21.22 }, lift = 1.9, through = true, middle = true },
-		{ at = { 16.41, 23.53, -40.50, 17.37, 22.77, -34.56, 0.81, 81.00, -39.57 }, cap = 46, wall = { 16.5, 13.6, 14.5, 23.53 }, lift = 0.5, through = true, middle = true },
+		{ at = { 18.83, 20.43, 13.26, 18.62, 20.59, 18.98, 0.78, 85.80, 11.31 }, cap = 54, wall = { 18.3, 13.6, 16.6, 20.5 }, lift = 2.2, above = 1, through = true, middle = true },
+		{ at = { 15.80, 22.66, -39.00, 16.73, 21.93, -33.28, 0.78, 78.00, -38.10 }, cap = 44, wall = { 15.9, 13.6, 13.9, 22.6 }, lift = 0.5, through = true, middle = true },
 	},
 	-- her ropes stand on the walk behind the battlements, clear of them
-	Bulwark = { { at = { 31.0, 44.1, 6.75, 31.0, 44.1, 27.0, 0.81, 93.96, 2.97 }, cap = 50, middle = true }, { at = { 31.0, 44.1, -58.05, 31.0, 44.1, -37.8, 0.81, 120.74, -61.83 }, middle = true } },
-	Deepmaw = { { at = { 22.15, 32.39, -59.40, 23.96, 31.04, -45.36, 0.81, 105.30, -60.13 }, cap = 64, wall = { 23.6, 19.9, 21.4, 31.04 } } },
+	Bulwark = { { at = { 31.0, 44.1, 7.75, 31.0, 44.1, 31.0, 0.93, 107.88, 3.41 }, cap = 58, middle = true, strung = true }, { at = { 31.0, 44.1, -66.65, 31.0, 44.1, -43.4, 0.93, 138.63, -70.99 }, cap = 90, middle = true, strung = true } },
+	Deepmaw = { { at = { 21.33, 31.19, -57.20, 22.95, 30.0, -43.68, 0.78, 101.40, -57.90 }, strung = true, cap = 62, wall = { 22.7, 19.9, 20.5, 29.9 } } },
 }
 local made: { [string]: { Ladder } } = {}
 
@@ -351,9 +353,9 @@ end
 -- Both ends of every rung feet and hands use, for whoever draws them.
 function RigClimb.rungs(l: Ladder): { { Vector3 } }
 	local list = {}
-	local top = if l.taper == 0 then l.long - 0.2 else l.last + 3 * C.Rung
-	for i = 1, math.floor(top / C.Rung) do
-		local at, w = l.foot + l.up * (i * C.Rung), math.max(room(l, i * C.Rung), 0.15)
+	local top = if l.taper == 0 then l.long - 0.2 else l.last + 3 * l.rung
+	for i = 1, math.floor(top / l.rung) do
+		local at, w = l.foot + l.up * (i * l.rung), math.max(room(l, i * l.rung), 0.15)
 		table.insert(list, { at - l.along * w, at + l.along * w })
 	end
 	return list

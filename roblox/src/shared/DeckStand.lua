@@ -2,7 +2,7 @@
 -- Purpose: where a character stands when that is not plain ground: on a ship's planks, or in water over its feet. Gives CombatClient what Locomotion needs for it. Client only, looks only.
 -- Dependencies: DeckLegs, WaterEdge, WeaponAnims, CharacterLayers; ReplicatedStorage.Ships (ShipClient, ShipSim) and Sea + SeaClock when they are in the place. Without them everything here answers nil.
 -- Public: DeckStand.legs(char) -> DeckLegs.State; .slip(char, free, floors, dt) -> dx, dz (ShipClient.carry adds it to my place on the planks); .frame(char, root, stand, grounded, dt) -> Stand?;
---   .ground(stand, fn) / .onFoot(stand, fn): the same functions in the space of the planks; .hands(char, root, joints, stand, freeR, freeL, dt); .wade(char, root, stand); .HOLDS
+--   .ground(stand, fn) / .onFoot(stand, fn): the same functions in the space of the planks; .hands(char, root, joints, stand, freeR, freeL, dt); .wade(char, root, stand); .rail(hull, side, z) -> Vector3?; .HOLDS
 --
 -- A foot that stands still on a deck moves through the world with the ship. So the walk is worked out in ship space, where the plank stands still too.
 
@@ -26,6 +26,7 @@ type Hold = { ax: number, ay: number, az: number, bx: number, by: number, bz: nu
 -- What hands find along each hull, in ship space: its rail as a line from point to point, and its shrouds. A hull without a list offers nothing.
 DeckStand.HOLDS = {} :: { [string]: { Hold } }
 local RAILS: { [string]: { { number } } } = {}
+local INSET: { [string]: number } = {} -- studs from a bulwark's outer edge to its inner side, where that is a wall and no rail
 local function both(hull: string, rail: { { number } }, shrouds: { { number } })
 	local list: { Hold } = {}
 	for _, side in { -1, 1 } do
@@ -52,6 +53,24 @@ both("Cog", { { -33.3, 9.82, 16.89 }, { -25.7, 11.93, 14.97 }, { -18.1, 13.46, 1
 	{ { 14.94, 12.42, -1.35, 13.11, 20.42, -1.23 }, { 14.94, 12.43, 1.62, 13.11, 20.43, 1.36 }, { 14.91, 12.49, 4.59, 13.08, 20.49, 3.94 }, { 14.81, 12.62, 7.56, 12.99, 20.62, 6.52 }, { 14.63, 12.81, 10.53, 12.83, 20.81, 9.10 } })
 both("Longship", { { -44.8, 3.49, 9.40 }, { -34.5, 5.96, 7.49 }, { -24.3, 7.81, 6.55 }, { -14.0, 8.97, 6.20 }, { -3.8, 9.44, 6.14 }, { 6.4, 9.38, 6.14 }, { 16.7, 8.74, 6.24 }, { 26.9, 7.39, 6.66 }, { 37.1, 5.38, 7.71 }, { 47.4, 2.77, 9.73 } },
 	{ { 9.68, 5.94, 2.70, 8.32, 13.94, 2.53 }, { 9.63, 5.94, 5.40, 8.28, 13.94, 4.82 }, { 9.55, 5.95, 8.10, 8.20, 13.95, 7.11 } })
+-- A bulwark higher than a hand reaches: its rail is for whoever stands on it; from the deck the hands go to its inner side. from, to: how far aft and forward the low deck runs.
+local function wall(hull: string, rail: { { number } }, deck: number, inset: number, from: number, to: number)
+	both(hull, rail, {})
+	local list: { Hold } = {}
+	for _, h in DeckStand.HOLDS[hull] do
+		if h.az < to and h.bz > from then
+			local side = math.sign(h.ax)
+			table.insert(list, { ax = h.ax - side * inset, ay = deck + 3.3, az = h.az, bx = h.bx - side * inset, by = deck + 3.3, bz = h.bz })
+		end
+	end
+	DeckStand.HOLDS[hull], INSET[hull] = list, inset
+end
+both("Lifter", { { -37.7, 18.39, 9.14 }, { -31.2, 19.60, 8.40 }, { -24.8, 20.49, 7.83 }, { -18.3, 21.13, 7.42 }, { -11.9, 21.52, 7.17 }, { -5.4, 21.70, 7.04 }, { 1.1, 21.73, 7.02 }, { 7.5, 21.67, 7.07 }, { 13.9, 21.46, 7.20 }, { 20.4, 21.03, 7.41 }, { 26.9, 20.32, 7.69 }, { 33.3, 19.29, 8.05 } }, {}) -- the outer side of her two hulls
+wall("WhiteOak", { { -58.5, 8.37, 26.22 }, { -48.4, 11.41, 23.18 }, { -38.4, 13.91, 20.86 }, { -28.4, 15.82, 19.20 }, { -18.4, 17.13, 18.16 }, { -8.4, 17.81, 17.65 }, { 1.6, 17.94, 17.55 }, { 11.7, 17.74, 17.78 }, { 21.7, 17.06, 18.34 }, { 31.7, 15.81, 19.25 }, { 41.7, 13.93, 20.49 }, { 51.7, 11.41, 22.08 }, { 61.7, 8.12, 24.01 } }, 11.8, 1.6, -31, 34)
+wall("Ironside", { { -65.5, 1.60, 17.13 }, { -54.3, 7.26, 16.59 }, { -43.0, 10.52, 16.19 }, { -31.9, 12.62, 15.89 }, { -20.6, 13.89, 15.71 }, { -9.4, 14.48, 15.62 }, { 1.8, 14.60, 15.60 }, { 13.0, 14.22, 15.67 }, { 24.3, 13.26, 15.82 }, { 35.5, 11.82, 16.06 }, { 46.7, 10.07, 16.40 }, { 58.0, 8.22, 16.83 }, { 69.1, 6.43, 17.36 } }, 9.95, 1.0, -46, 39)
+wall("Jaeger", { { -70.2, 8.44, 29.47 }, { -58.2, 11.72, 26.24 }, { -46.1, 14.45, 23.78 }, { -34.1, 16.59, 22.02 }, { -22.1, 18.07, 20.93 }, { -10.1, 18.83, 20.39 }, { 1.9, 18.98, 20.28 }, { 14.0, 18.79, 20.44 }, { 26.0, 18.24, 20.86 }, { 38.0, 17.36, 21.51 }, { 50.1, 16.22, 22.42 }, { 62.1, 14.86, 23.57 }, { 74.1, 13.37, 24.97 } }, 13.6, 1.1, -46.8, 39)
+both("Bulwark", { { -122.7, 23.07, 48.78 }, { -101.7, 36.71, 48.52 }, { -80.7, 40.99, 48.33 }, { -59.7, 42.33, 48.19 }, { -38.7, 42.64, 48.10 }, { -17.6, 42.69, 48.06 }, { 3.4, 42.69, 48.05 }, { 24.5, 42.62, 48.08 }, { 45.5, 42.38, 48.15 }, { 66.5, 41.94, 48.27 }, { 87.5, 41.26, 48.43 }, { 108.5, 40.33, 48.64 }, { 129.6, 39.16, 48.89 } }, {})
+wall("Deepmaw", { { -114.7, 10.38, 44.41 }, { -95.0, 14.64, 38.31 }, { -75.4, 18.40, 33.92 }, { -55.8, 21.53, 31.03 }, { -36.1, 23.84, 29.38 }, { -16.5, 25.15, 28.71 }, { 3.2, 25.45, 28.61 }, { 22.8, 25.11, 29.10 }, { 42.5, 24.14, 30.33 }, { 62.1, 22.56, 32.31 }, { 81.8, 20.50, 35.02 }, { 101.4, 18.08, 38.48 }, { 121.0, 15.47, 42.68 } }, 19.9, 1.25, -78, 52)
 
 export type Stand = {
 	root: { CFrame: CFrame, AssemblyLinearVelocity: Vector3 }, -- the body in the space of the planks
@@ -201,7 +220,7 @@ local function railAt(hull: string, z: number): number
 	for i = 1, #rail - 1 do
 		local p, q = rail[i], rail[i + 1]
 		if z <= q[1] or i == #rail - 1 then
-			return p[2] + (q[2] - p[2]) * math.clamp((z - p[1]) / (q[1] - p[1]), 0, 1)
+			return p[2] + (q[2] - p[2]) * math.clamp((z - p[1]) / (q[1] - p[1]), 0, 1) - (INSET[hull] or 0)
 		end
 	end
 	return math.huge

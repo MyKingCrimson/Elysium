@@ -4,7 +4,7 @@ import json, struct, sys, pathlib, collections
 import numpy as np
 from scipy.spatial import cKDTree
 ROOT = pathlib.Path(sys.argv[2])
-MODELS = {"StormCutter": "class-1-and-2/models/cutter", "Longship": "class-1-and-2/models/longship", "Cog": "class-1-and-2/models/cog", "WhiteOak": "class-3/models/whiteoak", "Jaeger": "class-3/models/jaeger", "Bulwark": "class-4/models/bulwark", "Deepmaw": "class-4/deepmaw/models/deepmaw"}
+MODELS = {"StormCutter": "class-1-and-2/models/cutter", "Longship": "class-1-and-2/models/longship", "Cog": "class-1-and-2/models/cog", "WhiteOak": "class-3/models/whiteoak", "Jaeger": "class-3/models/jaeger", "Bulwark": "../great-ships-upload/Bulwark", "Deepmaw": "../great-ships-upload/Deepmaw"}
 def load(path):
     b = open(path, "rb").read(); n, = struct.unpack_from("<I", b, 12); j = json.loads(b[20:20+n]); data = b[28+n:]; out = []
     def acc(i):
