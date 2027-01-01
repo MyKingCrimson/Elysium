@@ -299,7 +299,8 @@ local CFG = {
 	Bend = 21, -- the tightest circle she can swim, its radius in lengths
 	Ease = 4.5, -- seconds after a dive until the trunk lies wholly in its new line
 	Swim = 15, -- lengths a second she can follow under water
-	Moods = { Low = 5, High = 9 }, -- seconds between two changes of mind
+	Stare = { 0.3, 2 }, -- seconds she holds a pose, head still, the rest of her alive
+	Look = 0.75, Neck = 0.11, -- radians: how far her head runs ahead of her body in a turn; how far one joint may be turned against the next
 }
 
 -- the neck from the head down, as drawn for the approved films
@@ -310,17 +311,20 @@ local SHAPES: { [string]: { { number } } } = {
 	bow = { { 25, 3, 17 }, { 20.5, 2.5, 22.5 }, { 13.5, 2, 26.5 }, { 5, 1.6, 27 }, { -2.8, 1.6, 22.5 }, { -6.8, 1.8, 14.5 }, { -5.8, 2.2, 5.4 }, { -3.5, 3, -4 } }, -- comes down to look
 	rear = { { 7, 5, 41 }, { 1.5, 4.5, 43 }, { -4.5, 3.6, 41 }, { -9.5, 2.8, 35 }, { -11.5, 2, 26.5 }, { -10, 1.6, 16.5 }, { -6.3, 2, 6 }, { -3.5, 3, -4 } }, -- as high as she can, looks far
 	back = { { 6, 3, 34 }, { 0.5, 4.5, 38.5 }, { -7, 4.5, 38 }, { -12.5, 3, 32 }, { -13.5, 2, 24 }, { -10.5, 1.8, 15 }, { -6.5, 2, 5.6 }, { -3.5, 3, -4 } },
-	coil = { { 2.5, 3.5, 29 }, { -2, 6.5, 34 }, { -9, 7, 35 }, { -15, 4.6, 30.5 }, { -16, 2.4, 22.5 }, { -11.8, 1.8, 14 }, { -6.6, 2, 5.4 }, { -3.5, 3, -4 } }, -- the last of the gathering: lower, tighter
+	-- the warning: farther back and higher than she ever stands, the neck in a tight S, held
+	coil = { { 1, 3.5, 46.5 }, { -4.5, 5, 50 }, { -11.5, 5.5, 48.5 }, { -16.5, 4.6, 42.5 }, { -16, 3.2, 34 }, { -10.5, 2.2, 25.5 }, { -5.5, 1.8, 16 }, { -4.2, 2.2, 6 }, { -3.5, 3, -4 } },
+	low = { { 24, 1, 9 }, { 19, 1.5, 14.5 }, { 12, 2, 18.5 }, { 4, 2, 19.5 }, { -3, 2, 16.5 }, { -6.5, 2.2, 10.5 }, { -5.6, 2.4, 3.6 }, { -3.5, 3, -4 } }, -- over the water, eye to eye with a ship
 	hit = { { 33, -13, 2 }, { 28, -10.5, 12 }, { 20.5, -7.5, 20 }, { 11, -4, 23.5 }, { 1.5, -1, 21 }, { -4.5, 1, 14 }, { -5.5, 2, 5 }, { -3.5, 3, -4 } },
 	under = { { 44, -14, -13 }, { 37, -13.5, -5.5 }, { 31, -11.5, 5 }, { 22.5, -8, 14.5 }, { 12, -4.2, 17.5 }, { 2.5, -0.8, 13.5 }, { -2.6, 1.6, 5.5 }, { -3.3, 3, -4 } },
 	gone = { { 92, -4, -17 }, { 76, -8, -17 }, { 60, -11.5, -16 }, { 46, -13, -11 }, { 36, -12, -3 }, { 27, -9.4, 5 }, { 17, -5.6, 8.8 }, { 7, -1.6, 7 }, { 0.6, 1.4, 2 }, { -2.8, 3, -5 } },
 }
 -- a blow: when each shape is reached, in seconds from the blow
 local STRIKE: { [string]: { { any } } } = {
-	ram = { { -2.5, "over" }, { -1.45, "back" }, { -0.84, "coil" }, { 0.03, "hit" }, { 0.88, "under" }, { 3.9, "gone" } },
+	ram = { { -2.45, "back" }, { -1.72, "coil" }, { -0.76, "coil" }, { 0.03, "hit" }, { 0.88, "under" }, { 3.9, "gone" } },
 }
 local LAND = { ahead = 33 - CFG.Root[1], left = -13 - CFG.Root[2] } -- where the head comes down, from the root
-local MOODS = { { "loom", 3 }, { "over", 3 }, { "tall", 1.5 }, { "bow", 3 }, { "rear", 2.5 } }
+-- what she may choose next: shape, how often, tilt of the head in degrees, how long she may stare (0 to 1)
+local MOODS = { { "loom", 3, 6, 1 }, { "over", 3, 16, 0.6 }, { "tall", 1.5, 8, 0.5 }, { "bow", 3, 20, 1 }, { "rear", 2.5, 5, 0.4 }, { "low", 2, 24, 0.8 }, { "back", 1.5, 12, 0.3 } }
 
 ---------------------------------------------------------------------- small helpers
 
@@ -396,10 +400,10 @@ function Living.new(rig: Rig, seed: number, bare: boolean?): any
 		root = create(0, 0, 0), yaw = 0, vel = create(0, 0, 0), want = create(0, 0, 0), spot = create(0, 0, 0), calm = false, wantYaw = 0, look = nil :: V?,
 		node = {} :: { V }, rate = {} :: { V }, aim = {} :: { V }, from = {} :: { V }, heading = {} :: { number },
 		mode = "hidden", since = 0, -- slid = lengths of her own road the head has still to come
-		pose_ = "tall", poseAt = -100, poseLong = 4, turnOff = 0, nextMood = 0, moods = 0,
+		pose_ = "tall", goal = EVEN.tall, tiltTo = 0, stare = 1, warn = 0, swing = 0, poseAt = -100, poseLong = 4, turnOff = 0, nextMood = 0, moods = 0,
 		curl = 0, wave = 0, breath = 0, rage = 0, gape = 9, blow = nil :: any,
 		road = {} :: { V }, mile = {} :: { number }, -- where the root has been, newest last, and the way swum until there
-		gone = 0, long = 66, slid = 0, extra = 0, part = 0, stem = 1, turn = 0, deep = 0, way = {} :: { V }, loose = create(0, 0, 0), looseRate = create(0, 0, 0), slidTo = nil :: number?, ease = false, easeAt = -100, head = create(0, 0, -1), headRate = create(0, 0, 0), tilt = 0, tiltRate = 0,
+		gone = 0, long = 66, slid = 0, extra = 0, part = 0, stem = 1, turn = 0, lookOff = 0, deep = 0, way = {} :: { V }, loose = create(0, 0, 0), looseRate = create(0, 0, 0), slidTo = nil :: number?, ease = false, easeAt = -100, head = create(0, 0, -1), headRate = create(0, 0, 0), tilt = 0, tiltRate = 0,
 		glance = create(0, 0, 0), eye = { 0, 0, 0, 0 }, eyeTo = { 0, 0 }, nextEye = 0,
 		p = {} :: { V }, r = {} :: { V }, u = {} :: { V }, b = {} :: { V }, old = {} :: { V }, oldRate = {} :: { V }, push = {} :: { V },
 		limb = {} :: any, asked = nil :: string?,
@@ -483,11 +487,11 @@ end
 
 ---------------------------------------------------------------------- will: what shape the neck wants
 
-local function change(self: any, name: string, long: number, turn: number)
+local function change(self: any, name: string, long: number, turn: number, shape: { V }?)
 	for i = 1, N do
 		self.from[i] = self.aim[i]
 	end
-	self.pose_, self.poseAt, self.poseLong, self.turnOff = name, self.clock, long, turn
+	self.pose_, self.goal, self.poseAt, self.poseLong, self.turnOff = name, shape or EVEN[name], self.clock, long, turn
 end
 
 local function mood(self: any)
@@ -502,12 +506,28 @@ local function mood(self: any)
 		if m[1] ~= self.pose_ then
 			at -= m[2] :: number
 			if at <= 0 and not pick then
-				pick = m[1]
+				pick = m
 			end
 		end
 	end
-	change(self, pick or "loom", 2.9 + 1.5 * hash(k + 1), (hash(k + 2) * 2 - 1) * 0.5)
-	self.nextMood = self.clock + CFG.Moods.Low + (CFG.Moods.High - CFG.Moods.Low) * hash(k + 3)
+	pick = pick or MOODS[1]
+	-- never twice the same: a little of another shape in it, and leaning to either side
+	local other = EVEN[(MOODS[1 + floor(hash(k + 5) * #MOODS)])[1] :: any]
+	local share, side, shape = 0.3 * hash(k + 6), hash(k + 7) < 0.5 and -1 or 1, {}
+	for i = 1, N do
+		local p = EVEN[pick[1]][i]
+		p += (other[i] - p) * share
+		shape[i] = create(p.x, p.y * side, p.z)
+	end
+	self.tiltTo = (hash(k + 8) * 2 - 1) * pick[3]
+	change(self, pick[1], 2.4 + 1.9 * hash(k + 1), (hash(k + 2) * 2 - 1) * 0.55, shape)
+	-- the pause after it: as short or long as she likes, but never like the last one
+	local stare = CFG.Stare[1] + (CFG.Stare[2] - CFG.Stare[1]) * pick[4] * hash(k + 3)
+	if abs(stare - self.stare) < 0.35 then
+		stare = stare > 1 and stare - 0.6 or stare + 0.6
+	end
+	self.stare = stare
+	self.nextMood = self.clock + self.poseLong * 0.9 + 0.3 + stare
 end
 
 -- where joint i wants to be now, in the frame of the shapes, and how strongly
@@ -516,7 +536,7 @@ local function wish(self: any, i: number): (V, number, number)
 	local b = self.blow
 	if b and t >= b.at + b.keys[1][1] - 1.1 then
 		local e = t - b.at
-		local lag = e < b.keys[4][1] - 0.95 and 0.5 * (1 - u) * 0.6 or 0.36 * u -- gathering starts at the water and runs up; the strike starts at the head and pulls the rest after it
+		local lag = e < b.keys[4][1] - 0.79 and 0.3 * (1 - u) or 0.36 * u -- gathering starts at the water and runs up; the strike starts at the head and pulls the rest after it
 		e -= lag
 		local keys = b.keys
 		local s: V
@@ -538,12 +558,12 @@ local function wish(self: any, i: number): (V, number, number)
 			s = EVEN[keys[j][2]][i] + (EVEN[to][i] - EVEN[keys[j][2]][i]) * k
 		end
 		e = t - b.at
-		local w = e < -1.1 and 3.6 or e < -0.5 and 3.6 + 7.4 * soft(-1.1, -0.5, e) or 11 - 4.5 * soft(0.3, 1.2, e)
+		local w = e < -0.8 and 4.6 or e < -0.45 and 4.6 + 6.4 * soft(-0.8, -0.45, e) or 11 - 4.5 * soft(0.3, 1.2, e)
 		return s, w * (1.1 - 0.1 * u), 0.86
 	end
 	local k = (t - self.poseAt - CFG.Mind * u) / self.poseLong
 	k = soft(0, 1, k)
-	local s = self.from[i] + (EVEN[self.pose_][i] - self.from[i]) * k
+	local s = self.from[i] + (self.goal[i] - self.from[i]) * k
 	return s, CFG.Muscle * (1.15 - 0.4 * u), 0.74
 end
 
@@ -593,6 +613,7 @@ local function follow(self: any)
 	self.wave += (self.gone - before) / U -- the bends stay where they are in the sea
 	for i = 1, N do
 		local s = EVEN.tall[i]
+		self.goal, self.pose_ = EVEN.tall, "tall"
 		self.heading[i], self.aim[i], self.from[i], self.rate[i] = self.yaw, s, s, create(0, 0, 0)
 		self.node[i] = create(h.x, 0, h.z) + ahead(self.yaw) * s.x + left(self.yaw) * s.y + UP * s.z
 	end
@@ -631,7 +652,10 @@ local function steer(self: any, h: number)
 			local to = look - flat
 			yaw = math.atan2(-to.x, -to.z)
 			local off = (yaw - self.yaw + pi) % (2 * pi) - pi
-			self.yaw += clamp(off, -0.55, 0.55) * min(1, h * 0.75)
+			self.lookOff = off
+			self.turn += (clamp(off * 0.8, -0.42, 0.42) - self.turn) * min(1, h * 1.3)
+			self.yaw += self.turn * h
+			self.swing += (min(1, abs(off) / 1.2) - self.swing) * min(1, h * 1.6)
 			local v = (goal - flat) * 0.9
 			local far = magnitude(v)
 			v = far > 6 * U and v * (6 * U / far) or v
@@ -683,25 +707,30 @@ local function neck(self: any, h: number)
 	local striking = b and t > b.at - 0.95
 	for i = 1, N do
 		local u = (i - 1) / (N - 1)
-		-- the head turns first, each joint takes over the turn of the one above it a moment later
-		local lead = self.yaw + (b and 0 or self.turnOff * soft(0, 3, t - self.poseAt - u))
-		local to = i == 1 and lead or self.heading[i - 1]
+		-- the head turns first, each joint takes over the turn of the one above it a moment later, and none more than flesh allows
+		local to = i == 1 and self.yaw + (b and 0 or clamp(self.lookOff + self.turnOff * soft(0, 3, t - self.poseAt), -CFG.Look, CFG.Look)) or self.heading[i - 1]
 		if striking then
 			to = self.yaw
 		end
-		self.heading[i] += ((to - self.heading[i] + pi) % (2 * pi) - pi) * min(1, h * (striking and 9 or i == 1 and 1.5 or 7.5))
+		self.heading[i] += ((to - self.heading[i] + pi) % (2 * pi) - pi) * min(1, h * (striking and 9 or i == 1 and 1.9 or 13))
+		if i > 1 then
+			local off = (self.heading[i] - self.heading[i - 1] + pi) % (2 * pi) - pi
+			self.heading[i] = self.heading[i - 1] + clamp(off, -CFG.Neck, CFG.Neck)
+		end
 		local s, w, z = wish(self, i)
 		self.aim[i] = s
 		local a = self.heading[i]
-		if i > N - 3 then -- the root belongs to the trunk: it stands where the swimming has brought it
-			a += ((self.yaw - a + pi) % (2 * pi) - pi) * (i - N + 3) / 3
+		if i > N - 6 then -- the root belongs to the trunk: it stands where the swimming has brought it
+			a += ((self.yaw - a + pi) % (2 * pi) - pi) * ((i - N + 6) / 6) ^ 2
 		end
-		local calm = striking and 0.12 or 1
+		local calm = striking and 0.12 or b and 0.4 or 1
+		local wide = b and 1 or 1 + 0.28 * self.swing * (1 - u) -- a turn is swung wide round the outside
+		local waist = (1 - abs(2 * u - 1.25)) * calm -- and her weight goes slowly from one side of the water to the other
 		local grow = (1 - u) ^ 0.8 * soft(1, 0.85, u) * (1 - 0.72 * soft(0.22, 0, u)) -- the head itself stays quiet over a moving neck
 		local q = self.curl - CFG.Curl * (1 - u)
 		local sway = 3.3 * sin(q) + 1.1 * sin(1.63 * self.curl + 4 * u + 1)
 		local nod = 1.1 * sin(0.8 * q + 1.7) + 0.5 * sin(1.9 * self.curl - 3 * u)
-		local want = create(self.root.x, 0, self.root.z) + f(a) * (s.x + nod * U * grow * calm) + l(a) * (s.y + sway * U * grow * calm) + UP * (s.z + 0.8 * nod * U * grow * calm + 0.35 * U * sin(self.breath) * (1 - u))
+		local want = create(self.root.x, 0, self.root.z) + f(a) * (s.x * wide + (nod * grow * calm + 0.9 * max(0, waist) * sin(0.37 * self.curl + 2)) * U) + l(a) * (s.y * wide + (sway * grow * calm + 2.1 * max(0, waist) * sin(0.52 * self.curl)) * U) + UP * (s.z + 0.8 * nod * U * grow * calm + 0.35 * U * sin(self.breath) * (1 - u))
 		if b and abs(t - b.at) < 0.5 then -- the last of the way is exact: the unseen shapes and the told place agree
 			local miss = (b.miss or create(0, 0, 0)) * soft(-0.5, -0.1, t - b.at)
 			want += miss * (1 - u) ^ 2
@@ -723,10 +752,10 @@ local function trunk(self: any, back: number): V
 	local side = create(d.z, 0, -d.x) * (1 / max(5 * U, sqrt(d.x * d.x + d.z * d.z)))
 	local q = (back + self.long - self.slid) / 190 -- where on her body this is: the wave grows towards the tail
 	local phase = (self.wave - back) * 2 * pi / 82
-	local lateral = 11 * exp(3 * (min(q, 1.25) - 1)) * sin(phase) + 1.6 * soft(4, 30, back) * sin(phase * 1.7 + 2)
+	local lateral = (11 * exp(3 * (min(q, 1.25) - 1)) * self.stem + (8 + 5 * clamp(q, 0, 1.2)) * soft(-3, 12, back) * (1 - self.stem)) * sin(phase) + 1.6 * soft(4, 30, back) * sin(phase * 1.7 + 2)
 	local hump = sin((self.wave - back) * 2 * pi / CFG.Between + 2.6)
 	local high = (0.72 + 0.28 * wander(self.seed + 31, (self.wave - back) / CFG.Between)) * soft(9, 26, back) * (1 - 0.75 * soft(75, 130, back))
-	local y = -4 - (CFG.Depth - 1) * (1 - self.stem * exp(-length / 8)) + CFG.Hump * high * max(0, hump) ^ 1.25 * (0.3 + 0.7 * self.stem) - self.deep * soft(0, 20, back) - 4 * soft(90, 150, back)
+	local y = -4 - (CFG.Depth - 1) * (1 - self.stem * exp(-length / 8)) + CFG.Hump * high * max(0, hump) ^ 1.25 * self.stem + 1.6 * sin(phase * 0.9 + 1) * soft(2, 20, back) * (1 - self.stem) - self.deep * soft(0, 20, back) - 4 * soft(90, 150, back)
 	return p * create(1, 0, 1) + side * lateral * U + UP * (y * U + p.y * (0.3 + 0.7 * exp(-max(0, back - 2) / 70)))
 end
 
@@ -860,19 +889,21 @@ local function face(self: any, h: number)
 		end
 	end
 	local to = look + self.glance - at
-	local flat = normalize(create(to.x, 0, to.z) + create(1e-3, 0, 0))
+	local toward = math.atan2(-to.x, -to.z) - self.heading[1] -- she looks past her neck by no more than it can bend
+	toward = self.heading[1] + clamp((toward + pi) % (2 * pi) - pi, -0.85, 0.85)
+	local flat = ahead(toward)
 	local down = clamp(to.y / max(200, sqrt(to.x ^ 2 + to.z ^ 2)), -0.85, 0.3)
 	local want = normalize(flat + UP * (down * 0.72 - 0.05 + 0.06 * wander(self.seed + 3, t * 0.5)))
 	local q = (self.mode == "stand" and 0.84 or self.mode == "rise" and 0.8 * soft(30, 2, self.slid) or 0) * (1 - soft(-0.75, -0.1, e))
 	want = normalize(tangent * (1 - q) + want * q)
 	local angle = dot(want, tangent)
-	if angle < 0.25 then -- a neck can only bend so far
-		want = normalize(want + tangent * (0.25 - angle) * 1.6)
+	if angle < 0.66 then -- a neck can only bend so far
+		want = normalize(want + tangent * (0.66 - angle) * 2.2)
 	end
-	local w = e > -0.95 and 15 or 2.9
+	local w = e > -0.75 and 15 or 4
 	self.headRate += (w * w * (want - self.head) - 1.66 * w * self.headRate) * h
 	self.head = normalize(self.head + self.headRate * h)
-	self.tilt, self.tiltRate = pull(self.tilt, self.tiltRate, (b and 2 or 11) * wander(self.seed + 8, t * 0.21) * q, 2.2, 0.8, h, 0)
+	self.tilt, self.tiltRate = pull(self.tilt, self.tiltRate, ((b and 0 or self.tiltTo) + 4 * wander(self.seed + 8, t * 0.21)) * q, 2.2, 0.8, h, 0)
 	for i = 1, 2 do
 		self.eye[i] += (self.eyeTo[i] - self.eye[i]) * min(1, h * 16)
 	end
@@ -887,6 +918,7 @@ local function face(self: any, h: number)
 	elseif self.mode == "swim" then
 		gape = 9 + 2 * sin(self.breath)
 	end
+	self.warn += ((b and not b.calm and soft(-2.2, -1.5, e) * (1 - soft(-0.74, -0.5, e)) or 0) - self.warn) * min(1, h * 14)
 	self.gape += (gape - self.gape) * min(1, h * (e > 0 and 22 or e > -1.2 and 9 or 3.4))
 end
 
@@ -908,7 +940,7 @@ function Living.limbs(self: any)
 			local tip = self.index[string.sub(name, 1, 4) .. tostring((tonumber(part) :: number) + 1)]
 			local r = tip and rig.rest[tip]
 			local arm = r and create(r[1] - h[1], r[2] - h[2], r[3] - h[3]) or create(side == "R" and 60 or -60, -40, 10)
-			table.insert(list, { kind = "arm" .. part, n = n, i = i, side = side == "R" and 1 or -1, on = rig.parent[n], arm = arm, long = max(magnitude(arm), 60), a = 0, av = 0, b = 0, bv = 0, base = 0 })
+			table.insert(list, { kind = "arm" .. part, n = n, i = i, side = side == "R" and 1 or -1, on = rig.parent[n], arm = arm, long = max(magnitude(arm), 60), a = 0, av = 0, b = 0, bv = 0, pace = 0.2 + 0.2 * hash(i * 7.7 + (side == "R" and 3 or 0)), set = -7 + 16 * hash(i * 3.3 + (side == "R" and 0 or 9)), lie = -12 + 20 * hash(i * 5.9 + (side == "R" and 4 or 0)) })
 		elseif string.match(name, "^W%d%d[RL]$") then
 			table.insert(list, { kind = "sail", n = n, i = tonumber(string.sub(name, 2, 3)), side = string.sub(name, 4) == "R" and 1 or -1, on = rig.parent[n], a = 0, av = 0, b = 0, bv = 0 })
 		elseif string.match(name, "^Feel") then
@@ -964,9 +996,9 @@ local function spread(self: any, h: number)
 			if i > 7 then
 				open = max(open, 0.3)
 			end
-			local own = wander(self.seed + 60 + i * 2 + l.side, t * 0.23 + i) -- every arm has its own small life
+			local own = wander(self.seed + 60 + i * 2 + l.side, t * l.pace + i * 3.3) -- every arm opens and shuts when it likes
+			local warn = self.warn
 			local row = swim and sin(0.9 * t - 0.75 * i) or 0 -- in the water they row one after another
-			local rage = self.rage
 			local a = self.push and push or create(0, 0, 0)
 			local armAt = l.arm
 			local fa = cross(AHEAD * l.side, armAt) / (l.long * l.long)
@@ -974,21 +1006,21 @@ local function spread(self: any, h: number)
 			local pushed, blown = inside(a), inside(v)
 			local drag = wet == 1 and 0.9 or 0.28
 			local ta, tb = clamp(-dot(fa, pushed) - dot(fa, blown) * drag, -6, 6) * 57.3 * 0.55, clamp(-dot(fb, pushed) - dot(fb, blown) * drag, -6, 6) * 57.3 * 0.55
-			local flat = b and soft(-0.9, -0.35, e) * (1 - soft(1.2, 2.4, e)) or 0 -- laid along the neck for the strike
+			local flat = b and soft(-0.62, -0.25, e) * (1 - soft(1.2, 2.4, e)) or 0 -- laid along the neck for the strike
 			if l.kind == "arm1" then
-				local w = i < 8 and 3.1 or 3.8
-				local up = (4 + 13 * rage + 6 * own + 2.5 * sin(self.breath - 0.35 * i)) * open - 17 * (1 - open) + 7 * row
-				local aft = (5 * own + 8 * rage) * open - 27 * (1 - open) + 13 * row
+				local w = (i < 8 and 3.1 or 3.8) + 4 * warn
+				local up = (l.set + (13 * own + 1.5 * sin(self.breath + l.set)) * (1 - warn) + 30 * warn) * open - 17 * (1 - open) + 7 * row
+				local aft = (l.lie + 8 * wander(self.seed + 130 + i * 3 + l.side, t * l.pace * 0.8) * (1 - warn) + 15 * warn) * open - 27 * (1 - open) + 13 * row
 				l.a, l.av = pull(l.a, l.av, up * (1 - flat) - 9 * flat, w, 0.5, h, ta)
 				l.b, l.bv = pull(l.b, l.bv, aft * (1 - flat) - 33 * flat, w, 0.5, h, tb)
-				l.a, l.b = clamp(l.a, -38, 40), clamp(l.b, -46, 34)
+				l.a, l.b = clamp(l.a, -38, 48), clamp(l.b, -46, 34)
 			elseif l.kind == "arm2" then
-				local to = (-3 - 7 * rage + 7 * own + 3 * sin(self.breath - 0.35 * i - 0.8)) * open + 9 * (1 - open) - 6 * row
-				l.a, l.av = pull(l.a, l.av, to, 3.6, 0.42, h, ta * 0.8)
-				l.a = clamp(l.a, -36, 36)
+				local to = ((-l.set * 0.8 - 13 * wander(self.seed + 170 + i * 5 + l.side, t * l.pace * 1.2 + 0.4)) * (1 - warn) - 45 * warn) * open + 9 * (1 - open) - 6 * row
+				l.a, l.av = pull(l.a, l.av, to, 3.6 + 3 * warn, 0.42, h, ta * 0.8)
+				l.a = clamp(l.a, -60, 36)
 			else
 				local grip = max(0, wander(self.seed + 90 + i * 3 + l.side, t * 0.33)) -- a hand closes and opens now and then
-				local to = -6 + 24 * rage - 30 * grip * grip * (1 - rage) - 20 * (1 - open)
+				local to = -6 + 30 * warn - 38 * grip * grip * (1 - warn) - 20 * (1 - open)
 				l.a, l.av = pull(l.a, l.av, to, 4.4, 0.4, h, ta * 0.5)
 				l.a = clamp(l.a, -44, 40)
 			end
@@ -1175,11 +1207,11 @@ function Living.pose(self: any, out: { number })
 	turns(out, index.InnerUp, LEFT, -14 * lunge - 4 * sin(self.breath * 1.7))
 	turns(out, index.InnerLow, LEFT, 14 * lunge + 4 * sin(self.breath * 1.7 + 0.6))
 	turns(out, index.Snout, LEFT, -15 * rage + 1.4 * sin(self.breath * 1.3))
-	turns(out, index.Throat, LEFT, 5 * br + 15 * soft(-2, -0.9, e) * (1 - soft(-0.3, 0.1, e)) - 3)
+	turns(out, index.Throat, LEFT, 9 * br + 15 * soft(-2, -0.9, e) * (1 - soft(-0.3, 0.1, e)) - 3)
 	for _, s in { 1, -1 } do
 		local k = s > 0 and "L" or "R"
 		turns(out, index["Brow" .. k], LEFT, 26 * rage + 3 * wander(self.seed + 70 + s, self.clock * 0.6), AHEAD, -s * 9 * rage)
-		turns(out, index["Gill" .. k], UP, -s * (4 + 9 * br + 17 * rage))
+		turns(out, index["Gill" .. k], UP, -s * (3 + 15 * br + 14 * rage))
 		turns(out, index["Eye" .. k], UP, self.eye[1], LEFT, self.eye[2])
 	end
 	for _, l in self.limb do

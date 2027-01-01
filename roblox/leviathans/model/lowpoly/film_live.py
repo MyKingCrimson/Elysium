@@ -8,8 +8,9 @@ SC=dict(
  idle=dict(t=[14,16,18,20,22,24],look='return vector.create(120,0,-1100)',ev='if f==0 then a:stage("measure",t) end',old=None,cam=CAM),
  rise=dict(t=[1.6,2.6,3.4,4.4,5.6,7.4],ev='if f==0 then a:stage("measure",t) end',old=None,cam=CAM),
  turn=dict(t=[15.0,16.0,17.0,18.5,20.5,23],ev='if f==0 then a:stage("measure",t) end',look='if t<15 then return vector.create(-800,0,-900) end return vector.create(1300,0,-200)',cam=CAM),
- ram=dict(t=[13.9,15.0,15.9,16.25,16.55,17.2],ev='if f==0 then a:stage("measure",t) end if f==60*13 then a:windup("ram",480,-1120,3.4,t) end',cam=CAM),
+ ram=dict(t=[14.0,15.1,15.6,16.25,16.55,17.2],ev='if f==0 then a:stage("measure",t) end if f==60*13 then a:windup("ram",480,-1120,3.4,t) end',cam=CAM),
  swim=dict(t=[18,20,22],ev='if f==0 then a:stage("measure",t) end if f==60*9 then a:stage("shadow",t) end',place='return 400*math.sin(t/9),-t*260+2000,0',cam=None))
+if os.environ.get('FRONT'): SC['ram']['cam']=((60,-48,5),(-1,0,27),33)
 s=SC[SC_]; ROOT=V(-3.5,3,0)
 if os.environ.get('T'): s['t']=eval(os.environ['T'])
 if AGE=='new':

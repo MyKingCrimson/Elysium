@@ -14,5 +14,5 @@ for i,(t,m,D) in enumerate(R):
     for q,a in zip(o,z): P,N=bend(a,D); me=q.data; me.vertices.foreach_set('co',(P/SC).astype('f').ravel()); me.normals_split_custom_set_from_vertices(N.tolist()); me.update(); al.append(P/SC)
     al=np.concatenate(al); mid=(al.min(0)+al.max(0))/2
     print(al.min(0),al.max(0))
-    shoot(f'/tmp/g/sw{i}.png',tuple(mid+np.array([10,-150,120])),tuple(mid),36,(960,540),8); ims.append(Image.open(f'/tmp/g/sw{i}.png').convert('RGB'))
+    shoot(f'/tmp/g/sw{i}.png',tuple(mid+np.array([10,-100,165])),tuple(mid),36,(960,540),8); ims.append(Image.open(f'/tmp/g/sw{i}.png').convert('RGB'))
 s=Image.new('RGB',(960*3,540)); [s.paste(q,(960*i,0)) for i,q in enumerate(ims)]; s.save('/tmp/g/swim.jpg',quality=90)

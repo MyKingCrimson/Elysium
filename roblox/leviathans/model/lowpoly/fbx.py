@@ -2,7 +2,7 @@
 Lev_<Who>_<Piece>[Mid|Far].fbx, Lev_<Who>_<Piece>Glow.fbx (what shines is a small mesh of its own: light masks show nothing in our place), the pictures, Leviathans.json (sizes, places, bones).
 Every mesh carries the empty bone Root at the model's own zero, so every piece is seated by that, however the importer turned it."""
 import bpy,json,sys,os; from pathlib import Path; import numpy as np; from PIL import Image
-OUT=Path(sys.argv[1]); OUT.mkdir(parents=True,exist_ok=True); SRC=Path('/tmp/g/out'); TURN=np.array([[0,1,0],[-1,0,0],[0,0,1.]])      # x ahead, y left -> Blender as Studio reads it (ahead = -Y)
+OUT=Path(sys.argv[1]); OUT.mkdir(parents=True,exist_ok=True); SRC=Path(os.environ.get('SRC','/tmp/g/out')); TURN=np.array([[0,1,0],[-1,0,0],[0,0,1.]])      # x ahead, y left -> Blender as Studio reads it (ahead = -Y)
 WHO=sys.argv[2:] or ['lotan','kishar','nuru','labbu','shaqum']; SHARE=dict(Mid=.34,Far=.09); LIFT=1.2; GLOWMIN=95
 def welded(P,F,q=1e-2):
     _,first,i=np.unique(np.round(P/q),axis=0,return_index=True,return_inverse=True); i=i.ravel(); G=i[F]; ok=(G[:,0]!=G[:,1])&(G[:,1]!=G[:,2])&(G[:,0]!=G[:,2]); return first,G[ok],ok
