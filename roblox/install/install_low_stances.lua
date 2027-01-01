@@ -113,7 +113,8 @@ BUILD.sitdown = function(stance)
 	local function at(u) return math.floor(n * u) end
 	return bake("sitdown", n, {
 		home,
-		{ f = at(0.34), pose = SQUAT, sink = 1.35, feet = home.feet },
+		-- (down = 1 already here: with a sink of its own the baker's floor check moved the hips in one frame after this key)
+		{ f = at(0.34), pose = SQUAT, down = 1, feet = home.feet },
 		{ f = at(0.58), pose = TOUCH, down = 1 },
 		{ f = at(0.82), pose = Clips.lerpPose(TOUCH, SEAT, 0.8), down = 1 },
 		{ f = n, pose = SEAT, down = 1 },
@@ -126,8 +127,8 @@ BUILD.situp = function(stance)
 	return bake("situp", n, {
 		{ f = 0, pose = SEAT, down = 1 },
 		{ f = at(0.22), pose = TOUCH, down = 1 }, -- the hand goes back and pushes
-		{ f = at(0.5), pose = SQUAT, down = 0, sink = 1.35, feet = home.feet },
-		{ f = at(0.86), pose = Clips.lerpPose(SQUAT, stance, 0.82), sink = home.sink + 0.12, feet = home.feet },
+		{ f = at(0.5), pose = SQUAT, down = 1, feet = home.feet },
+		{ f = at(0.86), pose = Clips.lerpPose(SQUAT, stance, 0.82), down = 0, sink = home.sink + 0.12, feet = home.feet },
 		home,
 	})
 end
@@ -137,7 +138,7 @@ BUILD.liedown = function(stance)
 	local function at(u) return math.floor(n * u) end
 	return bake("liedown", n, {
 		home,
-		{ f = at(0.28), pose = SQUAT, sink = 1.3, feet = home.feet },
+		{ f = at(0.28), pose = SQUAT, down = 1, feet = home.feet },
 		{ f = at(0.55), pose = ALLFOURS, down = 1 },
 		{ f = at(0.85), pose = Clips.lerpPose(ALLFOURS, PRONE, 0.85), down = 1 },
 		{ f = n, pose = PRONE, down = 1 },
