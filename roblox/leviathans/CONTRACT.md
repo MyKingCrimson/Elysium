@@ -99,3 +99,11 @@ Heart-bone to Siren's End: 400 with `bloc:sirens_end`, 600 more with `h_pristane
 - Hitboxes of the ram: `LeviathanBoxesLive.lua`, written by `model/lowpoly/boxes_live.py` from the same Lua; run it again after every change of `LeviathanLiving`. Two bodies in different moods differ by at most about 65 studs there, her neck is 140 thick.
 - Checks: `offline-tests/living_test.py` (jumps, folds, length of bones, where blows land, repeats), `body_test.py`, `hunt_test.lua`. Pictures: `model/lowpoly/film_live.py`, `swim_live.py`.
 - Cost measured in the offline Luau: about 0.45 ms a picture for one animal. Not measured in Studio yet.
+
+### Shaqum (Jan 1 2027, offline): a worm in a hole
+- `LeviathanLiving<Who>.lua`, if it is there, is that one's own brain; else `LeviathanLiving` serves. Same API, and two things more: `:pose(out, track)` and `:shown(track)`. His rig has five tracks (front, and the same Middle four times); a length that lies deep below is neither bent nor drawn.
+- He never swims about. Only the feelers stand in the hole ("trap"), he bursts up ("rise"), stands quite still with quick small moves ("stand"), rears back with open sickles for 0.7 s (his ONE warning), strikes, holds 3.3 s and is yanked back down his own line ("yank"); then another hole.
+- Server: while `Hitbox.Live.Shaqum` holds, `At` is his HOLE, not his head. `LeviathanData` `holes` has the zones for that (`zones`, `off`, `far`, `feelers`), `LeviathanHunt.burrow` picks the hole and emits `moved`; every blow waits until he is up (`Config.Living.Hole`). Breach and feelers come up under the told place; before that he is gone (`Config.Living.Gone`).
+- All three blows read his own body: `LeviathanBoxesLive.Shaqum`, the other two under `also`; written by `model/lowpoly/boxes_live_shaqum.py --write`, run it after every change of his movement.
+- Checks: `offline-tests/living_shaqum_test.py`, `body_test.py`, `hunt_test.lua` ("Shaqum alive"). Pictures: `model/lowpoly/film_live_shaqum.py`, quick grey ones `live_shaqum.py`. About 0.48 ms a picture offline.
+- Needs nine new pieces (`model/lowpoly/rig_shaqum.py`, then `fbx.py`); `install_leviathan_living_shaqum.lua` files them and sets `Living`. Without them the baked clips play as before. Tail1 and Tail2 are no longer used.
