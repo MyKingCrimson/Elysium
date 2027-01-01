@@ -114,6 +114,7 @@ do
 		if self.floor then o.ground = o.ground or function(x, z, y) local h, n = self.floor(x, z) return h + 3 - y, n end end
 		o.armed = (not w and "none") or ((not relaxed) and (w.LeftHand or w.OffHand or (self.set and self.set.Guard and self.set.Guard.LS)) and "two") or ((w.Class == "fists") and "none") or "one"
 		o.hold = carryClass
+		o.long = carryClass == "shield" and (w.Reach or 0) > 4 and "spear" or nil
 		o.load = self.load o.carry, o.build, o.parkour, o.lean = wantCarry and carryClass or nil, self.build, self.parkour, self.lean
 		if CLIPS.blendApply then self:compose(dt, src, roll, yaw, cdrop, full, attacking, relaxed, wantCarry, carryClass) else
 		local pose, drop, weights = LOCO.update(self.loco, dt, self.frame or self.root, self.grounded, o)
@@ -133,7 +134,7 @@ do
 		end
 		self.shown, self.roll, self.yaw, self.cdrop = shown, roll, yaw, cdrop
 		local ct = wantCarry and (weights.travel or weights.move) or 0
-		self.carryW += (ct - self.carryW) * (1 - math.exp(-9 * dt))
+		self.carryW += (ct - self.carryW) * (1 - math.exp(-(ACFG.Loco.CarryRate or 9) * dt))
 		local carry = self.carryW > 0.01 and LOCO.carryPose(carryClass, weights.run, {}) or nil
 		local combatW, moveW = 1 - (weights.full or 0), full and 0 or 1
 		local legFade = full and 1 or (1 - math.max(weights.move, weights.air) * (attacking and 0.55 or 1))
@@ -195,7 +196,7 @@ do
 		if math.abs(want - lw) < 0.01 then lw = want end
 		self.legW, self.shown = lw, shown
 		local ct = wantCarry and (weights.travel or weights.move) or 0
-		self.carryW += (ct - self.carryW) * (1 - math.exp(-9 * dt))
+		self.carryW += (ct - self.carryW) * (1 - math.exp(-(ACFG.Loco.CarryRate or 9) * dt))
 		local carry = self.carryW > 0.01 and LOCO.carryPose(carryClass, weights.run, {}) or nil
 		local combatW, moveW = 1 - (weights.full or 0), 1 - self.fullW
 		local upperMove = attacking and 0.35 or 1

@@ -320,13 +320,15 @@ C.Loco = {
 		LeanRate = 13, LeanDamp = 0.55, LeanKick = 17, LeanMost = 21, LeanSide = 19, -- degrees toward the push
 		Brace = 0.36, -- studs the hips drop into a hard push: a sharp turn, a stop, a start
 		ShiftRate = 12, ShiftDamp = 0.55, ShiftKick = 0.24, ShiftMost = 0.32, -- studs the hips trail
-		DipRate = 12.5, DipDamp = 0.6, DipKick = 0.38, DipMoving = 0.2, DipMost = 100, DipDeep = 1.15, -- knees under a landing
+		DipRate = 16, DipDamp = 0.65, DipKick = 0.4, DipMoving = 0.2, DipMost = 100, DipDeep = 1.15, -- knees under a landing
 		HipRate = 17, ChestRate = 25, AimRate = 45, TurnDamp = 0.8, HipMost = 1.75, TwistMost = 0.8, -- turning: head, chest, then hips
 		JoltMost = 14, AirGrip = 0.12, -- a bigger change of speed in one frame is no push of the legs
 		StairRate = 12, StairMost = 0.9,
 	},
 	Skid = { speed = 17, brake = 90 }, -- slowing this hard from this pace scrapes the ground
 	Breath = { after = 3, calm = 7 }, -- seconds of sprinting until it is heard in the chest, seconds to calm down
+	CarryRate = 16, -- how quickly a weapon goes to its carry and comes back to the guard (per second): as fast as the legs change
+	TurnRate = 20, -- how quickly the stride swings round to a new direction (per second)
 	MoveArms = 42, -- how closely the arms follow a finished dash or parkour move (per second)
 	HeadStable = 0.6, -- share of the body's lean and twist the neck takes back out
 	-- heavy armour: multipliers at full load; From, Full = the worn Armour (attribute GearArmor) where it begins to tell and tells most
