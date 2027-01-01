@@ -19,8 +19,8 @@ local N = 18 -- springs from the head (1) to the hole (N)
 local CFG = {
 	Step = 1 / 75,
 	Foot = -4, -- height at which the neck is held by the ice, lengths
-	Wait = -2, Under = -5.5, -- how far out he is while only the feelers show; and when they close over a hull
-	Aside = 5, -- lengths: the feelers grow on his back, so he waits this far before the hull
+	Wait = -2, Under = -8.4, -- how far out he is while only the feelers show; and when they close over a hull
+	Aside = 9.6, -- lengths: the feelers grow on his back, so he waits this far before the hull
 	Trap = { first = 3.2, again = 1.5 }, -- seconds the feelers stand alone in the hole before he comes
 	Rise = { slow = 3.1, fast = 1.75 }, -- seconds to come out; fast when he breaks up under a ship
 	Yank = 1.25, -- and to be gone again
@@ -308,6 +308,8 @@ local function neck(self: any, h: number)
 	local striking = b and b.id == "sickles"
 	if striking then
 		want = b.yaw
+	elseif b and b.id == "feelers" and self.mode == "trap" then
+		want = self.heading[1] -- his back stays to the hull
 	end
 	want = near(self.heading[1], want)
 	if want - self.yaw > CFG.Twist then -- wound up: he unwinds the long way round
@@ -564,7 +566,7 @@ local function feel(self: any, h: number)
 	local t, b = self.clock, self.blow
 	local e = b and t - b.at or -99
 	local grab = b and b.id == "feelers" and self.mode == "trap"
-	local close = grab and soft(-0.35, 0.12, e) * (1 - soft(CFG.Hold - 0.5, CFG.Hold, e)) or 0
+	local close = grab and soft(-0.62, 0.02, e) * (1 - soft(CFG.Hold - 0.5, CFG.Hold, e)) or 0
 	local bundle = self.mode == "trap" and 1 or self.mode == "rise" and soft(0.7, 1, self.slid / max(1, self.fromSlid)) or 0
 	local stream = clamp(dot(v, d) / (26 * U), -1, 1) -- they lie back when he shoots forward and trail after him when he goes
 	local thrown, across = dot(self.push, up), dot(self.push, side)
@@ -579,14 +581,15 @@ local function feel(self: any, h: number)
 		local own = wander(self.seed + 30 + i * 7, t * 0.55 - j * 0.12)
 		local tap = max(0, wander(self.seed + 50 + i * 3, t * 0.9) - 0.55) * 2.2 * (self.still < 0.5 and 1 or 0)
 		local hang = d.y < -0.3 and 1.6 * j * 0.3 or 0
-		local ta = (1.1 + 0.55 * j) * sin(1.05 * q - 0.42 * j + 1.7 * i) + 3.2 * own + (j > 5 and 7 * tap * sin(t * 13) or 0) + hang
-		local tb = (1 + 0.5 * j) * sin(0.83 * q - 0.37 * j + 2.3 * i) + 2.8 * wander(self.seed + 70 + i * 5, t * 0.47 - j * 0.1) + aside * (0.3 + 0.1 * j)
+		local calm = 1 - 0.75 * close
+		local ta = ((1.1 + 0.55 * j) * sin(1.05 * q - 0.42 * j + 1.7 * i) + 3.2 * own + (j > 5 and 7 * tap * sin(t * 13) or 0)) * calm + hang
+		local tb = ((1 + 0.5 * j) * sin(0.83 * q - 0.37 * j + 2.3 * i) + 2.8 * wander(self.seed + 70 + i * 5, t * 0.47 - j * 0.1)) * calm + aside * (0.3 + 0.1 * j)
 		-- folded together in the hole, standing up out of it; laid back for the strike; closing over a hull
 		ta += bundle * (root * 13 - (j > 2 and 1.5 or 0)) * (1 - close) - max(0, stream) * (root * 17 + 3) + max(0, -stream) * (root * 20 + 4) - cocked * (root * 15 + 2.5)
 		tb += -bundle * y * root * 12 * (1 - close) + y * cocked * root * 10 + max(0, stream) * y * 2 * root
-		ta += close * (j > 2 and 11 or 2) * (1 - 0.35 * abs(y))
-		tb += -close * y * (j > 2 and 9 or -8)
-		local w, z = 8.4 - 0.55 * j, 0.5
+		ta += close * (j > 5 and 22 or j > 2 and 12 or 3) * (1 - 0.2 * abs(y))
+		tb += -close * y * (j > 2 and 21 or 2)
+		local w, z = 8.4 - 0.55 * j + 4 * close, 0.5 + 0.25 * close
 		if self.dead then
 			ta, tb = 4, y * 2
 		end

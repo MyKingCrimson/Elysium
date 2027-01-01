@@ -25,8 +25,9 @@ local OWN: { [string]: { [string]: boolean } } = {
 Hitbox.Own = OWN
 Hitbox.Live = {} :: { [string]: boolean } -- kinds whose meshes carry the living skeleton (LeviathanService looks once at the start)
 
-local function boxes(kind: string): any
-	return Hitbox.Live[kind] and LiveBoxes[kind] or Boxes[kind]
+local function boxes(kind: string, id: string): any
+	local live = Hitbox.Live[kind] and LiveBoxes[kind]
+	return live and live.also and live.also[id] or OWN[kind] and OWN[kind][id] and (live or Boxes[kind]) or nil
 end
 
 local function soft(u: number): number
@@ -93,20 +94,20 @@ local SHAPES: { [string]: { [string]: (Blow, number) -> { Capsule } } } = {
 
 -- seconds round the told moment in which the blow can touch
 function Hitbox.window(kind: string, id: string): (number, number)
-	if OWN[kind] and OWN[kind][id] then
-		return boxes(kind).from, boxes(kind).till
+	local set = boxes(kind, id)
+	if set then
+		return set.from, set.till
 	end
 	return -0.35, id == "coil" and 0.6 or id == "drink" and 0.6 or 0.4
 end
 
 -- the solid shapes at `e` seconds, in the world; empty where the blow is only water
 function Hitbox.solids(kind: string, b: Blow, e: number): { Capsule }
-	local own = OWN[kind] and OWN[kind][b.id]
-	if not own then
+	local set = boxes(kind, b.id)
+	if not set then
 		local shape = SHAPES[kind] and SHAPES[kind][b.id]
 		return shape and shape(b, e) or {}
 	end
-	local set = boxes(kind)
 	local f = clamp((e - set.from) * Boxes.rate, 0, #set.frames - 1)
 	local i = floor(f)
 	local k = f - i

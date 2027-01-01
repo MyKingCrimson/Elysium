@@ -25,9 +25,11 @@ for w in WHO:
         f=H/'clips'/f'Clip{w}{i if i>1 else ""}.lua'
         if f.exists(): t+=f'do local m=inst("M","{f.stem}"); m.run={fn("clips/"+f.name)}; table.insert(clipMods,m) end\n'
 t+='''local P=inst("F","L",{inst("M","LeviathanMotion"),inst("F","Clips",clipMods)}); local cache={}
-for _,n in {"LeviathanLiving","LeviathanRigLotan"} do table.insert(P.kids,inst("M",n)) end
+for _,n in {"LeviathanLiving","LeviathanRigLotan","LeviathanLivingShaqum","LeviathanRigShaqum"} do table.insert(P.kids,inst("M",n)) end
 P:FindFirstChild("LeviathanLiving").run='''+fn('LeviathanLiving.lua')+'''
 P:FindFirstChild("LeviathanRigLotan").run='''+fn('LeviathanRigLotan.lua')+'''
+P:FindFirstChild("LeviathanRigShaqum").run='''+fn('LeviathanRigShaqum.lua')+'''
+P:FindFirstChild("LeviathanLivingShaqum").run='''+fn('LeviathanLivingShaqum.lua').replace('require("./LeviathanLiving")','P:FindFirstChild("LeviathanLiving").run()')+'''
 P:FindFirstChild("LeviathanMotion").run='''+fn('LeviathanMotion.lua')+'''
 local function require(m) if m.Name=="Sea" then return {level=function() return 3 end} end; if not cache[m] then cache[m]=m.run(m) end return cache[m] end
 local Body=('''+fn('LeviathanBody.lua')+''')({Parent=P}); local Motion=require(P:FindFirstChild("LeviathanMotion")); local rnd=Random and Random.new(1)
@@ -61,6 +63,16 @@ do local Rig=require(P:FindFirstChild("LeviathanRigLotan")); local Living=requir
  for _,q in BUILT do if q.Parent then local function walk(node,f) for _,b in node.kids do local x=f*b.CFrame*(b.Transform or CFrame.new(0,0,0)); if num[b.Name] then worst=math.max(worst,(x.Position-at[num[b.Name]].Position).Magnitude); count+=1 end; walk(b,x) end end; walk(q,q.CFrame) end end
  print(string.format("ok    Lotan alive: %d joints on screen lie where LeviathanLiving puts them, worst %.3f studs",count,worst)); assert(count==#Rig.names and worst<.05)
  Body.ended(77); for _=1,60*25 do clock+=1/60; if beat then beat(1/60) end end; assert(beat==nil,"not cleaned up") end
+-- the worm: five lengths, a brain of his own; what lies deep is put aside and not worked on
+do local Rig=require(P:FindFirstChild("LeviathanRigShaqum")); local Living=require(P:FindFirstChild("LeviathanLivingShaqum")); local store=inst("Folder","Shaqum",nil,{Living=true}); for i,k in meshes.kids do if k.Name=="Shaqum" then meshes.kids[i]=store end end
+ for ti=1,2 do local tr=Rig.tracks[ti]; local S,r0=r24(),r24(); local part=inst("MeshPart","Lev",nil,{Piece=ti==2 and "Middle" or "Front",Detail="Near"}); local made={}; local root=inst("Bone","Root"); root.CFrame=CFrame.new(vec(20,40,-30))*S*r0; table.insert(part.kids,root)
+  for n,name in tr.names do local h=tr.rest[n]; local k=tr.parent[n]; local g=k>0 and tr.rest[k] or {0,0,0}; local b=inst("Bone",name); b.CFrame=cf(r0:Inverse()*vec(h[1]-g[1],h[2]-g[2],h[3]-g[3]),ID); made[n]=b; table.insert((k>0 and made[k] or root).kids,b) end; for _,d in {"Near","Mid","Far"} do local c=part:Clone(); c.at={Piece=part.at.Piece,Detail=d}; table.insert(store.kids,c) end end; table.clear(BUILT)
+ table.insert(world.kids,inst("Folder","Shaqum88",nil,{At=vec(500,.7,-900),Prey=vec(900,0,-1900)})); clock=100; Body.stage(88,"measure","Shaqum"); local a=Living.new(Rig,88); a:stage("measure",100); local look=vector.create(900,0,-1900); local s; local aside,most=0,0
+ for f=1,60*16 do clock+=1/60; if f==60*13 then Body.windup(88,"sickles",900,-1900,3.0); a:windup("sickles",900,-1900,3.0,clock) end; beat(1/60); s=a:step(clock,500,-900,.7,0,look); if f==60*2 then for _,q in BUILT do if q.Parent and q.CFrame.Position.Y>20000 then aside+=1 end end end end
+ local worst,count=0,0; for track=1,5 do if a:shown(track) then local tr=Rig.tracks[track]; local out={}; a:pose(out,track); local at,num={},{}; for n,name in tr.names do num[name]=n; local o=(n-1)*7; local h=tr.rest[n]; local k=tr.parent[n]; local g=k>0 and tr.rest[k] or {0,0,0}; at[n]=(k>0 and at[k] or CFrame.new(s.x,3-s.lower,s.z)*CFrame.Angles(0,s.yaw,0))*CFrame.new(h[1]-g[1],h[2]-g[2],h[3]-g[3])*CFrame.new(out[o+5],out[o+6],out[o+7],out[o+1],out[o+2],out[o+3],out[o+4]) end
+   local near,hits=1e9,0; for _,q in BUILT do if q.Parent and (q.at.Piece=="Middle")==(track>1) and q.CFrame.Position.Y<20000 then local sum,c=0,0; local function walk(node,f) for _,b in node.kids do local x=f*b.CFrame*(b.Transform or CFrame.new(0,0,0)); if num[b.Name] then sum=math.max(sum,(x.Position-at[num[b.Name]].Position).Magnitude); c+=1 end; walk(b,x) end end; walk(q,q.CFrame); if sum<near then near,hits=sum,c end end end; worst=math.max(worst,near); count+=hits end end
+ print(string.format("ok    Shaqum alive: %d joints on screen lie where LeviathanLivingShaqum puts them, worst %.3f studs; %d lengths put aside while he waits",count,worst,aside)); assert(count>98 and worst<.05 and aside>=1)
+ Body.ended(88); for _=1,60*40 do clock+=1/60; if beat then beat(1/60) end end; assert(beat==nil,"not cleaned up") end
 print("ALL OK")
 '''
 t=t.replace('function I:Clone()','BUILT={}; SEEN=nil; function I:Clone()').replace('o.CFrame=self.CFrame; return o end','o.CFrame=self.CFrame; if self.Class=="MeshPart" then table.insert(BUILT,o) end return o end')
