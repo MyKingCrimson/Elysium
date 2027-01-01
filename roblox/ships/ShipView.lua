@@ -164,6 +164,18 @@ local function standIn(hullId: string): Model
 	board("Rail", dark, last.x0, last.x1, last.y, last.y + STAND.Rail, last.z1, last.z1 + 0.6, false)
 	board("Foredeck", wood, first.x0, first.x1, first.y - 0.8, first.y, nose.min.z, first.z0, false)
 	board("Afterdeck", wood, last.x0, last.x1, last.y - 0.8, last.y, last.z1, tail.max.z, false)
+	-- [ElysiumThieves] the post of her stern lantern, and the lantern
+	local lamp, post = ShipConfig.Lamps[hullId].stern, ShipConfig.LampPosts[hullId] or { { 0, -4.6 }, { 0, -0.9 } }
+	for i = 2, #post do
+		local a, b = Vector3.new(lamp.x, lamp.y + post[i - 1][2], lamp.z + post[i - 1][1]), Vector3.new(lamp.x, lamp.y + post[i][2], lamp.z + post[i][1])
+		local beam = plain(Vector3.new(0.8, 0.8, (b - a).Magnitude + 0.5), dark, "LampPost")
+		beam.Material, beam.CFrame, beam.Parent = Enum.Material.Wood, CFrame.lookAt((a + b) / 2, b, Vector3.xAxis), m
+	end
+	local iron, hook = Color3.fromHex(ShipConfig.Nails), post[#post][2]
+	board("LampHook", iron, lamp.x - 0.1, lamp.x + 0.1, math.min(lamp.y + 0.9, lamp.y + hook), math.max(lamp.y + 0.9, lamp.y + hook), lamp.z - 0.1, lamp.z + 0.1, false)
+	board("LampCap", iron, lamp.x - 0.8, lamp.x + 0.8, lamp.y + 0.8, lamp.y + 1.1, lamp.z - 0.8, lamp.z + 0.8, false)
+	board("LampFoot", iron, lamp.x - 0.7, lamp.x + 0.7, lamp.y - 1.1, lamp.y - 0.8, lamp.z - 0.7, lamp.z + 0.7, false)
+	board("Lamp", Color3.fromHex(ShipConfig.LampCast), lamp.x - 0.55, lamp.x + 0.55, lamp.y - 0.8, lamp.y + 0.8, lamp.z - 0.55, lamp.z + 0.55, false)
 	-- the wheel, if that is what she has, and a block where each great bow of the broadside stands
 	local w = ShipDeck.wheel(hullId)
 	if not hull.oarlock and not hull.tiller then

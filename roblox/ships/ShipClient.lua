@@ -51,7 +51,7 @@ ShipClient.company = nil :: any -- CompanyClient, set by ShipBoot
 ShipClient.signing = nil :: any -- MusterClient.signing and .changed, set by ShipBoot
 ShipClient.changed = nil :: any
 
-local sea = ShipWhirl.over({ height = Sea.height, ground = Sea.bed, current = Sea.current }, Sea.whirl)
+local sea = ShipWhirl.over({ height = Sea.height, ground = Sea.bed, current = Sea.current, keep = Sea.keep }, Sea.whirl)
 local windNow = { x = 0, z = -1, strength = 1 }
 local ships: { [number]: any } = {}
 local pin: { x: number, y: number, z: number, yaw: number, over: boolean?, release: boolean? }? = nil -- where my work holds me, in ship space (feet)
@@ -576,9 +576,12 @@ local function steer(now: number, dt: number)
 		end
 	end
 	local busy = reading()
-	if busy ~= bookOpen then
-		bookOpen = busy
-		UserInputService.MouseBehavior = busy and Enum.MouseBehavior.Default or Enum.MouseBehavior.LockCenter
+	bookOpen = busy
+	-- a menu lets go of the mouse; afterwards it looks round again
+	local free = busy or Players.LocalPlayer:GetAttribute("MenuOpen") == true
+	local held = if free then Enum.MouseBehavior.Default else Enum.MouseBehavior.LockCenter
+	if UserInputService.MouseBehavior ~= held then
+		UserInputService.MouseBehavior = held
 	end
 	local delta = busy and Vector2.zero or ShipClient.lookDelta()
 	if busy then
@@ -682,6 +685,7 @@ function on.fired(id: number, b: string, yaw: number, pitch: number, seed: numbe
 	ShipSim.unpack(s, packed)
 	ShipView.volley(ShipGunnery.volley(s, b, yaw, pitch, seed, weapon))
 	ShipHands.fired(id, b, workspace:GetServerTimeNow())
+	ship.crew:fired(b, workspace:GetServerTimeNow())
 	if id == mine then
 		ready[b] = s.t + (reload or ShipConfig.weapon(weapon).reload) -- her crew and her parts set the pace
 	end
@@ -697,6 +701,7 @@ function on.hit(id: number, _section: string, x: number, y: number, z: number, t
 			ShipFire.seat(id, x, y, z)
 		end
 		local now = workspace:GetServerTimeNow()
+		ship.crew:alarm(now)
 		if id == mine and from then
 			ShipCamera.fight(cam, now, from)
 			ShipCamera.struck(cam, now, x, taken / 60)

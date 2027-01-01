@@ -147,7 +147,7 @@ Data.Harbours = {
 		prices = { stores = 4, oil = 11, timber = 6, canvas = 3 },
 	},
 	sirens_end = {
-		name = "Siren's End", line = "Piers on the thigh-bones of leviathans. Loud at every hour, loudest for the dead.", at = "sirens_end.quay", x = 4390, z = -2950,
+		name = "Siren's End", line = "Piers on the thigh-bones of leviathans. Loud at every hour, loudest for the dead.", at = "sirens_end.quay", x = 5060, z = -3400,
 		hulls = { "Skiff", "Coaster", "BellTender", "Jaeger", "Deepmaw" }, levels = 5, repair = 0.9, bone = true, funeral = true, hand = 9,
 		prices = { stores = 5, oil = 6, timber = 6, canvas = 5 },
 	},

@@ -1,11 +1,11 @@
-// The people of Siren's End as jointed figures (town-people figures, taken apart by unpose.py), eleven pieces as in the game.
+// The people of Siren's End as jointed figures (town-people figures, taken apart by unpose.py), thirteen pieces as in the game.
 // How they move is not decided here: shots.js lets bake.py run the game's SailorPose.lua for every frame, `work.load` takes the result.
-const PIECES=['LowerTorso','UpperTorso','Head','UpperArmL','LowerArmL','UpperArmR','LowerArmR','UpperLegL','LowerLegL','UpperLegR','LowerLegR'];
+const PIECES=['LowerTorso','UpperTorso','Head','UpperArmL','LowerArmL','UpperArmR','LowerArmR','UpperLegL','LowerLegL','FootL','UpperLegR','LowerLegR','FootR'];
 window.crewFigure=async(who,mat,o={})=>{const T=K.T,j=await(await fetch(who+'.json')).json(),a=new Float32Array(await(await fetch(who+'.bin')).arrayBuffer()),n=j.n;
  const map=await new T.TextureLoader().loadAsync(who+'.jpg');map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;const m=mat(map,o.tint);
- const {h,w}=j,G=new T.Group(),B={},P=PIECES.map(p=>{const g=new T.Group(),mine=j.parts.filter(q=>q[2]&&q[0].replace('Hand','LowerArm').replace('Foot','LowerLeg')==p),box=new T.Box3();
+ const {h,w}=j,G=new T.Group(),B={},P=PIECES.map(p=>{const g=new T.Group(),mine=j.parts.filter(q=>q[2]&&q[0].replace('Hand','LowerArm')==p),box=new T.Box3();
   const ms=mine.map(([,st,c])=>{const q=new T.BufferGeometry();q.setAttribute('position',new T.BufferAttribute(a.slice(st*3,(st+c)*3),3));q.setAttribute('normal',new T.BufferAttribute(a.slice(n*3+st*3,n*3+(st+c)*3),3));q.setAttribute('uv',new T.BufferAttribute(a.slice(n*6+st*2,n*6+(st+c)*2),2));q.computeBoundingBox();box.union(q.boundingBox);return new T.Mesh(q,m)});
-  const mid=box.getCenter(new T.Vector3());for(const q of ms){q.position.copy(mid).negate();q.castShadow=q.receiveShadow=true;q.frustumCulled=false;g.add(q)}
+  const mid=j.mid?new T.Vector3(...j.mid[p]):box.getCenter(new T.Vector3());for(const q of ms){q.position.copy(mid).negate();q.castShadow=q.receiveShadow=true;q.frustumCulled=false;g.add(q)}
   const s=p=='LowerArmL'?-1:p=='LowerArmR'?1:0;if(s){const f=new T.Group();f.position.set(s*1.5*w-mid.x,2.35*h-mid.y,-mid.z);g.add(f);B[s<0?'handL':'handR']=f}
   g.matrixAutoUpdate=false;G.add(g);return g});
  return{g:G,B,h,w,pose(F,at){P.forEach((g,i)=>{const v=F.subarray(at+i*12,at+i*12+12);g.matrix.set(v[3],v[6],v[9],v[0],v[4],v[7],v[10],v[1],v[5],v[8],v[11],v[2],0,0,0,1);g.matrixWorldNeedsUpdate=true})}}};
@@ -31,12 +31,14 @@ window.crewAboard=async(j,list)=>{const T=K.T,out=[],mat=(map,tint)=>K.fogged(ne
   if(c.job=='mend'&&c.stage){const[x,y]=c.at,z=c.mid??c.at[2],sd=Math.sign(x),b=new T.Mesh(new T.BoxGeometry(2.7,.35,c.stage),board);b.position.set(x,y-.18,z);b.castShadow=b.receiveShadow=true;j.add(b);for(const e of[-1,1]){const zz=z+e*(c.stage/2-.7);rod(V(x+sd*.8,y,zz),V(x-sd*1.6,y+8.2,zz),.09,hemp,j);rod(V(x-sd*.8,y,zz),V(x-sd*1.8,y+8.2,zz),.09,hemp,j)}
    // their lantern on the near rope
    const L=new T.Mesh(new T.BoxGeometry(.7,1,.7),new T.MeshBasicMaterial({color:0xff8a44})),lx=x+sd*.6,lz=z-c.stage/2+.7;L.position.set(lx,y+3.6,lz);j.add(L);for(const e of[-.6,.6]){const q=new T.Mesh(new T.BoxGeometry(.95,.18,.95),iron);q.position.set(lx,y+3.6+e,lz);j.add(q)}const p=new T.PointLight('#ff9a5c',c.glow||0,32,0);p.position.set(lx+sd*3.2,y+6,lz+3.4);j.add(p)}
-  if(c.job=='mend'&&c.who!='SeWright'){const g=new T.Group();f.B.handR.add(g);rod(V(0,-.15,.7),V(0,-.15,-1.5),.1,lam('#7a5836'),g);const h=new T.Mesh(new T.BoxGeometry(.5,1,.55),iron);h.position.set(0,-.15,-1.5);g.add(h)}
+  if(c.job=='mend'||c.job=='caulk'){const g=new T.Group();f.B.handR.add(g);rod(V(0,-.15,.7),V(0,-.15,-1.5),.1,lam('#7a5836'),g);const h=new T.Mesh(new T.BoxGeometry(.5,1,.55),iron);h.position.set(0,-.15,-1.5);g.add(h)}
+  if(c.job=='scrub'){const g=f.brush=new T.Group();g.matrixAutoUpdate=false;f.g.add(g);rod(V(0,1.7,0),V(0,-2.95,0),.1,lam('#8a6a44'),g);const b=new T.Mesh(new T.BoxGeometry(1.35,.35,.55),board);b.position.set(0,-2.95,0);b.castShadow=true;g.add(b)}
   if(c.job=='lamp'){const g=new T.Group();f.lamp=g;g.position.set(0,0,0);f.g.add(g);rod(V(0,-.2,0),V(0,-2.1,0),.09,iron,g);const h=new T.Mesh(new T.BoxGeometry(.35,.7,.35),new T.MeshBasicMaterial({color:0xff7a3a}));h.position.set(0,-2.4,0);g.add(h)}
   out.push({f,c})}
- let F=null,fps=24,from=0;const n=list.length*132;
+ let F=null,fps=24,from=0;const n=list.length*156;
  // t in seconds of the scene; between two baked frames the nearer one is taken
- const work=t=>{if(!F)return;const i=Math.max(0,Math.min(F.length/n-1,Math.round((t-from)*fps)));out.forEach(({f,c},q)=>{f.pose(F,i*n+q*132);if(c.show)f.g.visible=t>=c.show;if(f.rope)f.rope(t,c.ph||0,from);
+ const work=t=>{if(!F)return;const i=Math.max(0,Math.min(F.length/n-1,Math.round((t-from)*fps)));out.forEach(({f,c},q)=>{f.pose(F,i*n+q*156);if(c.show)f.g.visible=t>=c.show;if(f.rope)f.rope(t,c.ph||0,from);
+  if(f.brush){f.g.updateMatrixWorld(true);const a=f.g.worldToLocal(f.B.handR.getWorldPosition(V(0,0,0))),b=f.g.worldToLocal(f.B.handL.getWorldPosition(V(0,0,0))),q=new T.Object3D();q.position.copy(a);q.quaternion.setFromUnitVectors(V(0,1,0),b.sub(a).normalize());q.updateMatrix();f.brush.matrix.copy(q.matrix);f.brush.matrixWorldNeedsUpdate=true}
   if(f.lamp){f.g.updateMatrixWorld(true);f.lamp.position.copy(f.g.worldToLocal(f.B.handR.getWorldPosition(V(0,0,0))));f.lamp.rotation.set(.16*Math.sin(t*2.6),0,.2*Math.sin(t*2.1+1))}})};
  // the ship's lean in every frame, felt by everybody aboard, then the game's own movement for it
  work.load=async(frames,at,step)=>{const sway=[],up=V(0,1,0),q=new T.Quaternion();for(let i=0;i<frames;i++){step(i);j.updateWorldMatrix(true,false);j.getWorldQuaternion(q);const u=up.clone().applyQuaternion(q.invert());sway.push([+u.x.toFixed(4),+u.z.toFixed(4)])}

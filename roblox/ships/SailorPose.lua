@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: how a hand on deck moves at each kind of work, and where the thirteen pieces of the figure go for it.
 -- Dependencies: SailorData.
--- Public: SailorPose.Pieces, .joints(pose, h, w, side?, fore?) -> the joints of any figure (ShipHands moves players with them), .at(job, t, phase, grip?) -> pose (grip = { left, right }: where the hands of a rower or of whoever steers by a tiller are, figure space), .mix(a, b, k) -> pose, .place(who, pose, feet: CFrame, out, n, side?, fore?) -> n (writes one CFrame for each piece; side, fore = how far
+-- Public: SailorPose.Pieces, .hang(who, piece) -> joint, rest place (what a dressed figure's part hangs on), .tool(joints, h, both) -> CFrame of what the hand holds, .joints(pose, h, w, side?, fore?) -> the joints of any figure (ShipHands moves players with them), .at(job, t, phase, grip?) -> pose (grip = { left, right }: where the hands of a rower or of whoever steers by a tiller are, figure space), .mix(a, b, k) -> pose, .place(who, pose, feet: CFrame, out, n, side?, fore?) -> n (writes one CFrame for each piece; side, fore = how far
 --   the deck leans under the figure, radians), .sea(pose, k, swayX, swayZ), .heed(pose, k, bow, calls) -> the same work in rough water, or with an eye on a wave, .come(t), .Round, .Off, .Wait, .hauling(t, come, work) (a line of haulers: its beat, how far before them their rope runs, where their fists are on it), .rope(who) -> x, z of the rope a hauler pulls on, .run(t, phase) -> how much of it has come down, .fist(who, side) -> the fist in the forearm's own space.
 --
 -- Hands and feet are given as places and stay there; hips, trunk and head move above them, and elbows and knees follow (that is what keeps a figure from looking like a puppet).
@@ -434,6 +434,50 @@ function SailorPose.heed(pose: Pose, k: number, bow: number, calls: boolean): Po
 	return out
 end
 
+-- Nobody to shoot at: a hand on the stock of the bow beside them, the weight on one leg, eyes on the water; now and then they bend and run a thumb along the string.
+function JOBS.tend(t, ph)
+	local round = 12
+	local u = (t + ph * 7) % round
+	local check = ease((u - 7.5) / 0.7) * (1 - ease((u - 10.6) / 0.7))
+	local side, breath = drift(t * 0.26, ph + 2), sin(t * 1.4 + ph * 5)
+	return {
+		R = { 0.5, 3.75, -1.2, 0 }, ER = 0.6, EL = 0.9 - 0.5 * check,
+		L = mix({ -1.3, 2.95, -0.3, 1 }, { -0.1 + 0.25 * sin(u * 2.6), 3.8, -1.75, 0 }, check),
+		hip = { 0.2 + 0.1 * side - 0.1 * check, 0.07 + 0.05 * check, 0.02, -8 }, UT = { 5 + 9 * check + breath, 3 * side, -6 },
+		HD = { -2 + 16 * check, 0, (1 - check) * (10 + 30 * glance(t, ph + 4, 3.3)) }, FL = { -0.7, 0, -0.3 }, FR = { 0.66, 0, 0.3 },
+	}
+end
+
+-- Seams want driving before they leak: on one knee, the iron in the left hand, short blows with the mallet, then a shuffle along and a look at the next one.
+function JOBS.caulk(t, ph)
+	local round = 7.5
+	local u = (t + ph * 5) % round
+	local work = ease((u - 0.3) / 0.4) * (1 - ease((u - 5) / 0.4))
+	local b = u % 0.58 / 0.58
+	local swing = b < 0.6 and ease(b / 0.6) or b < 0.8 and 1 - ((b - 0.6) / 0.2) ^ 2 or 0
+	swing *= work
+	local along = 0.12 * sin(u * 1.7)
+	return {
+		R = mix({ 0.75, 1.9, -1.15, 0 }, { 0.5, 1.15 + 1.15 * swing, -1.5 + 0.5 * swing, 0 }, work), L = { -0.35 + along, 0.75, -1.55, 0 }, ER = 0.75, EL = 0.55,
+		hip = { 0, 1.35, 0.3, 0 }, UT = { 40 - 9 * swing - 10 * (1 - work), 0, 8 - 14 * swing }, HD = { 8 - 18 * (1 - work), 0, (1 - work) * 26 * glance(t, ph + 1, 1.6) },
+		FL = { -0.68, 0, -0.75 }, FR = { 0.66, 0.1, 1.05 },
+	}
+end
+
+-- The long brush: both fists on the handle, the whole back goes into each stroke; every few strokes they straighten and ease it.
+function JOBS.scrub(t, ph)
+	local round = 9
+	local u = (t + ph * 6) % round
+	local rest = ease((u - 6.6) / 0.6) * (1 - ease((u - 8.4) / 0.6))
+	local push = (0.5 - 0.5 * cos(t * 2 * math.pi / 1.25 + ph)) * (1 - rest)
+	local slant = 0.25 * sin(t * 0.7 + ph * 3)
+	return {
+		R = { 0.62, 2.55 + 0.25 * rest, -0.75 - 0.75 * push, 0 }, L = { -0.25 + slant * 0.5, 3.35 + 0.35 * rest, -0.45 - 0.55 * push, 0 }, ER = 0.55, EL = 0.7,
+		hip = { 0.1 * slant, 0.2 - 0.12 * rest + 0.1 * push, 0.18 - 0.3 * push, -10 }, UT = { 20 + 12 * push - 20 * rest, 0, -12 + 8 * slant }, HD = { 8 - 14 * rest, 0, rest * 24 * glance(t, ph + 2, 1.5) },
+		FL = { -0.6, 0, -0.6 }, FR = { 0.72, 0, 0.5 },
+	}
+end
+
 -- Down behind the rail with the head between the shoulders, one fist on the wood, the other arm over the head. Not on a knee: this is quicker than the captain's "Brace".
 -- grip = { { which fist holds, is there a rail before them 0 or 1, water on them 0 to 1 } }
 function JOBS.duck(t, ph, grip)
@@ -646,6 +690,23 @@ local HANGS: { [string]: { any } } = {
 	UpperArmL = { "UpperArmL", -1.45, 4.35 }, LowerArmL = { "LowerArmL", -1.5, 3.5 }, UpperArmR = { "UpperArmR", 1.45, 4.35 }, LowerArmR = { "LowerArmR", 1.5, 3.5 },
 	UpperLegL = { "UpperLegL", -0.5, 2.6 }, LowerLegL = { "LowerLegL", -0.5, 1.5 }, FootL = { "FootL", -0.5, ANKLE }, UpperLegR = { "UpperLegR", 0.5, 2.6 }, LowerLegR = { "LowerLegR", 0.5, 1.5 }, FootR = { "FootR", 0.5, ANKLE },
 }
+
+-- The joint a piece of a figure hangs on, and where that joint is while the figure stands at rest: what was measured at rest keeps its place against it. Hands belong to the forearms.
+function SailorPose.hang(who: string, piece: string): (string, Vector3)
+	local side = string.match(piece, "^Hand([LR])$")
+	local hang, d = HANGS[side and "LowerArm" .. side or piece], SailorData[who]
+	return hang[1], Vector3.new(hang[2] * d.w, hang[3] * d.h, 0)
+end
+
+-- What a hand holds: in the right fist, square to the forearm with its head (+Y) before them, or in both fists, its head far below the right one.
+function SailorPose.tool(joints: { [string]: CFrame }, h: number, both: boolean): CFrame
+	local right = joints.LowerArmR * CFrame.new(0, -LOWER * h, 0)
+	if not both then
+		return right * CFrame.Angles(-math.pi / 2, 0, 0)
+	end
+	local low, high = right.Position, joints.LowerArmL * Vector3.new(0, -LOWER * h, 0)
+	return CFrame.lookAt(low, high) * CFrame.Angles(-math.pi / 2, 0, 0) -- +Y up the handle, 0 at the lower fist
+end
 
 function SailorPose.place(who: string, pose: Pose, feet: CFrame, out: { CFrame }, n: number, side: number?, fore: number?): number
 	local d = SailorData[who]

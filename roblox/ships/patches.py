@@ -26,11 +26,34 @@ CLIENT_ANCHOR = """{ { text = "Spawn", onClick = function() call("LootBag") end 
 CONTROLS_ANCHOR = """	{
 		name = "World","""
 LAYER_HEAD = "function L.apply(char, key, joint, cf)\n\tlocal s = states[char]\n\tif not s then return cf end\n"
+WAITING = ("Deepmaw", "Bulwark") # empty this once their models are in ReplicatedStorage.ShipMeshes
 def INSTALLED(text):
     """in the game a module waits for its neighbours: on a player's machine they arrive one by one"""
-    return re.sub(r'require\("\./(\w+)"\)', r'require(script.Parent:WaitForChild("\1")) :: any', text)
+    text = re.sub(r'require\("\./(\w+)"\)', r'require(script.Parent:WaitForChild("\1")) :: any', text)
+    # the playtest file sails on the sea WITH its walled harbours (HarbourSea wraps Sea, PR 77)
+    text = text.replace('WaitForChild("Sea"))', 'WaitForChild("HarbourSea"))')
+    # ships whose models have not been brought in yet are not for sale and not in F2
+    for ship in WAITING:
+        text = re.sub(r'^((?:ShipConfig\.HullOrder|\s*hulls) = .*), "%s"' % ship, r'\1', text, flags=re.M)
+    return text
+
+# the towns' own dressmaker, opened to the ships: bodies, clothes and hair of hired hands are made where everybody else's are
+NPC_START = "function N.start()\n\treg = Quests.registry()\n"
+NPC_FIGURE = """-- [ElysiumShips] A dressed body for whoever shows people of their own (ShipSailors). Yields; nil on failure.
+-- own = { drawn = as in NpcOutfits.drawn, gear = as in NpcOutfits.gear }. Not before ready().
+function N.ready(): boolean
+	return reg ~= nil
+end
+
+function N.figure(id: string, race: string, look: any, outfit: string, own: any): Model?
+	reg.drawn[id], reg.gear[id] = own.drawn, own.gear
+	return buildRig(id, race, look, outfit)
+end
+
+"""
 
 PATCHES = [
+    ("ServerScriptService.NpcService", [(NPC_START, NPC_FIGURE + NPC_START)]),
     ("ReplicatedStorage.CharacterLayers", [(LAYER_HEAD, LAYER_HEAD + block('shared/CharacterLayers.lua', "\t-- [ElysiumShips]", "\tlocal w = s.overW[key]"))]),
     ("ServerScriptService.AdminServer", [(SERVER_END, block('server/AdminServer.server.lua', "-- [ElysiumShips]", SERVER_END) + SERVER_END)]),
     ("StarterPlayer.StarterPlayerScripts.AdminClient", [(CLIENT_ANCHOR, CLIENT_ANCHOR + block('client/AdminClient.client.lua', "	-- [ElysiumShips]", "\n	-- [ElysiumLore] Lore"))]),
@@ -38,13 +61,14 @@ PATCHES = [
     ("ServerScriptService.GameServer", [line(G, "ship = c.ship,"), line(G, "ship = type(c.ship)"), line(G, 'WaitForChild("CompanyService")')]),
     ("ReplicatedStorage.ControlsData", [(CONTROLS_ANCHOR, block('shared/ControlsData.lua', "	{ -- [ElysiumShips]", CONTROLS_ANCHOR) + CONTROLS_ANCHOR)]),
 ]
-SHARED = ["ShipConfig", "ShipSim", "ShipGunnery", "ShipDamage", "ShipWhirl", "ShipWorld", "ShipCaptain", "ShipDeck", "ShipPredict", "ShipCamera", "ShipFire", "ThrownSheet", "WashWindow", "DeckWash", "BowWave", "ShipWash", "ShipSkirt", "ShipSpray", "ShipLine", "SailorData", "SailorPose", "CrewWatch", "ShipCrew", "ShipHands", "ShipView", "ShipClient", "Muster", "CompanyData", "Company", "ShipItems", "ShipStation", "MusterClient", "CompanyClient"]
+SHARED = ["ShipConfig", "ShipSim", "ShipGunnery", "ShipDamage", "ShipWhirl", "ShipWorld", "ShipCaptain", "ShipDeck", "ShipPredict", "ShipCamera", "ShipFire", "ThrownSheet", "WashWindow", "DeckWash", "BowWave", "ShipWash", "ShipSkirt", "ShipSpray", "ShipLine", "SailorData", "ShipFigures", "SailorPose", "CrewWatch", "ShipCrew", "ShipHands", "ShipView", "ShipClient", "Muster", "CompanyData", "Company", "ShipItems", "ShipStation", "MusterClient", "CompanyClient"]
 NEW = [("ReplicatedStorage.Ships", "ModuleScript", "roblox/ships/Ships.lua")]
 NEW += [("ReplicatedStorage.Ships." + n, "ModuleScript", "roblox/ships/%s.lua" % n) for n in SHARED]
 NEW += [
     ("ServerScriptService.ShipService", "ModuleScript", "roblox/ships/ShipService.lua"),
     ("ServerScriptService.MusterService", "ModuleScript", "roblox/ships/MusterService.lua"),
     ("ServerScriptService.CompanyService", "ModuleScript", "roblox/ships/CompanyService.lua"),
+    ("ServerScriptService.ShipSailors", "ModuleScript", "roblox/ships/ShipSailors.lua"),
     ("ServerScriptService.ShipServer", "Script", "roblox/ships/ShipServer.server.lua"),
     ("StarterPlayer.StarterPlayerScripts.ShipBoot", "LocalScript", "roblox/ships/ShipBoot.client.lua"),
 ]

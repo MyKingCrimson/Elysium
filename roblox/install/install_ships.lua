@@ -348,7 +348,7 @@ ShipConfig.Hulls = {
 -- Not here on purpose: Titans (six survive, one per house, none may be built without a
 -- leviathan rite) and ghostwood (eleven hulls exist). They are the houses' ships, met at sea.
 
-ShipConfig.HullOrder = { "Skiff", "Coaster", "BellTender", "StormCutter", "Lifter", "Cog", "Longship", "WhiteOak", "Ironside", "Jaeger", "Bulwark", "Deepmaw" }
+ShipConfig.HullOrder = { "Skiff", "Coaster", "BellTender", "StormCutter", "Lifter", "Cog", "Longship", "WhiteOak", "Ironside", "Jaeger" }
 
 -- Where her lanterns throw their light from: over the stern, and at the prow when a deep-water lantern is fitted.
 ShipConfig.Lamps = {
@@ -358,6 +358,12 @@ ShipConfig.Lamps = {
 	Cog = { stern = v(3, 34.8, 46.2), prow = v(0, 28.5, -57.4) }, Longship = { stern = v(0, 20.3, 51.6), prow = v(0, 17.9, -60.7) },
 	Skiff = { stern = v(0, 5, 11.2), prow = v(0, 6.2, -14.9) }, Coaster = { stern = v(2.6, 8.9, 20), prow = v(0, 12.2, -23.8) }, BellTender = { stern = v(7.8, 9.3, 18.9), prow = v(0, 12, -27.7) },
 } :: { [string]: { stern: Vec, prow: Vec } }
+
+-- [ElysiumThieves] What her stern lantern hangs from on the plain stand-in hulls, { aft, up } seen from the lantern: the lamp thieves climb and wind round it.
+ShipConfig.LampPosts = {
+	Jaeger = { { 6, -29 }, { 7, -18 }, { 8, -9 }, { 8, -3 }, { 6, 3 }, { 2.5, 5 }, { 0, 3 } }, WhiteOak = { { 0, -17 }, { 0, -0.9 } },
+	Longship = { { 6, -22 }, { 7, -14 }, { 8, -6 }, { 8.5, -1 }, { 7, 3 }, { 3, 5 }, { 0, 3 } }, Coaster = { { 0, -4.6 }, { 0, -0.9 } },
+} :: { [string]: { { number } } }
 
 -- Where new planks go on when the hull is mended at sea, one place per repair: starboard is +x, turn follows the bend of the side.
 -- Measured on the models (between the ribs, above the bows). Hulls without an entry show no planks.
@@ -625,6 +631,7 @@ export type Sea = {
 	height: (x: number, z: number, t: number) -> number,
 	ground: (x: number, z: number) -> number,
 	current: ((x: number, z: number, t: number) -> (number, number))?,
+	keep: ((s: any, length: number, beam: number) -> ())?, -- walled water holds the hull after each step
 	-- a whirlpool's grip on this hull (ShipWhirl.over): studs/s, radians/s her head is turned, pushes on heave, pitch and roll, how much of the slope carries her, how much later she answers, how far the wind runs round with the water
 	drag: ((x: number, z: number, t: number, fx: number, fz: number, load: number, half: number, u: number) -> (number, number, number, number, number, number, number, number, number))?,
 }
@@ -916,6 +923,9 @@ function ShipSim.step(s: State, input: Input, sea: Sea, wind: Wind, dt: number)
 	s.yaw += s.r * dt
 	s.pitch = clamp(s.pitch + s.vp * dt, -1, 1)
 	s.roll = clamp(s.roll + s.vr * dt, -C.Capsize, C.Capsize)
+	if sea.keep then -- walled water (a harbour): no part of her stays in the quay
+		(sea.keep :: any)(s, hull.length, hull.beam)
+	end
 end
 
 -- What the server sends ten times a second: 15 numbers. mods travel only when they change.
@@ -1485,7 +1495,7 @@ function ShipWhirl.over(sea: any, whirl: Whirl?): any
 	end
 	local current = sea.current
 	return {
-		height = sea.height, current = current, whirl = whirl,
+		height = sea.height, current = current, whirl = whirl, keep = sea.keep,
 		-- its slope lies far below the sea bed round it, and there is no floor to strike in there
 		ground = function(x: number, z: number): number
 			return whirl(x, z, 0) and -1e5 or sea.ground(x, z)
@@ -5238,7 +5248,7 @@ local ShipConfig = require(Ships:WaitForChild("ShipConfig")) :: any
 local ShipWash = require(Ships:WaitForChild("ShipWash")) :: any
 local ShipSkirt = require(Ships:WaitForChild("ShipSkirt")) :: any
 local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
-local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
+local Sea = require(ReplicatedStorage:WaitForChild("HarbourSea")) :: any
 local C, SKIRT = ShipConfig.Water, ShipConfig.Skirt
 local clamp, max, min = math.clamp, math.max, math.min
 
@@ -5831,138 +5841,181 @@ return ShipLine
 ]=] })
 table.insert(NEW, { path = 'ReplicatedStorage.Ships.SailorData', class = 'ModuleScript', source = [=[
 --!strict
--- Purpose: where the pieces of the hired hands' models sit, measured by film/night/export_sailors.py. Do not edit by hand.
+-- Purpose: how tall and how wide each of the hired hands is, and where the pieces of a plain stand-in of that size sit.
 -- Dependencies: none.
--- Public: SailorData[who] = { h, w, parts = { [piece] = { x, y, z } } }: height and width of the body, middle of each mesh with the feet at 0, front -Z.
+-- Public: SailorData[who] = { h, w, parts = { [piece] = { x, y, z } } }: h and w as SailorPose measures a body, middle of each piece with the feet at 0, front -Z. Who wears what: ShipSailors (server).
+
+local TALL = 0.82 -- a player-sized body of the game against the figure SailorPose is written for (shoulders at 3.76 studs, not 4.35; hips at 2, not 2.6)
+-- middle of each piece of the game's blocky body at scale 1: studs
+local BODY: { [string]: { number } } = {
+	LowerTorso = { 0, 2.2 }, UpperTorso = { 0, 3.2 }, Head = { 0, 4.6 }, UpperArm = { 1.5, 3.37 }, LowerArm = { 1.5, 2.64 },
+	UpperLeg = { 0.5, 1.58 }, LowerLeg = { 0.5, 0.86 }, Foot = { 0.5, 0.15 },
+}
+
+export type Body = { h: number, w: number, parts: { [string]: { number } } }
+
+-- The scales are those of the people they belong to (RaceLookData).
+local function body(height: number, width: number): Body
+	local parts: { [string]: { number } } = {}
+	for name, at in BODY do
+		if at[1] == 0 then
+			parts[name] = { 0, at[2] * height, 0 }
+		else
+			parts[name .. "L"], parts[name .. "R"] = { -at[1] * width, at[2] * height, 0 }, { at[1] * width, at[2] * height, 0 }
+		end
+	end
+	return { h = TALL * height, w = width, parts = parts }
+end
 
 return {
-	SeWright = { h = 0.8, w = 1.25, parts = {
-		LowerTorso = { 0.000, 1.666, -0.157 },
-		UpperTorso = { 0.000, 3.173, -0.065 },
-		Head = { 0.034, 4.149, -0.031 },
-		UpperArmL = { -1.875, 3.001, -0.022 },
-		LowerArmL = { -1.875, 2.267, -0.029 },
-		UpperLegL = { -0.625, 1.710, 0.000 },
-		LowerLegL = { -0.625, 0.680, -0.000 },
-		FootL = { -0.648, 0.225, -0.082 },
-		UpperArmR = { 1.879, 3.285, -0.029 },
-		LowerArmR = { 1.879, 2.425, -0.591 },
-		UpperLegR = { 0.625, 1.710, 0.000 },
-		LowerLegR = { 0.625, 0.680, -0.000 },
-		FootR = { 0.648, 0.225, -0.082 },
-	} },
-	SeCaller = { h = 1.0, w = 1.0, parts = {
-		LowerTorso = { 0.000, 2.120, -0.027 },
-		UpperTorso = { 0.000, 3.898, -0.063 },
-		Head = { 0.000, 5.015, 0.221 },
-		UpperArmL = { -1.501, 4.120, -0.023 },
-		LowerArmL = { -1.501, 3.047, -0.014 },
-		UpperLegL = { -0.500, 2.130, 0.000 },
-		LowerLegL = { -0.500, 0.860, -0.000 },
-		FootL = { -0.521, 0.270, -0.069 },
-		UpperArmR = { 1.501, 4.120, -0.023 },
-		LowerArmR = { 1.501, 3.047, -0.014 },
-		UpperLegR = { 0.500, 2.130, 0.000 },
-		LowerLegR = { 0.500, 0.860, -0.000 },
-		FootR = { 0.521, 0.270, -0.069 },
-	} },
-	SeMender = { h = 1.0, w = 1.0, parts = {
-		LowerTorso = { 0.000, 2.942, -0.029 },
-		UpperTorso = { 0.000, 3.933, 0.003 },
-		Head = { 0.000, 5.301, 0.003 },
-		UpperArmL = { -1.500, 3.875, -0.021 },
-		LowerArmL = { -1.500, 2.821, -0.033 },
-		UpperLegL = { -0.505, 1.852, -0.113 },
-		LowerLegL = { -0.502, 0.863, -0.000 },
-		FootL = { -0.523, 0.273, -0.069 },
-		UpperArmR = { 1.500, 3.875, -0.021 },
-		LowerArmR = { 1.500, 2.821, -0.033 },
-		UpperLegR = { 0.466, 1.852, -0.113 },
-		LowerLegR = { 0.502, 0.863, -0.000 },
-		FootR = { 0.523, 0.273, -0.069 },
-	} },
-	BoatAesir = { h = 1.06, w = 1.05, parts = {
-		LowerTorso = { 0.000, 2.219, 0.000 },
-		UpperTorso = { 0.000, 4.164, 0.003 },
-		Head = { -0.326, 5.482, 0.093 },
-		UpperArmL = { -1.574, 4.113, -0.024 },
-		LowerArmL = { -1.624, 2.997, -0.000 },
-		UpperLegL = { -0.525, 2.256, 0.000 },
-		LowerLegL = { -0.525, 0.914, -0.000 },
-		FootL = { -0.547, 0.284, -0.069 },
-		UpperArmR = { 1.574, 4.119, -0.019 },
-		LowerArmR = { 1.574, 2.995, -0.030 },
-		UpperLegR = { 0.525, 2.256, 0.000 },
-		LowerLegR = { 0.525, 0.914, -0.000 },
-		FootR = { 0.547, 0.284, -0.069 },
-	} },
-	BoatWoman = { h = 0.98, w = 1.02, parts = {
-		LowerTorso = { 0.000, 2.050, -0.209 },
-		UpperTorso = { 0.000, 3.656, 0.000 },
-		Head = { 0.000, 5.306, 0.079 },
-		UpperArmL = { -1.530, 3.793, -0.017 },
-		LowerArmL = { -1.530, 2.766, -0.030 },
-		UpperLegL = { -0.510, 2.088, 0.000 },
-		LowerLegL = { -0.510, 0.842, -0.000 },
-		FootL = { -0.532, 0.266, -0.069 },
-		UpperArmR = { 1.530, 3.793, -0.017 },
-		LowerArmR = { 1.530, 2.766, -0.030 },
-		UpperLegR = { 0.510, 2.088, 0.000 },
-		LowerLegR = { 0.510, 0.842, -0.000 },
-		FootR = { 0.532, 0.266, -0.069 },
-	} },
-	BoatCaptain = { h = 1.05, w = 1.0, parts = {
-		LowerTorso = { -0.000, 2.187, 0.037 },
-		UpperTorso = { 0.000, 4.114, -0.125 },
-		Head = { 0.004, 5.234, -0.247 },
-		UpperArmL = { -1.506, 4.156, -0.003 },
-		LowerArmL = { -1.506, 2.290, -0.027 },
-		UpperLegL = { -0.500, 2.235, 0.000 },
-		LowerLegL = { -0.500, 0.905, -0.000 },
-		FootL = { -0.521, 0.281, -0.070 },
-		UpperArmR = { 1.500, 4.128, -0.030 },
-		LowerArmR = { 1.500, 2.278, -0.030 },
-		UpperLegR = { 0.500, 2.235, 0.000 },
-		LowerLegR = { 0.500, 0.905, -0.000 },
-		FootR = { 0.521, 0.281, -0.070 },
-	} },
-	BayMender = { h = 1.0, w = 1.02, parts = {
-		LowerTorso = { 0.000, 2.952, -0.005 },
-		UpperTorso = { 0.000, 3.837, -0.008 },
-		Head = { 0.000, 4.758, -0.069 },
-		UpperArmL = { -1.530, 3.870, -0.021 },
-		LowerArmL = { -1.530, 2.821, -0.033 },
-		UpperLegL = { -0.475, 1.847, -0.068 },
-		LowerLegL = { -0.512, 0.863, -0.000 },
-		FootL = { -0.612, 0.333, -0.070 },
-		UpperArmR = { 1.530, 3.870, -0.021 },
-		LowerArmR = { 1.530, 2.821, -0.033 },
-		UpperLegR = { 0.515, 1.847, -0.084 },
-		LowerLegR = { 0.512, 0.863, -0.000 },
-		FootR = { 0.533, 0.273, -0.070 },
-	} },
-	Fisher = { h = 1.0, w = 1.0, parts = {
-		LowerTorso = { 0.000, 2.154, -0.233 },
-		UpperTorso = { 0.000, 3.983, 0.000 },
-		Head = { 0.000, 5.522, 0.039 },
-		UpperArmL = { -1.500, 3.919, -0.047 },
-		LowerArmL = { -1.500, 2.824, -0.083 },
-		UpperLegL = { -0.503, 2.181, 0.017 },
-		LowerLegL = { -0.503, 0.908, 0.028 },
-		FootL = { -0.524, 0.321, -0.047 },
-		UpperArmR = { 1.500, 3.919, -0.047 },
-		LowerArmR = { 1.500, 2.824, -0.083 },
-		UpperLegR = { 0.503, 1.929, -0.026 },
-		LowerLegR = { 0.503, 0.913, -0.006 },
-		FootR = { 0.524, 0.321, -0.063 },
-	} },
-} :: { [string]: { h: number, w: number, parts: { [string]: { number } } } }
+	SeWright = body(0.8, 1.25), -- Dwarf
+	SeCaller = body(1, 1), -- Human
+	SeMender = body(1, 1), -- Human
+	BoatAesir = body(1.06, 1.05), -- Aesir
+	BoatWoman = body(1, 1), -- Human
+	BoatCaptain = body(1, 1), -- Human
+	BayMender = body(1, 1), -- Human
+	Fisher = body(1, 1), -- Human
+	DeckOrc = body(1.08, 1.2), -- Orc
+	DeckTiefling = body(1, 0.98), -- Tiefling
+} :: { [string]: Body }
+]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.Ships.ShipFigures', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: the bodies of the hired hands on a client: a copy of the dressed figure ShipSailors laid out, or plain pieces until it is there, all as parts that ride the joints of SailorPose.
+-- Dependencies: SailorData, SailorPose, ElysiumTheme; ReplicatedStorage.ShipSailors (figures), ReplicatedStorage.LifePropModels (mallet, brush). Client only.
+-- Public: ShipFigures.dressed(who) -> is the real figure there, .make(who, name, tool?) -> Figure { model, trim, parts, joints, rests, trims, trimJoints, trimRests, plain, tool? }, .Tools.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Ships = script.Parent :: any
+local SailorData = require(Ships:WaitForChild("SailorData")) :: any
+local SailorPose = require(Ships:WaitForChild("SailorPose")) :: any
+local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
+
+export type Figure = {
+	model: Model, trim: Folder, plain: boolean,
+	parts: { BasePart }, joints: { string }, rests: { CFrame }, -- always drawn: limbs, hair, face
+	trims: { BasePart }, trimJoints: { string }, trimRests: { CFrame }, -- belts, shoes, tools: near the camera only
+	tool: { part: BasePart, both: boolean, at: CFrame }?,
+}
+
+local ShipFigures = {}
+-- The world's own tools. Both are modelled with the grip at 0 and the head at -Y; at = the middle of the mesh in SailorPose.tool's space.
+ShipFigures.Tools = {
+	mallet = { model = "PropMallet", both = false, at = CFrame.new(0, 0.36, 0) * CFrame.Angles(math.pi, 0, 0) },
+	brush = { model = "PropScrubBrush", both = true, at = CFrame.new(0, -0.78, 0) },
+} :: { [string]: { model: string, both: boolean, at: CFrame } }
+
+-- The stand-in for somebody whose figure is not there: { size, colour }.
+local PLAIN: { [string]: { any } } = {
+	LowerTorso = { Vector3.new(2, 0.4, 1), "Fog" }, UpperTorso = { Vector3.new(2, 1.6, 1), "InkSoft" }, Head = { Vector3.new(1.2, 1.2, 1.2), "Ink" },
+	UpperArm = { Vector3.new(1, 1.2, 1), "InkSoft" }, LowerArm = { Vector3.new(0.95, 1.35, 0.95), "Ink" }, UpperLeg = { Vector3.new(1, 1.3, 1), "Fog" }, LowerLeg = { Vector3.new(0.95, 1.25, 0.95), "Fog" }, Foot = { Vector3.new(1, 0.3, 1.05), "Ink" },
+}
+
+-- The plan of a figure: what each of its descendants is, read once. Copies keep the order.
+type Plan = { [number]: { joint: string, rest: CFrame, trim: boolean } }
+local plans: { [string]: Plan } = {}
+
+local whole: { [string]: Model } = {}
+local function template(who: string): Model?
+	if whole[who] and whole[who].Parent then
+		return whole[who]
+	end
+	local folder = ReplicatedStorage:FindFirstChild("ShipSailors")
+	local model = folder and folder:FindFirstChild(who) :: Model?
+	if not model then
+		return nil
+	end
+	local n = 0
+	for _, d in model:GetDescendants() do
+		n += d:IsA("BasePart") and d:GetAttribute("Rest") and 1 or 0
+	end
+	if n < (model:GetAttribute("Parts") or math.huge) then
+		return nil -- still arriving
+	end
+	whole[who] = model
+	return model
+end
+
+function ShipFigures.dressed(who: string): boolean
+	return template(who) ~= nil
+end
+
+local function still(p: BasePart)
+	p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery = true, false, false, false
+end
+
+local function plain(who: string, f: Figure)
+	local d = SailorData[who]
+	for _, name in SailorPose.Pieces do
+		local look = PLAIN[name] or PLAIN[string.sub(name, 1, -2)]
+		local p = Instance.new("Part")
+		p.Size, p.Color = Vector3.new(look[1].X * d.w, look[1].Y * d.h / 0.82, look[1].Z), Theme.Color[look[2]]
+		p.Material, p.TopSurface, p.BottomSurface = Enum.Material.Fabric, Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+		still(p)
+		p.Parent = f.model
+		local joint, at = SailorPose.hang(who, name)
+		local m = d.parts[name]
+		table.insert(f.parts, p)
+		table.insert(f.joints, joint)
+		table.insert(f.rests, CFrame.new(m[1] - at.X, m[2] - at.Y, m[3]))
+	end
+end
+
+function ShipFigures.make(who: string, name: string, tool: string?): Figure
+	local trim = Instance.new("Folder")
+	trim.Name = "Trim"
+	local source = template(who)
+	local f: Figure = {
+		model = source and source:Clone() or Instance.new("Model"), trim = trim, plain = source == nil,
+		parts = {}, joints = {}, rests = {}, trims = {}, trimJoints = {}, trimRests = {}, tool = nil,
+	}
+	f.model.Name = name
+	if source then
+		local plan = plans[who]
+		if not plan then
+			plan = {}
+			for i, d in source:GetDescendants() do
+				if d:IsA("BasePart") then
+					plan[i] = { joint = d:GetAttribute("Joint") :: string, rest = d:GetAttribute("Rest") :: CFrame, trim = d:GetAttribute("Trim") == true }
+				end
+			end
+			plans[who] = plan
+		end
+		local all = f.model:GetDescendants()
+		for i, is in plan do
+			local p = all[i] :: BasePart
+			table.insert(is.trim and f.trims or f.parts, p)
+			table.insert(is.trim and f.trimJoints or f.joints, is.joint)
+			table.insert(is.trim and f.trimRests or f.rests, is.rest)
+			if is.trim then
+				p.Parent = trim
+			end
+		end
+	else
+		plain(who, f)
+	end
+	local held = tool and ShipFigures.Tools[tool]
+	local props = held and ReplicatedStorage:FindFirstChild("LifePropModels")
+	local mesh = props and held and props:FindFirstChild(held.model)
+	if mesh and held and mesh:IsA("BasePart") then
+		local p = mesh:Clone()
+		still(p)
+		p.CastShadow = false
+		p.Parent = trim
+		f.tool = { part = p, both = held.both, at = held.at }
+	end
+	return f
+end
+
+return ShipFigures
 ]=] })
 table.insert(NEW, { path = 'ReplicatedStorage.Ships.SailorPose', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: how a hand on deck moves at each kind of work, and where the thirteen pieces of the figure go for it.
 -- Dependencies: SailorData.
--- Public: SailorPose.Pieces, .joints(pose, h, w, side?, fore?) -> the joints of any figure (ShipHands moves players with them), .at(job, t, phase, grip?) -> pose (grip = { left, right }: where the hands of a rower or of whoever steers by a tiller are, figure space), .mix(a, b, k) -> pose, .place(who, pose, feet: CFrame, out, n, side?, fore?) -> n (writes one CFrame for each piece; side, fore = how far
+-- Public: SailorPose.Pieces, .hang(who, piece) -> joint, rest place (what a dressed figure's part hangs on), .tool(joints, h, both) -> CFrame of what the hand holds, .joints(pose, h, w, side?, fore?) -> the joints of any figure (ShipHands moves players with them), .at(job, t, phase, grip?) -> pose (grip = { left, right }: where the hands of a rower or of whoever steers by a tiller are, figure space), .mix(a, b, k) -> pose, .place(who, pose, feet: CFrame, out, n, side?, fore?) -> n (writes one CFrame for each piece; side, fore = how far
 --   the deck leans under the figure, radians), .sea(pose, k, swayX, swayZ), .heed(pose, k, bow, calls) -> the same work in rough water, or with an eye on a wave, .come(t), .Round, .Off, .Wait, .hauling(t, come, work) (a line of haulers: its beat, how far before them their rope runs, where their fists are on it), .rope(who) -> x, z of the rope a hauler pulls on, .run(t, phase) -> how much of it has come down, .fist(who, side) -> the fist in the forearm's own space.
 --
 -- Hands and feet are given as places and stay there; hips, trunk and head move above them, and elbows and knees follow (that is what keeps a figure from looking like a puppet).
@@ -6395,6 +6448,50 @@ function SailorPose.heed(pose: Pose, k: number, bow: number, calls: boolean): Po
 	return out
 end
 
+-- Nobody to shoot at: a hand on the stock of the bow beside them, the weight on one leg, eyes on the water; now and then they bend and run a thumb along the string.
+function JOBS.tend(t, ph)
+	local round = 12
+	local u = (t + ph * 7) % round
+	local check = ease((u - 7.5) / 0.7) * (1 - ease((u - 10.6) / 0.7))
+	local side, breath = drift(t * 0.26, ph + 2), sin(t * 1.4 + ph * 5)
+	return {
+		R = { 0.5, 3.75, -1.2, 0 }, ER = 0.6, EL = 0.9 - 0.5 * check,
+		L = mix({ -1.3, 2.95, -0.3, 1 }, { -0.1 + 0.25 * sin(u * 2.6), 3.8, -1.75, 0 }, check),
+		hip = { 0.2 + 0.1 * side - 0.1 * check, 0.07 + 0.05 * check, 0.02, -8 }, UT = { 5 + 9 * check + breath, 3 * side, -6 },
+		HD = { -2 + 16 * check, 0, (1 - check) * (10 + 30 * glance(t, ph + 4, 3.3)) }, FL = { -0.7, 0, -0.3 }, FR = { 0.66, 0, 0.3 },
+	}
+end
+
+-- Seams want driving before they leak: on one knee, the iron in the left hand, short blows with the mallet, then a shuffle along and a look at the next one.
+function JOBS.caulk(t, ph)
+	local round = 7.5
+	local u = (t + ph * 5) % round
+	local work = ease((u - 0.3) / 0.4) * (1 - ease((u - 5) / 0.4))
+	local b = u % 0.58 / 0.58
+	local swing = b < 0.6 and ease(b / 0.6) or b < 0.8 and 1 - ((b - 0.6) / 0.2) ^ 2 or 0
+	swing *= work
+	local along = 0.12 * sin(u * 1.7)
+	return {
+		R = mix({ 0.75, 1.9, -1.15, 0 }, { 0.5, 1.15 + 1.15 * swing, -1.5 + 0.5 * swing, 0 }, work), L = { -0.35 + along, 0.75, -1.55, 0 }, ER = 0.75, EL = 0.55,
+		hip = { 0, 1.35, 0.3, 0 }, UT = { 40 - 9 * swing - 10 * (1 - work), 0, 8 - 14 * swing }, HD = { 8 - 18 * (1 - work), 0, (1 - work) * 26 * glance(t, ph + 1, 1.6) },
+		FL = { -0.68, 0, -0.75 }, FR = { 0.66, 0.1, 1.05 },
+	}
+end
+
+-- The long brush: both fists on the handle, the whole back goes into each stroke; every few strokes they straighten and ease it.
+function JOBS.scrub(t, ph)
+	local round = 9
+	local u = (t + ph * 6) % round
+	local rest = ease((u - 6.6) / 0.6) * (1 - ease((u - 8.4) / 0.6))
+	local push = (0.5 - 0.5 * cos(t * 2 * math.pi / 1.25 + ph)) * (1 - rest)
+	local slant = 0.25 * sin(t * 0.7 + ph * 3)
+	return {
+		R = { 0.62, 2.55 + 0.25 * rest, -0.75 - 0.75 * push, 0 }, L = { -0.25 + slant * 0.5, 3.35 + 0.35 * rest, -0.45 - 0.55 * push, 0 }, ER = 0.55, EL = 0.7,
+		hip = { 0.1 * slant, 0.2 - 0.12 * rest + 0.1 * push, 0.18 - 0.3 * push, -10 }, UT = { 20 + 12 * push - 20 * rest, 0, -12 + 8 * slant }, HD = { 8 - 14 * rest, 0, rest * 24 * glance(t, ph + 2, 1.5) },
+		FL = { -0.6, 0, -0.6 }, FR = { 0.72, 0, 0.5 },
+	}
+end
+
 -- Down behind the rail with the head between the shoulders, one fist on the wood, the other arm over the head. Not on a knee: this is quicker than the captain's "Brace".
 -- grip = { { which fist holds, is there a rail before them 0 or 1, water on them 0 to 1 } }
 function JOBS.duck(t, ph, grip)
@@ -6608,6 +6705,23 @@ local HANGS: { [string]: { any } } = {
 	UpperLegL = { "UpperLegL", -0.5, 2.6 }, LowerLegL = { "LowerLegL", -0.5, 1.5 }, FootL = { "FootL", -0.5, ANKLE }, UpperLegR = { "UpperLegR", 0.5, 2.6 }, LowerLegR = { "LowerLegR", 0.5, 1.5 }, FootR = { "FootR", 0.5, ANKLE },
 }
 
+-- The joint a piece of a figure hangs on, and where that joint is while the figure stands at rest: what was measured at rest keeps its place against it. Hands belong to the forearms.
+function SailorPose.hang(who: string, piece: string): (string, Vector3)
+	local side = string.match(piece, "^Hand([LR])$")
+	local hang, d = HANGS[side and "LowerArm" .. side or piece], SailorData[who]
+	return hang[1], Vector3.new(hang[2] * d.w, hang[3] * d.h, 0)
+end
+
+-- What a hand holds: in the right fist, square to the forearm with its head (+Y) before them, or in both fists, its head far below the right one.
+function SailorPose.tool(joints: { [string]: CFrame }, h: number, both: boolean): CFrame
+	local right = joints.LowerArmR * CFrame.new(0, -LOWER * h, 0)
+	if not both then
+		return right * CFrame.Angles(-math.pi / 2, 0, 0)
+	end
+	local low, high = right.Position, joints.LowerArmL * Vector3.new(0, -LOWER * h, 0)
+	return CFrame.lookAt(low, high) * CFrame.Angles(-math.pi / 2, 0, 0) -- +Y up the handle, 0 at the lower fist
+end
+
 function SailorPose.place(who: string, pose: Pose, feet: CFrame, out: { CFrame }, n: number, side: number?, fore: number?): number
 	local d = SailorData[who]
 	local joints = SailorPose.joints(pose, d.h, d.w, side, fore)
@@ -6737,8 +6851,8 @@ return CrewWatch
 table.insert(NEW, { path = 'ReplicatedStorage.Ships.ShipCrew', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: the hired hands of a ship at their work: on the halyards, at the bows, at the lookout, on a plank over the side while they mend her, all down together at "Brace".
--- Dependencies: ShipConfig, ShipDeck, ShipGunnery, Muster, SailorData, SailorPose, CrewWatch, ElysiumTheme, ElysiumUI; ReplicatedStorage.ShipMeshes.Sailors (<who>_<piece>, see README; without it plain figures stand in). Client only; decoration, never part of the rules.
--- Public: ShipCrew.places(hullId) -> { { x, y, z, yaw, post, job, who } }, .new(hullId, parent) -> crew; crew:pose(cf, brace, now, distance, mending, stage?), crew:held({ post = userId }) (the hand there steps aside), crew:shout(), crew:destroy(); ShipCrew.setQuality(level), .Apart, .phase(hullId, post), .steering(hullId) -> job; crew.sail, crew.rudder: what a hired rower goes by; crew.looms, crew.wet (0 to 1): a wave over the bow (ShipSim.looms), and water on deck.
+-- Dependencies: ShipConfig, ShipDeck, ShipGunnery, Muster, SailorData, SailorPose, ShipFigures (their bodies), CrewWatch, ElysiumTheme, ElysiumUI. Client only; decoration, never part of the rules.
+-- Public: ShipCrew.places(hullId) -> { { x, y, z, yaw, post, job, who } }, .new(hullId, parent) -> crew; crew:pose(cf, brace, now, distance, mending, stage?), crew:held({ post = userId }) (the hand there steps aside), crew:shout(), crew:fired(battery, now), crew:alarm(now) (everybody at a bow stands to it), crew:destroy(); ShipCrew.setQuality(level), .Apart, .phase(hullId, post), .steering(hullId) -> job; crew.sail, crew.rudder: what a hired rower goes by; crew.looms, crew.wet (0 to 1): a wave over the bow (ShipSim.looms), and water on deck.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -6749,12 +6863,17 @@ local ShipGunnery = require(Ships:WaitForChild("ShipGunnery")) :: any
 local Muster = require(Ships:WaitForChild("Muster")) :: any
 local SailorData = require(Ships:WaitForChild("SailorData")) :: any
 local SailorPose = require(Ships:WaitForChild("SailorPose")) :: any
+local ShipFigures = require(Ships:WaitForChild("ShipFigures")) :: any
 local CrewWatch = require(Ships:WaitForChild("CrewWatch")) :: any
 local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
 local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI")) :: any
 
 local CFG = {
 	Range = 420, -- studs from the camera within which hands are drawn
+	Near = 130, Far = 150, -- belts, shoes and tools are drawn within the first, and put away beyond the second
+	Dress = 0.5, -- seconds between two looks whether somebody's real figure has arrived
+	Alarm = 25, -- seconds the hands stay at the bows after the last shot
+	Kick = 0.45, -- seconds a stock throws whoever stands behind it
 	Slow = 160, -- beyond this they move every third frame
 	Hands = { [0] = 5, 8, 11, 16 }, -- at most, by quality
 	Down = 0.2, -- the last of them is down this many seconds after the call
@@ -6777,20 +6896,28 @@ local quality = 2
 local PHASE = 0.37 -- no two hands move alike
 
 -- Who does which work. The rest of the crew is dealt out in turn.
-local AT_POST = { sails = { "BoatAesir", "haul" }, mend = { "SeWright", "rail" }, watch = { "SeCaller", "look" }, oil = { "BayMender", "lamp" }, fore = { "Fisher", "rail" }, helm = { "Fisher", "row" } }
-local OTHERS = { "SeMender", "BoatWoman", "Fisher", "BoatAesir", "BayMender" }
-local PIECES: { string } = SailorPose.Pieces
+local AT_POST = { sails = { "BoatAesir", "haul" }, mend = { "SeWright", "caulk" }, watch = { "SeCaller", "look" }, oil = { "BayMender", "lamp" }, fore = { "Fisher", "rail" }, helm = { "Fisher", "row" } }
+local OTHERS = { "DeckOrc", "BoatWoman", "SeMender", "DeckTiefling", "Fisher", "BoatAesir", "BayMender" }
+local TOOLS: { [string]: string } = { caulk = "mallet", scrub = "brush" } -- what a kind of work has in its hands (ShipFigures.Tools)
 -- Decks too full for the general rule: where the other hands stand, { x, z, yaw, where their fists lie on her side: how far apart from the middle, up from the planks, out from the chest (studs) }.
 local SPOTS: { [string]: { { number } } } = {
-	Bulwark = { { 33.4, 32.2, -math.pi / 2 }, { -33.4, 32.2, math.pi / 2 }, { -33.4, -72.4, math.pi / 2 }, { 33.4, -72.4, -math.pi / 2 }, { -7.8, -107.4, 0 }, { 22.6, -10.4, -math.pi / 2 }, { 5, -52, 0.5 }, { -20, 92, math.pi / 2 }, { -8, 30, 0.4 }, { 24, -96, -0.4 } },
-	Deepmaw = { { -23.2, -58, math.pi / 2 }, { 23.2, -44.6, -math.pi / 2 }, { 23.2, -17, -math.pi / 2 }, { -23.2, 37.4, math.pi / 2 }, { -11.7, -88.4, 0 }, { 5, 14, math.pi }, { -5.6, -45, 0.4 }, { -15, 76, math.pi / 2 }, { 9.6, 62, 0.2 } },
-	StormCutter = { { -4.9, 15, math.pi / 2 }, { 4.6, 24, -math.pi / 2 }, { -4.6, -9, math.pi / 2 } },
+	Bulwark = { { 33.4, 32.2, -math.pi / 2 }, { -33.4, 32.2, math.pi / 2 }, { -33.4, -72.4, math.pi / 2 }, { 33.4, -72.4, -math.pi / 2 }, { -7.8, -107.4, 0 }, { 22.6, -10.4, -math.pi / 2 }, { 5, -52, 0.5 }, { -20, 92, math.pi / 2 }, { -9.5, 29.5, 0.4 }, { 24, -96, -0.4 } },
+	Deepmaw = { { -23.7, -59.5, math.pi / 2 }, { 21.7, -44.6, -0.9 }, { 23.2, -17, -math.pi / 2 }, { -23.2, 37.4, math.pi / 2 }, { -11.7, -88.4, 0 }, { 5, 14, math.pi }, { -12.5, -45, 0.9 }, { -15, 76, math.pi / 2 }, { 9.6, 62, 0.2 } },
+	StormCutter = { { -4.9, 15, math.pi / 2 }, { 4.6, 24, -math.pi / 2 }, { -4.6, -7, math.pi / 2 } },
 	Lifter = { { 18.4, 5, -math.pi / 2 }, { 8, 30, -0.4 }, { -18.2, -10, math.pi / 2 }, { -5, -24, 0.3 } },
 	Cog = { { 12.1, -8.9, -math.pi / 2, 1.1, 3.9, 1.7 }, { -11.7, -15.1, math.pi / 2, 1.1, 3.9, 1.65 }, { -7.3, 34.4, math.pi / 2, 0.9, 3.6, 1.9 } },
 }
 -- Posts of the muster whose rail is not where a rail is on most hulls: one step nearer to it, then the fists as above, then a step to the right.
 local HOLDS: { [string]: { [string]: { number } } } = {
+	WhiteOak = { fore = { -1.5 } }, -- behind her bitts
+	Jaeger = { oil = { 0, nil, nil, nil, 3 } :: any }, BellTender = { mend = { 0, nil, nil, nil, -1 } :: any },
 	Cog = { fore = { -0.5, 0.5, 3.1, 2.2 }, mend = { 0.3, 1.1, 3, 1.7, -1 } }, -- both hands on her stem; her clamp under the rail
+}
+-- Mounted bows with timber, logs or a frame behind them: how far from the keel their hand stands, and how much further aft than the bow, from the foremost bow to the last (model/clear_places.py finds them).
+local BEHIND: { [string]: { [number]: { number } } } = {
+	WhiteOak = { { 12.6, 0 }, { 10.4, 0 }, { 10.1, 0 }, { 12.6, 0 } },
+	Ironside = { { 9.2, 1.5 }, { 11.4, 0 }, { 12.9, 0 }, { 13.3, 0 }, { 12.8, 0 }, { 11.8, -3.5 } },
+	Jaeger = { [6] = { 14.45, 1 }, [7] = { 15, -1.5 } },
 }
 -- Decks with room for a line of hands on one rope: x of the rope, z of each, nearest to the mast first. They stand on either side of it in turn with their faces to the rope, so that it runs clear before every chest.
 local GANGS: { [string]: { rope: number, z: { number } } } = {
@@ -6810,11 +6937,6 @@ local function planks(hullId: string, list: { any }): { any }
 	return list
 end
 
--- The stand-in for a piece whose mesh is missing: { size, colour }.
-local PLAIN: { [string]: { any } } = {
-	LowerTorso = { Vector3.new(1.9, 0.5, 1), "Fog" }, UpperTorso = { Vector3.new(1.9, 1.6, 1), "InkSoft" }, Head = { Vector3.new(1.15, 1.2, 1.15), "Ink" },
-	UpperArm = { Vector3.new(0.9, 1.2, 0.9), "InkSoft" }, LowerArm = { Vector3.new(0.85, 1.3, 0.85), "Ink" }, UpperLeg = { Vector3.new(0.95, 1.2, 0.95), "Fog" }, LowerLeg = { Vector3.new(0.9, 1.2, 0.9), "Fog" }, Foot = { Vector3.new(1.1, 0.5, 1.25), "Ink" },
-}
 local AWAY = CFrame.new(0, -5000, 0) -- below the world: cheaper than making and destroying a figure at every change of posts
 
 -- Where they stand: one at every post but the wheel, then one behind each bow. Facing outboard.
@@ -6831,7 +6953,7 @@ function ShipCrew.places(hullId: string): { { x: number, y: number, z: number, y
 		if p.id ~= "helm" and p.id ~= "port" and p.id ~= "starboard" then
 			local h = HOLDS[hullId] and HOLDS[hullId][p.id]
 			local near, aside = h and h[1] or 0, h and h[5] or 0
-			table.insert(list, { x = p.x - math.sin(p.yaw) * near + math.cos(p.yaw) * aside, y = p.y, z = p.z - math.cos(p.yaw) * near - math.sin(p.yaw) * aside, yaw = p.yaw, post = p.id, who = AT_POST[p.id][1], job = AT_POST[p.id][2], hold = h and { h[2], h[3], h[4] } })
+			table.insert(list, { x = p.x - math.sin(p.yaw) * near + math.cos(p.yaw) * aside, y = p.y, z = p.z - math.cos(p.yaw) * near - math.sin(p.yaw) * aside, yaw = p.yaw, post = p.id, who = AT_POST[p.id][1], job = AT_POST[p.id][2], hold = h and h[2] and { h[2], h[3], h[4] } or nil })
 		end
 	end
 	local function floor(x: number, z: number): number?
@@ -6842,10 +6964,10 @@ function ShipCrew.places(hullId: string): { { x: number, y: number, z: number, y
 		end
 		return nil
 	end
-	local function add(x: number, z: number, yaw: number, hold: { number }?)
+	local function add(x: number, z: number, yaw: number, hold: { number }?, job: string?)
 		local y = floor(x, z)
 		if y then
-			table.insert(list, { x = x, y = y, z = z, yaw = yaw, post = x < 0 and "port" or "starboard", who = OTHERS[#list % #OTHERS + 1], job = "rail", hold = hold })
+			table.insert(list, { x = x, y = y, z = z, yaw = yaw, post = x < 0 and "port" or "starboard", who = OTHERS[#list % #OTHERS + 1], job = job or "rail", hold = hold })
 		end
 	end
 	if rowed then
@@ -6864,7 +6986,9 @@ function ShipCrew.places(hullId: string): { { x: number, y: number, z: number, y
 		return planks(hullId, list)
 	elseif SPOTS[hullId] then
 		for _, p in SPOTS[hullId] do
-			add(p[1], p[2], p[3], p[4] and { p[4], p[5], p[6] })
+			-- who stands square to her has a side before them; who stands at an angle has only the deck, and that wants scrubbing
+			local square = math.abs(p[3] / (math.pi / 2) - math.round(p[3] / (math.pi / 2))) < 0.01
+			add(p[1], p[2], p[3], p[4] and { p[4], p[5], p[6] }, square and "rail" or "scrub")
 		end
 		local gang = GANGS[hullId]
 		for i, z in gang and gang.z or {} do
@@ -6883,14 +7007,15 @@ function ShipCrew.places(hullId: string): { { x: number, y: number, z: number, y
 		if y then
 			table.insert(list, { x = -hull.beam * 0.22, y = y, z = mast.z - 2, yaw = 0.5, who = "SeMender", job = "haul" })
 		end
-		table.insert(list, { x = wheel.x - hull.beam * 0.22, y = wheel.y, z = wheel.z - 3, yaw = 0.2, who = "BoatCaptain", job = "officer" })
+		table.insert(list, { x = wheel.x - math.min(hull.beam * 0.22, 7.2), y = wheel.y, z = wheel.z - 3, yaw = 0.2, who = "BoatCaptain", job = "officer" })
 	end
 	local port, starboard = ShipGunnery.mounts(hullId, "port"), ShipGunnery.mounts(hullId, "starboard")
 	for i = 1, #port do
 		-- port and starboard in turn, so a small crew still stands on both sides
 		local s, p = starboard[i], port[#port + 1 - i]
-		add(s.x * 0.68, s.z, -math.pi / 2)
-		add(p.x * 0.68, p.z, math.pi / 2)
+		local a, b = BEHIND[hullId] and BEHIND[hullId][i], BEHIND[hullId] and BEHIND[hullId][#port + 1 - i]
+		add(a and a[1] or s.x * 0.68, s.z + (a and a[2] or 0), -math.pi / 2, nil, "bow")
+		add(b and -b[1] or p.x * 0.68, p.z + (b and b[2] or 0), math.pi / 2, nil, "bow")
 	end
 	if #port == 0 then
 		for i = 1, math.min(hull.crew.max, 6) do
@@ -6964,6 +7089,20 @@ function ShipCrew.stumble(self: any, i: number, pose: any, now: number, phase: n
 	return SailorPose.mix(pose, SailorPose.at(falls and "slide" or "catch", now, phase, { { towards }, rope, { meet.X / d.w, meet.Y / d.h, meet.Z / d.h } }), k)
 end
 
+-- At a mounted bow: a hand on the stock while it is quiet, the cheek on it while there is somebody to shoot at, and the throw of it when it looses.
+function ShipCrew.atBow(self: any, battery: string?, now: number, phase: number, ready: number): any
+	local pose = SailorPose.at("tend", now, phase)
+	if ready <= 0 then
+		return pose
+	end
+	local aim = SailorPose.at("aim", now, phase)
+	local since = now - (self.shots[battery or ""] or -10) - phase * 0.618 % 1 * 0.12
+	if since > 0 and since < CFG.Kick then
+		aim = SailorPose.mix(aim, SailorPose.at("kick", now, phase), since < 0.06 and since / 0.06 or 1 - (since - 0.06) / (CFG.Kick - 0.06))
+	end
+	return ready >= 1 and aim or SailorPose.mix(pose, aim, ready)
+end
+
 -- The same work in rough water and under a breaking sea: wide feet or a fist on the rail, a look at the wave, down, and the water shaken off.
 function ShipCrew.weather(self: any, i: number, pose: any, job: string, yaw: number, now: number, phase: number): any
 	local watch = self.watch
@@ -6999,9 +7138,10 @@ end
 function ShipCrew.new(hullId: string, parent: Instance): any
 	local places = ShipCrew.places(hullId)
 	local self = setmetatable({
-		hull = hullId, places = places, parent = parent, parts = {}, frames = {}, hands = 0, brace = false, called = -10, folder = Instance.new("Folder"), away = {}, holds = {},
+		hull = hullId, places = places, parent = parent, parts = {}, frames = {}, trims = {}, trimFrames = {}, figures = {} :: { any }, near = false, hands = 0, brace = false, called = -10, folder = Instance.new("Folder"), away = {}, holds = {},
 		rig = {}, rigged = false, lines = {} :: { any }, ropes = {}, ropeFrames = {}, frame = 0, was = nil :: CFrame?, sail = 0, rudder = 0, peril = 0, hole = 0,
 		looms = 0, wet = 0, watch = CrewWatch.new(#places), order = nil :: number?, rounds = 0, ran = 0, pull = 0, coil = 0, hauled = -99, gang = {} :: { number }, beatAt = 0, set = nil :: number?, fall = nil :: any,
+		alarmed = -1e9, ready = 0, shots = {} :: { [string]: number }, dressAt = 0,
 	}, ShipCrew)
 	self.folder.Name = "Crew"
 	for i, at in places do
@@ -7016,35 +7156,120 @@ local function still(p: BasePart)
 	p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery = true, false, false, false
 end
 
-local function piece(who: string, name: string): BasePart
-	local meshes = ReplicatedStorage:FindFirstChild("ShipMeshes")
-	local sailors = meshes and meshes:FindFirstChild("Sailors")
-	local mesh = sailors and sailors:FindFirstChild(who .. "_" .. name) :: BasePart?
-	if mesh then
-		return mesh:Clone()
+local function grow(self: any)
+	local i = self.hands + 1
+	local at = self.places[i]
+	local f = ShipFigures.make(at.who, "Hand" .. i, TOOLS[at.job])
+	f.first, f.firstTrim = #self.parts, #self.trims
+	f.limbs, f.extras = #f.parts, #f.trims + (f.tool and 1 or 0)
+	table.move(f.parts, 1, #f.parts, #self.parts + 1, self.parts)
+	table.move(f.trims, 1, #f.trims, #self.trims + 1, self.trims)
+	if f.tool then
+		table.insert(self.trims, f.tool.part)
 	end
-	local plain = PLAIN[name] or PLAIN[string.sub(name, 1, -2)]
-	local d, p = SailorData[who], Instance.new("Part")
-	p.Size, p.Color = Vector3.new(plain[1].X * d.w, plain[1].Y * d.h, plain[1].Z), Theme.Color[plain[2]]
-	p.Material, p.TopSurface, p.BottomSurface = Enum.Material.Fabric, Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
-	return p
+	for n = f.first + 1, #self.parts do
+		self.frames[n] = AWAY
+	end
+	for n = f.firstTrim + 1, #self.trims do
+		self.trimFrames[n] = AWAY
+	end
+	f.model.Parent = self.folder
+	f.trim.Parent = self.near and self.folder or nil
+	self.figures[i] = f
+	self.hands = i
 end
 
-local function fill(self: any, hands: number)
-	for i = self.hands + 1, hands do
-		for _, name in PIECES do
-			local p = piece(self.places[i].who, name)
-			p.Name = "Hand" .. i
-			still(p)
-			p.Parent = self.folder
-			table.insert(self.parts, p)
+local function shrink(self: any, hands: number)
+	for i = self.hands, hands + 1, -1 do
+		local f = self.figures[i]
+		f.model:Destroy()
+		f.trim:Destroy()
+		for n = #self.parts, f.first + 1, -1 do
+			self.parts[n], self.frames[n] = nil, nil
+		end
+		for n = #self.trims, f.firstTrim + 1, -1 do
+			self.trims[n], self.trimFrames[n] = nil, nil
+		end
+		self.figures[i] = nil
+	end
+	self.hands = math.min(self.hands, hands)
+end
+
+-- One more figure a frame at most, so that a ship coming into sight costs no stutter; and a plain one makes room as soon as the real one has arrived.
+local function muster(self: any, now: number): boolean
+	local hands = math.min(#self.places, CFG.Hands[quality])
+	if self.hands > hands then
+		shrink(self, hands)
+	elseif self.hands < hands then
+		grow(self)
+		return true
+	elseif now > self.dressAt then
+		self.dressAt = now + CFG.Dress
+		for i, f in self.figures do
+			if f.plain and ShipFigures.dressed(self.places[i].who) then
+				shrink(self, i - 1)
+				grow(self)
+				return true
+			end
 		end
 	end
-	for i = #self.parts, hands * #PIECES + 1, -1 do
-		self.parts[i]:Destroy()
-		self.parts[i], self.frames[i] = nil, nil
+	return false
+end
+
+-- Where a figure's parts are, its joints being where they are.
+local function put(self: any, f: any, feet: CFrame, joints: { [string]: CFrame }, h: number, still: boolean)
+	local frames, trims = self.frames, self.trimFrames
+	for n, joint in f.joints do
+		frames[f.first + n] = feet * joints[joint] * f.rests[n]
 	end
-	self.hands = hands
+	if not self.near then
+		return
+	end
+	for n, joint in f.trimJoints do
+		trims[f.firstTrim + n] = feet * joints[joint] * f.trimRests[n]
+	end
+	if f.tool then
+		trims[f.firstTrim + f.extras] = still and AWAY or feet * SailorPose.tool(joints, h, f.tool.both) * f.tool.at
+	end
+end
+
+local function carry(self: any, f: any, by: CFrame?)
+	for n = f.first + 1, f.first + f.limbs do
+		self.frames[n] = by and by * self.frames[n] or AWAY
+	end
+	for n = f.firstTrim + 1, self.near and f.firstTrim + f.extras or 0 do
+		self.trimFrames[n] = by and by * self.trimFrames[n] or AWAY
+	end
+end
+
+local function move(self: any)
+	if #self.parts > 0 then
+		workspace:BulkMoveTo(self.parts, self.frames, Enum.BulkMoveMode.FireCFrameChanged)
+	end
+	if self.near and #self.trims > 0 then
+		workspace:BulkMoveTo(self.trims, self.trimFrames, Enum.BulkMoveMode.FireCFrameChanged)
+	end
+end
+
+-- Belts, shoes and tools come and go together, at two distances so that they never flicker at the edge.
+local function trim(self: any, distance: number)
+	local near = distance < (self.near and CFG.Far or CFG.Near)
+	if near ~= self.near then
+		self.near = near
+		for _, f in self.figures do
+			f.trim.Parent = near and self.folder or nil
+		end
+	end
+	return near
+end
+
+-- Somebody shoots, or is shot at: whoever has a bow stands to it.
+function ShipCrew.alarm(self: any, now: number)
+	self.alarmed = now
+end
+
+function ShipCrew.fired(self: any, battery: string, now: number)
+	self.alarmed, self.shots[battery] = now, now
 end
 
 -- The plank they stand on to nail boards over a hole, two ropes at each end and a lantern on one of them.
@@ -7354,14 +7579,14 @@ function ShipCrew.pose(self: any, cf: CFrame, brace: boolean, now: number, dista
 		return
 	end
 	self.frame += 1
-	if distance > CFG.Slow and self.frame % 3 ~= 0 and self.folder.Parent == self.parent and #self.frames == #self.parts and self.was then
+	if distance > CFG.Slow and self.frame % 3 ~= 0 and self.folder.Parent == self.parent and self.was and self.hands > 0 then
 		-- too far to see a hand move: they keep their attitude and only ride the ship
 		local by = cf * self.was:Inverse()
 		for i, f in self.frames do
 			self.frames[i] = by * f
 		end
 		self.was = cf
-		workspace:BulkMoveTo(self.parts, self.frames, Enum.BulkMoveMode.FireCFrameChanged)
+		move(self)
 		if stage and self.rigged then
 			rig(self, cf, stage)
 		end
@@ -7369,12 +7594,14 @@ function ShipCrew.pose(self: any, cf: CFrame, brace: boolean, now: number, dista
 		fall(self, cf)
 		return
 	end
-	local by = self.was and #self.frames == #self.parts and cf * self.was:Inverse() -- how the ship moved since the last frame
+	local by = self.was and cf * self.was:Inverse() -- how the ship moved since the last frame
 	self.was = cf
-	local hands = math.min(#self.places, CFG.Hands[quality])
-	if hands ~= self.hands then
-		fill(self, hands)
+	local wasNear = self.near
+	if trim(self, distance) ~= wasNear then
+		by = nil -- what was put away has to be found its place again
 	end
+	local new = muster(self, now) and self.hands or 0 -- whoever has just come has no place from the last frame
+	local hands = self.hands
 	if self.folder.Parent ~= self.parent then
 		self.folder.Parent = self.parent
 	end
@@ -7394,16 +7621,16 @@ function ShipCrew.pose(self: any, cf: CFrame, brace: boolean, now: number, dista
 	halyards(self, cf, now)
 	fall(self, cf)
 	local since = now - self.called
-	local frames, n = self.frames, 0
+	self.ready = math.clamp(self.ready + (now - self.alarmed < CFG.Alarm and 2 or -0.7) * math.clamp(now - before, 0, 0.1), 0, 1)
+	local ready = self.ready * self.ready * (3 - 2 * self.ready)
 	-- two at the planks: the carpenter's hand (or a player) and the first of those who only wait at a bow
 	local free = nil :: number?
 	for i = 1, hands do
 		local at = self.places[i]
+		local figure = self.figures[i]
 		if self.away[i] then
-			for _ in PIECES do
-				n += 1
-				frames[n] = AWAY
-			end
+			carry(self, figure, nil)
+			figure.gone = true
 			continue
 		end
 		local second = mending and not free and (at.post == "port" or at.post == "starboard")
@@ -7411,11 +7638,8 @@ function ShipCrew.pose(self: any, cf: CFrame, brace: boolean, now: number, dista
 			free = i
 		end
 		-- half of them move their limbs each frame, the other half ride along: thirty poses a second, the deck at full rate
-		if by and (self.frame + i) % 2 == 0 then
-			for _ in PIECES do
-				n += 1
-				frames[n] = by * frames[n]
-			end
+		if by and i ~= new and not figure.gone and (self.frame + i) % 2 == 0 then
+			carry(self, figure, by)
 			continue
 		end
 		local late = (i * 0.618 % 1) * CFG.Down * 0.4
@@ -7445,7 +7669,7 @@ function ShipCrew.pose(self: any, cf: CFrame, brace: boolean, now: number, dista
 		if job == "rail" and at.hold then
 			grip = { {}, ShipCrew.wood(at) }
 		end
-		local pose = SailorPose.at(job, job == "heave" and self.pull > 0 and self.beatAt or now, phase, grip)
+		local pose = job == "bow" and ShipCrew.atBow(self, at.post, now, phase, ready) or SailorPose.at(job, job == "heave" and self.pull > 0 and self.beatAt or now, phase, grip)
 		if job ~= "row" and job ~= "tiller" and job ~= "helm" and not (mending and (at.post == "mend" or second)) then
 			pose = ShipCrew.weather(self, i, pose, job, yaw, now, phase)
 		end
@@ -7459,11 +7683,12 @@ function ShipCrew.pose(self: any, cf: CFrame, brace: boolean, now: number, dista
 		-- the soles stay on the planks, the body above them stays upright against the lean of the deck
 		local feet = cf * CFrame.new(x, y, z) * CFrame.Angles(0, yaw, 0)
 		local lean = feet:VectorToObjectSpace(Vector3.yAxis) * (1 - 0.7 * k)
-		n = SailorPose.place(at.who, pose, feet, frames, n, lean.X, lean.Z)
+		-- a brush wants two hands: whoever needs one of them for something else has laid it down
+		local busy = figure.tool and figure.tool.both and (k > 0.05 or afraid > 0.05 or watch.rough > 0.5 or watch.hands[i].duck > 0.05 or watch.hands[i].soaked > 0.05)
+		figure.gone = false
+		put(self, figure, feet, SailorPose.joints(pose, d.h, d.w, lean.X, lean.Z), d.h, busy)
 	end
-	if n > 0 then
-		workspace:BulkMoveTo(self.parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
-	end
+	move(self)
 end
 
 -- Posts that players hold. One hired figure makes room at each: the nearest to the post.
@@ -7490,7 +7715,7 @@ function ShipCrew.shout(self: any)
 	local on = nil
 	for i = 1, self.hands do
 		if not self.away[i] then
-			on = self.parts[(i - 1) * #PIECES + 2]
+			on = self.parts[self.figures[i].first + 1]
 			break
 		end
 	end
@@ -7527,6 +7752,10 @@ function ShipCrew.destroy(self: any)
 		end
 	end
 	table.clear(self.lines)
+	for _, f in self.figures do
+		f.trim:Destroy() -- put aside, it has no parent
+	end
+	table.clear(self.figures)
 	for _, p in self.fall and self.fall.parts or {} do
 		p:Destroy()
 	end
@@ -7744,7 +7973,7 @@ local ShipDeck = require(Ships:WaitForChild("ShipDeck")) :: any
 local ShipWhirl = require(Ships:WaitForChild("ShipWhirl")) :: any
 local ObjectPool = require(ReplicatedStorage:WaitForChild("ObjectPool")) :: any
 local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
-local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
+local Sea = require(ReplicatedStorage:WaitForChild("HarbourSea")) :: any
 
 local CFG = {
 	BoltRange = 1500, -- studs from the camera within which bolts are drawn
@@ -7895,6 +8124,18 @@ local function standIn(hullId: string): Model
 	board("Rail", dark, last.x0, last.x1, last.y, last.y + STAND.Rail, last.z1, last.z1 + 0.6, false)
 	board("Foredeck", wood, first.x0, first.x1, first.y - 0.8, first.y, nose.min.z, first.z0, false)
 	board("Afterdeck", wood, last.x0, last.x1, last.y - 0.8, last.y, last.z1, tail.max.z, false)
+	-- [ElysiumThieves] the post of her stern lantern, and the lantern
+	local lamp, post = ShipConfig.Lamps[hullId].stern, ShipConfig.LampPosts[hullId] or { { 0, -4.6 }, { 0, -0.9 } }
+	for i = 2, #post do
+		local a, b = Vector3.new(lamp.x, lamp.y + post[i - 1][2], lamp.z + post[i - 1][1]), Vector3.new(lamp.x, lamp.y + post[i][2], lamp.z + post[i][1])
+		local beam = plain(Vector3.new(0.8, 0.8, (b - a).Magnitude + 0.5), dark, "LampPost")
+		beam.Material, beam.CFrame, beam.Parent = Enum.Material.Wood, CFrame.lookAt((a + b) / 2, b, Vector3.xAxis), m
+	end
+	local iron, hook = Color3.fromHex(ShipConfig.Nails), post[#post][2]
+	board("LampHook", iron, lamp.x - 0.1, lamp.x + 0.1, math.min(lamp.y + 0.9, lamp.y + hook), math.max(lamp.y + 0.9, lamp.y + hook), lamp.z - 0.1, lamp.z + 0.1, false)
+	board("LampCap", iron, lamp.x - 0.8, lamp.x + 0.8, lamp.y + 0.8, lamp.y + 1.1, lamp.z - 0.8, lamp.z + 0.8, false)
+	board("LampFoot", iron, lamp.x - 0.7, lamp.x + 0.7, lamp.y - 1.1, lamp.y - 0.8, lamp.z - 0.7, lamp.z + 0.7, false)
+	board("Lamp", Color3.fromHex(ShipConfig.LampCast), lamp.x - 0.55, lamp.x + 0.55, lamp.y - 0.8, lamp.y + 0.8, lamp.z - 0.55, lamp.z + 0.55, false)
 	-- the wheel, if that is what she has, and a block where each great bow of the broadside stands
 	local w = ShipDeck.wheel(hullId)
 	if not hull.oarlock and not hull.tiller then
@@ -8705,7 +8946,7 @@ local ShipLine = require(Ships:WaitForChild("ShipLine")) :: any
 local ShipCrew = require(Ships:WaitForChild("ShipCrew")) :: any
 local ShipHands = require(Ships:WaitForChild("ShipHands")) :: any
 local ShipStation = require(Ships:WaitForChild("ShipStation")) :: any
-local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
+local Sea = require(ReplicatedStorage:WaitForChild("HarbourSea")) :: any
 local SeaConfig = require(ReplicatedStorage:WaitForChild("SeaConfig")) :: any
 local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI")) :: any
 
@@ -8731,7 +8972,7 @@ ShipClient.company = nil :: any -- CompanyClient, set by ShipBoot
 ShipClient.signing = nil :: any -- MusterClient.signing and .changed, set by ShipBoot
 ShipClient.changed = nil :: any
 
-local sea = ShipWhirl.over({ height = Sea.height, ground = Sea.bed, current = Sea.current }, Sea.whirl)
+local sea = ShipWhirl.over({ height = Sea.height, ground = Sea.bed, current = Sea.current, keep = Sea.keep }, Sea.whirl)
 local windNow = { x = 0, z = -1, strength = 1 }
 local ships: { [number]: any } = {}
 local pin: { x: number, y: number, z: number, yaw: number, over: boolean?, release: boolean? }? = nil -- where my work holds me, in ship space (feet)
@@ -9256,9 +9497,12 @@ local function steer(now: number, dt: number)
 		end
 	end
 	local busy = reading()
-	if busy ~= bookOpen then
-		bookOpen = busy
-		UserInputService.MouseBehavior = busy and Enum.MouseBehavior.Default or Enum.MouseBehavior.LockCenter
+	bookOpen = busy
+	-- a menu lets go of the mouse; afterwards it looks round again
+	local free = busy or Players.LocalPlayer:GetAttribute("MenuOpen") == true
+	local held = if free then Enum.MouseBehavior.Default else Enum.MouseBehavior.LockCenter
+	if UserInputService.MouseBehavior ~= held then
+		UserInputService.MouseBehavior = held
 	end
 	local delta = busy and Vector2.zero or ShipClient.lookDelta()
 	if busy then
@@ -9362,6 +9606,7 @@ function on.fired(id: number, b: string, yaw: number, pitch: number, seed: numbe
 	ShipSim.unpack(s, packed)
 	ShipView.volley(ShipGunnery.volley(s, b, yaw, pitch, seed, weapon))
 	ShipHands.fired(id, b, workspace:GetServerTimeNow())
+	ship.crew:fired(b, workspace:GetServerTimeNow())
 	if id == mine then
 		ready[b] = s.t + (reload or ShipConfig.weapon(weapon).reload) -- her crew and her parts set the pace
 	end
@@ -9377,6 +9622,7 @@ function on.hit(id: number, _section: string, x: number, y: number, z: number, t
 			ShipFire.seat(id, x, y, z)
 		end
 		local now = workspace:GetServerTimeNow()
+		ship.crew:alarm(now)
 		if id == mine and from then
 			ShipCamera.fight(cam, now, from)
 			ShipCamera.struck(cam, now, x, taken / 60)
@@ -9805,7 +10051,7 @@ local PLACES: { [string]: { { any } } } = {
 	Ironside = { { "helm", 0, 49.1, 0 }, { "sails", 4, 14.6, 0 }, { "port", -13.6, -7.8, math.pi / 2 }, { "starboard", 13.6, -7.8, -math.pi / 2 }, { "fore", 0, -61, 0 }, { "oil", 3.4, 72.6, math.pi }, { "mend", -8.6, 24, math.pi / 2 }, { "watch", -6.6, 42.4, 0.3 } },
 	Jaeger = { { "helm", 0, 49.3, 0 }, { "sails", 4.4, 5.4, 0 }, { "port", -16, 3.4, math.pi / 2 }, { "starboard", 16, 14.6, -math.pi / 2 }, { "fore", 0, -59, 0 }, { "oil", 12.8, 70, math.pi }, { "mend", -9.4, 20, math.pi / 2 }, { "watch", 6, -52, -0.5 } },
 	Bulwark = { { "helm", 0, 55.9, 0 }, { "sails", 7.6, 13.4, 0 }, { "port", -33.5, -19.8, math.pi / 2 }, { "starboard", 33.5, -19.8, -math.pi / 2 }, { "fore", 7.8, -107.4, 0 }, { "oil", 33.4, 128, math.pi }, { "mend", -21, -7, math.pi / 2 }, { "watch", 33.4, -50, -0.6 } },
-	Deepmaw = { { "helm", 0, 63.9, 0 }, { "sails", 5.6, -51.6, 0 }, { "port", -23.2, -17, math.pi / 2 }, { "starboard", 23.2, 37.4, -math.pi / 2 }, { "fore", 11.7, -88.4, 0 }, { "oil", 10, 130, math.pi }, { "mend", -15.4, -11.6, math.pi / 2 }, { "watch", -10, -83.6, 0.5 } },
+	Deepmaw = { { "helm", 0, 63.9, 0 }, { "sails", 5.6, -52.6, 0 }, { "port", -23.2, -17, math.pi / 2 }, { "starboard", 23.2, 37.4, -math.pi / 2 }, { "fore", 11.7, -88.4, 0 }, { "oil", 10, 130, math.pi }, { "mend", -15.4, -11.6, math.pi / 2 }, { "watch", -10, -83.6, 0.5 } },
 }
 
 local function floorAt(hullId: string, x: number, z: number): number
@@ -10298,12 +10544,12 @@ Data.Harbours = {
 	},
 	stormwall = {
 		name = "StormWall", line = "Granite, green copper and weather. They read the sky for a fee and never look up to do it.", at = "stormwall.harbour", x = -17223, z = -4866,
-		hulls = { "Skiff", "Coaster", "BellTender", "StormCutter", "Bulwark" }, levels = 3, repair = 1, bone = false, funeral = false, hand = 7,
+		hulls = { "Skiff", "Coaster", "BellTender", "StormCutter" }, levels = 3, repair = 1, bone = false, funeral = false, hand = 7,
 		prices = { stores = 4, oil = 11, timber = 6, canvas = 3 },
 	},
 	sirens_end = {
-		name = "Siren's End", line = "Piers on the thigh-bones of leviathans. Loud at every hour, loudest for the dead.", at = "sirens_end.quay", x = 4390, z = -2950,
-		hulls = { "Skiff", "Coaster", "BellTender", "Jaeger", "Deepmaw" }, levels = 5, repair = 0.9, bone = true, funeral = true, hand = 9,
+		name = "Siren's End", line = "Piers on the thigh-bones of leviathans. Loud at every hour, loudest for the dead.", at = "sirens_end.quay", x = 5060, z = -3400,
+		hulls = { "Skiff", "Coaster", "BellTender", "Jaeger" }, levels = 5, repair = 0.9, bone = true, funeral = true, hand = 9,
 		prices = { stores = 5, oil = 6, timber = 6, canvas = 5 },
 	},
 } :: { [string]: Harbour }
@@ -11416,7 +11662,7 @@ local ShipGunnery = require(Ships:WaitForChild("ShipGunnery")) :: any
 local ShipSim = require(Ships:WaitForChild("ShipSim")) :: any
 local ShipView = require(Ships:WaitForChild("ShipView")) :: any
 local ShipCrew = require(Ships:WaitForChild("ShipCrew")) :: any
-local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
+local Sea = require(ReplicatedStorage:WaitForChild("HarbourSea")) :: any
 local Items = (require(ReplicatedStorage:WaitForChild("ItemData")) :: any).Items
 local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI")) :: any
 
@@ -11842,7 +12088,8 @@ local function aimCamera(ship: any, dt: number)
 		return
 	end
 	local busy = client.reading()
-	UserInputService.MouseBehavior = busy and Enum.MouseBehavior.Default or Enum.MouseBehavior.LockCenter
+	local free = busy or Players.LocalPlayer:GetAttribute("MenuOpen") == true
+	UserInputService.MouseBehavior = free and Enum.MouseBehavior.Default or Enum.MouseBehavior.LockCenter
 	if not busy then
 		local d = client.lookDelta()
 		local lx, ly = 0, 0
@@ -13184,7 +13431,7 @@ local ShipCaptain = require(Ships:WaitForChild("ShipCaptain")) :: any
 local ShipDamage = require(Ships:WaitForChild("ShipDamage")) :: any
 local ShipDeck = require(Ships:WaitForChild("ShipDeck")) :: any
 local ShipWhirl = require(Ships:WaitForChild("ShipWhirl")) :: any
-local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
+local Sea = require(ReplicatedStorage:WaitForChild("HarbourSea")) :: any
 local SeaConfig = require(ReplicatedStorage:WaitForChild("SeaConfig")) :: any
 
 local Net = ShipConfig.Net
@@ -13205,7 +13452,7 @@ ShipService.muster = {} :: { [string]: (...any) -> ...any }
 -- The place a whirlpool leads to puts `taken` in here. While it is empty the ship is lost and the sea gives the crew back.
 ShipService.whirl = {} :: { [string]: (...any) -> any }
 
-local sea = ShipWhirl.over({ height = Sea.height, ground = Sea.bed, current = Sea.current }, Sea.whirl)
+local sea = ShipWhirl.over({ height = Sea.height, ground = Sea.bed, current = Sea.current, keep = Sea.keep }, Sea.whirl)
 local windNow = { x = 0, z = -1, strength = 1 }
 local world: any
 local remotes: { [string]: any } = {}
@@ -13881,7 +14128,20 @@ end
 
 local function setSail(player: Player, root: BasePart, id: string): any
 	local hull, t = ShipConfig.hull(id), workspace:GetServerTimeNow()
-	local run, x, z, yaw = openWater(root.Position.X, root.Position.Z, hull, t)
+	local run, x, z, yaw = nil :: number?, 0, 0, 0
+	if Sea.inside and Sea.inside(root.Position.X, root.Position.Z) and root.Position.Y > 60 then
+		-- in Vessina's harbour: the first free berth there
+		for _, b in Sea.berths do
+			local bx, bz = Sea.Data.ox + b[1], Sea.Data.oz + b[2]
+			if #world:near(bx, bz, hull.length * 0.75) == 0 then
+				run, x, z, yaw = 1, bx, bz, b[3]
+				break
+			end
+		end
+	end
+	if not run then
+		run, x, z, yaw = openWater(root.Position.X, root.Position.Z, hull, t)
+	end
 	if not run then
 		run, x, z, yaw = openWater(SAIL.Home.x, SAIL.Home.z, hull, t)
 	end
@@ -14066,7 +14326,7 @@ local Muster = require(Ships:WaitForChild("Muster")) :: any
 local ShipConfig = require(Ships:WaitForChild("ShipConfig")) :: any
 local ShipDeck = require(Ships:WaitForChild("ShipDeck")) :: any
 local Data = require(Ships:WaitForChild("CompanyData")) :: any
-local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
+local Sea = require(ReplicatedStorage:WaitForChild("HarbourSea")) :: any
 local ShipService = require(ServerScriptService:WaitForChild("ShipService")) :: any
 
 local R = Muster.Rules
@@ -14823,7 +15083,7 @@ local Data = require(Ships:WaitForChild("CompanyData")) :: any
 local ShipConfig = require(Ships:WaitForChild("ShipConfig")) :: any
 local ShipService = require(ServerScriptService:WaitForChild("ShipService")) :: any
 local MusterService = require(ServerScriptService:WaitForChild("MusterService")) :: any
-local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
+local Sea = require(ReplicatedStorage:WaitForChild("HarbourSea")) :: any
 
 local R = Data.Rules
 local ASKS = 6 -- requests a second, per player
@@ -15737,15 +15997,216 @@ end
 
 return Service
 ]=] })
+table.insert(NEW, { path = 'ServerScriptService.ShipSailors', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: who the hired hands are and what they wear: ten people in the game's own bodies, hair and clothes, built once on the server like every other person of the world and laid out for all clients to copy.
+-- Dependencies: NpcService.figure (bodies, clothes, hair), SailorData, SailorPose (who hangs on which joint). No uploads: every sheet and mesh named here is in the place already; one that is not is left off.
+-- Public: ShipSailors.start() (yields; once), .People -> { [who] = { race, look, outfit, own } }. Result: ReplicatedStorage.ShipSailors[who], a Model whose parts carry Joint, Rest and Trim (ShipFigures reads them).
+
+local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
+
+local Ships = ReplicatedStorage:WaitForChild("Ships")
+local SailorPose = require(Ships:WaitForChild("SailorPose")) :: any
+
+local CFG = {
+	Folder = "ShipSailors",
+	After = 12, -- seconds after the start: the towns are built first
+	Apart = 0.5, -- seconds between two of them
+	Tries = 20, -- times NpcService is asked whether it is ready, five seconds apart
+	Outfit = "wayfarer", -- shirt and trousers without belt or boots: the drawn clothes below take their place
+}
+
+local function hex(s: string): Color3
+	return Color3.fromHex(s)
+end
+
+local SHOES = { { model = "NpcShoe", part = "LeftFoot" }, { model = "NpcShoe", part = "RightFoot" } }
+local function with(...: any): { any }
+	local all = table.clone(SHOES)
+	for _, piece in { ... } do
+		table.insert(all, piece)
+	end
+	return all
+end
+
+local ShipSailors = {}
+
+-- Each has one thing you know them by across a deck; nobody wears the sign of a town's family or of a person with a name.
+ShipSailors.People = {
+	SeWright = { race = "Dwarf", look = { face = "Keen", skin = 3, brow = 2, hair = "SlickBack", hairDye = 10, beard = "OnePlait", beardDye = 10 }, -- the carpenter
+		own = { drawn = { shirt = "ShipwrightRig", legs = "LeatherBreeches", legsDye = hex("a08c74") }, gear = with({ model = "NpcPaverBelt", part = "LowerTorso" }) } },
+	SeCaller = { race = "Human", look = { face = "Weary", skin = 3, brow = 5, hair = "SidePart", hairDye = 10, beard = "Full", beardDye = 10 }, -- the lookout, in an oilskin of the Stormwall
+		own = { drawn = { shirt = "StormwallOilskin", legs = "ClothTrousers", legsDye = hex("5a5348") }, gear = with({ model = "NpcAuSweepCap", part = "Head" }) } },
+	SeMender = { race = "Human", look = { face = "Gentle", skin = 5, brow = 5, hair = "Balding", hairDye = 12, beard = "Boxed", beardDye = 12 },
+		own = { drawn = { shirt = "TownLinenShirt", shirtDye = hex("c9b993"), legs = "DeckSlops" }, gear = with() } },
+	BoatAesir = { race = "Aesir", look = { face = "Steady", skin = 1, brow = 2, hair = "LowTied", hairDye = 8, beard = "Full", beardDye = 8 }, -- the one on the halyards
+		own = { drawn = { shirt = "DeckhandStripes", legs = "ClothTrousers", legsDye = hex("5a5348") }, gear = with({ model = "NpcFisherCap", part = "Head" }) } },
+	BoatWoman = { race = "Human", look = { body = "Female", face = "Bright", skin = 6, brow = 1, hair = "SlickBack", hairDye = 2 },
+		own = { drawn = { shirt = "TownWoolShirt", shirtDye = hex("4e6a78"), legs = "ClothTrousers", legsDye = hex("6e6252") }, gear = with({ model = "NpcFisherBelt", part = "LowerTorso", apron = true }) } },
+	BoatCaptain = { race = "Human", look = { body = "Female", face = "Stern", skin = 2, brow = 3, hair = "LowTied", hairDye = 3 }, -- the mate beside the wheel
+		own = { drawn = { shirt = "CaptainsCoat", legs = "LeatherBreeches", legsDye = hex("6a5848") }, gear = with() } },
+	BayMender = { race = "Human", look = { body = "Female", face = "Keen", skin = 4, brow = 3, hair = "LowBun", hairDye = 3 }, -- the one with the lamp
+		own = { drawn = { shirt = "TownLinenShirt", shirtDye = hex("9fb0a8"), legs = "DeckSlops" }, gear = with({ model = "NpcSefaScarf", part = "Head" }) } },
+	Fisher = { race = "Human", look = { face = "Steady", skin = 5, brow = 1, hair = "Crew", hairDye = 2, beard = "Boxed", beardDye = 2 },
+		own = { drawn = { shirt = "JumperShirt", legs = "JumperLegs" }, gear = with({ model = "NpcFisherBelt", part = "LowerTorso", apron = true }) } },
+	DeckOrc = { race = "Orc", look = { face = "Proud", skin = 2, brow = 1, hair = "NapeTail", hairDye = 2 },
+		own = { drawn = { shirt = "LinenShirt", shirtDye = hex("c8b48c"), legs = "SmockLegs", legsDye = hex("d8ccb4") }, gear = with({ model = "NpcPaverBelt", part = "LowerTorso" }) } },
+	DeckTiefling = { race = "Tiefling", look = { body = "Female", face = "Sly", skin = 3, brow = 2, hair = "Pixie", hairDye = 5 },
+		own = { drawn = { shirt = "NoNameWaistcoat", legs = "DeckSlops", legsDye = hex("a89a84") }, gear = with() } },
+} :: { [string]: any }
+
+-- Which piece of SailorPose a limb of the game's body is.
+local LIMBS: { [string]: string } = { LowerTorso = "LowerTorso", UpperTorso = "UpperTorso", Head = "Head" }
+for side, k in { Left = "L", Right = "R" } do
+	for _, limb in { "UpperArm", "LowerArm", "Hand", "UpperLeg", "LowerLeg", "Foot" } do
+		LIMBS[side .. limb] = limb .. k
+	end
+end
+
+-- From a part that is fastened to the body, the limb that carries it.
+local function carriers(rig: Model): { [BasePart]: string }
+	local next: { [BasePart]: { BasePart } } = {}
+	local function join(a: Instance?, b: Instance?)
+		if a and b and a:IsA("BasePart") and b:IsA("BasePart") then
+			next[a], next[b] = next[a] or {}, next[b] or {}
+			table.insert(next[a], b)
+			table.insert(next[b], a)
+		end
+	end
+	local carried: { [BasePart]: string } = {}
+	local open: { BasePart } = {}
+	for _, d in rig:GetDescendants() do
+		if d:IsA("WeldConstraint") or d:IsA("JointInstance") then
+			join((d :: any).Part0, (d :: any).Part1)
+		elseif d:IsA("RigidConstraint") or d:IsA("AnimationConstraint") then
+			local a, b = (d :: any).Attachment0, (d :: any).Attachment1
+			join(a and a.Parent, b and b.Parent)
+		elseif d:IsA("BasePart") and d.Parent == rig and LIMBS[d.Name] then
+			carried[d] = LIMBS[d.Name]
+			table.insert(open, d)
+		end
+	end
+	while #open > 0 do
+		local part = table.remove(open, 1) :: BasePart
+		for _, other in next[part] or {} do
+			if not carried[other] and other.Name ~= "HumanoidRootPart" then
+				carried[other] = carried[part]
+				table.insert(open, other)
+			end
+		end
+	end
+	return carried
+end
+
+local function under(part: Instance, rig: Model, name: string): boolean
+	local at = part.Parent
+	while at and at ~= rig do
+		if at.Name == name then
+			return true
+		end
+		at = at.Parent
+	end
+	return false
+end
+
+-- A living figure turned into pieces that lie still until a client moves them: no joints, no scripts, nothing for physics, sway or cloth to find.
+function ShipSailors.lay(rig: Model, who: string): Model
+	local root = rig:FindFirstChild("HumanoidRootPart") :: BasePart
+	local sole = math.huge
+	local carried = carriers(rig)
+	for part, piece in carried do
+		if string.find(piece, "Foot", 1, true) and part.Parent == rig then
+			sole = math.min(sole, root.CFrame:PointToObjectSpace(part.Position).Y - part.Size.Y / 2)
+		end
+	end
+	local feet = root.CFrame * CFrame.new(0, sole, 0)
+	local lie: { { any } } = {}
+	for part, piece in carried do
+		table.insert(lie, { part, piece, feet:ToObjectSpace(part.CFrame) })
+	end
+	for _, d in rig:GetDescendants() do
+		for _, tag in CollectionService:GetTags(d) do
+			CollectionService:RemoveTag(d, tag)
+		end
+		if d:IsA("JointInstance") or d:IsA("Constraint") or d:IsA("WeldConstraint") or d:IsA("LuaSourceContainer") or d:IsA("Attachment") or d:IsA("Animator") or d:IsA("Sound") or d:IsA("ParticleEmitter") then
+			d:Destroy()
+		elseif d:IsA("BasePart") and not carried[d] then
+			d:Destroy()
+		end
+	end
+	for _, l in lie do
+		local part, piece, rest = l[1] :: BasePart, l[2] :: string, l[3] :: CFrame
+		local joint, at = SailorPose.hang(who, piece)
+		local limb = part.Parent == rig and LIMBS[part.Name] ~= nil
+		part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery, part.Massless = true, false, false, false, true
+		part.CastShadow = limb and part.Name ~= "LeftHand" and part.Name ~= "RightHand"
+		part.CFrame = rest
+		part:SetAttribute("Joint", joint)
+		part:SetAttribute("Rest", CFrame.new(-at) * rest)
+		part:SetAttribute("Trim", not limb and piece ~= "Head") -- belts, shoes, aprons: seen from near only
+	end
+	local hum = rig:FindFirstChildOfClass("Humanoid")
+	if hum then -- it stays for the drawn clothes, and does nothing else
+		hum.RequiresNeck, hum.BreakJointsOnDeath, hum.EvaluateStateMachine = false, false, false
+		hum.DisplayDistanceType, hum.HealthDisplayType = Enum.HumanoidDisplayDistanceType.None, Enum.HumanoidHealthDisplayType.AlwaysOff
+		hum.PlatformStand = true
+	end
+	rig.PrimaryPart = nil
+	rig:SetAttribute("Parts", #lie) -- a client waits until all of them have arrived
+	rig.Name = who
+	return rig
+end
+
+local started = false
+function ShipSailors.start()
+	if started then
+		return
+	end
+	started = true
+	local npc = ServerScriptService:FindFirstChild("NpcService")
+	if not npc then
+		warn("ShipSailors: no NpcService in this place, the hired hands stay plain")
+		return
+	end
+	local NpcService = require(npc) :: any
+	local folder = Instance.new("Folder")
+	folder.Name = CFG.Folder
+	folder.Parent = ReplicatedStorage
+	task.wait(CFG.After)
+	local tries = 0
+	while not (NpcService.figure and NpcService.ready()) do
+		tries += 1
+		if not NpcService.figure or tries > CFG.Tries then
+			warn("ShipSailors: NpcService cannot build figures here, the hired hands stay plain")
+			return
+		end
+		task.wait(5)
+	end
+	for who, p in ShipSailors.People do
+		local ok, rig = pcall(NpcService.figure, "ship_" .. who, p.race, p.look, CFG.Outfit, p.own)
+		if ok and rig then
+			ShipSailors.lay(rig, who).Parent = folder
+		else
+			warn("ShipSailors: " .. who .. " stays plain: " .. tostring(rig))
+		end
+		task.wait(CFG.Apart)
+	end
+end
+
+return ShipSailors
+]=] })
 table.insert(NEW, { path = 'ServerScriptService.ShipServer', class = 'Script', source = [=[
 --!strict
 -- Purpose: starts the ships and their companies on the server.
--- Dependencies: ServerScriptService (ShipService, MusterService, CompanyService).
+-- Dependencies: ServerScriptService (ShipService, MusterService, CompanyService, ShipSailors).
 -- Public: none.
 local ServerScriptService = game:GetService("ServerScriptService")
 require(ServerScriptService:WaitForChild("ShipService")).start()
 require(ServerScriptService:WaitForChild("MusterService")).start()
 require(ServerScriptService:WaitForChild("CompanyService")).start()
+task.spawn(require(ServerScriptService:WaitForChild("ShipSailors")).start) -- the hired hands' bodies: they take their time, nothing waits for them
 ]=] })
 table.insert(NEW, { path = 'StarterPlayer.StarterPlayerScripts.ShipBoot', class = 'LocalScript', source = [=[
 --!strict
@@ -15770,6 +16231,24 @@ ShipClient.start()
 CompanyClient.start()
 MusterClient.start()
 ]=] })
+table.insert(PATCHES, { path = 'ServerScriptService.NpcService', hunks = { { [=[
+function N.start()
+	reg = Quests.registry()
+]=], [=[
+-- [ElysiumShips] A dressed body for whoever shows people of their own (ShipSailors). Yields; nil on failure.
+-- own = { drawn = as in NpcOutfits.drawn, gear = as in NpcOutfits.gear }. Not before ready().
+function N.ready(): boolean
+	return reg ~= nil
+end
+
+function N.figure(id: string, race: string, look: any, outfit: string, own: any): Model?
+	reg.drawn[id], reg.gear[id] = own.drawn, own.gear
+	return buildRig(id, race, look, outfit)
+end
+
+function N.start()
+	reg = Quests.registry()
+]=] } } })
 table.insert(PATCHES, { path = 'ReplicatedStorage.CharacterLayers', hunks = { { [=[
 function L.apply(char, key, joint, cf)
 	local s = states[char]
@@ -15969,6 +16448,12 @@ for _, n in ipairs(NEW) do
 	assert(parent, "missing " .. parentPath)
 	local s = parent:FindFirstChild(name)
 	if s and s.ClassName ~= n.class then s.Parent = nil s = nil end
+	if s and s.Source ~= n.source and not backup:FindFirstChild(n.path) then -- what stood there goes into the backup too
+		local copy = s:Clone()
+		copy.Name = n.path
+		if copy:IsA("BaseScript") then copy.Disabled = true end
+		copy.Parent = backup
+	end
 	if not s then
 		s = Instance.new(n.class)
 		s.Name = name

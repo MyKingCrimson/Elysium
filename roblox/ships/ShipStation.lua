@@ -441,7 +441,8 @@ local function aimCamera(ship: any, dt: number)
 		return
 	end
 	local busy = client.reading()
-	UserInputService.MouseBehavior = busy and Enum.MouseBehavior.Default or Enum.MouseBehavior.LockCenter
+	local free = busy or Players.LocalPlayer:GetAttribute("MenuOpen") == true
+	UserInputService.MouseBehavior = free and Enum.MouseBehavior.Default or Enum.MouseBehavior.LockCenter
 	if not busy then
 		local d = client.lookDelta()
 		local lx, ly = 0, 0

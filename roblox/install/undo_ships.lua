@@ -21,6 +21,7 @@ table.insert(NEW, 'ReplicatedStorage.Ships.ShipSkirt')
 table.insert(NEW, 'ReplicatedStorage.Ships.ShipSpray')
 table.insert(NEW, 'ReplicatedStorage.Ships.ShipLine')
 table.insert(NEW, 'ReplicatedStorage.Ships.SailorData')
+table.insert(NEW, 'ReplicatedStorage.Ships.ShipFigures')
 table.insert(NEW, 'ReplicatedStorage.Ships.SailorPose')
 table.insert(NEW, 'ReplicatedStorage.Ships.CrewWatch')
 table.insert(NEW, 'ReplicatedStorage.Ships.ShipCrew')
@@ -37,8 +38,27 @@ table.insert(NEW, 'ReplicatedStorage.Ships.CompanyClient')
 table.insert(NEW, 'ServerScriptService.ShipService')
 table.insert(NEW, 'ServerScriptService.MusterService')
 table.insert(NEW, 'ServerScriptService.CompanyService')
+table.insert(NEW, 'ServerScriptService.ShipSailors')
 table.insert(NEW, 'ServerScriptService.ShipServer')
 table.insert(NEW, 'StarterPlayer.StarterPlayerScripts.ShipBoot')
+table.insert(PATCHES, { path = 'ServerScriptService.NpcService', hunks = { { [=[
+function N.start()
+	reg = Quests.registry()
+]=], [=[
+-- [ElysiumShips] A dressed body for whoever shows people of their own (ShipSailors). Yields; nil on failure.
+-- own = { drawn = as in NpcOutfits.drawn, gear = as in NpcOutfits.gear }. Not before ready().
+function N.ready(): boolean
+	return reg ~= nil
+end
+
+function N.figure(id: string, race: string, look: any, outfit: string, own: any): Model?
+	reg.drawn[id], reg.gear[id] = own.drawn, own.gear
+	return buildRig(id, race, look, outfit)
+end
+
+function N.start()
+	reg = Quests.registry()
+]=] } } })
 table.insert(PATCHES, { path = 'ReplicatedStorage.CharacterLayers', hunks = { { [=[
 function L.apply(char, key, joint, cf)
 	local s = states[char]

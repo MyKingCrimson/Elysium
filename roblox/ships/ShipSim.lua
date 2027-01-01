@@ -17,6 +17,7 @@ export type Sea = {
 	height: (x: number, z: number, t: number) -> number,
 	ground: (x: number, z: number) -> number,
 	current: ((x: number, z: number, t: number) -> (number, number))?,
+	keep: ((s: any, length: number, beam: number) -> ())?, -- walled water holds the hull after each step
 	-- a whirlpool's grip on this hull (ShipWhirl.over): studs/s, radians/s her head is turned, pushes on heave, pitch and roll, how much of the slope carries her, how much later she answers, how far the wind runs round with the water
 	drag: ((x: number, z: number, t: number, fx: number, fz: number, load: number, half: number, u: number) -> (number, number, number, number, number, number, number, number, number))?,
 }
@@ -308,6 +309,9 @@ function ShipSim.step(s: State, input: Input, sea: Sea, wind: Wind, dt: number)
 	s.yaw += s.r * dt
 	s.pitch = clamp(s.pitch + s.vp * dt, -1, 1)
 	s.roll = clamp(s.roll + s.vr * dt, -C.Capsize, C.Capsize)
+	if sea.keep then -- walled water (a harbour): no part of her stays in the quay
+		(sea.keep :: any)(s, hull.length, hull.beam)
+	end
 end
 
 -- What the server sends ten times a second: 15 numbers. mods travel only when they change.

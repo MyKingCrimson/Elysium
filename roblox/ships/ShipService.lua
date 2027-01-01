@@ -40,7 +40,7 @@ ShipService.muster = {} :: { [string]: (...any) -> ...any }
 -- The place a whirlpool leads to puts `taken` in here. While it is empty the ship is lost and the sea gives the crew back.
 ShipService.whirl = {} :: { [string]: (...any) -> any }
 
-local sea = ShipWhirl.over({ height = Sea.height, ground = Sea.bed, current = Sea.current }, Sea.whirl)
+local sea = ShipWhirl.over({ height = Sea.height, ground = Sea.bed, current = Sea.current, keep = Sea.keep }, Sea.whirl)
 local windNow = { x = 0, z = -1, strength = 1 }
 local world: any
 local remotes: { [string]: any } = {}
@@ -716,7 +716,20 @@ end
 
 local function setSail(player: Player, root: BasePart, id: string): any
 	local hull, t = ShipConfig.hull(id), workspace:GetServerTimeNow()
-	local run, x, z, yaw = openWater(root.Position.X, root.Position.Z, hull, t)
+	local run, x, z, yaw = nil :: number?, 0, 0, 0
+	if Sea.inside and Sea.inside(root.Position.X, root.Position.Z) and root.Position.Y > 60 then
+		-- in Vessina's harbour: the first free berth there
+		for _, b in Sea.berths do
+			local bx, bz = Sea.Data.ox + b[1], Sea.Data.oz + b[2]
+			if #world:near(bx, bz, hull.length * 0.75) == 0 then
+				run, x, z, yaw = 1, bx, bz, b[3]
+				break
+			end
+		end
+	end
+	if not run then
+		run, x, z, yaw = openWater(root.Position.X, root.Position.Z, hull, t)
+	end
 	if not run then
 		run, x, z, yaw = openWater(SAIL.Home.x, SAIL.Home.z, hull, t)
 	end

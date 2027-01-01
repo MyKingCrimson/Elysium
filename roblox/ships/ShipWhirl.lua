@@ -61,7 +61,7 @@ function ShipWhirl.over(sea: any, whirl: Whirl?): any
 	end
 	local current = sea.current
 	return {
-		height = sea.height, current = current, whirl = whirl,
+		height = sea.height, current = current, whirl = whirl, keep = sea.keep,
 		-- its slope lies far below the sea bed round it, and there is no floor to strike in there
 		ground = function(x: number, z: number): number
 			return whirl(x, z, 0) and -1e5 or sea.ground(x, z)

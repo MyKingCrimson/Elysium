@@ -1,127 +1,39 @@
 --!strict
--- Purpose: where the pieces of the hired hands' models sit, measured by film/night/export_sailors.py. Do not edit by hand.
+-- Purpose: how tall and how wide each of the hired hands is, and where the pieces of a plain stand-in of that size sit.
 -- Dependencies: none.
--- Public: SailorData[who] = { h, w, parts = { [piece] = { x, y, z } } }: height and width of the body, middle of each mesh with the feet at 0, front -Z.
+-- Public: SailorData[who] = { h, w, parts = { [piece] = { x, y, z } } }: h and w as SailorPose measures a body, middle of each piece with the feet at 0, front -Z. Who wears what: ShipSailors (server).
+
+local TALL = 0.82 -- a player-sized body of the game against the figure SailorPose is written for (shoulders at 3.76 studs, not 4.35; hips at 2, not 2.6)
+-- middle of each piece of the game's blocky body at scale 1: studs
+local BODY: { [string]: { number } } = {
+	LowerTorso = { 0, 2.2 }, UpperTorso = { 0, 3.2 }, Head = { 0, 4.6 }, UpperArm = { 1.5, 3.37 }, LowerArm = { 1.5, 2.64 },
+	UpperLeg = { 0.5, 1.58 }, LowerLeg = { 0.5, 0.86 }, Foot = { 0.5, 0.15 },
+}
+
+export type Body = { h: number, w: number, parts: { [string]: { number } } }
+
+-- The scales are those of the people they belong to (RaceLookData).
+local function body(height: number, width: number): Body
+	local parts: { [string]: { number } } = {}
+	for name, at in BODY do
+		if at[1] == 0 then
+			parts[name] = { 0, at[2] * height, 0 }
+		else
+			parts[name .. "L"], parts[name .. "R"] = { -at[1] * width, at[2] * height, 0 }, { at[1] * width, at[2] * height, 0 }
+		end
+	end
+	return { h = TALL * height, w = width, parts = parts }
+end
 
 return {
-	SeWright = { h = 0.8, w = 1.25, parts = {
-		LowerTorso = { 0.000, 1.666, -0.157 },
-		UpperTorso = { 0.000, 3.173, -0.065 },
-		Head = { 0.034, 4.149, -0.031 },
-		UpperArmL = { -1.875, 3.001, -0.022 },
-		LowerArmL = { -1.875, 2.267, -0.029 },
-		UpperLegL = { -0.625, 1.710, 0.000 },
-		LowerLegL = { -0.625, 0.680, -0.000 },
-		FootL = { -0.648, 0.225, -0.082 },
-		UpperArmR = { 1.879, 3.285, -0.029 },
-		LowerArmR = { 1.879, 2.425, -0.591 },
-		UpperLegR = { 0.625, 1.710, 0.000 },
-		LowerLegR = { 0.625, 0.680, -0.000 },
-		FootR = { 0.648, 0.225, -0.082 },
-	} },
-	SeCaller = { h = 1.0, w = 1.0, parts = {
-		LowerTorso = { 0.000, 2.120, -0.027 },
-		UpperTorso = { 0.000, 3.898, -0.063 },
-		Head = { 0.000, 5.015, 0.221 },
-		UpperArmL = { -1.501, 4.120, -0.023 },
-		LowerArmL = { -1.501, 3.047, -0.014 },
-		UpperLegL = { -0.500, 2.130, 0.000 },
-		LowerLegL = { -0.500, 0.860, -0.000 },
-		FootL = { -0.521, 0.270, -0.069 },
-		UpperArmR = { 1.501, 4.120, -0.023 },
-		LowerArmR = { 1.501, 3.047, -0.014 },
-		UpperLegR = { 0.500, 2.130, 0.000 },
-		LowerLegR = { 0.500, 0.860, -0.000 },
-		FootR = { 0.521, 0.270, -0.069 },
-	} },
-	SeMender = { h = 1.0, w = 1.0, parts = {
-		LowerTorso = { 0.000, 2.942, -0.029 },
-		UpperTorso = { 0.000, 3.933, 0.003 },
-		Head = { 0.000, 5.301, 0.003 },
-		UpperArmL = { -1.500, 3.875, -0.021 },
-		LowerArmL = { -1.500, 2.821, -0.033 },
-		UpperLegL = { -0.505, 1.852, -0.113 },
-		LowerLegL = { -0.502, 0.863, -0.000 },
-		FootL = { -0.523, 0.273, -0.069 },
-		UpperArmR = { 1.500, 3.875, -0.021 },
-		LowerArmR = { 1.500, 2.821, -0.033 },
-		UpperLegR = { 0.466, 1.852, -0.113 },
-		LowerLegR = { 0.502, 0.863, -0.000 },
-		FootR = { 0.523, 0.273, -0.069 },
-	} },
-	BoatAesir = { h = 1.06, w = 1.05, parts = {
-		LowerTorso = { 0.000, 2.219, 0.000 },
-		UpperTorso = { 0.000, 4.164, 0.003 },
-		Head = { -0.326, 5.482, 0.093 },
-		UpperArmL = { -1.574, 4.113, -0.024 },
-		LowerArmL = { -1.624, 2.997, -0.000 },
-		UpperLegL = { -0.525, 2.256, 0.000 },
-		LowerLegL = { -0.525, 0.914, -0.000 },
-		FootL = { -0.547, 0.284, -0.069 },
-		UpperArmR = { 1.574, 4.119, -0.019 },
-		LowerArmR = { 1.574, 2.995, -0.030 },
-		UpperLegR = { 0.525, 2.256, 0.000 },
-		LowerLegR = { 0.525, 0.914, -0.000 },
-		FootR = { 0.547, 0.284, -0.069 },
-	} },
-	BoatWoman = { h = 0.98, w = 1.02, parts = {
-		LowerTorso = { 0.000, 2.050, -0.209 },
-		UpperTorso = { 0.000, 3.656, 0.000 },
-		Head = { 0.000, 5.306, 0.079 },
-		UpperArmL = { -1.530, 3.793, -0.017 },
-		LowerArmL = { -1.530, 2.766, -0.030 },
-		UpperLegL = { -0.510, 2.088, 0.000 },
-		LowerLegL = { -0.510, 0.842, -0.000 },
-		FootL = { -0.532, 0.266, -0.069 },
-		UpperArmR = { 1.530, 3.793, -0.017 },
-		LowerArmR = { 1.530, 2.766, -0.030 },
-		UpperLegR = { 0.510, 2.088, 0.000 },
-		LowerLegR = { 0.510, 0.842, -0.000 },
-		FootR = { 0.532, 0.266, -0.069 },
-	} },
-	BoatCaptain = { h = 1.05, w = 1.0, parts = {
-		LowerTorso = { -0.000, 2.187, 0.037 },
-		UpperTorso = { 0.000, 4.114, -0.125 },
-		Head = { 0.004, 5.234, -0.247 },
-		UpperArmL = { -1.506, 4.156, -0.003 },
-		LowerArmL = { -1.506, 2.290, -0.027 },
-		UpperLegL = { -0.500, 2.235, 0.000 },
-		LowerLegL = { -0.500, 0.905, -0.000 },
-		FootL = { -0.521, 0.281, -0.070 },
-		UpperArmR = { 1.500, 4.128, -0.030 },
-		LowerArmR = { 1.500, 2.278, -0.030 },
-		UpperLegR = { 0.500, 2.235, 0.000 },
-		LowerLegR = { 0.500, 0.905, -0.000 },
-		FootR = { 0.521, 0.281, -0.070 },
-	} },
-	BayMender = { h = 1.0, w = 1.02, parts = {
-		LowerTorso = { 0.000, 2.952, -0.005 },
-		UpperTorso = { 0.000, 3.837, -0.008 },
-		Head = { 0.000, 4.758, -0.069 },
-		UpperArmL = { -1.530, 3.870, -0.021 },
-		LowerArmL = { -1.530, 2.821, -0.033 },
-		UpperLegL = { -0.475, 1.847, -0.068 },
-		LowerLegL = { -0.512, 0.863, -0.000 },
-		FootL = { -0.612, 0.333, -0.070 },
-		UpperArmR = { 1.530, 3.870, -0.021 },
-		LowerArmR = { 1.530, 2.821, -0.033 },
-		UpperLegR = { 0.515, 1.847, -0.084 },
-		LowerLegR = { 0.512, 0.863, -0.000 },
-		FootR = { 0.533, 0.273, -0.070 },
-	} },
-	Fisher = { h = 1.0, w = 1.0, parts = {
-		LowerTorso = { 0.000, 2.154, -0.233 },
-		UpperTorso = { 0.000, 3.983, 0.000 },
-		Head = { 0.000, 5.522, 0.039 },
-		UpperArmL = { -1.500, 3.919, -0.047 },
-		LowerArmL = { -1.500, 2.824, -0.083 },
-		UpperLegL = { -0.503, 2.181, 0.017 },
-		LowerLegL = { -0.503, 0.908, 0.028 },
-		FootL = { -0.524, 0.321, -0.047 },
-		UpperArmR = { 1.500, 3.919, -0.047 },
-		LowerArmR = { 1.500, 2.824, -0.083 },
-		UpperLegR = { 0.503, 1.929, -0.026 },
-		LowerLegR = { 0.503, 0.913, -0.006 },
-		FootR = { 0.524, 0.321, -0.063 },
-	} },
-} :: { [string]: { h: number, w: number, parts: { [string]: { number } } } }
+	SeWright = body(0.8, 1.25), -- Dwarf
+	SeCaller = body(1, 1), -- Human
+	SeMender = body(1, 1), -- Human
+	BoatAesir = body(1.06, 1.05), -- Aesir
+	BoatWoman = body(1, 1), -- Human
+	BoatCaptain = body(1, 1), -- Human
+	BayMender = body(1, 1), -- Human
+	Fisher = body(1, 1), -- Human
+	DeckOrc = body(1.08, 1.2), -- Orc
+	DeckTiefling = body(1, 0.98), -- Tiefling
+} :: { [string]: Body }

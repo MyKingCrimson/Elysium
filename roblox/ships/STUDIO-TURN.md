@@ -21,7 +21,7 @@ A = captain, B = crew. F2 gives A the Jaeger, a full hold and "To sea". Write do
 | 14 | Twelve characters aboard (dummies), storm, High and Lowest | 60 fps |
 | 15 | The same posts with a gamepad and with the phone emulator | Every post can be taken, worked and left |
 | 16 | F2 Hit, then B at the repairs, seen by A | B climbs over the rail onto the plank beside a hired hand, stays on it in a swell, and is back inside the rail when the work ends |
-| 17 | Look at the hired hands (model `ShipMeshes.Sailors` imported) | Faces forward, no gaps at the joints, ropes and tools make sense, one carpenter checked first |
+| 17 | `install_ship_crews.lua` in Edit (never `install_ships.lua`: the ships are in already), play, F2 "Sail" a White-oak and a Jaeger, a second ship beside her | Ten dressed hands, face forward, no gaps at the joints, clothes drawn, mallet and brush the right way up; nobody inside timber; hands stand to the bows after a shot; controls list names each group once; fps with two full ships beside each other before and after (60 is the bar). Way back: `undo_ship_crews.lua` |
 | 18 | Night, F2 dread 80, lantern out, then lit; then 20 | Mist closes in, the lantern pushes most of it back, at 20 it is gone; a foe at bow range stays visible |
 
 ## Players at work (ShipHands)

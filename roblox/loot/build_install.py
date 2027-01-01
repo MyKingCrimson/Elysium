@@ -97,6 +97,12 @@ for _, n in ipairs(NEW) do
 	assert(parent, "missing " .. parentPath)
 	local s = parent:FindFirstChild(name)
 	if s and s.ClassName ~= n.class then s.Parent = nil s = nil end
+	if s and s.Source ~= n.source and not backup:FindFirstChild(n.path) then -- what stood there goes into the backup too
+		local copy = s:Clone()
+		copy.Name = n.path
+		if copy:IsA("BaseScript") then copy.Disabled = true end
+		copy.Parent = backup
+	end
 	if not s then
 		s = Instance.new(n.class)
 		s.Name = name
