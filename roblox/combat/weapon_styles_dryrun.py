@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """python3 weapon_styles_dryrun.py LUAU LIVE_DIR INSTALLER [JOINED_DIR]   Runs the installer itself on a copy of the game's scripts outside Studio:
 check, install, install again, undo. Nothing may be changed by the check, the second install finds everything in place, undo gives every script back letter by letter."""
-import pathlib, subprocess, sys, tempfile
+import pathlib, re, subprocess, sys, tempfile
 luau, live, inst = sys.argv[1], pathlib.Path(sys.argv[2]), pathlib.Path(sys.argv[3]).read_text()
+backup = re.search(r'"(WeaponStyles\w*Backup\w*)"', inst)[1]
 joined = pathlib.Path(sys.argv[4]) if len(sys.argv) > 4 else None
-import re
 quote = lambda s: f"[========[\n{s}]========]"
 read = lambda p: p.read_bytes().decode().replace("\r\n", "\n")
 names = re.findall(r'table\.insert\(PATCHES, \{ path = "([^"]+)"', inst)
@@ -35,9 +35,11 @@ LIVE, JOINED, NEW = {}, {}, {}
 for n in names:
     s += f'LIVE["{n}"] = {quote(read(live / (n + ".lua")))}\n'
     if joined: s += f'JOINED["{n}"] = {quote(read(joined / (n + ".lua")))}\n'
+s += "PARENTS = {" + ",".join(f'"{n.rsplit(".", 1)[0]}"' for n in new if "." in n and n.rsplit(".", 1)[0] not in new) + "}\n"
 s += "local function run(mode)\n" + "".join(f'if mode == "{m}" then return (function()\n{inst.replace(chr(10) + "local MODE = " + chr(34) + "check" + chr(34), chr(10) + "local MODE = " + chr(34) + m + chr(34))}\nend)() end\n' for m in ("check", "install", "undo")) + "end\n"
 s += """
 for n, src in LIVE do at(n).Source = src end
+for _, n in PARENTS do at(n) end -- what an earlier installer has made
 local function same(t, what) for n, src in t do assert(at(n).Source == src, what .. ": " .. n) end end
 assert(string.find(run("check"), "everything fits")) same(LIVE, "the check changed something") assert(not game:FindFirstChild("ServerStorage"):FindFirstChild("WeaponStylesInstallBackup"))
 assert(string.find(run("install"), "read back")) same(JOINED, "not the joined script")
@@ -49,6 +51,7 @@ local one = next(LIVE) local hit = at(one) hit.Source = "-- something else"
 assert(string.find(run("install"), "STOPPED")) for n, src in LIVE do assert(n == one or at(n).Source == src) end
 print("dry run: all ok")
 """
+s = s.replace('FindFirstChild("WeaponStylesInstallBackup")', f'FindFirstChild("{backup}")')
 with tempfile.NamedTemporaryFile("w", suffix=".luau", delete=False) as f: f.write(s)
 r = subprocess.run([luau, f.name], capture_output=True, text=True); t = r.stdout + r.stderr
 print("\n".join(l[:220] for l in t.splitlines()[:6] + ["..."] + t.splitlines()[-6:])); sys.exit("dry run: all ok" not in t)
