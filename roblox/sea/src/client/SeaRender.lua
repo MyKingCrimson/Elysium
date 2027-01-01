@@ -420,6 +420,8 @@ local function paint(target: Sheet, row: Row, lace: boolean)
 	local lit = s.shine ~= nil or s.dark > 0
 	local white, pale = s.palette.foam, s.palette.light
 	local foamTone, lightTone = Color3.new(white[1], white[2], white[3]), Color3.new(pale[1], pale[2], pale[3])
+	local river, stain = s.palette.river, s.stain
+	local wineTone = if river then Color3.new(river.foam[1], river.foam[2], river.foam[3]) else foamTone
 	local gain = LOOK.FoamGain * (1 + Config.Light.FoamLift * (if s.air then s.air.grey else 0))
 	if lace then
 		local white = false
@@ -437,7 +439,7 @@ local function paint(target: Sheet, row: Row, lace: boolean)
 		nVals[k] = Vector3.new(NX[i], NY[i], NZ[i])
 		if lace then
 			local m = s.light[i]
-			local c = if m > 0 then foamTone:Lerp(lightTone, m) else foamTone
+			local c = if m > 0 then foamTone:Lerp(lightTone, m) elseif stain[i] > 0 then foamTone:Lerp(wineTone, stain[i]) else foamTone
 			if lit then
 				local f, h = flare[i], gleam[i]
 				c = Color3.new(math.min(c.R * (left[1] + L[1] * f + K[1] * h), 1), math.min(c.G * (left[2] + L[2] * f + K[2] * h), 1), math.min(c.B * (left[3] + L[3] * f + K[3] * h), 1))

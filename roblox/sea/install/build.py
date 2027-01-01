@@ -136,6 +136,11 @@ end
 """, ""),
     # the lamps' broken light lay half a stud over flat water; our calm waves reach 1.2
     ("ReplicatedStorage", "BelowAir", "sea + 0.55", "sea + 1.3"),
+    # the River of Wine read as blood: dark violet like grape skins, and seen from the sea it keeps its colour, since no sea is engine water any more
+    ("ReplicatedStorage", "WaterSystem", "WineDeep = Color3.fromRGB(58, 6, 18)", "WineDeep = Color3.fromRGB(33, 13, 37)"),
+    ("ReplicatedStorage", "WaterSystem", "WineEdge = Color3.fromRGB(84, 20, 34)", "WineEdge = Color3.fromRGB(62, 30, 54)"),
+    ("ReplicatedStorage", "WaterSystem", "WineFoam = Color3.fromRGB(168, 104, 116)", "WineFoam = Color3.fromRGB(196, 164, 188)"),
+    ("StarterPlayerScripts", "WineWater", 'wine = Color3.fromHex("5A1A22"), full = 200, none = 620', 'wine = Color3.fromHex("3C1B34"), full = 700, none = 1300'),
 ]
 # flat plates of older waters that lay on the sea: the mouth of the River of Wine, and the far ring of the core's hall
 PLATES = ["NLA_Water20_1_7", "NLA_Water21_0_8", "NLA_Water21_1_9", "NLA_Water21_2_12", "NLA_Water22_0_10", "NLA_Water22_1_11", "NLA_Water22_2_13", "FarWater"]
@@ -156,7 +161,7 @@ ALSO_KNOWN = {"SeaRender": [("	if nearest > REST.Asleep then\n", '	if nearest > 
 def build_update(folder):
     """The update for a file that has the sea already: each old script is known by its checksum."""
     mods = ["local MODULES = {"]
-    earlier = json.loads(read(HERE, "earlier.json"))  # checksums of this update's own earlier versions (c78dd739, 56b030f9, c335face, b9ad03e7): they are simply replaced
+    earlier = json.loads(read(HERE, "earlier.json"))  # checksums of this update's own earlier versions (c78dd739, 56b030f9, c335face, b9ad03e7, fff26e73): they are simply replaced
     for place, name, cls, path in MODULES:
         if name == "SeaSwim":  # belongs to the diving thread there
             continue

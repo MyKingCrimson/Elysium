@@ -99,7 +99,7 @@ end
 -- What a place always is; the drawn surface keeps one per vertex so that only the waves are worked out each time.
 export type Place = {
 	weights: { number }, range: number, breaker: number, great: number, hold: number,
-	shore: number, outX: number, outZ: number, bed: number, rise: number, stain: number, -- rise and stain: what a river's mouth gives (SeaField.mouth)
+	shore: number, outX: number, outZ: number, bed: number, rise: number, -- rise: to meet a river (SeaField.mouth)
 	waves: { number }?, coast: { number }?, grain: { number }?, -- what never changes at this spot, worked out once by the drawn surface
 }
 
@@ -160,7 +160,7 @@ function SeaWater.build(own: Own)
 
 	---------------------------------------------------------------- the surface
 	local function newPlace(): Place
-		return { weights = table.create(COUNT, 0), range = 0, breaker = 0, great = 0, hold = 1, shore = 0, outX = 0, outZ = 0, bed = 0, rise = 0, stain = 0 }
+		return { weights = table.create(COUNT, 0), range = 0, breaker = 0, great = 0, hold = 1, shore = 0, outX = 0, outZ = 0, bed = 0, rise = 0 }
 	end
 	local scratch = newPlace()
 	local weights = scratch.weights
@@ -197,7 +197,9 @@ function SeaWater.build(own: Own)
 		into.range, into.hold, into.breaker, into.great = range * hold, hold, breaker * calm, great * calm
 		into.shore, into.outX, into.outZ = Field.shore(x, z)
 		into.bed = Field.bed(x, z)
-		into.rise, into.stain = Field.mouth(x, z)
+		into.rise = Field.mouth(x, z)
+		local even = 1 - 0.9 * min(into.rise / 4, 1) -- no breaker runs up a river
+		into.breaker, into.great = into.breaker * even, into.great * even
 	end
 
 	local function use(place: Place, x: number, z: number, t: number)

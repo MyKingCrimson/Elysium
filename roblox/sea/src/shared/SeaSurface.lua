@@ -181,7 +181,7 @@ function SeaSurface.new(layout: Layout, palette: Palette, water: any?)
 		alpha = table.create(count, 1), shelf = zeros(), shut = zeros(), window = nil :: number?, under = { 0, 0, 0 }, below = {} :: { any }, night = 0, still = 0, -- how closed the water is, how near its floor, how much a whirlpool closes it, the dark behind it; set by the client: half the width of the clear water, what swims below, the dark hours, the height of still water
 		clear = zeros(), low = zeros(), time = 0, -- how much the floor shows, how deep in a trough, the moment worked out
 		air = nil :: any, eye = nil :: { number }?, -- set by the client: SeaLight.air() and the camera's place
-		dark = 0, left = { 1, 1, 1 }, shine = nil :: ((number, number, number, number, number, number) -> (number, number))?, flare = zeros(), gleam = zeros(), lanterns = {} :: { any }, glows = {} :: { any }, ash = 0, -- set by the client: how black it is here, what that leaves of each colour, the firelight (SeaRender.shine); flare = its strength on the foam
+		dark = 0, left = { 1, 1, 1 }, shine = nil :: ((number, number, number, number, number, number) -> (number, number))?, flare = zeros(), gleam = zeros(), stain = zeros(), lanterns = {} :: { any }, glows = {} :: { any }, ash = 0, -- set by the client: how black it is here, what that leaves of each colour, the firelight (SeaRender.shine); flare = its strength on the foam
 		foam = zeros(), light = zeros(), up = zeros(), -- up: what raise added at each corner
 	}, SeaSurface)
 end
@@ -241,7 +241,7 @@ local KEPT = 12 -- moves of the grid that are remembered (shift)
 local REEF = Config.Reef
 local function spotAt(self: any, px: number, pz: number, level: number): any
 	local place = self.water.place(px, pz)
-	local look = table.create(15, 0) -- four colours, the full height of the waves here, coral below and which of its two lights
+	local look = table.create(17, 0) -- four colours, the full height of the waves here, coral below and which of its two lights; at a river's mouth also its share of the colour and of the foam line
 	for r, tone in self.tones do
 		local w = place.weights[r]
 		if w > 0.004 then
@@ -269,15 +269,19 @@ local function spotAt(self: any, px: number, pz: number, level: number): any
 			look[c + 3] += (pale - look[c + 3]) * bank + (dark - look[c + 3]) * coral
 		end
 	end
-	-- a river's mouth stains the sea, in tongues
+	-- a river carries its colour out: dark over the deep, clear and brownish over the sand
 	local wine = self.palette.river
-	if wine and place.stain > 0 then
-		local share = smooth(place.stain * 1.45 - 0.35 + 0.55 * math.noise(px / 110, pz / 110, 2.3) + 0.2 * math.noise(px / 34, pz / 34, 6.1))
-		for c = 1, 3 do
-			look[c] += (wine.deep[c] - look[c]) * share
-			look[c + 3] += ((wine.deep[c] + wine.edge[c]) / 2 - look[c + 3]) * share
-			look[c + 6] += (wine.edge[c] - look[c + 6]) * share
-			look[c + 9] += (wine.foam[c] - look[c + 9]) * share
+	if wine then
+		local share, seam = Field.stain(px, pz)
+		if share > 0 or seam > 0 then
+			for c = 1, 3 do
+				local thin = wine.edge[c] + (self.palette.sand[c] - wine.edge[c]) * 0.22
+				look[c] += (wine.deep[c] - look[c]) * share
+				look[c + 3] += ((wine.deep[c] + wine.edge[c]) / 2 - look[c + 3]) * share
+				look[c + 6] += (thin - look[c + 6]) * share
+				look[c + 9] += (wine.foam[c] - look[c + 9]) * share
+			end
+			look[16], look[17] = share, seam
 		end
 	end
 	-- near the camera the true ground (if the caller can read it) decides where the edge of the water lies
@@ -468,7 +472,7 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 	local X, Y, Z = self.x, self.y, self.z
 	local cx, cz, gx, gz = self.cx, self.cz, self.gx, self.gz
 	local R, G, B, F, M, thin = self.wr, self.wg, self.wb, self.foam, self.light, self.thin
-	local clear, low, shelf, shut = self.clear, self.low, self.shelf, self.shut
+	local clear, low, shelf, shut, stain = self.clear, self.low, self.shelf, self.shut, self.stain
 	self.time = t
 	local water = self.water
 	local WHIRL, SUNK, shape, whirl, calming = water.whirlpool, water.sunk, water.surface, water.whirl, water.mercy
@@ -555,6 +559,13 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 			elseif depth >= 3 and depth < 11 and level[i] <= 3 then -- farther out the grid is too coarse for it: it would lie there as white specks
 				local rest = math.noise(x / 26, z / 26, t / 9)
 				foam = max(foam, 0.42 * smooth((rest - 0.05) / 0.3) * (1 - math.abs(depth - 6.5) / 4.5))
+			end
+			-- where a river comes out of the sea a low line of foam turns in small eddies
+			local seam = look[17]
+			stain[i] = look[16]
+			if seam > 0 then
+				local u, v = x / 15 + 1.6 * math.noise(x / 40, z / 40, t / 11), z / 15 + 1.6 * math.noise(z / 40, x / 40, t / 13 + 4)
+				foam = max(foam, 0.85 * smooth(seam * 1.6) * smooth((0.27 - math.abs(math.noise(u, v, t / 17))) / 0.2) * smooth(0.55 + 1.6 * math.noise(x / 52, z / 52, t / 20 + 9)))
 			end
 			-- by night the white road behind a wave is only a few long lines along the coast, seen from afar
 			if r then
@@ -745,12 +756,16 @@ function SeaSurface.shade(self: any, a: number, z1: number)
 			local turn = 2 * (nx * vx + ny * vy + nz * vz) / (nx * nx + ny * ny + nz * nz)
 			local dx, dy, dz = turn * nx - vx, turn * ny - vy, turn * nz - vz
 			local give = (GIVE[1] + (GIVE[2] - GIVE[1]) * (1 - clamp(facing, 0, 1)) ^ 2) * (1 - smooth((m - FADE[1]) / (FADE[2] - FADE[1]))) * (1 - F[i])
+			local GAP, BARE, TALL = Config.Sheen.Gap, Config.Sheen.Bare, 1 - 1 / Config.Sheen.Tall ^ 2
+			give *= BARE + (1 - BARE) * smooth(math.noise(X[i] / GAP[1], (Z[i] - t * GAP[3]) / GAP[2], 4.6) * 1.9 + 0.5)
 			for _, s in glows[min(math.atan2(-vz, -vx) % (2 * math.pi) * SIDES // (2 * math.pi), SIDES - 1) + 1] do
 				local px, py, pz = s.x - X[i], s.y - Y[i], s.z - Z[i]
 				local along = px * dx + py * dy + pz * dz
-				local near = 1 - (px * px + py * py + pz * pz - along * along) / (s.wide * s.wide)
+				local off = py - dy * along -- it misses by this much in height, which counts less: so the glow is drawn out towards the eye
+				local near = 1 - (px * px + py * py + pz * pz - along * along - off * off * TALL) / (s.wide * s.wide)
 				if near > 0 and along > 0 then
-					local k = min(give * near * near, 1)
+					local k = give * near * near
+					k /= 1 + k
 					lr, lg, lb = lr + s.r * k * (1 - lr), lg + s.g * k * (1 - lg), lb + s.b * k * (1 - lb)
 				end
 			end

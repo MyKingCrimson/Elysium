@@ -3,7 +3,7 @@
 --!native
 -- Purpose: seabed height, distance to the shore and region weights for any place, from baked grids.
 -- Dependencies: SeaConfig, SeaBedData, SeaShoreData.
--- Public: bed(x,z), shore(x,z) -> distance, seawardX, seawardZ, weights(x,z,out), region(x,z), deepness(x,z), hold(x,z), mouth(x,z) -> rise, river colour, Index; below(own) -> the same for a sea under the ground.
+-- Public: bed(x,z), shore(x,z) -> distance, seawardX, seawardZ, weights(x,z,out), region(x,z), deepness(x,z), hold(x,z), mouth(x,z) -> how far the sea rises to a river, stain(x,z) -> how much of its colour it has, foam line; Index; below(own) -> the same for a sea under the ground.
 
 local here = script.Parent :: any
 local Config = require(here:WaitForChild("SeaConfig"))
@@ -216,19 +216,47 @@ function SeaField.hold(x: number, z: number): number
 	return share
 end
 
--- How many studs the sea rises to meet a river that ends above it, and how much of the river's colour it has there, 0 to 1.
-function SeaField.mouth(x: number, z: number): (number, number)
+-- The mouth of a river near here, how far upstream of it this place lies and how far to the side (to the right as one looks upstream is less than 0).
+local function mouthOf(x: number, z: number): (any, number, number)
 	for _, m in Config.Mouths do
 		local dx, dz = x - m.x, z - m.z
-		local reach = max(m.To, m.Run)
-		if dx * dx + dz * dz < reach * reach then
-			local up, side = dx * m.ux + dz * m.uz, abs(dx * m.uz - dz * m.ux)
-			local near = 1 - smooth((max(side, up) - m.From) / (m.To - m.From))
-			local rise = if up > 0 then min(m.High + up * m.Up, m.Top) else m.High * smooth(1 + up / m.Run)
-			return rise * near, smooth(1 + min(up, 0) / m.Stain) * near
+		if dx * dx + dz * dz < 700 * 700 then
+			return m, dx * m.ux + dz * m.uz, dx * m.uz - dz * m.ux
 		end
 	end
-	return 0, 0
+	return nil, 0, 0
+end
+
+-- How many studs the sea rises to meet a river that ends above it.
+function SeaField.mouth(x: number, z: number): number
+	local m, up, side = mouthOf(x, z)
+	if not m then
+		return 0
+	end
+	local out = abs(side) - max(-up, 0) * m.Spread
+	local near = (1 - smooth((out - m.Side[1]) / (m.Side[2] - m.Side[1]))) * (1 - smooth((up - m.Inland[1]) / (m.Inland[2] - m.Inland[1])))
+	return (if up > 0 then m.High + up * m.Up else m.High * smooth(1 + up / m.Run)) * near
+end
+
+-- How much of a river's colour the sea has here, 0 to 1, and how near the line is where the two meet. One tongue that bends, and splits into threads as it goes.
+function SeaField.stain(x: number, z: number): (number, number)
+	local m, up, side = mouthOf(x, z)
+	if not m then
+		return 0, 0
+	end
+	local seam = max(1 - abs(up - m.Meet) / m.Seam, 0) * (1 - smooth((abs(side) - m.Wide) / 30))
+	local out = m.From - up
+	if out <= 0 then
+		return 1 - smooth((abs(side) - m.Wide) / 34), seam
+	end
+	local far = out / m.Long
+	if far >= 1.15 then
+		return 0, seam
+	end
+	local across = (side - m.Bend * far ^ 1.7 + (46 * math.noise(x / 88, z / 88, 2.3) + 16 * math.noise(x / 31, z / 31, 7.7)) * min(far * 3, 1)) / (m.Wide * (1 - 0.35 * far))
+	local thread = smooth(0.5 + 2.1 * math.noise(across * 2.1 + 3.1, out / 210, 5.2))
+	local split = smooth((far - 0.18) / 0.5)
+	return (1 - smooth((abs(across) - 0.95 + 0.4 * min(far * 2.5, 1)) / 0.5)) * (1 - split + split * thread) * (1 - smooth((far - 0.45) / 0.7)), seam
 end
 
 -- A sea under the ground has no map of its own: open water of one region, shallower and quieter round its islands (SeaConfig.Below). The drawn edge comes from rays at the camera.
@@ -262,7 +290,10 @@ function SeaField.below(own: any): any
 	function Under.deepness(_x: number, _z: number): number
 		return 0
 	end
-	function Under.mouth(_x: number, _z: number): (number, number)
+	function Under.mouth(_x: number, _z: number): number
+		return 0
+	end
+	function Under.stain(_x: number, _z: number): (number, number)
 		return 0, 0
 	end
 	function Under.hold(_x: number, _z: number): number

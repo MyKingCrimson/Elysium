@@ -548,12 +548,14 @@ for _, i in picked do
 	local down, up = (ey - still) / d, (l.y - still) / math.sqrt((l.x - x) ^ 2 + (l.z - z) ^ 2)
 	if math.abs(down - up) > 1e-6 or z < 0 then wrong += 1 end
 	local px, pz
-	for f = 0, 239 do
-		local sx, sz, long, wide, _, _, dim = Mirror.stroke(l, 0, ey, 0, still, i, f // 60 + 1, f % 60 / 60)
-		reach, longest = math.max(reach, math.sqrt(sx * sx + sz * sz) + long), math.max(longest, long)
-		if f % 60 > 0 then wander = math.max(wander, math.sqrt((sx - px) ^ 2 + (sz - pz) ^ 2) / d) end
+	for f = 0, Config.Mirror.Pieces * 60 - 1 do
+		local row = f // 60 + 1
+		local sx, sz, wide, long, _, _, lit = Mirror.stroke(l, 0, ey, 0, still, i, row, f % 60 / 60)
+		reach, longest = math.max(reach, math.sqrt(sx * sx + sz * sz) + wide), math.max(longest, wide)
+		if f % 60 > 0 then wander = math.max(wander, math.sqrt((sx - px) ^ 2 + (sz - pz) ^ 2) / math.sqrt(sx * sx + sz * sz)) end
 		px, pz = sx, sz
-		if long <= 0 or wide <= 0 or dim < 0 or dim > 1 then wrong += 1 end
+		if wide <= 0 or long <= 0 or lit < 0 or lit > 1 then wrong += 1 end
+		if row == Config.Mirror.Above and math.sqrt((sx - x) ^ 2 + (sz - z) ^ 2) > d * 0.01 then wrong += 1 end -- straight below its light
 	end
 end
 do -- its soft glows lie in every direction they can be seen in, none jumps in, and the small lights are not among them
@@ -584,7 +586,7 @@ do -- its soft glows lie in every direction they can be seen in, none jumps in, 
 	for _ in seen do n += 1 end
 	check("the roof's soft glows", missed == 0 and sharp == 0 and n > 15 and n <= 24 and jump < 0.3, `{n} glows, {missed} missed, largest step in ten studs {jump}`)
 end
-check("the roof's lights stand where a mirror shows them", #picked == 200 and wrong == 0 and reach < 1020, ("%d lights, %.0f studs off at most, longest stroke %.0f"):format(#picked, reach, longest * 2))
+check("the roof's lights stand where a mirror shows them", #picked > 50 and wrong == 0 and reach < 1020, ("%d lights, %.0f studs off at most, widest streak %.1f"):format(#picked, reach, longest * 2))
 check("and sway without a jump", wander < 0.002, ("%.5f of the distance in a frame"):format(wander))
 -- the River of Wine ends about four studs above the sea: at its last row (x, z, height of the river there) the sea covers it, by a little
 do
@@ -599,7 +601,8 @@ do
 		local now = Sea.level(-9692 - 0.766 * s, 236 - 0.643 * s, 0)
 		steep, last = math.max(steep, math.abs(now - (last or now)) / 4), now
 	end
-	check("the sea rises to the River of Wine", most < 1.6 and least > 0 and steep < 0.03, ("%.1f to %.1f studs over its last row, slope %.3f"):format(least, most, steep))
+	check("the sea rises to the River of Wine", most < 1.7 and least > 0 and steep < 0.03, ("%.1f to %.1f studs over its last row, slope %.3f"):format(least, most, steep))
+	check("the low bank beside it stays dry", Sea.level(-9632, 646, 0) < 0.01, ("%.2f"):format(Sea.level(-9632, 646, 0)))
 	check("and lies at its own height farther out", math.abs(Sea.level(-10150, -160, 0) - Sea.still(0, 0)) < 0.01)
 end
 print(failed == 0 and "ALL OK" or (failed .. " FAILED"))

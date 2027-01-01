@@ -190,12 +190,13 @@ Config.Holds = {
 	{ name = "The Sunless Sea", x = 9560, z = 960, r0 = 5200, r1 = 6800, keep = 0 }, -- its water never moves, so no step where the two meet
 }
 
--- Rivers that end higher than the sea: the sea rises to meet them and takes some of their colour. x, z = the middle of the river's last row of water,
--- ux, uz = the way upstream (length 1), High = studs the river stands there, Up = studs the sea goes on rising per stud upstream (a little less than the
--- river does, so that the river comes out of it), Top = where that ends, Run = studs seaward until the sea lies at its own height, From and To = studs to
--- the side between which all of it fades, Stain = studs seaward the colour reaches.
+-- Rivers that end higher than the sea: the sea rises to meet them inside their bed and carries their colour out. x, z = a place just before the river's last row of water,
+-- ux, uz = the way upstream (length 1), High = studs the sea stands there, Up = studs it goes on rising per stud upstream (less than the river does, so that the river comes out of it),
+-- Run = studs seaward until the sea lies at its own height, Side = studs to the side and Inland = studs upstream between which the rise ends, Spread = how much wider it is per stud seaward;
+-- Meet = studs upstream where the two waters stand level and a low line of foam turns, half as wide as Seam.
+-- The colour runs out as one tongue: From = where it leaves the river, Wide = half its width there, Long = how far it reaches, Bend = studs to the side at its end (the coast's stream takes it south).
 Config.Mouths = {
-	{ name = "River of Wine", x = -9712, z = 206, ux = 0.766, uz = 0.643, High = 4.7, Up = 0.012, Top = 8, Run = 420, From = 220, To = 560, Stain = 330 },
+	{ name = "River of Wine", x = -9712, z = 206, ux = 0.766, uz = 0.643, High = 4.6, Up = 0.006, Run = 420, Side = { 105, 205 }, Inland = { 200, 320 }, Spread = 0.8, Meet = 122, Seam = 55, From = 34, Wide = 98, Long = 340, Bend = -190 },
 }
 
 -- New tidal ground: where the bared bed runs far out. The seabed tool and the map thread build exactly these.
@@ -377,14 +378,16 @@ Config.Bow = { Ships = { 1, 2, 3, 4 }, Rate = { 14, 26, 42, 60 }, Range = 500, F
 -- Life in seconds, Long = length in studs per stud of distance, Wide = depth as a share of the length, Aside = how far beside the middle in path widths,
 -- High = share left when the sun stands high, Road = from which strength of the sun's path on, Lift = studs above the water.
 Config.Glint = { Count = { 30, 50, 80, 110 }, From = 34, To = 980, Every = 1.3, Life = { 0.8, 1.25 }, Long = 0.19, Wide = 0.24, Aside = 0.75, Low = 0.55, High = 0.5, Road = 0.4, Lift = 0.5 }
--- The lights of the cave's roof, mirrored in the sea below it. Count = lights by quality level, Pieces = strokes each is broken into; From..To = how far off on the water; Every = seconds
--- between two choices; Ease = how fast an image comes and goes, per second; Lift = studs over the still water (the calm waves reach 1.2); Least = smallest light, as a share of the distance;
--- Spread = how far the waves pull an image up and down the view, in radians; Across = how much wider than high a piece is; Most = longest, in studs; Sway = how far it is pushed aside, as a
--- share of the distance; Dim = what the water gives back looking down and at a low angle; Ahead = cosine of the view's half width; Tone = how bright an image is beside its light.
-Config.Mirror = { Count = { 30, 60, 100, 150 }, Pieces = 4, From = 24, To = 900, Every = 0.4, Ease = 3, Lift = 1.3, Least = 0.005, Spread = 0.022, Across = 2.4, Most = 40, Sway = 0.004, Dim = { 0.35, 0.9 }, Ahead = 0.35, Tone = 0.6 }
--- The roof's wide, soft glows, painted into the water's own colour: the waves' slopes break them into streaks. Count = glows by quality level, Sides = directions round the eye they are sorted by, so that a corner asks only those before it, Stray = radians a wave may throw a glow aside,
--- Rough = how many times steeper than the painted wave the water throws it back (stands for the ripples on it, which break a glow into streaks), Wide = radius as a share of a glow's width, Every = seconds between two looks at the roof, Give = what the water gives back looking down and at a low angle, Fade = studs from where to where it ends.
-Config.Sheen = { Count = { 12, 24, 36, 48 }, Sides = 16, Stray = 0.3, Rough = 3, Wide = 0.95, Every = 0.2, Give = { 0.6, 2.4 }, Fade = { 900, 1900 } }
+-- The lights of the cave's roof, mirrored in the sea below it, each a streak of soft flecks straight below its light. Count = lights by quality level, Pieces = flecks in a streak, Above = which of them
+-- lies where a still mirror would show the light; From..To = how far off on the water; Every = seconds between two choices; Ease = how fast a streak comes and goes, per second; Lift = studs over
+-- the still water (the calm waves reach 1.2); Least = smallest half width and Thick = half height of a fleck, Apart = how near two streaks may stand, Step = from one fleck to the next, all in radians as the eye sees them;
+-- Most = longest half length, in studs; Sway = how far a fleck is pushed aside, as a share of the distance; Dim = what the water gives back near the eye and far off;
+-- Ahead = cosine of the view's half width; Tone = how bright a streak is beside its light; Late = seconds the water answers after the roof.
+Config.Mirror = { Count = { 12, 24, 34, 44 }, Pieces = 8, Above = 2, From = 24, To = 900, Every = 0.4, Ease = 1.5, Lift = 1.3, Least = 0.0085, Thick = 0.0044, Apart = 0.035, Step = 0.0085, Most = 40, Sway = 0.0055, Dim = { 0.2, 1.8 }, Ahead = 0.35, Tone = 0.7, Late = 1.3 }
+-- The glowing folds of the roof, painted into the water's own colour as broad soft bands. Count = folds by quality level, Sides = directions round the eye they are sorted by, so that a corner asks only those before it, Stray = radians a wave may throw a glow aside,
+-- Rough = how many times steeper than the painted wave the water throws it back (stands for the ripples on it, which break a glow into streaks), Wide = radius as a share of a fold's width, Tall = how many times longer towards the eye than wide, Every = seconds between two looks at the roof,
+-- Give = what the water gives back looking down and at a low angle, Fade = studs from where to where it ends, Gap = { across, along, studs a second }: size of the dark gaps between the bands and how fast they drift south, Bare = light left in a gap.
+Config.Sheen = { Count = { 12, 24, 36, 48 }, Sides = 16, Stray = 0.3, Rough = 2, Wide = 0.85, Tall = 2, Every = 0.2, Give = { 4.5, 12 }, Fade = { 900, 1900 }, Gap = { 50, 22, 2.2 }, Bare = 0.06 }
 Config.Spray = { Count = { 3, 6, 10, 14 }, Range = 260, Foam = 0.45, Every = 0.25, Burst = 5, Tries = 12, Above = 2, Wind = 0.8, FullWind = 25,
 	Texture = "rbxasset://textures/particles/smoke_main.dds" }
 
@@ -2116,7 +2119,7 @@ return {
 --!native
 -- Purpose: seabed height, distance to the shore and region weights for any place, from baked grids.
 -- Dependencies: SeaConfig, SeaBedData, SeaShoreData.
--- Public: bed(x,z), shore(x,z) -> distance, seawardX, seawardZ, weights(x,z,out), region(x,z), deepness(x,z), hold(x,z), mouth(x,z) -> rise, river colour, Index; below(own) -> the same for a sea under the ground.
+-- Public: bed(x,z), shore(x,z) -> distance, seawardX, seawardZ, weights(x,z,out), region(x,z), deepness(x,z), hold(x,z), mouth(x,z) -> how far the sea rises to a river, stain(x,z) -> how much of its colour it has, foam line; Index; below(own) -> the same for a sea under the ground.
 
 local here = script.Parent :: any
 local Config = require(here:WaitForChild("SeaConfig"))
@@ -2329,19 +2332,47 @@ function SeaField.hold(x: number, z: number): number
 	return share
 end
 
--- How many studs the sea rises to meet a river that ends above it, and how much of the river's colour it has there, 0 to 1.
-function SeaField.mouth(x: number, z: number): (number, number)
+-- The mouth of a river near here, how far upstream of it this place lies and how far to the side (to the right as one looks upstream is less than 0).
+local function mouthOf(x: number, z: number): (any, number, number)
 	for _, m in Config.Mouths do
 		local dx, dz = x - m.x, z - m.z
-		local reach = max(m.To, m.Run)
-		if dx * dx + dz * dz < reach * reach then
-			local up, side = dx * m.ux + dz * m.uz, abs(dx * m.uz - dz * m.ux)
-			local near = 1 - smooth((max(side, up) - m.From) / (m.To - m.From))
-			local rise = if up > 0 then min(m.High + up * m.Up, m.Top) else m.High * smooth(1 + up / m.Run)
-			return rise * near, smooth(1 + min(up, 0) / m.Stain) * near
+		if dx * dx + dz * dz < 700 * 700 then
+			return m, dx * m.ux + dz * m.uz, dx * m.uz - dz * m.ux
 		end
 	end
-	return 0, 0
+	return nil, 0, 0
+end
+
+-- How many studs the sea rises to meet a river that ends above it.
+function SeaField.mouth(x: number, z: number): number
+	local m, up, side = mouthOf(x, z)
+	if not m then
+		return 0
+	end
+	local out = abs(side) - max(-up, 0) * m.Spread
+	local near = (1 - smooth((out - m.Side[1]) / (m.Side[2] - m.Side[1]))) * (1 - smooth((up - m.Inland[1]) / (m.Inland[2] - m.Inland[1])))
+	return (if up > 0 then m.High + up * m.Up else m.High * smooth(1 + up / m.Run)) * near
+end
+
+-- How much of a river's colour the sea has here, 0 to 1, and how near the line is where the two meet. One tongue that bends, and splits into threads as it goes.
+function SeaField.stain(x: number, z: number): (number, number)
+	local m, up, side = mouthOf(x, z)
+	if not m then
+		return 0, 0
+	end
+	local seam = max(1 - abs(up - m.Meet) / m.Seam, 0) * (1 - smooth((abs(side) - m.Wide) / 30))
+	local out = m.From - up
+	if out <= 0 then
+		return 1 - smooth((abs(side) - m.Wide) / 34), seam
+	end
+	local far = out / m.Long
+	if far >= 1.15 then
+		return 0, seam
+	end
+	local across = (side - m.Bend * far ^ 1.7 + (46 * math.noise(x / 88, z / 88, 2.3) + 16 * math.noise(x / 31, z / 31, 7.7)) * min(far * 3, 1)) / (m.Wide * (1 - 0.35 * far))
+	local thread = smooth(0.5 + 2.1 * math.noise(across * 2.1 + 3.1, out / 210, 5.2))
+	local split = smooth((far - 0.18) / 0.5)
+	return (1 - smooth((abs(across) - 0.95 + 0.4 * min(far * 2.5, 1)) / 0.5)) * (1 - split + split * thread) * (1 - smooth((far - 0.45) / 0.7)), seam
 end
 
 -- A sea under the ground has no map of its own: open water of one region, shallower and quieter round its islands (SeaConfig.Below). The drawn edge comes from rays at the camera.
@@ -2375,7 +2406,10 @@ function SeaField.below(own: any): any
 	function Under.deepness(_x: number, _z: number): number
 		return 0
 	end
-	function Under.mouth(_x: number, _z: number): (number, number)
+	function Under.mouth(_x: number, _z: number): number
+		return 0
+	end
+	function Under.stain(_x: number, _z: number): (number, number)
 		return 0, 0
 	end
 	function Under.hold(_x: number, _z: number): number
@@ -3094,7 +3128,7 @@ end
 -- What a place always is; the drawn surface keeps one per vertex so that only the waves are worked out each time.
 export type Place = {
 	weights: { number }, range: number, breaker: number, great: number, hold: number,
-	shore: number, outX: number, outZ: number, bed: number, rise: number, stain: number, -- rise and stain: what a river's mouth gives (SeaField.mouth)
+	shore: number, outX: number, outZ: number, bed: number, rise: number, -- rise: to meet a river (SeaField.mouth)
 	waves: { number }?, coast: { number }?, grain: { number }?, -- what never changes at this spot, worked out once by the drawn surface
 }
 
@@ -3155,7 +3189,7 @@ function SeaWater.build(own: Own)
 
 	---------------------------------------------------------------- the surface
 	local function newPlace(): Place
-		return { weights = table.create(COUNT, 0), range = 0, breaker = 0, great = 0, hold = 1, shore = 0, outX = 0, outZ = 0, bed = 0, rise = 0, stain = 0 }
+		return { weights = table.create(COUNT, 0), range = 0, breaker = 0, great = 0, hold = 1, shore = 0, outX = 0, outZ = 0, bed = 0, rise = 0 }
 	end
 	local scratch = newPlace()
 	local weights = scratch.weights
@@ -3192,7 +3226,9 @@ function SeaWater.build(own: Own)
 		into.range, into.hold, into.breaker, into.great = range * hold, hold, breaker * calm, great * calm
 		into.shore, into.outX, into.outZ = Field.shore(x, z)
 		into.bed = Field.bed(x, z)
-		into.rise, into.stain = Field.mouth(x, z)
+		into.rise = Field.mouth(x, z)
+		local even = 1 - 0.9 * min(into.rise / 4, 1) -- no breaker runs up a river
+		into.breaker, into.great = into.breaker * even, into.great * even
 	end
 
 	local function use(place: Place, x: number, z: number, t: number)
@@ -4593,7 +4629,7 @@ function SeaSurface.new(layout: Layout, palette: Palette, water: any?)
 		alpha = table.create(count, 1), shelf = zeros(), shut = zeros(), window = nil :: number?, under = { 0, 0, 0 }, below = {} :: { any }, night = 0, still = 0, -- how closed the water is, how near its floor, how much a whirlpool closes it, the dark behind it; set by the client: half the width of the clear water, what swims below, the dark hours, the height of still water
 		clear = zeros(), low = zeros(), time = 0, -- how much the floor shows, how deep in a trough, the moment worked out
 		air = nil :: any, eye = nil :: { number }?, -- set by the client: SeaLight.air() and the camera's place
-		dark = 0, left = { 1, 1, 1 }, shine = nil :: ((number, number, number, number, number, number) -> (number, number))?, flare = zeros(), gleam = zeros(), lanterns = {} :: { any }, glows = {} :: { any }, ash = 0, -- set by the client: how black it is here, what that leaves of each colour, the firelight (SeaRender.shine); flare = its strength on the foam
+		dark = 0, left = { 1, 1, 1 }, shine = nil :: ((number, number, number, number, number, number) -> (number, number))?, flare = zeros(), gleam = zeros(), stain = zeros(), lanterns = {} :: { any }, glows = {} :: { any }, ash = 0, -- set by the client: how black it is here, what that leaves of each colour, the firelight (SeaRender.shine); flare = its strength on the foam
 		foam = zeros(), light = zeros(), up = zeros(), -- up: what raise added at each corner
 	}, SeaSurface)
 end
@@ -4653,7 +4689,7 @@ local KEPT = 12 -- moves of the grid that are remembered (shift)
 local REEF = Config.Reef
 local function spotAt(self: any, px: number, pz: number, level: number): any
 	local place = self.water.place(px, pz)
-	local look = table.create(15, 0) -- four colours, the full height of the waves here, coral below and which of its two lights
+	local look = table.create(17, 0) -- four colours, the full height of the waves here, coral below and which of its two lights; at a river's mouth also its share of the colour and of the foam line
 	for r, tone in self.tones do
 		local w = place.weights[r]
 		if w > 0.004 then
@@ -4681,15 +4717,19 @@ local function spotAt(self: any, px: number, pz: number, level: number): any
 			look[c + 3] += (pale - look[c + 3]) * bank + (dark - look[c + 3]) * coral
 		end
 	end
-	-- a river's mouth stains the sea, in tongues
+	-- a river carries its colour out: dark over the deep, clear and brownish over the sand
 	local wine = self.palette.river
-	if wine and place.stain > 0 then
-		local share = smooth(place.stain * 1.45 - 0.35 + 0.55 * math.noise(px / 110, pz / 110, 2.3) + 0.2 * math.noise(px / 34, pz / 34, 6.1))
-		for c = 1, 3 do
-			look[c] += (wine.deep[c] - look[c]) * share
-			look[c + 3] += ((wine.deep[c] + wine.edge[c]) / 2 - look[c + 3]) * share
-			look[c + 6] += (wine.edge[c] - look[c + 6]) * share
-			look[c + 9] += (wine.foam[c] - look[c + 9]) * share
+	if wine then
+		local share, seam = Field.stain(px, pz)
+		if share > 0 or seam > 0 then
+			for c = 1, 3 do
+				local thin = wine.edge[c] + (self.palette.sand[c] - wine.edge[c]) * 0.22
+				look[c] += (wine.deep[c] - look[c]) * share
+				look[c + 3] += ((wine.deep[c] + wine.edge[c]) / 2 - look[c + 3]) * share
+				look[c + 6] += (thin - look[c + 6]) * share
+				look[c + 9] += (wine.foam[c] - look[c + 9]) * share
+			end
+			look[16], look[17] = share, seam
 		end
 	end
 	-- near the camera the true ground (if the caller can read it) decides where the edge of the water lies
@@ -4880,7 +4920,7 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 	local X, Y, Z = self.x, self.y, self.z
 	local cx, cz, gx, gz = self.cx, self.cz, self.gx, self.gz
 	local R, G, B, F, M, thin = self.wr, self.wg, self.wb, self.foam, self.light, self.thin
-	local clear, low, shelf, shut = self.clear, self.low, self.shelf, self.shut
+	local clear, low, shelf, shut, stain = self.clear, self.low, self.shelf, self.shut, self.stain
 	self.time = t
 	local water = self.water
 	local WHIRL, SUNK, shape, whirl, calming = water.whirlpool, water.sunk, water.surface, water.whirl, water.mercy
@@ -4967,6 +5007,13 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 			elseif depth >= 3 and depth < 11 and level[i] <= 3 then -- farther out the grid is too coarse for it: it would lie there as white specks
 				local rest = math.noise(x / 26, z / 26, t / 9)
 				foam = max(foam, 0.42 * smooth((rest - 0.05) / 0.3) * (1 - math.abs(depth - 6.5) / 4.5))
+			end
+			-- where a river comes out of the sea a low line of foam turns in small eddies
+			local seam = look[17]
+			stain[i] = look[16]
+			if seam > 0 then
+				local u, v = x / 15 + 1.6 * math.noise(x / 40, z / 40, t / 11), z / 15 + 1.6 * math.noise(z / 40, x / 40, t / 13 + 4)
+				foam = max(foam, 0.85 * smooth(seam * 1.6) * smooth((0.27 - math.abs(math.noise(u, v, t / 17))) / 0.2) * smooth(0.55 + 1.6 * math.noise(x / 52, z / 52, t / 20 + 9)))
 			end
 			-- by night the white road behind a wave is only a few long lines along the coast, seen from afar
 			if r then
@@ -5157,12 +5204,16 @@ function SeaSurface.shade(self: any, a: number, z1: number)
 			local turn = 2 * (nx * vx + ny * vy + nz * vz) / (nx * nx + ny * ny + nz * nz)
 			local dx, dy, dz = turn * nx - vx, turn * ny - vy, turn * nz - vz
 			local give = (GIVE[1] + (GIVE[2] - GIVE[1]) * (1 - clamp(facing, 0, 1)) ^ 2) * (1 - smooth((m - FADE[1]) / (FADE[2] - FADE[1]))) * (1 - F[i])
+			local GAP, BARE, TALL = Config.Sheen.Gap, Config.Sheen.Bare, 1 - 1 / Config.Sheen.Tall ^ 2
+			give *= BARE + (1 - BARE) * smooth(math.noise(X[i] / GAP[1], (Z[i] - t * GAP[3]) / GAP[2], 4.6) * 1.9 + 0.5)
 			for _, s in glows[min(math.atan2(-vz, -vx) % (2 * math.pi) * SIDES // (2 * math.pi), SIDES - 1) + 1] do
 				local px, py, pz = s.x - X[i], s.y - Y[i], s.z - Z[i]
 				local along = px * dx + py * dy + pz * dz
-				local near = 1 - (px * px + py * py + pz * pz - along * along) / (s.wide * s.wide)
+				local off = py - dy * along -- it misses by this much in height, which counts less: so the glow is drawn out towards the eye
+				local near = 1 - (px * px + py * py + pz * pz - along * along - off * off * TALL) / (s.wide * s.wide)
 				if near > 0 and along > 0 then
-					local k = min(give * near * near, 1)
+					local k = give * near * near
+					k /= 1 + k
 					lr, lg, lb = lr + s.r * k * (1 - lr), lg + s.g * k * (1 - lg), lb + s.b * k * (1 - lb)
 				end
 			end
@@ -5241,7 +5292,7 @@ export type Light = { x: number, y: number, z: number, size: number, colour: any
 export type Glow = { x: number, y: number, z: number, wide: number, r: number, g: number, b: number }
 
 local SeaMirror = {}
-local sqrt, sin, abs, min, max = math.sqrt, math.sin, math.abs, math.min, math.max
+local sqrt, sin, abs, min, max, clamp = math.sqrt, math.sin, math.abs, math.min, math.max, math.clamp
 
 -- A mirror shows a light where the straight line from the eye to its image under the water meets the surface.
 function SeaMirror.spot(light: Light, ex: number, ey: number, ez: number, still: number): (number, number, number)
@@ -5264,10 +5315,29 @@ function SeaMirror.choose(lights: { Light }, ex: number, ey: number, ez: number,
 	table.sort(list, function(a, b)
 		return worth[a] > worth[b] or (worth[a] == worth[b] and a < b)
 	end)
-	for i = #list, most + 1, -1 do
-		list[i] = nil
+	-- of lights that hang close together one is enough: their streaks would run into each other
+	local out: { number }, dirX: { number }, dirZ: { number } = {}, {}, {}
+	for _, i in list do
+		if #out == most then
+			break
+		end
+		local dx, dz = lights[i].x - ex, lights[i].z - ez
+		local far = sqrt(dx * dx + dz * dz) + 1e-6
+		dx, dz = dx / far, dz / far
+		local alone = true
+		for n in out do
+			if abs(dirX[n] - dx) + abs(dirZ[n] - dz) < M.Apart then
+				alone = false
+				break
+			end
+		end
+		if alone then
+			table.insert(out, i)
+			table.insert(dirX, dx)
+			table.insert(dirZ, dz)
+		end
 	end
-	return list
+	return out
 end
 
 -- The soft glows that look widest from here, whichever way the eye turns. The last ones fade towards the first that is left out, so none of them jumps in.
@@ -5297,7 +5367,8 @@ function SeaMirror.glows(lights: { Light }, glow: (number, number) -> number, ex
 			local glowing = { x = light.x, y = light.y, z = light.z, wide = wide, r = light.colour.R * k, g = light.colour.G * k, b = light.colour.B * k }
 			local flat = sqrt((light.x - ex) ^ 2 + (light.z - ez) ^ 2)
 			local turn, step = math.atan2(light.z - ez, light.x - ex), 2 * math.pi / SHEEN.Sides
-			local half = if flat > wide then math.asin(wide / flat) + SHEEN.Stray else math.pi
+			local high = wide * (1 + (SHEEN.Tall - 1) * abs(light.y - ey) / sqrt(flat * flat + (light.y - ey) ^ 2)) -- drawn out over an eye that stands nearly below it, it reaches round to more sides
+			local half = if flat > high then math.asin(high / flat) + SHEEN.Stray else math.pi
 			for side = 1, SHEEN.Sides do
 				local off = abs(((side - 0.5) * step - turn + math.pi) % (2 * math.pi) - math.pi)
 				if off < half + step / 2 then
@@ -5308,25 +5379,23 @@ function SeaMirror.glows(lights: { Light }, glow: (number, number) -> number, ex
 	end
 end
 
--- One mirror image is a few pieces, one under the other as the eye sees them, each lying across: the light a calm swell breaks up.
--- Returns the middle of piece k, half its length towards the eye and half its width, the way to the eye, and how much of the light it gives back.
+-- One mirror image is a streak of soft flecks that lie across, straight below its light as the eye sees it, from the image down towards the eye: a light that a calm swell breaks up.
+-- Returns the middle of fleck k, half its width, half its length towards the eye, the way to the eye, and how bright it is: most far off, little near the eye, less towards both ends.
 function SeaMirror.stroke(light: Light, ex: number, ey: number, ez: number, still: number, i: number, k: number, now: number): (number, number, number, number, number, number, number)
-	local x, z, d = SeaMirror.spot(light, ex, ey, ez, still)
 	local up = max(ey - still, 1)
-	local far = sqrt((light.x - ex) ^ 2 + (light.y - ey) ^ 2 + (light.z - ez) ^ 2)
+	local lx, lz = light.x - ex, light.z - ez
+	local flat = max(sqrt(lx * lx + lz * lz), 1)
+	local toX, toZ = -lx / flat, -lz / flat
+	local down = min(math.atan2(up + max(light.y - still, 1), flat) + (k - M.Above) * M.Step, 1.45) -- how far this fleck lies under the horizon, in radians
+	local d = up / math.tan(down)
 	local away = sqrt(d * d + up * up)
-	local toX, toZ = (ex - x) / max(d, 1), (ez - z) / max(d, 1)
-	local low = up / away
-	-- two slow waves of different length pass under it: they push the pieces aside and show now this one, now that one
-	local a, b = sin(x * 0.085 + z * 0.06 + now * 1.15 + i + k * 1.9), sin(z * 0.17 - x * 0.04 + now * 1.9 + i * 2.4 - k * 2.6)
-	local middle = (M.Pieces + 1) / 2
-	local off = (k - middle) / middle
-	local aside = (a * 0.7 + b * 0.3) * M.Sway * away
-	local along = min((off + 0.25 * b) * M.Spread * away / max(low, 0.02), d * 0.6)
-	local wide = max(light.size / far, M.Least) * away / 2 * (1 - 0.35 * abs(off))
-	local lit = (1 - 0.45 * abs(off)) * (0.55 + 0.45 * a * b + 0.25 * a)
-	return x + toX * along - toZ * aside, z + toZ * along + toX * aside, min(wide * 0.55 / max(low, 0.02), M.Most), wide * M.Across, toX, toZ,
-		max(lit, 0) * (M.Dim[1] + (M.Dim[2] - M.Dim[1]) * (1 - low) ^ 2)
+	-- the swell that runs south pushes the flecks aside and lights now this one, now that one
+	local a, b = sin(k * 2.3 + i * 2.4 - now * 0.9), sin(k * 3.7 + i * 1.3 - now * 0.6)
+	local off = if k < M.Above then (M.Above - k) / M.Above else (k - M.Above) / (M.Pieces + 1 - M.Above)
+	local aside = (a * 0.4 + b * 0.6) * M.Sway * away * (0.3 + off)
+	local wide = max(light.size / sqrt(flat * flat + (light.y - ey) ^ 2), M.Least) * away * (1 + 0.45 * b) * (1 - 0.35 * off)
+	local lit = (1 - off * off) * (0.12 + 0.88 * clamp(0.5 + 0.55 * a + 0.3 * b, 0, 1))
+	return ex - toX * d - toZ * aside, ez - toZ * d + toX * aside, wide, min(M.Thick * away * away / up, M.Most), toX, toZ, min(lit * (M.Dim[1] + (M.Dim[2] - M.Dim[1]) * (1 - up / away) ^ 3), 1)
 end
 
 return SeaMirror
@@ -7247,6 +7316,12 @@ local Config = require(shared:WaitForChild("SeaConfig"))
 local SeaMirror = require(shared:WaitForChild("SeaMirror"))
 local SeaFixed = require((script.Parent :: any):WaitForChild("SeaFixed"))
 local M = Config.Mirror
+local CLEAR = Config.Look.FoamClear
+local RIM = 6
+local ROUND: { { number } } = {} -- the corners of a fleck's rim
+for k = 1, RIM do
+	ROUND[k] = { math.cos(k / RIM * 2 * math.pi), math.sin(k / RIM * 2 * math.pi) }
+end
 local AWAY = Vector3.new(0, -200, 0) -- where a stroke without a light waits, under the sea floor
 local BOX = 1020 -- half the mesh's box: the engine's parts end at 2048 studs
 
@@ -7271,24 +7346,27 @@ function SeaVault.new(folder: Instance, level: number): any
 		return nil
 	end
 	local count = M.Count[level + 1]
-	local verts, colors, slots: { Slot } = {}, {}, {}
+	local verts, hearts, rims, slots: { Slot } = {}, {}, {}, {}
 	local normal = mesh:AddNormal(Vector3.yAxis)
+	-- a fleck is bright in its middle and nothing at its rim
 	for i = 1, count do
-		local v = {}
-		local color = mesh:AddColor(Color3.new(1, 1, 1), 1)
-		colors[i], slots[i] = color, { light = nil, want = nil, full = 0 }
+		local rim = mesh:AddColor(Color3.new(1, 1, 1), 0)
+		rims[i], slots[i] = rim, { light = nil, want = nil, full = 0 }
 		for _ = 1, M.Pieces do
-			for k = 1, 4 do
+			local v, heart = {}, mesh:AddColor(Color3.new(1, 1, 1), 0)
+			table.insert(hearts, heart)
+			for k = 0, RIM do
 				v[k] = mesh:AddVertex(AWAY)
 				table.insert(verts, v[k])
 			end
-			for _, t in { { v[1], v[2], v[3] }, { v[1], v[4], v[2] } } do
-				local id = mesh:AddTriangle(t[1], t[2], t[3])
+			for k = 1, RIM do
+				local id = mesh:AddTriangle(v[0], v[k], v[k % RIM + 1])
 				mesh:SetFaceNormals(id, { normal, normal, normal })
-				mesh:SetFaceColors(id, { color, color, color })
+				mesh:SetFaceColors(id, { heart, rim, rim })
 			end
 		end
 	end
+	local colors = table.move(rims, 1, count, count * M.Pieces + 1, table.clone(hearts)) -- the hearts first: their alpha changes in every step
 	-- two specks far apart hold the mesh's box, so that its middle stays the part's middle
 	for _, side in { -1, 1 } do
 		local v = {}
@@ -7303,10 +7381,12 @@ function SeaVault.new(folder: Instance, level: number): any
 	end
 	part.Name = "RoofMirror"
 	part.Material = Enum.Material.Neon -- light, not something that is lit
+	part.DoubleSided = true
+	part.Transparency = CLEAR -- only then the corners may be clear
 	part.Parent = folder
 	return setmetatable({
-		mesh = fixed, part = part, verts = verts, colors = colors, slots = slots, roof = source, lights = nil :: any, due = 0, glows = {} :: { any }, most = Config.Sheen.Count[level + 1], dueGlows = 0, shown = true,
-		spots = table.create(#verts, AWAY), tints = table.create(count, Color3.new(1, 1, 1)),
+		mesh = fixed, part = part, verts = verts, colors = colors, hearts = table.move(colors, 1, count * M.Pieces, 1, {}), slots = slots, roof = source, lights = nil :: any, due = 0, glows = {} :: { any }, most = Config.Sheen.Count[level + 1], dueGlows = 0, shown = true,
+		spots = table.create(#verts, AWAY), tints = table.create(#colors, Color3.new(1, 1, 1)), alphas = table.create(count * M.Pieces, 0),
 	}, SeaVault)
 end
 
@@ -7335,7 +7415,7 @@ end
 function SeaVault.step(self: any, dt: number, eye: Vector3, look: Vector3, still: number, now: number)
 	local lights = self.roof.lights()
 	if not self.shown then
-		self.part.Transparency, self.shown = 0, true
+		self.part.Transparency, self.shown = CLEAR, true
 	end
 	if lights ~= self.lights then -- the roof went on to another square: the numbers of its lights are new
 		self.lights, self.due = lights, 0
@@ -7352,10 +7432,10 @@ function SeaVault.step(self: any, dt: number, eye: Vector3, look: Vector3, still
 	self.dueGlows -= dt
 	if self.dueGlows <= 0 then
 		self.dueGlows = Config.Sheen.Every
-		SeaMirror.glows(lights, self.roof.glow, eye.X, eye.Y, eye.Z, self.most, now, self.glows)
+		SeaMirror.glows(lights, self.roof.glow, eye.X, eye.Y, eye.Z, self.most, now - M.Late, self.glows)
 	end
 	local home = Vector3.new(eye.X, still + M.Lift, eye.Z)
-	local spots, tinted = self.spots, false
+	local spots, alphas, tinted = self.spots, self.alphas, false
 	for n, slot in self.slots do
 		if slot.light ~= slot.want then
 			slot.full = math.max(slot.full - dt * M.Ease, 0)
@@ -7363,24 +7443,34 @@ function SeaVault.step(self: any, dt: number, eye: Vector3, look: Vector3, still
 				slot.light = slot.want
 				if slot.light then
 					local c = lights[slot.light].colour
-					self.tints[n], tinted = Color3.new(c.R * M.Tone, c.G * M.Tone, c.B * M.Tone), true
+					local tint = Color3.new(c.R * M.Tone, c.G * M.Tone, c.B * M.Tone)
+					for row = (n - 1) * M.Pieces + 1, n * M.Pieces do
+						self.tints[row] = tint
+					end
+					self.tints[#self.slots * M.Pieces + n], tinted = tint, true
 				end
 			end
 		elseif slot.light then
 			slot.full = math.min(slot.full + dt * M.Ease, 1)
 		end
 		local i = slot.light
-		local full = if i and lights[i].size > 0 then slot.full * self.roof.glow(i, now) else 0
+		local full = if i and lights[i].size > 0 then slot.full * self.roof.glow(i, now - M.Late) else 0
 		for piece = 1, M.Pieces do
-			local k = ((n - 1) * M.Pieces + piece) * 4 - 3
+			local h = (n - 1) * M.Pieces + piece
+			local k = (h - 1) * (RIM + 1) + 1
 			if i and full > 0 then
-				local x, z, long, wide, toX, toZ, share = SeaMirror.stroke(lights[i], eye.X, eye.Y, eye.Z, still, i, piece, now)
-				local size = math.sqrt(full * share) -- it grows and shrinks instead of turning dark: a dark stroke would show on the water
+				local x, z, wide, long, toX, toZ, share = SeaMirror.stroke(lights[i], eye.X, eye.Y, eye.Z, still, i, piece, now)
 				local middle = Vector3.new(x - eye.X, 0, z - eye.Z)
-				local along, across = Vector3.new(toX, 0, toZ) * (long * size), Vector3.new(-toZ, 0, toX) * (wide * size)
-				spots[k], spots[k + 1], spots[k + 2], spots[k + 3] = middle + along, middle - along, middle + across, middle - across
-			else
-				spots[k], spots[k + 1], spots[k + 2], spots[k + 3] = AWAY, AWAY, AWAY, AWAY
+				local across, along = Vector3.new(-toZ, 0, toX) * wide, Vector3.new(toX, 0, toZ) * long
+				spots[k], alphas[h] = middle, full * share
+				for r = 1, RIM do
+					spots[k + r] = middle + across * ROUND[r][1] + along * ROUND[r][2]
+				end
+			elseif alphas[h] ~= 0 then
+				alphas[h] = 0
+				for r = k, k + RIM do
+					spots[r] = AWAY
+				end
 			end
 		end
 	end
@@ -7389,6 +7479,7 @@ function SeaVault.step(self: any, dt: number, eye: Vector3, look: Vector3, still
 	end
 	self.part.CFrame = CFrame.new(home)
 	self.mesh:BatchSetValues(self.verts, spots)
+	self.mesh:BatchSetValues(self.hearts, alphas)
 end
 
 function SeaVault.rest(self: any)
@@ -7829,6 +7920,8 @@ local function paint(target: Sheet, row: Row, lace: boolean)
 	local lit = s.shine ~= nil or s.dark > 0
 	local white, pale = s.palette.foam, s.palette.light
 	local foamTone, lightTone = Color3.new(white[1], white[2], white[3]), Color3.new(pale[1], pale[2], pale[3])
+	local river, stain = s.palette.river, s.stain
+	local wineTone = if river then Color3.new(river.foam[1], river.foam[2], river.foam[3]) else foamTone
 	local gain = LOOK.FoamGain * (1 + Config.Light.FoamLift * (if s.air then s.air.grey else 0))
 	if lace then
 		local white = false
@@ -7846,7 +7939,7 @@ local function paint(target: Sheet, row: Row, lace: boolean)
 		nVals[k] = Vector3.new(NX[i], NY[i], NZ[i])
 		if lace then
 			local m = s.light[i]
-			local c = if m > 0 then foamTone:Lerp(lightTone, m) else foamTone
+			local c = if m > 0 then foamTone:Lerp(lightTone, m) elseif stain[i] > 0 then foamTone:Lerp(wineTone, stain[i]) else foamTone
 			if lit then
 				local f, h = flare[i], gleam[i]
 				c = Color3.new(math.min(c.R * (left[1] + L[1] * f + K[1] * h), 1), math.min(c.G * (left[2] + L[2] * f + K[2] * h), 1), math.min(c.B * (left[3] + L[3] * f + K[3] * h), 1))

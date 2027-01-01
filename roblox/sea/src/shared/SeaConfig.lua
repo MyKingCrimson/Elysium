@@ -185,12 +185,13 @@ Config.Holds = {
 	{ name = "The Sunless Sea", x = 9560, z = 960, r0 = 5200, r1 = 6800, keep = 0 }, -- its water never moves, so no step where the two meet
 }
 
--- Rivers that end higher than the sea: the sea rises to meet them and takes some of their colour. x, z = the middle of the river's last row of water,
--- ux, uz = the way upstream (length 1), High = studs the river stands there, Up = studs the sea goes on rising per stud upstream (a little less than the
--- river does, so that the river comes out of it), Top = where that ends, Run = studs seaward until the sea lies at its own height, From and To = studs to
--- the side between which all of it fades, Stain = studs seaward the colour reaches.
+-- Rivers that end higher than the sea: the sea rises to meet them inside their bed and carries their colour out. x, z = a place just before the river's last row of water,
+-- ux, uz = the way upstream (length 1), High = studs the sea stands there, Up = studs it goes on rising per stud upstream (less than the river does, so that the river comes out of it),
+-- Run = studs seaward until the sea lies at its own height, Side = studs to the side and Inland = studs upstream between which the rise ends, Spread = how much wider it is per stud seaward;
+-- Meet = studs upstream where the two waters stand level and a low line of foam turns, half as wide as Seam.
+-- The colour runs out as one tongue: From = where it leaves the river, Wide = half its width there, Long = how far it reaches, Bend = studs to the side at its end (the coast's stream takes it south).
 Config.Mouths = {
-	{ name = "River of Wine", x = -9712, z = 206, ux = 0.766, uz = 0.643, High = 4.7, Up = 0.012, Top = 8, Run = 420, From = 220, To = 560, Stain = 330 },
+	{ name = "River of Wine", x = -9712, z = 206, ux = 0.766, uz = 0.643, High = 4.6, Up = 0.006, Run = 420, Side = { 105, 205 }, Inland = { 200, 320 }, Spread = 0.8, Meet = 122, Seam = 55, From = 34, Wide = 98, Long = 340, Bend = -190 },
 }
 
 -- New tidal ground: where the bared bed runs far out. The seabed tool and the map thread build exactly these.
@@ -372,14 +373,16 @@ Config.Bow = { Ships = { 1, 2, 3, 4 }, Rate = { 14, 26, 42, 60 }, Range = 500, F
 -- Life in seconds, Long = length in studs per stud of distance, Wide = depth as a share of the length, Aside = how far beside the middle in path widths,
 -- High = share left when the sun stands high, Road = from which strength of the sun's path on, Lift = studs above the water.
 Config.Glint = { Count = { 30, 50, 80, 110 }, From = 34, To = 980, Every = 1.3, Life = { 0.8, 1.25 }, Long = 0.19, Wide = 0.24, Aside = 0.75, Low = 0.55, High = 0.5, Road = 0.4, Lift = 0.5 }
--- The lights of the cave's roof, mirrored in the sea below it. Count = lights by quality level, Pieces = strokes each is broken into; From..To = how far off on the water; Every = seconds
--- between two choices; Ease = how fast an image comes and goes, per second; Lift = studs over the still water (the calm waves reach 1.2); Least = smallest light, as a share of the distance;
--- Spread = how far the waves pull an image up and down the view, in radians; Across = how much wider than high a piece is; Most = longest, in studs; Sway = how far it is pushed aside, as a
--- share of the distance; Dim = what the water gives back looking down and at a low angle; Ahead = cosine of the view's half width; Tone = how bright an image is beside its light.
-Config.Mirror = { Count = { 30, 60, 100, 150 }, Pieces = 4, From = 24, To = 900, Every = 0.4, Ease = 3, Lift = 1.3, Least = 0.005, Spread = 0.022, Across = 2.4, Most = 40, Sway = 0.004, Dim = { 0.35, 0.9 }, Ahead = 0.35, Tone = 0.6 }
--- The roof's wide, soft glows, painted into the water's own colour: the waves' slopes break them into streaks. Count = glows by quality level, Sides = directions round the eye they are sorted by, so that a corner asks only those before it, Stray = radians a wave may throw a glow aside,
--- Rough = how many times steeper than the painted wave the water throws it back (stands for the ripples on it, which break a glow into streaks), Wide = radius as a share of a glow's width, Every = seconds between two looks at the roof, Give = what the water gives back looking down and at a low angle, Fade = studs from where to where it ends.
-Config.Sheen = { Count = { 12, 24, 36, 48 }, Sides = 16, Stray = 0.3, Rough = 3, Wide = 0.95, Every = 0.2, Give = { 0.6, 2.4 }, Fade = { 900, 1900 } }
+-- The lights of the cave's roof, mirrored in the sea below it, each a streak of soft flecks straight below its light. Count = lights by quality level, Pieces = flecks in a streak, Above = which of them
+-- lies where a still mirror would show the light; From..To = how far off on the water; Every = seconds between two choices; Ease = how fast a streak comes and goes, per second; Lift = studs over
+-- the still water (the calm waves reach 1.2); Least = smallest half width and Thick = half height of a fleck, Apart = how near two streaks may stand, Step = from one fleck to the next, all in radians as the eye sees them;
+-- Most = longest half length, in studs; Sway = how far a fleck is pushed aside, as a share of the distance; Dim = what the water gives back near the eye and far off;
+-- Ahead = cosine of the view's half width; Tone = how bright a streak is beside its light; Late = seconds the water answers after the roof.
+Config.Mirror = { Count = { 12, 24, 34, 44 }, Pieces = 8, Above = 2, From = 24, To = 900, Every = 0.4, Ease = 1.5, Lift = 1.3, Least = 0.0085, Thick = 0.0044, Apart = 0.035, Step = 0.0085, Most = 40, Sway = 0.0055, Dim = { 0.2, 1.8 }, Ahead = 0.35, Tone = 0.7, Late = 1.3 }
+-- The glowing folds of the roof, painted into the water's own colour as broad soft bands. Count = folds by quality level, Sides = directions round the eye they are sorted by, so that a corner asks only those before it, Stray = radians a wave may throw a glow aside,
+-- Rough = how many times steeper than the painted wave the water throws it back (stands for the ripples on it, which break a glow into streaks), Wide = radius as a share of a fold's width, Tall = how many times longer towards the eye than wide, Every = seconds between two looks at the roof,
+-- Give = what the water gives back looking down and at a low angle, Fade = studs from where to where it ends, Gap = { across, along, studs a second }: size of the dark gaps between the bands and how fast they drift south, Bare = light left in a gap.
+Config.Sheen = { Count = { 12, 24, 36, 48 }, Sides = 16, Stray = 0.3, Rough = 2, Wide = 0.85, Tall = 2, Every = 0.2, Give = { 4.5, 12 }, Fade = { 900, 1900 }, Gap = { 50, 22, 2.2 }, Bare = 0.06 }
 Config.Spray = { Count = { 3, 6, 10, 14 }, Range = 260, Foam = 0.45, Every = 0.25, Burst = 5, Tries = 12, Above = 2, Wind = 0.8, FullWind = 25,
 	Texture = "rbxasset://textures/particles/smoke_main.dds" }
 

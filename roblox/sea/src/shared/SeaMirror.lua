@@ -12,7 +12,7 @@ export type Light = { x: number, y: number, z: number, size: number, colour: any
 export type Glow = { x: number, y: number, z: number, wide: number, r: number, g: number, b: number }
 
 local SeaMirror = {}
-local sqrt, sin, abs, min, max = math.sqrt, math.sin, math.abs, math.min, math.max
+local sqrt, sin, abs, min, max, clamp = math.sqrt, math.sin, math.abs, math.min, math.max, math.clamp
 
 -- A mirror shows a light where the straight line from the eye to its image under the water meets the surface.
 function SeaMirror.spot(light: Light, ex: number, ey: number, ez: number, still: number): (number, number, number)
@@ -35,10 +35,29 @@ function SeaMirror.choose(lights: { Light }, ex: number, ey: number, ez: number,
 	table.sort(list, function(a, b)
 		return worth[a] > worth[b] or (worth[a] == worth[b] and a < b)
 	end)
-	for i = #list, most + 1, -1 do
-		list[i] = nil
+	-- of lights that hang close together one is enough: their streaks would run into each other
+	local out: { number }, dirX: { number }, dirZ: { number } = {}, {}, {}
+	for _, i in list do
+		if #out == most then
+			break
+		end
+		local dx, dz = lights[i].x - ex, lights[i].z - ez
+		local far = sqrt(dx * dx + dz * dz) + 1e-6
+		dx, dz = dx / far, dz / far
+		local alone = true
+		for n in out do
+			if abs(dirX[n] - dx) + abs(dirZ[n] - dz) < M.Apart then
+				alone = false
+				break
+			end
+		end
+		if alone then
+			table.insert(out, i)
+			table.insert(dirX, dx)
+			table.insert(dirZ, dz)
+		end
 	end
-	return list
+	return out
 end
 
 -- The soft glows that look widest from here, whichever way the eye turns. The last ones fade towards the first that is left out, so none of them jumps in.
@@ -68,7 +87,8 @@ function SeaMirror.glows(lights: { Light }, glow: (number, number) -> number, ex
 			local glowing = { x = light.x, y = light.y, z = light.z, wide = wide, r = light.colour.R * k, g = light.colour.G * k, b = light.colour.B * k }
 			local flat = sqrt((light.x - ex) ^ 2 + (light.z - ez) ^ 2)
 			local turn, step = math.atan2(light.z - ez, light.x - ex), 2 * math.pi / SHEEN.Sides
-			local half = if flat > wide then math.asin(wide / flat) + SHEEN.Stray else math.pi
+			local high = wide * (1 + (SHEEN.Tall - 1) * abs(light.y - ey) / sqrt(flat * flat + (light.y - ey) ^ 2)) -- drawn out over an eye that stands nearly below it, it reaches round to more sides
+			local half = if flat > high then math.asin(high / flat) + SHEEN.Stray else math.pi
 			for side = 1, SHEEN.Sides do
 				local off = abs(((side - 0.5) * step - turn + math.pi) % (2 * math.pi) - math.pi)
 				if off < half + step / 2 then
@@ -79,25 +99,23 @@ function SeaMirror.glows(lights: { Light }, glow: (number, number) -> number, ex
 	end
 end
 
--- One mirror image is a few pieces, one under the other as the eye sees them, each lying across: the light a calm swell breaks up.
--- Returns the middle of piece k, half its length towards the eye and half its width, the way to the eye, and how much of the light it gives back.
+-- One mirror image is a streak of soft flecks that lie across, straight below its light as the eye sees it, from the image down towards the eye: a light that a calm swell breaks up.
+-- Returns the middle of fleck k, half its width, half its length towards the eye, the way to the eye, and how bright it is: most far off, little near the eye, less towards both ends.
 function SeaMirror.stroke(light: Light, ex: number, ey: number, ez: number, still: number, i: number, k: number, now: number): (number, number, number, number, number, number, number)
-	local x, z, d = SeaMirror.spot(light, ex, ey, ez, still)
 	local up = max(ey - still, 1)
-	local far = sqrt((light.x - ex) ^ 2 + (light.y - ey) ^ 2 + (light.z - ez) ^ 2)
+	local lx, lz = light.x - ex, light.z - ez
+	local flat = max(sqrt(lx * lx + lz * lz), 1)
+	local toX, toZ = -lx / flat, -lz / flat
+	local down = min(math.atan2(up + max(light.y - still, 1), flat) + (k - M.Above) * M.Step, 1.45) -- how far this fleck lies under the horizon, in radians
+	local d = up / math.tan(down)
 	local away = sqrt(d * d + up * up)
-	local toX, toZ = (ex - x) / max(d, 1), (ez - z) / max(d, 1)
-	local low = up / away
-	-- two slow waves of different length pass under it: they push the pieces aside and show now this one, now that one
-	local a, b = sin(x * 0.085 + z * 0.06 + now * 1.15 + i + k * 1.9), sin(z * 0.17 - x * 0.04 + now * 1.9 + i * 2.4 - k * 2.6)
-	local middle = (M.Pieces + 1) / 2
-	local off = (k - middle) / middle
-	local aside = (a * 0.7 + b * 0.3) * M.Sway * away
-	local along = min((off + 0.25 * b) * M.Spread * away / max(low, 0.02), d * 0.6)
-	local wide = max(light.size / far, M.Least) * away / 2 * (1 - 0.35 * abs(off))
-	local lit = (1 - 0.45 * abs(off)) * (0.55 + 0.45 * a * b + 0.25 * a)
-	return x + toX * along - toZ * aside, z + toZ * along + toX * aside, min(wide * 0.55 / max(low, 0.02), M.Most), wide * M.Across, toX, toZ,
-		max(lit, 0) * (M.Dim[1] + (M.Dim[2] - M.Dim[1]) * (1 - low) ^ 2)
+	-- the swell that runs south pushes the flecks aside and lights now this one, now that one
+	local a, b = sin(k * 2.3 + i * 2.4 - now * 0.9), sin(k * 3.7 + i * 1.3 - now * 0.6)
+	local off = if k < M.Above then (M.Above - k) / M.Above else (k - M.Above) / (M.Pieces + 1 - M.Above)
+	local aside = (a * 0.4 + b * 0.6) * M.Sway * away * (0.3 + off)
+	local wide = max(light.size / sqrt(flat * flat + (light.y - ey) ^ 2), M.Least) * away * (1 + 0.45 * b) * (1 - 0.35 * off)
+	local lit = (1 - off * off) * (0.12 + 0.88 * clamp(0.5 + 0.55 * a + 0.3 * b, 0, 1))
+	return ex - toX * d - toZ * aside, ez - toZ * d + toX * aside, wide, min(M.Thick * away * away / up, M.Most), toX, toZ, min(lit * (M.Dim[1] + (M.Dim[2] - M.Dim[1]) * (1 - up / away) ^ 3), 1)
 end
 
 return SeaMirror

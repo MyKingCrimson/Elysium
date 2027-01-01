@@ -59,13 +59,13 @@ The horizon is the same on every quality level, so nobody sees further by turnin
 - Counted offline, script time in a slow interpreter: a frame below costs about half of one above (5.1 against 11.0 ms on High, 0.6 against 1.6 on Lowest). In the game these numbers are far smaller; only the ratio counts.
 - The lamps' light on the water is the underground sea's `BelowAir`; the installer lifts it from 0.55 to 1.3 studs so that it lies on the waves.
 
-- The lights of the cave's roof mirror in the water (`SeaMirror`, `SeaVault`): up to 150 lights on High and 30 on Lowest, four pieces each, in one mesh of 1,200 triangles. The wide soft glows (`soft = true`) have no mesh: up to 48 of them are painted into the water's own colour, where the slope of each wave throws the line of sight back at them (`SeaConfig.Sheen`). Both wait for `BelowRoof.lights` and `BelowRoof.glow`.
+- The lights of the cave's roof mirror in the water (`SeaMirror`, `SeaVault`): up to 44 lights at the best quality and 12 at the lowest, each a streak of eight soft flecks straight below its light, in one mesh of at most 2,112 triangles. They answer the roof 1.3 seconds late. The wide soft glows (`soft = true`) have no mesh: up to 48 of them are painted into the water's own colour, where the slope of each wave throws the line of sight back at them (`SeaConfig.Sheen`): broad bands with dark gaps that drift south. Both wait for `BelowRoof.lights` and `BelowRoof.glow`.
 
 ## What keeps working
 - **Swimming:** Terrain no longer carries swimmers in the open sea, `SeaSwim` does. Rivers keep the engine's own swimming.
 - **Horses:** `SeaFloat.horse` lifts them, `HorseGait` lets the legs paddle, both through `SeaFloat`.
 - **Rivers and falls:** untouched, still `WaterSystem`. The sea now keeps its full height exactly where each river meets it. Before this check the sea would have sunk away up to 27 studs beside two mouths.
-- **Mouth of the River of Wine:** the river's water ends 3.8 studs above the sea. The sea rises to it over 420 studs (slope 0.017 at most) and is stained by it for about 330 (`SeaConfig.Mouths`).
+- **Mouth of the River of Wine:** the river's water ends 3.8 studs above the sea. The sea rises to it over 420 studs (slope 0.017 at most), inside the river's bed only. The wine runs out in one tongue that bends with the current, splits into threads and is gone after about 340 studs; a low line of foam and eddies marks where the two waters meet (`SeaConfig.Mouths`, `SeaField.stain`). The installer also sets the river's own colours in `WaterSystem` and `WineWater`, so that both sides match.
 - **No memory for editable meshes:** the sea lies flat and dark and tries again every 5 seconds; collars, glints, mirror and coast shapes wait 30.
 - **Edge of the Sunless Sea:** the tide fades out before it. Before this check there would have been a wall of water up to 14 studs high.
 - **Harbours:** Siren's End and Hearthholm keep about two thirds of their depth at low tide.
