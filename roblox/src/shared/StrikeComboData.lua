@@ -10,6 +10,8 @@ local DEEP = S.StormLight:Lerp(Theme.Color.Bg, 0.72) -- the dark violet of a sto
 local DUST = Theme.Color.Fog:Lerp(S.Cut, 0.7)
 local WHITE = Color3.new(1, 1, 1) -- a picture in its own colours
 local SOOT = Theme.Color.Fog:Lerp(Theme.Color.Bg, 0.72)
+local SOIL, LIP = S.Soil:Lerp(Theme.Color.Bg, 0.72), S.Soil:Lerp(Theme.Color.Bg, 0.1) -- torn earth: the furrow and its lips
+local EMBER = S.Soil:Lerp(Theme.Color.Bg, 0.6) -- an ember that has gone out
 -- In a pause nothing stands before the one who strikes or the weapon they raise: studs on the screen round the body, round the weapon, over which it comes back; where
 -- along the weapon is looked (tip 0, hand 1); seconds after the hit it gives way; what is left of a mark
 local READS = { Sight = 1.3, Near = 0.6, Soft = 0.8, Weapon = { 0, 0.35, 0.7, 1, 1.25 }, Calm = 0.2, Least = 0.08 }
@@ -20,28 +22,23 @@ return {
 	critical = {
 		LastFrom = { Greatsword = 43, Longsword = 38, Mace = 38, Bo = 36, Sabre = 28, Dagger = 11 }, -- criticals of two blows: the frame (weapon styles, skill.windows) from which a hit is the last one. Before it the school answers as to a light hit
 		First = 0.5, -- strength of a first blow
-		Tell = { Before = 0.34, Time = 0.26, Most = { [0] = 1, 2, 4, 6 }, Long = 0.5, Wide = 0.6, Tail = 0.8, Emission = { 0.35, 0.6 }, Z = 0.8, Glint = { From = 0.6, Long = 1.1, Wide = 0.34, For = 0.1 } }, -- seconds before the blow starts to move, and up the blade; blades at once; its length as a share of the blade; Glint: at the point, when it gets there, half its length and seconds
+		Quiet = 1.6, -- seconds after the wind-up in which its blows stay plain white if the last one never lands; until then nothing of the school shows
+		-- The server parries a critical in 7 frames (0.7 of the usual 10): who answers the glint at the point a quarter to a third of a second after it stands is in time
+		Tell = {
+			Before = 0.44, Time = 0.12, For = 0.16, Most = { [0] = 1, 2, 4, 6 }, -- seconds before the blow starts to move, up the blade, and how long the glint stays at the point; blades at once
+			Long = 0.55, Wide = 0.5, Tail = 0.7, Emission = 0.7, White = 0.55, Z = 3, -- the light on the blade: its length as a share of it; how far every school's colour goes to white; studs it is drawn nearer to the eye, so that no body hides it
+			Star = { Across = 1.25, Along = 0.8, Thick = 0.28, Starts = 0.35, See = 0.03 }, Halo = { Size = 1.5, Alpha = 0.45, Color = SOOT }, -- half its two rays; its size at the hilt; the least half ray as a share of the distance to the eye; a dark breath behind it by day, against a pale sky
+		},
 		Breath = {
 			Most = { [0] = 1, 2, 3, 4 }, Holds = { 0.06, 0.14 }, Leaves = 0.16, Shoots = 0.034, -- the blow's own hit-stop, within these seconds
 			Long = 4.1, Wide = 0.85, Closes = 0.35, Form = { point = 0.8, thin = 0.65, blunt = 1.5 }, Shade = 3.2, Dark = 0.35, Z = 1.9,
-			Drawn = { Count = { [0] = 0, 4, 7, 10 }, Fan = 105, High = { -0.25, 0.9 }, Far = { 3, 5 }, Wide = 0.34 }, -- degrees to both sides of straight behind them
-			Still = 0.7, -- how dark the one who is struck stands in it
-			Night = { Theme.Color.Bg, 0.8 }, -- a silhouette keeps its own colour in the dark, so at night it goes this far towards black
+			Still = { Fill = Theme.Color.Bg:Lerp(Color3.new(), 0.3), Alpha = 0.88, Rim = S.Cut, RimAlpha = 0.55 }, -- the one who is struck, the same in every school: ink, with a thin pale rim
 			Passed = 0.35, -- below this much of the first direction the striker counts as having run past
+			Tint = S.Cut, ShadeTint = SOOT, Emission = { 0.3, 0.6 }, -- day, night
 			Screen = { From = 1, Near = 35, Far = 70, Dark = { -0.06, 0.04, -0.5 }, DarkNight = { -0.03, 0.06, -0.4 }, Hard = { 0, 0, 0 }, HardNight = { 0, 0, 0 }, After = { 0, 0, 0 }, Tint = WHITE }, In = 0.03, Out = 0.12, -- the picture goes quiet for the two who fight
 		},
-		Looks = { -- by a row's Name
-			Plain = { Tint = S.Cut, Shade = SOOT, Emission = 0.2 },
-			Fire = { Tint = S.FireCore, Shade = S.Soil:Lerp(Theme.Color.Bg, 0.75), Emission = 0.6 },
-			Storm = { Tint = S.StormCore, Shade = DEEP, Emission = 0.6 },
-			Sea = { Tint = S.SeaFoam, Shade = S.SeaDeep, Emission = 0.2 },
-			Holy = { Tint = S.HolyCore, Shade = S.Soil:Lerp(Theme.Color.Bg, 0.45), Emission = 0.6 },
-			Blood = { Tint = S.BloodEdge, Shade = S.Blood, Emission = 0 },
-			Nature = { Tint = S.Petal, Shade = S.Leaf:Lerp(Theme.Color.Bg, 0.72), Emission = 0.1 },
-			Death = { Tint = S.DeathPale, Shade = S.DeathDark, Emission = 0.3 },
-			Force = { Tint = S.Force, Shade = S.ForceDeep, Emission = 0 },
-			Ash = { Tint = S.AshPale, Shade = S.AshDark, Emission = 0 },
-			Corruption = { Tint = S.Wish, Shade = S.WishHollow, Emission = 0 },
+		Tints = { -- of the gleam, by a row's Name
+			Plain = S.Cut, Fire = S.FireCore, Storm = S.StormCore, Sea = S.SeaFoam, Holy = S.HolyCore, Blood = S.BloodEdge, Nature = S.Petal, Death = S.DeathPale, Force = S.Force, Ash = S.AshPale, Corruption = S.Wish,
 		},
 	},
 	fire = {
@@ -365,6 +362,7 @@ return {
 		Rot = { Limbs = { 3, 6, 9, 11 }, Most = { [0] = 2, 5, 8, 11 }, Weight = { 0.3, 0.48, 0.66, 0.94 }, Over = 1.22, Picture = 6, Z = 0.7, Grows = 0.12, Every = { 0.1, 0.2 }, Leaves = 0.35 }, -- limbs by hit, how black the rest of them is; seconds between two jerks
 		Hide = { Fill = S.DeathDark, Edge = S.Death, Rim = 0.75, Flash = S.DeathPale },
 		Jerk = { N = 26, W = 12, RS = 24, LS = 24, RE = 30, LE = 30 }, -- degrees a joint is thrown about while it eats
+		Crit = { Size = 0.5, Tint = S.DeathPale:Lerp(S.Death, 0.3), Heart = 0.95, Behind = -2.2, Rim = S.DeathPale }, -- a critical's light: half as big, behind them, with a dark heart; they stand black before it with a pale rim
 		End = { Waits = 0.36, Light = 0.2, Size = 15, Drops = 0.17, Sinks = 1.2, Quiet = 0.35, Still = 0.62, Rises = 0.3 }, -- seconds until everything is taken in; the one light and its studs; the body drops, how far; how long nothing moves; until they stand again
 		Limp = { N = { -52, 8, 0 }, W = { -26, 0, 4 }, RS = { 8, 0, 0 }, LS = { 4, 0, 0 }, RE = { 6, 0, 0 }, LE = { 6, 0, 0 } },
 		Light = { Color = S.Death, Brightness = 3, Range = 26, Fade = 0.2, Hard = 0.05, Rest = 0.8 },
@@ -425,10 +423,12 @@ return {
 			Layers = { { Picture = "PlainBand", Tint = S.Cut, Dull = 0.25, Emission = 0.1, Wide = 2.1, Out = 0.05, Alpha = 0, Ends = 1.4, Z = 0, Flow = 0 } },
 		},
 		Line = { Tint = S.Cut, Night = 0.15, Emission = 0.2, Long = 3.1, Wide = 0.34, Shoots = 0.034, Holds = 0.05, Life = 0.18, Bits = { [0] = 0, 2, 3, 5 }, Flies = { 1.6, 3.6 }, Bit = { 0.5, 1.1 } }, -- half its length in studs, seconds until it breaks and until it is gone, splinters
+		Crit = { Line = 1.5, Flight = 1.35, Furrow = { Long = 5.4, Wide = 2.1, Cuts = 0.09, Stays = 1.1, Sinks = 0.5, Soil = SOIL, Lip = LIP, Every = 0.55 } }, -- after a critical's held breath: times the power move's line and flying cut; the ground torn open behind them: studs, seconds, studs between two handfuls of earth
 		Flight = { From = 1, Far = 2.4, Half = 1.9, Wide = 1.3, Life = 0.24, Mows = 1.1, Segments = { [0] = 6, 8, 10, 12 } }, -- the cut that flies on behind them: studs, half its length, seconds, studs between two tufts of grass it throws up
 		Send = { Strength = 0.45, Size = { 3, 5.5 } },
 		Puffs = {
 			Dust = { Asset = "Dust", Lit = true, Life = { 0.35, 0.65 }, Speed = { 4, 9 }, Spread = 20, Drag = 5, Rise = -3, Size = { 0.6, 1.7 }, Alpha = { 0.5, 1 }, Emission = 0, Colors = { DUST }, ZOffset = 0.2, Count = { [0] = 1, 1, 1, 1 } },
+			Clod = { Asset = "PlainGrass", Lit = true, Life = { 0.5, 0.85 }, Speed = { 7, 16 }, Spread = 30, Drag = 1, Rise = -40, Turn = 360, Size = { 0.24, 0.18 }, Alpha = { 0, 0 }, Hold = true, Emission = 0, Colors = { SOIL }, ZOffset = 0.35, Count = { [0] = 1, 1, 2, 3 } },
 			Grass = { Asset = "PlainGrass", Lit = true, Life = { 0.45, 0.8 }, Speed = { 9, 18 }, Spread = 24, Drag = 1.5, Rise = -34, Turn = 360, Size = { 0.3, 0.24 }, Alpha = { 0, 0 }, Hold = true, Emission = 0, Colors = { S.Grass }, ZOffset = 0.3, Count = { [0] = 1, 1, 2, 3 } },
 		},
 	},
@@ -459,6 +459,7 @@ return {
 		Rest = { Limbs = { [0] = 0, 6, 9, 11 }, Long = 0.86, Falls = 0.06, Lies = 0.34, Rises = 0.25, Stands = 0.1, Back = 0.16, Dark = 0.93, Pale = 0.55 },
 		Held = { Radius = 21, Reach = 1, Edge = 0.95, Sees = 86, From = 5, Tile = { [0] = 9, 9, 8, 7 }, Copies = { [0] = 0, 6, 12, 20 }, Sizes = { 2, 66 }, Search = 400, Each = 12, Pool = 60, Bends = 0.1, Holds = 0.14, Opens = 0.22, Gap = 1.17, Apart = 2, Torn = 7, Foot = 7, Ink = S.WishInk, Thick = 0.2, Walls = { [0] = 0, 0, 2, 3 }, Looks = 4, Tall = 5 }, -- studs of the ball, how far round it the houses and the ground go (the sky stays open above), how far they are seen, where it begins; pieces looked up in a frame; seconds; studs between two lines on the ground, on a wall, one piece in so many has none, how high a house may begin; lines on a wall, looks to each side, what counts as a wall
 		Ground = { Size = 5, Lasts = 0.95, Fades = 0.4, Closes = 0.4 },
+		Close = { Count = { [0] = 2, 4, 5, 6 }, Fan = 260, Stands = 4.7, Reach = 4.1, Blade = 1.3, Arc = 58, Tilt = 50, High = { -0.9, 1.3 }, Steps = 12, Hangs = 0.42, Wide = 0.78, Waits = 0.07, Takes = 0.13 }, -- a critical: swings that were never finished close in on them from every side but the striker's. Each is the blow of somebody who stands there: degrees between them, studs from the struck one, of the arm and the blade, half the swing's degrees, its slope, height; how much of it hangs there, seconds it hangs and until it is through
 		Screen = { From = 1, Near = 35, Far = 70, Dark = { -0.035, 0.04, -0.3 }, DarkNight = { -0.01, 0.02, -0.25 }, Hard = { 0, 0, 0 }, HardNight = { 0, 0, 0 }, After = { 0, 0, 0 }, Tint = Color3.new(1, 0.97, 0.95) },
 		Send = { Strength = 1, Size = 5, Seconds = 1.2 },
 	},
@@ -486,12 +487,15 @@ return {
 		Ground = { Size = { 2.6, 3.8, 5, 8.5 }, Alpha = 0.04, Pace = 2.4, Stays = 2, Sinks = 0.8 },
 		Grey = { Pace = 2.2, Weight = { 0.24, 0.42, 0.6, 0.86 }, Color = Color3.fromRGB(88, 86, 86), Late = 0.26, Leaves = 0.9, Rests = 0.55, Eases = 7 }, -- how much of their colour is gone after each hit; dim, never pale
 		Sad = { N = { -40, 0, 0 }, W = { -14, 0, 0 }, RS = { 6, 0, 0 }, LS = { 6, 0, 0 }, RE = { 10, 0, 0 }, LE = { 10, 0, 0 } }, SadBy = { 0.3, 0.45, 0.6, 1 }, SadFor = 1.6, SadPace = 2.6, -- the head hangs; how far, by hit; seconds
+		Crit = { Day = { S.AshDark, S.Ash:Lerp(S.AshDark, 0.5), EMBER }, Night = { S.AshPale, S.Ash, S.AshPale }, Wide = 1.35, More = { [0] = 1, 1, 2, 2 }, Burst = { 1, 1.5 } }, -- a critical: no colour of theirs, only grey and ember-dark; wider and more strands, sizes of its two bursts of flakes
 		Fall = { Every = { [0] = 0.3, 0.16, 0.09, 0.06 }, For = 1.3 }, -- flakes that come down after it
 		Screen = { From = 1, Near = 35, Far = 70, Dark = { -0.12, 0.02, -0.92 }, DarkNight = { -0.02, -0.02, -0.7 }, Hard = { 0, 0, 0 }, HardNight = { 0, 0, 0 }, After = { 0, 0, 0 }, Tint = Color3.new(1, 1, 1) },
 		Send = { Strength = 1, Size = 6, Seconds = 1 },
 		Puffs = {
 			Tick = { Asset = "AshFlake", Flipbook = 4, Lit = true, Life = { 0.25, 0.45 }, Speed = { 3, 7 }, Spread = 35, Drag = 6, Rise = -2, Size = { 0.3, 0.2 }, Alpha = { 0, 0.1 }, Hold = true, Turn = 90, Emission = 0, Colors = { WHITE }, ZOffset = 0.6, Count = { [0] = 2, 3, 5, 6 } },
 			Torn = { Asset = "AshFlake", Flipbook = 4, Lit = true, Life = { 0.5, 1 }, Speed = { 4, 13 }, Spread = 26, Drag = 4.5, Rise = -3, Size = { 0.62, 0.34 }, Alpha = { 0, 0.1 }, Hold = true, Turn = 120, Emission = 0, Colors = { S.AshDark }, ZOffset = 0.6, Count = { [0] = 3, 6, 9, 12 } },
+			Shower = { Asset = "AshFlake", Flipbook = 4, Lit = true, Life = { 0.6, 1.25 }, Speed = { 6, 24 }, Spread = 65, Drag = 3.4, Rise = -3, Size = { 0.42, 0.26 }, Alpha = { 0, 0.1 }, Hold = true, Turn = 160, Emission = 0, Colors = { S.AshDark, EMBER }, ZOffset = 0.6, Count = { [0] = 6, 12, 22, 32 } },
+			ShowerPale = { Asset = "AshFlake", Flipbook = 4, Life = { 0.6, 1.25 }, Speed = { 5, 20 }, Spread = 70, Drag = 3.4, Rise = -3, Size = { 0.34, 0.2 }, Alpha = { 0, 0.1 }, Hold = true, Turn = 160, Emission = 0, Colors = { S.Ash }, ZOffset = 0.7, Count = { [0] = 2, 4, 7, 10 } },
 			Flake = { Asset = "AshFlake", Flipbook = 4, Lit = true, Life = { 0.7, 1.3 }, Speed = { 0.4, 1.8 }, Spread = 90, Drag = 1.5, Rise = -3.2, Size = { 0.34, 0.24 }, Alpha = { 0, 0.1 }, Hold = true, Turn = 90, Emission = 0, Colors = { WHITE }, ZOffset = 0.5, Count = { [0] = 1, 1, 1, 2 } },
 			Snow = { Asset = "AshFlake", Flipbook = 4, Lit = true, Life = { 1, 1.5 }, Speed = { 0.3, 1.2 }, Spread = 60, Drag = 1, Rise = -3, Size = { 0.26, 0.2 }, Alpha = { 0, 0.2 }, Hold = true, Turn = 90, Emission = 0, Colors = { WHITE }, ZOffset = 0.3, Count = { [0] = 1, 1, 1, 2 } },
 		},

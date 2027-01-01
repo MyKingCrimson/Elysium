@@ -1231,7 +1231,9 @@ function StrikeSchools.init(lent: Host)
 end
 
 -- The school row a body strikes with, or nil for a plain strike.
-function StrikeSchools.rowOf(body: Model?): any
+local quiet: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any -- until when a critical's blows stay plain white
+
+local function schoolOf(body: Model?): any
 	local id = body and body:GetAttribute(DATA.Attribute)
 	if type(id) ~= "string" then
 		local plain = COMBO.plainHeavy
@@ -1243,6 +1245,13 @@ function StrikeSchools.rowOf(body: Model?): any
 	if combo and look ~= "classic" and StrikeCombos.ready(combo) then return combo end
 	local row = ROWS[id]
 	return if row and row.New then nil else row
+end
+
+-- What a body's blows are drawn as right now: its school, or plain white until a critical breaks out.
+function StrikeSchools.rowOf(body: Model?): any
+	local row = schoolOf(body)
+	local still = body and quiet[body]
+	return if row and still and os.clock() < still and row.Name ~= "Plain" and StrikeCombos.ready(COMBO.plainHeavy) then COMBO.plainHeavy else row
 end
 
 -- Copies `at` along one path of names and multiplies what lies at its end by k; a list on the way means every one in it.
@@ -1331,28 +1340,34 @@ function StrikeSchools.finish(s: Swing)
 	if element.stop then element.stop(s) end
 end
 
--- A critical hit is being wound up: seconds until the blow starts to move.
-function StrikeSchools.tell(attacker: Model, startup: number)
+-- A swing is being wound up. startup: for a critical hit, seconds until the blow starts to move; nil for any other.
+function StrikeSchools.tell(attacker: Model, startup: number?)
+	quiet[attacker] = if startup then os.clock() + startup + COMBO.critical.Quiet else nil
+	if not startup then return end
 	local root = rootOf(attacker)
-	if root and near(root.Position) then StrikeCritical.tell(attacker, StrikeSchools.rowOf(attacker), startup) end
+	if root and near(root.Position) then StrikeCritical.tell(attacker, schoolOf(attacker), startup) end
 end
 
 -- A strike landed. critical: which blow of a critical it was and the seconds the blow stands still. First: true when StrikeFX must leave the plain blood drops out (magic never draws them; blood does only while
 -- its meshes are missing). Second: true when the school has its own mark for the hit, so no star is drawn.
 function StrikeSchools.hit(attacker: Model?, target: Model, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean, critical: { blow: string, stop: number }?): (boolean, boolean)
-	local row = StrikeSchools.rowOf(attacker)
+	local last = critical ~= nil and critical.blow == "last"
+	local row = if last then schoolOf(attacker) else StrikeSchools.rowOf(attacker)
 	if not row or not near(position) then return false, false end
 	local s = attacker and swings[attacker]
 	if s and (s.base ~= row or (s.done and os.clock() - s.ended > DATA.Remember)) then s = nil end
 	local element = elements[row.Element]
 	if element.hit then
 		local own = fitted(row, attacker)
-		local info = { target = target, attacker = attacker, position = position, blow = blow, strength = strength, finisher = finisher, bright = bright }
-		if critical and critical.blow == "last" then
+		local info = { target = target, attacker = attacker, position = position, blow = blow, strength = strength, finisher = finisher, bright = bright, critical = last }
+		if critical and last then
 			info.strength = 1
 			local held = attacker and attacker:GetAttribute("Weapon")
 			local form, size = if type(held) == "string" then DATA.WeaponForm[held] else nil, if type(held) == "string" then DATA.WeaponSize[held] or 1 else 1
-			StrikeCritical.breathe(own, info, form, size, critical.stop, function() element.hit(s, own, info) end)
+			StrikeCritical.breathe(own, info, form, size, critical.stop, function()
+				if attacker then quiet[attacker] = nil end
+				element.hit(s, own, info)
+			end)
 		else
 			if critical then info.strength = COMBO.critical.First end
 			element.hit(s, own, info)

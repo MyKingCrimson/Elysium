@@ -7,10 +7,10 @@ local UP = Vector3.yAxis
 local FLAT = Vector3.new(1, 0, 1)
 local WHITE = Color3.new(1, 1, 1)
 
-type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean, away: Vector3? }
+type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean, away: Vector3?, critical: boolean? }
 type Rot = { limb: BasePart, link: any, born: number, start: number }
 type Bound = { link: any, way: Vector3, through: Vector3, level: Vector3, born: number, run: number }
-type Mark = { target: Model, root: BasePart, away: Vector3, course: Vector3, behind: number, bounds: { Bound }, hits: number, last: number, weight: number, rots: { Rot }, ends: number?, share: number, over: boolean }
+type Mark = { target: Model, root: BasePart, away: Vector3, course: Vector3, behind: number, bounds: { Bound }, hits: number, last: number, weight: number, rots: { Rot }, ends: number?, share: number, over: boolean, crit: boolean }
 
 local StrikeHeavy = require((script.Parent :: Instance):WaitForChild("StrikeHeavy")) :: any
 local lerp, unit, between, after = StrikeHeavy.lerp, StrikeHeavy.unit, StrikeHeavy.between, StrikeHeavy.after
@@ -245,7 +245,7 @@ local function decay(row: any, m: Mark)
 	if shade then shades[m] = shade end
 	local shown, torn, jerk = 0, 0, {} :: { [string]: { number } }
 	local lit = false
-	local flash: any = nil
+	local flash: any, heart: any = nil, nil
 	kit.host.run({
 		step = function(now: number, dt: number): boolean
 			local e = if m.ends then now - m.ends else -1 -- since the light
@@ -299,27 +299,39 @@ local function decay(row: any, m: Mark)
 				if not lit then
 					lit = true
 					kit.shine(row, function(): Vector3? return if os.clock() - (m.ends :: number) < E.Light then m.root.Position else nil end, true)
-					flash = kit.takeLink(kit.image("DeathFlash"), WHITE, 1, 2.2, 1)
+					local K = row.Crit
+					flash = kit.takeLink(kit.image("DeathFlash"), if m.crit then K.Tint else WHITE, 1, if m.crit then K.Behind else 2.2, 1)
+					if m.crit then heart = kit.takeLink(kit.image("StrikeGlow"), H.Fill, 0, K.Behind + 0.5, 1) end
 				end
 				if flash then
 					local u = e / E.Light
 					local camera = workspace.CurrentCamera
 					if u >= 1 or not camera then
 						kit.giveAll({ flash })
-						flash = nil
+						if heart then kit.giveAll({ heart }) end
+						flash, heart = nil, nil
 					else
-						local size = E.Size * lerp(0.75, 1.1, u ^ 0.4) / 2
+						local size = E.Size * lerp(0.75, 1.1, u ^ 0.4) / 2 * (if m.crit then row.Crit.Size else 1)
 						local up = camera.CFrame.UpVector
 						flash.a0.WorldCFrame, flash.a1.WorldCFrame = CFrame.fromMatrix(m.root.Position + up * size, -up, camera.CFrame.RightVector), CFrame.fromMatrix(m.root.Position - up * size, -up, camera.CFrame.RightVector)
 						flash.beam.FaceCamera = true
 						flash.beam.Width0, flash.beam.Width1 = size * 2, size * 2
 						flash.beam.Transparency = NumberSequence.new(math.clamp((u - 0.35) / 0.65, 0, 1) ^ 0.7)
 						flash.beam.Enabled = true
+						if heart then
+							local dark = size * row.Crit.Heart
+							heart.a0.WorldCFrame, heart.a1.WorldCFrame = CFrame.fromMatrix(m.root.Position + up * dark, -up, camera.CFrame.RightVector), CFrame.fromMatrix(m.root.Position - up * dark, -up, camera.CFrame.RightVector)
+							heart.beam.FaceCamera = true
+							heart.beam.Width0, heart.beam.Width1 = dark * 2, dark * 2
+							heart.beam.Transparency = NumberSequence.new(math.clamp((u - 0.6) / 0.4, 0, 1)) -- the dark is the last to go
+							heart.beam.Enabled = true
+						end
 					end
 				end
-				light.FillColor = H.Flash
+				light.FillColor = if m.crit then H.Fill else H.Flash
 				light.FillTransparency = lerp(0.05, 1, smooth((e - 0.05) / (E.Light - 0.05)))
-				light.OutlineTransparency = 1
+				light.OutlineTransparency = if m.crit then light.FillTransparency else 1
+				if m.crit then light.OutlineColor = row.Crit.Rim end
 				-- the strings are cut
 				local limp = smooth(e / E.Drops) * (1 - smooth((e - E.Still) / E.Rises))
 				StrikeHeavy.buckle(m.target, E.Sinks * limp)
@@ -331,6 +343,7 @@ local function decay(row: any, m: Mark)
 			for _, r in m.rots do kit.giveAll({ r.link }) end
 			for _, b in m.bounds do kit.giveAll({ b.link }) end
 			if flash then kit.giveAll({ flash }) end
+			if heart then kit.giveAll({ heart }) end
 			light.Adornee = nil
 			light.FillTransparency, light.OutlineTransparency = 1, 1
 			table.insert(lights, light)
@@ -375,7 +388,7 @@ StrikeDeath.element = {
 			-- everything runs out the way the first blade went, across the fight
 			local across = away:Cross(UP)
 			local course = unit((if cutAlong(info):Dot(across) < 0 then -across else across) + UP * row.Bound.Up, across)
-			local made: Mark = { target = info.target, root = root, away = away, course = course, behind = if course:Cross(UP):Dot(away) > 0 then 1 else -1, bounds = {}, hits = 0, last = now, weight = 0, rots = {}, ends = nil, share = share(row, root.Position, info), over = false }
+			local made: Mark = { target = info.target, root = root, away = away, course = course, behind = if course:Cross(UP):Dot(away) > 0 then 1 else -1, bounds = {}, hits = 0, last = now, weight = 0, rots = {}, ends = nil, share = share(row, root.Position, info), over = false, crit = false }
 			m = made
 			marks[info.target] = made
 			decay(row, made)
@@ -388,6 +401,7 @@ StrikeDeath.element = {
 		if big then
 			m.hits = #row.Rot.Limbs
 			m.weight = row.Rot.Weight[4]
+			m.crit = info.critical == true
 			m.ends = now + row.End.Waits
 			spread(row, m)
 			draw(row, m, info.position, B.Count[4][q], B.Over)

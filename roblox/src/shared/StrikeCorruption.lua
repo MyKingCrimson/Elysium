@@ -10,15 +10,15 @@ local FLAT = Vector3.new(1, 0, 1)
 local WHITE = Color3.new(1, 1, 1)
 local AWAY = CFrame.new(0, -500, 0)
 
-type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean, away: Vector3? }
+type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean, away: Vector3?, critical: boolean? }
 type Line = { limb: BasePart, link: any }
 type Twin = { model: Model, parts: { BasePart }, source: { BasePart }, whole: boolean, at: Vector3, record: { { CFrame } }, struck: number, shown: number, colour: number, lines: { Line } }
 type Stand = { cut: any, twin: Twin?, foe: Vector3, aside: number? } -- where the struck one stood; degrees round them that it steps aside
-type Mark = { target: Model, root: BasePart, attacker: Model?, away: Vector3, hits: number, last: number, lines: { Line }, stands: { Stand }, wish: string?, ends: number?, plucked: number, copies: { Twin }, share: number, over: boolean, place: any? }
+type Mark = { target: Model, root: BasePart, attacker: Model?, away: Vector3, hits: number, last: number, lines: { Line }, stands: { Stand }, wish: string?, ends: number?, plucked: number, copies: { Twin }, share: number, over: boolean, place: any?, ruled: boolean }
 
 local StrikeHeavy = require((script.Parent :: Instance):WaitForChild("StrikeHeavy")) :: any
 local before = StrikeHeavy.before
-local lerp, unit, after = StrikeHeavy.lerp, StrikeHeavy.unit, StrikeHeavy.after
+local lerp, unit, after, between = StrikeHeavy.lerp, StrikeHeavy.unit, StrikeHeavy.after, StrikeHeavy.between
 local shades, grade, share = StrikeHeavy.shades, StrikeHeavy.grade, StrikeHeavy.share
 
 local StrikeCorruption = {}
@@ -705,7 +705,7 @@ local function attend(row: any, m: Mark)
 			local force = math.exp(-since / L.Rings)
 			local swing = if m.ends then L.Swings * force * math.sin(since * L.Pitch) else 0
 			local picture = kit.image(if since < (if m.ends then L.Blurs[2] else L.Blurs[1]) then "WishPluck" else "WishLine")
-			local all = m.hits >= row.Releases and m.wish ~= nil
+			local all = m.ruled
 			local from = L.First - math.floor(m.hits / 2)
 			-- while they stand open there is nothing to rule
 			local K = row.Known
@@ -796,13 +796,51 @@ local function attend(row: any, m: Mark)
 	})
 end
 
-local function release(row: any, m: Mark, info: HitInfo, foot: Vector3, normal: Vector3)
+-- A critical: every swing that was never finished closes in on them at once, and the lines on them shiver as it does. Pale and matt, no light.
+local function closeIn(row: any, m: Mark, info: HitInfo)
+	local K = row.Close
+	local n = K.Count[kit.host.level()]
+	local cuts = {}
+	for i = 1, n do
+		local way = CFrame.Angles(0, math.rad(K.Fan * ((i - 0.5) / n - 0.5) + between({ -8, 8 })), 0) * m.away
+		local stands = m.root.Position + way * K.Stands + UP * lerp(K.High[1], K.High[2], (i * 0.618) % 1)
+		local level = CFrame.fromAxisAngle(way, math.rad(between({ -K.Tilt, K.Tilt })))
+		local turns = if i % 2 == 0 then 1 else -1
+		local cut: any = { row = row, body = info.attacker or m.target, done = true, held = true, sweep = 0, wide = K.Wide }
+		StrikeHeavy.band(cut)
+		if not cut.tips then break end
+		for k = 0, K.Steps do
+			local out = level * (CFrame.Angles(0, math.rad(K.Arc * turns * (2 * k / K.Steps - 1)), 0) * -way)
+			local tip = stands + out * (K.Reach + K.Blade / 2)
+			cut.tips[k + 1], cut.insides[k + 1] = tip, stands + out * (K.Reach - K.Blade / 2)
+			cut.along[k + 1] = if k > 0 then cut.along[k] + (tip - cut.tips[k]).Magnitude else 0
+		end
+		table.insert(cuts, cut)
+	end
+	local t0 = os.clock()
+	kit.host.run({
+		step = function(now: number): boolean
+			local t = now - t0
+			local through = math.clamp((t - K.Waits) / K.Takes, 0, 1)
+			for _, cut in cuts do cut.sweep = math.max(0.02, lerp(K.Hangs * smooth(t / K.Waits), 1, through ^ 1.25)) end
+			if through < 1 then return m.root.Parent ~= nil end
+			m.plucked = now
+			help.touch("Press", m.root.Position, { Size = row.Send.Size, Strength = row.Send.Strength, Seconds = row.Send.Seconds })
+			return false
+		end,
+		done = function()
+			for _, cut in cuts do cut.held = false end
+		end,
+	})
+end
+
+local function release(row: any, m: Mark, info: HitInfo, foot: Vector3, normal: Vector3, wish: string?)
 	local now = os.clock()
-	local wish = StrikeCorruption.wishOf(row, info.attacker)
 	m.wish = wish
 	m.ends = now + (if wish == "back" then row.Back.Waits else 0)
 	m.plucked = now
 	if wish == "back" then sides(row, m) end
+	m.ruled = wish ~= nil or info.critical == true
 	-- every limb is ruled now
 	for _, limb in limbsOf(row, m.target, row.Lines.Limbs[kit.host.level()]) do
 		local has = false
@@ -814,7 +852,8 @@ local function release(row: any, m: Mark, info: HitInfo, foot: Vector3, normal: 
 	StrikeHeavy.onGround("WishGround", WHITE, 0, 1, 0.03, foot, normal, function(t: number): number?
 		return if t >= G.Lasts then nil elseif closes then lerp(G.Size, G.Size * 0.35, smooth(t / G.Closes)) else G.Size * lerp(0.9, 1, smooth(t / 0.1))
 	end, function(t: number): number return math.max(1 - smooth(t / 0.05), smooth((t - G.Lasts + G.Fades) / G.Fades)) end)
-	if wish ~= "back" then help.touch("Press", m.root.Position, { Size = row.Send.Size, Strength = row.Send.Strength, Seconds = row.Send.Seconds }) end
+	if info.critical then closeIn(row, m, info) end
+	if wish and wish ~= "back" then help.touch("Press", m.root.Position, { Size = row.Send.Size, Strength = row.Send.Strength, Seconds = row.Send.Seconds }) end
 	if wish == "known" then known(row, m)
 	elseif wish == "seen" then seen(row, m)
 	elseif wish == "rest" then rest(row, m, foot, normal)
@@ -848,7 +887,7 @@ StrikeCorruption.element = {
 		local foot, normal = help.groundUnder(root.Position, if info.attacker then { info.target, info.attacker } else { info.target })
 		if not m then
 			if not kit.claim(row) then return end
-			local made: Mark = { target = info.target, root = root, attacker = info.attacker, away = away, hits = 0, last = now, lines = {}, stands = {}, wish = nil, ends = nil, plucked = now, copies = {}, share = share(row, root.Position, info), over = false, place = nil }
+			local made: Mark = { target = info.target, root = root, attacker = info.attacker, away = away, hits = 0, last = now, lines = {}, stands = {}, wish = nil, ends = nil, plucked = now, copies = {}, share = share(row, root.Position, info), over = false, place = nil, ruled = false }
 			for _, limb in limbsOf(row, info.target, row.Lines.Chest[q]) do table.insert(made.lines, ruled(limb, row, "WishLine")) end
 			m = made
 			marks[info.target] = made
@@ -857,7 +896,8 @@ StrikeCorruption.element = {
 		end
 		m.hits += 1
 		m.last, m.plucked, m.away = now, now, away
-		local last = help.isBig(row, info) and m.hits >= row.Releases
+		local big = help.isBig(row, info)
+		local last = big and m.hits >= row.Releases
 		if wish == "back" and not last and s and s.tips and info.attacker and info.attacker == m.attacker and #m.stands < row.Stand.Most then
 			-- the swing stays where it was made, and so does a copy of the one who made it
 			s.held, s.veil, s.stands = true, veil(row, info.attacker, m), true
@@ -886,7 +926,7 @@ StrikeCorruption.element = {
 				end
 			end
 		end
-		if last then release(row, m, info, foot, normal) end
+		if last or info.critical then release(row, m, info, foot, normal, if last then wish else nil) end
 	end,
 }
 

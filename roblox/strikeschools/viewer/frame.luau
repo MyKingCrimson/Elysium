@@ -60,8 +60,8 @@ return {
 		end
 		local high, cc = {}, "null"
 		for _, d in ws:GetDescendants() do
-			if d.d.ClassName == "Highlight" and d.Adornee and d.FillTransparency < 1 then
-				table.insert(high, string.format('{"who":"%s","a":%s,"col":[%s]}', d.Adornee.Name, n(1 - d.FillTransparency), rgb(d.FillColor)))
+			if d.d.ClassName == "Highlight" and d.Adornee and (d.FillTransparency < 1 or (d.OutlineTransparency or 1) < 1) then
+				table.insert(high, string.format('{"who":"%s","a":%s,"col":[%s],"e":%s,"ecol":[%s]}', d.Adornee.Name, n(1 - d.FillTransparency), rgb(d.FillColor or d.OutlineColor), n(1 - (d.OutlineTransparency or 1)), rgb(d.OutlineColor or d.FillColor)))
 			end
 		end
 		for _, d in ws.CurrentCamera:GetChildren() do

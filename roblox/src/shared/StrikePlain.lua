@@ -5,7 +5,7 @@
 
 local UP = Vector3.yAxis
 
-type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean, away: Vector3? }
+type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean, away: Vector3?, critical: boolean? }
 
 local StrikeHeavy = require((script.Parent :: Instance):WaitForChild("StrikeHeavy")) :: any
 local lerp, unit, aside, between = StrikeHeavy.lerp, StrikeHeavy.unit, StrikeHeavy.aside, StrikeHeavy.between
@@ -112,6 +112,45 @@ local function fly(row: any, from: Vector3, along: Vector3, way: Vector3, size: 
 	})
 end
 
+-- A critical tears the ground open behind them: a dark furrow with lighter lips, and earth that flies up along it.
+local function tear(row: any, foot: Vector3, normal: Vector3, way: Vector3, size: number)
+	local F = row.Crit.Furrow
+	local along = unit(way - normal * way:Dot(normal), way)
+	local across = normal:Cross(along)
+	local links = {}
+	for i, tint in { F.Lip, F.Soil } do
+		links[i] = kit.takeLink(kit.image("PlainLine"), if kit.isNight() then tint:Lerp(Color3.new(), 0.6) else tint, 0, 0.05 * i, 1)
+		links[i].beam.FaceCamera = false
+	end
+	local t0 = os.clock()
+	local long, thrown = F.Long * size, 0
+	kit.host.run({
+		step = function(now: number): boolean
+			local t = now - t0
+			if t >= F.Stays + F.Sinks then return false end
+			local cut = math.min(1, t / F.Cuts)
+			local gone = math.max(0, (t - F.Stays) / F.Sinks)
+			for i, link in links do
+				local from, to = foot - along * 0.5 + normal * 0.06 * i, foot + along * (long * cut) + normal * 0.06 * i
+				link.a0.WorldCFrame, link.a1.WorldCFrame = CFrame.fromMatrix(from, along, across), CFrame.fromMatrix(to, along, across)
+				link.beam.CurveSize0, link.beam.CurveSize1 = 0, 0
+				link.beam.FaceCamera = false
+				local wide = F.Wide * size * (if i == 1 then 1.7 else 1)
+				link.beam.Width0, link.beam.Width1 = wide, wide
+				link.beam.TextureLength = 1
+				link.beam.Transparency = NumberSequence.new(gone)
+				link.beam.Enabled = true
+			end
+			while thrown < long * cut do
+				kit.burst(row, { "Clod", "Grass" }, foot + along * thrown + UP * 0.25, unit(UP + along * 0.8, UP), Vector3.zero, 1, size)
+				thrown += F.Every
+			end
+			return true
+		end,
+		done = function() kit.giveAll(links) end,
+	})
+end
+
 StrikePlain.element = {
 	start = function(s: any) StrikeHeavy.band(s) end,
 	feed = function(s: any, at: Vector3, base: Vector3) StrikeHeavy.feed(s, at, base) end,
@@ -122,12 +161,14 @@ StrikePlain.element = {
 		local big = help.isBig(row, info)
 		local _, along = cutOf(info)
 		local size = if big then row.Big else lerp(0.8, 1, info.strength)
-		snap(row, info.position, along, info.blow, size, info.attacker)
+		local K = row.Crit
+		snap(row, info.position, along, info.blow, if info.critical then size * K.Line else size, info.attacker)
 		local ignore: { Instance } = if info.attacker then { info.target, info.attacker } else { info.target }
-		local foot, _, soft = help.groundUnder(root.Position, ignore)
+		local foot, normal, soft = help.groundUnder(root.Position, ignore)
 		local striker = if info.attacker then kit.rootOf(info.attacker) else nil
 		local away = unit((info.away or if striker then root.Position - striker.Position else info.blow) * Vector3.new(1, 0, 1), info.blow)
-		if kit.host.level() >= row.Flight.From then fly(row, root.Position + away * 0.9 + UP * 0.3, unit(along - away * along:Dot(away), aside(away)), away, size, if soft then foot + away * 0.9 else nil) end
+		if kit.host.level() >= row.Flight.From then fly(row, root.Position + away * 0.9 + UP * 0.3, unit(along - away * along:Dot(away), aside(away)), away, if info.critical then size * K.Flight else size, if soft then foot + away * 0.9 else nil) end
+		if info.critical then tear(row, foot, normal or UP, away, size / row.Big) end
 		sprinkle(row, "Dust", foot, if big then 7 else 3, if big then 1.4 else 0.7, 0.7, if big then 1.3 else 0.8)
 		if soft then sprinkle(row, "Grass", foot, if big then 9 else 5, if big then 1.8 else 1, 1.6, if big then 1.2 else 1) end
 		help.touch("Wind", foot, { Size = if big then row.Send.Size[2] else row.Send.Size[1], Strength = if big then 1 else row.Send.Strength })

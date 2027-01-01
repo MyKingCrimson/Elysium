@@ -6,7 +6,7 @@
 local UP = Vector3.yAxis
 local FLAT = Vector3.new(1, 0, 1)
 
-type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean, away: Vector3? }
+type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean, away: Vector3?, critical: boolean? }
 type Mark = { target: Model, foot: Vector3, normal: Vector3, away: Vector3, hits: number, last: number, size: number, want: number, grey: number, sad: number, share: number, colours: { Color3 }, over: boolean, drained: boolean, calm: () -> number, seen: (p: Vector3) -> number, sink: (p: Vector3) -> Vector3 }
 
 local StrikeHeavy = require((script.Parent :: Instance):WaitForChild("StrikeHeavy")) :: any
@@ -255,13 +255,18 @@ StrikeAsh.element = {
 		m.last, m.away = now, away
 		local n = if big then 4 else math.min(3, m.hits)
 		m.drained = big
+		local K = row.Crit
+		if info.critical then m.colours = if kit.isNight() then K.Night else K.Day end
 		m.grey, m.sad, m.want = row.Grey.Weight[n], row.SadBy[n], row.Ground.Size[n]
 		local D = row.Drain
-		drain(row, info.target, m.colours, away, D.Count[n][q], D.Long[n], D.Wide[n], D.Holds[n], row.Drain.Up, m)
+		drain(row, info.target, m.colours, away, D.Count[n][q] + (if info.critical then K.More[q] else 0), D.Long[n], D.Wide[n] * (if info.critical then K.Wide else 1), D.Holds[n], row.Drain.Up, m)
 		-- small and clear: here it struck. What comes off them is dark from the first blow on, torn along the cut
 		local _, along = StrikeHeavy.cutOf(info)
 		kit.burst(row, { "Tick" }, info.position, unit(away + UP * 0.2, UP), Vector3.zero, 1, 1)
 		kit.burst(row, { "Torn" }, info.position + away * 0.6, unit(along + away * 0.9 + UP * 0.25, away), Vector3.zero, 0.8 + 0.2 * n, 1)
+		if info.critical then
+			for _, k in K.Burst do kit.burst(row, { "Shower", "ShowerPale" }, info.position + away * 0.7 * k, unit(away + UP * 0.45 * k, away), Vector3.zero, k, 1) end
+		end
 		if big then help.touch("Press", m.foot, { Size = row.Send.Size, Strength = row.Send.Strength, Seconds = row.Send.Seconds }) end
 	end,
 }

@@ -1498,7 +1498,7 @@ function emitterFor(slot: Slot, layer: string, spec: any): ParticleEmitter?
 end
 
 -- The body that was hit flashes in the strike's colour for an instant (a smooth swell, not a hard flash).
-local function flash(target: Model, colour: Color3, alpha: number?, holds: number?)
+local function flash(target: Model, colour: Color3, alpha: number?, holds: number?, rim: Color3?, edge: number?)
 	local F = CONTACT.Flash
 	local cap = F.Max[level()] or 0
 	local h: Highlight? = nil
@@ -1521,7 +1521,8 @@ local function flash(target: Model, colour: Color3, alpha: number?, holds: numbe
 	light.FillColor = colour
 	local peak = alpha or 1 - (if Schools.reduced() then F.Reduced else F.Alpha)
 	local stays = F.In + (holds or 0)
-	light.FillTransparency = 1
+	light.FillTransparency, light.OutlineTransparency = 1, 1
+	if rim then light.OutlineColor = rim end
 	light.Adornee = target
 	light.Parent = fxFolder()
 	local t0 = os.clock()
@@ -1531,11 +1532,12 @@ local function flash(target: Model, colour: Color3, alpha: number?, holds: numbe
 			if t >= stays + F.Out or not target.Parent then return false end
 			local a = if t < F.In then t / F.In elseif t < stays then 1 else 1 - (t - stays) / F.Out
 			light.FillTransparency = 1 - peak * a
+			if rim then light.OutlineTransparency = 1 - (edge or 1) * a end
 			return true
 		end,
 		done = function()
 			light.Adornee = nil
-			light.FillTransparency = 1
+			light.FillTransparency, light.OutlineTransparency = 1, 1
 		end,
 	})
 end
@@ -1624,8 +1626,8 @@ local function contact(target: Model, attacker: Model?, region: string?, kind: s
 		end
 	end
 	if critical and critical.blow == "last" then
-		local dark, alpha = Critical.still(school)
-		flash(target, dark, alpha, critical.stop)
+		local dark, alpha, rim, edge = Critical.still()
+		flash(target, dark, alpha, critical.stop, rim, edge)
 	else
 		flash(target, colours.rim)
 	end
@@ -1858,7 +1860,7 @@ function StrikeFX.start()
 				onHit(...)
 			elseif event == "Swing" then
 				local body, _, _, _, startup, _, info = ...
-				if type(info) == "table" and info.slot == "Skill" and typeof(body) == "Instance" and body:IsA("Model") and type(startup) == "number" then Schools.tell(body, startup) end
+				if typeof(body) == "Instance" and body:IsA("Model") then Schools.tell(body, if type(info) == "table" and info.slot == "Skill" and type(startup) == "number" then startup else nil) end
 			end
 		end))
 	end
