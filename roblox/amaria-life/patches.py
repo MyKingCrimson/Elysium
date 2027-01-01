@@ -49,10 +49,8 @@ ADMIN = [ # F2, Entities
 ]
 CLOTH = [('local ClothSim = {}\n', 'local ClothSim = {}\nClothSim.After = {} :: { () -> () } -- [ElysiumAmariaLife] called each frame once every cloth is laid: for what lies on a cloth\n'),
 ('\t\t\tsimulated += 1\n\t\tend\n\tend\nend\n', '\t\t\tsimulated += 1\n\t\tend\n\tend\n\tfor _, after in ClothSim.After do after() end -- [ElysiumAmariaLife]\nend\n')]
-PACK = [('''	tintHeld(player) -- [ItemModels]
-	local load, capacity = carry(c)
-''', '''	tintHeld(player) -- [ItemModels]
-	do -- [ElysiumAmariaLife] who carries one of Amaria's wishes: AmariaCloak draws her lines on their cloak
+PACK = [('''	applyCarry(player)
+	RECIPES.onInventory(player, c)''', '''	do -- [ElysiumAmariaLife] who carries one of Amaria's wishes: AmariaCloak draws her lines on their cloak
 		local wish = nil
 		for _, list in ipairs({ c.inv.bag, c.inv.bar }) do
 			for _, s in ipairs(list) do
@@ -62,6 +60,6 @@ PACK = [('''	tintHeld(player) -- [ItemModels]
 		end
 		if player:GetAttribute("AmariaWish") ~= wish then player:SetAttribute("AmariaWish", wish) end
 	end
-	local load, capacity = carry(c)
-''')] # so that everybody sees it
+	applyCarry(player)
+	RECIPES.onInventory(player, c)''')] # so that everybody sees it
 PATCHES = [('ServerScriptService.CreatureService', SERVICE), ('ReplicatedStorage.ItemData', ITEMS), ('ServerScriptService.AdminServer', ADMIN), ('ServerScriptService.GameServer', PACK), ('ReplicatedStorage.ClothSim', CLOTH)]
