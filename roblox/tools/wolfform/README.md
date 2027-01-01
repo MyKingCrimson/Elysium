@@ -1,6 +1,6 @@
 # wolfform: the werewolves' wolf form, from the design to the game
 
-His and hers, ready for animation. Nothing is in the place yet, and nothing in the game turns a player into it: the perk that does comes later (owner, Dec 30). The design is approved (owner, Dec 30, sketch 8). Model, poses and film: project files, `races/wolf-form/code/rig` (MODELS below).
+His and hers, ready for animation. Not in the place yet, and nothing in the game turns a player into it: the perk that does comes later (owner, Dec 30). The design is approved (owner, Dec 30, sketch 8). Model, poses and film: project files, `races/wolf-form/code/rig` (MODELS below).
 
 - `body.py MODELS OUT` writes `Wolf_His` and `Wolf_Hers`, each near, mid (from 32 studs) and far (from 75), and `Wolves.json`.
 - `build_body.py OUT/Wolves.json` writes `install/install_wolf_form.lua`; `test_body.py LUAU SHIM` tests it on stand-ins.
@@ -26,3 +26,13 @@ One 1024 picture and one roughness picture each; four bones a point at most.
 - `WolfRig.Range` is the tested range. A strong bend forward lifts the hackles; turn `Hackles` back by about half of it, or leave it for anger.
 
 Order in Studio: import the FBX files, run `install_wolf_form.lua`, look at both under `ReplicatedStorage.Creatures`. Then the F2 menu, with the first movements. Not measured in Studio yet.
+
+## Movements and the game (Jan 1)
+
+Needs the creature base and the kobolds (PR 73), which the playtest file has. Eight movements, 60 pictures a second: idle 12 s, walk 3.84 studs/s, run on all fours 18.4 studs/s, howl, rake (right hand, wounds in pictures 64 to 76), bite (62 to 73), hit, die.
+
+- `anim.py` (needs MODELS: `make.py`'s files; `move.py` is the skeleton) makes the clips. Hips begin, the rest follows late; tail, ears, braids and hackles hang on springs; hands and body are set on the ground by the skin. `check.py` measures sliding feet, sinking in, jumps.
+- `mkclips.py MODELS BASE` packs them: `WolfClips`, `WolfTextHis`, `WolfTextHers`, and `WolfReach`, where claws and jaws are while they strike (the unseen hitbox, server side).
+- `src/shared/WolfData.lua` rows (numbers are proposals), `WolfPoses.lua` plays them, `roblox/wolfform/patches.py` plugs them in.
+- `run.py LUAU SCRIPTS BASE [fight | crowd | look]` fights offline on the place's own creature scripts. `test_install.py` runs the installer on them.
+- `install/build_install_werewolves.py [SCRIPTS]` writes `install/install_werewolves.lua`: people, face guard, face bake and wolf form in one.
