@@ -63,6 +63,26 @@ local function pose(cf, s)
 	end
 	b:solve()
 end
+-- down behind her rail: the knees take it, one hand goes to the planks (Rigging.settle, the same numbers)
+local LANDDEEP, LANDSECONDS = 1.0, 0.6
+local function settle(u)
+	local function ease(t) t = math.clamp(t, 0, 1) return t * t * (3 - 2 * t) end
+	local w = ease(u / 0.2) * (1 - ease((u - 0.34) / 0.66))
+	if w <= 0.01 then return end
+	local b = P.body
+	local J, feet, floor = b.joints, {}, math.huge
+	for _, q in { "R", "L" } do feet[q] = (b.parts[q .. "K"].CFrame * J[q .. "A"].C0).Position floor = math.min(floor, feet[q].Y) end
+	local c0 = J.R.C0
+	J.R.Transform = c0:Inverse() * CFrame.new(0, -LANDDEEP * w, 0.25 * w) * CFrame.Angles(-0.35 * w, 0, 0) * c0 * J.R.Transform
+	J.W.Transform *= CFrame.Angles(-0.38 * w, 0.25 * w, 0)
+	b:solve()
+	for q, p in feet do p -= Vector3.new(0, (p.Y - floor) * 0.85 * w, 0) local x, y = ANIMS2.legTo(b.char, q == "R", p, b.parts.R.CFrame, 0.9) if x then J[q .. "H"].Transform, J[q .. "K"].Transform = x, y end end
+	local rt, own = b.root.CFrame, (b.parts.LE.CFrame * J.LW.C0 * CFrame.new(0, -0.25, 0)).Position
+	local down = rt.Position + rt.LookVector * 1.2 - rt.RightVector * 0.8
+	local x, y = ANIMS2.armTo(b.char, false, own:Lerp(Vector3.new(down.X, floor, down.Z), ease(w * 1.3)), b.parts.W.CFrame)
+	if x then J.LS.Transform, J.LE.Transform = x, y end
+	b:solve()
+end
 local at = Vector3.zero -- the middle of the body in A's space
 for f = -2 * 24, long * 24 - 1 do
 	if f >= 0 then
@@ -85,6 +105,7 @@ for f = -2 * 24, long * 24 - 1 do
 				if far > 0.8 then ask = { x = dx / far * w[3], z = dz / far * w[3], yaw = if w[3] > 0 then math.atan2(-dx, -dz) else P.yaw } else ask.yaw = P.yaw end end end
 			P:step(dt, on, DK.felt(HULL, on, sea), ask)
 			if fade > 0 then for _, k in P.body.ORDER do if kept[k] then P.body.joints[k].Transform = P.body.joints[k].Transform:Lerp(kept[k], fade) end end P.body:solve() end
+			if done and B and t - after < LANDSECONDS then settle((t - after) / LANDSECONDS) end
 			at = (fa:Inverse() * P.body.root.CFrame).Position
 			if t > 0 and not done then
 				local go

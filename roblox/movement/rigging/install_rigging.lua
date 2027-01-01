@@ -1317,7 +1317,7 @@ BoardLeap.CFG = {
 	Speed = 25, Least = 0.5, Most = 1.02, -- studs/s over the water, and the shortest and longest time in the air
 	Fall = 46, -- studs/s2: how heavy the body is in the air
 	Over = 3.4, -- studs behind her rail where the feet come down
-	Hang = 0.44, Stretch = 0.3, Brake = 1.95, HangUp = -2.95, HangBack = 1.45, -- caught: seconds until the haul begins, and where the body hangs from the rail; Stretch: how much further the arms give under the weight; Brake: studs under the body's middle where the feet meet her planks
+	Hang = 0.44, Stretch = 0.15, Brake = 2.3, Side = 1.6, Palm = 0.25, HangUp = -1.6, HangBack = 1.5, -- caught: seconds until the haul begins, and where the body hangs from the rail; Stretch: how much further the arms give under the weight; Brake: studs under the body's middle where the feet meet her planks, Side: how far out from the rail those are, Palm: how far out the hands lie on it
 	Drop = 64, -- studs/s2: down from her rail
 	Run = 17, -- studs/s it goes on with
 }
@@ -1363,7 +1363,7 @@ local KEY: { [string]: { number } } = {
 	land = { -16, 2, 10, 44, 44, 38, -36, 52, 46, -20, 10, 6, -70, -20, 3 }, -- the right foot reaches for the deck
 	reach = { 6, 26, 158, 14, 14, 152, -14, 18, 34, -56, -12, 6, -52, -26, -4 }, -- both hands go for the rail
 	hang = { 10, 30, 172, 8, 8, 172, -8, 8, 62, -76, -16, 42, -62, -22, 2 }, -- the legs come through against her side
-	swing = { 16, 34, 176, 6, 2, 176, -6, 2, 70, -40, 6, 52, -24, 2, -12 }, -- arms long, the feet go ahead to brake on her planks
+	swing = { 16, 34, 176, 6, 2, 176, -6, 2, 70, -40, 6, 52, -24, 2, -6 }, -- arms long, the feet go ahead to brake on her planks
 	over = { -4, 4, -45, 12, 75, 55, -12, 80, -6, -22, 0, 62, -88, -10, 25 }, -- the end of WaterEdge.climb
 	low = { 6, 28, 168, 8, 12, 168, -8, 12, 14, -36, -28, 2, -36, -28, 4 },
 }
@@ -1386,11 +1386,11 @@ function BoardLeap.step(s: State, dt: number, live: Live, run: number): Shape
 	local into = live.into
 	local yaw = math.atan2(-into.X, -into.Z)
 	local across = Vector3.new(-into.Z, 0, into.X)
-	local palm = function(sg: number): Vector3 return live.lip + across * (0.72 * sg) + into * 0.2 + Vector3.new(0, 0.12, 0) end
+	local palm = function(sg: number): Vector3 return live.lip + across * (0.72 * sg) - into * C.Palm + Vector3.new(0, 0.12, 0) end
 	local out: Shape = { root = CFrame.identity, pose = {}, speed = 0, done = false, mode = s.mode, handR = palm(1), handL = palm(-1), hands = 0,
 		footR = live.lip, footL = live.rail + Vector3.new(0, 0.42, 0) - across * 0.3, onFootR = 0, onFootL = 0 }
 	local at, v = Vector3.zero, KEY.run
-	local planks = function(sg: number, low: number): Vector3 return live.lip + across * (0.5 * sg) - into * 0.45 + Vector3.new(0, C.HangUp - C.Brake - low, 0) end
+	local planks = function(sg: number, low: number): Vector3 return live.lip + across * (0.5 * sg) - into * C.Side + Vector3.new(0, C.HangUp - C.Brake - low, 0) end
 	if s.mode == "hang" then out.footR, out.footL = planks(1, 0), planks(-1, 0.55) end
 	if s.mode == "step" then -- the last stride goes up onto the rail
 		local u = s.t / C.StepSeconds
@@ -1431,7 +1431,7 @@ function BoardLeap.step(s: State, dt: number, live: Live, run: number): Shape
 		local u = s.t / C.Hang
 		local give = s.t * math.exp(-15 * s.t)
 		local inward = math.min(s.speed:Dot(into), 22)
-		at = live.lip + Vector3.new(0, C.HangUp, 0) - into * C.HangBack + into * (inward * give * 0.8) + Vector3.new(0, math.max(s.speed.Y, -22) * give - C.Stretch * math.sin(math.pi * math.min(u, 1)), 0)
+		at = live.lip + Vector3.new(0, C.HangUp, 0) - into * C.HangBack + into * (inward * give * 0.8) + Vector3.new(0, math.max(s.speed.Y, -22) * give * 0.2 - C.Stretch * math.sin(math.pi * math.min(u, 1)), 0)
 		v = mix(mix(KEY.reach, KEY.swing, smooth(u / 0.35)), KEY.low, smooth((u - 0.5) / 0.5))
 		out.hands = 1
 		-- the boots meet her side, one a little before and above the other, and take the swing
@@ -1467,16 +1467,16 @@ function BoardLeap.step(s: State, dt: number, live: Live, run: number): Shape
 		-- the first foot over stands on the rail itself; from there it is a step down to her deck
 		out.footR = live.lip + into * 0.1 + across * 0.35 + Vector3.new(0, 0.42, 0)
 		local u = s.t / WaterEdge.seconds(s.climb)
-		out.onFootR = smooth((u - 0.2) / 0.3) * (1 - smooth((u - 0.6) / 0.24))
+		out.onFootR = smooth((u - 0.2) / 0.3) * smooth((s.t - 0.2) / 0.12) * (1 - smooth((u - 0.6) / 0.24))
 		local push = 1 - smooth(s.t / 0.2) -- the feet push off her side
 		if push > 0 then
-			out.footR, out.footL = planks(1, 0):Lerp(out.footR, smooth(s.t / 0.2)), planks(-1, 0.55)
-			out.onFootR, out.onFootL = math.max(out.onFootR, push), push
+			out.footR, out.footL = planks(1, 0), planks(-1, 0.55)
+			out.onFootR, out.onFootL = push, push -- (let go first, then over the rail: pulled along on the way it would turn its knee through the body)
 		end
 		if w.done then -- over: a step down from the rail to her planks
 			s.mode, s.t, s.lead, s.start, s.last = "drop", 0, w.speed, w.root.Position, nil
 		end
-		out.handR, out.handL, out.hands = w.handR, w.handL, if s.mode == "haul" and s.t < 0.3 then 1 else w.hands
+		out.handR, out.handL, out.hands = out.handR:Lerp(w.handR, smooth(s.t / 0.25)), out.handL:Lerp(w.handL, smooth(s.t / 0.25)), if s.mode == "haul" and s.t < 0.3 then 1 else w.hands
 		return out
 	end
 	s.last = at
@@ -1528,7 +1528,7 @@ local CFG = {
 	Fade = 0.2, -- seconds from the walk into the climb and back
 	OthersFrom = 2.4, OthersTo = 4.5, -- how near its ropes somebody else's body must be to be shown on them
 	ShowRange = 220, -- studs from the camera
-	LandSeconds = 0.6, LandDeep = 1.2, -- behind her rail: into the knees with one hand down, and up again, while one already runs on
+	LandSeconds = 0.6, LandDeep = 1.0, -- behind her rail: into the knees with one hand down, and up again, while one already runs on
 	ViewOut = 0.9, ViewAft = 0.55, ViewRate = 2.4, ViewMost = 1.3, ViewSeconds = 3, -- the view goes once to the open sea side of a climber (shares outboard and aft; how fast; radians/s; seconds), until a hand moves it
 	ViewFar = 17, ViewPace = 6, -- and back to this many studs; studs/s
 	DropKey = Enum.KeyCode.C, DropPad = Enum.KeyCode.ButtonB,
@@ -2007,10 +2007,11 @@ local function settle(char: Model, root: BasePart, joints: { [string]: any }, u:
 	end
 	local c0 = ends(R)
 	R.Transform = c0:Inverse() * CFrame.new(0, -CFG.LandDeep * w, 0.25 * w) * CFrame.Angles(-0.35 * w, 0, 0) * c0 * R.Transform
-	W.Transform *= CFrame.Angles(-0.5 * w, 0.25 * w, 0)
+	W.Transform *= CFrame.Angles(-0.38 * w, 0.25 * w, 0)
 	hips = after(root.CFrame, R)
 	for q, at in feet do
-		local x, y = Anims.legTo(char, q == "R", at, hips, 0.35)
+		at -= Vector3.new(0, (at.Y - floor) * 0.85 * w, 0) -- a foot still in the air comes down with the hips, or its knee ends up behind the back
+		local x, y = Anims.legTo(char, q == "R", at, hips, 0.9)
 		if x then
 			joints[q .. "H"].Transform, joints[q .. "K"].Transform = x, y
 		end

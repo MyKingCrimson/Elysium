@@ -37,7 +37,7 @@ local CFG = {
 	Fade = 0.2, -- seconds from the walk into the climb and back
 	OthersFrom = 2.4, OthersTo = 4.5, -- how near its ropes somebody else's body must be to be shown on them
 	ShowRange = 220, -- studs from the camera
-	LandSeconds = 0.6, LandDeep = 1.2, -- behind her rail: into the knees with one hand down, and up again, while one already runs on
+	LandSeconds = 0.6, LandDeep = 1.0, -- behind her rail: into the knees with one hand down, and up again, while one already runs on
 	ViewOut = 0.9, ViewAft = 0.55, ViewRate = 2.4, ViewMost = 1.3, ViewSeconds = 3, -- the view goes once to the open sea side of a climber (shares outboard and aft; how fast; radians/s; seconds), until a hand moves it
 	ViewFar = 17, ViewPace = 6, -- and back to this many studs; studs/s
 	DropKey = Enum.KeyCode.C, DropPad = Enum.KeyCode.ButtonB,
@@ -516,10 +516,11 @@ local function settle(char: Model, root: BasePart, joints: { [string]: any }, u:
 	end
 	local c0 = ends(R)
 	R.Transform = c0:Inverse() * CFrame.new(0, -CFG.LandDeep * w, 0.25 * w) * CFrame.Angles(-0.35 * w, 0, 0) * c0 * R.Transform
-	W.Transform *= CFrame.Angles(-0.5 * w, 0.25 * w, 0)
+	W.Transform *= CFrame.Angles(-0.38 * w, 0.25 * w, 0)
 	hips = after(root.CFrame, R)
 	for q, at in feet do
-		local x, y = Anims.legTo(char, q == "R", at, hips, 0.35)
+		at -= Vector3.new(0, (at.Y - floor) * 0.85 * w, 0) -- a foot still in the air comes down with the hips, or its knee ends up behind the back
+		local x, y = Anims.legTo(char, q == "R", at, hips, 0.9)
 		if x then
 			joints[q .. "H"].Transform, joints[q .. "K"].Transform = x, y
 		end
