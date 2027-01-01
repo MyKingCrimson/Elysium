@@ -17,10 +17,11 @@ local help: any -- StrikeCombos' own helpers: groundUnder, onSlope, touch, isBig
 local snaps = 0
 
 -- The line goes through them whole, holds for a moment, breaks where it hit: both halves spring back and shrink, splinters fly on with the blow.
-local function snap(row: any, at: Vector3, along: Vector3, blow: Vector3, size: number)
+local function snap(row: any, at: Vector3, along: Vector3, blow: Vector3, size: number, attacker: Model?)
 	local L = row.Line
 	local tint = if kit.isNight() then L.Tint:Lerp(Color3.new(), L.Night) else L.Tint
 	local halves = {}
+	local most = { StrikeHeavy.room(attacker, at, along, L.Long * size), StrikeHeavy.room(attacker, at, -along, L.Long * size) }
 	for i = 1, 2 do halves[i] = kit.takeLink(kit.image("PlainLine"), tint, L.Emission, 1.6, 6) end
 	local bits: { { link: any, way: Vector3, far: number, long: number } } = {}
 	local links = table.clone(halves)
@@ -40,7 +41,7 @@ local function snap(row: any, at: Vector3, along: Vector3, blow: Vector3, size: 
 			local sprung = 1 - (1 - broken) ^ 3
 			for i, link in halves do
 				local way = along * (if i == 1 then 1 else -1)
-				local long = L.Long * size
+				local long = most[i]
 				-- it parts where it hit: both halves run out along the cut, straight, and are gone at their thin ends
 				local shot = math.min(1, t / L.Shoots)
 				local near = at + way * (long * 0.94 * sprung)
@@ -121,7 +122,7 @@ StrikePlain.element = {
 		local big = help.isBig(row, info)
 		local _, along = cutOf(info)
 		local size = if big then row.Big else lerp(0.8, 1, info.strength)
-		snap(row, info.position, along, info.blow, size)
+		snap(row, info.position, along, info.blow, size, info.attacker)
 		local ignore: { Instance } = if info.attacker then { info.target, info.attacker } else { info.target }
 		local foot, _, soft = help.groundUnder(root.Position, ignore)
 		local striker = if info.attacker then kit.rootOf(info.attacker) else nil

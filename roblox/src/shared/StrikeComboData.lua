@@ -127,7 +127,7 @@ return {
 		Main = {
 			Opens = 0.03, Runs = 0.2, Shuts = 0.07, Long = 5.5, From = -2.4, Speed = 170, Picture = 13, Up = 0.55, Lean = 40,
 			Layers = { { Wide = 1.9, Z = 0.3, Level = 0, Alpha = 0 }, { Wide = 3.4, Z = -0.6, Level = 2, Alpha = 0.45 } },
-			Beats = { [0] = 1, 3, 5, 8 }, Side = 0.9, Past = 1.2, -- how often water is thrown while it runs: sideways where it meets them, on behind their back
+			Beats = { [0] = 1, 3, 5, 8 }, Side = 0.1, Rim = 0.7, Turn = 0.75, Past = 1.2, -- how often water is thrown while it runs: where it meets them it is torn apart round them (that far before them, that far from its middle, so much sideways for one part on), on behind their back
 		},
 		-- Wall: the last blow. A wave that is stopped dead and has only one way left, straight up
 		Wall = {
@@ -142,7 +142,7 @@ return {
 			Rush = { Asset = "SeaTorn", Flipbook = 4, Velocity = true, Squash = 0.55, Life = { 0.13, 0.21 }, Speed = { 40, 58 }, Spread = 8, Drag = 8, Rise = -16, Size = { 2.5, 3.9 }, Alpha = { 0, 0 }, Emission = 0, Lit = 0.7, Colors = { WHITE }, ZOffset = 0, Count = { [0] = 1, 1, 1, 1 } },
 			Foot = { Asset = "SeaTorn", Flipbook = 4, Velocity = true, Squash = 0.55, Life = { 0.13, 0.21 }, Speed = { 26, 38 }, Spread = 8, Drag = 8, Rise = -16, Size = { 2.5, 3.9 }, Alpha = { 0, 0 }, Emission = 0, Lit = 0.7, Colors = { S.SeaShade }, ZOffset = 0, Count = { [0] = 1, 1, 1, 1 } },
 			Fling = { Asset = "SeaTorn", Flipbook = 4, Velocity = true, Squash = 0.7, Life = { 0.12, 0.2 }, Speed = { 40, 70 }, Spread = 6, Drag = 7, Rise = -12, Size = { 1.5, 2.4 }, Alpha = { 0.05, 0.2 }, Emission = 0, Lit = 0.7, Colors = { WHITE }, ZOffset = 0, Count = { [0] = 1, 1, 1, 1 } },
-			Side = { Asset = "SeaTorn", Flipbook = 4, Velocity = true, Squash = 0.2, Life = { 0.14, 0.24 }, Speed = { 22, 40 }, Spread = 38, Drag = 7, Rise = -14, Size = { 1.1, 2 }, Alpha = { 0, 0.1 }, Emission = 0, Lit = 0.7, Colors = { WHITE }, ZOffset = 0.2, Count = { [0] = 1, 1, 2, 3 } },
+			Side = { Asset = "SeaTorn", Flipbook = 4, Velocity = true, Squash = 1.3, Life = { 0.09, 0.16 }, Speed = { 38, 62 }, Spread = 9, Drag = 8, Rise = -14, Size = { 0.9, 1.7 }, Alpha = { 0, 0.1 }, Emission = 0, Lit = 0.7, Colors = { WHITE }, ZOffset = 0.2, Count = { [0] = 1, 1, 2, 3 } },
 			Past = { Asset = "SeaTorn", Flipbook = 4, Velocity = true, Squash = 0.8, Life = { 0.16, 0.3 }, Speed = { 24, 44 }, Spread = 24, Drag = 8, Rise = -14, Size = { 2, 3.8 }, Alpha = { 0, 0.1 }, Emission = 0, Lit = 0.7, Colors = { WHITE }, ZOffset = 0, Count = { [0] = 1, 1, 2, 2 } },
 			Skin = { Asset = "SeaTorn", Flipbook = 4, Velocity = true, Squash = 1.2, Life = { 0.08, 0.14 }, Speed = { 50, 80 }, Spread = 3, Drag = 9, Rise = -14, Size = { 1.2, 2.2 }, Alpha = { 0, 0.1 }, Emission = 0, Lit = 0.7, Colors = { WHITE }, ZOffset = 0.5, Count = { [0] = 1, 1, 2, 2 } },
 			Peak = { Asset = "SeaTorn", Flipbook = 4, Velocity = true, Squash = 0.75, Life = { 0.4, 0.75 }, Speed = { 34, 82 }, Spread = 4, Drag = 1.6, Rise = -52, Size = { 2.2, 3.6 }, Alpha = { 0, 0.1 }, Emission = 0, Lit = 0.7, Colors = { WHITE }, ZOffset = 0, Count = { [0] = 1, 1, 1, 1 } },

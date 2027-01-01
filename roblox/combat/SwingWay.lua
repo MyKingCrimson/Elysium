@@ -34,12 +34,13 @@ local function spotOf(s: Swing, index: number): Spot?
 	end
 	local spot = way[index]
 	if not spot then
-		local pose, roll, yaw, lunge = Clips.sample(s.clip, index / GRID, scratch)
+		local pose, roll, yaw, lunge, drop = Clips.sample(s.clip, index / GRID, scratch)
 		pose.yaw = yaw
 		local base, tip = K.striker(STOCK, pose, s.wdef, s.move.src, roll)
 		pose.yaw = nil
 		if not base then return nil end
-		local forward = Vector3.new(0, 0, -(lunge or 0))
+		-- a weapon's own blow also steps aside and sinks (WeaponStyles)
+		local forward = if s.clip.settle then Vector3.new(Clips.track(s.clip.side, index / GRID), -drop, -lunge) else Vector3.new(0, 0, -(lunge or 0))
 		local width = (CFG.Trail[s.move.kind] or CFG.Trail.light).width -- the trail covers this much of the blade, from the tip
 		spot = { base = tip + (base - tip) * width + forward, tip = tip + forward }
 		way[index] = spot :: Spot

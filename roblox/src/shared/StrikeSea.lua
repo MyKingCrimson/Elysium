@@ -162,7 +162,7 @@ local function main(row: any, m: Mark, cut: Vector3, away: Vector3)
 		for i = 1, if q >= 2 then 2 else 1 do
 			local a = (k * 9 + i + math.random()) * math.pi
 			local out = side * math.cos(a) + over * math.sin(a)
-			kit.burst(row, { "Side" }, at - way * J.Side + out * 0.5, out, Vector3.zero, 1, some(0.8, 1.2))
+			kit.burst(row, { "Side" }, at - way * J.Side + out * J.Rim, unit(out * J.Turn + way, way), Vector3.zero, 1, some(0.8, 1.2))
 		end
 		-- drops along the whole of it, so that it is water and no ribbon
 		if q >= 2 then
@@ -239,7 +239,7 @@ local function wall(row: any, m: Mark, foot: Vector3, away: Vector3, much: numbe
 			kit.burst(row, { if tall > 0.8 then "Peak" elseif tall > 0.45 then "Up" else "Low" }, at, unit(UP + side * s * 0.12 + away * some(-0.02, 0.12), UP), Vector3.zero, 1, lerp(W.Size[2], W.Size[1], tall) * some(0.75, 1.1))
 		end
 		if k < 0.6 then
-			for _, s in { -1, 1 } do kit.burst(row, { "Side", "Mist" }, base + side * s * 1.4 + UP * 0.9, unit(side * s + away * 0.5 + UP * 0.45, UP), Vector3.zero, 1, 1.2) end
+			for _, s in { -1, 1 } do kit.burst(row, { "Side", "Mist" }, base + side * s * 1.4 + UP * 0.9, unit(side * s * 0.8 + away * 0.15 + UP, UP), Vector3.zero, 1, 1.2) end
 		end
 	end)
 	waver(row, function(): Vector3? return base + UP * (3 + 22 * (os.clock() - t0)) end, 6, 0.4)

@@ -191,6 +191,7 @@ local StrikeData = {
 	Gust = {
 		Length = { 6, 7 }, Width = { 1.2, 1.6 }, -- studs, light to heavy; long enough to show in front of a body the point went through
 		Shoulder = 0.5, -- share of the length behind its point where it is widest
+		Chest = 0.8, Least = 1.5, -- studs before the middle of the one who thrusts where it begins; the shortest it can be
 		Ahead = 0.4, Travel = 0.6, -- studs its point runs ahead of the blade, and pushes on after the thrust
 		Seconds = 0.12, Alpha = 0.05, Core = 0.35, -- Alpha = clearness at the shoulder (the point is solid), Core = bright middle, share of the width
 		Texture = "HolyStrikeShaft", -- a band that is soft on both sides

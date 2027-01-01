@@ -353,7 +353,7 @@ local function lightHit(row: any, info: HitInfo, root: BasePart, m: Mark)
 	local size = row.HitSize[n]
 	local cut, along = cutOf(info)
 	-- one bold white shape along the cut for a moment, then it tears open
-	gash(row, at, along, size)
+	gash(row, at, along, size, info.attacker)
 	kit.burst(row, { "StarDark", "Star" }, at, along, Vector3.zero, 1, size)
 	kit.burst(row, { "Splinter" }, at, unit(along + info.blow * 0.5, UP), Vector3.zero, 0.4 + 0.3 * n, 1)
 	sprinkle(row, "Dust", m.foot, row.DustRing[q], 0.7, 0.06, 0.6 + 0.2 * n)

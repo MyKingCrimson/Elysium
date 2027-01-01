@@ -26,7 +26,9 @@ def cap():
 def ring():
     n = 1024; r, a, e, dx, dy = disc(n, 41); q = r / (0.90 + 0.25 * (e - 0.86))
     s = around(noise((512, 1600), (8, 40), 43, True), r, a); t = around(noise((512, 1600), (60, 5), 44, True), r, a); weak = 0.75 + 0.25 * around(noise((512, 1600), (400, 120), 45, True), r, a)
-    f = np.exp(-((q - 0.96) / 0.012) ** 2) + 0.55 * np.exp(-((q - 0.90) / 0.008) ** 2) * (s > -0.3) + smooth(0.62, 0.96, q) * (q < 0.96) * (0.20 + 0.10 * t + 0.35 * smooth(1.0, 1.8, t))
+    # pushed air and dust in torn flakes: never a closed line, since outlines on the ground are the signs of abilities (where to get out of)
+    tears = smooth(-0.7, 1.0, around(noise((512, 1600), (200, 16), 46, True), r, a))
+    f = tears * (smooth(0.50, 0.90, q) * smooth(1.03, 0.90, q) * (0.45 + 0.2 * s + 0.5 * smooth(0.4, 1.8, t)))
     save('force_ring.png', air(0.45 + 0.6 * f), np.clip(f * weak, 0, 1) * smooth(1, 0.98, r))
 
 

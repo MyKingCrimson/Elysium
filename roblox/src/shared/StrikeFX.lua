@@ -856,11 +856,14 @@ end
 
 -- A thrust: one narrow gust of air along the shaft, closing to a bright point at the tip. It uses two beams of the
 -- ribbon the swing already holds, turned to the camera. u: 0 while live, then 0..1 while it dissolves.
-local function layGust(ribbon: Ribbon, tip: Vector3, along: Vector3, strength: number, colours: Colours, u: number)
+local function layGust(ribbon: Ribbon, tip: Vector3, along: Vector3, strength: number, colours: Colours, u: number, root: BasePart?)
 	local G = CFG.Gust
 	local length = lerp(G.Length[1], G.Length[2], strength)
-	local width = lerp(G.Width[1], G.Width[2], strength) * (1 - 0.5 * u)
 	local front = tip + along * G.Ahead
+	local full = length
+	-- it begins before the chest of the one who thrusts: a short blade has a short gust, never one out behind their back
+	if root then length = math.clamp((front - root.Position):Dot(along) - G.Chest, G.Least, length) end
+	local width = lerp(G.Width[1], G.Width[2], strength) * (0.5 + 0.5 * length / full) * (1 - 0.5 * u)
 	local points = { front - along * length, front - along * (length * G.Shoulder), front }
 	local widths = { 0, width, 0 }
 	local clear = { 1, lerp(G.Alpha, 1, u), u }
@@ -1089,7 +1092,7 @@ local function lingerGust(s: Sampling, ribbon: Ribbon, way: Vector3)
 		step = function(now: number): boolean
 			local u = (now - t0) / CFG.Gust.Seconds
 			if u >= 1 then return false end
-			layGust(ribbon, tip + way * (CFG.Gust.Travel * u), way, strength, s.colours, u)
+			layGust(ribbon, tip + way * (CFG.Gust.Travel * u), way, strength, s.colours, u, s.root)
 			return true
 		end,
 		done = function()
@@ -1780,7 +1783,7 @@ local function sample(s: Sampling, now: number, dt: number)
 		local u = if gone then math.min((now - gone) / s.colours.cut.Linger[1], 1) else 0
 		local way = if isThrust(s.tips, s.bases) then thrustWay(s.tips, s.bases) else nil
 		if way then
-			layGust(ribbon, s.tips[#s.tips], way, strengthOf(s.life), s.colours, u)
+			layGust(ribbon, s.tips[#s.tips], way, strengthOf(s.life), s.colours, u, s.root)
 		else
 			layRibbon(ribbon, s.tips, s.bases, strengthOf(s.life), s.colours, u, nil, Vector3.zero)
 		end

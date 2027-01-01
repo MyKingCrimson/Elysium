@@ -288,9 +288,19 @@ local function after(seconds: number, call_: () -> ())
 	})
 end
 
+-- How far a mark of `long` studs may run from `at` along `way`: a thrust's mark stops before the one who thrusts.
+local function room(attacker: Model?, at: Vector3, way: Vector3, long: number): number
+	local root = if attacker then kit.rootOf(attacker) else nil
+	if not root then return long end
+	local to = root.Position - at
+	local off = to - way * to:Dot(way)
+	return if to:Dot(way) > 0 and off.Magnitude < 2 then math.clamp(to:Dot(way) - 1, 0.3, long) else long
+end
+
 -- The contact itself: a lens of light along the cut, whole for two frames, then it closes to a line.
-local function gash(row: any, at: Vector3, along: Vector3, size: number)
+local function gash(row: any, at: Vector3, along: Vector3, size: number, attacker: Model?)
 	local G = row.Gash
+	local back, fore = room(attacker, at, -along, G.Long * size * 2), room(attacker, at, along, G.Long * size * 2)
 	local light = kit.takeLink(kit.image("StrikeGlow"), G.Tint, G.Emission, 1.8, 1)
 	local shade = if kit.host.level() >= 1 then kit.takeLink(kit.image("StrikeGlow"), row.ShadeTint, 0, 1.5, 1) else nil
 	local t0 = os.clock()
@@ -300,8 +310,8 @@ local function gash(row: any, at: Vector3, along: Vector3, size: number)
 			if t >= G.Life then return false end
 			local u = math.max(0, t - G.Holds) / (G.Life - G.Holds)
 			for i, link in { light, shade } do
-				local far = along * (G.Long * size * (1 + 0.35 * u) * (if i == 1 then 1 else 1.12))
-				link.a0.WorldCFrame, link.a1.WorldCFrame = CFrame.fromMatrix(at - far, along, aside(along)), CFrame.fromMatrix(at + far, along, aside(along))
+				local far = G.Long * size * (1 + 0.35 * u) * (if i == 1 then 1 else 1.12)
+				link.a0.WorldCFrame, link.a1.WorldCFrame = CFrame.fromMatrix(at - along * math.min(far, back), along, aside(along)), CFrame.fromMatrix(at + along * math.min(far, fore), along, aside(along))
 				link.beam.FaceCamera = true
 				link.beam.CurveSize0, link.beam.CurveSize1 = 0, 0
 				link.beam.Brightness = if i == 1 then G.Bright else 1
@@ -454,7 +464,7 @@ end
 StrikeHeavy.waver, StrikeHeavy.pull, StrikeHeavy.buckle, StrikeHeavy.letGo = waver, pull, buckle, letGo
 StrikeHeavy.lerp, StrikeHeavy.between, StrikeHeavy.unit, StrikeHeavy.around, StrikeHeavy.aside = lerp, between, unit, around, aside
 StrikeHeavy.onGround, StrikeHeavy.limbOf, StrikeHeavy.shed, StrikeHeavy.sprinkle = onGround, limbOf, shed, sprinkle
-StrikeHeavy.after, StrikeHeavy.gash, StrikeHeavy.aged = after, gash, aged
+StrikeHeavy.after, StrikeHeavy.gash, StrikeHeavy.room, StrikeHeavy.aged = after, gash, room, aged
 StrikeHeavy.band, StrikeHeavy.feed, StrikeHeavy.cutOf = band, feed, cutOf
 StrikeHeavy.shades, StrikeHeavy.grade, StrikeHeavy.share = shades, grade, share
 

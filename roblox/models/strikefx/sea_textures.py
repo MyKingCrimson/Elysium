@@ -3,6 +3,7 @@ out/heavy: sea_torn (thrown water that tears, 4 x 4 flipbook, flies upwards), se
 cd roblox/models/strikefx; python3 sea_textures.py [torn jet mist band]"""
 import sys
 import numpy as np
+from scipy import ndimage as nd
 from fire_textures import save, smooth, noise
 
 def lines(h, w, seed, along, across, wrap=False):
@@ -10,6 +11,18 @@ def lines(h, w, seed, along, across, wrap=False):
     a = noise((h, w), (along, across), seed, wrap); b = noise((h, w), (along * 0.6, across * 0.36), seed + 1, wrap)
     m = 0.62 * a + 0.38 * b
     return m / m.std()
+
+
+def disc(n, seed):
+    y, x = np.mgrid[0:n, 0:n].astype(float); dx, dy = (x + 0.5) / n * 2 - 1, (y + 0.5) / n * 2 - 1
+    r = np.hypot(dx, dy); a = np.arctan2(dy, dx); g = np.random.default_rng(seed); e = np.zeros_like(a)
+    for k in (2, 3, 5, 8, 13, 21, 34): e += np.sin(a * k + g.uniform(0, 6.28)) * g.uniform(0.5, 1) / k ** 0.62
+    return r, a, 0.86 + 0.05 * e, dx, dy
+
+
+def around(m, r, a, turns=0.0):
+    h, w = m.shape
+    return nd.map_coordinates(m, [np.clip(r * (h - 1), 0, h - 1), ((a + turns * r) / (2 * np.pi) + 0.5) * w], order=1, mode='grid-wrap')
 
 
 def torn():
