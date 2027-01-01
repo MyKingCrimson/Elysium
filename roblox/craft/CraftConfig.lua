@@ -24,7 +24,7 @@ C.Skills = {
 ---------------------------------------------------------------------------
 -- Raw ores and gems, as mined.
 --   lvl        mining level to mine (proposed)
---   xp         mining xp per ore (proposed)
+--   xp         mining xp per ore, fitted to the progression bands (31 Dec, juice/XP-RATES.md)
 --   pick       pickaxe tier needed (see Mining.Pickaxes)
 --   magic      needs a magic-enhanced tool
 --   respawn    seconds before a depleted vein regrows for that player (proposed)
@@ -32,23 +32,23 @@ C.Skills = {
 --   value      guide price of one ore (gold) (proposed)
 --   color      vein crystal colour; glint = glow strength
 C.Ores = {
-	Coal = { name = "Coal", lvl = 1, xp = 12, pick = 1, respawn = 18, hp = 40, value = 6, color = "#2b2a2a", glint = 0.15, rarity = "common" },
-	Copper = { name = "Copper Ore", lvl = 1, xp = 15, pick = 1, respawn = 18, hp = 40, value = 5, color = "#c2733b", glint = 0.3, rarity = "common" },
-	Iron = { name = "Iron Ore", lvl = 10, xp = 30, pick = 1, respawn = 25, hp = 55, value = 12, color = "#8d6e5f", glint = 0.25, rarity = "common" },
-	Lead = { name = "Lead Ore", lvl = 15, xp = 35, pick = 2, respawn = 28, hp = 60, value = 14, color = "#6f7480", glint = 0.25, rarity = "common" },
-	Silver = { name = "Silver Ore", lvl = 20, xp = 45, pick = 2, respawn = 35, hp = 65, value = 30, color = "#d9dde2", glint = 0.6, rarity = "uncommon" },
-	ColdIron = { name = "Cold Iron Ore", lvl = 35, xp = 70, pick = 3, respawn = 50, hp = 85, value = 60, color = "#5f7a8a", glint = 0.45, rarity = "uncommon" },
-	Gold = { name = "Gold Ore", lvl = 40, xp = 80, pick = 3, respawn = 60, hp = 80, value = 95, color = "#e3b23c", glint = 0.8, rarity = "uncommon" },
-	Amethyst = { name = "Rough Amethyst", lvl = 45, xp = 90, pick = 3, respawn = 70, hp = 90, value = 120, color = "#8e5ac8", glint = 0.9, rarity = "rare", gem = true },
-	Sapphire = { name = "Rough Sapphire", lvl = 50, xp = 100, pick = 3, respawn = 75, hp = 95, value = 155, color = "#2f5fd0", glint = 0.9, rarity = "rare", gem = true },
-	Obsidian = { name = "Obsidian", lvl = 50, xp = 105, pick = 3, respawn = 75, hp = 80, value = 175, color = "#151018", glint = 0.5, rarity = "rare" },
-	Emerald = { name = "Rough Emerald", lvl = 55, xp = 115, pick = 4, respawn = 80, hp = 105, value = 195, color = "#2fae62", glint = 0.9, rarity = "rare", gem = true },
-	Ruby = { name = "Rough Ruby", lvl = 60, xp = 130, pick = 4, respawn = 85, hp = 115, value = 245, color = "#c8223a", glint = 0.95, rarity = "rare", gem = true },
-	Platinum = { name = "Platinum Ore", lvl = 65, xp = 150, pick = 4, respawn = 95, hp = 120, value = 330, color = "#cfd6d9", glint = 0.85, rarity = "legendary" },
-	Diamond = { name = "Rough Diamond", lvl = 70, xp = 165, pick = 5, respawn = 100, hp = 135, value = 380, color = "#e8fbff", glint = 1, rarity = "legendary", gem = true },
-	Mithral = { name = "Mithral Ore", lvl = 75, xp = 190, pick = 5, respawn = 110, hp = 140, value = 540, color = "#9fd3e6", glint = 1, rarity = "legendary" },
-	Adamante = { name = "Adamante Ore", lvl = 85, xp = 240, pick = 5, respawn = 130, hp = 190, value = 820, color = "#3f6b4f", glint = 0.8, rarity = "legendary" },
-	GlacialObsidian = { name = "Glacial Obsidian", lvl = 95, xp = 320, pick = 7, magic = true, respawn = 160, hp = 230, value = 1450, color = "#b8e6ff", glint = 1, rarity = "unique" },
+	Coal = { name = "Coal", lvl = 1, xp = 4, pick = 1, respawn = 18, hp = 40, value = 6, color = "#2b2a2a", glint = 0.15, rarity = "common" },
+	Copper = { name = "Copper Ore", lvl = 1, xp = 5, pick = 1, respawn = 18, hp = 40, value = 5, color = "#c2733b", glint = 0.3, rarity = "common" },
+	Iron = { name = "Iron Ore", lvl = 10, xp = 6, pick = 1, respawn = 25, hp = 55, value = 12, color = "#8d6e5f", glint = 0.25, rarity = "common" },
+	Lead = { name = "Lead Ore", lvl = 15, xp = 7, pick = 2, respawn = 28, hp = 60, value = 14, color = "#6f7480", glint = 0.25, rarity = "common" },
+	Silver = { name = "Silver Ore", lvl = 20, xp = 10, pick = 2, respawn = 35, hp = 65, value = 30, color = "#d9dde2", glint = 0.6, rarity = "uncommon" },
+	ColdIron = { name = "Cold Iron Ore", lvl = 35, xp = 15, pick = 3, respawn = 50, hp = 85, value = 60, color = "#5f7a8a", glint = 0.45, rarity = "uncommon" },
+	Gold = { name = "Gold Ore", lvl = 40, xp = 18, pick = 3, respawn = 60, hp = 80, value = 95, color = "#e3b23c", glint = 0.8, rarity = "uncommon" },
+	Amethyst = { name = "Rough Amethyst", lvl = 45, xp = 22, pick = 3, respawn = 70, hp = 90, value = 120, color = "#8e5ac8", glint = 0.9, rarity = "rare", gem = true },
+	Sapphire = { name = "Rough Sapphire", lvl = 50, xp = 25, pick = 3, respawn = 75, hp = 95, value = 155, color = "#2f5fd0", glint = 0.9, rarity = "rare", gem = true },
+	Obsidian = { name = "Obsidian", lvl = 50, xp = 26, pick = 3, respawn = 75, hp = 80, value = 175, color = "#151018", glint = 0.5, rarity = "rare" },
+	Emerald = { name = "Rough Emerald", lvl = 55, xp = 35, pick = 4, respawn = 80, hp = 105, value = 195, color = "#2fae62", glint = 0.9, rarity = "rare", gem = true },
+	Ruby = { name = "Rough Ruby", lvl = 60, xp = 41, pick = 4, respawn = 85, hp = 115, value = 245, color = "#c8223a", glint = 0.95, rarity = "rare", gem = true },
+	Platinum = { name = "Platinum Ore", lvl = 65, xp = 59, pick = 4, respawn = 95, hp = 120, value = 330, color = "#cfd6d9", glint = 0.85, rarity = "legendary" },
+	Diamond = { name = "Rough Diamond", lvl = 70, xp = 78, pick = 5, respawn = 100, hp = 135, value = 380, color = "#e8fbff", glint = 1, rarity = "legendary", gem = true },
+	Mithral = { name = "Mithral Ore", lvl = 75, xp = 96, pick = 5, respawn = 110, hp = 140, value = 540, color = "#9fd3e6", glint = 1, rarity = "legendary" },
+	Adamante = { name = "Adamante Ore", lvl = 85, xp = 131, pick = 5, respawn = 130, hp = 190, value = 820, color = "#3f6b4f", glint = 0.8, rarity = "legendary" },
+	GlacialObsidian = { name = "Glacial Obsidian", lvl = 95, xp = 175, pick = 7, magic = true, respawn = 160, hp = 230, value = 1450, color = "#b8e6ff", glint = 1, rarity = "unique" },
 }
 C.OreOrder = { "Coal", "Copper", "Iron", "Lead", "Silver", "ColdIron", "Gold", "Amethyst", "Sapphire", "Obsidian",
 	"Emerald", "Ruby", "Platinum", "Diamond", "Mithral", "Adamante", "GlacialObsidian" }
@@ -124,11 +124,11 @@ C.Mining = {
 	AutoMoveRange = 16, -- static: next vein must be this close to auto-continue
 	Static = {
 		SwingSeconds = 2.4, -- base swing interval
-		SpeedPerPower = 0.07, -- interval / (1 + SpeedPerPower * (power - 1))
-		BaseChance = 0.32, PerLevel = 0.011, PerPowerOver = 0.05, MinChance = 0.06, MaxChance = 0.85,
+		SpeedPerPower = 0.03, -- interval / (1 + SpeedPerPower * (power - 1))
+		BaseChance = 0.32, PerLevel = 0.008, PerPowerOver = 0.05, MinChance = 0.06, MaxChance = 0.85,
 		Yield = { 3, 5 }, -- ores before the vein crumbles (per player)
 		XPRatio = 1.0, -- xp per ore vs active (proposed)
-		RespawnMult = 1.6, -- static veins regrow this much slower: with the slower swing this lands static near 50% of active xp/hour (proposed)
+		RespawnMult = 1.6, -- static veins regrow this much slower: with the slower swing this lands static at 30-45% of active xp/hour (31 Dec, juice/XP-RATES.md)
 		MaxSessionMinutes = 15, -- the swing loop stops after this; one click resumes (Roblox idle kick is 20 min)
 	},
 	Active = {
@@ -149,6 +149,46 @@ C.Mining = {
 		GemChance = 0.05, -- per bonus roll: an embedded gem from the cave's gem table
 		DurPerClick = 0.25,
 		IdleReset = 6, -- s without a strike: the minigame ends
+		-- [MiningJuice] how the minigame feels and pays (all proposed)
+		Juice = {
+			RingPeriod = 1.1, -- s: a ring closes on the soft spot this often
+			Perfect = 0.12, -- s either side of the close that counts as PERFECT (judged by the server)
+			LagJitter = 0.08, -- s: how far a strike's own time may stray from the player's usual delay
+			PerfectMult = 1.6, PerfectCombo = 2, -- a perfect hits this much harder and adds this much combo
+			CritBase = 0.04, CritPerLevel = 0.0015, CritMax = 0.2, CritMult = 2, CritPerHeat = 0.02, -- crit chance = base + level x per (at most max), + per heat step
+			-- heat: from this combo on. ore = extra ore when the vein breaks, xp = mining xp multiplier (kept at 1: the
+			-- progression bands, 31 Dec), gem = one sure roll on the cave's gem table. color = an ElysiumTheme token.
+			-- Heat also raises the crit chance (CritPerHeat) and carries to your next vein, one step cooler (CarrySeconds).
+			Heat = {
+				{ combo = 0, name = "Cold", ore = 0, xp = 1, gem = false, color = "Ink" },
+				{ combo = 3, name = "Warm", ore = 0, xp = 1, gem = false, color = "Alarm" },
+				{ combo = 6, name = "Hot", ore = 1, xp = 1, gem = false, color = "Wine" },
+				{ combo = 10, name = "Blazing", ore = 2, xp = 1, gem = true, color = "Tide" },
+			},
+			CarrySeconds = 12, -- start the next vein within this long of breaking one and its heat carries over, one step cooler
+			PerfectsPerOre = 4, -- every this many perfects on one vein: one more ore
+			FinishOre = 1, -- the blow that breaks the vein was perfect: one more ore
+			-- client only
+			-- the camera while you strike: "framed" settles over your shoulder onto the vein (look round it up to Yaw/Pitch degrees,
+			-- it drifts back Return seconds after you let go); "free" leaves the usual camera alone
+			Camera = { Mode = "framed", Back = 7.5, Up = 3.4, Side = 2.2, LookUp = 0.6, Yaw = 40, Pitch = 18, Return = 1.2, Ease = 0.35 },
+			Far = 120, -- studs: no popups, sparks or beams farther from the camera
+			RingFrom = 2.6, RingTarget = 1, -- the closing ring's size, as a share of the soft spot's gui
+			SpotLight = 7, -- studs (master prompt: at most 8)
+			PerfectColor = "Verdigris", CritColor = "Masterwork", LevelColor = "Verdigris", MythicColor = "Ink", -- never gold
+			KickHit = 0.4, KickPerfect = 0.9, KickCrit = 1.6, FovPerfect = 1.2, FovCrit = 2.5, KickSettle = 14, -- degrees
+			TickSeconds = 0.045, LineSeconds = 0.12, TallyHold = 2.4, TotalForMaxKick = 10,
+			BeamSeconds = 6, BeamHeight = { fine = 9, superior = 13, masterwork = 18, mythic = 26 },
+			Sounds = { -- stand-ins from Roblox's built-in sounds until real ones are made
+				Perfect = "rbxasset://sounds/electronicpingshort.wav",
+				Crit = "rbxasset://sounds/impact_explosion_03.mp3",
+				Heat = "rbxasset://sounds/swoosh.wav",
+				Tick = "rbxasset://sounds/clickfast.wav",
+				Total = "rbxasset://sounds/impact_explosion_03.mp3",
+				Rare = "rbxasset://sounds/victory.wav",
+				Level = "rbxasset://sounds/victory.wav",
+			},
+		},
 	},
 	-- Static veins give lower quality loot: no bonus rolls, no embedded gems.
 	Respawn = { Crumble = 1.2 }, -- crumble animation time before the vein disappears
@@ -283,20 +323,20 @@ C.Smithing = {
 	-- Smelting: ore -> bar. xp per bar (proposed)
 	Smelt = {
 		Copper = { inputs = { Ore_Copper = 1 }, lvl = 1, xp = 6 },
-		Lead = { inputs = { Ore_Lead = 1 }, lvl = 10, xp = 10 },
-		Iron = { inputs = { Ore_Iron = 1 }, lvl = 10, xp = 12, residue = true },
-		Silver = { inputs = { Ore_Silver = 1 }, lvl = 20, xp = 14 },
-		ColdIron = { inputs = { Ore_ColdIron = 1 }, lvl = 35, xp = 25 },
-		Gold = { inputs = { Ore_Gold = 1 }, lvl = 40, xp = 28 },
-		Platinum = { inputs = { Ore_Platinum = 1 }, lvl = 65, xp = 45 },
-		Mithral = { inputs = { Ore_Mithral = 1 }, lvl = 75, xp = 55 },
-		Adamante = { inputs = { Ore_Adamante = 1 }, lvl = 85, xp = 70 },
+		Lead = { inputs = { Ore_Lead = 1 }, lvl = 10, xp = 8 },
+		Iron = { inputs = { Ore_Iron = 1 }, lvl = 10, xp = 9, residue = true },
+		Silver = { inputs = { Ore_Silver = 1 }, lvl = 20, xp = 11 },
+		ColdIron = { inputs = { Ore_ColdIron = 1 }, lvl = 35, xp = 21 },
+		Gold = { inputs = { Ore_Gold = 1 }, lvl = 40, xp = 26 },
+		Platinum = { inputs = { Ore_Platinum = 1 }, lvl = 65, xp = 106 },
+		Mithral = { inputs = { Ore_Mithral = 1 }, lvl = 75, xp = 143 },
+		Adamante = { inputs = { Ore_Adamante = 1 }, lvl = 85, xp = 175 },
 		-- alloys
-		Steel = { inputs = { Bar_Iron = 1, Ore_Coal = 2 }, lvl = 25, xp = 18 },
-		Electrum = { inputs = { Bar_Silver = 1, Bar_Gold = 1 }, lvl = 42, xp = 32 },
-		CrimsonSteel = { inputs = { Bar_Steel = 1, IronResidue = 2 }, lvl = 55, xp = 40, station = "CrimsonForge" },
-		Adamantine = { inputs = { Bar_Adamante = 1, Bar_Silver = 1, Bar_Electrum = 1 }, lvl = 88, xp = 90, station = "GreatFurnace" },
-		GlacialObsidian = { inputs = { Ore_GlacialObsidian = 2 }, lvl = 95, xp = 140, station = "MagicalFire", disabled = true,
+		Steel = { inputs = { Bar_Iron = 1, Ore_Coal = 2 }, lvl = 25, xp = 16 },
+		Electrum = { inputs = { Bar_Silver = 1, Bar_Gold = 1 }, lvl = 42, xp = 31 },
+		CrimsonSteel = { inputs = { Bar_Steel = 1, IronResidue = 2 }, lvl = 55, xp = 53, station = "CrimsonForge" },
+		Adamantine = { inputs = { Bar_Adamante = 1, Bar_Silver = 1, Bar_Electrum = 1 }, lvl = 88, xp = 188, station = "GreatFurnace" },
+		GlacialObsidian = { inputs = { Ore_GlacialObsidian = 2 }, lvl = 95, xp = 260, station = "MagicalFire", disabled = true,
 			note = "OPEN: second ingredient and where the magical fire is" },
 	},
 	BarValueMarkup = 1.15, -- bar guide value = inputs value x this (proposed)

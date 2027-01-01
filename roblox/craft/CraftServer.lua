@@ -133,9 +133,9 @@ end
 ---------------------------------------------------------------------------
 -- Events from clients (mining input)
 ---------------------------------------------------------------------------
-craftEvent.OnServerEvent:Connect(function(player, action, a, b)
+craftEvent.OnServerEvent:Connect(function(player, action, a, b, c)
 	if action == "MineHit" then
-		MINE.hit(player, a, b) -- own rate limit inside
+		MINE.hit(player, a, b, c) -- own rate limit inside; c = when the player struck [MiningJuice]
 		return
 	end
 	if not allow(player) then return end
@@ -317,6 +317,29 @@ debugHook.OnInvoke = function(cmd, ...)
 		return nil
 	elseif cmd == "enter" then MINE.enterCave(args[1], args[2]) return args[1].Character and args[1].Character:GetPivot().Position
 	elseif cmd == "leave" then MINE.leaveCave(args[1], args[2]) return args[1].Character and args[1].Character:GetPivot().Position
+	elseif cmd == "juice" then -- [MiningJuice] strike the nearest active vein on its spot: once as the ring closes, once halfway between
+		local p = args[1]
+		local root = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+		local s = MINE._session(p)
+		if not (root and s and s.spot) then return "start a session first (spots 1)" end
+		local J = C.Mining.Active.Juice
+		local out = {}
+		for _, want in ipairs({ "close", "half" }) do
+			local spot = s.spot
+			local P = J.RingPeriod
+			local now = workspace:GetServerTimeNow()
+			local k = math.max(1, math.ceil((now - spot.t0) / P + 0.6))
+			local at = spot.t0 + k * P + (want == "half" and P / 2 or 0)
+			task.wait(math.max(0, at - workspace:GetServerTimeNow()) + 0.05)
+			s.lastHit = 0
+			local before = s.perfects
+			local point = s.vein.PrimaryPart.CFrame * D.spotAt(spot, at)
+			MINE.hit(p, s.vein, point, at)
+			table.insert(out, ("%s: perfect=%s combo=%d"):format(want, tostring(s.perfects > before), s.combo))
+			if not MINE._session(p) then table.insert(out, "vein broke") break end
+		end
+		table.insert(out, ("heatOf 0,3,6,10 = %d %d %d %d; ringOff early = %s"):format(D.heatOf(0), D.heatOf(3), D.heatOf(6), D.heatOf(10), tostring(D.ringOff({ t0 = 0 }, 0.1))))
+		return table.concat(out, " | ")
 	elseif cmd == "spots" then
 		-- start an active session on the nearest active vein, roll n spots, report how many face the player
 		local p, n = args[1], args[2] or 40

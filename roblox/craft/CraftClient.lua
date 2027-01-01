@@ -24,6 +24,7 @@ local Craft = ReplicatedStorage:WaitForChild("Craft")
 local D = require(Craft:WaitForChild("CraftData"))
 local C = D.C
 local ANIM = require(Craft:WaitForChild("CraftAnim"))
+local JUICE = require(Craft:WaitForChild("MiningJuice")) -- [MiningJuice] how the minigame looks and pays out
 local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI"))
 local craftEvent = ReplicatedStorage:WaitForChild("CraftEvent")
 local craftRemote = ReplicatedStorage:WaitForChild("CraftRemote")
@@ -282,50 +283,7 @@ local function clearMarker()
 end
 
 local function makeMarker(r)
-	local m = Instance.new("Part")
-	m.Name = "SoftSpot"
-	m.Shape = Enum.PartType.Ball
-	m.Anchored = true
-	m.CanCollide = false
-	m.CanQuery = false
-	m.Material = Enum.Material.Neon
-	m.Color = Color3.fromHex("#ffcf6a")
-	m.Transparency = 0.25
-	m.Size = Vector3.one * r * 1.6
-	local l = Instance.new("PointLight")
-	l.Color = Color3.fromHex("#ffb347")
-	l.Range = 6
-	l.Brightness = 2
-	l.Parent = m
-	local hl = Instance.new("Highlight") -- seen through the rock and the character
-	hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-	hl.FillColor = Color3.fromHex("#ffcf6a")
-	hl.FillTransparency = 0.35
-	hl.OutlineColor = Color3.fromHex("#fff1c8")
-	hl.OutlineTransparency = 0.1
-	hl.Adornee = m
-	hl.Parent = m
-	local b = Instance.new("BillboardGui")
-	b.Size = UDim2.fromScale(r * 3.2, r * 3.2)
-	b.AlwaysOnTop = true
-	b.LightInfluence = 0
-	b.Parent = m
-	local ring = Instance.new("Frame")
-	ring.AnchorPoint = Vector2.new(0.5, 0.5)
-	ring.Position = UDim2.fromScale(0.5, 0.5)
-	ring.Size = UDim2.fromScale(1, 1)
-	ring.BackgroundTransparency = 1
-	ring.Parent = b
-	local cr = Instance.new("UICorner")
-	cr.CornerRadius = UDim.new(1, 0)
-	cr.Parent = ring
-	local st = Instance.new("UIStroke")
-	st.Color = Color3.fromHex("#ffe3a0")
-	st.Thickness = 2
-	st.Transparency = 0.2
-	st.Parent = ring
-	m.Parent = workspace
-	return m
+	return JUICE.marker(r) -- [MiningJuice]
 end
 
 -- minigame HUD: hp bar and combo
@@ -352,6 +310,7 @@ local function hintText()
 end
 
 local function setActiveHUD()
+	JUICE.hud(active) -- [MiningJuice]
 	if not active then
 		mg.Visible = false
 		reticle.Visible = false
@@ -404,7 +363,7 @@ local function strikeAt(screenPos)
 	local t = os.clock()
 	if active.lastClick and t - active.lastClick < C.Mining.Active.ClickInterval then return end
 	active.lastClick = t
-	craftEvent:FireServer("MineHit", vein, point)
+	craftEvent:FireServer("MineHit", vein, point, serverNow()) -- [MiningJuice]
 	ANIM.strike(point)
 	-- face the vein
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
@@ -453,6 +412,7 @@ RunService.RenderStepped:Connect(function(dt)
 			local pulse = 1 + 0.12 * math.sin(os.clock() * 9)
 			active.marker.Size = Vector3.one * active.spot.r * 1.5 * pulse
 			active.marker.CFrame = CFrame.new(wpos)
+			JUICE.frame(active.marker, active.spot, serverNow(), active.combo) -- [MiningJuice]
 		end
 		if reticlePos then
 			local sc = hudRoot:FindFirstChildOfClass("UIScale")
@@ -460,6 +420,7 @@ RunService.RenderStepped:Connect(function(dt)
 			reticle.Position = UDim2.fromOffset(reticlePos.X / s, reticlePos.Y / s)
 		end
 	end
+	JUICE.camera(dt) -- [MiningJuice]
 	if camShake > 0 then
 		local cam = workspace.CurrentCamera
 		local a = camShake
@@ -516,7 +477,7 @@ end
 ---------------------------------------------------------------------------
 -- Server events
 ---------------------------------------------------------------------------
-craftEvent.OnClientEvent:Connect(function(kind, a, b, c, d, e, f, g, h)
+craftEvent.OnClientEvent:Connect(function(kind, a, b, c, d, e, f, g, h, i)
 	if kind == "VeinState" then
 		local vein, state, stage = a, b, c
 		if typeof(vein) ~= "Instance" then return end
@@ -560,6 +521,7 @@ craftEvent.OnClientEvent:Connect(function(kind, a, b, c, d, e, f, g, h)
 		setActiveHUD()
 	elseif kind == "SpotHit" then
 		local vein, onSpot, combo, dmg, hp, maxHp, dur, stage = a, b, c, d, e, f, g, h
+		if typeof(vein) == "Instance" then JUICE.hit(vein, (type(i) == "table" and i.at) or (active and active.marker and active.marker.Position) or (vein.PrimaryPart and vein.PrimaryPart.Position), onSpot, combo, dmg, i) end -- [MiningJuice]
 		if active and active.vein == vein then
 			active.combo, active.hp, active.maxHp = combo, hp, maxHp
 			setActiveHUD()
@@ -569,7 +531,7 @@ craftEvent.OnClientEvent:Connect(function(kind, a, b, c, d, e, f, g, h)
 		if rock then
 			if onSpot then
 				local hl = Instance.new("Highlight")
-				hl.FillColor = Color3.fromHex("#ffe3a0")
+				hl.FillColor = UI.Color.Ink -- [MiningJuice] no gold
 				hl.FillTransparency = 0.4
 				hl.OutlineTransparency = 1
 				hl.Parent = vein
@@ -587,7 +549,8 @@ craftEvent.OnClientEvent:Connect(function(kind, a, b, c, d, e, f, g, h)
 		if dur and dur <= 50 and dur > 0 and math.floor(dur) % 10 == 0 then drop(("Pickaxe worn: %d left"):format(math.floor(dur)), UI.Color.Danger) end
 	elseif kind == "ActiveBreak" then
 		local loot = b
-		for _, l in ipairs(loot or {}) do
+		local shown = JUICE.tally(a, loot, c) -- [MiningJuice]
+		for _, l in ipairs(not shown and loot or {}) do
 			local def = D.get(l[1])
 			if l[2] > 0 then drop(("+%d %s"):format(l[2], def and def.name or l[1]), UI.Color.Ink) end
 		end
@@ -596,7 +559,7 @@ craftEvent.OnClientEvent:Connect(function(kind, a, b, c, d, e, f, g, h)
 		drop(("+%d %s xp"):format(math.floor(b + 0.5), a))
 	elseif kind == "LevelUp" then
 		-- a level gained is announced, not cheered
-		UI.toast("Level gained", ("%s %d"):format(a, b), nil, "hope")
+		if not JUICE.levelUp(a, b) then UI.toast("Level gained", ("%s %d"):format(a, b), nil, "hope") end -- [MiningJuice]
 	elseif kind == "CaveFade" then
 		caveFade(a)
 	end
