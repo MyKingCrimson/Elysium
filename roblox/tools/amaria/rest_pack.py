@@ -1,11 +1,11 @@
 """python3 rest_pack.py OUT PICTURES   "To rest" as files for Studio, two people (f2, m3) in four stages: the shadow, its strip, the sleeper (flat, with soft edges in their pictures), and the person who still or again stands.
-PICTURES: WHO_shadow.png, WHO_sleep.png and hair_WHO.png, the person's own picture (project files, amaria-corruption/where-they-live/src/rest-v3). AMARIA_GAME as for pack.py, whose reading and writing this uses. Writes OUT/Amaria_Rest*.fbx and OUT/Rest_<stage>.json (build_body.py).
+PICTURES: WHO_shadow.png, WHO_strip.png (the same outline, sharp), WHO_sleep.png and hair_WHO.png, the person's own picture (project files, amaria-corruption/to-rest/src/people). AMARIA_GAME as for pack.py, whose reading and writing this uses. Writes OUT/Amaria_Rest*.fbx and OUT/Rest_<stage>.json (build_body.py).
 The sizes are those of AmariaRestMotion.Stages; STAGES here must say the same (test_rest.py compares them)."""
 import json, math, os, pathlib, sys
 OUT, PICS = sys.argv[1:3]; HERE = pathlib.Path(__file__).resolve().parent; sys.argv = ["pack.py", OUT]
 src = (HERE / "pack.py").read_text(); old = "me.materials.append(m)\n"; assert src.count(old) == 1
 exec(src.replace(old, "me.materials.append(m)\n    if picture and ALPHA: m.node_tree.links.new(x.outputs[1],m.node_tree.nodes['Principled BSDF'].inputs['Alpha'])\n")); ALPHA = False
-STAGES = {1: (8.4, 6.2, None), 2: (8.2, 6.6, None), 3: (10, 7.2, (8.4, 5.9)), 4: (15.5, 9.4, (12.5, 6.6))}; LINKS = 11; FEET, HEAD = .9494, .122
+STAGES = {1: (8.4, 6.2, None), 2: (8.2, 6.6, None), 3: (10, 7.2, (10.5, 5.2)), 4: (15.5, 9.4, (16.5, 6.2))}; LINKS = 11; FEET, HEAD = .9494, .122
 back = lambda p: np.stack([-p[..., 0], p[..., 2], p[..., 1]], -1)   # Roblox's axes to Blender's
 LIES = {"S": ((0, 1, 0), (1, 0, 0)), "Z": ((0, 0, 1), (-1, 0, 0)), "T": ((0, 0, -1), (1, 0, 0))}
 lin = lambda c: tuple(int(round(float(x) * 255)) for x in srgb(np.array(c)))
@@ -17,8 +17,8 @@ def crop(a):
 
 def card_picture(w, kind):
     """the picture with its thin dark wine lines; colours run on under the clear part, so that no pale hair stands round the edge"""
-    a = np.asarray(Image.open(f"{PICS}/{w}_{kind}.png").convert("RGBA").resize((1540, 1540), Image.LANCZOS)).astype(float); H, W = a.shape[:2]; yy, xx = np.mgrid[0:H, 0:W]; ink = kind == "shadow"; fq = 4.6 if ink else 8
-    d = np.abs(((xx / W * .30 + (1 - yy / H)) * fq + .5) % 1 - .5); line = np.clip((.016 if ink else .03) * 1.5 - d, 0, .008)[..., None] / .008 * (.75 if ink else .4)
+    a = np.asarray(Image.open(f"{PICS}/{w}_{kind}.png").convert("RGBA").resize((1540, 1540), Image.LANCZOS)).astype(float); H, W = a.shape[:2]; yy, xx = np.mgrid[0:H, 0:W]; ink = kind != "sleep"; fq = 4.6 if ink else 8
+    d = np.abs(((xx / W * .30 + (1 - yy / H)) * fq + .5) % 1 - .5); line = np.clip((.016 if ink else .03) * 1.5 - d, 0, .008)[..., None] / .008 * (.75 if ink else .2)
     if ink: rgb = np.ones((H, W, 3)) * lin((.008, .010, .016))
     else:
         from scipy import ndimage as nd
@@ -27,10 +27,17 @@ def card_picture(w, kind):
     Image.fromarray(np.dstack([rgb, a[..., 3]])[y0:y1, x0:x1].clip(0, 255).astype("u1")).resize((512, 1024), Image.LANCZOS).save(f"{OUT}/Amaria_Rest_{kind}_{w}.png"); return a[..., 3], (x0 / W, x1 / W, y0 / H, y1 / H)
 
 
+def drawn(s, long, wide):
+    """where on a sleeper of this length each part of the picture lies: legs and robe are drawn out as an evening shadow is, the head hardly, so that it stays a face"""
+    natural = (FEET - HEAD) * wide; top, soft = .74, .05; slope = 1.18 * natural / long; low = (1 - slope * (1 - top)) / top   # lengths per length of the picture, the whole being 1
+    f = lambda q: low * q + (slope - low) * (soft * np.log1p(np.exp((q - top) / soft)))
+    return (f(s) - f(0.)) / (f(1.) - f(0.))
+
+
 def card(alpha, box, prefix, long, wide, rows=40, cols=16):
     way, across = (np.array(v, float) for v in LIES[prefix]); full = wide * 7 / 5; x0, x1, y0, y1 = box; H, W = alpha.shape; P = []; UV = []; w = []; F = []
     for j in range(rows + 1):
-        v = y0 + (y1 - y0) * j / rows; s = (FEET - v) / (FEET - HEAD); k = min(max(s, 0), 1) * LINKS; i = min(int(k), LINKS - 1); f = k - i
+        v = y0 + (y1 - y0) * j / rows; s = (FEET - v) / (FEET - HEAD); s = float(drawn(s, long, full)) if prefix == "Z" else s; k = min(max(s, 0), 1) * LINKS; i = min(int(k), LINKS - 1); f = k - i
         for c in range(cols + 1): u = x0 + (x1 - x0) * c / cols; P.append(np.array((0, .06, 0)) + way * s * long + across * (u - .5) * full); UV.append((c / cols, 1 - j / rows)); w.append({f"{prefix}{i}": 1 - f, f"{prefix}{i + 1}": f})
     for j in range(rows):
         for c in range(cols):
@@ -88,10 +95,10 @@ for w in ("f2", "m3"):
     sat = f"Amaria_Rest2_Sits_{w}"; both = glue(sits, rt); put(2, sat, both, SB, "Sits", "Near", None, look=awake); put(2, sat + "_Mid", both, SB, "Sits", "Mid", None, LIGHT, look=awake)
     for s in (2, 3, 4): put(s, f"Amaria_Rest{s}_Person_{w}", stands, B, "Person", "Near", None, look=awake) if s == 2 else None
     for s in (3, 4): R[s][f"Amaria_Rest2_Person_{w}"] = R[2][f"Amaria_Rest2_Person_{w}"]
-    ALPHA = True; ash, abox = card_picture(w, "shadow"); asl, sbox = card_picture(w, "sleep"); first, sleeps = f"Amaria_Rest4_Shadow_{w}", f"Amaria_Rest4_Sleep_{w}"
+    ALPHA = True; ash, abox = card_picture(w, "shadow"); asl, sbox = card_picture(w, "sleep"); asp, pbox = card_picture(w, "strip"); first, edge, sleeps = f"Amaria_Rest4_Shadow_{w}", f"Amaria_Rest4_Strip_{w}", f"Amaria_Rest4_Sleep_{w}"
     for s in (4, 3, 2, 1):
         long, wide, lies = STAGES[s]; a = f"Amaria_Rest{s}_Shadow_{w}"; D, CB = card(ash, abox, "S", long, wide); put(s, a, D, CB, "", "Near", f"Amaria_Rest_shadow_{w}.png" if s == 4 else None, card="ink", look=first); D, _ = card(ash, abox, "S", long, wide, 22, 8); put(s, a + "_Mid", D, CB, "", "Mid", None, card="ink", look=first)
-        b = f"Amaria_Rest{s}_Strip_{w}"; D, CB = card(ash, abox, "T", long, wide, 24, 8); put(s, b, D, CB, "Strip", "Near", None, card="ink", look=first); L = [a, a + "_Mid", b]
+        b = f"Amaria_Rest{s}_Strip_{w}"; D, CB = card(asp, pbox, "T", long, wide, 24, 8); put(s, b, D, CB, "Strip", "Near", f"Amaria_Rest_strip_{w}.png" if s == 4 else None, card="ink", look=edge); L = [a, a + "_Mid", b]
         if lies: c = f"Amaria_Rest{s}_Sleep_{w}"; D, CB = card(asl, sbox, "Z", *lies); put(s, c, D, CB, "Sleep", "Near", f"Amaria_Rest_sleep_{w}.png" if s == 4 else None, card="skin", look=sleeps); L += [c, f"Amaria_Rest2_Person_{w}"]
         L += [awake, awake + "_Mid"] if s == 1 else [sat, sat + "_Mid", f"Amaria_Rest2_Person_{w}"] if s == 2 else []; T[s][w] = dict(meshes=L, picture=pic)
 for s in STAGES: json.dump(dict(meshes=R[s], people=T[s]), open(f"{OUT}/Rest_{s}.json", "w"), indent=1)

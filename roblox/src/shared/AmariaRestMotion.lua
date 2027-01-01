@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: how "to rest" moves: a flat soft shadow on its feet, the one who lies asleep in the shadow's place, and the dark strip that warns. Worked out, not baked, so that what is seen and what strikes are the same.
 -- Dependencies: none (maths only). AmariaRestPoses (what clients draw), AmariaReach (what strikes) and tools/amaria/rest_pack.py (the models) read the same numbers.
--- Public: Stages[1..4], rig(stage) -> bones, shadow(stage, clip, seconds, pace?) -> Shape, points(stage, shape) -> places and ways, put(pose, prefix, places, ways, across?), person(pose, stage, clip, seconds, step), strip(stage, seconds) -> studs, how dark; reach(stage), fades(stage).
+-- Public: Stages[1..4], rig(stage) -> bones, shadow(stage, clip, seconds, pace?) -> Shape, points(stage, shape) -> places and ways, put(pose, prefix, places, ways, across?, each?), person(pose, stage, clip, seconds, step), strip(stage, seconds) -> studs, how dark; reach(stage), fades(stage).
 local RestMotion = {}
 
 local V = Vector3.new
@@ -12,8 +12,8 @@ local N, FINE = RestMotion.Links, 3
 RestMotion.Stages = {
 	{ long = 8.4, wide = 6.2, flat = 2.2, base = V(1, 0, 0.3), bow = 4, at = { 0.6, 0.75, 0.97, 2.0, 2.8, 3.0 }, idle = 6, die = 4.2 },
 	{ long = 8.2, wide = 6.6, flat = 0, base = V(0, 0, 1.5), bow = 6, at = { 0.65, 0.82, 1.06, 2.3, 3.2, 3.4 }, idle = 6, die = 4.4 },
-	{ long = 10, wide = 7.2, flat = 0, base = V(0, 0, 0), bow = 8, at = { 0.72, 0.92, 1.18, 2.6, 3.6, 3.8 }, idle = 7, die = 4.8, sleeper = { long = 8.4, wide = 5.9 } },
-	{ long = 15.5, wide = 9.4, flat = 0, base = V(0, 0, 0), bow = 15, at = { 0.85, 1.08, 1.38, 3.0, 4.2, 4.4 }, idle = 8, die = 5.2, sleeper = { long = 12.5, wide = 6.6 } },
+	{ long = 10, wide = 7.2, flat = 0, base = V(0, 0, 0), bow = 8, at = { 0.72, 0.92, 1.18, 2.6, 3.6, 3.8 }, idle = 7, die = 4.8, sleeper = { long = 10.5, wide = 5.2 } },
+	{ long = 15.5, wide = 9.4, flat = 0, base = V(0, 0, 0), bow = 15, at = { 0.85, 1.08, 1.38, 3.0, 4.2, 4.4 }, idle = 8, die = 5.2, sleeper = { long = 16.5, wide = 6.2 } },
 } :: { any }
 RestMotion.HitSeconds = 1
 
@@ -145,10 +145,11 @@ function RestMotion.rig(stage: number): { [string]: { parent: string?, pivot: Ve
 end
 
 -- turned: degrees its width turns about the upright, so that whoever looks sees all of it.
-function RestMotion.put(pose: { [string]: CFrame }, stage: number, prefix: string, places: { Vector3 }, ways: { Vector3 }, across: Vector3?)
+function RestMotion.put(pose: { [string]: CFrame }, stage: number, prefix: string, places: { Vector3 }, ways: { Vector3 }, across: Vector3?, each: { Vector3 }?)
 	local names, pivots, rest = NAMES[prefix], PIVOTS[stage][prefix], REST[prefix]
-	local side = across or LIES[prefix].across
+	local one = across or LIES[prefix].across
 	for i, at in places do
+		local side = if each then each[i] else one
 		pose[names[i]] = CFrame.new(at - pivots[i]) * frame(ways[i], side) * rest
 	end
 end
@@ -184,7 +185,7 @@ end
 -- The strip on the ground: studs it has grown, and how dark it is (0 to 1).
 function RestMotion.strip(stage: number, t: number): (number, number)
 	local a = STAGES[stage].at
-	return STAGES[stage].long * (1 - (1 - part(t, 0.08, a[1])) ^ 1.7), math.min(part(t, 0, 0.25), 1 - part(t, a[3] - 0.05, a[3] + 0.1))
+	return STAGES[stage].long * (1 - (1 - part(t, 0.06, a[1])) ^ 1.5), math.min(part(t, 0, 0.1), 1 - part(t, a[3] - 0.05, a[3] + 0.1))
 end
 
 -- Seconds into the clip Die in which each part goes; Person comes first (from Wakes), then goes.

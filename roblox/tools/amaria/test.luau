@@ -231,6 +231,21 @@ function PARTS.amaria_shadow()
 		end)
 		print(string.format("%s: farthest in one picture %.2f studs; the sleeper's links %.2f to %.2f of their length", kind, jump, least, most))
 		assert(least > 0.9 and most < 1.1 or not s.sleeper, "stretched")
+		if s.sleeper then -- a bed near by: the head finds the pillow, the body folds up its side and lies on it, nothing inside it
+			local ray, f = I.Raycast, foot().Position
+			local left = f.X - s.sleeper.long * 0.95 + 4
+			local inBed = function(x, z) return x < left + 1.5 and x > left - 6 and math.abs(z - f.Z) < 1.9 end
+			I.Raycast = function(o, from, way) if inBed(from.X, from.Z) and from.Y > 2 then return { Position = Vector3.new(from.X, 2, from.Z), Normal = Vector3.yAxis, Instance = workspace } end return ray(o, from, way) end
+			local pillow = new("Part", "Pillow", workspace, { CFrame = CFrame.new(left - 4, 2, f.Z) }) pillow.Position = Vector3.new(left - 4, 2, f.Z) services.CollectionService:AddTag(pillow, "AmariaPillow")
+			kr.Anchored = true local stays = kr.CFrame k:SetAttribute("Mode", "roam")
+			for _ = 1, 600 do CLOCK_ = nil kr.CFrame = stays services.RunService.PreAnimation:Fire(1 / 60) end
+			local z, up, low = part(k, "Sleep"), 0, 0
+			local function at(i) return foot() * (ARIG["Rest" .. stage]["Z" .. i].pivot + z:FindFirstChild("Z" .. i).Transform.Position) end
+			for i = 0, 11 do local p = at(i) if SHOWBED then print(i, p.X - left, p.Y, p.Z - f.Z) end if inBed(p.X, p.Z) then up += 1 assert(p.Y > 1.9, "inside the bed " .. i .. " " .. p.Y) elseif p.Y < 0.3 then low += 1 end end
+			local head = at(11) print(string.format("%s in bed: %d links on it, %d on the floor, crown %.2f from the pillow's middle", kind, up, low, (head - pillow.Position).Magnitude))
+			assert(up >= 4 and low >= 2 and (head - pillow.Position).Magnitude < 2.2)
+			I.Raycast = ray pillow.Position = Vector3.new(0, -999, 0)
+		end
 	end
 	clear()
 end

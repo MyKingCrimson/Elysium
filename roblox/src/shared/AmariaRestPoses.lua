@@ -1,7 +1,8 @@
 --!strict
--- Purpose: how "to rest" looks at a moment on this client: the shadow that always shows its full width, the sleeper it drags over every step and sill, the strip that grows over the ground before it falls, and the flames that go out along it.
--- Dependencies: AmariaRestMotion, AmariaData. AmariaPoses hands the kinds AmariaRest1 to 4 on to it.
+-- Purpose: how "to rest" looks at a moment on this client: the shadow that always shows its full width, the sleeper it drags over every step and sill and who finds the pillow of a bed near by, the strip that grows over the ground before it falls, and the flames that go out along it.
+-- Dependencies: AmariaRestMotion, AmariaData, the tag AmariaPillow (a part: here a head may lie). AmariaPoses hands the kinds AmariaRest1 to 4 on to it.
 -- Public: of(kind) -> { Parts, new, update, show, drop } as CreaturePoses describes them.
+local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local DATA = require(ReplicatedStorage:WaitForChild("AmariaData")) :: any
 local MOTION = require(ReplicatedStorage:WaitForChild("AmariaRestMotion")) :: any
@@ -10,16 +11,18 @@ local CFG = {
 	Follow = 8, Walks = 3.2, -- how fast its steps follow how fast it goes; studs of one pair of steps
 	Ease = 0.18, -- seconds from one movement into the next
 	GroundHz = 8, Up = 3.5, Down = 5, -- looks at the ground under the sleeper; studs over and under its feet that still count as the ground it lies on
-	Aside = 32, Curl = 4, Settle = 0.5, -- degrees the sleeper lies to one side of straight behind, and bends with every link, so that whoever stands before the shadow sees them too; how fast they slide there
+	Aside = 32, Settle = 0.5, -- degrees the sleeper lies to one side of straight behind, in one calm line, so that whoever stands before the shadow sees them too; how fast they slide there
+	Steep = 0.7, Edge = 0.1, -- studs from one look to the next that are a step or the side of a bed: there the sleeper folds, this far before it
+	Bed = { Most = 1.12, Least = 0.4, Past = 0.7, Settle = 1.6, Roll = 20, From = 7, Lift = 0.12, Every = 0.5 }, -- a pillow this near (in lengths of the sleeper) draws the head to it, the crown studs past its middle; there the face turns these degrees to whoever looks, from this link on, lifted by this much of its width; seconds between two looks for one
 	Turn = 5, -- how fast its width turns to whoever looks
-	Strip = 0.42, -- how clear the strip is at its darkest
+	Strip = 0.08, -- how clear the strip is at its darkest: nearly as dark as the shadow, on every quality level
 	Dark = 6, -- seconds the flames along the strip stay out
 	Flames = 12, -- at most so many at once
 }
 local PLAYS = { strike = "Strike", stunned = "Hit", dying = "Die" }
 local N = MOTION.Links
 local BEHIND = CFrame.Angles(0, math.rad(CFG.Aside), 0) * Vector3.zAxis
-local CURL = CFrame.Angles(0, math.rad(CFG.Curl), 0)
+local BED, LEVEL = CFG.Bed, Vector3.new(1, 0, 1)
 
 local RestPoses = {}
 
@@ -49,45 +52,121 @@ function RestPoses.of(kind: string): any
 		return { pose = {}, last = {}, was = {}, idle = seed * 1.7 % s.idle, step = 0, clip = "Idle", eased = 1 }
 	end
 
-	-- The sleeper is dragged by the feet, every part of it over the ground the part before it came by.
+	local plain = if s.sleeper then s.sleeper.long / N else 0 -- studs of a link on level ground
+
+	-- The pillow the head lies on, if a bed is near: the one it has, until the shadow has drawn it off.
+	local function pillow(own: any, feet: Vector3, dt: number): Vector3?
+		own.sought = (own.sought or BED.Every) + dt
+		if own.sought < BED.Every then return own.pillow end
+		own.sought = 0
+		local best, found = s.sleeper.long * BED.Most, nil
+		for _, part in CollectionService:GetTagged("AmariaPillow") do
+			local far = ((part.Position - feet) * LEVEL).Magnitude
+			if part.Position == own.pillow then far *= 0.9 end
+			if far < best and far > s.sleeper.long * BED.Least and math.abs(part.Position.Y - feet.Y) < CFG.Down then best, found = far, part.Position end
+		end
+		own.pillow = found
+		return found
+	end
+
+	-- The ground under it as a line of corners { links from the feet, height }: a step or the side of a bed gives two at one place.
+	local function profile(body: any, trail: { Vector3 }, feet: Vector3): { { number } }
+		local corners: { { number } } = { { 0, feet.Y } }
+		local function height(u: number, before: number): number
+			local i = math.min(math.floor(u), N - 1)
+			local at = trail[i + 1]:Lerp(trail[i + 2], u - i)
+			local hit = body.ground(Vector3.new(at.X, before, at.Z), CFG.Up)
+			return if hit and hit.Position.Y > before - CFG.Down then hit.Position.Y else before
+		end
+		local before = feet.Y
+		for i = 1, N do
+			local y = height(i, before)
+			if math.abs(y - before) > CFG.Steep then
+				local low, high = i - 1, i
+				for _ = 1, 4 do
+					local middle = (low + high) / 2
+					if math.abs(height(middle, before) - before) > math.abs(y - before) / 2 then high = middle else low = middle end
+				end
+				local u = math.clamp(if y > before then low - CFG.Edge / plain else high + CFG.Edge / plain, i - 1, i)
+				table.insert(corners, { u, before, 1 })
+				table.insert(corners, { u, y, 1 })
+			end
+			table.insert(corners, { i, y })
+			before = y
+		end
+		return corners
+	end
+
+	-- The sleeper is dragged by the feet: every part follows the one before it, over whatever lies there.
 	local function dragged(body: any, place: CFrame, dt: number)
-		local own, gap = body.own, s.sleeper.long / N
+		local own = body.own
 		local feet = place.Position
 		local trail: { Vector3 } = own.trail
 		if not trail or (trail[1] - feet).Magnitude > 12 then
 			trail = table.create(N + 1)
-			for i = 0, N do trail[i + 1] = place * Vector3.new(0, 0, gap * i) end
-			own.trail, own.heights, own.looked = trail, table.create(N + 1, feet.Y), 1
+			for i = 0, N do trail[i + 1] = place * (BEHIND * plain * i) end
+			own.trail, own.looked, own.gap, own.off, own.roll = trail, 1, plain, table.create(N + 1, Vector3.zero), 0
 		end
+		local bed = pillow(own, feet, dt)
+		local want = plain
+		if bed then want = math.min((((bed - feet) * LEVEL).Magnitude + BED.Past) / N, plain * BED.Most) end
+		own.gap += (want - own.gap) * (1 - math.exp(-BED.Settle * dt))
 		trail[1] = feet
-		local settle = 1 - math.exp(-CFG.Settle * dt)
+		local settle = 1 - math.exp(-(if bed then BED.Settle else CFG.Settle) * dt)
 		for i = 2, N + 1 do
-			local way = (trail[i] - trail[i - 1]) * Vector3.new(1, 0, 1)
+			local way = (trail[i] - trail[i - 1]) * LEVEL
 			way = if way.Magnitude > 0.01 then way.Unit else -place.LookVector
-			local want = if i == 2 then place:VectorToWorldSpace(BEHIND) else CURL * ((trail[i - 1] - trail[i - 2]) * Vector3.new(1, 0, 1)).Unit
-			way = (way + (want - way) * settle).Unit
-			trail[i] = trail[i - 1] + way * gap
+			local goal = if bed then (bed - feet) * LEVEL elseif i == 2 then place:VectorToWorldSpace(BEHIND) else (trail[i - 1] - trail[i - 2]) * LEVEL
+			local turn = math.atan2(way.Z * goal.X - way.X * goal.Z, way:Dot(goal)) * settle -- by its angle, so that one lying the other way round comes round too
+			local cos, sin = math.cos(turn), math.sin(turn)
+			way = Vector3.new(way.X * cos + way.Z * sin, 0, way.Z * cos - way.X * sin)
+			trail[i] = Vector3.new(trail[i - 1].X, feet.Y, trail[i - 1].Z) + way * own.gap
 		end
 		own.looked += dt * CFG.GroundHz
-		local look = own.looked >= 1
-		if look then own.looked = 0 end
-		local places, ways = own.places or table.create(N + 1), own.ways or table.create(N + 1)
-		own.places, own.ways = places, ways
-		local before = feet.Y
-		for i = 1, N + 1 do
-			if look then
-				local hit = body.ground(Vector3.new(trail[i].X, before, trail[i].Z), CFG.Up)
-				local y = if hit and hit.Position.Y > before - CFG.Down then hit.Position.Y else before
-				own.goals = own.goals or table.create(N + 1, feet.Y)
-				own.goals[i], before = y, y
-			end
-			own.heights[i] += ((own.goals and own.goals[i] or feet.Y) - own.heights[i]) * (1 - math.exp(-10 * dt))
-			trail[i] = Vector3.new(trail[i].X, own.heights[i], trail[i].Z)
-			places[i] = place:PointToObjectSpace(trail[i] + Vector3.new(0, 0.08, 0))
+		if own.looked >= 1 then own.looked, own.corners = 0, profile(body, trail, feet) end
+
+		-- laid along that line, its links as long as each other, with one at every fold
+		local line, along, total = table.create(N + 6), table.create(N + 6), 0
+		for k, corner in own.corners do
+			local i = math.min(math.floor(corner[1]), N - 1)
+			local at = trail[i + 1]:Lerp(trail[i + 2], corner[1] - i)
+			line[k] = Vector3.new(at.X, corner[2], at.Z)
+			if k > 1 then total += (line[k] - line[k - 1]).Magnitude end
+			along[k] = total
 		end
-		for i = 1, N + 1 do ways[i] = (places[math.min(i + 1, N + 1)] - places[math.max(i - 1, 1)]).Unit end
-		local way = ways[1]
-		MOTION.put(body.state.pose, stage, "Z", places, ways, Vector3.new(-way.Z, 0, way.X))
+		local stops, fixed = table.create(N + 1), {}
+		for i = 0, N do stops[i + 1] = total * i / N end
+		for k, corner in own.corners do
+			local i = math.clamp(math.round(along[k] / total * N), 1, N - 1) + 1
+			if corner[3] and not fixed[i] then stops[i], fixed[i] = along[k], true end
+		end
+		local places, ways, sides = own.places or table.create(N + 1), own.ways or table.create(N + 1), own.sides or table.create(N + 1)
+		own.places, own.ways, own.sides = places, ways, sides
+		local calm, k = 1 - math.exp(-10 * dt), 1
+		for i = 1, N + 1 do
+			while k < #line - 1 and along[k + 1] < stops[i] do k += 1 end
+			local at = line[k]:Lerp(line[k + 1], math.clamp((stops[i] - along[k]) / math.max(along[k + 1] - along[k], 1e-3), 0, 1))
+			own.off[i] += (at - trail[i] - own.off[i]) * calm
+			places[i] = place:PointToObjectSpace(trail[i] + own.off[i] + Vector3.new(0, 0.08, 0))
+		end
+		local level = (places[2] - places[1]) * LEVEL
+		level = if level.Magnitude > 0.01 then level.Unit else Vector3.zAxis
+		local side = Vector3.new(-level.Z, 0, level.X)
+		-- on its pillow the face turns a little to whoever looks
+		local camera = workspace.CurrentCamera
+		local eye = if camera then place:PointToObjectSpace(camera.CFrame.Position) - places[N] else Vector3.zero
+		own.roll += ((if bed then -math.sign(eye:Dot(side)) else 0) - own.roll) * (1 - math.exp(-2 * dt))
+		for i = 1, N + 1 do
+			local u = math.clamp((i - BED.From) / 3, 0, 1) * own.roll
+			local turn = math.rad(BED.Roll) * u
+			sides[i] = side * math.cos(turn) + Vector3.yAxis * math.sin(turn)
+			places[i] += Vector3.new(0, math.abs(u) * BED.Lift * s.sleeper.wide, 0)
+		end
+		for i = 1, N + 1 do
+			local way = places[math.min(i + 1, N + 1)] - places[math.max(i - 1, 1)]
+			ways[i] = if way.Magnitude > 0.01 then way.Unit else level
+		end
+		MOTION.put(body.state.pose, stage, "Z", places, ways, nil, sides)
 	end
 
 	local function strip(body: any, place: CFrame, t: number)
