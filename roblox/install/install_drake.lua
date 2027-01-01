@@ -276,6 +276,7 @@ DrakeData.Breaths = {
 -- scale: how far he leaps back, least and most; lean, turn: radians to the side at most; by: the picture at which he has turned (before his feet leave the ground)
 DrakeData.Fits = { Bite = { at = 105, ahead = 43, left = 9, scale = { 0.2, 1.6 }, lean = 0.6, turn = 1.3, by = 54 } }
 
+DrakeData.Fear = { Studs = 75, Seconds = 1.6 } -- PROPOSED: how far his roar frightens, and for how long
 DrakeData.Clips = { Roar = "Roar", Charge = "Charge", Sweep = "Sweep", Fire = "Fire", Cold = "Cold", Shift = "Shift", Flinch = "Flinch", Bite = "Bite", SweepLeft = "SweepLeft", Death = "Death" }
 DrakeData.Stride = 17.85 -- studs he walks in one turn of the clip Walk
 DrakeData.ArcSeconds = 0.55 -- so long before the tail comes the snow trembles where it will pass
@@ -686,7 +687,7 @@ local CFG = {
 	Head = 0.42, Joint = 0.2, Nod = 0.2, -- the most the head, and one joint of the neck, turn against the next
 	Run = 0.085, -- seconds a change of mind needs from one joint to the next
 	Pull = { 7.5, 4.2 }, Damp = 0.82, -- how hard the head and the root of the neck pull themselves there
-	Rise = 0.3, -- radians the root of the neck goes up or down at most
+	Rise = { Up = 0.48, Down = 0.32 }, -- radians the root of the neck goes up or down at most
 	Sway = { Side = 0.75, Ahead = 0.55, Down = 0.45, Roll = 0.035, Pull = 1.9, Stay = { 1.8, 6.5 } }, -- his weight goes from leg to leg
 	Crouch = 0.35, -- studs his body sinks as he stalks
 	Paw = { High = 1.5, Ahead = 0.9, Seconds = { 0.8, 1.25 }, After = { 5, 14 }, Speed = 0.6 }, -- now and then he lifts a paw and sets it down a little further
@@ -694,7 +695,7 @@ local CFG = {
 	Breath = { Long = 4.3, Short = 1.25, In = 0.38, Rest = 0.16, Deep = { 0.75, 1.25 }, Pant = 1.5 }, -- seconds a breath lasts at rest and out of breath, the shares of it he draws in and holds still
 	Blink = { 1.1, 6.5 }, Lid = 0.44, Shut = 0.2,
 	Tail = { Feel = 0.24, Up = 0.05, Pull = 2.3, Damp = 0.42 }, -- how far a turn leaves his tails behind, in radians for a radian a second
-	Wings = { After = { 6, 17 }, Lift = 0.1, Pull = 6, Damp = 0.33 }, -- he shakes them into place
+	Wings = { After = { 6, 17 }, Lift = 0.1, Pull = 6, Damp = 0.33, Spread = 0.13 }, -- he shakes them into place; and they rise a little when he makes himself large, and lie close when he stalks
 }
 -- How he can be: how often, the root of the neck up or down, how far past what he looks at, tilt of the head, seconds he stays so (least, most).
 type Mood = { name: string, often: number, rise: number, past: number, tilt: number, stay: { number } }
@@ -756,7 +757,7 @@ function DrakeLiving.new(seed: number): any
 		paw = 0, pawAt = 0, pawLong = 1, pawNext = 4, feet = { Vector3.zero, Vector3.zero, Vector3.zero, Vector3.zero }, stepFrom = Vector3.zero, stepTo = Vector3.zero,
 		bend = 0, bendRate = 0, breath = hash(seed), deep = 1, swell = 0, later = 0, effort = 0,
 		blinkAt = 1 + 3 * hash(seed + 2), blink = 0, tail = 0, tailRate = 0, tailUp = 0, tailUpRate = 0, turn = 0,
-		wing = { 0, 0 }, wingRate = { 0, 0 }, wingNext = 3 + 6 * hash(seed + 4), walk = 0,
+		spread = 0, spreadRate = 0, wing = { 0, 0 }, wingRate = { 0, 0 }, wingNext = 3 + 6 * hash(seed + 4), walk = 0,
 	}
 	for i = 1, #NECK do life.want[i], life.at[i], life.rate[i] = { 0, 0, 0 }, { 0, 0, 0 }, { 0, 0, 0 } end
 	return life
@@ -788,7 +789,7 @@ local function neck(life: any, sense: Sense, h: number)
 	if hunts ~= life.hunting or life.t >= life.moodUntil then change(life, sense, hunts) end
 	life.hunting = hunts
 	local yaw = math.clamp((sense.yaw or 0) + life.past, -CFG.Yaw, CFG.Yaw)
-	local rise = life.rise * CFG.Rise
+	local rise = life.rise * (if life.rise > 0 then CFG.Rise.Up else CFG.Rise.Down)
 	local nod = math.clamp(if hunts then sense.pitch or 0 else -0.12 + life.rise * 0.1, -CFG.Pitch, CFG.Pitch)
 	local n = #NECK
 	-- what the head sees at once reaches the joints one after another
@@ -877,6 +878,7 @@ local function rest(life: any, sense: Sense, h: number)
 	life.bend, life.bendRate = spring(life.bend, life.bendRate, math.clamp(life.turn, -1.2, 1.2), 3, 0.9, h)
 	life.tail, life.tailRate = spring(life.tail, life.tailRate, math.clamp(-life.turn * L.Feel - life.swayRate[1] * 0.05, -0.3, 0.3), L.Pull, L.Damp, h)
 	life.tailUp, life.tailUpRate = spring(life.tailUp, life.tailUpRate, math.clamp(life.swayRate[3] * 0.03 + life.later * 0.008, -L.Up, L.Up), L.Pull, L.Damp, h)
+	life.spread, life.spreadRate = spring(life.spread, life.spreadRate, life.rise, 1.7, 0.85, h)
 	-- wings: lifted off his back a little, and laid down again, one after the other
 	if life.t >= life.wingNext then
 		life.wingNext = life.t + between(life, W.After)
@@ -884,7 +886,7 @@ local function rest(life: any, sense: Sense, h: number)
 	end
 	for k = 1, 2 do
 		local since = life.t - (if life.wingFrom then life.wingFrom[k] else life.t + 9)
-		local to = (if since > 0 and since < 0.55 then W.Lift else 0) + 0.008 * life.swell
+		local to = life.spread * W.Spread + (if since > 0 and since < 0.55 then W.Lift else 0) + 0.008 * life.swell
 		life.wing[k], life.wingRate[k] = spring(life.wing[k], life.wingRate[k], to, W.Pull, W.Damp, h)
 	end
 end
@@ -2174,6 +2176,13 @@ local function lead(b: any, who: string)
 	b.model:SetAttribute("Lead", who)
 end
 
+-- His roar is what frightens: whoever he has in front of him then, once in a fight (progression's FearService, where the game has it).
+local function frighten(b: any)
+	local found = script.Parent:FindFirstChild("FearService")
+	local fear = found and require(found) :: any
+	if fear and fear.around then fear.around(b.model, DRAKE.Fear.Studs, DRAKE.Fear.Seconds) end
+end
+
 function DrakeMind.think(b: any, now: number)
 	local def, own, mine, state = b.def, b.def.own, b.own, b.model:GetAttribute("CombatState")
 	if not mine.lead then
@@ -2240,6 +2249,7 @@ function DrakeMind.think(b: any, now: number)
 		mine.busyUntil = now + own.Roar
 		b.model:SetAttribute("Move", "Roar")
 		World.show(b, "roar")
+		frighten(b)
 		return
 	elseif b.mode == "roam" then -- struck by somebody he had not seen
 		World.show(b, "fight")

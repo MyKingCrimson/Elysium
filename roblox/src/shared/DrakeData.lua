@@ -67,6 +67,7 @@ DrakeData.Breaths = {
 -- scale: how far he leaps back, least and most; lean, turn: radians to the side at most; by: the picture at which he has turned (before his feet leave the ground)
 DrakeData.Fits = { Bite = { at = 105, ahead = 43, left = 9, scale = { 0.2, 1.6 }, lean = 0.6, turn = 1.3, by = 54 } }
 
+DrakeData.Fear = { Studs = 75, Seconds = 1.6 } -- PROPOSED: how far his roar frightens, and for how long
 DrakeData.Clips = { Roar = "Roar", Charge = "Charge", Sweep = "Sweep", Fire = "Fire", Cold = "Cold", Shift = "Shift", Flinch = "Flinch", Bite = "Bite", SweepLeft = "SweepLeft", Death = "Death" }
 DrakeData.Stride = 17.85 -- studs he walks in one turn of the clip Walk
 DrakeData.ArcSeconds = 0.55 -- so long before the tail comes the snow trembles where it will pass
