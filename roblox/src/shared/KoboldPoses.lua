@@ -17,7 +17,7 @@ local CFG = {
 	Away = 1.6, -- studs a second: faster than this, and it forgets the blow
 	Go = 0.7, Stop = 0.4, -- studs a second from which on it walks, and under which it stands again
 	Trot = 1.75, Slow = 1.45, -- times its walking pace from which on it runs, and under which it walks again
-	Turning = 0.9, -- studs a second its feet go for every radian a second it turns on the spot
+	Turning = 0.9, -- studs a second its feet go for every radian a second it turns on the spot, far off
 	Lives = 130, -- studs up to which it moves more than its clips do (KoboldLiving)
 	Shine = { Crack = 0.9, Lamp = 1 }, -- how clearly the light shows
 	Out = { Crack = { 1.7, 2.6 } }, -- seconds into its death in which that light goes; a lamp goes on burning
@@ -123,7 +123,7 @@ function KoboldPoses.of(kind: string): any
 	end
 
 	function Looks.new(seed: number): any
-		return { pose = {}, drawn = if size == 1 then nil else {}, mix = CLIPS.mix(), clips = BOOKS.of(who), clip = "", at = nil, step = seed * 0.37 % 1, idle = seed * 137 % 480, living = LIVING.new(bones, seed), sense = { pace = 0, turn = 0, still = true, free = true } }
+		return { pose = {}, drawn = if size == 1 then nil else {}, mix = CLIPS.mix(), clips = BOOKS.of(who), clip = "", at = nil, step = seed * 0.37 % 1, idle = seed * 137 % 480, living = LIVING.new(bones, seed, DATA.Heavy[who]), sense = { pace = 0, turn = 0, still = true, free = true } }
 	end
 
 	function Looks.update(body: any, dt: number, since: number): ({ [string]: CFrame }, CFrame, any, number?, number?)
@@ -138,7 +138,8 @@ function KoboldPoses.of(kind: string): any
 		if was and dt > 0 then
 			local way = was:PointToObjectSpace(place.Position)
 			local _, about = was:ToObjectSpace(place):ToEulerAnglesYXZ()
-			local pace = math.clamp(-way.Z / dt, -14, 20) + math.abs(math.clamp(about / dt, -5, 5)) * CFG.Turning
+			local pace = math.clamp(-way.Z / dt, -14, 20)
+			if (own.dist or 0) >= CFG.Lives then pace += math.abs(math.clamp(about / dt, -5, 5)) * CFG.Turning end -- nearer by it steps round (KoboldLiving)
 			local ease = 1 - math.exp(-CFG.Follow * dt)
 			own.pace += (pace - own.pace) * ease
 			own.turn = (own.turn or 0) + (math.clamp(about / dt, -6, 6) - (own.turn or 0)) * ease

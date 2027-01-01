@@ -26,6 +26,7 @@ function I.Raycast(_, from, way)
 	return nil
 end
 services.Players.LocalPlayer = {}
+NumberSequenceKeypoint = NumberSequenceKeypoint or { new = function() return 0 end }
 NumberSequence, NumberRange, ColorSequence = NumberSequence or { new = function() return 0 end }, NumberRange or { new = function() return 0 end }, ColorSequence or { new = function() return 0 end }
 Vector2 = Vector2 or { new = function() return 0 end }
 CACHE.StrikeData = CACHE.StrikeData or { Assets = { Dust = 1 } }

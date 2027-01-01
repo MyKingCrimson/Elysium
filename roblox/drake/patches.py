@@ -31,6 +31,11 @@ r'''		if dist > math.max(VIEW.Far, 3 * body.wide) '''),
 r'''		if body.waited < 1 / (if dist < math.max(VIEW.Near, body.wide) then nearHz else VIEW.FarHz) - 0.004 then continue end -- [ElysiumDrake]
 '''),
 ]
+# the newest file rests whatever is behind the camera; what his blow sends out reaches into view from there
+MAYBE = [('StarterPlayer.StarterPlayerScripts.CreatureClient', [
+(r'''or (dist > math.max(VIEW.Behind''',
+r'''or (body.model:GetAttribute("Mode") ~= "strike" and dist > math.max(VIEW.Behind'''),
+])]
 STRIKES = [
 (r'''local REACH = require(script.Parent:WaitForChild("CreatureReach")).Kinds :: any
 ''',

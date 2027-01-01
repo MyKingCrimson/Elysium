@@ -2468,7 +2468,9 @@ table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.CreatureClien
 		if body.waited < 1 / (if dist < VIEW.Near then nearHz else VIEW.FarHz) - 0.004 then continue end
 ]=], [=[
 		if body.waited < 1 / (if dist < math.max(VIEW.Near, body.wide) then nearHz else VIEW.FarHz) - 0.004 then continue end -- [ElysiumDrake]
-]=] } } })
+]=] }, { [=[
+or (dist > math.max(VIEW.Behind]=], [=[
+or (body.model:GetAttribute("Mode") ~= "strike" and dist > math.max(VIEW.Behind]=], true } } })
 table.insert(PATCHES, { path = 'ServerScriptService.CreatureStrikes', hunks = { { [=[
 local REACH = require(script.Parent:WaitForChild("CreatureReach")).Kinds :: any
 ]=], [=[
@@ -2501,6 +2503,7 @@ for _, p in ipairs(PATCHES) do
 		local a, r = h[1], h[2]
 		if not string.find(src, r, 1, true) then
 			local at = string.find(src, a, 1, true)
+			if not at and h[3] then continue end -- a line only some files have
 			assert(at, ("anchor %d not found in %s"):format(i, p.path))
 			assert(not string.find(src, a, at + 1, true), ("anchor %d twice in %s"):format(i, p.path))
 			src = src:sub(1, at - 1) .. r .. src:sub(at + #a)

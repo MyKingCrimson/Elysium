@@ -22,6 +22,13 @@ BoulderData.Look = {
 	Mix = { waking = 0, idle = 0.7, walking = 0.9 }, -- seconds from one movement into the next
 	Upright = 2, -- seconds until it leans as the ground does
 	Low = { Forest = -1.5, Moor = 0.6, Meadow = 0.6 }, -- studs it carries itself lower on the road (or higher), so that its legs reach the ground in a hollow and are not cramped on a hump
+	Claws = { -- the lowest point of each claw as it hangs, from the models (tools/boulder/claws.py): it rests on that
+		Meadow = { L = Vector3.new(-37.7, 4.7, -61), R = Vector3.new(24.2, 8.6, -58.6) }, Shore = { L = Vector3.new(-27.4, 10.3, -73.3), R = Vector3.new(27, 12.1, -67.1) },
+		Moor = { L = Vector3.new(1.9, 2.7, -38.1), R = Vector3.new(16.9, 31.1, -42.2) }, Forest = { L = Vector3.new(-6.4, -1.7, -45.3), R = Vector3.new(12, 0, -46.5) },
+		Basalt = { L = Vector3.new(-32.3, 12.7, -65.2), R = Vector3.new(19.7, 18.2, -53.4) }, Young = { L = Vector3.new(-10.5, -0.8, -21.3), R = Vector3.new(3, 3.7, -19.7) },
+	},
+	Free = { Forest = 0.45 }, -- its legs are stretched as it stands: it sways less, so that no foot slides
+	Loose = { Vector3.new(42, 5, -8), Vector3.new(41, 7, 16), Vector3.new(36, 8, -28) }, -- where stones fall off the shell, studs from its middle, for the loaded side
 	Dust = 420, -- studs up to which its steps raise dust
 	Fire = Color3.fromRGB(255, 176, 88), -- lamps in the windows, the beacon
 	Under = 6, -- seconds before the end of its road in which the water closes over it

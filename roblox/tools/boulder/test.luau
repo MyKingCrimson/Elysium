@@ -127,10 +127,18 @@ function PARTS.shots()
 	local kind = SITE.Places[args[2]].kind
 	local k, who = find(kind), SITE.Who[kind]
 	local rig = BRIG[who]
-	local t0 = nil
+	local t0, seen = nil, ""
+	local DUST, thrown = require({ __mod = "BoulderDust" }), {}
+	for _, what in { "shed", "puff" } do -- what flies at that moment, too: D moment kind x y z age strength size
+		local real = DUST[what]
+		DUST[what] = function(at, strength, size) table.insert(thrown, { what, at, T, strength, if what == "shed" then size else 1 }) real(at, strength, size) end
+	end
 	local function write(at)
 		local root = k:FindFirstChild("HumanoidRootPart")
-		workspace.CurrentCamera.CFrame = CFrame.lookAt(root.Position + Vector3.new(60, 40, 120), root.Position) for _ = 1, 90 do frame() end
+		workspace.CurrentCamera.CFrame = CFrame.lookAt(root.Position + Vector3.new(60, 40, 120), root.Position)
+		for _ = 1, if seen == mode(k) and seen == "idle" then 1 else 90 do frame() end
+		seen = mode(k)
+		for _, d in thrown do if T - d[3] < 2.2 then table.insert(out, string.format("D %s %s %.2f %.2f %.2f %.3f %.2f %.2f", at, d[1], d[2].X, d[2].Y, d[2].Z, T - d[3], d[4], d[5])) end end
 		local mesh = k:FindFirstChild(kind):FindFirstChild(if at < 0 then "Rock" else "Limbs") -- hidden meshes are not posed
 		local base = root.CFrame * mesh:FindFirstChild("ToRoot").C0
 		local function put(set, bones, from, transform)
@@ -291,6 +299,9 @@ function PARTS.alive()
 	local kind = SITE.Places[site].kind
 	local who, k = SITE.Who[kind], find(kind)
 	local rig, info = BRIG[who].Body, INFO[who]
+	local LIVING, CLAWS = require({ __mod = "BoulderLiving" }), require({ __mod = "BoulderData" }).Look.Claws
+	local living = LIVING.new(rig, info, #kind * 7 + string.byte(kind, 8)) -- as BoulderPoses makes it
+	local function BoulderGround(at) return (require({ __mod = "BoulderDust" }).ground(at)) or at.Y end
 	local root, mesh = k:FindFirstChild("HumanoidRootPart"), k:FindFirstChild(kind):FindFirstChild("Limbs")
 	local function look() workspace.CurrentCamera.CFrame = CFrame.lookAt(root.Position + Vector3.new(60, 40, 120), root.Position) end
 	look()
@@ -298,6 +309,8 @@ function PARTS.alive()
 	local function run(name, seconds)
 		local was, rate, low, high, still, n, pull, worst, stood, slide, at = nil, {}, {}, {}, {}, 0, 0, "", {}, 0, 0
 		local t0, down, slid, up = T, {}, 0, 0
+		local feels: any = {}
+		local slip, rested, lowest, edges = '', 0, 1e9, { 1e9, -1e9 }
 		while T - t0 < seconds and mode(k) == name do
 			look() frame()
 			local base = root.CFrame * mesh:FindFirstChild("ToRoot").C0
@@ -329,19 +342,31 @@ function PARTS.alive()
 					local tip = tipOf(k, who, leg)
 					down[leg] = down[leg] or tip
 					local off = tip - down[leg]
-					if off.Y < 0.2 then slid = math.max(slid, off.Magnitude) else up = math.max(up, off.Y) end
+					LIVING.foot(living, workspace:GetServerTimeNow() - k:GetAttribute("At"), feels)
+					if feels.leg == leg and (feels.high > 0 or feels.by.Magnitude > 0) then up = math.max(up, off.Y) continue end
+					if off.Y < 0.2 * living.size then slid = math.max(slid, off.Magnitude) else up = math.max(up, off.Y) end
 				end
 			end
-			for _, side in { "ClawL", "ClawR" } do
-				if name == "idle" and T - t0 > 1 then stood[side] = stood[side] or world[side].Position slide = math.max(slide, (world[side].Position - stood[side]).Magnitude) end
+			for _, side in { "L", "R" } do -- a claw that is down stays where it is
+				local hand, arm: any = {}, "Claw" .. side
+				LIVING.claw(living, k:GetAttribute("At") and workspace:GetServerTimeNow() - k:GetAttribute("At") or T - t0, side, hand)
+				local tip = world[arm] * (CLAWS[who][side] - rig[arm].pivot)
+				if name ~= mode(k) then continue end
+				if name == "idle" and T - t0 > 2.2 and hand.press > 0.999 and math.abs(tip.Y - BoulderGround(tip)) < 1 then
+					if not stood[side] or stood[side].key ~= hand.key then stood[side] = { at = tip, key = hand.key } rested += 1 end
+					if (tip - stood[side].at).Magnitude > slide then slide, slip = (tip - stood[side].at).Magnitude, string.format('%s %.1f s key %d over %.1f', side, T - t0, hand.key, tip.Y - BoulderGround(tip)) end
+				elseif name == "idle" then lowest = math.min(lowest, tip.Y - BoulderGround(tip)) end
 			end
+			local edge = (world.Body * Vector3.new(40 * living.size, 0, 0)).Y - (root.CFrame * mesh:FindFirstChild("ToRoot").C0 * CFrame.new(rig.Body.pivot) * Vector3.new(40 * living.size, 0, 0)).Y
+			edges[1], edges[2] = math.min(edges[1], edge), math.max(edges[2], edge)
 			local body = world.Body.Position
 			for _, a in { "X", "Y", "Z" } do low[a], high[a] = math.min(low[a] or 1e9, (body :: any)[a]), math.max(high[a] or -1e9, (body :: any)[a]) end
 			was = world
 		end
 		local most, which = 0, ""
 		for b, c in still do if c / n > most then most, which = c / n, b end end
-		print(string.format("%s %s %.1f s: body goes %.1f / %.1f / %.1f studs (x, y, z), its stillest part (%s) is still %.0f%% of the time, hardest pull %.0f studs/s2 (%s at %.1f s), claws drift %.1f studs, standing feet slide %.2f, a foot is lifted %.1f", who, name, T - t0, high.X - low.X, high.Y - low.Y, high.Z - low.Z, which, most * 100, pull, worst, at, slide, slid, up))
+		print(string.format("%s %s %.1f s: body goes %.1f / %.1f / %.1f studs (x, y, z), its stillest part (%s) is still %.0f%% of the time, hardest pull %.0f studs/s2 (%s at %.1f s), a claw is put down %d times and slides %.2f studs (%s), in the air it is %.1f over the ground at least, one side of the shell goes %.1f down and %.1f up, standing feet slide %.2f, a foot is lifted %.1f", who, name, T - t0, high.X - low.X, high.Y - low.Y, high.Z - low.Z, which, most * 100, pull, worst, at, rested, slide, slip, lowest, edges[1], edges[2], slid, up))
+		assert(slide < 0.3, "a claw slides")
 		assert(slid < 0.6, "feet slide")
 		sum[name] = { still = most, pull = pull }
 	end
