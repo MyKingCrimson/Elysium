@@ -1795,6 +1795,23 @@ local LEG_BLOWS = { LFoot = true, RFoot = true, LKnee = true, RKnee = true }
 			if on and not p.fired.swing then
 ]=] },
 { [=[
+			opts.hold = carryClass
+			opts.build = char:GetAttribute("Build")
+]=], [=[
+			opts.hold = carryClass
+			opts.long = carryClass == "shield" and (w.Reach or 0) > 4 and "shieldspear" or nil -- a spear beside a shield is still a long shaft in a vault
+			opts.build = char:GetAttribute("Build")
+]=] },
+{ [=[
+		local carryTarget = wantCarry and weights.travel or 0 -- all of it, also in the slow sprint of short or loaded legs: half a carry has the blade in the arm
+		r.carryW += (carryTarget - r.carryW) * (1 - math.exp(-9 * dt))
+		local carry = r.carryW > 0.01 and LOCO.carryPose(carryClass, weights.run, r.carryPose) or nil
+]=], [=[
+		local carryTarget = wantCarry and weights.travel or 0 -- all of it, also in the slow sprint of short or loaded legs: half a carry has the blade in the arm
+		r.carryW += (carryTarget - r.carryW) * (1 - math.exp(-(ACFG.Loco.CarryRate or 9) * dt))
+		local carry = r.carryW > 0.01 and LOCO.carryPose(carryClass, weights.run, r.carryPose) or nil
+]=] },
+{ [=[
 					combat = ANIM.toJoint(joint, scratchAngles)
 				end
 ]=], [=[

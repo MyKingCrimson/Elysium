@@ -732,6 +732,7 @@ RunService.PreSimulation:Connect(function(dt)
 				or ((w.Class == "fists") and "none") or "one"
 			opts.carry = wantCarry and carryClass or nil
 			opts.hold = carryClass
+			opts.long = carryClass == "shield" and (w.Reach or 0) > 4 and "shieldspear" or nil -- a spear beside a shield is still a long shaft in a vault
 			opts.build = char:GetAttribute("Build")
 			opts.load = math.clamp(((char:GetAttribute("GearArmor") or 0) - ACFG.Loco.Load.From) / (ACFG.Loco.Load.Full - ACFG.Loco.Load.From), 0, 1)
 			opts.parkour = char:GetAttribute("Traverse") or (char == player.Character and PARKOUR and PARKOUR.Local.state) or char:GetAttribute("Parkour") opts.lean = char:GetAttribute("TraverseLean")
@@ -757,7 +758,7 @@ RunService.PreSimulation:Connect(function(dt)
 
 		-- carry: travelling out of guard, the weapon is carried, not presented
 		local carryTarget = wantCarry and weights.travel or 0 -- all of it, also in the slow sprint of short or loaded legs: half a carry has the blade in the arm
-		r.carryW += (carryTarget - r.carryW) * (1 - math.exp(-9 * dt))
+		r.carryW += (carryTarget - r.carryW) * (1 - math.exp(-(ACFG.Loco.CarryRate or 9) * dt))
 		local carry = r.carryW > 0.01 and LOCO.carryPose(carryClass, weights.run, r.carryPose) or nil
 
 		local combatW = 1 - (weights.full or 0)
