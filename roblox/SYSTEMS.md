@@ -378,6 +378,7 @@ Sources: `roblox/tools/smooth/repairs/playtest-1jan/`.
 - `MineConfig.Light.Sites`, `Mends`, `Tints`: light per mine, rock that closes holes, colours per mine.
 - Collision groups `SkyShade` (crowns, trunks) and `SkyRay` (the sky's rays). A new tree needs `SkyShade`, or a part name listed in `SkySystem`'s `TREES`, or the suns shine through it.
 - `ReplicatedStorage.ShipMeshes`: a hull needs its unseen `WalkFloor`, `WalkRamp` and `WalkSide` parts; the meshes carry nobody.
+- `CityGates` there no longer uses `RequestStreamAroundAsync` or `CONFIG.restream`: within `CONFIG.prestream` (400) studs of a gate the player gets a second replication focus on the far courtyard (`Player:AddReplicationFocus`), removed beyond 150 studs more. Its source is in the same folder.
 
 ## Smooth check (tools, not a game service)
 

@@ -37,12 +37,10 @@ local CONFIG = {
 	unloadAfter = 180, -- seconds a city may stand empty (and nobody near) before it is removed
 	rearm = 18, -- studs a player must move away from a trigger before it can fire for them again
 	settle = 0.35, -- seconds the moved character/horse is held anchored so physics cannot fling it (fallback only)
-	prestream = 160, -- [ElysiumBugfix] studs from a trigger at which the far courtyard is streamed to that player
-	restream = 8, -- seconds before the same far courtyard is streamed again for the same player
+	prestream = 400, -- [ElysiumBugfix] studs from a trigger at which its far side starts streaming to that player
 	hopWait = 1.5, -- seconds the server waits for the client to move itself before moving it the old way
 	partsPerStep = 120, -- a piece of the city with more parts than this is copied in by its own children
 	copyTime = 0.003, -- seconds of each frame spent on copying a city in
-	behind = 150, -- studs behind the inner gate around which the city is streamed to someone who walks up to it
 }
 
 local remote = ReplicatedStorage:FindFirstChild("CityGateEvent") :: RemoteEvent?
@@ -413,37 +411,40 @@ CollectionService:GetInstanceAddedSignal("CityGateEntry"):Connect(indexEntries)
 
 local nearCity: { [string]: number } = {}
 
--- [ElysiumBugfix] stream the far courtyard to anyone walking up to a gate, so the crossing never
--- waits for it (entries lead into a loaded city, exits lead back to the overworld)
-local streamed: { [Player]: { [BasePart]: number } } = {}
+-- The far side of a gate is a second replication focus of whoever comes near it. The engine then
+-- brings it in little by little and keeps it, both ways. (Asking for it with RequestStreamAroundAsync
+-- dropped 9,000 instances into one frame, half a second, and again every 8 s.)
+local focusOf: { [Player]: BasePart } = {}
+local function setFocus(p: Player, part: BasePart?)
+	local old = focusOf[p]
+	if old == part then return end
+	focusOf[p] = part :: any
+	if part then pcall(function() p:AddReplicationFocus(part) end) end
+	if old then pcall(function() p:RemoveReplicationFocus(old) end) end
+end
 Players.PlayerRemoving:Connect(function(p)
-	streamed[p] = nil
+	focusOf[p] = nil
 end)
 local function prestreamAll(positions: { [Player]: Vector3 })
-	local now = os.clock()
+	local best: { [Player]: { d: number, part: BasePart, tag: string } } = {}
 	for _, tag in ipairs({ "CityGateEntry", "CityGateExit" }) do
 		for _, t in ipairs(CollectionService:GetTagged(tag)) do
 			if t:IsA("BasePart") and t:IsDescendantOf(workspace) then
 				for p, pos in pairs(positions) do
-					if (pos - t.Position).Magnitude < CONFIG.prestream then
-						local city, gate = t:GetAttribute("City") :: string?, t:GetAttribute("Gate") :: string?
-						local other = city and gate and counterpart(tag == "CityGateEntry" and "CityGateExit" or "CityGateEntry", city, gate)
-						local mine = streamed[p] or {}
-						streamed[p] = mine
-						if other and now - (mine[t] or -math.huge) > CONFIG.restream then
-							mine[t] = now
-							local target = other.Position
-							local ready = tag == "CityGateEntry" and cityState(city :: string).ready
-							task.spawn(function()
-								pcall(function()
-									p:RequestStreamAroundAsync(target, 5)
-									if ready then p:RequestStreamAroundAsync((other.CFrame * CFrame.new(0, 0, -84 - CONFIG.behind)).Position, 5) end -- the first streets too, so the inner gate can open at once
-								end)
-							end)
-						end
-					end
+					local d = (pos - t.Position).Magnitude
+					local b = best[p]
+					if not b or d < b.d then best[p] = { d = d, part = t, tag = tag } end
 				end
 			end
+		end
+	end
+	for p in pairs(positions) do
+		local b = best[p]
+		if b and b.d < CONFIG.prestream then
+			local city, gate = b.part:GetAttribute("City") :: string?, b.part:GetAttribute("Gate") :: string?
+			setFocus(p, city and gate and counterpart(b.tag == "CityGateEntry" and "CityGateExit" or "CityGateEntry", city, gate) or nil)
+		elseif not b or b.d > CONFIG.prestream + 150 then
+			setFocus(p, nil)
 		end
 	end
 end

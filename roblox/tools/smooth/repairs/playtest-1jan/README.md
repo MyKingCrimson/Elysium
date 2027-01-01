@@ -56,3 +56,24 @@ Saved 06:10 Brussels, 73,364,084 bytes. Old ship sources: `ServerStorage.ShipsBa
 Measured in Studio, High, one reading each: sailing 27 to 33 fps before, 57 to 60 after. Seven mines 60 (worst frame 21 to 50 ms). Outside, seven places walked, 52 to 60.
 Gates: fifteen walked in, 42 to 59 fps; one (Vessina Gate4) walked out. Worst single frame at a hop 115 to 514 ms, **over the budget in Vessina**.
 Not tested: two players, Lowest, battles and wrecks with the new models, seven of the ten hulls under sail, climbing out of the Delve's water. `EditableMesh` memory budget is reached in the mines (a warning, ground meshes come smaller).
+
+## Third round, 1 January, 06:30 to 08:00: the whole game checked
+
+Nothing new went in. Four repairs, file 73,364,593 bytes.
+
+| Script | Wrong | Now |
+|---|---|---|
+| `CityGates` | `RequestStreamAroundAsync` put 8,000 to 12,000 instances into one frame, again every 8 s near a gate | a second replication focus (`AddReplicationFocus`) on the far courtyard within 400 studs, taken away beyond 550 |
+| `DiveClient` | over stones just under the surface it dived and surfaced for ever | the dive is not entered where the ground is shallower than `Leave` |
+| `SeaRender` | the sea ran at full pace while the player was deep in a mine | deep in a mine (60 studs from its mouth) it runs at the slow pace |
+| `RecipeConfig` | `SteelmawPants` is no item, the craft failed | `SteelmawGreaves` |
+
+| Measured in Studio | Before | After |
+|---|---|---|
+| Vessina Gate1, worst frame | 503 ms, repeated every 8 s, 48 fps | 149 ms once, 56 fps |
+| Other gates, worst frame | 115 to 514 ms | 120 to 219 ms |
+| Sapphire's hall, High | 41 fps | 60 fps |
+
+Passed, High: 89 places in four directions (84 hold 56 to 60, the other five dip while they load: 34 to 54), ten ships under sail 57 to 60, a battle to the sinking, out of the Delve's water, riding, menus, a fight with two bandits. Lowest: six places 60, Vessina Gate2 53 for a moment. Crafts: 402 recipes checked, self test 33 of 33. Two players: same deck under sail (3.6 studs apart throughout), through a gate together, a hit counts; two games and a server on one PC gave 37 to 60 fps.
+
+Over the budget or not tested: 0.1 to 0.2 s at a city gate (the engine placing city parts), F2's first opening 0.4 s, a phone, a real mouse at the wheel, Roblox's own lowest graphics level. Studio's process grew from 14.3 to 15.3 GB over the tour; instances always fell back.

@@ -432,6 +432,10 @@ function Client.step(dt: number)
 			local under = workspace:Raycast(p, Vector3.new(0, -9, 0), rays)
 			sunk = not under or env.surface - under.Position.Y > M.Enter + 0.5
 		end
+		if sunk then -- over a stone just under the surface the feet must be given time to find it, or the water takes the body back at once, for ever
+			local stone = workspace:Raycast(p, Vector3.new(0, -9, 0), rays)
+			if stone and env.surface - stone.Position.Y < M.Leave then sunk = false end
+		end
 		if rested <= 0 and sunk and p.Y < env.surface + 1 then
 			enter(human, root, env.surface)
 		else

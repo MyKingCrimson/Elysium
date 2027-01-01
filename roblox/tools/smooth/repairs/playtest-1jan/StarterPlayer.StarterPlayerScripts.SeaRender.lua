@@ -594,7 +594,7 @@ local function emptyHulls(now: number)
 end
 
 -- The waves only move as often as they can be seen: every frame at the shore, 15 times a second further off, not at all deep inland (sea_rest).
-local REST = { Asleep = 1400, Far = 450, FarStep = 1 / 15, Look = 0.5 } -- studs to the nearest sea, studs, seconds, seconds between looks
+local REST = { Asleep = 1400, Far = 450, FarStep = 1 / 15, Look = 0.5, Mouth = 60 } -- studs to the nearest sea, studs, seconds, seconds between looks
 local nearest, looked, owed = 0, 0, 0
 local function lookForSea()
 	if os.clock() - looked < REST.Look then return end
@@ -605,6 +605,12 @@ local function lookForSea()
 			if Field.shore(at.X + i * cell, at.Z + j * cell) > 0 then best = math.min(best, math.sqrt(i * i + j * j) * cell) end
 		end
 	end
+	-- deep inside a mine the sea can only be a strip beyond a way out: the slower pace is enough
+	local cave = game:GetService("Players").LocalPlayer:GetAttribute("InCave")
+	local mines = cave and workspace:FindFirstChild("Mines")
+	local mine = mines and mines:FindFirstChild(cave :: string)
+	local mouth = mine and mine:GetAttribute("Origin")
+	if typeof(mouth) == "CFrame" and (mouth.Position - at).Magnitude > REST.Mouth then best = math.max(best, REST.Far + 1) end
 	nearest = best
 end
 
