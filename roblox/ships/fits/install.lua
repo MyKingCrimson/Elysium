@@ -1,11 +1,13 @@
--- Elysium: the code of the ship parts and the small works for the PLAYTEST file. Edit mode, command bar. Safe to run twice.
--- After install_ship_crews.lua and 1_setup_ship_parts.lua. MODE "check" changes nothing; "install" writes; "undo" puts every line back.
--- Built by roblox/ships/fits/build_install.py. Small patches only: lines of other installers stay. Either every piece fits or nothing is written.
+--HEAD--
 local MODE = "check"
 
 -- { script, { { old, new } ... } }
 local PATCHES: { { any } } = {
 	--PATCHES--
+}
+-- { folder, name, source } of scripts that are not in the file yet
+local NEW: { { string } } = {
+	--NEW--
 }
 
 local function find(path: string): any
@@ -61,16 +63,38 @@ for _, entry in PATCHES do
 		table.insert(writes, { m, src })
 	end
 end
+local made = {}
+for _, n in NEW do
+	local folder = find(n[1])
+	local now = folder and folder:FindFirstChild(n[2])
+	if not folder then
+		table.insert(wrong, "no folder " .. n[1])
+	elseif MODE == "undo" then
+		if now then
+			table.insert(made, function()
+				now:Destroy()
+			end)
+		end
+	elseif not now or now.Source ~= n[3] then
+		table.insert(made, function()
+			local m = now or Instance.new("ModuleScript")
+			m.Name, m.Source, m.Parent = n[2], n[3], folder
+		end)
+	end
+end
 if #wrong > 0 then
 	for _, w in wrong do
 		warn("[ShipPartsInstall] " .. w)
 	end
 	error(("[ShipPartsInstall] %d pieces do not fit, nothing was changed"):format(#wrong), 0)
 end
-print(("[ShipPartsInstall] %s: %d pieces to write in %d scripts, %d stand already"):format(MODE, fresh, #writes, stands))
+print(("[ShipPartsInstall] %s: %d pieces to write in %d scripts, %d stand already, %d scripts to add or take out"):format(MODE, fresh, #writes, stands, #made))
 if MODE ~= "check" then
 	for _, w in writes do
 		w[1].Source = w[2]
+	end
+	for _, make in made do
+		make()
 	end
 	print("[ShipPartsInstall] done")
 end

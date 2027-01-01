@@ -547,12 +547,30 @@ ShipConfig.Skirt = {
 	Lift = 0.06, FoamLift = 0.14, -- over the sea, and the foam over that
 }
 
--- What draws both in the game (ShipSpray).
+-- The same water as the game draws it every frame (HullWater): far fewer corners, the wave looked up in WaveShapes. By quality 0..3 of one hull.
+ShipConfig.Flow = {
+	Along = { [0] = 6, 8, 14, 20 }, Fan = { [0] = 1, 1, 2, 2 }, -- places along a side, steps round the stem and the stern
+	Rows = { [0] = { -3, -0.4, 3, 11 }, { -3, -0.4, 3, 11 }, { -3, -0.4, 1.4, 4.5, 11, 24, 42 }, { -3, -0.4, 1.4, 4.5, 11, 24, 40, 64 } }, -- studs from her planks; the sea is asked at the second, at 11 and at all beyond
+	Stations = { [0] = 8, 10, 20, 32 }, After = 1.9, -- slices of the wave on a side; how many times the stretch she throws along it lasts
+	Deck = { [0] = 0, 0, 0, 1 }, Spills = { [0] = 4, 6, 8, 10 }, Drops = { [0] = 0, 10, 48, 110 }, -- DeckWash's own quality, places where water runs off her deck, patches of spray
+	Strong = 1.4, Tamer = 0.007, Most = 52, -- thrown so much harder than ShipWash counts, or the few slices look tame; less so the harder it is; and never harder than this
+	Rises = 0.8, Falls = 0.65, -- and played so much faster than it was recorded, going up and coming down
+	Laps = { 6, 10 }, -- lying still: lighter than this nothing is thrown, and how much harder until all of it is
+	Least = 2.2, Landed = 17, Tongues = 0.03, -- throws lighter than this are no wave; the picture of a wave in which it strikes the sea; how differently two neighbours fly
+	Crumbles = 7, Crumbs = 2.2, Plume = 1.5, -- from which throw its lip breaks into spray, how many patches a second; how many for each patch there is, where a great bow digs in
+	Glass = 11, -- corners across a slice, for the streaks in it
+	Lace = 84, Lasts = 8, Spread = 0.4, Froth = 0.045, Lands = 0.045, Rubs = 0.02, Mark = 16, -- foam: studs its picture covers, seconds, how it spreads outwards, what rubbing and landing water leave, how wide
+}
+
+-- What draws it in the game (ShipSpray).
 ShipConfig.Water = {
 	Ships = { [0] = 1, 1, 2, 3 }, Range = 620, Others = 1, -- how many hulls by quality, from how near; every hull but the nearest gets at most this quality
-	Every = 1 / 30, Slices = 4, Wave = { [0] = 2, 2, 3, 4 }, -- how often the water is worked out; the foam's picture is painted in so many parts, one a frame; dots of the wave's picture between two corners
-	Dot = 16, Spray = 48, -- dots across a drop's picture, and a patch of spray's
-	Tone = 0.86, Lighter = 1.35, -- the sea's bare colour under its painted strokes; thrown water lets light through
+	Every = 1 / 30, Still = 1 / 15, Aside = 1 / 20, Afar = 1 / 10, Far = 220, -- how often the water is worked out: round the nearest ship, when she lies still, round the others, and round those farther than so many studs
+	Builds = 200, -- corners or faces a frame while a hull's meshes are made
+	Rests = 2, -- studs a second: slower than this, and throwing nothing, she lies still
+	Paints = 0.0012, -- seconds a frame for the pictures, until they are done (once a session)
+	Tone = 0.86, Lighter = 1.35, Changes = 0.025, -- the sea's bare colour under its painted strokes; thrown water lets light through; how far the sea's colour may drift before thrown water takes it over
+	Wave = { [0] = 2, 2, 3, 4 }, Slices = 4, -- only for films (ShipWash): dots of the wave's picture between two corners, parts in which the foam's picture is painted
 }
 
 -- Her shape at the waterline, from the model or, without one, from length and beam.

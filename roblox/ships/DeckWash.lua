@@ -3,7 +3,7 @@
 --!optimize 2
 -- Purpose: green water on a ship's deck: a sea that comes over her rail runs along the planks, down a step, to the side she leans to, and out through the gaps in her bulwark. Plain numbers, no instances.
 -- Dependencies: ShipConfig (Deck), ShipSim, ShipDeck (floors), BowWave (its picture is painted the same way, so whoever draws those waves draws this one too).
--- Public: DeckWash.new(hullId, level, rail) -> wash, or nil for a hull too small; :step(state, sea, dt) with sea(x, z) -> height; :pour(z, much) = thrown water lands there; :lay() and the fields of a BowWave to draw it; .full 0..1 = how much of her deck is awash.
+-- Public: DeckWash.new(hullId, level, rail) -> wash, or nil for a hull too small; :step(state, sea, dt) with sea(x, z, row) -> height; :pour(z, much) = thrown water lands there; :lay() and the fields of a BowWave to draw it; .full 0..1 = how much of her deck is awash.
 
 local ShipConfig = require("./ShipConfig")
 local ShipSim = require("./ShipSim")
@@ -80,7 +80,7 @@ function DeckWash.pour(self: any, z: number, much: number)
 	end
 end
 
-function DeckWash.step(self: any, s: any, sea: (number, number) -> number, dt: number)
+function DeckWash.step(self: any, s: any, sea: (number, number, number) -> number, dt: number)
 	self.s = s
 	self.time += dt
 	local rows, gap, H, V, F, Q = self.rows, self.gap, self.deep, self.way, self.foam, self.flux
@@ -90,7 +90,7 @@ function DeckWash.step(self: any, s: any, sea: (number, number) -> number, dt: n
 	-- what comes over the rail: the sea stands higher than her bulwark there
 	for r = 1, rows do
 		local x, y, z = ShipSim.toWorld(s, 0, self.floor[r] + self.rail, self.at[r])
-		local over = sea(x, z) - y
+		local over = sea(x, z, r) - y
 		if over > 0 then
 			local fill = min(over + self.rail * 0.6, most) * self.shed -- a wave-board throws half of it back
 			if H[r] < fill then
@@ -139,7 +139,9 @@ function DeckWash.lay(self: any)
 	local lean = math.tan(clamp(s.roll or 0, -0.6, 0.6)) * C.Tips
 	local x0, y0, z0 = ShipSim.toWorld(s, 0, 0, 0)
 	local ux, uy, uz = ShipSim.toWorld(s, 0, 1, 0)
-	ux, uy, uz = ux - x0, uy - y0, uz - z0
+	local ax, ay, az = ShipSim.toWorld(s, 1, 0, 0)
+	local bx, by, bz = ShipSim.toWorld(s, 0, 0, 1)
+	ux, uy, uz, ax, ay, az, bx, by, bz = ux - x0, uy - y0, uz - z0, ax - x0, ay - y0, az - z0, bx - x0, by - y0, bz - z0
 	for r = 1, rows do
 		local h = self.deep[r]
 		for i = 1, cols do
@@ -150,7 +152,8 @@ function DeckWash.lay(self: any)
 			local deep = h > 0 and h - clamp(across * lean, -1.6 * h, 1.6 * h) or 0
 			deep *= 1 + C.Rough * noise(self.at[r] * 0.16 - self.run * 0.16, across * 0.21, self.time * 0.9) * 2
 			deep = max(deep - C.Camber * self.size * (1 - side * side) * min(h / (0.4 * self.size), 1), 0) -- her deck is higher in the middle: it bares first, and what is left runs along her sides to the scuppers
-			X[c], Y[c], Z[c] = ShipSim.toWorld(s, across, self.floor[r] + (deep > 0.03 and deep + 0.08 or -0.6), self.at[r])
+			local y, z = self.floor[r] + (deep > 0.03 and deep + 0.08 or -0.6), self.at[r]
+			X[c], Y[c], Z[c] = x0 + ax * across + ux * y + bx * z, y0 + ay * across + uy * y + by * z, z0 + az * across + uz * y + bz * z
 			NX[c], NY[c], NZ[c] = ux, uy, uz
 			M[c] = smooth(deep / C.Awash)
 			W[c] = clamp(self.foam[r] * (0.7 + 1.1 * noise(across * 0.13, self.at[r] * 0.1 - self.run * 0.1, 7.7)) + 0.35 * smooth(1 - deep / C.Awash) * self.foam[r], 0, 1)

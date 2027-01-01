@@ -16,3 +16,5 @@ Two files for each of the twelve ships: `<Ship>Parts.glb` (25 meshes, the twelve
 6. Fps again with two fully fitted Jaegers side by side, near and at 300 studs, and client memory. Save only when the loss is within 3 fps and 60 fps hold.
 
 Way back: `2_install_ship_parts.lua` with MODE "undo", then `1_setup_ship_parts.lua` with MODE "undo".
+
+The water round the ships has its own small installer (ships/water/install_ship_water.lua, no uploads): before or after this one. Without it the Wave-board keeps less water off the deck to the eye only.
