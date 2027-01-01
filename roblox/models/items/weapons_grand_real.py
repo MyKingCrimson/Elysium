@@ -58,14 +58,14 @@ class Blade:
         return Part("Blade", (0, 0, 0), (0, 0, 0), near, None, paint, triangles, weight=weight, mesh=self.mesh)
 
 
-def polish(s: Spot, e, keen=0.02, seed=0, lo="9b9da0", hi="bcbec0", along=False):
+def polish(s: Spot, e, keen=0.02, seed=0, lo="9b9da0", hi="bcbec0", along=False, age=1.0):
     """Steel that is looked after: calm and bright, a little oil, a few brown freckles, a keen line at the edge (e = distance to it)."""
     across = fbm(s.p, 30, 3, seed + 1, (7, 1, 0.16) if along else (0.16, 1, 7))
     cloud, spots = fbm(s.p, 2.4, 4, seed + 3, (1, 1, 0.6)), fbm(s.p, 55, 3, seed + 5)
     c = mix(rgb(lo)[None], rgb(hi)[None], np.clip(0.5 + 0.12 * across + 0.6 * cloud, 0, 1)[:, None])
     oil = step(0.12, 0.5, cloud + 0.35 * spots)
     c = lay(c, rgb("66686c"), oil * 0.3)
-    freckle = step(0.44, 0.64, spots + 0.5 * cloud)
+    freckle = step(0.44, 0.64, spots + 0.5 * cloud) * age
     c = lay(c, rgb("4a4038"), freckle * 0.55)
     line = step(keen * 1.25, keen * 0.9, e)
     c = lay(c, rgb("d2d4d6"), line * 0.85)
@@ -76,11 +76,17 @@ def bars(p, *paths):
     """Several forged bars welded into one hilt: (points, radius or radii, squash)."""
     d = None
     for points, r, squash in paths:
-        q = spline(points, 20)
-        radii = np.interp(np.linspace(0, 1, 20), np.linspace(0, 1, len(r)), r) if hasattr(r, "__len__") else np.full(20, r)
+        q = spline(points, 40)
+        radii = np.interp(np.linspace(0, 1, 40), np.linspace(0, 1, len(r)), r) if hasattr(r, "__len__") else np.full(40, r)
         one, _ = rod(p, q, radii, squash)
-        d = one if d is None else smooth_min(d, one, 0.014)
+        d = one if d is None else smooth_min(d, one, 0.03)
     return d
+
+
+def dull(s: Spot):
+    """Hilt iron left dark, so that only the blade shines; hands keep its edges grey."""
+    c, r, m = steel(s)
+    return lay(c * 0.36, rgb("7b7c7e"), step(0.3, 0.9, s.edge) * 0.55), np.clip(r + 0.14, 0, 1), m
 
 
 fine_steel = lambda p, d: d + 0.0022 * fbm(p, 14, 3, 1) + 0.001 * fbm(p, 60, 2, 2)
@@ -134,8 +140,8 @@ def rapier():
     grip = lambda p: np.maximum(section(p[:, 0], p[:, 1], width(p[:, 2]), width(p[:, 2]) * 0.86), np.maximum(p[:, 2] - 0.12, -0.44 - p[:, 2]))
 
     def wire(s):
-        c, r, m = steel(s)
-        return lay(c * 0.8, rgb("1d1a18"), step(0.1, 0.7, s.hollow)), r + 0.06, m
+        c, r, m = dull(s)
+        return lay(c * 1.1, rgb("1d1a18"), step(0.1, 0.7, s.hollow)), r + 0.06, m
 
     def pommel(p):
         a, r = np.arctan2(p[:, 1], p[:, 0]), np.hypot(p[:, 0], p[:, 1])
@@ -143,9 +149,9 @@ def rapier():
         flute = 0.012 * np.abs(np.cos(a * 5 + p[:, 2] * 6)) * step(-0.65, -0.6, p[:, 2]) * step(-0.47, -0.5, p[:, 2])
         return np.maximum((r - size + flute) * 0.75, np.maximum(p[:, 2] + 0.42, -0.7 - p[:, 2]))
     return C.fit([blade.part(paint, 560),
-            Part("Hilt", (-0.88, -0.4, -0.5), (0.46, 0.4, 0.56), hilt, hilt_detail, steel, 2000, 0.0055, 1.1, ("Grip",)),
+            Part("Hilt", (-0.88, -0.4, -0.5), (0.46, 0.4, 0.56), hilt, hilt_detail, dull, 2900, 0.0055, 1.1, ("Grip",)),
             Part("Grip", (-0.11, -0.1, -0.46), (0.11, 0.1, 0.14), grip, lambda p, d: rings(p, twine(p, d, 0.027, 0.0125), -0.415, 0.09, width=0.012, height=0.02), wire, 260, 0.0036, 1.2, ("Hilt", "Pommel"), True),
-            Part("Pommel", (-0.14, -0.14, -0.73), (0.14, 0.14, -0.41), pommel, fine_steel, steel, 380, 0.0045, 1.1, ("Grip",))], 1.3, (-0.7, -0.88), (-0.42, -0.52), (0.06, 0.48), (0.15, 0.6))
+            Part("Pommel", (-0.14, -0.14, -0.73), (0.14, 0.14, -0.41), pommel, fine_steel, dull, 420, 0.0045, 1.1, ("Grip",))], 1.3, (-0.7, -0.88), (-0.42, -0.52), (0.06, 0.48), (0.15, 0.6))
 
 
 # ================================================================ Sabre
@@ -214,13 +220,13 @@ def katana():
         body = np.interp(t, (0, 0.06, 0.34, 0.97, 1), (0.1, 0.74, 1, 0.07, 0.02))
         flat = np.interp(t, (0, 0.08, 0.3, 1), (0.1, 0.8, 0.95, 0.02))
         on = step(1.0, 0.94, tip)
-        groove = 0.34 * np.sqrt(np.clip(1 - ((t - 0.2) / 0.065) ** 2, 0, 1)) * step(0.72, 0.7, u) * step(0.03, 0.05, u)
+        groove = 0.22 * np.clip(1 - ((t - 0.2) / 0.065) ** 2, 0, 1) * step(0.72, 0.7, u)
         return 0.043 * (1 - 0.3 * u) * ((body - groove) * (1 - on) + flat * on * np.sqrt(tip))
     blade = Blade(0.64, 3.04, lambda u: bend(u) - wide(u), edge, half, (0.06, 0.135, 0.265, 0.34), ((0.48, 0.004), (0.69, 0.005)), 1800)
 
     def paint(s):
         u, t, e = blade.place(s.p)
-        col, r, m = polish(s, np.where(u > 0.04, e, 9), 0.006, 7, "84878b", "a3a6aa", True)
+        col, r, m = polish(s, np.where(u > 0.04, e, 9), 0.006, 7, "84878b", "a3a6aa", True, 0.0)
         grain = fbm(s.p, 26, 4, 11, (1, 1, 0.16))
         col = col * (1 + 0.1 * grain * (t > 0.34))[:, None]
         wave = 0.043 + 0.014 * np.sin(u * 61) * np.sin(u * 23 + 1) + 0.008 * np.sin(u * 143 + 1) + 0.03 * (noise(s.p, 5, 9) - 0.5) + 0.006 * fbm(s.p, 34, 3, 4)
@@ -230,7 +236,8 @@ def katana():
         r = r * (1 - hard) + hard * 0.4
         burnished = step(0.35, 0.33, t) * (u < 0.945)
         col, r = lay(col, rgb("6f7379"), burnished * 0.5), r * (1 - burnished) + 0.12 * burnished
-        col = lay(col, rgb("3a3a3c"), step(0.065, 0.055, np.abs(t - 0.2)) * step(0.72, 0.7, u) * 0.45)
+        col = lay(col, rgb("4a4b4e"), step(0.07, 0.03, np.abs(t - 0.2)) * step(0.72, 0.7, u) * 0.5)
+        r = r + 0.14 * step(0.07, 0.03, np.abs(t - 0.2)) * step(0.72, 0.7, u)
         line = np.exp(-((u - 0.945) / 0.0009) ** 2) * (t > 0.3)
         return lay(col, rgb("dadcde"), line * 0.8), r, m
 
@@ -251,7 +258,7 @@ def katana():
 
     def brass(s):
         return bronze(s, 0.4 + 0 * s.edge, 4, 0.35)
-    habaki = lambda p: np.maximum(section(p[:, 0], p[:, 1], 0.1, 0.055, 3.2), np.maximum(0.27 - p[:, 2], p[:, 2] - 0.47 + 0.25 * np.clip(-p[:, 0], 0, 1)))
+    habaki = lambda p: np.maximum(section(p[:, 0], p[:, 1], 0.1, 0.055, 3.2), np.maximum(0.27 - p[:, 2], p[:, 2] - 0.375 + 0.2 * np.clip(-p[:, 0], 0, 1)))
     collar = lambda p: smooth_min(np.maximum(section(p[:, 0], p[:, 1], 0.118, 0.078, 2.4), np.abs(p[:, 2] - 0.262) - 0.034), np.maximum(section(p[:, 0], p[:, 1], 0.108, 0.072, 2.4), np.abs(p[:, 2] - 0.2) - 0.045), 0.006)
     mid = lambda z: -0.012 - 0.05 * np.clip(-z, 0, 1) ** 2
     shift = lambda p: np.stack([p[:, 0] - mid(p[:, 2]), p[:, 1], p[:, 2]], -1)
@@ -280,7 +287,7 @@ def katana():
     dark = lambda s: iron(s, 6, 0.55, 0.35, "1f1f21")
     return C.fit([blade.part(paint, 900),
             Part("Tsuba", (-0.3, -0.28, 0.21), (0.3, 0.28, 0.31), tsuba, tsuba_detail, dark, 760, 0.005, 1.1, ("Collars",)),
-            Part("Collars", (-0.14, -0.1, 0.14), (0.14, 0.1, 0.49), lambda p: np.minimum(habaki(p), collar(p)), lambda p, d: fine_steel(p, d) + 0.004 * np.exp(-((p[:, 2] - 0.44) / 0.005) ** 2), brass, 260, 0.0045, 1.0, ("Tsuba", "Blade")),
+            Part("Collars", (-0.14, -0.1, 0.14), (0.14, 0.1, 0.49), lambda p: np.minimum(habaki(p), collar(p)), lambda p, d: fine_steel(p, d) + 0.004 * np.exp(-((p[:, 2] - 0.35) / 0.004) ** 2), brass, 260, 0.0045, 1.0, ("Tsuba", "Blade")),
             Part("Grip", (-0.19, -0.11, -0.76), (0.13, 0.11, 0.2), grip, grip_detail, grip_paint, 520, 0.0042, 1.3, ("Collars", "Cap"), True),
             Part("Cap", (-0.18, -0.1, -0.84), (0.1, 0.1, -0.68), cap, lambda p, d: fine_steel(p, d) + hammered(p, 0.06, 0.003, 2), dark, 200, 0.0045, 1.0, ("Grip",))], 1.12, (-0.84, -0.78), (-0.7, -0.62), (0.18, 0.5), (0.262, 0.6))
 
@@ -288,39 +295,50 @@ def katana():
 # ================================================================ Greatsword
 def greatsword():
     """The landsknecht's two-hander: a broad parallel blade, a leathered ricasso between guard and parrying lugs, side rings, curled quillons."""
+    maker = Sheet(-0.3, 0.3, 1.5, 2.5, 0.002)  # the smith's name in wedges
+    for at, far, turn in (((-0.07, 1.86), 0.15, 0.0), ((0.0, 1.86), 0.15, 0.0), ((-0.1, 1.68), 0.17, math.pi / 2), ((0.07, 1.8), 0.11, 0.7), ((-0.03, 1.64), 0.1, 0.0), ((0.045, 1.64), 0.1, -0.5)):
+        maker.shape(C.wedge((at[0], at[1] + 0.3), far, turn, 0.062))
+    maker = maker.relief(0.012)
     w = curve((0, 0.13), (0.14, 0.13), (0.165, 0.19), (0.6, 0.18), (0.88, 0.166), (0.93, 0.142), (0.965, 0.1), (0.988, 0.048), (1, 0.001))
     deep = curve((0, 0.07), (0.3, 0.058), (0.9, 0.034), (1, 0.003))
 
     def half(t, u):
         a = np.abs(2 * t - 1)
         bevel = np.interp(a, (0, 0.6, 0.96, 1), (1, 0.9, 0.14, 0.02))
-        two = np.sqrt(np.clip(1 - ((a - 0.24) / 0.15) ** 2, 0, 1)) * 0.46 * step(0.15, 0.18, u) * step(0.52, 0.47, u)
-        return deep(u) * (bevel - two)
-    blade = Blade(0.62, 4.52, lambda u: -w(u), w, half, (0.2, 0.305, 0.455, 0.5, 0.545, 0.695, 0.8), ((0.36, 0.01), (0.47, 0.016), (0.49, 0.008), (0.66, 0.012), (0.8, 0.007)))
+        two = np.sqrt(np.clip(1 - ((a - 0.24) / 0.15) ** 2, 0, 1)) * 0.46 * step(0.27, 0.3, u) * step(0.56, 0.51, u)
+        mark = 0.1 * maker((2 * t - 1) * w(u), 0.62 + 4.52 * u) * (np.abs(2 * t - 1) < 0.9)
+        return deep(u) * (bevel - two - mark)
+    blade = Blade(0.62, 4.52, lambda u: -w(u), w, half, (0.2, 0.305, 0.455, 0.5, 0.545, 0.695, 0.8), ((0.36, 0.01), (0.58, 0.01), (0.63, 0.022), (0.66, 0.012), (0.69, 0.026), (0.705, 0.012), (0.75, 0.017), (0.81, 0.009)))
 
     def paint(s):
         u, t, e = blade.place(s.p)
         c, r, m = polish(s, np.where(u > 0.17, np.minimum(e, 2 * w(u) - e), 9), 0.02, 9, "8b8d90", "b1b3b5")
-        groove = step(0.17, 0.12, np.abs(np.abs(2 * t - 1) - 0.24)) * step(0.15, 0.18, u) * step(0.52, 0.48, u)
+        groove = step(0.17, 0.12, np.abs(np.abs(2 * t - 1) - 0.24)) * step(0.27, 0.3, u) * step(0.56, 0.52, u)
+        struck = np.exp(-((u - 0.69) / 0.09) ** 2) * step(0.09, 0.0, np.minimum(e, 2 * w(u) - e))
+        hacked = step(0.1, 0.3, fbm(s.p, 24, 3, 31, (0.5, 1, 2.6))) * struck
+        c, r = lay(c, rgb("5f6062"), hacked * 0.7), r + 0.2 * hacked
+        c = lay(c, rgb("2a2623"), maker(s.p[:, 0], s.p[:, 2]) * 0.85)
         return lay(c, rgb("45413d"), groove * 0.5), r + 0.1 * groove, m
     frame = (-0.65, 0.65, 0.85, 1.65)
     lug = Sheet(*frame)
     for side in (1, -1):
         tall = 1.0 if side > 0 else 0.84  # one lug lost its tip and was filed clean again
-        lug.shape([(side * x, z) for x, z in ((0.0, 0.98), (0.14, 1.0), (0.3, 1.06), (0.12 + 0.4 * tall, 1.14 + 0.34 * (tall - 0.5)), (0.1 + 0.36 * tall, 1.2 + 0.24 * tall), (0.33, 1.235), (0.2, 1.25), (0.15, 1.34), (0.0, 1.34))])
+        lug.shape([(side * float(x), float(z)) for x, _, z in spline([(x, 0, z) for x, z in ((0.0, 0.98), (0.14, 1.0), (0.3, 1.06), (0.12 + 0.4 * tall, 1.14 + 0.34 * (tall - 0.5)), (0.1 + 0.36 * tall, 1.2 + 0.24 * tall), (0.33, 1.235), (0.2, 1.25), (0.15, 1.34), (0.0, 1.34))], 60)])
     lug = lug.distance()
 
     def lugs(p):
         f = lug(p[:, 0], p[:, 2])
         y = np.abs(p[:, 1])
         d = np.maximum((y - 0.012 - 0.42 * np.clip(-f, 0, 0.14)) * 0.92, f)
-        return np.maximum(d, y - 0.078)
+        d = np.maximum(d, y - 0.078)
+        seat = smooth_max(section(p[:, 0], p[:, 1], 0.2, 0.088, 3.0), np.abs(p[:, 2] - 1.13) - 0.13 - 0.05 * np.clip(1 - np.abs(p[:, 0]) / 0.2, 0, 1), 0.02)
+        return smooth_min(d, seat, 0.05)
     fold_ = lambda p: p * A([1, 0, 1], np.float32) + np.stack([0 * p[:, 0], np.abs(p[:, 1]), 0 * p[:, 0]], -1)
 
     def guard(p):
         k, q = p.copy(), fold_(p)
         k[:, 0] = np.abs(k[:, 0])
-        d = bars(k, ([(0, 0, 0.35), (0.35, 0, 0.34), (0.68, 0, 0.33), (0.9, 0, 0.385), (1.0, 0, 0.52), (0.93, 0, 0.65), (0.8, 0, 0.62), (0.81, 0, 0.53)], (0.07, 0.05, 0.046, 0.046, 0.042, 0.036, 0.028, 0.022), 0.9))
+        d = bars(k, ([(0, 0, 0.35), (0.35, 0, 0.34), (0.68, 0, 0.33), (0.88, 0, 0.37), (0.98, 0, 0.44), (1.02, 0, 0.54), (0.99, 0, 0.64), (0.91, 0, 0.69), (0.83, 0, 0.67), (0.79, 0, 0.6), (0.82, 0, 0.535), (0.88, 0, 0.54)], (0.07, 0.05, 0.046, 0.046, 0.044, 0.042, 0.038, 0.034, 0.031, 0.028, 0.025, 0.028), 0.9))
         d = smooth_min(d, bars(q, ([(-0.27, 0.0, 0.345), (-0.22, 0.26, 0.34), (0, 0.39, 0.335), (0.22, 0.26, 0.34), (0.27, 0.0, 0.345)], (0.034, 0.035, 0.044, 0.035, 0.034), 1.0)), 0.016)
         d = smooth_min(d, ellipsoid(q, (0, 0.395, 0.335), (0.075, 0.055, 0.055)), 0.014)
         return smooth_min(d, box(p, (0, 0, 0.35), (0.17, 0.11, 0.075), 0.03), 0.03)
@@ -339,9 +357,9 @@ def greatsword():
         return np.maximum((r * np.cos(k * math.pi / 4) - size) * 0.72, np.maximum(p[:, 2] + 1.26, -1.62 - p[:, 2]))
     flat = curve((0.4, 0.152), (1.1, 0.152))
     return C.fit([blade.part(paint, 760),
-            Part("Lugs", (-0.6, -0.12, 0.92), (0.6, 0.12, 1.52), lugs, lambda p, d: fine_steel(p, d) + hammered(p, 0.11, 0.004, 5), steel, 420, 0.0062, 1.0, ("Blade",)),
+            Part("Lugs", (-0.6, -0.12, 0.92), (0.6, 0.12, 1.52), lugs, lambda p, d: fine_steel(p, d) + hammered(p, 0.11, 0.004, 5), steel, 640, 0.0062, 1.0, ("Blade",)),
             sleeve("Ricasso", 0.42, 1.0, flat, None, "strap", "35261d", squash=0.6, tris=260, over=0.012, pitch=0.16, weight=1.0),
-            Part("Guard", (-1.1, -0.48, 0.24), (1.1, 0.48, 0.72), guard, guard_detail, steel, 1500, 0.0068, 1.05, ("GripHigh", "Ricasso")),
+            Part("Guard", (-1.1, -0.48, 0.24), (1.1, 0.48, 0.72), guard, guard_detail, steel, 2300, 0.0068, 1.05, ("GripHigh", "Ricasso")),
             sleeve("GripHigh", -0.5, 0.3, width, None, "twine", "3a3022", tris=300, over=0.014, pitch=0.05, weight=1.0),
             sleeve("GripLow", -1.28, -0.5, width, None, "strap", "2c211b", tris=300, over=0.012, pitch=0.15, weight=1.0),
             Part("Ring", (-0.17, -0.15, -0.56), (0.17, 0.15, -0.44), lambda p: np.maximum(np.hypot(p[:, 0], p[:, 1] / 0.9) - 0.135, np.abs(p[:, 2] + 0.5) - 0.032), lambda p, d: rings(p, d, -0.5), steel, 120, 0.0055, 1.0, ("GripHigh", "GripLow")),

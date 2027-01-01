@@ -67,23 +67,38 @@ def sleeve(name, z0, z1, radius, centre=None, kind="strap", tone="3a2c22", squas
     centre = centre or (lambda z: 0 * z)
     mid = lambda p: np.stack([p[:, 0] - centre(p[:, 2]), p[:, 1], p[:, 2]], -1)
     xs = centre(np.linspace(z0, z1, 20))
-    wide = float(np.max(radius(np.linspace(z0, z1, 20)))) + over + 0.05
+    wide = float(np.max(radius(np.linspace(z0, z1, 20)))) * max(1, squash) + over + (0.05 if kind != "twine" else 0.06 + pitch * 2)
+
+    luck = np.random.default_rng(sum(map(ord, name)) + int(z0 * 100))
+    turn, slope, loose = luck.uniform(3.9, 5.5), luck.uniform(0.25, 0.6), luck.uniform(0.12, 0.3)
+    at, size = (z0 + z1) / 2, pitch * 0.5
+    front = (float(radius(np.array([at]))[0]) + over + size * 0.55) if kind == "twine" else 0
 
     def solid(p):
         q, r = mid(p), radius(p[:, 2]) + over
-        return np.maximum(section(q[:, 0], q[:, 1], r, r * squash), np.maximum(p[:, 2] - z1, z0 - p[:, 2]))
+        a = np.arctan2(q[:, 1], q[:, 0])
+        if kind != "twine":
+            return np.maximum(section(q[:, 0], q[:, 1], r, r * squash), np.maximum(p[:, 2] - z1, z0 - p[:, 2]))
+        r = r + 0.35 * size * np.sin((p[:, 2] - z0) / (z1 - z0) * math.pi) + 0.3 * size * np.sin(a * 2 + turn)
+        d = np.maximum(section(q[:, 0], q[:, 1], r, r * squash), np.maximum(p[:, 2] - z1 + 0.5 * pitch * np.sin(a + turn), z0 - p[:, 2] + 0.5 * pitch * np.sin(a + 2 * turn)))
+        over_ = np.abs(q[:, 2] - at - slope * (z1 - z0) * np.sin(a - turn)) * 0.8  # one turn thrown across the others, its knot and its loose end
+        d = smooth_min(d, np.hypot(over_, np.hypot(q[:, 0], q[:, 1] / squash) - r - 0.3 * size) * 0.8 - size * 0.75, 0.006)
+        x, y = front * math.cos(turn), front * squash * math.sin(turn)
+        d = smooth_min(d, ellipsoid(q, (x, y, at), (size * 1.5, size * 1.5, size * 1.3)), 0.006)
+        tail = [(x, y, at), (x * 1.16, y * 1.16, at - size), (x * 1.12 + 0.02, y * 1.12, at - loose * 0.6), (x * 1.08 + 0.05, y * 1.1, at - loose)]
+        return np.minimum(d, rod(q, tail, [size * 0.8, size * 0.8, size * 0.75, size * 0.6])[0])
 
     def detail(p, d):
         q = mid(p)
         if kind == "twine":
-            return twine(q, d, pitch, pitch * 0.42)
+            return twine(q + A([0, 0, 1], np.float32) * (0.3 * pitch * np.sin(np.arctan2(q[:, 1], q[:, 0]) * 2 + turn))[:, None], d, pitch, pitch * 0.42)
         d = wrap(q, d, pitch, 0.014, 0.16)
         if kind == "linen":
             weave = np.sin(q[:, 2] * 260) * np.sin(np.arctan2(q[:, 1], q[:, 0]) * 30) * 0.0016
             return d + weave + 0.012 * fbm(p, 9, 3, 4, (1, 1, 2.2))
         return d + 0.005 * fbm(p, 18, 3, 1)
     paint = (lambda s: cord(s, tone, 2)) if kind != "strap" else (lambda s: leather(s, tone, 2, 0.6))
-    return Part(name, (float(xs.min()) - wide, -wide, z0 - 0.02), (float(xs.max()) + wide, wide, z1 + 0.02), solid, detail, paint, tris, 0.006, weight, (), True)
+    return Part(name, (float(xs.min()) - wide, -wide, z0 - (0.02 if kind != "twine" else 0.34)), (float(xs.max()) + wide, wide, z1 + 0.05), solid, detail, paint, int(tris * (1 if kind != "twine" else 1.5)), 0.006, weight, (), True)
 
 
 def rings(p, d, *at, width=0.014, height=0.014):
@@ -158,7 +173,12 @@ def drakespine():
         x, e, b = parts(p)
         z = p[:, 2]
         on = step(0.0, 0.02, edge_line(p, e)) * step(-0.06, 0.0, b) * step(4.75, 4.4, z)
-        d = d - 0.019 * scales(x + 0.02 * np.sin(z * 3), z, 0.11, 0.08) * on + 0.008 * on
+        grown = 0.15 - 0.021 * z  # large at the grip, small at the tip
+        up = -np.log(np.clip(0.15 - 0.021 * z, 0.03, 1)) / 0.021
+        wob = 0.35 * fbm(p, 3, 2, 21)
+        s = scales(x / grown + wob + 0.1 * np.sin(up * 0.9), up + 0.5 * wob, 1.0, 0.72) * (0.75 + 0.9 * noise(p, 7, 22))
+        worn = step(0.0, 0.1, edge_line(p, e) + 0.07 * fbm(p, 4, 2, 23)) * (0.35 + 0.65 * step(0.5, 0.2, fbm(p, 1.6, 3, 24)))
+        d = d - 0.19 * grown * s * on * worn + 0.008 * on
         f = fins(x, z)
         d = d + 0.008 * fbm(p, 7, 3, 9) * step(0.02, -0.04, b) + 0.004 * fbm(p, 22, 3, 1)
         for at, r in ((1.35, 0.028), (2.2, 0.02), (3.1, 0.03), (3.74, 0.018)):
@@ -173,18 +193,12 @@ def drakespine():
         col, r, m = honed(s, col, r, m, edge_line(s.p, e) + 0.085, 0.09, 4, "6f757c", "aab0b6")
         return col, r - 0.1, m
 
-    def petals(p):
-        d = np.maximum(section(p[:, 0], p[:, 1], 0.14, 0.11), np.abs(p[:, 2] - 0.27) - 0.1)
-        for ring, (n, out, up, start) in enumerate(((4, 0.3, 0.3, 0.0),)):
-            for i in range(n):
-                a = start + 2 * math.pi * i / n
-                u, v = p[:, 0] * math.cos(a) + p[:, 1] * math.sin(a), -p[:, 0] * math.sin(a) + p[:, 1] * math.cos(a)
-                k = out * (1.25 if abs(math.cos(a)) > 0.9 else 0.9)
-                q = np.stack([u, v * 0.36, p[:, 2]], -1)
-                leaf, _ = rod(q, spline([(0.06, 0, 0.2), (0.6 * k, 0, 0.19), (1.1 * k, 0, 0.19 + 0.36 * up), (1.38 * k, 0, 0.19 + up)], 9), np.array([0.035, 0.042, 0.044, 0.042, 0.039, 0.034, 0.026, 0.016, 0.004]))
-                keel = np.sqrt(v ** 2 + 1e-5) * 0.12
-                d = smooth_min(d, leaf + keel, 0.012)
-        return d
+    def claws(p):  # two heavy ones; the left was worn down to a stump
+        d = smooth_max(section(p[:, 0], p[:, 1], 0.15, 0.115), np.abs(p[:, 2] - 0.27) - 0.1, 0.03)
+        long_ = rod(p, spline([(0.05, 0, 0.24), (0.24, 0, 0.2), (0.4, 0, 0.27), (0.5, 0, 0.42), (0.53, 0, 0.6)], 16), np.interp(np.linspace(0, 1, 16), (0, 0.3, 0.7, 1), (0.09, 0.092, 0.06, 0.008)), 0.85)[0]
+        short = rod(p, spline([(-0.05, 0, 0.24), (-0.2, 0, 0.2), (-0.3, 0, 0.23), (-0.36, 0, 0.3)], 10), np.interp(np.linspace(0, 1, 10), (0, 0.5, 1), (0.09, 0.09, 0.055)), 0.85)[0]
+        short = smooth_max(short, -p[:, 0] - 0.335 + 0.3 * (p[:, 2] - 0.25), 0.02)
+        return smooth_min(smooth_min(d, long_, 0.05), short, 0.05)
 
     def hide(s):
         on = crossed(s.p, 0.1, 0.08, 0.19) > 0.25
@@ -199,7 +213,7 @@ def drakespine():
     horn = lambda p: smooth_min(rod(p, claw, np.interp(np.linspace(0, 1, 14), (0, 0.25, 0.6, 1), (0.1, 0.115, 0.07, 0.008)))[0], np.maximum(section(p[:, 0], p[:, 1], 0.115, 0.098), np.abs(p[:, 2] + 1.16) - 0.045), 0.012)
     horn_detail = lambda p, d: d + 0.006 * np.sin((p[:, 2] * 1 + 0.6 * p[:, 0]) * 90) * step(-1.24, -1.3, p[:, 2]) + 0.004 * fbm(p, 24, 3, 2)
     return C.fit([Part("Blade", (-1.0, -0.12, 0.24), (0.2, 0.12, 5.08), solid, detail, paint, 1900, 0.0062, 1.0, ("Guard",)),
-            Part("Guard", (-0.5, -0.42, 0.13), (0.5, 0.42, 0.72), petals, lambda p, d: d + 0.004 * fbm(p, 20, 3, 2) + hammered(p, 0.09, 0.006, 4), lambda s: iron(s, 7, 0.25, 1.0, "3a3d43"), 1000, 0.0062, 1.0, ("Blade",)),
+            Part("Guard", (-0.5, -0.42, 0.13), (0.5, 0.42, 0.72), claws, lambda p, d: d + 0.004 * fbm(p, 20, 3, 2) + hammered(p, 0.09, 0.006, 4), lambda s: iron(s, 7, 0.25, 1.0, "3a3d43"), 1000, 0.0062, 1.0, ("Blade",)),
             Part("Grip", (-0.15, -0.13, -1.18), (0.15, 0.13, 0.22), grip, grip_detail, hide, 420, 0.0052, 1.1, ("Guard", "Claw"), True),
             Part("Claw", (-0.28, -0.13, -1.7), (0.14, 0.13, -1.08), horn, horn_detail, lambda s: iron(s, 9, 0.2, 1.0, "2e2f33"), 300, 0.006, 1.0, ("Grip",))], 1.05, (-1.66, -1.7), (-1.1, -1.12), (0.13, 0.54), (0.72, 1.13), (5.05, 5.1))
 
@@ -297,7 +311,8 @@ def doubletide():
     left = np.interp(t, (0, 0.1, 0.5, 0.9, 1), (0.09, 0.1, 0.1, 0.05, 0.0))
     frame = (-0.75, 0.85, 0.7, 4.6)
     edge, spine = np.stack([c + right, z], -1), np.stack([c - left, z], -1)
-    crest = [(0.12, 1.36), (-0.06, 1.5), (-0.2, 1.74), (-0.24, 2.04), (-0.13, 1.9), (-0.02, 1.86), (0.07, 1.98), (0.14, 2.3), (0.25, 2.3)]  # the wave that breaks off the back
+    flat = lambda *q: [(float(a), float(b)) for a, _, b in spline([(x_, 0, z_) for x_, z_ in q], 30)]
+    crest = flat((-0.06, 0.95), (-0.03, 1.15), (-0.05, 1.36), (-0.13, 1.56), (-0.25, 1.74), (-0.37, 1.9), (-0.42, 2.1)) + flat((-0.42, 2.1), (-0.35, 1.99), (-0.25, 1.93), (-0.13, 1.96), (-0.02, 2.08), (0.1, 2.32), (0.2, 2.66)) + [(0.3, 2.6), (0.25, 1.6), (0.06, 0.95)]  # the wave that breaks off the back
     shape = Sheet(*frame).shape([tuple(q) for q in edge] + [tuple(q) for q in spine[::-1]]).shape(crest).distance()
     to_edge = Sheet(*frame).line([tuple(q) for q in edge])
     mid = curve(*[(float(a), float(b)) for a, b in zip(z, c)])
@@ -313,13 +328,13 @@ def doubletide():
         t_ = np.minimum(np.minimum(0.062 - 0.008 * z_, 0.004 + 0.3 * e), 0.006 + 0.5 * np.clip(-out, 0, 1))
         return np.maximum(np.maximum((y - t_) * 0.95, out), 0.82 - z_)
 
-    flow = lambda q: fbm(q, 2.3, 3, 4, (1, 1, 0.5)) * 3.2 + to_edge(q[:, 0], q[:, 2]) * 13
+    flow = lambda q: fbm(q, 1.6, 2, 4, (1, 1, 0.4)) * 0.35 + to_edge(q[:, 0], q[:, 2]) * 7
 
     def detail(p, d):
         q = fold(p)
         e = to_edge(q[:, 0], q[:, 2])
         line = np.abs((flow(q) % 1) - 0.5) * 2
-        d = d + 0.002 * step(0.35, 0.75, line) * step(0.05, 0.08, e) + 0.0025 * fbm(p, 22, 3, 1)
+        d = d + 0.003 * step(0.86, 0.96, line) * step(0.05, 0.08, e) + 0.0025 * fbm(p, 22, 3, 1)
         for at, r in ((1.9, 0.022), (2.75, 0.03), (3.4, 0.018)):
             d = smooth_max(d, r - np.sqrt(e ** 2 + ((q[:, 2] - at) * 0.6) ** 2), 0.006)
         return d
@@ -328,10 +343,10 @@ def doubletide():
         q = fold(s.p)
         line = np.abs((flow(q) % 1) - 0.5) * 2
         big, small = fbm(s.p, 2.5, 4, 2), fbm(s.p, 30, 3, 3)
-        c_ = mix(rgb("5d5e5b")[None], rgb("363837")[None], step(0.3, 0.8, line + 0.2 * small)[:, None])
-        c_ = c_ * (1 + 0.3 * big)[:, None]
+        c_ = mix(rgb("7c7e7e")[None], rgb("46494a")[None], (step(0.86, 0.96, line + 0.02 * small) * 0.7)[:, None])
+        c_ = c_ * (1 + 0.18 * big)[:, None]
         salt = step(0.22, 0.5, big + 0.5 * small + 0.25 * step(1.7, 0.9, q[:, 2]))
-        c_ = lay(c_, rgb("646b60"), salt * 0.3)
+        c_ = lay(c_, rgb("646b60"), salt * 0.18)
         c_ = lay(c_, rgb("1f2425"), step(0.3, 1, s.hollow + 0.7 * s.joint) * 0.8)
         c_ = lay(c_, rgb("bdbdb6"), step(0.35, 1, s.edge) * 0.55)
         return honed(s, c_, 0.34 + 0.2 * salt + 0.1 * small, 1 - 0.25 * salt, to_edge(q[:, 0], q[:, 2]), 0.085, 2, "93948f", "c2c2bb")
@@ -380,23 +395,23 @@ def battleaxe():
         bits = np.maximum((y - t) * 0.95, out)
         peak = 0.36 - 0.55 * np.clip(x / 0.15, 0, 1) * 0.16 + 0.1 * np.clip(1 - x / 0.07, 0, 1)
         socket = np.maximum(eye(p, 1.0), np.abs(z - 2.7) - peak)
-        strap = np.maximum(np.maximum(np.abs(p[:, 0]) - 0.06 + 0.012 * (2.3 - z), np.abs(y - 0.092) - 0.022), np.maximum(z - 2.5, 1.42 - z))
-        d = smooth_min(smooth_min(bits, socket, 0.07), strap, 0.02)
+        strap = np.maximum(np.maximum(np.abs(p[:, 0]) - 0.062, np.abs(y - 0.1) - 0.02), np.maximum(z - 2.5, 1.42 + 0.3 * np.abs(p[:, 0]) - z))
+        d = smooth_min(smooth_min(bits, socket, 0.07), strap, 0.006)
         for rz in (1.52, 1.84, 2.14):
-            d = smooth_min(d, np.sqrt(x ** 2 + (y - 0.105) ** 2 + (z - rz) ** 2) - 0.034, 0.006)
+            d = smooth_min(d, np.sqrt(x ** 2 + ((y - 0.118) * 1.3) ** 2 + (z - rz) ** 2) - 0.042, 0.004)
         return d
 
-    weld = lambda p, e: e - 0.2 - 0.05 * fbm(p, 4, 3, 6) - 0.018 * np.sin(p[:, 2] * 17)
+    weld = lambda p, e: e - 0.2 - 0.06 * fbm(p, 1.5, 2, 6) - 0.035 * fbm(p, 16, 4, 7) + 0.05 * np.exp(-((p[:, 2] - 2.45) / 0.3) ** 2) * (p[:, 0] > 0)  # ground back where it strikes
 
     def detail(p, d):
         z, e = p[:, 2], to_edge(p[:, 0], p[:, 2])
         w = weld(p, e)
-        black = step(-0.01, 0.02, w)
+        black = step(-0.01, 0.02, w) * step(2.14, 2.3, z + 9 * (np.abs(p[:, 0]) > 0.14))
         d = d + black * (hammered(p, 0.17, 0.015, 3) + 0.007 * fbm(p, 13, 4, 2)) + 0.012 * np.exp(-(w / 0.009) ** 2) * step(0.12, 0.2, np.abs(p[:, 0]))
         x = np.abs(p[:, 0])
         for at in (0.235, 0.27):
             d = d + 0.011 * np.exp(-((x - at) / 0.007) ** 2) * step(0.02, -0.01, shape(p[:, 0], z))
-        for at, r in ((3.26, 0.018), (2.84, 0.055), (2.77, 0.03), (1.74, 0.026)):
+        for at, r in ((3.3, 0.012), (2.66, 0.05), (2.55, 0.03), (2.37, 0.06), (2.2, 0.026)):
             d = smooth_max(d, r - np.sqrt(e ** 2 + ((z - at) * 0.65) ** 2) - 0.03 * (p[:, 0] < 0), 0.007)
         return d + 0.014 * step(0.05, 0, e) * np.clip(fbm(p, 14, 2, 8), 0, 1)
 

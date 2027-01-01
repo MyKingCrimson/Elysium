@@ -17,6 +17,8 @@ import mannequin as Q  # noqa: E402
 import studio_shot as T  # noqa: E402
 
 STEP = 4.3
+TILT = {"Gatekey": 9, "Doubletide": 11}  # degrees in the plane of the fist: these reach the ground, so their lower end goes outwards
+OUT = {"Gatekey": 10, "Doubletide": 12}  # degrees: and a little forward
 
 
 def body(x: float, cloth, skin) -> None:
@@ -56,7 +58,7 @@ def main() -> None:
         parts = [o for o in bpy.context.selected_objects if o.type == "MESH"]
         forge.baked_material(parts, {m: folder / f"{name}_{m}.png" for m in ("Color", "Normal", "Roughness", "Metalness")}, None)
         for o in parts:
-            o.matrix_world = Matrix.Translation((x - 1.5, -1.14, 3.34)) @ Matrix.Rotation(math.radians(-14), 4, "Y") @ Matrix.Rotation(math.radians(200), 4, "Z") @ o.matrix_world
+            o.matrix_world = Matrix.Translation((x - 1.5, -1.14, 3.34)) @ Matrix.Rotation(math.radians(OUT.get(name, 0)), 4, "X") @ Matrix.Rotation(math.radians(TILT.get(name, -14)), 4, "Y") @ Matrix.Rotation(math.radians(200), 4, "Z") @ o.matrix_world
     mid, tall = (len(names) - 1) * STEP / 2 - 1.0, 10.4
     T.stage(mid, 4.5, tall, width, int(width * tall / (STEP * len(names) + 3.4)), 0.05, max(1, STEP * len(names) / tall), turn=16)
     path = out.with_suffix(".png")
