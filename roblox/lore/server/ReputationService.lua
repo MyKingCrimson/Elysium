@@ -6,10 +6,9 @@
 --   sworn(player, bloc) -> factionId?, swear(player, faction) -> (ok, msg), hostile(a, b) -> boolean (sworn rivals or
 --   enemies: the only pairs faction PvP missions may set against each other).
 
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
-local Lore = ReplicatedStorage:WaitForChild("Lore")
+local Lore = game:GetService("ServerStorage"):WaitForChild("Lore")
 local Core = require(Lore:WaitForChild("LoreCore")) :: any
 local Registry = require(Lore:WaitForChild("LoreRegistry")) :: any
 local Quests = require(ServerScriptService:WaitForChild("QuestService")) :: any

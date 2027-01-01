@@ -1260,7 +1260,8 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		lastW = t
 	else
 		local slot = ({ [Enum.KeyCode.One] = 1, [Enum.KeyCode.Two] = 2, [Enum.KeyCode.Three] = 3, [Enum.KeyCode.Four] = 4 })[input.KeyCode]
-		if slot then remote:FireServer("Equip", WEAPONS.Order[slot]) end
+		local talking = require(game:GetService("ReplicatedStorage"):WaitForChild("ElysiumUI")).Overlay.Dialogue -- the numbers pick a reply
+		if slot and not talking then remote:FireServer("Equip", WEAPONS.Order[slot]) end
 	end
 end)
 

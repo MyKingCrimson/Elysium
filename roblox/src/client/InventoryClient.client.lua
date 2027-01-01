@@ -775,7 +775,7 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		return
 	end
 	local n = NUM[input.KeyCode]
-	if n and n <= ITEMS.BarSize and player.Character then
+	if n and n <= ITEMS.BarSize and player.Character and not UI.Overlay.Dialogue then -- in a talk the numbers pick a reply
 		remote:FireServer("Activate", n)
 		local e = hudSlots[n]
 		if e then

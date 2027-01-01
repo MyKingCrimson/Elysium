@@ -1,6 +1,6 @@
 --!strict
--- Purpose: every number and switch of the lore systems: NPCs, talking, quests, standing (reputation), rewards, barks.
--- Dependencies: none. Lives in ReplicatedStorage.Lore; the server and the client read the same table.
+-- Purpose: the server's numbers and switches of the lore systems: NPCs, talking, quests, standing (reputation), rewards.
+-- Dependencies: none. Lives in ServerStorage.Lore (rewards name story turns). What the screen needs is in LoreUiConfig.
 -- Public API: returns the config table. Systems read it; nothing writes it at run time.
 
 local C = {}
@@ -13,8 +13,6 @@ C.Talk = {
 	TurnToFace = true, -- the NPC turns to the player who is talking to it
 	Key = Enum.KeyCode.E, -- ProximityPrompt key (gamepad: ButtonX)
 	MaxReplies = 4, -- design system: four replies at most
-	ContinueText = "Continue",
-	LeaveText = "Leave",
 	NothingToSay = "%s has nothing to say to you now.", -- interface voice, when no node applies
 }
 
@@ -24,11 +22,30 @@ C.Npc = {
 	SpawnPerTick = 2, -- NPC rigs built per tick at start-up (each costs a description load)
 	TickSeconds = 0.4,
 	GroundRayUp = 12, -- studs above the planned spot the ground ray starts (low: the Hearthholm marker sits under the Rise's overhang)
+	ExactRayUp = 2, -- the same for a place the map marks itself: under a ceiling the ray must not start above it
 	GroundRayDown = 120,
-	NameplateRange = 28, -- studs: name and role shown above the head within this distance
 	PostTag = "NpcPost", -- CollectionService tag on a hand-placed Part; attribute NpcId names the NPC it places
 	RetryAnchorSeconds = 20, -- the map streams and loads late: missing anchors are tried again this often
 	RetryAnchorTimes = 6,
+	PostRayUp = 5.9, -- a hand-placed post lower than a person under the real ground is lifted onto it
+	-- The village that stands until the new Hearthholm comes: its hill covers the Hearthholm marker, so the places get spots of
+	-- their own (x, just above the ground, z). Used only while that hill (Part) is there; a marker of the place's name still wins.
+	Interim = {
+		Village = "Hearthholm", Part = "Rise",
+		Places = {
+			["hearthholm.green"] = { -3046, 209.8, 1948 },
+			["hearthholm.tavern"] = { -3053, 209.3, 1981.6 },
+			["hearthholm.shrine_aranyi"] = { -3027, 214, 1927 },
+			["hearthholm.smithy"] = { -3103, 209.9, 1933 },
+			["hearthholm.mansion"] = { -3015, 209, 1842 },
+			["hearthholm.graveyard"] = { -3015, 209.1, 1825 },
+			["hearthholm.carriage"] = { -3106, 209.7, 1998 },
+			["hearthholm.keep_gate"] = { -2848, 243, 1917 }, -- before the boarded gate on the hill
+			["hearthholm.keep_side_door"] = { -2860.5, 243, 1893 },
+			["gilded_path.vessina_road"] = { -3100, 209, 1890 },
+		},
+		Nudge = { smith = { 0, 0, -3.2 } }, -- off his post: a pillar of the forge stands right in front of it
+	},
 }
 
 -- Scenes, objects and quest foes ------------------------------------------------------------------------------
@@ -38,6 +55,14 @@ C.World = {
 	FoeTriggerRange = 40, -- a quest foe appears when an eligible player comes this close to its place
 	FoeCreditRange = 60, -- eligible players this close when it falls share the win
 	FoeDespawnSeconds = 180, -- a quest foe with no eligible player in range goes away after this long
+	FoeStuckSeconds = 6, -- a foe walking in from afar that has stood still this long, nobody near, is set down at its place
+	FoeStuckClear = 40, -- "nobody near": no player within this many studs of it
+	FoeArrived = 8, -- this close to its place it has arrived
+	CreatureLinger = 9, -- seconds a beaten creature stays, to let its sleeper go; NpcService then removes it
+	-- body a blade can hit, in studs around the root (CombatServer SpawnDummy `hit`): a guess until the model is measured
+	CreatureHit = {
+		FieldKeeper = { radius = 1.8, below = 2.7, above = 5.2, back = 0.8 },
+	},
 	FoeMode = "bandit", -- CombatServer SpawnDummy mode for quest foes (attacks players who come near)
 	FoeWeapon = "Sword",
 }
@@ -81,6 +106,21 @@ C.Rep = {
 	UnswearPenalty = 400, -- points lost with the faction one leaves
 	ShowHiddenAt = 1, -- a hidden faction is listed once its points differ from the start by at least this
 }
+
+-- Face items (FaceItems ids) a faction gives once a character stands this high with it: tier = index in the faction's ladder.
+C.FaceRewards = {
+	brewham = { tier = 4, item = "HopSprig" },
+	beleth_tribes = { tier = 4, item = "TrophyTooth" },
+	babili = { tier = 4, item = "TabletBand" },
+	astorre = { tier = 4, item = "ForgeGoggles" },
+	ashenfell = { tier = 4, item = "BreathCloth" },
+	university = { tier = 4, item = "Loupe" },
+	h_levithar = { tier = 4, item = "TideChain" }, -- the house whose long routes pass Thalassys
+	guild = { tier = 5, item = "MendedMask" },
+	third_ring = { tier = 5, item = "PhysicianMask" },
+	paladins = { tier = 5, item = "WallGuard" },
+	h_sangiovessa = { tier = 5, item = "DuskVeil" },
+} :: { [string]: { tier: number, item: string } }
 
 -- Feuds: faction PvP missions between sworn rivals (Data/factions/Feuds.lua; rules LoreFeuds, credit FeudService).
 -- A mark is a player sworn to an `against` faction, downed by the feud's holder off the Gilded Path.
@@ -200,34 +240,6 @@ C.Rewards = {
 	brannagh_beaten = { gold = 80, rep = { { "guild", 150 } } },
 	convoy_held = { rep = { { "paladins", 200 } } },
 	flayer_killed = { rep = { { "university", 150 } } },
-}
-
--- Walk-past barks (client) ----------------------------------------------------------------------------------------
-C.Idle = {
-	-- NPC idles reuse the movement layer (ReplicatedStorage.Locomotion: breathing, weight shifts, a wandering look)
-	Range = 70, -- studs from the camera: no NPC is posed beyond this
-	Max = 12, -- at most this many NPCs posed at once (the nearest)
-	RefreshSeconds = 0.5, -- how often the nearest set is picked again (a throttled Heartbeat; no Scheduler exists)
-}
-
-C.Barks = {
-	Range = 11, -- studs: the nearest NPC this close to the local player may speak
-	CheckHz = 2, -- client check rate (a throttled Heartbeat; no Scheduler exists)
-	ShowSeconds = 4.5,
-	PerNpcGap = 40, -- seconds before the same NPC speaks to this player again
-	GlobalGap = 9, -- seconds between any two barks on this client
-	MaxLength = 70,
-	DawnHours = { 5, 8 },
-	DuskHours = { 18, 21 },
-	NightFrom = 21, -- night runs from here past midnight to DawnHours[1]
-}
-
--- Journal (client) ------------------------------------------------------------------------------------------------
-C.Journal = {
-	Letter = "O", -- by its printed letter (UI.keyIs; the owner types on AZERTY). J, K, L, M, P, B, I are taken
-	GamepadKey = nil, -- every pad button is taken (ControlsData): pads open it from the pause menu (Menu, then Journal)
-	Width = 560,
-	Height = 600,
 }
 
 return C

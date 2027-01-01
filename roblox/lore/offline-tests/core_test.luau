@@ -1,7 +1,7 @@
 -- Offline playthrough of The sealed keep through LoreCore, the way the server drives it.
 local LoreRegistry = require(ROOT:WaitForChild("LoreRegistry"))
 local Core = require(ROOT:WaitForChild("LoreCore"))
-local reg = LoreRegistry.get()
+local reg = LoreRegistry.get(require(ROOT:WaitForChild("LoreItems")))
 local RACE = "Dwarf"
 local st = Core.newState()
 local fails = 0
@@ -78,6 +78,7 @@ local function foe(id)
 	if f.play then run(f.quest, f.play, {}) end
 end
 
+reg.marked["hearthholm.crypt_door"] = true -- the new village stands; the old one is tested at the end
 local out = {}
 Core.begin(reg, st, out); drain(out); played = {}
 run("sealed_keep", "carriage_wake", { "Take the ring" })
@@ -94,11 +95,19 @@ check(stage("sealed_keep") == "hold_green", "hold the green")
 foe("green_fallen")
 scene("mansion_enter")
 check(stage("sealed_keep") == "mansion", "mansion")
-object("lords_desk")
-object("cellar_stair", { "Unlock the grate" })
-print("cellar:", stage("sealed_keep"))
+check(not st.f.found_crypt_key and table.find(gifts, "CryptGrateKey") == nil, "the smith gives no key")
+object("crypt_door", { "Leave it for now" })
+check(stage("sealed_keep") == "mansion", "the grate stays shut without the key")
+object("lords_desk", { "Take the key" })
+object("lords_desk", { "Read the papers" })
+object("crypt_door", { "Unlock the grate" })
+print("grave house:", stage("sealed_keep"))
 check(stage("sealed_keep") == "crypt", "crypt, got " .. tostring(stage("sealed_keep")))
-check(table.find(gifts, "CryptGrateKey") ~= nil, "smith gave the grate key")
+do
+	local keys = 0
+	for _, id in ipairs(gifts) do keys += id == "CryptGrateKey" and 1 or 0 end
+	check(keys == 1, "one grate key, from the lord's desk")
+end
 scene("crypt_enter")
 foe("lord_guardian")
 check(stage("sealed_keep") == "household", "household, got " .. tostring(stage("sealed_keep")))
@@ -200,4 +209,126 @@ local a2 = Core.normalize(reg, Core.pack(a))
 check(a2.pm.id == "feud_broken_contracts" and a2.pm.n == 1, "feud survives the save round trip")
 check(#Feuds.journal(reg, a2, 10000) >= 1, "journal lists the feud")
 check(Feuds.drop(reg, a2, 10000), "drop a feud")
+-- Barks: the server only hands out lines whose story conditions hold
+do
+	local function has(places, place, text)
+		for _, b in ipairs(places[place]) do if string.find(b.text, text, 1, true) then return true end end
+		return false
+	end
+	local fresh = Core.normalize(reg, nil)
+	local before, key1 = Core.barks(reg, fresh, "Human")
+	check(has(before, "hearthholm", "Warm your hands"), "plain bark sent")
+	check(has(before, "hearthholm", "in the keep"), "bark before a stage sent")
+	check(not has(before, "hearthholm", "You brought my boy out"), "later bark held back")
+	check(not has(before, "sedgecombe", "She cried"), "quest-end bark held back")
+	Core.setFlag(reg, fresh, "brewham_friend")
+	local after, key2 = Core.barks(reg, fresh, "Human")
+	check(key1 ~= key2 and has(after, "brewham", "Evening, neighbour"), "flag adds a bark and changes the key")
+	for _, list in pairs(after) do for _, b in ipairs(list) do for k in pairs(b) do
+		check(k == "text" or k == "time" or k == "weather" or k == "by" or k == "never", "bark payload carries only text, time, weather, who: " .. k)
+	end end end
+end
+-- His true name goes unsaid inside Sangrata: no text a player reads there may use it
+do
+	local q = reg.quests.host_drinks_last
+	local seen = {}
+	for _, n in ipairs(q.npcs) do table.insert(seen, n.name) table.insert(seen, n.role) end
+	for _, s in ipairs(q.stages) do table.insert(seen, s.title) table.insert(seen, s.objective) end
+	for _, n in pairs(q.dialogue) do
+		table.insert(seen, n.text)
+		for _, v in ipairs(n.variants or {}) do table.insert(seen, v.text) end
+		for _, r in ipairs(n.replies or {}) do table.insert(seen, r.text) end
+	end
+	for _, d in pairs(q.documents) do table.insert(seen, d.head) for _, b in ipairs(d.body) do table.insert(seen, b) end table.insert(seen, d.foot or "") end
+	for _, b in ipairs(reg.barks.vessina) do table.insert(seen, b.text) end
+	for _, t in ipairs(seen) do check(not string.find(t, "Sanguinius", 1, true), "true name shown in Vessina: " .. t) end
+	check(reg.spawns.sanguinius.name == "The Patriarch of House Sangiovessa" and reg.spawns.champion.name == "Brannagh the Wall"
+		and reg.spawns.cassio.name == "Cassio of Aglionero", "name tags")
+end
+-- The mindflayer hints at its lost host and never names her
+do
+	local q = reg.quests.quiet_village
+	check(q.dialogue.flayer_long.replies[1].go == "flayer_before", "the hint can be asked for")
+	for id, n in pairs(q.dialogue) do
+		check(not string.find(n.text, "Amaria", 1, true) and not string.find(string.lower(n.text), "void", 1, true), "secret named in " .. id)
+	end
+end
+-- While the map has no rooms the first quest is played outside, from the green to Joe, and sends nobody indoors
+do
+	local ROOMS = "hearthholm.crypt_door"
+	reg.marked[ROOMS] = nil
+	local Conditions = require(ROOT:WaitForChild("LoreConditions"))
+	local indoors = { lords_desk = true, crypt_door = true, survivor_1 = true, survivor_2 = true, survivor_3 = true, lady = true }
+	local s3 = Core.normalize(reg, nil)
+	local function ctx() return Core.context(reg, s3, "Human") end
+	local function at(want) check(s3.q.sealed_keep.s == want, "outside: " .. want .. ", got " .. tostring(s3.q.sealed_keep.s)) end
+	local function apply(effects)
+		local o = {}
+		Core.applyEffects(reg, s3, effects or {}, "sealed_keep", "Human", o)
+		Core.runRules(reg, s3, "Human", o)
+	end
+	local function look()
+		local h = {}
+		for _, id in ipairs(Core.hidden(reg, s3, "Human")) do h[id] = true end
+		for id in pairs(indoors) do check(h[id], "outside: " .. id .. " must stay hidden at " .. s3.q.sealed_keep.s) end
+		return h
+	end
+	local function useObject(id, pick)
+		check(not look()[id], "outside: " .. id .. " can be used at " .. s3.q.sealed_keep.s)
+		local o = reg.objects[id]
+		if o.node then
+			local node = reg.quests.sealed_keep.dialogue[o.node]
+			apply(node.effects)
+			if pick then apply(node.replies[pick].effects) end
+		end
+		apply(o.effects)
+		if o.once then s3.f["used_" .. id] = true end
+	end
+	local function win(id, twin)
+		check(Conditions.eval(reg.foes[id].when, ctx()), "outside: foe " .. id .. " comes")
+		check(not twin or not Conditions.eval(reg.foes[twin].when, ctx()), "outside: foe " .. tostring(twin) .. " stays away")
+		apply(reg.foes[id].onDefeat)
+		if reg.foes[id].play then apply(reg.quests.sealed_keep.dialogue[reg.foes[id].play].effects) end
+	end
+	Core.setStage(reg, s3, "sealed_keep", "hold_green", true, {})
+	win("green_fallen")
+	apply(reg.quests.sealed_keep.dialogue.mansion_enter.effects); at("mansion")
+	check(string.find(Core.view(reg, s3, "Human", "sealed_keep", "smith_crypt").text, "pyre", 1, true) ~= nil, "outside: the smith names the pyre")
+	useObject("lord_bier", 1); at("crypt")
+	win("lord_pyre", "lord_guardian"); at("household")
+	check(look().survivor_1_out, "outside: nobody waits before the side door is open")
+	useObject("side_door")
+	for i = 1, 3 do useObject("survivor_" .. i .. "_out") end
+	at("throne_room")
+	check(look().lady_gate, "outside: Isolde comes only once the gate has opened")
+	s3.f.scene_lady_comes_out = true
+	check(not look().lady_gate, "outside: Isolde stands before the gate")
+	apply({ { setFlag = "lady_fight" } })
+	win("lady_isolde_gate", "lady_isolde")
+	check(look().lady_gate, "outside: Isolde is gone after the fight")
+	for _, stage in ipairs(reg.quests.sealed_keep.stages) do
+		local title, objective = Core.stageText(reg, s3, "Human", stage)
+		local said = string.lower(title .. " " .. objective)
+		check(not string.find(said, "crypt", 1, true) and not string.find(said, "throne", 1, true), "outside: " .. stage.id .. " sends nobody indoors")
+	end
+	check(#Core.gates(reg, s3, "Human") <= 1, "outside: no other gate opens")
+	reg.marked[ROOMS] = true
+end
+-- The crypt grate opens with the key and stays open for the later quest
+do
+	local st = Core.normalize(reg, nil)
+	check(#Core.gates(reg, st, "Human") == 0, "grate shut for a new character")
+	local away = Core.hidden(reg, st, "Human") -- the book: they are shut in the keep
+	check(table.find(away, "hh_child_1") ~= nil and table.find(away, "hh_oldman") ~= nil, "children and elders not on the green yet")
+	check(table.find(away, "HearthholmBedroll") == nil, "bedrolls lie on the green until the keep is open")
+	check(table.find(away, "hh_farmhand") == nil, "the farmhand is there from the start")
+	Core.setStage(reg, st, "sealed_keep", "mansion", true, {})
+	check(#Core.gates(reg, st, "Human") == 0, "grate shut before it is unlocked")
+	Core.setStage(reg, st, "sealed_keep", "crypt", true, {})
+	check(Core.gates(reg, st, "Human")[1] == "hearthholm.crypt", "grate open once unlocked")
+	Core.setStage(reg, st, "sealed_keep", "aftermath", true, {})
+	check(Core.gates(reg, st, "Human")[1] == "hearthholm.crypt", "grate still open afterwards")
+	check(table.find(Core.hidden(reg, st, "Human"), "hh_child_1") == nil, "children back on the green")
+	check(table.find(Core.hidden(reg, st, "Human"), "HearthholmBedroll") ~= nil, "bedrolls gone once they are home")
+end
 print(fails == 0 and "CORE OK" or ("CORE FAILS: " .. fails))

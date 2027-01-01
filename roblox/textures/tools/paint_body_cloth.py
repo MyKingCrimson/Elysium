@@ -441,7 +441,31 @@ def pat_plain(d, w, y0, y1):
     return
 
 
-PATTERNS = {"rings": pat_rings, "scales": pat_scales, "stripes": pat_stripes, "brocade": pat_brocade, "runes": pat_runes,
+# Plain cloth for ordinary trousers: quiet weaves that only show up close, so the dye does the talking.
+def pat_linen(d, w, y0, y1):
+    for k, y in enumerate(range(y0 + 3, y1, 4)):                  # slubs: short thicker threads in the weave
+        for x in range((k * 37) % 53, w, 53):
+            d.line([x, y, x + 9 + (k * 7) % 12, y], fill=BASE, width=1)
+
+
+def pat_twill(d, w, y0, y1):
+    for x in range(-(y1 - y0), w, 5):
+        d.line([x, y1, x + (y1 - y0), y0], fill=SHADE, width=1)
+
+
+def pat_cord(d, w, y0, y1):
+    for x in range(0, w, 4):
+        d.line([x, y0, x, y1], fill=DEEP, width=1)
+
+
+def pat_canvas(d, w, y0, y1):
+    for x in range(0, w, 128):                                    # felled seams: two lines of stitches
+        for at in (x - 3, x + 3):
+            for y in range(y0, y1, 6):
+                d.line([at, y, at, y + 3], fill=DEEP, width=1)
+
+
+PATTERNS = {"linen": pat_linen, "twill": pat_twill, "cord": pat_cord, "canvas": pat_canvas, "rings": pat_rings, "scales": pat_scales, "stripes": pat_stripes, "brocade": pat_brocade, "runes": pat_runes,
             "panels": pat_panels, "tatters": pat_tatters, "fur": pat_fur, "folds": pat_folds, "wraps": pat_wraps, "quilt": quilt,
             "lamellar": pat_lamellar, "brig": pat_brig, "plain": pat_plain}
 
@@ -878,6 +902,24 @@ def paint_leggings(spec):
             for x in range(-34, 256, 32):
                 d.line([x, hem - 32, x + 34, hem - 2], fill=LEATHER, width=4)
                 d.line([x + 34, hem - 32, x, hem - 2], fill=LEATHER, width=4)
+        elif shin == "rolled":                                    # turned up twice, the paler wrong side out
+            band(d, 256, hem - 20, hem - 9, LIGHT)
+            band(d, 256, hem - 10, hem, BASE)
+        elif shin == "hem":                                       # a turned hem and its stitches
+            d.line([0, hem - 9, 256, hem - 9], fill=DEEP, width=1)
+            d.line([0, hem, 256, hem], fill=LINE, width=2)
+        elif shin == "buttoned":                                  # a slit at the outside of the ankle, three horn buttons
+            d.line([0, hem, 256, hem], fill=LINE, width=2)
+            d.line([96, hem - 26, 96, hem], fill=LINE, width=2)
+            for y in (hem - 22, hem - 14, hem - 6):
+                d.ellipse([99, y - 2, 103, y + 2], fill=BRASS, outline=LINE)
+        elif shin == "tied":                                      # gathered at the ankle with a cord
+            band(d, 256, hem - 16, hem - 12, DEEP, outline=False)
+            for x in range(4, 256, 11):
+                d.line([x, hem - 12, x - 2, hem], fill=SHADE, width=2)
+                d.line([x, hem - 16, x + 1, hem - 25], fill=SHADE, width=2)
+        if spec.get("knee") == "double":                          # the same cloth laid double where it wears through first
+            d.rounded_rectangle([5, 34, 58, 84], 5, outline=DEEP, width=2)
         d.line([128, 0, 128, 72], fill=LINE, width=1)             # outer seam
         d.rectangle([0, hem + 1, 256, 128], fill=CLEAR)
     for rects in (LIMB_R, LIMB_L):
@@ -918,7 +960,15 @@ def cloth_sheet(paint):
 SHEETS = {"LinenShirt": cloth_sheet(linen_shirt), "QuiltedShirt": cloth_sheet(quilted_shirt), "ClothTrousers": cloth_sheet(trousers)}
 for _name, _spec in WARDROBE.items():
     SHEETS[_name] = (lambda spec=_spec: garment(spec))
+PLAIN_LEGS = {
+    "PlainLinen": dict(pattern="linen", fill=LIGHT, trim=BASE, shin="tied"),
+    "PlainWool": dict(pattern="twill", fill=BASE, trim=SHADE, shin="buttoned"),
+    "PlainCord": dict(pattern="cord", fill=BASE, trim=SHADE, shin="hem"),
+    "PlainCanvas": dict(pattern="canvas", fill=BASE, trim=SHADE, knee="double", shin="rolled"),
+}
+
 LEGWEAR.update(LORE_LEGS)
+LEGWEAR.update(PLAIN_LEGS)  # last, so the painted noise of the older sheets stays as it was uploaded
 for _name, _spec in LEGWEAR.items():
     SHEETS[_name] = (lambda spec=_spec: leggings(spec))
 

@@ -99,6 +99,7 @@ function M.context(reg: any, st: State, raceId: string?): Conditions.Context
 		state = st :: any,
 		people = Conditions.peopleOf(raceId),
 		order = reg.order,
+		marked = reg.marked,
 		tier = function(faction: string): number
 			return M.tier(reg, st, faction, raceId)
 		end,
@@ -301,6 +302,9 @@ function M.applyEffects(reg: any, st: State, effects: any, quest: string, raceId
 	end
 	local cfg = reg.config.Quest
 	for _, e in ipairs(effects) do
+		if (e.marked and not reg.marked[e.marked]) or (e.notMarked and reg.marked[e.notMarked]) then
+			continue -- belongs to the other state of the map
+		end
 		if e.setFlag then
 			M.setFlag(reg, st, e.setFlag)
 		end
@@ -498,6 +502,19 @@ end
 ---------------------------------------------------------------------------------------------------------------------
 -- What the client is told (the journal, and what to hide)
 ---------------------------------------------------------------------------------------------------------------------
+-- A stage's title and objective, as they read in this state of the map and of the character.
+function M.stageText(reg: any, st: State, raceId: string?, stage: any): (string, string)
+	if stage.variants then
+		local ctx = M.context(reg, st, raceId)
+		for _, v in ipairs(stage.variants) do
+			if Conditions.eval(v.when, ctx) then
+				return v.title or stage.title, v.objective or stage.objective
+			end
+		end
+	end
+	return stage.title, stage.objective
+end
+
 function M.journal(reg: any, st: State, raceId: string?): any
 	local quests = {}
 	for _, qid in ipairs(reg.questOrder) do
@@ -508,11 +525,12 @@ function M.journal(reg: any, st: State, raceId: string?): any
 			local stage = q.stages[idx]
 			local log = {}
 			for i = 1, idx - 1 do
-				table.insert(log, q.stages[i].title)
+				table.insert(log, (M.stageText(reg, st, raceId, q.stages[i])))
 			end
+			local heading, objective = M.stageText(reg, st, raceId, stage)
 			table.insert(quests, {
 				id = qid, title = q.title, region = q.region, done = s.d == true,
-				stage = stage.id, heading = stage.title, objective = stage.objective, log = log,
+				stage = stage.id, heading = heading, objective = objective, log = log,
 			})
 		end
 	end
@@ -543,6 +561,39 @@ function M.journal(reg: any, st: State, raceId: string?): any
 	return { quests = quests, standing = standing, blocs = blocs }
 end
 
+-- Ids of the map gates that stand open for this character.
+function M.gates(reg: any, st: State, raceId: string?): { string }
+	local ctx = M.context(reg, st, raceId)
+	local out = {}
+	for id, when in pairs(reg.gates) do
+		if Conditions.eval(when, ctx) then
+			table.insert(out, id)
+		end
+	end
+	return out
+end
+
+export type BarkLine = { text: string, time: string?, weather: string?, by: { string }?, never: { string }? }
+
+-- The walk-past lines this character may hear now, by place, and a key that changes when the set does. Story
+-- conditions are settled here, so the client never learns of a line, flag or stage before its time.
+function M.barks(reg: any, st: State, raceId: string?): ({ [string]: { BarkLine } }, string)
+	local ctx = M.context(reg, st, raceId)
+	local places, parts = {}, {}
+	for place, list in pairs(reg.barks) do
+		local lines = {}
+		for i, b in ipairs(list) do
+			if Conditions.eval(b.when, ctx) then
+				table.insert(lines, { text = b.text, time = b.when and b.when.time, weather = b.when and b.when.weather, by = b.by, never = b.never })
+				table.insert(parts, place .. i)
+			end
+		end
+		places[place] = lines
+	end
+	table.sort(parts)
+	return places, table.concat(parts, ",")
+end
+
 -- World spawns and objects this character must not see (onlyWhen / when / once fail).
 function M.hidden(reg: any, st: State, raceId: string?): { string }
 	local ctx = M.context(reg, st, raceId)
@@ -551,6 +602,16 @@ function M.hidden(reg: any, st: State, raceId: string?): { string }
 		local s = reg.spawns[id]
 		if s.onlyWhen and not Conditions.eval(s.onlyWhen, ctx) then
 			table.insert(out, id)
+		end
+	end
+	for _, e in ipairs(reg.extras) do
+		if e.onlyWhen and not Conditions.eval(e.onlyWhen, ctx) then
+			table.insert(out, e.id)
+		end
+	end
+	for _, e in ipairs(reg.scenery) do
+		if Conditions.eval(e.goneWhen, ctx) then
+			table.insert(out, e.id)
 		end
 	end
 	for _, id in ipairs(reg.objectOrder) do

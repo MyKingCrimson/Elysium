@@ -1,5 +1,5 @@
 --!strict
--- Purpose: questline "The road remembers" (the Gilded Path, Hearthholm to Auramvale, levels 2-5): stages, NPCs, dialogue, documents.
+-- Purpose: questline "The road remembers" (the Gilded Path, from the Vessina road north toward Auramvale, levels 2-5): stages, NPCs, dialogue, documents.
 -- Dependencies: LoreTypes (types only). Pure data, read by a future QuestService / DialogueService on the server.
 -- Public API: returns a LoreTypes.QuestLine.
 -- Source: Elysium, The First Sourcebook: II The Warden of the Way; X The Viatics; VII The Orchard and the Gilded Path;
@@ -15,16 +15,17 @@ local quest: LoreTypes.QuestLine = {
 	title = "The road remembers",
 	region = "orchard.gilded_path_south",
 	levels = { 2, 5 },
-	summary = "On the long road north from Hearthholm the player learns how the Gilded Path works: an offering is weighed "
-		.. "by what it cost the giver, the Viatics shelter anyone, and whoever attacks a traveller loses the road within "
+	summary = "The road out of Hearthholm runs north to Vessina, where the first coins lie, and on to the crossroads of the "
+		.. "Gilded Path. There the player learns "
+		.. "how the Path works: an offering is weighed by what it cost the giver, the Viatics shelter anyone, and whoever attacks a traveller loses the road within "
 		.. "seven steps. A worn stretch has let bandits in, and a Viatic has stopped writing letters. Finding him ends "
 		.. "with the Order's offer: walk the road as a novice.",
 	next = { "viatic_novice" },
 
 	stages = {
-		{ id = "offering", title = "What it cost you", objective = "Press a coin into the road.",
+		{ id = "offering", title = "What it cost you", objective = "Take the road north, and press a coin into the golden road.",
 			canon = "book", src = "II The Warden of the Way (the offering); DM notes (a last coin)" },
-		{ id = "waystation", title = "Shelter, a meal, a blessing", objective = "Rest at the waystation.",
+		{ id = "waystation", title = "Shelter, a meal, a blessing", objective = "Rest at the waystation, a little way north on the golden road.",
 			canon = "book", src = "X The Viatics (the waystations)" },
 		{ id = "worn_stretch", title = "The worn stretch", objective = "Find where the coins can no longer be felt.",
 			canon = "book", src = "VII The Orchard and the Gilded Path (its upkeep); DM notes" },
@@ -42,7 +43,7 @@ local quest: LoreTypes.QuestLine = {
 
 	npcs = {
 		{ id = "ancel", name = "Brother Ancel Marsh", role = "Road priest of the Viaticum", people = "Human",
-			place = "gilded_path.hearthholm_edge", greeting = "ancel_hello", canon = "new",
+			place = "gilded_path.vessina_road", greeting = "ancel_hello", canon = "new",
 			src = "X The Viatics", notes = "Name and the 'Brother' address are proposals; the book gives no Viatic forms of address. "
 				.. "Walks the Path without stopping. Never judges an offering. Treats pride as a small infection." },
 		{ id = "aldith", name = "Aldith Crane", role = "Keeps the Fallowmere waystation", people = "Half-elf",
@@ -60,14 +61,34 @@ local quest: LoreTypes.QuestLine = {
 		{ id = "crew_lead", name = "Mags Oakley", role = "Viatic road crew", people = "Dwarf",
 			place = "gilded_path.worn_stretch", greeting = "crew_hello", canon = "new",
 			src = "VII The Orchard and the Gilded Path (its upkeep)" },
+		-- The other waystations and the road works (owner, Dec 22): short talks, no part of the quest
+		{ id = "hild", name = "Hild Stannard", role = "Keeps the Astorre waystation", people = "Dwarf",
+			place = "gilded_path.waystation_astorre", greeting = "hild_hello", canon = "new",
+			src = "IX Astorre City (the waystation in the south square)", notes = "Counts priests out toward Beleth and back in again." },
+		{ id = "perrin", name = "Perrin Locke", role = "Keeps the Halfway waystation", people = "Human",
+			place = "gilded_path.waystation_halfway", greeting = "perrin_hello", canon = "new",
+			src = "X The Viatics (the waystations); IX Brewham (the road fund)", notes = "Where the Brewham road meets the Path. The station name is new." },
+		{ id = "berit", name = "Berit Sand", role = "Keeps the Last Lantern", people = "Aesir",
+			place = "gilded_path.waystation_last_lantern", greeting = "berit_hello", canon = "new",
+			src = "X The Viatics (the waystations); VII (every cleric and paladin on the way to the Wall)", notes = "The last bed before Lumengard. The station name is new." },
+		{ id = "dorrin", name = "Dorrin Pike", role = "Foreman of the Viatic road crew", people = "Orc",
+			place = "gilded_path.works_sirens_end", greeting = "dorrin_hello", canon = "new",
+			src = "VII The Orchard and the Gilded Path (its upkeep)", notes = "Builds the unfinished end of the road toward Siren's End." },
+		{ id = "sefa", name = "Sefa Reddick", role = "Foreman of the Viatic road crew", people = "Human",
+			place = "gilded_path.works_wall_road", greeting = "sefa_hello", canon = "new",
+			src = "VII The Orchard and the Gilded Path (its upkeep)", notes = "Mends the trade road to the Wall, which the supply wagons wear down." },
 	},
 
 	dialogue = {
 		-- Brother Ancel: the offering ------------------------------------------------------------------
 		ancel_hello = {
 			speaker = "ancel",
-			text = "Heading north? The road will carry you, if you ask it. Press a coin into it. Any coin. The road "
-				.. "doesn't count what it's worth.",
+			text = "Up from the coast? Then you felt the coins begin at Vessina. This is the Gilded Path proper. It will carry you, "
+				.. "if you ask it. Press a coin into it. Any coin. The road doesn't count what it's worth.",
+			variants = { -- until the new road stands
+				{ when = { notMarked = "gilded_path.vessina_road" }, text = "Heading north? The road will carry you, if you ask it. Press a coin into "
+					.. "it. Any coin. The road doesn't count what it's worth." },
+			},
 			replies = {
 				{ text = "What does it count, then?", go = "ancel_weight" },
 				{ text = "Press a coin into the road.", tag = "costs coin", go = "ancel_pressed",
@@ -88,16 +109,27 @@ local quest: LoreTypes.QuestLine = {
 			speaker = "ancel",
 			text = "To the road. They stay where you press them, with the prayer in them. We only keep the surface smooth "
 				.. "so the next traveller can feel them underfoot.",
-			next = "ancel_hello",
+			next = "ancel_feet",
 			canon = "derived", src = "X The Viatics (the road-coin); VII (its upkeep)",
+		},
+		ancel_feet = {
+			speaker = "ancel",
+			text = "So it shines where people walk. Astorre to Auramvale to Lumengard, that's the road that feeds the Wall, "
+				.. "and it's bright as a hearth. Down toward your coast you'll find a coin here and there.",
+			variants = { -- until the new road stands
+				{ when = { notMarked = "gilded_path.vessina_road" }, text = "So it shines where people walk. Astorre to Auramvale to Lumengard, that's the "
+					.. "road that feeds the Wall, and it's bright as a hearth." },
+			},
+			next = "ancel_hello",
+			canon = "derived", src = "Owner, Dec 22 (as golden as the travellers are many; the trade road that supplies the Wall)",
 		},
 		ancel_pressed = {
 			speaker = "ancel",
-			text = "There. Did you feel it take hold? Go well. And stay on the road after dark. The wood on either side "
-				.. "isn't friendly, and the Warden's word stops at the edge of the stones.",
+			text = "There. Did you feel it take hold? There's a bed at Fallowmere, a little way north. Stay on the road after "
+				.. "dark. The Warden's word stops at the edge of the stones.",
 			variants = {
 				{ when = { flag = "last_coin" }, text = "That was the last one in your purse. I saw. So did he. "
-					.. "Go well, and stay on the road after dark. Whatever waits in the wood won't touch you here." },
+					.. "There's a bed at Fallowmere, a little way north. Whatever waits in the wood won't touch you here." },
 			},
 			effects = { { setStage = { quest = Q, stage = "waystation" } } },
 			canon = "derived", src = "VII The Orchard (step off the road...); DM notes Warden (the road takes it seriously)",
@@ -296,9 +328,131 @@ local quest: LoreTypes.QuestLine = {
 			},
 			canon = "book", src = "X The Viatics (joining); DM notes Viatics (a player can be a Viatic novice)",
 		},
+
+		-- The other waystations ------------------------------------------------------------------------
+		hild_hello = {
+			speaker = "hild",
+			text = "Bed, stew and a blessing, and the throne helps pay for the roof. If you're walking on into Beleth, draw "
+				.. "your stores here. North of the gate the road thins, and his protection thins with it.",
+			replies = {
+				{ text = "How far north does the road go?", go = "hild_north" },
+				{ text = "I'll rest.", go = "hild_rest" },
+				{ text = "Walk on.", go = nil },
+			},
+			canon = "derived", src = "IX Astorre City (the waystation); VII The Orchard and the Gilded Path",
+		},
+		hild_north = {
+			speaker = "hild",
+			text = "Until it's a goat track. The priests who go on sign my book on the way out. I like it best when they "
+				.. "sign it again on the way back.",
+			next = "hild_hello",
+			canon = "derived", src = "IX Astorre City (a supply house for the priests who walk on into Beleth)",
+		},
+		hild_rest = {
+			speaker = "hild",
+			text = "Boots by the door, bowl by the fire. Nobody will ask you where you're going.",
+			canon = "derived", src = "X The Viatics (the waystations: shelter, a meal, a blessing)",
+		},
+		perrin_hello = {
+			speaker = "perrin",
+			text = "Halfway, whichever end you started from. Sit. It's barley soup again. Brewham sends the sacks.",
+			replies = {
+				{ text = "Who pays for all this?", go = "perrin_pays" },
+				{ text = "I'll rest.", go = "perrin_rest" },
+				{ text = "Walk on.", go = nil },
+			},
+			canon = "derived", src = "X The Viatics (the waystations: shelter, a meal, a blessing)",
+		},
+		perrin_pays = {
+			speaker = "perrin",
+			text = "Brewham's tavern-keepers have a fund for their stretch, and the throne in Astorre pays toward the north."
+				.. " You pay nothing. If you want to give something, give it to the road.",
+			next = "perrin_hello",
+			canon = "book", src = "VII The Orchard and the Gilded Path (its upkeep)",
+		},
+		perrin_rest = {
+			speaker = "perrin",
+			text = "Take the bed by the wall. Shelter, a meal, a blessing. That's all three, and you don't owe me for any of"
+				.. " them.",
+			canon = "book", src = "X The Viatics (the waystations: shelter, a meal, a blessing)",
+		},
+		berit_hello = {
+			speaker = "berit",
+			text = "Last bed before the Wall. The paladins sleep here going out and coming home. They get the same stew both"
+				.. " ways, and the same blessing.",
+			replies = {
+				{ text = "Are they different when they come home?", go = "berit_home" },
+				{ text = "I'll take the blessing.", go = "berit_blessing" },
+				{ text = "Walk on.", go = nil },
+			},
+			canon = "derived", src = "X The Viatics (the waystations); VII (every cleric and paladin travels the Path)",
+		},
+		berit_home = {
+			speaker = "berit",
+			text = "Quieter. I don't ask. I fill the bowl and leave the lamp lit.",
+			next = "berit_hello",
+			canon = "new", src = "Owner, Dec 22 (waystations and works along the road)",
+		},
+		berit_blessing = {
+			speaker = "berit",
+			text = "May you leave well and arrive well. That's the whole of it. The hours between are his.",
+			canon = "derived", src = "II The Warden of the Way (god of leaving, of arriving, and of the long hours between)",
+		},
+		-- The road works ------------------------------------------------------------------------------
+		dorrin_hello = {
+			speaker = "dorrin",
+			text = "Mind the string, the mortar's wet. This is as far as the Path goes. Past my last stone it's dirt, and "
+				.. "nobody can promise you anything on dirt.",
+			replies = {
+				{ text = "Why isn't it finished?", go = "dorrin_why" },
+				{ text = "Are you the only crew?", go = "dorrin_crews" },
+				{ text = "Walk on.", go = nil },
+			},
+			canon = "derived", src = "VII The Orchard and the Gilded Path (its upkeep, its protection); Owner, Dec 22 (waystations and works along the road)",
+		},
+		dorrin_why = {
+			speaker = "dorrin",
+			text = "A road gets built by the people who walk it, and not many walk to Siren's End. We can lay the stone. We "
+				.. "can't press their coins for them.",
+			next = "dorrin_hello",
+			canon = "derived", src = "Owner, Dec 22 (as golden as the travellers are many)",
+		},
+		dorrin_crews = {
+			speaker = "dorrin",
+			text = "Mags Oakley has the worn stretch south of Auramvale. Sefa Reddick has the wagons and the shouting. I've "
+				.. "got the quiet end, and I'm not complaining. That's the rule.",
+			next = "dorrin_hello",
+			canon = "new", src = "X The Viatics (joining: six months on the road without complaint)",
+		},
+		sefa_hello = {
+			speaker = "sefa",
+			text = "Keep to the left, the right's still setting. Supply wagons for the Wall, day and night. They wear the "
+				.. "coins flat faster than we can press new ones.",
+			replies = {
+				{ text = "What happens if they wear away?", go = "sefa_worn" },
+				{ text = "Walk on.", go = nil },
+			},
+			canon = "derived", src = "VII The Orchard and the Gilded Path (its upkeep); Owner, Dec 22 (the trade road that supplies the Wall)",
+		},
+		sefa_worn = {
+			speaker = "sefa",
+			text = "Then you can't feel the coins underfoot, and he can't feel you. So we walk it, and we don't stop.",
+			next = "sefa_hello",
+			canon = "book", src = "VII The Orchard and the Gilded Path (its upkeep)",
+		},
 	},
 
 	documents = {
+		works_notice = {
+			id = "works_notice",
+			head = "A board where the paving stops",
+			body = {
+				"The Path ends here for now. Past this board you walk without it. A gate is not a road, so nobody will stop "
+					.. "you. Every coin pressed here brings the next stone sooner.",
+			},
+			foot = "The Viaticum",
+			canon = "derived", src = "X The Viatics (a gate is not a road); VII (its protection)",
+		},
 		tavern_song = {
 			id = "tavern_song",
 			head = "A Brewham tavern song, chalked on the waystation wall",

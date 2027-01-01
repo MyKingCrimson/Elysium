@@ -13,6 +13,7 @@ export type Context = {
 	people: string?,                                   -- lore people name of the character (Human, SwampbornElf ...)
 	order: { [string]: { [string]: number } },         -- quest id -> stage id -> index
 	tier: ((faction: string) -> number)?,              -- standing tier 1..6 of a faction
+	marked: { [string]: boolean }?,                    -- place ids the map marks itself (what the world holds by now)
 }
 
 -- RaceData ids that the lore spells differently
@@ -96,6 +97,13 @@ function M.eval(cond: any, ctx: Context): boolean
 		return false
 	end
 	if cond.stageBefore ~= nil and not stageCheck(ctx, cond.stageBefore, "before") then
+		return false
+	end
+	-- a place id the map has a marker for, so text and routes change over together with the map
+	if cond.marked ~= nil and not (ctx.marked and ctx.marked[cond.marked]) then
+		return false
+	end
+	if cond.notMarked ~= nil and ctx.marked and ctx.marked[cond.notMarked] then
 		return false
 	end
 	if cond.questDone ~= nil then
