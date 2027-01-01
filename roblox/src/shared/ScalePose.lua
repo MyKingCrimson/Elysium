@@ -1,12 +1,13 @@
 --!strict
 -- Purpose: how a body looks on a wall, on rock and on a ladder: every hand and foot keeps its own hold in the world until the body has gone on far enough, then it reaches for the next one on the real face.
--- Dependencies: Parkour (Local.state, attribute "Parkour" = "scale"), WeaponAnims (armTo, legTo, toJoint), Players. Client only.
--- Public: ScalePose.plant(char, root, joints, dt) for CombatClient, after its own pose; .on(char) -> boolean
+-- Dependencies: Parkour (Local.state, attribute "Parkour" = "scale"), Locomotion (Stow, stowed, weights.stow: long weapons are on the back from the run up the wall on), WeaponAnims (armTo, legTo, toJoint), Players. Client only.
+-- Public: ScalePose.plant(char, root, joints, dt, stow?, class?) for CombatClient, after its own pose; .on(char) -> boolean
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Anims = require(ReplicatedStorage:WaitForChild("WeaponAnims")) :: any
 local Parkour = require(ReplicatedStorage:WaitForChild("Parkour")) :: any
+local Loco = require(ReplicatedStorage:WaitForChild("Locomotion")) :: any
 
 local CFG = {
 	Fade = 0.16, -- seconds from any other pose into this one and back
@@ -26,7 +27,7 @@ local PARTNER = { RH = "LF", LF = "RH", LH = "RF", RF = "LH" }
 local ORDER = { "RH", "LF", "LH", "RF" }
 
 type Limb = { at: Vector3, from: Vector3, to: Vector3, t: number, n: Vector3 }
-type Body = { w: number, limbs: { [string]: Limb }?, last: Vector3, v: Vector3, rest: number, hands: number, feet: number, n: Vector3, ladder: boolean, look: number, welds: { [any]: CFrame }, backs: { [any]: CFrame }, pair: string? }
+type Body = { w: number, limbs: { [string]: Limb }?, last: Vector3, v: Vector3, rest: number, hands: number, feet: number, n: Vector3, ladder: boolean, look: number, welds: { [any]: CFrame }, backs: { [any]: CFrame }, stow: number, pair: string? }
 
 local ScalePose = {}
 local bodies: { [Model]: Body } = {}
@@ -92,6 +93,31 @@ local function onBack(model: any, isRight: boolean): CFrame
 	return CFrame.new(at.X, math.min(at.Y, CFG.Top), at.Z) * lie
 end
 
+-- both hands are needed: the weapon hangs on the back. Long ones have their own place there (Locomotion.Stow)
+local function carry(char: Model, chest: CFrame, joints: { [string]: any }, b: Body, w: number, class: string?)
+	local long = class and Loco.Stow[class]
+	for _, name in { "EquippedWeapon", "OffHandWeapon" } do
+		local model = char:FindFirstChild(name)
+		local weld = model and model:FindFirstChild("GripWeld", true) :: any
+		local hand = weld and weld.Part0
+		if hand and hand.Parent == char and (hand.Name == "RightHand" or hand.Name == "LeftHand") then
+			local q = if hand.Name == "RightHand" then "R" else "L"
+			if joints[q .. "S"] and joints[q .. "E"] and joints[q .. "W"] then
+				local base = b.welds[weld]
+				if not base then base = weld.C0 b.welds[weld] = base end
+				local at = after(after(after(chest, joints[q .. "S"]), joints[q .. "E"]), joints[q .. "W"])
+				if long and q == "R" then
+					weld.C0 = at:Inverse() * Loco.stowed(class, chest, at * base * weld.C1:Inverse(), math.max(w, b.stow)) * weld.C1
+				else
+					local back = b.backs[weld]
+					if not back then back = onBack(model, q == "R") b.backs[weld] = back end
+					weld.C0 = base:Lerp(at:Inverse() * chest * back * weld.C1, w)
+				end
+			end
+		end
+	end
+end
+
 local function forget(char: Model, b: Body)
 	for weld, c0 in b.welds do
 		if weld.Parent then weld.C0 = c0 end
@@ -104,34 +130,42 @@ function ScalePose.on(char: Model): boolean
 	return b ~= nil and b.w > 0
 end
 
-function ScalePose.plant(char: Model, root: BasePart, joints: { [string]: any }, dt: number)
+function ScalePose.plant(char: Model, root: BasePart, joints: { [string]: any }, dt: number, stow: number?, class: string?)
 	local b = bodies[char]
 	local want = climbing(char)
+	local stow = if class and Loco.Stow[class] then stow or 0 else 0
 	if not want then
-		if not b and root.AssemblyLinearVelocity.Magnitude > 30 then return end
+		if not b and stow <= 0 and root.AssemblyLinearVelocity.Magnitude > 30 then return end
 		if b and b.ladder then
 			b.look -= dt
 			if b.look <= 0 then b.look, b.ladder = CFG.LadderEvery, ladder(char, root) end
 			want = b.ladder
 		elseif not b then
 			local now = os.clock()
-			if now < (looked[char] or 0) then return end
-			looked[char] = now + CFG.LadderEvery
-			want = ladder(char, root)
+			if now >= (looked[char] or 0) then
+				looked[char] = now + CFG.LadderEvery
+				want = ladder(char, root)
+			end
 		end
 	end
 	if not b then
-		if not want then return end
+		if not want and stow <= 0 then return end
 		local lens = workspace.CurrentCamera
 		if not lens or (lens.CFrame.Position - root.Position).Magnitude > CFG.Range then return end
-		b = { w = 0, limbs = nil, last = root.Position, v = Vector3.zero, rest = 0, hands = 0, feet = 0, n = -root.CFrame.LookVector, ladder = not climbing(char), look = CFG.LadderEvery, welds = {}, backs = {}, pair = nil }
+		b = { w = 0, limbs = nil, last = root.Position, v = Vector3.zero, rest = 0, hands = 0, feet = 0, n = -root.CFrame.LookVector, ladder = want and not climbing(char), look = CFG.LadderEvery, welds = {}, backs = {}, stow = 0, pair = nil }
 		bodies[char] = b
 		char.Destroying:Once(function() bodies[char] = nil end)
 	end
 	local b = b :: Body
 	b.w = math.clamp(b.w + (if want then dt else -dt) / CFG.Fade, 0, 1)
+	b.stow = math.max(stow, b.stow - dt / Loco.StowSeconds)
 	if b.w <= 0 and not want then
-		forget(char, b)
+		if b.stow <= 0 or not joints.R or not joints.W then
+			forget(char, b)
+		else -- the run up the wall: the legs and arms are Locomotion's, only a long weapon is on its way to the back
+			b.limbs, b.last, b.n = nil, root.Position, -root.CFrame.LookVector
+			carry(char, after(after(root.CFrame, joints.R), joints.W), joints, b, 0, class)
+		end
 		return
 	end
 	dt = math.max(dt, 1 / 1000)
@@ -237,23 +271,7 @@ function ScalePose.plant(char: Model, root: BasePart, joints: { [string]: any },
 		end
 	end
 
-	-- both hands are needed: the weapon hangs on the back
-	for _, name in { "EquippedWeapon", "OffHandWeapon" } do
-		local model = char:FindFirstChild(name)
-		local weld = model and model:FindFirstChild("GripWeld", true) :: any
-		local hand = weld and weld.Part0
-		if hand and hand.Parent == char and (hand.Name == "RightHand" or hand.Name == "LeftHand") then
-			local q = if hand.Name == "RightHand" then "R" else "L"
-			if joints[q .. "S"] and joints[q .. "E"] and joints[q .. "W"] then
-				local base = b.welds[weld]
-				if not base then base = weld.C0 b.welds[weld] = base end
-				local at = after(after(after(chest, joints[q .. "S"]), joints[q .. "E"]), joints[q .. "W"])
-				local back = b.backs[weld]
-				if not back then back = onBack(model, q == "R") b.backs[weld] = back end
-				weld.C0 = base:Lerp(at:Inverse() * chest * back * weld.C1, w)
-			end
-		end
-	end
+	carry(char, chest, joints, b, w, class)
 end
 
 return ScalePose

@@ -765,7 +765,7 @@ RunService.PreSimulation:Connect(function(dt)
 
 		-- carry: travelling out of guard, the weapon is carried, not presented
 		local carryTarget = wantCarry and weights.travel or 0 -- all of it, also in the slow sprint of short or loaded legs: half a carry has the blade in the arm
-		r.carryW += (carryTarget - r.carryW) * (1 - math.exp(-(ACFG.Loco.CarryRate or 9) * dt))
+		r.carryW += (carryTarget - r.carryW) * (1 - math.exp(-(not weights.dashing and (weights.full or 0) < 0.05 and ACFG.Loco.CarryRate or 9) * dt))
 		local carry = r.carryW > 0.01 and LOCO.carryPose(carryClass, weights.run, r.carryPose) or nil
 
 		local combatW = 1 - (weights.full or 0)
@@ -876,7 +876,7 @@ RunService.PreSimulation:Connect(function(dt)
 					end
 					local fore = not riding and hum and root and KIN.forearm(root, r.joints, left)
 					if fore then
-						KIN.clearFloor(fore, wrist, base, w.Reach, w.Butt or 0.5, root.Position.Y - root.Size.Y / 2 - hum.HipHeight, -root.CFrame.LookVector, r, left and "floorL" or "floorR", dt, if p or char:GetAttribute("Swim") then 0 else KIN.floorShare(w, weights.full or 0))
+						KIN.clearFloor(fore, wrist, base, w.Reach, w.Butt or 0.5, root.Position.Y - root.Size.Y / 2 - hum.HipHeight, -root.CFrame.LookVector, r, left and "floorL" or "floorR", dt, if p or char:GetAttribute("Swim") then 0 else KIN.floorShare(w, weights.full or 0, weights.long), weights.long)
 					end
 				end
 				local mine = (name == "OffHandWeapon") == (src2 == "L")

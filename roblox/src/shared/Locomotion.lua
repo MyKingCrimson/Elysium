@@ -217,38 +217,48 @@ end
 -- whole move, found by tools/animlab/long_arms.luau so that blade and shaft stay out of the legs, the chest and the
 -- ground. Per move and carry class: shoulder x, y, out, elbow, wrist x, y, z. No row = the one-handed arm of the bank.
 L.LongHold = { greatsword = true, spear = true, staff = true }
--- the haft stood up before the shoulder, close in: it clears ground, legs and the edge on the way in and out as well
-local UPRIGHT = { 100, 0, 15, 85, -75, 0, 0 }
 L.LongArm = { -- found by tools/animlab/long_arms.luau
-	vaultstep = { greatsword = { 120, 0, 20, 125, -15, 0, 0 },
-		spear = UPRIGHT,
-		staff = UPRIGHT,
-		shieldspear = { -90, 0, 15, 0, 150, 0, 0 } },
-	vaultside = { greatsword = { 95, 0, 15, 125, -5, 0, 0 },
-		spear = UPRIGHT,
-		staff = UPRIGHT,
-		shieldspear = { -90, 0, 10, 0, 120, 0, 0 } },
-	vault = { greatsword = { 160, 0, 40, 90, 0, 0, 0 },
-		spear = UPRIGHT,
-		staff = UPRIGHT,
-		shieldspear = { -100, 0, 0, 0, 180, -15, -35 } },
-	slide = { greatsword = { 40, 0, 5, 30, -30, 0, 0 },
-		spear = UPRIGHT,
-		staff = UPRIGHT,
-		shieldspear = { -80, 0, 45, 0, 180, 0, 0 } },
+	-- vaults: the weapon rests over the right shoulder, point back, elbow low, a hand's width from the neck (set by hand
+	-- from the carry of a run; arm_probe.luau says where it lies). Slide: a greatsword trails behind the body with its
+	-- point just over the ground, a shaft lies low along the outside of the hip, point ahead.
+	vaultstep = { greatsword = { 40, 0, 28, 128, 68, 0, 0 }, spear = { 40, 0, 28, 128, 68, 0, 0 }, staff = { 40, 0, 28, 128, 68, 0, 0 }, shieldspear = { -90, 0, 15, 0, 150, 0, 0 } },
+	vaultside = { greatsword = { 40, 0, 38, 128, 45, -30, 20 }, spear = { 40, 0, 38, 128, 45, -30, 20 }, staff = { 40, 0, 38, 128, 45, -30, 20 }, shieldspear = { -90, 0, 10, 0, 120, 0, 0 } },
+	vault = { greatsword = { 50, 0, 30, 120, 72, 0, 0 }, spear = { 50, 0, 30, 120, 72, 0, 0 }, staff = { 50, 0, 30, 120, 72, 0, 0 }, shieldspear = { -100, 0, 0, 0, 180, -15, -35 } },
+	slide = { greatsword = { -35, 0, 0, 30, 150, -20, 20 }, spear = { -60, 0, 10, 84, -30, 18, 0 }, staff = { -60, 0, 10, 84, -30, 18, 0 }, shieldspear = { -80, 0, 45, 0, 180, 0, 0 } },
 	-- a roll: one pose for each quarter of it. Only the spear beside a shield has a clean one; greatsword, spear and
 	-- staff keep the arm of the bank (every pose tried swept them through the ground between the quarters)
 	roll = { shieldspear = { { -40, 0, 10, 30, 210, 0, 0 }, { 40, 0, 0, 30, 330, 0, 0 }, { 100, 0, 5, 30, 330, 0, 0 }, { 100, 0, 5, 30, 300, 0, 0 } } },
-	climb = { greatsword = { 110, 0, 90, 120, -150, 0, 10 },
-		spear = UPRIGHT,
-		staff = UPRIGHT,
-		shieldspear = { -65, 0, 0, 0, 365, 0, 0 } },
-	airdash = { greatsword = { 40, 0, 0, 125, -30, 0, 0 },
+	airdash = { greatsword = { 40, 0, 28, 128, 68, 0, 0 }, -- trails behind the body, like in the slide
 		spear = { -15, 0, 15, 90, -30, 0, 0 },
-		staff = UPRIGHT,
+		staff = { 0, 0, 0, 80, -80, 0, 0 },
 		shieldspear = { -28, 0, 14, 40, 182, 0, 0 } },
 }
 for name, rows in pairs(L.LongArm) do if MOVES[name] then MOVES[name].long = rows end end
+-- Climbing takes both hands: a long weapon swings onto the back before the first grip and returns on top. The climb
+-- never waits for it. weights.stow (0..1) says how far it is there; whoever welds the weapon shows it with L.stowed.
+-- how the body answers each: follow = how fast the weapon follows the hand (20: it arrives some 3 frames late)
+L.Heavy = {
+	greatsword = { follow = 20, swing = 0, hips = 3.5, pull = 5, balance = 13 },
+	spear = { follow = 34, swing = 7, hips = 1, pull = 0, balance = 5 },
+	staff = { follow = 34, swing = 7, hips = 1, pull = 0, balance = 5 },
+	shieldspear = { follow = 34, swing = 5, hips = 0, pull = 0, balance = 0 },
+}
+L.StowSeconds = 0.15
+L.Stow = { -- where the grip lies on the chest: slanted across the back, point up over the left shoulder
+	greatsword = CFrame.new(0.15, -0.2, 0.85) * CFrame.Angles(0, 0, math.rad(32)),
+	spear = CFrame.new(0.1, 0.5, 1.1) * CFrame.Angles(0, 0, math.rad(24)),
+	staff = CFrame.new(0.1, 0.5, 1.1) * CFrame.Angles(0, 0, math.rad(24)),
+	shieldspear = CFrame.new(0.1, 0.5, 1.1) * CFrame.Angles(0, 0, math.rad(24)),
+}
+-- held: the weapon's CFrame in the hand; chest: the UpperTorso's; w: weights.stow. The weapon's CFrame to show.
+function L.stowed(class, chest, held, w)
+	local at = L.Stow[class]
+	if not at or w <= 0 then return held end
+	-- on its way it swings out past the right shoulder, not through the chest
+	local k = smooth(w)
+	local c = held:Lerp(chest * at, k)
+	return c + chest:VectorToWorldSpace(Vector3.new(1.3, 0.7, 0.3)) * math.sin(math.pi * k)
+end
 -- Empty hands on a wall swing in plain curves: fn(u, own) -> shoulder x, out, elbow, wrist. own: the arm on the side
 -- the move was made for (the wall's side in a wall run).
 MOVES.wallrun.swing = function(u, own)
@@ -632,7 +642,7 @@ local GESTURES = {
 }
 
 local NONE = { 1, 1 }
-local weightsOut = { move = 0, travel = 0, run = 0, air = 0, full = 0, carry = 0, phase = 0, land = 0 }
+local weightsOut = { stow = 0, long = false, dashing = false, move = 0, travel = 0, run = 0, air = 0, full = 0, carry = 0, phase = 0, land = 0 }
 
 -- The body now lives in another space (it came aboard a ship, or left one): what it remembers of places is forgotten, its stride goes on.
 function L.moved(st)
@@ -986,6 +996,10 @@ function L.update(st, dt, root, grounded, opts)
 	-- (a long weapon is named by its class, or by opts.long when a shield hand carries a spear beside it)
 	local bladeR, bladeL = hold ~= nil and hold ~= "bow" and (full_.long or L.LongHold[hold] and hold or true), hold == "shield" and "shield" or hold == "dual" or hold == "bow"
 	local dashDrop, full = 0, 0
+	local stowing = type(opts) == "table" and (opts.parkour == "climb" or opts.parkour == "scale") and type(bladeR) == "string" and L.Stow[bladeR] ~= nil
+	st.stow = math.clamp((st.stow or 0) + (stowing and dt or -dt) / L.StowSeconds, 0, 1)
+	weightsOut.long, weightsOut.dashing = false, st.dashT > 0
+	weightsOut.stow, weightsOut.stowClass = st.stow, stowing and bladeR or st.stow > 0 and weightsOut.stowClass or nil
 	local spots, spotK, spotMir -- where a dash that is not `full` puts the feet
 	if st.dashT > 0 then
 		local m, mir = dashMove(st.dashKind, st.dashF, st.dashS)
@@ -998,6 +1012,7 @@ function L.update(st, dt, root, grounded, opts)
 				soften(st.moveArms, st.move, dt, dashU * m.seconds <= dt * 1.5)
 				toward(pose, st.move, k)
 				full = k
+				weightsOut.long = type(bladeR) == "string" and m.long ~= nil and m.long[bladeR] ~= nil
 			else
 				for _, key in ipairs({ "R", "W", "N" }) do local v = st.move[key] add(pose, key, v[1], v[2], v[3], k) end
 				spots, spotK, spotMir = m, k, mir
@@ -1045,8 +1060,29 @@ function L.update(st, dt, root, grounded, opts)
 				u += st.pkSlow
 				if rising then u += (0.86 - u) * smooth(st.pkOut / 0.3) end
 			end
-			d = readMove(shownPose, m, u, mir, bladeR, bladeL) * scale
+			d = readMove(shownPose, m, u, mir, stowing and false or bladeR, bladeL) * scale
 			soften(st.pkArms, shownPose, dt, st.pkT <= dt * 1.5)
+			-- the body answers a long weapon's weight. Control is back at once; only the weight follows.
+			local heavy = not stowing and type(bladeR) == "string" and m.long and m.long[bladeR] and L.Heavy[bladeR]
+			weightsOut.long = heavy ~= nil and heavy ~= false
+			if heavy then
+				local t, rw = st.pkT or 0, shownPose.RW
+				-- the weapon arrives after the hand that carries it
+				local q = st.longW
+				if not q then q = { rw[1], rw[2], rw[3] } st.longW = q end
+				local k = 1 - math.exp(-heavy.follow * dt)
+				q[1] += wrapDeg(rw[1] - q[1]) * k q[2] += (rw[2] - q[2]) * k q[3] += (rw[3] - q[3]) * k
+				rw[1], rw[2], rw[3] = q[1], q[2], q[3]
+				rw[1] += heavy.swing * math.exp(-t * 9) * math.sin(t * 22) -- a light shaft swings along for a moment
+				local w = smooth(t / 0.12)
+				shownPose.R[3] += heavy.hips * w -- the hips lean against it
+				shownPose.W[3] -= heavy.hips * 0.6 * w
+				shownPose.RS[1] -= heavy.pull * w -- and it pulls its shoulder back
+				shownPose.LS[3] -= heavy.balance * w -- the free arm balances
+				shownPose.LS[1] += heavy.balance * 0.4 * w
+			else
+				st.longW = nil
+			end
 			if st.pkState == "slide" then
 				st.rasp = (st.rasp or 0) - dt
 				if onFoot and pk == "slide" and st.rasp <= 0 then
@@ -1213,6 +1249,8 @@ function L.update(st, dt, root, grounded, opts)
 	weightsOut.run = run
 	weightsOut.air = st.air
 	weightsOut.full = full
+	if weightsOut.long or st.stow > 0 then st.longOut = 0.25 else st.longOut = math.max(0, (st.longOut or 0) - dt) end
+	weightsOut.long = st.longOut > 0 and not stowing -- on the way out of the move as well
 	weightsOut.phase = p
 	weightsOut.swayX, weightsOut.swayZ = swayX * scale * (1 - a) * (1 - full), swayZ * scale * (1 - a) * (1 - full)
 	weightsOut.legs = own

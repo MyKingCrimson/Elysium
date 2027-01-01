@@ -2,6 +2,10 @@
 -- what: strafe (left, in guard, walking pace), run, sprint, or a Parkour state (vault, vaultside, vaultstep, slide, roll, climb, airdash)
 local DT = 1 / 60
 local weapon, what = ARGS[1], ARGS[2]
+if ARGS[4] then -- a row to try: "class:sx,sy,sz,e,wx,wy,wz"
+	local class, list = ARGS[4]:match("^(%w+):(.+)$") local i = 0
+	for n in list:gmatch("[^,]+") do i += 1 require({ __mod = "Locomotion" }).LongArm[what][class][i] = tonumber(n) end
+end
 local b = Body.new(weapon ~= "none" and weapon or nil)
 b.loco.seed = 3
 local frames = {}

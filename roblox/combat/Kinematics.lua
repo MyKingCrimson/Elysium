@@ -383,7 +383,7 @@ K.FLOOR = {
 local FLOOR = K.FLOOR
 -- fore: the forearm's frame in the world; grip: the weapon's frame in the hand; tip, butt: how far it reaches either way;
 -- ground: the height under the feet; back: the way behind the body. state[key] holds the share between frames.
-function K.clearFloor(fore, wrist, grip, tip, butt, ground, back, state, key, dt, share)
+function K.clearFloor(fore, wrist, grip, tip, butt, ground, back, state, key, dt, share, moving)
 	local on = state[key] or 0
 	on += (share - on) * (1 - math.exp(-dt * FLOOR.Ease))
 	state[key] = on
@@ -396,7 +396,7 @@ function K.clearFloor(fore, wrist, grip, tip, butt, ground, back, state, key, dt
 	local short = ground + FLOOR.Gap - (g.Position.Y + b.Y * long) -- studs the end is too low
 	if short <= -FLOOR.Soft or long < 0.1 then return end
 	local lift = if short < FLOOR.Soft then (short + FLOOR.Soft) ^ 2 / (4 * FLOOR.Soft) else short
-	if long ~= tip then lift *= math.clamp((0.9 + b.Y) / 0.3, 0, 1) end -- a shaft held upright stands on its butt
+	if long ~= tip and not moving then lift *= math.clamp((0.9 + b.Y) / 0.3, 0, 1) end -- a shaft held upright stands on its butt
 	local y = math.clamp(b.Y + lift * on / long, -1, 0.2)
 	local flat = Vector3.new(b.X, 0, b.Z) + back * (if long == tip then FLOOR.Trail else -FLOOR.Trail)
 	if y <= b.Y or flat.Magnitude < 1e-3 then return end
@@ -410,9 +410,10 @@ end
 local LEFT_ARM, RIGHT_ARM = { "R", "W", "LS", "LE" }, { "R", "W", "RS", "RE" }
 -- How much of the lift a weapon gets: long two-handed ones are led by the body in a dash, and a great blade rests on the
 -- shoulder, where a turn of the wrist would lay it into the back.
-function K.floorShare(wdef, full)
+-- long: a vault or slide whose own arm holds the weapon (Locomotion.LongArm): a shaft is kept off the ground there too.
+function K.floorShare(wdef, full, long)
 	if not wdef.LeftHand then return 1 end
-	return if wdef.Carry == "greatsword" then 0 else 1 - full
+	return if wdef.Carry == "greatsword" then 0 elseif long then 1 else 1 - full
 end
 
 -- The forearm's frame in the world from this frame's joints (the parts still stand where the last frame left them).

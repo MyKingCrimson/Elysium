@@ -26,6 +26,8 @@ local UserInputService = game:GetService("UserInputService")
 local PARKOUR = require(ReplicatedStorage:WaitForChild("Parkour"))
 local THEME = require(ReplicatedStorage:WaitForChild("ElysiumTheme"))
 local CFG = PARKOUR.Config
+local SCALE = require(ReplicatedStorage:WaitForChild("WallScale")) -- [WallScale] what can be held on to
+local SC = CFG.Scale
 local LOCAL = PARKOUR.Local
 local TRAVEL = require(ReplicatedStorage:WaitForChild("TravelCam"))
 TRAVEL.Start()
@@ -45,7 +47,7 @@ rayParams.FilterType = Enum.RaycastFilterType.Exclude
 rayParams.RespectCanCollide = true
 
 -- state ---------------------------------------------------------------------
-local state = nil -- nil | "wallrun" | "climb" | "slide" | "vault"
+local state = nil -- nil | "wallrun" | "climb" | "scale" | "slide" | "vault"
 local shown, shownUntil = nil, 0 -- what the pose shows; one-shots outlive the move
 local t0 = 0
 local carry = 0 -- flat speed above walking speed, kept while you keep moving
@@ -66,6 +68,12 @@ local autoRotate, holding = true, false
 local camRoll, fovExtra = 0, 0
 local fovSprint: number? = nil -- the sprint's share of the widening, while this script sets the view
 local camDip, camDipV = 0, 0
+local MOVE = require(ReplicatedStorage:WaitForChild("Progression"):WaitForChild("ProgressionConfig")).Perks.Move -- [ElysiumCards]
+local keepUntil = 0 -- Keep the Speed: until then the speed of a slide or a swing does not fade
+local function hasCard(id) return player:GetAttribute("Card" .. id) == true end
+local climbTime = CFG.Climb.Time -- [WallScale] a jump on the wall is a shorter run up it
+local scaleVy, blockedFor = 0, 0 -- [WallScale] the fall the hands still have to stop; how long a low edge has been in the way
+local good, goodAt, still, stillFor, easing = nil, 0, nil, 0, nil -- [WallScale] last free place, and a wedged body's way out
 local jumped, wantJump = false, 0 -- left the ground by a jump; a jump asked for just before landing
 
 local function flat(v) return Vector3.new(v.X, 0, v.Z) end
@@ -214,7 +222,7 @@ end
 
 -- leaving a move -------------------------------------------------------------
 local function leave(keepSpeed)
-	if state == "wallrun" or state == "climb" or state == "vault" then holdRotation(false) end
+	if state == "wallrun" or state == "climb" or state == "scale" or state == "vault" then holdRotation(false) end
 	if wall then lastWall, lastWallAt, lastNormal = wall.part, clock(), wall.normal end
 	state, wall, vault = nil, nil, nil
 	driveOff()
@@ -240,6 +248,7 @@ LOCAL.launch = function(velocity, pose, seconds)
 	if not (root and hum) or typeof(velocity) ~= "Vector3" then return end
 	if pose ~= nil and not PARKOUR.States[pose] then pose = nil end
 	launch(velocity, pose, pose and (seconds or PARKOUR.PoseTime[pose] or 0.3))
+	if hasCard("KeepTheSpeed") then keepUntil = clock() + MOVE.keep end -- [ElysiumCards]
 	airDashes, climbed, dashHoldUntil = 0, false, 0
 end
 LOCAL.hold = function(on, owner)
@@ -273,8 +282,29 @@ local function onStairs(face, top, above, pos, half, look)
 	return next_ and next_.Position.Y - top.Y < rise
 end
 
-local function tryVault(fromAir)
+-- [WallScale] up onto what WallScale found: first up, then in, so the knees clear the edge
+local function pullOver(to, points)
+	local look = unit(flat(to - root.Position))
+	if look.Magnitude == 0 then look = unit(flat(root.CFrame.LookVector)) end
+	local length, from = 0, root.Position
+	points = points or { to }
+	for _, p in ipairs(points) do length += (p - from).Magnitude from = p end
+	leave(false)
+	state, t0 = "vault", clock()
+	local time = points[2] and math.max(SC.Time, length / 16) or SC.Time
+	vault = { from = root.Position, to = to, dir = look, speed = hum.WalkSpeed * 0.6, time = time, points = points[2] and points, length = length, late = true }
+	holdRotation(true)
+	show("vault", time + 0.08)
+	return true
+end
+
+local function tryVault(fromAir, missed) -- [ElysiumCards] missed: a hand that finds an edge a little out of reach
 	local V = CFG.Vault
+	if missed then
+		V = table.clone(V)
+		V.Reach += MOVE.reach
+		V.AirMax += MOVE.reach
+	end
 	local look = unit(flat(root.CFrame.LookVector))
 	if look.Magnitude == 0 then return false end
 	local pos = root.Position
@@ -325,7 +355,14 @@ local function tryVault(fromAir)
 	return true
 end
 
+-- [WallScale] on a ladder or in the water the Humanoid moves the body itself
+local function elsewhere()
+	local now = hum:GetState()
+	return now == Enum.HumanoidStateType.Climbing or now == Enum.HumanoidStateType.Swimming
+end
+
 local function tryWalls()
+	if elsewhere() then return false end
 	local pos = root.Position
 	local vel = root.AssemblyLinearVelocity
 	local dir, speed = unit(flat(vel))
@@ -333,14 +370,33 @@ local function tryWalls()
 	if move.Magnitude < 0.5 then return false end
 	local look = unit(flat(root.CFrame.LookVector))
 	-- climb: a wall straight ahead
-	if not climbed then
+	local rough -- [WallScale] a face the single feeler misses: tilted, rough, or beside the middle
+	if not climbed and not (char and char:GetAttribute("Heavier")) then -- [ElysiumAbilities]
 		local hit = ray(pos, look * CFG.Climb.Reach)
 		if isWall(hit) and wallFree(hit.Instance, hit.Normal) and -hit.Normal:Dot(look) >= CFG.Climb.Facing and move:Dot(-hit.Normal) > 0.4 then
 			leave(false)
-			state, t0, climbed = "climb", clock(), true
+			state, t0, climbed, climbTime = "climb", clock(), true, CFG.Climb.Time
 			wall = { normal = unit(flat(hit.Normal)), part = hit.Instance }
 			holdRotation(true)
 			show("climb")
+			return true
+		end
+	end
+	-- [WallScale] the run up is spent, or the face is no smooth wall: hands on it
+	if not (char and char:GetAttribute("Heavier")) then
+		rough = SCALE.hold(ray, pos, look)
+		if rough and wallFree(rough.part, rough.normal) and -rough.flat:Dot(look) >= SC.Facing and -rough.flat:Dot(move) > 0.4 then
+			local up = vel.Y
+			leave(false)
+			wall = { normal = rough.flat, part = rough.part, hold = rough }
+			holdRotation(true)
+			if climbed or up < -20 then
+				state, t0, scaleVy = "scale", clock(), math.min(up, 0)
+				show("scale")
+			else
+				state, t0, climbed, climbTime = "climb", clock(), true, CFG.Climb.Time
+				show("climb")
+			end
 			return true
 		end
 	end
@@ -373,6 +429,7 @@ local function tryWalls()
 end
 
 local function startSlide()
+	if char:GetAttribute("Stance") then return false end -- [WallScale] crouched, sitting or crawling already
 	local dir, speed = unit(flat(root.AssemblyLinearVelocity))
 	if not PARKOUR.fastEnough(root, hum) or not grounded() or not free() then return false end
 	leave(false)
@@ -400,7 +457,10 @@ local function onJump()
 		launch(along + n * W.KickOut + UP * W.KickUp, "kick", PARKOUR.PoseTime.kick)
 		lastWall, lastWallAt, lastNormal = part, clock(), n
 		airDashes, climbed = 0, false
-	elseif state == "climb" then
+	elseif state == "scale" and hum.MoveDirection:Dot(-wall.normal) > 0.3 and not char:GetAttribute("Winded") then -- [WallScale] up the wall in one leap
+		state, t0, climbTime = "climb", clock() - CFG.Climb.Time * 0.3, CFG.Climb.Time * 0.3 + SC.Lunge
+		show("climb")
+	elseif state == "climb" or state == "scale" then
 		local n, part = wall.normal, wall.part
 		ring(root.Position - n * 1.2, n)
 		launch(n * CFG.Climb.KickOut + UP * CFG.Climb.KickUp, "kick", PARKOUR.PoseTime.kick)
@@ -412,10 +472,11 @@ local function onJump()
 		leave(false)
 		carry = math.clamp(v.Magnitude - hum.WalkSpeed, 0, CFG.Carry.Max)
 		carryDir = slideDir
+		if hasCard("KeepTheSpeed") then keepUntil = clock() + MOVE.keep end -- [ElysiumCards]
 		clearShown() -- the Humanoid makes the jump itself
 	elseif state == nil and not grounded() and not jumped and airTime > 0 and airTime <= CFG.EdgeGrace then
 		plainJump() -- the edge was only just behind you
-	elseif state == nil and not grounded() and airTime > 0.12 and airDashes < CFG.AirDash.Charges then
+	elseif state == nil and not grounded() and airTime > 0.12 and airDashes < CFG.AirDash.Charges + (hasCard("TwiceInTheAir") and MOVE.dashes or 0) then -- [ElysiumCards]
 		airDashes += 1
 		local A = CFG.AirDash
 		local dir = unit(flat(hum.MoveDirection))
@@ -443,6 +504,13 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		if input.KeyCode ~= CFG.Slide.Key and not PARKOUR.padSlides(root, hum) then return end -- the pad button dodges instead
 		slideHeld = true
 		if not (root and hum) then return end
+		if state == "scale" then -- [WallScale] let go
+			lastWall, lastWallAt, lastNormal = wall.part, clock(), wall.normal
+			leave(false)
+			clearShown()
+			slideHeld = false
+			return
+		end
 		if not startSlide() and not grounded() then slideWanted = clock() end
 	end
 end)
@@ -482,10 +550,27 @@ end
 local function stepClimb(dt, now)
 	local C = CFG.Climb
 	if wall.part and CollectionService:HasTag(wall.part, CFG.Tags.Climbable) then t0 = math.max(t0, now - C.Time * 0.5) end
-	local u = (now - t0) / C.Time
+	local u = (now - t0) / climbTime
 	local hit = ray(root.Position, -wall.normal * (C.Reach + 0.6))
 	if tryVault(true) then return end
-	if u >= 1 or not isWall(hit) or hum.MoveDirection:Dot(-wall.normal) < 0.2 or not free() then
+	local pushing = hum.MoveDirection:Dot(-wall.normal) >= 0.2
+	local held = free() and pushing and SCALE.hold(ray, root.Position, -wall.normal, C.Reach + 0.6) -- [WallScale]
+	if held then
+		local most = math.min(SC.Edge, 1 + C.Speed * (1 - u * u) * 0.3)
+		local top = SCALE.over(ray, root.Position, -wall.normal, root.Size.Y / 2 + hum.HipHeight, u < 0.6 and most or SC.Edge)
+		if top then pullOver(top.to) return end
+		local lid = ray(root.Position, UP * 2.6)
+		if u >= 0.8 or lid then -- the run is spent: climb on by hand
+			wall.hold, wall.normal, wall.part = held, held.flat, held.part
+			state, t0, scaleVy = "scale", now, 0
+			show("scale")
+			return
+		end
+		driveVector(UP * (C.Speed * (1 - u * u)) - held.flat * math.clamp((held.gap - C.StandOff) * 12, -6, 6))
+		face(-held.flat)
+		return
+	end
+	if u >= 1 or not isWall(hit) or not pushing or not free() then
 		leave(false)
 		clearShown()
 		return
@@ -494,11 +579,117 @@ local function stepClimb(dt, now)
 	face(-wall.normal)
 end
 
+-- [WallScale] hand over hand: toward the wall is up, away from it down, sideways along it; no key, and you hang there
+local function stepScale(dt, now)
+	local half = root.Size.Y / 2 + hum.HipHeight
+	local pos, n = root.Position, wall.normal
+	local move = flat(hum.MoveDirection)
+	local held = SCALE.hold(ray, pos, -n, SC.Reach + 0.6 + (wall.lean or 0))
+	local up, side = move:Dot(-n), move:Dot(n:Cross(UP))
+	if math.abs(up) < 0.25 then up = 0 end
+	if math.abs(side) < 0.25 then side = 0 end
+	if not free() then leave(false) clearShown() return end
+	if side ~= 0 then
+		local way = n:Cross(UP) * (side > 0 and 1 or -1)
+		local inner = SCALE.hold(ray, pos, way, 1.7)
+		if inner then
+			held = inner -- an inner corner: on to the next wall
+		elseif not held then
+			held = SCALE.hold(ray, pos - n * 2.2 + way * 0.6, -way, 3.4) -- an outer corner: round it
+			if held then held.gap = SC.StandOff end
+		end
+	end
+	if up > 0 then
+		local top = SCALE.over(ray, pos, -n, half, SC.Edge)
+		if top then pullOver(top.to) return end
+		local lip = held and SCALE.around(ray, pos, held, half)
+		if lip then
+			if #lip == 3 then pullOver(lip[3], lip) else wall.lip = lip end
+			if state ~= "scale" then return end
+		end
+	end
+	if wall.lip then -- out from under the lip and up its face
+		local to = wall.lip[1]
+		local d = to - pos
+		if d.Magnitude < 0.4 then table.remove(wall.lip, 1) if not wall.lip[1] then wall.lip = nil end end
+		if up <= 0 or now - (wall.lipAt or now) > 1.5 then wall.lip = nil end
+		wall.lipAt = wall.lip and (wall.lipAt or now) or nil
+		if wall.lip then driveVector(unit(d) * SC.Up * 1.3) return end
+	end
+	if not held or (grounded() and up <= 0 and now - t0 > 0.15) then
+		if not held and tryVault(true) then return end
+		lastWall, lastWallAt = nil, 0
+		leave(false)
+		clearShown()
+		return
+	end
+	local turn = 1 - math.exp(-12 * dt)
+	wall.normal, wall.part, wall.hold = unit(n:Lerp(held.flat, turn)), held.part, held
+	if char:GetAttribute("Winded") then up, side = -SC.Winded / SC.Down, 0 end
+	scaleVy = math.min(0, scaleVy + SC.Catch * dt)
+	-- a ledge the feelers pass by can still catch the shoulders: no way up for a moment, and the body leans out round it
+	local risen = (pos.Y - (wall.y or pos.Y - 1)) / math.max(dt, 1 / 240)
+	wall.y = pos.Y
+	wall.lean = math.clamp((wall.lean or 0) + (up > 0 and now - t0 > 0.15 and risen < SC.Up * up * 0.35 and 9 or -3) * dt, 0, SC.LeanMost)
+	driveVector(SCALE.step(held, up, side, SC.StandOff + wall.lean) + UP * scaleVy)
+	face(-wall.normal)
+end
+
+-- [WallScale] a body that is wedged is eased to the nearest place it fits. Nobody stays stuck.
+local probe, over
+local function fits(p)
+	if not probe then
+		probe = Instance.new("Part")
+		probe.Size = Vector3.new(1.7, 4.4, 1.7)
+		probe.Anchored, probe.CanCollide, probe.CanQuery, probe.CanTouch, probe.Transparency = true, false, false, false, 1
+		over = OverlapParams.new()
+		over.FilterType = Enum.RaycastFilterType.Exclude
+		over.RespectCanCollide = true
+		over.MaxParts = 1
+	end
+	over.FilterDescendantsInstances = { char, probe }
+	probe.CFrame = CFrame.new(p + UP * 0.2)
+	probe.Parent = workspace
+	local found = workspace:GetPartsInPart(probe, over)
+	probe.Parent = nil
+	return #found == 0
+end
+local function stepWedged(dt, now)
+	local E = SC.Ease
+	local pos = root.Position
+	if easing then
+		local u = math.min(1, (now - easing.at) / E.Time)
+		root.AssemblyLinearVelocity = Vector3.zero
+		root.CFrame = root.CFrame.Rotation + easing.from:Lerp(easing.to, u)
+		if u >= 1 then easing = nil end
+		return
+	end
+	if next(holders) or hum.SeatPart or root.Anchored or elsewhere() then stillFor = 0 return end
+	local onGround = grounded()
+	if onGround and now - goodAt > 0.3 and (not good or (good - pos).Magnitude > 2) and not SCALE.shut(ray, pos) then good, goodAt = pos, now end
+	if not still or (pos - still).Magnitude > E.Still then still, stillFor = pos, 0 return end
+	if (onGround or state == "scale") and (hum.MoveDirection.Magnitude < 0.5 or state == "scale" and hum.MoveDirection:Dot(-wall.normal) < 0.25) then stillFor = 0 return end
+	stillFor += dt
+	if stillFor < (onGround and E.Push or E.After) then return end
+	stillFor = 0
+	if onGround and not SCALE.shut(ray, pos) then return end
+	local to = SCALE.free(fits, ray, pos, good)
+	if to then
+		leave(false)
+		clearShown()
+		easing = { from = pos, to = to, at = now }
+	end
+end
+
 local function stepSlide(dt, now)
 	local S = CFG.Slide
 	local time = now - t0
 	if not grounded() then
-		if time > 0.1 then leave(true) clearShown() end
+		if time > 0.1 then
+			leave(true)
+			clearShown()
+			if hasCard("KeepTheSpeed") then keepUntil = clock() + MOVE.keep end -- [ElysiumCards]
+		end
 		return
 	end
 	local floor = ray(root.Position, -UP * (root.Size.Y / 2 + hum.HipHeight + 1.5))
@@ -515,6 +706,7 @@ local function stepSlide(dt, now)
 	if slideSpeed < S.EndSpeed or (time > S.MaxTime and downhill <= 0.05) or (not slideHeld and time > S.MinTime)
 		or isWall(blocked) or not free() then
 		leave(true)
+		if hasCard("KeepTheSpeed") then keepUntil = clock() + MOVE.keep end -- [ElysiumCards]
 		clearShown()
 		return
 	end
@@ -537,7 +729,21 @@ local function stepVault(dt, now)
 	-- the way forward keeps the speed of the run; the height eases in and out
 	local u2 = math.min(1, u + dt / vault.time)
 	local y
-	if vault.peak then
+	if vault.points then -- [WallScale] round a lip: along the corners of the way
+		local left, a = vault.length * u2, vault.from
+		local p = vault.to
+		for _, b in ipairs(vault.points) do
+			local d = (b - a).Magnitude
+			if left <= d then p = a:Lerp(b, left / math.max(d, 1e-3)) break end
+			left -= d
+			a = b
+		end
+		driveVector((p - root.Position) / math.max(dt, 1 / 240))
+		face(vault.dir)
+		return
+	elseif vault.late then -- [WallScale] up first, then in
+		y = vault.from.Y + (vault.to.Y - vault.from.Y) * smooth(u2 / 0.7)
+	elseif vault.peak then
 		-- an arc: up to the top over the near edge, down beyond the far one
 		if u2 < 0.55 then
 			y = vault.from.Y + (vault.peak - vault.from.Y) * smooth(u2 / 0.55)
@@ -548,10 +754,11 @@ local function stepVault(dt, now)
 	else
 		y = vault.from.Y + (vault.to.Y - vault.from.Y) * smooth(u2 / 0.85)
 	end
+	local ux = vault.late and smooth((u2 - 0.3) / 0.7) or u2 -- [WallScale]
 	local target = Vector3.new(
-		vault.from.X + (vault.to.X - vault.from.X) * u2,
+		vault.from.X + (vault.to.X - vault.from.X) * ux,
 		y,
-		vault.from.Z + (vault.to.Z - vault.from.Z) * u2)
+		vault.from.Z + (vault.to.Z - vault.from.Z) * ux)
 	local v = (target - root.Position) / math.max(dt, 1 / 240)
 	if v.Magnitude > 90 then v = v.Unit * 90 end
 	driveVector(v)
@@ -599,10 +806,16 @@ local function stepFree(dt, now)
 		if not isGrounded and airTime > 0.08 then
 			if tryWalls() then return end
 			if hum.MoveDirection.Magnitude > 0.5 and vel.Y < 6 and tryVault(true) then return end
+			if hum.MoveDirection.Magnitude > 0.5 and vel.Y < -2 and hasCard("SecondHandhold") and tryVault(true, true) then return end -- [ElysiumCards]
 		elseif isGrounded and char:GetAttribute("Sprinting") == true and flat(vel).Magnitude >= CFG.Vault.MinSpeed
 			and hum.MoveDirection.Magnitude > 0.5 then
 			if tryVault(false) then return end
+		elseif isGrounded and hum.MoveDirection.Magnitude > 0.5 and flat(vel).Magnitude < SC.Mantle.Slow and not char:GetAttribute("Stance") then
+			-- [WallScale] walked into a low edge: step or climb onto it, no sprint needed
+			blockedFor += dt
+			if blockedFor > SC.Mantle.After and tryVault(false) then blockedFor = 0 return end
 		end
+		if not isGrounded or flat(vel).Magnitude >= SC.Mantle.Slow then blockedFor = 0 end
 	else
 		carry = 0
 	end
@@ -611,7 +824,7 @@ local function stepFree(dt, now)
 	if carry > CFG.Carry.StopBelow then
 		local move = flat(hum.MoveDirection)
 		if isGrounded then
-			carry = math.max(0, carry - CFG.Carry.Decay * dt)
+			if clock() >= keepUntil then carry = math.max(0, carry - CFG.Carry.Decay * dt) end -- [ElysiumCards]
 			if move.Magnitude < 0.2 then carry = 0 end
 		end
 		if move.Magnitude > 0.2 then
@@ -642,9 +855,11 @@ RunService.Heartbeat:Connect(function(dt)
 	local now = clock()
 	if state == "wallrun" then stepWallRun(dt, now)
 	elseif state == "climb" then stepClimb(dt, now)
+	elseif state == "scale" then stepScale(dt, now) -- [WallScale]
 	elseif state == "slide" then stepSlide(dt, now)
 	elseif state == "vault" then stepVault(dt, now) end
 	stepFree(dt, now)
+	stepWedged(dt, now) -- [WallScale]
 	if shown and state == nil and (now >= shownUntil or shownUntil == math.huge) then clearShown() end
 	local speed = root.AssemblyLinearVelocity.Magnitude
 	LOCAL.speed, LOCAL.busy = flat(root.AssemblyLinearVelocity).Magnitude, state ~= nil

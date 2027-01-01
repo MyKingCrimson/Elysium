@@ -41,14 +41,14 @@ for f, k in ipairs(TRACK) do
 	b.root.AssemblyLinearVelocity = v
 	Parkour_.Local.state = if k[6] ~= "nil" then k[6] else nil
 	b.grounded = k[7]
-	local pose, drop, w = require({ __mod = "Locomotion" }).update(b.loco, 1 / 60, b.root, k[7], { armed = "none", parkour = Parkour_.Local.state })
+	local pose, drop, w = require({ __mod = "Locomotion" }).update(b.loco, 1 / 60, b.root, k[7], { armed = "none", parkour = Parkour_.Local.state, hold = b.wdef and b.wdef.Carry })
 	for key, j in b.joints do
 		local a = pose[key] or { 0, 0, 0 }
 		j.Transform = require({ __mod = "WeaponAnims" }).toJoint(j, a)
 	end
 	b:solve()
 	workspace.CurrentCamera.CFrame = CFrame.new(p.X, p.Y, p.Z)
-	POSE.plant(b.char, b.root, b.joints, 1 / 60)
+	POSE.plant(b.char, b.root, b.joints, 1 / 60, w.stow, b.wdef and b.wdef.Carry)
 	b:solve()
 	if k[6] == "scale" then
 		for _, q in { "RW", "LW", "RA", "LA", "W" } do

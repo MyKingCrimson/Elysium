@@ -5,7 +5,7 @@ const fs = require("fs"), [out, arg] = process.argv.slice(2), o = JSON.parse(arg
 const SIZE = [[2, .4, 1], [2, 1.6, 1], [1.2, 1.2, 1.2], [1, 1.2, 1], [1, 1.2, 1], [.8, .4, .9], [1, 1.2, 1], [1, 1.2, 1], [.8, .4, .9], [1, 1.2, 1], [1, 1.2, 1], [1, .3, 1], [1, 1.2, 1], [1, 1.2, 1], [1, .3, 1]];
 const SKIN = "#d9a77c", SHIRT = "#8c4a33", TROUSERS = "#5d6a7d", COL = [TROUSERS, SHIRT, SKIN, SHIRT, SKIN, SKIN, SHIRT, SKIN, SKIN, TROUSERS, TROUSERS, "#7a5a3a", TROUSERS, TROUSERS, "#7a5a3a"];
 const rot = (q, v) => { const [w, x, y, z] = q, [a, b, c] = v, tx = 2 * (y * c - z * b), ty = 2 * (z * a - x * c), tz = 2 * (x * b - y * a); return [a + w * tx + y * tz - z * ty, b + w * ty + z * tx - x * tz, c + w * tz + x * ty - y * tx]; };
-const az = (o.az ?? 35) * Math.PI / 180, el = (o.el ?? 12) * Math.PI / 180, W = o.w || 300, H = o.h || 340, S = o.scale || 42;
+let az = (o.az ?? 35) * Math.PI / 180, el = (o.el ?? 12) * Math.PI / 180; const W = o.w || 300, H = o.h || 340, S = o.scale || 42;
 // camera looks at the figure from az (0 = from behind, the figure faces -Z), el above
 const cam = p => { const x = p[0] * Math.cos(az) + p[2] * Math.sin(az), z = -p[0] * Math.sin(az) + p[2] * Math.cos(az); const y = p[1] * Math.cos(el) - z * Math.sin(el), d = p[1] * Math.sin(el) + z * Math.cos(el); return [x, y, d]; };
 const light = [0.35, 0.8, 0.5];
@@ -25,6 +25,7 @@ function boxFaces(pos, q, half, col, faces) {
 let svg = "", n = 0; const cols = o.cols || o.panels.length, rows = Math.ceil(o.panels.length / cols), top = o.title ? 34 : 0;
 const cache = {};
 for (const p of o.panels) {
+  az = (p.az ?? o.az ?? 35) * Math.PI / 180; el = (p.el ?? o.el ?? 12) * Math.PI / 180;
   const J = cache[p.file] || (cache[p.file] = JSON.parse(fs.readFileSync(p.file, "utf8"))), F = J.frames[p.frame], faces = [];
   const F0 = p.origin != null ? J.frames[p.origin] : F, root = [F0[0], 0, F0[2]]; // origin: a frame whose place the picture keeps, so a standing foot stands still
   for (let k = 0; k < 15; k++) { if (p.only && !p.only.includes(k)) continue; const a = F.slice(k * 7, k * 7 + 7); boxFaces([a[0] - root[0], a[1], a[2] - root[2]], a.slice(3), SIZE[k].map(x => x / 2), COL[k], faces); }
