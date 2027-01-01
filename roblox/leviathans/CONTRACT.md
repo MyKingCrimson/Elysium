@@ -132,3 +132,12 @@ Measured on a game photo by day, ship to head about 1,000 to 1,700 studs: sky 16
 - `:lamps()` tells how bright each lantern burns; LeviathanBody hangs a small PointLight on those two bones and dims the glowing piece. `wring` turns the suckers of every arm to the inside of its bow.
 - Shapes for arms and lantern on her own bones: `model/lowpoly/boxes_live_nuru.py --write` after every change of movement.
 - Tests: `offline-tests/living_nuru_test.py`, `body_test.py`, hunt_test "Nuru alive". 0.17 ms a picture offline. Pictures: `model/lowpoly/film_live_nuru.py`, grey ones `live_nuru.py`.
+
+## Labbu alive (LeviathanLivingLabbu, server side `ring(self)` in LeviathanHunt)
+- No new pieces and no upload: the 88 joints in the game are enough. `LeviathanMeshes.Labbu` gets the attribute `Living = true`.
+- Temper: the stillest of the five. Stage "measure": eight rocks come up one after another and only breathe; the mouth under them opens with the 30 seconds the ship has to leave (`Patience`). Stage "hunt": open altogether, the rim lies in the sea like a reef.
+- Blows, each with a warning of its own: stones (thrown wide and held, then shut, the whole ring heaves up under them), drink (sixteen legs stand up as a crown, then fold over the hole), feeler (the ring leans away, two legs rear over the rim, the rim dips and they come down on the hull).
+- Her place is the middle of the ring and she never slides: a jump of more than 400 studs (`Leap`) makes her go down and come up there. `Config.Living.Leap` seconds on the server before the next blow; she moves when the ship is 1.25 rooms away. Legs land only 650 to 740 studs from the middle: `arm` of the attack and `Reach` of the brain must be the same; nearer than that a hull would lie on her rim.
+- Stones 2 and 3 grow so close that they move as one.
+- Shapes for stones (her own place and yaw) and legs: `model/lowpoly/boxes_live_labbu.py --write` after every change of movement. Drink keeps its drawn shape, the hole itself.
+- Tests: `offline-tests/living_labbu_test.py`, `body_test.py`, hunt_test "Labbu alive". 0.07 ms a picture offline. Pictures: `model/lowpoly/film_live_labbu.py`, grey ones `live_labbu.py`.

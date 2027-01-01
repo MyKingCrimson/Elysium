@@ -64,7 +64,7 @@ C.Rail = { Hold = 2.5, Reach = 45 } -- seconds to cut a share, studs from the he
 C.Net = { Asks = 4, Interest = 6000 }
 
 -- What a blow touches (LeviathanHitbox): solid shapes on the bones, then the water they throw up.
-C.Living = { Up = 9.5, Back = 18, Hole = 8, Gone = 1, Burst = 3.5, Bulge = { radius = 170, height = 16 }, Wave = { radius = 110, height = 13, speed = 85 }, Drag = { radius = 120, height = 7 } } -- seconds a living body needs to rise, and to dive, swim round and rise again after a blow; for one who lives in holes: to come up in the next one, to be gone from the last, and from the order to break out of the next; the water that lifts over him first, the wave he leaves, and how far the feelers draw a hull down
+C.Living = { Up = 9.5, Back = 18, Hole = 8, Leap = 13, Gone = 1, Burst = 3.5, Bulge = { radius = 170, height = 16 }, Wave = { radius = 110, height = 13, speed = 85 }, Drag = { radius = 120, height = 7 } } -- seconds a living body needs to rise, and to dive, swim round and rise again after a blow; for one who lives in holes: to come up in the next one (for the ring: to go down and open elsewhere), to be gone from the last, and from the order to break out of the next; the water that lifts over him first, the wave he leaves, and how far the feelers draw a hull down
 C.Contact = {
 	Beam = 24, Length = 90, -- a hull that doesn't say how big it is
 	Core = 0.85, -- of a limb's thickness: fins, hair and spines brush past, the hard middle strikes

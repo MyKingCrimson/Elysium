@@ -293,6 +293,37 @@ do -- what a blow touches: every blow of every one against ships and swimmers ro
 		check(who .. " alive: three blows, each from where her body needs to stand, never before she is up, no jumps", each(told) and least >= Config.Living.Up - 0.2 and jump < 27 and off < 25 and bad == 0 and far < 2600, ("%d, %d, %d told, least wait %.1f s, biggest step %.0f, off %.0f, between %.0f and %.0f studs"):format(told[k.attacks[1].id] or 0, told[k.attacks[2].id] or 0, told[k.attacks[3].id] or 0, least, jump, off, near_, far))
 		Hitbox.Live[who] = nil
 	end
+	do -- the ring of rocks: stands still, or goes down and comes up ahead of the ship; legs only where they reach; none before she is open
+		Hitbox.Live.Labbu = true
+		local k, turned = Data.Kinds.Labbu, false
+		for _, a in k.attacks do
+			local mid = a.id == "stones" and 420 or a.id == "feeler" and 21 or 0
+			local n = strike("Labbu", a, mid, 0); local off = strike("Labbu", a, a.reach * 1.1 + 400, 0); local _, _, wounds, deep = strike("Labbu", a, mid, 0, true)
+			check("Labbu alive, " .. a.id .. ": one hit on the place, none beside", n == 1 and off == 0 and wounds == 1 and deep == 0, ("%d, %d, %d, %d"):format(n, off, wounds, deep))
+		end
+		local told, least, swum, moves, reach, bad = {}, 1e9, 0, 0, { 1e9, 0 }, 0
+		for seed = 1, 6 do
+			local w = world(); local s = ship(w, 1, { hp = 1e9, speed = seed % 2 == 0 and 12 or 24 }); local h = Hunt.new(w.ctx, "Labbu", s, 0, seed); h:step(0.1); h:force("measure")
+			local before, up, need, lx, lz = w.ctx.emit, h.t, Config.Living.Up, h.x, h.z
+			w.ctx.emit = function(e, hh, what, x, z, ...)
+				if e == "moved" then moves += 1; up, need = hh.t, Config.Living.Leap; lx, lz = hh.x, hh.z
+				elseif e == "windup" then told[what] = (told[what] or 0) + 1; least = math.min(least, hh.t - up - need)
+					if what == "feeler" then local d = math.sqrt((x - hh.x) ^ 2 + (z - hh.z) ^ 2); reach[1], reach[2] = math.min(reach[1], d), math.max(reach[2], d) end end
+				return before(e, hh, what, x, z, ...)
+			end
+			if seed > 4 then h:force("hunt"); up = h.t - 0.1 end
+			for i = 1, 3000 do
+				if h.over then break end
+				if i == 100 then h:force("hunt") end
+				s.yaw += 0.006; s.x -= math.sin(s.yaw) * s.speed * 0.1; s.z -= math.cos(s.yaw) * s.speed * 0.1
+				h:step(h.t + 0.1)
+				if h.x ~= lx or h.z ~= lz then swum += 1; lx, lz = h.x, h.z end
+				if h.x ~= h.x or h.depth ~= h.depth then bad += 1 end
+			end
+		end
+		check("Labbu alive: three blows, never before she is open, legs where they reach, and she never slides", told.stones and told.drink and told.feeler and least > -0.2 and swum == 0 and moves > 0 and bad == 0 and reach[1] >= 650 and reach[2] <= 740, ("%d, %d, %d told, %.1f s to spare, %d new places, %d slides, legs %.0f to %.0f"):format(told.stones or 0, told.drink or 0, told.feeler or 0, least, moves, swum, reach[1], reach[2]))
+		Hitbox.Live.Labbu = nil
+	end
 	for _, id in Data.Order do for _, a in Data.Kinds[id].attacks do
 		local mid = a.id == "stones" and 0.6 * a.reach or 0 -- the ring closes round its middle, not on it
 		local n, most = strike(id, a, mid, 0)

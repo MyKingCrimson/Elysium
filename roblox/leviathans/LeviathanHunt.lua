@@ -37,6 +37,9 @@ end
 local function strides(self: any): any -- one who walks on the sea floor and has the body for it
 	return Hitbox.Live[self.kind.id] and self.kind.strides or nil
 end
+local function ring(self: any): boolean -- one who lies still, goes down and comes up somewhere else, and has the body for it
+	return Hitbox.Live[self.kind.id] and self.kind.body == "ring"
+end
 local FOLLOW = { hush = false, mark = false, shadow = true, measure = true, hunt = true, slack = true }
 
 function Hunt.new(ctx: Ctx, kindId: string, ship: Ship, t: number, seed: number): Hunt
@@ -165,6 +168,13 @@ function Hunt.force(self: Hunt, stage: string)
 		self.left = self.slacks > 1 and S.slackAgain or S.slack
 	elseif stage == "carcass" then
 		self.wantDepth = -kind.ride
+	end
+	if ring(self) and under and (stage == "measure" or stage == "hunt") then
+		if stage == "hunt" then
+			self:place(ship.x + fx * 0.9 * kind.room, ship.z + fz * 0.9 * kind.room)
+			self.upAt = self.t + Config.Living.Up
+		end
+		bulge(self, 2.2) -- where her rocks break the sea
 	end
 	self.ctx.emit("stage", self, stage, self.left)
 end
@@ -453,7 +463,7 @@ local function choose(self: Hunt, ship: Ship): any
 	local d = away(self.x, self.z, ship.x, ship.z)
 	local fit, only = {}, nil
 	for _, a in self.kind.attacks do
-		local under = self.t < self.upAt and (burrows(self) or strides(self) or (Hitbox.Own :: any)[self.kind.id] and (Hitbox.Own :: any)[self.kind.id][a.id]) -- her own body can't strike before she is up again
+		local under = self.t < self.upAt and (burrows(self) or strides(self) or ring(self) or (Hitbox.Own :: any)[self.kind.id] and (Hitbox.Own :: any)[self.kind.id][a.id]) -- her own body can't strike before she is up again
 		if d >= a.near and d <= (strides(self) and strides(self).far or a.far) and strength(self, a.group) > 0 and not under then
 			if a.id == self.last then
 				only = a
@@ -581,7 +591,7 @@ local function land(self: Hunt)
 			self.moveAt = self.t + Config.Low
 			self.upAt = self.moveAt + Config.Living.Hole
 		end
-	elseif not strides(self) and Hitbox.Live[self.kind.id] and (Hitbox.Own :: any)[self.kind.id][a.id] then
+	elseif not strides(self) and not ring(self) and Hitbox.Live[self.kind.id] and (Hitbox.Own :: any)[self.kind.id][a.id] then
 		self.upAt = self.t + Config.Living.Back
 	end
 	self.ctx.emit("blow", self, a.id, x, z)
@@ -635,9 +645,18 @@ local function fight(self: Hunt, ship: Ship, dt: number)
 		local a, room, lead = self.t * 0.16 / self.big * 1.4, self.kind.room, 60 * self.big
 		swim(self, ship.x + cos(a) * room - sin(ship.yaw) * lead, ship.z + sin(a) * room - cos(ship.yaw) * lead, self.kind.speed, dt)
 	end
-	if self.kind.body == "ring" and away(self.x, self.z, ship.x, ship.z) > 1.8 * self.kind.room and self.t >= self.nextBlow then
+	if self.kind.body == "ring" and away(self.x, self.z, ship.x, ship.z) > (ring(self) and 1.25 or 1.8) * self.kind.room and self.t >= self.nextBlow then
+		local was, wasZ = self.x, self.z
 		self:place(ship.x - sin(ship.yaw) * self.kind.room, ship.z - cos(ship.yaw) * self.kind.room)
 		self.nextBlow = self.t + 7
+		if ring(self) and away(was, wasZ, self.x, self.z) < 1 then -- too shallow there: she stays, and waits for the ship to come back
+			self.nextBlow = self.t + 1.5
+			return
+		elseif ring(self) then -- down here, and up again there
+			self.upAt = self.t + Config.Living.Leap
+			self.nextBlow = self.upAt
+			bulge(self, 6.4)
+		end
 		self.ctx.emit("moved", self)
 		return
 	end
@@ -658,6 +677,10 @@ local function fight(self: Hunt, ship: Ship, dt: number)
 	local dx, dz, d = x - self.x, z - self.z, away(self.x, self.z, x, z)
 	if d <= 1 then
 		dx, dz, d = -sin(self.yaw), -cos(self.yaw), 1
+	end
+	if def.arm and ring(self) and (d < def.arm[1] or d > def.arm[2]) then
+		self.nextBlow = self.t + 0.5 -- her legs don't come down there
+		return
 	end
 	local sx, sz, syaw = 0, 0, 0
 	if strides(self) then

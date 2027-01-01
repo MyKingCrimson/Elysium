@@ -86,7 +86,7 @@ C.Rail = { Hold = 2.5, Reach = 45 } -- seconds to cut a share, studs from the he
 C.Net = { Asks = 4, Interest = 6000 }
 
 -- What a blow touches (LeviathanHitbox): solid shapes on the bones, then the water they throw up.
-C.Living = { Up = 9.5, Back = 18, Hole = 8, Gone = 1, Burst = 3.5, Bulge = { radius = 170, height = 16 }, Wave = { radius = 110, height = 13, speed = 85 }, Drag = { radius = 120, height = 7 } } -- seconds a living body needs to rise, and to dive, swim round and rise again after a blow; for one who lives in holes: to come up in the next one, to be gone from the last, and from the order to break out of the next; the water that lifts over him first, the wave he leaves, and how far the feelers draw a hull down
+C.Living = { Up = 9.5, Back = 18, Hole = 8, Leap = 13, Gone = 1, Burst = 3.5, Bulge = { radius = 170, height = 16 }, Wave = { radius = 110, height = 13, speed = 85 }, Drag = { radius = 120, height = 7 } } -- seconds a living body needs to rise, and to dive, swim round and rise again after a blow; for one who lives in holes: to come up in the next one (for the ring: to go down and open elsewhere), to be gone from the last, and from the order to break out of the next; the water that lifts over him first, the wave he leaves, and how far the feelers draw a hull down
 C.Contact = {
 	Beam = 24, Length = 90, -- a hull that doesn't say how big it is
 	Core = 0.85, -- of a limb's thickness: fins, hair and spines brush past, the hard middle strikes
@@ -114,7 +114,7 @@ table.insert(NEW, { path = 'ReplicatedStorage.Leviathans.LeviathanData', class =
 -- "island" is one stiff piece, "ring" never leaves its place.
 
 export type Zone = { id: string, group: string, at: number, side: number, up: number, down: number?, size: { number }, hp: number, open: string, after: string?, needs: number?, heart: boolean?, weak: { [string]: number }? }
-export type Attack = { id: string, kind: string, near: number, far: number, windup: number, rest: number, reach: number, amount: number, push: number?, hold: number?, wave: { kind: string, radius: number, height: number, speed: number?, spin: number? }?, group: string?, tell: string }
+export type Attack = { id: string, kind: string, near: number, far: number, windup: number, rest: number, reach: number, amount: number, push: number?, hold: number?, wave: { kind: string, radius: number, height: number, speed: number?, spin: number? }?, group: string?, arm: { number }?, tell: string }
 export type Kind = { id: string, name: string, title: string, region: string, length: number, body: string, girth: number, real: number?, room: number, speed: number, turn: number, depth: number, ride: number, question: string, ask: { [string]: any }, zones: { Zone }, attacks: { Attack }, gift: string, parts: { string }, bone: string, holes: { zones: { Zone }, off: number, far: number, feelers: number }? }
 
 local function pairsOf(list: { Zone }, id: string, group: string, n: number, from: number, step: number, side: number, up: number, size: { number }, hp: number, weak: any?, down: number?)
@@ -253,7 +253,7 @@ Data.Kinds = {
 		attacks = {
 			{ id = "drink", kind = "jaw", near = 0, far = 1700, windup = 6.5, rest = 8, reach = 520, amount = 320, wave = { kind = "hollow", radius = 1000, height = 70, spin = 2.2 }, tell = "She drinks. The sea turns towards her." },
 			{ id = "stones", kind = "jaw", near = 0, far = 620, windup = 2.8, rest = 6, reach = 560, amount = 220, group = "stone", splash = true, tell = "The stones bend inwards." },
-			{ id = "feeler", kind = "tail", near = 0, far = 1200, windup = 2.6, rest = 5, reach = 170, amount = 130, push = 16, hold = 0.35, group = "feeler", tell = "A leg as long as the ship reaches over the rim." },
+			{ id = "feeler", kind = "tail", near = 0, far = 1200, windup = 2.6, rest = 5, reach = 170, amount = 130, push = 16, hold = 0.35, group = "feeler", arm = { 650, 740 }, tell = "A leg as long as the ship reaches over the rim." },
 		},
 	},
 } :: { [string]: Kind }
@@ -661,6 +661,54 @@ return {
 		{ 82, 521, -557, 47, 386, -708, 47, 386, -708, 13, 226, -806, 13, 226, -806, -15, -161, -890 },
 		{ 80, 521, -555, 45, 386, -706, 45, 386, -706, 11, 226, -804, 11, 226, -804, -16, -161, -888 },
 	} } } },
+	Labbu = { from = -0.3, till = 0.4, bones = { "Stone1", "Stone2", "Stone3", "Stone4", "Stone5", "Stone6", "Stone7", "Stone8" }, radius = { 179, 156, 206, 174, 173, 177, 131, 155 }, reach = 0, frames = {
+		{ -208, -177, -466, -101, 472, -231, -493, -176, -131, -307, 345, -34, -490, -175, 141, -222, 525, 50, -143, -175, 490, -125, 367, 272, 223, -176, 459, 142, 442, 231, 450, -177, 240, 284, 343, 107, 434, -178, -268, 495, 173, -303, 208, -178, -466, 146, 394, -252 },
+		{ -208, -175, -466, -84, 455, -192, -493, -174, -131, -275, 331, -25, -490, -174, 141, -178, 506, 38, -143, -174, 490, -116, 353, 239, 223, -174, 459, 124, 426, 196, 450, -175, 240, 255, 330, 92, 434, -176, -268, 475, 179, -290, 208, -176, -466, 131, 380, -218 },
+		{ -208, -171, -466, -66, 435, -150, -493, -170, -131, -240, 317, -16, -490, -170, 141, -131, 484, 25, -143, -170, 490, -105, 338, 202, 223, -170, 459, 105, 408, 157, 450, -171, 240, 222, 315, 75, 434, -171, -268, 452, 186, -276, 208, -171, -466, 114, 364, -180 },
+		{ -208, -169, -466, -61, 431, -140, -493, -168, -131, -232, 314, -13, -490, -168, 141, -120, 479, 22, -143, -168, 490, -103, 334, 194, 223, -168, 459, 100, 404, 148, 450, -169, 240, 214, 311, 71, 434, -169, -268, 447, 189, -273, 208, -169, -466, 110, 360, -171 },
+		{ -208, -164, -466, -55, 426, -125, -493, -163, -131, -219, 311, -10, -490, -163, 141, -103, 473, 17, -143, -163, 490, -99, 331, 181, 223, -164, 459, 93, 400, 134, 450, -164, 240, 203, 308, 65, 434, -164, -268, 438, 194, -268, 208, -164, -466, 104, 356, -158 },
+		{ -208, -154, -466, -50, 427, -113, -493, -154, -131, -209, 313, -7, -490, -154, 141, -90, 473, 13, -143, -154, 490, -96, 333, 170, 223, -154, 459, 87, 401, 123, 450, -154, 240, 193, 311, 60, 434, -155, -268, 431, 203, -263, 208, -155, -466, 99, 358, -147 },
+		{ -208, -151, -466, -49, 429, -111, -493, -150, -131, -207, 316, -6, -490, -150, 141, -87, 475, 13, -143, -150, 490, -96, 335, 169, 223, -151, 459, 87, 403, 121, 450, -151, 240, 191, 313, 60, 434, -151, -268, 430, 207, -263, 208, -151, -466, 98, 361, -145 },
+		{ -208, -143, -466, -48, 436, -109, -493, -142, -131, -206, 323, -6, -490, -142, 141, -86, 482, 12, -143, -142, 490, -95, 342, 167, 223, -143, 459, 86, 410, 119, 450, -143, 240, 190, 320, 59, 434, -143, -268, 429, 215, -262, 208, -143, -466, 98, 368, -144 },
+		{ -208, -129, -466, -49, 450, -110, -493, -129, -131, -207, 337, -6, -490, -129, 141, -88, 497, 13, -143, -129, 490, -96, 357, 169, 223, -129, 459, 86, 424, 121, 450, -129, 240, 191, 335, 60, 434, -129, -268, 430, 229, -262, 208, -129, -466, 98, 382, -145 },
+		{ -208, -125, -466, -50, 456, -112, -493, -125, -131, -208, 342, -6, -490, -125, 141, -89, 502, 13, -143, -125, 490, -96, 362, 170, 223, -125, 459, 87, 430, 122, 450, -125, 240, 192, 340, 60, 434, -125, -268, 431, 233, -263, 208, -125, -466, 99, 387, -146 },
+		{ -208, -115, -466, -51, 467, -114, -493, -115, -131, -211, 353, -7, -490, -115, 141, -92, 514, 14, -143, -116, 490, -97, 373, 172, 223, -116, 459, 88, 441, 125, 450, -116, 240, 194, 351, 61, 434, -115, -268, 432, 243, -264, 208, -115, -466, 100, 399, -149 },
+		{ -208, -102, -466, -53, 484, -119, -493, -102, -131, -215, 369, -8, -490, -102, 141, -97, 531, 16, -143, -102, 490, -98, 389, 176, 223, -102, 459, 90, 457, 129, 450, -102, 240, 198, 367, 63, 434, -102, -268, 435, 256, -265, 208, -102, -466, 101, 415, -152 },
+		{ -208, -98, -466, -53, 489, -120, -493, -98, -131, -216, 374, -8, -490, -98, 141, -99, 536, 16, -143, -98, 490, -99, 394, 177, 223, -98, 459, 91, 463, 130, 450, -98, 240, 199, 372, 64, 434, -98, -268, 435, 261, -266, 208, -98, -466, 102, 420, -154 },
+		{ -208, -89, -466, -55, 499, -122, -493, -90, -131, -218, 383, -9, -490, -90, 141, -102, 546, 17, -143, -90, 490, -99, 403, 179, 223, -90, 459, 92, 472, 132, 450, -90, 240, 201, 381, 65, 434, -90, -268, 437, 269, -267, 208, -89, -466, 103, 430, -156 },
+		{ -208, -79, -466, -56, 511, -125, -493, -79, -131, -220, 396, -9, -490, -79, 141, -105, 559, 18, -143, -79, 490, -100, 416, 182, 223, -79, 459, 93, 485, 135, 450, -79, 240, 203, 394, 66, 434, -79, -268, 439, 279, -268, 208, -79, -466, 104, 442, -158 },
+		{ -208, -76, -466, -56, 515, -126, -493, -76, -131, -221, 399, -9, -490, -76, 141, -106, 562, 18, -143, -76, 490, -100, 419, 183, 223, -76, 459, 93, 488, 136, 450, -76, 240, 203, 397, 66, 434, -76, -268, 439, 282, -268, 208, -76, -466, 104, 446, -159 },
+		{ -208, -70, -466, -57, 521, -127, -493, -70, -131, -222, 406, -10, -490, -70, 141, -107, 569, 19, -143, -70, 490, -100, 426, 184, 223, -70, 459, 94, 495, 137, 450, -70, 240, 204, 404, 67, 434, -70, -268, 440, 288, -268, 208, -70, -466, 105, 452, -160 },
+		{ -208, -63, -466, -57, 529, -128, -493, -63, -131, -223, 413, -10, -490, -63, 141, -108, 577, 19, -143, -63, 490, -100, 433, 185, 223, -63, 459, 95, 503, 138, 450, -63, 240, 205, 411, 67, 434, -63, -268, 440, 295, -269, 208, -63, -466, 105, 460, -161 },
+		{ -208, -61, -466, -57, 531, -128, -493, -61, -131, -223, 415, -10, -490, -61, 141, -108, 579, 19, -143, -61, 490, -100, 435, 185, 223, -61, 459, 95, 505, 138, 450, -61, 240, 205, 413, 67, 434, -61, -268, 441, 297, -269, 208, -61, -466, 105, 462, -161 },
+		{ -208, -57, -466, -57, 535, -129, -493, -57, -131, -223, 419, -10, -490, -57, 141, -108, 582, 19, -143, -58, 490, -100, 439, 185, 223, -58, 459, 95, 508, 138, 450, -58, 240, 206, 417, 67, 434, -58, -268, 441, 300, -269, 208, -58, -466, 106, 465, -161 },
+		{ -208, -53, -466, -57, 539, -128, -493, -53, -131, -222, 423, -10, -490, -53, 141, -108, 586, 19, -143, -54, 490, -100, 443, 185, 223, -54, 459, 95, 512, 138, 450, -54, 240, 206, 420, 68, 434, -54, -268, 441, 304, -269, 208, -54, -466, 106, 469, -161 },
+		{ -208, -52, -466, -56, 540, -128, -493, -52, -131, -222, 424, -10, -490, -52, 141, -108, 587, 19, -143, -53, 490, -100, 444, 185, 223, -53, 459, 95, 513, 138, 450, -53, 240, 206, 421, 68, 434, -53, -268, 441, 305, -269, 208, -53, -466, 106, 470, -161 },
+	}, also = { -- the two legs
+	feeler = { from = -0.3, till = 0.4, bones = { "Leg15B", "Leg15C", "Leg16B", "Leg16C" }, radius = { 17, 14, 17, 14 }, reach = 1000, frames = {
+		{ 14, 117, -763, 12, 184, -832, 12, 184, -832, -20, 247, -896, -14, 119, -754, -15, 209, -787, -15, 209, -787, 14, 293, -822 },
+		{ 13, 114, -768, 11, 166, -849, 11, 166, -849, -21, 217, -923, -14, 116, -760, -13, 196, -813, -13, 196, -813, 17, 271, -864 },
+		{ 13, 109, -775, 10, 138, -866, 10, 138, -866, -22, 173, -949, -13, 111, -769, -11, 169, -845, -11, 169, -845, 21, 226, -915 },
+		{ 13, 106, -777, 10, 129, -870, 10, 129, -870, -22, 159, -955, -13, 108, -771, -11, 159, -853, -11, 159, -853, 21, 209, -928 },
+		{ 13, 101, -781, 10, 113, -876, 10, 113, -876, -22, 134, -963, -13, 103, -777, -10, 138, -866, -10, 138, -866, 22, 177, -947 },
+		{ 13, 93, -786, 10, 92, -882, 10, 92, -882, -21, 103, -971, -13, 95, -784, -10, 110, -878, -10, 110, -878, 22, 133, -965 },
+		{ 13, 90, -788, 10, 85, -884, 10, 85, -884, -21, 94, -973, -13, 91, -786, -10, 101, -881, -10, 101, -881, 22, 120, -969 },
+		{ 13, 84, -791, 10, 74, -887, 10, 74, -887, -21, 78, -976, -13, 85, -790, -10, 85, -886, -10, 85, -886, 22, 98, -974 },
+		{ 13, 75, -795, 10, 58, -890, 10, 58, -890, -21, 58, -980, -13, 75, -795, -10, 65, -890, -10, 65, -890, 21, 70, -980 },
+		{ 13, 72, -797, 10, 53, -891, 10, 53, -891, -21, 52, -981, -13, 72, -796, -10, 59, -891, -10, 59, -891, 21, 62, -981 },
+		{ 13, 65, -799, 10, 45, -893, 10, 45, -893, -21, 41, -983, -13, 66, -799, -10, 48, -894, -10, 48, -894, 21, 48, -983 },
+		{ 13, 57, -803, 10, 33, -896, 10, 33, -896, -21, 28, -985, -13, 57, -803, -11, 35, -896, -11, 35, -896, 21, 31, -986 },
+		{ 13, 54, -804, 10, 29, -897, 10, 29, -897, -21, 24, -986, -13, 54, -804, -11, 31, -897, -11, 31, -897, 21, 26, -987 },
+		{ 13, 49, -805, 10, 23, -898, 10, 23, -898, -21, 16, -988, -13, 49, -806, -11, 24, -898, -11, 24, -898, 21, 17, -988 },
+		{ 13, 42, -808, 10, 15, -900, 10, 15, -900, -21, 7, -989, -13, 42, -808, -11, 15, -900, -11, 15, -900, 21, 7, -989 },
+		{ 13, 40, -808, 10, 13, -900, 10, 13, -900, -21, 4, -990, -13, 40, -808, -11, 13, -901, -11, 13, -901, 21, 4, -990 },
+		{ 13, 36, -809, 10, 9, -901, 10, 9, -901, -21, 0, -991, -13, 36, -810, -11, 8, -901, -11, 8, -901, 21, -1, -991 },
+		{ 13, 32, -811, 10, 3, -903, 10, 3, -903, -21, -6, -992, -13, 32, -811, -10, 3, -903, -10, 3, -903, 21, -7, -992 },
+		{ 13, 31, -811, 10, 2, -903, 10, 2, -903, -21, -8, -992, -13, 31, -811, -10, 2, -903, -10, 2, -903, 21, -8, -992 },
+		{ 13, 28, -812, 11, -1, -903, 11, -1, -903, -21, -11, -993, -13, 28, -812, -10, -1, -903, -10, -1, -903, 21, -11, -993 },
+		{ 13, 25, -813, 11, -4, -904, 11, -4, -904, -21, -14, -993, -13, 25, -813, -10, -4, -904, -10, -4, -904, 21, -14, -993 },
+		{ 13, 25, -813, 11, -5, -904, 11, -5, -904, -21, -15, -993, -13, 25, -813, -10, -5, -904, -10, -5, -904, 21, -15, -993 },
+	} } } },
 }
 ]=] })
 table.insert(NEW, { path = 'ReplicatedStorage.Leviathans.LeviathanHitbox', class = 'ModuleScript', source = [=[
@@ -897,6 +945,9 @@ end
 local function strides(self: any): any -- one who walks on the sea floor and has the body for it
 	return Hitbox.Live[self.kind.id] and self.kind.strides or nil
 end
+local function ring(self: any): boolean -- one who lies still, goes down and comes up somewhere else, and has the body for it
+	return Hitbox.Live[self.kind.id] and self.kind.body == "ring"
+end
 local FOLLOW = { hush = false, mark = false, shadow = true, measure = true, hunt = true, slack = true }
 
 function Hunt.new(ctx: Ctx, kindId: string, ship: Ship, t: number, seed: number): Hunt
@@ -1025,6 +1076,13 @@ function Hunt.force(self: Hunt, stage: string)
 		self.left = self.slacks > 1 and S.slackAgain or S.slack
 	elseif stage == "carcass" then
 		self.wantDepth = -kind.ride
+	end
+	if ring(self) and under and (stage == "measure" or stage == "hunt") then
+		if stage == "hunt" then
+			self:place(ship.x + fx * 0.9 * kind.room, ship.z + fz * 0.9 * kind.room)
+			self.upAt = self.t + Config.Living.Up
+		end
+		bulge(self, 2.2) -- where her rocks break the sea
 	end
 	self.ctx.emit("stage", self, stage, self.left)
 end
@@ -1313,7 +1371,7 @@ local function choose(self: Hunt, ship: Ship): any
 	local d = away(self.x, self.z, ship.x, ship.z)
 	local fit, only = {}, nil
 	for _, a in self.kind.attacks do
-		local under = self.t < self.upAt and (burrows(self) or strides(self) or (Hitbox.Own :: any)[self.kind.id] and (Hitbox.Own :: any)[self.kind.id][a.id]) -- her own body can't strike before she is up again
+		local under = self.t < self.upAt and (burrows(self) or strides(self) or ring(self) or (Hitbox.Own :: any)[self.kind.id] and (Hitbox.Own :: any)[self.kind.id][a.id]) -- her own body can't strike before she is up again
 		if d >= a.near and d <= (strides(self) and strides(self).far or a.far) and strength(self, a.group) > 0 and not under then
 			if a.id == self.last then
 				only = a
@@ -1441,7 +1499,7 @@ local function land(self: Hunt)
 			self.moveAt = self.t + Config.Low
 			self.upAt = self.moveAt + Config.Living.Hole
 		end
-	elseif not strides(self) and Hitbox.Live[self.kind.id] and (Hitbox.Own :: any)[self.kind.id][a.id] then
+	elseif not strides(self) and not ring(self) and Hitbox.Live[self.kind.id] and (Hitbox.Own :: any)[self.kind.id][a.id] then
 		self.upAt = self.t + Config.Living.Back
 	end
 	self.ctx.emit("blow", self, a.id, x, z)
@@ -1495,9 +1553,18 @@ local function fight(self: Hunt, ship: Ship, dt: number)
 		local a, room, lead = self.t * 0.16 / self.big * 1.4, self.kind.room, 60 * self.big
 		swim(self, ship.x + cos(a) * room - sin(ship.yaw) * lead, ship.z + sin(a) * room - cos(ship.yaw) * lead, self.kind.speed, dt)
 	end
-	if self.kind.body == "ring" and away(self.x, self.z, ship.x, ship.z) > 1.8 * self.kind.room and self.t >= self.nextBlow then
+	if self.kind.body == "ring" and away(self.x, self.z, ship.x, ship.z) > (ring(self) and 1.25 or 1.8) * self.kind.room and self.t >= self.nextBlow then
+		local was, wasZ = self.x, self.z
 		self:place(ship.x - sin(ship.yaw) * self.kind.room, ship.z - cos(ship.yaw) * self.kind.room)
 		self.nextBlow = self.t + 7
+		if ring(self) and away(was, wasZ, self.x, self.z) < 1 then -- too shallow there: she stays, and waits for the ship to come back
+			self.nextBlow = self.t + 1.5
+			return
+		elseif ring(self) then -- down here, and up again there
+			self.upAt = self.t + Config.Living.Leap
+			self.nextBlow = self.upAt
+			bulge(self, 6.4)
+		end
 		self.ctx.emit("moved", self)
 		return
 	end
@@ -1518,6 +1585,10 @@ local function fight(self: Hunt, ship: Ship, dt: number)
 	local dx, dz, d = x - self.x, z - self.z, away(self.x, self.z, x, z)
 	if d <= 1 then
 		dx, dz, d = -sin(self.yaw), -cos(self.yaw), 1
+	end
+	if def.arm and ring(self) and (d < def.arm[1] or d > def.arm[2]) then
+		self.nextBlow = self.t + 0.5 -- her legs don't come down there
+		return
 	end
 	local sx, sz, syaw = 0, 0, 0
 	if strides(self) then
