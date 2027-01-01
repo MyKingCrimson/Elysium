@@ -43,7 +43,7 @@ local ASIDE = CFrame.new(0, 30000, 0) -- where a piece waits that nobody can see
 
 type Bend = { bone: Bone, n: number, turn: CFrame }
 type Piece = { part: MeshPart, seat: CFrame, bends: { Bend }, track: number, detail: string, glow: boolean, tint: Highlight, share: number, want: number, most: number, new: boolean }
-type Body = { id: number, kind: string, clip: any, director: any, pieces: { Piece }, poses: { { number } }, from: { { number } }, shown: string, due: number, folder: Folder, was: Vector3?, speed: number, living: boolean, over: boolean?, throat: { part: BasePart, n: number, at: CFrame }?, water: { [string]: { part: BasePart, emitter: ParticleEmitter } }?, mist: { part: BasePart, emitter: ParticleEmitter }?, looked: number, tinted: number, struck: number? }
+type Body = { id: number, kind: string, clip: any, director: any, pieces: { Piece }, poses: { { number } }, from: { { number } }, shown: string, due: number, folder: Folder, was: Vector3?, speed: number, living: boolean, over: boolean?, throat: { part: BasePart, n: number, at: CFrame }?, water: { [string]: { part: BasePart, emitter: ParticleEmitter } }?, mist: { part: BasePart, emitter: ParticleEmitter }?, looked: number, tinted: number, struck: number?, lamps: { part: MeshPart, colour: Color3, lights: { [string]: PointLight } }? }
 
 local Body = {}
 local live: { [number]: Body } = {}
@@ -172,6 +172,18 @@ local function build(id: number, kind: string): Body?
 					tint.Parent = part
 					local face = (SHAPE.Faces :: any)[piece] == true
 					local most = glow and (face and SHAPE.Light.Eyes or SHAPE.Light.Rest) or face and SHAPE.Face or SHAPE.Most
+					if glow and living and body.director.lamps then -- a lantern lights the skin round it; how bright, her own brain says
+						for bone in body.director:lamps() do
+							local b = part:FindFirstChild(bone, true)
+							if b then
+								local l = Instance.new("PointLight")
+								l.Color, l.Range, l.Brightness, l.Shadows = colour :: Color3, 60, 0, false
+								l.Parent = b
+								body.lamps = body.lamps or { part = part, colour = colour :: Color3, lights = {} }
+								body.lamps.lights[bone] = l
+							end
+						end
+					end
 					table.insert(body.pieces, { part = part, seat = where, bends = bends, track = track, detail = detail, glow = glow, tint = tint, share = most, want = most, most = most, new = true })
 				else
 					warn("LeviathanBody: " .. mesh.Name .. " has no bone Root")
@@ -413,6 +425,17 @@ local function draw(body: Body, t: number, dt: number, eye: Vector3)
 	showOnly(body, detailAt(body, far))
 	pour(body, t, far)
 	outline(body, t, far)
+	local lamps = body.lamps
+	if lamps then
+		local most = 0
+		for bone, k in body.director:lamps() do
+			most = math.max(most, k)
+			if lamps.lights[bone] then
+				lamps.lights[bone].Brightness = 2.5 * k
+			end
+		end
+		lamps.part.Color = lamps.colour:Lerp(Color3.new(0, 0, 0), 1 - math.clamp(0.12 + 0.88 * most, 0, 1))
+	end
 	for _, p in body.pieces do
 		if p.part.Parent then
 			table.insert(parts, p.part)

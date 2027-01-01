@@ -133,7 +133,7 @@ Data.Kinds = {
 	Nuru = {
 		id = "Nuru", name = "Nuru", title = "The Drowning Lantern", region = "south", length = 1900, body = "island", girth = 900, room = 620, speed = 72, turn = 0.18, depth = 700, ride = 0,
 		-- with the living body she drifts, in any direction, and always faces the ship: the same words as for Kishar
-		strides = { zones = nuruAlive, room = 1450, far = 1750, speed = 110, haste = 250, spin = 0.3, drift = 0.14, set = 1.2, reach = 400, back = -420, long = 1000, land = { arms = { 1520, 90 }, lure = { 1440, 5 } } },
+		strides = { zones = nuruAlive, room = 1450, far = 1750, speed = 110, haste = 250, spin = 0.3, drift = 0.14, set = 1.2, reach = 400, back = -420, long = 1000, land = { arms = { 1440, 45 }, lure = { 1420, 5 } } },
 		question = "What are you following?", ask = { kind = "away", need = 12, angle = 100 }, zones = nuru, gift = "harbour", bone = "NuruHeartBone",
 		parts = { "DrownedLantern", "ShellRudder" },
 		attacks = {

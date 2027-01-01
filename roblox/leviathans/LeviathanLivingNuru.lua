@@ -5,7 +5,7 @@
 --
 -- Lengths in studs, y above the still sea; numbers in the tables below in lengths of 30 studs, in the frame of her face: ahead, left, up. The place the server tells is the middle of her.
 -- An arm has no bones, so it is not told where to be but how to bend: nine lengths, each with a rise (0 level, 90 upright, 180 back over itself) and a heading. A change of mind starts at the root and runs out to the tip, and so does the slow wave that never stops.
--- Her temper: patient and without haste, never quite still; she watches, and the lamps do the talking. Before a blow every arm stops in the same breath, and that is the warning.
+-- Her temper: patient and without haste, never quite still; she watches, and the lamps do the talking. Before a blow every arm stops in the same breath, and that is the warning: two arms and dim lamps for the grip, one lamp drawn far back for the mace, every light out and seven arms laid wide for the fall.
 
 local Tools = (require("./LeviathanLiving") :: any).Tools
 local soft, hash, wander, catmull, pull, quaternion, put, turns = Tools.soft, Tools.hash, Tools.wander, Tools.catmull, Tools.pull, Tools.quaternion, Tools.put, Tools.turns
@@ -38,15 +38,15 @@ local CFG = {
 -- rises along the arm, and headings counted from where that arm belongs (positive = towards the middle)
 type Pose = { rise: { number }, aim: { number } }
 local POSES: { [string]: Pose } = {
-	arch = { rise = { -16, -12, 8, 48, 80, 92, 110, 150, 205 }, aim = { 0, 0, 0, 0, 4, 8, 14, 20, 24 } }, -- under the water, and up out of it somewhere else
+	arch = { rise = { -16, -12, 8, 48, 84, 74, 30, -18, -58 }, aim = { 0, 0, 0, 0, 4, 8, 14, 20, 24 } }, -- under the water, and up out of it somewhere else, suckers inside the bow
 	ask = { rise = { -14, -6, 22, 62, 84, 64, 20, -24, -62 }, aim = { 0, 0, 0, 6, 12, 18, 26, 34, 40 } }, -- bent over like a question
 	feel = { rise = { -12, -6, 14, 24, 8, -6, -8, 2, 24 }, aim = { 4, 2, -6, -16, -22, -22, -12, 2, 20 } }, -- along the water, the tip searching
-	curl = { rise = { -12, 0, 34, 70, 100, 140, 196, 250, 300 }, aim = { 0, 0, 0, 0, 0, 0, 0, 0, 0 } }, -- rolled up like a fern
+	curl = { rise = { -12, 0, 38, 78, 84, 40, -14, -66, -116 }, aim = { 0, 0, 0, 0, 0, 2, 4, 6, 8 } }, -- rolled in like a fern
 	tall = { rise = { -14, -2, 34, 72, 88, 92, 96, 84, 52 }, aim = { 0, 0, -4, -8, -10, -8, 0, 10, 20 } },
-	under = { rise = { -24, -22, -12, 0, 6, 2, -4, 0, 8 }, aim = { 0, -2, -8, -14, -18, -18, -8, 6, 20 } }, -- nothing to be seen but the water moving
+	under = { rise = { -28, -26, -18, -8, -4, -4, -6, -2, 0 }, aim = { 0, -2, -8, -14, -18, -18, -8, 6, 20 } }, -- nothing to be seen but the water moving
 	slap = { rise = { 2, 8, 6, -6, -14, -12, -6, 0, 4 }, aim = { -6, -4, 0, 2, 4, 6, 6, 4, 0 } }, -- flat on the sea
 	lie = { rise = { 42, 34, 14, -6, -16, -14, -8, -2, 4 }, aim = { -6, -4, 0, 2, 4, 6, 6, 4, 0 } }, -- the sea carries them while the body goes under
-	stop = { rise = { -14, 4, 44, 78, 88, 96, 118, 158, 210 }, aim = { -6, -6, -6, -6, -4, 0, 4, 8, 10 } }, -- the warning: all of them at once, upright, tips open, still
+	spread = { rise = { 4, 12, 14, 8, 4, 6, 12, 20, 30 }, aim = { -6, -10, -12, -12, -12, -12, -12, -12, -12 } }, -- the warning of the fall: all seven laid wide and flat over the water, still
 	trail = { rise = { -38, -52, -62, -66, -60, -56, -50, -46, -40 }, aim = { 0, 0, 0, 0, 0, 0, 0, 0, 0 } }, -- hanging while she rises
 	limp = { rise = { -20, -14, 2, 6, -2, -8, -10, -8, -6 }, aim = { -16, -12, 0, 20, 30, 20, 0, -20, -30 } },
 }
@@ -55,13 +55,14 @@ local MOODS = { { "arch", 3, 3.2 }, { "ask", 2.4, 3.4 }, { "feel", 2, 3 }, { "cu
 local HOME = { -25, 48, -88, 72, -56, 116, 25 }
 -- drawn by hand, because they have to reach a place: ahead, left, up. What is left of the arm goes on bending the way it did
 type Line = { { number } }
-local GRIP: { [number]: { warn: Line, hit: Line, late: number } } = { -- the three that take the hull
-	[5] = { warn = { { 22, -20, -9 }, { 35, -30, -5 }, { 38, -31, 5 }, { 38, -27, 13 }, { 41, -20, 15 }, { 45, -13, 11 } }, hit = { { 20, -13, -4 }, { 34, -17, 6 }, { 44, -12, 15 }, { 49, -3, 16 }, { 49, 4, 7 }, { 47, 6, -5 } }, late = 0 },
-	[4] = { warn = { { 19, 14, -7 }, { 31, 21, -3 }, { 36, 23, 7 }, { 36, 21, 15 }, { 39, 17, 19 }, { 43, 11, 17 }, { 45, 8, 11 } }, hit = { { 18, 12, -4 }, { 31, 17, 5 }, { 41, 13, 14 }, { 47, 4, 15 }, { 47, -3, 6 }, { 46, -5, -5 } }, late = 0.02 },
-	[1] = { warn = { { 15, -8, -7 }, { 25, -14, -4 }, { 27, -16, 7 }, { 27, -14, 18 }, { 31, -10, 24 }, { 36, -6, 20 } }, hit = { { 20, -3, 8 }, { 32, -2, 15 }, { 41, 0, 13 }, { 45, 1, 4 }, { 45, 1, -7 } }, late = 0.04 },
+local GRIP: { [number]: { warn: Line, hit: Line, late: number } } = { -- the three that take the hull: two lean in over it, the third waits under it
+	[5] = { warn = { { 17, -19, -3 }, { 24, -29, 3 }, { 27, -32, 12 }, { 31, -29, 20 }, { 38, -22, 22 }, { 45, -15, 17 }, { 48, -12, 12 } }, hit = { { 20, -13, -4 }, { 34, -17, 6 }, { 44, -12, 15 }, { 49, -3, 16 }, { 49, 4, 7 }, { 47, 6, -5 } }, late = 0 },
+	[4] = { warn = { { 14, 18, -3 }, { 21, 27, 2 }, { 25, 30, 11 }, { 30, 28, 20 }, { 37, 22, 23 }, { 44, 15, 19 }, { 47, 11, 13 } }, hit = { { 18, 12, -4 }, { 31, 17, 5 }, { 41, 13, 14 }, { 47, 4, 15 }, { 47, -3, 6 }, { 46, -5, -5 } }, late = 0.02 },
+	[1] = { warn = { { 17, -5, -8 }, { 27, -7, -9 }, { 37, -8, -9 }, { 45, -8, -9 } }, hit = { { 20, -3, 8 }, { 32, -2, 15 }, { 41, 0, 13 }, { 45, 1, 4 }, { 45, 1, -7 } }, late = 0.04 },
 }
 local LAMPS: { [string]: { Line } } = { -- the right one, the left one: stalk and lantern
 	quay = { { { 9, -9, 20 }, { 18, -13, 24 }, { 27, -15, 21 }, { 33, -15, 14 }, { 34, -15, 6 } }, { { 9, 12, 20 }, { 18, 18, 25 }, { 28, 20, 25 }, { 37, 19, 20 }, { 41, 18, 12 }, { 41, 18, 4 } } }, -- as on a harbour wall, low over the water
+	dim = { { { 7, -8, 26 }, { 13, -13, 34 }, { 20, -15, 34 }, { 25, -15, 28 }, { 26, -15, 20 } }, { { 7, 8, 26 }, { 13, 13, 35 }, { 21, 15, 36 }, { 28, 14, 33 }, { 30, 14, 25 } } },
 	high = { { { 6, -11, 24 }, { 11, -17, 36 }, { 20, -19, 41 }, { 27, -18, 36 }, { 28, -18, 27 } }, { { 7, 12, 25 }, { 13, 20, 37 }, { 24, 23, 43 }, { 34, 21, 40 }, { 39, 19, 32 }, { 39, 19, 23 } } },
 	wide = { { { 6, -14, 21 }, { 10, -26, 28 }, { 17, -35, 27 }, { 21, -39, 19 }, { 21, -40, 10 } }, { { 7, 15, 21 }, { 12, 28, 29 }, { 20, 39, 31 }, { 27, 45, 25 }, { 29, 46, 15 } } },
 	look = { { { 12, -5, 19 }, { 23, -7, 23 }, { 32, -7, 19 }, { 37, -7, 11 }, { 37, -7, 3 } }, { { 11, 10, 20 }, { 22, 14, 24 }, { 33, 13, 21 }, { 41, 10, 14 }, { 43, 9, 5 } } }, -- held out to the deck, to see who stands there
@@ -72,7 +73,7 @@ local LAMPS: { [string]: { Line } } = { -- the right one, the left one: stalk an
 	mace = { { { 13, -6, 21 }, { 27, -5, 25 }, { 38, -3, 19 }, { 44, -1, 10 }, { 46, 0, 1 } }, { { 7, 12, 25 }, { 13, 20, 37 }, { 24, 23, 43 }, { 34, 21, 40 }, { 39, 19, 32 }, { 39, 19, 23 } } },
 }
 local LAMPMOODS = { { "quay", 3, 4.2 }, { "high", 2, 4.4 }, { "wide", 1.6, 4.6 }, { "look", 2.2, 4 } }
-local LAND = { arms = { 50.67, 3 }, lure = { 48, 0.17 } } -- where they come down: ahead, left, measured on the moving body (LeviathanData has the same in studs)
+local LAND = { arms = { 48, 1.5 }, lure = { 47.33, 0.17 } } -- where they come down: ahead, left, measured on the moving body (LeviathanData has the same in studs)
 
 ---------------------------------------------------------------------- small helpers
 
@@ -176,7 +177,7 @@ function Lantern.new(rig: any, seed: number, bare: boolean?): any
 		rig = rig, seed = seed % 997 * 4.19, bare = bare == true, calm = false, clock = 0, mode = "hidden", since = 0, asked = nil :: string?, tired = false, dead = false,
 		spot = create(0, 0, 0), look = nil :: V?, wantYaw = 0, p = create(0, 0, 0), v = create(0, 0, 0), yaw = 0, spin = 0, was = create(0, 0, 0), push = create(0, 0, 0),
 		deep = 0, deepRate = 0, pitch = 0, pitchRate = 0, roll = 0, rollRate = 0, from = CFG.Deep, nod = 0, nodRate = 0, peer = 0, peerRate = 0, breath = 0, full = 0, still = 0, beak = 0, lid = 0,
-		limb = {} :: any, blow = nil :: any, splash = create(0, 0, 0), splashAt = -100, struck = -100, wet = 0, nextBlink = 2, blinkAt = -100, eye = { 0, 0, 0, 0 }, glance = { 0, 0 }, nextGlance = 0,
+		limb = {} :: any, blow = nil :: any, splash = create(0, 0, 0), splashAt = -100, struck = -100, wet = 0, nextBlink = 2, blinkAt = -100, eye = { 0, 0, 0, 0 }, glance = { 0, 0 }, beat = 0, light = { 0.8, 0.8 }, nextGlance = 0,
 		index = {} :: { [string]: number },
 	}, Lantern)
 	for i, name in rig.names do
@@ -202,7 +203,7 @@ function Lantern.new(rig: any, seed: number, bare: boolean?): any
 		end
 		local t = rig.tips[i]
 		p[#n + 1] = create(t[1], t[2], t[3])
-		local l: any = { n = n, root = p[1], base = face(p[1]), long = {}, rest = {}, rise = {}, aim = {}, vr = {}, va = {}, node = {}, dir = {}, pose = "", t0 = -100, take = 1, late = CFG.Mind, next = 0, count = 0, home = i <= 7 and HOME[i] or 0, side = (i <= 7 and HOME[i] or i == 8 and -1 or 1) < 0 and 1 or -1, set = {} }
+		local l: any = { n = n, root = p[1], base = face(p[1]), long = {}, rest = {}, rise = {}, aim = {}, vr = {}, va = {}, node = {}, dir = {}, pose = "", t0 = -100, take = 1, late = CFG.Mind, twist = 0, twisting = 0, turnTo = 0, belly = UP, next = 0, count = 0, home = i <= 7 and HOME[i] or 0, side = (i <= 7 and HOME[i] or i == 8 and -1 or 1) < 0 and 1 or -1, set = {} }
 		for k = 1, #n do
 			local d = p[k + 1] - p[k]
 			l.long[k], l.rest[k] = magnitude(d), unit(d)
@@ -403,15 +404,16 @@ local function drift(self: any, h: number)
 	elseif self.tired then
 		deep, pitch, roll = 5 + 1.2 * sin(0.8 * t), pitch - 12, roll + 9
 	elseif b then
+		-- the whole of her goes into it: she sinks and leans away, falls after the limb that strikes, and is slow to find herself again
 		if b.id == "arms" then
-			local r, s = soft(-2.5, -1.1, e), soft(-0.45, 0.05, e)
-			deep, pitch, w = deep - 3.2 * r + 6.5 * s * (1 - soft(0.6, 2.2, e)), pitch + 10 * r - 21 * s * (1 - soft(0.7, 2.4, e)), e > -0.5 and 5 or 2
+			local r, s, c = soft(-2.5, -1.05, e), soft(-0.5, 0.06, e), soft(0.9, 3.2, e)
+			deep, pitch, w = deep + 4 * r - 1.5 * s * (1 - c), pitch + 21 * r * (1 - s) - 20 * s * (1 - c), e > -0.5 and e < 0.9 and 5 or 1.9
 		elseif b.id == "lure" then
-			local r, s = soft(-2.4, -0.9, e), soft(-0.5, 0.05, e)
-			deep, pitch, roll, w = deep - 2 * r + 4 * s * (1 - soft(0.4, 2, e)), pitch + 13 * r - 27 * s * (1 - soft(0.5, 2.2, e)), roll - 9 * r * (1 - s) + 5 * s * (1 - soft(0.5, 2, e)), e > -0.5 and 5 or 2
-		elseif b.id == "drown" then -- she draws the sea in under her, and lets herself fall into it
-			local r, s = soft(-3.4, -0.9, e), soft(-0.42, 0.1, e)
-			deep, pitch, w = deep - 6.5 * r + 15 * s * (1 - soft(0.9, 2.9, e)), pitch + 15 * r - 26 * s * (1 - soft(0.8, 2.8, e)), e > -0.45 and 6 or 1.8
+			local r, s, c = soft(-2.4, -0.95, e), soft(-0.55, 0.06, e), soft(0.8, 3.1, e)
+			deep, pitch, roll, w = deep + 3.5 * r - 2 * s * (1 - c), pitch + 19 * r * (1 - s) - 24 * s * (1 - c), roll - 17 * r * (1 - s) + 9 * s * (1 - c), e > -0.5 and e < 0.9 and 5 or 1.9
+		elseif b.id == "drown" then -- she lifts herself out of the sea, tips, and comes down on her side with all she weighs
+			local r, s, c = soft(-3.3, -0.95, e), soft(-0.78, 0.02, e), soft(1.3, 3.9, e)
+			deep, pitch, roll, w = deep - 15 * r * (1 - s) + 13 * s * (1 - c), pitch + 9 * r * (1 - s) - 24 * s * (1 - c), roll + 9 * r * (1 - s) - 52 * s * (1 - c), e > -0.8 and e < 1 and 6.5 or 2
 		end
 	end
 	self.deep, self.deepRate = pull(self.deep, self.deepRate, deep, w, self.mode == "rise" and 1 or 0.72, h, 0)
@@ -448,11 +450,11 @@ local function decide(self: any)
 				end
 				l.next = t + 1 + hash(self.seed + i)
 			elseif b and b.id == "drown" then
-				go(self, l, e < -0.62 and "stop" or e < 0.06 and "slap" or e < 1.5 and "lie" or "under", e < -0.62 and 1.9 or e < 0.06 and 0.48 or e < 1.5 and 0.7 or 2.2, e > -0.62 and e < 0.06 and 1.3 or nil, e < -0.62 and 0.08 or nil)
+				go(self, l, e < -0.62 and "spread" or e < 0.06 and "slap" or e < 1.5 and "lie" or "under", e < -0.62 and 1.9 or e < 0.06 and 0.48 or e < 1.5 and 0.7 or 2.2, e > -0.62 and e < 0.06 and 1.3 or nil, e < -0.62 and 0.08 or nil)
 				l.next = t + 1.4 + 1.2 * hash(self.seed + i * 3)
-			elseif b then -- the others hold their breath with her
+			elseif b then -- the others make room
 				if e < -0.4 then
-					go(self, l, "stop", 1.3, nil, 0.06)
+					go(self, l, "under", 1.5, nil, 0.06)
 				end
 				l.next = max(l.next, b.at + 0.8 + 1.6 * hash(self.seed + i * 5))
 			elseif t > l.next then
@@ -471,14 +473,14 @@ local function decide(self: any)
 				if i == 8 then
 					go(self, l, e < -0.85 and "swing" or e < 1.3 and "mace" or "quay", e < -0.85 and 1.1 or e < 1.3 and 0.72 or 2.6, e >= -0.85 and e < 1.3 and 1.9 or nil, e < -0.85 and 0.05 or nil)
 				else
-					go(self, l, "high", 1.6)
+					go(self, l, e < 1.6 and "sunk" or "quay", e < 1.6 and 1.5 or 3) -- the other one goes out
 				end
 				l.next = t + 3
 			elseif b and b.id == "drown" then
 				go(self, l, e < 1.1 and "sunk" or "quay", e < 1.1 and 1.7 or 3)
 				l.next = t + 3
-			elseif b then
-				go(self, l, "high", 1.8)
+			elseif b then -- held low and dim while the arms close
+				go(self, l, "dim", 1.6)
 				l.next = t + 2
 			elseif t > l.next and self.mode ~= "sink" then
 				l.count += 1
@@ -533,6 +535,27 @@ local function bend(self: any, h: number)
 			l.rise[k], l.vr[k] = pull(l.rise[k], l.vr[k], rise, stiff, damp, h, 0)
 			l.aim[k], l.va[k] = pull(l.aim[k], l.va[k], aim, stiff, damp, h, 0)
 		end
+	end
+end
+
+-- which way round an arm lies: its suckers turn to the inside of whatever bow it makes, slowly, over the first lengths
+local function wring(l: any, head: M)
+	local last, c = head, create(0, 0, 0)
+	for k = 1, 6 do
+		last = bent(last, unit(apply(last, l.rest[k])), l.dir[k])
+	end
+	for k = 3, 7 do
+		c += l.dir[k + 1] - l.dir[k]
+	end
+	local d = l.dir[6]
+	c -= d * dot(c, d)
+	local under = -apply(last, l.belly)
+	under -= d * dot(under, d)
+	local much = magnitude(c)
+	if much > 0.35 and magnitude(under) > 0.1 then
+		local a = math.atan2(dot(d, cross(under, c)), dot(under, c))
+		a = l.twist + near(l.twist, a)
+		l.turnTo = a > 1.15 * pi and a - 2 * pi or a < -1.15 * pi and a + 2 * pi or a
 	end
 end
 
@@ -591,7 +614,7 @@ local function tick(self: any, h: number)
 	if b and t >= b.at and self.struck < b.at then
 		self.splash, self.splashAt, self.struck = b.place, t, t
 	end
-	if b and t > b.at + CFG.Low then
+	if b and t > b.at + (b.id == "drown" and 4 or CFG.Low) then
 		self.blow = nil
 	end
 	if self.mode == "rise" and t - self.since > CFG.Climb + 0.6 then
@@ -613,6 +636,29 @@ local function tick(self: any, h: number)
 	bend(self, h)
 	build(self)
 	watch(self)
+	self.beat = (self.beat + 1) % 7
+	for i = 1, 7 do
+		local l = self.limb[i]
+		if i == self.beat + 1 then
+			wring(l, self.head)
+		end
+		l.twist, l.twisting = pull(l.twist, l.twisting, l.turnTo, 2.4, 1, h, 0)
+	end
+	-- the lanterns: bright at leisure, low while the arms close, one slowly fuller before it falls, none before the fall
+	for k = 1, 2 do
+		local want = (self.dead and 0.05 or self.tired and 0.3 or 0.8) + (self.bare and 0 or 0.12 * wander(self.seed + 40 + k, self.clock * 0.9))
+		if b then
+			local e = self.clock - b.at
+			if b.id == "arms" then
+				want = e < 1 and 0.28 or want
+			elseif b.id == "lure" then
+				want = k == 1 and (e < 1 and 0.25 + 0.95 * soft(-2.3, -0.9, e) or 0.5) or e < 1.6 and 0 or want
+			else
+				want = e < 2 and 0 or want
+			end
+		end
+		self.light[k] += (want - self.light[k]) * min(1, h * 2.6)
+	end
 	-- eyes, lids, beak
 	local e = b and t - b.at or -100
 	if t > self.nextBlink then
@@ -666,6 +712,11 @@ function Lantern.water(self: any): (V, number, V, number, number)
 	return self.splash, u < 2.6 and max(1 - soft(0.2, 1, u), 0.4 * (1 - soft(1.2, 2.5, u))) or 0, self.shellPos - UP * (4 * U), self.shellPos.y > 0 and self.wet > 0.05 and self.wet or 0, self.struck
 end
 
+-- how bright the right and the left lantern burn, 0 to about 1.2
+function Lantern.lamps(self: any): { [string]: number }
+	return { LampR7 = self.light[1], LampL7 = self.light[2] }
+end
+
 ---------------------------------------------------------------------- joints for the screen
 
 function Lantern.pose(self: any, out: { number })
@@ -687,12 +738,13 @@ function Lantern.pose(self: any, out: { number })
 		local o = create(lid[1] - self.headAt.x, 0, lid[3] - self.headAt.z)
 		turns(out, index["Lid" .. s], unit(cross(UP, unit(o))), -4 + 41 * max(blink, self.lid) + 3 * sin(self.clock * 0.7) * (1 - self.still))
 	end
-	for _, l in self.limb do
-		local last = g
+	for i, l in self.limb do
+		local last, shown = g, g
 		for k, n in l.n do
 			local now = bent(last, unit(apply(last, l.rest[k])), l.dir[k])
-			child(out, n, last, now)
-			last = now
+			local wrung = i <= 7 and spun(now, l.dir[k], l.twist * min(1, k / 5)) or now
+			child(out, n, shown, wrung)
+			last, shown = now, wrung
 		end
 	end
 end

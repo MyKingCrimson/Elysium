@@ -15,12 +15,20 @@ s=SC[SC_]; R=run(s['t'],s['ev'],look='return vector.create(0,0,-1450)'); import 
 sys.argv=['x','nuru','pre']; os.chdir('/tmp/g'); import film,dread,look as lk; from dread import heaven,sun; from common import ship_on
 E,A,LENS=s['cam']; lk.EYEK=.95
 heaven('#343a46','#0d0e13',(20,0),0.,amb=.36); bpy.data.objects['s'].data.energy=0; sun(16,-160,1.7,(.75,.86,1.)); sun(30,40,.9,(.7,.82,1.))
-C0=dict(lo='#343a46',hi='#07080c',glow='#4f6470',glowdir=(-.4,1,.06),top=.5,gk=.25,gp=9,gw=.35,sea=.8,fw=1.3,fog=(70,300,14,1.7),ck=.6,cs=1.4,seed=8,exp=1.5,th=.5,bloom=1.25)
+C0=dict(lo='#343a46',hi='#07080c',glow='#4f6470',glowdir=(-.4,1,.06),top=.5,gk=.25,gp=9,gw=.35,sea=.8,fw=1.3,fog=(70,300,14,1.7),ck=.6,cs=1.4,seed=8,exp=1.5,th=.5,bloom=1.1)
 g=lk.hx('#a9f2d8') if hasattr(lk,'hx') else (.66,.95,.85); L=[]
 for w in (9000,7000):
     l=bpy.data.lights.new('q','POINT'); l.energy=w; l.color=tuple(g); l.shadow_soft_size=1.; o=bpy.data.objects.new('q',l); bpy.context.collection.objects.link(o); L.append(o)
 sea=film.Sea('#04060a #0a0e14 #141b24 #26323c #9fb4b2',E,A,.5); ride=ship_on(E,.5,lambda t:(48.3,0,200),lambda t:[],60); film.SPR=(.40,.47,.50); sp=film.Spray()
+ss_=lambda a,b,x:float(np.clip((x-a)/(b-a),0,1)**2*(3-2*np.clip((x-a)/(b-a),0,1)))
+def BRIGHT(t):
+    e=t-{'arms':17.8,'warning':17.8,'lure':17.6,'drown':18.8}.get(SC_,99)
+    if SC_ in('arms','warning'): return [.8-.52*ss_(-2.8,-1.8,e)]*2
+    if SC_=='lure': return [.25+.95*ss_(-2.1,-.7,e) if e>-2.6 else .5,.8*(1-ss_(-2.6,-1.6,e))]
+    if SC_=='drown': return [.8*(1-ss_(-3.8,-2.6,e))]*2
+    return [.8,.8]
 ob=[(p,pose.show('nuru',None,1/30,only=[p])[0]) for p in Z]; im=[]
+nt=bpy.data.objects['Lamps'].data.materials[0].node_tree; e_=next(n for n in nt.nodes if n.type=='EMISSION'); v_=nt.nodes.new('ShaderNodeVectorMath'); v_.operation='MULTIPLY'; v_.inputs[1].default_value=(.42,1.,.80); nt.links.new(e_.inputs['Color'].links[0].from_socket,v_.inputs[0]); nt.links.new(v_.outputs[0],e_.inputs['Color'])      # green-blue, with the ribs still to be seen
 for i,(t,mode,D) in enumerate(R):
     if ONLY and i not in ONLY: continue
     S=[]
@@ -33,9 +41,20 @@ for i,(t,mode,D) in enumerate(R):
     b=joint(D,'Shell')
     if -12<b[2]<16 and (mode!='lights'): S.append((b[0]+2,b[1],11.,9.,8))
     for o,n in zip(L,'RL'): q=joint(D,f'Lamp{n}7'); d=q-joint(D,f'Lamp{n}6'); o.location=tuple(q+d/np.linalg.norm(d)*5.)
-    hit={'arms':17.8,'lure':17.6,'drown':18.8}.get(SC_,99); at=(48.,0.) if SC_!='drown' else (30.,0.); u=t-hit; wave=[(at[0]+(4+11*u)*math.cos(a),at[1]+(4+11*u)*math.sin(a),2.2,.09*(4+11*u)*math.exp(-u*.6)) for a in np.arange(0,2*np.pi,.26)] if 0<=u<3 else []
-    sea.set(t,wave+[(x,y,2.,.4) for x,y,*_ in S]); c=dict(C0); c['surf']=S[:10]; c['t']=t; c['rs']=1000+i
-    if 0<=u<2: n=1 if SC_=='lure' else 1.6; dd=film.Drops([(0,.22,int(14000*n),lambda q,x=at[0],y=at[1]:(x,y),3.*n,16.,5.,.11),(.05,.3,5000,lambda q,x=at[0],y=at[1]:(x,y),5.*n,6.,13.,.1)]); sp.set(*dd.at(.25+u))
+    for a in 'RL':
+        for k in range(2,7):
+            p0,p1=joint(D,f'Lamp{a}{k}'),joint(D,f'Lamp{a}{k+1}')
+            if (p0[2]<0)!=(p1[2]<0): f=p0[2]/(p0[2]-p1[2]); q=p0+(p1-p0)*f; S.insert(0,(q[0],q[1],2.6,2.6,7.))
+        p0,p1=joint(D,'Head'),joint(D,f'Lamp{a}2')
+        if p0[2]<0<p1[2]: f=p0[2]/(p0[2]-p1[2]); q=p0+(p1-p0)*f; S.insert(0,(q[0],q[1],3.2,3.,9.))
+    hit={'arms':17.8,'lure':17.6,'drown':18.8}.get(SC_,99); at=(48.,0.) if SC_!='drown' else (22.,-8.); u=t-hit; big=1.7 if SC_=='drown' else 1.; wave=[]
+    if 0<=u<3: wave=[(*at,(5+13*u)*big**.5,1.3*big*math.exp(-u*.45)),(*at,(1+13*u)*big**.5,-.9*big*math.exp(-u*.55))]
+    b=BRIGHT(t); [setattr(o.data,'energy',w*b[n]) for n,(o,w) in enumerate(zip(L,(5200,4200)))]
+    for q in bpy.data.objects['Lamps'].data.materials[0].node_tree.nodes:
+        if q.type=='EMISSION': q.inputs[1].default_value=.34*max(b)+.005
+    sea.set(t,wave+[(x,y,2.,.4) for x,y,*_ in S]); c=dict(C0); c['surf']=S[:12]+([(*at,(6+13*u)*big**.5,(6+13*u)*big**.5,2.)] if 0<=u<2 else []); c['t']=t; c['rs']=1000+i
+    if 0<=u<2.4:
+        xy=lambda q:at; dd=film.Drops([(0,.30,int(16000*big),xy,.9*big,22.*big**.4,2.6,.20),(.01,.32,int(18000*big),xy,2.4*big,17.*big**.4,3.6,.19),(.02,.25,int(16000*big),xy,4.*big,14.,5.,.15),(.05,.35,int(12000*big),xy,6.*big,6.5,13.,.13)],seed=5); sp.set(*dd.at(.12+u))
     elif SC_=='rise' and S: dd=film.Drops([(0,.5,2600,lambda q,x=x,y=y:(x,y),3.,7.5,2.6,.08) for x,y,*_ in S[:8]]); sp.set(*dd.at(.55))
     elif sp.o: bpy.data.meshes.remove(sp.o.data); sp.o=None
     ride(10.)
