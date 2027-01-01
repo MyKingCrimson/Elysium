@@ -7364,7 +7364,7 @@ type Row = { map: { number }, verts: { number }, nIds: { number }, cIds: { numbe
 -- shown = its corners stand in the meshes where they were last worked out for, dead = all of it lies under the land, stale = its colours are still those from before the grid moved
 type Slice = { ring: number, sector: number, a: number, b: number, n: number, shown: boolean, dead: boolean, stale: boolean }
 -- t0..t1 = the picture on the screen, aim = the moment the next one is worked out for, work = how many of its pieces are done, w0 = when that began
-type Ring = { a: number, b: number, period: number, t0: number, t1: number, aim: number, w0: number, work: number, turn: number, parts: { Slice }, skip: { [number]: boolean }, due: number }
+type Ring = { a: number, b: number, period: number, t0: number, t1: number, aim: number, w0: number, work: number, turn: number, parts: { Slice }, skip: { [number]: boolean }, due: number, slept: boolean }
 
 local folder: Folder?
 local surface: any
@@ -7861,7 +7861,7 @@ local function placeParts(now: number)
 end
 
 -- PACE: the sea's work is spread evenly. Sway = studs a corner may be pushed aside by the waves. A slow frame never brings more of it; the waves are then worked out less often and glide further.
-local PACE = { Most = 0.002, Least = 0.0014, Slow = 1 / 53, Fast = 1 / 58, Up = 0.6, Down = 0.04, Top = 2.4, Early = 1.2, Glide = 1.2, Rest = 4, Calm = 1.8, Sway = 10 } -- Calm: the seas under the ground move so little that they are worked out this much less often
+local PACE = { Most = 0.003, Least = 0.002, Slow = 1 / 53, Fast = 1 / 58, Up = 0.6, Down = 0.04, Top = 2.4, Early = 1.2, Glide = 1.2, Rest = 4, Calm = 1.8, Sway = 10 } -- Calm: the seas under the ground move so little that they are worked out this much less often
 local pace, frameTime = 1, 1 / 60
 local function begin(ring: Ring, now: number)
 	ring.t0, ring.t1 = now, now + ring.period * pace
@@ -8021,6 +8021,42 @@ local function recentre(now: number): boolean
 	settle()
 	placeParts(now)
 	return true
+end
+
+-- A diver sees only as far as the water lets them: DiveLook sets the attribute Diver on workspace.ClientSea to that many studs while the eye is under the open sea.
+-- The rings beyond lie still. Wake = studs under the surface at which they get up again, one a frame, so that the sea is whole when the eye comes out; Slack = studs a wave may stand lower.
+local turnabout, eased = false, nil :: number? -- while he dives the rings move in turns, every other frame, and the waves are worked out less often; eased = the pace from before
+local DIVER = { Wake = 16, Slack = 20 }
+-- How many rings are needed, from the middle; 0 when none of the sea can be seen.
+local function awake(): number
+	local reach = (folder :: Instance):GetAttribute("Diver")
+	local eye = workspace.CurrentCamera.CFrame.Position
+	local depth = surface.still - eye.Y
+	if type(reach) ~= "number" or surface.water ~= Sea or depth < DIVER.Wake then
+		return #rings
+	elseif depth - DIVER.Slack > reach then
+		return 0
+	end
+	local wide = math.sqrt(math.max(reach ^ 2 - math.max(depth - DIVER.Slack, 0) ^ 2, 0)) + math.max(math.abs(eye.X - surface.cx), math.abs(eye.Z - surface.cz)) + PACE.Sway
+	for l = 2, #rings do
+		if surface.n / 4 * surface.cell * 2 ^ (l - 1) > wide then -- where this ring begins
+			return l - 1
+		end
+	end
+	return #rings
+end
+
+-- A ring that lay still stands where the waves are now.
+local function rouse(ring: Ring, now: number)
+	surface:move(now, ring.a, ring.b)
+	vectors(from, ring.a, ring.b)
+	vectors(to, ring.a, ring.b)
+	surface:slope(ring.a, ring.b)
+	for _, part in ring.parts do
+		part.shown, part.stale = false, true
+	end
+	begin(ring, now)
+	ring.turn, ring.slept = -1, false
 end
 
 local function hidden(): boolean
@@ -8358,8 +8394,20 @@ function SeaRender.step(dt: number)
 	elseif surface.water ~= Sea and owed < REST.CalmStep * 0.9 and not catching then -- a mirror moves too little for more
 		return
 	end
+	local diving = folder:GetAttribute("Diver") ~= nil and surface.water == Sea and not catching
 	dt, owed = math.min(owed, 0.1), 0
 	lightUp()
+	local needed = #rings
+	if diving then
+		needed = awake()
+		if needed == 0 then
+			sinkFar(now, dt / LOOK.FarTurn)
+			for _, ring in rings do
+				ring.slept = true
+			end
+			return
+		end
+	end
 	gather()
 	if behind(now) then
 		return
@@ -8382,7 +8430,25 @@ function SeaRender.step(dt: number)
 	local off = math.sqrt((seat.X - surface.cx) ^ 2 + (seat.Z - surface.cz) ^ 2) + PACE.Sway
 	local level = math.abs(look.Y) < 0.6 -- looking steeply down one sees the water all round
 	local until_ = os.clock() + (if jumped then 0 elseif frameTime > PACE.Slow then PACE.Least else PACE.Most)
+	if needed < #rings then -- from below the underside is a veiled, slow thing
+		eased = eased or pace
+		pace = math.max(pace, PACE.Calm)
+		turnabout = not turnabout
+	elseif eased then
+		pace, eased = eased, nil
+	end
+	local roused = false
 	for l, ring in rings do
+		if l > needed then
+			ring.slept = true
+			continue
+		elseif ring.slept then
+			if diving and l > 2 and roused then -- one a frame, all at once when the eye is out already
+				continue
+			end
+			rouse(ring, now)
+			roused = true
+		end
 		local parts = ring.parts
 		local units = #parts * 2
 		-- how far to each side of the look this ring may be seen; the eye stands beside the grid's middle, which counts most close by
@@ -8426,7 +8492,7 @@ function SeaRender.step(dt: number)
 		local k = math.clamp((now - ring.t0) / (ring.t1 - ring.t0), 0, PACE.Glide)
 		glide[l] = k
 		ring.due -= dt
-		local due_ = ring.due <= 0
+		local due_ = ring.due <= 0 and (needed == #rings or (l % 2 == 0) == turnabout)
 		if due_ then
 			ring.due = math.max(ring.due + LOOK.Show[l], 0)
 		end
@@ -8458,16 +8524,16 @@ function SeaRender.step(dt: number)
 	if collars then
 		collars:step(now, dt, eye, surface.ships, surface.water, drawnHeight)
 	end
-	if spray then
+	if spray and needed == #rings then
 		spray:step(dt, surface, eye, now)
 	end
-	if glints then
+	if glints and needed == #rings then
 		glints:step(dt, surface, eye, now)
 	end
 	if hearts then
 		hearts:step(surface, eye, shining, now)
 	end
-	if pools and surface.water == Sea then
+	if pools and needed == #rings and surface.water == Sea then
 		pools:step(dt, surface, eye, now)
 	end
 	if surface.water == Sea then
@@ -8561,7 +8627,7 @@ local function build(level: number): boolean
 		return hit and hit.Position.Y
 	end
 	for i = 1, LOOK.Rings do
-		rings[i] = { a = surface.first[i], b = surface.first[i + 1] - 1, period = 1 / LOOK.Rate[level][i], t0 = 0, t1 = 1, aim = 2, w0 = 0, work = 0, turn = i, parts = {}, skip = {}, due = i / 60 }
+		rings[i] = { a = surface.first[i], b = surface.first[i + 1] - 1, period = 1 / LOOK.Rate[level][i], t0 = 0, t1 = 1, aim = 2, w0 = 0, work = 0, turn = i, parts = {}, skip = {}, due = i / 60, slept = false }
 	end
 	for n, part in surface.parts do
 		part.n, part.shown, part.dead, part.stale = n, false, false, false

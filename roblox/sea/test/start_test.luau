@@ -339,6 +339,32 @@ return function(mods: { [string]: (any) -> any }, theme: (any) -> any, real: any
 				render.useShips(nil)
 				render.raise(nil)
 			end)
+			attempt("it rests where a diver cannot see it and is whole when the eye comes out", function()
+				local render, Sea, Clock = env.run("SeaRender", env.home), env.shared("Sea"), env.shared("SeaClock")
+				local camera, sea = env.services.Workspace.CurrentCamera, env.services.Workspace.ClientSea
+				local x, z = camera.CFrame.Position.X, camera.CFrame.Position.Z
+				local function run(n: number, depth: number): number
+					camera.CFrame = cfNew(x, Sea.level(x, z, Clock.now()) - depth, z)
+					local before = env.sets
+					for _ = 1, n do
+						env.now += 1 / 60
+						env.frame()(1 / 60)
+					end
+					return (env.sets - before) / n
+				end
+				local free = run(60, 40)
+				sea:SetAttribute("Diver", 175)
+				run(10, 40)
+				local near, deep = run(60, 40), run(60, 260)
+				assert(near < free * 0.7 and deep == 0, `{free} batches a frame, {near} for a diver, {deep} far down`)
+				sea:SetAttribute("Diver", nil)
+				run(1, -10)
+				for i = 0, 99 do
+					local px, pz = x + (i % 10 - 5) * 18, z + (i // 10 - 5) * 18
+					local off = math.abs(render.at(px, pz) - Sea.height(px, pz, Clock.now()))
+					assert(off < 4, `off by {off} in the first frame above`)
+				end
+			end)
 			attempt("after a jump the sea catches up a little every frame", function()
 				local render, Sea, Clock = env.run("SeaRender", env.home), env.shared("Sea"), env.shared("SeaClock")
 				env.services.Workspace.CurrentCamera.CFrame = cfNew(-15800, 40, 300)
@@ -351,7 +377,7 @@ return function(mods: { [string]: (any) -> any }, theme: (any) -> any, real: any
 				until render.at(-15800, 300) or frames > 400
 				assert(frames > 1 and frames < 400, `{frames} frames`)
 				local y = render.at(-15800, 300)
-				assert(math.abs(y - Sea.height(-15800, 300, Clock.now())) < 3, "the sea is not where it should be")
+				assert(math.abs(y - Sea.height(-15800, 300, Clock.now())) < 3, `off by {math.abs((render.at(-15800, 300) :: number) - Sea.height(-15800, 300, Clock.now()))} after {frames}`)
 				print(`      {frames} frames, the longest {math.round(longest * 1e4) / 10} ms`)
 			end)
 			attempt("a jellyfish at night gets its heart, one in the air does not", function()

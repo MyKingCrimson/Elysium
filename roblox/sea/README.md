@@ -37,7 +37,7 @@ They lie 3 and 4 studs under the still water, so no hole shows at the joint. In 
 
 **Work per frame, counted offline** (one core of a cloud machine, waves and light together, 60 fps): about 0.2 ms on Lowest and 0.9 to 1.6 ms on High, clear water included, of which the light is about 0.2 ms at most. A player's machine will differ; sending the corners to the engine comes on top and is only known in Studio.
 
-**Aboard at Hearthholm's wharf** (Jan 1, the whole client step on High in the stand-in with native vectors): 5.1 ms before, 2.1 to 2.5 ms now with one ship at (-5983, 5214), 5.5 to 2.7 ms with three; values handed to the engine 14,500 to 5,800 a frame. Sailing, a jump of the grid took 25 to 37 ms and now 7 to 17. The surface itself is the same to the last digit. What did it: parts by ring and direction, only what the eye sees moves (`Look.Show`, `Look.Sectors`), the next stand of the grid is made ready ahead (`SeaSurface.ahead`, `shift`), collars read the drawn water. To be confirmed in the game.
+**Aboard at Hearthholm's wharf** (Jan 1, the whole client step on High in the stand-in with native vectors): 5.1 ms before, 2.1 to 2.5 ms now with one ship at (-5983, 5214), 5.5 to 2.7 ms with three; values handed to the engine 14,500 to 5,800 a frame. Sailing, a jump of the grid took 25 to 37 ms and now 7 to 17. The surface itself is the same to the last digit. What did it: parts by ring and direction, only what the eye sees moves (`Look.Show`, `Look.Sectors`), the next stand of the grid is made ready ahead (`SeaSurface.ahead`, `shift`), collars read the drawn water. A diver 20 studs under at the Drowned Street: 2.8 ms, with `Diver` set 0.9 to 1.5 ms, next to nothing when deeper than they can see. To be confirmed in the game.
 
 ## Triangles
 
