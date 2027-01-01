@@ -121,6 +121,8 @@ module.exports={
  E.wet_jaeger=go('one_jaeger',[-185,48,-150,14],[20,0],26,[2.899,78.8,-15826,1550],STORM);E.wet_whiteoak=go('one_whiteoak',[-150,40,-125,10],[14,0],24,[2.899,79.1,-15834,1548],STORM);E.wet_ironside=go('one_ironside',[-165,42,-140,10],[20,0],24,[2.899,79,-15833,1548],STORM);
  E.wet_bulwark={...go('one_bulwark',[-225,88,-335,46],[10,8],22,[2.506,67.3,-15330,1436],STORM,{fov:44,lead:3.4}),long:9.5};
  E.wet_deepmaw={...go('one_deepmaw',[-250,84,-345,50],[30,0],30,[2.506,87.4,-15992,949],STORM,{fov:57,lead:3.4}),long:9.5};
+ // three fitted ships as one meets them in a fight
+ E.fight_whiteoak={...E.one_whiteoak,...STORM,rough:undefined,storm:0,o:{...STORM.o,haze:[40,700]},helm:[-225,38,-70,27],at:[75,0],fov:50,ship:{...E.one_whiteoak.ship,v:22},long:5};E.fight_whiteoak.dress={...E.fight_whiteoak.dress,fit:['SilentTusk','WaveBoard','WhirlKeel'],others:[{model:'cog',at:[90,0,190],yaw:.25,roll:.05,fit:['ShoreShellPlating','BoardingBridge']},{model:'ironside',at:[-225,-33,60],yaw:-.5,roll:-.04,pitch:.03,fit:['StandingTooth','CoilKeel','BoardingBridge']}]};
  // the same from the captain's own place (ShipCamera)
  E.wet_wheel=go('see_longship',E.see_longship.helm,E.see_longship.at,24,[3.292,48.2,-15043,1821],{...STORM,az:75,el:44},{fov:70});E.wet_wheel.stick=.75;
  // the same seas from the wheel of each great hull

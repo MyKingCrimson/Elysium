@@ -387,7 +387,7 @@ class Ship:
 
     def anchor(self, a, k=1.0, sd=1, u=.9, turn=.5):
         """Catted at the bow, flukes up, its cable running in over the rail."""
-        p, R = self.at(a, u, sd, .45 * k); R = R @ rotx(turn); q = lambda y, z: p + R @ V(0, y * k, z * k)
+        self.__dict__.setdefault("catted", []).append((a, k, sd)); p, R = self.at(a, u, sd, .45 * k); R = R @ rotx(turn); q = lambda y, z: p + R @ V(0, y * k, z * k)
         self.iron.tube([q(1.1, 0), q(-1.9, 0)], .15 * k, 5, up=(1, 0, 0)); self.iron.tube([q(-1.0, -1.35), q(-1.75, -.8), q(-2.0, 0), q(-1.75, .8), q(-1.0, 1.35)], [.06 * k, .15 * k, .19 * k, .15 * k, .06 * k], 5, up=(1, 0, 0)); self.wood.box(q(.85, 0), (.34 * k, .34 * k, 2.3 * k), R)
         self.rope.tube([q(1.1, 0), p + V(-sd * .3 * k, 1.9 * k, .4 * k), p + V(-sd * 1.6 * k, 1.6 * k, 1.4 * k)], .11 * k, 5, cap=False)
 

@@ -118,10 +118,10 @@ def write(ship, out, tex, bake=True):
         ma = bpy.data.materials.new(t); ma.use_nodes = True; im = ma.node_tree.nodes.new("ShaderNodeTexImage"); im.image = bpy.data.images.load(os.path.abspath(tex[t])); ma.node_tree.links.new(im.outputs[0], ma.node_tree.nodes["Principled BSDF"].inputs["Base Color"]); mats[t] = ma; return ma
     for m in ship.meshes.values():
         if not m.f: continue
-        key, idx, pts = {}, [], []
-        for p in m.v:
+        key, idx, pts, dabs = {}, [], [], []; dab = getattr(m, "dab", ()); dab = list(dab) + [(1, 1, 1)] * (len(m.v) - len(dab))  # dab: a colour of its own for each corner
+        for p, hue in zip(m.v, dab):
             k = tuple(np.round(p, 3))
-            if k not in key: key[k] = len(pts); pts.append(k)
+            if k not in key: key[k] = len(pts); pts.append(k); dabs.append(hue)
             idx.append(key[k])
         faces, uvs = [], []
         for f, uv in zip(m.f, m.uv):
@@ -149,7 +149,7 @@ def write(ship, out, tex, bake=True):
                     salt = .62 * max(0, min(1, 1.25 - (p[1] / ship.size) / (3.4 + .7 * math.sin(p[2] * .5) + .5 * math.sin(p[2] * 1.7 + 2)))) * (.45 if m.tex == "eelskin" else 1) if m.tex != "painttar" else 0  # dried spray takes the colour out of her, most near the water
                     col.data[li].color_srgb = tuple(min(1, sh * ((q * (1 - salt) + min(1, L / t) * salt) * (1 - wet) + g * wet)) for q, g, t in zip(tint, [getattr(ship, "weed", 1) * q for q in (.40, .47, .30)], T)) + (1,); continue
                 if hasattr(m, "dusk"): sh *= m.dusk(np.array(pts[me.loops[li].vertex_index]) / ship.size)  # hollows the light does not reach
-                col.data[li].color_srgb = tuple(min(1, sh * q) for q in tint) + (1,)
+                col.data[li].color_srgb = tuple(min(1, max(0, sh * q * w)) for q, w in zip(tint, dabs[me.loops[li].vertex_index])) + (1,)
         me.materials.append(material(m.tex)); ob = bpy.data.objects.new(m.name, me); ob.matrix_world = Matrix([[*R[i], m.pivot[i]] for i in range(3)] + [[0, 0, 0, 1]]); bpy.context.collection.objects.link(ob)
         t = sum(len(f) - 2 for f in faces); info["meshes"][m.name] = t; info["total"] += t
     json.dump(info, open(f"{out}/{ship.name}.json", "w"), indent=1)
