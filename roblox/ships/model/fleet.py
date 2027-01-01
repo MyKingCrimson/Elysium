@@ -857,7 +857,7 @@ def bulwark():
             s.square("Sail%d0" % n, a, t - 8, 27 * k, 33 * k, 25 * k, 6 * k, G, opens=((.5, .85), (.7, 1))[n]); s.square("Sail%d1" % n, a, t - 38 * k, 36 * k, 37 * k, 30 * k, 7 * k, G, opens=((0, .5), (.15, .7))[n])
             N = a(t - 38 * k + 6); M.loft([ring(N + V(0, d, 0), r, 12) for d, r in ((-1.4, 4), (0, 5.4), (3.4, 6), (3.4, 5.2), (.6, 4.6))])
             for j in range(0, 12, 2): a_ = j * PI / 6; M.box(N + V(5.6 * math.cos(a_), 4.4, 5.6 * math.sin(a_)), (1.6, 2.2, 1.6), roty(-a_))
-            s.shrouds(a, D0 + h * (.40 if n else .62), z + 3, 6, 3.0, r=.22, steps=15 if n else 22)  # hers end under the captain's eye: seen along its edge a ladder is a black bar
+            s.shrouds(a, D0 + h * (.40 if n else .62), z + 3, 6, 3.0, x=20, y=28.45, r=.22, reach=1.35 / 1.55)  # feet on the wall walk, where one can get at them; hers end under the captain's eye: seen along its edge a ladder is a black bar
             for y in (D0 + 3.4, D0 + 4.4, D0 + 5.4) if not n else (): s.rope.tube([a(y) + V(4.1 * math.cos(q), 0, 4.1 * math.sin(q)) for q in np.linspace(0, 2 * PI, 12)], .4, 4, up=(0, 1, 0), cap=False)
         if n:
             with s.falling(): rig(); s.line((0, 138, 2), (0, 122, -46), .24); s.line((0, 138, 2), (0, 98, kz - 20), .24)
@@ -1012,7 +1012,7 @@ def deepmaw():
             cut = ragged(13, np.random.default_rng(70 + n), .2); g = [[(lambda v: (lambda a, b: a * (1 - u) + b * u + V(4.0 * math.sin(PI * u) * math.sin(PI * min(1, t + .1)), 0, 0))(P0[int(v)] * (1 - v % 1) + P0[min(int(v) + 1, 10)] * (v % 1), P1[int(v)] * (1 - v % 1) + P1[min(int(v) + 1, 10)] * (v % 1)))(max(0, t * 9.6 * (1 - .20 * math.sin(PI * u) - cut[j] * t ** 5))) for j, u in enumerate(np.linspace(0, 1, 13))] for t in np.linspace(.04, 1, 9)]
             m = s.cloth("SailFore%d" % n, FIN, "finskin"); m.quadgrid(g, lambda x, y_: (y_ / 12, x / 8 * .98 + .01)); side = g[4][-1] - g[4][0]
             s.sails.append(dict(name=m.name, head=(g[0][0], g[-1][0]), opens=((.1, .5), (.4, .8))[n], falls=True, tint=FIN, tex="finskin", drop=float(np.linalg.norm(side)) * .9, belly=V(7, 0, 0), grid=(9, 13), path=[q[0] for q in g], side=side / np.linalg.norm(side)))
-        s.shrouds(M, 78, -44, 6, 2.6, r=.2, steps=22); s.line(M(134), (0, 58, -117), .22); [s.line(M(134), (sd * 17, 33, 22), .22) for sd in (1, -1)]; s.line(M(80), (0, 28, -68), .2)
+        s.shrouds(M, 78, -44, 5, 2.6, r=.2, reach=1.35 / 1.3); s.line(M(134), (0, 58, -117), .22); [s.line(M(134), (sd * 17, 33, 22), .22) for sd in (1, -1)]; s.line(M(80), (0, 28, -68), .2)
         s.m("Masts", "wood_hull", 40).loft([ring(M(76) + V(0, dy, 0), r, 10) for dy, r in ((-.8, 3.2), (.2, 4.6), (3.8, 5), (3.8, 4.5), (.6, 3.8))])
         s.sheet("SailJib", [M(112) + V(0, 0, -6), M(110), (0, 42, -66), (0, 54, -108)], (7, 0, 0), FIN, tex="finskin", opens=(.3, .7), cols=12, bow=(0, -4, -5, -3))
     # aft: the hunters' hall, over it the lookout's house

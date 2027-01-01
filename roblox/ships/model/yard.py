@@ -306,20 +306,22 @@ class Ship:
         a, b = V(*a), V(*b)
         (mesh or self.rope).tube([a + (b - a) * k + V(0, -sag * 4 * k * (1 - k), 0) for k in np.linspace(0, 1, n if sag else 2)], r, 3, cap=False)
 
-    def shrouds(self, at, top, z, n=4, gap=1.7, y=None, r=.12, steps=12, spread=0, up=.6, x0=0):
+    def shrouds(self, at, top, z, n=4, gap=1.7, y=None, r=.12, steps=12, spread=0, up=.6, x0=0, x=None, reach=None):
+        # x, y: where the feet stand when it is not her side; reach: height between two ratlines instead of their number
         for sd in (1, -1):
             feet = []
             for i in range(n):
                 zz = z + i * gap
                 s = float(np.clip(zz / self.L, -1, 1))
                 yy = y if y is not None else self.rail(s)
-                p = V(x0 + sd * (self.inside(zz, min(yy, self.rail(s) - .1)) + spread), yy, zz)
+                p = V(x0 + sd * (x if x is not None else self.inside(zz, min(yy, self.rail(s) - .1)) + spread), yy, zz)
                 q = at(top) + V(sd * up, 0, .2)
                 self.line(p, q, r)
                 feet.append((p, q))
                 was, self._over = self._over, {}  # bolted to the hull: they stay when the mast goes
                 self.iron.box(p + V(0, .1, 0), (4 * r, 6 * r, 4 * r)); self._over = was
-            for k in np.linspace(.06, .92, steps):
+            h = feet[0][1][1] - feet[0][0][1]
+            for k in np.arange(reach, .95 * h, reach) / h if reach else np.linspace(.06, .92, steps):
                 a, b = [f[0] + (f[1] - f[0]) * k for f in (feet[0], feet[-1])]
                 self.line(a, b, r * .55)
 
