@@ -66,9 +66,10 @@ def curtain(ths,base,wide=6.5,seg=7):
         r=np.random.default_rng(int(ph*1e6)); beads=np.r_[r.uniform(.25,.95,3),1.0]
         for o in(0,1):
             ax=np.array([math.cos(da+o*1.57),math.sin(da+o*1.57),0]); i0=len(V)
-            for k in range(seg*2+1):
-                t=k/(seg*2); w=wide*(.55+.45*t)*(1 if k<seg*2 else .3); p=np.array([x+bow*t*t*math.cos(da),y+bow*t*t*math.sin(da),z-l*t]); g=.16+.20*t+.8*np.exp(-((t-beads)/.035)**2).max()*(.4+.6*t); c=np.array([.44,.80,.78])*g*.85; V+=[p-ax*w/2,p+ax*w/2]; C+=[c,c]
-            for k in range(seg*2): a=i0+2*k; F.append((a,a+1,a+3,a+2))
+            ts=np.unique(np.clip(np.r_[0,.5,1,beads,beads-.022,beads+.022],0,1)); m=len(ts)       # a thin string with drops on it
+            for k,t in enumerate(ts):
+                d=float(np.exp(-((t-beads)/.014)**2).max()); w=wide*(.34+.66*d*(.6+.4*t))*(1 if k<m-1 else .35); p=np.array([x+bow*t*t*math.cos(da),y+bow*t*t*math.sin(da),z-l*t]); c=np.array([.44,.80,.78])*(.13+.17*t+.85*d*(.45+.55*t))*.9; V+=[p-ax*w/2,p+ax*w/2]; C+=[c,c]
+            for k in range(m-1): a=i0+2*k; F.append((a,a+1,a+3,a+2))
     return np.array(V),np.array(F),np.array(C)+base
 
 BG=np.array([9,15,19])/255.                                       # unlit rock has the colour of the dark behind it, so a field has no edge
