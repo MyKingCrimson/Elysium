@@ -49,6 +49,9 @@ local BLADES = {
 	Greataxe = { { -2, 2.2, 0.085, 0.085, 14 }, { 2.2, 3.3, 0.95, 0.05, 4 }, wide = 0.1 },
 	Bo = { { -3.2, 3.2, 0.07, 0.07, 20 }, wide = 0.05 },
 	Dagger = { { -0.4, 0.2, 0.08, 0.08, 3 }, { 0.25, 1.42, 0.12, 0.03, 6 }, wide = 0.04 },
+	Battleaxe = { { -2, 2.2, 0.085, 0.085, 14 }, { 2.2, 3.3, 0.95, 0.05, 4 }, wide = 0.1 },
+	Qiang = { { -3, 4.7, 0.065, 0.065, 18 }, { 4.7, 5.05, 0.17, 0.17, 1 }, { 5.05, 5.75, 0.03, 0.1, 2 }, wide = 0.05 },
+	Moonglaive = { { -2.7, 4.5, 0.07, 0.07, 18 }, { 4.4, 5.6, 0.42, 0.04, 4 }, wide = 0.08 },
 }
 
 -- how many frames each part is ahead of (-) or behind (+) the blow and its follow-through: hips first, blade last

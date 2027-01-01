@@ -140,7 +140,7 @@ function Clips.signature(move, guard, wdef)
 	end
 	eat(move.lunge) eat(move.lungeFrom) eat(move.retreat) eat(move.spin) eat(move.spinFrom)
 	if wdef then
-		eat(wdef.Reach) eat(wdef.GripRoll) eat(wdef.StrikeFrom)
+		eat(wdef.Reach) eat(wdef.GripRoll) eat(wdef.StrikeFrom) eat(wdef.StrikeSide and wdef.StrikeSide[1]) eat(wdef.StrikeSide and wdef.StrikeSide[2])
 		if wdef.Edge then eat(wdef.Edge.X) eat(wdef.Edge.Z) end
 	end
 	return tostring(h)

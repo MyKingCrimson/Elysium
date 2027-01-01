@@ -560,6 +560,169 @@ do
 	}
 end
 
+--------------------------------------------------------------------- BATTLEAXE
+-- the berserker: bent low behind the axe, never upright until he strikes. One threat from below, a wait while he heaves the axe up, then three blows that each start where the last one ended
+do
+	local G = { h = { 0.95, 0.0, -1.25 }, d = { 0.55, -0.12, -0.82 }, W = { -19, -14, 0 }, R = { -7, -8, 0 }, s = 0.62, e = { 0.7, -0.6, 0.1 }, le = { 0.4, -0.7, -0.2 } }
+	local BXLOW = { h = { 0.8, -0.15, -1.4 }, d = { -0.2, -0.5, -0.84 }, W = { -28, 2, -4 }, R = { -11, 0, 0 }, s = 0.85, e = { 0.5, -0.7, 0 }, le = { 0.4, -0.7, -0.2 } } -- the frenzy is spent: he hangs over his axe and breathes
+	local LO, LE = { 0.4, -0.7, -0.2 }, { 0.4, -0.7, -0.2 }
+	W.Battleaxe = {
+		gap = 6.0, near = 4.3, feet = { R = { 0.8, 0.55 }, L = { -0.75, -0.45 } }, guard = G,
+		chain = {
+			-- from behind the right knee up into the ribs
+			{ id = "1 Gut ripper", snap = 1, travel = 13, hold = 22, active = 5, rec = 22, rest = 6, stop = 4, sway = 1.4, path = { { 0, 0, 0, 0 }, { 12, 0, -0.5, 0 }, { 35, 0, -0.5, 0 }, { 40, 0, 1.5, 0 } },
+				pause = { h = { 1.45, -0.35, -0.3 }, d = { 0.85, -0.42, 0.25 }, W = { -22, -56, -9 }, R = { -8, -32, 0 }, s = 1.0, e = { 0.8, -0.3, 0.4 }, le = { 0.2, -0.7, -0.5 } },
+				hit = { h = { 0.72, 0.1, -1.6 }, d = { -0.45, 0.1, -0.89 }, W = { -8, 10, 0 }, R = { -4, 2, 0 }, s = 0.55, e = { 0.95, 0.05, 0.3 }, le = LE },
+				follow = { h = { -0.45, 1.2, -1.35 }, d = { -0.7, 0.66, -0.25 }, W = { 3, 42, 0 }, R = { 1, 24, 0 }, s = 0.35 },
+				feet = { { "R", 35, 39, 0.7, -1.0, 0.22 }, { "L", 43, 51, -0.8, 0.45, 0.12 } } },
+			-- he rears up to his full height for the first time, the axe across behind his head
+			{ id = "2 Skull chop", snap = 1, travel = 13, hold = 26, active = 5, rec = 12, link = true, stop = 4, sway = 0.9, path = { { 0, 0, 0, 0 }, { 12, 0, -0.9, 0 }, { 39, 0, -0.9, 0 }, { 44, 0, 0.5, 0 } },
+				pause = { h = { 1.1, 2.35, -0.05 }, d = { 0.72, 0.35, 0.6 }, W = { 20, -34, 6 }, R = { 8, -20, 0 }, s = 0.0, e = { 0.95, 0.35, 0.1 }, le = { 0.8, 0.4, -0.4 } },
+				hit = { h = { 0.72, 0.6, -1.55 }, d = { -0.36, -0.25, -0.9 }, W = { -17, 8, 0 }, R = { -7, 2, 0 }, s = 0.6, e = { 0.95, 0.05, 0.3 }, le = LE },
+				follow = { h = { -0.6, 0.0, -1.45 }, d = { -0.85, -0.3, -0.42 }, W = { -25, 42, 0 }, R = { -9, 24, 0 }, s = 0.85 },
+				feet = { { "R", 2, 10, 0.85, 0.7, 0.12 }, { "R", 39, 43, 0.7, -1.0, 0.24 }, { "L", 45, 53, -0.85, 0.2, 0.12 } } },
+			-- and straight back out of it, the other edge first
+			{ id = "3 Backhand", snap = 1, travel = 11, hold = 9, active = 5, rec = 12, link = true, stop = 3, sway = -0.9, path = { { 0, 0, 0, 0 }, { 10, 0, -0.5, 0 }, { 20, 0, -0.5, 0 }, { 25, 0, 0.6, 0 } },
+				pause = { h = { -1.2, 0.7, -0.95 }, d = { -0.95, 0.15, 0.25 }, W = { -12, 62, 4 }, R = { -4, 34, 0 }, s = 0.7, e = { 0.3, -0.3, -0.8 }, le = { 0.8, -0.1, 0.2 } },
+				hit = { h = { -0.3, 0.45, -1.6 }, d = { 0.3, 0.02, -0.95 }, W = { -11, 12, 0 }, R = { -4, 0, 0 }, s = 0.6, e = LO, le = LE },
+				follow = { h = { 1.3, 0.9, -0.95 }, d = { 0.9, 0.35, 0.0 }, W = { -3, -42, 0 }, R = { -2, -24, 0 }, s = 0.45 },
+				feet = { { "L", 0, 7, -1.05, 0.1, 0.1 }, { "R", 20, 24, 0.9, -1.0, 0.16, bow = 0.4 }, { "L", 26, 33, -0.85, 0.3, 0.1 } } },
+			-- the last one with the whole back in it, and it pulls him down after it
+			{ id = "4 Into the ground", snap = 1, sharp = 1.2, travel = 13, hold = 9, active = 6, rec = 50, rest = 14, stop = 7, react = "knockdown", sway = 0.3, after = { { 26, BXLOW }, { 38, BXLOW } }, path = { { 0, 0, 0, 0 }, { 12, 0, -0.5, 0 }, { 22, 0, -0.5, 0 }, { 27, 0, 1.0, 0 } },
+				pause = { h = { 0.15, 2.5, -0.6 }, d = { 0.05, 0.9, 0.42 }, W = { 24, -6, 0 }, R = { 9, -4, 0 }, s = 0.0, e = { 0.95, 0.4, -0.1 }, le = { 0.9, 0.3, -0.3 } },
+				hit = { h = { 0.72, 0.5, -1.55 }, d = { -0.3, -0.25, -0.92 }, W = { -20, 6, 0 }, R = { -9, 0, 0 }, s = 0.7, e = { 0.95, 0.05, 0.3 }, le = LE },
+				follow = { h = { 0.7, 0.0, -1.5 }, d = { -0.28, -0.52, -0.82 }, W = { -35, 8, 0 }, R = { -14, 0, 0 }, s = 1.1 },
+				feet = { { "R", 1, 9, 0.8, 0.45, 0.1 }, { "R", 22, 26.5, 0.7, -1.2, 0.28 }, { "L", 34, 42, -0.85, 0.35, 0.1 }, { "R", 54, 63, 0.8, 0.55, 0.14 }, { "L", 62, 71, -0.75, -0.45, 0.12 } } },
+		},
+		-- the shoulder comes first, the axe trails far behind him where nobody sees it; he runs in behind the shoulder and it comes round after him
+		heavy = { { id = "Heavy Shoulder first", snap = 0.7, sharp = 1.5, travel = 17, hold = 20, active = 6, rec = 40, rest = 10, stop = 7, react = "knockdown", sway = 1.4, path = { { 0, 0, 0, 0 }, { 15, 0, -1.9, 0 }, { 32, 0, -1.9, 0 }, { 43, 0, 1.3, 0 }, { 54, 0.2, 2.2, 0 } },
+			pause = { h = { 1.5, 0.75, 0.55 }, d = { 0.9, 0.12, 0.42 }, W = { -14, -84, 0 }, R = { -6, -46, 0 }, s = 0.7, e = { 0.9, 0.0, 0.6 }, le = { 0.1, -0.5, -0.8 } },
+			hit = { h = { 0.75, 0.35, -1.55 }, d = { -0.5, 0.05, -0.86 }, W = { -12, 10, 0 }, R = { -5, 2, 0 }, s = 0.6, e = { 0.95, 0.05, 0.3 }, le = LE },
+			follow = { h = { -1.0, 0.5, -1.2 }, d = { -0.93, 0.05, -0.2 }, W = { -16, 60, 0 }, R = { -6, 34, 0 }, s = 0.75 },
+			feet = { { "R", 2, 11, 0.95, 0.75, 0.14 }, { "L", 30, 35.5, -0.8, -1.1, 0.2 }, { "R", 36.5, 41, 0.8, -1.1, 0.24, bow = 0.6 }, { "L", 47, 56, -0.85, 0.5, 0.12 }, { "R", 62, 72, 0.8, 0.55, 0.12 }, { "L", 70, 80, -0.75, -0.45, 0.12 } } } },
+		-- down on his haunches, the axe head on the ground at his left; it goes up through him, turns over at the top and comes down the same road
+		crit = { { id = "Critical Up through him", snap = 0.9, sharp = 1.6, travel = 18, hold = 21, active = 5, rec = 9, rest = 0, free = true, link = true, stop = 5, sway = -1.9, path = { { 2, 0, 0, 0 }, { 16, 0, -0.8, 0 }, { 39, 0, -0.8, 0 }, { 44, 0, 1.1, 0 } },
+			via = { { 8, { h = { -0.5, 0.7, -1.25 }, d = { -0.6, 0.2, -0.75 } } } },
+			pause = { h = { -1.05, 0.0, -1.15 }, d = { -0.9, -0.36, -0.1 }, W = { -34, 58, 8 }, R = { -12, 34, 0 }, s = 1.35, e = { 0.3, -0.5, -0.7 }, le = { 0.7, -0.4, 0.3 } },
+			hit = { h = { -0.35, 0.35, -1.55 }, d = { 0.3, 0.12, -0.94 }, W = { -8, 12, 0 }, R = { -3, 0, 0 }, s = 0.6, e = LO, le = LE },
+			follow = { h = { 0.9, 1.8, -1.0 }, d = { 0.6, 0.8, -0.1 }, W = { 8, -20, 0 }, R = { 3, -12, 0 }, s = 0.15 },
+			feet = { { "L", 2, 11, -1.15, 0.45, 0.14 }, { "R", 9, 17, 0.95, -0.35, 0.12 }, { "L", 39, 43, -0.8, -1.0, 0.2, bow = 0.5 } } },
+			{ id = "Critical Down the same road", late = 1, snap = 0.9, sharp = 1.6, travel = 12, hold = 12, active = 6, rec = 48, rest = 14, free = true, stop = 9, react = "knockdown", sway = -1.6, after = { { 26, BXLOW }, { 36, BXLOW } }, path = { { 0, 0, 0, 0 }, { 11, 0, -0.6, 0 }, { 24, 0, -0.6, 0 }, { 29.5, 0, 1.6, 0 } },
+				pause = { h = { 0.6, 2.5, -0.35 }, d = { 0.3, 0.6, 0.74 }, W = { 24, -20, 0 }, R = { 9, -12, 0 }, s = -0.02, e = { 0.95, 0.4, 0 }, le = { 0.95, 0.4, -0.2 } },
+				hit = { h = { 0.6, 0.65, -1.5 }, d = { -0.35, -0.12, -0.9 }, W = { -20, 12, 0 }, R = { -9, 0, 0 }, s = 0.7, e = { 0.95, 0.05, 0.3 }, le = LE },
+				follow = { h = { 0.6, 0.3, -1.5 }, d = { -0.35, -0.3, -0.85 }, W = { -31, 14, 0 }, R = { -14, 0, 0 }, s = 1.1 },
+				feet = { { "R", 2, 10, 0.85, 0.55, 0.14 }, { "R", 24, 28.5, 0.7, -1.2, 0.28 }, { "L", 36, 44, -0.85, 0.35, 0.1 }, { "R", 54, 64, 0.8, 0.55, 0.14 }, { "L", 62, 72, -0.75, -0.45, 0.12 } } } },
+	}
+end
+
+------------------------------------------------------------------------- QIANG
+-- the soldier's long spear, springy and never still: the point draws a ring, and out of the ring comes the thrust. Where the point has been, the butt follows
+do
+	local G = { h = { 1.0, 0.15, -0.4 }, d = { -0.14, 0.1, -1 }, W = { -3, -28, 0 }, R = { 0, -28, 0 }, s = 0.45, e = { 0.6, -0.5, 0.6 }, le = { 0.4, -0.8, 0 } }
+	local QILOW = { h = { 1.15, -0.1, -0.7 }, d = { 0.3, -0.34, -0.88 }, W = { -6, -14, -2 }, R = { -1, -14, 0 }, s = 0.4, e = { 0.6, -0.6, 0.4 }, le = { 0.4, -0.8, 0 } } -- the chain is over: the tassel hangs to the ground
+	local NEAR, FAR = { 0.6, -0.6, 0.1 }, { 0.5, -0.7, 0 }
+	W.Qiang = {
+		gap = 8.2, near = 6.7, feet = { R = { 0.7, 0.95 }, L = { -0.45, -0.65 } }, guard = G,
+		chain = {
+			{ id = "1 Out of the ring", travel = 12, hold = 18, active = 3, rec = 8, link = true, blade = false, at = 0.7, sway = 0.6, path = { { 0, 0, 0, 0 }, { 11, 0, -0.5, 4 }, { 30, 0, -0.5, 4 }, { 34, 0, 0.9, 0 } },
+				via = { { 6, { h = { 1.1, 0.5, 0.0 }, d = { -0.45, 0.35, -0.85 } } } },
+				pause = { h = { 1.5, 0.3, 0.7 }, d = { 0.16, 0.42, -0.9 }, W = { 3, -46, 2 }, R = { 1, -34, 0 }, s = 0.6, e = { 0.6, -0.2, 0.9 }, le = { 0.5, -0.5, 0 } },
+				hit = { h = { 0.5, 0.5, -1.15 }, d = { -0.05, 0.06, -1 }, W = { -13, 2, 0 }, R = { -6, -12, 0 }, s = 0.6, e = NEAR, le = FAR },
+				follow = { h = { 0.45, 0.52, -1.25 }, d = { -0.05, 0.06, -1 }, W = { -14, 6, 0 }, R = { -7, -10, 0 }, s = 0.62 },
+				feet = { { "R", 1, 8, 0.75, 1.1, 0.12 }, { "L", 30, 33.5, -0.45, -1.2, 0.18 }, { "R", 35, 42, 0.75, 0.55, 0.12 } } },
+			-- the shaft turns over in his hands and the butt comes up where the point went out
+			{ id = "2 Butt from below", snap = 1, travel = 10, hold = 8, active = 3, rec = 18, rest = 4, settle = 3, butt = true, blade = false, stop = 3, sway = 0.6, mid = { { 0.8, { h = { 1.0, 0.65, -1.25 }, d = { 0.4, 0.75, 0.5 } } } }, after = { { 8, { h = { 0.9, 0.75, -1.1 }, d = { 0.4, 0.9, 0.15 }, W = { 0, 4, 0 }, s = 0.3 } } }, path = { { 0, 0, 0, 0 }, { 9, 0, 0.9, 0 }, { 18, 0, 0.9, 0 }, { 21, 0, 3.0, 0 }, { 38, 0, 0.6, 0 } },
+				pause = { h = { 0.95, 0.5, -1.05 }, d = { -0.55, 0.82, -0.1 }, W = { -2, -34, -4 }, R = { -1, -22, 0 }, s = 0.6, e = { 0.7, -0.5, 0.2 }, le = { 0.8, 0.1, -0.1 } },
+				hit = { h = { 0.75, 0.65, -1.5 }, d = { 0.24, 0.14, 0.96 }, W = { -6, 34, 0 }, R = { -3, 18, 0 }, s = 0.42, e = { 0.7, -0.7, 0 }, le = { 0.6, -0.8, 0 } },
+				follow = { h = { 0.65, 0.95, -1.4 }, d = { 0.34, 0.12, 0.93 }, W = { -3, 40, 0 }, R = { -2, 18, 0 }, s = 0.35 },
+				feet = { { "L", 1, 8, -0.75, -0.3, 0.1 }, { "R", 18, 21, 0.75, -0.9, 0.16, bow = 0.4 }, { "R", 26, 34, 0.75, 0.9, 0.14, bow = 0.5 }, { "L", 32, 39, -0.5, -0.5, 0.1 } } },
+			-- the whole long shaft goes up and back and bends coming down
+			{ id = "3 Falling shaft", snap = 0.5, sharp = 0.6, travel = 12, hold = 24, active = 4, rec = 9, link = true, stop = 4, sway = 0.7, path = { { 0, 0, 0, 0 }, { 11, 0, -0.8, 0 }, { 36, 0, -0.8, 0 }, { 40, 0, 0.4, 0 } },
+				pause = { h = { 0.85, 1.75, -0.35 }, d = { 0.3, 0.92, 0.28 }, W = { 15, -28, 4 }, R = { 6, -20, 0 }, s = 0.1, e = { 0.95, 0.1, 0.2 }, le = { 0.9, 0.3, -0.2 } },
+				hit = { h = { 0.8, 0.75, -1.2 }, d = { -0.22, 0.1, -0.97 }, W = { -14, -2, 0 }, R = { -6, -8, 0 }, s = 0.55, e = NEAR, le = FAR },
+				follow = { h = { 0.8, 0.25, -1.1 }, d = { -0.2, -0.3, -0.93 }, W = { -20, -2, 0 }, R = { -8, -8, 0 }, s = 0.75 },
+				feet = { { "R", 1, 8, 0.75, 0.85, 0.12 }, { "L", 6, 12, -0.5, -0.35, 0.1 }, { "L", 36, 39.5, -0.5, -1.2, 0.22 }, { "R", 41, 47, 0.75, 0.6, 0.1 } } },
+			-- the point has touched the ground; it leaps up from there to the throat
+			{ id = "4 The dragon lifts its head", snap = 0.7, sharp = 1.8, travel = 9, hold = 7, active = 3, rec = 45, rest = 10, at = 0.7, blade = false, stop = 6, react = "stagger", shove = { 1.6, 0 }, sway = 0.5, after = { { 24, QILOW }, { 36, QILOW } }, path = { { 0, 0, 0, 0 }, { 8, 0, -1.4, 0 }, { 16, 0, -1.4, 0 }, { 19, 0, 0.9, 0 } },
+				pause = { h = { 1.35, 0.35, 0.6 }, d = { -0.1, -0.34, -0.94 }, W = { -6, -48, 0 }, R = { -1, -34, 0 }, s = 0.95, e = { 0.7, 0, 0.8 }, le = { 0.4, -0.7, 0 } },
+				hit = { h = { 0.5, 0.6, -1.2 }, d = { -0.36, 0.13, -0.95 }, W = { -9, 2, 0 }, R = { -4, -12, 0 }, s = 0.5, e = NEAR, le = FAR },
+				follow = { h = { 0.5, 0.62, -1.3 }, d = { -0.36, 0.14, -0.95 }, W = { -10, 6, 0 }, R = { -5, -10, 0 }, s = 0.5 },
+				feet = { { "R", 0, 7, 0.9, 1.2, 0.1 }, { "L", 16, 19, -0.45, -1.35, 0.2 }, { "R", 24, 31, 0.75, 0.75, 0.1 }, { "L", 40, 49, -0.45, -0.65, 0.12 }, { "R", 48, 58, 0.7, 0.95, 0.12 } } },
+		},
+		-- the spear of the man who rides away: he shows his back and drags the point after him, then it comes back over the same track
+		heavy = { { id = "Heavy Back turned", snap = 0.7, sharp = 1.9, travel = 19, hold = 19, active = 4, rec = 38, rest = 10, at = 0.7, blade = false, stop = 7, react = "stagger", shove = { 2.0, 0 }, path = { { 1, 0, 0, 0 }, { 17, 0.9, -1.9, -22 }, { 38, 0.9, -1.9, -22 }, { 42.5, 0.2, 1.4, 0 } },
+			pause = { h = { 1.3, 0.2, 0.9 }, d = { -0.2, -0.2, -0.95 }, W = { -12, -80, -4 }, R = { -5, -50, 0 }, s = 0.55, e = { 0.6, -0.3, 0.9 }, le = { 0.3, -0.8, -0.2 } },
+			hit = { h = { 0.45, 0.6, -1.2 }, d = { -0.04, 0.05, -1 }, W = { -15, 6, 0 }, R = { -4, -8, 0 }, s = 0.75, e = NEAR, le = FAR },
+			follow = { h = { 0.42, 0.62, -1.3 }, d = { -0.04, 0.05, -1 }, W = { -15, 10, 0 }, R = { -4, -6, 0 }, s = 0.8 },
+			feet = { { "R", 1, 9, 0.95, 0.9, 0.14 }, { "L", 8, 17.5, -1.0, -0.4, 0.12 }, { "L", 38, 42, -0.45, -1.4, 0.26 }, { "R", 47, 56, 0.75, 0.8, 0.12 }, { "L", 62, 71, -0.45, -0.65, 0.12 }, { "R", 70, 79, 0.7, 0.95, 0.1 } } } },
+		-- the iron broom takes his feet, and the point is already waiting where he falls
+		crit = { { id = "Critical Iron broom", snap = 1, sharp = 1.6, travel = 18, hold = 20, active = 4, rec = 8, rest = 0, free = true, link = true, stop = 4, sway = -1.7, path = { { 2, 0, 0, 0 }, { 16, 0, -0.5, 0 }, { 38, 0, -0.5, 0 }, { 42, 0, 0.9, 0 } },
+			via = { { 8, { h = { 0.1, 0.5, -1.05 }, d = { -0.6, 0.35, -0.7 } } } },
+			pause = { h = { -0.45, 0.2, -1.05 }, d = { -0.93, -0.28, 0.0 }, W = { -12, 52, -8 }, R = { -5, 32, 0 }, s = 1.0, e = { 0.4, -0.5, -0.5 }, le = { 0.7, -0.5, 0.2 } },
+			hit = { h = { 0.4, 0.0, -1.35 }, d = { -0.02, -0.19, -0.98 }, W = { -16, 2, 0 }, R = { -6, 0, 0 }, s = 0.9, e = NEAR, le = FAR },
+			follow = { h = { 1.0, 0.4, -1.0 }, d = { 0.72, 0.05, -0.65 }, W = { -10, -28, 0 }, R = { -4, -18, 0 }, s = 0.7 },
+			feet = { { "L", 2, 10, -1.15, -0.1, 0.14 }, { "R", 8, 16, 0.9, 0.7, 0.12 }, { "L", 38, 41.5, -0.85, -0.95, 0.12 } } },
+			{ id = "Critical Nine suns", snap = 0.7, sharp = 2, travel = 12, hold = 12, active = 4, rec = 46, rest = 14, free = true, at = 0.7, blade = false, stop = 8, react = "knockdown", sway = 0.5, path = { { 0, 0, 0, 0 }, { 11, 0, -1.1, 0 }, { 26, 0, -1.3, 0 }, { 28, 0, 2.3, 0 } },
+				pause = { h = { 1.35, 1.75, 0.5 }, d = { -0.12, -0.22, -0.97 }, W = { 8, -46, 0 }, R = { 3, -32, 0 }, s = 0.15, e = { 0.9, 0.3, 0.5 }, le = { 0.8, 0.2, 0 } },
+				hit = { h = { 0.5, 0.8, -1.2 }, d = { -0.04, 0.06, -0.99 }, W = { -14, 4, 0 }, R = { -4, -10, 0 }, s = 0.7, e = { 0.7, -0.4, 0 }, le = { 0.6, -0.6, 0 } },
+				follow = { h = { 0.45, 0.82, -1.3 }, d = { -0.04, 0.06, -0.99 }, W = { -16, 8, 0 }, R = { -4, -8, 0 }, s = 0.78 },
+				feet = { { "L", 1, 8, -0.55, -0.35, 0.12 }, { "R", 5, 12, 0.8, 1.1, 0.12 }, { "L", 24, 28, -0.45, -1.5, 0.24 }, { "R", 34, 42, 0.75, 0.75, 0.1 }, { "L", 52, 61, -0.45, -0.65, 0.12 }, { "R", 60, 69, 0.7, 0.95, 0.12 } } } },
+	}
+end
+
+-------------------------------------------------------------------- MOONGLAIVE
+-- the dancer under the moon: wide round cuts that never stop, each one picks up the circle where the last one let it go; then it hangs in the sky, and the ring closes
+do
+	local G = { h = { 0.85, 0.75, -0.9 }, d = { -0.1, 0.9, -0.42 }, W = { 0, -24, 0 }, R = { 0, -24, 0 }, s = 0.2, e = { 0.6, -0.6, 0.3 }, le = { 0.5, -0.5, 0 } }
+	local MOLOW = { h = { 1.05, 0.15, -0.95 }, d = { 0.62, -0.38, -0.68 }, W = { -8, -20, -2 }, R = { -3, -16, 0 }, s = 0.42, e = { 0.7, -0.6, 0.3 }, le = { 0.4, -0.8, 0 } } -- the moon has set: the blade lies on the ground beside him
+	local NEAR, FAR = { 0.6, -0.6, 0.0 }, { 0.5, -0.6, -0.1 }
+	W.Moonglaive = {
+		gap = 7.0, near = 5.0, feet = { R = { 0.65, 0.8 }, L = { -0.5, -0.6 } }, guard = G,
+		chain = {
+			{ id = "1 Waxing", snap = 0.9, sharp = 0.7, travel = 13, hold = 19, active = 4, rec = 10, link = true, stop = 3, sway = 1.2, path = { { 0, 0, 0, 0 }, { 12, 0, -0.5, 0 }, { 32, 0, -0.5, 0 }, { 36, 0, 1.3, 0 } },
+				via = { { 6, { h = { 1.1, 0.9, -0.75 }, d = { 0.75, 0.45, -0.35 } } } },
+				pause = { h = { 1.25, 1.0, -0.55 }, d = { 0.5, -0.8, 0.1 }, W = { 3, -36, -4 }, R = { 1, -24, 0 }, s = 0.2, e = { 0.8, -0.2, 0.4 }, le = { 0.4, -0.5, -0.4 } },
+				hit = { h = { 0.7, 0.55, -1.3 }, d = { -0.2, 0.06, -0.97 }, W = { -7, 0, 0 }, R = { -3, 0, 0 }, s = 0.45, e = NEAR, le = FAR },
+				follow = { h = { 0.2, 1.25, -1.25 }, d = { -0.72, 0.5, -0.45 }, W = { 2, 30, 0 }, R = { 1, 16, 0 }, s = 0.2 },
+				feet = { { "R", 32, 36, 0.65, -0.95, 0.2 }, { "L", 37, 44, -0.65, 0.5, 0.12 } } },
+			{ id = "2 Quarter moon", snap = 1, travel = 11, hold = 9, active = 4, rec = 10, link = true, stop = 3, sway = -1.1, path = { { 0, 0, 0, 0 }, { 10, 0, -0.4, 0 }, { 20, 0, -0.4, 0 }, { 24, 0, 0.4, 0 } },
+				pause = { h = { -0.35, 0.95, -1.05 }, d = { -0.96, 0.12, 0.05 }, W = { -2, 48, 5 }, R = { -1, 28, 0 }, s = 0.4, e = { 0.4, -0.3, -0.5 }, le = { 0.8, -0.1, 0.2 } },
+				hit = { h = { 0.4, 0.7, -1.35 }, d = { 0, 0.03, -1 }, W = { -8, 2, 0 }, R = { -3, 0, 0 }, s = 0.45, e = NEAR, le = FAR },
+				follow = { h = { 1.05, 1.05, -0.85 }, d = { 0.88, 0.35, -0.25 }, W = { 0, -34, 0 }, R = { 0, -20, 0 }, s = 0.3 },
+				feet = { { "L", 1, 8, -0.95, 0.15, 0.1 }, { "R", 20, 23.5, 0.8, -0.95, 0.14 }, { "L", 25, 32, -0.75, 0.3, 0.1 } } },
+			{ id = "3 Waning", snap = 1.3, sharp = 0.9, travel = 11, hold = 9, active = 4, rec = 22, rest = 5, settle = 3, stop = 4, sway = 0.7, path = { { 0, 0, 0, 0 }, { 10, 0, -0.4, 0 }, { 20, 0, -0.4, 0 }, { 24, 0, 0.4, 0 } },
+				pause = { h = { 1.15, 1.95, -0.35 }, d = { 0.55, 0.78, 0.3 }, W = { 13, -38, 6 }, R = { 5, -26, 0 }, s = 0.08, e = { 0.95, 0.2, 0.2 }, le = { 0.8, 0.2, -0.3 } },
+				hit = { h = { 0.78, 0.9, -1.25 }, d = { -0.24, -0.04, -0.97 }, W = { -14, 0, 0 }, R = { -6, -2, 0 }, s = 0.5, e = NEAR, le = FAR },
+				follow = { h = { 0.45, 0.35, -1.25 }, d = { -0.6, -0.5, -0.62 }, W = { -19, 20, 0 }, R = { -7, 10, 0 }, s = 0.68 },
+				feet = { { "R", 20, 23.5, 0.7, -1.05, 0.18 }, { "R", 31, 38, 0.7, 0.75, 0.12, bow = 0.6 }, { "L", 37, 44, -0.55, -0.55, 0.1 } } },
+			-- the circle that all but closes: his back turned, the blade behind him, and then a whole stride through it
+			{ id = "4 Gibbous", snap = 1.6, sharp = 0.6, travel = 13, hold = 25, active = 4, rec = 48, rest = 12, stop = 7, react = "knockdown", sway = 1.0, after = { { 28, MOLOW }, { 38, MOLOW } }, path = { { 0, 0, 0, 0 }, { 12, 0, -1.0, 0 }, { 38, 0, -1.0, 0 }, { 42, 0, 1.0, 0 }, { 54, 0, 1.7, 0 } },
+				pause = { h = { 1.5, 1.05, 0.25 }, d = { 0.72, 0.1, 0.68 }, W = { 2, -72, 0 }, R = { 1, -44, 0 }, s = 0.45, e = { 0.9, 0, 0.5 }, le = { 0.3, -0.3, -0.6 } },
+				hit = { h = { 0.72, 0.7, -1.3 }, d = { -0.22, 0.03, -0.97 }, W = { -10, 2, 0 }, R = { -4, 0, 0 }, s = 0.55, e = NEAR, le = FAR },
+				follow = { h = { -0.3, 0.8, -1.2 }, d = { -0.95, 0.0, -0.25 }, W = { -9, 54, 0 }, R = { -4, 32, 0 }, s = 0.7 },
+				feet = { { "R", 1, 9, 0.75, 1.0, 0.12 }, { "R", 38, 42, 0.75, -1.1, 0.24, bow = 0.6 }, { "L", 44, 53, -0.8, 0.45, 0.12 }, { "R", 66, 75, 0.65, 0.8, 0.12 }, { "L", 74, 83, -0.5, -0.6, 0.12 } } },
+		},
+		-- the full moon goes up on his left, as high as he can reach, his back half turned; it falls across the whole sky and sets on the other side
+		heavy = { { id = "Heavy Full moon", late = -0.5, snap = 1.1, sharp = 2.2, travel = 17, hold = 20, active = 5, rec = 38, rest = 10, stop = 7, react = "knockdown", sway = -2.2, path = { { 0, 0, 0, 0 }, { 15, 0, -1.0, 0 }, { 37, 0, -1.0, 0 }, { 42, 0, 1.3, 0 }, { 52, 0.2, 1.9, 0 } },
+			pause = { h = { -0.5, 2.0, -0.7 }, d = { -0.7, 0.68, 0.2 }, W = { 12, 62, -8 }, R = { 4, 34, 0 }, s = 0.1, e = { 0.7, 0.3, -0.6 }, le = { 1, 0.3, 0.1 } },
+			hit = { h = { 0.3, 0.9, -1.35 }, d = { 0.0, 0.0, -1 }, W = { -14, 4, 0 }, R = { -6, 0, 0 }, s = 0.6, e = NEAR, le = FAR },
+			follow = { h = { 1.05, 0.2, -0.95 }, d = { 0.85, -0.38, -0.3 }, W = { -20, -42, 0 }, R = { -7, -26, 0 }, s = 0.8 },
+			feet = { { "L", 2, 11, -1.2, 0.2, 0.14 }, { "R", 9, 16, 0.85, -0.1, 0.12 }, { "L", 37, 41.5, -0.6, -1.15, 0.26, bow = 0.5 }, { "R", 46, 55, 0.7, 0.8, 0.1 }, { "L", 62, 72, -0.5, -0.6, 0.12 } } } },
+		-- the new moon: he kneels and the blade is gone, hidden behind his back. Out of the dark it rises, and then the whole moon falls
+		crit = { { id = "Critical New moon", late = -1.5, snap = 1, sharp = 0.9, lead = { h = 10, d = 10, W = 9 }, mid = { { 1, { h = { 1.1, 0.4, -0.9 }, d = { 0.78, -0.38, -0.4 } } } }, travel = 19, hold = 21, active = 4, rec = 9, rest = 0, free = true, link = true, stop = 5, sway = 1.7, path = { { 2, 0, 0, 0 }, { 17, 0, -0.9, 0 }, { 40, 0, -0.9, 0 }, { 44, 0, 1.75, 0 } },
+			via = { { 9, { h = { 1.3, 0.9, -0.35 }, d = { 0.85, 0.3, 0.3 } } } },
+			pause = { h = { 1.3, 0.35, -0.1 }, d = { 0.3, -0.22, 0.93 }, W = { -14, -66, 0 }, R = { -5, -42, 0 }, s = 1.35, e = { 0.8, -0.2, 0.6 }, le = { 0.2, -0.6, -0.6 } },
+			hit = { h = { 0.7, 0.6, -1.3 }, d = { -0.2, 0.14, -0.96 }, W = { -6, 2, 0 }, R = { -3, 0, 0 }, s = 0.5, e = NEAR, le = FAR },
+			follow = { h = { 0.35, 1.7, -1.1 }, d = { -0.45, 0.85, -0.2 }, W = { 6, 22, 0 }, R = { 2, 12, 0 }, s = 0.1 },
+			feet = { { "R", 2, 11, 1.0, 0.95, 0.14 }, { "L", 9, 17, -0.95, -0.55, 0.14 }, { "R", 40, 44, 0.85, -1.0, 0.22, bow = 0.6 } } },
+			{ id = "Critical The moon falls", snap = 0.9, sharp = 1.8, travel = 12, hold = 13, active = 5, rec = 46, rest = 12, free = true, stop = 8, react = "knockdown", sway = 0.3, path = { { 0, 0, 0, 0 }, { 11, 0, -0.7, 0 }, { 25, 0, -0.7, 0 }, { 30, 0, 0.6, 0 } },
+				pause = { h = { 0.5, 2.45, -0.5 }, d = { 0.12, 0.9, 0.42 }, W = { 21, -10, 0 }, R = { 8, -8, 0 }, s = -0.02, e = { 0.95, 0.4, 0 }, le = { 0.95, 0.4, -0.1 } },
+				hit = { h = { 0.8, 0.95, -1.25 }, d = { -0.26, -0.02, -0.97 }, W = { -18, -2, 0 }, R = { -8, -6, 0 }, s = 0.65, e = NEAR, le = FAR },
+				follow = { h = { 0.8, 0.25, -1.2 }, d = { -0.27, -0.42, -0.86 }, W = { -27, -2, 0 }, R = { -10, -6, 0 }, s = 0.95 },
+				feet = { { "L", 1, 8, -0.65, -0.35, 0.12 }, { "R", 5, 12, 0.7, 0.7, 0.12 }, { "R", 25, 29.5, 0.65, -1.15, 0.26 }, { "L", 37, 44, -0.7, 0.4, 0.1 }, { "R", 53, 63, 0.65, 0.8, 0.14 }, { "L", 61, 71, -0.5, -0.6, 0.12 } } } },
+	}
+end
+
 ---------------------------------------------------------------------- the scene
 -- parried: the blade is thrown back the way it came, he stumbles, stands open and has to find his guard again
 local PARRIED = {
@@ -858,6 +1021,8 @@ local function striking()
 	local g, reach = b.grip.CFrame, b.wdef.Reach
 	local from = g * V3(0, reach * (b.wdef.StrikeFrom or 0.2), 0)
 	if list[k].blade == false then from = g * V3(0, 0.5, 0) end -- a thrust wounds with everything ahead of the hand
+	local side, edge = b.wdef.StrikeSide, b.wdef.Edge
+	if side then return from + g:VectorToWorldSpace(edge) * side[1], g * V3(0, reach, 0) + g:VectorToWorldSpace(edge) * side[2], radius end
 	return from, g * V3(0, reach, 0), radius
 end
 local last

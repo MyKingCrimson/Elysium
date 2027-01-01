@@ -184,8 +184,10 @@ function K.blade(rig, pose, wdef, hand, roll)
 	local from = (wdef and wdef.StrikeFrom or 0.2) * reach
 	local up = g.UpVector
 	local edge = g:VectorToWorldSpace(wdef and wdef.Edge or Vector3.new(0, 0, -1))
+	local side = wdef and wdef.StrikeSide -- { base, tip }: how far the steel stands beside the line of the grip, in studs towards the edge (an axe head, a curved blade)
+	local out = edge * (rig.scale or 1)
 	return {
-		grip = g, base = g.Position + up * from, tip = g.Position + up * reach, axis = up, edge = edge,
+		grip = g, base = g.Position + up * from + out * (side and side[1] or 0), tip = g.Position + up * reach + out * (side and side[2] or 0), axis = up, edge = edge,
 		butt = g.Position - up * ((wdef and wdef.Butt or 0.4) * (rig.scale or 1)),
 	}
 end

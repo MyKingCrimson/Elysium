@@ -9,10 +9,10 @@ import numpy as np
 
 here = pathlib.Path(__file__).resolve().parent
 root = here.parents[1]
-SETS = {"Sword": "Liechtenauer", "Dagger": "KnifeFighting", "Katana": "Katana", "Greatsword": "Greatsword", "Spear": "InfantrySpear", "Rapier": "Rapier", "Longsword": "Longsword", "Mace": "Mace", "Sabre": "Sabre", "Greataxe": "DaneAxe", "Bo": "Bo"}
+SETS = {"Sword": "Liechtenauer", "Dagger": "KnifeFighting", "Katana": "Katana", "Greatsword": "Greatsword", "Spear": "InfantrySpear", "Rapier": "Rapier", "Longsword": "Longsword", "Mace": "Mace", "Sabre": "Sabre", "Greataxe": "DaneAxe", "Bo": "Bo", "Battleaxe": "Berserker", "Qiang": "Qiang", "Moonglaive": "Moonglaive"}
 KEYS = "R W N RS RE RW LS LE LW RH RK RA LH LK LA".split()
 PARENT = dict(W="R", N="W", RS="W", RE="RS", RW="RE", LS="W", LE="LS", LW="LE", RH="R", RK="RH", RA="RK", LH="R", LK="LH", LA="LK")
-THRUST = re.compile("thrust|stab|lunge|salute|stick|pin|slip|over the rim|from above|under the guard", re.I)
+THRUST = re.compile("thrust|stab|lunge|salute|stick|pin|slip|over the rim|from above|under the guard|out of the ring|dragon|back turned|nine suns", re.I)
 ALPHABET = "!#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]^_`abcdefghijklmnopqrstuvwxyz{|}~"
 HALF = 4200
 SETTLE = 24  # frames in which the body finds its guard again after a blow that nothing follows
