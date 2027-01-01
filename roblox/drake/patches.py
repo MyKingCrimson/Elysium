@@ -24,10 +24,8 @@ CreaturePoses.Drake = require(ReplicatedStorage:WaitForChild("DrakePoses")) :: a
 '''),
 ]
 CLIENT = [
-(r'''		if dist > VIEW.Far then continue end
-''',
-r'''		if dist > math.max(VIEW.Far, 3 * body.wide) then continue end -- [ElysiumDrake] a very large one is seen from further off
-'''),
+(r'''		if dist > VIEW.Far ''', # a very large one is seen from further off; what follows on that line differs from file to file
+r'''		if dist > math.max(VIEW.Far, 3 * body.wide) '''),
 (r'''		if body.waited < 1 / (if dist < VIEW.Near then nearHz else VIEW.FarHz) - 0.004 then continue end
 ''',
 r'''		if body.waited < 1 / (if dist < math.max(VIEW.Near, body.wide) then nearHz else VIEW.FarHz) - 0.004 then continue end -- [ElysiumDrake]

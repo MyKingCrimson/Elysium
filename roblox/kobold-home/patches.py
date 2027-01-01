@@ -3,7 +3,7 @@ Installer: python3 roblox/loot/build_install.py --set kobold-home. Run it after 
 NAME = 'KoboldHome'
 OUT = 'install_kobold_home.lua'
 NEW = [('ServerScriptService.' + n, 'ModuleScript', 'roblox/src/server/%s.lua' % n) for n in ('KoboldSmall', 'KoboldDen', 'KoboldMind', 'KoboldHome')] + \
-	[('ReplicatedStorage.' + n, 'ModuleScript', 'roblox/src/shared/%s.lua' % n) for n in ('KoboldData', 'KoboldPoses')] # these two now know the small ones
+	[('ReplicatedStorage.' + n, 'ModuleScript', 'roblox/src/shared/%s.lua' % n) for n in ('KoboldData', 'KoboldLiving', 'KoboldPoses')] # the small ones, and how all of them move
 MINDS = [
 (r'''
 return CreatureMinds

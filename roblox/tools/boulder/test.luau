@@ -283,3 +283,71 @@ function PARTS.hits()
 	print(string.format("cost: %.4f ms a beat, waking, two people near", (CLOCK() - c) / 600 * 1000))
 	SERVICE.clear()
 end
+
+-- alive:<Site>: while it stands and walks nothing is still, nothing jumps, its feet and claws stay where the clip has them
+function PARTS.alive()
+	local site = string.split(ARGS[1], ":")[2]
+	for _ = 1, 30 do frame() end
+	local kind = SITE.Places[site].kind
+	local who, k = SITE.Who[kind], find(kind)
+	local rig, info = BRIG[who].Body, INFO[who]
+	local root, mesh = k:FindFirstChild("HumanoidRootPart"), k:FindFirstChild(kind):FindFirstChild("Limbs")
+	local function look() workspace.CurrentCamera.CFrame = CFrame.lookAt(root.Position + Vector3.new(60, 40, 120), root.Position) end
+	look()
+	local sum: any = {}
+	local function run(name, seconds)
+		local was, rate, low, high, still, n, pull, worst, stood, slide, at = nil, {}, {}, {}, {}, 0, 0, "", {}, 0, 0
+		local t0, down, slid, up = T, {}, 0, 0
+		while T - t0 < seconds and mode(k) == name do
+			look() frame()
+			local base = root.CFrame * mesh:FindFirstChild("ToRoot").C0
+			local world: any = {}
+			local function of_(b)
+				if not world[b] then
+					local part = rig[b]
+					world[b] = (if part.parent then of_(part.parent) else base) * CFrame.new(part.pivot - (if part.parent then rig[part.parent].pivot else Vector3.zero)) * mesh:FindFirstChild(b).Transform
+				end
+				return world[b]
+			end
+			for b in rig do of_(b) end
+			n += 1
+			if was then
+				for b, cf in world do
+					if b == "Core" then continue end
+					local _, a = was[b].Rotation:ToObjectSpace(cf.Rotation):ToAxisAngle()
+					local v = (cf.Position - was[b].Position) * 60
+					if math.abs(a) * 60 < 0.0015 and v.Magnitude < 0.05 then still[b] = (still[b] or 0) + 1 end
+					if rate[b] and (b == "Body" or string.sub(b, -2) == "_3") then
+						local p = (v - rate[b]).Magnitude * 60
+						if p > pull then pull, worst, at = p, b, T - t0 end
+					end
+					rate[b] = v
+				end
+			end
+			if name == "idle" and T - t0 > 2.2 then
+				for leg in info.feet do
+					local tip = tipOf(k, who, leg)
+					down[leg] = down[leg] or tip
+					local off = tip - down[leg]
+					if off.Y < 0.2 then slid = math.max(slid, off.Magnitude) else up = math.max(up, off.Y) end
+				end
+			end
+			for _, side in { "ClawL", "ClawR" } do
+				if name == "idle" and T - t0 > 1 then stood[side] = stood[side] or world[side].Position slide = math.max(slide, (world[side].Position - stood[side]).Magnitude) end
+			end
+			local body = world.Body.Position
+			for _, a in { "X", "Y", "Z" } do low[a], high[a] = math.min(low[a] or 1e9, (body :: any)[a]), math.max(high[a] or -1e9, (body :: any)[a]) end
+			was = world
+		end
+		local most, which = 0, ""
+		for b, c in still do if c / n > most then most, which = c / n, b end end
+		print(string.format("%s %s %.1f s: body goes %.1f / %.1f / %.1f studs (x, y, z), its stillest part (%s) is still %.0f%% of the time, hardest pull %.0f studs/s2 (%s at %.1f s), claws drift %.1f studs, standing feet slide %.2f, a foot is lifted %.1f", who, name, T - t0, high.X - low.X, high.Y - low.Y, high.Z - low.Z, which, most * 100, pull, worst, at, slide, slid, up))
+		assert(slid < 0.6, "feet slide")
+		sum[name] = { still = most, pull = pull }
+	end
+	wake:Invoke(site)
+	while mode(k) ~= "idle" do look() frame() end
+	run("idle", 90) run("walking", 25)
+	SERVICE.clear()
+	assert(sum.walking.still < 0.25, "something stands still")
+end

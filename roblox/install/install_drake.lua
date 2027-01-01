@@ -2463,10 +2463,8 @@ CreaturePoses.ElderRest = Nest
 CreaturePoses.Drake = require(ReplicatedStorage:WaitForChild("DrakePoses")) :: any -- [ElysiumDrake]
 ]=] } } })
 table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.CreatureClient', hunks = { { [=[
-		if dist > VIEW.Far then continue end
-]=], [=[
-		if dist > math.max(VIEW.Far, 3 * body.wide) then continue end -- [ElysiumDrake] a very large one is seen from further off
-]=] }, { [=[
+		if dist > VIEW.Far ]=], [=[
+		if dist > math.max(VIEW.Far, 3 * body.wide) ]=] }, { [=[
 		if body.waited < 1 / (if dist < VIEW.Near then nearHz else VIEW.FarHz) - 0.004 then continue end
 ]=], [=[
 		if body.waited < 1 / (if dist < math.max(VIEW.Near, body.wide) then nearHz else VIEW.FarHz) - 0.004 then continue end -- [ElysiumDrake]

@@ -1,6 +1,6 @@
 --!strict
 -- Purpose: how a boulder crab looks at a moment on this client: a boulder, the crab breaking out of it, standing, on its way to the sea with every foot on the ground that is there.
--- Dependencies: BoulderData, BoulderRig, BoulderClips, BoulderFeet, BoulderWay, BoulderDust, CreatureClips, CreatureData, QualityService. CreaturePoses.Boulder<Name> are made here.
+-- Dependencies: BoulderData, BoulderRig, BoulderClips, BoulderFeet, BoulderLiving, BoulderWay, BoulderDust, CreatureClips, CreatureData, QualityService. CreaturePoses.Boulder<Name> are made here.
 -- Public: of(kind) -> { Parts, new, wait, update } as CreaturePoses describes them; wait(body, dist, ahead) -> seconds between two pictures now, or nil: none (CreatureClient asks, boulder/patches.py).
 --
 -- The model carries Mode (roam or asleep, waking, idle, walking), At, and Site, if it lies at one of BoulderSites. All else follows from the time.
@@ -9,6 +9,7 @@ local DATA = require(ReplicatedStorage:WaitForChild("BoulderData")) :: any
 local RIG = require(ReplicatedStorage:WaitForChild("BoulderRig")) :: any
 local BOOKS = require(ReplicatedStorage:WaitForChild("BoulderClips")) :: any
 local FEET = require(ReplicatedStorage:WaitForChild("BoulderFeet")) :: any
+local LIVING = require(ReplicatedStorage:WaitForChild("BoulderLiving")) :: any
 local WAY = require(ReplicatedStorage:WaitForChild("BoulderWay")) :: any
 local DUST = require(ReplicatedStorage:WaitForChild("BoulderDust")) :: any
 local CLIPS = require(ReplicatedStorage:WaitForChild("CreatureClips")) :: any
@@ -34,7 +35,7 @@ function BoulderPoses.of(kind: string): any
 	local Looks = { Parts = rig.Body }
 
 	function Looks.new(seed: number): any
-		return { pose = {}, mix = CLIPS.mix(), feet = FEET.new(rig.Body, rig.Feet, info), mode = "", idle = 0, seed = seed }
+		return { pose = {}, mix = CLIPS.mix(), feet = FEET.new(rig.Body, rig.Feet, info), living = LIVING.new(rig.Body, info, #kind * 7 + string.byte(kind, 8)), mode = "", idle = 0, seed = seed }
 	end
 
 	function Looks.wait(body: any, dist: number, ahead: number): number?
@@ -70,6 +71,8 @@ function BoulderPoses.of(kind: string): any
 			state.dust, state.mode = since, mode
 		end
 
+		local near = (own.dist or 0) < LOOK.Way -- farther off nobody sees it breathe
+		feet.live = nil
 		if mode == "asleep" then
 			if not own.still then
 				own.still = {}
@@ -90,14 +93,34 @@ function BoulderPoses.of(kind: string): any
 			local u = math.clamp(since / LOOK.Upright, 0, 1)
 			u = u * u * (3 - 2 * u)
 			origin = origin:Lerp(way:at(0), u)
-			FEET.stand(feet, pose, origin, u, ground)
+			local foot, high
+			if near then
+				feet.live = LIVING.body(state.living, since, nil, u)
+				foot, high = LIVING.foot(state.living, since)
+				state.stood = since
+				LIVING.dress(state.living, pose, since, nil, u)
+			end
+			FEET.stand(feet, pose, origin, u, ground, foot, high)
 		else
 			local gone = way:gone(since - LIFE.Set)
 			origin = way:at(gone) * CFrame.new(0, -(LOOK.Low[who] or 0) * math.clamp(since / LIFE.Set, 0, 1), 0)
 			BOOKS.of(who).body:sample("Walk", gone / (info.stride * info.turns) % 1 * frames.Walk, pose)
 			CLIPS.apply(state.mix, pose, dt)
-			if since < LIFE.Set then
-				FEET.shuffle(feet, pose, origin, way, since / LIFE.Set, ground)
+			local on = since - LIFE.Set
+			if near then -- it comes out of its standing, into its stride
+				local w = math.clamp(since / LIFE.Set, 0, 1)
+				w = w * w * (3 - 2 * w)
+				feet.live = LIVING.body(state.living, since, math.max(gone, 0), w)
+				if state.stood and w < 1 then
+					feet.live = LIVING.body(state.living, state.stood + since, nil, 1 - w) * feet.live
+					LIVING.dress(state.living, pose, state.stood + since, nil, 1 - w)
+				end
+				LIVING.dress(state.living, pose, since, math.max(gone, 0), w)
+			end
+			if on < 0 then
+				local foot, high
+				if near and state.stood then foot, high = LIVING.foot(state.living, state.stood + since) end
+				FEET.shuffle(feet, pose, origin, way, since / LIFE.Set, ground, foot, high)
 			else
 				for _, at in FEET.walk(feet, pose, origin, way, gone, ground) do
 					if gone < way.sea then raise(body, at, if who == "Young" then 0.5 else 1.1) end

@@ -1,12 +1,13 @@
 --!strict
 -- Purpose: how a kobold looks at a moment on this client: stands, walks, runs as fast as it goes, looks at whom it hunts, strikes, is struck, falls; what it does with its hands at home (tug at a sack, show what it found); its glowing crack or lamp.
--- Dependencies: KoboldData, KoboldRig, KoboldClips, CreatureClips, ObjectPool, QualityService. CreaturePoses.Kobold<Name> are made here.
+-- Dependencies: KoboldData, KoboldRig, KoboldClips, KoboldLiving, CreatureClips, ObjectPool, QualityService. CreaturePoses.Kobold<Name> are made here.
 -- Public: of(kind) -> { Parts, new, update, show, drop } as CreaturePoses describes them.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local DATA = require(ReplicatedStorage:WaitForChild("KoboldData")) :: any
 local RIG = require(ReplicatedStorage:WaitForChild("KoboldRig")) :: any
 local BOOKS = require(ReplicatedStorage:WaitForChild("KoboldClips")) :: any
 local CLIPS = require(ReplicatedStorage:WaitForChild("CreatureClips")) :: any
+local LIVING = require(ReplicatedStorage:WaitForChild("KoboldLiving")) :: any
 local POOL = require(ReplicatedStorage:WaitForChild("ObjectPool")) :: any
 local QualityService = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
 
@@ -17,7 +18,7 @@ local CFG = {
 	Go = 0.7, Stop = 0.4, -- studs a second from which on it walks, and under which it stands again
 	Trot = 1.75, Slow = 1.45, -- times its walking pace from which on it runs, and under which it walks again
 	Turning = 0.9, -- studs a second its feet go for every radian a second it turns on the spot
-	Look = { Most = 0.95, Speed = 7, Down = 0.4 }, -- radians its neck turns at most, how fast it follows, radians up or down
+	Lives = 130, -- studs up to which it moves more than its clips do (KoboldLiving)
 	Shine = { Crack = 0.9, Lamp = 1 }, -- how clearly the light shows
 	Out = { Crack = { 1.7, 2.6 } }, -- seconds into its death in which that light goes; a lamp goes on burning
 	Lamp = { Range = 11, Brightness = 1.1, Far = 70, From = 1 }, -- a small light, up to so many studs away, from this quality level on
@@ -28,7 +29,6 @@ local HOLDS: { [string]: any } = {
 	show = { Thing = "KoboldFind", Grip = 0, Wide = 0.14, Lift = 0, Lean = -0.06, Pull = 0, Ease = 2.5 },
 }
 local SIDES: { [string]: number } = { L = -1, R = 1 } -- which way its left and its right is
-local NECK = { "Neck1", "Neck2", "Head" }
 local PLAYS = { strike = "Strike", stunned = "Hit", dying = "Die" } -- the clip that belongs to a mode
 
 local lamps = POOL.new(function(): Instance
@@ -123,7 +123,7 @@ function KoboldPoses.of(kind: string): any
 	end
 
 	function Looks.new(seed: number): any
-		return { pose = {}, drawn = if size == 1 then nil else {}, mix = CLIPS.mix(), clips = BOOKS.of(who), clip = "", at = nil, step = seed * 0.37 % 1, idle = seed * 137 % 480, look = 0, nod = 0 }
+		return { pose = {}, drawn = if size == 1 then nil else {}, mix = CLIPS.mix(), clips = BOOKS.of(who), clip = "", at = nil, step = seed * 0.37 % 1, idle = seed * 137 % 480, living = LIVING.new(bones, seed), sense = { pace = 0, turn = 0, still = true, free = true } }
 	end
 
 	function Looks.update(body: any, dt: number, since: number): ({ [string]: CFrame }, CFrame, any, number?, number?)
@@ -139,7 +139,9 @@ function KoboldPoses.of(kind: string): any
 			local way = was:PointToObjectSpace(place.Position)
 			local _, about = was:ToObjectSpace(place):ToEulerAnglesYXZ()
 			local pace = math.clamp(-way.Z / dt, -14, 20) + math.abs(math.clamp(about / dt, -5, 5)) * CFG.Turning
-			own.pace += (pace - own.pace) * (1 - math.exp(-CFG.Follow * dt))
+			local ease = 1 - math.exp(-CFG.Follow * dt)
+			own.pace += (pace - own.pace) * ease
+			own.turn = (own.turn or 0) + (math.clamp(about / dt, -6, 6) - (own.turn or 0)) * ease
 		else
 			own.pace = own.pace or 0
 		end
@@ -173,27 +175,22 @@ function KoboldPoses.of(kind: string): any
 			clips.book:sample(clip, state.step * frames[clip], pose, only)
 		end
 
-		-- its neck follows whom it hunts, except while a clip has the word
-		local head = body.prey and body.prey:FindFirstChild("Head")
-		local want, bend = 0, 0
-		if head and not played then
-			local to = place:PointToObjectSpace(head.Position) - parts.Head.pivot
-			want = math.clamp(math.atan2(-to.X, -to.Z), -CFG.Look.Most, CFG.Look.Most)
-			bend = math.clamp(math.atan2(to.Y, Vector3.new(to.X, 0, to.Z).Magnitude), -CFG.Look.Down, CFG.Look.Down) * 0.6
-		end
-		local ease = 1 - math.exp(-CFG.Look.Speed * dt)
-		state.look += (want - state.look) * ease
-		state.nod += (bend - state.nod) * ease
-		if math.abs(state.look) > 0.002 or math.abs(state.nod) > 0.002 then
-			local turn = CFrame.Angles(0, state.look / #NECK, 0) * CFrame.Angles(state.nod / #NECK, 0, 0)
-			for _, name in NECK do
-				local cf = pose[name]
-				if cf then pose[name] = turn * cf.Rotation + cf.Position end
-			end
-		end
-
 		CLIPS.apply(state.mix, pose, dt)
 		own.since = since
+
+		-- it lives on over the clip, and looks at whom it hunts
+		if (own.dist or 0) < CFG.Lives then
+			local head = body.prey and body.prey:FindFirstChild("Head")
+			local sense = state.sense
+			sense.yaw, sense.nod = nil, nil
+			if head then
+				local to = place:PointToObjectSpace(head.Position) - parts.Head.pivot
+				sense.yaw = math.atan2(-to.X, -to.Z)
+				sense.nod = math.atan2(to.Y, Vector3.new(to.X, 0, to.Z).Magnitude) * 0.6
+			end
+			sense.pace, sense.turn, sense.still, sense.free = own.pace, own.turn or 0, clip == "Idle", not played
+			if not dying then LIVING.step(state.living, dt, sense) LIVING.draw(state.living, pose) end
+		end
 
 		-- at home: its hands are on something
 		local hold = if clip == "Idle" and not dying then HOLDS[mode] else nil
@@ -239,6 +236,7 @@ function KoboldPoses.of(kind: string): any
 
 	function Looks.show(body: any, _dt: number, _now: number, dist: number, dark: number, faded: number)
 		local own = body.own
+		own.dist = dist
 		local shape = body.meshes.shapes[""]
 		if shape then
 			for _, piece in shape.sets[shape.detail].pieces do

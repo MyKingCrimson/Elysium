@@ -19,7 +19,7 @@ KoboldData.Kinds = {
 		mind = "Hunter", body = "KoboldClaw",
 		health = 110, speed = 10.5, stroll = 2.8, notice = 34, giveUp = 80,
 		root = ROOT, float = FLOAT, turn = 5, wide = 6, remains = 4, hit = body(1.5, 2.4),
-		attacks = { Strike = { kind = "heavy", damage = 16, poise = 32, knockback = 10, reach = { 0, 4.8 }, rest = { 1, 2 } } },
+		attacks = { Strike = { kind = "heavy", wound = "claw", damage = 16, poise = 32, knockback = 10, reach = { 0, 4.8 }, rest = { 1, 2 } } },
 		own = { Alert = 0.9, Engage = 8, Rouse = 0.5, Dash = { 4, 12 }, Pause = { 2, 7 }, Roam = 26 },
 	},
 	KoboldHorn = {
@@ -27,7 +27,7 @@ KoboldData.Kinds = {
 		mind = "Hunter", body = "KoboldHorn",
 		health = 130, speed = 9.5, stroll = 2.56, notice = 32, giveUp = 80,
 		root = ROOT, float = FLOAT, turn = 4, wide = 6, remains = 4, hit = body(1.6, 2.2),
-		attacks = { Strike = { kind = "heavy", damage = 14, poise = 40, knockback = 22, reach = { 0, 4.9 }, rest = { 1.2, 2.4 } } },
+		attacks = { Strike = { kind = "heavy", wound = "pierce", damage = 14, poise = 40, knockback = 22, reach = { 0, 4.9 }, rest = { 1.2, 2.4 } } },
 		own = { Alert = 1.1, Engage = 8, Rouse = 0.6, Dash = { 4, 10 }, Pause = { 3, 8 }, Roam = 24 },
 	},
 	KoboldScale = {
@@ -43,7 +43,7 @@ KoboldData.Kinds = {
 		mind = "Hunter", body = "KoboldTail",
 		health = 85, speed = 12, stroll = 3.2, notice = 40, giveUp = 95,
 		root = ROOT, float = FLOAT, turn = 6, wide = 6, remains = 4, hit = body(1.5, 2),
-		attacks = { Strike = { kind = "light", damage = 11, poise = 18, reach = { 0, 4.7 }, rest = { 0.7, 1.6 } } },
+		attacks = { Strike = { kind = "light", wound = "pierce", damage = 11, poise = 18, reach = { 0, 4.7 }, rest = { 0.7, 1.6 } } },
 		own = { Alert = 0.8, Engage = 8, Rouse = 0.4, Dash = { 5, 14 }, Pause = { 1.5, 6 }, Roam = 32 },
 	},
 	KoboldElder = {
@@ -59,7 +59,7 @@ KoboldData.Kinds = {
 		mind = "Hunter", body = "KoboldYoung",
 		health = 40, speed = 8, stroll = 2.24, notice = 24, giveUp = 50,
 		root = Vector3.new(1.5, 1.4, 1.8), float = 0.4, turn = 7, wide = 4, remains = 4, hit = { radius = 1.2, below = 1, above = 2.2, back = 0 },
-		attacks = { Strike = { kind = "light", damage = 6, poise = 10, reach = { 0, 4 }, rest = { 1, 2.4 } } },
+		attacks = { Strike = { kind = "light", wound = "bite", damage = 6, poise = 10, reach = { 0, 4 }, rest = { 1, 2.4 } } },
 		own = { Alert = 0.7, Engage = 6.5, Rouse = 0.3, Dash = { 3, 10 }, Pause = { 1, 5 }, Roam = 20 },
 	},
 } :: { [string]: any }
