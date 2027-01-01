@@ -1,7 +1,7 @@
 """Which wood a spot belongs to: reads the trunks of the five woods out of a saved place and writes GrassWoodPlaces.lua.
   python3 bake_wood_places.py trunks.json rings.json     trunks = { wood: [[cell x, cell z, trunks], ...] } in cells of 64 studs,
                                                          rings = [[x, y, z], ...], both read from the map's <Name>Wood folders
-Run again when the map plants or clears a stretch of wood."""
+Run again when the map plants or clears a stretch of wood, and bake_wood_things.py after it (this one writes the file whole)."""
 import json, os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 W = json.load(open(sys.argv[1])); rings = json.load(open(sys.argv[2]))[:6]

@@ -256,7 +256,7 @@ local parts = inst("Folder", "GrassMeadowParts", ReplicatedStorage)
 for name in MESH do inst("MeshPart", name, parts) end
 -- a wood of our own far off; the real map's woods lie where the other tests ride
 inst("ModuleScript", "GrassWoodPlaces", ReplicatedStorage)
-loaders.GrassWoodPlaces = function() return { Cell = 64, Cells = { Elven = "80:-3+5;81:-3+5;82:-3+5;83:-3+5", Hollow = "90:-3+5;91:-3+5;92:-3+5;93:-3+5", Golden = "100:-3+5;101:-3+5;102:-3+5;103:-3+5" }, Rings = { { x = 5270, z = 0 } }, Yards = { { x = 7000, z = 0, r = 36 } } } end
+loaders.GrassWoodPlaces = function() return { Cell = 64, Cells = { Elven = "80:-3+5;81:-3+5;82:-3+5;83:-3+5", Hollow = "90:-3+5;91:-3+5;92:-3+5;93:-3+5", Golden = "100:-3+5;101:-3+5;102:-3+5;103:-3+5" }, Rings = { { x = 5270, z = 0 } }, Yards = { { x = 7000, z = 0, r = 36 } }, Things = { Hollow = { Both = "S5810.0,20.0,5.0,5.0,0", Before = "", After = "" } } } end
 local heads = inst("Folder", "GrassSprigs", ReplicatedStorage)
 for _, n in { "Grass1", "Tall1", "Clover1", "Carpet1", "Carpet2", "CarpetFar1", "CarpetFar2", "FlowerDaisy", "FlowerCup", "FlowerPink", "FlowerCorn", "FlowerSpike" } do inst("MeshPart", n, heads) end
 
@@ -1022,7 +1022,7 @@ if PART == "floor" then
 	local Floor, Use = require(ReplicatedStorage.GrassWoodFloor), require(ReplicatedStorage.GrassGround)
 	check(Use.Floor == Floor and Look.Floor == Floor, "the floors are on once their shapes are there")
 	check(Floor.woodAt(5130, 0) == "Elven" and Floor.woodAt(5800, 0) == "Hollow" and not Floor.woodAt(0, 0) and not Floor.woodAt(5130, 300), "each spot knows its wood")
-	local trunk, path, stone = inst("Part", "Trunk", map), inst("Part", "Walk", map), inst("Part", "MossRock2", map)
+	local trunk, path, stone = inst("Part", "Trunk", map), inst("Part", "NoGrass", map), inst("Part", "Walk", map)
 	trunk._.Size, trunk._.CFrame = v3(30, 80, 30), CFrame.new(5250, 40, 20)
 	path._.Size, path._.CFrame = v3(400, 2, 6), CFrame.new(5250, 0, -20)
 	stone._.Size, stone._.CFrame = v3(10, 4, 10), CFrame.new(5810, 0, 20)
@@ -1062,6 +1062,51 @@ if PART == "floor" then
 	print("Golden", golden.WoodBell, "bluebells")
 	check((golden.WoodBell or 0) > 400 and golden.WoodBell > 3 * (golden.LaceFern or 0) and golden.WoodBell < 4500, "the bluebells lead in the Golden Wood")
 	for _, p in bells do if p.kind == "WoodBell" then check(math.abs(p.z + 20) > 5, "they stay three studs from the path") end end
+	-- the true woods: what is baked of them, before and after the new trees are planted
+	do
+		local src = loaders.GrassWoodPlaces
+		loaders.GrassWoodPlaces, loaded.GrassWoodPlaces = loaders.TrueWoodPlaces, nil
+		local True, P = loaders.GrassWoodFloor(), loaders.TrueWoodPlaces()
+		True.start(function(x, z) return v3(x, 0, z) end, Use.isWay)
+		local was = lying
+		lying = {}
+		local function at(row) local q = string.split(string.sub(row, 2), ",") return tonumber(q[1]), tonumber(q[2]), tonumber(q[3]), tonumber(q[4]), math.rad(tonumber(q[5])) end
+		local function off(row, x, z) local X, Z, a, b, t = at(row) local c, s = math.cos(t), -math.sin(t) return math.max(math.abs((x - X) * c + (z - Z) * s) - a, math.abs((z - Z) * c - (x - X) * s) - b) end
+		local function round(rows, kinds, reach) -- of these things, how many have such a plant beside them, and how many plants stand inside
+			local have, inside, n = 0, 0, 0
+			for _, row in rows do
+				local X, Z = at(row)
+				local near = false
+				n += 1
+				for cx = X // 16 - 1, X // 16 + 1 do for cz = Z // 16 - 1, Z // 16 + 1 do
+					for _, p in True.tile(cx, cz, 300, function() end) or {} do
+						local d = off(row, p.x, p.z)
+						if kinds[p.kind] and d < reach then near = true end
+						if d < -0.3 and p.kind ~= "WoodDrift" and p.kind ~= "Ivy" and p.kind ~= "Shoots" and p.kind ~= "WoodMoss" and p.kind ~= "PaleCaps" then inside += 1 end
+					end
+				end end
+				if near then have += 1 end
+			end
+			return have, inside, n
+		end
+		local function pick(name, state, letter) local l = {} for row in string.gmatch(P.Things[name][state], "[^;]+") do if string.sub(row, 1, 1) == letter then table.insert(l, row) end end return l end
+		for _, state in { "Before", "After" } do
+			local homes = {}
+			if state == "After" then for _, n in { "Vine", "Golden", "Working", "Hollow", "Elven" } do table.insert(homes, inst("Folder", n .. "Wood5", map)) end True.forget(-1e6, -1e6, 1e6, 1e6) end
+			for _, q in { { "Vine", "W", { WoodDrift = true, Ivy = true } }, { "Golden", "W", { WoodDrift = true, LaceFern = true } }, { "Working", "U", { Shoots = true } }, { "Hollow", "S", { Bilberry = true, WoodMoss = true } } } do
+				local rows = pick(q[1], if q[2] == "W" then state elseif state == "After" then state else "Both", q[2])
+				local have, inside, n = round(rows, q[3], 8)
+				print(state, q[1], q[2], n, "with their plants", have, "plants inside", inside)
+				check(n > 0 and have >= n * (if q[2] == "U" then 0.45 else 0.7), `{state} the planting, the {q[1]} Wood's own plants stand by what stands there: {have} of {n}`)
+				check(inside == 0, `and none in it: {inside}`)
+			end
+			for _, h in homes do map._.children[h.Name] = nil end
+		end
+		for name in P.Cells do
+			for _, key in { "Both", "Before", "After" } do for row in string.gmatch(P.Things[name][key], "[^;]+") do local x, z = at(row) check(True.woodAt(x, z) == name, "a thing lies in its wood " .. name .. " " .. row) end end
+		end
+		lying, loaders.GrassWoodPlaces, loaded.GrassWoodPlaces = was, src, nil
+	end
 	-- a trodden yard: nothing of the meadow, also where no tree stands over it
 	check(Floor.meadow(7000, 0, 0).Density == 0 and Floor.meadow(7020, 10, 0.9).Density == 0 and not Floor.meadow(7050, 0, 0), "the yard is bare, the ground round it is not")
 	check(Look.spot(7000, 0, 0, "Grass").density == 0 and Look.spot(7000, 0, 0, "Grass").weeds == 0 and Look.spot(7070, 0, 0, "Grass").density > 0, "no blade in the yard")
@@ -1366,6 +1411,7 @@ if fails > 0 then error("failed") end
 def main() -> None:
     luau = sys.argv[1] if len(sys.argv) > 1 else "luau"
     out = [STUBS]
+    out.append("loaders.TrueWoodPlaces = function()\n" + (SHARED / "GrassWoodPlaces.lua").read_text().replace("--!strict", "") + "\nend\n")
     for name in NAMES:
         code = (SHARED / f"{name}.lua").read_text().replace("--!native", "").replace("--!strict", "").replace("export type", "type")
         out.append(f'inst("ModuleScript", "{name}", ReplicatedStorage)\nloaders.{name} = function()\n{code}\nend\n')

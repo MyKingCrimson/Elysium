@@ -237,24 +237,19 @@ end
 ---------------------------------------------------------------------------
 local LOOK = 14 -- studs around a tile in which paths and standing things count
 local ABOVE = 40 -- a tile's ground is looked for from this far above its middle
-local GROUPS = { -- by the names the woods' own parts carry
-	{ "Stone", "^MossRock" }, { "Stone", "^Warm%d" }, { "Stone", "^WhiteStone" }, { "Stone", "^Boulder" }, { "Stone", "^BankStone" },
-	{ "Wall", "^MossWall" }, { "Stump", "^Stump%d" }, { "Bed", "^SleepDeer" },
-	{ "Built", "Hut" }, { "Built", "^SummerHouse" }, { "Built", "^LogStack" }, { "Built", "^Woodpile" }, { "Built", "^CharcoalStack" }, { "Built", "^Bench" },
-	{ "Built", "^Hives" }, { "Built", "^Wagon" }, { "Built", "^FallenLog" }, { "Built", "^Press" }, { "Built", "^Burnt%d" },
-}
-local groupOf = {} -- [name] = group or false
-local function group(name)
-	local g = groupOf[name]
-	if g == nil then
-		g = if name == "Trunk" then "Trunk" else false
-		for _, q in GROUPS do
-			if g then break end
-			if string.find(name, q[2]) then g = q[1] end
-		end
-		groupOf[name] = g
-	end
-	return g
+local groundAt, isWay = nil, nil
+-- Walls, stones and stumps have CanCollide and CanQuery off in the map, so no ray and no box query finds them: they are baked
+-- (GrassWoodPlaces.Things, by tools/grass/bake_wood_things.py). Only trunks and paths are looked for in the world.
+local GROUPS = { S = "Stone", W = "Wall", U = "Stump", D = "Bed", B = "Built" }
+-- In the woods a part named Walk is the solid side of a trunk, a stone or a wall. People walk on NoGrass plates, on the roads'
+-- own Walk pieces and on the held ways.
+local function pathLike(p)
+	if p.Name ~= "Walk" then return isWay ~= nil and isWay(p.Name) end
+	local at = p.Parent
+	if at and at.Name == "HeldWays" then return true end
+	at = at and at.Parent
+	at = at and at.Parent
+	return at ~= nil and at.Name == "Roads"
 end
 
 local cells, places = nil, nil -- [key] = name of the wood
@@ -278,7 +273,6 @@ function Floor.woodAt(x, z)
 	return places and cells[key(x // places.Cell, z // places.Cell)]
 end
 
-local groundAt, isWay = nil, nil
 function Floor.start(ground, way) groundAt, isWay = ground, way end
 function Floor.meadow(x, z, shade)
 	if not cells then read() end
@@ -290,6 +284,25 @@ function Floor.meadow(x, z, shade)
 	if shade and shade <= OPEN then return nil end
 	local name = Floor.woodAt(x, z)
 	return name and MEADOW[name]
+end
+
+-- what is baked of a wood, as it stands now: with the trees of trees-v3 (ElysiumMap.<Wood>Wood5) or without
+local stands = {} -- [name of the wood and state] = list
+local function standing(name)
+	local map = workspace:FindFirstChild("ElysiumMap")
+	local state = if map and map:FindFirstChild(name .. "Wood5") then "After" else "Before"
+	local id = name .. state
+	if stands[id] then return stands[id] end
+	local list, t = {}, places.Things and places.Things[name]
+	for _, text in if t then { t.Both, t[state] } else {} do
+		for row in string.gmatch(text, "[^;]+") do
+			local q = string.split(string.sub(row, 2), ",")
+			local a, b, turn = tonumber(q[3]), tonumber(q[4]), math.rad(tonumber(q[5]))
+			table.insert(list, { g = GROUPS[string.sub(row, 1, 1)], x = tonumber(q[1]), z = tonumber(q[2]), a = a, b = b, c = math.cos(turn), s = -math.sin(turn), turn = turn, size = math.min(a, b), r = math.sqrt(a * a + b * b) })
+		end
+	end
+	stands[id] = list
+	return list
 end
 
 local lists, building, count = {}, {}, 0
@@ -325,8 +338,8 @@ local function world(cx, cz, topY, rest)
 	local size = TILE + 2 * LOOK
 	local ways, things = {}, {}
 	for _, p in workspace:GetPartBoundsInBox(CFrame.new((cx + 0.5) * TILE, middle.Y, (cz + 0.5) * TILE), Vector3.new(size, 36, size)) do
-		local g = group(p.Name)
-		local way = not g and isWay and isWay(p.Name)
+		local g = if p.Name == "Trunk" then "Trunk" else nil
+		local way = not g and pathLike(p)
 		if not (g or way) then continue end
 		local cf, sz = p.CFrame, p.Size
 		local r, l = cf.RightVector, cf.LookVector
@@ -338,13 +351,18 @@ local function world(cx, cz, topY, rest)
 		if g == "Trunk" then
 			q.a = math.clamp(sz.Y * 0.022, 0.5, 3) -- its block holds the limbs too
 			q.b = q.a
-		elseif g == "Stump" then
-			q.a, q.b = q.a * 0.66, q.b * 0.66
-			q.size = math.min(q.a, q.b)
 		end
 		if way then table.insert(ways, q) else
 			things[g] = things[g] or {}
 			table.insert(things[g], q)
+		end
+	end
+	local name = Floor.woodAt((cx + 0.5) * TILE, (cz + 0.5) * TILE)
+	for _, q in standing(name) do
+		local reach = TILE / 2 + LOOK + q.r
+		if math.abs(q.x - (cx + 0.5) * TILE) < reach and math.abs(q.z - (cz + 0.5) * TILE) < reach then
+			things[q.g] = things[q.g] or {}
+			table.insert(things[q.g], q)
 		end
 	end
 	local ask = { rest = rest }
@@ -362,7 +380,6 @@ local function world(cx, cz, topY, rest)
 		for _, q in ways do best = math.min(best, off(q, x, z)) end
 		return best
 	end
-	local name = Floor.woodAt((cx + 0.5) * TILE, (cz + 0.5) * TILE)
 	function ask.inside(x, z)
 		local n = 0
 		for i = -1, 1, 2 do
