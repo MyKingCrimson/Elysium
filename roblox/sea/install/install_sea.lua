@@ -370,8 +370,11 @@ Config.Glint = { Count = { 30, 50, 80, 110 }, From = 34, To = 980, Every = 1.3, 
 -- The lights of the cave's roof, mirrored in the sea below it. Count = lights by quality level, Pieces = strokes each is broken into; From..To = how far off on the water; Every = seconds
 -- between two choices; Ease = how fast an image comes and goes, per second; Lift = studs over the still water (the calm waves reach 1.2); Least = smallest light, as a share of the distance;
 -- Spread = how far the waves pull an image up and down the view, in radians; Across = how much wider than high a piece is; Most = longest, in studs; Sway = how far it is pushed aside, as a
--- share of the distance; Dim = what the water gives back looking down and at a low angle; Ahead = cosine of the view's half width.
-Config.Mirror = { Count = { 30, 60, 100, 150 }, Pieces = 4, From = 24, To = 900, Every = 0.4, Ease = 3, Lift = 1.3, Least = 0.005, Spread = 0.022, Across = 2.4, Most = 40, Sway = 0.004, Dim = { 0.35, 0.9 }, Ahead = 0.35 }
+-- share of the distance; Dim = what the water gives back looking down and at a low angle; Ahead = cosine of the view's half width; Tone = how bright an image is beside its light.
+Config.Mirror = { Count = { 30, 60, 100, 150 }, Pieces = 4, From = 24, To = 900, Every = 0.4, Ease = 3, Lift = 1.3, Least = 0.005, Spread = 0.022, Across = 2.4, Most = 40, Sway = 0.004, Dim = { 0.35, 0.9 }, Ahead = 0.35, Tone = 0.6 }
+-- The roof's wide, soft glows, painted into the water's own colour: the waves' slopes break them into streaks. Count = glows by quality level, Sides = directions round the eye they are sorted by, so that a corner asks only those before it, Stray = radians a wave may throw a glow aside,
+-- Rough = how many times steeper than the painted wave the water throws it back (stands for the ripples on it, which break a glow into streaks), Wide = radius as a share of a glow's width, Every = seconds between two looks at the roof, Give = what the water gives back looking down and at a low angle, Fade = studs from where to where it ends.
+Config.Sheen = { Count = { 12, 24, 36, 48 }, Sides = 16, Stray = 0.3, Rough = 3, Wide = 0.95, Every = 0.2, Give = { 0.6, 2.4 }, Fade = { 900, 1900 } }
 Config.Spray = { Count = { 3, 6, 10, 14 }, Range = 260, Foam = 0.45, Every = 0.25, Burst = 5, Tries = 12, Above = 2, Wind = 0.8, FullWind = 25,
 	Texture = "rbxasset://textures/particles/smoke_main.dds" }
 
@@ -4536,7 +4539,7 @@ function SeaSurface.new(layout: Layout, palette: Palette, water: any?)
 		alpha = table.create(count, 1), shelf = zeros(), shut = zeros(), window = nil :: number?, under = { 0, 0, 0 }, below = {} :: { any }, night = 0, still = 0, -- how closed the water is, how near its floor, how much a whirlpool closes it, the dark behind it; set by the client: half the width of the clear water, what swims below, the dark hours, the height of still water
 		clear = zeros(), low = zeros(), time = 0, -- how much the floor shows, how deep in a trough, the moment worked out
 		air = nil :: any, eye = nil :: { number }?, -- set by the client: SeaLight.air() and the camera's place
-		dark = 0, left = { 1, 1, 1 }, shine = nil :: ((number, number, number, number, number, number) -> (number, number))?, flare = zeros(), gleam = zeros(), lanterns = {} :: { any }, ash = 0, -- set by the client: how black it is here, what that leaves of each colour, the firelight (SeaRender.shine); flare = its strength on the foam
+		dark = 0, left = { 1, 1, 1 }, shine = nil :: ((number, number, number, number, number, number) -> (number, number))?, flare = zeros(), gleam = zeros(), lanterns = {} :: { any }, glows = {} :: { any }, ash = 0, -- set by the client: how black it is here, what that leaves of each colour, the firelight (SeaRender.shine); flare = its strength on the foam
 		foam = zeros(), light = zeros(), up = zeros(), -- up: what raise added at each corner
 	}, SeaSurface)
 end
@@ -4959,6 +4962,7 @@ function SeaSurface.shade(self: any, a: number, z1: number)
 	local ships, shine, flare = self.ships, self.shine, self.flare
 	local SUNK = self.water.sunk
 	local kr, kg, kb = self.left[1], self.left[2], self.left[3]
+	local glows, ROUGH, GIVE, FADE, SIDES = self.glows, Config.Sheen.Rough, Config.Sheen.Give, Config.Sheen.Fade, Config.Sheen.Sides
 	local ash, black, lanterns, gleam = self.ash, self.dark, self.lanterns, self.gleam
 	for i = a, z1 do
 		if Y[i] == SUNK then
@@ -5037,6 +5041,23 @@ function SeaSurface.shade(self: any, a: number, z1: number)
 				end
 			end
 		end
+		-- the soft glows of a roof, where the line of sight thrown back by this slope passes them
+		if glows[1] and m < FADE[2] then
+			local facing = NX[i] * vx + NY[i] * vy + NZ[i] * vz
+			local nx, ny, nz = NX[i] * ROUGH, NY[i], NZ[i] * ROUGH
+			local turn = 2 * (nx * vx + ny * vy + nz * vz) / (nx * nx + ny * ny + nz * nz)
+			local dx, dy, dz = turn * nx - vx, turn * ny - vy, turn * nz - vz
+			local give = (GIVE[1] + (GIVE[2] - GIVE[1]) * (1 - clamp(facing, 0, 1)) ^ 2) * (1 - smooth((m - FADE[1]) / (FADE[2] - FADE[1]))) * (1 - F[i])
+			for _, s in glows[min(math.atan2(-vz, -vx) % (2 * math.pi) * SIDES // (2 * math.pi), SIDES - 1) + 1] do
+				local px, py, pz = s.x - X[i], s.y - Y[i], s.z - Z[i]
+				local along = px * dx + py * dy + pz * dz
+				local near = 1 - (px * px + py * py + pz * pz - along * along) / (s.wide * s.wide)
+				if near > 0 and along > 0 then
+					local k = min(give * near * near, 1)
+					lr, lg, lb = lr + s.r * k * (1 - lr), lg + s.g * k * (1 - lg), lb + s.b * k * (1 - lb)
+				end
+			end
+		end
 		if body then
 			-- a dark body also darkens the clear water above it, before it can be seen itself
 			local k = dark * max(closed, CLEARING.Gloom * (1 - F[i]))
@@ -5101,13 +5122,14 @@ return SeaSurface
 --!native
 -- Purpose: where the lights of a roof stand in the water below it, and how the calm waves stretch, push and break them. Plain numbers, no Roblox instances.
 -- Dependencies: SeaConfig.Mirror. The lights are BelowRoof.lights(): { x, y, z, size, colour }, world places.
--- Public: spot(light, ex, ey, ez, still) -> x, z, distance; choose(lights, eye x3, look x2, still, most) -> { index }; stroke(light, eye x3, still, i, piece, now) -> x, z, long, wide, toX, toZ, share.
+-- Public: glows(lights, glow, eye x3, most, now, into) fills SeaSurface.glows: for each direction round the eye (SeaConfig.Sheen.Sides) the soft ones that lie there; the rest is for the small sharp ones: spot(light, ex, ey, ez, still) -> x, z, distance; choose(lights, eye x3, look x2, still, most) -> { index }; stroke(light, eye x3, still, i, piece, now) -> x, z, long, wide, toX, toZ, share.
 
 local here = script.Parent :: any
 local Config = require(here:WaitForChild("SeaConfig"))
 local M = Config.Mirror
 
-export type Light = { x: number, y: number, z: number, size: number, colour: any }
+export type Light = { x: number, y: number, z: number, size: number, colour: any, soft: boolean? }
+export type Glow = { x: number, y: number, z: number, wide: number, r: number, g: number, b: number }
 
 local SeaMirror = {}
 local sqrt, sin, abs, min, max = math.sqrt, math.sin, math.abs, math.min, math.max
@@ -5125,7 +5147,7 @@ function SeaMirror.choose(lights: { Light }, ex: number, ey: number, ez: number,
 	local list: { number }, worth: { [number]: number } = {}, {}
 	for i, light in lights do
 		local x, z, d = SeaMirror.spot(light, ex, ey, ez, still)
-		if light.size > 0 and d > M.From and d < M.To and ((x - ex) * lookX + (z - ez) * lookZ) > d * M.Ahead then
+		if light.size > 0 and not light.soft and d > M.From and d < M.To and ((x - ex) * lookX + (z - ez) * lookZ) > d * M.Ahead then
 			worth[i] = light.size * (0.4 + 0.6 * d / sqrt(d * d + (ey - still) ^ 2))
 			table.insert(list, i)
 		end
@@ -5137,6 +5159,44 @@ function SeaMirror.choose(lights: { Light }, ex: number, ey: number, ez: number,
 		list[i] = nil
 	end
 	return list
+end
+
+-- The soft glows that look widest from here, whichever way the eye turns. The last ones fade towards the first that is left out, so none of them jumps in.
+function SeaMirror.glows(lights: { Light }, glow: (number, number) -> number, ex: number, ey: number, ez: number, most: number, now: number, into: { { Glow } })
+	local SHEEN = Config.Sheen
+	local list: { number }, worth: { [number]: number } = {}, {}
+	for i, light in lights do
+		if light.soft and light.size > 0 then
+			local d = sqrt((light.x - ex) ^ 2 + (light.y - ey) ^ 2 + (light.z - ez) ^ 2)
+			worth[i] = light.size / d * (0.15 + (1 - min(abs(light.y - ey) / d, 1)) ^ 2) -- what hangs overhead shows only to an eye that looks straight down
+			table.insert(list, i)
+		end
+	end
+	table.sort(list, function(a, b)
+		return worth[a] > worth[b] or (worth[a] == worth[b] and a < b)
+	end)
+	local least = if list[most + 1] then worth[list[most + 1]] else 0
+	for side = 1, SHEEN.Sides do
+		into[side] = into[side] or {}
+		table.clear(into[side])
+	end
+	for n = 1, min(most, #list) do
+		local i = list[n]
+		local light, k = lights[i], glow(list[n], now) * min((worth[i] - least) / (worth[i] * 0.25), 1)
+		if k > 0 then
+			local wide = light.size * SHEEN.Wide
+			local glowing = { x = light.x, y = light.y, z = light.z, wide = wide, r = light.colour.R * k, g = light.colour.G * k, b = light.colour.B * k }
+			local flat = sqrt((light.x - ex) ^ 2 + (light.z - ez) ^ 2)
+			local turn, step = math.atan2(light.z - ez, light.x - ex), 2 * math.pi / SHEEN.Sides
+			local half = if flat > wide then math.asin(wide / flat) + SHEEN.Stray else math.pi
+			for side = 1, SHEEN.Sides do
+				local off = abs(((side - 0.5) * step - turn + math.pi) % (2 * math.pi) - math.pi)
+				if off < half + step / 2 then
+					table.insert(into[side], glowing)
+				end
+			end
+		end
+	end
 end
 
 -- One mirror image is a few pieces, one under the other as the eye sees them, each lying across: the light a calm swell breaks up.
@@ -7015,7 +7075,7 @@ return SeaHeart
 --!native
 -- Purpose: draws the lights of the cave's roof in the sea below: pointed strokes on the water, one mesh, a few pieces of two triangles for each light.
 -- Dependencies: SeaConfig.Mirror, SeaMirror, SeaMesh, ReplicatedStorage.BelowRoof (the underground sea's: lights() and glow(i, now); without them nothing is drawn). Client only.
--- Public: new(folder, level) -> vault or nil; vault:step(dt, eye, look, still, now), vault:rest(), vault:destroy().
+-- Public: new(folder, level) -> vault or nil; vault:step(dt, eye, look, still, now), vault.glows (the roof's soft glows, for SeaSurface), vault:rest(), vault:destroy().
 
 local AssetService = game:GetService("AssetService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -7083,7 +7143,7 @@ function SeaVault.new(folder: Instance, level: number): any
 	part.Material = Enum.Material.Neon -- light, not something that is lit
 	part.Parent = folder
 	return setmetatable({
-		mesh = fixed, part = part, verts = verts, colors = colors, slots = slots, roof = source, lights = nil :: any, due = 0, shown = true,
+		mesh = fixed, part = part, verts = verts, colors = colors, slots = slots, roof = source, lights = nil :: any, due = 0, glows = {} :: { any }, most = Config.Sheen.Count[level + 1], dueGlows = 0, shown = true,
 		spots = table.create(#verts, AWAY), tints = table.create(count, Color3.new(1, 1, 1)),
 	}, SeaVault)
 end
@@ -7127,6 +7187,11 @@ function SeaVault.step(self: any, dt: number, eye: Vector3, look: Vector3, still
 		local flat = Vector3.new(look.X, 0, look.Z)
 		choose(self, eye, if flat.Magnitude > 0.01 then flat.Unit else Vector3.zAxis, still)
 	end
+	self.dueGlows -= dt
+	if self.dueGlows <= 0 then
+		self.dueGlows = Config.Sheen.Every
+		SeaMirror.glows(lights, self.roof.glow, eye.X, eye.Y, eye.Z, self.most, now, self.glows)
+	end
 	local home = Vector3.new(eye.X, still + M.Lift, eye.Z)
 	local spots, tinted = self.spots, false
 	for n, slot in self.slots do
@@ -7135,7 +7200,8 @@ function SeaVault.step(self: any, dt: number, eye: Vector3, look: Vector3, still
 			if slot.full == 0 then
 				slot.light = slot.want
 				if slot.light then
-					self.tints[n], tinted = lights[slot.light].colour, true
+					local c = lights[slot.light].colour
+					self.tints[n], tinted = Color3.new(c.R * M.Tone, c.G * M.Tone, c.B * M.Tone), true
 				end
 			end
 		elseif slot.light then
@@ -7165,6 +7231,7 @@ end
 
 function SeaVault.rest(self: any)
 	if self.shown then
+		table.clear(self.glows)
 		self.part.Transparency, self.shown = 1, false
 	end
 end
@@ -8193,6 +8260,7 @@ function SeaRender.step(dt: number)
 			asked, vault = true, SeaVault.new(folder, QualityService.GetLevel())
 		end
 		if vault then
+			surface.glows = vault.glows
 			vault:step(dt, eye, workspace.CurrentCamera.CFrame.LookVector, surface.still, now)
 		end
 	elseif vault then
@@ -8222,6 +8290,7 @@ local function clear()
 		coast:destroy()
 	end
 	if vault then
+		surface.glows = {}
 		vault:destroy()
 	end
 	collars, spray, glints, hearts, pools, coast = nil, nil, nil, nil, nil, nil

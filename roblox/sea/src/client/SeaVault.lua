@@ -2,7 +2,7 @@
 --!native
 -- Purpose: draws the lights of the cave's roof in the sea below: pointed strokes on the water, one mesh, a few pieces of two triangles for each light.
 -- Dependencies: SeaConfig.Mirror, SeaMirror, SeaMesh, ReplicatedStorage.BelowRoof (the underground sea's: lights() and glow(i, now); without them nothing is drawn). Client only.
--- Public: new(folder, level) -> vault or nil; vault:step(dt, eye, look, still, now), vault:rest(), vault:destroy().
+-- Public: new(folder, level) -> vault or nil; vault:step(dt, eye, look, still, now), vault.glows (the roof's soft glows, for SeaSurface), vault:rest(), vault:destroy().
 
 local AssetService = game:GetService("AssetService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -70,7 +70,7 @@ function SeaVault.new(folder: Instance, level: number): any
 	part.Material = Enum.Material.Neon -- light, not something that is lit
 	part.Parent = folder
 	return setmetatable({
-		mesh = fixed, part = part, verts = verts, colors = colors, slots = slots, roof = source, lights = nil :: any, due = 0, shown = true,
+		mesh = fixed, part = part, verts = verts, colors = colors, slots = slots, roof = source, lights = nil :: any, due = 0, glows = {} :: { any }, most = Config.Sheen.Count[level + 1], dueGlows = 0, shown = true,
 		spots = table.create(#verts, AWAY), tints = table.create(count, Color3.new(1, 1, 1)),
 	}, SeaVault)
 end
@@ -114,6 +114,11 @@ function SeaVault.step(self: any, dt: number, eye: Vector3, look: Vector3, still
 		local flat = Vector3.new(look.X, 0, look.Z)
 		choose(self, eye, if flat.Magnitude > 0.01 then flat.Unit else Vector3.zAxis, still)
 	end
+	self.dueGlows -= dt
+	if self.dueGlows <= 0 then
+		self.dueGlows = Config.Sheen.Every
+		SeaMirror.glows(lights, self.roof.glow, eye.X, eye.Y, eye.Z, self.most, now, self.glows)
+	end
 	local home = Vector3.new(eye.X, still + M.Lift, eye.Z)
 	local spots, tinted = self.spots, false
 	for n, slot in self.slots do
@@ -122,7 +127,8 @@ function SeaVault.step(self: any, dt: number, eye: Vector3, look: Vector3, still
 			if slot.full == 0 then
 				slot.light = slot.want
 				if slot.light then
-					self.tints[n], tinted = lights[slot.light].colour, true
+					local c = lights[slot.light].colour
+					self.tints[n], tinted = Color3.new(c.R * M.Tone, c.G * M.Tone, c.B * M.Tone), true
 				end
 			end
 		elseif slot.light then
@@ -152,6 +158,7 @@ end
 
 function SeaVault.rest(self: any)
 	if self.shown then
+		table.clear(self.glows)
 		self.part.Transparency, self.shown = 1, false
 	end
 end

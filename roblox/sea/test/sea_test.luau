@@ -556,6 +556,34 @@ for _, i in picked do
 		if long <= 0 or wide <= 0 or dim < 0 or dim > 1 then wrong += 1 end
 	end
 end
+do -- its soft glows lie in every direction they can be seen in, none jumps in, and the small lights are not among them
+	local soft, sides = {}, {}
+	for i = 1, 120 do soft[i] = { x = 150 * math.sqrt(i) * 3 * math.cos(i * 2.4), y = -1700, z = 150 * math.sqrt(i) * 3 * math.sin(i * 2.4), size = if i % 4 == 0 then 30 else 300 + i, soft = i % 4 ~= 0, colour = { R = 0.5, G = 0.8, B = 0.8 } } end
+	local seen, missed, jump, before, sharp = {}, 0, 0, {}, 0
+	for step = 0, 40 do
+		Mirror.glows(soft, function() return 1 end, step * 10, ey, 0, 24, 0, sides :: any)
+		local is = {}
+		for side, list in sides :: any do
+			for _, g in list do
+				is[g.x] = g.g
+				if g.wide < 100 then sharp += 1 end
+			end
+		end
+		for _, g in soft do -- the side its middle lies on must hold it
+			if is[g.x] then
+				local side = math.atan2(g.z, g.x - step * 10) % (2 * math.pi) * Config.Sheen.Sides // (2 * math.pi) + 1
+				local has = false
+				for _, q in (sides :: any)[side] do has = has or q.x == g.x end
+				if not has then missed += 1 end
+			end
+			if step > 0 then jump = math.max(jump, math.abs((is[g.x] or 0) - (before[g.x] or 0))) end
+		end
+		before, seen = is, is
+	end
+	local n = 0
+	for _ in seen do n += 1 end
+	check("the roof's soft glows", missed == 0 and sharp == 0 and n > 15 and n <= 24 and jump < 0.3, `{n} glows, {missed} missed, largest step in ten studs {jump}`)
+end
 check("the roof's lights stand where a mirror shows them", #picked == 200 and wrong == 0 and reach < 1020, ("%d lights, %.0f studs off at most, longest stroke %.0f"):format(#picked, reach, longest * 2))
 check("and sway without a jump", wander < 0.002, ("%.5f of the distance in a frame"):format(wander))
 print(failed == 0 and "ALL OK" or (failed .. " FAILED"))

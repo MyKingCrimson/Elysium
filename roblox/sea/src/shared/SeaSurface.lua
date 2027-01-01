@@ -167,7 +167,7 @@ function SeaSurface.new(layout: Layout, palette: Palette, water: any?)
 		alpha = table.create(count, 1), shelf = zeros(), shut = zeros(), window = nil :: number?, under = { 0, 0, 0 }, below = {} :: { any }, night = 0, still = 0, -- how closed the water is, how near its floor, how much a whirlpool closes it, the dark behind it; set by the client: half the width of the clear water, what swims below, the dark hours, the height of still water
 		clear = zeros(), low = zeros(), time = 0, -- how much the floor shows, how deep in a trough, the moment worked out
 		air = nil :: any, eye = nil :: { number }?, -- set by the client: SeaLight.air() and the camera's place
-		dark = 0, left = { 1, 1, 1 }, shine = nil :: ((number, number, number, number, number, number) -> (number, number))?, flare = zeros(), gleam = zeros(), lanterns = {} :: { any }, ash = 0, -- set by the client: how black it is here, what that leaves of each colour, the firelight (SeaRender.shine); flare = its strength on the foam
+		dark = 0, left = { 1, 1, 1 }, shine = nil :: ((number, number, number, number, number, number) -> (number, number))?, flare = zeros(), gleam = zeros(), lanterns = {} :: { any }, glows = {} :: { any }, ash = 0, -- set by the client: how black it is here, what that leaves of each colour, the firelight (SeaRender.shine); flare = its strength on the foam
 		foam = zeros(), light = zeros(), up = zeros(), -- up: what raise added at each corner
 	}, SeaSurface)
 end
@@ -590,6 +590,7 @@ function SeaSurface.shade(self: any, a: number, z1: number)
 	local ships, shine, flare = self.ships, self.shine, self.flare
 	local SUNK = self.water.sunk
 	local kr, kg, kb = self.left[1], self.left[2], self.left[3]
+	local glows, ROUGH, GIVE, FADE, SIDES = self.glows, Config.Sheen.Rough, Config.Sheen.Give, Config.Sheen.Fade, Config.Sheen.Sides
 	local ash, black, lanterns, gleam = self.ash, self.dark, self.lanterns, self.gleam
 	for i = a, z1 do
 		if Y[i] == SUNK then
@@ -665,6 +666,23 @@ function SeaSurface.shade(self: any, a: number, z1: number)
 					if k > dark then
 						dark, body = k, s.colour
 					end
+				end
+			end
+		end
+		-- the soft glows of a roof, where the line of sight thrown back by this slope passes them
+		if glows[1] and m < FADE[2] then
+			local facing = NX[i] * vx + NY[i] * vy + NZ[i] * vz
+			local nx, ny, nz = NX[i] * ROUGH, NY[i], NZ[i] * ROUGH
+			local turn = 2 * (nx * vx + ny * vy + nz * vz) / (nx * nx + ny * ny + nz * nz)
+			local dx, dy, dz = turn * nx - vx, turn * ny - vy, turn * nz - vz
+			local give = (GIVE[1] + (GIVE[2] - GIVE[1]) * (1 - clamp(facing, 0, 1)) ^ 2) * (1 - smooth((m - FADE[1]) / (FADE[2] - FADE[1]))) * (1 - F[i])
+			for _, s in glows[min(math.atan2(-vz, -vx) % (2 * math.pi) * SIDES // (2 * math.pi), SIDES - 1) + 1] do
+				local px, py, pz = s.x - X[i], s.y - Y[i], s.z - Z[i]
+				local along = px * dx + py * dy + pz * dz
+				local near = 1 - (px * px + py * py + pz * pz - along * along) / (s.wide * s.wide)
+				if near > 0 and along > 0 then
+					local k = min(give * near * near, 1)
+					lr, lg, lb = lr + s.r * k * (1 - lr), lg + s.g * k * (1 - lg), lb + s.b * k * (1 - lb)
 				end
 			end
 		end

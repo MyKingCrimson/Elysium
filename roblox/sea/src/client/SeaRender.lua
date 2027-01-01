@@ -1013,6 +1013,7 @@ function SeaRender.step(dt: number)
 			asked, vault = true, SeaVault.new(folder, QualityService.GetLevel())
 		end
 		if vault then
+			surface.glows = vault.glows
 			vault:step(dt, eye, workspace.CurrentCamera.CFrame.LookVector, surface.still, now)
 		end
 	elseif vault then
@@ -1042,6 +1043,7 @@ local function clear()
 		coast:destroy()
 	end
 	if vault then
+		surface.glows = {}
 		vault:destroy()
 	end
 	collars, spray, glints, hearts, pools, coast = nil, nil, nil, nil, nil, nil

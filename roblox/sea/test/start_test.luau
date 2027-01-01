@@ -451,7 +451,7 @@ return function(mods: { [string]: (any) -> any }, theme: (any) -> any, real: any
 		local env = world(true, true)
 		env.level = 3
 		local lights, asks = {}, 0
-		for i = 1, 2000 do lights[i] = { x = 1130 + 150 * math.sqrt(i) * math.cos(i * 2.4), y = -1560, z = -2300 + 150 * math.sqrt(i) * math.sin(i * 2.4), size = 4 + i % 9, colour = env.G.Color3.new(0.6, 0.8, 0.9) } end
+		for i = 1, 2000 do lights[i] = { x = 1130 + 150 * math.sqrt(i) * math.cos(i * 2.4), y = -1560, z = -2300 + 150 * math.sqrt(i) * math.sin(i * 2.4), size = 4 + i % 9, colour = env.G.Color3.new(0.6, 0.8, 0.9), soft = i % 20 == 0 } if i % 20 == 0 then lights[i].size = 600 end end
 		env.stand = { BelowRoof = { lights = function() return lights end, glow = function() asks += 1 return 0.8 end } }
 		local module = env.node("ModuleScript")
 		module.Name, module.Parent = "BelowRoof", env.storage

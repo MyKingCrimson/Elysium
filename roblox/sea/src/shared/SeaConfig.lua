@@ -365,8 +365,11 @@ Config.Glint = { Count = { 30, 50, 80, 110 }, From = 34, To = 980, Every = 1.3, 
 -- The lights of the cave's roof, mirrored in the sea below it. Count = lights by quality level, Pieces = strokes each is broken into; From..To = how far off on the water; Every = seconds
 -- between two choices; Ease = how fast an image comes and goes, per second; Lift = studs over the still water (the calm waves reach 1.2); Least = smallest light, as a share of the distance;
 -- Spread = how far the waves pull an image up and down the view, in radians; Across = how much wider than high a piece is; Most = longest, in studs; Sway = how far it is pushed aside, as a
--- share of the distance; Dim = what the water gives back looking down and at a low angle; Ahead = cosine of the view's half width.
-Config.Mirror = { Count = { 30, 60, 100, 150 }, Pieces = 4, From = 24, To = 900, Every = 0.4, Ease = 3, Lift = 1.3, Least = 0.005, Spread = 0.022, Across = 2.4, Most = 40, Sway = 0.004, Dim = { 0.35, 0.9 }, Ahead = 0.35 }
+-- share of the distance; Dim = what the water gives back looking down and at a low angle; Ahead = cosine of the view's half width; Tone = how bright an image is beside its light.
+Config.Mirror = { Count = { 30, 60, 100, 150 }, Pieces = 4, From = 24, To = 900, Every = 0.4, Ease = 3, Lift = 1.3, Least = 0.005, Spread = 0.022, Across = 2.4, Most = 40, Sway = 0.004, Dim = { 0.35, 0.9 }, Ahead = 0.35, Tone = 0.6 }
+-- The roof's wide, soft glows, painted into the water's own colour: the waves' slopes break them into streaks. Count = glows by quality level, Sides = directions round the eye they are sorted by, so that a corner asks only those before it, Stray = radians a wave may throw a glow aside,
+-- Rough = how many times steeper than the painted wave the water throws it back (stands for the ripples on it, which break a glow into streaks), Wide = radius as a share of a glow's width, Every = seconds between two looks at the roof, Give = what the water gives back looking down and at a low angle, Fade = studs from where to where it ends.
+Config.Sheen = { Count = { 12, 24, 36, 48 }, Sides = 16, Stray = 0.3, Rough = 3, Wide = 0.95, Every = 0.2, Give = { 0.6, 2.4 }, Fade = { 900, 1900 } }
 Config.Spray = { Count = { 3, 6, 10, 14 }, Range = 260, Foam = 0.45, Every = 0.25, Burst = 5, Tries = 12, Above = 2, Wind = 0.8, FullWind = 25,
 	Texture = "rbxasset://textures/particles/smoke_main.dds" }
 
