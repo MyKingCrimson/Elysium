@@ -31,7 +31,7 @@ for kind, own in Wet.Kinds do
 		for f = 0, 60 * 24 do
 			local t = f / 60
 			local act = if t > 9 and t < 9 + Animal.seconds(kind) then t - 9 else nil
-			life.due = 99
+			life.due, life.ground = 99, 2
 			local c, o = life:step(road, t, 1 / 60, c and c.Position, act, Animal)
 			if f == 60 * 18 then life.fright = t end
 			local had = let[w.burst] or 0
@@ -63,4 +63,13 @@ for kind, own in Wet.Kinds do
 		w:destroy()
 		check(count(folder) == 1, kind .. ": it is gone when the animal is far")
 	end
+end
+-- the painted pictures, once their ids stand on the store
+do
+	local store = make("Folder", "SeaAnimals", RS)
+	store:SetAttribute("Swirl", "rbxassetid://1")
+	local folder = make("Folder", "Wet")
+	local w = Wet.new("cobbleshark", 1, folder)
+	check(w.swirl1.Texture == "rbxassetid://1" and w.silt.Texture ~= "rbxassetid://1" and Wet.Bubble ~= "rbxassetid://1", "a swirl takes its uploaded picture, nothing else does")
+	w:destroy()
 end

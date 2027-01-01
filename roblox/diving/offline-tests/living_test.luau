@@ -70,6 +70,8 @@ local done = {}
 for _, place in Places.List do
 	for i, a in place.animals do
 		local hit, seed = Blows.Kinds[a.kind], Blows.seed(place, i)
+		for _, c in Will.Kinds[a.kind].strikes do check(hit.line[c] ~= nil, a.kind .. " strikes with " .. c) end
+		for c in hit.line do check(table.find(Will.Kinds[a.kind].strikes, c) ~= nil, a.kind .. ": its temper knows that it strikes with " .. c) end
 		check(hit and hit.from < hit.to and hit.to < Animal.seconds(a.kind), a.kind .. " has a hitbox")
 		local long = -1 -- seconds into the blow or until it
 		local t0 = T0 - long
@@ -101,6 +103,23 @@ for _, place in Places.List do
 			check(r == nil or k * 0.2 >= hit.from - 1e-3 and (k - 1) * 0.2 <= hit.to + 1e-3, "on only while it lands")
 		end
 		check(got[1] and not got[2], a.kind .. " strikes whoever is in its way and nobody else")
+		if not done[a.kind] then -- the server works a blow out from a life begun that moment, a player has watched it for a while: the limb that strikes must stand at the same spot for both
+			local seenLife, off = Living.new(a.kind, seed, a.size), 0
+			for f = -600, math.floor(hit.to * 60) do
+				local act = f / 60
+				local blow = if act > 0 then act else nil
+				seenLife.due = math.max(0, -act)
+				local there, seen = seenLife:step(road, t0 + act, 1 / 60, spot + Vector3.new(6, 3, 0), blow, Animal)
+				if act >= hit.from then
+					local seenAt = Animal.points(a.kind, seen, hit.line)
+					local ends = {} for c, line in seenAt do ends[c] = there * (line[#line] * a.size) end
+					local knows, by = Living.new(a.kind, seed, a.size):step(road, t0 + act, 0, nil, blow, Animal)
+					for c, line in Animal.points(a.kind, by, hit.line) do off = math.max(off, (knows * (line[#line] * a.size) - ends[c]).Magnitude) end
+				end
+			end
+			check(off < 0.8, ("%s: seen %.2f studs beside its hitbox"):format(a.kind, off))
+			print(("  %s: seen at most %.2f studs beside its hitbox"):format(a.kind, off))
+		end
 		if not done[a.kind] then done[a.kind] = true print(("  %s: quickest at %.2f s with %.0f studs a second (swimming %.0f)"):format(a.kind, when, best, still)) end
 	end
 end
@@ -125,4 +144,32 @@ for _, place in Places.List do
 		check(most < 60, ("%s %s never jumps: %.0f studs a second"):format(place.id, a.kind, most))
 		if road.open then print(("  %s %s %d: at the surface %.0f s of 150, fastest %.0f"):format(place.id, a.kind, i, up / 20, most)) end
 	end
+end
+
+-- near the ground the salt drake's feet step: a foot that stands is on the ground and stays nearly where it stood
+do
+	local feet = { armL = { Vector3.new(-3.2, -1.5, -0.6) }, armR = { Vector3.new(-3.2, -1.5, 0.6) } }
+	local points = {}
+	for i = 0, 11 do points[i + 1] = Vector3.new(math.cos(i / 6 * math.pi) * 90, 8, math.sin(i / 6 * math.pi) * 90) end
+	local road, life = Living.road(points, true), Living.new("saltdrake", 3, 1)
+	life.ground = 2
+	local last, slid, count, steps, lifted = {}, {}, 0, 0, {}
+	for f = 0, 60 * 30 do
+		local c, by = life:step(road, f / 60, 1 / 60, nil, nil, Animal)
+		for name, line in Animal.points("saltdrake", by, feet) do
+			local p = c * line[#line]
+			local u = (life.steps + (if name == "armL" then 0 else 0.5)) % 1
+			if f > 120 and u > 0.08 and u < 0.55 and last[name] then -- while it stands
+				table.insert(slid, (Vector3.new(p.X, 0, p.Z) - last[name]).Magnitude / math.max(life.speed / 60, 0.01)) count += 1
+				check(p.Y > 0.7, "no foot sinks into the ground: " .. p.Y)
+			end
+			if p.Y > 2.4 then lifted[name] = true elseif p.Y < 2.1 and lifted[name] then lifted[name] = nil steps += 1 end
+			last[name] = Vector3.new(p.X, 0, p.Z)
+		end
+	end
+	check(steps > 20 and count > 600, "it steps: " .. steps .. " times, " .. count .. " pictures on the ground")
+	table.sort(slid)
+	local half = slid[count // 2] * 100 -- the middle one: a foot that comes down or leaves is near the ground too
+	check(half < 35, ("a standing foot slides %.0f%% of the way"):format(half))
+	print(("  salt drake: %d steps in 30 s, a standing foot slides %.0f%% of the way"):format(steps, half))
 end

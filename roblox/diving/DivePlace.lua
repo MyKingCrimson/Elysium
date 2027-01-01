@@ -336,6 +336,7 @@ local function water(a: any, model: Instance, floor: number?, tone: Color3?, see
 		local p = where.Position
 		local found = workspace:Raycast(p, Vector3.new(0, -24, 0), probe)
 		a.ground = if found then found.Position.Y else floor
+		a.life.ground = a.ground -- legs reach for it
 	end
 	local char = Players.LocalPlayer.Character
 	local lamp = char and char:GetAttribute("DiveLamp")

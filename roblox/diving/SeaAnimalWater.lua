@@ -20,7 +20,7 @@ local Water = {}
 local v = Vector3.new
 local SOFT = "rbxasset://textures/particles/smoke_main.dds"
 
--- painted pictures take the soft drop's place once they may be uploaded: one air bubble, one swirl of turned water, one ring
+-- painted pictures take the soft drop's place once they are uploaded: one air bubble, one swirl of turned water, one ring. Their ids stand as attributes of the same names on ReplicatedStorage.SeaAnimals (studio_pictures.lua writes them)
 Water.Bubble, Water.Swirl, Water.Ring = SOFT, SOFT, SOFT
 Water.Near, Water.Gone = 120, 140 -- studs from the eye at which the water round an animal is drawn; at which that ends
 Water.Most = { [0] = 1, 2, 4, 6 }
@@ -76,6 +76,13 @@ local Self = {}
 Self.__index = Self
 
 function Water.new(kind: string, size: number, parent: Instance): any
+	local store = ReplicatedStorage:FindFirstChild("SeaAnimals")
+	for _, name in { "Bubble", "Swirl", "Ring" } do
+		local id = store and store:GetAttribute(name)
+		if type(id) == "string" then
+			Water[name] = id
+		end
+	end
 	local own = Water.Kinds[kind]
 	local holder = Instance.new("Part")
 	holder.Name, holder.Anchored, holder.CanCollide, holder.CanTouch, holder.CanQuery, holder.CastShadow = "SeaAnimalWater", true, false, false, false, false
@@ -135,7 +142,7 @@ function Water.new(kind: string, size: number, parent: Instance): any
 	end
 	if own.feet then
 		w.foot = point()
-		w.tread = puff(w.foot, D.Floor.orchard, uneven(0.3, 0, 1.2 * size, 0.2, 3.8 * size, 1, 6.5 * size), key(0, 0.1, 0.1, 0, 0.5, 0.25, 1, 1), { 1.6, 3.4 }, { 2, 8 }, 60, SOFT)
+		w.tread = puff(w.foot, D.Floor.orchard, uneven(0.3, 0, 1.2 * size, 0.2, 3.8 * size, 1, 6.5 * size), key(0, 0.1, 0.1, 0, 0.5, 0.25, 1, 1), { 1.4, 2.6 }, { 2, 8 }, 60, SOFT)
 		w.tread.EmissionDirection, w.tread.Drag, w.tread.Acceleration = Enum.NormalId.Top, 2.8, v(0, -0.8, 0)
 	end
 	w.grit = puff(w.stands[2], D.Weed[2], uneven(0.7, 0, 0.22 * size, 1, 0.18 * size), key(0, 0.1, 0.8, 0.2, 1, 1), { 0.9, 2.4 }, { 9, 30 * size ^ 0.5 }, 52, SOFT)
@@ -316,7 +323,7 @@ function Self.step(w: any, life: any, where: CFrame, turns: { { number } }, now:
 			local down = at.Y < was.y - 0.002
 			if was.down and not down and at.Y - ground < LOOK.SiltUp * size and (level > 0 or i <= 2 and not act) then -- at the lowest level only the two front feet
 				w.foot.WorldPosition = v(at.X, ground + 0.3, at.Z)
-				throw(w.tread, 4, math.max(share, 0.25))
+				w.tread:Emit(if level == 3 then 2 else 1)
 			end
 			was.y, was.down = at.Y, down
 		end

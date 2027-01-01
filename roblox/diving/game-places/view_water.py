@@ -39,7 +39,8 @@ import water; AIM=float(A_[8]) if len(A_)>8 else 0.; B_=re.search(r'\t%s = \{ fr
 p=Q@rec['at'][f]; h=Q@rec['rot'][f]@V(1,0,0); m=m+(p-m)*AIM; cam=m+(cam-m)*(1-.35*AIM)
 P0=None
 near_=T.reshape(-1,3); k=(np.hypot(near_[:,0]-p[0],near_[:,1]-p[1])<14)&(near_[:,2]<p[2]-1); ground=float(np.percentile(near_[k][:,2],80)) if k.any() else 0.
-n_=f*6+1; start=0.; G=water.run(luau,dict(kind=kind,road=roads[n],n=n_,start=0.,seed=3,size=size,eye=list(Q.T@div),cam=list(Q.T@cam),top=500.,ground=ground,tone='#%02x%02x%02x'%tuple(int(255*q) for q in np.clip(PL.srgb(hx('#7C7660'))*.6+PL.srgb(hx(J['water']['cols'][0]))*.4,0,1)),lit=True,act=(f/10-hit) if WHAT.startswith('strike') else None,fright=n_-48 if WHAT.startswith('fright') else None),level=0 if LOW else 3); r_=G['rec']
+TH=dict(re.findall(r'(\w+) = hex\("(#\w+)"\)',re.search(r'\n\tFloor = \{(.*?)\}',open(H+'/../theme_dive.lua.txt').read())[1])); FLOOR={k:TH[v] for k,v in dict(A='orchard',B='orchard',C='reefs',D='cradle',E='orchard',F='storm',G='north',H='south',I='storm',J='orchard',K='storm',L='north',M='reefs',N='south',O='cradle',P='bay',Q='north').items()} # the ground's own colour there, as in the game
+n_=f*6+1; start=0.; G=water.run(luau,dict(kind=kind,road=roads[n],n=n_,start=0.,seed=3,size=size,eye=list(Q.T@div),cam=list(Q.T@cam),top=500.,ground=ground,tone='#%02x%02x%02x'%tuple(int(255*q) for q in np.clip(PL.srgb(hx(FLOOR[l]))*.6+PL.srgb(hx(J['water']['cols'][0]))*.4,0,1)),lit=True,act=(f/10-hit) if WHAT.startswith('strike') else None,fright=n_-48 if WHAT.startswith('fright') else None),level=0 if LOW else 3); r_=G['rec']
 # the camera stands so that the whole animal is in the picture as it is at this moment, the water round it and, if it is near, the diver
 a=Animal(kind); q=np.load(f'/tmp/ga/{kind}.npz'); P,N=ST.place(a,r_['turns'],V(0,0,0),r_['rot']); P=P*size+Q@r_['at']; B=[P[::40]]+([np.array([Q@x['at'] for x in G['soup'] if x['name'] in ('ink','silt','swirl')])] if any(x['name'] in ('ink','silt','swirl') for x in G['soup']) else [])+[div[None]]; B=np.concatenate(B); mid=(P.min(0)+P.max(0))/2; B=B[np.linalg.norm(B-mid,axis=1)<L*.95]; lens=float(A_[7]) if len(A_)>7 else 35; vw=unit(cam-m); rt=unit(np.cross(-vw,V(0,0,1))); up_=np.cross(rt,-vw); x_=(B-mid)@rt; y_=(B-mid)@up_; m=mid+rt*(x_.min()+x_.max())/2+up_*(y_.min()+y_.max())/2; far_=max((x_.max()-x_.min())/2/(18/lens),(y_.max()-y_.min())/2/(11.25/lens))*1.12+L*.1
 for _ in range(14):
@@ -59,7 +60,7 @@ if kind=='whale' and not PLAIN:                                                 
     for k in range(201,249): p0,p1=fish(k,tt),fish(k,tt+.3); leaf(M,p0,unit(p1-p0),V(0,0,1),1.3*(.8+.5*hs(k-200,2)),.65,lambda u,v,p:(np.where((v>0)[:,None],hx('#e8dca0'),hx('#8aa08a')),np.zeros(len(u))),shape=(.1,.9,1,.4,.15,.7),cell=.3)
     M.build('fish')
 to=(Q@r_['at'])-div; swim(tuple(div),float(np.degrees(np.arctan2(to[1],to[0])))+35*(1 if np.dot(np.cross(to,cam-div),V(0,0,1))>0 else -1),float(np.degrees(np.arcsin(unit(to)[2])))*.5,J['swim'][0][3] if J['swim'] else None)
-LAMPS[:]=[(V(*p),V(*c),rr,qq) for p,c,rr,qq in J['lamps']]; w=J['water']; mats.append(material())
+LAMPS[:]=[(V(*p),V(*c),rr,qq) for p,c,rr,qq in J['lamps'] if all(np.linalg.norm(V(*p)-V(*s_[0]))>7 for s_ in J['swim'])]; w=J['water']; mats.append(material())
 for mm in mats: PL.material=lambda mm=mm:mm; waterize(w['cols'],w['dist'],w['near'],w['mist'])
 c=C0
 if not PLAIN and c['shafts']:                                                        # the patches of sun where shafts come down (DiveLook.PATCH)

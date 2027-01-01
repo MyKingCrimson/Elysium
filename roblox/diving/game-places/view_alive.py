@@ -29,6 +29,6 @@ new(); mats=[]; LAMPS[:]=[]; STREAMS[:]=[([V(*p) for p in q[0]],*q[1:]) for q in
 for p in J['pieces']: q=p['name']; o=tex(q,'/tmp/gp',d[q+'_P'].reshape(-1,3),d[q+'_N'].reshape(-1,3),d[q+'_UV'].reshape(-1,2),mats); o.visible_shadow=p['kind']!='roof'
 a=Animal(kind); q=np.load(f'/tmp/ga/{kind}.npz'); P,N=ST.place(a,rec['turns'][-1],V(0,0,0),rec['rot'][-1]); P=P*size+Q@rec['at'][-1]; P2,N2=ST.double(q['both'],P,N); uv=q['UV'].reshape(-1,2); b=np.repeat(q['both'],3); tex(kind,'/tmp/ga',P2,N2,np.r_[uv,uv[b].reshape(-1,3,2)[:,::-1].reshape(-1,2)],mats)
 to=(Q@rec['at'][-1])-div; swim(tuple(div),float(np.degrees(np.arctan2(to[1],to[0])))+35*(1 if np.dot(np.cross(to,cam-div),V(0,0,1))>0 else -1),float(np.degrees(np.arcsin(unit(to)[2])))*.5,J['swim'][0][3] if J['swim'] else None)
-LAMPS[:]=[(V(*p),V(*c),rr,qq) for p,c,rr,qq in J['lamps']]; w=J['water']; mats.append(material())
+LAMPS[:]=[(V(*p),V(*c),rr,qq) for p,c,rr,qq in J['lamps'] if all(np.linalg.norm(V(*p)-V(*s_[0]))>7 for s_ in J['swim'])]; w=J['water']; mats.append(material())
 for mm in mats: PL.material=lambda mm=mm:mm; waterize(w['cols'],w['dist'],w['near'],w['mist'])
 KEY=chr(945+sorted(living.LONG).index(kind)); c=C0; picture(KEY,c['cols'],tuple(cam),tuple(m),float(A_[7]) if len(A_)>7 else 35,c['shafts'],c['motes'],('#000000',.4),c['amb'],c['sun'],c['suncol'],tuple(c['rot'])); Image.open(f'/tmp/sa/place_{KEY}.jpg').save(out,quality=93)
