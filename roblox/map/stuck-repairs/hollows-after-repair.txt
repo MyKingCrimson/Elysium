@@ -1,0 +1,12 @@
+GOOD GROUND NOW, must leave the list:
+-5468,122,2525 low 113 high 122: cells one stands on and can leave 77, without a way out 0
+-5253,158,2530 low 150 high 159: cells one stands on and can leave 58, without a way out 0
+NOBODY GETS THERE ANY MORE:
+-5577,152,1392 low 122 high 127: cells one stands on and can leave 0, without a way out 0
+-5495,103,1793 low 81 high 84: cells one stands on and can leave 0, without a way out 0
+-5988,99,2344 low 81 high 84: cells one stands on and can leave 0, without a way out 0
+-6278,135,1965 low 127 high 136: cells one stands on and can leave 0, without a way out 0
+-6073,102,2346 low 81 high 88: cells one stands on and can leave 0, without a way out 0
+-6096,98,2470 low 78 high 89: cells one stands on and can leave 0, without a way out 0
+STILL A HOLLOW:
+
