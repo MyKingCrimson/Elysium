@@ -1,9 +1,11 @@
-"""python3 stills.py MODEL MOMENTS.txt OUT LABEL W H SAMPLES [cam]   One still of him from a moment that `run.py LUAU moments` wrote: MODEL as for body.py. Cycles, his own game textures, on snow."""
+"""python3 stills.py MODEL MOMENTS.txt OUT LABEL W H SAMPLES [cam] [bare] [light]   One still of him from a moment that `run.py LUAU moments` wrote: MODEL as for body.py. Cycles, his own game textures, on snow."""
 import bpy, json, sys, math
 import numpy as np
 from mathutils import Vector, Matrix
 SRC, TXT, OUT, LABEL, W, H, SMP = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], *map(int, sys.argv[5:8])
 CAM = sys.argv[8] if len(sys.argv) > 8 else "front"
+BARE = "bare" in sys.argv          # without head and upper neck: does the body alone say what he wants?
+LIGHT = float(sys.argv[-1]) if len(sys.argv) > 9 and sys.argv[-1][0].isdigit() else .9   # how strongly his slits glow
 SC = 1 / .717; B = json.load(open(SRC + "/bones.json")); I = {b["n"]: i for i, b in enumerate(B)}
 T = np.array([[0, -1, 0], [0, 0, 1.], [-1, 0, 0]])           # film (ahead, left, up) to Roblox (right, up, back)
 S = np.array([[1, 0, 0], [0, 0, -1.], [0, 1, 0]])            # Roblox to Blender
@@ -15,13 +17,15 @@ for line in open(TXT):
 bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene
 for g in ("body", "wings", "ends"):
     z = np.load(f"{SRC}/{g}.npz"); P = z["P"] @ T.T * SC; N = z["N"] @ T.T; k, w = z["k"], z["w"]
+    if BARE:
+        top = k[np.arange(len(k)), w.argmax(1)]; off = np.array([n in ("Head", "Jaw", "Neck6", "Neck5", "Neck4") or B[i]["p"] in ("Head", "Jaw", "Neck6", "Neck5", "Neck4") for i, n in enumerate(b["n"] for b in B)])[top].reshape(-1, 3).any(1); P = P.copy(); P[np.repeat(off, 3)] = rest[I["Chest"]]; k = k.copy(); k[np.repeat(off, 3)] = I["Chest"]
     Q = np.einsum("nj,njk->nk", w, np.einsum("njab,njb->nja", rot[k], P[:, None] - rest[k]) + pos[k]) @ S.T
     M = np.einsum("nj,njk->nk", w, np.einsum("njab,nb->nja", rot[k], N)) @ S.T; M /= np.linalg.norm(M, axis=1, keepdims=True) + 1e-9
     n = len(Q) // 3; me = bpy.data.meshes.new(g); me.from_pydata(Q.tolist(), [], [(3 * i, 3 * i + 1, 3 * i + 2) for i in range(n)])
     uv = z["UV"].copy(); uv[:, 1] = 1 - uv[:, 1]; me.uv_layers.new().data.foreach_set("uv", uv[np.array([l.vertex_index for l in me.loops])].ravel().astype("f4")); me.normals_split_custom_set_from_vertices(M.tolist())
     o = bpy.data.objects.new(g, me); sc.collection.objects.link(o)
     m = bpy.data.materials.new(g); m.use_nodes = True; nt = m.node_tree; b = nt.nodes["Principled BSDF"]; t = nt.nodes.new("ShaderNodeTexImage"); t.image = bpy.data.images.load(f"{SRC}/{g}.png"); nt.links.new(t.outputs[0], b.inputs["Base Color"])
-    e = nt.nodes.new("ShaderNodeTexImage"); e.image = bpy.data.images.load(f"{SRC}/{g}_glow.png"); e.image.colorspace_settings.name = "Non-Color"; x = nt.nodes.new("ShaderNodeMath"); x.operation = "MULTIPLY"; x.inputs[1].default_value = .9
+    e = nt.nodes.new("ShaderNodeTexImage"); e.image = bpy.data.images.load(f"{SRC}/{g}_glow.png"); e.image.colorspace_settings.name = "Non-Color"; x = nt.nodes.new("ShaderNodeMath"); x.operation = "MULTIPLY"; x.inputs[1].default_value = LIGHT
     nt.links.new(e.outputs[0], x.inputs[0]); nt.links.new(x.outputs[0], b.inputs["Emission Strength"]); nt.links.new(t.outputs[0], b.inputs["Emission Color"]); b.inputs["Roughness"].default_value = .7; b.inputs["Specular IOR Level"].default_value = .25; me.materials.append(m)
 def plain(name, col, rough=.9):
     m = bpy.data.materials.new(name); m.use_nodes = True; b = m.node_tree.nodes["Principled BSDF"]; b.inputs["Base Color"].default_value = (*col, 1); b.inputs["Roughness"].default_value = rough; return m
@@ -31,8 +35,9 @@ def man(x, y):  # somebody as tall as a player: 5.4 studs
     m = plain("man", (.035, .035, .045))
     for a, b, r in (((-.45, 0, 0), (-.35, 0, 2.5), .36), ((.45, 0, 0), (.35, 0, 2.5), .36), ((0, 0, 2.5), (0, 0, 4.1), .72), ((-1.0, 0, 2.3), (-.8, 0, 4.1), .27), ((1.0, 0, 2.3), (.8, 0, 4.1), .27), ((0, 0, 4.85), (0, 0, 4.9), .55)):
         a, b = Vector(a), Vector(b); d = b - a; bpy.ops.mesh.primitive_cylinder_add(radius=r, depth=d.length + r, location=Vector((x, y, 0)) + (a + b) / 2); o = bpy.context.object; o.rotation_euler = d.to_track_quat("Z", "Y").to_euler(); o.data.materials.append(m)
-man(-16, 62)
-cams = {"front": ((-66, 88, 15), (3, 10, 15.5), 36), "side": ((-112, 34, 13), (-2, 14, 15), 46), "near": ((-36, 74, 11), (1, 27, 15), 44)}
+man(-13, 56)
+cams = {"front": ((-66, 88, 15), (3, 10, 15.5), 36), "side": ((-128, 58, 11), (-4, 2, 20), 31), "behind": ((-70, -78, 17), (-2, 4, 15), 33), "near": ((-36, 74, 11), (1, 27, 15), 44)}
+hd = S @ pos[I["Head"]]; cams["face"] = (tuple(hd + np.array([-27, 27, 3.])), tuple(hd + np.array([1.5, 2, -1.5])), 42)
 c, t, lens = cams[CAM]; cd = bpy.data.cameras.new("c"); cd.lens = lens; co = bpy.data.objects.new("c", cd); co.location = c; co.rotation_euler = (Vector(t) - Vector(c)).to_track_quat("-Z", "Y").to_euler(); sc.collection.objects.link(co); sc.camera = co
 l = bpy.data.lights.new("sun", "SUN"); l.energy = 3.2; l.color = (1, .83, .66); l.angle = .03; lo = bpy.data.objects.new("sun", l); lo.rotation_euler = (math.radians(58), 0, math.radians(-118 + 180)); sc.collection.objects.link(lo)
 w = bpy.data.worlds.new("w"); sc.world = w; w.use_nodes = True; bg = w.node_tree.nodes["Background"]; bg.inputs[0].default_value = (.36, .44, .58, 1); bg.inputs[1].default_value = .75

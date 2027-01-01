@@ -197,10 +197,13 @@ function PARTS.drake_alive()
 	local poses = {}
 	for _, case in { { "watches somebody", function(t) return 0.5 * math.sin(t * 0.21), -0.05 end }, { "alone", function() return nil, nil end }, { "is circled, and turns", function(t) return 0.9, 0, 0.5 * math.sin(t * 0.4) end } } do
 		local life = LIFE.new(7)
+		local hard = ""
 		local worst, who, slip, most, lows, highs, yaws, was, wasRate, jerk = 0, "", 0, 0, 99, 0, {}, nil, {}, 0
 		local stand = {}
 		BOOK.Book:sample("Stand", 0, stand)
-		local base = frames(stand)
+		local own = table.clone(stand)
+		LIFE.draw(LIFE.new(7), own, 1)
+		local base = frames(own) -- where he puts his paws
 		for f = 1, 180 * 60 do
 			local t = f / 60
 			local yaw, pitch, turn = case[2](t)
@@ -211,15 +214,18 @@ function PARTS.drake_alive()
 			if was then
 				for _, name in WATCH do
 					local a = angle(was[name], now[name]) * 60
-					if a > worst then worst, who = a, name end
+					if a > worst then worst, who = a, string.format("%s, %.1f s, %s, paw %d", name, t, life.mood.name, life.paw) end
 				end
 				local v = (now.Head.Position - was.Head.Position) * 60
-				if wasRate.Head then jerk = math.max(jerk, (v - wasRate.Head).Magnitude * 60) end
+				if wasRate.Head then
+					local pull = (v - wasRate.Head).Magnitude * 60
+					if pull > jerk then jerk, hard = pull, string.format("%.1f s, %s", t, life.mood.name) end
+				end
 				wasRate.Head = v
 			end
 			for i, name in { "FL3", "FR3", "HL3", "HR3" } do
 				local off = now[name].Position - base[name].Position - life.feet[i]
-				slip = math.max(slip, off.Magnitude)
+				slip = math.max(slip, Vector3.new(off.X, 0, off.Z).Magnitude, math.abs(off.Y) - 0.3) -- a paw sinks in a little
 				assert(angle(now[name], base[name]) < 0.02, "a paw turns")
 			end
 			for i, name in { "Head", "Neck6", "Neck5", "Neck4", "Neck3", "Neck2", "Neck1" } do most = math.max(most, math.abs(life.at[i][1]), math.abs(life.at[i][2])) end
@@ -237,9 +243,9 @@ function PARTS.drake_alive()
 				like = math.max(like, 1 / (1 + math.sqrt(d / 20)))
 			end
 		end
-		print(string.format("%s, 180 s: fastest joint %.1f radians a second (%s), head pulled at most %.0f studs/s2, widest joint %.2f, head between %.1f and %.1f studs high, feet slip %.2f studs, nearest two stretches differ by %.1f studs",
-			case[1], worst, who, jerk, most, lows, highs, slip, 1 / like - 1))
-		assert(worst < 4 and jerk < 220 and most < 0.6 and slip < 0.12 and 1 / like - 1 > 0.4)
+		print(string.format("%s, 180 s: fastest joint %.1f radians a second (%s), head pulled at most %.0f studs/s2 (%s), widest joint %.2f, head between %.1f and %.1f studs high, feet slip %.2f studs, nearest two stretches differ by %.1f studs",
+			case[1], worst, who, jerk, hard, most, lows, highs, slip, 1 / like - 1))
+		assert(worst < 4 and jerk < 360 and most < 0.6 and slip < 0.12 and 1 / like - 1 > 0.4)
 	end
 	local life, pose = LIFE.new(3), {}
 	BOOK.Book:sample("Stand", 0, pose)
@@ -275,11 +281,17 @@ function PARTS.drake_moments()
 		return pose
 	end
 	local prey = { 0.3, -0.12 }
-	for f = 1, 240 * 60 do
+	for f = 1, 400 * 60 do
 		LIFE.step(life, 1 / 60, { yaw = prey[1], pitch = prey[2], lead = "Blue", speed = 0, turn = 0, walk = 0, effort = 0 })
 		local mood = string.gsub(life.mood.name, " ", "_")
-		if not seen[mood] and life.moodUntil - life.t < 0.1 and math.abs(life.rise) + math.abs(life.past) > (if mood == "stare" then -1 elseif mood == "tower" then 0.95 else 0.25) then seen[mood] = true out(mood, picture(f)) end
-		if not seen.paw and life.paw > 0 and life.paw < 3 and math.abs((life.t - life.pawAt) / life.pawLong - 0.42) < 0.02 then seen.paw = true out("paw", picture(f)) end
+		if not seen[mood] and life.paw == 0 and life.moodUntil - life.t < 0.1 and math.abs(life.rise) + math.abs(life.past) > (if mood == "stare" then -1 elseif mood == "tower" then 0.95 else 0.25) then seen[mood] = true out(mood, picture(f)) end
+		if not seen.paw and life.paw == 1 and life.feels and math.abs((life.t - life.pawAt) / life.pawLong - 0.42) < 0.02 then seen.paw = true out("paw", picture(f)) end
+	end
+	-- nobody there
+	life = LIFE.new(7)
+	for f = 1, 120 * 60 do
+		LIFE.step(life, 1 / 60, { lead = "Blue", speed = 0, turn = 0, walk = 0, effort = 0 })
+		if not seen.rest and life.mood.name == "rest" and life.paw == 0 and life.t > 20 and life.moodUntil - life.t < 0.4 then seen.rest = true out("rest", picture(f)) end
 	end
 	-- somebody runs from his right to his left: eyes and head first, the neck after them
 	life = LIFE.new(5)

@@ -673,7 +673,8 @@ table.insert(NEW, { path = 'ReplicatedStorage.DrakeLiving', class = 'ModuleScrip
 -- Dependencies: DrakeRig (pivots). Pure numbers, no instances; run offline by tools/drake/alive.
 -- Public: new(seed) -> life; step(life, dt, sense); draw(life, pose, weight): lays it over a pose, `weight` 0 to 1.
 --
--- One will is born in the head and runs down the neck: the head turns first, each joint after it takes its share, and the head comes back to the middle of its range.
+-- To look at somebody is born in the head and runs down the neck: the head first, the shoulders half a second later with two small steps, the hips last.
+-- What he is about to do is born in hips and shoulders: every mood is a stand of the whole body (Stand), the neck and the wings come after it.
 -- His feet hold the ground: whatever hips and chest do, the legs give way in hip, knee and ankle. Radians, studs, seconds; the axes of the creature, forward -Z.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RIG = require(ReplicatedStorage:WaitForChild("DrakeRig")) :: any
@@ -682,42 +683,73 @@ local PARTS = RIG.Parts
 export type Sense = { yaw: number?, pitch: number?, lead: string?, speed: number, turn: number, walk: number, effort: number } -- yaw, pitch: to whom he hunts, seen from his neck; effort: 1 after a blow
 
 local CFG = {
-	Step = 1 / 60, Most = 5, -- seconds the longest step of the muscles; the most of them for one picture
+	Tick = 1 / 60, Most = 5, -- seconds the longest step of the muscles; the most of them for one picture
 	Yaw = 1.2, Pitch = 0.4, -- how far he looks round, up and down
 	Head = 0.42, Joint = 0.2, Nod = 0.2, -- the most the head, and one joint of the neck, turn against the next
 	Run = 0.085, -- seconds a change of mind needs from one joint to the next
 	Pull = { 7.5, 4.2 }, Damp = 0.82, -- how hard the head and the root of the neck pull themselves there
 	Rise = { Up = 0.48, Down = 0.32 }, -- radians the root of the neck goes up or down at most
 	Sway = { Side = 0.75, Ahead = 0.55, Down = 0.45, Roll = 0.035, Pull = 1.9, Stay = { 1.8, 6.5 } }, -- his weight goes from leg to leg
-	Crouch = 0.35, -- studs his body sinks as he stalks
-	Paw = { High = 1.5, Ahead = 0.9, Seconds = { 0.8, 1.25 }, After = { 5, 14 }, Speed = 0.6 }, -- now and then he lifts a paw and sets it down a little further
+	Body = { Pull = 2.1, Damp = 0.86, Chest = 2.2, Hips = 1.5 }, -- how briskly his body goes into a mood; how the shoulders, then the hips, come after where he looks
+	Follow = { Chest = 0.2, Hips = 0.07, From = 0.5 }, -- the share of his look that shoulders and hips take, and from how many radians on
+	Paw = { High = 4.6, Ahead = 3.4, Feel = 0.6, Seconds = { 1.7, 2.6 }, After = { 6, 15 }, Keep = { 3, 7 }, Speed = 0.6 }, -- now and then a paw feels ahead: up, held, set down, and then only he leans on it; seconds until he takes it back
+	Step = { Off = 1.1, High = 1.7, Seconds = 0.42 }, -- a paw that stands this far from where his body wants it takes a small step
+	Chin = { Low = 10, Soft = 4, Reach = 27, Most = 0.4 }, -- studs the joint of his head stays above the ground
+	Press = 0.16, Splay = 0.1, Put = CFrame.new(-11.9, 8.1, -8.6), Floor = { 0, 0, -0.1, -0.5 }, -- studs a paw sinks in and radians its toes spread under his weight; what it takes to set each paw of the stand down on the ground
 	Bend = 0.17, Bank = 0.03, -- how far his back bends into a turn for every radian a second, and leans
-	Breath = { Long = 4.3, Short = 1.25, In = 0.38, Rest = 0.16, Deep = { 0.75, 1.25 }, Pant = 1.5 }, -- seconds a breath lasts at rest and out of breath, the shares of it he draws in and holds still
+	Breath = { Long = 4.6, Short = 1.25, In = 0.36, Rest = 0.2, Deep = { 0.7, 1.3 }, Pant = 1.5, Ribs = 2.4, Wings = 0.03 }, -- seconds a breath lasts at rest and out of breath, the shares of it he draws in and holds still; how far ribs and wings go with it
 	Blink = { 1.1, 6.5 }, Lid = 0.44, Shut = 0.2,
-	Tail = { Feel = 0.24, Up = 0.05, Pull = 2.3, Damp = 0.42 }, -- how far a turn leaves his tails behind, in radians for a radian a second
-	Wings = { After = { 6, 17 }, Lift = 0.1, Pull = 6, Damp = 0.33, Spread = 0.13 }, -- he shakes them into place; and they rise a little when he makes himself large, and lie close when he stalks
+	Tail = { Clear = 0.045, Feel = 0.24, Up = 0.05, Pull = 2.3, Damp = 0.42 }, -- how far a turn leaves his tails behind, in radians for a radian a second
+	Wings = { After = { 6, 17 }, Lift = 0.1, Pull = 6, Damp = 0.33, Fold = 2.1, Late = 0.25, -- he shakes them into place; how briskly they fold and open, and how much later than his shoulders
+		Arm = 0.62, Fore = -1.05, Hand = { 0.8, 0.6, 0.42, 0.26 }, In = 0.3, Open = 0.2 }, -- what folding them is, in radians of each joint and of the four fingers, which close like a fan; and opening them
+	Jaw = { Shut = 0.3, Pull = 5, Lip = 0.35 }, -- radians from the jaw of the stand to a closed mouth; studs his lips draw up
 }
--- How he can be: how often, the root of the neck up or down, how far past what he looks at, tilt of the head, seconds he stays so (least, most).
-type Mood = { name: string, often: number, rise: number, past: number, tilt: number, stay: { number } }
+-- How his whole body stands in a mood, against the plain stand: studs his hips go (y up, z back), radians his back pitches (up in front) and his chest opens, his hips sag to one side (roll, x), studs his
+-- shoulder blades stand up through his back; wings: 1 folded flat, 0 as they are, below 0 open; shut: how closed his mouth is; anger: lips and the light in his neck; hold: he forgets to breathe; restless: how much sooner his weight goes over.
+type Stand = { y: number, z: number, pitch: number, chest: number, roll: number, x: number, blade: number, wings: number, shut: number, anger: number, hold: number, restless: number }
+local function stand(y: number, z: number, pitch: number, chest: number, roll: number, x: number, blade: number, wings: number, shut: number, anger: number, hold: number, restless: number): Stand
+	return { y = y, z = z, pitch = pitch, chest = chest, roll = roll, x = x, blade = blade, wings = wings, shut = shut, anger = anger, hold = hold, restless = restless }
+end
+-- How he can be: how often, the root of the neck up or down, how far past what he looks at, tilt of the head, seconds he stays so (least, most), and the stand.
+type Mood = { name: string, often: number, rise: number, past: number, tilt: number, stay: { number }, body: Stand }
 local HUNTS: { Mood } = {
-	{ name = "stare", often = 3, rise = 0, past = 0, tilt = 0.04, stay = { 0.5, 2 } },
-	{ name = "stalk", often = 3, rise = -1, past = 0.05, tilt = 0.06, stay = { 0.6, 1.9 } }, -- head low, eyes up
-	{ name = "tower", often = 2, rise = 1, past = 0.05, tilt = 0.03, stay = { 0.4, 1.5 } }, -- looks down on you
-	{ name = "one eye", often = 2, rise = 0.2, past = 0.34, tilt = 0.14, stay = { 0.3, 1.2 } },
-	{ name = "scent", often = 2, rise = -0.8, past = 0.12, tilt = 0.1, stay = { 0.3, 0.8 } },
-	{ name = "beside", often = 1, rise = 0.15, past = 0.8, tilt = 0.08, stay = { 0.2, 0.6 } }, -- something else has his ear; then back to you
+	{ name = "stare", often = 3, rise = 0.25, past = 0, tilt = 0.04, stay = { 1, 2.4 }, body = stand(-0.5, -0.8, 0.01, 0.02, 0, 0, 0, -0.35, 0.75, 0.25, 1, 0.3) }, -- he has you: wings a little open, not a breath
+	{ name = "stalk", often = 3, rise = -0.45, past = 0.05, tilt = 0.06, stay = { 1.6, 3.4 }, body = stand(-1.2, -1.6, -0.15, 0, 0, 0, 2.7, 1, 0.55, 0.5, 0, 2.6) }, -- chest to the ground, hindquarters high
+	{ name = "tower", often = 2, rise = 1, past = 0.05, tilt = 0.03, stay = { 0.9, 2.2 }, body = stand(-3.4, 3.2, 0.34, 0.14, 0, 0, -0.6, -1, 0.1, 1, 0, 0.6) }, -- front legs long, chest open, his weight behind
+	{ name = "one eye", often = 2, rise = 0.2, past = 0.34, tilt = 0.14, stay = { 0.8, 1.9 }, body = stand(-0.6, 0.8, 0.02, 0.03, 0.05, 1.2, 0.8, 0.1, 0.8, 0.2, 0, 0.7) },
+	{ name = "scent", often = 2, rise = -0.8, past = 0.12, tilt = 0.1, stay = { 0.8, 1.6 }, body = stand(-0.6, -1.8, -0.1, -0.02, 0, 0, 1.2, 0.5, 1, 0, 0, 1) },
+	{ name = "beside", often = 1, rise = -0.1, past = 0.8, tilt = 0.08, stay = { 0.7, 1.6 }, body = stand(-3.6, 1.6, 0.1, -0.03, 0.24, 3.6, 0.3, 1, 1, 0, 0, 0.4) }, -- as if you were nothing: one hip sags
 }
 local ALONE: { Mood } = {
-	{ name = "far", often = 3, rise = 0.8, past = 0.9, tilt = 0.04, stay = { 0.6, 2 } },
-	{ name = "ground", often = 3, rise = -1, past = 0.6, tilt = 0.08, stay = { 0.3, 1.1 } },
-	{ name = "behind", often = 1.5, rise = 0.3, past = 1.15, tilt = 0.1, stay = { 0.4, 1.4 } }, -- to his own tails
-	{ name = "rest", often = 2, rise = -0.3, past = 0.15, tilt = 0.03, stay = { 0.8, 2 } },
+	{ name = "far", often = 3, rise = 0.8, past = 0.9, tilt = 0.04, stay = { 1, 2.6 }, body = stand(-1, 1, 0.1, 0.05, 0.03, 0.6, 0, 0.3, 1, 0, 0, 0.5) },
+	{ name = "ground", often = 3, rise = -0.75, past = 0.6, tilt = 0.08, stay = { 0.8, 1.8 }, body = stand(-1.2, -0.8, -0.1, 0, 0.03, 0.6, 1, 0.7, 1, 0, 0, 1) },
+	{ name = "behind", often = 1.5, rise = 0.3, past = 1.15, tilt = 0.1, stay = { 0.8, 1.8 }, body = stand(-1, 0.3, 0.03, 0, 0.06, 1, 0, 0.4, 1, 0, 0, 0.6) }, -- to his own tails
+	{ name = "rest", often = 3, rise = -0.5, past = 0.15, tilt = 0.03, stay = { 2.5, 6 }, body = stand(-4.6, 1.8, 0.11, -0.02, 0.12, 2, 0.2, 1, 1, 0, 0, 0.3) },
 }
+local PLAIN = stand(0, 0, 0, 0, 0, 0, 0, 0, 0.5, 0, 0, 1)
 -- Who leads shows in all of it: how long he stays with a thing, what he does most.
 local TEMPERS: { [string]: { stay: number, more: string } } = {
 	Red = { stay = 0.65, more = "one eye" }, Blue = { stay = 1.25, more = "stare" }, Green = { stay = 1.1, more = "tower" }, Ochre = { stay = 0.8, more = "scent" },
 }
 local NECK = { "Head", "Neck6", "Neck5", "Neck4", "Neck3", "Neck2", "Neck1" }
+local TOES: { { string } } = {} -- of each paw, the root of each toe, the outermost first; the last one is the thumb
+for i, leg in { "FL", "FR", "HL", "HR" } do
+	TOES[i] = {}
+	for k = 0, 3 do table.insert(TOES[i], leg .. "t" .. k .. "a") end
+end
+local PUT = { "FL4" } -- every joint of the front left paw
+for k = 0, 4 do for _, half in { "a", "b" } do table.insert(PUT, "FLt" .. k .. half) end end
+-- joints that only soften a bend: half of another one; and of a limb's own turning about its length, a share
+local HALVES, TWISTS = {}, {} :: { { any } }
+for _, side in { "L", "R" } do
+	for _, leg in { "F", "H" } do
+		local l = leg .. side
+		HALVES[l .. "e"], HALVES[l .. "w"], HALVES[l .. "h"] = l .. "2", l .. "3", l .. "1"
+		table.insert(TWISTS, { l .. "u", l .. "1", (PARTS[l .. "2"].pivot - PARTS[l .. "1"].pivot).Unit, -0.65 })
+		table.insert(TWISTS, { l .. "v", l .. "3", (PARTS[l .. "3"].pivot - PARTS[l .. "2"].pivot).Unit, 0.6 })
+	end
+	HALVES["W" .. side .. "h"], HALVES["W" .. side .. "e"] = "W" .. side .. "1", "W" .. side .. "2"
+end
 local LEGS = { { "FL1", "FL2", "FL3" }, { "FR1", "FR2", "FR3" }, { "HL1", "HL2", "HL3" }, { "HR1", "HR2", "HR3" } }
 
 local DrakeLiving = {}
@@ -753,12 +785,14 @@ function DrakeLiving.new(seed: number): any
 		mood = nil :: Mood?, moodUntil = 0, side = 1, past = 0, tiltTo = 0, rise = 0, hunting = false, gaze = 0, nod = 0,
 		-- joint by joint, the head first: what has reached it, where it is, how fast it goes: yaw, nod, roll
 		want = {} :: { { number } }, at = {} :: { { number } }, rate = {} :: { { number } },
-		sway = { 0, 0, 0 }, swayRate = { 0, 0, 0 }, swayTo = { 0, 0, 0 }, swayUntil = 0, crouch = 0, crouchRate = 0,
-		paw = 0, pawAt = 0, pawLong = 1, pawNext = 4, feet = { Vector3.zero, Vector3.zero, Vector3.zero, Vector3.zero }, stepFrom = Vector3.zero, stepTo = Vector3.zero,
+		sway = { 0, 0, 0 }, swayRate = { 0, 0, 0 }, swayTo = { 0, 0, 0 }, swayUntil = 0, body = table.clone(PLAIN) :: any, bodyRate = {} :: { [string]: number }, yaw = 0, chest = 0, chestRate = 0, hips = 0, hipsRate = 0, neckRise = 0,
+		paw = 0, pawAt = 0, pawLong = 1, pawNext = 4, feels = false, feet = { Vector3.zero, Vector3.zero, Vector3.zero, Vector3.zero }, stepFrom = Vector3.zero, stepTo = Vector3.zero,
+		ahead = { Vector3.zero, Vector3.zero, Vector3.zero, Vector3.zero }, backAt = math.huge, lifted = { 0, 0, 0, 0 },
 		bend = 0, bendRate = 0, breath = hash(seed), deep = 1, swell = 0, later = 0, effort = 0,
 		blinkAt = 1 + 3 * hash(seed + 2), blink = 0, tail = 0, tailRate = 0, tailUp = 0, tailUpRate = 0, turn = 0,
-		spread = 0, spreadRate = 0, wing = { 0, 0 }, wingRate = { 0, 0 }, wingNext = 3 + 6 * hash(seed + 4), walk = 0,
+		wing = { 0, 0 }, wingRate = { 0, 0 }, wingNext = 3 + 6 * hash(seed + 4), fold = 0, folded = 0, foldRate = 0, held = 0, walk = 0,
 	}
+	for name in PLAIN :: any do life.bodyRate[name] = 0 end
 	for i = 1, #NECK do life.want[i], life.at[i], life.rate[i] = { 0, 0, 0 }, { 0, 0, 0 }, { 0, 0, 0 } end
 	return life
 end
@@ -781,7 +815,7 @@ local function change(life: any, sense: Sense, hunts: boolean)
 	life.past = pick.past * (0.6 + 0.4 * dice(life)) * life.side
 	life.tiltTo = pick.tilt * (dice(life) * 2 - 1) + pick.tilt * 0.5 * life.side
 	life.rise = math.clamp(pick.rise * (0.6 + 0.5 * dice(life)), -1, 1)
-	life.moodUntil = life.t + 0.75 + between(life, pick.stay) * temper.stay -- the way there, and the stay
+	life.moodUntil = life.t + 1 + between(life, pick.stay) * temper.stay -- the way there, and the stay
 end
 
 local function neck(life: any, sense: Sense, h: number)
@@ -789,7 +823,9 @@ local function neck(life: any, sense: Sense, h: number)
 	if hunts ~= life.hunting or life.t >= life.moodUntil then change(life, sense, hunts) end
 	life.hunting = hunts
 	local yaw = math.clamp((sense.yaw or 0) + life.past, -CFG.Yaw, CFG.Yaw)
-	local rise = life.rise * (if life.rise > 0 then CFG.Rise.Up else CFG.Rise.Down)
+	life.neckRise += (life.rise - life.neckRise) * (1 - math.exp(-h / 0.35)) -- after his shoulders
+	life.yaw = yaw
+	local rise = life.neckRise * (if life.neckRise > 0 then CFG.Rise.Up else CFG.Rise.Down)
 	local nod = math.clamp(if hunts then sense.pitch or 0 else -0.12 + life.rise * 0.1, -CFG.Pitch, CFG.Pitch)
 	local n = #NECK
 	-- what the head sees at once reaches the joints one after another
@@ -819,45 +855,96 @@ local function neck(life: any, sense: Sense, h: number)
 	at[3], rate[3] = spring(at[3], rate[3], life.tiltTo, CFG.Pull[1] * 0.7, CFG.Damp, h)
 end
 
+-- Hips and shoulders go into the mood; the shoulders come round to where he looks, and the hips after them.
+local function torso(life: any, sense: Sense, h: number)
+	local B, F = CFG.Body, CFG.Follow
+	local mood = life.mood
+	local to: any, at, rate = if mood then mood.body else PLAIN, life.body, life.bodyRate
+	for name, want in to do
+		if name == "roll" or name == "x" then want *= life.side end
+		at[name], rate[name] = spring(at[name], rate[name], want, if name == "shut" or name == "anger" then CFG.Jaw.Pull else B.Pull, B.Damp, h)
+	end
+	local past = math.max(0, math.abs(life.yaw) - F.From * 0.3) * math.sign(life.yaw)
+	life.chest, life.chestRate = spring(life.chest, life.chestRate, past * F.Chest, B.Chest, 1, h)
+	life.hips, life.hipsRate = spring(life.hips, life.hipsRate, life.chest * F.Hips / F.Chest, B.Hips, 1, h)
+end
+
+-- Where his body wants a paw, against the stand: the front ones go round with his shoulders.
+local function wanted(life: any, i: number): Vector3
+	if i > 2 then return life.ahead[i] end
+	local pivot = PARTS[LEGS[i][3]].pivot
+	local arm = Vector3.new(pivot.X, 0, pivot.Z - PARTS.Hips.pivot.Z)
+	return CFrame.Angles(0, life.chest * 0.8, 0) * arm - arm + life.ahead[i]
+end
+
 local function weight(life: any, sense: Sense, h: number)
-	local S, P = CFG.Sway, CFG.Paw
+	local S, P, Q = CFG.Sway, CFG.Paw, CFG.Step
 	local still = sense.speed < P.Speed and math.abs(sense.turn) < 0.06 and sense.walk < 0.05
 	if life.t >= life.swayUntil and life.paw == 0 then
 		local side = if life.swayTo[1] > 0 then -1 else 1
-		life.swayTo = { side * (0.25 + 0.75 * dice(life)), dice(life) * 2 - 1, dice(life) }
-		life.swayUntil = life.t + between(life, S.Stay)
+		life.swayTo = { side * (0.35 + 0.65 * dice(life)), dice(life) * 2 - 1, dice(life) }
+		life.swayUntil = life.t + between(life, S.Stay) / math.max(0.3, life.body.restless)
 	end
-	if life.paw == 0 and still and life.t >= life.pawNext then -- a paw has stood long enough; first his weight goes off it
-		life.paw = 1 + math.floor(dice(life) * 4) % 4
-		life.pawAt, life.pawLong = life.t + 0.7, between(life, P.Seconds)
-		life.swayTo = { if life.paw % 2 == 1 then 1 else -1, if life.paw <= 2 then 0.7 else -0.7, 0.3 }
-		life.swayUntil = life.pawAt + life.pawLong + 0.4
-		life.stepFrom = life.feet[life.paw]
-		life.stepTo = Vector3.new((dice(life) - 0.5) * P.Ahead, 0, (dice(life) * 2 - 1) * P.Ahead)
+	if life.t > life.backAt and life.paw == 0 then -- the paw that felt ahead comes home
+		for i = 1, 4 do life.ahead[i] = Vector3.zero end
+		life.backAt = math.huge
 	end
+	if life.paw == 0 and still then
+		local off, which = Q.Off, 0
+		for i = 1, 4 do
+			local gap = (wanted(life, i) - life.feet[i]).Magnitude
+			if gap > off then off, which = gap, i end
+		end
+		if which > 0 then -- a small step
+			life.paw, life.feels, life.pawAt, life.pawLong = which, false, life.t + 0.06, Q.Seconds
+			life.stepFrom = life.feet[which]
+		elseif life.t >= life.pawNext and life.body.hold < 0.5 and life.body.restless > 0.55 then -- a paw feels ahead; first his weight goes off it
+			which = 1 + math.floor(dice(life) * 2) % 2
+			life.paw, life.feels, life.pawAt, life.pawLong = which, true, life.t + 0.6, between(life, P.Seconds)
+			life.swayTo, life.swayUntil = { if which == 1 then 1 else -1, -0.7, 0.3 }, life.pawAt + life.pawLong
+			life.stepFrom = life.feet[which]
+			life.ahead[which] = Vector3.new((dice(life) - 0.5) * 1.2, 0, -P.Ahead * (0.7 + 0.3 * dice(life)))
+			life.backAt = life.pawAt + life.pawLong + between(life, P.Keep)
+		end
+	end
+	for i = 1, 4 do life.lifted[i] *= math.exp(-9 * h) end
 	if life.paw > 0 then
 		local u = (life.t - life.pawAt) / life.pawLong
+		local foot = life.paw
 		if u > 0 then
-			-- up quickly, forward, and down with care
-			local lift = if u < 0.4 then soft(u / 0.4) else 1 - soft((u - 0.4) / 0.6)
-			life.feet[life.paw] = life.stepFrom:Lerp(life.stepTo, soft((u - 0.15) / 0.7)) + Vector3.new(0, lift * P.High, 0)
+			local goal = wanted(life, foot)
+			if life.feels then
+				-- up, held there while it feels about, down with care
+				local lift = if u < 0.28 then soft(u / 0.28) else 1 - soft((u - 0.68) / 0.32)
+				local feel = math.sin(math.clamp((u - 0.28) / 0.45, 0, 1) * math.pi * 3) * P.Feel * soft(lift * 4 - 3)
+				life.feet[foot] = life.stepFrom:Lerp(goal, soft((u - 0.2) / 0.5)) + Vector3.new(0, lift * P.High + feel * 0.4, feel)
+				life.lifted[foot] = lift
+			else
+				local lift = math.sin(math.pi * math.clamp(u, 0, 1)) ^ 1.3
+				life.feet[foot] = life.stepFrom:Lerp(goal, soft(u)) + Vector3.new(0, lift * Q.High, 0)
+				life.lifted[foot] = math.max(life.lifted[foot], lift * 0.6)
+			end
 		end
 		if u >= 1 then
-			life.feet[life.paw] = life.stepTo
-			life.paw, life.pawNext = 0, life.t + between(life, P.After)
+			life.feet[foot] = wanted(life, foot)
+			life.paw = 0
+			if life.feels then -- and only now he leans on it
+				life.pawNext = life.t + between(life, P.After)
+				life.swayTo, life.swayUntil = { if foot == 1 then -1 else 1, 1, 0.5 }, life.t + 2
+			end
 		end
 	elseif not still then
-		for i, foot in life.feet do life.feet[i] = foot * math.exp(-5 * h) end -- the walk sets them down anew
+		for i, foot in life.feet do life.feet[i], life.ahead[i] = foot * math.exp(-5 * h), Vector3.zero end -- the walk sets them down anew
 	end
-	life.crouch, life.crouchRate = spring(life.crouch, life.crouchRate, math.max(0, -life.rise) * CFG.Crouch, 2.4, 1, h)
-	for k = 1, 3 do life.sway[k], life.swayRate[k] = spring(life.sway[k], life.swayRate[k], life.swayTo[k], S.Pull, 0.9, h) end
+	for k = 1, 3 do life.sway[k], life.swayRate[k] = spring(life.sway[k], life.swayRate[k], life.swayTo[k], S.Pull * (0.8 + 0.2 * life.body.restless), 0.9, h) end
 end
 
 local function rest(life: any, sense: Sense, h: number)
 	local B, W, L = CFG.Breath, CFG.Wings, CFG.Tail
 	-- breath: short and deep after a blow, long and uneven at rest
 	life.effort += (math.max(sense.effort, sense.walk * 0.25) - life.effort) * (1 - math.exp(-h / (if sense.effort > life.effort then 0.4 else 3.5)))
-	life.breath += h / (B.Long + (B.Short - B.Long) * life.effort) / (0.8 + 0.2 * life.deep)
+	life.held += ((if life.body.hold > 0.5 and life.effort < 0.25 then 1 else 0) - life.held) * (1 - math.exp(-5 * h)) -- who stares forgets to breathe
+	life.breath += h * (1 - 0.97 * life.held) / (B.Long + (B.Short - B.Long) * life.effort) / (0.8 + 0.2 * life.deep)
 	if life.breath >= 1 then
 		life.breath -= 1
 		life.deep = between(life, B.Deep)
@@ -878,7 +965,9 @@ local function rest(life: any, sense: Sense, h: number)
 	life.bend, life.bendRate = spring(life.bend, life.bendRate, math.clamp(life.turn, -1.2, 1.2), 3, 0.9, h)
 	life.tail, life.tailRate = spring(life.tail, life.tailRate, math.clamp(-life.turn * L.Feel - life.swayRate[1] * 0.05, -0.3, 0.3), L.Pull, L.Damp, h)
 	life.tailUp, life.tailUpRate = spring(life.tailUp, life.tailUpRate, math.clamp(life.swayRate[3] * 0.03 + life.later * 0.008, -L.Up, L.Up), L.Pull, L.Damp, h)
-	life.spread, life.spreadRate = spring(life.spread, life.spreadRate, life.rise, 1.7, 0.85, h)
+	-- his wings belong to his mood, a little after his shoulders
+	life.fold += (life.body.wings - life.fold) * (1 - math.exp(-h / W.Late))
+	life.folded, life.foldRate = spring(life.folded, life.foldRate, life.fold, W.Fold, 0.9, h)
 	-- wings: lifted off his back a little, and laid down again, one after the other
 	if life.t >= life.wingNext then
 		life.wingNext = life.t + between(life, W.After)
@@ -886,19 +975,20 @@ local function rest(life: any, sense: Sense, h: number)
 	end
 	for k = 1, 2 do
 		local since = life.t - (if life.wingFrom then life.wingFrom[k] else life.t + 9)
-		local to = life.spread * W.Spread + (if since > 0 and since < 0.55 then W.Lift else 0) + 0.008 * life.swell
+		local to = (if since > 0 and since < 0.55 then W.Lift else 0) + 0.008 * life.swell
 		life.wing[k], life.wingRate[k] = spring(life.wing[k], life.wingRate[k], to, W.Pull, W.Damp, h)
 	end
 end
 
 function DrakeLiving.step(life: any, dt: number, sense: Sense)
 	life.walk = sense.walk
-	local all = math.min(dt, CFG.Step * CFG.Most)
-	local n = math.max(1, math.ceil(all / CFG.Step - 0.1))
+	local all = math.min(dt, CFG.Tick * CFG.Most)
+	local n = math.max(1, math.ceil(all / CFG.Tick - 0.1))
 	for _ = 1, n do -- whole steps of one picture, never a picture with none of them or two
 		local h = all / n
 		life.t += h
 		neck(life, sense, h)
+		torso(life, sense, h)
 		weight(life, sense, h)
 		rest(life, sense, h)
 	end
@@ -964,35 +1054,91 @@ function DrakeLiving.draw(life: any, pose: { [string]: CFrame }, w: number)
 		local parent = PARTS[leg[1]].parent
 		local cf = before[parent]
 		for _, name in leg do cf *= (pose[name] or CFrame.identity) + (PARTS[name].pivot - PARTS[PARTS[name].parent].pivot) end
-		held[i] = cf + life.feet[i] * w
+		local load = (1 - life.lifted[i]) * (1 + (if i % 2 == 1 then -1 else 1) * life.sway[1] * 0.5) -- what he puts on it
+		if i == 1 then -- the stand of the clip has this paw on tiptoe: he puts it down whole
+			local down = w * (1 - life.walk)
+			cf = cf:Lerp(CFG.Put, down) + Vector3.new(0, 6 * down * (1 - down), 0)
+			for _, toe in PUT do if pose[toe] then pose[toe] = pose[toe]:Lerp(CFrame.identity, down) end end
+		end
+		held[i] = cf + (life.feet[i] + Vector3.new(0, CFG.Floor[i] * (1 - life.walk) - CFG.Press * load, 0)) * w
+		for k, toe in TOES[i] do -- the toes spread under his weight, and hang together in the air
+			local way = (k - 2.5) * (if i % 2 == 1 then -1 else 1)
+			add(pose, toe, CFrame.Angles(-0.45 * life.lifted[i] * w, way * CFG.Splay * (load - 0.5) * w, 0))
+		end
 	end
 	-- his body over them
 	local calm = w * (1 - 0.7 * life.walk)
 	local side, ahead, down, bend = life.sway[1], life.sway[2], life.sway[3], life.bend * CFG.Bend
-	local low = life.crouch
-	local lift = Vector3.new(side * S.Side, -(down * S.Down) - low + 0.07 * breath, -ahead * S.Ahead)
-	add(pose, "Hips", CFrame.Angles(0.006 * ahead * calm, 0, (-side * S.Roll - life.bend * CFG.Bank) * calm), lift * calm)
-	add(pose, "Waist", CFrame.Angles(0, bend * 0.3 * w, side * S.Roll * 0.5 * calm))
-	add(pose, "Rib", CFrame.Angles(0.008 * life.later * calm, bend * 0.35 * w, side * S.Roll * 0.5 * calm))
-	add(pose, "Chest", CFrame.Angles((0.014 * breath - low * 0.05) * calm, bend * 0.35 * w, 0))
+	local B = life.body
+	local lift = Vector3.new(side * S.Side + B.x, -(down * S.Down) + B.y + 0.09 * breath, B.z - ahead * S.Ahead)
+	local pitch, roll = B.pitch * calm, B.roll * calm
+	add(pose, "Hips", CFrame.Angles(0.006 * ahead * calm + pitch * 0.5, life.hips * w, (-side * S.Roll - life.bend * CFG.Bank) * calm - roll), lift * calm)
+	add(pose, "Waist", CFrame.Angles(pitch * 0.3, bend * 0.3 * w + (life.chest - life.hips) * 0.4 * w, side * S.Roll * 0.5 * calm + roll * 0.6))
+	add(pose, "Rib", CFrame.Angles(0.012 * life.later * calm + pitch * 0.2, bend * 0.35 * w + (life.chest - life.hips) * 0.35 * w, side * S.Roll * 0.5 * calm + roll * 0.6))
+	add(pose, "Chest", CFrame.Angles((0.022 * breath + B.chest) * calm, bend * 0.35 * w + (life.chest - life.hips) * 0.25 * w, 0))
 	for name, share in RIG.Breathes do
-		if pose[name] then pose[name] += share * ((if name == "Belly" then life.later else breath) * w) end
+		if pose[name] then pose[name] += share * ((if name == "Belly" then life.later else breath) * CFG.Breath.Ribs * w) end
 	end
+	-- the blades stand up through his back, in turn, as his weight goes over
+	add(pose, "FL0", CFrame.identity, Vector3.new(0, B.blade * (0.62 - 0.38 * side) * calm, 0))
+	add(pose, "FR0", CFrame.identity, Vector3.new(0, B.blade * (0.62 + 0.38 * side) * calm, 0))
 	for _, name in ROOT do after[name] = frameOf(pose, after, name) end
+	for i = 1, 2 do -- a front leg at full stretch draws its shoulder blade down with it
+		local one, two, three = PARTS[LEGS[i][1]], PARTS[LEGS[i][2]], PARTS[LEGS[i][3]]
+		local blade = after[one.parent]
+		local way = held[i].Position - blade * (one.pivot - PARTS[one.parent].pivot)
+		local over = way.Magnitude - 0.985 * ((two.pivot - one.pivot).Magnitude + (three.pivot - two.pivot).Magnitude)
+		if over > 0 then
+			local shift = way.Unit * over
+			after[one.parent] = blade + shift
+			add(pose, one.parent, CFrame.identity, after.Chest:VectorToObjectSpace(shift))
+		end
+	end
 	for i, leg in LEGS do plant(pose, leg, held[i], after[PARTS[leg[1]].parent]) end
 	-- his neck, his lids and jaw
 	for i, name in NECK do
 		local at = life.at[i]
+		if name == "Neck1" then add(pose, name, CFrame.Angles(-(pitch + B.chest * calm) * 0.8, 0, -roll * 0.2)) end -- his neck does not go with his back
+		if name == "Neck2" or name == "Neck3" then add(pose, name, CFrame.Angles(0, -life.chest * 0.5 * w, 0)) end
 		add(pose, name, CFrame.Angles(0, at[1] * w, 0) * CFrame.Angles((at[2] + (if i == 6 then -0.02 * life.later else 0)) * w, 0, at[3] * w))
 	end
-	add(pose, "Jaw", CFrame.Angles(-0.1 * math.max(0, life.effort - 0.3) * (1 + 0.5 * breath) * w, 0, 0))
+	-- never with the chin in the ground: the root of the neck carries him higher
+	local head = after.Chest
+	for i = #NECK, 1, -1 do
+		local part = PARTS[NECK[i]]
+		head *= (pose[NECK[i]] or CFrame.identity) + (part.pivot - PARTS[part.parent].pivot)
+	end
+	local low = CFG.Chin.Low - head.Position.Y
+	low = 0.5 * (low + math.sqrt(low * low + CFG.Chin.Soft ^ 2)) -- it begins softly
+	add(pose, NECK[#NECK], CFrame.Angles(math.min(CFG.Chin.Most, low / CFG.Chin.Reach) * w, 0, 0))
+	local gasp = math.max(0, life.effort - 0.3)
+	add(pose, "Jaw", CFrame.Angles((CFG.Jaw.Shut * B.shut * (1 - math.min(1, gasp * 1.6)) - 0.1 * gasp * (1 + 0.5 * breath)) * w, 0, 0))
+	for _, name in { "LiL", "LiR", "NoL", "NoR" } do add(pose, name, CFrame.identity, Vector3.new(0, CFG.Jaw.Lip * B.anger * w, 0)) end
 	local lid = CFrame.Angles(CFG.Lid * life.blink * w, 0, 0)
 	add(pose, "LdL", lid)
 	add(pose, "LdR", lid)
 	-- what hangs on him
-	add(pose, "Tail0", CFrame.Angles(life.tailUp * w, life.tail * w, 0))
-	add(pose, "WL0", CFrame.Angles(0, 0, -life.wing[1] * w))
-	add(pose, "WR0", CFrame.Angles(0, 0, life.wing[2] * w))
+	add(pose, "Tail0", CFrame.Angles(life.tailUp * w - pitch * 0.45 + B.y * calm * CFG.Tail.Clear, (life.tail - life.hips * 0.6) * w, roll * 0.7))
+	local W = CFG.Wings
+	local fold, open = math.max(0, life.folded) * w, math.max(0, -life.folded) * w
+	local breathes = CFG.Breath.Wings * breath * w
+	for k, arm in { "WL", "WR" } do
+		local way = if k == 1 then 1 else -1
+		add(pose, arm .. "0", CFrame.Angles(-pitch * 0.5, 0, -way * (life.wing[k] * w + open * W.Open + breathes)))
+		add(pose, arm .. "1", CFrame.Angles(W.Arm * fold - 0.12 * open, 0, 0))
+		add(pose, arm .. "2", CFrame.Angles(W.Fore * fold + 0.1 * open, 0, 0))
+		for f = 0, 3 do add(pose, arm .. "F" .. f .. "0", CFrame.Angles(W.Hand[f + 1] * fold, way * (W.In * fold - 0.1 * open), 0)) end
+	end
+	for name, of in HALVES do
+		if pose[name] and pose[of] then pose[name] = CFrame.identity:Lerp(pose[of].Rotation, 0.5) + pose[name].Position end
+	end
+	for _, twist in TWISTS do
+		if pose[twist[1]] and pose[twist[2]] then
+			local about, angle = pose[twist[2]]:ToAxisAngle()
+			local round = 2 * math.atan2(math.sin(angle / 2) * about:Dot(twist[3]), math.cos(angle / 2))
+			pose[twist[1]] = CFrame.fromAxisAngle(twist[3], round * twist[4]) + pose[twist[1]].Position
+		end
+	end
 end
 
 return DrakeLiving
@@ -1022,7 +1168,7 @@ local CFG = {
 	Warm = 0.9, Cool = 0.6, -- seconds in which the light in him grows and goes
 	Heap = 24, Sigh = 9, -- studs round him that the snow flies up as he falls, and that his last breath runs over it
 	Last = 0.8, -- how brightly each of the four burns before it goes out
-	Rest = 0.35, Own = 0.55, Cover = 0.85, -- how brightly whoever leads shines when nothing happens; his own two eyes; how much of the painted eye the full light hides
+	Rest = 0.3, Angry = 0.45, Own = 0.55, Cover = 0.85, -- how brightly whoever leads shines when nothing happens, and how much more when his mood is angry; his own two eyes; how much of the painted eye the full light hides
 	Clods = { [0] = 10, 18, 30, 42 }, Clod = 0.7, Hop = 0.9, -- pieces of trembling snow per quality level, their size and how high they hop, studs
 	Dead = 0.3, -- how much darker he is once the light has left him
 	Far = 200, -- studs from which on no snow trembles
@@ -1161,7 +1307,7 @@ local function shine(body: any, dt: number, dark: number, faded: number)
 	local since = own.since or 0
 	local dying = body.hum.Health <= 0
 	for name, value in state.glow do
-		local want = if dying then (if since >= DRAKE.Ends[name][1] and since < DRAKE.Ends[name][2] then CFG.Last else 0) elseif name == lead then CFG.Rest else 0
+		local want = if dying then (if since >= DRAKE.Ends[name][1] and since < DRAKE.Ends[name][2] then CFG.Last else 0) elseif name == lead then CFG.Rest + CFG.Angry * math.clamp(state.life.body.anger, 0, 1) else 0
 		if not dying and name == lead and breath and since >= breath.warm and since < breath.to then want = 1 end
 		if mode == "roar" and name == lead then want = 0.8 end
 		if mode == "shift" then want = if name == model:GetAttribute("Next") and since > 0.5 then 1 else 0 end
