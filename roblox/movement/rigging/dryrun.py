@@ -45,7 +45,7 @@ local shutGate, otherShut = node("Part", "Shut"), node("Part", "Shut") shutGate.
 local function at(path) local o = game for part in string.gmatch(path, "[^%.]+") do local k = o:FindFirstChild(part) if not k then k = node("ModuleScript", part) k.Parent = o end o = k end return o end
 LIVE, JOINED, NEW = {}, {}, {}
 """
-s += f'BACKUP = "{"ClimbingInstallBackup" if "ClimbingInstallBackup" in inst else "RiggingInstallBackup"}"\nTAGS = {"true" if "ClimbingInstallTag" in inst else "false"}\n'
+s += f'BACKUP = "{next(b for b in ("ClimbingInstallBackup", "CrouchInstallBackup", "RiggingInstallBackup") if b in inst)}"\nTAGS = {"true" if "ClimbingInstallTag" in inst else "false"}\n'
 for n in names:
     s += f'LIVE["{n}"] = {quote(read(live / (n + ".lua")))}\n'
     if joined: s += f'JOINED["{n}"] = {quote(read(joined / (n + ".lua")))}\n'

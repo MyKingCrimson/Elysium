@@ -89,6 +89,7 @@ function L.new()
 		seed = math.random() * 40,
 		fw = FOOT.new(),
 		frame = { x = 0, y = 0, z = 0, yaw = 0, point = 0, face = 0, scale = 1, rx = 1, rz = 0, bx = 0, bz = 1, vx = 0, vz = 0, speed = 0, grounded = true, dashing = false, aim = 0, own = 1 },
+		kneeOut = {}, -- how far each leg is turned out of the hip in a crouch (radians)
 		gait = { phase = 0, duty = 0.5, swing = 0.2, alongX = 0, alongZ = -1, contact = 1, front = 0.5,
 			R = { x = 0, z = 0, up = 0, toe = 0, u = 0, ahead = 0, homeX = 0, homeZ = 0, homeUp = 0 },
 			L = { x = 0, z = 0, up = 0, toe = 0, u = 0, ahead = 0, homeX = 0, homeZ = 0, homeUp = 0 } },
@@ -567,12 +568,13 @@ local REACH = LEG.Thigh + LEG.Shin - 0.015
 local ANKLE = 30 -- degrees a standing foot may be turned against its shin before it gives way
 local STAND = LEG.Thigh + LEG.Shin -- hip above a standing ankle
 -- turn: degrees the foot points away from the hips; weight: 0..1, how far it stands on the ground.
-local function plant(pose, side, x, z, up, toe, pel, px, py, pz, w, turn, weight)
+local function plant(pose, side, x, z, up, toe, pel, px, py, pz, w, turn, weight, low, out, dt)
 	local sg = side == "R" and 1 or -1
 	local hip = pel * Vector3.new(LEG.HipX * sg, 0, 0)
 	local dx, dy, dz = x - px - hip.X, -STAND + up - py - hip.Y, z - pz - hip.Z
-	dy = math.min(dy, -0.62) -- in a deep crouch the foot has less room to swing under the hip
 	local flat = math.sqrt(dx * dx + dz * dz)
+	-- in a deep crouch the foot has less room to swing under the hip; out beside it there is more
+	dy = math.min(dy, -lerp(0.62, math.sqrt(math.max(0.02, 0.38 - flat * flat)), low or 0))
 	local most = math.sqrt(math.max(0.01, REACH * REACH - dy * dy))
 	if flat > most then
 		-- too far: up on the toes first, then the foot comes along
@@ -583,18 +585,47 @@ local function plant(pose, side, x, z, up, toe, pel, px, py, pz, w, turn, weight
 		if flat > most then dx, dz = dx * most / flat, dz * most / flat end
 	end
 	local l = pel:VectorToObjectSpace(Vector3.new(dx + hip.X, dy + hip.Y, dz + hip.Z))
-	local hx, hz, k, ax, az = KIN.legIK(sg, l.X, l.Y + LEG.HipY, l.Z, pel, toe)
+	-- a folded leg hardly goes sideways: the whole leg turns out of the hip, as much as it takes and no more, and the knee points the way the foot is
+	local hy, leg = 0, pel
+	if low and low > 0 then
+		local X, Z = (l.X - LEG.HipX * sg) * sg, -l.Z -- outward, ahead of the hip joint
+		local fold = math.clamp((X * X + l.Y * l.Y + Z * Z - LEG.Thigh ^ 2 - LEG.Shin ^ 2) / (2 * LEG.Thigh * LEG.Shin), -1, 1)
+		local lim, rho = math.max(LEG.Thigh + LEG.Shin * fold, 0.35) * LC.Crouch.Knee, math.sqrt(X * X + Z * Z)
+		if math.abs(X) > lim then
+			local at, to = math.atan2(Z, X), math.acos(math.sign(X) * lim / rho)
+			local a, b = wrapRad(to - at), wrapRad(-to - at)
+			hy = -sg * low * math.clamp(if math.abs(a) < math.abs(b) then a else b, -0.7, 1.15)
+		end
+	end
+	if out then -- (a knee swings round, it never snaps from in to out)
+		hy = approach(out[side] or 0, hy, LC.Crouch.TurnRate, dt)
+		out[side] = hy
+		if math.abs(hy) < 1e-3 then hy = 0 end
+	end
+	if hy ~= 0 then
+		leg = pel * CFrame.Angles(0, hy, 0)
+		local t = CFrame.Angles(0, -hy, 0) * Vector3.new(l.X - LEG.HipX * sg, l.Y, l.Z)
+		l = Vector3.new(t.X + LEG.HipX * sg, t.Y, t.Z)
+	end
+	local hx, hz, k, ax, az = KIN.legIK(sg, l.X, l.Y + LEG.HipY, l.Z, leg, toe)
 	-- A bent leg that is carried out to the side turns its shin, and the foot with it: stepping sideways a standing
 	-- sole would twist on its spot by up to 60 degrees, and a heel lifted on a turned foot would roll it onto its edge.
 	-- So the ankle is worked out from the foot itself: level, its toes where it was set down (`turn` from the hips),
 	-- the heel lifted about its own width.
 	local ay = turn
 	do
-		local shin = pel * CFrame.Angles(math.rad(hx), 0, math.rad(hz)) * CFrame.Angles(math.rad(k), 0, 0)
+		local shin = leg * CFrame.Angles(math.rad(hx), 0, math.rad(hz)) * CFrame.Angles(math.rad(k), 0, 0)
 		local pl = pel.LookVector
 		local a = shin:Inverse() * CFrame.Angles(0, math.atan2(-pl.X, -pl.Z) + math.rad(turn), 0) * CFrame.Angles(-math.rad(toe), 0, 0)
+		if low and low > 0.5 then -- a folded shin lies almost flat: what is too much twist is taken from the foot's turn as a whole, its sole stays level
+			local rest = CFrame.Angles(math.rad(ax), 0, math.rad(az))
+			local far = math.acos(math.clamp((rest.LookVector:Dot(a.LookVector) + rest.RightVector:Dot(a.RightVector) + rest.UpVector:Dot(a.UpVector) - 1) / 2, -1, 1))
+			if far > math.rad(LC.Crouch.Ankle) then a = rest:Lerp(a, math.rad(LC.Crouch.Ankle) / far) end
+		end
 		local back, rightV, upV = -a.LookVector, a.RightVector, a.UpVector -- Rx * Ry * Rz read back
-		if math.abs(back.X) < 0.98 then
+		if low and low > 0.5 then
+			ax, ay, az = math.deg(math.atan2(-back.Y, back.Z)), math.deg(math.asin(math.clamp(back.X, -1, 1))), math.deg(math.atan2(-upV.X, rightV.X))
+		elseif math.abs(back.X) < 0.98 then
 			local sx, sy, sz = math.deg(math.atan2(-back.Y, back.Z)), math.deg(math.asin(back.X)), math.deg(math.atan2(-upV.X, rightV.X))
 			-- no ankle twists further than this: in a hard turn the foot comes round with the leg instead of snapping after it
 			local past = math.max(0, math.abs(sy) - ANKLE)
@@ -603,15 +634,30 @@ local function plant(pose, side, x, z, up, toe, pel, px, py, pz, w, turn, weight
 			ay = sy - math.sign(sy) * past * 0.7
 		end
 	end
+	local hipY = 0
+	if hy ~= 0 then -- turn, then swing, read back as the joint's own Rx * Ry * Rz
+		local a = CFrame.Angles(0, hy, 0) * CFrame.Angles(math.rad(hx), 0, math.rad(hz))
+		local bk, rt, up_ = -a.LookVector, a.RightVector, a.UpVector
+		hx, hipY, hz = math.deg(math.atan2(-bk.Y, bk.Z)), math.deg(math.asin(math.clamp(bk.X, -1, 1))), math.deg(math.atan2(-up_.X, rt.X))
+	end
 	local v = 1 - w
 	for i = 1, 3 do
 		local key = side .. (i == 1 and "H" or i == 2 and "K" or "A")
 		local p = pose[key]
 		if not p then p = { 0, 0, 0 } pose[key] = p end
 		p[1] = p[1] * v + (i == 1 and hx or i == 2 and k or ax) * w
-		p[2] = p[2] * v + (i == 3 and ay or 0) * w
+		p[2] = p[2] * v + (i == 3 and ay or i == 1 and hipY or 0) * w
 		p[3] = p[3] * v + (i == 1 and hz or i == 3 and az or 0) * w
 	end
+end
+
+-- leans a joint forward or back after the turn it already has
+local function pitch(pose, key, deg)
+	local v = pose[key]
+	if not v or math.abs(deg) < 0.05 then return end
+	local a = CFrame.Angles(math.rad(v[1]), math.rad(v[2]), math.rad(v[3])) * CFrame.Angles(math.rad(deg), 0, 0)
+	local bk, rt, up = -a.LookVector, a.RightVector, a.UpVector
+	v[1], v[2], v[3] = math.deg(math.atan2(-bk.Y, bk.Z)), math.deg(math.asin(math.clamp(bk.X, -1, 1))), math.deg(math.atan2(-up.X, rt.X))
 end
 
 -- Small things a body does when nothing happens, one at a time, seconds apart. Each adds
@@ -787,6 +833,13 @@ function L.update(st, dt, root, grounded, opts)
 		short *= 1 - 0.24 * wade.deep
 		g.lift += 0.62 * wade.lift * math.clamp(st.speed / 4, 0, 1)
 	end
+	-- crouched (opts.low 0..1): the hips stay down, so the steps are low and level and the feet go round the knees, not under them
+	local low, CR = full_.low or 0, LC.Crouch
+	if low > 0 then
+		short *= lerp(1, lerp(CR.stride, CR.side, sa * sa), low)
+		g.lift, g.toe, g.strike = lerp(g.lift, CR.lift, low), g.toe * lerp(1, CR.toe, low), g.strike * (1 - low)
+		g.sink, g.bob, g.roll, g.sway = g.sink * (1 - low), g.bob * lerp(1, CR.bob, low), g.roll * lerp(1, CR.roll, low), g.sway * lerp(1, CR.sway, low)
+	end
 	local len = g.stride / cadMul * short
 	local contact = math.min(len * g.duty, LC.MaxContact * lerp(1, 0.62, sa * sa))
 	local duty = contact / len
@@ -823,7 +876,8 @@ function L.update(st, dt, root, grounded, opts)
 	add(pose, "R", 0, 0, g.roll * mid * w, 1)
 	add(pose, "W", 0, 0, -g.roll * 1.35 * mid * w, 1)
 	-- the hips open toward the way you travel, the chest stays on target
-	local open = SF.open * s * (1 - 0.25 * fa) * w * (f > -0.25 and -1 or 1)
+	local open = lerp(SF.open, CR.open, low) * s * (1 - 0.25 * fa) * w * (f > -0.25 and -1 or 1)
+	if low > 0 then open -= ((full_.baseYaw or 0) + (full_.baseR and full_.baseR[2] or 0)) * low * w end -- (a guard that stands side-on brings its hips round for the crouch walk; the chest stays)
 	st.open = approach(st.open or 0, open, 12, dt)
 	add(pose, "R", 0, st.open, 0, 1)
 	add(pose, "W", 0, -st.open * 0.8, 0, 1)
@@ -1133,6 +1187,15 @@ function L.update(st, dt, root, grounded, opts)
 		full = math.max(full, pw)
 	end
 
+	local neckR, neckW = pose.R, pose.W -- what the neck answers to
+	if low > 0 and full_.baseR then
+		-- hips turned to the side must not carry the stance's forward lean with them, or the body tips over its shoulder: the waist leans instead
+		local give = -full_.baseR[1] * (1 - math.max(0, math.cos(math.rad(st.open)))) * low * (1 - full)
+		local cr, cw = neckR or { 0, 0, 0 }, neckW or { 0, 0, 0 }
+		neckR, neckW = { cr[1], cr[2], cr[3] }, { cw[1], cw[2], cw[3] } -- (the chest keeps its lean, so the head has nothing to answer)
+		pitch(pose, "R", give)
+		pitch(pose, "W", -give)
+	end
 	sink += dip + 0.55 * lh
 	if full_.skirt then sink *= L.Skirt.Sink end -- legs that may not bend cannot let the hips down
 	-- hips over uneven ground: low enough for the lower foot, and a stair is climbed, not jumped
@@ -1167,6 +1230,7 @@ function L.update(st, dt, root, grounded, opts)
 			up *= 1 - 0.6 * math.clamp(dip, 0, 1) -- (low hips leave the swinging foot less room)
 			local half = lerp(0.48, 0.4, run) * sg
 			if deck then half += deck.wide * 0.7 * sg end
+			if low > 0 then half += low * (CR.wide + CR.round * math.sin(math.pi * math.clamp((u - duty) / (1 - duty), 0, 1))) * sg end
 			wish.x, wish.z, wish.up, wish.toe, wish.u, wish.ahead = half * cy + alongX * ahead, -half * sy + alongZ * ahead, up, toe, u, ahead
 			wish.homeX, wish.homeZ = home[1] + wide * sg, home[2] + (sg > 0 and -0.5 or 0.42) * split
 			wish.homeUp = sg > 0 and stepR or stepL
@@ -1216,7 +1280,7 @@ function L.update(st, dt, root, grounded, opts)
 				rise, tilt = lerp(rise, chan(spot[3]), spotK), lerp(tilt, chan(spot[4]), spotK)
 			end
 			local away = math.clamp(wrapDeg(math.deg(turn) - r[2] * up_ - base), -LC.Feet.Turn, LC.Feet.Turn)
-			plant(pose, side, x, z, rise, tilt, pel, swayX, py, swayZ, own, spots and 0 or away, spots and 1 or ft.load)
+			plant(pose, side, x, z, rise, tilt, pel, swayX, py, swayZ, own, spots and 0 or away, spots and 1 or ft.load, low, st.kneeOut, dt)
 			if deck then pose[side .. "A"][3] += math.deg(math.atan(deck.sideR)) * own * (1 - math.clamp(ft.up * 2, 0, 1)) end -- the sole lies on the slanting plank
 		end
 	end
@@ -1237,7 +1301,7 @@ function L.update(st, dt, root, grounded, opts)
 		drop -= deep * scale
 	end
 	-- head stabilisation: the neck takes back a share of what the body below it does
-	local r, wst = pose.R, pose.W
+	local r, wst = neckR or pose.R, neckW or pose.W
 	-- angles are wrapped first: a whole turn (roll, flip) ends at 360, which is no lean at all,
 	-- and the share fades with `full` instead of switching, so the head never snaps as a move ends
 	local hs = LC.HeadStable * (1 - full)

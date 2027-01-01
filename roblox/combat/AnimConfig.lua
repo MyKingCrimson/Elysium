@@ -295,6 +295,7 @@ C.Loco = {
 	FootFront = 0.45, -- share of that in front of the hips at landing
 	Backpedal = { stride = 0.8, lean = -4, arm = 0.45 }, -- multipliers on the gait when moving backwards
 	Strafe = { stride = 0.72, open = 38 }, -- sideways steps: shorter, with the hips opened this far toward the way you go
+	Crouch = { stride = 0.9, side = 0.85, lift = 0.16, toe = 0.6, bob = 0.3, roll = 0.3, sway = 0.5, open = 72, wide = 0.12, round = 0.3, TurnRate = 14, Knee = 0.5, Ankle = 45 }, -- walking with the hips at knee height: multipliers on the gait; lift, wide (feet apart) and round (how far a foot swings out past the knee) in studs, open in degrees
 	ArmBack = 22, -- degrees a run holds the elbows behind the ribs: the hands stay under the chest
 	ArmLag = 0.4, -- radians the arms trail the legs, the forearms twice that
 	Idle = { feet = { R = { 0.52, 0.08 }, L = { -0.5, -0.14 } }, sink = 0.05, sway = 0.15, every = { 7, 13 } }, -- every = seconds between small idle gestures

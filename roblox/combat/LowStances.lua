@@ -217,7 +217,7 @@ end
 -- Crouch
 ---------------------------------------------------------------------------
 L.Crouch = {
-	sink = 1.15, walk = 0.75, pace = 0.5, -- walk: the depth on the move, as deep as the legs of the walk can fold (see base_check crouch)
+	sink = 1.15, walk = 1.02, pace = 0.5, -- walk: the depth on the move (Locomotion, opts.low: the crouch walk; tools/animlab/crouch_gait.luau measures it)
 	rate = 18, -- how fast the weight w should follow the key (1/s): the hips are down within about 0.12 s
 	-- low and folded forward over the knees, head up, hands loose and ready in front
 	-- (hips at knee height, chest forward over the balls of the feet, one hand ready near the ground)
@@ -233,7 +233,7 @@ L.Crouch = {
 		shieldspear = { { -30, 0, 12 }, { 120, 0, 0 }, { -45, 0, 0 } }, sword = { { -30, 0, 12 }, { 120, 0, 0 }, { -45, 0, 0 } },
 	},
 	-- guard up: the weapon's own Guard, only lower and a little more forward
-	guard = { sink = 0.95, walk = 0.6, R = { -14, 0, 0 }, W = { -8, 0, 0 }, N = { 18, 0, 0 } },
+	guard = { sink = 0.95, walk = 0.95, R = { -14, 0, 0 }, W = { -8, 0, 0 }, N = { 18, 0, 0 } },
 }
 function L.crouch(pose, w, how, have, class, moving)
 	local c = L.Crouch
