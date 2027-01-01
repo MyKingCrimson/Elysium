@@ -4,15 +4,16 @@ spread: frames between the first and the last part to set off (under 3 all at on
 frozen: the longest run of frames in which nothing moves (over 12 a statue); slip: how far a standing foot slides, in % of its step (under 5)."""
 import sys,json,subprocess,tempfile,pathlib,numpy as np
 H=pathlib.Path(__file__).resolve().parents[2];A=H/'animals';luau,C=sys.argv[1],pathlib.Path(sys.argv[2]);kinds=sys.argv[3:] or ['Deer','Boar','Wolf']
-RUN=dict(Deer=24,Boar=17,Wolf=20,Hare=24);WALK=dict(Deer=5,Boar=4,Wolf=5,Hare=5);HIT=dict(Boar=(.55,1.15),Wolf=(.45,.95))
+RUN=dict(Deer=24,Boar=17,Wolf=20,Hare=24,Grouse=26);WALK=dict(Deer=5,Boar=4,Wolf=5,Hare=5,Grouse=3);HIT=dict(Boar=(.55,1.15),Wolf=(.45,.95))
 def run(k,scene,seed=3,world=False):
     s=(C/'tools/animlab/shim.luau').read_text()
-    for n,p in {'MotionMath':C/'src/shared/MotionMath.lua','BoneRig':C/'src/shared/BoneRig.lua','BeastMotion':H/'shared/BeastMotion.lua',k+'Rig':A/f'{k}Rig.lua'}.items(): s+=f'\nMODS["{n}"]=function(script)\n{p.read_text()}\nend\n'
+    for n,p in {'MotionMath':C/'src/shared/MotionMath.lua','BoneRig':C/'src/shared/BoneRig.lua','BeastMotion':H/'shared/BeastMotion.lua','BirdMotion':H/'shared/BirdMotion.lua',k+'Rig':A/f'{k}Rig.lua'}.items(): s+=f'\nMODS["{n}"]=function(script)\n{p.read_text()}\nend\n'
     s+='\nif not game then game={GetService=function() return {WaitForChild=function(_,n) return {__mod=n} end} end} end\n'+f'KIND="{k}" SEED={seed}\nfunction SCENE(t) {scene} end\n'+(A/'film/drive.luau').read_text()
     with tempfile.NamedTemporaryFile('w',suffix='.luau') as f:
         f.write(s);f.flush();o=subprocess.run([luau,f.name],capture_output=True,text=True)
     if o.returncode: sys.exit((o.stderr or o.stdout)[:1500])
     L=o.stdout.splitlines();d=json.loads(L[-1]);fr=np.array(d['frames']);R=fr[:,:3];M=fr[:,3:].reshape(len(fr),-1,3,4);c,n=np.cos(R[:,2]*(not world)),np.sin(R[:,2]*(not world))
+    if world=='ground': R=R*0; c,n=np.cos(R[:,2]),np.sin(R[:,2])
     P=M[...,3].copy();P[...,0]-=R[:,None,0];P[...,2]-=R[:,None,1];x,z=P[...,0].copy(),P[...,2].copy();P[...,0]=c[:,None]*x-n[:,None]*z;P[...,2]=n[:,None]*x+c[:,None]*z
     Y=np.zeros((len(fr),3,3));Y[:,0,0]=c;Y[:,2,2]=c;Y[:,0,2]=-n;Y[:,2,0]=n;Y[:,1,1]=1
     slip=next(l for l in L if l.startswith('# slip')).split(':',1)[1].split();slip=max([float(q.split('@')[0]) for q in slip if '@' in q] or [0])
@@ -36,7 +37,7 @@ def change(k,name,scene,a,b,settle=False,base=None,world=False):
     if spread<3 and base is None: F.append('all at once') # one that already moves has no first part
     if settle and sett<4 and max(rest)<len(g)-8: # small life goes on to the end of the window: then it did not stop dead
         F.append('stops dead')
-    if SHOW: print('   ',parts and N[parts[i]],s[:70].round(1).tolist())
+    if SHOW: print('   ',parts and N[parts[i]],s.round(1).tolist())
     row(k,name,f'build {build:3} jolt {jolt:.2f} spread {spread:3} settle {sett:3} top {N[parts[i]]} {top:.1f}',F)
 def hold(k,name,scene,a,b):
     N,P,_,_=run(k,scene);m=np.linalg.norm(np.diff(P[int(a*60):int(b*60)],axis=0),axis=2).max(1)*60;w=r=0
@@ -44,10 +45,13 @@ def hold(k,name,scene,a,b):
     row(k,name,f'frozen {w} of {len(m)} frames, liveliest {m.max():.2f}',['a statue'] if w>12 else [])
 def slide(k,name,scene):
     s=run(k,scene)[3];row(k,name,f'slip {s:.1f}%',['slides'] if s>5 else [])
+def travel(k,name,scene,a,b): # can it be seen: how far hips, chest and head move against each other, in studs, and how far the back turns in itself
+    N,P,Q,_=run(k,scene);f=slice(int(a*60),int(b*60));h,c,d=(P[f,N.index(n)] for n in('Hips','Chest','Head'));go=lambda x:float(np.linalg.norm(np.ptp(x,axis=0)))
+    g=np.einsum('fji,fjk->fik',Q[f,N.index('Hips')],Q[f,N.index('Chest')]);e=np.degrees([np.ptp(np.arctan2(g[:,2,1],g[:,2,2])),np.ptp(np.arctan2(g[:,0,2],g[:,2,2])),np.ptp(np.arctan2(g[:,1,0],g[:,1,1]))]);row(k,name,f'chest against hips {go(c-h):.2f} studs, head against chest {go(d-c):.2f}, back turns {max(e):.0f} degrees',['too small to see'] if max(go(c-h),go(d-c))<.12 else [])
 for k in kinds:
     r,w=RUN[k],WALK[k]
-    change(k,'sets off walking',f'if t>3 then return nil end return {{speed=if t<1 then 0 else {w}}}',1,2.2)
-    change(k,'sets off running',f'if t>3 then return nil end return {{speed=if t<1 then 0 else {r}}}',1,1.6)
+    change(k,'sets off walking',f'if t>3 then return nil end return {{speed=if t<1 then 0 else {w}}}',1,2.2,world='ground')
+    change(k,'sets off running',f'if t>3 then return nil end return {{speed=if t<1 then 0 else {r}}}',1,1.6,world='ground')
     change(k,'stops from a walk',f'if t>5 then return nil end return {{speed=if t<2.5 then {w} else 0}}',2.5,4,True,(1.5,2.5))
     change(k,'stops from a run',f'if t>5 then return nil end return {{speed=if t<2.5 then {r} else 0}}',2.5,4,True,(1.5,2.5))
     change(k,'turns about',f'if t>4 then return nil end return {{speed=0,turn=if t>1 and t<1.8 then 3.5 else 0}}',1,3.4,True,world=True)
@@ -63,5 +67,6 @@ for k in kinds:
     hold(k,'listening','if t>7 then return nil end return {speed=0,mood="listen",look=Vector3.new(8,4,-14)}',1.5,7)
     hold(k,'standing','if t>12 then return nil end return {speed=0,graze=false}',1,12)
     hold(k,'grazing','if t>10 then return nil end return {speed=0,mood="feed"}',2,10)
-    for v in (w,RUN[k]*.45,r): slide(k,f'at {v:.0f} studs a second',f'if t>4 then return nil end return {{speed={v}}}')
+    for name,scene,a,b in [q for q in (('walking',f'return {{speed={w}}}',1.5,4),('running',f'return {{speed={r}}}',1.5,4),('shaking itself','return {speed=0,graze=false,act=t>1 and "shake" or nil,long=1.4}',1.1,2.3)) if k!='Grouse' or q[0]=='walking']: travel(k,name,'if t>4 then return nil end '+scene,a,b)
+    for v in ((w,RUN[k]*.45,r) if k!='Grouse' else ()): slide(k,f'at {v:.0f} studs a second',f'if t>4 then return nil end return {{speed={v}}}')
 print('FAILS:',bad);sys.exit(bad>0)

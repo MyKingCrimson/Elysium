@@ -1,8 +1,8 @@
 --!strict
 --!native
 --!optimize 2
--- Purpose: dresses an animal to hunt in its sculpted body and moves it (BeastMotion); the block body the server built stays below, out of sight.
--- Dependencies: BeastMotion, <Animal>Rig, the creature base (BoneRig, MotionMath, CreatureMeshes), ReplicatedStorage.Creatures.Hunt<Animal> (install_hunt_animals.lua). Client only.
+-- Purpose: dresses an animal to hunt in its sculpted body and moves it (BeastMotion, a bird by BirdMotion); the block body the server built stays below, out of sight.
+-- Dependencies: BeastMotion, BirdMotion, <Animal>Rig, the creature base (BoneRig, MotionMath, CreatureMeshes), ReplicatedStorage.Creatures.Hunt<Animal> (install_hunt_animals.lua). Client only.
 -- Public: animate(model, state, dt) -> true when this animal is ours to move; false = the block body moves as before (no body filed, or the base is not in).
 
 local Players = game:GetService("Players")
@@ -24,7 +24,12 @@ local function load_(): any
 	if parts ~= nil then return parts end
 	local ok, res = pcall(function()
 		for _, name in { "BoneRig", "MotionMath", "CreatureMeshes", "CreatureEyeLights" } do assert(ReplicatedStorage:FindFirstChild(name), name) end
-		return { B = require(Shared:WaitForChild("BeastMotion")) :: any, MESH = require(ReplicatedStorage:FindFirstChild("CreatureMeshes") :: any) :: any, rigs = {} }
+		local moves = {} -- by animal: who moves it
+		for _, name in { "BeastMotion", "BirdMotion" } do
+			local B = require(Shared:WaitForChild(name) :: any) :: any
+			for id in B.Kinds do moves[id] = B end
+		end
+		return { moves = moves, MESH = require(ReplicatedStorage:FindFirstChild("CreatureMeshes") :: any) :: any, rigs = {} }
 	end)
 	parts = ok and res or false
 	return parts
@@ -55,7 +60,7 @@ local function dress(model: Model, root: BasePart): any
 	local P = load_()
 	local folder = ReplicatedStorage:FindFirstChild("Creatures")
 	local template = folder and folder:FindFirstChild("Hunt" .. tostring(id))
-	local rig = P and template and P.B.Kinds[id] and rigOf(P, id)
+	local rig = P and template and P.moves[id] and rigOf(P, id)
 	local hum, body = model:FindFirstChildOfClass("Humanoid"), model:FindFirstChild("Body") :: BasePart?
 	if not (rig and hum and body) then return false end
 	local skills = ReplicatedStorage:FindFirstChild("Skills")
@@ -84,7 +89,7 @@ local function dress(model: Model, root: BasePart): any
 	skin.Parent = model
 	local st: any = {
 		id = id, size = size, hum = hum, under = hum.HipHeight + root.Size.Y / 2, root = root, skin = skin, P = P,
-		motion = P.B.new(rig, id, math.random(1, 9999)), view = P.MESH.new(skin, rig, 0), wait = 0, owed = 0, since = 0, attack = def and def.attack, calm = 99, hp = hum.Health, look = 0, pose = {},
+		B = P.moves[id], motion = P.moves[id].new(rig, id, math.random(1, 9999)), view = P.MESH.new(skin, rig, 0), wait = 0, owed = 0, since = 0, attack = def and def.attack, calm = 99, hp = hum.Health, look = 0, pose = {},
 	}
 	model.Destroying:Connect(function() P.MESH.drop(st.view) end)
 	return st
@@ -101,22 +106,23 @@ local function watched(st: any, at: CFrame): Vector3?
 	return best
 end
 
--- the earth its hoof throws back: one emitter that never runs by itself
-local function throw(st: any)
+-- the earth its hoof throws back, or its snout throws up: one emitter that never runs by itself
+local function throw(st: any, where: Vector3, many: number)
 	if not st.earth then
 		local at = Instance.new("Attachment")
-		at.Name, at.Position = "Scrape", V3(0.45 * st.size, 0.1 - st.under, -0.6 * st.size)
+		at.Name = "Scrape"
 		local e = Instance.new("ParticleEmitter")
 		e.Name, e.Enabled, e.Texture = "Earth", false, "rbxasset://textures/particles/smoke_main.dds"
 		e.Color, e.LightInfluence = ColorSequence.new(Color3.fromRGB(74, 58, 42)), 1
-		e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(1, 0.7) })
-		e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(1, 1) })
-		e.Lifetime, e.Speed, e.SpreadAngle = NumberRange.new(0.3, 0.55), NumberRange.new(5, 9), Vector2.new(18, 18)
+		e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 0.16) }) -- clods, not smoke
+		e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.8, 0), NumberSequenceKeypoint.new(1, 1) })
+		e.Lifetime, e.Speed, e.SpreadAngle = NumberRange.new(0.45, 0.75), NumberRange.new(5, 9), Vector2.new(18, 18)
 		e.Acceleration, e.EmissionDirection, e.Parent = V3(0, -22, 0), Enum.NormalId.Back, at
 		at.Parent = st.root
-		st.earth = e
+		st.earth, st.spot = e, at
 	end
-	st.earth:Emit(7)
+	st.spot.Position = where
+	st.earth:Emit(many)
 end
 
 local function move(model: Model, st: any, dt: number, dist: number)
@@ -164,7 +170,7 @@ local function move(model: Model, st: any, dt: number, dist: number)
 	local v = dead and Vector3.zero or root.AssemblyLinearVelocity * FLAT
 	local speed = v.Magnitude
 	local here = CFrame.new(at.Position / size) * at.Rotation -- worked out at the size it was sculpted in
-	local pose, lift = st.P.B.update(st.motion, dt, {
+	local pose, lift = st.B.update(st.motion, dt, {
 		at = here, speed = speed / size, mood = not dead and mood or nil, since = st.since, hurt = st.hurt,
 		angry = st.calm < CFG.Angry, warn = temper == "warn", blow = not dead and st.blow or nil, hit = st.attack and st.attack.Windup, over = st.attack and st.attack.Windup + st.attack.Recovery,
 		dead = dead and math.max(st.dead, 1e-3) or nil, fall = st.fall,
@@ -175,7 +181,16 @@ local function move(model: Model, st: any, dt: number, dist: number)
 			return (hit and hit.Position.Y or at.Y) / size
 		end or nil,
 	})
-	if st.motion.scraped and dist < CFG.Full then throw(st) end
+	if dist < CFG.Full and not dead then
+		local digs = st.motion.digs or 0
+		if st.motion.scraped then throw(st, V3(0.45 * size, 0.1 - st.under, -0.6 * size), 7)
+		elseif digs > 0 and (digs > (st.dug or 0) or st.motion.t > (st.digAt or 0)) then
+			local snout = st.motion.rig.world.Head * V3(0, -0.1, -0.9)
+			throw(st, V3(snout.X * size, 0.1 - st.under, snout.Z * size), if digs > (st.dug or 0) then 4 * digs else 2)
+			st.digAt = st.motion.t + 0.12
+		end
+		st.dug = digs
+	end
 	for name, turn in pose do st.pose[name] = size == 1 and turn or turn.Rotation + turn.Position * size end
 	st.P.MESH.pose(st.view, st.pose)
 	st.P.MESH.place(st.view, root, at * (lift.Rotation + lift.Position * size))

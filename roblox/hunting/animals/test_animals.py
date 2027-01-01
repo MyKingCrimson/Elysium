@@ -33,7 +33,7 @@ local function run() assert(loadstring(INSTALL))() return services.ServerStorage
 assert(string.find(run(), "NO BODY YET")) import("Hunt_DeerFar")
 assert(string.find(run(), "Deer: NOT FILED: Hunt_DeerFar missing"))
 for _, top in workspace:GetChildren() do top.Parent = nil end count = 0 import()
-assert(run() == (string.find(INSTALL, "Hunt_Hare") and "Boar: filed\nDeer: filed\nHare: filed\nWolf: filed" or "Boar: filed\nDeer: filed\nWolf: filed")) assert(#workspace:GetChildren() == 0, "nothing is left lying about")
+assert(run() == (string.find(INSTALL, "Hunt_Hare") and "Boar: filed\nDeer: filed\nGrouse: filed\nHare: filed\nWolf: filed" or "Boar: filed\nDeer: filed\nWolf: filed")) assert(#workspace:GetChildren() == 0, "nothing is left lying about")
 local body = services.ReplicatedStorage:FindFirstChild("Creatures"):FindFirstChild("HuntDeer")
 assert(math.abs(services.ReplicatedStorage:FindFirstChild("Creatures"):FindFirstChild("HuntWolf").attrs.Long - 3.78) < 1e-6)
 assert(body.attrs.Long == 4.2 and body.PrimaryPart.Name == "Near" and #body.kids == 2)

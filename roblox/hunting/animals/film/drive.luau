@@ -18,10 +18,18 @@ while true do
 	yaw += (i.turn or 0) * dt
 	x -= math.sin(yaw) * speed * dt z -= math.cos(yaw) * speed * dt
 	local at = CFrame.new(x, 0, z) * CFrame.Angles(0, yaw, 0)
-	if i.act and i.act ~= state.acting then st.act, st.acted, st.actLong, st.hand = i.act, 0, i.long or 2.4, i.hand or 1 end state.acting = i.act
+	if i.act and i.act ~= state.acting and not i.bird then st.act, st.acted, st.actLong, st.hand = i.act, 0, i.long or 2.4, i.hand or 1 end if not i.bird then state.acting = i.act end
 	if i.graze ~= nil then st.grazes, st.grazeAt = i.graze, st.t + 9 end
+	if i.bird and i.bird ~= state.acting then st.act, st.acted, st.hand, state.acting = { i.bird, 2.6 }, 0, 1, i.bird end -- the grouse's own habits
 	local look = i.at and at:PointToObjectSpace(i.at) or i.look
 	local _, lift = B.update(st, dt, { at = at, speed = speed, mood = i.mood, since = t - from, look = look, dead = i.dead, angry = i.angry, warn = i.warn, blow = i.blow, hit = i.hit, over = i.over, hurt = i.hurt, fall = i.fall, way = speed > 0.6 and Vector3.new(0, 0, -1) or nil })
+	-- where earth flies, as BeastView throws it: frame, place, how much
+	local digs = st.digs or 0
+	if (st.scraped or digs > 0 and (digs > (state.dug or 0) or t > (state.digAt or 0))) then
+		local s = (at * lift * (if st.scraped then CFrame.new(0.45, 0.1, -0.6) else st.rig.world.Head * CFrame.new(0, -0.1, -0.9))).Position
+		print(string.format("#dig %d %.2f %.2f %d", #out, s.X, s.Z, if st.scraped then 7 elseif digs > (state.dug or 0) then 4 * digs else 2)) state.digAt = t + 0.12
+	end
+	state.dug = digs
 	local row = { string.format("%.3f,%.3f,%.3f", x, z, yaw) }
 	local whole = at * lift
 	for _, n in names do

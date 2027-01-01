@@ -12,7 +12,7 @@ Before an install: read the live scripts out of the place again and run the dry 
 
 ## The animals' bodies
 
-    python3 animals/sculpt.py NAME OUT                # deer, boar or wolf: name.npz, <Name>Rig.lua (copy that one here when it changed)
+    python3 animals/sculpt.py NAME OUT                # deer, boar, wolf, hare or grouse: name.npz, <Name>Rig.lua (copy that one here when it changed)
     python3 animals/export.py NAME OUT/name.npz FILES  # Hunt_<Name>.fbx (near, one picture inside), Hunt_<Name>Far.fbx, Animals.json
     python3 animals/check_files.py FILES              # no piece may face inward: Roblox draws only the outside
     python3 animals/build_animals.py FILES/Animals.json   # writes install/install_hunt_animals.lua
@@ -29,7 +29,7 @@ Not checked outside Studio: bow in the hand, place of the ring, sounds, phone, g
 
 ## How they move
 
-`BeastMotion` works the body out every frame from numbers (one table per animal in `Kinds`), there are no recorded clips. Each hoof holds its place on the ground; hips and shoulders follow their own feet and the back (Hips, Loin, Spine, Chest, Neck, Nape, Neck2, Head) passes it on. Small habits are in `ACTS` and `HABITS`, blows in `blow`, falls in the block "its death".
+`BeastMotion` works the body out every frame from numbers (one table per animal in `Kinds`), there are no recorded clips. Each hoof holds its place on the ground; hips and shoulders follow their own feet and the back (Hips, Loin, Spine, Chest, Neck, Nape, Neck2, Head) passes it on. Small habits are in `ACTS` and `HABITS`, blows in `blow`, falls in the block "its death". `BirdMotion` does the same for the grouse: it gathers and bursts off, flies and glides, lands on its legs, preens and ruffles; its jerks are a bird's and trip the jolt limits of smooth.py on purpose.
 
-    python3 animals/film/smooth.py <luau> <roblox folder with the creature base> [Deer Boar Wolf]   # jolts, stops, still spells and sliding feet, the measures of tools/animlab/smooth_check.luau
+    python3 animals/film/smooth.py <luau> <roblox folder with the creature base> [Deer Boar Wolf Hare Grouse]   # jolts, stops, still spells, sliding feet, and how far hips, chest and head travel against each other, the measures of tools/animlab/smooth_check.luau
     python3 animals/film/rows.py Deer OUT.jpg    # a page of stills, every few frames (needs three.js and playwright in /tmp/live3d)

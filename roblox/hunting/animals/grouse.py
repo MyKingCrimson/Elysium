@@ -18,10 +18,10 @@ for n, s in (("L", 1), ("R", -1)):
     add("Foot" + n, c((-.03, .45 * s, .08), (-.22, .45 * s, .05), .05, .03), .03)
 def coat(m, n, part=None):
     x, y, z = m.T; p = Paint(len(m), "#2a1d12"); over = p.over; side = abs(y)
-    bars = np.clip(np.sin(x * 15 + np.sin(z * 9) * 1.2) * 1.8 - .5, 0, 1); body = (x < 1.1) * (z > .9)
-    over(bars * body * (n[:, 2] > -.35), "#241812", .5); over(np.clip(-n[:, 2] * 1.5 + .1, 0, 1) * (z < 1.9) * (z > .8), "#e9dcc4", .7); over(bars * body * (z < 1.75) * (n[:, 2] <= 0), "#3a2818", .6)   # barred back, pale barred belly
+    bars = np.clip(np.sin(x * 27 + np.sin(z * 13) * 1.1 + side * 5) * 1.6 - .45, 0, 1); body = np.clip((1.35 - x) * 2.5, 0, 1) * np.clip((z - .8) * 4, 0, 1)
+    over(bars * body * (n[:, 2] > -.35), "#241812", .5); over(np.clip(-n[:, 2] * 1.1 + .15, 0, 1) * np.clip((2.1 - z) * 1.8, 0, 1) * np.clip((z - .75) * 5, 0, 1), "#e9dcc4", .7); over(bars * body * np.clip((1.95 - z) * 3, 0, 1) * np.clip(.3 - n[:, 2], 0, 1), "#3a2818", .6)   # barred back, pale barred belly
     over((z < .95) * np.clip((1.05 - z) * 3, 0, 1), "#dccdb2", .75); over((z < .16) * 1., "#6e6152", .85); over(blob(m, (1.35, .2, 2.72), (.28, .3, .22), .7), "#efe4cf", .55)                             # feathered legs, toes, throat
-    over((x > 1.76) * 1., "#1d1814", .95); over(blob(m, (1.45, .2, 3.3), (.2, .16, .07), .4), "#8f3524", .85); over((x < -1.25) * 1., "#1f1611", .7)                                                            # beak, comb over the eye, tail
+    over((x > 1.76) * 1., "#1d1814", .95); over(blob(m, (1.45, .2, 3.3), (.2, .16, .07), .4), "#7c2a18", .7); over((x < -1.25) * 1., "#1f1611", .7)                                                            # beak, comb over the eye, tail
     return p.C, p.A
 def blades(rows):
     """feathers as thin flat blades, seen from both sides: (root, tip, width, colour, cover)"""

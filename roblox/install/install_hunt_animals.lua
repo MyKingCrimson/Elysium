@@ -4,6 +4,10 @@
 local RS, SS = game:GetService("ReplicatedStorage"), game:GetService("ServerStorage")
 local FAR_FROM = 60 -- studs
 local ANIMALS = {
+	Hare = { long = 3.3611111111111116, pieces = {
+		{ mesh = "Hunt_Hare", size = Vector3.new(1.8942, 5.0794, 5.1999), centre = Vector3.new(-0.0194, 2.5372, 0.0643), bones = 33, detail = "Near" },
+		{ mesh = "Hunt_HareFar", size = Vector3.new(1.7973, 4.8705, 5.0578), centre = Vector3.new(0.0015, 2.4179, -0.0057), bones = 26, detail = "Far" },
+	} },
 	Boar = { long = 3.57, pieces = {
 		{ mesh = "Hunt_Boar", size = Vector3.new(1.6132, 3.8194, 6.1544), centre = Vector3.new(-0.0028, 1.9116, -0.6271), bones = 37, detail = "Near" },
 		{ mesh = "Hunt_BoarFar", size = Vector3.new(1.5139, 3.8671, 6.1227), centre = Vector3.new(-0.0006, 1.9576, -0.6431), bones = 30, detail = "Far" },
@@ -13,9 +17,13 @@ local ANIMALS = {
 		{ mesh = "Hunt_DeerFar", size = Vector3.new(2.679, 8.2444, 5.966), centre = Vector3.new(-0.0007, 4.1346, -0.3898), bones = 26, detail = "Far" },
 	} },
 	Wolf = { long = 3.7800000000000002, pieces = {
-		{ mesh = "Hunt_Wolf", size = Vector3.new(1.4957, 4.0554, 5.9674), centre = Vector3.new(-0.0019, 2.0324, -0.2625), bones = 36, detail = "Near" },
-		{ mesh = "Hunt_WolfFar", size = Vector3.new(1.6409, 4.0133, 6.0843), centre = Vector3.new(0.0191, 1.9995, -0.1977), bones = 29, detail = "Far" },
-		{ mesh = "Hunt_WolfMane", size = Vector3.new(1.9848, 2.5924, 3.1596), centre = Vector3.new(0.0064, 2.4331, -0.4931), bones = 19, detail = "Mane" },
+		{ mesh = "Hunt_Wolf", size = Vector3.new(1.5137, 4.1414, 6.0415), centre = Vector3.new(0.0145, 2.0754, -0.3722), bones = 36, detail = "Near" },
+		{ mesh = "Hunt_WolfFar", size = Vector3.new(1.704, 4.115, 6.4081), centre = Vector3.new(0.0099, 2.0503, -0.1776), bones = 29, detail = "Far" },
+		{ mesh = "Hunt_WolfMane", size = Vector3.new(1.9922, 2.6093, 3.09), centre = Vector3.new(0.0518, 2.4528, -0.5407), bones = 19, detail = "Mane" },
+	} },
+	Grouse = { long = 1.7021276595744683, pieces = {
+		{ mesh = "Hunt_Grouse", size = Vector3.new(4.8552, 2.6763, 3.4865), centre = Vector3.new(-0, 1.3434, 0.1389), bones = 21, detail = "Near" },
+		{ mesh = "Hunt_GrouseFar", size = Vector3.new(4.7328, 2.6691, 3.4451), centre = Vector3.new(-0, 1.3494, 0.1595), bones = 21, detail = "Far" },
 	} },
 }
 local log = {}
