@@ -265,7 +265,7 @@ function Life.feel(self: any, road: Road, now: number, dt: number, eye: Vector3?
 				turn, dip, watched = clamp(h / rad(kind.look.turn * 1.6), -1, 1), clamp(-math.asin(clamp(to.Y / away, -1, 1)) / 0.9, -1, 1), true
 			end
 		end
-		if kind.look.shy > 0 and away < kind.look.shy + self.reach and away < self.near - dt * 5 and now - self.fright > 6 then
+		if kind.look.shy > 0 and away < kind.look.shy + self.reach and away < self.near - dt * 5 and now - self.fright > 6 and (self.due or math.huge) > EVERY.Steady then
 			self.fright = now
 		end
 		self.near = away
@@ -398,12 +398,7 @@ function Life.step(self: any, road: Road, now: number, dt: number, eye: Vector3?
 		where *= CFrame.new(0, heave * 1.6 * sin(self.phase + 1.2), 0) * CFrame.fromAxisAngle(-Z, rad(body.tip * 0.2 * strength * sin(self.phase + 2.9)))
 	end
 	if act and blow then
-		for i, t in blow.turns(self.name, act) do
-			local o = out[i]
-			o[1] += t[1]
-			o[2] += t[2]
-			o[3] += t[3]
-		end
+		blow.blow(self.name, act, out)
 		local thrown = blow.body(self.name, act)
 		where *= CFrame.new(thrown.Position * size) * thrown.Rotation
 	end

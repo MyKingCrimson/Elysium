@@ -44,6 +44,7 @@ local Will = {}
 Will.Every = {
 	Steps = 32, -- a picture is worked out in steps no longer than a 32nd of a second, however seldom it is drawn
 	Start = 0.5, -- seconds the fright of a shy one lasts
+	Steady = 8, -- seconds before its blow in which nothing startles it any more: it strikes from the place the server knows
 	Flee = 7, -- studs it is then ahead of its own plan
 	See = 62, -- studs at which it looks at whoever swims there
 	Twitch = { 3.5, 11 }, -- seconds between two small flicks

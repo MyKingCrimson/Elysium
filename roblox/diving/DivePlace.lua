@@ -1,6 +1,6 @@
 --!strict
 -- Purpose: brings a place under the sea to life while a diver is near: its meshes, lamps, falling sand, fish, animals and the storm's flash; and says what its water looks like.
--- Dependencies: DivePlaces, SeaAnimal, SeaAnimalLiving, QualityService; ReplicatedStorage.DivePlaces (Models Place_A .. Place_Q, put there by the arranger). Client only.
+-- Dependencies: DivePlaces, SeaAnimal, SeaAnimalLiving, SeaAnimalBlows (when each strikes), QualityService; ReplicatedStorage.DivePlaces (Models Place_A .. Place_Q, put there by the arranger). Client only.
 -- Public: start(parent), step(dt, now, eye, under), water(x, z) -> water?, share (0..1), standing(id) -> model?, all() -> what stands, script(id, act) (the film: act = seconds into the picture, nil ends it), guest(kind, at) (one animal for the F2 menu), count() -> parts.
 
 local AssetService = game:GetService("AssetService")
@@ -11,6 +11,7 @@ local Places = require(here:WaitForChild("DivePlaces")) :: any
 local SeaAnimal = require(here:WaitForChild("SeaAnimal")) :: any
 local Moves = require(here:WaitForChild("SeaAnimalMoves")) :: any
 local Living = require(here:WaitForChild("SeaAnimalLiving")) :: any
+local Blows = require(here:WaitForChild("SeaAnimalBlows")) :: any
 local Quality = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
 
 local Place = {}
@@ -19,7 +20,7 @@ local SHOW = {
 	Range = 170, Fade = 70, -- studs beyond a place's edge at which it is there; at which its water begins
 	Lamps = { [0] = 6, 12, 22, 36 }, Lights = { [0] = 0, 2, 4, 6 }, -- soft balls round the lamps; real lights among them
 	Fish = { [0] = 24, 60, 110, 170 }, Far = { [0] = 12, 20, 30, 60 }, -- fish in sight; pictures a second for animals beyond Near
-	Near = 90, Blow = { 38, 64 }, -- studs; seconds between two blows of an animal nobody fights
+	Near = 90, -- studs
 	Flash = { 5, 11 }, Day = 0.6, -- how much of a lamp the daylight of a bright place takes: two lights on pale sand burn it white
 	Circle = 14, Show = 16, -- a guest's round in studs more than half its length; seconds between its blows
 	Guests = 3, Stays = 120, -- animals called by the F2 menu, and for how long
@@ -234,12 +235,8 @@ local function bring(place: any)
 	for i, data in place.animals do
 		local animal = SeaAnimal.new(data.kind, model, data.size)
 		if animal then
-			local seed = i * 7.3 + place.id:byte() * 1.9
-			local points = {}
-			for k, p in data.road do
-				points[k] = place.cf * p
-			end
-			table.insert(l.animals, { body = animal, data = data, road = Living.road(points, true), life = Living.new(data.kind, seed, data.size) })
+			local seed = Blows.seed(place, i)
+			table.insert(l.animals, { index = i, body = animal, data = data, road = Blows.road(place, i), life = Living.new(data.kind, seed, data.size) })
 			table.insert(l.seeds, seed)
 		end
 	end
@@ -319,8 +316,8 @@ local function animals(l: Live, now: number, eye: Vector3, under: boolean)
 			if life.towed then
 				life:tow()
 			end
-			local again = SHOW.Blow[1] + (SHOW.Blow[2] - SHOW.Blow[1]) * hash(i, seed)
-			act = (now + seed * 11) % again
+			act = Blows.act(a.index, seed, now)
+			life.due = math.max(0, -(act :: number))
 		end
 		a.body:show(life:step(road, t, every, if under and not film then eye else nil, if act and act > 0 and act < SeaAnimal.seconds(data.kind) then act else nil, SeaAnimal))
 	end

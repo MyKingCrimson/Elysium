@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: one of the nine sea animals as a skinned model whose bones follow the numbers in SeaAnimalMoves: it swims, and it strikes with a second's warning.
 -- Dependencies: SeaAnimalMoves; ReplicatedStorage.SeaAnimals (one MeshPart "Sea_<kind>" each, put there by the arranger). Client only.
--- Public: Kinds, seconds(kind) -> length of the blow, turns(kind, t, act?) -> { Vector3 } degrees per bone (roll, pitch, yaw), body(kind, act) -> CFrame, new(kind, parent, size) -> Animal? { show(self, where, turns) (what SeaAnimalLiving worked out), pose(self, at, t, act?) (the plain swim of SeaAnimalMoves), destroy(self) }.
+-- Public: Kinds, seconds(kind) -> length of the blow, turns(kind, t, act?) -> { Vector3 } degrees per bone (roll, pitch, yaw), body(kind, act) -> CFrame, points(kind, turns, tips) -> a line of joints for each chain, blow(kind, act, out) adds the blow's own turns, new(kind, parent, size) -> Animal? { show(self, where, turns) (what SeaAnimalLiving worked out), pose(self, at, t, act?) (the plain swim of SeaAnimalMoves), destroy(self) }.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Moves = require((script.Parent :: any):WaitForChild("SeaAnimalMoves")) :: any
@@ -103,6 +103,20 @@ function SeaAnimal.seconds(name: string): number
 	return kindOf(name).long
 end
 
+-- The turns of a blow alone (degrees), on top of whatever `out` holds already.
+function SeaAnimal.blow(name: string, act: number, out: { { number } })
+	local kind = kindOf(name)
+	for i, move in kind.data.act do
+		local line = kind.act[i]
+		for _, chain in move[1] do
+			local first = kind.data.chains[chain][1]
+			for k, share in move[3] do
+				out[first + k - 1][move[2]] += share * at(line, act - move[4] * (k - 1))
+			end
+		end
+	end
+end
+
 -- How far every bone is turned (degrees) at second t of its life; act = seconds into the blow.
 function SeaAnimal.turns(name: string, t: number, act: number?): { { number } }
 	local kind = kindOf(name)
@@ -136,15 +150,7 @@ function SeaAnimal.turns(name: string, t: number, act: number?): { { number } }
 		end
 	end
 	if act then
-		for i, move in data.act do
-			local line = kind.act[i]
-			for _, chain in move[1] do
-				local first = data.chains[chain][1]
-				for k, share in move[3] do
-					out[first + k - 1][move[2]] += share * at(line, act - move[4] * (k - 1))
-				end
-			end
-		end
+		SeaAnimal.blow(name, act, out)
 	end
 	return out
 end
@@ -168,6 +174,40 @@ local function turned(axes: { Vector3 }, by: { number }): CFrame
 	end
 	if by[1] ~= 0 then
 		out *= CFrame.fromAxisAngle(axes[1], math.rad(by[1]))
+	end
+	return out
+end
+
+-- Where the bones of some chains are, seen from the animal's own middle, for these turns. tips = by chain: the points past its last joint, in the animal at rest, that end the line (studs; none: it ends at the joint). What the server asks when a blow lands.
+function SeaAnimal.points(name: string, by: { { number } }, tips: { [string]: { Vector3 } }): { [string]: { Vector3 } }
+	local kind = kindOf(name)
+	local data = kind.data
+	local at, way = {} :: { [number]: Vector3 }, {} :: { [number]: CFrame }
+	local function bone(i: number)
+		if at[i] then
+			return
+		end
+		local p = data.parent[i]
+		if p == 0 then
+			at[i], way[i] = data.joints[i], turned(kind.axes[i], by[i])
+			return
+		end
+		bone(p)
+		at[i] = at[p] + way[p]:VectorToWorldSpace(data.joints[i] - data.joints[p])
+		way[i] = way[p] * turned(kind.axes[i], by[i])
+	end
+	local out = {}
+	for chain, ends in tips do
+		local first, n = data.chains[chain][1], data.chains[chain][2]
+		local line = {}
+		for i = first, first + n - 1 do
+			bone(i)
+			table.insert(line, at[i])
+		end
+		for _, past in ends do
+			table.insert(line, at[first + n - 1] + way[first + n - 1]:VectorToWorldSpace(past))
+		end
+		out[chain] = line
 	end
 	return out
 end

@@ -2,7 +2,7 @@
 local RS = services.ReplicatedStorage
 local Diving = make("ModuleScript", "Diving", RS)
 Diving.Parent = RS
-for _, n in { "DivePlaces", "SeaAnimalMoves", "SeaAnimal", "SeaAnimalWill", "SeaAnimalLiving" } do place(n, Diving) end
+for _, n in { "DivePlaces", "SeaAnimalMoves", "SeaAnimal", "SeaAnimalWill", "SeaAnimalLiving", "SeaAnimalBlows" } do place(n, Diving) end
 local Places, Moves, Animal, Will, Living = lib("DivePlaces"), lib("SeaAnimalMoves"), lib("SeaAnimal"), lib("SeaAnimalWill"), lib("SeaAnimalLiving")
 local T0 = 1798830000 -- the game's clock counts from 1970
 for _, kind in Animal.Kinds do
@@ -61,3 +61,44 @@ local life = Living.new("thresher", 3, 1)
 life:tow(4, 60, 5.5)
 for f = 0, 165 do life:step(road, f / 30, 1 / 30) end
 check(math.abs(life.at - 60) < 0.5, ("in the middle of the picture: %.2f"):format(life.at))
+
+-- their blows: the limb is at its quickest while the hitbox is on, whoever is in its way is struck, whoever is not is left alone
+local Blows = lib("SeaAnimalBlows")
+local done = {}
+for _, place in Places.List do
+	for i, a in place.animals do
+		local hit, seed = Blows.Kinds[a.kind], Blows.seed(place, i)
+		check(hit and hit.from < hit.to and hit.to < Animal.seconds(a.kind), a.kind .. " has a hitbox")
+		local long = Blows.act(i, seed, T0) -- seconds into the blow or until it
+		local t0 = T0 - long
+		if t0 < T0 then t0 += 200 for k = 1, 4000 do if math.abs(Blows.act(i, seed, t0)) < 0.06 then break end t0 += 0.05 end end
+		check(math.abs(Blows.act(i, seed, t0 + 1) - 1) < 0.2, "the clock of its blows")
+		t0 -= Blows.act(i, seed, t0)
+		local life, road = Living.new(a.kind, seed, a.size), Blows.road(place, i)
+		local best, when, spot, still, last = 0, 0, nil, 0, nil
+		for f = -60, math.floor(Animal.seconds(a.kind) * 120) do
+			local act = f / 120
+			local where, by = life:step(road, t0 + act, 0, nil, if act > 0 then act else nil, Animal)
+			local lines = Animal.points(a.kind, by, hit.line)
+			local line = lines.fore or lines.back or lines.clubL or lines.whipL
+			local p = where * (line[#line] * a.size)
+			if last then
+				local v = (p - last).Magnitude * 120
+				if act > 0.3 and v > best then best, when, spot = v, act, p end
+				if f < 0 then still = math.max(still, v) end
+			end
+			last = p
+		end
+		check(when > hit.from - 0.05 and when < hit.to + 0.05, ("%s %s strikes at %.2f s, its hitbox is on from %.2f to %.2f"):format(place.id, a.kind, when, hit.from, hit.to))
+		check(best > still * 1.5, ("%s: a blow is quicker than swimming: %.0f against %.0f"):format(a.kind, best, still))
+		local bodies = { { at = spot, up = Vector3.new(0, 1, 0) }, { at = spot + Vector3.new(0, 40, 0), up = Vector3.new(0, 1, 0) } }
+		local got = {}
+		for k = 0, 25 do
+			local r = Blows.touch(place, i, t0 + k * 0.2 - 0.2, t0 + k * 0.2, bodies)
+			for _, n in r or {} do got[n] = true end
+			check(r == nil or k * 0.2 >= hit.from - 1e-3 and (k - 1) * 0.2 <= hit.to + 1e-3, "on only while it lands")
+		end
+		check(got[1] and not got[2], a.kind .. " strikes whoever is in its way and nobody else")
+		if not done[a.kind] then done[a.kind] = true print(("  %s: quickest at %.2f s with %.0f studs a second (swimming %.0f)"):format(a.kind, when, best, still)) end
+	end
+end

@@ -17,6 +17,7 @@ local Rules = require(set:WaitForChild("DiveRules")) :: any
 local Sites = require(set:WaitForChild("DiveSites")) :: any
 local Places = require(set:WaitForChild("DivePlaces")) :: any
 local Moves = require(set:WaitForChild("SeaAnimalMoves")) :: any
+local Blows = require(set:WaitForChild("SeaAnimalBlows")) :: any
 local Items = require(set:WaitForChild("DiveItems")) :: any
 local job = game:GetService("ServerScriptService"):FindFirstChild("SailingJob") -- [ElysiumJobPerks]
 local SAILING = if job then require(job) :: any else setmetatable({}, { __index = function() return function() return nil end end }) :: any
@@ -699,6 +700,59 @@ local function sleep(a: Awake)
 	end
 end
 
+-- The sea animals of the sunken places strike by the clock. Whoever is where the limb goes in that moment is struck, once a blow.
+local struck: { [string]: { [Player]: boolean } } = {}
+local looked: number? -- when blows were last looked at
+local function blows(now: number)
+	local before = math.max(looked or now, now - 1)
+	looked = now
+	if not Places.on() or now <= before then
+		return
+	end
+	local near: { [any]: { Player } } = {}
+	for player, d in divers do
+		local p = d.root.Position
+		local place = d.wet and not d.pool and d.human.Health > 0 and Places.near(p.X, p.Z, 0)
+		if place then
+			near[place] = near[place] or {}
+			table.insert(near[place], player)
+		end
+	end
+	for place, who in near do
+		for i, data in place.animals do
+			local bodies = {}
+			for n, player in who do
+				local root = (divers[player] :: any).root
+				bodies[n] = { at = root.Position, up = root.CFrame.UpVector }
+			end
+			local touched = Blows.touch(place, i, before, now, bodies)
+			local key = place.id .. i
+			if not touched then
+				struck[key] = nil
+				continue
+			end
+			local once = struck[key] or {}
+			struck[key] = once
+			for _, n in touched do
+				local player = who[n]
+				local d = divers[player]
+				if d and not once[player] then
+					once[player] = true
+					local hit = Blows.Kinds[data.kind]
+					d.human.Health -= hit.harm * d.human.MaxHealth
+					Limbs.hit(d.char, nil, { Damage = hit.harm * 100, Wound = hit.wound })
+					Rules.struck(d.rules)
+					tell(player, d)
+					if remote then
+						local p = d.root.Position
+						remote:FireClient(player, "bite", p.X, p.Y, p.Z)
+					end
+				end
+			end
+		end
+	end
+end
+
 local function sites(now: number)
 	for _, d in divers do
 		if d.wet or d.root.Position.Y < SeaConfig.Look.Reach then
@@ -1173,6 +1227,7 @@ function Service.start()
 			end
 		end
 		sites(now)
+		blows(now)
 		liftsStep(now)
 	end)
 end
