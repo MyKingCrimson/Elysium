@@ -1229,7 +1229,8 @@ function A.over(cards: any): any
 	end
 	CDEEDS = require(ServerScriptService:WaitForChild("CardDeeds"))(A)
 	A.CardDeeds = CDEEDS
-	return require(ServerScriptService:WaitForChild("GroupCards"))(A, CDEEDS).over(CDEEDS.over(out))
+	local hooks = require(ServerScriptService:WaitForChild("GroupCards"))(A, CDEEDS).over(CDEEDS.over(out))
+	return (require(ServerScriptService:WaitForChild("GearCards")) :: any)(A, CDEEDS).over(hooks)
 end
 
 ---------------------------------------------------------------------------

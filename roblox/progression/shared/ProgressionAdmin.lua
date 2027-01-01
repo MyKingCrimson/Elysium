@@ -70,6 +70,11 @@ function M.build(parts: any)
 		{ text = "Joins", width = 70, onClick = function() ask("group", { how = "dummy" }) end },
 		{ text = "Leave", width = 70, onClick = function() ask("group", { how = "leave" }) end },
 	}, nextO())
+	row(list, "Gear", nil, "THE WEAPON IN YOUR HAND BEARS YOUR MARK; WEAR FOR ALL YOU CARRY AND WEAR", {
+		{ text = "My mark", width = 84, onClick = function() ask("gear", { how = "mark" }) end },
+		{ text = "Worn 80%", width = 90, onClick = function() ask("gear", { how = "wear" }) end },
+		{ text = "Whole", width = 70, onClick = function() ask("gear", { how = "mend" }) end },
+	}, nextO())
 	row(list, "Echoes", nil, "LOST LIVES THAT SPEED UP THIS ONE", echoes, nextO())
 
 	-- every card and ability, found by name

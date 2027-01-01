@@ -7,6 +7,7 @@ See "Progression" in `roblox/SYSTEMS.md` for the API and what works in a fight t
 - `patches.py`: every change to live scripts. `build_install.py`: makes `roblox/install/install_progression.lua`; `--dry <live scripts>` checks the anchors.
 - `patches_cards.py`, `patches_world.py` (bandages, limbs, skinning, mining, movement), `patches_abilities.py`, `patches_jobs.py`: what cards, abilities and job perks change in live scripts, one installer: `python3 roblox/loot/build_install.py --set progression:patches_abilities [--dry <live scripts>]` makes `roblox/install/install_abilities.lua`. The combat patches fit the playtest file and PR 53, the mining ones the playtest file and PR 80 (`EITHER`).
 - `patches_deeds.py`: the newest 59 cards, the job Sailing and groups of players, on top of the above: `python3 roblox/loot/build_install.py --set progression:patches_deeds [--dry <live scripts>]` makes `roblox/install/install_card_deeds.lua`.
+- `patches_gear.py`: single pieces of gear, on top of that: `--set progression:patches_gear` makes `roblox/install/install_gear.lua`.
 - `art/`, `UPLOADS.md`: pictures.
 
 ## Installing (playtest file only)
@@ -33,7 +34,7 @@ Play: F2, Sailing to 100; sail Siren's End to another pier and read the XP; dive
 
 Tried offline on top of the diving thread's installer 6 (PR 74) and before and after the ship crews installer. The diving thread's sources carry the marked lines too (they do nothing without `SailingJob`), so a later diving install keeps the perks.
 
-Job perks that wait: Dry Hold (nothing spoils), Known Waters (no sea chart), Named Ship (no names or flags on ships); Sharp Eye, Clean Break, Mine Cart, Rest Below, Sort It Below (rich veins, carts and camps don't exist), Company Lift (groups exist now; it needs the speed of the mines' new lifts, once those are settled), Double Strike (the critical hits of PR 80); Save the Scraps (failed work is already given back), Two Tries, Pattern Book, Tool Maker, Signature, Nothing Lost (maker's marks and melting).
+Job perks that wait: Dry Hold (nothing spoils), Known Waters (no sea chart), Named Ship (no names or flags on ships); Sharp Eye, Clean Break, Mine Cart, Rest Below, Sort It Below (rich veins, carts and camps don't exist), Company Lift (groups exist now; it needs the speed of the mines' new lifts, once those are settled), Double Strike (the critical hits of PR 80); Save the Scraps (failed work is already given back), Two Tries, Pattern Book.
 
 ### Groups of players (in the same installer)
 
@@ -44,20 +45,33 @@ Cards: Never Alone, Bad Company, Last One Up, Lone Wolf (alone: also without a g
 Wounds: the chance follows the group only with the limb wounds of PR 53, which go in first. With the older limbs a friend wears a limb down as a stranger does.
 Play alone: F2, tab Fighter, Group, Joins: the nearest dummy becomes a friend (several times for a bigger group). Two players have not been tried.
 
+### Single pieces of gear (its own installer, `install_gear.lua`)
+
+Install AFTER `install_card_deeds.lua`. Both write `ProgressionConfig`, `AbilityService` and `ProgressionService`: whenever the card installer runs again, run `install_gear.lua` once more after it. A second run on the same scripts changes nothing (tried offline). No uploads.
+`GearConfig` holds every number, `GearService` the pieces, `GearCards` the fight, `GearClient` the window (inventory, pick a piece, Look closer).
+The owner's choices (Jan 1): gear wears slowly and never breaks, up to 15% weaker until mended; better metal and grade give a small but clear edge: the finest blade 15% over a plain one, the finest full armour takes 20% off blows. Before this, metal, grade and armour did nothing in a fight.
+Our own additions:
+- Wear: 0.05 a landed blow (about 1000 to half worn), 0.02 a point of damage for every worn piece; weaker only past 50, evenly to 15% at 100. Spells and falls don't wear anything. The blade's edge counts for blows, not for spells; Armour stops blows, Ward stops spells (20% at the finest robes).
+- Mending: the anvil's Repair does everything at once for gold (15% of a piece's guide value when it is worn through); by your own hand with the level to make it, one bar for every started 50; or ask a player within 14 studs, who gives the bars at their station and gets 60% of that price.
+- Mark: every weapon, armour and tool made by hand or in bulk. It stays through saving, dropping, looting and wearing. The box at a station keeps counts, so a piece that goes there has no mark; the market sells by kind, so the mark ends there. A piece with its own name, or a worn one, can't be sold and is never used up as material.
+Cards: Cut to Fit, Twice Folded, Fresh from the Fire, Ringing Steel, Smith's Eye, Loose Rivet, Back to the Fire, Patchwork (card key), Hidden Pocket, Hammer and Anvil. Job perks: Tool Maker, Signature, Nothing Lost, Straight Seam, Made to Measure.
+To watch: with Nothing Lost a smith can forge and melt the same bars for XP. It is a perk of level 100, so the job itself has nothing left to gain by it; gems, straps and coal are not given back.
+Play: F2, Fighter, Gear: My mark, Worn 80%, Whole. Then hit a dummy with a plain and a mythic blade, mend at an anvil, name a sword, drop it, pick it up, leave and come back. With two players: ask the other to mend. Not tried in Studio; two players, touch and gamepad not tried.
+
 ### What waits, and for what
 
 | Needs first | Cards |
 |---|---|
 | something besides a group: fear, resting, a map, carrying, raising the fallen by hand, looking long at a creature | Steady Company, Warm Company, Mapmaker, Broad Back, Where They Fell, Lecture |
 | bows and guns | the 14 ranged cards, Hit and Run, Lightning Rod, Too Close, One White Arrow |
-| armour that lowers damage | Half Sword, Hammer and Anvil, The Gap in the Plate |
+| an attack of its own, or bows | Half Sword (armour counts now; the short thrust is a new move), The Gap in the Plate |
 | lock-on | Dust Cloud, Slip Away, Gone |
 | stamina for sprinting and climbing, fall damage | Long Road, Runner's Heart, The Road Remembers, Climber's Arms, Tuck and Roll |
 | crouching, sitting, crawling | Braced, Quiet Casting, Same Wind, Short Rest, Crawl |
 | fear, blinding, food | No Name For It, Hard Stare Back, Eyes Front, Night Eyes, Small Appetite, Iron Stomach, Meat Eater, Second Helping, all cooking cards |
 | walls and doors that break | Door Breaker, Through the Wall, Loose Ceiling, Keelbreaker |
-| a mark of the maker, wear of weapons | Called Home, Cut to Fit, Fresh From the Fire, Twice Folded, Ringing Steel, Smith's Eye, Loose Rivet, Camp Hammer, Patchwork |
-| a choice screen | Hidden Pocket, Back to the Fire, Sewn Spell, Good Copy, The Unfinished Blade |
+| weapons that break or are knocked away; camps | Called Home, Camp Hammer |
+| a choice screen | Sewn Spell, Good Copy, The Unfinished Blade |
 | potions and brewing | the alchemy cards about potions and oils, A Quiet Poison |
 | jobs not in the game | fishing, forestry, farming, taming, delving |
 | more from the ships | Fire on the Water, Sea Legs, Swing Across, Weather Nose, Gunner's Eye, Harbour in the Dark (groups) |
@@ -78,6 +92,8 @@ Not checked: any of it in Studio, two players, a real phone or gamepad, real cos
     python3 roblox/progression/tests/run.py abilities
     python3 roblox/progression/tests/run.py deeds
     python3 roblox/progression/tests/run.py groups
+    python3 roblox/progression/tests/run.py gearcards
+    python3 roblox/progression/tests/run.py gear <live scripts> <folder written by the dry run of patches_gear with --out>
     python3 roblox/progression/tests/run.py jobs <live scripts>
     python3 roblox/progression/tests/run.py server <live scripts>
     python3 roblox/progression/tests/run.py sailing <live scripts> <folder written by the dry run with --out>

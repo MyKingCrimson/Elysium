@@ -104,7 +104,7 @@ C.Perks = {
 	WalkItOff = 0.5, TravellersPack = 1.1, DeepLungs = 1.5, IronMantle = 1, BareChest = 15, -- wounds close in half the time, load before you slow down, breath, poise for each piece of plate and without a chestpiece
 	Weathered = 0.5, PreyMost = 10,
 	Sight = { fill = 0.86, tag = 60, most = 12, step = 0.35, steps = 48, stepSize = 0.7, tone = "rbxasset://sounds/electronicpingshort.wav", volume = 0.18, speed = 0.5 }, -- what CardClient draws: outlines, names, footprints; the tone of Canary
-	OnClient = { "KeepTheSpeed", "SecondHandhold", "TwiceInTheAir", "CloakOnTheWind", "LookTwice", "FalseSeal", "SwimInIron" }, -- published as Card<id>: the player's own movement asks for them
+	OnClient = { "KeepTheSpeed", "SecondHandhold", "TwiceInTheAir", "CloakOnTheWind", "LookTwice", "FalseSeal", "SwimInIron", "SmithsEye" }, -- published as Card<id>: the player's own movement asks for them
 	Move = { keep = 3, reach = 2, dashes = 1, cloak = 3 }, -- seconds a speed is kept, studs a ledge may be missed by, dashes more, seconds a cloak carries
 	LightPurse = { under = 100, more = 1.1, less = 0.95 }, -- combat XP by the gold carried
 	-- cards you use yourself, with the card key (CardKeyClient, CardDeeds). wait: seconds until the next time
@@ -115,7 +115,7 @@ C.Perks = {
 		SmokeFlower = { wait = 40 }, FireWater = { wait = 30 }, GoodSnare = { wait = 0 }, TheLongHunt = { wait = 180 }, TheCloakStays = { wait = 45 }, TheKindestTheft = { wait = 0 },
 		TheCalm = { wait = 90 }, RingOfRoots = { wait = 60 }, HarvestHome = { wait = 180 }, MoonOnAHook = { wait = 60 }, Counterweight = { wait = 45 },
 		SafetyLine = { wait = 120 },
-		BattleCry = { wait = 45 }, PointThemOut = { wait = 60 }, UpYouGo = { wait = 8 },
+		BattleCry = { wait = 45 }, PointThemOut = { wait = 60 }, UpYouGo = { wait = 8 }, Patchwork = { wait = 30 },
 	} :: { [string]: { wait: number } },
 	Working = {
 		QuickHands = true, QuickerStill = true, ComeBackHere = true, PocketFullOfKnives = true, PommelStrike = true, PastTheLimit = true, DragTheIron = true, LeaveItHanging = true,
@@ -124,6 +124,7 @@ C.Perks = {
 		ShieldThrow = true, LanceArm = true, TurnWithIt = true, OldFriend = true, LateMedicine = true, SmokeFlower = true, FireWater = true, GoodSnare = true,
 		TheLongHunt = true, TheCloakStays = true, TheKindestTheft = true, TwoHandsOneSeal = true, TheCalm = true, RingOfRoots = true, HarvestHome = true, MoonOnAHook = true, Counterweight = true,
 		NeverAlone = true, BadCompany = true, LastOneUp = true, LoneWolf = true, BattleCry = true, PointThemOut = true, TradingPlaces = true, BehindYou = true, SharedBurden = true, InOneVoice = true, UpYouGo = true,
+		CutToFit = true, TwiceFolded = true, FreshFromTheFire = true, RingingSteel = true, SmithsEye = true, LooseRivet = true, BackToTheFire = true, Patchwork = true, HiddenPocket = true, HammerAndAnvil = true, -- GearService, GearCards
 		SafetyLine = true, FirstAboard = true, SingThemOn = true, UsedToTheDeep = true, SwimInIron = true, WhereItSank = true,
 		ToughStart = true, Finisher = true, Grudge = true, LastCrack = true, KnuckleTap = true, Hamstring = true, DrawnIsStruck = true, BleedingEdge = true,
 		CloseQuarters = true, OffBalance = true, SevenSmallWounds = true, HeldBack = true, NowhereToRun = true, WideBerth = true, ChangeOfMind = true, SteelRhythm = true,
@@ -197,6 +198,7 @@ C.Jobs = {
 		["Warm Hammer"] = true, ["Full Furnace"] = true, ["Coal Saver"] = true, ["Steady Grade"] = true,
 		["Nothing Wasted"] = true, ["Light Bundle"] = true,
 		["Many Hands"] = true, ["Never Empty"] = true,
+		["Tool Maker"] = true, ["Signature"] = true, ["Nothing Lost"] = true, ["Straight Seam"] = true, ["Made to Measure"] = true, -- GearService
 		["Gentle Fingers"] = true, ["Regrowth"] = true, ["Garden of One"] = true,
 		["Trim Sails"] = true, ["Good Pay"] = true, ["Slow Breath"] = true, ["Sharp Glass"] = true, ["Lift Bag"] = true, ["Pearl Hand"] = true, ["Wreck Rights"] = true,
 	},

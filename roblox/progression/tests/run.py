@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline tests of the progression system (no Studio): python3 roblox/progression/tests/run.py [shared|cards|abilities|deeds|groups|jobs|sailing|server] [folder of live scripts]
+"""Offline tests of the progression system (no Studio): python3 roblox/progression/tests/run.py [shared|cards|abilities|deeds|groups|gearcards|gear|jobs|sailing|server] [folder of live scripts]
 server also needs SkillConfig and SkillData of the place (rbxl_scripts.py), patched as the installer will patch them;
 jobs needs the place's craft and alchemy scripts and patches them itself; sailing needs the scripts as the dry run of patches_deeds writes them (--out), on top of a folder of live ones: sailing <live> <out>."""
 import importlib.util, pathlib, subprocess, sys, tempfile
@@ -8,9 +8,11 @@ want = sys.argv[1] if len(sys.argv) > 1 else 'shared'
 SHARED = ['ProgressionConfig', 'PerkDeck', 'AbilityDeck', 'JobPerks', 'ProgressionRules', 'ProgressionBuild']
 mods = {m: (root / 'shared' / (m + '.lua')).read_text() for m in SHARED}
 if want == 'abilities': mods.update({m: (root / 'server' / (m + '.lua')).read_text() for m in ['AbilityService', 'AbilityDeeds', 'CardDeeds']})
-if want in ('deeds', 'groups'): mods.update({m: (root / 'server' / (m + '.lua')).read_text() for m in ['AbilityService', 'AbilityDeeds', 'CardDeeds', 'CardEffects']})
-if want in ('abilities', 'deeds', 'groups'):
+if want in ('deeds', 'groups', 'gearcards'): mods.update({m: (root / 'server' / (m + '.lua')).read_text() for m in ['AbilityService', 'AbilityDeeds', 'CardDeeds', 'CardEffects']})
+if want in ('abilities', 'deeds', 'groups', 'gearcards'):
     mods['GroupCards'] = (root / 'server/GroupCards.lua').read_text()
+    mods['GearCards'] = (root / 'server/GearCards.lua').read_text(); mods['GearConfig'] = (root / 'shared/GearConfig.lua').read_text()
+    mods['GearService'] = 'return { held = function(p) return p.held end, key = function(p) return p end, wearHeld = function(p, n) p.blade = (p.blade or 0) + n end, wearWorn = function(p, n, m) p.suit = (p.suit or 0) + n * m end, patch = function(p) return p.torn == true end }'
     mods['GroupService'] = (root / 'server/GroupService.lua').read_text() if want == 'groups' else 'return { mates = function() return false end, size = function() return 0 end, share = function() return 1 end, step = function() end }'
     mods['LimbData'] = 'return { CFG = {} }'
 if want == 'cards': mods['CardEffects'] = (root / 'server/CardEffects.lua').read_text()
@@ -32,6 +34,17 @@ if want == 'sailing':
         f = 'ReplicatedStorage.%s.lua' % path
         mods[path.split('.')[-1]] = ((out if (out / f).exists() else live) / f).read_text()
     mods['SailingJob'] = (root / 'server/SailingJob.lua').read_text()
+if want == 'gear':  # the scripts as the dry run of patches_gear writes them, on top of the folder they were made from: gear <live> <out>
+    live, out = pathlib.Path(sys.argv[2]), pathlib.Path(sys.argv[3])
+    def script(f): return ((out if (out / (f + '.lua')).exists() else live) / (f + '.lua')).read_text().replace('\r\n', '\n')
+    for path in ['Craft.CraftConfig', 'Craft.CraftData', 'Craft.RecipeConfig', 'Craft.Recipes', 'EquipmentData', 'WardrobeConfig']: mods[path.split('.')[-1]] = script('ReplicatedStorage.' + path)
+    for m in ['CraftService', 'SmithingService', 'Wardrobe']: mods[m] = script('ServerScriptService.' + m)
+    mods['GearConfig'] = (root / 'shared/GearConfig.lua').read_text(); mods['GearService'] = (root / 'server/GearService.lua').read_text()
+    gs = script('ServerScriptService.GameServer'); a = gs.index('local PIECE = '); b = gs.index('\nend\n', gs.index('local function unpackList')) + 5
+    mods['PackLists'] = 'local DEF = require({ __mod = "ItemData" }).Items\nlocal ITEMS = { BagSlots = 28, BarSlots = 8 }\n' + gs[a:b] + '\nreturn { packList, unpackList }'
+    c = gs.index('local function carry(c, player)'); d = gs.index('\nend\n', c) + 5
+    mk = script('ServerScriptService.MarketService'); e = mk.index('local PIECE = '); g = mk.index('local function buyLimitLeft')
+    mods['MarketPart'] = 'return function(S, D)\nlocal M = {}\n' + mk[e:g] + '\nreturn { tradeCount, removeTradeable }\nend'
 if want == 'server':
     live = pathlib.Path(sys.argv[2])
     spec = importlib.util.spec_from_file_location('patches', root / 'patches.py'); P = importlib.util.module_from_spec(spec); spec.loader.exec_module(P)
@@ -56,7 +69,7 @@ s = (roblox / 'craft/offline-tests/shim.luau').read_text()
 for m, src in mods.items():
     s += '\nMODS["%s"] = function(script)\n%s\nend\n' % (m, src.replace('--!strict', '').replace('export type', 'type'))
 text = (here / (want + '.test.luau')).read_text()
-if want in ('deeds', 'groups'):
+if want in ('deeds', 'groups', 'gearcards'):
     # the same stand-in fight as the abilities, but with the real CardEffects behind it
     stage = (here / 'abilities.test.luau').read_text().split('---------------------------------------------------------------- the rules of casting')[0]
     a, b = stage.index('MODS.CardEffects = function()'), stage.index('local A = require({ __mod = "AbilityService" })')
