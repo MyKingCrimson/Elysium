@@ -1,6 +1,6 @@
--- Elysium: five small repairs from the read-through of the playtest file of Jan 1 2027, 19:45 (README.md beside this file).
+-- Elysium: small repairs from the read-through of the playtest file of Jan 1 2027, 19:45 (README.md beside this file).
 -- Run in Edit mode, playtest file only. "check" changes nothing; "install" checks first and changes nothing if one text does not fit.
--- Safe to run twice, and before or after the other installers of that evening.
+-- Safe to run twice. Goes in first, before diving, the sea and the crews. The sea's own repair (roughAt) is in the sea thread's new version.
 local MODE = "check"
 local PATCHES = { -- script, old text, new text, how often the old text may stand there, which one to change
 	-- the boulder crabs asked for a fighter before CombatServer had made its hook: a warning and a second try at every start
@@ -10,17 +10,6 @@ local PATCHES = { -- script, old text, new text, how often the old text may stan
 	ServerStorage:WaitForChild("CombatNPC") -- CombatServer makes it last; the minds ask for fighters at once
 	MINDS.start(World)
 	local struck =]==] },
-	-- setRough wrote a global of the same name, so the moment kept in `use` was never forgotten
-	{ "ReplicatedStorage.Sea", [==[
-local disturbances: { Disturbance } = {}
-]==], [==[
-local disturbances: { Disturbance } = {}
-local roughAt, roughNow = -1, 1 -- Sea.rough of the moment asked last
-]==] },
-	{ "ReplicatedStorage.Sea", [==[
-local roughAt, roughNow = -1, 1
-local function use(]==], [==[
-local function use(]==] },
 	-- who leaves the game no longer stays in the table
 	{ "ServerScriptService.AdminServer", [==[
 local lastCall = {}
@@ -36,6 +25,229 @@ math.max(p.Size.X, p.Size.Z) / 2 < reach
 ]==], [==[
 math.max(p.Size.X, p.Size.Z) / 2 < reach * (if p.LocalTransparencyModifier < 0.5 then CONFIG.leave else 1)
 ]==] },
+	-- old installers left ship and diving lines in two or three times; same result as the crews' installer, which then finds its work done
+	{ "ServerScriptService.GameServer", [=[
+require(game:GetService("ServerScriptService"):WaitForChild("SeaFavourService")).init({ current = current, notify = notify }) -- [ElysiumLeviathans]
+-- [ElysiumDiving] swimming and diving: breath, cold, finds, diver's kit
+local DIVE = require(game:GetService("ServerScriptService"):WaitForChild("DiveService"))
+DIVE.init({ current = current, notify = notify, carry = carry }) -- [ElysiumDiving] end
+require(game:GetService("ServerScriptService"):WaitForChild("CompanyService")).init({ current = current, notify = notify }) -- [ElysiumShips]
+-- [ElysiumDiving] swimming and diving: breath, cold, finds, diver's kit
+local DIVE = require(game:GetService("ServerScriptService"):WaitForChild("DiveService"))
+DIVE.init({ current = current, notify = notify, carry = carry }) -- [ElysiumDiving] end
+require(game:GetService("ServerScriptService"):WaitForChild("CompanyService")).init({ current = current, notify = notify }) -- [ElysiumShips]
+-- [ElysiumDiving] swimming and diving: breath, cold, finds, diver's kit
+local DIVE = require(game:GetService("ServerScriptService"):WaitForChild("DiveService"))
+DIVE.init({ current = current, notify = notify, carry = carry }) -- [ElysiumDiving] end
+]=],
+[=[
+require(game:GetService("ServerScriptService"):WaitForChild("SeaFavourService")).init({ current = current, notify = notify }) -- [ElysiumLeviathans]
+require(game:GetService("ServerScriptService"):WaitForChild("CompanyService")).init({ current = current, notify = notify }) -- [ElysiumShips]
+-- [ElysiumDiving] swimming and diving: breath, cold, finds, diver's kit
+local DIVE = require(game:GetService("ServerScriptService"):WaitForChild("DiveService"))
+DIVE.init({ current = current, notify = notify, carry = carry }) -- [ElysiumDiving] end
+]=] },
+	{ "ReplicatedStorage.ItemData", [=[
+ do Items[id] = def end
+		end
+	end
+end
+
+-- [ElysiumDiving] what the seabed gives and what a diver wears (ReplicatedStorage.Diving.DiveItems)
+do
+	local set = script.Parent:WaitForChild("Diving", 5)
+	local m = set and set:FindFirstChild("DiveItems")
+	if m then
+		local ok, D = pcall(require, m)
+		if ok and type(D) == "table" then
+			for id, def in pairs(D.Items) do Items[id] = def end
+		end
+	end
+end -- [ElysiumDiving] end
+
+-- [ElysiumShips] ship materials and ship parts (ReplicatedStorage.Ships.ShipItems)
+local ships = script.Parent:FindFirstChild("Ships")
+local shipItems = ships and ships:FindFirstChild("ShipItems")
+if shipItems then
+	for id, def in require(shipItems).Items do
+		Items[id] = def
+	end
+end
+-- [ElysiumShips] end
+
+-- [ElysiumDiving] what the seabed gives and what a diver wears (ReplicatedStorage.Diving.DiveItems)
+do
+	local set = script.Parent:WaitForChild("Diving", 5)
+	local m = set and set:FindFirstChild("DiveItems")
+	if m then
+		local ok, D = pcall(require, m)
+		if ok and type(D) == "table" then
+			for id, def in pairs(D.Items) do Items[id] = def end
+		end
+	end
+end -- [ElysiumDiving] end
+
+-- [ElysiumShips] ship materials and ship parts (ReplicatedStorage.Ships.ShipItems)
+local ships = script.Parent:FindFirstChild("Ships")
+local shipItems = ships and ships:FindFirstChild("ShipItems")
+if shipItems then
+	for id, def in require(shipItems).Items do
+		Items[id] = def
+	end
+end
+-- [ElysiumShips] end
+
+-- [ElysiumDiving] what the seabed gives and what a diver wears (ReplicatedStorage.Diving.DiveItems)
+do
+	local set = script.Parent:WaitForChild("Diving", 5)
+	local m = set and set:FindFirstChild("DiveItems")
+	if m then
+		local ok, D = pcall(require, m)
+		if ok and type(D) == "table" then
+			for id, def in pairs(D.Items) do Items[id] = def end
+		end
+	end
+end -- [ElysiumDiving] end
+
+]=],
+[=[
+ do Items[id] = def end
+		end
+	end
+end
+
+-- [ElysiumShips] ship materials and ship parts (ReplicatedStorage.Ships.ShipItems)
+local ships = script.Parent:FindFirstChild("Ships")
+local shipItems = ships and ships:FindFirstChild("ShipItems")
+if shipItems then
+	for id, def in require(shipItems).Items do
+		Items[id] = def
+	end
+end
+-- [ElysiumShips] end
+
+-- [ElysiumDiving] what the seabed gives and what a diver wears (ReplicatedStorage.Diving.DiveItems)
+do
+	local set = script.Parent:WaitForChild("Diving", 5)
+	local m = set and set:FindFirstChild("DiveItems")
+	if m then
+		local ok, D = pcall(require, m)
+		if ok and type(D) == "table" then
+			for id, def in pairs(D.Items) do Items[id] = def end
+		end
+	end
+end -- [ElysiumDiving] end
+
+]=] },
+	{ "ReplicatedStorage.ControlsData", [=[
+ll while riding)", kb = { K.X }, pad = { K.ButtonB } },
+	},
+	{ -- [ElysiumDiving]
+		name = "Swimming and diving",
+		{ text = "Swim where you look", kb = { K.W, K.A, K.S, K.D }, pad = { "Left stick" } },
+		{ text = "Up; out of the water at a ledge or a ship's side", kb = { K.Space }, pad = { K.ButtonA } },
+		{ text = "Down: a duck dive from the surface", kb = { K.C }, pad = { K.ButtonB } },
+		{ text = "Strong strokes, which use breath", kb = { K.LeftControl }, pad = { K.ButtonL3 } },
+		{ text = "Kick: one burst of speed", kb = { K.Q }, pad = { K.ButtonX } },
+	}, -- [ElysiumDiving] end
+	{ -- [ElysiumShips]
+		name = "At the wheel",
+		{ text = "More sail, less sail", kb = { K.W, K.S }, pad = { K.DPadUp, K.DPadDown } },
+		{ text = "Turn the wheel", kb = { K.A, K.D }, pad = { "Left stick" } },
+		{ text = "Look: the side you look at is the side that fires", kb = { "Mouse" }, pad = { "Right stick" } },
+		{ text = "Aim closer; fire", kb = { "RMB", "LMB" }, pad = { K.ButtonL2, K.ButtonR2 } },
+		{ text = "Fire oil bolts", kb = { K.R }, pad = { K.ButtonR1 } },
+		{ text = "Brace the crew against bolts and waves", kb = { K.F }, pad = { K.ButtonL1 } },
+		{ text = "Throw the lines at a crippled ship", kb = { K.E }, pad = { K.ButtonX } },
+		{ text = "Leave the wheel", kb = { K.X }, pad = { K.ButtonB } },
+		{ text = "The ship's book: crew, hold, parts, log", kb = { K.C }, pad = { K.ButtonY } },
+		{ text = "Hands to repairs, or back", kb = { K.T }, pad = { K.DPadLeft } },
+		{ text = "Light the lantern, or put it out", kb = { K.L }, pad = { K.DPadRight } },
+	},
+	{ -- [ElysiumShips]
+		name = "At a post on a ship",
+		{ text = "Take the post you stand at, or ask to sign on", kb = { K.E }, pad = { K.ButtonX } },
+		{ text = "The work: loose, haul, strike, throw, call it out", kb = { "LMB" }, pad = { K.ButtonR2 } },
+		{ text = "Oil bolts at the bows; cut the harpoon's line", kb = { K.R }, pad = { K.ButtonR1 } },
+		{ text = "Look along the bows", kb = { "Mouse" }, pad = { "Right stick" } },
+		{ text = "Leave the post", kb = { K.X }, pad = { K.ButtonB } },
+		{ text = "Captain: take somebody on, or not", kb = { K.Y, K.N }, pad = { "In the ship's book" } },
+	},
+	{ -- [ElysiumDiving]
+		name = "Swimming and diving",
+		{ text = "Swim where you look", kb = { K.W, K.A, K.S, K.D }, pad = { "Left stick" } },
+		{ text = "Up; out of the water at a ledge or a ship's side", kb = { K.Space }, pad = { K.ButtonA } },
+		{ text = "Down: a duck dive from the surface", kb = { K.C }, pad = { K.ButtonB } },
+		{ text = "Strong strokes, which use breath", kb = { K.LeftControl }, pad = { K.ButtonL3 } },
+		{ text = "Kick: one burst of speed", kb = { K.Q }, pad = { K.ButtonX } },
+	}, -- [ElysiumDiving] end
+	{ -- [ElysiumShips]
+		name = "At the wheel",
+		{ text = "More sail, less sail", kb = { K.W, K.S }, pad = { K.DPadUp, K.DPadDown } },
+		{ text = "Turn the wheel", kb = { K.A, K.D }, pad = { "Left stick" } },
+		{ text = "Look: the side you look at is the side that fires", kb = { "Mouse" }, pad = { "Right stick" } },
+		{ text = "Aim closer; fire", kb = { "RMB", "LMB" }, pad = { K.ButtonL2, K.ButtonR2 } },
+		{ text = "Fire oil bolts", kb = { K.R }, pad = { K.ButtonR1 } },
+		{ text = "Brace the crew against bolts and waves", kb = { K.F }, pad = { K.ButtonL1 } },
+		{ text = "Throw the lines at a crippled ship", kb = { K.E }, pad = { K.ButtonX } },
+		{ text = "Leave the wheel", kb = { K.X }, pad = { K.ButtonB } },
+		{ text = "The ship's book: crew, hold, parts, log", kb = { K.C }, pad = { K.ButtonY } },
+		{ text = "Hands to repairs, or back", kb = { K.T }, pad = { K.DPadLeft } },
+		{ text = "Light the lantern, or put it out", kb = { K.L }, pad = { K.DPadRight } },
+	},
+	{ -- [ElysiumShips]
+		name = "At a post on a ship",
+		{ text = "Take the post you stand at, or ask to sign on", kb = { K.E }, pad = { K.ButtonX } },
+		{ text = "The work: loose, haul, strike, throw, call it out", kb = { "LMB" }, pad = { K.ButtonR2 } },
+		{ text = "Oil bolts at the bows; cut the harpoon's line", kb = { K.R }, pad = { K.ButtonR1 } },
+		{ text = "Look along the bows", kb = { "Mouse" }, pad = { "Right stick" } },
+		{ text = "Leave the post", kb = { K.X }, pad = { K.ButtonB } },
+		{ text = "Captain: take somebody on, or not", kb = { K.Y, K.N }, pad = { "In the ship's book" } },
+	},
+	{ -- [ElysiumDiving]
+		name = "Swimming and diving",
+		{ text = "Swim where you look", kb = { K.W, K.A, K.S, K.D }, pad = { "Left stick" } },
+		{ text = "Up; out of the water at a ledge or a ship's side", kb = { K.Space }, pad = { K.ButtonA } },
+		{ text = "Down: a duck dive from the surface", kb = { K.C }, pad = { K.ButtonB } },
+		{ text = "Strong strokes, which use breath", kb = { K.LeftControl }, pad = { K.ButtonL3 } },
+		{ text = "Kick: one burst of speed", kb = { K.Q }, pad = { K.ButtonX } },
+	}, -- [ElysiumDiving] end
+]=],
+[=[
+ll while riding)", kb = { K.X }, pad = { K.ButtonB } },
+	},
+	{ -- [ElysiumShips]
+		name = "At the wheel",
+		{ text = "More sail, less sail", kb = { K.W, K.S }, pad = { K.DPadUp, K.DPadDown } },
+		{ text = "Turn the wheel", kb = { K.A, K.D }, pad = { "Left stick" } },
+		{ text = "Look: the side you look at is the side that fires", kb = { "Mouse" }, pad = { "Right stick" } },
+		{ text = "Aim closer; fire", kb = { "RMB", "LMB" }, pad = { K.ButtonL2, K.ButtonR2 } },
+		{ text = "Fire oil bolts", kb = { K.R }, pad = { K.ButtonR1 } },
+		{ text = "Brace the crew against bolts and waves", kb = { K.F }, pad = { K.ButtonL1 } },
+		{ text = "Throw the lines at a crippled ship", kb = { K.E }, pad = { K.ButtonX } },
+		{ text = "Leave the wheel", kb = { K.X }, pad = { K.ButtonB } },
+		{ text = "The ship's book: crew, hold, parts, log", kb = { K.C }, pad = { K.ButtonY } },
+		{ text = "Hands to repairs, or back", kb = { K.T }, pad = { K.DPadLeft } },
+		{ text = "Light the lantern, or put it out", kb = { K.L }, pad = { K.DPadRight } },
+	},
+	{ -- [ElysiumShips]
+		name = "At a post on a ship",
+		{ text = "Take the post you stand at, or ask to sign on", kb = { K.E }, pad = { K.ButtonX } },
+		{ text = "The work: loose, haul, strike, throw, call it out", kb = { "LMB" }, pad = { K.ButtonR2 } },
+		{ text = "Oil bolts at the bows; cut the harpoon's line", kb = { K.R }, pad = { K.ButtonR1 } },
+		{ text = "Look along the bows", kb = { "Mouse" }, pad = { "Right stick" } },
+		{ text = "Leave the post", kb = { K.X }, pad = { K.ButtonB } },
+		{ text = "Captain: take somebody on, or not", kb = { K.Y, K.N }, pad = { "In the ship's book" } },
+	},
+	{ -- [ElysiumDiving]
+		name = "Swimming and diving",
+		{ text = "Swim where you look", kb = { K.W, K.A, K.S, K.D }, pad = { "Left stick" } },
+		{ text = "Up; out of the water at a ledge or a ship's side", kb = { K.Space }, pad = { K.ButtonA } },
+		{ text = "Down: a duck dive from the surface", kb = { K.C }, pad = { K.ButtonB } },
+		{ text = "Strong strokes, which use breath", kb = { K.LeftControl }, pad = { K.ButtonL3 } },
+		{ text = "Kick: one burst of speed", kb = { K.Q }, pad = { K.ButtonX } },
+	}, -- [ElysiumDiving] end
+]=] },
 }
 -- F2 showed the two rows of strike schools twice
 local TWICE = { "StarterPlayer.StarterPlayerScripts.AdminClient", "\t-- [ElysiumStrikes] every school in StrikeData.Schools.Order is listed here by itself\n", "\n\tend\n" }

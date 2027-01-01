@@ -64,6 +64,8 @@ function M:IsEdit() return true end
 function M:IsStudio() return true end
 function M:GetPartBoundsInBox() return {} end
 function M:Raycast() return nil end
+function M:ReplaceMaterial() end
+function M:ExpandToGrid() return self end
 meta.__index = function(d, k)
 	local i = rawget(d, "_")
 	if k == "Name" then return i.name elseif k == "ClassName" then return i.class elseif k == "Parent" then return i.parent end
@@ -88,6 +90,7 @@ meta.__tostring = function(d) return d._.name end
 TOOBIG = {}
 game = make("DataModel", "Game")
 workspace = make("Workspace", "Workspace", game)
+make("Terrain", "Terrain", workspace)
 Instance = { new = function(c, p) return make(c, c, p) end }
 local function bag(name) return setmetatable({}, { __index = function(_, k) return setmetatable({ Name = k }, { __index = function(_, j) return { Name = j, EnumType = k } end }) end }) end
 Enum = bag("Enum")
@@ -103,6 +106,7 @@ task = { wait = function() return 0 end, spawn = function(f, ...) f(...) end, de
 wait = task.wait
 warn = function(...) print("WARN", ...) end
 typeof = function(v) return type(v) == "table" and rawget(v, "_") and "Instance" or type(v) end
+Region3 = { new = function(a, b) return { a = a, b = b } end }
 tick = os.clock
 _G = {}
 local plainRequire = require
