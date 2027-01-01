@@ -96,8 +96,8 @@ function Water.new(kind: string, size: number, parent: Instance): any
 	local D = Theme.Dive
 	w.mouth, w.tail, w.ground, w.tip, w.heart = point(), point(), point(), point(), point()
 	-- air: small, rising, a little to the sides
-	w.air = puff(w.mouth, D.Bubble, uneven(0.6, 0, 0.25 * size, 1, 0.75 * size), key(0, 0.25, 0.8, 0.45, 1, 1), { 1.8, 3.2 }, { 1, 2.5 }, 26, false)
-	w.burst = puff(w.tip, D.Bubble, uneven(0.65, 0, 0.3 * size, 0.2, 0.75 * size, 1, 0.45 * size), key(0, 0.1, 0.6, 0.4, 1, 1), { 0.7, 1.9 }, { 2, 9 }, 180, false)
+	w.air = puff(w.mouth, D.Bubble, uneven(0.6, 0, 0.2 * size, 1, 0.55 * size), key(0, 0.25, 0.8, 0.45, 1, 1), { 1.8, 3.2 }, { 1, 2.5 }, 26, false)
+	w.burst = puff(w.tip, D.Bubble, uneven(0.65, 0, 0.25 * size, 0.2, 0.6 * size, 1, 0.35 * size), key(0, 0.1, 0.6, 0.4, 1, 1), { 0.7, 1.9 }, { 2, 9 }, 180, false)
 	w.air.Acceleration, w.burst.Acceleration, w.burst.Drag = v(0, 6, 0), v(0, 5, 0), 3
 	-- specks that were hanging still and are dragged along
 	w.wake = puff(w.tail, D.Mote, key(0, 0.1, 0.3, 0.26, 1, 0.1), key(0, 1, 0.15, 0.2, 1, 1), { 0.9, 2.2 }, { 1, 4 }, 180, false)
