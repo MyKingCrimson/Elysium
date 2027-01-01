@@ -49,3 +49,8 @@ Tests: `python3 roblox/tools/smooth/tests/check_test.py`.
 `repairs/`: small patches to other systems found while measuring. The owner of the system takes them over into its own source. `sea_jump.lua` = the sea catches up in slices after a camera jump.
 
 - `asset_users.py <place.rbxl> <id> ...`: who uses an asset id that Studio cannot load. `repack.lua`: has Studio make a surface's own texture pack again.
+
+## Models first, installers later
+
+Most installers look for their imported models only in the workspace. When the imports of several threads go in first, park them with `park_imports.lua`: MODE "check", then "park" (workspace to ServerStorage, SET = one set or "all"), save, and in the later turn MODE "back" for one set just before its installer. Never put several imports together in one folder: the installers throw the emptied import away, and the folder would go with everything in it.
+Weapons + camp, the trees, Arrendell and the two great ships find their models in ServerStorage by themselves.
