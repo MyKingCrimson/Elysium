@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Offline tests of the progression system (no Studio): python3 roblox/progression/tests/run.py [shared|cards|abilities|deeds|jobs|server] [folder of live scripts]
+"""Offline tests of the progression system (no Studio): python3 roblox/progression/tests/run.py [shared|cards|abilities|deeds|jobs|sailing|server] [folder of live scripts]
 server also needs SkillConfig and SkillData of the place (rbxl_scripts.py), patched as the installer will patch them;
-jobs needs the place's craft and alchemy scripts and patches them itself."""
+jobs needs the place's craft and alchemy scripts and patches them itself; sailing needs the scripts as the dry run of patches_deeds writes them (--out), on top of a folder of live ones: sailing <live> <out>."""
 import importlib.util, pathlib, subprocess, sys, tempfile
 here = pathlib.Path(__file__).resolve().parent; root = here.parent; roblox = root.parent
 want = sys.argv[1] if len(sys.argv) > 1 else 'shared'
@@ -22,6 +22,12 @@ if want == 'jobs':
             src = src.replace(a, r)
         mods[path.split('.')[-1]] = src
     mods['JobPerkService'] = (root / 'server/JobPerkService.lua').read_text()
+if want == 'sailing':
+    live, out = pathlib.Path(sys.argv[2]), pathlib.Path(sys.argv[3])
+    for path in ['Diving.' + m for m in ['DiveConfig', 'DivePlaces', 'DivePlaceFinds', 'DiveSites', 'DiveItems', 'DiveRules']] + ['Ships.' + m for m in ['ShipConfig', 'ShipSim', 'ShipDeck']] + ['Skills.SkillConfig']:
+        f = 'ReplicatedStorage.%s.lua' % path
+        mods[path.split('.')[-1]] = ((out if (out / f).exists() else live) / f).read_text()
+    mods['SailingJob'] = (root / 'server/SailingJob.lua').read_text()
 if want == 'server':
     live = pathlib.Path(sys.argv[2])
     spec = importlib.util.spec_from_file_location('patches', root / 'patches.py'); P = importlib.util.module_from_spec(spec); spec.loader.exec_module(P)

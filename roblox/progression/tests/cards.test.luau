@@ -277,6 +277,7 @@ for _, id in ipairs({ "WalkItOff", "TravellersPack", "DeepLungs", "IronMantle", 
 tried.ClearMind, tried.LightPurse = true, true
 -- deeds.test.luau tries the cards you use yourself and the capstones
 for _, id in ipairs({ "QuickHands", "QuickerStill", "ComeBackHere", "TheKnifeSaysIt", "PocketFullOfKnives", "PommelStrike", "PastTheLimit", "DragTheIron", "TurnWithIt", "FallingStar", "LeaveItHanging", "BeltGrab", "SendThemBack", "LivingShield", "HookAndBlade", "RopeAndRider", "SoftFeet", "LookTwice", "BiteTheTongue", "FalseSeal", "CleanSlate", "TurnThePage", "SayItAloud", "UnderTheGuard", "FullLoad", "BorrowedSpell", "ShieldThrow", "LanceArm", "OldFriend", "LateMedicine", "SmokeFlower", "FireWater", "GoodSnare", "TheLongHunt", "TheCloakStays", "TwoHandsOneSeal", "TheCalm", "RingOfRoots", "HarvestHome", "MoonOnAHook", "Counterweight", "TheKindestTheft" }) do tried[id] = true end
+for _, id in ipairs({ "SafetyLine", "FirstAboard", "SingThemOn", "UsedToTheDeep", "SwimInIron", "WhereItSank" }) do tried[id] = true end -- sailing.test.luau
 for id in pairs(Config.Perks.Working) do check(id .. " is marked Working and tested", tried[id] and Deck.ById[id] ~= nil) end
 for id in pairs(tried) do check(id .. " is tested and marked Working", Config.Perks.Working[id] == true) end
 print(pass .. " passed, " .. fail .. " failed")

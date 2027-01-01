@@ -197,6 +197,7 @@ function P.publish(player: Player)
 	c.attributes.Vigor = b.stats.Vigor -- carry weight and breath under water read it there
 	-- the crafting book lets one bandage or bag be made without materials
 	for _, id in ipairs(C.Perks.OnClient) do set("Card" .. id, P.awake(player, id) or nil) end -- cards that move the player's own body
+	for name, a in pairs(C.Jobs.OnClient) do set(a[1], P.jobPerk(player, name) and C.Jobs.Sailing[a[2]] or nil) end
 	set("NeverEmpty", P.daily(player, "Never Empty") or nil)
 	P.apply(player)
 end

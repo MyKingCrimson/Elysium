@@ -349,6 +349,22 @@ return function(A: any): any
 	-------------------------------------------------------------------------
 	-- Cards of jobs
 	-------------------------------------------------------------------------
+	-- Safety Line: the sailing job knows whose ship lies near
+	local function sailing(): any
+		local m = ServerScriptService:FindFirstChild("SailingJob")
+		return m and require(m) :: any or nil
+	end
+	-- First Aboard: the share of damage that still gets through
+	function D.guarded(player: any): number
+		local s = sailing()
+		return s and s.guarded(player) or 1
+	end
+	KEYED.SafetyLine = function(f: Fighter): boolean
+		local s = f.player and sailing()
+		if not s then return say(f, "You are not overboard.") end
+		local ok, words = s.rope(f.player)
+		return ok or say(f, words)
+	end
 	KEYED.SmokeFlower = function(f: Fighter): boolean
 		local n = N.SmokeFlower
 		if f.player then
@@ -650,6 +666,7 @@ return function(A: any): any
 		end
 		function out.damage(f: Fighter, amount: number, by: Fighter?, atk: any, a: any, blocking: boolean?): number
 			amount = hooks.damage(f, amount, by, atk, a, blocking)
+			if f.player and by and by ~= f then amount *= D.guarded(f.player) end
 			if not by or by == f or not a or a.kind == "spell" or a.kind == "shock" then return amount end
 			if has(by, "OldFriend") then
 				local friend = D.friendOf(by)

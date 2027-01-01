@@ -15,14 +15,23 @@ See "Progression" in `roblox/SYSTEMS.md` for the API and what works in a fight t
 The playtest file starts with empty character slots: its saves are apart from the main game's (`Save` in `ProgressionConfig`).
 Undo: `ServerStorage.ProgressionInstallBackup` and the installer's own backup.
 
-## The 42 newest cards (Jan 1, built offline, not yet in the playtest file)
+## The newest cards and the job Sailing (Jan 1, built offline, not yet in the playtest file)
 
 Install: save a copy, extract the live scripts, run the dry run above on them, then run `install_card_deeds.lua` in the command bar in Edit mode. No uploads. It fits the playtest file as it is and also with the weapons installer of PR 53: run offline in both orders, the 16 shared scripts come out the same.
 Then play: F2, tab Fighter, give Pocket Full of Knives, The Cloak Stays and Falling Star; Tab uses the chosen card, held it takes the next.
 
 Work now: Quick Hands, Quicker Still, Come Back Here, Pocket Full of Knives, Pommel Strike, Past the Limit, Drag the Iron, Leave It Hanging, Belt Grab, Send Them Back, Living Shield, Hook and Blade, Soft Feet, False Seal, Clean Slate, Turn the Page, Bite the Tongue, Say It Aloud, Look Twice, Under the Guard, The Knife Says It, Falling Star, Full Load, Rope and Rider, Borrowed Spell, Shield Throw, Lance Arm, Turn With It, Old Friend, Late Medicine, Smoke Flower, Fire Water, Good Snare, The Long Hunt, The Cloak Stays, The Kindest Theft, Two Hands One Seal, The Calm, Ring of Roots, Harvest Home, Moon on a Hook, Counterweight. Paper Cuts starts working by itself when the limb wounds of PR 53 are installed.
-The Calm, Ring of Roots, Harvest Home, Moon on a Hook and Counterweight belong to jobs that are not in the game yet: until then only F2 gives them.
+Ring of Roots, Harvest Home, Moon on a Hook and Counterweight belong to jobs that are not in the game yet: until then only F2 gives them.
 A loaded spell is lost when the blow or the thrown weapon misses. The Kindest Theft refuses when your own ring would break.
+
+### Sailing and diving (the sixth job, in the same installer)
+
+`SailingJob` earns its XP: a voyage by distance (straight from pier to pier, or to the furthest point when she comes home), more for deep water and night, nothing at anchor; ships sunk and leviathans slain, the same for everyone who served 30 seconds, 25% less each time for the same class until two hours without one; finds from the sea floor by depth; a new harbour or sea. A beginner on a great ship learns as a beginner.
+Model of an hour (under way 55% of the time, offline): 7k, 18k, 48k, 116k, 190k, 190k XP at level 10, 30, 50, 70, 85, 95, against goals of 8k, 20k, 50k, 120k, 190k, 220k. Battles and dives are not in it. Real hours are not measured.
+Perks that work: Trim Sails, Good Pay (hiring too), Slow Breath, Sharp Glass, Lift Bag, Pearl Hand (one pearl more), Wreck Rights. Cards: Safety Line (card key), First Aboard, Sing Them On, Used to the Deep, Swim in Iron, Where It Sank.
+Play: F2, Sailing to 100; sail Siren's End to another pier and read the XP; dive at a wreck with Lift Bag; fall overboard with Safety Line; the list of skills on the screen is one line longer.
+
+Job perks that wait: Dry Hold (nothing spoils), Known Waters (no sea chart), Named Ship (no names or flags on ships); Sharp Eye, Clean Break, Mine Cart, Rest Below, Sort It Below (rich veins, carts and camps don't exist), Company Lift (groups), Double Strike (the critical hits of PR 80); Save the Scraps (failed work is already given back), Two Tries, Pattern Book, Tool Maker, Signature, Nothing Lost (maker's marks and melting).
 
 ### What waits, and for what
 
@@ -39,7 +48,8 @@ A loaded spell is lost when the blow or the thrown weapon misses. The Kindest Th
 | a mark of the maker, wear of weapons | Called Home, Cut to Fit, Fresh From the Fire, Twice Folded, Ringing Steel, Smith's Eye, Loose Rivet, Camp Hammer, Patchwork |
 | a choice screen | Hidden Pocket, Back to the Fire, Sewn Spell, Good Copy, The Unfinished Blade |
 | potions and brewing | the alchemy cards about potions and oils, A Quiet Poison |
-| jobs not in the game | fishing, sailing, forestry, farming, taming, delving |
+| jobs not in the game | fishing, forestry, farming, taming, delving |
+| more from the ships | Fire on the Water, Sea Legs, Swing Across, Weather Nose, Gunner's Eye, Harbour in the Dark (groups) |
 | a seventh ability slot, its key and place on the screen | Spare Thought |
 | a word from the animation work (changes recovery) | Follow the Weight |
 | a change somewhere else first | Wind-Up (turning while charging is not limited today), Let Them Flinch (every heavy can be held already), Three for One (only one region has a common and a rarer flower), Loyal Horse, Needlework, Quick Strap, Tower and Gate, Turn in the Air |
@@ -60,6 +70,7 @@ Not checked: any of it in Studio, two players, a real phone or gamepad, real cos
     python3 roblox/progression/tests/run.py deeds
     python3 roblox/progression/tests/run.py jobs <live scripts>
     python3 roblox/progression/tests/run.py server <live scripts>
+    python3 roblox/progression/tests/run.py sailing <live scripts> <folder written by the dry run with --out>
     python3 roblox/progression/tests/screens/run.py <live scripts> <pictures and fonts> <out> [pc|phone|both]
 
 ## Played (Dec 31, playtest file)

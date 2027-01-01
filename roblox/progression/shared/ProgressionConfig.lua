@@ -104,7 +104,7 @@ C.Perks = {
 	WalkItOff = 0.5, TravellersPack = 1.1, DeepLungs = 1.5, IronMantle = 1, BareChest = 15, -- wounds close in half the time, load before you slow down, breath, poise for each piece of plate and without a chestpiece
 	Weathered = 0.5, PreyMost = 10,
 	Sight = { fill = 0.86, tag = 60, most = 12, step = 0.35, steps = 48, stepSize = 0.7, tone = "rbxasset://sounds/electronicpingshort.wav", volume = 0.18, speed = 0.5 }, -- what CardClient draws: outlines, names, footprints; the tone of Canary
-	OnClient = { "KeepTheSpeed", "SecondHandhold", "TwiceInTheAir", "CloakOnTheWind", "LookTwice", "FalseSeal" }, -- published as Card<id>: the player's own movement asks for them
+	OnClient = { "KeepTheSpeed", "SecondHandhold", "TwiceInTheAir", "CloakOnTheWind", "LookTwice", "FalseSeal", "SwimInIron" }, -- published as Card<id>: the player's own movement asks for them
 	Move = { keep = 3, reach = 2, dashes = 1, cloak = 3 }, -- seconds a speed is kept, studs a ledge may be missed by, dashes more, seconds a cloak carries
 	LightPurse = { under = 100, more = 1.1, less = 0.95 }, -- combat XP by the gold carried
 	-- cards you use yourself, with the card key (CardKeyClient, CardDeeds). wait: seconds until the next time
@@ -114,6 +114,7 @@ C.Perks = {
 		LeaveItHanging = { wait = 0 }, BorrowedSpell = { wait = 40 }, TwoHandsOneSeal = { wait = 0 }, SayItAloud = { wait = 120 }, CleanSlate = { wait = 30 }, OldFriend = { wait = 0 },
 		SmokeFlower = { wait = 40 }, FireWater = { wait = 30 }, GoodSnare = { wait = 0 }, TheLongHunt = { wait = 180 }, TheCloakStays = { wait = 45 }, TheKindestTheft = { wait = 0 },
 		TheCalm = { wait = 90 }, RingOfRoots = { wait = 60 }, HarvestHome = { wait = 180 }, MoonOnAHook = { wait = 60 }, Counterweight = { wait = 45 },
+		SafetyLine = { wait = 120 },
 	} :: { [string]: { wait: number } },
 	Working = {
 		QuickHands = true, QuickerStill = true, ComeBackHere = true, PocketFullOfKnives = true, PommelStrike = true, PastTheLimit = true, DragTheIron = true, LeaveItHanging = true,
@@ -121,6 +122,7 @@ C.Perks = {
 		SayItAloud = true, LookTwice = true, UnderTheGuard = true, TheKnifeSaysIt = true, FallingStar = true, FullLoad = true, RopeAndRider = true, BorrowedSpell = true,
 		ShieldThrow = true, LanceArm = true, TurnWithIt = true, OldFriend = true, LateMedicine = true, SmokeFlower = true, FireWater = true, GoodSnare = true,
 		TheLongHunt = true, TheCloakStays = true, TheKindestTheft = true, TwoHandsOneSeal = true, TheCalm = true, RingOfRoots = true, HarvestHome = true, MoonOnAHook = true, Counterweight = true,
+		SafetyLine = true, FirstAboard = true, SingThemOn = true, UsedToTheDeep = true, SwimInIron = true, WhereItSank = true,
 		ToughStart = true, Finisher = true, Grudge = true, LastCrack = true, KnuckleTap = true, Hamstring = true, DrawnIsStruck = true, BleedingEdge = true,
 		CloseQuarters = true, OffBalance = true, SevenSmallWounds = true, HeldBack = true, NowhereToRun = true, WideBerth = true, ChangeOfMind = true, SteelRhythm = true,
 		TheBind = true, SameAgain = true, OldAcquaintance = true, Riposte = true, AnswerInKind = true, ChangeOfStance = true, LeanOnIt = true, TreeFeller = true,
@@ -184,7 +186,7 @@ C.Abilities = {
 -- JOBS (shared by all characters of a player)
 ---------------------------------------------------------------------------
 C.Jobs = {
-	Live = { Mining = true, Smithing = true, Hunting = true, Crafting = true, Alchemy = true }, -- the jobs that give XP today; only their cards are in the deck
+	Live = { Mining = true, Smithing = true, Hunting = true, Crafting = true, Alchemy = true, Sailing = true }, -- the jobs that give XP today; only their cards are in the deck
 	Max = 100,
 	Echoes = 4,
 	-- the job perks that do something today (JobPerkService); the screens say "Comes later" on every other one
@@ -194,6 +196,23 @@ C.Jobs = {
 		["Nothing Wasted"] = true, ["Light Bundle"] = true,
 		["Many Hands"] = true, ["Never Empty"] = true,
 		["Gentle Fingers"] = true, ["Regrowth"] = true, ["Garden of One"] = true,
+		["Trim Sails"] = true, ["Good Pay"] = true, ["Slow Breath"] = true, ["Sharp Glass"] = true, ["Lift Bag"] = true, ["Pearl Hand"] = true, ["Wreck Rights"] = true,
+	},
+	OnClient = { ["Sharp Glass"] = { "SharpGlass", "SharpGlass" }, ["Good Pay"] = { "GoodPay", "GoodPay" } }, -- published as a player attribute with a number of Sailing below: the player's own screen asks
+	Sailing = { -- SailingJob. XP is meant to reach level 100 in about 80 hours
+		Ships = { 1, 15, 35, 55, 75 }, Depths = { 1, 20, 45, 70 }, -- the levels from which a ship of that tier, or water that deep, teaches its full worth
+		Voyage = { 0.12, 0.25, 0.55, 1.05, 2.4 }, -- XP for each stud between two piers, by the ship's tier
+		VoyageFrom = 1500, Rough = 0.5, Serve = 30, -- studs; deep water and night add up to this share; seconds aboard before a hand has a part
+		Sunk = { 400, 1500, 5000, 10000, 18000 }, Beast = { 1500, 4000, 9000, 16000, 25000 }, -- a ship sunk, a leviathan slain
+		Again = 0.75, Least = 0.2, Rest = 7200, -- the same class pays this share less each time, never under Least, until Rest seconds without one
+		Finds = { 120, 450, 1200, 2600 }, Page = 300, -- one find, by depth; a new harbour or a new sea
+		TrimSails = 1.1, GoodPay = 0.8, SlowBreath = 1.15, SharpGlass = 1.25,
+		LiftBag = { weight = 6, full = 0.9 }, -- finds this heavy go up by themselves, and everything that floats once the pack is this full
+		PearlHand = { chance = 1 / 8, shells = { clam = "SeaPearl", dark_clam = "BlackPearl" } },
+		SingThemOn = 0.6, FirstAboard = { time = 6, less = 0.1, every = 20 }, Rope = 60, UsedToTheDeep = 1.3, WhereItSank = 300,
+		Look = 5, LookEvery = 5, -- seconds between two looks for wrecks (a swimmer), beats between two (a ship)
+		Wrecks = { iron = true, oak = true, copper = true, cask = true, bell = true, chest = true }, -- a site with one of these is a wreck
+		MarkFor = 1200, MarkNear = 60, -- seconds the mark of Wreck Rights stays, studs at which it goes
 	},
 	Day = 86400, -- seconds in "once a day"; a day starts at midnight UTC
 	Perks = {

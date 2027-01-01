@@ -363,6 +363,22 @@ return function(A: any): any
 	-------------------------------------------------------------------------
 	-- Cards of jobs
 	-------------------------------------------------------------------------
+	-- Safety Line: the sailing job knows whose ship lies near
+	local function sailing(): any
+		local m = ServerScriptService:FindFirstChild("SailingJob")
+		return m and require(m) :: any or nil
+	end
+	-- First Aboard: the share of damage that still gets through
+	function D.guarded(player: any): number
+		local s = sailing()
+		return s and s.guarded(player) or 1
+	end
+	KEYED.SafetyLine = function(f: Fighter): boolean
+		local s = f.player and sailing()
+		if not s then return say(f, "You are not overboard.") end
+		local ok, words = s.rope(f.player)
+		return ok or say(f, words)
+	end
 	KEYED.SmokeFlower = function(f: Fighter): boolean
 		local n = N.SmokeFlower
 		if f.player then
@@ -664,6 +680,7 @@ return function(A: any): any
 		end
 		function out.damage(f: Fighter, amount: number, by: Fighter?, atk: any, a: any, blocking: boolean?): number
 			amount = hooks.damage(f, amount, by, atk, a, blocking)
+			if f.player and by and by ~= f then amount *= D.guarded(f.player) end
 			if not by or by == f or not a or a.kind == "spell" or a.kind == "shock" then return amount end
 			if has(by, "OldFriend") then
 				local friend = D.friendOf(by)
@@ -3242,6 +3259,7 @@ function P.publish(player: Player)
 	c.attributes.Vigor = b.stats.Vigor -- carry weight and breath under water read it there
 	-- the crafting book lets one bandage or bag be made without materials
 	for _, id in ipairs(C.Perks.OnClient) do set("Card" .. id, P.awake(player, id) or nil) end -- cards that move the player's own body
+	for name, a in pairs(C.Jobs.OnClient) do set(a[1], P.jobPerk(player, name) and C.Jobs.Sailing[a[2]] or nil) end
 	set("NeverEmpty", P.daily(player, "Never Empty") or nil)
 	P.apply(player)
 end
@@ -4106,7 +4124,7 @@ C.Perks = {
 	WalkItOff = 0.5, TravellersPack = 1.1, DeepLungs = 1.5, IronMantle = 1, BareChest = 15, -- wounds close in half the time, load before you slow down, breath, poise for each piece of plate and without a chestpiece
 	Weathered = 0.5, PreyMost = 10,
 	Sight = { fill = 0.86, tag = 60, most = 12, step = 0.35, steps = 48, stepSize = 0.7, tone = "rbxasset://sounds/electronicpingshort.wav", volume = 0.18, speed = 0.5 }, -- what CardClient draws: outlines, names, footprints; the tone of Canary
-	OnClient = { "KeepTheSpeed", "SecondHandhold", "TwiceInTheAir", "CloakOnTheWind", "LookTwice", "FalseSeal" }, -- published as Card<id>: the player's own movement asks for them
+	OnClient = { "KeepTheSpeed", "SecondHandhold", "TwiceInTheAir", "CloakOnTheWind", "LookTwice", "FalseSeal", "SwimInIron" }, -- published as Card<id>: the player's own movement asks for them
 	Move = { keep = 3, reach = 2, dashes = 1, cloak = 3 }, -- seconds a speed is kept, studs a ledge may be missed by, dashes more, seconds a cloak carries
 	LightPurse = { under = 100, more = 1.1, less = 0.95 }, -- combat XP by the gold carried
 	-- cards you use yourself, with the card key (CardKeyClient, CardDeeds). wait: seconds until the next time
@@ -4116,6 +4134,7 @@ C.Perks = {
 		LeaveItHanging = { wait = 0 }, BorrowedSpell = { wait = 40 }, TwoHandsOneSeal = { wait = 0 }, SayItAloud = { wait = 120 }, CleanSlate = { wait = 30 }, OldFriend = { wait = 0 },
 		SmokeFlower = { wait = 40 }, FireWater = { wait = 30 }, GoodSnare = { wait = 0 }, TheLongHunt = { wait = 180 }, TheCloakStays = { wait = 45 }, TheKindestTheft = { wait = 0 },
 		TheCalm = { wait = 90 }, RingOfRoots = { wait = 60 }, HarvestHome = { wait = 180 }, MoonOnAHook = { wait = 60 }, Counterweight = { wait = 45 },
+		SafetyLine = { wait = 120 },
 	} :: { [string]: { wait: number } },
 	Working = {
 		QuickHands = true, QuickerStill = true, ComeBackHere = true, PocketFullOfKnives = true, PommelStrike = true, PastTheLimit = true, DragTheIron = true, LeaveItHanging = true,
@@ -4123,6 +4142,7 @@ C.Perks = {
 		SayItAloud = true, LookTwice = true, UnderTheGuard = true, TheKnifeSaysIt = true, FallingStar = true, FullLoad = true, RopeAndRider = true, BorrowedSpell = true,
 		ShieldThrow = true, LanceArm = true, TurnWithIt = true, OldFriend = true, LateMedicine = true, SmokeFlower = true, FireWater = true, GoodSnare = true,
 		TheLongHunt = true, TheCloakStays = true, TheKindestTheft = true, TwoHandsOneSeal = true, TheCalm = true, RingOfRoots = true, HarvestHome = true, MoonOnAHook = true, Counterweight = true,
+		SafetyLine = true, FirstAboard = true, SingThemOn = true, UsedToTheDeep = true, SwimInIron = true, WhereItSank = true,
 		ToughStart = true, Finisher = true, Grudge = true, LastCrack = true, KnuckleTap = true, Hamstring = true, DrawnIsStruck = true, BleedingEdge = true,
 		CloseQuarters = true, OffBalance = true, SevenSmallWounds = true, HeldBack = true, NowhereToRun = true, WideBerth = true, ChangeOfMind = true, SteelRhythm = true,
 		TheBind = true, SameAgain = true, OldAcquaintance = true, Riposte = true, AnswerInKind = true, ChangeOfStance = true, LeanOnIt = true, TreeFeller = true,
@@ -4186,7 +4206,7 @@ C.Abilities = {
 -- JOBS (shared by all characters of a player)
 ---------------------------------------------------------------------------
 C.Jobs = {
-	Live = { Mining = true, Smithing = true, Hunting = true, Crafting = true, Alchemy = true }, -- the jobs that give XP today; only their cards are in the deck
+	Live = { Mining = true, Smithing = true, Hunting = true, Crafting = true, Alchemy = true, Sailing = true }, -- the jobs that give XP today; only their cards are in the deck
 	Max = 100,
 	Echoes = 4,
 	-- the job perks that do something today (JobPerkService); the screens say "Comes later" on every other one
@@ -4196,6 +4216,23 @@ C.Jobs = {
 		["Nothing Wasted"] = true, ["Light Bundle"] = true,
 		["Many Hands"] = true, ["Never Empty"] = true,
 		["Gentle Fingers"] = true, ["Regrowth"] = true, ["Garden of One"] = true,
+		["Trim Sails"] = true, ["Good Pay"] = true, ["Slow Breath"] = true, ["Sharp Glass"] = true, ["Lift Bag"] = true, ["Pearl Hand"] = true, ["Wreck Rights"] = true,
+	},
+	OnClient = { ["Sharp Glass"] = { "SharpGlass", "SharpGlass" }, ["Good Pay"] = { "GoodPay", "GoodPay" } }, -- published as a player attribute with a number of Sailing below: the player's own screen asks
+	Sailing = { -- SailingJob. XP is meant to reach level 100 in about 80 hours
+		Ships = { 1, 15, 35, 55, 75 }, Depths = { 1, 20, 45, 70 }, -- the levels from which a ship of that tier, or water that deep, teaches its full worth
+		Voyage = { 0.12, 0.25, 0.55, 1.05, 2.4 }, -- XP for each stud between two piers, by the ship's tier
+		VoyageFrom = 1500, Rough = 0.5, Serve = 30, -- studs; deep water and night add up to this share; seconds aboard before a hand has a part
+		Sunk = { 400, 1500, 5000, 10000, 18000 }, Beast = { 1500, 4000, 9000, 16000, 25000 }, -- a ship sunk, a leviathan slain
+		Again = 0.75, Least = 0.2, Rest = 7200, -- the same class pays this share less each time, never under Least, until Rest seconds without one
+		Finds = { 120, 450, 1200, 2600 }, Page = 300, -- one find, by depth; a new harbour or a new sea
+		TrimSails = 1.1, GoodPay = 0.8, SlowBreath = 1.15, SharpGlass = 1.25,
+		LiftBag = { weight = 6, full = 0.9 }, -- finds this heavy go up by themselves, and everything that floats once the pack is this full
+		PearlHand = { chance = 1 / 8, shells = { clam = "SeaPearl", dark_clam = "BlackPearl" } },
+		SingThemOn = 0.6, FirstAboard = { time = 6, less = 0.1, every = 20 }, Rope = 60, UsedToTheDeep = 1.3, WhereItSank = 300,
+		Look = 5, LookEvery = 5, -- seconds between two looks for wrecks (a swimmer), beats between two (a ship)
+		Wrecks = { iron = true, oak = true, copper = true, cask = true, bell = true, chest = true }, -- a site with one of these is a wreck
+		MarkFor = 1200, MarkNear = 60, -- seconds the mark of Wreck Rights stays, studs at which it goes
 	},
 	Day = 86400, -- seconds in "once a day"; a day starts at midnight UTC
 	Perks = {
@@ -6423,6 +6460,374 @@ if remote then
 	end)
 end
 ]=] })
+table.insert(NEW, { path = 'ServerScriptService.SailingJob', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: the job Sailing (sailing and diving in one): what earns its XP, its permanent perks, and the sailing cards that need the sea. The ship and dive scripts each ask one small question here.
+-- Dependencies: ProgressionService (perks, cards), ProgressionConfig.Jobs.Sailing (numbers), SkillService (XP). ShipService, MusterService, DiveService and LeviathanService are looked up when needed, so a place without them still runs.
+-- Public API: start, launched(ship, harbour), moored(ship, harbour), page(player), beat(ship, place), stats(player, stats, shipId), wages(player, gold), boarded(player, shipId, before), found(player, site), atSea(player, x, z),
+--   still(player), depth(player), bag(player, kind, share), pearls(player, kindId), rope(player) -> ok, words, guarded(player) -> share of damage taken.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
+
+local C = require(ReplicatedStorage:WaitForChild("Progression"):WaitForChild("ProgressionConfig")) :: any
+local PROG = require(ServerScriptService:WaitForChild("ProgressionService")) :: any
+local N = C.Jobs.Sailing
+
+local J = {}
+local random = Random.new()
+function J.roll(): number return random:NextNumber() end -- the tests put their own here
+
+local has = PROG.jobPerk
+local found: { [string]: any } = {}
+local function service(name: string): any
+	if found[name] == nil then
+		local m = ServerScriptService:FindFirstChild(name)
+		if not m then return nil end
+		found[name] = require(m) :: any
+	end
+	return found[name]
+end
+local function shared(folder: string, name: string): any
+	local f = ReplicatedStorage:FindFirstChild(folder)
+	local m = f and f:FindFirstChild(name)
+	return m and require(m :: ModuleScript) :: any or nil
+end
+
+---------------------------------------------------------------------------
+-- XP. Nothing is paid for time: a ship at anchor teaches nobody anything.
+---------------------------------------------------------------------------
+local function earn(player: Player, amount: number)
+	if player.Parent and amount > 0 then service("SkillService").addXP(player, "Sailing", amount) end
+end
+-- a beginner on a great ship learns what a beginner can: the step of the ladder a level stands on
+local function step(player: Player, opens: { number }, at: number): number
+	local level, top = service("SkillService").level(player, "Sailing"), 1
+	for i, from in ipairs(opens) do if level >= from then top = i end end
+	return math.clamp(at, 1, top)
+end
+
+-- the same class of prize pays less each time, and is whole again after a rest
+local tired: { [Player]: { [string]: { n: number, at: number } } } = setmetatable({}, { __mode = "k" }) :: any
+local function fresh(player: Player, what: string): number
+	local mine = tired[player] or {}
+	tired[player] = mine
+	local t = mine[what]
+	if not t or os.clock() - t.at > N.Rest then
+		t = { n = 0, at = 0 }
+		mine[what] = t
+	end
+	t.n += 1
+	t.at = os.clock()
+	return math.max(N.Least, N.Again ^ (t.n - 1))
+end
+
+type Hand = { player: Player, served: number, captain: boolean }
+local function crewOf(ship: any): { Hand }
+	local out: { Hand } = {}
+	local muster = service("MusterService")
+	local m = muster and muster.of(ship.id)
+	for id, sailor in pairs(m and m.roll or {}) do
+		local p = Players:GetPlayerByUserId(id)
+		if p then table.insert(out, { player = p, served = sailor.served, captain = m.captain == id }) end
+	end
+	if #out == 0 and ship.owner and ship.owner.Parent then table.insert(out, { player = ship.owner, served = math.huge, captain = true }) end
+	return out
+end
+local function tier(hull: string): number
+	local config = shared("Ships", "ShipConfig")
+	return config and config.hull(hull).tier or 1
+end
+
+-- put to sea from a pier; brought home to one. A voyage counts the straight way between two piers, or the way out to the furthest point when she comes back to the same one.
+function J.launched(ship: any, harbour: string?)
+	ship.job = { from = harbour, x = ship.state.x, z = ship.state.z, far = 0, rough = 0, n = 0, at = os.clock() }
+end
+function J.beat(ship: any, place: any)
+	local v = ship.job
+	if not v then return end
+	local far = math.sqrt((ship.state.x - v.x) ^ 2 + (ship.state.z - v.z) ^ 2)
+	v.far = math.max(v.far, far)
+	v.rough += place.deep + (place.night and 0.5 or 0)
+	v.n += 1
+	if v.n % N.LookEvery == 1 then
+		for _, h in ipairs(crewOf(ship)) do J.atSea(h.player, ship.state.x, ship.state.z, true) end
+	end
+end
+function J.moored(ship: any, harbour: string?)
+	local v = ship.job
+	ship.job = nil -- once
+	if not v then return end
+	local way = harbour ~= v.from and math.sqrt((ship.state.x - v.x) ^ 2 + (ship.state.z - v.z) ^ 2) or v.far
+	if way < N.VoyageFrom then return end
+	local wild = 1 + N.Rough * math.min(1, v.n > 0 and v.rough / v.n or 0)
+	local time = math.max(1, os.clock() - v.at)
+	for _, h in ipairs(crewOf(ship)) do
+		if h.captain or h.served >= N.Serve then
+			earn(h.player, way * N.Voyage[step(h.player, N.Ships, tier(ship.hull))] * wild * (h.captain and 1 or math.min(1, h.served / time)))
+		end
+	end
+end
+-- a harbour or a sea that was never seen before: a page in the log
+function J.page(player: Player) earn(player, N.Page) end
+
+-- a ship taken or sunk, a leviathan brought down: everybody aboard who had a part in it, the same for each
+local function prize(ship: any, kind: string, hull: string?, list: { number })
+	for _, h in ipairs(crewOf(ship)) do
+		if h.captain or h.served >= N.Serve then
+			earn(h.player, list[step(h.player, N.Ships, hull and tier(hull) or #list)] * fresh(h.player, kind .. (hull or "")))
+		end
+	end
+end
+
+---------------------------------------------------------------------------
+-- Ships: Trim Sails, Good Pay, Sing Them On, First Aboard, Safety Line
+---------------------------------------------------------------------------
+-- stats: the multipliers of a ship or her company, made new for this question
+function J.stats(captain: Player, stats: { [string]: number }, shipId: number?): { [string]: number }
+	if has(captain, "Trim Sails") then stats.turn = (stats.turn or 1) * N.TrimSails end
+	local muster = shipId and service("MusterService")
+	local m = muster and muster.of(shipId)
+	for _, id in pairs(m and m.at or {}) do
+		local p = Players:GetPlayerByUserId(id)
+		if p and PROG.awake(p, "SingThemOn") then
+			stats.dread = (stats.dread or 1) * N.SingThemOn
+			break -- one voice is enough
+		end
+	end
+	return stats
+end
+function J.wages(captain: Player, gold: number): number
+	return has(captain, "Good Pay") and math.ceil(gold * N.GoodPay) or gold
+end
+
+local guards: { [Player]: { till: number, again: number } } = setmetatable({}, { __mode = "k" }) :: any
+-- before: the ship they stood on until now, or nil out of the water or off a pier
+function J.boarded(player: Player, shipId: number?, _before: number?)
+	local ships, muster = service("ShipService"), service("MusterService")
+	local ship = shipId and ships and ships.get(shipId)
+	if not ship or ship.owner == player or not PROG.awake(player, "FirstAboard") then return end
+	local m = muster and muster.of(shipId)
+	if m and m.roll[player.UserId] then return end
+	if not ship.owner and not ship.captain then return end -- nobody's ship
+	local g, t = guards[player], os.clock()
+	if g and t < g.again then return end
+	guards[player] = { till = t + N.FirstAboard.time, again = t + N.FirstAboard.every }
+end
+function J.guarded(player: Player?): number
+	local g = player and guards[player]
+	return g and os.clock() < g.till and 1 - N.FirstAboard.less or 1
+end
+
+function J.rope(player: Player): (boolean, string?)
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local ships, muster = service("ShipService"), service("MusterService")
+	if not (char and root and ships and muster) or not char:GetAttribute("SeaSwim") then return false, "You are not overboard." end
+	local deck, sim, config = shared("Ships", "ShipDeck"), shared("Ships", "ShipSim"), shared("Ships", "ShipConfig")
+	local at = root.Position
+	local best, near = nil, math.huge
+	for _, ship in pairs(ships.world().ships) do
+		local m = muster.of(ship.id)
+		if (ship.owner == player or m and m.roll[player.UserId]) and not ship.damage.sinkingAt then
+			local hull = config.hull(ship.hull)
+			local x, _, z = sim.toShip(ship.state, at.X, at.Y, at.Z)
+			local gap = math.sqrt(math.max(0, math.abs(x) - hull.beam / 2) ^ 2 + math.max(0, math.abs(z) - hull.length / 2) ^ 2)
+			if gap <= N.Rope and gap < near then best, near = { ship = ship, side = x < 0 and -1 or 1, z = math.clamp(z, -hull.length * 0.35, hull.length * 0.35) }, gap end
+		end
+	end
+	if not best then return false, "Your ship is too far." end
+	local px, py, pz = deck.side(best.ship.hull, best.side, best.z)
+	ships.send(player, "board", best.ship.id, px, py, pz)
+	return true, nil
+end
+
+---------------------------------------------------------------------------
+-- Diving: Slow Breath, Used to the Deep, Lift Bag, Pearl Hand
+---------------------------------------------------------------------------
+-- how fast still lungs use their air, as a share of the usual; how much less the deep presses
+function J.still(player: Player): number? return has(player, "Slow Breath") and 1 / N.SlowBreath or nil end
+function J.depth(player: Player): number return PROG.awake(player, "UsedToTheDeep") and 1 / N.UsedToTheDeep or 1 end
+
+-- true: this find goes up by itself. kind: DiveSites.Kinds row; share: how full the pack is, 0 to 1
+function J.bag(player: Player, kind: any, share: number?): boolean
+	if not has(player, "Lift Bag") then return false end
+	local items = shared("Diving", "DiveItems")
+	local weight, floats = 0, true
+	for _, i in ipairs(kind.items) do
+		floats = floats and items and items.Finds[i[1]] == true
+		local def = items and items.Items[i[1]]
+		weight += (def and def.weight or 0) * (i[2] + i[3]) / 2 * (i[4] or 1)
+	end
+	-- a pack without room: only if nothing of it has to go into the pack, or it would be lost
+	if (share or 0) >= N.LiftBag.full then return floats end
+	return weight >= N.LiftBag.weight
+end
+function J.pearls(player: Player, kindId: string): { any }?
+	local pearl = N.PearlHand.shells[kindId]
+	if pearl and has(player, "Pearl Hand") and J.roll() < N.PearlHand.chance then return { { pearl, 1, 1, 1 } } end
+	return nil
+end
+-- something was taken from the sea floor
+function J.found(player: Player, site: any)
+	local config = shared("Diving", "DiveConfig")
+	local band = 1
+	for i, b in ipairs(config and config.Bands or {}) do if -site.floor >= b.from then band = i end end
+	earn(player, N.Finds[step(player, N.Depths, band)])
+end
+
+---------------------------------------------------------------------------
+-- Wreck Rights (once a day the richest wreck of these waters), Where It Sank (wrecks near the ship). JobPerkClient draws the mark.
+---------------------------------------------------------------------------
+local function wreck(site: any): boolean
+	for _, f in ipairs(site.finds) do if N.Wrecks[f.kind] then return true end end
+	return false
+end
+-- gold still lying there
+local function worth(site: any): number
+	local sites, items, dive = shared("Diving", "DiveSites"), shared("Diving", "DiveItems"), service("DiveService")
+	local gold = 0
+	for i, f in ipairs(site.finds) do
+		if not (dive and dive.spent and dive.spent[site.id .. ":" .. i]) then
+			for _, it in ipairs(sites.Kinds[f.kind].items) do gold += (items.Value[it[1]] or 0) * (it[2] + it[3]) / 2 * (it[4] or 1) end
+		end
+	end
+	return gold
+end
+local function mark(player: Player, site: any?, name: string)
+	local at = site and Vector3.new(site.x, site.floor, site.z) or nil
+	if player:GetAttribute(name) ~= at then
+		player:SetAttribute(name .. "Name", site and site.name or nil)
+		player:SetAttribute(name, at)
+	end
+end
+local looked: { [Player]: number } = setmetatable({}, { __mode = "k" }) :: any
+function J.atSea(player: Player, x: number, z: number, aboard: boolean?)
+	local t = os.clock()
+	if not aboard and t < (looked[player] or 0) then return end
+	looked[player] = t + N.Look
+	local sites = shared("Diving", "DiveSites")
+	if not sites then return end
+	if PROG.daily(player, "Wreck Rights") then
+		local sea = shared("Diving", "InnerWater") or nil
+		local region = sea and (sea.region(x, z)) or nil
+		local best, most = nil, 0
+		for _, s in ipairs(sites.Sites) do
+			if s.region == region and wreck(s) then
+				local gold = worth(s)
+				if gold > most then best, most = s, gold end
+			end
+		end
+		if best then -- a sea without one doesn't use up the day
+			PROG.daily(player, "Wreck Rights", true)
+			mark(player, best, "RichWreck")
+		end
+	end
+	if aboard then
+		local best, near = nil, N.WhereItSank
+		if PROG.awake(player, "WhereItSank") then
+			for _, s in ipairs(sites.Sites) do
+				local gap = math.sqrt((s.x - x) ^ 2 + (s.z - z) ^ 2)
+				if gap <= near and wreck(s) then best, near = s, gap end
+			end
+		end
+		mark(player, best, "NearWreck")
+	end
+end
+
+---------------------------------------------------------------------------
+-- GameServer may start the ship scripts more than once: this listens once.
+---------------------------------------------------------------------------
+local started = false
+function J.start()
+	if started then return end
+	started = true
+	local ships, beasts = service("ShipService"), service("LeviathanService")
+	if ships and ships.Sunk then
+		ships.Sunk:Connect(function(_, hull, _, _, by)
+			local ship = by and ships.get(by)
+			if ship then prize(ship, "Ship ", hull, N.Sunk) end
+		end)
+	end
+	if beasts and beasts.Slain then
+		beasts.Slain:Connect(function(record)
+			local captain = record.captain
+			local id = captain and ships and ships.riderAt(captain)
+			local ship = id and ships.get(id)
+			if ship then prize(ship, "Beast " .. tostring(record.kind), nil, N.Beast)
+			elseif captain then earn(captain, N.Beast[step(captain, N.Ships, #N.Beast)] * fresh(captain, "Beast " .. tostring(record.kind))) end
+		end)
+	end
+end
+
+return J
+]=] })
+table.insert(NEW, { path = 'StarterPlayer.StarterPlayerScripts.JobPerkClient', class = 'LocalScript', source = [=[
+--!strict
+-- Purpose: quiet marks with the way in studs: Follow the Vein (the next vein of the same ore), Wreck Rights and Where It Sank (wrecks). Cosmetic; the server chose the place.
+-- Dependencies: player attributes NextVein (Vector3) and NextVeinOre (JobPerkService), RichWreck and NearWreck with their Name (SailingJob), ProgressionConfig.Jobs.Perks, CraftConfig (the ore's name), ElysiumUI.
+-- Public API: none.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local player = Players.LocalPlayer :: Player
+local Jobs = (require(ReplicatedStorage:WaitForChild("Progression"):WaitForChild("ProgressionConfig")) :: any).Jobs
+local N, S = Jobs.Perks, Jobs.Sailing
+local Ores = (require(ReplicatedStorage:WaitForChild("Craft"):WaitForChild("CraftConfig")) :: any).Ores
+local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI")) :: any
+local EVERY = 0.25 -- seconds between two looks at how far it still is
+
+type Mark = { anchor: Part?, turn: number }
+
+-- attr: a player attribute with the place; word: what it says; near, lasts: studs at which it goes, seconds it stays
+local function follow(attr: string, word: () -> string, near: number, lasts: number)
+	local m: Mark = { anchor = nil, turn = 0 }
+	local function clear()
+		m.turn += 1
+		if m.anchor then m.anchor:Destroy() end
+		m.anchor = nil
+	end
+	local function show()
+		clear()
+		local at = player:GetAttribute(attr)
+		if typeof(at) ~= "Vector3" then return end
+		local mine, name = m.turn, word()
+		local part = Instance.new("Part")
+		part.Name = attr .. "Mark"
+		part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch, part.Transparency = true, false, false, false, 1
+		part.Size, part.Position, part.Parent = Vector3.one, at, workspace
+		m.anchor = part
+		local board = UI.new("BillboardGui", { Size = UDim2.fromOffset(200, 44), StudsOffsetWorldSpace = Vector3.new(0, 4, 0), AlwaysOnTop = true, LightInfluence = 0, Parent = part })
+		local label = UI.text("Small", "", { Size = UDim2.fromScale(1, 0.6), TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = UI.Color.Ink, Parent = board })
+		local stem = UI.new("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 1), Size = UDim2.fromOffset(9, 9), Rotation = 45, BackgroundTransparency = 1, Parent = board })
+		UI.stroke(stem, UI.Color.Ink, 1.5)
+		task.spawn(function()
+			local ends = os.clock() + lasts
+			while m.turn == mine and os.clock() < ends do
+				local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+				local far = root and (root.Position - at).Magnitude
+				if far and far <= near then break end
+				label.Text = far and ("%s, %d studs"):format(name, math.floor(far + 0.5)) or ""
+				task.wait(EVERY)
+			end
+			if m.turn == mine then clear() end
+		end)
+	end
+	player:GetAttributeChangedSignal(attr):Connect(show)
+	player.CharacterRemoving:Connect(clear)
+	show()
+end
+
+follow("NextVein", function()
+	local ore = Ores[player:GetAttribute("NextVeinOre")]
+	return ore and ore.name or "Vein"
+end, N.VeinNear, N.VeinShown)
+for _, attr in ipairs({ "RichWreck", "NearWreck" }) do
+	follow(attr, function() return tostring(player:GetAttribute(attr .. "Name") or "Wreck") end, S.MarkNear, attr == "RichWreck" and S.MarkFor or math.huge)
+end
+]=] })
 table.insert(NEW, { path = 'StarterPlayer.StarterPlayerScripts.CardKeyClient', class = 'LocalScript', source = [=[
 --!strict
 -- Purpose: the perk cards you use yourself: one key, and their tiles beside the abilities. Tap the key to use the chosen card, hold it to step to the next one. The server decides everything.
@@ -6675,6 +7080,254 @@ table.insert(PATCHES, { path = 'ReplicatedStorage.ControlsData', hunks = { { [=[
 		{ text = "The ability in your support slot; while it is empty,]=], [=[
 		{ text = "The cards you use yourself: tap for the chosen one, hold for the next (gamepad: with LT)", kb = { K.Tab }, pad = { K.ButtonY, K.DPadRight } }, -- [ElysiumDeeds]
 		{ text = "The ability in your support slot; while it is empty,]=] } }, either = {  } })
+table.insert(PATCHES, { path = 'ReplicatedStorage.Skills.SkillConfig', hunks = { { [=[
+	Order = { "Hunting", "Alchemy" },]=], [=[
+	Order = { "Hunting", "Alchemy", "Sailing" },]=] }, { [=[
+Alchemy = "Alchemy" },]=], [=[
+Alchemy = "Alchemy", Sailing = "Sailing" },]=] } }, either = {  } })
+table.insert(PATCHES, { path = 'ServerScriptService.CompanyService', hunks = { { [=[
+local MusterService = require(ServerScriptService:WaitForChild("MusterService")) :: any
+]=], [=[
+local MusterService = require(ServerScriptService:WaitForChild("MusterService")) :: any
+local SAILING = require(ServerScriptService:WaitForChild("SailingJob")) :: any -- [ElysiumJobPerks]
+]=] }, { [=[
+	stats.oil = (stats.oil or 1) * (boons.oil or 1)
+	return stats
+]=], [=[
+	stats.oil = (stats.oil or 1) * (boons.oil or 1)
+	return SAILING.stats(player, stats, afloat[player]) -- [ElysiumJobPerks]
+]=] }, { [=[
+wages = Company.wages(c), prayed = 0,]=], [=[
+wages = SAILING.wages(player, Company.wages(c)), prayed = 0, -- [ElysiumJobPerks]]=] }, { [=[
+wages = Company.wages(c), prayed = math.max]=], [=[
+wages = SAILING.wages(player, Company.wages(c)), prayed = math.max]=] }, { [=[
+	local wages, bank = Company.wages(c), craft()
+]=], [=[
+	local wages, bank = SAILING.wages(player, Company.wages(c)), craft() -- [ElysiumJobPerks]
+]=] }, { [=[
+		owner = player, stats = Company.stats(c), hp]=], [=[
+		owner = player, stats = SAILING.stats(player, Company.stats(c)), hp]=] }, { [=[
+	afloat[player], captains[ship.id], ship.book = ship.id, player, c
+	c.away = 0
+]=], [=[
+	afloat[player], captains[ship.id], ship.book = ship.id, player, c
+	SAILING.launched(ship, place.harbour) -- [ElysiumJobPerks]
+	c.away = 0
+]=] }, { [=[
+	settle(player, c, ship)
+	ShipService.remove]=], [=[
+	SAILING.moored(ship, place.harbour) -- [ElysiumJobPerks]
+	settle(player, c, ship)
+	ShipService.remove]=] }, { [=[
+			mendBeat(player, c, ship, dt)
+]=], [=[
+			mendBeat(player, c, ship, dt)
+			SAILING.beat(ship, place) -- [ElysiumJobPerks]
+]=] }, { [=[
+"You have not sailed these waters before.")
+]=], [=[
+"You have not sailed these waters before.")
+				SAILING.page(player) -- [ElysiumJobPerks]
+]=] }, { [=[
+"A new page in the log.")
+]=], [=[
+"A new page in the log.")
+				SAILING.page(player) -- [ElysiumJobPerks]
+]=] }, { [=[
+	local paid, short = pay(player, cost)
+	if not paid then
+		return false, short
+]=], [=[
+	if what == "hands" then cost.gold = SAILING.wages(player, cost.gold) end -- [ElysiumJobPerks]
+	local paid, short = pay(player, cost)
+	if not paid then
+		return false, short
+]=] }, { [=[
+what == "choose") then
+		ShipService.world():refit(ship.id, Company.stats(c),]=], [=[
+what == "choose") then
+		ShipService.world():refit(ship.id, SAILING.stats(player, Company.stats(c)),]=] }, { [=[
+	local ship = shipOf(player)
+	if ship then
+		ShipService.world():refit(ship.id, Company.stats(c),]=], [=[
+	local ship = shipOf(player)
+	if ship then
+		ShipService.world():refit(ship.id, SAILING.stats(player, Company.stats(c)),]=] }, { [=[
+	watchShips()
+	watchBeasts()
+]=], [=[
+	watchShips()
+	watchBeasts()
+	SAILING.start() -- [ElysiumJobPerks]
+]=] } }, either = {  } })
+table.insert(PATCHES, { path = 'ServerScriptService.MusterService', hunks = { { [=[
+function on.rider(player: Player, shipId: number?, before: number?)
+]=], [=[
+function on.rider(player: Player, shipId: number?, before: number?)
+	require(ServerScriptService:WaitForChild("SailingJob")).boarded(player, shipId, before) -- [ElysiumJobPerks]
+]=] } }, either = {  } })
+table.insert(PATCHES, { path = 'ReplicatedStorage.Ships.CompanyClient', hunks = { { [=[
+	return Company.quote(view.c, what, args, view.place.harbour, view.place)
+]=], [=[
+	local cost, why = Company.quote(view.c, what, args, view.place.harbour, view.place)
+	if cost and what == "hands" then cost.gold = hire(cost.gold) end
+	return cost, why
+]=] }, { [=[
+local function quote(what: string, args: any): (any, string?)
+]=], [=[
+-- [ElysiumJobPerks] Good Pay: the server asks the same price
+local function hire(gold: number): number
+	local share = game:GetService("Players").LocalPlayer:GetAttribute("GoodPay")
+	return share and math.ceil(gold * share) or gold
+end
+
+local function quote(what: string, args: any): (any, string?)
+]=] }, { [=[
+("Hire one  ·  %d g"):format(each)]=], [=[
+("Hire one  ·  %d g"):format(hire(each))]=] }, { [=[
+("Hire %d  ·  %d g"):format(all, all * each)]=], [=[
+("Hire %d  ·  %d g"):format(all, hire(all * each))]=] } }, either = {  } })
+table.insert(PATCHES, { path = 'ServerScriptService.DiveService', hunks = { { [=[
+local Items = require(set:WaitForChild("DiveItems")) :: any
+]=], [=[
+local Items = require(set:WaitForChild("DiveItems")) :: any
+local SAILING = require(game:GetService("ServerScriptService"):WaitForChild("SailingJob")) :: any -- [ElysiumJobPerks]
+]=] }, { [=[
+local lifts: { Lift } = {}
+]=], [=[
+local lifts: { Lift } = {}
+Service.spent = spent -- [ElysiumJobPerks] what the wrecks still hold
+local raise: (Diver, string, number) -> ()
+]=] }, { [=[
+	made.rules.breath = Rules.full(made.rules)
+]=], [=[
+	made.rules.still = SAILING.still(player) -- [ElysiumJobPerks]
+	made.rules.breath = Rules.full(made.rules)
+]=] }, { [=[
+gives.cold or 1, gives.press or 1
+]=], [=[
+gives.cold or 1, (gives.press or 1) * SAILING.depth(player) -- [ElysiumJobPerks]
+	d.rules.still = SAILING.still(player)
+	SAILING.atSea(player, d.root.Position.X, d.root.Position.Z)
+]=] }, { [=[
+			lungs = s.lungs,
+]=], [=[
+			lungs = s.lungs, still = s.still,
+]=] }, { [=[
+	a.finds[index] = nil -- claimed before anything can yield: nobody gets it twice
+	if not hand(player, kind.items) then
+]=], [=[
+	a.finds[index] = nil -- claimed before anything can yield: nobody gets it twice
+	-- [ElysiumJobPerks] Lift Bag: what is heavy goes up by itself, the rest into the pack
+	local sent = #lifts < LIFT.Most and d.under and SAILING.bag(player, kind, d.char:GetAttribute("CarryShare"))
+	if sent then
+		for _, item in kind.items do
+			if rng:NextNumber() <= (item[4] or 1) then
+				local count = rng:NextInteger(item[2], item[3])
+				if count > 0 and Items.Finds[item[1]] and #lifts < LIFT.Most then
+					raise(d, item[1], count)
+				elseif count > 0 then
+					hand(player, { { item[1], count, count, 1 } })
+				end
+			end
+		end
+	end
+	local pearls = SAILING.pearls(player, kindId)
+	if not sent and not hand(player, kind.items) then
+]=] }, { [=[
+	model:Destroy()
+	spent[a.site.id]=], [=[
+	if pearls then hand(player, pearls) end
+	SAILING.found(player, a.site) -- [ElysiumJobPerks]
+	model:Destroy()
+	spent[a.site.id]=] }, { [=[
+local function liftUp(player: Player, d: Diver): (boolean, string?)
+]=], [=[
+-- [ElysiumJobPerks] ties a bladder to something and lets go
+function raise(d: Diver, id: string, count: number)
+	local p, now = d.root.Position, SeaClock.now()
+	local part = plain(Vector3.new(2.4, 2.4, 2.4), CFrame.new(p), Theme.Dive.Bladder, "Ball", folder)
+	part.Name = "DiveLift"
+	local l: Lift = { part = part, x = p.X, z = p.Z, y0 = p.Y, t0 = now, id = id, count = count }
+	part:SetAttribute("Y0", p.Y)
+	part:SetAttribute("T0", now)
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText, prompt.ObjectText = "Take", ("%s x%d"):format(Items.Items[id].name, count)
+	prompt.HoldDuration, prompt.MaxActivationDistance, prompt.RequiresLineOfSight = Config.Finds.Hold, LIFT.Reach, false
+	prompt.Parent = part
+	prompt.Triggered:Connect(function(who) -- goes with the part
+		local root = who.Character and who.Character:FindFirstChild("HumanoidRootPart")
+		if l.count <= 0 or not root or ((root :: BasePart).Position - part.Position).Magnitude > LIFT.Reach + 8 then
+			return
+		end
+		local had = l.count
+		l.count = 0
+		local left = hook("GiveItem", who, id, had)
+		l.count = if type(left) == "number" then left else had
+		if l.count <= 0 then
+			endLift(l)
+		end
+	end)
+	table.insert(lifts, l)
+end
+
+local function liftUp(player: Player, d: Diver): (boolean, string?)
+]=] }, { [=[
+	local p, now = d.root.Position, SeaClock.now()
+	local part = plain(Vector3.new(2.4, 2.4, 2.4), CFrame.new(p), Theme.Dive.Bladder, "Ball", folder)
+	part.Name = "DiveLift"
+	local l: Lift = { part = part, x = p.X, z = p.Z, y0 = p.Y, t0 = now, id = id, count = count }
+	part:SetAttribute("Y0", p.Y)
+	part:SetAttribute("T0", now)
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText, prompt.ObjectText = "Take", ("%s x%d"):format(Items.Items[id].name, count)
+	prompt.HoldDuration, prompt.MaxActivationDistance, prompt.RequiresLineOfSight = Config.Finds.Hold, LIFT.Reach, false
+	prompt.Parent = part
+	prompt.Triggered:Connect(function(who) -- goes with the part
+		local root = who.Character and who.Character:FindFirstChild("HumanoidRootPart")
+		if l.count <= 0 or not root or ((root :: BasePart).Position - part.Position).Magnitude > LIFT.Reach + 8 then
+			return
+		end
+		local had = l.count
+		l.count = 0
+		local left = hook("GiveItem", who, id, had)
+		l.count = if type(left) == "number" then left else had
+		if l.count <= 0 then
+			endLift(l)
+		end
+	end)
+	table.insert(lifts, l)
+	return true, nil
+end
+]=], [=[
+	raise(d, id, count)
+	return true, nil
+end
+]=] } }, either = {  } })
+table.insert(PATCHES, { path = 'ReplicatedStorage.Diving.DiveRules', hunks = { { [=[
+	lungs: number?, --]=], [=[
+	still: number?, -- [ElysiumJobPerks] a perk makes still lungs use less
+	lungs: number?, --]=] }, { [=[
+elseif env.effort >= 1 then B.Swim else B.Idle
+]=], [=[
+elseif env.effort >= 1 then B.Swim else B.Idle * (s.still or 1) -- [ElysiumJobPerks]
+]=] } }, either = {  } })
+table.insert(PATCHES, { path = 'ReplicatedStorage.Diving.DiveClient', hunks = { { [=[
+		rules.hardy = a.hardy -- [ElysiumCards]
+]=], [=[
+		rules.hardy = a.hardy -- [ElysiumCards]
+		rules.still = a.still -- [ElysiumJobPerks]
+]=] }, { [=[
+	env.armour = tonumber(char:GetAttribute("GearArmor")) or 0
+]=], [=[
+	env.armour = player:GetAttribute("CardSwimInIron") and 0 or tonumber(char:GetAttribute("GearArmor")) or 0 -- [ElysiumJobPerks]
+]=] } }, either = {  } })
+table.insert(PATCHES, { path = 'ReplicatedStorage.Diving.DiveLook', hunks = { { [=[
+	Lighting.FogColor, Lighting.FogStart, Lighting.FogEnd = fog, from, sight
+]=], [=[
+	sight *= game:GetService("Players").LocalPlayer:GetAttribute("SharpGlass") or 1 -- [ElysiumJobPerks]
+	Lighting.FogColor, Lighting.FogStart, Lighting.FogEnd = fog, from, sight
+]=] } }, either = {  } })
 
 -- 1. work out every patched source first; any missing anchor stops the whole install
 local planned = {}
