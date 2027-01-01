@@ -365,4 +365,45 @@ acts.carry_pails = { pose = { LS = { 6, 0, -9 }, LE = { 8, 0, 0 }, RS = { 6, 0, 
 acts.carry_plank = { pose = acts.carry_pole.pose, tool = "plank" }
 acts.carry_seedling = { pose = { RS = { 42, 36, 0 }, RE = { 28, 0, 0 }, LS = { 42, -36, 0 }, LE = { 28, 0, 0 } }, tool = "seedling_held" }
 
+-- Lumengard: seven faiths and the grey keep supply one Wall. The block, the slabs, the lime, the vessel and the bell's rope stand in the place (tools/life/place_lumengard_props.lua).
+acts.cut_block = crafted("block", { burst = { kind = "dust", every = 1 / 2.9, phase = 2 / 2.9, till = 8, at = { 0, -1, -3.1 } } }) -- a row along the dressed edge, then the dust blown off
+acts.cut_name = crafted("name", { upright = true, waits = { at = 8.3, long = { 0.6, 2.2, 0, 1.4 } } }) -- three light blows to a stroke, then it is read over
+acts.paint_name = crafted("paint", { upright = true, waits = { at = 8.7, long = { 0, 1.2, 0.5 } } })
+acts.mix_lime = crafted("mix", {})
+acts.rake_ash = crafted("ash", { burst = { kind = "soot", every = 1 / 7, phase = 2.8 / 7, at = { -0.6, -2.5, -3 } } }) -- and a look whether it still smokes
+acts.true_wheel = crafted("wheel", { stays = 1 }) -- rolled a hand's breadth left and right, the eye along the rim; it goes on standing there without her
+acts.ring_shift = crafted("bellrope", { rounds = 12, after = "fold" })
+acts.grind = crafted("grind", { upright = true })
+acts.fill_vessel = crafted("vessel", { upright = true, solemn = true }) -- both palms on its shoulders
+-- things held between both hands while they stand, and the same on the way
+local function held(name: string, tool: string, arms: { number }, swing: { [string]: { number } }?)
+	local pose = { RS = { arms[1], arms[2], 0 }, RE = { arms[3], 0, 0 }, LS = { arms[1], -arms[2], 0 }, LE = { arms[3], 0, 0 }, W = { 2, 0, 0 } }
+	acts["carry_" .. name] = { pose = pose, tool = tool }
+	acts["hold_" .. name] = { pose = pose, swing = swing or { N = { 3, 14, 0, 0.09, 0 }, W = { 0, 4, 0, 0.06, 0.3 } }, tool = tool }
+end
+held("plan", "plan", { 27.2, 29.5, 55.2 }, { N = { 5, 9, 0, 0.07, 0 }, W = { 0, 5, 0, 0.04, 0 } })
+acts.hold_plan.pose = table.clone(acts.hold_plan.pose)
+acts.hold_plan.pose.N = { -12, 0, 0 }
+held("bricks", "bricks", { 16, 31.5, 49.8 })
+held("blankets", "blankets", { 23.1, 39.5, 40.5 })
+held("reports", "reports", { 27, 45.2, 52.3 })
+held("petition", "petition", { 23.7, 39.5, 50.1 })
+held("hay", "hay", { 19.5, 37.4, 48.8 })
+held("fish", "fish_pole", { 23.3, 11.8, 67.1 })
+acts.carry_sack = { pose = { RS = { 63.5, 8, 0 }, RE = { 59.5, 0, 0 }, W = { 0, 0, -3 }, N = { 0, 0, 6 } }, tool = "sack" } -- on the right shoulder, held by its neck
+acts.carry_ember = { pose = { RS = { 10, 4, 12 }, RE = { 12, 0, 0 }, W = { 0, 0, -3 } }, tool = "ember_pot" }
+acts.hold_ember = { pose = acts.carry_ember.pose, swing = { N = { 4, 12, 0, 0.07, 0 } }, tool = "ember_pot" }
+acts.carry_straps = { pose = { RS = { 7.4, 45, 0 }, RE = { 130, 0, 0 }, LS = { 7.4, -45, 0 }, LE = { 130, 0, 0 }, W = { -10, 0, 0 }, N = { 6, 0, 0 } } } -- thumbs under the straps of the basket on the back
+acts.carry_hook = { pose = acts.carry_staff.pose, tool = "ash_hook_up" }
+acts.hold_hook = { pose = acts.guard.pose, swing = acts.guard.swing, tool = "ash_hook_up" }
+-- the sand runs, somebody prays; the other hand keeps count
+acts.time_prayer = { pose = { RS = { 24.4, 34.4, 0 }, RE = { 55.9, 0, 0 }, LS = { 8, 0, -5 }, LE = { 22, 0, 0 }, N = { -6, 0, 0 } },
+	swing = { N = { 6, 9, 0, 0.05, 0 }, LE = { 6, 0, 0, 0.5, 0 } }, tool = "hourglass" }
+-- the Inquisition: hands shut before the coat, or one on the register at the hip, and only the eyes at work
+acts.wait_shut = { pose = { RS = { 20.6, 62, 0 }, RE = { 43.8, 0, 0 }, LS = { 19, -62, 0 }, LE = { 47, 0, 0 } }, swing = { N = { 0, 18, 0, 0.045, 0 } } }
+acts.keep_register = { pose = { RS = { 18.8, 56, 0 }, RE = { 59.9, 0, 0 }, LS = { 4, 0, -6 }, LE = { 12, 0, 0 } }, swing = { N = { 1, 24, 0, 0.055, 0 }, W = { 0, 4, 0, 0.055, 0.1 } } }
+-- a seat at the council's table: shut hands in the lap and a long look round, or the names of the dead read from a sheet
+acts.sit_council = { pose = sitting({ RS = { 30, 24, 0 }, RE = { 44, 0, 0 }, LS = { 30, -24, 0 }, LE = { 44, 0, 0 }, W = { -2, 0, 0 } }), swing = { N = { 2, 24, 0, 0.05, 0 }, W = { 1, 3, 0, 0.04, 0 } }, sit = true }
+acts.sit_names = { pose = sitting({ RS = { 38, 31, 0 }, RE = { 42, 0, 0 }, LS = { 38, -31, 0 }, LE = { 42, 0, 0 }, W = { -3, 0, 0 }, N = { -14, 0, 0 } }), swing = { N = { 5, 6, 0, 0.08, 0 } }, sit = true, tool = "reports_lap" }
+
 return acts

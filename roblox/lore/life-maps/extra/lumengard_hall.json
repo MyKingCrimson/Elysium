@@ -1,0 +1,42 @@
+{
+ "about": "Short pieces that close the gaps between the map's lanes round the council's table (lore thread).",
+ "spots": [],
+ "lanes": [
+  [
+   [
+    -2470,
+    269.06,
+    4876
+   ],
+   [
+    -2470,
+    269.06,
+    4874
+   ]
+  ],
+  [
+   [
+    -2456,
+    269.06,
+    4880
+   ],
+   [
+    -2454,
+    269.06,
+    4878
+   ]
+  ],
+  [
+   [
+    -2456,
+    269.06,
+    4840
+   ],
+   [
+    -2454,
+    269.06,
+    4842
+   ]
+  ]
+ ]
+}

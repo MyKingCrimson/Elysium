@@ -1,4 +1,4 @@
--- Purpose: puts imported things of daily life (Prop*: harbour_props.fbx, fishing_bay_props.fbx, auramvale_props.fbx, timber_props.fbx, astorre_props.fbx, hand_tools.fbx, pack_axholm_props.fbx) where it looks for them: MeshParts in
+-- Purpose: puts imported things of daily life (Prop*: harbour_props.fbx, fishing_bay_props.fbx, auramvale_props.fbx, timber_props.fbx, astorre_props.fbx, hand_tools.fbx, pack_axholm_props.fbx, pack_lumengard_props.fbx) where it looks for them: MeshParts in
 --   ReplicatedStorage.LifePropModels. Studio, EDIT mode, after the 3D Importer; safe to run again.
 -- Dependencies: none. Report: ServerStorage.LifePropsReport.
 local SIZES = {
@@ -39,6 +39,8 @@ local SIZES = {
 	PropTurf = Vector3.new(1.863, 1.05, 1.301), PropCoalRake = Vector3.new(1.9, 4.916, 0.469), PropSmokePot = Vector3.new(0.77, 0.86, 1.435),
 	-- Axholm (pack_axholm_props.fbx)
 	PropSplitLog = Vector3.new(5.821, 3.452, 2.691), PropOar = Vector3.new(7, 3.149, 1.435), PropDrawknife = Vector3.new(1.39, 0.146, 0.584), PropKnitting = Vector3.new(1.248, 0.824, 0.368), PropSeedling = Vector3.new(0.576, 1.44, 0.576), PropPelt = Vector3.new(2.636, 1.371, 1.38), PropToyBoat = Vector3.new(1.154, 0.99, 0.524), PropSailCloth = Vector3.new(2.352, 2.67, 1.914), PropTarPaddle = Vector3.new(0.4, 4.6, 0.16), PropTarKettle = Vector3.new(2.35, 1.629, 2.159), PropAshStaff = Vector3.new(0.288, 5.26, 0.288), PropChalkBoard = Vector3.new(1.9, 1.2, 0.095),
+	-- Lumengard (pack_lumengard_props.fbx)
+	PropAshHook = Vector3.new(0.314, 5.550, 0.621), PropBellRope = Vector3.new(0.410, 6.015, 0.300), PropBlankets = Vector3.new(1.720, 1.155, 1.060), PropBricks = Vector3.new(2.500, 0.735, 0.800), PropEmberPot = Vector3.new(1.017, 1.864, 1.013), PropFishPole = Vector3.new(4.200, 1.414, 0.237), PropHay = Vector3.new(1.950, 0.775, 0.760), PropHourglass = Vector3.new(0.663, 0.980, 0.697), PropLimeHoe = Vector3.new(0.600, 3.509, 0.234), PropLongBrush = Vector3.new(0.231, 2.510, 0.231), PropLongChisel = Vector3.new(0.300, 2.440, 0.190), PropMortar = Vector3.new(0.904, 0.550, 0.904), PropPaintCup = Vector3.new(0.468, 0.350, 0.492), PropPestle = Vector3.new(0.195, 0.820, 0.190), PropPetition = Vector3.new(1.626, 0.465, 1.277), PropPlan = Vector3.new(1.696, 1.000, 0.163), PropReports = Vector3.new(1.037, 0.685, 0.801), PropSack = Vector3.new(1.059, 0.914, 2.932), PropStoneMallet = Vector3.new(0.668, 2.280, 0.668), PropWheel = Vector3.new(3.226, 3.250, 0.680), PropReservoir = Vector3.new(1.443, 2.900, 1.518), PropBlock = Vector3.new(2.639, 2.519, 2.133), PropNameSlab = Vector3.new(2.300, 3.468, 1.377), PropLimeTub = Vector3.new(2.575, 1.130, 1.751), PropAnvil = Vector3.new(1.802, 2.585, 1.400),
 }
 
 local RS, report = game:GetService("ReplicatedStorage"), {}

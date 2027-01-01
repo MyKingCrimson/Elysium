@@ -119,6 +119,29 @@ local props: { [string]: Prop } = {
 	lap_pail = { model = "PropPail", part = "UpperTorso", at = { -0.3, -0.42, -1.55 }, turn = { 0, 0, 78 } }, -- on its side over the knees
 	pail_right = { model = "PropPail", part = "RightHand", at = { 0, -0.72, 0 }, turn = { 0, 180, 0 } },
 	plank = { box = { size = { 0.6, 0.14, 6.4 }, color = "c9a26c", wood = true }, part = "UpperTorso", at = { 1.05, 0.88, 0 }, turn = { 0, 0, 0 } },
+	-- Lumengard: the tools LifeCraft moves, then what lies between two hands, on a shoulder or hangs from a fist
+	long_chisel = { model = "PropLongChisel", part = "HumanoidRootPart", at = { 0, -0.2, 0 }, turn = { 0, 0, 0 } },
+	stone_mallet = { model = "PropStoneMallet", part = "HumanoidRootPart", at = { 0, 0.36, 0 }, turn = { 0, 0, 0 } },
+	long_brush = { model = "PropLongBrush", part = "HumanoidRootPart", at = { 0, -0.105, 0 }, turn = { 0, 0, 0 } },
+	paint_cup = { model = "PropPaintCup", part = "HumanoidRootPart", at = { 0, -0.025, 0 }, turn = { 0, 0, 0 } },
+	lime_hoe = { model = "PropLimeHoe", part = "HumanoidRootPart", at = { 0, 1.646, -0.061 }, turn = { 0, 0, 0 } },
+	ash_hook = { model = "PropAshHook", part = "HumanoidRootPart", at = { 0, -0.01, -0.259 }, turn = { 0, 0, 0 } },
+	cart_wheel = { model = "PropWheel", part = "HumanoidRootPart", at = { 0, 0, 0 }, turn = { 0, 0, 0 } },
+	bell_rope = { model = "PropBellRope", part = "HumanoidRootPart", at = { 0, 1.192, 0 }, turn = { 0, 0, 0 } },
+	mortar = { model = "PropMortar", part = "HumanoidRootPart", at = { 0, -0.025, 0 }, turn = { 0, 0, 0 } },
+	pestle = { model = "PropPestle", part = "HumanoidRootPart", at = { 0, -0.11, -0.005 }, turn = { 0, 0, 0 } },
+	plan = { model = "PropPlan", part = "UpperTorso", at = { 0, 0.16, -1.438 }, turn = { -30, 0, 0 } },
+	bricks = { model = "PropBricks", part = "UpperTorso", at = { 0, -0.273, -1.32 }, turn = { 0, 0, 0 } },
+	blankets = { model = "PropBlankets", part = "UpperTorso", at = { 0, -0.008, -1.35 }, turn = { 0, 0, 0 } },
+	reports = { model = "PropReports", part = "UpperTorso", at = { -0.004, 0.027, -1.389 }, turn = { 0, 0, 0 } },
+	petition = { model = "PropPetition", part = "UpperTorso", at = { 0, -0.157, -1.4 }, turn = { 0, 0, 0 } },
+	hay = { model = "PropHay", part = "UpperTorso", at = { -0.016, -0.177, -1.25 }, turn = { 0, 0, 0 } },
+	fish_pole = { model = "PropFishPole", part = "UpperTorso", at = { 0, -0.673, -1.25 }, turn = { 0, 0, 0 } },
+	hourglass = { model = "PropHourglass", part = "UpperTorso", at = { 0.55, 0.24, -1.55 }, turn = { 0, 0, 0 } },
+	reports_lap = { model = "PropReports", part = "UpperTorso", at = { 0, -0.05, -1.5 }, turn = { -30, 0, 0 } },
+	sack = { model = "PropSack", part = "UpperTorso", at = { 1.3, 1.13, -0.05 }, turn = { -8, 0, 0 } },
+	ember_pot = { model = "PropEmberPot", part = "RightHand", at = { 0, -0.864, 0 }, turn = { 0, 0, 0 } },
+	ash_hook_up = { model = "PropAshHook", part = "UpperTorso", at = { 1.55, -0.1, -1.4 }, turn = { 0, 0, 0 } }, -- upright, its foot on the ground
 }
 
 return props

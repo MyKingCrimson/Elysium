@@ -27,7 +27,8 @@ GROUND = -2.2
 HALF = 0.5  # half a leg's width
 KIT = 0.77  # the leg of the game's body against the drawing kit's: NpcService shortens long cloth by it (NpcService.LEG_SHARE)
 WRAPS = {"NpcAxSkirt", "NpcAxSkirtTwo", "NpcAxKnitSkirt", "NpcAxGardenSkirt", "NpcFoBindSkirt", "NpcFoWatchSkirt", "NpcFoFlowerSkirt", "NpcBaySkirt", "NpcAsWeighSkirt", "NpcAsClothBelt", "NpcTiForeBelt",
-         "NpcDairySkirt", "NpcMarketSkirt", "NpcBuyerSkirt", "NpcNeighbourSkirt", "NpcPriestRobe", "NpcPilgrimSkirt"}
+         "NpcDairySkirt", "NpcMarketSkirt", "NpcBuyerSkirt", "NpcNeighbourSkirt", "NpcPriestRobe", "NpcPilgrimSkirt",
+         "NpcCoNoonSkirt", "NpcCoFlameSkirt", "NpcCoWayBelt", "NpcCoRootSkirt", "NpcCoDoorSkirt", "NpcCoTideSkirt", "NpcCoGreySkirt", "NpcLuNetSkirt", "NpcLuBellSkirt"}
 SEAT_DROP = 0.1  # how far the hips come down onto a seat of LoreUiConfig.Life.SeatHeight
 FORE = 1.5  # how far the raised knee of somebody on one knee comes forward, from the middle of the hips
 AIR = 0.05  # studs between leg and cloth
@@ -43,6 +44,15 @@ KNOCK = {"L": (15, -23, 5), "R": (8, -23, 6)}
 SWEEP = {"L": (17, -23, 6), "R": (8, -23, 7)}
 RAKE = {"L": (19, -25, 5), "R": (7, -25, 7)}
 CUTS = {
+    # Lumengard: the council on its seats; legs from lu_game.json (block, mix, ash, bellrope), the cook's from tim_game.json, the salter's from LifeActs (pick_low)
+    **{f"NpcCo{seat}": {"Sit": SIT} for seat in ("NoonSkirt", "FlameSkirt", "WayBelt", "RootSkirt", "DoorSkirt", "TideSkirt", "GreySkirt")},
+    "NpcLuNetSkirt": {"Sit": SIT},
+    "NpcLuKitchenApron": {"Work": {"L": (21, -26, 3), "R": (8, -27, 3)}},
+    "NpcLuSaltApron": {"Work": {"L": (30, -34, 5), "R": (16, -34, 5)}},
+    "NpcLuBellSkirt": {"Work": {"L": (24, -33, 5), "R": (12, -33, 7)}},
+    "NpcMaLimeApron": {"Work": {"L": (20, -24, 5), "R": (7, -25, 7)}},
+    "NpcMaMasterApron": {"Work": {"L": (22, -30, 5), "R": (9, -30, 7)}},
+    "NpcInBurnApron": {"Work": {"L": (19, -23, 5), "R": (7, -24, 7)}},
     # Axholm: legs from ax_game.json (tar) and LifeActs (pick_low), the cook's from tim_game.json
     "NpcAxTarApron": {"Work": {"L": (24, -27, 7), "R": (6, -28, 8)}},
     "NpcAxSkirtTwo": {"Work": {"L": (21, -26, 3), "R": (8, -27, 3)}},

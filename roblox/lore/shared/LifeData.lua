@@ -35,6 +35,13 @@ local function rounds(...: { [any]: any }): { { any } }
 	return day
 end
 
+-- A seat at the council's table: two sessions, the hours at which they speak, what they do between them, and the evening.
+local function council(seat: string, late: number, speaks: { number }, noon: { any }, ...: { any }): Person
+	local day = { { 8.7 + late, seat, "sit_council" }, { speaks[1], seat, "sit_talk" }, { speaks[1] + 0.4, seat, "sit_council" }, noon,
+		{ 13.7 + late, seat, "sit_council" }, { speaks[2], seat, "sit_talk" }, { speaks[2] + 0.4, seat, "sit_council" }, ... }
+	return { speed = 4, side = 1, day = day }
+end
+
 local WALK = 5 -- studs per second: a stroll (a player runs at 16)
 
 local towns: { [string]: Town } = {
@@ -183,6 +190,136 @@ local towns: { [string]: Town } = {
 		},
 	},
 	-- The foresters' town: the yard south of the hall, the fire behind it, one gate. Who works the timber eats at the fire at noon.
+	-- Lumengard, the war camp that supplies the Wall: the masons' yard, the carts, the clergy camp and the court where the names are cut (muster square and War Road).
+	lumengard = {
+		needs = "lumengard.square",
+		work = { stay = { by = "lu_wheel", act = "true_wheel", at = "wheel" } },
+		people = {
+			ma_master = { speed = WALK, side = 1, cover = "door_1", day = {
+				{ 7, "plan", "hold_plan", "plan" }, { 9.5, "plan", "talk" }, { 10.5, "plan", "hold_plan" }, { 13.1, "door_1", "home" }, { 14, "plan", "hold_plan", "plan" }, { 16, "plan", "fold" }, { 18, "door_1", "home" },
+			} },
+			ma_cut = { speed = WALK, side = 1, cover = "door_2", day = {
+				{ 7, "block", "cut_block" }, { 12, "pot_front", "fold" }, { 13, "block", "cut_block" }, { 17.6, "chat_1", "talk" }, { 20, "door_2", "home" },
+			} },
+			ma_lime = { speed = WALK, side = 1, cover = "door_2", day = {
+				{ 6.8, "lime", "mix_lime" }, { 10, "lime", "fold" }, { 10.4, "lime", "mix_lime" }, { 12.9, "door_2", "home" }, { 13.9, "lime", "mix_lime" }, { 17.4, "door_2", "home" },
+			} },
+			-- two hands of bricks to wherever the wall is being mended, until the light goes
+			ma_hod = { speed = 4.4, side = 1, cover = "door_1", day = rounds(
+				{ from = 7, to = 11.8, every = 1.2, { 0, "bricks", "stand" }, { 0.5, "wall_work", "stand", "bricks" } },
+				{ from = 13.1, { 0, "stool_1", "sit_talk" } },
+				{ from = 14, to = 16.4, every = 1.2, { 0, "bricks", "stand" }, { 0.5, "wall_work", "stand", "bricks" } },
+				{ from = 17.6, { 0, "door_1", "home" } }) },
+			ca_load = { speed = 4.4, side = 1, cover = "door_1", day = rounds(
+				{ from = 6.5, to = 12.5, every = 1, { 0, "cart_1", "stand" }, { 0.5, "stack", "stand", "sack" } },
+				{ from = 14.2, { 0, "stool_1", "drink" } },
+				{ from = 15, to = 17, every = 1, { 0, "cart_1", "stand" }, { 0.5, "stack", "stand", "sack" } },
+				{ from = 18, { 0, "door_1", "home" } }) },
+			ca_driver = { speed = WALK, side = 1, cover = "door_3", day = {
+				{ 6.5, "cart_2", "fold" }, { 9, "cart_2", "talk" }, { 11.5, "cart_2", "fold" }, { 15, "cart_2", "talk" }, { 18.2, "stool_1", "drink" }, { 21, "door_3", "home" },
+			} },
+			-- seven camps to run between, and all of them know the slate
+			ca_run = { speed = 7, side = -1, cover = "door_3", day = rounds(
+				{ from = 8, to = 9.5, every = 1.5, { 0, "chat_1", "odds" }, { 0.5, "pot_front", "odds" }, { 1, "chat_2", "odds" } },
+				{ from = 11, { 0, "chat_1", "odds" }, { 1, "chat_2", "odds" } },
+				{ from = 13.5, to = 15, every = 1.5, { 0, "chat_1", "odds" }, { 0.5, "pot_front", "odds" }, { 1, "chat_2", "odds" } },
+				{ from = 17, { 0, "door_3", "home" } }) },
+			lu_wheel = { speed = WALK, side = 1, cover = "door_1", day = {
+				{ 7, "wheel", "true_wheel" }, { 10.6, "wheel", "talk" }, { 11.2, "wheel", "true_wheel" }, { 14, "stool_2", "drink" }, { 15, "wheel", "true_wheel" }, { 18, "door_1", "home" },
+			} },
+			lu_nail = { speed = WALK, side = 1, cover = "door_2", day = {
+				{ 6.5, "anvil", "hammer" }, { 12, "anvil", "talk" }, { 12.9, "anvil", "hammer" }, { 16, "anvil", "fold" }, { 16.4, "anvil", "hammer" }, { 18.5, "door_2", "home" },
+			} },
+			lu_coal = { speed = 4.2, side = 1, cover = "door_3", day = rounds(
+				{ from = 6, to = 9, every = 1.5, { 0, "coal", "stand" }, { 0.7, "coal_fire", "stand", "straps" } },
+				{ from = 10.5, { 0, "coal", "fold" }, { 1.5, "stool_3", "drink" }, { 2.5, "door_3", "home" } },
+				{ from = 16.6, to = 18.1, every = 1.5, { 0, "coal", "stand" }, { 0.7, "coal_fire", "stand", "straps" } },
+				{ from = 19.4, { 0, "door_3", "home" } }) },
+			lu_kitchen = { speed = WALK, side = 1, cover = "door_2", day = {
+				{ 5.5, "pot", "stir_pot" }, { 9, "pot", "fold" }, { 10, "pot", "stir_pot" }, { 15, "door_2", "home" }, { 16.4, "pot", "stir_pot" }, { 21, "door_2", "home" },
+			} },
+			lu_groom = { speed = WALK, side = 1, cover = "door_1", day = rounds(
+				{ from = 6.4, to = 9.4, every = 1, { 0, "hay", "stand" }, { 0.5, "pen", "hold_hay", "hay" } },
+				{ from = 10.4, { 0, "pen", "fold" }, { 3.7, "stool_3", "drink" }, { 4.6, "pen", "talk" } },
+				{ from = 16, to = 18, every = 1, { 0, "hay", "stand" }, { 0.5, "pen", "hold_hay", "hay" } },
+				{ from = 19, { 0, "door_1", "home" } }) },
+			lu_net = { speed = 3.4, side = 1, cover = "door_5", day = {
+				{ 7.5, "nets", "mend_stool" }, { 12.2, "nets", "sit_talk_stool" }, { 13, "nets", "mend_stool" }, { 17.5, "stool_2", "sit_talk" }, { 20.5, "door_5", "home" },
+			} },
+			lu_salt = { speed = WALK, side = 1, cover = "door_4", day = rounds(
+				{ from = 7, to = 11, every = 2, { 0, "fish", "pick_low" }, { 1.2, "fish_rack", "hold_fish", "fish" } },
+				{ from = 13, to = 17, every = 2, { 0, "fish", "pick_low" }, { 1.2, "fish_rack", "hold_fish", "fish" } },
+				{ from = 19, { 0, "door_4", "home" } }) },
+			-- four hours at one vessel, and the teacher's sand beside it; the bed is still warm from the last shift
+			lu_noon = { speed = 3.8, side = 1, day = {
+				{ 11.1, "shrine", "pray" }, { 11.8, "vessel", "fill_vessel" }, { 16.1, "tent_beds", "home" },
+			} },
+			in_train = { speed = WALK, side = 1, day = {
+				{ 8.6, "glass", "talk" }, { 11.8, "glass", "time_prayer" }, { 16.2, "glass", "fold" }, { 17.4, "door_8", "home" },
+			} },
+			lu_beds = { speed = WALK, side = 1, cover = "beds_door", day = rounds(
+				{ from = 7.2, to = 19.2, every = 4, { 0, "beds_door", "stand" }, { 0.8, "tent_beds", "hold_blankets", "blankets" }, { 1.8, "tent_beds", "fold" } },
+				{ from = 23.2, { 0, "beds_door", "home" } }) },
+			-- a coal from the First Flame to whoever needs a fire
+			lu_flame = { speed = 4, side = 1, cover = "door_7", day = {
+				{ 6, "shrine", "pray" }, { 10.9, "coal_fire", "hold_ember", "ember" }, { 12.4, "shrine", "stand" }, { 14.4, "coal_fire", "hold_ember", "ember" }, { 15.8, "shrine", "pray" }, { 18.8, "pot_front", "hold_ember", "ember" }, { 20.4, "door_7", "home" },
+			} },
+			lu_heal = { speed = WALK, side = 1, cover = "door_8", day = {
+				{ 7, "tent_heal", "grind" }, { 10.4, "tent_heal", "talk" }, { 11.2, "tent_heal", "grind" }, { 13, "tent_heal", "fold" }, { 13.8, "tent_heal", "grind" }, { 18.4, "door_8", "home" },
+			} },
+			-- a name for everybody who does not come back: cut, painted, read aloud
+			lu_cut = { speed = WALK, side = 1, cover = "door_6", day = {
+				{ 7, "name_1", "cut_name" }, { 12.2, "name_1", "fold" }, { 13, "name_1", "cut_name" }, { 17.2, "door_6", "home" },
+			} },
+			lu_widow = { speed = 4.2, side = 1, cover = "door_6", day = {
+				{ 8.5, "name_2", "paint_name" }, { 12.4, "name_2", "mourn" }, { 13.2, "name_2", "paint_name" }, { 17, "chat_2", "talk" }, { 18.6, "door_6", "home" },
+			} },
+			lu_line = { speed = 4, side = 1, day = {
+				{ 6.5, "line", "read" }, { 9, "door_7", "home" }, { 17.4, "line", "read" }, { 22.5, "door_7", "home" },
+			} },
+		},
+	},
+	-- The Court of Petition and the council room behind it: two sessions a day, the seven take turns to speak.
+	lumengard_hall = {
+		needs = "lumengard.council_door",
+		people = {
+			co_noon = council("seat_noon", 0, { 11.1, 15.6 }, { 12.1, "court_1", "talk" }, { 17.3, "hall_door_1", "home" }),
+			co_flame = council("seat_flame", 0.06, { 9.7, 14.6 }, { 12.2, "hall_door_1", "home" }, { 17.1, "court_1", "talk" }, { 18.6, "hall_door_1", "home" }),
+			co_way = council("seat_way", 0.12, { 10.7, 16.1 }, { 12.1, "court_2", "talk" }, { 17.3, "hall_door_2", "home" }),
+			co_root = council("seat_root", 0.18, { 11.5, 15.1 }, { 12.5, "court_3", "fold" }, { 17.3, "hall_door_3", "home" }),
+			-- no vote before the names of the dead; whoever still has names to read does not go out at noon
+			co_door = { speed = 4, side = 1, day = {
+				{ 8.5, "seat_door", "sit_names", "reports" }, { 9.6, "seat_door", "sit_council" }, { 12.2, "seat_door", "sit_names" }, { 14.3, "seat_door", "sit_council" }, { 17.2, "hall_door_1", "home" },
+			} },
+			co_tide = council("seat_tide", 0.24, { 10.2, 16.5 }, { 12.1, "petition_2", "talk" }, { 17.3, "hall_door_1", "home" }),
+			co_grey = council("seat_grey", 0.3, { 9.95, 14.85 }, { 12.4, "sun", "fold" }, { 17.1, "court_2", "talk" }, { 18.6, "keep_in", "home" }),
+			in_init = { speed = 5.5, side = 1, cover = "keep_in", day = rounds(
+				{ from = 6.5, to = 15.5, every = 3, { 0, "keep_in", "home" }, { 1.5, "passage", "hold_reports", "reports" } },
+				{ from = 18.8, { 0, "keep_in", "home" } }) },
+			in_agent = { speed = WALK, side = 1, day = { { 6, "watch", "keep_register" }, { 22, "watch_in", "home" } } },
+			in_coat = { speed = WALK, side = 1, cover = "keep_in", day = {
+				{ 9, "court_3", "wait_shut" }, { 12.3, "keep_in", "home" }, { 13.7, "court_3", "wait_shut" }, { 17.4, "keep_in", "home" },
+			} },
+			in_burn = { speed = 4.4, side = 1, day = {
+				{ 5.5, "ash", "rake_ash", "hook" }, { 9, "keep_in", "hold_hook", "hook" }, { 11, "ash", "rake_ash", "hook" }, { 13, "keep_in", "home" }, { 16, "ash", "rake_ash", "hook" }, { 19, "keep_in", "home", "hook" },
+			} },
+			-- six shifts a day, and the bell wakes every one of them
+			lu_bell = { speed = WALK, side = 1, day = {
+				{ 3.8, "rope", "ring_shift" }, { 4.4, "hall_door_6", "home" }, { 7.8, "rope", "ring_shift" }, { 8.4, "cloister_sit", "fold" }, { 11.8, "rope", "ring_shift" }, { 12.4, "cloister_sit", "talk" }, { 13.4, "cloister_sit", "fold" },
+				{ 15.8, "rope", "ring_shift" }, { 16.4, "cloister_sit", "fold" }, { 19.8, "rope", "ring_shift" }, { 20.4, "hall_door_6", "home" }, { 23.8, "rope", "ring_shift" }, { 24.4, "hall_door_6", "home" },
+			} },
+			lu_root = { speed = 3.4, side = 1, cover = "hall_door_3", day = {
+				{ 6.5, "garden_1", "pick_low" }, { 9, "garden_2", "pick_low" }, { 11, "garden_1", "pray" }, { 12.1, "garden_1", "fold" }, { 13.6, "garden_1", "pick_low" }, { 17, "hall_door_3", "home" },
+			} },
+			lu_tally = { speed = 4, side = 1, cover = "hall_door_2", day = {
+				{ 8, "desk", "odds" }, { 9.8, "sun", "odds" }, { 11.5, "desk", "talk" }, { 14.2, "sun", "odds" }, { 15, "desk", "odds" }, { 17.6, "hall_door_2", "home" },
+			} },
+			-- this coin and this fish and this name: waiting for the door to open
+			lu_cradle = { speed = WALK, side = 1, cover = "hall_door_1", day = {
+				{ 8, "petition_1", "hold_petition", "petition" }, { 12.2, "petition_1", "talk" }, { 13.6, "petition_1", "hold_petition" }, { 17.2, "hall_door_1", "home", "petition" },
+			} },
+		},
+	},
 	axholm = {
 		needs = "axholm.yard",
 		people = {
