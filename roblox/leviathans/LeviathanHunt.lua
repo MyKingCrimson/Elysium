@@ -118,11 +118,16 @@ end
 function Hunt.force(self: Hunt, stage: string)
 	local kind, ship, big = self.kind, self.seen, self.big
 	local under = self.stage ~= "measure" and self.stage ~= "hunt" and self.stage ~= "slack"
+	local was = self.stage
 	self.stage, self.since, self.left, self.blow, self.asked = stage, self.t, S[stage] or math.huge, nil, 0
 	if stage == "measure" and Hitbox.Live[kind.id] then
 		self.upAt = self.t + Config.Living.Up
 	end
-	if under and FOLLOW[stage] and stage ~= "shadow" and strides(self) then
+	local lights = strides(self) and kind.ask.kind == "away" -- of her only the lanterns stand over the water until the hunt begins, far ahead where the ship follows them
+	if lights and was == "measure" and stage == "hunt" then
+		self.upAt = self.t + Config.Living.Up
+		bulge(self, 3.4)
+	elseif under and FOLLOW[stage] and stage ~= "shadow" and strides(self) and not (lights and stage == "measure") then
 		self:arrive()
 		bulge(self, 3.4) -- the sea lifts over her face, and runs out as a ring when it breaks
 	end
@@ -760,7 +765,7 @@ function Hunt.step(self: Hunt, t: number)
 		end
 		if burrows(self) then
 			wait(self, ship, dt)
-		elseif strides(self) then
+		elseif strides(self) and self.kind.ask.kind ~= "away" then
 			if t > self.upAt then
 				pace(self, ship, dt)
 			end

@@ -76,6 +76,18 @@ pairsOf(nuru, "arm", "arm", 3, -240, -190, 300, 50, { 150, 150, 190 }, 240) -- w
 table.insert(nuru, { id = "shell", group = "shell", at = 420, side = 0, up = 230, size = { 700, 460, 620 }, hp = 1600, open = "always", weak = { fire = 1.25 } })
 table.insert(nuru, { id = "heart", group = "heart", at = 330, side = 0, up = 200, size = { 260, 220, 260 }, hp = 3400, open = "always", after = "shell", needs = 1, heart = true })
 
+-- the same where her living body carries them (LeviathanLivingNuru): her place is then the middle of her shell, and she keeps her face to the ship
+local nuruAlive: { Zone } = {}
+pairsOf(nuruAlive, "lantern", "lantern", 1, -1010, 0, 780, 520, { 220, 300, 220 }, 480, nil, 100)
+pairsOf(nuruAlive, "eye", "eye", 1, -225, 0, 190, 215, { 110, 130, 110 }, 420, nil)
+for i, q in { { 750, 360, 660, 560 }, { 690, 900, 420, 870 }, { 190, 710, -130, 760 } } do -- where they leave the water: the right one, the left one
+	for k, s in { "R", "L" } do
+		table.insert(nuruAlive, { id = "arm" .. i .. s, group = "arm", at = -q[k * 2 - 1], side = q[k * 2] * (k == 1 and 1 or -1), up = 190, size = { 220, 330, 220 }, hp = 240, open = "always" })
+	end
+end
+table.insert(nuruAlive, { id = "shell", group = "shell", at = 110, side = 0, up = 480, size = { 700, 620, 620 }, hp = 1600, open = "always", weak = { fire = 1.25 } })
+table.insert(nuruAlive, { id = "heart", group = "heart", at = 60, side = 0, up = 330, size = { 260, 220, 260 }, hp = 3400, open = "always", after = "shell", needs = 1, heart = true })
+
 local labbu: { Zone } = {}
 ring(labbu, "stone", "stone", 8, 520, 120, { 150, 420, 150 }, 480, "always", { ram = 1.6 })
 ring(labbu, "feeler", "feeler", 8, 400, 20, { 60, 70, 190 }, 165, "always", nil) -- the legs of her mouth
@@ -120,6 +132,8 @@ Data.Kinds = {
 	},
 	Nuru = {
 		id = "Nuru", name = "Nuru", title = "The Drowning Lantern", region = "south", length = 1900, body = "island", girth = 900, room = 620, speed = 72, turn = 0.18, depth = 700, ride = 0,
+		-- with the living body she drifts, in any direction, and always faces the ship: the same words as for Kishar
+		strides = { zones = nuruAlive, room = 1450, far = 1750, speed = 110, haste = 250, spin = 0.3, drift = 0.14, set = 1.2, reach = 400, back = -420, long = 1000, land = { arms = { 1520, 90 }, lure = { 1440, 5 } } },
 		question = "What are you following?", ask = { kind = "away", need = 12, angle = 100 }, zones = nuru, gift = "harbour", bone = "NuruHeartBone",
 		parts = { "DrownedLantern", "ShellRudder" },
 		attacks = {

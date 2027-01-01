@@ -122,3 +122,12 @@ Measured on a game photo by day, ship to head about 1,000 to 1,700 studs: sky 16
 - Weight: before a blow the whole shell sinks and leans away from the limb that strikes, falls after it, and settles late. `:water()` gives a fifth value, the moment of her last blow: LeviathanBody answers it once with `WATER.Burst` and `WATER.Foam` (share from the player's `Quality`); the ring wave is the sea's own (`SeaService.disturb`), also when her face breaks out.
 - Claw (pincer shuts round the place), stamp (front left foot), tilt (the whole shell falls, a wave). Claw and foot have shapes on their bones: `model/lowpoly/boxes_live_kishar.py --write` after every change of movement.
 - Tests: `offline-tests/living_kishar_test.py`, hunt_test "Kishar alive". 0.08 ms a picture offline.
+
+## Nuru alive (LeviathanLivingNuru, server side `strides` in LeviathanData)
+- No new pieces and no upload: the 86 joints she has in the game are enough. `LeviathanMeshes.Nuru` gets the attribute `Living = true`.
+- Two meetings. Stage "measure": only her two lanterns stand over the water, like harbour lights, her face stays under. Stage "hunt": the lanterns come up, then the face, then the arms one after the other (`LeviathanHunt.force` keeps her down and raises the swell only when she really rises).
+- Her temper: slow. The shell hangs in the water on her own breath and drifts; each of the seven arms feels for itself and rests, no two in step; the lanterns hang and swing after her.
+- An arm is nine pairs (rise, aim), each held inside 50 degrees of the one before. Poses may be written as lines through the water (`GRIP`, `LAMPS`); `read` turns them into angles.
+- Server: her place is the middle of her shell, `strides.room` studs from the ship. Blows: arms (three close round the place, `land.arms`), lure (the right lantern swung as a mace, `land.lure`), drown (lanterns out, all seven arms stand up, she falls into the sea; the arms lie on the water afterwards).
+- Shapes for arms and lantern on her own bones: `model/lowpoly/boxes_live_nuru.py --write` after every change of movement.
+- Tests: `offline-tests/living_nuru_test.py`, `body_test.py`, hunt_test "Nuru alive". 0.17 ms a picture offline. Pictures: `model/lowpoly/film_live_nuru.py`, grey ones `live_nuru.py`.

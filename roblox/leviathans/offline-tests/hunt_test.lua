@@ -259,17 +259,18 @@ do -- what a blow touches: every blow of every one against ships and swimmers ro
 		check("Shaqum alive: three blows, never one before he is up, and he does not swim in between", told.sickles and told.breach and told.feelers and least >= Config.Living.Hole - 0.2 and swum < 1 and bad == 0 and far < 2600, ("%d, %d, %d told, least wait %.1f s, %d holes, swum %.0f, furthest %.0f"):format(told.sickles or 0, told.breach or 0, told.feelers or 0, least, holes, swum, far))
 		Hitbox.Live.Shaqum = nil
 	end
-	do -- the shore that walks: three blows, none before she is up, the body where its blow needs it, no jumps
-		Hitbox.Live.Kishar = true
-		local k = Data.Kinds.Kishar
+	for _, who in { "Kishar", "Nuru" } do -- the shore that walks, the lantern that drifts: three blows, none before she is up, the body where its blow needs it, no jumps
+		Hitbox.Live[who] = true
+		local k = Data.Kinds[who]
 		for _, a in k.attacks do
-			local n = strike("Kishar", a, 0, 0); local off = strike("Kishar", a, a.reach * 1.1 + 700, 0); local solid = Hitbox.solid("Kishar", a.id)
-			local _, _, wounds, deep = strike("Kishar", a, 0, 0, true)
-			check("Kishar alive, " .. a.id .. ": one hit on the place, none beside", n == 1 and off == 0 and (wounds == 1 or not solid) and (deep == 0 or solid), ("%d, %d, %d, %d"):format(n, off, wounds, deep))
+			local n = strike(who, a, 0, 0); local off = strike(who, a, a.reach * 1.1 + 700, 0); local solid = Hitbox.solid(who, a.id)
+			local _, _, wounds, deep = strike(who, a, 0, 0, true)
+			check(who .. " alive, " .. a.id .. ": one hit on the place, none beside", n == 1 and off == 0 and (wounds == 1 or not solid) and (deep == 0 or solid), ("%d, %d, %d, %d"):format(n, off, wounds, deep))
 		end
+		local function each(t) for _, a in k.attacks do if not t[a.id] then return false end end return true end
 		local told, least, jump, off, near_, far, bad = {}, 1e9, 0, 0, 1e9, 0, 0
 		for seed = 1, 4 do
-			local w = world(); local s = ship(w, 1, { hp = 1e9, speed = 24 }); local h = Hunt.new(w.ctx, "Kishar", s, 0, seed); h:step(0.1); h:force("measure")
+			local w = world(); local s = ship(w, 1, { hp = 1e9, speed = 24 }); local h = Hunt.new(w.ctx, who, s, 0, seed); h:step(0.1); h:force("measure")
 			local before, up, lx, lz = w.ctx.emit, h.t, h.x, h.z
 			w.ctx.emit = function(e, hh, what, x, z, ...)
 				if e == "windup" then told[what] = (told[what] or 0) + 1; least = math.min(least, hh.t - up)
@@ -289,8 +290,8 @@ do -- what a blow touches: every blow of every one against ships and swimmers ro
 				if h.x ~= h.x or h.yaw ~= h.yaw or h.depth ~= h.depth then bad += 1 end
 			end
 		end
-		check("Kishar alive: three blows, each from where her body needs to stand, never before she is up, no jumps", told.stamp and told.tilt and told.claw and least >= Config.Living.Up - 0.2 and jump < 27 and off < 25 and bad == 0 and far < 2600, ("%d, %d, %d told, least wait %.1f s, biggest step %.0f, off %.0f, between %.0f and %.0f studs"):format(told.stamp or 0, told.tilt or 0, told.claw or 0, least, jump, off, near_, far))
-		Hitbox.Live.Kishar = nil
+		check(who .. " alive: three blows, each from where her body needs to stand, never before she is up, no jumps", each(told) and least >= Config.Living.Up - 0.2 and jump < 27 and off < 25 and bad == 0 and far < 2600, ("%d, %d, %d told, least wait %.1f s, biggest step %.0f, off %.0f, between %.0f and %.0f studs"):format(told[k.attacks[1].id] or 0, told[k.attacks[2].id] or 0, told[k.attacks[3].id] or 0, least, jump, off, near_, far))
+		Hitbox.Live[who] = nil
 	end
 	for _, id in Data.Order do for _, a in Data.Kinds[id].attacks do
 		local mid = a.id == "stones" and 0.6 * a.reach or 0 -- the ring closes round its middle, not on it

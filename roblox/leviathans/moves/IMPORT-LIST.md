@@ -31,3 +31,6 @@ Goes in together with the outline through the haze (LeviathanBody, in install_le
 
 ## Kishar alive (Jan 1 2027; no upload; scripts only, in the same turn as Shaqum)
 After Shaqum's three installers, run `install_leviathan_living_kishar.lua` (prints "Kishar lives: N pieces", or changes nothing and says why). Play: face first, then one claw, then the other; walks sideways, eight feet on uneven sea floor; before the claw both tips of the pincer stand in sight from the deck; before the stamp a leg lifts high; three blows land in the ring, each with one burst of water (wall of water up, low foam running out in a ring: if the foam goes up instead of out, swap the two numbers of `WATER.Foam.spread` in LeviathanBody); knees and claw can be shot where they are seen; frame time before and after.
+
+## Nuru alive (Jan 1 2027; no upload; scripts only)
+Needs the newest `install_leviathans.lua` and `install_leviathan_moves.lua`, then `install_leviathan_living_nuru.lua` (prints "Nuru lives: N pieces", or changes nothing and says why). Play: stage "measure" shows two lights only; stage "hunt" raises the face, then the arms; before the arms come down all tips stand in sight from the deck; arms, lantern and the great fall land in the ring with one burst each; the lantern can be shot where it is seen; the lights go out before the fall; frame time before and after.
