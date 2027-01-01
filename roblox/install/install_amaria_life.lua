@@ -954,6 +954,7 @@ for _, p in ipairs(PATCHES) do
 		local a, r = h[1], h[2]
 		if not string.find(src, r, 1, true) then
 			local at = string.find(src, a, 1, true)
+			if not at and h[3] then continue end -- a line only some files have
 			assert(at, ("anchor %d not found in %s"):format(i, p.path))
 			assert(not string.find(src, a, at + 1, true), ("anchor %d twice in %s"):format(i, p.path))
 			src = src:sub(1, at - 1) .. r .. src:sub(at + #a)
