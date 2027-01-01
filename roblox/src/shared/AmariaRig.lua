@@ -1,9 +1,9 @@
 --!strict
--- Purpose: the skeletons of Amaria's corrupted people, by kind and stage: parent and pivot of every bone, studs from the spot on the ground under them, forward -Z.
+-- Purpose: the skeletons of Amaria's corrupted people, by kind and stage: parent and pivot of every bone (tip: where a strand ends), studs from the spot on the ground under them, forward -Z.
 -- Dependencies: none. Made by tools/amaria/mkclips.py; do not edit.
--- Public: AmariaRig[kind and stage][bone] = { parent, pivot }.
+-- Public: AmariaRig[kind and stage][bone] = { parent, pivot, tip? }.
 local V = Vector3.new
-local AmariaRig: { [string]: { [string]: { parent: string?, pivot: Vector3 } } } = {
+local AmariaRig: { [string]: { [string]: { parent: string?, pivot: Vector3, tip: Vector3? } } } = {
 	Known1 = {
 		Hips = { pivot = V(0, 2.7, 0) },
 		Chest = { parent = "Hips", pivot = V(0, 3.1, 0) },
@@ -162,7 +162,7 @@ local AmariaRig: { [string]: { [string]: { parent: string?, pivot: Vector3 } } }
 		DarkArmL = { parent = "ArmL", pivot = V(1.836, 5.805, 0) },
 		Pull2_1 = { parent = "Chest", pivot = V(1.485, 5.258, -0.255) },
 		Pull2_2 = { parent = "Pull2_1", pivot = V(2.374, 4.649, -0.699) },
-		Pull2_3 = { parent = "Pull2_2", pivot = V(3.209, 4.214, -1.117) },
+		Pull2_3 = { parent = "Pull2_2", pivot = V(3.209, 4.214, -1.117), tip = V(4.1, 3.898, -1.562) },
 		SkirtF = { parent = "Hips", pivot = V(0, 3.51, -0.675) },
 		SkirtB = { parent = "Hips", pivot = V(0, 3.51, 0.675) },
 		SkirtR = { parent = "Hips", pivot = V(-1.215, 3.51, 0) },
@@ -189,13 +189,13 @@ local AmariaRig: { [string]: { [string]: { parent: string?, pivot: Vector3 } } }
 		DarkArmL = { parent = "ArmL", pivot = V(2.257, 7.955, 0) },
 		Pull1_1 = { parent = "Chest", pivot = V(-2.285, 7.4, -0.491) },
 		Pull1_2 = { parent = "Pull1_1", pivot = V(-3.743, 6.221, -1.395) },
-		Pull1_3 = { parent = "Pull1_2", pivot = V(-5.172, 5.334, -2.281) },
+		Pull1_3 = { parent = "Pull1_2", pivot = V(-5.172, 5.334, -2.281), tip = V(-6.712, 4.655, -3.236) },
 		Pull2_1 = { parent = "Chest", pivot = V(2.238, 7.107, -0.445) },
 		Pull2_2 = { parent = "Pull2_1", pivot = V(3.771, 6.041, -1.212) },
-		Pull2_3 = { parent = "Pull2_2", pivot = V(5.273, 5.26, -1.963) },
+		Pull2_3 = { parent = "Pull2_2", pivot = V(5.273, 5.26, -1.963), tip = V(6.894, 4.686, -2.773) },
 		Pull6_1 = { parent = "Chest", pivot = V(1.569, 8.142, 0.46) },
 		Pull6_2 = { parent = "Pull6_1", pivot = V(3.123, 8.177, -0.658) },
-		Pull6_3 = { parent = "Pull6_2", pivot = V(4.646, 8.482, -1.755) },
+		Pull6_3 = { parent = "Pull6_2", pivot = V(4.646, 8.482, -1.755), tip = V(6.286, 9.086, -2.936) },
 		SkirtF = { parent = "Hips", pivot = V(0, 4.81, -0.925) },
 		SkirtB = { parent = "Hips", pivot = V(0, 4.81, 0.925) },
 		SkirtR = { parent = "Hips", pivot = V(-1.665, 4.81, 0) },
@@ -220,22 +220,22 @@ local AmariaRig: { [string]: { [string]: { parent: string?, pivot: Vector3 } } }
 		DarkArmL = { parent = "ArmL", pivot = V(3.111, 10.965, 0) },
 		Pull1_1 = { parent = "Chest", pivot = V(-3.31, 10.101, -0.776) },
 		Pull1_2 = { parent = "Pull1_1", pivot = V(-5.78, 8.094, -2.308) },
-		Pull1_3 = { parent = "Pull1_2", pivot = V(-8.247, 6.565, -3.837) },
+		Pull1_3 = { parent = "Pull1_2", pivot = V(-8.247, 6.565, -3.837), tip = V(-10.901, 5.394, -5.482) },
 		Pull2_1 = { parent = "Chest", pivot = V(3.259, 9.706, -0.701) },
 		Pull2_2 = { parent = "Pull2_1", pivot = V(5.854, 7.892, -1.998) },
-		Pull2_3 = { parent = "Pull2_2", pivot = V(8.445, 6.545, -3.294) },
+		Pull2_3 = { parent = "Pull2_2", pivot = V(8.445, 6.545, -3.294), tip = V(11.239, 5.556, -4.691) },
 		Pull3_1 = { parent = "Chest", pivot = V(-2.783, 9.477, 1.263) },
 		Pull3_2 = { parent = "Pull3_1", pivot = V(-5.22, 7.806, 2.774) },
-		Pull3_3 = { parent = "Pull3_2", pivot = V(-7.653, 6.59, 4.282) },
+		Pull3_3 = { parent = "Pull3_2", pivot = V(-7.653, 6.59, 4.282), tip = V(-10.281, 5.729, 5.912) },
 		Pull4_1 = { parent = "Chest", pivot = V(2.605, 8.77, 1.244) },
 		Pull4_2 = { parent = "Pull4_1", pivot = V(4.952, 7.342, 2.887) },
-		Pull4_3 = { parent = "Pull4_2", pivot = V(7.296, 6.358, 4.528) },
+		Pull4_3 = { parent = "Pull4_2", pivot = V(7.296, 6.358, 4.528), tip = V(9.833, 5.734, 6.304) },
 		Pull5_1 = { parent = "Chest", pivot = V(-2.859, 6.199, 0.917) },
 		Pull5_2 = { parent = "Pull5_1", pivot = V(-5.414, 5.638, 1.99) },
-		Pull5_3 = { parent = "Pull5_2", pivot = V(-7.964, 5.485, 3.061) },
+		Pull5_3 = { parent = "Pull5_2", pivot = V(-7.964, 5.485, 3.061), tip = V(-10.745, 5.726, 4.229) },
 		Pull6_1 = { parent = "Chest", pivot = V(2.334, 11.257, 0.511) },
 		Pull6_2 = { parent = "Pull6_1", pivot = V(4.966, 11.309, -1.384) },
-		Pull6_3 = { parent = "Pull6_2", pivot = V(7.594, 11.834, -3.276) },
+		Pull6_3 = { parent = "Pull6_2", pivot = V(7.594, 11.834, -3.276), tip = V(10.421, 12.875, -5.312) },
 		SkirtF = { parent = "Hips", pivot = V(0, 6.63, -1.275) },
 		SkirtB = { parent = "Hips", pivot = V(0, 6.63, 1.275) },
 		SkirtR = { parent = "Hips", pivot = V(-2.295, 6.63, 0) },

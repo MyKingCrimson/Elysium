@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""python3 run.py LUAU [fight | parry | rest | crowd | look]   Runs Amaria's corrupted people on the creature base offline (test.luau), with the installer's patches in place."""
+"""python3 run.py LUAU [fight | parry | strands | rest | crowd | look]   Runs Amaria's corrupted people on the creature base offline (test.luau), with the installer's patches in place."""
 import importlib.util, pathlib, subprocess, sys, tempfile
 here = pathlib.Path(__file__).resolve().parent; root = here.parent.parent; lab = here.parent / "animlab"
 spec = importlib.util.spec_from_file_location("patches", root / "amaria/patches.py"); P = importlib.util.module_from_spec(spec); spec.loader.exec_module(P)
@@ -20,7 +20,7 @@ test = test.replace(old, """	if string.sub(id, 1, 6) == "Amaria" then return AMA
 test = test.replace('require({ __mod = "CombatServer" })\n', 'CACHE.AmariaMist = { start = function(at) table.insert(RINGS, { mist = at }) return {} end, stop = function() table.insert(RINGS, { over = true }) end }\nrequire({ __mod = "CombatServer" })\n', 1)
 cut = test.index("PARTS[ARGS[1]]()")
 s += (lab / "engine.luau").read_text() + test[:cut] + "\n" + (here / "test.luau").read_text() + test[cut:]
-PARTS = sys.argv[2:] or ["fight", "parry", "rest", "crowd"]
+PARTS = sys.argv[2:] or ["fight", "parry", "strands", "rest", "crowd"]
 with tempfile.TemporaryDirectory() as d:
     f = pathlib.Path(d) / "amaria.luau"; f.write_text(s)
     runs = [subprocess.Popen([sys.executable, str(lab / "run.py"), sys.argv[1], str(root), str(f), "amaria_" + part]) for part in PARTS]

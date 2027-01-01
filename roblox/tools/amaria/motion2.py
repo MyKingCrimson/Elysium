@@ -130,10 +130,11 @@ def h_fall(t):
 SR=rig('Seen_4_m1'); HS={n:h for n,_,h,_ in SR}; TS_={n:t for n,_,_,t in SR}; SC=2.55
 SI,SW,SE,SF=7.,2.3,4.0,7.0; SSTANCE=.60; SSTEP=3.6; SSPEED=SSTEP/(SSTANCE*SW)
 PLEN={i:sum(np.linalg.norm(TS_[f'Pull{i}_{j}']-HS[f'Pull{i}_{j}']) for j in(1,2,3)) for i in range(1,7)}
-OUT={1:(10.6,-5.9,4.4),2:(-9.9,-6.3,5.2),3:(9.6,6.9,4.6),4:(-9.9,5.0,4.8),5:(9.6,5.6,4.4),6:(-9.2,-7.0,12.6)}      # where the looks come from while it stands
+OUT={1:(10.6,-5.9,4.4),2:(-9.9,-6.3,5.2),3:(8.8,7.9,4.9),4:(-9.9,5.0,4.8),5:(11.2,1.2,3.0),6:(-9.2,-7.0,12.6)}      # where the looks come from while it stands
+TUCK={5:np.array((-1.75,-.45,-.3))}     # the lowest one's cloth begins deeper in the skirt, so that no corner of it stands out when it hangs
 def strand(F,i,to,bow=(0,0,-1.),least=0.):
     """three stretches from its root to a place, bent evenly to the side bow"""
-    n=[f'Pull{i}_{j}' for j in(1,2,3)]; Pc,Rc=F['Chest']; p=Pc+Rc@(HS[n[0]]-HS['Chest']); d=np.array(to,float)-p; L=np.linalg.norm(d); d=d/L; l=PLEN[i]; L=max(L,least*l); F.setdefault('_over',{})[n[0]]=round(float(L-l),2); b=math.acos(min(1,max(-.3,(3*min(L,l*.998)/l-1)/2))); q=np.array(bow,float); q=q-d*(q@d); q=unit(q) if np.linalg.norm(q)>1e-3 else unit(np.cross(d,(0,1,.1))); Rp=Rc
+    n=[f'Pull{i}_{j}' for j in(1,2,3)]; Pc,Rc=F['Chest']; p=Pc+Rc@(HS[n[0]]-HS['Chest']+TUCK.get(i,0)); d=np.array(to,float)-p; L=np.linalg.norm(d); d=d/L; l=PLEN[i]; L=max(L,least*l); F.setdefault('_over',{})[n[0]]=round(float(L-l),2); b=math.acos(min(1,max(-.3,(3*min(L,l*.998)/l-1)/2))); q=np.array(bow,float); q=q-d*(q@d); q=unit(q) if np.linalg.norm(q)>1e-3 else unit(np.cross(d,(0,1,.1))); Rp=Rc
     for k,m in enumerate(n): a=(1-k)*b; u=d*math.cos(a)+q*math.sin(a); r0=unit(TS_[m]-HS[m]); Q=turn(Rp@r0,u)@Rp; F[m]=(p,Q); p=p+Q@(TS_[m]-HS[m]); Rp=Q
     return F
 def E3(*l):
@@ -155,25 +156,46 @@ def s_idle(t):
     return seen(root=(.38*math.sin(w+.3),0,-.05-.05*math.sin(2*w)),skirt=(1,1,1+1.5*x,1-1.5*x),look=14*math.sin(w-.8)+6,ends=E,**sbase(.95,x))
 def s_walk(t):
     """it does not walk: the two looks ahead tighten in turn and drag it after them, the ones behind hold it back"""
-    ph=(t/SW)%1; w=2*math.pi*ph; m=w-math.pi*SSTANCE; c=math.cos(m); E={}
-    for i,k,p in((1,1,ph),(2,-1,(ph+.5)%1)):
-        x,y0,z=7.6*k,-6.7,3.1
-        if p<SSTANCE: E[i]=np.array((x,y0-SSTEP/2+SSTEP*p/SSTANCE,z))
-        else: u=(p-SSTANCE)/(1-SSTANCE); E[i]=np.array((x+1.0*k*math.sin(math.pi*u),y0+SSTEP/2-SSTEP*ease(u),z+2.0*math.sin(math.pi*u)))
-    for i,k,x,y,z in((3,1,7.4,7.6,3.4),(4,-1,-7.0,7.8,3.2),(5,1,6.2,8.6,2.6)): E[i]=np.array((x+.5*math.sin(w-1-i),y+.7*math.sin(2*w-1.5+i),z+.6*math.sin(2*w-i)))
-    E[6]=np.array((-8.6+1.2*math.sin(w-.7),-8.4+.9*math.sin(2*w),13.6+.9*math.sin(w-1.6)))
+    ph=(t/SW)%1; w=2*math.pi*ph; m=w-math.pi*SSTANCE; c=math.cos(m)
     j=math.sin(2*m-.5)     # the jerk of each pull
-    return seen(root=(.55*c,.22*j,-.12+.08*math.cos(2*m)),hips=E3(('X',6+1.5*j),('Y',2.2*c),('Z',5*c)),chest=E3(('X',15+4*j),('Y',5*math.cos(m-.3)),('Z',9*math.cos(m-.3))),neck=E3(('X',-7-4*math.sin(2*m-1.2)),('Y',-5*math.cos(m-.7))),head=E3(('X',6-5*math.sin(2*m-1.6)),('Y',-6*math.cos(m-1.)),('Z',-8*math.cos(m-1.))),armR=E3(('Y',-16-6*c),('X',-14*c+8)),foreR=E3(('X',-20-8*c)),armL=E3(('Y',16-6*c),('X',14*c+8)),foreL=E3(('X',-20+8*c)),skirt=(-1+2*j,11+4*math.sin(2*m-1.4),3-3*math.cos(m-.8),3+3*math.cos(m-.8)),look=10*math.cos(m-.5),ends=E,least=.90)
+    F=seen(root=(.55*c,.22*j,-.12+.08*math.cos(2*m)),hips=E3(('X',6+1.5*j),('Y',2.2*c),('Z',5*c)),chest=E3(('X',15+4*j),('Y',5*math.cos(m-.3)),('Z',9*math.cos(m-.3))),neck=E3(('X',-7-4*math.sin(2*m-1.2)),('Y',-5*math.cos(m-.7))),head=E3(('X',6-5*math.sin(2*m-1.6)),('Y',-6*math.cos(m-1.)),('Z',-8*math.cos(m-1.))),armR=E3(('Y',-16-6*c),('X',-14*c+8)),foreR=E3(('X',-20-8*c)),armL=E3(('Y',16-6*c),('X',14*c+8)),foreL=E3(('X',-20+8*c)),skirt=(-1+2*j,11+4*math.sin(2*m-1.4),3-3*math.cos(m-.8),3+3*math.cos(m-.8)),look=10*math.cos(m-.5),ends=s_steps(ph)[0])
+    U=[]     # the farther out on a strand, the later it comes: the root goes with the step, the tip trails after it
+    for lag in(0,.045,.10): E,bw=s_steps((ph-lag)%1); G=dict(F); [strand(G,i,E[i],bw[i]) for i in E]; U.append(G)
+    for i in range(1,7): along(F,i,[U[q][f'Pull{i}_{q+1}'][1]@unit(TS_[f'Pull{i}_{q+1}']-HS[f'Pull{i}_{q+1}']) for q in range(3)])
+    return F
+def along(F,i,us):
+    """three stretches from its root, each the way it is told"""
+    P,Rp=F['Chest']; p=P+Rp@(HS[f'Pull{i}_1']-HS['Chest']+TUCK.get(i,0))
+    for j,u in enumerate(us):
+        if j: d=math.acos(max(-1,min(1,float(us[j-1]@u)))); w=math.radians(36); us[j]=u=u if d<w else unit(us[j-1]*math.sin(d-w)+u*math.sin(w))     # never a sharp knee
+        m=f'Pull{i}_{j+1}'; Q=turn(Rp@unit(TS_[m]-HS[m]),u)@Rp; F[m]=(p,Q); p=p+Q@(TS_[m]-HS[m]); Rp=Q
+def s_steps(ph):
+    """where each strand reaches, and the side it hangs to: the two ahead taut while they pull, loose while they reach for the next step"""
+    w=2*math.pi*ph; E={}; bw={}
+    for i,k,p in((1,1,ph),(2,-1,(ph+.5)%1)):
+        x,y0,z=7.4*k,-6.5,3.1
+        if p<SSTANCE: s=math.sin(math.pi*p/SSTANCE); E[i]=np.array((x+.5*k*(1-s),y0-SSTEP/2+SSTEP*p/SSTANCE,z+.3*(1-s)))
+        else: u=(p-SSTANCE)/(1-SSTANCE); s=math.sin(math.pi*u); E[i]=np.array((x+.5*k-.5*k*s,y0+SSTEP/2-SSTEP*ease(u),z+.3+1.7*s))
+        bw[i]=np.array((.5*k,.5,-1.))
+    for i,k,x,y,z in((3,1,6.9,7.4,3.2),(4,-1,-6.6,7.4,3.0),(5,1,8.6,4.4,2.4)): E[i]=np.array((x+.8*math.sin(w-1-i),y+.9*math.sin(2*w-1.5+i),z+.9*math.sin(2*w-i))); bw[i]=np.array((.35*k,.3*math.sin(w-i),-1.))
+    E[6]=np.array((-9.4+.8*math.sin(w-.7),-1.6+1.3*math.sin(w+.4),7.6+1.0*math.sin(2*w-1.6))); bw[6]=np.array((-.3,.3,1.))     # the upper one goes off to the side, never up beside the head nor across the face
+    return E,bw
 SWARN,SHIT,SLET=1.00,1.18,2.30; SON=(1.08,1.24)
 AIM={1:(-.9,-13.4,2.8),2:(1.0,-13.0,3.3),3:(-1.9,-9.6,2.6),4:(1.9,-9.0,3.2),5:(-.7,-6.5,2.5),6:(.3,-14.0,3.9)}   # they cross in front of it, so that nobody can stand between them
+PREY=10.7; BOXED=False     # how far ahead whoever it strikes stands; BOXED: the lines of the invisible hitbox, which fill what the tips stand round
+RING={1:(38,2.9),2:(-38,3.4),3:(68,2.5),4:(-68,3.1),5:(14,1.9),6:(-12,4.3)}; NEAR={1:(74,3.6),2:(-74,3.9),3:(96,2.2),4:(-96,2.7),5:(84,1.2),6:(-84,4.9)}
+def s_goal(i,c=None):
+    """a tip never goes into anybody: it stops a little before them, each on its own side; whoever stands close has them come round from left and right. The same rule works in the game on where they really stand: AmariaPoses"""
+    c=np.array((0,-PREY)) if c is None else np.array(c,float); far=min(1,max(0,(np.linalg.norm(c)-5.5)/4.5)); (a,z),(a1,z1)=NEAR[i],RING[i]; a=math.radians(a+(a1-a)*far); z=z+(z1-z)*far; r=1.6+.9*abs(math.sin(a)); d=-c/np.linalg.norm(c); k=1 if i in(1,3,5) else -1; s=np.array((d[1],-d[0]))     # s: to the side of +x when it stands ahead
+    q=c+(d*math.cos(a)+s*math.sin(a))*r; return np.array((q[0],q[1],z)),np.array((k*1.,0,.35))
 def s_attack(t):
     """the strands are drawn far back and the bowed head comes up: for the first time it looks at you; then every look lands on the same place"""
     b=num(t,[(0,0),(.70,1),(.90,1.05),(SWARN,1.)]) if t<SWARN else num(t,[(SWARN,1.),(SHIT-.02,0),(9,0)]); f=num(t,[(SWARN,0),(SHIT,.85),(SHIT+.18,1.12),(SHIT+.5,1),(SLET,1),(SE-.35,0)]); lt=num(t,[(SWARN+.05,0),(SHIT+.05,.8),(SHIT+.28,1.12),(SHIT+.65,1),(SLET,1),(SE,0)]); g=.95*(1-max(0,min(1,max(b,f)))); tug=.35*math.sin(t*7)*(SHIT+.5<t<SLET)*math.sin(math.pi*(t-SHIT-.5)/(SLET-SHIT-.5)); B=sbase(g); E={}; bw={}
     root=np.array((0,.9*b-2.5*f+.3*tug,-.05-.8*f)); add=lambda k,R: B.__setitem__(k,B[k]@R)
     add('hips',rx(-6*b+14*f)); add('chest',rx(-13*b+33*lt+1.5*tug)); add('neck',rx(6*b-6*lt)); add('head',rx(3*b-14*lt)); add('armR',rx(18*b-52*lt)@ry(-14*b-6*f)); add('armL',rx(18*b-46*lt)@ry(14*b+6*f)); add('foreR',rx(-16*b-12*lt)); add('foreL',rx(-16*b-14*lt))
     for i in range(1,7):
-        k=1 if i in(1,3,5) else -1; o=.012*(i%3); back=np.array({1:(9.6,4.6,9.5),2:(-9.6,4.2,8.8),3:(6.6,9.0,7.0),4:(-6.6,8.8,6.4),5:(8.4,7.2,3.6),6:(-7.4,5.4,15.0)}[i],float); r0=HS[f'Pull{i}_1']; back=r0+unit(back+np.array((0,0,{1:3.5,2:1.0,3:2.5,4:-1.,5:0,6:0}[i]))-r0)*PLEN[i]*.95+np.array((0,1.2,-.3)); a=np.array(AIM[i],float); side=np.array((k*(8.6 if i in(1,2,6) else 8.2),-4.2,(back[2]+a[2])/2)); idle_=np.array(s_idle_end(i)); rel=np.array((k*7.0,-7.5,3.4))
-        E[i]=smooth(t,[(0,idle_),(.35+o*3,(idle_+back)*.5+np.array((k*1.2,0,1.))),(.80+o,back),(SWARN+o,back),(SWARN+.09+o*.5,side),(SHIT,a),(SLET+o*5,a),(SLET+.65+o*5,rel),(SE,idle_)]); ac=min(1,max(0,b,f)); bw[i]=np.array((k*.45*ac,.4*math.sin(math.pi*min(1,max(0,(t-SWARN)/(SHIT-SWARN)))),-1.+.15*ac))
+        k=1 if i in(1,3,5) else -1; o=.012*(i%3); back=np.array({1:(9.6,4.6,9.5),2:(-9.6,4.2,8.8),3:(6.6,9.0,7.0),4:(-6.6,8.8,6.4),5:(8.4,7.2,3.6),6:(-7.4,5.4,15.0)}[i],float); r0=HS[f'Pull{i}_1']; back=r0+unit(back+np.array((0,0,{1:3.5,2:1.0,3:2.5,4:-1.,5:0,6:0}[i]))-r0)*PLEN[i]*.95+np.array((0,1.2,-.3)); a,out=(np.array(AIM[i],float),None) if BOXED else s_goal(i); side=np.array((k*(8.6 if i in(1,2,6) else 8.2),-4.2,(back[2]+a[2])/2)); idle_=np.array(s_idle_end(i)); rel=np.array((k*7.0,-7.5,3.4))
+        E[i]=smooth(t,[(0,idle_),(.35+o*3,(idle_+back)*.5+np.array((k*1.2,0,1.))),(.80+o,back),(SWARN+o,back),(SWARN+.09+o*.5,side),(SHIT,a),(SLET+o*5,a),(SLET+.65+o*5,rel),(SE,idle_)]); ac=min(1,max(0,b,f)); bw[i]=np.array((k*.45*ac,.4*math.sin(math.pi*min(1,max(0,(t-SWARN)/(SHIT-SWARN)))),-1.+.15*ac)); h=float(num(t,[(SWARN+.04,0),(SHIT-.03,1),(SLET,1),(SLET+.6,0)])); h=min(1,max(0,h)); bw[i]=bw[i] if BOXED else bw[i]*(1-h)+out*h
     return seen(root=root,skirt=(-3*b+4*f,4*b+9*lt,1,1),look=(6+14*math.sin(-.8))*(1-max(b,f if f>0 else 0)),ends=E,bows={i:q for i,q in bw.items()},**B)
 def s_idle_end(i): w=0.; u=max(0,math.sin(w-i*1.05))**2; p=np.array(OUT[i]); c=np.array((0,0,p[2])); return p+(p-c)/np.linalg.norm(p-c)*(.45*u-.9*(1-u))+np.array((.5*math.sin(w+i),0,.45*math.sin(2*w+i*1.7)))
 SLACK={6:.30,1:.75,4:1.20,3:1.60,5:1.95,2:2.40}; SGONE=(4.7,6.7)     # one look after the other turns away; the strands thin out first, then what is left of it

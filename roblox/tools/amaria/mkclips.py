@@ -52,14 +52,14 @@ for (K, s), clips in M.CLIPS.items():
     free = n - 12; reach += f"\t{who} = {{ thick = {num(thick)}, Strike = {{ hit = {{ {lo}, {hi} }}, free = {free}, frames = {n}, near = {{ [0] = {{\n" + "".join("\t\t{ " + ", ".join("{ " + ", ".join(num(x, 1) for p in l for x in p) + " }" for l in o) + (" " if o else "") + "},\n" for o in lines) + "\t} } } },\n"
     (SH / f"AmariaText{who}.lua").write_text(f"-- The movements of {who}, packed for CreatureClips. Made by tools/amaria/mkclips.py; do not edit. AmariaClips opens it.\nreturn {{\n" + "".join("\t%s = { %s },\n" % (i, ", ".join(f'"{t[k:k + 60000]}"' for k in range(0, len(t), 60000))) for i, t in texts.items()) + "}\n")
     print(f"{who:8}{sum(map(len, texts.values())) // 1024:4} KB of text, strikes {lo} to {hi} of {n}, {num(thick)} thick")
-    rigs += f"\t{who} = {{\n" + "".join(f"\t\t{n} = {{ " + (f'parent = "{p}", ' if p else "") + f"pivot = {vec(h)} }},\n" for n, p, h in B) + "\t},\n"
+    rigs += f"\t{who} = {{\n" + "".join(f"\t\t{n} = {{ " + (f'parent = "{p}", ' if p else "") + f"pivot = {vec(h)}" + (f", tip = {vec(C @ M.TAIL[f'{K}_{s}'][n])}" if n.startswith("Pull") and n.endswith("_3") else "") + " },\n" for n, p, h in B) + "\t},\n"
     fd = M.fades(K, s); info += f"\t{who} = {{\n\t\tnames = {{ " + ", ".join(f'"{n}"' for n in NM) + " },\n\t\tframes = { " + ", ".join(f"{k} = {v}" for k, v in frames.items()) + f" }}, walk = {num(M.SPEED[K, s])},\n\t\tfades = {{ " + ", ".join(f'{k or "Body"} = {{ {num(v[0])}, {num(v[1])} }}' for k, v in fd.items()) + " },\n\t},\n"
 (SH / "AmariaRig.lua").write_text(f"""--!strict
--- Purpose: the skeletons of Amaria's corrupted people, by kind and stage: parent and pivot of every bone, studs from the spot on the ground under them, forward -Z.
+-- Purpose: the skeletons of Amaria's corrupted people, by kind and stage: parent and pivot of every bone (tip: where a strand ends), studs from the spot on the ground under them, forward -Z.
 -- Dependencies: none. Made by tools/amaria/mkclips.py; do not edit.
--- Public: AmariaRig[kind and stage][bone] = {{ parent, pivot }}.
+-- Public: AmariaRig[kind and stage][bone] = {{ parent, pivot, tip? }}.
 local V = Vector3.new
-local AmariaRig: {{ [string]: {{ [string]: {{ parent: string?, pivot: Vector3 }} }} }} = {{
+local AmariaRig: {{ [string]: {{ [string]: {{ parent: string?, pivot: Vector3, tip: Vector3? }} }} }} = {{
 {rigs}}}
 
 return AmariaRig

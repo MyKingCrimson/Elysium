@@ -127,6 +127,57 @@ function PARTS.amaria_parry()
 	end
 end
 
+-- "To be seen": wherever they stand, no strand goes into whoever it strikes, every tip stops close before them, and nothing jumps
+function PARTS.amaria_strands()
+	local STRANDS = require({ __mod = "AmariaStrands" })
+	for _, who in { "Seen2", "Seen3", "Seen4" } do
+		local rig, clips, strands, info = ARIG[who], ACLIPS.of(who), STRANDS.new(who), AMA.Strands[who]
+		local reach = DATA.Kinds["Amaria" .. who].attacks.Strike.reach
+		for _, step in { 0, 1 } do -- who stands still, and who walks across in front of it, which may bring them nearer to a strand than it would come by itself
+			local least, tips, jump = { 99 }, { 99, 0 }, { 0 }
+			for d = math.max(reach[1], 3.6), reach[2], 0.4 do
+				for side = -2, 2 do
+					local own, last = {}, nil
+					local prey = { FindFirstChild = function(self) return self.root end, root = {} }
+					for f = 0, clips.frames.Strike do
+						local pose, s, x = {}, f / 60, side + step * math.max(0, f / 60 - info.at[2]) * 6
+						clips.book:sample("Strike", f, pose)
+						prey.root.Position = Vector3.new(x, 3, -d)
+						strands:aim(own, pose, CFrame.new(), prey, s, 1 / 60)
+						local now = {}
+						for i = 1, 6 do
+							local at = nil
+							for k = 1, 3 do
+								local name = `Pull{i}_{k}`
+								if not rig[name] then break end
+								local cf = CFrame.identity
+								local up, chain = name, {}
+								while up do table.insert(chain, 1, up) up = rig[up].parent end
+								for n, b in chain do cf = cf * CFrame.new(rig[b].pivot - (if n > 1 then rig[chain[n - 1]].pivot else Vector3.zero)) * (pose[b] or CFrame.identity) end
+								local from, to = cf.Position, (cf * CFrame.new((if k < 3 then rig[`Pull{i}_{k + 1}`].pivot else rig[name].tip) - rig[name].pivot)).Position
+								if s >= info.at[2] and s <= info.at[3] and step == 0 or s >= info.at[2] + 0.15 and s <= info.at[3] and math.abs(x) < 4 then
+									for n = (if k > 1 then 0 elseif who == "Seen2" then 11 else 7), 10 do -- its own shoulder is where its body is
+										local u = n / 10
+										local p = from:Lerp(to, u)
+										local gap = if p.Y > 5.6 then 9 else Vector3.new(p.X - x, 0, p.Z + d).Magnitude
+										if gap < least[1] then least = { gap, name, d, side, s } end
+										if k == 3 and u == 1 then tips = { math.min(tips[1], gap), math.max(tips[2], gap) } end
+									end
+								end
+								now[name] = to
+								if last and (to - last[name]).Magnitude > jump[1] then jump = { (to - last[name]).Magnitude, name, d, s } end
+							end
+						end
+						last = now
+					end
+				end
+			end
+			print(who, if step == 0 then "stands still:" else "walks off:", "nearest", table.concat(least, " "), "| tips from", string.format("%.2f to %.2f", tips[1], tips[2]), "| fastest in a picture", table.concat(jump, " "))
+			assert(least[1] > (if step == 0 then 1.3 else 0.8), who .. " goes into somebody")
+		end
+	end
+end
+
 -- Twelve at once: what a picture costs, and that nothing is left over
 function PARTS.amaria_crowd()
 	for _, set in { { "AmariaKnown4", "AmariaSeen4", "AmariaBack4", "AmariaHeld4" }, { "AmariaKnown1", "AmariaSeen2", "AmariaBack3", "AmariaHeld2" } } do

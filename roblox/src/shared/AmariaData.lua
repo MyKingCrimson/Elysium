@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: the rows of Amaria's corrupted people for CreatureData.Kinds: four wishes, each in four stages, from somebody still human to what she made of them.
 -- Dependencies: none.
--- Public: Kinds[kind], Order, Who[kind] = the name in AmariaRig, AmariaClips and AmariaReach, Hidden, Mist.
+-- Public: Kinds[kind], Order, Who[kind] = the name in AmariaRig, AmariaClips and AmariaReach, Hidden, Strands, Ring, Near, Mist, Two.
 --
 -- To be known (coats within coats), to be seen (pulled at by every look), to have her back (carries whom they lost), to be held (does not let go).
 -- Every one strikes one blow with a long warning, and stays in it for a moment: that is the players' chance.
@@ -118,6 +118,15 @@ AmariaData.Hidden = {
 	Known3 = { B = { Strike = { 0.95, 2.86 } } },
 	Known4 = { B = { Strike = { 1.02, 3.12 } }, C = { Strike = { 1.02, 3.12 } }, Child = { Strike = { 0.64, 3.24 } } },
 } :: { [string]: { [string]: { [string]: { number } } } }
+
+-- "To be seen": its blow never goes into anybody. Every strand stops a little before whoever it strikes, on its own side; whoever stands close has them come round from left and right (AmariaStrands).
+-- The server's hitbox (AmariaReach) fills the place they stand round. At: seconds into the clip between which they turn to that place, and let go of it; far: studs to the farthest they follow.
+AmariaData.Strands = {
+	Seen2 = { at = { 0.97, 1.09, 2.16, 2.7 }, far = 7.5 }, Seen3 = { at = { 0.96, 1.06, 2.12, 2.65 }, far = 10 }, Seen4 = { at = { 1.04, 1.15, 2.3, 2.9 }, far = 14 },
+} :: { [string]: { at: { number }, far: number } }
+-- Degrees round whoever it is, from the side it stands on (above 0: its left), and studs over the ground. Near: when they stand close, Ring: from a distance on.
+AmariaData.Ring = { { 38, 2.9 }, { -38, 3.4 }, { 68, 2.5 }, { -68, 3.1 }, { 14, 1.9 }, { -12, 4.3 } }
+AmariaData.Near = { { 74, 3.6 }, { -74, 3.9 }, { 96, 2.2 }, { -96, 2.7 }, { 84, 1.2 }, { -84, 4.9 } }
 
 -- The pale mist those who hold each other go into: seconds into the clip Die, studs wide and high. Two: when the first two stand there again, and for how long they come.
 AmariaData.Mist = {

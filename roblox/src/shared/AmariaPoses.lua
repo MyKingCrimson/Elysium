@@ -1,12 +1,13 @@
 --!strict
 -- Purpose: how Amaria's corrupted people look at a moment on this client: they stand, go as fast as they really go, get up from their rest, strike, are struck, and go part by part.
--- Dependencies: AmariaData, AmariaRig, AmariaClips, AmariaMist, CreatureClips. CreaturePoses.Amaria<Wish><Stage> are made here.
+-- Dependencies: AmariaData, AmariaRig, AmariaClips, AmariaMist, AmariaStrands, CreatureClips. CreaturePoses.Amaria<Wish><Stage> are made here.
 -- Public: of(kind) -> { Parts, new, update, show, drop } as CreaturePoses describes them.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local DATA = require(ReplicatedStorage:WaitForChild("AmariaData")) :: any
 local RIG = require(ReplicatedStorage:WaitForChild("AmariaRig")) :: any
 local BOOKS = require(ReplicatedStorage:WaitForChild("AmariaClips")) :: any
 local MIST = require(ReplicatedStorage:WaitForChild("AmariaMist")) :: any
+local STRANDS = require(ReplicatedStorage:WaitForChild("AmariaStrands")) :: any
 local CLIPS = require(ReplicatedStorage:WaitForChild("CreatureClips")) :: any
 
 local CFG = {
@@ -29,6 +30,7 @@ local AmariaPoses = {}
 function AmariaPoses.of(kind: string): any
 	local who = DATA.Who[kind]
 	local hidden, mist = DATA.Hidden[who], DATA.Mist[who]
+	local strands = DATA.Strands[who] and STRANDS.new(who)
 	local Looks = { Parts = RIG[who] }
 
 	function Looks.new(seed: number): any
@@ -99,6 +101,7 @@ function AmariaPoses.of(kind: string): any
 			state.clip, state.at = clip, key
 		end
 		clips.book:sample(clip, at, pose)
+		if strands then strands:aim(own, pose, place, body.prey, if clip == "Strike" then at / FPS else nil, dt) end
 		CLIPS.apply(state.mix, pose, dt)
 		own.seconds = at / FPS
 		return pose, place

@@ -5,7 +5,7 @@ _s = importlib.util.spec_from_file_location('kobold_patches', pathlib.Path(__fil
 NAME = 'Amaria'
 OUT = 'install_amaria.lua'
 WHO = [w + str(s) for w in ('Known', 'Seen', 'Back', 'Held') for s in (1, 2, 3, 4)]
-SHARED = ['CreatureClips', 'AmariaData', 'AmariaRig', 'AmariaClips'] + ['AmariaText' + w for w in WHO] + ['AmariaMist', 'AmariaPoses']
+SHARED = ['CreatureClips', 'AmariaData', 'AmariaRig', 'AmariaClips'] + ['AmariaText' + w for w in WHO] + ['AmariaMist', 'AmariaStrands', 'AmariaPoses']
 NEW = [('ReplicatedStorage.' + n, 'ModuleScript', 'roblox/src/shared/%s.lua' % n) for n in SHARED] + [('ServerScriptService.AmariaReach', 'ModuleScript', 'roblox/src/server/AmariaReach.lua')]
 DATA = [
 (r'''

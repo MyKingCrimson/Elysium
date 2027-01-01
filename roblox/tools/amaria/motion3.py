@@ -89,7 +89,7 @@ def strands(F,k,F4,r):
     for i in range(1,7):
         n=[f'Pull{i}_{j}' for j in(1,2,3)]
         if n[0] not in REST[k]: continue
-        l4=M.PLEN[i]; l=sum(np.linalg.norm(TAIL[k][m]-REST[k][m]) for m in n); q=l/l4; root4=F4[n[0]][0]; P,Rp=F['Chest']; p=P+Rp@(REST[k][n[0]]-REST[k]['Chest'])
+        l4=M.PLEN[i]; l=sum(np.linalg.norm(TAIL[k][m]-REST[k][m]) for m in n); q=l/l4; root4=F4[n[0]][0]; P,Rp=F['Chest']; p=P+Rp@(REST[k][n[0]]-REST[k]['Chest']+M.TUCK.get(i,0)*r)
         for m in n: Q=F4[m][1]; u=Q@unit(M.TS_[m]-M.HS[m]); r0=unit(TAIL[k][m]-REST[k][m]); Q2=B.turn(Rp@r0,u)@Rp; F[m]=(p,Q2); p=p+Q2@(TAIL[k][m]-REST[k][m]); Rp=Q2
 # --------------------------------------------------------------- SEEN 1: still a person; it takes hold of you with both hands so that you look at it
 S1E,S1=2.5,(.86,1.0,1.42); HITAT={2:1.12}
@@ -192,7 +192,7 @@ def strikes(K,s,t):
     """[(from, to, radius)] of what strikes at t, in studs; () when it does not"""
     k=f'{K}_{s}'; lo,hi=HITS[K,s]
     if not lo-1e-6<=t<=hi+1e-6: return []
-    F=frames(K,s,'Strike',t); f=PACE.get(s,1); e=lambda n: end(F,k,n)
+    M.BOXED=True; F=frames(K,s,'Strike',t); M.BOXED=False; f=PACE.get(s,1); e=lambda n: end(F,k,n)
     if K=='Known': r=RATIO.get((K,s),1); c,R=F['Chest']; return [(F['Fore'+q][0],e('Hand'+q),1.25*r) for q in 'RL']+[(c,c+R@np.array((0,0,3.6*r)),2.1*r)]
     if K=='Seen':
         A=[(F['Arm'+q][0],e('Hand'+q),.5) for q in 'RL'] if s<3 else []
