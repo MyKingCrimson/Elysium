@@ -41,6 +41,17 @@ table.insert(kishar, { id = "crest", group = "face", at = 40, side = 0, up = 620
 table.insert(kishar, { id = "claw", group = "claw", at = -900, side = -60, up = 960, down = 90, size = { 260, 180, 460 }, hp = 1200, open = "always", weak = { fire = 1.3 } })
 table.insert(kishar, { id = "heart", group = "heart", at = 520, side = 0, up = 560, down = 130, size = { 220, 160, 260 }, hp = 3600, open = "strike", after = "claw", needs = 1, heart = true })
 
+-- the same where her living body carries them (LeviathanLivingKishar): her place is then the middle of her shell, and she keeps her face to the ship
+local kisharAlive: { Zone } = {}
+for i, foot in { { 885, 1187 }, { 300, 1332 }, { -360, 1303 }, { -1030, 1042 } } do
+	for _, s in { 1, -1 } do
+		table.insert(kisharAlive, { id = "knee" .. i .. (s > 0 and "R" or "L"), group = "knee", at = -foot[1], side = foot[2] * s, up = 60, size = { 230, 260, 230 }, hp = 420, open = "always", weak = { ram = 1.5 } })
+	end
+end
+table.insert(kisharAlive, { id = "crest", group = "face", at = -820, side = 0, up = 640, down = 330, size = { 420, 260, 260 }, hp = 700, open = "always" })
+table.insert(kisharAlive, { id = "claw", group = "claw", at = -1290, side = -365, up = 1230, down = 130, size = { 420, 300, 560 }, hp = 1200, open = "always", weak = { fire = 1.3 } })
+table.insert(kisharAlive, { id = "heart", group = "heart", at = -800, side = 0, up = 480, down = 150, size = { 260, 200, 260 }, hp = 3600, open = "strike", after = "claw", needs = 1, heart = true }) -- behind the doors of her mouth
+
 local shaqum: { Zone } = {}
 pairsOf(shaqum, "leg", "leg", 7, 840, 50, 130, 40, { 70, 60, 40 }, 210) -- the bristled feet of the rings that stand in the ice
 pairsOf(shaqum, "sickle", "sickle", 1, -110, 0, 140, 760, { 90, 130, 300 }, 400, { ram = 1.5 }, 40)
@@ -75,6 +86,8 @@ Data.Order = { "Kishar", "Lotan", "Shaqum", "Nuru", "Labbu" }
 Data.Kinds = {
 	Kishar = {
 		id = "Kishar", name = "Kishar", title = "The Drowned Shore", region = "orchard", length = 4300, body = "island", girth = 1100, room = 760, speed = 85, turn = 0.14, depth = 900, ride = 0,
+		-- with the living body she walks the sea floor, in any direction, and always faces the ship. room = studs she keeps; speed, haste, spin as in LeviathanLivingKishar; land = where a blow comes down: ahead of her middle, and to her left; back, long = the shell to stand on
+		strides = { zones = kisharAlive, room = 1700, far = 2200, speed = 162, haste = 255, spin = 0.34, drift = 0.1, set = 1.45, reach = 360, back = -1000, long = 1700, land = { claw = { 1740, -36 }, stamp = { 1410, 510 } } },
 		question = "What will you take?", ask = { kind = "give" }, zones = kishar, gift = "reef", bone = "KisharHeartBone",
 		parts = { "ShoreShellPlating", "DrownedBell" },
 		attacks = {

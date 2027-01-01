@@ -34,6 +34,9 @@ local OLD = 190 -- the room the distances below were first drawn for: each grows
 local function burrows(self: any): any -- one who waits in holes and has the body for it
 	return Hitbox.Live[self.kind.id] and self.kind.holes or nil
 end
+local function strides(self: any): any -- one who walks on the sea floor and has the body for it
+	return Hitbox.Live[self.kind.id] and self.kind.strides or nil
+end
 local FOLLOW = { hush = false, mark = false, shadow = true, measure = true, hunt = true, slack = true }
 
 function Hunt.new(ctx: Ctx, kindId: string, ship: Ship, t: number, seed: number): Hunt
@@ -60,7 +63,7 @@ function Hunt.new(ctx: Ctx, kindId: string, ship: Ship, t: number, seed: number)
 	-- begun in her own waters: then its border is a way out too
 	self.home = ctx.realm ~= nil and ctx.realm(kindId, ship.x, ship.z) > 0
 	self.beyond, self.bowed = 0, 0
-	for _, z in (burrows(self) or kind).zones do
+	for _, z in (burrows(self) or strides(self) or kind).zones do
 		self.zone[z.id] = { def = z, hp = z.hp, broken = false }
 		table.insert(self.order, z.id)
 	end
@@ -114,9 +117,13 @@ end
 -- Also the F2 menu's way to jump to a stage.
 function Hunt.force(self: Hunt, stage: string)
 	local kind, ship, big = self.kind, self.seen, self.big
+	local under = self.stage ~= "measure" and self.stage ~= "hunt" and self.stage ~= "slack"
 	self.stage, self.since, self.left, self.blow, self.asked = stage, self.t, S[stage] or math.huge, nil, 0
 	if stage == "measure" and Hitbox.Live[kind.id] then
 		self.upAt = self.t + Config.Living.Up
+	end
+	if under and FOLLOW[stage] and stage ~= "shadow" and strides(self) then
+		self:arrive()
 	end
 	self.contact = nil
 	self.wantDepth, self.low = kind.depth, 0
@@ -162,6 +169,22 @@ function Hunt.place(self: Hunt, x: number, z: number)
 		self.x, self.z = x, z
 		self.depth = self.kind.depth
 	end
+end
+
+-- she comes up the slope at the distance she keeps, on the first side of the ship that is deep and nobody else's
+function Hunt.arrive(self: Hunt)
+	local ship, walk = self.seen, strides(self)
+	local from = math.atan2(self.z - ship.z, self.x - ship.x)
+	for turn = 0, 7 do
+		local a = from + turn * math.pi / 4
+		local x, z = ship.x + cos(a) * walk.room, ship.z + sin(a) * walk.room
+		if self.ctx.deepness(x, z) >= Shelf.Deep and not (self.ctx.sovereign and self.ctx.sovereign(x, z) > 0) then
+			self:place(x, z)
+			break
+		end
+	end
+	self.yaw, self.speed, self.upAt = math.atan2(-(ship.x - self.x), -(ship.z - self.z)), 0, self.t + Config.Living.Up
+	self.ctx.emit("moved", self)
 end
 
 local ANSWER = {}
@@ -244,6 +267,46 @@ local function wait(self: Hunt, ship: Ship, dt: number)
 	if not self.blow and not self.contact and (self.moveAt and self.t >= self.moveAt or self.t > self.upAt and away(self.x, self.z, ship.x, ship.z) > burrows(self).far) then
 		self:burrow()
 	end
+end
+
+-- one step over the sea floor towards a place, in any direction, while she turns to `yaw`; false where the water is not hers
+local function stride(self: Hunt, x: number, z: number, yaw: number, speed: number, spin: number, dt: number): boolean
+	local turn = (yaw - self.yaw + math.pi) % (2 * math.pi) - math.pi
+	self.yaw += clamp(turn, -spin * dt, spin * dt)
+	local gap = away(x, z, self.x, self.z)
+	self.speed = min(speed, gap / max(dt, 1e-3))
+	if gap < 1 then
+		return true
+	end
+	local k = self.speed * dt / gap
+	local nx, nz = self.x + (x - self.x) * k, self.z + (z - self.z) * k
+	local his = self.ctx.sovereign
+	if self.ctx.deepness(nx, nz) < Shelf.Deep and self.ctx.deepness(nx, nz) < self.ctx.deepness(self.x, self.z) or his and his(nx, nz) > 0 and his(nx, nz) > his(self.x, self.z) then
+		self.speed = 0
+		return false
+	end
+	self.x, self.z = nx, nz
+	return true
+end
+
+-- she goes round the ship at her distance with her face to it
+local function pace(self: Hunt, ship: Ship, dt: number)
+	local walk = strides(self)
+	self.way = self.way or 1
+	local a = math.atan2(self.z - ship.z, self.x - ship.x) + self.way * walk.drift
+	if not stride(self, ship.x + cos(a) * walk.room, ship.z + sin(a) * walk.room, math.atan2(-(ship.x - self.x), -(ship.z - self.z)), walk.speed, walk.spin, dt) then
+		self.way = -self.way
+	end
+end
+
+-- where she has to stand for a blow to come down on that place, and how she faces then (the same arithmetic as in LeviathanLivingKishar)
+local function stand(self: Hunt, id: string, x: number, z: number): (number, number, number)
+	local land = strides(self).land[id]
+	if not land then
+		return self.x, self.z, self.yaw
+	end
+	local yaw = math.atan2(-(x - self.x), -(z - self.z)) - math.atan2(land[2], land[1])
+	return x + sin(yaw) * land[1] + cos(yaw) * land[2], z + cos(yaw) * land[1] - sin(yaw) * land[2], yaw
 end
 
 local function swim(self: Hunt, tx: number, tz: number, speed: number, dt: number)
@@ -384,8 +447,8 @@ local function choose(self: Hunt, ship: Ship): any
 	local d = away(self.x, self.z, ship.x, ship.z)
 	local fit, only = {}, nil
 	for _, a in self.kind.attacks do
-		local under = self.t < self.upAt and (burrows(self) or (Hitbox.Own :: any)[self.kind.id] and (Hitbox.Own :: any)[self.kind.id][a.id]) -- her own body can't strike before she is up again
-		if d >= a.near and d <= a.far and strength(self, a.group) > 0 and not under then
+		local under = self.t < self.upAt and (burrows(self) or strides(self) or (Hitbox.Own :: any)[self.kind.id] and (Hitbox.Own :: any)[self.kind.id][a.id]) -- her own body can't strike before she is up again
+		if d >= a.near and d <= (strides(self) and strides(self).far or a.far) and strength(self, a.group) > 0 and not under then
 			if a.id == self.last then
 				only = a
 			else
@@ -512,7 +575,7 @@ local function land(self: Hunt)
 			self.moveAt = self.t + Config.Low
 			self.upAt = self.moveAt + Config.Living.Hole
 		end
-	elseif Hitbox.Live[self.kind.id] and (Hitbox.Own :: any)[self.kind.id][a.id] then
+	elseif not strides(self) and Hitbox.Live[self.kind.id] and (Hitbox.Own :: any)[self.kind.id][a.id] then
 		self.upAt = self.t + Config.Living.Back
 	end
 	self.ctx.emit("blow", self, a.id, x, z)
@@ -535,6 +598,11 @@ local function fight(self: Hunt, ship: Ship, dt: number)
 					self.depth = 0
 				end
 			end
+		elseif strides(self) then
+			local walk, b = strides(self), self.blow
+			if self.t < b.at - walk.set * 0.5 then
+				stride(self, b.sx, b.sz, b.syaw, walk.haste, 0.7, dt)
+			end
 		elseif self.blow.def.kind == "ram" then
 			swim(self, self.blow.x, self.blow.z, self.kind.speed * 1.7, dt)
 		end
@@ -552,6 +620,10 @@ local function fight(self: Hunt, ship: Ship, dt: number)
 		wait(self, ship, dt)
 		if self.t < self.nextBlow or self.t < self.upAt then
 			return
+		end
+	elseif strides(self) then
+		if self.t > self.low and self.t > self.upAt then -- while the blow lies in the water she does not move
+			pace(self, ship, dt)
 		end
 	else -- circles the ship, always a little ahead of where it goes
 		local a, room, lead = self.t * 0.16 / self.big * 1.4, self.kind.room, 60 * self.big
@@ -581,8 +653,16 @@ local function fight(self: Hunt, ship: Ship, dt: number)
 	if d <= 1 then
 		dx, dz, d = -sin(self.yaw), -cos(self.yaw), 1
 	end
+	local sx, sz, syaw = 0, 0, 0
+	if strides(self) then
+		sx, sz, syaw = stand(self, def.id, x, z)
+		if away(sx, sz, self.x, self.z) > strides(self).reach or self.ctx.deepness(sx, sz) < Shelf.Deep then
+			self.nextBlow = self.t + 0.5 -- she could not be there in time
+			return
+		end
+	end
 	local shape = { id = def.id, x = x, z = z, ax = dx / d, az = dz / d, yaw = ship.yaw, hx = self.x, hz = self.z, turn = self.yaw }
-	self.blow = { def = def, x = x, z = z, at = self.t + def.windup, shape = shape }
+	self.blow = { def = def, x = x, z = z, at = self.t + def.windup, shape = shape, sx = sx, sz = sz, syaw = syaw }
 	if def.id == "drink" then
 		wave(self, { kind = "hollow", x = x, z = z, radius = def.wave.radius, height = def.wave.height, spin = def.wave.spin }, def.windup + 5)
 	end
@@ -679,6 +759,10 @@ function Hunt.step(self: Hunt, t: number)
 		end
 		if burrows(self) then
 			wait(self, ship, dt)
+		elseif strides(self) then
+			if t > self.upAt then
+				pace(self, ship, dt)
+			end
 		else
 			swim(self, ax, az, max(self.kind.speed * 0.6, ship.speed * 1.1), dt)
 		end

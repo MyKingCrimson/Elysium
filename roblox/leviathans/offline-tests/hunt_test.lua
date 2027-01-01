@@ -202,7 +202,7 @@ do -- what a blow touches: every blow of every one against ships and swimmers ro
 		local own = a.id == "drink" or a.id == "stones"
 		h.x, h.z = s.x, s.z + (own and 0 or 700)
 		local shape = { id = a.id, x = s.x, z = s.z, ax = 0, az = -1, yaw = 0, hx = h.x, hz = h.z, turn = h.yaw }
-		h.blow = { def = a, x = s.x, z = s.z, at = h.t + 1, shape = shape }
+		h.blow = { def = a, x = s.x, z = s.z, at = h.t + 1, shape = shape, sx = h.x, sz = h.z, syaw = h.yaw }
 		local hits, most, wounds, deep, shoved = 0, 0, 0, 0, 0
 		w.ctx.strike = function(_, hit) hits += 1; most = math.max(most, hit.amount) end
 		w.ctx.wound = function(key, amount, x, y, z) assert(amount >= 0 and amount <= Config.Contact.BodyMost and x == x and y == y and z == z); if key == "deep" then deep += 1 elseif amount > 0 then wounds += 1 else shoved += 1 end end
@@ -258,6 +258,39 @@ do -- what a blow touches: every blow of every one against ships and swimmers ro
 		end
 		check("Shaqum alive: three blows, never one before he is up, and he does not swim in between", told.sickles and told.breach and told.feelers and least >= Config.Living.Hole - 0.2 and swum < 1 and bad == 0 and far < 2600, ("%d, %d, %d told, least wait %.1f s, %d holes, swum %.0f, furthest %.0f"):format(told.sickles or 0, told.breach or 0, told.feelers or 0, least, holes, swum, far))
 		Hitbox.Live.Shaqum = nil
+	end
+	do -- the shore that walks: three blows, none before she is up, the body where its blow needs it, no jumps
+		Hitbox.Live.Kishar = true
+		local k = Data.Kinds.Kishar
+		for _, a in k.attacks do
+			local n = strike("Kishar", a, 0, 0); local off = strike("Kishar", a, a.reach * 1.1 + 700, 0); local solid = Hitbox.solid("Kishar", a.id)
+			local _, _, wounds, deep = strike("Kishar", a, 0, 0, true)
+			check("Kishar alive, " .. a.id .. ": one hit on the place, none beside", n == 1 and off == 0 and (wounds == 1 or not solid) and (deep == 0 or solid), ("%d, %d, %d, %d"):format(n, off, wounds, deep))
+		end
+		local told, least, jump, off, near_, far, bad = {}, 1e9, 0, 0, 1e9, 0, 0
+		for seed = 1, 4 do
+			local w = world(); local s = ship(w, 1, { hp = 1e9, speed = 24 }); local h = Hunt.new(w.ctx, "Kishar", s, 0, seed); h:step(0.1); h:force("measure")
+			local before, up, lx, lz = w.ctx.emit, h.t, h.x, h.z
+			w.ctx.emit = function(e, hh, what, x, z, ...)
+				if e == "windup" then told[what] = (told[what] or 0) + 1; least = math.min(least, hh.t - up)
+				elseif e == "blow" and k.strides.land[what] then
+					local l, a = k.strides.land[what], hh.yaw
+					off = math.max(off, math.sqrt((hh.x - math.sin(a) * l[1] - math.cos(a) * l[2] - x) ^ 2 + (hh.z - math.cos(a) * l[1] + math.sin(a) * l[2] - z) ^ 2))
+				end
+				return before(e, hh, what, x, z, ...)
+			end
+			h:force("hunt")
+			for i = 1, 3000 do
+				if h.over then break end
+				s.yaw += 0.004; s.x -= math.sin(s.yaw) * s.speed * 0.1; s.z -= math.cos(s.yaw) * s.speed * 0.1
+				h:step(h.t + 0.1)
+				jump = math.max(jump, math.sqrt((h.x - lx) ^ 2 + (h.z - lz) ^ 2)); lx, lz = h.x, h.z
+				if i > 100 then local d = math.sqrt((h.x - s.x) ^ 2 + (h.z - s.z) ^ 2); near_ = math.min(near_, d); far = math.max(far, d) end
+				if h.x ~= h.x or h.yaw ~= h.yaw or h.depth ~= h.depth then bad += 1 end
+			end
+		end
+		check("Kishar alive: three blows, each from where her body needs to stand, never before she is up, no jumps", told.stamp and told.tilt and told.claw and least >= Config.Living.Up - 0.2 and jump < 27 and off < 25 and bad == 0 and far < 2600, ("%d, %d, %d told, least wait %.1f s, biggest step %.0f, off %.0f, between %.0f and %.0f studs"):format(told.stamp or 0, told.tilt or 0, told.claw or 0, least, jump, off, near_, far))
+		Hitbox.Live.Kishar = nil
 	end
 	for _, id in Data.Order do for _, a in Data.Kinds[id].attacks do
 		local mid = a.id == "stones" and 0.6 * a.reach or 0 -- the ring closes round its middle, not on it

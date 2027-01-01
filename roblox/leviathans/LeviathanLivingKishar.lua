@@ -68,7 +68,7 @@ local LEGS = { "LegR1", "LegR2", "LegR3", "LegR4", "LegL1", "LegL2", "LegL3", "L
 -- feet as in the approved picture, ahead and left
 local FEET = { { 29.5, -39.57 }, { 9, -44.39 }, { -11, -43.43 }, { -35.5, -34.74 }, { 26.75, 39.57 }, { 11.25, 44.39 }, { -13, 43.43 }, { -33, 34.74 } }
 local STAMP = { leg = 5, at = { 47, 17 } } -- which foot she stamps with, and where it comes down: ahead, left
-local FANG = create(12.15, -14.74, -29.63) * U -- from the wrist of the great claw to the tip that does not move, at rest
+local CLAW = { 58, -1.2 } -- where the pincer shuts on the told moment, measured on the moving body: ahead, left (LeviathanData has the same in studs)
 
 local UP = create(0, 1, 0)
 local function ahead(a: number): V
@@ -91,10 +91,6 @@ local function turned(v: V, axis: V, a: number): V
 	return v * c + cross(axis, v) * s + axis * (dot(axis, v) * (1 - c))
 end
 local X, Y, Z = create(1, 0, 0), create(0, 1, 0), create(0, 0, 1)
-local function spun(m: M, axis: V, degrees: number): M
-	local a = degrees * pi / 180
-	return { r = apply(m, turned(X, axis, a)), u = apply(m, turned(Y, axis, a)), b = apply(m, turned(Z, axis, a)) }
-end
 -- the turn that carries the frame (d, n) onto the frame (d2, n2)
 local function carry(d: V, n: V, d2: V, n2: V): M
 	n, n2 = unit(n - d * dot(n, d)), unit(n2 - d2 * dot(n2, d2))
@@ -137,7 +133,7 @@ function Crab.new(rig: any, seed: number, bare: boolean?): any
 			n = { self.index[name .. "A"], self.index[name .. "B"], self.index[name .. "C"], self.index[name .. "D"] },
 			home = foot, hip = hip, long = long, d1 = unit(knee - hip), d2 = unit(ankle - knee), d3 = d, normal = unit(cross(knee - hip, foot - knee)),
 			lean = math.atan2(dot(d, out), -d.y), -- how far the last joint leans outwards at rest
-			at = foot, from = foot, to = foot, t0 = -1, t1 = -1, up = 0, air = false, side = i <= 4 and -1 or 1, row = (i - 1) % 4, ok = 0, load = 1, curl = 0, curlRate = 0,
+			at = foot, from = foot, to = foot, t0 = -1, t1 = -1, up = 0, air = false, side = i <= 4 and -1 or 1, row = (i - 1) % 4, ok = 0, load = 1, lag = 0, curl = 0, curlRate = 0,
 		}
 	end
 	for s, set in { { "ArmL", BIG }, { "ArmR", SMALL } } :: any do
@@ -153,9 +149,8 @@ function Crab.new(rig: any, seed: number, bare: boolean?): any
 			a = table.create(6, 0), v = table.create(6, 0), from = table.clone(set[2].show), goal = table.clone(set[2].show), pose = "show", t0 = -100, long = 1, next = 0, n_ = 0, rest = 1, meal = 0 }
 		self.arm[s].a[6] = -20
 	end
-	-- where the claw shuts when she strikes: the same arithmetic as on the screen
-	local shut = self:grip({ r = X, u = Y, b = Z }, self.middle + create(0, -6.5, -4) * U, BIG.hit, -9)
-	self.land = { claw = { -shut.z, -shut.x }, stamp = { STAMP.at[1] * U, STAMP.at[2] * U } }
+	-- the same arithmetic as in LeviathanHunt
+	self.land = { claw = { CLAW[1] * U, CLAW[2] * U }, stamp = { STAMP.at[1] * U, STAMP.at[2] * U } }
 	for i = 1, 9 do
 		self.tail[i] = { n = self.index["Tail" .. (i - 1)], a = 0, av = 0, b = 0, bv = 0 }
 	end
@@ -163,21 +158,6 @@ function Crab.new(rig: any, seed: number, bare: boolean?): any
 		self.eyes[i] = { a = 0, av = 0, b = 0, bv = 0, to = { 0, 0 }, next = 0 }
 	end
 	return self
-end
-
--- middle of the closed pincer, for a shell at p that is pitched by so many degrees
-function Crab.grip(self: any, m: M, p: V, a: Pose, pitch: number): V
-	m = spun(m, X, pitch)
-	local arm = self.arm[1]
-	local o = p + apply(m, arm.q[1] - self.middle)
-	for k = 1, 3 do
-		m = spun(m, arm.axis[k], a[k < 3 and 2 * k - 1 or 5])
-		if k < 3 then
-			m = spun(m, Y, a[2 * k])
-		end
-		o += apply(m, k < 3 and arm.q[k + 1] - arm.q[k] or FANG)
-	end
-	return o
 end
 
 ---------------------------------------------------------------------- where she stands
@@ -387,20 +367,27 @@ local function tread(self: any, h: number)
 	local most = speed > 2 and 4 or 3
 	local hold = b and e > -1.5 and e < 0.9 or self.dead
 	local long = CFG.Swing[1] + (CFG.Swing[2] - CFG.Swing[1]) * clamp(speed / CFG.Haste, 0, 1)
-	-- the feet that lag most go first, never two neighbours at once
+	-- the feet that lag most go first, never two neighbours at once; and whoever lags less than the foot beside it lets that one go first, or it would never get its turn
+	for i, f in self.foot do
+		f.lag = f.air and 0 or magnitude(f.at - home(self, f, self.plan, self.yaw)) / U / (speed > 0.8 and CFG.Reach or CFG.Reach * 0.55)
+	end
 	for _ = 1, 2 do
 		local pick, worst = nil, 1
 		for i, f in self.foot do
-			if not f.air and not hold and flying < most and t > f.ok then
-				local beside = (f.row > 0 and self.foot[i - 1].air) or (f.row < 3 and self.foot[i + 1].air) or self.foot[(i + 3) % 8 + 1].air
-				local lag = magnitude(f.at - home(self, f, self.plan, self.yaw)) / U / (speed > 0.8 and CFG.Reach or CFG.Reach * 0.55)
-				if not beside and lag > worst then
-					pick, worst = f, lag
+			if not f.air and not hold and flying < most and t > f.ok and f.lag > worst then
+				local free = true
+				for _, n in { f.row > 0 and i - 1 or 0, f.row < 3 and i + 1 or 0, (i + 3) % 8 + 1 } do
+					local beside = self.foot[n]
+					free = free and not (beside and (beside.air or beside.lag > f.lag * 1.25))
+				end
+				if free then
+					pick, worst = f, f.lag
 				end
 			end
 		end
 		if pick then
 			pick.air, pick.t0, pick.t1, pick.from = true, t, t + long * (0.9 + 0.25 * hash(self.seed + t * 7)), pick.at
+			pick.lag = 0
 			flying += 1
 		end
 	end
@@ -437,7 +424,7 @@ local function tread(self: any, h: number)
 			-- it peels off the floor, swings, feels for its place, and only then takes the weight
 			local k = soft(0.08, 0.8, q)
 			local far = magnitude(f.to - f.from) / U
-			local lift = CFG.Lift * clamp(far / 8, 0.45, 1) * sin(pi * min(1, q / 0.86) ^ 0.75) ^ 1.1 + 1.1 * soft(0.5, 0.8, q) * (1 - soft(0.86, 1, q) ^ 2)
+			local lift = CFG.Lift * clamp(far / 8, 0.45, 1) * sin(pi * min(1, q / 0.86) ^ 0.85) ^ 1.7 + 1.1 * soft(0.5, 0.8, q) * (1 - soft(0.86, 1, q) ^ 2)
 			f.at, f.up = f.from + (f.to - f.from) * k + UP * (max(0, lift) * U), sin(pi * q)
 			if q >= 1 then
 				f.at, f.air, f.up, f.ok = f.to, false, 0, t + 0.25
@@ -543,7 +530,7 @@ local function arms(self: any, h: number)
 					go(self, 2, e < -0.42 and "hold" or "tuck", 1)
 				end
 			elseif b.id == "stamp" then
-				go(self, s, s == 1 and "back" or "hold", 1.5)
+				go(self, s, s == 2 and "hold" or e < 0.25 and "back" or "drag", e < 0.25 and 1.5 or 0.9) -- and then leans on the claw
 			else
 				local up = e < -0.5
 				go(self, s, up and "wide" or s == 1 and "low" or "pick", up and 1.8 or 0.7)

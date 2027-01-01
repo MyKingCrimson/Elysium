@@ -31,7 +31,7 @@ local Service = {}
 local ended, slain, staged = Instance.new("BindableEvent"), Instance.new("BindableEvent"), Instance.new("BindableEvent")
 Service.Ended, Service.Slain, Service.Stage = ended.Event, slain.Event, staged.Event
 
-type Live = { id: number, hunt: any, player: Player?, model: Folder, parts: { [string]: BasePart }, back: { BasePart }, helpers: { [Player]: boolean }, prompts: { ProximityPrompt }, climb: boolean, step: number }
+type Live = { id: number, hunt: any, player: Player?, model: Folder, parts: { [string]: BasePart }, back: { BasePart }, helpers: { [Player]: boolean }, prompts: { ProximityPrompt }, climb: boolean, step: number, back0: number }
 local live: { [number]: Live } = {}
 local nextId = 0
 local ships: { [number]: any } = {}
@@ -96,11 +96,13 @@ end
 
 local function build(l: Live)
 	local kind = l.hunt.kind
-	for _, z in (Hitbox.Live[kind.id] and kind.holes or kind).zones do
+	local alive = Hitbox.Live[kind.id] and (kind.holes or kind.strides)
+	for _, z in (alive or kind).zones do
 		l.parts[z.id] = part(l, z.id, Vector3.new(z.size[1], z.size[2], z.size[3]), z.id, PALE)
 	end
 	if kind.girth > 0 then
-		local long = kind.real or kind.length
+		local long = alive and alive.long or kind.real or kind.length
+		l.back0 = alive and alive.back or 0
 		local n = math.clamp(math.floor(long / (kind.girth * 0.5)), 4, SEGMENTS)
 		l.step = long / n
 		for i = 1, n do
@@ -123,7 +125,7 @@ local function move(l: Live)
 		table.insert(frames, CFrame.new(z.x, z.y, z.z) * CFrame.Angles(0, z.yaw, 0))
 	end
 	for i, p in l.back do
-		local x, y, z, yaw = l.hunt:along((i - 0.5) * l.step, 0, -0.18 * l.hunt.kind.girth)
+		local x, y, z, yaw = l.hunt:along(l.back0 + (i - 0.5) * l.step, 0, -0.18 * l.hunt.kind.girth)
 		table.insert(list, p)
 		table.insert(frames, CFrame.new(x, y, z) * CFrame.Angles(0, yaw, 0))
 	end
