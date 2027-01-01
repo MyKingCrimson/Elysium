@@ -10,7 +10,7 @@
 --   answer   frames from the key until anything has moved (must stay 1 or 2)
 -- and for every hold: frozen = the longest run of frames in which nothing moves at all (over 12 = a statue).
 local DT, ACC = 1 / 60, 190
-local LOW = require({ __mod = "LowStances" })
+local haveLow, LOW = pcall(require, { __mod = "LowStances" }) -- only the low clips need it; the blows run without
 local weapon = ARGS[1] and ARGS[1] ~= "none" and ARGS[1] or nil
 local PARTS = { "RW", "LW", "RA", "LA", "N", "W" }
 local function toward(vel, want) local d = want - vel local m = d.Magnitude local s = ACC * DT return m <= s and want or vel + d * (s / m) end
@@ -18,7 +18,10 @@ local TURN = { "W", "N", "RS", "RE", "LS", "LE", "RH", "RK", "LH", "LK" }
 local function shot(b, world)
 	local s = { turn = {} }
 	for _, k in ipairs(TURN) do s.turn[k] = world and b.parts[k].CFrame or b.root.CFrame:ToObjectSpace(b.parts[k].CFrame) end
-	for _, k in ipairs(PARTS) do local p = b.parts[k].CFrame.Position s[k] = world and p or b.root.CFrame:PointToObjectSpace(p) end
+	for _, k in ipairs(PARTS) do
+		local p = k == "TIP" and (b.grip.CFrame * Vector3.new(0, b.wdef.Reach or 1, 0)) or b.parts[k].CFrame.Position
+		s[k] = world and p or b.root.CFrame:PointToObjectSpace(p)
+	end
 	return s
 end
 -- speeds[k][f] in studs a second
@@ -29,7 +32,8 @@ local function speeds(shots)
 end
 local rows = {}
 local FEET = { RA = true, LA = true } -- a foot that meets the ground stops in one frame in every step: the jolt of a stride is no flaw (kick_check.luau compares it with the steady gait)
-local function measure(name, shots, base, wantSettle)
+local function measure(name, shots, base, wantSettle, lim)
+	lim = lim or { build = 4, jolt = 0.45, spread = 3, settle = 4 }
 	local low = string.find(name, "clip") or string.find(name, "crouch")
 	-- base: the speeds of the same parts before the change (a walk already moves), taken off so only the change counts
 	local v = speeds(shots)
@@ -38,12 +42,14 @@ local function measure(name, shots, base, wantSettle)
 	local peak = {}
 	for _, k in ipairs(PARTS) do peak[k] = 0 for f = 1, n do local s = math.abs(v[k][f] - (base and base[k] or 0)) v[k][f] = s peak[k] = math.max(peak[k], s) end if peak[k] > top and (low or not FEET[k]) then top, topKey = peak[k], k end end
 	if top < 0.3 then table.insert(rows, { name, "nothing moves" }) return end
-	local f10, f80, jolt, answer
+	local f10, f80, jolt, answer, joltAt
 	for f = 1, n do
 		local s = v[topKey][f]
 		if not f10 and s > 0.1 * top then f10 = f end
 		if not f80 and s > 0.8 * top then f80 = f end
-		if f > 1 then jolt = math.max(jolt or 0, math.abs(s - v[topKey][f - 1]) / top) else jolt = s / top end
+		local j = f > 1 and math.abs(s - v[topKey][f - 1]) / top or s / top
+		if lim.skip and f >= lim.skip[1] and f <= lim.skip[2] then j = 0 end -- a blow is meant to be sudden while it strikes
+		if not jolt or j > jolt then jolt, joltAt = j, f end
 	end
 	-- which part turns when: degrees a second of each part in the body's own space
 	local first, last, restFirst, restLast = 1e9, 0, 1e9, 0
@@ -70,11 +76,11 @@ local function measure(name, shots, base, wantSettle)
 	for f = 1, n do local any = false for _, k in ipairs(PARTS) do if v[k][f] > 0.2 then any = true end end if any then answer = f break end end
 	local build, spread, settle = f80 - f10 + 1, last - first, restLast - restFirst
 	local fails = {}
-	if build < 4 then table.insert(fails, "jumps") end
-	if jolt > 0.45 then table.insert(fails, "jolt") end
-	if spread < 3 then table.insert(fails, "all at once") end
-	if wantSettle and settle < 4 then table.insert(fails, "stops dead") end
-	table.insert(rows, { name, string.format("answer %d", answer or -1), string.format("build %d", build), string.format("jolt %.2f", jolt), string.format("spread %d", spread), string.format("settle %d", settle), string.format("top %s %.1f", topKey, top), #fails > 0 and "FAILS: " .. table.concat(fails, ", ") or "ok" })
+	if build < lim.build then table.insert(fails, "jumps") end
+	if jolt > lim.jolt then table.insert(fails, "jolt") end
+	if spread < lim.spread then table.insert(fails, "all at once") end
+	if wantSettle and settle < lim.settle then table.insert(fails, "stops dead") end
+	table.insert(rows, { name, string.format("answer %d", answer or -1), string.format("build %d", build), string.format("jolt %.2f at frame %d", jolt, joltAt), string.format("spread %d", spread), string.format("settle %d", settle), string.format("top %s %.1f", topKey, top), #fails > 0 and "FAILS: " .. table.concat(fails, ", ") or "ok" })
 end
 local function frozen(name, shots)
 	local v, run, worst, moved = speeds(shots), 0, 0, 0
@@ -91,6 +97,29 @@ local function walk(b, vel, want, n, shots) for _ = 1, n do vel = toward(vel, wa
 local function baseOf(b, vel) -- speeds of the parts in the frame before the change
 	local s = { shot(b) } for _ = 1, 40 do b:step(DT, vel) table.insert(s, shot(b)) end
 	do local v, m = speeds(s), {} for _, k in ipairs(PARTS) do m[k] = v[k][40] end return m end
+end
+
+-- the blows of a weapon: node run.cjs RUNTIME ROOT smooth_check.luau Weapon blows [grade] ---------------------------
+-- The point of the weapon is followed too. From the first frame to the strike (wind-up) the speed must build and the
+-- joints go in turn; the strike itself (HitStart - 2 .. HitEnd) is left out of the jolt; after it the body must settle.
+-- "frozen" counts the longest run of frames in which nothing moves: a pause pose should still breathe.
+if ARGS[2] == "blows" then
+	local MV = require({ __mod = "Movesets" })
+	table.insert(PARTS, "TIP")
+	local b = Body.new(weapon) b.grade = tonumber(ARGS[3] or "1") b.loco.seed = 3
+	for _ = 1, 50 do b:step(DT, Vector3.zero) end
+	for _, m in ipairs(MV.moves(b.set)) do
+		b:attack(m.slot, m.index)
+		local hs, he, len = b.clip.marks.HitStart or 0, b.clip.marks.HitEnd or 0, b.clip.len
+		local shots = { shot(b) }
+		for _ = 1, len + 24 do b:step(DT, Vector3.zero) table.insert(shots, shot(b)) end
+		measure(m.id, shots, nil, true, { build = 3, jolt = 0.45, spread = 3, settle = 4, skip = { hs - 2, he } })
+		local whole = {} for f = 1, len do whole[f] = shots[f] end
+		frozen(m.id .. ": pauses", whole)
+		for _ = 1, 20 do b:step(DT, Vector3.zero) end
+	end
+	for _, r in ipairs(rows) do print(table.concat(r, "\t")) end
+	return
 end
 
 -- base movements -----------------------------------------------------------------------------------------------
@@ -132,10 +161,12 @@ do
 	local b = new() walk(b, Vector3.zero, Vector3.zero, 60)
 	b.low = weapon and "armed" or "free"
 	local shots = { shot(b) } walk(b, Vector3.zero, Vector3.zero, 50, shots)
-	measure("crouch: going down", shots, nil, true)
+	-- the crouch must be down in about 0.12 s: the answer to the key comes before a smoother curve, so it has its own limit
+	local QUICK = { build = 3, jolt = 0.5, spread = 2, settle = 4 }
+	measure("crouch: going down", shots, nil, true, QUICK)
 	b.low = nil
 	shots = { shot(b) } walk(b, Vector3.zero, Vector3.zero, 50, shots)
-	measure("crouch: standing up", shots, nil, true)
+	measure("crouch: standing up", shots, nil, true, QUICK)
 end
 -- the low clips ---------------------------------------------------------------------------------------------------
 for _, name in ipairs({ "sitdown", "situp", "liedown", "crawl", "flinch", "lift" }) do

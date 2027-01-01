@@ -10,18 +10,21 @@ table.insert(PATCHES, { path = "ReplicatedStorage.AnimConfig", hunks = {
 { [=[
 	ArmBack = 22,]=], [=[
 	Crouch = { stride = 0.9, side = 0.85, lift = 0.16, toe = 0.6, bob = 0.3, roll = 0.3, sway = 0.5, open = 72, wide = 0.12, round = 0.3, TurnRate = 14, Knee = 0.5, Ankle = 45 }, -- walking with the hips at knee height: multipliers on the gait; lift, wide (feet apart) and round (how far a foot swings out past the knee) in studs, open in degrees
-	-- follow-through (Locomotion, carryOn): { the most speed a joint may gain in a second (degrees/s per s), its spring's rate }; Lively: how much more at a full run
-	Follow = { Damp = 0.62, Most = 90, Lively = 2,
-		R = { 7000, 26 }, W = { 3500, 20 }, N = { 2500, 14 }, RS = { 4000, 17 }, LS = { 4000, 17 }, RE = { 2600, 14 }, LE = { 2600, 14 }, RW = { 2600, 12 }, LW = { 2600, 12 } },
+	-- follow-through (Locomotion, carryOn): { the most speed a joint may gain in a second (degrees/s per s), its spring's rate, seconds it waits after a change }; Push: studs/s2 that count as one; Lively: how much more at a full run
+	Follow = { Damp = 0.62, Most = 90, Lively = 2, Push = 90,
+		R = { 7000, 26 }, W = { 3500, 20, 0.008 }, N = { 2500, 14, 0.042 }, RS = { 4000, 17, 0.025 }, LS = { 4000, 17, 0.025 }, RE = { 2600, 14, 0.042 }, LE = { 2600, 14, 0.042 }, RW = { 2600, 12, 0.05 }, LW = { 2600, 12, 0.05 } },
 	-- momentum after a start, stop, turn or landing: spring rates of chest, arms, head; degrees of each per degree of lean it runs behind; Land: lean a landing counts as
-	Late = { Rate = { 15, 13, 11 }, Damp = 0.5, Chest = 0.35, Arm = 1, Fore = 1.2, Head = 0.4, Armed = 0.3, Land = 14 },
+	Late = { Rate = { 18, 17, 15 }, Damp = 0.5, Chest = 0.35, Arm = 1, Fore = 1.2, Head = 0.4, Armed = 0.55, Land = 14 },
 	ArmBack = 22,]=] },
 { [=[
 every = { 7, 13 } }]=], [=[
 every = { 7, 13 }, ring = { chest = 1.1, head = 0.9, arm = 1.6 } }]=] },
 { [=[
 		DipRate = 16,]=], [=[
-		DipSoft = 45, DipRate = 16,]=] }
+		DipSoft = 45, DipRate = 16,]=] },
+{ [=[
+	CarryRate = 16,]=], [=[
+	CarryRate = 22,]=] }
 } })
 table.insert(PATCHES, { path = "ReplicatedStorage.Footwork", hunks = {
 { [=[
@@ -113,6 +116,7 @@ table.insert(PATCHES, { path = "ReplicatedStorage.Locomotion", hunks = {
 ]=], [=[
 		frame = { x = 0, y = 0, z = 0, yaw = 0, point = 0, face = 0, scale = 1, rx = 1, rz = 0, bx = 0, bz = 1, vx = 0, vz = 0, speed = 0, grounded = true, dashing = false, aim = 0, own = 1 },
 		yield = {}, -- follow-through of each joint (carryOn)
+		trail = 1,
 		kneeOut = {}, -- how far each leg is turned out of the hip in a crouch (radians)
 		gait = { phase = 0, duty = 0.5, swing = 0.2, alongX = 0, alongZ = -1, contact = 1, front = 0.5,
 ]=] },
@@ -249,6 +253,8 @@ local function carryOn(st, pose, dt, keys, share, lively)
 		if not v then v = { 0, 0, 0 } pose[key] = v end
 		if not m then m = { v[1], v[2], v[3], 0, 0, 0, 0, 0, 0, 0, 0, 0 } st.yield[key] = m end -- last angle, its speed, offset, the offset's speed
 		local most = c[1] * (1 + FL.Lively * lively) * h
+		local wait = c[3] -- a joint further from the hips goes on as it was for a moment after a change, then is taken along
+		if wait and st.turned then most *= 0.06 + 0.94 * math.clamp((st.turned - wait * st.trail) / 0.034, 0, 1) end
 		for i = 1, 3 do
 			local x = v[i]
 			local speed = (x - m[i]) / h
@@ -273,6 +279,29 @@ local ZERO3 = { 0, 0, 0 }
 local HIPS, UPPER_BODY = { "R" }, { "W", "RS", "LS", "RE", "LE", "RW", "LW", "N" }
 
 -- Small things a body does when nothing happens, one at a time, seconds apart. Each adds
+]=] },
+{ [=[
+		FOOT.free(fw)
+	end
+	st.airArm = approach(st.airArm or 0, grounded and 0 or 1, grounded and 13 or 17, dt) -- the arms float down after the body
+	st.down = grounded
+]=], [=[
+		FOOT.free(fw)
+	end
+	-- a new push, a stop, a turn, a take-off or a landing: from here the upper joints follow one after another (carryOn)
+	local ax, az = (vel.X - (st.velX or vel.X)) / math.max(dt, 1e-3), (vel.Z - (st.velZ or vel.Z)) / math.max(dt, 1e-3)
+	st.velX, st.velZ = vel.X, vel.Z
+	local change = math.sqrt((ax - (st.accX or 0)) ^ 2 + (az - (st.accZ or 0)) ^ 2)
+	local keep = math.exp(-20 * dt)
+	st.accX, st.accZ = ax + ((st.accX or 0) - ax) * keep, az + ((st.accZ or 0) - az) * keep
+	st.turned = math.min((st.turned or 1) + dt, 1)
+	if st.turned > 0.2 and (change > LC.Follow.Push or st.down ~= grounded) then
+		st.turned = 0
+		st.trail = if grounded and not st.down and st.speed > 3 then -2 else 1 -- (no wait: into a run the arms are in the stride already)
+		st.waking = grounded and st.speed < 3 -- off from a stand: the first swing of the arms is the follow-through
+	end
+	st.airArm = approach(st.airArm or 0, grounded and 0 or 1, grounded and 13 or 17, dt) -- the arms float down after the body
+	st.down = grounded
 ]=] },
 { [=[
 		g.lift += 0.62 * wade.lift * math.clamp(st.speed / 4, 0, 1)
@@ -409,11 +438,11 @@ local HIPS, UPPER_BODY = { "R" }, { "W", "RS", "LS", "RE", "LE", "RW", "LW", "N"
 	-- angles are wrapped first: a whole turn (roll, flip) ends at 360, which is no lean at all,
 ]=] },
 { [=[
-	add(pose, "N", -(rx + wst[1]) * hs, math.clamp(-(ry + wst[2]) * (hs + 0.1), -70, 70) + headLook, -(rz + wst[3]) * hs * 0.85, 1)
 
 	weightsOut.move = math.max(move, dw)
+	weightsOut.travel = math.max(going, st.air) -- also off the ground: a carried weapon stays carried
+	weightsOut.run = run
 ]=], [=[
-	add(pose, "N", -(rx + wst[1]) * hs, math.clamp(-(ry + wst[2]) * (hs + 0.1), -70, 70) + headLook, -(rz + wst[3]) * hs * 0.85, 1)
 
 	-- momentum runs up the body: the chest swings after the hips, the arms after the chest, the head last, and each
 	-- swings a little past before it rests (after a start, a stop, a turn and a landing; nothing of it while the pace holds)
@@ -433,7 +462,8 @@ local HIPS, UPPER_BODY = { "R" }, { "W", "RS", "LS", "RE", "LE", "RW", "LW", "N"
 				end
 			end
 		end
-		local hand = (armed == "none" and 1 or LT.Armed) * mine
+		st.awake = approach(st.awake or 1, st.waking and st.turned < 0.3 and 0 or 1, 14, dt)
+		local hand = (armed == "none" and 1 or LT.Armed) * mine * st.awake
 		add(pose, "W", -(lt[1] - nowF) * LT.Chest, 0, -(lt[7] - nowR) * LT.Chest, mine)
 		local swing, fore, out = -(lt[2] - nowF) * LT.Arm, (lt[2] - lt[3]) * LT.Fore, -(lt[8] - nowR) * LT.Arm * 0.5
 		for sg = 1, -1, -2 do
@@ -446,6 +476,9 @@ local HIPS, UPPER_BODY = { "R" }, { "W", "RS", "LS", "RE", "LE", "RW", "LW", "N"
 	carryOn(st, pose, dt, UPPER_BODY, mine, run)
 
 	weightsOut.move = math.max(move, dw)
+	st.travel = approach(st.travel or 0, math.max(going, st.air), 32, dt) -- (the arm with the weapon gathers speed too)
+	weightsOut.travel = st.travel -- also off the ground: a carried weapon stays carried
+	weightsOut.run = run
 ]=] }
 } })
 local ServerStorage = game:GetService("ServerStorage")
