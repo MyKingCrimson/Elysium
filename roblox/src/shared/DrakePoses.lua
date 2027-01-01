@@ -1,9 +1,10 @@
 --!strict
 -- Purpose: how the feral Drake looks at a moment on this client: walk, look, tails, his moves from the clips, the light of whoever leads, and the snow that trembles before his tail comes.
--- Dependencies: DrakeRig, DrakeData, DrakeClips, CreatureClips, CreatureDust, ObjectPool, QualityService. CreaturePoses.Drake is this.
+-- Dependencies: DrakeRig, DrakeLiving (what he does between his moves), DrakeData, DrakeClips, CreatureClips, CreatureDust, ObjectPool, QualityService. CreaturePoses.Drake is this.
 -- Public: Parts, new(seed), update(body, dt, since) -> pose, origin, nil, dark, fade; show(...), drop(body): as CreaturePoses describes them.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RIG = require(ReplicatedStorage:WaitForChild("DrakeRig")) :: any
+local LIFE = require(ReplicatedStorage:WaitForChild("DrakeLiving")) :: any
 local DRAKE = require(ReplicatedStorage:WaitForChild("DrakeData")) :: any
 local BOOK = require(ReplicatedStorage:WaitForChild("DrakeClips")) :: any
 local CLIPS = require(ReplicatedStorage:WaitForChild("CreatureClips")) :: any
@@ -15,8 +16,9 @@ local CFG = {
 	Ease = { Move = 0.3, Rest = 0.45 }, -- seconds into a move, and back out of it
 	Follow = 5, -- how fast the walk follows how fast he goes
 	Full = 4, Turning = 26, -- studs a second from which on he walks with his whole weight; studs from his middle to his feet, for steps on the spot
-	Look = { Most = 1.15, Speed = 2.2, Down = 0.35 }, -- radians his neck turns at most, how fast it follows, radians it bends down or up
-	Breath = 2.7, -- seconds
+	Aim = 0.2, -- radians his gaze goes lower than his neck points, to look at you and not over you
+	Efforts = { strike = 1, roar = 0.6, flinch = 0.8, shift = 0.4 }, -- how much out of breath each leaves him
+	Tails = { Rest = 0.82, Effort = 0.45, Drift = 0.14 }, -- how fast his tails go about, against the film: at rest, more after a blow, and never quite evenly
 	Warm = 0.9, Cool = 0.6, -- seconds in which the light in him grows and goes
 	Heap = 24, Sigh = 9, -- studs round him that the snow flies up as he falls, and that his last breath runs over it
 	Last = 0.8, -- how brightly each of the four burns before it goes out
@@ -25,7 +27,6 @@ local CFG = {
 	Dead = 0.3, -- how much darker he is once the light has left him
 	Far = 200, -- studs from which on no snow trembles
 }
-local NECK = { "Neck1", "Neck2", "Neck3", "Neck4", "Neck5", "Neck6", "Head" }
 local MOUTH = { "Hips", "Waist", "Rib", "Chest", "Neck1", "Neck2", "Neck3", "Neck4", "Neck5", "Neck6", "Head", "Jaw" }
 -- the clip that belongs to a mode; a strike has its own in the attribute Move
 local PLAYS = { roar = "Roar", shift = "Shift", flinch = "Flinch", stunned = "Flinch", dying = "Death" }
@@ -34,7 +35,7 @@ local DrakePoses = { Parts = RIG.Parts }
 
 function DrakePoses.new(seed: number): any
 	return {
-		pose = {}, mix = CLIPS.mix(), seed = seed, tails = seed * 137 % BOOK.Frames.Tails, steps = 0, walk = 0, look = 0, nod = 0, breath = seed % 3,
+		pose = {}, mix = CLIPS.mix(), seed = seed, tails = seed * 137 % BOOK.Frames.Tails, steps = 0, life = LIFE.new(seed), sense = { speed = 0, turn = 0, walk = 0, effort = 0 },
 		glow = { Red = 0, Blue = 0, Green = 0, Ochre = 0 }, clip = nil, at = nil,
 	}
 end
@@ -50,11 +51,6 @@ local function origin(body: any, clip: string?, since: number): CFrame
 		return from * CLIPS.place(path, since * 60, if by then CLIPS.fitted(path, by.by, from, to) else nil) + Vector3.new(0, low, 0)
 	end
 	return body.root.CFrame * CFrame.new(0, -body.lift, 0)
-end
-
-local function turned(pose: { [string]: CFrame }, name: string, yaw: number, nod: number)
-	local cf = pose[name]
-	if cf then pose[name] = CFrame.Angles(0, yaw, 0) * CFrame.Angles(nod, 0, 0) * cf.Rotation + cf.Position end
 end
 
 -- His mouth, seen from the spot on the ground under him.
@@ -97,13 +93,13 @@ function DrakePoses.update(body: any, dt: number, since: number): ({ [string]: C
 	own.place = place
 	local pace = if own.speed < -0.5 then own.speed else own.speed + math.abs(own.turn) * CFG.Turning * 0.5
 	state.steps = (state.steps + pace * dt / DRAKE.Stride) % 1
-	state.breath = (state.breath + dt / CFG.Breath) % 1
 
+	local walk = 0
 	if clip then
 		BOOK.Book:sample(clip, math.min(since * 60, BOOK.Frames[clip] - 1), pose, only) -- a dead one keeps his last picture
 	else
 		-- standing and walking, by how fast he goes
-		local walk = math.clamp(math.abs(pace) / CFG.Full, 0, 1)
+		walk = math.clamp(math.abs(pace) / CFG.Full, 0, 1)
 		walk = walk * walk * (3 - 2 * walk)
 		if walk > 0.001 then BOOK.Book:sample("Walk", state.steps * BOOK.Frames.Walk, pose, only) end
 		if walk < 0.999 then
@@ -111,34 +107,25 @@ function DrakePoses.update(body: any, dt: number, since: number): ({ [string]: C
 			own.stand = stand
 			BOOK.Book:sample("Stand", 0, stand, only)
 			for name, cf in stand do pose[name] = if walk > 0.001 then cf:Lerp(pose[name], walk) else cf end
-			-- he breathes, chest first, belly after it
-			local swell = math.sin(state.breath * 2 * math.pi) * (1 - walk)
-			local later = math.sin((state.breath - 0.12) * 2 * math.pi) * (1 - walk)
-			for name, share in RIG.Breathes do
-				if pose[name] then pose[name] += share * (if name == "Belly" then later else swell) end
-			end
-			turned(pose, "Chest", 0, 0.012 * swell)
-			turned(pose, "Neck2", 0, -0.02 * later)
 		end
-		state.tails = (state.tails + dt * 60) % BOOK.Frames.Tails
+		local T = CFG.Tails
+		local rate = T.Rest + T.Effort * state.life.effort + T.Drift * (math.sin(state.life.t * 0.31 + state.seed) + math.sin(state.life.t * 0.83 + 2 * state.seed)) * 0.5
+		state.tails = (state.tails + dt * 60 * rate) % BOOK.Frames.Tails
 		BOOK.Book:sample("Tails", state.tails, pose, only)
 	end
 
-	-- his neck follows whoever he hunts, except while a clip has the word
+	-- he lives on under every clip, and shows it when none has the word
+	local sense = state.sense
 	local head = body.prey and body.prey:FindFirstChild("Head")
-	local want, bend = 0, 0
-	if head and not clip then
+	sense.yaw, sense.pitch, sense.lead = nil, nil, model:GetAttribute("Lead")
+	if head then
 		local to = place:PointToObjectSpace(head.Position) - RIG.Parts.Neck1.pivot
-		want = math.clamp(math.atan2(-to.X, -to.Z), -CFG.Look.Most, CFG.Look.Most)
-		if to.Z > 0 then want = math.sign(-to.X) * CFG.Look.Most end
-		bend = math.clamp(math.atan2(to.Y, Vector3.new(to.X, 0, to.Z).Magnitude) + 0.2, -CFG.Look.Down, CFG.Look.Down) * 0.5
+		sense.yaw = math.atan2(-to.X, -to.Z)
+		sense.pitch = math.atan2(to.Y, Vector3.new(to.X, 0, to.Z).Magnitude) + CFG.Aim
 	end
-	local ease = 1 - math.exp(-CFG.Look.Speed * dt)
-	state.look += (want - state.look) * ease
-	state.nod += (bend - state.nod) * ease
-	if math.abs(state.look) > 0.002 then
-		for _, name in NECK do turned(pose, name, state.look / #NECK, state.nod / #NECK) end
-	end
+	sense.speed, sense.turn, sense.walk, sense.effort = own.speed, own.turn, walk, if clip then (CFG.Efforts :: any)[mode] or 0 else 0
+	if not dying then LIFE.step(state.life, dt, sense) end
+	if not clip then LIFE.draw(state.life, pose, 1) end
 
 	CLIPS.apply(state.mix, pose, dt)
 	own.since = since

@@ -20,7 +20,7 @@ for m,c in K.CL.items():
 def world(m,f,p): r=K.CL[m]['root'][f]; q=np.asarray(p)@X.C.T; c,s=np.cos(r[2]),np.sin(r[2]); return np.array([q[0]*c+q[2]*s-r[1],q[1],-q[0]*s+q[2]*c-r[0]])
 arcs={}
 def low(m,f):   # where the tail is low enough to touch somebody: its stretch nearest to him and the one at its tip; between them it arches over people
-    p=[np.array(q) for q in X.lines(m,f)[1]]; q=np.concatenate([a+(b-a)*np.linspace(0,1,12)[:,None] for a,b in zip(p,p[1:])]); ok=q[:,2]*K.SC<5.5; w=np.flatnonzero(ok)
+    p=[np.array(q) for q in X.lines(m,f)[1]]; q=np.concatenate([a+(b-a)*np.linspace(0,1,12)[:,None] for a,b in zip(p,p[1:])]); h=q[:,2]*K.SC; ok=h<max(5.5,h.min()+.4); w=np.flatnonzero(ok)
     cuts=np.flatnonzero(np.diff(w)>1); first=(w[0],w[cuts[0]] if len(cuts) else w[-1]); last=(w[cuts[-1]+1] if len(cuts) else w[0],w[-1]); return [q[i] for i in first+last]
 for m in ('Sweep','SweepLeft'):
     st=round(K.W[m][0]*60); a,b=[round(q*60) for q in X.HIT[m]]; arc=[]

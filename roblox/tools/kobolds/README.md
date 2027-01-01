@@ -12,5 +12,10 @@ Order in Studio (creature base installed): import the FBX files, run `install_ko
 The film counts texture rows from the top and Blender from the bottom: `body.py` turns V over. Nothing has been measured in Studio yet.
 
 ## Their home (Coal Cave, Old Workings)
-`python3 home.py LUAU` runs KoboldHome, KoboldMind and KoboldDen on the creature base, with the gallery's real way laid flat (no walls: the test measures how far from the middle each one gets; the gallery is at least 3.3 studs wide to either side). Installer: `python3 roblox/loot/build_install.py --set kobold-home`.
+`python3 home.py LUAU` runs KoboldHome, KoboldMind and KoboldDen on the creature base, with the gallery's real way laid flat (no walls: the test measures how far from the middle each one gets, how wide the way past them stays, and how far their hands are from what they hold). Installer: `python3 roblox/loot/build_install.py --set kobold-home`.
+
+`python3 nest.py COALCAVE.glb OUT.glb` builds the seven shapes of their corner for the spots in `KoboldDen.CFG.Corner`, prints their places (they go into CORNER of KoboldHome) and writes `install/install_kobold_corner.lua`. Change a spot, run it again.
+
+In Studio, after `install_kobolds` and the mines: import `KoboldCorner.glb`, run `install_kobold_corner.lua` (it says so if the importer turned or scaled it in a way it does not understand), then `install_kobold_home.lua`. F2, Entities: "Kobold home ...". Look at: hands on the sack, nobody stuck, frames at the corner.
+
 Left free for the mines: the foot of the stair and 30 studs before the Needle Lake doorway (the way begins at 14), twelve studs round the lift (it ends at 74).

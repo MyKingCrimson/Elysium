@@ -176,6 +176,13 @@ local function lead(b: any, who: string)
 	b.model:SetAttribute("Lead", who)
 end
 
+-- His roar is what frightens: whoever he has in front of him then, once in a fight (progression's FearService, where the game has it).
+local function frighten(b: any)
+	local found = script.Parent:FindFirstChild("FearService")
+	local fear = found and require(found) :: any
+	if fear and fear.around then fear.around(b.model, DRAKE.Fear.Studs, DRAKE.Fear.Seconds) end
+end
+
 function DrakeMind.think(b: any, now: number)
 	local def, own, mine, state = b.def, b.def.own, b.own, b.model:GetAttribute("CombatState")
 	if not mine.lead then
@@ -242,6 +249,7 @@ function DrakeMind.think(b: any, now: number)
 		mine.busyUntil = now + own.Roar
 		b.model:SetAttribute("Move", "Roar")
 		World.show(b, "roar")
+		frighten(b)
 		return
 	elseif b.mode == "roam" then -- struck by somebody he had not seen
 		World.show(b, "fight")

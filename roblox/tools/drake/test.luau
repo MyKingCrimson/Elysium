@@ -176,3 +176,117 @@ function PARTS.drake_marks()
 	print(string.format("%d of %d marked spots are touched", all - wrong, all))
 	assert(wrong <= 0.08 * all, "the snow shivers where nothing comes down")
 end
+
+-- Between his moves: nothing jumps, no joint goes past its limit, his feet stay where they stand, and no stretch of it comes again
+function PARTS.drake_alive()
+	local LIFE, BOOK, RIG = require({ __mod = "DrakeLiving" }), require({ __mod = "DrakeClips" }), require({ __mod = "DrakeRig" })
+	local function frames(pose)
+		local out = {}
+		local function of(name)
+			if out[name] then return out[name] end
+			local part = RIG.Parts[name]
+			local own, parent = pose[name] or CFrame.identity, part.parent
+			out[name] = if parent then of(parent) * (own + (part.pivot - RIG.Parts[parent].pivot)) else own + part.pivot
+			return out[name]
+		end
+		for name in RIG.Parts do of(name) end
+		return out
+	end
+	local function angle(a, b) local _, t = a.Rotation:ToObjectSpace(b.Rotation):ToAxisAngle() return math.abs(t) end
+	local WATCH = { "Hips", "Chest", "Neck1", "Neck4", "Head", "FL1", "FL2", "FL3", "HR1", "HR2", "HR3", "Tail0", "WL0", "Jaw" }
+	local poses = {}
+	for _, case in { { "watches somebody", function(t) return 0.5 * math.sin(t * 0.21), -0.05 end }, { "alone", function() return nil, nil end }, { "is circled, and turns", function(t) return 0.9, 0, 0.5 * math.sin(t * 0.4) end } } do
+		local life = LIFE.new(7)
+		local worst, who, slip, most, lows, highs, yaws, was, wasRate, jerk = 0, "", 0, 0, 99, 0, {}, nil, {}, 0
+		local stand = {}
+		BOOK.Book:sample("Stand", 0, stand)
+		local base = frames(stand)
+		for f = 1, 180 * 60 do
+			local t = f / 60
+			local yaw, pitch, turn = case[2](t)
+			LIFE.step(life, 1 / 60, { yaw = yaw, pitch = pitch, lead = "Blue", speed = 0, turn = turn or 0, walk = 0, effort = if t % 40 < 2 then 1 else 0 })
+			local pose = table.clone(stand)
+			LIFE.draw(life, pose, 1)
+			local now = frames(pose)
+			if was then
+				for _, name in WATCH do
+					local a = angle(was[name], now[name]) * 60
+					if a > worst then worst, who = a, name end
+				end
+				local v = (now.Head.Position - was.Head.Position) * 60
+				if wasRate.Head then jerk = math.max(jerk, (v - wasRate.Head).Magnitude * 60) end
+				wasRate.Head = v
+			end
+			for i, name in { "FL3", "FR3", "HL3", "HR3" } do
+				local off = now[name].Position - base[name].Position - life.feet[i]
+				slip = math.max(slip, off.Magnitude)
+				assert(angle(now[name], base[name]) < 0.02, "a paw turns")
+			end
+			for i, name in { "Head", "Neck6", "Neck5", "Neck4", "Neck3", "Neck2", "Neck1" } do most = math.max(most, math.abs(life.at[i][1]), math.abs(life.at[i][2])) end
+			lows, highs = math.min(lows, now.Head.Position.Y), math.max(highs, now.Head.Position.Y)
+			if f % 6 == 0 then table.insert(yaws, { now.Head.Position.X, now.Head.Position.Y }) end
+			was = now
+			if f % 120 == 0 and #poses < 40 then table.insert(poses, pose) end
+		end
+		-- the likeness of ten seconds of it to any other ten seconds
+		local like = 0
+		for a = 1, #yaws - 200, 50 do
+			for b = a + 100, #yaws - 100, 10 do
+				local d = 0
+				for k = 0, 99, 5 do d += (yaws[a + k][1] - yaws[b + k][1]) ^ 2 + (yaws[a + k][2] - yaws[b + k][2]) ^ 2 end
+				like = math.max(like, 1 / (1 + math.sqrt(d / 20)))
+			end
+		end
+		print(string.format("%s, 180 s: fastest joint %.1f radians a second (%s), head pulled at most %.0f studs/s2, widest joint %.2f, head between %.1f and %.1f studs high, feet slip %.2f studs, nearest two stretches differ by %.1f studs",
+			case[1], worst, who, jerk, most, lows, highs, slip, 1 / like - 1))
+		assert(worst < 4 and jerk < 220 and most < 0.6 and slip < 0.12 and 1 / like - 1 > 0.4)
+	end
+	local life, pose = LIFE.new(3), {}
+	BOOK.Book:sample("Stand", 0, pose)
+	local c = CLOCK()
+	for _ = 1, 2000 do LIFE.step(life, 1 / 60, { yaw = 0.3, pitch = 0, speed = 0, turn = 0, walk = 0, effort = 0 }) local p = table.clone(pose) LIFE.draw(life, p, 1) end
+	print(string.format("his life costs %.3f ms a picture", (CLOCK() - c) / 2000 * 1000))
+end
+
+-- Moments of his life for pictures (tools/drake/stills.py): every bone's place and turn, seen from the spot under him
+function PARTS.drake_moments()
+	local LIFE, BOOK, RIG = require({ __mod = "DrakeLiving" }), require({ __mod = "DrakeClips" }), require({ __mod = "DrakeRig" })
+	local function out(label, pose)
+		local all = {}
+		local function of(name)
+			if all[name] then return all[name] end
+			local part = RIG.Parts[name]
+			local own, parent = pose[name] or CFrame.identity, part.parent
+			all[name] = if parent then of(parent) * (own + (part.pivot - RIG.Parts[parent].pivot)) else own + part.pivot
+			return all[name]
+		end
+		for name in RIG.Parts do
+			local cf = of(name)
+			local x, y, z = cf:VectorToWorldSpace(Vector3.xAxis), cf:VectorToWorldSpace(Vector3.yAxis), cf:VectorToWorldSpace(Vector3.zAxis)
+			print(string.format("M %s %s %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f", label, name, cf.Position.X, cf.Position.Y, cf.Position.Z, x.X, x.Y, x.Z, y.X, y.Y, y.Z, z.X, z.Y, z.Z))
+		end
+	end
+	local life, seen = LIFE.new(7), {}
+	local function picture(f)
+		local pose = {}
+		BOOK.Book:sample("Stand", 0, pose)
+		BOOK.Book:sample("Tails", f * 0.9 % BOOK.Frames.Tails, pose)
+		LIFE.draw(life, pose, 1)
+		return pose
+	end
+	local prey = { 0.3, -0.12 }
+	for f = 1, 240 * 60 do
+		LIFE.step(life, 1 / 60, { yaw = prey[1], pitch = prey[2], lead = "Blue", speed = 0, turn = 0, walk = 0, effort = 0 })
+		local mood = string.gsub(life.mood.name, " ", "_")
+		if not seen[mood] and life.moodUntil - life.t < 0.1 and math.abs(life.rise) + math.abs(life.past) > (if mood == "stare" then -1 elseif mood == "tower" then 0.95 else 0.25) then seen[mood] = true out(mood, picture(f)) end
+		if not seen.paw and life.paw > 0 and life.paw < 3 and math.abs((life.t - life.pawAt) / life.pawLong - 0.42) < 0.02 then seen.paw = true out("paw", picture(f)) end
+	end
+	-- somebody runs from his right to his left: eyes and head first, the neck after them
+	life = LIFE.new(5)
+	for f = 1, 300 do LIFE.step(life, 1 / 60, { yaw = -0.9, pitch = -0.1, lead = "Blue", speed = 0, turn = 0, walk = 0, effort = 0 }) end
+	life.past, life.moodUntil = 0, life.t + 9
+	for f = 0, 90 do
+		if f == 0 or f == 12 or f == 26 or f == 80 then out("turn" .. f, picture(f)) end
+		LIFE.step(life, 1 / 60, { yaw = 0.8, pitch = -0.1, lead = "Blue", speed = 0, turn = 0, walk = 0, effort = 0 })
+	end
+end
