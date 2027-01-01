@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: the numbers of the kobolds' home in the Old Workings of the Coal Cave, the way through it, and how its people grow in number: by what they know, never by the clock alone.
 -- Dependencies: none (pure sums, run offline by tools/kobolds/home.py).
--- Public: CFG; way(points) -> { length, at(s, side?), of(point) -> (s, off, up), turn(s) }; side(s, wanted) -> side; grow(people, know, minutes, empty) -> (people, know).
+-- Public: CFG; way(points) -> { length, at(s, side?), of(point) -> (s, off, up), turn(s) }; side(s, wanted) -> side; grow(people, know, minutes, empty) -> (people, know); bands(people, now) -> bands: who keeps company with whom.
 --
 -- Places are studs from the mine's mouth (MineConfig), as the mine's own data has them. `s` is studs along the way, `side` studs to the left of it.
 local KoboldDen = {}
@@ -14,12 +14,21 @@ local CFG = {
 	},
 	Range = { 14, 74 }, -- from here to there they are at home; the stair, the mouth of Needle Lake and twelve studs round the lift stay free
 	Breadth = 9, High = 9, -- somebody this near to the way counts as in their home
-	Side = 1.8, -- how far from the middle they walk
+	Side = 2.2, -- how far from the middle they walk
 	Tight = { { 30, 36, 0 }, { 43, 51, -1.2 }, { 51.5, 57, 1.8 } }, -- a fallen prop or their own heap in the way: between these two, at least so far to the left
 	Nest = { s = 47, side = -3.9, ring = 2.6 }, -- the heap of what they carried off; the lessons are held before it
-	People = { "KoboldElder", "KoboldTail", "KoboldClaw", "KoboldHorn", "KoboldScale", "KoboldYoung" }, -- who lives there at first
-	Posts = { KoboldElder = { 49, 3 }, KoboldTail = { 24, 9 }, KoboldClaw = { 36, 9 }, KoboldHorn = { 62, 9 }, KoboldScale = { 55, 7 }, KoboldYoung = { 44, 8 } }, -- where each strolls, and how far
-	Most = 9,
+	People = { "KoboldTail", "KoboldClaw", "KoboldHorn", "KoboldScale", "KoboldElder", "KoboldTail", "KoboldYoung", "KoboldYoung" }, -- who lives there at first
+	Size = "Small", -- which of them: people work here and the gallery is low, so the small ones ("" for the full grown)
+	Bands = { -- two pairs and a group; each goes about together, whoever comes first in Lead leads it
+		Scouts = { post = 25, far = 9, most = 2 }, -- a pair at the near end: they see everybody first
+		Carriers = { post = 64, far = 8, most = 2 }, -- a pair at the far end, where the things come from
+		Hearth = { post = 48, far = 5, most = 99 }, -- the Elder, the young ones and who is left, round the heap
+	},
+	Order = { "Scouts", "Carriers", "Hearth" },
+	Lead = { KoboldElder = 1, KoboldClaw = 2, KoboldHorn = 3, KoboldScale = 4, KoboldTail = 5, KoboldYoung = 6 },
+	Beside = { { 0, 0 }, { -1.9, 1.5 }, { 2.1, -1.4 }, { -3.9, -1.5 }, { 4.1, 1.5 }, { -5.8, 1.4 }, { 6, -1.5 }, { -7.6, -1.5 } }, -- where each goes beside the one who leads: along the way, and to the side
+	Follow = { Late = { 0.2, 0.9 }, Loose = 1.3, Talk = { 1.6, 4 } }, -- seconds until they come after; studs out of place before they move up; seconds they look at one of them before they look at another
+	Most = 12,
 	Know = { -- PROPOSED numbers
 		Need = 8, -- so much has to be known before there can be one more
 		Watch = 1 / 15, Cap = 6, -- a second of watching somebody; the most one visitor can teach them in a visit
@@ -29,12 +38,16 @@ local CFG = {
 	},
 	Shy = { -- how they are with somebody who does them nothing
 		Flee = 8, To = 15, -- nearer than this they scurry off, to this far
-		Creep = 4, Near = 9, Dash = { 2, 4.5 }, Pause = { 0.7, 2.2 }, -- who stands still so long is looked at from nearby, in little dashes
+		Heed = 7, -- who is so much farther off goes along when one of its company bolts
+		Creep = 4, Near = 8, Behind = 1.7, -- the next of them stays so much farther back
+		Dash = { 2, 4.5 }, Pause = { 0.7, 2.2 }, -- who stands still so long is looked at from nearby, in little dashes
 		Corner = { 3.6, 2.5 }, -- somebody stands on top of it for so long and it can go nowhere: it bites
 		Touch = { 5, 5 }, Warn = 2, -- so near to the heap, for so long; they all look up after this long
 		Still = 3, -- studs a second and less is standing still
 	},
-	Anger = { Lasts = 14, Lost = 3, AtOnce = 2, Ring = 11, Near = 8.5, Help = 45 }, -- seconds after the last blow; out of sight so long; how many strike at once, where the others wait
+	Anger = { Lasts = 14, Lost = 3, AtOnce = 2, Ring = 9, Near = 7, Help = 45, -- seconds after the last blow; out of sight so long; how many strike at once, where the others wait
+		Round = { Past = 4.5, Wide = 2.8, Seconds = 2.2, Again = 6 }, -- the second of a pair runs round to your other side: so far past you, so far beside you, for so long at most
+		Scared = 7 }, -- seconds one keeps away after the last of its company fell
 	Lesson = { Clear = 13, Hold = 5, Hop = 0.55, Patience = 25 },
 	Look = 0.2, -- seconds between two looks at who is there
 	Linger = 30, -- seconds after the last one left the mine until they are put away
@@ -127,6 +140,29 @@ function KoboldDen.grow(people: { string }, know: number, minutes: number, empty
 		know -= CFG.Know.Need
 	end
 	return now, know
+end
+
+-- Who keeps company with whom: two by two at either end, the Elder, the young and the rest at the heap. `now` is how it was: nobody changes without a reason,
+-- one who has lost the other goes to the heap, and when two grown ones are to spare there, they go out as a pair.
+function KoboldDen.bands(people: { string }, now: { string }?): { string }
+	local bands: { string }, free, count = {}, {}, { Scouts = 0, Carriers = 0, Hearth = 0 }
+	for i, kind in people do
+		local was = now and now[i]
+		local home = kind == "KoboldElder" or kind == "KoboldYoung"
+		bands[i] = if home or not was then "Hearth" else was
+		count[bands[i]] += 1
+	end
+	for i, band in bands do
+		if band ~= "Hearth" and count[band] == 1 then bands[i], count[band] = "Hearth", 0 end
+	end
+	for i, kind in people do
+		if bands[i] == "Hearth" and kind ~= "KoboldElder" and kind ~= "KoboldYoung" then table.insert(free, i) end
+	end
+	for _, band in { "Scouts", "Carriers" } do
+		if count[band] > 0 or #free < 2 then continue end
+		for _ = 1, 2 do bands[table.remove(free, 1) :: number] = band end
+	end
+	return bands
 end
 
 return KoboldDen

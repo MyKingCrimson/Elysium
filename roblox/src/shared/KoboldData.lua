@@ -1,7 +1,7 @@
 --!strict
--- Purpose: the six kobolds' rows for CreatureData.Kinds, and the numbers of how they look.
+-- Purpose: the six kobolds' rows for CreatureData.Kinds, full grown and small, and the numbers of how they look.
 -- Dependencies: none.
--- Public: Kinds[kind], Order, Who[kind] = the kobold's name in KoboldRig, KoboldClips and KoboldReach, Glow.
+-- Public: Kinds[kind], Order, Who[kind] = the kobold's name in KoboldRig, KoboldClips and KoboldReach, Glow; Small, and a row <kind>Small for each: the same one, smaller (size).
 --
 -- Every attack is one clip: about a second of warning, one stroke, then a weakness of its own (the claw sticks in the ground, the hammer is too heavy to
 -- lift at once ...). A kobold may do nothing else until that is over: KoboldReach, free.
@@ -69,5 +69,43 @@ KoboldData.Who = { KoboldClaw = "Claw", KoboldHorn = "Horn", KoboldScale = "Scal
 
 -- what shines: where the piece it was broke off, and the lamp
 KoboldData.Glow = { Crack = Color3.fromRGB(236, 142, 60), Lamp = Color3.fromRGB(255, 178, 84) }
+
+-- The small ones, for narrow places where people work: two thirds as large, quicker on their feet, weaker alone. They come in pairs and groups. PROPOSED numbers.
+local SMALL = {
+	Size = 0.65, Young = 0.72, -- times as large
+	Health = 0.55, Damage = 0.6, Poise = 0.6, Knockback = 0.5, Speed = 0.9,
+	Top = 3.1, -- a blade swung over the ground at hip height still finds them: studs from the ground to where a blow can meet them
+	MidFrom = 22, FarFrom = 52, -- studs from which on they wear the lighter meshes
+}
+KoboldData.Small = SMALL
+
+local function smaller(kind: string): any
+	local row = table.clone(KoboldData.Kinds[kind])
+	local k = if kind == "KoboldYoung" then SMALL.Young else SMALL.Size
+	local function rounded(n: number): number return math.floor(n + 0.5) end
+	row.size, row.template, row.body = k, row.body, row.body .. "Small"
+	row.name = if kind == "KoboldYoung" then "Tiny Kobold" else "Little " .. row.name
+	row.health = rounded(row.health * SMALL.Health)
+	row.speed, row.stroll = row.speed * SMALL.Speed, row.stroll * SMALL.Speed
+	row.root, row.float, row.wide = row.root * k, row.float * k, row.wide * k
+	local middle = row.float + row.root.Y / 2
+	row.hit = { radius = row.hit.radius * k, below = middle - 0.1, above = math.max(row.hit.above * k, SMALL.Top - middle), back = 0 }
+	local strike = table.clone(row.attacks.Strike)
+	strike.damage, strike.poise = rounded(strike.damage * SMALL.Damage), rounded(strike.poise * SMALL.Poise)
+	strike.knockback = strike.knockback and rounded(strike.knockback * SMALL.Knockback)
+	strike.reach = { 0, strike.reach[2] * k }
+	row.attacks = { Strike = strike }
+	row.own = table.clone(row.own)
+	row.own.Engage *= k
+	return row
+end
+
+for _, kind in table.clone(KoboldData.Order) do
+	KoboldData.Kinds[kind].tribe = "Kobold" -- they do not wound one another
+	local small = kind .. "Small"
+	KoboldData.Kinds[small] = smaller(kind)
+	KoboldData.Who[small] = KoboldData.Who[kind]
+	table.insert(KoboldData.Order, small)
+end
 
 return KoboldData

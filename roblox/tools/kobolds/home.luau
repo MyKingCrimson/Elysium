@@ -21,18 +21,20 @@ end
 local function people() return folder:GetChildren() end
 local function spot(k) return WAY:of(origin:PointToObjectSpace(k:FindFirstChild("HumanoidRootPart").Position)) end
 local strikes = 0
+local where_ = ""
 local function look()
 	local busy = 0
 	for _, k in people() do
 		if k:FindFirstChild("Humanoid").Health <= 0 then continue end
 		local s, off = spot(k)
+		if off > widest and off > 3.5 then where_ = string.format("%.1f at %.0f %s %s", off, s, mode(k), k:GetAttribute("Kind")) end
 		widest, lowest, highest = math.max(widest, off), math.min(lowest, s), math.max(highest, s)
 		if mode(k) == "strike" then busy += 1 end
 	end
 	strikes += busy
 	return busy
 end
-local function report(what) print(string.format("%s: farthest from the middle %.1f, between %.0f and %.0f", what, widest, lowest, highest)) widest, lowest, highest = 0, 99, 0 end
+local function report(what) print(string.format("%s: farthest from the middle %.1f, between %.0f and %.0f", what, widest, lowest, highest) .. " " .. where_) where_ = "" widest, lowest, highest = 0, 99, 0 end
 
 function PARTS.kobold_home()
 	clear()
@@ -44,9 +46,24 @@ function PARTS.kobold_home()
 	assert(#people() == 0, "nobody while nobody is there")
 	foe.CFrame = CFrame.new(5000, 3, 5000)
 	pl:SetAttribute("InCave", "CoalCave")
-	assert(#people() == 6, "six live there: " .. #people())
-	-- among themselves
-	go(90, look)
+	assert(#people() == 8, "eight live there: " .. #people())
+	-- among themselves, somebody close by who is not with them: they think as often as when they are seen
+	put(foe, 44) foe.CFrame += Vector3.new(0, 30, 0)
+	local apart, alone, n = {}, 0, 0
+	go(90, function()
+		look()
+		local list = people()
+		for a, b in { { 1, 2 }, { 3, 4 } } do apart[a] = (apart[a] or 0) + math.abs(spot(list[b[1]]) - spot(list[b[2]])) end
+		for i = 6, 8 do apart[i] = (apart[i] or 0) + math.abs(spot(list[i]) - spot(list[5])) end
+		for i, k in list do
+			local least = 99
+			for j, o in list do if i ~= j then least = math.min(least, math.abs(spot(k) - spot(o))) end end
+			if least > 6 then alone += 1 end
+		end
+		n += 1
+	end)
+	print(string.format("on average %.1f and %.1f studs between the two of a pair, %.1f, %.1f, %.1f from the Elder; alone %.1f%% of the time", apart[1] / n, apart[2] / n, apart[6] / n, apart[7] / n, apart[8] / n, alone / n / 8 * 100))
+	assert(apart[1] / n < 4 and apart[2] / n < 4 and alone / n / 8 < 0.05, "never alone")
 	report("90 s among themselves")
 	assert(strikes == 0)
 	-- somebody comes down the stair, slowly
@@ -74,24 +91,32 @@ function PARTS.kobold_home()
 	put(foe, 20)
 	local taught = false
 	go(40, function() look() taught = taught or HOME.state().lesson end)
-	assert(taught and #people() == 7, "a seventh: " .. #people())
+	assert(taught and #people() == 9, "a ninth: " .. #people())
 	report("a lesson")
-	local young = people()[7]
-	assert(young:GetAttribute("Kind") == "KoboldYoung") go(2, look) assert(math.abs(young:FindFirstChild("HumanoidRootPart").Position.Y - 1.1) < 0.2, "it stands: " .. young:FindFirstChild("HumanoidRootPart").Position.Y)
+	local young = people()[9]
+	assert(young:GetAttribute("Kind") == "KoboldYoungSmall") go(2, look) assert(math.abs(young:FindFirstChild("HumanoidRootPart").Position.Y - 0.79) < 0.2, "it stands: " .. young:FindFirstChild("HumanoidRootPart").Position.Y)
+	CFG.Know.Need = 99 -- no more lessons while the rest is counted
 	-- hands in their heap
 	put(foe, CFG.Nest.s, -2)
 	go(CFG.Shy.Touch[2] - 0.7, look) assert(not HOME.state().angry) go(1.2, look) assert(HOME.state().angry, "robbed")
 	local most, wounds = 0, 0
-	go(12, function() most = math.max(most, look()) if hum.Health < 100 then wounds += 1 hum.Health = 100 end end)
+	local sides = 0
+	go(12, function()
+		local front, back = false, false
+		for _, k in people() do local at = spot(k) - CFG.Nest.s if math.abs(at) < 6 then if at > 0 then front = true else back = true end end end
+		if front and back then sides += 1 end
+		most = math.max(most, look()) if hum.Health < 100 then wounds += 1 hum.Health = 100 end end)
+	print(string.format("on both sides %.0f%% of the time", sides / 7.2))
 	print(string.format("robbed: at most %d strike at once, %d wounds in 12 s", most, wounds))
 	assert(wounds >= 2, "they mean it") assert(most <= CFG.Anger.AtOnce + 2)
 	report("a fight")
 	-- runs off down the stair: they let go
 	for s = 44, 0, -0.27 do put(foe, s, 0, 16) go(1 / 60, look) hum.Health = 100 end
-	foe.CFrame = CFrame.new(5000, 3, 5000)
+	for _, k in people() do local h = k:FindFirstChild("Humanoid") assert(h.Health == h.MaxHealth, "they wounded one of their own") end
+	foe.CFrame += Vector3.new(0, 30, 0)
 	go(6, look) assert(not HOME.state().angry, "over") go(3, look)
 	report("they let go")
-	assert(widest < 4.2)
+	assert(widest < 5)
 	-- a blow
 	put(foe, 30) go(8, look) strikes = 0
 	local k = people()[3] put(foe, spot(k) - 6) k:FindFirstChild("Humanoid").Health -= 20
@@ -99,14 +124,20 @@ function PARTS.kobold_home()
 	hum.Health = 100 go(10, function() look() hum.Health = 100 end) assert(strikes > 0)
 	-- one falls, and it stays fewer
 	k:FindFirstChild("Humanoid").Health = 0 go(DATA.Service.Remains + 5, function() hum.Health = 100 end)
-	assert(#HOME.state().people == 6, "one fewer")
+	assert(#HOME.state().people == 8, "one fewer: " .. table.concat(HOME.state().people, " ") .. HOME.state().know)
 	-- nobody there: put away, remembered
 	foe.CFrame = CFrame.new(5000, 3, 5000)
 	pl:SetAttribute("InCave", nil) go(CFG.Linger + 1)
-	assert(SERVICE.count() == 0 and #HOME.state().people == 6, "put away and remembered")
+	assert(SERVICE.count() == 0 and #HOME.state().people == 8, "put away and remembered: " .. #HOME.state().people)
 	HOME.empty() pl:SetAttribute("InCave", "CoalCave")
-	assert(#people() == 1 and people()[1]:GetAttribute("Kind") == "KoboldYoung", "the piece that was left")
-	HOME.reset() assert(#people() == 6)
+	assert(#people() == 1 and people()[1]:GetAttribute("Kind") == "KoboldYoungSmall", "the piece that was left")
+	HOME.reset() assert(#people() == 8)
+	-- who keeps company with whom
+	local function bands(list, was) return table.concat(DEN.bands(list, was), " ") end
+	assert(bands(CFG.People) == "Scouts Scouts Carriers Carriers Hearth Hearth Hearth Hearth", bands(CFG.People))
+	assert(bands({ "KoboldClaw", "KoboldHorn", "KoboldElder" }, { "Scouts", "Carriers", "Hearth" }) == "Scouts Scouts Hearth", "the two that are left go together")
+	assert(bands({ "KoboldClaw", "KoboldElder" }, { "Scouts", "Hearth" }) == "Hearth Hearth")
+	CFG.Know.Need = 8
 	-- how they grow
 	local list, know = DEN.grow({ "KoboldYoung" }, 0, 32, 0) assert(#list == 1 and list[1] ~= "KoboldYoung" and know == 0, "it grows up")
 	list = DEN.grow(list, 0, 32, 0) assert(list[1] == "KoboldElder")

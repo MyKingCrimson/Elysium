@@ -1,12 +1,13 @@
 --!strict
 -- Purpose: the kobolds' home in the Old Workings of the Coal Cave: fills it when somebody is in the mine, puts it away when nobody is, and remembers who is left and what they know.
--- Dependencies: KoboldDen (numbers), KoboldMind (what each does), CreatureService's World, MinePlace (where the mine stands; the players' InCave and NearMine), ItemModels (the heap of what they carried off).
+-- Dependencies: KoboldDen (numbers), KoboldSmall (their bodies), KoboldMind (what each does), CreatureService's World, MinePlace (where the mine stands; the players' InCave and NearMine), ItemModels (the heap of what they carried off).
 -- Public: start(world, hunter), by CreatureMinds; state(), learn(), reset(), empty(); ServerStorage.KoboldHome:Invoke(action, player?) -> { ok, msg } for the F2 menu.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 local DEN = require(script.Parent:WaitForChild("KoboldDen")) :: any
 local MIND = require(script.Parent:WaitForChild("KoboldMind")) :: any
+local SMALL = require(script.Parent:WaitForChild("KoboldSmall")) :: any
 local CFG = DEN.CFG
 
 -- What lies in the heap: models the game has (ItemModels.build), studs from its middle (x along the way, y up, z towards the rock), degrees, how large, its metal.
@@ -36,15 +37,15 @@ local filled, heap = false, nil :: Model?
 local function kindsNow(): { string }
 	if not filled then return kinds end
 	local list = {}
-	for _, b in den.people do table.insert(list, b.kind) end
+	for _, b in den.people do table.insert(list, b.own.kind) end
 	return list
 end
 
 local function settle(kind: string, s: number, side: number, facing: Vector3?): any
 	local at = den.origin:PointToWorldSpace(den.way:at(s, side))
-	local b = World.bear(kind, CFrame.lookAt(at, at + (facing or den.origin:VectorToWorldSpace(den.way:turn(s)))))
+	local b = World.bear(kind .. CFG.Size, CFrame.lookAt(at, at + (facing or den.origin:VectorToWorldSpace(den.way:turn(s)))))
 	if not b then return nil end
-	MIND.settle(b, den, s)
+	MIND.settle(b, den, kind, s)
 	table.insert(den.people, b)
 	return b
 end
@@ -55,6 +56,7 @@ local function born(pupil: any)
 	local b = settle("KoboldYoung", CFG.Nest.s, 0.6)
 	if not b then return end
 	local to = World.origin(b)
+	MIND.company(den)
 	local hop = CFG.Lesson.Hop
 	World.show(b, "roam")
 	World.fly(b, hop, function(t: number): CFrame
@@ -97,11 +99,15 @@ local function fill()
 	den.know, den.lookedAt, den.anger, den.lesson = know, now, nil, nil
 	table.clear(den.seen)
 	table.clear(den.strikers)
+	local bands, n = DEN.bands(kinds), {}
 	for i, kind in kinds do
-		local post = CFG.Posts[kind]
-		local s = math.clamp(post[1] + (math.random() - 0.5) * post[2] + (i % 2) * 2, CFG.Range[1], CFG.Range[2])
-		settle(kind, s, DEN.side(s, (i % 3 - 1) * 1.6))
+		local band = bands[i]
+		n[band] = (n[band] or 0) + 1
+		local beside = CFG.Beside[math.min(n[band], #CFG.Beside)]
+		local s = math.clamp(CFG.Bands[band].post + beside[1], CFG.Range[1], CFG.Range[2])
+		settle(kind, s, DEN.side(s, beside[2]))
 	end
+	MIND.company(den)
 	buildHeap()
 end
 
@@ -121,6 +127,7 @@ local function left(b: any)
 	local i = table.find(den.people, b)
 	if not i then return end
 	table.remove(den.people, i)
+	MIND.company(den)
 	if #den.people == 0 then emptyAt = os.clock() end
 end
 
@@ -191,7 +198,7 @@ local function admin(action: string, player: Player?): { ok: boolean, msg: strin
 		return { ok = true, msg = "They know enough for one more. Stand back from their heap and watch." }
 	elseif action == "reset" then
 		KoboldHome.reset()
-		return { ok = true, msg = "Six of them live there, as on the first day." }
+		return { ok = true, msg = "Two pairs and a group of four live there, as on the first day." }
 	elseif action == "empty" then
 		KoboldHome.empty()
 		return { ok = true, msg = "None are left. Leave the mine and come back: one young one will have got up." }
@@ -202,12 +209,13 @@ end
 function KoboldHome.start(world: any, hunter: any)
 	World = world
 	MIND.start(world, hunter)
+	SMALL.bodies()
 	task.spawn(function()
 		while not ReplicatedStorage:GetAttribute("CraftReady") do ReplicatedStorage:GetAttributeChangedSignal("CraftReady"):Wait() end
 		local found = script.Parent:FindFirstChild("MinePlace")
 		local rec = found and (require(found) :: any).records[CFG.Mine]
 		if not rec then return end -- this place has no Coal Cave
-		den = { origin = rec.origin, way = DEN.way(CFG.Way), people = {}, seen = {}, strikers = {}, know = 0, lookedAt = 0, born = born, left = left }
+		den = { origin = rec.origin, way = DEN.way(CFG.Way), people = {}, seen = {}, strikers = {}, bands = {}, know = 0, lookedAt = 0, born = born, left = left }
 		leftAt = os.clock()
 		local hook = Instance.new("BindableFunction")
 		hook.Name = "KoboldHome"

@@ -44,7 +44,12 @@ end
 
 function KoboldPoses.of(kind: string): any
 	local who = DATA.Who[kind]
+	local size = DATA.Kinds[kind].size or 1
 	local parts = RIG[who]
+	if size ~= 1 then -- the same bones, nearer together
+		parts = {}
+		for name, bone in RIG[who] do parts[name] = { parent = bone.parent, pivot = bone.pivot * size } end
+	end
 	local Looks = { Parts = parts }
 
 	-- the bones from the ground to its lamp
@@ -56,7 +61,7 @@ function KoboldPoses.of(kind: string): any
 	end
 
 	function Looks.new(seed: number): any
-		return { pose = {}, mix = CLIPS.mix(), clips = BOOKS.of(who), clip = "", at = nil, step = seed * 0.37 % 1, idle = seed * 137 % 480, look = 0, nod = 0 }
+		return { pose = {}, drawn = if size == 1 then nil else {}, mix = CLIPS.mix(), clips = BOOKS.of(who), clip = "", at = nil, step = seed * 0.37 % 1, idle = seed * 137 % 480, look = 0, nod = 0 }
 	end
 
 	function Looks.update(body: any, dt: number, since: number): ({ [string]: CFrame }, CFrame, any, number?, number?)
@@ -89,7 +94,7 @@ function KoboldPoses.of(kind: string): any
 		end
 		if clip and not dying and since * 60 >= frames[clip] then clip = nil end
 		local played = clip ~= nil
-		clip = clip or gait(state.clip, own.pace, clips.walk)
+		clip = clip or gait(state.clip, own.pace, clips.walk * size)
 		local key = if clip == "Hit" then own.struckAt elseif played then model:GetAttribute("At") else nil
 		if clip ~= state.clip or key ~= state.at then
 			CLIPS.start(state.mix, CFG.Ease[clip])
@@ -102,7 +107,7 @@ function KoboldPoses.of(kind: string): any
 			state.idle = (state.idle + dt * 60) % frames.Idle
 			clips.book:sample("Idle", state.idle, pose, only)
 		else -- its feet hold the ground: the clip goes on by the way it has gone
-			state.step = (state.step + own.pace / (if clip == "Walk" then clips.walk else clips.run) * dt * 60 / frames[clip]) % 1
+			state.step = (state.step + own.pace / ((if clip == "Walk" then clips.walk else clips.run) * size) * dt * 60 / frames[clip]) % 1
 			clips.book:sample(clip, state.step * frames[clip], pose, only)
 		end
 
@@ -127,7 +132,10 @@ function KoboldPoses.of(kind: string): any
 
 		CLIPS.apply(state.mix, pose, dt)
 		own.since = since
-		return pose, place
+		local drawn = state.drawn
+		if not drawn then return pose, place end
+		for name, cf in pose do drawn[name] = cf.Rotation + cf.Position * size end
+		return drawn, place
 	end
 
 	local function lampOf(pose: { [string]: CFrame }): CFrame
@@ -137,7 +145,7 @@ function KoboldPoses.of(kind: string): any
 			cf = cf * CFrame.new(pivot - before) * (pose[name] or CFrame.identity)
 			before = pivot
 		end
-		return cf * CFrame.new(0, -0.4, 0)
+		return cf * CFrame.new(0, -0.4 * size, 0)
 	end
 
 	function Looks.show(body: any, _dt: number, _now: number, dist: number, dark: number, faded: number)
@@ -168,7 +176,7 @@ function KoboldPoses.of(kind: string): any
 			lamps:give(own.lamp)
 			own.lamp = nil
 		end
-		if own.lamp then own.lamp.CFrame = body.root.CFrame:ToObjectSpace(own.place * lampOf(body.state.pose)) end
+		if own.lamp then own.lamp.CFrame = body.root.CFrame:ToObjectSpace(own.place * lampOf(body.state.drawn or body.state.pose)) end
 	end
 
 	function Looks.drop(body: any)
