@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import math
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -18,7 +19,7 @@ from weapons_grand import A, cord, iron, lay, leather, rgb, twine
 from weapons_grand_dark import wood
 
 RIM, WIDE, APEX, POLES, TURNED, FORKS = 2.05, 0.95, 4.7, 2.05, (82, -38, -158), 1.75  # CookConfig.Scene
-SIZES = {"Campfire": 1024, "PotRack": 1024, "Spit": 512, "Ladle": 256, "Bowl": 512, "TrophyPost": 512, "Pelt": 512, "Heart": 256, "Banner": 512, "BannerCloth": 512}
+SIZES = {"Campfire": 1024, "PotRack": 1024, "Spit": 512, "Ladle": 256, "Bowl": 512, "Stew": 512, "TrophyPost": 512, "Pelt": 512, "Heart": 256, "Banner": 512, "BannerCloth": 512}
 
 
 # ---------------------------------------------------------------- shared
@@ -37,7 +38,8 @@ def branch(name, a, b, r0, r1, bow=0.04, seed=0, tone="3b3025", bark=0.6, tris=3
     far = float(np.linalg.norm(b - a))
     lo, hi = np.minimum(a, b) - max(r0, r1) - bow - 0.06, np.maximum(a, b) + max(r0, r1) + bow + 0.06
     for q, _, _ in twigs:
-        lo, hi = np.minimum(lo, A(q) - 0.15), np.maximum(hi, A(q) + 0.15)
+        q = np.atleast_2d(np.array(q, np.float32))
+        lo, hi = np.minimum(lo, q.min(0) - 0.15), np.maximum(hi, q.max(0) + 0.15)
 
     def own(p):
         q = along(p, a, b)
@@ -50,7 +52,8 @@ def branch(name, a, b, r0, r1, bow=0.04, seed=0, tone="3b3025", bark=0.6, tris=3
         r = r0 + (r1 - r0) * np.clip(q[:, 2] / far, 0, 1)
         d = smooth_max(np.hypot(q[:, 0], q[:, 1]) - r, np.maximum(-q[:, 2] + 0.5 * q[:, 0], q[:, 2] - far - 0.6 * q[:, 1]), 0.02)
         for end, t, r_ in twigs:
-            d = smooth_min(d, rod(p, [a + (b - a) * t, A(end)], [r_ * 1.25, r_])[0], 0.05)
+            limb = np.vstack([a + (b - a) * t, np.atleast_2d(np.array(end, np.float32))])
+            d = smooth_min(d, rod(p, limb, np.interp(np.linspace(0, 1, len(limb)), (0, 0.3, 1), (r_ * 1.25, r_ * 1.15, r_ * 0.85)))[0], 0.05)
         return d
 
     def skin(q):
@@ -78,6 +81,36 @@ def branch(name, a, b, r0, r1, bow=0.04, seed=0, tone="3b3025", bark=0.6, tris=3
             c, r = char(s, c, r)
         return c, r, 0 * r
     return Part(name, tuple(lo), tuple(hi), solid, detail, paint, tris, voxel, weight, touches)
+
+
+def moved(part, scale, old, new):
+    """The same part, `scale` times as big, with the place `old` brought to `new`."""
+    old, new = A(old, np.float32), A(new, np.float32)
+    back = lambda p: ((p - new) / scale + old).astype(np.float32)
+    return replace(part, lo=tuple((A(part.lo) - old) * scale + new), hi=tuple((A(part.hi) - old) * scale + new), voxel=part.voxel * scale,
+                   base=lambda p: part.base(back(p)) * scale, detail=lambda p, d: part.detail(back(p), d / scale) * scale, paint=lambda s: part.paint(replace(s, p=back(s.p))))
+
+
+def wedged(at, seed, size=1.0):
+    """Stones jammed round the foot of a post, earth trodden between them."""
+    rng = np.random.default_rng(seed)
+    rocks = [(a + rng.uniform(-0.3, 0.3), rng.uniform(0.2, 0.34) * size, rng.uniform(0.09, 0.22) * size) for a in np.linspace(0, 2 * math.pi, 7)[:-1]]
+
+    def pile(p):
+        q = p - A([*at, 0], np.float32)
+        d = ellipsoid(q, (0, 0, -0.03), (0.42 * size, 0.42 * size, 0.13 * size))
+        for a, r, big in rocks:
+            d = np.minimum(d, ellipsoid(q, (r * math.cos(a), r * math.sin(a), big * 0.45), (big * 1.25, big, big * 0.85)))
+        return np.maximum(d, -0.02 - p[:, 2])
+
+    def stone(s):
+        big, small = fbm(s.p, 3, 4, 2), fbm(s.p, 26, 3, 3)
+        c = rgb("67635a")[None] * (1 + 0.6 * big + 0.4 * small)[:, None]
+        c = lay(c, rgb("4a5232"), step(0.0, 0.25, big) * 0.6)
+        c = lay(c, rgb("2c241b"), step(0.13, 0.05, s.p[:, 2]) * 0.8)
+        return lay(c, rgb("1d1914"), step(0.2, 0.8, s.hollow) * 0.75), 0.88 + 0 * big, 0 * big
+    w = 0.68 * size
+    return Part(f"Rocks{seed}", (at[0] - w, at[1] - w, -0.03), (at[0] + w, at[1] + w, 0.42 * size), pile, lambda p, d: d + 0.04 * size * fbm(p, 4, 4, 5) + 0.01 * fbm(p, 16, 3, 6), stone, int(260 * size), 0.0115, 0.9)
 
 
 def lashing(name, a, b, radius, squash=1.0, pitch=0.06, tone="6b5c42", tris=200, voxel=0.009, weight=1.0, lumpy=0.02, seed=4):
@@ -113,7 +146,8 @@ def campfire():
     stones = []
     for i in range(9):
         a = (i + rng.uniform(-0.16, 0.16)) / 9 * 2 * math.pi
-        size = A([rng.uniform(0.36, 0.5), rng.uniform(0.27, 0.36), rng.uniform(0.2, 0.34)])
+        big = (1.2, 0.72, 1.0, 1.28, 0.66, 1.05, 0.8, 1.22, 0.9)[i]
+        size = A([0.42 * big, 0.32 * big ** 0.6, 0.27 * big ** 1.2]) * rng.uniform(0.94, 1.06, 3)
         stones.append((a, 1.42 + rng.uniform(-0.05, 0.08), size, rng.uniform(-0.35, 0.35), rng.uniform(-0.18, 0.18), i))
 
     def each(p):
@@ -148,7 +182,7 @@ def campfire():
         c = lay(c, rgb("a09a8c"), step(0.3, 1.0, s.edge) * 0.4)
         out = np.hypot(s.p[:, 0], s.p[:, 1])
         inward = -(s.n[:, 0] * s.p[:, 0] + s.n[:, 1] * s.p[:, 1]) / np.maximum(out, 0.1)
-        soot = step(1.62, 1.28, out + 0.25 * big - 0.12 * inward)
+        soot = step(1.68, 1.34, out + 0.3 * big - 0.14 * inward + 0.1 * np.sin(which * 2.6))
         moss = step(0.05, 0.3, big + 0.2 * small) * step(1.45, 1.65, out) * step(0.45, 0.12, s.p[:, 2])
         c = lay(c, rgb("4a5232"), moss * 0.75)
         c = lay(c, rgb("14120f"), soot * 0.9)
@@ -186,9 +220,12 @@ def campfire():
         log.detail = detail
         return log
     logs = []
-    for i, (turn, start, high, r, past) in enumerate(((0.45, 1.3, 0.3, 0.17, 0.06), (1.75, 1.18, 0.34, 0.145, -0.05), (2.95, 1.34, 0.28, 0.18, 0.1), (4.15, 1.2, 0.36, 0.13, 0.0), (5.35, 1.28, 0.3, 0.16, 0.05))):
+    for i, (turn, start, high, r, past) in enumerate(((0.35, 1.42, 0.34, 0.19, 0.1), (1.85, 1.0, 0.42, 0.115, 0.14), (2.85, 1.5, 0.3, 0.2, 0.06), (4.5, 1.14, 0.4, 0.13, 0.02))):
         c, s = math.cos(turn), math.sin(turn)
-        logs.append(crackle(branch(f"Log{i}", (c * start, s * start, 0.17 + r * 0.4), (-c * past, -s * past, high + 0.2), r, r * 0.72, 0.02, i * 2 + 1, "33291f", 0.75, 190, 0.0105, 1.1, char=burnt)))
+        logs.append(crackle(branch(f"Log{i}", (c * start, s * start, 0.17 + r * 0.4), (-c * past, -s * past, high + 0.2), r, r * 0.72, 0.02, i * 2 + 1, "33291f", 0.75, 200, 0.0105, 1.1, char=burnt)))
+    # the fifth burnt through: its end has dropped into the coals
+    logs.append(crackle(branch("Stump", (0.98, -0.86, 0.3), (0.5, -0.5, 0.19), 0.15, 0.14, 0.01, 3, "33291f", 0.7, 130, 0.0105, 1.1, char=burnt)))
+    logs.append(crackle(branch("Fallen", (0.52, -0.16, 0.2), (-0.22, -0.52, 0.24), 0.125, 0.1, 0.03, 8, "1b1613", 0.3, 130, 0.0105, 1.1, char=burnt)))
 
     def bed(p):
         out = np.hypot(p[:, 0], p[:, 1])
@@ -302,10 +339,29 @@ def pot_rack():
 def spit():
     """Two forked sticks and an iron bar with a bent end to turn it by."""
     high = RIM + 0.2
-    forks = [branch(f"Fork{side}", (side * (FORKS + 0.05), 0.03, -0.05), (side * FORKS, 0.2 * 1, high + 0.3), 0.115, 0.075, 0.03, 5 + side, "40352a", 0.7, 260, 0.0115, 0.9, [((side * FORKS, -0.27, high + 0.34), 0.86, 0.07)]) for side in (-1, 1)]
+
+    def fork(side):
+        x, foot = side * FORKS, side * (FORKS + 0.07)
+        post = branch(f"Fork{side}", (foot, 0.02, -0.1), (x, 0, high - 0.1), 0.125, 0.1, 0.02, 5 + side, "40352a", 0.7, 420, 0.0115, 0.9,
+                      [([(x, 0.13, high + 0.02), (x + 0.02, 0.27, high + 0.24), (x, 0.33, high + 0.5 + 0.1 * side)], 0.94, 0.072), ([(x, -0.13, high + 0.02), (x - 0.02, -0.29, high + 0.22), (x + 0.03, -0.35, high + 0.42 - 0.12 * side)], 0.94, 0.066)])
+        was, paint = post.base, post.paint
+        groove = lambda p: rod(p, [(x - 0.5, 0, high + 0.012), (x + 0.5, 0, high + 0.012)], [0.058, 0.058])[0]
+
+        def dark(s):
+            c, r, m = paint(s)
+            rubbed = step(0.05, 0.0, groove(s.p))
+            c = lay(c, rgb("15110e"), step(high - 0.75, high + 0.1, s.p[:, 2] + 0.5 * fbm(s.p, 3, 3, 4)) * step(0.2, -0.9, side * s.n[:, 0]) * 0.85)  # smoke on the side of the fire
+            return lay(c, rgb("7d6a50"), rubbed * 0.8), r - 0.3 * rubbed, m
+        return replace(post, base=lambda p: smooth_max(was(p), -groove(p), 0.01), paint=dark)
+    forks = [f for side in (-1, 1) for f in (fork(side), wedged((side * (FORKS + 0.07), 0.02), 11 + side, 0.85))]
     bar_ = spline([(-2.38, 0, high), (-2.0, 0, high - 0.01), (0, 0, high - 0.03), (2.05, 0, high), (2.25, 0, high), (2.3, 0, high - 0.05), (2.31, 0, high - 0.33), (2.36, 0, high - 0.38), (2.62, 0, high - 0.38)], 40)
     bar = lambda p: rod(p, bar_, np.interp(np.linspace(0, 1, 40), (0, 0.06, 1), (0.008, 0.045, 0.045)))[0]
-    return [*forks, Part("Bar", (-2.44, -0.08, high - 0.48), (2.7, 0.08, high + 0.08), bar, lambda p, d: d + hammered(p, 0.09, 0.007, 2) + 0.004 * fbm(p, 20, 3, 1), lambda s: iron(s, 7, 0.5, 0.8, "2c2a28"), 360, 0.009, 0.8)]
+
+    def sooty(s):
+        c, r, m = iron(s, 7, 0.5, 0.8, "2c2a28")
+        black = step(1.35, 0.5, np.abs(s.p[:, 0]) + 0.5 * fbm(s.p, 4, 3, 8))
+        return lay(c, rgb("0e0d0c"), black * 0.85), r + (0.9 - r) * black * 0.7, m * (1 - 0.8 * black)
+    return [*forks, Part("Bar", (-2.44, -0.08, high - 0.48), (2.7, 0.08, high + 0.08), bar, lambda p, d: d + hammered(p, 0.09, 0.007, 2) + 0.004 * fbm(p, 20, 3, 1), sooty, 360, 0.009, 0.8)]
 
 
 # ================================================================ Ladle and bowl
@@ -354,28 +410,118 @@ def bowl():
     return [Part("Bowl", (-0.47, -0.47, -0.3), (0.47, 0.47, 0.19), solid, detail, paint, 760, 0.0065, 1.0)]
 
 
+def stew():
+    """What is in the pot: thick broth with pieces of root, herbs and small rings of fat. Pale enough to take a colour; smaller, it fills the bowl."""
+    rng = np.random.default_rng(12)
+    lumps = []
+    for i in range(17):
+        r, t = 0.68 * math.sqrt((i + 0.6) / 17), i * 2.39996 + rng.uniform(-0.4, 0.4)
+        turn = np.linalg.qr(rng.normal(size=(3, 3)) + 1.2 * np.eye(3))[0].astype(np.float32)
+        kind = i % 3
+        half = A([(0.1, 0.085, 0.06)[kind], (0.045, 0.07, 0.055)[kind], (0.04, 0.05, 0.05)[kind]]) * rng.uniform(0.8, 1.3)
+        lumps.append((A([math.cos(t) * r, math.sin(t) * r, -0.012]), turn, half, kind))
+
+    def each(p):
+        for at, turn, half, kind in lumps:
+            yield box((p - at) @ turn, (0, 0, 0), half, 0.022), kind
+
+    def solid(p):
+        out = np.hypot(p[:, 0], p[:, 1])
+        d = np.maximum((p[:, 2] - 0.008 * fbm(p, 5, 3, 3) - 0.02 * step(0.72, 0.8, out)) * 0.9, np.maximum(out - 0.8, -0.05 - p[:, 2]))
+        for lump, _ in each(p):
+            d = smooth_min(d, lump, 0.018)  # the broth climbs a little up each piece
+        return np.maximum(d, -0.05 - p[:, 2])
+    fat = [(rng.uniform(-0.62, 0.62), rng.uniform(-0.62, 0.62), rng.uniform(0.018, 0.05)) for _ in range(46)]
+
+    def paint(s):
+        out, big, small = np.hypot(s.p[:, 0], s.p[:, 1]), fbm(s.p, 3, 4, 2), fbm(s.p, 24, 3, 3)
+        c = mix(rgb("7a4d28")[None], rgb("a06c3a")[None], np.clip(0.5 + 1.3 * big, 0, 1)[:, None]) * (1 + 0.25 * small)[:, None]
+        c = lay(c, rgb("2e1a0e"), step(0.6, 0.79, out + 0.06 * big) * 0.85)
+        gloss = np.zeros(len(out), np.float32)
+        for x, y, r in fat:
+            k = np.hypot(s.p[:, 0] - x, s.p[:, 1] - y)
+            gloss = np.maximum(gloss, step(0.009, 0.0, np.abs(k - r)) + 0.35 * step(r, r * 0.8, k))
+        c = lay(c, rgb("d8a85c"), np.clip(gloss, 0, 1) * 0.55)
+        herb, _ = cells(s.p, 0.055, 9, (1, 1, 0.2))
+        leaf = step(0.24, 0.16, herb) * (noise(s.p, 6, 4) > 0.52)
+        c = lay(c, rgb("45562a"), leaf * 0.9)
+        solid_ = np.zeros(len(out), np.float32)
+        for lump, kind in each(s.p):
+            on = step(0.006, -0.006, lump)
+            c = lay(c, rgb(("b9692c", "c9b384", "8f6a4a")[kind]) * (1 + 0.5 * small + 0.5 * big)[:, None], on * 0.92)
+            solid_ = np.maximum(solid_, on)
+        return lay(c, rgb("24150b"), step(0.25, 0.9, s.hollow) * 0.5), 0.3 + 0.35 * solid_ + 0.3 * leaf - 0.1 * np.clip(gloss, 0, 1), 0 * out
+    return [Part("Stew", (-0.83, -0.83, -0.06), (0.83, 0.83, 0.14), solid, lambda p, d: d + 0.004 * fbm(p, 16, 3, 5), paint, 1000, 0.0085, 1.0)]
+
+
 # ================================================================ Trophy post
+BOUGH = [(0.1, -0.02, 2.95), (0.3, -0.05, 3.6), (0.68, -0.08, 4.18), (1.2, -0.1, 4.52), (1.75, -0.1, 4.6), (2.2, -0.08, 4.5), (2.5, -0.06, 4.28)]
+
+
 def trophy_post():
-    """A forked trunk stood in stones, an arm lashed across it."""
-    post = branch("Post", (0, 0.02, -0.1), (0.03, 0.02, 4.62), 0.17, 0.12, 0.05, 4, "3b3025", 0.7, 420, 0.0135, 1.0, [((-0.26, 0.05, 4.72), 0.9, 0.06)])
-    arm = branch("Arm", (-0.9, -0.16, 4.06), (0.88, -0.14, 4.14), 0.1, 0.08, 0.025, 9, "40352a", 0.5, 240, 0.0115, 1.0)
-    tie = lashing("Tie", (-0.075, -0.07, 4.02), (0.09, -0.07, 4.18), 0.215, 1.2, 0.055, "6b5c42", 260, 0.0095, 0.9, 0.012, 5)
-    tie2 = lashing("Tie2", (0.085, -0.07, 4.03), (-0.07, -0.07, 4.17), 0.225, 1.2, 0.055, "63553c", 220, 0.0095, 0.9, 0.012, 2)
-    rng = np.random.default_rng(3)
-    rocks = [(a + rng.uniform(-0.2, 0.2), rng.uniform(0.26, 0.34), rng.uniform(0.13, 0.22)) for a in np.linspace(0, 2 * math.pi, 7)[:-1]]
+    """A young tree cut where it forks: one limb snapped off short, the other bends over and carries the trophy beside the trunk."""
+    post = branch("Post", (0.1, 0.02, -0.1), (-0.06, 0, 2.5), 0.2, 0.17, 0.05, 4, "3b3025", 0.7, 760, 0.0135, 1.0,
+                  [(spline(BOUGH, 12), 0.95, 0.105), ([(-0.3, 0.03, 3.1), (-0.52, 0.06, 3.7), (-0.58, 0.05, 4.02)], 0.95, 0.1)])
+    was, paint = post.detail, post.paint
+    cuts = lambda p: np.min([np.abs(p[:, 2] - z - 0.25 * (p[:, 0] - 0.0)) for z in (1.52, 1.66, 1.79, 1.94, 2.06)], axis=0) + 9 * (p[:, 1] > -0.02) + np.maximum(np.abs(p[:, 0] + 0.02) - 0.11, 0)
+    post = replace(post, detail=lambda p, d: was(p, d) + 0.05 * step(0.032, 0.0, cuts(p)), paint=lambda s: (lay(paint(s)[0], rgb("9a8260"), step(0.03, 0.012, cuts(s.p)) * 0.75), *paint(s)[1:]))
+    ring = lashing("Tie", (-0.05, 0, 2.28), (-0.05, 0, 2.42), 0.205, 1.0, 0.05, "6b5c42", 220, 0.0095, 0.9, 0.01, 5)
+    # a cord of knuckle bones and three feathers, one for every hunt that went badly
+    string = spline([(-0.24, -0.06, 2.36), (-0.17, -0.19, 2.2), (-0.04, -0.24, 2.12), (0.1, -0.2, 2.2), (0.15, -0.08, 2.36)], 16)
+    hung = [(-0.19, -0.19, 2.2, 0.2, 0.3), (-0.1, -0.235, 2.14, 0.26, 0.1), (0.0, -0.245, 2.125, 0.17, -0.15), (0.09, -0.22, 2.17, 0.23, -0.3)]
 
-    def pile(p):
-        d = np.full(len(p), 9, np.float32)
-        for a, r, size in rocks:
-            d = np.minimum(d, ellipsoid(p, (r * math.cos(a), r * math.sin(a), size * 0.45), (size * 1.25, size, size * 0.85)))
-        return np.maximum(d, -0.02 - p[:, 2])
+    def bones(p):
+        d = rod(p, string, np.full(16, 0.014))[0]
+        for x, y, z, far, lean in hung:
+            d = np.minimum(d, rod(p, [(x, y, z), (x + lean * far * 0.4, y - 0.01, z - far * 0.5), (x + lean * far, y, z - far)], [0.03, 0.021, 0.027])[0])
+        return d
 
-    def stone(s):
-        big, small = fbm(s.p, 3, 4, 2), fbm(s.p, 26, 3, 3)
-        c = rgb("67635a")[None] * (1 + 0.6 * big + 0.4 * small)[:, None]
-        c = lay(c, rgb("4a5232"), step(0.0, 0.25, big) * 0.6)
-        return lay(c, rgb("1d1914"), step(0.2, 0.8, s.hollow) * 0.75), 0.88 + 0 * big, 0 * big
-    return [post, arm, tie, tie2, Part("Rocks", (-0.68, -0.68, -0.03), (0.68, 0.68, 0.42), pile, lambda p, d: d + 0.04 * fbm(p, 4, 4, 5) + 0.01 * fbm(p, 16, 3, 6), stone, 300, 0.0115, 0.9)]
+    def bone(s):
+        on = step(0.02, 0.0, 2.1 - s.p[:, 2] + 0 * s.edge) * 0
+        c = rgb("a89a7f")[None] * (1 + 0.5 * fbm(s.p, 12, 3, 2))[:, None]
+        tied = step(0.018, 0.012, rod(s.p, string, np.full(16, 0.001))[0])
+        c = lay(c, rgb("54462f"), np.clip(tied + on, 0, 1))
+        return lay(c, rgb("2e2519"), step(0.1, 0.7, s.hollow) * 0.8), 0.7 + 0 * on, 0 * on
+    plumes = [((-0.56, -0.05, 3.5), -0.16, 0.82, 0.075), ((-0.53, -0.1, 3.5), 0.05, 0.95, 0.085), ((-0.5, -0.06, 3.5), 0.24, 0.7, 0.07)]
+
+    def local(p, at, lean):
+        q = p - A(at, np.float32)
+        return q[:, 0] * math.cos(lean) + q[:, 2] * math.sin(lean), q[:, 1], q[:, 0] * math.sin(lean) - q[:, 2] * math.cos(lean)
+
+    def feathers(p):
+        d = lash(p)
+        for at, lean, far, wide in plumes:
+            x, y, z = local(p, at, lean)
+            x = x - 0.06 * np.sin(z / far * 2.5)
+            w = wide * np.interp(z, (0.1 * far, 0.24 * far, 0.7 * far, far), (0.008, 0.8, 1.0, 0.1)) * (1 - 0.3 * (((z * 9 + np.abs(x) * 9) % 1) > 0.86))
+            vane = np.maximum(section(x, y - 0.25 * np.abs(x) + 0.03 * np.sin(z * 4), w, 0.011), np.maximum(-z, z - far))
+            d = np.minimum(d, vane * 0.6)
+        return d
+
+    def lash(p):
+        q = p - A([-0.53, 0.05, 3.5], np.float32)
+        return np.maximum(np.abs(np.hypot(q[:, 0], q[:, 1]) - 0.105) - 0.02, np.abs(q[:, 2] + 0.2 * q[:, 0]) - 0.07) 
+
+    def plume(s):
+        tied = step(0.025, 0.01, lash(s.p))
+        c, r, m = cord(s, "6b5c42", 3)
+        shade = np.zeros(len(s.p), np.float32)
+        quill = shade.copy()
+        for at, lean, far, wide in plumes:
+            x, y, z = local(s.p, at, lean)
+            near = (np.abs(x - 0.06 * np.sin(z / far * 2.5)) < wide * 1.2) & (z > 0) & (z < far)
+            shade = np.where(near, z / far, shade)
+            quill = np.where(near, step(0.012, 0.005, np.abs(x - 0.06 * np.sin(z / far * 2.5))), quill)
+        grey = mix(rgb("8d867a")[None], rgb("211f1e")[None], step(0.5, 0.8, shade + 0.2 * np.sin(shade * 34))[:, None])
+        grey = lay(grey, rgb("c2b79f"), quill * 0.8)
+        return mix(grey, c, tied[:, None]), 0.75 + 0 * shade, 0 * shade
+    return [post, ring, Part("Bones", (-0.34, -0.33, 1.8), (0.26, 0.0, 2.44), bones, lambda p, d: d + 0.004 * fbm(p, 20, 3, 1), bone, 300, 0.0068, 1.0),
+            Part("Feathers", (-0.86, -0.2, 2.5), (-0.14, 0.24, 3.66), feathers, lambda p, d: d + 0.002 * np.sin((p[:, 2] + np.abs(p[:, 0])) * 160), plume, 420, 0.0068, 1.0), wedged((0.1, 0.02), 3, 1.15)]
+
+
+def on_bough(x):
+    path = spline(BOUGH, 40)
+    return tuple(path[np.abs(path[:, 0] - x).argmin()])
 
 
 def pelt():
@@ -410,15 +556,18 @@ def pelt():
         raw, r, m = leather(s, "7a6549", 8)
         return mix(raw, c, front[:, None]), 0.9 - 0.06 * front, 0 * front
 
+    big, at = 1.33, (1.35, 0.0, 2.55)  # the middle of the hide, beside the trunk
+
     def laces(p):
         d = np.full(len(p), 9, np.float32)
-        for x, x2 in ((-0.66, -0.6), (-0.3, -0.36), (0.28, 0.33), (0.67, 0.62)):
-            low = 3.84 if abs(x) > 0.5 else 3.56
-            hook = [(x, -0.17, low), (x, -0.27, low + 0.1), (x2, -0.285, 4.06), (x2, -0.15, 4.24), (x2, -0.03, 4.1), (x, -0.08, low + 0.1), (x, -0.17, low)]
-            d = np.minimum(d, rod(p, spline(hook, 16), np.full(16, 0.022))[0])
+        for x, low in ((-0.66, 3.84), (-0.3, 3.56), (0.28, 3.56), (0.67, 3.84)):
+            X, Z = x * big + at[0], (low - 3) * big + at[2]
+            bx, by, bz = on_bough(X + (0.06 if x < 0 else -0.04))
+            hook = [(X, -0.235, Z), (X, -0.33, Z + 0.12), (bx, by - 0.14, bz - 0.02), (bx, by, bz + 0.125), (bx, by + 0.12, bz - 0.02), (X, -0.13, Z + 0.12), (X, -0.235, Z)]
+            d = np.minimum(d, rod(p, spline(hook, 18), np.full(18, 0.024))[0])
         return d
-    return [Part("Pelt", (-0.9, -0.42, 1.85), (0.9, -0.02, 4.02), solid, detail, paint, 900, 0.0105, 1.1, (), True),
-            Part("Laces", (-0.78, -0.35, 3.48), (0.78, 0.02, 4.3), laces, lambda p, d: d + 0.005 * np.sin((p[:, 2] + p[:, 0]) * 130), lambda s: cord(s, "7a6a4c", 4), 300, 0.0078, 0.8)]
+    return [moved(Part("Pelt", (-0.9, -0.42, 1.85), (0.9, -0.02, 4.02), solid, detail, paint, 900, 0.0105, 1.1, (), True), big, (0, 0, 3), at),
+            Part("Laces", (0.3, -0.42, 3.15), (2.4, 0.12, 4.82), laces, lambda p, d: d + 0.005 * np.sin((p[:, 2] + p[:, 0]) * 130), lambda s: cord(s, "7a6a4c", 4), 300, 0.0078, 0.8)]
 
 
 def heart():
@@ -451,9 +600,11 @@ def heart():
         c = lay(c, rgb("4f473c"), step(0.05, 0.35, fbm(s.p, 2.5, 4, 6)) * 0.5)
         a, r2, _ = cord(s, "7d6c4c", 2)
         return mix(c, a, rope[:, None]), r * (1 - rope) + r2 * rope, m
-    hang = lambda p: np.minimum(rod(p, spline([(0.02, -0.2, 3.58), (0.03, -0.24, 3.85), (0.05, -0.28, 4.05), (0.05, -0.15, 4.25), (0.05, -0.02, 4.1), (0.03, -0.12, 3.85), (0.02, -0.2, 3.62)], 24), np.full(24, 0.024))[0], ellipsoid(p, (0.03, -0.2, 3.82), (0.055, 0.07, 0.05)))
-    return [Part("Heart", (-0.52, -0.68, 2.54), (0.56, 0.28, 3.8), solid, detail, paint, 1100, 0.0085, 1.0),
-            Part("Cord", (-0.08, -0.34, 3.52), (0.16, 0.04, 4.3), hang, lambda p, d: d + 0.005 * np.sin(p[:, 2] * 140), lambda s: cord(s, "7a6a4c", 4), 160, 0.0068, 0.8)]
+    x, y, z = on_bough(1.45)
+    top = 3.0 + 0.66 * 1.33
+    hang = lambda p: np.minimum(rod(p, spline([(x, y, top - 0.1), (x + 0.02, y - 0.06, top + 0.25), (x + 0.01, y - 0.125, z - 0.03), (x, y, z + 0.125), (x, y + 0.125, z - 0.03), (x - 0.01, y + 0.04, top + 0.25), (x, y, top - 0.1)], 28), np.full(28, 0.027))[0], ellipsoid(p, (x, y, top + 0.2), (0.065, 0.08, 0.06)))
+    return [moved(Part("Heart", (-0.52, -0.68, 2.54), (0.56, 0.28, 3.8), solid, detail, paint, 1100, 0.0085, 1.0), 1.33, at, (x, y, 3.0)),
+            Part("Cord", (x - 0.14, y - 0.24, top - 0.16), (x + 0.16, y + 0.2, z + 0.18), hang, lambda p, d: d + 0.005 * np.sin(p[:, 2] * 140), lambda s: cord(s, "7a6a4c", 4), 160, 0.0068, 0.8)]
 
 
 # ================================================================ Banner
@@ -520,7 +671,7 @@ def banner_cloth():
             Part("Loops", (-1.12, -0.27, 8.12), (1.12, 0.01, 8.47), loops, lambda p, d: d + 0.005 * fbm(p, 14, 3, 2), lambda s: (rgb("b5b0a6")[None] * (1 + 0.5 * fbm(s.p, 9, 3, 2) - 0.5 * s.hollow)[:, None], 0.93 + 0 * s.edge, 0 * s.edge), 300, 0.0085, 0.8)]
 
 
-WEAPONS = {"Campfire": campfire, "PotRack": pot_rack, "Spit": spit, "Ladle": ladle, "Bowl": bowl, "TrophyPost": trophy_post, "Pelt": pelt, "Heart": heart, "Banner": banner, "BannerCloth": banner_cloth}
+WEAPONS = {"Campfire": campfire, "PotRack": pot_rack, "Spit": spit, "Ladle": ladle, "Bowl": bowl, "Stew": stew, "TrophyPost": trophy_post, "Pelt": pelt, "Heart": heart, "Banner": banner, "BannerCloth": banner_cloth}
 
 if __name__ == "__main__":
     out = Path(sys.argv[1])
