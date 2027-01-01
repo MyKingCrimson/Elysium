@@ -1237,7 +1237,7 @@ function A.over(cards: any): any
 	A.CardDeeds = CDEEDS
 	local hooks = require(ServerScriptService:WaitForChild("GroupCards"))(A, CDEEDS).over(CDEEDS.over(out))
 	hooks = (require(ServerScriptService:WaitForChild("GearCards")) :: any)(A, CDEEDS).over(hooks)
-	for _, name in ipairs({ "StanceService", "FearService", "StaminaService", "CampService", "RescueService" }) do -- the body: crouching, fear, running and falling; camps
+	for _, name in ipairs({ "StanceService", "FearService", "StaminaService", "CampService", "RescueService", "BeastService" }) do -- the body: crouching, fear, running and falling; camps
 		local body = require(ServerScriptService:WaitForChild(name) :: any) :: any
 		body.bind(A)
 		hooks = body.over(hooks)

@@ -86,6 +86,9 @@ function M.build(parts: any)
 	row(list, "Fallen", nil, "THE NEAREST OF YOUR GROUP GOES DOWN", {
 		{ text = "Friend down", width = 110, onClick = function() ask("fallen", {}) end },
 	}, nextO())
+	row(list, "Creature", nil, "HEALTH, WEAKNESS AND RESISTANCE OF THE NEAREST ONE", {
+		{ text = "Read", width = 70, onClick = function() ask("beast", {}) end },
+	}, nextO())
 	row(list, "Camp", nil, "A FIRE IN FRONT OF YOU, WITHOUT COAL", {
 		{ text = "Light", width = 70, onClick = function() ask("camp", {}) end },
 	}, nextO())

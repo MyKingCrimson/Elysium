@@ -238,7 +238,7 @@ local ROWS = {
 	{"StoneSense","Stone Sense","Mining","Rare",{{"Mining",50},{"Endurance",25}},"You see ore through rock within 40 studs.","+2% Mining XP, +2 stamina",{{"XP Mining",2},{"Stamina",2}}},
 	{"StrikeTheSeam","Strike the Seam","Mining","Rare",{{"Mining",50},{"Heavy",25}},"A charged heavy attack mines a vein at once, for half of its ore.","+2% Mining XP, +2% heavy weapon damage",{{"XP Mining",2},{"Heavy",2}}},
 	{"BeforeItFalls","Before It Falls","Mining","Rare",{{"Mining",50},{"Dexterity",25}},"You are warned 1.5 seconds before rock falls, and see where it will land.","+2% Mining XP, +4 stamina",{{"XP Mining",2},{"Stamina",4}}},
-	{"MinersArm","Miner's Arm","Mining","Rare",{{"Mining",75},{"Strength",50}},"Your hits deal 25% more damage to stone creatures and to armour made of stone.","+2% Mining XP, +2 poise",{{"XP Mining",2},{"Poise",2}}},
+	{"MinersArm","Miner's Arm","Mining","Rare",{{"Mining",75},{"Strength",50}},"Your hits deal 25% more damage to creatures of stone, such as boulder crabs.","+2% Mining XP, +2 poise",{{"XP Mining",2},{"Poise",2}}},
 	{"Canary","Canary","Mining","Rare",{{"Mining",25},{"Willpower",25}},"Underground, you hear a soft tone when an unfriendly creature is within 40 studs.","+2% Mining XP, +2 health",{{"XP Mining",2},{"Health",2}}},
 	{"LongerLight","Longer Light","Mining","Rare",{{"Mining",25},{"Intelligence",10}},"Lamps you carry shine 40% further underground.","+2% Mining XP, +8 mana",{{"XP Mining",2},{"Mana",8}}},
 	{"HoldItUp","Hold It Up","Mining","Rare",{{"Mining",50},{"Strength",25}},"Hold up a falling roof with your back for 6 seconds, so your group can get out.","+2% Mining XP, +2 carry weight",{{"XP Mining",2},{"Carry",2}}},

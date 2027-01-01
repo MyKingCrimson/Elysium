@@ -129,7 +129,7 @@ C.Perks = {
 		Braced = true, QuietCasting = true, ShortRest = true, WarmCompany = true, Crawl = true, SameWind = true, LieLow = true, QuietPlate = true, QuietRoom = true, -- StanceService, CardEffects
 		NoNameForIt = true, HardStareBack = true, SteadyCompany = true, EyesFront = true, NightEyes = true, -- FearService
 		LongRoad = true, RunnersHeart = true, TheRoadRemembers = true, ClimbersArms = true, TuckAndRoll = true, ArrowHabit = true, -- StaminaService
-		BroadBack = true, WhereTheyFell = true,
+		BroadBack = true, WhereTheyFell = true, ReadTheBeast = true, Lecture = true, MinersArm = true,
 		WarmHands = true, CampHammer = true, BorrowedEdge = true, TrophyOnTheWall = true, Hothouse = true, Banner = true, TheTableIsSet = true, -- CampService
 		SafetyLine = true, FirstAboard = true, SingThemOn = true, UsedToTheDeep = true, SwimInIron = true, WhereItSank = true,
 		ToughStart = true, Finisher = true, Grudge = true, LastCrack = true, KnuckleTap = true, Hamstring = true, DrawnIsStruck = true, BleedingEdge = true,

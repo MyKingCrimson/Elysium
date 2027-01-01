@@ -11,6 +11,7 @@ local UserInputService = game:GetService("UserInputService")
 local Folder = ReplicatedStorage:WaitForChild("Progression")
 local C = (require(Folder:WaitForChild("ProgressionConfig")) :: any)
 local Deck = require(Folder:WaitForChild("AbilityDeck")) :: any
+local BEASTS = require(ReplicatedStorage:WaitForChild("Progression"):WaitForChild("BeastLore")) :: any
 local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI")) :: any
 local PARKOUR = require(ReplicatedStorage:WaitForChild("Parkour")) :: any
 local player = Players.LocalPlayer :: Player
@@ -104,7 +105,7 @@ end
 ---------------------------------------------------------------------------
 -- Over an enemy: the name of the spell they charge, their stamina and poise, their ready skills
 ---------------------------------------------------------------------------
-type Board = { gui: BillboardGui, name: TextLabel, skills: TextLabel, bars: Frame, fills: { [string]: Frame }, spell: string?, reads: boolean?, who: Player?, clean: { RBXScriptConnection } }
+type Board = { gui: BillboardGui, name: TextLabel, skills: TextLabel, bars: Frame, fills: { [string]: Frame }, spell: string?, reads: boolean?, who: Player?, beast: any, beasts: TextLabel?, clean: { RBXScriptConnection } }
 local boards: { [any]: Board } = {}
 
 local function refresh(char: any)
@@ -128,7 +129,19 @@ local function refresh(char: any)
 		b.skills.Text = #ready > 0 and "Ready: " .. table.concat(ready, ", ") or "Nothing ready"
 	end
 	b.skills.Visible = who ~= nil
-	if not (b.spell or b.reads or b.who) or not char.Parent then
+	local beast = b.beast
+	local hum = beast and char:FindFirstChildOfClass("Humanoid")
+	if beast and (os.clock() > beast.till or hum and hum.Health <= 0) then
+		b.beast, beast = nil, nil
+	end
+	if b.beasts then b.beasts.Visible = beast ~= nil end
+	if beast then
+		b.name.Visible, b.skills.Visible = true, true
+		b.name.Text = ("%s, health %d of %d"):format(beast.name, hum and math.ceil(hum.Health) or 0, hum and math.ceil(hum.MaxHealth) or 0)
+		b.skills.Text = "Weak to: " .. BEASTS.line(beast.weak)
+		if b.beasts then b.beasts.Text = "Resists: " .. BEASTS.line(beast.resists) end
+	end
+	if not (b.spell or b.reads or b.who or b.beast) or not char.Parent then
 		boards[char] = nil
 		for _, c in ipairs(b.clean) do c:Disconnect() end
 		b.gui:Destroy()
@@ -156,6 +169,22 @@ local function boardOf(char: any): Board?
 	for _, id in ipairs({ "Resolve", "Poise", "Ability", "CombatState" }) do table.insert(b.clean, char:GetAttributeChangedSignal(id):Connect(function() refresh(char) end)) end
 	table.insert(b.clean, char.AncestryChanged:Connect(function() refresh(char) end))
 	return b
+end
+-- Read the Beast, Lecture: what a long look at a creature told
+local function readBeast(d: any)
+	local b = boardOf(d.char)
+	if not b then return end
+	if not b.beasts then
+		local line = UI.text("Small", "", { Size = UDim2.new(1, 0, 0, 16), TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = UI.Color.InkSoft, LayoutOrder = 4, Parent = b.gui })
+		UI.halo(line)
+		b.beasts = line
+		b.gui.Size = UDim2.fromOffset(300, 74)
+		local hum = d.char:FindFirstChildOfClass("Humanoid")
+		if hum then table.insert(b.clean, hum.HealthChanged:Connect(function() refresh(d.char) end)) end
+	end
+	b.beast = { name = d.name, weak = d.weak, resists = d.resists, till = os.clock() + d.time }
+	refresh(d.char)
+	task.delay(d.time + 0.1, refresh, d.char)
 end
 -- skills come back by the clock, nothing tells it: looked at while such a board stands
 local ticking = false
@@ -320,6 +349,7 @@ local SHOW: { [string]: (any) -> () } = {
 			watchClock()
 		end
 	end,
+	Beast = function(d) if typeof(d.char) == "Instance" and d.char:IsA("Model") then readBeast(d) end end,
 	Thread = function(d) if d.char then thread(d.char, d.time) end end,
 	Hush = function(d) if d.char then hush(d.char, d.on == true) end end,
 }
