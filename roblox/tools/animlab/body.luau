@@ -254,6 +254,8 @@ do
 		if self.grip then
 			local mine = not (self.move and self.move.src == "L")
 			self.grip.CFrame = self.parts.RW.CFrame * KIN.shown(w, self.gloveDepth or 1) * CFrame.Angles(0, math.rad((w.GripRoll or 0) + (mine and self.roll or 0)), 0)
+			local lw = self.weights
+			if lw and (lw.stow or 0) > 0 and lw.stowClass then self.grip.CFrame = LOCO.stowed(lw.stowClass, self.parts.W.CFrame, self.grip.CFrame, lw.stow) end
 		end
 	end
 	-- frame -> flat number list: 15 parts then the weapon (right, left), x y z qw qx qy qz each

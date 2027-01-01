@@ -32,7 +32,12 @@ local function frames(weapon, mv)
 	local j = b.joints
 	return list, { { j.RS.C0, j.RS.C1:Inverse(), j.RS }, { j.RE.C0, j.RE.C1:Inverse(), j.RE }, { j.RW.C0, j.RW.C1:Inverse(), j.RW } }
 end
-local mvName
+local mvName, className
+-- where the weapon should point, in the world of the run (-Z ahead): { x, y, z, how much it counts, highest shoulder }
+local BACK = { 0.25, -0.3, 1, 5, 75, 0.9 } -- over the shoulder, point back and down, elbow low
+local AIM = { over = { greatsword = BACK, spear = BACK, staff = BACK },
+	slide = { greatsword = { 0.15, -0.22, 1, 5, 40, -0.5 }, -- trails behind the body, hand near the hip, point just above the ground
+		spear = { 0.1, 0.12, -1, 5, 40, -0.5 }, staff = { 0.1, 0.12, -1, 5, 40, -0.5 } } } -- (6th: the hand no higher than this in the chest's own space) -- low along the outside of the hip, point ahead
 local tmp = { 0, 0, 0 }
 local function grip(J, g, a)
 	tmp[1], tmp[2], tmp[3] = a[1], a[2], a[3] local s = J[1][1] * ANIM.toJoint(J[1][3], tmp) * J[1][2]
@@ -45,14 +50,22 @@ local function half(a, b) local o = {} for i = 1, 7 do o[i] = (a[i] + b[i]) / 2 
 -- first, last: the frames it is shown in
 local function cost(sets, a, from, kind, limit, first, last)
 	local total = 0
+	local aim = (AIM[mvName] or AIM[kind] or {})[className]
+	local want = aim and Vector3.new(aim[1], aim[2], aim[3]).Unit
+	if aim and a[1] > aim[5] then total += (a[1] - aim[5]) * 0.05 end
 	for _, set in ipairs(sets) do
 		local list, J, wd = set[1], set[2], set[4]
 		local arm, mid = grip(J, set[3], a), grip(J, set[3], half(a, from))
 		local reach, butt = wd.Reach, wd.Butt or 0.5
+		if aim and arm.Position.Y > aim[6] then total += (arm.Position.Y - aim[6]) * 3 end
 		for n = first or 1, last or #list do
 			local fr = list[n]
 			local way = fr.edge or first and n <= first + 1
 			local g = fr.chest * (way and mid or arm)
+			if want and not way then
+				local d = fr.root:VectorToObjectSpace(g.UpVector) -- the root keeps the heading of the run
+				total += (1 - d:Dot(want)) * aim[4] / #list
+			end
 			for i = 0, 10 do
 				local along = -butt + (reach + butt) * i / 10
 				if math.abs(along) > 0.45 then
@@ -62,6 +75,7 @@ local function cost(sets, a, from, kind, limit, first, last)
 						local l = fr.inv[k] * p
 						local d = math.min(h.X - math.abs(l.X), h.Y - math.abs(l.Y), h.Z - math.abs(l.Z)) + SKIN
 						if d > 0 then total += d * 12 end
+						if k == "N" and d > -0.45 and d <= 0 then total += (d + 0.45) * 4 end -- a hand's width of air around head and neck
 					end
 					-- (on the way in the ground of the run is still underfoot)
 					local low = mvName == "roll" and fr.floor + 0.1 or (kind == "ground" or way and kind ~= "air" and kind ~= "wall") and fr.floor + 0.2 or kind == "over" and math.max(fr.feet, fr.floor) + 0.1 or fr.floor - 2
@@ -103,7 +117,7 @@ local function row(a, c) return string.format("{ %g, %g, %g, %g, %g, %g, %g } --
 for _, mv in ipairs(MOVES) do if not ARGS[1] or mv[1] == ARGS[1] then
 	local rows = {} mvName = mv[1]
 	for _, class in ipairs(CLASSES) do
-		local sets = {}
+		local sets = {} className = class[1]
 		local c = LOCO.Carry[class[3] or class[1]].run
 		local home = { c.RS[1], c.RS[2], c.RS[3], c.RE[1], c.RW[1], c.RW[2], c.RW[3] }
 		for _, weapon in ipairs(class[2]) do
