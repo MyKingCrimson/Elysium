@@ -1338,6 +1338,7 @@ Cover.MEADOW_LOD = {
 	{ upTo = 9, keep = 0.45, height = 1, tint = 0, noFlowers = true },
 }
 -- How far the sprigs reach now.
+Cover.Sea = require(ReplicatedStorage:WaitForChild("SeaField")) :: any
 function Cover.radius()
 	return Cover.meadow and Q.Meadow.Near or Cover.on and Q.Carpet.Near or Q.Radius
 end
@@ -2305,6 +2306,13 @@ local function step(dt)
 		local most = math.min(A.Most, Cover.radius() * A.Share) * fastShare
 		local v = leadVel * A.Seconds
 		mid = here + (if v.Magnitude > most then v.Unit * most else v)
+	end
+
+	-- out at sea, farther from land than any blade is drawn: once the last of it is put away all of this rests
+	local out = here.Z < 15000 and here.Y > -60 and here.Y < 150 and Cover.Sea.shore(here.X, here.Z) > Cover.radius() + 150
+	Cover.sea = if out then Cover.sea or now else nil
+	if Cover.sea and now - Cover.sea > 4 and not planPending and #Cover.drop == 0 and not Cover.job then
+		return
 	end
 
 	-- 1. chunks: while some are still growing every frame, otherwise only when

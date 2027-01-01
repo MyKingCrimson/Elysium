@@ -36,3 +36,23 @@ Sea scripts (Sea, SeaSurface, SeaRender, SeaLight, SeaField), ms of each second:
 
 Lowest at the coast before: 36 ms a second, 60 fps. Under the continent the sea now rests: 60 fps. Not in this file, so not measured: the great whirlpool.
 One reading each; two or three percent is noise.
+
+## Second round, 1 January: the owner's bug list
+
+Saved 06:10 Brussels, 73,364,084 bytes. Old ship sources: `ServerStorage.ShipsBackup1jan`. This folder holds the scripts as they stand in that file.
+
+| Part | Fault | Repair |
+|---|---|---|
+| Ships (`ReplicatedStorage.Ships.*`, `ShipService`, `MusterService`, `ShipBoot`) | plain stand-ins, old code | PR 70 (8c5dac6a) merged three ways over the file's own version; ten hulls in `ReplicatedStorage.ShipMeshes` (full, Fits, Far, Wreck). The hull meshes are not solid: unseen `WalkFloor`, `WalkRamp`, `WalkSide` parts carry people |
+| `ShipClient`, `ShipStation` | an open menu kept the mouse for good | reads `MenuOpen`, takes the mouse back |
+| `CityGates`, `CityGatesClient` | copies made by count, hop lost the height, streets waited for with an old gatehouse | copying by time, prestream 150 behind the gate, hop keeps the height, gatehouse looked up again |
+| Map (no script) | Vessina Gate6 and Kairos Gate2 led onto a drop | `CityShells["Vessina Sangrata"].Gate6Bridge`, `CityShells["The City of Kairos"].Gate2Terrace` |
+| `MineConfig`, `MineView`, `MineWorks` | Delve too light, blocked ways, holes, flat Amethyst | `Light.Sites`, `Mends`, `Tints`; `MineWorks.meant` |
+| `InnerWater` (new), `DiveClient`, `DiveScene`, `DiveService` | the mines' water was not the sea's | the same strokes and breath in inner water |
+| `CraftAnim`, `CraftClient`, `WeaponAnims` | swing hid the rock and pushed forward | both hands on the shaft, no step, view past the shoulder |
+| `SkySystem`, `LensFX` | suns, moon and stars through leaves | collision groups `SkyShade` / `SkyRay` and `TREES` by name; hidden trees of a drawn clump still count |
+| `ProgressionClient` | "Place points" lay over the ship and mining plates | moved left, above the character plate |
+
+Measured in Studio, High, one reading each: sailing 27 to 33 fps before, 57 to 60 after. Seven mines 60 (worst frame 21 to 50 ms). Outside, seven places walked, 52 to 60.
+Gates: fifteen walked in, 42 to 59 fps; one (Vessina Gate4) walked out. Worst single frame at a hop 115 to 514 ms, **over the budget in Vessina**.
+Not tested: two players, Lowest, battles and wrecks with the new models, seven of the ten hulls under sail, climbing out of the Delve's water. `EditableMesh` memory budget is reached in the mines (a warning, ground meshes come smaller).

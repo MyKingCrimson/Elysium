@@ -33,7 +33,9 @@ local BOX = 300 -- half the height of a mesh's box; keeps its middle on the part
 
 type Sheet = { mesh: EditableMesh, part: MeshPart, map: { number }, verts: { number }, normals: { number }, colors: { number }, uvs: { number }, uvAt: { Vector2 }, sizes: { number }, ox: number, oz: number, lift: number, tile: number, drop: number, rows: { [number]: Row }, at: { Vector3 } }
 type Row = { map: { number }, nIds: { number }, cIds: { number }, nVals: { Vector3 }, cVals: { Color3 }, aVals: { number } }
-type Ring = { a: number, b: number, period: number, t0: number, t1: number, cursor: number }
+type Slice = { ring: number, sector: number, a: number, b: number }
+-- t0..t1 = the picture on the screen, aim = the moment the next one is worked out for, work = how many of its pieces are done, w0 = when that began
+type Ring = { a: number, b: number, period: number, t0: number, t1: number, aim: number, w0: number, work: number, turn: number, parts: { Slice }, skip: { [number]: boolean } }
 
 local folder: Folder?
 local surface: any
@@ -364,6 +366,15 @@ local function placeParts(now: number)
 	placeFar(now)
 end
 
+-- PACE: the sea's work is spread evenly. A slow frame never brings more of it; the waves are then worked out less often and glide further.
+local PACE = { Most = 0.0036, Least = 0.0022, Slow = 1 / 53, Fast = 1 / 58, Up = 0.6, Down = 0.04, Top = 2.4, Early = 1.2, Glide = 1.2, Rest = 4 }
+local pace, frameTime = 1, 1 / 60
+local function begin(ring: Ring, now: number)
+	ring.t0, ring.t1 = now, now + ring.period * pace
+	ring.aim, ring.w0, ring.work = ring.t1 + ring.period * pace, now, 0
+	ring.turn += 1
+end
+
 -- Works out and shows every ring at once: at the start and after the sea was hidden.
 local function whole(now: number)
 	surface:follow(workspace.CurrentCamera.CFrame.X, workspace.CurrentCamera.CFrame.Z)
@@ -374,7 +385,7 @@ local function whole(now: number)
 		vectors(from, ring.a, ring.b)
 		vectors(to, ring.a, ring.b)
 		paintAll(ring.a, ring.b)
-		ring.t0, ring.t1, ring.cursor = now, now + ring.period, ring.a
+		begin(ring, now)
 	end
 end
 
@@ -412,7 +423,7 @@ local function catchUp()
 	coroutine.yield()
 	local now = SeaClock.now()
 	for _, ring in rings do
-		ring.t0, ring.t1, ring.cursor = now, now + ring.period, ring.a
+		begin(ring, now)
 	end
 end
 
@@ -441,39 +452,75 @@ local function behind(now: number): boolean
 end
 
 local PAINTED = { "r", "g", "b", "alpha", "foam", "light", "nx", "ny", "nz" } -- what a corner shows, carried along when the grid jumps
-local function recentre(now: number)
+local function recentre(now: number): boolean
+	local cx, cz, cell = surface.cx, surface.cz, surface.cell
 	local ids, old = table.clone(surface.ids), {}
 	if not surface:follow(workspace.CurrentCamera.CFrame.X, workspace.CurrentCamera.CFrame.Z) then
-		return
+		return false
 	end
 	-- corners that stand on the same spot of the sea keep their motion; only new ones are worked out
 	for i, id in ids do
 		old[id] = i
 	end
 	local a, b = table.clone(from), table.clone(to)
-	local before = {}
-	for n, name in PAINTED do
-		before[n] = table.clone(surface[name])
-	end
-	for _, ring in rings do
-		for i = ring.a, ring.b do
-			local j = old[surface.ids[i]]
-			if j and surface.level[j] <= surface.level[i] and from[j] then
-				from[i], to[i] = a[j], b[j]
-				for n, name in PAINTED do
-					surface[name][i] = before[n][j]
-				end
-			else
-				surface:move(ring.t1, i, i)
-				local v = Vector3.new(surface.x[i], surface.y[i], surface.z[i])
-				from[i], to[i] = v, v
-				surface:shade(i, i)
+	-- the four old corners round a new spot, and how far it lies between them: so much of the work of a jump is saved that nobody feels it
+	local function between(i: number): (number?, number, number, number, number, number)
+		local px, pz = surface.cx + surface.gx[i], surface.cz + surface.gz[i]
+		for l = surface.level[i], LOOK.Rings do
+			local c = cell * 2 ^ (l - 1)
+			local x0, z0 = math.floor((px - cx) / c) * c + cx, math.floor((pz - cz) / c) * c + cz
+			local p, q = old[surface:idAt(x0, z0)], old[surface:idAt(x0 + c, z0)]
+			local r, t = old[surface:idAt(x0, z0 + c)], old[surface:idAt(x0 + c, z0 + c)]
+			if p and q and r and t and math.min(a[p].Y, a[q].Y, a[r].Y, a[t].Y, b[p].Y, b[q].Y, b[r].Y, b[t].Y) > Config.Shore.Sunk + 5 then
+				return p, q, r, t, (px - x0) / c, (pz - z0) / c
 			end
 		end
+		return nil, 0, 0, 0, 0, 0
+	end
+	local same: { number }, mixed, new = table.create(surface.count, 0), {}, {}
+	local nowIds, level, X, Y, Z = surface.ids, surface.level, surface.x, surface.y, surface.z
+	for i = 1, surface.count do
+		local j = old[nowIds[i]]
+		if j and level[j] <= level[i] and a[j] then
+			same[i], from[i], to[i] = j, a[j], b[j]
+		else
+			local p, q, r, t, u, v = between(i)
+			if p then
+				from[i], to[i] = a[p]:Lerp(a[q], u):Lerp(a[r]:Lerp(a[t], u), v), b[p]:Lerp(b[q], u):Lerp(b[r]:Lerp(b[t], u), v)
+				table.insert(mixed, { i, p, q, r, t, (1 - u) * (1 - v), u * (1 - v), (1 - u) * v, u * v })
+			else
+				table.insert(new, i)
+			end
+		end
+	end
+	for _, name in PAINTED do
+		local list = surface[name]
+		local was_ = table.clone(list)
+		for i, j in same do
+			if j > 0 then
+				list[i] = was_[j]
+			end
+		end
+		for _, m in mixed do
+			list[m[1]] = was_[m[2]] * m[6] + was_[m[3]] * m[7] + was_[m[4]] * m[8] + was_[m[5]] * m[9]
+		end
+	end
+	-- the slopes at the edge of a ring also read the corners of its neighbour, which may be worked out later
+	for i, at in to do
+		X[i], Y[i], Z[i] = at.X, at.Y, at.Z
+	end
+	for _, i in new do
+		surface:move(now, i, i)
+		local v = Vector3.new(X[i], Y[i], Z[i])
+		from[i], to[i] = v, v
+		surface:shade(i, i)
+	end
+	for _, ring in rings do
 		paintAll(ring.a, ring.b)
-		ring.cursor = ring.a
+		ring.work, ring.w0, ring.turn = 0, now, -1 -- the next picture looks after every corner
 	end
 	placeParts(now)
+	return true
 end
 
 local function hidden(): boolean
@@ -561,6 +608,44 @@ local function lookForSea()
 	nearest = best
 end
 
+-- The places under the grid's next stand, a little every frame before it gets there.
+local AHEAD = { Seconds = 1.1, Slice = 0.0012 }
+local was: Vector3? = nil
+local going, aheadX, aheadZ, preparing = Vector3.zero, math.huge, math.huge, nil :: thread?
+local function lookAhead(dt: number)
+	local at = workspace.CurrentCamera.CFrame.Position
+	if was and dt > 0 then
+		local v = (at - was) / dt
+		going = if v.Magnitude < 400 then going:Lerp(v, math.min(dt * 3, 1)) else Vector3.zero
+	end
+	was = at
+	if preparing then
+		local stop = os.clock() + AHEAD.Slice
+		local ok, why = coroutine.resume(preparing :: thread, stop)
+		if not ok then
+			warn("SeaRender: looking ahead failed:", why)
+		end
+		if not ok or coroutine.status(preparing :: thread) == "dead" then
+			preparing = nil
+		end
+		return
+	end
+	local next_ = at + going * AHEAD.Seconds
+	local step = surface.step
+	local nx, nz = math.floor(next_.X / step + 0.5) * step, math.floor(next_.Z / step + 0.5) * step
+	if (nx ~= surface.cx or nz ~= surface.cz) and (nx ~= aheadX or nz ~= aheadZ) then
+		aheadX, aheadZ = nx, nz
+		local mine = surface
+		preparing = coroutine.create(function(stop: number)
+			mine:ahead(nx, nz, function()
+				if os.clock() > stop then
+					stop = coroutine.yield()
+				end
+			end)
+		end)
+	end
+end
+
 function SeaRender.step(dt: number)
 	if not surface or not folder then
 		return
@@ -571,6 +656,12 @@ function SeaRender.step(dt: number)
 	end
 	local clock = os.clock()
 	local now = SeaClock.now()
+	frameTime += (math.min(dt, 0.1) - frameTime) * 0.06
+	if frameTime > PACE.Slow then
+		pace = math.min(pace + dt * PACE.Up, PACE.Top)
+	elseif frameTime < PACE.Fast then
+		pace = math.max(pace - dt * PACE.Down, 1)
+	end
 	lookForSea()
 	owed += dt
 	if nearest > REST.Asleep then
@@ -587,35 +678,52 @@ function SeaRender.step(dt: number)
 	if behind(now) then
 		return
 	end
-	recentre(now)
+	lookAhead(dt)
+	local jumped = recentre(now)
 	placeFloor(workspace.CurrentCamera.CFrame.Position)
 	surface.ships = if ships then ships.Wakes else nil
+	local look = workspace.CurrentCamera.CFrame.LookVector
+	local heading = math.atan2(look.X, -look.Z) / (2 * math.pi) * 8
+	local port = workspace.CurrentCamera.ViewportSize
+	local wide = math.atan(math.tan(math.rad(workspace.CurrentCamera.FieldOfView / 2)) * port.X / math.max(port.Y, 1)) / (2 * math.pi) * 8 + 0.9
+	local level = math.abs(look.Y) < 0.6 -- looking steeply down one sees the water all round
+	local until_ = os.clock() + (if jumped then 0 elseif frameTime > PACE.Slow then PACE.Least else PACE.Most)
 	for _, ring in rings do
-		-- a slice of the next picture of this ring, ready just before the last one is reached
-		local aim = ring.t1 + ring.period
-		if ring.cursor <= ring.b then
-			local share = math.ceil((ring.b - ring.a + 1) * math.min(dt * 1.15 / ring.period, 1))
-			local stop = math.min(ring.cursor + share, ring.b)
-			surface:move(aim, ring.cursor, stop)
-			ring.cursor = stop + 1
-		end
-		if now >= ring.t1 then
-			if ring.cursor <= ring.b then
-				surface:move(aim, ring.cursor, ring.b)
+		local parts = ring.parts
+		local units = #parts * 2
+		local due = math.ceil(units * (now - ring.w0) / math.max(ring.t1 - ring.w0, ring.period * 0.6) * PACE.Early)
+		while ring.work < math.min(due, units) and os.clock() < until_ do
+			local n = ring.work
+			ring.work += 1
+			local part = parts[n % #parts + 1]
+			if n < #parts then
+				local away = math.abs((part.sector - heading + 4) % 8 - 4)
+				-- what lies behind the eye is only looked after now and then
+				ring.skip[n + 1] = ring.turn >= 0 and level and away > wide and (ring.turn + part.sector) % PACE.Rest ~= 0
+				if not ring.skip[n + 1] then
+					surface:move(ring.aim, part.a, part.b)
+				end
+			elseif not ring.skip[n % #parts + 1] then
+				surface:slope(part.a, part.b)
+				paintAll(part.a, part.b)
 			end
-			surface:slope(ring.a, ring.b)
+		end
+		if now >= ring.t1 and ring.work >= units then
+			local k = math.clamp((now - ring.t0) / (ring.t1 - ring.t0), 0, PACE.Glide)
 			for i = ring.a, ring.b do
-				from[i] = to[i]
+				from[i] = from[i]:Lerp(to[i], k)
 			end
-			vectors(to, ring.a, ring.b)
-			paintAll(ring.a, ring.b)
-			ring.t0, ring.t1 = ring.t1, aim
-			if now > ring.t1 then -- a long frame: start again from here
-				ring.t0, ring.t1 = now, now + ring.period
+			for n, part in parts do
+				if not ring.skip[n] then
+					vectors(to, part.a, part.b)
+				end
 			end
-			ring.cursor = ring.a
+			local period = ring.period * pace
+			ring.t0, ring.t1 = now, math.max(ring.aim, now + period * 0.6)
+			ring.aim, ring.w0, ring.work = ring.t1 + period, now, 0
+			ring.turn += 1
 		end
-		local k = math.clamp((now - ring.t0) / (ring.t1 - ring.t0), 0, 1)
+		local k = math.clamp((now - ring.t0) / (ring.t1 - ring.t0), 0, PACE.Glide)
 		for i = ring.a, ring.b do
 			shown[i] = from[i]:Lerp(to[i], k)
 		end
@@ -653,7 +761,7 @@ local function clear()
 		glints:destroy()
 	end
 	collars, spray, glints = nil, nil, nil
-	catching = nil
+	catching, preparing, aheadX, aheadZ = nil, nil, math.huge, math.huge
 	for _, target in sheets do
 		target.part:Destroy()
 		target.mesh:Destroy()
@@ -700,7 +808,10 @@ local function build(level: number): boolean
 		return hit and hit.Position.Y
 	end
 	for i = 1, LOOK.Rings do
-		rings[i] = { a = surface.first[i], b = surface.first[i + 1] - 1, period = 1 / LOOK.Rate[level][i], t0 = 0, t1 = 0, cursor = surface.first[i] }
+		rings[i] = { a = surface.first[i], b = surface.first[i + 1] - 1, period = 1 / LOOK.Rate[level][i], t0 = 0, t1 = 1, aim = 2, w0 = 0, work = 0, turn = i, parts = {}, skip = {} }
+	end
+	for _, part in surface.parts do
+		table.insert(rings[part.ring].parts, part)
 	end
 	local window = REACH / 2 ^ (LOOK.Rings - CLEAR.Rings[level])
 	surface.window = window
@@ -805,7 +916,7 @@ function SeaRender.stop()
 end
 
 function SeaRender.stats(): { [string]: number }
-	return { ms = lastCost * 1000, corners = if surface then surface.count else 0, triangles = if surface then #surface.tris / 3 else 0, sheets = #sheets, tiles = #flats + #skirt }
+	return { ms = lastCost * 1000, corners = if surface then surface.count else 0, triangles = if surface then #surface.tris / 3 else 0, pace = pace, sheets = #sheets, tiles = #flats + #skirt }
 end
 
 return SeaRender

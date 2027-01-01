@@ -372,6 +372,13 @@ Standing rule from the owner: every item, craftable, horse, mount, NPC, pet and 
 - Owner: `ReplicatedStorage.Arrivals` (source `roblox/tools/smooth/repairs/playtest-1jan/Arrivals.lua`). In the playtest file since January 1, not in the main file.
 - The one `DescendantAdded` listener for land that streams in. `Arrivals.now(class, fn)` calls at once; `Arrivals.parts(order, root, fn)` queues parts, 1.5 ms a frame (4 ms when over 12,000 wait), lower order first; `Arrivals.waiting()` counts the queue. New scripts that treat arriving parts use this, not their own listener.
 
+## Playtest file, January 1 (not in the main file)
+Sources: `roblox/tools/smooth/repairs/playtest-1jan/`.
+- `ReplicatedStorage.Diving.InnerWater`: water inside mines. Diving asks it where the sea does not reach, so strokes and breath are the same.
+- `MineConfig.Light.Sites`, `Mends`, `Tints`: light per mine, rock that closes holes, colours per mine.
+- Collision groups `SkyShade` (crowns, trunks) and `SkyRay` (the sky's rays). A new tree needs `SkyShade`, or a part name listed in `SkySystem`'s `TREES`, or the suns shine through it.
+- `ReplicatedStorage.ShipMeshes`: a hull needs its unseen `WalkFloor`, `WalkRamp` and `WalkSide` parts; the meshes carry nobody.
+
 ## Smooth check (tools, not a game service)
 
 - `roblox/tools/smooth/`: `code_check.py` (stutter causes in scripts), `place_check.py` (layers in one plane in a saved place), `layers_fix.py` (pulls them apart, writes an installer), `MEASURE.md` (what to measure in Studio). How-to: its README.

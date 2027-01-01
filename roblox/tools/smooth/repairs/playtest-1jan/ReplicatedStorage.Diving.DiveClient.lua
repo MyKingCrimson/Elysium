@@ -19,7 +19,7 @@ local Look = require(here:WaitForChild("DiveLook")) :: any
 local Scene = require(here:WaitForChild("DiveScene")) :: any
 local Hud = require(here:WaitForChild("DiveHud")) :: any
 local Film = require(here:WaitForChild("DiveFilm")) :: any
-local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
+local Sea = require(here:WaitForChild("InnerWater")) :: any -- the sea, or the water inside a mine
 local SeaClock = require(ReplicatedStorage:WaitForChild("SeaClock")) :: any
 local EDGE = (require(ReplicatedStorage:WaitForChild("WaterEdge")) :: any).CFG
 local M, FLAT, GUARD = Config.Move, Config.Flat, Config.Guard
@@ -410,7 +410,8 @@ function Client.step(dt: number)
 		return
 	end
 	local p = root.Position
-	if player:GetAttribute("InCave") or p.Y < -1500 or not Sea.covers(p.X, p.Z) then -- [ElysiumMines]
+	Sea.into(player, p)
+	if not Sea.pool() and (player:GetAttribute("InCave") or p.Y < -1500) or not Sea.covers(p.X, p.Z) then -- [ElysiumMines]
 		leave()
 		Edge.air(dt, nil, 0, 0)
 		feel(dt, p, Vector3.yAxis, false)
@@ -426,7 +427,12 @@ function Client.step(dt: number)
 	end
 	if not driver then
 		local feet = p.Y - root.Size.Y / 2 - human.HipHeight
-		if rested <= 0 and env.surface - feet > M.Enter and p.Y < env.surface + 1 then
+		local sunk = env.surface - feet > M.Enter
+		if not sunk and Sea.pool() and human:GetState() == Enum.HumanoidStateType.Swimming then -- the still water of a mine carries a body higher than the sea: here it counts how deep the water is
+			local under = workspace:Raycast(p, Vector3.new(0, -9, 0), rays)
+			sunk = not under or env.surface - under.Position.Y > M.Enter + 0.5
+		end
+		if rested <= 0 and sunk and p.Y < env.surface + 1 then
 			enter(human, root, env.surface)
 		else
 			stepAir(dt, human, root)
