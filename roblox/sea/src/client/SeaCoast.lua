@@ -1,6 +1,6 @@
 --!strict
 -- Purpose: the land's rough shape, seen from a ship, where the real land is not loaded: coarse ground, blocks for the buildings, and the great landmarks as they are.
--- Dependencies: SeaCoastData1 to 3 (baked from the map), SeaField, SeaConfig.Coast, SeaMesh, workspace.SeaFocus_<UserId> (SeaFocus). Client only.
+-- Dependencies: SeaCoastData1 to 3 (baked from the map), SeaField, SeaConfig.Coast, SeaFixed, workspace.SeaFocus_<UserId> (SeaFocus). Client only.
 -- Landmarks: copies in ReplicatedStorage.CoastLandmarks, each with the attribute Landmark of the real one (tag CoastLandmark) it stands in for.
 -- Public: new(folder, level) -> coast; coast:step(dt, eye), coast:destroy(). One tile is made at a time, in thin slices.
 
@@ -12,7 +12,7 @@ local AssetService = game:GetService("AssetService")
 local shared = ReplicatedStorage :: any
 local Config = require(shared:WaitForChild("SeaConfig"))
 local Field = require(shared:WaitForChild("SeaField"))
-local SeaMesh = require((script.Parent :: any):WaitForChild("SeaMesh"))
+local SeaFixed = require((script.Parent :: any):WaitForChild("SeaFixed"))
 local DATA = { require(shared:WaitForChild("SeaCoastData1")), require(shared:WaitForChild("SeaCoastData2")), require(shared:WaitForChild("SeaCoastData3")) }
 local COAST = Config.Coast
 
@@ -164,7 +164,7 @@ local function build(tile: Tile): (EditableMesh?, MeshPart?)
 		mesh:Destroy()
 		return nil, nil
 	end
-	return SeaMesh.finish(mesh, {})
+	return SeaFixed.finish(mesh, {})
 end
 
 local function put(tile: Tile)

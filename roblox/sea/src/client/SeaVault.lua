@@ -1,7 +1,7 @@
 --!strict
 --!native
 -- Purpose: draws the lights of the cave's roof in the sea below: pointed strokes on the water, one mesh, a few pieces of two triangles for each light.
--- Dependencies: SeaConfig.Mirror, SeaMirror, SeaMesh, ReplicatedStorage.BelowRoof (the underground sea's: lights() and glow(i, now); without them nothing is drawn). Client only.
+-- Dependencies: SeaConfig.Mirror, SeaMirror, SeaFixed, ReplicatedStorage.BelowRoof (the underground sea's: lights() and glow(i, now); without them nothing is drawn). Client only.
 -- Public: new(folder, level) -> vault or nil; vault:step(dt, eye, look, still, now), vault.glows (the roof's soft glows, for SeaSurface), vault:rest(), vault:destroy().
 
 local AssetService = game:GetService("AssetService")
@@ -10,7 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local shared = ReplicatedStorage :: any
 local Config = require(shared:WaitForChild("SeaConfig"))
 local SeaMirror = require(shared:WaitForChild("SeaMirror"))
-local SeaMesh = require((script.Parent :: any):WaitForChild("SeaMesh"))
+local SeaFixed = require((script.Parent :: any):WaitForChild("SeaFixed"))
 local M = Config.Mirror
 local AWAY = Vector3.new(0, -200, 0) -- where a stroke without a light waits, under the sea floor
 local BOX = 1020 -- half the mesh's box: the engine's parts end at 2048 studs
@@ -62,7 +62,7 @@ function SeaVault.new(folder: Instance, level: number): any
 		end
 		mesh:AddTriangle(v[1], v[2], v[3])
 	end
-	local fixed, part = SeaMesh.finish(mesh, { verts = verts, colors = colors })
+	local fixed, part = SeaFixed.finish(mesh, { verts = verts, colors = colors })
 	if not fixed or not part then
 		return nil
 	end

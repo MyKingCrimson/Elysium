@@ -1,7 +1,7 @@
 --!strict
 --!native
 -- Purpose: the sun's light on the sea as painted strokes: pointed leaves that lie on the water in a line from the eye to the sun, open, and close again.
--- Dependencies: SeaConfig.Glint and Light.Path, Sea.height, SeaLight.path and under, SeaSurface's air, SeaMesh. Client only.
+-- Dependencies: SeaConfig.Glint and Light.Path, Sea.height, SeaLight.path and under, SeaSurface's air, SeaFixed. Client only.
 -- Public: new(folder, level) -> glint; glint:step(dt, surface, eye, now), glint:destroy(). One mesh, two triangles a stroke.
 
 local AssetService = game:GetService("AssetService")
@@ -11,7 +11,7 @@ local shared = ReplicatedStorage :: any
 local Config = require(shared:WaitForChild("SeaConfig"))
 local Sea = require(shared:WaitForChild("Sea"))
 local SeaLight = require(shared:WaitForChild("SeaLight"))
-local SeaMesh = require((script.Parent :: any):WaitForChild("SeaMesh"))
+local SeaFixed = require((script.Parent :: any):WaitForChild("SeaFixed"))
 local GLINT, WIDE = Config.Glint, Config.Light.Path.Wide
 local AWAY = Vector3.new(0, -250, 0) -- where a closed stroke waits, under the sea floor
 local BOX = 1020 -- half the mesh's box: the engine's parts end at 2048 studs
@@ -53,7 +53,7 @@ function SeaGlint.new(folder: Instance, level: number): any
 		end
 		mesh:AddTriangle(v[1], v[2], v[3])
 	end
-	local fixed, part = SeaMesh.finish(mesh, { verts = verts })
+	local fixed, part = SeaFixed.finish(mesh, { verts = verts })
 	if not fixed or not part then
 		return nil
 	end

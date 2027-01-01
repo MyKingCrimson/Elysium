@@ -122,6 +122,7 @@ return function(files: { [string]: string }, update: () -> any, undo: () -> any,
 	assert(plates() == 1, "old plates")
 	update()
 	same(after, shot(), "changed the second time")
+	assert(not after["StarterPlayerScripts.SeaMesh"], "the ships' bow water would wake up")
 	assert(#tree.ReplicatedStorage:FindFirstChild("CoastLandmarks"):GetDescendants() == 3, "landmarks twice")
 	table.clear(flow)
 	undo()

@@ -3,7 +3,7 @@
 --!native
 -- Purpose: puts SeaSurface's numbers on the screen: clear water round the camera, four closed meshes further out, foam lace, flat far sea.
 -- One water at a time: the one the camera has to do with (Sea.at). On the way down or up the same meshes go over to the other sea.
--- Dependencies: SeaSurface, SeaFar, SeaLight, SeaClear, SeaField, SeaConfig, SeaClock, SeaPaint, SeaMesh, ElysiumTheme.Sea, QualityService, AssetService's editable meshes.
+-- Dependencies: SeaSurface, SeaFar, SeaLight, SeaClear, SeaField, SeaConfig, SeaClock, SeaPaint, SeaFixed, ElysiumTheme.Sea, QualityService, AssetService's editable meshes.
 -- Public: start() -> boolean, stop(), step(dt), stats(), useShips(client), raise(fn?), shine(fn?), at(x, z), below(owner, spots), hearts(owner, list), lanterns(owner, list). One step a frame; every ring is worked out in slices.
 
 local AssetService = game:GetService("AssetService")
@@ -23,7 +23,7 @@ local SeaClear = require(shared:WaitForChild("SeaClear"))
 local QualityService = require(shared:WaitForChild("QualityService"))
 local Theme = require(shared:WaitForChild("ElysiumTheme")) :: any
 local SeaPaint = require((script.Parent :: any):WaitForChild("SeaPaint"))
-local SeaMesh = require((script.Parent :: any):WaitForChild("SeaMesh"))
+local SeaFixed = require((script.Parent :: any):WaitForChild("SeaFixed"))
 local SeaCollar = require((script.Parent :: any):WaitForChild("SeaCollar"))
 local SeaSpray = require((script.Parent :: any):WaitForChild("SeaSpray"))
 local SeaGlint = require((script.Parent :: any):WaitForChild("SeaGlint"))
@@ -196,7 +196,7 @@ local function sheet(ox: number, oz: number, tile: number, lift: number, drop: n
 		local v = { mesh:AddVertex(Vector3.new(0, y, 0)), mesh:AddVertex(Vector3.new(0.01, y, 0)), mesh:AddVertex(Vector3.new(0, y, 0.01)) }
 		mesh:AddTriangle(v[1], v[2], v[3])
 	end
-	local fixed, part = SeaMesh.finish(mesh, out)
+	local fixed, part = SeaFixed.finish(mesh, out)
 	if not fixed or not part then
 		return nil
 	end

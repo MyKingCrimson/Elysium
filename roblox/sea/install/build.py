@@ -25,7 +25,7 @@ MODULES = [("ReplicatedStorage", n, "ModuleScript", f"shared/{n}.lua") for n in 
     ("ServerScriptService", "SeaFocus", "ModuleScript", "server/SeaFocus.lua"),
     ("ServerScriptService", "SeaServer", "Script", "server/SeaServer.server.lua"),
     ("StarterPlayerScripts", "SeaPaint", "ModuleScript", "client/SeaPaint.lua"),
-    ("StarterPlayerScripts", "SeaMesh", "ModuleScript", "client/SeaMesh.lua"),
+    ("StarterPlayerScripts", "SeaFixed", "ModuleScript", "client/SeaFixed.lua"),
     ("StarterPlayerScripts", "SeaCollar", "ModuleScript", "client/SeaCollar.lua"),
     ("StarterPlayerScripts", "SeaSpray", "ModuleScript", "client/SeaSpray.lua"),
     ("StarterPlayerScripts", "SeaGlint", "ModuleScript", "client/SeaGlint.lua"),
@@ -156,6 +156,7 @@ ALSO_KNOWN = {"SeaRender": [("	if nearest > REST.Asleep then\n", '	if nearest > 
 def build_update(folder):
     """The update for a file that has the sea already: each old script is known by its checksum."""
     mods = ["local MODULES = {"]
+    earlier = json.loads(read(HERE, "earlier.json"))  # checksums of this update's own earlier versions (c78dd739, 56b030f9, c335face): they are simply replaced
     for place, name, cls, path in MODULES:
         if name == "SeaSwim":  # belongs to the diving thread there
             continue
@@ -169,7 +170,7 @@ def build_update(folder):
                 assert was.count(find) == 1, (name, find)
                 sums.append(checksum(was.replace(find, put)))
             old = "{ %s }" % ", ".join(map(str, sums))
-        mods.append("{ place = %s, name = %s, class = %s, old = %s, source = %s }," % (*map(json.dumps, (place, name, cls)), old, quote(read(SRC, path))))
+        mods.append("{ place = %s, name = %s, class = %s, old = %s, ours = { %s }, source = %s }," % (*map(json.dumps, (place, name, cls)), old, ", ".join(map(str, earlier.get(name, []))), quote(read(SRC, path))))
     mods.append("}\nlocal PATCHES = {")
     for place, name, find, put in UPDATE_PATCHES:
         parent = "StarterPlayer.StarterPlayerScripts" if place == "StarterPlayerScripts" else place

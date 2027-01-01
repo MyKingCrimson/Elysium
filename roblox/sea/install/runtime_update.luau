@@ -7,6 +7,13 @@ local STORE = game:GetService("ServerStorage")
 local CollectionService = game:GetService("CollectionService")
 local KEEP, MARKS, TAG = "SeaBefore_1jan", "CoastLandmarks", "CoastLandmark"
 local log = {}
+-- SeaMesh was this update's name for SeaFixed: the ships' bow water (ShipSpray) wakes up when it finds that name, and it is far too slow yet
+local function takeOld()
+	local s = SP:FindFirstChild("SeaMesh")
+	if s and s:GetAttribute("ElysiumSea") then
+		s:Destroy()
+	end
+end
 
 local function plain(text)
 	return (string.gsub(string.gsub(text, "\r\n", "\n"), "%s+$", ""))
@@ -99,6 +106,7 @@ if UNDO then
 			now:Destroy()
 		end
 	end
+	takeOld()
 	kept:Destroy()
 	local marks = PLACES.ReplicatedStorage:FindFirstChild(MARKS)
 	if marks then
@@ -121,7 +129,8 @@ else
 			end
 		elseif plain(s.Source) ~= plain(m.source) then
 			table.insert(todo, m)
-			if not m.old or not table.find(m.old, sum(s.Source)) then
+			local n = sum(s.Source)
+			if not table.find(m.ours, n) and not (m.old and table.find(m.old, n)) then
 				table.insert(strange, m.name .. " was changed by somebody")
 			end
 		end
@@ -152,13 +161,18 @@ else
 			if old:IsA("BaseScript") then
 				old.Enabled = false
 			end
-			old.Parent = kept
+			if table.find(m.ours, sum(old.Source)) then
+				old:Destroy() -- an earlier version of this update: the one from before it lies in `kept` already
+			else
+				old.Parent = kept
+			end
 		end
 		local s = Instance.new(m.class)
 		s.Name, s.Source = m.name, m.source
 		s:SetAttribute("ElysiumSea", true)
 		s.Parent = PLACES[m.place]
 	end
+	takeOld()
 	table.insert(log, #todo .. " sea scripts are new, the old ones lie in ServerStorage." .. KEEP)
 	for name, text in lines do
 		local s = PATCHED[name]:FindFirstChild(name)

@@ -5,7 +5,7 @@
 
 local AssetService = game:GetService("AssetService")
 
-local SeaMesh = {}
+local SeaFixed = {}
 
 local LISTS = { verts = "GetVertices", normals = "GetNormals", colors = "GetColors", uvs = "GetUVs" }
 
@@ -40,12 +40,12 @@ end
 local function fix(mesh: EditableMesh, ids: any): EditableMesh
 	local ok, copy = pcall(AssetService.CreateEditableMeshAsync, AssetService, Content.fromObject(mesh), { FixedSize = true })
 	if not ok or not copy then
-		warn("SeaMesh: the mesh keeps its growing size:", copy)
+		warn("SeaFixed: the mesh keeps its growing size:", copy)
 		return mesh
 	end
 	local names = translate(mesh, copy, ids)
 	if not names then
-		warn("SeaMesh: the copy differs, the mesh keeps its growing size")
+		warn("SeaFixed: the copy differs, the mesh keeps its growing size")
 		copy:Destroy()
 		return mesh
 	end
@@ -56,11 +56,11 @@ local function fix(mesh: EditableMesh, ids: any): EditableMesh
 	return copy
 end
 
-function SeaMesh.finish(mesh: EditableMesh, ids: any): (EditableMesh?, MeshPart?)
+function SeaFixed.finish(mesh: EditableMesh, ids: any): (EditableMesh?, MeshPart?)
 	local fixed = fix(mesh, ids)
 	local ok, part = pcall(AssetService.CreateMeshPartAsync, AssetService, Content.fromObject(fixed), { CollisionFidelity = Enum.CollisionFidelity.Box })
 	if not ok then
-		warn("SeaMesh: no part for the mesh:", part)
+		warn("SeaFixed: no part for the mesh:", part)
 		fixed:Destroy()
 		return nil, nil
 	end
@@ -68,4 +68,4 @@ function SeaMesh.finish(mesh: EditableMesh, ids: any): (EditableMesh?, MeshPart?
 	return fixed, part
 end
 
-return SeaMesh
+return SeaFixed

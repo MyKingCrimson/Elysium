@@ -6095,7 +6095,7 @@ end
 
 return SeaPaint
 ]=] },
-{ place = "StarterPlayerScripts", name = "SeaMesh", class = "ModuleScript", source = [=[
+{ place = "StarterPlayerScripts", name = "SeaFixed", class = "ModuleScript", source = [=[
 --!strict
 -- Purpose: turns a finished editable mesh into one of fixed size with its part. A growing mesh holds memory for 60,000 corners; a few of them
 -- use up what the engine grants, and then the sky's own pictures vanish.
@@ -6103,7 +6103,7 @@ return SeaPaint
 
 local AssetService = game:GetService("AssetService")
 
-local SeaMesh = {}
+local SeaFixed = {}
 
 local LISTS = { verts = "GetVertices", normals = "GetNormals", colors = "GetColors", uvs = "GetUVs" }
 
@@ -6138,12 +6138,12 @@ end
 local function fix(mesh: EditableMesh, ids: any): EditableMesh
 	local ok, copy = pcall(AssetService.CreateEditableMeshAsync, AssetService, Content.fromObject(mesh), { FixedSize = true })
 	if not ok or not copy then
-		warn("SeaMesh: the mesh keeps its growing size:", copy)
+		warn("SeaFixed: the mesh keeps its growing size:", copy)
 		return mesh
 	end
 	local names = translate(mesh, copy, ids)
 	if not names then
-		warn("SeaMesh: the copy differs, the mesh keeps its growing size")
+		warn("SeaFixed: the copy differs, the mesh keeps its growing size")
 		copy:Destroy()
 		return mesh
 	end
@@ -6154,11 +6154,11 @@ local function fix(mesh: EditableMesh, ids: any): EditableMesh
 	return copy
 end
 
-function SeaMesh.finish(mesh: EditableMesh, ids: any): (EditableMesh?, MeshPart?)
+function SeaFixed.finish(mesh: EditableMesh, ids: any): (EditableMesh?, MeshPart?)
 	local fixed = fix(mesh, ids)
 	local ok, part = pcall(AssetService.CreateMeshPartAsync, AssetService, Content.fromObject(fixed), { CollisionFidelity = Enum.CollisionFidelity.Box })
 	if not ok then
-		warn("SeaMesh: no part for the mesh:", part)
+		warn("SeaFixed: no part for the mesh:", part)
 		fixed:Destroy()
 		return nil, nil
 	end
@@ -6166,13 +6166,13 @@ function SeaMesh.finish(mesh: EditableMesh, ids: any): (EditableMesh?, MeshPart?
 	return fixed, part
 end
 
-return SeaMesh
+return SeaFixed
 ]=] },
 { place = "StarterPlayerScripts", name = "SeaCollar", class = "ModuleScript", source = [=[
 --!strict
 --!native
 -- Purpose: white water lying close round stones, wrecks and hulls: a small ring that rides the surface and climbs a little.
--- Dependencies: Sea, SeaMesh, SeaConfig.Stones / Collar / Wake, the lace picture SeaRender paints. Client only.
+-- Dependencies: Sea, SeaFixed, SeaConfig.Stones / Collar / Wake, the lace picture SeaRender paints. Client only.
 -- Public: new(folder, lace, level) -> collars; collars:step(now, dt, eye, wakes, water, drawn) with drawn(x, z) -> height of the drawn sea near by, or nil (cheaper than asking the water), collars:destroy()
 
 local AssetService = game:GetService("AssetService")
@@ -6181,7 +6181,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local shared = ReplicatedStorage :: any
 local Sea = require(shared:WaitForChild("Sea"))
 local Config = require(shared:WaitForChild("SeaConfig"))
-local SeaMesh = require((script.Parent :: any):WaitForChild("SeaMesh"))
+local SeaFixed = require((script.Parent :: any):WaitForChild("SeaFixed"))
 local COLLAR, WAKE = Config.Collar, Config.Wake
 local AROUND, RINGS = COLLAR.Around, 5
 local POWER = { 0.95, 0.95, 0.7, 0.35, 0 } -- white water from the stone outward
@@ -6224,7 +6224,7 @@ local function build(folder: Instance, lace: Content, reach: number): Collar?
 	for _, y in { -reach, reach } do -- specks that keep the box centred while the ring rides the waves
 		mesh:AddTriangle(mesh:AddVertex(Vector3.new(0, y, 0)), mesh:AddVertex(Vector3.new(0.01, y, 0)), mesh:AddVertex(Vector3.new(0, y, 0.01)))
 	end
-	local fixed, part = SeaMesh.finish(mesh, { verts = verts, colors = colors })
+	local fixed, part = SeaFixed.finish(mesh, { verts = verts, colors = colors })
 	if not fixed or not part then
 		return nil
 	end
@@ -6500,7 +6500,7 @@ return SeaSpray
 --!strict
 --!native
 -- Purpose: the sun's light on the sea as painted strokes: pointed leaves that lie on the water in a line from the eye to the sun, open, and close again.
--- Dependencies: SeaConfig.Glint and Light.Path, Sea.height, SeaLight.path and under, SeaSurface's air, SeaMesh. Client only.
+-- Dependencies: SeaConfig.Glint and Light.Path, Sea.height, SeaLight.path and under, SeaSurface's air, SeaFixed. Client only.
 -- Public: new(folder, level) -> glint; glint:step(dt, surface, eye, now), glint:destroy(). One mesh, two triangles a stroke.
 
 local AssetService = game:GetService("AssetService")
@@ -6510,7 +6510,7 @@ local shared = ReplicatedStorage :: any
 local Config = require(shared:WaitForChild("SeaConfig"))
 local Sea = require(shared:WaitForChild("Sea"))
 local SeaLight = require(shared:WaitForChild("SeaLight"))
-local SeaMesh = require((script.Parent :: any):WaitForChild("SeaMesh"))
+local SeaFixed = require((script.Parent :: any):WaitForChild("SeaFixed"))
 local GLINT, WIDE = Config.Glint, Config.Light.Path.Wide
 local AWAY = Vector3.new(0, -250, 0) -- where a closed stroke waits, under the sea floor
 local BOX = 1020 -- half the mesh's box: the engine's parts end at 2048 studs
@@ -6552,7 +6552,7 @@ function SeaGlint.new(folder: Instance, level: number): any
 		end
 		mesh:AddTriangle(v[1], v[2], v[3])
 	end
-	local fixed, part = SeaMesh.finish(mesh, { verts = verts })
+	local fixed, part = SeaFixed.finish(mesh, { verts = verts })
 	if not fixed or not part then
 		return nil
 	end
@@ -6741,7 +6741,7 @@ return SeaPools
 { place = "StarterPlayerScripts", name = "SeaCoast", class = "ModuleScript", source = [=[
 --!strict
 -- Purpose: the land's rough shape, seen from a ship, where the real land is not loaded: coarse ground, blocks for the buildings, and the great landmarks as they are.
--- Dependencies: SeaCoastData1 to 3 (baked from the map), SeaField, SeaConfig.Coast, SeaMesh, workspace.SeaFocus_<UserId> (SeaFocus). Client only.
+-- Dependencies: SeaCoastData1 to 3 (baked from the map), SeaField, SeaConfig.Coast, SeaFixed, workspace.SeaFocus_<UserId> (SeaFocus). Client only.
 -- Landmarks: copies in ReplicatedStorage.CoastLandmarks, each with the attribute Landmark of the real one (tag CoastLandmark) it stands in for.
 -- Public: new(folder, level) -> coast; coast:step(dt, eye), coast:destroy(). One tile is made at a time, in thin slices.
 
@@ -6753,7 +6753,7 @@ local AssetService = game:GetService("AssetService")
 local shared = ReplicatedStorage :: any
 local Config = require(shared:WaitForChild("SeaConfig"))
 local Field = require(shared:WaitForChild("SeaField"))
-local SeaMesh = require((script.Parent :: any):WaitForChild("SeaMesh"))
+local SeaFixed = require((script.Parent :: any):WaitForChild("SeaFixed"))
 local DATA = { require(shared:WaitForChild("SeaCoastData1")), require(shared:WaitForChild("SeaCoastData2")), require(shared:WaitForChild("SeaCoastData3")) }
 local COAST = Config.Coast
 
@@ -6905,7 +6905,7 @@ local function build(tile: Tile): (EditableMesh?, MeshPart?)
 		mesh:Destroy()
 		return nil, nil
 	end
-	return SeaMesh.finish(mesh, {})
+	return SeaFixed.finish(mesh, {})
 end
 
 local function put(tile: Tile)
@@ -7144,7 +7144,7 @@ return SeaHeart
 --!strict
 --!native
 -- Purpose: draws the lights of the cave's roof in the sea below: pointed strokes on the water, one mesh, a few pieces of two triangles for each light.
--- Dependencies: SeaConfig.Mirror, SeaMirror, SeaMesh, ReplicatedStorage.BelowRoof (the underground sea's: lights() and glow(i, now); without them nothing is drawn). Client only.
+-- Dependencies: SeaConfig.Mirror, SeaMirror, SeaFixed, ReplicatedStorage.BelowRoof (the underground sea's: lights() and glow(i, now); without them nothing is drawn). Client only.
 -- Public: new(folder, level) -> vault or nil; vault:step(dt, eye, look, still, now), vault.glows (the roof's soft glows, for SeaSurface), vault:rest(), vault:destroy().
 
 local AssetService = game:GetService("AssetService")
@@ -7153,7 +7153,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local shared = ReplicatedStorage :: any
 local Config = require(shared:WaitForChild("SeaConfig"))
 local SeaMirror = require(shared:WaitForChild("SeaMirror"))
-local SeaMesh = require((script.Parent :: any):WaitForChild("SeaMesh"))
+local SeaFixed = require((script.Parent :: any):WaitForChild("SeaFixed"))
 local M = Config.Mirror
 local AWAY = Vector3.new(0, -200, 0) -- where a stroke without a light waits, under the sea floor
 local BOX = 1020 -- half the mesh's box: the engine's parts end at 2048 studs
@@ -7205,7 +7205,7 @@ function SeaVault.new(folder: Instance, level: number): any
 		end
 		mesh:AddTriangle(v[1], v[2], v[3])
 	end
-	local fixed, part = SeaMesh.finish(mesh, { verts = verts, colors = colors })
+	local fixed, part = SeaFixed.finish(mesh, { verts = verts, colors = colors })
 	if not fixed or not part then
 		return nil
 	end
@@ -7320,7 +7320,7 @@ return SeaVault
 --!native
 -- Purpose: puts SeaSurface's numbers on the screen: clear water round the camera, four closed meshes further out, foam lace, flat far sea.
 -- One water at a time: the one the camera has to do with (Sea.at). On the way down or up the same meshes go over to the other sea.
--- Dependencies: SeaSurface, SeaFar, SeaLight, SeaClear, SeaField, SeaConfig, SeaClock, SeaPaint, SeaMesh, ElysiumTheme.Sea, QualityService, AssetService's editable meshes.
+-- Dependencies: SeaSurface, SeaFar, SeaLight, SeaClear, SeaField, SeaConfig, SeaClock, SeaPaint, SeaFixed, ElysiumTheme.Sea, QualityService, AssetService's editable meshes.
 -- Public: start() -> boolean, stop(), step(dt), stats(), useShips(client), raise(fn?), shine(fn?), at(x, z), below(owner, spots), hearts(owner, list), lanterns(owner, list). One step a frame; every ring is worked out in slices.
 
 local AssetService = game:GetService("AssetService")
@@ -7340,7 +7340,7 @@ local SeaClear = require(shared:WaitForChild("SeaClear"))
 local QualityService = require(shared:WaitForChild("QualityService"))
 local Theme = require(shared:WaitForChild("ElysiumTheme")) :: any
 local SeaPaint = require((script.Parent :: any):WaitForChild("SeaPaint"))
-local SeaMesh = require((script.Parent :: any):WaitForChild("SeaMesh"))
+local SeaFixed = require((script.Parent :: any):WaitForChild("SeaFixed"))
 local SeaCollar = require((script.Parent :: any):WaitForChild("SeaCollar"))
 local SeaSpray = require((script.Parent :: any):WaitForChild("SeaSpray"))
 local SeaGlint = require((script.Parent :: any):WaitForChild("SeaGlint"))
@@ -7513,7 +7513,7 @@ local function sheet(ox: number, oz: number, tile: number, lift: number, drop: n
 		local v = { mesh:AddVertex(Vector3.new(0, y, 0)), mesh:AddVertex(Vector3.new(0.01, y, 0)), mesh:AddVertex(Vector3.new(0, y, 0.01)) }
 		mesh:AddTriangle(v[1], v[2], v[3])
 	end
-	local fixed, part = SeaMesh.finish(mesh, out)
+	local fixed, part = SeaFixed.finish(mesh, out)
 	if not fixed or not part then
 		return nil
 	end

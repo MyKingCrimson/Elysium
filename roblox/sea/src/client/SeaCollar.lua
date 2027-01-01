@@ -1,7 +1,7 @@
 --!strict
 --!native
 -- Purpose: white water lying close round stones, wrecks and hulls: a small ring that rides the surface and climbs a little.
--- Dependencies: Sea, SeaMesh, SeaConfig.Stones / Collar / Wake, the lace picture SeaRender paints. Client only.
+-- Dependencies: Sea, SeaFixed, SeaConfig.Stones / Collar / Wake, the lace picture SeaRender paints. Client only.
 -- Public: new(folder, lace, level) -> collars; collars:step(now, dt, eye, wakes, water, drawn) with drawn(x, z) -> height of the drawn sea near by, or nil (cheaper than asking the water), collars:destroy()
 
 local AssetService = game:GetService("AssetService")
@@ -10,7 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local shared = ReplicatedStorage :: any
 local Sea = require(shared:WaitForChild("Sea"))
 local Config = require(shared:WaitForChild("SeaConfig"))
-local SeaMesh = require((script.Parent :: any):WaitForChild("SeaMesh"))
+local SeaFixed = require((script.Parent :: any):WaitForChild("SeaFixed"))
 local COLLAR, WAKE = Config.Collar, Config.Wake
 local AROUND, RINGS = COLLAR.Around, 5
 local POWER = { 0.95, 0.95, 0.7, 0.35, 0 } -- white water from the stone outward
@@ -53,7 +53,7 @@ local function build(folder: Instance, lace: Content, reach: number): Collar?
 	for _, y in { -reach, reach } do -- specks that keep the box centred while the ring rides the waves
 		mesh:AddTriangle(mesh:AddVertex(Vector3.new(0, y, 0)), mesh:AddVertex(Vector3.new(0.01, y, 0)), mesh:AddVertex(Vector3.new(0, y, 0.01)))
 	end
-	local fixed, part = SeaMesh.finish(mesh, { verts = verts, colors = colors })
+	local fixed, part = SeaFixed.finish(mesh, { verts = verts, colors = colors })
 	if not fixed or not part then
 		return nil
 	end
