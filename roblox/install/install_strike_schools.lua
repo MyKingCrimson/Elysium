@@ -22,7 +22,8 @@ local Clips = require(ReplicatedStorage:WaitForChild("Clips")) :: any
 local K = require(ReplicatedStorage:WaitForChild("Kinematics")) :: any
 
 local GRID = 6 -- positions kept per animation frame (360 a second); each is worked out once per clip, when first needed
-local LEAD = 2 -- frames before HitStart in which the trail comes on (CombatClient)
+local LEAD = CFG.Keying.TrailLead or 2 -- frames before HitStart in which the trail comes on (CombatClient)
+local STRIKES = 2 -- and from so many frames before HitStart on its fastest moment is the blow, not the wind-up
 local AHEAD = 10 -- spots worked out per call while the blade is still being drawn back, so that the cut finds them ready
 local STOCK = K.stockRig(1)
 
@@ -71,7 +72,7 @@ function SwingWay.note(char: Model, clip: any, move: any, wdef: any, frame: numb
 		swings[char] = s
 	end
 	s.frame = frame
-	local from, to = (clip.marks.HitStart - LEAD) * GRID, (clip.marks.HitEnd + CFG.Keying.FollowFrames) * GRID
+	local from, to = math.max(0, clip.marks.HitStart - LEAD) * GRID, (clip.marks.HitEnd + CFG.Keying.FollowFrames) * GRID
 	for index = from + s.ready, math.min(from + s.ready + AHEAD - 1, to) do spotOf(s, index) end
 	s.ready = math.min(s.ready + AHEAD, to - from + 1)
 end
@@ -86,11 +87,11 @@ function SwingWay.at(char: Model, frame: number): (Vector3?, Vector3?)
 	return a.base:Lerp(b.base, x % 1) * s.scale, a.tip:Lerp(b.tip, x % 1) * s.scale
 end
 
--- The clip shown and the frames its trail is on for: together they say where the whole cut will go.
-function SwingWay.clip(char: Model): (any, number, number)
+-- The clip shown, the frames its trail is on for (together they say where the whole cut will go) and the frame from which its fastest moment is the blow.
+function SwingWay.clip(char: Model): (any, number, number, number)
 	local s = swings[char]
-	if not s then return nil, 0, 0 end
-	return s.clip, s.clip.marks.HitStart - LEAD, s.clip.marks.HitEnd + CFG.Keying.FollowFrames
+	if not s then return nil, 0, 0, 0 end
+	return s.clip, math.max(0, s.clip.marks.HitStart - LEAD), s.clip.marks.HitEnd + CFG.Keying.FollowFrames, s.clip.marks.HitStart - STRIKES
 end
 
 return SwingWay
@@ -6285,7 +6286,8 @@ function StrikeCritical.breathe(row: any, info: HitInfo, form: string?, size: nu
 			local thin = wide * (1 - gone) ^ 1.5 * lerp(1, B.Closes, math.min(1, t / holds)) -- it closes while the breath is held
 			for i = 1, 2 do
 				local way = along * (if i == 1 then 1 else -1)
-				lay(links[i], at + way * (room[i] * shot), at, thin, thin, NumberSequence.new(0))
+				links[i].beam.Enabled = shot > 0.15 -- shorter it would stand there as a dot
+				if links[i].beam.Enabled then lay(links[i], at + way * (room[i] * shot), at, thin, thin, NumberSequence.new(0)) end
 			end
 			if shade then
 				local dark = wide * B.Shade * (1 - gone)
@@ -8307,7 +8309,9 @@ local StrikeData = {
 	-- Which part of the blade's way is the cut (StrikeFX.cutOf); measured on the real moves of 22 weapons (tools: strikeschools/test/moves).
 	Cut = {
 		Speed = 18, -- studs per second the tip must reach (the slowest real thrust, a dagger's air stab, peaks at 25, a heavy at 540)
+		Known = 8, -- the same where the animation is known: then it is a blow for sure, only a slow one (a dagger pushed in from close by)
 		More = 0.3, -- and, where the animation is known, a further round this share of the move's fastest frame
+		Faster = 1.25, -- what comes before the blow and is this much faster than it is the wind-up
 		Slow = 0.25, -- share of its fastest speed under which the cut is over
 		Turn = -0.2, -- it is also over once the tip travels this much against its fastest moment (cosine: -0.2 = 102 degrees)
 		Behind = 190, -- its beginning may turn so many degrees when it goes round the same way: a heavy starts behind the shoulder
@@ -10977,12 +10981,13 @@ end
 
 -- The combat client keeps the trail on from before the cut until after the follow-through, and a heavy's blade draws almost
 -- a closed loop in that time. The cut is the part round its fastest moment: it ends where the blade slows down or has
--- turned back; a whirl round the body keeps its circle. Returns its first and last sample (nil while nothing fast has happened), whether the cut is over, and how level it is.
-local function cutOf(tips: { Vector3 }, bases: { Vector3 }, speeds: { number }, least: number): (number?, number?, boolean, number)
-	local peak = if #speeds > 0 then math.max(table.unpack(speeds)) else 0
-	if peak < math.max(CUT.Speed, least) then return nil, nil, false, 0 end
+-- turned back; a whirl round the body keeps its circle. after = the step from which that moment counts: a wind-up can be faster than its blow. Returns its first and last sample (nil while nothing fast has happened), whether the cut is over, and how level it is.
+local function cutOf(tips: { Vector3 }, bases: { Vector3 }, speeds: { number }, least: number, after: number?): (number?, number?, boolean, number)
+	local since = math.min(after or 1, #speeds)
+	local peak = if #speeds > 0 then math.max(table.unpack(speeds, since)) else 0
+	if peak < (if after or least > 0 then math.max(CUT.Known, least) else CUT.Speed) then return nil, nil, false, 0 end
 	-- the middle of its fastest frame, which can hold several steps
-	local from = 1
+	local from = since
 	while speeds[from] < peak * 0.99 do from += 1 end
 	local to = from
 	while speeds[to + 1] and speeds[to + 1] >= peak * 0.99 do to += 1 end
@@ -11000,6 +11005,11 @@ local function cutOf(tips: { Vector3 }, bases: { Vector3 }, speeds: { number }, 
 	local function reach(side: number, anyWay: boolean): number
 		local at, turned = fastest, 0
 		while (speeds[at + side] or 0) >= peak * CUT.Slow do
+			if side < 0 and speeds[at - 1] > peak * CUT.Faster then
+				-- faster than the blow: still the wind-up, and the cut begins where that had slowed down
+				while at < fastest and speeds[at + 1] < speeds[at] do at += 1 end
+				break
+			end
 			local way = wayAt(at + side)
 			turned += math.deg(math.acos(math.clamp(way:Dot(wayAt(at)), -1, 1)))
 			if anyWay then
@@ -11099,12 +11109,12 @@ local function follow(path: Path, pivot: Vector3?, tip: Vector3, base: Vector3, 
 end
 
 -- Where in the whole way of a move its cut begins (a point of the list), and how far the tip goes in its fastest frame.
--- tips, bases = the blade at every CUT.Fine-th of a frame.
-local function beginOf(tips: { Vector3 }, bases: { Vector3 }): (number, number)
+-- tips, bases = the blade at every CUT.Fine-th of a frame; after = the point from which its fastest moment is looked for.
+local function beginOf(tips: { Vector3 }, bases: { Vector3 }, after: number?): (number, number)
 	local speeds = {}
 	for i = 2, #tips do speeds[i - 1] = (tips[i] - tips[i - 1]).Magnitude * CUT.Fine * 60 end
-	local first = cutOf(tips, bases, speeds, 0)
-	return first or 1, math.max(table.unpack(speeds)) / 60
+	local first = cutOf(tips, bases, speeds, 0, after)
+	return first or after or 1, math.max(table.unpack(speeds, math.min(after or 1, #speeds))) / 60
 end
 
 -- When a school's own strike took over from the cut (storm: the bolt fell), or nil: from then on the cut fades.
@@ -11822,7 +11832,7 @@ end
 local begins: { [any]: { frame: number, peak: number } } = setmetatable({}, { __mode = "k" }) :: any -- by clip
 -- The frame of the move at which its cut begins, so that nothing before it is drawn, and its fastest frame's way.
 local function beginFor(body: Model): { frame: number, peak: number }?
-	local clip, from, to = swingWay.clip(body)
+	local clip, from, to, strikes = swingWay.clip(body)
 	if not clip then return nil end
 	local known = begins[clip]
 	if not known then
@@ -11833,7 +11843,7 @@ local function beginFor(body: Model): { frame: number, peak: number }?
 			tips[i + 1], bases[i + 1] = tip, base
 		end
 		if #tips < 2 then return nil end
-		local first, peak = beginOf(tips, bases)
+		local first, peak = beginOf(tips, bases, if strikes then math.max(1, math.floor((strikes - from) * CUT.Fine) + 1) else nil)
 		known = { frame = from + (first - 1) / CUT.Fine, peak = peak }
 		begins[clip] = known
 	end

@@ -139,7 +139,8 @@ function StrikeCritical.breathe(row: any, info: HitInfo, form: string?, size: nu
 			local thin = wide * (1 - gone) ^ 1.5 * lerp(1, B.Closes, math.min(1, t / holds)) -- it closes while the breath is held
 			for i = 1, 2 do
 				local way = along * (if i == 1 then 1 else -1)
-				lay(links[i], at + way * (room[i] * shot), at, thin, thin, NumberSequence.new(0))
+				links[i].beam.Enabled = shot > 0.15 -- shorter it would stand there as a dot
+				if links[i].beam.Enabled then lay(links[i], at + way * (room[i] * shot), at, thin, thin, NumberSequence.new(0)) end
 			end
 			if shade then
 				local dark = wide * B.Shade * (1 - gone)

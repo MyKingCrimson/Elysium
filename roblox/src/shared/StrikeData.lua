@@ -152,7 +152,9 @@ local StrikeData = {
 	-- Which part of the blade's way is the cut (StrikeFX.cutOf); measured on the real moves of 22 weapons (tools: strikeschools/test/moves).
 	Cut = {
 		Speed = 18, -- studs per second the tip must reach (the slowest real thrust, a dagger's air stab, peaks at 25, a heavy at 540)
+		Known = 8, -- the same where the animation is known: then it is a blow for sure, only a slow one (a dagger pushed in from close by)
 		More = 0.3, -- and, where the animation is known, a further round this share of the move's fastest frame
+		Faster = 1.25, -- what comes before the blow and is this much faster than it is the wind-up
 		Slow = 0.25, -- share of its fastest speed under which the cut is over
 		Turn = -0.2, -- it is also over once the tip travels this much against its fastest moment (cosine: -0.2 = 102 degrees)
 		Behind = 190, -- its beginning may turn so many degrees when it goes round the same way: a heavy starts behind the shoulder

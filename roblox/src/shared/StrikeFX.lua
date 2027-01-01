@@ -917,12 +917,13 @@ end
 
 -- The combat client keeps the trail on from before the cut until after the follow-through, and a heavy's blade draws almost
 -- a closed loop in that time. The cut is the part round its fastest moment: it ends where the blade slows down or has
--- turned back; a whirl round the body keeps its circle. Returns its first and last sample (nil while nothing fast has happened), whether the cut is over, and how level it is.
-local function cutOf(tips: { Vector3 }, bases: { Vector3 }, speeds: { number }, least: number): (number?, number?, boolean, number)
-	local peak = if #speeds > 0 then math.max(table.unpack(speeds)) else 0
-	if peak < math.max(CUT.Speed, least) then return nil, nil, false, 0 end
+-- turned back; a whirl round the body keeps its circle. after = the step from which that moment counts: a wind-up can be faster than its blow. Returns its first and last sample (nil while nothing fast has happened), whether the cut is over, and how level it is.
+local function cutOf(tips: { Vector3 }, bases: { Vector3 }, speeds: { number }, least: number, after: number?): (number?, number?, boolean, number)
+	local since = math.min(after or 1, #speeds)
+	local peak = if #speeds > 0 then math.max(table.unpack(speeds, since)) else 0
+	if peak < (if after or least > 0 then math.max(CUT.Known, least) else CUT.Speed) then return nil, nil, false, 0 end
 	-- the middle of its fastest frame, which can hold several steps
-	local from = 1
+	local from = since
 	while speeds[from] < peak * 0.99 do from += 1 end
 	local to = from
 	while speeds[to + 1] and speeds[to + 1] >= peak * 0.99 do to += 1 end
@@ -940,6 +941,11 @@ local function cutOf(tips: { Vector3 }, bases: { Vector3 }, speeds: { number }, 
 	local function reach(side: number, anyWay: boolean): number
 		local at, turned = fastest, 0
 		while (speeds[at + side] or 0) >= peak * CUT.Slow do
+			if side < 0 and speeds[at - 1] > peak * CUT.Faster then
+				-- faster than the blow: still the wind-up, and the cut begins where that had slowed down
+				while at < fastest and speeds[at + 1] < speeds[at] do at += 1 end
+				break
+			end
 			local way = wayAt(at + side)
 			turned += math.deg(math.acos(math.clamp(way:Dot(wayAt(at)), -1, 1)))
 			if anyWay then
@@ -1039,12 +1045,12 @@ local function follow(path: Path, pivot: Vector3?, tip: Vector3, base: Vector3, 
 end
 
 -- Where in the whole way of a move its cut begins (a point of the list), and how far the tip goes in its fastest frame.
--- tips, bases = the blade at every CUT.Fine-th of a frame.
-local function beginOf(tips: { Vector3 }, bases: { Vector3 }): (number, number)
+-- tips, bases = the blade at every CUT.Fine-th of a frame; after = the point from which its fastest moment is looked for.
+local function beginOf(tips: { Vector3 }, bases: { Vector3 }, after: number?): (number, number)
 	local speeds = {}
 	for i = 2, #tips do speeds[i - 1] = (tips[i] - tips[i - 1]).Magnitude * CUT.Fine * 60 end
-	local first = cutOf(tips, bases, speeds, 0)
-	return first or 1, math.max(table.unpack(speeds)) / 60
+	local first = cutOf(tips, bases, speeds, 0, after)
+	return first or after or 1, math.max(table.unpack(speeds, math.min(after or 1, #speeds))) / 60
 end
 
 -- When a school's own strike took over from the cut (storm: the bolt fell), or nil: from then on the cut fades.
@@ -1762,7 +1768,7 @@ end
 local begins: { [any]: { frame: number, peak: number } } = setmetatable({}, { __mode = "k" }) :: any -- by clip
 -- The frame of the move at which its cut begins, so that nothing before it is drawn, and its fastest frame's way.
 local function beginFor(body: Model): { frame: number, peak: number }?
-	local clip, from, to = swingWay.clip(body)
+	local clip, from, to, strikes = swingWay.clip(body)
 	if not clip then return nil end
 	local known = begins[clip]
 	if not known then
@@ -1773,7 +1779,7 @@ local function beginFor(body: Model): { frame: number, peak: number }?
 			tips[i + 1], bases[i + 1] = tip, base
 		end
 		if #tips < 2 then return nil end
-		local first, peak = beginOf(tips, bases)
+		local first, peak = beginOf(tips, bases, if strikes then math.max(1, math.floor((strikes - from) * CUT.Fine) + 1) else nil)
 		known = { frame = from + (first - 1) / CUT.Fine, peak = peak }
 		begins[clip] = known
 	end

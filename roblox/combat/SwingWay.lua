@@ -8,7 +8,8 @@ local Clips = require(ReplicatedStorage:WaitForChild("Clips")) :: any
 local K = require(ReplicatedStorage:WaitForChild("Kinematics")) :: any
 
 local GRID = 6 -- positions kept per animation frame (360 a second); each is worked out once per clip, when first needed
-local LEAD = 2 -- frames before HitStart in which the trail comes on (CombatClient)
+local LEAD = CFG.Keying.TrailLead or 2 -- frames before HitStart in which the trail comes on (CombatClient)
+local STRIKES = 2 -- and from so many frames before HitStart on its fastest moment is the blow, not the wind-up
 local AHEAD = 10 -- spots worked out per call while the blade is still being drawn back, so that the cut finds them ready
 local STOCK = K.stockRig(1)
 
@@ -57,7 +58,7 @@ function SwingWay.note(char: Model, clip: any, move: any, wdef: any, frame: numb
 		swings[char] = s
 	end
 	s.frame = frame
-	local from, to = (clip.marks.HitStart - LEAD) * GRID, (clip.marks.HitEnd + CFG.Keying.FollowFrames) * GRID
+	local from, to = math.max(0, clip.marks.HitStart - LEAD) * GRID, (clip.marks.HitEnd + CFG.Keying.FollowFrames) * GRID
 	for index = from + s.ready, math.min(from + s.ready + AHEAD - 1, to) do spotOf(s, index) end
 	s.ready = math.min(s.ready + AHEAD, to - from + 1)
 end
@@ -72,11 +73,11 @@ function SwingWay.at(char: Model, frame: number): (Vector3?, Vector3?)
 	return a.base:Lerp(b.base, x % 1) * s.scale, a.tip:Lerp(b.tip, x % 1) * s.scale
 end
 
--- The clip shown and the frames its trail is on for: together they say where the whole cut will go.
-function SwingWay.clip(char: Model): (any, number, number)
+-- The clip shown, the frames its trail is on for (together they say where the whole cut will go) and the frame from which its fastest moment is the blow.
+function SwingWay.clip(char: Model): (any, number, number, number)
 	local s = swings[char]
-	if not s then return nil, 0, 0 end
-	return s.clip, s.clip.marks.HitStart - LEAD, s.clip.marks.HitEnd + CFG.Keying.FollowFrames
+	if not s then return nil, 0, 0, 0 end
+	return s.clip, math.max(0, s.clip.marks.HitStart - LEAD), s.clip.marks.HitEnd + CFG.Keying.FollowFrames, s.clip.marks.HitStart - STRIKES
 end
 
 return SwingWay
