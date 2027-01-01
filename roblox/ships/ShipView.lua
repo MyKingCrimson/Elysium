@@ -24,6 +24,9 @@ local CFG = {
 	Burst = { [0] = 4, 10, 18, 28 }, -- particles per splash or hit
 	Lamp = { [0] = 0, 1.2, 1.8, 2.4 }, -- brightness of the lantern's light by quality; level 0 keeps only the glowing glass
 	LampRange = 60,
+	DeepRange = 110, DeepBright = 1.5, -- a lantern fitted at the prow, in full darkness: studs, and times the brightness
+	BowLamp = 0.6, BowIn = 0.5, BowRange = 36, BowBright = 0.75, BowFrom = 0.12, -- the small one the crew hangs out under the ash: size against the great one, studs it moves in on a side, studs of light, share of the brightness, from which darkness on
+	DarkStep = 0.06, -- the smallest change of darkness that is acted on
 	NetPull = 5, NetDrag = 0.7, NetMost = 0.6, -- how a net swings: pull to the plumb line (1/s2), drag (1/s), radians at most
 	DigSpray = 0.35, -- how deep the bow must be under (0 to 1) before it throws spray
 	Near = 220, NearBack = 200, -- studs beyond which the small works on her deck are not drawn, and at which they are again; on quality 0 never
@@ -42,6 +45,8 @@ ShipView.__index = ShipView
 local folder = Instance.new("Folder")
 folder.Name = "ClientShips"
 local quality = 2
+local ash: any = nil -- the roof of ash over the Sunless Sea, where the game has it
+local dark = 0 -- how much of the light it takes at this screen, 0 to 1
 local flying: { { shot: any, part: BasePart?, cask: Model? } } = {}
 local dots: { BasePart } = {}
 
@@ -329,7 +334,7 @@ function ShipView.new(id: number, hullId: string): any
 	model.Parent = folder
 	return setmetatable({
 		id = id, hull = hullId, model = model, parts = parts, rel = rel, frames = table.create(#parts), sails = sails, sprayAt = 0, dips = {} :: { Vector3 },
-		spars = spars, loose = loose, mast = nil :: any, bare = #parts, glass = {}, small = {}, isNear = true, lit = false, dyed = {}, cloth = cloth, hiding = hiding, cleared = false, planked = 0, holed = 0, turning = turning, stays = stays, nets = nets, swing = { angle = 0, speed = 0, at = 0 }, distant = nil :: any, isFar = false,
+		spars = spars, loose = loose, mast = nil :: any, bare = #parts, glass = {}, small = {}, isNear = true, bow = nil :: any, deep = false, darkAt = 0, lit = false, dyed = {}, cloth = cloth, hiding = hiding, cleared = false, planked = 0, holed = 0, turning = turning, stays = stays, nets = nets, swing = { angle = 0, speed = 0, at = 0 }, distant = nil :: any, isFar = false,
 	}, ShipView)
 end
 
@@ -364,10 +369,12 @@ function ShipView.fit(self: any, ids: { string })
 	table.clear(self.dyed)
 	table.clear(self.glass)
 	table.clear(self.small)
+	self.bow, self.darkAt = nil, -1
 	self.isNear = true
 	local meshes = ReplicatedStorage:FindFirstChild("ShipMeshes")
 	local source = meshes and meshes:FindFirstChild(self.hull .. "Fits")
 	local color, at = "Alarm", "stern"
+	self.deep = false
 	local wear = ShipConfig.Cloths[self.hull] or ShipConfig.Cloth
 	local whole = {} -- a small work is told by its last step; the steps before it are on her too
 	for _, id in ids do
@@ -400,7 +407,7 @@ function ShipView.fit(self: any, ids: { string })
 		local look = ShipConfig.Looks[id]
 		if look then
 			if look.light then
-				color, at = look.light, "prow"
+				color, at, self.deep = look.light, "prow", true
 			end
 			wear = look.sails or wear
 			for i = 1, self.bare do
@@ -432,8 +439,15 @@ function ShipView.fit(self: any, ids: { string })
 		light.Shadows, light.Range, light.Color = false, CFG.LampRange, color == "Alarm" and Color3.fromHex(ShipConfig.LampCast) or Theme.Color[color]
 		light.Parent, holder.Parent = holder, hull
 		self.lamp = light
-		if hull.Name == "Lamp" then
-			table.insert(self.glass, hull)
+	end
+	for i = 1, self.bare do -- the lantern's own glass and the cabin windows, amber rather than yellow
+		local p = self.parts[i]
+		if p.Name == "Lamp" or p.Name == "Glow" then
+			if p:IsA("MeshPart") then
+				p.TextureID = ""
+			end
+			p.Color = Color3.fromHex(ShipConfig.LampCast)
+			table.insert(self.glass, p)
 		end
 	end
 	ShipView.planks(self, planked, holed)
@@ -486,12 +500,63 @@ function ShipView.planks(self: any, planks: number, holes: number)
 	end
 end
 
+
+-- Under the ash the crew hangs a small lantern over the bow, so that a captain sees where she goes. A lantern fitted there does it better and takes its place.
+local function bowLamp(self: any, out: boolean)
+	if out and not self.bow then
+		local meshes = ReplicatedStorage:FindFirstChild("ShipMeshes")
+		local source = meshes and meshes:FindFirstChild(self.hull .. "Fits")
+		local iron = source and source:FindFirstChild("Fit_SeamLantern") :: BasePart?
+		if not iron then
+			return
+		end
+		local out_ = if math.abs(iron.Position.X) > 1 then math.sign(iron.Position.X) * (iron.Size.X / 2 + CFG.BowIn) else 0 -- on some hulls it hangs at the side: made smaller, it has to stay at the timber
+		local foot, k = iron.Position - Vector3.new(out_, iron.Size.Y / 2, 0), CFG.BowLamp
+		local spot, bow = ShipConfig.Lamps[self.hull].prow, { parts = {}, light = nil :: any }
+		for _, tail in { "", "Light" } do
+			local mesh = (source :: Instance):FindFirstChild("Fit_SeamLantern" .. tail) :: BasePart?
+			if mesh then
+				local p = mesh:Clone()
+				p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, false, false, false, false
+				p.Size, p.CFrame = mesh.Size * k, mesh.CFrame.Rotation + foot + (mesh.Position - foot) * k
+				if tail == "Light" then
+					if p:IsA("MeshPart") then
+						p.TextureID = ""
+					end
+					p.Color, p.Material = Color3.fromHex(ShipConfig.LampCast), Enum.Material.Neon
+				end
+				table.insert(bow.parts, p)
+				table.insert(self.parts, p)
+				table.insert(self.rel, p.CFrame)
+				p.Parent = self.model
+			end
+		end
+		local holder = Instance.new("Attachment")
+		holder.Name = "Lantern"
+		holder.Position = bow.parts[1].CFrame:PointToObjectSpace(foot + (Vector3.new(spot.x, spot.y, spot.z) - foot) * k)
+		local light = Instance.new("PointLight")
+		light.Shadows, light.Range, light.Color = false, CFG.BowRange, Color3.fromHex(ShipConfig.LampCast)
+		light.Parent, holder.Parent = holder, bow.parts[1]
+		bow.light, self.bow = light, bow
+	end
+	if self.bow then
+		for _, p in self.bow.parts do
+			p.Transparency = out and 0 or 1
+		end
+		self.bow.light.Enabled = out and quality > 0
+		self.bow.light.Brightness = CFG.Lamp[quality] * CFG.BowBright * dark
+	end
+end
+
 function ShipView.lantern(self: any, lit: boolean)
 	self.lit = lit
+	self.darkAt = dark
 	if self.lamp then
 		self.lamp.Enabled = lit and quality > 0
-		self.lamp.Brightness = CFG.Lamp[quality]
+		self.lamp.Brightness = CFG.Lamp[quality] * (self.deep and 1 + (CFG.DeepBright - 1) * dark or 1)
+		self.lamp.Range = CFG.LampRange + (self.deep and (CFG.DeepRange - CFG.LampRange) * dark or 0)
 	end
+	bowLamp(self, lit and dark > CFG.BowFrom and not self.deep)
 	for _, p in self.glass do
 		p.Material = lit and Enum.Material.Neon or Enum.Material.SmoothPlastic
 	end
@@ -702,6 +767,9 @@ function ShipView.pose(self: any, pose: any, sim: any, now: number, distance: nu
 		return cf
 	end
 	smallWorks(self, distance or 0)
+	if math.abs(dark - self.darkAt) > CFG.DarkStep or (dark == 0) ~= (self.darkAt == 0) then
+		ShipView.lantern(self, self.lit)
+	end
 	local frames = self.frames
 	for i, r in self.rel do
 		frames[i] = cf * r
@@ -832,6 +900,11 @@ function ShipView.stopBolt(born: number)
 end
 
 function ShipView.frame(now: number)
+	if not ash then
+		local module = ReplicatedStorage:FindFirstChild("AshRoof")
+		ash = module and require(module) :: any
+	end
+	dark = ash and math.clamp(ash.light or 0, 0, 1) or 0
 	for i = #flying, 1, -1 do
 		local f = flying[i]
 		local s = f.shot
