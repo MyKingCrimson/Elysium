@@ -35,8 +35,20 @@ def man(x, y):  # somebody as tall as a player: 5.4 studs
     m = plain("man", (.035, .035, .045))
     for a, b, r in (((-.45, 0, 0), (-.35, 0, 2.5), .36), ((.45, 0, 0), (.35, 0, 2.5), .36), ((0, 0, 2.5), (0, 0, 4.1), .72), ((-1.0, 0, 2.3), (-.8, 0, 4.1), .27), ((1.0, 0, 2.3), (.8, 0, 4.1), .27), ((0, 0, 4.85), (0, 0, 4.9), .55)):
         a, b = Vector(a), Vector(b); d = b - a; bpy.ops.mesh.primitive_cylinder_add(radius=r, depth=d.length + r, location=Vector((x, y, 0)) + (a + b) / 2); o = bpy.context.object; o.rotation_euler = d.to_track_quat("Z", "Y").to_euler(); o.data.materials.append(m)
+def lump(x, y, z, size, mat, turn=(0, 0, 0)): bpy.ops.mesh.primitive_uv_sphere_add(segments=20, ring_count=12, radius=.5, location=(x, y, z), rotation=turn); o = bpy.context.object; o.scale = size; o.data.materials.append(mat); bpy.ops.object.shade_smooth()
+SNOW, HOLLOW = plain("lumps", (.62, .66, .74)), plain("hollow", (.46, .5, .59))
+for line in open(TXT):  # the hollows his paws left and the snow pushed up round them, as DrakePoses lays them; the puff of a fresh one stands for its particles
+    q = line.split()
+    if line.startswith("P ") and q[1] == LABEL:
+        x, y, paw, age = float(q[2]), -float(q[3]), int(q[4]), int(q[5]) / 60; wide = 6.2 if paw <= 2 else 5.4
+        if age > 11: continue
+        bpy.ops.mesh.primitive_cylinder_add(radius=wide / 2, depth=.12, location=(x, y, .05)); bpy.context.object.data.materials.append(HOLLOW)
+        for n in range(6):
+            way = n * math.pi / 3 + paw; big = .7 + .5 * ((y * 7 + n * 3.3) % 1); lump(x + math.cos(way) * wide * .52, y - math.sin(way) * wide * .52, .05, (4.2 * big, 1.9 * big, 1.3 * big), SNOW, (.25, .1, way + math.pi / 2))
+        if age < .5:
+            for n in range(46): way, out, up = rng.uniform(0, 6.28), wide * (.5 + rng.uniform(0, 2.6) * age), rng.uniform(0, 1) * (1.2 + 9 * age * (1 - age)); r = rng.uniform(.06, .2); bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=r, location=(x + math.cos(way) * out, y + math.sin(way) * out, .1 + up)); bpy.context.object.data.materials.append(SNOW)
 man(-13, 56)
-cams = {"front": ((-66, 88, 15), (3, 10, 15.5), 36), "side": ((-128, 58, 11), (-4, 2, 20), 31), "behind": ((-70, -78, 17), (-2, 4, 15), 33), "near": ((-36, 74, 11), (1, 27, 15), 44)}
+cams = {"front": ((-66, 88, 15), (3, 10, 15.5), 36), "side": ((-128, 58, 11), (-4, 2, 20), 31), "behind": ((-70, -78, 17), (-2, 4, 15), 33), "tails": ((-150, -66, 24), (0, -26, 30), 27.5), "near": ((-36, 74, 11), (1, 27, 15), 44)}
 hd = S @ pos[I["Head"]]; cams["face"] = (tuple(hd + np.array([-27, 27, 3.])), tuple(hd + np.array([1.5, 2, -1.5])), 42)
 c, t, lens = cams[CAM]; cd = bpy.data.cameras.new("c"); cd.lens = lens; co = bpy.data.objects.new("c", cd); co.location = c; co.rotation_euler = (Vector(t) - Vector(c)).to_track_quat("-Z", "Y").to_euler(); sc.collection.objects.link(co); sc.camera = co
 l = bpy.data.lights.new("sun", "SUN"); l.energy = 3.2; l.color = (1, .83, .66); l.angle = .03; lo = bpy.data.objects.new("sun", l); lo.rotation_euler = (math.radians(58), 0, math.radians(-118 + 180)); sc.collection.objects.link(lo)

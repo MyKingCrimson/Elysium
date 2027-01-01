@@ -22,7 +22,7 @@ local CFG = {
 		Sack = { s = 46.3, side = 3.5 }, Find = { s = 47.45, side = -3.7, up = 0.95 }, Held = { s = 48, side = -2.2, up = 1.3 }, -- what two of them pull at; what the Elder shows, and where it holds it up
 		Lump = { s = 44.55, side = -2.37, up = 0.42 }, Ends = { s = 42.95, side = -2.25, up = 0.42 }, -- the lump of coal the young ones roll: its two ends
 		Stone = { s = 50.15, side = -2.9, up = 0.25 }, Eye = { s = 49.95, side = -2.5, up = 1.25 }, -- what one of them takes out of the heap, and looks at
-		Seam = { { s = 58.5, side = 4.95, up = 0.25, size = 1.6, turn = 20 }, { s = 59.3, side = 4.7, up = 0.15, size = 1, turn = 130 }, { s = 57.8, side = 4.8, up = 0.12, size = 0.9, turn = 240 }, { s = 58.45, side = 5.15, up = 1.1, size = 1.7, turn = 75 } }, -- the coal where they dig
+		Seam = { { s = 59, side = 4.95, up = 0.25, size = 1.7, turn = 20 }, { s = 59, side = 4.9, up = 1.15, size = 1.8, turn = 75 }, { s = 59.6, side = 4.7, up = 0.15, size = 1, turn = 130 }, { s = 57.9, side = 4.6, up = 0.12, size = 0.8, turn = 240 } }, -- the coal where they dig
 		Lantern = { s = 46.85, side = -4.3, up = 0.9 },
 	},
 	People = { "KoboldTail", "KoboldClaw", "KoboldHorn", "KoboldScale", "KoboldElder", "KoboldTail", "KoboldYoung", "KoboldYoung" }, -- who lives there at first
@@ -30,11 +30,11 @@ local CFG = {
 	Bands = { -- two pairs and a group; each goes about together, whoever comes first in Lead leads it
 		-- Scenes: what they do there by turns. Each spot: where one stands, whoever leads first, and what it looks at ({ s, side }); does: what it does there (KoboldTasks) as soon as the one of rank `with` stands there too
 		Scouts = { post = 52, far = 9, side = 2.8, Scenes = { -- a pair beyond the corner: they see first who comes from the lift
-			{ { at = { 58.4, 3.2 }, to = { 58.4, 6 }, does = "dig" }, { at = { 56.3, 3 }, to = { 58.2, 4.3 }, does = "light" } }, -- one digs coal out of the wall, the other one holds the lamp
+			{ { at = { 55.9, 3 }, to = { 57.2, 5 }, does = "dig" }, { at = { 60.6, 2.5 }, to = { 58.8, 4.3 }, does = "light" } }, -- one digs coal out of the wall, the other one holds the lamp
 			{ { at = { 51.3, 3.1 }, to = { 52.7, 1.3 } }, { at = { 52.7, 1.3 }, to = { 51.3, 3.1 } } } } }, -- nose to nose over it
 		Carriers = { post = 45.8, far = 9, side = 2.8, Scenes = { -- a pair across from the corner; both want the sack
-			{ { at = { 44.7, 4.1 }, to = { 47.9, 2.9 }, does = "tug", with = 2 }, { at = { 47.9, 2.9 }, to = { 44.7, 4.1 }, does = "tug", with = 1 } },
-			{ { at = { 44.1, 3.9 }, to = { 45.2, 1.2 }, does = "doze" }, { at = { 47.9, 2.9 }, to = { 44.7, 4.1 }, does = "sneak", with = 1 } } } }, -- one has gone to sleep over it, and the other one helps itself
+			{ { at = { 44.35, 4.1 }, to = { 48.25, 2.85 }, does = "tug", with = 2 }, { at = { 48.25, 2.85 }, to = { 44.35, 4.1 }, does = "tug", with = 1 } },
+			{ { at = { 43.95, 3.8 }, to = { 47, 4.2 }, does = "doze" }, { at = { 47.9, 2.9 }, to = { 44.7, 4.1 }, does = "sneak", with = 1 } } } }, -- one has gone to sleep over it, and the other one helps itself
 		Hearth = { post = 46.5, far = 5, side = -1.7, Scenes = { -- the Elder, the young ones and who is left, in their corner
 			{ { at = { 48.55, -2.8 }, to = { 45.5, -2.9 }, does = "show", with = 3 }, { at = { 50.3, -1.5 }, to = { 47.8, -2.7 }, does = "light", with = 1 }, { at = { 45.2, -3 }, to = { 48.3, -2.7 }, does = "copy", with = 1 }, { at = { 43.3, -3.4 }, to = { 47, -3.2 }, does = "copy", with = 1 }, -- the Elder shows what it found
 				{ at = { 43.6, -2.2 }, to = { 47, -3.3 } }, { at = { 46.9, -2 }, to = { 47.6, -3.4 } }, { at = { 41, -2.4 }, to = { 44, -3.2 } }, { at = { 51.2, -2.2 }, to = { 48, -3 } } },

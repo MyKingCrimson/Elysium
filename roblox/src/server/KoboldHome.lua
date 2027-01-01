@@ -32,7 +32,7 @@ local CORNER: { [string]: { number } } = {
 	KoboldCloth = { 8.290, -249.676, -50.163 },
 	KoboldStraw = { 8.483, -249.659, -50.186 },
 	KoboldCrate = { 3.735, -249.555, -48.238 },
-	KoboldSack = { 8.601, -249.712, -42.410 },
+	KoboldSack = { 8.600, -249.719, -42.424 },
 	KoboldCage = { 3.640, -248.786, -48.422 },
 	KoboldScratches = { 3.994, -246.639, -49.862 },
 }
@@ -157,6 +157,7 @@ local function buildCorner()
 		local rest = CFrame.lookAt(sack.Position, sack.Position + den.origin:VectorToWorldSpace(along))
 		sack:SetAttribute("Sits", rest:ToObjectSpace(sack.CFrame))
 		sack:SetAttribute("Rest", rest)
+		sack:SetAttribute("Whole", sack.Size) -- they stretch it (KoboldPoses)
 	end
 	-- what they take into their hands: Rest is where it lies, Held where they hold it up, or the other end of its way
 	local items = ReplicatedStorage:FindFirstChild("ItemModels")

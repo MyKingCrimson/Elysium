@@ -24,6 +24,7 @@ local CFG = {
 	Shine = { Crack = 0.9, Lamp = 1 }, -- how clearly the light shows
 	Out = { Crack = { 1.7, 2.6 } }, -- seconds into its death in which that light goes; a lamp goes on burning
 	Chips = { [0] = 2, 4, 6, 9, Far = 70, Seconds = 0.8 }, -- what flies off the rock at a blow, per quality level; up to so many studs away
+	Kick = { [0] = 1, 2, 2, 3, From = 3.5, Far = 45, Seconds = 0.7, Most = 12 }, -- puffs under a running foot, per quality level; from how many studs a second, how near; how long, how many at once
 	Lamp = { Range = 11, Brightness = 1.1, Far = 70, From = 1 }, -- a small light, up to so many studs away, from this quality level on
 }
 local HOLDS, MOVES = TASKS.Holds, TASKS.Moves
@@ -51,6 +52,42 @@ local chips = POOL.new(function(): Instance
 	fly.Parent = part
 	return part
 end, 2)
+
+local kicks = POOL.new(function(): Instance
+	local part = Instance.new("Part")
+	part.Name, part.Anchored, part.Transparency, part.Size = "KoboldKick", true, 1, Vector3.new(0.6, 0.1, 0.6)
+	part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = false, false, false, false
+	local dust = Instance.new("ParticleEmitter")
+	dust.Name, dust.Enabled, dust.LightInfluence, dust.Texture = "Dust", false, 1, "rbxassetid://" .. STRIKE.Assets.Dust
+	dust.Color, dust.Transparency = ColorSequence.new(DATA.Coal), NumberSequence.new(0.6, 1)
+	dust.Speed, dust.SpreadAngle, dust.Drag, dust.Lifetime = NumberRange.new(1, 2.5), Vector2.new(60, 60), 3, NumberRange.new(0.35, CFG.Kick.Seconds)
+	dust.Rotation, dust.EmissionDirection = NumberRange.new(0, 360), Enum.NormalId.Top
+	dust.Parent = part
+	return part
+end, 4)
+local kicking = 0
+local function kick(at: CFrame, size: number)
+	local K = CFG.Kick
+	if kicking >= K.Most then return end
+	kicking += 1
+	local part = kicks:take() :: Part
+	part.CFrame = at * CFrame.new(0, 0.1, 0)
+	part.Parent = workspace
+	local dust = part:FindFirstChild("Dust") :: ParticleEmitter
+	dust.Size = NumberSequence.new(0.5 * size, 1.6 * size)
+	dust:Emit(K[QualityService.GetLevel()] or K[3])
+	task.delay(K.Seconds, function()
+		kicking -= 1
+		kicks:give(part)
+	end)
+end
+
+-- What two of them pull at gets longer and thinner; its long side is the longest one it has.
+local function stretch(thing: BasePart, long: number, thin: number)
+	local base = (thing:GetAttribute("Whole") or thing.Size) :: Vector3
+	local most = math.max(base.X, base.Y, base.Z)
+	thing.Size = Vector3.new(base.X * (if base.X == most then long else thin), base.Y * (if base.Y == most then long else thin), base.Z * (if base.Z == most then long else thin))
+end
 
 local KoboldPoses = {}
 
@@ -158,6 +195,13 @@ function KoboldPoses.of(kind: string): any
 		end
 		own.place = place
 
+		-- coal dust under its feet while it runs, twice a step
+		local half = math.floor(state.step * 2)
+		if own.half ~= half then
+			own.half = half
+			if math.abs(own.pace) > CFG.Kick.From and (own.dist or 0) < CFG.Kick.Far then kick(place * CFrame.new((half * 2 - 1) * 0.5 * size, 0, 0), size) end
+		end
+
 		local mode = model:GetAttribute("Mode")
 		local clip = if dying then PLAYS.dying else PLAYS[mode]
 		-- struck: it finishes what the blow began, unless it has to go somewhere or strikes
@@ -204,6 +248,9 @@ function KoboldPoses.of(kind: string): any
 			if MOVES[task] or HOLDS[task] then -- it minds what it does
 				sense.yaw, sense.nod = own.minds or 0, if HOLDS[task] then own.mindsDown or 0 else TASKS.nod(task)
 				if task == "doze" then sense.free = false end
+				local heeds, way = TASKS.heed(task, workspace:GetServerTimeNow(), task == "light" or task == "copy" or own.behind == true) -- a sound: the head goes up and round, its work stops
+				own.heeds = heeds
+				if heeds > 0 then sense.yaw, sense.nod = way, 0.15 end
 			end
 			if not dying then LIVING.step(state.living, dt, sense) LIVING.draw(state.living, pose) end
 		end
@@ -214,12 +261,14 @@ function KoboldPoses.of(kind: string): any
 		if does and (own.task == nil or (own.taskW or 0) <= 0) then own.task = does end
 		if own.task then
 			own.taskW = math.clamp((own.taskW or 0) + dt * (if does == own.task then 1.4 else -2.5), 0, 1)
+			able.heed = own.heeds or 0
 			if own.task == "doze" and not able.shut then able.shut = lids(clips) end
-			TASKS.move(own.task, pose, now, own.taskW * own.taskW * (3 - 2 * own.taskW), if own.task == "doze" then able else { heavy = able.heavy, tail = able.tail, lamp = able.lamp, shut = {}, seed = state.seed })
+			TASKS.move(own.task, pose, now, own.taskW * own.taskW * (3 - 2 * own.taskW), if own.task == "doze" then able else { heavy = able.heavy, tail = able.tail, lamp = able.lamp, shut = {}, seed = state.seed, heed = able.heed })
 			if does == "dig" and (own.dist or 0) < CFG.Chips.Far and own.was and own.was < now and TASKS.hits(own.was, now) then
 				local chip = chips:take() :: Part
 				chip.CFrame = place * CFrame.new(0, 0.5 * size, -2.9 * size) * CFrame.Angles(0, math.pi, 0) -- off the rock, back at it
 				chip.Parent = workspace
+				kick(place, size)
 				;(chip:FindFirstChild("Fly") :: ParticleEmitter):Emit(CFG.Chips[QualityService.GetLevel()] or CFG.Chips[3])
 				task.delay(CFG.Chips.Seconds, function() chips:give(chip) end)
 			end
@@ -241,7 +290,10 @@ function KoboldPoses.of(kind: string): any
 				local cf, pull, near, far = TASKS.held(own.holds, rest, thing:GetAttribute("Held"), now, w)
 				if thing:IsA("Model") then thing:PivotTo(cf) else thing.CFrame = cf * (thing:GetAttribute("Sits") or CFrame.identity) end
 				local away = if rest:PointToObjectSpace(place.Position).Z > 0 then 1 else -1 -- which end is its own
-				local middle = place:PointToObjectSpace((cf * CFrame.new(0, 0, at.Grip * away)).Position)
+				own.behind = away < 0
+				local long, thin = TASKS.stretch(own.holds, now, w)
+				if thing:IsA("BasePart") and own.long ~= long then own.long = long stretch(thing, long, thin) end
+				local middle = place:PointToObjectSpace((cf * CFrame.new(0, 0, at.Grip * long * away)).Position)
 				local wide = Vector3.new(at.Wide, 0, 0)
 				local has = if away > 0 then near else far
 				local sees = place:PointToObjectSpace(cf.Position) - parts.Head.pivot
@@ -250,6 +302,8 @@ function KoboldPoses.of(kind: string): any
 				if has > 0.001 then grasp(pose, { L = middle - wide, R = middle + wide }, at.Lean - pull * away * 0.5, w * has) end
 			elseif w == 0 then
 				if rest then
+					if own.long and own.long ~= 1 then stretch(thing, 1, 1) end
+					own.long = nil
 					if thing:IsA("Model") then thing:PivotTo(rest) else thing.CFrame = rest * (thing:GetAttribute("Sits") or CFrame.identity) end
 				end
 				own.thing, own.minds, own.mindsDown = nil, nil, nil

@@ -86,10 +86,10 @@ def bundle(pile, M, n=26, nu=18):
     """The sack two of them want: full in the middle, its two ends gathered where they take hold. Along x, 2.4 long."""
     V, F, C = [], [], []
     for j in range(n + 1):
-        u = -1 + 2 * j / n; a = abs(u); r = .31 * math.sqrt(max(0, 1 - (a / .74) ** 2.6)) + .065 if a < .72 else .065 + .16 * ((a - .72) / .28) ** .8
+        u = -1 + 2 * j / n; a = abs(u); r = .33 * math.sqrt(max(0, 1 - (a / .66) ** 2.3)) + .05 if a < .66 else .05 + .2 * ((a - .66) / .34) ** .7
         for i in range(nu):
-            k = 2 * math.pi * i / nu; f = .13 * abs(math.sin(k * 4 + u * 3)) * (.4 + a); rr = r * (1 - f + .2 * noise.noise(Vector((u * 2.5, math.cos(k), math.sin(k)))))
-            V.append(M @ Vector((u * 1.2, math.cos(k) * rr * 1.25, math.sin(k) * rr * 1.2 - .10 * (1 - a * a)))); d = .95 - 2.2 * f - .3 * max(0, -math.sin(k)); tie = abs(a - .72) < .05; C.append((.15, .08, .045) if tie else [c * d for c in (.46, .35, .21)])
+            k = 2 * math.pi * i / nu; f = (.10 + .26 * a) * abs(math.sin(k * 5 + 1.1 * math.sin(u * 4))) + .10 * abs(math.sin(k + u * 7)) * (1 - a); rr = r * (1 - f + .16 * noise.noise(Vector((u * 2.5, math.cos(k), math.sin(k))))) # creases that run into its tied necks
+            V.append(M @ Vector((u * 1.2, math.cos(k) * rr * 1.25, math.sin(k) * rr * 1.2 - .10 * (1 - a * a)))); d = .98 - 1.9 * f - .3 * max(0, -math.sin(k)); tie = abs(a - .66) < .06; C.append((.13, .07, .04) if tie else [c * d for c in (.46, .35, .21)])
     for j in range(n):
         for i in range(nu): q, w = j * nu + i, j * nu + (i + 1) % nu; F.append([q, q + nu, w + nu, w])
     F += [[i for i in range(nu)], [n * nu + i for i in reversed(range(nu))]]; pile.add(V, F, C)

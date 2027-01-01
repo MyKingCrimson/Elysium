@@ -12,7 +12,11 @@ local DUST = require(ReplicatedStorage:WaitForChild("CreatureDust")) :: any
 local POOL = require(ReplicatedStorage:WaitForChild("ObjectPool")) :: any
 local QualityService = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
 
+local EARTH = ReplicatedStorage:FindFirstChild("BoulderDust") -- the boulder crabs' dust, if the place has it
+local EARTH_ = if EARTH then require(EARTH) :: any else nil
+
 local CFG = {
+	Treads = { [0] = 4, 6, 8, 10, Wide = { 5.4, 6.2 }, Rim = { [0] = 0, 4, 6, 7 }, Seconds = 11, Puff = 0.42, Dark = 0.22 }, -- hollows his paws leave at once, per quality level; studs, lumps of snow pushed up round each, how long they stay, how strong the puff, how much darker than the ground
 	Ease = { Move = 0.3, Rest = 0.45 }, -- seconds into a move, and back out of it
 	Follow = 5, -- how fast the walk follows how fast he goes
 	Sets = { Off = 2.4, Down = 2, At = { 14 / 162, 95 / 162 } }, -- how fast he goes over into the walk and out of it, shares a second; where in the walk his first step begins, left or right paw: his others stand there as they do at rest
@@ -131,7 +135,10 @@ function DrakePoses.update(body: any, dt: number, since: number): ({ [string]: C
 	sense.moved = if clip then nil else moved
 	sense.speed, sense.turn, sense.walk, sense.effort = own.speed, own.turn, walk, if clip then (CFG.Efforts :: any)[mode] or 0 else 0
 	if not dying then LIFE.step(state.life, dt, sense) end
-	if not clip then LIFE.draw(state.life, pose, 1) end
+	if not clip then
+		LIFE.draw(state.life, pose, 1)
+		for _, i in state.life.landed do own.trod = own.trod or {} table.insert(own.trod, { place * state.life.balls[i], i }) end
+	end
 
 	CLIPS.apply(state.mix, pose, dt)
 	own.since = since
@@ -148,6 +155,65 @@ local clods = POOL.new(function(): Instance
 	part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = false, false, false, false
 	return part
 end, 64)
+
+local hollows = POOL.new(function(): Instance
+	local part = Instance.new("Part")
+	part.Name, part.Shape, part.Anchored, part.Material = "PawPrint", Enum.PartType.Cylinder, true, Enum.Material.Snow
+	part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = false, false, false, false
+	return part
+end, 10)
+
+local heaps = POOL.new(function(): Instance
+	local part = Instance.new("Part")
+	part.Name, part.Anchored, part.Material = "PawHeap", true, Enum.Material.Snow
+	part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = false, false, false, false
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType, mesh.Parent = Enum.MeshType.Sphere, part
+	return part
+end, 40)
+
+local function lift(print_: any)
+	hollows:give(print_.hollow)
+	for _, heap in print_.rim do heaps:give(heap) end
+end
+
+-- Where a paw came down: the snow pressed flat, pushed up round it, and a puff of it.
+local function tread(own: any, dist: number)
+	local T, now = CFG.Treads, os.clock()
+	own.prints = own.prints or {}
+	local prints, level = own.prints, QualityService.GetLevel()
+	while prints[1] and (now - prints[1].at > T.Seconds or #prints > (T[level] or T[3])) do lift(table.remove(prints, 1)) end
+	local last = prints[1]
+	if last and now - last.at > T.Seconds - 1 then last.hollow.Transparency = 0.45 + 0.55 * (now - last.at - T.Seconds + 1) end
+	local lumps = T.Rim[level] or 6
+	for _, one in own.trod or {} do
+		if dist > CFG.Far then continue end
+		local at, i = one[1] :: Vector3, one[2] :: number
+		local high, colour
+		if EARTH_ then
+			high, colour = EARTH_.ground(at)
+			EARTH_.puff(Vector3.new(at.X, high or at.Y - 0.8, at.Z), T.Puff, colour)
+		end
+		local ground = Vector3.new(at.X, high or at.Y - 0.8, at.Z)
+		local shade = colour or Color3.fromRGB(206, 212, 222)
+		local hollow = hollows:take() :: Part
+		local wide = T.Wide[if i <= 2 then 2 else 1]
+		hollow.Size, hollow.CFrame = Vector3.new(0.12, wide, wide * 0.9), CFrame.new(ground + Vector3.new(0, 0.02, 0)) * CFrame.Angles(0, one[2], math.pi / 2)
+		hollow.Color, hollow.Transparency = shade:Lerp(Color3.new(), T.Dark), 0.45
+		hollow.Parent = workspace
+		local rim = {}
+		for k = 1, lumps do
+			local heap = heaps:take() :: Part
+			local way, big = k * 2 * math.pi / lumps + i + at.X % 1, 0.7 + 0.5 * ((at.Z * 7 + k * 3.3) % 1)
+			heap.Size, heap.Color = Vector3.new(4.2, 1.3, 1.9) * big, shade
+			heap.CFrame = CFrame.new(ground + Vector3.new(math.cos(way), 0, math.sin(way)) * wide * 0.52) * CFrame.Angles(0.25, -way + math.pi / 2, 0.1)
+			heap.Parent = workspace
+			table.insert(rim, heap)
+		end
+		table.insert(prints, { hollow = hollow, rim = rim, at = now })
+	end
+	if own.trod then table.clear(own.trod) end
+end
 
 local function mouthOf(body: any): Attachment
 	local at = body.root:FindFirstChild("BreathMouth")
@@ -268,6 +334,7 @@ function DrakePoses.show(body: any, dt: number, _now: number, dist: number, dark
 	if body.hum.Health <= 0 then settle(body, own.settled or 0) own.settled = own.since end
 	mouthOf(body).CFrame = body.root.CFrame:ToObjectSpace(own.place * mouth(body.state.pose))
 	tremble(body, dist)
+	tread(own, dist)
 	-- the bones of the mesh for this distance, for the next picture
 	local shape = body.meshes.shapes[""]
 	own.only = if shape and next(shape.sets[shape.detail].bones) then shape.sets[shape.detail].bones else nil
@@ -276,6 +343,8 @@ end
 function DrakePoses.drop(body: any)
 	for _, clod in body.own.clods or {} do clods:give(clod.part) end
 	body.own.clods = nil
+	for _, one in body.own.prints or {} do lift(one) end
+	body.own.prints = nil
 end
 
 return DrakePoses

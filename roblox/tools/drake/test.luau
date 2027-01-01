@@ -324,6 +324,7 @@ function PARTS.drake_going()
 	body.state = POSES.new(5)
 	local slip, was, worst, who, rows = 0, nil, 0, "", {}
 	local slid, all, where = 0, 0, ""
+	local trodden = {} -- where his paws came down: P go<picture> x z paw age
 	for f = 1, 16 * 60 do
 		local t = f / 60
 		local speed = if t < 3 or t > 9 and t < 12 then 0 else 11
@@ -332,7 +333,10 @@ function PARTS.drake_going()
 		if t > 9 and t < 9.02 then body.prey = nil end
 		local pose = POSES.update(body, 1 / 60, t)
 		local now = frames(pose)
+		for _, one in body.own.trod or {} do table.insert(trodden, { f, one[1], one[2] }) end
+		if body.own.trod then table.clear(body.own.trod) end
 		if GOING[f] then
+			for _, one in trodden do local p = root.CFrame:PointToObjectSpace(one[2]) print(string.format("P go%d %.2f %.2f %d %d", f, p.X, p.Z, one[3], f - one[1])) end
 			for name, cf in now do
 				local x, y, z = cf:VectorToWorldSpace(Vector3.xAxis), cf:VectorToWorldSpace(Vector3.yAxis), cf:VectorToWorldSpace(Vector3.zAxis)
 				print(string.format("M go%d %s %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f", f, name, cf.Position.X, cf.Position.Y, cf.Position.Z, x.X, x.Y, x.Z, y.X, y.Y, y.Z, z.X, z.Y, z.Z))

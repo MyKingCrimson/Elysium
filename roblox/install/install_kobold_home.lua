@@ -97,7 +97,7 @@ local CFG = {
 		Sack = { s = 46.3, side = 3.5 }, Find = { s = 47.45, side = -3.7, up = 0.95 }, Held = { s = 48, side = -2.2, up = 1.3 }, -- what two of them pull at; what the Elder shows, and where it holds it up
 		Lump = { s = 44.55, side = -2.37, up = 0.42 }, Ends = { s = 42.95, side = -2.25, up = 0.42 }, -- the lump of coal the young ones roll: its two ends
 		Stone = { s = 50.15, side = -2.9, up = 0.25 }, Eye = { s = 49.95, side = -2.5, up = 1.25 }, -- what one of them takes out of the heap, and looks at
-		Seam = { { s = 58.5, side = 4.95, up = 0.25, size = 1.6, turn = 20 }, { s = 59.3, side = 4.7, up = 0.15, size = 1, turn = 130 }, { s = 57.8, side = 4.8, up = 0.12, size = 0.9, turn = 240 }, { s = 58.45, side = 5.15, up = 1.1, size = 1.7, turn = 75 } }, -- the coal where they dig
+		Seam = { { s = 59, side = 4.95, up = 0.25, size = 1.7, turn = 20 }, { s = 59, side = 4.9, up = 1.15, size = 1.8, turn = 75 }, { s = 59.6, side = 4.7, up = 0.15, size = 1, turn = 130 }, { s = 57.9, side = 4.6, up = 0.12, size = 0.8, turn = 240 } }, -- the coal where they dig
 		Lantern = { s = 46.85, side = -4.3, up = 0.9 },
 	},
 	People = { "KoboldTail", "KoboldClaw", "KoboldHorn", "KoboldScale", "KoboldElder", "KoboldTail", "KoboldYoung", "KoboldYoung" }, -- who lives there at first
@@ -105,11 +105,11 @@ local CFG = {
 	Bands = { -- two pairs and a group; each goes about together, whoever comes first in Lead leads it
 		-- Scenes: what they do there by turns. Each spot: where one stands, whoever leads first, and what it looks at ({ s, side }); does: what it does there (KoboldTasks) as soon as the one of rank `with` stands there too
 		Scouts = { post = 52, far = 9, side = 2.8, Scenes = { -- a pair beyond the corner: they see first who comes from the lift
-			{ { at = { 58.4, 3.2 }, to = { 58.4, 6 }, does = "dig" }, { at = { 56.3, 3 }, to = { 58.2, 4.3 }, does = "light" } }, -- one digs coal out of the wall, the other one holds the lamp
+			{ { at = { 55.9, 3 }, to = { 57.2, 5 }, does = "dig" }, { at = { 60.6, 2.5 }, to = { 58.8, 4.3 }, does = "light" } }, -- one digs coal out of the wall, the other one holds the lamp
 			{ { at = { 51.3, 3.1 }, to = { 52.7, 1.3 } }, { at = { 52.7, 1.3 }, to = { 51.3, 3.1 } } } } }, -- nose to nose over it
 		Carriers = { post = 45.8, far = 9, side = 2.8, Scenes = { -- a pair across from the corner; both want the sack
-			{ { at = { 44.7, 4.1 }, to = { 47.9, 2.9 }, does = "tug", with = 2 }, { at = { 47.9, 2.9 }, to = { 44.7, 4.1 }, does = "tug", with = 1 } },
-			{ { at = { 44.1, 3.9 }, to = { 45.2, 1.2 }, does = "doze" }, { at = { 47.9, 2.9 }, to = { 44.7, 4.1 }, does = "sneak", with = 1 } } } }, -- one has gone to sleep over it, and the other one helps itself
+			{ { at = { 44.35, 4.1 }, to = { 48.25, 2.85 }, does = "tug", with = 2 }, { at = { 48.25, 2.85 }, to = { 44.35, 4.1 }, does = "tug", with = 1 } },
+			{ { at = { 43.95, 3.8 }, to = { 47, 4.2 }, does = "doze" }, { at = { 47.9, 2.9 }, to = { 44.7, 4.1 }, does = "sneak", with = 1 } } } }, -- one has gone to sleep over it, and the other one helps itself
 		Hearth = { post = 46.5, far = 5, side = -1.7, Scenes = { -- the Elder, the young ones and who is left, in their corner
 			{ { at = { 48.55, -2.8 }, to = { 45.5, -2.9 }, does = "show", with = 3 }, { at = { 50.3, -1.5 }, to = { 47.8, -2.7 }, does = "light", with = 1 }, { at = { 45.2, -3 }, to = { 48.3, -2.7 }, does = "copy", with = 1 }, { at = { 43.3, -3.4 }, to = { 47, -3.2 }, does = "copy", with = 1 }, -- the Elder shows what it found
 				{ at = { 43.6, -2.2 }, to = { 47, -3.3 } }, { at = { 46.9, -2 }, to = { 47.6, -3.4 } }, { at = { 41, -2.4 }, to = { 44, -3.2 } }, { at = { 51.2, -2.2 }, to = { 48, -3 } } },
@@ -833,7 +833,7 @@ local CORNER: { [string]: { number } } = {
 	KoboldCloth = { 8.290, -249.676, -50.163 },
 	KoboldStraw = { 8.483, -249.659, -50.186 },
 	KoboldCrate = { 3.735, -249.555, -48.238 },
-	KoboldSack = { 8.601, -249.712, -42.410 },
+	KoboldSack = { 8.600, -249.719, -42.424 },
 	KoboldCage = { 3.640, -248.786, -48.422 },
 	KoboldScratches = { 3.994, -246.639, -49.862 },
 }
@@ -958,6 +958,7 @@ local function buildCorner()
 		local rest = CFrame.lookAt(sack.Position, sack.Position + den.origin:VectorToWorldSpace(along))
 		sack:SetAttribute("Sits", rest:ToObjectSpace(sack.CFrame))
 		sack:SetAttribute("Rest", rest)
+		sack:SetAttribute("Whole", sack.Size) -- they stretch it (KoboldPoses)
 	end
 	-- what they take into their hands: Rest is where it lies, Held where they hold it up, or the other end of its way
 	local items = ReplicatedStorage:FindFirstChild("ItemModels")
@@ -1614,14 +1615,15 @@ table.insert(NEW, { path = 'ReplicatedStorage.KoboldTasks', class = 'ModuleScrip
 -- Purpose: what the kobolds do with themselves at home: dig at the rock, hold a lamp over it, scratch a sign, copy the Elder, nod off, steal a sack, roll a lump of coal, sort what they carried off. All of it follows from the time, so every player sees the same and those who do a thing together keep time.
 -- Dependencies: none (maths only). The modes are set by KoboldMind (KoboldDen.Bands), drawn by KoboldPoses.
 -- Public: Holds[mode]: what they have in their hands (Thing: a part of workspace.KoboldCorner); held(mode, rest, high, now, w) -> where it is, its pull, how much hands hold it (by which end);
---   Moves[mode]; move(mode, pose, now, w, who); minds(mode, now) -> how much it looks at what it holds; nod(mode) -> where it looks, down (radians); hits(mode, before, now) -> true when the claw strikes the rock between two moments.
+--   Moves[mode]; move(mode, pose, now, w, who); minds(mode, now) -> how much it looks at what it holds; nod(mode) -> where it looks, down (radians); hits(before, now) -> true when the claw strikes the rock or breaks free of it between two moments;
+--   stretch(mode, now, w) -> how much longer and thinner what they pull at becomes; heed(mode, now, late) -> how much it listens, and where to (radians). They work like lizards: on, a stop, the head snaps round to something, and on.
 local KoboldTasks = {}
 
-export type Who = { heavy: string?, tail: { string }, lamp: boolean, shut: { [string]: CFrame }, seed: number }
+export type Who = { heavy: string?, tail: { string }, lamp: boolean, shut: { [string]: CFrame }, seed: number, heed: number }
 
 -- Thing: which part; where the two hands take hold of it (studs, in its own frame: -z along the way); Ease: how fast they have it.
 KoboldTasks.Holds = {
-	tug = { Thing = "KoboldSack", Grip = 0.93, Wide = 0.13, Lift = 0.72, Lean = 0.2, Pull = 0.17, Ease = 3 },
+	tug = { Thing = "KoboldSack", Grip = 0.93, Wide = 0.13, Lift = 0.72, Lean = 0.42, Pull = 0.17, Ease = 3, Long = 0.36, Thin = 0.24 },
 	sneak = { Thing = "KoboldSack", Grip = 0.93, Wide = 0.13, Lift = 0.05, Lean = -0.1, Pull = 0.6, Ease = 2 }, -- while the other one sleeps
 	show = { Thing = "KoboldFind", Grip = 0, Wide = 0.14, Lift = 0, Lean = -0.06, Pull = 0, Ease = 2.5 },
 	roll = { Thing = "KoboldLump", Grip = 0.1, Wide = 0.2, Lift = 0, Lean = -0.42, Pull = 0, Ease = 3 },
@@ -1629,7 +1631,8 @@ KoboldTasks.Holds = {
 } :: { [string]: any }
 
 local CFG = {
-	Dig = { Every = 2.4, Up = 1.15, Down = -0.25, Lean = 0.2 }, -- seconds from blow to blow; radians the arm goes up, and down; the back with it
+	Dig = { Every = 3.1, Up = 1.2, Down = 0.42, Lean = 0.2, Strikes = 0.4, Free = 0.66 }, -- seconds from blow to blow; radians the arm goes up, and down; the back with it; when in that time the claw goes in, and when it comes out again
+	Heed = { Every = 7.3, Often = 0.6, Long = { 0.5, 1.5 }, Far = { 0.5, 1 }, Late = 0.3 }, -- seconds in which something makes them listen once at most, how often, how long, how far round the head goes; how much later the second of a pair looks up
 	Tail = { Up = 1, Open = 2 }, -- radians the tail comes up at its root, and opens again towards the lamp, so that it hangs out over the dig
 	Write = { Up = 0.95, Wide = 0.3, Fast = 7.5 },
 	Copy = { Up = 1.25, Late = 0.7 },
@@ -1656,6 +1659,34 @@ local function beat(now: number, every: number): (number, number)
 	return i, t - i
 end
 
+-- Who works together hears the same thing.
+local COMPANY = { dig = 1, light = 1, tug = 2, show = 4, copy = 4, write = 5, sort = 6, roll = 7 }
+
+local function sound(mode: string, now: number): (number?, number, number, number, number) -- how far into this stretch, when it comes, how long they listen, the stretch's beginning, its number
+	local of, H = COMPANY[mode], CFG.Heed
+	if not of then return nil, 0, 0, 0, 0 end
+	local t = now + of * 3.1
+	local i = math.floor(t / H.Every)
+	if hash(i * 7 + of) > H.Often then return nil, 0, 0, 0, 0 end
+	return t - i * H.Every, 1 + 3 * hash(i * 3 + of), H.Long[1] + (H.Long[2] - H.Long[1]) * hash(i + of * 5), i * H.Every - of * 3.1, i * 11 + of
+end
+
+-- The time their work has come to: it stands still while they listen, and they make up for it afterwards.
+local function work(mode: string, now: number): number
+	local u, at, long, from = sound(mode, now)
+	if not u or u <= at then return now end
+	local every = CFG.Heed.Every
+	return from + at + (if u < at + long then 0 else (u - at - long) * (every - at) / (every - at - long))
+end
+
+function KoboldTasks.heed(mode: string, now: number, second: boolean): (number, number)
+	local u, at, long, _, i = sound(mode, now % 7200)
+	if not u then return 0, 0 end
+	u -= if second then CFG.Heed.Late else 0
+	local F = CFG.Heed.Far
+	return if u > at and u < at + long then 1 else 0, (if hash(i + 2) < 0.5 then -1 else 1) * (F[1] + (F[2] - F[1]) * hash(i + 5))
+end
+
 -- How deep the sleeper is under: sinks by stages, then starts up and looks about.
 local function nap(now: number): number
 	local _, u = beat(now, CFG.Nap)
@@ -1666,7 +1697,7 @@ end
 -- Where the thing is at a moment. rest: where it lies; high: where it is held up, or its other end; w: from 0, lying there, to 1, in their hands.
 -- The second number: how it pulls at their backs. The last two: how much they have hold of it at either end (the one it lies by, the other).
 function KoboldTasks.held(mode: string, rest: CFrame, high: CFrame?, now: number, w: number): (CFrame, number, number, number)
-	now %= 7200
+	now = work(mode, now % 7200)
 	local hold = KoboldTasks.Holds[mode]
 	if mode == "roll" and high then
 		local R = CFG.Roll
@@ -1710,6 +1741,13 @@ function KoboldTasks.held(mode: string, rest: CFrame, high: CFrame?, now: number
 	return from * CFrame.new(0, (hold.Lift + sway) * w, -pull * w) * CFrame.Angles(tip * w, turn * w, sway * w), pull, has, has
 end
 
+function KoboldTasks.stretch(mode: string, now: number, w: number): (number, number)
+	local hold = KoboldTasks.Holds[mode]
+	if not hold.Long then return 1, 1 end
+	local to = math.abs(math.sin(work(mode, now % 7200) * 2.3))
+	return 1 + (hold.Long + 0.05 * to) * w, 1 - hold.Thin * w
+end
+
 local function turn(pose: { [string]: CFrame }, name: string, x: number, y: number, z: number)
 	local cf = pose[name]
 	if cf then pose[name] = CFrame.Angles(x, y, z) * cf.Rotation + cf.Position end
@@ -1721,28 +1759,30 @@ local function bow(pose: { [string]: CFrame }, by: number) -- forward, without m
 	turn(pose, "Neck1", by * 0.6, 0, 0)
 end
 
--- Up it goes, hangs there, comes down hard, drags at the rock, and it looks at what came off.
-local function blow(now: number): (number, number)
-	local i, u = beat(now, CFG.Dig.Every)
-	if hash(i) < 0.22 then return 0, 0 end -- now and then it only looks
+-- Up it goes, hangs there, comes down hard, and sticks: it braces itself and jerks at it until the claw breaks out with a piece of the seam.
+local function blow(now: number): (number, number, number)
 	local D = CFG.Dig
-	local up = soft(u / 0.34)
-	local down = soft((u - 0.42) / 0.07)
-	local back = soft((u - 0.66) / 0.3)
-	return (D.Up * up * (1 - down) + D.Down * down) * (1 - back), down * (1 - back)
+	local i, u = beat(now, D.Every)
+	if hash(i) < 0.15 then return 0, 0, 0 end -- now and then it only looks
+	local up = soft(u / 0.27)
+	local down = soft((u - D.Strikes + 0.05) / 0.05)
+	local free = soft((u - D.Free) / 0.05)
+	local rest = soft((u - 0.78) / 0.2)
+	local arm = D.Up * up * (1 - down) + D.Down * down * (1 - free) + 0.8 * free
+	local jerk = down * (1 - free) * (0.4 + 0.6 * math.max(0, math.sin((u - D.Strikes) * 62)))
+	return arm * (1 - rest), down * (1 - free), jerk
 end
 
 local Moves: { [string]: (pose: { [string]: CFrame }, now: number, w: number, who: Who) -> () } = {}
 KoboldTasks.Moves = Moves
 
 function Moves.dig(pose, now, w, who)
-	local arm, down = blow(now)
+	local arm, down, jerk = blow(now)
 	local side = who.heavy or "R"
 	local way = if side == "R" then 1 else -1
-	local rasp = down * 0.07 * math.sin(now * 31)
 	turn(pose, "Arm" .. side, (arm + 0.25) * w, 0, way * 0.1 * w)
-	turn(pose, "Fore" .. side, (arm * 0.45 + 0.1 + rasp) * w, 0, 0)
-	bow(pose, CFG.Dig.Lean * (down - 0.5 * math.max(0, arm) + 0.5) * w)
+	turn(pose, "Fore" .. side, (arm * 0.45 + 0.1 - 0.16 * jerk) * w, 0, 0)
+	bow(pose, CFG.Dig.Lean * (down - 0.5 * math.max(0, arm) + 0.5 - 1.7 * jerk) * w)
 	turn(pose, "Chest", 0, way * (arm * 0.22) * w, 0)
 	-- the free hand leans on the rock
 	local other = if side == "R" then "L" else "R"
@@ -1781,11 +1821,17 @@ function Moves.write(pose, now, w, who)
 end
 
 -- The Elder holds its head up for once: it is being looked at.
+function Moves.tug(pose, now, w) -- heads back and aside: nobody wants the other one's horn in its face
+	local pull = math.abs(math.sin(now * 2.3))
+	turn(pose, "Neck1", (0.2 + 0.1 * pull) * w, -0.1 * w, 0)
+	turn(pose, "Head", 0.16 * w, -0.06 * w, 0.12 * w)
+end
+
 function Moves.show(pose, now, w, who)
 	local _, u = beat(now, 5.3)
 	for _, name in { "Neck1", "Neck2", "Head" } do
 		local cf = pose[name]
-		if cf then pose[name] = cf:Lerp(CFrame.new(cf.Position), 0.75 * w) end
+		if cf then pose[name] = cf:Lerp(CFrame.new(cf.Position), 0.75 * w * (1 - who.heed)) end
 	end
 	turn(pose, "Head", 0.07 * math.sin(now * 1.3 + math.sin(now * 0.6)) * w, 0, 0.16 * (soft(u / 0.1) - soft((u - 0.5) / 0.1)) * w)
 end
@@ -1804,15 +1850,18 @@ function Moves.copy(pose, now, w, who)
 	turn(pose, "Chest", 0, 0.25 * math.sin(late * 0.7 + math.sin(late * 0.31) * 2) * up * w, 0)
 end
 
+-- It has sunk back where it stands, snout in the air, its horn against the wall, its mouth open.
 function Moves.doze(pose, now, w, who)
 	local deep = nap(now)
 	local air = math.sin(now * 2 * math.pi / 3.4)
-	bow(pose, (0.12 * deep + 0.03 * air) * w)
-	turn(pose, "Chest", 0, -0.16 * deep * w, -0.1 * deep * w) -- it sinks to one side, away from the sack
+	bow(pose, (-0.34 * deep + 0.03 * air) * w)
+	turn(pose, "Chest", 0, 0.12 * deep * w, 0.08 * deep * w)
 	turn(pose, "ArmL", -0.5 * deep * w, 0, 0)
-	turn(pose, "Neck1", -0.1 * deep * w, -0.3 * deep * w, 0)
-	turn(pose, "Neck2", -0.08 * deep * w, -0.22 * deep * w, -0.1 * deep * w)
-	turn(pose, "Head", (0.03 * deep + 0.03 * air) * w, 0, -0.16 * deep * w)
+	turn(pose, "ArmR", -0.3 * deep * w, 0, 0)
+	turn(pose, "Neck1", 0.34 * deep * w, 0.1 * deep * w, 0.1 * deep * w)
+	turn(pose, "Neck2", 0.2 * deep * w, 0.14 * deep * w, 0.16 * deep * w)
+	turn(pose, "Head", (0.06 * deep + 0.03 * air) * w, 0.2 * deep * w, 0.24 * deep * w)
+	turn(pose, "Jaw", -(0.34 + 0.1 * air) * deep * w, 0, 0)
 	local _, u = beat(now, CFG.Nap)
 	if u > 0.93 or u < 0.1 then -- what was that?
 		local v = if u > 0.93 then u - 0.93 else u + 0.07
@@ -1826,7 +1875,7 @@ end
 
 function KoboldTasks.move(mode: string, pose: { [string]: CFrame }, now: number, w: number, who: Who)
 	local move = Moves[mode]
-	if move and w > 0.001 then move(pose, now % 7200, w, who) end
+	if move and w > 0.001 then move(pose, work(mode, now % 7200), w, who) end
 end
 
 -- How much those who have something in their hands look at it (1), and at the others (0): a glance down, a long look up.
@@ -1845,9 +1894,10 @@ function KoboldTasks.nod(mode: string): number
 end
 
 function KoboldTasks.hits(before: number, now: number): boolean
-	local i, a = beat(before % 7200, CFG.Dig.Every)
-	local j, b = beat(now % 7200, CFG.Dig.Every)
-	return i == j and a < 0.48 and b >= 0.48 and hash(i) >= 0.22
+	local D = CFG.Dig
+	local i, a = beat(work("dig", before % 7200), D.Every)
+	local j, b = beat(work("dig", now % 7200), D.Every)
+	return i == j and hash(i) >= 0.15 and (a < D.Strikes and b >= D.Strikes or a < D.Free and b >= D.Free)
 end
 
 return KoboldTasks
@@ -1879,6 +1929,7 @@ local CFG = {
 	Shine = { Crack = 0.9, Lamp = 1 }, -- how clearly the light shows
 	Out = { Crack = { 1.7, 2.6 } }, -- seconds into its death in which that light goes; a lamp goes on burning
 	Chips = { [0] = 2, 4, 6, 9, Far = 70, Seconds = 0.8 }, -- what flies off the rock at a blow, per quality level; up to so many studs away
+	Kick = { [0] = 1, 2, 2, 3, From = 3.5, Far = 45, Seconds = 0.7, Most = 12 }, -- puffs under a running foot, per quality level; from how many studs a second, how near; how long, how many at once
 	Lamp = { Range = 11, Brightness = 1.1, Far = 70, From = 1 }, -- a small light, up to so many studs away, from this quality level on
 }
 local HOLDS, MOVES = TASKS.Holds, TASKS.Moves
@@ -1906,6 +1957,42 @@ local chips = POOL.new(function(): Instance
 	fly.Parent = part
 	return part
 end, 2)
+
+local kicks = POOL.new(function(): Instance
+	local part = Instance.new("Part")
+	part.Name, part.Anchored, part.Transparency, part.Size = "KoboldKick", true, 1, Vector3.new(0.6, 0.1, 0.6)
+	part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = false, false, false, false
+	local dust = Instance.new("ParticleEmitter")
+	dust.Name, dust.Enabled, dust.LightInfluence, dust.Texture = "Dust", false, 1, "rbxassetid://" .. STRIKE.Assets.Dust
+	dust.Color, dust.Transparency = ColorSequence.new(DATA.Coal), NumberSequence.new(0.6, 1)
+	dust.Speed, dust.SpreadAngle, dust.Drag, dust.Lifetime = NumberRange.new(1, 2.5), Vector2.new(60, 60), 3, NumberRange.new(0.35, CFG.Kick.Seconds)
+	dust.Rotation, dust.EmissionDirection = NumberRange.new(0, 360), Enum.NormalId.Top
+	dust.Parent = part
+	return part
+end, 4)
+local kicking = 0
+local function kick(at: CFrame, size: number)
+	local K = CFG.Kick
+	if kicking >= K.Most then return end
+	kicking += 1
+	local part = kicks:take() :: Part
+	part.CFrame = at * CFrame.new(0, 0.1, 0)
+	part.Parent = workspace
+	local dust = part:FindFirstChild("Dust") :: ParticleEmitter
+	dust.Size = NumberSequence.new(0.5 * size, 1.6 * size)
+	dust:Emit(K[QualityService.GetLevel()] or K[3])
+	task.delay(K.Seconds, function()
+		kicking -= 1
+		kicks:give(part)
+	end)
+end
+
+-- What two of them pull at gets longer and thinner; its long side is the longest one it has.
+local function stretch(thing: BasePart, long: number, thin: number)
+	local base = (thing:GetAttribute("Whole") or thing.Size) :: Vector3
+	local most = math.max(base.X, base.Y, base.Z)
+	thing.Size = Vector3.new(base.X * (if base.X == most then long else thin), base.Y * (if base.Y == most then long else thin), base.Z * (if base.Z == most then long else thin))
+end
 
 local KoboldPoses = {}
 
@@ -2013,6 +2100,13 @@ function KoboldPoses.of(kind: string): any
 		end
 		own.place = place
 
+		-- coal dust under its feet while it runs, twice a step
+		local half = math.floor(state.step * 2)
+		if own.half ~= half then
+			own.half = half
+			if math.abs(own.pace) > CFG.Kick.From and (own.dist or 0) < CFG.Kick.Far then kick(place * CFrame.new((half * 2 - 1) * 0.5 * size, 0, 0), size) end
+		end
+
 		local mode = model:GetAttribute("Mode")
 		local clip = if dying then PLAYS.dying else PLAYS[mode]
 		-- struck: it finishes what the blow began, unless it has to go somewhere or strikes
@@ -2059,6 +2153,9 @@ function KoboldPoses.of(kind: string): any
 			if MOVES[task] or HOLDS[task] then -- it minds what it does
 				sense.yaw, sense.nod = own.minds or 0, if HOLDS[task] then own.mindsDown or 0 else TASKS.nod(task)
 				if task == "doze" then sense.free = false end
+				local heeds, way = TASKS.heed(task, workspace:GetServerTimeNow(), task == "light" or task == "copy" or own.behind == true) -- a sound: the head goes up and round, its work stops
+				own.heeds = heeds
+				if heeds > 0 then sense.yaw, sense.nod = way, 0.15 end
 			end
 			if not dying then LIVING.step(state.living, dt, sense) LIVING.draw(state.living, pose) end
 		end
@@ -2069,12 +2166,14 @@ function KoboldPoses.of(kind: string): any
 		if does and (own.task == nil or (own.taskW or 0) <= 0) then own.task = does end
 		if own.task then
 			own.taskW = math.clamp((own.taskW or 0) + dt * (if does == own.task then 1.4 else -2.5), 0, 1)
+			able.heed = own.heeds or 0
 			if own.task == "doze" and not able.shut then able.shut = lids(clips) end
-			TASKS.move(own.task, pose, now, own.taskW * own.taskW * (3 - 2 * own.taskW), if own.task == "doze" then able else { heavy = able.heavy, tail = able.tail, lamp = able.lamp, shut = {}, seed = state.seed })
+			TASKS.move(own.task, pose, now, own.taskW * own.taskW * (3 - 2 * own.taskW), if own.task == "doze" then able else { heavy = able.heavy, tail = able.tail, lamp = able.lamp, shut = {}, seed = state.seed, heed = able.heed })
 			if does == "dig" and (own.dist or 0) < CFG.Chips.Far and own.was and own.was < now and TASKS.hits(own.was, now) then
 				local chip = chips:take() :: Part
 				chip.CFrame = place * CFrame.new(0, 0.5 * size, -2.9 * size) * CFrame.Angles(0, math.pi, 0) -- off the rock, back at it
 				chip.Parent = workspace
+				kick(place, size)
 				;(chip:FindFirstChild("Fly") :: ParticleEmitter):Emit(CFG.Chips[QualityService.GetLevel()] or CFG.Chips[3])
 				task.delay(CFG.Chips.Seconds, function() chips:give(chip) end)
 			end
@@ -2096,7 +2195,10 @@ function KoboldPoses.of(kind: string): any
 				local cf, pull, near, far = TASKS.held(own.holds, rest, thing:GetAttribute("Held"), now, w)
 				if thing:IsA("Model") then thing:PivotTo(cf) else thing.CFrame = cf * (thing:GetAttribute("Sits") or CFrame.identity) end
 				local away = if rest:PointToObjectSpace(place.Position).Z > 0 then 1 else -1 -- which end is its own
-				local middle = place:PointToObjectSpace((cf * CFrame.new(0, 0, at.Grip * away)).Position)
+				own.behind = away < 0
+				local long, thin = TASKS.stretch(own.holds, now, w)
+				if thing:IsA("BasePart") and own.long ~= long then own.long = long stretch(thing, long, thin) end
+				local middle = place:PointToObjectSpace((cf * CFrame.new(0, 0, at.Grip * long * away)).Position)
 				local wide = Vector3.new(at.Wide, 0, 0)
 				local has = if away > 0 then near else far
 				local sees = place:PointToObjectSpace(cf.Position) - parts.Head.pivot
@@ -2105,6 +2207,8 @@ function KoboldPoses.of(kind: string): any
 				if has > 0.001 then grasp(pose, { L = middle - wide, R = middle + wide }, at.Lean - pull * away * 0.5, w * has) end
 			elseif w == 0 then
 				if rest then
+					if own.long and own.long ~= 1 then stretch(thing, 1, 1) end
+					own.long = nil
 					if thing:IsA("Model") then thing:PivotTo(rest) else thing.CFrame = rest * (thing:GetAttribute("Sits") or CFrame.identity) end
 				end
 				own.thing, own.minds, own.mindsDown = nil, nil, nil

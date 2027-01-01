@@ -6,7 +6,7 @@ local WANT = {
 	KoboldCloth = { at = V(8.290, -249.676, -50.163), size = V(4.578, 0.634, 4.137) }, -- 1008 triangles
 	KoboldStraw = { at = V(8.483, -249.659, -50.186), size = V(5.304, 0.903, 4.245) }, -- 1260 triangles
 	KoboldCrate = { at = V(3.735, -249.555, -48.238), size = V(2.356, 0.984, 2.390) }, -- 836 triangles
-	KoboldSack = { at = V(8.601, -249.712, -42.410), size = V(2.404, 0.917, 0.965) }, -- 968 triangles
+	KoboldSack = { at = V(8.600, -249.719, -42.424), size = V(2.443, 0.877, 0.943) }, -- 968 triangles
 	KoboldCage = { at = V(3.640, -248.786, -48.422), size = V(0.480, 0.660, 0.457) }, -- 328 triangles
 	KoboldScratches = { at = V(3.994, -246.639, -49.862), size = V(6.339, 3.630, 4.095) }, -- 474 triangles
 }

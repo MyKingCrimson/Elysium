@@ -155,8 +155,9 @@ function PARTS.kobold_home()
 	HOME.reset() assert(#people() == 8)
 	-- hands on what they have: each comes to its grip, whoever it is
 	local POSES, RIG = require({ __mod = "KoboldPoses" }), require({ __mod = "KoboldRig" })
-	local thing = { Parent = true, attrs = {} }
+	local thing = { Parent = true, attrs = { Whole = Vector3.new(2.4, 0.8, 0.8) } }
 	function thing:GetAttribute(n) return self.attrs[n] end
+	thing.Size = Vector3.new(2.4, 0.8, 0.8)
 	function thing:IsA(n) return n == "BasePart" end
 	local find = workspace.FindFirstChild
 	workspace.FindFirstChild = function(w, n, ...) if n == "KoboldCorner" then return { FindFirstChild = function() return thing end } end return find(w, n, ...) end
@@ -166,7 +167,7 @@ function PARTS.kobold_home()
 	local stands = CFrame.lookAt(from, Vector3.new(to.X, from.Y, to.Z))
 	local function seen(one) return stands:ToObjectSpace(CFrame.new(WAY:at(one.s, one.side) + Vector3.new(0, one.up, 0))) end
 	local ELDER, lies, high = Vector3.zero, seen(C.Find), seen(C.Held)
-	for what, grip in { tug = { Vector3.new(0, 0, 1.7), Vector3.new(0, 0.15, 0), 0.93, 0.13 }, show = { ELDER, lies.Position, 0, 0.14 } } do
+	for what, grip in { tug = { Vector3.new(0, 0, 2.02), Vector3.new(0, 0.15, 0), 0.93, 0.13 }, show = { ELDER, lies.Position, 0, 0.14 } } do
 		for _, kind in { "KoboldClawSmall", "KoboldHornSmall", "KoboldScaleSmall", "KoboldTailSmall", "KoboldElderSmall", "KoboldYoungSmall" } do
 			if (what == "show") ~= (kind == "KoboldElderSmall") then continue end
 			local looks, size = POSES.of(kind), DATA.Kinds[kind].size
@@ -185,7 +186,7 @@ function PARTS.kobold_home()
 					local c2, b2 = cf, before
 					for _, name in { "Arm" .. side, "Fore" .. side } do c2 = c2 * CFrame.new(looks.Parts[name].pivot - b2) * (pose[name] or CFrame.identity) b2 = looks.Parts[name].pivot end
 					local hand = root.CFrame * (c2 * (looks.Parts["Hand" .. side].pivot - b2))
-					local want = root.CFrame * (root.CFrame:PointToObjectSpace((thing.CFrame * CFrame.new(0, 0, grip[3])).Position) + Vector3.new(way * grip[4], 0, 0))
+					local want = root.CFrame * (root.CFrame:PointToObjectSpace((thing.CFrame * CFrame.new(0, 0, grip[3] * (if what == "tug" then thing.Size.X / 2.4 else 1))).Position) + Vector3.new(way * grip[4], 0, 0))
 					local off = (hand - want).Magnitude
 					most, sum, c = math.max(most, off), sum + off, c + 1
 				end
@@ -254,7 +255,7 @@ function PARTS.kobold_home()
 			end
 		end
 		workspace.GetServerTimeNow = clock
-		if mode == "dig" then print("blows on the rock in 30 s:", blows) assert(blows > 5 and blows < 14, "it digs") end
+		if mode == "dig" then print("blows on the rock in 30 s:", blows) assert(blows > 16 and blows < 48, "it digs") end
 		print(string.format("%s %s: hands go %.2f / %.2f studs; the fastest turn of a joint %.2f rad a picture%s", mode, kind, (hi.L - lo.L).Magnitude, (hi.R - lo.R).Magnitude, jump, if hold then string.format("; off their grip %.2f, at most %.2f, held %.0f%%", sum / math.max(c, 1), most, c / 32) else ""))
 	end
 	-- STILLS: for pictures, { scene, seconds } each: all eight where they stand, in the mine's own studs: "W picture number kind size bone place turn", and "O picture thing place turn"
@@ -274,8 +275,8 @@ function PARTS.kobold_home()
 			things.KoboldSack = { CFrame.lookAt((a + b) / 2 + Vector3.new(0, 0.43, 0), Vector3.new(a.X, (a.Y + b.Y) / 2 + 0.43, a.Z)) }
 		end
 		for name, rh in things do
-			local o = { Parent = true, CFrame = rh[1] }
-			function o:GetAttribute(k) return if k == "Rest" then rh[1] elseif k == "Held" then rh[2] else nil end
+			local o = { Parent = true, CFrame = rh[1], Size = Vector3.new(2.4, 0.8, 0.8) }
+			function o:GetAttribute(k) return if k == "Rest" then rh[1] elseif k == "Held" then rh[2] elseif k == "Whole" then Vector3.new(2.4, 0.8, 0.8) else nil end
 			function o:IsA(k) return k == "BasePart" end
 			things[name] = o
 		end
@@ -312,6 +313,7 @@ function PARTS.kobold_home()
 			end
 		end
 		for name, o in things do write("O " .. label .. " " .. name, o.CFrame) end
+		print(string.format("X %s %.4f %.4f", label, things.KoboldSack.Size.X / 2.4, things.KoboldSack.Size.Y / 0.8))
 		workspace.GetServerTimeNow = clock
 	end
 	workspace.FindFirstChild = find

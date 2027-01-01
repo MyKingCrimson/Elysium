@@ -27,6 +27,9 @@ local CFG = {
 	Step = { Off = 1.1, High = 1.7, Seconds = 0.42 }, -- a paw that stands this far from where his body wants it takes a small step
 	Ground = { Low = 1.35, High = 3.5, Most = 7, Swing = 7, Turn = 0.45 }, -- studs the ball of a paw is up at most while it bears him, and above that until it hangs free; studs and radians it stays behind the walk at most; how fast a lifted paw finds back into the walk
 	Going = { Share = 0.85, Pull = 2.7, Damp = 0.62, Most = 2.6, Pitch = 0.035, Wing = 0.07, Neck = 0.05, Lean = 3.4, Side = 0.85 }, -- the share of a change of speed his body does not follow at once, how it comes after, studs at most; radians for a stud of it in back, wings and neck; how briskly his weight goes over from paw to paw as he walks
+	Start = { From = 1.5, Sink = 4.2, Back = 1.7, Drive = 0.15, Neck = 0.27, Shoot = 0.6 }, -- from how many studs a second he sets off: studs he sinks into his hind legs and back, radians his chest then rises, his neck is drawn back at each joint, and the share of it that it shoots out beyond
+	Tails = { Swing = { 1.45, -1.25 }, Apart = 0.16, Damp = 0.3 }, -- radians a whole tail swings up over his back as he stops, and stretches out behind him as he sets off; how far they drift apart afterwards
+	Bounce = 1.6, Carry = 0.3, -- radians a second his wings give under each of the first two steps; how much higher they lie folded
 	Lands = { Wing = 0.34, Tail = 0.1, Neck = 0.16, Most = 1 }, -- what wings, tails and neck feel of a front paw that lands, radians a second; hind ones half of it
 	Chin = { Low = 10, Soft = 4, Reach = 27, Most = 0.4 }, -- studs the joint of his head stays above the ground
 	Press = 0.16, Splay = 0.1, Put = CFrame.new(-11.9, 8.1, -8.6), Floor = { 0, 0, -0.1, -0.5 }, -- studs a paw sinks in and radians its toes spread under his weight; what it takes to set each paw of the stand down on the ground
@@ -86,6 +89,10 @@ for _, side in { "L", "R" } do
 end
 local LEGS = { { "FL1", "FL2", "FL3" }, { "FR1", "FR2", "FR3" }, { "HL1", "HL2", "HL3" }, { "HR1", "HR2", "HR3" } }
 
+-- his tails, each with its own weight: its joints, how briskly it comes, how much later than the first, to which side it drifts, its share of the swing and of the stretch
+local TAILS = {
+	{ "T", 1, 14, 2.9, 0, 1, 1, 0.75 }, { "O", 1, 10, 3.6, 0.16, -1, 0.9, 0.1 }, { "B", 1, 9, 3.3, 0.2, 1, 0.3, 1 }, { "R", 1, 9, 5, 0.5, -1, 0.5, 0.5 },
+}
 local BALLS = { "FL4", "FR4", "HL4", "HR4" } -- what of a paw the ground bears
 
 -- the way each knee folds, in the limb above it
@@ -133,7 +140,7 @@ function DrakeLiving.new(seed: number): any
 		ahead = { Vector3.zero, Vector3.zero, Vector3.zero, Vector3.zero }, backAt = math.huge, lifted = { 0, 0, 0, 0 },
 		bend = 0, bendRate = 0, breath = hash(seed), deep = 1, swell = 0, later = 0, effort = 0,
 		blinkAt = 1 + 3 * hash(seed + 2), blink = 0, tail = 0, tailRate = 0, tailUp = 0, tailUpRate = 0, turn = 0,
-		moved = nil :: CFrame?, fresh = 0, balls = {} :: { Vector3 }, down = { true, true, true, true }, twist = { 0, 0, 0, 0 }, air = { 0, 0, 0, 0 }, speed = 0, surge = 0, surgeRate = 0, dip = 0, dipRate = 0,
+		moved = nil :: CFrame?, fresh = 0, balls = {} :: { Vector3 }, down = { true, true, true, true }, twist = { 0, 0, 0, 0 }, air = { 0, 0, 0, 0 }, landed = {} :: { number }, rested = true, top = 0, startAt = -99, stopAt = -99, trod = 9, bounceAt = math.huge, tails = { { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 } }, speed = 0, surge = 0, surgeRate = 0, dip = 0, dipRate = 0,
 		wing = { 0, 0 }, wingRate = { 0, 0 }, wingNext = 3 + 6 * hash(seed + 4), fold = 0, folded = 0, foldRate = 0, held = 0, walk = 0,
 	}
 	for name in PLAIN :: any do life.bodyRate[name] = 0 end
@@ -298,6 +305,24 @@ local function going(life: any, sense: Sense, h: number)
 	life.surge, life.surgeRate = spring(life.surge, life.surgeRate, 0, G.Pull, G.Damp, h)
 	life.surge = math.clamp(life.surge, -G.Most, G.Most)
 	life.dip, life.dipRate = spring(life.dip, life.dipRate, 0, 7, 0.45, h)
+	life.top = math.max(life.top * math.exp(-h), sense.speed)
+	if life.rested and sense.speed > CFG.Start.From then
+		life.rested, life.startAt, life.trod = false, life.t, 0
+	elseif not life.rested and sense.speed < CFG.Start.From * 0.6 then
+		if life.top > 3 then life.stopAt = life.t end
+		life.rested = true
+	end
+	if life.t > life.bounceAt then
+		life.bounceAt = math.huge
+		for k = 1, 2 do life.wingRate[k] -= CFG.Bounce end
+	end
+	local T = CFG.Tails
+	for k, tail in TAILS do
+		local go, halt = life.t - life.startAt - tail[5] * 0.5, life.t - life.stopAt - tail[5]
+		local to = T.Swing[1] * (soft(halt / 0.25) - soft((halt - 0.55) / 0.5)) + T.Swing[2] * tail[8] * (soft(go / 0.3) - soft((go - 0.9) / 0.9))
+		local one = life.tails[k]
+		one[1], one[2] = spring(one[1], one[2], to, tail[4], T.Damp, h)
+	end
 end
 
 local function rest(life: any, sense: Sense, h: number)
@@ -344,6 +369,7 @@ end
 function DrakeLiving.step(life: any, dt: number, sense: Sense)
 	life.walk = sense.walk
 	life.moved, life.fresh = sense.moved, dt
+	table.clear(life.landed)
 	local all = math.min(dt, CFG.Tick * CFG.Most)
 	local n = math.max(1, math.ceil(all / CFG.Tick - 0.1))
 	for _ = 1, n do -- whole steps of one picture, never a picture with none of them or two
@@ -428,6 +454,8 @@ local function bear(life: any, i: number, ball: Vector3)
 			for k = 1, 2 do life.wingRate[k] -= L.Wing * much * (if k % 2 == i % 2 then 1 else 0.6) end
 			life.tailUpRate -= L.Tail * (1.5 - much)
 			life.dipRate -= L.Neck * much
+			table.insert(life.landed, i)
+			if life.trod < 2 then life.trod += 1 life.bounceAt = life.t + 0.1 end
 		end
 	else
 		life.feet[i] *= math.exp(-G.Swing * dt)
@@ -472,9 +500,14 @@ function DrakeLiving.draw(life: any, pose: { [string]: CFrame }, w: number)
 	local side, ahead, down, bend = life.sway[1], life.sway[2], life.sway[3], life.bend * CFG.Bend
 	local B = life.body
 	local lift = Vector3.new(B.x, -(down * S.Down) + B.y + 0.09 * breath, B.z - ahead * S.Ahead)
+	-- setting off: he sinks into his hind legs, pushes, and his chest comes up; his head goes last
+	local A, go = CFG.Start, life.t - life.startAt
+	local sink = (soft(go / 0.24) - soft((go - 0.28) / 0.4)) * w
+	local drive = (soft((go - 0.3) / 0.36) - soft((go - 0.78) / 0.7)) * w
+	local drawn = (soft(go / 0.24) - soft((go - 0.52) / 0.18)) * w - A.Shoot * (soft((go - 0.58) / 0.16) - soft((go - 0.84) / 0.7)) * w
 	local G, lean = CFG.Going, side * w * (1 - 0.25 * life.walk)
-	local pitch, roll = B.pitch * calm + life.surge * G.Pitch * w, B.roll * calm
-	add(pose, "Hips", CFrame.Angles(0.006 * ahead * calm + pitch * 0.5, life.hips * w, -lean * S.Roll - life.bend * CFG.Bank * w - roll), lift * calm + Vector3.new(lean * S.Side, -0.3 * math.abs(life.surge) * w, life.surge * w))
+	local pitch, roll = B.pitch * calm + life.surge * G.Pitch * w + A.Drive * drive, B.roll * calm
+	add(pose, "Hips", CFrame.Angles(0.006 * ahead * calm + pitch * 0.5, life.hips * w, -lean * S.Roll - life.bend * CFG.Bank * w - roll), lift * calm + Vector3.new(lean * S.Side, -0.3 * math.abs(life.surge) * w - A.Sink * sink, life.surge * w + A.Back * sink))
 	add(pose, "Waist", CFrame.Angles(pitch * 0.3, bend * 0.3 * w + (life.chest - life.hips) * 0.4 * w, lean * S.Roll * 0.5 + roll * 0.6))
 	add(pose, "Rib", CFrame.Angles(0.012 * life.later * calm + pitch * 0.2, bend * 0.35 * w + (life.chest - life.hips) * 0.35 * w, lean * S.Roll * 0.5 + roll * 0.6))
 	add(pose, "Chest", CFrame.Angles((0.022 * breath + B.chest) * calm, bend * 0.35 * w + (life.chest - life.hips) * 0.25 * w, 0))
@@ -507,6 +540,7 @@ function DrakeLiving.draw(life: any, pose: { [string]: CFrame }, w: number)
 		if name == "Neck1" then add(pose, name, CFrame.Angles(-(pitch + B.chest * calm) * 0.8, 0, -roll * 0.2)) end -- his neck does not go with his back
 		if name == "Neck2" or name == "Neck3" then add(pose, name, CFrame.Angles(0, -life.chest * 0.5 * w, 0)) end
 		if i >= 4 then add(pose, name, CFrame.Angles((life.surge * G.Neck + life.dip) * (i - 3) / 4 * w, 0, 0)) end -- it swings on as he stops, and gives as a paw lands
+		if drawn ~= 0 then add(pose, name, CFrame.Angles(A.Neck * drawn * (if i >= 6 then 1 elseif i >= 3 then -0.35 else -0.5), 0, 0)) end
 		add(pose, name, CFrame.Angles(0, at[1] * w, 0) * CFrame.Angles((at[2] + (if i == 6 then -0.02 * life.later else 0)) * w, 0, at[3] * w))
 	end
 	-- never with the chin in the ground: the root of the neck carries him higher
@@ -526,12 +560,19 @@ function DrakeLiving.draw(life: any, pose: { [string]: CFrame }, w: number)
 	add(pose, "LdR", lid)
 	-- what hangs on him
 	add(pose, "Tail0", CFrame.Angles(life.tailUp * w - pitch * 0.45 + B.y * calm * CFG.Tail.Clear, (life.tail - life.hips * 0.6) * w, roll * 0.7))
+	for k, tail in TAILS do
+		local swing, halt = life.tails[k][1], life.t - life.stopAt - tail[5]
+		local apart = (soft((halt - 0.6) / 0.6) - soft((halt - 1.6) / 2)) * CFG.Tails.Apart * tail[6]
+		if math.abs(swing) < 0.002 and apart == 0 then continue end
+		local n = tail[3] - tail[2] + 1
+		for j = tail[2], tail[3] do add(pose, tail[1] .. j, CFrame.Angles(-swing * tail[7] * w / n * (0.6 + 0.8 * j / n), apart * w / n * 2, 0)) end
+	end
 	local W = CFG.Wings
 	local fold, open = math.max(0, life.folded) * w, math.max(0, -life.folded) * w
-	local breathes = CFG.Breath.Wings * breath * w + math.max(0, life.surge) * CFG.Going.Wing * w -- he lifts them as he pushes off: his back tips them towards the ground
+	local breathes = CFG.Carry * math.clamp(1 + 3 * life.folded, 0, 1) * w + CFG.Breath.Wings * breath * w + math.max(0, life.surge) * CFG.Going.Wing * w -- he lifts them as he pushes off: his back tips them towards the ground
 	for k, arm in { "WL", "WR" } do
 		local way = if k == 1 then 1 else -1
-		add(pose, arm .. "0", CFrame.Angles(-pitch * 0.5, 0, -way * (life.wing[k] * w + open * W.Open + breathes)))
+		add(pose, arm .. "0", CFrame.Angles(-pitch * 0.5 - (A.Drive * drive + life.surge * G.Pitch * w) * 0.6, 0, -way * (life.wing[k] * w + open * W.Open + breathes)))
 		add(pose, arm .. "1", CFrame.Angles(W.Arm * fold - 0.12 * open, 0, 0))
 		add(pose, arm .. "2", CFrame.Angles(W.Fore * fold + 0.1 * open, 0, 0))
 		for f = 0, 3 do add(pose, arm .. "F" .. f .. "0", CFrame.Angles(W.Hand[f + 1] * fold, way * (W.In * fold - 0.1 * open), 0)) end
