@@ -102,6 +102,18 @@ local function asset(id: number): string
 	return if id == 0 then PLAIN else "rbxassetid://" .. id
 end
 
+-- The mesh as a part, or nil when the device has no memory left for it: then it is thrown away and the rest still shows the fire.
+local function partOf(m: any): MeshPart?
+	local done, part = pcall(function()
+		return AssetService:CreateMeshPartAsync(Content.fromObject(m))
+	end)
+	if not done then
+		m:Destroy()
+		return nil
+	end
+	return part
+end
+
 local function strokes(parent: Instance, count: number)
 	local m = AssetService:CreateEditableMesh()
 	if not m then
@@ -140,7 +152,7 @@ local function strokes(parent: Instance, count: number)
 	if finisher then
 		m, part = (require(finisher) :: any).finish(m, list)
 	else
-		part = AssetService:CreateMeshPartAsync(Content.fromObject(m :: any))
+		part = partOf(m)
 	end
 	if not m or not part then
 		return
@@ -176,7 +188,10 @@ local function filmFor(parent: Instance): Film?
 		end
 		m:AddTriangle(v[1], v[2], v[3])
 	end
-	local part = AssetService:CreateMeshPartAsync(Content.fromObject(m))
+	local part = partOf(m)
+	if not part then
+		return nil
+	end
 	part.Name, part.Material = "OilFilm", Enum.Material.Neon
 	part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = true, false, false, false, false
 	if SHEETS.film.image ~= 0 then
@@ -572,7 +587,8 @@ function OilView.start()
 	end
 	local config = ReplicatedStorage:FindFirstChild("SeaConfig")
 	if config then
-		for _, w in (require(config) :: any).Whirls or {} do
+		local water = require(config) :: any
+		for _, w in if water.SunlessOurs and water.Whirls then water.Whirls else {} do -- a whirlpool that is not in the sea carries nothing
 			table.insert(whirls, w)
 		end
 	end

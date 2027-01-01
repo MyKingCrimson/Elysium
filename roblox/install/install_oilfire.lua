@@ -71,7 +71,7 @@ Config.Look = {
 	Each = { 2, 4, 7, 11 }, AheadFrom = 40, AheadWide = 1.4, AheadDeep = 0.55, AheadOff = 0.4, -- flames one fire gets before the next has its turn; what counts as in view: studs past the picture's edge, share of its width, depth as a share of the flame's width, how free of ships
 	Pillars = { 8, 10, 12, 12 }, -- patches that get their pillar; the rest are flares
 	Flares = 24, -- glows seen from afar
-	Marks = { 150, 270, 400, 520 }, -- streaks of burning oil on the water: solid shapes in one mesh, no see-through layer
+	Marks = { 90, 270, 400, 520 }, -- streaks of burning oil on the water: solid shapes in one mesh, no see-through layer
 	Opens = { 4, 6, 10, 14 }, -- streaks for which the sea is asked in one frame
 	Lamps = { 1, 1, 2, 3 },
 	Area = { 0.55, 0.85, 1.3, 1.7 }, -- all flames and glows together, in full screens; the limits are 0.7, 1, 1.5 and 2, the rest is room for a fast turn of the camera
@@ -83,7 +83,7 @@ Config.Look = {
 	EyeNear = 0.25, EyeFull = 0.75, EyeLeast = 60, -- a flame less deep in the picture than this share of its width would fill the screen and is not drawn, from the second share on it is whole; reckoned with this width at least
 	Bob = { 1, 4 }, -- every how many frames a flame near by and one far off takes its height from the water
 	NearBob = 500,
-	Sheets = { 2, 3, 4, 5 }, Spokes = { 22, 32, 46, 60 }, Rings = { 5, 7, 9, 12 }, SheetTurn = 0.25, SheetNear = 200, SheetOpen = 1500, SheetGreat = 5000, SheetReach = 1100, -- patches near the eye whose film of oil is drawn, corners round it and from the middle out; seconds between two sums of one sheet, spread evenly over the frames, between them it glides; farther off than this the pause grows to twice as long; farther than this from the shore the whole sheet shares what the sea knows of the place (Great: on a coast where the great wave comes in); how far off it is still drawn
+	Sheets = { 3, 3, 4, 5 }, Spokes = { 22, 32, 46, 60 }, Rings = { 5, 7, 9, 12 }, SheetTurn = 0.25, SheetNear = 200, SheetOpen = 1500, SheetGreat = 5000, SheetReach = 1100, -- patches near the eye whose film of oil is drawn, corners round it and from the middle out; seconds between two sums of one sheet, spread evenly over the frames, between them it glides; farther off than this the pause grows to twice as long; farther than this from the shore the whole sheet shares what the sea knows of the place (Great: on a coast where the great wave comes in); how far off it is still drawn
 	SheetLift = 0.22, SheetRise = 0.0012, SheetSunk = 1.6, SheetFire = 0.16, SheetRim = 0.07, SheetJag = 0.45, SheetTile = 105, -- studs over the water, more by this share of the distance; where the oil has torn it dives this deep and the sea closes over it; how far in from its torn edge the drawn fire is whole, so that it dies into black oil and not on a straight line; Rim: this much of the thinnest oil is burnt away once the fire has passed; Jag: how far a corner may stand from its even place, as a share of the way to the next, so that no edge is straight; studs one picture covers
 	Licks = { 16, 44, 100, 180 }, LickLife = { 0.6, 1.1 }, LickSize = { 12, 34 }, LickHeat = 0.25, LickTries = 5, LickWays = 4, LickRoom = 16, LickSquash = 0.5, -- low flames alive on all the films together (particles), seconds each lives, half its picture's size in studs, how hot the film must be under it, corners tried for one, emitters they take turns on, studs a hull keeps free of them, how much wider or narrower than its picture one may be
 	Lantern = 85, -- how far a ship's own lantern shows the dark oil beside her
@@ -98,8 +98,8 @@ Config.Look = {
 	Mark = { -- the burning oil itself: solid slivers with black water between them
 		Each = 14, Slots = 32, Hot = 0.12, Oil = 0.28, -- streaks one patch gets, room for them in a key, share of the pale ones, of the red ones; the rest are glints of its light on the black water
 		HotOut = 0.5, OilOut = 0.98, -- how far from a pool's middle they lie, in its radius
-		GlintFrom = 40, GlintTo = 800, GlintSide = 1.15, GlintLife = { 1.2, 2.6 }, GlintLeast = 0.03, GlintFull = 0.1, -- a glint opens somewhere before the eye, between these distances and this share of the picture's width; seconds it lasts; light the water must get there, light at which it is whole
-		OilLong = { 16, 62 }, OilWide = 0.075, GlintLong = { 5, 24 }, GlintWide = 0.10, Most = 0.15, PathWide = 1.5, PathElse = 0.05, PathShare = 0.85, PathNear = 0.6, Wide = 0.0045, Slim = 0.22, Twin = 2.6, Bend = 1.7, EdgeFrom = 0.94, EdgeTo = 1.2, EdgeStep = 0.02, -- half length in studs, half width as a share of it; never longer than Most of the distance to the eye, PathWide: width of the path of light before a fire in its radius, PathElse: glints outside of it, PathShare: share of them that are looked for in it, PathNear: how wide it still is at the eye, so that they do not bunch there; never thinner than Wide of it, and Slim of that when it points at the eye; every streak is a pair, Twin of its widths apart, bent aside by Bend of its widths; EdgeFrom, EdgeTo: the red ones are threads torn off the film's edge and lie between these shares of its reach; EdgeStep: the reach is asked again when the patch has grown by this share
+		GlintFrom = 110, GlintTo = 800, GlintSide = 1.15, GlintLife = { 1.2, 2.6 }, GlintLeast = 0.03, GlintFull = 0.1, -- a glint opens somewhere before the eye, between these distances and this share of the picture's width; seconds it lasts; light the water must get there, light at which it is whole
+		OilLong = { 16, 62 }, OilWide = 0.075, GlintLong = { 5, 24 }, GlintWide = 0.06, Most = 0.15, PathWide = 1.5, PathElse = 0.05, PathShare = 0.85, PathNear = 0.6, Wide = 0.0045, Slim = 0.22, Twin = 2.6, Bend = 1.7, EdgeFrom = 0.94, EdgeTo = 1.2, EdgeStep = 0.02, -- half length in studs, half width as a share of it; never longer than Most of the distance to the eye, PathWide: width of the path of light before a fire in its radius, PathElse: glints outside of it, PathShare: share of them that are looked for in it, PathNear: how wide it still is at the eye, so that they do not bunch there; never thinner than Wide of it, and Slim of that when it points at the eye; every streak is a pair, Twin of its widths apart, bent aside by Bend of its widths; EdgeFrom, EdgeTo: the red ones are threads torn off the film's edge and lie between these shares of its reach; EdgeStep: the reach is asked again when the patch has grown by this share
 		Lift = 0.4, Layers = 12, Apart = 0.07, Rise = 0.004, -- studs over the water, heights they are spread over so that none fight for one place, and more by this share of the distance, because the drawn sea is coarser far off
 		EyeNear = 45, HullFree = 6, GapMost = 1.2, Past = 1.25, -- gone this near to the eye, whole at twice that; studs a hull keeps free; seconds at most between two questions to the sea, how far one answer may be drawn on
 	},
@@ -604,7 +604,7 @@ export type View = { x: number, y: number, z: number, fx: number, fy: number, fz
 export type Card = { key: number, want: boolean, on: number, x: number, y: number, z: number, w: number, h: number, clear: number, frame: number, mix: number, flip: boolean, pillar: boolean, dist: number, pull: number, turn: number, tilt: number, slope: number, sunk: number, cx: number, cy: number, cz: number }
 export type Flare = { key: number, on: number, want: boolean, x: number, y: number, z: number, w: number, clear: number, pull: number }
 -- A streak on the water: middle, half its length as a vector, half its thickness as a vector; skew = how crooked it is; y0, y1 and r0, r1 = height and rise of its end when last asked of the sea and a gap later.
-export type Mark = { key: number, want: boolean, on: number, kind: number, skew: number, lift: number, x: number, z: number, y0: number, y1: number, r0: number, r1: number, last: number, gap: number, y: number, ax: number, ay: number, az: number, bx: number, bz: number, open: number, born: number, life: number, light: number, of: number, size: number, reach: number }
+export type Mark = { key: number, want: boolean, on: number, kind: number, skew: number, lift: number, x: number, z: number, y0: number, y1: number, r0: number, r1: number, last: number, gap: number, y: number, ax: number, ay: number, az: number, bx: number, bz: number, open: number, born: number, life: number, light: number, of: number, size: number, reach: number, px: number, pz: number, lit: number, long: number }
 export type Lamp = { key: number, on: number, want: boolean, x: number, y: number, z: number, power: number }
 
 local OilLook = {}
@@ -635,7 +635,7 @@ function OilLook.new(level: number): any
 		local k = (i * 0.618034) % 1
 		marks[i] = {
 			key = 0, want = false, on = 0, kind = if k < MARK.Hot then 1 elseif k < MARK.Hot + MARK.Oil then 2 else 3, skew = 0.15 + 0.4 * rnd(i, 1), lift = MARK.Lift + i % MARK.Layers * MARK.Apart,
-			x = 0, z = 0, y0 = 0, y1 = 0, r0 = 0, r1 = 0, last = -1, gap = 1, y = 0, ax = 0, ay = 0, az = 0, bx = 0, bz = 0, open = 0, born = -1e9, life = 0, light = 0, of = 0, size = 1, reach = 1,
+			x = 0, z = 0, y0 = 0, y1 = 0, r0 = 0, r1 = 0, last = -1, gap = 1, y = 0, ax = 0, ay = 0, az = 0, bx = 0, bz = 0, open = 0, born = -1e9, life = 0, light = 0, of = 0, size = 1, reach = 1, px = 0, pz = 0, lit = 0, long = 0,
 		}
 		if marks[i].kind ~= 3 then
 			table.insert(oil, marks[i])
@@ -1067,10 +1067,19 @@ local function lie(m: Mark, view: View, x: number, z: number, w: any, ax: number
 end
 
 -- Burning oil: it belongs to its patch and goes with it. False when there is nothing left to show.
-local function oilStreak(m: Mark, row: any, view: View, now: number): boolean
+local function oilStreak(m: Mark, row: any, view: View, now: number, dt: number, mine: boolean): boolean
 	if not row or row.n == 0 then
 		m.on = 0
 		return false
+	end
+	if not mine and m.of == m.key and m.kind == 2 and now - row.patch.fed > PATCH.Spread then
+		-- grown patches only drift: worked out anew in its turn, a few multiplications in between
+		if row.whirl then
+			m.px, m.pz = OilField.drift(row.whirl, m.px, m.pz, dt)
+		end
+		lie(m, view, m.px, m.pz, row.whirl, row.patch.hx, row.patch.hz, MARK.OilLong[1] + (MARK.OilLong[2] - MARK.OilLong[1]) * m.long, MARK.OilWide)
+		m.open *= smooth(m.on) * m.lit
+		return true
 	end
 	local slot, id, pools, p = m.key % MARK.Slots, row.id, row.pools, row.patch
 	local i, a = slot % row.n, rnd(id, slot) * TAU
@@ -1097,8 +1106,9 @@ local function oilStreak(m: Mark, row: any, view: View, now: number): boolean
 			x, z = OilField.carry(row.whirl, x, z, now - p.born)
 		end
 	end
-	lie(m, view, x, z, row.whirl, p.hx, p.hz, MARK.OilLong[1] + (MARK.OilLong[2] - MARK.OilLong[1]) * rnd(id, slot + 0.8) ^ 2, MARK.OilWide)
-	m.open *= smooth(m.on) * smooth(lit)
+	m.px, m.pz, m.lit, m.long = x, z, smooth(lit), rnd(id, slot + 0.8) ^ 2
+	lie(m, view, x, z, row.whirl, p.hx, p.hz, MARK.OilLong[1] + (MARK.OilLong[2] - MARK.OilLong[1]) * m.long, MARK.OilWide)
+	m.open *= smooth(m.on) * m.lit
 	return true
 end
 
@@ -1147,7 +1157,7 @@ local function glint(self: any, m: Mark, now: number, dt: number, view: View, he
 	local row = self.rows[1]
 	local w, x, z = row and row.whirl, m.x, m.z
 	if w then
-		x, z = OilField.carry(w, x, z, dt)
+		x, z = OilField.drift(w, x, z, dt)
 	end
 	lie(m, view, x, z, w, 1, 0, MARK.GlintLong[1] + (MARK.GlintLong[2] - MARK.GlintLong[1]) * rnd(m.key, 4) ^ 2, MARK.GlintWide)
 	local k = (now - m.born) / m.life
@@ -1169,7 +1179,7 @@ local function marks(self: any, dt: number, now: number, view: View, height: any
 			if (now >= m.born + m.life and not mine) or not glint(self, m, now, dt, view, height) then
 				continue
 			end
-		elseif m.key == 0 or not oilStreak(m, self.byId[m.key // MARK.Slots], view, now) then
+		elseif m.key == 0 or not oilStreak(m, self.byId[m.key // MARK.Slots], view, now, dt, (self.tick + i) % LOOK.FarTurn == 0) then
 			continue
 		end
 		local x, z, ax, az = m.x, m.z, m.ax, m.az
@@ -1464,7 +1474,7 @@ local function corner(self: any, slot: Slot, i: number, row: any, u: number, v: 
 	if slot.place then
 		-- it goes up, down and to and fro with the very water it lies on, as the drawn sea does
 		local ox, oz
-		y, ox, oz = sea.surface(slot.place, x, z, t, 0)
+		y, ox, oz = sea.ride(slot.place, x, z, t)
 		x, z = x + ox, z + oz
 	else
 		y = height(x, z, ahead)
@@ -1536,7 +1546,7 @@ end
 -- What the sea knows of this stretch of coast is asked once for a whole sheet. Near the shore it changes from corner to corner, so there each asks for itself.
 local function begin(slot: Slot, sea: any)
 	slot.done = 0
-	slot.place = if sea then sea.place(slot.row.x, slot.row.z) else nil
+	slot.place = if sea and sea.ride then sea.place(slot.row.x, slot.row.z) else nil
 	local place = slot.place
 	if place and (place.shore < LOOK.SheetOpen or (place.great > 0 and place.shore < LOOK.SheetGreat)) then
 		slot.place = nil
@@ -1606,15 +1616,18 @@ end
 
 -- With `sea` (the Sea module) the film rides on the water's own points, a third of the sums; without it `height` is asked for every corner.
 function OilSheet.step(self: any, dt: number, now: number, rows: { any }, view: any, height: any, shine: { number }, sea: any?)
-	-- which patches: the nearest that the eye can see or nearly see
+	-- which patches: the nearest in sight, and what is left over for those close behind the eye, so that a quick turn finds them drawn
 	local wanted, left = {}, #self.slots
-	for _, row in rows do
-		if left == 0 or row.dist > LOOK.SheetReach then
-			break
-		end
-		if OilLook.ahead(view, row.x, row.z, 0) or row.dist < PATCH.Radius * 2.5 then
-			wanted[row.id] = row
-			left -= 1
+	for pass = 1, 2 do
+		for _, row in rows do
+			if left == 0 or row.dist > LOOK.SheetReach then
+				break
+			end
+			local seen = OilLook.ahead(view, row.x, row.z, 0)
+			if (pass == 1 and seen) or (pass == 2 and not seen and row.dist < PATCH.Radius * 2.5) then
+				wanted[row.id] = row
+				left -= 1
+			end
 		end
 	end
 	local taken = {}
@@ -1781,6 +1794,18 @@ local function asset(id: number): string
 	return if id == 0 then PLAIN else "rbxassetid://" .. id
 end
 
+-- The mesh as a part, or nil when the device has no memory left for it: then it is thrown away and the rest still shows the fire.
+local function partOf(m: any): MeshPart?
+	local done, part = pcall(function()
+		return AssetService:CreateMeshPartAsync(Content.fromObject(m))
+	end)
+	if not done then
+		m:Destroy()
+		return nil
+	end
+	return part
+end
+
 local function strokes(parent: Instance, count: number)
 	local m = AssetService:CreateEditableMesh()
 	if not m then
@@ -1819,7 +1844,7 @@ local function strokes(parent: Instance, count: number)
 	if finisher then
 		m, part = (require(finisher) :: any).finish(m, list)
 	else
-		part = AssetService:CreateMeshPartAsync(Content.fromObject(m :: any))
+		part = partOf(m)
 	end
 	if not m or not part then
 		return
@@ -1855,7 +1880,10 @@ local function filmFor(parent: Instance): Film?
 		end
 		m:AddTriangle(v[1], v[2], v[3])
 	end
-	local part = AssetService:CreateMeshPartAsync(Content.fromObject(m))
+	local part = partOf(m)
+	if not part then
+		return nil
+	end
 	part.Name, part.Material = "OilFilm", Enum.Material.Neon
 	part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = true, false, false, false, false
 	if SHEETS.film.image ~= 0 then
@@ -2251,7 +2279,8 @@ function OilView.start()
 	end
 	local config = ReplicatedStorage:FindFirstChild("SeaConfig")
 	if config then
-		for _, w in (require(config) :: any).Whirls or {} do
+		local water = require(config) :: any
+		for _, w in if water.SunlessOurs and water.Whirls then water.Whirls else {} do -- a whirlpool that is not in the sea carries nothing
 			table.insert(whirls, w)
 		end
 	end
@@ -2454,7 +2483,8 @@ end
 local function meet()
 	local config = ReplicatedStorage:FindFirstChild("SeaConfig")
 	if config then
-		for _, w in (require(config) :: any).Whirls or {} do
+		local water = require(config) :: any
+		for _, w in if water.SunlessOurs and water.Whirls then water.Whirls else {} do -- a whirlpool that is not in the sea carries nothing
 			table.insert(whirls, w)
 		end
 	end
@@ -2531,7 +2561,7 @@ table.insert(PATCHES, { path = 'ReplicatedStorage.ElysiumTheme', hunks = { { [=[
 UI.OilFire = {
 	oil = { hex("#FF4D0D"), hex("#E62908") },
 	hot = { hex("#FF9A45"), hex("#FF6A20") },
-	glint = { hex("#D8380F"), hex("#FF6A1E") },
+	glint = { hex("#8E2209"), hex("#D24A14") },
 	lamp = hex("#FF4A1C"),
 	-- the film of oil on the water: before the fire, firelight and lantern light on it, the blue lip of the front, just caught, its pale rim, burning, its last glow
 	film = { dark = Color3.new(0.012, 0.007, 0.008), sheen = Color3.new(1, 0.23, 0.07), lantern = Color3.new(0.17, 0.1, 0.045), first = Color3.new(0.03, 0.03, 0.10), young = Color3.new(1, 0.4, 0.07), hot = Color3.new(1, 0.5, 0.12), oil = Color3.new(0.95, 0.2, 0.025), low = Color3.new(0.3, 0.03, 0.006) },

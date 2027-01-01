@@ -1,8 +1,8 @@
 local n, bad = 0, 0
 local function ok(name, v) n += 1 if not v then bad += 1 print("FAIL", name) end end
 -- the neighbours
-module(ReplicatedStorage, "SeaConfig", function() return { Whirls = { { x = 9770, z = 2260, reach = 2400, fade = 500, brim = 190, stream = 26000, pull = 34 } } } end)
-module(ReplicatedStorage, "Sea", function() return { height = function(x, z, t) return 3 * math.sin(x / 90 + t) end, place = function() return { shore = 9000, great = 0 } end, surface = function(_, x, _, t) return 3 * math.sin(x / 90 + t), 0, 0 end } end)
+module(ReplicatedStorage, "SeaConfig", function() return { SunlessOurs = true, Whirls = { { x = 9770, z = 2260, reach = 2400, fade = 500, brim = 190, stream = 26000, pull = 34 } } } end)
+module(ReplicatedStorage, "Sea", function() return { height = function(x, z, t) return 3 * math.sin(x / 90 + t) end, place = function() return { shore = 9000, great = 0 } end, ride = function(_, x, _, t) return 3 * math.sin(x / 90 + t), 0, 0 end } end)
 local changedLevel = signal()
 local LEVEL = 3
 module(ReplicatedStorage, "QualityService", function() return { GetLevel = function() return LEVEL end, OnChanged = function(f) return changedLevel:Connect(f) end } end)

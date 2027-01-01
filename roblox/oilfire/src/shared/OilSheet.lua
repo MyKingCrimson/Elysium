@@ -76,7 +76,7 @@ local function corner(self: any, slot: Slot, i: number, row: any, u: number, v: 
 	if slot.place then
 		-- it goes up, down and to and fro with the very water it lies on, as the drawn sea does
 		local ox, oz
-		y, ox, oz = sea.surface(slot.place, x, z, t, 0)
+		y, ox, oz = sea.ride(slot.place, x, z, t)
 		x, z = x + ox, z + oz
 	else
 		y = height(x, z, ahead)
@@ -148,7 +148,7 @@ end
 -- What the sea knows of this stretch of coast is asked once for a whole sheet. Near the shore it changes from corner to corner, so there each asks for itself.
 local function begin(slot: Slot, sea: any)
 	slot.done = 0
-	slot.place = if sea then sea.place(slot.row.x, slot.row.z) else nil
+	slot.place = if sea and sea.ride then sea.place(slot.row.x, slot.row.z) else nil
 	local place = slot.place
 	if place and (place.shore < LOOK.SheetOpen or (place.great > 0 and place.shore < LOOK.SheetGreat)) then
 		slot.place = nil
@@ -218,15 +218,18 @@ end
 
 -- With `sea` (the Sea module) the film rides on the water's own points, a third of the sums; without it `height` is asked for every corner.
 function OilSheet.step(self: any, dt: number, now: number, rows: { any }, view: any, height: any, shine: { number }, sea: any?)
-	-- which patches: the nearest that the eye can see or nearly see
+	-- which patches: the nearest in sight, and what is left over for those close behind the eye, so that a quick turn finds them drawn
 	local wanted, left = {}, #self.slots
-	for _, row in rows do
-		if left == 0 or row.dist > LOOK.SheetReach then
-			break
-		end
-		if OilLook.ahead(view, row.x, row.z, 0) or row.dist < PATCH.Radius * 2.5 then
-			wanted[row.id] = row
-			left -= 1
+	for pass = 1, 2 do
+		for _, row in rows do
+			if left == 0 or row.dist > LOOK.SheetReach then
+				break
+			end
+			local seen = OilLook.ahead(view, row.x, row.z, 0)
+			if (pass == 1 and seen) or (pass == 2 and not seen and row.dist < PATCH.Radius * 2.5) then
+				wanted[row.id] = row
+				left -= 1
+			end
 		end
 	end
 	local taken = {}

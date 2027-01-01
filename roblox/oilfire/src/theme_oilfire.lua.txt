@@ -2,7 +2,7 @@
 UI.OilFire = {
 	oil = { hex("#FF4D0D"), hex("#E62908") },
 	hot = { hex("#FF9A45"), hex("#FF6A20") },
-	glint = { hex("#D8380F"), hex("#FF6A1E") },
+	glint = { hex("#8E2209"), hex("#D24A14") },
 	lamp = hex("#FF4A1C"),
 	-- the film of oil on the water: before the fire, firelight and lantern light on it, the blue lip of the front, just caught, its pale rim, burning, its last glow
 	film = { dark = Color3.new(0.012, 0.007, 0.008), sheen = Color3.new(1, 0.23, 0.07), lantern = Color3.new(0.17, 0.1, 0.045), first = Color3.new(0.03, 0.03, 0.10), young = Color3.new(1, 0.4, 0.07), hot = Color3.new(1, 0.5, 0.12), oil = Color3.new(0.95, 0.2, 0.025), low = Color3.new(0.3, 0.03, 0.006) },

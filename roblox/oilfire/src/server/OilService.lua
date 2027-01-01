@@ -156,7 +156,8 @@ end
 local function meet()
 	local config = ReplicatedStorage:FindFirstChild("SeaConfig")
 	if config then
-		for _, w in (require(config) :: any).Whirls or {} do
+		local water = require(config) :: any
+		for _, w in if water.SunlessOurs and water.Whirls then water.Whirls else {} do -- a whirlpool that is not in the sea carries nothing
 			table.insert(whirls, w)
 		end
 	end
