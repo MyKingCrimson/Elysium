@@ -161,7 +161,7 @@ ALSO_KNOWN = {"SeaRender": [("	if nearest > REST.Asleep then\n", '	if nearest > 
 def build_update(folder):
     """The update for a file that has the sea already: each old script is known by its checksum."""
     mods = ["local MODULES = {"]
-    earlier = json.loads(read(HERE, "earlier.json"))  # checksums of this update's own earlier versions (c78dd739, 56b030f9, c335face, b9ad03e7, fff26e73): they are simply replaced
+    earlier = json.loads(read(HERE, "earlier.json"))  # checksums of this update's own earlier versions (c78dd739, 56b030f9, c335face, b9ad03e7, fff26e73; for SeaRender also b9ad03e7 with the mines' wording of the Unseen line): they are simply replaced
     for place, name, cls, path in MODULES:
         if name == "SeaSwim":  # belongs to the diving thread there
             continue

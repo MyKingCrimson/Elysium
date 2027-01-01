@@ -7496,7 +7496,7 @@ end
 
 return SeaVault
 ]=] },
-{ place = "StarterPlayerScripts", name = "SeaRender", class = "ModuleScript", old = { 367411194, 105688738 }, ours = { 946589122, 150213969, 310337274, 539445571, 177494243 }, source = [=[
+{ place = "StarterPlayerScripts", name = "SeaRender", class = "ModuleScript", old = { 367411194, 105688738 }, ours = { 946589122, 150213969, 310337274, 539445571, 177494243, 797238375 }, source = [=[
 --!strict
 --!optimize 2
 --!native
