@@ -1,8 +1,8 @@
 --!native
 --!optimize 2
 -- GrassWoodFloor: what grows on the floor of each of the five woods, every wood its own.
--- ModuleScript for ReplicatedStorage. Owner: grass thread. NOT in the game yet: used by the drawings (tools/grass/wood_floor.py).
--- It knows the woods' recipes but not the world: the caller answers where the ground, the paths and the standing things are.
+-- ModuleScript for ReplicatedStorage, client only. Owner: grass thread. NOT in the game yet; the drawings use the same rules
+-- (tools/grass/wood_floor.py). GrassGround adds Floor.tile to its own plants once the shapes in Floor.NEW are there.
 --
 --   Floor.WOODS[name]                       the recipe, layer by layer, large plants first
 --   Floor.plants(name, cx, cz, ask) -> list everything on a 16-stud tile, always the same for the same tile:
@@ -11,7 +11,14 @@
 --       ask.path(x, z) -> studs from the nearest path's edge
 --       ask.near(x, z, group, reach) -> d, turn   studs to the edge of the nearest Trunk, Stone, Wall, Stump, Yard, Bed, and how it
 --                                       is turned (leaves lie along a wall); nil beyond reach. Edge = the rim of a yard
+--       ask.inside(x, z) -> 0..1            how deep in the wood, near its rim less grows (may be left out)
 --       ask.things(cx, cz, group) -> list   the things of a group whose middle lies on this tile: { x, z, size }
+--   Floor.start(groundAt), Floor.stop()     groundAt(x, z, fromY) -> position or nil: where the meadow could grow
+--   Floor.tile(cx, cz, topY, rest) -> list  Floor.plants on the real world, remembered; nil outside the five woods
+--   Floor.woodAt(x, z) -> name or nil       which wood a spot belongs to
+--   Floor.meadow(x, z) -> { Density, Height, Color, Mix } or nil   what the wood does to the meadow's own grass
+--   Floor.forget(x0, z0, x1, z1)            something arrived over this box: work it out again when asked
+--   The grass layers (Grass = true) are for drawings: in the game the meadow's own blades follow Floor.meadow instead.
 --   Kinds named Game_ are the woods' own models (MossPad, Drift, Litter, Bell, Caps); in the game those already stand there,
 --   Floor.plants leaves them out unless ask.extra is true.
 
@@ -30,12 +37,12 @@ local WHITE = { rgb(228, 228, 228), rgb(255, 255, 255) }
 -- Room = no other roomy plant nearer than this, Clear = studs kept from trunks and stones, Color = { one, other }.
 local function grass(t)
 	return { Kinds = { "Tuft1", "Tuft2" }, Cell = t.Cell or 1.6, Base = t.Base, Patch = t.Patch or 0.6, Scale = t.Scale or 15, Seed = t.Seed or 3, Path = t.Path or 1.2,
-		By = t.By, W = { 1.9, 2.7 }, H = t.H or { 0.5, 1.1 }, Color = t.Color, Clear = 0.3, Verge = t.Verge, Under = true }
+		By = t.By, W = { 1.9, 2.7 }, H = t.H or { 0.5, 1.1 }, Color = t.Color, Clear = 0.3, Verge = t.Verge, Under = true, Grass = true }
 end
 -- the last studs to a path: pressed and short, so that grass never stops in a line
 local function pressed(color, base)
 	return { Kinds = { "Trodden1", "Trodden2" }, Cell = 1.9, Base = base or 0.05, Patch = 0.5, Scale = 7, Seed = 9, Path = 0.3, Verge = { 7, 0.55 },
-		W = { 2.2, 3.4 }, H = { 0.3, 0.5 }, Color = color, Clear = 0.3, Under = true }
+		W = { 2.2, 3.4 }, H = { 0.3, 0.5 }, Color = color, Clear = 0.3, Under = true, Grass = true }
 end
 
 local GREEN = { rgb(88, 112, 66), rgb(120, 136, 78) }
@@ -86,7 +93,16 @@ Floor.WOODS = {
 }
 
 -- the newest kinds have a lighter form for further off, like the meadow's weeds
-Floor.NEW = { "LaceFern", "LaceFernFar", "PaleCaps", "Bilberry", "BilberryFar", "Ivy", "Shoots" }
+Floor.NEW = { "LaceFern", "LaceFernFar", "PaleCaps", "Bilberry", "BilberryFar", "Ivy", "IvyFar", "Shoots", "ShootsFar" }
+
+-- What each wood does to the meadow's own blades: how many stand, how high, and the colour they lean to.
+local MEADOW = {
+	Elven = { Density = 1, Height = 0.72, Color = Color3.fromRGB(92, 118, 72), Mix = 0.45 },
+	Hollow = { Density = 0.14, Height = 0.7, Color = Color3.fromRGB(128, 116, 76), Mix = 0.7 },
+	Golden = { Density = 1, Height = 0.8, Color = Color3.fromRGB(140, 130, 70), Mix = 0.6 },
+	Working = { Density = 0.7, Height = 0.75, Color = Color3.fromRGB(104, 108, 62), Mix = 0.45 },
+	Vine = { Density = 0.85, Height = 1.05, Color = Color3.fromRGB(150, 128, 76), Mix = 0.6 },
+}
 
 local CLEAR = { "Trunk", "Stone", "Wall", "Stump", "Built" }
 
@@ -107,6 +123,7 @@ local function add(list, L, ask, x, z, kind, b, c, turn, size, size2)
 end
 
 local function scatter(list, taken, index, L, cx, cz, ask)
+	local rest = ask.rest
 	local rng = Random.new(cx * 73856093 + cz * 19349663 + index * 83492791 + 17)
 	local n = math.max(1, math.round(TILE / L.Cell))
 	local cell = TILE / n
@@ -114,9 +131,11 @@ local function scatter(list, taken, index, L, cx, cz, ask)
 		for j = 0, n - 1 do
 			local x, z = (cx * n + i + rng:NextNumber()) * cell, (cz * n + j + rng:NextNumber()) * cell
 			local a, b, c, d = rng:NextNumber(), rng:NextNumber(), rng:NextNumber(), rng:NextNumber()
+			if rest then rest() end
 			local path = ask.path(x, z) + 1.1 * noise(x / 4.3, z / 4.3, 15.2)
 			if path < L.Path then continue end
 			local v, along = L.Base + L.Patch * fbm(x / L.Scale, z / L.Scale, L.Seed), nil
+			if ask.inside then v -= 0.8 * (1 - ask.inside(x, z)) end
 			if L.Verge then v += L.Verge[2] * math.max(0, 1 - path / L.Verge[1]) end
 			if L.By then
 				for group, rule in L.By do
@@ -154,9 +173,21 @@ local function scatter(list, taken, index, L, cx, cz, ask)
 	end
 end
 
+local function gather(ask, cx, cz, n, group)
+	local found = {}
+	for i = -n, n do
+		for j = -n, n do
+			for _, s in ask.things(cx + i, cz + j, group) do table.insert(found, s) end
+		end
+	end
+	return found
+end
+
 -- a ring, a bed or a single plant at something that stands there
 local function around(list, taken, index, L, cx, cz, ask)
-	for _, s in ask.things(cx, cz, L.Around) do
+	local reach = math.max(math.abs(L.At[1]), math.abs(L.At[2])) + L.Radius
+	local n = if L.Radius > 0 then math.ceil(reach / TILE) else 0
+	for _, s in gather(ask, cx, cz, n, L.Around) do
 		local rng = Random.new(math.floor(s.x) * 73856093 + math.floor(s.z) * 19349663 + index)
 		if rng:NextNumber() > (L.Chance or 1) then continue end
 		for i = 1, L.Count do
@@ -165,6 +196,8 @@ local function around(list, taken, index, L, cx, cz, ask)
 			local r = L.Radius * (if L.Fill then math.sqrt(a) else 0.93 + 0.14 * c)
 			local x, z = s.x + L.At[1] + math.cos(turn) * r, s.z + L.At[2] + math.sin(turn) * r
 			local w = L.W[1] + (L.W[2] - L.W[1]) * b
+			if n > 0 and (x // TILE ~= cx or z // TILE ~= cz) then continue end -- its neighbour grows that one
+			if not L.Fill and n > 0 and ask.path(x, z) < 0.5 then continue end
 			if L.Sized then w *= s.size * 1.25 end -- the shoots stand just outside the stump, whatever its width
 			add(list, L, ask, x, z, L.Ring, b, c, turn * 7 % 6.283, w, L.H[1] + (L.H[2] - L.H[1]) * c)
 		end
@@ -185,9 +218,181 @@ function Floor.plants(name, cx, cz, ask)
 	for index, L in Floor.WOODS[name] do
 		if L.Ring then
 			around(list, taken, index, L, cx, cz, ask)
-		elseif ask.extra or string.sub(L.Kinds[1], 1, 5) ~= "Game_" then
+		elseif ask.extra or not L.Grass and string.sub(L.Kinds[1], 1, 5) ~= "Game_" then
 			scatter(list, taken, index, L, cx, cz, ask)
 		end
+	end
+	return list
+end
+
+---------------------------------------------------------------------------
+-- The real world
+---------------------------------------------------------------------------
+local LOOK = 14 -- studs around a tile in which paths and standing things count
+local ABOVE = 40 -- a tile's ground is looked for from this far above its middle
+local GROUPS = { -- by the names the woods' own parts carry
+	{ "Stone", "^MossRock" }, { "Stone", "^Warm%d" }, { "Stone", "^WhiteStone" }, { "Stone", "^Boulder" }, { "Stone", "^BankStone" },
+	{ "Wall", "^MossWall" }, { "Stump", "^Stump%d" }, { "Bed", "^SleepDeer" },
+	{ "Built", "Hut" }, { "Built", "^SummerHouse" }, { "Built", "^LogStack" }, { "Built", "^Woodpile" }, { "Built", "^CharcoalStack" }, { "Built", "^Bench" },
+	{ "Built", "^Hives" }, { "Built", "^Wagon" }, { "Built", "^FallenLog" }, { "Built", "^Press" }, { "Built", "^Burnt%d" },
+}
+local groupOf = {} -- [name] = group or false
+local function group(name)
+	local g = groupOf[name]
+	if g == nil then
+		g = if name == "Trunk" then "Trunk" else false
+		for _, q in GROUPS do
+			if g then break end
+			if string.find(name, q[2]) then g = q[1] end
+		end
+		groupOf[name] = g
+	end
+	return g
+end
+
+local cells, places = nil, nil -- [key] = name of the wood
+local function key(cx, cz) return cx * 131072 + cz end
+local function read()
+	cells = {}
+	local m = game:GetService("ReplicatedStorage"):FindFirstChild("GrassWoodPlaces")
+	places = if m then require(m) else nil
+	for name, text in if places then places.Cells else {} do
+		for _, row in string.split(text, ";") do
+			local x, runs = string.match(row, "^(%-?%d+):(.+)$")
+			for _, run in string.split(runs, ",") do
+				local z, n = string.match(run, "^(%-?%d+)%+?(%d*)$")
+				for i = 0, tonumber(n) or 0 do cells[key(tonumber(x), tonumber(z) + i)] = name end
+			end
+		end
+	end
+end
+function Floor.woodAt(x, z)
+	if not cells then read() end
+	return places and cells[key(x // places.Cell, z // places.Cell)]
+end
+
+local groundAt, isWay = nil, nil
+function Floor.start(ground, way) groundAt, isWay = ground, way end
+function Floor.meadow(x, z)
+	local name = Floor.woodAt(x, z)
+	return name and MEADOW[name]
+end
+
+local lists, building, count = {}, {}, 0
+function Floor.stop() groundAt, lists, building, count = nil, {}, {}, 0 end
+function Floor.forget(x0, z0, x1, z1)
+	if next(lists) == nil and next(building) == nil then return end
+	local a, b, c, d = (x0 - LOOK) // TILE, (x1 + LOOK) // TILE, (z0 - LOOK) // TILE, (z1 + LOOK) // TILE
+	if (b - a) * (d - c) > 900 then
+		lists, building, count = {}, {}, 0
+		return
+	end
+	for cx = a, b do
+		for cz = c, d do
+			local k = key(cx, cz)
+			if lists[k] then lists[k] = nil count -= 1 end
+			building[k] = nil
+		end
+	end
+end
+
+-- studs from a spot to the edge of a turned box, seen from above
+local function off(q, x, z)
+	local dx, dz = x - q.x, z - q.z
+	local u, v = math.abs(dx * q.c + dz * q.s) - q.a, math.abs(dz * q.c - dx * q.s) - q.b
+	if u < 0 and v < 0 then return 0 end
+	u, v = math.max(u, 0), math.max(v, 0)
+	return math.sqrt(u * u + v * v)
+end
+
+local function world(cx, cz, topY, rest)
+	local middle = groundAt((cx + 0.5) * TILE, (cz + 0.5) * TILE, topY) or groundAt((cx + 0.2) * TILE, (cz + 0.3) * TILE, topY) or groundAt((cx + 0.8) * TILE, (cz + 0.7) * TILE, topY)
+	if not middle then return nil end
+	local size = TILE + 2 * LOOK
+	local ways, things = {}, {}
+	for _, p in workspace:GetPartBoundsInBox(CFrame.new((cx + 0.5) * TILE, middle.Y, (cz + 0.5) * TILE), Vector3.new(size, 36, size)) do
+		local g = group(p.Name)
+		local way = not g and isWay and isWay(p.Name)
+		if not (g or way) then continue end
+		local cf, sz = p.CFrame, p.Size
+		local r, l = cf.RightVector, cf.LookVector
+		-- the side that lies flattest gives the turn
+		local flat = math.sqrt(r.X * r.X + r.Z * r.Z)
+		local c, s = 1, 0
+		if flat > 0.3 then c, s = r.X / flat, r.Z / flat else local f = math.max(math.sqrt(l.X * l.X + l.Z * l.Z), 1e-3) c, s = -l.Z / f, l.X / f end
+		local q = { x = cf.X, z = cf.Z, a = sz.X / 2, b = sz.Z / 2, c = c, s = s, turn = math.atan2(-s, c), size = math.min(sz.X, sz.Z) / 2 }
+		if g == "Trunk" then
+			q.a = math.clamp(sz.Y * 0.022, 0.5, 3) -- its block holds the limbs too
+			q.b = q.a
+		elseif g == "Stump" then
+			q.a, q.b = q.a * 0.66, q.b * 0.66
+			q.size = math.min(q.a, q.b)
+		end
+		if way then table.insert(ways, q) else
+			things[g] = things[g] or {}
+			table.insert(things[g], q)
+		end
+	end
+	local ask = { rest = rest }
+	function ask.ground(x, z)
+		local pos = groundAt(x, z, middle.Y + ABOVE)
+		return pos and pos.Y
+	end
+	local function toYard(x, z)
+		local best = 99
+		for _, q in places.Yards do best = math.min(best, math.max(0, math.sqrt((x - q.x) ^ 2 + (z - q.z) ^ 2) - q.r)) end
+		return best
+	end
+	function ask.path(x, z)
+		local best = toYard(x, z)
+		for _, q in ways do best = math.min(best, off(q, x, z)) end
+		return best
+	end
+	local name = Floor.woodAt((cx + 0.5) * TILE, (cz + 0.5) * TILE)
+	function ask.inside(x, z)
+		local n = 0
+		for i = -1, 1, 2 do
+			if Floor.woodAt(x + i * 24, z) == name then n += 0.25 end
+			if Floor.woodAt(x, z + i * 24) == name then n += 0.25 end
+		end
+		return n
+	end
+	function ask.near(x, z, g, reach)
+		if g == "Edge" then
+			local d = ask.path(x, z)
+			return if d < reach then d else nil
+		end
+		local best, turn = nil, nil
+		for _, q in things[g] or {} do
+			local d = off(q, x, z)
+			if d < reach and (not best or d < best) then best, turn = d, q.turn end
+		end
+		return best, turn
+	end
+	function ask.things(tx, tz, g)
+		local found = {}
+		for _, q in if g == "Ring" then places.Rings else things[g] or {} do
+			if q.x // TILE == tx and q.z // TILE == tz then table.insert(found, q) end
+		end
+		return found
+	end
+	return ask
+end
+
+function Floor.tile(cx, cz, topY, rest)
+	local name = groundAt and Floor.woodAt((cx + 0.5) * TILE, (cz + 0.5) * TILE)
+	if not name then return nil end
+	local k = key(cx, cz)
+	if lists[k] then return lists[k] end
+	local ask = world(cx, cz, topY, rest)
+	if not ask then return nil end -- not there yet: asked again when it arrives
+	building[k] = true
+	local list = Floor.plants(name, cx, cz, ask)
+	if building[k] then
+		building[k] = nil
+		if count >= 900 then lists, count = {}, 0 end
+		count += 1
+		lists[k] = list
 	end
 	return list
 end

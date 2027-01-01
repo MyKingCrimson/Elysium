@@ -29,6 +29,7 @@ def rows(luau, wood, g, things, added):
     if wood == "Working": T.append(("Yard", -2612, -1556, 20, 20, 0))
     T = [t for t in T if math.hypot(t[1] - eye[0], t[2] - eye[1]) < 190]
     lua = '''local Random={new=function(seed) local s=seed%2147483647 if s<=0 then s+=2147483646 end return {NextNumber=function() s=s*48271%2147483647 return s/2147483647 end} end}
+local Color3={fromRGB=function() end}
 local Floor=(function()
 ''' + open(os.path.join(HERE, "../../src/shared/GrassWoodFloor.lua")).read() + f'''
 end)()
@@ -66,7 +67,7 @@ def thin(rows, g):
         k, x, y, z, w, h = q[:6]; dx, dz = x - ex, z - ez; f, s, d = dx * fx + dz * fz, abs(dz * fx - dx * fz), math.hypot(dx, dz)
         if f < -3 or s > max(f, 0) * 1.1 + 12 or d > REACH["all"] or d < 3.4: continue
         if k in ("PaleCaps", "Game_Caps", "Trodden1", "Trodden2") and d > REACH["small"]: continue
-        if k in ("LaceFern", "Bilberry") and d > 48: q[0] += "Far"
+        if k in ("LaceFern", "Bilberry", "Ivy", "Shoots") and d > 48: q[0] += "Far"
         if k in ("Bramble", "Nettle", "Dock") and d > 60: q[0] += "Far"
         if k.startswith("Tuft") and d < 34: q[0] = "Clump%d" % (1 + int(q[6] * 10) % 3)
         if s < 3 + f * .1 and 0 < f < L * .9 and h > 1.8: q[5] = 1.8

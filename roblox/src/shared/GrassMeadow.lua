@@ -43,7 +43,10 @@ Meadow.CFG = CFG
 -- the plants of GrassGround; FLAT = they lie on the water, wind and feet do not move them
 local USED = { Trodden1 = true, Trodden2 = true, Joint = true, Wallweed = true, Reed = true,
 	ReedFar = true, Cattail = true, Sedge = true, Lily = true }
-Meadow.FLAT = { Lily = true }
+Meadow.FLAT = { Lily = true, Ivy = true, IvyFar = true, PaleCaps = true }
+-- the plants of GrassWoodFloor: everything else works without them
+local FLOOR = { LaceFern = true, LaceFernFar = true, PaleCaps = true, Bilberry = true, BilberryFar = true, Ivy = true,
+	IvyFar = true, Shoots = true, ShootsFar = true }
 
 -- Colours per grass set of GrassBiomes: deep, fresh, dry, seed heads, shade. tall = height factor, stands = how many
 -- patches of tall seed grass, weeds = how many weeds.
@@ -498,6 +501,14 @@ function Meadow.spot(x, y, z, groundKind)
 		if way < 0.6 then weeds, stands = 0, 0 end
 	end
 	if bare > 0.4 then weeds, stands = weeds * 0.35, 0 end
+	local wood = shade > 0.15 and Meadow.Floor and Meadow.Floor.meadow(x, z)
+	if wood then -- one of the five woods: its own floor
+		local k = ss(0.15, 0.5, shade)
+		spot.density *= 1 + (wood.Density - 1) * k
+		spot.height *= 1 + (wood.Height - 1) * k
+		spot.color = spot.color:Lerp(wood.Color, wood.Mix * k)
+		weeds *= 1 - k -- its ferns, nettles and brambles come from GrassWoodFloor
+	end
 	spot.stands, spot.weeds = stands, weeds
 	return spot
 end
@@ -612,7 +623,7 @@ function Meadow.complete(folder)
 	if not folder then return false end
 	for name in MESH do
 		local part = folder:FindFirstChild(name)
-		if not (part and part:IsA("MeshPart")) and string.sub(name, -6) ~= "Single" and not USED[name] then return false end
+		if not (part and part:IsA("MeshPart")) and string.sub(name, -6) ~= "Single" and not USED[name] and not FLOOR[name] then return false end
 	end
 	return true
 end
@@ -623,8 +634,24 @@ function Meadow.hasUse(folder)
 	end
 	return true
 end
+function Meadow.hasFloor(folder)
+	for name in FLOOR do
+		if not MESH[name] or not folder:FindFirstChild(name) then return false end
+	end
+	return true
+end
+-- A plant that lies low follows the slope it stands on.
+function Meadow.leaning(cf, p)
+	local rise = math.sqrt((p.sx or 0) ^ 2 + (p.sz or 0) ^ 2)
+	if rise < 0.02 then return cf end
+	return cf * CFrame.fromAxisAngle(Vector3.new(-p.sz / rise, 0, p.sx / rise), math.atan(rise))
+end
 -- The colour of one of GrassGround's plants: its own, or that of the grass there.
 function Meadow.useColor(p)
+	if p.r then
+		local k = if look then LOOK.Weeds else 1
+		return Color3.new(math.min(1, p.r * k), math.min(1, p.g * k), math.min(1, p.b * k))
+	end
 	if p.own then
 		local v = math.min(1, p.tone * (if look then LOOK.Weeds else 1))
 		return Color3.new(v, v, v)

@@ -126,6 +126,12 @@ do
 		local ok, mod = pcall(require, m)
 		if ok then Cover.Ground = mod else warn("[GrassSystem] GrassGround failed to load:", mod) end
 	end
+	-- the floors of the five woods come with it, once their shapes are installed
+	m = Cover.Ground and ReplicatedStorage:FindFirstChild("GrassWoodFloor")
+	if m then
+		local ok, mod = pcall(require, m)
+		if ok then Cover.Floor = mod else warn("[GrassSystem] GrassWoodFloor failed to load:", mod) end
+	end
 end
 
 local Grass = {}
@@ -435,6 +441,10 @@ function Cover.loadMeadow()
 	if not ok then return false end
 	Cover.Use = if used then Cover.Ground else nil
 	Cover.Rings.Use = Cover.Use
+	local floor = if Cover.Use and Cover.Floor and Cover.Look.hasFloor(source) then Cover.Floor else nil
+	if Cover.Ground then Cover.Ground.Floor = floor end
+	Cover.Look.Floor = floor
+	if floor then floor.start(Cover.groundAt, Cover.Ground.isWay) end
 	Cover.meshOf, Cover.variantOf = {}, {}
 	for name, mesh in Cover.Look.mesh do
 		local part = source:FindFirstChild(name)
@@ -890,6 +900,8 @@ local function groundAt(x, z, topY, depth)
 	return hit.Position, true, color
 end
 
+Cover.groundAt = groundAt
+
 -- Places a chunk's blades once. Returns nil to try again later when nothing
 -- under it has loaded yet (streaming).
 -- Colours that pass through the world tone, worked out once (not per blade).
@@ -1132,7 +1144,7 @@ function Cover.growMeadow(data, upTo, topY)
 			data.plants = nil
 			local used = Cover.Use and Cover.Use.tile(data.cx, data.cz, function()
 				if os.clock() > growStopAt and coroutine.isyieldable() then coroutine.yield() end
-			end)
+			end, topY)
 			if used then
 				data.anyGround = true
 				for _, p in used do
@@ -1140,6 +1152,7 @@ function Cover.growMeadow(data, upTo, topY)
 					add(Vector3.new(p.x, if low then p.y + 0.1 else p.y, p.z), p.turn, p.w, p.h, Look.useColor(p), p.kind,
 						if MESH[p.kind .. "Far"] then p.kind .. "Far" else p.kind, p.tone * 40 % 6.283, nil)
 					data[data.n].still = low
+					if p.sx then data[data.n].yaw = Look.leaning(CFrame.new(), p) * data[data.n].yaw end
 				end
 			end
 		end

@@ -5,7 +5,8 @@ import os, re, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); OLD, OUT, LUAU = sys.argv[1:4]
 src = open(HERE + "/build_playtest_2d.py").read(); ns = {"difflib": __import__("difflib")}
 exec(src[src.index("def quote"):src.index("one, two =")], ns); quote, swaps = ns["quote"], ns["swaps"]
-new = {n: open(f"{HERE}/../../src/shared/{n}.lua").read() for n in ("GrassGround", "GrassSystem", "GrassMeadowMeshes", "GrassBiomes")}
+REV = "59577f8ed94e"  # the grass as this installer was handed over; the floors of the five woods came after it and have their own
+new = {n: subprocess.run(["git", "-C", HERE, "show", f"{REV}:roblox/src/shared/{n}.lua"], capture_output=True, text=True, check=True).stdout for n in ("GrassGround", "GrassSystem", "GrassMeadowMeshes", "GrassBiomes")}
 old = {n: open(f"{OLD}/{n}.lua").read() for n in ("GrassSystem", "GrassMeadowMeshes", "GrassBiomes")}
 SHAPES = re.findall(r"^\t(\w+) = ", new["GrassMeadowMeshes"], re.M)
 CHANGED = [n for n in SHAPES if re.search(rf"^\t{n} = .*$", new["GrassMeadowMeshes"], re.M).group() not in old["GrassMeadowMeshes"]]

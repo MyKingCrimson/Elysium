@@ -4,6 +4,8 @@
     python3 roblox/tools/grass/export_meadow.py      (needs bpy)
       roblox/assets/grass_meadow.fbx          one MeshPart per mesh, named MW_<name>, in studs
       roblox/src/shared/GrassMeadowMeshes.lua  size and root offset of each mesh, read by GrassMeadow
+    python3 roblox/tools/grass/export_meadow.py LaceFern LaceFernFar PaleCaps ... (all of make_wood_floor_meshes.NEW, in that order):
+      roblox/assets/grass_wood_floor.fbx      the floors of the five woods
     python3 roblox/tools/grass/export_meadow.py Reed Sedge ...   only these, for a place that has the others already:
       roblox/assets/grass_ground_in_use.fbx   (the sizes must be those already written in GrassMeadowMeshes.lua)
 
@@ -16,6 +18,7 @@ import os
 import sys
 
 import make_meadow_meshes as meadow
+import make_wood_floor_meshes as floors
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FBX = os.path.join(HERE, "..", "..", "assets", "grass_meadow.fbx")
@@ -33,7 +36,7 @@ def single(mesh):
 def main():
     import bpy
     import numpy as np
-    meshes = meadow.build()
+    meshes = {**meadow.build(), **{k: m for k, m in floors.build().items() if k in floors.NEW}}
     meshes["Clump1Single"], meshes["Sward1Single"] = single(meshes["Clump1"]), single(meshes["Sward1"])
     bpy.ops.wm.read_factory_settings(use_empty=True)
     lines, only = [], sys.argv[1:]
@@ -57,7 +60,7 @@ def main():
         ob.select_set(True)
         lines.append("\t%s = { W = %.3f, H = %.3f, Size = Vector3.new(%.4f, %.4f, %.4f), Off = Vector3.new(%.4f, %.4f, %.4f), Tris = %d },"
                      % (name, w, h, *size, *off, m["tris"]))
-    fbx = os.path.join(os.path.dirname(FBX), "grass_ground_in_use.fbx") if only else FBX
+    fbx = os.path.join(os.path.dirname(FBX), "grass_wood_floor.fbx" if only == list(floors.NEW) else "grass_ground_in_use.fbx") if only else FBX
     if only:
         known = open(LUA).read()
         assert all(x in known for x in lines), "these shapes are not the ones in GrassMeadowMeshes.lua"

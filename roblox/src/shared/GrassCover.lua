@@ -306,6 +306,8 @@ function Cover.start()
 	if started then return end
 	started = true
 	if not RunService:IsServer() then return end -- there GrassSystem feeds the same GrassMeadow
+	local floor, parts = ReplicatedStorage:FindFirstChild("GrassWoodFloor"), ReplicatedStorage:FindFirstChild("GrassMeadowParts")
+	if floor and parts and Meadow.hasFloor and Meadow.hasFloor(parts) then Meadow.Floor = require(floor) end -- the grass of the five woods
 	Biomes.start()
 	local map = workspace:FindFirstChild("ElysiumMap")
 	local queue = { map }

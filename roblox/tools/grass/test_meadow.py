@@ -12,8 +12,8 @@ import time
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SHARED = ROOT / "src/shared"
-PARTS = ["woods", "stream", "close", "light", "fire", "kinds", "kinds2", "cut", "ground", "horse", "crowd", "travel", "levels", "use", "cover", "old"]  # run side by side
-NAMES = ["GrassGround", "GrassBiomes", "GrassMeadowMeshes", "GrassMeadow", "WorldTouch", "GrassRings", "GrassTouch", "GrassCarpet", "GrassSystem", "GrassCover", "GrassTrail"]
+PARTS = ["woods", "stream", "close", "light", "fire", "kinds", "kinds2", "cut", "ground", "horse", "crowd", "travel", "levels", "use", "cover", "floor", "old"]  # run side by side
+NAMES = ["GrassGround", "GrassWoodFloor", "GrassBiomes", "GrassMeadowMeshes", "GrassMeadow", "WorldTouch", "GrassRings", "GrassTouch", "GrassCarpet", "GrassSystem", "GrassCover", "GrassTrail"]
 
 STUBS = r"""
 local clock = 100
@@ -254,6 +254,9 @@ end
 local MESH = require(ReplicatedStorage.GrassMeadowMeshes)
 local parts = inst("Folder", "GrassMeadowParts", ReplicatedStorage)
 for name in MESH do inst("MeshPart", name, parts) end
+-- a wood of our own far off; the real map's woods lie where the other tests ride
+inst("ModuleScript", "GrassWoodPlaces", ReplicatedStorage)
+loaders.GrassWoodPlaces = function() return { Cell = 64, Cells = { Elven = "80:-3+5;81:-3+5;82:-3+5;83:-3+5", Hollow = "90:-3+5;91:-3+5;92:-3+5;93:-3+5" }, Rings = { { x = 5270, z = 0 } }, Yards = {} } end
 local heads = inst("Folder", "GrassSprigs", ReplicatedStorage)
 for _, n in { "Grass1", "Tall1", "Clover1", "Carpet1", "Carpet2", "CarpetFar1", "CarpetFar2", "FlowerDaisy", "FlowerCup", "FlowerPink", "FlowerCorn", "FlowerSpike" } do inst("MeshPart", n, heads) end
 
@@ -1014,6 +1017,78 @@ if PART == "use" then
 	for _, p in all do tagGone.GroundUse(p) end
 	check(Use.tile(5, 5) ~= nil or true, "pieces may leave")
 	override, walls = nil, nil
+end
+if PART == "floor" then
+	local Floor, Use = require(ReplicatedStorage.GrassWoodFloor), require(ReplicatedStorage.GrassGround)
+	check(Use.Floor == Floor and Look.Floor == Floor, "the floors are on once their shapes are there")
+	check(Floor.woodAt(5130, 0) == "Elven" and Floor.woodAt(5800, 0) == "Hollow" and not Floor.woodAt(0, 0) and not Floor.woodAt(5130, 300), "each spot knows its wood")
+	local trunk, path, stone = inst("Part", "Trunk", map), inst("Part", "Walk", map), inst("Part", "MossRock2", map)
+	trunk._.Size, trunk._.CFrame = v3(30, 80, 30), CFrame.new(5250, 40, 20)
+	path._.Size, path._.CFrame = v3(400, 2, 6), CFrame.new(5250, 0, -20)
+	stone._.Size, stone._.CFrame = v3(10, 4, 10), CFrame.new(5810, 0, 20)
+	lying = { trunk, path, stone }
+	local function all(x0, x1, z0, z1)
+		local n, list = {}, {}
+		for cx = x0 // 16, x1 // 16 do for cz = z0 // 16, z1 // 16 do
+			for _, p in Floor.tile(cx, cz, 300, function() end) or {} do
+				n[p.kind] = (n[p.kind] or 0) + 1
+				table.insert(list, p)
+				check(MESH[p.kind] ~= nil, "a shape the game has: " .. p.kind)
+				check(p.x // 16 == cx and p.z // 16 == cz or p.kind == "Shoots", "it stands on its own tile")
+				check(p.r <= 1 and p.g <= 1 and p.b <= 1 and p.w > 0.3 and p.h > 0.1 and p.w < 9, "a sane size and colour")
+			end
+		end end
+		return n, list
+	end
+	local elven, list = all(5130, 5370, -180, 180)
+	print("Elven", elven.LaceFern, "ferns", elven.PaleCaps, "mushrooms")
+	check((elven.LaceFern or 0) > 300 and (elven.PaleCaps or 0) > 15 and not elven.Bilberry and not elven.Ivy, "the Elven Wood has its own floor")
+	local onPath, inTrunk, ring = 0, 0, 0
+	for _, p in list do
+		if math.abs(p.z + 20) < 3.4 then onPath += 1 end
+		if (p.x - 5250) ^ 2 + (p.z - 20) ^ 2 < 1.7 ^ 2 then inTrunk += 1 end
+		local d = math.sqrt((p.x - 5257.5) ^ 2 + (p.z - 9.5) ^ 2)
+		if d < 3.5 and p.kind == "LaceFern" then inTrunk += 1 end
+		if p.kind == "PaleCaps" and d > 3.7 and d < 4.7 then ring += 1 end
+	end
+	check(onPath == 0 and inTrunk == 0, `the path, the trunk and the ring stay free: {onPath}, {inTrunk}`)
+	check(ring >= 19 and ring <= 24, "one whole ring of mushrooms, over the tiles' borders: " .. ring)
+	local hollow, far = all(5770, 6010, -180, 180)
+	local near = 0
+	for _, p in far do if p.kind == "Bilberry" and math.abs(p.x - 5810) < 24 and math.abs(p.z - 20) < 24 then near += 1 end end
+	print("Hollow", hollow.Bilberry, "bilberries,", near, "of them at the stone")
+	check(not hollow.LaceFern and near >= 4 and near > (hollow.Bilberry or 0) * 0.5, "the Hollow Wood: bare, bilberry at its stones")
+	-- the same again after it was forgotten, and nothing outside
+	local function sign(l) local s = 0 for i, p in l do s += p.x * i % 97 + p.h end return s end
+	local was = sign(list)
+	Floor.forget(5000, -400, 6100, 400)
+	local _, again = all(5130, 5370, -180, 180)
+	check(sign(again) == was, "the same floor every time")
+	check(Floor.tile(0, 0, 300) == nil, "no floor outside the woods")
+	-- drawn, near and far, each once, and no frame stops for it
+	go(5250, 10)
+	local worst, sum, n = 0, 0, 0
+	timed = true
+	for _ = 1, 900 do local t0 = cost run(1 / 60, 1 / 60) worst, sum, n = math.max(worst, cost - t0), sum + cost - t0, n + 1 end
+	timed = false
+	run(12)
+	local moving, still, twice, where = 0, 0, 0, {}
+	each(200, function(b) local v = b.near if v and b.w then moving += 1 where[math.floor(b.pos.X * 50) .. "/" .. math.floor(b.pos.Z * 50)] = true end end)
+	local tris = 0
+	for _, e in patches() do
+		local name = e.p.name
+		if name == "LaceFern" or name == "LaceFernFar" or name == "PaleCaps" then
+			still += 1 tris += MESH[name].Tris
+			if where[math.floor(e.p.x * 50) .. "/" .. math.floor(e.p.z * 50)] then twice += 1 end
+		end
+	end
+	print(`drawn: {moving} moving parts, {still} ferns and mushrooms further out, {tris} triangles; worst frame {worst} ms, mean {sum / n}`)
+	check(still > 200 and twice == 0, `they stand near and far, none twice: {still}, {twice}`)
+	check(worst < 8, "no frame stops for it: " .. worst)
+	-- low plants follow the slope
+	local cf = Look.leaning(CFrame.new(0, 0, 0), { sx = 0.5, sz = 0 })
+	check((cf * v3(1, 0, 0)).Y > 0.4 and math.abs((cf * v3(0, 0, 1)).Y) < 1e-6, "a low plant lies along the slope")
+	check(#warned == 0, "no warnings: " .. tostring(warned[1]))
 end
 if PART == "cover" then
 ground._.Anchored, road._.Anchored = true, true

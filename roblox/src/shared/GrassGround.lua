@@ -35,7 +35,8 @@
 --       ask.rest()                                 called often: the caller may wait for the next frame here
 --       ask.piece(x, z, true) may skip looking whether something stands there
 --   Ground.start(params), Ground.stop()    follows the tagged pieces; params = RaycastParams that pass grass and people
---   Ground.tile(cx, cz, rest) -> list      Ground.plants on the real world, remembered; nil where no such ground lies
+--   Ground.tile(cx, cz, rest, topY) -> list  Ground.plants on the real world, remembered; nil where no such ground lies
+--   Ground.Floor                           GrassWoodFloor, once GrassSystem has found its shapes: its plants come along in Ground.tile
 --   Ground.meadow(piece, position) -> bool whether the meadow grows at this spot of a Bank
 --   Ground.forget(x0, z0, x1, z1)          something arrived over this box: work it out again when asked
 -- The same tile always gives the same plants.
@@ -322,6 +323,7 @@ local function eachCell(b, fn)
 	end
 end
 function Ground.forget(x0, z0, x1, z1)
+	if Ground.Floor then Ground.Floor.forget(x0, z0, x1, z1) end
 	if next(lists) == nil and next(building) == nil then return end
 	x0, z0, x1, z1 = x0 - CFG.Look, z0 - CFG.Look, x1 + CFG.Look, z1 + CFG.Look -- a wall counts for the tile beside it too
 	if (x1 - x0) * (z1 - z0) > HUGE * 256 then
@@ -478,7 +480,7 @@ local function real(pieces, y0, y1, rest, ways)
 	return ask
 end
 
-function Ground.tile(cx, cz, rest)
+local function usedTile(cx, cz, rest)
 	local k = key(cx, cz)
 	if lists[k] then return lists[k] end
 	local pieces, y0, y1 = {}, math.huge, -math.huge
@@ -511,6 +513,15 @@ function Ground.tile(cx, cz, rest)
 		lists[k] = list
 	end
 	return list
+end
+-- topY: from how high to look for a wood's floor
+function Ground.tile(cx, cz, rest, topY)
+	local used = usedTile(cx, cz, rest)
+	local floor = if Ground.Floor then Ground.Floor.tile(cx, cz, topY, rest) else nil
+	if not (used and floor) then return used or floor end
+	local both = table.clone(used)
+	table.move(floor, 1, #floor, #both + 1, both)
+	return both
 end
 
 return Ground

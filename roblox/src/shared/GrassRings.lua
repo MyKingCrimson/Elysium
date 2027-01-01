@@ -181,7 +181,7 @@ local function placePatch(ring, set, x, z, size, splits, topY)
 end
 
 -- 0..1, always the same for a spot: plants with a high one go first with distance; the small ones all go early.
-local SMALL = { Joint = true, Dandelion = true, Trodden1 = true, Trodden2 = true }
+local SMALL = { Joint = true, Dandelion = true, Trodden1 = true, Trodden2 = true, PaleCaps = true }
 local function rankOf(x, z, kind)
 	local r = math.sin(x * 12.9898 + z * 78.233) * 43758.5453 % 1
 	return if SMALL[kind] then 0.5 + r / 2 else r
@@ -212,7 +212,7 @@ local function placeUsed(set, p)
 	local name = if MESH[p.kind .. "Far"] then p.kind .. "Far" else p.kind
 	local mesh = MESH[name]
 	table.insert(set.patches, {
-		plane = CFrame.new(p.x, if Meadow.FLAT[p.kind] then p.y + 0.08 else p.y, p.z), turn = p.turn,
+		plane = Meadow.leaning(CFrame.new(p.x, if Meadow.FLAT[p.kind] then p.y + 0.08 else p.y, p.z), p), turn = p.turn,
 		x = p.x, y = p.y, z = p.z, size = 2, plant = true, rank = rankOf(p.x, p.z, p.kind), w = p.w, h = p.h, color = Meadow.useColor(p), name = name,
 	})
 end
@@ -239,7 +239,7 @@ local function growSet(ring, tile, set, topY, stopAt)
 				set.job = coroutine.create(function()
 					for _, p in Rings.Use.tile(tile.cx, tile.cz, function()
 						if os.clock() >= set.stopAt then coroutine.yield() end
-					end) or {} do
+					end, topY) or {} do
 						placeUsed(set, p)
 						if os.clock() >= set.stopAt then coroutine.yield() end
 					end

@@ -77,8 +77,8 @@ def palecaps(seed):
 def bilberry(seed):
     """A low cushion: fine twigs, small leaves that turn rust in places, a few dusty blue berries."""
     m, r, far = Weed(seed), random.Random(seed + 1), Weed.lite
-    for k in range(13 if far else 30):
-        u = math.sqrt((k + .5) / (13 if far else 30))
+    for k in range(13 if far else 22):
+        u = math.sqrt((k + .5) / (13 if far else 22))
         a = k * 2.39996
         x, z = math.cos(a) * u * 1.05, math.sin(a) * u * 1.05
         h = (1.0 - .45 * u * u) * r.uniform(.72, 1.1)
@@ -86,9 +86,9 @@ def bilberry(seed):
         if not far:
             m.stem((x * .7, 0, z * .7), top, .035, rgb(96, 84, 56))
         col = rgb(158, 104, 72) if k % 9 == 4 else mix(rgb(98, 130, 78), rgb(134, 156, 88), r.random())
-        for i in range(3 if far else 9):
-            t, w = .40 + .60 * i / (2 if far else 8), a + i * 2.4
-            L, W = (.40, .30) if far else (.19, .11)
+        for i in range(3 if far else 8):
+            t, w = .40 + .60 * i / (2 if far else 7), a + i * 2.4
+            L, W = (.40, .30) if far else (.22, .13)
             p = (x * (.7 + .58 * t), h * t, z * (.7 + .58 * t))
             e = (p[0] + math.cos(w) * L, p[1] + .10, p[2] + math.sin(w) * L)
             mx, mz = p[0] + math.cos(w) * L * .5, p[2] + math.sin(w) * L * .5
@@ -105,21 +105,23 @@ def bilberry(seed):
 def ivy(seed):
     """Runners that creep over the ground and lift their leaves a little, each leaf with three points."""
     m, r = Weed(seed), random.Random(seed + 1)
+    far = Weed.lite
     for k in range(7):
         a, reach, bow = k * TAU / 7 + r.uniform(-.3, .3), r.uniform(1.4, 2.3), r.uniform(-.9, .9)
         c, s = math.cos(a), math.sin(a)
         at = lambda t: (c * reach * t - s * bow * t * t, .07 + .05 * math.sin(t * 9 + k), s * reach * t + c * bow * t * t)
-        for i in range(3):
+        for i in range(0 if far else 3):
             m.stem(at(i / 3), at((i + 1) / 3), .05, rgb(104, 82, 58), .8)
-        for i in range(9):
+        for i in range(0, 9, 2 if far else 1):
             t = .08 + .1 * i
             p, w = at(t), a + (1 if i % 2 else -1) * r.uniform(.7, 1.3)
-            g, L = r.uniform(.16, .42), r.uniform(.30, .44)
+            g, L = r.uniform(.16, .42), r.uniform(.30, .44) * (1.4 if far else 1)
             col = mix(rgb(88, 124, 72), rgb(140, 160, 88), r.random()) if (i + k) % 8 else rgb(176, 84, 76)
             o = (p[0] + math.cos(w) * .12, p[1] + g, p[2] + math.sin(w) * .12)
             pt = lambda v, d, y: (o[0] + math.cos(w + v) * L * d, o[1] + y, o[2] + math.sin(w + v) * L * d)
             heart = (pt(0, .28, .05), UP, dim(col, .72))
             rim = [(pt(v, d, y), UP, dim(col, q)) for v, d, y, q in ((-2.5, .34, 0, .8), (-1.15, .82, -.03, 1), (-.5, .55, .02, .95), (0, 1.12, -.07, 1.08), (.5, .55, .02, .9), (1.15, .82, -.03, .95), (2.5, .34, 0, .8))]
+            if far: rim = [rim[0], rim[1], rim[3], rim[5], rim[6]]
             for u, v in zip(rim, rim[1:]):
                 m.both(heart, u, v)
     return m.done()
@@ -225,15 +227,15 @@ def caps(seed):
     return m.done()
 
 
-NEW = ("LaceFern", "LaceFernFar", "PaleCaps", "Bilberry", "BilberryFar", "Ivy", "Shoots")
+NEW = ("LaceFern", "LaceFernFar", "PaleCaps", "Bilberry", "BilberryFar", "Ivy", "IvyFar", "Shoots", "ShootsFar")
 
 
 def build():
-    out = {}
+    out, Weed.lite = {}, False  # the meadow leaves it on
     for name, make, seed in (("LaceFern", lacefern, 701), ("PaleCaps", palecaps, 711), ("Bilberry", bilberry, 721), ("Ivy", ivy, 731), ("Shoots", shoots, 741)):
         out[name] = make(seed)
     Weed.lite = True
-    out["LaceFernFar"], out["BilberryFar"] = lacefern(701), bilberry(721)
+    out["LaceFernFar"], out["BilberryFar"], out["IvyFar"], out["ShootsFar"] = lacefern(701), bilberry(721), ivy(731), shoots(741)
     Weed.lite = False
     for name, make in (("Game_Drift", drift(OAK, 751)), ("Game_DriftWine", drift(WINE, 752)), ("Game_Litter", litter(OAK, 753)), ("Game_LitterWine", litter(WINE, 754)),
                        ("Game_MossPad", lambda: mosspad(761)), ("Game_Bell", lambda: bell(771)), ("Game_Caps", lambda: caps(781))):
