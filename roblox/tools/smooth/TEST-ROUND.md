@@ -42,7 +42,9 @@ Paste `test-round.lua` into the client. `T` is `_G.T`; `T.admin(...)` is the F2 
 | 20 | Campfires | 1, 5 and 15 in view, highest and lowest level | 55 fps | new |
 | 21 | Kobolds at home | stand among the eight in the Coal Cave, 12 s | 55 fps | new |
 | 22 | Where the River of Wine meets the sea | (-9672, 86): bank, colours, swim and sail from one into the other | no step in the water, the bank is no wall | new |
-| 23 | End | `T.errors()` | "clean" | clean |
+| 23 | On foot into the underground sea | Coal Cave to the beach, then back up | the water and its own light are there on arrival, daylight again above | new |
+| 24 | Amethyst's hall | mine_fps_probe.lua (PR 78) at (-5428, 205, 4901), 90 s | 55 fps | 42 |
+| 25 | End | `T.errors()` | "clean" | clean |
 
 ## Two players (after the single round)
 
