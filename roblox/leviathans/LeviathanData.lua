@@ -102,7 +102,7 @@ Data.Kinds = {
 		attacks = {
 			{ id = "sickles", kind = "ram", near = 0, far = 1500, windup = 3.0, rest = 8, reach = 170, amount = 310, push = 24, group = "sickle", splash = true, tell = "The sickles open, turned towards the last sound." },
 			{ id = "breach", kind = "wave", near = 0, far = 1200, windup = 3.6, rest = 9, reach = 420, amount = 210, push = 26, wave = { kind = "ring", radius = 150, height = 24, speed = 80 }, tell = "The ice lifts." },
-			{ id = "feelers", kind = "grip", near = 0, far = 900, windup = 2.6, rest = 7, reach = 190, amount = 140, hold = 0.45, group = "feeler", tell = "Pale feelers come up on both sides of the hull." },
+			{ id = "feelers", kind = "grip", near = 0, far = 900, windup = 4.2, rest = 7, reach = 190, amount = 140, push = 14, hold = 0.45, group = "feeler", tell = "Pale feelers come up on both sides of the hull." },
 		},
 	},
 	Nuru = {

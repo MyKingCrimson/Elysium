@@ -50,6 +50,10 @@ for p,z in Z.items():
     names=[b['n'] for b in (mid if p=='Middle' else front)]; use=sorted({n for d in out for n in sorted(d,key=d.get)[-4:]},key=names.index); ix={n:i for i,n in enumerate(use)}; j=np.zeros((len(out),4),int); w=np.zeros((len(out),4))
     for i,d in enumerate(out):
         for k,n in enumerate(sorted(d,key=d.get)[-4:][::-1]): j[i,k]=ix[n]; w[i,k]=d[n]
+    if p=='Head':                                                              # two feelers ended blunt, as if cut off: their last two joints run out into a point
+        z=dict(z); P=z['P']=z['P'].copy(); HH={b['n']:np.array(b['h']) for b in front}
+        for i in (3,5):
+            a,e=HH[f'Feel{i}_7'],HH[f'Feel{i}_9']; L_=np.linalg.norm(e-a); t_=(e-a)/L_; on=sum(((j==k)*w).sum(1) for k,n in enumerate(use) if n in (f'Feel{i}_7',f'Feel{i}_8',f'Feel{i}_9'))>.5; r_=(P[on]-a)@t_; c=a+r_[:,None]*t_; thin=np.interp(r_/L_,[0,.5,.95],[1,.7,.22])[:,None]; P[on]=c+(P[on]-c)*thin+t_*(np.clip(r_/L_-.8,0,.3)*40)[:,None]
     w/=w.sum(1,keepdims=True); np.savez(OUT+p+'.npz',P=z['P'],N=z['N'],UV=z['UV'],F=z['F'],j=j,w=w,bones=np.array(use)); print(p,len(use),'bones')
     for f in glob.glob(f'/tmp/g/out/shaqum/{p}*.png')+glob.glob(f'/tmp/g/out/shaqum/{p}_lin.npy'): shutil.copy(f,OUT)
 def order(B):

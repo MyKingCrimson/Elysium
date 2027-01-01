@@ -32,7 +32,7 @@ def other(id,wind,names,frm=FROM,share=.72):                                    
         R=frames(id,dist,wind,seed,[frm+q/RATE for q in range(m)]); Y.append([[v for a,b,E,_ in c for v in (*w(D[0],a,H[a]),*w(D[0],b,E))] for _,_,D in R])
     Y=np.array(Y).reshape(3,m,len(c),6); print(id,'differ at most',np.abs(Y[1:]-Y[:1]).max().round(),'radii',[round(q[3]) for q in c]); return c,Y[0],text(frm,TILL,c,Y[0])
 _,B,breach=other('breach',3.6,[('Head',None),('S00','S02'),('S02','S04'),('S04','S06'),('S06','S08')]); print(B[[0,9,15,21],0].round())
-fc,F,feel=other('feelers',2.6,[(f'Feel{f}_{k}',f'Feel{f}_{k+2}' if k<9 else None) for f in range(1,6) for k in (3,5,7,9)],share=.98); print(F[[9,15,21]].reshape(3,5,4,6)[:,:,3].round())
+fc,F,feel=other('feelers',4.2,[(f'Feel{f}_{k}',f'Feel{f}_{k+2}' if k<9 else None) for f in range(1,6) for k in (3,5,7,9)],share=.98); print(F[[9,15,21]].reshape(3,5,4,6)[:,:,3].round())
 if '--write' in sys.argv:
     f=Path('/home/user/Elysium/roblox/leviathans/LeviathanBoxesLive.lua'); old=f.read_text().split('\tShaqum = {')[0].rstrip().removesuffix('\n}')
     f.write_text(old+'\n\tShaqum = { '+text(FROM,TILL,caps,G)+', also = { -- his other two blows\n\tbreach = { '+breach+' },\n\tfeelers = { '+feel+' } } },\n}\n')

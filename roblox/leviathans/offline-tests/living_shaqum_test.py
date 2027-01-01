@@ -8,7 +8,7 @@ for seed=FROM,FROM+1 do
  for f=0,60*200 do local t=f/60 local ship=vector.create(1000*math.cos(t*.09+seed),0,-1000*math.sin(t*.09+seed))+hole
   if told and told.id=="breach" and t>told.at then hole=told.p end
   if told and t>told.at+4 and told.id~="breach" and not told.moved then told.moved=true hole=ship+vector.create(700,0,800) end
-  if t>185 then a:stage("shadow",t) elseif t>next_ and a:ready() then k+=1 local id=({"sickles","breach","feelers"})[k%3+1] local wind=({sickles=3,breach=3.6,feelers=2.6})[id] told={id=id,at=t+wind,p=ship} a:windup(id,ship.x,ship.z,wind,t) assert(a.blow,"a told blow is taken") next_=t+wind+11 end
+  if t>185 then a:stage("shadow",t) elseif t>next_ and a:ready() then k+=1 local id=({"sickles","breach","feelers"})[k%3+1] local wind=({sickles=3,breach=3.6,feelers=4.2})[id] told={id=id,at=t+wind,p=ship} a:windup(id,ship.x,ship.z,wind,t) assert(a.blow,"a told blow is taken") next_=t+wind+11 end
   local was=a.mode local s=a:step(t,hole.x,hole.z,.3,0,ship)
   if s.hidden then if t>186 then down=t break end if was=="yank" then for i=1,5 do most("high when gone",a.p[i].y/U,t) end end last={} else
    for i=1,N do WHERE=seed..' '..a.mode..' '..i..' '..string.format('%.1f',a.clock-a.since)..(told and ' '..told.id..string.format(' %.1f',t-told.at) or '') local p=a.p[i] assert(p.x==p.x,"nan") if last[i] and a.holes==holes and p.y>-6*U then most("speed",vector.magnitude(p-last[i])*60/U,t) end last[i]=p

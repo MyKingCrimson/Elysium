@@ -1,9 +1,9 @@
 -- Elysium: Shaqum's pieces with the finer skeleton (built by roblox/leviathans/model/lowpoly/build_living.py).
 -- Run in Edit mode, playtest file, AFTER install_leviathans.lua, install_leviathan_moves.lua and the import of the 9 Lev_Shaqum_*.fbx. All or nothing: if one piece is missing or wrong, nothing changes.
 local ROWS = { -- file, piece, detail, size in studs, bones, colour of what shines
-	{ "Lev_Shaqum_Head", "Head", "Near", { 1027.8, 601.44, 888.99 }, 61 },
-	{ "Lev_Shaqum_HeadMid", "Head", "Mid", { 1027.55, 602.44, 888.77 }, 61 },
-	{ "Lev_Shaqum_HeadFar", "Head", "Far", { 1034.84, 603.64, 907.95 }, 61 },
+	{ "Lev_Shaqum_Head", "Head", "Near", { 1037.14, 601.44, 888.99 }, 61 },
+	{ "Lev_Shaqum_HeadMid", "Head", "Mid", { 1037.04, 602.44, 888.77 }, 61 },
+	{ "Lev_Shaqum_HeadFar", "Head", "Far", { 1036.9, 603.64, 907.95 }, 61 },
 	{ "Lev_Shaqum_Front", "Front", "Near", { 636.25, 235.14, 1516.81 }, 43 },
 	{ "Lev_Shaqum_FrontMid", "Front", "Mid", { 636.25, 237, 1516.9 }, 43 },
 	{ "Lev_Shaqum_FrontFar", "Front", "Far", { 636.25, 244, 1517.01 }, 43 },

@@ -77,12 +77,20 @@ local function roll(self: Hunt): number
 	return self.rng / 2147483647
 end
 
-local function wave(self: Hunt, record: any, seconds: number)
-	record.t0, record.t1 = self.t, self.t + seconds
+local function wave(self: Hunt, record: any, seconds: number, later: number?)
+	record.t0 = self.t + (later or 0)
+	record.t1 = record.t0 + seconds
 	local id = self.ctx.disturb(record)
 	if id then
 		table.insert(self.waves, { id = id, till = record.t1 })
 	end
+end
+
+-- the water bulges over his head, he breaks through it, and the wave of that runs out to the ship (the sea needs 2.5 s to lift a bulge)
+local function bulge(self: Hunt, later: number)
+	local L = Config.Living
+	wave(self, { kind = "swell", x = self.x, z = self.z, radius = L.Bulge.radius, height = L.Bulge.height, dirX = 1, dirZ = 0, speed = 0 }, 6, max(0, later - 2.3))
+	wave(self, { kind = "ring", x = self.x, z = self.z, radius = L.Wave.radius, height = L.Wave.height, speed = L.Wave.speed }, 7, later)
 end
 
 local function away(ax: number, az: number, bx: number, bz: number): number
@@ -220,6 +228,7 @@ function Hunt.burrow(self: Hunt, x: number?, z: number?)
 			end
 		end
 		self.upAt = self.t + Config.Living.Hole
+		bulge(self, Config.Living.Burst)
 	end
 	self.yaw, self.speed, self.moveAt = math.atan2(-(sx - self.x), -(sz - self.z)), 0, nil
 	for i, p in self.trail do
@@ -576,6 +585,11 @@ local function fight(self: Hunt, ship: Ship, dt: number)
 	self.blow = { def = def, x = x, z = z, at = self.t + def.windup, shape = shape }
 	if def.id == "drink" then
 		wave(self, { kind = "hollow", x = x, z = z, radius = def.wave.radius, height = def.wave.height, spin = def.wave.spin }, def.windup + 5)
+	end
+	if burrows(self) and def.id == "feelers" then -- they draw her down a little while they hold her
+		wave(self, { kind = "hollow", x = x, z = z, radius = Config.Living.Drag.radius, height = Config.Living.Drag.height }, 7, def.windup - 1.2)
+	elseif burrows(self) and def.id == "breach" then
+		wave(self, { kind = "swell", x = x, z = z, radius = Config.Living.Bulge.radius, height = Config.Living.Bulge.height, dirX = 1, dirZ = 0, speed = 0 }, 6, def.windup - 2.6)
 	end
 	self.ctx.emit("windup", self, def.id, x, z, def.windup, def.tell, def.reach)
 end

@@ -20,7 +20,8 @@ local CFG = {
 	Step = 1 / 75,
 	Foot = -4, -- height at which the neck is held by the ice, lengths
 	Wait = -2, Under = -8.4, -- how far out he is while only the feelers show; and when they close over a hull
-	Aside = 9.6, -- lengths: the feelers grow on his back, so he waits this far before the hull
+	Aside = 9.4, -- lengths: the feelers grow on his back, so he waits this far before the hull
+	Hand = { come = 2.7, feel = 1.75, close = 0.55, between = 0.16, long = 0.5, ring = 128, rail = 14, high = 16, head = { -291, -95 } }, -- the feelers round a hull: seconds before the blow they come up, feel for it, and the first one closes; how far apart the next ones, how long one takes; studs from the middle where they leave the water, and where the tips end
 	Trap = { first = 3.2, again = 1.5 }, -- seconds the feelers stand alone in the hole before he comes
 	Rise = { slow = 3.1, fast = 1.75 }, -- seconds to come out; fast when he breaks up under a ship
 	Yank = 1.25, -- and to be gone again
@@ -34,6 +35,8 @@ local CFG = {
 	Deep = -11, -- the trunk under the ice
 	Show = -8, -- lengths deep: a piece wholly below is not drawn
 }
+-- where round the hull each feeler stands, degrees from his back to the left, and in what order they close: the middle one reaches across and stands against the others like a thumb
+local ROUND, ORDER = { 180, 42, -42, 112, -112 }, { 4, 0, 2, 1, 3 }
 -- arches of the trunk that break out of the ice farther off: where along it, half their length, how high, when after he has risen
 local ARCH = { { 56, 30, 11, 0.9 }, { 124, 30, 9, 2.3 }, { 192, 29, 10, 3.6 } }
 
@@ -47,7 +50,7 @@ local SHAPES: { [string]: Shape } = {
 	left = { 0.62, 15, 29, 0.85, -0.15, -0.5, 0.7, 2.1 },
 	right = { 0.62, -15, 29, 0.85, 0.15, -0.5, 0.7, 2.1 },
 	low = { 0.66, 3, 8.5, 1, -0.05, -0.1, 1.7, 1 }, -- along the water, hearing through it
-	cock = { -0.04, 0, 41, 0.42, 0, 0.9, 1, 1.4 }, -- the one warning: reared back, the open trap against the sky, dead still
+	cock = { -0.1, 0, 38, 0.95, 0, 0.3, 1.2, 1.9 }, -- the one warning: the neck drawn back in an S, the open trap turned to the ship, dead still
 	slump = { 0.86, 6, 3.4, 1, 0.1, -0.05, 1.6, 0.8 }, -- tired: he lies on the water
 }
 -- what he may choose next: shape, how often, how long he may be still (0 to 1)
@@ -79,7 +82,7 @@ function Worm.new(rig: any, seed: number, bare: boolean?): any
 		slid = 0, long = 30, grow = 0, arch = { 0, 0, 0 }, archRate = { 0, 0, 0 }, blow = nil :: any, first = true, wait = 0, fast = false, fromSlid = 0,
 		path = {} :: { { number } }, p = {} :: { V }, r = {} :: { V }, u = {} :: { V }, b = {} :: { V },
 		head = UP, headRate = create(0, 0, 0), tickTo = { 0, 0 }, tick_ = { 0, 0, 0, 0 }, nextTick = 0, was = nil :: V?, wasRate = create(0, 0, 0), push = create(0, 0, 0),
-		sick = 100, sickRate = 0, curl = 0, still = 0, breath = 0, walk = 0, squeeze = 0, wave = 0, limb = {} :: any, lips = 0,
+		sick = 100, sickRate = 0, curl = 0, still = 0, breath = 0, walk = 0, squeeze = 0, wave = 0, over = 0, overRate = 0, out = 0, hand = {} :: any, limb = {} :: any, lips = 0,
 	}, Worm)
 	for i = 1, N do
 		self.from[i], self.aim[i] = table.clone(SHAPES.post), table.clone(SHAPES.post)
@@ -95,7 +98,83 @@ function Worm.new(rig: any, seed: number, bare: boolean?): any
 			end
 		end
 	end
+	if not self.bare then
+		self:reach()
+	end
 	return self
+end
+
+---------------------------------------------------------------------- the hand that closes round a hull
+
+local BEND = pi / 180
+-- which way feeler `f` runs at `s` studs from its root; c = how far closed, give = degrees its end leans in while it feels about
+local function way(f: any, out: V, in_: V, near_: number, s: number, c: number, give: number): V
+	local u = clamp((s - near_) / (f.long - near_), 0, 1)
+	local k = soft(0, 1, c * 1.45 - 0.45 * u)
+	local loose = 1 - k
+	local a = -16 + (40 + give + 16 * sin(1.7 * f.t - 4.2 * u)) * u ^ 1.3
+	a += (f.lean + (f.curl - f.lean) * u ^ 1.5 - a) * k
+	local d = UP * cos(a * BEND) + in_ * sin(a * BEND)
+	d = normalize(d + cross(UP, in_) * (0.34 * loose * u * sin(1.25 * f.t - 3.6 * u + 1)))
+	local j = soft(near_ - 130, near_ + 90, s)
+	return j < 1 and normalize(out * (1 - j) + d * j) or d
+end
+
+-- once for every animal: how far each feeler must lean and curl so that its tip ends on the rail. Right, up, back of the hull's middle.
+function Worm.reach(self: any)
+	local rest = self.rig.tracks[1].rest
+	local G = CFG.Hand
+	for i = 1, 5 do
+		local f = { seg = {}, v = {}, long = 0, lean = 0, curl = 0, c = 0, cv = 0, w = 0, give = 0, gv = 0, t = 0 }
+		for j = 1, 8 do
+			local a, b = rest[self.index[`Feel{i}_{j}`]], rest[self.index[`Feel{i}_{j + 1}`]]
+			local v = create(b[1] - a[1], b[2] - a[2], b[3] - a[3])
+			f.seg[j], f.v[j] = magnitude(v), normalize(v)
+			f.long += f.seg[j]
+		end
+		f.long += f.seg[8] * 0.6 -- the tip beyond the last joint
+		local q = ROUND[i] * BEND
+		f.round = create(-sin(q), 0, cos(q)) -- seen from a worm that looks along -Z
+		local o = rest[self.index[`Feel{i}_1`]]
+		local root = create(o[1], -o[3] + G.head[1], o[2] + G.head[2])
+		local to = f.round * G.ring - root
+		local near_, best = magnitude(to), 1e9
+		to = normalize(to)
+		for lean = -40, 30, 5 do
+			for curl = 60, 320, 5 do
+				f.lean, f.curl = lean, curl
+				local p, s = root, 0
+				for j = 1, 8 do
+					local d = way(f, to, -f.round, near_, s + f.seg[j] * 0.5, 1, 0)
+					local long = j == 8 and f.seg[j] * 1.6 or f.seg[j]
+					p += d * long
+					s += f.seg[j]
+				end
+				local off = (dot(p, f.round) - G.rail) ^ 2 + (p.y - G.high) ^ 2 + 0.3 * (lean + 10) ^ 2
+				if off < best then
+					best, f.best = off, { lean, curl }
+				end
+			end
+		end
+		f.lean, f.curl, f.miss = f.best[1], f.best[2], sqrt(best)
+		self.hand[i] = f
+	end
+end
+
+local function grasp(self: any, h: number)
+	local t, b, G = self.clock, self.blow, CFG.Hand
+	local on = b ~= nil and b.id == "feelers" and self.mode == "trap"
+	local e = on and t - b.at or -99
+	for i, f in self.hand do
+		f.t = t + i * 2.3 + wander(self.seed + i, t * 0.4)
+		f.w += ((on and 1 or 0) - f.w) * min(1, h * (on and 30 or 5))
+		local first = -G.close + ORDER[i] * G.between
+		f.c = on and soft(first, first + G.long, e) or f.c * (1 - min(1, h * 3))
+		-- one after another they lean in, touch, and draw back
+		local turn = -G.feel + ORDER[(i + 1) % 5 + 1] * 0.2
+		local to = on and 46 * soft(turn, turn + 0.35, e) * (1 - soft(turn + 0.4, turn + 0.75, e)) + 9 * wander(self.seed + i * 3, t * 0.8) or 0
+		f.give, f.gv = pull(f.give, f.gv, to, 9, 0.7, h, 0)
+	end
 end
 
 ---------------------------------------------------------------------- the hole and the way under the ice
@@ -236,7 +315,7 @@ local function wish(self: any, i: number): (Shape, number, number)
 	if b and b.id == "sickles" then
 		local e = t - b.at
 		local cock = SHAPES.cock
-		if e < -0.44 then -- the trunk bunches first, the head is drawn back last; then nothing moves
+		if e < -0.46 then -- the trunk bunches first, the head is drawn back last; then nothing moves
 			local k = soft(-1.95 + 0.12 * (1 - u), -1.22 + 0.06 * (1 - u), e)
 			mix(self.from[i], cock, k)
 			for q = 1, 8 do
@@ -244,7 +323,7 @@ local function wish(self: any, i: number): (Shape, number, number)
 			end
 			return aim, 6.5, 0.9
 		end
-		local k = clamp((e + 0.44 - 0.03 * u) / 0.34, 0, 1)
+		local k = clamp((e + 0.46 - 0.03 * u) / 0.34, 0, 1)
 		k = k ^ 1.9 / (k ^ 1.9 + 0.8 * (1 - k) ^ 1.3)
 		local hit = bite(b, e)
 		for q = 1, 8 do
@@ -252,7 +331,7 @@ local function wish(self: any, i: number): (Shape, number, number)
 			aim[q] = c + (hit[q] - c) * k
 		end
 		aim[1] /= self.far
-		return aim, 26 - 17 * soft(0.15, 0.7, e), 0.8
+		return aim, 29 - 20 * soft(0.15, 0.7, e), 0.8
 	end
 	local k = soft(0, 1, (t - self.moveAt - CFG.Mind * u) / self.moveLong)
 	mix(self.from[i], self.goal, k)
@@ -281,7 +360,10 @@ local function place(self: any, i: number): (V, number, number)
 	local nod = 0.8 * wander(self.seed + 9, self.clock * 0.27 - 0.8 * (1 - q)) * live
 	local f, r = ahead(self.heading[i]), right(self.heading[i])
 	local p = f * ((x * h2 + a * h3 + nod) * U) - r * ((y * h2 + b * h3 + sway) * U)
-	return self.hole + p + UP * ((CFG.Foot + k0 * h1 + h * h2 + c * h3) * U), w, z
+	-- up out of the water too fast: too high, and in an S that runs out of him
+	local bend = self.over * (1 - self.still)
+	p += r * (bend * 0.55 * sin(2 * pi * q) * U) - f * (bend * 0.3 * sin(2 * pi * q + 0.8) * q * U)
+	return self.hole + p + UP * ((CFG.Foot + k0 * h1 + h * h2 + c * h3 + bend * q) * U), w, z
 end
 
 function Worm.reset(self: any)
@@ -345,7 +427,7 @@ local function slide(self: any, h: number)
 	local t, b = self.clock, self.blow
 	local up = 0
 	if self.mode == "trap" then
-		self.slid += (self.long - (b and b.id == "feelers" and CFG.Under or CFG.Wait) - self.slid) * min(1, h * 2.6)
+		self.slid += (self.long - (b and b.id == "feelers" and CFG.Under - 0.45 * soft(0.5, 1.1, t - b.at) * (1 + 0.35 * sin(7 * t)) or CFG.Wait) - self.slid) * min(1, h * (b and b.id == "feelers" and 1.9 or 2.6))
 		local wait = b and b.at - 0.17 - self.since or self.wait
 		if b and b.id == "feelers" then
 			if t > b.at + CFG.Hold then
@@ -365,6 +447,10 @@ local function slide(self: any, h: number)
 		local k = 1 - (1 - u) ^ (self.fast and 2.6 or 2.1)
 		k *= soft(0, self.fast and 0.16 or 0.3, u)
 		self.slid = self.fromSlid * (1 - k)
+		if self.out < 0.25 and k >= 0.25 then
+			self.broke = t
+		end
+		self.out = k
 		up = 1
 		if u >= 1 then
 			self.slid = 0
@@ -402,7 +488,7 @@ local function slide(self: any, h: number)
 		end
 	elseif self.mode == "under" then
 		if b then
-			if t > b.at - (b.id == "feelers" and 0.95 or 1.35) then
+			if t > b.at - (b.id == "feelers" and CFG.Hand.come or 1.35) then
 				self.wait = 0
 				arrive(self, b.id == "feelers" and b.place + ahead(b.yaw) * (CFG.Aside * U) or b.place, b.yaw)
 			end
@@ -413,9 +499,10 @@ local function slide(self: any, h: number)
 			arrive(self, self.spot, self.wantYaw)
 		end
 	end
+	self.over, self.overRate = pull(self.over, self.overRate, self.mode == "rise" and self.out > 0.25 and self.out < 0.9 and (self.fast and 8 or 6.5) or 0, self.mode == "rise" and 5 or 3.4, 0.5, h, 0)
 	local stands = self.mode == "stand"
 	for i, a in ARCH do
-		local to = stands and t - self.since > a[4] and 0.82 + 0.18 * wander(self.seed + 20 + i, t * 0.12) or 0
+		local to = stands and t - self.since > a[4] and 0.76 + 0.24 * wander(self.seed + 20 + i, t * 0.34) or 0
 		self.arch[i], self.archRate[i] = pull(self.arch[i], self.archRate[i], to, stands and 1.3 or 5.2, 1, h, 0)
 	end
 	self.hurry = (self.hurry or 0) + ((self.mode == "yank" and -1 or up) - (self.hurry or 0)) * min(1, h * 6)
@@ -423,6 +510,7 @@ end
 
 ---------------------------------------------------------------------- the line, once a picture
 
+local WAVE = 2 * pi / 15 -- a swelling of the rings every fifteen lengths; it runs from the water to the head
 local LINE: { V }, SIDE: { V }, MILES: { number } = {}, {}, {}
 local function lay(self: any)
 	local n = 0
@@ -447,11 +535,11 @@ local function lay(self: any)
 	end
 	local P, R, Q, B = self.p, self.r, self.u, self.b
 	local at = 1
-	local amount = 0.25 * (1 - 0.8 * self.still) + 0.5 * abs(self.hurry or 0)
+	local amount = 0.55 * (1 - 0.85 * self.still) + 0.3 * abs(self.hurry or 0)
 	for i = 1, self.joints do
 		local s = (i - 1) * self.step_
 		-- a squeeze runs through the rings: they bunch and spread, as a worm walks
-		s += self.slid * U + amount * U * soft(0, 16, i) * sin(s / U * 2 * pi / 23 + self.squeeze)
+		s += self.slid * U + amount * U * soft(0, 16, i) * sin(s / U * WAVE + self.squeeze)
 		while at < n - 1 and MILES[at + 1] < s do
 			at += 1
 		end
@@ -490,12 +578,12 @@ local function face(self: any, h: number)
 	-- little quick turns of the head while the body is still
 	if t > self.nextTick then
 		local k = self.seed + t
-		self.nextTick = t + 0.45 + 1.5 * hash(k)
-		self.tickTo[1], self.tickTo[2] = 17 * (hash(k + 1) * 2 - 1), 12 * (hash(k + 2) * 2 - 1)
+		self.nextTick = t + 0.25 + 1.9 * hash(k) ^ 2
+		self.tickTo[1], self.tickTo[2] = 23 * (hash(k + 1) * 2 - 1), 15 * (hash(k + 2) * 2 - 1)
 	end
-	local free = (self.mode == "stand" and 1 or 0) * (1 - self.still) * (self.tired and 0.25 or 1)
-	self.tick_[1], self.tick_[3] = pull(self.tick_[1], self.tick_[3], self.tickTo[1] * free, 15, 0.62, h, 0)
-	self.tick_[2], self.tick_[4] = pull(self.tick_[2], self.tick_[4], self.tickTo[2] * free, 15, 0.62, h, 0)
+	local free = (self.mode == "stand" and not striking and 1 or 0) * (1 - self.still) * (self.tired and 0.25 or 1)
+	self.tick_[1], self.tick_[3] = pull(self.tick_[1], self.tick_[3], self.tickTo[1] * free, 21, 0.68, h, 0)
+	self.tick_[2], self.tick_[4] = pull(self.tick_[2], self.tick_[4], self.tickTo[2] * free, 21, 0.68, h, 0)
 	local want = tangent
 	if striking and e > -0.3 then -- he shuts on the place itself
 		local s, f, r_ = self.aim[1], ahead(self.heading[1]), right(self.heading[1])
@@ -527,7 +615,7 @@ local function face(self: any, h: number)
 	self.walk += h * ((1.7 + 1.2 * wander(self.seed + 3, t * 0.23)) * quiet + 13 * abs(self.hurry or 0))
 
 	-- the sickles: folded back in the hole, open in the air, wide before the strike, shut on what they hold
-	local to, pace, z = 7 + 3 * sin(self.breath * 1.4) + 5 * wander(self.seed + 4, t * 0.5), 6, 0.6
+	local to, pace, z = -3 + 2 * sin(self.breath * 1.4) + 2 * wander(self.seed + 4, t * 0.5), 6, 0.6 -- all but shut: open means a blow
 	if self.mode == "trap" then
 		to = b and b.id == "feelers" and 88 or 64
 	elseif self.mode == "rise" then
@@ -565,15 +653,19 @@ local function feel(self: any, h: number)
 	local up = cross(side, d)
 	local t, b = self.clock, self.blow
 	local e = b and t - b.at or -99
-	local grab = b and b.id == "feelers" and self.mode == "trap"
-	local close = grab and soft(-0.62, 0.02, e) * (1 - soft(CFG.Hold - 0.5, CFG.Hold, e)) or 0
-	local bundle = self.mode == "trap" and 1 or self.mode == "rise" and soft(0.7, 1, self.slid / max(1, self.fromSlid)) or 0
+	local bundle = self.mode == "trap" and 1 or 0
+	local spring = self.mode == "rise" and soft(0.55, 0.7, self.out) * (1 - soft(0.93, 1, self.out)) or 0 -- free of the water they fly open to all sides
 	local stream = clamp(dot(v, d) / (26 * U), -1, 1) -- they lie back when he shoots forward and trail after him when he goes
 	local thrown, across = dot(self.push, up), dot(self.push, side)
 	local cocked = b and b.id == "sickles" and soft(-1.9, -1.25, e) * (1 - soft(-0.4, -0.2, e)) or 0
 	local aside = clamp(self.turn * 14, -9, 9) -- they point the way he is about to go
+	local slot = math.floor(t / 1.7 + self.seed)
+	local turn = 1 + math.floor(hash(slot * 1.9) * 5) -- whose turn it is to test the air
+	local into = (t / 1.7 + self.seed) % 1
+	local test = self.mode == "stand" and not b and soft(0, 0.25, into) * (1 - soft(0.7, 1, into)) or 0
 	for _, l in self.limb do
 		local i, j = l.i, l.j
+		local quiet = self.mode == "stand" and (i == turn and 1 or 0.45) or 1
 		local y = ({ 0, 0.55, -0.55, 0.95, -0.95 })[i]
 		local root = j <= 2 and 1 or 0
 		local q = self.curl
@@ -581,15 +673,17 @@ local function feel(self: any, h: number)
 		local own = wander(self.seed + 30 + i * 7, t * 0.55 - j * 0.12)
 		local tap = max(0, wander(self.seed + 50 + i * 3, t * 0.9) - 0.55) * 2.2 * (self.still < 0.5 and 1 or 0)
 		local hang = d.y < -0.3 and 1.6 * j * 0.3 or 0
-		local calm = 1 - 0.75 * close
-		local ta = ((1.1 + 0.55 * j) * sin(1.05 * q - 0.42 * j + 1.7 * i) + 3.2 * own + (j > 5 and 7 * tap * sin(t * 13) or 0)) * calm + hang
-		local tb = ((1 + 0.5 * j) * sin(0.83 * q - 0.37 * j + 2.3 * i) + 2.8 * wander(self.seed + 70 + i * 5, t * 0.47 - j * 0.1)) * calm + aside * (0.3 + 0.1 * j)
+		local ta = ((1.1 + 0.55 * j) * sin(1.05 * q - 0.42 * j + 1.7 * i) + 3.2 * own + (j > 5 and 7 * tap * sin(t * 13) or 0)) * quiet + hang
+		local tb = ((1 + 0.5 * j) * sin(0.83 * q - 0.37 * j + 2.3 * i) + 2.8 * wander(self.seed + 70 + i * 5, t * 0.47 - j * 0.1)) * quiet + aside * (0.3 + 0.1 * j)
 		-- folded together in the hole, standing up out of it; laid back for the strike; closing over a hull
-		ta += bundle * (root * 13 - (j > 2 and 1.5 or 0)) * (1 - close) - max(0, stream) * (root * 17 + 3) + max(0, -stream) * (root * 20 + 4) - cocked * (root * 15 + 2.5)
-		tb += -bundle * y * root * 12 * (1 - close) + y * cocked * root * 10 + max(0, stream) * y * 2 * root
-		ta += close * (j > 5 and 22 or j > 2 and 12 or 3) * (1 - 0.2 * abs(y))
-		tb += -close * y * (j > 2 and 21 or 2)
-		local w, z = 8.4 - 0.55 * j + 4 * close, 0.5 + 0.25 * close
+		ta += bundle * (root * 13 - (j > 2 and 1.5 or 0)) - max(0, stream) * (root * 24 + 5) * (1 - spring) + max(0, -stream) * (root * 20 + 4) - cocked * (root * 15 + 2.5)
+		tb += -bundle * y * root * 12 + y * cocked * root * 10 + max(0, stream) * y * 2 * root
+		ta += spring * (y == 0 and root * 20 or root * 6 + 3)
+		tb += spring * y * (root * 24 + 5)
+		if i == turn then
+			ta += test * (j <= 3 and 9 or -4 + 5 * sin(t * 9 - j))
+		end
+		local w, z = 8.4 - 0.55 * j + 3 * spring, 0.5
 		if self.dead then
 			ta, tb = 4, y * 2
 		end
@@ -611,6 +705,7 @@ local function tick(self: any, h: number)
 	face(self, h)
 	if not self.bare and not self.calm then
 		feel(self, h)
+		grasp(self, h)
 	end
 end
 
@@ -653,6 +748,13 @@ function Worm.shown(self: any, track: number): boolean
 	return track == 1
 end
 
+-- the sea he brings up with him: where he breaks it and how hard, and the middle of the neck it runs off and how much (0 to 1)
+function Worm.water(self: any): (V, number, V, number)
+	local u = (self.mode == "rise" or self.mode == "stand") and self.clock - (self.broke or -100) or 100
+	local near_ = self.p[5] or self.hole
+	return self.hole, u < 100 and 1 - soft(0.5, 1.5, u) or 0, (near_ + self.hole) * 0.5, u < 100 and 1 - soft(1.2, 4.5, u) or 0
+end
+
 function Worm.pose(self: any, out: { number }, track: number?)
 	local k = track or 1
 	local rig = self.rig.tracks[k]
@@ -687,7 +789,7 @@ function Worm.pose(self: any, out: { number }, track: number?)
 				local s = rest[n][1] < 0 and 1 or -1
 				local at = (base + parent) * 0.36
 				local a = (7 + 15 * abs(self.hurry or 0)) * (1 - still) * sin(self.walk - at + (s > 0 and 0 or 2.6)) * (0.55 + 0.45 * wander(self.seed + 90 + s, at * 0.4 - self.walk * 0.12)) + 16 * still
-				turns(out, n, UP, s * a, AHEAD, s * 5 * (1 - still) * sin(self.walk - at + 1))
+				turns(out, n, UP, s * a, AHEAD, s * 5 * (1 - still) * sin(self.walk - at + 1) + s * 13 * (1 - still) * cos(((base + parent - 1) * self.step_ / U + self.slid) * WAVE + self.squeeze)) -- the bristles open where the rings swell
 			end
 		end
 	end
@@ -714,6 +816,51 @@ function Worm.pose(self: any, out: { number }, track: number?)
 	turns(out, index.LipD, LEFT, self.lips)
 	for _, l in self.limb do
 		turns(out, l.n, LEFT, l.a, UP, l.b)
+	end
+	local b_ = self.blow
+	for i, f in self.hand do
+		if f.w > 0.01 and (b_ and b_.id == "feelers" or f.w < 0.99) then
+			self:hold(out, i, f, side, hu, hb)
+		end
+	end
+end
+
+-- lays a feeler along its way round the hull, over whatever its springs want
+function Worm.hold(self: any, out: { number }, i: number, f: any, r: V, u: V, b: V)
+	local rest = self.rig.tracks[1].rest
+	local o = rest[self.index[`Feel{i}_1`]]
+	local root = self.p[1] + r * o[1] + u * o[2] + b * o[3]
+	if self.blow and self.blow.id == "feelers" then
+		local a = self.blow.yaw
+		f.at, f.dir = self.blow.place, normalize(right(a) * f.round.x - ahead(a) * f.round.z)
+	end
+	if not f.at then
+		return
+	end
+	local to = f.at + f.dir * CFG.Hand.ring - root
+	local near_, s = magnitude(to), 0
+	to /= max(near_, 1)
+	for j = 1, 9 do
+		local n = self.index[`Feel{i}_{j}`]
+		local v = f.v[min(j, 8)]
+		local d = way(f, to, -f.dir, near_, s + (f.seg[j] or 0) * 0.5, f.c, f.give)
+		s += f.seg[j] or 0
+		-- the shortest turn from how this piece lies at rest to where it must point, seen from the joint before
+		local w = create(dot(r, d), dot(u, d), dot(b, d))
+		local c = cross(v, w)
+		local q = { c.x, c.y, c.z, 1 + dot(v, w) }
+		local k = (n - 1) * 7
+		local sign = out[k + 1] * q[1] + out[k + 2] * q[2] + out[k + 3] * q[3] + out[k + 4] * q[4] < 0 and -1 or 1
+		local m = 1 / max(1e-6, sqrt(q[1] ^ 2 + q[2] ^ 2 + q[3] ^ 2 + q[4] ^ 2))
+		for g = 1, 4 do
+			q[g] = out[k + g] * (1 - f.w) + q[g] * m * sign * f.w
+		end
+		m = 1 / sqrt(q[1] ^ 2 + q[2] ^ 2 + q[3] ^ 2 + q[4] ^ 2)
+		local x, y, z, e = q[1] * m, q[2] * m, q[3] * m, q[4] * m
+		put(out, n, x, y, z, e, 0, 0, 0)
+		r, u, b = r * (1 - 2 * (y * y + z * z)) + u * (2 * (x * y + z * e)) + b * (2 * (x * z - y * e)),
+			r * (2 * (x * y - z * e)) + u * (1 - 2 * (x * x + z * z)) + b * (2 * (y * z + x * e)),
+			r * (2 * (x * z + y * e)) + u * (2 * (y * z - x * e)) + b * (1 - 2 * (x * x + y * y))
 	end
 end
 

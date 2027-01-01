@@ -17,11 +17,16 @@ local CFG = {
 	Leave = { Shaqum = { Tail1 = true, Tail2 = true } }, -- always under the ice
 }
 
+local WATER = { -- what a living body throws up and carries out of the sea
+	Spray = { size = Vector3.new(230, 4, 230), rate = 90, life = NumberRange.new(1.1, 2), speed = NumberRange.new(70, 150), spread = Vector2.new(24, 24), drop = -75, wide = 26, squash = 0 },
+	Sheet = { size = Vector3.new(190, 1, 190), rate = 70, life = NumberRange.new(1.2, 2.2), speed = NumberRange.new(2, 8), spread = Vector2.new(10, 10), drop = -95, wide = 17, squash = 2.2 },
+	Seen = 4000, -- studs from the eye; farther off only the sea itself moves
+}
 local ASIDE = CFrame.new(0, 30000, 0) -- where a piece waits that nobody can see (up, because the engine destroys what falls too deep)
 
 type Bend = { bone: Bone, n: number, turn: CFrame }
 type Piece = { part: MeshPart, seat: CFrame, bends: { Bend }, track: number, detail: string, glow: boolean }
-type Body = { id: number, kind: string, clip: any, director: any, pieces: { Piece }, poses: { { number } }, from: { { number } }, shown: string, due: number, folder: Folder, was: Vector3?, speed: number, living: boolean, over: boolean?, throat: { part: BasePart, n: number, at: CFrame }? }
+type Body = { id: number, kind: string, clip: any, director: any, pieces: { Piece }, poses: { { number } }, from: { { number } }, shown: string, due: number, folder: Folder, was: Vector3?, speed: number, living: boolean, over: boolean?, throat: { part: BasePart, n: number, at: CFrame }?, water: { [string]: { part: BasePart, emitter: ParticleEmitter } }? }
 
 local Body = {}
 local live: { [number]: Body } = {}
@@ -161,8 +166,43 @@ local function build(id: number, kind: string): Body?
 		egg.Parent = part
 		body.throat = { part = part, n = n, at = CFrame.new(throat.at) }
 	end
+	if living and body.director.water then
+		local water = {}
+		for name, w in { Spray = WATER.Spray, Sheet = WATER.Sheet } do
+			local part = Instance.new("Part")
+			part.Name, part.Size, part.Transparency = name, w.size, 1
+			part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = true, false, false, false, false
+			local e = Instance.new("ParticleEmitter")
+			e.Color, e.LightInfluence = ColorSequence.new(Color3.fromRGB(196, 208, 214)), 1
+			e.Lifetime, e.Speed, e.SpreadAngle, e.Acceleration = w.life, w.speed, w.spread, Vector3.new(0, w.drop, 0)
+			e.Size = NumberSequence.new(w.wide * 0.4, w.wide)
+			e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.55), NumberSequenceKeypoint.new(0.4, 0.7), NumberSequenceKeypoint.new(1, 1) })
+			e.Squash, e.Rate, e.Enabled = NumberSequence.new(w.squash), 0, false
+			e.Parent = part
+			part.Parent = folder
+			water[name] = { part = part, emitter = e }
+		end
+		body.water = water
+	end
 	folder.Parent = workspace
 	return body
+end
+
+local function pour(body: Body, t: number, far: number)
+	local water = body.water
+	if not water then
+		return
+	end
+	local at, hard, neck, wet = body.director:water()
+	for name, w in water do
+		local k = far < WATER.Seen and (name == "Spray" and hard or wet) or 0
+		w.emitter.Enabled = k > 0.02
+		if k > 0.02 then
+			local p = name == "Spray" and at or neck
+			w.emitter.Rate = (WATER :: any)[name].rate * k
+			w.part.CFrame = CFrame.new(p.x, Sea.level(at.x, at.z, t) + (name == "Spray" and 0 or p.y), p.z)
+		end
+	end
 end
 
 local function drop(id: number)
@@ -257,13 +297,18 @@ local function draw(body: Body, t: number, dt: number, eye: Vector3)
 	local show = body.director:step(t, at.X, at.Z, at.Y, body.speed, prey and vector.create(prey.X, 0, prey.Z))
 	if show.hidden then
 		showOnly(body, "none")
+		for _, w in body.water or {} :: any do
+			w.emitter.Enabled = false
+		end
 		if body.over then
 			drop(body.id)
 		end
 		return
 	end
 	local origin = CFrame.new(show.x, Sea.level(show.x, show.z, t) - show.lower, show.z) * CFrame.Angles(0, show.yaw, 0)
-	showOnly(body, detailAt(body, (origin.Position - eye).Magnitude))
+	local far = (origin.Position - eye).Magnitude
+	showOnly(body, detailAt(body, far))
+	pour(body, t, far)
 	for _, p in body.pieces do
 		if p.part.Parent then
 			table.insert(parts, p.part)
