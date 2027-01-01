@@ -142,7 +142,7 @@ Before: fps at the Coal Cave, beside a crab at Hearthholm, in the Valley, on hor
 - **Lumengard's people, the rest** (lore thread): six model packs by screen, install_town_clothes, place_life_props, place_lumengard_props and people_for_lumengard. Somebody must judge the spots. May come any time after 3-01, also after the crews: these scripts only read what 3-01 brought. The council (HALL = true) waits for the High Hall of round 3; without it HALL stays false. The clothes were tried both before and after everything else, same result.
 - **The strikes' 63 pictures, whale oil's seven pictures and the werewolves' hair picture**: upload by screen, numbers by hand (the user's yes is given for all).
 - **The owners' own look afterwards**, short: leviathans (outline, foam ring, two at once), underground sea (ride with two players), great ships and parts.
-- **Group 5** stays with the map and style threads: Lumengard round 3, remaining repairs, grass, Arrendell, the woods. The wood floors wait for a new commit of the grass thread. All independent of the four groups. The woods refuse if their own `0-park-imports.lua` did not run first.
+- **Group 5** stays with the map and style threads: Lumengard round 3, remaining repairs, grass, Arrendell, the woods. The wood floors are repaired (2b67cbde, `grass-carpet/wood-floors/1-install-wood-floor.lua`, md5 3ee532a5): after ground-in-use-v3, before or after the trees; steps in `handover/grass.md` section 3. All independent of the four groups. The woods refuse if their own `0-park-imports.lua` did not run first.
 
 ## Between groups
 Groups 1 and 2 may change places. Group 3 comes after climbing. Group 4 may go before group 3. Inside a group keep the order.
