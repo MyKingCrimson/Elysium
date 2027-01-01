@@ -5,6 +5,8 @@
 --   jolt     the largest change of speed in one frame, as a share of the top speed (over 0.45 = a jolt)
 --   spread   frames between the first and the last part to get going (under 3 = all at once)
 --   settle   frames from the first part at rest to the last one (under 4 = it stops dead)
+--   (a change that begins in motion, a stop or a turn, is measured against how fast each part was going in the frame before it:
+--   an arm that was swinging already has not jumped)
 --   answer   frames from the key until anything has moved (must stay 1 or 2)
 -- and for every hold: frozen = the longest run of frames in which nothing moves at all (over 12 = a statue).
 local DT, ACC = 1 / 60, 190
@@ -29,14 +31,16 @@ local function speeds(shots)
 	return v
 end
 local rows = {}
+local FEET = { RA = true, LA = true } -- a foot that meets the ground stops in one frame in every step: the jolt of a stride is no flaw (kick_check.luau compares it with the steady gait)
 local function measure(name, shots, base, wantSettle, lim)
 	lim = lim or { build = 4, jolt = 0.45, spread = 3, settle = 4 }
+	local low = string.find(name, "clip") or string.find(name, "crouch")
 	-- base: the speeds of the same parts before the change (a walk already moves), taken off so only the change counts
 	local v = speeds(shots)
 	local n = #shots - 1
 	local top, topKey = 0, nil
 	local peak = {}
-	for _, k in ipairs(PARTS) do peak[k] = 0 for f = 1, n do local s = math.abs(v[k][f] - (base and base[k] or 0)) v[k][f] = s peak[k] = math.max(peak[k], s) end if peak[k] > top then top, topKey = peak[k], k end end
+	for _, k in ipairs(PARTS) do peak[k] = 0 for f = 1, n do local s = math.abs(v[k][f] - (base and base[k] or 0)) v[k][f] = s peak[k] = math.max(peak[k], s) end if peak[k] > top and (low or not FEET[k]) then top, topKey = peak[k], k end end
 	if top < 0.3 then table.insert(rows, { name, "nothing moves" }) return end
 	local f10, f80, jolt, answer, joltAt
 	for f = 1, n do
@@ -90,11 +94,9 @@ local function frozen(name, shots)
 end
 local function new(stance) local b = Body.new(weapon) b.stance = stance or "Idle" b.loco.seed = 3 return b end
 local function walk(b, vel, want, n, shots) for _ = 1, n do vel = toward(vel, want) b:step(DT, vel) if shots then table.insert(shots, shot(b)) end end return vel end
-local function baseOf(b, vel) -- mean speeds of the parts while it keeps doing what it does
+local function baseOf(b, vel) -- speeds of the parts in the frame before the change
 	local s = { shot(b) } for _ = 1, 40 do b:step(DT, vel) table.insert(s, shot(b)) end
-	local v, m = speeds(s), {}
-	for _, k in ipairs(PARTS) do local t = 0 for f = 1, 40 do t += v[k][f] end m[k] = t / 40 end
-	return m
+	do local v, m = speeds(s), {} for _, k in ipairs(PARTS) do m[k] = v[k][40] end return m end
 end
 
 -- the blows of a weapon: node run.cjs RUNTIME ROOT smooth_check.luau Weapon blows [grade] ---------------------------
@@ -128,11 +130,13 @@ for _, c in ipairs({ { "start walking", Vector3.zero, Vector3.new(0, 0, -16) }, 
 end
 do
 	local b = new() local vel = walk(b, Vector3.zero, Vector3.new(0, 0, -16), 90)
+	local still = baseOf(b, vel)
 	local shots = { shot(b) } walk(b, vel, Vector3.zero, 70, shots)
-	measure("stop from a walk", shots, nil, true)
+	measure("stop from a walk", shots, still, true)
 	b = new() b.sprinting = true vel = walk(b, Vector3.zero, Vector3.new(0, 0, -25), 120)
+	still = baseOf(b, vel)
 	shots = { shot(b) } walk(b, vel, Vector3.zero, 80, shots)
-	measure("stop from a sprint", shots, nil, true)
+	measure("stop from a sprint", shots, still, true)
 	b = new() vel = walk(b, Vector3.zero, Vector3.new(0, 0, -16), 90)
 	local base = baseOf(b, vel)
 	shots = { shot(b) } walk(b, vel, Vector3.new(0, 0, 16), 60, shots)
