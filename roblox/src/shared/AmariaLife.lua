@@ -26,6 +26,8 @@ AmariaLife.CFG = {
 	Greet = { Upto = 2, See = 16, Close = 7, Patience = 4, Forgive = 20 },
 	-- what is left lying there, to be burned
 	Patch = { Radius = 4.6, Gap = 1.5, Wide = 0.17, Edge = 0.30, Burn = 3.5, Hold = 2.5, Reach = 10, Draw = 120, Wine = Color3.fromHex("#3A0816"), Linen = Color3.fromHex("#CFC4B2"), Ash = Color3.fromHex("#4A4540") },
+	-- on the cloak of whoever carries a wish: a line at these heights of the sheet (0 shoulders, 1 hem), how many by quality level, aslant; without a cloak on their back
+	Cloak = { Kinds = { "Cape", "FoldedCape", "TornCape", "ScarfCape" }, Lines = { [0] = 3, 5, 5, 5 }, First = 0.24, Last = 0.90, Slant = 0.16, Hem = 0.02, Wide = 0.075, Thick = 0.03, Over = 0.05, BackLines = 3, MostArmour = 0.45, Draw = 90, Look = 0.5, Wine = Color3.fromHex("#3A0816") },
 	Sign = { Radius = 2.6 }, -- the same lines at their door, from the wish on; they cannot be burned
 	Stay = { Hold = 6, Reach = 8 }, -- "Stay a while": what saves somebody who only wishes
 	Coins = { 3, 6, 10, 18 }, -- Path Coins by stage
