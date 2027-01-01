@@ -82,7 +82,9 @@ def king(D, B, p, yaw, h, seed, broken=False):    # a tall still figure in a lon
     for a, b in zip(R[:-1], R[1:]):
         for i in range(12): j = (i + 1) % 12; B.quad([a[i], a[j], b[j], b[i]], [(i / 6, 0), ((i + 1) / 6, 0), ((i + 1) / 6, .4), (i / 6, .4)], t() * (.9 if i % 2 else 1.))
     if not broken:
-        q = p + V(0, 0, 8.8 * k) + f * .12 * k; D.lathe(B, q, [(.34 * k, 0), (.62 * k, .35 * k), (.72 * k, .95 * k), (.6 * k, 1.5 * k), (.02, 1.75 * k)], 9, t()); D.lathe(B, q + V(0, 0, 1.15 * k), [(.72 * k, 0), (.84 * k, .1 * k), (.9 * k, .62 * k), (.74 * k, .6 * k), (.66 * k, .1 * k)], 9, t())
+        q = p + V(0, 0, 8.8 * k) + f * .12 * k; D.lathe(B, q, [(.34 * k, 0), (.62 * k, .35 * k), (.72 * k, .95 * k), (.6 * k, 1.5 * k), (.02, 1.75 * k)], 9, t()); D.lathe(B, q + V(0, 0, 1.15 * k), [(.66 * k, 0), (.8 * k, .06 * k), (.82 * k, .36 * k), (.5 * k, .5 * k), (.02, .62 * k)], 9, t())
+        for w in np.arange(9) * 2 * math.pi / 9: o = q + V(0, 0, 1.45 * k) + (f * math.cos(w) + r * math.sin(w)) * .76 * k; D.beam(B, o, o + V(0, 0, (.95 if w == 0 else .6) * k) + (f * math.cos(w) + r * math.sin(w)) * .1 * k, .3 * k, .16 * k, f * -math.sin(w) + r * math.cos(w), t(), seg=1, taper=.25)      # the crown's points
+        D.beam(B, q + f * .6 * k + V(0, 0, 1.12 * k), q + f * .82 * k + V(0, 0, .55 * k), .2 * k, .24 * k, (c, n, 0), t() * 1.1, seg=1); [D.beam(B, q + f * .62 * k + r * .12 * k * sg + V(0, 0, 1.14 * k), q + f * .48 * k + r * .5 * k * sg + V(0, 0, 1.1 * k), .16 * k, .22 * k, t=t() * 1.1, seg=1) for sg in (-1, 1)]
         D.beam(B, q + f * .45 * k + V(0, 0, .6 * k), q + f * .62 * k - V(0, 0, 1.3 * k), .75 * k, .4 * k, (c, n, 0), t(), seg=1, taper=.45)
     for sg in (-1, 1): a = p + V(0, 0, 7.9 * k) + r * 1.5 * k * sg; e = p + V(0, 0, 5.9 * k) + r * 1.45 * k * sg + f * .7 * k; D.beam(B, a, e, .85 * k, .9 * k, t=t(), seg=1); D.beam(B, e, p + V(0, 0, 5.7 * k) + f * 1.5 * k + r * .2 * sg * k, .7 * k, .7 * k, t=t(), seg=1)
     D.beam(B, p + f * 1.55 * k + V(0, 0, 1.2 * k), p + f * 1.55 * k + V(0, 0, 6. * k), .5 * k, .2 * k, (c, n, 0), t(), seg=1); D.beam(B, p + f * 1.55 * k + V(0, 0, 5.4 * k) - r * .9 * k, p + f * 1.55 * k + V(0, 0, 5.4 * k) + r * .9 * k, .28 * k, .28 * k, t=t(), seg=1)
@@ -123,8 +125,8 @@ def furnish(n):
     sys.path.insert(0, f'{WORK}/coal'); import delve as D
     W = Lay(n); g = np.random.default_rng(40 + len(n)); T = {k: D.Bag() for k in ('wood', 'iron', 'cut', 'rope', 'bronze', 'statue', 'root', 'mush', 'gem', 'glow')}; lamps, glow, mush = [], [], []; c = MID[n]; wl = W.level
     from bends import cage
-    def lamp(a, sg, e=.5):
-        h = W.wall(a, sg, W.floor(a) + 7.2)[0]
+    def lamp(a, sg, e=.5, z=None):
+        h = W.wall(a, sg, W.floor(a) + 7.2 if z is None else z)[0]
         if h is None: return
         d = W.side(a) * sg; q = h - d * 1.7; D.beam(T['wood'], h + d * .9, h - d * 2.1, .32, .32, t=D.tint(.7, .1, WET)); q = q - [0, 0, 1.15]; lamps.append(dict(p=[float(k) for k in q], e=e))
         D.lathe(T['iron'], q + V(0, 0, .62), [(.5, 0), (.42, .12), (.08, .45), (.05, .7)], 8); D.lathe(T['iron'], q - V(0, 0, .75), [(.0, 0), (.5, .0), (.5, .14), (.4, .16)], 8); cage(D, T['iron'], q)
@@ -161,7 +163,7 @@ def furnish(n):
         for a in (102, 110, 118, 126): [D.beam(T['cut'], W.at(a, 8.6 * sg, -12.6), W.at(a, 8.6 * sg, 13.5), 2.1, 2.1, t=D.tint(.86, .1, STONE), c=.25, seg=8) for sg in (-1, 1)]; D.beam(T['cut'], W.at(a, -9.5, 11.2), W.at(a, 9.5, 11.2), 2., 2.2, t=D.tint(.9, .1, STONE), c=.25, seg=6)
         k = 0
         for a in (106, 114, 122):
-            for sg in (-1, 1): k += 1; s_ = W.side(a) * -sg; king(D, T['statue'], W.ground(W.at(a, 6.1 * sg, -8)) - V(0, 0, .2), math.atan2(s_[1], s_[0]) + g.uniform(-.06, .06), 12.6 if k != 4 else 11.5, k, k == 4)
+            for sg in (-1, 1): k += 1; s_ = W.side(a) * -sg; king(D, T['statue'], W.ground(W.at(a, 6.1 * sg, -8)) - V(0, 0, .2), math.atan2(s_[1], s_[0]) + g.uniform(-.06, .06), 17.2 if k != 4 else 15.5, k, k == 4)
         d = W.way(c); [king(D, T['statue'], W.ground(W.at(a, lat, -8)) - V(0, 0, .2), math.atan2(s_[1], s_[0]), 11.2, 20 + i) for i, (a, lat, s_) in enumerate(((66, 0, 0), (158, 0, 0))) for s_ in [W.way(a) * (-1 if i == 0 else 1)] for lat in (3.6,)]
         f = W.ground(W.at(118, 1.2, -8)); D.lathe(T['statue'], f + V(0, 0, .5), [(.05, -.8), (.75, -.5), (.85, .2), (.7, .9), (.02, 1.3)], 9, (.85, .88, .86), axis=(1, .3, .25))      # the head that is missing
         for s in np.arange(27, 46, 1.9):
@@ -201,7 +203,7 @@ def furnish(n):
         D.beam(T['wood'], W.at(69.6, -3.4, 9.7), W.at(69.6, 3.4, 9.7), 1., 1., t=D.tint(.8, .1, WET)); D.lathe(T['wood'], W.at(57.4, -2., 3.2), [(.02, 0), (.9, 0), (.9, 4), (.02, 4)], 10, (.8, .74, .66), axis=W.side(57)); [D.beam(T['wood'], W.at(57.4, 2.3 * sg, -.6), W.at(57.4, 2.3 * sg, 4.4), .7, .7, t=D.tint(.75, .1, WET)) for sg in (-1, 1)]
         for q in np.arange(-1.1, 1.2, .74): D.beam(T['wood'], W.at(59, LADDER + q, -.2), W.at(69.3, LADDER + q, -.2), .7, .36, t=D.tint(.85, .14, WET), seg=4)      # planks out to the rope ladder
         for a in (64.5, 68.6): D.beam(T['wood'], W.at(a, LADDER - 1.5, -.6), W.wall(a, 1, -.6)[0] + W.side(a), .5, .5, t=D.tint(.75, .1, WET), seg=2)
-        D.tubep(T['rope'], [W.at(57.6, 0, 4.1), W.at(63, 0, 7.6), W.at(69.6, 0, 10.3)], .11, (.42, .36, .26), 5); lamp(54, -1, .6)
+        D.tubep(T['rope'], [W.at(57.6, 0, 4.1), W.at(63, 0, 7.6), W.at(69.6, 0, 10.3)], .11, (.42, .36, .26), 5); lamp(54, -1, .6); lamp(76, -1, 1.1, -19); lamp(82, 1, .8, -24)      # somebody kept two lamps burning down the well: one sees where the jump ends
         for i in range(11):                                                           # the first violet stones, more and more of them on the way up
             a = 86 + i * 12.; sg = -1 if i % 2 else 1; h, no = W.wall(a, sg, W.floor(a) + g.uniform(3, 7.5))
             if h is None: continue
