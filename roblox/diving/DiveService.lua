@@ -20,18 +20,19 @@ local Moves = require(set:WaitForChild("SeaAnimalMoves")) :: any
 local Items = require(set:WaitForChild("DiveItems")) :: any
 local job = game:GetService("ServerScriptService"):FindFirstChild("SailingJob") -- [ElysiumJobPerks]
 local SAILING = if job then require(job) :: any else setmetatable({}, { __index = function() return function() return nil end end }) :: any
-local Sea = require(set:WaitForChild("InnerWater")) :: any -- the sea, or the water inside a mine
+local Sea = require(set:WaitForChild("InnerWater")) :: any -- the sea, one of the seas under the ground, or the water inside a mine
 local SeaClock = require(ReplicatedStorage:WaitForChild("SeaClock")) :: any
 local SeaConfig = require(ReplicatedStorage:WaitForChild("SeaConfig")) :: any
 local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
 local NET, MOVE, LIFT, EEL, GUARD = Config.Net, Config.Move, Config.Lift, Config.Eel, Config.Guard
+local Limbs = require(ServerScriptService:WaitForChild("LimbService")) :: any -- [ElysiumLimbWounds]
 
 local Service = {}
 
 type Host = { current: (Player) -> any, notify: (Player, string) -> (), carry: (any) -> (number, number) }
 type Diver = {
 	char: Model, root: BasePart, human: Humanoid, rules: any, env: any,
-	pool: boolean, -- in the water of a mine
+	pool: boolean, -- in the water of a mine, or of a sea under the ground: no sunken places, no eels, no lifts there
 	under: boolean, wet: boolean, depth: number, region: string,
 	stone: boolean, lamp: number, taken: number, dry: number, packAt: number, tellAt: number, lureAt: number, leapt: number,
 	last: Vector3, tokens: number, holding: { [any]: number },
@@ -117,7 +118,7 @@ local function isNight(): boolean
 end
 
 local function floorAt(x: number, z: number): number
-	return if Sea.pool() then Sea.bed(x, z) else Sites.ground(x, z, Sea.bed(x, z))
+	return if Sea.pool() or Sea.below() then Sea.bed(x, z) else Sites.ground(x, z, Sea.bed(x, z))
 end
 
 -- What the heights of a site are counted from, there.
@@ -263,10 +264,11 @@ local function swim(player: Player, dt: number, now: number)
 	local surface = -math.huge
 	Sea.into(player, p)
 	local pool = Sea.pool() -- [ElysiumMines]
-	d.pool = pool ~= nil
+	local below = Sea.below() ~= nil -- [ElysiumBelow]
+	d.pool = pool ~= nil or below
 	if pool and not d.human.Sit then
 		surface = pool
-	elseif not player:GetAttribute("InCave") and not d.human.Sit and p.Y > -1500 and p.Y < SeaConfig.Look.Reach and Sea.covers(p.X, p.Z) then -- [ElysiumBelow] under the continent this sea ends
+	elseif not d.human.Sit and p.Y < SeaConfig.Look.Reach and Sea.covers(p.X, p.Z) then -- false in a dry mine
 		surface = Sea.height(p.X, p.Z, now)
 	end
 	local feet = p.Y - d.root.Size.Y / 2 - d.human.HipHeight
@@ -323,12 +325,12 @@ local function swim(player: Player, dt: number, now: number)
 		lookInPack(player, d)
 	end
 	local mouth = p + d.root.CFrame.UpVector * MOVE.Head
-	local site = if pool then nil else Sites.near(p.X, p.Z, 0) -- a mine may lie under a sunken place
+	local site = if d.pool then nil else Sites.near(p.X, p.Z, 0) -- a mine may lie under a sunken place
 	d.under = mouth.Y < surface - MOVE.Gulp and not (site and Sites.air(site, mouth.X, mouth.Y, mouth.Z))
 	d.depth = math.max(0, Sea.level(p.X, p.Z, now) - p.Y)
 	d.region = Sea.region(p.X, p.Z)
 	env.under, env.wet, env.depth, env.region = d.under, true, d.depth, d.region
-	env.night, env.extra = isNight(), extra(d)
+	env.night, env.extra = isNight() and not below, extra(d)
 	env.byShip = not d.under and ships ~= nil and #ships.near(p.X, p.Z, NET.NearShip) > 0
 	env.effort = if moved > (MOVE.Under + MOVE.Strong) / 2 and not d.stone then 2 elseif moved > 4 then 1 else 0
 	attribute(d.char, "Swim", if d.under then "under" else "top")
@@ -636,6 +638,7 @@ local function eelStep(a: Awake, eel: Eel, now: number)
 			local along = math.clamp(to:Dot(eel.aim), 0, eel.reach + 1)
 			if d.wet and (to - eel.aim * along).Magnitude < EEL.Wide then
 				d.human.Health -= EEL.Bite * d.human.MaxHealth
+				Limbs.hit(d.char, nil, { Damage = EEL.Bite * 100, Wound = "bite" }) -- [ElysiumLimbWounds] the teeth show, nothing more
 				Rules.struck(d.rules)
 				tell(player, d)
 				if remote then
@@ -969,10 +972,14 @@ end
 
 -- Where a drowned pack comes to rest (LootService finds no floor under open water).
 function Service.sink(position: Vector3): Vector3
-	if not Sea.covers(position.X, position.Z) then
+	Sea.into(nil, position)
+	local open = Sea.covers(position.X, position.Z)
+	local floor = if open then floorAt(position.X, position.Z) else 0
+	Sea.into()
+	if not open then
 		return position
 	end
-	local y = math.max(floorAt(position.X, position.Z) + 1, position.Y - Config.Loot.Sinks)
+	local y = math.max(floor + 1, position.Y - Config.Loot.Sinks)
 	return Vector3.new(position.X, math.min(y, position.Y), position.Z)
 end
 

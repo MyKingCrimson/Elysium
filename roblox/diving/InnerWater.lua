@@ -1,8 +1,8 @@
 --!strict
--- Purpose: the water that stands inside a mine, said in the words of Sea, so that swimmers there have the same strokes, breath, cold and pressure as in the open sea.
+-- Purpose: picks the water somebody has to do with: the sea under the sky, one of the seas under the ground (Sea.at), or the water that stands inside a mine, all said in the words of Sea, so that the strokes, breath, cold and pressure are the same everywhere.
 -- Dependencies: Sea; Mines.Data.<Site>.water; workspace.Mines.<Site> and the two copies in workspace.Passages.<Site> (attributes Origin, Water<n> = where basin n stands now, set by MineWorks); player attribute InCave.
--- Public: into(player?, position?) chooses the water for the calls that follow (nothing = the sea); pool() -> surface?; wet(player, position) -> surface?;
---   covers, height, level, depth, bed, current, region as in Sea.
+-- Public: into(player?, position?) chooses the water for the calls that follow (nothing = the sea); pool() -> surface? (a mine's); below() -> "under" | "core"? (a sea under the ground); wet(player, position) -> surface?;
+--   covers (false as well in a dry mine), height, level, depth, bed, current, region as in Sea.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -12,11 +12,13 @@ local CFG = {
 	Edge = 1, -- studs round a cell of the water's grid that still count as in it: the rock stands a little inside the grid
 	Under = 3, -- and this far under its floor
 	Over = 14, -- this high above the water it is known already: whoever falls in is caught at the surface
+	Below = -1500, -- under this height the sea under the sky ends
 	Region = "bay", -- still, sheltered water: how fast the cold climbs
 }
 
 local Inner = {}
 local top: number?, floor = nil, 0
+local sea, dry = Sea, false -- the open water that was chosen; whether there is none here
 local data: { [string]: any } = {}
 local bounds: { [any]: { number } } = {}
 
@@ -102,9 +104,24 @@ local function find(player: Player, p: Vector3): (number?, number)
 end
 
 function Inner.into(player: Player?, p: Vector3?)
-	top = nil
-	if player and p and player:GetAttribute("InCave") then top, floor = find(player, p) end
+	top, sea, dry = nil, Sea, false
+	if not p then return end
+	local cave = player and player:GetAttribute("InCave")
+	if player and cave then
+		top, floor = find(player, p)
+		if top then return end
+	end
+	if p.Y > CFG.Below then
+		dry = cave ~= nil
+	elseif Sea.at then
+		sea = Sea.at(p.Y)
+		dry = type(cave) == "string" and cave ~= "Below" -- in a mine as deep as that
+	else
+		dry = true -- an older sea knows nothing of the waters below: there the engine's own swimming stands
+	end
 end
+
+function Inner.below(): string? return if top == nil and sea ~= Sea then sea.id else nil end
 
 function Inner.pool(): number? return top end
 
@@ -113,15 +130,15 @@ function Inner.wet(player: Player, p: Vector3): number?
 	return y and p.Y < y and y or nil
 end
 
-function Inner.covers(x: number, z: number): boolean return top ~= nil or Sea.covers(x, z) end
-function Inner.height(x: number, z: number, now: number): number return top or Sea.height(x, z, now) end
-function Inner.level(x: number, z: number, now: number): number return top or Sea.level(x, z, now) end
-function Inner.depth(x: number, z: number, now: number): number return if top then top - floor else Sea.depth(x, z, now) end
-function Inner.bed(x: number, z: number): number return if top then floor else Sea.bed(x, z) end
-function Inner.region(x: number, z: number): string return if top then CFG.Region else Sea.region(x, z) end
+function Inner.covers(x: number, z: number): boolean return top ~= nil or not dry and sea.covers(x, z) end
+function Inner.height(x: number, z: number, now: number): number return top or sea.height(x, z, now) end
+function Inner.level(x: number, z: number, now: number): number return top or sea.level(x, z, now) end
+function Inner.depth(x: number, z: number, now: number): number return if top then top - floor else sea.depth(x, z, now) end
+function Inner.bed(x: number, z: number): number return if top then floor else sea.bed(x, z) end
+function Inner.region(x: number, z: number): string return if top then CFG.Region else sea.region(x, z) end
 function Inner.current(x: number, z: number, now: number): (number, number)
 	if top then return 0, 0 end
-	return Sea.current(x, z, now)
+	return sea.current(x, z, now)
 end
 
 return Inner

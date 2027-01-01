@@ -15,6 +15,7 @@ local Quality = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
 
 local Place = {}
 local SHOW = {
+	Lowest = -1500, -- an eye under this is in the world below
 	Range = 170, Fade = 70, -- studs beyond a place's edge at which it is there; at which its water begins
 	Lamps = { [0] = 6, 12, 22, 36 }, Lights = { [0] = 0, 2, 4, 6 }, -- soft balls round the lamps; real lights among them
 	Fish = { [0] = 24, 60, 110, 170 }, Far = { [0] = 12, 20, 30, 60 }, -- fish in sight; pictures a second for animals beyond Near
@@ -383,7 +384,7 @@ function Place.step(dt: number, now: number, eye: Vector3, under: boolean)
 		slow = 0.5
 		for _, place in Places.List do
 			local reach = Places.Radius + SHOW.Range
-			local near = Places.on() and eye.Y < 60 and (place.x - eye.X) ^ 2 + (place.z - eye.Z) ^ 2 < reach * reach
+			local near = Places.on() and eye.Y < 60 and eye.Y > SHOW.Lowest and (place.x - eye.X) ^ 2 + (place.z - eye.Z) ^ 2 < reach * reach
 			if near and not live[place.id] then
 				bring(place)
 				break -- one in half a second

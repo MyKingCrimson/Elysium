@@ -3,7 +3,7 @@ LEVELS = {}
 local RS, SSS, SS = services.ReplicatedStorage, services.ServerScriptService, services.ServerStorage
 local set = make("Folder", "Diving", RS)
 for _, n in { "DiveConfig", "DiveRules", "DiveMove", "SwimPose", "DiveSack", "DiveEdge", "DivePlaces", "DivePlaceFinds", "SeaAnimalMoves", "SeaAnimal", "SeaAnimalWill", "SeaAnimalLiving", "DivePlace", "DiveFilm", "InnerWater", "DiveSites", "DiveItems", "DiveLook", "DiveLife", "DiveBeasts", "DiveEel", "DiveScene", "DiveHud", "DiveClient" } do place(n, set) end place("WaterEdge", RS)
-for _, n in { "Sea", "SeaConfig", "SeaField", "SeaBedData", "SeaShoreData", "SeaClear", "SeaWhirl", "SeaBeast", "SeaChurn" } do if MODS[n] then place(n, RS) end end
+for _, n in { "SeaWater", "Sea", "SeaConfig", "SeaField", "SeaBedData", "SeaShoreData", "SeaClear", "SeaWhirl", "SeaBeast", "SeaChurn" } do if MODS[n] then place(n, RS) end end
 local Sea = lib("Sea") Sea.setClock(0, 1)
 place("SeaClock", RS, { now = function() return clock end })
 place("QualityService", RS, { GetLevel = function() return 1 end, OnChanged = function() end })
@@ -13,6 +13,7 @@ THEME(theme, hex)
 place("ElysiumTheme", RS, theme)
 place("MorayRig", RS, { Parts = {} })
 place("MorayMotion", RS, { Strike = { frames = 146 }, new = function() return {} end, update = function() return {} end })
+place("LimbService", SSS, { hit = function(char, by, blow) BITTEN = blow.Wound end })
 place("DiveService", SSS)
 ME = make("Player", "Ringbearer")
 players.LocalPlayer, players.list = ME, { ME }

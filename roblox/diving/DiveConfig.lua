@@ -29,7 +29,7 @@ Config.Pressure = { Limit = 70, Breath = 28, HurtFrom = 45, Hurt = 0.035 } -- ev
 
 -- Cold climbs from 0 to 1. Seconds from warm to frozen at the surface by day; deeper and by night it goes faster.
 Config.Cold = {
-	Seconds = { orchard = 420, storm = 260, north = 110, reefs = 900, south = 320, cradle = 380, bay = 700 },
+	Seconds = { orchard = 420, storm = 260, north = 110, reefs = 900, south = 320, cradle = 380, bay = 700, under = 210, core = 150 },
 	Depth = 110, Night = 1.35, -- twice as fast this deep
 	Warm = 70, -- seconds on land from frozen to warm
 	Numb = 0.55, NumbBreath = 0.7, NumbSpeed = 0.82, -- from here on lungs and arms are weaker, fully so at 1
@@ -136,6 +136,7 @@ Config.Net = { Step = 0.2, Tell = 0.5, Burst = 6, PerSecond = 4, Pack = 2, Ashor
 Config.Look = {
 	Motes = { [0] = 0, 14, 30, 46 }, Shafts = { [0] = 0, 2, 4, 6 }, Bubbles = { [0] = 3, 6, 10, 14 },
 	EyesRange = 60, EyesNight = 0.35, -- how far that faint light reaches; how much of it is added by night in every water
+	Below = 120, Lowest = -1500, -- how far the eye sees in the black seas under the ground; under this height nothing of the upper sea is drawn
 	Range = 320, -- finds, weed and eels are only drawn this near
 	LightUpTo = 1, -- quality levels 0 to this one stand the light version of a place (<model>_Low), where there is one
 	Shade = 0.3, ShadeGoes = 1.4, -- how much darker it gets as a leviathan comes for the diver, seconds until that is gone

@@ -8,13 +8,13 @@ def module(name, path): return 'MODS["%s"] = function(script, require)\n%s\nend\
 own = [n for n in sorted(os.listdir(SET)) if re.fullmatch(r"(Dive\w+|SwimPose|InnerWater|SeaAnimal\w*)\.lua", n)]
 out = 'MODS = {}\n' + read(os.path.join(HERE, 'stubs.luau'))
 out += ''.join(module(n[:-4], os.path.join(SET, n)) for n in own)
-out += ''.join(module(os.path.splitext(n)[0], os.path.join(SEA, n)) for n in sorted(os.listdir(SEA)) if re.fullmatch(r'Sea(Config|Field|BedData|ShoreData|Clear|Whirl|Beast|Churn|)\.luau?', n))
+out += ''.join(module(os.path.splitext(n)[0], os.path.join(SEA, n)) for n in sorted(os.listdir(SEA)) if re.fullmatch(r'Sea(Config|Field|BedData|ShoreData|Clear|Whirl|Beast|Churn|Water|)\.luau?', n))
 out += module('WaterEdge', os.path.join(SET, '..', 'src', 'shared', 'WaterEdge.lua'))
 out += 'function THEME(UI, hex)\n%s\nend\n' % read(os.path.join(SET, 'theme_dive.lua.txt'))
 out += 'FIXTURE = (function()\n%s\nend)()\n' % read(os.path.join(HERE, 'motion_fixture.luau'))
 out += 'WAYS = (function()\n%s\nend)()\n' % read(os.path.join(HERE, 'ways_fixture.luau'))
 runs = []
-for test in sys.argv[3:] or ('rules_test', 'game_test', 'alone_test', 'mines_test', 'living_test'): # each stands alone, so they run at the same time
+for test in sys.argv[3:] or ('rules_test', 'game_test', 'alone_test', 'mines_test', 'living_test', 'below_test'): # each stands alone, so they run at the same time
     with tempfile.NamedTemporaryFile('w', suffix='.luau', delete=False, encoding='utf-8') as f:
         f.write(out + '\ndo\n' + read(os.path.join(HERE, test + '.luau')) + '\nend\nprint("%s ok, " .. CHECKS .. " checks")\n' % test)
     runs.append((f.name, subprocess.Popen([LUAU, f.name])))

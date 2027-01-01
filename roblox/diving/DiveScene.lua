@@ -323,7 +323,7 @@ local function stepSites(eye: Vector3)
 		return
 	end
 	for _, site in Sites.Sites do
-		local near = not Sites.kept(site.x, site.z, 0) and (site.x - eye.X) ^ 2 + (site.z - eye.Z) ^ 2 < (site.radius + LOOK.Range) ^ 2
+		local near = eye.Y > LOOK.Lowest and not Sites.kept(site.x, site.z, 0) and (site.x - eye.X) ^ 2 + (site.z - eye.Z) ^ 2 < (site.radius + LOOK.Range) ^ 2
 		local model = standing[site.id]
 		if near and not model then
 			local light = Quality.GetLevel() <= LOOK.LightUpTo and models:FindFirstChild(site.model .. "_Low")
@@ -393,7 +393,7 @@ local function stepSwimmers(eye: Vector3, now: number)
 			local d = dressed[char] or dress(char)
 			if d then
 				-- a breath let go every few seconds, more with a hard stroke
-				local under = if player:GetAttribute("InCave") then char:GetAttribute("Swim") == "under" else d.mouth.WorldPosition.Y < Sea.height(root.Position.X, root.Position.Z, now) -- [ElysiumMines] in a mine the server's word
+				local under = if player:GetAttribute("InCave") and player:GetAttribute("InCave") ~= "Below" then char:GetAttribute("Swim") == "under" else d.mouth.WorldPosition.Y < (if Sea.at then Sea.at(root.Position.Y) else Sea).height(root.Position.X, root.Position.Z, now) -- [ElysiumMines] in a mine the server's word
 				local beat = (now * 0.35 + #player.Name * 0.31) % 1 < 0.22
 				d.bubbles.Rate = LOOK.Bubbles[level]
 				d.bubbles.Enabled = under and beat
@@ -573,7 +573,7 @@ function Scene.step(dt: number, now: number, under: boolean)
 		stepLifts(finds, now)
 	end
 	Place.step(dt, now, eye, under) -- also on land: that is where a place is put away
-	if Players.LocalPlayer:GetAttribute("InCave") or not Sea.covers(eye.X, eye.Z) or eye.Y > 60 then -- nobody sees the sea from inside a mine
+	if Players.LocalPlayer:GetAttribute("InCave") or not Sea.covers(eye.X, eye.Z) or eye.Y > 60 or eye.Y < LOOK.Lowest then -- nobody sees the sea from inside a mine
 		return
 	end
 	stepFloor(eye, under, now)

@@ -60,6 +60,18 @@ local function buildWalls()
 	end
 end
 
+-- In the seas under the ground there is no sky and no sun to take away: only their mist gives way to the water's own colour, and comes back.
+local mist: { from: number, to: number, tone: Color3 }?
+local function sink(tone: Color3?)
+	if tone then
+		mist = mist or { from = Lighting.FogStart, to = Lighting.FogEnd, tone = Lighting.FogColor }
+		Lighting.FogStart, Lighting.FogEnd, Lighting.FogColor = 0, LOOK.Below, tone
+	elseif mist then
+		Lighting.FogStart, Lighting.FogEnd, Lighting.FogColor = mist.from, mist.to, mist.tone
+		mist = nil
+	end
+end
+
 local function dive()
 	local found = Lighting:FindFirstChildOfClass("Atmosphere")
 	if found then
@@ -172,7 +184,8 @@ function Look.light(): number
 	return light
 end
 
-function Look.step(dt: number, under: boolean, depth: number, now: number, inner: boolean?) -- inner: water in a mine, which keeps its own dark and mist; only the colour and the sound change
+function Look.step(dt: number, under: boolean, depth: number, now: number, inner: boolean?, tone: Color3?) -- inner: water under the ground, which keeps its own dark; in a mine only the colour and the sound change, in a sea down there the mist takes its tone as well
+	sink(if under then tone else nil)
 	local before = shown
 	shown = math.clamp(shown + (if under then dt else -dt) / LOOK.Fade, 0, 1)
 	if under and not kept and not inner then

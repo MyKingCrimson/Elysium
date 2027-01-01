@@ -3,7 +3,7 @@ LEVELS = {}
 local RS, SSS, SS = services.ReplicatedStorage, services.ServerScriptService, services.ServerStorage
 local set = make("Folder", "Diving", RS)
 for _, n in { "DiveConfig", "DiveRules", "DiveMove", "SwimPose", "DiveSack", "DiveEdge", "DivePlaces", "DivePlaceFinds", "SeaAnimalMoves", "SeaAnimal", "SeaAnimalWill", "SeaAnimalLiving", "DivePlace", "DiveFilm", "InnerWater", "DiveSites", "DiveItems", "DiveLook", "DiveLife", "DiveBeasts", "DiveEel", "DiveScene", "DiveHud", "DiveClient" } do place(n, set) end place("WaterEdge", RS)
-for _, n in { "Sea", "SeaConfig", "SeaField", "SeaBedData", "SeaShoreData", "SeaClear", "SeaWhirl", "SeaBeast", "SeaChurn" } do if MODS[n] then place(n, RS) end end
+for _, n in { "SeaWater", "Sea", "SeaConfig", "SeaField", "SeaBedData", "SeaShoreData", "SeaClear", "SeaWhirl", "SeaBeast", "SeaChurn" } do if MODS[n] then place(n, RS) end end
 local Sea = lib("Sea") Sea.setClock(0, 1)
 place("SeaClock", RS, { now = function() return clock end })
 place("QualityService", RS, { GetLevel = function() return LEVEL or 3 end, OnChanged = function(fn) table.insert(LEVELS, fn) end })
@@ -22,6 +22,7 @@ place("LeviathanService", SSS, { Ended = ended, Slain = slain, lure = function()
 place("SeaFavourService", SSS, { deed = function(_, n) deeds[n] = (deeds[n] or 0) + 1 return 10 end, get = function() return {} end, pass = function(p, kind, s) if s then passes[kind] = s end return passes[kind] or 0 end })
 place("SeaService", SSS, { DryChanged = dry })
 place("ShipService", SSS, { near = function() return {} end, riderAt = function() return nil end })
+place("LimbService", SSS, { hit = function(char, by, blow) BITTEN = blow.Wound end })
 place("DiveService", SSS)
 -- the player and the pack
 local pack = { bag = {}, bar = {} }

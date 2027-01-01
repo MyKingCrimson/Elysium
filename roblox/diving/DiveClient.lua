@@ -20,8 +20,9 @@ local Look = require(here:WaitForChild("DiveLook")) :: any
 local Scene = require(here:WaitForChild("DiveScene")) :: any
 local Hud = require(here:WaitForChild("DiveHud")) :: any
 local Film = require(here:WaitForChild("DiveFilm")) :: any
-local Sea = require(here:WaitForChild("InnerWater")) :: any -- the sea, or the water inside a mine
+local Sea = require(here:WaitForChild("InnerWater")) :: any -- the sea, one of the seas under the ground, or the water inside a mine
 local SeaClock = require(ReplicatedStorage:WaitForChild("SeaClock")) :: any
+local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
 local EDGE = (require(ReplicatedStorage:WaitForChild("WaterEdge")) :: any).CFG
 local M, FLAT, GUARD = Config.Move, Config.Flat, Config.Guard
 
@@ -321,7 +322,18 @@ local function eye(dt: number, now: number)
 		Scene.step(dt, now, false)
 		return
 	end
-	if not player:GetAttribute("InCave") and p.Y > -1500 and Sea.covers(p.X, p.Z) then
+	local below = Sea.below()
+	if below then
+		if Sea.covers(p.X, p.Z) then
+			depth = Sea.level(p.X, p.Z, now) - p.Y
+			under = Sea.height(p.X, p.Z, now) > p.Y
+		end
+		local own = Theme.Sea[below]
+		Look.step(dt, under, math.max(0, depth), now, true, own and own.deep)
+		Scene.step(dt, now, false)
+		return
+	end
+	if Sea.covers(p.X, p.Z) then
 		depth = Sea.level(p.X, p.Z, now) - p.Y
 		local site = Sites.near(p.X, p.Z, 0)
 		under = Sea.height(p.X, p.Z, now) > p.Y and not (site ~= nil and Sites.air(site, p.X, p.Y, p.Z))
@@ -368,19 +380,25 @@ end
 local lastAt, FAR = Vector3.zero, 40 -- where the body was a frame ago; nobody swims this far in one
 
 local function siteNear(p: Vector3, reach: number): any -- a mine may lie under a sunken place, whose air and floor are not its own
-	return if Sea.pool() then nil else Sites.near(p.X, p.Z, reach)
+	return if Sea.pool() or Sea.below() then nil else Sites.near(p.X, p.Z, reach)
 end
 
 local function slowWater(p: Vector3, now: number, char: Model)
 	env.level = Sea.level(p.X, p.Z, now)
 	env.cx, env.cz = Sea.current(p.X, p.Z, now)
-	env.floor = if Sea.pool() then Sea.bed(p.X, p.Z) else Sites.floor(p.X, p.Z, Sea.bed(p.X, p.Z))
+	if Sea.below() then -- what is known of the ground down there is coarse: the islands themselves are asked
+		rays.FilterDescendantsInstances = { char }
+		local ground = workspace:Raycast(p, Vector3.new(0, -60, 0), rays)
+		env.floor = math.max(Sea.bed(p.X, p.Z), if ground then ground.Position.Y else -math.huge)
+	else
+		env.floor = if Sea.pool() then Sea.bed(p.X, p.Z) else Sites.floor(p.X, p.Z, Sea.bed(p.X, p.Z))
+	end
 	env.load = tonumber(char:GetAttribute("CarryShare")) or 0
 	env.armour = player:GetAttribute("CardSwimInIron") and 0 or tonumber(char:GetAttribute("GearArmor")) or 0 -- [ElysiumJobPerks]
 	env.stone = char:GetAttribute("DiveStone") == true
 	ruleEnv.region = Sea.region(p.X, p.Z)
 	local hour = game:GetService("Lighting").ClockTime
-	ruleEnv.night = hour < 6 or hour > 18.5
+	ruleEnv.night = not Sea.below() and (hour < 6 or hour > 18.5)
 end
 
 local function feel(dt: number, p: Vector3, up: Vector3, wet: boolean)
@@ -438,7 +456,7 @@ function Client.step(dt: number)
 	end
 	local p = root.Position
 	Sea.into(player, p)
-	if not Sea.pool() and (player:GetAttribute("InCave") or p.Y < -1500) or not Sea.covers(p.X, p.Z) then -- [ElysiumMines]
+	if not Sea.covers(p.X, p.Z) then -- nor in a dry mine
 		leave()
 		Edge.air(dt, nil, 0, 0)
 		feel(dt, p, Vector3.yAxis, false)
