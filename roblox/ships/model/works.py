@@ -67,6 +67,8 @@ class Room:
 
 WINE, UNDYED, SLATE, LINE, STEEL = (.60, .20, .18), (1.0, .93, .78), (.42, .52, .58), (1.0, .90, .70), (.36, .35, .37)
 
+DARK = ("jaeger", "deepmaw")  # hulls so dark that only pale wood shows on them
+
 
 def ribbon(m, p, l, w, hue, Q, seed, rows=6):
     """A strip of old cloth that the wind carries aft; it hangs where it hangs, the ship does the moving."""
@@ -142,13 +144,14 @@ def works(id, ships, parts, listing):
     proud = float(np.clip(s.L * G / 62, .30, 1.0)); busy = float(np.clip(s.L * G / 60, .45, 1.6))  # how far a plank must stand off to clear her strakes; how many she has room for
     # ---- caulking: fresh oak let into her sides, tar round every piece
     used = []
+    big_ = 1 + (grand - 1) * .5
     for n, many in ((1, 3), (2, 8)):
         m = fit("Caulking", n, "wood_deck")
         for sd in (1, -1):
             for _ in range(max(1, round(many * busy))):
                 for _try in range(60):
-                    a = rnd.uniform(-.80, .84); wl = level(a); u = wl + (1 - wl) * rnd.uniform(.10, .74); l = (1, 1.3)[n - 1] * rnd.uniform(2.6, 5.6) * size * (.6 + .4 * proud) / (s.L * G) / 2; h = (1, 1.35)[n - 1] * rnd.uniform(.50, .74) * size * (.6 + .4 * proud)
-                    if all(abs(a - b) > l + k + .02 or abs(u - v) * (s.rail(a) - s.keel(a)) * G > 1.6 * size or sd != e for b, v, k, e in used) and all(abs(a - b) > l + k for b, k in hooks): break
+                    a = rnd.uniform(-.80, .84); wl = level(a); u = wl + (1 - wl) * rnd.uniform(.10, .74); l = (1, 1.3)[n - 1] * big_ * rnd.uniform(2.6, 5.6) * size * (.6 + .4 * proud) / (s.L * G) / 2; h = (1, 1.35)[n - 1] * big_ * rnd.uniform(.50, .74) * size * (.6 + .4 * proud)
+                    if all(abs(a - b) > l + k + .02 or abs(u - v) * (s.rail(a) - s.keel(a)) * G > 1.6 * size * big_ or sd != e for b, v, k, e in used) and all(abs(a - b) > l + k for b, k in hooks): break
                 used.append((a, u, l, sd)); tone = .62 + .46 * rnd.random()
                 for grow, out, hue in ((.13 * size, .34 * proud, PITCH), (0, .42 * proud, [c * tone for c in OAK])):  # the tar squeezes out round the plank
                     for f in (1,):
@@ -188,16 +191,16 @@ def works(id, ships, parts, listing):
         m = fit("Grapnels", n, "wood_deck"); k = size * grow; a = hang(2.3 * k, 2.2 * k, want)
         for sd in (1, -1): hook(m, wall(a, -.25 * k, sd), k * .92, sd)
     # ---- taken boards: a plank from every ship she has beaten, one over the other by the stern
-    told_boards = []
+    told_boards = []; big = 1 + (grand - 1) * .8
     for n, many in ((1, 2), (2, 4)):
         m = fit("TakenBoards", n, "wood_deck")
         for sd in (1, -1):
             for j in range(many):
-                i = len([q for q in told_boards if q == sd]); told_boards.append(sd); l = rnd.uniform(4.2, 6.8) * size * (.55 + .45 * proud); h = rnd.uniform(.75, 1.0) * size * (.7 + .3 * proud); col = LACK[(i * 5 + (sd < 0) * 2) % 6]; col_, row = i % 2, i // 2
-                a = .80 - col_ * 6.4 * size / (s.L * G) + rnd.uniform(-.02, .02); H = (s.rail(a) - s.keel(a)) * G; u = .93 - (1.18 * size * row + .15) / H; lean = rnd.uniform(-.09, .09); X = np.linspace(-l / 2, l / 2, 6); ends = rnd.uniform(-.35, .35, (2, 2))
+                i = len([q for q in told_boards if q == sd]); told_boards.append(sd); l = big * rnd.uniform(4.2, 6.8) * size * (.55 + .45 * proud); h = big * rnd.uniform(.75, 1.0) * size * (.7 + .3 * proud); col = LACK[(i * 5 + (sd < 0) * 2) % 6]; col_, row = i % 2, i // 2
+                a = .80 - col_ * 6.4 * big * size / (s.L * G) + rnd.uniform(-.02, .02); H = (s.rail(a) - s.keel(a)) * G; u = .93 - (1.18 * big * size * row + .15 + .5 * (big - 1) * size) / H; lean = rnd.uniform(-.09, .09); X = np.linspace(-l / 2, l / 2, 6); ends = rnd.uniform(-.35, .35, (2, 2))
                 def on(x, y, out): p, T = side(a + x / (s.L * G), u, sd, out); return Q(p + T @ V(0, y + x * lean, 0))
                 n0, v0 = len(m.f), len(m.v); g = [[on(x + (ends[0][int(y > 0)] if x == X[0] else ends[1][int(y > 0)] if x == X[-1] else 0), y * h / 2, out) for x in X] for y, out in ((-1, -.1), (-1, (.50 + .12 * col_) * proud), (-.33, (.54 + .12 * col_) * proud), (.33, (.54 + .12 * col_) * proud), (1, (.50 + .12 * col_) * proud), (1, -.1))]
-                m.quadgrid(g, lambda i, j: (j * .18, i * .11)); m.facing(n0, lambda q, sd=sd: (sd, 0, 0)); worn = rnd.uniform(.55, 1.25, 40); dab(m, v0, lambda i, q, col=col, worn=worn: [c * (.35 if i // 6 in (0, 5) else worn[i % 40]) * .8 + .12 for c in col])
+                m.quadgrid(g, lambda i, j: (j * .18, i * .11)); m.facing(n0, lambda q, sd=sd: (sd, 0, 0)); worn = rnd.uniform(.55, 1.25, 40); dab(m, v0, lambda i, q, col=col, worn=worn: [c * (.35 if i // 6 in (0, 5) else worn[i % 40]) * (1.0 if id in DARK else .8) + .12 for c in col])
                 for x in (-.36, .36): p, T = side(a + l * x / (s.L * G), u, sd, (.60 + .12 * col_) * proud); box(m, p + T @ V(0, l * x * lean, 0), (.16, .22, .22), (.36, .34, .34), T)
     # ---- what stands on her deck
     for n, wants in ((1, (-.15,)), (2, (.25, -.45))):  # bolt racks
@@ -278,13 +281,14 @@ def works(id, ships, parts, listing):
     # ---- the third steps: larger, seen from another ship, each with a mark of its deed
     B = size * 1.25 * grand; CLAY = (.80, .56, .44)
     m = fit("Caulking", 3, "wood_deck")  # one long new strake from bow to stern, and what was mended pressed into it
+    tall = 1.35 if grand > 1.3 else 1  # on a great side it must still be a line one sees
     for sd in (1, -1):
         run = lambda a: (lambda w: w + (1 - w) * .40)(level(a)); cuts = [-.74] + sorted(rnd.uniform(-.45, .40, 2)) + [.66]
         for a0, a1 in zip(cuts, cuts[1:]):
-            tone = rnd.uniform(.66, .84)
-            for hh, out, hue in ((.78 * B, .58 * proud + .04, PITCH), (.58 * B, .70 * proud + .04, [c * tone for c in OAK])):
+            tone = rnd.uniform(.66, .84) * (1.5 if id in DARK else 1)
+            for hh, out, hue in ((.78 * B * tall, .58 * proud + .04, PITCH), (.58 * B * tall, .70 * proud + .04, [c * tone for c in OAK])):
                 E = np.linspace(a0 + .004, a1 - .004, 12); n0, v0 = len(m.f), len(m.v); m.quadgrid([[Q(p + T @ V(0, w * hh, 0)) for p, T in (side(e, run(e), sd, lift) for e in E)] for w, lift in ((-1, -.2), (-1, out), (1, out), (1, -.2))], lambda i, j: (j * .5, i * .12)); m.facing(n0, lambda q, sd=sd: (sd, 0, 0)); dab(m, v0, lambda i, q, hue=hue: hue)
-        half_ = s.L * G; wedges(m, lambda x, y, sd=sd: (lambda p, T: (p + T @ V(0, y, 0), T))(*side(x / half_, run(x / half_), sd, .72 * proud + .07)), -.60 * half_, .56 * half_, .78 * B, PITCH, 1, True)
+        half_ = s.L * G; wedges(m, lambda x, y, sd=sd: (lambda p, T: (p + T @ V(0, y, 0), T))(*side(x / half_, run(x / half_), sd, .72 * proud + .07)), -.60 * half_, .56 * half_, .78 * B * tall, PITCH, 1, True)
     m = fit("StemBands", 3, "iron")  # the whole stem in iron, a notch for every ship she has run down, and a ram that shows it
     for hull in ((1, -1) if twin else (0,)):
         C = V(hull * twin, 0, 0); low = float(np.clip(level(-.9) - .05, .05, .6)); rows = 15; back = .10 if s.L * G > 60 else .16; g = []
