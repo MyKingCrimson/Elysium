@@ -25,6 +25,9 @@ for w in WHO:
         f=H/'clips'/f'Clip{w}{i if i>1 else ""}.lua'
         if f.exists(): t+=f'do local m=inst("M","{f.stem}"); m.run={fn("clips/"+f.name)}; table.insert(clipMods,m) end\n'
 t+='''local P=inst("F","L",{inst("M","LeviathanMotion"),inst("F","Clips",clipMods)}); local cache={}
+for _,n in {"LeviathanLiving","LeviathanRigLotan"} do table.insert(P.kids,inst("M",n)) end
+P:FindFirstChild("LeviathanLiving").run='''+fn('LeviathanLiving.lua')+'''
+P:FindFirstChild("LeviathanRigLotan").run='''+fn('LeviathanRigLotan.lua')+'''
 P:FindFirstChild("LeviathanMotion").run='''+fn('LeviathanMotion.lua')+'''
 local function require(m) if m.Name=="Sea" then return {level=function() return 3 end} end; if not cache[m] then cache[m]=m.run(m) end return cache[m] end
 local Body=('''+fn('LeviathanBody.lua')+''')({Parent=P}); local Motion=require(P:FindFirstChild("LeviathanMotion")); local rnd=Random and Random.new(1)
@@ -46,6 +49,18 @@ for wi,w in {"Lotan","Kishar","Shaqum","Nuru","Labbu"} do
  SEEN=nil; print(string.format("ok    %s: %d joints on screen (%s) lie where the clip puts them, worst %.3f studs",w,count,tostring(shown),worst)); assert(count>40 and worst<.05,w)
  Body.ended(wi); for _=1,600 do clock+=1/60; if beat then beat(1/60) end end; assert(beat==nil,"not cleaned up"); table.clear(BUILT)
 end
+-- the one who lives: same way of putting together, moved by LeviathanLiving
+do local Rig=require(P:FindFirstChild("LeviathanRigLotan")); local Living=require(P:FindFirstChild("LeviathanLiving")); local store=inst("Folder","Lotan",nil,{Living=true}); for i,k in meshes.kids do if k.Name=="Lotan" then meshes.kids[i]=store end end
+ local S,r0=r24(),r24(); local part=inst("MeshPart","Lev",nil,{Piece="Front",Detail="Near"}); local made={}; local root=inst("Bone","Root"); root.CFrame=CFrame.new(vec(20,40,-30))*S*r0; table.insert(part.kids,root)
+ for n,name in Rig.names do local h=Rig.rest[n]; local k=Rig.parent[n]; local g=k>0 and Rig.rest[k] or {0,0,0}; local b=inst("Bone",name); b.CFrame=cf(r0:Inverse()*vec(h[1]-g[1],h[2]-g[2],h[3]-g[3]),ID); made[n]=b; table.insert((k>0 and made[k] or root).kids,b) end; for _,d in {"Near","Mid","Far"} do local c=part:Clone(); c.at={Piece="Front",Detail=d}; table.insert(store.kids,c) end; table.clear(BUILT)
+ table.insert(world.kids,inst("Folder","Lotan77",nil,{At=vec(500,.7,-900),Prey=vec(900,0,-1900)})); clock=100; Body.stage(77,"measure","Lotan"); local a=Living.new(Rig,77); a:stage("measure",100); local look=vector.create(900,0,-1900); local s
+ for f=1,60*16 do clock+=1/60; if f==60*12 then Body.windup(77,"ram",900,-1900,3.4); a:windup("ram",900,-1900,3.4,clock) end; beat(1/60); s=a:step(clock,500,-900,.7,0,look) end
+ local out={}; a:pose(out); local worst,count=0,0; local at={}; for n in Rig.names do local o=(n-1)*7; local h=Rig.rest[n]; local k=Rig.parent[n]; local g=k>0 and Rig.rest[k] or {0,0,0}; at[n]=(k>0 and at[k] or CFrame.new(s.x,3,s.z))*CFrame.new(h[1]-g[1],h[2]-g[2],h[3]-g[3])*CFrame.new(out[o+5],out[o+6],out[o+7],out[o+1],out[o+2],out[o+3],out[o+4]) end
+ for i=1,#Rig.spine do local p=a.p[i]; worst=math.max(worst,(at[i].Position-vec(p.x,p.y+3,p.z)).Magnitude) end; assert(worst<.05,"the spine lies on her line "..worst)
+ local num={}; for n,name in Rig.names do num[name]=n end
+ for _,q in BUILT do if q.Parent then local function walk(node,f) for _,b in node.kids do local x=f*b.CFrame*(b.Transform or CFrame.new(0,0,0)); if num[b.Name] then worst=math.max(worst,(x.Position-at[num[b.Name]].Position).Magnitude); count+=1 end; walk(b,x) end end; walk(q,q.CFrame) end end
+ print(string.format("ok    Lotan alive: %d joints on screen lie where LeviathanLiving puts them, worst %.3f studs",count,worst)); assert(count==#Rig.names and worst<.05)
+ Body.ended(77); for _=1,60*25 do clock+=1/60; if beat then beat(1/60) end end; assert(beat==nil,"not cleaned up") end
 print("ALL OK")
 '''
 t=t.replace('function I:Clone()','BUILT={}; SEEN=nil; function I:Clone()').replace('o.CFrame=self.CFrame; return o end','o.CFrame=self.CFrame; if self.Class=="MeshPart" then table.insert(BUILT,o) end return o end')

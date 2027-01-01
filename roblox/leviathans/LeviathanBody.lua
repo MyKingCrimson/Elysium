@@ -1,6 +1,6 @@
 --!strict
 -- Purpose: her real body on this screen: puts the imported pieces together, lays them on the bones of the moment and changes to lighter pieces far away. Looks only, the server's parts take the hits.
--- Dependencies: LeviathanMotion and Clips.Clip<Who> beside this module, Sea; ReplicatedStorage.LeviathanMeshes.<Who> (filed by install_leviathan_bodies.lua). Without the meshes nothing happens.
+-- Dependencies: LeviathanMotion and Clips.Clip<Who> beside this module, or LeviathanLiving and LeviathanRig<Who> for the ones who live (their folder of meshes has the attribute Living); Sea; ReplicatedStorage.LeviathanMeshes.<Who> (filed by install_leviathan_bodies.lua). Without the meshes nothing happens.
 -- Public: stage(id, stage, kindId), windup(id, what, x, z, seconds), ended(id); LeviathanClient calls them with the server's events.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -13,13 +13,13 @@ local CFG = {
 	Mid = 2600, Far = 6500, Slack = 0.12, -- studs from the eye where the lighter pieces take over; share they overlap, so nothing flickers between two
 	Beat = { Near = 0, Mid = 1 / 30, Far = 1 / 12 }, -- seconds between two poses
 	Repeat = { Shaqum = { piece = "Middle", times = 4 } }, -- the length of him that is laid down again and again
-	Throat = { Shaqum = { bone = "Head", at = Vector3.new(0, 0, 189), size = Vector3.new(162, 150, 108) } }, -- closes a gullet that ends open: a black egg behind the lip, in the rest frame of that bone (right, up, back)
+	Throat = { Shaqum = { bone = "S01", at = Vector3.new(0, 0, 49.5), size = Vector3.new(162, 150, 108) } }, -- closes a gullet that ends open: a black egg behind the lip, in the rest frame of that bone (right, up, back). On the neck, not the head: the neck bends away from the head and the egg would break through the skin
 	Leave = { Shaqum = { Tail1 = true, Tail2 = true } }, -- always under the ice
 }
 
 type Bend = { bone: Bone, n: number, turn: CFrame }
 type Piece = { part: MeshPart, seat: CFrame, bends: { Bend }, track: number, detail: string, glow: boolean }
-type Body = { id: number, kind: string, clip: any, director: any, pieces: { Piece }, poses: { { number } }, from: { { number } }, shown: string, due: number, folder: Folder, was: Vector3?, speed: number, over: boolean?, throat: { part: BasePart, n: number, at: CFrame }? }
+type Body = { id: number, kind: string, clip: any, director: any, pieces: { Piece }, poses: { { number } }, from: { { number } }, shown: string, due: number, folder: Folder, was: Vector3?, speed: number, living: boolean, over: boolean?, throat: { part: BasePart, n: number, at: CFrame }? }
 
 local Body = {}
 local live: { [number]: Body } = {}
@@ -108,13 +108,15 @@ end
 local function build(id: number, kind: string): Body?
 	local meshes = ReplicatedStorage:FindFirstChild("LeviathanMeshes")
 	local store = meshes and meshes:FindFirstChild(kind)
-	local clip = store and clipOf(kind)
+	local brain, rig = (script.Parent :: any):FindFirstChild("LeviathanLiving"), (script.Parent :: any):FindFirstChild("LeviathanRig" .. kind)
+	local living = store ~= nil and store:GetAttribute("Living") == true and brain ~= nil and rig ~= nil
+	local clip: any = store and (living and { tracks = { require(rig) :: any } } or clipOf(kind))
 	if not store or not clip then
 		return nil
 	end
 	local folder = Instance.new("Folder")
 	folder.Name = "LeviathanBody" .. id
-	local body: Body = { id = id, kind = kind, clip = clip, director = Motion.new(kind, clip), pieces = {}, poses = {}, from = {}, shown = "", due = 0, folder = folder, was = nil, speed = 0 }
+	local body: Body = { id = id, kind = kind, clip = clip, director = living and (require(brain) :: any).new(clip.tracks[1], id) or Motion.new(kind, clip), living = living, pieces = {}, poses = {}, from = {}, shown = "", due = 0, folder = folder, was = nil, speed = 0 }
 	for i in clip.tracks do
 		body.poses[i], body.from[i] = {}, {}
 	end
@@ -243,7 +245,8 @@ local function draw(body: Body, t: number, dt: number, eye: Vector3)
 		end
 	end
 	body.was = at
-	local show = body.director:step(t, at.X, at.Z, at.Y, body.speed)
+	local prey = body.living and model and model:GetAttribute("Prey") or nil
+	local show = body.director:step(t, at.X, at.Z, at.Y, body.speed, prey and vector.create(prey.X, 0, prey.Z))
 	if show.hidden then
 		showOnly(body, "none")
 		if body.over then
@@ -264,7 +267,11 @@ local function draw(body: Body, t: number, dt: number, eye: Vector3)
 		return
 	end
 	body.due = t + ((CFG.Beat :: any)[body.shown] or 0)
-	for i, track in body.clip.tracks do
+	if body.living then
+		body.director.calm = body.shown == "Far"
+		body.director:pose(body.poses[1])
+	end
+	for i, track in body.living and {} or body.clip.tracks do
 		Motion.pose(body.clip, track, show.at, body.poses[i])
 		if show.k < 1 then
 			Motion.pose(body.clip, track, show.from, body.from[i])

@@ -2,7 +2,7 @@ local fails = 0
 local function check(name, ok, note) print((ok and "ok    " or "FAIL  ") .. name .. (note ~= nil and ("  [" .. tostring(note) .. "]") or "")); if not ok then fails += 1 end end
 local RS, SSS, SS = services.ReplicatedStorage, services.ServerScriptService, services.ServerStorage
 local set = named("ModuleScript", "Leviathans", RS)
-for _, n in { "LeviathanConfig", "LeviathanData", "LeviathanItems", "LeviathanBoxes", "LeviathanHitbox", "LeviathanHunt", "LeviathanBelow", "LeviathanRealms", "SeaFavour", "LeviathanClient" } do module(n, set) end
+for _, n in { "LeviathanConfig", "LeviathanData", "LeviathanItems", "LeviathanBoxes", "LeviathanBoxesLive", "LeviathanHitbox", "LeviathanHunt", "LeviathanBelow", "LeviathanRealms", "SeaFavour", "LeviathanClient" } do module(n, set) end
 module("GoddessScene", set, { play = function() return false end }) -- her models are not in the place: the darkness and the words must do
 
 -- the sea, the ships, standing, the bag

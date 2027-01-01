@@ -15,6 +15,7 @@ local folder = ReplicatedStorage:WaitForChild("Leviathans")
 local Config = require(folder:WaitForChild("LeviathanConfig")) :: any
 local Data = require(folder:WaitForChild("LeviathanData")) :: any
 local Items = require(folder:WaitForChild("LeviathanItems")) :: any
+local Hitbox = require(folder:WaitForChild("LeviathanHitbox")) :: any
 local Hunt = require(folder:WaitForChild("LeviathanHunt")) :: any
 local Realms = require(folder:WaitForChild("LeviathanRealms")) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
@@ -110,6 +111,7 @@ end
 
 local function move(l: Live)
 	l.model:SetAttribute("At", Vector3.new(l.hunt.x, l.hunt.yaw, l.hunt.z)) -- her body on the clients follows this
+	l.model:SetAttribute("Prey", Vector3.new(l.hunt.seen.x, 0, l.hunt.seen.z)) -- and looks there
 	local list, frames = {}, {}
 	for _, z in l.hunt:zones() do
 		local p = l.parts[z.id]
@@ -891,6 +893,10 @@ function Service.start()
 	world = Instance.new("Folder")
 	world.Name = "Leviathans"
 	world.Parent = workspace
+	local meshes = ReplicatedStorage:FindFirstChild("LeviathanMeshes")
+	for _, kind in meshes and meshes:GetChildren() or {} do
+		Hitbox.Live[kind.Name] = kind:GetAttribute("Living") == true -- meshes with the finer skeleton move by LeviathanLiving, and strike so
+	end
 	for id in guards do
 		showGuard(id)
 	end

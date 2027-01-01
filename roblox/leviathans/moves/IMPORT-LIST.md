@@ -15,3 +15,5 @@ ALLOWED Dec 30 15:04 Brussels for the PLAYTEST file only, not main. Back up the 
 
 Undo: the backup of the file, or delete ReplicatedStorage.LeviathanMeshes: then only the plain parts show again.
 Checked offline: every joint lies where the baked movement puts it, however the importer turned the mesh (`offline-tests/body_test.py`, `motion_test.py`). Never run in Studio.
+
+Lotan alive (Jan 1 2027, offline, NOT uploaded, needs the user's yes): new FBX of Lotan only (166 joints, from `model/lowpoly/rig2.py`), then the attribute `Living` = true on `ReplicatedStorage.LeviathanMeshes.Lotan`. Without that attribute she plays the old clips.

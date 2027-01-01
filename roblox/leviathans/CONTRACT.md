@@ -90,3 +90,12 @@ Heart-bone to Siren's End: 400 with `bloc:sirens_end`, 600 more with `h_pristane
 
 ## Model files (not uploaded)
 `model/lowpoly/fbx.py OUT` writes `Lev_<Who>_<Piece>[Mid|Far|Glow].fbx` and `Leviathans.json`. Every mesh carries the bone `Root` at the model's own zero. What shines is a small mesh of its own.
+
+## Bodies that live (Lotan, Jan 1 2027)
+- `LeviathanLiving.lua` moves her every picture instead of playing a clip. Her neck is sixteen points on springs that want a pose; a change of mind runs from the eyes to the root, the trunk lies on the road her root has swum with a wave that grows to the tail, arms, sails and feelers hang on their own springs and are thrown about by what they grow on. Fixed steps of 1/75 s on server time and a seed from her id, so every player sees nearly the same.
+- It needs the finer skeleton (`model/lowpoly/rig2.py`, 166 joints, same shape and pictures) and so a NEW UPLOAD. The folder `LeviathanMeshes.Lotan` then gets the attribute `Living = true`; without it everything plays the baked clips as before.
+- The server sets `Prey` (the ship) beside `At` on her model: she looks there.
+- The ram: gathers from 3.6 s before, `place` is exact, then she dives after her head, swims round and rises again. `LeviathanConfig.Living.Up / Back` keep the hunt from telling a ram while she is not standing.
+- Hitboxes of the ram: `LeviathanBoxesLive.lua`, written by `model/lowpoly/boxes_live.py` from the same Lua; run it again after every change of `LeviathanLiving`. Two bodies in different moods differ by at most about 50 studs there, her neck is 140 thick.
+- Checks: `offline-tests/living_test.py` (jumps, folds, length of bones, where blows land, repeats), `body_test.py`, `hunt_test.lua`. Pictures: `model/lowpoly/film_live.py`, `swim_live.py`.
+- Cost measured in the offline Luau: about 0.45 ms a picture for one animal. Not measured in Studio yet.

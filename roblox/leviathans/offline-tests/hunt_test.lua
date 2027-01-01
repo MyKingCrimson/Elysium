@@ -219,6 +219,17 @@ do -- what a blow touches: every blow of every one against ships and swimmers ro
 		end
 		return hits, most, wounds, deep, shoved
 	end
+	do -- the body that lives: same ram, its own boxes; and never told while she is still on her way up
+		Hitbox.Live.Lotan = true
+		local ram for _, a in Data.Kinds.Lotan.attacks do ram = a.id == "ram" and a or ram end
+		local n, most = strike("Lotan", ram, 0, 0); local _, _, wounds, deep = strike("Lotan", ram, 0, 0, true); local off = strike("Lotan", ram, ram.reach * 1.1 + 330, 0)
+		check("Lotan alive, ram: one hit on the place, one wound, none beside or below", n == 1 and wounds == 1 and deep == 0 and off == 0, ("%d, %d, %d, %d"):format(n, wounds, deep, off))
+		local w = world(); local s = ship(w, 1, { hp = 1e9, speed = 20 }); local h = Hunt.new(w.ctx, "Lotan", s, 0, 5); h:step(0.1); h:force("measure"); local up, least, told, before = h.t, 1e9, 0, w.ctx.emit
+		w.ctx.emit = function(e, hh, what, ...) if e == "windup" and what == "ram" then told += 1; least = math.min(least, hh.t - up); up = hh.t + 3.4 end return before(e, hh, what, ...) end
+		h:force("hunt"); for _ = 1, 3000 do if h.over then break end h:step(h.t + 0.1) end
+		check("Lotan alive: the ram waits until she is up again", told > 1 and least >= Config.Living.Up - 0.2, ("%d rams, least wait %.1f s"):format(told, least))
+		Hitbox.Live.Lotan = nil
+	end
 	for _, id in Data.Order do for _, a in Data.Kinds[id].attacks do
 		local mid = a.id == "stones" and 0.6 * a.reach or 0 -- the ring closes round its middle, not on it
 		local n, most = strike(id, a, mid, 0)

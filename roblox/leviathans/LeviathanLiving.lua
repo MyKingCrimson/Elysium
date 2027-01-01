@@ -1,0 +1,940 @@
+--!strict
+-- Purpose: Lotan alive. Her body is moved live, never played from a film: the neck hangs on muscles, the trunk swims the road the head swam, fins and feelers drag behind. Pure numbers, no instances; the server runs the same body for its hitboxes.
+-- Dependencies: LeviathanRig<Who> (joints at rest).
+-- Public: new(rig, seed, bare?) -> animal (calm = true: far away, arms and feelers rest) with :stage(name, t), :windup(id, x, z, seconds, t, from?), :step(t, x, z, yaw, speed, look?) -> show, :pose(out), :solids(out, core) -> capsules, :ready().
+--
+-- Lengths in studs, y above the still sea. Shapes are written in lengths of 30 studs: ahead, left, up, seen from where the neck leaves the water.
+-- A bend is made by one will and reaches every joint at its own moment: eyes, head, neck, root, trunk. Nothing is a loop.
+
+local create, dot, cross, magnitude, normalize = vector.create, vector.dot, vector.cross, vector.magnitude, vector.normalize
+local sin, cos, exp, abs, min, max, clamp, floor, sqrt, pi = math.sin, math.cos, math.exp, math.abs, math.min, math.max, math.clamp, math.floor, math.sqrt, math.pi
+type V = vector
+
+export type Rig = { names: { string }, parent: { number }, rest: { { number } }, spine: { number }, arms: { number } }
+
+local U = 30
+local N = 16 -- joints of will in the neck
+local CFG = {
+	Step = 1 / 75, -- seconds a step of the muscles
+	Body = 192, -- lengths
+	Over = 15, -- the place the server tells is where her head hangs: so far ahead of the root, in lengths
+	Root = { -3.5, 3 }, -- where the neck leaves the water, in the frame the shapes were drawn in
+	-- seconds from the eyes to the root for a change of mind, and for the slow curl that never stops
+	Mind = 1.7, Curl = 3.4,
+	Rise = 7.5, Dive = 3.1,
+	Muscle = 2.7, -- how hard she pulls herself to a pose, per second; the root is slower than the head
+	Depth = 13, Hump = 27, Between = 56, -- the trunk behind: how deep, how high a back comes up, lengths between two backs
+	Bend = 21, -- the tightest circle she can swim, its radius in lengths
+	Ease = 4.5, -- seconds after a dive until the trunk lies wholly in its new line
+	Swim = 15, -- lengths a second she can follow under water
+	Moods = { Low = 5, High = 9 }, -- seconds between two changes of mind
+}
+
+-- the neck from the head down, as drawn for the approved films
+local SHAPES: { [string]: { { number } } } = {
+	tall = { { 15, -1, 33 }, { 10.5, -0.6, 36.6 }, { 4, 0, 37.5 }, { -4, 0.4, 33.5 }, { -9.5, 1, 25.5 }, { -10.5, 1.5, 16 }, { -6.5, 2, 6 }, { -3.5, 3, -4 } },
+	loom = { { 20, -9, 27 }, { 14.5, -7, 31.5 }, { 7, -4.5, 34 }, { -1.5, -2, 32 }, { -8, 0.2, 25 }, { -9.5, 1.4, 15.5 }, { -6.2, 2, 6 }, { -3.5, 3, -4 } },
+	over = { { 17, -15, 31 }, { 11.5, -11, 35 }, { 4, -6.5, 36 }, { -3.8, -2.6, 32.5 }, { -9, 0.2, 25 }, { -10, 1.4, 15.8 }, { -6.4, 2, 6 }, { -3.5, 3, -4 } },
+	bow = { { 25, 3, 17 }, { 20.5, 2.5, 22.5 }, { 13.5, 2, 26.5 }, { 5, 1.6, 27 }, { -2.8, 1.6, 22.5 }, { -6.8, 1.8, 14.5 }, { -5.8, 2.2, 5.4 }, { -3.5, 3, -4 } }, -- comes down to look
+	rear = { { 7, 5, 41 }, { 1.5, 4.5, 43 }, { -4.5, 3.6, 41 }, { -9.5, 2.8, 35 }, { -11.5, 2, 26.5 }, { -10, 1.6, 16.5 }, { -6.3, 2, 6 }, { -3.5, 3, -4 } }, -- as high as she can, looks far
+	back = { { 6, 3, 34 }, { 0.5, 4.5, 38.5 }, { -7, 4.5, 38 }, { -12.5, 3, 32 }, { -13.5, 2, 24 }, { -10.5, 1.8, 15 }, { -6.5, 2, 5.6 }, { -3.5, 3, -4 } },
+	coil = { { 2.5, 3.5, 29 }, { -2, 6.5, 34 }, { -9, 7, 35 }, { -15, 4.6, 30.5 }, { -16, 2.4, 22.5 }, { -11.8, 1.8, 14 }, { -6.6, 2, 5.4 }, { -3.5, 3, -4 } }, -- the last of the gathering: lower, tighter
+	hit = { { 33, -13, 2 }, { 28, -10.5, 12 }, { 20.5, -7.5, 20 }, { 11, -4, 23.5 }, { 1.5, -1, 21 }, { -4.5, 1, 14 }, { -5.5, 2, 5 }, { -3.5, 3, -4 } },
+	under = { { 44, -14, -13 }, { 37, -13.5, -5.5 }, { 31, -11.5, 5 }, { 22.5, -8, 14.5 }, { 12, -4.2, 17.5 }, { 2.5, -0.8, 13.5 }, { -2.6, 1.6, 5.5 }, { -3.3, 3, -4 } },
+	gone = { { 92, -4, -17 }, { 76, -8, -17 }, { 60, -11.5, -16 }, { 46, -13, -11 }, { 36, -12, -3 }, { 27, -9.4, 5 }, { 17, -5.6, 8.8 }, { 7, -1.6, 7 }, { 0.6, 1.4, 2 }, { -2.8, 3, -5 } },
+}
+-- a blow: when each shape is reached, in seconds from the blow
+local STRIKE: { [string]: { { any } } } = {
+	ram = { { -2.5, "over" }, { -1.45, "back" }, { -0.84, "coil" }, { 0.03, "hit" }, { 0.88, "under" }, { 3.9, "gone" } },
+}
+local LAND = { ahead = 33 - CFG.Root[1], left = -13 - CFG.Root[2] } -- where the head comes down, from the root
+local MOODS = { { "loom", 3 }, { "over", 3 }, { "tall", 1.5 }, { "bow", 3 }, { "rear", 2.5 } }
+
+---------------------------------------------------------------------- small helpers
+
+local function soft(a: number, b: number, x: number): number
+	local u = clamp((x - a) / (b - a), 0, 1)
+	return u * u * (3 - 2 * u)
+end
+
+local function hash(n: number): number
+	local v = sin(n * 127.1 + 311.7) * 43758.5453
+	return v - floor(v)
+end
+
+-- a number that wanders between -1 and 1, about one change a unit of x; never repeats
+local function wander(seed: number, x: number): number
+	local i = floor(x)
+	local f = x - i
+	f = f * f * f * (f * (f * 6 - 15) + 10)
+	local a, b = hash(seed + i * 1.37), hash(seed + (i + 1) * 1.37)
+	return (a + (b - a) * f) * 2 - 1
+end
+
+local function catmull(a: V, b: V, c: V, d: V, u: number): V
+	local u2 = u * u
+	local u3 = u2 * u
+	return (b * 2 + (c - a) * u + (a * 2 - b * 5 + c * 4 - d) * u2 + (b * 3 - a - c * 3 + d) * u3) * 0.5
+end
+
+-- the drawn shapes, read again at N even places
+local EVEN: { [string]: { V } } = {}
+for name, list in SHAPES do
+	local p = {}
+	for _, q in list do
+		table.insert(p, create(q[1] - CFG.Root[1], q[2] - CFG.Root[2], q[3]) * U)
+	end
+	local dense, len = { p[1] }, { 0 }
+	for i = 1, #p - 1 do
+		local a, d = p[i - 1] or p[i] * 2 - p[i + 1], p[i + 2] or p[i + 1] * 2 - p[i]
+		for k = 1, 24 do
+			local q = catmull(a, p[i], p[i + 1], d, k / 24)
+			table.insert(len, len[#len] + magnitude(q - dense[#dense]))
+			table.insert(dense, q)
+		end
+	end
+	local out, at = {}, 1
+	for i = 0, N - 1 do
+		local s = len[#len] * i / (N - 1)
+		while at < #len - 1 and len[at + 1] < s do
+			at += 1
+		end
+		out[i + 1] = dense[at] + (dense[at + 1] - dense[at]) * clamp((s - len[at]) / max(len[at + 1] - len[at], 1e-6), 0, 1)
+	end
+	EVEN[name] = out
+end
+
+local UP = create(0, 1, 0)
+
+local function pull(x: number, v: number, to: number, w: number, z: number, h: number, push: number): (number, number)
+	v += h * (w * w * (to - x) - 2 * z * w * v + push)
+	return x + h * v, v
+end
+
+---------------------------------------------------------------------- the animal
+
+local Living = {}
+Living.__index = Living
+
+local STANDS = { measure = true, hunt = true, slack = true, carcass = true }
+
+function Living.new(rig: Rig, seed: number, bare: boolean?): any
+	local self = setmetatable({
+		rig = rig, seed = seed % 997 * 7.13, bare = bare == true, now = nil :: number?, clock = 0,
+		root = create(0, 0, 0), yaw = 0, vel = create(0, 0, 0), want = create(0, 0, 0), spot = create(0, 0, 0), calm = false, wantYaw = 0, look = nil :: V?,
+		node = {} :: { V }, rate = {} :: { V }, aim = {} :: { V }, from = {} :: { V }, heading = {} :: { number },
+		mode = "hidden", since = 0, -- slid = lengths of her own road the head has still to come
+		pose_ = "tall", poseAt = -100, poseLong = 4, turnOff = 0, nextMood = 0, moods = 0,
+		curl = 0, wave = 0, breath = 0, rage = 0, gape = 9, blow = nil :: any,
+		road = {} :: { V }, mile = {} :: { number }, -- where the root has been, newest last, and the way swum until there
+		gone = 0, long = 66, slid = 0, extra = 0, part = 0, stem = 1, turn = 0, deep = 0, way = {} :: { V }, loose = create(0, 0, 0), looseRate = create(0, 0, 0), slidTo = nil :: number?, ease = false, easeAt = -100, head = create(0, 0, -1), headRate = create(0, 0, 0), tilt = 0, tiltRate = 0,
+		glance = create(0, 0, 0), eye = { 0, 0, 0, 0 }, eyeTo = { 0, 0 }, nextEye = 0,
+		p = {} :: { V }, r = {} :: { V }, u = {} :: { V }, b = {} :: { V }, old = {} :: { V }, oldRate = {} :: { V }, push = {} :: { V },
+		limb = {} :: any, asked = nil :: string?,
+	}, Living)
+	local n = #rig.spine
+	for i = 1, n do
+		self.p[i], self.r[i], self.u[i], self.b[i], self.push[i] = create(0, 0, 0), create(1, 0, 0), UP, create(0, 0, 1), create(0, 0, 0)
+	end
+	local index = {}
+	for i, name in rig.names do
+		index[name] = i
+	end
+	self.index = index
+	self:limbs()
+	return self
+end
+
+local function ahead(yaw: number): V
+	return create(-sin(yaw), 0, -cos(yaw))
+end
+local function left(yaw: number): V
+	return create(-cos(yaw), 0, sin(yaw))
+end
+
+-- lays her down somewhere: the trunk behind her in loose bends, as if she had come from there
+local function appear(self: any, x: number, z: number, yaw: number)
+	self.root, self.yaw, self.vel = create(x, 0, z), yaw, create(0, 0, 0)
+	table.clear(self.road)
+	table.clear(self.mile)
+	local p, a = self.root, yaw
+	local list = {}
+	for i = 0, 300 do
+		table.insert(list, p)
+		a = yaw + (1.05 * sin(i * 0.021) + 0.5 * sin(i * 0.05 + self.seed)) * soft(0, 30, i)
+		p -= ahead(a) * U
+	end
+	for i = #list, 1, -1 do
+		table.insert(self.road, list[i])
+		table.insert(self.mile, (#list - i) * U)
+	end
+	self.gone = self.mile[#self.mile]
+	local shape = EVEN.tall
+	for i = 1, N do
+		local s = shape[i]
+		self.node[i] = self.root + ahead(yaw) * s.x + left(yaw) * s.y + UP * s.z
+		self.rate[i], self.heading[i], self.aim[i], self.from[i] = create(0, 0, 0), yaw, s, s
+	end
+	self.head, self.headRate = ahead(yaw), create(0, 0, 0)
+	table.clear(self.old)
+	table.clear(self.way)
+end
+
+local function begin(self: any, mode: string)
+	self.mode, self.since = mode, self.clock
+end
+
+function Living.stage(self: any, stage: string, _t: number)
+	self.asked = STANDS[stage] and "up" or "down"
+end
+
+-- is she up, with her head over the water, so that a blow can be told?
+function Living.ready(self: any): boolean
+	return self.mode == "stand" and self.blow == nil and self.clock - self.since > 1
+end
+
+function Living.windup(self: any, id: string, x: number, z: number, seconds: number, t: number)
+	if STRIKE[id] and self.mode == "stand" then
+		local d = create(x - self.spot.x, 0, z - self.spot.z) -- the same line LeviathanHunt lays her hitboxes on
+		if magnitude(d) < 1 then
+			d = ahead(self.wantYaw)
+		end
+		local reach = sqrt(LAND.ahead ^ 2 + LAND.left ^ 2) * U
+		d = normalize(d)
+		local off = math.atan2(LAND.left, LAND.ahead) -- the head comes down a little to one side of where the neck points
+		self.blow = { id = id, at = t + seconds, told = t, keys = STRIKE[id], place = create(x, 0, z), stand = create(x, 0, z) - d * reach, yaw = math.atan2(-d.x, -d.z) - off, root = self.root, turn = self.yaw }
+		for i = 1, N do
+			self.from[i] = self.aim[i]
+		end
+	end
+end
+
+---------------------------------------------------------------------- will: what shape the neck wants
+
+local function change(self: any, name: string, long: number, turn: number)
+	for i = 1, N do
+		self.from[i] = self.aim[i]
+	end
+	self.pose_, self.poseAt, self.poseLong, self.turnOff = name, self.clock, long, turn
+end
+
+local function mood(self: any)
+	self.moods += 1
+	local k = self.seed + self.moods * 3.1
+	local sum, pick = 0, nil
+	for _, m in MOODS do
+		sum += m[1] ~= self.pose_ and m[2] or 0
+	end
+	local at = hash(k) * sum
+	for _, m in MOODS do
+		if m[1] ~= self.pose_ then
+			at -= m[2] :: number
+			if at <= 0 and not pick then
+				pick = m[1]
+			end
+		end
+	end
+	change(self, pick or "loom", 2.9 + 1.5 * hash(k + 1), (hash(k + 2) * 2 - 1) * 0.5)
+	self.nextMood = self.clock + CFG.Moods.Low + (CFG.Moods.High - CFG.Moods.Low) * hash(k + 3)
+end
+
+-- where joint i wants to be now, in the frame of the shapes, and how strongly
+local function wish(self: any, i: number): (V, number, number)
+	local t, u = self.clock, (i - 1) / (N - 1) -- u: 0 head, 1 root
+	local b = self.blow
+	if b and t >= b.at + b.keys[1][1] - 1.1 then
+		local e = t - b.at
+		local lag = e < b.keys[4][1] - 0.95 and 0.5 * (1 - u) * 0.6 or 0.36 * u -- gathering starts at the water and runs up; the strike starts at the head and pulls the rest after it
+		e -= lag
+		local keys = b.keys
+		local s: V
+		if e <= keys[1][1] then
+			local k = soft(keys[1][1] - 1.1, keys[1][1], e)
+			s = self.from[i] + (EVEN[keys[1][2]][i] - self.from[i]) * k
+		else
+			local j = 1
+			while j < #keys - 1 and e > keys[j + 1][1] do
+				j += 1
+			end
+			local k = clamp((e - keys[j][1]) / (keys[j + 1][1] - keys[j][1]), 0, 1)
+			local to = keys[j + 1][2]
+			if to == "hit" then
+				k = k ^ 2.1 / (k ^ 2.1 + (1 - k) ^ 1.5)
+			elseif to ~= "under" and to ~= "gone" then
+				k = k * k * (3 - 2 * k)
+			end
+			s = EVEN[keys[j][2]][i] + (EVEN[to][i] - EVEN[keys[j][2]][i]) * k
+		end
+		e = t - b.at
+		local w = e < -1.1 and 3.6 or e < -0.5 and 3.6 + 7.4 * soft(-1.1, -0.5, e) or 11 - 4.5 * soft(0.3, 1.2, e)
+		return s, w * (1.1 - 0.1 * u), 0.86
+	end
+	local k = (t - self.poseAt - CFG.Mind * u) / self.poseLong
+	k = soft(0, 1, k)
+	local s = self.from[i] + (EVEN[self.pose_][i] - self.from[i]) * k
+	return s, CFG.Muscle * (1.15 - 0.4 * u), 0.74
+end
+
+---------------------------------------------------------------------- one step
+
+local function roadAt(self: any, back: number): V
+	local m = self.mile
+	local s = self.gone - back
+	local lo, hi = 1, #m
+	if s <= m[1] then
+		return self.road[1] - normalize(self.road[2] - self.road[1]) * (m[1] - s)
+	end
+	while hi - lo > 1 do
+		local c = (lo + hi) // 2
+		if m[c] <= s then
+			lo = c
+		else
+			hi = c
+		end
+	end
+	return self.road[lo] + (self.road[hi] - self.road[lo]) * clamp((s - m[lo]) / max(m[hi] - m[lo], 1e-6), 0, 1)
+end
+
+-- after a dive the road the neck has gone becomes the road of the trunk: the head is the new root
+local function follow(self: any)
+	local a, c = self.node[N], self.node[1]
+	local far = magnitude(create(c.x - a.x, 0, c.z - a.z))
+	local out = roadAt(self, 0) - roadAt(self, 12 * U)
+	out = out * (far * 1.1 / max(1, magnitude(out)))
+	local into = (self.node[1] - self.node[3]) * create(1, 0, 1)
+	into = into * (far * 1.1 / max(1, magnitude(into)))
+	local before = self.gone
+	for i = N - 1, 1, -1 do -- one clean bend from where the trunk points to where the head goes
+		local u = 1 - (i - 1) / (N - 1)
+		local u2, u3 = u * u, u * u * u
+		local flat = a * (2 * u3 - 3 * u2 + 1) + out * (u3 - 2 * u2 + u) + c * (3 * u2 - 2 * u3) + into * (u3 - u2)
+		local p = create(flat.x, self.node[i].y, flat.z)
+		self.gone += magnitude(p - self.road[#self.road])
+		table.insert(self.road, p)
+		table.insert(self.mile, self.gone)
+	end
+	local h = self.node[1]
+	local d = self.node[1] - self.node[2]
+	self.root = create(h.x, h.y, h.z)
+	self.yaw = math.atan2(-d.x, -d.z)
+	self.vel = self.rate[1] * create(1, 0, 1)
+	self.wave += (self.gone - before) / U -- the bends stay where they are in the sea
+	for i = 1, N do
+		local s = EVEN.tall[i]
+		self.heading[i], self.aim[i], self.from[i], self.rate[i] = self.yaw, s, s, create(0, 0, 0)
+		self.node[i] = create(h.x, 0, h.z) + ahead(self.yaw) * s.x + left(self.yaw) * s.y + UP * s.z
+	end
+	self.slid, self.long = self:measure(), self:measure() -- exactly as long as the neck that now lies ahead of her
+	self.ease, self.part, self.extra, self.slidTo = true, 1, 0, nil
+end
+
+local function steer(self: any, h: number)
+	local t, b = self.clock, self.blow
+	local goal, yaw = self.want, self.wantYaw
+	local root = self.root
+	local flat = create(root.x, 0, root.z)
+	if self.mode == "swim" then -- turns by swimming a bend, never on the spot
+		local to = goal - flat
+		local far = magnitude(to)
+		local aim = far > 60 and math.atan2(-to.x, -to.z) or yaw
+		local off = (aim - self.yaw + pi) % (2 * pi) - pi
+		local speed = clamp(far * 0.5, 7 * U, CFG.Swim * U) * (0.55 + 0.45 * max(0, cos(off)))
+		local now = magnitude(self.vel)
+		local most = now / (CFG.Bend * U)
+		self.turn += (clamp(off * 0.9, -most, most) - self.turn) * min(1, h * 2.5)
+		self.yaw += self.turn * h
+		now += (speed - now) * min(1, h * 0.8)
+		self.vel = ahead(self.yaw) * now
+		flat += self.vel * h
+	else
+		if b then
+			local k = soft(b.told, b.at - 0.9, t)
+			goal = b.root + (b.stand - b.root) * k
+			yaw = b.turn + ((b.yaw - b.turn + pi) % (2 * pi) - pi) * soft(b.told, b.told + 1.6, t)
+			self.yaw += ((yaw - self.yaw + pi) % (2 * pi) - pi) * min(1, h * 9)
+			flat += (goal - flat) * min(1, h * 9)
+			self.vel = (flat - create(root.x, 0, root.z)) / h
+		else
+			local look = self.look or (flat + ahead(yaw) * 1000)
+			local to = look - flat
+			yaw = math.atan2(-to.x, -to.z)
+			local off = (yaw - self.yaw + pi) % (2 * pi) - pi
+			self.yaw += clamp(off, -0.55, 0.55) * min(1, h * 0.75)
+			local v = (goal - flat) * 0.9
+			local far = magnitude(v)
+			v = far > 6 * U and v * (6 * U / far) or v
+			self.vel += (v - self.vel) * min(1, h * 1.4)
+			flat += self.vel * h
+		end
+	end
+	local moved = magnitude(flat - create(root.x, 0, root.z))
+	local y = root.y + (0 - root.y) * min(1, h * 0.35)
+	self.root = create(flat.x, y, flat.z)
+	local road, mile = self.road, self.mile
+	local last = #road
+	if self.mode ~= "swim" then
+		-- standing she doesn't swim a road: what goes forward is road, every other drift drags the trunk along, less and less towards the tail
+		local way = self.root - road[last]
+		local out = roadAt(self, 0) - roadAt(self, 14 * U)
+		out = out * (1 / max(1, magnitude(out)))
+		local on = max(0, dot(way, out))
+		local side = way - out * on
+		self.gone += on
+		for i = last - 1, max(2, last - 150), -1 do
+			road[i] += side * exp((mile[i] - self.gone) / (45 * U))
+		end
+	else
+		self.gone += moved
+	end
+	for i = last - 1, max(2, last - 190), -1 do -- water lets no sharp corner stand
+		road[i] += ((road[i - 1] + road[i + 1]) * 0.5 - road[i]) * min(0.3, h * 5)
+	end
+	if self.gone - mile[last - 1] > U then
+		table.insert(road, self.root)
+		table.insert(mile, self.gone)
+		if last > 420 then
+			table.remove(road, 1)
+			table.remove(mile, 1)
+		end
+	else
+		road[last], mile[last] = self.root, self.gone
+	end
+	-- bends and backs roll towards the tail: in the sea they slip back slowly while she slides through them
+	self.wave += h * (moved / h / U * 1.35 + 1.3 + 0.8 * wander(self.seed + 5, t * 0.09))
+end
+
+local function neck(self: any, h: number)
+	local t = self.clock
+	self.curl += h * (0.95 + 0.6 * wander(self.seed + 11, t * 0.17)) -- nearly stops, as if listening, and goes on
+	local f, l = ahead, left
+	local b = self.blow
+	local striking = b and t > b.at - 0.95
+	for i = 1, N do
+		local u = (i - 1) / (N - 1)
+		-- the head turns first, each joint takes over the turn of the one above it a moment later
+		local lead = self.yaw + (b and 0 or self.turnOff * soft(0, 3, t - self.poseAt - u))
+		local to = i == 1 and lead or self.heading[i - 1]
+		if striking then
+			to = self.yaw
+		end
+		self.heading[i] += ((to - self.heading[i] + pi) % (2 * pi) - pi) * min(1, h * (striking and 9 or i == 1 and 1.5 or 7.5))
+		local s, w, z = wish(self, i)
+		self.aim[i] = s
+		local a = self.heading[i]
+		if i > N - 3 then -- the root belongs to the trunk: it stands where the swimming has brought it
+			a += ((self.yaw - a + pi) % (2 * pi) - pi) * (i - N + 3) / 3
+		end
+		local calm = striking and 0.12 or 1
+		local grow = (1 - u) ^ 0.8 * soft(1, 0.85, u) * (1 - 0.72 * soft(0.22, 0, u)) -- the head itself stays quiet over a moving neck
+		local q = self.curl - CFG.Curl * (1 - u)
+		local sway = 3.3 * sin(q) + 1.1 * sin(1.63 * self.curl + 4 * u + 1)
+		local nod = 1.1 * sin(0.8 * q + 1.7) + 0.5 * sin(1.9 * self.curl - 3 * u)
+		local want = create(self.root.x, 0, self.root.z) + f(a) * (s.x + nod * U * grow * calm) + l(a) * (s.y + sway * U * grow * calm) + UP * (s.z + 0.8 * nod * U * grow * calm + 0.35 * U * sin(self.breath) * (1 - u))
+		if b and abs(t - b.at) < 0.5 then -- the last of the way is exact: the unseen shapes and the told place agree
+			local miss = (b.miss or create(0, 0, 0)) * soft(-0.5, -0.1, t - b.at)
+			want += miss * (1 - u) ^ 2
+		end
+		local wet = self.node[i].y < 0 and 0.35 or 0
+		self.rate[i] += (w * w * (want - self.node[i]) - 2 * (z + wet) * w * self.rate[i]) * h
+		self.node[i] += self.rate[i] * h
+	end
+end
+
+local function trunk(self: any, back: number): V
+	-- `back` lengths behind the root
+	local length = back
+	back = back - 9 * (1 - exp(-back / 9)) * self.stem -- the neck goes straight down first and bends round into the trunk
+	local fore, aft = roadAt(self, max(0, back - 5) * U), roadAt(self, (back + 5) * U)
+	local k = soft(0, 10, back) * 0.5
+	local p = roadAt(self, back * U) * (1 - k) + (fore + aft) * (k * 0.5)
+	local d = fore - aft
+	local side = create(d.z, 0, -d.x) * (1 / max(5 * U, sqrt(d.x * d.x + d.z * d.z)))
+	local q = (back + self.long - self.slid) / 190 -- where on her body this is: the wave grows towards the tail
+	local phase = (self.wave - back) * 2 * pi / 82
+	local lateral = 11 * exp(3 * (min(q, 1.25) - 1)) * sin(phase) + 1.6 * soft(4, 30, back) * sin(phase * 1.7 + 2)
+	local hump = sin((self.wave - back) * 2 * pi / CFG.Between + 2.6)
+	local high = (0.72 + 0.28 * wander(self.seed + 31, (self.wave - back) / CFG.Between)) * soft(9, 26, back) * (1 - 0.75 * soft(75, 130, back))
+	local y = -4 - (CFG.Depth - 1) * (1 - self.stem * exp(-length / 8)) + CFG.Hump * high * max(0, hump) ^ 1.25 * (0.3 + 0.7 * self.stem) - self.deep * soft(0, 20, back) - 4 * soft(90, 150, back)
+	return p * create(1, 0, 1) + side * lateral * U + UP * (y * U + p.y * (0.3 + 0.7 * exp(-max(0, back - 2) / 70)))
+end
+
+-- her whole line from the tip of the neck backwards, and every joint laid on it
+local LINE: { V }, RIGHT: { V }, MILES: { number } = {}, {}, {}
+local function lay(self: any, h: number)
+	local n = 0
+	local node = self.node
+	local function add(p: V, side: V)
+		n += 1
+		MILES[n] = n > 1 and MILES[n - 1] + magnitude(p - LINE[n - 1]) or 0
+		LINE[n], RIGHT[n] = p, side
+	end
+	for i = 1, N - 1 do
+		local a, d = node[i - 1] or node[i] * 2 - node[i + 1], node[i + 2] or (trunk(self, 3) + UP * 0)
+		local ya, yb = self.heading[i], self.heading[i + 1]
+		for k = 0, 3 do
+			add(catmull(a, node[i], node[i + 1], d, k / 4), -left(ya + ((yb - ya + pi) % (2 * pi) - pi) * k / 4))
+		end
+	end
+	local p0 = node[N]
+	local shift = (p0 - trunk(self, 0)) * self.stem
+	add(trunk(self, 0) + shift, -left(self.yaw))
+	local long = MILES[n] / U
+	self.long = long
+	self.slid = (long + self.extra * self.part) * self.part
+	local back = 2.5
+	local need = self.slid + CFG.Body + 30 - long
+	while back < need do
+		local p = trunk(self, back) + shift * exp(-back / 6)
+		local d = LINE[n] - p
+		local side = create(-d.z, 0, d.x) * (1 / max(1, sqrt(d.x * d.x + d.z * d.z)))
+		local k = soft(0, 14, back)
+		side = -left(self.yaw) * (1 - k) + side * k
+		add(p, side)
+		back += back < 40 and 2.5 or 4
+	end
+	local at = 1
+	local P, R, Q, B = self.p, self.r, self.u, self.b
+	local many = #self.rig.spine
+	for i, s in self.rig.spine do
+		s += self.slid * U
+		while at < n - 1 and MILES[at + 1] < s do
+			at += 1
+		end
+		local f = (s - MILES[at]) / max(MILES[at + 1] - MILES[at], 1e-6)
+		-- a curve through the line, so the skin has no corners
+		local a, d = LINE[max(at - 1, 1)], LINE[min(at + 2, n)]
+		P[i] = f <= 1 and catmull(a, LINE[at], LINE[at + 1], d, f) or LINE[at] + (LINE[at + 1] - LINE[at]) * f
+		R[i] = RIGHT[at] + (RIGHT[at + 1] - RIGHT[at]) * clamp(f, 0, 1)
+	end
+	-- the line gives every bone its direction; laid out from the head back none is pulled longer and none folds back on the one before
+	local spine, way = self.rig.spine, self.way
+	if self.ease then
+		self.ease, self.easeAt = false, self.clock
+		self.loose, self.looseRate = self.old[1] - P[1], (self.oldRate[1] or create(0, 0, 0)) - self.vel
+	end
+	self.looseRate += (self.loose * -2.25 - self.looseRate * 3) * h
+	self.loose += self.looseRate * h
+	local pull = soft(0, CFG.Ease, self.clock - self.easeAt) -- after a dive the trunk takes up its new line little by little, sliding along the old one meanwhile
+	pull = pull >= 1 and 1 or min(1, h * (0.4 + 5 * pull) / (1.001 - pull))
+	local gone = self.gone / U + self.long - self.slid -- how far her body has come along its own line
+	local slide = clamp((gone - (self.slidTo or gone)) * U, 0, 240 * U * h)
+	self.slidTo = gone
+	local was, before = P[1], way[2]
+	P[1] += self.loose
+	for i = 2, many do
+		local long = spine[i] - spine[i - 1]
+		local to = P[i] - was
+		was = P[i]
+		local d = to / max(1, magnitude(to))
+		local now = way[i]
+		local follow = min(pull, 1 - soft(24, 30, i) * (1 - min(1, h * 9))) -- the trunk is heavy: it turns a little later than the line
+		if now and follow < 1 then
+			local o = now + (before - now) * min(1, slide / long)
+			d = o + (d - o) * follow
+			d = d / max(0.01, magnitude(d))
+		end
+		before = now
+		if i > 2 then
+			local c = dot(d, way[i - 1])
+			if c < 0.82 then
+				d = d + way[i - 1] * ((0.82 - c) * 1.5)
+				d = d / max(0.01, magnitude(d))
+			end
+		end
+		way[i] = d
+		P[i] = P[i - 1] + d * long
+	end
+	local side = -left(self.heading[1])
+	for i = 1, many do
+		local d = P[max(i - 1, 1)] - P[min(i + 1, many)]
+		d = normalize(d)
+		-- the back is handed on from joint to joint and rolls upright only as fast as flesh can
+		side = normalize(side - d * dot(side, d))
+		local level = R[i]
+		local off = dot(cross(side, level), d)
+		local a = clamp(-off * 0.35, -0.16, 0.16) * (i > 1 and 1 or 0)
+		side = normalize(side * cos(a) + cross(d, side) * -sin(a))
+		R[i], Q[i], B[i] = side, cross(side, d), -d
+	end
+end
+
+function Living.measure(self: any): number
+	local sum = 0
+	for i = 1, N - 1 do
+		sum += magnitude(self.node[i + 1] - self.node[i])
+	end
+	return sum / U * 1.006
+end
+
+---------------------------------------------------------------------- the face
+
+local function face(self: any, h: number)
+	local t, b = self.clock, self.blow
+	local e = b and t - b.at or -99
+	local at = self.p[1]
+	local tangent = -self.b[1]
+	local look = b and b.place or self.look or (at + ahead(self.yaw) * 1200 - UP * at.y)
+	-- now and then she looks at something else for a moment; the eyes go first
+	if t > self.nextEye then
+		local k = self.seed + t
+		self.nextEye = t + 1.6 + 3.2 * hash(k)
+		local away = not b and hash(k + 1) < 0.4
+		self.eyeTo[1], self.eyeTo[2] = (hash(k + 2) * 2 - 1) * (away and 22 or 5), (hash(k + 3) * 2 - 1) * (away and 12 or 4)
+		if away and self.mode == "stand" then
+			local side = (hash(k + 4) * 2 - 1) * 900
+			self.glance = create(side * cos(self.yaw), 150 * hash(k + 5), -side * sin(self.yaw))
+		else
+			self.glance = create(0, 0, 0)
+		end
+	end
+	local to = look + self.glance - at
+	local flat = normalize(create(to.x, 0, to.z) + create(1e-3, 0, 0))
+	local down = clamp(to.y / max(200, sqrt(to.x ^ 2 + to.z ^ 2)), -0.85, 0.3)
+	local want = normalize(flat + UP * (down * 0.72 - 0.05 + 0.06 * wander(self.seed + 3, t * 0.5)))
+	local q = (self.mode == "stand" and 0.84 or self.mode == "rise" and 0.8 * soft(30, 2, self.slid) or 0) * (1 - soft(-0.75, -0.1, e))
+	want = normalize(tangent * (1 - q) + want * q)
+	local angle = dot(want, tangent)
+	if angle < 0.25 then -- a neck can only bend so far
+		want = normalize(want + tangent * (0.25 - angle) * 1.6)
+	end
+	local w = e > -0.95 and 15 or 2.9
+	self.headRate += (w * w * (want - self.head) - 1.66 * w * self.headRate) * h
+	self.head = normalize(self.head + self.headRate * h)
+	self.tilt, self.tiltRate = pull(self.tilt, self.tiltRate, (b and 2 or 11) * wander(self.seed + 8, t * 0.21) * q, 2.2, 0.8, h, 0)
+	for i = 1, 2 do
+		self.eye[i] += (self.eyeTo[i] - self.eye[i]) * min(1, h * 16)
+	end
+	-- breath: slow at rest, deep before and after the blow
+	local effort = b and 1 or 0
+	self.breath += h * (0.95 + 0.9 * effort + 0.2 * wander(self.seed + 21, t * 0.3))
+	local rage = b and max(soft(-3.2, -0.9, e) * (1 - soft(0.1, 0.9, e)), 0) or self.mode == "rise" and 0.85 * soft(40, 8, self.slid) * (1 - soft(4.6, 7, t - self.since)) or max(0, wander(self.seed + 14, t * 0.13)) * 0.45
+	self.rage += (rage - self.rage) * min(1, h * (rage > self.rage and 3.2 or 1.3))
+	local gape = 13 + 4 * sin(self.breath) + 30 * self.rage
+	if b then
+		gape = e < -0.95 and gape + 6 * soft(-3, -1, e) or e < 0.05 and 56 or max(8, 56 - 320 * (e - 0.05))
+	elseif self.mode == "swim" then
+		gape = 9 + 2 * sin(self.breath)
+	end
+	self.gape += (gape - self.gape) * min(1, h * (e > 0 and 22 or e > -1.2 and 9 or 3.4))
+end
+
+---------------------------------------------------------------------- limbs: each hangs on its own muscle and is dragged by what it grows on
+
+local AHEAD, LEFT = create(0, 0, -1), create(-1, 0, 0)
+
+function Living.limbs(self: any)
+	local rig = self.rig
+	local list = {}
+	if self.bare then
+		return
+	end
+	for n, name in rig.names do
+		local pair, side, part = string.match(name, "^A(%d%d)([RL])(%d)$")
+		if pair then
+			local i = tonumber(pair) :: number
+			local h = rig.rest[n]
+			local tip = self.index[string.sub(name, 1, 4) .. tostring((tonumber(part) :: number) + 1)]
+			local r = tip and rig.rest[tip]
+			local arm = r and create(r[1] - h[1], r[2] - h[2], r[3] - h[3]) or create(side == "R" and 60 or -60, -40, 10)
+			table.insert(list, { kind = "arm" .. part, n = n, i = i, side = side == "R" and 1 or -1, on = rig.parent[n], arm = arm, long = max(magnitude(arm), 60), a = 0, av = 0, b = 0, bv = 0, base = 0 })
+		elseif string.match(name, "^W%d%d[RL]$") then
+			table.insert(list, { kind = "sail", n = n, i = tonumber(string.sub(name, 2, 3)), side = string.sub(name, 4) == "R" and 1 or -1, on = rig.parent[n], a = 0, av = 0, b = 0, bv = 0 })
+		elseif string.match(name, "^Feel") then
+			table.insert(list, { kind = "feeler", n = n, i = tonumber(string.sub(name, 6)), side = string.sub(name, 5, 5) == "R" and 1 or -1, a = 0, av = 0, b = 0, bv = 0 })
+		end
+	end
+	-- which joint of the spine each arm grows from
+	for _, l in list do
+		local p = l.on
+		while p and p > #rig.spine do
+			p = rig.parent[p]
+		end
+		l.joint = p or 1
+	end
+	self.limb = list
+	self.spin = {} -- bone -> { axis, degrees, axis, degrees }
+end
+
+local function spread(self: any, h: number)
+	local t, b = self.clock, self.blow
+	local e = b and t - b.at or -99
+	local swim = self.mode == "swim" or self.slid > 40
+	for _, l in self.limb do
+		local j = l.joint
+		local y = self.p[j].y / U
+		local push = self.push[j]
+		local v = self.oldRate[j] or create(0, 0, 0)
+		local r, u, back = self.r[j], self.u[j], self.b[j]
+		local function inside(a: V): V
+			return create(dot(a, r), dot(a, u), dot(a, back))
+		end
+		local wet = y < 1 and 1 or 0
+		if l.kind == "sail" then
+			-- the skin between two arms fills with the wind of her own movement
+			local wind = dot(v, r) * l.side * 0.11 + dot(v, back) * 0.03
+			local to = clamp(-wind, -46, 46) + 9 * sin(0.9 * t - 0.8 * l.i) * (0.4 + 0.6 * abs(wander(self.seed + l.i, t * 0.4)))
+			l.a, l.av = pull(l.a, l.av, to, 4.2, 0.42, h, -dot(push, r) * l.side * 0.5)
+		elseif l.kind == "feeler" then
+			local d = self.head
+			local hang = clamp(d.y, -0.9, 0.9) * 9 -- they want to hang straight down whatever the head does
+			local i = l.i
+			local q = self.curl * 1.15 - 0.42 * i + l.side
+			local to = hang + (1.6 + 0.75 * i) * sin(q) + (0.5 + 0.4 * i) * sin(2.1 * q + l.side) - (b and 5 * soft(-0.8, -0.2, e) * (1 - soft(0.1, 1, e)) or 0)
+			local across = (1.2 + 0.7 * i) * sin(0.83 * q + 2 * l.side) + 1.5 * l.side * wander(self.seed + 40 + l.side, t * 0.3)
+			local w, z = 3.9 - 0.3 * i, 0.5
+			local local_ = inside(push)
+			l.a, l.av = pull(l.a, l.av, to, w, z, h, clamp(local_.z, -900, 900) * 0.035 * (0.4 + 0.1 * i))
+			l.b, l.bv = pull(l.b, l.bv, across, w, z, h, clamp(local_.x, -900, 900) * 0.045 * (0.4 + 0.1 * i))
+			l.a, l.b = clamp(l.a, -32, 32), clamp(l.b, -28, 28)
+		else
+			local i = l.i
+			local open = swim and 0.12 or soft(-1, 10, y)
+			if i > 7 then
+				open = max(open, 0.3)
+			end
+			local own = wander(self.seed + 60 + i * 2 + l.side, t * 0.23 + i) -- every arm has its own small life
+			local row = swim and sin(0.9 * t - 0.75 * i) or 0 -- in the water they row one after another
+			local rage = self.rage
+			local a = self.push and push or create(0, 0, 0)
+			local armAt = l.arm
+			local fa = cross(AHEAD * l.side, armAt) / (l.long * l.long)
+			local fb = cross(UP * l.side, armAt) / (l.long * l.long)
+			local pushed, blown = inside(a), inside(v)
+			local drag = wet == 1 and 0.9 or 0.28
+			local ta, tb = clamp(-dot(fa, pushed) - dot(fa, blown) * drag, -6, 6) * 57.3 * 0.55, clamp(-dot(fb, pushed) - dot(fb, blown) * drag, -6, 6) * 57.3 * 0.55
+			local flat = b and soft(-0.9, -0.35, e) * (1 - soft(1.2, 2.4, e)) or 0 -- laid along the neck for the strike
+			if l.kind == "arm1" then
+				local w = i < 8 and 3.1 or 3.8
+				local up = (4 + 13 * rage + 6 * own + 2.5 * sin(self.breath - 0.35 * i)) * open - 17 * (1 - open) + 7 * row
+				local aft = (5 * own + 8 * rage) * open - 27 * (1 - open) + 13 * row
+				l.a, l.av = pull(l.a, l.av, up * (1 - flat) - 9 * flat, w, 0.5, h, ta)
+				l.b, l.bv = pull(l.b, l.bv, aft * (1 - flat) - 33 * flat, w, 0.5, h, tb)
+				l.a, l.b = clamp(l.a, -38, 40), clamp(l.b, -46, 34)
+			elseif l.kind == "arm2" then
+				local to = (-3 - 7 * rage + 7 * own + 3 * sin(self.breath - 0.35 * i - 0.8)) * open + 9 * (1 - open) - 6 * row
+				l.a, l.av = pull(l.a, l.av, to, 3.6, 0.42, h, ta * 0.8)
+				l.a = clamp(l.a, -36, 36)
+			else
+				local grip = max(0, wander(self.seed + 90 + i * 3 + l.side, t * 0.33)) -- a hand closes and opens now and then
+				local to = -6 + 24 * rage - 30 * grip * grip * (1 - rage) - 20 * (1 - open)
+				l.a, l.av = pull(l.a, l.av, to, 4.4, 0.4, h, ta * 0.5)
+				l.a = clamp(l.a, -44, 40)
+			end
+		end
+	end
+end
+
+---------------------------------------------------------------------- the clock
+
+local function tick(self: any, h: number)
+	self.clock += h
+	local t, b = self.clock, self.blow
+	if self.mode == "rise" then
+		local u = (t - self.since) / CFG.Rise
+		-- slow out of the deep, a heave through the surface, and the last lengths spent against her own weight
+		local k = u >= 1 and 1 or u ^ 1.7 / (u ^ 1.7 + 0.62 * (1 - u) ^ 1.5)
+		self.part = 1 - k
+		self.deep = (self.deepFrom or 20) * (1 - soft(0.35, 1, u))
+		if u >= 1 then
+			self.part, self.deep = 0, 0
+			begin(self, "stand")
+			self.nextMood = t + 2.5
+		end
+	elseif self.mode == "swim" then
+		self.part = 1
+		self.deep += ((self.asked == "up" and 3 or 24) - self.deep) * min(1, h * 0.4)
+		local near = magnitude(self.want - create(self.root.x, 0, self.root.z)) < 16 * U
+		if self.asked == "up" and not self.cruise and t - self.since > 2.2 and (near or t - self.since > 4.5) then
+			self.extra, self.deepFrom = 0, self.deep
+			change(self, "tall", 0.1, 0)
+			begin(self, "rise")
+		elseif self.asked == "down" and t - self.since > 7 then
+			begin(self, "hidden")
+		end
+	elseif self.mode == "stand" then
+		if b and t > b.at + CFG.Dive then
+			self.blow = nil
+			follow(self)
+			begin(self, "swim")
+		elseif not b then
+			if self.asked == "down" then -- leaves as she came: head first
+				local d = ahead(self.yaw)
+				self.blow = { id = "leave", at = t + 3.7, told = t, keys = STRIKE.ram, place = self.root + d * 1200, stand = self.root, yaw = self.yaw, root = self.root, turn = self.yaw, calm = true }
+				for i = 1, N do
+					self.from[i] = self.aim[i]
+				end
+			elseif t > self.nextMood then
+				mood(self)
+			end
+		end
+	end
+	-- swimming she is one long line; a stem bends up out of the trunk as she rises
+	self.stem += ((self.mode == "swim" and 0 or 1) - self.stem) * min(1, h * (self.mode == "swim" and 1.1 or 2))
+	steer(self, h)
+	neck(self, h)
+	lay(self, h)
+	for i = 1, #self.p do -- how every joint of the spine is thrown about: what hangs on it feels this
+		local o = self.old[i]
+		if o then
+			local v = (self.p[i] - o) / h
+			local last = self.oldRate[i] or v
+			local a = (v - last) / h
+			local m = magnitude(a)
+			a = m > 2400 and a * (2400 / m) or a
+			self.push[i] += (a - self.push[i]) * min(1, h * 14)
+			self.oldRate[i] = last + (v - last) * min(1, h * 20)
+		end
+		self.old[i] = self.p[i]
+	end
+	face(self, h)
+	if not self.bare and not self.calm then
+		spread(self, h)
+	end
+end
+
+function Living.step(self: any, t: number, x: number, z: number, yaw: number, _speed: number?, look: V?): any
+	self.spot, self.wantYaw, self.look = create(x, 0, z), yaw, look and create(look.x, 0, look.z) or nil
+	local to = look and create(look.x - x, 0, look.z - z) or ahead(yaw)
+	self.want = self.spot - (magnitude(to) > 60 and normalize(to) or ahead(yaw)) * (CFG.Over * U)
+	if self.mode == "hidden" then
+		self.clock, self.now = t, t
+		if self.asked == "up" then
+			appear(self, self.want.x, self.want.z, magnitude(to) > 60 and math.atan2(-to.x, -to.z) or yaw)
+			self.deep, self.deepFrom = 20, 20
+			self.slid = self:measure() + 16
+			self.extra, self.part = 16, 1
+			change(self, "tall", 0.1, 0)
+			begin(self, "rise")
+			lay(self, 0)
+		else
+			return { x = x, z = z, yaw = 0, lower = 0, hidden = true }
+		end
+	end
+	local ago = clamp(t - self.clock, 0, 0.25)
+	if t - self.clock > 0.25 then
+		self.clock = t - 0.25 -- the game stood still: don't run after the time
+	end
+	local n = math.ceil(ago / CFG.Step - 1e-6)
+	for _ = 1, n do
+		tick(self, ago / n)
+	end
+	return { x = self.root.x, z = self.root.z, yaw = 0, lower = 0, hidden = self.mode == "hidden" }
+end
+
+---------------------------------------------------------------------- joints for the screen and shapes for the hits
+
+-- three axes -> quaternion
+local function quaternion(r: V, u: V, b: V): (number, number, number, number)
+	local m = r.x + u.y + b.z
+	if m > 0 then
+		local s = sqrt(m + 1) * 2
+		return (u.z - b.y) / s, (b.x - r.z) / s, (r.y - u.x) / s, s / 4
+	elseif r.x > u.y and r.x > b.z then
+		local s = sqrt(1 + r.x - u.y - b.z) * 2
+		return s / 4, (u.x + r.y) / s, (b.x + r.z) / s, (u.z - b.y) / s
+	elseif u.y > b.z then
+		local s = sqrt(1 + u.y - r.x - b.z) * 2
+		return (u.x + r.y) / s, s / 4, (b.y + u.z) / s, (b.x - r.z) / s
+	end
+	local s = sqrt(1 + b.z - r.x - u.y) * 2
+	return (b.x + r.z) / s, (b.y + u.z) / s, s / 4, (r.y - u.x) / s
+end
+
+local function put(out: { number }, n: number, x: number, y: number, z: number, w: number, a: number, b: number, c: number)
+	local o = (n - 1) * 7
+	out[o + 1], out[o + 2], out[o + 3], out[o + 4], out[o + 5], out[o + 6], out[o + 7] = x, y, z, w, a, b, c
+end
+
+-- turns one after another, each about an axis of the joint
+local function turns(out: { number }, n: number, a: V, da: number, b: V?, db: number?, travel: V?)
+	local h = da * pi / 360
+	local s, w = sin(h), cos(h)
+	local x, y, z = a.x * s, a.y * s, a.z * s
+	if b then
+		h = (db :: number) * pi / 360
+		local s2, w2 = sin(h), cos(h)
+		local bx, by, bz = b.x * s2, b.y * s2, b.z * s2
+		x, y, z, w = w * bx + x * w2 + y * bz - z * by, w * by - x * bz + y * w2 + z * bx, w * bz + x * by - y * bx + z * w2, w * w2 - x * bx - y * by - z * bz
+	end
+	put(out, n, x, y, z, w, travel and travel.x or 0, travel and travel.y or 0, travel and travel.z or 0)
+end
+
+local function headAxes(self: any): (V, V, V)
+	local d = self.head
+	local n = self.u[1]
+	local u = normalize(n - d * dot(n, d))
+	local s = cross(d, u)
+	local a = self.tilt * pi / 180
+	u = u * cos(a) + s * sin(a)
+	return cross(d, u), u, -d
+end
+
+function Living.pose(self: any, out: { number })
+	local rig, index = self.rig, self.index
+	local rest, P, R, Q, B = rig.rest, self.p, self.r, self.u, self.b
+	local many = #rig.spine
+	for n = 1, #rig.names do
+		put(out, n, 0, 0, 0, 1, 0, 0, 0)
+	end
+	local origin = create(self.root.x, 0, self.root.z)
+	for i = 1, many do
+		local h = rest[i]
+		local r, u, b = R[i], Q[i], B[i]
+		if i == 1 then
+			local x, y, z, w = quaternion(r, u, b)
+			local o = P[1] - origin
+			put(out, 1, x, y, z, w, o.x - h[1], o.y - h[2], o.z - h[3])
+		else
+			local pr, pu, pb, g = R[i - 1], Q[i - 1], B[i - 1], rest[i - 1]
+			local x, y, z, w = quaternion(create(dot(pr, r), dot(pu, r), dot(pb, r)), create(dot(pr, u), dot(pu, u), dot(pb, u)), create(dot(pr, b), dot(pu, b), dot(pb, b)))
+			local o = P[i] - P[i - 1]
+			put(out, i, x, y, z, w, dot(pr, o) - h[1] + g[1], dot(pu, o) - h[2] + g[2], dot(pb, o) - h[3] + g[3])
+		end
+	end
+	local hr, hu, hb = headAxes(self)
+	local r, u, b = R[1], Q[1], B[1]
+	local x, y, z, w = quaternion(create(dot(r, hr), dot(u, hr), dot(b, hr)), create(dot(r, hu), dot(u, hu), dot(b, hu)), create(dot(r, hb), dot(u, hb), dot(b, hb)))
+	put(out, index.Head, x, y, z, w, 0, 0, 0)
+	local g, rage, br = self.gape, self.rage, 0.5 + 0.5 * sin(self.breath)
+	local e = self.blow and self.clock - self.blow.at or -99
+	local lunge = soft(-0.95, -0.3, e) * (1 - soft(0, 0.5, e)) -- the inner jaws come forward with the strike
+	turns(out, index.Jaw, LEFT, g - 30)
+	turns(out, index.Inner, LEFT, (g - 30) * 0.42)
+	turns(out, index.InnerUp, LEFT, -14 * lunge - 4 * sin(self.breath * 1.7))
+	turns(out, index.InnerLow, LEFT, 14 * lunge + 4 * sin(self.breath * 1.7 + 0.6))
+	turns(out, index.Snout, LEFT, -15 * rage + 1.4 * sin(self.breath * 1.3))
+	turns(out, index.Throat, LEFT, 5 * br + 15 * soft(-2, -0.9, e) * (1 - soft(-0.3, 0.1, e)) - 3)
+	for _, s in { 1, -1 } do
+		local k = s > 0 and "L" or "R"
+		turns(out, index["Brow" .. k], LEFT, 26 * rage + 3 * wander(self.seed + 70 + s, self.clock * 0.6), AHEAD, -s * 9 * rage)
+		turns(out, index["Gill" .. k], UP, -s * (4 + 9 * br + 17 * rage))
+		turns(out, index["Eye" .. k], UP, self.eye[1], LEFT, self.eye[2])
+	end
+	for _, l in self.limb do
+		local s = l.side
+		if l.kind == "sail" then
+			turns(out, l.n, UP, 0, nil, nil, create(s * l.a, 0.25 * l.a, 0))
+		elseif l.kind == "feeler" then
+			turns(out, l.n, LEFT, l.a, UP, l.b)
+		elseif l.kind == "arm1" then
+			turns(out, l.n, AHEAD, s * l.a, UP, s * l.b)
+		else
+			turns(out, l.n, AHEAD, s * l.a)
+		end
+	end
+end
+
+-- what strikes: the head and the first lengths of the neck, as they are now
+function Living.solids(self: any, core: number): { { number } }
+	local out = {}
+	local d, p = self.head, self.p
+	local a, b = p[1] - d * 20, p[1] + d * 400
+	table.insert(out, { a.x, a.y, a.z, b.x, b.y, b.z, 135 * core })
+	for i = 1, 9, 2 do
+		a, b = p[i], p[i + 2]
+		table.insert(out, { a.x, a.y, a.z, b.x, b.y, b.z, 138 * core })
+	end
+	return out
+end
+
+return Living

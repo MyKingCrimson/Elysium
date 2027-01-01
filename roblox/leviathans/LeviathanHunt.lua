@@ -51,7 +51,7 @@ function Hunt.new(ctx: Ctx, kindId: string, ship: Ship, t: number, seed: number)
 		ctx = ctx, kind = kind, ship = ship.id, seen = ship, t = t, stage = "", since = t, left = 0, rng = seed % 2147483647 + 1,
 		big = big, low = 0, x = ship.x + fx * gap, z = ship.z + fz * gap, yaw = ship.yaw + math.pi, speed = 0, depth = kind.depth, wantDepth = kind.depth,
 		trail = {}, zone = {} :: { [string]: ZoneState }, order = {}, broken = {} :: { [string]: number }, tired = 0, line = -10, slacks = 0,
-		blow = nil :: any, contact = nil :: any, nextBlow = t, last = "", asked = 0, given = false, anchor = nil :: any, decoy = nil :: any, shelf = nil :: any, waves = {},
+		blow = nil :: any, contact = nil :: any, nextBlow = t, upAt = 0, last = "", asked = 0, given = false, anchor = nil :: any, decoy = nil :: any, shelf = nil :: any, waves = {},
 		shares = Config.Carcass.Shares, cuts = 0, spoken = nil :: any, heartGone = nil :: string?, over = nil :: string?,
 	}, Hunt)
 	-- begun in her own waters: then its border is a way out too
@@ -104,6 +104,9 @@ end
 function Hunt.force(self: Hunt, stage: string)
 	local kind, ship, big = self.kind, self.seen, self.big
 	self.stage, self.since, self.left, self.blow, self.asked = stage, self.t, S[stage] or math.huge, nil, 0
+	if stage == "measure" and Hitbox.Live[kind.id] then
+		self.upAt = self.t + Config.Living.Up
+	end
 	self.contact = nil
 	self.wantDepth, self.low = kind.depth, 0
 	local fx, fz = -sin(ship.yaw), -cos(ship.yaw)
@@ -328,7 +331,8 @@ local function choose(self: Hunt, ship: Ship): any
 	local d = away(self.x, self.z, ship.x, ship.z)
 	local fit, only = {}, nil
 	for _, a in self.kind.attacks do
-		if d >= a.near and d <= a.far and strength(self, a.group) > 0 then
+		local under = self.t < self.upAt and (Hitbox.Own :: any)[self.kind.id] and (Hitbox.Own :: any)[self.kind.id][a.id] -- her own body can't strike before she is up again
+		if d >= a.near and d <= a.far and strength(self, a.group) > 0 and not under then
 			if a.id == self.last then
 				only = a
 			else
@@ -448,6 +452,9 @@ local function land(self: Hunt)
 	local a, x, z = self.blow.def, self.blow.x, self.blow.z
 	self.blow, self.last, self.nextBlow = nil, a.id, self.t + a.rest * rage(self)
 	self.low = self.t + Config.Low
+	if Hitbox.Live[self.kind.id] and (Hitbox.Own :: any)[self.kind.id][a.id] then
+		self.upAt = self.t + Config.Living.Back
+	end
 	self.ctx.emit("blow", self, a.id, x, z)
 	if a.wave and a.id ~= "drink" then -- her whirlpool began with the warning
 		wave(self, { kind = a.wave.kind, x = x, z = z, radius = a.wave.radius, height = a.wave.height, speed = a.wave.speed, spin = a.wave.spin }, 7)

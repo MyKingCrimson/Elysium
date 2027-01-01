@@ -64,6 +64,7 @@ C.Rail = { Hold = 2.5, Reach = 45 } -- seconds to cut a share, studs from the he
 C.Net = { Asks = 4, Interest = 6000 }
 
 -- What a blow touches (LeviathanHitbox): solid shapes on the bones, then the water they throw up.
+C.Living = { Up = 9.5, Back = 18 } -- seconds a living body needs to rise, and to dive, swim round and rise again after a blow
 C.Contact = {
 	Beam = 24, Length = 90, -- a hull that doesn't say how big it is
 	Core = 0.85, -- of a limb's thickness: fins, hair and spines brush past, the hard middle strikes

@@ -86,6 +86,7 @@ C.Rail = { Hold = 2.5, Reach = 45 } -- seconds to cut a share, studs from the he
 C.Net = { Asks = 4, Interest = 6000 }
 
 -- What a blow touches (LeviathanHitbox): solid shapes on the bones, then the water they throw up.
+C.Living = { Up = 9.5, Back = 18 } -- seconds a living body needs to rise, and to dive, swim round and rise again after a blow
 C.Contact = {
 	Beam = 24, Length = 90, -- a hull that doesn't say how big it is
 	Core = 0.85, -- of a limb's thickness: fins, hair and spines brush past, the hard middle strikes
@@ -426,16 +427,48 @@ return {
 	} },
 }
 ]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.Leviathans.LeviathanBoxesLive', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: hitboxes on the bones that strike, for the bodies that live, read from LeviathanLiving by model/lowpoly/boxes_live.py (do not edit). Same form as LeviathanBoxes; read by LeviathanHitbox.
+return {
+	rate = 30,
+	Lotan = { from = -0.3, till = 0.4, bones = { "Head", "Jaw", "S00", "S02", "S04" }, radius = { 140, 117, 140, 139, 160 }, reach = 1000, frames = {
+		{ -52, 585, -337, 9, 314, -524, -33, 526, -340, 75, 232, -263, -54, 592, -335, -70, 704, -236, -70, 704, -236, -83, 813, -133, -78, 808, -128, -80, 904, -13 },
+		{ -47, 535, -400, 14, 261, -582, -28, 477, -402, 80, 184, -319, -49, 543, -398, -64, 656, -300, -64, 655, -300, -76, 766, -199, -72, 762, -194, -75, 861, -82 },
+		{ -39, 459, -498, 22, 179, -671, -20, 400, -498, 88, 110, -407, -41, 466, -495, -54, 581, -400, -54, 581, -399, -65, 693, -300, -62, 690, -296, -66, 793, -188 },
+		{ -36, 433, -531, 24, 152, -701, -18, 374, -530, 91, 85, -436, -38, 441, -528, -51, 556, -433, -51, 556, -433, -62, 669, -335, -59, 665, -331, -63, 770, -223 },
+		{ -31, 382, -595, 28, 98, -760, -12, 324, -594, 96, 36, -494, -33, 390, -593, -45, 507, -499, -44, 506, -499, -55, 621, -403, -52, 618, -399, -56, 725, -294 },
+		{ -23, 310, -688, 34, 20, -844, -5, 251, -684, 103, -33, -576, -25, 318, -685, -35, 437, -594, -35, 436, -594, -44, 553, -500, -42, 550, -497, -46, 660, -395 },
+		{ -21, 287, -716, 35, -4, -870, -3, 229, -713, 105, -55, -602, -22, 295, -714, -33, 415, -624, -32, 414, -624, -41, 532, -531, -39, 529, -528, -42, 640, -427 },
+		{ -16, 244, -771, 38, -50, -919, 2, 186, -766, 109, -96, -651, -18, 252, -769, -27, 373, -681, -27, 373, -681, -35, 492, -590, -33, 490, -587, -36, 603, -488 },
+		{ -10, 188, -843, 41, -111, -982, 7, 130, -836, 115, -149, -714, -12, 196, -841, -20, 319, -756, -19, 319, -755, -26, 441, -668, -25, 439, -665, -27, 554, -569 },
+		{ -9, 172, -863, 42, -129, -1001, 9, 113, -857, 117, -165, -732, -10, 179, -862, -18, 304, -778, -17, 303, -778, -23, 426, -691, -22, 424, -688, -24, 540, -593 },
+		{ -6, 142, -900, 44, -161, -1032, 12, 84, -892, 120, -192, -763, -7, 150, -899, -14, 276, -817, -13, 276, -817, -19, 400, -733, -18, 398, -730, -19, 516, -637 },
+		{ -3, 107, -944, 44, -200, -1068, 15, 48, -935, 119, -234, -819, -4, 114, -943, -9, 243, -865, -9, 242, -864, -13, 369, -784, -12, 367, -781, -13, 487, -691 },
+		{ -2, 96, -956, 43, -212, -1077, 15, 38, -946, 116, -252, -846, -4, 104, -955, -8, 233, -878, -8, 232, -877, -11, 360, -798, -10, 358, -796, -11, 479, -707 },
+		{ -2, 76, -977, 41, -235, -1093, 15, 18, -967, 105, -286, -907, -4, 84, -976, -6, 214, -901, -6, 214, -900, -8, 342, -823, -8, 341, -821, -8, 463, -734 },
+		{ -4, 48, -1004, 35, -266, -1112, 12, -10, -992, 78, -326, -1006, -6, 56, -1003, -6, 187, -929, -6, 186, -928, -6, 316, -853, -5, 315, -851, -4, 440, -768 },
+		{ -6, 39, -1012, 33, -276, -1118, 11, -19, -999, 67, -334, -1039, -7, 47, -1011, -6, 178, -937, -6, 177, -936, -5, 308, -862, -5, 307, -860, -4, 432, -777 },
+		{ -8, 21, -1026, 27, -295, -1130, 8, -37, -1013, 49, -349, -1084, -9, 29, -1025, -7, 160, -951, -7, 159, -951, -5, 290, -877, -5, 289, -876, -2, 415, -794 },
+		{ -13, -6, -1047, 16, -323, -1147, 2, -64, -1033, 32, -373, -1120, -14, 2, -1046, -9, 132, -971, -9, 132, -971, -4, 262, -896, -5, 262, -896, -1, 388, -815 },
+		{ -15, -14, -1053, 13, -332, -1153, 0, -72, -1040, 27, -382, -1128, -16, -6, -1052, -10, 123, -977, -10, 123, -977, -5, 253, -902, -5, 253, -901, -1, 380, -821 },
+		{ -18, -29, -1064, 6, -347, -1163, -4, -87, -1050, 19, -396, -1142, -19, -21, -1062, -12, 108, -987, -12, 108, -986, -5, 238, -911, -6, 237, -911, 0, 364, -831 },
+		{ -23, -50, -1078, -4, -368, -1179, -9, -109, -1065, 8, -417, -1159, -23, -42, -1077, -14, 86, -1000, -15, 86, -1000, -6, 215, -923, -7, 215, -923, 0, 341, -842 },
+		{ -24, -57, -1083, -7, -375, -1184, -11, -116, -1070, 4, -424, -1165, -25, -49, -1081, -15, 79, -1004, -16, 79, -1004, -6, 208, -927, -7, 207, -927, 0, 334, -846 },
+	} },
+}
+]=] })
 table.insert(NEW, { path = 'ReplicatedStorage.Leviathans.LeviathanHitbox', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: what a blow touches. Invisible shapes on the bones that strike, on only while the blow lands; pure geometry, no instances.
--- Dependencies: LeviathanBoxes (baked from the movements), LeviathanConfig.Contact.
+-- Dependencies: LeviathanBoxes (baked from the movements), LeviathanBoxesLive (from LeviathanLiving, used for the kinds in Hitbox.Live), LeviathanConfig.Contact.
 -- Public: window(kind, id) -> from, till; solids(kind, blow, e) -> { Capsule }; ship(caps, ship, sea), body(caps, x, y, z) -> touched; water(kind, def, blow, x, y, z) -> share; solid(kind, id).
 --
 -- A capsule is a line with a thickness: { x1, y1, z1, x2, y2, z2, r }, y above the still sea. `e` = seconds after the told moment (negative: before).
 -- Blows of her own body read the baked boxes; the rest are drawn here where the warning ring lies.
 
 local Boxes = require("./LeviathanBoxes") :: any
+local LiveBoxes = require("./LeviathanBoxesLive") :: any
 local Config = require("./LeviathanConfig")
 local C = Config.Contact
 local sin, cos, sqrt, min, max, clamp, floor = math.sin, math.cos, math.sqrt, math.min, math.max, math.clamp, math.floor
@@ -451,6 +484,11 @@ local OWN: { [string]: { [string]: boolean } } = {
 	Kishar = { claw = true }, Lotan = { ram = true }, Shaqum = { sickles = true }, Nuru = { arms = true, lure = true }, Labbu = { stones = true },
 }
 Hitbox.Own = OWN
+Hitbox.Live = {} :: { [string]: boolean } -- kinds whose meshes carry the living skeleton (LeviathanService looks once at the start)
+
+local function boxes(kind: string): any
+	return Hitbox.Live[kind] and LiveBoxes[kind] or Boxes[kind]
+end
 
 local function soft(u: number): number
 	u = clamp(u, 0, 1)
@@ -517,7 +555,7 @@ local SHAPES: { [string]: { [string]: (Blow, number) -> { Capsule } } } = {
 -- seconds round the told moment in which the blow can touch
 function Hitbox.window(kind: string, id: string): (number, number)
 	if OWN[kind] and OWN[kind][id] then
-		return Boxes[kind].from, Boxes[kind].till
+		return boxes(kind).from, boxes(kind).till
 	end
 	return -0.35, id == "coil" and 0.6 or id == "drink" and 0.6 or 0.4
 end
@@ -529,7 +567,7 @@ function Hitbox.solids(kind: string, b: Blow, e: number): { Capsule }
 		local shape = SHAPES[kind] and SHAPES[kind][b.id]
 		return shape and shape(b, e) or {}
 	end
-	local set = Boxes[kind]
+	local set = boxes(kind)
 	local f = clamp((e - set.from) * Boxes.rate, 0, #set.frames - 1)
 	local i = floor(f)
 	local k = f - i
@@ -667,7 +705,7 @@ function Hunt.new(ctx: Ctx, kindId: string, ship: Ship, t: number, seed: number)
 		ctx = ctx, kind = kind, ship = ship.id, seen = ship, t = t, stage = "", since = t, left = 0, rng = seed % 2147483647 + 1,
 		big = big, low = 0, x = ship.x + fx * gap, z = ship.z + fz * gap, yaw = ship.yaw + math.pi, speed = 0, depth = kind.depth, wantDepth = kind.depth,
 		trail = {}, zone = {} :: { [string]: ZoneState }, order = {}, broken = {} :: { [string]: number }, tired = 0, line = -10, slacks = 0,
-		blow = nil :: any, contact = nil :: any, nextBlow = t, last = "", asked = 0, given = false, anchor = nil :: any, decoy = nil :: any, shelf = nil :: any, waves = {},
+		blow = nil :: any, contact = nil :: any, nextBlow = t, upAt = 0, last = "", asked = 0, given = false, anchor = nil :: any, decoy = nil :: any, shelf = nil :: any, waves = {},
 		shares = Config.Carcass.Shares, cuts = 0, spoken = nil :: any, heartGone = nil :: string?, over = nil :: string?,
 	}, Hunt)
 	-- begun in her own waters: then its border is a way out too
@@ -720,6 +758,9 @@ end
 function Hunt.force(self: Hunt, stage: string)
 	local kind, ship, big = self.kind, self.seen, self.big
 	self.stage, self.since, self.left, self.blow, self.asked = stage, self.t, S[stage] or math.huge, nil, 0
+	if stage == "measure" and Hitbox.Live[kind.id] then
+		self.upAt = self.t + Config.Living.Up
+	end
 	self.contact = nil
 	self.wantDepth, self.low = kind.depth, 0
 	local fx, fz = -sin(ship.yaw), -cos(ship.yaw)
@@ -944,7 +985,8 @@ local function choose(self: Hunt, ship: Ship): any
 	local d = away(self.x, self.z, ship.x, ship.z)
 	local fit, only = {}, nil
 	for _, a in self.kind.attacks do
-		if d >= a.near and d <= a.far and strength(self, a.group) > 0 then
+		local under = self.t < self.upAt and (Hitbox.Own :: any)[self.kind.id] and (Hitbox.Own :: any)[self.kind.id][a.id] -- her own body can't strike before she is up again
+		if d >= a.near and d <= a.far and strength(self, a.group) > 0 and not under then
 			if a.id == self.last then
 				only = a
 			else
@@ -1064,6 +1106,9 @@ local function land(self: Hunt)
 	local a, x, z = self.blow.def, self.blow.x, self.blow.z
 	self.blow, self.last, self.nextBlow = nil, a.id, self.t + a.rest * rage(self)
 	self.low = self.t + Config.Low
+	if Hitbox.Live[self.kind.id] and (Hitbox.Own :: any)[self.kind.id][a.id] then
+		self.upAt = self.t + Config.Living.Back
+	end
 	self.ctx.emit("blow", self, a.id, x, z)
 	if a.wave and a.id ~= "drink" then -- her whirlpool began with the warning
 		wave(self, { kind = a.wave.kind, x = x, z = z, radius = a.wave.radius, height = a.wave.height, speed = a.wave.speed, spin = a.wave.spin }, 7)
@@ -3536,6 +3581,7 @@ local folder = ReplicatedStorage:WaitForChild("Leviathans")
 local Config = require(folder:WaitForChild("LeviathanConfig")) :: any
 local Data = require(folder:WaitForChild("LeviathanData")) :: any
 local Items = require(folder:WaitForChild("LeviathanItems")) :: any
+local Hitbox = require(folder:WaitForChild("LeviathanHitbox")) :: any
 local Hunt = require(folder:WaitForChild("LeviathanHunt")) :: any
 local Realms = require(folder:WaitForChild("LeviathanRealms")) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
@@ -3631,6 +3677,7 @@ end
 
 local function move(l: Live)
 	l.model:SetAttribute("At", Vector3.new(l.hunt.x, l.hunt.yaw, l.hunt.z)) -- her body on the clients follows this
+	l.model:SetAttribute("Prey", Vector3.new(l.hunt.seen.x, 0, l.hunt.seen.z)) -- and looks there
 	local list, frames = {}, {}
 	for _, z in l.hunt:zones() do
 		local p = l.parts[z.id]
@@ -4412,6 +4459,10 @@ function Service.start()
 	world = Instance.new("Folder")
 	world.Name = "Leviathans"
 	world.Parent = workspace
+	local meshes = ReplicatedStorage:FindFirstChild("LeviathanMeshes")
+	for _, kind in meshes and meshes:GetChildren() or {} do
+		Hitbox.Live[kind.Name] = kind:GetAttribute("Living") == true -- meshes with the finer skeleton move by LeviathanLiving, and strike so
+	end
 	for id in guards do
 		showGuard(id)
 	end

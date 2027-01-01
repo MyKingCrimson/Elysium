@@ -1,12 +1,13 @@
 --!strict
 -- Purpose: what a blow touches. Invisible shapes on the bones that strike, on only while the blow lands; pure geometry, no instances.
--- Dependencies: LeviathanBoxes (baked from the movements), LeviathanConfig.Contact.
+-- Dependencies: LeviathanBoxes (baked from the movements), LeviathanBoxesLive (from LeviathanLiving, used for the kinds in Hitbox.Live), LeviathanConfig.Contact.
 -- Public: window(kind, id) -> from, till; solids(kind, blow, e) -> { Capsule }; ship(caps, ship, sea), body(caps, x, y, z) -> touched; water(kind, def, blow, x, y, z) -> share; solid(kind, id).
 --
 -- A capsule is a line with a thickness: { x1, y1, z1, x2, y2, z2, r }, y above the still sea. `e` = seconds after the told moment (negative: before).
 -- Blows of her own body read the baked boxes; the rest are drawn here where the warning ring lies.
 
 local Boxes = require("./LeviathanBoxes") :: any
+local LiveBoxes = require("./LeviathanBoxesLive") :: any
 local Config = require("./LeviathanConfig")
 local C = Config.Contact
 local sin, cos, sqrt, min, max, clamp, floor = math.sin, math.cos, math.sqrt, math.min, math.max, math.clamp, math.floor
@@ -22,6 +23,11 @@ local OWN: { [string]: { [string]: boolean } } = {
 	Kishar = { claw = true }, Lotan = { ram = true }, Shaqum = { sickles = true }, Nuru = { arms = true, lure = true }, Labbu = { stones = true },
 }
 Hitbox.Own = OWN
+Hitbox.Live = {} :: { [string]: boolean } -- kinds whose meshes carry the living skeleton (LeviathanService looks once at the start)
+
+local function boxes(kind: string): any
+	return Hitbox.Live[kind] and LiveBoxes[kind] or Boxes[kind]
+end
 
 local function soft(u: number): number
 	u = clamp(u, 0, 1)
@@ -88,7 +94,7 @@ local SHAPES: { [string]: { [string]: (Blow, number) -> { Capsule } } } = {
 -- seconds round the told moment in which the blow can touch
 function Hitbox.window(kind: string, id: string): (number, number)
 	if OWN[kind] and OWN[kind][id] then
-		return Boxes[kind].from, Boxes[kind].till
+		return boxes(kind).from, boxes(kind).till
 	end
 	return -0.35, id == "coil" and 0.6 or id == "drink" and 0.6 or 0.4
 end
@@ -100,7 +106,7 @@ function Hitbox.solids(kind: string, b: Blow, e: number): { Capsule }
 		local shape = SHAPES[kind] and SHAPES[kind][b.id]
 		return shape and shape(b, e) or {}
 	end
-	local set = Boxes[kind]
+	local set = boxes(kind)
 	local f = clamp((e - set.from) * Boxes.rate, 0, #set.frames - 1)
 	local i = floor(f)
 	local k = f - i
