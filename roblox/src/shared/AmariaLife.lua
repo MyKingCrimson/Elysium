@@ -31,6 +31,7 @@ AmariaLife.CFG = {
 		Wide = 0.024, Thick = 0.02, Over = 0.045, Gather = 0.10, Spread = 0.38, Crease = 0.016, Fold = 0.28, Rim = 0.008, Dark = 0.36, Red = 0.22, BackLines = 3, BackEnds = { { -0.72, 0.72 }, { -0.72, 0.30 }, { -0.40, 0.72 } }, OverBack = 0.012, MostArmour = 0.45, Draw = 90, Look = 0.5,
 		Wine = Color3.fromHex("#3A0816"), Linen = Color3.fromHex("#CFC4B2") },
 	Sign = { Radius = 2.6 }, -- the same lines at their door, from the wish on; they cannot be burned
+	Room = { Unseen = 60 }, -- what has changed inside the house: a marker of its own (the place's name with ".room": on the floor, its front to whoever comes in); set up and cleared while nobody is this near
 	Stay = { Hold = 6, Reach = 8 }, -- "Stay a while": what saves somebody who only wishes
 	Coins = { 3, 6, 10, 18 }, -- Path Coins by stage
 	Keepsake = { 0, 0.35, 1, 1 }, Cloth = { 0, 0, 1, 2 }, Wish = { 0, 0, 0, 1 },

@@ -40,9 +40,12 @@ function PARTS.amaria_life()
 	go(3) assert(#people() == 0)
 	-- the wish: lines at the door, somebody to sit with
 	home.state.honest = false CHANCE = 0.9
-	night() go(3) assert(home.state.wish and home.sign and #people() == 0)
+	assert(home.room and not home.set and not homes.Seen.room)
+	stand(30) night() go(3) assert(home.state.wish and home.sign and #people() == 0 and not home.set, "not before their eyes") stand(75) go(3) local set = home.set
+	assert(set and set.Parent == workspace and set.CFrame.Position.X == 1012, "the signs inside") go(3) assert(home.set == set)
 	stand(5) prompts(home.sign, "Stay a while").Triggered:Fire(pl)
 	assert(STANDING.hearthholm == 30 and not home.sign and home.state.stage == 0, "saved")
+	assert(home.set == set, "still there while somebody is in the room") stand(75) go(3) assert(not home.set and not set.Parent, "a room again")
 	prompts(home.door, "Return a keepsake").Triggered:Fire(pl) assert(STANDING.hearthholm == 30, "nothing to return")
 	for _ = 1, 4 do night() end assert(home.state.wish) night() assert(home.state.stage == 1)
 	-- I: only while somebody is near, never before their eyes
@@ -86,6 +89,7 @@ function PARTS.amaria_life()
 	local hook = ss:FindFirstChild("AmariaPlaces")
 	root.CFrame = CFrame.new(8000, 3, 0) pl.Character = char
 	assert(not hook:Invoke("go:Held", pl).ok and hook:Invoke("here:Held", pl).ok)
+	assert(homes.Held.set and (homes.Held.set.CFrame.Position - root.Position).Magnitude < 26, "F2 shows the signs at once") local old = homes.Held.set assert(hook:Invoke("here:Held", pl).ok and not old.Parent and homes.Held.set)
 	for stage = 1, 4 do
 		assert(hook:Invoke("night", pl).ok) go(0.1)
 		assert(homes.Held.beast.kind == "AmariaHeld" .. stage, "before your eyes") homes.Held.beast.calm = true World = nil homes.Held.beast.prey = nil

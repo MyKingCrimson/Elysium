@@ -12,7 +12,7 @@ local GREET, PATCH = CFG.Greet, CFG.Patch
 
 local AmariaPlaces = {}
 local World: any, Hunter: any, Time: any = nil, nil, nil
-local homes: { [string]: any } = {} -- by wish: { place, at, turn, state, beast, stage (the beast's), health, ground, sign, tried (during F2's night: changes before your eyes) }
+local homes: { [string]: any } = {} -- by wish: { place, at, turn, state, beast, stage (the beast's), health, ground, sign, room (where its signs stand), set (those signs), tried (during F2's night: changes before your eyes) }
 local running = false
 
 ---------------------------------------------------------------------------
@@ -117,6 +117,26 @@ local function sign(home: any)
 	end
 end
 
+-- What has changed inside the house (ServerStorage.AmariaSigns, filed by install_amaria_signs): there from the first wish on, set up and cleared only while nobody is in the room.
+local function room(home: any)
+	local s = home.state
+	local wanted = s.wish or s.stage > 0
+	if not home.room or wanted == (home.set ~= nil) then return end
+	local _, far = World.nearest(home.room.Position, CFG.Room.Unseen)
+	if far < CFG.Room.Unseen and not home.tried then return end
+	if home.set then
+		home.set:Destroy()
+		home.set = nil
+		return
+	end
+	local kept = ServerStorage:FindFirstChild("AmariaSigns")
+	local set = kept and kept:FindFirstChild(home.place.id)
+	if not set then return end
+	home.set = set:Clone()
+	home.set:PivotTo(home.room)
+	home.set.Parent = workspace
+end
+
 ---------------------------------------------------------------------------
 -- What I and II do before they strike; III and IV are the Hunter's from the start
 ---------------------------------------------------------------------------
@@ -195,6 +215,7 @@ function AmariaPlaces.look(home: any)
 		b = nil
 	end
 	sign(home)
+	room(home)
 	if b or not out or not unseen or far > CFG.Near then return end
 	local made = World.bear(LIFE.kindOf(home.place.id, stage), CFrame.new(home.at) * home.turn)
 	if not made then return end -- too many creatures already: the next look tries again
@@ -221,17 +242,17 @@ local function nightFalls()
 	end
 end
 
-local function settle(place: any, at: CFrame)
+local function settle(place: any, at: CFrame, inside: CFrame?)
 	local old = homes[place.id]
 	if old then
 		putAway(old)
-		for _, key in { "ground", "sign", "door" } do
+		for _, key in { "ground", "sign", "door", "set" } do
 			if old[key] then old[key]:Destroy() end
 		end
 	end
 	local look = at.LookVector
 	local yaw = math.atan2(-look.X, -look.Z)
-	local home: any = { place = place, at = World.ground(at.Position, 6) or at.Position, turn = CFrame.Angles(0, yaw, 0), state = LIFE.new() }
+	local home: any = { place = place, at = World.ground(at.Position, 6) or at.Position, turn = CFrame.Angles(0, yaw, 0), state = LIFE.new(), room = inside }
 	homes[place.id] = home
 	home.door = spot("AmariaDoor", home.at + CFrame.Angles(0, yaw, 0).LookVector * -6)
 	prompt(home.door, "The family", "Return a keepsake", 1, 7, function(player)
@@ -298,10 +319,12 @@ local function admin(action: string, player: Player?): { ok: boolean, msg: strin
 	for _, place in LIFE.Places do
 		if place.id ~= id then continue end
 		if what == "here" then
-			settle(place, root.CFrame * CFrame.new(0, 0, -30))
-			homes[id].state.wish = true
+			local beside = root.CFrame * CFrame.new(14, 0, -18) -- the room's things stand there, their front to you
+			settle(place, root.CFrame * CFrame.new(0, 0, -30), CFrame.new(World.ground(beside.Position, 6) or beside.Position) * CFrame.Angles(0, math.atan2(root.CFrame.LookVector.X, root.CFrame.LookVector.Z), 0))
+			homes[id].state.wish, homes[id].tried = true, true
 			run()
 			AmariaPlaces.look(homes[id])
+			homes[id].tried = nil
 			return { ok = true, msg = "Somebody wishes, 30 studs ahead of you. Use 'a night passes' to go on." }
 		elseif what == "go" then
 			local home = homes[id]
@@ -325,7 +348,7 @@ function AmariaPlaces.start(world: any, hunter: any)
 		while not ReplicatedStorage:GetAttribute("CraftReady") do ReplicatedStorage:GetAttributeChangedSignal("CraftReady"):Wait() end -- the map stands
 		for _, place in LIFE.Places do
 			local at = marker(place.marker)
-			if at then settle(place, at) end
+			if at then settle(place, at, marker(place.marker .. ".room")) end
 		end
 		inquisition()
 		run()

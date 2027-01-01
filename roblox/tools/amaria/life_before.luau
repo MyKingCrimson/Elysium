@@ -18,6 +18,12 @@ do
 	new("Part", "amaria.seen", places, { CFrame = CFrame.new(3000, 0, 0) })
 	new("Part", "amaria.inquisition", places, { CFrame = CFrame.new(5000, 0, 0) })
 	I.GetPivot = function(o) return if o.ClassName == "Part" then o.CFrame else o:FindFirstChild("HumanoidRootPart").CFrame end
+	new("Part", "amaria.back.room", places, { CFrame = CFrame.new(1012, 0, 0) })
+	local signs = new("Folder", "AmariaSigns", ss) -- what has changed inside the house: a stand-in that can be copied and set down
+	for _, id in { "Back", "Held" } do
+		local set = new("Part", id, signs)
+		set.Clone = function() local copy = new("Part", "Set" .. id, nil) copy.PivotTo = function(o, at) o.CFrame = at end return copy end
+	end
 	local remote = new("RemoteEvent", "InventoryRemote", rs)
 	I.FireClient = function(_, _, _, text) table.insert(NOTICES, text) end
 	new("BindableFunction", "TakeItem", ss).OnInvoke = function(_, id, n) local had = math.min(PACK[id] or 0, n) PACK[id] = (PACK[id] or 0) - had return had end

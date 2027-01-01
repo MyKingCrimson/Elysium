@@ -40,9 +40,12 @@ AmariaLife.CFG = {
 	Greet = { Upto = 2, See = 16, Close = 7, Patience = 4, Forgive = 20 },
 	-- what is left lying there, to be burned
 	Patch = { Radius = 4.6, Gap = 1.5, Wide = 0.17, Edge = 0.30, Burn = 3.5, Hold = 2.5, Reach = 10, Draw = 120, Wine = Color3.fromHex("#3A0816"), Linen = Color3.fromHex("#CFC4B2"), Ash = Color3.fromHex("#4A4540") },
-	-- on the cloak of whoever carries a wish: a line at these heights of the sheet (0 shoulders, 1 hem), how many by quality level, aslant; without a cloak on their back
-	Cloak = { Kinds = { "Cape", "FoldedCape", "TornCape", "ScarfCape" }, Lines = { [0] = 3, 4, 4, 4 }, First = 0.26, Last = 0.88, Slant = 0.22, Hem = 0.02, Wide = 0.045, Thick = 0.03, Over = 0.05, BackLines = 3, MostArmour = 0.45, Draw = 90, Look = 0.5, Wine = Color3.fromHex("#3A0816") },
+	-- on the cloak of whoever carries a wish: threads at these heights of the sheet (0 shoulders, 1 hem), how many by quality level, aslant, from where to where across; Rim and Linen where the cloth is dark (Dark: how bright) or red (Red: how much redder than green and blue)
+	Cloak = { Kinds = { "Cape", "FoldedCape", "TornCape", "ScarfCape" }, Lines = { [0] = 3, 4, 4, 4 }, First = 0.26, Last = 0.86, Slant = 0.22, Ends = { { 0.07, 0.93 }, { 0.07, 0.64 }, { 0.10, 0.93 }, { 0.38, 0.93 } },
+		Wide = 0.024, Thick = 0.02, Over = 0.045, Gather = 0.10, Spread = 0.38, Crease = 0.016, Fold = 0.28, Rim = 0.008, Dark = 0.36, Red = 0.22, BackLines = 3, BackEnds = { { -0.72, 0.72 }, { -0.72, 0.30 }, { -0.40, 0.72 } }, OverBack = 0.012, MostArmour = 0.45, Draw = 90, Look = 0.5,
+		Wine = Color3.fromHex("#3A0816"), Linen = Color3.fromHex("#CFC4B2") },
 	Sign = { Radius = 2.6 }, -- the same lines at their door, from the wish on; they cannot be burned
+	Room = { Unseen = 60 }, -- what has changed inside the house: a marker of its own (the place's name with ".room": on the floor, its front to whoever comes in); set up and cleared while nobody is this near
 	Stay = { Hold = 6, Reach = 8 }, -- "Stay a while": what saves somebody who only wishes
 	Coins = { 3, 6, 10, 18 }, -- Path Coins by stage
 	Keepsake = { 0, 0.35, 1, 1 }, Cloth = { 0, 0, 1, 2 }, Wish = { 0, 0, 0, 1 },
@@ -176,7 +179,7 @@ local GREET, PATCH = CFG.Greet, CFG.Patch
 
 local AmariaPlaces = {}
 local World: any, Hunter: any, Time: any = nil, nil, nil
-local homes: { [string]: any } = {} -- by wish: { place, at, turn, state, beast, stage (the beast's), health, ground, sign, tried (during F2's night: changes before your eyes) }
+local homes: { [string]: any } = {} -- by wish: { place, at, turn, state, beast, stage (the beast's), health, ground, sign, room (where its signs stand), set (those signs), tried (during F2's night: changes before your eyes) }
 local running = false
 
 ---------------------------------------------------------------------------
@@ -281,6 +284,26 @@ local function sign(home: any)
 	end
 end
 
+-- What has changed inside the house (ServerStorage.AmariaSigns, filed by install_amaria_signs): there from the first wish on, set up and cleared only while nobody is in the room.
+local function room(home: any)
+	local s = home.state
+	local wanted = s.wish or s.stage > 0
+	if not home.room or wanted == (home.set ~= nil) then return end
+	local _, far = World.nearest(home.room.Position, CFG.Room.Unseen)
+	if far < CFG.Room.Unseen and not home.tried then return end
+	if home.set then
+		home.set:Destroy()
+		home.set = nil
+		return
+	end
+	local kept = ServerStorage:FindFirstChild("AmariaSigns")
+	local set = kept and kept:FindFirstChild(home.place.id)
+	if not set then return end
+	home.set = set:Clone()
+	home.set:PivotTo(home.room)
+	home.set.Parent = workspace
+end
+
 ---------------------------------------------------------------------------
 -- What I and II do before they strike; III and IV are the Hunter's from the start
 ---------------------------------------------------------------------------
@@ -359,6 +382,7 @@ function AmariaPlaces.look(home: any)
 		b = nil
 	end
 	sign(home)
+	room(home)
 	if b or not out or not unseen or far > CFG.Near then return end
 	local made = World.bear(LIFE.kindOf(home.place.id, stage), CFrame.new(home.at) * home.turn)
 	if not made then return end -- too many creatures already: the next look tries again
@@ -385,17 +409,17 @@ local function nightFalls()
 	end
 end
 
-local function settle(place: any, at: CFrame)
+local function settle(place: any, at: CFrame, inside: CFrame?)
 	local old = homes[place.id]
 	if old then
 		putAway(old)
-		for _, key in { "ground", "sign", "door" } do
+		for _, key in { "ground", "sign", "door", "set" } do
 			if old[key] then old[key]:Destroy() end
 		end
 	end
 	local look = at.LookVector
 	local yaw = math.atan2(-look.X, -look.Z)
-	local home: any = { place = place, at = World.ground(at.Position, 6) or at.Position, turn = CFrame.Angles(0, yaw, 0), state = LIFE.new() }
+	local home: any = { place = place, at = World.ground(at.Position, 6) or at.Position, turn = CFrame.Angles(0, yaw, 0), state = LIFE.new(), room = inside }
 	homes[place.id] = home
 	home.door = spot("AmariaDoor", home.at + CFrame.Angles(0, yaw, 0).LookVector * -6)
 	prompt(home.door, "The family", "Return a keepsake", 1, 7, function(player)
@@ -462,10 +486,12 @@ local function admin(action: string, player: Player?): { ok: boolean, msg: strin
 	for _, place in LIFE.Places do
 		if place.id ~= id then continue end
 		if what == "here" then
-			settle(place, root.CFrame * CFrame.new(0, 0, -30))
-			homes[id].state.wish = true
+			local beside = root.CFrame * CFrame.new(14, 0, -18) -- the room's things stand there, their front to you
+			settle(place, root.CFrame * CFrame.new(0, 0, -30), CFrame.new(World.ground(beside.Position, 6) or beside.Position) * CFrame.Angles(0, math.atan2(root.CFrame.LookVector.X, root.CFrame.LookVector.Z), 0))
+			homes[id].state.wish, homes[id].tried = true, true
 			run()
 			AmariaPlaces.look(homes[id])
+			homes[id].tried = nil
 			return { ok = true, msg = "Somebody wishes, 30 studs ahead of you. Use 'a night passes' to go on." }
 		elseif what == "go" then
 			local home = homes[id]
@@ -489,7 +515,7 @@ function AmariaPlaces.start(world: any, hunter: any)
 		while not ReplicatedStorage:GetAttribute("CraftReady") do ReplicatedStorage:GetAttributeChangedSignal("CraftReady"):Wait() end -- the map stands
 		for _, place in LIFE.Places do
 			local at = marker(place.marker)
-			if at then settle(place, at) end
+			if at then settle(place, at, marker(place.marker .. ".room")) end
 		end
 		inquisition()
 		run()
@@ -624,7 +650,7 @@ end)
 ]=] })
 table.insert(NEW, { path = 'StarterPlayer.StarterPlayerScripts.AmariaCloak', class = 'LocalScript', source = [=[
 --!strict
--- Purpose: whoever carries one of Amaria's wishes has her still wine-red lines on their cloak, for everybody to see; without a cloak on the back of what they wear. Looks only. Off until the workspace attribute AmariaCloak is true.
+-- Purpose: whoever carries one of Amaria's wishes has her still wine-red threads drawn through their cloak, for everybody to see; without a cloak on the back of what they wear. Looks only. Off until the workspace attribute AmariaCloak is true.
 -- Dependencies: AmariaLife (CFG.Cloak), the character's player attribute AmariaWish (GameServer sets it as the pack changes), ClothSim.After (the cloth of this frame is laid), ObjectPool, QualityService.
 -- Public: none. The lines lie on the cloth and go with every fold; they never move by themselves, glow or vibrate (that is a player's strike).
 local CollectionService = game:GetService("CollectionService")
@@ -635,7 +661,7 @@ local CFG = (require(ReplicatedStorage:WaitForChild("AmariaLife")) :: any).CFG.C
 local POOL = require(ReplicatedStorage:WaitForChild("ObjectPool")) :: any
 local QualityService = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
 
-type Worn = { char: Model, cloth: BasePart?, grid: { { Bone } }?, back: BasePart?, deep: number, parts: { BasePart }, side: number }
+type Worn = { char: Model, cloth: BasePart?, grid: { { Bone } }?, back: BasePart?, deep: number, parts: { BasePart }, tones: { Color3 }, side: number, n: number, rim: boolean, fold: Color3, fine: boolean }
 local worn: { [Player]: Worn } = {}
 local parts: { BasePart }, frames: { CFrame } = {}, {}
 
@@ -689,6 +715,15 @@ local function depthOf(char: Model, chest: BasePart): number
 	return deep
 end
 
+-- A pale hair of linen under the thread wherever the cloth is red or dark; without a cloak always, for a shirt's colour is in its picture.
+local function colourOf(cloth: BasePart): Color3
+	local surface = cloth:FindFirstChildOfClass("SurfaceAppearance")
+	return if surface then surface.Color else cloth.Color
+end
+local function needsRim(c: Color3): boolean
+	return 0.3 * c.R + 0.59 * c.G + 0.11 * c.B < CFG.Dark or c.R - math.max(c.G, c.B) > CFG.Red
+end
+
 local function wear(player: Player, char: Model)
 	local cloth = cloakOf(char)
 	local chest = char:FindFirstChild("UpperTorso")
@@ -696,24 +731,49 @@ local function wear(player: Player, char: Model)
 	if was and was.char == char and was.cloth == cloth then return end
 	clear(player)
 	if not (chest and chest:IsA("BasePart")) then return end
-	worn[player] = { char = char, cloth = cloth, grid = if cloth then gridOf(cloth) else nil, back = chest, deep = depthOf(char, chest), parts = {}, side = 0 }
+	local colour = if cloth then colourOf(cloth) else CFG.Wine
+	worn[player] = { char = char, cloth = cloth, grid = if cloth then gridOf(cloth) else nil, back = chest, deep = depthOf(char, chest), parts = {}, tones = {}, side = 0, n = 0,
+		rim = cloth == nil or needsRim(colour), fold = if cloth then colour:Lerp(Color3.new(), CFG.Fold) else CFG.Wine, fine = true }
 end
 
-local function piece(w: Worn, n: number, a: Vector3, b: Vector3, out: Vector3)
-	local part = w.parts[n]
+local function put(w: Worn, a: Vector3, b: Vector3, out: Vector3, wide: number, thick: number, colour: Color3)
+	w.n += 1
+	local part = w.parts[w.n]
 	local long = (b - a).Magnitude
 	if not part then
 		part = pool:take() :: BasePart
 		part.Parent = workspace
-		w.parts[n] = part
+		w.parts[w.n] = part
 	end
-	if math.abs(part.Size.Z - long) > 0.02 then part.Size = Vector3.new(CFG.Wide, CFG.Thick, long + 0.03) end -- cloth hardly stretches: its size is set once in a while only
+	if w.tones[w.n] ~= colour then part.Color, w.tones[w.n] = colour, colour end
+	if math.abs(part.Size.Z - long) > 0.02 or math.abs(part.Size.X - wide) > 0.002 then part.Size = Vector3.new(wide, thick, long) end -- cloth hardly stretches: its size is set once in a while only
 	table.insert(parts, part)
 	table.insert(frames, CFrame.lookAt((a + b) / 2, b, out))
 end
 
--- Straight across the sheet, a little aslant, evenly spaced from the shoulders to the hem.
-local function onCloth(w: Worn, grid: { { Bone } }, lines: number): number
+-- One stretch of a thread, and the pale hair along its upper side.
+local function thread(w: Worn, a: Vector3, b: Vector3, out: Vector3)
+	put(w, a, b + (b - a).Unit * 0.01, out, CFG.Wide, CFG.Thick, CFG.Wine)
+	if not w.rim then return end
+	local aside = out:Cross(b - a).Unit * CFG.Rim / 2
+	if aside.Y < 0 then aside = -aside end
+	aside -= out * 0.006
+	put(w, a + aside, b + aside, out, CFG.Wide + CFG.Rim, CFG.Thick, CFG.Linen)
+end
+
+-- Where the thread goes in or comes out it pulls at the cloth: two short creases that spread from there. way: on, past its end.
+local function pucker(w: Worn, at: Vector3, way: Vector3, out: Vector3)
+	if not w.fine then return end
+	local on = way.Unit
+	local across = out:Cross(on).Unit * CFG.Spread
+	local low = at - out * 0.008
+	for side = -1, 1, 2 do
+		put(w, low, low + (on + across * side).Unit * CFG.Gather, out, CFG.Crease, CFG.Thick, w.fold)
+	end
+end
+
+-- Straight across the sheet, a little aslant, evenly spaced from the shoulders to the hem; some stop short of its edge.
+local function onCloth(w: Worn, grid: { { Bone } }, lines: number)
 	local rows, cols = #grid, #grid[1]
 	local function at(u: number, v: number): Vector3
 		local c, r = math.clamp(u, 0, 1) * (cols - 1), math.clamp(v, 0, 1) * (rows - 1)
@@ -725,52 +785,59 @@ local function onCloth(w: Worn, grid: { { Bone } }, lines: number): number
 		local way = (at(1, 0) - at(0, 0)):Cross(at(0.5, 0.2) - at(0.5, 0))
 		w.side = if way:Dot((w.back :: BasePart).CFrame.LookVector) > 0 then -1 else 1
 	end
-	local n = 0
 	for line = 1, lines do
 		local middle = CFG.First + (CFG.Last - CFG.First) * (line - 1) / (lines - 1)
+		local ends = CFG.Ends[line]
 		local last: Vector3? = nil
 		for step = 0, cols - 1 do
-			local u = CFG.Hem + (1 - 2 * CFG.Hem) * step / (cols - 1)
+			local u = ends[1] + (ends[2] - ends[1]) * step / (cols - 1)
 			local v = middle + CFG.Slant * (u - 0.5)
 			local here = at(u, v)
 			local out = (at(u + 0.1, v) - at(u - 0.1, v)):Cross(at(u, v + 0.06) - at(u, v - 0.06))
 			out = if out.Magnitude > 1e-5 then out.Unit * w.side else Vector3.yAxis
 			here += out * CFG.Over
 			if last and (here - last).Magnitude > 0.01 then
-				n += 1
-				piece(w, n, last, here, out)
+				thread(w, last, here, out)
+				if step == 1 then pucker(w, last, last - here, out) end
+				if step == cols - 1 then pucker(w, here, here - last, out) end
 			end
 			last = here
 		end
 	end
-	return n
 end
 
-local function onBack(w: Worn): number
+-- Flat on the back, ending before its edges.
+local function onBack(w: Worn)
 	local chest = w.back :: BasePart
-	local half, tall = chest.Size.X / 2 * 0.86, chest.Size.Y
+	local half, tall, z = chest.Size.X / 2, chest.Size.Y, w.deep + CFG.OverBack
+	local out = -chest.CFrame.LookVector
 	for line = 1, CFG.BackLines do
-		local y = tall * (0.34 - 0.68 * (line - 1) / (CFG.BackLines - 1))
-		local rise = half * CFG.Slant
-		piece(w, line, chest.CFrame * Vector3.new(half, y + rise, w.deep + CFG.Over), chest.CFrame * Vector3.new(-half, y - rise, w.deep + CFG.Over), chest.CFrame.LookVector * -1)
+		local ends = CFG.BackEnds[line]
+		local y = tall * (0.30 - 0.60 * (line - 1) / (CFG.BackLines - 1))
+		local a = chest.CFrame * Vector3.new(half * ends[1], y + half * ends[1] * CFG.Slant, z)
+		local b = chest.CFrame * Vector3.new(half * ends[2], y + half * ends[2] * CFG.Slant, z)
+		thread(w, a, b, out)
+		pucker(w, a, a - b, out)
+		pucker(w, b, b - a, out)
 	end
-	return CFG.BackLines
 end
 
 local function lay()
 	if not next(worn) then return end
 	table.clear(parts)
 	table.clear(frames)
-	local lines = CFG.Lines[QualityService.GetLevel()] or CFG.Lines[1]
+	local level = QualityService.GetLevel()
+	local lines = CFG.Lines[level] or CFG.Lines[1]
 	for player, w in worn do
 		if not w.char.Parent or not (w.back and w.back.Parent) or (w.cloth and not w.cloth.Parent) then
 			clear(player)
 			continue
 		end
-		local n = if w.grid then onCloth(w, w.grid, lines) else onBack(w)
-		for i = #w.parts, n + 1, -1 do
+		w.n, w.fine = 0, level > 0
+		if w.grid then onCloth(w, w.grid, lines) else onBack(w) end
+		for i = #w.parts, w.n + 1, -1 do
 			pool:give(w.parts[i])
-			w.parts[i] = nil
+			w.parts[i], w.tones[i] = nil, nil
 		end
 	end
 	workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
