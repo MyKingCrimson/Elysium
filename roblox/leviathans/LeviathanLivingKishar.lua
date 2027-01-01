@@ -68,7 +68,7 @@ local LEGS = { "LegR1", "LegR2", "LegR3", "LegR4", "LegL1", "LegL2", "LegL3", "L
 -- feet as in the approved picture, ahead and left
 local FEET = { { 29.5, -39.57 }, { 9, -44.39 }, { -11, -43.43 }, { -35.5, -34.74 }, { 26.75, 39.57 }, { 11.25, 44.39 }, { -13, 43.43 }, { -33, 34.74 } }
 local STAMP = { leg = 5, at = { 47, 17 } } -- which foot she stamps with, and where it comes down: ahead, left
-local MOUTH = { 30, -3 }
+local FANG = create(12.15, -14.74, -29.63) * U -- from the wrist of the great claw to the tip that does not move, at rest
 
 local UP = create(0, 1, 0)
 local function ahead(a: number): V
@@ -175,7 +175,7 @@ function Crab.grip(self: any, m: M, p: V, a: Pose, pitch: number): V
 		if k < 3 then
 			m = spun(m, Y, a[2 * k])
 		end
-		o += apply(m, k < 3 and arm.q[k + 1] - arm.q[k] or create(-7.55, -13.64, -16.23) * U * -1 * create(-1, 1, 1) + (arm.q[4] - arm.q[3]) * 0)
+		o += apply(m, k < 3 and arm.q[k + 1] - arm.q[k] or FANG)
 	end
 	return o
 end

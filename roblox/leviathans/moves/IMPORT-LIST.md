@@ -24,6 +24,7 @@ DONE Jan 1 21:12 Brussels: in "Elysium Playtest 24dec.rbxl" (74,565,034 bytes, b
 4. Play on a ship: rises head first, looks at the ship, head first in a turn, warning held with arms spread, ram lands in the ring, no tears in the skin at joints, a lighter body far away without a blink, Shaqum's throat still closed, frame rate before and after.
 Undo: the backup, or take the attribute `Living` off ReplicatedStorage.LeviathanMeshes.Lotan (old film movement; the old clips fit only the old pieces, so use the backup if she looks wrong).
 
-## Shaqum alive (Jan 1 2027; NOT yet allowed: needs the user's own yes, and the user wants to see Lotan in the game first)
+## Shaqum alive (Jan 1 2027; ALLOWED by the user 21:20 Brussels, playtest file only)
+Goes in together with the outline through the haze (LeviathanBody, in install_leviathan_moves.lua). 12 files: nine FBX and three installers. Check also: the outline shows nothing under water, the eyes stay bright, frame time with and without (Shape's Highlight). AdminServer and AdminClient need no patch: put `planned = {}` before step 2 of install_leviathans.lua.
 1. Backup. 2. Import the nine `Lev_Shaqum_*.fbx` from `leviathans/shaqum-alive/upload/`. 3. `install_leviathans.lua`, `install_leviathan_moves.lua`, then `install_leviathan_living_shaqum.lua` ("Shaqum lives: 9 pieces").
 4. Play: feelers first, he bursts up head first, stands still, warning with open sickles, all three blows land in the ring, he comes up in a new hole afterwards, no Throat part (the dark of the mouth is modelled now), frames a second before and after.

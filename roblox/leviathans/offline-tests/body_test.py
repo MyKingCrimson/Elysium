@@ -13,11 +13,12 @@ local CFrame={Angles=function(x,y,z) local cx,sx,cy,sy,cz,sz=math.cos(x),math.si
 CFrame.new=function(x,y,z,a,b,c,w) if type(x)=="table" then return cf(x,ID) end; if not a then return cf(vec(x,y,z),ID) end return cf(vec(x,y,z),{1-2*(b*b+c*c),2*(a*b-c*w),2*(a*c+b*w),2*(a*b+c*w),1-2*(a*a+c*c),2*(b*c-a*w),2*(a*c-b*w),2*(b*c+a*w),1-2*(a*a+b*b)}) end
 local Enum=setmetatable({},{__index=function(_,k) return setmetatable({},{__index=function(_,j) return j end}) end}); local any1={new=function(...) return ... end}; local NumberRange,Vector2,ColorSequence,NumberSequence,NumberSequenceKeypoint=any1,any1,any1,any1,any1; local Color3={new=function() return 0 end,fromRGB=function() return 0 end}
 local I={}; I.__index=I; function I:GetChildren() return self.kids end; function I:IsA(k) return self.Class==k end; function I:GetAttribute(k) return self.at[k] end; function I:FindFirstChild(n) for _,k in self.kids do if k.Name==n then return k end end end; function I:WaitForChild(n) return self:FindFirstChild(n) end; function I:Destroy() self.dead=true end
-local function inst(class,name,kids,at) return setmetatable({Class=class,Name=name,kids=kids or {},at=at or {}},I) end; function I:Clone() local k={} for _,c in self.kids do table.insert(k,c:Clone()) end; local o=inst(self.Class,self.Name,k,self.at); o.CFrame=self.CFrame; return o end
+local BONE={__index=function(b,k) if k=="TransformedWorldCFrame" then return {Position={X=0,Y=rawget(b,"Wet") and -50 or 50,Z=0}} end return I[k] end}
+local function inst(class,name,kids,at) return setmetatable({Class=class,Name=name,kids=kids or {},at=at or {}},class=="Bone" and BONE or I) end; function I:Clone() local k={} for _,c in self.kids do table.insert(k,c:Clone()) end; local o=inst(self.Class,self.Name,k,self.at); o.CFrame=self.CFrame; return o end
 local Instance={new=function(c) return inst(c,"") end}; local beat; local clock=100; local MODS={}; local MOVED={}
 local meshes=inst("Folder","LeviathanMeshes"); local RS=inst("RS","RS",{meshes,inst("M","Sea")}); local world=inst("Folder","Leviathans"); local eye=vec(0,60,0)
 local workspace=inst("W","W",{world}); workspace.CurrentCamera={CFrame={Position=eye}}; function workspace:GetServerTimeNow() return clock end; function workspace:BulkMoveTo(p,f) for i,x in p do x.CFrame=f[i] end end
-local game={GetService=function(_,n) return n=="ReplicatedStorage" and RS or {PreRender={Connect=function(_,f) beat=f return {Disconnect=function() beat=nil end} end}} end}
+local game={GetService=function(_,n) return n=="ReplicatedStorage" and RS or n=="Lighting" and {ClockTime=22} or {PreRender={Connect=function(_,f) beat=f return {Disconnect=function() beat=nil end} end}} end}
 '''
 t+='local clipMods={}\n'
 for w in WHO:
@@ -62,6 +63,7 @@ do local Rig=require(P:FindFirstChild("LeviathanRigLotan")); local Living=requir
  local num={}; for n,name in Rig.names do num[name]=n end
  for _,q in BUILT do if q.Parent then local function walk(node,f) for _,b in node.kids do local x=f*b.CFrame*(b.Transform or CFrame.new(0,0,0)); if num[b.Name] then worst=math.max(worst,(x.Position-at[num[b.Name]].Position).Magnitude); count+=1 end; walk(b,x) end end; walk(q,q.CFrame) end end
  print(string.format("ok    Lotan alive: %d joints on screen lie where LeviathanLiving puts them, worst %.3f studs",count,worst)); assert(count==#Rig.names and worst<.05)
+ local folder; for _,q in BUILT do if q.Parent then folder=q.Parent end end; assert(folder.Name=="Shape","what stands out of the sea belongs to her outline"); print("ok    Lotan alive: her pieces above the sea are in the outline against the haze")
  Body.ended(77); for _=1,60*25 do clock+=1/60; if beat then beat(1/60) end end; assert(beat==nil,"not cleaned up") end
 -- the worm: five lengths, a brain of his own; what lies deep is put aside and not worked on
 do local Rig=require(P:FindFirstChild("LeviathanRigShaqum")); local Living=require(P:FindFirstChild("LeviathanLivingShaqum")); local store=inst("Folder","Shaqum",nil,{Living=true}); for i,k in meshes.kids do if k.Name=="Shaqum" then meshes.kids[i]=store end end

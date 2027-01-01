@@ -5,6 +5,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local Lighting = game:GetService("Lighting")
 
 local Motion = require((script.Parent :: any):WaitForChild("LeviathanMotion")) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
@@ -22,11 +23,18 @@ local WATER = { -- what a living body throws up and carries out of the sea
 	Sheet = { size = Vector3.new(190, 1, 190), rate = 70, life = NumberRange.new(1.2, 2.2), speed = NumberRange.new(2, 8), spread = Vector2.new(10, 10), drop = -95, wide = 17, squash = 2.2 },
 	Seen = 4000, -- studs from the eye; farther off only the sea itself moves
 }
+-- The haze of the game swallows a big body long before it is far away: at hunting distance two thirds of what the eye gets is haze, and a darker skin would win back a twentieth of that. So her whole shape is darkened once more on top of the haze, the farther off the more, with a thin wet rim that shows at night. What lies under water is left out and sinks into the mist.
+local SHAPE = {
+	From = 350, Full = 1300, Most = 0.5, -- studs from the eye: where it begins, where it is complete; and how much of the haze it covers then
+	Dark = { Lotan = Color3.fromRGB(14, 13, 28), Kishar = Color3.fromRGB(22, 17, 16), Shaqum = Color3.fromRGB(17, 16, 24), Nuru = Color3.fromRGB(10, 18, 22), Labbu = Color3.fromRGB(20, 14, 22) },
+	Rim = Color3.fromRGB(172, 188, 230), Day = 0.86, Night = 0.45, -- colour of the wet edge, and how thin it is
+	Beat = 0.2, -- seconds between two looks at what is out of the water
+}
 local ASIDE = CFrame.new(0, 30000, 0) -- where a piece waits that nobody can see (up, because the engine destroys what falls too deep)
 
 type Bend = { bone: Bone, n: number, turn: CFrame }
 type Piece = { part: MeshPart, seat: CFrame, bends: { Bend }, track: number, detail: string, glow: boolean }
-type Body = { id: number, kind: string, clip: any, director: any, pieces: { Piece }, poses: { { number } }, from: { { number } }, shown: string, due: number, folder: Folder, was: Vector3?, speed: number, living: boolean, over: boolean?, throat: { part: BasePart, n: number, at: CFrame }?, water: { [string]: { part: BasePart, emitter: ParticleEmitter } }? }
+type Body = { id: number, kind: string, clip: any, director: any, pieces: { Piece }, poses: { { number } }, from: { { number } }, shown: string, due: number, folder: Folder, was: Vector3?, speed: number, living: boolean, over: boolean?, throat: { part: BasePart, n: number, at: CFrame }?, water: { [string]: { part: BasePart, emitter: ParticleEmitter } }?, shape: Model, tint: Highlight, looked: number }
 
 local Body = {}
 local live: { [number]: Body } = {}
@@ -124,7 +132,12 @@ local function build(id: number, kind: string): Body?
 	end
 	local folder = Instance.new("Folder")
 	folder.Name = "LeviathanBody" .. id
-	local body: Body = { id = id, kind = kind, clip = clip, director = living and (require(brain) :: any).new(joints, id) or Motion.new(kind, clip), living = living, pieces = {}, poses = {}, from = {}, shown = "", due = 0, folder = folder, was = nil, speed = 0 }
+	local shape, tint = Instance.new("Model"), Instance.new("Highlight")
+	shape.Name = "Shape"
+	tint.Adornee, tint.DepthMode, tint.Enabled = shape, Enum.HighlightDepthMode.Occluded, false
+	tint.FillColor, tint.OutlineColor = (SHAPE.Dark :: any)[kind] or SHAPE.Dark.Lotan, SHAPE.Rim
+	shape.Parent, tint.Parent = folder, folder
+	local body: Body = { id = id, kind = kind, clip = clip, director = living and (require(brain) :: any).new(joints, id) or Motion.new(kind, clip), living = living, pieces = {}, poses = {}, from = {}, shown = "", due = 0, folder = folder, was = nil, speed = 0, shape = shape, tint = tint, looked = 0 }
 	for i in clip.tracks do
 		body.poses[i], body.from[i] = {}, {}
 	end
@@ -242,13 +255,43 @@ local function showOnly(body: Body, detail: string)
 	if body.shown == detail then
 		return
 	end
-	body.shown, body.due = detail, 0
+	body.shown, body.due, body.looked = detail, 0, 0
 	for _, p in body.pieces do
 		local on = p.detail == detail or (p.glow and (detail == "Near" or detail == "Mid"))
 		p.part.Parent = on and body.folder or nil :: any
 	end
 	if body.throat then
 		body.throat.part.Parent = detail ~= "none" and body.folder or nil :: any
+	end
+end
+
+-- her outline against the haze: which pieces stand out of the sea, and how much they need it from here
+local function outline(body: Body, t: number, far: number)
+	local k = math.clamp((far - SHAPE.From) / (SHAPE.Full - SHAPE.From), 0, 1)
+	k *= k * (3 - 2 * k)
+	body.tint.Enabled = k > 0.02
+	if k <= 0.02 then
+		return
+	end
+	local night = math.clamp((math.abs(Lighting.ClockTime - 12.5) - 5) / 1.5, 0, 1)
+	body.tint.FillTransparency = 1 - SHAPE.Most * k
+	body.tint.OutlineTransparency = 1 - (1 - SHAPE.Day + (SHAPE.Day - SHAPE.Night) * night) * k
+	if t < body.looked then
+		return
+	end
+	body.looked = t + SHAPE.Beat
+	for _, p in body.pieces do
+		if p.part.Parent and not p.glow then
+			local out = false
+			for i = 1, #p.bends, math.max(1, #p.bends // 6) do
+				local at = p.bends[i].bone.TransformedWorldCFrame.Position
+				out = out or at.Y > Sea.level(at.X, at.Z, t) and at.Y < 20000
+			end
+			local home: Instance = out and body.shape or body.folder
+			if p.part.Parent ~= home then
+				p.part.Parent = home
+			end
+		end
 	end
 end
 
@@ -309,6 +352,7 @@ local function draw(body: Body, t: number, dt: number, eye: Vector3)
 	local far = (origin.Position - eye).Magnitude
 	showOnly(body, detailAt(body, far))
 	pour(body, t, far)
+	outline(body, t, far)
 	for _, p in body.pieces do
 		if p.part.Parent then
 			table.insert(parts, p.part)
