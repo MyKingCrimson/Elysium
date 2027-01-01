@@ -1,4 +1,5 @@
 -- A storm cutter in a gale: walk, run, a sea that throws you down the deck, a shroud to hold on to, run on. Args: rough speed heading t0 seconds
+RaycastParams = RaycastParams or { new = function() return {} end }
 local SEA, SIMS, DK = require({ __mod = "Sea" }), require({ __mod = "ShipSim" }), require({ __mod = "ShipDeck" })
 local rough, speed, a, T0, long = tonumber(ARGS[1] or 1.4), tonumber(ARGS[2] or 26), tonumber(ARGS[3] or 3.82), tonumber(ARGS[4] or 58), tonumber(ARGS[5] or 22)
 SEA.setClock(0, 1) SEA.setRough(rough, rough, 0, 1)
