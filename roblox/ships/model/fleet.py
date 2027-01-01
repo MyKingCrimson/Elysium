@@ -15,7 +15,6 @@ SALT = (.93, .97, .98)
 YELLOW, PATCHED, GREEN, FJORD = (.87, .81, .67), (.66, .59, .52), (.50, .55, .41), (.42, .52, .60)  # plain sails: no sign and no picture on any (the user, Dec 30)
 EEL = (.98, .95, .97)  # the hide of a beast of the deep: its colour is in its picture (eelskin)
 FIN = (1.0, .98, 1.0)  # its torn fins (finskin)
-STORM = (.57, .61, .75)  # the line of light along its sides, gone pale since it died
 q_ = lambda w: w * .125
 
 
@@ -885,11 +884,11 @@ def bulwark():
 def eelhead(s, at, k=1.0, tilt=.10, gape=.70):
     """A moray's head at the end of a body that simply opens: blunt, heavy behind the eyes, no horn and no brow; a mouth too full of needles to close."""
     from scipy.interpolate import PchipInterpolator
-    h, dark, teeth, storm = s.m("Hide", "eelskin", 60, EEL), s.m("Socket", "painttar", 40, (.10, .08, .10)), s.m("Teeth", "bone", 50, (.74, .77, .84)), s.m("Storm", "paintpale", 40, STORM)
+    h, dark, teeth = s.m("Hide", "eelskin", 60, EEL), s.m("Socket", "painttar", 40, (.10, .08, .10)), s.m("Teeth", "bone", 50, (.74, .77, .84))
     q0 = np.random.default_rng(91); O, R, J = V(*at), rotx(-tilt), rotx(-gape); T = lambda p: O + R @ (V(*p) * k); hinge = V(0, -3.4, -1); low = lambda p: T(hinge + J @ (V(*p) - hinge))
     # z from the nape (8) to the snout (-37): half width, height over the middle line, and how far the roof of the mouth lies over it
-    U = PchipInterpolator(*(lambda a: (a[::-1, 0], a[::-1, 1:]))(np.array(((9, 8.4, 9.6, -9), (3, 9.6, 11.0, -8.6), (-3, 10.3, 12.0, -4.0), (-8, 10.3, 12.1, .2), (-13, 9.6, 11.0, 1.0), (-18, 8.4, 9.0, 1.0), (-22.5, 7.2, 7.2, .4), (-26, 6.0, 5.8, -.4), (-28.6, 4.1, 4.2, -.9), (-30, 1.6, 1.9, -.4)))))
-    L = PchipInterpolator(*(lambda a: (a[::-1, 0], a[::-1, 1:]))(np.array(((7, 6.6, 5.4), (0, 8.8, 7.4), (-6, 9.1, 7.2), (-12, 8.3, 6.2), (-18, 7.0, 5.6), (-23, 5.5, 4.9), (-26.6, 3.6, 3.4), (-28.2, 1.3, 1.4)))))
+    U = PchipInterpolator(*(lambda a: (a[::-1, 0], a[::-1, 1:]))(np.array(((14, 6.4, 6.0, -6), (9, 8.9, 11.4, -9), (3, 9.9, 13.6, -8.6), (-3, 10.6, 14.0, -4.0), (-8, 10.5, 12.5, .2), (-12, 9.8, 10.0, 1.0), (-16, 8.8, 7.9, .9), (-19.5, 7.9, 6.7, .3), (-22.4, 6.5, 5.5, -.3), (-24.2, 4.6, 3.9, -.7), (-25.2, 1.9, 1.8, -.4)))))
+    L = PchipInterpolator(*(lambda a: (a[::-1, 0], a[::-1, 1:]))(np.array(((7, 6.6, 5.4), (0, 9.0, 7.8), (-6, 9.4, 7.6), (-11, 8.7, 6.6), (-16, 7.6, 6.0), (-20, 6.2, 5.2), (-22.6, 4.2, 3.7), (-23.8, 1.6, 1.5)))))
     def up(z, a, out=0.0):
         w, t, b = U(z); c, n = math.cos(a), math.sin(a); lump = 1 + .035 * math.sin(z * 1.3 + a * 5) + .03 * math.sin(a * 9 - z * .8)
         if n >= 0: p = V(w * lump * math.copysign(abs(c) ** .86, c), t * lump * n ** .92 - .9 * (abs(c) > .97), z); d = V(c / w, n / t, 0)
@@ -898,50 +897,35 @@ def eelhead(s, at, k=1.0, tilt=.10, gape=.70):
     def jaw(z, a, out=0.0):
         w, d = L(z); c, n = math.cos(a), math.sin(a); p = V(w * c, -3.4 + (d * n if n < 0 else -1.3 * min(1, n * 2.4)), z); e = V(c / w, n / d, 0); return low(p + e / (np.linalg.norm(e) + 1e-9) * out)
     mouth = s.m("Mouth", "eelskin", 60, (.62, .44, .52)); N = 26; A = np.linspace(0, 2 * PI, N + 1)[:-1]; skin = lambda i, j: (i * .05, j / N * 2)
-    h.shell([[up(z, a) for a in A] for z in np.linspace(9, -30, 28)], skin, lambda r: [(.5, .5)] * N)
-    h.shell([[jaw(z, a) for a in A] for z in np.linspace(7, -28.2, 21)], skin, lambda r: [(.5, .5)] * N)
+    h.shell([[up(z, a) for a in A] for z in np.linspace(14, -25.2, 30)], skin, lambda r: [(.5, .5)] * N)
+    h.shell([[jaw(z, a) for a in A] for z in np.linspace(7, -23.8, 20)], skin, lambda r: [(.5, .5)] * N)
     # the lining of the mouth, and the hole at the end of it
     for f, a0 in ((up, PI), (jaw, 0)):
-        for z0, z1, n in ((-3, -28, 14),) if f is up else ((0, -26, 14),):
+        for z0, z1, n in ((-3, -23.6, 13),) if f is up else ((0, -22, 13),):
             g = [[f(z, a0 + t, -.12 if f is jaw else -.0) + (R @ (V(0, -.14, 0) if f is up else J @ V(0, .2, 0))) * k for t in np.linspace(.12, PI - .12, 9)] for z in np.linspace(z0, z1, n)]; g = [[p + (R @ V(0, (-.5 if f is up else .55) * math.sin(j * PI / 8) ** .5 * (1 + math.sin(i * 1.7)) + (1.5 * math.exp(-((j - 4) / 1.1) ** 2) * min(1, i / 4) if f is jaw else 0), 0)) * k for j, p in enumerate(q)] for i, q in enumerate(g)]; n0 = len(mouth.f); mouth.quadgrid(g, lambda i, j: (i * .1, j * .1)); mouth.facing(n0, lambda p, f=f: R @ V(0, -1 if f is up else 1, 0))
     dark.loft([[T((7.4 * w * math.cos(a), -4 + 6.4 * w * math.sin(a), z)) for a in np.linspace(0, 2 * PI, 13)[:-1]] for z, w in ((-3.6, 1), (-3.2, .97))])
     def needle(root, want, l, r):  # a little crooked, bent back into the mouth
         side = R @ V(q0.normal() * .10, 0, .32) * l; h.tube([root - want * .5 * k, root + want * .5 * k], [r * 1.7 * k, r * 1.15 * k], 5, cap=False)
         teeth.tube([root + (want * l * t + side * t ** 1.7) * k for t in (0, .3, .65, 1)], [r * k * q for q in (1, .86, .55, .04)], 5)
     for sd in (1, -1):
-        for f, z0, z1, a0, sg in ((up, -7, -29.3, PI, -1), (jaw, -8, -27.6, 0, 1)):
+        for f, z0, z1, a0, sg in ((up, -7, -24.6, PI, -1), (jaw, -8, -23.2, 0, 1)):
             z = z0
             while z > z1:
                 l = (2.8 + 6.0 * q0.random() ** 1.4) * (1.3 if z < z1 + 8 else 1) * (.7 if z > z0 - 4 else 1); w = R @ V(sd * .16, sg, 0) if sg < 0 else R @ J @ V(sd * .20, 1, 0)
                 a = a0 - sd * sg * .0; root = f(z, (PI - .0 if sd < 0 else 0) if sg < 0 else (PI if sd < 0 else 0), -.55); needle(root, w / np.linalg.norm(w), l, .22 + .045 * l); z -= .55 + .15 * l * (.5 + .8 * q0.random())
         for f, a, sg in ((up, .42, -1), (jaw, .42, 1)):  # the second row
-            for z in np.arange(-9, -24, -1.9): w = (R @ V(sd * .1, -1, 0)) if sg < 0 else R @ J @ V(0, 1, 0); needle(f(z, (PI + a if sd < 0 else -a) if sg < 0 else (PI - a if sd < 0 else a), .1), w / np.linalg.norm(w), 2.2 + 2.6 * q0.random(), .3)
+            for z in np.arange(-9, -20, -1.9): w = (R @ V(sd * .1, -1, 0)) if sg < 0 else R @ J @ V(0, 1, 0); needle(f(z, (PI + a if sd < 0 else -a) if sg < 0 else (PI - a if sd < 0 else a), .1), w / np.linalg.norm(w), 2.2 + 2.6 * q0.random(), .3)
         # the cheek, a skin stretched between the jaws
         g = [[(up(z, 0 if sd > 0 else PI, -.3) * (1 - t) + jaw(z * .94 - .4, 0 if sd > 0 else PI, -.3) * t) - V(sd * 1.7 * math.sin(PI * t) * k, 0, 0) + R @ V(0, 0, 3.6 * math.sin(PI * t) * i / 5) * k for t in np.linspace(0, 1, 7)] for i, z in enumerate(np.linspace(-1, -9.5, 6))]
         for o, m in ((0, h), (-.25, dark)): n0 = len(m.f); m.quadgrid([[p + V(sd * o, 0, 0) for p in r] for r in g], lambda i, j: (i * .08, j * .08)); m.facing(n0, lambda p, o=o: (sd if o == 0 else -sd, 0, 0))
         # a small pale eye in a dark ring, far forward; the nose on two short tubes, as a moray has it
-        e = (-17.5, .74); E = lambda z, a, o=0.0: up(z, a if sd > 0 else PI - a, o); c = E(*e, -.5); n = E(*e, 1) - E(*e); n /= np.linalg.norm(n); x = np.cross(n, V(0, 1, 0)); x /= np.linalg.norm(x); y = np.cross(x, n); disc = lambda r, o, q: [c + (n * o + x * r * math.cos(t) + y * r * math.sin(t)) * k for t in np.linspace(0, 2 * PI, q + 1)[:-1]]
-        dark.loft([disc(r, o, 12) for r, o in ((1.5, .2), (1.35, .75), (.95, 1.15), (.5, 1.3))]); s.m("Eye", "paintpale", 60, (.62, .55, 1.0)).loft([disc(r, o, 10) for r, o in ((.52, 1.2), (.42, 1.42), (.2, 1.5))])
-        h.tube([c + (n * .55 + x * 1.75 * math.cos(t) + y * 1.5 * math.sin(t)) * k for t in np.linspace(0, 2 * PI, 15)], [.5 * k * (1.15 + .35 * math.sin(t)) for t in np.linspace(0, 2 * PI, 15)], 6, up=tuple(n), cap=False)  # its lid
-        h.tube([E(-25.6, .98, -.5), E(-26.1, .95, .5), E(-26.6, .92, 1.1)], [1.0 * k, .8 * k, .72 * k], 7); dark.tube([E(-26.6, .92, 1.0), E(-26.64, .92, 1.2)], .45 * k, 7)
+        e = (-17.6, .80); E = lambda z, a, o=0.0: up(z, a if sd > 0 else PI - a, o); c = E(*e, -.5); n = E(*e, 1) - E(*e); n /= np.linalg.norm(n); x = np.cross(n, V(0, 1, 0)); x /= np.linalg.norm(x); y = np.cross(x, n); disc = lambda r, o, q: [c + (n * o + x * r * math.cos(t) + y * r * math.sin(t)) * k for t in np.linspace(0, 2 * PI, q + 1)[:-1]]
+        dark.loft([disc(r, o, 12) for r, o in ((1.25, .2), (1.12, .7), (.8, 1.0), (.42, 1.12))]); s.m("Eye", "plate", 60, (.74, .70, .95)).loft([disc(r, o, 10) for r, o in ((.44, 1.0), (.36, 1.20), (.16, 1.27))])
+        h.tube([c + (n * .55 + x * 1.45 * math.cos(t) + y * 1.25 * math.sin(t)) * k for t in np.linspace(0, 2 * PI, 15)], [.5 * k * (1.15 + .35 * math.sin(t)) for t in np.linspace(0, 2 * PI, 15)], 6, up=tuple(n), cap=False)  # its lid
+        h.tube([E(-22.4, .98, -.5), E(-22.9, .95, .5), E(-23.5, .92, 1.1)], [1.0 * k, .8 * k, .72 * k], 7); dark.tube([E(-23.5, .92, 1.0), E(-23.54, .92, 1.2)], .45 * k, 7)
         # feelers, long and heavy, from the corner of the mouth and the chin
-        for p, far, r in ((jaw(-9, 0 if sd > 0 else PI), ((6, -9, 2), (9, -24, 7), (7, -42, 6), (10, -56, 11)), .9), (jaw(-23, -.9 if sd > 0 else PI + .9), ((2, -7, 2), (3, -17, 7), (1, -27, 9)), .55)): h.tube(bez([p + V(0, .6, .6)] + [p + V(sd * a, b, c) for a, b, c in far], 13), [k * q for q in np.linspace(r, .12, 13)], 6, up=(0, 0, 1))
-        vein(storm, [E(z, a, .14) for z, a in zig(((1, .62), (-3.5, 1.2), (-5, .42), (-8.4, 1.0), (-9.6, .66), (-14.6, 1.22)))], lambda p: p - T((0, 0, ((R.T @ (p - O)) / k)[2])), .62 * k)
-        vein(storm, [E(z, a, .14) for z, a in zig(((-13, .25), (-16.5, .46), (-18, .2), (-22.5, .5)))], lambda p: p - T((0, 0, ((R.T @ (p - O)) / k)[2])), .42 * k)
-
-
-def zig(P, n=4):
-    """The corners of a zigzag with points between them, so that the line follows the skin it lies on."""
-    return [tuple(np.array(a) * (1 - t) + np.array(b) * t) for a, b in zip(P[:-1], P[1:]) for t in np.linspace(0, 1, n + 1)[:-1]] + [P[-1]]
-
-
-def vein(m, P, normal, w):
-    """A pale line on her skin, thick in the middle and torn off thin at both ends."""
-    n = len(P)
-    for c in range(0, n - 1, 4):  # stroke by stroke, each a long thin blade, so that no corner folds over
-        Q = P[c:c + 5]; far = math.sin(PI * (c + 2) / n) ** .5; g = []; way = Q[-1] - Q[0]
-        for i, p in enumerate(Q): x = np.cross(way, normal(p)); x /= np.linalg.norm(x) + 1e-9; r = w * (.35 + .65 * far) * (.52, .88, 1.0, .80, .46)[i] * (1 + .25 * math.sin(c * 2.1)); g.append([p - x * r, p + x * r])
-        n0 = len(m.f); m.quadgrid(g, lambda i, j: (i * .1, j * .2)); m.facing(n0, normal)
+        for p, far, r in ((jaw(-9, 0 if sd > 0 else PI), ((6, -9, 2), (9, -24, 7), (7, -42, 6), (10, -56, 11)), .9), (jaw(-19, -.9 if sd > 0 else PI + .9), ((2, -7, 2), (3, -17, 7), (1, -27, 9)), .55)): h.tube(bez([p + V(0, .6, .6)] + [p + V(sd * a, b, c) for a, b, c in far], 13), [k * q for q in np.linspace(r, .12, 13)], 6, up=(0, 0, 1))
+    return up
 
 
 def ragged(n, r, deep=.16):
@@ -954,7 +938,7 @@ def drakewing():
     s = Ship("drakewing", L=98, B=22, D=13, R=22, sf=16, sa=12, pf=2.6, ea=2.2, eb=.85, rb=.4, stem=((0, 0), (1, 20)), stern=((0, 0), (1, 14)), kup=(16, 9), fine=(1.4, 2.0))
     s.hull(14, .10, ((.60, .8), (.985, 1.0)), 31, paint="eelskin", tone=EEL, trim=(.34, .30, .31))
     s.weed = .4; r0 = np.random.default_rng(52); oak, fr, ir = s.m("Carving", "wood_deck", 35, (.62, .54, .50)), s.m("Frames", "wood_deck", 25, (.46, .41, .39)), s.iron
-    h, dark, belly, storm, seam, bone = s.m("Hide", "eelskin", 60, EEL), s.m("Socket", "painttar", 40, (.10, .08, .10)), s.m("Belly", "bone", 60, (.40, .42, .52)), s.m("Storm", "paintpale", 40, STORM), s.m("Stitch", "rope", 40, (.62, .56, .50)), s.m("Teeth", "bone", 50, (.74, .77, .84))
+    h, dark, belly, seam, bone = s.m("Hide", "eelskin", 60, EEL), s.m("Socket", "painttar", 40, (.10, .08, .10)), s.m("Belly", "bone", 60, (.40, .42, .52)), s.m("Stitch", "rope", 40, (.40, .33, .31)), s.m("Teeth", "bone", 50, (.74, .77, .84))
     s.deck(-60, 40, 15, 13, 1.1); s.deck(-100, -60, 25, 7, 1.1); s.deck(40, 104, 28, 7, 1.5, wall=False); s.castle(.42, 9, n=8, rows=4, thick=.9); s.bulkhead(-60, 15, 25, 1); s.bulkhead(40, 15, 28, -1, inset=1.6)
     # the body comes up through her fore deck, over the stem, and lifts its head
     C = bez([(0, 6, -70), (0, 13, -86), (0, 25, -102), (0, 39, -114), (0, 47.5, -124), (0, 49.6, -135)], 23); K = np.interp(np.linspace(0, 1, 23), [0, .25, .5, .75, 1], [9.5, 11.6, 11.2, 9.9, 8.9])
@@ -964,50 +948,47 @@ def drakewing():
     A = np.linspace(0, 2 * PI, 23)[:-1]; h.shell([[body(i, a) for a in A] for i in range(23)], lambda i, j: (i * .18, j / 22 * 3))
     inward = lambda p: p - C[int(np.argmin([np.linalg.norm(p - c) for c in C]))]
     for a in np.linspace(-PI / 2 - .78, -PI / 2 + .78, 9): belly.tube([body(i, a, -.25) for i in np.linspace(5, 21.6, 15)], [1.35 * q for q in np.r_[.3, np.ones(13), .5]], 6, up=(1, 0, 0))  # the loose folds of its throat
-    for sd in (1, -1):
-        B_ = lambda i, a, o=.15: body(i, a if sd > 0 else PI - a, o); vein(storm, [B_(i, a) for i, a in zig(((21.5, .5), (19.6, .95), (18.6, .38), (16.2, .9), (15, .3), (12.4, .85), (11.2, .25), (8.6, .75)))], inward, 1.0)
-        vein(storm, [B_(i, a) for i, a in zig(((17, -.1), (15.4, .18), (14.4, -.2), (12.4, .12)))], inward, .5)
-    eelhead(s, (0, 49.8, -134.5), 1.06)
+    dome = eelhead(s, (0, 48.6, -134.5), 1.06)
     fin = s.m("Fin", "finskin", 60, FIN)
-    def crest(path, out, tall, seed, every=3):  # a low torn fin that stands on a line of her back, seen from both sides
-        r = np.random.default_rng(seed); cut = np.convolve(ragged(len(path), r, .62), (.25, .5, .25), 'same'); g = [[p - o * .8, p + o * t * (1 - c) * .55, p + o * t * (1 - c)] for p, o, t, c in zip(path, out, tall, cut)]
-        for sd in (1, -1): n0 = len(fin.f); fin.quadgrid([[p + V(sd * .12, 0, 0) for p in q] for q in g], lambda i, j: (i * .09, .15 + j * .4)); fin.facing(n0, lambda p, sd=sd: (sd, 0, 0))
-        for p, o, t, c in list(zip(path, out, tall, cut))[::every]: h.tube([p - o * .6, p + o * t * .5, p + o * t * (1.06 - c * .3)], [.6, .38, .05], 5, up=(1, 0, 0))
-    I = np.linspace(7.5, 21.5, 29); crest([body(i, PI / 2) for i in I], [(lambda d: d / np.linalg.norm(d))(body(i, PI / 2, 1) - body(i, PI / 2) + V(0, 0, .5)) for i in I], [5.6 * math.sin(PI * (i + 1) / 31) ** .6 + .6 for i in range(29)], 5)
-    # her flanks: gills behind the neck, hides sewn edge to edge, folds of the belly at the waterline, the line of light
+    def crest(path, out, tall, seed, deep=.45, wave=1.1):  # a soft torn fin along a line of her back, waving a little, seen from both sides
+        r = np.random.default_rng(seed); n = len(path); cut = np.convolve(ragged(n, r, deep), (.2, .6, .2), 'same'); sway = [V(wave * math.sin(i * .55) + .5 * math.sin(i * 1.3), 0, 0) for i in range(n)]
+        g = [[p - o * .8] + [p + o * t * (1 - c) * f + w * f ** 1.5 + V(0, -.6, .9) * f * f for f in (.35, .7, 1)] for p, o, t, c, w in zip(path, out, tall, cut, sway)]
+        for sd in (1, -1): n0 = len(fin.f); fin.quadgrid([[p + V(sd * .12, 0, 0) for p in q] for q in g], lambda i, j: (i * .07, .15 + j * .27)); fin.facing(n0, lambda p, sd=sd: (sd, 0, 0))
+    I = np.linspace(17.5, 6.5, 30); unit = lambda d: d / np.linalg.norm(d); over = [(dome(z, PI / 2), unit(dome(z, PI / 2, 1) - dome(z, PI / 2))) for z in np.linspace(-6, 8, 15)] + [(body(i, PI / 2), unit(body(i, PI / 2, 1) - body(i, PI / 2))) for i in I]
+    crest([q[0] for q in over], [q[1] for q in over], [8.2 * math.sin(PI * min(1, (i + 1) / 46) ** .75) ** .7 for i in range(45)], 5)
+    def sewn(at, n):  # two hides meet: a cord of dark sinew, short stitches across it, the hide drawn up into small folds at each. at(t, e, out): how far along the seam, how far to one side of it
+        T_ = np.linspace(0, 1, n); dark.tube([at(t, 0, .05) for t in T_], .55, 5, up=(0, 0, 1)); seam.tube([at(t, 0, .38) for t in T_], .36, 5, up=(0, 0, 1))
+        for i, t in enumerate(T_[1:-1]):
+            e, f = 1.15 + .25 * r0.random(), .004 * r0.normal(); seam.tube([at(t + f, -e, .05), at(t, 0, .95), at(t - f, e, .05)], .27, 4, up=(0, 1, 0), cap=False)
+            for g in (-1, 1): h.tube([at(t, g * .5, -.1), at(t, g * 1.6, .28), at(t, g * (3.6 + r0.random()), -.3)], [.62, .5, .08], 5, .7, up=(0, 1, 0))
+    # her flanks: gills behind the neck, hides sewn edge to edge, folds of the belly at the waterline
     for sd in (1, -1):
         P = lambda a, u, o=.0: s.at(a, u, sd, o)[0]; off = lambda p, sd=sd: (sd, 0, 0)
-        for i, z in enumerate((-.86, -.805, -.75, -.695, -.64)):
-            u = np.linspace(.50 + .012 * i, .86 - .015 * i, 9); w = [.0125 * math.sin(PI * (q + .03) / 1.06) ** .7 for q in np.linspace(0, 1, 9)]; lean = lambda q: z + .035 * (q - .68) ** 2 * 9
-            g = [[P(lean(q) + e * v, q, .16 + .2 * (e == 0)) for e in (-1, 0, 1)] for q, v in zip(u, w)]; n0 = len(dark.f); dark.quadgrid(g, lambda i, j: (i * .1, j * .1)); dark.facing(n0, off)
-            for e, r in ((1, .95), (-1, .6)): h.tube([P(lean(q) + e * v, q, .25) for q, v in zip(u, w)], [r * t for t in np.interp(np.linspace(0, 1, 9), [0, .5, 1], [.35, 1, .35])], 6, up=(0, 0, 1))
+        for n in range(6):  # in one row behind the jaw
+            i0, l = 16.4 - 1.35 * n, .60 - .045 * n; q_ = np.linspace(-1, 1, 9); G = lambda q, e, o: body(i0 - .9 * (1 - q * q) + e, (lambda a: a if sd > 0 else PI - a)(.06 + q * l), o); w = [.34 * (1 - q * q) ** .6 + .01 for q in q_]
+            g = [[G(q, e * v, .1 + .12 * (e == 0)) for e in (-1, 0, 1)] for q, v in zip(q_, w)]; n0 = len(dark.f); dark.quadgrid(g, lambda i, j: (i * .1, j * .1)); dark.facing(n0, off)
+            h.tube([G(q, v + .1, .2) for q, v in zip(q_, w)], [.22 + .75 * (1 - q * q) ** .6 for q in q_], 6, up=(0, 0, 1)); h.tube([G(q, -v, .05) for q, v in zip(q_, w)], [.15 + .3 * (1 - q * q) ** .6 for q in q_], 5, up=(0, 0, 1))
         for u, a0, a1, r in ((.455, -.80, .93, .95), (.49, -.72, .90, .85), (.522, -.60, .84, .75)): belly.tube([P(a, u + .006 * math.sin(a * 14), .1) for a in np.linspace(a0, a1, 24)], [r * q for q in np.r_[.2, .7, np.ones(20), .7, .2]], 5, .7, up=(0, 1, 0))
-        for a in (-.47, -.20, .10, .30, .55, .79):  # sewn: a dark gap, and rope through both edges
-            u = np.linspace(.44, .965, 15); way = [a + .010 * math.sin(q * 21 + a * 9) for q in u]; h.tube([P(b + .004, q, .1) for b, q in zip(way, u)], .5, 5, up=(0, 0, 1)); dark.tube([P(b, q, .12) for b, q in zip(way, u)], .26, 4, up=(0, 0, 1))
-            for b, q in list(zip(way, u))[1:-1]: e = .018 + .006 * r0.random(); seam.tube([P(b - e, q - .008, -.1), P(b, q, .75), P(b + e, q + .012, -.1)], .20, 4, up=(0, 1, 0), cap=False)
-        W = lambda Q, w=.8: vein(storm, [P(a, u, .30) for a, u in zig(Q)], lambda p: V(sd, .1, 0), w)
-        W(((-.61, .86), (-.575, .70), (-.545, .79), (-.49, .62), (-.465, .84), (-.40, .71), (-.385, .77), (-.30, .60))); W(((-.49, .62), (-.44, .59), (-.425, .64), (-.38, .58)), .4)
-        W(((-.27, .74), (-.215, .83), (-.20, .66), (-.13, .78), (-.115, .70), (-.02, .61), (.005, .81), (.05, .70))); W(((-.02, .61), (.03, .58), (.045, .64), (.10, .59)), .4)
-        W(((.12, .80), (.15, .64), (.215, .73), (.225, .66), (.33, .60), (.35, .82), (.41, .72), (.47, .76))); W(((.58, .66), (.63, .82), (.66, .62), (.74, .74), (.75, .68), (.86, .62)))
+        for a in (-.70, -.40, -.11, .27, .62): sewn(lambda t, e, o, a=a: P(a + .012 * math.sin(t * 9 + a * 9) + e / 98, .46 + .49 * t, o), 13)
         # shell on her where the sea has had her longest
         for _ in range(46):
             a, u = r0.uniform(-.9, .9), .40 + .13 * r0.random() ** 1.6; p, R = s.at(a, u, sd, 0); r = .35 + .55 * r0.random(); s.m("Shells", "oldbone", 30, (.60, .62, .58)).loft([[p + R @ V(o * r, r * f * math.cos(t), r * f * math.sin(t)) for t in np.linspace(0, 2 * PI, 7)[:-1]] for o, f in ((-.2, 1), (.75, .5))])
+    sewn(lambda t, e, o: body(5.6 + e / 3.1, -.75 + t * (PI + 1.5), o), 24)
     # the arms: five to a side, root in the hull, elbow out, forearm up and back, the hand hanging over in long hooks
     for sd in (1, -1):
         arms = []
         for n, (z, el, wr, k) in enumerate(((-55.5, (31, 58, -56), (35, 88, -34), .86), (-23.7, (38, 72, -24), (42, 113, 4), 1.0), (2.6, (40, 76, 6), (44, 120, 38), 1.05), (40.5, (37, 68, 48), (40, 100, 82), .95), (80, (27, 54, 92), (29, 72, 118), .70))):
-            x = s.inside(z, 20); el, wr = V(sd * el[0], *el[1:]), V(sd * wr[0], *wr[1:]); foot = V(sd * (x - 1.5), 13 if n < 4 else 24, z); F = bez([foot, V(sd * (x + 3.5), 27 if n < 4 else 36, z - 2), el, wr], 19)
-            h.tube(F, [k * q for q in np.interp(np.linspace(0, 1, 19), [0, .1, .28, .55, .65, .74, .94, 1], [5.6, 5.0, 3.3, 2.7, 3.5, 2.5, 1.9, 2.5])], 9, up=(0, 0, 1), s=.05); arms.append((F, k))
-            h.tube([el - V(0, 1, 2) * k, el + V(sd * 1.5, 1.5, -5) * k, el + V(sd * 2, 5, -9) * k], [1.7 * k, 1.1 * k, .05], 6, up=(1, 0, 0))  # the point of the elbow
+            x = s.inside(z, 20); el, wr = V(sd * el[0], *el[1:]), V(sd * wr[0], *wr[1:]); foot = V(sd * (x - 1.5), 13 if n < 4 else 24, z); arm = s.m("NearArm%d" % n, "eelskin", 60, EEL) if n in (2, 3) else h; claw = arm if n in (2, 3) else bone; F = bez([foot, V(sd * (x + 3.5), 27 if n < 4 else 36, z - 2), el, wr], 19)
+            arm.tube(F, [k * q for q in np.interp(np.linspace(0, 1, 19), [0, .1, .28, .55, .65, .74, .94, 1], [5.6, 5.0, 3.3, 2.7, 3.5, 2.5, 1.9, 2.5])], 9, up=(0, 0, 1), s=.05); arms.append((F, k))
+            arm.tube([el - V(0, 1, 2) * k, el + V(sd * 1.5, 1.5, -5) * k, el + V(sd * 2, 5, -9) * k], [1.7 * k, 1.1 * k, .05], 6, up=(1, 0, 0))  # the point of the elbow
             d = wr - F[-3]; d /= np.linalg.norm(d)
             for i, (a, l) in enumerate(((-.9, 15), (-.3, 21), (.35, 24), (1.0, 19))):  # the hand
                 o = V(sd * (.25 + .30 * i), .10, .75 - .32 * i); o /= np.linalg.norm(o); knee = wr + (d * .55 + o * .7 + V(0, .15, 0)) * l * .50 * k; tip = knee + (o * .75 + V(0, -.72, 0)) * l * .62 * k; Q = bez([wr - d * k, knee, (knee + tip) / 2 + (o * .9 + V(0, .6, 0)) * 2 * k, tip], 10)
-                h.tube(Q[:8], [k * q for q in (1.5, 1.2, 1.0, 1.25, .95, .8, .7, .62)], 6, up=(1, 0, .2)); bone.tube(Q[6:], [k * q for q in (.74, .6, .36, .04)], 5, up=(1, 0, .2))
-            vein(storm, [F[int(i)] * (1 - i % 1) + F[min(int(i) + 1, 18)] * (i % 1) + V(sd * 3.3 * k * (1 - .035 * i), 0, -.9 * k * b) for i, b in zig(((3.5, 1), (5, -1), (6.2, 1), (7.8, -1), (9, .8)))], lambda p: V(sd, 0, 0), .42)
+                arm.tube(Q[:8], [k * q for q in (1.5, 1.2, 1.0, 1.25, .95, .8, .7, .62)], 6, up=(1, 0, .2)); claw.tube(Q[6:], [k * q for q in (.74, .6, .36, .04)], 5, up=(1, 0, .2))
             # where it goes into her: lashed with rope and two straps of iron, like a mast in its partners
             for f in (2, 3): t = F[f + 1] - F[f]; ir.tube([F[f], F[f] + t * .22], k * (5.15 - .55 * (f - 2)), 9, up=(0, 0, 1), cap=False)
             for q in np.linspace(.05, .8, 5): t = F[4] - F[3]; seam.tube([F[3] + t * (.3 + q * .7), F[3] + t * (.36 + q * .7)], k * (4.3 - .75 * q), 9, up=(0, 0, 1), cap=False)
-            if n in (1, 2, 3): s.line(F[12], (sd * (x - 1.5), 24, z + 17), .22); s.line(wr, (sd * (x - 1.5), 24, z + 21), .2)
+            if n == 1: s.line(F[12], (sd * (x - 1.5), 24, z + 17), .22); s.line(wr, (sd * (x - 1.5), 24, z + 21), .2)
         for n in range(4):
             (P0, k0), (P1, k1) = arms[n], arms[n + 1]; lo = np.linspace(.20, 1, 11); at = lambda P, t: P[int(min(t * 18, 17.999))] * (1 - min(t * 18, 17.999) % 1) + P[int(min(t * 18, 17.999)) + 1] * (min(t * 18, 17.999) % 1); r = np.random.default_rng(300 + n + 10 * (sd > 0)); M = 15; cut = ragged(M, r, .17)
             out = np.cross(P1[10] - P0[10], V(0, 1, 0)); out /= np.linalg.norm(out); out = out if out[0] * sd > 0 else -out; g = []
@@ -1043,8 +1024,7 @@ def drakewing():
     nrm = [(lambda t: V(0, -t[2], t[1]) / np.linalg.norm(t))(T[min(i + 1, 30)] - T[max(i - 1, 0)]) for i in range(31)]  # away from the curl: aft and below
     half = lambda L_: [L_[i // 2] if i % 2 == 0 else (L_[i // 2] + L_[i // 2 + 1]) / 2 for i in range(2 * len(L_) - 1)]
     PT, NT, RT = half(T), half(nrm), half(list(TR))
-    crest([p + n * r * .9 for p, n, r in zip(PT[16:], NT[16:], RT[16:])], NT[16:], [13 * math.sin(PI * min(1, (i + 2) / 44)) ** .5 for i in range(45)], 8, 6); crest([p - n * r * .9 for p, n, r in zip(PT[10:54], NT[10:54], RT[10:54])], [-n for n in NT[10:54]], [7.5 * math.sin(PI * (i + 1) / 45) ** .6 for i in range(44)], 9, 7)
-    for sd in (1, -1): vein(storm, [T[int(i)] * (1 - i % 1) + T[min(int(i) + 1, 30)] * (i % 1) + V(sd * (TR[int(i)] * .8 + .25), b * TR[int(i)] * .45, 0) for i, b in zig(((7, 1), (8.6, -.6), (10, .9), (11.8, -.7), (13, .8), (15, -.6), (16.4, .7), (18.2, -.5), (19.6, .5)))], lambda p: V(sd, 0, 0), .8)
+    crest([p + n * r * .9 for p, n, r in zip(PT[16:], NT[16:], RT[16:])], NT[16:], [13 * math.sin(PI * min(1, (i + 2) / 44)) ** .5 for i in range(45)], 8, .5, 1.6); crest([p - n * r * .9 for p, n, r in zip(PT[10:54], NT[10:54], RT[10:54])], [-n for n in NT[10:54]], [7.5 * math.sin(PI * (i + 1) / 45) ** .6 for i in range(44)], 9, .5, 1.2)
     s.lantern(0, 84, 152, 3.0); s.line((0, 100, 151), (0, 94, 152), .3, mesh=ir)
     for sd in (1, -1):
         for z in np.linspace(-50, 34, 9):

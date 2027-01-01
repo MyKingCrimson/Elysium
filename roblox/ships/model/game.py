@@ -171,7 +171,7 @@ def toppled(id, k, o, q):
     """What stood highest lies beside her: the bulwark's keep over on its side, three of the Drakewing's arms with their fins rotted off."""
     if id not in ("bulwark", "drakewing"): return
     full = ready(id).meshes; L = lines(id).L
-    for src in {"bulwark": ("Keep", "Roof", "Frames", "HullTrim"), "drakewing": ("Hide", "Teeth")}[id]:
+    for src in {"bulwark": ("Keep", "Roof", "Frames", "HullTrim"), "drakewing": ("Hide", "NearArm2", "NearArm3", "Teeth")}[id]:
         m, w = full[src], None
         for n in pieces(m):
             v = np.array([m.v[i] for j in n for i in m.f[j]]) / k; a, b = v.min(0), v.max(0)

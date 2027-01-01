@@ -7763,7 +7763,7 @@ local CFG = {
 	MastFlat = 1.86, MastDips = 0.8, -- radians the broken mast has turned when its top lies in the water; a mast that stands high over the sea turns on until this share of it reaches down
 	MastGone = 5, -- seconds a mast that was cut loose is still seen going down
 	MastDrop = 1.6, -- studs/s2 it sinks with
-	ClearSail = 0.78, ClearMast = 0.6, ClearEase = 6, ClearStep = 0.02, ClearRoom = 5, -- how see-through what hides the bow or the horizon from the wheel becomes, how fast (1/s), the smallest change drawn, studs of free sight above the horizon
+	ClearSail = 0.78, ClearMast = 0.6, ClearArm = 0.72, ClearEase = 6, ClearStep = 0.02, ClearRoom = 5, -- how see-through what hides the bow or the horizon from the wheel becomes, how fast (1/s), the smallest change drawn, studs of free sight above the horizon
 }
 
 local ShipView = {}
@@ -7975,6 +7975,8 @@ function ShipView.new(id: number, hullId: string): any
 			local mast = string.find(p.Name, "^Mast") ~= nil or string.find(p.Name, "^Bell") ~= nil or p:GetAttribute("Falls") == true
 			if string.find(p.Name, "^Sail") then
 				table.insert(hiding, { part = p, rel = p.CFrame, size = p.Size, most = CFG.ClearSail, now = 0, drawn = 0 })
+			elseif string.find(p.Name, "^NearArm") then
+				table.insert(hiding, { part = p, rel = p.CFrame, size = p.Size, most = CFG.ClearArm, now = 0, drawn = 0 })
 			elseif mast then
 				table.insert(hiding, { part = p, rel = p.CFrame, size = p.Size, most = CFG.ClearMast, now = 0, drawn = 0 })
 			end
