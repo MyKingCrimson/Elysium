@@ -1,0 +1,4 @@
+const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),path=require('path');
+(async()=>{const srv=http.createServer((q,r)=>{const f=path.join(__dirname,q.url.split('?')[0]);r.writeHead(200,{'Content-Type':f.endsWith('js')?'text/javascript':'text/html'});r.end(fs.existsSync(f)?fs.readFileSync(f):'')}).listen(0);
+const b=await chromium.launch(),p=await b.newPage();p.on('pageerror',e=>console.log(e.message));await p.goto(`http://127.0.0.1:${srv.address().port}/page.html`);await p.waitForSelector('body[data-done]',{state:'attached'});
+const o=await p.evaluate(j=>make(j),JSON.parse(fs.readFileSync(process.argv[2]||'jobs.json')));fs.mkdirSync('new',{recursive:true});for(const [i,d] of o)fs.writeFileSync(`new/${i}.png`,Buffer.from(d.split(',')[1],'base64'));await b.close();srv.close()})();
