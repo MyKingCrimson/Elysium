@@ -293,6 +293,24 @@ Mend is ONE spell (Dec 17): `SpellData.Spells.Mend`, key `SpellData.Input.Mend` 
 - Meshes: `assets/flowers/flowers_all.obj` (66 parts, `tools/alchemy/combine_obj.py`), imported once into `ReplicatedStorage.Alchemy.FlowerParts` by `alchemy/setup_flowerparts.lua`. Without them plain parts stand in.
 - Installer: `install/install_alchemy.lua`, built by `alchemy/build_install.py` (patches in `alchemy/patches.py`; SkillConfig, SkillData, ItemData, ElysiumUI, CharacterLayers, AdminServer, AdminClient).
 
+## Hunting (trail, stalk, bow, seam, count, journal)
+
+| Service | Owner | Public API | Notes |
+|---|---|---|---|
+| The hunt | `hunting/server/HuntService.lua` (ServerScriptService) | `init(H, S)`, `raise(player, def)`, `openBook(player)`, `request(player, what, a)` (`draw`, `slack`, `loose`, `cut`, `book`, `swap`), `admin(player, species?, coat?)`; for HuntingService only: `quarry, dress, born, minds, hurt, fell, seam, seamView, most, finish` | server decides trail, alarm, hit, seam, grade, XP. One 0.1 s loop, only over running hunts and their animal |
+| Rules | `hunting/shared/HuntRules.lua` (ReplicatedStorage.Hunting) | pure functions, no instances; tested offline | none |
+| Numbers | `hunting/shared/HuntConfig.lua` (ReplicatedStorage.Hunting) | Trail, Mood, Bow, Seam, Count, XP, Species, Asks, Materials, Tools, Recipes | `extend(K)`, `items(hex)` feed SkillData and RecipeConfig |
+| Client | `hunting/client/` HuntClient, HuntView (prints, bow, arrows), HuntHud, HuntJuice | none | uses `Craft.CraftJuice` when it is there |
+
+- Requests: `ReplicatedStorage.SkillRemote`, action `hunt` (rate limited there). Pushes: `SkillEvent`, skill `Hunt`. No new remotes.
+- Attributes: character `HuntBow` (bow id), `HuntDraw` (server time of the draw); animal `Mood` (feed, rise, listen), `Quarry` (UserId of its hunter).
+- Save: `skills.hunt` (journal, chain, current ask), through SkillService's own saving; read by `HuntRules.book`, which accepts old or missing data.
+- The bow hits only HuntingService's animals, never players or other creatures. A distance and line-of-sight check on the server decides; the client sends no hit.
+- Job perks read by name through `S.PROG.jobPerk`: Fresh Print, Clean Knife, Season Book, Perfect Hide.
+- Optional neighbours, looked up, never required: `GrassCover` (server), `GrassTrail` (client).
+- F2: entities `animal:<species>`, `hunt:<species>`, `hunt:<species>:<coat 1-3>`; bows, journal and prime hides list by themselves.
+- Installer: `install/install_hunt.lua` + `undo_hunt.lua`, built by `hunting/build_install.py`. Tests: `hunting/tests/run.py`. See `hunting/README.md`.
+
 ## Admin menu (F2) — every new thing must be spawnable
 
 Standing rule from the owner: every item, craftable, horse, mount, NPC, pet and currency, current and future, must be reachable from the F2 admin menu. A feature is not done until it is. Check it in Play before reporting (Review Gate line 12).
