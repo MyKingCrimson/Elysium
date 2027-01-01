@@ -77,12 +77,21 @@ Seven card texts changed with the rules: Arrow Habit (5 stamina each), Quiet Roo
 Poses are plain stand-ins until the drawn clips come from the animation work.
 Play: F2, Fighter, row Body: Down, Frighten, Dazzle, Darken, Fall 60. Then run until you walk, jump off 25, 40 and 60 studs with and without the roll, C and held C, Braced against a boar. Look at the feet of a crouched walk and at the knees of somebody who sits. With two players: is a crouched caster's charge hidden? Not tried in Studio; two players, touch and gamepad not tried.
 
+### Camps with a fire (its own installer, `install_camp.lua`)
+
+The owner chose this piece on a card (Jan 1). Install LAST of the four, and once more whenever another of them runs again. It holds all of `install_body.lua` as well, so that one may be left out. No uploads. A second run changes nothing (tried offline). Don't build `patches_body` again: its scripts now ask for `CampService`.
+`CampConfig` holds every number, `CampService` the rules, `CampModels` the look (plain stand-ins from a few parts). Our own rules, none of them asked for one by one:
+- Sit (hold C), then hold the same key once more: a fire for one piece of coal. One each, 30 studs apart, on level solid ground, not within 14 studs of anything with a prompt, not in a fight, not on a ship.
+- Sitting within 12 studs heals half as fast again (1.5 a second). Its light keeps the dark out of a fear. It goes out after two minutes with nobody within 60 studs, or when its owner lights another or leaves. At most 30 on a server.
+- Cards: Warm Hands (no coal), Camp Hammer (any fire), Borrowed Edge (card key beside a friend), Trophy on the Wall (a rare piece of a wolf or bear from the bag, it stays yours), Hothouse (the flower belongs to the character and stands at every camp; saved), Banner (also away from a fire), The Table Is Set (saved by the day; damage in, out and through is nothing, and blows only flinch).
+- Four card texts changed to say this: Warm Hands, Trophy on the Wall, Hothouse, Banner.
+Play: F2, Fighter, Camp, Light; then the cards from F2. Look at the fire at night and in a cave, at a slope and beside an anvil; leave and come back for the flower. With two players: a blow into the fire of truce, a friend's blade, the banner. Not tried in Studio; two players, touch and gamepad not tried. The fire has one light without shadows and 14 particles a second; frame rate not measured.
+
 ### What waits, and for what
 
 | Needs first | Cards |
 |---|---|
 | something besides a group: a map, carrying, raising the fallen by hand (owner asked Jan 1) | Mapmaker, Broad Back, Where They Fell |
-| camps with a fire (owner asked Jan 1) | Camp Hammer, Borrowed Edge, Trophy on the Wall, Banner, The Table Is Set, Hothouse, Warm Hands |
 | lights carried in the hand (owner asked Jan 1) | Longer Light |
 | weak spots of creatures (owner asked Jan 1) | Read the Beast, Lecture, Miner's Arm |
 | bows and guns | the 14 ranged cards, Hit and Run, Lightning Rod, Too Close, One White Arrow |
@@ -115,6 +124,7 @@ Not checked: any of it in Studio, two players, a real phone or gamepad, real cos
     python3 roblox/progression/tests/run.py groups
     python3 roblox/progression/tests/run.py gearcards
     python3 roblox/progression/tests/run.py body
+    python3 roblox/progression/tests/run.py camp
     python3 roblox/progression/tests/run.py gear <live scripts> <folder written by the dry run of patches_gear with --out>
     python3 roblox/progression/tests/run.py jobs <live scripts>
     python3 roblox/progression/tests/run.py server <live scripts>

@@ -125,7 +125,7 @@ function P.skinned(player: Player, kind: string)
 	if b then b.prey[kind] = math.min(C.Perks.PreyMost, (b.prey[kind] or 0) + 1) end
 end
 -- what a card keeps for this character: "oldFriend" (a weapon's name), "theft" (used). With a value: write it
-local KEEPS = { oldFriend = true, theft = true }
+local KEEPS = { oldFriend = true, theft = true, flower = true, flowerDay = true, truceDay = true }
 function P.keep(player: Player, name: string, value: any): any
 	local b = P.data(player)
 	if not b or not KEEPS[name] then return nil end
@@ -391,6 +391,7 @@ function P.admin(player: Player, op: string, a: any): (boolean, string)
 	if op == "group" then return groups().admin(player, a.how) end
 	if op == "gear" then return gear().admin(player, a.how) end
 	if op == "tune" then return (require(Progression:WaitForChild("BodyConfig")) :: any).tune(a.id, a.level) end
+	if op == "camp" then return (require(ServerScriptService:WaitForChild("CampService")) :: any).admin(player) end
 	if op == "body" then return stances().admin(player, a.how) end
 	local n = tonumber(a.level)
 	local whole = n and n == n and math.floor(n) or nil

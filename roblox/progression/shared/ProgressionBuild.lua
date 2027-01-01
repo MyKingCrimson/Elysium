@@ -13,6 +13,7 @@ export type Build = {
 	perks: { string }, hand: Hand?, hands: number, frozen: string?, marked: string?, markAge: number,
 	burned: { string }, picks: number, passed: { [string]: boolean }, fresh: { any },
 	abilities: { string }, abilityHand: Hand?, abilityHands: number, slots: { string },
+	flower: string?, flowerDay: number?, truceDay: number?, -- the flower of Hothouse and the day it was last picked; the day of the last fire of truce
 	oldFriend: string?, theft: boolean?, -- what two cards keep: the weapon chosen (Old Friend), already used (The Kindest Theft)
 	prey: { [string]: number }, -- animals skinned, by kind (Know Your Prey)
 }
@@ -81,6 +82,8 @@ function B.clean(raw: any): Build
 	for kind, n in pairs(tab(raw.prey)) do if type(kind) == "string" and #kind <= 40 then b.prey[kind] = math.clamp(math.floor(num(n)), 0, C.Perks.PreyMost) end end
 	b.oldFriend = type(raw.oldFriend) == "string" and #raw.oldFriend <= 40 and raw.oldFriend or nil
 	b.theft = raw.theft == true or nil
+	b.flower = type(raw.flower) == "string" and #raw.flower <= 40 and raw.flower or nil
+	b.flowerDay, b.truceDay = tonumber(raw.flowerDay), tonumber(raw.truceDay)
 	b.abilities = ids(raw.abilities, R.Abilities)
 	b.abilityHands, b.abilityHand = num(raw.abilityHands), hand(raw.abilityHand, R.Abilities)
 	for i = 1, #C.Abilities.Slots do

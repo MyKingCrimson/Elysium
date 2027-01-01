@@ -77,6 +77,10 @@ function M.request(player: Player, a: any): (boolean, string?, Dict?)
 		M.set(f, nil)
 		return true, nil, nil
 	end
+	if want == "camp" then
+		local ok, words = (require(ServerScriptService:WaitForChild("CampService")) :: any).make(player)
+		return ok, words, nil
+	end
 	if want ~= "crouch" and want ~= "sit" then return false, nil, nil end
 	if A.now() - s.changedAt < N.Every then return false, nil, nil end
 	if not may(f, want) then return false, want == "sit" and CARDS.fighting(player) and "Not in a fight." or nil, nil end
@@ -106,6 +110,7 @@ local function rest(f: Fighter, s: Dict)
 			break
 		end
 	end
+	if A.comfort then more *= A.comfort(f) end -- a fire, a banner (CampService)
 	f.hum.Health = math.min(f.hum.MaxHealth, f.hum.Health + N.Sit.health * more)
 end
 

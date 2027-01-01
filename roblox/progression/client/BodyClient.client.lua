@@ -12,6 +12,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local B = require(ReplicatedStorage:WaitForChild("Progression"):WaitForChild("BodyConfig")) :: any
 local N, BLIND = B.Stance, B.Blind
+local CAMP = require(ReplicatedStorage:WaitForChild("Progression"):WaitForChild("CampConfig")) :: any
 local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI")) :: any
 local PARKOUR = require(ReplicatedStorage:WaitForChild("Parkour")) :: any
 local skills = ReplicatedStorage:WaitForChild("SkillRemote") :: RemoteFunction
@@ -28,13 +29,17 @@ end
 ---------------------------------------------------------------------------
 -- The key: a tap crouches or stands up, holding sits down
 ---------------------------------------------------------------------------
-local askedAt = 0
+local askedAt, hinted = 0, false
 local function ask(want: string)
 	if os.clock() - askedAt < N.Every then return end
 	askedAt = os.clock()
 	task.spawn(function()
 		local sent, ok, words = pcall(function(): (any, any) return skills:InvokeServer("stance", { want = want }) end)
-		if sent and not ok and words then UI.toast("Stance", words, nil, nil, 2) end
+		if sent and not ok and words then UI.toast(want == "camp" and "Camp" or "Stance", words, nil, nil, 2) end
+		if sent and ok and want == "sit" and not hinted then
+			hinted = true
+			UI.toast("Camp", "Hold the same key again to light a fire.", nil, nil, 4)
+		end
 	end)
 end
 -- the slide, climbs, ropes, the saddle and the water keep the key
@@ -51,10 +56,13 @@ local function press(state: Enum.UserInputState): boolean
 		if not free() then return false end
 		local at = os.clock()
 		down = at
-		task.delay(N.Hold, function()
+		local char = player.Character
+		local stance = char and char:GetAttribute("Stance")
+		local sitting = stance == "sit" or stance == "lie"
+		task.delay(sitting and CAMP.Hold or N.Hold, function()
 			if down ~= at then return end
 			down = nil
-			if free() then ask("sit") end
+			if free() then ask(sitting and "camp" or "sit") end
 		end)
 		return true
 	end

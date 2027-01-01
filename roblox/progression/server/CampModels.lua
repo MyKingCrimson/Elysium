@@ -1,0 +1,87 @@
+--!strict
+-- Purpose: what a camp is made of: the fire in its ring of stones, a trophy on a post, a flower in a pot, a banner. Plain stand-ins from a few parts.
+-- Dependencies: ElysiumTheme (colours), CampConfig, AlchemyData (the pieces of a flower).
+-- Public API: fire(at, truce) -> Model; post(model, at), pot(model, at, id, parts) -> added to a fire; banner(at) -> Model.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local N = require(ReplicatedStorage:WaitForChild("Progression"):WaitForChild("CampConfig")) :: any
+local T = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
+
+local M = {}
+local STONES, LOGS = 7, 3
+
+local function folder(): Instance
+	local f = workspace:FindFirstChild("Camps")
+	if f then return f end
+	local new = Instance.new("Folder")
+	new.Name, new.Parent = "Camps", workspace
+	return new
+end
+local function part(parent: Instance, name: string, size: Vector3, at: CFrame, color: Color3, material: Enum.Material): Part
+	local p = Instance.new("Part")
+	p.Name, p.Size, p.CFrame, p.Color, p.Material = name, size, at, color, material
+	p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery = true, false, false, false
+	p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+	p.Parent = parent
+	return p
+end
+
+function M.fire(at: Vector3, truce: boolean): Model
+	local m = Instance.new("Model")
+	m.Name = truce and "TruceFire" or "Campfire"
+	for i = 1, STONES do
+		local turn = i / STONES * 2 * math.pi
+		local size = Vector3.new(0.9, 0.55 + 0.1 * (i % 3), 0.7)
+		part(m, "Stone", size, CFrame.new(at) * CFrame.Angles(0, turn, 0) * CFrame.new(0, size.Y * 0.35, 1.35) * CFrame.Angles(0.1 * (i % 2), 0.3 * (i % 3), 0), T.Dive.Finds.Metal, Enum.Material.Slate)
+	end
+	for i = 1, LOGS do
+		part(m, "Log", Vector3.new(0.35, 0.35, 1.9), CFrame.new(at) * CFrame.Angles(0, i / LOGS * math.pi, 0) * CFrame.new(0, 0.35, 0) * CFrame.Angles(0.25, 0, 0), T.Dive.Finds.Wood, Enum.Material.Wood)
+	end
+	-- other scripts look for this name: a blade is held in any fire (Red Iron)
+	local core = part(m, "Flames", Vector3.new(1, 0.6, 1), CFrame.new(at + Vector3.new(0, 0.5, 0)), T.Strike.Fire, Enum.Material.Neon)
+	core.Transparency, core.CanQuery = 1, true
+	local hot, cool = truce and T.Color.Ink or T.Strike.FireHot, truce and T.Color.Tide or T.Strike.Fire
+	local e = Instance.new("ParticleEmitter")
+	e.Name, e.Rate, e.Lifetime, e.Speed = "Fire", 14, NumberRange.new(0.5, 0.9), NumberRange.new(1.8, 3)
+	e.Color, e.LightEmission = ColorSequence.new(hot, cool), 0.8
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.9), NumberSequenceKeypoint.new(1, 0.1) })
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 1) })
+	e.SpreadAngle, e.Parent = Vector2.new(12, 12), core
+	local light = Instance.new("PointLight")
+	light.Color, light.Range, light.Brightness, light.Shadows, light.Parent = hot, N.Light, 1.6, false, core
+	m.PrimaryPart = core
+	m.Parent = folder()
+	return m
+end
+
+local function wood(m: Instance, name: string, size: Vector3, at: CFrame): Part return part(m, name, size, at, T.Dive.Finds.Wood, Enum.Material.Wood) end
+function M.post(m: Model, at: Vector3)
+	local p = CFrame.new(at + Vector3.new(2.6, 0, 0))
+	wood(m, "Post", Vector3.new(0.3, 4.6, 0.3), p * CFrame.new(0, 2.3, 0))
+	wood(m, "Arm", Vector3.new(1.7, 0.22, 0.22), p * CFrame.new(0, 4.1, 0))
+	part(m, "Trophy", Vector3.new(1.4, 1.9, 0.14), p * CFrame.new(0, 3, 0.16), T.Dive.Finds.Metal, Enum.Material.Fabric)
+end
+-- the flower itself, from the same pieces as those in the grass
+function M.pot(m: Model, at: Vector3, id: string, parts: { [string]: any })
+	local p = CFrame.new(at + Vector3.new(-2.5, 0, 0))
+	part(m, "Pot", Vector3.new(0.9, 0.5, 0.9), p * CFrame.new(0, 0.25, 0), T.Dive.Finds.Metal, Enum.Material.Slate)
+	local flowers = require(ReplicatedStorage:WaitForChild("Alchemy"):WaitForChild("AlchemyData")) :: any
+	for name, spec in pairs(parts) do
+		local b = flowers.newPart(id, name, 1) :: BasePart
+		b.Anchored, b.CanCollide, b.CanTouch, b.CanQuery = true, false, false, false
+		b.CFrame = p * CFrame.new(spec.offset + Vector3.new(0, 0.45, 0))
+		b.Parent = m
+	end
+end
+function M.banner(at: Vector3): Model
+	local m = Instance.new("Model")
+	m.Name = "Banner"
+	local p = CFrame.new(at)
+	m.PrimaryPart = wood(m, "Pole", Vector3.new(0.25, 9, 0.25), p * CFrame.new(0, 4.5, 0))
+	wood(m, "Yard", Vector3.new(2.6, 0.18, 0.18), p * CFrame.new(0, 8.3, 0))
+	part(m, "Cloth", Vector3.new(2.3, 4.2, 0.1), p * CFrame.new(0, 6.1, 0.1), T.Color.Blood, Enum.Material.Fabric)
+	m.Parent = folder()
+	return m
+end
+
+return M

@@ -115,6 +115,7 @@ C.Perks = {
 		SmokeFlower = { wait = 40 }, FireWater = { wait = 30 }, GoodSnare = { wait = 0 }, TheLongHunt = { wait = 180 }, TheCloakStays = { wait = 45 }, TheKindestTheft = { wait = 0 },
 		TheCalm = { wait = 90 }, RingOfRoots = { wait = 60 }, HarvestHome = { wait = 180 }, MoonOnAHook = { wait = 60 }, Counterweight = { wait = 45 },
 		SafetyLine = { wait = 120 },
+		CampHammer = { wait = 5 }, BorrowedEdge = { wait = 10 }, TrophyOnTheWall = { wait = 2 }, Hothouse = { wait = 2 }, Banner = { wait = 120 }, TheTableIsSet = { wait = 5 },
 		BattleCry = { wait = 45 }, PointThemOut = { wait = 60 }, UpYouGo = { wait = 8 }, Patchwork = { wait = 30 },
 	} :: { [string]: { wait: number } },
 	Working = {
@@ -128,6 +129,7 @@ C.Perks = {
 		Braced = true, QuietCasting = true, ShortRest = true, WarmCompany = true, Crawl = true, SameWind = true, LieLow = true, QuietPlate = true, QuietRoom = true, -- StanceService, CardEffects
 		NoNameForIt = true, HardStareBack = true, SteadyCompany = true, EyesFront = true, NightEyes = true, -- FearService
 		LongRoad = true, RunnersHeart = true, TheRoadRemembers = true, ClimbersArms = true, TuckAndRoll = true, ArrowHabit = true, -- StaminaService
+		WarmHands = true, CampHammer = true, BorrowedEdge = true, TrophyOnTheWall = true, Hothouse = true, Banner = true, TheTableIsSet = true, -- CampService
 		SafetyLine = true, FirstAboard = true, SingThemOn = true, UsedToTheDeep = true, SwimInIron = true, WhereItSank = true,
 		ToughStart = true, Finisher = true, Grudge = true, LastCrack = true, KnuckleTap = true, Hamstring = true, DrawnIsStruck = true, BleedingEdge = true,
 		CloseQuarters = true, OffBalance = true, SevenSmallWounds = true, HeldBack = true, NowhereToRun = true, WideBerth = true, ChangeOfMind = true, SteelRhythm = true,

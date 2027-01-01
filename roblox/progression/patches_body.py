@@ -1,4 +1,4 @@
-"""Crouching, sitting, crawling; fear and blinding; what running and climbing cost, and falls that hurt. Goes on top of install_card_deeds.lua and install_gear.lua, and once more whenever one of those is run again."""
+"""DELIVERED Jan 1, don't build it again: its scripts now ask for CampService, so use patches_camp, which holds all of this too. Crouching, sitting, crawling; fear and blinding; what running and climbing cost, and falls that hurt. Goes on top of install_card_deeds.lua and install_gear.lua, and once more whenever one of those is run again."""
 NAME, OUT = 'Body', 'install_body.lua'
 P = 'roblox/progression/'
 SSS, RS, SPS = 'ServerScriptService.', 'ReplicatedStorage.', 'StarterPlayer.StarterPlayerScripts.'

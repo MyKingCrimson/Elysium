@@ -470,6 +470,25 @@ function M.patch(player: Player): boolean
 	return true
 end
 
+-- Camp Hammer: everything worn further than this, by a fire
+function M.campMend(player: Player, to: number): boolean
+	local c = api.current and api.current(player)
+	if not c or busy(player) then return false end
+	local n = 0
+	for _, list in ipairs({ c.equipment or {}, c.inv.bar, c.inv.bag }) do
+		for _, s in pairs(list) do
+			if type(s) == "table" and G.wears(DEF[s.id]) and (s.wear or 0) > to then
+				s.wear = to
+				n += 1
+			end
+		end
+	end
+	if n == 0 then return false end
+	api.refresh(player)
+	api.notify(player, n == 1 and "One piece mended." or ("%d pieces mended."):format(n))
+	return true
+end
+
 -- F2: try it without an hour at the anvil
 function M.admin(player: Player, how: any): (boolean, string)
 	local c = api.current and api.current(player)

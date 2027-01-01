@@ -33,6 +33,7 @@ local function dark(f: Fighter): boolean
 	local hour = Lighting.ClockTime
 	local night = hour > BLIND.Night[1] or hour < BLIND.Night[2]
 	if not (night or f.player and f.player:GetAttribute("InCave")) then return false end
+	if A.lit and A.lit(f.root.Position) then return false end -- a campfire
 	local light = f.char:FindFirstChildWhichIsA("PointLight", true)
 	return not (light and light.Enabled)
 end

@@ -117,6 +117,7 @@ local function person(f, cracks) local at = { RingCracks = cracks, CharacterName
 person(a, 4) person(b, 3) AWAKE = true check("not onto a ring that would break", not CD.use(a, "TheKindestTheft", Z)) person(a, 1) check("taken", CD.use(a, "TheKindestTheft", Z) and a.player.at.RingCracks == 2 and b.player.at.RingCracks == 2) check("once per character", not CD.use(a, "TheKindestTheft", Z) and a.player.at.RingCracks == 2)
 
 tried.SafetyLine = true -- sailing.test.luau
+for _, id in ipairs({ "CampHammer", "BorrowedEdge", "TrophyOnTheWall", "Hothouse", "Banner", "TheTableIsSet" }) do tried[id] = true end -- camp.test.luau
 tried.Patchwork = true -- gearcards.test.luau
 tried.BattleCry, tried.PointThemOut, tried.UpYouGo = true, true, true -- groups.test.luau
 for id in pairs(C.Perks.Keyed) do check(id .. " works, and its key does something", C.Perks.Working[id] and CD.Keyed[id] ~= nil and tried[id]) end

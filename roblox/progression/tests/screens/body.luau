@@ -33,6 +33,7 @@ local function lastAsked() return asked[#asked] end
 tap("BodyLow") expect("a tap crouches", lastAsked() == "stance crouch" and #asked == 1)
 Char:SetAttribute("Stance", "crouch") tap("BodyLow") expect("a tap stands up", lastAsked() == "stance stand")
 Char:SetAttribute("Stance", nil) tap("BodyLow", 0.5) expect("holding sits down, once", lastAsked() == "stance sit" and #asked == 3)
+Char:SetAttribute("Stance", "sit") tap("BodyLow", 1) expect("held while sitting: a fire", lastAsked() == "stance camp") tap("BodyLow", 0.5) expect("half held: you stand up", lastAsked() == "stance stand") asked = { 1, 2, 3 } Char:SetAttribute("Stance", nil)
 FAST = true tap("BodyLow") expect("running: the key is the slide's", #asked == 3) FAST = false
 local_.busy = true tap("BodyLow") expect("not while another move runs", #asked == 3) local_.busy = false
 Hum.FloorMaterial = Enum.Material.Air tap("BodyLow") expect("not in the air", #asked == 3) Hum.FloorMaterial = Enum.Material.Grass

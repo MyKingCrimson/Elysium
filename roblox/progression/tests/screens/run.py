@@ -19,7 +19,7 @@ mods['CardKeyClient'] = (root / 'client/CardKeyClient.client.lua').read_text(); 
 mods['ProgressionClient'] = (root / 'client/ProgressionClient.client.lua').read_text()
 mods['ProgressionService'] = (root / 'server/ProgressionService.lua').read_text()
 mods['GearConfig'] = (root / 'shared/GearConfig.lua').read_text(); mods['GearClient'] = (root / 'client/GearClient.client.lua').read_text()
-mods['BodyConfig'] = (root / 'shared/BodyConfig.lua').read_text(); mods['BodyClient'] = (root / 'client/BodyClient.client.lua').read_text()
+mods['CampConfig'] = (root / 'shared/CampConfig.lua').read_text(); mods['BodyConfig'] = (root / 'shared/BodyConfig.lua').read_text(); mods['BodyClient'] = (root / 'client/BodyClient.client.lua').read_text()
 mods['GroupService'] = (root / 'server/GroupService.lua').read_text(); mods['GroupClient'] = (root / 'client/GroupClient.client.lua').read_text()
 for m in ['ElysiumTheme', 'ElysiumUI']: mods[m] = patched('ReplicatedStorage.' + m)
 for m in ['SkillConfig', 'SkillData']: mods[m] = patched('ReplicatedStorage.Skills.' + m)
