@@ -11,6 +11,7 @@
 ## What changes for everybody
 - Deep wading costs up to 40% of the speed: DiveService already sets it, CombatServer now reads it. F2, Tools, "Slower in deep water" sets it, 0 is off.
 - A deck steeper than 22 degrees makes you slide without a hold (F2, "Sliding on a steep deck").
+- On wide shrouds one climbs along the side one swung in by; they lead to their middle by themselves.
 - Climbing 7 studs a second, 8.8 after a moment without a stop, 30 down by sliding. No changes to run, dash, immunity or reach of any weapon.
 - A leap works between ships of about the same height, up to 26 studs apart (ShipConfig.Combat.BoardRange). From a small ship to a great one it is refused: that needs her own ropes or a grappling hook. Nobody boards the Ironside by leaping, she has a roof.
 ## Checked outside Studio

@@ -1271,6 +1271,7 @@ RigClimb.CFG = {
 	SwingSeconds = 0.66, OffSeconds = 0.56, -- round the shrouds from the deck, and back
 	First = 2.7, Last = 5.4, -- the body's middle over the foot of a bulwark's steps, and under the top of the ropes at the highest place
 	Out = 1.5, OutSlide = 1.62, Lift = 0.22, -- studs from the ropes to the middle of the body, and how much taller it stands than its rungs
+	Beside = 2.4, -- studs from the rope one swung in by to the middle of the body: wide ropes are climbed along that side and lead to their middle by themselves
 	Hand = 0.62, Foot = 0.42, -- half the width between the hands and between the feet, where the ropes leave room
 	WallHalf = 0.45, WallOver = 0.6, WallIn = 0.3, -- steps inside a bulwark: half their width, how far the body's middle comes over the rail, seconds from the deck onto them
 	Slack = 14, -- studs the server allows between a climber and the ropes
@@ -1278,7 +1279,7 @@ RigClimb.CFG = {
 }
 local C = RigClimb.CFG
 
-export type Ladder = { foot: Vector3, top: Vector3, long: number, half: number, up: Vector3, along: Vector3, out: Vector3, right: Vector3, side: number, entry: number, gate: number, lift: number, first: number, last: number, wall: Ladder?, taper: number, middle: boolean, rung: number, strung: boolean }
+export type Ladder = { foot: Vector3, top: Vector3, long: number, half: number, up: Vector3, along: Vector3, out: Vector3, right: Vector3, side: number, entry: number, gate: number, lift: number, first: number, last: number, wall: Ladder?, taper: number, middle: boolean, rung: number, strung: boolean, beside: number }
 export type State = {
 	ladder: Ladder, main: Ladder, enter: CFrame?, mode: string, t: number, s: number, v: number, from: Vector3, yaw: number, way: Vector3,
 	look: number, slide: number, sway: number, swayV: number, brake: number, aft: number, done: boolean, down: boolean?,
@@ -1302,8 +1303,8 @@ end
 -- What else there is to know about a set of ropes, besides where they are.
 -- cap: highest place of the body's middle, where a yard or a platform is in the way; wall: the inside of a bulwark too high to step over, its foot on the deck and its upper edge { x, y, x, y } (starboard);
 -- entry: 1 = round the last rope, from aft of it, -1 = round the first, from ahead of it; through: round the first rope from aft of it, in between the ropes, where something stands beside them;
--- lift: studs the body goes higher over the rail; middle: the slide keeps to the middle of the ropes; strung: the model has every ratline, one each Rung of height; above: rungs the climb begins higher, where something stands at the foot
-export type More = { cap: number?, wall: { number }?, entry: number?, through: boolean?, lift: number?, middle: boolean?, strung: boolean?, above: number? }
+-- lift: studs the body goes higher over the rail; middle: the slide keeps away from the last rope; strung: the model has every ratline, one each Rung of height; above: rungs the climb begins higher, where something stands at the foot; beside: for CFG.Beside, where something stands close to that side of the ropes
+export type More = { cap: number?, wall: { number }?, entry: number?, through: boolean?, lift: number?, middle: boolean?, strung: boolean?, above: number?, beside: number? }
 
 -- fore, aft: where the first and the last rope of the set are made fast; top: where they meet
 function RigClimb.ladder(fore: Vector3, aft: Vector3, top: Vector3, more: More?): Ladder
@@ -1321,7 +1322,7 @@ function RigClimb.ladder(fore: Vector3, aft: Vector3, top: Vector3, more: More?)
 	local half = (aft - fore).Magnitude * 0.5
 	local rung = if m.strung then C.Rung * long / (top.Y - fore.Y) else C.Rung
 	local low = (2 + (m.above or 0)) * rung
-	local l: Ladder = { foot = foot, top = top, long = long, half = half, up = up, along = along, out = out, right = up:Cross(out), side = side, entry = e, gate = if m.through then -half else half * e, lift = m.lift or 0, middle = m.middle == true, rung = rung, strung = m.strung == true,
+	local l: Ladder = { foot = foot, top = top, long = long, half = half, up = up, along = along, out = out, right = up:Cross(out), side = side, entry = e, gate = if m.through then -half else half * e, lift = m.lift or 0, middle = m.middle == true, rung = rung, strung = m.strung == true, beside = m.beside or C.Beside,
 		first = low, last = low + math.floor((most - low) / rung) * rung, wall = nil, taper = 1 }
 	if wall then
 		local z = (foot + along * l.gate).Z + 1.6 * e
@@ -1330,7 +1331,7 @@ function RigClimb.ladder(fore: Vector3, aft: Vector3, top: Vector3, more: More?)
 		local way = (high - low).Unit
 		local inboard = way:Cross(Vector3.zAxis)
 		if inboard.X * side > 0 then inboard = -inboard end
-		l.wall = { foot = low, top = high, long = rise, half = C.WallHalf, up = way, along = Vector3.zAxis, out = inboard, right = way:Cross(inboard), side = side, entry = e, gate = 0, lift = 0, middle = false, rung = C.Rung, strung = false,
+		l.wall = { foot = low, top = high, long = rise, half = C.WallHalf, up = way, along = Vector3.zAxis, out = inboard, right = way:Cross(inboard), side = side, entry = e, gate = 0, lift = 0, middle = false, rung = C.Rung, strung = false, beside = 0,
 			first = C.First, last = math.max(rise + C.WallOver, C.First + 0.2), wall = nil, taper = 0 }
 	end
 	return l
@@ -1349,6 +1350,11 @@ local function spot(l: Ladder, right: Vector3, s: number, x: number, out: number
 end
 local function room(l: Ladder, s: number): number
 	return l.half * (1 - l.taper * s / l.long)
+end
+
+-- how far beside the middle of the ropes the body keeps, along the ship
+local function beside(l: Ladder, s: number): number
+	return if l.taper == 0 then 0 else math.sign(l.gate) * math.max(0, room(l, s) - l.beside)
 end
 
 -- One hand or foot on its rungs. low: how high over the body's middle it lets go. off: half a cycle for the other diagonal. Returns its height along the ropes and how far it is off them.
@@ -1379,7 +1385,7 @@ local function climbing(s: State, ask: Ask): Shape
 	local out = mix(C.Out, C.OutSlide + 0.3 * s.brake, s.slide) + s.sway + 0.12 * math.abs(math.cos(q * 2 * math.pi)) * moving + 0.15 * look
 	local open = l.side * look -- the lookout opens towards the bow: to the right on starboard, to the left on port
 	local x = aft + 0.13 * wave * on * (1 - look) + 0.85 * open
-	local middle = spot(l, right, up - 0.25 * s.brake * s.slide, x, out)
+	local middle = spot(l, right, up - 0.25 * s.brake * s.slide, x, out) + l.along * beside(l, up)
 	-- the body: back a little away from the ropes, hips and shoulders against each other
 	local back = -l.out
 	local face = CFrame.fromMatrix(middle, right, l.up, -back)
@@ -1415,8 +1421,8 @@ local function climbing(s: State, ask: Ask): Shape
 	local function grip(h: number, off: number, sg: number, wide: number, glide: number): Vector3
 		local s1 = mix(h, s.s + glide, s.slide)
 		if l.taper == 0 then s1 = math.min(s1, l.long + 0.12) end -- (over a bulwark there is nothing to hold but its edge)
-		local w = mix(math.min(wide, math.max(room(l, s1), 0.12)), math.max(room(l, s1) * 0.5, 0.14), s.slide)
-		return spot(l, right, s1, sg * w + (s.aft * room(l, s1) * 0.5 * -l.side), (0.12 + 0.34 * off) * on + 0.1 * s.slide)
+		local w = mix(math.min(wide, math.max(room(l, s1), 0.12)), math.clamp(room(l, s1) * 0.5, 0.14, 1.2), s.slide)
+		return spot(l, right, s1, sg * w + (s.aft * room(l, s1) * 0.5 * -l.side), (0.12 + 0.34 * off) * on + 0.1 * s.slide) + l.along * beside(l, s1)
 	end
 	local brow = (root * CFrame.new(0.72 * l.side, 1.72, -0.78)).Position -- the edge of the hand over the eyes
 	local handR, handL = grip(hR, oR, 1, C.Hand, 2.5 + 0.5 * s.brake), grip(hL, oL, -1, C.Hand, 1.95 + 0.5 * s.brake)
@@ -1478,11 +1484,6 @@ local function round(s: State, u: number, ask: Ask, deckY: number): Shape
 	return shape
 end
 
--- a wide set of ropes: it is further from the last rope to their middle
-local function far(l: Ladder): number
-	return math.max(1, l.half / 7)
-end
-
 -- The steps inside a high bulwark, before the ropes and after them.
 local function wall(s: State, dt: number, ask: Ask): Shape
 	local l = s.ladder
@@ -1521,11 +1522,11 @@ function RigClimb.step(s: State, dt: number, ask: Ask): Shape
 	s.swayV += ((want - s.sway) * 46 - s.swayV * 7) * dt
 	s.sway += s.swayV * dt
 	if s.mode == "on" then
-		local u = s.t / (C.SwingSeconds * far(l))
+		local u = s.t / (C.SwingSeconds)
 		if u < 1 then return round(s, u, ask, deckY) end
 		s.mode, s.t = "climb", 0
 	elseif s.mode == "off" then
-		local u = 1 - s.t / (C.OffSeconds * far(l))
+		local u = 1 - s.t / (C.OffSeconds)
 		local shape = round(s, math.max(u, 0), ask, deckY)
 		shape.done = u <= 0
 		if shape.done and s.main.wall then -- down the steps inside the bulwark
@@ -1582,14 +1583,14 @@ type Set = More & { at: { number } }
 local SETS: { [string]: { Set } } = {
 	StormCutter = { { at = { 7.65, 5.73, -5.94, 7.95, 5.67, -1.35, 0.81, 58.05, -4.03 } } },
 	Longship = { { at = { 9.68, 5.94, 2.70, 9.55, 5.95, 8.10, 0.81, 58.05, 1.62 }, wall = { 9.75, 2.16, 8.85, 5.95 } } },
-	Cog = { { at = { 14.94, 12.42, -1.35, 14.63, 12.81, 10.53, 0.81, 74.25, -0.42 }, wall = { 14.75, 8.64, 13.65, 12.81 }, middle = true } },
+	Cog = { { at = { 14.94, 12.42, -1.35, 14.63, 12.81, 10.53, 0.81, 74.25, -0.42 }, wall = { 14.75, 8.64, 13.65, 12.81 }, middle = true, beside = 3.6 } },
 	WhiteOak = { { at = { 17.41, 17.97, -15.60, 17.78, 17.70, -9.88, 0.78, 78.00, -15.98 }, cap = 54, wall = { 17.1, 11.8, 15.6, 18.0 }, entry = -1, lift = 1.4 } }, -- (spare timber lies inside the other ropes)
 	Jaeger = { -- between two of her ribs
 		{ at = { 18.83, 20.43, 13.26, 18.62, 20.59, 18.98, 0.78, 85.80, 11.31 }, cap = 54, wall = { 18.3, 13.6, 16.6, 20.5 }, lift = 2.2, above = 1, through = true, middle = true },
 		{ at = { 15.80, 22.66, -39.00, 16.73, 21.93, -33.28, 0.78, 78.00, -38.10 }, cap = 44, wall = { 15.9, 13.6, 13.9, 22.6 }, lift = 0.5, through = true, middle = true },
 	},
 	-- her ropes stand on the walk behind the battlements, clear of them
-	Bulwark = { { at = { 31.0, 44.1, 7.75, 31.0, 44.1, 31.0, 0.93, 107.88, 3.41 }, cap = 58, middle = true, strung = true }, { at = { 31.0, 44.1, -66.65, 31.0, 44.1, -43.4, 0.93, 138.63, -70.99 }, cap = 90, middle = true, strung = true } },
+	Bulwark = { { at = { 31.0, 44.1, 7.75, 31.0, 44.1, 31.0, 0.93, 107.88, 3.41 }, cap = 58, middle = true, strung = true }, { at = { 31.0, 44.1, -66.65, 31.0, 44.1, -43.4, 0.93, 138.63, -70.99 }, cap = 90, middle = true, strung = true, beside = 4.5 } },
 	Deepmaw = { { at = { 21.33, 31.19, -57.20, 22.95, 30.0, -43.68, 0.78, 101.40, -57.90 }, strung = true, cap = 62, wall = { 22.7, 19.9, 20.5, 29.9 } } },
 }
 local made: { [string]: { Ladder } } = {}
