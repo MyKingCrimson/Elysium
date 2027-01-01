@@ -1829,12 +1829,14 @@ local function sample(s: Sampling, now: number, dt: number)
 	if school then
 		-- they need no finer steps than CUT.Way
 		local way, seconds = 0, 0
+		local top = math.max(if begin then begin.peak * 60 else 0, 1e-3, table.unpack(path.speeds, first, last - 1)) -- the cut's top speed, known beforehand where the animation is
 		for i = math.max(first, s.fed + 1), last do
 			local before = path.tips[i - 1]
 			local studs = if before then (path.tips[i] - before).Magnitude else 0
 			way += studs
 			seconds += if before then studs / math.max(path.speeds[i - 1], 1e-3) else dt
 			if way >= CUT.Way or i == last or i == first then
+				school.pace = math.clamp((path.speeds[i - 1] or 0) / top, 0, 1)
 				Schools.feed(school, path.tips[i], path.bases[i], seconds)
 				way, seconds = 0, 0
 			end

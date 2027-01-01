@@ -9,11 +9,12 @@ a.add_argument('--night', action='store_true'); a.add_argument('--t', default=''
 a.add_argument('--cam', default='', help='a second look: side or close'); a.add_argument('--reduced', action='store_true'); a.add_argument('--stats', action='store_true'); a.add_argument('--reach', action='store_true', help='how far behind and beside the struck one each hit is seen, in studs, to size its hitbox'); a.add_argument('--kind', default='', help='which kind of the nature strike (StrikeComboData.natureHeavy.Kinds)')
 a.add_argument('--take', default='', help='a rough idea of the last hit instead of the strike: breach, wall, breaker (sea_takes.js)')
 a.add_argument('--wish', default='', help="which of Amaria's wishes (StrikeComboData.corruptionHeavy.Wishes)"); a.add_argument('--orbit', default='', help='degrees walked round the struck one before each later hit, as in a fight: 70,60'); a.add_argument('--mine', default='', help='foe = this is the struck one\'s own screen (with --cam foe)'); a.add_argument('--houses', action='store_true', help='the place round the fight as pieces that can be copied (to be held)')
-a.add_argument('--beside', default='', help='a second fight at the same time, as weapon,right,back: GreatswordBreak,8,-3'); a.add_argument('--dump', default='', help='(used by --beside)'); a.add_argument('--shift', default='')
+a.add_argument('--beside', default='', help='a second fight at the same time, as weapon,right,back: GreatswordBreak,8,-3'); a.add_argument('--dump', default='', help='(used by --beside)'); a.add_argument('--shift', default=''); a.add_argument('--smooth', action='store_true', help='the blows with their speed built over six frames (speed.py)')
 o = a.parse_args(); LUAU = os.environ.get('LUAU', '/tmp/luau/luau'); shared = os.environ.get('SCENE', '/tmp/fx3'); GREEN = os.environ.get('GREEN', '/tmp')
 read = lambda *p: open(os.path.join(*p), encoding='utf-8').read()
 D = json.load(gzip.open(os.path.join(HERE, 'duel', o.weapon + '.json.gz'))); W = json.load(open(os.path.join(HERE, 'duel', 'weapons.json')))
 for c in D['cams']: c[3] += .38 # the player looks a little past their own shoulder, as one does in a fight
+if o.smooth: import speed; speed.smooth(D, o.weapon)
 if o.shift:
     sx, sz = map(float, o.shift.split(','))
     for F in D['frames'] + D['foe']['frames']:

@@ -932,8 +932,8 @@ local function band(cut: any)
 	local W = row.Wake
 	local most = W.Pieces[kit.host.level()]
 	if most == 0 or not kit.claim(W) then return end
-	local tips: { Vector3 }, insides: { Vector3 }, along: { number } = {}, {}, {}
-	cut.tips, cut.insides, cut.along = tips, insides, along
+	local tips: { Vector3 }, insides: { Vector3 }, along: { number }, paces: { number } = {}, {}, {}, {}
+	cut.tips, cut.insides, cut.along, cut.paces = tips, insides, along, paces
 	local start = math.random()
 	local layers: { { links: { any }, spec: any } } = {}
 	for _, spec in W.Layers do
@@ -959,7 +959,7 @@ local function band(cut: any)
 			-- even pieces over the whole way, however many points it has
 			local total = along[n]
 			local shown = math.min(most, math.max(2, math.ceil(total / W.Piece)))
-			local at, frames, s0s = 1, {}, {}
+			local at, frames, s0s, strong = 1, {}, {}, {}
 			for k = 0, shown do
 				local want = total * k / shown
 				while at < n - 1 and along[at + 1] < want do at += 1 end
@@ -968,6 +968,7 @@ local function band(cut: any)
 				frames[k + 1] = { tip = flow(tips[b0], tips[at], tips[at + 1], tips[b3], f), inside = flow(insides[b0], insides[at], insides[at + 1], insides[b3], f) }
 				if cut.move then frames[k + 1] = { tip = cut.move * frames[k + 1].tip, inside = cut.move * frames[k + 1].inside } end -- a swing that stays can be carried elsewhere
 				s0s[k + 1] = want
+				strong[k + 1] = lerp(W.Slow or 0.1, 1, lerp(paces[at] or 1, paces[at + 1] or 1, f)) -- as strong as the blade was fast there
 			end
 			-- a blade that swings back before it cuts makes a sharp corner: the band begins after it
 			local from = 0
@@ -1005,7 +1006,7 @@ local function band(cut: any)
 					local before, after = (frames[i - 1] or a).tip, (frames[i + 2] or b).tip
 					local x0, x1 = unit(b.tip - before, UP), unit(after - a.tip, UP)
 					local grown = 1 + W.Swell * u
-					local function lay(p: any, x: Vector3, s: number): (CFrame, number, number)
+					local function lay(p: any, x: Vector3, s: number, strength: number): (CFrame, number, number)
 						local inn = p.inside - p.tip
 						inn = unit(inn - x * inn:Dot(x), aside(x))
 						-- a level cut is seen on its edge from behind the player: the band leans a little toward the eye, its outer edge stays on the blade's path
@@ -1017,6 +1018,7 @@ local function band(cut: any)
 							local k = math.clamp((s - from) / math.max(to - from, 1e-3), 0, 1)
 							full = math.max(0, math.sin(math.pi * k ^ 1.35)) ^ 0.9
 						end
+						full *= strength
 						-- thin where it would lie over the one who cuts, as this player sees them
 						if sight then
 							local reach = p.tip + inn * 0.8 - eye
@@ -1026,8 +1028,8 @@ local function band(cut: any)
 						local wide = spec.Wide * (cut.wide or 1) * (0.08 + 0.92 * full) * grown
 						return CFrame.fromMatrix(p.tip + inn * (wide / 2 - spec.Out * grown), x, inn), wide, full
 					end
-					local c0, w0, f0 = lay(a, x0, s0s[i])
-					local c1, w1, f1 = lay(b, x1, s0s[i + 1])
+					local c0, w0, f0 = lay(a, x0, s0s[i], strong[i])
+					local c1, w1, f1 = lay(b, x1, s0s[i + 1], strong[i + 1])
 					link.a0.WorldCFrame, link.a1.WorldCFrame = c0, c1
 					local bow = (b.tip - a.tip).Magnitude / 3
 					link.beam.CurveSize0, link.beam.CurveSize1 = bow, bow
@@ -1062,6 +1064,7 @@ local function feed(s: any, at: Vector3, base: Vector3): (number?, number)
 	local before = s.along[n] or 0
 	s.along[n + 1] = if n > 0 then before + (at - tips[n]).Magnitude else 0
 	tips[n + 1], s.insides[n + 1] = at, base
+	if s.paces then s.paces[n + 1] = s.pace or 1 end
 	if n > 0 and (at - tips[n]).Magnitude > 0.05 then cuts[s.body] = (at - tips[n]).Unit end
 	return before, s.along[n + 1]
 end
@@ -8688,7 +8691,7 @@ export type Swing = {
 	points: { Vector3 }, -- the blade's path, at row.Along
 	last: Vector3?,
 	velocity: Vector3,
-	travelled: number,
+	travelled: number, pace: number?,
 	near: boolean, -- close enough for more than the cut
 	done: boolean,
 	ended: number,
@@ -11884,12 +11887,14 @@ local function sample(s: Sampling, now: number, dt: number)
 	if school then
 		-- they need no finer steps than CUT.Way
 		local way, seconds = 0, 0
+		local top = math.max(if begin then begin.peak * 60 else 0, 1e-3, table.unpack(path.speeds, first, last - 1)) -- the cut's top speed, known beforehand where the animation is
 		for i = math.max(first, s.fed + 1), last do
 			local before = path.tips[i - 1]
 			local studs = if before then (path.tips[i] - before).Magnitude else 0
 			way += studs
 			seconds += if before then studs / math.max(path.speeds[i - 1], 1e-3) else dt
 			if way >= CUT.Way or i == last or i == first then
+				school.pace = math.clamp((path.speeds[i - 1] or 0) / top, 0, 1)
 				Schools.feed(school, path.tips[i], path.bases[i], seconds)
 				way, seconds = 0, 0
 			end

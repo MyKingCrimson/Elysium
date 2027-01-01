@@ -35,7 +35,7 @@ export type Swing = {
 	points: { Vector3 }, -- the blade's path, at row.Along
 	last: Vector3?,
 	velocity: Vector3,
-	travelled: number,
+	travelled: number, pace: number?,
 	near: boolean, -- close enough for more than the cut
 	done: boolean,
 	ended: number,
