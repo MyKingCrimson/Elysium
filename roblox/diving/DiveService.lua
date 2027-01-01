@@ -1210,7 +1210,7 @@ function Service.start()
 			end
 		end
 	end
-	RunService.Heartbeat:Connect(function(dt)
+	RunService.Heartbeat:Connect(function(dt) -- smooth: ok runs as long as the server
 		owed += dt
 		if owed < NET.Step then
 			return

@@ -134,7 +134,7 @@ Config.Net = { Step = 0.2, Tell = 0.5, Burst = 6, PerSecond = 4, Pack = 2, Ashor
 
 -- Underwater look by quality level 0..3: motes, light shafts, bubbles a second.
 Config.Look = {
-	Motes = { [0] = 0, 14, 30, 46 }, Shafts = { [0] = 0, 2, 4, 6 }, Bubbles = { [0] = 3, 6, 10, 14 },
+	Motes = { [0] = 0, 14, 30, 46 }, Shafts = { [0] = 0, 2, 4, 6 }, Patches = { [0] = 0, 1, 3, 5 }, Bubbles = { [0] = 3, 6, 10, 14 },
 	EyesRange = 60, EyesNight = 0.35, -- how far that faint light reaches; how much of it is added by night in every water
 	Below = 120, Lowest = -1500, -- how far the eye sees in the black seas under the ground; under this height nothing of the upper sea is drawn
 	Range = 320, -- finds, weed and eels are only drawn this near

@@ -65,7 +65,7 @@ PATCHES = [
         hunk(K, 'char:GetAttribute("Parkour") opts.lean = char:GetAttribute("TraverseLean")\n', "			opts.swim = ", ONE),
     ]),
 ]
-CHILDREN = ["DiveConfig", "DiveRules", "DiveMove", "SwimPose", "DiveSack", "DiveEdge", "DivePlaces", "DivePlaceFinds", "SeaAnimalMoves", "SeaAnimal", "SeaAnimalWill", "SeaAnimalLiving", "SeaAnimalBlows", "DivePlace", "DiveFilm", "InnerWater", "DiveSites", "DiveItems", "DiveLook", "DiveLife", "DiveBeasts", "DiveEel", "DiveScene", "DiveHud", "DiveClient"]
+CHILDREN = ["DiveConfig", "DiveRules", "DiveMove", "SwimPose", "DiveSack", "DiveEdge", "DivePlaces", "DivePlaceFinds", "SeaAnimalMoves", "SeaAnimal", "SeaAnimalWill", "SeaAnimalLiving", "SeaAnimalBlows", "SeaAnimalWater", "DivePlace", "DiveFilm", "InnerWater", "DiveSites", "DiveItems", "DiveLook", "DiveLife", "DiveBeasts", "DiveEel", "DiveScene", "DiveHud", "DiveClient"]
 NEW = [("ReplicatedStorage.Diving", "ModuleScript", "roblox/diving/Diving.lua")]
 NEW += [("ReplicatedStorage.Diving." + n, "ModuleScript", "roblox/diving/%s.lua" % n) for n in CHILDREN]
 NEW += [("ReplicatedStorage." + n, "ModuleScript", "roblox/src/shared/%s.lua" % n) for n in ("MorayMotion", "MorayRig", "WaterEdge")]  # the animation thread's; WaterEdge the movement thread's, whose installer brings the same file
@@ -88,6 +88,7 @@ def before_heed(text):  # the row "The leviathan of a held place" came last
 # The weapons' installer keeps this block with its own measures of a body (BOXES.Margin).
 KEPT = ['	if target.char:GetAttribute("Swim") then -- [ElysiumDiving] a swimmer is met where the body lies\n']
 WAS = [
+    ('ReplicatedStorage.ElysiumTheme', 'Mote = hex("#A9C6BB"),\n', 'Mote = hex("#A9C6BB"), Ink = hex("#10141B"),\n'),
     ("StarterPlayer.StarterPlayerScripts.AdminClient", before_heed(tab(BEASTS, SITES)), tab(BEASTS, SITES)),
     ("StarterPlayer.StarterPlayerScripts.AdminClient", before_heed(tab(BEASTS, FILMS)), tab(BEASTS, SITES)),
     ("StarterPlayer.StarterPlayerScripts.AdminClient", tab(BEASTS, BEASTS), tab(BEASTS, SITES)),

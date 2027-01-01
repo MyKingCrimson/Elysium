@@ -14,7 +14,7 @@ out += 'function THEME(UI, hex)\n%s\nend\n' % read(os.path.join(SET, 'theme_dive
 out += 'FIXTURE = (function()\n%s\nend)()\n' % read(os.path.join(HERE, 'motion_fixture.luau'))
 out += 'WAYS = (function()\n%s\nend)()\n' % read(os.path.join(HERE, 'ways_fixture.luau'))
 runs = []
-for test in sys.argv[3:] or ('rules_test', 'game_test', 'places_test', 'alone_test', 'mines_test', 'living_test', 'below_test'): # each stands alone, so they run at the same time
+for test in sys.argv[3:] or ('rules_test', 'game_test', 'places_test', 'alone_test', 'mines_test', 'living_test', 'below_test', 'water_test'): # each stands alone, so they run at the same time
     with tempfile.NamedTemporaryFile('w', suffix='.luau', delete=False, encoding='utf-8') as f:
         if test in ('game_test', 'places_test'): # one file, two halves with the same beginning: they run side by side
             start, rest = read(os.path.join(HERE, 'game_test.luau')).split('--@ the two halves begin alike up to here\n'); first, second = rest.split('--@ second half: places_test\n'); text = start + (first if test == 'game_test' else second)

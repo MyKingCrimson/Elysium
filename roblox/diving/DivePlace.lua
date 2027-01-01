@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: brings a place under the sea to life while a diver is near: its meshes, lamps, falling sand, fish, animals and the storm's flash; and says what its water looks like.
--- Dependencies: DivePlaces, SeaAnimal, SeaAnimalLiving, SeaAnimalBlows (when each strikes), QualityService; ReplicatedStorage.DivePlaces (Models Place_A .. Place_Q, put there by the arranger). Client only.
--- Public: start(parent), step(dt, now, eye, under), water(x, z) -> water?, share (0..1), standing(id) -> model?, all() -> what stands, script(id, act) (the film: act = seconds into the picture, nil ends it), guest(kind, at) (one animal for the F2 menu), count() -> parts.
+-- Dependencies: DivePlaces, SeaAnimal, SeaAnimalLiving, SeaAnimalBlows (when each strikes), SeaAnimalWater (what the water does round them), Sea, ElysiumTheme.Dive.Floor, QualityService; ReplicatedStorage.DivePlaces (Models Place_A .. Place_Q, put there by the arranger). Client only.
+-- Public: start(parent), step(dt, now, eye, under), water(x, z) -> water?, share (0..1), standing(id) -> model?, all() -> what stands, bodies() -> { { at, wide } } (the animals in sight: they stand in the light), script(id, act) (the film: act = seconds into the picture, nil ends it), guest(kind, at) (one animal for the F2 menu), count() -> parts.
 
 local AssetService = game:GetService("AssetService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -12,6 +12,10 @@ local SeaAnimal = require(here:WaitForChild("SeaAnimal")) :: any
 local Moves = require(here:WaitForChild("SeaAnimalMoves")) :: any
 local Living = require(here:WaitForChild("SeaAnimalLiving")) :: any
 local Blows = require(here:WaitForChild("SeaAnimalBlows")) :: any
+local Wet = require(here:WaitForChild("SeaAnimalWater")) :: any
+local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
+local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
+local Players = game:GetService("Players")
 local Quality = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
 
 local Place = {}
@@ -30,7 +34,7 @@ local GLOW = "rbxasset://textures/particles/smoke_main.dds"
 
 type Fish = { part: BasePart, seed: number }
 type Live = {
-	place: any, model: Model, spot: { x: number, floor: number, z: number }, wet: Folder, roofs: { BasePart }, under: boolean, animals: { any }, seeds: { number }, shoals: { { data: any, fish: { Fish } } }, bolts: { BasePart }, flash: PointLight?, nextFlash: number, due: number,
+	place: any, model: Model, spot: { x: number, floor: number, z: number }, wet: Folder, roofs: { BasePart }, under: boolean, animals: { any }, seeds: { number }, shoals: { { data: any, fish: { Fish } } }, tone: Color3, bolts: { BasePart }, flash: PointLight?, nextFlash: number, due: number,
 }
 local live: { [string]: Live } = {}
 local folder: Instance
@@ -39,7 +43,7 @@ local scripted: { id: string, at: number }?
 local parts, frames = {} :: { BasePart }, {} :: { CFrame }
 local slow = 0
 local called = "" -- the menu's last call: kind and number
-local guests: { { body: any, at: CFrame, from: number, gone: number } } = {}
+local guests: { any } = {}
 
 local function hash(a: number, b: number): number
 	local v = math.sin(a * 127.1 + b * 311.7) * 43758.5453
@@ -209,7 +213,7 @@ local function bring(place: any)
 	local wet = Instance.new("Folder")
 	wet.Name = "Wet"
 	holder.Parent = wet
-	local l: Live = { place = place, model = model, spot = { x = place.x, floor = place.y, z = place.z }, wet = wet, roofs = {}, under = false, animals = {}, seeds = {}, shoals = {}, bolts = {}, flash = nil, nextFlash = 0, due = 0 }
+	local l: Live = { place = place, model = model, spot = { x = place.x, floor = place.y, z = place.z }, wet = wet, roofs = {}, under = false, animals = {}, seeds = {}, shoals = {}, tone = (Theme.Dive.Floor[Sea.region(place.x, place.z)] or Theme.Dive.Floor.orchard):Lerp(place.water.tones[1], 0.4), bolts = {}, flash = nil, nextFlash = 0, due = 0 }
 	for _, p in model:GetChildren() do
 		if p:GetAttribute("Flash") then
 			table.insert(l.bolts, p :: BasePart)
@@ -243,10 +247,12 @@ local function bring(place: any)
 	task.spawn(shoals, l, level)
 end
 
+local dry: (any) -> ()
 local function send(id: string)
 	local l = live[id]
 	live[id] = nil
 	for _, a in l.animals do
+		dry(a)
 		a.body:destroy()
 	end
 	l.wet:Destroy()
@@ -292,6 +298,53 @@ local function straight(l: Live, a: any): any
 	return a.film
 end
 
+-- The water round the animals that are near: made when one comes near, taken away when it has gone.
+local bodies: { { at: Vector3, wide: number } } = {}
+local wetted = 0
+local probe = RaycastParams.new()
+probe.FilterType = Enum.RaycastFilterType.Include
+local function water(a: any, model: Instance, floor: number?, tone: Color3?, seed: number, open: boolean?, now: number, act: number?, eye: Vector3, where: CFrame, turns: { { number } })
+	local size = a.data and a.data.size or 1
+	local far = (where.Position - eye).Magnitude
+	if far < 160 then
+		table.insert(bodies, { at = where.Position, wide = Moves[a.body.kind].long * 0.3 * size })
+	end
+	if not a.water then
+		if far > Wet.Near or wetted >= Wet.Most[Quality.GetLevel()] then
+			return
+		end
+		a.water = Wet.new(a.body.kind, size, folder)
+		wetted += 1
+	elseif far > Wet.Gone then
+		a.water:destroy()
+		a.water = nil
+		wetted -= 1
+		return
+	end
+	if floor and now > (a.probed or 0) then
+		a.probed = now + 0.3
+		probe.FilterDescendantsInstances = { model }
+		local p = where.Position
+		local found = workspace:Raycast(p, Vector3.new(0, -24, 0), probe)
+		a.ground = if found then found.Position.Y else floor
+	end
+	local char = Players.LocalPlayer.Character
+	local lamp = char and char:GetAttribute("DiveLamp")
+	a.water:step(a.life, where, turns, now, act, seed, open, a.ground, tone, type(lamp) == "number" and lamp > now, eye)
+end
+
+function dry(a: any)
+	if a.water then
+		a.water:destroy()
+		a.water = nil
+		wetted -= 1
+	end
+end
+
+function Place.bodies(): { { at: Vector3, wide: number } }
+	return bodies
+end
+
 local function animals(l: Live, now: number, eye: Vector3, under: boolean)
 	local film = if scripted and scripted.id == l.place.id then scripted.at else nil
 	local every = 0
@@ -319,7 +372,14 @@ local function animals(l: Live, now: number, eye: Vector3, under: boolean)
 			act = Blows.act(a.index, seed, now, data.kind)
 			life.due = math.max(0, -(act :: number))
 		end
-		a.body:show(life:step(road, t, every, if under and not film then eye else nil, if act and act > 0 and act < SeaAnimal.seconds(data.kind) then act else nil, SeaAnimal))
+		act = if act and act > 0 and act < SeaAnimal.seconds(data.kind) then act else nil
+		local where, turns = life:step(road, t, every, if under and not film then eye else nil, act, SeaAnimal)
+		a.body:show(where, turns)
+		if under or l.place.open then
+			water(a, l.model, l.place.y, l.tone, seed, l.place.open and not film, now, act, eye, where, turns)
+		else
+			dry(a)
+		end
 	end
 end
 
@@ -333,7 +393,9 @@ end
 
 function Place.guest(kind: string, at: Vector3)
 	while #guests >= SHOW.Guests do
-		table.remove(guests, 1).body:destroy()
+		local old = table.remove(guests, 1) :: any
+		dry(old)
+		old.body:destroy()
 	end
 	local body = SeaAnimal.new(kind, folder, 1)
 	if body then
@@ -351,12 +413,16 @@ local function stepGuests(now: number, eye: Vector3?)
 	for i = #guests, 1, -1 do
 		local g = guests[i]
 		if now > g.gone then
+			dry(g)
 			g.body:destroy()
 			table.remove(guests, i)
 		else
 			local t = now - g.from
 			local act = t % SHOW.Show - SHOW.Show / 2
-			g.body:show(g.life:step(g.road, t, 0, eye, if act > 0 and act < SeaAnimal.seconds(g.body.kind) then act else nil, SeaAnimal))
+			local blow = if act > 0 and act < SeaAnimal.seconds(g.body.kind) then act else nil
+			local where, turns = g.life:step(g.road, t, 0, eye, blow, SeaAnimal)
+			g.body:show(where, turns)
+			water(g, folder, nil, nil, #g.body.kind, false, now, blow, eye or where.Position, where, turns)
 		end
 	end
 end
@@ -397,6 +463,7 @@ function Place.step(dt: number, now: number, eye: Vector3, under: boolean)
 	end
 	table.clear(parts)
 	table.clear(frames)
+	table.clear(bodies)
 	stepGuests(now, if under then eye else nil)
 	for _, l in live do
 		if l.under ~= under then

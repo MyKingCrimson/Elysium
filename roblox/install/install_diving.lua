@@ -158,7 +158,7 @@ Config.Net = { Step = 0.2, Tell = 0.5, Burst = 6, PerSecond = 4, Pack = 2, Ashor
 
 -- Underwater look by quality level 0..3: motes, light shafts, bubbles a second.
 Config.Look = {
-	Motes = { [0] = 0, 14, 30, 46 }, Shafts = { [0] = 0, 2, 4, 6 }, Bubbles = { [0] = 3, 6, 10, 14 },
+	Motes = { [0] = 0, 14, 30, 46 }, Shafts = { [0] = 0, 2, 4, 6 }, Patches = { [0] = 0, 1, 3, 5 }, Bubbles = { [0] = 3, 6, 10, 14 },
 	EyesRange = 60, EyesNight = 0.35, -- how far that faint light reaches; how much of it is added by night in every water
 	Below = 120, Lowest = -1500, -- how far the eye sees in the black seas under the ground; under this height nothing of the upper sea is drawn
 	Range = 320, -- finds, weed and eels are only drawn this near
@@ -3006,11 +3006,320 @@ end
 
 return Blows
 ]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.Diving.SeaAnimalWater', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: the water answers a sea animal near the eye: silt it throws up, air it lets go, specks dragged along behind a push, the streak of a limb that strikes, the kraken's dark cloud, eyes that give the lamp's light back, spray where a back breaks the surface.
+-- Dependencies: SeaAnimal (where its bones are), SeaAnimalBlows (when which limb strikes), SeaAnimalLiving (when it breathes), Sea, ElysiumTheme.Dive, QualityService. Client only.
+-- Public: new(kind, size, parent) -> w; w:step(life, where, turns, now, act, seed, open, ground, tone, lit, eye); w:destroy(); Kinds, Near, Most (animals at once by quality level).
+--
+-- Everything follows from what the body does this moment (its push, its blow, how near the ground it is); nothing here decides anything.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local here = script.Parent :: any
+local SeaAnimal = require(here:WaitForChild("SeaAnimal")) :: any
+local Blows = require(here:WaitForChild("SeaAnimalBlows")) :: any
+local Living = require(here:WaitForChild("SeaAnimalLiving")) :: any
+local Will = require(here:WaitForChild("SeaAnimalWill")) :: any
+local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
+local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
+local Quality = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
+
+local Water = {}
+local v = Vector3.new
+local SOFT = "rbxasset://textures/particles/smoke_main.dds"
+
+Water.Bubble = SOFT -- small it is a soft round drop; a painted bubble takes its place once one may be uploaded
+Water.Near, Water.Gone = 120, 140 -- studs from the eye at which the water round an animal is drawn; at which that ends
+Water.Most = { [0] = 1, 2, 4, 6 }
+local LOOK = {
+	Share = { [0] = 0.35, 0.6, 1, 1.3 }, -- of every number of specks and puffs
+	Wake = 26, WakeFrom = 0.3, -- specks a second behind a full push; from which push on
+	Silt = 15, SiltUp = 11, -- puffs a second over the ground; studs over it at which a passing body still stirs it (times its size)
+	Pale = 0.22, -- share of light in stirred ground: it hangs in the water and catches more of it than the floor it came from
+	Edge = 1.7, -- how wide that streak is at the tip
+	Half = 30, -- studs (times its size) from the eye beyond which it is worked out every second picture
+	Streak = 0.34, -- seconds the streak of a striking limb stays
+	Breath = { 7, 0.7 }, -- seconds from one string of bubbles to the next, and how long it lasts
+	Shine = { 62, 0.28 }, -- studs at which an eye still gives the lamp back; the size of the spark
+	Vortex = { 0.5, 0.55 }, -- from which push on the tail leaves a thin thread of turned water; how long it hangs there
+	Rings = 1.1, -- seconds between rings round a back that lies at the surface
+}
+
+-- Points past the last joint of its neck, in the animal at rest (x ahead, y up, z to its right): mouth or nostrils, one eye (the other mirrors it).
+-- air = it lets go strings of bubbles; silt = how much ground it stirs; burst = bubbles torn loose by its blow; streak = limbs that draw a line through the water; ink = it hides in a cloud; hole = where it breathes out at the surface.
+Water.Kinds = {
+	cobbleshark = { mouth = v(3.4, -0.5, 0), eye = v(-0.33, 0.9, 2.13), silt = 1.5, burst = 8 },
+	seal = { mouth = v(3.5, -0.4, 0), eye = v(1.21, 0.46, 1.21), air = 9, silt = 0.3, burst = 16, hole = v(3.2, 0.3, 0) },
+	ray = { mouth = v(3.3, -0.2, 0), eye = v(0.81, 0.54, 2.08), silt = 1.1, burst = 5, streak = { "back" } },
+	thresher = { mouth = v(3.3, -0.3, 0), eye = v(1.2, 0.39, 1.5), silt = 0.4, burst = 30, streak = { "back" } },
+	saltdrake = { mouth = v(3.2, 0.1, 0), eye = v(1.15, 0.56, 1.72), air = 5, silt = 0.9, burst = 12 },
+	viper = { mouth = v(5, -0.6, 0), eye = v(3.28, 0.96, 1.45), silt = 0.4, burst = 6 },
+	whale = { mouth = v(13, -1.5, 0), eye = v(-1.32, -1.87, 5.81), air = 14, silt = 0.8, burst = 34, streak = { "back" }, hole = v(0.6, 5, 0) },
+	caskbreaker = { mouth = v(2.6, 0, 0), silt = 1.3, burst = 40 },
+	kraken = { mouth = v(1, -1.2, 0), eye = v(0.76, 0.18, 2.33), silt = 0.5, burst = 10, streak = { "whipL", "whipR" }, ink = 24 },
+} :: { [string]: any }
+
+local function key(...: number): NumberSequence
+	local list, all = {}, { ... }
+	for i = 1, #all, 2 do
+		table.insert(list, NumberSequenceKeypoint.new(all[i], all[i + 1]))
+	end
+	return NumberSequence.new(list)
+end
+
+local Self = {}
+Self.__index = Self
+
+function Water.new(kind: string, size: number, parent: Instance): any
+	local own = Water.Kinds[kind]
+	local holder = Instance.new("Part")
+	holder.Name, holder.Anchored, holder.CanCollide, holder.CanTouch, holder.CanQuery, holder.CastShadow = "SeaAnimalWater", true, false, false, false, false
+	holder.Transparency, holder.Size, holder.CFrame = 1, Vector3.one, CFrame.new()
+	local w = setmetatable({ kind = kind, own = own, size = size, holder = holder, streaks = {}, eyes = {}, last = nil :: number?, acted = nil :: number?, fright = nil :: number?, ring = 0, stirred = 0, rate = {} }, Self)
+	local function point(): Attachment
+		local a = Instance.new("Attachment")
+		a.Parent = holder
+		return a
+	end
+	local function puff(at: Attachment, color: Color3, sizes: NumberSequence, clear: NumberSequence, life: { number }, speed: { number }, wide: number, soft: boolean): ParticleEmitter
+		local e = Instance.new("ParticleEmitter")
+		e.Texture = if soft then SOFT else Water.Bubble -- the engine's own picture is a star: that is glitter, not water
+		if soft then
+			e.Rotation, e.RotSpeed = NumberRange.new(0, 360), NumberRange.new(-14, 14)
+		end
+		e.Color, e.Size, e.Transparency = ColorSequence.new(color), sizes, clear
+		e.Lifetime, e.Speed, e.SpreadAngle = NumberRange.new(life[1], life[2]), NumberRange.new(speed[1], speed[2]), Vector2.new(wide, wide)
+		e.LightInfluence, e.LightEmission, e.Rate = 0.9, 0, 0
+		e.Parent = at
+		return e
+	end
+	local D = Theme.Dive
+	w.mouth, w.tail, w.ground, w.tip, w.heart = point(), point(), point(), point(), point()
+	-- air: small, rising, a little to the sides
+	w.air = puff(w.mouth, D.Bubble, key(0, 0.22 * size, 1, 0.75 * size), key(0, 0.25, 0.8, 0.45, 1, 1), { 1.8, 3.2 }, { 1, 2.5 }, 26, false)
+	w.burst = puff(w.tip, D.Bubble, key(0, 0.3 * size, 0.2, 0.75 * size, 1, 0.45 * size), key(0, 0.1, 0.6, 0.4, 1, 1), { 0.7, 1.9 }, { 2, 9 }, 180, false)
+	w.air.Acceleration, w.burst.Acceleration, w.burst.Drag = v(0, 6, 0), v(0, 5, 0), 3
+	-- specks that were hanging still and are dragged along
+	w.wake = puff(w.tail, D.Mote, key(0, 0.1, 0.3, 0.26, 1, 0.1), key(0, 1, 0.15, 0.2, 1, 1), { 0.9, 2.2 }, { 1, 4 }, 180, false)
+	w.wake.Drag, w.wake.VelocityInheritance = 1.4, 0
+	w.silt = puff(w.ground, D.Floor.orchard, key(0, 1.4 * size, 0.3, 4.4 * size, 1, 8 * size), key(0, 1, 0.08, 0.2, 0.45, 0.5, 1, 1), { 2.8, 5.2 }, { 2, 7 }, 62, true)
+	w.silt.EmissionDirection, w.silt.Drag, w.silt.Acceleration = Enum.NormalId.Top, 2.2, v(0, -0.35, 0)
+	w.shock = puff(w.tip, D.Bubble, key(0, 1.2 * size, 1, 11 * size), key(0, 0.35, 0.4, 0.7, 1, 1), { 0.26, 0.34 }, { 0.1, 0.1 }, 0, true) -- the water struck aside
+	if own.ink then
+		w.ink = puff(w.heart, D.Ink, key(0, 2 * size, 0.2, 8 * size, 1, 15 * size), key(0, 0.25, 0.25, 0.08, 0.6, 0.4, 1, 1), { 4.5, 8 }, { 4, 17 }, 180, true)
+		w.ink.Drag, w.ink.LightInfluence = 2.4, 0.6
+	end
+	if own.hole then
+		w.blow = puff(w.mouth, Theme.Sea.foam, key(0, 0.7 * size, 1, 4.4 * size), key(0, 0.45, 0.4, 0.68, 1, 1), { 0.9, 1.7 }, if kind == "whale" then { 15, 25 } else { 4, 7 }, 9, true)
+		w.blow.EmissionDirection, w.blow.Acceleration, w.blow.Drag = Enum.NormalId.Top, v(0, -9, 0), 1.3
+		w.rings = puff(w.heart, Theme.Sea.foam, key(0, 2 * size, 1, 15 * size), key(0, 0.5, 1, 1), { 2.4, 2.4 }, { 0.01, 0.01 }, 0, false)
+		w.rings.Orientation, w.rings.EmissionDirection = Enum.ParticleOrientation.VelocityPerpendicular, Enum.NormalId.Top
+	end
+	for _, chain in own.streak or {} do
+		local a, b, t = point(), point(), Instance.new("Trail")
+		t.Attachment0, t.Attachment1, t.Lifetime, t.MinLength, t.FaceCamera = a, b, LOOK.Streak, 0.2, false
+		t.Color, t.LightInfluence, t.LightEmission = ColorSequence.new(D.Bubble), 0.7, 0.25
+		t.Transparency, t.WidthScale, t.Enabled = key(0, 0.2, 0.35, 0.55, 1, 1), key(0, 1, 1, 0.15), false
+		t.Parent = holder
+		w.streaks[chain] = { a = a, b = b, trail = t }
+	end
+	do -- the thin thread behind the tail
+		local a, b, t = point(), point(), Instance.new("Trail")
+		t.Attachment0, t.Attachment1, t.Lifetime, t.MinLength, t.FaceCamera = a, b, LOOK.Vortex[2], 0.3, true
+		t.Color, t.LightInfluence, t.LightEmission = ColorSequence.new(D.Bubble), 0.8, 0.15
+		t.Transparency, t.WidthScale, t.Enabled = key(0, 0.6, 1, 1), key(0, 0.5, 1, 1.6), false
+		t.Parent = holder
+		w.thread = { a = a, b = b, trail = t }
+	end
+	if own.eye then
+		for i = 1, 2 do
+			local spark = Instance.new("Part")
+			spark.Name, spark.Shape, spark.Material, spark.Color = "Eye", Enum.PartType.Ball, Enum.Material.Neon, D.Eyes
+			spark.Anchored, spark.CanCollide, spark.CanTouch, spark.CanQuery, spark.CastShadow, spark.Transparency = true, false, false, false, false, 1
+			spark.Size = Vector3.one * LOOK.Shine[2] * size
+			spark.Parent = holder
+			w.eyes[i] = spark
+		end
+	end
+	-- the points asked of the body every picture: made once
+	local past = own.eye and { own.mouth, own.eye, v(own.eye.X, own.eye.Y, -own.eye.Z), own.hole or own.mouth } or { own.mouth, own.mouth, own.mouth, own.mouth }
+	w.calm = { fore = past, back = {} }
+	w.fierce = { fore = past, back = {} }
+	for chain, ends in Blows.Kinds[kind].line do
+		if chain ~= "fore" then
+			w.fierce[chain] = ends
+		end
+	end
+	holder.Parent = parent
+	return w
+end
+
+-- an emitter's rate is only written when it changes: every write goes to the engine
+local function flow(w: any, name: string, rate: number)
+	rate = math.round(rate)
+	if w.rate[name] ~= rate then
+		w.rate[name] = rate
+		w[name].Rate = rate
+	end
+end
+
+local function throw(e: ParticleEmitter, n: number, share: number)
+	local many = math.floor(n * share + 0.5)
+	if many > 0 then
+		e:Emit(many)
+	end
+end
+
+function Self.step(w: any, life: any, where: CFrame, turns: { { number } }, now: number, act: number?, seed: number, open: boolean?, ground: number?, tone: Color3?, lit: boolean, eye: Vector3)
+	local own, size, hit = w.own, w.size, Blows.Kinds[w.kind]
+	local striking = act ~= nil and act > hit.from - 0.06 and act < hit.to + 0.05
+	w.odd = not w.odd
+	if w.odd and not striking and not w.acted and (eye - where.Position).Magnitude > LOOK.Half * size then
+		return -- further off and only swimming: every second picture is enough
+	end
+	local level = Quality.GetLevel()
+	local share = LOOK.Share[level]
+	local since = math.min(now - (w.last or now), 0.2)
+	w.last = now
+	local lines = SeaAnimal.points(w.kind, turns, if striking then w.fierce else w.calm)
+	local function world(p: Vector3): Vector3
+		return where * (p * size)
+	end
+	local fore, back = lines.fore, lines.back
+	local n = #fore
+	local mouth, tail = world(fore[n - 3]), world(back[#back - (if striking and hit.line.back then #hit.line.back else 0)])
+	local up = Will.Kinds[w.kind].high * size
+	local heart = where.Position
+	w.tail.WorldPosition, w.heart.WorldPosition = tail, heart
+
+	-- behind a push
+	local push = math.max(life.drive, if act then 0.9 * math.clamp(1 - math.abs(act - hit.from) / 0.8, 0, 1) else 0)
+	flow(w, "wake", if level > 0 then LOOK.Wake * share * size * math.clamp((push - LOOK.WakeFrom) / (1 - LOOK.WakeFrom), 0, 1) else 0)
+
+	local thread, drawn = w.thread, level > 0 and push > LOOK.Vortex[1]
+	thread.a.WorldPosition, thread.b.WorldPosition = tail + v(0, 0.22 * size, 0), tail - v(0, 0.22 * size, 0)
+	if thread.trail.Enabled ~= drawn then
+		thread.trail.Enabled = drawn
+	end
+
+	-- the ground under it: stirred by whoever pushes close over it
+	local stir = 0
+	if ground then
+		local low = math.min(tail.Y, heart.Y - up * 0.6)
+		local close = 1 - math.clamp((low - ground) / (LOOK.SiltUp * size), 0, 1)
+		stir = close ^ 0.6 * own.silt
+		w.ground.WorldPosition = v((tail.X + heart.X) / 2, ground + 0.4, (tail.Z + heart.Z) / 2)
+		if tone and w.tone ~= tone then
+			w.tone = tone
+			w.silt.Color = ColorSequence.new(tone:Lerp(Theme.Dive.Bubble, LOOK.Pale))
+		end
+	end
+	flow(w, "silt", LOOK.Silt * share * stir * math.clamp(push * 1.4 - 0.3, 0, 1))
+
+	-- its blow: what the limb tears loose, and the line it draws
+	local began = striking and not w.acted
+	w.acted = striking
+	for chain, s in w.streaks do
+		local line = lines[chain]
+		if striking and line then
+			local many = #line
+			local tip, root = world(line[many]), world(line[math.max(1, many - 2)])
+			local off = root - tip -- a narrow streak off the very end, never a sail as wide as the limb
+			s.a.WorldPosition, s.b.WorldPosition = tip, tip + off * math.min(1, LOOK.Edge * size / math.max(off.Magnitude, 0.01))
+		end
+		if s.trail.Enabled ~= striking then
+			if striking then
+				s.trail:Clear() -- nothing is left of the last blow
+			end
+			s.trail.Enabled = striking
+		end
+	end
+	if striking and not w.shocked and (act :: number) > hit.from * 0.35 + hit.to * 0.65 then
+		w.shocked = true
+		w.shock:Emit(1)
+	elseif not striking then
+		w.shocked = false
+	end
+	if striking then
+		local _, chain = next(hit.line) -- any point that strikes: the jaws, or the end of a limb
+		for name in hit.line do
+			if name ~= "fore" and lines[name] then
+				chain = lines[name]
+				break
+			end
+		end
+		w.tip.WorldPosition = if hit.line.fore or type(chain) ~= "table" or not chain[1] then mouth else world(chain[#chain])
+		w.torn = (w.torn or 0) + own.burst * share * since / (hit.to - hit.from)
+		local whole = math.floor(w.torn)
+		if whole > 0 then
+			w.torn -= whole
+			w.burst:Emit(whole)
+		end
+	end
+	if began and stir > 0 then
+		throw(w.silt, 16 * stir, share)
+	end
+
+	-- startled: a start throws up the ground; the kraken leaves a cloud where it was
+	if w.fright and life.fright ~= w.fright then
+		throw(w.silt, 16 * stir, share)
+		if w.ink then
+			throw(w.ink, own.ink, math.max(share, 0.6))
+		end
+	end
+	w.fright = life.fright
+
+	-- breath
+	local risen = if open then Living.air(w.kind, seed, now) else 0
+	local hole = world(fore[n])
+	if own.air then
+		local u = (now + seed * 3.1) % LOOK.Breath[1]
+		flow(w, "air", if risen < 0.5 and u < LOOK.Breath[2] * (1 + push) then own.air * share else 0)
+	end
+	w.mouth.WorldPosition = if risen > 0.9 then hole else mouth
+	if own.hole then
+		local top = Sea.height(heart.X, heart.Z, now)
+		if risen >= 1 and (w.risen or 1) < 1 then
+			w.spout = now + 0.75
+		end
+		flow(w, "blow", if w.spout and now < w.spout then 34 * math.max(share, 0.6) else 0)
+		if heart.Y + up > top and now > w.ring then
+			w.ring = now + LOOK.Rings
+			w.heart.WorldPosition = v(heart.X, top + 0.15, heart.Z)
+			w.rings:Emit(1)
+		end
+	end
+	w.risen = risen
+
+	-- its eyes give the light of your own lamp back, when they look your way
+	for i, spark in w.eyes do
+		local at = world(fore[n - 3 + i])
+		local to = eye - at
+		local far = to.Magnitude
+		local out = where:VectorToWorldSpace(v(0.55, 0.1, if i == 1 then 0.83 else -0.83))
+		local bright = if lit and far < LOOK.Shine[1] then math.clamp(out:Dot(to / math.max(far, 0.1)) * 1.6, 0, 1) * (1 - far / LOOK.Shine[1]) ^ 0.5 else 0
+		local clear = 1 - math.floor(bright * 8 + 0.5) / 8 * 0.85
+		if spark.Transparency ~= clear then
+			spark.Transparency = clear
+		end
+		if clear < 1 then
+			spark.CFrame = CFrame.new(at + out * 0.1 * size)
+		end
+	end
+end
+
+function Self.destroy(w: any)
+	w.holder:Destroy()
+end
+
+return Water
+]=] })
 table.insert(NEW, { path = 'ReplicatedStorage.Diving.DivePlace', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: brings a place under the sea to life while a diver is near: its meshes, lamps, falling sand, fish, animals and the storm's flash; and says what its water looks like.
--- Dependencies: DivePlaces, SeaAnimal, SeaAnimalLiving, SeaAnimalBlows (when each strikes), QualityService; ReplicatedStorage.DivePlaces (Models Place_A .. Place_Q, put there by the arranger). Client only.
--- Public: start(parent), step(dt, now, eye, under), water(x, z) -> water?, share (0..1), standing(id) -> model?, all() -> what stands, script(id, act) (the film: act = seconds into the picture, nil ends it), guest(kind, at) (one animal for the F2 menu), count() -> parts.
+-- Dependencies: DivePlaces, SeaAnimal, SeaAnimalLiving, SeaAnimalBlows (when each strikes), SeaAnimalWater (what the water does round them), Sea, ElysiumTheme.Dive.Floor, QualityService; ReplicatedStorage.DivePlaces (Models Place_A .. Place_Q, put there by the arranger). Client only.
+-- Public: start(parent), step(dt, now, eye, under), water(x, z) -> water?, share (0..1), standing(id) -> model?, all() -> what stands, bodies() -> { { at, wide } } (the animals in sight: they stand in the light), script(id, act) (the film: act = seconds into the picture, nil ends it), guest(kind, at) (one animal for the F2 menu), count() -> parts.
 
 local AssetService = game:GetService("AssetService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -3021,6 +3330,10 @@ local SeaAnimal = require(here:WaitForChild("SeaAnimal")) :: any
 local Moves = require(here:WaitForChild("SeaAnimalMoves")) :: any
 local Living = require(here:WaitForChild("SeaAnimalLiving")) :: any
 local Blows = require(here:WaitForChild("SeaAnimalBlows")) :: any
+local Wet = require(here:WaitForChild("SeaAnimalWater")) :: any
+local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
+local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
+local Players = game:GetService("Players")
 local Quality = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
 
 local Place = {}
@@ -3039,7 +3352,7 @@ local GLOW = "rbxasset://textures/particles/smoke_main.dds"
 
 type Fish = { part: BasePart, seed: number }
 type Live = {
-	place: any, model: Model, spot: { x: number, floor: number, z: number }, wet: Folder, roofs: { BasePart }, under: boolean, animals: { any }, seeds: { number }, shoals: { { data: any, fish: { Fish } } }, bolts: { BasePart }, flash: PointLight?, nextFlash: number, due: number,
+	place: any, model: Model, spot: { x: number, floor: number, z: number }, wet: Folder, roofs: { BasePart }, under: boolean, animals: { any }, seeds: { number }, shoals: { { data: any, fish: { Fish } } }, tone: Color3, bolts: { BasePart }, flash: PointLight?, nextFlash: number, due: number,
 }
 local live: { [string]: Live } = {}
 local folder: Instance
@@ -3048,7 +3361,7 @@ local scripted: { id: string, at: number }?
 local parts, frames = {} :: { BasePart }, {} :: { CFrame }
 local slow = 0
 local called = "" -- the menu's last call: kind and number
-local guests: { { body: any, at: CFrame, from: number, gone: number } } = {}
+local guests: { any } = {}
 
 local function hash(a: number, b: number): number
 	local v = math.sin(a * 127.1 + b * 311.7) * 43758.5453
@@ -3218,7 +3531,7 @@ local function bring(place: any)
 	local wet = Instance.new("Folder")
 	wet.Name = "Wet"
 	holder.Parent = wet
-	local l: Live = { place = place, model = model, spot = { x = place.x, floor = place.y, z = place.z }, wet = wet, roofs = {}, under = false, animals = {}, seeds = {}, shoals = {}, bolts = {}, flash = nil, nextFlash = 0, due = 0 }
+	local l: Live = { place = place, model = model, spot = { x = place.x, floor = place.y, z = place.z }, wet = wet, roofs = {}, under = false, animals = {}, seeds = {}, shoals = {}, tone = (Theme.Dive.Floor[Sea.region(place.x, place.z)] or Theme.Dive.Floor.orchard):Lerp(place.water.tones[1], 0.4), bolts = {}, flash = nil, nextFlash = 0, due = 0 }
 	for _, p in model:GetChildren() do
 		if p:GetAttribute("Flash") then
 			table.insert(l.bolts, p :: BasePart)
@@ -3252,10 +3565,12 @@ local function bring(place: any)
 	task.spawn(shoals, l, level)
 end
 
+local dry: (any) -> ()
 local function send(id: string)
 	local l = live[id]
 	live[id] = nil
 	for _, a in l.animals do
+		dry(a)
 		a.body:destroy()
 	end
 	l.wet:Destroy()
@@ -3301,6 +3616,53 @@ local function straight(l: Live, a: any): any
 	return a.film
 end
 
+-- The water round the animals that are near: made when one comes near, taken away when it has gone.
+local bodies: { { at: Vector3, wide: number } } = {}
+local wetted = 0
+local probe = RaycastParams.new()
+probe.FilterType = Enum.RaycastFilterType.Include
+local function water(a: any, model: Instance, floor: number?, tone: Color3?, seed: number, open: boolean?, now: number, act: number?, eye: Vector3, where: CFrame, turns: { { number } })
+	local size = a.data and a.data.size or 1
+	local far = (where.Position - eye).Magnitude
+	if far < 160 then
+		table.insert(bodies, { at = where.Position, wide = Moves[a.body.kind].long * 0.3 * size })
+	end
+	if not a.water then
+		if far > Wet.Near or wetted >= Wet.Most[Quality.GetLevel()] then
+			return
+		end
+		a.water = Wet.new(a.body.kind, size, folder)
+		wetted += 1
+	elseif far > Wet.Gone then
+		a.water:destroy()
+		a.water = nil
+		wetted -= 1
+		return
+	end
+	if floor and now > (a.probed or 0) then
+		a.probed = now + 0.3
+		probe.FilterDescendantsInstances = { model }
+		local p = where.Position
+		local found = workspace:Raycast(p, Vector3.new(0, -24, 0), probe)
+		a.ground = if found then found.Position.Y else floor
+	end
+	local char = Players.LocalPlayer.Character
+	local lamp = char and char:GetAttribute("DiveLamp")
+	a.water:step(a.life, where, turns, now, act, seed, open, a.ground, tone, type(lamp) == "number" and lamp > now, eye)
+end
+
+function dry(a: any)
+	if a.water then
+		a.water:destroy()
+		a.water = nil
+		wetted -= 1
+	end
+end
+
+function Place.bodies(): { { at: Vector3, wide: number } }
+	return bodies
+end
+
 local function animals(l: Live, now: number, eye: Vector3, under: boolean)
 	local film = if scripted and scripted.id == l.place.id then scripted.at else nil
 	local every = 0
@@ -3328,7 +3690,14 @@ local function animals(l: Live, now: number, eye: Vector3, under: boolean)
 			act = Blows.act(a.index, seed, now, data.kind)
 			life.due = math.max(0, -(act :: number))
 		end
-		a.body:show(life:step(road, t, every, if under and not film then eye else nil, if act and act > 0 and act < SeaAnimal.seconds(data.kind) then act else nil, SeaAnimal))
+		act = if act and act > 0 and act < SeaAnimal.seconds(data.kind) then act else nil
+		local where, turns = life:step(road, t, every, if under and not film then eye else nil, act, SeaAnimal)
+		a.body:show(where, turns)
+		if under or l.place.open then
+			water(a, l.model, l.place.y, l.tone, seed, l.place.open and not film, now, act, eye, where, turns)
+		else
+			dry(a)
+		end
 	end
 end
 
@@ -3342,7 +3711,9 @@ end
 
 function Place.guest(kind: string, at: Vector3)
 	while #guests >= SHOW.Guests do
-		table.remove(guests, 1).body:destroy()
+		local old = table.remove(guests, 1) :: any
+		dry(old)
+		old.body:destroy()
 	end
 	local body = SeaAnimal.new(kind, folder, 1)
 	if body then
@@ -3360,12 +3731,16 @@ local function stepGuests(now: number, eye: Vector3?)
 	for i = #guests, 1, -1 do
 		local g = guests[i]
 		if now > g.gone then
+			dry(g)
 			g.body:destroy()
 			table.remove(guests, i)
 		else
 			local t = now - g.from
 			local act = t % SHOW.Show - SHOW.Show / 2
-			g.body:show(g.life:step(g.road, t, 0, eye, if act > 0 and act < SeaAnimal.seconds(g.body.kind) then act else nil, SeaAnimal))
+			local blow = if act > 0 and act < SeaAnimal.seconds(g.body.kind) then act else nil
+			local where, turns = g.life:step(g.road, t, 0, eye, blow, SeaAnimal)
+			g.body:show(where, turns)
+			water(g, folder, nil, nil, #g.body.kind, false, now, blow, eye or where.Position, where, turns)
 		end
 	end
 end
@@ -3406,6 +3781,7 @@ function Place.step(dt: number, now: number, eye: Vector3, under: boolean)
 	end
 	table.clear(parts)
 	table.clear(frames)
+	table.clear(bodies)
 	stepGuests(now, if under then eye else nil)
 	for _, l in live do
 		if l.under ~= under then
@@ -4143,6 +4519,7 @@ local LOOK, BANDS = Config.Look, Config.Bands
 local Look = {}
 local WALL = { Sides = 8, Radius = 400, High = 1100, Over = 6, Thick = 20 } -- its top stands this far over the water, whatever the depth; nobody sees further than 230 studs, and the closer it stands the more land it hides
 local SHAFT = { Length = 90, Width = 20, Spread = 60, Again = 9, Layers = 4, Strong = 0.2 } -- a shaft is several strips, one inside the other: so its edges fade without a picture
+local PATCH = { Up = 30, Lean = Vector3.new(16, -90, 9).Unit, Angle = 26, Range = 60, Strong = 2.6, Deep = 75, Cut = 0.75, Drift = 1.6 } -- where a shaft comes down it lies as a soft patch of sun on sand, backs and divers: its lamp hangs Up studs over the eye; gone at Deep studs; a large body takes up to Cut of the shaft it swims into; studs a second the shafts wander
 local ROOF = { Up = 9, Wide = 2040, Pale = 0.3 } -- a plate over the waves: studs above the water, its width, and how much paler than the fog it is. Without it the sky stands in every clear spot of the surface
 
 local VEIL = { Bright = 0.26, Dark = 0.34, Full = 1, Level = 2.2, Turn = 0.5 } -- a place's water in the picture: how strongly its brightest tone lies over the top and its darkest over the bottom; share of its far distance at which nothing is seen; which of its four tones stands straight ahead, and how far (radians) the look turns to the next
@@ -4162,7 +4539,7 @@ local nest: Part? -- an unseen part at the eye that carries motes and shafts
 local veil: { gui: ScreenGui, line: UIGradient }?
 local ownWater: any, ownShare = nil, 0 -- the place whose water this is
 local painted: any, paintedShare = nil, -1 -- what the veil and the motes were last set to
-local shafts: { { strips: { Beam }, a: Attachment, b: Attachment, x: number, z: number, at: number } } = {}
+local shafts: { { sun: SpotLight?, lamp: Attachment?, cut: number, strips: { Beam }, a: Attachment, b: Attachment, x: number, z: number, at: number } } = {}
 
 -- Walls around the eye and a plate below: beyond the fog the sky must not show. Plain blocks, not one round mesh:
 -- the engine leaves out what stands behind a block, and that is the whole land with all its forests.
@@ -4248,16 +4625,41 @@ local function number(depth: number, key: string): number
 	return a[key] + (b[key] - a[key]) * share
 end
 
-local function stepShafts(eye: Vector3, now: number, day: number, tone: Color3)
+-- how much of the shaft's light a body near the eye takes away
+local function cutBy(top: Vector3): number
+	local most = 0
+	for _, b in Place.bodies() do
+		local to = b.at - top
+		local along = to:Dot(PATCH.Lean)
+		if along > 0 then
+			most = math.max(most, math.clamp(1.6 - (to - PATCH.Lean * along).Magnitude / b.wide, 0, 1) * math.min(b.wide / 9, 1))
+		end
+	end
+	return most * PATCH.Cut
+end
+
+local function stepShafts(eye: Vector3, now: number, day: number, tone: Color3, dt: number)
 	for i, s in shafts do
 		if now > s.at or (Vector3.new(s.x, eye.Y, s.z) - eye).Magnitude > SHAFT.Spread * 1.6 then
 			local a, r = math.random() * math.pi * 2, 14 + math.random() * SHAFT.Spread
 			s.x, s.z, s.at = eye.X + math.cos(a) * r, eye.Z + math.sin(a) * r, now + SHAFT.Again * (0.6 + math.random() * 0.8)
 		end
+		s.x += PATCH.Drift * dt * math.sin(i * 2.4)
+		s.z += PATCH.Drift * dt * math.cos(i * 2.4)
 		local top = Sea.height(s.x, s.z, now)
 		s.a.WorldPosition = Vector3.new(s.x, top, s.z)
 		s.b.WorldPosition = Vector3.new(s.x + 16, top - SHAFT.Length, s.z + 9)
 		local life = math.clamp((s.at - now) / 2, 0, 1) * (0.6 + 0.4 * math.sin(now * 1.3 + i * 2))
+		s.cut += (cutBy(Vector3.new(s.x, top, s.z)) - s.cut) * math.min(1, dt * 4)
+		life *= 1 - s.cut
+		if s.sun and s.lamp then
+			local deep = top - eye.Y
+			local high = math.min(top, eye.Y + PATCH.Up)
+			local at = Vector3.new(s.x, top, s.z) + PATCH.Lean * ((top - high) / -PATCH.Lean.Y)
+			s.lamp.WorldCFrame = CFrame.lookAt(at, at + PATCH.Lean)
+			s.sun.Brightness = PATCH.Strong * life * day * math.clamp(1 - deep / PATCH.Deep, 0, 1)
+			s.sun.Color = tone
+		end
 		local own = ColorSequence.new(tone)
 		local fade = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1 - SHAFT.Strong / SHAFT.Layers * life * day), NumberSequenceKeypoint.new(1, 1) })
 		for _, strip in s.strips do
@@ -4391,7 +4793,7 @@ function Look.step(dt: number, under: boolean, depth: number, now: number, inner
 			day += ((if ownWater.shaft then ownWater.light * sun else 0) - day) * ownShare
 			beam = beam:Lerp(ownWater.shaft or beam, ownShare)
 		end
-		stepShafts(eye, now, day, beam)
+		stepShafts(eye, now, day, beam, dt)
 	end
 end
 
@@ -4399,6 +4801,9 @@ local function build(level: number)
 	for _, s in shafts do
 		for _, strip in s.strips do
 			strip:Destroy()
+		end
+		if s.lamp then
+			s.lamp:Destroy()
 		end
 		s.a:Destroy()
 		s.b:Destroy()
@@ -4418,7 +4823,13 @@ local function build(level: number)
 			beam.Parent = nest
 			strips[n] = beam
 		end
-		shafts[i] = { strips = strips, a = a, b = b, x = 0, z = 0, at = 0 }
+		local lamp, spot = nil, nil
+		if i <= LOOK.Patches[level] then
+			lamp, spot = Instance.new("Attachment"), Instance.new("SpotLight")
+			spot.Angle, spot.Range, spot.Brightness, spot.Shadows, spot.Face = PATCH.Angle, PATCH.Range, 0, false, Enum.NormalId.Front
+			lamp.Parent, spot.Parent = nest, lamp
+		end
+		shafts[i] = { sun = spot, lamp = lamp, cut = 0, strips = strips, a = a, b = b, x = 0, z = 0, at = 0 }
 	end
 	if motes then
 		motes.Rate = LOOK.Motes[level]
@@ -8598,7 +9009,7 @@ function Service.start()
 			end
 		end
 	end
-	RunService.Heartbeat:Connect(function(dt)
+	RunService.Heartbeat:Connect(function(dt) -- smooth: ok runs as long as the server
 		owed += dt
 		if owed < NET.Step then
 			return
@@ -8648,7 +9059,7 @@ UI.Dive = {
 	},
 	Region = { reefs = hex("#5FB0AE"), storm = hex("#51707A"), north = hex("#5C8F8E"), south = hex("#46598A"), cradle = hex("#6F9196") }, -- pulls the fog a little towards the sea it is in
 	Breath = hex("#BFE9F0"), Low = hex("#C98F86"), Cold = hex("#8FB4C6"),
-	Lamp = hex("#FFB45E"), Iron = hex("#2C2926"), LampCast = hex("#FF8F45"), Eyes = hex("#9CC6D8"), Glass = hex("#5A1512"), Bladder = hex("#A38B6A"), Bubble = hex("#D8F0F0"), Mote = hex("#A9C6BB"),
+	Lamp = hex("#FFB45E"), Iron = hex("#2C2926"), LampCast = hex("#FF8F45"), Eyes = hex("#9CC6D8"), Glass = hex("#5A1512"), Bladder = hex("#A38B6A"), Bubble = hex("#D8F0F0"), Mote = hex("#A9C6BB"), Ink = hex("#10141B"),
 	Life = { Glow = { hex("#63F0DD"), hex("#A98CFF"), hex("#FF86A8") }, Fish = hex("#B9CDCA"), Deep = hex("#12303F") }, -- cold or the reef's own colours, never gold
 	Weed = { hex("#4A5638"), hex("#5B5A34"), hex("#3B4A3C") },
 	Floor = { orchard = hex("#7C7660"), storm = hex("#4D5558"), north = hex("#7E8C8C"), reefs = hex("#B0A98E"), south = hex("#54566A"), cradle = hex("#75766A"), bay = hex("#77786A") },
@@ -8897,7 +9308,11 @@ char:GetAttribute("Parkour") opts.lean = char:GetAttribute("TraverseLean")
 char:GetAttribute("Parkour") opts.lean = char:GetAttribute("TraverseLean")
 			opts.swim = DIVE and DIVE.pose(char, root, dt) or nil -- [ElysiumDiving]
 ]=] } } })
-local WAS = { { 'StarterPlayer.StarterPlayerScripts.AdminClient', [=[
+local WAS = { { 'ReplicatedStorage.ElysiumTheme', [=[
+Mote = hex("#A9C6BB"),
+]=], [=[
+Mote = hex("#A9C6BB"), Ink = hex("#10141B"),
+]=] }, { 'StarterPlayer.StarterPlayerScripts.AdminClient', [=[
 		row(dl, "Glowing fish and jellyfish", nil, "A SCHOOL AND THREE JELLYFISH AHEAD OF YOU", { { text = "Spawn", onClick = function() call("Dive", "life") end } }, 6)
 		local beasts = {}
 		for kind in pairs(dives.Config.Beasts.Kinds) do table.insert(beasts, { text = kind:sub(1, 1):upper() .. kind:sub(2), width = 70, onClick = function() call("Dive", "beast", kind) end }) end

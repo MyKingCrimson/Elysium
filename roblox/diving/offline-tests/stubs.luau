@@ -134,7 +134,9 @@ function m.GetPivot(t) return t.PrimaryPart.CFrame end
 function m.Invoke(t, ...) return rawget(t, "d").OnInvoke(...) end
 function m.FireClient(t, player, ...) SENT = { player, ... } rawget(t, "d").OnClientEvent:Fire(...) end
 function m.FireServer(t, ...) rawget(t, "d").OnServerEvent:Fire(ME, ...) end
-function m.Emit() end
+EMITTED = 0
+function m.Emit(_, n) assert(n == math.floor(n) and n > 0, "emits whole specks") EMITTED += n end
+function m.Clear() end
 function m.SetStateEnabled() end
 function m.ChangeState(t, s) rawget(t, "d").state = s end
 function m.GetState(t) return rawget(t, "d").state end

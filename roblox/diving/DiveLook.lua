@@ -20,6 +20,7 @@ local LOOK, BANDS = Config.Look, Config.Bands
 local Look = {}
 local WALL = { Sides = 8, Radius = 400, High = 1100, Over = 6, Thick = 20 } -- its top stands this far over the water, whatever the depth; nobody sees further than 230 studs, and the closer it stands the more land it hides
 local SHAFT = { Length = 90, Width = 20, Spread = 60, Again = 9, Layers = 4, Strong = 0.2 } -- a shaft is several strips, one inside the other: so its edges fade without a picture
+local PATCH = { Up = 30, Lean = Vector3.new(16, -90, 9).Unit, Angle = 26, Range = 60, Strong = 2.6, Deep = 75, Cut = 0.75, Drift = 1.6 } -- where a shaft comes down it lies as a soft patch of sun on sand, backs and divers: its lamp hangs Up studs over the eye; gone at Deep studs; a large body takes up to Cut of the shaft it swims into; studs a second the shafts wander
 local ROOF = { Up = 9, Wide = 2040, Pale = 0.3 } -- a plate over the waves: studs above the water, its width, and how much paler than the fog it is. Without it the sky stands in every clear spot of the surface
 
 local VEIL = { Bright = 0.26, Dark = 0.34, Full = 1, Level = 2.2, Turn = 0.5 } -- a place's water in the picture: how strongly its brightest tone lies over the top and its darkest over the bottom; share of its far distance at which nothing is seen; which of its four tones stands straight ahead, and how far (radians) the look turns to the next
@@ -39,7 +40,7 @@ local nest: Part? -- an unseen part at the eye that carries motes and shafts
 local veil: { gui: ScreenGui, line: UIGradient }?
 local ownWater: any, ownShare = nil, 0 -- the place whose water this is
 local painted: any, paintedShare = nil, -1 -- what the veil and the motes were last set to
-local shafts: { { strips: { Beam }, a: Attachment, b: Attachment, x: number, z: number, at: number } } = {}
+local shafts: { { sun: SpotLight?, lamp: Attachment?, cut: number, strips: { Beam }, a: Attachment, b: Attachment, x: number, z: number, at: number } } = {}
 
 -- Walls around the eye and a plate below: beyond the fog the sky must not show. Plain blocks, not one round mesh:
 -- the engine leaves out what stands behind a block, and that is the whole land with all its forests.
@@ -125,16 +126,41 @@ local function number(depth: number, key: string): number
 	return a[key] + (b[key] - a[key]) * share
 end
 
-local function stepShafts(eye: Vector3, now: number, day: number, tone: Color3)
+-- how much of the shaft's light a body near the eye takes away
+local function cutBy(top: Vector3): number
+	local most = 0
+	for _, b in Place.bodies() do
+		local to = b.at - top
+		local along = to:Dot(PATCH.Lean)
+		if along > 0 then
+			most = math.max(most, math.clamp(1.6 - (to - PATCH.Lean * along).Magnitude / b.wide, 0, 1) * math.min(b.wide / 9, 1))
+		end
+	end
+	return most * PATCH.Cut
+end
+
+local function stepShafts(eye: Vector3, now: number, day: number, tone: Color3, dt: number)
 	for i, s in shafts do
 		if now > s.at or (Vector3.new(s.x, eye.Y, s.z) - eye).Magnitude > SHAFT.Spread * 1.6 then
 			local a, r = math.random() * math.pi * 2, 14 + math.random() * SHAFT.Spread
 			s.x, s.z, s.at = eye.X + math.cos(a) * r, eye.Z + math.sin(a) * r, now + SHAFT.Again * (0.6 + math.random() * 0.8)
 		end
+		s.x += PATCH.Drift * dt * math.sin(i * 2.4)
+		s.z += PATCH.Drift * dt * math.cos(i * 2.4)
 		local top = Sea.height(s.x, s.z, now)
 		s.a.WorldPosition = Vector3.new(s.x, top, s.z)
 		s.b.WorldPosition = Vector3.new(s.x + 16, top - SHAFT.Length, s.z + 9)
 		local life = math.clamp((s.at - now) / 2, 0, 1) * (0.6 + 0.4 * math.sin(now * 1.3 + i * 2))
+		s.cut += (cutBy(Vector3.new(s.x, top, s.z)) - s.cut) * math.min(1, dt * 4)
+		life *= 1 - s.cut
+		if s.sun and s.lamp then
+			local deep = top - eye.Y
+			local high = math.min(top, eye.Y + PATCH.Up)
+			local at = Vector3.new(s.x, top, s.z) + PATCH.Lean * ((top - high) / -PATCH.Lean.Y)
+			s.lamp.WorldCFrame = CFrame.lookAt(at, at + PATCH.Lean)
+			s.sun.Brightness = PATCH.Strong * life * day * math.clamp(1 - deep / PATCH.Deep, 0, 1)
+			s.sun.Color = tone
+		end
 		local own = ColorSequence.new(tone)
 		local fade = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1 - SHAFT.Strong / SHAFT.Layers * life * day), NumberSequenceKeypoint.new(1, 1) })
 		for _, strip in s.strips do
@@ -268,7 +294,7 @@ function Look.step(dt: number, under: boolean, depth: number, now: number, inner
 			day += ((if ownWater.shaft then ownWater.light * sun else 0) - day) * ownShare
 			beam = beam:Lerp(ownWater.shaft or beam, ownShare)
 		end
-		stepShafts(eye, now, day, beam)
+		stepShafts(eye, now, day, beam, dt)
 	end
 end
 
@@ -276,6 +302,9 @@ local function build(level: number)
 	for _, s in shafts do
 		for _, strip in s.strips do
 			strip:Destroy()
+		end
+		if s.lamp then
+			s.lamp:Destroy()
 		end
 		s.a:Destroy()
 		s.b:Destroy()
@@ -295,7 +324,13 @@ local function build(level: number)
 			beam.Parent = nest
 			strips[n] = beam
 		end
-		shafts[i] = { strips = strips, a = a, b = b, x = 0, z = 0, at = 0 }
+		local lamp, spot = nil, nil
+		if i <= LOOK.Patches[level] then
+			lamp, spot = Instance.new("Attachment"), Instance.new("SpotLight")
+			spot.Angle, spot.Range, spot.Brightness, spot.Shadows, spot.Face = PATCH.Angle, PATCH.Range, 0, false, Enum.NormalId.Front
+			lamp.Parent, spot.Parent = nest, lamp
+		end
+		shafts[i] = { sun = spot, lamp = lamp, cut = 0, strips = strips, a = a, b = b, x = 0, z = 0, at = 0 }
 	end
 	if motes then
 		motes.Rate = LOOK.Motes[level]
