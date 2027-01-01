@@ -69,6 +69,15 @@ do
 		local r, t = self, self.t
 		local src, roll, yaw, cdrop, full = self:stancePose(), 0, 0, 0, false
 		cdrop = self.set and self.set.Sink and self.set.Sink[self.stance] or 0
+		-- crouch (self.low = "free" | "armed" | "guard"): laid over the stance, the hips drop, Locomotion walks the legs
+		self.lowW = (self.lowW or 0) + ((self.low and 1 or 0) - (self.lowW or 0)) * (1 - math.exp(-12 * dt))
+		if self.lowW > 0.01 and not self.clip and MODS.LowStances then
+			local copy = {}
+			for k, v in pairs(src) do copy[k] = { v[1], v[2], v[3] } end
+			self.lowHow = self.low or self.lowHow
+			cdrop += require({ __mod = "LowStances" }).crouch(copy, self.lowW, self.lowHow, cdrop, self.wdef and (self.wdef.Carry == "shield" and (self.wdef.Reach or 0) > 4 and "shieldspear" or self.wdef.Carry))
+			src = copy
+		end
 		local attacking = false
 		if self.clip then
 			local f = (t - self.t0) * FPS * self.rate
@@ -109,7 +118,7 @@ do
 		local w = self.wdef
 		local relaxed = self.stance == "Idle"
 		local carryClass = w and w.Carry ~= "none" and w.Carry or nil
-		local wantCarry = carryClass and not self.clip and (relaxed or self.sprinting)
+		local wantCarry = carryClass and not self.clip and (relaxed or self.sprinting) and not self.low
 		local o = self.opts
 		if self.floor then o.ground = o.ground or function(x, z, y) local h, n = self.floor(x, z) return h + 3 - y, n end end
 		o.armed = (not w and "none") or ((not relaxed) and (w.LeftHand or w.OffHand or (self.set and self.set.Guard and self.set.Guard.LS)) and "two") or ((w.Class == "fists") and "none") or "one"

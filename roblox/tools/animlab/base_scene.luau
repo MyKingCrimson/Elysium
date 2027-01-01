@@ -12,6 +12,13 @@ local frames = {}
 local function run(n, vel, keep) for _ = 1, n do b:step(DT, vel) if keep then table.insert(frames, b:record()) end end end
 if what == "strafe" then
 	b.stance = "Guard" run(80, Vector3.new(-8, 0, 0)) run(tonumber(ARGS[3] or "40"), Vector3.new(-8, 0, 0), true)
+elseif what:sub(1, 6) == "crouch" then
+	-- crouch, crouchwalk, crouchleft, crouchback, crouchguard
+	local how = weapon == "none" and "free" or "armed"
+	if what == "crouchguard" then b.stance, how = "Guard", "guard" else b.stance = "Idle" end
+	b.low = how
+	local v = what == "crouchwalk" and Vector3.new(0, 0, -8) or what == "crouchleft" and Vector3.new(-8, 0, 0) or what == "crouchback" and Vector3.new(0, 0, 8) or Vector3.zero
+	run(90, v) run(tonumber(ARGS[3] or "40"), v, true)
 elseif what == "run" or what == "sprint" then
 	b.stance, b.sprinting = "Idle", what == "sprint"
 	local v = Vector3.new(0, 0, what == "sprint" and -25 or -16) run(90, v) run(tonumber(ARGS[3] or "40"), v, true)
