@@ -8,7 +8,7 @@ a = argparse.ArgumentParser(); a.add_argument('school'); a.add_argument('out'); 
 a.add_argument('--night', action='store_true'); a.add_argument('--t', default=''); a.add_argument('--movie', action='store_true'); a.add_argument('--from', dest='t0', type=float, default=0); a.add_argument('--to', dest='t1', type=float, default=99); a.add_argument('--step', type=int, default=1)
 a.add_argument('--cam', default='', help='a second look: side or close'); a.add_argument('--reduced', action='store_true'); a.add_argument('--stats', action='store_true'); a.add_argument('--reach', action='store_true', help='how far behind and beside the struck one each hit is seen, in studs, to size its hitbox'); a.add_argument('--kind', default='', help='which kind of the nature strike (StrikeComboData.natureHeavy.Kinds)')
 a.add_argument('--take', default='', help='a rough idea of the last hit instead of the strike: breach, wall, breaker (sea_takes.js)')
-a.add_argument('--wish', default='', help="which of Amaria's wishes (StrikeComboData.corruptionHeavy.Wishes)"); a.add_argument('--orbit', default='', help='degrees walked round the struck one before each later hit, as in a fight: 70,60'); a.add_argument('--mine', default='', help='foe = this is the struck one\'s own screen (with --cam foe)'); a.add_argument('--houses', action='store_true', help='stand-in houses round the fight')
+a.add_argument('--wish', default='', help="which of Amaria's wishes (StrikeComboData.corruptionHeavy.Wishes)"); a.add_argument('--orbit', default='', help='degrees walked round the struck one before each later hit, as in a fight: 70,60'); a.add_argument('--mine', default='', help='foe = this is the struck one\'s own screen (with --cam foe)'); a.add_argument('--houses', action='store_true', help='the place round the fight as pieces that can be copied (to be held)')
 o = a.parse_args(); LUAU = os.environ.get('LUAU', '/tmp/luau/luau'); shared = os.environ.get('SCENE', '/tmp/fx3'); GREEN = os.environ.get('GREEN', '/tmp')
 read = lambda *p: open(os.path.join(*p), encoding='utf-8').read()
 D = json.load(gzip.open(os.path.join(HERE, 'duel', o.weapon + '.json.gz'))); W = json.load(open(os.path.join(HERE, 'duel', 'weapons.json')))
@@ -71,7 +71,10 @@ parts = ['local M = (function()\n' + read(T, 'mock.luau') + '\nend)()', 'local C
 for name, m in skins.items(): parts.append('M.skinned(%r, {%s}, {%s}).Parent = assets' % (name, ','.join('"%s"' % b for b in m['bones']), ','.join('{%g,%g,%g}' % tuple(p) for p in m['rest'])))
 for name, text in [(n, source(n)) for n in names] + [('SwingWay', WAYCODE), ('WorldTouch', TOUCH), ('CharacterLayers', LAYERS)]:
     parts.append('do local m = M.new("ModuleScript") m.Name = %r m.Parent = storage end sources[%r] = %s' % (name, name, quote(text)))
-rest = D['frames'][-1]
+rest = D['frames'][-1]; PIECES = []
+if o.houses:
+    sys.path.insert(0, HERE); from green_parts import pieces; PIECES = pieces(GREEN)
+    parts.append('env.PIECES = {%s}' % ','.join('{ c={%g,%g,%g}, s={%g,%g,%g}, k={%.3f,%.3f,%.3f}, t={%s} }' % (*c, *s, *k, ','.join('%.2f' % v for v in t.ravel()) if s[1] > 5 else '') for c, s, k, t, _ in PIECES))
 parts += ['M.service("Players").LocalPlayer = M.new("Player") M.service("Players").LocalPlayer.CharacterAdded = M.signal()',
   'local fx = env.require(storage:FindFirstChild("StrikeFX")) math.randomseed(5)',
   'env.TOUCHES = env.require(storage:FindFirstChild("WorldTouch")).sent',
@@ -136,7 +139,7 @@ for d in (outs, os.path.join(outs, 'schools'), os.path.join(outs, 'combo'), os.p
     if os.path.isdir(d):
         for x in os.listdir(d):
             if x.endswith('.png'): shutil.copy(os.path.join(d, x), os.path.join(SCENE, 'tex'))
-json.dump(skins, open(os.path.join(SCENE, 'splashes.json'), 'w'))
+json.dump(skins, open(os.path.join(SCENE, 'splashes.json'), 'w')); json.dump([{'c': [float(v) for v in c], 't': t.tolist()} for c, _, _, _, t in PIECES], open(os.path.join(SCENE, 'pieces.json'), 'w'))
 D['models'] = W; json.dump(D, open(os.path.join(SCENE, 'duel.json'), 'w'))
 ids = {'rbxassetid://' + i: n for i, n in re.findall(r'(\d{9,}), -- \[([\w.]+)', source('StrikeData'))}
 open(os.path.join(SCENE, 'g_duel.json'), 'w').write('{"fps":60,' + TAKE + '"stick":null,"tex":%s,"frames":[%s]}' % (json.dumps(ids), ',\n'.join(lines)))

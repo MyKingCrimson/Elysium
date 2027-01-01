@@ -568,14 +568,15 @@ local function build()
 			end
 			row(tl, who.name, nil, who.caption, buttons, 37 + i)
 		end
-		local okRows, rows = pcall(function() return require(game:GetService("ReplicatedStorage"):FindFirstChild("StrikeComboData")) end)
-		if okRows and type(rows) == "table" and rows.corruptionHeavy then
-			local buttons = {}
-			for _, wish in ipairs(rows.corruptionHeavy.Wishes) do
-				table.insert(buttons, { text = wish, width = 62, onClick = function() call("StrikeWish", wish) end })
-			end
-			row(tl, "Corruption's wish", nil, "WHAT THE THIRD LINE GRANTS, FOR EVERYONE", buttons, 40)
+	end
+	-- [ElysiumWish] which wish of Amaria's the corruption strikes grant (StrikeComboData.corruptionHeavy)
+	local okRows, rows = pcall(function() return require(game:GetService("ReplicatedStorage"):FindFirstChild("StrikeComboData")) end)
+	if okRows and type(rows) == "table" and rows.corruptionHeavy then
+		local buttons = {}
+		for _, wish in ipairs(rows.corruptionHeavy.Wishes) do
+			table.insert(buttons, { text = wish, width = 62, onClick = function() call("StrikeWish", wish) end })
 		end
+		row(tl, "Corruption's wish", nil, "WHAT THE THIRD LINE GRANTS, FOR EVERYONE", buttons, 40)
 	end
 	-- [ElysiumTraverse] test course for pole swing and the grappling hook
 	row(tl, "Swing and hook course", nil, "THREE SWING BARS AND TWO HOOK RINGS AHEAD OF YOU", { { text = "Build", onClick = function() call("TraverseCourse") end } }, 32)

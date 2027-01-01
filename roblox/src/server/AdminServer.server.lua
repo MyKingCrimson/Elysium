@@ -651,7 +651,7 @@ handlers.CastSpell = function(player, spellId)
 	return { ok = true, msg = "Casting " .. tostring(spellId) .. "." }
 end
 
--- [ElysiumStrikes] draws your sword strikes (or, with who = "npcs", those of every fighter without a player) in one school; "plain" = white
+-- [ElysiumWish] which wish of Amaria's the corruption strikes grant, for everyone in this place
 handlers.StrikeWish = function(_, wish)
 	local found, data = pcall(function() return require(game:GetService("ReplicatedStorage"):FindFirstChild("StrikeComboData")) end)
 	local row = if found and type(data) == "table" then data.corruptionHeavy else nil
@@ -659,6 +659,8 @@ handlers.StrikeWish = function(_, wish)
 	workspace:SetAttribute(row.Attribute, wish)
 	return { ok = true, msg = "Corruption grants: " .. wish .. "." }
 end
+
+-- [ElysiumStrikes] draws your sword strikes (or, with who = "npcs", those of every fighter without a player) in one school; "plain" = white
 handlers.StrikeSchool = function(player, school, who)
 	local hook = ServerStorage:FindFirstChild("StrikeSchool")
 	if not hook then return { ok = false, msg = "Strike schools are not installed." } end

@@ -50,12 +50,16 @@ for path, f in FILES:
         assert check.count(a) == 1
         check = check.replace(a, r)
     assert check == new, f
+    # the live place already holds the strike rows, the strike handler and an older UI.Strike: only what is new goes in, beside them
     if path.endswith('AdminClient'):
-        # the live menu has moved on (alchemy and mastery rows, Tools already scrolls): only the strike rows, after the magic rows
-        end = '\tend -- [ElysiumMagic] end\n'
-        block = new[new.index('\t-- [ElysiumStrikes]'):new.index('\t-- [ElysiumTraverse] test course')]
-        assert old.count(end) == 1 and block.count('row(tl') == 2
-        hs = [(end, end + block)]
+        end = '\t\t\trow(tl, who.name, nil, who.caption, buttons, 37 + i)\n\t\tend\n\tend\n'
+        hs = [(end, end + new[new.index('\t-- [ElysiumWish]'):new.index('\t-- [ElysiumTraverse] test course')])]
+    elif path.endswith('AdminServer'):
+        head = '-- [ElysiumStrikes] draws your sword'
+        hs = [(head, new[new.index('-- [ElysiumWish]'):new.index(head)] + head)]
+    elif path.endswith('ElysiumTheme'):
+        tail = '-- BackgroundTransparency for the tokens that carry an alpha.\n' # after the older table, so that the whole new one counts
+        hs = [h for h in hs if 'UI.Strike = {' not in h[1]] + [(tail, new[new.index('-- Sword strikes (owner'):new.index(tail)] + tail)]
     lines.append('\t(%r, [' % path)
     for a, r in hs:
         lines.append('\t\t(%r,\n\t\t %r),' % (a, r))

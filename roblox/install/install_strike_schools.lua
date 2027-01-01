@@ -473,21 +473,21 @@ return {
 		Cut = { Body = S.Wish, Rim = S.Wish, Linger = { 0.03, 0.04 }, Width = 0, Emission = 0 },
 		Along = 1, Cap = { [0] = 1, 2, 2, 3 }, -- struck ones at once
 		Lasts = 6, -- seconds the lines stay without another hit
-		Hollow = S.WishHollow,
+		Hollow = S.WishHollow, Ends = { "RightHand", "LeftHand", "RightFoot", "LeftFoot" },
 		Limbs = { "UpperTorso", "RightUpperArm", "LeftUpperArm", "Head", "LowerTorso", "RightUpperLeg", "LeftUpperLeg", "RightLowerArm", "LeftLowerArm", "RightLowerLeg", "LeftLowerLeg" },
 		Wake = {
 			Element = "WishWake", Cap = { [0] = 2, 4, 6, 8 }, Pieces = { [0] = 5, 8, 12, 16 }, Piece = 1, Picture = 5.9, Life = 0.22, Swell = 0, Clear = { 0.7, 2.2, 0.1 }, Lean = 0.55, Corner = 0.8, Crescent = true,
 			Layers = { { Picture = "WishSheet", Tint = WHITE, Dull = 0.5, Emission = 0, Wide = 2.5, Out = 0.05, Alpha = 0, Ends = 1, Z = 0, Flow = 0, Solid = 0.12 } },
 		},
-		Stand = { Most = 4, Clear = { 1.2, 2.8 }, Least = 0.1, Calm = 0.06, Sight = 1.5 }, -- swings that stay at once; studs round the raised weapon (and, Sight, before the struck one) they give way to, what is left there, seconds after the hit
+		Stand = { Most = 4, Least = 0.1, Calm = 0.06, Sight = 1.9, Near = 0.9, Soft = 1.2, Weapon = { 0, 0.5, 1, 1.5 } }, -- swings that stay at once; seconds after the hit they give way; studs on the screen round the two who fight, and round the raised weapon (Weapon = where along it, tip 0, its middle 1, the hand 1.5)
 		Lines = { Gap = 0.74, Over = 6.1, First = 7, Z = 0.75, Chest = { [0] = 1, 3, 3, 3 }, Limbs = { [0] = 3, 6, 11, 11 }, Swings = 0.16, Pitch = 62, Rings = 0.14, Blurs = { 0.07, 0.3 }, Stays = 0.5, Leaves = 0.4, Fades = 0.4 }, -- studs between two, the point above them they are measured from, the first one's number; limbs; how far they swing (in gaps), how fast, for how long; seconds they stay
-		Twin = { Count = { [0] = 0, 1, 2, 3 }, Ruled = { [0] = 0, 0, 4, 9 }, Parts = 32, Near = { 1.8, 3 }, Own = 0.35, Sight = 1.7, Records = 0.2, Most = 13, Pale = S.Wish, Dark = S.WishDim, Night = 0.5 }, -- copies of the one who strikes, limbs with lines on them; studs they must have left that place; how much of a copy the struck one sees; seconds of the swing it keeps
-		Back = { Waits = 0.9, Strikes = 0.13, Goes = 0.22 }, -- seconds they hold their breath, strike, are gone
+		Twin = { Count = { [0] = 0, 1, 2, 3 }, Ruled = { [0] = 0, 0, 3, 7 }, Parts = 48, Near = { 1.8, 3 }, Own = 0.35, Sight = 1.7, Every = 1 / 61, Most = 40, After = 0.1, Waits = 0.4, Gives = 1.5, Pale = S.Wish, Dark = S.WishDim, Night = 0.5 }, -- copies of the one who strikes, limbs with lines on them; studs they must have left that place; how much of a copy the struck one sees; seconds between two pictures of the swing, how many, how long after it; until a swing that hit nobody is given up
+		Back = { Waits = 0.9, Draws = 0.45, Left = 0.06, Strikes = 0.22, Wider = 1.5, Turns = 48, Steps = 1.3, Goes = 0.2 }, -- seconds they hold their breath, draw back in it, how much of their swing is left then; the blow made again, how much broader, degrees they turn back first, studs they step into it; until they are gone
 		Slips = { Most = { [0] = 0, 24, 52, 72 } },
-		Known = { Limbs = { [0] = 0, 4, 7, 11 }, Opens = 0.04, Holds = 0.08, Closes = 0.12, Turn = 105, Thick = 0.07, Pale = 0.5, Dark = 0.94 },
-		Seen = { Limbs = { [0] = 0, 4, 7, 11 }, Fronts = { [0] = 0, 4, 4, 4 }, Far = 1.25, Flat = 0.3, Out = 0.05, Holds = 0.1, Back = 0.14, Faces = 1.5, Thick = 0.1, Pale = 0.18, Lies = 0.04 },
+		Known = { Limbs = { [0] = 0, 4, 7, 11 }, Opens = 0.04, Holds = 0.09, Closes = 0.11, Turn = 105, Front = 150, Thick = 0.07, Pale = 0.5, Dark = 0.97 },
+		Seen = { Copies = { [0] = 0, 2, 3, 3 }, Far = 2.6, Out = 0.06, Holds = 0.1, Back = 0.08, Faces = 1.5, Lies = 0.04 }, -- whole people who step out (with their own body: one to every side), studs; seconds; the faces that stay
 		Rest = { Limbs = { [0] = 0, 6, 9, 11 }, Long = 0.86, Falls = 0.06, Lies = 0.34, Rises = 0.25, Stands = 0.1, Back = 0.16, Dark = 0.93, Pale = 0.55 },
-		Held = { Radius = 21, Reach = 1.75, From = 6, Tile = { [0] = 9, 9, 7, 5 }, Overlap = Vector3.new(1.03, 1, 1.03), Copies = { [0] = 0, 8, 16, 30 }, Sizes = { 2, 46 }, Search = 160, Each = 14, Pool = 220, Bends = 0.1, Holds = 0.14, Opens = 0.22 }, -- studs of the ball, how far round it the place goes, where it begins; pieces looked up in a frame; seconds
+		Held = { Radius = 21, Reach = 1, Edge = 0.95, Sees = 86, From = 5, Tile = { [0] = 9, 9, 8, 7 }, Copies = { [0] = 0, 6, 12, 20 }, Sizes = { 2, 66 }, Search = 400, Each = 12, Pool = 60, Bends = 0.1, Holds = 0.14, Opens = 0.22, Gap = 1.17, Apart = 2, Torn = 7, Foot = 7, Ink = S.WishInk, Thick = 0.2, Walls = { [0] = 0, 0, 2, 3 }, Looks = 4, Tall = 5 }, -- studs of the ball, how far round it the houses and the ground go (the sky stays open above), how far they are seen, where it begins; pieces looked up in a frame; seconds; studs between two lines on the ground, on a wall, one piece in so many has none, how high a house may begin; lines on a wall, looks to each side, what counts as a wall
 		Ground = { Size = 5, Lasts = 0.95, Fades = 0.4, Closes = 0.4 },
 		Screen = { From = 1, Near = 35, Far = 70, Dark = { -0.035, 0.04, -0.3 }, DarkNight = { -0.01, 0.02, -0.25 }, Hard = { 0, 0, 0 }, HardNight = { 0, 0, 0 }, After = { 0, 0, 0 }, Tint = Color3.new(1, 0.97, 0.95) },
 		Send = { Strength = 1, Size = 5, Seconds = 1.2 },
@@ -869,6 +869,12 @@ local function band(cut: any)
 				end
 				from = lerp(from, to, 0.85 * u ^ 1.5)
 			end
+			-- a swing that is made again: only its stretch behind the blade is there
+			if cut.sweep then
+				local first, last = from, to
+				to = lerp(first, last, cut.sweep)
+				from = lerp(first, last, math.max(0, cut.sweep - (cut.trails or 1)))
+			end
 			for _, layer in layers do
 				local spec = layer.spec
 				local gone = math.clamp(u / spec.Ends, 0, 1)
@@ -909,6 +915,7 @@ local function band(cut: any)
 					link.beam.CurveSize0, link.beam.CurveSize1 = bow, bow
 					link.beam.FaceCamera = false
 					link.beam.Brightness = spec.Bright or 1
+					if cut.dim then link.beam.Color = ColorSequence.new(spec.Tint:Lerp(cut.dim, cut.dims or 0)) end
 					link.beam.Width0, link.beam.Width1 = w0, w1
 					link.beam.TextureLength = (s0s[i + 1] - s0s[i]) / W.Picture
 					link.beam:SetTextureOffset((start + s0s[i] / W.Picture + (spec.Flow or 0) * (now - t0)) % 1)
@@ -4511,9 +4518,9 @@ local AWAY = CFrame.new(0, -500, 0)
 
 type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean }
 type Line = { limb: BasePart, link: any }
-type Twin = { model: Model, parts: { BasePart }, source: { BasePart }, at: Vector3, record: { { CFrame } }, born: number, shown: number, colour: number, lines: { Line } }
+type Twin = { model: Model, parts: { BasePart }, source: { BasePart }, whole: boolean, at: Vector3, record: { { CFrame } }, struck: number, shown: number, colour: number, lines: { Line } }
 type Stand = { cut: any, twin: Twin? }
-type Mark = { target: Model, root: BasePart, attacker: Model?, away: Vector3, hits: number, last: number, lines: { Line }, stands: { Stand }, wish: string?, ends: number?, plucked: number, shade: any?, share: number, over: boolean, place: any? }
+type Mark = { target: Model, root: BasePart, attacker: Model?, away: Vector3, hits: number, last: number, lines: { Line }, stands: { Stand }, wish: string?, ends: number?, plucked: number, copies: { Twin }, share: number, over: boolean, place: any? }
 
 local StrikeHeavy = require((script.Parent :: Instance):WaitForChild("StrikeHeavy")) :: any
 local lerp, unit, after = StrikeHeavy.lerp, StrikeHeavy.unit, StrikeHeavy.after
@@ -4600,48 +4607,57 @@ local function limbsOf(row: any, body: Model, most: number): { BasePart }
 end
 
 ---------------------------------------------------------------------------
--- A copy of a fighter: the limbs and the weapon, bare and without a face
+-- A copy of a fighter. Bare: the limbs and the weapon, pale and without a face. Whole: everything they wear, in their own colours
 ---------------------------------------------------------------------------
-local function copyOf(row: any, body: Model): Twin?
-	local kept = spare[body]
-	local old = if kept then table.remove(kept) else nil
-	if old then
-		-- another weapon or another body since then: that copy is out of date
-		local same = true
-		for _, part in old.source do same = same and part:IsDescendantOf(body) end
-		if same then return old end
-		old.model:Destroy()
-	end
-	local source: { BasePart } = {}
-	-- the limbs that are ruled come first
-	for _, limb in limbsOf(row, body, #row.Limbs) do table.insert(source, limb) end
-	for _, d in body:GetChildren() do
-		if d:IsA("BasePart") and d.Name ~= "HumanoidRootPart" and d.Transparency < 1 and not table.find(source, d) then table.insert(source, d) end
-	end
+local function copyOf(row: any, body: Model, whole: boolean): Twin?
+	local T = row.Twin
 	local tip = body:FindFirstChild("TrailTip", true)
 	local held = tip and tip:FindFirstAncestorWhichIsA("Model")
-	if held and held ~= body then
-		for _, d in held:GetDescendants() do
-			if d:IsA("BasePart") and d.Transparency < 1 and #source < row.Twin.Parts then table.insert(source, d) end
+	if held == body then held = nil end
+	local source: { BasePart } = {}
+	local function add(d: Instance?)
+		if d and d:IsA("BasePart") and d.Name ~= "HumanoidRootPart" and d.Transparency < 1 and #source < T.Parts and not table.find(source, d) then table.insert(source, d) end
+	end
+	-- the limbs that are ruled come first
+	for _, name in row.Limbs do add(body:FindFirstChild(name)) end
+	for _, name in row.Ends do add(body:FindFirstChild(name)) end
+	if whole then
+		for _, d in body:GetDescendants() do
+			if not (held and d:IsDescendantOf(held)) then add(d) end
 		end
+	elseif held then
+		for _, d in held:GetDescendants() do add(d) end
 	end
 	if #source == 0 then return nil end
+	local kept = spare[body]
+	for i, old in kept or {} do
+		if old.whole ~= whole then continue end
+		table.remove(kept, i)
+		-- another weapon or other clothes since then: that copy is out of date
+		local same = #old.source == #source
+		for k, part in source do same = same and old.source[k] == part end
+		if same then return old end
+		old.model:Destroy()
+		break
+	end
 	local model = Instance.new("Model")
 	model.Name = "StrikeTwin"
 	local parts: { BasePart } = {}
 	for i, from in source do
 		local part = from:Clone() :: BasePart
 		for _, d in part:GetChildren() do
-			if not d:IsA("DataModelMesh") then d:Destroy() end
+			if not (d:IsA("DataModelMesh") or (whole and (d:IsA("Decal") or d:IsA("SurfaceAppearance")))) then d:Destroy() end
 		end
 		part.Name = "StrikeTwinPart"
 		part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = true, false, false, false, false
-		part.Material = Enum.Material.SmoothPlastic
-		if part:IsA("MeshPart") then part.TextureID = "" end
+		if not whole then
+			part.Material = Enum.Material.SmoothPlastic
+			if part:IsA("MeshPart") then part.TextureID = "" end
+		end
 		part.Parent = model
 		parts[i] = part
 	end
-	return { model = model, parts = parts, source = source, at = Vector3.zero, record = {}, born = 0, shown = 0, colour = -1, lines = {} }
+	return { model = model, parts = parts, source = source, whole = whole, at = Vector3.zero, record = {}, struck = 1, shown = 0, colour = -1, lines = {} }
 end
 
 local function keep(body: Model, twin: Twin)
@@ -4660,7 +4676,7 @@ local function snapshot(twin: Twin)
 end
 
 -- shown 0..1; dark 0..1 while they hold their breath
-local function pose(row: any, twin: Twin, frame: number, shown: number, dark: number, swing: number)
+local function pose(row: any, twin: Twin, frame: number, shown: number, dark: number, swing: number, move: CFrame?)
 	if shown <= 0.01 then
 		if twin.shown > 0 then twin.model.Parent = nil end
 		twin.shown = 0
@@ -4669,16 +4685,46 @@ local function pose(row: any, twin: Twin, frame: number, shown: number, dark: nu
 	end
 	local frames = twin.record[math.clamp(math.floor(frame + 0.5), 1, #twin.record)]
 	if not frames then return end
+	if move then
+		local moved = table.create(#frames)
+		for i, at in frames do moved[i] = move * at end
+		frames = moved
+	end
 	if twin.shown == 0 then twin.model.Parent = kit.host.folder() end
 	workspace:BulkMoveTo(twin.parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
 	if math.abs(shown - twin.shown) > 0.02 or math.abs(dark - twin.colour) > 0.05 then
 		local T = row.Twin
 		local tint = T.Pale:Lerp(T.Dark, dark)
 		if kit.isNight() then tint = tint:Lerp(Color3.new(), T.Night) end
-		for _, part in twin.parts do part.Transparency, part.Color = 1 - shown, tint end
+		for _, part in twin.parts do
+			part.Transparency = 1 - shown
+			if not twin.whole then part.Color = tint end
+		end
 		twin.shown, twin.colour = shown, dark
 	end
 	for _, line in twin.lines do rule(row, line, twin.at, nil, nil, swing, 1 - shown) end
+end
+
+-- Keeps every movement of the one who strikes, from the first moment of the swing until it is over, so that a copy can make it again.
+local function film(row: any, s: any)
+	local T = row.Twin
+	local twin = copyOf(row, s.body, false)
+	if not twin then return end
+	s.twin = twin
+	local t0, last, over = os.clock(), 0, nil :: number?
+	kit.host.run({
+		step = function(now: number): boolean
+			if s.done and not over then over = now end
+			if now - last >= T.Every and #twin.record < T.Most and not (over and now - over > T.After) then
+				last = now
+				snapshot(twin)
+			end
+			return now - t0 < T.Gives and not (over and now - over > T.Waits)
+		end,
+		done = function()
+			if not s.stands then keep(s.body, twin) end -- it hit nobody
+		end,
+	})
 end
 
 ---------------------------------------------------------------------------
@@ -4792,11 +4838,12 @@ local function known(row: any, m: Mark)
 					local half = limb.Size / 2
 					local wide = math.abs(edge:Dot(half)) * 2
 					local open = breath(t - 0.006 * i, K.Opens, K.Holds, K.Closes)
+					local far = if out.Z < 0 then K.Front else K.Turn
 					local hinge = limb.CFrame * CFrame.new(out * (math.abs(out:Dot(half)) + 0.03) + edge * (wide / 2))
 					-- a frame whose front looks out, turned about the edge
 					local turn = CFrame.fromMatrix(Vector3.zero, edge, UP, edge:Cross(UP)) -- its x runs to the hinge
 					local sign = if (-edge:Cross(UP)):Dot(out) > 0 then 1 else -1
-					return hinge * turn * CFrame.Angles(0, sign * math.rad(K.Turn) * open, 0) * CFrame.new(-wide / 2, 0, 0), Vector3.new(wide * 0.98, half.Y * 2 * 0.96, K.Thick), if open <= 0.01 then 1 else 0
+					return hinge * turn * CFrame.Angles(0, sign * math.rad(far) * open, 0) * CFrame.new(-wide / 2, 0, 0), Vector3.new(wide * 0.98, half.Y * 2 * 0.96, K.Thick), if open <= 0.01 then 1 else 0
 				end,
 			})
 		end
@@ -4817,24 +4864,37 @@ local function seen(row: any, m: Mark)
 			if d:IsA("Decal") and d.Face == Enum.NormalId.Front and d.Texture ~= "" then face = d.Texture end
 		end
 	end
-	local pieces: { Piece } = {}
-	local limbs = limbsOf(row, m.target, S.Limbs[kit.host.level()])
-	for k = 1, S.Fronts[kit.host.level()] do
-		local turn = CFrame.Angles(0, math.pi / 2 * k, 0) -- the fourth is their own front
-		for _, limb in limbs do
-			table.insert(pieces, {
-				colour = limb.Color:Lerp(row.Twin.Pale, S.Pale), face = if limb == head then face else nil,
-				place = function(t: number): (CFrame, Vector3, number)
-					local out = breath(t, S.Out, S.Holds, S.Back)
-					local rest = m.root.CFrame:ToObjectSpace(limb.CFrame)
-					local at = rest.Position * Vector3.new(1, 1, S.Flat) - Vector3.zAxis * (S.Far * out + 0.5)
-					local flat = CFrame.fromMatrix(at, unit(rest.XVector * Vector3.new(1, 1, 0.3), Vector3.xAxis), unit(rest.YVector * Vector3.new(1, 1, 0.3), UP))
-					return m.root.CFrame * turn * flat, Vector3.new(limb.Size.X, limb.Size.Y, S.Thick), if out <= 0.03 then 1 else 1 - math.min(1, out * 2.5)
-				end,
-			})
+	-- whole people, as they are at this moment and as they move on; their own body is the fourth, and stays where it is
+	local out = m.copies
+	m.copies = {}
+	local t0 = os.clock()
+	for k, twin in out do
+		twin.record = { table.create(#twin.parts) }
+		for i = 1, row.Twin.Ruled[kit.host.level()] do
+			if twin.parts[i] then table.insert(twin.lines, ruled(twin.parts[i], row, "WishLine")) end
 		end
 	end
-	lay(row, pieces, S.Out + S.Holds + S.Back)
+	if #out > 0 then
+		kit.host.run({
+			step = function(now: number): boolean
+				local t = now - t0
+				if t >= S.Out + S.Holds + S.Back or m.root.Parent == nil then return false end
+				local far = S.Far * breath(t, S.Out, S.Holds, S.Back)
+				local home = m.root.CFrame
+				for k, twin in out do
+					local move = home * CFrame.Angles(0, math.pi / 2 * k, 0) * CFrame.new(0, 0, -far) * home:Inverse()
+					local frames = twin.record[1]
+					for i, part in twin.source do frames[i] = move * part.CFrame end
+					twin.at = (move * home).Position
+					pose(row, twin, 1, smooth((far - 0.25) / 0.5), 0, 0.05 * math.sin(now * row.Lines.Pitch))
+				end
+				return true
+			end,
+			done = function()
+				for _, twin in out do keep(m.target, twin) end
+			end,
+		})
+	end
 	if not (head and head:IsA("BasePart")) then return end
 	-- a face on every side of the head, a little while longer
 	local faces: { Piece } = {}
@@ -4882,8 +4942,8 @@ end
 ---------------------------------------------------------------------------
 -- To be held: on the struck one's own screen the place itself bends up round them, like the inside of a ball. Everyone else sees lines that close in on the ground
 ---------------------------------------------------------------------------
-type Tile = { part: BasePart, flat: CFrame, way: Vector3, far: number, own: boolean }
-type Place = { foot: Vector3, tiles: { Tile }, due: { { way: Vector3, far: number, wide: number } }, parts: { BasePart } }
+type Tile = { part: BasePart, flat: CFrame, way: Vector3, far: number, own: boolean, size: number, line: any?, walls: { { link: any, a: Vector3, b: Vector3 } } }
+type Place = { foot: Vector3, tiles: { Tile }, due: { { way: Vector3, far: number, wide: number, layer: number } }, parts: { BasePart } }
 local tilePool: any = nil
 
 local function newTile(): Instance
@@ -4891,8 +4951,13 @@ local function newTile(): Instance
 	part.Name = "StrikeTile"
 	part.Anchored = true
 	part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = false, false, false, false
-	part.Material = Enum.Material.SmoothPlastic
 	return part
+end
+
+-- How far along the ball something lies that stands so far away: what is near stays, what is far is drawn in, and the sky stays open.
+local function drawnIn(H: any, far: number): number
+	local most = H.Radius * H.Reach
+	return most * (1 - math.exp(-far / most))
 end
 
 -- What stands and lies round them is looked up a little at a time while the lines gather, so that the last blow costs nothing.
@@ -4900,12 +4965,13 @@ local function survey(row: any, m: Mark, foot: Vector3): Place
 	local H = row.Held
 	local q = kit.host.level()
 	local place: Place = { foot = foot, tiles = {}, due = {}, parts = {} }
-	local far = H.From
-	while far < H.Radius * H.Reach do
-		local round = math.max(6, math.floor(2 * math.pi * H.Radius * math.sin(math.min(far / H.Radius, math.pi / 2)) / H.Tile[q] + 0.5))
+	local far, ring = H.From, 0
+	while far < H.Radius * H.Edge do
+		ring += 1
+		local round = math.max(5, math.ceil(2 * math.pi * H.Radius * math.sin(math.min((far + H.Tile[q] / 2) / H.Radius, math.pi / 2)) / H.Tile[q]))
 		for i = 1, round do
-			local a = 2 * math.pi * (i + 0.5 * (far % 2)) / round
-			table.insert(place.due, { way = Vector3.new(math.cos(a), 0, math.sin(a)), far = far, wide = 2 * math.pi * far / round })
+			local a = 2 * math.pi * (i + 0.5 * (ring % 2)) / round
+			table.insert(place.due, { torn = (i * 3 + ring) % H.Torn == 0, way = Vector3.new(math.cos(a), 0, math.sin(a)), far = far, wide = 2 * H.Radius * math.sin(math.min((far + H.Tile[q] / 2) / H.Radius, math.pi / 2)) * math.tan(math.pi / round), layer = (i % 2) * 0.03 + (ring % 2) * 0.06 })
 		end
 		far += H.Tile[q]
 	end
@@ -4913,12 +4979,49 @@ local function survey(row: any, m: Mark, foot: Vector3): Place
 	filter.FilterType = Enum.RaycastFilterType.Exclude
 	filter.FilterDescendantsInstances = { m.target, m.attacker or m.target, kit.host.folder() }
 	filter.MaxParts = H.Search
-	for _, part in workspace:GetPartBoundsInRadius(foot, H.Radius * H.Reach, filter) do
+	-- the houses, trees and stones that are biggest to the eye
+	local looks: { [BasePart]: number } = {}
+	local camera = workspace.CurrentCamera
+	local look = unit((if camera then camera.CFrame.LookVector else m.away) * FLAT, m.away)
+	for _, part in workspace:GetPartBoundsInRadius(foot, H.Sees, filter) do
 		local size = part.Size.Magnitude
-		if #place.parts >= H.Copies[q] then break end
-		if part.Anchored and part.Transparency < 0.3 and size > H.Sizes[1] and size < H.Sizes[2] and part.Position.Y > foot.Y + 0.8 and ((part.Position - foot) * FLAT).Magnitude > H.From then table.insert(place.parts, part) end
+		local off = ((part.Position - foot) * FLAT).Magnitude
+		if part.Anchored and part.Transparency < 0.3 and size > H.Sizes[1] and size < H.Sizes[2] and part.Position.Y + part.Size.Y / 2 > foot.Y + 0.6 and off > H.From - 1 and part.Position.Y - part.Size.Y / 2 < foot.Y + H.Foot then
+			looks[part] = size / off * (1 + 0.9 * look:Dot(unit((part.Position - foot) * FLAT, look))) -- what they are looking at first
+			table.insert(place.parts, part)
+		end
 	end
+	table.sort(place.parts, function(a: BasePart, b: BasePart): boolean return looks[a] < looks[b] end)
+	while #place.parts > H.Copies[q] do table.remove(place.parts, 1) end
 	return place
+end
+
+-- The lines run over a wall where the wall is: between the points that a level row of looks from the struck one meets on it.
+local function wall(row: any, m: Mark, place: Place, tile: Tile, from: BasePart)
+	local H = row.Held
+	local wide = math.max(from.Size.X, from.Size.Z) / 2
+	local centre = from.Position
+	local across = tile.way:Cross(UP)
+	for level = 1, H.Walls[kit.host.level()] do
+		local eye = place.foot + UP * (level * H.Apart - 0.6)
+		local first: Vector3?, last: Vector3?, face: Vector3? = nil, nil, nil
+		local function close()
+			if first and last and face and (last - first).Magnitude > 1.5 then
+				table.insert(tile.walls, { link = kit.takeLink("", H.Ink, 0, 0.1, 1), a = tile.flat:PointToObjectSpace(first + face * 0.15), b = tile.flat:PointToObjectSpace(last + face * 0.15) })
+			end
+			first, last, face = nil, nil, nil
+		end
+		for k = -H.Looks, H.Looks do
+			local aim = (centre + across * (wide * k / H.Looks) - eye) * FLAT
+			local hit = kit.host.ray(eye, aim * 1.3, { kit.host.folder(), m.target, m.attacker or m.target })
+			local there = hit and hit.Instance == from and math.abs(hit.Normal.Y) < 0.3
+			if not there or (face and face:Dot(hit.Normal) < 0.97) then close() end
+			if there then
+				first, last, face = first or hit.Position, hit.Position, hit.Normal
+			end
+		end
+		close()
+	end
 end
 
 local function gather(row: any, m: Mark, place: Place)
@@ -4933,28 +5036,43 @@ local function gather(row: any, m: Mark, place: Place)
 		local hit = kit.host.ray(at + UP * 14, -UP * 30, { folder, m.target, m.attacker or m.target })
 		if not hit then continue end
 		local part = tilePool:take() :: Part
-		part.Color = (if hit.Instance:IsA("Terrain") then workspace.Terrain:GetMaterialColor(hit.Material) else hit.Instance.Color):Lerp(Color3.new(), 0.1 * math.random())
-		part.Size = Vector3.new(spot.wide, 0.3, H.Tile[kit.host.level()]) * H.Overlap
-		table.insert(place.tiles, { part = part, flat = CFrame.fromMatrix(at + UP * math.clamp(hit.Position.Y - place.foot.Y, -2, 2), spot.way:Cross(UP), UP), way = spot.way, far = spot.far, own = true })
+		part.Color = if hit.Instance:IsA("Terrain") then workspace.Terrain:GetMaterialColor(hit.Material) else hit.Instance.Color
+		part.Material = hit.Material
+		local long = H.Tile[kit.host.level()]
+		part.Size = Vector3.new(spot.wide * 1.04, 0.3, long * 1.06)
+		-- the lines on the ground: across the tile, so that they close into rings round them, and tear where the ground does
+		local line = if spot.torn then nil else kit.takeLink(kit.image("WishLine"), WHITE, 0, 0.05, 1)
+		if line then
+			line.beam.FaceCamera = false
+			line.beam.Width0, line.beam.Width1 = spot.wide * 0.94, spot.wide * 0.94
+			line.beam.Transparency = NumberSequence.new(0)
+			line.beam.TextureLength = math.max(1, math.floor(long / H.Gap + 0.5))
+		end
+		table.insert(place.tiles, { part = part, flat = CFrame.fromMatrix(at + UP * (spot.layer - 0.15), spot.way:Cross(UP), UP), way = spot.way, far = spot.far, own = true, size = 1, line = line, walls = {} })
 	end
-	while left > 0 and #place.parts > 0 and #place.due == 0 do
-		left -= 4 -- a copy costs more than a tile
-		local from = table.remove(place.parts) :: BasePart
-		if from.Parent == nil then continue end
+	if left > 0 and #place.parts > 0 and #place.due == 0 then
+		local from = table.remove(place.parts) :: BasePart -- one copy in a frame, the biggest first
+		if from.Parent == nil then return end
 		local part = from:Clone() :: BasePart?
-		if not part then continue end
+		if not part then return end
 		for _, d in part:GetChildren() do
 			if not (d:IsA("DataModelMesh") or d:IsA("SurfaceAppearance") or d:IsA("Decal")) then d:Destroy() end
 		end
 		part.Name = "StrikeTileCopy"
 		part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = true, false, false, false, false
 		local to = (from.Position - place.foot) * FLAT
-		table.insert(place.tiles, { part = part, flat = from.CFrame, way = unit(to, Vector3.xAxis), far = to.Magnitude, own = false })
+		local size = math.clamp(drawnIn(H, to.Magnitude) / math.max(to.Magnitude, 1), 0.4, 1)
+		part.Size = from.Size * size
+		local tile: Tile = { part = part, flat = from.CFrame, way = unit(to, Vector3.xAxis), far = to.Magnitude, own = false, size = size, line = nil, walls = {} }
+		table.insert(place.tiles, tile)
+		if from.Size.Y > H.Tall then wall(row, m, place, tile, from) end
 	end
 end
 
 local function leave(place: Place)
 	for _, tile in place.tiles do
+		if tile.line then kit.giveAll({ tile.line }) end
+		for _, w in tile.walls do kit.giveAll({ w.link }) end
 		if tile.own then tilePool:give(tile.part) else tile.part:Destroy() end
 	end
 	table.clear(place.tiles)
@@ -4966,6 +5084,7 @@ local function held(row: any, m: Mark, place: Place)
 	local t0 = os.clock()
 	local folder = kit.host.folder()
 	for _, tile in place.tiles do tile.part.Parent = folder end
+	local long = H.Tile[kit.host.level()] * 0.5
 	kit.host.run({
 		step = function(now: number): boolean
 			local t = now - t0
@@ -4975,17 +5094,42 @@ local function held(row: any, m: Mark, place: Place)
 			local bend = breath(t, H.Bends, H.Holds, H.Opens)
 			local R = H.Radius / math.max(bend, 0.02)
 			local eye, look = camera.CFrame.Position, camera.CFrame.LookVector
+			local tug = CFrame.new(0, 0, 0.1 * math.exp(-t / 0.15) * math.sin(t * row.Lines.Pitch)) -- the lines on the ground are plucked too
 			local parts, frames = table.create(#place.tiles), table.create(#place.tiles)
 			for i, tile in place.tiles do
-				local a = tile.far / R
+				local far = if tile.own then tile.far else lerp(tile.far, drawnIn(H, tile.far), bend)
+				local a = far / R
 				local at = place.foot + tile.way * (R * math.sin(a)) + UP * (R * (1 - math.cos(a)))
 				-- the frame of the ground there, flat and bent
 				local x = tile.way:Cross(UP)
 				local flat = CFrame.fromMatrix(place.foot + tile.way * tile.far, x, UP)
 				local bent = CFrame.fromMatrix(at, x, UP * math.cos(a) - tile.way * math.sin(a))
+				local own = flat:Inverse() * tile.flat
+				if tile.size < 1 then own = own.Rotation + own.Position * tile.size end
+				local frame = bent * own
 				parts[i] = tile.part
 				-- nothing of it ever stands between them and their own eye
-				frames[i] = if bend < 0.04 or (at - eye):Dot(look) < 3 then AWAY else bent * flat:Inverse() * tile.flat
+				local there = bend >= 0.04 and (at - eye):Dot(look) > 3
+				frames[i] = if there then frame else AWAY
+				if tile.line then
+					local link = tile.line
+					link.beam.Enabled = there
+					if there then
+						local on = frame * CFrame.new(0, 0.2, 0) * tug
+						link.a0.WorldCFrame = CFrame.fromMatrix(on * Vector3.new(0, 0, -long), on.ZVector, on.XVector)
+						link.a1.WorldCFrame = CFrame.fromMatrix(on * Vector3.new(0, 0, long), on.ZVector, on.XVector)
+					end
+				end
+				for _, w in tile.walls do
+					w.link.beam.Enabled = there
+					if there then
+						local a0, a1 = frame * (w.a * tile.size), frame * (w.b * tile.size)
+						local way = unit(a1 - a0, x)
+						w.link.a0.WorldCFrame, w.link.a1.WorldCFrame = CFrame.fromMatrix(a0, way, StrikeHeavy.aside(way)), CFrame.fromMatrix(a1, way, StrikeHeavy.aside(way))
+						w.link.beam.Transparency = NumberSequence.new(0)
+						w.link.beam.Width0, w.link.beam.Width1 = H.Thick, H.Thick
+					end
+				end
 			end
 			if #parts > 0 then workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged) end
 			return true
@@ -5004,34 +5148,50 @@ function StrikeCorruption.wishOf(row: any, attacker: Model?): string
 end
 
 -- How much of something at p may be seen: little where it stands before one of the two who fight, as this player sees them.
-local function before(row: any, root: BasePart?, p: Vector3, near: number): number
+local function before(row: any, behind: Vector3?, p: Vector3, near: number): number
 	local camera = workspace.CurrentCamera
-	if not camera or not root then return 1 end
+	if not camera or not behind then return 1 end
 	local eye = camera.CFrame.Position
-	local sight = root.Position + UP * 0.6 - eye
+	local sight = behind - eye
 	local f = (p - eye):Dot(sight) / math.max(sight:Dot(sight), 1e-3)
-	if f > 1.02 or f < 0.05 then return 1 end
+	if f > 1.06 or f < 0.05 then return 1 end
 	local off = ((p - eye) / f - sight).Magnitude
-	return lerp(row.Stand.Least, 1, math.clamp((off - near) / 1.3, 0, 1))
+	return math.clamp((off - near) / row.Stand.Soft, 0, 1)
 end
 
--- How much of a standing swing is left near the weapon that is raised again, so that the next blow can be read, and before the struck one.
+-- How much of a standing swing is left before the two who fight, their hands and the weapon that is raised again, so that the next blow can be read.
 local function veil(row: any, attacker: Model?, m: Mark): (p: Vector3) -> number
 	local V = row.Stand
 	local tip = if attacker then attacker:FindFirstChild("TrailTip", true) else nil
 	local striker = if attacker then kit.rootOf(attacker) else nil
 	return function(p: Vector3): number
+		if m.ends then return 1 end
 		local clear = smooth((os.clock() - m.last - V.Calm) / 0.1)
-		if m.ends and os.clock() >= m.ends then return 1 end
-		local seen_ = lerp(1, before(row, m.root, p, V.Sight) * before(row, striker, p, V.Sight), clear)
-		if m.ends or not tip or not tip:IsA("Attachment") then return seen_ end
-		local part = tip.Parent :: BasePart
-		local a = tip.WorldPosition
-		local b = part.CFrame.Position
-		local ab = b - a
-		local k = math.clamp((p - a):Dot(ab) / math.max(ab:Dot(ab), 1e-3), 0, 1)
-		return seen_ * lerp(1, lerp(V.Least, 1, math.clamp(((a + ab * k - p).Magnitude - V.Clear[1]) / (V.Clear[2] - V.Clear[1]), 0, 1)), clear)
+		if clear <= 0 then return 1 end
+		local left = before(row, m.root.Position + UP * 0.6, p, V.Sight)
+		if striker and left > 0 then
+			left *= before(row, striker.Position + UP * 0.9, p, V.Sight) * before(row, striker.Position - UP * 0.6, p, V.Sight)
+		end
+		if left > 0 and tip and tip:IsA("Attachment") then
+			local a, b = tip.WorldPosition, (tip.Parent :: BasePart).CFrame.Position
+			for _, k in V.Weapon do left *= before(row, a:Lerp(b, k), p, V.Near) end
+		end
+		return lerp(1, left, clear)
 	end
+end
+
+-- How a copy throws its whole body into the blow: turned back against the cut (back 0..1, below 0 = past it), then a step towards the struck one (step 0..1).
+local function wound(row: any, m: Mark, cut: any, twin: Twin, back: number, step: number): CFrame
+	local B = row.Back
+	local tips = cut.tips
+	local first, last = tips[1], tips[#tips]
+	local turn = 0
+	if first and last then
+		local level = ((first - twin.at) * FLAT):Cross((last - twin.at) * FLAT).Y
+		turn = -math.sign(level) * math.rad(B.Turns) * back
+	end
+	local way = unit((m.root.Position - twin.at) * FLAT, Vector3.xAxis)
+	return CFrame.new(twin.at + way * (B.Steps * step - 0.5 * math.max(0, back))) * CFrame.Angles(0, turn, 0) * CFrame.new(-twin.at)
 end
 
 local function attend(row: any, m: Mark)
@@ -5062,24 +5222,43 @@ local function attend(row: any, m: Mark)
 			-- the swings that stand there, and the one who made them
 			local own = mine(m.target)
 			local from_ = if m.attacker then kit.rootOf(m.attacker) else nil
+			local B = row.Back
 			for _, stand in m.stands do
-				local twin = stand.twin
+				local twin, cut = stand.twin, stand.cut
+				local move: CFrame? = nil
+				local dark, frame, gone = 0, if twin then twin.struck else 1, 0
+				if m.ends and m.wish == "back" then
+					local w = B.Waits + e -- since the last blow
+					dark = smooth(w / 0.3) * (1 - smooth(e / 0.05))
+					local drawn = smooth(w / B.Draws)
+					if e < 0 then
+						-- they draw back, and their swing is reeled in onto the blade
+						cut.sweep = lerp(1, B.Left, drawn)
+						if twin then
+							frame = lerp(twin.struck, 1, drawn)
+							move = wound(row, m, cut, twin, drawn, 0)
+						end
+					else
+						-- and all of them strike, the whole blow from its beginning
+						local k = math.min(1, e / B.Strikes) ^ 1.25
+						cut.sweep, cut.trails, cut.wide = lerp(B.Left, 1, k), 0.8, lerp(1, B.Wider, k)
+						if twin then
+							frame = lerp(1, #twin.record, k)
+							move = wound(row, m, cut, twin, 1 - k * 1.5, k)
+						end
+						if e >= B.Strikes then cut.held = false end
+						gone = smooth((e - B.Strikes - 0.08) / B.Goes)
+					end
+					cut.dim, cut.dims = T.Dark, dark
+				end
 				if not twin then continue end
-				if now - twin.born < T.Records and #twin.record < T.Most then snapshot(twin) end
 				local apart = if from_ then ((from_.Position - twin.at) * FLAT).Magnitude else 99
 				local shown = smooth((apart - T.Near[1]) / (T.Near[2] - T.Near[1])) * (if own then T.Own else 1)
-				shown *= before(row, m.root, twin.at, T.Sight)
-				local dark = if m.ends then smooth(1 + e / row.Back.Waits) else 0
-				local frame = 1
-				if e >= 0 then
-					frame = 1 + e / row.Back.Strikes * (#twin.record - 1)
-					shown *= 1 - smooth((e - row.Back.Strikes) / row.Back.Goes)
-				end
-				pose(row, twin, frame, shown, dark, 0.05 * dark * math.sin(now * L.Pitch))
+				if not m.ends then shown *= lerp(row.Stand.Least, 1, before(row, m.root.Position, twin.at, T.Sight)) end
+				pose(row, twin, frame, shown * (1 - gone), dark, 0.05 * dark * math.sin(now * L.Pitch), move)
 			end
 			if e >= 0 and not struck then
 				struck = true
-				for _, stand in m.stands do stand.cut.held = false end
 				if m.wish == "back" then
 					m.plucked = now
 					help.touch("Press", m.root.Position, { Size = row.Send.Size, Strength = row.Send.Strength, Seconds = row.Send.Seconds })
@@ -5099,6 +5278,7 @@ local function attend(row: any, m: Mark)
 				stand.cut.held = false -- without the one who made them they fall to nothing
 				if stand.twin and m.attacker then keep(m.attacker, stand.twin) end
 			end
+			for _, twin in m.copies do keep(m.target, twin) end
 			if m.place then leave(m.place) end
 			if shade then
 				shades[m] = nil
@@ -5139,7 +5319,10 @@ end
 -- What StrikeSchools calls
 ---------------------------------------------------------------------------
 StrikeCorruption.element = {
-	start = function(s: any) StrikeHeavy.band(s) end,
+	start = function(s: any)
+		StrikeHeavy.band(s)
+		if s.tips and s.row.Twin.Count[kit.host.level()] > 0 and StrikeCorruption.wishOf(s.row, s.body) == "back" then film(s.row, s) end
+	end,
 	feed = function(s: any, at: Vector3, base: Vector3) StrikeHeavy.feed(s, at, base) end,
 	stop = function(_: any) end,
 	hit = function(s: any, row: any, info: HitInfo)
@@ -5159,7 +5342,7 @@ StrikeCorruption.element = {
 		local foot, normal = help.groundUnder(root.Position, if info.attacker then { info.target, info.attacker } else { info.target })
 		if not m then
 			if not kit.claim(row) then return end
-			local made: Mark = { target = info.target, root = root, attacker = info.attacker, away = away, hits = 0, last = now, lines = {}, stands = {}, wish = nil, ends = nil, plucked = now, shade = nil, share = share(row, root.Position, info), over = false, place = nil }
+			local made: Mark = { target = info.target, root = root, attacker = info.attacker, away = away, hits = 0, last = now, lines = {}, stands = {}, wish = nil, ends = nil, plucked = now, copies = {}, share = share(row, root.Position, info), over = false, place = nil }
 			for _, limb in limbsOf(row, info.target, row.Lines.Chest[q]) do table.insert(made.lines, ruled(limb, row, "WishLine")) end
 			m = made
 			marks[info.target] = made
@@ -5168,20 +5351,36 @@ StrikeCorruption.element = {
 		end
 		m.hits += 1
 		m.last, m.plucked, m.away = now, now, away
-		if wish == "back" and s and s.tips and info.attacker and info.attacker == m.attacker and #m.stands < row.Stand.Most then
+		local last = help.isBig(row, info) and m.hits >= row.Releases
+		if wish == "back" and not last and s and s.tips and info.attacker and info.attacker == m.attacker and #m.stands < row.Stand.Most then
 			-- the swing stays where it was made, and so does a copy of the one who made it
-			s.held, s.veil = true, veil(row, info.attacker, m)
-			local twin = if #m.stands < row.Twin.Count[q] and from then copyOf(row, info.attacker) else nil
+			s.held, s.veil, s.stands = true, veil(row, info.attacker, m), true
+			local twin = s.twin
 			if twin and from then
-				twin.at, twin.born = from.Position, now
-				for i, part in twin.parts do
-					if i <= row.Twin.Ruled[q] then table.insert(twin.lines, ruled(part, row, "WishLine")) end
+				if #m.stands >= row.Twin.Count[q] then
+					s.stands, twin = false, nil
+				else
+					twin.at, twin.struck = from.Position, math.max(1, #twin.record)
+					for i = 1, row.Twin.Ruled[q] do
+						if twin.parts[i] then table.insert(twin.lines, ruled(twin.parts[i], row, "WishLine")) end
+					end
 				end
-				snapshot(twin)
 			end
 			table.insert(m.stands, { cut = s, twin = twin })
 		end
-		if help.isBig(row, info) and m.hits >= row.Releases then release(row, m, info, foot, normal) end
+		-- the people who will step out are made ready one at a time, before the last blow
+		if wish == "seen" and #m.copies < row.Seen.Copies[q] then
+			local twin = copyOf(row, info.target, true)
+			if twin then table.insert(m.copies, twin) end
+			if last or m.hits == 2 then
+				while #m.copies < row.Seen.Copies[q] do
+					local more = copyOf(row, info.target, true)
+					if not more then break end
+					table.insert(m.copies, more)
+				end
+			end
+		end
+		if last then release(row, m, info, foot, normal) end
 	end,
 }
 
@@ -10713,11 +10912,8 @@ table.insert(PATCHES, { path = 'ReplicatedStorage.ElysiumTheme', hunks = { { [=[
 	CastGold = hex("#FFD275"), -- magic being cast (owner, Dec 21: "ethereal gold"): Gold's hue lit from inside; effects only, not UI
 	OnWine = hex("#14110F"), -- text on a wine fill
 ]=] }, { [=[
-	Wax = hex("#8F3C3C"),
-}
+-- BackgroundTransparency for the tokens that carry an alpha.
 ]=], [=[
-	Wax = hex("#8F3C3C"),
-}
 -- Sword strikes (owner, Dec 21-22: plain white, with a look per school of magic). Effects only, never UI.
 UI.Strike = {
 	Cut = hex("#FFFFFF"), -- the plain strike
@@ -10744,16 +10940,14 @@ UI.Strike = {
 	Grass = hex("#98A652"), -- blades a blow tears up
 	Force = hex("#EFEDE7"), ForceEarth = hex("#836B50"), ForceDeep = hex("#3A2C20"), -- force: no colour of its own, only bent air and broken ground
 	Ash = hex("#A7A29A"), AshPale = hex("#D8D3CA"), AshDark = hex("#4C4845"), -- ash: grey, warm, dead
-	Wish = hex("#EEE4D6"), WishDim = hex("#A89A90"), WishHollow = hex("#1B070D"), -- Amaria: pale linen, the same while it holds its breath, and what is inside (nothing)
+	Wish = hex("#EEE4D6"), WishDim = hex("#A89A90"), WishHollow = hex("#130C0F"), WishInk = hex("#3A0816"), -- Amaria: pale linen, the same while it holds its breath, what is inside (nothing), her lines
 	Blood = hex("#1A0710"), BloodEdge = hex("#7C1F5E"), BloodGlow = hex("#4A1A66"), -- near-black with a faint glow (owner's pick, Dec 22); never red
 }
+-- BackgroundTransparency for the tokens that carry an alpha.
 ]=] } } })
 table.insert(PATCHES, { path = 'ServerScriptService.AdminServer', hunks = { { [=[
-
--- [ElysiumMagic] for testing healing: breaks every limb region of your character
-]=], [=[
-
--- [ElysiumStrikes] draws your sword strikes (or, with who = "npcs", those of every fighter without a player) in one school; "plain" = white
+-- [ElysiumStrikes] draws your sword]=], [=[
+-- [ElysiumWish] which wish of Amaria's the corruption strikes grant, for everyone in this place
 handlers.StrikeWish = function(_, wish)
 	local found, data = pcall(function() return require(game:GetService("ReplicatedStorage"):FindFirstChild("StrikeComboData")) end)
 	local row = if found and type(data) == "table" then data.corruptionHeavy else nil
@@ -10761,52 +10955,24 @@ handlers.StrikeWish = function(_, wish)
 	workspace:SetAttribute(row.Attribute, wish)
 	return { ok = true, msg = "Corruption grants: " .. wish .. "." }
 end
-handlers.StrikeSchool = function(player, school, who)
-	local hook = ServerStorage:FindFirstChild("StrikeSchool")
-	if not hook then return { ok = false, msg = "Strike schools are not installed." } end
-	local id = if school ~= "plain" then school else nil
-	if who ~= "npcs" then
-		local ok, reason = hook:Invoke(player, id)
-		return { ok = ok, msg = if ok then "Your strikes: " .. tostring(school) .. "." else reason }
-	end
-	local count = 0
-	for _, hum in ipairs(workspace:GetDescendants()) do
-		local model = hum:IsA("Humanoid") and hum.Parent
-		if model and model:GetAttribute("Weapon") and not game:GetService("Players"):GetPlayerFromCharacter(model) then
-			local ok, reason = hook:Invoke(model, id)
-			if not ok then return { ok = false, msg = reason } end
-			count += 1
-		end
-	end
-	return { ok = true, msg = ("%d fighters now strike: %s."):format(count, tostring(school)) }
-end
 
--- [ElysiumMagic] for testing healing: breaks every limb region of your character
-]=] } } })
+-- [ElysiumStrikes] draws your sword]=] } } })
 table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.AdminClient', hunks = { { [=[
-	end -- [ElysiumMagic] end
-]=], [=[
-	end -- [ElysiumMagic] end
-	-- [ElysiumStrikes] every school in StrikeData.Schools.Order is listed here by itself
-	local okStrikes, strikeData = pcall(function() return require(game:GetService("ReplicatedStorage"):FindFirstChild("StrikeData")) end)
-	if okStrikes and type(strikeData) == "table" and strikeData.Schools then
-		local schools = { { id = "plain", name = "Plain" } }
-		for _, id in ipairs(strikeData.Schools.Order) do table.insert(schools, { id = id, name = strikeData.Schools.Rows[id].Name }) end
-		for i, who in ipairs({ { name = "Force my strike school", caption = "HOW YOUR SWORD STRIKES LOOK" }, { name = "Force NPC strike school", caption = "THE SAME FOR EVERY SPAWNED FIGHTER", id = "npcs" } }) do
-			local buttons = {}
-			for _, school in ipairs(schools) do
-				table.insert(buttons, { text = school.name, width = 62, onClick = function() call("StrikeSchool", school.id, who.id) end })
-			end
 			row(tl, who.name, nil, who.caption, buttons, 37 + i)
 		end
-		local okRows, rows = pcall(function() return require(game:GetService("ReplicatedStorage"):FindFirstChild("StrikeComboData")) end)
-		if okRows and type(rows) == "table" and rows.corruptionHeavy then
-			local buttons = {}
-			for _, wish in ipairs(rows.corruptionHeavy.Wishes) do
-				table.insert(buttons, { text = wish, width = 62, onClick = function() call("StrikeWish", wish) end })
-			end
-			row(tl, "Corruption's wish", nil, "WHAT THE THIRD LINE GRANTS, FOR EVERYONE", buttons, 40)
+	end
+]=], [=[
+			row(tl, who.name, nil, who.caption, buttons, 37 + i)
 		end
+	end
+	-- [ElysiumWish] which wish of Amaria's the corruption strikes grant (StrikeComboData.corruptionHeavy)
+	local okRows, rows = pcall(function() return require(game:GetService("ReplicatedStorage"):FindFirstChild("StrikeComboData")) end)
+	if okRows and type(rows) == "table" and rows.corruptionHeavy then
+		local buttons = {}
+		for _, wish in ipairs(rows.corruptionHeavy.Wishes) do
+			table.insert(buttons, { text = wish, width = 62, onClick = function() call("StrikeWish", wish) end })
+		end
+		row(tl, "Corruption's wish", nil, "WHAT THE THIRD LINE GRANTS, FOR EVERYONE", buttons, 40)
 	end
 ]=] } } })
 table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.MenuClient', hunks = { { [=[

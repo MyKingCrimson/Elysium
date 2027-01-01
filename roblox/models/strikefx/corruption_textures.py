@@ -32,7 +32,7 @@ def ground():
         R = 0.17 + i * 0.092
         for _ in range(3):
             if g.random() < 0.05 + 0.05 * i: continue
-            c, half = g.uniform(-np.pi, np.pi), g.uniform(0.20, 0.62) * (1 - 0.03 * i); d = np.abs((a - c + np.pi) % (2 * np.pi) - np.pi); A = np.maximum(A, smooth(0.0085, 0.0052, np.abs(r - R)) * smooth(half, half - 0.02 / R, d) * (0.95 - 0.35 * R))
+            c, half = g.uniform(-np.pi, np.pi), g.uniform(0.20, 0.62) * (1 - 0.03 * i); d = np.abs((a - c + np.pi) % (2 * np.pi) - np.pi); A = np.maximum(A, smooth(0.0115, 0.0072, np.abs(r - R)) * smooth(half, half - 0.02 / R, d) * (1 - 0.28 * R))
     save('wish_ground.png', np.zeros((n, n, 3)) + WINE, A)
 
 

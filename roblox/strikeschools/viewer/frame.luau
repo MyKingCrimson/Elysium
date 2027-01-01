@@ -29,7 +29,7 @@ end)
 return {
 	clear = function() table.clear(bursts) end,
 	frame = function(t, mouth)
-		local beams, lights, bones, stones, ice, air = {}, {}, {}, {}, {}, {}
+		local beams, lights, bones, stones, ice, air, copies = {}, {}, {}, {}, {}, {}, {}
 		for _, d in ws:GetDescendants() do
 			local class = d.d.ClassName
 			if class == "Beam" and d.Enabled then
@@ -39,10 +39,12 @@ return {
 					keys(d.Transparency, n), keys(d.Color, rgb), d.Texture or "", n(d.LightEmission), n(d.ZOffset or 0), if d.FaceCamera then 1 else 0, d.Segments, n(d.TextureLength or 1), n(d.d.offset or 0), n(d.TextureSpeed or 0), n(d.Brightness or 1), n(d.LightInfluence or 0), tostring(d):gsub("table: ", "")))
 			elseif class == "PointLight" then
 				table.insert(lights, string.format('{"p":[%s],"col":[%s],"b":%s,"r":%s}', v3(d.Parent.WorldPosition), rgb(d.Color), n(d.Brightness), n(d.Range)))
-			elseif class == "Part" and (d.Name == "StandHouse" or d.Name == "StormStone" or d.Name == "StrikeDrop" or d.Name == "StrikeDisc" or d.Name == "StrikeBlock" or d.Name == "StrikePlate" or d.Name == "StrikeTwinPart" or d.Name == "StrikeSlip" or d.Name == "StrikeTile" or d.Name == "StrikeTileCopy") and d.Transparency < 1 then
+			elseif class == "Part" and (d.Name == "StormStone" or d.Name == "StrikeDrop" or d.Name == "StrikeDisc" or d.Name == "StrikeBlock" or d.Name == "StrikePlate" or d.Name == "StrikeTwinPart" or d.Name == "StrikeSlip" or d.Name == "StrikeTile") and d.Transparency < 1 then
 				local shape = tostring(d.Shape)
 				local kind = if shape:find("CornerWedge") then 2 elseif shape:find("Wedge") then 1 elseif shape:find("Ball") then 3 elseif shape:find("Cylinder") then 4 else 0
-				table.insert(stones, "[" .. v3(d.CFrame.Position) .. "," .. v3(d.CFrame.XVector) .. "," .. v3(d.CFrame.YVector) .. "," .. v3(d.Size) .. "," .. rgb(d.Color) .. "," .. n(d.Transparency) .. "," .. kind .. (if d.Name == "StrikePlate" then ",1" elseif d.Name == "StrikeSlip" then marked(d) else "") .. "]") -- the last number: drawn with the edge of its Highlight
+				table.insert(stones, "[" .. v3(d.CFrame.Position) .. "," .. v3(d.CFrame.XVector) .. "," .. v3(d.CFrame.YVector) .. "," .. v3(d.Size) .. "," .. rgb(d.Color) .. "," .. n(d.Transparency) .. "," .. kind .. (if d.Name == "StrikePlate" then ",1" elseif d.Name == "StrikeSlip" then marked(d) elseif d:FindFirstChild("Face") then ",5" else "") .. "]") -- the last number: drawn with the edge of its Highlight
+			elseif class == "Part" and d.Name == "StrikeTileCopy" then
+				if d.CFrame.Position.Y > -400 then table.insert(copies, "[" .. d.d.piece .. "," .. n(d.Size.X / d.d.full) .. "," .. v3(d.CFrame.Position) .. "," .. v3(d.CFrame.XVector) .. "," .. v3(d.CFrame.YVector) .. "]") end
 			elseif class == "Part" and d.Name == "StrikeAir" then
 				table.insert(air, "[" .. v3(d.CFrame.Position) .. "," .. n(d.Size.X) .. "]")
 			elseif class == "CornerWedgePart" and d.Transparency < 1 then
@@ -70,7 +72,7 @@ return {
 			for _, s in TOUCHES do table.insert(sent, string.format('{"kind":"%s","p":[%s],"size":%s}', s.kind, v3(s.p), n(s.size))) end
 			table.clear(TOUCHES)
 		end
-		local extra = string.format('"high":[%s],"cc":%s,"touch":[%s],"air":[%s],', table.concat(high, ","), cc, table.concat(sent, ","), table.concat(air, ","))
+		local extra = string.format('"high":[%s],"cc":%s,"touch":[%s],"air":[%s],"copies":[%s],', table.concat(high, ","), cc, table.concat(sent, ","), table.concat(air, ","), table.concat(copies, ","))
 		return string.format('{"t":%s,' .. extra .. '"beams":[%s],"lights":[%s],"bursts":[%s],"meshes":[%s],"stones":[%s],"ice":[%s],"mouth":%s}', n(t), table.concat(beams, ","), table.concat(lights, ","), table.concat(bursts, ","), table.concat(bones, ","), table.concat(stones, ","), table.concat(ice, ","), if mouth then "[" .. v3(mouth.WorldPosition) .. "," .. v3(mouth.WorldCFrame.LookVector) .. "]" else "null")
 	end,
 }

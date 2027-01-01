@@ -57,18 +57,21 @@ for _, who in { hero, foe } do
 	face.Name, face.Face, face.Texture = "Face", M.env.Enum.NormalId.Front, "face"
 	face.Parent = who.Head
 end
-if OPT.houses then -- stand-ins for what is built round a fight: walls and two halves of a roof
-	for i = 0, 7 do
-		local a = i * math.pi / 4 + 0.3
-		local seat = CFrame.lookAt(vec(0, 0, -6) + vec(math.cos(a), 0, math.sin(a)) * (19 + 5 * (i % 3)), vec(0, 0, -6))
-		for _, p in { { vec(9, 6, 7), vec(0, 3, 0), "#8d7f6c", 0 }, { vec(10, 0.5, 5.4), vec(0, 7.3, 2.1), "#5b4436", 0.7 }, { vec(10, 0.5, 5.4), vec(0, 7.3, -2.1), "#654c3b", -0.7 }, { vec(2, 3.6, 0.3), vec(1, 1.8, -3.6), "#3b2b20", 0 } } do
-			local part = new("Part")
-			part.Name, part.Size, part.Color, part.Anchored, part.Transparency = "StandHouse", p[1], M.env.Color3.fromHex(p[3]), true, 0
-			part.CFrame = seat * (CFrame.new(p[2]) * CFrame.Angles(p[4], 0, 0))
-			part.Parent = ws
-			table.insert(M.near, part)
-		end
-	end
+for i, p in PIECES or {} do -- duel.py --houses: what really stands round the green
+	local part = new("Part")
+	part.Name, part.Size, part.Color, part.Anchored, part.Transparency = "Piece", vec(p.s[1], p.s[2], p.s[3]), M.env.Color3.new(p.k[1], p.k[2], p.k[3]), true, 0
+	part.CFrame = CFrame.new(vec(p.c[1], p.c[2], p.c[3]))
+	part.d.piece, part.d.full, part.d.tris = i - 1, part.Size.X, p.t
+	part.Parent = ws
+	table.insert(M.near, part)
+end
+-- hair and belt as stage.js draws them, so that a copy of a whole person has them
+local EXTRA = { { "Head", vec(1.3, 0.55, 1.3), vec(0, 0.45, 0.05), "#1f1a1c" }, { "Head", vec(1.3, 0.9, 0.4), vec(0, 0.1, 0.48), "#1f1a1c" }, { "LowerTorso", vec(2.06, 0.2, 1.06), vec(0, 0.12, 0), "#2a211b" }, { "UpperTorso", vec(0.35, 1.5, 1.03), vec(0.35, 0, 0), "#3a2c22" } }
+local worn = {}
+for _, e in EXTRA do
+	local p = new("Part")
+	p.Name, p.Size, p.Color, p.Parent = "Worn", e[2], M.env.Color3.fromHex(e[4]), foe
+	table.insert(worn, { part = p, on = e[1], at = CFrame.new(e[3]) })
 end
 local trail = new("Trail")
 trail.Name = "SwingTrail"
@@ -196,6 +199,7 @@ for f, F in OPT.me do
 	place(foe, OPT.foe[f], vec(math.sin(turn), 0, math.cos(turn)))
 	blade.CFrame = pose(F, 16) * CFrame.new(0, (OPT.tip - 0.9) / 2, 0)
 	drag(foe, f)
+	for _, w in worn do w.part.CFrame = foe[w.on].CFrame * w.at end
 	camera(OPT.cams[f])
 	WAY.now = f
 	do -- between two swings the points still ride on the blade

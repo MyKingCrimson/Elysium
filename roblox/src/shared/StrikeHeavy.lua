@@ -183,6 +183,12 @@ local function band(cut: any)
 				end
 				from = lerp(from, to, 0.85 * u ^ 1.5)
 			end
+			-- a swing that is made again: only its stretch behind the blade is there
+			if cut.sweep then
+				local first, last = from, to
+				to = lerp(first, last, cut.sweep)
+				from = lerp(first, last, math.max(0, cut.sweep - (cut.trails or 1)))
+			end
 			for _, layer in layers do
 				local spec = layer.spec
 				local gone = math.clamp(u / spec.Ends, 0, 1)
@@ -223,6 +229,7 @@ local function band(cut: any)
 					link.beam.CurveSize0, link.beam.CurveSize1 = bow, bow
 					link.beam.FaceCamera = false
 					link.beam.Brightness = spec.Bright or 1
+					if cut.dim then link.beam.Color = ColorSequence.new(spec.Tint:Lerp(cut.dim, cut.dims or 0)) end
 					link.beam.Width0, link.beam.Width1 = w0, w1
 					link.beam.TextureLength = (s0s[i + 1] - s0s[i]) / W.Picture
 					link.beam:SetTextureOffset((start + s0s[i] / W.Picture + (spec.Flow or 0) * (now - t0)) % 1)

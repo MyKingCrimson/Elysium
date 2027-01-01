@@ -240,7 +240,49 @@ calls.BulkMoveTo = function(_, parts, frames) for i, p in parts do p.CFrame = fr
 local ground = new("Part")
 ground.Anchored = true
 ground.Color = colour(0.4, 0.5, 0.3)
+-- a level look meets what stands there: its triangles if the viewer gave them, else its box
+local function look(o, v)
+	local best, hit = 1, nil
+	for _, p in near do
+		local c, h = p.CFrame.Position, p.Size / 2
+		local t0, t1, face = 0, 1, nil
+		for _, a in { "X", "Y", "Z" } do
+			local from, along = o[a] - c[a], v[a]
+			if math.abs(along) < 1e-9 then if math.abs(from) > h[a] then t1 = -1 end continue end
+			local x, y = (-h[a] - from) / along, (h[a] - from) / along
+			if math.min(x, y) > t0 then t0, face = math.min(x, y), { a, if along > 0 then -1 else 1 } end
+			t1 = math.min(t1, math.max(x, y))
+		end
+		if t0 >= t1 or t0 >= best or not face then continue end
+		local tris = p.d.tris
+		if not tris or #tris == 0 then
+			best, hit = t0, { Position = o + v * t0, Normal = vec(if face[1] == "X" then face[2] else 0, if face[1] == "Y" then face[2] else 0, if face[1] == "Z" then face[2] else 0), Instance = p, Material = "Material.Wood" }
+			continue
+		end
+		local r = o - c
+		for i = 1, #tris, 9 do
+			local a = vec(tris[i], tris[i + 1], tris[i + 2])
+			local e1, e2 = vec(tris[i + 3], tris[i + 4], tris[i + 5]) - a, vec(tris[i + 6], tris[i + 7], tris[i + 8]) - a
+			local q = v:Cross(e2)
+			local det = e1:Dot(q)
+			if math.abs(det) < 1e-9 then continue end
+			local s = r - a
+			local u = s:Dot(q) / det
+			if u < 0 or u > 1 then continue end
+			local w = s:Cross(e1)
+			local k = v:Dot(w) / det
+			if k < 0 or u + k > 1 then continue end
+			local t = e2:Dot(w) / det
+			if t > 0 and t < best then
+				local normal = e1:Cross(e2).Unit
+				best, hit = t, { Position = o + v * t, Normal = if normal:Dot(v) > 0 then -normal else normal, Instance = p, Material = "Material.Wood" }
+			end
+		end
+	end
+	return hit
+end
 calls.Raycast = function(_, origin, dir)
+	if math.abs(dir.Y) < 1e-6 then return look(origin, dir) end
 	if dir.Y < 0 and origin.Y > 0 and origin.Y + dir.Y <= 0 then
 		local k = origin.Y / -dir.Y
 		return { Position = vec(origin.X + dir.X * k, 0, origin.Z + dir.Z * k), Normal = vec(0, 1), Instance = ground, Material = "Material.Grass" }
