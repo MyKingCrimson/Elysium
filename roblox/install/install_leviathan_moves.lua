@@ -273,7 +273,7 @@ table.insert(NEW, { path = 'ReplicatedStorage.Leviathans.LeviathanLiving', class
 --!strict
 -- Purpose: Lotan alive. Her body is moved live, never played from a film: the neck hangs on muscles, the trunk swims the road the head swam, fins and feelers drag behind. Pure numbers, no instances; the server runs the same body for its hitboxes.
 -- Dependencies: LeviathanRig<Who> (joints at rest).
--- Public: new(rig, seed, bare?) -> animal (calm = true: far away, arms and feelers rest) with :stage(name, t), :windup(id, x, z, seconds, t, from?), :step(t, x, z, yaw, speed, look?) -> show, :pose(out), :solids(out, core) -> capsules, :ready().
+-- Public: new(rig, seed, bare?) -> animal (calm = true: far away, arms and feelers rest) with :stage(name, t), :windup(id, x, z, seconds, t, ship's heading?, her beam?), :step(t, x, z, yaw, speed, look?) -> show, :pose(out), :solids(out, core) -> capsules, :ready().
 --
 -- Lengths in studs, y above the still sea. Shapes are written in lengths of 30 studs: ahead, left, up, seen from where the neck leaves the water.
 -- A bend is made by one will and reaches every joint at its own moment: eyes, head, neck, root, trunk. Nothing is a loop.
@@ -316,11 +316,30 @@ local SHAPES: { [string]: { { number } } } = {
 	low = { { 24, 1, 9 }, { 19, 1.5, 14.5 }, { 12, 2, 18.5 }, { 4, 2, 19.5 }, { -3, 2, 16.5 }, { -6.5, 2.2, 10.5 }, { -5.6, 2.4, 3.6 }, { -3.5, 3, -4 } }, -- over the water, eye to eye with a ship
 	hit = { { 33, -13, 2 }, { 28, -10.5, 12 }, { 20.5, -7.5, 20 }, { 11, -4, 23.5 }, { 1.5, -1, 21 }, { -4.5, 1, 14 }, { -5.5, 2, 5 }, { -3.5, 3, -4 } },
 	under = { { 44, -14, -13 }, { 37, -13.5, -5.5 }, { 31, -11.5, 5 }, { 22.5, -8, 14.5 }, { 12, -4.2, 17.5 }, { 2.5, -0.8, 13.5 }, { -2.6, 1.6, 5.5 }, { -3.3, 3, -4 } },
+	-- the other three blows: what the neck does meanwhile
+	aside = { { 9.5, 13.5, 17 }, { 5, 13.5, 23 }, { -1.5, 12, 27 }, { -8.5, 9, 26 }, { -12.5, 6, 20 }, { -11, 4, 12.5 }, { -6.8, 3, 4.5 }, { -3.5, 3, -4 } }, -- leans away and sinks: her weight is going into the tail
+	flung = { { -3, 13, 27 }, { -8, 13, 32 }, { -14, 11.5, 31.5 }, { -17, 8.5, 26.5 }, { -15.5, 5.5, 19.5 }, { -11, 4, 12 }, { -6.5, 3, 4.5 }, { -3.5, 3, -4 } },
+	hang = { { 30, -6, 29 }, { 24.5, -5, 34 }, { 17, -3.5, 36.5 }, { 8, -1.5, 34.5 }, { 0.5, 0.4, 27.5 }, { -4, 1.8, 17.5 }, { -4.8, 2.4, 7 }, { -3.5, 3, -4 } }, -- over the ship, waiting
+	press = { { 31, -5, 18 }, { 27, -4.5, 24.5 }, { 20, -3.5, 29 }, { 11, -2, 29.5 }, { 2.5, 0, 24.5 }, { -3, 1.6, 16 }, { -4.6, 2.4, 6.4 }, { -3.5, 3, -4 } },
+	call = { { -6, 2.5, 55 }, { -6.5, 2.8, 48.5 }, { -7.5, 3, 41 }, { -9, 2.8, 33 }, { -10.2, 2.5, 25 }, { -9.3, 2.3, 16 }, { -6, 2.4, 6 }, { -3.5, 3, -4 } }, -- one mast of flesh, her throat to the sky
+	cast = { { 23, -4, 33 }, { 17.5, -3, 38.5 }, { 9.5, -1.8, 41 }, { 1.5, -0.4, 37 }, { -4, 1, 29 }, { -6, 2, 18.5 }, { -5.2, 2.5, 7 }, { -3.5, 3, -4 } },
 	gone = { { 92, -4, -17 }, { 76, -8, -17 }, { 60, -11.5, -16 }, { 46, -13, -11 }, { 36, -12, -3 }, { 27, -9.4, 5 }, { 17, -5.6, 8.8 }, { 7, -1.6, 7 }, { 0.6, 1.4, 2 }, { -2.8, 3, -5 } },
 }
 -- a blow: when each shape is reached, in seconds from the blow
 local STRIKE: { [string]: { { any } } } = {
 	ram = { { -2.45, "back" }, { -1.72, "coil" }, { -0.76, "coil" }, { 0.03, "hit" }, { 0.88, "under" }, { 3.9, "gone" } },
+}
+-- The blows she gives standing. keys: as above, for the neck. over = when she is free again. Tail and coil: her backs go under first, and her hinder part
+-- comes up at the ship; `first` = the joint of the spine from which it does (`back` = where the first arch begins). What lies between runs deep and unseen.
+local ACT: { [string]: any } = {
+	tail = { keys = { { -2.9, "aside" }, { -0.7, "aside" }, { 0.15, "flung" }, { 1.6, "back" }, { 4, "tall" } }, over = 5.4, first = 45 },
+	coil = { keys = { { -3.1, "loom" }, { -1.2, "hang" }, { -0.35, "hang" }, { 0.2, "press" }, { 3, "press" }, { 5.6, "tall" } }, over = 7.8, first = 35, back = 37 },
+	bolt = { keys = { { -1.15, "call" }, { -0.05, "call" }, { 0.3, "cast" }, { 1.3, "loom" }, { 3, "tall" } }, over = 3.2 },
+}
+local HIND = {
+	Under = 1.5, Swap = 0.5, Deep = 32, -- seconds until her backs are gone, seconds for the way below, and how deep they lie then
+	Tail = { Off = 13, Turn = -0.85, Foot = -6.5, Low = 50, Up = { -3.1, -1.45 }, Down = { 1, 2.2 } }, -- lengths from the ship to where it stands; radians off the line to her, so it stands in sight; its lowest joint
+	Coil = { Half = 10.5, Wide = 7, Rail = { 86, 75 }, High = { 5.2, 0.7 }, Up = { -3.2, -1.5 }, Down = { 3.3, 4.7 } }, -- two arches beside the hull: half their length, how far from her keel while they wait, half her own thickness where the first arch begins and how much less at the end of the second, how high before and then
 }
 local LAND = { ahead = 33 - CFG.Root[1], left = -13 - CFG.Root[2] } -- where the head comes down, from the root
 -- what she may choose next: shape, how often, tilt of the head in degrees, how long she may stare (0 to 1)
@@ -404,6 +423,7 @@ function Living.new(rig: Rig, seed: number, bare: boolean?): any
 		curl = 0, wave = 0, breath = 0, rage = 0, gape = 9, blow = nil :: any,
 		road = {} :: { V }, mile = {} :: { number }, -- where the root has been, newest last, and the way swum until there
 		gone = 0, long = 66, slid = 0, extra = 0, part = 0, stem = 1, turn = 0, lookOff = 0, deep = 0, way = {} :: { V }, loose = create(0, 0, 0), looseRate = create(0, 0, 0), slidTo = nil :: number?, ease = false, easeAt = -100, head = create(0, 0, -1), headRate = create(0, 0, 0), tilt = 0, tiltRate = 0,
+		act = nil :: any, splash = create(0, 0, 0), splashAt = -100, struck = -100, upSince = -100, q = {} :: { V }, side = {} :: { V },
 		glance = create(0, 0, 0), eye = { 0, 0, 0, 0 }, eyeTo = { 0, 0 }, nextEye = 0,
 		p = {} :: { V }, r = {} :: { V }, u = {} :: { V }, b = {} :: { V }, old = {} :: { V }, oldRate = {} :: { V }, push = {} :: { V },
 		limb = {} :: any, asked = nil :: string?,
@@ -466,11 +486,18 @@ end
 
 -- is she up, with her head over the water, so that a blow can be told?
 function Living.ready(self: any): boolean
-	return self.mode == "stand" and self.blow == nil and self.clock - self.since > 1
+	return self.mode == "stand" and self.blow == nil and self.act == nil and self.clock - self.since > 1
 end
 
-function Living.windup(self: any, id: string, x: number, z: number, seconds: number, t: number)
-	if STRIKE[id] and self.mode == "stand" then
+function Living.windup(self: any, id: string, x: number, z: number, seconds: number, t: number, ship: number?, beam: number?)
+	if ACT[id] and self.mode == "stand" and not self.blow and not self.act then
+		local d = create(x - self.spot.x, 0, z - self.spot.z)
+		d = magnitude(d) < 1 and ahead(self.wantYaw) or normalize(d)
+		self.act = { id = id, at = t + seconds, told = t, def = ACT[id], place = create(x, 0, z), to = d, ship = ship or math.atan2(-d.x, -d.z) + 1.2, beam = beam or 24 }
+		for i = 1, N do
+			self.from[i] = self.aim[i]
+		end
+	elseif STRIKE[id] and self.mode == "stand" and not self.act then
 		local d = create(x - self.spot.x, 0, z - self.spot.z) -- the same line LeviathanHunt lays her hitboxes on
 		if magnitude(d) < 1 then
 			d = ahead(self.wantYaw)
@@ -560,6 +587,20 @@ local function wish(self: any, i: number): (V, number, number)
 		e = t - b.at
 		local w = e < -0.8 and 4.6 or e < -0.45 and 4.6 + 6.4 * soft(-0.8, -0.45, e) or 11 - 4.5 * soft(0.3, 1.2, e)
 		return s, w * (1.1 - 0.1 * u), 0.86
+	end
+	local act = self.act
+	if act then
+		local keys = act.def.keys
+		local e = t - act.at - 0.34 * u -- her head has the thought first
+		local s, to = self.from[i], EVEN[keys[1][2]][i]
+		local a, c = act.told - act.at, keys[1][1]
+		for j = 1, #keys - 1 do
+			if e > keys[j][1] then
+				s, to, a, c = EVEN[keys[j][2]][i], EVEN[keys[j + 1][2]][i], keys[j][1], keys[j + 1][1]
+			end
+		end
+		local quick = soft(-0.5, -0.1, e) * (1 - soft(0.5, 1.4, e))
+		return s + (to - s) * soft(a, c, e), (3.4 + 4.6 * quick) * (1.1 - 0.25 * u), 0.78
 	end
 	local k = (t - self.poseAt - CFG.Mind * u) / self.poseLong
 	k = soft(0, 1, k)
@@ -658,6 +699,9 @@ local function steer(self: any, h: number)
 			self.swing += (min(1, abs(off) / 1.2) - self.swing) * min(1, h * 1.6)
 			local v = (goal - flat) * 0.9
 			local far = magnitude(v)
+			if self.act then
+				v *= 0.15 -- she stays where she gives it from
+			end
 			v = far > 6 * U and v * (6 * U / far) or v
 			self.vel += (v - self.vel) * min(1, h * 1.4)
 			flat += self.vel * h
@@ -759,6 +803,137 @@ local function trunk(self: any, back: number): V
 	return p * create(1, 0, 1) + side * lateral * U + UP * (y * U + p.y * (0.3 + 0.7 * exp(-max(0, back - 2) / 70)))
 end
 
+---------------------------------------------------------------------- her hinder part at the ship: tail and coil
+
+-- the tail, joint by joint from its foot: stands hooked back over the water, lets go, and lies along the line through the ship, the thick of it first and the tip last
+local function tail(self: any, act: any, e: number)
+	local T = HIND.Tail
+	local spine, first, many = self.rig.spine, act.def.first, #self.rig.spine
+	local c, s = cos(T.Turn), sin(T.Turn)
+	local d = act.to
+	local g = create(d.x * c - d.z * s, 0, d.z * c + d.x * s) -- from the foot to the ship: the foot stands between her and the ship, off to one side
+	local up, down = soft(T.Up[1], T.Up[2], e), soft(T.Down[1], T.Down[2], e)
+	local p = act.place - g * (T.Off * U) + UP * ((T.Foot - T.Low * (1 - up) - 16 * down) * U)
+	act.foot = act.place - g * (T.Off * U)
+	local side = create(g.z, 0, -g.x)
+	local long = spine[many] - spine[first]
+	local q, r = self.q, self.side
+	q[first], r[first] = p, side
+	for i = first + 1, many do
+		local u = ((spine[i] + spine[i - 1]) * 0.5 - spine[first]) / long
+		local w = e - 0.2 * u
+		local k = clamp((w + 0.78) / 0.78, 0, 1) ^ 2
+		local stand = 90 + 34 * u * u + 15 * u * soft(-1.3, -0.8, e) + (17 * (1 - soft(-1.9, -1.3, e)) + 2) * sin(2.6 * e - 3.4 * u)
+		local lie = 66 * (1 - soft(0, 0.28, u)) - 2 + 9 * exp(-3.2 * max(0, w)) * sin(8.5 * max(0, w) - 5 * u) * u - 20 * down * u
+		local a = (stand + (lie - stand) * k) * pi / 180
+		p += (g * cos(a) + UP * sin(a)) * (spine[i] - spine[i - 1])
+		q[i], r[i] = p, side
+	end
+end
+
+local ROPE: { V }, MILE: { number } = {}, {}
+-- two arches of her back, one on each side of the hull, joined under the stern; they lean in and shut
+local function coil(self: any, act: any, e: number)
+	local C = HIND.Coil
+	local h, w = ahead(act.ship), left(act.ship)
+	local up, down = soft(C.Up[1], C.Up[2], e), soft(C.Down[1], C.Down[2], e)
+	local shut = clamp((e + 0.5) / 0.5, 0, 1) ^ 2
+	local pulse = e > 0 and (exp(-((e - 1.1) / 0.22) ^ 2) + exp(-((e - 2.2) / 0.22) ^ 2)) * (1 - down) or 0 -- she squeezes twice more
+	local apart = C.Wide + 0.9 * soft(-1, -0.6, e) + 2.5 * down + 1.3 * (e > 0 and soft(0.25, 0.8, e) or 0) - 1.3 * pulse
+	local high = C.High[1] + 0.9 * soft(-1, -0.6, e) + (C.High[2] - C.High[1] - 0.9) * shut + 0.9 * (e > 0 and soft(0.25, 0.8, e) or 0) - 0.9 * pulse
+	local low = -17 * (1 - up) - 17 * down
+	local last = 40
+	for i = 0, last do
+		local v = i / last
+		local rail = (act.beam * 0.5 + C.Rail[1] - C.Rail[2] * v) / U -- against her planks, however wide she is
+		local wide = apart + (rail - C.Wide - 0.9) * shut
+		local x, y, z
+		if v < 0.42 or v > 0.58 then
+			local one = v < 0.42
+			local a = one and v / 0.42 or (v - 0.58) / 0.42
+			local arch = max(0, sin(pi * a)) ^ 0.72
+			x, z = (one and 1 or -1) * C.Half * (1 - 2 * a), (one and 1 or -1) * wide
+			y = -5 + (high + 5) * arch + 0.35 * sin(1.9 * e + 9 * v) * arch
+			if not one then
+				y -= 0.9 * arch * (1 - soft(-2, -1.2, e)) * up -- the far side comes up a moment later
+			end
+		else
+			local a = (v - 0.42) / 0.16
+			x, y, z = -C.Half - 2.5 * sin(pi * a), -5 - 3 * sin(pi * a), wide * cos(pi * a)
+		end
+		ROPE[i + 1] = act.place + h * (x * U) + w * (z * U) + UP * ((y + low) * U)
+		MILE[i + 1] = i > 0 and MILE[i] + magnitude(ROPE[i + 1] - ROPE[i]) or 0
+	end
+	act.foot = act.place
+	local spine, first, many = self.rig.spine, act.def.first, #self.rig.spine
+	local slide = (1.3 * min(e + 3.2, 2.8) + 0.25 * max(0, e)) * U -- her scales run past the rails until she shuts
+	local at = 1
+	local q, r = self.q, self.side
+	for i = first, many do
+		local s = spine[i] - spine[act.def.back] + slide
+		if s < 0 then
+			q[i] = ROPE[1] + (h * 0.45 - UP * 0.893) * -s
+		elseif s <= MILE[last + 1] then
+			while at < last and MILE[at + 1] < s do
+				at += 1
+			end
+			q[i] = ROPE[at] + (ROPE[at + 1] - ROPE[at]) * clamp((s - MILE[at]) / max(MILE[at + 1] - MILE[at], 1e-6), 0, 1)
+		else -- the rest of her hangs down from the end of the second arch
+			q[i] = q[i - 1] + (h * 0.45 - UP * 0.893) * (spine[i] - spine[i - 1])
+		end
+	end
+	for i = first, many do
+		local d = q[max(i - 1, first)] - q[min(i + 1, many)]
+		local flat = sqrt(d.x * d.x + d.z * d.z)
+		r[i] = flat > 1 and create(-d.z / flat, 0, d.x / flat) or r[i - 1] or w
+		local lean = dot(act.place - q[i], r[i]) > 0 and -1 or 1 -- her crest bends in over the ship
+		r[i] = normalize(r[i] + UP * (lean * 0.38 * shut * (1 - down)))
+	end
+end
+
+-- how far the hinder part has left the road, 0 to 1; it changes over only while it is out of sight
+local function away(act: any, t: number): number
+	local back = act.at + act.def.over - 3
+	return soft(act.told + HIND.Under, act.told + HIND.Under + HIND.Swap, t) * (1 - soft(back, back + HIND.Swap, t))
+end
+
+local function hinder(self: any)
+	local act = self.act
+	if not act or not act.def.first then
+		return 0
+	end
+	local k = away(act, self.clock)
+	if k <= 0 then
+		return 0
+	end
+	local P, q, first = self.p, self.q, act.def.first;
+	(act.id == "tail" and tail or coil)(self, act, self.clock - act.at)
+	if not act.fore then -- the last joint that still hangs from the neck
+		act.fore = first - 4
+		for i = 22, first - 4 do
+			if P[i].y < -15 * U then
+				act.fore = i
+				break
+			end
+		end
+	end
+	local f = act.fore
+	local a, b = P[f], q[first]
+	local long = magnitude(b - a)
+	local ta, tb = normalize(P[f] - P[f - 1]) * long, normalize(q[first + 1] - q[first]) * long
+	for i = f + 1, #P do
+		local to = q[i]
+		if i < first then
+			local u = (i - f) / (first - f)
+			local u2, u3 = u * u, u * u * u
+			to = a * (2 * u3 - 3 * u2 + 1) + ta * (u3 - 2 * u2 + u) + b * (3 * u2 - 2 * u3) + tb * (u3 - u2)
+			to = create(to.x, min(to.y, max(a.y, b.y) - 5 * U * sin(pi * u)), to.z)
+		end
+		P[i] += (to - P[i]) * k
+	end
+	return k
+end
+
 -- her whole line from the tip of the neck backwards, and every joint laid on it
 local LINE: { V }, RIGHT: { V }, MILES: { number } = {}, {}, {}
 local function lay(self: any, h: number)
@@ -845,15 +1020,20 @@ local function lay(self: any, h: number)
 		way[i] = d
 		P[i] = P[i - 1] + d * long
 	end
+	local hind = hinder(self)
+	local from = hind > 0.5 and self.act.def.first or many + 1
 	local side = -left(self.heading[1])
 	for i = 1, many do
+		if i >= from then
+			R[i] = self.side[i]
+		end
 		local d = P[max(i - 1, 1)] - P[min(i + 1, many)]
 		d = normalize(d)
 		-- the back is handed on from joint to joint and rolls upright only as fast as flesh can
 		side = normalize(side - d * dot(side, d))
 		local level = R[i]
 		local off = dot(cross(side, level), d)
-		local a = clamp(-off * 0.35, -0.16, 0.16) * (i > 1 and 1 or 0)
+		local a = i >= from and clamp(-off, -0.6, 0.6) or clamp(-off * 0.35, -0.16, 0.16) * (i > 1 and 1 or 0)
 		side = normalize(side * cos(a) + cross(d, side) * -sin(a))
 		R[i], Q[i], B[i] = side, cross(side, d), -d
 	end
@@ -896,11 +1076,17 @@ local function face(self: any, h: number)
 	local want = normalize(flat + UP * (down * 0.72 - 0.05 + 0.06 * wander(self.seed + 3, t * 0.5)))
 	local q = (self.mode == "stand" and 0.84 or self.mode == "rise" and 0.8 * soft(30, 2, self.slid) or 0) * (1 - soft(-0.75, -0.1, e))
 	want = normalize(tangent * (1 - q) + want * q)
+	local act = self.act
+	local ae = act and t - act.at or -99
+	if act and act.id == "bolt" then -- her face to the clouds, then down at the ship
+		local sky = soft(-2, -1.1, ae) * (1 - soft(-0.05, 0.22, ae))
+		want = normalize(want * (1 - sky) + (UP + flat * 0.25) * sky)
+	end
 	local angle = dot(want, tangent)
 	if angle < 0.66 then -- a neck can only bend so far
 		want = normalize(want + tangent * (0.66 - angle) * 2.2)
 	end
-	local w = e > -0.75 and 15 or 4
+	local w = (e > -0.75 or ae > -0.1 and ae < 0.6) and 15 or 4
 	self.headRate += (w * w * (want - self.head) - 1.66 * w * self.headRate) * h
 	self.head = normalize(self.head + self.headRate * h)
 	self.tilt, self.tiltRate = pull(self.tilt, self.tiltRate, ((b and 0 or self.tiltTo) + 4 * wander(self.seed + 8, t * 0.21)) * q, 2.2, 0.8, h, 0)
@@ -911,14 +1097,23 @@ local function face(self: any, h: number)
 	local effort = b and 1 or 0
 	self.breath += h * (0.95 + 0.9 * effort + 0.2 * wander(self.seed + 21, t * 0.3))
 	local rage = b and max(soft(-3.2, -0.9, e) * (1 - soft(0.1, 0.9, e)), 0) or self.mode == "rise" and 0.85 * soft(40, 8, self.slid) * (1 - soft(4.6, 7, t - self.since)) or max(0, wander(self.seed + 14, t * 0.13)) * 0.45
+	if act then
+		rage = max(rage, soft(-2.4, -1, ae) * (1 - soft(0.4, 1.8, ae)))
+	end
 	self.rage += (rage - self.rage) * min(1, h * (rage > self.rage and 3.2 or 1.3))
 	local gape = 13 + 4 * sin(self.breath) + 30 * self.rage
 	if b then
 		gape = e < -0.95 and gape + 6 * soft(-3, -1, e) or e < 0.05 and 56 or max(8, 56 - 320 * (e - 0.05))
+	elseif act then
+		if act.id == "bolt" then
+			gape = 14 + 40 * soft(-1.9, -1.1, ae) * (1 - soft(0.9, 2, ae)) - 30 * soft(-0.12, 0, ae) * (1 - soft(0.1, 0.3, ae))
+		elseif act.id == "coil" then
+			gape += 12 * soft(-1.5, -0.6, ae) * (1 - soft(2.6, 3.6, ae))
+		end
 	elseif self.mode == "swim" then
 		gape = 9 + 2 * sin(self.breath)
 	end
-	self.warn += ((b and not b.calm and soft(-2.2, -1.5, e) * (1 - soft(-0.74, -0.5, e)) or 0) - self.warn) * min(1, h * 14)
+	self.warn += ((b and not b.calm and soft(-2.2, -1.5, e) * (1 - soft(-0.74, -0.5, e)) or act and act.id == "coil" and 0.7 * soft(-2.2, -1.4, ae) * (1 - soft(0, 0.6, ae)) or 0) - self.warn) * min(1, h * 14)
 	self.gape += (gape - self.gape) * min(1, h * (e > 0 and 22 or e > -1.2 and 9 or 3.4))
 end
 
@@ -963,6 +1158,8 @@ local function spread(self: any, h: number)
 	local t, b = self.clock, self.blow
 	local e = b and t - b.at or -99
 	local swim = self.mode == "swim" or self.slid > 40
+	local act = self.act
+	local ae = act and act.id == "bolt" and t - act.at or nil
 	for _, l in self.limb do
 		local j = l.joint
 		local y = self.p[j].y / U
@@ -1006,19 +1203,27 @@ local function spread(self: any, h: number)
 			local pushed, blown = inside(a), inside(v)
 			local drag = wet == 1 and 0.9 or 0.28
 			local ta, tb = clamp(-dot(fa, pushed) - dot(fa, blown) * drag, -6, 6) * 57.3 * 0.55, clamp(-dot(fb, pushed) - dot(fb, blown) * drag, -6, 6) * 57.3 * 0.55
+			-- calling the lightning: pair after pair goes up past her head, the lowest first, and all are thrown at the ship, the highest first
+			local call = ae and i < 9 and soft(-2.35 + 0.13 * (8 - i), -1.7 + 0.13 * (8 - i), ae) * (1 - soft(0.02 + 0.035 * i, 0.2 + 0.035 * i, ae)) or 0
+			local cast = ae and i < 9 and soft(0.02 + 0.035 * i, 0.2 + 0.035 * i, ae) * (1 - soft(0.9, 2.2, ae)) or 0
 			local flat = b and soft(-0.62, -0.25, e) * (1 - soft(1.2, 2.4, e)) or 0 -- laid along the neck for the strike
 			if l.kind == "arm1" then
 				local w = (i < 8 and 3.1 or 3.8) + 4 * warn
 				local up = (l.set + (13 * own + 1.5 * sin(self.breath + l.set)) * (1 - warn) + 30 * warn) * open - 17 * (1 - open) + 7 * row
 				local aft = (l.lie + 8 * wander(self.seed + 130 + i * 3 + l.side, t * l.pace * 0.8) * (1 - warn) + 15 * warn) * open - 27 * (1 - open) + 13 * row
+				w += 3 * max(call, cast)
+				up, aft = up + (14 + 2.5 * sin(23 * t + i) * call - up) * call - (20 + up) * cast, aft + (68 + 3 * (i % 3) - aft) * call - (30 + aft) * cast
 				l.a, l.av = pull(l.a, l.av, up * (1 - flat) - 9 * flat, w, 0.5, h, ta)
 				l.b, l.bv = pull(l.b, l.bv, aft * (1 - flat) - 33 * flat, w, 0.5, h, tb)
-				l.a, l.b = clamp(l.a, -38, 48), clamp(l.b, -46, 34)
+				l.a, l.b = clamp(l.a, -38, 48), clamp(l.b, -46, 74)
 			elseif l.kind == "arm2" then
 				local to = ((-l.set * 0.8 - 13 * wander(self.seed + 170 + i * 5 + l.side, t * l.pace * 1.2 + 0.4)) * (1 - warn) - 45 * warn) * open + 9 * (1 - open) - 6 * row
+				to = to + (22 - to) * call
+				l.b, l.bv = pull(l.b, l.bv, 52 * call, 6, 0.5, h, 0) -- the elbow opens upwards only for this
 				l.a, l.av = pull(l.a, l.av, to, 3.6 + 3 * warn, 0.42, h, ta * 0.8)
 				l.a = clamp(l.a, -60, 36)
 			else
+				warn = max(warn, call) -- every finger spread
 				local grip = max(0, wander(self.seed + 90 + i * 3 + l.side, t * 0.33)) -- a hand closes and opens now and then
 				local to = -6 + 30 * warn - 38 * grip * grip * (1 - warn) - 20 * (1 - open)
 				l.a, l.av = pull(l.a, l.av, to, 4.4, 0.4, h, ta * 0.5)
@@ -1056,7 +1261,24 @@ local function tick(self: any, h: number)
 			begin(self, "hidden")
 		end
 	elseif self.mode == "stand" then
-		if b and t > b.at + CFG.Dive then
+		local act = self.act
+		if act then
+			if act.def.first then
+				local back = act.at + act.def.over
+				self.deep = HIND.Deep * soft(act.told, act.told + HIND.Under, t) * (1 - soft(back - 2.5, back, t))
+				if act.foot and not act.broke and t > act.at + (act.id == "tail" and -2.7 or -2.6) then -- it breaks the water
+					act.broke, self.splash, self.splashAt = true, act.foot, t
+				end
+				if not act.fell and t >= act.at then
+					act.fell, self.splash, self.splashAt, self.struck = true, act.place, t, act.at
+				end
+			end
+			if t > act.at + act.def.over then
+				self.act, self.deep = nil, 0
+				self.pose_, self.goal, self.poseAt, self.turnOff, self.tiltTo = "tall", EVEN.tall, -100, 0, 0
+				self.nextMood = t + 0.2
+			end
+		elseif b and t > b.at + CFG.Dive then
 			self.blow = nil
 			follow(self)
 			begin(self, "swim")
@@ -1073,6 +1295,12 @@ local function tick(self: any, h: number)
 		end
 	end
 	-- swimming she is one long line; a stem bends up out of the trunk as she rises
+	if b and not b.calm and not b.fell and t >= b.at then
+		b.fell, self.splash, self.splashAt, self.struck = true, b.place, t, b.at
+	end
+	if self.mode == "rise" and self.slid < 12 and self.upSince < self.since then -- her head comes through
+		self.upSince, self.splash, self.splashAt = t, create(self.root.x, 0, self.root.z), t
+	end
 	self.stem += ((self.mode == "swim" and 0 or 1) - self.stem) * min(1, h * (self.mode == "swim" and 1.1 or 2))
 	steer(self, h)
 	neck(self, h)
@@ -1222,10 +1450,19 @@ function Living.pose(self: any, out: { number })
 			turns(out, l.n, LEFT, l.a, UP, l.b)
 		elseif l.kind == "arm1" then
 			turns(out, l.n, AHEAD, s * l.a, UP, s * l.b)
+		elseif l.kind == "arm2" and l.b > 0.05 then
+			turns(out, l.n, AHEAD, s * l.a, UP, s * l.b)
 		else
 			turns(out, l.n, AHEAD, s * l.a)
 		end
 	end
+end
+
+-- where she last broke the sea and how hard, what still runs off her neck, and the moment of her last blow
+function Living.water(self: any): (V, number, V, number, number)
+	local u = self.clock - self.splashAt
+	local wet = self.mode ~= "swim" and 1 - soft(1.5, 9, self.clock - self.upSince) or 0
+	return self.splash, u < 2.6 and max(1 - soft(0.2, 1, u), 0.4 * (1 - soft(1.2, 2.5, u))) or 0, self.p[9], self.p[9].y > 0 and wet or 0, self.struck
 end
 
 -- what strikes: the head and the first lengths of the neck, as they are now
@@ -4248,7 +4485,7 @@ table.insert(NEW, { path = 'ReplicatedStorage.Leviathans.LeviathanBody', class =
 --!strict
 -- Purpose: her real body on this screen: puts the imported pieces together, lays them on the bones of the moment and changes to lighter pieces far away. Looks only, the server's parts take the hits.
 -- Dependencies: LeviathanMotion and Clips.Clip<Who> beside this module, or LeviathanLiving[<Who>] and LeviathanRig<Who> for the ones who live (their folder of meshes has the attribute Living); Sea; ReplicatedStorage.LeviathanMeshes.<Who> (filed by install_leviathan_bodies.lua). Without the meshes nothing happens.
--- Public: stage(id, stage, kindId), windup(id, what, x, z, seconds), ended(id); LeviathanClient calls them with the server's events.
+-- Public: stage(id, stage, kindId), windup(id, what, x, z, seconds, ship's heading, her beam), ended(id); LeviathanClient calls them with the server's events.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
@@ -4755,10 +4992,10 @@ function Body.stage(id: number, stage: string, kind: string)
 	end
 end
 
-function Body.windup(id: number, what: string, x: number, z: number, seconds: number)
+function Body.windup(id: number, what: string, x: number, z: number, seconds: number, ship: number?, beam: number?)
 	local body = live[id]
 	if body then
-		body.director:windup(what, x, z, seconds, workspace:GetServerTimeNow())
+		body.director:windup(what, x, z, seconds, workspace:GetServerTimeNow(), ship, beam)
 	end
 end
 

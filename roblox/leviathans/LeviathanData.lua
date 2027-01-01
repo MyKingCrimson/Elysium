@@ -113,10 +113,10 @@ Data.Kinds = {
 		question = "Will you turn?", ask = { kind = "headon", need = 6, angle = 28 }, zones = lotan, gift = "thunder", bone = "LotanHeartBone",
 		parts = { "StormLimbBows", "CoilKeel" },
 		attacks = {
-			{ id = "bolt", kind = "fire", near = 0, far = 1400, windup = 2.8, rest = 6, reach = 70, amount = 210, group = "limb", tell = "Her raised limbs drink the lightning." },
-			{ id = "coil", kind = "grip", near = 0, far = 900, windup = 3.4, rest = 9, reach = 115, amount = 130, hold = 0.65, tell = "Her back rises on both sides of the ship." },
+			{ id = "bolt", kind = "fire", near = 0, far = 1400, windup = 3.2, rest = 6, reach = 70, amount = 210, group = "limb", tell = "Her raised limbs drink the lightning." },
+			{ id = "coil", kind = "grip", near = 0, far = 900, windup = 5.4, rest = 9, reach = 115, amount = 130, hold = 0.65, tell = "Her back rises on both sides of the ship." },
 			{ id = "ram", kind = "ram", near = 0, far = 1600, windup = 3.4, rest = 7, reach = 120, amount = 270, push = 28, wave = { kind = "ring", radius = 120, height = 22, speed = 85 }, tell = "Her sails fold flat and her head goes back." },
-			{ id = "tail", kind = "tail", near = 0, far = 1100, windup = 2.8, rest = 6, reach = 115, amount = 170, push = 20, wave = { kind = "ring", radius = 90, height = 16, speed = 80 }, tell = "Her tail stands out of the sea behind you." },
+			{ id = "tail", kind = "tail", near = 0, far = 1100, windup = 5.2, rest = 6, reach = 115, amount = 170, push = 20, wave = { kind = "ring", radius = 90, height = 16, speed = 80 }, tell = "Her tail stands out of the sea beside you." },
 		},
 	},
 	Shaqum = {

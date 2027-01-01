@@ -40,6 +40,9 @@ end
 local function ring(self: any): boolean -- one who lies still, goes down and comes up somewhere else, and has the body for it
 	return Hitbox.Live[self.kind.id] and self.kind.body == "ring"
 end
+local function coils(self: any): boolean -- the serpent with the living body: every blow is given by it, so she has to be up and free for each
+	return Hitbox.Live[self.kind.id] and Config.Living.Free[self.kind.id] ~= nil
+end
 local FOLLOW = { hush = false, mark = false, shadow = true, measure = true, hunt = true, slack = true }
 
 function Hunt.new(ctx: Ctx, kindId: string, ship: Ship, t: number, seed: number): Hunt
@@ -463,7 +466,7 @@ local function choose(self: Hunt, ship: Ship): any
 	local d = away(self.x, self.z, ship.x, ship.z)
 	local fit, only = {}, nil
 	for _, a in self.kind.attacks do
-		local under = self.t < self.upAt and (burrows(self) or strides(self) or ring(self) or (Hitbox.Own :: any)[self.kind.id] and (Hitbox.Own :: any)[self.kind.id][a.id]) -- her own body can't strike before she is up again
+		local under = self.t < self.upAt and (burrows(self) or strides(self) or ring(self) or coils(self) or (Hitbox.Own :: any)[self.kind.id] and (Hitbox.Own :: any)[self.kind.id][a.id]) -- her own body can't strike before she is up again
 		if d >= a.near and d <= (strides(self) and strides(self).far or a.far) and strength(self, a.group) > 0 and not under then
 			if a.id == self.last then
 				only = a
@@ -591,8 +594,8 @@ local function land(self: Hunt)
 			self.moveAt = self.t + Config.Low
 			self.upAt = self.moveAt + Config.Living.Hole
 		end
-	elseif not strides(self) and not ring(self) and Hitbox.Live[self.kind.id] and (Hitbox.Own :: any)[self.kind.id][a.id] then
-		self.upAt = self.t + Config.Living.Back
+	elseif coils(self) or not strides(self) and not ring(self) and Hitbox.Live[self.kind.id] and (Hitbox.Own :: any)[self.kind.id][a.id] then
+		self.upAt = self.t + (coils(self) and Config.Living.Free[self.kind.id][a.id] or Config.Living.Back)
 	end
 	self.ctx.emit("blow", self, a.id, x, z)
 	if ring(self) and Config.Living.Ring[a.id] then -- what the closing stones squeeze out, and the slow swell when the sea comes back
@@ -699,12 +702,16 @@ local function fight(self: Hunt, ship: Ship, dt: number)
 	if def.id == "drink" then
 		wave(self, { kind = "hollow", x = x, z = z, radius = def.wave.radius, height = def.wave.height, spin = def.wave.spin }, def.windup + 5)
 	end
+	if coils(self) and Config.Living.Lift[def.id] then -- the sea lifts where her back or her tail comes up
+		local w = Config.Living.Lift[def.id]
+		wave(self, { kind = "swell", x = x, z = z, radius = w.radius, height = w.height, dirX = 1, dirZ = 0, speed = 0 }, w.long, w.late)
+	end
 	if burrows(self) and def.id == "feelers" then -- they draw her down a little while they hold her
 		wave(self, { kind = "hollow", x = x, z = z, radius = Config.Living.Drag.radius, height = Config.Living.Drag.height }, 7, def.windup - 1.2)
 	elseif burrows(self) and def.id == "breach" then
 		wave(self, { kind = "swell", x = x, z = z, radius = Config.Living.Bulge.radius, height = Config.Living.Bulge.height, dirX = 1, dirZ = 0, speed = 0 }, 6, def.windup - 2.6)
 	end
-	self.ctx.emit("windup", self, def.id, x, z, def.windup, def.tell, def.reach)
+	self.ctx.emit("windup", self, def.id, x, z, def.windup, def.tell, def.reach, ship.yaw, (ship :: any).beam)
 end
 
 ---------------------------------------------------------------------- the clock

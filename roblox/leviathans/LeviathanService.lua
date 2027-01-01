@@ -25,6 +25,7 @@ local Favour = require(ServerScriptService:WaitForChild("SeaFavourService")) :: 
 
 local EVERYWHERE = 1e6 -- radius that takes in the whole sea
 local SEGMENTS = 30 -- stand-in parts at most for one back
+local CALL = 0.78 -- share of her warning after which the sky answers
 local BOLT = 420 -- borrowed thunder
 
 local Service = {}
@@ -392,6 +393,14 @@ local function shapes(l: Live): (({ any }, number) -> ())?
 	end
 end
 
+local function lightning(x: number, z: number)
+	local remotes = ReplicatedStorage:FindFirstChild("WorldRemotes")
+	local sky = remotes and remotes:FindFirstChild("Lightning")
+	if sky then
+		sky:FireAllClients(Vector3.new(x, Sea.level(x, z, now()), z), math.random(1, 2 ^ 30))
+	end
+end
+
 local on: { [string]: (Live, ...any) -> () } = {}
 function on.stage(l, stage, left)
 	local kind = l.hunt.kind
@@ -407,10 +416,20 @@ function on.stage(l, stage, left)
 	end
 	staged:Fire(kind.id, stage, l.player, l.hunt.ship, l.hunt.x, l.hunt.z)
 end
-function on.windup(l, id, x, z, seconds, text, reach)
-	tell(l, "windup", id, x, z, seconds, text, reach)
+function on.windup(l, id, x, z, seconds, text, reach, ship, beam)
+	tell(l, "windup", id, x, z, seconds, text, reach, ship, beam)
+	if id == "bolt" then -- the first lightning goes into her raised hands, the second where she throws it (drawn by WeatherFX)
+		task.delay(seconds * CALL, function()
+			if not l.hunt.over then
+				lightning(l.hunt.x, l.hunt.z)
+			end
+		end)
+	end
 end
 function on.blow(l, id, x, z)
+	if id == "bolt" then
+		lightning(x, z)
+	end
 	tell(l, "blow", id, x, z)
 end
 function on.broke(l, zone)

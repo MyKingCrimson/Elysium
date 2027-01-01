@@ -228,6 +228,16 @@ do -- what a blow touches: every blow of every one against ships and swimmers ro
 		w.ctx.emit = function(e, hh, what, ...) if e == "windup" and what == "ram" then told += 1; least = math.min(least, hh.t - up); up = hh.t + 3.4 end return before(e, hh, what, ...) end
 		h:force("hunt"); for _ = 1, 3000 do if h.over then break end h:step(h.t + 0.1) end
 		check("Lotan alive: the ram waits until she is up again", told > 1 and least >= Config.Living.Up - 0.2, ("%d rams, least wait %.1f s"):format(told, least))
+		for _, a in Data.Kinds.Lotan.attacks do if a.id ~= "ram" then
+			local n1 = strike("Lotan", a, 0, 0); local rest, _, w1, d1 = strike("Lotan", a, a.id == "coil" and 60 or 0, 0, true); local o1 = strike("Lotan", a, a.reach * 1.1 + 330, 0)
+			check("Lotan alive, " .. a.id .. ": one hit on the place, one wound, none beside or below", n1 == 1 and w1 == 1 and d1 == 0 and o1 == 0, ("%d, %d, %d, %d"):format(n1, w1, d1, o1))
+		end end
+		do
+			local w = world(); local s = ship(w, 1, { hp = 1e9, speed = 20 }); local h = Hunt.new(w.ctx, "Lotan", s, 0, 9); h:step(0.1); h:force("measure"); local free, least, told, before = h.t + Config.Living.Up, 1e9, {}, w.ctx.emit
+			w.ctx.emit = function(e, hh, what, ...) if e == "windup" then told[what] = (told[what] or 0) + 1; least = math.min(least, hh.t - free) elseif e == "blow" then free = hh.t + (Config.Living.Free.Lotan[what] or Config.Living.Back) end return before(e, hh, what, ...) end
+			h:force("hunt"); for _ = 1, 4000 do if h.over then break end h:step(h.t + 0.1) end
+			check("Lotan alive: four blows, none told before she is free again", told.ram and told.tail and told.coil and told.bolt and least >= -0.2, ("%d, %d, %d, %d told, least %.1f s"):format(told.ram or 0, told.tail or 0, told.coil or 0, told.bolt or 0, least))
+		end
 		Hitbox.Live.Lotan = nil
 	end
 	do -- the worm in his holes: never swims, each blow from the hole where the players see him

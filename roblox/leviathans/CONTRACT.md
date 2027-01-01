@@ -144,3 +144,11 @@ Measured on a game photo by day, ship to head about 1,000 to 1,700 studs: sky 16
 - Stones 2 and 3 grow so close that they move as one.
 - Shapes for stones (her own place and yaw) and legs: `model/lowpoly/boxes_live_labbu.py --write` after every change of movement. Drink keeps its drawn shape, the hole itself.
 - Tests: `offline-tests/living_labbu_test.py`, `body_test.py`, hunt_test "Labbu alive". 0.07 ms a picture offline. Pictures: `model/lowpoly/film_live_labbu.py`, grey ones `live_labbu.py`.
+
+## Lotan's other three blows (LeviathanLiving, table ACT)
+- `tail`, `coil` and `bolt` are given standing: she does not dive after them. `windup(id, x, z, seconds, t, heading, beam)` takes the ship's heading and beam, sent by the server with the warning, so the coil lies along the hull and shuts on her rails.
+- Tail and coil: her backs go under (1.5 s), her hinder part changes its place out of sight (0.5 s) and comes up at the ship; after the blow the same way back. What a joint does there depends only on place, heading and seconds from the blow, so all players and the server see the same.
+- Warnings: tail 5.2 s, coil 5.4 s, lightning 3.2 s; each pose is held 0.6 s or longer. `Config.Living.Free` = seconds until she can strike again, `Lift` = the sea that rises over what comes up.
+- Lightning: the server sends two strikes to `WorldRemotes.Lightning` (drawn by WeatherFX), one into her raised hands, one where it lands.
+- Hitboxes: `also` of Lotan in LeviathanBoxesLive, written by `model/lowpoly/boxes_live_lotan_blows.py --write` (run it after `boxes_live.py`). `along = true`: the frames lie along the ship.
+- Stills: `model/lowpoly/film_live_lotan_blows.py tail|coil|bolt|deck k`.

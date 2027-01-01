@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: her real body on this screen: puts the imported pieces together, lays them on the bones of the moment and changes to lighter pieces far away. Looks only, the server's parts take the hits.
 -- Dependencies: LeviathanMotion and Clips.Clip<Who> beside this module, or LeviathanLiving[<Who>] and LeviathanRig<Who> for the ones who live (their folder of meshes has the attribute Living); Sea; ReplicatedStorage.LeviathanMeshes.<Who> (filed by install_leviathan_bodies.lua). Without the meshes nothing happens.
--- Public: stage(id, stage, kindId), windup(id, what, x, z, seconds), ended(id); LeviathanClient calls them with the server's events.
+-- Public: stage(id, stage, kindId), windup(id, what, x, z, seconds, ship's heading, her beam), ended(id); LeviathanClient calls them with the server's events.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
@@ -508,10 +508,10 @@ function Body.stage(id: number, stage: string, kind: string)
 	end
 end
 
-function Body.windup(id: number, what: string, x: number, z: number, seconds: number)
+function Body.windup(id: number, what: string, x: number, z: number, seconds: number, ship: number?, beam: number?)
 	local body = live[id]
 	if body then
-		body.director:windup(what, x, z, seconds, workspace:GetServerTimeNow())
+		body.director:windup(what, x, z, seconds, workspace:GetServerTimeNow(), ship, beam)
 	end
 end
 

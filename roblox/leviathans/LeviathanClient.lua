@@ -312,9 +312,9 @@ end
 function on.passage()
 	say(Realms.Passage.sign, Realms.Passage.name .. ". " .. Realms.Passage.line, 9)
 end
-function on.windup(id, what, x, z, seconds, text, reach)
+function on.windup(id, what, x, z, seconds, text, reach, ship, beam)
 	if Body then
-		Body.windup(id, what, x, z, seconds)
+		Body.windup(id, what, x, z, seconds, ship, beam)
 	end
 	local t = workspace:GetServerTimeNow()
 	coming[id] = { from = t, till = t + seconds }

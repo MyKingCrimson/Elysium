@@ -114,7 +114,9 @@ function Hitbox.solids(kind: string, b: Blow, e: number): { Capsule }
 	local a, c = set.frames[i + 1], set.frames[min(i + 2, #set.frames)]
 	-- the clip looks along -Z; she stands so that it lands on the told place, just as LeviathanMotion lays her
 	local px, pz, fx, fz = b.x - b.ax * set.reach, b.z - b.az * set.reach, b.ax, b.az
-	if set.reach == 0 then
+	if set.along then -- laid along the ship
+		px, pz, fx, fz = b.x, b.z, -sin(b.yaw), -cos(b.yaw)
+	elseif set.reach == 0 then
 		px, pz, fx, fz = b.hx, b.hz, -sin(b.turn), -cos(b.turn)
 	end
 	local out = {}
