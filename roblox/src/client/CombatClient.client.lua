@@ -732,7 +732,7 @@ RunService.PreSimulation:Connect(function(dt)
 				or ((w.Class == "fists") and "none") or "one"
 			opts.carry = wantCarry and carryClass or nil
 			opts.hold = carryClass
-			opts.long = carryClass == "shield" and (w.Reach or 0) > 4 and "spear" or nil -- a spear beside a shield is still a long shaft in a vault
+			opts.long = carryClass == "shield" and (w.Reach or 0) > 4 and "shieldspear" or nil -- a spear beside a shield is still a long shaft in a vault
 			opts.build = char:GetAttribute("Build")
 			opts.load = math.clamp(((char:GetAttribute("GearArmor") or 0) - ACFG.Loco.Load.From) / (ACFG.Loco.Load.Full - ACFG.Loco.Load.From), 0, 1)
 			opts.parkour = char:GetAttribute("Traverse") or (char == player.Character and PARKOUR and PARKOUR.Local.state) or char:GetAttribute("Parkour") opts.lean = char:GetAttribute("TraverseLean")

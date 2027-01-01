@@ -293,8 +293,8 @@ C.Loco = {
 	},
 	MaxContact = 2.35, -- studs a planted foot may pass under the body: the legs reach no further
 	FootFront = 0.45, -- share of that in front of the hips at landing
-	Backpedal = { stride = 0.72, lean = -4, arm = 0.45 }, -- multipliers on the gait when moving backwards
-	Strafe = { stride = 0.5, open = 38 }, -- sideways steps: shorter, with the hips opened this far toward the way you go
+	Backpedal = { stride = 0.8, lean = -4, arm = 0.45 }, -- multipliers on the gait when moving backwards
+	Strafe = { stride = 0.72, open = 38 }, -- sideways steps: shorter, with the hips opened this far toward the way you go
 	ArmBack = 22, -- degrees a run holds the elbows behind the ribs: the hands stay under the chest
 	ArmLag = 0.4, -- radians the arms trail the legs, the forearms twice that
 	Idle = { feet = { R = { 0.52, 0.08 }, L = { -0.5, -0.14 } }, sink = 0.05, sway = 0.15, every = { 7, 13 } }, -- every = seconds between small idle gestures

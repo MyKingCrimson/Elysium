@@ -217,7 +217,34 @@ end
 -- whole move, found by tools/animlab/long_arms.luau so that blade and shaft stay out of the legs, the chest and the
 -- ground. Per move and carry class: shoulder x, y, out, elbow, wrist x, y, z. No row = the one-handed arm of the bank.
 L.LongHold = { greatsword = true, spear = true, staff = true }
-L.LongArm = {
+L.LongArm = { -- found by tools/animlab/long_arms.luau
+	vaultstep = { greatsword = { 120, 0, 20, 125, -15, 0, 0 },
+		spear = { 165, 0, 5, 120, 120, 0, 0 },
+		staff = { -90, 0, 0, 0, -145, 0, -30 },
+		shieldspear = { -90, 0, 15, 0, 150, 0, 0 } },
+	vaultside = { greatsword = { 95, 0, 15, 125, -5, 0, 0 },
+		spear = { 155, 0, 15, 120, 115, 0, -20 },
+		staff = { -85, 0, 0, 0, -165, 0, 0 },
+		shieldspear = { -90, 0, 10, 0, 120, 0, 0 } },
+	vault = { greatsword = { 160, 0, 40, 90, 0, 0, 0 },
+		spear = { -95, 0, 0, 0, -175, 0, -20 },
+		staff = { -85, 0, 0, 25, -180, 15, -45 },
+		shieldspear = { -100, 0, 0, 0, 180, -15, -35 } },
+	slide = { greatsword = { 40, 0, 5, 30, -30, 0, 0 },
+		spear = { -25, 0, 85, 115, -95, 0, 0 },
+		staff = { 100, 0, 15, 85, -75, 0, 0 },
+		shieldspear = { -80, 0, 45, 0, 180, 0, 0 } },
+	-- a roll: one pose for each quarter of it. Only the spear beside a shield has a clean one; greatsword, spear and
+	-- staff keep the arm of the bank (every pose tried swept them through the ground between the quarters)
+	roll = { shieldspear = { { -40, 0, 10, 30, 210, 0, 0 }, { 40, 0, 0, 30, 330, 0, 0 }, { 100, 0, 5, 30, 330, 0, 0 }, { 100, 0, 5, 30, 300, 0, 0 } } },
+	climb = { greatsword = { 110, 0, 90, 120, -150, 0, 10 },
+		spear = { -95, 0, 0, 0, -145, 0, -20 },
+		staff = { -90, 0, 0, 0, -145, 0, -20 },
+		shieldspear = { -65, 0, 0, 0, 365, 0, 0 } },
+	airdash = { greatsword = { 40, 0, 0, 125, -30, 0, 0 },
+		spear = { -15, 0, 15, 90, -30, 0, 0 },
+		staff = { 0, 0, 0, 80, -80, 0, 0 },
+		shieldspear = { -28, 0, 14, 40, 182, 0, 0 } },
 }
 for name, rows in pairs(L.LongArm) do if MOVES[name] then MOVES[name].long = rows end end
 -- Empty hands on a wall swing in plain curves: fn(u, own) -> shoulder x, out, elbow, wrist. own: the arm on the side
@@ -285,9 +312,20 @@ local function readMove(out, m, u, mir, bladeR, bladeL)
 			local arm = (own and m.armR or m.armL)[blade] or m.armL[blade]
 			-- arms are kept as angles of their own side: + is always outward
 			if long then
-				put(out, "RS", long[1], long[2], long[3])
-				put(out, "RE", long[4], 0, 0)
-				put(out, "RW", long[5], long[6], long[7])
+				if type(long[1]) == "table" then
+					-- one pose for each part of the move, run into each other
+					local n = #long
+					local x = math.clamp(u, 0, 1) * n - 0.5
+					local i = math.clamp(math.floor(x), 0, n - 1)
+					local a, b, t = long[math.max(i, 1)], long[math.min(i + 1, n)], smooth(x - i)
+					put(out, "RS", lerp(a[1], b[1], t), lerp(a[2], b[2], t), lerp(a[3], b[3], t))
+					put(out, "RE", lerp(a[4], b[4], t), 0, 0)
+					put(out, "RW", a[5] + wrapDeg(b[5] - a[5]) * t, lerp(a[6], b[6], t), lerp(a[7], b[7], t))
+				else
+					put(out, "RS", long[1], long[2], long[3])
+					put(out, "RE", long[4], 0, 0)
+					put(out, "RW", long[5], long[6], long[7])
+				end
 			elseif m.swing and (not blade or blade == true and m.trail) then
 				local x, z, e, h, y, hy, hz = (blade and m.trail or m.swing)(u, own)
 				put(out, side .. "S", x, (y or 0) * sg, z * sg)

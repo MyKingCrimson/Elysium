@@ -81,8 +81,10 @@ for _, weapon in ipairs(WEAPONS) do
 			local prev, slide, way, clear, under = {}, 0, 0, 0, 0
 			local floor = b.pos.Y - 3
 			for _, k in ipairs(FEET) do prev[k] = corners(k) end
+			local turns, lastPhase = 0, b.loco.phase
 			for _ = 1, 180 do
 				b:step(DT, vel)
+				turns += (b.loco.phase - lastPhase) % (2 * math.pi) lastPhase = b.loco.phase
 				way += sp * DT
 				local best
 				for _, k in ipairs(FEET) do
@@ -99,7 +101,7 @@ for _, weapon in ipairs(WEAPONS) do
 				slide += best or 0
 				clear = math.max(clear, math.max(sole(b, "RA"), sole(b, "LA")))
 			end
-			row("slide", weapon, "pace " .. sp, d[1], string.format("%.1f%%", slide / way * 100), string.format("lift %.2f", clear), string.format("sinks %.2f", -under))
+			row("slide", weapon, "pace " .. sp, d[1], string.format("%.1f%%", slide / way * 100), string.format("lift %.2f", clear), string.format("sinks %.2f", -under), string.format("%.1f steps a second", turns / (2 * math.pi) / 3 * 2))
 		end
 	end
 	-- 4. reversal: run forward, then the key the other way; frames until the stride goes the new way ----------

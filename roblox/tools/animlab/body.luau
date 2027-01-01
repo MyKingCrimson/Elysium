@@ -114,7 +114,7 @@ do
 		if self.floor then o.ground = o.ground or function(x, z, y) local h, n = self.floor(x, z) return h + 3 - y, n end end
 		o.armed = (not w and "none") or ((not relaxed) and (w.LeftHand or w.OffHand or (self.set and self.set.Guard and self.set.Guard.LS)) and "two") or ((w.Class == "fists") and "none") or "one"
 		o.hold = carryClass
-		o.long = carryClass == "shield" and (w.Reach or 0) > 4 and "spear" or nil
+		o.long = carryClass == "shield" and (w.Reach or 0) > 4 and "shieldspear" or nil
 		o.load = self.load o.carry, o.build, o.parkour, o.lean = wantCarry and carryClass or nil, self.build, self.parkour, self.lean
 		if CLIPS.blendApply then self:compose(dt, src, roll, yaw, cdrop, full, attacking, relaxed, wantCarry, carryClass) else
 		local pose, drop, weights = LOCO.update(self.loco, dt, self.frame or self.root, self.grounded, o)
