@@ -2,8 +2,8 @@
 x east, y north, z up, sea 0, the keep's middle at 0,0. World = (11954+x, -3000+z, 8022-y). Plan: kairos-bastion/PLAN.md"""
 import sys; sys.path[:0]=['/tmp/k','/tmp/m','/tmp/o1']
 from cave import *; import geo; from geo import *; import math
-geo.TILE.update(b_stone=30.,b_rib=64.,b_plaster=40.,b_foot=34.,b_green=26.,b_slate=34.,b_rock=78.,b_floor=90.,b_statue=52.,b_bed=52.,b_old=44.,b_sand=46.,b_pan=66.,b_pan2=84.,wooddamp=14.,woodworn=14.)
-geo.PLAIN.update(b_lit=(.16,.20,.15),page=(.34,.31,.25),ink=(.02,.018,.016),b_study=(.20,.26,.19))
+geo.TILE.update(b_stone=30.,b_rib=64.,b_plaster=40.,b_foot=34.,b_green=26.,b_slate=34.,b_rock=78.,b_floor=90.,b_statue=52.,b_bed=52.,b_old=44.,b_sand=46.,b_pan=66.,b_pan2=66.,wooddamp=14.,woodworn=14.)
+geo.PLAIN.update(b_lit=(.16,.20,.15),pool=(.004,.008,.010),page=(.34,.31,.25),ink=(.02,.018,.016),b_study=(.20,.26,.19))
 FLOOR=96.; C0=V(0,-130,0); SQ=.88
 rng=np.random.default_rng
 def cellv(x,z,sx,sz,seed):
@@ -52,24 +52,33 @@ def riftw(s): return np.interp(s,[0,250,560,760,900],[60,54,48,46,46])
 def sides():
     d=np.gradient(MID,axis=0); d/=np.linalg.norm(d,axis=1)[:,None]; S=np.stack([d[:,1],-d[:,0],0*d[:,0]],1); s=np.r_[0,np.cumsum(np.linalg.norm(np.diff(MID,axis=0),axis=1))]; w=riftw(s)[:,None]; return s,S,MID+S*w,MID-S*w
 def riftwalls():
-    s,S,R_,L_=sides(); G=[]; z=np.r_[-14,np.arange(2,FLOOR-4,7.),FLOOR-2.5,FLOOR+.5,FLOOR+.9,FLOOR-.6]
+    s,S,R_,L_=sides(); G=[]; z=np.r_[-14,np.arange(2,FLOOR-4,7.),FLOOR-2.5,FLOOR+.5,FLOOR+.7,FLOOR-5]
     for nm,E,sg in(('East',R_,1),('West',L_,-1)):
         g=Geo('RiftWall'+nm); Q=np.zeros((len(E),len(z),3))
         for i in range(len(E)):
-            P=np.repeat(E[i][None],len(z),0); P[:,2]=z; bed=np.abs(((z+5*N2(P*V(1,1,.3)))/17.)%1-.5)*2; c1,e1=cellv(np.full(len(z),s[i]+sg*400)+5*N3(P),z*.6,24,40,5); c2,e2=cellv(np.full(len(z),s[i]+sg*400)+.2*z,z*.9,11,15,9); o=3.*N2(P)+1.2*N3(P)+3.4*(bed-.5)+9*(c1-.5)+4.2*(c2-.5)-4*np.clip(1-e1/.14,0,1)-2*np.clip(1-e2/.15,0,1)+2.; o=np.minimum(o,np.where((z<19)|((s[i]>84)&(s[i]<272)),.4,99)) if sg<0 and s[i]>84 else o; o=np.where(z>FLOOR-3,1. if not (sg<0 and 84<s[i]<272) else .4,o); ext=np.r_[np.zeros(len(z)-3),9,26,44]*(1+.25*math.sin(s[i]*.07)); keep=np.exp(-(max(0,-E[i][1]-75)/40)**2) if E[i][1]<-75 else 1; o=o*(1-.9*keep); Q[i]=P+S[i]*sg*(ext-o)[:,None]; Q[i,:,2]=z
+            P=np.repeat(E[i][None],len(z),0); P[:,2]=z; bed=np.abs(((z+5*N2(P*V(1,1,.3)))/17.)%1-.5)*2; c1,e1=cellv(np.full(len(z),s[i]+sg*400)+5*N3(P),z*.6,24,40,5); c2,e2=cellv(np.full(len(z),s[i]+sg*400)+.2*z,z*.9,11,15,9); o=3.*N2(P)+1.2*N3(P)+3.4*(bed-.5)+9*(c1-.5)+4.2*(c2-.5)-4*np.clip(1-e1/.14,0,1)-2*np.clip(1-e2/.15,0,1)+2.; o=np.minimum(o-5.5,np.where((z<19)|((s[i]>84)&(s[i]<272)),.4,99)) if sg<0 and s[i]>84 else o; o=np.where(z>FLOOR-3,1. if not (sg<0 and 84<s[i]<272) else .4,o); ext=np.r_[np.zeros(len(z)-3),9,26,44]*(1+.25*math.sin(s[i]*.07)); keep=np.exp(-(max(0,-E[i][1]-75)/40)**2) if E[i][1]<-75 else 1; o=o*(1-.9*keep); Q[i]=P+S[i]*sg*(ext-o)[:,None]; Q[i,:,2]=z
         g.loft(Q,'b_bed',smooth=False); g.wound=True; i0=len(E)//2; g.inward(0,lambda c,m=MID:(m[int(np.argmin(((m[:,:2]-c[:2])**2).sum(1)))]*V(1,1,0)+V(0,0,c[2]+60))); G.append(g)
     return G
 from matplotlib.path import Path
+POOLS=[(-330,-250,95,60,.4),(-180,-520,80,45,-.5),(430,-180,110,62,1.1),(-430,60,70,46,.2),(470,-360,62,34,.8),(-60,-420,54,30,.3),(470,90,64,50,0),(-250,-380,40,24,1.)]
+def pool_(X,Y):
+    b=np.full(np.shape(X),9.)
+    for x,y,a,c,t in POOLS: u=(X-x)*math.cos(t)+(Y-y)*math.sin(t); v=-(X-x)*math.sin(t)+(Y-y)*math.cos(t); w=np.arctan2(v/c,u/a); b=np.minimum(b,np.hypot(u/a,v/c)*(1+.16*np.sin(3*w+x)+.10*np.sin(5*w+y)+.05*np.sin(11*w)))
+    return b
+def pools():
+    g=Geo('StillPools')
+    for x,y,a,c,t in POOLS: q=np.arange(40)/40*2*np.pi; k=1.45; g.add([V(x+a*k*math.cos(w)*math.cos(t)-c*k*math.sin(w)*math.sin(t),y+a*k*math.cos(w)*math.sin(t)+c*k*math.sin(w)*math.cos(t),FLOOR-2.3) for w in q],[list(range(40))],[np.zeros((40,2))],'pool')
+    return g
 def floor():
     t=np.linspace(TH0,TH1,500); A=axis(t); _,_,R_,L_=sides(); i0=int(np.argmin(np.abs(t-(TH1-2*math.pi))))-30; ring_=Path(np.vstack([A[i0+20:],MID[:6],A[i0+20:i0+21]])[:,:2]); cut=Path(np.vstack([R_,L_[::-1]])[:,:2]); g=[Geo('GreyFloor%d'%(i+1)) for i in range(4)]; st=22.
     st=15.; xs=np.arange(-860,1100,st); ys=np.arange(-1000,620,st); X,Y=np.meshgrid(xs,ys,indexing='ij'); P=np.stack([X+5*N2(np.stack([X,Y,0*X],-1)),Y+5*N2(np.stack([Y,X,0*X+9],-1)),0*X],-1); P[...,2]=FLOOR+1.1*N1(P*2.2)-.3
     gone=1e9*np.ones(X.shape); W_=riftw(sides()[0])
     for m,w_ in zip(MID[::2],W_[::2]): gone=np.minimum(gone,np.hypot(X-m[0],Y-m[1])-w_)
     z_,e_=cellv(X+30*N1(P),Y+30*N1(P[:,::-1]),150,130,17); lift=1.7*(z_-.5)+1.1*np.clip(e_/.25,0,1)-.9
-    near=np.interp(gone,[0,40,90],[1,1,0]); P[...,2]=(P[...,2]+lift)*(1-near)+(FLOOR-.1)*near
+    near=np.interp(gone,[0,40,90],[1,1,0]); pb=pool_(X,Y); P[...,2]=(np.maximum(P[...,2]+lift,FLOOR-1.9))*(1-near)+(FLOOR-.1)*near-4.5*np.clip((1.12-pb)/.45,0,1)*(1-near)
     c=(P[:-1,:-1]+P[1:,1:])/2; ok=ring_.contains_points(c[...,:2].reshape(-1,2)).reshape(c.shape[:2])&~((np.abs(c[...,0])<54)&(c[...,1]>-90)&(c[...,1]<44))&(((gone[:-1,:-1]+gone[1:,1:]+gone[1:,:-1]+gone[:-1,1:])/4)>12)&~np.any([(np.abs(c[...,0]-w[1][0])<w[2]/2-2)&(np.abs(c[...,1]-w[1][1])<w[3]/2-2) for w in WINGS],0)
     for i,j in np.argwhere(ok):
-        q=[P[i,j],P[i+1,j],P[i+1,j+1],P[i,j+1]]; h=g[(c[i,j][0]>0)*2+(c[i,j][1]>-200)]; zz=z_[i,j]; M_=rz(zz*997%360)[:2,:2]; uv=[(M_@p[:2])/(66 if zz<.6 else 84)+zz*7 for p in q]; h.add(q,[[0,1,2],[0,2,3]],[np.array([uv[k] for k in(0,1,2)]),np.array([uv[k] for k in(0,2,3)])],'b_pan' if zz<.6 else 'b_pan2',True)
+        q=[P[i,j],P[i+1,j],P[i+1,j+1],P[i,j+1]]; h=g[(c[i,j][0]>0)*2+(c[i,j][1]>-200)]; zz=z_[i,j]; M_=rz(zz*997%360)[:2,:2]; uv=[(M_@p[:2])/(96 if zz<.6 else 120)+zz*7 for p in q]; h.add(q,[[0,1,2],[0,2,3]],[np.array([uv[k] for k in(0,1,2)]),np.array([uv[k] for k in(0,2,3)])],'b_pan' if zz<.6 else 'b_pan2',True)
     for h in g: h.inward(0,lambda c:c+V(0,0,99))
     return g
 # ---- the keep ------------------------------------------------------------------------------------------
@@ -209,12 +218,12 @@ def figure(nm,seed):
         rx=np.interp(z,*np.array(prof).T[[0,1]]); ry=np.interp(z,*np.array(prof).T[[0,2]]); k=np.interp(z,[0,60,130,174],[1,.8,.32,.15]); f=(.085*np.sin(9*a+ph[0]+z*.008)+.055*np.sin(17*a+ph[1]-z*.012)+.04*np.sin(5*a+ph[2]))*k; f=np.where(f<0,f*1.7,f*.8); R.append(np.stack([rx*np.cos(a)*(1+f),lean(z)+ry*np.sin(a)*(1+f),np.full(na,z)],1))
     g.loft(np.array(R),'b_statue',True,True,None,(False,False))
     # hood: deep cloth with a long point that falls forward, pushed in where the face should be
-    c=V(0,lean(180)-3,180); m,n=26,48; q=np.linspace(0,math.pi*.94,m); b=np.arange(n)/n*2*np.pi; H=[]
+    c=V(0,lean(180)-3,180); m,n=46,88; q=np.linspace(0,math.pi*.94,m); b=np.arange(n)/n*2*np.pi; H=[]
     for u in q:
         row=[]
         for w in b:
-            d=V(math.sin(u)*math.cos(w),math.sin(u)*math.sin(w),math.cos(u)); k=1+.045*math.sin(8*w+2.5*u)*(1-max(0,d[2])); p=d*V(14.5,15.5,19)*k; lo=max(0,-d[2]); p[0]*=1+.45*lo; p[1]*=1+.25*lo; p[2]+=9*max(0,d[2])**5; p[1]-=7*max(0,d[2])**4; fx,fz=d[0]/.44,(d[2]-.02)/.62; e=fx*fx+fz*fz
-            if d[1]<0: p[1]+=23*min(1,max(0,(1.06-e)/.40)); p[1]-=4.2*math.exp(-((e-1.16)/.2)**2)
+            d=V(math.sin(u)*math.cos(w),math.sin(u)*math.sin(w),math.cos(u)); k=1+.05*math.sin(8*w+2.5*u)*(1-max(0,d[2]))*(.5+.5*math.sin(w)); p=d*V(14.5,15.5,19)*k; lo=max(0,-d[2]); p[0]*=1+.45*lo; p[1]*=1+.25*lo; p[2]+=9*max(0,d[2])**5; p[1]-=7*max(0,d[2])**4; fx,fz=d[0]/(.50*(1-.45*max(0,d[2]-.05))),(d[2]+.03)/.74; e=fx*fx+fz*fz
+            if d[1]<0: h_=min(1,max(0,(1.05-e)/.34)); p[1]+=25*h_*h_*(3-2*h_); p[1]-=3.4*math.exp(-((e-1.18)/.22)**2)
             row.append(c+p)
         H.append(row)
     g.loft(np.array(H),'b_statue',True,True)
@@ -259,7 +268,7 @@ def cavern():
             q=[Q[i,j],Q[i,(j+1)%n],Q[i+1,(j+1)%n],Q[i+1,j]]; m=sum(q)/4
             if m[1]<0 and abs(m[0])<34 and m[2]<60: continue
             if m[0]<-112 and abs(m[1]-PASS[1])<8.5 and 4<m[2]<22: continue
-            uv=[((j+e)*150/n*2*np.pi/52,-(zs[i+f][0]+(1-zs[i+f][1])*110)/52) for e,f in((0,0),(1,0),(1,1),(0,1))]; g.add(q,[[0,1,2],[0,2,3]],[np.array([uv[k] for k in(0,1,2)]),np.array([uv[k] for k in(0,2,3)])],'b_bed')
+            uv=[((j+e)*150/n*2*np.pi/52,-(zs[i+f][0]+(1-zs[i+f][1])*110)/52) for e,f in((0,0),(1,0),(1,1),(0,1))] if i<6 else [(p[0]/52,p[1]/52) for p in q]; g.add(q,[[0,1,2],[0,2,3]],[np.array([uv[k] for k in(0,1,2)]),np.array([uv[k] for k in(0,2,3)])],'b_bed')
     g.inward(0,lambda c:V(0,70,45) if c[2]<80 else V(c[0]*.9,70+(c[1]-70)*.9,0)); g.wound=True; L=Geo('CavernLedge')
     for lo,hi in((.0,1.),):                                     # the walk along the wall, broken where the water comes in
         t=np.linspace(-math.pi/2+.36,1.5*math.pi-.36,110); r1=np.interp((t+np.pi/2)%(2*np.pi),a+np.pi/2,R_,period=2*np.pi); w=30+9*np.sin(t*4+.5)+5*np.sin(t*11); ins=lambda f,z,jit=0:np.stack([CAV[0]+(r1-w*f+jit)*np.cos(t),CAV[1]+(r1-w*f+jit)*.93*np.sin(t),z],1); j=2.5*np.sin(t*37)+1.6*np.sin(t*61)
@@ -331,9 +340,9 @@ def quay():
             for o in(-1.5,1.5): W.box((a+b)/2+V(-u[1],u[0],0)*o+V(0,0,-.55),(n_+1.5,.6,.6),'wooddamp',M)
             for k in range(m): W.box(a+u*(k+.5)*n_/m+V(0,0,r.uniform(-.06,.06)),(n_/m-.16,wide+r.uniform(-.7,.7),.4),'wooddamp',M)
     run_([W.end+V(0,0,0),V(-20.5,-98,6.1),V(-20.5,-54,6.1),V(-46,-52,7.9),V(-58,-50,8.2)])
-    g.lamp=[f(a0+18,13)+V(0,0,6),f(s[-1]-60,8)]; return [g,W]
+    g.lamp=[f(a0+18,13)+V(0,0,6),f(330,1)+V(0,0,16),f(s[-1]-60,8)]; return [g,W]
 def parts():
-    r,Q,t,S=ring(); G=r+needles(Q,t)+riftwalls()+floor()+keep()+[portal(),bridge(),links_(),flyers()]+[wing(*w) for w in WINGS]+star()+quay()+cavern()+[hidden(),old(),gauges(),rods()]; return G
+    r,Q,t,S=ring(); G=r+needles(Q,t)+riftwalls()+floor()+[pools()]+keep()+[portal(),bridge(),links_(),flyers()]+[wing(*w) for w in WINGS]+star()+quay()+cavern()+[hidden(),old(),gauges(),rods()]; return G
 if __name__=='__main__':
     for g in parts(): print(g.name,g.tris(),sorted(set(g.m)))
     print(figure('StandingFigure',3).tris())
