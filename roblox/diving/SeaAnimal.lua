@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: one of the nine sea animals as a skinned model whose bones follow the numbers in SeaAnimalMoves: it swims, and it strikes with a second's warning.
 -- Dependencies: SeaAnimalMoves; ReplicatedStorage.SeaAnimals (one MeshPart "Sea_<kind>" each, put there by the arranger). Client only.
--- Public: Kinds, seconds(kind) -> length of the blow, turns(kind, t, act?) -> { Vector3 } degrees per bone (roll, pitch, yaw), body(kind, act) -> CFrame, new(kind, parent, size) -> Animal? { pose(self, at, t, act?), destroy(self) }.
+-- Public: Kinds, seconds(kind) -> length of the blow, turns(kind, t, act?) -> { Vector3 } degrees per bone (roll, pitch, yaw), body(kind, act) -> CFrame, new(kind, parent, size) -> Animal? { show(self, where, turns) (what SeaAnimalLiving worked out), pose(self, at, t, act?) (the plain swim of SeaAnimalMoves), destroy(self) }.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Moves = require((script.Parent :: any):WaitForChild("SeaAnimalMoves")) :: any
@@ -172,7 +172,7 @@ local function turned(axes: { Vector3 }, by: { number }): CFrame
 	return out
 end
 
-export type Animal = { kind: string, model: Model, pose: (Animal, CFrame, number, number?) -> (), destroy: (Animal) -> () }
+export type Animal = { kind: string, model: Model, show: (Animal, CFrame, { { number } }) -> (), pose: (Animal, CFrame, number, number?) -> (), destroy: (Animal) -> () }
 
 function SeaAnimal.new(name: string, parent: Instance, size: number?): Animal?
 	local store = ReplicatedStorage:FindFirstChild("SeaAnimals")
@@ -193,28 +193,32 @@ function SeaAnimal.new(name: string, parent: Instance, size: number?): Animal?
 	local rig = mesh:FindFirstChild("Rig", true) :: Bone
 	local own = mesh.CFrame * CFrame.Angles(0, math.rad(tonumber(mesh:GetAttribute("Turn")) or 0), 0) -- the arranger saw whether the import turned it round
 	local origin = mesh.CFrame:ToObjectSpace(CFrame.new(rig.WorldPosition) * own.Rotation)
-	local bones: { [number]: Bone }, rest: { [number]: CFrame } = {}, {}
+	local bones: { [number]: Bone }, rest: { [number]: CFrame }, undo: { [number]: CFrame } = {}, {}, {}
 	for i, bone in kind.data.names do
 		local b = mesh:FindFirstChild(bone, true) :: Bone?
 		if b then -- Studio leaves out a bone that moves nothing (the oars of the cask-breaker)
 			bones[i] = b
 			rest[i] = own:ToObjectSpace(b.WorldCFrame).Rotation
+			undo[i] = rest[i]:Inverse()
 		end
 	end
 	local back = origin:Inverse()
 	model.Parent = parent
-	local animal = { kind = name, model = model }
-	function animal.pose(_: any, where: CFrame, t: number, act: number?)
-		local by = SeaAnimal.turns(name, t, act)
+	local animal = { kind = name, model = model } :: any
+	function animal.show(_: any, where: CFrame, by: { { number } })
 		for i, b in bones do
 			local r = rest[i]
-			b.Transform = r:Inverse() * turned(kind.axes[i], by[i]) * r
+			b.Transform = undo[i] * turned(kind.axes[i], by[i]) * r
 		end
+		mesh.CFrame = where * back
+	end
+	function animal.pose(_: any, where: CFrame, t: number, act: number?)
+		local by = SeaAnimal.turns(name, t, act)
 		if act then
 			local thrown = SeaAnimal.body(name, act)
 			where *= CFrame.new(thrown.Position * (size or 1)) * thrown.Rotation
 		end
-		mesh.CFrame = where * back
+		animal:show(where, by)
 	end
 	function animal.destroy(_: any)
 		model:Destroy()

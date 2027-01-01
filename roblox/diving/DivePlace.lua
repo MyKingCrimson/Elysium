@@ -1,6 +1,6 @@
 --!strict
 -- Purpose: brings a place under the sea to life while a diver is near: its meshes, lamps, falling sand, fish, animals and the storm's flash; and says what its water looks like.
--- Dependencies: DivePlaces, SeaAnimal, QualityService; ReplicatedStorage.DivePlaces (Models Place_A .. Place_Q, put there by the arranger). Client only.
+-- Dependencies: DivePlaces, SeaAnimal, SeaAnimalLiving, QualityService; ReplicatedStorage.DivePlaces (Models Place_A .. Place_Q, put there by the arranger). Client only.
 -- Public: start(parent), step(dt, now, eye, under), water(x, z) -> water?, share (0..1), standing(id) -> model?, all() -> what stands, script(id, act) (the film: act = seconds into the picture, nil ends it), guest(kind, at) (one animal for the F2 menu), count() -> parts.
 
 local AssetService = game:GetService("AssetService")
@@ -9,6 +9,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local here = script.Parent :: any
 local Places = require(here:WaitForChild("DivePlaces")) :: any
 local SeaAnimal = require(here:WaitForChild("SeaAnimal")) :: any
+local Moves = require(here:WaitForChild("SeaAnimalMoves")) :: any
+local Living = require(here:WaitForChild("SeaAnimalLiving")) :: any
 local Quality = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
 
 local Place = {}
@@ -16,8 +18,9 @@ local SHOW = {
 	Range = 170, Fade = 70, -- studs beyond a place's edge at which it is there; at which its water begins
 	Lamps = { [0] = 6, 12, 22, 36 }, Lights = { [0] = 0, 2, 4, 6 }, -- soft balls round the lamps; real lights among them
 	Fish = { [0] = 24, 60, 110, 170 }, Far = { [0] = 12, 20, 30, 60 }, -- fish in sight; pictures a second for animals beyond Near
-	Near = 90, Blow = { 14, 23 }, -- studs; seconds between two blows of an animal nobody fights
+	Near = 90, Blow = { 38, 64 }, -- studs; seconds between two blows of an animal nobody fights
 	Flash = { 5, 11 }, Day = 0.6, -- how much of a lamp the daylight of a bright place takes: two lights on pale sand burn it white
+	Circle = 14, Show = 16, -- a guest's round in studs more than half its length; seconds between its blows
 	Guests = 3, Stays = 120, -- animals called by the F2 menu, and for how long
 	Mist = { [0] = 1, 2, 4, 6 }, -- soft puffs a second over the ground
 }
@@ -230,8 +233,13 @@ local function bring(place: any)
 	for i, data in place.animals do
 		local animal = SeaAnimal.new(data.kind, model, data.size)
 		if animal then
-			table.insert(l.animals, { body = animal, data = data })
-			table.insert(l.seeds, i * 7.3)
+			local seed = i * 7.3 + place.id:byte() * 1.9
+			local points = {}
+			for k, p in data.road do
+				points[k] = place.cf * p
+			end
+			table.insert(l.animals, { body = animal, data = data, road = Living.road(points, true), life = Living.new(data.kind, seed, data.size) })
+			table.insert(l.seeds, seed)
 		end
 	end
 	task.spawn(shoals, l, level)
@@ -275,31 +283,45 @@ local function flashes(l: Live, now: number)
 	end
 end
 
-local function animals(l: Live, now: number, eye: Vector3)
+-- On film an animal goes straight, so that it stands in the middle of the picture at the right second.
+local function straight(l: Live, a: any): any
+	if not a.film then
+		local data = a.data
+		local at, drift = l.place.cf * data.at, l.place.cf:VectorToWorldSpace(data.drift)
+		local way = if drift.Magnitude > 0.1 then drift.Unit else at.RightVector
+		a.film = Living.road({ at.Position - way * 60, at.Position - way * 20, at.Position + way * 20, at.Position + way * 60 }, false)
+	end
+	return a.film
+end
+
+local function animals(l: Live, now: number, eye: Vector3, under: boolean)
 	local film = if scripted and scripted.id == l.place.id then scripted.at else nil
+	local every = 0
 	local far = (Vector3.new(l.place.x, l.place.y, l.place.z) - eye).Magnitude > SHOW.Near + Places.Radius
 	if far and not film then
 		if now < l.due then
 			return
 		end
-		l.due = now + 1 / SHOW.Far[Quality.GetLevel()]
+		every = 1 / SHOW.Far[Quality.GetLevel()]
+		l.due = now + every
 	end
 	for i, a in l.animals do
-		local data, seed = a.data, l.seeds[i]
-		local t, act = now + seed, nil :: number?
-		local at = l.place.cf * data.at
+		local data, seed, life = a.data, l.seeds[i], a.life
+		local t, act, road = now, nil :: number?, a.road
 		if film then
-			at += l.place.cf:VectorToWorldSpace(data.drift) * (film - Places.Mid)
-			t = film + seed
+			if not life.towed then
+				life:tow(data.drift.Magnitude, 60, Places.Mid)
+			end
+			t, road = film, straight(l, a)
 			act = film - Places.Mid - 1.2 - (i - 1) * 1.7
 		else
-			-- it goes to and fro on its own stretch, slowest where it turns
-			local s = math.sin(now * 0.11 + seed)
-			at += l.place.cf:VectorToWorldSpace(data.drift) * s * 4
+			if life.towed then
+				life:tow()
+			end
 			local again = SHOW.Blow[1] + (SHOW.Blow[2] - SHOW.Blow[1]) * hash(i, seed)
-			act = (now + seed) % again
+			act = (now + seed * 11) % again
 		end
-		a.body:pose(at, t, if act and act > 0 and act < SeaAnimal.seconds(data.kind) then act else nil)
+		a.body:show(life:step(road, t, every, if under and not film then eye else nil, if act and act > 0 and act < SeaAnimal.seconds(data.kind) then act else nil, SeaAnimal))
 	end
 end
 
@@ -318,11 +340,16 @@ function Place.guest(kind: string, at: Vector3)
 	local body = SeaAnimal.new(kind, folder, 1)
 	if body then
 		local now = asked or 0
-		table.insert(guests, { body = body, at = CFrame.new(at), from = now, gone = now + SHOW.Stays })
+		local round, points = Moves[kind].long * 0.5 + SHOW.Circle, {} -- it swims past the spot it was called to, round a middle beyond it
+		for k = 0, 11 do
+			local a = k / 12 * 2 * math.pi
+			points[k + 1] = at + Vector3.new(math.cos(a) * round * 1.25, math.sin(a + 1) * 2, math.sin(a) * round - round)
+		end
+		table.insert(guests, { body = body, road = Living.road(points, true), life = Living.new(kind, #kind, 1), from = now, gone = now + SHOW.Stays })
 	end
 end
 
-local function stepGuests(now: number)
+local function stepGuests(now: number, eye: Vector3?)
 	for i = #guests, 1, -1 do
 		local g = guests[i]
 		if now > g.gone then
@@ -330,8 +357,8 @@ local function stepGuests(now: number)
 			table.remove(guests, i)
 		else
 			local t = now - g.from
-			local act = t % 9 - 5
-			g.body:pose(g.at, t, if act > 0 and act < SeaAnimal.seconds(g.body.kind) then act else nil)
+			local act = t % SHOW.Show - SHOW.Show / 2
+			g.body:show(g.life:step(g.road, t, 0, eye, if act > 0 and act < SeaAnimal.seconds(g.body.kind) then act else nil, SeaAnimal))
 		end
 	end
 end
@@ -372,17 +399,17 @@ function Place.step(dt: number, now: number, eye: Vector3, under: boolean)
 	end
 	table.clear(parts)
 	table.clear(frames)
-	stepGuests(now)
+	stepGuests(now, if under then eye else nil)
 	for _, l in live do
 		if l.under ~= under then
 			dip(l, under)
 		end
 		if not under then
-			animals(l, now, eye)
+			animals(l, now, eye, false)
 			continue
 		end
 		flashes(l, now)
-		animals(l, now, eye)
+		animals(l, now, eye, true)
 		for _, shoal in l.shoals do
 			for _, f in shoal.fish do
 				local a, b = fishAt(l.place, shoal.data, f.seed, now), fishAt(l.place, shoal.data, f.seed, now + 0.3)
