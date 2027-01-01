@@ -33,7 +33,7 @@ Play: F2, Sailing to 100; sail Siren's End to another pier and read the XP; dive
 
 Tried offline on top of the diving thread's installer 6 (PR 74) and before and after the ship crews installer. The diving thread's sources carry the marked lines too (they do nothing without `SailingJob`), so a later diving install keeps the perks.
 
-Job perks that wait: Dry Hold (nothing spoils), Known Waters (no sea chart), Named Ship (no names or flags on ships); Sharp Eye, Clean Break, Mine Cart, Rest Below, Sort It Below (rich veins, carts and camps don't exist), Company Lift (ore too heavy for one, which does not exist), Double Strike (the critical hits of PR 80); Save the Scraps (failed work is already given back), Two Tries, Pattern Book, Tool Maker, Signature, Nothing Lost (maker's marks and melting).
+Job perks that wait: Dry Hold (nothing spoils), Known Waters (no sea chart), Named Ship (no names or flags on ships); Sharp Eye, Clean Break, Mine Cart, Rest Below, Sort It Below (rich veins, carts and camps don't exist), Company Lift (groups exist now; it needs the speed of the mines' new lifts, once those are settled), Double Strike (the critical hits of PR 80); Save the Scraps (failed work is already given back), Two Tries, Pattern Book, Tool Maker, Signature, Nothing Lost (maker's marks and melting).
 
 ### Groups of players (in the same installer)
 
