@@ -389,3 +389,11 @@ Standing rule from the owner: every item, craftable, horse, mount, NPC, pet and 
 - F2 admin menu: every lore NPC, townsfolk extra and quest object is in the NPCs tab (`lore:<id>`); the Lore tab moves any quest's stage (back, next, done, reset), spawns each quest fight, adds or removes standing with any faction, swears oaths, takes, marks, drops and un-cools feuds, and resets the character's story. Quest items appear in Items (kind `quest`).
 - Install: `python3 roblox/tools/build_install_lore.py` (rebuilds `roblox/install/install_lore.lua` and keeps the repo's patched scripts in step), then run the installer in Studio in Edit mode. Report: `ServerStorage.LoreInstallReport`.
 - Offline tests: `python3 roblox/lore/offline-tests/bundle.py roblox/lore/offline-tests/data_test.luau /tmp/d.luau && luau /tmp/d.luau` (every reference resolves, every outfit item exists), same with `core_test.luau` (full playthrough of The sealed keep, standing, oaths, feuds, save round trip). The installer also patches MenuClient (Journal entry), CombatServer (`CombatDefeat`) and upgrades rows from earlier installs with `swap` patches.
+
+## Carved weapons and the camp set (Jan 1 2027, playtest file, waits for its Studio turn)
+
+- Built by `roblox/models/items/one_file.py` (one import file per set) and `build_install.py` (writes `roblox/install/install_weapons_and_camp.lua`: check, install, undo). Goes after the weapon styles' installer.
+- Twelve models in `ReplicatedStorage.ItemMeshes` / `Weapons` (attribute `Carved`): Rapier, Sabre, Longsword, Katana, Greatsword, Battleaxe, Bellbreaker, Ribcleaver, Drakespine, GraveScythe, Doubletide, Gatekey. Each exists in one metal; F2 and the anvil read them from `CraftConfig.Smithing.Types`.
+- `Types.<id>.own = true`: the item's name stands without its metal. Type id `Waraxe` is the Battleaxe; the older id `Battleaxe` stays for saved items and is shown as Dane Axe (its model).
+- `HitboxData`'s LIKE table: a weapon that still fights with another one's blows (chain, contact frames) and its own width. Take a weapon out of it once it has a style of its own.
+- Camp: `ServerStorage.CampSet`, eleven MeshParts, read by `CampSet.lua` (PR 81).
