@@ -24,7 +24,8 @@ if o.orbit: # everything turns about the struck one between two hits; the world 
             for j in range(0, len(F) - 6, 7):
                 F[j], F[j + 2] = spot(F[j], F[j + 2]); w, x, y, z = F[j + 3:j + 7]; F[j + 3:j + 7] = [hc * w - hs * y, hc * x + hs * z, hc * y + hs * w, hc * z - hs * x]
         c = D['cams'][i]; c[0], c[2] = spot(c[0], c[2]); c[3] += t
-BLADE = {'Greatsword': (.8, 5.1), 'Katana': (.35, 3.62), 'Sword': (.35, 3.45), 'Dagger': (.3, 1.6), 'Spear': (3.8, 5.05), 'Rapier': (.35, 3.98), 'Longsword': (.5, 4.14), 'Mace': (1.3, 2.55), 'Sabre': (.35, 3.42), 'Greataxe': (.86, 3.45), 'Bo': (.96, 3.2)}[re.sub('(Chain|Heavy|Crit)$', '', o.weapon)]
+BLADE = {'Greatsword': (.8, 5.1), 'Katana': (.35, 3.62), 'Sword': (.35, 3.45), 'Dagger': (.3, 1.6), 'Spear': (3.8, 5.05), 'Rapier': (.35, 3.98), 'Longsword': (.5, 4.14), 'Mace': (1.3, 2.55), 'Sabre': (.35, 3.42), 'Greataxe': (.86, 3.45), 'Bo': (.96, 3.2)}[re.sub('(Chain|Heavy|Crit|Parry|Block|Break|Dodge)$', '', o.weapon)]
+FOEBLADE = {'Sword': (.35, 3.45), 'Longsword': (.5, 4.14)}.get(D['foe']['weapon'], (.35, 3.45))
 def source(name):
     text, n = read(SRC, name + '.lua'), iter(range(900000001, 900000099))
     return re.sub(r'(\t\w+ = )0(, -- \[\w+\.png\])', lambda m: m[1] + str(next(n)) + m[2], text) if name == 'StrikeData' else text
@@ -32,7 +33,7 @@ def quote(s):
     n = 1
     while ']' + '=' * n + ']' in s: n += 1
     return '[%s[\n%s]%s]' % ('=' * n, s, '=' * n)
-BUTT = {'Spear': (0, -3.5), 'Bo': (0, -3.2)}.get(re.sub('(Chain|Heavy|Crit)$', '', o.weapon)) # the other end, for the blows that strike with it
+BUTT = {'Spear': (0, -3.5), 'Bo': (0, -3.2)}.get(re.sub('(Chain|Heavy|Crit|Parry|Block|Break|Dodge)$', '', o.weapon)) # the other end, for the blows that strike with it
 outs = os.path.join(RB, 'models', 'strikefx', 'out')
 skins = json.load(open(os.path.join(outs, 'blood', 'splashes.json'))); skins.update(json.load(open(os.path.join(outs, 'combo', 'sheet.json'))))
 # swings: where the trail is on (1-based frames), the hit in it
@@ -67,7 +68,7 @@ function W.clip() local s = W.swing if not s then return nil, 0, 0 end return s,
 return W''' % (lst(FLATME), ','.join(map(str, clock)), BLADE[1], BLADE[0])
 TOUCH = 'local W = { sent = {} } function W.send(kind, p, o) local s = { kind = kind, p = p, size = o and o.Size or 1, n = #W.sent } table.insert(W.sent, s) return s end function W.reach() return 0 end function W.field() return 0 end return W'
 LAYERS = 'local all = {} return { all = all, get = function(b) all[b] = all[b] or { over = {}, overW = {}, drop = 0 } return all[b] end, peek = function(b) return all[b] end }' # as in the game: joints pulled towards a pose by weight
-names = ['ElysiumTheme', 'ObjectPool', 'LimbData', 'StrikeComboData', 'StrikeData', 'StrikeHeavy', 'StrikeStorm', 'StrikeFire', 'StrikeSea', 'StrikeHoly', 'StrikeBlood', 'StrikeNature', 'StrikeDeath', 'StrikeForce', 'StrikeAsh', 'StrikeCorruption', 'StrikePlain', 'StrikeCritical', 'StrikeCombos', 'StrikeSchools', 'StrikeFX']
+names = ['ElysiumTheme', 'ObjectPool', 'LimbData', 'StrikeComboData', 'StrikeData', 'StrikeHeavy', 'StrikeStorm', 'StrikeFire', 'StrikeSea', 'StrikeHoly', 'StrikeBlood', 'StrikeNature', 'StrikeDeath', 'StrikeForce', 'StrikeAsh', 'StrikeCorruption', 'StrikePlain', 'StrikeCritical', 'StrikeGuard', 'StrikeCombos', 'StrikeSchools', 'StrikeFX']
 parts = ['local M = (function()\n' + read(T, 'mock.luau') + '\nend)()', 'local CLOCK = os.clock', 'local env = setmetatable(M.env, { __index = getfenv() }) env.CLOCK = CLOCK', 'local storage = M.service("ReplicatedStorage")', 'local loaded, sources = {}, {}',
   'env.require = function(m) local n = m.Name if loaded[n] == nil then local f = assert(loadstring(sources[n], "=" .. n)) local e = setmetatable({ script = m }, { __index = env }) loaded[n] = setfenv(f, e)() end return loaded[n] end',
   'local assets = M.new("Folder") assets.Name = "StrikeAssets" assets.Parent = storage']
@@ -81,7 +82,7 @@ if o.houses:
 parts += ['M.service("Players").LocalPlayer = M.new("Player") M.service("Players").LocalPlayer.CharacterAdded = M.signal()',
   'local fx = env.require(storage:FindFirstChild("StrikeFX")) math.randomseed(5)',
   'env.TOUCHES = env.require(storage:FindFirstChild("WorldTouch")).sent',
-  'local OPT = { weapon="%s", quality=%d, clock=%d, school=%r, look=%r, kind=%r, wish=%r, mine=%r, cam=%r, houses=%s, turns={%s}, reduced=%s, tip=%g, base=%g, swings={%s}, cams=%s, me=%s, foe=%s }' % (re.sub('(Chain|Heavy|Crit)$', '', o.weapon), o.q, 23 if o.night else 12, o.school, o.look, o.kind, o.wish, o.mine, o.cam, 'true' if o.houses else 'false', ','.join('%.4f' % t for t in TURNS), 'env.require(storage:FindFirstChild("StrikeData")).Schools.Flash.Attribute' if o.reduced else 'nil', BLADE[1], BLADE[0], ','.join(swings), lst(D['cams']), lst(D['frames']), lst(D['foe']['frames'])),
+  'local OPT = { weapon="%s", quality=%d, clock=%d, school=%r, look=%r, kind=%r, wish=%r, mine=%r, cam=%r, houses=%s, turns={%s}, reduced=%s, tip=%g, base=%g, answers={%s}, foeTip=%g, foeBase=%g, swings={%s}, cams=%s, me=%s, foe=%s }' % (re.sub('(Chain|Heavy|Crit|Parry|Block|Break|Dodge)$', '', o.weapon), o.q, 23 if o.night else 12, o.school, o.look, o.kind, o.wish, o.mine, o.cam, 'true' if o.houses else 'false', ','.join('%.4f' % t for t in TURNS), 'env.require(storage:FindFirstChild("StrikeData")).Schools.Flash.Attribute' if o.reduced else 'nil', BLADE[1], BLADE[0], ','.join('[%d]={%s,%s}' % (f, json.dumps(e), 'true' if h else 'false') for f, e, h in D.get('answers', [])), FOEBLADE[1], FOEBLADE[0], ','.join(swings), lst(D['cams']), lst(D['frames']), lst(D['foe']['frames'])),
   'setfenv(assert(loadstring(%s, "=record")), env)(M, fx, OPT, env.require(storage:FindFirstChild("SwingWay")), setfenv(assert(loadstring(%s, "=frame")), env), env.require(storage:FindFirstChild("CharacterLayers")))' % (quote(read(HERE, 'record_duel.luau')), quote(read(HERE, 'frame.luau')))]
 SCENE = tempfile.mkdtemp(); f = os.path.join(SCENE, 'r.luau'); open(f, 'w').write('\n'.join(parts))
 r = subprocess.run([LUAU, f], capture_output=True, text=True); lines = [l for l in r.stdout.splitlines() if l.startswith('{"t"')]

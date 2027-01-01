@@ -13,6 +13,7 @@ local CFG = require(ReplicatedStorage:WaitForChild("StrikeData"))
 local ObjectPool = require(ReplicatedStorage:WaitForChild("ObjectPool"))
 local Schools = require(ReplicatedStorage:WaitForChild("StrikeSchools"))
 local Critical = require((script.Parent :: Instance):WaitForChild("StrikeCritical")) :: any
+local Guard = require((script.Parent :: Instance):WaitForChild("StrikeGuard")) :: any
 local LimbData = require(ReplicatedStorage:WaitForChild("LimbData")) :: any
 
 local WIND, BLOOD, CRACK, DEBRIS = CFG.Wind, CFG.Blood, CFG.Crack, CFG.Debris
@@ -34,7 +35,7 @@ type Effect = { step: (now: number, dt: number) -> boolean, done: () -> () }
 -- least = the speed a cut of this move must reach, 0 = not known
 type Path = { tips: { Vector3 }, bases: { Vector3 }, speeds: { number }, first: number, last: number, over: boolean, round: number, waited: number, least: number }
 -- frame = the move's frame at the last point (SwingWay), seen = the blade on the last frame before the cut began; tips, bases = the cut so far; fed = the last point of the path the school has been told about
-type Sampling = { trail: Trail, a0: Attachment, a1: Attachment, root: BasePart?, path: Path, tips: { Vector3 }, bases: { Vector3 }, fed: number, frame: number?, held: number?, seen: { frame: number, tip: Vector3, base: Vector3 }?, body: Model?, life: number, colours: Colours, ribbon: Ribbon?, school: Schools.Swing? }
+type Sampling = { trail: Trail, a0: Attachment, a1: Attachment, root: BasePart?, path: Path, tips: { Vector3 }, bases: { Vector3 }, fed: number, frame: number?, held: number?, stopped: boolean?, seen: { frame: number, tip: Vector3, base: Vector3 }?, body: Model?, life: number, colours: Colours, ribbon: Ribbon?, school: Schools.Swing? }
 type Ribbon = { body: { Beam }, rim: { Beam }, inner: { Attachment }, outer: { Attachment }, edge: { Attachment }, grain: number } -- grain = where a burning cut opens first
 type Swing = { tip: Vector3, base: Vector3, dir: Vector3?, thrust: boolean, at: number }
 type Colours = { body: Color3, rim: Color3, cut: any } -- cut = the school's Cut table, nil for a plain strike
@@ -43,6 +44,7 @@ type Slot = { hit: Attachment, ground: Attachment, emitters: { [string]: Particl
 local player = Players.LocalPlayer
 local effects: { Effect } = {}
 local sampling: { [Trail]: Sampling } = {}
+local answered: { [Model]: boolean } = setmetatable({}, { __mode = "k" }) :: any -- whose last cut was parried, blocked or broke a guard: what is left of it goes at once
 local hooked: { [Trail]: RBXScriptConnection } = {}
 local connections: { RBXScriptConnection } = {}
 local stepConnection: RBXScriptConnection? = nil
@@ -1068,6 +1070,7 @@ local function lingerRibbon(s: Sampling, ribbon: Ribbon, strength: number, headi
 	windAlive += 1
 	run({
 		step = function(now: number): boolean
+			if s.body and answered[s.body] then return false end
 			local u = (now - t0) / seconds
 			if u >= 1 then return false end
 			layRibbon(ribbon, tips, bases, strength, s.colours, u, centre, heading * drift * (1 - (1 - u) * (1 - u)))
@@ -1091,6 +1094,7 @@ local function lingerGust(s: Sampling, ribbon: Ribbon, way: Vector3)
 	windAlive += 1
 	run({
 		step = function(now: number): boolean
+			if s.body and answered[s.body] then return false end
 			local u = (now - t0) / CFG.Gust.Seconds
 			if u >= 1 then return false end
 			layGust(ribbon, tip + way * (CFG.Gust.Travel * u), way, strength, s.colours, u, s.root)
@@ -1157,6 +1161,7 @@ local function beginSwing(trail: Trail)
 	local body = bodyOf(trail)
 	local colours = coloursOf(body, trail.Color.Keypoints[1].Value)
 	restyle(trail, colours)
+	if body then answered[body] = nil end
 	local a0, a1 = trail.Attachment0, trail.Attachment1
 	if not (a0 and a1) or tooFar(a1.WorldPosition) then return end
 	local ribbon = if RIB.Enabled then takeRibbon() else nil
@@ -1689,6 +1694,46 @@ local function onHit(target: any, attacker: any, region: any, _: any, finisher: 
 	end
 end
 
+local BREAKER = 12 -- studs: a blade farther off did not break this guard
+local DEFENCE: { [any]: boolean } = { Parry = true, Blocked = true, GuardBreak = true, Dodged = true }
+-- The server's word that a blow was answered: (who answered, who struck, heavy), only the broken one for "GuardBreak".
+local function onDefence(event: string, body: any, by: any, heavy: any)
+	local function model(v: any): Model?
+		return if typeof(v) == "Instance" and v:IsA("Model") and v.Parent then v else nil
+	end
+	local one, other = model(body), model(by)
+	local root = one and one:FindFirstChild("HumanoidRootPart")
+	if not one or not root or tooFar((root :: BasePart).Position) then return end
+	-- the cut ends where it was answered: nothing of it goes on through the one who held it
+	if event == "GuardBreak" then
+		-- the server names only the one who was broken: it was the one whose blade is on its way at them
+		local best = BREAKER
+		for _, s in sampling do
+			local far = if s.root and s.body ~= one then (s.root.Position - (root :: BasePart).Position).Magnitude else math.huge
+			if far < best then best, other = far, s.body end
+		end
+	end
+	if other and event ~= "Dodged" then
+		answered[other] = true
+		for _, s in sampling do
+			if s.body ~= other then continue end
+			s.stopped, s.path.over = true, true
+			if s.ribbon then giveRibbon(s.ribbon) end
+			s.ribbon = nil
+			if s.school then s.school.halted, s.school.quick = true, Guard.quick() end
+		end
+	end
+	if event == "Parry" then
+		Guard.parry(one, other)
+	elseif event == "Blocked" then
+		Guard.block(one, other, heavy == true)
+	elseif event == "GuardBreak" then
+		Guard.broke(one, other)
+	else
+		Guard.dodge(one, other)
+	end
+end
+
 ---------------------------------------------------------------------------
 -- The one loop: runs only while something is alive
 ---------------------------------------------------------------------------
@@ -1730,6 +1775,7 @@ end
 
 -- One more frame of a swing: follows the blade, and draws the part of its way that cuts.
 local function sample(s: Sampling, now: number, dt: number)
+	if s.stopped then return hideTrail(s.trail) end
 	local tip, base = s.a1.WorldPosition, s.a0.WorldPosition
 	if s.ribbon then hideTrail(s.trail) end
 	local path, root = s.path, s.root
@@ -1844,6 +1890,7 @@ function StrikeFX.start()
 	if started then return end
 	started = true
 	Schools.init({ run = run, folder = fxFolder, ray = worldRay, level = level })
+	Guard.install(Schools.lend(), flash)
 	stepConnection = RunService.Heartbeat:Connect(step)
 	-- Arrivals (smoothness thread) hands over new trails only; without it every object that streams in would be looked at
 	local arrivals = game:GetService("ReplicatedStorage"):FindFirstChild("Arrivals")
@@ -1861,6 +1908,8 @@ function StrikeFX.start()
 			elseif event == "Swing" then
 				local body, _, _, _, startup, _, info = ...
 				if typeof(body) == "Instance" and body:IsA("Model") then Schools.tell(body, if type(info) == "table" and info.slot == "Skill" and type(startup) == "number" then startup else nil) end
+			elseif DEFENCE[event] and Guard.on() then
+				onDefence(event, ...)
 			end
 		end))
 	end
@@ -1880,6 +1929,7 @@ function StrikeFX.stop()
 	for _, effect in effects do effect.done() end
 	table.clear(effects)
 	Schools.stop()
+	Guard.stop()
 	for _, entry in splats do give(entry.part) end
 	table.clear(splats)
 	for _, light in flashes do light:Destroy() end

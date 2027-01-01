@@ -173,7 +173,7 @@ local beamPool = ObjectPool.new(function(): Instance
 	a1.Parent = beam
 	beam.Attachment0, beam.Attachment1 = a0, a1
 	return beam
-end, 160)
+end, 240)
 
 local function takeLink(texture: string?, colour: Color3, emission: number, z: number, segments: number): Link
 	local beam = beamPool:take() :: Beam

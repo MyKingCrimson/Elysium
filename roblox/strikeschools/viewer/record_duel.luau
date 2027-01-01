@@ -85,6 +85,18 @@ for name, slot in { TrailBase = "Attachment0", TrailTip = "Attachment1" } do
 	trail[slot] = a
 end
 trail.Parent = blade
+-- the other one's weapon is only a line here: what a defence draws between two weapons asks for its ends
+local theirs = {}
+do
+	local part = new("Part")
+	part.Name, part.Size, part.Transparency, part.Parent = "Edge", vec(0.1, 0.1, 0.1), 1, foe
+	for _, name in { "TrailBase", "TrailTip" } do
+		local a = new("Attachment")
+		a.Name = name
+		a.d.follow = function() return theirs[name] or vec() end
+		a.Parent = part
+	end
+end
 me.Character = if OPT.mine == "foe" then foe else hero
 me:SetAttribute("Quality", OPT.quality)
 ws:SetAttribute("StrikeLook", OPT.look)
@@ -207,6 +219,14 @@ for f, F in OPT.me do
 		at.TrailTip = c * vec(0, OPT.tip, 0)
 		at.TrailBase = c * vec(0, OPT.tip + (OPT.base - OPT.tip) * 0.55, 0)
 	end
+	do
+		local c = pose(OPT.foe[f], 16)
+		theirs.TrailTip, theirs.TrailBase = c * vec(0, OPT.foeTip, 0), c * vec(0, OPT.foeBase, 0)
+	end
+	local answer = OPT.answers[f]
+	if answer then
+		if answer[1] == "GuardBreak" then remote.OnClientEvent:fire("GuardBreak", foe) else remote.OnClientEvent:fire(answer[1], foe, hero, answer[2]) end
+	end
 	local opening = OPT.swings[1]
 	if (opening.kind == "first" or opening.kind == "skill") and f == opening.from - 38 then remote.OnClientEvent:fire("Swing", hero, OPT.weapon, "Heavy", 1, 40 / 60, 0.7, { slot = "Skill" }) end
 	for _, s in OPT.swings do
@@ -221,7 +241,7 @@ for f, F in OPT.me do
 			trail.Lifetime = s.life
 			trail.Enabled = true
 		elseif f == s.to then trail.Enabled = false end
-		if f == s.hit then remote.OnClientEvent:fire("Hit", foe, hero, "Torso", "L", false, { kind = if s.kind == "first" then "skill" else s.kind, reaction = "flinch", stop = if s.kind == "skill" then 6 else 0, frame = if s.kind == "first" then 0 else 99 }) end
+		if f == s.hit and not answer then remote.OnClientEvent:fire("Hit", foe, hero, "Torso", "L", false, { kind = if s.kind == "first" then "skill" else s.kind, reaction = "flinch", stop = if s.kind == "skill" then 6 else 0, frame = if s.kind == "first" then 0 else 99 }) end
 	end
 	local t0 = CLOCK()
 	M.service("RunService").Heartbeat:fire(1 / 60)

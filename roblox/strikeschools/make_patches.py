@@ -28,6 +28,7 @@ NEW = [
     ('ReplicatedStorage.StrikeAsh', 'ModuleScript', 'roblox/src/shared/StrikeAsh.lua'),
     ('ReplicatedStorage.StrikePlain', 'ModuleScript', 'roblox/src/shared/StrikePlain.lua'),
     ('ReplicatedStorage.StrikeCritical', 'ModuleScript', 'roblox/src/shared/StrikeCritical.lua'),
+    ('ReplicatedStorage.StrikeGuard', 'ModuleScript', 'roblox/src/shared/StrikeGuard.lua'),
     ('ReplicatedStorage.StrikeCombos', 'ModuleScript', 'roblox/src/shared/StrikeCombos.lua'),
     ('ReplicatedStorage.StrikeData', 'ModuleScript', 'roblox/src/shared/StrikeData.lua'),
     ('ReplicatedStorage.StrikeSchools', 'ModuleScript', 'roblox/src/shared/StrikeSchools.lua'),

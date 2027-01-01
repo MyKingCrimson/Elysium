@@ -290,5 +290,56 @@ do
 	me:SetAttribute("Quality", level)
 	print("criticals: done, nothing left")
 end
+-- A blow that is answered: the cut stops, each answer is drawn at every quality, never more at once than its cap, and nothing is left behind
+do
+	local Guard = require(storage:FindFirstChild("StrikeGuard"))
+	local me = M.service("Players").LocalPlayer
+	local level = me:GetAttribute("Quality")
+	local model = a[1].model
+	local before = model:GetAttribute("Weapon")
+	assert(Guard.on() == (LOOK == "heavy"), "who draws the defence")
+	local function drawn()
+		local s = Guard.stats()
+		return s.parries + s.blocks + s.breaks + s.dodges
+	end
+	local made
+	for round = 1, 2 do
+		for q = 0, 3 do
+			me:SetAttribute("Quality", q)
+			for _, weapon in { "Longsword", "Sabre", "Rapier", "Mace", "Unknown" } do
+				model:SetAttribute("Weapon", weapon)
+				for _, e in { { "Parry", foe.model, model }, { "Blocked", foe.model, model, false }, { "Blocked", foe.model, model, true }, { "GuardBreak", foe.model }, { "Dodged", foe.model, model } } do
+					remote.OnClientEvent:fire(table.unpack(e))
+					frame(1 / 60)
+					local want = if LOOK ~= "heavy" or q == 0 and e[1] == "Dodged" then 0 else 1
+					assert(drawn() == want, e[1] .. " at quality " .. q .. ": " .. drawn())
+					rest(2.5, 1 / 60)
+					assert(#M.errors == 0, e[1] .. ": " .. tostring(M.errors[1]))
+					assert(drawn() == 0, e[1] .. " never ended")
+				end
+			end
+			-- a parry that breaks the guard of the one who was parried: first the ring, then the break
+			remote.OnClientEvent:fire("Parry", foe.model, model)
+			remote.OnClientEvent:fire("GuardBreak", model)
+			frame(1 / 60)
+			assert(Guard.stats().breaks == 0, "ring and break at once")
+			for _ = 1, 20 do
+				remote.OnClientEvent:fire("Parry", foe.model, model)
+				remote.OnClientEvent:fire("Blocked", foe.model, model, true)
+			end
+			assert(Guard.stats().parries <= 4 and Guard.stats().blocks <= 5, "no cap")
+			remote.OnClientEvent:fire("Parry", nil, model)
+			remote.OnClientEvent:fire("Blocked", foe.model, nil, true)
+			rest(3, 1 / 60)
+			assert(#M.errors == 0 and drawn() == 0, "a crowd of answers: " .. tostring(M.errors[1]))
+			for _, d in ws:GetDescendants() do assert(d.ClassName ~= "Beam" or not d.Enabled, "a defence left a beam") end
+		end
+		if made then assert(M.made.Beam == made, "the second round made new beams") end
+		made = M.made.Beam
+	end
+	model:SetAttribute("Weapon", before)
+	me:SetAttribute("Quality", level)
+	print("defence: done, nothing left")
+end
 print("beams made in all: " .. (M.made.Beam or 0) .. ", emitters: " .. (M.made.ParticleEmitter or 0))
 print("ALL PASSED")

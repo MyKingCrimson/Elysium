@@ -41,6 +41,42 @@ return {
 			Plain = S.Cut, Fire = S.FireCore, Storm = S.StormCore, Sea = S.SeaFoam, Holy = S.HolyCore, Blood = S.BloodEdge, Nature = S.Petal, Death = S.DeathPale, Force = S.Force, Ash = S.AshPale, Corruption = S.Wish,
 		},
 	},
+	-- What a defence looks like (coordinator's order, Jan 1). StrikeGuard draws it. Steel and dark iron, never gold: gold is Mend and holy magic.
+	guard = {
+		Element = "Guard", Fit = 1, Steel = S.Cut:Lerp(S.Force, 0.12), Back = Theme.Color.Bg:Lerp(Theme.Color.Fog, 0.25), BackOff = 0.62, BackWide = 1.15, BackAlpha = 0.15, Emission = { 0.1, 0.25 }, Night = 0.28, -- pale edge and its dark back: how far inside, its width, transparency; light of its own by day and night
+		Quick = 0.4, -- an answered cut is gone in this share of its time
+		Hilt = 0.9, Gap = 2.6, Off = 3, Between = 0.45, Chest = 0.9, -- studs of weapon below its trail; two weapons this close have met, this near the middle of the two fighters; else where between them, studs above the root
+		-- CombatClient holds both bodies still from the same moment: the attacker 8 frames, the one who parried 5 at most. The ring is full by frame 4 and gone by frame 12
+		Parry = {
+			Most = { [0] = 1, 2, 3, 4 }, Links = { [0] = 2, 3, 4, 5 }, Z = 3, Gap = 0.12, Least = 0.5, -- radians free on each side of a blade
+			Opens = 4 / 60, Holds = 7 / 60, Gone = 12 / 60, Radius = 1.75, Starts = 0.45, Drifts = 0.1, Narrow = 0.82, Wide = 0.3, Light = 0.3,
+			Echo = { After = 3 / 60, Far = 1.5, Wide = 0.07, Alpha = 0.25 }, -- a second, hair-thin ring that runs on: the sound of it
+		},
+		Block = {
+			Most = { [0] = 1, 3, 4, 5 }, Links = { [0] = 2, 2, 3, 3 }, Z = 3, Turn = 1.3, Opens = 2 / 60, Gone = 0.2, Heavy = 1.3, Gap = 0.16, Dull = 0.12, Pressed = 0.5, Stands = 0.45,
+			Forms = { -- Half = studs to a horn's end, Open = how far round it goes (radians), Deep = how hard it bends, Push = how far it is driven in, Heel = the width of the marks their heels leave
+				edge = { Half = 1.9, Open = 1.3, Deep = 1, Wide = 0.28, Push = 1, Lasts = 1, Puff = "Spark", Ground = 2, Heel = 1 },
+				thin = { Half = 2.3, Open = 1.25, Deep = 0.8, Wide = 0.2, Push = 0.5, Lasts = 0.9, Puff = "Skid", Ground = 1, Heel = 0.8, Slides = true },
+				point = { Half = 1.1, Open = 1.2, Deep = 1.7, Wide = 0.24, Push = 1.5, Lasts = 0.85, Puff = "Spark", Ground = 1, Heel = 0.8 },
+				blunt = { Half = 1.6, Open = 1.45, Deep = 1.1, Wide = 0.42, Push = 1.3, Lasts = 1.25, Puff = "Chip", Ground = 4, Heel = 1.4 },
+			} :: { [string]: any },
+		},
+		Heels = { From = 1, Apart = 0.45, Least = 0.35, Wide = 0.5, Slides = 0.32, Stays = 1.1, Sinks = 0.5, Every = 0.7, Soil = SOIL, Lip = LIP }, -- studs beside the middle, shortest mark, seconds it follows the slide and lies there
+		Break = {
+			Most = { [0] = 1, 1, 2, 3 }, Pieces = { [0] = 2, 4, 6, 8 }, Links = 5, Z = 3, Remember = 0.6,
+			Before = 1.2, Half = 2.9, Open = 1.35, Split = 0.05, Deep = 0.9, Lean = 0.75, Wide = 0.5, Whole = 3 / 60, Gone = 0.42, -- the arc stands whole for Whole seconds, then its halves are thrown open
+			Out = 13, Past = 7, Spin = 7, Sliver = { 0.2, 0.34 }, Flies = { 8, 17 }, Drag = 4, Falls = 8, Dust = 7,
+			Rim = { Fill = 0.3, Holds = 1, Alpha = 0.75 }, -- how dark they stand, seconds (the server's stun is 1.2)
+		},
+		Dodge = { Most = { [0] = 0, 2, 3, 4 }, Half = 1.5, Wide = 0.06, Alpha = 0.35, Gone = 0.13, Ahead = 3 },
+		Puffs = {
+			Spark = { Asset = "Spark", Life = { 0.16, 0.34 }, Speed = { 12, 26 }, Spread = 38, Drag = 3, Rise = -46, Size = { 0.1, 0.04 }, Alpha = { 0, 0.2 }, Emission = 0.6, Velocity = true, Squash = 1.5, Colors = { S.Cut, S.Force }, ZOffset = 0.8, Count = { [0] = 0, 4, 7, 10 } },
+			Skid = { Asset = "Spark", Life = { 0.14, 0.26 }, Speed = { 16, 32 }, Spread = 7, Drag = 3, Rise = -20, Size = { 0.09, 0.03 }, Alpha = { 0, 0.2 }, Emission = 0.6, Velocity = true, Squash = 1.8, Colors = { S.Cut, S.Force }, ZOffset = 0.8, Count = { [0] = 0, 4, 7, 11 } },
+			Chip = { Asset = "Spark", Life = { 0.2, 0.34 }, Speed = { 8, 16 }, Spread = 50, Drag = 2, Rise = -60, Squash = 1, Size = { 0.1, 0.06 }, Alpha = { 0, 0.1 }, Emission = 0.1, Velocity = true, Colors = { S.Force, DUST }, ZOffset = 0.8, Count = { [0] = 0, 2, 3, 5 } },
+			Dust = { Asset = "Dust", Lit = true, Life = { 0.3, 0.55 }, Speed = { 4, 10 }, Spread = 30, Drag = 5, Rise = -2, Size = { 0.5, 1.5 }, Alpha = { 0.5, 1 }, Emission = 0, Colors = { DUST }, ZOffset = 0.2, Count = { [0] = 0, 1, 1, 1 } },
+			Grit = { Asset = "PlainGrass", Lit = true, Life = { 0.35, 0.6 }, Speed = { 5, 11 }, Spread = 30, Drag = 1, Rise = -40, Turn = 360, Size = { 0.2, 0.14 }, Alpha = { 0, 0 }, Hold = true, Emission = 0, Colors = { SOIL }, ZOffset = 0.3, Count = { [0] = 0, 1, 1, 2 } },
+		},
+	},
 	fire = {
 		Name = "Fire", Element = "FireHunger", OwnHit = true, NoSparks = true, NoDust = true, BigFrom = BigFrom,
 		Needs = { "FireStrikeLickA", "FireStrikeLickB", "FireStrikeGround" }, -- not uploaded = the older look of this school is drawn

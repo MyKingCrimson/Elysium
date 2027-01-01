@@ -139,6 +139,42 @@ return {
 			Plain = S.Cut, Fire = S.FireCore, Storm = S.StormCore, Sea = S.SeaFoam, Holy = S.HolyCore, Blood = S.BloodEdge, Nature = S.Petal, Death = S.DeathPale, Force = S.Force, Ash = S.AshPale, Corruption = S.Wish,
 		},
 	},
+	-- What a defence looks like (coordinator's order, Jan 1). StrikeGuard draws it. Steel and dark iron, never gold: gold is Mend and holy magic.
+	guard = {
+		Element = "Guard", Fit = 1, Steel = S.Cut:Lerp(S.Force, 0.12), Back = Theme.Color.Bg:Lerp(Theme.Color.Fog, 0.25), BackOff = 0.62, BackWide = 1.15, BackAlpha = 0.15, Emission = { 0.1, 0.25 }, Night = 0.28, -- pale edge and its dark back: how far inside, its width, transparency; light of its own by day and night
+		Quick = 0.4, -- an answered cut is gone in this share of its time
+		Hilt = 0.9, Gap = 2.6, Off = 3, Between = 0.45, Chest = 0.9, -- studs of weapon below its trail; two weapons this close have met, this near the middle of the two fighters; else where between them, studs above the root
+		-- CombatClient holds both bodies still from the same moment: the attacker 8 frames, the one who parried 5 at most. The ring is full by frame 4 and gone by frame 12
+		Parry = {
+			Most = { [0] = 1, 2, 3, 4 }, Links = { [0] = 2, 3, 4, 5 }, Z = 3, Gap = 0.12, Least = 0.5, -- radians free on each side of a blade
+			Opens = 4 / 60, Holds = 7 / 60, Gone = 12 / 60, Radius = 1.75, Starts = 0.45, Drifts = 0.1, Narrow = 0.82, Wide = 0.3, Light = 0.3,
+			Echo = { After = 3 / 60, Far = 1.5, Wide = 0.07, Alpha = 0.25 }, -- a second, hair-thin ring that runs on: the sound of it
+		},
+		Block = {
+			Most = { [0] = 1, 3, 4, 5 }, Links = { [0] = 2, 2, 3, 3 }, Z = 3, Turn = 1.3, Opens = 2 / 60, Gone = 0.2, Heavy = 1.3, Gap = 0.16, Dull = 0.12, Pressed = 0.5, Stands = 0.45,
+			Forms = { -- Half = studs to a horn's end, Open = how far round it goes (radians), Deep = how hard it bends, Push = how far it is driven in, Heel = the width of the marks their heels leave
+				edge = { Half = 1.9, Open = 1.3, Deep = 1, Wide = 0.28, Push = 1, Lasts = 1, Puff = "Spark", Ground = 2, Heel = 1 },
+				thin = { Half = 2.3, Open = 1.25, Deep = 0.8, Wide = 0.2, Push = 0.5, Lasts = 0.9, Puff = "Skid", Ground = 1, Heel = 0.8, Slides = true },
+				point = { Half = 1.1, Open = 1.2, Deep = 1.7, Wide = 0.24, Push = 1.5, Lasts = 0.85, Puff = "Spark", Ground = 1, Heel = 0.8 },
+				blunt = { Half = 1.6, Open = 1.45, Deep = 1.1, Wide = 0.42, Push = 1.3, Lasts = 1.25, Puff = "Chip", Ground = 4, Heel = 1.4 },
+			} :: { [string]: any },
+		},
+		Heels = { From = 1, Apart = 0.45, Least = 0.35, Wide = 0.5, Slides = 0.32, Stays = 1.1, Sinks = 0.5, Every = 0.7, Soil = SOIL, Lip = LIP }, -- studs beside the middle, shortest mark, seconds it follows the slide and lies there
+		Break = {
+			Most = { [0] = 1, 1, 2, 3 }, Pieces = { [0] = 2, 4, 6, 8 }, Links = 5, Z = 3, Remember = 0.6,
+			Before = 1.2, Half = 2.9, Open = 1.35, Split = 0.05, Deep = 0.9, Lean = 0.75, Wide = 0.5, Whole = 3 / 60, Gone = 0.42, -- the arc stands whole for Whole seconds, then its halves are thrown open
+			Out = 13, Past = 7, Spin = 7, Sliver = { 0.2, 0.34 }, Flies = { 8, 17 }, Drag = 4, Falls = 8, Dust = 7,
+			Rim = { Fill = 0.3, Holds = 1, Alpha = 0.75 }, -- how dark they stand, seconds (the server's stun is 1.2)
+		},
+		Dodge = { Most = { [0] = 0, 2, 3, 4 }, Half = 1.5, Wide = 0.06, Alpha = 0.35, Gone = 0.13, Ahead = 3 },
+		Puffs = {
+			Spark = { Asset = "Spark", Life = { 0.16, 0.34 }, Speed = { 12, 26 }, Spread = 38, Drag = 3, Rise = -46, Size = { 0.1, 0.04 }, Alpha = { 0, 0.2 }, Emission = 0.6, Velocity = true, Squash = 1.5, Colors = { S.Cut, S.Force }, ZOffset = 0.8, Count = { [0] = 0, 4, 7, 10 } },
+			Skid = { Asset = "Spark", Life = { 0.14, 0.26 }, Speed = { 16, 32 }, Spread = 7, Drag = 3, Rise = -20, Size = { 0.09, 0.03 }, Alpha = { 0, 0.2 }, Emission = 0.6, Velocity = true, Squash = 1.8, Colors = { S.Cut, S.Force }, ZOffset = 0.8, Count = { [0] = 0, 4, 7, 11 } },
+			Chip = { Asset = "Spark", Life = { 0.2, 0.34 }, Speed = { 8, 16 }, Spread = 50, Drag = 2, Rise = -60, Squash = 1, Size = { 0.1, 0.06 }, Alpha = { 0, 0.1 }, Emission = 0.1, Velocity = true, Colors = { S.Force, DUST }, ZOffset = 0.8, Count = { [0] = 0, 2, 3, 5 } },
+			Dust = { Asset = "Dust", Lit = true, Life = { 0.3, 0.55 }, Speed = { 4, 10 }, Spread = 30, Drag = 5, Rise = -2, Size = { 0.5, 1.5 }, Alpha = { 0.5, 1 }, Emission = 0, Colors = { DUST }, ZOffset = 0.2, Count = { [0] = 0, 1, 1, 1 } },
+			Grit = { Asset = "PlainGrass", Lit = true, Life = { 0.35, 0.6 }, Speed = { 5, 11 }, Spread = 30, Drag = 1, Rise = -40, Turn = 360, Size = { 0.2, 0.14 }, Alpha = { 0, 0 }, Hold = true, Emission = 0, Colors = { SOIL }, ZOffset = 0.3, Count = { [0] = 0, 1, 1, 2 } },
+		},
+	},
 	fire = {
 		Name = "Fire", Element = "FireHunger", OwnHit = true, NoSparks = true, NoDust = true, BigFrom = BigFrom,
 		Needs = { "FireStrikeLickA", "FireStrikeLickB", "FireStrikeGround" }, -- not uploaded = the older look of this school is drawn
@@ -911,7 +947,7 @@ local function band(cut: any)
 	kit.host.run({
 		step = function(now: number): boolean
 			if (cut.done or cut.halted) and not cut.held and not over then over = now end -- halted: the school lets it go before the swing is over; held: it stays until the school lets go
-			local u = if over then (now - over) / W.Life else 0
+			local u = if over then (now - over) / (W.Life * (cut.quick or 1)) else 0 -- quick: an answered cut is gone sooner
 			if u >= 1 then return false end
 			local n = #tips
 			if n < 3 then return over == nil end
@@ -6279,6 +6315,501 @@ end
 
 return StrikeCritical
 ]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.StrikeGuard', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: what a defence looks like (client). Parry: a ring of steel that the two crossed blades cut open. Block: half an arc pressed against the one who holds, by the form of the weapon, and their heels in the ground. Guard break: that arc in pieces. Dodge: one hair where the blade went through nobody.
+-- Dependencies: StrikeHeavy (the pieces all heavy strikes share); StrikeSchools lends its beams, bursts and loop; numbers in StrikeComboData.guard; StrikeFX hands over the combat server's events.
+-- Public: on(), parry(parrier, attacker), block(target, attacker, heavy), broke(body, striker?), dodge(target, attacker), install(kit, flash), stats(), stop(). Looks only: windows, stuns and damage are the server's; the stop of both bodies is CombatClient's.
+
+local UP = Vector3.yAxis
+local parent = script.Parent :: Instance
+local StrikeHeavy = require(parent:WaitForChild("StrikeHeavy")) :: any
+local G = (require(parent:WaitForChild("StrikeComboData")) :: any).guard
+local SCHOOLS = (require(parent:WaitForChild("StrikeData")) :: any).Schools
+local lerp, unit, between = StrikeHeavy.lerp, StrikeHeavy.unit, StrikeHeavy.between
+local FLAT = Vector3.new(1, 0, 1)
+
+local StrikeGuard = {}
+local kit: any
+local flash: any
+local alive = { parries = 0, blocks = 0, breaks = 0, dodges = 0 }
+-- who stood against whom last: the server's "GuardBreak" names only the one who was broken
+local against: { [Model]: { by: Model, at: number, parried: boolean } } = setmetatable({}, { __mode = "k" }) :: any
+
+-- While this is true CombatClient leaves its own light, wave and sparks of a parry and a block out.
+function StrikeGuard.on(): boolean
+	if not kit then return false end
+	local look = workspace:GetAttribute(SCHOOLS.LookAttribute)
+	return look == nil or look == "heavy"
+end
+
+-- The share of its usual time an answered cut still hangs.
+function StrikeGuard.quick(): number
+	return G.Quick
+end
+
+local function open(name: string, row: any): boolean
+	if (alive :: any)[name] >= row.Most[kit.host.level()] then return false end
+	(alive :: any)[name] += 1
+	return true
+end
+
+local function shade(tint: Color3): Color3
+	return if kit.isNight() then tint:Lerp(Color3.new(), G.Night) else tint
+end
+
+-- The weapon in somebody's hand as a line, or nil.
+local function blade(body: Model?): (Vector3?, Vector3?)
+	local base = if body then body:FindFirstChild("TrailBase", true) else nil
+	local tip = if body then body:FindFirstChild("TrailTip", true) else nil
+	if not base or not tip or not base:IsA("Attachment") or not tip:IsA("Attachment") then return nil, nil end
+	local a, b = base.WorldPosition, tip.WorldPosition
+	if (b - a).Magnitude < 0.2 then return nil, nil end
+	return a - (b - a).Unit * G.Hilt, b -- the trail begins above the hilt
+end
+
+-- Where two lines pass closest to one another.
+local function crossing(a0: Vector3, a1: Vector3, b0: Vector3, b1: Vector3): (Vector3, number)
+	local u, v, w = a1 - a0, b1 - b0, a0 - b0
+	local a, b, c, d, e = u:Dot(u), u:Dot(v), v:Dot(v), u:Dot(w), v:Dot(w)
+	local den = a * c - b * b
+	local s = if den > 1e-4 then math.clamp((b * e - c * d) / den, 0, 1) else 0.5
+	local t = math.clamp((b * s + e) / c, 0, 1)
+	s = math.clamp((b * t - d) / a, 0, 1)
+	local p, q = a0 + u * s, b0 + v * t
+	return (p + q) / 2, (p - q).Magnitude
+end
+
+-- The place where the two weapons meet; between the two fighters when they cannot be seen to.
+local function meeting(one: Model, other: Model?, mine: BasePart, theirs: BasePart?): Vector3
+	local middle = if theirs then mine.Position:Lerp(theirs.Position, G.Between) + UP * G.Chest else mine.Position + mine.CFrame.LookVector * 1.6 + UP * G.Chest
+	local a0, a1 = blade(one)
+	local b0, b1 = blade(other)
+	if a0 and a1 and b0 and b1 then
+		local p, gap = crossing(a0, a1, b0, b1)
+		if gap < G.Gap and (p - middle).Magnitude < G.Off then return p end
+	end
+	return middle
+end
+
+-- One bent piece of steel through points: a pale edge with a dark back, thick in its middle and nothing at both ends.
+type Steel = { pale: { any }, dark: { any }? }
+local function steel(count: number, z: number, dark: boolean): Steel
+	local made: Steel = { pale = {}, dark = if dark then {} else nil }
+	for i = 1, count do
+		made.pale[i] = kit.takeLink(nil, shade(G.Steel), if kit.isNight() then G.Emission[2] else G.Emission[1], z, 5)
+		if made.dark then made.dark[i] = kit.takeLink(nil, G.Back, 0, z - 0.1, 5) end
+	end
+	return made
+end
+
+local function swell(s: number): number
+	return math.sin(math.pi * math.clamp(s, 0, 1)) ^ 0.75
+end
+
+-- broken through at its beginning, thin at its end
+local function torn(s: number): number
+	return (if s < 0.02 then 0.35 else 1) * (1 - s) ^ 0.65
+end
+
+-- a ring keeps its thickness and ends short: cut through, not faded
+local function hoop(s: number): number
+	return math.min(1, math.min(s, 1 - s) * 14 + 0.3)
+end
+
+local function draw(s: Steel, points: { Vector3 }, heart: Vector3, wide: number, alpha: number, shape: ((s: number) -> number)?)
+	local form = shape or swell
+	kit.lay(s.pale, points, true, function(k: number): number return wide * form(k) end, function(): number return alpha end)
+	local dark = s.dark
+	if not dark then return end
+	local inner = table.create(#points)
+	for i, p in points do inner[i] = p + unit(heart - p, UP) * (wide * G.BackOff) end
+	kit.lay(dark, inner, true, function(k: number): number return wide * G.BackWide * form(k) end, function(): number return lerp(G.BackAlpha, 1, alpha) end)
+end
+
+local function giveSteel(s: Steel)
+	kit.giveAll(s.pale)
+	if s.dark then kit.giveAll(s.dark) end
+end
+
+local function formOf(attacker: Model?): (string, number)
+	local weapon = if attacker then attacker:GetAttribute("Weapon") else nil
+	if type(weapon) ~= "string" then return "edge", 1 end
+	return SCHOOLS.WeaponForm[weapon] or "edge", SCHOOLS.WeaponSize[weapon] or 1
+end
+
+local function awayFrom(body: BasePart, other: BasePart?): Vector3
+	return unit((if other then body.Position - other.Position else -body.CFrame.LookVector) * FLAT, -body.CFrame.LookVector)
+end
+
+local function footOf(root: BasePart, ignore: { Instance }): (Vector3?, Vector3)
+	local hit = kit.host.ray(root.Position, -UP * 8, ignore)
+	return if hit then hit.Position else nil, if hit then hit.Normal else UP
+end
+
+-- Two heels that are pushed over the ground: the marks follow the one who slides as far as the server lets them.
+local function heels(root: BasePart, ignore: { Instance }, away: Vector3, deep: number)
+	local H = G.Heels
+	local foot, normal = footOf(root, ignore)
+	if not foot or not kit.uploaded("PlainLine") or kit.host.level() < H.From then return end
+	local from = root.Position
+	local links = {}
+	for i = 1, 2 do
+		for _, tint in { H.Lip, H.Soil } do
+			table.insert(links, kit.takeLink(kit.image("PlainLine"), if kit.isNight() then tint:Lerp(Color3.new(), 0.6) else tint, 0, 0.05 * #links, 1))
+		end
+	end
+	local far, thrown = 0, 0
+	local way = away
+	local t0 = os.clock()
+	kit.host.run({
+		step = function(now: number): boolean
+			local t = now - t0
+			if t >= H.Stays + H.Sinks or not root.Parent then return false end
+			if t < H.Slides then
+				local gone = (root.Position - from) * FLAT
+				if gone:Dot(away) > far then
+					far = gone:Dot(away)
+					if far > 0.3 then way = unit(gone, away) end
+				end
+			end
+			local long = far + H.Least
+			local across = normal:Cross(way)
+			while thrown < far and t < H.Slides do
+				for side = -1, 1, 2 do kit.burst(G, { "Grit" }, foot + way * thrown + across * (H.Apart * side) + UP * 0.2, unit(way + UP * 0.9, UP), Vector3.zero, 1, deep) end
+				thrown += H.Every
+			end
+			local sinks = math.max(0, (t - H.Stays) / H.Sinks)
+			for i, link in links do
+				local side = if i <= 2 then -1 else 1
+				local lip = i % 2 == 1
+				local lift = normal * (if lip then 0.06 else 0.09)
+				-- the one in front was set back a little: nobody stands with both feet on one line
+				local start = foot + across * (H.Apart * side) + way * (if side < 0 then 0.5 else -0.35) + lift
+				link.a0.WorldCFrame, link.a1.WorldCFrame = CFrame.fromMatrix(start + way * long, -way, across), CFrame.fromMatrix(start, -way, across)
+				link.beam.CurveSize0, link.beam.CurveSize1 = 0, 0
+				link.beam.FaceCamera = false
+				local wide = H.Wide * deep * (if lip then 1.7 else 1)
+				link.beam.Width0, link.beam.Width1 = wide, wide
+				link.beam.Transparency = NumberSequence.new(sinks)
+				link.beam.Enabled = true
+			end
+			return true
+		end,
+		done = function() kit.giveAll(links) end,
+	})
+end
+
+---------------------------------------------------------------------------
+-- Parry: the ring is hollow and open where the blades leave it, so both stay free to read
+---------------------------------------------------------------------------
+function StrikeGuard.parry(parrier: Model, attacker: Model?)
+	local P = G.Parry
+	local mine = kit.rootOf(parrier)
+	local camera = workspace.CurrentCamera
+	if not mine or not camera or not open("parries", P) then return end
+	local theirs = if attacker then kit.rootOf(attacker) else nil
+	if attacker then against[attacker] = { by = parrier, at = os.clock(), parried = true } end
+	local at = meeting(parrier, attacker, mine, theirs)
+	local _, size = formOf(attacker)
+	size = lerp(1, size, 0.5)
+	local q = kit.host.level()
+	-- it stands across the sight of whoever looks, leaning a little with the blow
+	local look = unit(at - camera.CFrame.Position, camera.CFrame.LookVector)
+	-- longer along the weapon that turned the blow away, and heavier on the side the blow came from: struck steel, not a drawn circle
+	local a0, a1 = blade(parrier)
+	local mineWay = if a0 and a1 then a1 - a0 else UP
+	local top = unit(mineWay - look * mineWay:Dot(look), UP)
+	local side = look:Cross(top) * P.Narrow
+	local _, cut = StrikeHeavy.cutOf({ attacker = attacker, blow = look })
+	local heavy = math.atan2(-cut:Dot(top), -cut:Dot(side))
+	-- the four ends of the two blades, as this player sees them: the ring has a gap at each
+	local rays: { number } = {}
+	for _, body in { parrier, attacker :: any } do
+		local a, b = blade(body)
+		if a and b then
+			for _, p in { a, b } do
+				local off = p - at
+				local x, y = off:Dot(side) / (P.Narrow * P.Narrow), off:Dot(top)
+				if x * x + y * y > 0.16 then table.insert(rays, math.atan2(y, x) % (2 * math.pi)) end
+			end
+		end
+	end
+	if #rays < 2 then rays = { 0.7, 0.7 + math.pi } end
+	table.sort(rays)
+	local arcs: { { from: number, to: number, steel: Steel, echo: Steel?, form: (s: number) -> number } } = {}
+	for i, a in rays do
+		local b = if i < #rays then rays[i + 1] else rays[1] + 2 * math.pi
+		local gap = P.Gap
+		if b - a < gap * 2 + P.Least then continue end
+		local share = math.clamp((b - a) / math.pi, 0.35, 1)
+		local count = math.max(2, math.ceil(P.Links[q] * share))
+		table.insert(arcs, { from = a + gap, to = b - gap, steel = steel(count, P.Z, q >= 1), echo = if q >= 2 then steel(math.max(2, math.ceil(count * 0.6)), P.Z - 0.2, false) else nil, form = function(s: number): number return hoop(s) * lerp(P.Light, 1, (1 + math.cos(lerp(a + gap, b - gap, s) - heavy)) / 2) end })
+	end
+	local function ring(arc: any, count: number, radius: number, turn: number): { Vector3 }
+		local points = table.create(count + 1)
+		for k = 0, count do
+			local a = lerp(arc.from, arc.to, k / count) + turn
+			points[k + 1] = at + (side * math.cos(a) + top * math.sin(a)) * radius
+		end
+		return points
+	end
+	if q >= 1 then
+		-- what flies off goes back along the blow, never at the one who parried
+		local back = if theirs then unit((theirs.Position - mine.Position) * FLAT, mine.CFrame.LookVector) else mine.CFrame.LookVector
+		kit.burst(G, { "Spark" }, at, unit(back * 0.5 + UP * 0.7 + look:Cross(top) * between({ -0.8, 0.8 }), UP), Vector3.zero, 1, 1)
+	end
+	local t0 = os.clock()
+	kit.host.run({
+		step = function(now: number): boolean
+			local t = now - t0
+			if t >= P.Gone then return false end
+			local out = 1 - (1 - math.min(1, t / P.Opens)) ^ 3
+			local ends = math.clamp((t - P.Holds) / (P.Gone - P.Holds), 0, 1)
+			local radius = P.Radius * size * (lerp(P.Starts, 1, out) + P.Drifts * math.min(1, t / P.Gone))
+			local rung = math.clamp((t - P.Echo.After) / (P.Gone - P.Echo.After), 0, 1)
+			for _, arc in arcs do
+				-- while it ends, every arc draws back from its ends
+				local short = (arc.to - arc.from) * 0.3 * ends
+				local now_ = { from = arc.from + short, to = arc.to - short }
+				draw(arc.steel, ring(now_, #arc.steel.pale, radius, 0), at, P.Wide * size * (1 - ends) ^ 1.2, 0, arc.form)
+				if arc.echo then
+					if t < P.Echo.After then continue end
+					draw(arc.echo, ring(arc, #arc.echo.pale, radius * lerp(1.12, P.Echo.Far, 1 - (1 - rung) ^ 2), 0), at, P.Echo.Wide * size * (1 - rung), P.Echo.Alpha)
+				end
+			end
+			return true
+		end,
+		done = function()
+			for _, arc in arcs do
+				giveSteel(arc.steel)
+				if arc.echo then giveSteel(arc.echo) end
+			end
+			alive.parries -= 1
+		end,
+	})
+end
+
+---------------------------------------------------------------------------
+-- The arc of a block: bent round the one who holds, open where the weapons meet
+---------------------------------------------------------------------------
+type Arc = { at: Vector3, along: Vector3, back: Vector3, half: number, deep: number }
+local function bent(arc: Arc, from: number, to: number, count: number, pressed: number): { Vector3 }
+	local points = table.create(count + 1)
+	for k = 0, count do
+		local a = lerp(from, to, k / count)
+		points[k + 1] = arc.at + arc.along * (arc.half * math.sin(a)) + arc.back * (arc.half * arc.deep * (1 - math.cos(a)) + pressed)
+	end
+	return points
+end
+
+-- Which way an arc bends: round the one who holds and a little to the side the eye is on, so that it is an arc from the front and from behind too, never a straight line.
+local function bendOf(at: Vector3, along: Vector3, away: Vector3): Vector3
+	local camera = workspace.CurrentCamera
+	local side = unit(along:Cross(away), away)
+	local look = if camera then unit(at - camera.CFrame.Position, away) else away
+	local across = unit(along:Cross(look), side)
+	if across:Dot(away) < 0 then across = -across end
+	return unit(away + across * G.Block.Turn, away)
+end
+
+-- Square to the push: along the cut, but never so flat that it cannot be told from a line on the ground.
+local function alongOf(attacker: Model?, away: Vector3, form: string): Vector3
+	if form == "point" then return unit(UP * 0.9 + away:Cross(UP) * 0.45, UP) end
+	local _, cut = StrikeHeavy.cutOf({ attacker = attacker, blow = away })
+	cut = unit(cut - away * cut:Dot(away), UP)
+	local stands = G.Block.Stands
+	if math.abs(cut.Y) < stands then cut = unit(cut * FLAT + UP * (if cut.Y < 0 then -stands else stands), UP) end
+	return cut
+end
+
+function StrikeGuard.block(target: Model, attacker: Model?, heavy: boolean?)
+	local B = G.Block
+	local root = kit.rootOf(target)
+	if not root or not open("blocks", B) then return end
+	local theirs = if attacker then kit.rootOf(attacker) else nil
+	if attacker then against[target] = { by = attacker, at = os.clock(), parried = false } end
+	local form, size = formOf(attacker)
+	local F = B.Forms[form]
+	local big = if heavy then B.Heavy else 1
+	local away = awayFrom(root, theirs)
+	local at = meeting(target, attacker, root, theirs)
+	local along = alongOf(attacker, away, form)
+	local arc: Arc = { at = at, along = along, back = bendOf(at, along, away), half = F.Half * size * big, deep = F.Deep }
+	local q = kit.host.level()
+	local count = B.Links[q]
+	local horns = { steel(count, B.Z, q >= 1), steel(count, B.Z, q >= 1) }
+	local tint = shade(if heavy then G.Steel else G.Steel:Lerp(G.Back, B.Dull))
+	for _, horn in horns do
+		for _, link in horn.pale do link.beam.Color = ColorSequence.new(tint) end
+	end
+	local wide = F.Wide * big
+	local ignore: { Instance } = if attacker then { target, attacker } else { target }
+	if q >= 1 then
+		kit.burst(G, { F.Puff }, at, unit(along * (if form == "blunt" then 0.2 else 1) + UP * 0.25 - away * 0.25, UP), Vector3.zero, big, big)
+	end
+	local foot = footOf(root, ignore)
+	if foot then kit.burst(G, { "Dust" }, foot + away * 0.5 + UP * 0.3, unit(away + UP * 0.35, UP), Vector3.zero, if heavy then 2 * F.Ground else F.Ground, if heavy then 1.3 else 0.8) end
+	if heavy or form == "blunt" then heels(root, ignore, away, if heavy then F.Heel else F.Heel * 0.7) end
+	local gone = B.Gone * F.Lasts * (if heavy then 1.25 else 1)
+	local t0 = os.clock()
+	kit.host.run({
+		step = function(now: number): boolean
+			local t = now - t0
+			if t >= gone then return false end
+			local u = t / gone
+			local hit = math.min(1, t / B.Opens)
+			-- it arrives thick, is pressed in and thins: weight that was taken, not thrown back
+			local pressed = B.Pressed * F.Push * big * (1 - (1 - u) ^ 3)
+			local thin = wide * (1 - u ^ 1.6)
+			for i, horn in horns do
+				local way = if i == 1 then 1 else -1
+				local reach = F.Open * lerp(0.45, 1, hit)
+				-- a thin blade slides: one horn runs on, the other is left behind
+				if F.Slides then reach *= if i == 1 then 1 + 0.35 * u else 1 - 0.55 * u end
+				draw(horn, bent(arc, way * B.Gap / arc.half, way * math.max(reach, B.Gap / arc.half + 0.1), count, pressed), arc.at + arc.back * 9, thin, 0, function(k: number): number return math.min(1, k * 9 + 0.5) * (1 - k ^ 1.5) ^ 0.8 end)
+			end
+			return true
+		end,
+		done = function()
+			for _, horn in horns do giveSteel(horn) end
+			alive.blocks -= 1
+		end,
+	})
+end
+
+---------------------------------------------------------------------------
+-- Guard break: the same arc, larger, whole for an instant, then in pieces past the one who held it
+---------------------------------------------------------------------------
+local function shatter(body: Model, root: BasePart, by: Model?)
+	local K = G.Break
+	if not body.Parent or not open("breaks", K) then return end
+	local theirs = if by then kit.rootOf(by) else nil
+	local away = awayFrom(root, theirs)
+	local side = away:Cross(UP)
+	local at = root.Position - away * K.Before + UP * 0.5
+	local q = kit.host.level()
+	local count = K.Pieces[q]
+	local along = unit(UP + side * K.Lean, UP)
+	local across = unit(along:Cross(away), side)
+	local pieces: { { steel: Steel, mid: Vector3, points: { Vector3 }, heart: Vector3, fly: Vector3, axis: Vector3, spin: number, wide: number, ragged: number } } = {}
+	local arc: Arc = { at = at, along = along, back = bendOf(at, along, away), half = K.Half, deep = K.Deep }
+	local function piece(from: number, to: number, links: number, fly: Vector3, spin: number, wide: number, ragged: number)
+		local points = bent(arc, from, to, links, 0)
+		local mid = points[math.ceil(#points / 2)]
+		for n, p in points do points[n] = p - mid end
+		table.insert(pieces, { steel = steel(links, K.Z, q >= 1), mid = mid, points = points, heart = arc.back * 9, fly = fly, axis = across, spin = spin, wide = wide, ragged = ragged })
+	end
+	for i = 1, 2 do
+		-- both halves of the guard are thrown open like two gates
+		local way = if i == 1 then 1 else -1
+		local out = along * way
+		if out.Y < 0 then out = unit(out * FLAT + UP * 0.1, out) end -- the lower one cannot go into the ground: it is flung aside
+		piece(way * K.Split, way * K.Open, K.Links, out * K.Out + away * K.Past, way * K.Spin, K.Wide, 1)
+	end
+	for _ = 3, count do
+		local from = between({ -0.5, 0.5 })
+		local way = along * between({ -0.9, 0.9 }) + across * between({ -0.9, 0.9 })
+		piece(from, from + between(K.Sliver), 1, way * between(K.Flies) + away * between({ 3, 9 }), between({ -1, 1 }) * K.Spin * 2, K.Wide * 0.35, 0)
+	end
+	local ignore: { Instance } = if by then { body, by } else { body }
+	local foot, normal = footOf(root, ignore)
+	if foot then
+		for i = 1, K.Dust do
+			local a = (i - 0.5) / K.Dust * math.pi - math.pi / 2
+			local way = away * math.cos(a) + side * math.sin(a)
+			kit.burst(G, { "Dust" }, foot + way * 0.8 + UP * 0.3, unit(way + UP * 0.3, UP), Vector3.zero, 2, 1.5)
+		end
+	end
+	heels(root, ignore, away, 1.3)
+	if q >= 1 then kit.burst(G, { "Spark" }, at, unit(away + UP * 0.6, UP), Vector3.zero, 1.6, 1.2) end
+	-- as long as the guard is open a thin pale edge stands round them
+	if flash then flash(body, G.Back, K.Rim.Fill, K.Rim.Holds, shade(G.Steel), K.Rim.Alpha) end
+	local t0 = os.clock()
+	kit.host.run({
+		step = function(now: number): boolean
+			local t = now - t0
+			if t >= K.Gone then return false end
+			local free = math.max(0, t - K.Whole)
+			local u = free / (K.Gone - K.Whole)
+			local run = (1 - 2 ^ (-K.Drag * free)) / (K.Drag * 0.693)
+			for _, p in pieces do
+				local turn = CFrame.fromAxisAngle(p.axis, p.spin * run)
+				local mid = p.mid + p.fly * run - UP * (K.Falls * free * free / 2)
+				if normal and foot then mid = Vector3.new(mid.X, math.max(mid.Y, foot.Y + 0.25), mid.Z) end
+				local points = table.create(#p.points)
+				for n, q_ in p.points do points[n] = mid + turn * q_ end
+				draw(p.steel, points, mid + turn * p.heart, p.wide * (1 - u) ^ 0.9, 0, if p.ragged > 0 then torn else nil)
+			end
+			return true
+		end,
+		done = function()
+			for _, p in pieces do giveSteel(p.steel) end
+			alive.breaks -= 1
+		end,
+	})
+end
+
+function StrikeGuard.broke(body: Model, striker: Model?)
+	local root = kit.rootOf(body)
+	if not root then return end
+	local last = against[body]
+	local fresh = last ~= nil and os.clock() - last.at < G.Break.Remember
+	local by = if fresh then last.by else striker
+	-- a parry broke it: first the ring, then the guard, one loud thing at a time
+	if fresh and last.parried then
+		StrikeHeavy.after(math.max(0, G.Parry.Holds - (os.clock() - last.at)), function() shatter(body, root, by) end)
+	else
+		shatter(body, root, by)
+	end
+end
+
+---------------------------------------------------------------------------
+-- Dodge: quiet. One hair, along the blade's way, where the body was
+---------------------------------------------------------------------------
+function StrikeGuard.dodge(target: Model, attacker: Model?)
+	local D = G.Dodge
+	local root = kit.rootOf(target)
+	local theirs = if attacker then kit.rootOf(attacker) else nil
+	if not root or not theirs or not open("dodges", D) then return end
+	local away = awayFrom(root, theirs)
+	local form, size = formOf(attacker)
+	local _, tip = blade(attacker)
+	local at = (tip or theirs.Position - away * -D.Ahead) * 1
+	local along = if form == "point" then away else alongOf(attacker, away, form)
+	local link = kit.takeLink(nil, shade(G.Steel), 0, 0.4, 1)
+	local half = D.Half * size
+	local t0 = os.clock()
+	kit.host.run({
+		step = function(now: number): boolean
+			local u = (now - t0) / D.Gone
+			if u >= 1 then return false end
+			kit.lay({ link }, { at - along * (half * (1 - 0.6 * u)), at + along * half }, false, function(s: number): number return if s < 0.5 then 0 else D.Wide * (1 - u) end, function(): number return lerp(D.Alpha, 1, u) end)
+			return true
+		end,
+		done = function()
+			kit.giveAll({ link })
+			alive.dodges -= 1
+		end,
+	})
+end
+
+function StrikeGuard.install(lent: any, flashes: any)
+	kit, flash = lent, flashes
+end
+
+function StrikeGuard.stats(): { parries: number, blocks: number, breaks: number, dodges: number }
+	return table.clone(alive)
+end
+
+function StrikeGuard.stop()
+	kit = nil
+	alive.parries, alive.blocks, alive.breaks, alive.dodges = 0, 0, 0, 0
+	table.clear(against)
+end
+
+return StrikeGuard
+]=] })
 table.insert(NEW, { path = 'ReplicatedStorage.StrikeCombos', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: the school strikes drawn as whole combos (client): fire hungers outward from its victim, storm waits and then falls, sea trails the blade and rolls on when it stops, holy draws a sign line by line.
@@ -8241,7 +8772,7 @@ local beamPool = ObjectPool.new(function(): Instance
 	a1.Parent = beam
 	beam.Attachment0, beam.Attachment1 = a0, a1
 	return beam
-end, 160)
+end, 240)
 
 local function takeLink(texture: string?, colour: Color3, emission: number, z: number, segments: number): Link
 	local beam = beamPool:take() :: Beam
@@ -9483,6 +10014,7 @@ local CFG = require(ReplicatedStorage:WaitForChild("StrikeData"))
 local ObjectPool = require(ReplicatedStorage:WaitForChild("ObjectPool"))
 local Schools = require(ReplicatedStorage:WaitForChild("StrikeSchools"))
 local Critical = require((script.Parent :: Instance):WaitForChild("StrikeCritical")) :: any
+local Guard = require((script.Parent :: Instance):WaitForChild("StrikeGuard")) :: any
 local LimbData = require(ReplicatedStorage:WaitForChild("LimbData")) :: any
 
 local WIND, BLOOD, CRACK, DEBRIS = CFG.Wind, CFG.Blood, CFG.Crack, CFG.Debris
@@ -9504,7 +10036,7 @@ type Effect = { step: (now: number, dt: number) -> boolean, done: () -> () }
 -- least = the speed a cut of this move must reach, 0 = not known
 type Path = { tips: { Vector3 }, bases: { Vector3 }, speeds: { number }, first: number, last: number, over: boolean, round: number, waited: number, least: number }
 -- frame = the move's frame at the last point (SwingWay), seen = the blade on the last frame before the cut began; tips, bases = the cut so far; fed = the last point of the path the school has been told about
-type Sampling = { trail: Trail, a0: Attachment, a1: Attachment, root: BasePart?, path: Path, tips: { Vector3 }, bases: { Vector3 }, fed: number, frame: number?, held: number?, seen: { frame: number, tip: Vector3, base: Vector3 }?, body: Model?, life: number, colours: Colours, ribbon: Ribbon?, school: Schools.Swing? }
+type Sampling = { trail: Trail, a0: Attachment, a1: Attachment, root: BasePart?, path: Path, tips: { Vector3 }, bases: { Vector3 }, fed: number, frame: number?, held: number?, stopped: boolean?, seen: { frame: number, tip: Vector3, base: Vector3 }?, body: Model?, life: number, colours: Colours, ribbon: Ribbon?, school: Schools.Swing? }
 type Ribbon = { body: { Beam }, rim: { Beam }, inner: { Attachment }, outer: { Attachment }, edge: { Attachment }, grain: number } -- grain = where a burning cut opens first
 type Swing = { tip: Vector3, base: Vector3, dir: Vector3?, thrust: boolean, at: number }
 type Colours = { body: Color3, rim: Color3, cut: any } -- cut = the school's Cut table, nil for a plain strike
@@ -9513,6 +10045,7 @@ type Slot = { hit: Attachment, ground: Attachment, emitters: { [string]: Particl
 local player = Players.LocalPlayer
 local effects: { Effect } = {}
 local sampling: { [Trail]: Sampling } = {}
+local answered: { [Model]: boolean } = setmetatable({}, { __mode = "k" }) :: any -- whose last cut was parried, blocked or broke a guard: what is left of it goes at once
 local hooked: { [Trail]: RBXScriptConnection } = {}
 local connections: { RBXScriptConnection } = {}
 local stepConnection: RBXScriptConnection? = nil
@@ -10538,6 +11071,7 @@ local function lingerRibbon(s: Sampling, ribbon: Ribbon, strength: number, headi
 	windAlive += 1
 	run({
 		step = function(now: number): boolean
+			if s.body and answered[s.body] then return false end
 			local u = (now - t0) / seconds
 			if u >= 1 then return false end
 			layRibbon(ribbon, tips, bases, strength, s.colours, u, centre, heading * drift * (1 - (1 - u) * (1 - u)))
@@ -10561,6 +11095,7 @@ local function lingerGust(s: Sampling, ribbon: Ribbon, way: Vector3)
 	windAlive += 1
 	run({
 		step = function(now: number): boolean
+			if s.body and answered[s.body] then return false end
 			local u = (now - t0) / CFG.Gust.Seconds
 			if u >= 1 then return false end
 			layGust(ribbon, tip + way * (CFG.Gust.Travel * u), way, strength, s.colours, u, s.root)
@@ -10627,6 +11162,7 @@ local function beginSwing(trail: Trail)
 	local body = bodyOf(trail)
 	local colours = coloursOf(body, trail.Color.Keypoints[1].Value)
 	restyle(trail, colours)
+	if body then answered[body] = nil end
 	local a0, a1 = trail.Attachment0, trail.Attachment1
 	if not (a0 and a1) or tooFar(a1.WorldPosition) then return end
 	local ribbon = if RIB.Enabled then takeRibbon() else nil
@@ -11159,6 +11695,46 @@ local function onHit(target: any, attacker: any, region: any, _: any, finisher: 
 	end
 end
 
+local BREAKER = 12 -- studs: a blade farther off did not break this guard
+local DEFENCE: { [any]: boolean } = { Parry = true, Blocked = true, GuardBreak = true, Dodged = true }
+-- The server's word that a blow was answered: (who answered, who struck, heavy), only the broken one for "GuardBreak".
+local function onDefence(event: string, body: any, by: any, heavy: any)
+	local function model(v: any): Model?
+		return if typeof(v) == "Instance" and v:IsA("Model") and v.Parent then v else nil
+	end
+	local one, other = model(body), model(by)
+	local root = one and one:FindFirstChild("HumanoidRootPart")
+	if not one or not root or tooFar((root :: BasePart).Position) then return end
+	-- the cut ends where it was answered: nothing of it goes on through the one who held it
+	if event == "GuardBreak" then
+		-- the server names only the one who was broken: it was the one whose blade is on its way at them
+		local best = BREAKER
+		for _, s in sampling do
+			local far = if s.root and s.body ~= one then (s.root.Position - (root :: BasePart).Position).Magnitude else math.huge
+			if far < best then best, other = far, s.body end
+		end
+	end
+	if other and event ~= "Dodged" then
+		answered[other] = true
+		for _, s in sampling do
+			if s.body ~= other then continue end
+			s.stopped, s.path.over = true, true
+			if s.ribbon then giveRibbon(s.ribbon) end
+			s.ribbon = nil
+			if s.school then s.school.halted, s.school.quick = true, Guard.quick() end
+		end
+	end
+	if event == "Parry" then
+		Guard.parry(one, other)
+	elseif event == "Blocked" then
+		Guard.block(one, other, heavy == true)
+	elseif event == "GuardBreak" then
+		Guard.broke(one, other)
+	else
+		Guard.dodge(one, other)
+	end
+end
+
 ---------------------------------------------------------------------------
 -- The one loop: runs only while something is alive
 ---------------------------------------------------------------------------
@@ -11200,6 +11776,7 @@ end
 
 -- One more frame of a swing: follows the blade, and draws the part of its way that cuts.
 local function sample(s: Sampling, now: number, dt: number)
+	if s.stopped then return hideTrail(s.trail) end
 	local tip, base = s.a1.WorldPosition, s.a0.WorldPosition
 	if s.ribbon then hideTrail(s.trail) end
 	local path, root = s.path, s.root
@@ -11314,6 +11891,7 @@ function StrikeFX.start()
 	if started then return end
 	started = true
 	Schools.init({ run = run, folder = fxFolder, ray = worldRay, level = level })
+	Guard.install(Schools.lend(), flash)
 	stepConnection = RunService.Heartbeat:Connect(step)
 	-- Arrivals (smoothness thread) hands over new trails only; without it every object that streams in would be looked at
 	local arrivals = game:GetService("ReplicatedStorage"):FindFirstChild("Arrivals")
@@ -11331,6 +11909,8 @@ function StrikeFX.start()
 			elseif event == "Swing" then
 				local body, _, _, _, startup, _, info = ...
 				if typeof(body) == "Instance" and body:IsA("Model") then Schools.tell(body, if type(info) == "table" and info.slot == "Skill" and type(startup) == "number" then startup else nil) end
+			elseif DEFENCE[event] and Guard.on() then
+				onDefence(event, ...)
 			end
 		end))
 	end
@@ -11350,6 +11930,7 @@ function StrikeFX.stop()
 	for _, effect in effects do effect.done() end
 	table.clear(effects)
 	Schools.stop()
+	Guard.stop()
 	for _, entry in splats do give(entry.part) end
 	table.clear(splats)
 	for _, light in flashes do light:Destroy() end
