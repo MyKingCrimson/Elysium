@@ -17,7 +17,7 @@ s = "CLOCK=os.clock\nGROUND=true\n" + "".join(f'MODS["{m.split(".")[0]}"]=functi
 test = (here.parent / "creatures/test.luau").read_text().replace('ElderRest = "ElderRestRig" }', 'ElderRest = "ElderRestRig", Drake = "DrakeRig" }')
 cut = test.index("PARTS[ARGS[1]]()")
 s += (lab / "engine.luau").read_text() + test[:cut] + "\n" + (here / "test.luau").read_text() + test[cut:]
-PARTS = sys.argv[2:] or ["fight", "look", "sides", "bite", "marks", "alive"]
+PARTS = sys.argv[2:] or ["fight", "look", "sides", "bite", "marks", "alive", "going"]
 with tempfile.TemporaryDirectory() as d:
     f = pathlib.Path(d) / "drake.luau"; f.write_text(s)
     runs = [subprocess.Popen([sys.executable, str(lab / "run.py"), sys.argv[1], str(root), str(f), "drake_" + part]) for part in PARTS]

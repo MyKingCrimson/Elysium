@@ -68,6 +68,7 @@ KoboldData.Order = { "KoboldClaw", "KoboldHorn", "KoboldScale", "KoboldTail", "K
 KoboldData.Who = { KoboldClaw = "Claw", KoboldHorn = "Horn", KoboldScale = "Scale", KoboldTail = "Tail", KoboldElder = "Elder", KoboldYoung = "Young" }
 
 -- what shines: where the piece it was broke off, and the lamp
+KoboldData.Coal = Color3.fromRGB(34, 32, 34) -- what it strikes off the rock at home
 KoboldData.Heavy = { Claw = { side = "R", tip = Vector3.new(1.09, 0.67, -3) } } -- the arm that outweighs the other, and the end of its claw
 KoboldData.Glow = { Crack = Color3.fromRGB(236, 142, 60), Lamp = Color3.fromRGB(255, 178, 84) }
 

@@ -245,11 +245,11 @@ local function busy(b: any, now: number): boolean
 	local does = own.den.does[own.band]
 	if not does or now > does.till then
 		local at = not (does and does.at)
-		does = { at = at, till = now + between(if at then CFG.Doing.Long else CFG.Doing.Between) }
+		does = { at = at, till = now + between(if at then CFG.Doing.Long else CFG.Doing.Between), scene = ((does and does.scene or 0) + (if at then 1 else 0)) } -- another thing each time
 		own.den.does[own.band] = does
 	end
-	local spots = CFG.Bands[own.band].Spots
-	local spot = spots[own.rank]
+	local scenes = CFG.Bands[own.band].Scenes
+	local spot = scenes[(does.scene - 1) % #scenes + 1][own.rank]
 	if not (does.at and spot) then
 		own.there = false
 		return false
@@ -267,7 +267,7 @@ local function busy(b: any, now: number): boolean
 	own.there, own.thereBy, own.to, own.behind = true, nil, nil, nil
 	local mate = list[spot.with or 0]
 	watch(b, placeOf(own.den, spot.to[1], spot.to[2]))
-	show(b, if mate and alive(mate) and mate.own.there then spot.does else "roam")
+	show(b, if spot.does and (not spot.with or mate and alive(mate) and mate.own.there) then spot.does else "roam")
 	return true
 end
 

@@ -15,6 +15,7 @@ local QualityService = require(ReplicatedStorage:WaitForChild("QualityService"))
 local CFG = {
 	Ease = { Move = 0.3, Rest = 0.45 }, -- seconds into a move, and back out of it
 	Follow = 5, -- how fast the walk follows how fast he goes
+	Sets = { Off = 2.4, Down = 2, At = { 14 / 162, 95 / 162 } }, -- how fast he goes over into the walk and out of it, shares a second; where in the walk his first step begins, left or right paw: his others stand there as they do at rest
 	Full = 4, Turning = 26, -- studs a second from which on he walks with his whole weight; studs from his middle to his feet, for steps on the spot
 	Aim = 0.2, -- radians his gaze goes lower than his neck points, to look at you and not over you
 	Efforts = { strike = 1, roar = 0.6, flinch = 0.8, shift = 0.4 }, -- how much out of breath each leaves him
@@ -81,6 +82,7 @@ function DrakePoses.update(body: any, dt: number, since: number): ({ [string]: C
 
 	-- how fast he goes and turns, from where he is drawn
 	local was = own.place
+	local moved = was and was:ToObjectSpace(place)
 	if was and dt > 0 and not clip then
 		local way = was:PointToObjectSpace(place.Position)
 		local _, about = was:ToObjectSpace(place):ToEulerAnglesYXZ()
@@ -100,7 +102,10 @@ function DrakePoses.update(body: any, dt: number, since: number): ({ [string]: C
 	else
 		-- standing and walking, by how fast he goes
 		walk = math.clamp(math.abs(pace) / CFG.Full, 0, 1)
+		own.walk = math.clamp(walk, (own.walk or walk) - CFG.Sets.Down * dt, (own.walk or walk) + CFG.Sets.Off * dt)
+		walk = own.walk
 		walk = walk * walk * (3 - 2 * walk)
+		if walk <= 0.001 then state.steps = CFG.Sets.At[if state.life.sway[1] > 0 then 1 else 2] end
 		if walk > 0.001 then BOOK.Book:sample("Walk", state.steps * BOOK.Frames.Walk, pose, only) end
 		if walk < 0.999 then
 			local stand = own.stand or {}
@@ -123,6 +128,7 @@ function DrakePoses.update(body: any, dt: number, since: number): ({ [string]: C
 		sense.yaw = math.atan2(-to.X, -to.Z)
 		sense.pitch = math.atan2(to.Y, Vector3.new(to.X, 0, to.Z).Magnitude) + CFG.Aim
 	end
+	sense.moved = if clip then nil else moved
 	sense.speed, sense.turn, sense.walk, sense.effort = own.speed, own.turn, walk, if clip then (CFG.Efforts :: any)[mode] or 0 else 0
 	if not dying then LIFE.step(state.life, dt, sense) end
 	if not clip then LIFE.draw(state.life, pose, 1) end

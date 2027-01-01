@@ -11,7 +11,9 @@ def text(side, m):
         assert s.count(a) == 1, (m, a); s = s.replace(a, b)
     return s
 names = [(side, m) for side, ms in MODULES.items() for m in ms] + [("shared", m) for m in P.SHARED] + [("server", "KoboldReach")]
-s = "CLOCK=os.clock\nGROUND=true\n" + "".join(f'MODS["{m.split(".")[0]}"]=function(script)\n{text(side, m)}\nend\n' for side, m in names)
+ENGINE = "for _, n in { \"ColorSequence\", \"NumberSequence\", \"NumberRange\", \"Vector2\" } do if getfenv()[n] == nil then getfenv()[n] = { new = function(...) return { ... } end } end end\n" # what an emitter is made of
+s = "CLOCK=os.clock\nGROUND=true\n" + ENGINE + "".join(f'MODS["{m.split(".")[0]}"]=function(script)\n{text(side, m)}\nend\n' for side, m in names)
+s += "MODS.StrikeData=function(script) return { Assets = { Dust = 0 } } end\n" # only its picture is asked for
 test = (here.parent / "creatures/test.luau").read_text().replace("local parts = require({ __mod = RIGS[id] }).Parts", 'local parts = if RIGS[id] then require({ __mod = RIGS[id] }).Parts else require({ __mod = "KoboldRig" })[(string.gsub(string.gsub(string.sub(id, 7), "Small$", ""), "Tiny$", ""))]')
 assert "string.sub(id, 7)" in test
 cut = test.index("PARTS[ARGS[1]]()")
