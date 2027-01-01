@@ -51,6 +51,6 @@ def extras(b, near, V, F, W):
     yield b.locks(V, F, W, lambda p, n: (p[:, 0] < -1.95) * (p[:, 2] < 2.5), 54 if near else 10, .42 if near else .6, .3 if near else .5, lambda p: np.tile((-.35, 0, -1.), (len(p), 1)), .3, 5, .3)                        # the brush
     if near:
         yield b.locks(V, F, W, lambda p, n: (p[:, 0] > 1.85) * (p[:, 0] < 2.2) * (p[:, 2] < 3.4) * (abs(p[:, 1]) > .2), 20, .3, .36, flow, .35, 8, .2)
-        yield b.locks(V, F, W, lambda p, n: (p[:, 0] < .9) * (p[:, 0] > -1.75) * (p[:, 2] > 1.9) * (.3 + .7 * (p[:, 2] > 2.75) + .5 * (p[:, 2] < 2.15)), 130, .36, .32, flow, .15, 6, .26)
+        yield b.locks(V, F, W, lambda p, n: (p[:, 0] < .9) * (p[:, 0] > -1.75) * (p[:, 2] > 1.9) * (.3 + .7 * (p[:, 2] > 2.75) + .5 * (p[:, 2] < 2.15)), 130, .36, .32, flow, .12, 6, .09)
         yield b.locks(V, F, W, lambda p, n: (n[:, 0] < -.5) * (p[:, 2] > 1.25) * (p[:, 2] < 2.2) * (abs(p[:, 1]) > .12) * ((p[:, 0] < -1.1) + (p[:, 0] < .6) * (p[:, 0] > .1)) , 30, .32, .34, flow, .3, 2, .2)                            # the back of the legs
 BEAST = Beast("Wolf", 1, B, PARTS, ((-2.8, -.85, -.05), (3.35, .85, 4.15)), lambda V: np.clip((V[:, 0] - 1.9) * 1.4, 0, 1) + (V[:, 2] < 1.3) * .6, coat, extras, (.044, 4300), (.07, 1000), loose=("Jaw",))

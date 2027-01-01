@@ -1,7 +1,8 @@
 -- offline: what the deer does, as numbers. ARGS: nothing. Prints JSON poses for look.py, checks go to lines starting with "#"
 local function run(name)
-	local Rig = require({ __mod = "DeerRig" }) local B = require({ __mod = "BeastMotion" })
-	local st = B.new(Rig.Parts, "Deer", 3)
+	name = name or "Deer"
+	local Rig = require({ __mod = name .. "Rig" }) local B = require({ __mod = "BeastMotion" })
+	local st = B.new(Rig.Parts, name, 3)
 	return st, B, Rig
 end
 local out = {}
@@ -16,7 +17,7 @@ local function keep(st, lift, yaw)
 end
 local dt = 1 / 60
 local function go(st, B, plan, shots, yaw)
-	-- plan: list of { until, speed, mood }; shots: times
+	-- plan: list of { until, speed, mood, dead at, angry, blow at, hit, over }; shots: times
 	local z, t, mood, from, i = 0, 0, nil, 0, 1
 	local slip, jump, last, bones, who = 0, 0, {}, {}, ""
 	local stands = {}
@@ -26,7 +27,7 @@ local function go(st, B, plan, shots, yaw)
 		p = p or plan[#plan]
 		if p[3] ~= mood then mood, from = p[3], t end
 		z -= p[2] * dt
-		local _, lift = B.update(st, dt, { at = CFrame.new(0, 0, z), speed = p[2], mood = mood, since = t - from, look = Vector3.new(14, 4.5, -18), dead = p[4] and t - p[4] or nil })
+		local _, lift = B.update(st, dt, { at = CFrame.new(0, 0, z), speed = p[2], mood = mood, since = t - from, look = Vector3.new(14, 4.5, -18), dead = p[4] and t - p[4] or nil, angry = p[5], blow = p[6] and t >= p[6] and t - p[6] < p[8] and t - p[6] or nil, hit = p[7], over = p[8] })
 		for n, f in st.feet do
 			if not f.air and not p[4] then
 				local hoof = CFrame.new(0, 0, z) * lift * st.rig.world[f.chain[4]]

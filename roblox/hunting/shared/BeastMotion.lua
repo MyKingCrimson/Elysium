@@ -2,7 +2,8 @@
 -- Purpose: how a four-legged animal to hunt moves: steps that hold the ground, grazing, the head that shoots up, flight, a blow, its fall. Maths only.
 -- Dependencies: BoneRig, MotionMath (the creature base). One table of numbers per animal (Kinds).
 -- Public: new(parts, kind, seed) -> state; update(state, dt, input) -> pose, lift (CFrame of the body's origin). input = { at: CFrame of the spot on the ground under it,
---         speed, mood: "feed" | "rise" | "listen" | nil, since (seconds in that mood), look: Vector3? (from it, in its own axes), ground: ((Vector3) -> number)?, hurt, dead (seconds) }.
+--         speed, mood: "feed" | "rise" | "listen" | nil, since (seconds in that mood), look: Vector3? (from it, in its own axes), ground: ((Vector3) -> number)?, hurt, dead (seconds),
+--         angry: boolean (it fights), blow (seconds since its blow began), hit, over (when that blow lands and ends, seconds) }.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RIG = require(ReplicatedStorage:WaitForChild("BoneRig")) :: any
 local MM = require(ReplicatedStorage:WaitForChild("MotionMath")) :: any
@@ -19,7 +20,33 @@ M.Kinds = {
 		},
 		-- degrees from rest: Neck, Neck2, Head (minus = down)
 		graze = { -87, -9, 117 }, bow = 30, reach = 0.46, sink = 0.68, apart = 0.42, -- reach: how much longer the neck stretches; apart: studs between the front hooves, one before the other
-		 high = { 17, 10, -23 }, walk = { -8, -4, 6 }, run = { -14, -2, 13 }, crouch = 0.3,
+		 high = { 17, 10, -23 }, walk = { -8, -4, 6 }, run = { -14, -2, 13 },
+		runs = { 11, 6 }, eye = 5.2, flat = 0.62, drop = 0.9, fold = 0.5, flag = -74, -- from what speed it bounds and over how much; how high it looks from; how high it lies on its side; how far its knees let it down; its tail in flight
+	},
+	Boar = {
+		gaits = {
+			{ at = 0, stride = 2.1, duty = 0.64, off = { HL = 0, FL = 0.24, HR = 0.5, FR = 0.74 }, lift = 0.24, bounce = 0.04, pitch = 0.8, back = 1 },
+			{ at = 5.5, stride = 3.3, duty = 0.44, off = { HL = 0, FL = 0.5, HR = 0.5, FR = 0 }, lift = 0.34, bounce = 0.09, pitch = 1.2, back = 1 },
+			{ at = 13, stride = 6.6, duty = 0.24, off = { HL = 0, HR = 0.1, FL = 0.46, FR = 0.57 }, lift = 0.55, bounce = 0.3, pitch = 8, back = 11 },
+		},
+		graze = { -20, -8, 12 }, bow = 10, reach = 0.14, sink = 0.22, apart = 0.3, root = 1, -- root: it shoves the earth up with its snout
+		high = { 12, 9, 2 }, walk = { -6, -4, 4 }, run = { -12, -6, 6 },
+		runs = { 8, 5 }, eye = 2.5, flat = 0.72, drop = 0.45, fold = 0.34, flag = 60,
+		-- angry: how it stands; the blow: drawn back and low, then a shove ahead with the tusks ripping upward
+		angry = { neck = { -9, -4, 4 }, sink = 0.1, ears = -24, jaw = 5 },
+		blow = { back = 0.6, sink = 0.2, pitch = -5, neck = { -13, -8, 2 }, ahead = 1.5, rise = 0.1, rear = 9, strike = { 6, 8, 14 }, roll = 16, jaw = { 8, 12 }, dig = 1 },
+	},
+	Wolf = {
+		gaits = {
+			{ at = 0, stride = 3.2, duty = 0.64, off = { HL = 0, FL = 0.24, HR = 0.5, FR = 0.74 }, lift = 0.3, bounce = 0.04, pitch = 0.6, back = 1 },
+			{ at = 7, stride = 5, duty = 0.42, off = { HL = 0, FL = 0.5, HR = 0.5, FR = 0 }, lift = 0.42, bounce = 0.1, pitch = 0.8, back = 1 },
+			{ at = 17, stride = 10.5, duty = 0.2, off = { HL = 0, HR = 0.09, FL = 0.5, FR = 0.6 }, lift = 0.7, bounce = 0.34, pitch = 7, back = 20 },
+		},
+		graze = { -62, -24, 46 }, bow = 14, reach = 0.14, sink = 0.35, apart = 0.3,
+		high = { 22, 14, -26 }, walk = { -16, -8, 20 }, run = { -24, -10, 30 },
+		runs = { 11, 6 }, eye = 3.4, flat = 0.5, drop = 0.6, fold = 0.34, flag = 42,
+		angry = { neck = { -30, -12, 36 }, sink = 0.26, ears = -62, jaw = 9 },
+		blow = { back = 0.55, sink = 0.2, pitch = -4, neck = { -14, 34, -12 }, ahead = 1.9, rise = 0.28, rear = 12, strike = { -8, -6, 12 }, roll = 12, jaw = { 34, 2 }, shake = 1 },
 	},
 }
 local LEGS = {
@@ -31,7 +58,7 @@ local ELBOW, KNEE = ANG(rad(-72), 0, 0), ANG(rad(72), 0, 0) -- an elbow always b
 
 export type State = any
 function M.new(parts: any, kind: string, seed: number): State
-	local st: any = { rig = RIG.new(parts), kind = M.Kinds[kind], seed = seed, t = seed * 7.3 % 20, phase = seed * 0.37 % 1, pace = 0, feet = {}, off = {}, alert = 0, beat = 0, turn = 0 }
+	local st: any = { rig = RIG.new(parts), kind = M.Kinds[kind], seed = seed, t = seed * 7.3 % 20, phase = seed * 0.37 % 1, pace = 0, feet = {}, off = {}, alert = 0, beat = 0, turn = 0, hand = 1 }
 	for name, chain in LEGS do
 		local foot, hock = parts[chain[4]].pivot, parts[chain[3]].pivot
 		st.feet[name] = { chain = chain, home = V3(foot.X, 0, foot.Z), up = foot.Y, shank = hock - foot, air = false, front = name:sub(1, 1) == "F",
@@ -119,11 +146,13 @@ function M.update(st: State, dt: number, input: any): ({ [string]: CFrame }, CFr
 	local turn = S(rig, "turn", math.clamp(spun, -4, 4), 6, dt)
 	-- to feed it sets one front hoof before the other; whatever it hears, it stays standing so
 	if v > 0.6 then st.wide = false elseif input.mood == "feed" then st.wide = true elseif input.mood == nil and dead == 0 then st.wide = (st.t / 9 + st.seed) % 1 < 0.6 end
+	if input.blow and input.blow < (st.blew or 0) or input.blow and not st.blew then st.hand = if MM.chance(math.floor(st.t * 3) + st.seed) > 0.5 then 1 else -1 end -- to which side it strikes
+	st.blew = input.blow
 	steps(st, dt, input, g1, g2, u, v)
 
 	local mood, since = input.mood, input.since or 0
 	local going = math.clamp(v / 3, 0, 1)
-	local run = MM.smooth((v - 12) / 6)
+	local run = MM.smooth((v - K.runs[1] - 1) / K.runs[2])
 	-- feeding: head down; now and then a look up, without fear. Alarm: the ears first, then the head, past its place and back; then nothing moves
 	local alarm = mood == "rise" or mood == "listen"
 	local gaze = if mood == nil and v < 1 then (if (st.t / 9 + st.seed) % 1 < 0.6 then 1 else 0) elseif mood == "feed" then 1 else 0
@@ -135,16 +164,35 @@ function M.update(st: State, dt: number, input: any): ({ [string]: CFrame }, CFr
 	local still = S(rig, "still", if mood == "listen" then 1 else 0, 8, dt) -- holds its breath
 	local calm = 1 - math.max(still, run)
 
+	-- it fights: low, ears back. Its blow: drawn back (wind), let go (go: 0 to 1 until it lands), and back to its feet (ease)
+	local wrath = S(rig, "wrath", if K.angry and input.angry and dead == 0 then 1 else 0, 7, dt) * (1 - run * 0.6)
+	local wind, go, late = 0, 0, 1
+	local blow = K.blow
+	if blow and input.blow and dead == 0 then
+		local b, hit, over = input.blow, input.hit or 0.5, input.over or 1
+		local let = hit - math.min(0.17, hit * 0.4) -- the spring itself is short, whatever the wind-up
+		wind = MM.smooth(b / (let * 0.72)) * (1 - MM.between(b, let, hit))
+		go = MM.between(b, let, hit) ^ 1.5
+		late = 1 - MM.smooth((b - hit - 0.06) / math.max(0.1, (over - hit) * 0.85))
+		if b >= over then wind, go, late = 0, 0, 0 end
+		down, calm = down * (1 - wind), 0
+	end
+	local thrust = go * late
+	wrath = math.max(wrath, wind, thrust)
+	local A: any = K.angry
+
 	-- the body: breath, weight, bounce
 	local phase = st.phase * 2 * pi
 	local bounce, pitch, back = mix(g1.bounce, g2.bounce, u), mix(g1.pitch, g2.pitch, u), mix(g1.back, g2.back, u)
-	local bound = MM.smooth((v - 11) / 6)
+	local bound = MM.smooth((v - K.runs[1]) / K.runs[2])
 	local breath = sin(st.t * (1.7 + 5 * run)) * (1 - 0.75 * still)
 	local lean = S(rig, "lean", if v < 1 and not alarm then (MM.chance(math.floor(st.t / 5) + st.seed) - 0.5) * 2 else 0, 1.4, dt) * (1 - going)
 	local high2 = if bound > 0 then (sin(phase - 1.5) + 0.35) * bounce * bound else 0
 	local low = -bounce * cos(phase * 2) * going * (1 - bound) + high2 - K.sink * down * (1 - going)
+	if A then low -= A.sink * wrath * (1 - thrust) + blow.sink * wind - blow.rise * thrust end
 	local tilt = (sin(phase - 0.35) * pitch * bound - sin(phase * 2) * pitch * (1 - bound) * 0.6) * going
 	local flex = sin(phase + 2.35) * back * bound * going
+	if A then tilt += blow.pitch * wind + blow.rear * thrust end
 	local coil = if alarm then 0.1 * high else 0
 	if input.hurt and input.hurt < 0.6 then
 		local q = MM.pulse(input.hurt, 0.07, 0.5)
@@ -165,8 +213,9 @@ function M.update(st: State, dt: number, input: any): ({ [string]: CFrame }, CFr
 		rest = MM.between(dead, 0.55, 1.5)
 	end
 	local lift = CF(0, sink * (1 - roll) + coil, 0) * ANG(0, 0, rad(turn * v * 0.16) * (1 - roll))
-	local flat = input.flat or 0.62 -- how high its middle lies on its side
-	local body = CF(0, low - fall * 0.9 * (1 - roll), 0) * ANG(slope + rad(tilt) - rad(7) * fall * (1 - roll), 0, 0)
+	local flat = K.flat
+	local reach = if A then blow.back * wind - blow.ahead * thrust else 0
+	local body = CF(0, low - fall * K.drop * (1 - roll), reach) * ANG(slope + rad(tilt) - rad(7) * fall * (1 - roll), 0, 0)
 	if roll > 0 then body = CF(0, mix(0, flat, roll), 0) * ANG(0, 0, rad(88) * roll) * CF(0, -rig.parts.Chest.pivot.Y * roll * 0.94, 0) * body end
 
 	RIG.place(rig, "Hips", CF()) -- seats its pivot; then it is carried by the body
@@ -180,7 +229,7 @@ function M.update(st: State, dt: number, input: any): ({ [string]: CFrame }, CFr
 	if input.look and alarm then
 		local l = input.look :: Vector3
 		side = math.clamp(math.deg(math.atan2(-l.X, -l.Z)), -105, 105)
-		rise = math.clamp(math.deg(math.atan2(l.Y - 5.2, math.max(V3(l.X, 0, l.Z).Magnitude, 4))), -18, 12)
+		rise = math.clamp(math.deg(math.atan2(l.Y - K.eye, math.max(V3(l.X, 0, l.Z).Magnitude, 4))), -18, 12)
 	elseif gaze == 0 and v < 1 and dead == 0 then side = (MM.chance(math.floor(st.t / 2.3) * 1.7 + st.seed) - 0.5) * 90
 	end
 	local face = S(rig, "face", side, if alarm then 13 else 3, dt)
@@ -193,32 +242,46 @@ function M.update(st: State, dt: number, input: any): ({ [string]: CFrame }, CFr
 	local gw, gr = going * (1 - run), run
 	local function neck(i: number): number
 		local a = K.graze[i] * down + K.high[i] * high + (K.walk[i] * gw + K.run[i] * gr) * (1 - down) * (1 - math.min(high, 1))
+		if A then a = a * (1 - wrath) + A.neck[i] * wrath * (1 - math.max(wind, thrust)) + blow.neck[i] * wind + blow.strike[i] * thrust end
 		return a * (1 - rest) + (if i == 3 then -12 else -16) * rest
 	end
+	-- the boar shoves: snout into the earth, ahead and up; the wolf, once it has bitten, tears its head from side to side
+	local shove = if K.root then K.root * math.max(0, sin(st.t * 4.3)) ^ 2 * eats * burst else 0
+	local tear = if blow and blow.shake and thrust > 0 and go >= 1 then sin((input.blow - input.hit) * 34) * 22 * late * thrust else 0
 	local nod = (sin(phase * 2 + 0.9) * 2.6 * (1 - bound) + sin(phase + 0.5) * 6 * bound) * going
-	RIG.place(rig, "Neck", ANG(rad(neck(1) + nod - tilt * 0.45 * going + pull * 1.1), rad(face * 0.3 + sway * 0.35 - turn * 3), rad(-7 * rest)))
+	RIG.place(rig, "Neck", ANG(rad(neck(1) + nod - tilt * 0.45 * going + pull * 1.1 - shove * 5), rad(face * 0.3 + sway * 0.35 - turn * 3), rad(-7 * rest)))
 	local longer = K.reach * down * (1 - going)
-	RIG.place(rig, "Neck2", CF(st.along1 * longer) * ANG(rad(neck(2) - nod * 0.4 + pull * 0.8), rad(face * 0.34 + sway * 0.3), 0))
-	RIG.place(rig, "Head", CF(st.along2 * longer) * ANG(rad(neck(3) - nod * 0.6 - tilt * 0.45 * going + nose + pull * 1.5), rad(face * 0.36 + sway * 0.3), rad(face * 0.05 - 5 * rest)))
+	RIG.place(rig, "Neck2", CF(st.along1 * longer) * ANG(rad(neck(2) - nod * 0.4 + pull * 0.8 + shove * 8), rad(face * 0.34 + sway * 0.3), 0))
+	RIG.place(rig, "Head", CF(st.along2 * longer) * ANG(rad(neck(3) - nod * 0.6 - tilt * 0.45 * going + nose + pull * 1.5 + shove * 17), rad(face * 0.36 + sway * 0.3 + tear), rad(face * 0.05 - 5 * rest + (if A then blow.roll * thrust * st.hand else 0) + tear * 0.5)))
 	local chew = math.max(0, sin(st.t * 11)) * (if gaze == 0 and not alarm and v < 1 then 0.8 else 0)
-	RIG.place(rig, "Jaw", ANG(rad(-(chew * 7 + math.abs(pull) * 9 + run * 5 + 6 * rest)), 0, 0))
+	RIG.place(rig, "Jaw", ANG(rad(-(chew * 7 + math.abs(pull) * 9 + run * 5 + 6 * rest + (if A then A.jaw * wrath * (1 - thrust) + blow.jaw[1] * math.max(wind, math.min(1, go * 3) * (1 - go)) + blow.jaw[2] * thrust else 0))), 0, 0))
 	for n, s in { L = 1, R = -1 } do
 		-- at ease each ear listens where it likes; in alarm both point at what it heard; running they lie back
 		local own = (MM.chance(math.floor(st.t / 0.9 + s) * 1.3 + s * 5 + st.seed) - 0.5) * 50 * (1 - ears) * (1 - run)
 		local flick = now_(st, 2.6, 0.16, s) * 42 * calm
 		local a = S(rig, "ear" .. n, own, 12, dt)
-		RIG.place(rig, "Ear" .. n, ANG(rad(-38 * run + 16 * ears), rad(s * (-34 * ears + a + flick + 46 * run)), rad(s * (-14 * ears + 22 * run + 20 * rest + 9 * eats))))
+		RIG.place(rig, "Ear" .. n, ANG(rad(-38 * run + 16 * ears + (if A then A.ears * wrath else 0)), rad(s * (-34 * ears + a + flick + 46 * run)), rad(s * (-14 * ears + 22 * run + 20 * rest + 9 * eats))))
 	end
 	local flag = S(rig, "flag", if run > 0.3 or (alarm and since > 0.3) then 1 else 0, 9, dt)
 	local wag = now_(st, 2.1, 0.5, 9) * sin(st.t * 24) * 26 * calm * (1 - going)
-	RIG.place(rig, "Tail", ANG(rad(-74 * flag * (1 - rest) + tilt * 1.5), rad(wag + sin(phase) * 7 * going), 0))
+	local trail = S(rig, "trail", K.flag * flag * (1 - rest) + tilt * 1.5, 9, dt)
+	RIG.place(rig, "Tail", ANG(rad(if K.flag < 0 then K.flag * flag * (1 - rest) + tilt * 1.5 else trail - 14 * wrath), rad(wag + sin(phase) * 7 * going), 0))
+	if rig.parts.Tail2 then -- the end comes after
+		local way = RIG.swung(rig, "tip", wag + sin(phase) * 9 * going - turn * 9, 8, 0.5, dt)
+		RIG.place(rig, "Tail2", ANG(rad(trail * 0.35 + flex * 0.8), rad(way), 0))
+	end
 
 	-- legs: each hoof at its place, the joints between as they must
 	local inv = (at * lift):Inverse()
 	for _, name in ORDER do
 		local f = st.feet[name]
 		local top, mid, can, hoof = f.chain[1], f.chain[2], f.chain[3], f.chain[4]
-		local foot = inv * (f.pos + V3(0, f.up, 0))
+		local scrape = if blow and blow.dig and name == "FR" then math.max(0, sin((input.blow or 0) * 17)) * wind else 0 -- the boar scrapes the ground before it comes
+		local foot = inv * (f.pos + V3(0, f.up + scrape * 0.28, 0)) + V3(0, 0, scrape * 0.4)
+		if thrust > 0 then -- it springs: the front feet go with it, the hind ones push and follow
+			local share = if f.front then 0.85 else 0.4
+			foot += V3(0, (if f.front then 0.45 else 0.12) * sin(pi * math.min(go, 1)) * late + 0.12 * sin(pi * late) * (1 - late), -blow.ahead * share * thrust)
+		end
 		local seat = f.seat or rig.offsets[top]
 		f.seat = seat
 		local held = rig.world[rig.parts[top].parent]
@@ -240,7 +303,7 @@ function M.update(st: State, dt: number, input: any): ({ [string]: CFrame }, CFr
 		-- a leg never stretches past itself: then the hoof comes up off the ground with it
 		local limb = (rig.parts[mid].pivot - rig.parts[top].pivot).Magnitude + (rig.parts[can].pivot - rig.parts[mid].pivot).Magnitude
 		local away = hock - root
-		local far, near = limb * 0.985, limb * 0.5 -- and it folds only so far, softly
+		local far, near = limb * 0.985, limb * K.fold -- and it folds only so far, softly
 		local len = away.Magnitude
 		if len < near * 1.5 then len = near + near * 0.5 * math.exp((len - near * 1.5) / (near * 0.5)) end
 		-- the shoulder blade glides under the skin (behind, the hip gives a little): that is where a long step comes from

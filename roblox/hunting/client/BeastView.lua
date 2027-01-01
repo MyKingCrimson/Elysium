@@ -12,8 +12,9 @@ local CFG = {
 	Full = 55, Half = 120, -- studs: every frame, every second frame, beyond that every fourth
 	Ground = 45, -- studs: nearer than this each hoof asks for its own ground
 	Reach = 2.5, -- studs a hoof goes up or down to find it
-	Look = 0.4, Eye = 110, -- seconds between two looks for who it listens to, and how far it sees
+	Look = 0.4, Eye = 110, Angry = 4, -- seconds between two looks for who it listens to, and how far it sees; how long it stays angry after a blow
 }
+local WEARS: { [string]: string } = { MoonmarkedWolf = "Wolf" } -- who wears another's body (its own coat and size)
 local M = {}
 local parts: any = nil -- the modules, once; false when the creature base is missing
 local function load_(): any
@@ -46,13 +47,17 @@ local function exclude() -- people and animals are no ground
 end
 
 local function dress(model: Model, root: BasePart): any
-	local id = model:GetAttribute("CreatureId") :: string
+	local who = model:GetAttribute("CreatureId") :: string
+	local id = WEARS[who] or who
 	local P = load_()
 	local folder = ReplicatedStorage:FindFirstChild("Creatures")
 	local template = folder and folder:FindFirstChild("Hunt" .. tostring(id))
 	local rig = P and template and P.B.Kinds[id] and rigOf(P, id)
 	local hum, body = model:FindFirstChildOfClass("Humanoid"), model:FindFirstChild("Body") :: BasePart?
 	if not (rig and hum and body) then return false end
+	local skills = ReplicatedStorage:FindFirstChild("Skills")
+	local config = skills and skills:FindFirstChild("SkillConfig")
+	local def = config and (require(config) :: any).Creatures[who]
 	local size = root.Size.Z / (template:GetAttribute("Long") :: number) -- this animal against the one that was sculpted
 	local skin = template:Clone() :: Model
 	skin.Name = "Skin"
@@ -71,7 +76,7 @@ local function dress(model: Model, root: BasePart): any
 	skin.Parent = model
 	local st: any = {
 		id = id, size = size, hum = hum, under = hum.HipHeight + root.Size.Y / 2, root = root, skin = skin, P = P,
-		motion = P.B.new(rig, id, math.random(1, 9999)), view = P.MESH.new(skin, rig, 0), wait = 0, owed = 0, since = 0, hp = hum.Health, look = 0, pose = {},
+		motion = P.B.new(rig, id, math.random(1, 9999)), view = P.MESH.new(skin, rig, 0), wait = 0, owed = 0, since = 0, attack = def and def.attack, calm = 99, hp = hum.Health, look = 0, pose = {},
 	}
 	model.Destroying:Connect(function() P.MESH.drop(st.view) end)
 	return st
@@ -113,6 +118,12 @@ local function move(model: Model, st: any, dt: number, dist: number)
 	st.mood = mood
 	if st.hum.Health < st.hp - 0.5 then st.hurt = 0 elseif st.hurt then st.hurt = st.hurt < 1 and st.hurt + dt or nil end
 	st.hp = st.hum.Health
+	-- its blow: the server says when it winds up; the numbers are those the server strikes with
+	local fights = model:GetAttribute("CombatState")
+	if st.attack and fights == "windup" and st.fights ~= "windup" then st.blow, st.calm = 0, 0
+	elseif st.blow then st.blow = fights ~= "stunned" and fights ~= "downed" and st.blow < st.attack.Windup + st.attack.Recovery and st.blow + dt or nil end
+	st.fights = fights
+	st.calm += dt
 	st.look -= dt
 	if st.look <= 0 then
 		st.look = CFG.Look
@@ -123,7 +134,9 @@ local function move(model: Model, st: any, dt: number, dist: number)
 	local speed = v.Magnitude
 	local here = CFrame.new(at.Position / size) * at.Rotation -- worked out at the size it was sculpted in
 	local pose, lift = st.P.B.update(st.motion, dt, {
-		at = here, speed = speed / size, mood = not dead and mood or nil, since = st.since, hurt = st.hurt, dead = dead and math.max(st.dead, 1e-3) or nil,
+		at = here, speed = speed / size, mood = not dead and mood or nil, since = st.since, hurt = st.hurt,
+		angry = st.calm < CFG.Angry, blow = not dead and st.blow or nil, hit = st.attack and st.attack.Windup, over = st.attack and st.attack.Windup + st.attack.Recovery,
+		dead = dead and math.max(st.dead, 1e-3) or nil,
 		way = speed > 0.6 and at:VectorToObjectSpace(v.Unit) or nil,
 		look = st.sees and here:PointToObjectSpace(st.sees / size) or nil,
 		ground = dist < CFG.Ground and function(w: Vector3): number

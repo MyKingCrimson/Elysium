@@ -44,7 +44,7 @@ def extras(b, near, V, F, W):
     flow = lambda p: np.stack([-np.ones(len(p)), np.sign(p[:, 1]) * .1, np.where(p[:, 2] > 2.9, .1, -.5)], 1)
     yield b.locks(V, F, W, lambda p, n: (abs(p[:, 1]) < .22) * (p[:, 2] > MANE(p[:, 0]) - .3) * (p[:, 0] > -1.75) * (p[:, 0] < 2.25) * (n[:, 2] > .2), 150 if near else 26, lambda q: np.interp(q[:, 0], (-1.7, .3, 1.2, 2.2), (.3, .52, .56, .3)) * (1 if near else 1.5), .2 if near else .5, flow, .62, 4, .5)
     if near:
-        yield b.locks(V, F, W, lambda p, n: (p[:, 2] > 1.45) * (p[:, 0] < 2.1) * (abs(p[:, 1]) > .2) * (.35 + .65 * (p[:, 2] < 2.0)), 230, .42, .17, flow, .1, 7, .24)
+        yield b.locks(V, F, W, lambda p, n: (p[:, 2] > 1.45) * (p[:, 0] < 2.1) * (abs(p[:, 1]) > .2) * (.35 + .65 * (p[:, 2] < 2.0)), 230, .42, .17, flow, .08, 7, .12)
         yield b.locks(V, F, W, lambda p, n: (p[:, 2] < 2.2) * (p[:, 2] > 1.7) * (p[:, 0] > 2.0) * (p[:, 0] < 2.6) * (abs(p[:, 1]) > .2), 22, .24, .3, flow, .25, 9, .3)
     v = np.array([(-2.36, 0, 1.66)]); t = []
     for a in np.linspace(0, 2 * np.pi, 7 if near else 3, False): u = np.array((np.cos(a), np.sin(a), 0)); w = np.array((-u[1], u[0], 0)); o = v[0] + (0, 0, .12); t.append([o + u * .03 - w * .05, o + u * .03 + w * .05, o + u * .1 + (0, 0, -.42)])
