@@ -89,7 +89,7 @@ do
 end
 
 -- a hull with a tower behind her wheel: the tower's face never tips through the camera, however she pitches
-for _, id in { "Bulwark", "Drakewing" } do
+for _, id in { "Bulwark", "Deepmaw" } do
 	local eye, least = ShipConfig.hull(id).eye, math.huge
 	for deg = -20, 20, 2 do
 		local a = math.rad(deg)

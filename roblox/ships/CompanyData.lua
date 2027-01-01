@@ -121,7 +121,7 @@ Data.Ships = {
 	Ironside = { hands = 24, hold = 52, posts = 6, gold = 2400, items = { ShipTimber = 28, SailCanvas = 8, Bar_Iron = 30 } },
 	Jaeger = { hands = 28, hold = 80, posts = 7, gold = 3200, items = { ShipTimber = 24, SailCanvas = 12, WhaleBone = 20, WhaleSinew = 8 } },
 	Bulwark = { hands = 44, hold = 150, posts = 7, gold = 5600, items = { ShipTimber = 64, SailCanvas = 18, Bar_Copper = 40, Bar_Iron = 30 } },
-	Drakewing = { hands = 40, hold = 110, posts = 7, gold = 6400, items = { ShipTimber = 44, SailCanvas = 24, WhaleBone = 45, WhaleSinew = 20 } },
+	Deepmaw = { hands = 40, hold = 110, posts = 7, gold = 6400, items = { ShipTimber = 44, SailCanvas = 24, WhaleBone = 45, WhaleSinew = 20 } },
 } :: { [string]: any }
 
 Data.HarbourOrder = { "hearthholm", "dalbry", "ashenfell", "stormwall", "sirens_end" }
@@ -148,7 +148,7 @@ Data.Harbours = {
 	},
 	sirens_end = {
 		name = "Siren's End", line = "Piers on the thigh-bones of leviathans. Loud at every hour, loudest for the dead.", at = "sirens_end.quay", x = 4390, z = -2950,
-		hulls = { "Skiff", "Coaster", "BellTender", "Jaeger", "Drakewing" }, levels = 5, repair = 0.9, bone = true, funeral = true, hand = 9,
+		hulls = { "Skiff", "Coaster", "BellTender", "Jaeger", "Deepmaw" }, levels = 5, repair = 0.9, bone = true, funeral = true, hand = 9,
 		prices = { stores = 5, oil = 6, timber = 6, canvas = 5 },
 	},
 } :: { [string]: Harbour }

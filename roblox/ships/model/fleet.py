@@ -933,9 +933,9 @@ def ragged(n, r, deep=.16):
     return np.array([deep * (r.random() ** 2 * 1.5 + (.5 if i % 3 == 1 else 0) * r.random()) for i in range(n)]) * np.r_[.1, np.ones(n - 2), .1]
 
 
-def drakewing():
+def deepmaw():
     """Siren's End: the great hunter. She was a beast of the deep before she was a ship: its hide is stitched over her frames, its body rises out of her bow and still gapes, its crooked arms stand along her rails with their torn fins for sails, its tail trails behind her."""
-    s = Ship("drakewing", L=98, B=22, D=13, R=22, sf=16, sa=12, pf=2.6, ea=2.2, eb=.85, rb=.4, stem=((0, 0), (1, 20)), stern=((0, 0), (1, 14)), kup=(16, 9), fine=(1.4, 2.0))
+    s = Ship("deepmaw", L=98, B=22, D=13, R=22, sf=16, sa=12, pf=2.6, ea=2.2, eb=.85, rb=.4, stem=((0, 0), (1, 20)), stern=((0, 0), (1, 14)), kup=(16, 9), fine=(1.4, 2.0))
     s.hull(14, .10, ((.60, .8), (.985, 1.0)), 31, paint="eelskin", tone=EEL, trim=(.34, .30, .31))
     s.weed = .4; r0 = np.random.default_rng(52); oak, fr, ir = s.m("Carving", "wood_deck", 35, (.62, .54, .50)), s.m("Frames", "wood_deck", 25, (.46, .41, .39)), s.iron
     h, dark, belly, seam, bone = s.m("Hide", "eelskin", 60, EEL), s.m("Socket", "painttar", 40, (.10, .08, .10)), s.m("Belly", "bone", 60, (.40, .42, .52)), s.m("Stitch", "rope", 40, (.40, .33, .31)), s.m("Teeth", "bone", 50, (.74, .77, .84))
@@ -1064,7 +1064,7 @@ FLEET = {
     "ironside": (3, "Ashen ironside", "AshenFell", "Ramming, under a roof of plates", "Heavy: she needs a long run", (8, 18), 1.3),
     "jaeger": (3, "Jaeger", "Siren's End", "Hunting whales, drakes and lesser kraken", "Bone must be hunted before it is built", (8, 20), 1.3),
     "bulwark": (4, "Sovereign's bulwark", "StormWall", "Holds the line: a town wall with a keep, under sail", "Wide turns, deep channels only", (14, 30), 1.55),
-    "drakewing": (4, "Drakewing", "Siren's End", "The great hunter, grown over a beast of the deep", "Fast, but her fins tear", (14, 30), 1.3),
+    "deepmaw": (4, "Deepmaw", "Siren's End", "The great hunter, grown over a beast of the deep", "Fast, but her fins tear", (14, 30), 1.3),
     "ghostwood": (5, "Ghostwood ship", "AshenFell", "Crosses the deep unseen: she never touches the sea", "No keel to hold her: she slides in every turn", (18, 40), 1.25),
     "titan": (5, "Titan", "Siren's End", "Raised from the leviathan you killed yourself", "A town to feed, and few harbours deep enough", (24, 60), 1.25),
 }

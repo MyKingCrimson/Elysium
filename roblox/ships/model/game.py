@@ -59,12 +59,12 @@ def fits(id):
     line = lambda d: bez([(0, s.keel(a) - d, s.L * a) for a in (-.75, -.4, 0, .4, .85)], 14)
     for n, tint, r in (("DeepKeel", (.62, .47, .34), .34), ("BogOakKeel", (.26, .22, .19), .4)): fit(n, tint, "wood_hull").tube(line(.3 * k), r * k, 4, .6, twist=PI / 4)
     # eyes on the bow
-    w, d = fit("PaintedEyes", (1.5, 1.45, 1.3), "bone", 40), fit("PaintedEyesDark", (.10, .07, .08), "iron", 40); a0, u0 = (-.42, .80) if id == "drakewing" else (-.72, .80)  # hers has gills there
+    w, d = fit("PaintedEyes", (1.5, 1.45, 1.3), "bone", 40), fit("PaintedEyesDark", (.10, .07, .08), "iron", 40); a0, u0 = (-.42, .80) if id == "deepmaw" else (-.72, .80)  # hers has gills there
     for sd in (1, -1):
         p = V(*s.hp(a0, u0)); ax = V(*s.hp(a0 + .04, u0)) - p; ax /= np.linalg.norm(ax); up = V(*s.hp(a0, u0 + .05)) - p; up /= np.linalg.norm(up); n = np.cross(ax, up); n = n if n[0] > 0 else -n; F = V(sd, 1, 1)
         for m, rx, ry, out in ((w, 1.15, .62, .44), (d, .34, .40, .52)): m.loft([[(p + n * (out + h) * k + ax * rx * f * k * math.cos(t) + up * ry * f * k * math.sin(t)) * F for t in np.linspace(0, 2 * PI, 13)[:-1]] for h, f in ((-.3, 1), (.02, .94), (.06, .5))])
     # a drake's skull lashed to the stem head
-    m, b = fit("DrakeSkull", (.92, .88, .76), "bone", 45), fit("DrakeSkullDark", (.34, .31, .31)); q = .36 * k; at = V(0, 24, -124) if id == "drakewing" else stem(1.0) + V(0, .9 * q, .4 * q); R = rotx(-.3); T = lambda x, y, z: at + R @ V(x * q, y * q, z * q)
+    m, b = fit("DrakeSkull", (.92, .88, .76), "bone", 45), fit("DrakeSkullDark", (.34, .31, .31)); q = .36 * k; at = V(0, 24, -124) if id == "deepmaw" else stem(1.0) + V(0, .9 * q, .4 * q); R = rotx(-.3); T = lambda x, y, z: at + R @ V(x * q, y * q, z * q)
     m.loft([[T(wd * math.cos(t), y + h * math.sin(t), z) for t in np.linspace(0, 2 * PI, 9)[:-1]] for z, y, wd, h in ((3, .6, 1.5, 1.2), (.5, .9, 2.3, 1.7), (-2.5, .5, 1.9, 1.3), (-6, -.4, 1.15, .8), (-9, -.7, .75, .6), (-10.4, -.9, .3, .3))])
     for sd in (1, -1):
         m.tube(bez([T(sd * 1.6, 1.7, 1), T(sd * 3.4, 3.6, 3), T(sd * 4.2, 5.2, 7.5), T(sd * 3.4, 6.6, 11)], 7), [.8 * q, .7 * q, .58 * q, .45 * q, .32 * q, .18 * q, .05 * q], 5)
@@ -90,7 +90,7 @@ def fits(id):
         m.loft([[V(x, y0, z0) for x in (-.09, .09)] + [V(x, y1, z1) for x in (.09, -.09)] for y0, z0, y1, z1 in ((s.keel(.5), s.L * .5, s.keel(.5) - .05, s.L * .5), (s.keel(.8), s.L * .8, s.keel(.8) - .5, s.L * .82), (s.keel(.95), s.L * .95, s.keel(.95) - .75, s.L * .97))])
     # deep-water lanterns on an iron arm over the prow
     foot, r = stem(1.0) + V(0, -.1, .7 * k), .62 * k; c = foot + V(0, 3.1 * k, -2.6 * k)
-    if id in ("whiteoak", "drakewing"): z = -s.L * .86; foot = V(s.inside(z, s.rail(-.86)) - .3, s.rail(-.86) - .2, z); c = foot + V(1.9 * k, 3.1 * k, -1.7 * k)  # a fern or a neck stands in the middle: the arm leans out beside it
+    if id in ("whiteoak", "deepmaw"): z = -s.L * .86; foot = V(s.inside(z, s.rail(-.86)) - .3, s.rail(-.86) - .2, z); c = foot + V(1.9 * k, 3.1 * k, -1.7 * k)  # a fern or a neck stands in the middle: the arm leans out beside it
     s.places["prow"] = c
     for n, tint, light, shape in (("RedLantern", (.9, .85, .85), (1.0, .16, .07), 6), ("SeamLantern", (.95, 1.12, 1.16), (.80, 1.35, 2.2), 4), ("DrownedLantern", (.98, .82, .62), (1.0, .95, .75), 0)):
         m, g = fit(n, tint, "bone" if shape == 0 else "iron"), fit(n + "Light", light, "glow", 20)
@@ -151,7 +151,7 @@ def far(id):
 
 
 # ---------------------------------------------------------------- on the sea bed
-RELICS = {"whiteoak": ("Fern", 75, 1), "ironside": ("PlatesWorn", 60, .55), "jaeger": ("Bone", 48, .62), "bulwark": ("Bastion", 45, .8), "drakewing": ("Hide", 140, 1)}  # what one knows her by, still on her: mesh, no higher than, share of the small pieces that stayed
+RELICS = {"whiteoak": ("Fern", 75, 1), "ironside": ("PlatesWorn", 60, .55), "jaeger": ("Bone", 48, .62), "bulwark": ("Bastion", 45, .8), "deepmaw": ("Hide", 140, 1)}  # what one knows her by, still on her: mesh, no higher than, share of the small pieces that stayed
 
 
 def pieces(m):
@@ -168,10 +168,10 @@ def pieces(m):
 
 
 def toppled(id, k, o, q):
-    """What stood highest lies beside her: the bulwark's keep over on its side, three of the Drakewing's arms with their fins rotted off."""
-    if id not in ("bulwark", "drakewing"): return
+    """What stood highest lies beside her: the bulwark's keep over on its side, three of the Deepmaw's arms with their fins rotted off."""
+    if id not in ("bulwark", "deepmaw"): return
     full = ready(id).meshes; L = lines(id).L
-    for src in {"bulwark": ("Keep", "Roof", "Frames", "HullTrim"), "drakewing": ("Hide", "NearArm2", "NearArm3", "Teeth")}[id]:
+    for src in {"bulwark": ("Keep", "Roof", "Frames", "HullTrim"), "deepmaw": ("Hide", "NearArm2", "NearArm3", "Teeth")}[id]:
         m, w = full[src], None
         for n in pieces(m):
             v = np.array([m.v[i] for j in n for i in m.f[j]]) / k; a, b = v.min(0), v.max(0)
@@ -191,12 +191,12 @@ def relics(id, k, broke, q):
     """Her fern, plates or bones as they lie with each half: whole pieces of the ready ship, the small ones thinned out."""
     if id not in RELICS: return
     name, top, stay = RELICS[id]; full = ready(id).meshes
-    for src in {"ironside": (name, "Plates"), "jaeger": (name, "Socket"), "bulwark": (name, "Caps"), "drakewing": (name, "Teeth", "Socket", "Mouth")}.get(id, (name,)):
+    for src in {"ironside": (name, "Plates"), "jaeger": (name, "Socket"), "bulwark": (name, "Caps"), "deepmaw": (name, "Teeth", "Socket", "Mouth")}.get(id, (name,)):
         m = full[src]
         for n in pieces(m):
             v = np.array([m.v[i] for j in n for i in m.f[j]]); mid, size = (v.min(0) + v.max(0)) / 2, (v.max(0) - v.min(0)).max()
             if v[:, 1].max() > top or (id == "whiteoak" and mid[2] > 0): continue
-            if (id == "ironside" and v[:, 1].min() > 18) or (id == "jaeger" and mid[2] > 80) or (id == "bulwark" and mid[1] > 72 and size > 30) or (id == "drakewing" and src == name and mid[2] > -172 and size < 18) or (id == "drakewing" and mid[2] > -125 and not (src == name and mid[2] > 150 and size > 90)) or (id == "jaeger" and src == name and size < 9 and mid[2] > -75 and (v[:, 1].min() > 22 or q.random() < .6)): continue  # nothing to lie on
+            if (id == "ironside" and v[:, 1].min() > 18) or (id == "jaeger" and mid[2] > 80) or (id == "bulwark" and mid[1] > 72 and size > 30) or (id == "deepmaw" and src == name and mid[2] > -172 and size < 18) or (id == "deepmaw" and mid[2] > -125 and not (src == name and mid[2] > 150 and size > 90)) or (id == "jaeger" and src == name and size < 9 and mid[2] > -75 and (v[:, 1].min() > 22 or q.random() < .6)): continue  # nothing to lie on
             if src != "Socket" and q.random() > (stay if size < 40 or id == "jaeger" and abs(mid[2]) < 60 else 1) or (id == "whiteoak" and size < 6 and n[0] % 3): continue
             yield m, n, mid[2] / k < broke
 def wreck(id):
