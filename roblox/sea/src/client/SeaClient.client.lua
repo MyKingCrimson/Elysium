@@ -18,9 +18,7 @@ local UI = require(shared:WaitForChild("ElysiumUI")) :: any
 
 SeaClock.start()
 SeaSwim.start()
-if not SeaRender.start() then
-	warn("SeaClient: this device cannot draw the moving sea")
-end
+SeaRender.start()
 -- ships leave wakes and keep their decks dry, once the sailing system is in the place
 local function board(ships: Instance)
 	SeaRender.useShips((require :: any)(ships:WaitForChild("ShipClient")))

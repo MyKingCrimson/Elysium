@@ -185,6 +185,14 @@ Config.Holds = {
 	{ name = "The Sunless Sea", x = 9560, z = 960, r0 = 5200, r1 = 6800, keep = 0 }, -- its water never moves, so no step where the two meet
 }
 
+-- Rivers that end higher than the sea: the sea rises to meet them and takes some of their colour. x, z = the middle of the river's last row of water,
+-- ux, uz = the way upstream (length 1), High = studs the river stands there, Up = studs the sea goes on rising per stud upstream (a little less than the
+-- river does, so that the river comes out of it), Top = where that ends, Run = studs seaward until the sea lies at its own height, From and To = studs to
+-- the side between which all of it fades, Stain = studs seaward the colour reaches.
+Config.Mouths = {
+	{ name = "River of Wine", x = -9712, z = 206, ux = 0.766, uz = 0.643, High = 4.7, Up = 0.012, Top = 8, Run = 420, From = 220, To = 560, Stain = 330 },
+}
+
 -- New tidal ground: where the bared bed runs far out. The seabed tool and the map thread build exactly these.
 -- r = reach along the coast, w = studs of sand and reef at the lowest water.
 Config.Beaches = {

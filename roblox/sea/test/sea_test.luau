@@ -586,6 +586,22 @@ do -- its soft glows lie in every direction they can be seen in, none jumps in, 
 end
 check("the roof's lights stand where a mirror shows them", #picked == 200 and wrong == 0 and reach < 1020, ("%d lights, %.0f studs off at most, longest stroke %.0f"):format(#picked, reach, longest * 2))
 check("and sway without a jump", wander < 0.002, ("%.5f of the distance in a frame"):format(wander))
+-- the River of Wine ends about four studs above the sea: at its last row (x, z, height of the river there) the sea covers it, by a little
+do
+	local most, least, steep, last = -99, 99, 0, nil
+	for _, row in { { -9692, 236, 3.8 }, { -9724, 296, 3.8 }, { -9668, 184, 3.9 }, { -9654, 168, 4 }, { -9636, 140, 3.9 } } do
+		for t = 0, 1400, 70 do
+			local over = Sea.level(row[1], row[2], t) - row[3]
+			most, least = math.max(most, over), math.min(least, over)
+		end
+	end
+	for s = 0, 700, 4 do
+		local now = Sea.level(-9692 - 0.766 * s, 236 - 0.643 * s, 0)
+		steep, last = math.max(steep, math.abs(now - (last or now)) / 4), now
+	end
+	check("the sea rises to the River of Wine", most < 1.6 and least > 0 and steep < 0.03, ("%.1f to %.1f studs over its last row, slope %.3f"):format(least, most, steep))
+	check("and lies at its own height farther out", math.abs(Sea.level(-10150, -160, 0) - Sea.still(0, 0)) < 0.01)
+end
 print(failed == 0 and "ALL OK" or (failed .. " FAILED"))
 if failed > 0 then
 	error("sea test failed") -- so that a chain of tests stops here

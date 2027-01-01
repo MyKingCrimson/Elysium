@@ -65,6 +65,8 @@ The horizon is the same on every quality level, so nobody sees further by turnin
 - **Swimming:** Terrain no longer carries swimmers in the open sea, `SeaSwim` does. Rivers keep the engine's own swimming.
 - **Horses:** `SeaFloat.horse` lifts them, `HorseGait` lets the legs paddle, both through `SeaFloat`.
 - **Rivers and falls:** untouched, still `WaterSystem`. The sea now keeps its full height exactly where each river meets it. Before this check the sea would have sunk away up to 27 studs beside two mouths.
+- **Mouth of the River of Wine:** the river's water ends 3.8 studs above the sea. The sea rises to it over 420 studs (slope 0.017 at most) and is stained by it for about 330 (`SeaConfig.Mouths`).
+- **No memory for editable meshes:** the sea lies flat and dark and tries again every 5 seconds; collars, glints, mirror and coast shapes wait 30.
 - **Edge of the Sunless Sea:** the tide fades out before it. Before this check there would have been a wall of water up to 14 studs high.
 - **Harbours:** Siren's End and Hearthholm keep about two thirds of their depth at low tide.
 - **Digging for plants, hunting, puddles and mist** ask the sea where water is (`install/patches.py`).

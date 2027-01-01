@@ -3,7 +3,7 @@
 --!native
 -- Purpose: seabed height, distance to the shore and region weights for any place, from baked grids.
 -- Dependencies: SeaConfig, SeaBedData, SeaShoreData.
--- Public: bed(x,z), shore(x,z) -> distance, seawardX, seawardZ, weights(x,z,out), region(x,z), deepness(x,z), hold(x,z), Index; below(own) -> the same for a sea under the ground.
+-- Public: bed(x,z), shore(x,z) -> distance, seawardX, seawardZ, weights(x,z,out), region(x,z), deepness(x,z), hold(x,z), mouth(x,z) -> rise, river colour, Index; below(own) -> the same for a sea under the ground.
 
 local here = script.Parent :: any
 local Config = require(here:WaitForChild("SeaConfig"))
@@ -13,6 +13,7 @@ local ShoreData = require(here:WaitForChild("SeaShoreData"))
 local SeaField = {}
 
 local floor, sqrt, exp, clamp, huge, max, min = math.floor, math.sqrt, math.exp, math.clamp, math.huge, math.max, math.min
+local abs = math.abs
 local INLETS = Config.Inlets
 local REGIONS = Config.Regions
 local COUNT = #REGIONS
@@ -215,6 +216,21 @@ function SeaField.hold(x: number, z: number): number
 	return share
 end
 
+-- How many studs the sea rises to meet a river that ends above it, and how much of the river's colour it has there, 0 to 1.
+function SeaField.mouth(x: number, z: number): (number, number)
+	for _, m in Config.Mouths do
+		local dx, dz = x - m.x, z - m.z
+		local reach = max(m.To, m.Run)
+		if dx * dx + dz * dz < reach * reach then
+			local up, side = dx * m.ux + dz * m.uz, abs(dx * m.uz - dz * m.ux)
+			local near = 1 - smooth((max(side, up) - m.From) / (m.To - m.From))
+			local rise = if up > 0 then min(m.High + up * m.Up, m.Top) else m.High * smooth(1 + up / m.Run)
+			return rise * near, smooth(1 + min(up, 0) / m.Stain) * near
+		end
+	end
+	return 0, 0
+end
+
 -- A sea under the ground has no map of its own: open water of one region, shallower and quieter round its islands (SeaConfig.Below). The drawn edge comes from rays at the camera.
 function SeaField.below(own: any): any
 	local Under, NEAR = {}, Config.Below.Near
@@ -245,6 +261,9 @@ function SeaField.below(own: any): any
 	end
 	function Under.deepness(_x: number, _z: number): number
 		return 0
+	end
+	function Under.mouth(_x: number, _z: number): (number, number)
+		return 0, 0
 	end
 	function Under.hold(_x: number, _z: number): number
 		return 1

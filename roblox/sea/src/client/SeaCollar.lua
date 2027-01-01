@@ -4,7 +4,6 @@
 -- Dependencies: Sea, SeaFixed, SeaConfig.Stones / Collar / Wake, the lace picture SeaRender paints. Client only.
 -- Public: new(folder, lace, level) -> collars; collars:step(now, dt, eye, wakes, water, drawn) with drawn(x, z) -> height of the drawn sea near by, or nil (cheaper than asking the water), collars:destroy()
 
-local AssetService = game:GetService("AssetService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local shared = ReplicatedStorage :: any
@@ -17,11 +16,13 @@ local POWER = { 0.95, 0.95, 0.7, 0.35, 0 } -- white water from the stone outward
 
 type Collar = { mesh: EditableMesh, part: MeshPart, verts: { number }, colors: { number }, spots: { Vector3 }, alphas: { number } }
 
+local AGAIN = 30 -- seconds until a collar there was no room for is tried again
+
 local SeaCollar = {}
 SeaCollar.__index = SeaCollar
 
 local function build(folder: Instance, lace: Content, reach: number): Collar?
-	local mesh = AssetService:CreateEditableMesh()
+	local mesh = SeaFixed.new()
 	if not mesh then
 		return nil
 	end
@@ -67,7 +68,7 @@ end
 
 function SeaCollar.new(folder: Instance, lace: Content, level: number)
 	return setmetatable({
-		folder = folder, lace = lace, made = {} :: { [any]: Collar }, building = {} :: { [any]: boolean }, wait = 0, dead = false,
+		folder = folder, lace = lace, made = {} :: { [any]: Collar }, building = {} :: { [any]: number }, wait = 0, dead = false,
 		count = COLLAR.Count[level + 1], every = 1 / COLLAR.Rate[level + 1],
 	}, SeaCollar)
 end
@@ -141,8 +142,8 @@ function SeaCollar.step(self: any, now: number, dt: number, eye: Vector3, wakes:
 		local c = self.made[n.key]
 		if c then
 			lay(water, c, n.x, n.z, n.yaw, n.long, n.wide, now, n.power, COLLAR.Lift + math.max(n.d, 0) * COLLAR.LiftFar, if n.long == n.wide and n.d > COLLAR.FarFrom then eye else nil, n.key.leanX or 0, n.key.leanZ or 0, drawn)
-		elseif not self.building[n.key] then
-			self.building[n.key] = true
+		elseif os.clock() > (self.building[n.key] or 0) then
+			self.building[n.key] = math.huge
 			task.spawn(function()
 				local made = build(self.folder, self.lace, math.max(n.long, n.wide) * (1.3 + COLLAR.Width))
 				if made and self.dead then
@@ -150,7 +151,9 @@ function SeaCollar.step(self: any, now: number, dt: number, eye: Vector3, wakes:
 					made.mesh:Destroy()
 				elseif made then
 					self.made[n.key], self.building[n.key] = made, nil
-				end -- no memory for it: stays marked as building, so it is not tried again
+				else
+					self.building[n.key] = os.clock() + AGAIN -- no memory for it now
+				end
 			end)
 		end
 	end

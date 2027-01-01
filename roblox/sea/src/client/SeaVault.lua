@@ -4,7 +4,6 @@
 -- Dependencies: SeaConfig.Mirror, SeaMirror, SeaFixed, ReplicatedStorage.BelowRoof (the underground sea's: lights() and glow(i, now); without them nothing is drawn). Client only.
 -- Public: new(folder, level) -> vault or nil; vault:step(dt, eye, look, still, now), vault.glows (the roof's soft glows, for SeaSurface), vault:rest(), vault:destroy().
 
-local AssetService = game:GetService("AssetService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local shared = ReplicatedStorage :: any
@@ -31,7 +30,7 @@ end
 
 function SeaVault.new(folder: Instance, level: number): any
 	local source = roof()
-	local mesh = source and AssetService:CreateEditableMesh()
+	local mesh = source and SeaFixed.new()
 	if not mesh then
 		return nil
 	end

@@ -269,6 +269,17 @@ local function spotAt(self: any, px: number, pz: number, level: number): any
 			look[c + 3] += (pale - look[c + 3]) * bank + (dark - look[c + 3]) * coral
 		end
 	end
+	-- a river's mouth stains the sea, in tongues
+	local wine = self.palette.river
+	if wine and place.stain > 0 then
+		local share = smooth(place.stain * 1.45 - 0.35 + 0.55 * math.noise(px / 110, pz / 110, 2.3) + 0.2 * math.noise(px / 34, pz / 34, 6.1))
+		for c = 1, 3 do
+			look[c] += (wine.deep[c] - look[c]) * share
+			look[c + 3] += ((wine.deep[c] + wine.edge[c]) / 2 - look[c + 3]) * share
+			look[c + 6] += (wine.edge[c] - look[c + 6]) * share
+			look[c + 9] += (wine.foam[c] - look[c + 9]) * share
+		end
+	end
 	-- near the camera the true ground (if the caller can read it) decides where the edge of the water lies
 	local ground: any = self.ground
 	if ground ~= nil and level <= 2 and math.abs(place.shore) < NEAR_LAND then

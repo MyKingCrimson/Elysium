@@ -190,6 +190,14 @@ Config.Holds = {
 	{ name = "The Sunless Sea", x = 9560, z = 960, r0 = 5200, r1 = 6800, keep = 0 }, -- its water never moves, so no step where the two meet
 }
 
+-- Rivers that end higher than the sea: the sea rises to meet them and takes some of their colour. x, z = the middle of the river's last row of water,
+-- ux, uz = the way upstream (length 1), High = studs the river stands there, Up = studs the sea goes on rising per stud upstream (a little less than the
+-- river does, so that the river comes out of it), Top = where that ends, Run = studs seaward until the sea lies at its own height, From and To = studs to
+-- the side between which all of it fades, Stain = studs seaward the colour reaches.
+Config.Mouths = {
+	{ name = "River of Wine", x = -9712, z = 206, ux = 0.766, uz = 0.643, High = 4.7, Up = 0.012, Top = 8, Run = 420, From = 220, To = 560, Stain = 330 },
+}
+
 -- New tidal ground: where the bared bed runs far out. The seabed tool and the map thread build exactly these.
 -- r = reach along the coast, w = studs of sand and reef at the lowest water.
 Config.Beaches = {
@@ -2108,7 +2116,7 @@ return {
 --!native
 -- Purpose: seabed height, distance to the shore and region weights for any place, from baked grids.
 -- Dependencies: SeaConfig, SeaBedData, SeaShoreData.
--- Public: bed(x,z), shore(x,z) -> distance, seawardX, seawardZ, weights(x,z,out), region(x,z), deepness(x,z), hold(x,z), Index; below(own) -> the same for a sea under the ground.
+-- Public: bed(x,z), shore(x,z) -> distance, seawardX, seawardZ, weights(x,z,out), region(x,z), deepness(x,z), hold(x,z), mouth(x,z) -> rise, river colour, Index; below(own) -> the same for a sea under the ground.
 
 local here = script.Parent :: any
 local Config = require(here:WaitForChild("SeaConfig"))
@@ -2118,6 +2126,7 @@ local ShoreData = require(here:WaitForChild("SeaShoreData"))
 local SeaField = {}
 
 local floor, sqrt, exp, clamp, huge, max, min = math.floor, math.sqrt, math.exp, math.clamp, math.huge, math.max, math.min
+local abs = math.abs
 local INLETS = Config.Inlets
 local REGIONS = Config.Regions
 local COUNT = #REGIONS
@@ -2320,6 +2329,21 @@ function SeaField.hold(x: number, z: number): number
 	return share
 end
 
+-- How many studs the sea rises to meet a river that ends above it, and how much of the river's colour it has there, 0 to 1.
+function SeaField.mouth(x: number, z: number): (number, number)
+	for _, m in Config.Mouths do
+		local dx, dz = x - m.x, z - m.z
+		local reach = max(m.To, m.Run)
+		if dx * dx + dz * dz < reach * reach then
+			local up, side = dx * m.ux + dz * m.uz, abs(dx * m.uz - dz * m.ux)
+			local near = 1 - smooth((max(side, up) - m.From) / (m.To - m.From))
+			local rise = if up > 0 then min(m.High + up * m.Up, m.Top) else m.High * smooth(1 + up / m.Run)
+			return rise * near, smooth(1 + min(up, 0) / m.Stain) * near
+		end
+	end
+	return 0, 0
+end
+
 -- A sea under the ground has no map of its own: open water of one region, shallower and quieter round its islands (SeaConfig.Below). The drawn edge comes from rays at the camera.
 function SeaField.below(own: any): any
 	local Under, NEAR = {}, Config.Below.Near
@@ -2350,6 +2374,9 @@ function SeaField.below(own: any): any
 	end
 	function Under.deepness(_x: number, _z: number): number
 		return 0
+	end
+	function Under.mouth(_x: number, _z: number): (number, number)
+		return 0, 0
 	end
 	function Under.hold(_x: number, _z: number): number
 		return 1
@@ -3067,7 +3094,7 @@ end
 -- What a place always is; the drawn surface keeps one per vertex so that only the waves are worked out each time.
 export type Place = {
 	weights: { number }, range: number, breaker: number, great: number, hold: number,
-	shore: number, outX: number, outZ: number, bed: number,
+	shore: number, outX: number, outZ: number, bed: number, rise: number, stain: number, -- rise and stain: what a river's mouth gives (SeaField.mouth)
 	waves: { number }?, coast: { number }?, grain: { number }?, -- what never changes at this spot, worked out once by the drawn surface
 }
 
@@ -3128,7 +3155,7 @@ function SeaWater.build(own: Own)
 
 	---------------------------------------------------------------- the surface
 	local function newPlace(): Place
-		return { weights = table.create(COUNT, 0), range = 0, breaker = 0, great = 0, hold = 1, shore = 0, outX = 0, outZ = 0, bed = 0 }
+		return { weights = table.create(COUNT, 0), range = 0, breaker = 0, great = 0, hold = 1, shore = 0, outX = 0, outZ = 0, bed = 0, rise = 0, stain = 0 }
 	end
 	local scratch = newPlace()
 	local weights = scratch.weights
@@ -3165,11 +3192,12 @@ function SeaWater.build(own: Own)
 		into.range, into.hold, into.breaker, into.great = range * hold, hold, breaker * calm, great * calm
 		into.shore, into.outX, into.outZ = Field.shore(x, z)
 		into.bed = Field.bed(x, z)
+		into.rise, into.stain = Field.mouth(x, z)
 	end
 
 	local function use(place: Place, x: number, z: number, t: number)
 		weights = place.weights
-		pTide = base - place.range * tideShare(t)
+		pTide = base + place.rise - place.range * tideShare(t)
 		pShore, pOutX, pOutZ, pBed = place.shore, place.outX, place.outZ, place.bed
 		pDepth = pTide - pBed
 		pBreaker, pGreat = place.breaker, place.great
@@ -4653,6 +4681,17 @@ local function spotAt(self: any, px: number, pz: number, level: number): any
 			look[c + 3] += (pale - look[c + 3]) * bank + (dark - look[c + 3]) * coral
 		end
 	end
+	-- a river's mouth stains the sea, in tongues
+	local wine = self.palette.river
+	if wine and place.stain > 0 then
+		local share = smooth(place.stain * 1.45 - 0.35 + 0.55 * math.noise(px / 110, pz / 110, 2.3) + 0.2 * math.noise(px / 34, pz / 34, 6.1))
+		for c = 1, 3 do
+			look[c] += (wine.deep[c] - look[c]) * share
+			look[c + 3] += ((wine.deep[c] + wine.edge[c]) / 2 - look[c + 3]) * share
+			look[c + 6] += (wine.edge[c] - look[c + 6]) * share
+			look[c + 9] += (wine.foam[c] - look[c + 9]) * share
+		end
+	end
 	-- near the camera the true ground (if the caller can read it) decides where the edge of the water lies
 	local ground: any = self.ground
 	if ground ~= nil and level <= 2 and math.abs(place.shore) < NEAR_LAND then
@@ -6099,7 +6138,7 @@ return SeaPaint
 --!strict
 -- Purpose: turns a finished editable mesh into one of fixed size with its part. A growing mesh holds memory for 60,000 corners; a few of them
 -- use up what the engine grants, and then the sky's own pictures vanish.
--- Dependencies: AssetService. Client only. Public: finish(mesh, ids) -> (mesh, part) or nil; the ids (verts, normals, colors, uvs) are brought up to date in place.
+-- Dependencies: AssetService. Client only. Public: new(first) -> a growing mesh or nil, finish(mesh, ids) -> (mesh, part) or nil, drop(mesh); the ids (verts, normals, colors, uvs) are brought up to date in place.
 
 local AssetService = game:GetService("AssetService")
 
@@ -6135,9 +6174,57 @@ local function translate(old: any, new: any, ids: any): { [string]: { number } }
 	return out
 end
 
-local function fix(mesh: EditableMesh, ids: any): EditableMesh
+-- A device holds only so many of them. Everything small waits its turn, so that one growing mesh is open at a time, and after a refusal all of it
+-- leaves the room to the water itself for a while.
+local AGAIN, LONGEST = 30, 10 -- seconds of rest after a refusal; the longest anybody keeps the turn
+local rest, turn = -math.huge, -math.huge
+local open: EditableMesh? = nil
+
+local function done(mesh: EditableMesh)
+	if open == mesh then
+		open, turn = nil, -math.huge
+	end
+end
+
+-- first = the water itself: it never waits and always asks. nil when there is no room; may yield.
+function SeaFixed.new(first: boolean?): EditableMesh?
+	if not first then
+		while os.clock() < turn and os.clock() >= rest do
+			task.wait()
+		end
+		if os.clock() < rest then
+			return nil
+		end
+		turn = os.clock() + LONGEST
+	end
+	local ok, mesh = pcall(AssetService.CreateEditableMesh, AssetService)
+	if not ok or not mesh then
+		rest = os.clock() + AGAIN
+		if not first then
+			turn = -math.huge
+		end
+		return nil
+	end
+	if not first then
+		open = mesh
+	end
+	return mesh
+end
+
+-- For a mesh that came to nothing.
+function SeaFixed.drop(mesh: EditableMesh)
+	done(mesh)
+	mesh:Destroy()
+end
+
+-- nil when there is no room for the copy of something small: a growing mesh would hold on to far more than it needs.
+local function fix(mesh: EditableMesh, ids: any): EditableMesh?
 	local ok, copy = pcall(AssetService.CreateEditableMeshAsync, AssetService, Content.fromObject(mesh), { FixedSize = true })
 	if not ok or not copy then
+		rest = os.clock() + AGAIN
+		if open == mesh then
+			return nil
+		end
 		warn("SeaFixed: the mesh keeps its growing size:", copy)
 		return mesh
 	end
@@ -6156,6 +6243,11 @@ end
 
 function SeaFixed.finish(mesh: EditableMesh, ids: any): (EditableMesh?, MeshPart?)
 	local fixed = fix(mesh, ids)
+	done(mesh)
+	if not fixed then
+		mesh:Destroy()
+		return nil, nil
+	end
 	local ok, part = pcall(AssetService.CreateMeshPartAsync, AssetService, Content.fromObject(fixed), { CollisionFidelity = Enum.CollisionFidelity.Box })
 	if not ok then
 		warn("SeaFixed: no part for the mesh:", part)
@@ -6175,7 +6267,6 @@ return SeaFixed
 -- Dependencies: Sea, SeaFixed, SeaConfig.Stones / Collar / Wake, the lace picture SeaRender paints. Client only.
 -- Public: new(folder, lace, level) -> collars; collars:step(now, dt, eye, wakes, water, drawn) with drawn(x, z) -> height of the drawn sea near by, or nil (cheaper than asking the water), collars:destroy()
 
-local AssetService = game:GetService("AssetService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local shared = ReplicatedStorage :: any
@@ -6188,11 +6279,13 @@ local POWER = { 0.95, 0.95, 0.7, 0.35, 0 } -- white water from the stone outward
 
 type Collar = { mesh: EditableMesh, part: MeshPart, verts: { number }, colors: { number }, spots: { Vector3 }, alphas: { number } }
 
+local AGAIN = 30 -- seconds until a collar there was no room for is tried again
+
 local SeaCollar = {}
 SeaCollar.__index = SeaCollar
 
 local function build(folder: Instance, lace: Content, reach: number): Collar?
-	local mesh = AssetService:CreateEditableMesh()
+	local mesh = SeaFixed.new()
 	if not mesh then
 		return nil
 	end
@@ -6238,7 +6331,7 @@ end
 
 function SeaCollar.new(folder: Instance, lace: Content, level: number)
 	return setmetatable({
-		folder = folder, lace = lace, made = {} :: { [any]: Collar }, building = {} :: { [any]: boolean }, wait = 0, dead = false,
+		folder = folder, lace = lace, made = {} :: { [any]: Collar }, building = {} :: { [any]: number }, wait = 0, dead = false,
 		count = COLLAR.Count[level + 1], every = 1 / COLLAR.Rate[level + 1],
 	}, SeaCollar)
 end
@@ -6312,8 +6405,8 @@ function SeaCollar.step(self: any, now: number, dt: number, eye: Vector3, wakes:
 		local c = self.made[n.key]
 		if c then
 			lay(water, c, n.x, n.z, n.yaw, n.long, n.wide, now, n.power, COLLAR.Lift + math.max(n.d, 0) * COLLAR.LiftFar, if n.long == n.wide and n.d > COLLAR.FarFrom then eye else nil, n.key.leanX or 0, n.key.leanZ or 0, drawn)
-		elseif not self.building[n.key] then
-			self.building[n.key] = true
+		elseif os.clock() > (self.building[n.key] or 0) then
+			self.building[n.key] = math.huge
 			task.spawn(function()
 				local made = build(self.folder, self.lace, math.max(n.long, n.wide) * (1.3 + COLLAR.Width))
 				if made and self.dead then
@@ -6321,7 +6414,9 @@ function SeaCollar.step(self: any, now: number, dt: number, eye: Vector3, wakes:
 					made.mesh:Destroy()
 				elseif made then
 					self.made[n.key], self.building[n.key] = made, nil
-				end -- no memory for it: stays marked as building, so it is not tried again
+				else
+					self.building[n.key] = os.clock() + AGAIN -- no memory for it now
+				end
 			end)
 		end
 	end
@@ -6503,7 +6598,6 @@ return SeaSpray
 -- Dependencies: SeaConfig.Glint and Light.Path, Sea.height, SeaLight.path and under, SeaSurface's air, SeaFixed. Client only.
 -- Public: new(folder, level) -> glint; glint:step(dt, surface, eye, now), glint:destroy(). One mesh, two triangles a stroke.
 
-local AssetService = game:GetService("AssetService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local shared = ReplicatedStorage :: any
@@ -6521,7 +6615,7 @@ SeaGlint.__index = SeaGlint
 type Stroke = { near: number, far: number, born: number, life: number, a: Vector3, b: Vector3, along: Vector3, wide: number, rise: number, fall: number }
 
 function SeaGlint.new(folder: Instance, level: number): any
-	local mesh = AssetService:CreateEditableMesh()
+	local mesh = SeaFixed.new()
 	if not mesh then
 		return nil -- the device's memory for editable meshes is spent; the painted glow does alone
 	end
@@ -6748,7 +6842,6 @@ return SeaPools
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local AssetService = game:GetService("AssetService")
 
 local shared = ReplicatedStorage :: any
 local Config = require(shared:WaitForChild("SeaConfig"))
@@ -6831,8 +6924,8 @@ local function build(tile: Tile): (EditableMesh?, MeshPart?)
 			stop = os.clock() + COAST.Slice
 		end
 	end
-	local ok, made = pcall(AssetService.CreateEditableMesh, AssetService)
-	if not ok or not made then
+	local made = SeaFixed.new()
+	if not made then
 		return nil, nil
 	end
 	local mesh = made :: EditableMesh
@@ -6902,7 +6995,7 @@ local function build(tile: Tile): (EditableMesh?, MeshPart?)
 		breathe()
 	end
 	if next(paint) == nil then
-		mesh:Destroy()
+		SeaFixed.drop(mesh)
 		return nil, nil
 	end
 	return SeaFixed.finish(mesh, {})
@@ -7147,7 +7240,6 @@ return SeaHeart
 -- Dependencies: SeaConfig.Mirror, SeaMirror, SeaFixed, ReplicatedStorage.BelowRoof (the underground sea's: lights() and glow(i, now); without them nothing is drawn). Client only.
 -- Public: new(folder, level) -> vault or nil; vault:step(dt, eye, look, still, now), vault.glows (the roof's soft glows, for SeaSurface), vault:rest(), vault:destroy().
 
-local AssetService = game:GetService("AssetService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local shared = ReplicatedStorage :: any
@@ -7174,7 +7266,7 @@ end
 
 function SeaVault.new(folder: Instance, level: number): any
 	local source = roof()
-	local mesh = source and AssetService:CreateEditableMesh()
+	local mesh = source and SeaFixed.new()
 	if not mesh then
 		return nil
 	end
@@ -7321,7 +7413,7 @@ return SeaVault
 -- Purpose: puts SeaSurface's numbers on the screen: clear water round the camera, four closed meshes further out, foam lace, flat far sea.
 -- One water at a time: the one the camera has to do with (Sea.at). On the way down or up the same meshes go over to the other sea.
 -- Dependencies: SeaSurface, SeaFar, SeaLight, SeaClear, SeaField, SeaConfig, SeaClock, SeaPaint, SeaFixed, ElysiumTheme.Sea, QualityService, AssetService's editable meshes.
--- Public: start() -> boolean, stop(), step(dt), stats(), useShips(client), raise(fn?), shine(fn?), at(x, z), below(owner, spots), hearts(owner, list), lanterns(owner, list). One step a frame; every ring is worked out in slices.
+-- Public: start(), stop(), step(dt), stats(), useShips(client), raise(fn?), shine(fn?), at(x, z), below(owner, spots), hearts(owner, list), lanterns(owner, list). One step a frame; every ring is worked out in slices.
 
 local AssetService = game:GetService("AssetService")
 local Lighting = game:GetService("Lighting")
@@ -7371,6 +7463,9 @@ local folder: Folder?
 local surface: any
 local sheets: { Sheet } = {}
 local foam: Sheet?
+local missing: { () -> boolean } = {} -- the sheets the device had no room for, and when they are tried again
+local missingAt, AGAIN = 0, 5 -- seconds between two tries
+local SHEETS = 5 -- the clear water and the four quarters round it
 local rings: { Ring } = {}
 type Flat = { part: Part, tile: SeaFar.Tile }
 local flats: { Flat } = {} -- the far sea, fixed in the world
@@ -7398,7 +7493,7 @@ local floor: { { part: Part, x: number, z: number } } = {} -- the dark behind th
 local burning: { [any]: { any } } = {} -- lanterns over the water, by owner
 local shining: { [any]: { any } } = {} -- what has a bright heart below, by owner
 local collars: any, spray: any, glints: any, hearts: any, pools: any, coast: any = nil, nil, nil, nil, nil, nil
-local vault: any, asked = nil, false -- the roof's lights in the sea below; made when somebody goes there
+local vault: any, asked = nil, -math.huge -- the roof's lights in the sea below; made when somebody goes there, asked = not again before
 
 local function rgb(c: Color3): { number }
 	return { c.R, c.G, c.B }
@@ -7409,6 +7504,12 @@ local function palette(): any
 	for _, region in Config.Regions do
 		local tone = Theme.Sea[region.id] or Theme.Sea.sunless
 		out[region.id] = { deep = rgb(tone.deep), mid = rgb(tone.mid), shallow = rgb(tone.shallow), glow = rgb(tone.glow) }
+	end
+	-- the River of Wine keeps its colour where it runs out into the sea
+	local rivers = ReplicatedStorage:FindFirstChild("WaterSystem")
+	if rivers then
+		local own = (require :: any)(rivers).config()
+		out.river = { deep = rgb(own.WineDeep), edge = rgb(own.WineEdge), foam = rgb(own.WineFoam) }
 	end
 	return out
 end
@@ -7433,19 +7534,20 @@ end
 local function picture(pixels: buffer): EditableImage?
 	local side = math.floor(math.sqrt(buffer.len(pixels) / 4) + 0.5) -- each picture has its own size
 	local size = Vector2.new(side, side)
-	local image = AssetService:CreateEditableImage({ Size = size })
-	if image then
+	local ok, image = pcall(AssetService.CreateEditableImage, AssetService, { Size = size })
+	if ok and image then
 		image:WritePixelsBuffer(Vector2.zero, size, pixels)
 		table.insert(images, image)
+		return image
 	end
-	return image
+	return nil
 end
 
 -- keep(x, z) chooses the triangles by their middle, given in studs from the grid's middle.
 -- drop > 0 is for the clear water. The engine draws see-through parts by the distance of their middles, so this one's middle hangs far below:
 -- foam, spray and collars come after it. Inside one mesh it keeps our order: far triangles first, so that a near wave covers a far one.
 local function sheet(ox: number, oz: number, tile: number, lift: number, drop: number, dress: (MeshPart) -> (), keep: (number, number) -> boolean): Sheet?
-	local mesh = AssetService:CreateEditableMesh()
+	local mesh = SeaFixed.new(true)
 	if not mesh then
 		return nil -- the device's memory for editable meshes is spent
 	end
@@ -7694,8 +7796,9 @@ end
 local function placeFloor(eye: Vector3)
 	local dry = eye.Y > surface.still - 2
 	local under, left = surface.under, surface.left
+	local y = if #sheets < SHEETS then surface.still - 0.5 else surface.water.base + CLEAR.Floor -- without the moving sea the dark behind it is the sea
 	for _, f in floor do
-		f.part.CFrame = CFrame.new(surface.cx + f.x, surface.water.base + CLEAR.Floor, surface.cz + f.z)
+		f.part.CFrame = CFrame.new(surface.cx + f.x, y, surface.cz + f.z)
 		f.part.Transparency = if dry then 0 else 1
 		f.part.Color = ashen(under[1] * left[1] * LOOK.StrokeTone, under[2] * left[2] * LOOK.StrokeTone, under[3] * left[3] * LOOK.StrokeTone)
 	end
@@ -8361,6 +8464,40 @@ local function shipsHere(): { any }?
 	return here
 end
 
+-- The roof's lights in the water; the device may have no room for them now.
+local function hang(into: Folder)
+	local made = SeaVault.new(into, QualityService.GetLevel())
+	if made and (vault or folder ~= into or asked < 0) then -- the sea was taken away or built anew meanwhile
+		made:destroy()
+	elseif made then
+		vault = made
+	end
+end
+
+-- Tries the first of the sheets there was no room for. The sea they belong to goes on meanwhile.
+local function mend()
+	missingAt = math.huge
+	local try, own = missing[1], surface
+	local done = try()
+	if surface ~= own then
+		return
+	end
+	missingAt = os.clock() + (if done then 0 else AGAIN)
+	if done then
+		table.remove(missing, 1)
+		neon = false -- the new sheet takes the others' material in the next step
+		placeParts(SeaClock.now())
+		for _, ring in rings do
+			for _, part in ring.parts do
+				part.shown, part.stale = false, not part.dead
+				if part.dead then
+					paintAll(part)
+				end
+			end
+		end
+	end
+end
+
 function SeaRender.step(dt: number)
 	if not surface or not folder then
 		return
@@ -8408,6 +8545,9 @@ function SeaRender.step(dt: number)
 			end
 			return
 		end
+	end
+	if #missing > 0 and os.clock() > missingAt and not catching then
+		task.spawn(mend)
 	end
 	gather()
 	if behind(now) then
@@ -8541,8 +8681,9 @@ function SeaRender.step(dt: number)
 		sinkFar(now, dt / LOOK.FarTurn)
 	end
 	if surface.water == Sea.under and eye.Y > surface.still then
-		if not asked and folder then
-			asked, vault = true, SeaVault.new(folder, QualityService.GetLevel())
+		if os.clock() > asked and folder then
+			asked = os.clock() + 30
+			task.spawn(hang, folder)
 		end
 		if vault then
 			surface.glows = vault.glows
@@ -8579,7 +8720,7 @@ local function clear()
 		vault:destroy()
 	end
 	collars, spray, glints, hearts, pools, coast = nil, nil, nil, nil, nil, nil
-	vault, asked = nil, false
+	vault, asked = nil, -math.huge
 	catching, preparing, aheadX, aheadZ = nil, nil, math.huge, math.huge
 	for _, target in sheets do
 		target.part:Destroy()
@@ -8601,6 +8742,7 @@ local function clear()
 	end
 	table.clear(floor)
 	table.clear(sheets)
+	table.clear(missing)
 	table.clear(flats)
 	table.clear(skirt)
 	flatAt = 0
@@ -8612,7 +8754,7 @@ local strokes: EditableImage?, laceLook: Content?, glowLook: Content?
 local rays = RaycastParams.new()
 rays.FilterType = Enum.RaycastFilterType.Exclude
 
-local function build(level: number): boolean
+local function build(level: number)
 	clear()
 	local n = LOOK.Cells[level]
 	tones = tones or palette()
@@ -8646,25 +8788,37 @@ local function build(level: number): boolean
 	local function inside(x: number, z: number): boolean
 		return math.max(math.abs(x), math.abs(z)) < window
 	end
-	local near = sheet(0, 0, LOOK.StrokeTile, 0, CLEAR.Drop, function(part)
+	local own = surface
+	-- Makes one sheet; what there is no room for waits and is tried again (mend).
+	local function add(made: (Sheet) -> (), ...: any)
+		local given = table.pack(...)
+		local function try(): boolean
+			local one = (sheet :: any)(table.unpack(given, 1, given.n))
+			if one and surface ~= own then -- the sea was built anew meanwhile
+				one.part:Destroy()
+				one.mesh:Destroy()
+			elseif one then
+				made(one)
+			end
+			return one ~= nil
+		end
+		if not try() and surface == own then
+			table.insert(missing, try)
+			missingAt = os.clock() + AGAIN
+		end
+	end
+	local function keep(made: Sheet)
+		table.insert(sheets, made)
+	end
+	add(keep, 0, 0, LOOK.StrokeTile, 0, CLEAR.Drop, function(part: MeshPart)
 		water(part)
 		part.Name = "ClearWater"
 		part.Transparency = LOOK.FoamClear
 	end, inside)
-	if not near then
-		clear()
-		return false
-	end
-	table.insert(sheets, near)
 	for _, q in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
-		local made = sheet(q[1] * REACH / 2, q[2] * REACH / 2, LOOK.StrokeTile, 0, 0, water, function(x, z)
+		add(keep, q[1] * REACH / 2, q[2] * REACH / 2, LOOK.StrokeTile, 0, 0, water, function(x: number, z: number)
 			return x * q[1] > 0 and z * q[2] > 0 and not inside(x, z)
 		end)
-		if not made then
-			clear()
-			return false
-		end
-		table.insert(sheets, made)
 		local dark = flat()
 		dark.Name, dark.Reflectance, dark.Size = "Deep", 0, Vector3.new(REACH, 1, REACH)
 		dark.Parent = folder
@@ -8672,11 +8826,13 @@ local function build(level: number): boolean
 	end
 	if laceLook then
 		local half = REACH / 2 ^ (LOOK.Rings - LOOK.Foam[level])
-		foam = sheet(0, 0, LOOK.LaceTile, 0.12, 0, function(part)
+		add(function(made)
+			foam = made
+		end, 0, 0, LOOK.LaceTile, 0.12, 0, function(part: MeshPart)
 			part.Name = "Foam"
 			part.TextureContent = laceLook
 			part.Transparency = LOOK.FoamClear
-		end, function(x, z)
+		end, function(x: number, z: number)
 			return math.max(math.abs(x), math.abs(z)) < half
 		end)
 	end
@@ -8694,12 +8850,11 @@ local function build(level: number): boolean
 	buildFar()
 	sinkFar(SeaClock.now(), 1) -- a player who starts under the ground goes over to that water in the first steps
 	whole(SeaClock.now())
-	return true
 end
 
-function SeaRender.start(): boolean
+function SeaRender.start()
 	if folder then
-		return true
+		return
 	end
 	SeaClock.start()
 	folder = Instance.new("Folder")
@@ -8714,14 +8869,10 @@ function SeaRender.start(): boolean
 	swellLook = swell and Content.fromObject(swell)
 	local glow = picture(SeaPaint.glow(Config.Heart.Texture))
 	glowLook = glow and Content.fromObject(glow)
-	if not build(QualityService.GetLevel()) then
-		SeaRender.stop()
-		return false
-	end
+	build(QualityService.GetLevel())
 	table.insert(connections, QualityService.OnChanged(function(level)
 		build(level)
 	end))
-	return true
 end
 
 function SeaRender.stop()
@@ -8909,9 +9060,7 @@ local UI = require(shared:WaitForChild("ElysiumUI")) :: any
 
 SeaClock.start()
 SeaSwim.start()
-if not SeaRender.start() then
-	warn("SeaClient: this device cannot draw the moving sea")
-end
+SeaRender.start()
 -- ships leave wakes and keep their decks dry, once the sailing system is in the place
 local function board(ships: Instance)
 	SeaRender.useShips((require :: any)(ships:WaitForChild("ShipClient")))

@@ -4,7 +4,6 @@
 -- Dependencies: SeaConfig.Glint and Light.Path, Sea.height, SeaLight.path and under, SeaSurface's air, SeaFixed. Client only.
 -- Public: new(folder, level) -> glint; glint:step(dt, surface, eye, now), glint:destroy(). One mesh, two triangles a stroke.
 
-local AssetService = game:GetService("AssetService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local shared = ReplicatedStorage :: any
@@ -22,7 +21,7 @@ SeaGlint.__index = SeaGlint
 type Stroke = { near: number, far: number, born: number, life: number, a: Vector3, b: Vector3, along: Vector3, wide: number, rise: number, fall: number }
 
 function SeaGlint.new(folder: Instance, level: number): any
-	local mesh = AssetService:CreateEditableMesh()
+	local mesh = SeaFixed.new()
 	if not mesh then
 		return nil -- the device's memory for editable meshes is spent; the painted glow does alone
 	end

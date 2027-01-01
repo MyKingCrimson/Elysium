@@ -99,7 +99,7 @@ end
 -- What a place always is; the drawn surface keeps one per vertex so that only the waves are worked out each time.
 export type Place = {
 	weights: { number }, range: number, breaker: number, great: number, hold: number,
-	shore: number, outX: number, outZ: number, bed: number,
+	shore: number, outX: number, outZ: number, bed: number, rise: number, stain: number, -- rise and stain: what a river's mouth gives (SeaField.mouth)
 	waves: { number }?, coast: { number }?, grain: { number }?, -- what never changes at this spot, worked out once by the drawn surface
 }
 
@@ -160,7 +160,7 @@ function SeaWater.build(own: Own)
 
 	---------------------------------------------------------------- the surface
 	local function newPlace(): Place
-		return { weights = table.create(COUNT, 0), range = 0, breaker = 0, great = 0, hold = 1, shore = 0, outX = 0, outZ = 0, bed = 0 }
+		return { weights = table.create(COUNT, 0), range = 0, breaker = 0, great = 0, hold = 1, shore = 0, outX = 0, outZ = 0, bed = 0, rise = 0, stain = 0 }
 	end
 	local scratch = newPlace()
 	local weights = scratch.weights
@@ -197,11 +197,12 @@ function SeaWater.build(own: Own)
 		into.range, into.hold, into.breaker, into.great = range * hold, hold, breaker * calm, great * calm
 		into.shore, into.outX, into.outZ = Field.shore(x, z)
 		into.bed = Field.bed(x, z)
+		into.rise, into.stain = Field.mouth(x, z)
 	end
 
 	local function use(place: Place, x: number, z: number, t: number)
 		weights = place.weights
-		pTide = base - place.range * tideShare(t)
+		pTide = base + place.rise - place.range * tideShare(t)
 		pShore, pOutX, pOutZ, pBed = place.shore, place.outX, place.outZ, place.bed
 		pDepth = pTide - pBed
 		pBreaker, pGreat = place.breaker, place.great

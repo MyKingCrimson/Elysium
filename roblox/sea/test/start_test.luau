@@ -166,7 +166,16 @@ return function(mods: { [string]: (any) -> any }, theme: (any) -> any, real: any
 			return me
 		end
 		local assets: any = {}
-		function assets:CreateEditableMesh() return mesh() end
+		function assets:CreateEditableMesh()
+			env.asked = (env.asked or 0) + 1
+			if env.room and env.room(env.asked) == false then -- the two ways the engine says no
+				if env.asked % 2 == 0 then error("Failed to create empty EditableMesh, memory budget") end
+				return nil
+			end
+			local made = mesh()
+			env.most = math.max(env.most or 0, growing)
+			return made
+		end
 		function assets:CreateEditableMeshAsync(content, options) assert(options.FixedSize) return mesh(content.object) end
 		function assets:CreateMeshPartAsync(content)
 			local p = node("MeshPart")
@@ -230,7 +239,7 @@ return function(mods: { [string]: (any) -> any }, theme: (any) -> any, real: any
 		}
 		local loaded = {}
 		local G: any = {
-			game = { GetService = function(_, n) return services[n] or error("no service " .. n) end }, workspace = ws, task = task,
+			game = { GetService = function(_, n) return services[n] or error("no service " .. n) end }, workspace = ws, task = task, os = { clock = function() return os.clock() + (env.skip or 0) end },
 			Vector3 = { new = v3, zero = v3(), one = v3(1, 1, 1), yAxis = v3(0, 1, 0) }, Vector2 = { new = v2, zero = v2() },
 			Color3 = { new = c3, fromHex = hex }, CFrame = { new = cfNew, Angles = function() return cfNew(0, 0, 0) end, lookAt = cfNew },
 			UDim2 = { fromScale = function(x, y) return { X = x, Y = y } end }, Instance = { new = function(c) return node(c) end }, Content = { fromObject = function(o) return { object = o } end },
@@ -376,6 +385,10 @@ return function(mods: { [string]: (any) -> any }, theme: (any) -> any, real: any
 					longest, frames = math.max(longest, os.clock() - clock), frames + 1
 				until render.at(-15800, 300) or frames > 400
 				assert(frames > 1 and frames < 400, `{frames} frames`)
+				for _ = 1, 20 do -- a slow machine starts out with water from a moment ago
+					env.now += 1 / 60
+					env.frame()(1 / 60)
+				end
 				local y = render.at(-15800, 300)
 				assert(math.abs(y - Sea.height(-15800, 300, Clock.now())) < 3, `off by {math.abs((render.at(-15800, 300) :: number) - Sea.height(-15800, 300, Clock.now()))} after {frames}`)
 				print(`      {frames} frames, the longest {math.round(longest * 1e4) / 10} ms`)
@@ -513,6 +526,37 @@ return function(mods: { [string]: (any) -> any }, theme: (any) -> any, real: any
 			if rawget(mirror(), "Transparency") == 1 then break end
 		end
 		check("and is gone above", mirror().Transparency == 1 and env.growing() == 0 and #env.warnings == 0, env.warnings[1])
+	end)
+
+	-- a device without room for editable meshes: the sea lies flat and dark until there is some
+	attempt("the sea copes without room for its meshes", function()
+		local env = world(true)
+		env.level = 3
+		local open, seen = 0, 0
+		env.room = function(n) return n <= open end
+		env.services.Workspace.CurrentCamera.CFrame = cfNew(-14784, 40, 1792)
+		env.run("SeaClient", env.home)
+		local function run(n) for _ = 1, n do env.now += 1 / 60 env.frame()(1 / 60) env.pass(0) end end
+		local function count(name) local n, y = 0, 0 for _, kid in env.services.Workspace.ClientSea.order do if kid.Name == name and not kid.gone then n += 1 y = kid.CFrame.Y end end return n, y end
+		run(30)
+		local quarters, y = count("Deep")
+		check("the dark below is the sea now", quarters == 4 and y > -30 and y < 1 and count("Water") == 0 and count("ClearWater") == 0, `{quarters} at {y}`)
+		seen = env.asked
+		run(60)
+		check("it does not ask in every frame", env.asked - seen <= 2, `{env.asked - seen} times in a second`)
+		open = math.huge
+		for _ = 1, 12 do env.skip = (env.skip or 0) + 6 run(10) end
+		quarters, y = count("Deep")
+		check("with room again the sea moves", count("Water") == 4 and count("ClearWater") == 1 and count("Foam") == 1 and y < -200, `{count("Water")} quarters, {count("ClearWater")} clear, {count("Foam")} foam, the dark at {y}`)
+		check("one growing mesh at a time", env.most == 1 and env.growing() == 0, `{env.most} at most`)
+		env.room, env.asked = function(n) return n ~= 3 end, 0 -- a change of quality with room for all but one
+		env.quality(2)
+		run(5)
+		check("one quarter missing", count("Water") + count("ClearWater") == 4)
+		env.skip += 6
+		run(20)
+		check("comes after", count("Water") + count("ClearWater") == 5 and count("Foam") == 1)
+		check("nothing to warn of", #env.warnings == 0, env.warnings[1])
 	end)
 
 	-- the seas under the ground: the same meshes go down with the camera and come up again

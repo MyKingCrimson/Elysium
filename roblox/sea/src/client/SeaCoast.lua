@@ -7,7 +7,6 @@
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local AssetService = game:GetService("AssetService")
 
 local shared = ReplicatedStorage :: any
 local Config = require(shared:WaitForChild("SeaConfig"))
@@ -90,8 +89,8 @@ local function build(tile: Tile): (EditableMesh?, MeshPart?)
 			stop = os.clock() + COAST.Slice
 		end
 	end
-	local ok, made = pcall(AssetService.CreateEditableMesh, AssetService)
-	if not ok or not made then
+	local made = SeaFixed.new()
+	if not made then
 		return nil, nil
 	end
 	local mesh = made :: EditableMesh
@@ -161,7 +160,7 @@ local function build(tile: Tile): (EditableMesh?, MeshPart?)
 		breathe()
 	end
 	if next(paint) == nil then
-		mesh:Destroy()
+		SeaFixed.drop(mesh)
 		return nil, nil
 	end
 	return SeaFixed.finish(mesh, {})
