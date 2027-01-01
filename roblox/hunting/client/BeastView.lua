@@ -183,7 +183,11 @@ local function move(model: Model, st: any, dt: number, dist: number)
 	})
 	if dist < CFG.Full and not dead then
 		local digs = st.motion.digs or 0
-		if st.motion.scraped then throw(st, V3(0.45 * size, 0.1 - st.under, -0.6 * size), 7)
+		if st.motion.scraped then
+			local hoof = st.motion.feet.FR.home
+			if st.motion.stomps then -- both forepaws, and ahead of them
+				for _, s in { -1.4, 1.4 } do throw(st, V3(hoof.X * s * size, 0.1 - st.under, (hoof.Z - 0.6) * size), 12) end
+			else throw(st, V3(hoof.X * size, 0.1 - st.under, (hoof.Z + 0.35) * size), 7) end
 		elseif digs > 0 and (digs > (st.dug or 0) or st.motion.t > (st.digAt or 0)) then
 			local snout = st.motion.rig.world.Head * V3(0, -0.1, -0.9)
 			throw(st, V3(snout.X * size, 0.1 - st.under, snout.Z * size), if digs > (st.dug or 0) then 4 * digs else 2)

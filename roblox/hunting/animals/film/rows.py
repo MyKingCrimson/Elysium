@@ -14,7 +14,7 @@ R=dict(Deer=[
 Boar=[
  ('It roots','leans in, drives the snout through the earth, and throws it up',s(stop+'return {speed=0,graze=true,act=t>2 and "shove" or nil,long=2}'),2.35,11,70,9,'grazing'),
  ('It shakes itself','from the head to the tail, and it dies away',s(stop+'return {speed=0,graze=false,act=t>2 and "shake" or nil,long=1.3}'),2.1,5,55,8.5,'shaking itself'),
- ('The warning','faces you, bristles up, one hoof scrapes',s(stop+'return {speed=0,angry=t>1,warn=t>1,look=Vector3.new(0,3,-8)}'),1.05,6,62,9,'warns'),
+ ('The warning','faces you, bristles up, one hoof scrapes',s(stop+'return {speed=0,graze=false,act="scent",long=.5,angry=t>1,warn=t>1,look=Vector3.new(0,3,-8)}'),1.05,6,62,9,'warns'),
  ('The charge','off the hind legs, tail up',s(stop+'return {speed=if t<2 then 0 else 17,angry=true,look=Vector3.new(0,3,-20)}'),2,4,90,10,'sets off running'),
  ('The blow','weight back, one drive, the tusks rip up and aside',s(stop+'return {speed=0,angry=true,blow=t>2 and t-2<1.45 and t-2 or nil,hit=.55,over=1.15,look=Vector3.new(0,3,-8)}'),2.2,5,75,11.5,'strikes'),
  ('It falls','the forelegs give, then it rolls over its shoulder',s(stop+'return {speed=if t<2 then 17 else 0,dead=t>2 and t-2 or nil,fall=1}'),2.05,13,90,12,'falls, running')],
@@ -33,8 +33,8 @@ Hare=[
  ('Small life','it shakes its head, and the ears fly after it',s(stop+'return {speed=0,graze=false,act=t>2 and "shake" or nil,long=1.4}'),2.1,5,40,8.5,'shaking itself'),
  ('It falls','hit in full flight: over its chest, onto its side, the head last',s(stop+'return {speed=if t<2 then 24 else 0,dead=t>2 and t-2 or nil,fall=1}'),2.05,12,90,12,'falls, running')],
 Bear=[
- ('The warning','it stands up on its hind legs and roars, before it comes',s(stop+'return {speed=0,graze=false,act="scent",long=.5,angry=t>1,warn=t>1 and t<2.2,look=Vector3.new(0,3,-12)}'),1.05,10,55,17,'warns'),
- ('The blow','it rears for the whole wind-up, a paw beside its head, then the paw comes down across',s(stop+'return {speed=0,graze=false,act="scent",long=.5,angry=true,blow=t>2 and t-2<1.9 and t-2 or nil,hit=.8,over=1.6,look=Vector3.new(0,3,-8)}'),2.2,6,115,15.5,'strikes'),
+ ('The warning','arms wide, it roars from side to side, takes a step, and drops',s(stop+'return {speed=0,graze=false,act="scent",long=.5,angry=t>1,warn=t>1 and t<2.2,look=Vector3.new(0,3,-12)}'),1.35,12,152,17,'warns'),
+ ('The blow','claws against the sky, then the paw carries the shoulder past you, the head comes last',s(stop+'return {speed=0,graze=false,act="scent",long=.5,angry=true,blow=t>2 and t-2<1.9 and t-2 or nil,hit=.8,over=1.6,look=Vector3.new(0,3,-8)}'),2.14,8,140,17,'strikes'),
  ('It hunts you','the back rounds and opens, the weight rolls over the shoulders',s(stop+'return {speed=20,angry=true}'),3,5,90,15,'running'),
  ('Walk','the whole foot on the ground, the shoulder blade comes up over the leg that carries',s(stop+'return {speed=4.5}'),3,8,60,13,'walking'),
  ('Small life','it digs for roots with a forepaw',s(stop+'return {speed=0,graze=true,act=t>2 and "rake" or nil,long=3}'),2.2,9,-150,12.5,'grazing'),

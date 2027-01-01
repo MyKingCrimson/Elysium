@@ -25,10 +25,11 @@ while true do
 	local _, lift = B.update(st, dt, { at = at, speed = speed, mood = i.mood, since = t - from, look = look, dead = i.dead, angry = i.angry, warn = i.warn, blow = i.blow, hit = i.hit, over = i.over, hurt = i.hurt, fall = i.fall, way = speed > 0.6 and Vector3.new(0, 0, -1) or nil })
 	-- where earth flies, as BeastView throws it: frame, place, how much
 	local digs = st.digs or 0
-	if (st.scraped or digs > 0 and (digs > (state.dug or 0) or t > (state.digAt or 0))) then
-		local s = (at * lift * (if st.scraped then CFrame.new(0.45, 0.1, -0.6) else st.rig.world.Head * CFrame.new(0, -0.1, -0.9))).Position
+	if not st.stomps and (st.scraped or digs > 0 and (digs > (state.dug or 0) or t > (state.digAt or 0))) then
+		local s = (at * lift * (if st.scraped then CFrame.new(st.feet.FR.home.X, 0.1, st.feet.FR.home.Z + 0.35) else st.rig.world.Head * CFrame.new(0, -0.1, -0.9))).Position
 		print(string.format("#dig %d %.2f %.2f %d", #out, s.X, s.Z, if st.scraped then 7 elseif digs > (state.dug or 0) then 4 * digs else 2)) state.digAt = t + 0.12
 	end
+	if st.stomps then for _, side in { -1.4, 1.4 } do local s = (at * CFrame.new(st.feet.FR.home.X * side, 0.1, st.feet.FR.home.Z - 0.6)).Position print(string.format("#dig %d %.2f %.2f 12", #out, s.X, s.Z)) end end
 	state.dug = digs
 	local row = { string.format("%.3f,%.3f,%.3f", x, z, yaw) }
 	local whole = at * lift

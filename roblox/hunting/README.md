@@ -36,4 +36,4 @@ Not checked outside Studio: bow in the hand, place of the ring, sounds, phone, g
 
 ## The bear
 Its own body (`animals/bear.py`), on the same movement as the others, with what only it does: it stands up on its hind legs (`tall` in `BeastMotion.Kinds.Bear`), to look about when nothing is wrong, and to roar before it comes. Every blow rears for the whole wind-up (0.8 s, unchanged), a paw beside its head.
-`HuntConfig.Temper.Bear`: Warn 1.2 s, From 24 studs, Chase 8 s: as long as it reaches you it does not stop to threaten again. No roar is heard yet: there is no sound for it.
+`HuntConfig.Temper.Bear`: Warn 1.2 s, Drop 0.45 s (back onto all fours), From 24 studs, Chase 8 s: as long as it reaches you it does not stop to threaten again. No roar is heard yet: there is no sound for it.

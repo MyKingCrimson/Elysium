@@ -53,7 +53,9 @@ def joints(k): # every elbow bends back and every knee ahead, as the skin was ma
     if k in HIT: scenes['striking']=f'speed=0,angry=true,blow=t>1.5 and t-1.5<{HIT[k][1]}+.3 and t-1.5 or nil,hit={HIT[k][0]},over={HIT[k][1]},look=Vector3.new(0,3,-8)'
     for name,scene in scenes.items():
         N,P,Q,_=run(k,f'if t>4 then return nil end return {{{scene}}}');least=9
-        for top,held in(('ArmL','Chest'),('ArmR','Chest'),('ThighL','Hips'),('ThighR','Hips')): least=min(least,np.einsum('fj,fj->f',Q[30:,N.index(held),:,0],Q[30:,N.index(top),:,0]).min())
+        for top,held in(('ArmL','Chest'),('ArmR','Chest'),('ThighL','Hips'),('ThighR','Hips')): 
+            x=np.einsum('fj,fj->f',Q[30:,N.index(held),:,0],Q[30:,N.index(top),:,0]);hand=('Cannon' if held=='Chest' else 'Hock')+top[-1]
+            least=min(least,x[P[30:,N.index(hand),1]<P[30:,N.index(top),1]-.2].min()) # a paw lifted over its shoulder may turn as it likes
         row(k,f'knees, elbows {name}',f'{least:.2f} in line with the body (1 as made, under 0 the wrong way)',['bends the wrong way'] if least<.3 else [])
 for k in kinds:
     if k!='Grouse': joints(k)

@@ -242,12 +242,14 @@ function M.temper(st: any, target: any, dist: number, reach: number, t: number):
 			face(st, there, 0.6)
 		elseif now_.phase == "warn" then
 			face(st, there, 0.6)
-			if t >= now_.to and T.Chase then phase(st, "chase", t, T.Chase)
+			if t >= now_.to and T.Chase then phase(st, "drop", t, T.Drop)
 			elseif t >= now_.to then
 				local way = flat(there - pos)
 				phase(st, "charge", t, (way.Magnitude + T.Past) / st.def.speed + 0.4)
 				st.temper.aim = there + (if way.Magnitude > 0.1 then way.Unit else Vector3.new(0, 0, 1)) * T.Past
 			end
+		elseif now_.phase == "drop" then
+			if t >= now_.to then phase(st, "chase", t, T.Chase) end
 		elseif now_.phase == "chase" then
 			if struck then now_.to, now_.blow = t + T.Chase, st.nextAttack end -- as long as it reaches you it does not stop to threaten
 			if t >= now_.to then M.ease(st) end
