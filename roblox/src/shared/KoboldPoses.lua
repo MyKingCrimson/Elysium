@@ -1,12 +1,15 @@
 --!strict
--- Purpose: how a kobold looks at a moment on this client: stands, walks, runs as fast as it goes, looks at whom it hunts, strikes, is struck, falls; what it does with its hands at home (tug at a sack, show what it found); its glowing crack or lamp.
--- Dependencies: KoboldData, KoboldRig, KoboldClips, CreatureClips, ObjectPool, QualityService. CreaturePoses.Kobold<Name> are made here.
+-- Purpose: how a kobold looks at a moment on this client: stands, walks, runs as fast as it goes, looks at whom it hunts, strikes, is struck, falls; what it does at home (KoboldTasks); its glowing crack or lamp.
+-- Dependencies: KoboldData, KoboldRig, KoboldClips, KoboldLiving, KoboldTasks, CreatureClips, ObjectPool, QualityService. CreaturePoses.Kobold<Name> are made here.
 -- Public: of(kind) -> { Parts, new, update, show, drop } as CreaturePoses describes them.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local DATA = require(ReplicatedStorage:WaitForChild("KoboldData")) :: any
 local RIG = require(ReplicatedStorage:WaitForChild("KoboldRig")) :: any
 local BOOKS = require(ReplicatedStorage:WaitForChild("KoboldClips")) :: any
 local CLIPS = require(ReplicatedStorage:WaitForChild("CreatureClips")) :: any
+local LIVING = require(ReplicatedStorage:WaitForChild("KoboldLiving")) :: any
+local TASKS = require(ReplicatedStorage:WaitForChild("KoboldTasks")) :: any
+local STRIKE = require(ReplicatedStorage:WaitForChild("StrikeData")) :: any
 local POOL = require(ReplicatedStorage:WaitForChild("ObjectPool")) :: any
 local QualityService = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
 
@@ -16,19 +19,15 @@ local CFG = {
 	Away = 1.6, -- studs a second: faster than this, and it forgets the blow
 	Go = 0.7, Stop = 0.4, -- studs a second from which on it walks, and under which it stands again
 	Trot = 1.75, Slow = 1.45, -- times its walking pace from which on it runs, and under which it walks again
-	Turning = 0.9, -- studs a second its feet go for every radian a second it turns on the spot
-	Look = { Most = 0.95, Speed = 7, Down = 0.4 }, -- radians its neck turns at most, how fast it follows, radians up or down
+	Turning = 0.9, -- studs a second its feet go for every radian a second it turns on the spot, far off
+	Lives = 130, -- studs up to which it moves more than its clips do (KoboldLiving)
 	Shine = { Crack = 0.9, Lamp = 1 }, -- how clearly the light shows
 	Out = { Crack = { 1.7, 2.6 } }, -- seconds into its death in which that light goes; a lamp goes on burning
+	Chips = { [0] = 2, 4, 6, 9, Far = 70, Seconds = 0.8 }, -- what flies off the rock at a blow, per quality level; up to so many studs away
 	Lamp = { Range = 11, Brightness = 1.1, Far = 70, From = 1 }, -- a small light, up to so many studs away, from this quality level on
 }
--- What they have in their hands at home: which part of workspace.KoboldCorner; where the two hands take hold of it (studs, in its own frame: -z along the way); seconds until they have it.
-local HOLDS: { [string]: any } = {
-	tug = { Thing = "KoboldSack", Grip = 0.93, Wide = 0.13, Lift = 0.72, Lean = 0.2, Pull = 0.17, Ease = 3 },
-	show = { Thing = "KoboldFind", Grip = 0, Wide = 0.14, Lift = 0, Lean = -0.06, Pull = 0, Ease = 2.5 },
-}
+local HOLDS, MOVES = TASKS.Holds, TASKS.Moves
 local SIDES: { [string]: number } = { L = -1, R = 1 } -- which way its left and its right is
-local NECK = { "Neck1", "Neck2", "Head" }
 local PLAYS = { strike = "Strike", stunned = "Hit", dying = "Die" } -- the clip that belongs to a mode
 
 local lamps = POOL.new(function(): Instance
@@ -40,29 +39,25 @@ local lamps = POOL.new(function(): Instance
 	return at
 end, 8)
 
+local chips = POOL.new(function(): Instance
+	local part = Instance.new("Part")
+	part.Name, part.Anchored, part.Transparency, part.Size = "KoboldChips", true, 1, Vector3.one * 0.2
+	part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = false, false, false, false
+	local fly = Instance.new("ParticleEmitter")
+	fly.Name, fly.Enabled, fly.LightInfluence, fly.Texture = "Fly", false, 1, "rbxassetid://" .. STRIKE.Assets.Dust
+	fly.Color, fly.Size, fly.Transparency = ColorSequence.new(DATA.Coal), NumberSequence.new(0.16, 0.08), NumberSequence.new(0)
+	fly.Speed, fly.SpreadAngle, fly.Lifetime, fly.Acceleration = NumberRange.new(3, 8), Vector2.new(50, 50), NumberRange.new(0.4, CFG.Chips.Seconds), Vector3.new(0, -30, 0)
+	fly.EmissionDirection = Enum.NormalId.Front
+	fly.Parent = part
+	return part
+end, 2)
+
 local KoboldPoses = {}
 
 -- Which way it goes on its feet now, with a gap between two paces so that it never flutters between them.
 local function gait(was: string, pace: number, walk: number): string
 	if pace < (if was == "Idle" then CFG.Go else CFG.Stop) then return "Idle" end
 	return if pace > walk * (if was == "Run" then CFG.Slow else CFG.Trot) then "Run" else "Walk"
-end
-
--- Where the thing is at a moment, the same on every client: pulled to and fro by fits and starts, or held up and turned to the light. `w` from 0, lying there, to 1, in their hands.
-local function held(mode: string, rest: CFrame, high: CFrame?, now: number, w: number): (CFrame, number)
-	local hold = HOLDS[mode]
-	now %= 7200
-	local pull, turn, sway = 0, 0, 0
-	if mode == "tug" then
-		local beat = math.sin(now * 2.3 + 1.7 * math.sin(now * 0.61))
-		pull = hold.Pull * (beat * math.abs(beat) + 0.35 * math.sin(now * 0.43)) -- it gives, and holds, and gives
-		sway = 0.05 * math.sin(now * 9.1) * math.abs(beat)
-	else
-		turn = 0.9 * math.sin(now * 0.7 + math.sin(now * 0.31) * 2)
-		sway = 0.1 * math.max(0, math.sin(now * 0.9 + 2 * math.sin(now * 0.23)))
-	end
-	local from = if high then rest:Lerp(high, w) else rest
-	return from * CFrame.new(0, (hold.Lift + sway) * w, -pull * w) * CFrame.Angles(0, turn * w, sway * w), pull
 end
 
 -- The turn that brings one direction onto another.
@@ -91,6 +86,21 @@ function KoboldPoses.of(kind: string): any
 
 	-- Both hands take hold of something: shoulder and elbow turn so that each hand comes to its spot, as far as the arm reaches. Everything in studs of the small one, seen from the ground under it.
 	local bones = RIG[who]
+	local heavy = DATA.Heavy[who]
+	local able = { heavy = if heavy then heavy.side else nil, tail = {}, lamp = parts.Lamp ~= nil, shut = nil, seed = 0 } :: any -- KoboldTasks.Who
+	while bones["T" .. #able.tail + 1] do table.insert(able.tail, "T" .. #able.tail + 1) end
+	local function lids(clips: any): { [string]: CFrame } -- how its eyes are when they are shut: the farthest its lids go in a blink
+		local shut, most, pose = {}, {}, {}
+		for f = 0, clips.frames.Idle - 1, 3 do
+			clips.book:sample("Idle", f, pose)
+			for _, lid in { "LidL", "LidR" } do
+				if not pose[lid] then continue end
+				local _, a = pose[lid]:ToAxisAngle()
+				if math.abs(a) > (most[lid] or 0) then shut[lid], most[lid] = pose[lid], math.abs(a) end
+			end
+		end
+		return shut
+	end
 	local function grasp(pose: { [string]: CFrame }, spots: { L: Vector3, R: Vector3 }, lean: number, w: number)
 		local hips = pose.Hips or CFrame.identity
 		pose.Hips = CFrame.new(hips.Position) * CFrame.Angles(lean * w, 0, 0) * hips.Rotation
@@ -123,7 +133,7 @@ function KoboldPoses.of(kind: string): any
 	end
 
 	function Looks.new(seed: number): any
-		return { pose = {}, drawn = if size == 1 then nil else {}, mix = CLIPS.mix(), clips = BOOKS.of(who), clip = "", at = nil, step = seed * 0.37 % 1, idle = seed * 137 % 480, look = 0, nod = 0 }
+		return { seed = seed, pose = {}, drawn = if size == 1 then nil else {}, mix = CLIPS.mix(), clips = BOOKS.of(who), clip = "", at = nil, step = seed * 0.37 % 1, idle = seed * 137 % 480, living = LIVING.new(bones, seed, DATA.Heavy[who]), sense = { pace = 0, turn = 0, still = true, free = true } }
 	end
 
 	function Looks.update(body: any, dt: number, since: number): ({ [string]: CFrame }, CFrame, any, number?, number?)
@@ -138,8 +148,11 @@ function KoboldPoses.of(kind: string): any
 		if was and dt > 0 then
 			local way = was:PointToObjectSpace(place.Position)
 			local _, about = was:ToObjectSpace(place):ToEulerAnglesYXZ()
-			local pace = math.clamp(-way.Z / dt, -14, 20) + math.abs(math.clamp(about / dt, -5, 5)) * CFG.Turning
-			own.pace += (pace - own.pace) * (1 - math.exp(-CFG.Follow * dt))
+			local pace = math.clamp(-way.Z / dt, -14, 20)
+			if (own.dist or 0) >= CFG.Lives then pace += math.abs(math.clamp(about / dt, -5, 5)) * CFG.Turning end -- nearer by it steps round (KoboldLiving)
+			local ease = 1 - math.exp(-CFG.Follow * dt)
+			own.pace += (pace - own.pace) * ease
+			own.turn = (own.turn or 0) + (math.clamp(about / dt, -6, 6) - (own.turn or 0)) * ease
 		else
 			own.pace = own.pace or 0
 		end
@@ -173,31 +186,48 @@ function KoboldPoses.of(kind: string): any
 			clips.book:sample(clip, state.step * frames[clip], pose, only)
 		end
 
-		-- its neck follows whom it hunts, except while a clip has the word
-		local head = body.prey and body.prey:FindFirstChild("Head")
-		local want, bend = 0, 0
-		if head and not played then
-			local to = place:PointToObjectSpace(head.Position) - parts.Head.pivot
-			want = math.clamp(math.atan2(-to.X, -to.Z), -CFG.Look.Most, CFG.Look.Most)
-			bend = math.clamp(math.atan2(to.Y, Vector3.new(to.X, 0, to.Z).Magnitude), -CFG.Look.Down, CFG.Look.Down) * 0.6
-		end
-		local ease = 1 - math.exp(-CFG.Look.Speed * dt)
-		state.look += (want - state.look) * ease
-		state.nod += (bend - state.nod) * ease
-		if math.abs(state.look) > 0.002 or math.abs(state.nod) > 0.002 then
-			local turn = CFrame.Angles(0, state.look / #NECK, 0) * CFrame.Angles(state.nod / #NECK, 0, 0)
-			for _, name in NECK do
-				local cf = pose[name]
-				if cf then pose[name] = turn * cf.Rotation + cf.Position end
-			end
-		end
-
 		CLIPS.apply(state.mix, pose, dt)
 		own.since = since
 
-		-- at home: its hands are on something
+		-- it lives on over the clip, and looks at whom it hunts
+		if (own.dist or 0) < CFG.Lives then
+			local head = body.prey and body.prey:FindFirstChild("Head")
+			local sense = state.sense
+			sense.yaw, sense.nod = nil, nil
+			if head then
+				local to = place:PointToObjectSpace(head.Position) - parts.Head.pivot
+				sense.yaw = math.atan2(-to.X, -to.Z)
+				sense.nod = math.atan2(to.Y, Vector3.new(to.X, 0, to.Z).Magnitude) * 0.6
+			end
+			sense.pace, sense.turn, sense.still, sense.free = own.pace, own.turn or 0, clip == "Idle", not played
+			local task = if clip == "Idle" and not head then mode else nil
+			if MOVES[task] or HOLDS[task] then -- it minds what it does
+				sense.yaw, sense.nod = own.minds or 0, if HOLDS[task] then own.mindsDown or 0 else TASKS.nod(task)
+				if task == "doze" then sense.free = false end
+			end
+			if not dying then LIVING.step(state.living, dt, sense) LIVING.draw(state.living, pose) end
+		end
+
+		-- at home: what it does there
+		local now = workspace:GetServerTimeNow()
+		local does = if clip == "Idle" and not dying and MOVES[mode] then mode else nil
+		if does and (own.task == nil or (own.taskW or 0) <= 0) then own.task = does end
+		if own.task then
+			own.taskW = math.clamp((own.taskW or 0) + dt * (if does == own.task then 1.4 else -2.5), 0, 1)
+			if own.task == "doze" and not able.shut then able.shut = lids(clips) end
+			TASKS.move(own.task, pose, now, own.taskW * own.taskW * (3 - 2 * own.taskW), if own.task == "doze" then able else { heavy = able.heavy, tail = able.tail, lamp = able.lamp, shut = {}, seed = state.seed })
+			if does == "dig" and (own.dist or 0) < CFG.Chips.Far and own.was and own.was < now and TASKS.hits(own.was, now) then
+				local chip = chips:take() :: Part
+				chip.CFrame = place * CFrame.new(0, 0.5 * size, -2.9 * size) * CFrame.Angles(0, math.pi, 0) -- off the rock, back at it
+				chip.Parent = workspace
+				;(chip:FindFirstChild("Fly") :: ParticleEmitter):Emit(CFG.Chips[QualityService.GetLevel()] or CFG.Chips[3])
+				task.delay(CFG.Chips.Seconds, function() chips:give(chip) end)
+			end
+			own.was = now
+			if own.taskW <= 0 then own.task = nil end
+		end
 		local hold = if clip == "Idle" and not dying then HOLDS[mode] else nil
-		if hold and (own.thing == nil or own.thing.Parent == nil) then
+		if hold and (own.thing == nil or own.thing.Parent == nil or own.holds ~= mode and (own.grip or 0) <= 0) then
 			local corner = workspace:FindFirstChild("KoboldCorner")
 			own.thing, own.holds = corner and corner:FindFirstChild(hold.Thing), mode
 		end
@@ -208,17 +238,21 @@ function KoboldPoses.of(kind: string): any
 			local w = own.grip * own.grip * (3 - 2 * own.grip)
 			local rest = thing:GetAttribute("Rest")
 			if rest and w > 0 then
-				local cf, pull = held(own.holds, rest, thing:GetAttribute("Held"), workspace:GetServerTimeNow(), w)
+				local cf, pull, near, far = TASKS.held(own.holds, rest, thing:GetAttribute("Held"), now, w)
 				if thing:IsA("Model") then thing:PivotTo(cf) else thing.CFrame = cf * (thing:GetAttribute("Sits") or CFrame.identity) end
 				local away = if rest:PointToObjectSpace(place.Position).Z > 0 then 1 else -1 -- which end is its own
 				local middle = place:PointToObjectSpace((cf * CFrame.new(0, 0, at.Grip * away)).Position)
 				local wide = Vector3.new(at.Wide, 0, 0)
-				grasp(pose, { L = middle - wide, R = middle + wide }, at.Lean - pull * away * 0.5, w)
+				local has = if away > 0 then near else far
+				local sees = place:PointToObjectSpace(cf.Position) - parts.Head.pivot
+				local much = TASKS.minds(own.holds, now)
+				own.minds, own.mindsDown = math.clamp(math.atan2(-sees.X, -sees.Z), -0.9, 0.9) * much, math.max(-0.45, math.atan2(sees.Y, Vector3.new(sees.X, 0, sees.Z).Magnitude) * 0.5) * much
+				if has > 0.001 then grasp(pose, { L = middle - wide, R = middle + wide }, at.Lean - pull * away * 0.5, w * has) end
 			elseif w == 0 then
 				if rest then
 					if thing:IsA("Model") then thing:PivotTo(rest) else thing.CFrame = rest * (thing:GetAttribute("Sits") or CFrame.identity) end
 				end
-				own.thing = nil
+				own.thing, own.minds, own.mindsDown = nil, nil, nil
 			end
 		end
 		local drawn = state.drawn
@@ -239,6 +273,7 @@ function KoboldPoses.of(kind: string): any
 
 	function Looks.show(body: any, _dt: number, _now: number, dist: number, dark: number, faded: number)
 		local own = body.own
+		own.dist = dist
 		local shape = body.meshes.shapes[""]
 		if shape then
 			for _, piece in shape.sets[shape.detail].pieces do

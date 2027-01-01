@@ -152,25 +152,33 @@ local function buildCorner()
 	end
 	local sack = folder:FindFirstChild("KoboldSack") :: BasePart?
 	if sack then -- its frame lies from the one who pulls to the other; Sits: how the mesh lies in that frame
-		local one, two = CFG.Bands.Carriers.Spots[1].at, CFG.Bands.Carriers.Spots[2].at
+		local one, two = CFG.Bands.Carriers.Scenes[1][1].at, CFG.Bands.Carriers.Scenes[1][2].at
 		local along = (den.way:at(two[1], two[2]) - den.way:at(one[1], one[2])) * Vector3.new(1, 0, 1)
 		local rest = CFrame.lookAt(sack.Position, sack.Position + den.origin:VectorToWorldSpace(along))
 		sack:SetAttribute("Sits", rest:ToObjectSpace(sack.CFrame))
 		sack:SetAttribute("Rest", rest)
 	end
+	-- what they take into their hands: Rest is where it lies, Held where they hold it up, or the other end of its way
 	local items = ReplicatedStorage:FindFirstChild("ItemModels")
-	local gem = items and (require(items) :: any).build({ model = "CutGem", iconColor = Color3.fromRGB(240, 170, 60) })
-	if gem then
-		gem.Name = "KoboldFind"
-		for _, part in gem:GetDescendants() do
+	local function thing(name: string, item: any, size: number, lies: CFrame, high: CFrame?)
+		local model = items and (require(items) :: any).build(item)
+		if not model then return end
+		model.Name = name
+		model:ScaleTo(size)
+		for _, part in model:GetDescendants() do
 			if part:IsA("BasePart") then still(part) end
 		end
-		local lies = spot(CFG.Corner.Find)
-		gem:PivotTo(lies)
-		gem:SetAttribute("Rest", lies)
-		gem:SetAttribute("Held", spot(CFG.Corner.Held))
-		gem.Parent = folder
+		model:PivotTo(lies)
+		model:SetAttribute("Rest", lies)
+		model:SetAttribute("Held", high)
+		model.Parent = folder
 	end
+	local at = CFG.Corner
+	thing("KoboldFind", { model = "CutGem", iconColor = Color3.fromRGB(240, 170, 60) }, 1, spot(at.Find), spot(at.Held))
+	local one, two = spot(at.Lump), spot(at.Ends)
+	thing("KoboldLump", { model = "Coal" }, 1.15, CFrame.lookAt(one.Position, two.Position), CFrame.lookAt(two.Position, two.Position * 2 - one.Position))
+	thing("KoboldStone", { model = "CutGem", iconColor = Color3.fromRGB(120, 150, 170) }, 0.8, spot(at.Stone), spot(at.Eye))
+	for i, lump in at.Seam do thing("KoboldSeam" .. i, { model = "Coal" }, lump.size, spot(lump) * CFrame.Angles(0, math.rad(lump.turn), 0)) end
 	local flame = Instance.new("Part")
 	flame.Name, flame.Shape, flame.Size, flame.Material, flame.Color = "KoboldLantern", Enum.PartType.Ball, Vector3.one * 0.3, Enum.Material.Neon, WARM
 	still(flame)
@@ -197,7 +205,7 @@ local function fill()
 	for i, kind in kinds do
 		local band = bands[i]
 		n[band] = (n[band] or 0) + 1
-		local spots = CFG.Bands[band].Spots
+		local spots = CFG.Bands[band].Scenes[1]
 		local spot = spots[math.min(n[band], #spots)]
 		settle(kind, spot.at[1], spot.at[2])
 	end

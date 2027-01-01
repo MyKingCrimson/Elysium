@@ -13,6 +13,7 @@ if '--set' in sys.argv:
 _spec = importlib.util.spec_from_file_location('patches', os.path.join(REPO, 'roblox', SET, 'patches.py'))
 _mod = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(_mod)
 PATCHES, NEW = _mod.PATCHES, _mod.NEW
+MAYBE = getattr(_mod, 'MAYBE', [])  # the same as PATCHES, for lines only some files have: put in where they are, passed over where not
 NAME = getattr(_mod, 'NAME', 'Loot')
 OUT = getattr(_mod, 'OUT', 'install_loot.lua')
 
@@ -50,7 +51,8 @@ def build():
         out.append('table.insert(NEW, { path = %r, class = %r, source = %s })' % (path, cls, long(src)))
     for path, ps in PATCHES:
         items = ', '.join('{ %s, %s }' % (long(a), long(r)) for a, r in ps)
-        out.append('table.insert(PATCHES, { path = %r, hunks = { %s } })' % (path, items))
+        extra = ', '.join('{ %s, %s, true }' % (long(a), long(r)) for q, ms in MAYBE if q == path for a, r in ms)
+        out.append('table.insert(PATCHES, { path = %r, hunks = { %s } })' % (path, items + (', ' + extra if extra else '')))
     out.append(r'''
 -- 1. work out every patched source first; any missing anchor stops the whole install
 local planned = {}
@@ -65,6 +67,7 @@ for _, p in ipairs(PATCHES) do
 		local a, r = h[1], h[2]
 		if not string.find(src, r, 1, true) then
 			local at = string.find(src, a, 1, true)
+			if not at and h[3] then continue end -- a line only some files have
 			assert(at, ("anchor %d not found in %s"):format(i, p.path))
 			assert(not string.find(src, a, at + 1, true), ("anchor %d twice in %s"):format(i, p.path))
 			src = src:sub(1, at - 1) .. r .. src:sub(at + #a)

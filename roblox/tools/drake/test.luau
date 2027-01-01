@@ -302,3 +302,74 @@ function PARTS.drake_moments()
 		LIFE.step(life, 1 / 60, { yaw = 0.8, pitch = -0.1, lead = "Blue", speed = 0, turn = 0, walk = 0, effort = 0 })
 	end
 end
+
+-- He stands, sets off all at once as the server sends him, walks, stops, walks back a little round: what of it his body feels. GOING: pictures (1/60 s) written for stills as "M go<picture> bone ...".
+function PARTS.drake_going()
+	local GOING = {}
+	local POSES, RIG = require({ __mod = "DrakePoses" }), require({ __mod = "DrakeRig" })
+	local function frames(pose)
+		local out = {}
+		local function of(name)
+			if out[name] then return out[name] end
+			local part = RIG.Parts[name]
+			local own, parent = pose[name] or CFrame.identity, part.parent
+			out[name] = if parent then of(parent) * (own + (part.pivot - RIG.Parts[parent].pivot)) else own + part.pivot
+			return out[name]
+		end
+		for name in RIG.Parts do of(name) end
+		return out
+	end
+	local root = { CFrame = CFrame.identity }
+	local body = { own = {}, hum = { Health = 9 }, lift = 0, root = root, model = { GetAttribute = function(_, k) return if k == "Mode" then "walk" elseif k == "Lead" then "Green" else nil end }, prey = { FindFirstChild = function() return { Position = Vector3.new(6, 4, -140) } end } }
+	body.state = POSES.new(5)
+	local slip, was, worst, who, rows = 0, nil, 0, "", {}
+	local slid, all, where = 0, 0, ""
+	for f = 1, 16 * 60 do
+		local t = f / 60
+		local speed = if t < 3 or t > 9 and t < 12 then 0 else 11
+		local turn = if t > 13 then 0.5 else 0
+		root.CFrame *= CFrame.new(0, 0, -speed / 60) * CFrame.Angles(0, turn / 60, 0)
+		if t > 9 and t < 9.02 then body.prey = nil end
+		local pose = POSES.update(body, 1 / 60, t)
+		local now = frames(pose)
+		if GOING[f] then
+			for name, cf in now do
+				local x, y, z = cf:VectorToWorldSpace(Vector3.xAxis), cf:VectorToWorldSpace(Vector3.yAxis), cf:VectorToWorldSpace(Vector3.zAxis)
+				print(string.format("M go%d %s %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f", f, name, cf.Position.X, cf.Position.Y, cf.Position.Z, x.X, x.Y, x.Z, y.X, y.Y, y.Z, z.X, z.Y, z.Z))
+			end
+		end
+		local low = {}
+		for i, name in { "FL4", "FR4", "HL4", "HR4" } do -- a paw on the ground holds it
+			local p = root.CFrame * now[name].Position
+			low[i] = now[name].Position.Y
+			if was and low[i] < 1.1 and was.low[i] < 1.1 and t > 1 then
+				local d = p - was.paws[i]
+				local far = Vector3.new(d.X, 0, d.Z).Magnitude * 60
+				all += 1
+				if far > 1 then slid += 1 end
+				if far > slip then slip, where = far, string.format("%s at %.2f s", name, t) end
+			end
+		end
+		if was then
+			for _, name in { "Hips", "Chest", "Neck1", "Neck4", "Head", "FL1", "FL2", "HR1", "HR2", "Tail0", "WL0", "WL2" } do
+				local _, a = was.now[name].Rotation:ToObjectSpace(now[name].Rotation):ToAxisAngle()
+				if math.abs(a) * 60 > worst then worst, who = math.abs(a) * 60, string.format("%s at %.2f s", name, t) end
+			end
+		end
+		local paws = {}
+		for i, name in { "FL4", "FR4", "HL4", "HR4" } do paws[i] = root.CFrame * now[name].Position end
+		was = { now = now, low = low, paws = paws }
+		local _, _, roll = now.Chest:ToEulerAnglesYXZ()
+		local pitch = math.asin(now.Chest:VectorToWorldSpace(Vector3.new(0, 0, -1)).Y)
+		local wing = now.Chest:ToObjectSpace(now.WL2).Position
+		table.insert(rows, { t, now.Hips.Position.Y, now.Hips.Position.Z, now.Chest.Position.Y, pitch, roll, now.Head.Position.Y, now.Head.Position.Z, wing.Y, now.Tail0.Position.Y, low[1], low[2], low[3], low[4] })
+	end
+	for _, part in { { "standing", 1, 3 }, { "sets off", 3, 4.2 }, { "walks", 5, 9 }, { "stops", 9, 10.5 }, { "walks round", 13.5, 16 } } do
+		local lo, hi = {}, {}
+		for _, r in rows do if r[1] > part[2] and r[1] <= part[3] then for k, v in r do lo[k], hi[k] = math.min(lo[k] or v, v), math.max(hi[k] or v, v) end end end
+		print(string.format("%-12s hips %.2f up, %.2f along; chest %.2f up, pitch %.3f, roll %.3f; head %.2f up, %.2f along; wing on his back %.2f", part[1], hi[2] - lo[2], hi[3] - lo[3], hi[4] - lo[4], hi[5] - lo[5], hi[6] - lo[6], hi[7] - lo[7], hi[8] - lo[8], hi[9] - lo[9]))
+	end
+	if GOING.rows then for i, r in rows do if i % 6 == 0 then local s = "R" for _, v in r do s ..= string.format(" %.3f", v) end print(s) end end end
+	print(string.format("fastest joint %.2f radians a second (%s), a paw on the ground slides in %.1f%% of the pictures, at most %.1f studs a second (%s)", worst, who, slid / all * 100, slip, where))
+	assert(worst < 16.5 and slid / all < 0.1, "nothing jerks, nothing slides") -- the walk itself swings a front leg through at 13.9
+end

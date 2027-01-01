@@ -51,7 +51,7 @@ function PARTS.kobold_home()
 	put(foe, 44) foe.CFrame += Vector3.new(0, 30, 0)
 	local apart, alone, n = {}, 0, 0
 	local open, does = 0, {}
-	go(90, function()
+	go(150, function()
 		look()
 		local low, high = { -4.9, -4.9, -4.9 }, { 4.9, 4.9, 4.9 } -- how wide the way stays past each company
 		for _, k in people() do
@@ -75,10 +75,17 @@ function PARTS.kobold_home()
 		n += 1
 	end)
 	print(string.format("the way past them is %.1f studs wide; tugging %.0f%%, showing %.0f%% of the time", open / n, (does.tug or 0) / n / 2 * 100, (does.show or 0) / n * 100))
-	assert(does.tug and does.show, "busy") assert(open / n > 5, "two can pass")
+	for _, one in { "tug", "show", "dig", "light", "doze", "sneak", "copy", "write", "sort", "roll" } do assert(does[one], "nobody comes to " .. one) end
+	do -- who leads in each company, and what each of them is seen at
+		local who = {}
+		for _, k in people() do table.insert(who, string.sub(k.Name, 1, 14)) end
+		print("they are", table.concat(who, " "))
+		for m, c in does do io_line = string.format("%s %s %.0f%%", io_line or "", m, c / n * 100) end
+		print("at any time:", io_line)
+	end assert(open / n > 5, "two can pass")
 	print(string.format("on average %.1f and %.1f studs between the two of a pair, %.1f, %.1f, %.1f from the Elder; alone %.1f%% of the time", apart[1] / n, apart[2] / n, apart[6] / n, apart[7] / n, apart[8] / n, alone / n / 8 * 100))
 	assert(apart[1] / n < 4 and apart[2] / n < 4 and alone / n / 8 < 0.05, "never alone")
-	report("90 s among themselves")
+	report("150 s among themselves")
 	assert(strikes == 0)
 	-- somebody comes down the stair, slowly
 	for s = 0, 20, 0.05 do put(foe, s, 0, 8) go(1 / 60, look) end
@@ -154,7 +161,7 @@ function PARTS.kobold_home()
 	local find = workspace.FindFirstChild
 	workspace.FindFirstChild = function(w, n, ...) if n == "KoboldCorner" then return { FindFirstChild = function() return thing end } end return find(w, n, ...) end
 	-- the Elder where it stands, turned as it stands, seen from there
-	local E, C = CFG.Bands.Hearth.Spots[1], CFG.Corner
+	local E, C = CFG.Bands.Hearth.Scenes[1][1], CFG.Corner
 	local from, to = WAY:at(E.at[1], E.at[2]), WAY:at(E.to[1], E.to[2])
 	local stands = CFrame.lookAt(from, Vector3.new(to.X, from.Y, to.Z))
 	local function seen(one) return stands:ToObjectSpace(CFrame.new(WAY:at(one.s, one.side) + Vector3.new(0, one.up, 0))) end
@@ -185,6 +192,127 @@ function PARTS.kobold_home()
 			end
 			print(string.format("%s %s: its hands are %.2f studs off their grip on average, at most %.2f", what, kind, sum / c, most))
 		end
+	end
+	-- the rest of what they do, each where it stands at home: hands on it as long as they have it, every move whole and in motion
+	local TASKS = require({ __mod = "KoboldTasks" })
+	local blows = 0
+	function I.Emit() blows += 1 end
+	for _, one in { { "roll", "Hearth", 2, 3, "Young", "Lump", "Ends" }, { "roll", "Hearth", 2, 4, "Young", "Lump", "Ends" }, { "sort", "Hearth", 2, 2, "Tail", "Stone", "Eye" }, { "sneak", "Carriers", 2, 2, "Scale", "Sack" }, { "doze", "Carriers", 2, 1, "Horn" },
+		{ "dig", "Scouts", 1, 1, "Claw" }, { "light", "Scouts", 1, 2, "Tail" }, { "write", "Hearth", 2, 1, "Elder" }, { "copy", "Hearth", 1, 3, "Young" } } do
+		local mode, kind = one[1], "Kobold" .. one[5] .. "Small"
+		local S = CFG.Bands[one[2]].Scenes[one[3]][one[4]]
+		assert(S.does == mode, mode)
+		local looks = POSES.of(kind)
+		local p, q = WAY:at(S.at[1], S.at[2]), WAY:at(S.to[1], S.to[2])
+		local root = { CFrame = CFrame.lookAt(p, Vector3.new(q.X, p.Y, q.Z)) }
+		local hold = TASKS.Holds[mode]
+		if hold then
+			local function spotOf(o) return CFrame.new(WAY:at(o.s, o.side) + Vector3.new(0, o.up or 0, 0)) end
+			local rest, high
+			if mode == "sneak" then -- it lies between the two, along the line from one to the other
+				local other = CFG.Bands.Carriers.Scenes[1][1].at
+				local o = WAY:at(other[1], other[2])
+				rest = CFrame.lookAt((p + o) / 2 + Vector3.new(0, 0.15, 0), Vector3.new(o.X, p.Y + 0.15, o.Z))
+			else rest, high = spotOf(C[one[6]]), spotOf(C[one[7]]) end
+			if mode == "roll" then rest, high = CFrame.lookAt(rest.Position, high.Position), CFrame.lookAt(high.Position, high.Position * 2 - rest.Position) end
+			thing.attrs.Rest, thing.attrs.Held = rest, high
+		end
+		local model = { GetAttribute = function(_, n) return if n == "Mode" then mode else 0 end }
+		local body = { own = { dist = 20 }, state = looks.new(3), model = model, hum = { Health = 9 }, root = root, lift = 0 }
+		local most, sum, c, span, jump, last, lo, hi = 0, 0, 0, 0, 0, nil, {}, {}
+		local clock = workspace.GetServerTimeNow
+		local now = 0
+		workspace.GetServerTimeNow = function() return now end
+		for i = 1, 1800 do
+			now = i / 60
+			local pose = looks.update(body, 1 / 60, now)
+			if i < 200 then continue end
+			for name, cf in pose do
+				assert(cf == cf and cf.Position.Magnitude < 20, mode .. " " .. name)
+				if last and last[name] and string.sub(name, 1, 3) ~= "Lid" then jump = math.max(jump, ({ last[name]:ToObjectSpace(cf):ToAxisAngle() })[2]) end
+			end
+			last = table.clone(pose)
+			local function joint(names)
+				local cf, before = CFrame.identity, Vector3.zero
+				for _, name in names do cf = cf * CFrame.new(looks.Parts[name].pivot - before) * (pose[name] or CFrame.identity) before = looks.Parts[name].pivot end
+				return cf, before
+			end
+			for side, way in { L = -1, R = 1 } do
+				local cf, b = joint({ "Hips", "Waist", "Chest", "Arm" .. side, "Fore" .. side })
+				local at = cf * (looks.Parts["Hand" .. side].pivot - b)
+				local l, h = lo[side] or at, hi[side] or at
+				lo[side], hi[side] = Vector3.new(math.min(l.X, at.X), math.min(l.Y, at.Y), math.min(l.Z, at.Z)), Vector3.new(math.max(h.X, at.X), math.max(h.Y, at.Y), math.max(h.Z, at.Z))
+				if hold then
+					local _, _, near, far = TASKS.held(mode, thing.attrs.Rest, thing.attrs.Held, now, 1)
+					local away = if thing.attrs.Rest:PointToObjectSpace(root.CFrame.Position).Z > 0 then 1 else -1
+					if (if away > 0 then near else far) > 0.99 then
+						local want = root.CFrame:PointToObjectSpace((thing.CFrame * CFrame.new(0, 0, hold.Grip * away)).Position) + Vector3.new(way * hold.Wide, 0, 0)
+						local off = (at - want).Magnitude
+						most, sum, c = math.max(most, off), sum + off, c + 1
+					end
+				end
+			end
+		end
+		workspace.GetServerTimeNow = clock
+		if mode == "dig" then print("blows on the rock in 30 s:", blows) assert(blows > 5 and blows < 14, "it digs") end
+		print(string.format("%s %s: hands go %.2f / %.2f studs; the fastest turn of a joint %.2f rad a picture%s", mode, kind, (hi.L - lo.L).Magnitude, (hi.R - lo.R).Magnitude, jump, if hold then string.format("; off their grip %.2f, at most %.2f, held %.0f%%", sum / math.max(c, 1), most, c / 32) else ""))
+	end
+	-- STILLS: for pictures, { scene, seconds } each: all eight where they stand, in the mine's own studs: "W picture number kind size bone place turn", and "O picture thing place turn"
+	local STILLS = {}
+	for _, still in STILLS do
+		local function write(what, cf)
+			local x, y, z = cf.XVector or cf:VectorToWorldSpace(Vector3.new(1, 0, 0)), cf.YVector or cf:VectorToWorldSpace(Vector3.new(0, 1, 0)), cf.ZVector or cf:VectorToWorldSpace(Vector3.new(0, 0, 1))
+			print(string.format("%s %.4f %.4f %.4f %.5f %.5f %.5f %.5f %.5f %.5f %.5f %.5f %.5f", what, cf.Position.X, cf.Position.Y, cf.Position.Z, x.X, y.X, z.X, x.Y, y.Y, z.Y, x.Z, y.Z, z.Z))
+		end
+		local function up(o) return CFrame.new(WAY:at(o.s, o.side) + Vector3.new(0, o.up or 0, 0)) end
+		local things, n = {}, 0
+		local one, two = up(C.Lump).Position, up(C.Ends).Position
+		for name, rh in { KoboldFind = { up(C.Find), up(C.Held) }, KoboldStone = { up(C.Stone), up(C.Eye) }, KoboldLump = { CFrame.lookAt(one, two), CFrame.lookAt(two, two * 2 - one) } } do things[name] = rh end
+		do
+			local a_, b_ = CFG.Bands.Carriers.Scenes[1][1].at, CFG.Bands.Carriers.Scenes[1][2].at
+			local a, b = WAY:at(a_[1], a_[2]), WAY:at(b_[1], b_[2])
+			things.KoboldSack = { CFrame.lookAt((a + b) / 2 + Vector3.new(0, 0.43, 0), Vector3.new(a.X, (a.Y + b.Y) / 2 + 0.43, a.Z)) }
+		end
+		for name, rh in things do
+			local o = { Parent = true, CFrame = rh[1] }
+			function o:GetAttribute(k) return if k == "Rest" then rh[1] elseif k == "Held" then rh[2] else nil end
+			function o:IsA(k) return k == "BasePart" end
+			things[name] = o
+		end
+		workspace.FindFirstChild = function(w, k, ...) if k == "KoboldCorner" then return { FindFirstChild = function(_, name) return things[name] end } end return find(w, k, ...) end
+		local now, clock = 0, workspace.GetServerTimeNow
+		workspace.GetServerTimeNow = function() return now end
+		local crew = {}
+		for band, whos in { Scouts = { "ClawSmall", "TailSmall" }, Carriers = { "HornSmall", "ScaleSmall" }, Hearth = { "ElderSmall", "TailSmall", "YoungSmall", "YoungTiny" } } do
+			for rank, who in whos do
+				local S = CFG.Bands[band].Scenes[still[1]][rank]
+				local p, q = WAY:at(S.at[1], S.at[2]), WAY:at(S.to[1], S.to[2])
+				n += 1
+				table.insert(crew, { who = who, n = n, looks = POSES.of("Kobold" .. who), size = DATA.Kinds["Kobold" .. who].size, body = { own = { dist = 20 }, hum = { Health = 9 }, lift = 0, root = { CFrame = CFrame.lookAt(p, Vector3.new(q.X, p.Y, q.Z)) },
+					state = POSES.of("Kobold" .. who).new(n * 7 + rank), model = { GetAttribute = function(_, k) return if k == "Mode" then S.does or "roam" else 0 end } } })
+			end
+		end
+		for i = 1, math.floor(still[2] * 60) do
+			now = i / 60
+			for _, k in crew do k.pose = k.looks.update(k.body, 1 / 60, now) end
+		end
+		local label = still[1] .. "_" .. still[2]
+		for _, k in crew do
+			local bones, out = RIG[(string.gsub(string.gsub(k.who, "Small", ""), "Tiny", ""))], {}
+			local function of(name)
+				if not out[name] then
+					local part, own = bones[name], k.body.state.pose[name] or CFrame.identity
+					out[name] = if part.parent then of(part.parent) * (own + (part.pivot - bones[part.parent].pivot)) else own + part.pivot
+				end
+				return out[name]
+			end
+			for name in bones do
+				local cf = of(name)
+				write(string.format("W %s %d %s %.3f %s", label, k.n, k.who, k.size, name), k.body.root.CFrame * (cf.Rotation + cf.Position * k.size))
+			end
+		end
+		for name, o in things do write("O " .. label .. " " .. name, o.CFrame) end
+		workspace.GetServerTimeNow = clock
 	end
 	workspace.FindFirstChild = find
 	-- who keeps company with whom

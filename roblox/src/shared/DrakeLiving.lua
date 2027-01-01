@@ -5,12 +5,13 @@
 --
 -- To look at somebody is born in the head and runs down the neck: the head first, the shoulders half a second later with two small steps, the hips last.
 -- What he is about to do is born in hips and shoulders: every mood is a stand of the whole body (Stand), the neck and the wings come after it.
+-- He has weight when he goes, too: his body hangs back as he sets off and carries on as he stops, every paw stays where it landed until it is lifted, and what hangs on him feels it land.
 -- His feet hold the ground: whatever hips and chest do, the legs give way in hip, knee and ankle. Radians, studs, seconds; the axes of the creature, forward -Z.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RIG = require(ReplicatedStorage:WaitForChild("DrakeRig")) :: any
 local PARTS = RIG.Parts
 
-export type Sense = { yaw: number?, pitch: number?, lead: string?, speed: number, turn: number, walk: number, effort: number } -- yaw, pitch: to whom he hunts, seen from his neck; effort: 1 after a blow
+export type Sense = { yaw: number?, pitch: number?, lead: string?, speed: number, turn: number, walk: number, effort: number, moved: CFrame? } -- moved: how far the spot under him has gone since the last picture; yaw, pitch: to whom he hunts, seen from his neck; effort: 1 after a blow
 
 local CFG = {
 	Tick = 1 / 60, Most = 5, -- seconds the longest step of the muscles; the most of them for one picture
@@ -24,6 +25,9 @@ local CFG = {
 	Follow = { Chest = 0.2, Hips = 0.07, From = 0.5 }, -- the share of his look that shoulders and hips take, and from how many radians on
 	Paw = { High = 4.6, Ahead = 3.4, Feel = 0.6, Seconds = { 1.7, 2.6 }, After = { 6, 15 }, Keep = { 3, 7 }, Speed = 0.6 }, -- now and then a paw feels ahead: up, held, set down, and then only he leans on it; seconds until he takes it back
 	Step = { Off = 1.1, High = 1.7, Seconds = 0.42 }, -- a paw that stands this far from where his body wants it takes a small step
+	Ground = { Low = 1.35, High = 3.5, Most = 7, Swing = 7, Turn = 0.45 }, -- studs the ball of a paw is up at most while it bears him, and above that until it hangs free; studs and radians it stays behind the walk at most; how fast a lifted paw finds back into the walk
+	Going = { Share = 0.85, Pull = 2.7, Damp = 0.62, Most = 2.6, Pitch = 0.045, Neck = 0.05, Lean = 3.4, Side = 0.85 }, -- the share of a change of speed his body does not follow at once, how it comes after, studs at most; radians for a stud of it in back and neck; how briskly his weight goes over from paw to paw as he walks
+	Lands = { Wing = 0.34, Tail = 0.1, Neck = 0.16, Most = 1 }, -- what wings, tails and neck feel of a front paw that lands, radians a second; hind ones half of it
 	Chin = { Low = 10, Soft = 4, Reach = 27, Most = 0.4 }, -- studs the joint of his head stays above the ground
 	Press = 0.16, Splay = 0.1, Put = CFrame.new(-11.9, 8.1, -8.6), Floor = { 0, 0, -0.1, -0.5 }, -- studs a paw sinks in and radians its toes spread under his weight; what it takes to set each paw of the stand down on the ground
 	Bend = 0.17, Bank = 0.03, -- how far his back bends into a turn for every radian a second, and leans
@@ -82,6 +86,15 @@ for _, side in { "L", "R" } do
 end
 local LEGS = { { "FL1", "FL2", "FL3" }, { "FR1", "FR2", "FR3" }, { "HL1", "HL2", "HL3" }, { "HR1", "HR2", "HR3" } }
 
+local BALLS = { "FL4", "FR4", "HL4", "HR4" } -- what of a paw the ground bears
+
+-- the way each knee folds, in the limb above it
+local BENDS: { [string]: Vector3 } = {}
+for _, leg in LEGS do
+	local one, two, three = PARTS[leg[1]].pivot, PARTS[leg[2]].pivot, PARTS[leg[3]].pivot
+	BENDS[leg[1]] = (two - one):Cross(three - two).Unit
+end
+
 local DrakeLiving = {}
 
 local function hash(n: number): number
@@ -120,6 +133,7 @@ function DrakeLiving.new(seed: number): any
 		ahead = { Vector3.zero, Vector3.zero, Vector3.zero, Vector3.zero }, backAt = math.huge, lifted = { 0, 0, 0, 0 },
 		bend = 0, bendRate = 0, breath = hash(seed), deep = 1, swell = 0, later = 0, effort = 0,
 		blinkAt = 1 + 3 * hash(seed + 2), blink = 0, tail = 0, tailRate = 0, tailUp = 0, tailUpRate = 0, turn = 0,
+		moved = nil :: CFrame?, fresh = 0, balls = {} :: { Vector3 }, down = { true, true, true, true }, twist = { 0, 0, 0, 0 }, air = { 0, 0, 0, 0 }, speed = 0, surge = 0, surgeRate = 0, dip = 0, dipRate = 0,
 		wing = { 0, 0 }, wingRate = { 0, 0 }, wingNext = 3 + 6 * hash(seed + 4), fold = 0, folded = 0, foldRate = 0, held = 0, walk = 0,
 	}
 	for name in PLAIN :: any do life.bodyRate[name] = 0 end
@@ -264,9 +278,26 @@ local function weight(life: any, sense: Sense, h: number)
 			end
 		end
 	elseif not still then
-		for i, foot in life.feet do life.feet[i], life.ahead[i] = foot * math.exp(-5 * h), Vector3.zero end -- the walk sets them down anew
+		for i, foot in life.feet do
+			if not sense.moved then life.feet[i] = foot * math.exp(-5 * h) end -- else each stays where it landed (bear)
+			life.ahead[i] = Vector3.zero
+		end
+		local up = life.lifted -- his weight goes over to the paws that stand
+		life.swayTo[1] = math.clamp(up[1] - up[2] + 0.6 * (up[3] - up[4]), -1, 1) * CFG.Going.Side
+		life.swayUntil = life.t + 0.4
 	end
-	for k = 1, 3 do life.sway[k], life.swayRate[k] = spring(life.sway[k], life.swayRate[k], life.swayTo[k], S.Pull * (0.8 + 0.2 * life.body.restless), 0.9, h) end
+	if still then for i, foot in life.feet do if i ~= life.paw and foot.Y > 0 then life.feet[i] = Vector3.new(foot.X, foot.Y * math.exp(-9 * h), foot.Z) end end end
+	for k = 1, 3 do life.sway[k], life.swayRate[k] = spring(life.sway[k], life.swayRate[k], life.swayTo[k], if still then S.Pull * (0.8 + 0.2 * life.body.restless) else CFG.Going.Lean, 0.9, h) end
+end
+
+-- He is heavy: a change of speed takes hold of his feet first, his body comes after.
+local function going(life: any, sense: Sense, h: number)
+	local G = CFG.Going
+	life.surgeRate += math.clamp(sense.speed - life.speed, -12, 12) * G.Share -- behind him is +z
+	life.speed = sense.speed
+	life.surge, life.surgeRate = spring(life.surge, life.surgeRate, 0, G.Pull, G.Damp, h)
+	life.surge = math.clamp(life.surge, -G.Most, G.Most)
+	life.dip, life.dipRate = spring(life.dip, life.dipRate, 0, 7, 0.45, h)
 end
 
 local function rest(life: any, sense: Sense, h: number)
@@ -312,6 +343,7 @@ end
 
 function DrakeLiving.step(life: any, dt: number, sense: Sense)
 	life.walk = sense.walk
+	life.moved, life.fresh = sense.moved, dt
 	local all = math.min(dt, CFG.Tick * CFG.Most)
 	local n = math.max(1, math.ceil(all / CFG.Tick - 0.1))
 	for _ = 1, n do -- whole steps of one picture, never a picture with none of them or two
@@ -321,6 +353,7 @@ function DrakeLiving.step(life: any, dt: number, sense: Sense)
 		torso(life, sense, h)
 		weight(life, sense, h)
 		rest(life, sense, h)
+		going(life, sense, h)
 	end
 end
 
@@ -354,9 +387,11 @@ local function plant(pose: { [string]: CFrame }, leg: { string }, held: CFrame, 
 	local far = math.clamp((to - hip).Magnitude, math.abs(upper - lower) + 0.05, upper + lower - 0.02)
 	-- the knee opens or closes in the plane it has
 	local axis = (knee - hip):Cross(c - knee)
-	if axis.Magnitude < 1e-3 then return end
-	axis = axis.Unit
 	local now = math.acos(math.clamp((knee - hip).Unit:Dot((c - knee).Unit), -1, 1))
+	local own = a:VectorToWorldSpace(BENDS[leg[1]])
+	if axis:Dot(own) < 0 then axis, now = -axis, -now end -- a straight leg never folds over to the wrong side
+	-- nearly straight, its plane is that of the limb itself
+	axis = (axis / (upper * lower) + own * 0.08).Unit
 	local want = math.acos(math.clamp((far * far - upper * upper - lower * lower) / (2 * upper * lower), -1, 1))
 	local bent = CFrame.fromAxisAngle(axis, want - now)
 	local newB = CFrame.new(knee) * bent * b.Rotation
@@ -372,6 +407,36 @@ local function plant(pose: { [string]: CFrame }, leg: { string }, held: CFrame, 
 	pose[leg[3]] = B:Inverse() * held.Rotation + pose[leg[3]].Position
 end
 
+-- A paw that bears him stays where it landed, however the walk goes on or stops; a lifted one finds back into the walk. ball: where the pose has it.
+local function bear(life: any, i: number, ball: Vector3)
+	local G, dt, moved = CFG.Ground, life.fresh, life.moved :: CFrame
+	local low = ball.Y < G.Low
+	life.air[i] = math.clamp((ball.Y - G.Low) / G.High, 0, 1)
+	life.lifted[i] = math.max(life.lifted[i], life.air[i])
+	local was = life.balls[i]
+	if i == life.paw or not was then
+		life.twist[i] *= math.exp(-G.Swing * dt)
+	elseif low then
+		local _, about = moved:ToEulerAnglesYXZ()
+		life.twist[i] = math.clamp(life.twist[i] - about, -G.Turn, G.Turn)
+		local off = moved:PointToObjectSpace(was) - ball
+		off = Vector3.new(off.X, 0, off.Z)
+		if off.Magnitude > G.Most then off = off.Unit * G.Most end
+		life.feet[i] = off + Vector3.new(0, life.feet[i].Y * math.exp(-G.Swing * dt), 0)
+		if not life.down[i] then -- it lands, and he feels it
+			local L, much = CFG.Lands, if i <= 2 then 1 else 0.5
+			for k = 1, 2 do life.wingRate[k] -= L.Wing * much * (if k % 2 == i % 2 then 1 else 0.6) end
+			life.tailUpRate -= L.Tail * (1.5 - much)
+			life.dipRate -= L.Neck * much
+		end
+	else
+		life.feet[i] *= math.exp(-G.Swing * dt)
+		life.twist[i] *= math.exp(-G.Swing * dt)
+	end
+	life.down[i] = low
+	life.balls[i] = ball + life.feet[i]
+end
+
 local before: { [string]: CFrame }, after: { [string]: CFrame } = {}, {}
 local held: { CFrame } = {}
 
@@ -384,6 +449,11 @@ function DrakeLiving.draw(life: any, pose: { [string]: CFrame }, w: number)
 		local parent = PARTS[leg[1]].parent
 		local cf = before[parent]
 		for _, name in leg do cf *= (pose[name] or CFrame.identity) + (PARTS[name].pivot - PARTS[PARTS[name].parent].pivot) end
+		if life.moved and life.fresh > 0 then bear(life, i, cf * (PARTS[BALLS[i]].pivot - PARTS[leg[3]].pivot)) end
+		if life.twist[i] ~= 0 then -- turned about its ball
+			local ball = cf * (PARTS[BALLS[i]].pivot - PARTS[leg[3]].pivot)
+			cf = CFrame.new(ball) * CFrame.Angles(0, life.twist[i] * w, 0) * CFrame.new(-ball) * cf
+		end
 		local load = (1 - life.lifted[i]) * (1 + (if i % 2 == 1 then -1 else 1) * life.sway[1] * 0.5) -- what he puts on it
 		if i == 1 then -- the stand of the clip has this paw on tiptoe: he puts it down whole
 			local down = w * (1 - life.walk)
@@ -396,15 +466,17 @@ function DrakeLiving.draw(life: any, pose: { [string]: CFrame }, w: number)
 			add(pose, toe, CFrame.Angles(-0.45 * life.lifted[i] * w, way * CFG.Splay * (load - 0.5) * w, 0))
 		end
 	end
+	life.fresh = 0
 	-- his body over them
 	local calm = w * (1 - 0.7 * life.walk)
 	local side, ahead, down, bend = life.sway[1], life.sway[2], life.sway[3], life.bend * CFG.Bend
 	local B = life.body
-	local lift = Vector3.new(side * S.Side + B.x, -(down * S.Down) + B.y + 0.09 * breath, B.z - ahead * S.Ahead)
-	local pitch, roll = B.pitch * calm, B.roll * calm
-	add(pose, "Hips", CFrame.Angles(0.006 * ahead * calm + pitch * 0.5, life.hips * w, (-side * S.Roll - life.bend * CFG.Bank) * calm - roll), lift * calm)
-	add(pose, "Waist", CFrame.Angles(pitch * 0.3, bend * 0.3 * w + (life.chest - life.hips) * 0.4 * w, side * S.Roll * 0.5 * calm + roll * 0.6))
-	add(pose, "Rib", CFrame.Angles(0.012 * life.later * calm + pitch * 0.2, bend * 0.35 * w + (life.chest - life.hips) * 0.35 * w, side * S.Roll * 0.5 * calm + roll * 0.6))
+	local lift = Vector3.new(B.x, -(down * S.Down) + B.y + 0.09 * breath, B.z - ahead * S.Ahead)
+	local G, lean = CFG.Going, side * w * (1 - 0.25 * life.walk)
+	local pitch, roll = B.pitch * calm + life.surge * G.Pitch * w, B.roll * calm
+	add(pose, "Hips", CFrame.Angles(0.006 * ahead * calm + pitch * 0.5, life.hips * w, -lean * S.Roll - life.bend * CFG.Bank * w - roll), lift * calm + Vector3.new(lean * S.Side, -0.3 * math.abs(life.surge) * w, life.surge * w))
+	add(pose, "Waist", CFrame.Angles(pitch * 0.3, bend * 0.3 * w + (life.chest - life.hips) * 0.4 * w, lean * S.Roll * 0.5 + roll * 0.6))
+	add(pose, "Rib", CFrame.Angles(0.012 * life.later * calm + pitch * 0.2, bend * 0.35 * w + (life.chest - life.hips) * 0.35 * w, lean * S.Roll * 0.5 + roll * 0.6))
 	add(pose, "Chest", CFrame.Angles((0.022 * breath + B.chest) * calm, bend * 0.35 * w + (life.chest - life.hips) * 0.25 * w, 0))
 	for name, share in RIG.Breathes do
 		if pose[name] then pose[name] += share * ((if name == "Belly" then life.later else breath) * CFG.Breath.Ribs * w) end
@@ -413,6 +485,10 @@ function DrakeLiving.draw(life: any, pose: { [string]: CFrame }, w: number)
 	add(pose, "FL0", CFrame.identity, Vector3.new(0, B.blade * (0.62 - 0.38 * side) * calm, 0))
 	add(pose, "FR0", CFrame.identity, Vector3.new(0, B.blade * (0.62 + 0.38 * side) * calm, 0))
 	for _, name in ROOT do after[name] = frameOf(pose, after, name) end
+	for i, leg in LEGS do -- a paw in the air goes with his body, not with the ground
+		local up, over = life.air[i] * w, PARTS[leg[1]].parent
+		if up > 0.01 then held[i] = held[i]:Lerp(after[over] * before[over]:Inverse() * held[i], up) end
+	end
 	for i = 1, 2 do -- a front leg at full stretch draws its shoulder blade down with it
 		local one, two, three = PARTS[LEGS[i][1]], PARTS[LEGS[i][2]], PARTS[LEGS[i][3]]
 		local blade = after[one.parent]
@@ -430,6 +506,7 @@ function DrakeLiving.draw(life: any, pose: { [string]: CFrame }, w: number)
 		local at = life.at[i]
 		if name == "Neck1" then add(pose, name, CFrame.Angles(-(pitch + B.chest * calm) * 0.8, 0, -roll * 0.2)) end -- his neck does not go with his back
 		if name == "Neck2" or name == "Neck3" then add(pose, name, CFrame.Angles(0, -life.chest * 0.5 * w, 0)) end
+		if i >= 4 then add(pose, name, CFrame.Angles((life.surge * G.Neck + life.dip) * (i - 3) / 4 * w, 0, 0)) end -- it swings on as he stops, and gives as a paw lands
 		add(pose, name, CFrame.Angles(0, at[1] * w, 0) * CFrame.Angles((at[2] + (if i == 6 then -0.02 * life.later else 0)) * w, 0, at[3] * w))
 	end
 	-- never with the chin in the ground: the root of the neck carries him higher

@@ -2,7 +2,7 @@
 Installer: python3 roblox/loot/build_install.py --set kobolds. Run it after install_creature_life.lua; before or after install_drake.lua makes no difference."""
 NAME = 'Kobolds'
 OUT = 'install_kobolds.lua'
-SHARED = ['CreatureClips', 'KoboldData', 'KoboldRig', 'KoboldClips'] + ['KoboldText' + n for n in ('Claw', 'Horn', 'Scale', 'Tail', 'Elder', 'Young')] + ['KoboldPoses']
+SHARED = ['CreatureClips', 'KoboldData', 'KoboldRig', 'KoboldClips'] + ['KoboldText' + n for n in ('Claw', 'Horn', 'Scale', 'Tail', 'Elder', 'Young')] + ['KoboldLiving', 'KoboldTasks', 'KoboldPoses']
 NEW = [('ReplicatedStorage.' + n, 'ModuleScript', 'roblox/src/shared/%s.lua' % n) for n in SHARED] + [('ServerScriptService.KoboldReach', 'ModuleScript', 'roblox/src/server/KoboldReach.lua')]
 DATA = [
 (r'''

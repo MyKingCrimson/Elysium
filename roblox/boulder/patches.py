@@ -2,7 +2,7 @@
 Installer: python3 roblox/loot/build_install.py --set boulder. Run it after install_creature_life.lua; before or after install_drake.lua and install_kobolds.lua makes no difference."""
 NAME = 'Boulder'
 OUT = 'install_boulder.lua'
-SHARED = ['CreatureClips', 'BoulderData', 'BoulderSites', 'BoulderRig', 'BoulderClips'] + ['BoulderText' + n for n in ('Meadow', 'Shore', 'Moor', 'Forest', 'Basalt', 'Young')] + ['BoulderWay', 'BoulderFeet', 'BoulderDust', 'BoulderPoses']
+SHARED = ['CreatureClips', 'BoulderData', 'BoulderSites', 'BoulderRig', 'BoulderClips'] + ['BoulderText' + n for n in ('Meadow', 'Shore', 'Moor', 'Forest', 'Basalt', 'Young')] + ['BoulderWay', 'BoulderFeet', 'BoulderLiving', 'BoulderDust', 'BoulderPoses']
 NEW = [('ReplicatedStorage.' + n, 'ModuleScript', 'roblox/src/shared/%s.lua' % n) for n in SHARED] + [
 	('ServerScriptService.BoulderReach', 'ModuleScript', 'roblox/src/server/BoulderReach.lua'),
 	('ServerScriptService.BoulderHits', 'ModuleScript', 'roblox/src/server/BoulderHits.lua'),

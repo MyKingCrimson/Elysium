@@ -3,6 +3,9 @@
 Six kinds on the creature base (`../creatures`), mind `Boulder`. They sleep as rocks at six places, wake, walk into the sea and leave a pit. Models, film, pictures: project files, `creatures/rock-crabs/`. 1 unit of the film is 2 studs.
 
 - `run.py LUAU MAP [life:<Site> | look | menu | cost | shots:<Site>:-1:30]` runs them offline on the real ground with the installer's patches in place. `life`: from waking to gone, how far feet slide or hang. `shots`: where every bone is, for pictures. `check.py`: the game's poses against the film's.
+- `run.py LUAU MAP alive:<Site>` tests BoulderLiving: nothing stands still, neither feet nor a claw that is down slide.
+- `claws.py` finds the lowest point of each claw for `BoulderData.Look.Claws` (from `shots` of the standing crabs).
+- `shots` and `../creatures/still.py` draw it.
 - `husk.py MODELS OUT turf.json` first: cuts the film's crust into uneven stones, says where they fall, adds the torn ring of earth. mkclips.py and body.py read OUT.
 - `reach.py OUT` after every change of a movement: writes `src/server/BoulderReach.lua`, the unseen hitboxes of claws, stones and feet. `run.py ... hits:<Site>` checks them: they lie on what is drawn, whoever stands in one is hurt once, whoever stands beside it or dodges is not.
 - `mkclips.py` writes BoulderRig, BoulderClips, BoulderText<Crab>. `sites.py` writes BoulderSites (roads that keep off houses, water, steep sides).
