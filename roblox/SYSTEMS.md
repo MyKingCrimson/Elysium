@@ -296,6 +296,7 @@ Mend is ONE spell (Dec 17): `SpellData.Spells.Mend`, key `SpellData.Input.Mend` 
 ## The fallen, weaknesses of creatures, the belt lamp
 - `RescueService`: `putDown(fighter)`, `carriedBy(fighter)` -> who carries them or nil. Stances `carry` and `carried` (attribute `Stance`). Prompts on the fallen carry the tag `Fallen`; BodyClient shows them to the group only. Numbers: `BodyConfig.Rescue`.
 - `BeastLore` (shared): `Of[creature] = { weak, resists, stone }`, `of(id)` (small and tiny kobolds share a row), `mul(creature, class, school)`, `line(list)`. A new creature gets its row HERE. `BeastService` applies it to every blow of a player and tells CardClient `Beast`.
+- `CookService` + `CookConfig`: `request(player, { op })` over SkillRemote "cook" (look, start, turn, take, eat, share), `use(player, id)` from GameServer.useItem for items with `meal = true`; `CookConfig.Dishes`, `.install(Items, trade)`. What was eaten is saved as `build.meals` and added to the card bonuses in ProgressionService. CardRemote `Cooked`, `Ate`. Client: `_G.CookUI.open()`, `.near()`.
 - `FootworkCards`: the outermost of the fight hooks; ten cards, no API. `BodyConfig.On` (`fallen`, `weakness`, `lamp`: 1 or 0) takes a whole piece out; clients ask `BodyConfig.value("LampOn")`.
 - `LampService`: `light(fighter, on)`; asked with the stance request (`lampOn`, `lampOff`). Character attribute `Lamp`, model `BeltLamp` with the PointLight `BeltLight`. `StanceService.noticed(fighter)` works out `Notice` and `NoticeWild` from stance and lamp. Numbers: `BodyConfig.Lamp`.
 

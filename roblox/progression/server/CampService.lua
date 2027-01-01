@@ -71,7 +71,7 @@ local function watch(c: Camp)
 	A.later(N.Look, function()
 		if c.out then return end
 		A.FX.each(function(f: Fighter) if f.player and (f.root.Position - c.at).Magnitude <= N.Keep then c.usedAt = A.now() end end)
-		if A.now() - c.usedAt >= N.Alone then out(c) else watch(c) end
+		if A.now() - c.usedAt >= N.Alone and not progress().jobPerk(c.owner, "Home Fire") then out(c) else watch(c) end
 	end)
 end
 -- level, solid ground that nobody has a use for; anything that floats or moves is no ground

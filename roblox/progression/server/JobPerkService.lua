@@ -26,8 +26,10 @@ local GAME = { hide = true, meat = true } -- the icons of what an animal gives t
 function J.weights(player: Player?): (string, any) -> number
 	local ore = player and has(player, "Good Basket") and N.OreWeight or 1
 	local meat = player and has(player, "Light Bundle") and N.GameWeight or 1
+	local meal = player and PROG.awake(player, "WellSalted") and N.MealWeight or 1
 	return function(id: string, def: any): number
 		if ore ~= 1 and string.sub(id, 1, 4) == "Ore_" then return ore end
+		if meal ~= 1 and def and def.meal then return meal end
 		if meat ~= 1 and def and GAME[def.icon] then return meat end
 		return 1
 	end

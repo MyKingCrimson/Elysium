@@ -135,6 +135,7 @@ function M:GetDescendants() local out = {} local function go(x) for _, k in ipai
 function M:FindFirstChild(n) for _, c in ipairs(self.kids) do if c.p.Name == n then return c end end return nil end
 function M:WaitForChild(n) return self:FindFirstChild(n) or error("nothing called " .. n .. " in " .. self.p.Name, 2) end
 function M:FindFirstChildOfClass(n) for _, c in ipairs(self.kids) do if c.ClassName == n then return c end end return nil end
+function M:ClearAllChildren() for _, k in ipairs(self:GetChildren()) do k:Destroy() end end
 function M:IsA(n) local c = self.ClassName return c == n or (n == "BasePart" and c == "Part") or (n == "GuiObject" and PROPS[c] ~= nil and PROPS[c]:sub(1, 20) == GUI:sub(1, 20)) end
 function M:IsDescendantOf() return true end
 function M:GetAttribute(n) return self.attr[n] end

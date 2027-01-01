@@ -83,7 +83,7 @@ B.Footwork = {
 }
 
 -- Whole pieces that can be taken out (1: in the game, 0: not). F2, tab Fighter, "Pieces to switch off"
-B.On = { fallen = 1, weakness = 1, lamp = 1 }
+B.On = { fallen = 1, weakness = 1, lamp = 1, cook = 1 }
 
 -- The small lamp everybody carries at the belt: seen by others, and it keeps the dark out of fear
 B.Lamp = {
@@ -115,6 +115,7 @@ B.Tune = {
 	{ switch = true, id = "FallenOn", name = "Raising and carrying", note = "YOUR GROUP'S FALLEN", path = { "On", "fallen" }, least = 0, most = 1, step = 1 },
 	{ switch = true, id = "WeaknessOn", name = "Creature weaknesses", note = "15% MORE OR LESS DAMAGE", path = { "On", "weakness" }, least = 0, most = 1, step = 1 },
 	{ switch = true, id = "LampOn", name = "Lamp at the belt", note = "THE KEY L, AT NIGHT AND IN MINES", path = { "On", "lamp" }, least = 0, most = 1, step = 1 },
+	{ switch = true, id = "CookOn", name = "Cooking", note = "THE POT AT THE CAMPFIRE, AND EATING", path = { "On", "cook" }, least = 0, most = 1, step = 1 },
 	{ id = "Run", name = "Running", note = "STAMINA A SECOND, OUTSIDE A FIGHT", path = { "Stamina", "Run" }, least = 0, most = 20, step = 0.5 },
 	{ id = "RunInFight", name = "Running in a fight", note = "STAMINA A SECOND", path = { "Stamina", "RunInFight" }, least = 0, most = 20, step = 0.5 },
 	{ id = "Spare", name = "Kept from running", note = "STAMINA THAT RUNNING NEVER TAKES", path = { "Stamina", "Spare" }, least = 0, most = 60, step = 5 },

@@ -93,6 +93,9 @@ function M.build(parts: any)
 	row(list, "Camp", nil, "A FIRE IN FRONT OF YOU, WITHOUT COAL", {
 		{ text = "Light", width = 70, onClick = function() ask("camp", {}) end },
 	}, nextO())
+	row(list, "Cooking", nil, "MEAT, BONES AND FLOWERS FOR THE POT", {
+		{ text = "Give", width = 70, onClick = function() ask("cook", {}) end },
+	}, nextO())
 	row(list, "Echoes", nil, "LOST LIVES THAT SPEED UP THIS ONE", echoes, nextO())
 
 	-- stamina, falls, crouching and fear, tried out while playing

@@ -13,6 +13,7 @@ local R = require(Progression:WaitForChild("ProgressionRules")) :: any
 local B = require(Progression:WaitForChild("ProgressionBuild")) :: any
 local D = require(ReplicatedStorage:WaitForChild("Skills"):WaitForChild("SkillData")) :: any
 local C = R.C
+local COOK = require(Progression:WaitForChild("CookConfig")) :: any
 
 type Player_ = Player
 type Dict = { [string]: any }
@@ -86,6 +87,7 @@ local function worked(b: any, account: any): Dict
 	local hit = cache[b]
 	if not hit then
 		local bonus = bonuses(b, account)
+		for kind, v in pairs(COOK.bonus(b.meals, os.time())) do bonus[kind] = (bonus[kind] or 0) + v end -- what you ate
 		hit = { bonus = bonus, effects = R.effects(b.stats, bonus), awake = R.awake(B.who(b, jobLevels(account))) }
 		cache[b] = hit
 	end
@@ -355,7 +357,7 @@ function actions.respec(player, b, _, id)
 	return true
 end
 
-function P.handles(action: any): boolean return action == "progress" or action == "group" or action == "gear" or action == "stance" or (type(action) == "string" and actions[action] ~= nil) end
+function P.handles(action: any): boolean return action == "progress" or action == "group" or action == "gear" or action == "stance" or action == "cook" or (type(action) == "string" and actions[action] ~= nil) end
 
 -- returns ok, message, state
 local function groups(): any return require(ServerScriptService:WaitForChild("GroupService")) end -- asked for late: it needs the combat modules
@@ -365,6 +367,7 @@ function P.request(player: Player, action: string, a: any): (boolean, string?, D
 	if action == "group" then return groups().request(player, a) end
 	if action == "gear" then return gear().request(player, a) end
 	if action == "stance" then return stances().request(player, a) end
+	if action == "cook" then return (require(ServerScriptService:WaitForChild("CookService")) :: any).request(player, a) end
 	local b, account = P.data(player)
 	if not b then return false, nil, nil end
 	if action == "progress" then return true, nil, P.state(player) end
@@ -394,6 +397,7 @@ function P.admin(player: Player, op: string, a: any): (boolean, string)
 	if op == "fallen" then return (require(ServerScriptService:WaitForChild("RescueService")) :: any).admin(player) end
 	if op == "beast" then return (require(ServerScriptService:WaitForChild("BeastService")) :: any).admin(player) end
 	if op == "camp" then return (require(ServerScriptService:WaitForChild("CampService")) :: any).admin(player) end
+	if op == "cook" then return (require(ServerScriptService:WaitForChild("CookService")) :: any).admin(player) end
 	if op == "body" then return stances().admin(player, a.how) end
 	local n = tonumber(a.level)
 	local whole = n and n == n and math.floor(n) or nil

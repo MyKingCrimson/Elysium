@@ -9,6 +9,7 @@ local words, made, bag, kept, mates, prompts, day = {}, {}, {}, {}, {}, {}, 100
 FX.say = function(f, w) words[f] = w end
 local K = require({ __mod = "CampModels" })
 for name, fn in pairs(table.clone(K)) do K[name] = function(...) local m = fn(...) if m then table.insert(made, m) end return m end end
+local homeFire = false require({ __mod = "ProgressionService" }).jobPerk = function(_, n) return n == "Home Fire" and homeFire end
 require({ __mod = "ProgressionService" }).keep = function(p, k, v) kept[p] = kept[p] or {} if v ~= nil then kept[p][k] = v end return kept[p][k] end
 local mended require({ __mod = "GearService" }).campMend = function(_, to) mended = to return true end
 local function hookOf(name) local fns = { CountItem = function(_, p, id) return bag[id] or 0 end, TakeItem = function(_, p, id, n) local have = math.min(bag[id] or 0, n) bag[id] = (bag[id] or 0) - have return have end, GiveItem = function(_, p, id, n) bag[id] = (bag[id] or 0) + n return 0 end } return fns[name] and { Invoke = fns[name] } or nil end
@@ -50,6 +51,7 @@ local f = fresh() check("not while standing", not ask(f, "camp") and #made == 0)
 f.hum.Health = 50 go(10.1) check("it heals half as fast again", math.abs(f.hum.Health - 65) < 1.6, f.hum.Health)
 go(16) ask(f, "stand") f.root.CFrame = frame(vec(80, 3, 0)) check("one each: the old one goes out", camp(f) and #made == 2 and made[1].gone and not made[2].gone)
 f.root.CFrame = frame(vec(300, 3, 0)) go(N.Alone - 10) check("it burns on alone for a while", not made[2].gone) go(20) check("then it goes out", made[2].gone == true)
+do homeFire = true local g = fresh() camp(g) g.root.CFrame = frame(vec(300, 3, 0)) go(N.Alone * 2) check("Home Fire: it waits for you", not made[#made].gone) homeFire = false go(N.Alone + 10) check("and goes out like any other without the perk", made[#made].gone == true) end
 f = fresh() bag.Coal = 0 local ok, why = camp(f) check("no coal, no fire", not ok and why:find("coal") and #made == 0)
 f = fresh() floor.normal = 0.5 check("not on a slope", not camp(f) and bag.Coal == 5) f = fresh() floor.part = { Anchored = false } check("not on a ship", not camp(f)) f = fresh() floor.material = Enum.Material.Water check("not on water", not camp(f))
 f = fresh() prompts = { { FindFirstChildWhichIsA = function() return {} end } } check("not beside an anvil", not camp(f) and bag.Coal == 5)

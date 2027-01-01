@@ -118,6 +118,7 @@ person(a, 4) person(b, 3) AWAKE = true check("not onto a ring that would break",
 
 tried.SafetyLine = true -- sailing.test.luau
 for _, id in ipairs({ "CampHammer", "BorrowedEdge", "TrophyOnTheWall", "Hothouse", "Banner", "TheTableIsSet" }) do tried[id] = true end -- camp.test.luau
+tried.PepperInTheEyes = true -- cook.test.luau
 tried.Patchwork = true -- gearcards.test.luau
 tried.BattleCry, tried.PointThemOut, tried.UpYouGo = true, true, true -- groups.test.luau
 for id in pairs(C.Perks.Keyed) do check(id .. " works, and its key does something", C.Perks.Working[id] and CD.Keyed[id] ~= nil and tried[id]) end

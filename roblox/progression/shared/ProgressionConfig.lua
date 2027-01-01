@@ -110,6 +110,7 @@ C.Perks = {
 	-- cards you use yourself, with the card key (CardKeyClient, CardDeeds). wait: seconds until the next time
 	Key = "Tab", Pad = "ButtonY", PadNext = "DPadRight", -- by place on the keyboard; on a pad together with the left trigger
 	Keyed = {
+		PepperInTheEyes = { wait = 30 },
 		ComeBackHere = { wait = 0 }, PocketFullOfKnives = { wait = 0.5 }, ShieldThrow = { wait = 12 }, LivingShield = { wait = 25 }, HookAndBlade = { wait = 20 }, RopeAndRider = { wait = 20 },
 		LeaveItHanging = { wait = 0 }, BorrowedSpell = { wait = 40 }, TwoHandsOneSeal = { wait = 0 }, SayItAloud = { wait = 120 }, CleanSlate = { wait = 30 }, OldFriend = { wait = 0 },
 		SmokeFlower = { wait = 40 }, FireWater = { wait = 30 }, GoodSnare = { wait = 0 }, TheLongHunt = { wait = 180 }, TheCloakStays = { wait = 45 }, TheKindestTheft = { wait = 0 },
@@ -132,6 +133,8 @@ C.Perks = {
 		BroadBack = true, WhereTheyFell = true, ReadTheBeast = true, Lecture = true, MinersArm = true, LongerLight = true,
 		LoyalHorse = true, Needlework = true, WindUp = true, LetThemFlinch = true, TowerAndGate = true, FollowTheWeight = true, HalfSword = true, DustCloud = true, SlipAway = true, Gone = true, -- FootworkCards
 		WarmHands = true, CampHammer = true, BorrowedEdge = true, TrophyOnTheWall = true, Hothouse = true, Banner = true, TheTableIsSet = true, -- CampService
+		SmallAppetite = true, IronStomach = true, MeatEater = true, SecondHelping = true, CompanyTable = true, WellSalted = true, GoodMorning = true, BoneBroth = true, -- CookService
+		PetalsInThePot = true, PackedLunch = true, TasteItFirst = true, PepperInTheEyes = true, LongTable = true, YouAreWhatYouAte = true,
 		SafetyLine = true, FirstAboard = true, SingThemOn = true, UsedToTheDeep = true, SwimInIron = true, WhereItSank = true,
 		ToughStart = true, Finisher = true, Grudge = true, LastCrack = true, KnuckleTap = true, Hamstring = true, DrawnIsStruck = true, BleedingEdge = true,
 		CloseQuarters = true, OffBalance = true, SevenSmallWounds = true, HeldBack = true, NowhereToRun = true, WideBerth = true, ChangeOfMind = true, SteelRhythm = true,
@@ -196,7 +199,7 @@ C.Abilities = {
 -- JOBS (shared by all characters of a player)
 ---------------------------------------------------------------------------
 C.Jobs = {
-	Live = { Mining = true, Smithing = true, Hunting = true, Crafting = true, Alchemy = true, Sailing = true }, -- the jobs that give XP today; only their cards are in the deck
+	Live = { Mining = true, Smithing = true, Hunting = true, Crafting = true, Alchemy = true, Sailing = true, Cooking = true }, -- the jobs that give XP today; only their cards are in the deck
 	Max = 100,
 	Echoes = 4,
 	-- the job perks that do something today (JobPerkService); the screens say "Comes later" on every other one
@@ -208,6 +211,7 @@ C.Jobs = {
 		["Tool Maker"] = true, ["Signature"] = true, ["Nothing Lost"] = true, ["Straight Seam"] = true, ["Made to Measure"] = true, -- GearService
 		["Gentle Fingers"] = true, ["Regrowth"] = true, ["Garden of One"] = true,
 		["Trim Sails"] = true, ["Good Pay"] = true, ["Slow Breath"] = true, ["Sharp Glass"] = true, ["Lift Bag"] = true, ["Pearl Hand"] = true, ["Wreck Rights"] = true,
+		["One Pot"] = true, ["Any Fire"] = true, ["Smoke House"] = true, ["Leftovers"] = true, ["Never Burnt"] = true, ["Home Fire"] = true, -- CookService, CampService
 	},
 	OnClient = { ["Sharp Glass"] = { "SharpGlass", "SharpGlass" }, ["Good Pay"] = { "GoodPay", "GoodPay" } }, -- published as a player attribute with a number of Sailing below: the player's own screen asks
 	Sailing = { -- SailingJob. XP is meant to reach level 100 in about 80 hours
@@ -227,7 +231,7 @@ C.Jobs = {
 	},
 	Day = 86400, -- seconds in "once a day"; a day starts at midnight UTC
 	Perks = {
-		OreWeight = 0.85, GameWeight = 0.75, -- Good Basket; Light Bundle
+		OreWeight = 0.85, GameWeight = 0.75, MealWeight = 0.5, -- Good Basket; Light Bundle; the card Well Salted
 		CritOre = 1, -- Double Strike: ore for each critical hit
 		FurnaceTime = 0.7, Coal = 0.25, -- Full Furnace; Coal Saver: chance to get each piece of coal back
 		BandagesAtOnce = 5, FreeKinds = { Bandages = true, Bags = true }, -- Many Hands; Never Empty: recipe categories

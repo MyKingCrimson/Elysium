@@ -38,7 +38,7 @@ local function ask(want: string)
 		if sent and not ok and words then UI.toast(want == "camp" and "Camp" or "Stance", words, nil, nil, 2) end
 		if sent and ok and want == "sit" and not hinted then
 			hinted = true
-			UI.toast("Camp", "Hold the same key again to light a fire.", nil, nil, 4)
+			UI.toast("Camp", "Hold the same key again to light a fire, or to cook at one.", nil, nil, 4)
 		end
 	end)
 end
@@ -62,7 +62,9 @@ local function press(state: Enum.UserInputState): boolean
 		task.delay(sitting and CAMP.Hold or N.Hold, function()
 			if down ~= at then return end
 			down = nil
-			if free() then ask(sitting and "camp" or "sit") end
+			if not free() then return end
+			local cook = sitting and B.value("CookOn") == 1 and _G.CookUI
+			if cook and cook.near() then cook.open() else ask(sitting and "camp" or "sit") end
 		end)
 		return true
 	end

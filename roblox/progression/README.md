@@ -11,6 +11,17 @@ See "Progression" in `roblox/SYSTEMS.md` for the API and what works in a fight t
 - `patches_body.py`: crouching, fear, stamina and falls, on top of both: `--set progression:patches_body` makes `roblox/install/install_body.lua`.
 - `art/`, `UPLOADS.md`: pictures.
 
+## Cooking
+
+Sit by a campfire (hold C), hold C again: the window. Pick a dish, turn the pot as the ring meets the rim (Space, click, tap, A). Meals are ordinary items; sit down to eat. One meal bonus at a time. Rules and numbers: `shared/CookConfig.lua`. Nothing punishes who doesn't eat.
+
+- Six ways (roast 1, bone broth 15, stew 25, great pot 50, blooms 75, feast 93) times six animals: 31 dishes. Everything good: one portion more, a quarter more XP. Nothing pressed: half the portions.
+- Level 100 takes about 9,000 pieces of meat, what one hunter brings home on the way to 100: cooks buy from hunters. Bought meat, sold meals: the market.
+- Fourteen cards (265 of 380 work) and six job perks (One Pot, Any Fire, Smoke House, Leftovers, Never Burnt, Home Fire). New texts: the game has no hunger, no spoiling and no raw food. Waiting: Smell of Home; Taste Memory, Good Salt, Regional Dish, House Special.
+- No fishing here: the owner builds it. A fish dish is one line in `Meats` with its raw item.
+- Installer: `install/install_cook.lua` (`--set progression:patches_cook`). It holds ALL of install_field.lua and takes its place as the last one; don't rebuild patches_field any more. Switch: F2, Fighter, Cooking.
+- Pictures of the dishes are shapes in ElysiumUI; `tests/screens/icons.py` draws them for the offline screens (`run.py ... cook`).
+
 ## Installing (playtest file only)
 
 1. Save a copy of the place. 2. Extract its scripts, run `build_install.py --dry` on them. 3. Edit mode, run the installer in the command bar; it stops without a change when a script is not the version it was made for. 4. Play: F2, tab Fighter; key J; `SkillTests`.

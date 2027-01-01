@@ -56,7 +56,7 @@ local function runCost(f: Fighter, s: Dict): number
 		s.roadAt, s.road = t + 1, has(f, "TheRoadRemembers")
 		if not s.road then for _, g in ipairs(A.friends(f, N.Road)) do if g.player and has(g, "TheRoadRemembers") and not CARDS.fighting(g.player) then s.road = true break end end end
 	end
-	return s.road and 0 or N.Run * (has(f, "LongRoad") and N.LongRoad or 1)
+	return s.road and 0 or N.Run * (has(f, "LongRoad") and N.LongRoad or 1) * (A.breakfast and A.breakfast(f) or 1)
 end
 local function moving(f: Fighter, s: Dict, dt: number)
 	local pose = f.char:GetAttribute("Parkour")
