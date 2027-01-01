@@ -1,0 +1,5 @@
+"""python3 rig_kishar.py   LeviathanRigKishar.lua from her approved skeleton (out/kishar/bones.json). A crab is plates on hinges: the joints she has are the joints she needs, so her pieces in the game stay and nothing is uploaded again."""
+import json; B=json.load(open('/tmp/g/out/kishar/bones.json'))['bones']; o=[]; left=list(B)
+while left: b=next(b for b in left if b['p']=='Root' or any(q['n']==b['p'] for q in o)); o.append(b); left.remove(b)
+ix={b['n']:i+1 for i,b in enumerate(o)}; r=lambda h:'{ %g, %g, %g }'%(round(-h[1],2)+0.,round(h[2],2)+0.,round(-h[0],2)+0.)
+open('/home/user/Elysium/roblox/leviathans/LeviathanRigKishar.lua','w').write('--!strict\n-- Purpose: Kishar\'s joints at rest, written by model/lowpoly/rig_kishar.py (do not edit). Read by LeviathanLivingKishar.\n-- rest: right, up, back in studs.\nreturn {\n\tnames = { '+', '.join(f'"{b["n"]}"' for b in o)+' },\n\tparent = { '+', '.join(str(ix.get(b['p'],0)) for b in o)+' },\n\trest = { '+', '.join(r(b['h']) for b in o)+' },\n}\n'); print(len(o))
