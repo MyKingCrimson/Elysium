@@ -276,6 +276,39 @@ function K.striker(rig, pose, wdef, src, roll)
 		local b = K.blade(rig, pose, wdef, "R", roll)
 		return b.butt, b.tip, b
 	elseif src == "Shield" then
+]=] },
+{ [=[
+		local c0, c1
+		if j then c0, c1 = jointFrames(j) end
+		if not c0 then return nil end
+		cf = cf * c0 * j.Transform * c1:Inverse()
+	end
+	return cf
+end
+
+return K
+]=], [=[
+		local c0, c1
+		if j then c0, c1 = jointFrames(j) end
+		if not c0 then return nil end
+		cf = cf * c0 * j.Transform * c1:Inverse()
+	end
+	return cf
+end
+
+-- The right hand as the chest holds it in this very frame (the parts themselves still stand where the last one left them). joints: the rig's own, by key.
+function K.handOnChest(joints)
+	local cf = CFrame.identity
+	for _, key in ipairs({ "RS", "RE", "RW" }) do
+		local j, c0, c1 = joints[key], nil, nil
+		if j then c0, c1 = jointFrames(j) end
+		if not c0 then return nil end
+		cf = cf * c0 * j.Transform * c1:Inverse()
+	end
+	return cf
+end
+
+return K
 ]=] }
 } })
 table.insert(PATCHES, { path = "ReplicatedStorage.LimbData", hunks = {
@@ -1795,12 +1828,29 @@ local LEG_BLOWS = { LFoot = true, RFoot = true, LKnee = true, RKnee = true }
 			if on and not p.fired.swing then
 ]=] },
 { [=[
+		local sprinting = char:GetAttribute("Sprinting") == true
+		local carryClass = w and w.Carry ~= "none" and w.Carry or nil
+]=], [=[
+		local sprinting = char:GetAttribute("Sprinting") == true
+		r.upperMove = (r.upperMove or 1) + ((attackingNow and 0.35 or 1) - (r.upperMove or 1)) * (1 - math.exp(-22 * dt)) -- eased: a blow out of a vault or a slide must not jump
+		local carryClass = w and w.Carry ~= "none" and w.Carry or nil
+]=] },
+{ [=[
 			opts.hold = carryClass
 			opts.build = char:GetAttribute("Build")
 ]=], [=[
 			opts.hold = carryClass
 			opts.long = carryClass == "shield" and (w.Reach or 0) > 4 and "shieldspear" or nil -- a spear beside a shield is still a long shaft in a vault
 			opts.build = char:GetAttribute("Build")
+]=] },
+{ [=[
+			opts.feet = set and set.Feet and (set.Feet[r.stance] or set.Feet.Guard) or nil
+			opts.guard, opts.quiet, opts.upper = set ~= nil and not relaxed, math.max(r.legW, r.fullW), attackingNow and 0.35 or 1
+			opts.scale, opts.skirt = r.scale, char:GetAttribute("LongSkirt") ~= nil
+]=], [=[
+			opts.feet = set and set.Feet and (set.Feet[r.stance] or set.Feet.Guard) or nil
+			opts.guard, opts.quiet, opts.upper = set ~= nil and not relaxed, math.max(r.legW, r.fullW), r.upperMove
+			opts.scale, opts.skirt = r.scale, char:GetAttribute("LongSkirt") ~= nil
 ]=] },
 { [=[
 		local carryTarget = wantCarry and weights.travel or 0 -- all of it, also in the slow sprint of short or loaded legs: half a carry has the blade in the arm
@@ -1810,6 +1860,15 @@ local LEG_BLOWS = { LFoot = true, RFoot = true, LKnee = true, RKnee = true }
 		local carryTarget = wantCarry and weights.travel or 0 -- all of it, also in the slow sprint of short or loaded legs: half a carry has the blade in the arm
 		r.carryW += (carryTarget - r.carryW) * (1 - math.exp(-(ACFG.Loco.CarryRate or 9) * dt))
 		local carry = r.carryW > 0.01 and LOCO.carryPose(carryClass, weights.run, r.carryPose) or nil
+]=] },
+{ [=[
+		-- the upper body of the stride gives way to an attack so the blade goes where the clip says
+		local upperMove = attackingNow and 0.35 or 1
+
+]=], [=[
+		-- the upper body of the stride gives way to an attack so the blade goes where the clip says
+		local upperMove = r.upperMove
+
 ]=] },
 { [=[
 					combat = ANIM.toJoint(joint, scratchAngles)
@@ -1838,7 +1897,12 @@ local LEG_BLOWS = { LFoot = true, RFoot = true, LKnee = true, RKnee = true }
 					if carried.Position.Magnitude < 0.01 then carried = nil end
 				end
 				if not mine then r.belt = carried or nil end
-				if carried or weld:GetAttribute("Roll") ~= ang then
+				local stow = name == "EquippedWeapon" and not left and LOCO.stowed and weights.stowClass and weights.stow or 0
+				local hand = stow > 0 and KIN.handOnChest(r.joints)
+				if hand then -- both hands climb: the long weapon hangs on the back
+					weld:SetAttribute("Roll", nil)
+					weld.C0 = hand:Inverse() * LOCO.stowed(weights.stowClass, CFrame.identity, hand * base, stow)
+				elseif carried or weld:GetAttribute("Roll") ~= ang then
 					weld:SetAttribute("Roll", not carried and ang or nil)
 					weld.C0 = base * CFrame.Angles(0, math.rad(ang), 0) * (carried or CFrame.identity)
 				end

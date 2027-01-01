@@ -373,4 +373,16 @@ function K.clearArm(elbow, wrist, grip, side, size, state, key, dt, share)
 	wrist.Transform = spin:Inverse() * CFrame.fromAxisAngle(axis.Unit, math.rad(turn)) * spin * wrist.Transform
 end
 
+-- The right hand as the chest holds it in this very frame (the parts themselves still stand where the last one left them). joints: the rig's own, by key.
+function K.handOnChest(joints)
+	local cf = CFrame.identity
+	for _, key in ipairs({ "RS", "RE", "RW" }) do
+		local j, c0, c1 = joints[key], nil, nil
+		if j then c0, c1 = jointFrames(j) end
+		if not c0 then return nil end
+		cf = cf * c0 * j.Transform * c1:Inverse()
+	end
+	return cf
+end
+
 return K

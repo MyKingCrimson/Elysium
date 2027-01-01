@@ -188,7 +188,8 @@ do
 		if math.abs((full and 1 or 0) - self.fullW) < 0.01 then self.fullW = full and 1 or 0 end
 		local lw = self.legW or 0
 		o.baseR, o.baseYaw, o.sink, o.feet = shown.R, yaw, cdrop, set and set.Feet and set.Feet[self.stance]
-		o.guard, o.quiet, o.upper = self.stance ~= "Idle" and set ~= nil, math.max(lw, self.fullW), attacking and 0.35 or 1
+		self.upperMove = (self.upperMove or 1) + ((attacking and 0.35 or 1) - (self.upperMove or 1)) * (1 - math.exp(-22 * dt)) -- as CombatClient
+		o.guard, o.quiet, o.upper = self.stance ~= "Idle" and set ~= nil, math.max(lw, self.fullW), self.upperMove
 		local pose, drop, weights = LOCO.update(self.loco, dt, self.root, self.grounded, o)
 		local want = full and 1 or self.clip and 1 - 0.75 * math.max(weights.move, weights.air * 0.3) or 0
 		lw += (want - lw) * (1 - math.exp(-16 * dt))
@@ -198,7 +199,7 @@ do
 		self.carryW += (ct - self.carryW) * (1 - math.exp(-9 * dt))
 		local carry = self.carryW > 0.01 and LOCO.carryPose(carryClass, weights.run, {}) or nil
 		local combatW, moveW = 1 - (weights.full or 0), 1 - self.fullW
-		local upperMove = attacking and 0.35 or 1
+		local upperMove = self.upperMove or 1
 		for _, key in ipairs(ORDER) do
 			local joint = self.joints[key]
 			local c = shown[key] or ZERO
