@@ -141,6 +141,10 @@ local function place(row: any, s: number): (number, number, number, number)
 	local size, moving = OilField.size(p, now), p.hx ~= 0 or p.hz ~= 0
 	local a = (s * 0.618034 + p.id * 0.27) * TAU
 	local big = s <= LOOK.Great
+	local under = if big then 1 else row.film or 0
+	if under <= 0 then
+		return 0, 0, 0, 0 -- no low flame on black water: they stand only where the burning film under them is drawn
+	end
 	-- the big ones close together in the heart, the low ones strewn over the thin film
 	local share = if big then 0.13 + 0.07 * rnd(p.id, s + 40) else 0.32 + 0.6 * sqrt(rnd(p.id, s + 40))
 	local wu, wv = cos(a) * (if moving then FILM.Long else 1), sin(a)
@@ -152,7 +156,7 @@ local function place(row: any, s: number): (number, number, number, number)
 	local at = min(run / far, size / max(p.goal, 1), 1)
 	u, v = u * at, v * at
 	local film = OilField.oil(p, u, v, now, size)
-	local k = OilField.strength(p, now) * smooth((film + 0.02) / 0.1) * smooth((now - p.born - FILM.Ignite) * 2)
+	local k = under * OilField.strength(p, now) * smooth((film + 0.02) / 0.1) * smooth((now - p.born - FILM.Ignite) * 2)
 	local hx, hz = if moving then p.hx else 1, p.hz
 	local x, z = p.x + hx * u - hz * v, p.z + hz * u + hx * v
 	if row.whirl then

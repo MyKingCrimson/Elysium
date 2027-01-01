@@ -55,7 +55,7 @@ function OilSheet.new(level: number, tones: Tones): any
 			table.insert(faces, { a + s, b + e, b + s })
 		end
 	end
-	return setmetatable({ n = n, spokes = spokes, rings = rings, count = count, slots = slots, faces = faces, tones = tones, licks = {} :: { any }, owed = 0, seed = 0 }, OilSheet)
+	return setmetatable({ n = n, spokes = spokes, rings = rings, count = count, slots = slots, faces = faces, tones = tones, mend = LOOK.SheetMend[n], licks = {} :: { any }, owed = 0, seed = 0 }, OilSheet)
 end
 
 -- One corner: its place on the sea and its colour at the moment t.
@@ -67,7 +67,9 @@ local function corner(self: any, slot: Slot, i: number, row: any, u: number, v: 
 	if row.whirl then
 		x, z = OilField.carry(row.whirl, x, z, t - p.born)
 	end
-	local film, strong = OilField.oil(p, u, v, t, size), OilField.strength(p, t)
+	local film, whole = OilField.oil(p, u, v, t, size)
+	film += (whole - film) * self.mend
+	local strong = OilField.strength(p, t)
 	local fire, since = OilField.fire(p, u, v, t)
 	local far = sqrt((x - view.x) ^ 2 + (z - view.z) ^ 2)
 	-- where there is no oil the net dives and the sea closes over it: that draws every bay, tongue and gap
@@ -109,7 +111,7 @@ local function corner(self: any, slot: Slot, i: number, row: any, u: number, v: 
 		burn = mix(tones.young, burn, smooth(since / F.Grow))
 		burn = mix(tones.low, burn, smooth(strong * 1.6))
 		slot.heat2[i] = fire * smooth(film / FIREEDGE) * smooth(strong * 1.6) * (1 - smooth(heart * 1.6)) -- none in the heart: the tall fire stands there
-		tone = mix(tone, burn, fire * smooth((film - 0.02) / FIREEDGE))
+		tone = mix(tone, burn, fire * smooth(film / LOOK.SheetBright))
 	end
 	slot.tone2[i] = mix(tone, tones.first, lip)
 end
@@ -133,9 +135,10 @@ local function fill(self: any, slot: Slot, upTo: number, now: number, view: any,
 			local wu, wv = cos(a) * (if p.hx ~= 0 or p.hz ~= 0 then F.Long else 1), sin(a)
 			local l = sqrt(wu * wu + wv * wv)
 			slot.wu, slot.wv = wu / l, wv / l
-			slot.far = OilField.reach(p, slot.wu, slot.wv, size) * 1.04
+			slot.far = OilField.reach(p, slot.wu, slot.wv, size)
 		end
-		local e = slot.far * ((r + (if r < rings then (rnd(s, r + 2) - 0.5) * LOOK.SheetJag else 0)) / rings) ^ 0.8
+		-- the last ring dives beyond the edge, the one before it stands just inside: the fire shines right up to its edge
+		local e = if r == rings then slot.far * 1.04 elseif r == rings - 1 then slot.far * (LOOK.SheetInner + (rnd(s, r + 2) - 0.5) * 0.08) else slot.far * LOOK.SheetInner * ((r + (rnd(s, r + 2) - 0.5) * LOOK.SheetJag) / (rings - 1)) ^ 0.8
 		corner(self, slot, 2 + (r - 1) * spokes + s, row, slot.wu * e, slot.wv * e, t, ahead, size, view, height, shine, sea)
 	end
 end
@@ -252,6 +255,9 @@ function OilSheet.step(self: any, dt: number, now: number, rows: { any }, view: 
 			end
 		end
 	end
+	for _, row in rows do
+		row.film = 0
+	end
 	for _, slot in self.slots do
 		slot.open = false
 		if slot.key == 0 then
@@ -285,6 +291,7 @@ function OilSheet.step(self: any, dt: number, now: number, rows: { any }, view: 
 			tone[i] = tone0[i] + (tone1[i] - tone0[i]) * shown
 		end
 		slot.open = slot.on > 0
+		row.film = smooth(slot.on) -- OilLook: low flames may stand on it
 	end
 	licks(self, dt, view.hulls)
 end

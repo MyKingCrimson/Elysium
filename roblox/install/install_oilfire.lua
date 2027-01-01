@@ -37,7 +37,7 @@ Config.Patch = {
 Config.Sheet = {
 	Full = 2.05, Long = 1.45, -- how far the film reaches, in the patch's radius; how much farther along the ship's course
 	Bay = { 150, 46 }, Bays = 0.46, Tongue = { 74, 13 }, Tongues = 0.34, -- its ragged edge, drawn out along her course: length and breadth of the bays and tongues in studs, and how deep they cut, as shares of its reach
-	Edge = 0.08, -- share of its reach over which the fire rises from the edge
+	Edge = 0.08, Safe = 0.1, -- share of its reach over which the harm rises from the edge; so near to an edge the fire is seen but does not hurt yet
 	Heart = 0.34, HeartEdge = 0.22, Thin = 0.35, -- the tall fire stands inside this share of the reach; outside it the film burns low, and hurts by this share
 	Ignite = 1.4, Front = 125, FrontWide = 24, FrontRagged = 60, -- seconds until the cask's fire takes the oil; studs a second the front runs; studs over which the fire rises behind it; how uneven it runs, in studs
 	Grow = 2.4, Low = 0.3, LightGrow = 0.9, -- seconds a flame needs to stand up after the front has passed, its size at the front; seconds in which its light sweeps up
@@ -84,7 +84,7 @@ Config.Look = {
 	Bob = { 1, 4 }, -- every how many frames a flame near by and one far off takes its height from the water
 	NearBob = 500,
 	Sheets = { 3, 3, 4, 5 }, Spokes = { 22, 32, 46, 60 }, Rings = { 5, 7, 9, 12 }, SheetTurn = 0.25, SheetNear = 200, SheetOpen = 1500, SheetGreat = 5000, SheetReach = 1100, -- patches near the eye whose film of oil is drawn, corners round it and from the middle out; seconds between two sums of one sheet, spread evenly over the frames, between them it glides; farther off than this the pause grows to twice as long; farther than this from the shore the whole sheet shares what the sea knows of the place (Great: on a coast where the great wave comes in); how far off it is still drawn
-	SheetLift = 0.22, SheetRise = 0.0012, SheetSunk = 1.6, SheetFire = 0.16, SheetRim = 0.07, SheetJag = 0.45, SheetTile = 105, -- studs over the water, more by this share of the distance; where the oil has torn it dives this deep and the sea closes over it; how far in from its torn edge the drawn fire is whole, so that it dies into black oil and not on a straight line; Rim: this much of the thinnest oil is burnt away once the fire has passed; Jag: how far a corner may stand from its even place, as a share of the way to the next, so that no edge is straight; studs one picture covers
+	SheetLift = 0.22, SheetRise = 0.0012, SheetSunk = 1.6, SheetFire = 0.16, SheetBright = 0.05, SheetInner = 0.9, SheetMend = { 1, 0.9, 0.8, 0.7 }, SheetRim = 0.045, SheetJag = 0.45, SheetTile = 105, -- studs over the water, more by this share of the distance; where the oil has torn it dives this deep and the sea closes over it; how far in from its torn edge the drawn fire is whole, so that it dies into black oil and not on a straight line; Bright: so far in it already shines in full, so that all that hurts is seen; Inner: where the last ring of corners but one stands, as a share of the film's reach; Mend: how far the torn places are closed for the eye, because between the corners of a coarse net a narrow tear would put out fire that hurts; Rim: this much of the thinnest oil is burnt away once the fire has passed; Jag: how far a corner may stand from its even place, as a share of the way to the next, so that no edge is straight; studs one picture covers
 	Licks = { 16, 44, 100, 180 }, LickLife = { 0.6, 1.1 }, LickSize = { 12, 34 }, LickHeat = 0.25, LickTries = 5, LickWays = 4, LickRoom = 16, LickSquash = 0.5, -- low flames alive on all the films together (particles), seconds each lives, half its picture's size in studs, how hot the film must be under it, corners tried for one, emitters they take turns on, studs a hull keeps free of them, how much wider or narrower than its picture one may be
 	Lantern = 85, -- how far a ship's own lantern shows the dark oil beside her
 	Embers = { 1, 2, 3, 4 }, EmberRate = { 8, 12, 14, 20 }, EmberLife = { 1.6, 3.6 }, EmberUp = 34, EmberWind = 26, EmberReach = 700, -- fires that throw sparks, sparks a second each, seconds they live, studs a second up and with the wind
@@ -253,15 +253,16 @@ local function ragged(p: Patch, u: number, v: number): number
 	return noise(u / F.Bay[1], v / F.Bay[2], s) * F.Bays + noise(u / F.Tongue[1], v / F.Tongue[2], s + 11.7) * F.Tongues
 end
 
--- The film of oil at a place of the patch as it lay when the cask burst (along her course, aside of it): above 0 there is oil, below 0 open water; 0.1 is a tenth of its reach from the edge.
-function OilField.oil(p: Patch, u: number, v: number, t: number, size: number): number
+-- The film of oil at a place of the patch as it lay when the cask burst (along her course, aside of it): above 0 there is oil, below 0 open water; 0.1 is a tenth of its reach from the edge. Second: the same before it tore open.
+function OilField.oil(p: Patch, u: number, v: number, t: number, size: number): (number, number)
 	local far = sqrt((u / along(p)) ^ 2 + v * v) / (P.Radius * F.Full * max(size, 0.01))
 	local film = 1 - far + ragged(p, u, v)
+	local whole = film
 	local tear = F.TearFirst + (F.Tears - F.TearFirst) * smooth((t - p.born - F.TearFrom) / F.TearFor)
 	if tear > 0 and film > 0 then
 		film -= tear * max(1 - abs(noise(u / F.Tear[1], v / F.Tear[2], p.id * 3.17 % 89 + 40.5)) * F.TearWide, 0)
 	end
-	return film
+	return film, whole
 end
 
 -- How far the oil reaches from the middle on this way (one long, in the patch's own measure).
@@ -321,7 +322,7 @@ function OilField.pools(p: Patch, t: number, whirl: Whirl?, out: { number }): nu
 	return n
 end
 
--- How hard the oil burns at a place of the sea: the very film that is drawn, seen from the other side.
+-- How hard the oil burns at a place of the sea: the very film that is drawn, seen from the other side. It spares the last stretch to every edge: nobody is hurt by water that looks black.
 function OilField.heat(p: Patch, x: number, z: number, t: number, whirl: Whirl?): number
 	local strong = OilField.strength(p, t)
 	if strong <= 0 or t < p.born + F.Ignite then
@@ -336,7 +337,7 @@ function OilField.heat(p: Patch, x: number, z: number, t: number, whirl: Whirl?)
 	local hx, hz = if moving then p.hx else 1, p.hz
 	local u, v = dx * hx + dz * hz, dz * hx - dx * hz
 	local size = OilField.size(p, t)
-	local film = OilField.oil(p, u, v, t, size)
+	local film = OilField.oil(p, u, v, t, size) - F.Safe
 	return if film > 0 then smooth(film / F.Edge) * OilField.fire(p, u, v, t) * strong * (F.Thin + (1 - F.Thin) * OilField.heart(p, u, v, size)) else 0
 end
 
@@ -727,6 +728,10 @@ local function place(row: any, s: number): (number, number, number, number)
 	local size, moving = OilField.size(p, now), p.hx ~= 0 or p.hz ~= 0
 	local a = (s * 0.618034 + p.id * 0.27) * TAU
 	local big = s <= LOOK.Great
+	local under = if big then 1 else row.film or 0
+	if under <= 0 then
+		return 0, 0, 0, 0 -- no low flame on black water: they stand only where the burning film under them is drawn
+	end
 	-- the big ones close together in the heart, the low ones strewn over the thin film
 	local share = if big then 0.13 + 0.07 * rnd(p.id, s + 40) else 0.32 + 0.6 * sqrt(rnd(p.id, s + 40))
 	local wu, wv = cos(a) * (if moving then FILM.Long else 1), sin(a)
@@ -738,7 +743,7 @@ local function place(row: any, s: number): (number, number, number, number)
 	local at = min(run / far, size / max(p.goal, 1), 1)
 	u, v = u * at, v * at
 	local film = OilField.oil(p, u, v, now, size)
-	local k = OilField.strength(p, now) * smooth((film + 0.02) / 0.1) * smooth((now - p.born - FILM.Ignite) * 2)
+	local k = under * OilField.strength(p, now) * smooth((film + 0.02) / 0.1) * smooth((now - p.born - FILM.Ignite) * 2)
 	local hx, hz = if moving then p.hx else 1, p.hz
 	local x, z = p.x + hx * u - hz * v, p.z + hz * u + hx * v
 	if row.whirl then
@@ -1453,7 +1458,7 @@ function OilSheet.new(level: number, tones: Tones): any
 			table.insert(faces, { a + s, b + e, b + s })
 		end
 	end
-	return setmetatable({ n = n, spokes = spokes, rings = rings, count = count, slots = slots, faces = faces, tones = tones, licks = {} :: { any }, owed = 0, seed = 0 }, OilSheet)
+	return setmetatable({ n = n, spokes = spokes, rings = rings, count = count, slots = slots, faces = faces, tones = tones, mend = LOOK.SheetMend[n], licks = {} :: { any }, owed = 0, seed = 0 }, OilSheet)
 end
 
 -- One corner: its place on the sea and its colour at the moment t.
@@ -1465,7 +1470,9 @@ local function corner(self: any, slot: Slot, i: number, row: any, u: number, v: 
 	if row.whirl then
 		x, z = OilField.carry(row.whirl, x, z, t - p.born)
 	end
-	local film, strong = OilField.oil(p, u, v, t, size), OilField.strength(p, t)
+	local film, whole = OilField.oil(p, u, v, t, size)
+	film += (whole - film) * self.mend
+	local strong = OilField.strength(p, t)
 	local fire, since = OilField.fire(p, u, v, t)
 	local far = sqrt((x - view.x) ^ 2 + (z - view.z) ^ 2)
 	-- where there is no oil the net dives and the sea closes over it: that draws every bay, tongue and gap
@@ -1507,7 +1514,7 @@ local function corner(self: any, slot: Slot, i: number, row: any, u: number, v: 
 		burn = mix(tones.young, burn, smooth(since / F.Grow))
 		burn = mix(tones.low, burn, smooth(strong * 1.6))
 		slot.heat2[i] = fire * smooth(film / FIREEDGE) * smooth(strong * 1.6) * (1 - smooth(heart * 1.6)) -- none in the heart: the tall fire stands there
-		tone = mix(tone, burn, fire * smooth((film - 0.02) / FIREEDGE))
+		tone = mix(tone, burn, fire * smooth(film / LOOK.SheetBright))
 	end
 	slot.tone2[i] = mix(tone, tones.first, lip)
 end
@@ -1531,9 +1538,10 @@ local function fill(self: any, slot: Slot, upTo: number, now: number, view: any,
 			local wu, wv = cos(a) * (if p.hx ~= 0 or p.hz ~= 0 then F.Long else 1), sin(a)
 			local l = sqrt(wu * wu + wv * wv)
 			slot.wu, slot.wv = wu / l, wv / l
-			slot.far = OilField.reach(p, slot.wu, slot.wv, size) * 1.04
+			slot.far = OilField.reach(p, slot.wu, slot.wv, size)
 		end
-		local e = slot.far * ((r + (if r < rings then (rnd(s, r + 2) - 0.5) * LOOK.SheetJag else 0)) / rings) ^ 0.8
+		-- the last ring dives beyond the edge, the one before it stands just inside: the fire shines right up to its edge
+		local e = if r == rings then slot.far * 1.04 elseif r == rings - 1 then slot.far * (LOOK.SheetInner + (rnd(s, r + 2) - 0.5) * 0.08) else slot.far * LOOK.SheetInner * ((r + (rnd(s, r + 2) - 0.5) * LOOK.SheetJag) / (rings - 1)) ^ 0.8
 		corner(self, slot, 2 + (r - 1) * spokes + s, row, slot.wu * e, slot.wv * e, t, ahead, size, view, height, shine, sea)
 	end
 end
@@ -1650,6 +1658,9 @@ function OilSheet.step(self: any, dt: number, now: number, rows: { any }, view: 
 			end
 		end
 	end
+	for _, row in rows do
+		row.film = 0
+	end
 	for _, slot in self.slots do
 		slot.open = false
 		if slot.key == 0 then
@@ -1683,6 +1694,7 @@ function OilSheet.step(self: any, dt: number, now: number, rows: { any }, view: 
 			tone[i] = tone0[i] + (tone1[i] - tone0[i]) * shown
 		end
 		slot.open = slot.on > 0
+		row.film = smooth(slot.on) -- OilLook: low flames may stand on it
 	end
 	licks(self, dt, view.hulls)
 end

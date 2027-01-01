@@ -135,15 +135,16 @@ local function ragged(p: Patch, u: number, v: number): number
 	return noise(u / F.Bay[1], v / F.Bay[2], s) * F.Bays + noise(u / F.Tongue[1], v / F.Tongue[2], s + 11.7) * F.Tongues
 end
 
--- The film of oil at a place of the patch as it lay when the cask burst (along her course, aside of it): above 0 there is oil, below 0 open water; 0.1 is a tenth of its reach from the edge.
-function OilField.oil(p: Patch, u: number, v: number, t: number, size: number): number
+-- The film of oil at a place of the patch as it lay when the cask burst (along her course, aside of it): above 0 there is oil, below 0 open water; 0.1 is a tenth of its reach from the edge. Second: the same before it tore open.
+function OilField.oil(p: Patch, u: number, v: number, t: number, size: number): (number, number)
 	local far = sqrt((u / along(p)) ^ 2 + v * v) / (P.Radius * F.Full * max(size, 0.01))
 	local film = 1 - far + ragged(p, u, v)
+	local whole = film
 	local tear = F.TearFirst + (F.Tears - F.TearFirst) * smooth((t - p.born - F.TearFrom) / F.TearFor)
 	if tear > 0 and film > 0 then
 		film -= tear * max(1 - abs(noise(u / F.Tear[1], v / F.Tear[2], p.id * 3.17 % 89 + 40.5)) * F.TearWide, 0)
 	end
-	return film
+	return film, whole
 end
 
 -- How far the oil reaches from the middle on this way (one long, in the patch's own measure).
@@ -203,7 +204,7 @@ function OilField.pools(p: Patch, t: number, whirl: Whirl?, out: { number }): nu
 	return n
 end
 
--- How hard the oil burns at a place of the sea: the very film that is drawn, seen from the other side.
+-- How hard the oil burns at a place of the sea: the very film that is drawn, seen from the other side. It spares the last stretch to every edge: nobody is hurt by water that looks black.
 function OilField.heat(p: Patch, x: number, z: number, t: number, whirl: Whirl?): number
 	local strong = OilField.strength(p, t)
 	if strong <= 0 or t < p.born + F.Ignite then
@@ -218,7 +219,7 @@ function OilField.heat(p: Patch, x: number, z: number, t: number, whirl: Whirl?)
 	local hx, hz = if moving then p.hx else 1, p.hz
 	local u, v = dx * hx + dz * hz, dz * hx - dx * hz
 	local size = OilField.size(p, t)
-	local film = OilField.oil(p, u, v, t, size)
+	local film = OilField.oil(p, u, v, t, size) - F.Safe
 	return if film > 0 then smooth(film / F.Edge) * OilField.fire(p, u, v, t) * strong * (F.Thin + (1 - F.Thin) * OilField.heart(p, u, v, size)) else 0
 end
 

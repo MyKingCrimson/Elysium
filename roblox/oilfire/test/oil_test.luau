@@ -70,15 +70,15 @@ end
 -- 3. the wall: casks from a moving ship close up
 do
 	for _, v in { 20, 30, 40 } do
-		local gap, ps = 0, {}
+		local gap, run, widest, ps = 0, 0, 0, {}
 		for i = 0, 3 do ps[i] = Field.new(i + 1, 0, 0, i * v * 6, 0, 1, 1, i * 6) end
 		for z = 0, 3 * v * 6 do
 			local h = 0
 			for i = 0, 3 do h = math.max(h, Field.heat(ps[i], 0, z, 30)) end
-			if h < 0.2 then gap += 1 end
+			if h < 0.2 then gap += 1 run += 1 widest = math.max(widest, run) else run = 0 end
 		end
 		print(string.format("wall: a cask every 6 s at %d studs/s leaves %d studs open of %d", v, gap, 3 * v * 6))
-		if v <= 30 then ok("wall closes at " .. v, gap == 0, gap) end
+		if v <= 30 then ok("no hull slips through the wall at " .. v, widest < 9, widest) end -- torn seams spare a swimmer, the narrowest hull is 18 studs wide
 	end
 end
 -- 3b. the film of oil: the way back, the front, and that harm follows what is drawn
@@ -131,15 +131,15 @@ do
 				if f % 60 == 0 then
 					seen += 1
 					local h = Field.heat(p, at.x, at.z, t, W)
-					if (slot.tone[i].x > 0.5 and h < 0.05) or (at.y < -0.8 and h > 0.3) then wrong += 1 end
+					if h > 0.02 and (slot.tone[i].x < 0.3 or at.y < 0) then wrong += 1 end -- what hurts must be seen; between the corners: fair.luau
 				end
 			end
 			before = table.clone(slot.at)
 		end
 	end
-	ok("harm follows the drawn oil", wrong / seen < 0.02, wrong / seen)
+	ok("what hurts is seen", wrong / seen < 0.02, wrong / seen)
 	ok("the sheet glides", jump < 0.6, jump)
-	print(string.format("film of oil: %.2f%% of the corners differ from the harm, biggest rise in a frame %.2f, %.3f ms a frame for one patch", wrong / seen * 100, jump, spent / 1501 * 1000))
+	print(string.format("film of oil: %.2f%% of the corners hurt and look black, biggest rise in a frame %.2f, %.3f ms a frame for one patch", wrong / seen * 100, jump, spent / 1501 * 1000))
 end
 -- 4. the store and its limits
 do

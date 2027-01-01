@@ -17,3 +17,7 @@ The ships' part (casks, `OilDropped`, `watchFire`) is in the playtest file alrea
 3. Play, F2, Tools, "Burning whale oil", Drop on open water by night and by day; then roll casks from a ship (every 6 s: they close into a wall), sail through, swim in it.
 4. Look at: the film of oil (does Neon show its picture times the corners' colours?), low flames staying with the water, flames before foam and rain, lights on hull and sails, nothing flickering.
 5. Measure fps before and after, High and Lowest: twelve casks, two ships, storm. Budget 60. MicroProfiler for OilClient and SeaRender.
+
+## Fair fire (Jan 1, after the effects critic)
+
+`OilConfig.Sheet.Safe`: the last stretch to every edge of the oil shines but does not hurt. `Look.SheetBright`, `SheetInner` and `SheetMend` let the drawn net shine right up to its edge and close narrow tears that a coarse net would show as black. `test/fair.luau` measures it: of the water that hurts about 2% looks black on every quality (before: 27% on the lowest, 21% on the highest). Low flames stand only on film that is drawn (`row.film`). Price: a row of casks laid at 30 studs a second keeps torn seams of up to 8 studs in which a swimmer is spared; no hull fits through.

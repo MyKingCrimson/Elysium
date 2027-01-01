@@ -8,7 +8,7 @@ src=open(os.path.join(HERE,'make_flames.py')).read()
 exec(src[:src.index("# --- the flare")])   # its helpers: film, frame, noise, lay, save
 WALL,WALL1,TOWER,TOWER2=film('wall2'),film('wall'),film('tower'),film('tower2')
 SIM=[WALL,TOWER,TOWER2,WALL1]
-RAMP=[(0,(0,0,0)),(.16,(.22,.012,.004)),(.32,(.80,.075,.014)),(.48,(1,.25,.035)),(.66,(1,.47,.085)),(.84,(1,.72,.24)),(1,(1,.92,.62))]
+RAMP=[(0,(0,0,0)),(.16,(.22,.012,.004)),(.32,(.80,.075,.014)),(.48,(1,.22,.03)),(.66,(1,.40,.075)),(.84,(1,.53,.15)),(1,(1,.70,.32))]
 def piece(k,f,w,h,foot,seed,gain):
     """One flame of the simulation as heat, smoke light and cover, its sides and foot softened."""
     a=frame(SIM[k],int(f)); a=small(a,w,h); y=np.linspace(1,0,h)[:,None]; x=np.linspace(0,1,w)[None]

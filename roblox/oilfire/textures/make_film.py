@@ -13,5 +13,5 @@ a=warp(fb(9,20,6),wx,wy); r=np.clip(1-abs(warp(fb(11,40,5),wy,wx)-.5)*6,0,1); r2
 a=(a-a.mean())/a.std(); body=ss(.3,2.1,a)
 # thin veins of fire, black oil and water between them; a few broader places where it burns together
 f=np.clip(.80*body**1.1+.85*r**3*ss(-.9,.8,a)+.40*r2**4*ss(-.6,.8,a)-.07,0,1)**1.1
-c=np.stack([.07+.93*(1-np.exp(-3.4*f**1.25)),.016+.98*f**1.5,.012+.98*f**2.2],-1)
+c=np.stack([.13+.87*(1-np.exp(-3.4*f**1.25)),.022+.975*f**1.5,.014+.98*f**2.2],-1)
 Image.fromarray((c.clip(0,1)*255).astype(np.uint8)).save(os.path.join(os.path.dirname(os.path.abspath(__file__)),'oil_film.png'))
