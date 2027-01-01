@@ -67,7 +67,7 @@ local Config = {
 		Long = { 1.6, 4.2 }, Thin = 0.14, Lift = 0.08, Slope = 1.5, Births = 2, -- studs over which the water's slope is taken; new ones a frame, each asks the sea a few times
 		Sharp = 14, Broad = 0.25, -- how narrow the path towards the eye is, what shines beside it
 		From = 0.35, -- share of the light gone from which they show
-		Ships = "ClientShips", Lantern = "Lantern", -- the ships' folder and the name of a lantern's attachment
+		Ships = "ClientShips", Lanterns = { "Lantern", "BowLantern" }, -- the ships' folder and the names of their lanterns' attachments
 	},
 	Tones = 16, -- steps from day to black in the painted far land
 	Hz = 10, -- colours and the strip of daylight, times a second
@@ -231,10 +231,13 @@ local function look(eye: Vector3)
 	shipsAt = shipsAt or workspace:FindFirstChild(GLINT.Ships)
 	if not shipsAt then return end
 	for _, ship in shipsAt:GetChildren() do
-		local lantern = ship:FindFirstChild(GLINT.Lantern, true)
-		local light = lantern and lantern:FindFirstChildOfClass("PointLight")
-		if lantern and light and light.Enabled and (lantern.WorldPosition - eye).Magnitude < GLINT.Reach * 3 then
-			table.insert(lamps, lantern)
+		for _, name in GLINT.Lanterns do
+			local lantern = ship:FindFirstChild(name, true)
+			local light = lantern and lantern:FindFirstChildOfClass("PointLight")
+			-- on the lowest quality the light itself is off and only the glass glows
+			if lantern and light and (light.Enabled or lantern.Parent.Material == Enum.Material.Neon) and (lantern.WorldPosition - eye).Magnitude < GLINT.Reach * 3 then
+				table.insert(lamps, lantern)
+			end
 		end
 	end
 end

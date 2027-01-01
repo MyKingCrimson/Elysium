@@ -146,6 +146,10 @@ for _, f in workspace:FindFirstChild("ClientAshRoof"):GetChildren() do if f.Name
 end end end end
 ok(sum > 0, "some were looked at")
 lampLight.Enabled = false
+ship.Material = Enum.Material.Neon
+for _ = 1, 80 do NOW += 1 / 30 at(0, 30) end
+ok(near_().glints > 0, "lowest quality: the glass glows, the glints stay")
+ship.Material = nil
 for _ = 1, 80 do NOW += 1 / 30 at(0, 30) end
 ok(near_().glints == 0, "a lantern put out takes its glints along")
 lampLight.Enabled = true
