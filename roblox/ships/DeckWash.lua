@@ -65,7 +65,8 @@ function DeckWash.new(id: string, level: number, rail: number): any
 		slices = rows, points = cols - 7, corners = many, faces = faces, gap = gap, size = hull.length / 100, seed = 5.3, heavy = 0, live = rows,
 		x = zeros(many), y = zeros(many), z = zeros(many), nx = zeros(many), ny = table.create(many, 1), nz = zeros(many),
 		white = zeros(many), much = zeros(many), rim = table.create(many, 99), age = zeros(many), u = zeros(many), v = zeros(many),
-		rows = rows, cols = cols, at = z, floor = y, half = half, rail = rail, deep = zeros(rows), way = zeros(rows), foam = zeros(rows), flux = zeros(rows + 1), run = 0, time = 0, full = 0, shed = 1, s = nil :: any,
+		rows = rows, cols = cols, at = z, floor = y, half = half, rail = rail, deep = zeros(rows), way = zeros(rows), foam = zeros(rows), flux = zeros(rows + 1), damp = zeros(rows), thin = zeros(many), wet = 0, -- how wet each row still is, where a thin sheet lies, the wettest
+		run = 0, time = 0, full = 0, shed = 1, s = nil :: any,
 	}, DeckWash)
 end
 
@@ -87,6 +88,7 @@ function DeckWash.step(self: any, s: any, sea: (number, number, number) -> numbe
 	local tilt = sin(s.pitch or 0) -- bow up: she sheds it aft
 	local lean = abs(sin(s.roll or 0))
 	local most, sum = C.Most * self.size, 0
+	local D, wet = self.damp, 0
 	-- what comes over the rail: the sea stands higher than her bulwark there
 	for r = 1, rows do
 		local x, y, z = ShipSim.toWorld(s, 0, self.floor[r] + self.rail, self.at[r])
@@ -124,9 +126,11 @@ function DeckWash.step(self: any, s: any, sea: (number, number, number) -> numbe
 		local carried = V[r] > 0 and F[max(r - 1, 1)] or F[min(r + 1, rows)]
 		F[r] = clamp(F[r] + (carried - F[r]) * min(abs(V[r]) * dt / gap, 0.6), 0, 1) * exp(-dt / C.Clears)
 		sum += min(H[r] / C.Awash, 1)
+		D[r] = H[r] > 0.05 and min(D[r] + dt * 3, 1) or max(D[r] - dt / C.Dries, 0)
+		wet = max(wet, D[r])
 	end
 	self.run += (V[math.ceil(rows / 2)] or 0) * dt
-	self.full = sum / rows
+	self.full, self.wet = sum / rows, wet
 end
 
 function DeckWash.lay(self: any)
@@ -136,6 +140,7 @@ function DeckWash.lay(self: any)
 	end
 	local rows, cols = self.rows, self.cols
 	local X, Y, Z, NX, NY, NZ, W, M, U, V = self.x, self.y, self.z, self.nx, self.ny, self.nz, self.white, self.much, self.u, self.v
+	local T = self.thin
 	local lean = math.tan(clamp(s.roll or 0, -0.6, 0.6)) * C.Tips
 	local x0, y0, z0 = ShipSim.toWorld(s, 0, 0, 0)
 	local ux, uy, uz = ShipSim.toWorld(s, 0, 1, 0)
@@ -152,10 +157,11 @@ function DeckWash.lay(self: any)
 			local deep = h > 0 and h - clamp(across * lean, -1.6 * h, 1.6 * h) or 0
 			deep *= 1 + C.Rough * noise(self.at[r] * 0.16 - self.run * 0.16, across * 0.21, self.time * 0.9) * 2
 			deep = max(deep - C.Camber * self.size * (1 - side * side) * min(h / (0.4 * self.size), 1), 0) -- her deck is higher in the middle: it bares first, and what is left runs along her sides to the scuppers
-			local y, z = self.floor[r] + (deep > 0.03 and deep + 0.08 or -0.6), self.at[r]
+			local y, z = self.floor[r] + (deep > 0.03 and deep + 0.08 or self.damp[r] > 0 and 0.08 or -0.6), self.at[r]
 			X[c], Y[c], Z[c] = x0 + ax * across + ux * y + bx * z, y0 + ay * across + uy * y + by * z, z0 + az * across + uz * y + bz * z
 			NX[c], NY[c], NZ[c] = ux, uy, uz
 			M[c] = smooth(deep / C.Awash)
+			T[c] = min(deep / 0.3, 1)
 			W[c] = clamp(self.foam[r] * (0.7 + 1.1 * noise(across * 0.13, self.at[r] * 0.1 - self.run * 0.1, 7.7)) + 0.35 * smooth(1 - deep / C.Awash) * self.foam[r], 0, 1)
 			U[c], V[c] = self.at[r] - self.run, across * 1.4
 		end

@@ -3,7 +3,7 @@
 --!optimize 2
 -- Purpose: the water round one hull for the game, cheap enough for every frame: a strip of finer sea along her planks with the foam on it, the wave she throws aside (looked up in WaveShapes, where BowWave's water was recorded), green water on deck, what runs off it, and patches of spray. Pure maths, no instances.
 -- Dependencies: ShipConfig (Lines, Wash, Skirt, Flow), ShipSim, WaveShapes, DeckWash. The drawn sea is passed in as drawn(x, z) -> height, rest x, rest z, r, g, b (nil outside the fine sea).
--- Public: new(hullId, level) -> water; :sea(pose with u and dig, drawn, dt) -> boolean (false: no fine sea here), then :fly(eye, dt); :dip(x, y, z, power) = a blade goes in; :press(x, z, y) -> y for the sea's own corners. To draw, all places counted from her own: .strip { at, normal, r, g, b, faces }, .foam { at, normal, u, v, a, b, faces } (a = closed foam, b = the web it opens into), .groups (each { at, u, v, a, b, faces, awake }: a = its foam, b = its water), .drops { at, u, v, a, faces, awake }. .port .star .fore for the sea, .busy = she throws anything, .tone = the sea's mean colour round her.
+-- Public: new(hullId, level) -> water; :sea(pose with u and dig, drawn, dt) -> boolean (false: no fine sea here), then :fly(eye, dt); :dip(x, y, z, power) = a blade goes in; :press(x, z, y) -> y for the sea's own corners. To draw, all places counted from her own: .strip { at, normal, r, g, b, faces }, .foam { at, normal, u, v, a, b, faces } (a = closed foam, b = the web it opens into), .groups (each { at, u, v, a, b, w, s, faces, awake }: a = its foam, b = its water, w = how white that foam, s = how light that water), .drops { at, u, v, a, w, faces, awake }. .port .star .fore for the sea, .busy = she throws anything, .tone = the sea's mean colour round her.
 
 local ShipConfig = require("./ShipConfig")
 local ShipSim = require("./ShipSim")
@@ -57,7 +57,7 @@ local function grid(rows: number, cols: number): { { number } }
 end
 
 local function group(corners: number, faces: { { number } }): any
-	return { at = table.create(corners, vec(0, 0, 0)), u = zeros(corners), v = zeros(corners), a = zeros(corners), b = zeros(corners), faces = faces, corners = corners, awake = false }
+	return { at = table.create(corners, vec(0, 0, 0)), u = zeros(corners), v = zeros(corners), a = zeros(corners), b = zeros(corners), w = table.create(corners, 1), s = table.create(corners, 1), faces = faces, corners = corners, awake = false }
 end
 
 -- One ring round a hull (or one of two hulls): down one side and back up the other, with a fan at the stem and at the stern.
@@ -184,6 +184,18 @@ function HullWater.new(id: string, level: number)
 		end
 		table.insert(groups, deck)
 	end
+	-- the sea that breaks over a great bow
+	local sheet: any = nil
+	if heavy > 1.3 and level > 0 and line.x == 0 then
+		local tall, wide = F.Sheets[level], 11
+		sheet = group(tall * wide, grid(tall, wide))
+		sheet.rows, sheet.wide, sheet.age, sheet.power, sheet.seed = tall, wide, math.huge, 0, 4.7
+		sheet.roof = F.Roofs[id] or 0
+		for c = 1, sheet.corners do
+			sheet.s[c] = 0.72 -- whole water, darker than the thin stuff beside her
+		end
+		table.insert(groups, sheet)
+	end
 	-- what runs off a flooded deck: on each side a curtain that hangs from the rail
 	local P = F.Spills[level]
 	local spill: any = group(2 * P * 4, {})
@@ -199,7 +211,7 @@ function HullWater.new(id: string, level: number)
 		table.insert(drops.faces, { a, a + 1, a + 2 })
 		table.insert(drops.faces, { a + 1, a + 3, a + 2 })
 	end
-	for _, name in { "x", "y", "z", "vx", "vy", "vz", "born", "life", "size", "kind" } do
+	for _, name in { "x", "y", "z", "vx", "vy", "vz", "born", "life", "size", "kind", "ground" } do
 		drops[name] = zeros(F.Drops[level])
 	end
 	drops.many, drops.next, drops.last = F.Drops[level], 0, 0
@@ -213,7 +225,7 @@ function HullWater.new(id: string, level: number)
 		middles = middles, rings = rings, rows = rows, R = R, solid = solid, mid = mid,
 		strip = { at = table.create(many, up), normal = table.create(many, up), r = zeros(many), g = zeros(many), b = zeros(many), faces = water, corners = many },
 		foam = { at = table.create(over, up), normal = table.create(over, up), u = zeros(over), v = zeros(over), a = zeros(over), b = zeros(over), faces = foam, corners = over },
-		waves = waves, groups = groups, green = green, deck = deck, spill = spill, drops = drops,
+		waves = waves, groups = groups, green = green, deck = deck, sheet = sheet, spill = spill, drops = drops,
 		time = 0, run = 0, count = 0, turn = 0, first = true, busy = false, full = 0, over = 0, port = 0, star = 0, fore = 0, shed = 1, blow = zeros(#waves), dug = zeros(#waves), owed = zeros(#waves), lean = zeros(#waves), tone = { 0.2, 0.4, 0.4 },
 		pose = nil :: any, windX = 0, windZ = 0,
 	}, HullWater)
@@ -309,7 +321,9 @@ function HullWater.sea(self: any, pose: any, drawn: Drawn, dt: number): boolean
 	local baseY, moreY, steep = line.y, line.up, max(b2, 0.3)
 	local cover = (hull.deck + S.Over) * b2
 	local studs, bows = F.Lace, self.reach
-	local wholeX, wholeZ = floor(x0 / studs), floor(z0 / studs)
+	-- its picture runs along her way and is drawn out by it; it stays in the water while she leaves it behind
+	local stretched = studs * F.Drawn
+	local ua, ub, va, vb, gone = a1 / studs, a3 / studs, c1 / stretched, c3 / stretched, self.run / stretched % 1
 	local lift, foamLift = S.Lift, S.Lift + S.FoamLift
 	local r0, g0, b0, tones = 0, 0, 0, 0
 	for h, middle in self.middles do
@@ -439,10 +453,10 @@ function HullWater.sea(self: any, pose: any, drawn: Drawn, dt: number): boolean
 			AT[own + i] = vec(px + dx * d, y - S.Under + lift, pz + dz * d)
 			d = rows[2]
 			AT[own + m + i] = vec(px + dx * d, y + lift, pz + dz * d)
-			local u, v = (x0 + px) / studs - wholeX, (z0 + pz) / studs - wholeZ
-			local rx, rz, rx2, rz2 = X[i] / studs, Q[i] / studs, X[m + i] / studs, Q[m + i] / studs
+			local rx, rz, rx2, rz2 = X[i], Q[i], X[m + i], Q[m + i]
 			FAT[ownF + i] = vec(px + dx * d, y + foamLift, pz + dz * d)
-			FU[ownF + i], FV[ownF + i] = u + dx * d / studs + rx, v + dz * d / studs + rz
+			local ox, oz = px + dx * d + rx, pz + dz * d + rz
+			FU[ownF + i], FV[ownF + i] = ox * ua + oz * ub, ox * va + oz * vb - gone
 			for r = 3, solid - 1 do
 				local t = mid[r]
 				d = rows[r]
@@ -450,19 +464,22 @@ function HullWater.sea(self: any, pose: any, drawn: Drawn, dt: number): boolean
 				AT[own + (r - 1) * m + i] = vec(px + dx * d, y + lift, pz + dz * d)
 				local c = ownF + (r - 2) * m + i
 				FAT[c] = vec(px + dx * d, y + foamLift, pz + dz * d)
-				FU[c], FV[c] = u + dx * d / studs + rx + (rx2 - rx) * t, v + dz * d / studs + rz + (rz2 - rz) * t
+				ox, oz = px + dx * d + rx + (rx2 - rx) * t, pz + dz * d + rz + (rz2 - rz) * t
+				FU[c], FV[c] = ox * ua + oz * ub, ox * va + oz * vb - gone
 			end
 			d = rows[solid]
 			AT[own + (solid - 1) * m + i] = vec(px + dx * d, b + lift, pz + dz * d)
 			local c = ownF + (solid - 2) * m + i
 			FAT[c] = vec(px + dx * d, b + foamLift, pz + dz * d)
-			FU[c], FV[c] = u + dx * d / studs + rx2, v + dz * d / studs + rz2
+			ox, oz = px + dx * d + rx2, pz + dz * d + rz2
+			FU[c], FV[c] = ox * ua + oz * ub, ox * va + oz * vb - gone
 			for r = solid + 1, R do -- farther out only foam lies on the sea
 				d = rows[r]
 				c += m
 				local o = (r - solid + 1) * m + i
 				FAT[c] = vec(px + dx * d, Y[o] - y0 + foamLift * 2, pz + dz * d)
-				FU[c], FV[c] = u + dx * d / studs + X[o] / studs, v + dz * d / studs + Q[o] / studs
+				ox, oz = px + dx * d + X[o], pz + dz * d + Q[o]
+				FU[c], FV[c] = ox * ua + oz * ub, ox * va + oz * vb - gone
 			end
 		end
 		-- which way each corner faces, for the light: half of them each time
@@ -524,10 +541,14 @@ function HullWater.sea(self: any, pose: any, drawn: Drawn, dt: number): boolean
 					end
 					f = min(f * fade, 1.25)
 					FOAM[c] = f
+					local bare = j <= ring.fan + 6 and 1 / (1 + PILE[i] * PILE[i] * 0.6) or 1 -- the swell that stands before her stem is clear water
 					inner = f
 					local o = ownF + (r - 2) * m + i
 					if r < R then
-						FA[o], FB[o] = clamp((f - 0.42) * 2, 0, 1), clamp((f - 0.06) * 2.4, 0, 1)
+						if r > 2 and f > 0.06 then -- the farther from her the more it is torn, in patches that stay in the water
+							f -= F.Torn * (r - 2) / (R - 2) * clamp(0.5 + 1.4 * noise(FV[o] * 11, FU[o] * 9, 4.4), 0, 1)
+						end
+						FA[o], FB[o] = clamp((f - 0.5) * 1.5, 0, 0.9) * bare, clamp((f - 0.06) * 1.7, 0, 0.95) * bare
 					end -- its outer rim is always clear
 				end
 			end
@@ -552,6 +573,7 @@ function HullWater.spray(self: any, x: number, y: number, z: number, vx: number,
 	local i = d.next % d.many + 1
 	d.next = i
 	local life = (vy + sqrt(max(vy * vy + 2 * GRAVITY * max(y - ground, 0), 0))) / GRAVITY
+	d.ground[i] = ground
 	d.x[i], d.y[i], d.z[i], d.vx[i], d.vy[i], d.vz[i], d.born[i], d.life[i], d.size[i], d.kind[i] = x, y, z, vx, vy, vz, self.time, min(life + 0.1, 2.2 * self.slow), size, kind
 	d.last = max(d.last, self.time + d.life[i])
 end
@@ -618,7 +640,8 @@ local function wave(self: any, q: number, dt: number): number
 	end
 	g.awake = true
 	local OUT, HIGH, STATE, MUCH = WaveShapes.out[self.set], WaveShapes.high[self.set], WaveShapes.state[self.set], WaveShapes.much[self.set]
-	local AT, U, V, A, B = g.at, g.u, g.v, g.a, g.b
+	local AT, U, V, A, B, WHITE = g.at, g.u, g.v, g.a, g.b, g.w
+	local heave = 1 + F.Heaves * self.dug[q] * self.weight -- a bow that plunges hard throws higher
 	local y0, lace = self.pose.y, F.Lace * 0.5 * size ^ 0.5
 	local turned = (self.run / lace) % 1
 	local widest = self.rows[min(self.R, self.solid + 1)]
@@ -668,22 +691,27 @@ local function wave(self: any, q: number, dt: number): number
 		local place = (ALONG[j] + g.gone - self.run) / size
 		local wild = 1 + 0.5 * noise(place * 0.1, g.seed, 0.5) + 0.1 * low
 		local tongue = F.Tongues * noise(place * 0.24, g.seed, 7.5)
-		local fade = min((n - j + 1 - part) / 4, 1) * min((j - 0.9 + part) / 2.4, 1) * clamp((LAST - age) / 4, 0, 1) * ((l1 == j or l2 == j) and 0.5 or 1)
+		local fade = min((n - j + 1 - part) / 4, 1) * min((j - 0.9 + part) / 2.4, 1) * clamp((LAST - age) / 4, 0, 1) * ((l1 == j or l2 == j) and 0.1 or 1)
 		local u = (ALONG[j] + g.gone) / lace - turned
+		local pale, older = 1 / (F.Pales * p * size), max(age - HELD, 0) * 0.08
 		local tip = 0
 		for c = 1, ACROSS do
 			local q1, q2, q3, q4 = i1 + c, s2 + c, s3 + c, s4 + c
 			local t = wild + tongue * c
 			local e = (OUT[q1] * w1 + OUT[q2] * w2 + OUT[q3] * w3 + OUT[q4] * w4) * size * t
 			local up = HIGH[q1] * w1 + HIGH[q2] * w2 + HIGH[q3] * w3 + HIGH[q4] * w4
+			up *= up > 0 and heave or 1
+			WHITE[o + c] = clamp(0.1 + up * size * pale + older, 0, 1) -- clear green at its foot, white at its lip, white all through once it comes down
 			local state = STATE[q1] * w1 + STATE[q2] * w2 + STATE[q3] * w3 + STATE[q4] * w4
 			local much = min(MUCH[q1] * w1 + MUCH[q2] * w2 + MUCH[q3] * w3 + MUCH[q4] * w4, 1) * fade
 			local k = o + c
 			AT[k] = vec(px + dx * e, sea + slope * (e < widest and e or widest) + (up > 0 and up * t or up) * size, pz + dz * e)
 			U[k], V[k] = u, e / lace
 			-- torn below 0.4: the water itself goes, its foam stays in webs and then goes too; from there to 1 it is whole and less and less white
-			B[k] = much * (state > 0.45 and 0.8 or state > 0.1 and (state - 0.1) * 2.28 or 0)
-			A[k] = much * (state < 0.25 and 0.4 + state * 2.4 or state < 0.38 and 1 or max(1 - (state - 0.38) * 2.8, 0))
+			local lip = clamp((ACROSS - c) * 0.22 - older * 0.7 + 0.5 * noise(place * 0.8, c * 0.3, g.seed + 3), 0, 1) -- its rim is never a cut edge, and wears away while it falls
+			local thin = clamp(0.5 + 1.3 * noise(place * 0.45, c * 0.4, g.seed), 0.1, 1) -- clear in some places, hardly there in others, never one pane
+			B[k] = much * lip * thin * (state > 0.45 and 0.8 or state > 0.1 and (state - 0.1) * 2.28 or 0)
+			A[k] = much * (0.04 + 0.96 * lip) * (0.3 + 0.7 * WHITE[k]) * (state < 0.25 and 0.4 + state * 2.4 or state < 0.38 and 1 or max(1 - (state - 0.38) * 2.8, 0))
 			tip = e
 		end
 		TIP[j] = tip
@@ -713,10 +741,84 @@ local function plume(self: any, q: number, dt: number)
 	end
 end
 
+-- A great bow that plunges hard goes through the sea: a sheet of it climbs over her stem from side to side, hangs there a moment and comes down on her deck.
+local function breaks(self: any, dt: number)
+	local g = self.sheet
+	if not g then
+		return
+	end
+	local hard = (max(self.dug[1], self.dug[2] or 0) - F.Breaks[1]) / (1 - F.Breaks[1])
+	if hard > 0 and self.way > 4 then
+		if g.age > F.Breaks[4] then
+			g.age, g.power = 0, hard
+		elseif g.age < F.Breaks[2] then
+			g.power = max(g.power, hard)
+		end
+	end
+	g.age += dt / self.slow
+	g.awake = g.age < F.Breaks[4]
+	if not g.awake then
+		return
+	end
+	local hull, line, size, age = self.hull, self.line, self.size, g.age
+	local rise, sinks = smooth(age / F.Breaks[2]), smooth((age - F.Breaks[3]) / (F.Breaks[4] - F.Breaks[3]))
+	local high = F.Sheet[1] * size * (0.55 + 0.45 * g.power) * rise * (1 - 0.85 * sinks)
+	local ahead = F.Sheet[3] * size
+	local far = ahead + F.Sheet[2] * size * (0.35 + 0.65 * smooth(age / F.Breaks[3])) + sinks * 9 * size -- how far aft it reaches
+	local a1, a2, a3, b1, b2, b3, c1, c2, c3 = self.a1, self.a2, self.a3, self.b1, self.b2, self.b3, self.c1, self.c2, self.c3
+	local AT, U, V, A, B, WHITE, wide = g.at, g.u, g.v, g.a, g.b, g.w, g.wide
+	local rail, deck, lace = line.y + self.rail, hull.deck + 0.4, F.Lace * 0.5
+	local gone = self.run / lace % 1
+	local there = rise * (1 - sinks * sinks)
+	for r = 0, g.rows - 1 do
+		local v = r / (g.rows - 1)
+		local z = line.bow - ahead + far * v
+		local half = at(line.high, (z - line.bow) / self.long)
+		if z < line.bow then
+			half *= max(1 - (line.bow - z) / (ahead * 1.6), 0.3)
+		end
+		local climbs = smooth(v / 0.3)
+		local floor_ = line.y + (rail - line.y) * climbs + (deck - rail) * smooth((v - 0.45) / 0.55)
+		local arch = sin(math.pi * v ^ 0.75)
+		local covered = g.roof * smooth((v - 0.12) / 0.4)
+		local torn = 0.5 + 0.9 * noise(v * 3, g.seed, self.time * 0.6)
+		for i = 1, wide do
+			local a = (i - 1) / (wide - 1) * 2 - 1
+			local over = max(abs(a) - 0.7, 0) / 0.3 -- its outer edges hang over her rails into the wave beside her, so that nothing gapes there
+			local x = a * (half + F.Sheet[4] * size * over)
+			local lump = noise(a * 2.3 + g.seed, v * 2.6 - age * 0.8, 3.3)
+			local y = floor_ + covered * (1 - 0.85 * a * a) + high * arch * (1 - 0.3 * a * a) * (1 + 1.1 * lump) - (floor_ - line.y) * 0.75 * over * over
+			local c = r * wide + i
+			AT[c] = vec(a1 * x + b1 * y + c1 * z, a2 * x + b2 * y + c2 * z, a3 * x + b3 * y + c3 * z)
+			U[c], V[c] = x / lace, z / lace * 0.6 - gone
+			local edge = smooth(min(v * 3.2, (1 - v) * 2.5, 1) + lump * 0.5) * (r > 0 and r < g.rows - 1 and 1 or 0)
+			local white = clamp(0.15 + arch * 0.9 + lump * 0.5 + sinks, 0, 1)
+			WHITE[c] = white
+			local shreds = noise(a * 4.5 + g.seed, v * 4 - age * 1.2, 8.1)
+			B[c] = there * edge * clamp(0.6 + shreds * 1.6 - sinks * (0.5 + torn), 0, 1) * 0.55
+			A[c] = there * edge * clamp(white * 1.25 - 0.1 + shreds * 1.3 - sinks * (0.3 + torn), 0, 1)
+		end
+	end
+	if self.green and age > F.Breaks[2] and age < F.Breaks[4] then
+		self.green:pour(line.bow - ahead + far * 0.85, F.Breaks[5] * g.power * dt * self.shed)
+	end
+end
+
 -- Green water on her deck, and what runs off it over her low side. Nothing at all is done while she is dry.
 local function aboard(self: any, dt: number)
 	local green, deck, spill, pose = self.green, self.deck, self.spill, self.pose
-	if green and (self.over > 0 or green.full > 0) then
+	local hit = 0
+	if green then -- thrown water that comes down on her own deck
+		local ring = self.rings[1]
+		for i = ring.fan + 1, ring.half do
+			local p = max(ring.push[i], ring.push[ring.m + 1 - i]) / self.slow - W.Over
+			if p > 0 and (pose.u or 0) > 2 then
+				green:pour(ring.z[i], p * dt * F.Pours * self.shed)
+				hit = p
+			end
+		end
+	end
+	if green and (self.over > 0 or green.full > 0 or hit > 0 or green.wet > 0) then
 		local level, m = self.rings[1].level, self.rings[1].m
 		local spot = deck.spot
 		green.shed = self.shed
@@ -725,16 +827,20 @@ local function aboard(self: any, dt: number)
 			return (level[i] + level[m + 1 - i]) * 0.5
 		end, dt)
 		self.full = max(self.full, green.full)
-		deck.awake = green.full > 0.02
+		deck.awake = green.full > 0.02 or green.wet > 0
 		if deck.awake then
 			green:lay()
 			local AT, X, Y, Z, WHITE, MUCH, U, V, A, B, U0, V0 = deck.at, green.x, green.y, green.z, green.white, green.much, deck.u, deck.v, deck.a, deck.b, green.u, green.v
+			local THIN, DAMP, SHADE, cols = green.thin, green.damp, deck.s, green.cols
 			local x0, y0, z0, lace = pose.x, pose.y, pose.z, F.Lace * 0.5
 			local turned = floor(U0[1] / lace)
 			for c = 1, deck.corners do
 				AT[c] = vec(X[c] - x0, Y[c] - y0, Z[c] - z0)
 				U[c], V[c] = U0[c] / lace - turned, V0[c] / lace
-				B[c], A[c] = MUCH[c] * 0.88, MUCH[c] * WHITE[c]
+				-- a thin sheet hardly hides the boards; where it has run off they stay dark and shine until they are dry
+				local much, thin, damp = MUCH[c], THIN[c], DAMP[(c - 1) // cols + 1]
+				B[c], A[c] = max(much * 0.88, thin * 0.62, damp * F.Damp), max(much, thin * 0.8) * WHITE[c]
+				SHADE[c] = F.Dark + (1 - F.Dark) * max(much, thin * 0.75)
 			end
 		end
 	elseif deck then
@@ -780,7 +886,8 @@ local function patches(self: any, eye: any)
 	if not d.awake then
 		return
 	end
-	local AT, U, V, A = d.at, d.u, d.v, d.a
+	local AT, U, V, A, WHITE, GROUND = d.at, d.u, d.v, d.a, d.w, d.ground
+	local clears = 1 / (F.Clears * self.slow)
 	local X, Y, Z, VX, VY, VZ, BORN, LIFE, SIZE, KIND = d.x, d.y, d.z, d.vx, d.vy, d.vz, d.born, d.life, d.size, d.kind
 	local now, x0, y0, z0 = self.time, self.pose.x, self.pose.y, self.pose.z
 	local ex, ey, ez, windX, windZ = eye.X - x0, eye.Y - y0, eye.Z - z0, self.windX * 0.2, self.windZ * 0.2
@@ -817,7 +924,11 @@ local function patches(self: any, eye: any)
 			d.fresh = true
 		end
 		a = max(a, 0.004)
-		A[c + 1], A[c + 2], A[c + 3], A[c + 4] = a, a, a, a
+		local foot = y0 + y - GROUND[i]
+		for k = c + 1, c + 4 do
+			local white = clamp(0.12 + (foot + (AT[k].y - y) * 0.8) * clears, 0, 1)
+			WHITE[k], A[k] = white, a * (F.Foot + (1 - F.Foot) * white)
+		end
 	end
 end
 
@@ -835,13 +946,14 @@ function HullWater.fly(self: any, eye: any, dt: number)
 		end
 		busy = busy or self.waves[q].awake
 	end
+	breaks(self, dt)
 	aboard(self, dt)
 	patches(self, eye)
 	local n = #self.waves[1].p
 	-- turn 1 is her starboard side (+x)
 	self.star = max(self.star * exp(-dt / 0.9), clamp(fell[1] * 3 / n, 0, 1))
 	self.port = max(self.port * exp(-dt / 0.9), clamp(fell[2] * 3 / n, 0, 1))
-	self.busy = busy or self.spill.awake or self.drops.awake or self.deck ~= nil and self.deck.awake
+	self.busy = busy or self.spill.awake or self.drops.awake or self.deck ~= nil and self.deck.awake or self.sheet ~= nil and self.sheet.awake
 end
 
 -- Where a corner of the sea's own grid has to go so that it stays under the strip and out of the hull.

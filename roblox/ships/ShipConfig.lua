@@ -532,6 +532,7 @@ ShipConfig.Deck = {
 	Fills = 7, Most = 3.2, Rush = 24, -- how soon it stands as high as the sea outside, the deepest it stands (for 100 studs of hull), how fast it comes aft
 	Fall = 40, Rubs = 0.5, Fastest = 55, -- studs/s2 down the slope of her deck, 1/s it is held by planks and gear, studs/s
 	Drains = 1.7, Leans = 5, Clears = 5, -- seconds until most has run out, how much sooner when she leans, until its foam is gone
+	Dries = 14, -- seconds until wet boards are dry again
 	Pours = 0.16, Poured = 1.6, -- how much of what is thrown over the rail stays, and the deepest that alone makes it
 	Tips = 0.8, Rough = 0.8, Awash = 2.4, Camber = 0.7, -- share of her lean at which it heaps up, how uneven it runs, depth from which it hides the planks, how much higher her deck is in the middle (100 studs of hull)
 }
@@ -558,7 +559,12 @@ ShipConfig.Flow = {
 	Laps = { 6, 10 }, -- lying still: lighter than this nothing is thrown, and how much harder until all of it is
 	Least = 2.2, Landed = 17, Tongues = 0.03, -- throws lighter than this are no wave; the picture of a wave in which it strikes the sea; how differently two neighbours fly
 	Crumbles = 7, Crumbs = 2.2, Plume = 1.5, -- from which throw its lip breaks into spray, how many patches a second; how many for each patch there is, where a great bow digs in
+	Heaves = 0.33, -- so much higher where a great bow plunges hard
+	Breaks = { 0.5, 0.4, 0.9, 2, 40 }, Sheet = { 10, 26, 3, 4 }, Roofs = { Ironside = 12 }, Sheets = { [0] = 0, 6, 8, 9 }, -- the sea over her bow: from which plunge, seconds until it stands, until it falls, until it is gone, what it brings on deck; how high, how far aft, how far ahead, how far over her rails (studs for 100 of hull); places along it; how high a roof stands over that deck
+	Pales = 0.2, Clears = 11, Foot = 0.5, -- height at which thrown water is white (by its throw), and a patch of spray (studs); how clear a patch is at its foot
+	Damp = 0.4, Dark = 0.2, Pours = 2.5, -- wet boards: how strongly they darken, how dark; how much more of what is thrown stays on deck
 	Glass = 11, -- corners across a slice, for the streaks in it
+	Drawn = 1.9, Torn = 0.5, -- foam: drawn out so much along her way, torn so much far from her
 	Lace = 84, Lasts = 8, Spread = 0.4, Froth = 0.045, Lands = 0.045, Rubs = 0.02, Mark = 16, -- foam: studs its picture covers, seconds, how it spreads outwards, what rubbing and landing water leave, how wide
 }
 

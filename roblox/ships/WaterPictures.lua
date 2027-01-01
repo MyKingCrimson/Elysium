@@ -62,32 +62,41 @@ local function lace(out: buffer, y: number, from: number, over: number)
 	local v = y / size
 	for x = 0, size - 1 do
 		local u = x / size
-		local bu, bv = u + 0.03 * (grain(u, v, 12, 3) - 0.5), v + 0.03 * (grain(u, v, 12, 29) - 0.5)
+		local wu, wv = grain(u, v, 5, 41) - 0.5, grain(u, v, 5, 53) - 0.5 -- pulled about, so that no net is even
+		local bu, bv = u + 0.11 * wu + 0.03 * (grain(u, v, 12, 3) - 0.5), v + 0.11 * wv + 0.03 * (grain(u, v, 12, 29) - 0.5)
 		local patch = grain(bu, bv, 4, 11) * 0.5 + grain(bu, bv, 9, 17) * 0.5
-		local field = 0.95 * patch + 0.34 * bubbles(bu, bv, 13, 5) + 0.24 * bubbles(bu, bv, 35, 37) + 0.14 * grain(bu, bv, 64, 23)
+		local wide = clamp((grain(u, v, 6, 7) - 0.38) * 5, 0, 1) -- here large holes, there small ones
+		local holes = bubbles(bu, bv, 8, 5) * wide + bubbles(bu, bv, 24, 37) * (1 - wide)
+		local field = 0.8 * patch + 0.5 * holes + 0.2 * bubbles(bu, bv, 45, 19) + 0.16 * grain(bu, bv, 64, 23)
 		local solid = clamp((field - from) / over, 0, 1)
 		local lump = grain(bu, bv, 24, 9) * 0.6 + grain(bu, bv, 60, 1) * 0.4
 		writeu32(out, (y * size + x) * 4, dot(0.84 + 0.24 * lump, solid * solid * (3 - 2 * solid) * (0.86 + 0.14 * lump)))
 	end
 end
 
--- Four patches of spray, two by two. Above: ragged white that ends in drops. Below: a scatter of single drops.
+-- Four patches of spray, two by two, drawn along the way they fly (up in the picture). Above: torn strands with holes between them. Below: thinner strands and a few big drops.
 local function spray(out: buffer, y: number)
 	local size = WaterPictures.Spray
 	local half = size // 2
 	local b = (y % half + 0.5) / half * 2 - 1
+	local low = y >= half
 	for x = 0, size - 1 do
 		local a = (x % half + 0.5) / half * 2 - 1
-		local twin = (x // half) * 7.3 + (y // half) * 3.1
+		local twin = (x // half) * 7.3 + (low and 3.1 or 0)
+		local bent = a + 0.28 * noise(b * 1.7 + twin, 2.2, 5.5) + 0.1 * noise(b * 5 + twin, a * 3, 8.5)
 		local r = sqrt(a * a + b * b)
-		local broad, fine = 0.5 + noise(a * 2.6 + twin, b * 1.6, 9.3), 0.5 + 0.65 * noise(a * 11 + twin, b * 8, 3.7) + 0.5 * noise(a * 23 + twin, b * 17, 5.1)
-		local solid
-		if y < half then
-			solid = clamp((broad * 0.55 + fine * 0.8 - 0.1 - r * 0.72) / 0.28, 0, 1)
-		else
-			solid = clamp((fine * 1.25 + broad * 0.25 - 0.62 - r * 0.3) / 0.12, 0, 1)
+		local strand = 0.5 + 0.85 * noise(bent * 5.5 + twin, b * 1.1, 9.3) + 0.3 * noise(bent * 13 + twin, b * 2.6, 3.7)
+		local bits = noise(a * 15 + twin, b * 13, 5.1)
+		local solid = clamp((strand + 0.5 * bits - (low and 0.42 or 0.2) - r * r * 0.5) / 0.34, 0, 1)
+		if low then
+			for k = 1, 9 do
+				local q = (k + x // half * 9) * 2
+				local dx, dy = a - (dice[q + 40] * 1.7 - 0.85), b - (dice[q + 41] * 1.7 - 0.85)
+				local big = 0.035 + 0.07 * dice[q + 90]
+				solid = math.max(solid, clamp((big - sqrt(dx * dx + dy * dy * 0.45)) / 0.03, 0, 1))
+			end
 		end
-		writeu32(out, (y * size + x) * 4, dot(0.86 + 0.28 * fine * broad, solid * clamp((1 - r) / 0.2, 0, 1) * 0.94))
+		writeu32(out, (y * size + x) * 4, dot(0.82 + 0.3 * strand, solid * clamp((1 - r) / 0.16, 0, 1) * (0.72 + 0.22 * clamp(strand, 0, 1))))
 	end
 end
 

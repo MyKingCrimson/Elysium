@@ -61,16 +61,16 @@ for i = first, first + many - 1 do
 	w:paint(sheet) water:paint(foam, { 0.42, 0.66, 0.64 })
 	print("B") print(buffer.tostring(b)) print(buffer.tostring(sheet)) print(buffer.tostring(foam))
 	if flow then
-		local b, q = buffer.create(nl * 40 + nb * 16 + nd * 24), 0
+		local b, q = buffer.create(nl * 44 + nb * 20 + nd * 28), 0
 		local function put(v) buffer.writef32(b, q, v) q += 4 end
 		local x, y, z = fnow[1] - o.x, fnow[2], fnow[3] - o.z
 		local function place(v) put(v.x + x) put(v.y + y) put(v.z + z) end
 		local g = flow.foam
-		for k = 1, g.corners do place(g.at[k]) local n = g.normal[k] put(n.x) put(n.y) put(n.z) put(g.u[k]) put(g.v[k]) put(g.a[k]) put(g.b[k]) end
-		for _, g in flow.groups do for k = 1, g.corners do place(g.at[k]) put(0) put(1) put(0) put(g.u[k]) put(g.v[k]) put(g.awake and g.a[k] or 0) put(0) end end
-		for _, g in flow.groups do if g ~= flow.spill then for k = 1, g.corners do place(g.at[k]) put(g.awake and g.b[k] or 0) end end end
+		for k = 1, g.corners do place(g.at[k]) local n = g.normal[k] put(n.x) put(n.y) put(n.z) put(g.u[k]) put(g.v[k]) put(g.a[k]) put(g.b[k]) put(1) end
+		for _, g in flow.groups do for k = 1, g.corners do place(g.at[k]) put(0) put(1) put(0) put(g.u[k]) put(g.v[k]) put(g.awake and g.a[k] or 0) put(0) put(g.w[k]) end end
+		for _, g in flow.groups do if g ~= flow.spill then for k = 1, g.corners do place(g.at[k]) put(g.awake and g.b[k] or 0) put(g.s[k]) end end end
 		g = flow.drops
-		for k = 1, g.corners do place(g.at[k]) put(g.u[k]) put(g.v[k]) put(g.a[k]) end
+		for k = 1, g.corners do place(g.at[k]) put(g.u[k]) put(g.v[k]) put(g.a[k]) put(g.w[k]) end
 		print(buffer.tostring(b))
 	end
 end

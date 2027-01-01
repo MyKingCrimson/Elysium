@@ -18,13 +18,34 @@ local clamp, min = math.clamp, math.min
 
 type Skin = { mesh: EditableMesh, part: MeshPart, verts: { any }, colors: { any }, uvs: { any }, normals: { any } }
 -- A stretch of corners that wakes and sleeps by itself; shown = it was awake the last time it was written.
-type Piece = { from: any, verts: { any }, colors: { any }, uvs: { any }, spot: { Vector2 }, bodyVerts: { any }?, bodyColors: { any }?, shown: boolean }
-type Drawn = { water: any, level: number, strip: Skin?, lace: Skin?, web: Skin?, body: Skin?, drops: Skin?, pieces: { Piece }, spray: Piece?, foamIds: any, color: { Color3 }, spot: { Vector2 }, tone: { number }, ready: boolean, dead: boolean, busy: boolean, wait: number, half: boolean, passed: number, laid: boolean, turn: number }
+type Piece = { from: any, verts: { any }, colors: { any }, uvs: { any }, spot: { Vector2 }, bodyVerts: { any }?, bodyColors: { any }?, shown: boolean, hue: { Color3 }, light: { Color3 } }
+type Drawn = { water: any, level: number, strip: Skin?, lace: Skin?, web: Skin?, body: Skin?, drops: Skin?, pieces: { Piece }, spray: Piece?, foamIds: any, color: { Color3 }, spot: { Vector2 }, tone: { number }, shade: { Color3 }, ready: boolean, dead: boolean, busy: boolean, wait: number, half: boolean, passed: number, laid: boolean, turn: number }
 
 local ShipSpray = {}
 local quality = 2
 local drawn: { [any]: Drawn } = {}
 local folder: Folder?
+local STEPS = 10
+local greys: { Color3 } = {} -- how light water is, from 0 to 1
+for i = 0, STEPS do
+	greys[i + 1] = Color3.new(i / STEPS, i / STEPS, i / STEPS)
+end
+
+-- The shades between the grey-green foot of thrown water and its white top, mixed anew when the sea's colour has drifted: no colour is made per corner.
+local function shades(tone: { number }): { Color3 }
+	local out, most = {}, math.max(tone[1], tone[2], tone[3], 0.05)
+	local foot = Color3.new(0.25 + 0.3 * tone[1] / most, 0.25 + 0.31 * tone[2] / most, 0.25 + 0.3 * tone[3] / most)
+	for i = 0, STEPS do
+		out[i + 1] = foot:Lerp(Color3.new(1, 1, 1), i / STEPS)
+	end
+	return out
+end
+
+local function pick(from: { number }, shade: { Color3 }, into: { Color3 }, many: number)
+	for i = 1, many do
+		into[i] = shade[(from[i] * STEPS + 0.5) // 1 + 1]
+	end
+end
 local askAt = 0 -- when to look again for what is missing
 local finish: any -- the sea's own finish(mesh, ids); without it (an old sea) nothing is drawn here and ShipView's plain burst stays
 local fresh: any -- the sea's own way to a new mesh, where it has one: meshes take turns, so that the water itself never goes short
@@ -175,7 +196,7 @@ local function build(d: Drawn, id: string)
 	corners, bodies = foam.corners, 0
 	for _, g in water.groups do
 		local n = g.corners
-		local piece: Piece = { from = g, verts = cut(lace.verts, corners, n), colors = cut(lace.colors, corners, n), uvs = cut(lace.uvs, corners, n), spot = table.create(n, Vector2.zero), shown = true }
+		local piece: Piece = { from = g, verts = cut(lace.verts, corners, n), colors = cut(lace.colors, corners, n), uvs = cut(lace.uvs, corners, n), spot = table.create(n, Vector2.zero), shown = true, hue = {}, light = {} }
 		corners += n
 		if g ~= water.spill then
 			piece.bodyVerts, piece.bodyColors = cut(body.verts, bodies, n), cut(body.colors, bodies, n)
@@ -185,7 +206,7 @@ local function build(d: Drawn, id: string)
 	end
 	local s = d.drops
 	if s then
-		d.spray = { from = drops, verts = s.verts, colors = s.colors, uvs = s.uvs, spot = table.create(drops.corners, Vector2.zero), shown = true }
+		d.spray = { from = drops, verts = s.verts, colors = s.colors, uvs = s.uvs, spot = table.create(drops.corners, Vector2.zero), shown = true, hue = {}, light = {} }
 	end
 	d.ready = true -- last: from now on she is drawn
 end
@@ -246,6 +267,7 @@ local function writeSea(d: Drawn)
 	local t, now = d.tone, water.tone
 	if math.abs(t[1] - now[1]) + math.abs(t[2] - now[2]) + math.abs(t[3] - now[3]) > C.Changes then
 		t[1], t[2], t[3] = now[1], now[2], now[3]
+		d.shade = shades(t)
 		local body = d.body :: Skin
 		body.part.Color = Color3.new(min(t[1] * C.Lighter * 0.9, 1), min(t[2] * C.Lighter * 1.1, 1), min(t[3] * C.Lighter * 1.05, 1))
 	end
@@ -254,6 +276,7 @@ end
 -- What flies. A piece that sleeps is written once more, clear, and then left alone.
 local function writeThrown(d: Drawn)
 	local lace, body = (d.lace :: Skin).mesh, (d.body :: Skin).mesh
+	local hues = d.turn % 2 == 0 -- how white it is changes slowly: every other time
 	for _, piece in d.pieces do
 		local g = piece.from
 		if g.awake or piece.shown then
@@ -265,6 +288,14 @@ local function writeThrown(d: Drawn)
 				end
 				lace:BatchSetValues(piece.verts, g.at)
 				lace:BatchSetValues(piece.uvs, spot)
+				if hues or not piece.shown then
+					pick(g.w, d.shade, piece.hue, g.corners)
+					lace:BatchSetValues(piece.colors, piece.hue)
+					if piece.bodyColors and (g == d.water.deck or not piece.shown) then
+						pick(g.s, greys, piece.light, g.corners)
+						body:BatchSetValues(piece.bodyColors, piece.light)
+					end
+				end
 				if piece.bodyVerts then
 					body:BatchSetValues(piece.bodyVerts, g.at)
 				end
@@ -296,6 +327,10 @@ local function writeThrown(d: Drawn)
 				g.a[i] = 0
 			end
 		end
+		if g.awake and (hues or not piece.shown) then
+			pick(g.w, d.shade, piece.hue, g.corners)
+			mesh:BatchSetValues(piece.colors, piece.hue)
+		end
 		mesh:BatchSetValues(piece.verts, g.at)
 		mesh:BatchSetValues(piece.colors, g.a)
 		piece.shown = g.awake
@@ -304,7 +339,7 @@ end
 
 local function begin(ship: any, level: number): Drawn
 	local d: Drawn = {
-		water = HullWater.new(ship.hull, level), level = level, pieces = {}, foamIds = nil, color = {}, spot = {}, tone = { -1, -1, -1 },
+		water = HullWater.new(ship.hull, level), level = level, pieces = {}, foamIds = nil, color = {}, spot = {}, tone = { -1, -1, -1 }, shade = greys,
 		ready = false, dead = false, busy = true, wait = C.Every, half = false, passed = 0, laid = false, turn = 0,
 	}
 	task.spawn(function()
