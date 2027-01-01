@@ -8,12 +8,12 @@ import sys, os
 here, live, tmp = sys.argv[1:]
 sys.path.insert(0, here + "/install")
 import build
-out = ["--!nocheck", "local env: any = {}", "local real = require", "local game, Instance, workspace, print",
-       "local function use() game, Instance, workspace, print = env.game, env.Instance, env.workspace, env.print end", "local files = {"]
+out = ["--!nocheck", "local env: any = {}", "local real = require", "local game, Instance, workspace, print, Region3, Vector3, Enum, task",
+       "local function use() game, Instance, workspace, print, Region3, Vector3, Enum, task = env.game, env.Instance, env.workspace, env.print, env.Region3, env.Vector3, env.Enum, env.task end", "local files = {"]
 for f in sorted(os.listdir(live)):
     place, name = f[:-4].rsplit(".", 1)
     place = place.replace("StarterPlayer.StarterPlayerScripts", "StarterPlayerScripts")
-    if place in ("ReplicatedStorage", "ServerScriptService", "StarterPlayerScripts") and name.isalnum() and (name.startswith("Sea") or name in ("WaterSystem", "ElysiumTheme", "AdminServer")):
+    if place in ("ReplicatedStorage", "ServerScriptService", "StarterPlayerScripts") and name.isalnum() and (name.startswith("Sea") or name in ("WaterSystem", "ElysiumTheme", "AdminServer", "BelowClient")):
         out.append(f'["{place}.{name}"] = {build.quote(build.read(live, f))},')
 out.append("}")
 for n, file in (("update", "update_sea_playtest.lua"), ("undo", "undo_sea_playtest.lua")):

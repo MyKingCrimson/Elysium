@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: the bright soft heart of what shines below: a glow laid on the water at the very spot where the eye looks through it at a jellyfish or a coral.
 -- The water's own grid is far too coarse for a thing of five studs; this is one small picture each, and it lights nothing.
--- Dependencies: SeaConfig.Heart, Sea.open, SeaClear.seen, the glow SeaPaint paints. Client only.
+-- Dependencies: SeaConfig.Heart, the water's open, SeaClear.seen, the glow SeaPaint paints. Client only.
 -- Public: new(folder, picture, level) -> hearts; hearts:step(surface, eye, lists, now), hearts:destroy()
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -9,7 +9,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local shared = ReplicatedStorage :: any
 local Config = require(shared:WaitForChild("SeaConfig"))
 local SeaClear = require(shared:WaitForChild("SeaClear"))
-local Sea = require(shared:WaitForChild("Sea"))
 local HEART, CLEAR = Config.Heart, Config.Clear
 
 type Glow = { at: Attachment, gui: BillboardGui, soft: ImageLabel, core: ImageLabel, colour: Color3? }
@@ -65,7 +64,7 @@ end
 
 -- lists = by owner: { x, y, z, radius, colour: Color3, strength, core: boolean? } each. The first come are shown.
 function SeaHeart.step(self: any, surface: any, eye: Vector3, lists: { [any]: { any } }, now: number)
-	local still, night, grey, open = surface.still, surface.night, surface.air.grey, if next(lists) then Sea.open(eye.X, eye.Z, now) else 0
+	local still, night, grey, open = surface.still, surface.night, surface.air.grey, if next(lists) then surface.water.open(eye.X, eye.Z, now) else 0
 	local glows: { Glow } = self.glows
 	local used = 0
 	for _, list in lists do

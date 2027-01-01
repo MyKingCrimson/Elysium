@@ -70,7 +70,7 @@ for i = 1, #PATCHES do
 	end
 end
 
--- 4. the old Terrain water leaves the open sea (rivers, lakes, the Sunless Sea and the city copies keep theirs)
+-- 4. the old Terrain water leaves the open sea (rivers, lakes and the city copies keep theirs)
 local folder = Instance.new("Folder")
 for _, m in MODULES do -- fresh copies: the command bar remembers old ones
 	if m.place == "ReplicatedStorage" then

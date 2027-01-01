@@ -42,7 +42,7 @@ function SeaService.disturb(record: any): number?
 	if type(record) ~= "table" or not KINDS[record.kind] then
 		return nil
 	end
-	local clean: any = { kind = record.kind }
+	local clean: any = { kind = record.kind, water = if record.water and Sea[record.water] then record.water else nil }
 	for _, key in NUMBERS do
 		local v = record[key]
 		if v ~= nil then
@@ -131,7 +131,7 @@ function SeaService.beast(id: string, record: any?): boolean
 			return false
 		end
 	end
-	beasts[id] = { who = record.who, path = path, feet = if #feet > 0 then feet else nil }
+	beasts[id] = { who = record.who, water = if record.water and Sea[record.water] then record.water else nil, path = path, feet = if #feet > 0 then feet else nil }
 	sendBeasts()
 	return true
 end

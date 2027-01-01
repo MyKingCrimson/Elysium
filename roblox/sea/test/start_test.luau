@@ -115,7 +115,7 @@ return function(mods: { [string]: (any) -> any }, theme: (any) -> any, real: any
 			s.Parent = parent
 			s.late = client -- only WaitForChild finds it: it may still be on its way
 		end
-		for _, name in { "Sea", "SeaConfig", "SeaClock", "SeaSurface", "SeaFar", "SeaLight", "SeaClear", "SeaWhirl", "SeaBeast", "SeaStrokes", "SeaChurn", "SeaField", "SeaFloat", "SeaBedData", "SeaShoreData", "SeaPoolData", "SeaCoastData1", "SeaCoastData2", "SeaCoastData3", "ElysiumTheme", "QualityService", "ElysiumUI" } do arrive(storage, name) end
+		for _, name in { "Sea", "SeaWater", "SeaConfig", "SeaClock", "SeaSurface", "SeaFar", "SeaLight", "SeaClear", "SeaWhirl", "SeaBeast", "SeaStrokes", "SeaChurn", "SeaField", "SeaFloat", "SeaBedData", "SeaShoreData", "SeaPoolData", "SeaCoastData1", "SeaCoastData2", "SeaCoastData3", "ElysiumTheme", "QualityService", "ElysiumUI" } do arrive(storage, name) end
 		for _, name in { "SeaPaint", "SeaMesh", "SeaCollar", "SeaSpray", "SeaGlint", "SeaHeart", "SeaPools", "SeaCoast", "SeaFocus", "SeaRender", "SeaSwim", "SeaService", "SeaFinds" } do arrive(home, name) end
 		services.ReplicatedStorage = storage
 
@@ -446,12 +446,66 @@ return function(mods: { [string]: (any) -> any }, theme: (any) -> any, real: any
 		end
 	end
 
+	-- the seas under the ground: the same meshes go down with the camera and come up again
+	for level = 0, 3, 3 do
+		local env = world(true, true)
+		env.level = level
+		attempt(`down and up again, level {level}`, function()
+			local camera = env.services.Workspace.CurrentCamera
+			camera.CFrame = cfNew(1400, 40, 17460)
+			env.run("SeaClient", env.home)
+			local render = env.run("SeaRender", env.home)
+			local player = env.services.Players.LocalPlayer
+			local function run(n)
+				local spent, longest = 0, 0
+				for _ = 1, n do
+					env.now += 1 / 60
+					local clock = os.clock()
+					env.frame()(1 / 60)
+					local took = os.clock() - clock
+					spent, longest = spent + took, math.max(longest, took)
+				end
+				return spent / n * 1000, longest * 1000
+			end
+			local function parts(name)
+				local low, high, n = math.huge, -math.huge, 0
+				for _, kid in env.services.Workspace.ClientSea.order do
+					if kid.Name == name and not kid.gone and kid.Parent then
+						low, high, n = math.min(low, kid.CFrame.Y), math.max(high, kid.CFrame.Y), n + 1
+					end
+				end
+				return low, high, n
+			end
+			local above = run(120)
+			for _, place in { { 1130, -2960, -2300, -3000 }, { 9000, -6380, 300, -6400 } } do
+				player:SetAttribute("InCave", true)
+				player:SetAttribute("UnderSea", true)
+				camera.CFrame = cfNew(place[1], place[2], place[3])
+				local _, longest = run(90)
+				local low, high, n = parts("Water")
+				check(`the water lies at {place[4]}`, n == 4 and low == place[4] and high == place[4], `{n} pieces from {low} to {high}`)
+				local y, _, _, r, g, b = render.at(place[1] + 20, place[3] + 12)
+				check("and is drawn there, calm and dark", y ~= nil and math.abs(y - place[4]) < 1.5 and math.max(r, g, b) < 0.3 and r <= b, `{y}: {r}, {g}, {b}`)
+				local cost = run(120)
+				print(`      {math.round(cost * 100) / 100} ms a frame below, {math.round(above * 100) / 100} above; the longest while it goes over {math.round(longest * 10) / 10}`)
+			end
+			player:SetAttribute("InCave", nil)
+			camera.CFrame = cfNew(1400, 40, 17460)
+			run(90)
+			local low, high, n = parts("Water")
+			check("up again the sea lies where it was", n == 4 and low == 0 and high == 0, `{n} pieces from {low} to {high}`)
+			check("nothing to warn of", #env.warnings == 0, env.warnings[1])
+		end)
+	end
+
 	-- the pitch black Sunless Sea, once this sea fills it
 	for level = 0, 3, 3 do
 		local env = world(true, true)
 		env.level = level
 		attempt(`fire on black water, level {level}`, function()
-			local w = env.shared("SeaConfig").Whirls.upper
+			local config = env.shared("SeaConfig")
+			local w = config.GreatWhirl
+			config.Whirls.upper, config.Dark.On = w, true
 			env.services.Lighting.ClockTime = 12
 			env.services.Workspace.CurrentCamera.CFrame = cfNew(w.x + 1500, 40, w.z)
 			env.run("SeaClient", env.home)

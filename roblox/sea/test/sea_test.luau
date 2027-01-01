@@ -244,7 +244,7 @@ do
 	local spots, bare, skirtShort, high = 0, 0, 0, -math.huge
 	for px = -30000, 30000, 500 do
 		for pz = -30000, 30000, 500 do
-			if Field.shore(px, pz) > 300 and Field.region(px, pz) ~= "sunless" then
+			if Field.shore(px, pz) > 300 then
 				spots += 1
 				if not lying[(math.floor(px / size) + 0.5) * size .. "," .. (math.floor(pz / size) + 0.5) * size] then
 					bare += 1
@@ -458,11 +458,42 @@ do
 	check("what floats rides the same water", worst < 0.6, ("off by at most %.2f studs"):format(worst))
 end
 
--- 8. the great whirlpool: quiet while the Sunless Sea keeps its old water, then what a ship feels is what the strokes show
+-- 8. three waters, one above the other
+do
+	local under, core = Sea.under, Sea.core
+	check("every height has its water", Sea.at(300) == Sea and Sea.at(-400) == Sea and Sea.at(-1501) == under and Sea.at(-3050) == under and Sea.at(-4200) == core and Sea.at(-9000) == core, "")
+	for _, water in { under, core } do
+		local high, low, drift, level = -math.huge, math.huge, 0, 0
+		local hour, was = 0, nil
+		for i = 0, 3000 do
+			local x, z, t = -14000 + (i * 977) % 27000, -7000 + (i * 613) % 12000, i * 37
+			local y = water.height(x, z, t)
+			high, low = math.max(high, y - water.base), math.min(low, y - water.base)
+			local cx, cz = water.current(x, z, t)
+			drift = math.max(drift, math.abs(cx), math.abs(cz - 2))
+			level = math.max(level, math.abs(water.level(x, z, t) - water.base))
+		end
+		local y = water.height(1130, -2526, 50) -- at an island it is stiller still
+		check(`{water.id}: calm, no tide, all of it goes south`, high < 1 and low > -1 and high > 0.2 and drift < 1e-6 and level == 0 and math.abs(y - water.base) < 0.5,
+			("waves %.2f to %.2f"):format(low, high))
+		check(`{water.id}: covers, and knows its floor`, water.covers(0, 0) and water.bed(0, 0) < water.base - 30 and water.region(0, 0) == water.id and water.depth(0, 0, 5) > 30, "")
+		check(`{water.id}: the same through place and surface`, math.abs(water.surface(water.place(200, 300), 200, 300, 9, 0) - water.height(200, 300, 9)) < 0.35, "")
+	end
+	Sea.setRough(1.5, 1.5, 0, 1)
+	check("a storm above does not reach below", math.abs(under.height(0, 0, 100) - under.base) < 1 and under.rough(100) == 1, "")
+	Sea.setRough(1, 1, 0, 1)
+	local lowest = 0
+	for t = 0, 4000, 50 do lowest = math.min(lowest, Sea.level(9560, 960, t)) end
+	check("the Sunless Sea is this water, without a tide", Sea.covers(9560, 960) and Sea.covers(4700, 0) and lowest == 0 and math.abs(Sea.height(9560, 960, 70)) < 3, "")
+	check("Siren's End has water in its harbour", Sea.covers(4650, -3450) and Sea.shore(4650, -3450) > 100 and Sea.shore(4100, -3450) < 0, "")
+	check("no whirlpool while the island stands", Sea.whirlpool == nil and Sea.whirl(9800, 2260, 60) == nil and Sea.height(9800, 2260, 60) > -3, "")
+end
+
+-- 8b. the great whirlpool: what a ship feels is what the strokes show
 local Whirl, Strokes = require("./SeaWhirl"), require("./SeaStrokes")
-local w = Config.Whirls.upper
-check("no whirlpool in the old water", Sea.whirl(w.x + 700, w.z, 60) == nil and Sea.current(w.x + 700, w.z, 60) == 0 and Sea.height(w.x + 700, w.z, 60) == 0, "")
-Config.SunlessOurs = true
+local w = Config.GreatWhirl
+local plain = Sea
+local Sea = require("./SeaWater").build({ id = "upper", base = 0, bottom = -1500, field = plain.field, whirl = w, tide = true })
 local r, arm, sx, sz = Sea.whirl(w.x + 700, w.z, 60)
 local cx, cz = Sea.current(w.x + 700, w.z, 60)
 check("it turns from east to south and draws in", r == 700 and arm >= 0 and arm <= 1 and sx == 0 and sz == 1 and cz > 25 and cx < -3, ("stream %.0f, pull %.0f"):format(cz, -cx))
@@ -501,5 +532,4 @@ for i = 0, 4000 do
 	steep = math.max(steep, math.abs(Whirl.shape(w, x + 2, z, t0) - y0) / 2)
 end
 check("its water heaves without a jump", jump < 1.5 and steep < 1.6, ("most in one frame %.2f studs, steepest %.2f"):format(jump, steep))
-Config.SunlessOurs = false
 print(failed == 0 and "ALL OK" or (failed .. " FAILED"))

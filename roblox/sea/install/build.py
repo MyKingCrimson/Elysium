@@ -18,7 +18,7 @@ import patches
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, "..", "src")
-SHARED = ["SeaConfig", "SeaBedData", "SeaShoreData", "SeaPoolData", "SeaCoastData1", "SeaCoastData2", "SeaCoastData3", "SeaField", "SeaWhirl", "SeaBeast", "Sea", "SeaStrokes", "SeaClock", "SeaFloat", "SeaLight", "SeaClear", "SeaFar", "SeaChurn", "SeaSurface"]
+SHARED = ["SeaConfig", "SeaBedData", "SeaShoreData", "SeaPoolData", "SeaCoastData1", "SeaCoastData2", "SeaCoastData3", "SeaField", "SeaWhirl", "SeaBeast", "SeaWater", "Sea", "SeaStrokes", "SeaClock", "SeaFloat", "SeaLight", "SeaClear", "SeaFar", "SeaChurn", "SeaSurface"]
 MODULES = [("ReplicatedStorage", n, "ModuleScript", f"shared/{n}.lua") for n in SHARED] + [
     ("ServerScriptService", "SeaService", "ModuleScript", "server/SeaService.lua"),
     ("ServerScriptService", "SeaFinds", "ModuleScript", "server/SeaFinds.lua"),
@@ -97,6 +97,47 @@ def build():
 LANDMARKS = ["rib1__bone", "rib2__bone", "rib3__bone", "vert__bone", "hall__army_stone", "hall__slate", "hall__plain", "titan__bone", "titan__plain", "skull__bone", "skull__plain"]
 
 
+# What the playtest's other scripts give up now that all water is ours: (place, name, find, put). Undo puts the kept script back.
+THEME = read(SRC, "theme_sea.lua.txt")
+
+
+def theme_block(first, last):
+    """The lines of theme_sea.lua.txt from the one that begins with first up to the one that begins with last."""
+    return THEME[THEME.index("\n" + first) + 1:THEME.index("\n" + last) + 1]
+
+
+UPDATE_PATCHES = [
+    ("ReplicatedStorage", "ElysiumTheme", "\tfoam = UI.Strike.SeaFoam, sand =", theme_block("\t-- the seas under the ground", "\tfoam = UI.Strike") + "\tfoam = UI.Strike.SeaFoam, sand ="),
+    ("ReplicatedStorage", "ElysiumTheme", "\tUnder = { Tint", theme_block("\tBelow = {", "\tUnder = {") + "\tUnder = { Tint"),
+    ("StarterPlayerScripts", "BelowClient", """local function waters()
+	local terrain = workspace.Terrain
+	terrain.WaterColor, terrain.WaterTransparency, terrain.WaterReflectance = LOOK.Water, 0.1, 0.5
+	terrain.WaterWaveSize, terrain.WaterWaveSpeed = 0.12, 6
+end
+
+""", ""),
+    ("StarterPlayerScripts", "BelowClient", """	was.water = { terrain.WaterColor, terrain.WaterTransparency, terrain.WaterReflectance, terrain.WaterWaveSize, terrain.WaterWaveSpeed }
+""", ""),
+    ("StarterPlayerScripts", "BelowClient", "	waters()\n	hide(", "	hide("),
+    ("StarterPlayerScripts", "BelowClient", "look() waters() end", "look() end"),
+    ("StarterPlayerScripts", "BelowClient", """	if was.water then
+		local terrain, w = workspace.Terrain, was.water
+		terrain.WaterColor, terrain.WaterTransparency, terrain.WaterReflectance, terrain.WaterWaveSize, terrain.WaterWaveSpeed = w[1], w[2], w[3], w[4], w[5]
+	end
+""", ""),
+    ("StarterPlayerScripts", "BelowClient", """	for i = -4, LOOK.Far and 3 or -5 do
+		for j = -4, 3 do
+			local x, z = i * 1024 + 512, j * 1024 + 512
+			-- near by it lies deep, under the bed of the water that is there; far off just under the surface
+			sheet(`floor{i},{j}`, 1024, x, LOOK.Floor - (if math.sqrt(x * x + z * z) > 1400 then 66 else 120), z, LOOK.Far, 120)
+		end
+	end
+""", ""),
+]
+# flat plates of older waters that lay on the sea: the mouth of the River of Wine, and the far ring of the core's hall
+PLATES = ["NLA_Water20_1_7", "NLA_Water21_0_8", "NLA_Water21_1_9", "NLA_Water21_2_12", "NLA_Water22_0_10", "NLA_Water22_1_11", "NLA_Water22_2_13", "FarWater"]
+
+
 def checksum(text):
     text = text.replace("\r\n", "\n").rstrip().encode()
     n = len(text)
@@ -115,6 +156,15 @@ def build_update(folder):
         there = os.path.join(folder, f"{parent}.{name}.lua")
         old = checksum(read(there)) if os.path.exists(there) else "nil"
         mods.append("{ place = %s, name = %s, class = %s, old = %s, source = %s }," % (*map(json.dumps, (place, name, cls)), old, quote(read(SRC, path))))
+    mods.append("}\nlocal PATCHES = {")
+    for place, name, find, put in UPDATE_PATCHES:
+        parent = "StarterPlayer.StarterPlayerScripts" if place == "StarterPlayerScripts" else place
+        assert read(folder, f"{parent}.{name}.lua").replace("\r\n", "\n").count(find) == 1, (name, find)
+        mods.append("{ place = %s, name = %s, find = %s, put = %s }," % (*map(json.dumps, (place, name)), quote(find), quote(put)))
+    old_water = json.loads(read(HERE, "old_water.json"))  # the Terrain water at sea level, as boxes { x0, z0, x1, z1 }, read from the saved file
+    mods.append("}\nlocal PLATES = { %s }\nlocal OLD_WATER = {" % ", ".join(map(json.dumps, PLATES)))
+    for key, top, deep in (("above", 0, 52), ("below", -3000, 40), ("core", -6400, 40)):
+        mods.append("{ top = %d, deep = %d, boxes = {%s} }," % (top, deep, ",".join("{%d,%d,%d,%d}" % tuple(b) for b in old_water[key])))
     mods.append("}\nlocal LANDMARKS = { %s }" % ", ".join(map(json.dumps, LANDMARKS)))
     body = "\n".join(mods) + "\n" + read(HERE, "runtime_update.luau")
     for file, undo in (("update_sea_playtest.lua", "false"), ("undo_sea_playtest.lua", "true")):

@@ -86,7 +86,8 @@ end
 function SeaSwim.step(_: number)
 	local now = SeaClock.now()
 	local eye = workspace.CurrentCamera.CFrame.Position
-	under(if Sea.covers(eye.X, eye.Z) and eye.Y < Config.Look.Reach then Sea.height(eye.X, eye.Z, now) - eye.Y else 0)
+	local above = Sea.at(eye.Y)
+	under(if above.covers(eye.X, eye.Z) then above.height(eye.X, eye.Z, now) - eye.Y else 0)
 
 	local char = player.Character
 	local human = char and char:FindFirstChildOfClass("Humanoid")
@@ -98,11 +99,12 @@ function SeaSwim.step(_: number)
 		return
 	end
 	local p = root.Position
-	if not Sea.covers(p.X, p.Z) then
+	local water = Sea.at(p.Y)
+	if not water.covers(p.X, p.Z) then
 		set(human, root, false)
 		return
 	end
-	local y = Sea.height(p.X, p.Z, now)
+	local y = water.height(p.X, p.Z, now)
 	local feet = p.Y - root.Size.Y / 2 - human.HipHeight
 	local deep = y - feet
 	set(human, root, if swimming then deep > SWIM.Leave else deep > SWIM.Enter)
@@ -113,7 +115,7 @@ function SeaSwim.step(_: number)
 	if human:GetState() ~= Enum.HumanoidStateType.Swimming then
 		human:ChangeState(Enum.HumanoidStateType.Swimming)
 	end
-	local cx, cz = Sea.current(p.X, p.Z, now)
+	local cx, cz = water.current(p.X, p.Z, now)
 	local want = human.MoveDirection * SWIM.Speed
 	-- look down and swim forward to dive; let go, or press jump, and the sea lifts you
 	local look = workspace.CurrentCamera.CFrame.LookVector

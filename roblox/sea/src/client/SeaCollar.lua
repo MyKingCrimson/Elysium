@@ -73,15 +73,15 @@ function SeaCollar.new(folder: Instance, lace: Content, level: number)
 end
 
 -- half: half the length and half the width of what stands in the water. The ring lies on a circle or along a hull.
-local function lay(c: Collar, x: number, z: number, yaw: number, long: number, wide: number, now: number, power: number, lift: number, eye: Vector3?, leanX: number, leanZ: number)
+local function lay(water: any, c: Collar, x: number, z: number, yaw: number, long: number, wide: number, now: number, power: number, lift: number, eye: Vector3?, leanX: number, leanZ: number)
 	local s, k = math.sin(yaw), math.cos(yaw)
 	local hull = long > wide * 1.5
-	local middle = Sea.height(x, z, now)
+	local middle = water.height(x, z, now)
 	if eye then -- far off, a crest in front of the stone hides its foot: the foam rides that crest
 		local dx, dz = eye.X - x, eye.Z - z
 		local far = math.sqrt(dx * dx + dz * dz)
 		for _, step in COLLAR.Before do
-			middle = math.max(middle, Sea.height(x + dx / far * step, z + dz / far * step, now))
+			middle = math.max(middle, water.height(x + dx / far * step, z + dz / far * step, now))
 		end
 	end
 	local climb = math.clamp(1.5 + wide * 0.16, 1.5, 4.5)
@@ -96,7 +96,7 @@ local function lay(c: Collar, x: number, z: number, yaw: number, long: number, w
 			local along = ca * long * (1 + out * (if hull then 0.35 else 1))
 			local side = sa * wide * (1 + out) * slim
 			local px, pz = -s * along + k * side, -k * along - s * side
-			local y = if hull then Sea.height(x + px, z + pz, now) - middle else 0
+			local y = if hull then water.height(x + px, z + pz, now) - middle else 0
 			if hull and j < 2 then
 				y = math.min(y, wide * Config.Look.DeckShare * 1.75 + px * leanX + pz * leanZ) -- a wave beside the hull must not throw its foam through the deck
 			end
@@ -110,7 +110,7 @@ local function lay(c: Collar, x: number, z: number, yaw: number, long: number, w
 	c.mesh:BatchSetValues(c.colors, c.alphas)
 end
 
-function SeaCollar.step(self: any, now: number, dt: number, eye: Vector3, wakes: { any }?)
+function SeaCollar.step(self: any, now: number, dt: number, eye: Vector3, wakes: { any }?, water: any)
 	self.wait += dt
 	if self.wait < self.every then
 		return
@@ -126,7 +126,7 @@ function SeaCollar.step(self: any, now: number, dt: number, eye: Vector3, wakes:
 	for _, ship in wakes or {} do
 		offer(ship, ship.x, ship.z, ship.yaw, ship.length * 0.49, ship.beam * 0.57, 0.6 + 0.35 * math.min(ship.speed / WAKE.Full, 1))
 	end
-	for _, stone in Config.Stones do
+	for _, stone in if water == Sea then Config.Stones else {} do
 		if Sea.level(stone.x, stone.z, now) > Sea.bed(stone.x, stone.z) + 1 then
 			offer(stone, stone.x, stone.z, 0, stone.r, stone.r, 0.9)
 		end
@@ -140,7 +140,7 @@ function SeaCollar.step(self: any, now: number, dt: number, eye: Vector3, wakes:
 		kept[n.key] = true
 		local c = self.made[n.key]
 		if c then
-			lay(c, n.x, n.z, n.yaw, n.long, n.wide, now, n.power, COLLAR.Lift + math.max(n.d, 0) * COLLAR.LiftFar, if n.long == n.wide and n.d > COLLAR.FarFrom then eye else nil, n.key.leanX or 0, n.key.leanZ or 0)
+			lay(water, c, n.x, n.z, n.yaw, n.long, n.wide, now, n.power, COLLAR.Lift + math.max(n.d, 0) * COLLAR.LiftFar, if n.long == n.wide and n.d > COLLAR.FarFrom then eye else nil, n.key.leanX or 0, n.key.leanZ or 0)
 		elseif not self.building[n.key] then
 			self.building[n.key] = true
 			task.spawn(function()

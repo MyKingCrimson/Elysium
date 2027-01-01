@@ -2,8 +2,8 @@
 --!native
 --!optimize 2
 -- Purpose: the drawn water as plain numbers: a grid that follows the camera, fine near it and coarse far out.
--- Dependencies: Sea, SeaField, SeaLight, SeaClear, SeaConfig (no instances: SeaClient puts the numbers into meshes, the offline film draws them).
--- Public: new(layout, palette) -> surface; surface:follow(x, z), :update(t, ring, ring), :move(t, corner, corner), :slope and :shade(corner, corner). Set .air and .eye for the light.
+-- Dependencies: Sea (the water it is given), SeaField, SeaLight, SeaClear, SeaConfig (no instances: SeaClient puts the numbers into meshes, the offline film draws them).
+-- Public: new(layout, palette, water?) -> surface; surface.water = the body of water it draws (Sea.at); surface:follow(x, z), :update(t, ring, ring), :move(t, corner, corner), :slope and :shade(corner, corner). Set .air and .eye for the light.
 
 local here = script.Parent :: any
 local Config = require(here:WaitForChild("SeaConfig"))
@@ -30,7 +30,8 @@ local function smooth(a: number): number
 end
 
 local SECTORS = 8
-function SeaSurface.new(layout: Layout, palette: Palette)
+local NEAR_LAND = 700 -- studs to the shore within which the true ground is asked
+function SeaSurface.new(layout: Layout, palette: Palette, water: any?)
 	local parts: { { ring: number, sector: number, a: number, b: number } } = {}
 	local n, cell, levels = layout.n, layout.cell, layout.levels
 	local gx: { number }, gz: { number }, level: { number }, first: { number } = {}, {}, {}, {}
@@ -149,6 +150,7 @@ function SeaSurface.new(layout: Layout, palette: Palette)
 		return table.create(count, 0)
 	end
 	return setmetatable({
+		water = water or Sea, -- change it with enter()
 		parts = parts, soon = {} :: { [number]: any }, -- the corners of each ring by direction (0 = -Z, on towards +X); places worked out ahead of the next jump
 		n = n, cells = cells, count = count, tris = tris, first = first, levels = levels, level = level, cell = cell,
 		reach = n / 2 * cell * 2 ^ (levels - 1), -- half the width of the whole grid
@@ -198,9 +200,32 @@ function SeaSurface.find(self: any, x: number, z: number): (number?, number, num
 	return nil, 0, 0, 0, 0
 end
 
+-- Goes over to another water: nothing it knew holds there. follow() then reads every place anew.
+function SeaSurface.enter(self: any, water: any)
+	self.water, self.known, self.soon = water, {}, {}
+	table.clear(self.places)
+end
+
+-- Looks at the true ground under the next corners near the eye, a few a call, and keeps what it finds.
+function SeaSurface.look(self: any, count: number)
+	local ground, last = self.ground, self.first[min(self.levels, 2) + 1] - 1
+	if not ground then
+		return
+	end
+	for _ = 1, count do
+		self.looking = (self.looking or 0) % last + 1
+		local i = self.looking
+		local place = self.places[i]
+		if place and math.abs(place.shore) < NEAR_LAND then
+			local x, z = self.cx + self.gx[i], self.cz + self.gz[i]
+			place.bed = ground(x, z) or self.water.bed(x, z)
+		end
+	end
+end
+
 local REEF = Config.Reef
 local function spotAt(self: any, px: number, pz: number, level: number): any
-	local place = Sea.place(px, pz)
+	local place = self.water.place(px, pz)
 	local look = table.create(15, 0) -- four colours, the full height of the waves here, coral below and which of its two lights
 	for r, tone in self.tones do
 		local w = place.weights[r]
@@ -231,7 +256,7 @@ local function spotAt(self: any, px: number, pz: number, level: number): any
 	end
 	-- near the camera the true ground (if the caller can read it) decides where the edge of the water lies
 	local ground: any = self.ground
-	if ground ~= nil and level <= 2 and math.abs(place.shore) < 700 then
+	if ground ~= nil and level <= 2 and math.abs(place.shore) < NEAR_LAND then
 		place.bed = ground(px, pz) or place.bed
 	end
 	return { place, look, level <= 2 }
@@ -287,7 +312,7 @@ function SeaSurface.follow(self: any, x: number, z: number, rest: (() -> ())?): 
 	end
 	self.known, self.soon = kept, {}
 	-- the dark behind the clear water takes the deep colour at the middle of the grid
-	local tone, middle = Config.Clear.Tone, Sea.place(cx, cz)
+	local tone, middle = Config.Clear.Tone, self.water.place(cx, cz)
 	local dark = { 0, 0, 0 }
 	for r, own in self.tones do
 		for c = 1, 3 do
@@ -346,10 +371,9 @@ local PALE, PALE_W = Config.Look.Pale[1], Config.Look.Pale[2] - Config.Look.Pale
 local CLEAR, CLEAR_W = Config.Look.Clear[1], Config.Look.Clear[2] - Config.Look.Clear[1]
 local STEPS = Config.Light.Steps
 local HEIGHT, HEIGHT_FULL, STREAK = Config.Light.Height, Config.Light.HeightFull, Config.Light.Streak
-local LAND, CAPS, SUNK = Config.Shore.LandSink, Config.Shore.CapFold, Config.Shore.Sunk
+local LAND, CAPS = Config.Shore.LandSink, Config.Shore.CapFold
 local BEAST = Config.Beasts.Look
-local TURNING, WHIRL = Config.Strokes.tone, Config.Whirls.upper
-local SUNLESS, KEEPS_OLD = Field.Index.sunless, not Config.SunlessOurs
+local TURNING = Config.Strokes.tone
 local SHELF = Config.Light.Shelf
 -- The grain of the brush at one spot: the stray border of the three steps, the torn edge, and (when first needed) the lines of old foam.
 local function grainOf(place: any, x: number, z: number): { number }
@@ -378,17 +402,19 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 	local R, G, B, F, M, thin = self.wr, self.wg, self.wb, self.foam, self.light, self.thin
 	local clear, low, shelf, shut = self.clear, self.low, self.shelf, self.shut
 	self.time = t
+	local water = self.water
+	local WHIRL, SUNK, shape, whirl, calming = water.whirlpool, water.sunk, water.surface, water.whirl, water.mercy
 	local places, looks = self.places, self.looks
 	local foamTone, sandTone, lightTone = self.palette.foam, self.palette.sand, self.palette.light
 	local edge, ships, churn, raise = self.edge, wakesNear(self.ships, cx, cz, self.reach), self.churn, self.raise
 	for i = a, z1 do
 		local place = places[i]
 		local x, z = cx + gx[i], cz + gz[i]
-		if place.shore < -LAND or (KEEPS_OLD and place.weights[SUNLESS] > 0.5) then
-			X[i], Y[i], Z[i], F[i], M[i], thin[i], self.up[i] = x, SUNK, z, 0, 0, 0, 0 -- under the land nobody sees it; the Sunless Sea keeps its own water
+		if place.shore < -LAND then
+			X[i], Y[i], Z[i], F[i], M[i], thin[i], self.up[i] = x, SUNK, z, 0, 0, 0, 0 -- under the land nobody sees it
 		else
 			local minL = self.cell * 2 ^ (self.level[i] - 1) * 2.5
-			local y, ox, oz, foam, depth, fold, lift, still, oily, hers = Sea.surface(place, x, z, t, minL)
+			local y, ox, oz, foam, depth, fold, lift, still, oily, hers = shape(place, x, z, t, minL)
 			if ships and self.level[i] <= 3 then
 				foam = max(foam, wakeAt(ships, x + ox, z + oz)) -- where the corner is drawn, not where it rests
 				if churn then
@@ -414,7 +440,7 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 			local wet = 1 - smooth(depth / 3.2)
 			local gloom = 1 - 0.55 * smooth(lift / (GREAT * 0.55)) -- the great wave comes in dark
 			local rise = y - place.bed - still - hers * BEAST.Own - up * 0.6 -- above or below the still water; what a leviathan lifts is her shape and not a crest
-			local r, arm = Sea.whirl(x, z, t)
+			local r, arm = whirl(x, z, t)
 			local turning = 0 -- how much of the whirlpool there is here
 			if r then
 				turning = 1 - smooth((r - 900) / 1300)
@@ -469,7 +495,7 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 				foam *= 1 - far * (1 - 0.6 * line)
 			end
 			-- her mercy: where the sea lays itself down, a pale light runs along its edge
-			local mercy = Sea.mercy(place, x, z, t) * (1 - smooth(math.abs(depth - 0.8) / 2.6))
+			local mercy = calming(place, x, z, t) * (1 - smooth(math.abs(depth - 0.8) / 2.6))
 			for c = 1, 3 do
 				local v = look[c] + (look[c + 3] - look[c]) * max(s2, middle * gloom * 0.8)
 				v = (v + (look[c + 6] - v) * s1) * tone
@@ -562,6 +588,7 @@ function SeaSurface.shade(self: any, a: number, z1: number)
 	local gx, gz, living = self.gx, self.gz, self.palette.living
 	local spots = spotsFor(self.below, self.still)
 	local ships, shine, flare = self.ships, self.shine, self.flare
+	local SUNK = self.water.sunk
 	local kr, kg, kb = self.left[1], self.left[2], self.left[3]
 	for i = a, z1 do
 		if Y[i] == SUNK then

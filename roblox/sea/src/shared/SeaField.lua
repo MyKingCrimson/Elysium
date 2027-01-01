@@ -3,7 +3,7 @@
 --!native
 -- Purpose: seabed height, distance to the shore and region weights for any place, from baked grids.
 -- Dependencies: SeaConfig, SeaBedData, SeaShoreData.
--- Public: bed(x,z), shore(x,z) -> distance, seawardX, seawardZ, weights(x,z,out), region(x,z), deepness(x,z), hold(x,z).
+-- Public: bed(x,z), shore(x,z) -> distance, seawardX, seawardZ, weights(x,z,out), region(x,z), deepness(x,z), hold(x,z), Index; below(own) -> the same for a sea under the ground.
 
 local here = script.Parent :: any
 local Config = require(here:WaitForChild("SeaConfig"))
@@ -12,7 +12,8 @@ local ShoreData = require(here:WaitForChild("SeaShoreData"))
 
 local SeaField = {}
 
-local floor, sqrt, exp, clamp, huge = math.floor, math.sqrt, math.exp, math.clamp, math.huge
+local floor, sqrt, exp, clamp, huge, max, min = math.floor, math.sqrt, math.exp, math.clamp, math.huge, math.max, math.min
+local INLETS = Config.Inlets
 local REGIONS = Config.Regions
 local COUNT = #REGIONS
 
@@ -85,7 +86,11 @@ function SeaField.shore(x: number, z: number): (number, number, number)
 		gx, gz = -1, 0
 	end
 	local far = sqrt((x - cx) ^ 2 + (z - cz) ^ 2)
-	return top + (low - top) * fz + far, gx, gz
+	local off = top + (low - top) * fz + far
+	for _, b in INLETS do -- harbour basins too small for the grid
+		off = max(off, min(x - b.x0, b.x1 - x, z - b.z0, b.z1 - z))
+	end
+	return off, gx, gz
 end
 
 local function smooth(a: number): number
@@ -208,6 +213,43 @@ function SeaField.hold(x: number, z: number): number
 		end
 	end
 	return share
+end
+
+-- A sea under the ground has no map of its own: open water of one region, shallower and quieter round its islands (SeaConfig.Below). The drawn edge comes from rays at the camera.
+function SeaField.below(own: any): any
+	local Under, NEAR = {}, Config.Below.Near
+	local mine = INDEX[own.id]
+	-- studs from the nearest island's middle beyond its shelf, 0 on it
+	local function away(x: number, z: number): number
+		local best = huge
+		for _, isle in own.isles do
+			local dx, dz = x - isle[1], z - isle[2]
+			best = min(best, sqrt(dx * dx + dz * dz) - isle[3])
+		end
+		return max(best, 0)
+	end
+	Under.Index = INDEX
+	function Under.bed(x: number, z: number): number
+		return own.base - NEAR.Bed - (NEAR.Deep - NEAR.Bed) * smooth(away(x, z) / NEAR.Slope)
+	end
+	function Under.shore(x: number, z: number): (number, number, number)
+		return NEAR.Shore + away(x, z), 0, 1
+	end
+	function Under.weights(_x: number, _z: number, out: { number })
+		for i = 1, COUNT do
+			out[i] = if i == mine then 1 else 0
+		end
+	end
+	function Under.region(_x: number, _z: number): (string, number)
+		return own.id, mine
+	end
+	function Under.deepness(_x: number, _z: number): number
+		return 0
+	end
+	function Under.hold(_x: number, _z: number): number
+		return 1
+	end
+	return Under
 end
 
 return SeaField

@@ -24,7 +24,7 @@ function SeaChurn.new()
 	return setmetatable({
 		patches = {} :: { Patch },
 		held = setmetatable({}, { __mode = "k" }) :: { [any]: Held }, -- the patch still being fed, per ship and side
-		now = 0,
+		now = 0, water = Sea :: any, -- whose stream carries the patches (set by the client)
 	}, SeaChurn)
 end
 
@@ -71,7 +71,7 @@ function SeaChurn.step(self: any, now: number, ships: { any }?)
 		if age >= 1 or age < 0 then
 			table.remove(self.patches, i)
 		else
-			local cx, cz = Sea.current(p.x, p.z, now)
+			local cx, cz = self.water.current(p.x, p.z, now)
 			p.x += cx * dt
 			p.z += cz * dt
 			p.wide = p.beam * (LOOK.Wide[1] + (LOOK.Wide[2] - LOOK.Wide[1]) * p.power) * (1 + LOOK.Spread * age)

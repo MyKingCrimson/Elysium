@@ -72,7 +72,7 @@ function SeaSpray.new(folder: Instance, level: number)
 end
 
 -- The nearest ships push water off both cheeks of the bow: a little at full sail, sheets of it when she drops off a crest.
-local function throwBows(self: any, ships: { any }, eye: Vector3, now: number)
+local function throwBows(self: any, ships: { any }, eye: Vector3, now: number, water: any)
 	local near = {}
 	for _, ship in ships do
 		local d = (Vector3.new(ship.x, eye.Y, ship.z) - eye).Magnitude
@@ -93,7 +93,7 @@ local function throwBows(self: any, ships: { any }, eye: Vector3, now: number)
 				local s, c = math.sin(ship.yaw), math.cos(ship.yaw) -- the bow looks along -Z
 				local x, z = ship.x - s * ahead + c * across, ship.z - c * ahead - s * across
 				local out = Vector3.new(c * turn - s * 0.5, 0.75 + one.force * 0.6, -s * turn - c * 0.5)
-				local from = Vector3.new(x, Sea.height(x, z, now) + 0.5, z)
+				local from = Vector3.new(x, water.height(x, z, now) + 0.5, z)
 				jet.at.WorldCFrame = CFrame.lookAt(from, from + out)
 				local up = BOW.Up[1] + (BOW.Up[2] - BOW.Up[1]) * one.force
 				jet.emitter.Speed = NumberRange.new(up * 0.6, up)
@@ -110,7 +110,7 @@ function SeaSpray.step(self: any, dt: number, surface: any, eye: Vector3, now: n
 	self.bowWait += dt
 	if self.bowWait >= BOW.Every then
 		self.bowWait = 0
-		throwBows(self, surface.ships or {}, eye, now)
+		throwBows(self, surface.ships or {}, eye, now, surface.water)
 	end
 	self.wait += dt
 	local every = SPRAY.Every / #self.pool
@@ -121,7 +121,7 @@ function SeaSpray.step(self: any, dt: number, surface: any, eye: Vector3, now: n
 	local last = surface.first[math.min(3, surface.levels)] - 1
 	for _ = 1, SPRAY.Tries do
 		local i = self.rng:NextInteger(1, last)
-		if surface.foam[i] > SPRAY.Foam and surface.y[i] > SPRAY.Above then
+		if surface.foam[i] > SPRAY.Foam and surface.y[i] > surface.water.base + SPRAY.Above then
 			local p = Vector3.new(surface.x[i], surface.y[i] + 1, surface.z[i])
 			if (p - eye).Magnitude < SPRAY.Range then
 				local wind = workspace.GlobalWind

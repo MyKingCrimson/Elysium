@@ -2,6 +2,7 @@
 --!optimize 2
 --!native
 -- Purpose: puts SeaSurface's numbers on the screen: clear water round the camera, four closed meshes further out, foam lace, flat far sea.
+-- One water at a time: the one the camera has to do with (Sea.at). On the way down or up the same meshes go over to the other sea.
 -- Dependencies: SeaSurface, SeaFar, SeaLight, SeaClear, SeaField, SeaConfig, SeaClock, SeaPaint, SeaMesh, ElysiumTheme.Sea, QualityService, AssetService's editable meshes.
 -- Public: start() -> boolean, stop(), step(dt), stats(), useShips(client), raise(fn?), shine(fn?), at(x, z), below(owner, spots), hearts(owner, list). One step a frame; every ring is worked out in slices.
 
@@ -55,6 +56,7 @@ local flats: { Flat } = {} -- the far sea, fixed in the world
 local skirt: { { part: Part, x: number, z: number } } = {} -- the flat pieces that travel with the waves
 local flatAt = 0 -- how far the tide has got in the list
 local tones: any = nil
+local darker: { [string]: any } = {} -- the same with the foam and sand of a sea under the ground, by water
 local swellLook: Content? = nil
 local hours: { any } = {}
 local from: { Vector3 }, to: { Vector3 } = {}, {}
@@ -81,10 +83,26 @@ end
 local function palette(): any
 	local out: any = { foam = rgb(Theme.Sea.foam), sand = rgb(Theme.Sea.sand), light = rgb(Theme.Sea.light), coral = rgb(Theme.Sea.coral), living = { rgb(Theme.Sea.Glow[1]), rgb(Theme.Sea.Glow[2]) } }
 	for _, region in Config.Regions do
-		local tone = Theme.Sea[region.id]
+		local tone = Theme.Sea[region.id] or Theme.Sea.sunless
 		out[region.id] = { deep = rgb(tone.deep), mid = rgb(tone.mid), shallow = rgb(tone.shallow), glow = rgb(tone.glow) }
 	end
 	return out
+end
+
+-- The colours this water is painted with. Under the ground nothing is white and no sand is pale.
+local function paletteOf(water: any): any
+	if water == Sea then
+		return tones
+	end
+	local own = darker[water.id]
+	if not own then
+		local look = Theme.Sea.Below[water.id]
+		own = table.clone(tones)
+		own.foam, own.sand = rgb(look.foam), rgb(look.sand)
+		own.air = { toward = rgb(look.toward), away = rgb(look.away), high = rgb(look.high), sun = { 0, 0, 0 }, road = 0, x = 0, y = 1, z = 0, fx = 1, fz = 0, low = 0, grey = 0, wet = 0 }
+		darker[water.id] = own
+	end
+	return own
 end
 
 ---------------------------------------------------------------- building
@@ -243,14 +261,15 @@ end
 -- After the waves moved: which fixed pieces make room, and where the travelling ones lie.
 local function placeFar(now: number)
 	local cx, cz = surface.cx, surface.cz
+	local water = surface.water
 	for _, f in flats do
-		local parent = if SeaFar.under(f.tile, cx, cz) then nil else folder
+		local parent = if water == Sea and SeaFar.under(f.tile, cx, cz) then nil else folder
 		if f.part.Parent ~= parent then
 			f.part.Parent = parent
 		end
 	end
 	for _, s in skirt do
-		local tile = SeaFar.tile(cx + s.x, cz + s.z, tones)
+		local tile = SeaFar.tile(cx + s.x, cz + s.z, tones, water)
 		if tile then
 			local y = SeaFar.level(tile, now)
 			s.part.Color = farColour(tile, y)
@@ -264,6 +283,14 @@ end
 -- Hands the surface the light of this moment and the place of the eye.
 local function lightUp()
 	local eye = workspace.CurrentCamera.CFrame.Position
+	surface.eye = { eye.X, eye.Y, eye.Z }
+	local water = Sea.at(eye.Y)
+	if water ~= Sea then -- no sky down there: the water mirrors the dark, and lamps light it like any other thing
+		surface.air, surface.dark, surface.night = paletteOf(water).air, 0, 1
+		surface.left[1], surface.left[2], surface.left[3] = 1, 1, 1
+		surface.still = water.level(eye.X, eye.Z, SeaClock.now())
+		return
+	end
 	local sun = Lighting:GetSunDirection()
 	if sun.Y < -0.08 then
 		sun = Lighting:GetMoonDirection()
@@ -273,9 +300,8 @@ local function lightUp()
 	local grey = math.max(math.clamp((Sea.rough(SeaClock.now()) - 1) / 0.5, 0, 1), here) * Config.Light.Grey
 	surface.air = SeaLight.air(hours, Lighting.ClockTime, sun.X, sun.Y, sun.Z, grey)
 	surface.air.wet = if WeatherData then math.clamp(WeatherData.current().Rain or 0, 0, 1) else 0
-	surface.eye = { eye.X, eye.Y, eye.Z }
 	-- under the roof of ash no light falls: the sea is painted black, and only fire and lanterns (shine) show it
-	if Config.SunlessOurs then
+	if DARK.On then
 		local share = math.clamp((Sea.place(eye.X, eye.Z).weights[SUNLESS] - DARK.From) / (DARK.Full - DARK.From), 0, 1)
 		local dark = share * share * (3 - 2 * share)
 		surface.dark = dark
@@ -304,7 +330,7 @@ local function placeFloor(eye: Vector3)
 	local dry = eye.Y > surface.still - 2
 	local under, left = surface.under, surface.left
 	for _, f in floor do
-		f.part.CFrame = CFrame.new(surface.cx + f.x, CLEAR.Floor, surface.cz + f.z)
+		f.part.CFrame = CFrame.new(surface.cx + f.x, surface.water.base + CLEAR.Floor, surface.cz + f.z)
 		f.part.Transparency = if dry then 0 else 1
 		f.part.Color = Color3.new(under[1] * left[1] * LOOK.StrokeTone, under[2] * left[2] * LOOK.StrokeTone, under[3] * left[3] * LOOK.StrokeTone)
 	end
@@ -351,7 +377,8 @@ local function paint(target: Sheet, a: number, b: number, lace: boolean)
 	local NX, NY, NZ, R, G, B, A = s.nx, s.ny, s.nz, s.r, s.g, s.b, s.alpha
 	local left, L, flare = s.left, FIRE.Light, s.flare
 	local lit = s.shine ~= nil or s.dark > 0
-	local foamTone, lightTone = Theme.Sea.foam, Theme.Sea.light
+	local white, pale = s.palette.foam, s.palette.light
+	local foamTone, lightTone = Color3.new(white[1], white[2], white[3]), Color3.new(pale[1], pale[2], pale[3])
 	local gain = LOOK.FoamGain * (1 + Config.Light.FoamLift * (if s.air then s.air.grey else 0))
 	for k, i in row.map do
 		nVals[k] = Vector3.new(NX[i], NY[i], NZ[i])
@@ -388,7 +415,7 @@ end
 
 local function put(target: Sheet)
 	local values = target.at -- the same list every frame
-	local shift = Vector3.new(surface.cx + target.ox, -target.lift - target.drop, surface.cz + target.oz)
+	local shift = Vector3.new(surface.cx + target.ox, surface.water.base - target.lift - target.drop, surface.cz + target.oz)
 	for n, i in target.map do
 		values[n] = shown[i] - shift
 	end
@@ -408,18 +435,18 @@ end
 
 local function placeParts(now: number)
 	for _, target in sheets do
-		target.part.CFrame = CFrame.new(surface.cx + target.ox, -target.drop, surface.cz + target.oz)
+		target.part.CFrame = CFrame.new(surface.cx + target.ox, surface.water.base - target.drop, surface.cz + target.oz)
 		slidePicture(target)
 	end
 	if foam then
-		foam.part.CFrame = CFrame.new(surface.cx + foam.ox, 0, surface.cz + foam.oz)
+		foam.part.CFrame = CFrame.new(surface.cx + foam.ox, surface.water.base, surface.cz + foam.oz)
 		slidePicture(foam)
 	end
 	placeFar(now)
 end
 
 -- PACE: the sea's work is spread evenly. A slow frame never brings more of it; the waves are then worked out less often and glide further.
-local PACE = { Most = 0.0036, Least = 0.0022, Slow = 1 / 53, Fast = 1 / 58, Up = 0.6, Down = 0.04, Top = 2.4, Early = 1.2, Glide = 1.2, Rest = 4 }
+local PACE = { Most = 0.0036, Least = 0.0022, Slow = 1 / 53, Fast = 1 / 58, Up = 0.6, Down = 0.04, Top = 2.4, Early = 1.2, Glide = 1.2, Rest = 4, Calm = 1.8 } -- Calm: the seas under the ground move so little that they are worked out this much less often
 local pace, frameTime = 1, 1 / 60
 local function begin(ring: Ring, now: number)
 	ring.t0, ring.t1 = now, now + ring.period * pace
@@ -446,6 +473,11 @@ local JUMP, SLICE = 100, 0.003 -- studs at once that count as a jump; seconds of
 local catching: thread? = nil
 local function catchUp()
 	local began = os.clock()
+	local water = Sea.at(workspace.CurrentCamera.CFrame.Y)
+	if water ~= surface.water then
+		surface.palette = paletteOf(water)
+		surface:enter(water)
+	end
 	local function rest()
 		if os.clock() - began > SLICE then
 			coroutine.yield()
@@ -467,7 +499,7 @@ local function catchUp()
 	end
 	-- nobody sees the old water any more, so its pieces may move one by one
 	for _, target in if foam then { foam, table.unpack(sheets) } else sheets do
-		target.part.CFrame = CFrame.new(surface.cx + target.ox, -target.drop, surface.cz + target.oz)
+		target.part.CFrame = CFrame.new(surface.cx + target.ox, surface.water.base - target.drop, surface.cz + target.oz)
 		slidePicture(target)
 		rest()
 	end
@@ -483,7 +515,7 @@ end
 local function behind(now: number): boolean
 	local at = workspace.CurrentCamera.CFrame.Position
 	if not catching then
-		local jumped = math.max(math.abs(at.X - surface.cx), math.abs(at.Z - surface.cz)) > JUMP
+		local jumped = math.max(math.abs(at.X - surface.cx), math.abs(at.Z - surface.cz)) > JUMP or Sea.at(at.Y) ~= surface.water
 		if not jumped and folder and folder.Parent == workspace then
 			return false
 		end
@@ -524,7 +556,7 @@ local function recentre(now: number): boolean
 			local x0, z0 = math.floor((px - cx) / c) * c + cx, math.floor((pz - cz) / c) * c + cz
 			local p, q = old[surface:idAt(x0, z0)], old[surface:idAt(x0 + c, z0)]
 			local r, t = old[surface:idAt(x0, z0 + c)], old[surface:idAt(x0 + c, z0 + c)]
-			if p and q and r and t and math.min(a[p].Y, a[q].Y, a[r].Y, a[t].Y, b[p].Y, b[q].Y, b[r].Y, b[t].Y) > Config.Shore.Sunk + 5 then
+			if p and q and r and t and math.min(a[p].Y, a[q].Y, a[r].Y, a[t].Y, b[p].Y, b[q].Y, b[r].Y, b[t].Y) > surface.water.sunk + 5 then
 				return p, q, r, t, (px - x0) / c, (pz - z0) / c
 			end
 		end
@@ -580,7 +612,8 @@ end
 
 local function hidden(): boolean
 	local player = game:GetService("Players").LocalPlayer
-	return workspace.CurrentCamera.CFrame.Z > LOOK.HideZ or (player and player:GetAttribute("InCave") == true)
+	local at = workspace.CurrentCamera.CFrame
+	return at.Z > LOOK.HideZ or (player and player:GetAttribute("InCave") == true and Sea.at(at.Y) == Sea) -- a cave, and no sea of its own in it
 end
 
 -- The sailing thread's client hands over its list: { x, z, yaw, speed, length, beam, slam, dig, leanX, leanZ } per ship.
@@ -687,7 +720,7 @@ end
 -- No wave may stand on a deck: inside a ship the water stays under the boards. The hull hides the rest.
 local function emptyHulls(now: number)
 	table.clear(pressed)
-	local wakes = ships and ships.Wakes
+	local wakes, water = surface.ships, surface.water
 	if not wakes then
 		return
 	end
@@ -695,7 +728,7 @@ local function emptyHulls(now: number)
 	for _, ship in wakes do
 		local dx, dz = ship.x - surface.cx, ship.z - surface.cz
 		if dx * dx + dz * dz < 160000 then
-			local top = Sea.height(ship.x, ship.z, now) + ship.beam * LOOK.DeckShare
+			local top = water.height(ship.x, ship.z, now) + ship.beam * LOOK.DeckShare
 			local leanX, leanZ = ship.leanX or 0, ship.leanZ or 0
 			local ax, az = -math.sin(ship.yaw), -math.cos(ship.yaw) -- the bow looks along -Z
 			local long, wide = ship.length * 0.46, ship.beam * 0.5
@@ -727,13 +760,19 @@ local function emptyHulls(now: number)
 	end
 end
 
--- The waves only move as often as they can be seen: every frame at the shore, 15 times a second further off, not at all deep inland (sea_rest).
-local REST = { Asleep = 1400, Far = 450, FarStep = 1 / 15, Look = 0.5, Mouth = 60 } -- studs to the nearest sea, studs, seconds, seconds between looks
+-- The waves only move as often as they can be seen: every frame at the shore, 15 times a second further off, 30 times under the ground, not at all deep inland (sea_rest).
+local REST = { Asleep = 1400, Far = 450, FarStep = 1 / 15, CalmStep = 1 / 30, Look = 0.5, Mouth = 60 } -- studs to the nearest sea, studs, seconds, seconds between looks
 local nearest, looked, owed = 0, 0, 0
+local seen: any = Sea -- the water of the last look
 local function lookForSea()
-	if os.clock() - looked < REST.Look then return end
-	looked = os.clock()
 	local at, best, cell = workspace.CurrentCamera.CFrame.Position, math.huge, REST.Asleep / 8
+	local water = Sea.at(at.Y)
+	if water == seen and os.clock() - looked < REST.Look then return end
+	looked, seen = os.clock(), water
+	if water ~= Sea then
+		nearest = 0 -- down there is water everywhere
+		return
+	end
 	for i = -8, 8 do
 		for j = -8, 8 do
 			if Field.shore(at.X + i * cell, at.Z + j * cell) > 0 then best = math.min(best, math.sqrt(i * i + j * j) * cell) end
@@ -786,6 +825,18 @@ local function lookAhead(dt: number)
 	end
 end
 
+-- The ships on the water that is drawn. One that does not tell her height (y) sails the upper sea.
+local function shipsHere(): { any }?
+	local water, here = surface.water, nil
+	for _, ship in if ships then ships.Wakes else {} do
+		if (if ship.y then Sea.at(ship.y) else Sea) == water then
+			here = here or {}
+			table.insert(here :: { any }, ship)
+		end
+	end
+	return here
+end
+
 function SeaRender.step(dt: number)
 	if not surface or not folder then
 		return
@@ -802,6 +853,9 @@ function SeaRender.step(dt: number)
 	elseif frameTime < PACE.Fast then
 		pace = math.max(pace - dt * PACE.Down, 1)
 	end
+	if surface.water ~= Sea then
+		pace = math.max(pace, PACE.Calm)
+	end
 	lookForSea()
 	if coast then
 		coast:step(dt, workspace.CurrentCamera.CFrame.Position) -- before the rests below: it has to clear away on land too
@@ -814,6 +868,8 @@ function SeaRender.step(dt: number)
 		return
 	elseif nearest > REST.Far and owed < REST.FarStep and not catching then
 		return
+	elseif surface.water ~= Sea and owed < REST.CalmStep * 0.9 and not catching then -- a mirror moves too little for more
+		return
 	end
 	dt, owed = math.min(owed, 0.1), 0
 	lightUp()
@@ -824,8 +880,10 @@ function SeaRender.step(dt: number)
 	shineItself()
 	lookAhead(dt)
 	local jumped = recentre(now)
+	surface:look(LOOK.Looks)
 	placeFloor(workspace.CurrentCamera.CFrame.Position)
-	surface.ships = if ships then ships.Wakes else nil
+	surface.ships = shipsHere()
+	surface.churn.water = surface.water
 	surface.churn:step(now, surface.ships)
 	local look = workspace.CurrentCamera.CFrame.LookVector
 	local heading = math.atan2(look.X, -look.Z) / (2 * math.pi) * 8
@@ -884,7 +942,7 @@ function SeaRender.step(dt: number)
 	end
 	local eye = workspace.CurrentCamera.CFrame.Position
 	if collars then
-		collars:step(now, dt, eye, surface.ships)
+		collars:step(now, dt, eye, surface.ships, surface.water)
 	end
 	if spray then
 		spray:step(dt, surface, eye, now)
@@ -895,10 +953,12 @@ function SeaRender.step(dt: number)
 	if hearts then
 		hearts:step(surface, eye, shining, now)
 	end
-	if pools then
+	if pools and surface.water == Sea then
 		pools:step(dt, surface, eye, now)
 	end
-	sinkFar(now, dt / LOOK.FarTurn)
+	if surface.water == Sea then
+		sinkFar(now, dt / LOOK.FarTurn)
+	end
 	lastCost += (os.clock() - clock - lastCost) * 0.05
 end
 
@@ -964,10 +1024,10 @@ local function build(level: number): boolean
 			table.insert(hours, { hour = h.hour, toward = rgb(h.toward), away = rgb(h.away), high = rgb(h.high), sun = rgb(h.sun), road = h.road })
 		end
 	end
-	surface = SeaSurface.new({ n = n, cell = REACH / 2 ^ (LOOK.Rings - 1) / (n / 2), levels = LOOK.Rings }, tones)
+	surface = SeaSurface.new({ n = n, cell = REACH / 2 ^ (LOOK.Rings - 1) / (n / 2), levels = LOOK.Rings }, tones, Sea)
 	surface.churn, surface.raise, surface.shine = SeaChurn.new(), wave, firelight
 	surface.ground = function(x: number, z: number): number?
-		local hit = workspace:Raycast(Vector3.new(x, 30, z), Vector3.new(0, -90, 0), rays)
+		local hit = workspace:Raycast(Vector3.new(x, surface.water.base + 30, z), Vector3.new(0, -90, 0), rays)
 		return hit and hit.Position.Y
 	end
 	for i = 1, LOOK.Rings do
@@ -1034,7 +1094,7 @@ local function build(level: number): boolean
 	end
 	lightUp()
 	buildFar()
-	sinkFar(SeaClock.now(), 1)
+	sinkFar(SeaClock.now(), 1) -- a player who starts under the ground goes over to that water in the first steps
 	whole(SeaClock.now())
 	return true
 end

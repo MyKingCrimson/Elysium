@@ -15,7 +15,7 @@ local Config = {}
 Config.Gravity = 22 -- studs/s^2 for the wave speed; a 560 stud swell runs 44 studs/s
 Config.Wrap = 14400 -- every wave repeats exactly after this many seconds, so huge server times lose no precision
 
--- Order matters: other systems may store the index. "sunless" is reserved and stays as it is today.
+-- Order matters: other systems may store the index.
 Config.Regions = {
 	{
 		id = "orchard", name = "The Orchard's Sea", range = 27, breaker = 1, great = 1, drift = { 0.4, 1.6 },
@@ -71,32 +71,66 @@ Config.Regions = {
 		},
 	},
 	{
-		id = "sunless", name = "The Sunless Sea", range = 0, breaker = 0, great = 0, drift = { 0, 0 },
+		id = "sunless", name = "The Sunless Sea", range = 0, breaker = 0, great = 0, drift = { 0, 1.2 },
 		seeds = {}, waves = { -- no tide, no shore waves: a low swell that only ever runs south
 			{ L = 260, A = 1.5, dir = 90, Q = 0.5 }, { L = 118, A = 0.7, dir = 90, Q = 0.5 },
 			{ L = 52, A = 0.3, dir = 90, Q = 0.5 },
 		},
 	},
+	-- the two seas under the ground (Config.Below): nearly a mirror, and all of it goes south
+	{
+		id = "under", name = "The Sea Below", range = 0, breaker = 0, great = 0, drift = { 0, 2 },
+		seeds = {}, waves = {
+			{ L = 170, A = 0.4, dir = 90, Q = 0.4 }, { L = 74, A = 0.22, dir = 96, Q = 0.4 }, { L = 37, A = 0.1, dir = 83, Q = 0.4 },
+		},
+	},
+	{
+		id = "core", name = "The Core's Ring", range = 0, breaker = 0, great = 0, drift = { 0, 2 },
+		seeds = {}, waves = {
+			{ L = 210, A = 0.5, dir = 90, Q = 0.4 }, { L = 88, A = 0.25, dir = 84, Q = 0.4 }, { L = 41, A = 0.1, dir = 97, Q = 0.4 },
+		},
+	},
 } :: { Region }
 
 Config.Sunless = { x = 9560, z = 960, inner = 4700, outer = 5500, rim = 6900, eastFrom = 12000 }
--- false: the Sunless Sea still lies in the game's old Terrain water and this sea keeps out of it, whirlpool included.
-Config.SunlessOurs = false
+Config.SunlessOurs = true -- read by the ships: the Sunless Sea is this water and no longer the engine's
+-- The great whirlpool opens only once the map's island north of it is gone. Until then nobody finds its numbers (Config.Whirls.upper is nil).
+Config.WhirlOpen = false
 
--- Great whirlpools, as SeaWhirl reads them. Studs, seconds, studs/s; a white-oak under full sail makes 46.
--- Sailing tried these numbers with the ships' own code: change them only together with that thread.
-Config.Whirls = {
-	upper = {
-		x = 9770, z = 2260, reach = 2400, fade = 500, brim = 190, -- inside the brim a ship goes over
-		depth = 520, bowl = 2000, power = 3.8, wall = 60, wallWide = 110, throat = 640, -- the wall ships circle on (it leans 15 degrees at 900 studs, 28 at 600, 42 at 350), its last edge, and the fall inside it
-		arms = 2, wind = 3, period = 72, armHigh = 15, armPull = 0.5, armFrom = 425, armTo = 2125, -- white water pulls half as hard again, the dark roads half as hard
-		front = 0.75, foamLife = 9, tailMost = 2.1, -- how wide the foam lies on an arm, seconds until it is torn to nothing, and how far round it can trail
-		ridge = { 8, 12, 18 }, ridgeHigh = 11, -- the long ridges along the arms (crests round, crests inward, period) and their height
-		with = { 9, 22, 6.5 }, cross = 2.2, -- the low swell across them
-		surge = 15, surgeEvery = 22, surgeRun = 70, beat = 14, -- the heavy surge: height, every, studs/s inward; how far the brim breathes
-		stream = 26000, streamMost = 95, pull = 34, pullMost = 1.1, -- faster the lower she goes: 29 at 900 studs, 52 at 500, 87 at 300
+-- The waters under the ground, highest first. Top = a height below this is no longer the upper sea's; base = their still water, bottom = where the next one begins.
+-- isles = { x, z, radius of the shallow water round them }. Bed and Deep = depth there and in the open, Slope = studs from the one to the other, Shore = how far from a shore the isles' own water counts.
+-- Air = the painted light down there, as names in ElysiumTheme.Sea.Below.
+Config.Below = {
+	Top = -1500,
+	Near = { Bed = 40, Deep = 200, Slope = 500, Shore = 160 },
+	Waters = {
+		{ id = "under", base = -3000, bottom = -4100, isles = {
+			{ -8450, 1850, 1200 }, { 9770, 3412, 1200 }, { 5100, 2600, 1200 }, { -1710, -6150, 800 }, { -5710, -2530, 800 }, { 1130, -2526, 800 },
+			{ 5930, -1020, 800 }, { -7360, -5130, 800 }, { -5990, 4040, 800 }, { -13900, 3770, 800 }, { 3600, -3000, 800 }, { 7800, -2900, 800 },
+			{ 12900, -600, 800 }, { -2200, -900, 800 }, { 10500, -5500, 800 }, { -9820, -5000, 800 }, { -3900, 1200, 800 }, { -12400, -2400, 800 },
+		} },
+		{ id = "core", base = -6400, bottom = -math.huge, isles = { { 9770, 2260, 3200 } } },
 	},
 }
+
+-- Harbour basins the shore grid (200 studs) is too coarse for: open water inside the box.
+Config.Inlets = {
+	{ name = "Siren's End", x0 = 4396, x1 = 4928, z0 = -3792, z1 = -3104 },
+}
+
+-- The great whirlpool, as SeaWhirl reads it. Studs, seconds, studs/s; a white-oak under full sail makes 46.
+-- Sailing tried these numbers with the ships' own code: change them only together with that thread.
+Config.GreatWhirl = {
+	x = 9770, z = 2260, reach = 2400, fade = 500, brim = 190, -- inside the brim a ship goes over
+	depth = 520, bowl = 2000, power = 3.8, wall = 60, wallWide = 110, throat = 640, -- the wall ships circle on (it leans 15 degrees at 900 studs, 28 at 600, 42 at 350), its last edge, and the fall inside it
+	arms = 2, wind = 3, period = 72, armHigh = 15, armPull = 0.5, armFrom = 425, armTo = 2125, -- white water pulls half as hard again, the dark roads half as hard
+	front = 0.75, foamLife = 9, tailMost = 2.1, -- how wide the foam lies on an arm, seconds until it is torn to nothing, and how far round it can trail
+	ridge = { 8, 12, 18 }, ridgeHigh = 11, -- the long ridges along the arms (crests round, crests inward, period) and their height
+	with = { 9, 22, 6.5 }, cross = 2.2, -- the low swell across them
+	surge = 15, surgeEvery = 22, surgeRun = 70, beat = 14, -- the heavy surge: height, every, studs/s inward; how far the brim breathes
+	stream = 26000, streamMost = 95, pull = 34, pullMost = 1.1, -- faster the lower she goes: 29 at 900 studs, 52 at 500, 87 at 300
+}
+Config.Whirls = { upper = if Config.WhirlOpen then Config.GreatWhirl else nil } -- by water
 Config.Bay = { x0 = -300, x1 = 4600, z0 = -5700, z1 = -2500, bendX = 900, bend = 0.25, fade = 120 } -- its south shore climbs north-east from bendX
 Config.RegionCell = 800 -- region weights are worked out once per corner of this grid
 Config.RegionBlend = 2300 -- how softly neighbouring seas run into each other
@@ -218,6 +252,7 @@ Config.Look = {
 	Tile = 2048, Far = 15, -- flat pieces beyond the waves, side in studs (the engine's largest part) and how many from the world's middle each way
 	FarLow = 3, FarStep = 1, -- they lie this much under the still water; the fixed ones another step under those that travel with the waves
 	FarDeep = 32, -- how thick they are: their sides close the small steps between one stretch of tide and the next
+	Looks = 12, -- corners near the eye whose ground is looked at again each frame: land that loads late or moves gets its foam
 	FarTurn = 4, -- seconds in which every fixed piece has followed the tide once
 	Pale = { 1, 16 }, Clear = { 14, 124 }, -- depths between which the water turns from pale to clear, and from clear to dark
 	StrokeTone = 0.86, StrokeDepth = 1.8, -- mean brightness and strength of the painted brush strokes; the flat pieces carry none and are toned down as much
@@ -257,7 +292,8 @@ Config.Heart = {
 
 -- The surface Sunless Sea is pitch black at every hour. From and Full = share of its region at the eye where that begins and is whole, Left = what stays of red, green and blue,
 -- Neon = how black it must be to go back to the engine's light, and to leave it (SeaRender).
-Config.Dark = { From = 0.45, Full = 0.9, Left = { 0.03, 0.04, 0.055 }, Neon = { 0.85, 0.95 } }
+-- On = false until the sky over it is dark as well (the roof of ash comes with the burning oil): black water under a bright day would look broken.
+Config.Dark = { On = false, From = 0.45, Full = 0.9, Left = { 0.03, 0.04, 0.055 }, Neon = { 0.85, 0.95 } }
 
 -- Burning whale oil on the water (SeaRender.shine). Light = its colour, Pale = how far the water's own colour is washed out under it, Gain and Sheen = how much of it dark water throws back.
 Config.Fire = { Light = { 1, 0.13, 0.035 }, Pale = 0.85, Gain = 1.5, Sheen = 0.02 }

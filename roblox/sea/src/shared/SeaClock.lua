@@ -73,7 +73,21 @@ function SeaClock.start()
 	for _, name in { "W_From", "W_To", "W_Start", "W_Len" } do
 		ReplicatedStorage:GetAttributeChangedSignal(name):Connect(readWeather)
 	end
-	for name, set in { [SeaClock.Attribute] = Sea.setDisturbances, [SeaClock.Beasts] = Sea.setBeasts } do
+	-- every water gets its own: a record without a water belongs to the upper sea
+	local function share(name: string): ({ any }) -> ()
+		return function(list)
+			for _, water in Sea.all do
+				local mine = {}
+				for _, record in list do
+					if (record.water or "upper") == water.id then
+						table.insert(mine, record)
+					end
+				end
+				water[name](mine)
+			end
+		end
+	end
+	for name, set in { [SeaClock.Attribute] = share("setDisturbances"), [SeaClock.Beasts] = share("setBeasts") } do
 		ReplicatedStorage:GetAttributeChangedSignal(name):Connect(function()
 			read(name, set)
 		end)

@@ -19,7 +19,7 @@ local Config = {}
 Config.Gravity = 22 -- studs/s^2 for the wave speed; a 560 stud swell runs 44 studs/s
 Config.Wrap = 14400 -- every wave repeats exactly after this many seconds, so huge server times lose no precision
 
--- Order matters: other systems may store the index. "sunless" is reserved and stays as it is today.
+-- Order matters: other systems may store the index.
 Config.Regions = {
 	{
 		id = "orchard", name = "The Orchard's Sea", range = 27, breaker = 1, great = 1, drift = { 0.4, 1.6 },
@@ -75,32 +75,66 @@ Config.Regions = {
 		},
 	},
 	{
-		id = "sunless", name = "The Sunless Sea", range = 0, breaker = 0, great = 0, drift = { 0, 0 },
+		id = "sunless", name = "The Sunless Sea", range = 0, breaker = 0, great = 0, drift = { 0, 1.2 },
 		seeds = {}, waves = { -- no tide, no shore waves: a low swell that only ever runs south
 			{ L = 260, A = 1.5, dir = 90, Q = 0.5 }, { L = 118, A = 0.7, dir = 90, Q = 0.5 },
 			{ L = 52, A = 0.3, dir = 90, Q = 0.5 },
 		},
 	},
+	-- the two seas under the ground (Config.Below): nearly a mirror, and all of it goes south
+	{
+		id = "under", name = "The Sea Below", range = 0, breaker = 0, great = 0, drift = { 0, 2 },
+		seeds = {}, waves = {
+			{ L = 170, A = 0.4, dir = 90, Q = 0.4 }, { L = 74, A = 0.22, dir = 96, Q = 0.4 }, { L = 37, A = 0.1, dir = 83, Q = 0.4 },
+		},
+	},
+	{
+		id = "core", name = "The Core's Ring", range = 0, breaker = 0, great = 0, drift = { 0, 2 },
+		seeds = {}, waves = {
+			{ L = 210, A = 0.5, dir = 90, Q = 0.4 }, { L = 88, A = 0.25, dir = 84, Q = 0.4 }, { L = 41, A = 0.1, dir = 97, Q = 0.4 },
+		},
+	},
 } :: { Region }
 
 Config.Sunless = { x = 9560, z = 960, inner = 4700, outer = 5500, rim = 6900, eastFrom = 12000 }
--- false: the Sunless Sea still lies in the game's old Terrain water and this sea keeps out of it, whirlpool included.
-Config.SunlessOurs = false
+Config.SunlessOurs = true -- read by the ships: the Sunless Sea is this water and no longer the engine's
+-- The great whirlpool opens only once the map's island north of it is gone. Until then nobody finds its numbers (Config.Whirls.upper is nil).
+Config.WhirlOpen = false
 
--- Great whirlpools, as SeaWhirl reads them. Studs, seconds, studs/s; a white-oak under full sail makes 46.
--- Sailing tried these numbers with the ships' own code: change them only together with that thread.
-Config.Whirls = {
-	upper = {
-		x = 9770, z = 2260, reach = 2400, fade = 500, brim = 190, -- inside the brim a ship goes over
-		depth = 520, bowl = 2000, power = 3.8, wall = 60, wallWide = 110, throat = 640, -- the wall ships circle on (it leans 15 degrees at 900 studs, 28 at 600, 42 at 350), its last edge, and the fall inside it
-		arms = 2, wind = 3, period = 72, armHigh = 15, armPull = 0.5, armFrom = 425, armTo = 2125, -- white water pulls half as hard again, the dark roads half as hard
-		front = 0.75, foamLife = 9, tailMost = 2.1, -- how wide the foam lies on an arm, seconds until it is torn to nothing, and how far round it can trail
-		ridge = { 8, 12, 18 }, ridgeHigh = 11, -- the long ridges along the arms (crests round, crests inward, period) and their height
-		with = { 9, 22, 6.5 }, cross = 2.2, -- the low swell across them
-		surge = 15, surgeEvery = 22, surgeRun = 70, beat = 14, -- the heavy surge: height, every, studs/s inward; how far the brim breathes
-		stream = 26000, streamMost = 95, pull = 34, pullMost = 1.1, -- faster the lower she goes: 29 at 900 studs, 52 at 500, 87 at 300
+-- The waters under the ground, highest first. Top = a height below this is no longer the upper sea's; base = their still water, bottom = where the next one begins.
+-- isles = { x, z, radius of the shallow water round them }. Bed and Deep = depth there and in the open, Slope = studs from the one to the other, Shore = how far from a shore the isles' own water counts.
+-- Air = the painted light down there, as names in ElysiumTheme.Sea.Below.
+Config.Below = {
+	Top = -1500,
+	Near = { Bed = 40, Deep = 200, Slope = 500, Shore = 160 },
+	Waters = {
+		{ id = "under", base = -3000, bottom = -4100, isles = {
+			{ -8450, 1850, 1200 }, { 9770, 3412, 1200 }, { 5100, 2600, 1200 }, { -1710, -6150, 800 }, { -5710, -2530, 800 }, { 1130, -2526, 800 },
+			{ 5930, -1020, 800 }, { -7360, -5130, 800 }, { -5990, 4040, 800 }, { -13900, 3770, 800 }, { 3600, -3000, 800 }, { 7800, -2900, 800 },
+			{ 12900, -600, 800 }, { -2200, -900, 800 }, { 10500, -5500, 800 }, { -9820, -5000, 800 }, { -3900, 1200, 800 }, { -12400, -2400, 800 },
+		} },
+		{ id = "core", base = -6400, bottom = -math.huge, isles = { { 9770, 2260, 3200 } } },
 	},
 }
+
+-- Harbour basins the shore grid (200 studs) is too coarse for: open water inside the box.
+Config.Inlets = {
+	{ name = "Siren's End", x0 = 4396, x1 = 4928, z0 = -3792, z1 = -3104 },
+}
+
+-- The great whirlpool, as SeaWhirl reads it. Studs, seconds, studs/s; a white-oak under full sail makes 46.
+-- Sailing tried these numbers with the ships' own code: change them only together with that thread.
+Config.GreatWhirl = {
+	x = 9770, z = 2260, reach = 2400, fade = 500, brim = 190, -- inside the brim a ship goes over
+	depth = 520, bowl = 2000, power = 3.8, wall = 60, wallWide = 110, throat = 640, -- the wall ships circle on (it leans 15 degrees at 900 studs, 28 at 600, 42 at 350), its last edge, and the fall inside it
+	arms = 2, wind = 3, period = 72, armHigh = 15, armPull = 0.5, armFrom = 425, armTo = 2125, -- white water pulls half as hard again, the dark roads half as hard
+	front = 0.75, foamLife = 9, tailMost = 2.1, -- how wide the foam lies on an arm, seconds until it is torn to nothing, and how far round it can trail
+	ridge = { 8, 12, 18 }, ridgeHigh = 11, -- the long ridges along the arms (crests round, crests inward, period) and their height
+	with = { 9, 22, 6.5 }, cross = 2.2, -- the low swell across them
+	surge = 15, surgeEvery = 22, surgeRun = 70, beat = 14, -- the heavy surge: height, every, studs/s inward; how far the brim breathes
+	stream = 26000, streamMost = 95, pull = 34, pullMost = 1.1, -- faster the lower she goes: 29 at 900 studs, 52 at 500, 87 at 300
+}
+Config.Whirls = { upper = if Config.WhirlOpen then Config.GreatWhirl else nil } -- by water
 Config.Bay = { x0 = -300, x1 = 4600, z0 = -5700, z1 = -2500, bendX = 900, bend = 0.25, fade = 120 } -- its south shore climbs north-east from bendX
 Config.RegionCell = 800 -- region weights are worked out once per corner of this grid
 Config.RegionBlend = 2300 -- how softly neighbouring seas run into each other
@@ -222,6 +256,7 @@ Config.Look = {
 	Tile = 2048, Far = 15, -- flat pieces beyond the waves, side in studs (the engine's largest part) and how many from the world's middle each way
 	FarLow = 3, FarStep = 1, -- they lie this much under the still water; the fixed ones another step under those that travel with the waves
 	FarDeep = 32, -- how thick they are: their sides close the small steps between one stretch of tide and the next
+	Looks = 12, -- corners near the eye whose ground is looked at again each frame: land that loads late or moves gets its foam
 	FarTurn = 4, -- seconds in which every fixed piece has followed the tide once
 	Pale = { 1, 16 }, Clear = { 14, 124 }, -- depths between which the water turns from pale to clear, and from clear to dark
 	StrokeTone = 0.86, StrokeDepth = 1.8, -- mean brightness and strength of the painted brush strokes; the flat pieces carry none and are toned down as much
@@ -261,7 +296,8 @@ Config.Heart = {
 
 -- The surface Sunless Sea is pitch black at every hour. From and Full = share of its region at the eye where that begins and is whole, Left = what stays of red, green and blue,
 -- Neon = how black it must be to go back to the engine's light, and to leave it (SeaRender).
-Config.Dark = { From = 0.45, Full = 0.9, Left = { 0.03, 0.04, 0.055 }, Neon = { 0.85, 0.95 } }
+-- On = false until the sky over it is dark as well (the roof of ash comes with the burning oil): black water under a bright day would look broken.
+Config.Dark = { On = false, From = 0.45, Full = 0.9, Left = { 0.03, 0.04, 0.055 }, Neon = { 0.85, 0.95 } }
 
 -- Burning whale oil on the water (SeaRender.shine). Light = its colour, Pale = how far the water's own colour is washed out under it, Gain and Sheen = how much of it dark water throws back.
 Config.Fire = { Light = { 1, 0.13, 0.035 }, Pale = 0.85, Gain = 1.5, Sheen = 0.02 }
@@ -2058,7 +2094,7 @@ return {
 --!native
 -- Purpose: seabed height, distance to the shore and region weights for any place, from baked grids.
 -- Dependencies: SeaConfig, SeaBedData, SeaShoreData.
--- Public: bed(x,z), shore(x,z) -> distance, seawardX, seawardZ, weights(x,z,out), region(x,z), deepness(x,z), hold(x,z).
+-- Public: bed(x,z), shore(x,z) -> distance, seawardX, seawardZ, weights(x,z,out), region(x,z), deepness(x,z), hold(x,z), Index; below(own) -> the same for a sea under the ground.
 
 local here = script.Parent :: any
 local Config = require(here:WaitForChild("SeaConfig"))
@@ -2067,7 +2103,8 @@ local ShoreData = require(here:WaitForChild("SeaShoreData"))
 
 local SeaField = {}
 
-local floor, sqrt, exp, clamp, huge = math.floor, math.sqrt, math.exp, math.clamp, math.huge
+local floor, sqrt, exp, clamp, huge, max, min = math.floor, math.sqrt, math.exp, math.clamp, math.huge, math.max, math.min
+local INLETS = Config.Inlets
 local REGIONS = Config.Regions
 local COUNT = #REGIONS
 
@@ -2140,7 +2177,11 @@ function SeaField.shore(x: number, z: number): (number, number, number)
 		gx, gz = -1, 0
 	end
 	local far = sqrt((x - cx) ^ 2 + (z - cz) ^ 2)
-	return top + (low - top) * fz + far, gx, gz
+	local off = top + (low - top) * fz + far
+	for _, b in INLETS do -- harbour basins too small for the grid
+		off = max(off, min(x - b.x0, b.x1 - x, z - b.z0, b.z1 - z))
+	end
+	return off, gx, gz
 end
 
 local function smooth(a: number): number
@@ -2263,6 +2304,43 @@ function SeaField.hold(x: number, z: number): number
 		end
 	end
 	return share
+end
+
+-- A sea under the ground has no map of its own: open water of one region, shallower and quieter round its islands (SeaConfig.Below). The drawn edge comes from rays at the camera.
+function SeaField.below(own: any): any
+	local Under, NEAR = {}, Config.Below.Near
+	local mine = INDEX[own.id]
+	-- studs from the nearest island's middle beyond its shelf, 0 on it
+	local function away(x: number, z: number): number
+		local best = huge
+		for _, isle in own.isles do
+			local dx, dz = x - isle[1], z - isle[2]
+			best = min(best, sqrt(dx * dx + dz * dz) - isle[3])
+		end
+		return max(best, 0)
+	end
+	Under.Index = INDEX
+	function Under.bed(x: number, z: number): number
+		return own.base - NEAR.Bed - (NEAR.Deep - NEAR.Bed) * smooth(away(x, z) / NEAR.Slope)
+	end
+	function Under.shore(x: number, z: number): (number, number, number)
+		return NEAR.Shore + away(x, z), 0, 1
+	end
+	function Under.weights(_x: number, _z: number, out: { number })
+		for i = 1, COUNT do
+			out[i] = if i == mine then 1 else 0
+		end
+	end
+	function Under.region(_x: number, _z: number): (string, number)
+		return own.id, mine
+	end
+	function Under.deepness(_x: number, _z: number): number
+		return 0
+	end
+	function Under.hold(_x: number, _z: number): number
+		return 1
+	end
+	return Under
 end
 
 return SeaField
@@ -2873,22 +2951,20 @@ end
 
 return SeaBeast
 ]=] },
-{ place = "ReplicatedStorage", name = "Sea", class = "ModuleScript", old = 865209082, source = [=[
+{ place = "ReplicatedStorage", name = "SeaWater", class = "ModuleScript", old = nil, source = [=[
 --!strict
 --!native
 --!optimize 2
--- Purpose: THE water. One pure function of place and server time for height, slope, current and tide (no instances).
--- Dependencies: SeaConfig, SeaField, SeaWhirl, SeaBeast. Runs the same on server, client and in the offline Luau tool.
--- Public: height, sample, level, tide, depth, bed, shore, current, region, deepness, open, nextGreat, whirl, place + surface (drawing), ride (what floats out at sea),
---         setClock, setRough, setDisturbances, setBeasts, beasts. t is always workspace:GetServerTimeNow().
+-- Purpose: one body of water as pure functions of place and server time: height, slope, current and tide (no instances). Sea builds three of them.
+-- Dependencies: SeaConfig, SeaWhirl, SeaBeast, and the field it is given (SeaField). Runs the same on server, client and in the offline Luau tool.
+-- Public: build(own) -> Water (its functions are listed in Sea), setClock, tide. Heights are the world's. t is always workspace:GetServerTimeNow().
 
 local here = script.Parent :: any
 local Config = require(here:WaitForChild("SeaConfig"))
-local Field = require(here:WaitForChild("SeaField"))
 local Whirl = require(here:WaitForChild("SeaWhirl"))
 local Beast = require(here:WaitForChild("SeaBeast"))
 
-local Sea = {}
+local SeaWater = {}
 
 local sin, cos, sqrt, exp, log, max, min, clamp, floor = math.sin, math.cos, math.sqrt, math.exp, math.log, math.max, math.min, math.clamp, math.floor
 local TAU = math.pi * 2
@@ -2911,7 +2987,7 @@ end
 type Packed = { n: number, k: { number }, w: { number }, dx: { number }, dz: { number }, A: { number }, Q: { number }, ph: { number }, L: { number }, fade: { number } }
 local packed: { Packed } = {}
 for i, region in Config.Regions do
-	local p: Packed = { n = if region.id == "sunless" and not Config.SunlessOurs then 0 else #region.waves, k = {}, w = {}, dx = {}, dz = {}, A = {}, Q = {}, ph = {}, L = {}, fade = {} }
+	local p: Packed = { n = #region.waves, k = {}, w = {}, dx = {}, dz = {}, A = {}, Q = {}, ph = {}, L = {}, fade = {} }
 	for j, wave in region.waves do
 		local k = TAU / wave.L
 		-- snapped so that the wave closes after WRAP seconds
@@ -2926,66 +3002,20 @@ for i, region in Config.Regions do
 end
 local WB = floor(WRAP / Shore.BreakerPeriod + 0.5) * TAU / WRAP
 
----------------------------------------------------------------- shared state (same on every side)
+---------------------------------------------------------------- the clock, one for every water
 local epoch, clockScale = 0, 1
 local daySeconds, nightSeconds = Tide.DaySeconds, Tide.NightSeconds
-local roughFrom, roughTo, roughT0, roughT1 = 1, 1, 0, 1
-local disturbances: { Disturbance } = {}
 
 -- WorldTime's epoch and scale (WT_Epoch, WT_Scale); the tide follows the game clock and the moon.
-function Sea.setClock(e: number, scale: number, day: number?, night: number?)
+function SeaWater.setClock(e: number, scale: number, day: number?, night: number?)
 	epoch, clockScale = e, scale
 	daySeconds, nightSeconds = day or daySeconds, night or nightSeconds
 end
 
--- Weather: wave size goes from one share to another between two server times (1 = the region's own waves).
-function Sea.setRough(from: number, to: number, t0: number, t1: number)
-	roughFrom, roughTo, roughT0, roughT1 = from, to, t0, max(t1, t0 + 0.01)
-	roughAt = -1
-end
-
-function Sea.rough(t: number): number
-	return roughFrom + (roughTo - roughFrom) * smooth((t - roughT0) / (roughT1 - roughT0))
-end
-
--- At most Config.MaxDisturbances records; replace the whole list when one starts or ends.
-function Sea.setDisturbances(list: { Disturbance })
-	disturbances = list
-end
-
--- The leviathans near the surface, as records { who, path }; replace the whole list when one changes.
-local beasts: { Beast.Beast } = {}
-function Sea.setBeasts(list: { any })
-	local out = {}
-	for _, record in list do
-		local b = Beast.build(record)
-		if b and #out < Config.Beasts.Most then
-			table.insert(out, b)
-		end
-	end
-	beasts = out
-end
-
-function Sea.beasts(): { Beast.Beast }
-	return beasts
-end
-
--- All of them together: rise, white water, what is left of the waves, how dark and smooth.
-local function beastly(x: number, z: number, t: number): (number, number, number, number)
-	local y, foam, calm, dark = 0, 0, 1, 0
-	for _, b in beasts do
-		local by, bf, bc, bd = Beast.at(b, x, z, t)
-		y += by
-		foam, calm, dark = max(foam, bf), calm * bc, max(dark, bd)
-	end
-	return y, foam, calm, dark
-end
-
----------------------------------------------------------------- tide
 local STATES = { "high", "ebb", "low", "flood", "high" }
 
 -- ebb 0 (high water) .. 1 (low water), the moon's pull 0.6..1, the state, and real seconds until the next state.
-function Sea.tide(t: number): (number, number, string, number)
+function SeaWater.tide(t: number): (number, number, string, number)
 	local cycle = daySeconds + nightSeconds
 	local run = (t - epoch) * clockScale / cycle
 	local n = floor(run)
@@ -3020,509 +3050,607 @@ function Sea.tide(t: number): (number, number, string, number)
 	return ebb, pull, STATES[state], left / clockScale
 end
 
----------------------------------------------------------------- the surface
 -- What a place always is; the drawn surface keeps one per vertex so that only the waves are worked out each time.
 export type Place = {
 	weights: { number }, range: number, breaker: number, great: number, hold: number,
 	shore: number, outX: number, outZ: number, bed: number,
 	waves: { number }?, coast: { number }?, grain: { number }?, -- what never changes at this spot, worked out once by the drawn surface
 }
-local function newPlace(): Place
-	return { weights = table.create(COUNT, 0), range = 0, breaker = 0, great = 0, hold = 1, shore = 0, outX = 0, outZ = 0, bed = 0 }
-end
-local scratch = newPlace()
-local weights = scratch.weights
--- what the last prepare() worked out for its place
-local pTide, pBreaker, pGreat, pDepth, pShore, pBed, pOutX, pOutZ, pRough, pHush = 0, 0, 0, 0, 0, 0, 0, 0, 1, 1
-local pT = 0
 
-local tideT, tideNow = -1, 0
-local function tideShare(t: number): number
-	if t ~= tideT then
-		local ebb, pull = Sea.tide(t)
-		tideT, tideNow = t, ebb * pull
+-- id = its name, base = height of the still water, bottom = where the next water's realm begins, field = its ground and regions (SeaField),
+-- whirl = its great whirlpool (SeaConfig.Whirls) or nil, tide = whether it has one.
+export type Own = { id: string, base: number, bottom: number, field: any, whirl: any, tide: boolean }
+
+function SeaWater.build(own: Own)
+	local Field, base = own.field, own.base
+	local Sea = { id = own.id, base = base, bottom = own.bottom, field = Field, whirlpool = own.whirl, tide = SeaWater.tide, sunk = base + Shore.Sunk }
+
+	local roughFrom, roughTo, roughT0, roughT1 = 1, 1, 0, 1
+	local roughAt, roughNow = -1, 1
+	local disturbances: { Disturbance } = {}
+
+	-- Weather: wave size goes from one share to another between two server times (1 = the region's own waves).
+	function Sea.setRough(from: number, to: number, t0: number, t1: number)
+		roughFrom, roughTo, roughT0, roughT1 = from, to, t0, max(t1, t0 + 0.01)
+		roughAt = -1
 	end
-	return tideNow
-end
 
-local function gather(x: number, z: number, into: Place)
-	local share = into.weights
-	Field.weights(x, z, share)
-	local range, breaker, great = 0, 0, 0
-	for i = 1, COUNT do
-		local w = share[i]
-		if w > 0.004 then
-			local r = Config.Regions[i]
-			range += r.range * w
-			breaker += r.breaker * w
-			great += r.great * w
+	function Sea.rough(t: number): number
+		return roughFrom + (roughTo - roughFrom) * smooth((t - roughT0) / (roughT1 - roughT0))
+	end
+
+	-- At most Config.MaxDisturbances records; replace the whole list when one starts or ends.
+	function Sea.setDisturbances(list: { Disturbance })
+		disturbances = list
+	end
+
+	-- The leviathans near the surface, as records { who, path }; replace the whole list when one changes.
+	local beasts: { Beast.Beast } = {}
+	function Sea.setBeasts(list: { any })
+		local out = {}
+		for _, record in list do
+			local b = Beast.build(record)
+			if b and #out < Config.Beasts.Most then
+				table.insert(out, b)
+			end
 		end
+		beasts = out
 	end
-	local hold = Field.hold(x, z)
-	local calm = 0.35 + 0.65 * hold
-	into.range, into.hold, into.breaker, into.great = range * hold, hold, breaker * calm, great * calm
-	into.shore, into.outX, into.outZ = Field.shore(x, z)
-	into.bed = Field.bed(x, z)
-end
 
-local roughAt, roughNow = -1, 1
-local function use(place: Place, x: number, z: number, t: number)
-	weights = place.weights
-	pTide = -place.range * tideShare(t)
-	pShore, pOutX, pOutZ, pBed = place.shore, place.outX, place.outZ, place.bed
-	pDepth = pTide - pBed
-	pBreaker, pGreat = place.breaker, place.great
-	if t ~= roughAt then -- the same for every corner of one moment
-		roughAt, roughNow = t, Sea.rough(t)
+	function Sea.beasts(): { Beast.Beast }
+		return beasts
 	end
-	pRough = roughNow
-	pHush = 1
-	for _, d in disturbances do
-		if d.kind == "hush" then
-			local env = smooth((t - d.t0) / 6) * (1 - smooth((t - d.t1 + 8) / 8))
-			local r = sqrt((x - d.x) ^ 2 + (z - d.z) ^ 2)
-			pHush *= 1 - (d.strength or 1) * env * (1 - smooth((r - d.radius * 0.5) / (d.radius * 0.5)))
+
+	-- All of them together: rise, white water, what is left of the waves, how dark and smooth.
+	local function beastly(x: number, z: number, t: number): (number, number, number, number)
+		local y, foam, calm, dark = 0, 0, 1, 0
+		for _, b in beasts do
+			local by, bf, bc, bd = Beast.at(b, x, z, t)
+			y += by
+			foam, calm, dark = max(foam, bf), calm * bc, max(dark, bd)
 		end
+		return y, foam, calm, dark
 	end
-	pT = t % WRAP
-end
 
-local function prepare(x: number, z: number, t: number)
-	gather(x, z, scratch)
-	use(scratch, x, z, t)
-end
-
--- One Gerstner sum over the regions that matter here: rise, sideways motion and how far the crest folds (0..1).
-local function swell(x: number, z: number, minL: number): (number, number, number, number)
-	local y, ox, oz, fold = 0, 0, 0, 0
-	local lim = max(0, pDepth) * Shore.BedShare
-	local out = pShore - Shore.FadeFrom
-	if out <= 0 or pDepth <= 0 then
-		return 0, 0, 0, 0
+	---------------------------------------------------------------- the surface
+	local function newPlace(): Place
+		return { weights = table.create(COUNT, 0), range = 0, breaker = 0, great = 0, hold = 1, shore = 0, outX = 0, outZ = 0, bed = 0 }
 	end
-	local scale = pRough * pHush
-	for i = 1, COUNT do
-		local share = weights[i] * scale
-		if share > 0.004 then
-			local p = packed[i]
-			for j = 1, p.n do
-				if p.L[j] >= minL then
-					local f = out * p.fade[j]
-					local a = p.A[j] * share * (if f >= 1 then 1 else f * f * (3 - 2 * f))
-					if a > lim then
-						a = lim
+	local scratch = newPlace()
+	local weights = scratch.weights
+	-- what the last prepare() worked out for its place
+	local pTide, pBreaker, pGreat, pDepth, pShore, pBed, pOutX, pOutZ, pRough, pHush = 0, 0, 0, 0, 0, 0, 0, 0, 1, 1
+	local pT = 0
+
+	local tideT, tideNow = -1, 0
+	local function tideShare(t: number): number
+		if not own.tide then
+			return 0
+		elseif t ~= tideT then
+			local ebb, pull = Sea.tide(t)
+			tideT, tideNow = t, ebb * pull
+		end
+		return tideNow
+	end
+
+	local function gather(x: number, z: number, into: Place)
+		local share = into.weights
+		Field.weights(x, z, share)
+		local range, breaker, great = 0, 0, 0
+		for i = 1, COUNT do
+			local w = share[i]
+			if w > 0.004 then
+				local r = Config.Regions[i]
+				range += r.range * w
+				breaker += r.breaker * w
+				great += r.great * w
+			end
+		end
+		local hold = Field.hold(x, z)
+		local calm = 0.35 + 0.65 * hold
+		into.range, into.hold, into.breaker, into.great = range * hold, hold, breaker * calm, great * calm
+		into.shore, into.outX, into.outZ = Field.shore(x, z)
+		into.bed = Field.bed(x, z)
+	end
+
+	local function use(place: Place, x: number, z: number, t: number)
+		weights = place.weights
+		pTide = base - place.range * tideShare(t)
+		pShore, pOutX, pOutZ, pBed = place.shore, place.outX, place.outZ, place.bed
+		pDepth = pTide - pBed
+		pBreaker, pGreat = place.breaker, place.great
+		if t ~= roughAt then -- the same for every corner of one moment
+			roughAt, roughNow = t, Sea.rough(t)
+		end
+		pRough = roughNow
+		pHush = 1
+		for _, d in disturbances do
+			if d.kind == "hush" then
+				local env = smooth((t - d.t0) / 6) * (1 - smooth((t - d.t1 + 8) / 8))
+				local r = sqrt((x - d.x) ^ 2 + (z - d.z) ^ 2)
+				pHush *= 1 - (d.strength or 1) * env * (1 - smooth((r - d.radius * 0.5) / (d.radius * 0.5)))
+			end
+		end
+		pT = t % WRAP
+	end
+
+	local function prepare(x: number, z: number, t: number)
+		gather(x, z, scratch)
+		use(scratch, x, z, t)
+	end
+
+	-- One Gerstner sum over the regions that matter here: rise, sideways motion and how far the crest folds (0..1).
+	local function swell(x: number, z: number, minL: number): (number, number, number, number)
+		local y, ox, oz, fold = 0, 0, 0, 0
+		local lim = max(0, pDepth) * Shore.BedShare
+		local out = pShore - Shore.FadeFrom
+		if out <= 0 or pDepth <= 0 then
+			return 0, 0, 0, 0
+		end
+		local scale = pRough * pHush
+		for i = 1, COUNT do
+			local share = weights[i] * scale
+			if share > 0.004 then
+				local p = packed[i]
+				for j = 1, p.n do
+					if p.L[j] >= minL then
+						local f = out * p.fade[j]
+						local a = p.A[j] * share * (if f >= 1 then 1 else f * f * (3 - 2 * f))
+						if a > lim then
+							a = lim
+						end
+						local dx, dz = p.dx[j], p.dz[j]
+						local th = p.k[j] * (dx * x + dz * z) - p.w[j] * pT + p.ph[j]
+						local c = cos(th)
+						y += a * c
+						fold += p.Q[j] * a * p.k[j] * c
+						local q = p.Q[j] * a * sin(th)
+						ox -= q * dx
+						oz -= q * dz
 					end
-					local dx, dz = p.dx[j], p.dz[j]
-					local th = p.k[j] * (dx * x + dz * z) - p.w[j] * pT + p.ph[j]
-					local c = cos(th)
-					y += a * c
-					fold += p.Q[j] * a * p.k[j] * c
-					local q = p.Q[j] * a * sin(th)
-					ox -= q * dx
-					oz -= q * dz
 				end
 			end
 		end
+		return y, ox, oz, fold
 	end
-	return y, ox, oz, fold
-end
 
--- The same for a corner of the drawn grid, which stands still: the region's share, the fading at the shore and the place in every wave are
--- kept as seven numbers per wave (height, phase, turn, fold, sideways x, z, region's share); only the moment changes.
-local function wavesAt(place: Place, x: number, z: number, minL: number): { number }
-	local list = { minL }
-	local out = pShore - Shore.FadeFrom
-	for i = 1, COUNT do
-		local share = place.weights[i]
-		if share > 0.0015 and out > 0 then
-			local p = packed[i]
-			for j = 1, p.n do
-				if p.L[j] >= minL then
-					local f = out * p.fade[j]
-					local dx, dz, n = p.dx[j], p.dz[j], #list
-					list[n + 1] = p.A[j] * share * (if f >= 1 then 1 else f * f * (3 - 2 * f))
-					list[n + 2] = p.k[j] * (dx * x + dz * z) + p.ph[j]
-					list[n + 3] = p.w[j]
-					list[n + 4] = p.Q[j] * p.k[j]
-					list[n + 5], list[n + 6], list[n + 7] = p.Q[j] * dx, p.Q[j] * dz, share
+	-- The same for a corner of the drawn grid, which stands still: the region's share, the fading at the shore and the place in every wave are
+	-- kept as seven numbers per wave (height, phase, turn, fold, sideways x, z, region's share); only the moment changes.
+	local function wavesAt(place: Place, x: number, z: number, minL: number): { number }
+		local list = { minL }
+		local out = pShore - Shore.FadeFrom
+		for i = 1, COUNT do
+			local share = place.weights[i]
+			if share > 0.0015 and out > 0 then
+				local p = packed[i]
+				for j = 1, p.n do
+					if p.L[j] >= minL then
+						local f = out * p.fade[j]
+						local dx, dz, n = p.dx[j], p.dz[j], #list
+						list[n + 1] = p.A[j] * share * (if f >= 1 then 1 else f * f * (3 - 2 * f))
+						list[n + 2] = p.k[j] * (dx * x + dz * z) + p.ph[j]
+						list[n + 3] = p.w[j]
+						list[n + 4] = p.Q[j] * p.k[j]
+						list[n + 5], list[n + 6], list[n + 7] = p.Q[j] * dx, p.Q[j] * dz, share
+					end
 				end
 			end
 		end
+		place.waves = list
+		return list
 	end
-	place.waves = list
-	return list
-end
-local function swellAt(place: Place, x: number, z: number, minL: number): (number, number, number, number)
-	if pShore <= Shore.FadeFrom or pDepth <= 0 then
-		return 0, 0, 0, 0
-	end
-	local list = place.waves
-	if not list or list[1] ~= minL then
-		list = wavesAt(place, x, z, minL)
-	end
-	local waves = list :: { number }
-	local y, ox, oz, fold = 0, 0, 0, 0
-	local lim, scale, now = pDepth * Shore.BedShare, pRough * pHush, pT
-	for j = 2, #waves, 7 do
-		if waves[j + 6] * scale <= 0.004 then
-			continue
+	local function swellAt(place: Place, x: number, z: number, minL: number): (number, number, number, number)
+		if pShore <= Shore.FadeFrom or pDepth <= 0 then
+			return 0, 0, 0, 0
 		end
-		local a = min(waves[j] * scale, lim)
-		local th = waves[j + 1] - waves[j + 2] * now
-		local c, q = a * cos(th), a * sin(th)
-		y += c
-		fold += waves[j + 3] * c
-		ox -= q * waves[j + 4]
-		oz -= q * waves[j + 5]
+		local list = place.waves
+		if not list or list[1] ~= minL then
+			list = wavesAt(place, x, z, minL)
+		end
+		local waves = list :: { number }
+		local y, ox, oz, fold = 0, 0, 0, 0
+		local lim, scale, now = pDepth * Shore.BedShare, pRough * pHush, pT
+		for j = 2, #waves, 7 do
+			if waves[j + 6] * scale <= 0.004 then
+				continue
+			end
+			local a = min(waves[j] * scale, lim)
+			local th = waves[j + 1] - waves[j + 2] * now
+			local c, q = a * cos(th), a * sin(th)
+			y += c
+			fold += waves[j + 3] * c
+			ox -= q * waves[j + 4]
+			oz -= q * waves[j + 5]
+		end
+		return y, ox, oz, fold
 	end
-	return y, ox, oz, fold
-end
 
--- Past this many studs from the shore even the wave's long back is flat.
-local GREAT_END = Great.From + 2.6 * Great.Back * (Great.Width + Great.WidthFar)
+	-- Past this many studs from the shore even the wave's long back is flat.
+	local GREAT_END = Great.From + 2.6 * Great.Back * (Great.Width + Great.WidthFar)
 
--- Where the great wave stands now for this stretch of coast: studs from the shore, 0..1 of its run, seconds into the period.
-local function stagger(x: number, z: number): number
-	return Great.Stagger * (sin(x * 0.00061 + 1.3) + cos(z * 0.00053 + x * 0.00017))
-end
-local function greatAt(late: number): (number, number)
-	local tau = (pT + late) % Great.Period
-	local run = tau / Great.Travel
-	return if run < 1 then Great.From * (1 - run) ^ 1.5 else 0, tau
-end
-
--- The waves that run at the shore, and the great wave. Returns rise, white water 0..1 and how much the great wave lifts here.
--- What the coast is at one spot, whatever the hour: share of the breakers, bend of their line, their phase, the great wave's delay, unevenness and reach.
-local function coastAt(x: number, z: number, into: { number }): { number }
-	local D = pShore
-	local along = 1.1 * sin(x * 0.0043 + z * 0.0021) + 0.9 * sin(z * 0.0051 - x * 0.0016)
-	local e = max(D, 0)
-	into[1] = 1 - smooth((D - Shore.BreakerFrom) / (Shore.BreakerTo - Shore.BreakerFrom))
-	into[2] = along
-	into[3] = TAU * (e / Shore.BreakerL + 0.35 * log(1 + e / 60)) + along
-	into[4] = stagger(x, z)
-	into[5] = 0.86 + 0.14 * sin(x * 0.0031 - z * 0.0027)
-	into[6] = 1 - smooth(D / Great.DrawReach)
-	return into
-end
-local passing: { number } = table.create(6, 0)
-local function shoreWaves(x: number, z: number, place: Place?): (number, number, number)
-	local D = pShore
-	if D > GREAT_END or pBreaker + pGreat < 0.01 then
-		return 0, 0, 0
+	-- Where the great wave stands now for this stretch of coast: studs from the shore, 0..1 of its run, seconds into the period.
+	local function stagger(x: number, z: number): number
+		return Great.Stagger * (sin(x * 0.00061 + 1.3) + cos(z * 0.00053 + x * 0.00017))
 	end
-	local coast = passing
-	if place then
-		coast = place.coast or coastAt(x, z, table.create(6, 0))
-		place.coast = coast
-	else
-		coastAt(x, z, passing)
-	end
-	local d = max(pDepth, 0)
-	local rough = 0.7 + 0.3 * pRough
-	local y, foam, lift = 0, 0, 0
-	-- the steady breakers
-	local far = coast[1]
-	if far > 0 then
-		local along = coast[2]
-		local ph = coast[3] + WB * pT
-		local s = ph + 0.55 * sin(ph)
-		local c = 0.5 + 0.5 * cos(s)
-		local crest = c * c * (0.6 + 0.4 * c)
-		local grow = smooth(d / Shore.BreakerDepth)
-		local a = pBreaker * rough * pHush * far * (Shore.BreakerEdge + (Shore.Breaker - Shore.BreakerEdge) * grow)
-		a *= 0.75 + 0.25 * sin(pT * TAU / 72 + along * 2) -- they come in sets
-		y += a * (crest - 0.3)
-		foam = smooth((crest - 0.62) / 0.3) * clamp(1.5 - d / 11, 0, 1) * min(1, pBreaker * 1.4)
-	end
-	if pGreat > 0.01 then
-		local at, tau = greatAt(coast[4])
+	local function greatAt(late: number): (number, number)
+		local tau = (pT + late) % Great.Period
 		local run = tau / Great.Travel
-		-- the shore is drawn bare, then the last thin sheet runs up, then all of it slides back
-		local draw = smooth((run - 0.3) / 0.45) * (1 - smooth((run - 0.86) / 0.13))
-			+ 0.8 * smooth((tau - Great.Travel - 5) / 9) * (1 - smooth((tau - Great.Travel - 14) / 16))
-		local up = smooth((run - 0.9) / 0.1) * (1 - smooth((tau - Great.Travel - 2) / 9))
-		local reach = coast[6]
-		y += pGreat * pHush * (up * Great.Runup - draw * Great.Draw) * reach
-		if run < 1.06 then
-			local s = D - at
-			local w = Great.Width + Great.WidthFar * smooth(at / Great.Full)
-			s /= w * (if s > 0 then Great.Back else Great.Front)
-			if s < 3 and s > -3 then
-				local H = Great.Edge + Great.Height * smooth((at + 60) / Great.Full) ^ Great.Fade
-				H *= pGreat * rough * pHush * coast[5]
-				H *= smooth(tau / 9) * (1 - smooth((run - 0.97) / 0.09))
-				H = min(H, Great.DepthShare * d + Great.Edge)
-				local bell = exp(-s * s)
-				lift = H * bell
-				y += lift
-				-- it breaks from the crest forward and leaves a white road behind it
-				local broke = 1 - smooth((at - 500) / 700)
-				local white = if s < 0 then bell else exp(-s * 1.1)
-				foam = max(foam, broke * white * smooth(H / 2.5) * (if s < 0 then smooth((bell - 0.25) / 0.4) else 1))
+		return if run < 1 then Great.From * (1 - run) ^ 1.5 else 0, tau
+	end
+
+	-- The waves that run at the shore, and the great wave. Returns rise, white water 0..1 and how much the great wave lifts here.
+	-- What the coast is at one spot, whatever the hour: share of the breakers, bend of their line, their phase, the great wave's delay, unevenness and reach.
+	local function coastAt(x: number, z: number, into: { number }): { number }
+		local D = pShore
+		local along = 1.1 * sin(x * 0.0043 + z * 0.0021) + 0.9 * sin(z * 0.0051 - x * 0.0016)
+		local e = max(D, 0)
+		into[1] = 1 - smooth((D - Shore.BreakerFrom) / (Shore.BreakerTo - Shore.BreakerFrom))
+		into[2] = along
+		into[3] = TAU * (e / Shore.BreakerL + 0.35 * log(1 + e / 60)) + along
+		into[4] = stagger(x, z)
+		into[5] = 0.86 + 0.14 * sin(x * 0.0031 - z * 0.0027)
+		into[6] = 1 - smooth(D / Great.DrawReach)
+		return into
+	end
+	local passing: { number } = table.create(6, 0)
+	local function shoreWaves(x: number, z: number, place: Place?): (number, number, number)
+		local D = pShore
+		if D > GREAT_END or pBreaker + pGreat < 0.01 then
+			return 0, 0, 0
+		end
+		local coast = passing
+		if place then
+			coast = place.coast or coastAt(x, z, table.create(6, 0))
+			place.coast = coast
+		else
+			coastAt(x, z, passing)
+		end
+		local d = max(pDepth, 0)
+		local rough = 0.7 + 0.3 * pRough
+		local y, foam, lift = 0, 0, 0
+		-- the steady breakers
+		local far = coast[1]
+		if far > 0 then
+			local along = coast[2]
+			local ph = coast[3] + WB * pT
+			local s = ph + 0.55 * sin(ph)
+			local c = 0.5 + 0.5 * cos(s)
+			local crest = c * c * (0.6 + 0.4 * c)
+			local grow = smooth(d / Shore.BreakerDepth)
+			local a = pBreaker * rough * pHush * far * (Shore.BreakerEdge + (Shore.Breaker - Shore.BreakerEdge) * grow)
+			a *= 0.75 + 0.25 * sin(pT * TAU / 72 + along * 2) -- they come in sets
+			y += a * (crest - 0.3)
+			foam = smooth((crest - 0.62) / 0.3) * clamp(1.5 - d / 11, 0, 1) * min(1, pBreaker * 1.4)
+		end
+		if pGreat > 0.01 then
+			local at, tau = greatAt(coast[4])
+			local run = tau / Great.Travel
+			-- the shore is drawn bare, then the last thin sheet runs up, then all of it slides back
+			local draw = smooth((run - 0.3) / 0.45) * (1 - smooth((run - 0.86) / 0.13))
+				+ 0.8 * smooth((tau - Great.Travel - 5) / 9) * (1 - smooth((tau - Great.Travel - 14) / 16))
+			local up = smooth((run - 0.9) / 0.1) * (1 - smooth((tau - Great.Travel - 2) / 9))
+			local reach = coast[6]
+			y += pGreat * pHush * (up * Great.Runup - draw * Great.Draw) * reach
+			if run < 1.06 then
+				local s = D - at
+				local w = Great.Width + Great.WidthFar * smooth(at / Great.Full)
+				s /= w * (if s > 0 then Great.Back else Great.Front)
+				if s < 3 and s > -3 then
+					local H = Great.Edge + Great.Height * smooth((at + 60) / Great.Full) ^ Great.Fade
+					H *= pGreat * rough * pHush * coast[5]
+					H *= smooth(tau / 9) * (1 - smooth((run - 0.97) / 0.09))
+					H = min(H, Great.DepthShare * d + Great.Edge)
+					local bell = exp(-s * s)
+					lift = H * bell
+					y += lift
+					-- it breaks from the crest forward and leaves a white road behind it
+					local broke = 1 - smooth((at - 500) / 700)
+					local white = if s < 0 then bell else exp(-s * 1.1)
+					foam = max(foam, broke * white * smooth(H / 2.5) * (if s < 0 then smooth((bell - 0.25) / 0.4) else 1))
+				end
 			end
 		end
+		return y, foam, lift
 	end
-	return y, foam, lift
-end
 
--- Leviathans, storms and skills that move the water. Returns rise and white water.
-local function disturbed(x: number, z: number, t: number): (number, number)
-	local y, foam = 0, 0
-	for _, d in disturbances do
-		if d.kind ~= "hush" and t > d.t0 and t < d.t1 then
-			local age = t - d.t0
-			local env = smooth(age / 2.5) * smooth((d.t1 - t) / 3)
-			local h = d.height or 0
-			local speed = d.speed or 0
-			local dx, dz = x - d.x, z - d.z
-			if d.kind == "swell" then -- a hump over something that moves under the surface, with a trailing wake
-				local ux, uz = d.dirX or 1, d.dirZ or 0
-				dx -= ux * speed * age
-				dz -= uz * speed * age
-				local along, side = dx * ux + dz * uz, dx * uz - dz * ux
-				local r = d.radius
-				local hump = exp(-(along * along / (r * r * 2.6) + side * side / (r * r)))
-				y += env * h * hump
-				if along < 0 and along > -r * 7 then
-					local arm = math.abs(side) + along * 0.45
-					local w = r * 0.45
-					local wake = exp(-(arm / w) ^ 2) * (1 + along / (r * 7))
-					y += env * h * 0.3 * wake
-					foam = max(foam, env * wake * 0.7)
-				end
-			elseif d.kind == "ring" then -- one circle running outward
-				local r = sqrt(dx * dx + dz * dz)
-				local at = speed * age
-				local s = (r - at) / d.radius
-				if s < 3 and s > -3 then
-					local fall = smooth(age / 0.4) * (1 - (age / (d.t1 - d.t0))) / (1 + at / (d.radius * 6))
-					y += h * fall * (exp(-s * s) - 0.45 * exp(-(s + 1.5) ^ 2))
-					foam = max(foam, fall * exp(-(s + 0.5) ^ 2 * 2))
-				end
-			elseif d.kind == "hollow" then -- drawn down, and turning if it has spin
-				local r = sqrt(dx * dx + dz * dz) / d.radius
-				if r < 3 then
-					y -= env * h * (exp(-r * r) - 0.22 * exp(-(r - 1.5) ^ 2 * 3))
-					if d.spin then
-						foam = max(foam, env * smooth(1.4 - r) * (0.35 + 0.35 * sin(math.atan2(dz, dx) * 3 + r * 5 - t * d.spin * 2)))
+	-- Leviathans, storms and skills that move the water. Returns rise and white water.
+	local function disturbed(x: number, z: number, t: number): (number, number)
+		local y, foam = 0, 0
+		for _, d in disturbances do
+			if d.kind ~= "hush" and t > d.t0 and t < d.t1 then
+				local age = t - d.t0
+				local env = smooth(age / 2.5) * smooth((d.t1 - t) / 3)
+				local h = d.height or 0
+				local speed = d.speed or 0
+				local dx, dz = x - d.x, z - d.z
+				if d.kind == "swell" then -- a hump over something that moves under the surface, with a trailing wake
+					local ux, uz = d.dirX or 1, d.dirZ or 0
+					dx -= ux * speed * age
+					dz -= uz * speed * age
+					local along, side = dx * ux + dz * uz, dx * uz - dz * ux
+					local r = d.radius
+					local hump = exp(-(along * along / (r * r * 2.6) + side * side / (r * r)))
+					y += env * h * hump
+					if along < 0 and along > -r * 7 then
+						local arm = math.abs(side) + along * 0.45
+						local w = r * 0.45
+						local wake = exp(-(arm / w) ^ 2) * (1 + along / (r * 7))
+						y += env * h * 0.3 * wake
+						foam = max(foam, env * wake * 0.7)
+					end
+				elseif d.kind == "ring" then -- one circle running outward
+					local r = sqrt(dx * dx + dz * dz)
+					local at = speed * age
+					local s = (r - at) / d.radius
+					if s < 3 and s > -3 then
+						local fall = smooth(age / 0.4) * (1 - (age / (d.t1 - d.t0))) / (1 + at / (d.radius * 6))
+						y += h * fall * (exp(-s * s) - 0.45 * exp(-(s + 1.5) ^ 2))
+						foam = max(foam, fall * exp(-(s + 0.5) ^ 2 * 2))
+					end
+				elseif d.kind == "hollow" then -- drawn down, and turning if it has spin
+					local r = sqrt(dx * dx + dz * dz) / d.radius
+					if r < 3 then
+						y -= env * h * (exp(-r * r) - 0.22 * exp(-(r - 1.5) ^ 2 * 3))
+						if d.spin then
+							foam = max(foam, env * smooth(1.4 - r) * (0.35 + 0.35 * sin(math.atan2(dz, dx) * 3 + r * 5 - t * d.spin * 2)))
+						end
+					end
+				elseif d.kind == "rogue" then -- a wall of water, steep in front, `span` studs long
+					local ux, uz = d.dirX or 1, d.dirZ or 0
+					local s = dx * ux + dz * uz - speed * age
+					local side = math.abs(dx * uz - dz * ux)
+					local span = d.span or 1200
+					s = -s / (d.radius * (if s < 0 then 1.6 else 0.6))
+					if s < 3 and s > -3 and side < span then
+						local crest = env * exp(-s * s) * (1 - smooth(side / span * 1.6 - 0.6))
+						y += h * crest * smooth(pDepth / 40)
+						foam = max(foam, crest * 0.8 * smooth(1 - math.abs(s + 0.15) * 2.4))
 					end
 				end
-			elseif d.kind == "rogue" then -- a wall of water, steep in front, `span` studs long
-				local ux, uz = d.dirX or 1, d.dirZ or 0
-				local s = dx * ux + dz * uz - speed * age
-				local side = math.abs(dx * uz - dz * ux)
-				local span = d.span or 1200
-				s = -s / (d.radius * (if s < 0 then 1.6 else 0.6))
-				if s < 3 and s > -3 and side < span then
-					local crest = env * exp(-s * s) * (1 - smooth(side / span * 1.6 - 0.6))
-					y += h * crest * smooth(pDepth / 40)
-					foam = max(foam, crest * 0.8 * smooth(1 - math.abs(s + 0.15) * 2.4))
-				end
 			end
 		end
+		return y, foam
 	end
-	return y, foam
-end
 
-local WHIRL = Config.Whirls.upper
--- Whether the great whirlpool reaches this place. Its middle lies far from every other region, so a box is enough.
-local function whirls(x: number, z: number): boolean
-	return Config.SunlessOurs and math.abs(x - WHIRL.x) < WHIRL.reach and math.abs(z - WHIRL.z) < WHIRL.reach
-end
-
--- The great whirlpool at this place: studs from its middle, white arm 0..1 (strong pull) and the way its water runs; nil outside it.
-function Sea.whirl(x: number, z: number, t: number): (number?, number, number, number)
-	if not whirls(x, z) then
-		return nil, 0, 0, 0
+	local WHIRL = own.whirl :: any
+	-- Whether the great whirlpool reaches this place. Its middle lies far from every other region, so a box is enough.
+	local function whirls(x: number, z: number): boolean
+		return WHIRL ~= nil and math.abs(x - WHIRL.x) < WHIRL.reach and math.abs(z - WHIRL.z) < WHIRL.reach
 	end
-	local r, arm = Whirl.arm(WHIRL, x, z, t)
-	local m = max(r, 1)
-	return if r < WHIRL.reach then r else nil, arm, -(z - WHIRL.z) / m, (x - WHIRL.x) / m
-end
 
----------------------------------------------------------------- public: reading the water
-
--- Height of the visible surface at x, z (the waves' sideways motion is already undone).
-function Sea.height(x: number, z: number, t: number): number
-	prepare(x, z, t)
-	local by = 0
-	if #beasts > 0 then
-		local _, calm
-		by, _, calm = beastly(x, z, t)
-		pHush *= calm
+	-- The great whirlpool at this place: studs from its middle, white arm 0..1 (strong pull) and the way its water runs; nil outside it.
+	function Sea.whirl(x: number, z: number, t: number): (number?, number, number, number)
+		if not whirls(x, z) then
+			return nil, 0, 0, 0
+		end
+		local r, arm = Whirl.arm(WHIRL, x, z, t)
+		local m = max(r, 1)
+		return if r < WHIRL.reach then r else nil, arm, -(z - WHIRL.z) / m, (x - WHIRL.x) / m
 	end
-	local _, ox, oz = swell(x, z, 0)
-	_, ox, oz = swell(x - ox, z - oz, 0)
-	local y = swell(x - ox, z - oz, 0)
-	local s = shoreWaves(x, z)
-	return pTide + y + s + by + (if #disturbances > 0 then (disturbed(x, z, t)) else 0) + (if whirls(x, z) then (Whirl.shape(WHIRL, x, z, t)) else 0)
+
+	---------------------------------------------------------------- public: reading the water
+
+	-- Height of the visible surface at x, z (the waves' sideways motion is already undone).
+	function Sea.height(x: number, z: number, t: number): number
+		prepare(x, z, t)
+		local by = 0
+		if #beasts > 0 then
+			local _, calm
+			by, _, calm = beastly(x, z, t)
+			pHush *= calm
+		end
+		local _, ox, oz = swell(x, z, 0)
+		_, ox, oz = swell(x - ox, z - oz, 0)
+		local y = swell(x - ox, z - oz, 0)
+		local s = shoreWaves(x, z)
+		return pTide + y + s + by + (if #disturbances > 0 then (disturbed(x, z, t)) else 0) + (if whirls(x, z) then (Whirl.shape(WHIRL, x, z, t)) else 0)
+	end
+
+	-- Height, unit normal and velocity of the water there: y, nx, ny, nz, vx, vy, vz.
+	function Sea.sample(x: number, z: number, t: number): (number, number, number, number, number, number, number)
+		local e = 3
+		local y = Sea.height(x, z, t)
+		local later = Sea.height(x, z, t + 0.1)
+		local sx = (Sea.height(x + e, z, t) - y) / e
+		local sz = (Sea.height(x, z + e, t) - y) / e
+		local n = 1 / sqrt(sx * sx + sz * sz + 1)
+		local cx, cz = Sea.current(x, z, t)
+		-- water at a crest moves with the wave, in a trough against it
+		prepare(x, z, t)
+		local _, ax, az = swell(x, z, 0)
+		prepare(x, z, t + 0.1)
+		local _, bx, bz = swell(x, z, 0)
+		return y, -sx * n, n, -sz * n, cx + (bx - ax) * 10, (later - y) * 10, cz + (bz - az) * 10
+	end
+
+	-- The still water level (tide and holds, no waves). Compare it with the ground to know if a place is dry.
+	function Sea.level(x: number, z: number, t: number): number
+		prepare(x, z, t)
+		return pTide
+	end
+
+	function Sea.depth(x: number, z: number, t: number): number
+		prepare(x, z, t)
+		return pDepth
+	end
+
+	-- Slow drift of the water in studs/s: the region's own stream, the tide going out or in, and whirlpools.
+	function Sea.current(x: number, z: number, t: number): (number, number)
+		prepare(x, z, t)
+		local cx, cz = 0, 0
+		for i = 1, COUNT do
+			local w = weights[i]
+			if w > 0.004 then
+				local d = Config.Regions[i].drift
+				cx += d[1] * w
+				cz += d[2] * w
+			end
+		end
+		local open = if own.tide then smooth(pShore / 1500) else 1 -- below, the stream goes south past every island
+		cx *= open
+		cz *= open
+		local outX, outZ, D = pOutX, pOutZ, pShore
+		-- the tide pulls out on the ebb and pushes in on the flood, strongest over the flats
+		local pull = (tideShare(t + 1) - tideShare(t)) * 700 * (1 - smooth(D / 1800)) * smooth((D + 40) / 80)
+		tideT = -1
+		cx += outX * pull
+		cz += outZ * pull
+		for _, d in disturbances do
+			if d.kind == "hollow" and d.spin and t > d.t0 and t < d.t1 then
+				local env = smooth((t - d.t0) / 2.5) * smooth((d.t1 - t) / 3)
+				local dx, dz = x - d.x, z - d.z
+				local r = max(sqrt(dx * dx + dz * dz), 1)
+				local q = r / d.radius
+				local turn = env * d.spin * min(q, 1) * 2 * exp(-max(q - 1, 0) * 1.4) * 10
+				cx += -dz / r * turn - dx / r * turn * 0.35
+				cz += dx / r * turn - dz / r * turn * 0.35
+			end
+		end
+		for _, b in beasts do
+			local bx, bz = Beast.pull(b, x, z, t)
+			cx += bx
+			cz += bz
+		end
+		if whirls(x, z) then
+			local wx, wz = Whirl.current(WHIRL, x, z, t)
+			cx += wx
+			cz += wz
+		end
+		return cx, cz
+	end
+
+	Sea.bed = Field.bed
+	Sea.shore = Field.shore
+	Sea.region = Field.region
+	Sea.deepness = Field.deepness
+
+	-- 0 over shallows and the reefs, 1 over the open deep: how soon the water closes to the eye (SeaClear).
+	function Sea.open(x: number, z: number, t: number): number
+		local near = Config.Look.Clear
+		local s = clamp((Sea.depth(x, z, t) - near[1]) / (near[2] - near[1]), 0, 1)
+		return s * s * (3 - 2 * s) * (1 - Sea.place(x, z).weights[Field.Index.reefs])
+	end
+
+	-- True where this sea is the water: not on land, not at the city copies in the far south. Of the height it knows nothing: choose the water first (Sea.at).
+	function Sea.covers(x: number, z: number): boolean
+		return z < Config.Look.HideZ and Field.shore(x, z) > -Config.Shore.LandSink
+	end
+
+	-- For the drawn surface only. place() reads the ground once per vertex; surface() then gives the moved point and what colours it.
+	function Sea.place(x: number, z: number): Place
+		local place = newPlace()
+		gather(x, z, place)
+		return place
+	end
+
+	-- Seconds until the crest of the next great wave passes this spot, and how strong it is on this coast (0 = none comes here).
+	function Sea.nextGreat(x: number, z: number, t: number): (number, number)
+		local strength = Sea.place(x, z).great
+		if strength < 0.01 then
+			return math.huge, 0
+		end
+		pT = t % WRAP
+		local _, tau = greatAt(stagger(x, z))
+		local share = clamp(Field.shore(x, z) / Great.From, 0, 1)
+		return ((1 - share ^ (2 / 3)) * Great.Travel - tau) % Great.Period, strength
+	end
+
+	-- How strongly the great wave is laying itself down at this stretch of shore now, 0..1.
+	function Sea.mercy(place: Place, x: number, z: number, t: number): number
+		if place.great < 0.01 or place.shore > Great.DrawReach then
+			return 0
+		end
+		pT = t % WRAP
+		local coast = place.coast
+		local _, tau = greatAt(if coast then coast[4] else stagger(x, z))
+		return smooth((tau / Great.Travel - 0.92) / 0.08) * (1 - smooth((tau - Great.Travel - 5) / 9)) * min(1, place.great)
+	end
+
+	-- minL drops waves too short for the caller's grid. Returns y, sidewaysX, sidewaysZ, white water 0..1,
+	-- depth of the water there (waves included), fold of the swell 0..1, the great wave's lift, still water depth, how much a leviathan smooths it, her own share of the rise.
+	function Sea.surface(place: Place, x: number, z: number, t: number, minL: number): (number, number, number, number, number, number, number, number, number, number)
+		use(place, x, z, t)
+		local y, ox, oz, fold = swellAt(place, x, z, minL)
+		local s, foam, lift = shoreWaves(x, z, place)
+		local dy, df, bed = 0, 0, pBed
+		local by, dark = 0, 0
+		if #beasts > 0 then
+			local bf, calm
+			by, bf, calm, dark = beastly(x + ox, z + oz, t) -- where this corner stands
+			y, ox, oz, fold, df = y * calm, ox * calm, oz * calm, fold * calm, bf
+		end
+		if #disturbances > 0 then
+			local foams
+			dy, foams = disturbed(x, z, t)
+			df = max(df, foams)
+		end
+		if whirls(x, z) then
+			local wy, wf = Whirl.shape(WHIRL, x, z, t, minL)
+			dy += wy
+			df = max(df, wf)
+			bed += wy -- its throat falls through the floor and is no shallow
+		end
+		y += pTide + s + dy + by
+		return y, ox, oz, max(foam, df), y - bed, fold, lift, pDepth, dark, by
+	end
+
+	-- Where the water of a rest place stands and how far it has moved sideways, for many things that float far out (burning oil): rise, sideways x, z.
+	-- One place serves every spot of a small field. No shore waves: only from 1,500 studs off the shore, 5,000 where the great wave comes.
+	function Sea.ride(place: Place, x: number, z: number, t: number): (number, number, number)
+		use(place, x, z, t)
+		local y, ox, oz = swell(x, z, 0)
+		if #beasts > 0 then
+			local by, _, calm = beastly(x + ox, z + oz, t)
+			y, ox, oz = y * calm + by, ox * calm, oz * calm
+		end
+		if #disturbances > 0 then
+			y += (disturbed(x, z, t))
+		end
+		if whirls(x, z) then
+			y += (Whirl.shape(WHIRL, x, z, t))
+		end
+		return y + pTide, ox, oz
+	end
+
+	return Sea
 end
 
--- Height, unit normal and velocity of the water there: y, nx, ny, nz, vx, vy, vz.
-function Sea.sample(x: number, z: number, t: number): (number, number, number, number, number, number, number)
-	local e = 3
-	local y = Sea.height(x, z, t)
-	local later = Sea.height(x, z, t + 0.1)
-	local sx = (Sea.height(x + e, z, t) - y) / e
-	local sz = (Sea.height(x, z + e, t) - y) / e
-	local n = 1 / sqrt(sx * sx + sz * sz + 1)
-	local cx, cz = Sea.current(x, z, t)
-	-- water at a crest moves with the wave, in a trough against it
-	prepare(x, z, t)
-	local _, ax, az = swell(x, z, 0)
-	prepare(x, z, t + 0.1)
-	local _, bx, bz = swell(x, z, 0)
-	return y, -sx * n, n, -sz * n, cx + (bx - ax) * 10, (later - y) * 10, cz + (bz - az) * 10
+export type Water = typeof(SeaWater.build(nil :: any))
+
+return SeaWater
+]=] },
+{ place = "ReplicatedStorage", name = "Sea", class = "ModuleScript", old = 865209082, source = [=[
+--!strict
+-- Purpose: THE water. Three bodies of it, one above the other, all the same pure functions of place and server time (SeaWater).
+--   Sea itself is the sea under the sky (level 0). Sea.under is the sea under the continent (-3,000), Sea.core the ring in the core's hall (-6,400): calm, no tide, their water goes south.
+-- Dependencies: SeaWater, SeaField, SeaConfig. Same on server, client and in the offline Luau tool.
+-- Public: at(y) -> the water for that height, all = { Sea, under, core }, setClock. Every water has: id, base, bottom, whirlpool (numbers or nil), sunk, height, sample, level, tide, depth, bed, shore, current,
+--         region, deepness, open, covers, nextGreat, whirl, rough, place + surface + mercy (drawing), ride (what floats out at sea), setRough, setDisturbances, setBeasts, beasts.
+--         Heights are the world's; t is always workspace:GetServerTimeNow(). A place belongs to the water that made it.
+
+local here = script.Parent :: any
+local Config = require(here:WaitForChild("SeaConfig"))
+local Field = require(here:WaitForChild("SeaField"))
+local SeaWater = require(here:WaitForChild("SeaWater"))
+
+local Sea = SeaWater.build({ id = "upper", base = 0, bottom = Config.Below.Top, field = Field, whirl = Config.Whirls.upper, tide = true }) :: any
+Sea.setClock = SeaWater.setClock
+
+Sea.all = { Sea }
+for _, own in Config.Below.Waters do
+	local water = SeaWater.build({ id = own.id, base = own.base, bottom = own.bottom, field = Field.below(own), whirl = (Config.Whirls :: any)[own.id], tide = false })
+	Sea[own.id] = water
+	table.insert(Sea.all, water)
 end
 
--- The still water level (tide and holds, no waves). Compare it with the ground to know if a place is dry.
-function Sea.level(x: number, z: number, t: number): number
-	prepare(x, z, t)
-	return pTide
-end
-
-function Sea.depth(x: number, z: number, t: number): number
-	prepare(x, z, t)
-	return pDepth
-end
-
--- Slow drift of the water in studs/s: the region's own stream, the tide going out or in, and whirlpools.
-function Sea.current(x: number, z: number, t: number): (number, number)
-	prepare(x, z, t)
-	local cx, cz = 0, 0
-	for i = 1, COUNT do
-		local w = weights[i]
-		if w > 0.004 then
-			local d = Config.Regions[i].drift
-			cx += d[1] * w
-			cz += d[2] * w
+-- The water somebody at this height has to do with.
+function Sea.at(y: number): any
+	for _, water in Sea.all do
+		if y > water.bottom then
+			return water
 		end
 	end
-	local open = smooth(pShore / 1500)
-	cx *= open
-	cz *= open
-	local outX, outZ, D = pOutX, pOutZ, pShore
-	-- the tide pulls out on the ebb and pushes in on the flood, strongest over the flats
-	local pull = (tideShare(t + 1) - tideShare(t)) * 700 * (1 - smooth(D / 1800)) * smooth((D + 40) / 80)
-	tideT = -1
-	cx += outX * pull
-	cz += outZ * pull
-	for _, d in disturbances do
-		if d.kind == "hollow" and d.spin and t > d.t0 and t < d.t1 then
-			local env = smooth((t - d.t0) / 2.5) * smooth((d.t1 - t) / 3)
-			local dx, dz = x - d.x, z - d.z
-			local r = max(sqrt(dx * dx + dz * dz), 1)
-			local q = r / d.radius
-			local turn = env * d.spin * min(q, 1) * 2 * exp(-max(q - 1, 0) * 1.4) * 10
-			cx += -dz / r * turn - dx / r * turn * 0.35
-			cz += dx / r * turn - dz / r * turn * 0.35
-		end
-	end
-	for _, b in beasts do
-		local bx, bz = Beast.pull(b, x, z, t)
-		cx += bx
-		cz += bz
-	end
-	if whirls(x, z) then
-		local wx, wz = Whirl.current(WHIRL, x, z, t)
-		cx += wx
-		cz += wz
-	end
-	return cx, cz
-end
-
-Sea.bed = Field.bed
-Sea.shore = Field.shore
-Sea.region = Field.region
-Sea.deepness = Field.deepness
-
--- 0 over shallows and the reefs, 1 over the open deep: how soon the water closes to the eye (SeaClear).
-function Sea.open(x: number, z: number, t: number): number
-	local near = Config.Look.Clear
-	local s = clamp((Sea.depth(x, z, t) - near[1]) / (near[2] - near[1]), 0, 1)
-	return s * s * (3 - 2 * s) * (1 - Sea.place(x, z).weights[Field.Index.reefs])
-end
-
--- True where this sea is the water: not on land, not in the Sunless Sea while it keeps its old water, not at the city copies in the far south.
-function Sea.covers(x: number, z: number): boolean
-	return z < Config.Look.HideZ and Field.shore(x, z) > -Config.Shore.LandSink and (Config.SunlessOurs or Field.region(x, z) ~= "sunless")
-end
-
--- For the drawn surface only. place() reads the ground once per vertex; surface() then gives the moved point and what colours it.
-function Sea.place(x: number, z: number): Place
-	local place = newPlace()
-	gather(x, z, place)
-	return place
-end
-
--- Seconds until the crest of the next great wave passes this spot, and how strong it is on this coast (0 = none comes here).
-function Sea.nextGreat(x: number, z: number, t: number): (number, number)
-	local strength = Sea.place(x, z).great
-	if strength < 0.01 then
-		return math.huge, 0
-	end
-	pT = t % WRAP
-	local _, tau = greatAt(stagger(x, z))
-	local share = clamp(Field.shore(x, z) / Great.From, 0, 1)
-	return ((1 - share ^ (2 / 3)) * Great.Travel - tau) % Great.Period, strength
-end
-
--- How strongly the great wave is laying itself down at this stretch of shore now, 0..1.
-function Sea.mercy(place: Place, x: number, z: number, t: number): number
-	if place.great < 0.01 or place.shore > Great.DrawReach then
-		return 0
-	end
-	pT = t % WRAP
-	local coast = place.coast
-	local _, tau = greatAt(if coast then coast[4] else stagger(x, z))
-	return smooth((tau / Great.Travel - 0.92) / 0.08) * (1 - smooth((tau - Great.Travel - 5) / 9)) * min(1, place.great)
-end
-
--- minL drops waves too short for the caller's grid. Returns y, sidewaysX, sidewaysZ, white water 0..1,
--- depth of the water there (waves included), fold of the swell 0..1, the great wave's lift, still water depth, how much a leviathan smooths it, her own share of the rise.
-function Sea.surface(place: Place, x: number, z: number, t: number, minL: number): (number, number, number, number, number, number, number, number, number, number)
-	use(place, x, z, t)
-	local y, ox, oz, fold = swellAt(place, x, z, minL)
-	local s, foam, lift = shoreWaves(x, z, place)
-	local dy, df, bed = 0, 0, pBed
-	local by, dark = 0, 0
-	if #beasts > 0 then
-		local bf, calm
-		by, bf, calm, dark = beastly(x + ox, z + oz, t) -- where this corner stands
-		y, ox, oz, fold, df = y * calm, ox * calm, oz * calm, fold * calm, bf
-	end
-	if #disturbances > 0 then
-		local foams
-		dy, foams = disturbed(x, z, t)
-		df = max(df, foams)
-	end
-	if whirls(x, z) then
-		local wy, wf = Whirl.shape(WHIRL, x, z, t, minL)
-		dy += wy
-		df = max(df, wf)
-		bed += wy -- its throat falls through the floor and is no shallow
-	end
-	y += pTide + s + dy + by
-	return y, ox, oz, max(foam, df), y - bed, fold, lift, pDepth, dark, by
-end
-
--- Where the water of a rest place stands and how far it has moved sideways, for many things that float far out (burning oil): rise, sideways x, z.
--- One place serves every spot of a small field. No shore waves: only from 1,500 studs off the shore, 5,000 where the great wave comes.
-function Sea.ride(place: Place, x: number, z: number, t: number): (number, number, number)
-	use(place, x, z, t)
-	local y, ox, oz = swell(x, z, 0)
-	if #beasts > 0 then
-		local by, _, calm = beastly(x + ox, z + oz, t)
-		y, ox, oz = y * calm + by, ox * calm, oz * calm
-	end
-	if #disturbances > 0 then
-		y += (disturbed(x, z, t))
-	end
-	if whirls(x, z) then
-		y += (Whirl.shape(WHIRL, x, z, t))
-	end
-	return y + pTide, ox, oz
+	return Sea.all[#Sea.all]
 end
 
 return Sea
@@ -3708,7 +3836,21 @@ function SeaClock.start()
 	for _, name in { "W_From", "W_To", "W_Start", "W_Len" } do
 		ReplicatedStorage:GetAttributeChangedSignal(name):Connect(readWeather)
 	end
-	for name, set in { [SeaClock.Attribute] = Sea.setDisturbances, [SeaClock.Beasts] = Sea.setBeasts } do
+	-- every water gets its own: a record without a water belongs to the upper sea
+	local function share(name: string): ({ any }) -> ()
+		return function(list)
+			for _, water in Sea.all do
+				local mine = {}
+				for _, record in list do
+					if (record.water or "upper") == water.id then
+						table.insert(mine, record)
+					end
+				end
+				water[name](mine)
+			end
+		end
+	end
+	for name, set in { [SeaClock.Attribute] = share("setDisturbances"), [SeaClock.Beasts] = share("setBeasts") } do
 		ReplicatedStorage:GetAttributeChangedSignal(name):Connect(function()
 			read(name, set)
 		end)
@@ -3736,19 +3878,22 @@ local SeaFloat = {}
 
 -- Ground the sea covers at high water. World builders must not put land things there.
 function SeaFloat.drowned(p: Vector3): boolean
-	return p.Y < HORSE.HighWater and Sea.covers(p.X, p.Z)
+	local water = Sea.at(p.Y)
+	return p.Y < water.base + HORSE.HighWater and water.covers(p.X, p.Z)
 end
 
 function SeaFloat.wet(p: Vector3): boolean
-	return p.Y < HORSE.Highest and Sea.covers(p.X, p.Z) and p.Y < Sea.height(p.X, p.Z, SeaClock.now())
+	local water = Sea.at(p.Y)
+	return p.Y < water.base + HORSE.Highest and water.covers(p.X, p.Z) and p.Y < water.height(p.X, p.Z, SeaClock.now())
 end
 
 -- What lies on top at x, z: the ground, or the still water over it.
 function SeaFloat.surface(x: number, z: number, ground: number): number
-	if ground > HORSE.HighWater or not Sea.covers(x, z) then
+	local water = Sea.at(ground)
+	if ground > water.base + HORSE.HighWater or not water.covers(x, z) then
 		return ground
 	end
-	return math.max(ground, Sea.level(x, z, SeaClock.now()))
+	return math.max(ground, water.level(x, z, SeaClock.now()))
 end
 
 local STATES = { Enum.HumanoidStateType.Freefall, Enum.HumanoidStateType.Running, Enum.HumanoidStateType.GettingUp, Enum.HumanoidStateType.Landed }
@@ -3769,11 +3914,12 @@ end
 function SeaFloat.horse(human: Humanoid, root: BasePart): boolean
 	local p = root.Position
 	local hip = human.HipHeight + root.Size.Y / 2
-	if p.Y - hip > HORSE.Highest or not Sea.covers(p.X, p.Z) then
+	local water = Sea.at(p.Y)
+	if p.Y - hip > water.base + HORSE.Highest or not water.covers(p.X, p.Z) then
 		set(human, false)
 		return false
 	end
-	local y = Sea.height(p.X, p.Z, SeaClock.now())
+	local y = water.height(p.X, p.Z, SeaClock.now())
 	local deep = y - (p.Y - hip)
 	set(human, deep > hip * (if afloat[human] then HORSE.Leave else HORSE.Enter))
 	if not afloat[human] then
@@ -3990,13 +4136,12 @@ return SeaClear
 --!strict
 --!native
 -- Purpose: the flat sea beyond the waves: which big still pieces lie where, how low and in what colour. Pure numbers.
--- Dependencies: Sea, SeaField, SeaConfig.Look.
--- Public: tiles(tones) -> { Tile }, level(tile, t) -> y of its top, colour(tile, y, air, eye) -> r, g, b, under(tile, cx, cz) -> boolean, skirt() -> { { x, z } }, tile(x, z, tones) -> Tile?
+-- Dependencies: Sea, SeaConfig.Look.
+-- Public: tiles(tones) -> { Tile }, level(tile, t) -> y of its top, colour(tile, y, air, eye) -> r, g, b, under(tile, cx, cz) -> boolean, skirt() -> { { x, z } }, tile(x, z, tones, water?) -> Tile?
 
 local here = script.Parent :: any
 local Config = require(here:WaitForChild("SeaConfig"))
 local Sea = require(here:WaitForChild("Sea"))
-local Field = require(here:WaitForChild("SeaField"))
 local Light = require(here:WaitForChild("SeaLight"))
 
 local SeaFar = {}
@@ -4004,7 +4149,7 @@ local LOOK = Config.Look
 local SIZE, HALF = LOOK.Tile, LOOK.Tile / 2
 local SHARES = { -0.5, -0.25, 0, 0.25, 0.5 }
 
-export type Tile = { x: number, z: number, r: number, g: number, b: number, spots: { { number } } }
+export type Tile = { x: number, z: number, r: number, g: number, b: number, spots: { { number } }, water: any }
 type Tones = { [string]: { deep: { number }, mid: { number }, shallow: { number } } } -- r, g, b in 0..1
 
 local function between(v: number, range: { number }): number
@@ -4014,8 +4159,10 @@ end
 
 local weights = table.create(#Config.Regions, 0)
 
--- One piece with its middle at x, z; nil where it would lie wholly under land or in the Sunless Sea.
-function SeaFar.tile(x: number, z: number, tones: Tones): Tile?
+-- One piece with its middle at x, z; nil where it would lie wholly under land. water = the sea it belongs to, the upper one if none is named.
+function SeaFar.tile(x: number, z: number, tones: Tones, water: any?): Tile?
+	local own = water or Sea
+	local Field = own.field
 	local spots: { { number } } = {}
 	local mixed, sum = { 0, 0, 0 }, 0
 	for _, i in SHARES do
@@ -4023,18 +4170,16 @@ function SeaFar.tile(x: number, z: number, tones: Tones): Tile?
 			local px, pz = x + i * SIZE, z + j * SIZE
 			if Field.shore(px, pz) > 0 then
 				Field.weights(px, pz, weights)
-				if Config.SunlessOurs or weights[Field.Index.sunless] < 0.5 then
-					table.insert(spots, { px, pz })
-					-- the same turn from pale to dark as in the waves
-					local depth = -Field.bed(px, pz)
-					local clear, pale = 1 - between(depth, LOOK.Clear), 1 - between(depth, LOOK.Pale)
-					for n, region in Config.Regions do
-						local w, tone = weights[n], tones[region.id]
-						sum += w
-						for c = 1, 3 do
-							local v = tone.deep[c] + (tone.mid[c] - tone.deep[c]) * clear
-							mixed[c] += (v + (tone.shallow[c] - v) * pale) * w
-						end
+				table.insert(spots, { px, pz })
+				-- the same turn from pale to dark as in the waves
+				local depth = own.base - Field.bed(px, pz)
+				local clear, pale = 1 - between(depth, LOOK.Clear), 1 - between(depth, LOOK.Pale)
+				for n, region in Config.Regions do
+					local w, tone = weights[n], tones[region.id]
+					sum += w
+					for c = 1, 3 do
+						local v = tone.deep[c] + (tone.mid[c] - tone.deep[c]) * clear
+						mixed[c] += (v + (tone.shallow[c] - v) * pale) * w
 					end
 				end
 			end
@@ -4044,7 +4189,7 @@ function SeaFar.tile(x: number, z: number, tones: Tones): Tile?
 		return nil
 	end
 	local tone = LOOK.StrokeTone / sum
-	return { x = x, z = z, r = mixed[1] * tone, g = mixed[2] * tone, b = mixed[3] * tone, spots = spots }
+	return { x = x, z = z, r = mixed[1] * tone, g = mixed[2] * tone, b = mixed[3] * tone, spots = spots, water = own }
 end
 
 -- The whole world's far sea, fixed in place.
@@ -4065,7 +4210,7 @@ end
 function SeaFar.level(tile: Tile, t: number): number
 	local y = math.huge
 	for _, s in tile.spots do
-		y = math.min(y, Sea.level(s[1], s[2], t))
+		y = math.min(y, tile.water.level(s[1], s[2], t))
 	end
 	return y - LOOK.FarLow
 end
@@ -4127,7 +4272,7 @@ function SeaChurn.new()
 	return setmetatable({
 		patches = {} :: { Patch },
 		held = setmetatable({}, { __mode = "k" }) :: { [any]: Held }, -- the patch still being fed, per ship and side
-		now = 0,
+		now = 0, water = Sea :: any, -- whose stream carries the patches (set by the client)
 	}, SeaChurn)
 end
 
@@ -4174,7 +4319,7 @@ function SeaChurn.step(self: any, now: number, ships: { any }?)
 		if age >= 1 or age < 0 then
 			table.remove(self.patches, i)
 		else
-			local cx, cz = Sea.current(p.x, p.z, now)
+			local cx, cz = self.water.current(p.x, p.z, now)
 			p.x += cx * dt
 			p.z += cz * dt
 			p.wide = p.beam * (LOOK.Wide[1] + (LOOK.Wide[2] - LOOK.Wide[1]) * p.power) * (1 + LOOK.Spread * age)
@@ -4217,8 +4362,8 @@ return SeaChurn
 --!native
 --!optimize 2
 -- Purpose: the drawn water as plain numbers: a grid that follows the camera, fine near it and coarse far out.
--- Dependencies: Sea, SeaField, SeaLight, SeaClear, SeaConfig (no instances: SeaClient puts the numbers into meshes, the offline film draws them).
--- Public: new(layout, palette) -> surface; surface:follow(x, z), :update(t, ring, ring), :move(t, corner, corner), :slope and :shade(corner, corner). Set .air and .eye for the light.
+-- Dependencies: Sea (the water it is given), SeaField, SeaLight, SeaClear, SeaConfig (no instances: SeaClient puts the numbers into meshes, the offline film draws them).
+-- Public: new(layout, palette, water?) -> surface; surface.water = the body of water it draws (Sea.at); surface:follow(x, z), :update(t, ring, ring), :move(t, corner, corner), :slope and :shade(corner, corner). Set .air and .eye for the light.
 
 local here = script.Parent :: any
 local Config = require(here:WaitForChild("SeaConfig"))
@@ -4245,7 +4390,8 @@ local function smooth(a: number): number
 end
 
 local SECTORS = 8
-function SeaSurface.new(layout: Layout, palette: Palette)
+local NEAR_LAND = 700 -- studs to the shore within which the true ground is asked
+function SeaSurface.new(layout: Layout, palette: Palette, water: any?)
 	local parts: { { ring: number, sector: number, a: number, b: number } } = {}
 	local n, cell, levels = layout.n, layout.cell, layout.levels
 	local gx: { number }, gz: { number }, level: { number }, first: { number } = {}, {}, {}, {}
@@ -4364,6 +4510,7 @@ function SeaSurface.new(layout: Layout, palette: Palette)
 		return table.create(count, 0)
 	end
 	return setmetatable({
+		water = water or Sea, -- change it with enter()
 		parts = parts, soon = {} :: { [number]: any }, -- the corners of each ring by direction (0 = -Z, on towards +X); places worked out ahead of the next jump
 		n = n, cells = cells, count = count, tris = tris, first = first, levels = levels, level = level, cell = cell,
 		reach = n / 2 * cell * 2 ^ (levels - 1), -- half the width of the whole grid
@@ -4413,9 +4560,32 @@ function SeaSurface.find(self: any, x: number, z: number): (number?, number, num
 	return nil, 0, 0, 0, 0
 end
 
+-- Goes over to another water: nothing it knew holds there. follow() then reads every place anew.
+function SeaSurface.enter(self: any, water: any)
+	self.water, self.known, self.soon = water, {}, {}
+	table.clear(self.places)
+end
+
+-- Looks at the true ground under the next corners near the eye, a few a call, and keeps what it finds.
+function SeaSurface.look(self: any, count: number)
+	local ground, last = self.ground, self.first[min(self.levels, 2) + 1] - 1
+	if not ground then
+		return
+	end
+	for _ = 1, count do
+		self.looking = (self.looking or 0) % last + 1
+		local i = self.looking
+		local place = self.places[i]
+		if place and math.abs(place.shore) < NEAR_LAND then
+			local x, z = self.cx + self.gx[i], self.cz + self.gz[i]
+			place.bed = ground(x, z) or self.water.bed(x, z)
+		end
+	end
+end
+
 local REEF = Config.Reef
 local function spotAt(self: any, px: number, pz: number, level: number): any
-	local place = Sea.place(px, pz)
+	local place = self.water.place(px, pz)
 	local look = table.create(15, 0) -- four colours, the full height of the waves here, coral below and which of its two lights
 	for r, tone in self.tones do
 		local w = place.weights[r]
@@ -4446,7 +4616,7 @@ local function spotAt(self: any, px: number, pz: number, level: number): any
 	end
 	-- near the camera the true ground (if the caller can read it) decides where the edge of the water lies
 	local ground: any = self.ground
-	if ground ~= nil and level <= 2 and math.abs(place.shore) < 700 then
+	if ground ~= nil and level <= 2 and math.abs(place.shore) < NEAR_LAND then
 		place.bed = ground(px, pz) or place.bed
 	end
 	return { place, look, level <= 2 }
@@ -4502,7 +4672,7 @@ function SeaSurface.follow(self: any, x: number, z: number, rest: (() -> ())?): 
 	end
 	self.known, self.soon = kept, {}
 	-- the dark behind the clear water takes the deep colour at the middle of the grid
-	local tone, middle = Config.Clear.Tone, Sea.place(cx, cz)
+	local tone, middle = Config.Clear.Tone, self.water.place(cx, cz)
 	local dark = { 0, 0, 0 }
 	for r, own in self.tones do
 		for c = 1, 3 do
@@ -4561,10 +4731,9 @@ local PALE, PALE_W = Config.Look.Pale[1], Config.Look.Pale[2] - Config.Look.Pale
 local CLEAR, CLEAR_W = Config.Look.Clear[1], Config.Look.Clear[2] - Config.Look.Clear[1]
 local STEPS = Config.Light.Steps
 local HEIGHT, HEIGHT_FULL, STREAK = Config.Light.Height, Config.Light.HeightFull, Config.Light.Streak
-local LAND, CAPS, SUNK = Config.Shore.LandSink, Config.Shore.CapFold, Config.Shore.Sunk
+local LAND, CAPS = Config.Shore.LandSink, Config.Shore.CapFold
 local BEAST = Config.Beasts.Look
-local TURNING, WHIRL = Config.Strokes.tone, Config.Whirls.upper
-local SUNLESS, KEEPS_OLD = Field.Index.sunless, not Config.SunlessOurs
+local TURNING = Config.Strokes.tone
 local SHELF = Config.Light.Shelf
 -- The grain of the brush at one spot: the stray border of the three steps, the torn edge, and (when first needed) the lines of old foam.
 local function grainOf(place: any, x: number, z: number): { number }
@@ -4593,17 +4762,19 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 	local R, G, B, F, M, thin = self.wr, self.wg, self.wb, self.foam, self.light, self.thin
 	local clear, low, shelf, shut = self.clear, self.low, self.shelf, self.shut
 	self.time = t
+	local water = self.water
+	local WHIRL, SUNK, shape, whirl, calming = water.whirlpool, water.sunk, water.surface, water.whirl, water.mercy
 	local places, looks = self.places, self.looks
 	local foamTone, sandTone, lightTone = self.palette.foam, self.palette.sand, self.palette.light
 	local edge, ships, churn, raise = self.edge, wakesNear(self.ships, cx, cz, self.reach), self.churn, self.raise
 	for i = a, z1 do
 		local place = places[i]
 		local x, z = cx + gx[i], cz + gz[i]
-		if place.shore < -LAND or (KEEPS_OLD and place.weights[SUNLESS] > 0.5) then
-			X[i], Y[i], Z[i], F[i], M[i], thin[i], self.up[i] = x, SUNK, z, 0, 0, 0, 0 -- under the land nobody sees it; the Sunless Sea keeps its own water
+		if place.shore < -LAND then
+			X[i], Y[i], Z[i], F[i], M[i], thin[i], self.up[i] = x, SUNK, z, 0, 0, 0, 0 -- under the land nobody sees it
 		else
 			local minL = self.cell * 2 ^ (self.level[i] - 1) * 2.5
-			local y, ox, oz, foam, depth, fold, lift, still, oily, hers = Sea.surface(place, x, z, t, minL)
+			local y, ox, oz, foam, depth, fold, lift, still, oily, hers = shape(place, x, z, t, minL)
 			if ships and self.level[i] <= 3 then
 				foam = max(foam, wakeAt(ships, x + ox, z + oz)) -- where the corner is drawn, not where it rests
 				if churn then
@@ -4629,7 +4800,7 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 			local wet = 1 - smooth(depth / 3.2)
 			local gloom = 1 - 0.55 * smooth(lift / (GREAT * 0.55)) -- the great wave comes in dark
 			local rise = y - place.bed - still - hers * BEAST.Own - up * 0.6 -- above or below the still water; what a leviathan lifts is her shape and not a crest
-			local r, arm = Sea.whirl(x, z, t)
+			local r, arm = whirl(x, z, t)
 			local turning = 0 -- how much of the whirlpool there is here
 			if r then
 				turning = 1 - smooth((r - 900) / 1300)
@@ -4684,7 +4855,7 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 				foam *= 1 - far * (1 - 0.6 * line)
 			end
 			-- her mercy: where the sea lays itself down, a pale light runs along its edge
-			local mercy = Sea.mercy(place, x, z, t) * (1 - smooth(math.abs(depth - 0.8) / 2.6))
+			local mercy = calming(place, x, z, t) * (1 - smooth(math.abs(depth - 0.8) / 2.6))
 			for c = 1, 3 do
 				local v = look[c] + (look[c + 3] - look[c]) * max(s2, middle * gloom * 0.8)
 				v = (v + (look[c + 6] - v) * s1) * tone
@@ -4777,6 +4948,7 @@ function SeaSurface.shade(self: any, a: number, z1: number)
 	local gx, gz, living = self.gx, self.gz, self.palette.living
 	local spots = spotsFor(self.below, self.still)
 	local ships, shine, flare = self.ships, self.shine, self.flare
+	local SUNK = self.water.sunk
 	local kr, kg, kb = self.left[1], self.left[2], self.left[3]
 	for i = a, z1 do
 		if Y[i] == SUNK then
@@ -4941,7 +5113,7 @@ function SeaService.disturb(record: any): number?
 	if type(record) ~= "table" or not KINDS[record.kind] then
 		return nil
 	end
-	local clean: any = { kind = record.kind }
+	local clean: any = { kind = record.kind, water = if record.water and Sea[record.water] then record.water else nil }
 	for _, key in NUMBERS do
 		local v = record[key]
 		if v ~= nil then
@@ -5030,7 +5202,7 @@ function SeaService.beast(id: string, record: any?): boolean
 			return false
 		end
 	end
-	beasts[id] = { who = record.who, path = path, feet = if #feet > 0 then feet else nil }
+	beasts[id] = { who = record.who, water = if record.water and Sea[record.water] then record.water else nil, path = path, feet = if #feet > 0 then feet else nil }
 	sendBeasts()
 	return true
 end
@@ -5848,15 +6020,15 @@ function SeaCollar.new(folder: Instance, lace: Content, level: number)
 end
 
 -- half: half the length and half the width of what stands in the water. The ring lies on a circle or along a hull.
-local function lay(c: Collar, x: number, z: number, yaw: number, long: number, wide: number, now: number, power: number, lift: number, eye: Vector3?, leanX: number, leanZ: number)
+local function lay(water: any, c: Collar, x: number, z: number, yaw: number, long: number, wide: number, now: number, power: number, lift: number, eye: Vector3?, leanX: number, leanZ: number)
 	local s, k = math.sin(yaw), math.cos(yaw)
 	local hull = long > wide * 1.5
-	local middle = Sea.height(x, z, now)
+	local middle = water.height(x, z, now)
 	if eye then -- far off, a crest in front of the stone hides its foot: the foam rides that crest
 		local dx, dz = eye.X - x, eye.Z - z
 		local far = math.sqrt(dx * dx + dz * dz)
 		for _, step in COLLAR.Before do
-			middle = math.max(middle, Sea.height(x + dx / far * step, z + dz / far * step, now))
+			middle = math.max(middle, water.height(x + dx / far * step, z + dz / far * step, now))
 		end
 	end
 	local climb = math.clamp(1.5 + wide * 0.16, 1.5, 4.5)
@@ -5871,7 +6043,7 @@ local function lay(c: Collar, x: number, z: number, yaw: number, long: number, w
 			local along = ca * long * (1 + out * (if hull then 0.35 else 1))
 			local side = sa * wide * (1 + out) * slim
 			local px, pz = -s * along + k * side, -k * along - s * side
-			local y = if hull then Sea.height(x + px, z + pz, now) - middle else 0
+			local y = if hull then water.height(x + px, z + pz, now) - middle else 0
 			if hull and j < 2 then
 				y = math.min(y, wide * Config.Look.DeckShare * 1.75 + px * leanX + pz * leanZ) -- a wave beside the hull must not throw its foam through the deck
 			end
@@ -5885,7 +6057,7 @@ local function lay(c: Collar, x: number, z: number, yaw: number, long: number, w
 	c.mesh:BatchSetValues(c.colors, c.alphas)
 end
 
-function SeaCollar.step(self: any, now: number, dt: number, eye: Vector3, wakes: { any }?)
+function SeaCollar.step(self: any, now: number, dt: number, eye: Vector3, wakes: { any }?, water: any)
 	self.wait += dt
 	if self.wait < self.every then
 		return
@@ -5901,7 +6073,7 @@ function SeaCollar.step(self: any, now: number, dt: number, eye: Vector3, wakes:
 	for _, ship in wakes or {} do
 		offer(ship, ship.x, ship.z, ship.yaw, ship.length * 0.49, ship.beam * 0.57, 0.6 + 0.35 * math.min(ship.speed / WAKE.Full, 1))
 	end
-	for _, stone in Config.Stones do
+	for _, stone in if water == Sea then Config.Stones else {} do
 		if Sea.level(stone.x, stone.z, now) > Sea.bed(stone.x, stone.z) + 1 then
 			offer(stone, stone.x, stone.z, 0, stone.r, stone.r, 0.9)
 		end
@@ -5915,7 +6087,7 @@ function SeaCollar.step(self: any, now: number, dt: number, eye: Vector3, wakes:
 		kept[n.key] = true
 		local c = self.made[n.key]
 		if c then
-			lay(c, n.x, n.z, n.yaw, n.long, n.wide, now, n.power, COLLAR.Lift + math.max(n.d, 0) * COLLAR.LiftFar, if n.long == n.wide and n.d > COLLAR.FarFrom then eye else nil, n.key.leanX or 0, n.key.leanZ or 0)
+			lay(water, c, n.x, n.z, n.yaw, n.long, n.wide, now, n.power, COLLAR.Lift + math.max(n.d, 0) * COLLAR.LiftFar, if n.long == n.wide and n.d > COLLAR.FarFrom then eye else nil, n.key.leanX or 0, n.key.leanZ or 0)
 		elseif not self.building[n.key] then
 			self.building[n.key] = true
 			task.spawn(function()
@@ -6024,7 +6196,7 @@ function SeaSpray.new(folder: Instance, level: number)
 end
 
 -- The nearest ships push water off both cheeks of the bow: a little at full sail, sheets of it when she drops off a crest.
-local function throwBows(self: any, ships: { any }, eye: Vector3, now: number)
+local function throwBows(self: any, ships: { any }, eye: Vector3, now: number, water: any)
 	local near = {}
 	for _, ship in ships do
 		local d = (Vector3.new(ship.x, eye.Y, ship.z) - eye).Magnitude
@@ -6045,7 +6217,7 @@ local function throwBows(self: any, ships: { any }, eye: Vector3, now: number)
 				local s, c = math.sin(ship.yaw), math.cos(ship.yaw) -- the bow looks along -Z
 				local x, z = ship.x - s * ahead + c * across, ship.z - c * ahead - s * across
 				local out = Vector3.new(c * turn - s * 0.5, 0.75 + one.force * 0.6, -s * turn - c * 0.5)
-				local from = Vector3.new(x, Sea.height(x, z, now) + 0.5, z)
+				local from = Vector3.new(x, water.height(x, z, now) + 0.5, z)
 				jet.at.WorldCFrame = CFrame.lookAt(from, from + out)
 				local up = BOW.Up[1] + (BOW.Up[2] - BOW.Up[1]) * one.force
 				jet.emitter.Speed = NumberRange.new(up * 0.6, up)
@@ -6062,7 +6234,7 @@ function SeaSpray.step(self: any, dt: number, surface: any, eye: Vector3, now: n
 	self.bowWait += dt
 	if self.bowWait >= BOW.Every then
 		self.bowWait = 0
-		throwBows(self, surface.ships or {}, eye, now)
+		throwBows(self, surface.ships or {}, eye, now, surface.water)
 	end
 	self.wait += dt
 	local every = SPRAY.Every / #self.pool
@@ -6073,7 +6245,7 @@ function SeaSpray.step(self: any, dt: number, surface: any, eye: Vector3, now: n
 	local last = surface.first[math.min(3, surface.levels)] - 1
 	for _ = 1, SPRAY.Tries do
 		local i = self.rng:NextInteger(1, last)
-		if surface.foam[i] > SPRAY.Foam and surface.y[i] > SPRAY.Above then
+		if surface.foam[i] > SPRAY.Foam and surface.y[i] > surface.water.base + SPRAY.Above then
 			local p = Vector3.new(surface.x[i], surface.y[i] + 1, surface.z[i])
 			if (p - eye).Magnitude < SPRAY.Range then
 				local wind = workspace.GlobalWind
@@ -6628,7 +6800,7 @@ return SeaCoast
 --!strict
 -- Purpose: the bright soft heart of what shines below: a glow laid on the water at the very spot where the eye looks through it at a jellyfish or a coral.
 -- The water's own grid is far too coarse for a thing of five studs; this is one small picture each, and it lights nothing.
--- Dependencies: SeaConfig.Heart, Sea.open, SeaClear.seen, the glow SeaPaint paints. Client only.
+-- Dependencies: SeaConfig.Heart, the water's open, SeaClear.seen, the glow SeaPaint paints. Client only.
 -- Public: new(folder, picture, level) -> hearts; hearts:step(surface, eye, lists, now), hearts:destroy()
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -6636,7 +6808,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local shared = ReplicatedStorage :: any
 local Config = require(shared:WaitForChild("SeaConfig"))
 local SeaClear = require(shared:WaitForChild("SeaClear"))
-local Sea = require(shared:WaitForChild("Sea"))
 local HEART, CLEAR = Config.Heart, Config.Clear
 
 type Glow = { at: Attachment, gui: BillboardGui, soft: ImageLabel, core: ImageLabel, colour: Color3? }
@@ -6692,7 +6863,7 @@ end
 
 -- lists = by owner: { x, y, z, radius, colour: Color3, strength, core: boolean? } each. The first come are shown.
 function SeaHeart.step(self: any, surface: any, eye: Vector3, lists: { [any]: { any } }, now: number)
-	local still, night, grey, open = surface.still, surface.night, surface.air.grey, if next(lists) then Sea.open(eye.X, eye.Z, now) else 0
+	local still, night, grey, open = surface.still, surface.night, surface.air.grey, if next(lists) then surface.water.open(eye.X, eye.Z, now) else 0
 	local glows: { Glow } = self.glows
 	local used = 0
 	for _, list in lists do
@@ -6750,6 +6921,7 @@ return SeaHeart
 --!optimize 2
 --!native
 -- Purpose: puts SeaSurface's numbers on the screen: clear water round the camera, four closed meshes further out, foam lace, flat far sea.
+-- One water at a time: the one the camera has to do with (Sea.at). On the way down or up the same meshes go over to the other sea.
 -- Dependencies: SeaSurface, SeaFar, SeaLight, SeaClear, SeaField, SeaConfig, SeaClock, SeaPaint, SeaMesh, ElysiumTheme.Sea, QualityService, AssetService's editable meshes.
 -- Public: start() -> boolean, stop(), step(dt), stats(), useShips(client), raise(fn?), shine(fn?), at(x, z), below(owner, spots), hearts(owner, list). One step a frame; every ring is worked out in slices.
 
@@ -6803,6 +6975,7 @@ local flats: { Flat } = {} -- the far sea, fixed in the world
 local skirt: { { part: Part, x: number, z: number } } = {} -- the flat pieces that travel with the waves
 local flatAt = 0 -- how far the tide has got in the list
 local tones: any = nil
+local darker: { [string]: any } = {} -- the same with the foam and sand of a sea under the ground, by water
 local swellLook: Content? = nil
 local hours: { any } = {}
 local from: { Vector3 }, to: { Vector3 } = {}, {}
@@ -6829,10 +7002,26 @@ end
 local function palette(): any
 	local out: any = { foam = rgb(Theme.Sea.foam), sand = rgb(Theme.Sea.sand), light = rgb(Theme.Sea.light), coral = rgb(Theme.Sea.coral), living = { rgb(Theme.Sea.Glow[1]), rgb(Theme.Sea.Glow[2]) } }
 	for _, region in Config.Regions do
-		local tone = Theme.Sea[region.id]
+		local tone = Theme.Sea[region.id] or Theme.Sea.sunless
 		out[region.id] = { deep = rgb(tone.deep), mid = rgb(tone.mid), shallow = rgb(tone.shallow), glow = rgb(tone.glow) }
 	end
 	return out
+end
+
+-- The colours this water is painted with. Under the ground nothing is white and no sand is pale.
+local function paletteOf(water: any): any
+	if water == Sea then
+		return tones
+	end
+	local own = darker[water.id]
+	if not own then
+		local look = Theme.Sea.Below[water.id]
+		own = table.clone(tones)
+		own.foam, own.sand = rgb(look.foam), rgb(look.sand)
+		own.air = { toward = rgb(look.toward), away = rgb(look.away), high = rgb(look.high), sun = { 0, 0, 0 }, road = 0, x = 0, y = 1, z = 0, fx = 1, fz = 0, low = 0, grey = 0, wet = 0 }
+		darker[water.id] = own
+	end
+	return own
 end
 
 ---------------------------------------------------------------- building
@@ -6991,14 +7180,15 @@ end
 -- After the waves moved: which fixed pieces make room, and where the travelling ones lie.
 local function placeFar(now: number)
 	local cx, cz = surface.cx, surface.cz
+	local water = surface.water
 	for _, f in flats do
-		local parent = if SeaFar.under(f.tile, cx, cz) then nil else folder
+		local parent = if water == Sea and SeaFar.under(f.tile, cx, cz) then nil else folder
 		if f.part.Parent ~= parent then
 			f.part.Parent = parent
 		end
 	end
 	for _, s in skirt do
-		local tile = SeaFar.tile(cx + s.x, cz + s.z, tones)
+		local tile = SeaFar.tile(cx + s.x, cz + s.z, tones, water)
 		if tile then
 			local y = SeaFar.level(tile, now)
 			s.part.Color = farColour(tile, y)
@@ -7012,6 +7202,14 @@ end
 -- Hands the surface the light of this moment and the place of the eye.
 local function lightUp()
 	local eye = workspace.CurrentCamera.CFrame.Position
+	surface.eye = { eye.X, eye.Y, eye.Z }
+	local water = Sea.at(eye.Y)
+	if water ~= Sea then -- no sky down there: the water mirrors the dark, and lamps light it like any other thing
+		surface.air, surface.dark, surface.night = paletteOf(water).air, 0, 1
+		surface.left[1], surface.left[2], surface.left[3] = 1, 1, 1
+		surface.still = water.level(eye.X, eye.Z, SeaClock.now())
+		return
+	end
 	local sun = Lighting:GetSunDirection()
 	if sun.Y < -0.08 then
 		sun = Lighting:GetMoonDirection()
@@ -7021,9 +7219,8 @@ local function lightUp()
 	local grey = math.max(math.clamp((Sea.rough(SeaClock.now()) - 1) / 0.5, 0, 1), here) * Config.Light.Grey
 	surface.air = SeaLight.air(hours, Lighting.ClockTime, sun.X, sun.Y, sun.Z, grey)
 	surface.air.wet = if WeatherData then math.clamp(WeatherData.current().Rain or 0, 0, 1) else 0
-	surface.eye = { eye.X, eye.Y, eye.Z }
 	-- under the roof of ash no light falls: the sea is painted black, and only fire and lanterns (shine) show it
-	if Config.SunlessOurs then
+	if DARK.On then
 		local share = math.clamp((Sea.place(eye.X, eye.Z).weights[SUNLESS] - DARK.From) / (DARK.Full - DARK.From), 0, 1)
 		local dark = share * share * (3 - 2 * share)
 		surface.dark = dark
@@ -7052,7 +7249,7 @@ local function placeFloor(eye: Vector3)
 	local dry = eye.Y > surface.still - 2
 	local under, left = surface.under, surface.left
 	for _, f in floor do
-		f.part.CFrame = CFrame.new(surface.cx + f.x, CLEAR.Floor, surface.cz + f.z)
+		f.part.CFrame = CFrame.new(surface.cx + f.x, surface.water.base + CLEAR.Floor, surface.cz + f.z)
 		f.part.Transparency = if dry then 0 else 1
 		f.part.Color = Color3.new(under[1] * left[1] * LOOK.StrokeTone, under[2] * left[2] * LOOK.StrokeTone, under[3] * left[3] * LOOK.StrokeTone)
 	end
@@ -7099,7 +7296,8 @@ local function paint(target: Sheet, a: number, b: number, lace: boolean)
 	local NX, NY, NZ, R, G, B, A = s.nx, s.ny, s.nz, s.r, s.g, s.b, s.alpha
 	local left, L, flare = s.left, FIRE.Light, s.flare
 	local lit = s.shine ~= nil or s.dark > 0
-	local foamTone, lightTone = Theme.Sea.foam, Theme.Sea.light
+	local white, pale = s.palette.foam, s.palette.light
+	local foamTone, lightTone = Color3.new(white[1], white[2], white[3]), Color3.new(pale[1], pale[2], pale[3])
 	local gain = LOOK.FoamGain * (1 + Config.Light.FoamLift * (if s.air then s.air.grey else 0))
 	for k, i in row.map do
 		nVals[k] = Vector3.new(NX[i], NY[i], NZ[i])
@@ -7136,7 +7334,7 @@ end
 
 local function put(target: Sheet)
 	local values = target.at -- the same list every frame
-	local shift = Vector3.new(surface.cx + target.ox, -target.lift - target.drop, surface.cz + target.oz)
+	local shift = Vector3.new(surface.cx + target.ox, surface.water.base - target.lift - target.drop, surface.cz + target.oz)
 	for n, i in target.map do
 		values[n] = shown[i] - shift
 	end
@@ -7156,18 +7354,18 @@ end
 
 local function placeParts(now: number)
 	for _, target in sheets do
-		target.part.CFrame = CFrame.new(surface.cx + target.ox, -target.drop, surface.cz + target.oz)
+		target.part.CFrame = CFrame.new(surface.cx + target.ox, surface.water.base - target.drop, surface.cz + target.oz)
 		slidePicture(target)
 	end
 	if foam then
-		foam.part.CFrame = CFrame.new(surface.cx + foam.ox, 0, surface.cz + foam.oz)
+		foam.part.CFrame = CFrame.new(surface.cx + foam.ox, surface.water.base, surface.cz + foam.oz)
 		slidePicture(foam)
 	end
 	placeFar(now)
 end
 
 -- PACE: the sea's work is spread evenly. A slow frame never brings more of it; the waves are then worked out less often and glide further.
-local PACE = { Most = 0.0036, Least = 0.0022, Slow = 1 / 53, Fast = 1 / 58, Up = 0.6, Down = 0.04, Top = 2.4, Early = 1.2, Glide = 1.2, Rest = 4 }
+local PACE = { Most = 0.0036, Least = 0.0022, Slow = 1 / 53, Fast = 1 / 58, Up = 0.6, Down = 0.04, Top = 2.4, Early = 1.2, Glide = 1.2, Rest = 4, Calm = 1.8 } -- Calm: the seas under the ground move so little that they are worked out this much less often
 local pace, frameTime = 1, 1 / 60
 local function begin(ring: Ring, now: number)
 	ring.t0, ring.t1 = now, now + ring.period * pace
@@ -7194,6 +7392,11 @@ local JUMP, SLICE = 100, 0.003 -- studs at once that count as a jump; seconds of
 local catching: thread? = nil
 local function catchUp()
 	local began = os.clock()
+	local water = Sea.at(workspace.CurrentCamera.CFrame.Y)
+	if water ~= surface.water then
+		surface.palette = paletteOf(water)
+		surface:enter(water)
+	end
 	local function rest()
 		if os.clock() - began > SLICE then
 			coroutine.yield()
@@ -7215,7 +7418,7 @@ local function catchUp()
 	end
 	-- nobody sees the old water any more, so its pieces may move one by one
 	for _, target in if foam then { foam, table.unpack(sheets) } else sheets do
-		target.part.CFrame = CFrame.new(surface.cx + target.ox, -target.drop, surface.cz + target.oz)
+		target.part.CFrame = CFrame.new(surface.cx + target.ox, surface.water.base - target.drop, surface.cz + target.oz)
 		slidePicture(target)
 		rest()
 	end
@@ -7231,7 +7434,7 @@ end
 local function behind(now: number): boolean
 	local at = workspace.CurrentCamera.CFrame.Position
 	if not catching then
-		local jumped = math.max(math.abs(at.X - surface.cx), math.abs(at.Z - surface.cz)) > JUMP
+		local jumped = math.max(math.abs(at.X - surface.cx), math.abs(at.Z - surface.cz)) > JUMP or Sea.at(at.Y) ~= surface.water
 		if not jumped and folder and folder.Parent == workspace then
 			return false
 		end
@@ -7272,7 +7475,7 @@ local function recentre(now: number): boolean
 			local x0, z0 = math.floor((px - cx) / c) * c + cx, math.floor((pz - cz) / c) * c + cz
 			local p, q = old[surface:idAt(x0, z0)], old[surface:idAt(x0 + c, z0)]
 			local r, t = old[surface:idAt(x0, z0 + c)], old[surface:idAt(x0 + c, z0 + c)]
-			if p and q and r and t and math.min(a[p].Y, a[q].Y, a[r].Y, a[t].Y, b[p].Y, b[q].Y, b[r].Y, b[t].Y) > Config.Shore.Sunk + 5 then
+			if p and q and r and t and math.min(a[p].Y, a[q].Y, a[r].Y, a[t].Y, b[p].Y, b[q].Y, b[r].Y, b[t].Y) > surface.water.sunk + 5 then
 				return p, q, r, t, (px - x0) / c, (pz - z0) / c
 			end
 		end
@@ -7328,7 +7531,8 @@ end
 
 local function hidden(): boolean
 	local player = game:GetService("Players").LocalPlayer
-	return workspace.CurrentCamera.CFrame.Z > LOOK.HideZ or (player and player:GetAttribute("InCave") == true)
+	local at = workspace.CurrentCamera.CFrame
+	return at.Z > LOOK.HideZ or (player and player:GetAttribute("InCave") == true and Sea.at(at.Y) == Sea) -- a cave, and no sea of its own in it
 end
 
 -- The sailing thread's client hands over its list: { x, z, yaw, speed, length, beam, slam, dig, leanX, leanZ } per ship.
@@ -7435,7 +7639,7 @@ end
 -- No wave may stand on a deck: inside a ship the water stays under the boards. The hull hides the rest.
 local function emptyHulls(now: number)
 	table.clear(pressed)
-	local wakes = ships and ships.Wakes
+	local wakes, water = surface.ships, surface.water
 	if not wakes then
 		return
 	end
@@ -7443,7 +7647,7 @@ local function emptyHulls(now: number)
 	for _, ship in wakes do
 		local dx, dz = ship.x - surface.cx, ship.z - surface.cz
 		if dx * dx + dz * dz < 160000 then
-			local top = Sea.height(ship.x, ship.z, now) + ship.beam * LOOK.DeckShare
+			local top = water.height(ship.x, ship.z, now) + ship.beam * LOOK.DeckShare
 			local leanX, leanZ = ship.leanX or 0, ship.leanZ or 0
 			local ax, az = -math.sin(ship.yaw), -math.cos(ship.yaw) -- the bow looks along -Z
 			local long, wide = ship.length * 0.46, ship.beam * 0.5
@@ -7475,13 +7679,19 @@ local function emptyHulls(now: number)
 	end
 end
 
--- The waves only move as often as they can be seen: every frame at the shore, 15 times a second further off, not at all deep inland (sea_rest).
-local REST = { Asleep = 1400, Far = 450, FarStep = 1 / 15, Look = 0.5, Mouth = 60 } -- studs to the nearest sea, studs, seconds, seconds between looks
+-- The waves only move as often as they can be seen: every frame at the shore, 15 times a second further off, 30 times under the ground, not at all deep inland (sea_rest).
+local REST = { Asleep = 1400, Far = 450, FarStep = 1 / 15, CalmStep = 1 / 30, Look = 0.5, Mouth = 60 } -- studs to the nearest sea, studs, seconds, seconds between looks
 local nearest, looked, owed = 0, 0, 0
+local seen: any = Sea -- the water of the last look
 local function lookForSea()
-	if os.clock() - looked < REST.Look then return end
-	looked = os.clock()
 	local at, best, cell = workspace.CurrentCamera.CFrame.Position, math.huge, REST.Asleep / 8
+	local water = Sea.at(at.Y)
+	if water == seen and os.clock() - looked < REST.Look then return end
+	looked, seen = os.clock(), water
+	if water ~= Sea then
+		nearest = 0 -- down there is water everywhere
+		return
+	end
 	for i = -8, 8 do
 		for j = -8, 8 do
 			if Field.shore(at.X + i * cell, at.Z + j * cell) > 0 then best = math.min(best, math.sqrt(i * i + j * j) * cell) end
@@ -7534,6 +7744,18 @@ local function lookAhead(dt: number)
 	end
 end
 
+-- The ships on the water that is drawn. One that does not tell her height (y) sails the upper sea.
+local function shipsHere(): { any }?
+	local water, here = surface.water, nil
+	for _, ship in if ships then ships.Wakes else {} do
+		if (if ship.y then Sea.at(ship.y) else Sea) == water then
+			here = here or {}
+			table.insert(here :: { any }, ship)
+		end
+	end
+	return here
+end
+
 function SeaRender.step(dt: number)
 	if not surface or not folder then
 		return
@@ -7550,6 +7772,9 @@ function SeaRender.step(dt: number)
 	elseif frameTime < PACE.Fast then
 		pace = math.max(pace - dt * PACE.Down, 1)
 	end
+	if surface.water ~= Sea then
+		pace = math.max(pace, PACE.Calm)
+	end
 	lookForSea()
 	if coast then
 		coast:step(dt, workspace.CurrentCamera.CFrame.Position) -- before the rests below: it has to clear away on land too
@@ -7562,6 +7787,8 @@ function SeaRender.step(dt: number)
 		return
 	elseif nearest > REST.Far and owed < REST.FarStep and not catching then
 		return
+	elseif surface.water ~= Sea and owed < REST.CalmStep * 0.9 and not catching then -- a mirror moves too little for more
+		return
 	end
 	dt, owed = math.min(owed, 0.1), 0
 	lightUp()
@@ -7572,8 +7799,10 @@ function SeaRender.step(dt: number)
 	shineItself()
 	lookAhead(dt)
 	local jumped = recentre(now)
+	surface:look(LOOK.Looks)
 	placeFloor(workspace.CurrentCamera.CFrame.Position)
-	surface.ships = if ships then ships.Wakes else nil
+	surface.ships = shipsHere()
+	surface.churn.water = surface.water
 	surface.churn:step(now, surface.ships)
 	local look = workspace.CurrentCamera.CFrame.LookVector
 	local heading = math.atan2(look.X, -look.Z) / (2 * math.pi) * 8
@@ -7632,7 +7861,7 @@ function SeaRender.step(dt: number)
 	end
 	local eye = workspace.CurrentCamera.CFrame.Position
 	if collars then
-		collars:step(now, dt, eye, surface.ships)
+		collars:step(now, dt, eye, surface.ships, surface.water)
 	end
 	if spray then
 		spray:step(dt, surface, eye, now)
@@ -7643,10 +7872,12 @@ function SeaRender.step(dt: number)
 	if hearts then
 		hearts:step(surface, eye, shining, now)
 	end
-	if pools then
+	if pools and surface.water == Sea then
 		pools:step(dt, surface, eye, now)
 	end
-	sinkFar(now, dt / LOOK.FarTurn)
+	if surface.water == Sea then
+		sinkFar(now, dt / LOOK.FarTurn)
+	end
 	lastCost += (os.clock() - clock - lastCost) * 0.05
 end
 
@@ -7712,10 +7943,10 @@ local function build(level: number): boolean
 			table.insert(hours, { hour = h.hour, toward = rgb(h.toward), away = rgb(h.away), high = rgb(h.high), sun = rgb(h.sun), road = h.road })
 		end
 	end
-	surface = SeaSurface.new({ n = n, cell = REACH / 2 ^ (LOOK.Rings - 1) / (n / 2), levels = LOOK.Rings }, tones)
+	surface = SeaSurface.new({ n = n, cell = REACH / 2 ^ (LOOK.Rings - 1) / (n / 2), levels = LOOK.Rings }, tones, Sea)
 	surface.churn, surface.raise, surface.shine = SeaChurn.new(), wave, firelight
 	surface.ground = function(x: number, z: number): number?
-		local hit = workspace:Raycast(Vector3.new(x, 30, z), Vector3.new(0, -90, 0), rays)
+		local hit = workspace:Raycast(Vector3.new(x, surface.water.base + 30, z), Vector3.new(0, -90, 0), rays)
 		return hit and hit.Position.Y
 	end
 	for i = 1, LOOK.Rings do
@@ -7782,7 +8013,7 @@ local function build(level: number): boolean
 	end
 	lightUp()
 	buildFar()
-	sinkFar(SeaClock.now(), 1)
+	sinkFar(SeaClock.now(), 1) -- a player who starts under the ground goes over to that water in the first steps
 	whole(SeaClock.now())
 	return true
 end
@@ -7890,9 +8121,68 @@ end
 ReplicatedStorage:GetAttributeChangedSignal("SeaTurns"):Connect(warnReef)
 ]=] },
 }
+local PATCHES = {
+{ place = "ReplicatedStorage", name = "ElysiumTheme", find = [=[
+	foam = UI.Strike.SeaFoam, sand =]=], put = [=[
+	-- the seas under the ground are black, never brown or red: that would read as blood
+	under = { deep = hex("#0E1D24"), mid = hex("#182C34"), shallow = hex("#2A454C"), glow = hex("#35555D") },
+	core = { deep = hex("#060709"), mid = hex("#0C0E11"), shallow = hex("#181C20"), glow = hex("#20262A") },
+	foam = UI.Strike.SeaFoam, sand =]=] },
+{ place = "ReplicatedStorage", name = "ElysiumTheme", find = [=[
+	Under = { Tint]=], put = [=[
+	Below = { -- what that water mirrors (low towards the light, low away from it, overhead), its foam, and the shallows over its stones
+		under = { toward = hex("#1C323B"), away = hex("#101F26"), high = hex("#0A1318"), foam = hex("#5E7C82"), sand = hex("#22363B") },
+		core = { toward = hex("#15181B"), away = hex("#0B0D0F"), high = hex("#050607"), foam = hex("#3A4145"), sand = hex("#14181B") },
+	},
+	Under = { Tint]=] },
+{ place = "StarterPlayerScripts", name = "BelowClient", find = [=[
+local function waters()
+	local terrain = workspace.Terrain
+	terrain.WaterColor, terrain.WaterTransparency, terrain.WaterReflectance = LOOK.Water, 0.1, 0.5
+	terrain.WaterWaveSize, terrain.WaterWaveSpeed = 0.12, 6
+end
+
+]=], put = [=[
+]=] },
+{ place = "StarterPlayerScripts", name = "BelowClient", find = [=[
+	was.water = { terrain.WaterColor, terrain.WaterTransparency, terrain.WaterReflectance, terrain.WaterWaveSize, terrain.WaterWaveSpeed }
+]=], put = [=[
+]=] },
+{ place = "StarterPlayerScripts", name = "BelowClient", find = [=[
+	waters()
+	hide(]=], put = [=[
+	hide(]=] },
+{ place = "StarterPlayerScripts", name = "BelowClient", find = [=[
+look() waters() end]=], put = [=[
+look() end]=] },
+{ place = "StarterPlayerScripts", name = "BelowClient", find = [=[
+	if was.water then
+		local terrain, w = workspace.Terrain, was.water
+		terrain.WaterColor, terrain.WaterTransparency, terrain.WaterReflectance, terrain.WaterWaveSize, terrain.WaterWaveSpeed = w[1], w[2], w[3], w[4], w[5]
+	end
+]=], put = [=[
+]=] },
+{ place = "StarterPlayerScripts", name = "BelowClient", find = [=[
+	for i = -4, LOOK.Far and 3 or -5 do
+		for j = -4, 3 do
+			local x, z = i * 1024 + 512, j * 1024 + 512
+			-- near by it lies deep, under the bed of the water that is there; far off just under the surface
+			sheet(`floor{i},{j}`, 1024, x, LOOK.Floor - (if math.sqrt(x * x + z * z) > 1400 then 66 else 120), z, LOOK.Far, 120)
+		end
+	end
+]=], put = [=[
+]=] },
+}
+local PLATES = { "NLA_Water20_1_7", "NLA_Water21_0_8", "NLA_Water21_1_9", "NLA_Water21_2_12", "NLA_Water22_0_10", "NLA_Water22_1_11", "NLA_Water22_2_13", "FarWater" }
+local OLD_WATER = {
+{ top = 0, deep = 52, boxes = {{9312,-4256,9856,-4224},{8992,-4224,10080,-4192},{8768,-4192,10336,-4160},{8704,-4160,10432,-4128},{8640,-4128,10496,-4096},{8576,-4096,10560,-4064},{8512,-4064,10624,-4032},{8448,-4032,10656,-4000},{8416,-4000,10720,-3968},{8352,-3968,10752,-3936},{8320,-3936,10816,-3904},{8256,-3904,10880,-3872},{8160,-3872,10944,-3840},{8096,-3840,11008,-3808},{8032,-3808,11104,-3776},{4396,-3792,4928,-3776},{7936,-3776,11168,-3744},{7808,-3744,11712,-3712},{7712,-3712,12032,-3680},{4396,-3776,4896,-3648},{7584,-3680,12064,-3648},{7424,-3648,12128,-3616},{7264,-3616,12160,-3584},{4396,-3648,4864,-3552},{7136,-3584,12192,-3552},{7072,-3552,12224,-3520},{4396,-3552,4832,-3488},{7008,-3520,12256,-3488},{6944,-3488,12288,-3456},{4396,-3488,4800,-3424},{6912,-3456,12320,-3424},{6848,-3424,12352,-3392},{4396,-3424,4768,-3392},{4396,-3392,4736,-3360},{6816,-3392,12384,-3360},{4396,-3360,4704,-3328},{6784,-3360,12384,-3328},{4396,-3328,4672,-3296},{6752,-3328,12416,-3296},{6720,-3296,12448,-3264},{4396,-3296,4640,-3264},{6688,-3264,12448,-3232},{4396,-3264,4576,-3232},{4396,-3232,4544,-3200},{6656,-3232,12480,-3168},{4396,-3200,4480,-3168},{4396,-3168,4448,-3136},{6624,-3168,12512,-3136},{6592,-3136,12544,-3104},{4396,-3136,4416,-3104},{6560,-3104,12576,-3072},{6528,-3072,12608,-3040},{6496,-3040,12640,-3008},{6464,-3008,12672,-2976},{6400,-2976,12704,-2944},{6368,-2944,12736,-2912},{6304,-2912,12800,-2880},{6272,-2880,12864,-2848},{6208,-2848,12928,-2816},{6176,-2816,12960,-2784},{6112,-2784,12992,-2752},{6080,-2752,13056,-2720},{6048,-2720,13088,-2688},{6016,-2688,13120,-2656},{5984,-2656,13152,-2624},{5952,-2624,13184,-2592},{5920,-2592,13184,-2560},{5920,-2560,13216,-2528},{5888,-2528,13248,-2496},{5856,-2496,13280,-2464},{5824,-2464,13280,-2432},{5824,-2432,13312,-2400},{5792,-2400,13312,-2368},{5760,-2368,13344,-2336},{5728,-2336,13376,-2304},{5696,-2304,13408,-2272},{5664,-2272,13408,-2240},{5632,-2240,13440,-2208},{5600,-2208,13472,-2176},{5568,-2176,13536,-2144},{5504,-2144,13568,-2112},{5472,-2112,13600,-2080},{5440,-2080,13664,-2048},{5408,-2048,13696,-2016},{5408,-2016,13728,-1984},{5376,-1984,13760,-1952},{5344,-1952,13792,-1920},{5344,-1920,13824,-1888},{5312,-1888,13856,-1856},{5280,-1856,13856,-1824},{5280,-1824,13888,-1792},{5248,-1792,13920,-1728},{5216,-1728,13952,-1664},{5216,-1664,13984,-1632},{5184,-1632,13984,-1536},{5152,-1536,14016,-1440},{5120,-1440,14016,-1408},{5120,-1408,14048,-1344},{5088,-1344,14048,-1312},{5088,-1312,14080,-1280},{5056,-1280,14080,-1216},{5024,-1216,14112,-1152},{4992,-1152,14112,-1120},{4992,-1120,14144,-1088},{4960,-1088,14144,-1056},{4928,-1056,14144,-1024},{4928,-1024,14176,-992},{4896,-992,14176,-960},{4864,-960,14208,-928},{4832,-928,14208,-896},{4800,-896,14240,-864},{4768,-864,14240,-832},{4736,-832,14272,-768},{4704,-768,14304,-736},{4672,-736,14336,-672},{4640,-672,14368,-640},{4640,-640,14400,-576},{4608,-576,14432,-544},{4608,-544,14464,-512},{4576,-512,14464,-480},{4576,-480,14496,-448},{4576,-448,14528,-416},{4544,-416,14528,-384},{4544,-384,14560,-320},{4512,-320,14592,-256},{4512,-256,14624,-224},{4480,-224,14624,-160},{4480,-160,14656,-96},{4448,-96,14656,-64},{4448,-64,14688,96},{4448,96,14720,256},{4416,256,14720,448},{4416,448,14752,520},{4416,520,9476,524},{9492,520,14752,524},{9528,524,9568,528},{9688,524,14752,528},{4416,524,9368,528},{9596,524,9640,528},{9696,528,14752,532},{4416,528,9352,532},{9700,532,14752,536},{4416,532,9344,536},{9708,536,14752,540},{9712,540,14752,544},{9716,544,14752,552},{9720,552,14752,560},{9724,560,14752,564},{9728,564,14752,568},{4416,536,9340,572},{9732,568,14752,572},{4416,572,9336,576},{9740,572,14752,576},{9748,576,14752,580},{4416,576,9332,584},{9760,580,14752,584},{4416,584,9328,588},{9764,584,14752,592},{9768,592,14752,600},{9772,600,14752,604},{9776,604,14752,608},{9784,608,14752,612},{9788,612,14752,616},{9792,616,14752,620},{9796,620,14752,624},{9804,624,14752,628},{4416,588,9320,632},{9796,628,14752,632},{9792,632,14752,640},{4416,632,9316,648},{9796,640,14752,648},{4416,648,9312,656},{9800,648,14752,656},{9804,656,14752,660},{4416,656,9308,660},{4416,660,9304,664},{9808,660,14752,668},{4416,664,9300,668},{4416,668,9296,672},{9812,668,14752,672},{4416,672,9288,676},{9816,672,14752,676},{9820,676,14752,680},{4416,676,9280,680},{9824,680,14752,684},{4416,680,9272,684},{9828,684,14752,688},{4416,684,9264,688},{9832,688,14752,692},{4416,688,9256,692},{9836,692,14752,696},{4416,692,9252,696},{4416,696,9248,700},{9844,696,14752,700},{4416,700,9244,708},{9868,700,14752,708},{4416,708,9240,716},{9872,708,14752,720},{4416,716,9236,736},{9876,720,14752,744},{9880,744,14752,752},{9884,752,14752,760},{9888,760,14752,764},{9892,764,14752,768},{9896,768,14752,772},{9900,772,14752,776},{9904,776,14752,780},{4416,736,9232,784},{9908,780,14752,784},{9912,784,14752,792},{9916,792,14752,796},{9920,796,14752,800},{9924,800,14752,816},{9928,816,14752,828},{9932,828,14752,852},{4416,784,9228,868},{9936,852,14752,884},{4416,868,9224,884},{4416,884,9220,892},{4416,892,9216,900},{4416,900,9212,904},{9932,884,14752,908},{4416,904,9204,908},{4416,908,9200,912},{4416,912,9192,916},{4416,916,9188,928},{9936,908,14752,940},{4416,928,9184,940},{4416,940,9180,952},{4416,952,9176,956},{4416,956,9168,960},{9932,940,14752,964},{4416,960,9164,964},{9928,964,14752,968},{9924,968,14752,972},{4416,964,9156,976},{9920,972,14752,976},{9916,976,14752,980},{4416,976,9160,984},{9912,980,14752,988},{4416,984,9164,988},{4416,988,9168,992},{9908,988,14752,992},{9904,992,14752,996},{4416,992,9172,996},{4416,996,9176,1000},{9900,996,14752,1000},{9896,1000,14752,1004},{4416,1000,9184,1004},{9892,1004,14752,1008},{4416,1004,9192,1008},{4416,1008,9200,1012},{9884,1008,14752,1012},{4416,1012,9204,1016},{9880,1012,14752,1016},{4416,1016,9212,1020},{9876,1016,14752,1024},{4416,1020,9216,1024},{4416,1024,9220,1032},{4416,1032,9224,1040},{4416,1040,9228,1056},{9872,1024,14752,1080},{4416,1056,9232,1112},{9876,1080,14752,1120},{4416,1112,9236,1124},{9872,1120,14752,1128},{4416,1124,9240,1132},{9868,1128,14752,1132},{9864,1132,14752,1136},{4416,1132,9244,1140},{9860,1136,14752,1140},{4416,1140,9248,1144},{9852,1140,14752,1144},{4416,1144,9252,1148},{9844,1144,14752,1148},{9836,1148,14752,1152},{4416,1148,9260,1152},{9828,1152,14752,1156},{4416,1152,9264,1156},{4416,1156,9272,1160},{9820,1156,14752,1160},{9816,1160,14752,1164},{4416,1160,9280,1164},{4416,1164,9288,1168},{9808,1164,14752,1168},{4416,1168,9296,1172},{9804,1168,14752,1176},{4416,1172,9300,1176},{9800,1176,14752,1180},{4416,1176,9304,1180},{9796,1180,14752,1184},{4416,1180,9308,1184},{4416,1184,9312,1192},{9792,1184,14752,1192},{9788,1192,14752,1196},{4416,1192,9316,1200},{9784,1196,14752,1204},{4416,1200,9320,1208},{9780,1204,14752,1212},{4416,1208,9324,1212},{9776,1212,14752,1216},{4416,1212,9328,1220},{9772,1216,14752,1220},{9768,1220,14752,1224},{4416,1220,9332,1224},{4416,1224,9336,1228},{9764,1224,14752,1228},{4416,1228,9340,1232},{9756,1228,14752,1232},{4416,1232,9344,1236},{9744,1232,14752,1236},{9712,1236,14752,1240},{4416,1236,9352,1240},{9684,1240,14752,1244},{4416,1240,9360,1244},{9672,1244,14752,1248},{4416,1244,9368,1248},{9664,1248,14752,1252},{4416,1248,9376,1252},{4416,1252,9384,1256},{9656,1252,14752,1256},{9652,1256,14752,1260},{4416,1256,9388,1260},{9648,1260,14752,1264},{4416,1260,9392,1264},{9644,1264,14752,1268},{4416,1264,9400,1272},{9640,1268,14752,1272},{4416,1272,9404,1276},{9636,1272,14752,1276},{4416,1276,9408,1280},{9632,1276,14752,1284},{4416,1280,9412,1284},{9628,1284,14752,1288},{4416,1284,9416,1292},{9624,1288,14752,1292},{9620,1292,14752,1296},{4416,1292,9420,1296},{4416,1296,9424,1300},{9616,1296,14752,1300},{9612,1300,14752,1304},{4416,1300,9432,1304},{9608,1304,14752,1308},{4416,1304,9440,1308},{4416,1308,9456,1312},{9596,1308,14752,1312},{4416,1312,14752,1632},{4416,1632,14720,1696},{4448,1696,14720,1792},{4448,1792,14688,1920},{4480,1920,14656,2048},{4480,2048,14624,2112},{4512,2112,14624,2176},{4512,2176,14592,2272},{4512,2272,14560,2304},{4544,2304,14560,2368},{4544,2368,14528,2432},{4576,2432,14496,2464},{4576,2464,14464,2496},{4608,2496,14432,2528},{4640,2528,14400,2560},{4640,2560,14368,2592},{4672,2592,14368,2624},{4704,2624,14336,2656},{4736,2656,14304,2688},{4736,2688,14272,2720},{4768,2720,14272,2752},{4800,2752,14240,2784},{4832,2784,14208,2816},{4864,2816,14208,2848},{4896,2848,14176,2880},{4928,2880,14176,2912},{4960,2912,14144,2976},{4992,2976,14112,3040},{5024,3040,14112,3072},{5024,3072,14080,3104},{5056,3104,14080,3168},{5088,3168,14048,3232},{5120,3232,14048,3264},{5120,3264,14016,3328},{5152,3328,14016,3360},{5152,3360,13984,3424},{5184,3424,13984,3456},{5184,3456,13952,3520},{5216,3520,13952,3552},{5216,3552,13920,3616},{5248,3616,13888,3712},{5280,3712,13856,3776},{5280,3776,13824,3808},{5312,3808,13824,3840},{5312,3840,13792,3872},{5344,3872,13792,3904},{5344,3904,13760,3936},{5344,3936,13728,3968},{5376,3968,13728,4000},{5376,4000,13696,4032},{5408,4032,13664,4064},{5440,4064,13632,4096},{5472,4096,13600,4128},{5504,4128,13568,4160},{5536,4160,13536,4192},{5568,4192,13472,4224},{5632,4224,13440,4256},{5664,4256,13408,4288},{5728,4288,13376,4320},{5760,4320,13344,4352},{5792,4352,13312,4384},{5824,4384,13280,4416},{5856,4416,13248,4448},{5888,4448,13216,4480},{5920,4480,13184,4512},{5952,4512,13184,4544},{5984,4544,13152,4576},{6016,4576,13120,4608},{6048,4608,13088,4672},{6080,4672,13056,4704},{6112,4704,13024,4736},{6112,4736,12992,4768},{6144,4768,12992,4800},{6144,4800,12960,4832},{6176,4832,12928,4864},{6208,4864,12896,4896},{6240,4896,12864,4928},{6272,4928,12832,4960},{6304,4960,12800,4992},{6336,4992,12736,5024},{6368,5024,12704,5056},{6464,5056,12640,5088},{6528,5088,12576,5120},{6624,5120,12544,5152},{6688,5152,12480,5184},{6784,5184,12448,5216},{6848,5216,12384,5248},{6944,5248,12352,5280},{7008,5280,12288,5312},{7072,5312,12256,5344},{7168,5344,12192,5376},{7232,5376,12160,5408},{7264,5408,12096,5440},{7328,5440,12064,5472},{7360,5472,12032,5504},{7392,5504,11968,5536},{7424,5536,11936,5568},{7456,5568,11872,5600},{7488,5600,11840,5632},{7520,5632,11808,5664},{7552,5664,11776,5696},{7616,5696,11744,5728},{7648,5728,11712,5760},{7680,5760,11648,5792},{7744,5792,11584,5824},{7808,5824,11488,5856},{7872,5856,11392,5888},{7936,5888,11232,5920},{8064,5920,10976,5952},{8416,5952,10720,5984},{8800,5984,10336,6016},{5908,-5708,5928,-5704},{5900,-5704,5932,-5700},{5896,-5700,5940,-5696},{-3184,14108,-3160,14112},{-3184,14112,-3164,14116},{-3188,14116,-3180,14120},{-3192,14120,-3180,14128},{-3192,14128,-3184,14132}} },
+{ top = -3000, deep = 40, boxes = {{-2512,-6952,-908,-5348},{9700,-6300,11300,-4700},{-8160,-5932,-6560,-4328},{-10620,-5800,-9020,-4200},{2800,-3800,4400,-2200},{7000,-3700,8600,-2100},{-6512,-3332,-4908,-1728},{328,-3328,1932,-1724},{-13200,-3200,-11600,-1600},{5128,-1820,6732,-220},{-3000,-1700,-1400,-100},{12100,-1400,13700,200},{-4700,400,-3100,2000},{-9652,648,-7248,3052},{3900,1400,6300,3800},{-14700,2968,-13100,4572},{8568,2212,10972,4612},{-6792,3240,-5188,4840}} },
+{ top = -6400, deep = 40, boxes = {{8568,-940,10972,-540},{7768,-540,11772,-140},{7368,-140,12172,260},{6968,260,12572,1060},{6568,1060,8972,1460},{10568,1060,12972,1460},{10968,1460,12972,3060},{6568,1460,8572,3060},{6568,3060,8972,3460},{10568,3060,12972,3460},{6968,3460,12572,4260},{7368,4260,12172,4660},{7768,4660,11772,5060},{8568,5060,10972,5460}} },
+}
 local LANDMARKS = { "rib1__bone", "rib2__bone", "rib3__bone", "vert__bone", "hall__army_stone", "hall__slate", "hall__plain", "titan__bone", "titan__plain", "skull__bone", "skull__plain" }
 -- Shared by update_sea_playtest.lua and its undo (pasted in by build.py). UNDO is set by build.py.
--- Replaces only the sea's own scripts; SeaSwim (the diving thread's) and everybody else's scripts stay as they are.
+-- Replaces the sea's own scripts, adds the colours of the seas under the ground to ElysiumTheme, takes the old water out of BelowClient, and
+-- takes the engine's water out wherever it lay at the level of a sea. SeaSwim (the diving thread's) and everybody else's scripts stay as they are.
 local SP = game:GetService("StarterPlayer"):WaitForChild("StarterPlayerScripts")
 local PLACES = { ReplicatedStorage = game:GetService("ReplicatedStorage"), ServerScriptService = game:GetService("ServerScriptService"), StarterPlayerScripts = SP }
 local STORE = game:GetService("ServerStorage")
@@ -7912,9 +8202,71 @@ local function sum(text)
 	return n
 end
 
+-- the whole text of a script with our changes in it; nil and the reason when a line is not there just once
+local function patched(name, text)
+	text = string.gsub(text, "\r\n", "\n")
+	for _, p in PATCHES do
+		if p.name == name then
+			local a, b = string.find(text, p.find, 1, true)
+			if not a or string.find(text, p.find, b + 1, true) then
+				return nil
+			end
+			text = string.sub(text, 1, a - 1) .. p.put .. string.sub(text, b + 1)
+		end
+	end
+	return text
+end
+local PATCHED = {}
+for _, p in PATCHES do
+	PATCHED[p.name] = PLACES[p.place]
+end
+
+-- The engine's water at the level of a sea: out, or back in.
+local function terrain()
+	local T, WATER, AIR, TILE = workspace.Terrain, Enum.Material.Water, Enum.Material.Air, 512
+	local clock = os.clock()
+	for _, sheet in OLD_WATER do
+		for _, b in sheet.boxes do
+			for x = b[1], b[3] - 1, TILE do
+				for z = b[2], b[4] - 1, TILE do
+					local region = Region3.new(Vector3.new(x, sheet.top - sheet.deep, z), Vector3.new(math.min(x + TILE, b[3]), sheet.top, math.min(z + TILE, b[4])))
+					T:ReplaceMaterial(region, 4, if UNDO then AIR else WATER, if UNDO then WATER else AIR)
+					if os.clock() - clock > 0.5 then
+						task.wait()
+						clock = os.clock()
+					end
+				end
+			end
+		end
+	end
+end
+
 if UNDO then
 	local kept = STORE:FindFirstChild(KEEP)
 	assert(kept, "Nothing was changed: there is no " .. KEEP .. " in ServerStorage.")
+	for name, place in PATCHED do
+		local now, old = place:FindFirstChild(name), kept:FindFirstChild(name)
+		if old and plain(now.Source) ~= plain(patched(name, old.Source)) then
+			error("Nothing was changed. Somebody worked on " .. name .. " after this update: take our lines out of it by hand first.")
+		end
+	end
+	for name, place in PATCHED do
+		local old = kept:FindFirstChild(name)
+		if old then
+			place:FindFirstChild(name).Source = old.Source
+			old:Destroy()
+		end
+	end
+	local plates = kept:FindFirstChild("Plates")
+	for _, holder in if plates then plates:GetChildren() else {} do
+		local home = holder:FindFirstChild("Home")
+		for _, part in holder:GetChildren() do
+			if part ~= home then
+				part.Parent = home.Value
+			end
+		end
+	end
+	terrain()
 	for _, m in MODULES do
 		local now, old = PLACES[m.place]:FindFirstChild(m.name), kept:FindFirstChild(m.name)
 		if old then
@@ -7956,6 +8308,20 @@ else
 			end
 		end
 	end
+	local inner = PLACES.ReplicatedStorage:FindFirstChild("Diving") and PLACES.ReplicatedStorage.Diving:FindFirstChild("InnerWater")
+	if not inner or not string.find(inner.Source, "Sea.at", 1, true) then
+		table.insert(strange, "Diving.InnerWater does not know the seas under the ground yet: run the diving thread's installer first, or nobody can swim there")
+	end
+	local lines = {}
+	for name, place in PATCHED do
+		local s = place:FindFirstChild(name)
+		if not (STORE:FindFirstChild(KEEP) and STORE[KEEP]:FindFirstChild(name)) then
+			lines[name] = s and patched(name, s.Source)
+			if not lines[name] then
+				table.insert(strange, name .. " has not the lines this update changes")
+			end
+		end
+	end
 	if #strange > 0 then
 		error("Nothing was changed. Take these into the sea's own version first:\n" .. table.concat(strange, "\n"))
 	end
@@ -7976,7 +8342,35 @@ else
 		s.Parent = PLACES[m.place]
 	end
 	table.insert(log, #todo .. " sea scripts are new, the old ones lie in ServerStorage." .. KEEP)
-	-- 3. copies of Siren's End's great bones, for when the real ones are let go
+	for name, text in lines do
+		local s = PATCHED[name]:FindFirstChild(name)
+		local old = Instance.new(s.ClassName)
+		old.Name, old.Source = name, s.Source
+		if old:IsA("BaseScript") then
+			old.Enabled = false
+		end
+		old.Parent = kept
+		s.Source = text
+		table.insert(log, name .. " changed")
+	end
+	-- 3. one water: the engine's leaves every sea, and the plates of older waters with it
+	terrain()
+	table.insert(log, "the engine's water is out of the Sunless Sea, Siren's End's harbour, the islands below and the core's hall")
+	local plates = kept:FindFirstChild("Plates") or Instance.new("Folder")
+	plates.Name, plates.Parent = "Plates", kept
+	local gone = 0
+	for _, part in workspace:GetDescendants() do
+		if part:IsA("BasePart") and table.find(PLATES, part.Name) then
+			local holder = Instance.new("Folder")
+			local home = Instance.new("ObjectValue")
+			home.Name, home.Value, home.Parent = "Home", part.Parent, holder
+			holder.Name, holder.Parent = part.Name, plates
+			part.Parent = holder
+			gone += 1
+		end
+	end
+	table.insert(log, gone .. " old water plates lie in ServerStorage." .. KEEP .. ".Plates")
+	-- 4. copies of Siren's End's great bones, for when the real ones are let go
 	local marks = PLACES.ReplicatedStorage:FindFirstChild(MARKS) or Instance.new("Folder")
 	marks.Name, marks.Parent = MARKS, PLACES.ReplicatedStorage
 	marks:ClearAllChildren()
