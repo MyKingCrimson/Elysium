@@ -124,6 +124,7 @@ function Hunt.force(self: Hunt, stage: string)
 	end
 	if under and FOLLOW[stage] and stage ~= "shadow" and strides(self) then
 		self:arrive()
+		bulge(self, 3.4) -- the sea lifts over her face, and runs out as a ring when it breaks
 	end
 	self.contact = nil
 	self.wantDepth, self.low = kind.depth, 0

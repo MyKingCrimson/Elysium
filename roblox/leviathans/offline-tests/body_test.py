@@ -12,7 +12,7 @@ C.__mul=function(a,b) if getmetatable(b)==V then return ap(a.m,b)+a.Position end
 local CFrame={Angles=function(x,y,z) local cx,sx,cy,sy,cz,sz=math.cos(x),math.sin(x),math.cos(y),math.sin(y),math.cos(z),math.sin(z); return cf(vec(),mm(mm({1,0,0,0,cx,-sx,0,sx,cx},{cy,0,sy,0,1,0,-sy,0,cy}),{cz,-sz,0,sz,cz,0,0,0,1})) end}
 CFrame.new=function(x,y,z,a,b,c,w) if type(x)=="table" then return cf(x,ID) end; if not a then return cf(vec(x,y,z),ID) end return cf(vec(x,y,z),{1-2*(b*b+c*c),2*(a*b-c*w),2*(a*c+b*w),2*(a*b+c*w),1-2*(a*a+c*c),2*(b*c-a*w),2*(a*c-b*w),2*(b*c+a*w),1-2*(a*a+b*b)}) end
 local Enum=setmetatable({},{__index=function(_,k) return setmetatable({},{__index=function(_,j) return j end}) end}); local any1={new=function(...) return ... end}; local NumberRange,Vector2,ColorSequence,NumberSequence,NumberSequenceKeypoint=any1,any1,any1,any1,any1; local Color3={new=function() return 0 end,fromRGB=function() return 0 end}
-local I={}; I.__index=I; function I:GetChildren() return self.kids end; function I:IsA(k) return self.Class==k end; function I:GetAttribute(k) return self.at[k] end; function I:FindFirstChild(n) for _,k in self.kids do if k.Name==n then return k end end end; function I:WaitForChild(n) return self:FindFirstChild(n) end; function I:Destroy() self.dead=true end
+local I={}; I.__index=I; function I:Emit(n) if EMITS then table.insert(EMITS,n) end end; function I:GetChildren() return self.kids end; function I:IsA(k) return self.Class==k end; function I:GetAttribute(k) return self.at[k] end; function I:FindFirstChild(n) for _,k in self.kids do if k.Name==n then return k end end end; function I:WaitForChild(n) return self:FindFirstChild(n) end; function I:Destroy() self.dead=true end
 local BONE={__index=function(b,k) if k=="TransformedWorldCFrame" then return {Position={X=0,Y=rawget(b,"Wet") and -50 or 50,Z=0}} end return I[k] end}
 local function inst(class,name,kids,at) return setmetatable({Class=class,Name=name,kids=kids or {},at=at or {}},class=="Bone" and BONE or I) end; function I:Clone() local k={} for _,c in self.kids do table.insert(k,c:Clone()) end; local o=inst(self.Class,self.Name,k,self.at); o.CFrame=self.CFrame; return o end
 local TINTS={}; local Instance={new=function(c) local o=inst(c,""); if c=="Highlight" then table.insert(TINTS,o) end return o end}; local beat; local clock=100; local MODS={}; local MOVED={}
@@ -26,11 +26,13 @@ for w in WHO:
         f=H/'clips'/f'Clip{w}{i if i>1 else ""}.lua'
         if f.exists(): t+=f'do local m=inst("M","{f.stem}"); m.run={fn("clips/"+f.name)}; table.insert(clipMods,m) end\n'
 t+='''local P=inst("F","L",{inst("M","LeviathanMotion"),inst("F","Clips",clipMods)}); local cache={}
-for _,n in {"LeviathanLiving","LeviathanRigLotan","LeviathanLivingShaqum","LeviathanRigShaqum"} do table.insert(P.kids,inst("M",n)) end
+for _,n in {"LeviathanLiving","LeviathanRigLotan","LeviathanLivingShaqum","LeviathanRigShaqum","LeviathanLivingKishar","LeviathanRigKishar"} do table.insert(P.kids,inst("M",n)) end
 P:FindFirstChild("LeviathanLiving").run='''+fn('LeviathanLiving.lua')+'''
 P:FindFirstChild("LeviathanRigLotan").run='''+fn('LeviathanRigLotan.lua')+'''
 P:FindFirstChild("LeviathanRigShaqum").run='''+fn('LeviathanRigShaqum.lua')+'''
 P:FindFirstChild("LeviathanLivingShaqum").run='''+fn('LeviathanLivingShaqum.lua').replace('require("./LeviathanLiving")','P:FindFirstChild("LeviathanLiving").run()')+'''
+P:FindFirstChild("LeviathanRigKishar").run='''+fn('LeviathanRigKishar.lua')+'''
+P:FindFirstChild("LeviathanLivingKishar").run='''+fn('LeviathanLivingKishar.lua').replace('require("./LeviathanLiving")','P:FindFirstChild("LeviathanLiving").run()')+'''
 P:FindFirstChild("LeviathanMotion").run='''+fn('LeviathanMotion.lua')+'''
 local function require(m) if m.Name=="Sea" then return {level=function() return 3 end} end; if not cache[m] then cache[m]=m.run(m) end return cache[m] end
 local Body=('''+fn('LeviathanBody.lua')+''')({Parent=P}); local Motion=require(P:FindFirstChild("LeviathanMotion")); local rnd=Random and Random.new(1)
@@ -76,6 +78,15 @@ do local Rig=require(P:FindFirstChild("LeviathanRigShaqum")); local Living=requi
    local near,hits=1e9,0; for _,q in BUILT do if q.Parent and (q.at.Piece=="Middle")==(track>1) and q.CFrame.Position.Y<20000 then local sum,c=0,0; local function walk(node,f) for _,b in node.kids do local x=f*b.CFrame*(b.Transform or CFrame.new(0,0,0)); if num[b.Name] then sum=math.max(sum,(x.Position-at[num[b.Name]].Position).Magnitude); c+=1 end; walk(b,x) end end; walk(q,q.CFrame); if sum<near then near,hits=sum,c end end end; worst=math.max(worst,near); count+=hits end end
  print(string.format("ok    Shaqum alive: %d joints on screen lie where LeviathanLivingShaqum puts them, worst %.3f studs; %d lengths put aside while he waits",count,worst,aside)); assert(count>98 and worst<.05 and aside>=1)
  Body.ended(88); for _=1,60*40 do clock+=1/60; if beat then beat(1/60) end end; assert(beat==nil,"not cleaned up") end
+ do local Rig=require(P:FindFirstChild("LeviathanRigKishar")); local Living=require(P:FindFirstChild("LeviathanLivingKishar")); local store=inst("Folder","Kishar",nil,{Living=true}); for i,k in meshes.kids do if k.Name=="Kishar" then meshes.kids[i]=store end end
+ local S,r0=r24(),r24(); local part=inst("MeshPart","Lev",nil,{Piece="Shell",Detail="Near"}); local made={}; local root=inst("Bone","Root"); root.CFrame=CFrame.new(vec(20,40,-30))*S*r0; table.insert(part.kids,root)
+ for n,name in Rig.names do local h=Rig.rest[n]; local k=Rig.parent[n]; local g=k>0 and Rig.rest[k] or {0,0,0}; local b=inst("Bone",name); b.CFrame=cf(r0:Inverse()*vec(h[1]-g[1],h[2]-g[2],h[3]-g[3]),ID); made[n]=b; table.insert((k>0 and made[k] or root).kids,b) end; for _,d in {"Near","Mid","Far"} do local c=part:Clone(); c.at={Piece="Shell",Detail=d}; table.insert(store.kids,c) end; table.clear(BUILT); EMITS={}
+ table.insert(world.kids,inst("Folder","Kishar66",nil,{At=vec(0,.7,0),Prey=vec(0,0,-1900)})); clock=100; Body.stage(66,"measure","Kishar"); local a=Living.new(Rig,66); a:stage("measure",100); local look=vector.create(0,0,-1900); local s
+ for f=1,60*19 do clock+=1/60; if f==60*13 then Body.windup(66,"claw",0,-1900,3.8); a:windup("claw",0,-1900,3.8,clock) end; beat(1/60); s=a:step(clock,0,0,0,0,look) end
+ local out,at,num={},{},{}; a:pose(out); for n,name in Rig.names do num[name]=n; local o=(n-1)*7; local h=Rig.rest[n]; local k=Rig.parent[n]; local g=k>0 and Rig.rest[k] or {0,0,0}; at[n]=(k>0 and at[k] or CFrame.new(s.x,3-s.lower,s.z)*CFrame.Angles(0,s.yaw,0))*CFrame.new(h[1]-g[1],h[2]-g[2],h[3]-g[3])*CFrame.new(out[o+5],out[o+6],out[o+7],out[o+1],out[o+2],out[o+3],out[o+4]) end
+ local near,hits=1e9,0; for _,q in BUILT do if q.Parent and q.CFrame.Position.Y<20000 then local sum,c=0,0; local function walk(node,f) for _,b in node.kids do local x=f*b.CFrame*(b.Transform or CFrame.new(0,0,0)); if num[b.Name] then sum=math.max(sum,(x.Position-at[num[b.Name]].Position).Magnitude); c+=1 end; walk(b,x) end end; walk(q,q.CFrame); if sum<near then near,hits=sum,c end end end
+ print(string.format("ok    Kishar alive: %d joints on screen lie where LeviathanLivingKishar puts them, worst %.3f studs; one blow, %d bursts of %s drops",hits,near,#EMITS,table.concat(EMITS," and "))); assert(hits==#Rig.names and near<.05 and #EMITS==2)
+ Body.ended(66); for _=1,60*40 do clock+=1/60; if beat then beat(1/60) end end; assert(beat==nil,"not cleaned up") end
 print("ALL OK")
 '''
 t=t.replace('function I:Clone()','BUILT={}; SEEN=nil; function I:Clone()').replace('o.CFrame=self.CFrame; return o end','o.CFrame=self.CFrame; if self.Class=="MeshPart" then table.insert(BUILT,o) end return o end')

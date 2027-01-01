@@ -4,6 +4,7 @@
 -- Public: stage(id, stage, kindId), windup(id, what, x, z, seconds), ended(id); LeviathanClient calls them with the server's events.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Lighting = game:GetService("Lighting")
 
@@ -21,6 +22,9 @@ local CFG = {
 local WATER = { -- what a living body throws up and carries out of the sea
 	Spray = { size = Vector3.new(230, 4, 230), rate = 90, life = NumberRange.new(1.1, 2), speed = NumberRange.new(70, 150), spread = Vector2.new(24, 24), drop = -75, wide = 26, squash = 0 },
 	Sheet = { size = Vector3.new(190, 1, 190), rate = 70, life = NumberRange.new(1.2, 2.2), speed = NumberRange.new(2, 8), spread = Vector2.new(10, 10), drop = -95, wide = 17, squash = 2.2 },
+	-- what a blow tears out of the sea, once: a wall of water that stands over the masts and falls back late, and low foam that runs out in a ring
+	Burst = { size = Vector3.new(300, 4, 300), count = 70, life = NumberRange.new(2.6, 4.2), speed = NumberRange.new(130, 330), spread = Vector2.new(16, 16), drop = -150, wide = 105, squash = 0.9 },
+	Foam = { size = Vector3.new(140, 2, 140), count = 64, life = NumberRange.new(2.2, 3.4), speed = NumberRange.new(150, 210), spread = Vector2.new(0, 180), drop = -4, wide = 90, squash = -0.9, flat = true },
 	Seen = 4000, -- studs from the eye; farther off only the sea itself moves
 }
 -- The haze of the game swallows a big body long before it is far away: at hunting distance two thirds of what the eye gets is haze, and a darker skin would win back a twentieth of that. So every piece of her is darkened once more on top of the haze, the farther off the more, with a thin wet rim that shows at night. Face and neck less, so feelers and markings stay; what stands in the sea least, so her foot sinks into mist.
@@ -39,7 +43,7 @@ local ASIDE = CFrame.new(0, 30000, 0) -- where a piece waits that nobody can see
 
 type Bend = { bone: Bone, n: number, turn: CFrame }
 type Piece = { part: MeshPart, seat: CFrame, bends: { Bend }, track: number, detail: string, glow: boolean, tint: Highlight, share: number, want: number, most: number, new: boolean }
-type Body = { id: number, kind: string, clip: any, director: any, pieces: { Piece }, poses: { { number } }, from: { { number } }, shown: string, due: number, folder: Folder, was: Vector3?, speed: number, living: boolean, over: boolean?, throat: { part: BasePart, n: number, at: CFrame }?, water: { [string]: { part: BasePart, emitter: ParticleEmitter } }?, mist: { part: BasePart, emitter: ParticleEmitter }?, looked: number, tinted: number }
+type Body = { id: number, kind: string, clip: any, director: any, pieces: { Piece }, poses: { { number } }, from: { { number } }, shown: string, due: number, folder: Folder, was: Vector3?, speed: number, living: boolean, over: boolean?, throat: { part: BasePart, n: number, at: CFrame }?, water: { [string]: { part: BasePart, emitter: ParticleEmitter } }?, mist: { part: BasePart, emitter: ParticleEmitter }?, looked: number, tinted: number, struck: number? }
 
 local Body = {}
 local live: { [number]: Body } = {}
@@ -189,7 +193,7 @@ local function build(id: number, kind: string): Body?
 	end
 	if living and body.director.water then
 		local water = {}
-		for name, w in { Spray = WATER.Spray, Sheet = WATER.Sheet } do
+		for name, w in { Spray = WATER.Spray, Sheet = WATER.Sheet, Burst = WATER.Burst, Foam = WATER.Foam } :: { [string]: any } do
 			local part = Instance.new("Part")
 			part.Name, part.Size, part.Transparency = name, w.size, 1
 			part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = true, false, false, false, false
@@ -200,6 +204,9 @@ local function build(id: number, kind: string): Body?
 			e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.55), NumberSequenceKeypoint.new(0.4, 0.7), NumberSequenceKeypoint.new(1, 1) })
 			e.Squash, e.Rate, e.Enabled = NumberSequence.new(w.squash), 0, false
 			e.Texture = SMOKE
+			if w.flat then -- thrown sideways, all the way round, and braked by the sea
+				e.EmissionDirection, e.Drag = Enum.NormalId.Front, 0.7
+			end
 			e.Parent = part
 			part.Parent = folder
 			water[name] = { part = part, emitter = e }
@@ -224,8 +231,20 @@ local function pour(body: Body, t: number, far: number)
 	if not water then
 		return
 	end
-	local at, hard, neck, wet = body.director:water()
-	for name, w in water do
+	local at, hard, neck, wet, blow = body.director:water()
+	if blow and blow ~= body.struck then -- the moment of the last blow: a new one bursts once
+		local fresh = body.struck ~= nil and t - blow < 0.5
+		body.struck = blow
+		if fresh and far < WATER.Seen then
+			local share = 0.4 + 0.2 * ((Players.LocalPlayer and Players.LocalPlayer:GetAttribute("Quality") or 3) :: number) -- what QualityService mirrors there, 0 to 3; the lowest still shows where it fell
+			for _, name in { "Burst", "Foam" } do
+				water[name].part.CFrame = CFrame.new(at.x, Sea.level(at.x, at.z, t), at.z)
+				water[name].emitter:Emit(math.ceil((WATER :: any)[name].count * share))
+			end
+		end
+	end
+	for _, name in { "Spray", "Sheet" } do
+		local w = water[name]
 		local k = far < WATER.Seen and (name == "Spray" and hard or wet) or 0
 		w.emitter.Enabled = k > 0.02
 		if k > 0.02 then

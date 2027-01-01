@@ -31,7 +31,7 @@ local CFG = {
 	Stare = { 0.6, 2 }, -- seconds an arm rests between two moves
 	Low = 3.5, -- seconds a blow leaves her down at the water (LeviathanConfig.Low)
 }
--- the angles of an arm: shoulder up and out, elbow up and out, wrist up, finger open. All nothing = the approved picture.
+-- the angles of an arm: shoulder up and out, elbow up and out, wrist up, finger open, and the turn of the whole hand about its length. All nothing = the approved picture.
 type Pose = { number }
 local BIG: { [string]: Pose } = {
 	show = { 0, 0, 0, 0, 0, 2 },
@@ -39,10 +39,10 @@ local BIG: { [string]: Pose } = {
 	low = { 10, 43, -30, -10, -46, -18 }, -- hangs in the water beside her, never where the ship lies
 	wide = { 9, 50, -40, -18, 52, 4 }, -- thrown out to the side
 	high = { -6, 30, 22, -38, 28, 0 },
-	warn = { 5, 46, 20, 19, 56, 22 }, -- the one warning of the claw: wide open over the masts and beside her face, all of it in sight from the deck, dead still
-	hit = { -5, 10, -23, -33, -9, -36 },
-	drag = { -16, 2, -28, -20, -6, -36 },
-	back = { 12, 34, 30, -30, 34, 6 }, -- out of the way
+	warn = { -23, 51, 35, 8, 63, 22, 41 }, -- the one warning of the claw: wide open over the masts and beside her face, all of it in sight from the deck, dead still
+	hit = { 4, -8, 8, 2, -15, -10, -33 },
+	drag = { -12, -8, -18, -6, -12, -36, -12 },
+	fold = { -34, 10, -40, -50, -42, -34 }, -- shut and held low under her face
 	rest = { -22, 8, -34, -14, -12, -18 }, -- tired: it lies on the sea
 	dead = { -34, 14, -44, -46, -44, -34 },
 }
@@ -59,6 +59,11 @@ local SMALL: { [string]: Pose } = {
 	rest = { -14, 14, -10, -10, -8, -10 },
 	dead = { -30, 20, 30, -60, 40, -14 },
 }
+for _, set in { BIG, SMALL } do
+	for _, p in set do
+		p[7] = p[7] or 0
+	end
+end
 -- what each arm may do next: name, how often, how long it may rest there (0 to 1), seconds the move takes
 local MOODS = {
 	{ { "show", 3, 1, 2.8 }, { "guard", 2, 0.8, 3.1 }, { "low", 2.2, 1, 3.4 }, { "wide", 1.4, 0.5, 2.6 }, { "high", 1.8, 0.6, 2.9 } },
@@ -68,7 +73,7 @@ local LEGS = { "LegR1", "LegR2", "LegR3", "LegR4", "LegL1", "LegL2", "LegL3", "L
 -- feet as in the approved picture, ahead and left
 local FEET = { { 29.5, -39.57 }, { 9, -44.39 }, { -11, -43.43 }, { -35.5, -34.74 }, { 26.75, 39.57 }, { 11.25, 44.39 }, { -13, 43.43 }, { -33, 34.74 } }
 local STAMP = { leg = 5, at = { 47, 17 } } -- which foot she stamps with, and where it comes down: ahead, left
-local CLAW = { 58.5, 3.8 } -- where the pincer shuts on the told moment, measured on the moving body: ahead, left (LeviathanData has the same in studs)
+local CLAW = { 65.33, 6.33 } -- where the pincer shuts on the told moment, measured on the moving body: ahead, left (LeviathanData has the same in studs)
 
 local UP = create(0, 1, 0)
 local function ahead(a: number): V
@@ -109,8 +114,8 @@ function Crab.new(rig: any, seed: number, bare: boolean?): any
 		plan = create(0, 0, 0), vel = create(0, 0, 0), yaw = 0, spin = 0, walking = false, turning = false, nextGo = 0, -- where she wants her shell to be carried
 		p = create(0, 0, 0), v = create(0, 0, 0), heading = 0, headingRate = 0, -- the shell itself: x, y, z
 		pitch = 0, pitchRate = 0, roll = 0, rollRate = 0, high = 0, highRate = 0, lean = 0, tilt = 0, jolt = 0, still = 0, breath = 0, chew = 0,
-		foot = {} :: any, arm = {} :: any, blow = nil :: any, low = -100, wet = 0, splash = create(0, 0, 0), splashAt = -100,
-		tail = {} :: any, flick = -100, nextFlick = 0, eyes = {} :: any, blink = { -100, -100 }, nextBlink = 0, doors = 0, push = create(0, 0, 0), was = create(0, 0, 0), body = { r = X, u = Y, b = Z } :: M,
+		foot = {} :: any, arm = {} :: any, blow = nil :: any, low = -100, wet = 0, splash = create(0, 0, 0), splashAt = -100, struck = -100,
+		tail = {} :: any, flick = -100, nextFlick = 0, eyes = {} :: any, blink = { -100, -100 }, nextBlink = 0, shift = 0, doors = 0, push = create(0, 0, 0), was = create(0, 0, 0), body = { r = X, u = Y, b = Z } :: M,
 		index = {} :: { [string]: number }, chain = {} :: any,
 	}, Crab)
 	for i, name in rig.names do
@@ -144,9 +149,9 @@ function Crab.new(rig: any, seed: number, bare: boolean?): any
 		for k = 1, 3 do
 			axis[k] = unit(cross(q[k + 1] - q[k], UP))
 		end
-		axis[4] = unit(cross(up, cl))
+		axis[4], axis[5] = unit(cross(up, cl)), unit(cl)
 		self.arm[s] = { name = name, set = set[2], q = q, axis = axis, side = s == 1 and 1 or -1, n = { self.index[name .. "A"], self.index[name .. "B"], self.index[name .. "C"], self.index[name .. "D"] },
-			a = table.create(6, 0), v = table.create(6, 0), from = table.clone(set[2].show), goal = table.clone(set[2].show), pose = "show", t0 = -100, long = 1, next = 0, n_ = 0, rest = 1, meal = 0 }
+			a = table.create(7, 0), v = table.create(7, 0), from = table.clone(set[2].show), goal = table.clone(set[2].show), pose = "show", t0 = -100, long = 1, next = 0, n_ = 0, rest = 1, meal = 0 }
 		self.arm[s].a[6] = -20
 	end
 	-- the same arithmetic as in LeviathanHunt
@@ -224,7 +229,7 @@ local function go(self: any, s: number, name: string, long: number, sharp: numbe
 	if arm.pose == name then
 		return
 	end
-	for k = 1, 6 do
+	for k = 1, 7 do
 		arm.from[k] = arm.from[k] + (arm.goal[k] - arm.from[k]) * (arm.k or 1)
 	end
 	arm.pose, arm.goal, arm.t0, arm.long, arm.sharp, arm.k = name, table.clone(arm.set[name]), self.clock, long, sharp, 0
@@ -286,14 +291,16 @@ local function act(self: any): (number, number, number, number, number)
 		return -8 * soft(-0.6, 0, -after + CFG.Low - 0.6) * (after < CFG.Low and after >= 0 and 1 or 0), 0, 0, 0, 2.6
 	end
 	local e = t - b.at
-	if b.id == "claw" then
-		local r = soft(-2.5, -1.25, e)
-		local h = e > -0.42 and clamp((e + 0.42) / 0.42, 0, 1) ^ 1.7 or 0
-		return 3.2 * r - 9.7 * h, -3 * r + 7 * h, 9 * r - 18 * h, 0, e > -0.42 and 13 or 4
-	elseif b.id == "stamp" then
-		local r = soft(-2.7, -1.3, e)
-		local h = e > -0.38 and clamp((e + 0.38) / 0.38, 0, 1) ^ 1.7 or 0
-		return 2 * r - 5 * h, -2.5 * r + 3 * h, 6 * r - 9 * h, 7 * r - 10 * h, e > -0.38 and 13 or 4
+	local late = clamp((e - 0.05) / 1.3, 0, 1) -- she settles late, and rocks once more
+	late = (1 - late) * (1 + 0.25 * sin(e * 7) * (e > 0 and 1 or 0))
+	if b.id == "claw" then -- down and away from the great arm like a bow that is drawn; then all of her goes after the claw
+		local r = soft(-2.9, -1.3, e)
+		local h = e > -0.45 and clamp((e + 0.45) / 0.5, 0, 1) ^ 1.7 or 0
+		return -7.5 * r - 6.5 * h * late - 1.5 * h, -6.5 * r + 14 * h, 8 * r - 23 * h * (0.45 + 0.55 * late), 13 * r - 25 * h * (0.25 + 0.75 * late), e > -0.45 and 12 or 3.4
+	elseif b.id == "stamp" then -- off the leg that strikes, and down on it with the whole shell
+		local r = soft(-3, -1.35, e)
+		local h = e > -0.4 and clamp((e + 0.4) / 0.45, 0, 1) ^ 1.7 or 0
+		return -4 * r - 9 * h * late, -5 * r + 9 * h, 9 * r - 17 * h * (0.4 + 0.6 * late), 14 * r - 24 * h * (0.2 + 0.8 * late), e > -0.4 and 12 or 3.4
 	end
 	-- the whole shore: first as high as her legs are long, then she lets go of it
 	local r = soft(-3.3, -1.35, e)
@@ -391,6 +398,11 @@ local function tread(self: any, h: number)
 			flying += 1
 		end
 	end
+	if self.mode == "stand" and not b and not self.dead and speed < 0.4 and flying == 0 and t > self.shift then -- standing still is never quite still: now and then one foot feels for a better place
+		local f = self.foot[1 + math.floor(hash(self.seed + t) * 8) % 8]
+		self.shift = t + 1.2 + 2.6 * hash(self.seed + t * 3)
+		f.air, f.t0, f.t1, f.from = true, t, t + CFG.Swing[1] * 1.15, f.at
+	end
 	local sway, tip, held = 0, 0, 0
 	for i, f in self.foot do
 		local stamp = b and b.id == "stamp" and i == STAMP.leg
@@ -401,14 +413,14 @@ local function tread(self: any, h: number)
 			local place = b and b.place + UP * (CFG.Floor * U) or f.to
 			local over = soft(-2.9, -1.35, e)
 			local down = clamp((e + 0.38) / 0.38, 0, 1) ^ 2.1
-			local high = 23 * soft(-2.9, -1.3, e) * (1 - down)
+			local high = 33 * soft(-2.9, -1.5, e) * (1 - down)
 			local aside = b and (ahead(self.yaw) * -7 + left(self.yaw) * 4) * (U * (1 - soft(-0.45, -0.05, e))) or create(0, 0, 0)
 			if not stamp or e >= 0 then
 				f.at, f.air, f.stamp, f.up, f.ok = place, false, false, 0, t + 1.6
 				self.jolt, self.splash, self.splashAt = 1, place, t
 			else
 				f.at = f.from + (place + aside - f.from) * over + UP * (high * U)
-				f.up = min(1, high / 8) * 0.6
+				f.up = min(1, high / 8) * 0.75
 			end
 		elseif f.air then
 			local q = clamp((t - f.t0) / (f.t1 - f.t0), 0, 1)
@@ -461,7 +473,7 @@ local function carryShell(self: any, h: number)
 	y /= sum
 	local lag = b and soft(-1.6, -0.7, t - b.at) or 0
 	local high, fore, pitch, roll, w = act(self)
-	local breathe = self.dead and 0 or (0.45 + (self.tired and 0.7 or 0)) * sin(self.breath) * (1 - self.still)
+	local breathe = self.dead and 0 or (1.15 + (self.tired and 0.7 or 0)) * sin(self.breath) * (1 - self.still)
 	local want = self.plan + mid * (0.5 * (1 - lag)) + ahead(self.yaw) * (fore * U)
 	local heavy = 3.1 + (b and w - 2 or 0)
 	local a = (create(want.x, 0, want.z) - create(self.p.x, 0, self.p.z)) * (heavy * heavy) + (self.mode == "stand" and self.vel or create(0, 0, 0)) * (1.3 * heavy)
@@ -482,8 +494,9 @@ local function carryShell(self: any, h: number)
 	self.was = self.v
 	local slope = self.mode == "rise" and 46 * soft(6, 34, self.deep) or self.mode == "sink" and 13 * soft(0, 20, self.deep) or 0
 	local calm = 1 - self.still
-	local nod = (0.9 * wander(self.seed + 7, t * 0.19) + 0.25 * sin(self.breath + 1)) * calm
-	local rock = 0.8 * wander(self.seed + 8, t * 0.17) * calm
+	local nod = (1.7 * wander(self.seed + 7, t * 0.19) + 0.7 * sin(self.breath + 1)) * calm
+	local heave = self.mode == "rise" and soft(40, 26, self.deep) * soft(0, 5, self.deep) * 6.5 * sin((t - self.since) * 2.9) or 0 -- legs push in turn
+	local rock = 2.4 * wander(self.seed + 8, t * 0.17) * calm + heave
 	local stiff = b and w * 1.25 or 2.9
 	self.pitch, self.pitchRate = pull(self.pitch, self.pitchRate, pitch + slope + nod - 0.75 * self.tilt - dot(self.push, ahead(self.yaw)) * 0.004, stiff, 0.55, h, 0)
 	self.roll, self.rollRate = pull(self.roll, self.rollRate, roll + rock - 1.05 * self.lean + dot(self.push, left(self.yaw)) * 0.004, stiff, 0.55, h, 0)
@@ -507,8 +520,8 @@ local function arms(self: any, h: number)
 			go(self, s, "dead", 4)
 			w = 1.6
 		elseif self.mode == "rise" then
-			local out = self.p.y > 3 * U -- her face comes up first, then the claws follow it out of the water
-			go(self, s, out and (s == 1 and "high" or "up") or (s == 1 and "rest" or "tuck"), out and 2.2 or 0.1)
+			local out = t - self.since > (s == 1 and 5.9 or 7.3) -- her face comes up alone; then one claw breaks out beside it, then the other
+			go(self, s, out and (s == 1 and "wide" or "up") or (s == 1 and "rest" or "tuck"), out and 1.5 or 0.1)
 			arm.next = t + 0.6 + s
 		elseif self.tired or self.mode == "sink" then
 			go(self, s, self.mode == "sink" and s == 1 and "guard" or "rest", 3)
@@ -517,7 +530,7 @@ local function arms(self: any, h: number)
 			arm.meal = 0
 			if b.id == "claw" then
 				if s == 1 then
-					if e < -0.42 then
+					if e < -0.53 then
 						go(self, 1, "warn", 1.15 + max(0, -2.5 - e))
 						w = 7
 					elseif e < 1.1 then
@@ -530,7 +543,7 @@ local function arms(self: any, h: number)
 					go(self, 2, e < -0.42 and "hold" or "tuck", 1)
 				end
 			elseif b.id == "stamp" then
-				go(self, s, s == 2 and "hold" or e < 0.25 and "back" or "drag", e < 0.25 and 1.5 or 0.9) -- and then leans on the claw
+				go(self, s, s == 2 and "hold" or "fold", 1.3) -- the arm out of the way: a claw and a stamp are never mistaken
 			else
 				local up = e < -0.5
 				go(self, s, up and "wide" or s == 1 and "low" or "pick", up and 1.8 or 0.7)
@@ -544,7 +557,7 @@ local function arms(self: any, h: number)
 		-- the shoulder begins, the finger comes last; what the shell does throws the whole arm
 		local up, out = dot(self.push, self.body.u), dot(self.push, self.body.r) * arm.side
 		local calm = (1 - self.still) * (self.dead and 0 or 1)
-		for q = 1, 6 do
+		for q = 1, 7 do
 			local late = arm.sharp and 0 or 0.055 * (q - 1)
 			local kq = clamp((k - late) / (1 - late), 0, 1)
 			kq = arm.sharp and kq ^ arm.sharp or kq * kq * (3 - 2 * kq)
@@ -552,13 +565,13 @@ local function arms(self: any, h: number)
 				kq = soft(0.72, 1, k) -- the claw shuts at the very end
 			end
 			local to = arm.from[q] + (arm.goal[q] - arm.from[q]) * kq
-			to += calm * ((q == 6 and 3.5 or 2.2) * wander(self.seed + 20 * s + q * 3, t * 0.33) + 0.9 * sin(self.breath + 0.5 * q))
+			to += calm * ((q >= 6 and 3.5 or 2.2) * wander(self.seed + 20 * s + q * 3, t * 0.33) + 0.9 * sin(self.breath + 0.5 * q))
 			if q == 6 and s == 2 and arm.pose == "feed" and k >= 1 then
 				to += 9 * max(0, sin(t * 7)) -- picks it apart
 			elseif q == 6 and s == 1 and arm.pose == "drag" then
 				to -= 5 * max(0, sin(t * 3))
 			end
-			arm.a[q], arm.v[q] = pull(arm.a[q], arm.v[q], to, w * (1.08 - 0.03 * q), z, h, clamp(q % 2 == 1 and -up or -out, -900, 900) * (q == 6 and 0 or arm.sharp and 0 or 0.035))
+			arm.a[q], arm.v[q] = pull(arm.a[q], arm.v[q], to, w * (1.08 - 0.03 * q), z, h, clamp(q % 2 == 1 and -up or -out, -900, 900) * (q >= 6 and 0 or arm.sharp and 0 or 0.035))
 			arm.a[q] = clamp(arm.a[q], q == 6 and -37 or -66, q == 6 and 24 or 66)
 		end
 	end
@@ -623,7 +636,7 @@ local function tick(self: any, h: number)
 	elseif b and t >= b.at and self.low < b.at then
 		self.low = t
 		self.jolt = max(self.jolt, 0.8)
-		self.splash, self.splashAt = b.place, t
+		self.splash, self.splashAt, self.struck = b.place, t, t
 	end
 	if self.mode == "rise" and t - self.since > CFG.Climb then
 		self.deep = 0
@@ -676,7 +689,8 @@ function Crab.water(self: any): (V, number, V, number)
 	local u = self.clock - self.splashAt
 	local up = self.mode == "rise" and soft(-2, 14, self.p.y / U - 6) or 0
 	self.wet = max(up, self.wet * 0.9985)
-	return self.splash, u < 2 and 1 - soft(0.25, 1.1, u) or 0, self.p + ahead(self.heading) * (20 * U) + UP * (-6 * U), self.p.y > 0 and max(up, self.wet > 0.05 and self.wet or 0) or 0
+	-- what was thrown up comes down late
+	return self.splash, u < 3.4 and max(1 - soft(0.3, 1.2, u), 0.45 * (1 - soft(1.5, 3.3, u))) or 0, self.p + ahead(self.heading) * (20 * U) + UP * (-6 * U), self.p.y > 0 and max(up, self.wet > 0.05 and self.wet or 0) or 0, self.struck
 end
 
 ---------------------------------------------------------------------- joints for the screen
@@ -737,7 +751,7 @@ function Crab.pose(self: any, out: { number })
 		local a, s = arm.a, arm.side
 		turns(out, arm.n[1], arm.axis[1], a[1], UP, a[2] * s)
 		turns(out, arm.n[2], arm.axis[2], a[3], UP, a[4] * s)
-		turns(out, arm.n[3], arm.axis[3], a[5])
+		turns(out, arm.n[3], arm.axis[3], a[5], arm.axis[5], a[7] * s)
 		turns(out, arm.n[4], arm.axis[4], -a[6])
 	end
 	local pump, LEFT, BACK = sin(self.breath * 1.3), create(-1, 0, 0), create(0, 0, -1)

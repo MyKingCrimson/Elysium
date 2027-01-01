@@ -5,13 +5,13 @@ from live_kishar import run,joint; V=lambda *a:np.array(a,float); ST0='if f==0 t
 LAND=((118,-74,6.),(12,2,27),25); DECK=((79,-9,3.4),(6,0,29),14)
 WALK='local q=math.clamp((t-12)*.095,0,.5) return 1700*math.sin(q),-1700+1700*math.cos(q),0'
 SC=dict(
- rise=dict(t=[3.5,4.0,4.8,6.0,7.4,10.],ev=ST0,cam=LAND),
+ rise=dict(t=[3.6,4.8,6.0,7.0,8.2,10.4],ev=ST0,cam=LAND),
  walk=dict(t=[13.4,14.2,15.0,15.8,16.6,17.4],ev=ST0,place=WALK,cam=((122,-26,8.),(0,-4,26),25)),
  stand=dict(t=[11,12.6,14.3,16,17.8,19.6],ev=ST0,cam=LAND),
- claw=dict(t=[14.8,16.9,17.5,17.7,17.85,18.9],ev=ST0+W('claw',14,3.8),cam=LAND),
+ claw=dict(t=[14.8,16.9,17.7,17.9,18.4,19.1],ev=ST0+W('claw',14,3.8),cam=LAND),
  warning=dict(t=[16.9],ev=ST0+W('claw',14,3.8),cam=DECK),
- stamp=dict(t=[15.2,16.6,17.15,17.3,17.45,18.6],ev=ST0+W('stamp',14,3.4),cam=LAND),
- tilt=dict(t=[14.8,16.6,17.6,17.95,18.3,19.4],ev=ST0+W('tilt',14,4.2),cam=LAND))
+ stamp=dict(t=[15.2,16.8,17.3,17.5,18.0,18.8],ev=ST0+W('stamp',14,3.4),cam=LAND),
+ tilt=dict(t=[14.8,16.6,17.95,18.3,18.8,19.5],ev=ST0+W('tilt',14,4.2),cam=LAND))
 from live_kishar import H as HH; pose_H=lambda n:HH[n]
 TILT=0.; s=SC[SC_]; R=run(s['t'],s['ev'],look='return vector.create(0,0,-1700)',place=s.get('place','return 0,0,0')); import pose,json,bpy
 sys.argv=['x','kishar','pre']; os.chdir('/tmp/g'); import film,dread; from dread import heaven,sun; from common import ship_on
@@ -35,10 +35,10 @@ for i,(t,mode,D) in enumerate(R):
             l=[joint(D,f'Arm{L}{q}') for q in 'ABC']; z=Z[f'Claw{L}']; P=pose.bend(z,D)[0]/30; low=P[np.abs(P[:,2])<1.5]
             if len(low)>20: HOLE.append((*low[:,:2].mean(0),4.,3.4,6))
     lift=[(0.,0.,0.,3.2*max(0,1-abs(t-3.4)/1.2))] if SC_=='rise' else []
-    sea.set(t,lift+[(x,y,2.,.5) for x,y,*_ in S]+[(x,y,3.4,.8) for x,y,*_ in HOLE]); c=dict(C0); c['surf']=(HOLE+S)[:8]; c['t']=t; c['rs']=1000+i
-    hit={'claw':17.8,'stamp':17.4,'tilt':18.2}.get(SC_,99); at=(55.,1.) if SC_!='tilt' else (34.,13.)
-    if 0<=t-hit<1.2: dd=film.Drops([(0,.5,9000,lambda q,x=at[0],y=at[1]:(x,y),7.,17.,5.,.11)]); sp.set(*dd.at(.25+min(.6,t-hit)))
-    elif SC_=='rise' and 3.9<t<8 and HOLE+S: dd=film.Drops([(0,.5,1500,lambda q,x=x,y=y:(x,y),3.,7.,4.,.08) for x,y,*_ in (HOLE+S)[:6]]); sp.set(*dd.at(.6))
+    hit={'claw':17.8,'stamp':17.4,'tilt':18.2}.get(SC_,99); at=(56.,0.) if SC_!='tilt' else (34.,13.); u=t-hit; wave=[(at[0]+(5+11*u)*math.cos(a),at[1]+(5+11*u)*math.sin(a),2.4,.095*(5+11*u)*math.exp(-u*.6)) for a in np.arange(0,2*np.pi,.26)] if 0<=u<3 else []
+    sea.set(t,wave+lift+[(x,y,2.,.5) for x,y,*_ in S]+[(x,y,3.4,.8) for x,y,*_ in HOLE]); c=dict(C0); c['surf']=(HOLE+S)[:8]; c['t']=t; c['rs']=1000+i
+    if 0<=t-hit<2: dd=film.Drops([(0,.22,26000,lambda q,x=at[0],y=at[1]:(x,y),4.,19.,6.,.15),(.05,.3,9000,lambda q,x=at[0],y=at[1]:(x,y),7.,7.,15.,.12)]); sp.set(*dd.at(.3+t-hit))      # the wall of water, late to fall, and the low foam running out
+    elif SC_=='rise' and 3.4<t<8 and HOLE+S: dd=film.Drops([(0,.5,5000,lambda q,x=x,y=y:(x,y),3.4,9.,3.,.12) for x,y,*_ in (HOLE+S)[:6]]); sp.set(*dd.at(.6))
     elif sp.o: bpy.data.meshes.remove(sp.o.data); sp.o=None
     ride(10.)
     for cm in [q for q in bpy.data.objects if q.type=='CAMERA']: bpy.data.objects.remove(cm)
