@@ -696,7 +696,7 @@ local CFG = {
 	Paw = { High = 4.6, Ahead = 3.4, Feel = 0.6, Seconds = { 1.7, 2.6 }, After = { 6, 15 }, Keep = { 3, 7 }, Speed = 0.6 }, -- now and then a paw feels ahead: up, held, set down, and then only he leans on it; seconds until he takes it back
 	Step = { Off = 1.1, High = 1.7, Seconds = 0.42 }, -- a paw that stands this far from where his body wants it takes a small step
 	Ground = { Low = 1.35, High = 3.5, Most = 7, Swing = 7, Turn = 0.45 }, -- studs the ball of a paw is up at most while it bears him, and above that until it hangs free; studs and radians it stays behind the walk at most; how fast a lifted paw finds back into the walk
-	Going = { Share = 0.85, Pull = 2.7, Damp = 0.62, Most = 2.6, Pitch = 0.045, Neck = 0.05, Lean = 3.4, Side = 0.85 }, -- the share of a change of speed his body does not follow at once, how it comes after, studs at most; radians for a stud of it in back and neck; how briskly his weight goes over from paw to paw as he walks
+	Going = { Share = 0.85, Pull = 2.7, Damp = 0.62, Most = 2.6, Pitch = 0.035, Wing = 0.07, Neck = 0.05, Lean = 3.4, Side = 0.85 }, -- the share of a change of speed his body does not follow at once, how it comes after, studs at most; radians for a stud of it in back, wings and neck; how briskly his weight goes over from paw to paw as he walks
 	Lands = { Wing = 0.34, Tail = 0.1, Neck = 0.16, Most = 1 }, -- what wings, tails and neck feel of a front paw that lands, radians a second; hind ones half of it
 	Chin = { Low = 10, Soft = 4, Reach = 27, Most = 0.4 }, -- studs the joint of his head stays above the ground
 	Press = 0.16, Splay = 0.1, Put = CFrame.new(-11.9, 8.1, -8.6), Floor = { 0, 0, -0.1, -0.5 }, -- studs a paw sinks in and radians its toes spread under his weight; what it takes to set each paw of the stand down on the ground
@@ -1198,7 +1198,7 @@ function DrakeLiving.draw(life: any, pose: { [string]: CFrame }, w: number)
 	add(pose, "Tail0", CFrame.Angles(life.tailUp * w - pitch * 0.45 + B.y * calm * CFG.Tail.Clear, (life.tail - life.hips * 0.6) * w, roll * 0.7))
 	local W = CFG.Wings
 	local fold, open = math.max(0, life.folded) * w, math.max(0, -life.folded) * w
-	local breathes = CFG.Breath.Wings * breath * w
+	local breathes = CFG.Breath.Wings * breath * w + math.max(0, life.surge) * CFG.Going.Wing * w -- he lifts them as he pushes off: his back tips them towards the ground
 	for k, arm in { "WL", "WR" } do
 		local way = if k == 1 then 1 else -1
 		add(pose, arm .. "0", CFrame.Angles(-pitch * 0.5, 0, -way * (life.wing[k] * w + open * W.Open + breathes)))
