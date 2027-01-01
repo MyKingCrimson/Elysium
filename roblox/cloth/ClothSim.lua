@@ -12,6 +12,7 @@ local Data = require(script.Parent:WaitForChild("ClothData"))
 local Solver = require(script.Parent:WaitForChild("ClothSolver"))
 
 local ClothSim = {}
+ClothSim.After = {} :: { () -> () } -- [ElysiumAmariaLife] called each frame once every cloth is laid: for what lies on a cloth
 local THIN, SKIRT = table.clone(Data.Solver), table.clone(Data.Solver)
 for key, value in pairs(Data.Thin) do (THIN :: any)[key] = value end
 for key, value in pairs(Data.Skirt) do (SKIRT :: any)[key] = value end
@@ -632,6 +633,7 @@ local function frame(dt: number)
 			simulated += 1
 		end
 	end
+	for _, after in ClothSim.After do after() end -- [ElysiumAmariaLife]
 end
 
 function ClothSim.count(): (number, number)
