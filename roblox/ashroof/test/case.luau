@@ -128,6 +128,13 @@ local ship = named("Model", "ship", ships)
 local lantern = named("Attachment", "Lantern", ship)
 local lampLight = named("PointLight", "PointLight", lantern)
 lampLight.Enabled = true
+function class:IsA(k) return self.ClassName == k end
+function class:GetDescendants() local out = {} for _, o in self:GetChildren() do table.insert(out, o) for _, d in o:GetDescendants() do table.insert(out, d) end end return out end
+function class:GetPivot() return CFrame.new(self.Spot) end
+ship.Spot = V(S.x + 30, 0, S.z)
+local prow = named("Attachment", "Lantern", ship)
+named("PointLight", "PointLight", prow).Enabled = true
+prow.WorldPosition = V(S.x + 30, 18, S.z - 120)
 lantern.WorldPosition = V(S.x + 30, 18, S.z - 20)
 fixed = false
 local most, sum = 0, 0
@@ -141,10 +148,13 @@ for lv = 0, 3 do
 end
 for _, f in workspace:FindFirstChild("ClientAshRoof"):GetChildren() do if f.Name == "Near" then for _, p in f:GetChildren() do if p.Name == "LanternGlint" and p.Transparency < 1 then
 	sum += 1
-	ok((p.CFrame.Position - lantern.WorldPosition).Magnitude < 62, "close to the lantern")
+	ok(math.min((p.CFrame.Position - lantern.WorldPosition).Magnitude, (p.CFrame.Position - prow.WorldPosition).Magnitude) < 62, "close to the lantern")
 	ok(math.abs(p.CFrame.Position.Y - Sea.height(p.CFrame.Position.X, p.CFrame.Position.Z, NOW)) < 0.6, "on the water")
 end end end end
 ok(sum > 0, "some were looked at")
+ok(near_().lanterns == 2, "both lanterns of a ship are found")
+local prowLight = prow:FindFirstChildOfClass("PointLight")
+prowLight.Enabled = false
 lampLight.Enabled = false
 ship.Material = Enum.Material.Neon
 for _ = 1, 80 do NOW += 1 / 30 at(0, 30) end

@@ -6,7 +6,7 @@ The user's rule: this sea is pitch black at every hour, lit only by burning whal
 - From outside, a bank of ash 1,700 studs high stands on the sea along the region's circle (`SeaConfig.Sunless`). From far off it lies low (`Wall.Tall`) and half hazed: from Siren's End it is seen in the south-east, 1,400 to 2,050 studs away. `Wall.FromFar = false` takes that view away; to compare live: `Lighting` attribute `AshBank` = false.
 - Crossing takes about 300 studs: first the sky closes (weight of the Sunless Sea at the eye 0.1 to 0.6), then the light goes (the sea's own `SeaConfig.Dark.From/Full`), with a strip of daylight left on the open side, torn by hanging ash that sinks lower where less light is left.
 - Inside: no sun, moon, stars, flares or lightning flash (thunder is still heard), no far land, no mist; the air is thin and black, so that fire is seen from far off.
-- Close by (`AshNear`): falling flakes seen where light falls on them (built-in smoke picture), and thin amber glints on the crests within 60 studs of a burning lantern (attachments `Lantern` and `BowLantern` in `workspace.ClientShips`; the second does not exist yet, it is proposed to the ships).
+- Close by (`AshNear`): falling flakes seen where light falls on them (built-in smoke picture), and thin amber glints on the crests within 60 studs of a burning lantern (every attachment `Lantern` in `workspace.ClientShips`; the ships get a second one at the prow).
 - It switches `SeaConfig.Dark.On` on by itself, so the black water never comes without the black sky.
 - Only for the upper sea; the seas under the ground are left alone. Under water the sun counts as on the darkest night (one line in `DiveLook`).
 

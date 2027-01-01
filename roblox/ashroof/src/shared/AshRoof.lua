@@ -53,7 +53,7 @@ local Config = {
 		Long = { 1.6, 4.2 }, Thin = 0.14, Lift = 0.08, Slope = 1.5, Births = 2, -- studs over which the water's slope is taken; new ones a frame, each asks the sea a few times
 		Sharp = 14, Broad = 0.25, -- how narrow the path towards the eye is, what shines beside it
 		From = 0.35, -- share of the light gone from which they show
-		Ships = "ClientShips", Lanterns = { "Lantern", "BowLantern" }, -- the ships' folder and the names of their lanterns' attachments
+		Ships = "ClientShips", Lantern = "Lantern", Ship = 400, -- the ships' folder, the name of every lantern's attachment, studs within which a ship is searched for them
 	},
 	Tones = 16, -- steps from day to black in the painted far land
 	Hz = 10, -- colours and the strip of daylight, times a second

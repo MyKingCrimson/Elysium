@@ -51,11 +51,13 @@ local function look(eye: Vector3)
 	shipsAt = shipsAt or workspace:FindFirstChild(GLINT.Ships)
 	if not shipsAt then return end
 	for _, ship in shipsAt:GetChildren() do
-		for _, name in GLINT.Lanterns do
-			local lantern = ship:FindFirstChild(name, true)
-			local light = lantern and lantern:FindFirstChildOfClass("PointLight")
+		-- far ships are not searched; a ship can carry several lanterns
+		if not ship:IsA("Model") or (ship:GetPivot().Position - eye).Magnitude > GLINT.Ship then continue end
+		for _, lantern in ship:GetDescendants() do
+			if lantern.Name ~= GLINT.Lantern or not lantern:IsA("Attachment") then continue end
+			local light = lantern:FindFirstChildOfClass("PointLight")
 			-- on the lowest quality the light itself is off and only the glass glows
-			if lantern and light and (light.Enabled or lantern.Parent.Material == Enum.Material.Neon) and (lantern.WorldPosition - eye).Magnitude < GLINT.Reach * 3 then
+			if light and (light.Enabled or lantern.Parent.Material == Enum.Material.Neon) and (lantern.WorldPosition - eye).Magnitude < GLINT.Reach * 3 then
 				table.insert(lamps, lantern)
 			end
 		end
