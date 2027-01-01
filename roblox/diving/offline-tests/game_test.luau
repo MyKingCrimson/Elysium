@@ -374,6 +374,24 @@ do
 		if depth > 130 then check(lum < 0.2, "the deep stays dark: " .. lum) end
 	end end
 end
+-- the drawn sea is told how far a diver sees, only when that changes, and that the eye is out again, also when a cave has taken it away meanwhile
+do
+	local Look, cam = lib("DiveLook"), workspace.CurrentCamera
+	local drawn, told = make("Folder", "ClientSea", workspace), 0
+	cam.CFrame = CFrame.new(7077, -20, 13775)
+	Look.step(0.1, true, 20, clock)
+	local sight = drawn:GetAttribute("Diver")
+	check(type(sight) == "number" and sight >= services.Lighting.FogEnd and sight < services.Lighting.FogEnd + 10, "the sea knows how far a diver sees: " .. tostring(sight))
+	local set = drawn.SetAttribute
+	rawset(drawn, "SetAttribute", function(...) told += 1 return set(...) end)
+	for _ = 1, 50 do Look.step(0.02, true, 20, clock) end
+	check(told == 0, "and is told once: " .. told)
+	rawset(drawn, "SetAttribute", nil)
+	drawn.Parent = nil
+	for _ = 1, 20 do Look.step(0.1, false, 0, clock) end
+	check(drawn:GetAttribute("Diver") == nil, "the eye is out: the whole sea again")
+	drawn:Destroy()
+end
 -- everything sleeps when nobody is there
 char:Destroy() ME.Character = nil
 local parts = KEEPS.Model
