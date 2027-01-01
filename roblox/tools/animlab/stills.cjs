@@ -29,6 +29,10 @@ for (const p of o.panels) {
   const J = cache[p.file] || (cache[p.file] = JSON.parse(fs.readFileSync(p.file, "utf8"))), F = J.frames[p.frame], faces = [];
   const F0 = p.origin != null ? J.frames[p.origin] : F, root = [F0[0], 0, F0[2]]; // origin: a frame whose place the picture keeps, so a standing foot stands still
   for (let k = 0; k < 15; k++) { if (p.only && !p.only.includes(k)) continue; const a = F.slice(k * 7, k * 7 + 7); boxFaces([a[0] - root[0], a[1], a[2] - root[2]], a.slice(3), SIZE[k].map(x => x / 2), COL[k], faces); }
+  if (p.pair && J.pair) { // the second body of pair_check.luau, already in the world of the first
+    const G = J.pair[p.frame];
+    for (let k = 0; k < 15; k++) { const b = G.slice(k * 7, k * 7 + 7); boxFaces([b[0] - root[0], b[1], b[2] - root[2]], b.slice(3), SIZE[k].map(x => x / 2), k === 1 || k === 3 || k === 6 ? "#5b6b4a" : COL[k], faces); }
+  }
   if (p.with) { // a second figure in the same picture: { file, frame, at: [x, y, z] of its hips, yaw: degrees }
     const J2 = cache[p.with.file] || (cache[p.with.file] = JSON.parse(fs.readFileSync(p.with.file, "utf8"))), G = J2.frames[p.with.frame];
     const h = (p.with.yaw || 0) * Math.PI / 360, qy = [Math.cos(h), 0, Math.sin(h), 0];

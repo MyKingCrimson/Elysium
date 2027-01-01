@@ -18,6 +18,9 @@
 --   LowStances.fright(pose, w, side, phase, t) -> sink   frightened run: laid over Locomotion's pose (head turned back)
 --   LowStances.carrying(pose, w, phase) -> sink   rescue: carrying somebody over the shoulders, over Locomotion's pose
 --   LowStances.carriedSway(pose, phase, w)     the carried body swings with the carrier's step
+--   LowStances.HandsOver     joints StancePoses.apply must keep setting OVER the sitting clips while the character
+--                            has the attribute Hands (ladle, bowl: the cook's arm stays at the pot)
+--   LowStances.Carried.at    where RescueService's weld should put the carried root for these two poses
 --   LowStances.Crouch        the crouch is not a clip: the legs stay with Locomotion, which walks them in every
 --       direction. It is a pose for hips, chest, head and arms plus how far the hips drop:
 --       { sink = studs, pace = share of the walking speed, free = pose (empty hands), armed = pose (weapon held: the
@@ -164,12 +167,18 @@ BUILD.flinch = function(stance)
 end
 -- rescue: the one who is carried lies lengthwise across both shoulders, stomach against the carrier's neck: head and
 -- arms hang down on one side, the legs on the other, limp. Its right side is the carrier's front: the right wrist and
--- knee are the ones the carrier holds before the chest. (The root is put there by whoever welds the two: hips
--- L.Carried.height above the carrier's ground, turned L.Carried.yaw; this is only the shape of the body.)
-L.Carried = { height = 4.55, yaw = 90, lag = 0.55 } -- lag: how far (radians of the carrier's step) the limp limbs swing behind it, about 3 frames
-local DRAPED = { R = { -90, 0, 0 }, W = { -26, 0, 0 }, N = { -16, 14, 0 },
-	RS = { 84, 0, 6 }, RE = { 10, 0, 0 }, RW = { -10, 0, 0 }, LS = { 92, 0, -10 }, LE = { 16, 0, 0 }, LW = { -24, 0, 0 },
-	RH = { 52, 0, 4 }, RK = { -30, 0, 0 }, RA = { -30, 0, 0 }, LH = { 44, 0, -6 }, LK = { -20, 0, 0 }, LA = { -40, 0, 0 } }
+-- knee are the ones the carrier holds before the chest. The hips are NOT tipped here: the weld of
+-- RescueService.pickUp lays the root face down and a quarter round over the carrier (BodyConfig.Stance.Carry.at);
+-- this is only the shape of the body. tools/animlab/pair_check.luau runs both bodies through that weld.
+-- at: where the weld should put the carried root over the carrier's root for this pair of poses (measured with
+-- pair_check.luau: nothing more than a quarter stud inside the other body); the weld's own default is 0.2, 1.75, 0.25
+L.HandsOver = { "W", "N", "RS", "RE", "LS", "LE" }
+L.Carried = { lag = 0.55, at = { -0.4, 1.15, 0.56 } } -- lag: how far (radians of the carrier's step) the limp limbs swing behind it, about 3 frames
+-- (the trunk lies level over both shoulders; the body folds at the hips past one shoulder, where the legs hang,
+-- and past the other the head and the arms hang)
+local DRAPED = { R = { 0, 0, 0 }, W = { -12, 0, 0 }, N = { -34, 14, 0 },
+	RS = { 140, 0, 20 }, RE = { 46, 0, 0 }, RW = { -10, 0, 0 }, LS = { 104, 0, -10 }, LE = { 16, 0, 0 }, LW = { -24, 0, 0 },
+	RH = { 30, 0, 4 }, RK = { -6, 0, 0 }, RA = { -30, 0, 0 }, LH = { 38, 0, -6 }, LK = { -14, 0, 0 }, LA = { -40, 0, 0 } }
 BUILD.carried = function()
 	local clip = bake("carried", 8, { { f = 0, pose = DRAPED }, { f = 8, pose = DRAPED } }, { hold = true })
 	clip.full = true
