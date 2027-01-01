@@ -88,10 +88,16 @@ local appliedFov = 0
 local UserInputService = game:GetService("UserInputService")
 local lock = nil -- { vein, yaw, pitch, held, t, from }
 local function camCfg() return cfg().Camera or {} end
+-- what the camera frames: a vein model (its PrimaryPart) or a part such as an anvil
+local function focusOf(target)
+	if typeof(target) ~= "Instance" then return nil end
+	if target:IsA("BasePart") then return target end
+	return target:IsA("Model") and target.PrimaryPart or nil
+end
 function J.lock(vein)
 	if camCfg().Mode == "free" then return end
 	local cam = workspace.CurrentCamera
-	if not (cam and vein and vein.PrimaryPart) then return end
+	if not (cam and focusOf(vein)) then return end
 	if lock and lock.vein == vein then return end
 	lock = { vein = vein, yaw = 0, pitch = 0, held = 0, t = 0, from = cam.CFrame, oldType = lock and lock.oldType or cam.CameraType }
 	cam.CameraType = Enum.CameraType.Scriptable
@@ -123,7 +129,7 @@ local function framed(dt)
 	local cam = workspace.CurrentCamera
 	local char = player.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart")
-	local rock = lock.vein and lock.vein.PrimaryPart
+	local rock = focusOf(lock.vein)
 	if not (cam and root and rock and lock.vein.Parent) then J.unlock() return end
 	local K = camCfg()
 	lock.t += dt
@@ -661,8 +667,24 @@ end
 ---------------------------------------------------------------------------
 -- a level gained (Mining and Smithing are cheered; other skills keep the plain notice)
 ---------------------------------------------------------------------------
+-- the shared pieces, for smithing (SmithJuice) and the other jobs: one look, one feel
+J.fx = {
+	popup = function(...) return popup(...) end,
+	sparks = function(...) return sparks(...) end,
+	ringBurst = function(...) return ringBurst(...) end,
+	punch = function(...) return punchCamera(...) end,
+	tick = function(...) return tick(...) end,
+	sound = function(...) return sound(...) end,
+	tween = function(...) return tween(...) end,
+	reduced = reduced,
+	quality = quality,
+	color = color,
+}
+
+-- skills that get the ring and banner; other jobs join with CraftJuice.juiceSkill(name)
+J.JuicedSkills = { Mining = true, Smithing = true }
 function J.levelUp(skill, level)
-	if skill ~= "Mining" and skill ~= "Smithing" then return false end
+	if not J.JuicedSkills[skill] then return false end
 	local J_ = cfg()
 	buildHud()
 	sound(J_.Sounds.Level, nil, 1, 0.6)
