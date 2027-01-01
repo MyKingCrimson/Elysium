@@ -379,6 +379,7 @@ Sources: `roblox/tools/smooth/repairs/playtest-1jan/`.
 - Collision groups `SkyShade` (crowns, trunks) and `SkyRay` (the sky's rays). A new tree needs `SkyShade`, or a part name listed in `SkySystem`'s `TREES`, or the suns shine through it.
 - `ReplicatedStorage.ShipMeshes`: a hull needs its unseen `WalkFloor`, `WalkRamp` and `WalkSide` parts; the meshes carry nobody.
 - `CityGates` there no longer uses `RequestStreamAroundAsync` or `CONFIG.restream`: within `CONFIG.prestream` (400) studs of a gate the player gets a second replication focus on the far courtyard (`Player:AddReplicationFocus`), removed beyond 150 studs more. Its source is in the same folder.
+- `AdminClient` (F2), once installed: rows made by `row` and `chip` are spread over frames during the first build, and a list with hundreds of rows uses `longList` (`add`, `heading`, `search`) so that only the rows in sight exist. New tabs need nothing extra.
 
 ## Smooth check (tools, not a game service)
 

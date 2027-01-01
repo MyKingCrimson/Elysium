@@ -77,3 +77,16 @@ Nothing new went in. Four repairs, file 73,364,593 bytes.
 Passed, High: 89 places in four directions (84 hold 56 to 60, the other five dip while they load: 34 to 54), ten ships under sail 57 to 60, a battle to the sinking, out of the Delve's water, riding, menus, a fight with two bandits. Lowest: six places 60, Vessina Gate2 53 for a moment. Crafts: 402 recipes checked, self test 33 of 33. Two players: same deck under sail (3.6 studs apart throughout), through a gate together, a hit counts; two games and a server on one PC gave 37 to 60 fps.
 
 Over the budget or not tested: 0.1 to 0.2 s at a city gate (the engine placing city parts), F2's first opening 0.4 s, a phone, a real mouse at the wheel, Roblox's own lowest graphics level. Studio's process grew from 14.3 to 15.3 GB over the tour; instances always fell back.
+
+## Ready for the next Studio turn (offline, 1 January 17:30, NOT in the playtest file yet)
+
+**F2's first opening.** `AdminClient` built every row of every tab in one frame (390 ms). Now:
+- The window opens as soon as the server's list is there; the tabs fill themselves with at most 3 ms of building per frame (`BUILD.Slice`).
+- Items and Crafting are long lists where only the rows in sight exist (`longList`). Tested outside Studio with 1,000 rows: 13 exist at a time, scrolling and searching show the right ones.
+- No tab, row or button was taken out. `_G.AdminMenu.open(true)` now returns before the tabs are finished; `.tab(name)` waits for its tab.
+- To install: replace `StarterPlayer.StarterPlayerScripts.AdminClient`. Check: worst frame while opening, all tabs there, search, Give in Items and Crafting, F2 twice quickly.
+
+**Pictures that fail to load.** The two ids on record, 93333627630811 and 86272871374997, are no pictures of ours. They are texture packs Studio made itself for `MaterialService.WS_rock_sea_a` and `WS_rock_sea_b`; all six pictures in those two are set. No new pictures and no other pictures are needed, the packs must be made again:
+1. After a start, take the failing ids from the Output (the night check counted 13; only these two were written down).
+2. `python3 roblox/tools/smooth/asset_users.py <place.rbxl> <ids>` names who uses them.
+3. For packs: run `repack.lua` on those surfaces in Edit, save, start again, compare the Output. Not tried in Studio yet.

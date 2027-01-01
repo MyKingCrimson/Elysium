@@ -38,3 +38,5 @@ Tests: `python3 roblox/tools/smooth/tests/check_test.py`.
 `stream_out.lua` and `install_smooth_scripts.lua` are explained in `MEASURE.md`.
 
 `repairs/`: small patches to other systems found while measuring. The owner of the system takes them over into its own source. `sea_jump.lua` = the sea catches up in slices after a camera jump.
+
+- `asset_users.py <place.rbxl> <id> ...`: who uses an asset id that Studio cannot load. `repack.lua`: has Studio make a surface's own texture pack again.

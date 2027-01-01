@@ -14,11 +14,25 @@ local remote = ReplicatedStorage:WaitForChild("AdminRemote")
 local C = UI.Color
 
 local TOGGLE = Enum.KeyCode.F2
+local BUILD = {
+	Slice = 0.003, -- seconds of a frame the first build may take; the rest waits for the next frame
+	Spare = 120, -- pixels of list (at scale 1) kept ready above and below what is seen
+	Gap = 4, -- between two rows
+}
 
 -- wait to learn whether we are an admin; non-admins never build the menu
 local t0 = os.clock()
 while player:GetAttribute("IsAdmin") == nil and os.clock() - t0 < 15 do task.wait(0.2) end
 if player:GetAttribute("IsAdmin") ~= true then return end
+
+-- The first build is spread over frames: every row asks here, and only the building thread ever waits.
+local builder: thread? = nil
+local sliceAt = 0
+local function breathe()
+	if coroutine.running() ~= builder or os.clock() - sliceAt < BUILD.Slice then return end
+	task.wait()
+	sliceAt = os.clock()
+end
 
 ---------------------------------------------------------------------------
 -- Small builders
@@ -53,6 +67,7 @@ end
 
 -- a small toggle chip used for picking rarity / breed / weapon
 local function chip(text, parent, onClick)
+	breathe()
 	local b = new("TextButton", {
 		AutoButtonColor = false,
 		BackgroundColor3 = C.Panel2,
@@ -139,6 +154,7 @@ end
 
 -- a list row: title (coloured), caption, and buttons on the right
 local function row(parent, title, color, caption, buttons, order)
+	breathe()
 	local r = new("Frame", {
 		BackgroundColor3 = C.Panel2,
 		BackgroundTransparency = 0.45,
@@ -164,6 +180,81 @@ local function row(parent, title, color, caption, buttons, order)
 		x -= w + 6
 	end
 	return r
+end
+
+-- a long list where only the rows in sight exist.
+-- add(height, key, make, under?): make(parent) -> GuiObject; key is what the search looks in (nil: always shown); under = the heading it stands below
+-- heading(make) -> heading: shown while anything below it is; search(text) also draws the list for the first time
+local function longList(parent, props)
+	local s = scroller(parent, props)
+	s:FindFirstChildOfClass("UIListLayout"):Destroy()
+	local inner = new("Frame", { Name = "Rows", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0) }, s)
+	local all, view, live = {}, {}, {}
+	local height = 0
+	local function draw()
+		local scale = height > 0 and inner.AbsoluteSize.Y / height or 0
+		if scale <= 0 then return end
+		local top = (s.AbsolutePosition.Y - inner.AbsolutePosition.Y) / scale - BUILD.Spare
+		local bottom = top + s.AbsoluteSize.Y / scale + 2 * BUILD.Spare
+		for e, made in pairs(live) do
+			if e.y + e.height < top or e.y > bottom then
+				live[e] = nil
+				made:Destroy()
+			end
+		end
+		local lo, hi = 1, #view + 1 -- the first row that reaches below the top edge
+		while lo < hi do
+			local mid = (lo + hi) // 2
+			if view[mid].y + view[mid].height < top then lo = mid + 1 else hi = mid end
+		end
+		for i = lo, #view do
+			local e = view[i]
+			if e.y > bottom then break end
+			if not live[e] then
+				local made = e.make(inner)
+				made.Position = UDim2.fromOffset(0, e.y)
+				live[e] = made
+			end
+		end
+	end
+	inner:GetPropertyChangedSignal("AbsolutePosition"):Connect(draw)
+	inner:GetPropertyChangedSignal("AbsoluteSize"):Connect(draw)
+	s:GetPropertyChangedSignal("AbsoluteSize"):Connect(draw)
+	local list = {}
+	function list.add(h, key, make, under)
+		table.insert(all, { height = h, key = key, make = make, under = under, y = 0 })
+	end
+	function list.heading(make)
+		local e = { height = 26, make = make, isHeading = true, any = false, y = 0 }
+		table.insert(all, e)
+		return e
+	end
+	function list.search(text)
+		local q = string.lower(text)
+		local function fits(e) return e.key == nil or q == "" or string.find(e.key, q, 1, true) ~= nil end
+		for _, e in ipairs(all) do e.any = false end
+		for _, e in ipairs(all) do
+			if e.under and fits(e) then e.under.any = true end
+		end
+		for _, made in pairs(live) do made:Destroy() end
+		table.clear(live)
+		table.clear(view)
+		local y = 0
+		for _, e in ipairs(all) do
+			local shown = e.any
+			if not e.isHeading then shown = fits(e) end
+			if shown then
+				e.y = y
+				y += e.height + BUILD.Gap
+				table.insert(view, e)
+			end
+		end
+		height = y
+		s.CanvasPosition = Vector2.zero
+		inner.Size = UDim2.new(1, 0, 0, height)
+		task.defer(draw)
+	end
+	return list
 end
 
 ---------------------------------------------------------------------------
@@ -217,7 +308,9 @@ local function call(action, a, b)
 end
 
 local pages, tabSetters = {}, {}
+local wanted = "Items" -- the tab to show; one that is still being built appears as soon as it is there
 local function showTab(name)
+	wanted = name
 	for n, p in pairs(pages) do p.Visible = n == name end
 	for n, set in pairs(tabSetters) do set(n == name) end
 end
@@ -229,6 +322,8 @@ local function addTab(name, order)
 	b.Size = UDim2.fromOffset(0, 32)
 	b.TextSize = 15
 	tabSetters[name] = set
+	page.Visible = name == wanted
+	set(name == wanted)
 	return page
 end
 
@@ -249,9 +344,11 @@ end
 -- Build the tabs from the server's catalog
 ---------------------------------------------------------------------------
 local built = false
-local function build()
+local function build(ready)
 	local res = call("Catalog")
 	if not (res and res.ok) then return false end
+	sliceAt = os.clock()
+	ready()
 	local cat = res.catalog
 	status.Text = ""
 
@@ -261,8 +358,7 @@ local function build()
 	local itemCount = countBox(items, 276, 0)
 	local hint = label(cat.hooks.give and "Click Give to put it in your pack." or "Inventory (GameServer) is not running: items cannot be given.",
 		12, cat.hooks.give and C.Muted or C.Danger, UI.Font.Label, items, { Position = UDim2.fromOffset(400, 6), Size = UDim2.new(1, -400, 0, 18) })
-	local list = scroller(items, { Position = UDim2.fromOffset(0, 42), Size = UDim2.new(1, 0, 1, -42) })
-	local rows = {}
+	local list = longList(items, { Position = UDim2.fromOffset(0, 42), Size = UDim2.new(1, 0, 1, -42) })
 	for i, it in ipairs(cat.items) do
 		if it.hidden then continue end
 		local rarity = UI.Rarity[it.rarity] and UI.Rarity[it.rarity].name or it.rarity
@@ -271,13 +367,12 @@ local function build()
 		if it.stack > 1 then
 			table.insert(buttons, { text = "Stack", width = 70, onClick = function() call("GiveItem", it.id, it.stack) end })
 		end
-		local r = row(list, it.name, rarityColor(it.rarity), caption, buttons, i)
-		rows[r] = string.lower(it.name .. " " .. it.id .. " " .. it.kind .. " " .. it.rarity)
+		list.add(40, string.lower(it.name .. " " .. it.id .. " " .. it.kind .. " " .. it.rarity), function(parent)
+			return row(parent, it.name, rarityColor(it.rarity), caption, buttons, i)
+		end)
 	end
-	search:GetPropertyChangedSignal("Text"):Connect(function()
-		local q = string.lower(search.Text)
-		for r, key in pairs(rows) do r.Visible = q == "" or string.find(key, q, 1, true) ~= nil end
-	end)
+	list.search(search.Text)
+	search:GetPropertyChangedSignal("Text"):Connect(function() list.search(search.Text) end)
 	local _ = hint
 
 	-- Horses --------------------------------------------------------------
@@ -333,63 +428,51 @@ local function build()
 		new("UIListLayout", { Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder }, opts)
 		local getGrade = chipRow(opts, "Grade (forged and crafted items)", gradeOpts, table.find(cr.grades, "Common") and "Common" or gradeOpts[1].id, 1)
 		local getGem = chipRow(opts, "Gem (rings and amulets)", gemOpts, "none", 2)
-		local clist = scroller(craftTab, { Position = UDim2.fromOffset(0, 150), Size = UDim2.new(1, 0, 1, -150) })
-		local crows, headers = {}, {}
-		local order = 0
+		local clist = longList(craftTab, { Position = UDim2.fromOffset(0, 150), Size = UDim2.new(1, 0, 1, -150) })
 		local function header(text)
-			order += 1
-			local h = label(string.upper(text), 12, C.Muted, UI.Font.LabelBold, clist, { LayoutOrder = order, Size = UDim2.new(1, 0, 0, 26), TextYAlignment = Enum.TextYAlignment.Bottom })
-			headers[h] = {}
-			return h
+			return clist.heading(function(parent)
+				return label(string.upper(text), 12, C.Muted, UI.Font.LabelBold, parent, { Size = UDim2.new(1, 0, 0, 26), TextYAlignment = Enum.TextYAlignment.Bottom })
+			end)
 		end
 		local function plural(s) return (s:sub(-1) == "s" or s:sub(-1) == "x") and s or s .. "s" end
 		if cr.recipes then
 			-- crafting framework: the recipe book's knowledge, for testing
-			order += 1
-			local rb = new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 36), LayoutOrder = order }, clist)
-			label("RECIPE BOOK", 12, C.Muted, UI.Font.LabelBold, rb, { Size = UDim2.fromOffset(120, 32) })
-			btn("Learn every recipe", function() call("Recipes", "learn") end, rb, { Position = UDim2.fromOffset(126, 0), Size = UDim2.fromOffset(190, 32) }, "primary")
-			btn("Forget all", function() call("Recipes", "forget") end, rb, { Position = UDim2.fromOffset(324, 0), Size = UDim2.fromOffset(120, 32) })
+			clist.add(36, nil, function(parent)
+				local rb = new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 36) }, parent)
+				label("RECIPE BOOK", 12, C.Muted, UI.Font.LabelBold, rb, { Size = UDim2.fromOffset(120, 32) })
+				btn("Learn every recipe", function() call("Recipes", "learn") end, rb, { Position = UDim2.fromOffset(126, 0), Size = UDim2.fromOffset(190, 32) }, "primary")
+				btn("Forget all", function() call("Recipes", "forget") end, rb, { Position = UDim2.fromOffset(324, 0), Size = UDim2.fromOffset(120, 32) })
+				return rb
+			end)
 		end
 		for _, g in ipairs(cr.forged) do
 			local crafted = g.skill == "Crafting"
 			local h = header(crafted and (g.name .. "  ·  crafted (graded)") or (plural(g.name) .. "  ·  forged"))
 			for _, r in ipairs(g.rows) do
-				order += 1
-				local rr = row(clist, r.name, rarityColor(r.rarity), string.upper((g.skill or "Smithing") .. " " .. r.lvl .. "  ·  " .. r.base .. (g.gems and "  ·  takes a gem" or "")), {
+				clist.add(40, string.lower(r.name .. " " .. r.base .. " " .. g.name .. " " .. g.kind), function(parent) return row(parent, r.name, rarityColor(r.rarity), string.upper((g.skill or "Smithing") .. " " .. r.lvl .. "  ·  " .. r.base .. (g.gems and "  ·  takes a gem" or "")), {
 					{ text = "Give", onClick = function()
 						local gem = getGem()
 						local id = r.base .. ((g.gems and gem ~= "none") and ("_" .. gem) or "") .. "@" .. getGrade()
 						call("GiveItem", id, craftCount())
 					end },
-				}, order)
-				crows[rr] = string.lower(r.name .. " " .. r.base .. " " .. g.name .. " " .. g.kind)
-				table.insert(headers[h], rr)
+				}) end, h)
 			end
 		end
 		local CAT_NAMES = { ore = "Ores", bar = "Bars", gem = "Cut gems", component = "Components", gear = "Ready-made gear", scroll = "Recipe scrolls" }
 		for _, c in ipairs(cr.items) do
 			local h = header(CAT_NAMES[c.id] or (c.id:sub(1, 1):upper() .. c.id:sub(2)))
 			for _, r in ipairs(c.rows) do
-				order += 1
 				local buttons = { { text = "Give", onClick = function() call("GiveItem", r.id, craftCount()) end } }
 				if r.stack > 1 then
 					table.insert(buttons, { text = "Stack", width = 70, onClick = function() call("GiveItem", r.id, r.stack) end })
 				end
-				local rr = row(clist, r.name, rarityColor(r.rarity), string.upper(r.id .. (r.stack > 1 and ("  ·  stacks to " .. r.stack) or "")), buttons, order)
-				crows[rr] = string.lower(r.name .. " " .. r.id .. " " .. c.id)
-				table.insert(headers[h], rr)
+				clist.add(40, string.lower(r.name .. " " .. r.id .. " " .. c.id), function(parent)
+					return row(parent, r.name, rarityColor(r.rarity), string.upper(r.id .. (r.stack > 1 and ("  ·  stacks to " .. r.stack) or "")), buttons)
+				end, h)
 			end
 		end
-		csearch:GetPropertyChangedSignal("Text"):Connect(function()
-			local q = string.lower(csearch.Text)
-			for r, key in pairs(crows) do r.Visible = q == "" or string.find(key, q, 1, true) ~= nil end
-			for h, list in pairs(headers) do
-				local any = false
-				for _, r in ipairs(list) do if r.Visible then any = true break end end
-				h.Visible = any
-			end
-		end)
+		clist.search(csearch.Text)
+		csearch:GetPropertyChangedSignal("Text"):Connect(function() clist.search(csearch.Text) end)
 	end
 
 	-- Hidden: any item by id, forged items, items marked hidden ------------
@@ -967,20 +1050,33 @@ local function build()
 			heading = function(text, at) label(string.upper(text), 13, C.WineOnSurface, UI.Font.LabelBold, fl, { LayoutOrder = at, Size = UDim2.new(1, 0, 0, 24) }) end,
 		})
 	end
-	showTab("Items")
-	built = true
 	return true
 end
 
 ---------------------------------------------------------------------------
 -- Open / close
 ---------------------------------------------------------------------------
-local open = false
+local open, building = false, false
+local function show()
+	gui.Enabled = open
+	UI.setOverlay("Admin", open)
+end
+-- the window appears as soon as the server's list is here; the tabs fill themselves over the next frames
 local function setOpen(on)
-	if on and not built and not build() then return end
 	open = on
-	gui.Enabled = on
-	UI.setOverlay("Admin", on)
+	if built then show() return end
+	if building or not on then return end
+	building = true
+	task.spawn(function()
+		builder = coroutine.running()
+		local ok = build(function()
+			built = true
+			if open then show() end
+		end)
+		builder = nil
+		building = false
+		if not ok then open = false end
+	end)
 end
 closeBtn.Activated:Connect(function() setOpen(false) end)
 
