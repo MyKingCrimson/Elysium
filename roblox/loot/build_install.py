@@ -17,6 +17,7 @@ NAME = getattr(_mod, 'NAME', 'Loot')
 OUT = getattr(_mod, 'OUT', 'install_loot.lua')
 UNDO = getattr(_mod, 'UNDO', None)  # a file name: also write a script that takes the set out again
 MARK = getattr(_mod, 'MARK', None)
+KEPT = getattr(_mod, 'KEPT', [])  # first lines of pieces another thread has rewritten since, marks and all: theirs stays
 WAS = getattr(_mod, 'WAS', [])  # (path, was, now): pieces of an earlier install of this set, brought up to date before the hunks are looked for
 
 def long(s):
@@ -78,6 +79,15 @@ local function own(a, r)
 	if #r > #a and r:sub(1, #a) == a then piece = r:sub(#a + 1) elseif #r > #a and r:sub(-#a) == a then piece = r:sub(1, #r - #a) end
 	return string.find(piece, MARK, 1, true) and piece or r
 end
+-- a piece that another thread has rewritten since: from its first line to its end mark
+local function rewritten(src, piece)
+	for _, first in ipairs({ __KEPT__ }) do
+		local at = piece:sub(1, #first) == first and string.find(src, first, 1, true)
+		local _, last = string.find(src, MARK .. " end\n", at or 1, true)
+		if at and last then return at, last end
+	end
+	return nil
+end
 -- 1. work out every patched source first; any missing anchor stops the whole install
 local planned = {}
 for _, p in ipairs(PATCHES) do
@@ -104,7 +114,9 @@ for _, p in ipairs(PATCHES) do
 			src = src:sub(1, again - 1) .. src:sub(again + #piece)
 			applied += 1
 		end
-		if not there then
+		if not there and rewritten(src, piece) then
+			log(("hunk %d stands in another thread's form, kept: %s"):format(i, p.path))
+		elseif not there then
 			local at = string.find(src, a, 1, true)
 			assert(at, ("anchor %d not found in %s"):format(i, p.path))
 			assert(not string.find(src, a, at + 1, true), ("anchor %d twice in %s"):format(i, p.path))
@@ -163,7 +175,7 @@ print("[__NAME__Install] done: " .. #planned .. " patched, " .. #NEW .. " writte
         assert text.count(a) == 1 and text.count('\n' + b) == 1
         text = text.replace(a, a.rstrip('\n') + KEEP + '\n').replace('\n' + b, KEEP_NEW + '\n' + b)
         out[-1] = text
-    return ('\n'.join(out) + '\n').replace('__NAME__', NAME).replace('__MARK__', MARK or 'this set has no mark')
+    return ('\n'.join(out) + '\n').replace('__NAME__', NAME).replace('__MARK__', MARK or 'this set has no mark').replace('__KEPT__', ', '.join(long(k) for k in KEPT))
 
 def undo():
     """the way back: every hunk out again, new scripts away, replaced ones back; nothing is touched unless all of it can be"""
@@ -194,6 +206,15 @@ local function own(a, r)
 	if #r > #a and r:sub(1, #a) == a then piece = r:sub(#a + 1) elseif #r > #a and r:sub(-#a) == a then piece = r:sub(1, #r - #a) end
 	return string.find(piece, MARK, 1, true) and piece or r
 end
+-- a piece that another thread has rewritten since: from its first line to its end mark
+local function rewritten(src, piece)
+	for _, first in ipairs({ __KEPT__ }) do
+		local at = piece:sub(1, #first) == first and string.find(src, first, 1, true)
+		local _, last = string.find(src, MARK .. " end\n", at or 1, true)
+		if at and last then return at, last end
+	end
+	return nil
+end
 -- 1. work out every source first
 local planned = {}
 for _, p in ipairs(PATCHES) do
@@ -208,7 +229,12 @@ for _, p in ipairs(PATCHES) do
 			else -- another thread's lines stand between the anchor and the piece
 				local piece = own(a, r)
 				at = piece ~= r and string.find(src, piece, 1, true)
-				if at then src = src:sub(1, at - 1) .. src:sub(at + #piece) end
+				if at then
+					src = src:sub(1, at - 1) .. src:sub(at + #piece)
+				else
+					local from, last = rewritten(src, own(a, r))
+					if from then src = src:sub(1, from - 1) .. src:sub(last + 1) end
+				end
 			end
 		end
 		if string.find(src, MARK, 1, true) then
@@ -244,7 +270,7 @@ rv.Value = os.date("%Y-%m-%d %H:%M") .. " undone\n" .. table.concat(report, "\n"
 rv.Parent = ServerStorage
 print("[__NAME__Undo] done")
 ''')
-    return ('\n'.join(out) + '\n').replace('__NAME__', NAME).replace('__MARK__', MARK)
+    return ('\n'.join(out) + '\n').replace('__NAME__', NAME).replace('__MARK__', MARK).replace('__KEPT__', ', '.join(long(k) for k in KEPT))
 
 if __name__ == '__main__':
     if len(sys.argv) > 2 and sys.argv[1] == '--dry':

@@ -233,6 +233,7 @@ export type State = {
 	greased: number, wort: number, -- seconds left
 	hardy: number?, -- [ElysiumCards] a card slows the cold down
 	squeezed: number, -- studs too deep
+	still: number?, -- [ElysiumJobPerks] a perk makes still lungs use less
 	lungs: number?, -- [ElysiumAbilities] a card makes the breath last longer
 }
 
@@ -308,7 +309,7 @@ function Rules.step(s: State, env: Env, dt: number): number
 	local full = Rules.full(s)
 	s.squeezed = if env.under then math.max(0, env.depth - Rules.limit(env.kit, env.press)) else 0
 	if env.under then
-		local rate = if env.effort >= 2 then B.Strong elseif env.effort >= 1 then B.Swim else B.Idle
+		local rate = if env.effort >= 2 then B.Strong elseif env.effort >= 1 then B.Swim else B.Idle * (s.still or 1) -- [ElysiumJobPerks]
 		rate *= env.breath * 2 ^ (s.squeezed / P.Breath)
 		s.breath = math.min(s.breath, full) - rate * dt
 		if s.breath <= 0 then
@@ -3450,6 +3451,7 @@ function Look.step(dt: number, under: boolean, depth: number, now: number, inner
 		from += (ownWater.near * 0.75 - from) * ownShare -- the first of the three steps in which the painted water closes begins well before its middle
 		sight += (ownWater.near + ownWater.far * VEIL.Full - sight) * ownShare
 	end
+	sight *= game:GetService("Players").LocalPlayer:GetAttribute("SharpGlass") or 1 -- [ElysiumJobPerks]
 	Lighting.FogColor, Lighting.FogStart, Lighting.FogEnd = fog, from, sight
 	local top = CFrame.new(eye.X, eye.Y + depth, eye.Z)
 	for i, p in walls do
@@ -5677,7 +5679,7 @@ local function slowWater(p: Vector3, now: number, char: Model)
 	env.cx, env.cz = Sea.current(p.X, p.Z, now)
 	env.floor = if Sea.pool() then Sea.bed(p.X, p.Z) else Sites.floor(p.X, p.Z, Sea.bed(p.X, p.Z))
 	env.load = tonumber(char:GetAttribute("CarryShare")) or 0
-	env.armour = tonumber(char:GetAttribute("GearArmor")) or 0
+	env.armour = player:GetAttribute("CardSwimInIron") and 0 or tonumber(char:GetAttribute("GearArmor")) or 0 -- [ElysiumJobPerks]
 	env.stone = char:GetAttribute("DiveStone") == true
 	ruleEnv.region = Sea.region(p.X, p.Z)
 	local hour = game:GetService("Lighting").ClockTime
@@ -5950,6 +5952,7 @@ local function heard(what: string, a: any, ...: any)
 		rules.breath, rules.cold, rules.greased, rules.wort, rules.vigor = a.breath, a.cold, a.greased, a.wort, a.vigor
 		rules.lungs = a.lungs -- [ElysiumAbilities]
 		rules.hardy = a.hardy -- [ElysiumCards]
+		rules.still = a.still -- [ElysiumJobPerks]
 		ruleEnv.kit, ruleEnv.byShip = a.kit, a.byShip
 		ruleEnv.breath, ruleEnv.cold, ruleEnv.press = a.boons[1], a.boons[2], a.boons[3]
 		view.taken, view.heed = a.taken, a.heed
@@ -6466,6 +6469,8 @@ local Sites = require(set:WaitForChild("DiveSites")) :: any
 local Places = require(set:WaitForChild("DivePlaces")) :: any
 local Moves = require(set:WaitForChild("SeaAnimalMoves")) :: any
 local Items = require(set:WaitForChild("DiveItems")) :: any
+local job = game:GetService("ServerScriptService"):FindFirstChild("SailingJob") -- [ElysiumJobPerks]
+local SAILING = if job then require(job) :: any else setmetatable({}, { __index = function() return function() return nil end end }) :: any
 local Sea = require(set:WaitForChild("InnerWater")) :: any -- the sea, or the water inside a mine
 local SeaClock = require(ReplicatedStorage:WaitForChild("SeaClock")) :: any
 local SeaConfig = require(ReplicatedStorage:WaitForChild("SeaConfig")) :: any
@@ -6495,6 +6500,8 @@ local divers: { [Player]: Diver } = {}
 local awake: { [string]: Awake } = {}
 local spent: { [string]: number } = {} -- "site:index" -> low waters left until it is there again
 local lifts: { Lift } = {}
+Service.spent = spent -- [ElysiumJobPerks] what the wrecks still hold
+local raise: (Diver, string, number) -> ()
 local rng = Random.new()
 local owed = 0
 local rays = RaycastParams.new()
@@ -6612,6 +6619,7 @@ local function follow(player: Player): Diver?
 	}
 	made.rules.hardy = char:GetAttribute("ColdMul") -- [ElysiumCards]
 	made.rules.lungs = char:GetAttribute("LungsMul") -- [ElysiumAbilities]
+	made.rules.still = SAILING.still(player) -- [ElysiumJobPerks]
 	made.rules.breath = Rules.full(made.rules)
 	divers[player] = made
 	readPasses(player)
@@ -6633,7 +6641,9 @@ local function lookInPack(player: Player, d: Diver)
 	end
 	d.env.kit = Rules.kit(function(id) return has[id] == true end)
 	local gives = boons(player)
-	d.env.breath, d.env.cold, d.env.press = gives.breath or 1, gives.cold or 1, gives.press or 1
+	d.env.breath, d.env.cold, d.env.press = gives.breath or 1, gives.cold or 1, (gives.press or 1) * (SAILING.depth(player) or 1) -- [ElysiumJobPerks]
+	d.rules.still = SAILING.still(player)
+	SAILING.atSea(player, d.root.Position.X, d.root.Position.Z)
 	local load, capacity = host.carry(c)
 	local share = math.floor(load / math.max(capacity, 1) * 20 + 0.5) / 20
 	if d.char:GetAttribute("CarryShare") ~= share then
@@ -6652,7 +6662,7 @@ local function tell(player: Player, d: Diver)
 		local s = d.rules
 		s.lungs = d.char:GetAttribute("LungsMul") -- [ElysiumAbilities]
 		remote:FireClient(player, "state", {
-			lungs = s.lungs,
+			lungs = s.lungs, still = s.still,
 			hardy = s.hardy, -- [ElysiumCards]
 			breath = s.breath, cold = s.cold, greased = s.greased, wort = s.wort, vigor = s.vigor,
 			kit = d.env.kit, boons = { d.env.breath, d.env.cold, d.env.press }, taken = d.taken, byShip = d.env.byShip, heed = d.heed,
@@ -6983,11 +6993,28 @@ local function take(player: Player, a: Awake, index: number, kindId: string)
 		return
 	end
 	a.finds[index] = nil -- claimed before anything can yield: nobody gets it twice
-	if not hand(player, kind.items) then
+	-- [ElysiumJobPerks] Lift Bag: what is heavy goes up by itself, the rest into the pack
+	local sent = #lifts < LIFT.Most and d.under and SAILING.bag(player, kind, d.char:GetAttribute("CarryShare"))
+	if sent then
+		for _, item in kind.items do
+			if rng:NextNumber() <= (item[4] or 1) then
+				local count = rng:NextInteger(item[2], item[3])
+				if count > 0 and Items.Finds[item[1]] and #lifts < LIFT.Most then
+					raise(d, item[1], count)
+				elseif count > 0 then
+					hand(player, { { item[1], count, count, 1 } })
+				end
+			end
+		end
+	end
+	local pearls = SAILING.pearls(player, kindId)
+	if not sent and not hand(player, kind.items) then
 		a.finds[index] = model
 		say(player, "Your pack is full. A lift bladder would take something up.")
 		return
 	end
+	if pearls then hand(player, pearls) end
+	SAILING.found(player, a.site) -- [ElysiumJobPerks]
 	model:Destroy()
 	spent[a.site.id .. ":" .. index] = Config.Finds.Tides
 	if a.site.guard and held(player, a.site) then
@@ -7168,6 +7195,34 @@ local function endLift(l: Lift)
 	l.part:Destroy()
 end
 
+-- [ElysiumJobPerks] ties a bladder to something and lets go
+function raise(d: Diver, id: string, count: number)
+	local p, now = d.root.Position, SeaClock.now()
+	local part = plain(Vector3.new(2.4, 2.4, 2.4), CFrame.new(p), Theme.Dive.Bladder, "Ball", folder)
+	part.Name = "DiveLift"
+	local l: Lift = { part = part, x = p.X, z = p.Z, y0 = p.Y, t0 = now, id = id, count = count }
+	part:SetAttribute("Y0", p.Y)
+	part:SetAttribute("T0", now)
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText, prompt.ObjectText = "Take", ("%s x%d"):format(Items.Items[id].name, count)
+	prompt.HoldDuration, prompt.MaxActivationDistance, prompt.RequiresLineOfSight = Config.Finds.Hold, LIFT.Reach, false
+	prompt.Parent = part
+	prompt.Triggered:Connect(function(who) -- goes with the part
+		local root = who.Character and who.Character:FindFirstChild("HumanoidRootPart")
+		if l.count <= 0 or not root or ((root :: BasePart).Position - part.Position).Magnitude > LIFT.Reach + 8 then
+			return
+		end
+		local had = l.count
+		l.count = 0
+		local left = hook("GiveItem", who, id, had)
+		l.count = if type(left) == "number" then left else had
+		if l.count <= 0 then
+			endLift(l)
+		end
+	end)
+	table.insert(lifts, l)
+end
+
 local function liftUp(player: Player, d: Diver): (boolean, string?)
 	local c = host and host.current(player)
 	if not c or not d.under then
@@ -7193,30 +7248,7 @@ local function liftUp(player: Player, d: Diver): (boolean, string?)
 	if count <= 0 then
 		return false, "You carry nothing the sea gave you."
 	end
-	local p, now = d.root.Position, SeaClock.now()
-	local part = plain(Vector3.new(2.4, 2.4, 2.4), CFrame.new(p), Theme.Dive.Bladder, "Ball", folder)
-	part.Name = "DiveLift"
-	local l: Lift = { part = part, x = p.X, z = p.Z, y0 = p.Y, t0 = now, id = id, count = count }
-	part:SetAttribute("Y0", p.Y)
-	part:SetAttribute("T0", now)
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText, prompt.ObjectText = "Take", ("%s x%d"):format(Items.Items[id].name, count)
-	prompt.HoldDuration, prompt.MaxActivationDistance, prompt.RequiresLineOfSight = Config.Finds.Hold, LIFT.Reach, false
-	prompt.Parent = part
-	prompt.Triggered:Connect(function(who) -- goes with the part
-		local root = who.Character and who.Character:FindFirstChild("HumanoidRootPart")
-		if l.count <= 0 or not root or ((root :: BasePart).Position - part.Position).Magnitude > LIFT.Reach + 8 then
-			return
-		end
-		local had = l.count
-		l.count = 0
-		local left = hook("GiveItem", who, id, had)
-		l.count = if type(left) == "number" then left else had
-		if l.count <= 0 then
-			endLift(l)
-		end
-	end)
-	table.insert(lifts, l)
+	raise(d, id, count)
 	return true, nil
 end
 
@@ -7974,6 +8006,17 @@ local function own(a, r)
 	if #r > #a and r:sub(1, #a) == a then piece = r:sub(#a + 1) elseif #r > #a and r:sub(-#a) == a then piece = r:sub(1, #r - #a) end
 	return string.find(piece, MARK, 1, true) and piece or r
 end
+-- a piece that another thread has rewritten since: from its first line to its end mark
+local function rewritten(src, piece)
+	for _, first in ipairs({ [=[
+	if target.char:GetAttribute("Swim") then -- [ElysiumDiving] a swimmer is met where the body lies
+]=] }) do
+		local at = piece:sub(1, #first) == first and string.find(src, first, 1, true)
+		local _, last = string.find(src, MARK .. " end\n", at or 1, true)
+		if at and last then return at, last end
+	end
+	return nil
+end
 -- 1. work out every patched source first; any missing anchor stops the whole install
 local planned = {}
 for _, p in ipairs(PATCHES) do
@@ -8000,7 +8043,9 @@ for _, p in ipairs(PATCHES) do
 			src = src:sub(1, again - 1) .. src:sub(again + #piece)
 			applied += 1
 		end
-		if not there then
+		if not there and rewritten(src, piece) then
+			log(("hunk %d stands in another thread's form, kept: %s"):format(i, p.path))
+		elseif not there then
 			local at = string.find(src, a, 1, true)
 			assert(at, ("anchor %d not found in %s"):format(i, p.path))
 			assert(not string.find(src, a, at + 1, true), ("anchor %d twice in %s"):format(i, p.path))

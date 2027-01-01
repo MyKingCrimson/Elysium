@@ -376,7 +376,7 @@ local function slowWater(p: Vector3, now: number, char: Model)
 	env.cx, env.cz = Sea.current(p.X, p.Z, now)
 	env.floor = if Sea.pool() then Sea.bed(p.X, p.Z) else Sites.floor(p.X, p.Z, Sea.bed(p.X, p.Z))
 	env.load = tonumber(char:GetAttribute("CarryShare")) or 0
-	env.armour = tonumber(char:GetAttribute("GearArmor")) or 0
+	env.armour = player:GetAttribute("CardSwimInIron") and 0 or tonumber(char:GetAttribute("GearArmor")) or 0 -- [ElysiumJobPerks]
 	env.stone = char:GetAttribute("DiveStone") == true
 	ruleEnv.region = Sea.region(p.X, p.Z)
 	local hour = game:GetService("Lighting").ClockTime
@@ -649,6 +649,7 @@ local function heard(what: string, a: any, ...: any)
 		rules.breath, rules.cold, rules.greased, rules.wort, rules.vigor = a.breath, a.cold, a.greased, a.wort, a.vigor
 		rules.lungs = a.lungs -- [ElysiumAbilities]
 		rules.hardy = a.hardy -- [ElysiumCards]
+		rules.still = a.still -- [ElysiumJobPerks]
 		ruleEnv.kit, ruleEnv.byShip = a.kit, a.byShip
 		ruleEnv.breath, ruleEnv.cold, ruleEnv.press = a.boons[1], a.boons[2], a.boons[3]
 		view.taken, view.heed = a.taken, a.heed

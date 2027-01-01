@@ -311,6 +311,17 @@ local function own(a, r)
 	if #r > #a and r:sub(1, #a) == a then piece = r:sub(#a + 1) elseif #r > #a and r:sub(-#a) == a then piece = r:sub(1, #r - #a) end
 	return string.find(piece, MARK, 1, true) and piece or r
 end
+-- a piece that another thread has rewritten since: from its first line to its end mark
+local function rewritten(src, piece)
+	for _, first in ipairs({ [=[
+	if target.char:GetAttribute("Swim") then -- [ElysiumDiving] a swimmer is met where the body lies
+]=] }) do
+		local at = piece:sub(1, #first) == first and string.find(src, first, 1, true)
+		local _, last = string.find(src, MARK .. " end\n", at or 1, true)
+		if at and last then return at, last end
+	end
+	return nil
+end
 -- 1. work out every source first
 local planned = {}
 for _, p in ipairs(PATCHES) do
@@ -325,7 +336,12 @@ for _, p in ipairs(PATCHES) do
 			else -- another thread's lines stand between the anchor and the piece
 				local piece = own(a, r)
 				at = piece ~= r and string.find(src, piece, 1, true)
-				if at then src = src:sub(1, at - 1) .. src:sub(at + #piece) end
+				if at then
+					src = src:sub(1, at - 1) .. src:sub(at + #piece)
+				else
+					local from, last = rewritten(src, own(a, r))
+					if from then src = src:sub(1, from - 1) .. src:sub(last + 1) end
+				end
 			end
 		end
 		if string.find(src, MARK, 1, true) then

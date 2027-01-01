@@ -234,6 +234,7 @@ function Look.step(dt: number, under: boolean, depth: number, now: number, inner
 		from += (ownWater.near * 0.75 - from) * ownShare -- the first of the three steps in which the painted water closes begins well before its middle
 		sight += (ownWater.near + ownWater.far * VEIL.Full - sight) * ownShare
 	end
+	sight *= game:GetService("Players").LocalPlayer:GetAttribute("SharpGlass") or 1 -- [ElysiumJobPerks]
 	Lighting.FogColor, Lighting.FogStart, Lighting.FogEnd = fog, from, sight
 	local top = CFrame.new(eye.X, eye.Y + depth, eye.Z)
 	for i, p in walls do

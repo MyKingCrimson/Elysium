@@ -24,6 +24,7 @@ export type State = {
 	greased: number, wort: number, -- seconds left
 	hardy: number?, -- [ElysiumCards] a card slows the cold down
 	squeezed: number, -- studs too deep
+	still: number?, -- [ElysiumJobPerks] a perk makes still lungs use less
 	lungs: number?, -- [ElysiumAbilities] a card makes the breath last longer
 }
 
@@ -99,7 +100,7 @@ function Rules.step(s: State, env: Env, dt: number): number
 	local full = Rules.full(s)
 	s.squeezed = if env.under then math.max(0, env.depth - Rules.limit(env.kit, env.press)) else 0
 	if env.under then
-		local rate = if env.effort >= 2 then B.Strong elseif env.effort >= 1 then B.Swim else B.Idle
+		local rate = if env.effort >= 2 then B.Strong elseif env.effort >= 1 then B.Swim else B.Idle * (s.still or 1) -- [ElysiumJobPerks]
 		rate *= env.breath * 2 ^ (s.squeezed / P.Breath)
 		s.breath = math.min(s.breath, full) - rate * dt
 		if s.breath <= 0 then

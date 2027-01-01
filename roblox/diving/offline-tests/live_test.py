@@ -16,8 +16,9 @@ for f in os.listdir(folder):
         start[p] = open(os.path.join(folder, f), encoding='utf-8').read().replace('\r\n', '\n')
 missing = wanted - set(start)
 lines = ['local START = {}'] + ['START["%s"] = %s' % (p, B.long(s)) for p, s in start.items()]
+kept = tuple(B.KEPT)
 pieces = [(p, r[len(a):] if r.startswith(a) else r[:-len(a)] if r.endswith(a) else r) for p, ps in B.PATCHES for a, r in ps]
-lines += ['local PIECES = { %s }' % ', '.join('{ "%s", %s }' % (p, B.long(x)) for p, x in pieces)]
+lines += ['local PIECES = { %s }' % ', '.join('{ "%s", %s }' % (p, B.long(x.split('\n')[0] if x.startswith(kept) else x)) for p, x in pieces)]
 lines += ['local function INSTALL()\n%s\nend' % B.build()]
 code = code.replace('if path:find("Server$") then "Script"', 'if path:find("Server$") then "Script" elseif path:find("InstallBackup$") then "Folder"')
 code += '''

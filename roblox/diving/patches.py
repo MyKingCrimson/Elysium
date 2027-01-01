@@ -85,6 +85,8 @@ def before_heed(text):  # the row "The leviathan of a held place" came last
     kept = [l for l in lines if 'call("Dive", "heed"' not in l]
     assert len(kept) == len(lines) - 1
     return "\n".join(kept)
+# The weapons' installer keeps this block with its own measures of a body (BOXES.Margin).
+KEPT = ['	if target.char:GetAttribute("Swim") then -- [ElysiumDiving] a swimmer is met where the body lies\n']
 WAS = [
     ("StarterPlayer.StarterPlayerScripts.AdminClient", before_heed(tab(BEASTS, SITES)), tab(BEASTS, SITES)),
     ("StarterPlayer.StarterPlayerScripts.AdminClient", before_heed(tab(BEASTS, FILMS)), tab(BEASTS, SITES)),
