@@ -150,7 +150,7 @@ function Vault.dim(self: any, x: number, z: number, now: number): number
 	local near = exp(-(aside / (P.Wide * 3.2)) ^ 2) * whole
 	local before = exp(-((along - 300) / 800) ^ 2)
 	local behind = soft(200, -900, along) * (1 - soft(-P.Long * 1.1, -P.Long * 1.1 - 3200, along))
-	return 1 + near * (0.55 * before - 0.55 * behind)
+	return 1 + near * (0.5 * before - 0.42 * behind)
 end
 
 return Vault

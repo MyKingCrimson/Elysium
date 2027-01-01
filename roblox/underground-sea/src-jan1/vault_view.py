@@ -3,7 +3,7 @@ import sys,os,pickle,math,numpy as np; sys.path.insert(0,os.path.dirname(os.path
 import bpy; from mathutils import Vector,Matrix; from PIL import Image,ImageFilter
 OUT,NPZ,PIC,ox,oz,ts,W=sys.argv[1],sys.argv[2],sys.argv[3],float(sys.argv[4]),float(sys.argv[5]),[float(t) for t in sys.argv[6].split(',')],int(sys.argv[7])
 d=np.load(NPZ); R=d['R'].astype(float); lens=float(d['lens']); p=d['pos']; im=Image.open(PIC); H=round(W*im.size[1]/im.size[0]); eye=(ox+p[0]*10,-3000+p[2]*10,oz-p[1]*10)
-A=pickle.load(open('/tmp/f/vault.pkl','rb')); F,T=dump(eye[0],eye[2],ts); MIST=np.array([9,15,19])/255; FOG=3000
+A=pickle.load(open('/tmp/f/vault.pkl','rb')); F,T=dump(eye[0],eye[2],ts); MIST=np.array([9,15,19])/255; FOG=3000; FULL=int(os.environ.get('FULL',3))
 for o in list(bpy.data.objects): bpy.data.objects.remove(o)
 def lin(c): c=np.clip(c,0,1); return np.where(c<=.04045,c/12.92,((c+.055)/1.055)**2.4)
 def draw(dd): return dd if dd<700 else 700+(dd-700)*.08
@@ -39,6 +39,10 @@ for k,q in enumerate(T):
     for o in [o for o in bpy.data.objects if o.type in('MESH','EMPTY')]: bpy.data.objects.remove(o)
     for n,(fid,kind,fx,fz,fy,fd) in enumerate(F,1):
         K='Vault'+'ABC'[int(kind)-1]+'_'; at=(fx,-1560,fz)
+        if n>FULL:                                                   # far ones: four light shapes
+            for (a,i),v_ in q['Q'].items():
+                if a==n: add(f'{K}F{i:02d}',at,fy,v_[0],fd)
+            continue
         for (a,i),v_ in q['P'].items():
             if a==n: add(f'{K}P{i:02d}',at,fy,v_[0],fd)
         for (a,i),v_ in q['G'].items():

@@ -46,11 +46,11 @@ return {
 	Roof = { -- BelowVault (numbers) and BelowRoof (parts): hanging rock lit by what lives on it
 		Height = -1560, -- the roof; the masses hang up to 900 under it
 		Mass = 2600, Deep = 900, -- half the width of a field, and how far it hangs down
-		Closest = 0.64, -- never drawn larger than this share of its true size: a part may not be longer than 2048 studs
+		Closest = 0.57, -- never drawn larger than this share of its true size: a part may not be longer than 2048 studs
 		Near = 700, Press = 0.08, -- what is farther than Near is drawn nearer, in its true direction and size: every further stud counts for so much
-		Fields = { Cell = 5300, Stray = 0.26, Reach = 9600, Most = { 4, 6, 8, 9 } }, -- Most by quality level
+		Fields = { Cell = 3700, Stray = 0.18, Reach = 9600, Most = { 7, 9, 11, 12 }, Full = { 1, 1, 2, 3 }, Turn = 3 }, -- by quality level: Most are hung, the nearest Full of them in all their shapes, the others in four light ones; Turn: seconds the change takes
 		Waves = { Long = 5200, Speed = 210, Rest = 0.78, Own = 0.12, Strong = 0.3 },
-		Flare = { Every = 80, Lasts = 7 }, -- a handful of lights that rises now and then; twelve handfuls a field
+		Flare = { Every = 80, Lasts = 7 }, -- a handful of lights that rises now and then; eight handfuls a field
 		Body = { Region = 12000, Every = 170, Speed = 130, Long = 4200, Wide = 560, Below = 800, Pieces = 20, Front = 0.6 },
 		Curtain = { 0, 5, 7, 9 }, Sway = 0.045, -- curtains of threads a field, by quality level; how far they swing (radians)
 		Clock = { 0.25, 0.15, 0.1, 0.07 }, -- seconds between two looks at the brightness, by quality level

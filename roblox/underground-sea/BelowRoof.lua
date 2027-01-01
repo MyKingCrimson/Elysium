@@ -15,17 +15,18 @@ local vault = (require(RS:WaitForChild("BelowVault")) :: any).new(ROOF, Data)
 
 local BelowRoof = {}
 type Piece = { part: BasePart, size: Vector3, off: Vector3, turn: CFrame, kind: string, n: number, pivot: Vector3?, bright: number }
-type Hung = { field: any, pieces: { Piece }, k: number, want: number, fade: number }
+type Hung = { field: any, pieces: { Piece }, full: boolean, turnTo: boolean, mix: number, k: number, want: number, fade: number } -- mix: 0 = the quarters breathe as one (as the far shapes do), 1 = every colony for itself
 local folder: Folder? = nil
 local hung: { [number]: Hung } = {} -- by the field's id
 local order: { Hung } = {}
-local spare: { [number]: { { Piece } } } = {} -- a field's pieces wait here for the next field of its kind
+local spare: { [string]: { { Piece } } } = {} -- a field's pieces wait here for the next field of its kind
 local body: { [string]: { BasePart } } = {}
 local cliffParts: { BasePart } = {}
 local cliffLights: { PointLight } = {}
 local lights: { any } = {}
 local seenAt: Vector3? = nil
 local lastEye: Vector3? = nil
+local lastNow = 0
 local islandsAt, turnAt, turn, lit = -math.huge, 0, 0, 0.5
 local islands: { { x: number, z: number, top: number, wide: number } } = {}
 
@@ -45,8 +46,18 @@ local function copy(name: string): BasePart?
 	return p
 end
 
-local function pieces(kind: number): { Piece }
-	local old = spare[kind] and table.remove(spare[kind])
+local function shelf(kind: number, full: boolean): { { Piece } }
+	local name = kind .. (if full then "full" else "far")
+	spare[name] = spare[name] or {}
+	return spare[name]
+end
+local function putAway(h: Hung)
+	for _, q in h.pieces do q.part.Parent, q.bright = nil, -1 end
+	table.insert(shelf(h.field.kind, h.full), h.pieces)
+end
+
+local function pieces(kind: number, full: boolean): { Piece }
+	local old = table.remove(shelf(kind, full))
 	if old then
 		for _, q in old do q.part.Parent = folder end
 		return old
@@ -62,8 +73,12 @@ local function pieces(kind: number): { Piece }
 			end
 		end
 	end
+	if not full then
+		add("F", 4)
+		return out
+	end
 	add("P", #Data[kind].pockets)
-	add("G", 12)
+	add("G", 8)
 	add("C", math.min(#Data[kind].curtains, ROOF.Curtain[level()]))
 	return out
 end
@@ -124,13 +139,17 @@ local function list()
 	lights = out
 end
 
--- colonies, and the small hearts of light on them (three rhythms in each quarter of a field)
+-- colonies, and the small hearts of light on them (two rhythms in each quarter of a field)
+local function quarterGlow(f: any, n: number, now: number): (number, number, number)
+	local x, _, z = vault:spot(f, Data[f.kind].groups[n])
+	return vault:breath(x, z, f.id + n * 17, now) * vault:dim(x, z, now), x, z
+end
 local function pocketGlow(f: any, n: number, now: number): (number, number, number)
 	local x, _, z = vault:spot(f, Data[f.kind].pockets[n])
 	return vault:breath(x, z, f.id + n * 17, now) * vault:dim(x, z, now), x, z
 end
 local function heartGlow(f: any, n: number, now: number): number
-	local x, _, z = vault:spot(f, Data[f.kind].groups[(n - 1) // 3 + 1])
+	local x, _, z = vault:spot(f, Data[f.kind].groups[(n - 1) // 2 + 1])
 	return (vault:breath(x, z, f.id + n * 31, now) * 0.8 + 0.35 * vault:flare(f.id + n * 53, now)) * vault:dim(x, z, now)
 end
 
@@ -138,7 +157,11 @@ function BelowRoof.lights(): { any } return lights end
 function BelowRoof.glow(i: number, now: number): number
 	local l = lights[i]
 	if not l then return 0 end
-	return math.clamp(if l.soft then (pocketGlow(l.field, l.pocket, now)) else heartGlow(l.field, l.group, now), 0, 1)
+	local h = hung[l.field.id]
+	local quarter = if l.soft then Data[l.field.kind].pockets[l.pocket][5] else (l.group - 1) // 2 + 1
+	local all, own = (quarterGlow(l.field, quarter, now)), 0
+	if h and h.mix > 0 then own = if l.soft then (pocketGlow(l.field, l.pocket, now)) else heartGlow(l.field, l.group, now) end
+	return math.clamp(all + (own - all) * (if h then h.mix else 0), 0, 1)
 end
 function BelowRoof.near(): number return lit end
 
@@ -149,6 +172,7 @@ local function gather(at: Vector3)
 	local most = ROOF.Fields.Most[level()]
 	local edge = if all[most + 1] then math.min(all[most + 1].d, ROOF.Fields.Reach) else ROOF.Fields.Reach
 	local keep: { [number]: boolean } = {}
+	local near: { { h: Hung, d: number } } = {}
 	local changed = false
 	table.clear(order)
 	for n = 1, math.min(most, #all) do
@@ -156,24 +180,70 @@ local function gather(at: Vector3)
 		keep[f.id] = true
 		local h = hung[f.id]
 		if not h then
-			h = { field = f, pieces = pieces(f.kind), k = 0, want = 0.2, fade = 0 }
+			local full = lastEye == nil and n <= ROOF.Fields.Full[level()]
+			h = { field = f, pieces = pieces(f.kind, full), full = full, turnTo = full, mix = if full then 1 else 0, k = 0, want = 0.2, fade = 0 }
 			hung[f.id] = h
 			changed = true
 		end
+		near[n] = { h = h, d = f.d - (if h.turnTo then 500 else 0) } -- one that is whole stays so a little longer, or two would swap back and forth
 		h.fade = math.clamp((edge - f.d) / (edge * 0.12), 0, 1) -- the last one comes up out of the dark, it never pops
 		table.insert(order, h)
 	end
 	for id, h in hung do
 		if not keep[id] then
-			local shelf = spare[h.field.kind] or {}
-			spare[h.field.kind] = shelf
-			for _, q in h.pieces do q.part.Parent, q.bright = nil, -1 end
-			table.insert(shelf, h.pieces)
+			putAway(h)
 			hung[id] = nil
 			changed = true
 		end
 	end
+	table.sort(near, function(a, b) return a.d < b.d end)
+	for n, v in near do v.h.turnTo = n <= ROOF.Fields.Full[level()] end
 	if changed then list() end
+end
+
+-- how bright its pieces are now; also how much light hangs right overhead
+local function colour(h: Hung, eye: Vector3, now: number): (number, number)
+	local f = h.field
+	local sum, over = 0, 0
+	for _, q in h.pieces do
+		local b: number
+		if q.kind == "F" then
+			b = (quarterGlow(f, q.n, now))
+		elseif q.kind == "G" then
+			b = heartGlow(f, q.n, now)
+		else
+			local x, z: number
+			if q.kind == "P" then
+				b, x, z = pocketGlow(f, q.n, now)
+				if (x - eye.X) ^ 2 + (z - eye.Z) ^ 2 < 4e6 then sum += b over += 1 end
+			else
+				local cx, _, cz = vault:spot(f, Data[f.kind].curtains[q.n])
+				b = vault:breath(cx, cz, f.id + q.n * 17, now) * vault:dim(cx, cz, now) * 1.1
+			end
+		end
+		if q.kind ~= "F" and h.mix < 1 then
+			local D = Data[f.kind]
+			local all = (quarterGlow(f, if q.kind == "G" then (q.n - 1) // 2 + 1 elseif q.kind == "P" then D.pockets[q.n][5] else D.curtains[q.n][4], now))
+			b = all + (b - all) * h.mix
+		end
+		b = math.clamp(b, 0, 1) * h.fade
+		if math.abs(b - q.bright) > 0.008 then
+			q.bright = b
+			q.part.Color = Color3.new(b, b, b)
+		end
+	end
+	return sum, over
+end
+
+-- from far shapes to whole ones and back: only while the quarters breathe as one do the two look the same, so that comes first
+local function change(h: Hung, step: number)
+	if h.full ~= h.turnTo and h.mix <= 0 then
+		putAway(h)
+		h.full = h.turnTo
+		h.pieces, h.k = pieces(h.field.kind, h.full), 0
+		colour(h, workspace.CurrentCamera.CFrame.Position, workspace:GetServerTimeNow())
+	end
+	h.mix = math.clamp(h.mix + (if h.full and h.turnTo then step else -step), 0, 1)
 end
 
 -- the cliff: its lights hang in the cracks, a few true lights throw their shine on the stone
@@ -294,7 +364,10 @@ function BelowRoof.frame()
 	local parts: { BasePart }, places: { CFrame } = {}, {}
 	local still = lastEye ~= nil and (eye - lastEye).Magnitude < 0.02
 	lastEye = eye
+	local since = math.min(now - lastNow, 0.1)
+	lastNow = now
 	for _, h in order do
+		change(h, since / ROOF.Fields.Turn)
 		local f = h.field
 		local moved = not still
 		if h.k == 0 or math.abs(h.want / h.k - 1) > 0.04 then setSize(h) moved = true end
@@ -320,28 +393,7 @@ function BelowRoof.frame()
 		turnAt = os.clock() + ROOF.Clock[level()] / 3
 		turn = turn % #order + 1
 		local h = order[turn]
-		local f = h.field
-		local sum, over = 0, 0
-		for _, q in h.pieces do
-			local b: number
-			if q.kind == "G" then
-				b = heartGlow(f, q.n, now)
-			else
-				local x, z: number
-				if q.kind == "P" then
-					b, x, z = pocketGlow(f, q.n, now)
-					if (x - eye.X) ^ 2 + (z - eye.Z) ^ 2 < 4e6 then sum += b over += 1 end
-				else
-					local cx, _, cz = vault:spot(f, Data[f.kind].curtains[q.n])
-					b = vault:breath(cx, cz, f.id + q.n * 17, now) * vault:dim(cx, cz, now) * 1.1
-				end
-			end
-			b = math.clamp(b, 0, 1) * h.fade
-			if math.abs(b - q.bright) > 0.008 then
-				q.bright = b
-				q.part.Color = Color3.new(b, b, b)
-			end
-		end
+		local sum, over = colour(h, eye, now)
 		if over > 0 then lit += (math.clamp(sum / over, 0, 1) - lit) * 0.2 end
 	end
 	local home = folder:FindFirstChild("Fill") :: Part?
@@ -371,7 +423,7 @@ end
 
 function BelowRoof.hide()
 	if folder then folder:Destroy() end
-	for _, shelf in spare do for _, set in shelf do for _, q in set do q.part:Destroy() end end end
+	for _, sets in spare do for _, set in sets do for _, q in set do q.part:Destroy() end end end
 	for _, pool in body do for _, p in pool do p:Destroy() end end
 	folder, seenAt, lastEye, shower, showerTurn = nil, nil, nil, nil, -1
 	table.clear(hung) table.clear(order) table.clear(spare) table.clear(body)

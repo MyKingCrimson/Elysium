@@ -17,7 +17,7 @@ def build(seed,LX=3900,LY=2800,step=26,masses=17,colonies=15):
     Hh=np.zeros_like(X); C=[]
     spine=r.uniform(-.25,.25)
     for i in range(masses):                                       # hanging masses, long ones, along a crooked spine
-        t=(i+.5)/masses*2-1; c=np.array([t*LX*.40+r.normal(0,70),math.sin(t*2.6+seed)*LY*.20+r.normal(0,LY*.13)]); a=r.uniform(190,420)*(1.15-.55*abs(t)); b=a*r.uniform(.38,.7); th=spine+r.normal(0,.7); h=r.uniform(260,860)*(1.1-.55*abs(t)); C.append((c,a,b,th,h))
+        t=(i+.5)/masses*2-1; c=np.array([t*LX*.40+r.normal(0,70),math.sin(t*2.6+seed)*LY*.20+r.normal(0,LY*.13)]); a=r.uniform(190,420)*(1.15-.55*abs(t)); b=a*r.uniform(.38,.7); th=spine+r.normal(0,.7); h=r.uniform(420,900)*(1.08-.40*abs(t)); C.append((c,a,b,th,h))
         u=(wx-c[0])*math.cos(th)+(wy-c[1])*math.sin(th); v=-(wx-c[0])*math.sin(th)+(wy-c[1])*math.cos(th); an=np.arctan2(v/b,u/a); d=np.sqrt((u/a)**2+(v/b)**2)
         d=d*(1+.10*np.sin(an*r.integers(9,15)+i)+.05*np.sin(an*r.integers(21,33)+2*i))      # drapery: folds that run down its flanks
         k=np.clip(1.25-d,0,1); k=k*k*(3-2*k); tip=.84+.30*n3(wx/190+i,wy/160); Hh=np.maximum(Hh,h*(k**.8)*tip)
@@ -27,7 +27,7 @@ def build(seed,LX=3900,LY=2800,step=26,masses=17,colonies=15):
     P=np.stack([X,Y,-Hh],-1); gx=np.gradient(P,axis=0); gy=np.gradient(P,axis=1); N=np.cross(gy,gx); N/=np.linalg.norm(N,axis=-1,keepdims=True)
     occ=sum(np.clip((np.roll(np.roll(Hh,a,0),b,1)-Hh)/(step*max(abs(a),abs(b))),0,1.6) for a,b in((2,0),(-2,0),(0,2),(0,-2),(4,4),(-4,-4),(4,-4),(-4,4)))/8   # how deep in a fold
     # colonies: a few seeds on flanks, lights drawn to folds near them
-    flank=1-abs(N[...,2]); w=(flank*(Hh>60)*e).ravel(); V=P.reshape(-1,3); Nn=N.reshape(-1,3); cs=[]
+    flank=1-abs(N[...,2]); w=(flank*(Hh>60)*e*np.clip(Hh/420,.12,1)**1.6).ravel(); V=P.reshape(-1,3); Nn=N.reshape(-1,3); cs=[]
     while len(cs)<colonies:
         q=V[r.choice(len(V),p=w/w.sum())]
         if all(np.linalg.norm((q-k)[:2])>400 for k in cs): cs.append(q)
@@ -59,7 +59,7 @@ def build(seed,LX=3900,LY=2800,step=26,masses=17,colonies=15):
     flat=(Hh.ravel()[Q].max(1)<14)                                  # nothing where the roof is bare
     Q=Q[~flat]; hx=np.gradient(Hh,axis=0)/step; hy=np.gradient(Hh,axis=1)/step; g2=hx**2+hy**2+1e-6; mv=np.clip(14-Hh,0,None); rim=(np.isin(np.arange(Hh.size),Q)&(Hh.ravel()<14))   # the outline follows the rock, not the grid
     for d_,h_ in((0,hx),(1,hy)): V[rim,d_]+=np.clip(mv*h_/g2,-step*1.1,step*1.1).ravel()[rim]
-    GROW=np.array([1.28,1.28,1.06]); V=V*GROW; lp=lp*GROW; T=[[(a*1.28,b*1.28,z*1.06,l,bw,da,ph) for a,b,z,l,bw,da,ph in t] for t in T]; return dict(V=V,Q=Q,C=np.clip(E,0,1),cell=cell,col=cs,big=big,lights=lp,lb=lb,lk=lk,I=I,tint=tint,H=Hh,threads=T,base=V,N=Nn)
+    GROW=np.array([1.28,1.28,1.06]); V=V*GROW; lp=lp*GROW; T=[[(a*1.28,b*1.28,z*1.06,l,bw,da,ph) for a,b,z,l,bw,da,ph in t] for t in T]; return dict(V=V,Q=Q,C=np.clip(E,0,1),cell=cell,col=cs,big=big,lights=lp,lb=lb,lk=lk,I=I,tint=tint,H=Hh,threads=T,base=V,N=Nn,nx=nx,ny=ny)
 def curtain(ths,base,wide=6.5,seg=7):
     V=[];F=[];C=[]
     for x,y,z,l,bow,da,ph in ths:
@@ -88,6 +88,35 @@ def dots(f,pick,rng,core):
         Q1,c1=lay(p+ring*r*.45,4.); V+=[p[0],*Q1,*Q]; C+=[mid,*(c1*.62+mid*.38),*c]
         for j in range(m): h=(j+1)%m; F+=[(o,o+1+j,o+1+h),(o+1+j,o+1+m+j,o+1+m+h),(o+1+j,o+1+m+h,o+1+h)]
     return np.array(V),F,np.array(C)
+def far(f,reg):
+    """the same field for the distance: every second point of the rock, every light one small lozenge, every thread one blade; a mesh a quarter, all its light baked in"""
+    nx,ny=f['nx'],f['ny']; col=(BG+f['C']*(1-BG)).reshape(nx,ny,3); col=gaussian_filter(col,(.8,.8,0)); V=f['V'].reshape(nx,ny,3); keep=np.zeros((nx,ny),bool); keep.ravel()[np.unique(f['Q'])]=True; cell=f['cell'].reshape(nx,ny); rng=np.random.default_rng(4)
+    N=f['N'].reshape(-1,3); N=np.where(N[:,2:]>0,-N,N); out=[]
+    th=[(t,int(reg[np.argmin(((f['pk'][:,:2]-np.array([[np.mean([x[0] for x in t]),np.mean([x[1] for x in t])]]))**2).sum(1))])) for t in f['threads'] if len(t)>=8]
+    for g in range(4):
+        ix={}; VV=[]; CC=[]; F=[]
+        def at(i,j):
+            if (i,j) not in ix: ix[i,j]=len(VV); VV.append(V[i,j]); CC.append(col[i,j])
+            return ix[i,j]
+        for i in range(0,nx-2,2):
+            for j in range(0,ny-2,2):
+                c=[(i,j),(i,j+2),(i+2,j+2),(i+2,j)]
+                if reg[cell[i,j]]==g and sum(keep[q] for q in c)>=3: F.append(tuple(at(*q) for q in c))
+        for i in np.where(reg[f['lk']]==g)[0]:
+            k=f['kind'][i]
+            if k==0 and rng.random()<.45: continue
+            b=f['lb'][i]; n=N[b]; t=np.cross(n,[0,0,1.]) if abs(n[2])<.95 else np.array([1.,0,0]); t/=np.linalg.norm(t); u=np.cross(n,t); p=f['lights'][i]+n*9; r=(8,11,14)[k]*f['size'][i]; c=np.minimum(BG+f['C'][b]*.5+np.array([.50,.78,.76])*(.62,.85,1.)[k],1)
+            if k==0: o=len(VV); VV+=[p+t*r,p+u*r,p-t*r,p-u*r]; CC+=[c]*4; F.append((o,o+1,o+2,o+3)); continue
+            o=len(VV); q_=p+n*5; VV+=[q_+t*r*.6,q_+u*r*.6,q_-t*r*.6,q_-u*r*.6]; CC+=[c]*4; F.append((o,o+1,o+2,o+3)); o=len(VV); R=r*2.3; rim=BG+f['C'][b]*(1-BG); VV.append(p); CC.append(rim+(c-rim)*.38)
+            for w in range(6): VV.append(p-n*7+(t*math.cos(w*1.0472)+u*math.sin(w*1.0472))*R); CC.append(rim)
+            F+=[(o,o+1+w,o+1+(w+1)%6) for w in range(6)]
+        for t,q in th:
+            if q!=g: continue
+            for x,y,z,l,bow,da,ph in t:
+                d=np.array([math.cos(da),math.sin(da),0]); o=len(VV); rr=np.random.default_rng(int(ph*1e6)); VV+=[np.array([x,y,z])-d*1.6,np.array([x,y,z])+d*1.6,np.array([x,y,z-l])+d*(bow+1.2),np.array([x,y,z-l])+d*(bow-1.2)]; CC+=[BG+np.array([.44,.80,.78])*.14]*2+[BG+np.array([.44,.80,.78])*.30]*2; F.append((o,o+1,o+2,o+3))
+                for b in (rr.uniform(.45,.95),1.): o=len(VV); q_=np.array([x,y,z-l*b])+d*bow*b*b; VV+=[q_+d*4.5,q_+[0,0,6],q_-d*4.5,q_-[0,0,6]]; CC+=[np.minimum(BG+np.array([.44,.80,.78])*(.35+.55*b),1)]*4; F.append((o,o+1,o+2,o+3))
+        out.append((np.array(VV),F,np.array(CC)))
+    return out
 def parts(seed):
     """one variant: {name: (V,F,C)}, and what the game must know of it"""
     f=build(seed); rng=np.random.default_rng(seed+5); n=len(f['I']); o=np.argsort(-f['I']); f['kind']=np.zeros(n,int); f['kind'][o[:max(n//50,1)]]=2; f['kind'][o[n//50:n//6]]=1
@@ -99,12 +128,15 @@ def parts(seed):
         P[f'P{k+1:02d}']=(V,F,C); l=f['lights'][f['lk']==k]; meta['pockets'].append((l.mean(0) if len(l) else f['col'][k]).tolist()+[float(f['big'][k])])
     pc=np.array(meta['pockets'])[:,:2]; o=np.argsort(pc[:,0]); reg=np.zeros(len(pc),int); h=len(o)//2
     for a,q in enumerate((o[:h],o[h:])): q=q[np.argsort(pc[q,1])]; reg[q[:len(q)//2]]=a*2; reg[q[len(q)//2:]]=a*2+1
-    grp=reg[f['lk']]*3+rng.integers(0,3,n); meta['groups']=[f['lights'][grp//3==a].mean(0).tolist() for a in range(4)]       # four quarters, three rhythms in each
-    for g in range(12): P[f'G{g+1:02d}']=dots(f,np.where((grp==g)&~still_)[0],rng,True)
+    grp=reg[f['lk']]*2+rng.integers(0,2,n); meta['groups']=[f['lights'][grp//2==a].mean(0).tolist() for a in range(4)]       # four quarters, two rhythms in each
+    for g in range(8): P[f'G{g+1:02d}']=dots(f,np.where((grp==g)&~still_)[0],rng,True)
+    f['pk']=np.array(meta['pockets'])[:,:2]
+    for a,m_ in enumerate(far(f,reg)): P[f'F{a+1:02d}']=m_
+    for k in range(len(reg)): meta['pockets'][k].append(int(reg[k])+1)
     for i in np.where(f['kind']==2)[0]: meta['bright'].append(f['lights'][i].tolist()+[30.,int(grp[i])+1])
     for k,t in enumerate(f['threads']):
         if len(t)<8: continue
-        V,F,C=curtain(t,BG); P[f'C{len(meta["curtains"])+1:02d}']=(V,F,np.minimum(C,1)); meta['curtains'].append([float(np.mean([x[0] for x in t])),float(np.mean([x[1] for x in t])),float(np.mean([x[2] for x in t]))])
+        V,F,C=curtain(t,BG); P[f'C{len(meta["curtains"])+1:02d}']=(V,F,np.minimum(C,1)); meta['curtains'].append([float(np.mean([x[0] for x in t])),float(np.mean([x[1] for x in t])),float(np.mean([x[2] for x in t]))]); meta['curtains'][-1].append(int(reg[np.argmin(((f['pk']-meta['curtains'][-1][:2])**2).sum(1))])+1)
     return P,meta
 def body():
     """the one that swims past: a dark long body in pieces, faint uneven lights in its skin. Each piece is one long (x from -.5 to .5) and one wide"""
@@ -118,7 +150,7 @@ def body():
             elif kind==4: w=.5*(1-t)**.6*(.35+t) ; h=.05*(1-t)
             else: w=1-.30*abs(2*t-1)**3; h=.72*w
             for j in range(m):
-                a=j*2*math.pi/m; rib=1+.035*math.sin(t*math.pi*6+(a>math.pi)*1.)*(kind in(1,2)); x=.5-t*(1 if kind not in(1,2) else 1.12)+(.06 if kind in(1,2) else 0); V.append((x,.5*w*math.cos(a)*rib,.5*h*math.sin(a)*rib+(.16*max(math.sin(a),0)**6*(1-abs(2*t-1)) if kind in(1,2) else 0))); C.append(DK)
+                a=j*2*math.pi/m; rib=1+.035*math.sin(t*math.pi*6+(a>math.pi)*1.)*(kind in(1,2)); x=.5-t*(1 if kind not in(1,2) else 1.12)+(.06 if kind in(1,2) else 0); V.append((x,.5*w*math.cos(a)*rib,.5*h*math.sin(a)*rib+(.16*max(math.sin(a),0)**6*(1-abs(2*t-1)) if kind in(1,2) else 0))); C.append(DK+(BG*.95-DK)*abs(math.sin(a))**3)
         for i in range(n):
             for j in range(m): a=i*m+j; b=i*m+(j+1)%m; F.append((a,b,b+m,a+m))
         V=np.array(V); C=np.array(C)
@@ -135,7 +167,7 @@ def body():
     return out
 SEEDS=(3,5,11)
 if __name__=='__main__':                                            # -> all shapes, and BelowVaultData.lua
-    import os,pickle; W=os.path.dirname(os.path.abspath(__file__))+'/../'; A={}; out='--!strict\n-- Purpose: what the game must know of the three great fields of the roof and their lights. Numbers only, made by src-jan1/vault.py, don\'t edit.\n-- Dependencies: none. Public: a list of { pockets = { x, up, z, size }, curtains = { x, up, z of the line they hang on }, groups = { x, up, z of a quarter: lights G1 to G3 belong to the first, and so on }, bright = { x, up, z, size, group } }, studs from the field\'s middle on the roof.\nreturn {\n'
+    import os,pickle; W=os.path.dirname(os.path.abspath(__file__))+'/../'; A={}; out='--!strict\n-- Purpose: what the game must know of the three great fields of the roof and their lights. Numbers only, made by src-jan1/vault.py, don\'t edit.\n-- Dependencies: none. Public: a list of { pockets = { x, up, z, size, quarter }, curtains = { x, up, z of the line they hang on, quarter }, groups = { x, up, z of a quarter: lights G1 and G2 belong to the first, and so on }, bright = { x, up, z, size, group } }, studs from the field\'s middle on the roof.\nreturn {\n'
     num=lambda v:', '.join(f'{x:g}' for x in v)
     for n,s in zip('ABC',SEEDS):
         P,m=parts(s); A.update({f'Vault{n}_{k}':v for k,v in P.items()}); g=lambda l,e:', '.join('{ '+num([round(a[0]),round(a[2]),round(-a[1])]+[round(x,2) for x in a[3:]])+' }' for a in l)
