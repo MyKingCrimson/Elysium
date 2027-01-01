@@ -909,7 +909,7 @@ function SeaRender.step(dt: number)
 		coast:step(dt, workspace.CurrentCamera.CFrame.Position) -- before the rests below: it has to clear away on land too
 	end
 	owed += dt
-	if nearest > REST.Asleep then
+	if nearest > REST.Asleep or folder:GetAttribute("Unseen") then -- Unseen: set by MineView while it hides the sea
 		if folder.Parent ~= workspace then folder.Parent = workspace end
 		lightUp()
 		sinkFar(now, dt / LOOK.FarTurn)

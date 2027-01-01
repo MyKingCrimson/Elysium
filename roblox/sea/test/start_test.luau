@@ -471,11 +471,21 @@ return function(mods: { [string]: (any) -> any }, theme: (any) -> any, real: any
 		local first = asks
 		local cost = run(60)
 		print(`      {(asks - first) / 60} lights and {math.round(cost * 100) / 100} ms a frame, the sea included`)
+		local sea, rested = env.services.Workspace.ClientSea, asks
+		sea:SetAttribute("Unseen", true)
+		run(30)
+		check("it rests while a mine hides it", asks == rested and sea.Parent == env.services.Workspace, `{asks - rested} lights drawn`)
+		sea:SetAttribute("Unseen", nil)
+		run(30)
+		check("and moves on after", asks > rested)
 		lights = table.clone(lights) -- the roof goes on to another square
 		run(30)
 		player:SetAttribute("InCave", nil)
 		camera.CFrame = cfNew(1400, 40, 17460)
-		run(30)
+		for _ = 1, 20 do -- the sea above is worked out in slices of real time, so a busy machine needs more frames
+			run(30)
+			if rawget(mirror(), "Transparency") == 1 then break end
+		end
 		check("and is gone above", mirror().Transparency == 1 and env.growing() == 0 and #env.warnings == 0, env.warnings[1])
 	end)
 

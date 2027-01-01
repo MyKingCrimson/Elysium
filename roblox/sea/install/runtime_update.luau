@@ -121,7 +121,7 @@ else
 			end
 		elseif plain(s.Source) ~= plain(m.source) then
 			table.insert(todo, m)
-			if not m.old or sum(s.Source) ~= m.old then
+			if not m.old or not table.find(m.old, sum(s.Source)) then
 				table.insert(strange, m.name .. " was changed by somebody")
 			end
 		end

@@ -95,8 +95,13 @@ return function(files: { [string]: string }, update: () -> any, undo: () -> any,
 	assert(not pcall(update), "it writes over a script somebody has changed")
 	same(strange, shot(), "changed though the update refused")
 	clock.Source = string.gsub(old, "\n", "\r\n") -- Studio may hand back other line ends
+	local render = tree.StarterPlayerScripts:FindFirstChild("SeaRender") -- the mines' installer may have been here first
+	local plainRender = render.Source
+	local a, b = string.find(string.gsub(plainRender, "\r\n", "\n"), "nearest > REST.Asleep then", 1, true)
+	local text = string.gsub(plainRender, "\r\n", "\n")
+	render.Source = string.sub(text, 1, a - 1) .. 'nearest > REST.Asleep or folder:GetAttribute("Unseen") then' .. string.sub(text, b + 1)
 	update()
-	clock.Source = old
+	clock.Source, render.Source = old, plainRender
 	local after = shot()
 	assert(after["StarterPlayerScripts.SeaSwim"] == before["StarterPlayerScripts.SeaSwim"], "the diving thread's SeaSwim is gone")
 	assert(after["StarterPlayerScripts.SeaCoast"] and after["ServerScriptService.SeaFocus"])

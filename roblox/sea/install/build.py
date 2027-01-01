@@ -149,6 +149,10 @@ def checksum(text):
     return n
 
 
+# small changes other threads' installers may have made to an old script before ours comes: that text is known as well, ours holds the change already
+ALSO_KNOWN = {"SeaRender": [("	if nearest > REST.Asleep then\n", '	if nearest > REST.Asleep or folder:GetAttribute("Unseen") then\n')]}  # roblox/install/mine_faults.lua
+
+
 def build_update(folder):
     """The update for a file that has the sea already: each old script is known by its checksum."""
     mods = ["local MODULES = {"]
@@ -157,7 +161,14 @@ def build_update(folder):
             continue
         parent = "StarterPlayer.StarterPlayerScripts" if place == "StarterPlayerScripts" else place
         there = os.path.join(folder, f"{parent}.{name}.lua")
-        old = checksum(read(there)) if os.path.exists(there) else "nil"
+        old = "nil"
+        if os.path.exists(there):
+            was = read(there).replace("\r\n", "\n")
+            sums = [checksum(was)]
+            for find, put in ALSO_KNOWN.get(name, []):
+                assert was.count(find) == 1, (name, find)
+                sums.append(checksum(was.replace(find, put)))
+            old = "{ %s }" % ", ".join(map(str, sums))
         mods.append("{ place = %s, name = %s, class = %s, old = %s, source = %s }," % (*map(json.dumps, (place, name, cls)), old, quote(read(SRC, path))))
     mods.append("}\nlocal PATCHES = {")
     for place, name, find, put in UPDATE_PATCHES:
