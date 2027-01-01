@@ -30,7 +30,7 @@ def lacefern(seed):
         a, reach, h = k * TAU / fronds + r.uniform(-.3, .3), r.uniform(1.25, 1.95), r.uniform(.85, 1.5)
         c, s, bow = math.cos(a), math.sin(a), r.uniform(-.35, .35)
         at = lambda t: (c * reach * t - s * bow * t * t, h * math.sin(t * 2.45) ** .9 + .05, s * reach * t + c * bow * t * t)
-        col = rgb(98, 138, 80) if k % 4 else rgb(122, 146, 82)
+        col = rgb(136, 178, 108) if k % 4 else rgb(162, 186, 110)
         if not far:
             m.stem(at(0), at(.5), .05, rgb(96, 88, 58))
             m.stem(at(.48), at(1), .035, col)
@@ -43,7 +43,7 @@ def lacefern(seed):
                 f = .30 * w
                 tip = (p[0] - s * side * w + c * f, p[1] - .16 * w - .05, p[2] + c * side * w + s * f)
                 n = unit((c * .2 - s * side * .35, 1, s * .2 + c * side * .35))
-                m.both((p, UP, dim(col, .5 + .35 * t)), (tip, n, dim(col, .72 + .34 * t)), (q, UP, dim(col, .5 + .35 * t)))
+                m.both((p, UP, dim(col, .66 + .3 * t)), (tip, n, dim(col, .84 + .22 * t)), (q, UP, dim(col, .66 + .3 * t)))
         e, g = at(.93), at(1.0)
         m.both((e, UP, col), ((g[0] + c * .1, g[1] - .03, g[2] + s * .1), UP, dim(col, 1.1)), ((e[0] - s * .04, e[1], e[2] + c * .04), UP, col))
     return m.done()
@@ -85,10 +85,10 @@ def bilberry(seed):
         top = (x * 1.28, h, z * 1.28)
         if not far:
             m.stem((x * .7, 0, z * .7), top, .035, rgb(96, 84, 56))
-        col = rgb(146, 84, 52) if k % 9 == 4 else mix(rgb(66, 92, 54), rgb(92, 112, 62), r.random())
-        for i in range(3 if far else 6):
-            t, w = .45 + .55 * i / (2 if far else 5), a + i * 2.4
-            L, W = (.46, .34) if far else (.27, .16)
+        col = rgb(158, 104, 72) if k % 9 == 4 else mix(rgb(98, 130, 78), rgb(134, 156, 88), r.random())
+        for i in range(3 if far else 9):
+            t, w = .40 + .60 * i / (2 if far else 8), a + i * 2.4
+            L, W = (.40, .30) if far else (.19, .11)
             p = (x * (.7 + .58 * t), h * t, z * (.7 + .58 * t))
             e = (p[0] + math.cos(w) * L, p[1] + .10, p[2] + math.sin(w) * L)
             mx, mz = p[0] + math.cos(w) * L * .5, p[2] + math.sin(w) * L * .5
@@ -115,7 +115,7 @@ def ivy(seed):
             t = .08 + .1 * i
             p, w = at(t), a + (1 if i % 2 else -1) * r.uniform(.7, 1.3)
             g, L = r.uniform(.16, .42), r.uniform(.30, .44)
-            col = mix(rgb(56, 84, 48), rgb(98, 118, 62), r.random()) if (i + k) % 8 else rgb(140, 66, 62)
+            col = mix(rgb(88, 124, 72), rgb(140, 160, 88), r.random()) if (i + k) % 8 else rgb(176, 84, 76)
             o = (p[0] + math.cos(w) * .12, p[1] + g, p[2] + math.sin(w) * .12)
             pt = lambda v, d, y: (o[0] + math.cos(w + v) * L * d, o[1] + y, o[2] + math.sin(w + v) * L * d)
             heart = (pt(0, .28, .05), UP, dim(col, .72))
@@ -145,8 +145,9 @@ def leaves_on(seed, n, wx, wz, high, cols):
     m, r = Weed(seed), random.Random(seed + 1)
     for i in range(n):
         u, a = math.sqrt((i + .5) / n), i * 2.39996
+        if i % 4 == 0: u *= r.uniform(.9, 1.3)  # the rim frays out
         x, z = math.cos(a) * u * wx / 2, math.sin(a) * u * wz / 2
-        y = high * (1 - u * u) * .85 + r.uniform(.02, .14)
+        y = high * max(0, 1 - u * u) * .85 + r.uniform(.02, .14)
         w, L, col = r.random() * TAU, r.uniform(.38, .68), dim(r.choice(cols), r.uniform(.72, 1.08))
         up = r.uniform(-.14, .22)
         c, s = math.cos(w) * L, math.sin(w) * L
@@ -164,7 +165,7 @@ def boxed(m):
 
 
 OAK = [rgb(150, 104, 58), rgb(122, 80, 48), rgb(168, 128, 70), rgb(104, 74, 50)]
-WINE = [rgb(128, 48, 50), rgb(104, 40, 48), rgb(150, 74, 54), rgb(92, 52, 44)]
+WINE = [rgb(138, 66, 60), rgb(112, 54, 56), rgb(156, 92, 66), rgb(108, 72, 56)]
 
 
 def drift(cols, seed):
@@ -179,7 +180,7 @@ def mosspad(seed):
     m, r = Weed(seed), random.Random(seed + 1)
     R, N = 7, 16
     P = lambda i, j: (math.cos(j / N * TAU) * (i / R) * 2.4 * (1 + .12 * math.sin(j * 1.9 + seed)), (1 - (i / R) ** 2.4) * .9 * (1 + .14 * math.sin(i * 2 + j * 1.3)), math.sin(j / N * TAU) * (i / R) * 1.6 * (1 + .12 * math.sin(j * 2.3 + seed)))
-    col = lambda i, j: dim(mix(rgb(78, 102, 54), rgb(118, 136, 76), .5 + .5 * math.sin(i * 2.1 + j * 1.7)), 1 - .35 * (i / R) ** 2)
+    col = lambda i, j: dim(mix(rgb(132, 158, 92), rgb(176, 192, 122), .5 + .5 * math.sin(i * 2.1 + j * 1.7)), 1 - .35 * (i / R) ** 2)
     V = lambda i, j: (P(i, j % N), unit((math.cos(j / N * TAU) * (i / R) ** 1.5, .8, math.sin(j / N * TAU) * (i / R) ** 1.5)), col(i, j % N))
     for i in range(R):
         for j in range(N):
@@ -189,7 +190,7 @@ def mosspad(seed):
         a, u = i * 2.4, math.sqrt(i / 150) * .92
         x, z, y = math.cos(a) * u * 2.4, math.sin(a) * u * 1.6, (1 - u ** 2.4) * .9
         w = r.random() * TAU
-        c = dim(rgb(118, 138, 74), r.uniform(.8, 1.1))
+        c = dim(rgb(184, 200, 126), r.uniform(.8, 1.1))
         m.both(((x - math.cos(w) * .05, y - .05, z - math.sin(w) * .05), UP, dim(c, .7)), ((x + math.cos(w) * .05, y - .05, z + math.sin(w) * .05), UP, dim(c, .7)), ((x, y + r.uniform(.1, .2), z), UP, c))
     return m.done()
 
@@ -209,7 +210,7 @@ def bell(seed):
         for i in range(6):
             t = .5 + i * .1
             p = (x + c * (.08 + .34 * t * t) + r.uniform(-.06, .06), h * (.66 + .34 * t) - .05, z + s * (.08 + .34 * t * t) + r.uniform(-.06, .06))
-            m.head((p[0], p[1] - .2, p[2]), .085, .2, rgb(112, 108, 178), rgb(84, 82, 148), 5)
+            m.head((p[0], p[1] - .2, p[2]), .085, .2, rgb(128, 124, 176), rgb(98, 96, 150), 5)
     return m.done()
 
 

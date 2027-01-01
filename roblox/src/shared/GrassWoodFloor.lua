@@ -1,0 +1,195 @@
+--!native
+--!optimize 2
+-- GrassWoodFloor: what grows on the floor of each of the five woods, every wood its own.
+-- ModuleScript for ReplicatedStorage. Owner: grass thread. NOT in the game yet: used by the drawings (tools/grass/wood_floor.py).
+-- It knows the woods' recipes but not the world: the caller answers where the ground, the paths and the standing things are.
+--
+--   Floor.WOODS[name]                       the recipe, layer by layer, large plants first
+--   Floor.plants(name, cx, cz, ask) -> list everything on a 16-stud tile, always the same for the same tile:
+--                                          { x, y, z, sx, sz, kind, w, h, turn, r, g, b }   w, h in studs; sx, sz = slope, for what lies low; r, g, b multiplies the mesh's colours
+--       ask.ground(x, z) -> y               or nil where nothing may grow (water, a floor, a building)
+--       ask.path(x, z) -> studs from the nearest path's edge
+--       ask.near(x, z, group, reach) -> d, turn   studs to the edge of the nearest Trunk, Stone, Wall, Stump, Yard, Bed, and how it
+--                                       is turned (leaves lie along a wall); nil beyond reach. Edge = the rim of a yard
+--       ask.things(cx, cz, group) -> list   the things of a group whose middle lies on this tile: { x, z, size }
+--   Kinds named Game_ are the woods' own models (MossPad, Drift, Litter, Bell, Caps); in the game those already stand there,
+--   Floor.plants leaves them out unless ask.extra is true.
+
+local Floor = {}
+local TILE = 16
+Floor.TILE = TILE
+
+local noise, clamp = math.noise, math.clamp
+local function fbm(x, z, s) return noise(x, z, s) + 0.5 * noise(x * 2.1, z * 2.1, s + 3.3) end
+local function rgb(r, g, b) return { r / 255, g / 255, b / 255 } end
+local WHITE = { rgb(228, 228, 228), rgb(255, 255, 255) }
+
+-- A layer: Kinds (one is picked), Cell (studs between two places), Base (chance 0..1 before anything else), Patch (how much
+-- drifts add or take, over Scale studs; patches with the same Seed lie in the same spots), By = { group = { reach, gain } },
+-- Path = nothing nearer than this to a path, Verge = { reach, gain } more beside the path, W and H = { low, high },
+-- Room = no other roomy plant nearer than this, Clear = studs kept from trunks and stones, Color = { one, other }.
+local function grass(t)
+	return { Kinds = { "Tuft1", "Tuft2" }, Cell = t.Cell or 1.6, Base = t.Base, Patch = t.Patch or 0.6, Scale = t.Scale or 15, Seed = t.Seed or 3, Path = t.Path or 1.2,
+		By = t.By, W = { 1.9, 2.7 }, H = t.H or { 0.5, 1.1 }, Color = t.Color, Clear = 0.3, Verge = t.Verge, Under = true }
+end
+-- the last studs to a path: pressed and short, so that grass never stops in a line
+local function pressed(color, base)
+	return { Kinds = { "Trodden1", "Trodden2" }, Cell = 1.9, Base = base or 0.05, Patch = 0.5, Scale = 7, Seed = 9, Path = 0.3, Verge = { 7, 0.55 },
+		W = { 2.2, 3.4 }, H = { 0.3, 0.5 }, Color = color, Clear = 0.3, Under = true }
+end
+
+local GREEN = { rgb(88, 112, 66), rgb(120, 136, 78) }
+Floor.WOODS = {
+	-- moss over everything; lacy fern in drifts; small pale mushrooms and one ring of them
+	Elven = {
+		{ Kinds = { "Game_MossPad" }, Cell = 4.2, Base = -0.05, Patch = 0.5, Scale = 19, Seed = 1, Path = 2.5, By = { Trunk = { 6, 0.7 }, Stone = { 6, 0.7 } }, W = { 3, 6 }, H = { 0.4, 0.8 }, Room = 1.2, Color = { rgb(176, 200, 180), rgb(214, 216, 184) } },
+		{ Kinds = { "LaceFern" }, Cell = 2.2, Base = 0.24, Patch = 1.5, Scale = 21, Seed = 21, Path = 2.6, W = { 2.6, 4.2 }, H = { 1.1, 1.9 }, Room = 1.05, Clear = 1, Color = { rgb(180, 204, 186), rgb(232, 226, 190) } },
+		{ Kinds = { "PaleCaps" }, Cell = 3, Base = -0.16, Patch = 0.4, Scale = 9, Seed = 33, Path = 1, By = { Trunk = { 4, 0.35 } }, W = { 0.8, 1.4 }, H = { 0.4, 0.75 }, Color = WHITE },
+		{ Ring = "PaleCaps", Around = "Ring", At = { -12.5, 9.5 }, Radius = 4.2, Count = 21, W = { 0.7, 1.15 }, H = { 0.45, 0.8 }, Color = WHITE },
+		grass({ Cell = 1.25, Base = 0.5, Patch = 0.8, Scale = 17, Seed = 44, H = { 0.4, 1 }, Color = { rgb(112, 138, 92), rgb(160, 172, 110) } }),
+		pressed({ rgb(120, 146, 88), rgb(158, 172, 104) }),
+	},
+	-- needles: bare. Bilberry and pale moss only where the stones are warm; grass lies flat where the deer sleep
+	Hollow = {
+		{ Kinds = { "Bilberry" }, Cell = 2.9, Base = -0.34, Patch = 0.55, Scale = 15, Seed = 5, Path = 2.4, By = { Stone = { 17, 0.95 } }, W = { 2.4, 4.2 }, H = { 0.8, 1.5 }, Room = 1.1, Clear = 0.6, Color = { rgb(220, 224, 200), rgb(255, 244, 214) } },
+		{ Kinds = { "Game_MossPad" }, Cell = 3.4, Base = -0.3, Patch = 0.4, Scale = 11, Seed = 1, Path = 1.2, By = { Stone = { 11, 0.95 } }, W = { 2.2, 4.8 }, H = { 0.35, 0.8 }, Room = 1.2, Color = { rgb(212, 208, 186), rgb(236, 230, 206) } },
+		{ Ring = "Trodden1", Around = "Bed", At = { 0, 0 }, Radius = 3.2, Count = 11, Fill = true, W = { 2.6, 3.6 }, H = { 0.3, 0.5 }, Color = { rgb(178, 160, 108), rgb(204, 182, 124) } },
+		grass({ Base = -0.2, Patch = 0.42, Scale = 13, Seed = 47, By = { Stone = { 15, 0.3 }, Bed = { 9, 0.5 } }, H = { 0.4, 1.0 }, Color = { rgb(160, 150, 98), rgb(192, 174, 114) } }),
+	},
+	-- bluebells lead; short gold-green grass; oak leaves blown against the old walls
+	Golden = {
+		{ Kinds = { "Game_Drift" }, Along = true, Cell = 4, Base = -0.6, Patch = 0.3, Scale = 11, Seed = 6, Path = 1.8, By = { Wall = { 5, 1.6 }, Built = { 4, 1.1 } }, W = { 6, 10 }, H = { 0.7, 1.5 }, Room = 2.5, Clear = -1, Color = WHITE },
+		{ Kinds = { "Game_Bell" }, Cell = 2.3, Base = 0.02, Patch = 1.25, Scale = 21, Seed = 61, Path = 1.6, W = { 2.4, 3.6 }, H = { 1.3, 2 }, Room = 0.7, Clear = 0.5, Color = WHITE },
+		{ Kinds = { "LaceFern" }, Cell = 4, Base = -0.25, Patch = 0.5, Scale = 23, Seed = 21, Path = 5, By = { Wall = { 7, 0.45 }, Trunk = { 7, 0.25 } }, W = { 2.4, 3.6 }, H = { 1.1, 1.8 }, Room = 1.2, Clear = 0.8, Color = { rgb(255, 232, 168), rgb(255, 214, 140) } },
+		{ Kinds = { "Game_Caps" }, Cell = 5, Base = -0.2, Patch = 0.15, Scale = 9, Seed = 33, Path = 2, By = { Trunk = { 3.5, 0.5 } }, W = { 2, 3.4 }, H = { 0.8, 1.4 }, Color = WHITE },
+		grass({ Base = 0.5, Patch = 0.6, Scale = 15, Seed = 44, H = { 0.55, 1.2 }, Color = { rgb(146, 146, 78), rgb(194, 172, 94) } }),
+		pressed({ rgb(168, 158, 88), rgb(200, 180, 102) }, 0.12),
+	},
+	-- the burner's yard is trodden black; whatever boots leave alone stands at its edge, and the stumps shoot again
+	Working = {
+		{ Ring = "Shoots", Around = "Stump", At = { 0, 0 }, Radius = 0, Count = 1, Chance = 0.7, Sized = true, W = { 1, 1.15 }, H = { 2.4, 4 }, Color = { rgb(226, 232, 200), rgb(255, 250, 214) } },
+		{ Kinds = { "Bramble" }, Cell = 3.8, Base = -0.3, Patch = 0.7, Scale = 15, Seed = 71, Path = 2.4, By = { Edge = { 15, 1.05 } }, W = { 4.6, 6.6 }, H = { 1.3, 2.2 }, Room = 1.8, Clear = 1, Color = { rgb(214, 214, 190), rgb(240, 232, 204) } },
+		{ Kinds = { "Nettle" }, Cell = 1.9, Base = -0.3, Patch = 1, Scale = 11, Seed = 73, Path = 1.4, By = { Edge = { 11, 0.95 }, Built = { 6, 0.5 } }, W = { 2.2, 3.2 }, H = { 1.8, 3.1 }, Room = 0.8, Clear = 0.4, Color = { rgb(196, 198, 164), rgb(228, 222, 188) } },
+		{ Kinds = { "Dock" }, Cell = 5, Base = -0.05, Patch = 0.3, Scale = 9, Seed = 75, Path = 1.2, By = { Edge = { 10, 0.25 } }, W = { 2, 2.8 }, H = { 1.5, 2.3 }, Clear = 0.5, Color = WHITE },
+		grass({ Base = 0.4, Patch = 0.75, Scale = 14, Seed = 44, By = { Yard = { 26, -1.2 } }, H = { 0.5, 1.15 }, Color = { rgb(132, 144, 80), rgb(172, 172, 98) } }),
+		pressed({ rgb(122, 124, 78), rgb(154, 148, 96) }, 0.18),
+	},
+	-- wine-red leaves blown against the terraces; ivy over the ground; tall dry grass
+	Vine = {
+		{ Kinds = { "Game_DriftWine" }, Along = true, Cell = 3.6, Base = -0.5, Patch = 0.4, Scale = 11, Seed = 6, Path = 0.4, By = { Wall = { 6, 1.7 }, Trunk = { 4, 0.5 } }, W = { 6, 11 }, H = { 0.8, 1.7 }, Room = 2.2, Clear = -1, Color = WHITE },
+		{ Kinds = { "Ivy" }, Cell = 2.6, Base = 0.05, Patch = 0.9, Scale = 17, Seed = 81, Path = 1.2, By = { Wall = { 9, 0.6 }, Trunk = { 6, 0.45 } }, W = { 3.4, 5.4 }, H = { 0.4, 0.75 }, Room = 1, Color = { rgb(226, 230, 200), rgb(255, 250, 220) } },
+		{ Kinds = { "Bramble" }, Cell = 5, Base = -0.3, Patch = 0.6, Scale = 21, Seed = 71, Path = 5, By = { Wall = { 9, 0.25 } }, W = { 4.4, 6 }, H = { 1.2, 2 }, Room = 2, Clear = 1, Color = { rgb(232, 196, 170), rgb(250, 220, 190) } },
+		{ Kinds = { "Stand1", "Stand2" }, Cell = 2.6, Base = -0.12, Patch = 0.95, Scale = 19, Seed = 83, Path = 4.5, W = { 2.8, 4 }, H = { 1.7, 2.7 }, Room = 0.8, Clear = 0.5, Color = { rgb(196, 168, 104), rgb(224, 194, 122) } },
+		grass({ Base = 0.3, Patch = 0.7, Scale = 15, Seed = 44, H = { 0.55, 1.35 }, Color = { rgb(168, 150, 88), rgb(208, 178, 106) } }),
+		pressed({ rgb(164, 140, 88), rgb(192, 160, 102) }, 0.1),
+	},
+}
+
+-- the newest kinds have a lighter form for further off, like the meadow's weeds
+Floor.NEW = { "LaceFern", "LaceFernFar", "PaleCaps", "Bilberry", "BilberryFar", "Ivy", "Shoots" }
+
+local CLEAR = { "Trunk", "Stone", "Wall", "Stump", "Built" }
+
+local LOW = { Game_MossPad = true, Game_Drift = true, Game_DriftWine = true, Ivy = true, Bilberry = true, Trodden1 = true, Trodden2 = true }
+local function add(list, L, ask, x, z, kind, b, c, turn, size, size2)
+	local y = ask.ground(x, z)
+	if not y then return end
+	local one, other = L.Color[1], L.Color[2]
+	local t = clamp(0.5 + 0.9 * noise(x / 11, z / 11, 90.1) + 0.35 * (c - 0.5), 0, 1)
+	-- what lies low follows the slope: how much the ground rises per stud along x and z
+	local sx, sz = 0, 0
+	if LOW[kind] then
+		local e = math.max(size * 0.35, 0.8)
+		sx, sz = ((ask.ground(x + e, z) or y) - (ask.ground(x - e, z) or y)) / (2 * e), ((ask.ground(x, z + e) or y) - (ask.ground(x, z - e) or y)) / (2 * e)
+	end
+	table.insert(list, { x = x, y = y, z = z, sx = sx, sz = sz, kind = kind, w = size, h = size2, turn = turn,
+		r = one[1] + (other[1] - one[1]) * t, g = one[2] + (other[2] - one[2]) * t, b = one[3] + (other[3] - one[3]) * t })
+end
+
+local function scatter(list, taken, index, L, cx, cz, ask)
+	local rng = Random.new(cx * 73856093 + cz * 19349663 + index * 83492791 + 17)
+	local n = math.max(1, math.round(TILE / L.Cell))
+	local cell = TILE / n
+	for i = 0, n - 1 do
+		for j = 0, n - 1 do
+			local x, z = (cx * n + i + rng:NextNumber()) * cell, (cz * n + j + rng:NextNumber()) * cell
+			local a, b, c, d = rng:NextNumber(), rng:NextNumber(), rng:NextNumber(), rng:NextNumber()
+			local path = ask.path(x, z) + 1.1 * noise(x / 4.3, z / 4.3, 15.2)
+			if path < L.Path then continue end
+			local v, along = L.Base + L.Patch * fbm(x / L.Scale, z / L.Scale, L.Seed), nil
+			if L.Verge then v += L.Verge[2] * math.max(0, 1 - path / L.Verge[1]) end
+			if L.By then
+				for group, rule in L.By do
+					local far, lies = ask.near(x, z, group, rule[1])
+					if far and L.Along then along = lies end
+					if far then v += rule[2] * (1 - far / rule[1]) end
+				end
+			end
+			if a > v then continue end
+			local free = true
+			local keep = L.Clear or 0
+			if keep >= 0 then
+				for _, group in CLEAR do
+					if ask.near(x, z, group, keep + 0.01) then free = false break end
+				end
+			end
+			if free and L.Room then
+				for _, t in taken do
+					local r = L.Room + t[3]
+					if (t[1] - x) ^ 2 + (t[2] - z) ^ 2 < r * r then free = false break end
+				end
+			elseif free then -- small things stay out from under the middle of a large one
+				for _, t in taken do
+					local r = t[3] * (if t[4] then 1 elseif L.Under then 0.55 else 0.8)
+					if t[4] and L.H[2] < 0.5 then r = 0 end
+					if (t[1] - x) ^ 2 + (t[2] - z) ^ 2 < r * r then free = false break end
+				end
+			end
+			if not free then continue end
+			-- plants grow smaller towards a path and towards the rim of their own patch
+			local k = (0.62 + 0.38 * clamp((path - L.Path) / 5, 0, 1)) * (0.78 + 0.22 * clamp((v - a) * 2.5, 0, 1))
+			add(list, L, ask, x, z, L.Kinds[1 + math.floor(d * #L.Kinds)], b, c, if along then along + 0.3 * (c - 0.5) else d * 97 % 6.283, (L.W[1] + (L.W[2] - L.W[1]) * b) * k, (L.H[1] + (L.H[2] - L.H[1]) * (0.5 * b + 0.5 * c)) * k)
+			if L.Room then table.insert(taken, { x, z, L.Room * k }) end
+		end
+	end
+end
+
+-- a ring, a bed or a single plant at something that stands there
+local function around(list, taken, index, L, cx, cz, ask)
+	for _, s in ask.things(cx, cz, L.Around) do
+		local rng = Random.new(math.floor(s.x) * 73856093 + math.floor(s.z) * 19349663 + index)
+		if rng:NextNumber() > (L.Chance or 1) then continue end
+		for i = 1, L.Count do
+			local a, b, c = rng:NextNumber(), rng:NextNumber(), rng:NextNumber()
+			local turn = (i + 0.55 * (a - 0.5)) / L.Count * 6.283
+			local r = L.Radius * (if L.Fill then math.sqrt(a) else 0.93 + 0.14 * c)
+			local x, z = s.x + L.At[1] + math.cos(turn) * r, s.z + L.At[2] + math.sin(turn) * r
+			local w = L.W[1] + (L.W[2] - L.W[1]) * b
+			if L.Sized then w *= s.size * 1.25 end -- the shoots stand just outside the stump, whatever its width
+			add(list, L, ask, x, z, L.Ring, b, c, turn * 7 % 6.283, w, L.H[1] + (L.H[2] - L.H[1]) * c)
+		end
+	end
+end
+
+function Floor.plants(name, cx, cz, ask)
+	local list, taken = {}, {}
+	for _, L in Floor.WOODS[name] do -- inside a ring nothing tall grows, also where it reaches into the next tile
+		if L.Ring and L.Radius > 0 and not L.Fill then
+			for i = -2, 2 do
+				for j = -2, 2 do
+					for _, s in ask.things(cx + i, cz + j, L.Around) do table.insert(taken, { s.x + L.At[1], s.z + L.At[2], L.Radius + 0.9, true }) end
+				end
+			end
+		end
+	end
+	for index, L in Floor.WOODS[name] do
+		if L.Ring then
+			around(list, taken, index, L, cx, cz, ask)
+		elseif ask.extra or string.sub(L.Kinds[1], 1, 5) ~= "Game_" then
+			scatter(list, taken, index, L, cx, cz, ask)
+		end
+	end
+	return list
+end
+
+return Floor
