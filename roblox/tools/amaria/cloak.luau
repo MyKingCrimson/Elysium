@@ -3,6 +3,7 @@ CFrame.lookAt = CFrame.lookAt or function(a, b, up) local z = (a - b).Unit local
 local lines, made, beats = {}, 0, nil
 Instance = { new = function(class) made += 1 local o = inst(class, class, nil) o.Size = Vector3.new(1, 1, 1) o.Destroy = function() end return o end }
 Enum = setmetatable({}, { __index = function() return setmetatable({}, { __index = function(_, k) return k end }) end })
+world.at.AmariaCloak = true
 function world:BulkMoveTo(ps, cfs) lines = {} for i, p in ipairs(ps) do p.CFrame = cfs[i] table.insert(lines, p) end end
 local player = { Character = char, at = { AmariaWish = "Back" }, GetAttribute = function(s, k) return s.at[k] end }
 services.Players.GetPlayers = function() return { player } end
@@ -18,7 +19,7 @@ I.__index = function(o, k) if k == "WorldPosition" then return o.WorldCFrame.Pos
 local far, off, count, long0, long1, where = 0, 0, 0, 99, 0, 0
 function startCloak() require({ __mod = "AmariaCloak" }) beats(1) end
 function cloakFrame(n, w, points)
-	assert(#lines == 20, "pieces " .. #lines)
+	assert(#lines == 16, "pieces " .. #lines)
 	local fine = (w.shape.cols - 1) * FINE + 1
 	for _, p in lines do
 		-- how far its middle is from the drawn sheet: the nearest of the sheet's triangles, taken at many points
@@ -43,9 +44,10 @@ function cloakFrame(n, w, points)
 	end
 end
 function cloakReport()
-	print(string.format("CLOAK 5 lines, 20 pieces, %d parts made; off the drawn cloth %.3f studs on average, %.3f at most (frame %d); pieces %.2f to %.2f long", made, off / count, far, where, long0, long1))
+	print(string.format("CLOAK 4 lines, 16 pieces, %d parts made; off the drawn cloth %.3f studs on average, %.3f at most (frame %d); pieces %.2f to %.2f long", made, off / count, far, where, long0, long1))
+	world.at.AmariaCloak = nil beats(1) lines = {} tick(1 / 60) assert(#lines == 0, "switched off: nobody has lines") world.at.AmariaCloak = true beats(1) tick(1 / 60) assert(#lines == 16, "switched on again")
 	player.at.AmariaWish = nil beats(1) lines = {} tick(1 / 60) assert(#lines == 0, "the wish is gone, the lines too")
-	player.at.AmariaWish = "Back" beats(1) tick(1 / 60) assert(#lines == 20 and made == 20, "taken from the pool again")
+	player.at.AmariaWish = "Back" beats(1) tick(1 / 60) assert(#lines == 16 and made == 16, "taken from the pool again")
 	local kept = tagged[1] kept.at.ClothKind = "Nothing" player.at.AmariaWish = nil beats(1) player.at.AmariaWish = "Back" beats(1) tick(1 / 60) assert(#lines == 3, "without a cloak: on the back, " .. #lines)
 	local chest = char:FindFirstChild("UpperTorso") for _, p in lines do local q = chest.CFrame:PointToObjectSpace(p.CFrame.Position) assert(q.Z > 0.5 and q.Z < 0.6 and math.abs(q.Y) < 0.8, "on the back " .. tostring(q)) end
 	kept.at.ClothKind = "Cape" print("CLOAK gone with the wish, back from the pool, on the back without a cloak: all pass")

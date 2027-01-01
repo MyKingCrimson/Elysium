@@ -1,5 +1,5 @@
 --!strict
--- Purpose: whoever carries one of Amaria's wishes has her still wine-red lines on their cloak, for everybody to see; without a cloak on the back of what they wear. Looks only.
+-- Purpose: whoever carries one of Amaria's wishes has her still wine-red lines on their cloak, for everybody to see; without a cloak on the back of what they wear. Looks only. Off until the workspace attribute AmariaCloak is true.
 -- Dependencies: AmariaLife (CFG.Cloak), the character's player attribute AmariaWish (GameServer sets it as the pack changes), ClothSim.After (the cloth of this frame is laid), ObjectPool, QualityService.
 -- Public: none. The lines lie on the cloth and go with every fold; they never move by themselves, glow or vibrate (that is a player's strike).
 local CollectionService = game:GetService("CollectionService")
@@ -156,12 +156,12 @@ RunService.Heartbeat:Connect(function(dt: number)
 	waited += dt
 	if waited < CFG.Look then return end
 	waited = 0
-	local camera = workspace.CurrentCamera
+	local camera, on = workspace.CurrentCamera, workspace:GetAttribute("AmariaCloak") == true
 	for _, player in Players:GetPlayers() do
 		local char = player.Character
 		local chest = char and char:FindFirstChild("UpperTorso")
 		local near = camera and chest and chest:IsA("BasePart") and chest.Transparency < 0.5 and (chest.Position - camera.CFrame.Position).Magnitude < CFG.Draw
-		if char and near and player:GetAttribute("AmariaWish") then wear(player, char) else clear(player) end
+		if on and char and near and player:GetAttribute("AmariaWish") then wear(player, char) else clear(player) end
 	end
 end)
 Players.PlayerRemoving:Connect(clear)

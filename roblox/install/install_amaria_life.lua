@@ -41,7 +41,7 @@ AmariaLife.CFG = {
 	-- what is left lying there, to be burned
 	Patch = { Radius = 4.6, Gap = 1.5, Wide = 0.17, Edge = 0.30, Burn = 3.5, Hold = 2.5, Reach = 10, Draw = 120, Wine = Color3.fromHex("#3A0816"), Linen = Color3.fromHex("#CFC4B2"), Ash = Color3.fromHex("#4A4540") },
 	-- on the cloak of whoever carries a wish: a line at these heights of the sheet (0 shoulders, 1 hem), how many by quality level, aslant; without a cloak on their back
-	Cloak = { Kinds = { "Cape", "FoldedCape", "TornCape", "ScarfCape" }, Lines = { [0] = 3, 5, 5, 5 }, First = 0.24, Last = 0.90, Slant = 0.16, Hem = 0.02, Wide = 0.075, Thick = 0.03, Over = 0.05, BackLines = 3, MostArmour = 0.45, Draw = 90, Look = 0.5, Wine = Color3.fromHex("#3A0816") },
+	Cloak = { Kinds = { "Cape", "FoldedCape", "TornCape", "ScarfCape" }, Lines = { [0] = 3, 4, 4, 4 }, First = 0.26, Last = 0.88, Slant = 0.22, Hem = 0.02, Wide = 0.045, Thick = 0.03, Over = 0.05, BackLines = 3, MostArmour = 0.45, Draw = 90, Look = 0.5, Wine = Color3.fromHex("#3A0816") },
 	Sign = { Radius = 2.6 }, -- the same lines at their door, from the wish on; they cannot be burned
 	Stay = { Hold = 6, Reach = 8 }, -- "Stay a while": what saves somebody who only wishes
 	Coins = { 3, 6, 10, 18 }, -- Path Coins by stage
@@ -624,7 +624,7 @@ end)
 ]=] })
 table.insert(NEW, { path = 'StarterPlayer.StarterPlayerScripts.AmariaCloak', class = 'LocalScript', source = [=[
 --!strict
--- Purpose: whoever carries one of Amaria's wishes has her still wine-red lines on their cloak, for everybody to see; without a cloak on the back of what they wear. Looks only.
+-- Purpose: whoever carries one of Amaria's wishes has her still wine-red lines on their cloak, for everybody to see; without a cloak on the back of what they wear. Looks only. Off until the workspace attribute AmariaCloak is true.
 -- Dependencies: AmariaLife (CFG.Cloak), the character's player attribute AmariaWish (GameServer sets it as the pack changes), ClothSim.After (the cloth of this frame is laid), ObjectPool, QualityService.
 -- Public: none. The lines lie on the cloth and go with every fold; they never move by themselves, glow or vibrate (that is a player's strike).
 local CollectionService = game:GetService("CollectionService")
@@ -781,12 +781,12 @@ RunService.Heartbeat:Connect(function(dt: number)
 	waited += dt
 	if waited < CFG.Look then return end
 	waited = 0
-	local camera = workspace.CurrentCamera
+	local camera, on = workspace.CurrentCamera, workspace:GetAttribute("AmariaCloak") == true
 	for _, player in Players:GetPlayers() do
 		local char = player.Character
 		local chest = char and char:FindFirstChild("UpperTorso")
 		local near = camera and chest and chest:IsA("BasePart") and chest.Transparency < 0.5 and (chest.Position - camera.CFrame.Position).Magnitude < CFG.Draw
-		if char and near and player:GetAttribute("AmariaWish") then wear(player, char) else clear(player) end
+		if on and char and near and player:GetAttribute("AmariaWish") then wear(player, char) else clear(player) end
 	end
 end)
 Players.PlayerRemoving:Connect(clear)
