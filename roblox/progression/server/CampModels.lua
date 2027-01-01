@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: what a camp is made of: the fire in its ring of stones, a trophy on a post, a flower in a pot, a banner. Plain stand-ins from a few parts.
 -- Dependencies: ElysiumTheme (colours), CampConfig, AlchemyData (the pieces of a flower).
--- Public API: fire(at, truce) -> Model; post(model, at), pot(model, at, id, parts) -> added to a fire; banner(at) -> Model.
+-- Public API: fire(at, truce) -> Model; post(model, at), pot(model, at, id, parts) -> added to a fire; banner(at) -> Model; meadow(at, studs, count) -> Model? (Where They Fell).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local N = require(ReplicatedStorage:WaitForChild("Progression"):WaitForChild("CampConfig")) :: any
@@ -72,6 +72,29 @@ function M.pot(m: Model, at: Vector3, id: string, parts: { [string]: any })
 		b.CFrame = p * CFrame.new(spec.offset + Vector3.new(0, 0.45, 0))
 		b.Parent = m
 	end
+end
+-- a ring of the flowers of the fields around somebody who fell
+function M.meadow(at: Vector3, studs: number, count: number): Model?
+	local alchemy = ReplicatedStorage:FindFirstChild("Alchemy")
+	local list = alchemy and alchemy:FindFirstChild("AlchemyFlowers")
+	if not (alchemy and list) then return nil end
+	local kinds = require(list) :: any
+	local flowers = require(alchemy:WaitForChild("AlchemyData") :: any) :: any
+	local m = Instance.new("Model")
+	m.Name = "WhereTheyFell"
+	for i = 1, count do
+		local id = kinds.Order[(i - 1) % #kinds.Order + 1]
+		local turn = i * 2.4 -- the golden angle: evenly spread without rows
+		local p = CFrame.new(at) * CFrame.Angles(0, turn, 0) * CFrame.new(0, 0, studs * math.sqrt(i / count) * 0.95)
+		for name, spec in pairs(kinds[id].parts) do
+			local b = flowers.newPart(id, name, 1) :: BasePart
+			b.Anchored, b.CanCollide, b.CanTouch, b.CanQuery, b.CastShadow = true, false, false, false, false
+			b.CFrame = p * CFrame.new(spec.offset)
+			b.Parent = m
+		end
+	end
+	m.Parent = folder()
+	return m
 end
 function M.banner(at: Vector3): Model
 	local m = Instance.new("Model")

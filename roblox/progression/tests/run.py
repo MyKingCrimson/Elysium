@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline tests of the progression system (no Studio): python3 roblox/progression/tests/run.py [shared|cards|abilities|deeds|groups|gearcards|body|camp|gear|jobs|sailing|server] [folder of live scripts]
+"""Offline tests of the progression system (no Studio): python3 roblox/progression/tests/run.py [shared|cards|abilities|deeds|groups|gearcards|body|camp|rescue|gear|jobs|sailing|server] [folder of live scripts]
 server also needs SkillConfig and SkillData of the place (rbxl_scripts.py), patched as the installer will patch them;
 jobs needs the place's craft and alchemy scripts and patches them itself; sailing needs the scripts as the dry run of patches_deeds writes them (--out), on top of a folder of live ones: sailing <live> <out>."""
 import importlib.util, pathlib, subprocess, sys, tempfile
@@ -8,17 +8,17 @@ want = sys.argv[1] if len(sys.argv) > 1 else 'shared'
 SHARED = ['ProgressionConfig', 'PerkDeck', 'AbilityDeck', 'JobPerks', 'ProgressionRules', 'ProgressionBuild']
 mods = {m: (root / 'shared' / (m + '.lua')).read_text() for m in SHARED}
 if want == 'abilities': mods.update({m: (root / 'server' / (m + '.lua')).read_text() for m in ['AbilityService', 'AbilityDeeds', 'CardDeeds']})
-if want in ('deeds', 'groups', 'gearcards', 'body', 'camp'): mods.update({m: (root / 'server' / (m + '.lua')).read_text() for m in ['AbilityService', 'AbilityDeeds', 'CardDeeds', 'CardEffects']})
-if want in ('abilities', 'deeds', 'groups', 'gearcards', 'body', 'camp'):
+if want in ('deeds', 'groups', 'gearcards', 'body', 'camp', 'rescue'): mods.update({m: (root / 'server' / (m + '.lua')).read_text() for m in ['AbilityService', 'AbilityDeeds', 'CardDeeds', 'CardEffects']})
+if want in ('abilities', 'deeds', 'groups', 'gearcards', 'body', 'camp', 'rescue'):
     mods['GroupCards'] = (root / 'server/GroupCards.lua').read_text()
     mods['GearCards'] = (root / 'server/GearCards.lua').read_text(); mods['GearConfig'] = (root / 'shared/GearConfig.lua').read_text()
     mods['GearService'] = 'return { held = function(p) return p.held end, key = function(p) return p end, wearHeld = function(p, n) p.blade = (p.blade or 0) + n end, wearWorn = function(p, n, m) p.suit = (p.suit or 0) + n * m end, patch = function(p) return p.torn == true end }'
     mods['GroupService'] = (root / 'server/GroupService.lua').read_text() if want == 'groups' else 'return { mates = function() return false end, size = function() return 0 end, share = function() return 1 end, step = function() end }'
     mods['LimbData'] = 'return { CFG = {} }'
     mods['BodyConfig'] = (root / 'shared/BodyConfig.lua').read_text()
-    mods.update({m: (root / 'server' / (m + '.lua')).read_text() for m in ['StanceService', 'FearService', 'StaminaService', 'CampService']})
+    mods.update({m: (root / 'server' / (m + '.lua')).read_text() for m in ['StanceService', 'FearService', 'StaminaService', 'CampService', 'RescueService']})
     mods['CampConfig'] = (root / 'shared/CampConfig.lua').read_text()
-    mods['CampModels'] = 'local function m(kind) return { kind = kind, Destroy = function(s) s.gone = true end } end return { fire = function(at, t) return m(t and "truce" or "fire") end, post = function(c) c.post = true end, pot = function(c, at, id) c.pot = id end, banner = function() return m("banner") end }'
+    mods['CampModels'] = 'local function m(kind) return { kind = kind, Destroy = function(s) s.gone = true end } end return { fire = function(at, t) return m(t and "truce" or "fire") end, post = function(c) c.post = true end, pot = function(c, at, id) c.pot = id end, meadow = function() return m("meadow") end, banner = function() return m("banner") end }'
 if want == 'cards': mods['CardEffects'] = (root / 'server/CardEffects.lua').read_text()
 if want == 'jobs':
     live = pathlib.Path(sys.argv[2])
@@ -73,7 +73,7 @@ s = (roblox / 'craft/offline-tests/shim.luau').read_text()
 for m, src in mods.items():
     s += '\nMODS["%s"] = function(script)\n%s\nend\n' % (m, src.replace('--!strict', '').replace('export type', 'type'))
 text = (here / (want + '.test.luau')).read_text()
-if want in ('deeds', 'groups', 'gearcards', 'body', 'camp'):
+if want in ('deeds', 'groups', 'gearcards', 'body', 'camp', 'rescue'):
     # the same stand-in fight as the abilities, but with the real CardEffects behind it
     stage = (here / 'abilities.test.luau').read_text().split('---------------------------------------------------------------- the rules of casting')[0]
     a, b = stage.index('MODS.CardEffects = function()'), stage.index('local A = require({ __mod = "AbilityService" })')

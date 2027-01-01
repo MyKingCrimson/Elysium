@@ -1,5 +1,5 @@
 --!strict
--- Purpose: how a body crouches, sits on the ground, lies and crawls: a drop of the hips and turns of the joints over whatever CombatClient shows. Plain stand-ins until the drawn clips come.
+-- Purpose: how a body crouches, sits on the ground, lies, crawls, carries and is carried: a drop of the hips and turns of the joints over whatever CombatClient shows. Plain stand-ins until the drawn clips come.
 -- Dependencies: BodyConfig, WeaponAnims (toJoint); character attribute Stance (StanceService).
 -- Public API: sink(char, dt, pace) -> studs the hips go down; apply(char, key, joint, result) -> CFrame.
 
@@ -25,6 +25,14 @@ local LIE: Angles = {
 	RH = { -4, 0, 8 }, LH = { -4, 0, -8 }, RK = { -6, 0, 0 }, LK = { -6, 0, 0 }, RA = { -50, 0, 0 }, LA = { -50, 0, 0 },
 	RS = { 128, 0, -16 }, LS = { 128, 0, 16 }, RE = { 70, 0, 0 }, LE = { 70, 0, 0 },
 }
+-- over somebody's shoulders, face down: bent in the middle, arms and legs hang
+local CARRIED: Angles = {
+	R = { 0, 0, 0 }, W = { -34, 0, 0 }, N = { -24, 0, 0 },
+	RH = { 52, 0, 4 }, LH = { 46, 0, -4 }, RK = { -22, 0, 0 }, LK = { -14, 0, 0 }, RA = { -24, 0, 0 }, LA = { -24, 0, 0 },
+	RS = { 104, 0, -6 }, LS = { 96, 0, 6 }, RE = { 12, 0, 0 }, LE = { 18, 0, 0 },
+}
+-- the one who carries: both hands up at the load, a little bent; the legs walk
+local CARRY: Angles = { W = { -8, 0, 0 }, N = { -6, 0, 0 }, RS = { 118, 0, 34 }, LS = { 118, 0, -34 }, RE = { 78, 0, 0 }, LE = { 78, 0, 0 } }
 local BENT: Angles = { W = { -20, 0, 0 }, N = { 16, 0, 0 } } -- added to the crouch; the feet are found by the movement layer
 -- on hands and knees; side: the limb's own half of the stride
 local crawl: Angles = {}
@@ -82,10 +90,10 @@ function P.apply(char: Model, key: string, joint: any, result: CFrame): CFrame
 		turn[1] = a[1] * w
 		return ANIM.toJoint(joint, turn) * result
 	end
-	local a = (b.stance == "sit" and SIT or b.stance == "lie" and LIE or crawling(b.stride))[key]
+	local a = (b.stance == "sit" and SIT or b.stance == "lie" and LIE or b.stance == "carried" and CARRIED or b.stance == "carry" and CARRY or crawling(b.stride))[key]
 	if not a then return result end
 	local goal = ANIM.toJoint(joint, a)
-	if key == "R" then return CFrame.new(result.Position) * result.Rotation:Lerp(goal, w) end -- the hips keep their height
+	if key == "R" and b.stance ~= "carried" then return CFrame.new(result.Position) * result.Rotation:Lerp(goal, w) end -- the hips keep their height
 	return result:Lerp(goal, w)
 end
 

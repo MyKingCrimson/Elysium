@@ -157,6 +157,31 @@ local SHOW: { [string]: (any) -> () } = {
 		swell("cover", { cover }, 1 - BLIND.Cover, BLIND.In, d.time * 0.4, d.time * 0.6)
 	end,
 }
+-- the prompts on the fallen: for their own group only
+local CollectionService = game:GetService("CollectionService")
+local mates: { [Instance]: boolean } = {}
+local members: { any } = {}
+local function known(p: Instance)
+	if not p:IsA("ProximityPrompt") then return end
+	local char = p:FindFirstAncestorOfClass("Model")
+	-- the server hides both while somebody is carried; here only the distance says no
+	p.MaxActivationDistance = char and char ~= player.Character and mates[char] and B.Rescue.Reach or 0
+end
+local function sort()
+	table.clear(mates)
+	for _, m in ipairs(members) do
+		local who = m.id and Players:GetPlayerByUserId(m.id)
+		local char = m.char or who and who.Character
+		if char then mates[char] = true end
+	end
+	for _, p in ipairs(CollectionService:GetTagged("Fallen")) do known(p) end
+end
+CollectionService:GetInstanceAddedSignal("Fallen"):Connect(sort)
+SHOW.Group = function(d)
+	members = d.members or {}
+	sort()
+end
+SHOW.LetGo = function() for _, p in ipairs(CollectionService:GetTagged("Fallen")) do if p:IsA("ProximityPrompt") then p:InputHoldEnd() end end end
 task.spawn(function()
 	local wire = ReplicatedStorage:WaitForChild("CardRemote", 60)
 	if not (wire and wire:IsA("RemoteEvent")) then return end

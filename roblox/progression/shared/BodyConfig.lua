@@ -68,6 +68,14 @@ B.Fall = {
 	Trust = 1.15, -- the speed of the landing may not say more than this share of the height
 }
 
+-- The fallen of your own group
+B.Rescue = {
+	Reach = 7, -- studs
+	Raise = { time = 4, health = 0.3, trust = 0.85 }, -- seconds the key is held; share of the health they get up with; share of the time the server must have seen
+	Carry = { hold = 0.4, speed = 0.65, ahead = 2.5, at = { 0.2, 2.15, 0.25 } }, -- share of the walk; studs: where over the shoulders, face down
+	Meadow = { studs = 12, time = 10, faster = 0.5, flowers = 12 }, -- Where They Fell
+}
+
 function B.fallHurt(studs: number): number return math.max(0, studs - B.Fall.Free) * B.Fall.Each end
 -- the drop that counts: by height, and never more than a fall of that speed can have been (a lift or a rope is no fall)
 function B.drop(height: number, fastest: number, gravity: number): number
@@ -92,6 +100,9 @@ B.Tune = {
 	{ id = "LieSeen", name = "Seen while lying low", note = "STUDS", path = { "Stance", "Lie", "studs" }, least = 3, most = 60, step = 1 },
 	{ id = "SitHealth", name = "Healing while you sit", note = "HEALTH A SECOND, OUTSIDE A FIGHT", path = { "Stance", "Sit", "health" }, least = 0, most = 20, step = 0.5 },
 	{ id = "CrawlSpeed", name = "Crawling", note = "STUDS A SECOND", path = { "Stance", "Crawl", "speed" }, least = 1, most = 12, step = 0.5 },
+	{ id = "RaiseTime", name = "Raising the fallen", note = "SECONDS THE KEY IS HELD", path = { "Rescue", "Raise", "time" }, least = 0.5, most = 15, step = 0.5 },
+	{ id = "RaiseHealth", name = "Health when raised", note = "SHARE OF THE HEALTH, 0.05 TO 1", path = { "Rescue", "Raise", "health" }, least = 0.05, most = 1, step = 0.05 },
+	{ id = "CarrySpeed", name = "Walking with somebody on your back", note = "SHARE OF THE WALK, 0.1 TO 1", path = { "Rescue", "Carry", "speed" }, least = 0.1, most = 1, step = 0.05 },
 	{ id = "FearWarn", name = "Warning before fear", note = "SECONDS TO RAISE YOUR GUARD", path = { "Fear", "Warn" }, least = 0.3, most = 4, step = 0.1 },
 	{ id = "FearAgain", name = "Time between fears", note = "SECONDS, FOR THE SAME CREATURE", path = { "Fear", "Again" }, least = 5, most = 600, step = 5 },
 	{ id = "BlindTime", name = "Dazzled or darkened", note = "SECONDS", path = { "Blind", "Time" }, least = 0, most = 5, step = 0.1 },

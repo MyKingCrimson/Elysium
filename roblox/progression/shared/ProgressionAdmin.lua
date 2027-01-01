@@ -83,6 +83,9 @@ function M.build(parts: any)
 		{ text = "Darken", width = 76, onClick = function() ask("body", { how = "dark" }) end },
 		{ text = "Fall 60", width = 74, onClick = function() ask("body", { how = "fall" }) end },
 	}, nextO())
+	row(list, "Fallen", nil, "THE NEAREST OF YOUR GROUP GOES DOWN", {
+		{ text = "Friend down", width = 110, onClick = function() ask("fallen", {}) end },
+	}, nextO())
 	row(list, "Camp", nil, "A FIRE IN FRONT OF YOU, WITHOUT COAL", {
 		{ text = "Light", width = 70, onClick = function() ask("camp", {}) end },
 	}, nextO())

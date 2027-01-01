@@ -391,6 +391,7 @@ function P.admin(player: Player, op: string, a: any): (boolean, string)
 	if op == "group" then return groups().admin(player, a.how) end
 	if op == "gear" then return gear().admin(player, a.how) end
 	if op == "tune" then return (require(Progression:WaitForChild("BodyConfig")) :: any).tune(a.id, a.level) end
+	if op == "fallen" then return (require(ServerScriptService:WaitForChild("RescueService")) :: any).admin(player) end
 	if op == "camp" then return (require(ServerScriptService:WaitForChild("CampService")) :: any).admin(player) end
 	if op == "body" then return stances().admin(player, a.how) end
 	local n = tonumber(a.level)

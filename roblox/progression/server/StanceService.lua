@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: crouching, sitting on the ground and crawling while down, with the cards about them (Braced, Quiet Casting, Short Rest, Warm Company, Crawl, Same Wind, Lie Low, Quiet Plate).
 -- Dependencies: BodyConfig, MeadowMap (bare earth and paths, if it is in the place), CardEffects (who has which card, who fights), AbilityService (handed in by bind).
--- Public API: bind(A), over(hooks) -> hooks, request(player, { want }), set(fighter, stance?), of(fighter), admin(player, how). Character attributes: Stance ("crouch" | "sit" | "lie" | "crawl"), Loud (crouched in heavy armour), Notice and NoticeWild (share of the distance from which creatures and animals notice you).
+-- Public API: bind(A), over(hooks) -> hooks, request(player, { want }), set(fighter, stance?), of(fighter), admin(player, how). Character attributes: Stance ("crouch" | "sit" | "lie" | "crawl"; "carry" | "carried" by RescueService), Loud (crouched in heavy armour), Notice and NoticeWild (share of the distance from which creatures and animals notice you).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -73,6 +73,10 @@ function M.request(player: Player, a: any): (boolean, string?, Dict?)
 	local f = A and player.Character and A.of(player.Character)
 	if not f or f.state == "dead" or f.state == "downed" then return false, nil, nil end
 	local s = stateOf(f)
+	if s.stance == "carry" then -- any use of the key puts down whom you carry
+		(require(ServerScriptService:WaitForChild("RescueService")) :: any).putDown(f)
+		return true, nil, nil
+	end
 	if want == "stand" then
 		M.set(f, nil)
 		return true, nil, nil
@@ -164,6 +168,7 @@ function M.over(hooks: any): any
 	function out.tick(f: Fighter)
 		hooks.tick(f)
 		if not f.player then return end
+		if M.of(f) == "carry" or M.of(f) == "carried" then return end
 		if f.state == "downed" then
 			if M.of(f) ~= "crawl" then M.set(f, has(f, "Crawl") and "crawl" or nil) end
 			return
@@ -184,7 +189,7 @@ function M.over(hooks: any): any
 	end
 	function out.canSprint(f: Fighter): boolean
 		if not hooks.canSprint(f) then return false end
-		if M.of(f) then M.set(f, nil) end
+		if M.of(f) and M.of(f) ~= "carry" then M.set(f, nil) end
 		return true
 	end
 	function out.spawned(f: Fighter)
