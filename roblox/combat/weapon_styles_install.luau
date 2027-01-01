@@ -1,4 +1,4 @@
--- Elysium: installer of the weapons' own fighting styles (eight weapons), hitboxes that follow the blade, strings with a parry pause, limb wounds by an earned roll.
+-- Elysium: installer of the weapons' own fighting styles (eleven weapons), hitboxes that follow the blade, strings with a parry pause, limb wounds by an earned roll.
 -- Built by roblox/combat/build_weapon_styles.py: do not edit. Runs in Edit mode, uploads nothing, can be run again.
 --   MODE "check"    changes nothing: says for every place whether it fits, is already there, or doesn't fit
 --   MODE "install"  only if every place fits; keeps a copy of each script first (ServerStorage.WeaponStylesInstallBackup)

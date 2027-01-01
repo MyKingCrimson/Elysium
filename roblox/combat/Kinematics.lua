@@ -207,7 +207,7 @@ function K.limb(rig, pose, name)
 end
 
 -- The striking segment of a move at a pose: { base, tip } in root space.
--- src: "R" / "L" (weapon in that hand), "Butt" (other end of a shaft), or a limb name.
+-- src: "R" / "L" (weapon in that hand), "Butt" (other end of a shaft), "Both" (a staff that strikes with one end, then the other), or a limb name.
 function K.striker(rig, pose, wdef, src, roll)
 	if src == nil or src == "R" or src == "L" then
 		local b = K.blade(rig, pose, wdef, src or "R", roll)
@@ -215,6 +215,9 @@ function K.striker(rig, pose, wdef, src, roll)
 	elseif src == "Butt" then
 		local b = K.blade(rig, pose, wdef, "R", roll)
 		return b.grip.Position, b.butt, b
+	elseif src == "Both" then
+		local b = K.blade(rig, pose, wdef, "R", roll)
+		return b.butt, b.tip, b
 	elseif src == "Shield" then
 		local cf = partCF(rig, pose, "LE", {})
 		local c = cf:PointToWorldSpace(Vector3.new(-0.35, -0.3, -0.2) * (rig.scale or 1))

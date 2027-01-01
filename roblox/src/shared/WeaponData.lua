@@ -87,7 +87,8 @@ local W = {
 
 	Greataxe = { Name = "Dane Axe", Class = "greataxe", Carry = "greatsword", Moveset = "DaneAxe", Model = "Greataxe",
 		TwoHanded = true, LeftHand = { -1.5, -0.6 },
-		Reach = 3.45, Butt = 2, StrikeFrom = 0.6, EdgeMode = "double", Edge = X, GripRoll = 90, WalkSpeed = 13, ParryBonus = -2,
+		-- (the haft below the head strikes too: nobody is safe by standing nose to nose with the axe)
+		Reach = 3.45, Butt = 2, StrikeFrom = 0.25, EdgeMode = "double", Edge = X, GripRoll = 90, WalkSpeed = 13, ParryBonus = -2,
 		Damage = 13, Poise = 25, HeavyDamage = 28, HeavyPoise = 65, HeavyCost = 20, FinisherPoise = 35, Stun = 0.75, Tag = { STR = 100 } },
 	Battleaxe = { Name = "Battleaxe", Class = "greataxe", Carry = "greatsword", Moveset = "Berserker", Model = "Greataxe",
 		TwoHanded = true, LeftHand = { -1.5, -0.6 },

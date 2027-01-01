@@ -75,7 +75,7 @@ function D.step(char, wdef, clip, frame, move)
 	local reach = wdef.Reach or 3
 	local butt = move and move.src == "Butt"
 	local tip = cf.Position + cf.UpVector * (butt and -(wdef.Butt or 1) or reach)
-	local base = cf.Position + cf.UpVector * (butt and 0 or reach * (wdef.StrikeFrom or 0.2))
+	local base = cf.Position + cf.UpVector * (butt and 0 or move and move.src == "Both" and -(wdef.Butt or 1) or reach * (wdef.StrikeFrom or 0.2))
 	local edge = cf:VectorToWorldSpace(wdef.Edge or Vector3.new(0, 0, -1))
 	line(s.blade, base, tip, 0.04)
 

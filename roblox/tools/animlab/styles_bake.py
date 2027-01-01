@@ -9,7 +9,7 @@ import numpy as np
 
 here = pathlib.Path(__file__).resolve().parent
 root = here.parents[1]
-SETS = {"Sword": "Liechtenauer", "Dagger": "KnifeFighting", "Katana": "Katana", "Greatsword": "Greatsword", "Spear": "InfantrySpear", "Rapier": "Rapier", "Longsword": "Longsword", "Mace": "Mace"}
+SETS = {"Sword": "Liechtenauer", "Dagger": "KnifeFighting", "Katana": "Katana", "Greatsword": "Greatsword", "Spear": "InfantrySpear", "Rapier": "Rapier", "Longsword": "Longsword", "Mace": "Mace", "Sabre": "Sabre", "Greataxe": "DaneAxe", "Bo": "Bo"}
 KEYS = "R W N RS RE RW LS LE LW RH RK RA LH LK LA".split()
 PARENT = dict(W="R", N="W", RS="W", RE="RS", RW="RE", LS="W", LE="LS", LW="LE", RH="R", RK="RH", RA="RK", LH="R", LK="LH", LA="LK")
 THRUST = re.compile("thrust|stab|lunge|salute|stick|pin|slip|over the rim|from above|under the guard", re.I)
@@ -263,14 +263,14 @@ def bake(weapon, folder, H, grip_roll):
             turns = 360 * np.round((roll[s].max() + roll[s].min()) / 720)
             sight = r[0]["pause"] + r[0]["active"] * (r[0].get("at") or 0.5)
             thrust = bool(THRUST.search(r[0]["id"]))
-            src = r[0].get("src")
+            src = r[0].get("src") if len({q.get("src") for q in r}) < 2 else "Both"  # one end of the staff, then the other
             contact = [q + (row["active"] * (row.get("at") or 0.5)) for (q, _), row in zip(windows, r)]
             fast = max(1, sight / 18) if scene != "chain" or opens(H, weapon, parts[0]) else 1.15
             gap = np.hypot(way[s, 0] - foe[s, 0], way[s, 1] - foe[s, 2])[: windows[-1][1] + 1].min()
-            move = {"id": name, "kind": kind, "type": "strike" if src else "thrust" if thrust else "blunt" if weapon == "Mace" else "slash", "src": src, "f": (su, ac, re_),
+            move = {"id": name, "kind": kind, "type": "strike" if src and src != "Both" else "thrust" if thrust else "blunt" if weapon in ("Mace", "Bo") else "slash", "src": src, "f": (su, ac, re_),
                     "pause": int(round(r[0]["pause"])), "gap": min(3, round(float(gap) - 0.1, 2)), "lunge": round(float(ahead[int(contact[-1])]), 2), "fastest": fast, "windows": [(x0 - su, x1 - su) for x0, x1 in windows] if len(windows) > 1 else None,
                     "rehit": max(windows[0][1] - windows[0][0] + 0.5, windows[1][0] - windows[0][1]) if len(windows) > 1 else None}
-            tip = blade(F[a + int(round(contact[-1]))], weapon, H, src)
+            tip = blade(F[a + int(round(contact[-1]))], weapon, H, r[-1].get("src"))
             move["zone"] = zone(tip, foe[a + int(round(contact[-1]))])
             lines = [f"free = true, settle = {SETTLE}, {"" if at is None else f"cut = {at}, "}knots = {{{','.join(map(str, knots))}}},"]
             p = []

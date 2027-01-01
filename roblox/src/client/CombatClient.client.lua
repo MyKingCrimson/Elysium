@@ -264,11 +264,12 @@ local function gripOf(char, name)
 end
 
 local function strikerPart(char, wdef, src)
-	if src == nil or src == "R" or src == "Butt" then
+	if src == nil or src == "R" or src == "Butt" or src == "Both" then
 		local grip = gripOf(char, "EquippedWeapon")
 		if grip then
 			local reach = wdef and wdef.Reach or 3
 			if src == "Butt" then return grip, 0, -(wdef and wdef.Butt or 1) end
+			if src == "Both" then return grip, -(wdef and wdef.Butt or 1), reach end
 			return grip, reach * (wdef and wdef.StrikeFrom or 0.2), reach
 		end
 		src = "RFist"
