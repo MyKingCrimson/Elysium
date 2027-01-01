@@ -2,7 +2,7 @@
 -- Purpose: the hunt on the server: trails, animals that listen, the hunting bow (animals only), the seam, the count, the journal.
 -- Dependencies: HuntConfig, HuntRules, WorldTime; HuntingService (spawning, corpses, skinning) calls it through lines marked [ElysiumHunt].
 -- Public: init(H, S), raise(player, def), request(player, what, a), admin(player, species?, coat?), and for HuntingService only:
---         quarry, dress, born, minds, hurt, fell, seam, most, finish.
+--         quarry, dress, born, minds, temper, hurt, fell, seam, most, finish.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -205,7 +205,85 @@ local function watchStep(roots: { Root }, t: number)
 	end
 end
 -- HuntingService asks before its own behaviour: true = this animal is being stalked, leave it be
-function M.minds(st: any): boolean return st.mood ~= nil end
+function M.minds(st: any): boolean
+	if st.temper and not st.target then M.ease(st) end
+	return st.mood ~= nil
+end
+
+---------------------------------------------------------------------------
+-- Temper: the boar warns and comes straight, the wolf circles and springs when you look away
+---------------------------------------------------------------------------
+local function phase(st: any, name: string, t: number, lasts: number)
+	st.temper = { phase = name, from = t, to = t + lasts, blow = st.nextAttack }
+	st.model:SetAttribute("Temper", name) -- the client shows it
+end
+function M.ease(st: any)
+	st.temper = nil
+	st.model:SetAttribute("Temper", nil)
+end
+local function face(st: any, at: Vector3, share: number)
+	local pos = st.root.Position
+	local way = flat(at - pos)
+	if way.Magnitude < 0.1 then return end
+	way = st.root.CFrame.LookVector:Lerp(way.Unit, share)
+	if way.Magnitude > 0.1 then st.root.CFrame = CFrame.lookAt(pos, pos + flat(way)) end
+end
+-- HuntingService asks once it has a target and before it runs at it: true = leave it be this time
+function M.temper(st: any, target: any, dist: number, reach: number, t: number): boolean
+	local T = C.Temper[st.id]
+	if not T then return false end
+	local now_, pos, there = st.temper, st.root.Position, target.root.Position
+	local struck = now_ and st.nextAttack ~= now_.blow -- its blow has been given
+	if T.Warn then
+		if not now_ then
+			if dist > T.From then return false end
+			phase(st, "warn", t, T.Warn)
+			st.hum:MoveTo(pos)
+			face(st, there, 0.6)
+		elseif now_.phase == "warn" then
+			face(st, there, 0.6)
+			if t >= now_.to then
+				local way = flat(there - pos)
+				phase(st, "charge", t, (way.Magnitude + T.Past) / st.def.speed + 0.4)
+				st.temper.aim = there + (if way.Magnitude > 0.1 then way.Unit else Vector3.new(0, 0, 1)) * T.Past
+			end
+		elseif now_.phase == "charge" then
+			if struck or t >= now_.to or flat(now_.aim - pos).Magnitude < 2 then
+				phase(st, "turn", t, T.Turn)
+				st.hum:MoveTo(pos)
+			elseif dist <= reach and flat(there - pos):Dot(flat(now_.aim - pos)) > 0 then return false -- you stand in its way: the blow
+			else
+				st.hum.WalkSpeed = st.def.speed
+				st.hum:MoveTo(now_.aim)
+			end
+		elseif t >= now_.to then M.ease(st)
+		else face(st, there, 0.35) end -- heavy: it comes round slowly
+		return true
+	end
+	if not now_ or struck then
+		if not now_ and dist > T.Ring + 5 then return false end
+		phase(st, "circle", t, rng:NextNumber(T.Wait[1], T.Wait[2]))
+		st.temper.late, st.temper.side = t + T.Wait[2], if rng:NextNumber() < 0.5 then 1 else -1
+		now_ = st.temper
+	end
+	if now_.phase == "spring" then
+		if t < now_.to then return false end
+		M.ease(st)
+		return true
+	end
+	local out = flat(pos - there)
+	out = if out.Magnitude > 0.1 then out.Unit else Vector3.new(0, 0, 1)
+	local seen = flat(target.root.CFrame.LookVector):Dot(out)
+	if (t >= now_.to and seen < T.Side) or t >= now_.late then
+		phase(st, "spring", t, T.Spring)
+		return false
+	end
+	local a = math.rad(T.Arc) * now_.side
+	local goal = Vector3.new(out.X * math.cos(a) - out.Z * math.sin(a), 0, out.X * math.sin(a) + out.Z * math.cos(a)) * T.Ring
+	st.hum.WalkSpeed = st.def.speed * T.Gait
+	st.hum:MoveTo(Vector3.new(there.X, pos.Y, there.Z) + goal)
+	return true
+end
 
 ---------------------------------------------------------------------------
 -- The trail
@@ -426,6 +504,7 @@ local function step()
 	end
 	for _, st in H.creatures() do
 		if (st.mood or bows) and st.hum.Health > 0 and st.root.Parent then mindStep(st, t, roots) end
+		if st.temper then H.step(st, t) end -- a charge can't wait for HuntingService's slower round
 	end
 	watchStep(roots, t)
 end

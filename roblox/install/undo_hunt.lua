@@ -41,6 +41,11 @@ function H.spawn(id, position, zone, quarry) -- [ElysiumHunt]
 	if HUNT.minds(st) then return end -- [ElysiumHunt] stalked: it feeds and listens
 	local pos = root.Position
 	local fromHome =]=] }, { [=[
+			local reach = math.max(3, (def.attack and def.attack.Range or 4) - 1)
+]=], [=[
+			local reach = math.max(3, (def.attack and def.attack.Range or 4) - 1)
+			if HUNT.temper(st, target, dist, reach, t) then return end -- [ElysiumHunt] the boar warns, the wolf circles
+]=] }, { [=[
 	if not st then return end
 	local r = attacker.char]=], [=[
 	if not st then return end
@@ -72,7 +77,7 @@ function H.spawn(id, position, zone, quarry) -- [ElysiumHunt]
 function H.zones() return zones end
 ]=], [=[
 function H.zones() return zones end
-H.dropTo, H.pick, H.combat, H.playerRoots, H.despawn = dropTo, pickCreature, combat, playerRoots, despawn -- [ElysiumHunt]
+H.dropTo, H.pick, H.combat, H.playerRoots, H.despawn, H.step = dropTo, pickCreature, combat, playerRoots, despawn, stepCreature -- [ElysiumHunt]
 function H.session(player) return sessions[player] end -- [ElysiumHunt]
 ]=] }, { [=[
 	S.onCreatureDamaged(]=], [=[

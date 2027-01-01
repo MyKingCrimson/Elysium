@@ -15,6 +15,7 @@ local CFG = {
 	Look = 0.4, Eye = 110, Angry = 4, -- seconds between two looks for who it listens to, and how far it sees; how long it stays angry after a blow
 }
 local WEARS: { [string]: string } = { MoonmarkedWolf = "Wolf" } -- who wears another's body (its own coat and size)
+local EXTRA: { [string]: string } = { MoonmarkedWolf = "Mane" } -- and a piece of its own on it
 local M = {}
 local parts: any = nil -- the modules, once; false when the creature base is missing
 local function load_(): any
@@ -64,9 +65,14 @@ local function dress(model: Model, root: BasePart): any
 	skin:ScaleTo(size)
 	for _, piece in skin:GetChildren() do
 		if not piece:IsA("BasePart") then continue end
+		local shape = piece:GetAttribute("Shape")
+		if shape and shape ~= EXTRA[who] then
+			piece:Destroy()
+			continue
+		end
 		local rest = piece:GetAttribute("Rest") :: CFrame
 		piece:SetAttribute("Rest", rest.Rotation + rest.Position * size)
-		piece.Color, piece.Anchored = body.Color, false -- its coat: the picture is clear where there is only hair
+		piece.Color, piece.Anchored = if shape then body.Color:Lerp(Color3.new(1, 1, 1), 0.1) else body.Color, false -- its coat: the picture is clear where there is only hair
 		local weld = Instance.new("Weld")
 		weld.Name, weld.Part0, weld.Part1, weld.Parent = "ToRoot", root, piece, piece
 	end
@@ -91,6 +97,24 @@ local function watched(st: any, at: CFrame): Vector3?
 		if head and d < far then best, far = head.Position, d end
 	end
 	return best
+end
+
+-- the earth its hoof throws back: one emitter that never runs by itself
+local function throw(st: any)
+	if not st.earth then
+		local at = Instance.new("Attachment")
+		at.Name, at.Position = "Scrape", V3(0.45 * st.size, 0.1 - st.under, -0.6 * st.size)
+		local e = Instance.new("ParticleEmitter")
+		e.Name, e.Enabled, e.Texture = "Earth", false, "rbxasset://textures/particles/smoke_main.dds"
+		e.Color, e.LightInfluence = ColorSequence.new(Color3.fromRGB(74, 58, 42)), 1
+		e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(1, 0.7) })
+		e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(1, 1) })
+		e.Lifetime, e.Speed, e.SpreadAngle = NumberRange.new(0.3, 0.55), NumberRange.new(5, 9), Vector2.new(18, 18)
+		e.Acceleration, e.EmissionDirection, e.Parent = V3(0, -22, 0), Enum.NormalId.Back, at
+		at.Parent = st.root
+		st.earth = e
+	end
+	st.earth:Emit(7)
 end
 
 local function move(model: Model, st: any, dt: number, dist: number)
@@ -121,21 +145,24 @@ local function move(model: Model, st: any, dt: number, dist: number)
 	-- its blow: the server says when it winds up; the numbers are those the server strikes with
 	local fights = model:GetAttribute("CombatState")
 	if st.attack and fights == "windup" and st.fights ~= "windup" then st.blow, st.calm = 0, 0
-	elseif st.blow then st.blow = fights ~= "stunned" and fights ~= "downed" and st.blow < st.attack.Windup + st.attack.Recovery and st.blow + dt or nil end
+	elseif st.blow then st.blow = fights ~= "stunned" and fights ~= "downed" and st.blow < st.attack.Windup + st.attack.Recovery + 0.3 and -- the last steps back
+			 st.blow + dt or nil end
 	st.fights = fights
 	st.calm += dt
+	local temper = not dead and model:GetAttribute("Temper") or nil
+	if temper then st.calm = 0 end
 	st.look -= dt
 	if st.look <= 0 then
 		st.look = CFG.Look
 		exclude()
-		st.sees = mood and mood ~= "feed" and watched(st, at) or nil
+		st.sees = (temper or mood and mood ~= "feed") and watched(st, at) or nil
 	elseif mood == "rise" and not st.sees then st.sees = watched(st, at) end
 	local v = dead and Vector3.zero or root.AssemblyLinearVelocity * FLAT
 	local speed = v.Magnitude
 	local here = CFrame.new(at.Position / size) * at.Rotation -- worked out at the size it was sculpted in
 	local pose, lift = st.P.B.update(st.motion, dt, {
 		at = here, speed = speed / size, mood = not dead and mood or nil, since = st.since, hurt = st.hurt,
-		angry = st.calm < CFG.Angry, blow = not dead and st.blow or nil, hit = st.attack and st.attack.Windup, over = st.attack and st.attack.Windup + st.attack.Recovery,
+		angry = st.calm < CFG.Angry, warn = temper == "warn", blow = not dead and st.blow or nil, hit = st.attack and st.attack.Windup, over = st.attack and st.attack.Windup + st.attack.Recovery,
 		dead = dead and math.max(st.dead, 1e-3) or nil,
 		way = speed > 0.6 and at:VectorToObjectSpace(v.Unit) or nil,
 		look = st.sees and here:PointToObjectSpace(st.sees / size) or nil,
@@ -144,6 +171,7 @@ local function move(model: Model, st: any, dt: number, dist: number)
 			return (hit and hit.Position.Y or at.Y) / size
 		end or nil,
 	})
+	if st.motion.scraped and dist < CFG.Full then throw(st) end
 	for name, turn in pose do st.pose[name] = size == 1 and turn or turn.Rotation + turn.Position * size end
 	st.P.MESH.pose(st.view, st.pose)
 	st.P.MESH.place(st.view, root, at * (lift.Rotation + lift.Position * size))

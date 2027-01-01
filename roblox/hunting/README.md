@@ -21,6 +21,8 @@ Before an install: read the live scripts out of the place again and run the dry 
 In Studio: creature base first (PR 82), import the FBX files, run `install_hunt_animals.lua`, then `install_hunt.lua`. Check in Play that the coat's colour shows through the picture (AlphaMode Overlay).
 Before or after: the grass thread's `GrassCover` and `GrassTrail` (without them no grass bends round a print, and low grass may hide it), the progression thread's stances (without them nobody crouches).
 
-An animal not imported keeps its blocks. The Moonmarked Wolf wears the wolf's body in its own colour and size. A blow starts when the server sets `CombatState` to windup and lands after the `Windup` of SkillConfig; the strike itself is still decided by the server as before.
+An animal not imported keeps its blocks. The Moonmarked Wolf wears the wolf's body in its own colour and size, with a mane of its own (`Hunt_WolfMane.fbx`, a piece with attribute `Shape`; BeastView takes it off every other wolf). A blow starts when the server sets `CombatState` to windup and lands after the `Windup` of SkillConfig; the strike itself is still decided by the server as before.
+
+Temper (`HuntService.temper`, numbers in `HuntConfig.Temper`): a boar stands and warns for 0.7 s, comes straight, runs past you and needs a moment to turn. A wolf circles and springs when you look away or after a wait. The server sets the attribute `Temper` on the model (warn, charge, turn, circle, spring). The 0.7 s comes before the charge; the blow's own wind-up is unchanged, so a boar strikes less often than it did.
 
 Not checked outside Studio: bow in the hand, place of the ring, sounds, phone, gamepad, two players, frame rate, memory and network.

@@ -76,6 +76,7 @@ def write(label, d, v, F, N, UV, W, material):
     lo, hi = v.min(0), v.max(0); turn = lambda p: [round(float(-p[0]), 4), round(float(p[2]), 4), round(float(p[1]), 4)]
     return dict(mesh=label, size=[round(float((hi - lo)[i]), 4) for i in (0, 2, 1)], centre=turn((lo + hi) / 2), triangles=len(F), points=len(v), bones=len(keep) + 1, detail=d)
 for d, (a, b) in (("Near", (0, f0)), ("Far", (f0, len(F)))): v, f, w = sets[d][:3]; rows[d] = write(name + ("" if d == "Near" else d), d, v, f, N[a:b], UV[a:b], w.copy(), m if d == "Near" else None); print(d, rows[d])
+for d in B_.more: a = {k: z[d + k] for k in "VFWN"}; rows[d] = write(name + d, d, a["V"], a["F"], a["N"][a["F"]], np.zeros((len(a["F"]), 3, 2)), a["W"].copy(), None); print(d, rows[d])
 f = OUT / "Animals.json"; old = json.load(open(f))["animals"] if f.exists() else {}
 json.dump({"about": "Studs, Roblox axes, from the spot on the ground under it (ahead = -Z). Every bone rests unrotated.", "animals": old | {B_.name: rows}}, open(f, "w"), indent=1)
 np.savez_compressed(OUT / f"{B_.name.lower()}_look.npz", V=sets["Near"][0], F=sets["Near"][1], W=sets["Near"][2], N=N[:f0], UV=UV[:f0], heads=HEAD, bones=NM)

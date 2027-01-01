@@ -68,6 +68,15 @@ C.Count = {
 	Prime = { common = 0, fine = 1, superior = 1, masterwork = 2 },
 }
 
+-- TEMPER: how those that fight come for you. The blow itself (damage, reach, wind-up) stays as SkillConfig has it
+C.Temper = {
+	-- it stands and warns (seconds), comes straight, runs past by so much, and needs a moment to turn
+	Boar = { Warn = 0.7, From = 26, Past = 9, Turn = 0.9 },
+	-- it circles at this distance and springs when you look away (Side: below this share of a full look), or at the latest after Wait[2] seconds
+	Wolf = { Ring = 11, Gait = 0.55, Arc = 40, Side = 0.35, Wait = { 1.2, 4 }, Spring = 3 },
+	MoonmarkedWolf = { Ring = 12, Gait = 0.6, Arc = 40, Side = 0.5, Wait = { 0.8, 2.6 }, Spring = 3 },
+}
+
 -- EXPERIENCE of a whole tracked hunt (on top of today's kill and skin XP), by level: about 80 hours to 100
 C.XP = {
 	Points = { { 1, 20 }, { 10, 60 }, { 30, 170 }, { 50, 430 }, { 70, 900 }, { 85, 1350 }, { 100, 1550 } },
@@ -90,7 +99,7 @@ C.Species = {
 		{ "Dark", "Dark", "#4d3424", "#8b6b4c", "rain", 0.06 }, { "Dappled", "Dappled", "#b98a5a", "#ecd9b8", "dawn", 0.03 },
 		{ "White", "White", "#ece8df", "#fbf9f4", "fog", 0.01, extra = "WhiteStagAntler" } } },
 	Boar = { teach = 60, kg = { 45, 190 }, prime = "PrimeBoarHide", print = "hoof", sign = "Turned earth and a muddied trunk", coats = {
-		{ "Rust", "Rust", "#7a4428", "#a5744f", "dusk", 0.06 }, { "Black", "Black", "#211d1b", "#3c3532", "night", 0.03 },
+		{ "Rust", "Rust", "#6a4a30", "#9a7654", "dusk", 0.06 }, { "Black", "Black", "#211d1b", "#3c3532", "night", 0.03 },
 		{ "Bristleback", "Silver Bristleback", "#8f9193", "#4a4340", "fog", 0.012 } } },
 	Wolf = { teach = 80, kg = { 26, 72 }, prime = "PrimeWolfPelt", print = "paw", sign = "Four toes and claw marks", coats = {
 		{ "Dun", "Dun", "#8c7350", "#c6b08a", "any", 0.05 }, { "Black", "Black", "#262626", "#4a4846", "rain", 0.03 },

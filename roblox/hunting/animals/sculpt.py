@@ -39,8 +39,8 @@ class Paint:
 class Beast:
     """bones: name -> (parent, place); parts: (bone, shape, softness); box: where to look for the skin; fine(V): 0..1, what keeps more triangles; coat(places, normals) -> colour, cover;
     extras(beast, near, V, F, W) -> dicts V, F, C, A and bone or W, N (normals, if given); near/far = (grid, triangles); loose: parts cut apart from the skin (a jaw that opens), hair: export.py"""
-    def __init__(s, name, unit, bones, parts, box, fine, coat, extras, near, far, loose=(), hair=None):
-        s.name, s.unit, s.bones, s.parts, s.box, s.fine, s.coat, s.extras, s.sizes, s.loose, s.hair = name, unit, bones, parts, box, fine, coat, extras, {"Near": near, "Far": far}, set(loose), hair or {}
+    def __init__(s, name, unit, bones, parts, box, fine, coat, extras, near, far, loose=(), hair=None, more=None):
+        s.name, s.unit, s.bones, s.parts, s.box, s.fine, s.coat, s.extras, s.sizes, s.loose, s.hair, s.more = name, unit, bones, parts, box, fine, coat, extras, {"Near": near, "Far": far}, set(loose), hair or {}, more or {}
         s.NM = list(bones); s.heads = np.array([bones[n][1] for n in s.NM], float)
     def skin(s, h, parts):
         lo, hi = (np.array(b, float) for b in s.box); ax = [np.arange(lo[i], hi[i], h) for i in range(3)]; P = np.stack(np.meshgrid(*ax, indexing="ij"), -1).astype("f4"); D = None
@@ -66,7 +66,7 @@ class Beast:
             if b not in s.loose: d = f(P); D = d if D is None else smin(D, d, k)
         return float(P[np.argmax(D < 0), 1])
     def on(s, bone, n): W = np.zeros((n, len(s.NM))); W[:, s.NM.index(bone)] = 1; return W
-    def locks(s, V, F, W, where, n, long, wide, flow, lift, seed, tint=.22, bones=None):
+    def locks(s, V, F, W, where, n, long, wide, flow, lift, seed, tint=.22, tips=None):
         """locks of hair that lie along the skin: where(p, normal) = how likely, flow(p) = which way they run, lift = how far the tips stand off"""
         r = np.random.default_rng(seed); f = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); area = np.linalg.norm(f, axis=1); m = V[F].mean(1); vn = np.zeros_like(V); [np.add.at(vn, F[:, i], f) for i in range(3)]; vn = unit(vn)
         p = area * np.clip(where(m, unit(f)), 0, 1); k = r.choice(len(F), n * 6, p=p / p.sum()); b = r.dirichlet((1, 1, 1), n * 6); q = (V[F[k]] * b[..., None]).sum(1); keep = [0]; d = np.linalg.norm(q - q[0], axis=1)
@@ -75,8 +75,11 @@ class Beast:
         a = flow(q) + r.normal(0, .12, (n, 3)); a = unit(unit(a - (a * N).sum(1, keepdims=True) * N) + N * lift); side = unit(np.cross(N, a)); q = q - N * .035 / s.unit * .74
         P = np.stack([q - side * B[:, None] / 2, q + side * B[:, None] / 2, q + N * B[:, None] * .5 + a * B[:, None] * .2, q + a * L[:, None]], 1); T = np.array([(2, 0, 3), (1, 2, 3), (0, 1, 3)])[None] + np.arange(n)[:, None, None] * 4
         C, A = s.coat(q, N); t = r.uniform(-tint * .6, tint, n); w2 = abs(t); col = np.where((t > 0)[:, None], rgb("#17100b"), rgb("#f4e6cc")); cov = w2 + A * (1 - w2); C = (col * w2[:, None] + C * (A * (1 - w2))[:, None]) / np.maximum(cov, 1e-9)[:, None]
+        w = np.repeat(w, 4, 0)
+        if tips:                                                                  # the tips hang on bones of their own (bone -> that of the bristles), so they can be raised
+            for a_, b_ in tips.items(): i, j = s.NM.index(a_), s.NM.index(b_); w[3::4, j] += w[3::4, i]; w[3::4, i] = 0
         NN = unit(np.stack([N - side * .35, N + side * .35, N, N + a * .2], 1))
-        return dict(V=P.reshape(-1, 3), F=T.reshape(-1, 3), C=np.repeat(C, 3, 0), A=np.repeat(cov, 3), W=np.repeat(w, 4, 0), N=NN.reshape(-1, 3))
+        return dict(V=P.reshape(-1, 3), F=T.reshape(-1, 3), C=np.repeat(C, 3, 0), A=np.repeat(cov, 3), W=w, N=NN.reshape(-1, 3))
     def made(s, d):
         h, tris = s.sizes[d]; out = []; loose = [p for p in s.parts if p[0] in s.loose]; main = [p for p in s.parts if p[0] not in s.loose]
         for parts, share in ((main, 1), (loose, None)):
@@ -84,12 +87,13 @@ class Beast:
             V, F = s.skin(h * (1 if share else .6), parts); W = soft(s.weights(V, main if share else parts), F, 3); V, F, W = s.thinned(V, F, W, tris if share else max(90 if d == "Far" else 320, 1)); n = unit(np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])); C, A = s.coat(V[F].mean(1), n, *(() if share else ("jaw",)))
             out.append(dict(V=V, F=F, W=W, C=C, A=A, S=np.ones(len(F), int) if share else np.full(len(F), 2)))
         for x in s.extras(s, d == "Near", out[0]["V"], out[0]["F"], out[0]["W"]): out.append(dict(x, W=x["W"] if "W" in x else s.on(x["bone"], len(x["V"])), A=x.get("A", np.ones(len(x["F"]))), S=np.zeros(len(x["F"]), int)))
+        if d == "Near": s.own = {k: f(s, out[0]["V"], out[0]["F"], out[0]["W"]) for k, f in s.more.items()}         # pieces only some wear: no picture, one colour
         b = 0
         for x in out: x["F"] = x["F"] + b; b += len(x["V"]); x["N"] = x["N"] if "N" in x else np.zeros_like(x["V"])
         return {k: np.concatenate([x[k] for x in out]) for k in "VFWCASN"}
     def write(s, out):
         import bpy; bpy.ops.wm.read_factory_settings(use_empty=True); out = Path(out); out.mkdir(parents=True, exist_ok=True); z = {}; SC = s.unit
-        for d in ("Near", "Far"): m = s.made(d); m["V"] = m["V"] * SC; z |= {d + k: a for k, a in m.items()}; print(s.name, d, len(m["F"]), "triangles", len(m["V"]), "points")
+        for d in ("Near", "Far"): m = s.made(d); m["V"] = m["V"] * SC; z |= {d + k: a for k, a in m.items()}; [z.update({n + k: a * SC if k == "V" else a for k, a in x.items()}) for n, x in (s.own.items() if d == "Near" else ())]; print(s.name, d, len(m["F"]), "triangles", len(m["V"]), "points")
         np.savez_compressed(out / f"{s.name.lower()}.npz", bones=s.NM, heads=s.heads * SC, parents=[s.bones[n][0] or "" for n in s.NM], **z)
         t = lambda p: "Vector3.new(%.4g, %.4g, %.4g)" % tuple(SC * v for v in (-p[1], p[2], -p[0])); here = s.name.lower()
         (out / f"{s.name}Rig.lua").write_text(f"--!strict\n-- Purpose: the {here}'s bones, in studs from the spot on the ground under it. Generated by roblox/hunting/animals/sculpt.py from {here}.py; do not edit.\n-- Dependencies: none.\n-- Public: Parts (as BoneRig reads them).\nreturn {{\n\tParts = {{\n"

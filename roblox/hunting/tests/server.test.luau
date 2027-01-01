@@ -16,6 +16,7 @@ local function v3(x, y, z) return setmetatable({ X = x or 0, Y = y or 0, Z = z o
 V.__index = function(s, k)
 	if k == "Magnitude" then return math.sqrt(s.X ^ 2 + s.Y ^ 2 + s.Z ^ 2) end
 	if k == "Unit" then return s / s.Magnitude end
+	if k == "Lerp" then return function(a, b, u) return a + (b - a) * u end end
 	if k == "Dot" then return function(a, b) return a.X * b.X + a.Y * b.Y + a.Z * b.Z end end
 end
 V.__add = function(a, b) return v3(a.X + b.X, a.Y + b.Y, a.Z + b.Z) end
@@ -33,7 +34,7 @@ CF.__index = CF
 CF.__mul = function(a) return a end
 CF.__sub = function(a) return a end
 local function cf(p) return setmetatable({ Position = p or v3(), LookVector = v3(0, 0, -1) }, CF) end
-CFrame = { new = function(x, y, z) return cf(type(x) == "table" and x or v3(x, y, z)) end, Angles = function() return cf() end, lookAt = function(a) return cf(a) end }
+CFrame = { new = function(x, y, z) return cf(type(x) == "table" and x or v3(x, y, z)) end, Angles = function() return cf() end, lookAt = function(a, b) local c = cf(a) if b and (b - a).Magnitude > 0 then c.LookVector = (b - a).Unit end return c end }
 local function signal() local fns = {} return { Connect = function(_, f) table.insert(fns, f) end, Fire = function(_, ...) for _, f in ipairs(fns) do f(...) end end } end
 local function enum() return setmetatable({}, { __index = function(t, k) local v = enum and setmetatable({ Name = k }, { __index = function(_, n) return n end }) rawset(t, k, v) return v end }) end
 Enum = enum()
@@ -326,8 +327,19 @@ me.Character.attr.CombatState = "stunned"
 tick(0.3)
 check("a blow lowers the bow", me.Character.attr.HuntBow == nil)
 me.Character.attr.CombatState = "idle"
-tick(4)
-check("it attacks", attacks > 0)
+-- it stands and warns, comes straight and past you, and needs a moment to turn
+goal = me.root.Position + v3(0.1, 0, 0)
+local seen, blows = {}, {}
+for _ = 1, 160 do
+	local before, was = attacks, st.model.attr.Temper
+	tick(0.05)
+	local p = st.model.attr.Temper
+	if p and seen[#seen] ~= p then table.insert(seen, p) seen[p] = seen[p] or clock end
+	if attacks > before then table.insert(blows, was) end
+end
+check("the boar warns, charges, turns", table.concat(seen, " "):find("warn charge turn") ~= nil, table.concat(seen, " "))
+check("it warns long enough to see", seen.charge and seen.charge - seen.warn >= 0.7 and seen.charge - seen.warn < 1.3, seen.charge and seen.charge - seen.warn)
+check("it attacks, and only out of its charge", #blows > 0 and blows[1] == "charge", table.concat(blows, " "))
 given = {}
 npc.fn("damage", me.Character, st.model, 999)
 count = skin(st, false)
@@ -410,6 +422,32 @@ for _ = 1, 8 do
 end
 st = H.creatures()[till("Near", 5).model]
 check("the coat is on it", st.q.coat == 3 and st.model.look.color == C.Species.Wolf.coats[3][3] and st.model.Name:find("Alpha") ~= nil, st.model.Name)
+-- a wolf circles, and springs when you look away
+HUNT.hurt(st)
+goal = nil
+me.root.Position = st.root.Position + v3(0, 0, 12)
+st.home = st.root.Position
+st.target = { player = me, root = me.root, char = me.Character }
+me.root.CFrame = cf() -- its LookVector is -Z: at the wolf
+local order, far, moved, was = {}, 0, 0, st.root.Position
+for _ = 1, 30 do tick(0.05) if order[#order] ~= st.model.attr.Temper then table.insert(order, st.model.attr.Temper) end moved += (st.root.Position - was).Magnitude was = st.root.Position
+	me.root.CFrame.LookVector = ((st.root.Position - me.root.Position) * v3(1, 0, 1)).Unit end
+check("it circles while you look at it, and never stands", st.model.attr.Temper == "circle" and moved > 12 and (st.root.Position - me.root.Position).Magnitude > 7, st.model.attr.Temper)
+local n0 = attacks
+me.root.CFrame.LookVector = ((me.root.Position - st.root.Position) * v3(1, 0, 1)).Unit
+local sprang
+for _ = 1, 60 do
+	tick(0.05)
+	me.root.CFrame.LookVector = ((me.root.Position - st.root.Position) * v3(1, 0, 1)).Unit
+	sprang = sprang or st.model.attr.Temper == "spring"
+	if attacks > n0 then break end
+end
+check("your back is turned: it springs and bites", sprang and attacks > n0)
+tick(0.5)
+check("then it circles again", st.model.attr.Temper == "circle", st.model.attr.Temper)
+st.target, st.def = nil, setmetatable({ behaviour = "defend" }, { __index = st.def })
+tick(0.6)
+check("nobody left: its temper cools", st.model.attr.Temper == nil and st.temper == nil)
 services.Players.PlayerRemoving:Fire(me)
 check("a leaving hunter's quarry goes too", H.creatures()[st.model] == nil)
 table.remove(players, 1)

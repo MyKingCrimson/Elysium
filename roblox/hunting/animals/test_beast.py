@@ -2,7 +2,7 @@
 import pathlib, subprocess, sys, tempfile
 H = pathlib.Path(__file__).resolve().parents[1]; B = pathlib.Path(sys.argv[2])
 s = (B / "tools/animlab/shim.luau").read_text()
-for n, p in dict(MotionMath=B / "src/shared/MotionMath.lua", BoneRig=B / "src/shared/BoneRig.lua", CreatureMeshes=B / "src/shared/CreatureMeshes.lua", BeastMotion=H / "shared/BeastMotion.lua", DeerRig=H / "animals/DeerRig.lua", BoarRig=H / "animals/BoarRig.lua", WolfRig=H / "animals/WolfRig.lua", BeastView=H / "client/BeastView.lua").items():
+for n, p in dict(MotionMath=B / "src/shared/MotionMath.lua", BoneRig=B / "src/shared/BoneRig.lua", CreatureMeshes=B / "src/shared/CreatureMeshes.lua", BeastMotion=H / "shared/BeastMotion.lua", DeerRig=H / "animals/DeerRig.lua", BoarRig=H / "animals/BoarRig.lua", WolfRig=H / "animals/WolfRig.lua", HareRig=H / "animals/HareRig.lua", BeastView=H / "client/BeastView.lua").items():
     s += f'\nMODS["{n}"]=function(script)\n{p.read_text().replace("export type", "type")}\nend\n'
 t = (H / "animals/test_animals.py").read_text(); t = t[t.index("local M, meta"):t.index("local count = 0")]                     # the same stand-ins
 s += "\n" + t + r'''
@@ -24,7 +24,7 @@ new = function(...) local o = real(...) local own = rawget(o, "_") own.Descendan
 Instance.new = function(c) return new(c) end
 local RS = game:GetService("ReplicatedStorage") local players = {} local P = game:GetService("Players") rawset(P, "GetPlayers", function() return players end)
 for _, n in { "BoneRig", "MotionMath", "CreatureMeshes", "CreatureEyeLights", "QualityService" } do local m = new("ModuleScript", n, RS) rawset(m, "__mod", n) end
-local hunting = new("Folder", "Hunting", RS) for _, n in { "BeastMotion", "DeerRig", "BoarRig", "WolfRig" } do rawset(new("ModuleScript", n, hunting), "__mod", n) end
+local hunting = new("Folder", "Hunting", RS) for _, n in { "BeastMotion", "DeerRig", "BoarRig", "WolfRig", "HareRig" } do rawset(new("ModuleScript", n, hunting), "__mod", n) end
 local Rig = require({ __mod = "DeerRig" }).Parts
 local creatures = new("Folder", "Creatures", RS)
 local body = new("Model", "HuntDeer", creatures) body.attrs.Long, body.attrs.FarFrom, body.attrs.MidFrom = 4.2, 60, 60
@@ -69,22 +69,22 @@ local function turn(t) for _ = 1, t * 60 do assert(V.animate(w, ws, 1 / 60)) end
 turn(1) assert(math.abs(ws.beast.size - 5.25 / 3.78) < 1e-6)
 local function nose() return ws.beast.motion.rig.world.Head.Position.Z end
 local stood = nose() w.attrs.CombatState = "windup" turn(0.3) local back = nose() turn(0.15) w.attrs.CombatState = "recovery" local there = nose()
-assert(back > stood + 0.2 and there < stood - 1.2, ("head %.2f stands, %.2f draws back, %.2f strikes"):format(stood, back, there))
-turn(0.6) w.attrs.CombatState = "idle" assert(math.abs(nose() - stood) < 0.8 and ws.beast.blow == nil) turn(5)
+assert(back > stood + 0.1 and there < stood - 1.2, ("head %.2f stands, %.2f draws back, %.2f strikes"):format(stood, back, there))
+turn(0.9) w.attrs.CombatState = "idle" assert(math.abs(nose() - stood) < 0.8 and ws.beast.blow == nil) turn(5)
 w.attrs.CombatState = "windup" turn(0.2) w.attrs.CombatState = "stunned" turn(0.1) assert(ws.beast.blow == nil, "a stunned wolf lets its blow go")
 -- many animals, every gait and mood, uneven frames: nothing may ever come out broken
 local B = require({ __mod = "BeastMotion" })
 local rng = 1 local function r() rng = (rng * 16807) % 2147483647 return rng / 2147483647 end
 for seed = 1, 240 do
-	local kind = ({ "Deer", "Boar", "Wolf" })[seed % 3 + 1]
+	local kind = ({ "Deer", "Boar", "Wolf", "Hare" })[seed % 4 + 1]
 	local d, zz, mood, speed, yaw, dead, blow = B.new(require({ __mod = kind .. "Rig" }).Parts, kind, seed), 0, nil, 0, 0, nil, nil
 	for i = 1, 400 do
 		if i % 40 == 1 then mood, speed = ({ "feed", "rise", "listen" })[math.floor(r() * 4) + 1], r() < 0.4 and 0 or r() * 30 end
 		if i == 340 then dead = 0 end
 		local dt = 0.008 + r() * 0.09
-		blow = if blow then (blow < 1 and blow + dt or nil) elseif r() < 0.03 then 0 else nil
+		blow = if blow then (blow < 1.3 and blow + dt or nil) elseif r() < 0.03 then 0 else nil
 		yaw += (r() - 0.5) * 0.3 zz -= speed * dt dead = dead and dead + dt
-		local pose, lift = B.update(d, dt, { at = CFrame.new(0, 0, zz) * CFrame.Angles(0, yaw, 0), speed = speed, mood = not dead and mood or nil, since = i % 40 / 60, look = Vector3.new(r() * 60 - 30, 5, r() * 60 - 30), dead = dead, angry = blow ~= nil, blow = blow, hit = 0.5, over = 1, hurt = r() < 0.1 and r() or nil, ground = function(w) return math.sin(w.X + w.Z) * 0.5 end })
+		local pose, lift = B.update(d, dt, { at = CFrame.new(0, 0, zz) * CFrame.Angles(0, yaw, 0), speed = speed, mood = not dead and mood or nil, since = i % 40 / 60, look = Vector3.new(r() * 60 - 30, 5, r() * 60 - 30), dead = dead, angry = blow ~= nil, warn = blow == nil and seed % 5 == 0, blow = blow, hit = 0.5, over = 1, hurt = r() < 0.1 and r() or nil, ground = function(w) return math.sin(w.X + w.Z) * 0.5 end })
 		local sum = lift.Position.Magnitude for _, c in pose do sum += c.Position.Magnitude + c.LookVector.X end
 		assert(sum == sum and sum < 200, ("broken: seed %d frame %d"):format(seed, i))
 	end
