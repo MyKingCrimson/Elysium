@@ -11,6 +11,7 @@ local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
 local CFG = {
 	Edge = 1, -- studs round a cell of the water's grid that still count as in it: the rock stands a little inside the grid
 	Over = 14, -- this high above the water it is known already: whoever falls in is caught at the surface
+	Rung = 3.2, -- this near to an open ladder the hands take it
 	Region = "bay", -- still, sheltered water: how fast the cold climbs
 }
 
@@ -50,6 +51,10 @@ local function find(player: Player, p: Vector3): (number?, number)
 	if not model or typeof(origin) ~= "CFrame" then return nil, 0 end
 	local q = (origin :: CFrame):PointToObjectSpace(p)
 	local e = CFG.Edge
+	local rungs = model:FindFirstChild("Ladders")
+	for _, t in rungs and rungs:GetChildren() or {} do -- a rope ladder that hangs in the water: whoever is at it climbs and does not swim
+		if t.CanCollide and p.Y > t.Position.Y - t.Size.Y / 2 - 1 and (Vector3.new(p.X, 0, p.Z) - Vector3.new(t.Position.X, 0, t.Position.Z)).Magnitude < CFG.Rung then return nil, 0 end
+	end
 	for n, basin in d.water do
 		local now = model:GetAttribute("Water" .. n)
 		local level = if type(now) == "number" then now else basin.level

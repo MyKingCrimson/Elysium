@@ -6,7 +6,7 @@
 export type Box = { number } -- x, y, z, size x, size y, size z (corner first)
 export type Work = {
 	id: string, pieces: { string }?, open: number?, saved: boolean?,
-	need: { tier: number?, level: number? }?, once: boolean?,
+	need: { tier: number?, level: number? }?, once: boolean?, both: boolean?,
 }
 
 local R = {}
@@ -33,7 +33,7 @@ end
 
 -- side: "far" (where a shortcut is opened for the first time) or "near"
 function R.canOpen(work: Work, side: string, saved: boolean, level: number, tier: number): (boolean, string?)
-	if side == "near" and not saved then return false, "It is closed from the other side." end
+	if side == "near" and not saved and not work.both then return false, "It is closed from the other side." end
 	if work.once and saved then return false, "You have taken yours. It will not give twice." end
 	local need = work.need
 	if need and not (saved and work.saved) then

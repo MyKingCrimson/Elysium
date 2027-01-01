@@ -106,7 +106,7 @@ G.Ride = { speed = 16, empty = 34, ramp = 6, wait = 1.2 }
 G.Mines = {
 	HearthholmDelve = {
 		works = {
-			{ id = "pump", ask = { 13, -53.4, -27 }, near = { 160, -53, 126 }, saved = true, text = "Work the pump", thing = "Old pump", hold = 3, open = 600, water = true, pieces = {}, swing = "pump" },
+			{ id = "pump", ask = { 13, -53.4, -27 }, near = { 160, -53, 126 }, saved = true, text = "Work the pump", thing = "Old pump", hold = 3, open = 600, water = true, pieces = {}, swing = "pump", both = true, at = { 90, -95, 70 }, clear = 125, said = "The water is sinking. There are old steps under it, and a light." },
 		},
 		rides = {
 			bucket = { thing = "Ore bucket", wheel = "wheel", far = "wharf", floor = { 4.0, 4.0, -4.0 }, rail = 2.6,

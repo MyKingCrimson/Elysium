@@ -138,7 +138,7 @@ MINES = {
         things={**TIMBER, 'nwood': FLAT('Timber'), 'niron': FLAT('Iron'), 'nold': FLAT('OldStone'), 'coal': ALL('CoalLump'), 'vein*': ALL('CopperOre', .2, lumps((214, 132, 88))), 'leaf': [('Foliage', leafs(.22), 1., None)]},
         moving=dict(wheel={}, bucketF=dict(ore='CopperOre'), bucketE={}, pump={}),
         rockfile='out/rock_slope.npz', more='out/static_neck.npz', more_ways=lambda: dict(approach=__import__('bends').fine(__import__('bends').SLOPE, 2.)[0], neck=__import__('bends').NECK), trim=dict(tunnel=lambda p: p[:, 0] > -112), lamps=[(p, .7) for p in __import__('json').load(open('/tmp/d/out/neck.json'))],
-        water=[dict(level=-58., dry=-81.3)], poses=lambda M, J: dict(wheel=still([4, 0, M.WZ]), pump=still([14, 30, -46.6]), bucketE=still([4, M.WR + .15, 0]), bucketF=still([4, -M.WR - .15, -56])),
+        water=[dict(level=-58., dry=-121.)], poses=lambda M, J: dict(wheel=still([4, 0, M.WZ]), pump=still([14, 30, -46.6]), bucketE=still([4, M.WR + .15, 0]), bucketF=still([4, -M.WR - .15, -56])),
         rides=lambda M, J: dict(bucket=dict(piece='bucketE', counter='bucketF', stops=dict(ledge=0, wharf=1), path=[[4, 0, -M.WR - .15], [4, -56, -M.WR - .15]])),
         marks=lambda M, J: dict(wheel=[4, 0, M.WZ], pump=[14, 30, -46.6], bucketE=[4, M.WR + .15, 0], bucketF=[4, -M.WR - .15, -56], water=[0, 0, -58]),
         veins=[dict(ore='Coal', way='pathA', n=3, zone=1), dict(ore='Copper', way='gallery', n=5, zone=1, reach=30), dict(ore='Copper', way='pathB', n=3, back=1, zone=2), dict(ore='Iron', way='gallery', n=3, zone=2, reach=40), dict(ore='Lead', way='stair', n=2, zone=2, reach=30, step=6)]),

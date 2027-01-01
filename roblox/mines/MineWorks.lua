@@ -183,6 +183,7 @@ local function use(run: Running, player: Player, side: string)
 		f[id] = true
 		if not w.once then S.notify(player, "This way stays open for you.") end
 	end
+	if w.said then S.notify(player, w.said) end
 	move(run, true)
 	give(player, run)
 end

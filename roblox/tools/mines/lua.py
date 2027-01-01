@@ -27,7 +27,7 @@ for name, K in MINES.items():
     out = dict(look=D['look'], lamps=[[*l['at'], l['e'], *([l['colour']] if 'colour' in l else []), *([l['when']] if 'when' in l else [])] for l in D['lamps']], veins=[dict(ore=v['ore'], zone=v['zone'], at=v['at'], face=[v['face'][0], v['face'][2]], **({'hang': True} if v.get('hang') else {})) for v in D['veins']],
                day=[dict(at=q['at'], to=q['to'], angle=q['angle'], e=q['e']) for q in D['day']], marks={k: v for k, v in D['marks'].items() if k in ('caps', 'notes', 'heart', 'seam', 'great')}, steps=steps, climb=D['climb'],
                groups={k: v for k, v in groups.items() if v}, poses=P, rides={k: dict(piece=r['piece'], stops={a: b + 1 for a, b in r['stops'].items()}, path=r['path'], **({'counter': r['counter']} if r.get('counter') else {})) for k, r in D['rides'].items()},
-               mouth=first[0], way=[q for w in list(D['ways'].values())[:3] for q in w[::2]], water=[dict(level=w['level'], dry=w['dry'], boxes=[q for b in w['boxes'] for q in b]) for w in D['water']], air=[q for b in D['air'] for q in b])
+               mouth=first[0], way=[q for w in list(D['ways'].values())[:3] for q in w[::2]], water=[dict(level=w['level'], **({"dry": w["dry"]} if w["dry"] is not None else {}), boxes=[q for b in w['boxes'] for q in b]) for w in D['water']], air=[q for b in D['air'] for q in b])
     if ex.get('path'): out['path'] = ex['path']
     s = f'-- {K["site"]}: made by tools/mines/lua.py from the model, do not write here. Studs from the mouth, y up.\nreturn {{\n' + ''.join(f'\t{k} = {lua(v)},\n' for k, v in out.items()) + '}\n'
     open(f'{TO}/{K["site"]}.lua', 'w').write(s); print(K['site'], len(s))
