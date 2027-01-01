@@ -52,7 +52,7 @@ G.Surfaces = {
 	Iron = { material = "Metal", colour = { 84, 80, 78 }, shine = 0.05, solid = "none" },
 	Rope = { material = "Fabric", colour = { 116, 94, 64 }, solid = "none" },
 	CoalLump = { material = "Slate", colour = { 52, 50, 54 }, shine = 0.06, solid = "none" },
-	LeadBar = { material = "Metal", colour = { 116, 122, 134 }, solid = "hull" },
+	LeadBar = { material = "Metal", colour = { 116, 122, 134 }, solid = "exact" },
 	CopperOre = { material = "SmoothPlastic", colour = { 255, 255, 255 }, shine = 0.05, solid = "none" },
 	LeadOre = { material = "SmoothPlastic", colour = { 255, 255, 255 }, shine = 0.05, solid = "none" },
 	SilverOre = { material = "SmoothPlastic", colour = { 255, 255, 255 }, shine = 0.12, solid = "none" },
@@ -60,7 +60,7 @@ G.Surfaces = {
 	GreatSeam = { material = "Metal", colour = { 255, 255, 255 }, shine = 0.22, solid = "exact" },
 	Foliage = { material = "SmoothPlastic", colour = { 255, 255, 255 }, solid = "none" },
 	FoliageGlow = { material = "Grass", colour = { 96, 158, 74 }, solid = "none" },
-	MushStem = { material = "Sand", colour = { 255, 255, 255 }, solid = "hull" },
+	MushStem = { material = "Sand", colour = { 255, 255, 255 }, solid = "exact" },
 	MushCap = { material = "Sand", colour = { 255, 255, 255 }, solid = "none" },
 	MushGill = { material = "Neon", colour = { 62, 128, 104 }, solid = "none" },
 }
@@ -213,6 +213,8 @@ G.Fall = {
 	Drop = 90, -- studs under the last firm ground
 	Look = 1200, -- studs down in which there has to be something to land on, or it is no real fall
 	Lift = 4,
+	-- places one can fall into and not leave (mine, studs from its mouth: from, to, and where one stands again after Wait seconds)
+	Pits = { { "CoalCave", -6.5, -264, -6.5, 6.5, -254, 6.5, 9.5, -187, 0 } }, Wait = 3, -- the foot of the lift shaft, whose doorway is boarded up
 }
 
 G.LampKey = "L"

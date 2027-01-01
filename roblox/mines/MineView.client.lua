@@ -98,9 +98,11 @@ local function below(k: number)
 	if k > 0.5 and own and not sea then
 		for _, d in ipairs(own:GetDescendants()) do veil(d, true) end
 		sea = own.DescendantAdded:Connect(function(d) veil(d, true) end)
+		own:SetAttribute("Unseen", true) -- SeaRender lets its waves rest meanwhile
 	elseif k <= 0.5 and sea then
 		sea:Disconnect()
 		sea = nil
+		if own then own:SetAttribute("Unseen", nil) end
 		for _, d in ipairs(own and own:GetDescendants() or {}) do veil(d, false) end
 	end
 end
