@@ -37,7 +37,12 @@ Paste `test-round.lua` into the client. `T` is `_G.T`; `T.admin(...)` is the F2 
 | 15 | View from the wharf | tour: Vessina, Lumengard, Hearthholm's woods, then the wharf of Vessina, turn round once, 8 directions; `Lighting` attributes `TreeGone` 0 and `TreeGrove` 3800 give the old trees to compare | 45 fps in the worst direction, no bare hills | 35 in the worst, before the repair |
 | 16 | Gear (after install_gear) | wear a piece to 80% (F2, Fighter, Gear), give it away through a loot bag, the market and the bulk chest, leave and come back after each | one piece, same mark and wear, never two, never none | new |
 | 17 | Beside a living crab or drake | F2, spawn one, stand 30 studs away, 12 s | 55 fps | new |
-| 18 | End | `T.errors()` | "clean" | clean |
+| 18 | Climbing and the repaired town | climb a 218-stud wall of Vessina, hang still, let go with C, leap; walk the vineyard road (-5364, 2714), the church roof (-5711, 2002), the golden road through the gate (-6210, 2202) | nobody gets stuck, nothing unseen in the way | new |
+| 19 | Ships' fast water | Ironside at the wharf, then under sail in rough weather, then three hulls; highest level; `ShipSpray.spent()`, server heartbeat | within 3 fps of the run without it, server 60 | new |
+| 20 | Campfires | 1, 5 and 15 in view, highest and lowest level | 55 fps | new |
+| 21 | Kobolds at home | stand among the eight in the Coal Cave, 12 s | 55 fps | new |
+| 22 | Where the River of Wine meets the sea | (-9672, 86): bank, colours, swim and sail from one into the other | no step in the water, the bank is no wall | new |
+| 23 | End | `T.errors()` | "clean" | clean |
 
 ## Two players (after the single round)
 
