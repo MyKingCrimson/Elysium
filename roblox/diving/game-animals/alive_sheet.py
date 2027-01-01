@@ -5,7 +5,7 @@ S=open(H+'/../DivePlaces.lua').read(); import re,json
 A_=re.search(r'id = "%s",.*?\n\t\tanimals = \{(.*?)\n\t\tfilm'%where,S,re.S)[1]; kinds=re.findall(r'kind = "(\w+)"',A_); road=np.array(json.load(open(H+'/../game-places/roads.json'))[where][kinds.index(name)]); pace=float(re.search(r'\t%s = \{\n\t\tpace = ([\d.]+)'%name,open(H+'/../SeaAnimalWill.lua').read())[1])
 long=np.linalg.norm(np.diff(np.r_[road,road[:1]],axis=0),axis=1).sum()*1.03; whole=long/pace
 rec=living.record(luau,[dict(kind=name,road=road,seconds=max(t1,whole)+1,fps=30,seed=3)])[0]
-a=Animal(name); d=np.load(f'/tmp/ga/{name}.npz'); studio(); bpy.context.scene.render.film_transparent=False; bpy.context.scene.render.use_persistent_data=True; load(name); o=bpy.data.objects[name]; W,HH=560,360; back=name=='kraken'
+a=Animal(name); d=np.load(f'/tmp/ga/{name}.npz'); studio(); bpy.context.scene.render.film_transparent=False; bpy.context.scene.render.use_persistent_data=True; load(name); o=bpy.data.objects[name]; W,HH=560,360; SOFT=len(A)>7; back=name=='kraken'
 def cell(P,h,path):
     h=unit(V(h[0],h[1],0)); s=V(-h[1],h[0],0); c=(P.min(0)+P.max(0))/2; dr=unit(h*.45-s+V(0,0,1.15 if living_yaw(name) else .5)); shoot(path,tuple(c+dr*l*1.72),tuple(c),50,(W,HH),6); return Image.open(path).convert('RGB')
 for kind in ('old','new'):

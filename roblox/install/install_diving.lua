@@ -2162,14 +2162,20 @@ table.insert(NEW, { path = 'ReplicatedStorage.Diving.SeaAnimalWill', class = 'Mo
 export type Kind = {
 	pace: number, -- studs a second on the way, the mean of hurry and rest
 	hurry: { { number } }, -- how its pace swells and sinks: { seconds, share } each; the shares together stay under 0.9, so it never goes backwards
+	rest: { number }?, -- lies still, then goes: { seconds from one start to the next, the least and the most of them it lies still (share), how sharply it starts (1 soft, below 1 sharper), share of its way swum like that }
 	body: { axis: number, root: number, tip: number, waves: number, beat: { number }, glide: number, sweep: number? }, -- the wave that drives it: degrees per bone, waves along the body, seconds a beat at work and at rest, share of the wave left when it glides, tail bones later still
 	recoil: number, -- the head answers the tail: share of the wave, the other way
 	bank: number, -- degrees it leans into a tight bend
 	stiff: number, -- how much of a bend in the road the trunk takes (1 = lies wholly on it)
-	stroke: { kind: string, chains: { string }, up: number, twist: number, tuck: number, beat: number, lag: number, bout: number }?, -- limbs that drive: degrees up and down, twist, held back in the glide, seconds a stroke, later per bone, strokes in a row
+	steer: number?, -- degrees the last bones of the tail turn into a bend
+	whip: number?, -- degrees the tail swings out before a bend
+	dart: { back: number, curl: number }?, -- startled it goes backwards so many studs, its tail snapped under it by so many degrees a bone
+	folded: { [string]: { number } }?, -- limbs held against the body (pitch, degrees per bone) and let go for the blow
+	out: { number }?, -- seconds of the blow: they begin to shoot out, are out, begin to fold again, are folded
+	stroke: { kind: string, chains: { string }, up: number, twist: number, tuck: number, beat: number, lag: number, bout: number, low: number?, least: number? }?, -- limbs that drive: degrees up and down, twist, held back in the glide, seconds a stroke, later per bone, strokes in a row, how much lower than level the stroke lies, share of it that never stops
 	hold: { { any } }, -- limbs that only steer: { chains, axis, rest, with the glide, with the bend (the inner one more), sway, seconds }
 	breath: { chain: string, axis: number, rest: number, open: number, every: number }?,
-	look: { turn: number, dip: number, quick: number, shy: number }, -- degrees it turns to what it watches, how quickly, and how far off it lets you come before it starts (studs, 0 = never)
+	look: { turn: number, dip: number, quick: number, shy: number, lean: number? }, -- degrees it turns to what it watches, how quickly, and how far off it lets you come before it starts (studs, 0 = never); degrees it leans over to see better
 	loose: { chains: { string }, soft: number, weight: number, curl: number, every: number, spread: number? }?, -- threads, lures and arms: pulled along, never swung in step
 }
 
@@ -2200,28 +2206,28 @@ Will.Every = {
 }
 
 Will.Kinds = {
-	-- a shark of the bottom: lazy, heavy behind, head swinging from side to side as it smells
+	-- a shark of the bottom: lies still, smells, then throws itself forward and slides out
 	cobbleshark = {
-		pace = 3.4, hurry = { { 13, 0.5 }, { 5.3, 0.28 } },
-		body = { axis = 3, root = 4, tip = 23, waves = 0.95, beat = { 2.1, 4.2 }, glide = 0.22 },
+		pace = 3.4, hurry = { { 13, 0.3 }, { 5.3, 0.15 } }, rest = { 12.5, 0.3, 0.52, 0.55, 0.9 },
+		body = { axis = 3, root = 4, tip = 20, waves = 0.95, beat = { 1.3, 4.2 }, glide = 0.2 },
 		recoil = 0.55, bank = 9, stiff = 1,
 		hold = { { two("fin"), 1, -6, 8, 16, 4, 5.7 }, { two("fin"), 2, 0, 0, 10, 4, 7.9 } },
 		breath = { chain = "jaw", axis = 2, rest = 1, open = 5, every = 2.6 },
 		look = { turn = 26, dip = 9, quick = 2.2, shy = 0 },
 	},
-	-- three or four strokes of the fore flippers, then a long slide with them laid along the body; it rolls as it slides
+	-- two pulls with both fore flippers, then a long straight slide with them laid along the body; half on its side in a bend, the hind flippers steer
 	seal = {
 		pace = 8.5, hurry = { { 11, 0.38 }, { 4.9, 0.34 } },
-		body = { axis = 2, root = 3, tip = 13, waves = 0.6, beat = { 1.5, 3.4 }, glide = 0.2, sweep = 0.06 },
-		recoil = 0.5, bank = 34, stiff = 0.9,
-		stroke = { kind = "row", chains = two("fin"), up = 38, twist = 24, tuck = 42, beat = 1.25, lag = 0.13, bout = 3 },
+		body = { axis = 2, root = 1, tip = 8, waves = 0.45, beat = { 1.5, 3.8 }, glide = 0.1 },
+		recoil = 0.35, bank = 52, stiff = 1, steer = 16,
+		stroke = { kind = "row", chains = two("fin"), up = 25, twist = 24, tuck = 40, beat = 1.25, lag = 0.13, bout = 2, low = 15 },
 		hold = {},
 		breath = { chain = "jaw", axis = 2, rest = -9, open = 1.5, every = 3.1 },
 		look = { turn = 48, dip = 30, quick = 5.5, shy = 20 },
 	},
 	-- wings in a wave from the shoulder to the tip, down hard and up slowly, then a glide with the tips high
 	ray = {
-		pace = 7, hurry = { { 14.5, 0.42 }, { 6.1, 0.3 } },
+		pace = 7, hurry = { { 19, 0.14 }, { 8.3, 0.08 } },
 		body = { axis = 2, root = 0.4, tip = 2.6, waves = 0.5, beat = { 2.3, 4.6 }, glide = 0.4 },
 		recoil = 0.3, bank = 30, stiff = 1,
 		stroke = { kind = "wing", chains = two("wing"), up = 17, twist = 9, tuck = -5, beat = 2.4, lag = 0.24, bout = 3 },
@@ -2230,9 +2236,9 @@ Will.Kinds = {
 	},
 	-- stiff in front, all its strength behind: short hard beats that run out into the long tail, then a straight slide
 	thresher = {
-		pace = 10, hurry = { { 9.7, 0.46 }, { 4.1, 0.26 } },
-		body = { axis = 3, root = 1.8, tip = 15, waves = 0.95, beat = { 1.25, 2.9 }, glide = 0.14 },
-		recoil = 0.3, bank = 24, stiff = 0.75,
+		pace = 10, hurry = { { 7.3, 0.4 }, { 2.9, 0.34 } },
+		body = { axis = 3, root = 2.6, tip = 9, waves = 0.85, beat = { 1.15, 2.6 }, glide = 0.16 },
+		recoil = 0.3, bank = 26, stiff = 0.8, whip = 7,
 		hold = { { two("fin"), 1, -4, 9, 20, 3, 4.7 }, { two("fin"), 2, 0, 0, 12, 2.5, 6.3 } },
 		breath = { chain = "jaw", axis = 2, rest = 0, open = 2.5, every = 1.9 },
 		look = { turn = 14, dip = 8, quick = 3, shy = 0 },
@@ -2246,42 +2252,43 @@ Will.Kinds = {
 		breath = { chain = "jaw", axis = 2, rest = -3, open = 3.5, every = 4.1 },
 		look = { turn = 40, dip = 20, quick = 4, shy = 0 },
 	},
-	-- hangs almost still with a bend in its body, its lamp swinging; then a few quick beats
+	-- hangs almost still with a bend in its body, its lamp swinging; then it is somewhere else
 	viper = {
-		pace = 3.6, hurry = { { 10.9, 0.55 }, { 3.9, 0.32 } },
-		body = { axis = 3, root = 3.5, tip = 13, waves = 1.25, beat = { 1.5, 4.8 }, glide = 0.3 },
+		pace = 3.6, hurry = { { 10.9, 0.3 }, { 3.9, 0.2 } }, rest = { 15, 0.5, 0.7, 0.5, 0.86 },
+		body = { axis = 3, root = 3.5, tip = 13, waves = 1.25, beat = { 1, 4.8 }, glide = 0.3 },
 		recoil = 0.35, bank = 10, stiff = 1,
 		hold = { { two("fin"), 1, 0, 6, 12, 15, 1.15 } },
 		breath = { chain = "jaw", axis = 2, rest = -9, open = 5, every = 5.3 },
 		look = { turn = 24, dip = 12, quick = 2.4, shy = 0 },
 		loose = { chains = { "lure", "rod" }, soft = 3.4, weight = 2.2, curl = 9, every = 4.4 },
 	},
-	-- forty tons: one beat in six seconds, a glide of ten; the breath of its throat; threads that follow long after
+	-- forty tons: one beat in six seconds, a glide of ten; turns on its side to look at a diver; the breath of its throat; threads that follow long after
 	whale = {
 		pace = 6, hurry = { { 23, 0.4 }, { 11.7, 0.26 } },
-		body = { axis = 2, root = 2, tip = 15, waves = 0.5, beat = { 4.6, 9 }, glide = 0.18 },
+		body = { axis = 2, root = 4, tip = 9, waves = 0.42, beat = { 4.6, 9 }, glide = 0.18 },
 		recoil = 0.35, bank = 12, stiff = 1,
 		hold = { { two("fin"), 1, 4, 10, 16, 6, 9.7 }, { two("fin"), 3, 6, -8, 9, 4, 13.1 } },
 		breath = { chain = "jaw", axis = 2, rest = 0, open = 3, every = 9 },
-		look = { turn = 9, dip = 6, quick = 0.7, shy = 0 },
+		look = { turn = 17, dip = 9, quick = 0.7, shy = 0, lean = 22 },
 		loose = { chains = all({ "threadA", "threadB", "threadC", "threadD" }), soft = 1.5, weight = 3.2, curl = 11, every = 7.3 },
 	},
 	-- swims mantle first in jets: the arms snap together behind it, then open slowly like a hand
 	kraken = {
-		pace = 5, hurry = { { 15.1, 0.36 }, { 6.7, 0.24 } },
+		pace = 5, hurry = { { 15.1, 0.25 }, { 6.7, 0.12 } }, rest = { 6.4, 0.06, 0.2, 0.5, 0.8 },
 		body = { axis = 2, root = 0.8, tip = 2.4, waves = 0.5, beat = { 3.4, 6 }, glide = 0.5 },
 		recoil = 0, bank = 14, stiff = 0.8,
-		stroke = { kind = "jet", chains = arms, up = 17, twist = 0, tuck = 0, beat = 3.6, lag = 0.17, bout = 2 },
+		stroke = { kind = "jet", chains = arms, up = 17, twist = 0, tuck = 0, beat = 3.4, lag = 0.17, bout = 1 },
 		hold = {},
 		look = { turn = 9, dip = 7, quick = 1.6, shy = 22 },
 		loose = { chains = { "whipL", "whipR", table.unpack(arms) }, soft = 2.2, weight = 2, curl = 13, every = 5.1, spread = 1 },
 	},
-	-- oars one after another, five pairs; stops, turns its eyes each its own way, goes on
+	-- five pairs of oars beat in a wave from the last to the first and never quite stop; the eyes look each its own way; the club lies folded against its chest until it strikes; startled it snaps its tail and is gone, backwards
 	caskbreaker = {
 		pace = 3.8, hurry = { { 8.3, 0.52 }, { 3.1, 0.34 } },
 		body = { axis = 2, root = 0.8, tip = 3, waves = 0.5, beat = { 1.1, 3.1 }, glide = 0.35 },
-		recoil = 0.2, bank = 13, stiff = 1,
-		stroke = { kind = "oars", chains = all({ "oar0", "oar1", "oar2", "oar3", "oar4" }), up = 44, twist = 0, tuck = 16, beat = 0.7, lag = 0, bout = 7 },
+		recoil = 0.2, bank = 13, stiff = 1, dart = { back = 13, curl = 15 },
+		folded = { clubR = { -40, 20, 150 } }, out = { 1.12, 1.32, 1.9, 3 },
+		stroke = { kind = "oars", chains = all({ "oar0", "oar1", "oar2", "oar3", "oar4" }), up = 46, twist = 0, tuck = 12, beat = 0.85, lag = 0, bout = 7, least = 0.5 },
 		hold = { { all({ "leg0", "leg1", "leg2" }), 2, 18, -14, 0, 7, 2.3 }, { two("horn"), 3, 0, 0, 7, 7, 2.9 }, { two("club"), 2, 0, 0, 0, 2.5, 3.7 } },
 		look = { turn = 20, dip = 12, quick = 6, shy = 15 },
 	},
@@ -2417,6 +2424,28 @@ local function plan(kind: any, seed: number, now: number): (number, number, numb
 		v += kind.pace * h[2] * sin(x)
 		a += kind.pace * h[2] * w * cos(x)
 	end
+	local r = kind.rest
+	if r then -- the same way in the same time, but in starts: u runs from 0 to 1 while it goes
+		local long, share = r[1], r[5]
+		local x = now / long + hash(seed + 7)
+		local n = floor(x)
+		local still = r[2] + (r[3] - r[2]) * hash(n * 1.31 + seed)
+		local gone, vel, acc = 0, 0, 0
+		local u = (x - n - still) / (1 - still)
+		if u > 0 then
+			local k = r[4]
+			local y = u ^ k
+			local dy = k * y / u
+			local d1 = 30 * y * y * (1 - y) * (1 - y)
+			gone = y * y * y * (y * (y * 6 - 15) + 10)
+			vel = d1 * dy
+			acc = 60 * y * (1 - y) * (1 - 2 * y) * dy * dy + d1 * dy * (k - 1) / u
+		end
+		local own, rate = kind.pace * share, 1 / (long * (1 - still))
+		s = s * (1 - share) + own * long * (n + gone - hash(seed + 7))
+		v = v * (1 - share) + own * long * vel * rate
+		a = a * (1 - share) + own * long * acc * rate * rate
+	end
 	return s, v, a
 end
 
@@ -2463,6 +2492,11 @@ function Life.tow(self: any, pace: number?, from: number?, at: number?)
 	self.towed = if pace and from and at then { share = pace / self.kind.pace, from = from, zero = (plan(self.kind, self.seed, at)) } else nil
 end
 
+function Life.get(self: any, key: string): number
+	local q = self.limb[key]
+	return if q then q.x else 0
+end
+
 function Life.limbOf(self: any, key: string, to: number, w: number, z: number, dt: number): number
 	local q = self.limb[key]
 	if not q then
@@ -2484,15 +2518,20 @@ function Life.feel(self: any, road: Road, now: number, dt: number, eye: Vector3?
 	local beat = kind.body.beat
 	local long = beat[2] + (beat[1] - beat[2]) * self.drive
 	self.phase += dt * TAU / long * (1 + 0.14 * wander(self.seed + 3, now / (long * 1.3)))
-	pull(self.flee, if now - self.fright < EVERY.Start then EVERY.Flee * self.size else 0, if now - self.fright < EVERY.Start then 5 else 0.7, 1, dt)
+	local away = if kind.dart then -kind.dart.back else EVERY.Flee
+	pull(self.flee, if now - self.fright < EVERY.Start then away * self.size else 0, if now - self.fright < EVERY.Start then 5 else 0.7, 1, dt)
 	local tow = self.towed
 	if tow then
 		s = tow.from + (s - tow.zero) * tow.share
 	end
 	self.at, self.speed = s + self.flee.x, v
+	self.alive = if kind.rest then clamp(0.12 + v / kind.pace, 0, 1) else 1 -- lying still it only breathes
 	-- strokes of the limbs come in rows; a new row begins when it needs speed, and every stroke begun is finished
 	local st = kind.stroke
-	if st then
+	if st and st.least then -- these never stop
+		self.row += dt / (st.beat * (1.5 - 0.6 * self.drive))
+		self.slide += ((1 - self.drive) - self.slide) * (1 - exp(-dt * 2.4))
+	elseif st then
 		if self.rowing > 0 or need > 0.52 then
 			if self.rowing <= 0 then
 				self.rowing = st.bout + floor(hash(self.seed + floor(now)) * 2)
@@ -2539,7 +2578,12 @@ function Life.feel(self: any, road: Road, now: number, dt: number, eye: Vector3?
 	local behind = aim(road, self.at - 5 * self.size)
 	local bend = clamp((ahead - behind) / 0.55, -1, 1) -- + = to the left
 	self.bend = bend
-	pull(self.lean, -bend * kind.bank * clamp(v / kind.pace, 0.4, 1.3) + 0.25 * kind.bank * wander(self.seed + 29, now / 6), 1.9, 0.8, dt)
+	if kind.whip then -- a moment before a bend the tail swings out on its far side
+		local next = clamp((aim(road, self.at + 20 * self.size) - aim(road, self.at + 9 * self.size)) / 0.6, -1, 1)
+		self.coming = next
+	end
+	local seen = if watched and kind.look.lean then kind.look.lean * (if turn > 0 then 1 else -1) else 0
+	pull(self.lean, seen - bend * kind.bank * clamp(v / kind.pace, 0.4, 1.3) + 0.25 * kind.bank * wander(self.seed + 29, now / 6), 1.9, 0.8, dt)
 	if now > self.twitchAt then
 		self.twitchAt = now + EVERY.Twitch[1] + (EVERY.Twitch[2] - EVERY.Twitch[1]) * hash(self.seed + now)
 		self.twitch, self.twitchSide = now, if hash(now * 1.3) > 0.5 then "L" else "R"
@@ -2590,11 +2634,29 @@ function Life.step(self: any, road: Road, now: number, dt: number, eye: Vector3?
 	-- the wave that drives it: born behind the head, grows to the tail
 	local body = kind.body
 	local first, n = data.chains.back[1], data.chains.back[2]
-	local strength = (body.glide + (1 - body.glide) * self.drive) * (0.25 + 0.75 * calm)
+	local strength = (body.glide + (1 - body.glide) * self.drive) * (0.25 + 0.75 * calm) * self.alive
 	for k = 0, n - 1 do
 		local u = k / max(1, n - 1)
 		local w = self.phase - TAU * body.waves * u
 		out[first + k][body.axis] += (body.root + (body.tip - body.root) * u * (0.45 + 0.55 * u)) * strength * (sin(w) + 0.16 * sin(2 * w + 0.6))
+	end
+	local steer, whip = (kind.steer or 0) * self.bend, if kind.whip then self:get("whip") else 0
+	local curl = if kind.dart then kind.dart.curl * self:get("curl") else 0
+	if steer ~= 0 or whip ~= 0 or curl ~= 0 then
+		for k = 0, n - 1 do
+			local u = k / max(1, n - 1)
+			out[first + k][3] += -steer * max(0, u - 0.5) * 2 + whip * u
+			out[first + k][2] += curl
+		end
+	end
+	if kind.folded then
+		local o = kind.out
+		local held = if act then 1 - min(clamp((act - o[1]) / (o[2] - o[1]), 0, 1) ^ 2, 1 - soft((act - o[3]) / (o[4] - o[3]))) else 1
+		for name, by in kind.folded do
+			for k, degrees in by do
+				out[data.chains[name][1] + k - 1][2] += degrees * held
+			end
+		end
 	end
 	local f0, fn = data.chains.fore[1], data.chains.fore[2]
 	for k = 0, fn - 1 do -- the head holds against it, and turns to what it watches: the last bones first, the neck after
@@ -2680,9 +2742,18 @@ function Life.hang(self: any, now: number, dt: number, calm: number)
 			end
 		end
 	end
+	if kind.whip then
+		local due = self.coming or 0
+		self:limbOf("whip", if abs(due) > 0.45 and abs(self.bend) < 0.6 then -kind.whip * due else 0, 5, 0.45, dt)
+	end
+	if kind.dart then
+		local f = now - self.fright
+		self:limbOf("curl", if f < 0.16 then 1 elseif f < 0.3 then -0.3 elseif f < 0.46 then 0.8 else 0, 24, 0.7, dt)
+	end
 	local st = kind.stroke
 	if st then
-		local going = (1 - self.slide) * calm
+		local going = max(st.least or 0, 1 - self.slide) * calm
+		local low = st.low or 0
 		for c, name in st.chains do
 			local nbones = chains[name][2]
 			local side = if name:sub(-1) == "R" then 1 else 0
@@ -2703,7 +2774,7 @@ function Life.hang(self: any, now: number, dt: number, calm: number)
 					b[1] += self:limbOf(name .. "s" .. k, (st.up * share * w) * going + tips * (1 - going) * (1 + 0.5 * self.bend * (1 - 2 * side)) + 1.5 * wander(self.seed + k, now / 2.7), 9, 0.7, dt)
 					b[2] += self:limbOf(name .. "t" .. k, -st.twist * cos(math.pi * 2 * (u - 0.2)) * going, 8, 0.7, dt)
 				elseif st.kind == "row" then
-					b[1] += self:limbOf(name .. "s" .. k, (st.up * w * (if k == 1 then 1 else 0.7)) * going - 7 * (1 - going) + 5 * self.bend * (1 - 2 * side), 11 - 2 * k, 0.66, dt)
+					b[1] += self:limbOf(name .. "s" .. k, ((st.up * w - low) * (if k == 1 then 1 else 0.5)) * going - 9 * (1 - going) + 5 * self.bend * (1 - 2 * side), 11 - 2 * k, 0.66, dt)
 					b[3] += self:limbOf(name .. "y" .. k, (10 - 20 * sin(TAU * (u - 0.05))) * going * (if k == 1 then 1 else 0.5) + st.tuck * (1 - going) * (if k == 1 then 1 else 0.25), 9 - 2 * k, 0.8, dt)
 					b[2] += self:limbOf(name .. "t" .. k, st.twist * (if u < 0.4 then 1 else -0.6) * going, 9, 0.8, dt)
 				elseif st.kind == "oars" then

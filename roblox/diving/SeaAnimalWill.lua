@@ -6,14 +6,20 @@
 export type Kind = {
 	pace: number, -- studs a second on the way, the mean of hurry and rest
 	hurry: { { number } }, -- how its pace swells and sinks: { seconds, share } each; the shares together stay under 0.9, so it never goes backwards
+	rest: { number }?, -- lies still, then goes: { seconds from one start to the next, the least and the most of them it lies still (share), how sharply it starts (1 soft, below 1 sharper), share of its way swum like that }
 	body: { axis: number, root: number, tip: number, waves: number, beat: { number }, glide: number, sweep: number? }, -- the wave that drives it: degrees per bone, waves along the body, seconds a beat at work and at rest, share of the wave left when it glides, tail bones later still
 	recoil: number, -- the head answers the tail: share of the wave, the other way
 	bank: number, -- degrees it leans into a tight bend
 	stiff: number, -- how much of a bend in the road the trunk takes (1 = lies wholly on it)
-	stroke: { kind: string, chains: { string }, up: number, twist: number, tuck: number, beat: number, lag: number, bout: number }?, -- limbs that drive: degrees up and down, twist, held back in the glide, seconds a stroke, later per bone, strokes in a row
+	steer: number?, -- degrees the last bones of the tail turn into a bend
+	whip: number?, -- degrees the tail swings out before a bend
+	dart: { back: number, curl: number }?, -- startled it goes backwards so many studs, its tail snapped under it by so many degrees a bone
+	folded: { [string]: { number } }?, -- limbs held against the body (pitch, degrees per bone) and let go for the blow
+	out: { number }?, -- seconds of the blow: they begin to shoot out, are out, begin to fold again, are folded
+	stroke: { kind: string, chains: { string }, up: number, twist: number, tuck: number, beat: number, lag: number, bout: number, low: number?, least: number? }?, -- limbs that drive: degrees up and down, twist, held back in the glide, seconds a stroke, later per bone, strokes in a row, how much lower than level the stroke lies, share of it that never stops
 	hold: { { any } }, -- limbs that only steer: { chains, axis, rest, with the glide, with the bend (the inner one more), sway, seconds }
 	breath: { chain: string, axis: number, rest: number, open: number, every: number }?,
-	look: { turn: number, dip: number, quick: number, shy: number }, -- degrees it turns to what it watches, how quickly, and how far off it lets you come before it starts (studs, 0 = never)
+	look: { turn: number, dip: number, quick: number, shy: number, lean: number? }, -- degrees it turns to what it watches, how quickly, and how far off it lets you come before it starts (studs, 0 = never); degrees it leans over to see better
 	loose: { chains: { string }, soft: number, weight: number, curl: number, every: number, spread: number? }?, -- threads, lures and arms: pulled along, never swung in step
 }
 
@@ -44,28 +50,28 @@ Will.Every = {
 }
 
 Will.Kinds = {
-	-- a shark of the bottom: lazy, heavy behind, head swinging from side to side as it smells
+	-- a shark of the bottom: lies still, smells, then throws itself forward and slides out
 	cobbleshark = {
-		pace = 3.4, hurry = { { 13, 0.5 }, { 5.3, 0.28 } },
-		body = { axis = 3, root = 4, tip = 23, waves = 0.95, beat = { 2.1, 4.2 }, glide = 0.22 },
+		pace = 3.4, hurry = { { 13, 0.3 }, { 5.3, 0.15 } }, rest = { 12.5, 0.3, 0.52, 0.55, 0.9 },
+		body = { axis = 3, root = 4, tip = 20, waves = 0.95, beat = { 1.3, 4.2 }, glide = 0.2 },
 		recoil = 0.55, bank = 9, stiff = 1,
 		hold = { { two("fin"), 1, -6, 8, 16, 4, 5.7 }, { two("fin"), 2, 0, 0, 10, 4, 7.9 } },
 		breath = { chain = "jaw", axis = 2, rest = 1, open = 5, every = 2.6 },
 		look = { turn = 26, dip = 9, quick = 2.2, shy = 0 },
 	},
-	-- three or four strokes of the fore flippers, then a long slide with them laid along the body; it rolls as it slides
+	-- two pulls with both fore flippers, then a long straight slide with them laid along the body; half on its side in a bend, the hind flippers steer
 	seal = {
 		pace = 8.5, hurry = { { 11, 0.38 }, { 4.9, 0.34 } },
-		body = { axis = 2, root = 3, tip = 13, waves = 0.6, beat = { 1.5, 3.4 }, glide = 0.2, sweep = 0.06 },
-		recoil = 0.5, bank = 34, stiff = 0.9,
-		stroke = { kind = "row", chains = two("fin"), up = 38, twist = 24, tuck = 42, beat = 1.25, lag = 0.13, bout = 3 },
+		body = { axis = 2, root = 1, tip = 8, waves = 0.45, beat = { 1.5, 3.8 }, glide = 0.1 },
+		recoil = 0.35, bank = 52, stiff = 1, steer = 16,
+		stroke = { kind = "row", chains = two("fin"), up = 25, twist = 24, tuck = 40, beat = 1.25, lag = 0.13, bout = 2, low = 15 },
 		hold = {},
 		breath = { chain = "jaw", axis = 2, rest = -9, open = 1.5, every = 3.1 },
 		look = { turn = 48, dip = 30, quick = 5.5, shy = 20 },
 	},
 	-- wings in a wave from the shoulder to the tip, down hard and up slowly, then a glide with the tips high
 	ray = {
-		pace = 7, hurry = { { 14.5, 0.42 }, { 6.1, 0.3 } },
+		pace = 7, hurry = { { 19, 0.14 }, { 8.3, 0.08 } },
 		body = { axis = 2, root = 0.4, tip = 2.6, waves = 0.5, beat = { 2.3, 4.6 }, glide = 0.4 },
 		recoil = 0.3, bank = 30, stiff = 1,
 		stroke = { kind = "wing", chains = two("wing"), up = 17, twist = 9, tuck = -5, beat = 2.4, lag = 0.24, bout = 3 },
@@ -74,9 +80,9 @@ Will.Kinds = {
 	},
 	-- stiff in front, all its strength behind: short hard beats that run out into the long tail, then a straight slide
 	thresher = {
-		pace = 10, hurry = { { 9.7, 0.46 }, { 4.1, 0.26 } },
-		body = { axis = 3, root = 1.8, tip = 15, waves = 0.95, beat = { 1.25, 2.9 }, glide = 0.14 },
-		recoil = 0.3, bank = 24, stiff = 0.75,
+		pace = 10, hurry = { { 7.3, 0.4 }, { 2.9, 0.34 } },
+		body = { axis = 3, root = 2.6, tip = 9, waves = 0.85, beat = { 1.15, 2.6 }, glide = 0.16 },
+		recoil = 0.3, bank = 26, stiff = 0.8, whip = 7,
 		hold = { { two("fin"), 1, -4, 9, 20, 3, 4.7 }, { two("fin"), 2, 0, 0, 12, 2.5, 6.3 } },
 		breath = { chain = "jaw", axis = 2, rest = 0, open = 2.5, every = 1.9 },
 		look = { turn = 14, dip = 8, quick = 3, shy = 0 },
@@ -90,42 +96,43 @@ Will.Kinds = {
 		breath = { chain = "jaw", axis = 2, rest = -3, open = 3.5, every = 4.1 },
 		look = { turn = 40, dip = 20, quick = 4, shy = 0 },
 	},
-	-- hangs almost still with a bend in its body, its lamp swinging; then a few quick beats
+	-- hangs almost still with a bend in its body, its lamp swinging; then it is somewhere else
 	viper = {
-		pace = 3.6, hurry = { { 10.9, 0.55 }, { 3.9, 0.32 } },
-		body = { axis = 3, root = 3.5, tip = 13, waves = 1.25, beat = { 1.5, 4.8 }, glide = 0.3 },
+		pace = 3.6, hurry = { { 10.9, 0.3 }, { 3.9, 0.2 } }, rest = { 15, 0.5, 0.7, 0.5, 0.86 },
+		body = { axis = 3, root = 3.5, tip = 13, waves = 1.25, beat = { 1, 4.8 }, glide = 0.3 },
 		recoil = 0.35, bank = 10, stiff = 1,
 		hold = { { two("fin"), 1, 0, 6, 12, 15, 1.15 } },
 		breath = { chain = "jaw", axis = 2, rest = -9, open = 5, every = 5.3 },
 		look = { turn = 24, dip = 12, quick = 2.4, shy = 0 },
 		loose = { chains = { "lure", "rod" }, soft = 3.4, weight = 2.2, curl = 9, every = 4.4 },
 	},
-	-- forty tons: one beat in six seconds, a glide of ten; the breath of its throat; threads that follow long after
+	-- forty tons: one beat in six seconds, a glide of ten; turns on its side to look at a diver; the breath of its throat; threads that follow long after
 	whale = {
 		pace = 6, hurry = { { 23, 0.4 }, { 11.7, 0.26 } },
-		body = { axis = 2, root = 2, tip = 15, waves = 0.5, beat = { 4.6, 9 }, glide = 0.18 },
+		body = { axis = 2, root = 4, tip = 9, waves = 0.42, beat = { 4.6, 9 }, glide = 0.18 },
 		recoil = 0.35, bank = 12, stiff = 1,
 		hold = { { two("fin"), 1, 4, 10, 16, 6, 9.7 }, { two("fin"), 3, 6, -8, 9, 4, 13.1 } },
 		breath = { chain = "jaw", axis = 2, rest = 0, open = 3, every = 9 },
-		look = { turn = 9, dip = 6, quick = 0.7, shy = 0 },
+		look = { turn = 17, dip = 9, quick = 0.7, shy = 0, lean = 22 },
 		loose = { chains = all({ "threadA", "threadB", "threadC", "threadD" }), soft = 1.5, weight = 3.2, curl = 11, every = 7.3 },
 	},
 	-- swims mantle first in jets: the arms snap together behind it, then open slowly like a hand
 	kraken = {
-		pace = 5, hurry = { { 15.1, 0.36 }, { 6.7, 0.24 } },
+		pace = 5, hurry = { { 15.1, 0.25 }, { 6.7, 0.12 } }, rest = { 6.4, 0.06, 0.2, 0.5, 0.8 },
 		body = { axis = 2, root = 0.8, tip = 2.4, waves = 0.5, beat = { 3.4, 6 }, glide = 0.5 },
 		recoil = 0, bank = 14, stiff = 0.8,
-		stroke = { kind = "jet", chains = arms, up = 17, twist = 0, tuck = 0, beat = 3.6, lag = 0.17, bout = 2 },
+		stroke = { kind = "jet", chains = arms, up = 17, twist = 0, tuck = 0, beat = 3.4, lag = 0.17, bout = 1 },
 		hold = {},
 		look = { turn = 9, dip = 7, quick = 1.6, shy = 22 },
 		loose = { chains = { "whipL", "whipR", table.unpack(arms) }, soft = 2.2, weight = 2, curl = 13, every = 5.1, spread = 1 },
 	},
-	-- oars one after another, five pairs; stops, turns its eyes each its own way, goes on
+	-- five pairs of oars beat in a wave from the last to the first and never quite stop; the eyes look each its own way; the club lies folded against its chest until it strikes; startled it snaps its tail and is gone, backwards
 	caskbreaker = {
 		pace = 3.8, hurry = { { 8.3, 0.52 }, { 3.1, 0.34 } },
 		body = { axis = 2, root = 0.8, tip = 3, waves = 0.5, beat = { 1.1, 3.1 }, glide = 0.35 },
-		recoil = 0.2, bank = 13, stiff = 1,
-		stroke = { kind = "oars", chains = all({ "oar0", "oar1", "oar2", "oar3", "oar4" }), up = 44, twist = 0, tuck = 16, beat = 0.7, lag = 0, bout = 7 },
+		recoil = 0.2, bank = 13, stiff = 1, dart = { back = 13, curl = 15 },
+		folded = { clubR = { -40, 20, 150 } }, out = { 1.12, 1.32, 1.9, 3 },
+		stroke = { kind = "oars", chains = all({ "oar0", "oar1", "oar2", "oar3", "oar4" }), up = 46, twist = 0, tuck = 12, beat = 0.85, lag = 0, bout = 7, least = 0.5 },
 		hold = { { all({ "leg0", "leg1", "leg2" }), 2, 18, -14, 0, 7, 2.3 }, { two("horn"), 3, 0, 0, 7, 7, 2.9 }, { two("club"), 2, 0, 0, 0, 2.5, 3.7 } },
 		look = { turn = 20, dip = 12, quick = 6, shy = 15 },
 	},

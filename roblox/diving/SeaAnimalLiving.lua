@@ -125,6 +125,28 @@ local function plan(kind: any, seed: number, now: number): (number, number, numb
 		v += kind.pace * h[2] * sin(x)
 		a += kind.pace * h[2] * w * cos(x)
 	end
+	local r = kind.rest
+	if r then -- the same way in the same time, but in starts: u runs from 0 to 1 while it goes
+		local long, share = r[1], r[5]
+		local x = now / long + hash(seed + 7)
+		local n = floor(x)
+		local still = r[2] + (r[3] - r[2]) * hash(n * 1.31 + seed)
+		local gone, vel, acc = 0, 0, 0
+		local u = (x - n - still) / (1 - still)
+		if u > 0 then
+			local k = r[4]
+			local y = u ^ k
+			local dy = k * y / u
+			local d1 = 30 * y * y * (1 - y) * (1 - y)
+			gone = y * y * y * (y * (y * 6 - 15) + 10)
+			vel = d1 * dy
+			acc = 60 * y * (1 - y) * (1 - 2 * y) * dy * dy + d1 * dy * (k - 1) / u
+		end
+		local own, rate = kind.pace * share, 1 / (long * (1 - still))
+		s = s * (1 - share) + own * long * (n + gone - hash(seed + 7))
+		v = v * (1 - share) + own * long * vel * rate
+		a = a * (1 - share) + own * long * acc * rate * rate
+	end
 	return s, v, a
 end
 
@@ -171,6 +193,11 @@ function Life.tow(self: any, pace: number?, from: number?, at: number?)
 	self.towed = if pace and from and at then { share = pace / self.kind.pace, from = from, zero = (plan(self.kind, self.seed, at)) } else nil
 end
 
+function Life.get(self: any, key: string): number
+	local q = self.limb[key]
+	return if q then q.x else 0
+end
+
 function Life.limbOf(self: any, key: string, to: number, w: number, z: number, dt: number): number
 	local q = self.limb[key]
 	if not q then
@@ -192,15 +219,20 @@ function Life.feel(self: any, road: Road, now: number, dt: number, eye: Vector3?
 	local beat = kind.body.beat
 	local long = beat[2] + (beat[1] - beat[2]) * self.drive
 	self.phase += dt * TAU / long * (1 + 0.14 * wander(self.seed + 3, now / (long * 1.3)))
-	pull(self.flee, if now - self.fright < EVERY.Start then EVERY.Flee * self.size else 0, if now - self.fright < EVERY.Start then 5 else 0.7, 1, dt)
+	local away = if kind.dart then -kind.dart.back else EVERY.Flee
+	pull(self.flee, if now - self.fright < EVERY.Start then away * self.size else 0, if now - self.fright < EVERY.Start then 5 else 0.7, 1, dt)
 	local tow = self.towed
 	if tow then
 		s = tow.from + (s - tow.zero) * tow.share
 	end
 	self.at, self.speed = s + self.flee.x, v
+	self.alive = if kind.rest then clamp(0.12 + v / kind.pace, 0, 1) else 1 -- lying still it only breathes
 	-- strokes of the limbs come in rows; a new row begins when it needs speed, and every stroke begun is finished
 	local st = kind.stroke
-	if st then
+	if st and st.least then -- these never stop
+		self.row += dt / (st.beat * (1.5 - 0.6 * self.drive))
+		self.slide += ((1 - self.drive) - self.slide) * (1 - exp(-dt * 2.4))
+	elseif st then
 		if self.rowing > 0 or need > 0.52 then
 			if self.rowing <= 0 then
 				self.rowing = st.bout + floor(hash(self.seed + floor(now)) * 2)
@@ -247,7 +279,12 @@ function Life.feel(self: any, road: Road, now: number, dt: number, eye: Vector3?
 	local behind = aim(road, self.at - 5 * self.size)
 	local bend = clamp((ahead - behind) / 0.55, -1, 1) -- + = to the left
 	self.bend = bend
-	pull(self.lean, -bend * kind.bank * clamp(v / kind.pace, 0.4, 1.3) + 0.25 * kind.bank * wander(self.seed + 29, now / 6), 1.9, 0.8, dt)
+	if kind.whip then -- a moment before a bend the tail swings out on its far side
+		local next = clamp((aim(road, self.at + 20 * self.size) - aim(road, self.at + 9 * self.size)) / 0.6, -1, 1)
+		self.coming = next
+	end
+	local seen = if watched and kind.look.lean then kind.look.lean * (if turn > 0 then 1 else -1) else 0
+	pull(self.lean, seen - bend * kind.bank * clamp(v / kind.pace, 0.4, 1.3) + 0.25 * kind.bank * wander(self.seed + 29, now / 6), 1.9, 0.8, dt)
 	if now > self.twitchAt then
 		self.twitchAt = now + EVERY.Twitch[1] + (EVERY.Twitch[2] - EVERY.Twitch[1]) * hash(self.seed + now)
 		self.twitch, self.twitchSide = now, if hash(now * 1.3) > 0.5 then "L" else "R"
@@ -298,11 +335,29 @@ function Life.step(self: any, road: Road, now: number, dt: number, eye: Vector3?
 	-- the wave that drives it: born behind the head, grows to the tail
 	local body = kind.body
 	local first, n = data.chains.back[1], data.chains.back[2]
-	local strength = (body.glide + (1 - body.glide) * self.drive) * (0.25 + 0.75 * calm)
+	local strength = (body.glide + (1 - body.glide) * self.drive) * (0.25 + 0.75 * calm) * self.alive
 	for k = 0, n - 1 do
 		local u = k / max(1, n - 1)
 		local w = self.phase - TAU * body.waves * u
 		out[first + k][body.axis] += (body.root + (body.tip - body.root) * u * (0.45 + 0.55 * u)) * strength * (sin(w) + 0.16 * sin(2 * w + 0.6))
+	end
+	local steer, whip = (kind.steer or 0) * self.bend, if kind.whip then self:get("whip") else 0
+	local curl = if kind.dart then kind.dart.curl * self:get("curl") else 0
+	if steer ~= 0 or whip ~= 0 or curl ~= 0 then
+		for k = 0, n - 1 do
+			local u = k / max(1, n - 1)
+			out[first + k][3] += -steer * max(0, u - 0.5) * 2 + whip * u
+			out[first + k][2] += curl
+		end
+	end
+	if kind.folded then
+		local o = kind.out
+		local held = if act then 1 - min(clamp((act - o[1]) / (o[2] - o[1]), 0, 1) ^ 2, 1 - soft((act - o[3]) / (o[4] - o[3]))) else 1
+		for name, by in kind.folded do
+			for k, degrees in by do
+				out[data.chains[name][1] + k - 1][2] += degrees * held
+			end
+		end
 	end
 	local f0, fn = data.chains.fore[1], data.chains.fore[2]
 	for k = 0, fn - 1 do -- the head holds against it, and turns to what it watches: the last bones first, the neck after
@@ -388,9 +443,18 @@ function Life.hang(self: any, now: number, dt: number, calm: number)
 			end
 		end
 	end
+	if kind.whip then
+		local due = self.coming or 0
+		self:limbOf("whip", if abs(due) > 0.45 and abs(self.bend) < 0.6 then -kind.whip * due else 0, 5, 0.45, dt)
+	end
+	if kind.dart then
+		local f = now - self.fright
+		self:limbOf("curl", if f < 0.16 then 1 elseif f < 0.3 then -0.3 elseif f < 0.46 then 0.8 else 0, 24, 0.7, dt)
+	end
 	local st = kind.stroke
 	if st then
-		local going = (1 - self.slide) * calm
+		local going = max(st.least or 0, 1 - self.slide) * calm
+		local low = st.low or 0
 		for c, name in st.chains do
 			local nbones = chains[name][2]
 			local side = if name:sub(-1) == "R" then 1 else 0
@@ -411,7 +475,7 @@ function Life.hang(self: any, now: number, dt: number, calm: number)
 					b[1] += self:limbOf(name .. "s" .. k, (st.up * share * w) * going + tips * (1 - going) * (1 + 0.5 * self.bend * (1 - 2 * side)) + 1.5 * wander(self.seed + k, now / 2.7), 9, 0.7, dt)
 					b[2] += self:limbOf(name .. "t" .. k, -st.twist * cos(math.pi * 2 * (u - 0.2)) * going, 8, 0.7, dt)
 				elseif st.kind == "row" then
-					b[1] += self:limbOf(name .. "s" .. k, (st.up * w * (if k == 1 then 1 else 0.7)) * going - 7 * (1 - going) + 5 * self.bend * (1 - 2 * side), 11 - 2 * k, 0.66, dt)
+					b[1] += self:limbOf(name .. "s" .. k, ((st.up * w - low) * (if k == 1 then 1 else 0.5)) * going - 9 * (1 - going) + 5 * self.bend * (1 - 2 * side), 11 - 2 * k, 0.66, dt)
 					b[3] += self:limbOf(name .. "y" .. k, (10 - 20 * sin(TAU * (u - 0.05))) * going * (if k == 1 then 1 else 0.5) + st.tuck * (1 - going) * (if k == 1 then 1 else 0.25), 9 - 2 * k, 0.8, dt)
 					b[2] += self:limbOf(name .. "t" .. k, st.twist * (if u < 0.4 then 1 else -0.6) * going, 9, 0.8, dt)
 				elseif st.kind == "oars" then

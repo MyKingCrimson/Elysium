@@ -37,7 +37,7 @@ for _, place in Places.List do
 			check(p.X == p.X, a.kind .. " is somewhere")
 			if last and not (act > -0.1 and act < long + 0.1) then
 				local step = (p - last).Magnitude * 60
-				if f / 60 < 17 then check(step < Will.Kinds[a.kind].pace * 2.6 + 4, ("%s %s does not jump: %.1f studs a second"):format(place.id, a.kind, step)) end
+				if f / 60 < 17 then check(step < Will.Kinds[a.kind].pace * (if Will.Kinds[a.kind].rest then 5.5 else 2.6) + 4, ("%s %s does not jump: %.1f studs a second"):format(place.id, a.kind, step)) end
 				for b, q in by do for k = 1, 3 do fast = math.max(fast, math.abs(q[k] - was[b][k])) end end
 			end
 			for _, q in by do for k = 1, 3 do bend = math.max(bend, math.abs(q[k])) end end
