@@ -27,6 +27,7 @@ CRITIC = "7fcc959"  # the critic's round (studio-turn-critic-round): this runs o
 CLOTHES = "8d01e26"  # own clothes for Hearthholm, Brewham and the road (studio-turn-town-clothes-2), LIVE since Dec 24 2026, 04:07 Brussels
 OUTFITS = "20ec030"  # NpcOutfits as it went in with it
 TOOLS = "1fb34ba6"  # and the three scripts changed Dec 24 2026, 09:35 Brussels (tools not grey, two cuffs)
+PLAYTEST = {'NpcWorld': 344992469, 'LifeMaps': 1273773787}  # sums of the two scripts other threads changed in the playtest file (Jan 1 2027: the new places' people, the pier moved); their changes are in this repo now
 BREWHAM = "498328a"  # everything as it is LIVE since Dec 24 2026, 08:28 Brussels (Brewham finished): the next one runs over this
 TURNS = {
     "harbour": ("install_harbour_people.lua", "HarbourPeopleReport", "harbour people", "Siren's End people for the harbour turn", "sirens_end.quay"),
@@ -118,7 +119,7 @@ for where, name, rel, commit in SCRIPTS:
             texts.append(was(rel, EIGHT).replace('face = "Gentle", skin = 5, brow = 2, hair = "ShortLocs"', 'face = "Gentle", skin = 5, brow = 2, hair = "Cornrows"'))
     else:
         texts = [old, new] + ([was(rel, REPAIRED), was(rel, HARBOUR)] if TURN != "harbour" else []) + ([was(rel, BAY)] if TURN != "harbour" else []) + ([was(rel, BAY_MAPS)] if TURN == "auramvale" else [])
-    known = {number(t) for t in texts}
+    known = {number(t) for t in texts} | ({PLAYTEST[name]} if TURN == "towns" and name in PLAYTEST else set())
     if awake:
         assert old.count(awake) == new.count(awake) == 1, name
         known |= {number(t.replace(awake, asleep)) for t in texts}
