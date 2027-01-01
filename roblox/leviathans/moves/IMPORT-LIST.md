@@ -16,4 +16,9 @@ ALLOWED Dec 30 15:04 Brussels for the PLAYTEST file only, not main. Back up the 
 Undo: the backup of the file, or delete ReplicatedStorage.LeviathanMeshes: then only the plain parts show again.
 Checked offline: every joint lies where the baked movement puts it, however the importer turned the mesh (`offline-tests/body_test.py`, `motion_test.py`). Never run in Studio.
 
-Lotan alive (Jan 1 2027, offline, NOT uploaded, needs the user's yes): new FBX of Lotan only (166 joints, from `model/lowpoly/rig2.py`, written by `SRC=/tmp/g/out2 fbx.py`; 27 files in the project folder `leviathans/lotan-alive/upload/`), then the attribute `Living` = true on `ReplicatedStorage.LeviathanMeshes.Lotan`. Without that attribute she plays the old clips.
+## Lotan alive (Jan 1 2027; the user's yes for the upload Jan 1 19:52 Brussels, playtest file only)
+1. Back up the file. Start from the playtest file as it is; Shaqum's throat on S01 is already inside `install_leviathan_moves.lua`.
+2. Import the 23 `Lev_Lotan_*.fbx` from the project folder `leviathans/lotan-alive/upload/`, 8 at a time, camera over empty sky.
+3. `install_leviathans.lua`, `install_leviathan_moves.lua` (both by PromptImportFile + loadstring), then `install_leviathan_living_lotan.lua`. It is all or nothing and ends with "Lotan lives: 23 pieces".
+4. Play on a ship: rises head first, looks at the ship, head first in a turn, warning held with arms spread, ram lands in the ring, no tears in the skin at joints, a lighter body far away without a blink, Shaqum's throat still closed, frame rate before and after.
+Undo: the backup, or take the attribute `Living` off ReplicatedStorage.LeviathanMeshes.Lotan (old film movement; the old clips fit only the old pieces, so use the backup if she looks wrong).
