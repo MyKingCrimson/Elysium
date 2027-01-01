@@ -31,7 +31,7 @@ def along(p, a, b):
     return ((p - a) @ np.stack([x, np.cross(z, x), z], -1)).astype(np.float32)
 
 
-def branch(name, a, b, r0, r1, bow=0.04, seed=0, tone="3b3025", bark=0.6, tris=220, voxel=0.014, weight=0.8, twigs=(), touches=(), char=None):
+def branch(name, a, b, r0, r1, bow=0.04, seed=0, tone="3b3025", bark=0.6, tris=300, voxel=0.014, weight=0.8, twigs=(), touches=(), char=None):
     """A cut branch: bark left in places, knots, an axe-cut end."""
     a, b = A(a, np.float32), A(b, np.float32)
     far = float(np.linalg.norm(b - a))
@@ -61,7 +61,7 @@ def branch(name, a, b, r0, r1, bow=0.04, seed=0, tone="3b3025", bark=0.6, tris=2
         on = skin(q)
         ridge = np.abs(fbm(q, 9, 3, seed, (1, 1, 0.25)))
         knot, _ = cells(q, 0.8, seed + 5)
-        return d - on * (0.014 - 0.05 * ridge) + 0.006 * fbm(q, 22, 3, seed + 1, (1, 1, 0.06)) * (1 - on) + 0.016 * fbm(q, 2.4, 3, seed + 2) - 0.03 * step(0.16, 0.04, knot)
+        return d - on * (0.018 - 0.11 * ridge) + 0.006 * fbm(q, 22, 3, seed + 1, (1, 1, 0.06)) * (1 - on) + 0.016 * fbm(q, 2.4, 3, seed + 2) - 0.03 * step(0.16, 0.04, knot)
 
     def paint(s):
         q = own(s.p)
@@ -80,7 +80,7 @@ def branch(name, a, b, r0, r1, bow=0.04, seed=0, tone="3b3025", bark=0.6, tris=2
     return Part(name, tuple(lo), tuple(hi), solid, detail, paint, tris, voxel, weight, touches)
 
 
-def lashing(name, a, b, radius, squash=1.0, pitch=0.06, tone="6b5c42", tris=200, voxel=0.009, weight=1.0, lumpy=0.02):
+def lashing(name, a, b, radius, squash=1.0, pitch=0.06, tone="6b5c42", tris=200, voxel=0.009, weight=1.0, lumpy=0.02, seed=4):
     """Cord wound round something, along the bar from a to b."""
     a, b = A(a, np.float32), A(b, np.float32)
     far, mid = float(np.linalg.norm(b - a)), (a + b) / 2
@@ -88,12 +88,22 @@ def lashing(name, a, b, radius, squash=1.0, pitch=0.06, tone="6b5c42", tris=200,
 
     def own(p):
         return along(p, a, b)
+    own.frame = along(np.eye(3, dtype=np.float32) + a, a, b)
 
     def solid(p):
         q = own(p)
-        r = radius + lumpy * np.sin(q[:, 2] / far * 9) * np.cos(np.arctan2(q[:, 1], q[:, 0]) * 2)
-        return np.maximum(section(q[:, 0], q[:, 1], r, r * squash), np.abs(q[:, 2] - far / 2) - far / 2)
-    return Part(name, tuple(mid - reach), tuple(mid + reach), solid, lambda p, d: twine(own(p), d, pitch, pitch * 0.42) + 0.01 * fbm(p, 7, 2, 2), lambda s: cord(s, tone, 3), tris, voxel, weight, (), True)
+        ring = np.arctan2(q[:, 1], q[:, 0])
+        r = radius + lumpy * np.sin(q[:, 2] / far * 9) * np.cos(ring * 2) + lumpy * np.sin(q[:, 2] / far * math.pi)
+        d = np.maximum(section(q[:, 0], q[:, 1], r, r * squash), np.abs(q[:, 2] - far / 2 + 0.4 * pitch * np.sin(ring + seed)) - far / 2)
+        size, turn = pitch * 0.5, seed * 1.3
+        thrown = np.abs(q[:, 2] - far / 2 - 0.4 * far * np.sin(ring - turn)) * 0.8
+        d = smooth_min(d, np.hypot(thrown, np.hypot(q[:, 0], q[:, 1] / squash) - r - 0.3 * size) * 0.8 - size * 0.75, 0.006)
+        x, y = (radius + size) * math.cos(turn), (radius + size) * squash * math.sin(turn)
+        d = smooth_min(d, ellipsoid(q, (x, y, far / 2), (size * 1.6, size * 1.6, size * 1.4)), 0.006)
+        end = mid + (own.frame @ A([x, y, 0]))
+        tail = [tuple(end), tuple(end + A([0.02, -0.03, -0.1])), tuple(end + A([0.05, -0.02, -0.24])), tuple(end + A([0.03, 0.0, -0.38]))]
+        return np.minimum(d, rod(p, tail, [size * 0.8, size * 0.8, size * 0.75, size * 0.55])[0])
+    return Part(name, tuple(mid - reach - A([0.05, 0.1, 0.4])), tuple(mid + reach + 0.05), solid, lambda p, d: twine(own(p), d, pitch, pitch * 0.42) + 0.01 * fbm(p, 7, 2, 2), lambda s: cord(s, tone, 3), tris, voxel, weight, (), True)
 
 
 # ================================================================ Campfire
@@ -127,8 +137,7 @@ def campfire():
     def ring_detail(p, d):
         d = d + 0.05 * fbm(p, 2.2, 3, 4) + 0.014 * fbm(p, 9, 4, 5)
         near, _ = cells(p, 0.09, 6)
-        vein = np.abs(fbm(p, 1.6, 3, 9))
-        return d + 0.014 * step(0.4, 0.1, near) * step(0.48, 0.6, noise(p, 2, 7)) + 0.018 * step(0.02, 0.0, vein)  # pits, and a crack from the heat
+        return d + 0.012 * step(0.4, 0.1, near) * step(0.48, 0.6, noise(p, 2, 7)) + 0.012 * np.abs(fbm(p, 5, 4, 9))  # pits and rough, weathered skin
 
     def ring_paint(s):
         a = np.arctan2(s.p[:, 1], s.p[:, 0]) % (2 * math.pi)
@@ -146,16 +155,23 @@ def campfire():
         c = lay(c, rgb("8d8981"), step(0.2, 0.42, fbm(s.p, 7, 3, 12)) * soot * step(0.3, 0.05, s.p[:, 2]) * 0.6)  # blown ash at the foot
         return lay(c, rgb("1d1914"), step(0.25, 0.9, s.hollow) * 0.7), 0.82 + 0.1 * small + 0.08 * soot, 0 * big
 
+    def check(p):
+        """Charcoal splits: long ones with the grain (towards the middle), short ones across it."""
+        a, out = np.arctan2(p[:, 1], p[:, 0]), np.hypot(p[:, 0], p[:, 1])
+        q = np.stack([a * out, p[:, 2], out], -1).astype(np.float32)
+        long = step(0.05, 0.008, np.abs(fbm(q, 9, 2, 31, (1, 1, 0.13))))
+        across = step(0.045, 0.008, np.abs(fbm(q, 7, 2, 32, (0.3, 0.3, 1)))) * step(0.42, 0.52, noise(p, 5, 34))
+        return np.maximum(long, 0.8 * across)
+
     def burnt(s, c, r):
         out = np.hypot(s.p[:, 0], s.p[:, 1])
-        near, second = cells(s.p, 0.12, 31)
-        crack = step(0.16, 0.02, second - near)
+        crack = check(s.p)
         line = out + 0.16 * fbm(s.p, 3, 3, 30)
         black = step(1.05, 0.82, line)
         c = lay(c, rgb("4a3322"), step(1.25, 1.0, line) * 0.7)
-        c = lay(c, rgb("131211"), black * 0.96)
-        pale = step(0.66, 0.4, line) * (1 - crack)
-        c = lay(c, rgb("7f7c77"), pale * step(-0.1, 0.25, fbm(s.p, 9, 3, 33)) * 0.75)  # ash skin on the ends
+        c = lay(c, rgb("0b0a0a"), black * 0.97)
+        pale = step(0.5, 0.28, line) * (1 - crack)
+        c = lay(c, rgb("6f6c68"), pale * step(0.0, 0.3, fbm(s.p, 9, 3, 33)) * 0.6)  # ash skin on the ends
         glow = crack * step(0.62, 0.36, line)
         c = lay(c, rgb("ff7a1e"), glow * 0.9)
         return c, r * (1 - black) + 0.72 * black
@@ -165,9 +181,8 @@ def campfire():
 
         def detail(p, d):
             out = np.hypot(p[:, 0], p[:, 1])
-            near, second = cells(p, 0.12, 31)
             black = step(1.05, 0.82, out + 0.16 * fbm(p, 3, 3, 30))
-            return was(p, d) * (1 - black) + black * (d + 0.03 * step(0.16, 0.02, second - near) + 0.012 * fbm(p, 12, 3, 4))
+            return was(p, d) * (1 - black) + black * (d + 0.022 * check(p) + 0.03 * fbm(p, 5, 3, 4) + 0.01 * fbm(p, 20, 3, 5))
         log.detail = detail
         return log
     logs = []
@@ -178,30 +193,45 @@ def campfire():
     def bed(p):
         out = np.hypot(p[:, 0], p[:, 1])
         top = 0.17 * np.exp(-(out / 0.75) ** 2) + 0.03
-        return np.maximum((p[:, 2] - top) * 0.9, np.maximum(out - 1.32, -0.05 - p[:, 2]))
+        return np.maximum((p[:, 2] - top) * 0.9, np.maximum(out - 1.24 - 0.07 * np.sin(np.arctan2(p[:, 1], p[:, 0]) * 5), -0.05 - p[:, 2]))
 
-    def coals(p):
-        near, second = cells(p, 0.17, 51, (1, 1, 0.5))
-        return near, step(0.0, 0.22, second - near), step(1.0, 0.72, np.hypot(p[:, 0], p[:, 1]) + 0.25 * fbm(p, 2, 2, 52))
+    lumps = []  # broken charcoal, thick in the middle, a few rolled outwards
+    for i in range(34):
+        r, t = 0.08 + 0.95 * (i / 34) ** 0.8, i * 2.39996 + rng.uniform(-0.3, 0.3)
+        turn = np.linalg.qr(rng.normal(size=(3, 3)) + 1.6 * np.eye(3))[0].astype(np.float32)
+        half = A([rng.uniform(0.07, 0.13), rng.uniform(0.045, 0.075), rng.uniform(0.04, 0.06)]) * (1.1 - 0.3 * r)
+        lumps.append((A([math.cos(t) * r, math.sin(t) * r, 0.17 * math.exp(-(r / 0.75) ** 2) + 0.045]), turn, half))
+
+    def coal(p):
+        d = np.full(len(p), 9, np.float32)
+        q = p + 0.03 * np.stack([fbm(p, 7, 2, 61), fbm(p, 7, 2, 62), fbm(p, 7, 2, 63)], -1).astype(np.float32)
+        for at, turn, half in lumps:
+            k = np.abs((q - at) @ turn) - half
+            d = np.minimum(d, np.linalg.norm(np.maximum(k, 0), axis=1) + np.minimum(k.max(1), 0) - 0.012)
+        return d
+
+    def heap(p):
+        return np.minimum(bed(p), np.maximum(coal(p), -0.05 - p[:, 2]))
 
     def bed_detail(p, d):
-        near, body, on = coals(p)
-        return d - on * 0.075 * np.sqrt(np.clip(1 - near ** 2, 0, 1)) * body + 0.02 * fbm(p, 6, 4, 53)
+        return d + 0.03 * fbm(p, 4, 3, 53) + 0.012 * fbm(p, 24, 3, 56)
 
     def bed_paint(s):
-        near, body, on = coals(s.p)
+        black = step(0.02, 0.0, coal(s.p))
+        near = step(0.11, 0.0, coal(s.p))
         big, small = fbm(s.p, 2.2, 3, 54), fbm(s.p, 30, 3, 55)
         out = np.hypot(s.p[:, 0], s.p[:, 1])
-        c = mix(rgb("57534d")[None], rgb("8f8b84")[None], np.clip(0.5 + big + 0.5 * small, 0, 1)[:, None])
-        c = lay(c, rgb("191715"), on * step(-0.1, 0.2, body - 0.4 + small) * 0.85)
-        heat = on * step(0.85, 0.35, out + 0.3 * big)
-        glow = heat * np.clip(1.15 - body + 0.35 * small, 0, 1)
-        c = lay(c, rgb("e8540f"), glow)
-        c = lay(c, rgb("ffb347"), step(0.75, 1.0, glow))
-        c = lay(c, rgb("a5a19a"), on * step(0.35, 0.7, s.edge) * (1 - glow) * 0.5)
-        return lay(c, rgb("2a241e"), step(1.1, 1.3, out) * 0.7), 0.94 + 0 * big, 0 * big
+        c = mix(rgb("4a4641")[None], rgb("7d7973")[None], np.clip(0.5 + big + 0.6 * small, 0, 1)[:, None])
+        c = lay(c, rgb("24201c"), step(0.05, 0.3, fbm(s.p, 9, 3, 57)) * 0.55)
+        c = lay(c, rgb("0c0b0b"), black * 0.95)
+        c = lay(c, rgb("8b8781"), black * step(0.35, 0.8, s.edge + 0.5 * small) * 0.55)  # ash on their edges
+        heat = step(0.8, 0.3, out + 0.35 * big)
+        glow = heat * np.maximum(near * (1 - black), black * step(0.1, 0.5, s.hollow + 0.5 * small))
+        c = lay(c, rgb("e2500e"), glow * 0.95)
+        c = lay(c, rgb("ffae42"), step(0.7, 1.0, glow) * step(-0.05, 0.25, small))
+        return lay(c, rgb("1d1813"), step(0.85, 1.2, out + 0.3 * big) * 0.9), 0.94 + 0 * big, 0 * big
     return [Part("Ring", (-2.0, -2.0, -0.03), (2.0, 2.0, 0.78), ring, ring_detail, ring_paint, 1100, 0.0125, 1.0),
-            Part("Bed", (-1.34, -1.34, -0.06), (1.34, 1.34, 0.32), bed, bed_detail, bed_paint, 320, 0.0125, 0.9), *logs]
+            Part("Bed", (-1.34, -1.34, -0.06), (1.34, 1.34, 0.36), heap, bed_detail, bed_paint, 620, 0.0125, 0.9), *logs]
 
 
 # ================================================================ Pot on three poles
@@ -310,7 +340,7 @@ def bowl():
         return smooth_max(d, -np.maximum((out - r + 0.045) * 0.85, -0.19 - z), 0.018)
 
     def detail(p, d):
-        d = d + 0.0035 * np.sin(p[:, 2] * 150) + 0.006 * fbm(p, 9, 3, 2) + 0.016 * step(0.008, 0.0, split(p)) * step(-0.14, -0.06, p[:, 2])
+        d = d + 0.0011 * np.sin(p[:, 2] * 210) * noise(p, 5, 9) + 0.006 * fbm(p, 9, 3, 2) + 0.016 * step(0.008, 0.0, split(p)) * step(-0.14, -0.06, p[:, 2])
         for z in (0.06, -0.02):  # the stitches
             d = d - 0.016 * np.sqrt(np.clip(1 - ((p[:, 2] - z - 0.1 * (p[:, 0] - 0.12)) / 0.014) ** 2, 0, 1)) * step(0.065, 0.055, split(p))
         return d
@@ -321,7 +351,7 @@ def bowl():
         c = lay(c, rgb("a8946c"), np.clip(sewn, 0, 1) * 0.9)
         inside = step(0.02, -0.02, np.hypot(s.p[:, 0], s.p[:, 1]) - wall(s.p[:, 2]) + 0.03)
         return lay(c, rgb("2c1e13"), inside * 0.5), r - 0.1 * inside, m
-    return [Part("Bowl", (-0.47, -0.47, -0.3), (0.47, 0.47, 0.19), solid, detail, paint, 420, 0.0065, 1.0)]
+    return [Part("Bowl", (-0.47, -0.47, -0.3), (0.47, 0.47, 0.19), solid, detail, paint, 760, 0.0065, 1.0)]
 
 
 # ================================================================ Trophy post
@@ -329,7 +359,8 @@ def trophy_post():
     """A forked trunk stood in stones, an arm lashed across it."""
     post = branch("Post", (0, 0.02, -0.1), (0.03, 0.02, 4.62), 0.17, 0.12, 0.05, 4, "3b3025", 0.7, 420, 0.0135, 1.0, [((-0.26, 0.05, 4.72), 0.9, 0.06)])
     arm = branch("Arm", (-0.9, -0.16, 4.06), (0.88, -0.14, 4.14), 0.1, 0.08, 0.025, 9, "40352a", 0.5, 240, 0.0115, 1.0)
-    tie = lashing("Tie", (-0.17, -0.07, 3.93), (0.2, -0.07, 4.27), 0.2, 1.35, 0.06, "6b5c42", 240, 0.0095, 0.9)
+    tie = lashing("Tie", (-0.075, -0.07, 4.02), (0.09, -0.07, 4.18), 0.215, 1.2, 0.055, "6b5c42", 260, 0.0095, 0.9, 0.012, 5)
+    tie2 = lashing("Tie2", (0.085, -0.07, 4.03), (-0.07, -0.07, 4.17), 0.225, 1.2, 0.055, "63553c", 220, 0.0095, 0.9, 0.012, 2)
     rng = np.random.default_rng(3)
     rocks = [(a + rng.uniform(-0.2, 0.2), rng.uniform(0.26, 0.34), rng.uniform(0.13, 0.22)) for a in np.linspace(0, 2 * math.pi, 7)[:-1]]
 
@@ -344,7 +375,7 @@ def trophy_post():
         c = rgb("67635a")[None] * (1 + 0.6 * big + 0.4 * small)[:, None]
         c = lay(c, rgb("4a5232"), step(0.0, 0.25, big) * 0.6)
         return lay(c, rgb("1d1914"), step(0.2, 0.8, s.hollow) * 0.75), 0.88 + 0 * big, 0 * big
-    return [post, arm, tie, Part("Rocks", (-0.68, -0.68, -0.03), (0.68, 0.68, 0.42), pile, lambda p, d: d + 0.04 * fbm(p, 4, 4, 5) + 0.01 * fbm(p, 16, 3, 6), stone, 300, 0.0115, 0.9)]
+    return [post, arm, tie, tie2, Part("Rocks", (-0.68, -0.68, -0.03), (0.68, 0.68, 0.42), pile, lambda p, d: d + 0.04 * fbm(p, 4, 4, 5) + 0.01 * fbm(p, 16, 3, 6), stone, 300, 0.0115, 0.9)]
 
 
 def pelt():
@@ -355,25 +386,25 @@ def pelt():
     sag = lambda p: -0.2 - 0.07 * np.cos(p[:, 0] * 3.2) * step(3.9, 2.9, p[:, 2]) + 0.04 * np.sin(p[:, 0] * 9 + p[:, 2] * 2.3)
 
     def solid(p):
-        f = hide(p[:, 0], p[:, 2])
+        f = hide(p[:, 0], p[:, 2]) + 0.03 * np.abs(((p[:, 0] * 11 + p[:, 2] * 9 + 2 * fbm(p, 2, 2, 31)) % 1) - 0.5)
         t = 0.018 + 0.045 * np.clip(-f / 0.16, 0, 1) ** 0.6
         return np.maximum((np.abs(p[:, 1] - sag(p)) - t) * 0.8, f * 0.9)
 
     def hair(p):  # locks that lie downwards and part over the back
         q = np.stack([p[:, 0] - 0.12 * np.sign(p[:, 0]) * (p[:, 2] - 3), p[:, 1], p[:, 2]], -1)
-        return fbm(q, 15, 3, 4, (1, 0.4, 0.2)), fbm(q, 48, 2, 5, (1, 0.4, 0.1))
+        return fbm(q, 13, 3, 4, (1, 0.4, 0.42)), fbm(q, 60, 2, 5, (1, 0.4, 0.16))
 
     def detail(p, d):
         lock, strand = hair(p)
         front = step(0.03, -0.02, p[:, 1] - sag(p))
-        return d + front * (0.09 * lock + 0.016 * strand) + (1 - front) * 0.008 * fbm(p, 12, 3, 6)
+        return d + front * (0.07 * lock + 0.022 * strand) + (1 - front) * 0.008 * fbm(p, 12, 3, 6)
 
     def paint(s):
         lock, strand = hair(s.p)
         front = step(0.03, -0.02, s.p[:, 1] - sag(s.p))
         back = np.exp(-(s.p[:, 0] / 0.2) ** 2)
         c = mix(rgb("6f6354")[None], rgb("2d2721")[None], np.clip(back * 0.85 + 0.2 + 0.9 * fbm(s.p, 2.2, 3, 7), 0, 1)[:, None])
-        c = c * (1 + 1.1 * lock + 0.8 * strand)[:, None]
+        c = c * (1 + 0.45 * lock + 1.0 * strand)[:, None]
         c = lay(c, rgb("a59a87"), step(0.16, 0.02, -hide(s.p[:, 0], s.p[:, 2])) * 0.55 * np.clip(0.7 + 2 * strand, 0, 1))
         c = lay(c, rgb("17130f"), step(0.1, 0.8, s.hollow) * 0.6)
         raw, r, m = leather(s, "7a6549", 8)
@@ -386,7 +417,7 @@ def pelt():
             hook = [(x, -0.17, low), (x, -0.27, low + 0.1), (x2, -0.285, 4.06), (x2, -0.15, 4.24), (x2, -0.03, 4.1), (x, -0.08, low + 0.1), (x, -0.17, low)]
             d = np.minimum(d, rod(p, spline(hook, 16), np.full(16, 0.022))[0])
         return d
-    return [Part("Pelt", (-0.9, -0.42, 1.85), (0.9, -0.02, 4.02), solid, detail, paint, 620, 0.0105, 1.1, (), True),
+    return [Part("Pelt", (-0.9, -0.42, 1.85), (0.9, -0.02, 4.02), solid, detail, paint, 900, 0.0105, 1.1, (), True),
             Part("Laces", (-0.78, -0.35, 3.48), (0.78, 0.02, 4.3), laces, lambda p, d: d + 0.005 * np.sin((p[:, 2] + p[:, 0]) * 130), lambda s: cord(s, "7a6a4c", 4), 300, 0.0078, 0.8)]
 
 
@@ -411,7 +442,7 @@ def heart():
         q = p - at
         k = bound(q)
         crease = fbm(p, 5, 4, 3, (1, 1, 0.5))
-        return d + 0.05 * crease + 0.02 * step(0.07, 0.02, k) - 0.05 * np.sqrt(np.clip(1 - (k / 0.026) ** 2, 0, 1))
+        return d + 0.05 * crease + 0.025 * step(0.09, 0.02, k) - 0.034 * np.sqrt(np.clip(1 - (k / 0.026) ** 2, 0, 1))
 
     def paint(s):
         q = s.p - at
@@ -421,7 +452,7 @@ def heart():
         a, r2, _ = cord(s, "7d6c4c", 2)
         return mix(c, a, rope[:, None]), r * (1 - rope) + r2 * rope, m
     hang = lambda p: np.minimum(rod(p, spline([(0.02, -0.2, 3.58), (0.03, -0.24, 3.85), (0.05, -0.28, 4.05), (0.05, -0.15, 4.25), (0.05, -0.02, 4.1), (0.03, -0.12, 3.85), (0.02, -0.2, 3.62)], 24), np.full(24, 0.024))[0], ellipsoid(p, (0.03, -0.2, 3.82), (0.055, 0.07, 0.05)))
-    return [Part("Heart", (-0.52, -0.68, 2.54), (0.56, 0.28, 3.8), solid, detail, paint, 520, 0.0095, 1.0),
+    return [Part("Heart", (-0.52, -0.68, 2.54), (0.56, 0.28, 3.8), solid, detail, paint, 1100, 0.0085, 1.0),
             Part("Cord", (-0.08, -0.34, 3.52), (0.16, 0.04, 4.3), hang, lambda p, d: d + 0.005 * np.sin(p[:, 2] * 140), lambda s: cord(s, "7a6a4c", 4), 160, 0.0068, 0.8)]
 
 
@@ -438,7 +469,7 @@ def banner():
         blade = np.maximum((np.abs(p[:, 1]) - np.minimum(0.006 + 0.3 * np.clip(-f, 0, 1), 0.035)) * 0.94, f)
         socket = np.maximum(np.hypot(p[:, 0] - 0.01, p[:, 1]) - np.interp(p[:, 2], (8.5, 8.62, 8.84), (0.125, 0.11, 0.04)).astype(np.float32), np.maximum(8.5 - p[:, 2], p[:, 2] - 8.86))
         return smooth_min(blade, socket, 0.02)
-    rocks = trophy_post()[3]
+    rocks = trophy_post()[4]
     return [pole, yard, tie, Part("Tip", (-0.17, -0.15, 8.48), (0.17, 0.15, 9.32), tip, lambda p, d: d + hammered(p, 0.07, 0.006, 1) + 0.003 * fbm(p, 20, 3, 2), lambda s: iron(s, 3, 0.5, 1.0), 180, 0.0078, 1.1), rocks]
 
 
@@ -452,15 +483,15 @@ def banner_cloth():
         flag.shape([(x - w, 3.6), (x + w * 1.4, 3.6), (x + 0.02, top)], 0)
     flag = flag.distance()
     mark = Sheet(*frame)
-    for i, x in enumerate(np.linspace(-0.96, 0.96, 9)):
-        mark.shape(C.wedge((x, 5.15 + 0.02 * (i % 2)), 0.3, 0.0, 0.16))
+    for x, z, far, turn in ((-0.98, 5.2, 0.34, 0.0), (-0.8, 5.2, 0.34, 0.0), (-0.66, 5.05, 0.3, math.pi / 2), (-0.3, 5.22, 0.36, 0.5), (-0.1, 5.2, 0.2, 0.0), (-0.1, 4.98, 0.2, 0.0), (0.06, 5.12, 0.32, math.pi / 2), (0.06, 4.94, 0.32, math.pi / 2), (0.52, 5.2, 0.34, 0.0), (0.68, 5.22, 0.34, -0.5), (0.98, 5.2, 0.34, 0.0)):
+        mark.shape(C.wedge((x, z), far, turn, 0.15))
     mark.shape([(-1.2, 5.32), (1.2, 5.32), (1.2, 5.29), (-1.2, 5.29)]).shape([(-1.2, 4.75), (1.2, 4.75), (1.2, 4.72), (-1.2, 4.72)])
     mark = mark.relief(0.02)
 
     def hang(p):
         down = np.clip((8.2 - p[:, 2]) / 4.2, 0, 1)
         fold = 0.11 * np.sin(p[:, 0] * 6.4 + 0.8 * np.sin(p[:, 2] * 0.9)) + 0.05 * np.sin(p[:, 0] * 13 + 1 + p[:, 2] * 0.5)
-        return -0.21 - 0.05 * down + fold * (0.25 + 0.75 * down) - 0.12 * down * np.sin(p[:, 0] * 1.4 + 0.6)
+        return -0.21 - 0.05 * down + fold * (0.5 + 1.25 * down) - 0.12 * down * np.sin(p[:, 0] * 1.4 + 0.6)
 
     def solid(p):
         return np.maximum((np.abs(p[:, 1] - hang(p)) - 0.022) * 0.72, flag(p[:, 0], p[:, 2]))
@@ -474,7 +505,7 @@ def banner_cloth():
         c = rgb("c9c5bd")[None] * (1 + 0.22 * big + 0.2 * small)[:, None]
         c = lay(c, rgb("6f6b64"), mark(s.p[:, 0], s.p[:, 2]) * 0.8)
         low = step(5.2, 4.0, s.p[:, 2] + 0.8 * big)
-        c = lay(c, rgb("6e665b"), low * 0.55)  # mud and rain
+        c = lay(c, rgb("6e665b"), low * 0.7)  # mud and rain
         c = lay(c, rgb("8a857c"), step(0.06, 0.0, -flag(s.p[:, 0], s.p[:, 2])) * 0.6)
         return lay(c, rgb("57534d"), step(0.2, 0.9, s.hollow) * 0.6), 0.93 + 0 * big, 0 * big
 
@@ -485,7 +516,7 @@ def banner_cloth():
             ring = np.hypot(p[:, 1] + 0.13, p[:, 2] - z)
             d = np.minimum(d, np.maximum(np.abs(ring - 0.1) - 0.016, np.abs(p[:, 0] - x) - 0.06))
         return d
-    return [Part("Cloth", (-1.22, -0.62, 3.75), (1.22, 0.16, 8.28), solid, detail, paint, 900, 0.0145, 1.0, (), True),
+    return [Part("Cloth", (-1.22, -0.8, 3.75), (1.22, 0.36, 8.28), solid, detail, paint, 900, 0.0145, 1.0, (), True),
             Part("Loops", (-1.12, -0.27, 8.12), (1.12, 0.01, 8.47), loops, lambda p, d: d + 0.005 * fbm(p, 14, 3, 2), lambda s: (rgb("b5b0a6")[None] * (1 + 0.5 * fbm(s.p, 9, 3, 2) - 0.5 * s.hollow)[:, None], 0.93 + 0 * s.edge, 0 * s.edge), 300, 0.0085, 0.8)]
 
 
