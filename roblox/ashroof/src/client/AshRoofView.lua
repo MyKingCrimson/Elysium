@@ -1,6 +1,6 @@
 --!strict
 -- Purpose: the roof of ash over the Sunless Sea on this screen: its wall from outside, the closed sky within, and the light taken away. Turns the sea's black water on with it.
--- Dependencies: AshRoof, Sea, SeaField, SeaConfig, QualityService, ElysiumTheme (AshRoof, Sky.CloudCards). Client only; runs after every script that writes the sky's light.
+-- Dependencies: AshRoof, Sea, SeaField, SeaConfig, QualityService, AshNear, ElysiumTheme (AshRoof, Sky.CloudCards). Client only; runs after every script that writes the sky's light.
 -- Public: start(), stop(), stats().
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -11,6 +11,7 @@ local SeaField = require(ReplicatedStorage:WaitForChild("SeaField")) :: any
 local SeaConfig = require(ReplicatedStorage:WaitForChild("SeaConfig")) :: any
 local QualityService = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
 local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
+local Near = require(script.Parent:WaitForChild("AshNear")) :: any
 local CFG = AshRoof.Config
 local LOOK = Theme.AshRoof
 local BLACK = Color3.new(0, 0, 0)
@@ -19,16 +20,18 @@ local ORDER = Enum.RenderPriority.Camera.Value + 9 -- sky +2, clouds +3, mist +4
 local DAY, DARKEST = 1.6, 0.08 -- the day's light on the bank from the open sky's, and what a night leaves
 local LARGEST = 2048 -- studs, the engine's largest part
 
-type Billow = { part: BasePart, at: Vector3, out: Vector3, gui: SurfaceGui, label: ImageLabel, line: any, tone: Color3 }
+type Billow = { part: BasePart, wide: number, at: Vector3, out: Vector3, gui: SurfaceGui, label: ImageLabel, line: any, tone: Color3 }
 
 local View = {}
 local folder: Folder? = nil
-local wall: { { part: BasePart, plain: Frame, sides: UIGradient, ends: { Vector3 }, outs: { Vector3 } } } = {}
+local wall: { { part: BasePart, up: UIGradient, plain: Frame, sides: UIGradient, ends: { Vector3 }, outs: { Vector3 } } } = {}
 local billows: { Billow } = {}
+local tall = -1 -- share of the bank's height that shows
+local hang: { { way: Vector3, slot: number, lift: number, gui: SurfaceGui, label: ImageLabel } } = {}
 local dome: { BasePart } = {} -- plain black pieces
 local strip: { { across: UIGradient, up: UIGradient, from: Vector3, to: Vector3 } } = {} -- the lowest row, which lets daylight in
 local moving, stands, places = {} :: { BasePart }, {} :: { CFrame }, {} :: { CFrame }
-local domeUp, wallUp = false, false
+local domeUp, wallUp, near = false, false, false
 local domeAt = Vector3.new(math.huge, 0, 0)
 local shown, clock, closed = -1, 0, 0
 local quality = 3
@@ -82,15 +85,11 @@ local function buildWall(into: Instance)
 	local S, W, B = SeaConfig.Sunless, CFG.Wall, CFG.Billow
 	local r = S.outer - W.Inside
 	local images = Theme.Sky.CloudCards and Theme.Sky.CloudCards.Images or {}
-	local middle = Vector3.new(S.x, Sea.height or 0, S.z)
+	local middle = Vector3.new(S.x, 0, S.z) -- the open sea's level
 	disc = { x = S.x, z = S.z, r = r, top = middle.Y + W.Height * 0.5 }
 	local turn = 2 * math.pi / W.Panels
 	local wide = 2 * r * math.tan(turn / 2)
 	local random = Random.new(W.Panels)
-	local keys = {}
-	for i, k in W.Fade do
-		keys[#W.Fade + 1 - i] = NumberSequenceKeypoint.new(1 - k[1], k[2]) -- a sheet's first end is its top
-	end
 	for i = 1, W.Panels do
 		local a = i * turn
 		local p = piece("AshWall", Vector3.new(wide, W.Height - W.Foot, 1), BLACK)
@@ -105,9 +104,8 @@ local function buildWall(into: Instance)
 		-- from outside the sheet's left end is the one further round; neighbours share their ends, so no seam shows
 		local outs = { way(a + turn / 2), way(a - turn / 2) }
 		local long = r / math.cos(turn / 2)
-		gradient.Transparency = NumberSequence.new(keys)
 		p.Parent = into
-		table.insert(wall, { part = p, plain = plain, sides = sides, ends = { middle + outs[1] * long, middle + outs[2] * long }, outs = outs })
+		table.insert(wall, { part = p, up = gradient, plain = plain, sides = sides, ends = { middle + outs[1] * long, middle + outs[2] * long }, outs = outs })
 		for row, line in B.Rows do
 			if #images == 0 then break end
 			local b = a + (row % 2) * turn / 2
@@ -122,8 +120,34 @@ local function buildWall(into: Instance)
 			label.Image = images[(i * 5 + row * 2 + (i * i) % 3) % #images + 1]
 			label.Parent = gui
 			card.Parent = into
-			table.insert(billows, { part = card, at = at, out = way(b), gui = gui, label = label, line = line, tone = LOOK.billow[row] })
+			table.insert(billows, { part = card, wide = width, at = at, out = way(b), gui = gui, label = label, line = line, tone = LOOK.billow[row] })
 		end
+	end
+end
+
+-- From far off the bank lies low on the horizon and rises as one comes nearer. In steps, so that it is worked out seldom.
+local function setTall(share: number)
+	local W = CFG.Wall
+	share = math.floor(share * W.Tall[4] + 0.5) / W.Tall[4]
+	if share == tall then return end
+	tall = share
+	local foot, keys = -W.Foot / (W.Height - W.Foot), {}
+	local function up(k: number): number -- the sheet's own foot lies under water and stays there
+		return foot + (1 - foot) * k * share
+	end
+	if share < 1 then
+		table.insert(keys, NumberSequenceKeypoint.new(0, 1))
+	end
+	for i = #W.Fade, 1, -1 do
+		local k = W.Fade[i]
+		table.insert(keys, NumberSequenceKeypoint.new(if k[1] == 0 then 1 else 1 - up(k[1]), k[2])) -- a sheet's first end is its top
+	end
+	for _, w in wall do
+		w.up.Transparency = NumberSequence.new(keys)
+	end
+	for _, b in billows do
+		b.part.Size = Vector3.new(b.wide, b.wide * CFG.Billow.Aspect * share, 1)
+		b.part.CFrame = CFrame.lookAlong(Vector3.new(b.at.X, b.at.Y * share, b.at.Z), b.out)
 	end
 end
 
@@ -154,6 +178,21 @@ local function buildDome(into: Instance)
 		rides(high, CFrame.lookAlong(out * D.Reach + Vector3.yAxis * (D.Rim + LARGEST / 2), -out), into)
 		table.insert(dome, high)
 	end
+	local H, images = CFG.Hang, Theme.Sky.CloudCards and Theme.Sky.CloudCards.Images or {}
+	local most = if #images > 0 then H.Count[#H.Count] else 0
+	for i = 1, most do
+		local out = way(i * 2 * math.pi / most)
+		local card = piece("AshHang", Vector3.new(H.Wide, H.Wide * H.Aspect, 1), BLACK)
+		-- every second one a step nearer, so that neighbours never lie in one plane
+		rides(card, CFrame.lookAlong(out * (H.Reach - (i % 2) * 24), -out), into)
+		local gui = screenOn(card, Vector2.new(512, 256))
+		gui.MaxDistance, gui.ZOffset, gui.Enabled = 2 * H.Reach, 1 + i % 2, false
+		local label = Instance.new("ImageLabel")
+		label.BackgroundTransparency, label.Size, label.Rotation = 1, UDim2.fromScale(1, 1), H.Turn
+		label.Image = images[(i * 5 + (i * i) % 3) % #images + 1]
+		label.Parent = gui
+		table.insert(hang, { way = out, slot = #stands, lift = ((i * 7) % 5 / 2 - 1) * H.Uneven, gui = gui, label = label })
+	end
 	local cells = math.ceil(2 * D.Reach / LARGEST)
 	for ix = 1, cells do
 		for iz = 1, cells do
@@ -173,10 +212,14 @@ local function facing(at: Vector3, out: Vector3, eye: Vector3): number
 	return t * t * (3 - 2 * t)
 end
 
-local function setWall(seen: number, air: Color3, eye: Vector3)
-	-- sheets and pictures take no light of the world: give them the day's
+-- How bright the day is on ash, which takes no light of the world by itself.
+local function daylight(): number
 	local o = Lighting.OutdoorAmbient
-	local day = math.clamp(math.max(o.R, o.G, o.B) * DAY, DARKEST, 1)
+	return math.clamp(math.max(o.R, o.G, o.B) * DAY, DARKEST, 1)
+end
+
+local function setWall(seen: number, air: Color3, eye: Vector3)
+	local day = daylight()
 	local colour = BLACK:Lerp(LOOK.wall, day):Lerp(air, CFG.Wall.Haze)
 	for _, w in wall do
 		w.sides.Transparency = NumberSequence.new(1 - seen * facing(w.ends[1], w.outs[1], eye), 1 - seen * facing(w.ends[2], w.outs[2], eye))
@@ -208,6 +251,24 @@ local function setStrip(eye: Vector3)
 		local rest = if open > 0.001 then math.min(1, (1 - sky) / open) else 1
 		s.up.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, rest), NumberSequenceKeypoint.new(CFG.Dome.Soft, 1), NumberSequenceKeypoint.new(1, 1) })
 	end
+	-- the hanging ash sinks where little daylight is left, so that the gap narrows to a tear and never ends in an upright line
+	local H = CFG.Hang
+	local come = math.clamp((sky - H.Sky[1]) / (H.Sky[2] - H.Sky[1]), 0, 1) * (1 - light) * H.Seen
+	local every = #hang / H.Count[quality + 1]
+	local day = daylight() / math.max(1 - AshRoof.dim(), DARKEST) -- it hangs before the open sky, which the dusk does not reach
+	for i, h in hang do
+		local open = 1 - cover(h.way)
+		local on = come > 0.01 and math.floor(i / every) ~= math.floor((i - 1) / every)
+		if h.gui.Enabled ~= on then
+			h.gui.Enabled = on
+		end
+		if on then
+			local at = stands[h.slot].Position
+			stands[h.slot] = CFrame.lookAlong(Vector3.new(at.X, H.Low + (H.High - H.Low) * open + h.lift, at.Z), -h.way)
+			h.label.ImageTransparency, h.label.ImageColor3 = 1 - come, BLACK:Lerp(LOOK.hang, math.min(day, 1) * (H.Lit[1] + H.Lit[2] * open))
+			domeAt = Vector3.new(math.huge, 0, 0)
+		end
+	end
 end
 
 local function setDome(on: boolean)
@@ -232,16 +293,14 @@ local function setWallUp(on: boolean)
 end
 
 local function darken()
-	local light, sky = AshRoof.light, AshRoof.sky
-	if light > 0 then
-		Lighting.Brightness *= 1 - light
-		Lighting.Ambient = Lighting.Ambient:Lerp(LOOK.left, light)
-		Lighting.OutdoorAmbient = Lighting.OutdoorAmbient:Lerp(LOOK.left, light)
-		Lighting.ColorShift_Top = Lighting.ColorShift_Top:Lerp(BLACK, light)
-		Lighting.ExposureCompensation *= 1 - light
-		Lighting.EnvironmentDiffuseScale *= 1 - light
-		Lighting.EnvironmentSpecularScale *= 1 - light
-	end
+	local light, sky, dim = AshRoof.light, AshRoof.sky, AshRoof.dim()
+	Lighting.Brightness *= 1 - dim
+	Lighting.Ambient = Lighting.Ambient:Lerp(LOOK.left, dim)
+	Lighting.OutdoorAmbient = Lighting.OutdoorAmbient:Lerp(LOOK.left, dim)
+	Lighting.ColorShift_Top = Lighting.ColorShift_Top:Lerp(BLACK, dim)
+	Lighting.ExposureCompensation *= 1 - light
+	Lighting.EnvironmentDiffuseScale *= 1 - dim
+	Lighting.EnvironmentSpecularScale *= 1 - dim
 	local air = Lighting:FindFirstChildOfClass("Atmosphere")
 	if air then
 		air.Color = air.Color:Lerp(BLACK, sky)
@@ -269,17 +328,32 @@ local function step(dt: number)
 		local upper = not Sea.at or Sea.at(eye.Y) == Sea
 		local W = CFG.Wall
 		local away = math.sqrt((eye.X - S.x) ^ 2 + (eye.Z - S.z) ^ 2) - (S.outer - W.Inside)
-		setWallUp(upper and away < (if wallUp then W.See + 200 else W.See) and sky < 1 and forced ~= 0)
+		local see = if W.FromFar and Lighting:GetAttribute(CFG.BankSwitch) ~= false then W.See else W.Near
+		setWallUp(upper and away < (if wallUp then see + 200 else see) and sky < 1 and forced ~= 0)
 		if wallUp then
 			local far = math.clamp((away - W.Far[1]) / (W.Far[2] - W.Far[1]), 0, 1)
-			setWall((1 - sky) * (1 - (1 - W.Far[3]) * far * far * (3 - 2 * far)), if air then air.Color else BLACK, eye)
+			local low = math.clamp((away - W.Tall[1]) / (W.Tall[2] - W.Tall[1]), 0, 1)
+			setTall(1 - (1 - W.Tall[3]) * low)
+			-- it goes with the sky that closes before it, not with the dusk that comes earlier
+			local gone = math.clamp((sky - CFG.Gloom.Sky) / (W.Gone - CFG.Gloom.Sky), 0, 1)
+			-- with the switch off it comes out of the haze instead of standing there at once
+			local come = if see < W.See then math.clamp((see - away) / (W.Near - W.Tall[1]), 0, 1) else 1
+			setWall((1 - gone) * come * (1 - (1 - W.Far[3]) * far * far * (3 - 2 * far)), if air then air.Color else BLACK, eye)
 		end
 	end
 	if sky > 0 and wrote then
 		darken()
 	end
 	setDome(sky > 0)
+	if sky > 0 or near then
+		near = sky > 0 -- one step more after the way out, which ends it
+		Near.step(dt, eye, quality, eye.Y > Sea.level(eye.X, eye.Z, 0))
+	end
 	if not domeUp then return end
+	if shown < 0 or (tick and (AshRoof.light < 1 or closed < 1)) then
+		closed = AshRoof.light
+		setStrip(eye)
+	end
 	if (eye - domeAt).Magnitude > CFG.Dome.Step then
 		domeAt = eye
 		for i, at in stands do
@@ -288,15 +362,10 @@ local function step(dt: number)
 		workspace:BulkMoveTo(moving, places, Enum.BulkMoveMode.FireCFrameChanged)
 	end
 	if shown ~= sky then
-		if shown < 0 then setStrip(eye) end
 		shown = sky
 		for _, p in dome do
 			p.Transparency = 1 - sky
 		end
-	end
-	if tick and (AshRoof.light < 1 or closed < 1) then
-		closed = AshRoof.light
-		setStrip(eye)
 	end
 end
 
@@ -307,8 +376,9 @@ function View.start()
 	f.Name = "ClientAshRoof"
 	buildWall(f)
 	buildDome(f)
+	Near.start(f)
 	f.Parent = workspace
-	folder, domeUp, wallUp = f, true, true
+	folder, domeUp, wallUp, tall = f, true, true, -1
 	setDome(false)
 	setWallUp(false)
 	quality = QualityService.GetLevel()
@@ -326,18 +396,20 @@ end
 function View.stop()
 	if not folder then return end
 	RunService:UnbindFromRenderStep(BIND)
+	Near.stop()
+	near = false
 	if changed then changed:Disconnect() end
 	if SeaConfig.Dark and seaWas ~= nil then SeaConfig.Dark.On = seaWas end
 	for _, p in moving do p:Destroy() end
 	for _, w in wall do w.part:Destroy() end
 	for _, b in billows do b.part:Destroy() end
-	for _, list in { moving, wall, billows, dome, strip, stands, places } :: { { any } } do table.clear(list) end
+	for _, list in { moving, wall, billows, dome, strip, hang, stands, places } :: { { any } } do table.clear(list) end
 	folder:Destroy()
-	folder, AshRoof.wall, AshRoof.sky, AshRoof.light = nil, nil, 0, 0
+	folder, AshRoof.wall, AshRoof.gloom, AshRoof.sky, AshRoof.light = nil, nil, 0, 0, 0
 end
 
 function View.stats(): { [string]: any }
-	return { sky = AshRoof.sky, light = AshRoof.light, dome = domeUp, wall = wallUp, parts = #moving + #wall + #billows }
+	return { gloom = AshRoof.gloom, sky = AshRoof.sky, light = AshRoof.light, dome = domeUp, wall = wallUp, parts = #moving + #wall + #billows, near = Near.stats() }
 end
 
 return View

@@ -6,8 +6,9 @@ def read(*p):
 out = [read('..', '..', 'oilfire', 'test', 'stand_in.luau')]
 case = read('case.luau').split('local AshRoof, View = require')
 out.append(case[0])
-for name, where in (('AshRoof', 'shared'), ('AshRoofView', 'client')):
-    out.append(f'module(ReplicatedStorage, "{name}", function(script)\n{read("..", "src", where, name + ".lua").replace("--!strict", "")}\nend)')
+for name, where in (('AshRoof', 'shared'), ('AshNear', 'client'), ('AshRoofView', 'client')):
+    body = read("..", "src", where, name + ".lua").replace("--!strict", "")
+    out.append(f'module(ReplicatedStorage, "{name}", function()\nlocal script = {{ Parent = ReplicatedStorage }}\n{body}\nend)')
 out.append('local AshRoof, View = require' + case[1])
 with tempfile.NamedTemporaryFile('w', suffix='.luau', delete=False, encoding='utf-8') as f:
     f.write('\n'.join(out))

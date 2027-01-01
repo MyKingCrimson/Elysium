@@ -15,12 +15,14 @@ table.insert(NEW, { path = 'ReplicatedStorage.AshRoof', class = 'ModuleScript', 
 --!strict
 -- Purpose: how far under the roof of ash this screen is (0 open sky, 1 pitch black); the sky's own scripts read it, AshRoofView draws it.
 -- Dependencies: none (the sea's table and its config are handed in, so that it runs outside Studio too).
--- Public: Config; sky, light (0..1, the sky closes before the light goes); measure(Sea, SeaConfig, eye), closed(), dark(colour), left(), behindWall(origin, direction), rim(SeaConfig, x, z); written / take() (the sky wrote its light in this frame).
+-- Public: Config; gloom, sky, light (0..1: the day sinks before the edge, then the sky closes, then the light goes); dim() = share of daylight gone; measure(Sea, SeaConfig, eye), closed(), dark(colour), left(), behindWall(origin, direction), rim(SeaConfig, x, z); written / take() (the sky wrote its light in this frame).
 local AshRoof = {}
 
 local Config = {
 	Switch = "AshRoof", -- Lighting attribute for tests: unset = by place, a number 0..1 = that share everywhere, 0 = off
-	Sky = { From = 0.1, Full = 0.85 }, -- weight of the Sunless Sea at the eye between which the sky closes
+	BankSwitch = "AshBank", -- Lighting attribute for tests: false = the bank is not seen from far off, whatever Wall.FromFar says
+	Gloom = { From = 600, Full = -100, Light = 0.75, Sky = 0.3, Sea = 1 }, -- studs outside the edge where the day starts to sink, and where it has; shares of the light and the sky it takes, and how grey it makes the sea
+	Sky = { From = 0.1, Full = 0.6 }, -- weight of the Sunless Sea at the eye between which the sky closes
 	Light = { From = 0.45, Full = 0.9 }, -- and the light goes; SeaConfig.Dark wins, so that water and air turn together
 	Closed = 0.35, -- above this share suns, moon, stars, flares and lightning are gone
 	Air = { Density = 0.22, Haze = 0 }, -- the air under it: thin, so that a fire is seen from far away, and black
@@ -30,7 +32,11 @@ local Config = {
 		Haze = 0.05, -- how much of the air's colour lies over it
 		Edge = { 0.08, 0.45 }, -- a piece seen from its side goes out between these (sine of the angle it is seen under)
 		Far = { 900, 2600, 0.25 }, -- studs between which it sinks into the haze, and what is left of it
+		Gone = 0.7, -- how closed the sky is when nothing of it is left
 		See = 7000, -- and from where on it is not drawn
+		FromFar = true, -- false: it is only seen from Near studs on, so never from Siren's End
+		Near = 1300,
+		Tall = { 700, 1500, 0.3, 32 }, -- studs between which it sinks low on the horizon, what is left of its height, in how many steps
 	},
 	Billow = { -- clouds of ash along its top (pictures the game has): width, height of the middle, studs before the bank, share of the air's colour, opacity, from which quality
 		Aspect = 0.5,
@@ -38,16 +44,36 @@ local Config = {
 	},
 	Dome = { -- the closed sky, which goes with the eye
 		Reach = 4200, Sides = 24, Foot = -600,
-		Rim = 620, -- studs above the eye: under this line daylight can still come in from the open side
+		Rim = 520, -- studs above the eye: under this line daylight can still come in from the open side
 		Soft = 0.45, -- share of that row over which the sky's edge fades down into it
 		Ahead = 900, -- how far that way the edge is looked for
 		Step = 6, -- studs the eye moves before the dome follows
+	},
+	Hang = { -- ash that hangs over that daylight and tears its upper edge (the same pictures, upside down); where less light is left it hangs lower
+		Count = { 10, 14, 18, 18 }, -- by quality level
+		Reach = 3900, Wide = 2500, Aspect = 0.5, Low = 60, High = 500, Uneven = 110, Seen = 0.95, Turn = 180,
+		Lit = { 0.1, 0.32 }, -- how much of the open day lies on it: where no gap is left, and what a full gap adds
+		Sky = { 0.3, 0.75 }, -- how closed the sky is while it comes
+	},
+	Fall = { -- flakes of ash round the eye, seen where light falls on them
+		Rate = { 10, 22, 40, 60 }, -- a second, by quality level
+		Box = Vector3.new(70, 1, 70), Above = 20, Ahead = 14, Life = { 6, 9 }, Speed = { 2, 4 }, Size = { 0.1, 0.26 }, Wind = 0.12, Spin = 60, From = 0.25,
+		Picture = "rbxasset://textures/particles/smoke_main.dds",
+	},
+	Glint = { -- thin amber lights on the wave crests round a lantern
+		Count = { 10, 18, 30, 44 }, -- by quality level
+		Reach = 60, Every = 1, -- studs round a lantern; seconds between looks for lanterns
+		Life = { 0.45, 0.95 }, Tries = 4, Least = 0.05, -- spots looked at before one is taken, the least shine worth drawing
+		Long = { 1.6, 4.2 }, Thin = 0.14, Lift = 0.08, Slope = 1.5, Births = 2, -- studs over which the water's slope is taken; new ones a frame, each asks the sea a few times
+		Sharp = 14, Broad = 0.25, -- how narrow the path towards the eye is, what shines beside it
+		From = 0.35, -- share of the light gone from which they show
+		Ships = "ClientShips", Lantern = "Lantern", -- the ships' folder and the name of a lantern's attachment
 	},
 	Tones = 16, -- steps from day to black in the painted far land
 	Hz = 10, -- colours and the strip of daylight, times a second
 }
 AshRoof.Config = Config
-AshRoof.sky, AshRoof.light = 0, 0
+AshRoof.gloom, AshRoof.sky, AshRoof.light = 0, 0, 0
 AshRoof.written = false
 
 local BLACK = Color3.new(0, 0, 0)
@@ -66,17 +92,21 @@ end
 -- Both shares for the eye. `forced` = the test switch. Only the upper sea lies under this roof.
 function AshRoof.measure(Sea: any, seaConfig: any, eye: Vector3, forced: number?)
 	if forced then
-		AshRoof.sky, AshRoof.light = math.clamp(forced, 0, 1), math.clamp(forced, 0, 1)
+		local share = math.clamp(forced, 0, 1)
+		AshRoof.gloom, AshRoof.sky, AshRoof.light = share, share, share
 		return
 	end
-	AshRoof.sky, AshRoof.light = 0, 0
+	AshRoof.gloom, AshRoof.sky, AshRoof.light = 0, 0, 0
 	local s = seaConfig.Sunless
-	if (eye.X - s.x) ^ 2 + (eye.Z - s.z) ^ 2 > s.rim ^ 2 or (Sea.at and Sea.at(eye.Y) ~= Sea) then
+	local flat = (eye.X - s.x) ^ 2 + (eye.Z - s.z) ^ 2
+	if flat > s.rim ^ 2 or (Sea.at and Sea.at(eye.Y) ~= Sea) then
 		return
 	end
 	local weight = Sea.place(eye.X, eye.Z).weights[AshRoof.index]
 	local dark = seaConfig.Dark or Config.Light
-	AshRoof.sky = smooth(Config.Sky.From, Config.Sky.Full, weight)
+	local G = Config.Gloom
+	AshRoof.gloom = 1 - smooth(s.outer + G.Full, s.outer + G.From, math.sqrt(flat))
+	AshRoof.sky = math.max(smooth(Config.Sky.From, Config.Sky.Full, weight), AshRoof.gloom * G.Sky)
 	AshRoof.light = smooth(dark.From, dark.Full, weight)
 end
 AshRoof.index = 0 -- of the Sunless Sea among the sea's regions, set by AshRoofView
@@ -84,6 +114,16 @@ AshRoof.index = 0 -- of the Sunless Sea among the sea's regions, set by AshRoofV
 -- How far the sky has closed at a spot near the eye.
 function AshRoof.rim(seaConfig: any, x: number, z: number): number
 	return smooth(Config.Sky.From, Config.Sky.Full, circle(seaConfig, x, z))
+end
+
+-- How much of the daylight is gone: the long dusk before the edge, then the dark.
+function AshRoof.dim(): number
+	return 1 - (1 - AshRoof.light) * (1 - AshRoof.gloom * Config.Gloom.Light)
+end
+
+-- How grey the sea is under the coming ash, 0..1 (for SeaRender).
+function AshRoof.grey(): number
+	return AshRoof.gloom * Config.Gloom.Sea
 end
 
 function AshRoof.closed(): boolean
@@ -100,6 +140,19 @@ end
 -- What is left of something seen against the sky (clouds, mist), 0..1.
 function AshRoof.left(): number
 	return 1 - AshRoof.sky
+end
+
+-- What a lantern at l gives back to an eye at e from water at p with the normal n: a thin path towards the eye, and a little everywhere.
+function AshRoof.glint(p: Vector3, n: Vector3, l: Vector3, e: Vector3): number
+	local G = Config.Glint
+	local toLamp, toEye = l - p, e - p
+	local far = toLamp.Magnitude
+	if far >= G.Reach or far < 0.01 then return 0 end
+	local a = toLamp / far
+	local face = n:Dot(a)
+	if face <= 0 then return 0 end
+	local half = (a + toEye.Unit).Unit
+	return (math.max(n:Dot(half), 0) ^ G.Sharp + G.Broad * face) * (1 - (far / G.Reach) ^ 2) ^ 2
 end
 
 -- True once for every frame in which the sky wrote its light; only then may it be darkened, or it would sink frame by frame.
@@ -124,10 +177,203 @@ end
 
 return AshRoof
 ]=] })
+table.insert(NEW, { path = 'StarterPlayer.StarterPlayerScripts.AshNear', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: what the eye sees close by under the roof of ash: flakes falling on the deck, and thin amber lights on the wave crests round the ships' lanterns.
+-- Dependencies: AshRoof (Config.Fall, .Glint), Sea, SeaClock, WindField, ElysiumTheme.AshRoof, ShipClient.Wakes (to keep off the hulls; may be missing). Client only.
+-- Public: start(parent), step(dt, eye, quality, over), stop(), lanterns() -> attachments, stats().
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local AshRoof = require(ReplicatedStorage:WaitForChild("AshRoof")) :: any
+local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
+local SeaClock = require(ReplicatedStorage:WaitForChild("SeaClock")) :: any
+local WindField = require(ReplicatedStorage:WaitForChild("WindField")) :: any
+local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
+local FALL, GLINT = AshRoof.Config.Fall, AshRoof.Config.Glint
+local LOOK = Theme.AshRoof
+local BLACK = Color3.new(0, 0, 0)
+local SLOPE = GLINT.Slope
+
+type Glint = { part: BasePart, born: number, life: number, at: Vector3, rise: number, turn: CFrame, shine: number }
+
+local Near = {}
+local holder: Folder? = nil
+local cloud: BasePart? = nil
+local flakes: ParticleEmitter? = nil
+local slots: { Glint } = {}
+local lamps: { Attachment } = {}
+local shipsAt: Instance? = nil
+local wakes: { any } = {}
+local looked, lit, rate = 0, 0, -1
+local random = Random.new()
+
+local function buildFlakes(into: Instance): ParticleEmitter
+	local box = Instance.new("Part")
+	box.Name = "AshFall"
+	box.Anchored, box.CanCollide, box.CanTouch, box.CanQuery, box.CastShadow = true, false, false, false, false
+	box.Size, box.Transparency = FALL.Box, 1
+	local e = Instance.new("ParticleEmitter")
+	e.Texture, e.Color = FALL.Picture, ColorSequence.new(LOOK.flake)
+	e.LightInfluence, e.LightEmission = 1, 0 -- ash does not shine: it is seen where a lantern or a fire reaches it
+	e.Lifetime, e.Speed = NumberRange.new(FALL.Life[1], FALL.Life[2]), NumberRange.new(FALL.Speed[1], FALL.Speed[2])
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, FALL.Size[1], 0), NumberSequenceKeypoint.new(1, FALL.Size[2], FALL.Size[2] / 2) })
+	e.Rotation, e.RotSpeed = NumberRange.new(0, 360), NumberRange.new(-FALL.Spin, FALL.Spin)
+	e.EmissionDirection = Enum.NormalId.Bottom
+	e.Rate, e.Enabled = 0, false
+	e.Parent = box
+	box.Parent = into
+	cloud = box
+	return e
+end
+
+-- Which lanterns burn near the eye. The folder holds one model a ship.
+local function look(eye: Vector3)
+	table.clear(lamps)
+	shipsAt = shipsAt or workspace:FindFirstChild(GLINT.Ships)
+	if not shipsAt then return end
+	for _, ship in shipsAt:GetChildren() do
+		local lantern = ship:FindFirstChild(GLINT.Lantern, true)
+		local light = lantern and lantern:FindFirstChildOfClass("PointLight")
+		if lantern and light and light.Enabled and (lantern.WorldPosition - eye).Magnitude < GLINT.Reach * 3 then
+			table.insert(lamps, lantern)
+		end
+	end
+end
+
+local function onHull(x: number, z: number): boolean
+	for _, w in wakes do
+		local dx, dz, s, c = x - w.x, z - w.z, math.sin(w.yaw), math.cos(w.yaw)
+		if math.abs(dx * s + dz * c) < w.length / 2 and math.abs(dx * c - dz * s) < w.beam / 2 then return true end
+	end
+	return false
+end
+
+-- A new place for a glint: the one that shines most out of a few on the water round a lantern.
+local function bear(g: Glint, now: number, eye: Vector3)
+	local lamp = lamps[random:NextInteger(1, #lamps)].WorldPosition
+	local best, at, normal = GLINT.Least, nil :: Vector3?, Vector3.yAxis
+	for _ = 1, GLINT.Tries do
+		local a, r = random:NextNumber(0, 2 * math.pi), GLINT.Reach * random:NextNumber()
+		local x, z = lamp.X + math.cos(a) * r, lamp.Z + math.sin(a) * r
+		if not onHull(x, z) then
+			local y = Sea.height(x, z, now)
+			local n = Vector3.new(y - Sea.height(x + SLOPE, z, now), SLOPE, y - Sea.height(x, z + SLOPE, now)).Unit
+			local p = Vector3.new(x, y, z)
+			local shine = AshRoof.glint(p, n, lamp, eye)
+			if shine > best then
+				best, at, normal = shine, p, n
+			end
+		end
+	end
+	g.born, g.life = now, random:NextNumber(GLINT.Life[1], GLINT.Life[2])
+	g.shine = if at then math.min(best, 1) else 0
+	if at then
+		g.at, g.rise = at + normal * GLINT.Lift, (Sea.height(at.X, at.Z, now + g.life) - at.Y) / g.life
+		-- it lies along the crest: level, across the slope; on flat water across the view
+		local away = at - eye
+		local along = if normal.Y < 0.999 then normal:Cross(Vector3.yAxis) else Vector3.new(-away.Z, 0, away.X)
+		g.turn = CFrame.lookAlong(Vector3.zero, along.Unit, normal)
+		g.part.Size = Vector3.new(GLINT.Thin, GLINT.Thin / 3, GLINT.Long[1] + (GLINT.Long[2] - GLINT.Long[1]) * random:NextNumber())
+	end
+end
+
+local function glints(eye: Vector3, count: number)
+	local now = SeaClock.now()
+	local born = 0
+	for i, g in slots do
+		local k = (now - g.born) / g.life
+		if (k >= 1 or k < 0) and i <= count and born < GLINT.Births and #lamps > 0 then
+			born += 1
+			bear(g, now, eye)
+			k = 0
+		end
+		local shine = if k < 1 and k >= 0 then g.shine * 4 * k * (1 - k) * lit else 0
+		if shine > 0.01 then
+			g.part.Color = BLACK:Lerp(LOOK.glint, shine)
+			g.part.Transparency = 1 - math.min(shine * 1.5, 1)
+			g.part.CFrame = g.turn + (g.at + Vector3.yAxis * g.rise * (now - g.born))
+		elseif g.part.Transparency < 1 then
+			g.part.Transparency = 1
+		end
+	end
+end
+
+function Near.start(parent: Instance)
+	if holder then return end
+	local f = Instance.new("Folder")
+	f.Name = "Near"
+	flakes = buildFlakes(f)
+	for i = 1, GLINT.Count[#GLINT.Count] do
+		local p = Instance.new("Part")
+		p.Name = "LanternGlint"
+		p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, false, false, false, false
+		p.Material, p.Transparency = Enum.Material.Neon, 1
+		p.Parent = f
+		slots[i] = { part = p, born = 0, life = 1, at = Vector3.zero, rise = 0, turn = CFrame.identity, shine = 0 }
+	end
+	holder, looked, rate = f, 0, -1
+	f.Parent = parent
+	task.spawn(function()
+		local ships = ReplicatedStorage:FindFirstChild("Ships")
+		local client = ships and ships:FindFirstChild("ShipClient")
+		if client then
+			wakes = (require(client) :: any).Wakes or wakes
+		end
+	end)
+end
+
+-- Once a frame while ash hangs over the eye; `over` = the eye is above the water.
+function Near.step(dt: number, eye: Vector3, quality: number, over: boolean)
+	local e, box = flakes, cloud
+	if not e or not box then return end
+	local G = AshRoof.gloom
+	local thick = if over then math.clamp((G - FALL.From) / (1 - FALL.From), 0, 1) else 0
+	local want = math.floor(FALL.Rate[quality + 1] * thick + 0.5)
+	if want ~= rate then
+		rate = want
+		e.Rate, e.Enabled = want, want > 0
+	end
+	if want > 0 then
+		local facing = workspace.CurrentCamera.CFrame.LookVector
+		local wind = WindField.vector(eye.X, eye.Z) * FALL.Wind
+		box.CFrame = CFrame.new(eye + Vector3.new(facing.X * FALL.Ahead, FALL.Above, facing.Z * FALL.Ahead) - wind * FALL.Life[1] / 2)
+		e.Acceleration = wind
+	end
+	lit = math.clamp((AshRoof.light - GLINT.From) / (1 - GLINT.From), 0, 1)
+	looked -= dt
+	if lit > 0 and looked <= 0 then
+		looked = GLINT.Every
+		look(eye)
+	end
+	glints(eye, if lit > 0 then GLINT.Count[quality + 1] else 0)
+end
+
+-- Where lanterns burn near the eye: for whoever lights the water (SeaRender).
+function Near.lanterns(): { Attachment }
+	return lamps
+end
+
+function Near.stop()
+	if not holder then return end
+	holder:Destroy()
+	table.clear(slots)
+	table.clear(lamps)
+	holder, cloud, flakes, shipsAt, lit, rate = nil, nil, nil, nil, 0, -1
+end
+
+function Near.stats(): { [string]: any }
+	local on = 0
+	for _, g in slots do
+		if g.part.Transparency < 1 then on += 1 end
+	end
+	return { flakes = rate, glints = on, lanterns = #lamps }
+end
+
+return Near
+]=] })
 table.insert(NEW, { path = 'StarterPlayer.StarterPlayerScripts.AshRoofView', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: the roof of ash over the Sunless Sea on this screen: its wall from outside, the closed sky within, and the light taken away. Turns the sea's black water on with it.
--- Dependencies: AshRoof, Sea, SeaField, SeaConfig, QualityService, ElysiumTheme (AshRoof, Sky.CloudCards). Client only; runs after every script that writes the sky's light.
+-- Dependencies: AshRoof, Sea, SeaField, SeaConfig, QualityService, AshNear, ElysiumTheme (AshRoof, Sky.CloudCards). Client only; runs after every script that writes the sky's light.
 -- Public: start(), stop(), stats().
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -138,6 +384,7 @@ local SeaField = require(ReplicatedStorage:WaitForChild("SeaField")) :: any
 local SeaConfig = require(ReplicatedStorage:WaitForChild("SeaConfig")) :: any
 local QualityService = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
 local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
+local Near = require(script.Parent:WaitForChild("AshNear")) :: any
 local CFG = AshRoof.Config
 local LOOK = Theme.AshRoof
 local BLACK = Color3.new(0, 0, 0)
@@ -146,16 +393,18 @@ local ORDER = Enum.RenderPriority.Camera.Value + 9 -- sky +2, clouds +3, mist +4
 local DAY, DARKEST = 1.6, 0.08 -- the day's light on the bank from the open sky's, and what a night leaves
 local LARGEST = 2048 -- studs, the engine's largest part
 
-type Billow = { part: BasePart, at: Vector3, out: Vector3, gui: SurfaceGui, label: ImageLabel, line: any, tone: Color3 }
+type Billow = { part: BasePart, wide: number, at: Vector3, out: Vector3, gui: SurfaceGui, label: ImageLabel, line: any, tone: Color3 }
 
 local View = {}
 local folder: Folder? = nil
-local wall: { { part: BasePart, plain: Frame, sides: UIGradient, ends: { Vector3 }, outs: { Vector3 } } } = {}
+local wall: { { part: BasePart, up: UIGradient, plain: Frame, sides: UIGradient, ends: { Vector3 }, outs: { Vector3 } } } = {}
 local billows: { Billow } = {}
+local tall = -1 -- share of the bank's height that shows
+local hang: { { way: Vector3, slot: number, lift: number, gui: SurfaceGui, label: ImageLabel } } = {}
 local dome: { BasePart } = {} -- plain black pieces
 local strip: { { across: UIGradient, up: UIGradient, from: Vector3, to: Vector3 } } = {} -- the lowest row, which lets daylight in
 local moving, stands, places = {} :: { BasePart }, {} :: { CFrame }, {} :: { CFrame }
-local domeUp, wallUp = false, false
+local domeUp, wallUp, near = false, false, false
 local domeAt = Vector3.new(math.huge, 0, 0)
 local shown, clock, closed = -1, 0, 0
 local quality = 3
@@ -209,15 +458,11 @@ local function buildWall(into: Instance)
 	local S, W, B = SeaConfig.Sunless, CFG.Wall, CFG.Billow
 	local r = S.outer - W.Inside
 	local images = Theme.Sky.CloudCards and Theme.Sky.CloudCards.Images or {}
-	local middle = Vector3.new(S.x, Sea.height or 0, S.z)
+	local middle = Vector3.new(S.x, 0, S.z) -- the open sea's level
 	disc = { x = S.x, z = S.z, r = r, top = middle.Y + W.Height * 0.5 }
 	local turn = 2 * math.pi / W.Panels
 	local wide = 2 * r * math.tan(turn / 2)
 	local random = Random.new(W.Panels)
-	local keys = {}
-	for i, k in W.Fade do
-		keys[#W.Fade + 1 - i] = NumberSequenceKeypoint.new(1 - k[1], k[2]) -- a sheet's first end is its top
-	end
 	for i = 1, W.Panels do
 		local a = i * turn
 		local p = piece("AshWall", Vector3.new(wide, W.Height - W.Foot, 1), BLACK)
@@ -232,9 +477,8 @@ local function buildWall(into: Instance)
 		-- from outside the sheet's left end is the one further round; neighbours share their ends, so no seam shows
 		local outs = { way(a + turn / 2), way(a - turn / 2) }
 		local long = r / math.cos(turn / 2)
-		gradient.Transparency = NumberSequence.new(keys)
 		p.Parent = into
-		table.insert(wall, { part = p, plain = plain, sides = sides, ends = { middle + outs[1] * long, middle + outs[2] * long }, outs = outs })
+		table.insert(wall, { part = p, up = gradient, plain = plain, sides = sides, ends = { middle + outs[1] * long, middle + outs[2] * long }, outs = outs })
 		for row, line in B.Rows do
 			if #images == 0 then break end
 			local b = a + (row % 2) * turn / 2
@@ -249,8 +493,34 @@ local function buildWall(into: Instance)
 			label.Image = images[(i * 5 + row * 2 + (i * i) % 3) % #images + 1]
 			label.Parent = gui
 			card.Parent = into
-			table.insert(billows, { part = card, at = at, out = way(b), gui = gui, label = label, line = line, tone = LOOK.billow[row] })
+			table.insert(billows, { part = card, wide = width, at = at, out = way(b), gui = gui, label = label, line = line, tone = LOOK.billow[row] })
 		end
+	end
+end
+
+-- From far off the bank lies low on the horizon and rises as one comes nearer. In steps, so that it is worked out seldom.
+local function setTall(share: number)
+	local W = CFG.Wall
+	share = math.floor(share * W.Tall[4] + 0.5) / W.Tall[4]
+	if share == tall then return end
+	tall = share
+	local foot, keys = -W.Foot / (W.Height - W.Foot), {}
+	local function up(k: number): number -- the sheet's own foot lies under water and stays there
+		return foot + (1 - foot) * k * share
+	end
+	if share < 1 then
+		table.insert(keys, NumberSequenceKeypoint.new(0, 1))
+	end
+	for i = #W.Fade, 1, -1 do
+		local k = W.Fade[i]
+		table.insert(keys, NumberSequenceKeypoint.new(if k[1] == 0 then 1 else 1 - up(k[1]), k[2])) -- a sheet's first end is its top
+	end
+	for _, w in wall do
+		w.up.Transparency = NumberSequence.new(keys)
+	end
+	for _, b in billows do
+		b.part.Size = Vector3.new(b.wide, b.wide * CFG.Billow.Aspect * share, 1)
+		b.part.CFrame = CFrame.lookAlong(Vector3.new(b.at.X, b.at.Y * share, b.at.Z), b.out)
 	end
 end
 
@@ -281,6 +551,21 @@ local function buildDome(into: Instance)
 		rides(high, CFrame.lookAlong(out * D.Reach + Vector3.yAxis * (D.Rim + LARGEST / 2), -out), into)
 		table.insert(dome, high)
 	end
+	local H, images = CFG.Hang, Theme.Sky.CloudCards and Theme.Sky.CloudCards.Images or {}
+	local most = if #images > 0 then H.Count[#H.Count] else 0
+	for i = 1, most do
+		local out = way(i * 2 * math.pi / most)
+		local card = piece("AshHang", Vector3.new(H.Wide, H.Wide * H.Aspect, 1), BLACK)
+		-- every second one a step nearer, so that neighbours never lie in one plane
+		rides(card, CFrame.lookAlong(out * (H.Reach - (i % 2) * 24), -out), into)
+		local gui = screenOn(card, Vector2.new(512, 256))
+		gui.MaxDistance, gui.ZOffset, gui.Enabled = 2 * H.Reach, 1 + i % 2, false
+		local label = Instance.new("ImageLabel")
+		label.BackgroundTransparency, label.Size, label.Rotation = 1, UDim2.fromScale(1, 1), H.Turn
+		label.Image = images[(i * 5 + (i * i) % 3) % #images + 1]
+		label.Parent = gui
+		table.insert(hang, { way = out, slot = #stands, lift = ((i * 7) % 5 / 2 - 1) * H.Uneven, gui = gui, label = label })
+	end
 	local cells = math.ceil(2 * D.Reach / LARGEST)
 	for ix = 1, cells do
 		for iz = 1, cells do
@@ -300,10 +585,14 @@ local function facing(at: Vector3, out: Vector3, eye: Vector3): number
 	return t * t * (3 - 2 * t)
 end
 
-local function setWall(seen: number, air: Color3, eye: Vector3)
-	-- sheets and pictures take no light of the world: give them the day's
+-- How bright the day is on ash, which takes no light of the world by itself.
+local function daylight(): number
 	local o = Lighting.OutdoorAmbient
-	local day = math.clamp(math.max(o.R, o.G, o.B) * DAY, DARKEST, 1)
+	return math.clamp(math.max(o.R, o.G, o.B) * DAY, DARKEST, 1)
+end
+
+local function setWall(seen: number, air: Color3, eye: Vector3)
+	local day = daylight()
 	local colour = BLACK:Lerp(LOOK.wall, day):Lerp(air, CFG.Wall.Haze)
 	for _, w in wall do
 		w.sides.Transparency = NumberSequence.new(1 - seen * facing(w.ends[1], w.outs[1], eye), 1 - seen * facing(w.ends[2], w.outs[2], eye))
@@ -335,6 +624,24 @@ local function setStrip(eye: Vector3)
 		local rest = if open > 0.001 then math.min(1, (1 - sky) / open) else 1
 		s.up.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, rest), NumberSequenceKeypoint.new(CFG.Dome.Soft, 1), NumberSequenceKeypoint.new(1, 1) })
 	end
+	-- the hanging ash sinks where little daylight is left, so that the gap narrows to a tear and never ends in an upright line
+	local H = CFG.Hang
+	local come = math.clamp((sky - H.Sky[1]) / (H.Sky[2] - H.Sky[1]), 0, 1) * (1 - light) * H.Seen
+	local every = #hang / H.Count[quality + 1]
+	local day = daylight() / math.max(1 - AshRoof.dim(), DARKEST) -- it hangs before the open sky, which the dusk does not reach
+	for i, h in hang do
+		local open = 1 - cover(h.way)
+		local on = come > 0.01 and math.floor(i / every) ~= math.floor((i - 1) / every)
+		if h.gui.Enabled ~= on then
+			h.gui.Enabled = on
+		end
+		if on then
+			local at = stands[h.slot].Position
+			stands[h.slot] = CFrame.lookAlong(Vector3.new(at.X, H.Low + (H.High - H.Low) * open + h.lift, at.Z), -h.way)
+			h.label.ImageTransparency, h.label.ImageColor3 = 1 - come, BLACK:Lerp(LOOK.hang, math.min(day, 1) * (H.Lit[1] + H.Lit[2] * open))
+			domeAt = Vector3.new(math.huge, 0, 0)
+		end
+	end
 end
 
 local function setDome(on: boolean)
@@ -359,16 +666,14 @@ local function setWallUp(on: boolean)
 end
 
 local function darken()
-	local light, sky = AshRoof.light, AshRoof.sky
-	if light > 0 then
-		Lighting.Brightness *= 1 - light
-		Lighting.Ambient = Lighting.Ambient:Lerp(LOOK.left, light)
-		Lighting.OutdoorAmbient = Lighting.OutdoorAmbient:Lerp(LOOK.left, light)
-		Lighting.ColorShift_Top = Lighting.ColorShift_Top:Lerp(BLACK, light)
-		Lighting.ExposureCompensation *= 1 - light
-		Lighting.EnvironmentDiffuseScale *= 1 - light
-		Lighting.EnvironmentSpecularScale *= 1 - light
-	end
+	local light, sky, dim = AshRoof.light, AshRoof.sky, AshRoof.dim()
+	Lighting.Brightness *= 1 - dim
+	Lighting.Ambient = Lighting.Ambient:Lerp(LOOK.left, dim)
+	Lighting.OutdoorAmbient = Lighting.OutdoorAmbient:Lerp(LOOK.left, dim)
+	Lighting.ColorShift_Top = Lighting.ColorShift_Top:Lerp(BLACK, dim)
+	Lighting.ExposureCompensation *= 1 - light
+	Lighting.EnvironmentDiffuseScale *= 1 - dim
+	Lighting.EnvironmentSpecularScale *= 1 - dim
 	local air = Lighting:FindFirstChildOfClass("Atmosphere")
 	if air then
 		air.Color = air.Color:Lerp(BLACK, sky)
@@ -396,17 +701,32 @@ local function step(dt: number)
 		local upper = not Sea.at or Sea.at(eye.Y) == Sea
 		local W = CFG.Wall
 		local away = math.sqrt((eye.X - S.x) ^ 2 + (eye.Z - S.z) ^ 2) - (S.outer - W.Inside)
-		setWallUp(upper and away < (if wallUp then W.See + 200 else W.See) and sky < 1 and forced ~= 0)
+		local see = if W.FromFar and Lighting:GetAttribute(CFG.BankSwitch) ~= false then W.See else W.Near
+		setWallUp(upper and away < (if wallUp then see + 200 else see) and sky < 1 and forced ~= 0)
 		if wallUp then
 			local far = math.clamp((away - W.Far[1]) / (W.Far[2] - W.Far[1]), 0, 1)
-			setWall((1 - sky) * (1 - (1 - W.Far[3]) * far * far * (3 - 2 * far)), if air then air.Color else BLACK, eye)
+			local low = math.clamp((away - W.Tall[1]) / (W.Tall[2] - W.Tall[1]), 0, 1)
+			setTall(1 - (1 - W.Tall[3]) * low)
+			-- it goes with the sky that closes before it, not with the dusk that comes earlier
+			local gone = math.clamp((sky - CFG.Gloom.Sky) / (W.Gone - CFG.Gloom.Sky), 0, 1)
+			-- with the switch off it comes out of the haze instead of standing there at once
+			local come = if see < W.See then math.clamp((see - away) / (W.Near - W.Tall[1]), 0, 1) else 1
+			setWall((1 - gone) * come * (1 - (1 - W.Far[3]) * far * far * (3 - 2 * far)), if air then air.Color else BLACK, eye)
 		end
 	end
 	if sky > 0 and wrote then
 		darken()
 	end
 	setDome(sky > 0)
+	if sky > 0 or near then
+		near = sky > 0 -- one step more after the way out, which ends it
+		Near.step(dt, eye, quality, eye.Y > Sea.level(eye.X, eye.Z, 0))
+	end
 	if not domeUp then return end
+	if shown < 0 or (tick and (AshRoof.light < 1 or closed < 1)) then
+		closed = AshRoof.light
+		setStrip(eye)
+	end
 	if (eye - domeAt).Magnitude > CFG.Dome.Step then
 		domeAt = eye
 		for i, at in stands do
@@ -415,15 +735,10 @@ local function step(dt: number)
 		workspace:BulkMoveTo(moving, places, Enum.BulkMoveMode.FireCFrameChanged)
 	end
 	if shown ~= sky then
-		if shown < 0 then setStrip(eye) end
 		shown = sky
 		for _, p in dome do
 			p.Transparency = 1 - sky
 		end
-	end
-	if tick and (AshRoof.light < 1 or closed < 1) then
-		closed = AshRoof.light
-		setStrip(eye)
 	end
 end
 
@@ -434,8 +749,9 @@ function View.start()
 	f.Name = "ClientAshRoof"
 	buildWall(f)
 	buildDome(f)
+	Near.start(f)
 	f.Parent = workspace
-	folder, domeUp, wallUp = f, true, true
+	folder, domeUp, wallUp, tall = f, true, true, -1
 	setDome(false)
 	setWallUp(false)
 	quality = QualityService.GetLevel()
@@ -453,18 +769,20 @@ end
 function View.stop()
 	if not folder then return end
 	RunService:UnbindFromRenderStep(BIND)
+	Near.stop()
+	near = false
 	if changed then changed:Disconnect() end
 	if SeaConfig.Dark and seaWas ~= nil then SeaConfig.Dark.On = seaWas end
 	for _, p in moving do p:Destroy() end
 	for _, w in wall do w.part:Destroy() end
 	for _, b in billows do b.part:Destroy() end
-	for _, list in { moving, wall, billows, dome, strip, stands, places } :: { { any } } do table.clear(list) end
+	for _, list in { moving, wall, billows, dome, strip, hang, stands, places } :: { { any } } do table.clear(list) end
 	folder:Destroy()
-	folder, AshRoof.wall, AshRoof.sky, AshRoof.light = nil, nil, 0, 0
+	folder, AshRoof.wall, AshRoof.gloom, AshRoof.sky, AshRoof.light = nil, nil, 0, 0, 0
 end
 
 function View.stats(): { [string]: any }
-	return { sky = AshRoof.sky, light = AshRoof.light, dome = domeUp, wall = wallUp, parts = #moving + #wall + #billows }
+	return { gloom = AshRoof.gloom, sky = AshRoof.sky, light = AshRoof.light, dome = domeUp, wall = wallUp, parts = #moving + #wall + #billows, near = Near.stats() }
 end
 
 return View
@@ -477,8 +795,8 @@ require(script.Parent:WaitForChild("AshRoofView") :: any).start()
 table.insert(PATCHES, { path = 'ReplicatedStorage.ElysiumTheme', hunks = { { [=[
 -- Text drawn straight on the world with no plate (a nameplate, a sign, a
 ]=], [=[
--- [ElysiumAshRoof] the roof of ash over the Sunless Sea: the bank and its two rows of billows by day, and the little that is left to see by under it
-UI.AshRoof = { wall = hex("#090808"), billow = { hex("#161313"), hex("#3B3532") }, left = Color3.new(0.03, 0.04, 0.055) }
+-- [ElysiumAshRoof] the roof of ash over the Sunless Sea: the bank and its two rows of billows by day, the little that is left to see by under it, its falling flakes, and a lantern's light on the crests (ShipConfig.LampCast)
+UI.AshRoof = { wall = hex("#090808"), billow = { hex("#161313"), hex("#3B3532") }, left = Color3.new(0.03, 0.04, 0.055), hang = hex("#4A4548"), flake = hex("#8A817B"), glint = hex("#FF8F45") }
 
 -- Text drawn straight on the world with no plate (a nameplate, a sign, a
 ]=] } } })

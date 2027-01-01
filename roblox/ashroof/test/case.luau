@@ -4,14 +4,28 @@ local function ok(v, what) checks += 1 assert(v, what) end
 local function near(a, b, what) ok(math.abs(a - b) < 1e-6, `{what}: {a} is not {b}`) end
 vec.__unm = function(a) return V(-a.X, -a.Y, -a.Z) end
 vec.__div = function(a, b) return V(a.X / b, a.Y / b, a.Z / b) end
+local born = {}
+local make = Instance.new
+Instance.new = function(kind, parent) local o = make(kind, parent) table.insert(born, o) return o end
+function class:GetChildren() local out = {} for _, o in born do if o.__props.Parent == self then table.insert(out, o) end end return out end
+function class:FindFirstChild(n, deep) for _, o in self:GetChildren() do if o.__props.Name == n then return o end end
+	if deep then for _, o in self:GetChildren() do local f = o:FindFirstChild(n, true) if f then return f end end end return self.__children[n] end
+vec.Dot = function(a, b) return a.X * b.X + a.Y * b.Y + a.Z * b.Z end
+vec.Cross = function(a, b) return V(a.Y * b.Z - a.Z * b.Y, a.Z * b.X - a.X * b.Z, a.X * b.Y - a.Y * b.X) end
+local plainIndex = vec.__index
+vec.__index = function(v, k) return if k == "Dot" or k == "Cross" then vec[k] else plainIndex(v, k) end
+Vector3.zero = V()
+ColorSequence = { new = function(c) return c end }
 local colour = {}
 colour.__index = colour
 function colour.Lerp(a, b, k) return setmetatable({ R = a.R + (b.R - a.R) * k, G = a.G + (b.G - a.G) * k, B = a.B + (b.B - a.B) * k }, colour) end
 Color3 = { new = function(r, g, b) return setmetatable({ R = r or 0, G = g or 0, B = b or 0 }, colour) end }
 frame.__add = function(a, v) return CFrame.new(a.Position + v) end
+frame.__index = function(f, k) return if k == "LookVector" then V(0, 0, -1) else nil end
 CFrame.lookAlong = function(at, look) local f = CFrame.new(at) f.look = look return f end
 Enum = setmetatable({ RenderPriority = { Camera = { Value = 200 } } }, { __index = function(_, k) return any[k] end })
-Random = { new = function() return { NextNumber = function(_, a, b) return (a + b) / 2 end } end }
+local fixed = true
+Random = { new = function() local roll = 0 return { NextNumber = function(_, a, b) if fixed then return (a + b) / 2 end roll = (roll * 16807 + 11) % 2147483647 local u = roll / 2147483647 return if a then a + (b - a) * u else u end, NextInteger = function(_, a) return a end } end }
 NumberSequenceKeypoint = { new = function(t, v) return { Time = t, Value = v } end }
 local Lighting = named("Lighting", "Light")
 services.Lighting = Lighting
@@ -25,7 +39,9 @@ workspace.CurrentCamera = camera
 local function smoothstep(t) t = math.clamp(t, 0, 1) return t * t * (3 - 2 * t) end
 local S = { x = 9560, z = 960, inner = 4700, outer = 5500, rim = 6900 }
 local SeaConfig = { Sunless = S, Dark = { On = false, From = 0.45, Full = 0.9 } }
-local Sea = { height = 0 }
+local Sea = {}
+function Sea.height(x, z, t) return 2 * math.sin(z / 9 + t) end
+function Sea.level() return 0 end
 local Under = {}
 function Sea.at(y) return if y > -1500 then Sea else Under end
 function Sea.place(x, z) return { weights = { 0, 1 - smoothstep((math.sqrt((x - S.x) ^ 2 + (z - S.z) ^ 2) - S.inner) / (S.outer - S.inner)) } } end
@@ -34,7 +50,9 @@ module(ReplicatedStorage, "SeaConfig", function() return SeaConfig end)
 module(ReplicatedStorage, "SeaField", function() return { Index = { sunless = 2 } } end)
 local level = 3
 module(ReplicatedStorage, "QualityService", function() return { GetLevel = function() return level end, OnChanged = function() return { Disconnect = function() end } end } end)
-module(ReplicatedStorage, "ElysiumTheme", function() return { AshRoof = { wall = Color3.new(), billow = { Color3.new(0.1, 0.1, 0.1), Color3.new(0.2, 0.2, 0.2) }, left = Color3.new(0.03, 0.04, 0.055) }, Sky = { CloudCards = { Images = { "a", "b" } } } } end)
+module(ReplicatedStorage, "ElysiumTheme", function() return { AshRoof = { wall = Color3.new(), billow = { Color3.new(0.1, 0.1, 0.1), Color3.new(0.2, 0.2, 0.2) }, left = Color3.new(0.03, 0.04, 0.055), hang = Color3.new(0.3, 0.3, 0.3), flake = Color3.new(0.5, 0.5, 0.5), glint = Color3.new(1, 0.5, 0.2) }, Sky = { CloudCards = { Images = { "a", "b" } } } } end)
+module(ReplicatedStorage, "SeaClock", function() return { now = function() return NOW end } end)
+module(ReplicatedStorage, "WindField", function() return { vector = function() return V(3, 0, 0) end } end)
 local AshRoof, View = require(ReplicatedStorage.AshRoof), require(ReplicatedStorage.AshRoofView)
 local air = named("Atmosphere", "Air", Lighting)
 
@@ -53,17 +71,26 @@ end
 
 View.start()
 ok(SeaConfig.Dark.On, "black water comes with the black sky")
-at(5600)
+at(6200)
 near(AshRoof.sky, 0, "open sky outside") near(Lighting.Brightness, 3, "daylight outside")
 ok(View.stats().wall and not View.stats().dome, "outside: the wall, no dome")
 ok(AshRoof.behindWall(camera.CFrame.Position, V(-1, 0.02, 0)), "a low sun stands behind the wall")
+at(5800)
+local dusk = Lighting.Brightness
+ok(dusk < 3 and dusk > 1 and not AshRoof.closed(), "the day sinks before the edge, the sun still shows")
+at(5060)
+ok(Lighting.Brightness < dusk / 2, "the crossing is darker than the way there")
+ok(AshRoof.grey() > 0.95 and AshRoof.light < 0.5, "the sea is grey before it is black")
+at(5600)
 ok(not AshRoof.behindWall(camera.CFrame.Position, V(-1, 1, 0)), "a high one does not")
 ok(not AshRoof.behindWall(camera.CFrame.Position, V(1, 0.02, 0)), "nor one over the land")
 ok(S.outer - AshRoof.Config.Wall.Inside + 120 + 24 < 4876, "the sky is closed before a ship meets the ash")
 -- the way in: both only ever rise, sky first, no jump at 30 studs a second
-local lastSky, lastLight, biggest = 0, 0, 0
-for r = 5600, 4600, -0.5 do
+local lastSky, lastLight, biggest, lastDay = 0, 0, 0, 4
+for r = 6200, 4600, -0.5 do
 	local s, l = at(r)
+	ok(Lighting.Brightness <= lastDay + 1e-9, "never lighter again")
+	lastDay = Lighting.Brightness
 	ok(s >= lastSky - 1e-9 and l >= lastLight - 1e-9 and s >= l - 1e-9, "one way in")
 	biggest = math.max(biggest, s - lastSky, l - lastLight)
 	lastSky, lastLight = s, l
@@ -84,10 +111,52 @@ ok(moves <= was + 1, "a dome that lies still is left alone")
 -- the sea under the ground is not under this roof
 at(0, -2990) near(AshRoof.sky, 0, "not below") ok(not View.stats().dome and not View.stats().wall, "nothing drawn below")
 -- and out again
-at(0) at(6000) near(AshRoof.sky, 0, "open again") near(Lighting.Brightness, 3, "the day is back") near(air.Density, 0.35, "the air too") ok(not View.stats().dome, "dome gone")
+at(0) at(6200) near(AshRoof.sky, 0, "open again") near(Lighting.Brightness, 3, "the day is back") near(air.Density, 0.35, "the air too") ok(not View.stats().dome, "dome gone")
+local t0
+-- the bank from Siren's End (1,400 to 2,050 studs off): low, and switched off at will
+local function bank() for _, p in workspace:FindFirstChild("ClientAshRoof"):GetChildren() do if p.Name == "AshWall" then return p end end end
+at(6727) ok(bank() ~= nil, "the bank is seen from Siren's End")
+local b for _, p in workspace:FindFirstChild("ClientAshRoof"):GetChildren() do if p.Name == "AshBillow" then b = p end end
+local low = b.CFrame.Position.Y
+at(5400) ok(b.CFrame.Position.Y > low * 2.5, "and rises as one comes nearer")
+Lighting:SetAttribute("AshBank", false) at(6727) ok(bank() == nil, "switched off from afar") at(5500) ok(bank() ~= nil, "near by it still stands") Lighting:SetAttribute("AshBank", nil)
+-- close by: flakes before the edge, glints only in the dark, at a lantern, off the hull, and none left behind
+local near_ = function() return View.stats().near end
+at(6200) at(6200) ok(near_().flakes <= 0, "no ash in the open") at(5300) ok(near_().flakes > 0 and near_().glints == 0, "ash falls before the dark")
+local ships = named("Folder", "ClientShips", workspace)
+local ship = named("Model", "ship", ships)
+local lantern = named("Attachment", "Lantern", ship)
+local lampLight = named("PointLight", "PointLight", lantern)
+lampLight.Enabled = true
+lantern.WorldPosition = V(S.x + 30, 18, S.z - 20)
+fixed = false
+local most, sum = 0, 0
+for lv = 0, 3 do
+	level = lv
+	View.stop() View.start()
+	most = 0
+	for _ = 1, 200 do NOW += 1 / 30 at(0, 30) most = math.max(most, near_().glints) end
+	ok(most <= AshRoof.Config.Glint.Count[lv + 1] and most >= 3, `glints at level {lv}: {most}`)
+	ok(near_().flakes == AshRoof.Config.Fall.Rate[lv + 1], "flakes by level")
+end
+for _, f in workspace:FindFirstChild("ClientAshRoof"):GetChildren() do if f.Name == "Near" then for _, p in f:GetChildren() do if p.Name == "LanternGlint" and p.Transparency < 1 then
+	sum += 1
+	ok((p.CFrame.Position - lantern.WorldPosition).Magnitude < 62, "close to the lantern")
+	ok(math.abs(p.CFrame.Position.Y - Sea.height(p.CFrame.Position.X, p.CFrame.Position.Z, NOW)) < 0.6, "on the water")
+end end end end
+ok(sum > 0, "some were looked at")
+lampLight.Enabled = false
+for _ = 1, 80 do NOW += 1 / 30 at(0, 30) end
+ok(near_().glints == 0, "a lantern put out takes its glints along")
+lampLight.Enabled = true
+t0 = os.clock()
+for _ = 1, 3000 do NOW += 1 / 60 AshRoof.written = true bound(1 / 60) end
+print(string.format("inside beside a lantern, level 3: %.3f ms a frame", (os.clock() - t0) / 3))
+at(6200) at(6200)
+ok(near_().glints == 0 and near_().flakes == 0, "nothing left outside")
 -- the test switch
 Lighting:SetAttribute("AshRoof", 1) at(20000) near(AshRoof.sky, 1, "switch on") Lighting:SetAttribute("AshRoof", 0) at(0) near(AshRoof.sky, 0, "switch off") ok(AshRoof.wall == nil, "no wall when switched off") Lighting:SetAttribute("AshRoof", nil)
-local t0 = os.clock()
+t0 = os.clock()
 for i = 1, 2000 do at(4600 + i % 600) end
 print(string.format("crossing, all pieces moved: %.3f ms a frame", (os.clock() - t0) / 2))
 t0 = os.clock()

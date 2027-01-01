@@ -381,10 +381,11 @@ Standing rule from the owner: every item, craftable, horse, mount, NPC, pet and 
 
 ## Roof of ash over the Sunless Sea (AshRoof, Jan 1)
 
-- `ReplicatedStorage.AshRoof` (`ashroof/src/shared/AshRoof.lua`; its `Config` holds every number): `sky` and `light` (0 open, 1 pitch black, worked out once a frame for the eye), `closed()`, `left()`, `dark(colour)`, `behindWall(origin, direction)`. Anything new that shines or is painted against the sky asks it: multiply by `left()`, or stay out while `closed()`.
+- `ReplicatedStorage.AshRoof` (`ashroof/src/shared/AshRoof.lua`; its `Config` holds every number): `gloom`, `sky` and `light` (0 open, 1 pitch black, worked out once a frame for the eye; gloom comes first, 600 studs before the edge), `dim()` (share of daylight gone), `grey()` (how grey the sea is), `closed()`, `left()`, `dark(colour)`, `behindWall(origin, direction)`. Anything new that shines or is painted against the sky asks it: multiply by `left()`, or stay out while `closed()`.
 - `StarterPlayerScripts.AshRoofView`: `start()`, `stop()`, `stats()`. Render step Camera +9, after every script that writes the sky's light. It darkens those values only in a frame in which `SkySystem` wrote them (`AshRoof.written`), so nothing sinks and mines or caves with `SkyOverride` keep their own light. A new script that writes `Lighting` later than that must read `AshRoof.light` itself.
 - One line each in SkySystem, HorizonRing, CloudCards, WeatherFX, GroundMist, MistAwe and DiveLook reads it. Switches `SeaConfig.Dark.On` on and, on `stop()`, back.
-- Test switch: `Lighting` attribute `AshRoof` (0 to 1; unset = by place). Colours: `ElysiumTheme.AshRoof`. Cost offline: 0.005 ms a frame inside, 0.03 ms while crossing; 151 parts, of which the bank (78) or the dome (73) is in the world, and neither far away. Both only while crossing.
+- `StarterPlayerScripts.AshNear` (stepped by AshRoofView): falling ash, one emitter; amber glints round lanterns, pooled Neon parts, 10 to 44 by quality. Finds every `Lantern` attachment with an enabled PointLight under `workspace.ClientShips`; `lanterns()` returns them.
+- Test switches: `Lighting` attribute `AshRoof` (0 to 1; unset = by place); `AshBank` = false hides the bank from afar (`Config.Wall.FromFar`). Colours: `ElysiumTheme.AshRoof`. Cost offline: 0.03 ms a frame inside, 0.05 beside a lantern (without the sea's own sums), 0.09 while crossing; 169 parts and 44 glints, of which the bank (78) or the dome (91) is in the world, and neither far away. Both only while crossing.
 
 ## Burning whale oil (OilFire, Dec 30)
 

@@ -54,6 +54,7 @@ PATCHES = [
 FOLDER = 'roblox/ashroof/src/'
 NEW = [
 	(S + 'AshRoof', 'ModuleScript', FOLDER + 'shared/AshRoof.lua'),
+	('StarterPlayer.StarterPlayerScripts.AshNear', 'ModuleScript', FOLDER + 'client/AshNear.lua'),
 	('StarterPlayer.StarterPlayerScripts.AshRoofView', 'ModuleScript', FOLDER + 'client/AshRoofView.lua'),
 	('StarterPlayer.StarterPlayerScripts.AshRoofClient', 'LocalScript', FOLDER + 'client/AshRoofClient.client.lua'),
 ]
