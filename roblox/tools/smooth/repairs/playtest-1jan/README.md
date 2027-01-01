@@ -78,15 +78,20 @@ Passed, High: 89 places in four directions (84 hold 56 to 60, the other five dip
 
 Over the budget or not tested: 0.1 to 0.2 s at a city gate (the engine placing city parts), F2's first opening 0.4 s, a phone, a real mouse at the wheel, Roblox's own lowest graphics level. Studio's process grew from 14.3 to 15.3 GB over the tour; instances always fell back.
 
-## Ready for the next Studio turn (offline, 1 January 17:30, NOT in the playtest file yet)
+## Fourth round: end of part 1 (1 January, 19:45, IN the playtest file)
 
-**F2's first opening.** `AdminClient` built every row of every tab in one frame (390 ms). Now:
-- The window opens as soon as the server's list is there; the tabs fill themselves with at most 3 ms of building per frame (`BUILD.Slice`).
-- Items and Crafting are long lists where only the rows in sight exist (`longList`). Tested outside Studio with 1,000 rows: 13 exist at a time, scrolling and searching show the right ones.
-- No tab, row or button was taken out. `_G.AdminMenu.open(true)` now returns before the tabs are finished; `.tab(name)` waits for its tab.
-- To install: replace `StarterPlayer.StarterPlayerScripts.AdminClient`. Check: worst frame while opening, all tabs there, search, Give in Items and Crafting, F2 twice quickly.
+Playtest file 73,505,812 bytes. Copy: project folder `place-backups/`, "Elysium Playtest 24dec.part-1-done 1jan 1945.rbxl".
 
-**Pictures that fail to load.** The two ids on record, 93333627630811 and 86272871374997, are no pictures of ours. They are texture packs Studio made itself for `MaterialService.WS_rock_sea_a` and `WS_rock_sea_b`; all six pictures in those two are set. No new pictures and no other pictures are needed, the packs must be made again:
-1. After a start, take the failing ids from the Output (the night check counted 13; only these two were written down).
-2. `python3 roblox/tools/smooth/asset_users.py <place.rbxl> <ids>` names who uses them.
-3. For packs: run `repack.lua` on those surfaces in Edit, save, start again, compare the Output. Not tried in Studio yet.
+**F2's first opening: longest frame 390 ms before, 48 ms now.**
+- `AdminClient`: the window opens at once, the tabs fill themselves with at most 3 ms of building per frame (`BUILD.Slice`). Items and Crafting are long lists where only the rows in sight exist (`longList`). No tab, row or button was taken out. `_G.AdminMenu.open(true)` returns before the tabs are finished; `.tab(name)` waits for its tab.
+- `TravelService`: the first Travel list looked for a dry spot at all 89 places in one server frame (162 ms). It now rests every 4 ms (`CONFIG.slice`).
+
+**Pictures that "fail to load".** 99 ids were reported in a whole evening of Studio. `asset_users.py` names a user for each; none is missing. Nearly all are texture packs Studio made itself. Studio warns on its first attempt ("No asset content representation found") and then loads them: the two sea rocks, a skiff and others that were looked at show their pictures. Nothing was remade or uploaded; `repack.lua` was not needed. `ContentProvider:PreloadAsync` with id strings always answers Failure for packs, so it proves nothing: preload the instance.
+
+**Leviathans' skin and throat (`LeviathanBody`, all 148 meshes double-sided).** Shaqum's throat is closed with a dark shape. In the first version it hung on the head joint and broke through the side of the neck when he bends (80 studs off the neck's line). It now hangs on the neck's first joint (`S01`): at most 14 studs off in a live hunt.
+
+**Lumengard round 2.** Walked from outside through the South gate, the War Road and the stair up to the hall: 60 fps, longest frame 144 ms once in front of the gate (the old inner city arriving), else under 50. Seven spots all the way round, High and Lowest: 59 to 60 fps, longest frame 31 ms. Side door into the old inner city and out again: works, 0.12 to 0.14 s. No script errors.
+- 367 pairs of layers in one plane in `LumengardCity2` (318 flickered always): 200 parts moved by at most 0.12 studs, 0 flicker now, 3 can from very far away.
+- The banner read LUMENGARD.SOUTH_GATE: markers that only place people counted as places. `GameServer` gives a marker without `Kind`, `Title` or `Radius` a radius of 0, and the five such markers now say `Radius = 0`.
+
+Left: 0.1 to 0.2 s at city gates.

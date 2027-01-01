@@ -380,6 +380,7 @@ Sources: `roblox/tools/smooth/repairs/playtest-1jan/`.
 - `ReplicatedStorage.ShipMeshes`: a hull needs its unseen `WalkFloor`, `WalkRamp` and `WalkSide` parts; the meshes carry nobody.
 - `CityGates` there no longer uses `RequestStreamAroundAsync` or `CONFIG.restream`: within `CONFIG.prestream` (400) studs of a gate the player gets a second replication focus on the far courtyard (`Player:AddReplicationFocus`), removed beyond 150 studs more. Its source is in the same folder.
 - `AdminClient` (F2), once installed: rows made by `row` and `chip` are spread over frames during the first build, and a list with hundreds of rows uses `longList` (`add`, `heading`, `search`) so that only the rows in sight exist. New tabs need nothing extra.
+- `ElysiumMap.Locations`: a marker that is a place carries `Kind` and `Radius` (the HUD shows its name inside that radius; `Title` where the name is an id). A marker that only places people or things needs neither: `GameServer` then gives it `Radius` 0 and no banner.
 
 ## Smooth check (tools, not a game service)
 
