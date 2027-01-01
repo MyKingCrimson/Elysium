@@ -46,7 +46,7 @@ A={
 '4-12':('"in: GrassCover, GrassTrail"','Free place; hunting reads it'),
 '4-13':('"done: 10 patched, 16 written"','Nothing depends on it'),
 '4-14':('"done: 3 patched, 11 written"','Runs without its seven pictures too. When they are uploaded: numbers into 4-16_set_picture_ids.lua and run that; again after every new run of 4-14'),
-'4-15':('"Horses step on the ground: HorseStep in, HorseGait and RidingAnim changed"','Nothing depends on it'),
+'4-15':('"Horses step on the ground: HorseStep in, HorseGait and RidingAnim changed"','After the sea (1-12). "HorseGait has been changed by someone" = it touched nothing, note it. To take the sea out later, take this out first'),
 }
 T={
 '1':('''Before: fps High and Lowest at Halfway Rock, the Tether, Rope Harbour (wait 12 s after each jump) and aboard the Ironside at the wharf (-5983, 23, 5214), High (was 52 to 60).
@@ -81,7 +81,7 @@ T={
 5. Kobolds: F2, "Kobold home: go there", wait a minute, walk to the lift and back, strike one.
 6. Drake: calm first, then hostile, until its death. Crab: `ServerStorage.WakeBoulder:Invoke("Hearthholm")`, feet don't slide.
 7. Hunting: follow one track, stalk, take one hide. Whale oil: burn one cask on the sea, fps within 3.
-8. Horse: walk, trot, gallop on a slope. Hooves on the ground.'''),
+8. Horse: walk, trot, canter, gallop on flat ground, a steep hill, stairs. Hooves on the ground, the rider sits well on the hill. Fps with many horses near; too dear: lower `rays` (70) in HorseStep.'''),
 }
 G={'1':('Sea and the deep','before-group-1'),'2':('Fighting and camp','before-group-2'),'3':('Ships and Lumengard\'s people','before-group-3'),'4':('Creatures, hunting, oil, horses','before-group-4')}
 o=[]
@@ -102,7 +102,7 @@ Version of 2 January 2027, 00:45 Brussels. For the PC thread "Build mining, smit
 5. Clean: save once. Not clean: find the installer by the script's name in the red line, take that one out (`MODE "undo"` in its `a` file, otherwise go back to the backup and run the group without it), test that point again, save.
 6. Send me the answers that differed, the fps numbers and the stills in ONE message.
 
-Undo files in the zip: undo_sea_playtest (1-12), undo_ashroof (1-14), undo_ship_crews (3-02; take 3-07, 3-05 and 3-03 out first). The underground sea: `_G.BelowUndo = true`, then the same file, in the order 1-11, 1-09, 1-08, 1-07.
+Undo files in the zip: undo_sea_playtest (1-12), undo_ashroof (1-14), undo_horse_movement (4-15), undo_oilfire (4-14), undo_ship_crews (3-02; take 3-07, 3-05 and 3-03 out first). The underground sea: `_G.BelowUndo = true`, then the same file, in the order 1-11, 1-09, 1-08, 1-07.
 Longer steps per feature, only if something is unclear: the project folder `handover\\\\`.
 
 If 3 fps are lost somewhere for good, keep the group and tell me the place. More than 5: take out the one that causes it.
