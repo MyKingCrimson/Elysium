@@ -302,6 +302,10 @@ end
 end
 
 `, f);
+	// job perks (PR 81): the breakActive above replaces theirs, so their tally lines (Double Strike, First Light) join ours
+	if (s.includes('JobPerkService')) {
+		s = before(s, '\tlocal n = 0\n\tfor _, l in ipairs(lines) do n += l[2] end\n', '\tdo -- [ElysiumJobPerks] perks add their own lines to the tally\n\t\tlocal sofar = 0\n\t\tfor _, l in ipairs(lines) do sofar += l[2] end\n\t\tfor _, l in ipairs(JOBS.vein(player, sofar, A, s.crits)) do table.insert(lines, l) end\n\tend\n', f);
+	}
 	return s;
 };
 

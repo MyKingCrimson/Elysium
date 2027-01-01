@@ -1,3 +1,5 @@
+-- NOT NEEDED since 1 Jan 2027: the playtest CombatClient already has forTheRock() ([ElysiumCraft]), which skips
+-- clicks while CraftAction is MineActive/MineStatic and on a close vein. Kept only for files older than that.
 -- [MiningJuice] CombatClient: paste at the top of UserInputService.InputBegan, right after `if processed then return end`.
 -- While the mining minigame runs (player attribute Mining, set by MiningJuice.hud) left click strikes the rock
 -- and right drag looks round it, so the drawn weapon must not swing or feint. A click on a vein close by
