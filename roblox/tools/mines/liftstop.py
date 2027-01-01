@@ -22,6 +22,7 @@ def build():
     p, n, c = old; t = p.reshape(-1, 3, 3); m = ((np.abs(t[..., 0]) < 4.3) & (t[..., 1] > 6.0) & (t[..., 1] < 7.4) & (t[..., 2] > Z3 - .2) & (t[..., 2] < Z3 + 8.3)).all(1); print('triangles taken out', m.sum(), 'of', len(m)); k = np.repeat(~m, 3)
     w = Bag(); rb = np.random.default_rng(5)
     for s in (-1, 1): beam(w, (s * 4.25, HY, Z3 - .6), (s * 4.25, HY, Z3 + 8.2), .75, .75, t=tint(.7, .1, WD))      # posts and lintel of the door
+    for j in range(5): beam(w, (-3.3 + j * 1.65, 8.5, Z3 - .14), (-3.3 + j * 1.65, 5.65, Z3 + .62), 1.55, .24, t=tint(.7, .2, WD), seg=1)      # a threshold over the gap to the shaft
     beam(w, (-5.1, HY, Z3 + 8.45), (5.1, HY, Z3 + 8.45), .8, .8, t=tint(.72, .1, WD)); q = w.arr()
     O.add('CoalCave__Timber_wood_01', np.r_[p[k], q[0]], np.r_[n[k], q[1]], np.r_[c[k], np.clip(q[3], 0, 1)], np.zeros((k.sum() + len(q[0]), 2)), mat='Timber')
     parts, poses = [], {}
