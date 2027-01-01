@@ -1,0 +1,42 @@
+<!doctype html><meta charset=utf8><style>
+@font-face{font-family:Roman;src:url(F/marcellus.woff2)}@font-face{font-family:Merri;src:url(F/merri.woff2)}
+@font-face{font-family:Build;font-weight:400;src:url(F/fig4.woff2)}@font-face{font-family:Build;font-weight:600;src:url(F/fig6.woff2)}
+body{margin:0;height:100vh;background:#3a4038;overflow:hidden;position:relative}#s{position:absolute;inset:0;background:url(world.jpg) center/cover}.g,.t{position:absolute;box-sizing:border-box}.t{white-space:pre;overflow:visible}</style><div id=s></div><script>
+// Roblox's layout rules, enough of them: UDim2, anchors, automatic size, lists, grids, padding, scale
+const S=document.getElementById('s');const M=document.createElement('div');M.style.cssText='position:absolute;visibility:hidden;left:0;top:0';document.body.append(M);
+const kid=(n,c)=>n.k.find(x=>x.c===c),gui=n=>!/^UI|ScreenGui/.test(n.c)&&n.p.Visible!==false;
+const D={Position:[0,0,0,0],Size:[0,0,0,0],AnchorPoint:[0,0]};const P=(n,k)=>n.p[k]??D[k];
+function css(n,sc){const [f,w,i]=(n.p.FontFace||'x Regular Normal').split(' ');return `font:${/Bold/.test(w)?600:400} ${(n.p.TextSize||14)*sc*(f==='BuilderSans'?1:.93)}px ${f==='RomanAntique'?'Roman':f==='Merriweather'?'Merri':'Build'};line-height:${(n.p.TextSize||14)*sc*1.2*(n.p.LineHeight||1)}px`}
+function measure(n,sc,w){M.style.cssText=css(n,sc)+`;position:absolute;visibility:hidden;white-space:${n.p.TextWrapped?'pre-wrap':'pre'};${n.p.TextWrapped?`width:${w}px`:''}`;M.innerHTML=(n.p.Text||'').replace(/<font size="(\d+)" color="(#\w+)">/g,(a,z,c)=>`<span style="font-size:${z*sc}px;color:${c}">`).replace(/<\/font>/g,'</span>');const r=M.getBoundingClientRect();return[r.width,r.height]}
+const pad=(n,sc)=>{const p=kid(n,'UIPadding');return p?['PaddingLeft','PaddingTop','PaddingRight','PaddingBottom'].map(k=>(p.p[k]||[0,0])[1]*sc):[0,0,0,0]};
+// size of n for a parent content box pw x ph; sc: scale from above
+function size(n,pw,ph,sc,force){const own=sc*(kid(n,'UIScale')?.p.Scale??1),k=own/sc;let [xs,xo,ys,yo]=force||P(n,'Size');let w=(xs*pw+xo*sc)*k,h=(ys*ph+yo*sc)*k;
+ const a=n.p.AutomaticSize||'None';if(a!=='None'){const e=extent(n,w,h,own,a);if(/X/.test(a))w=Math.max(w,e[0]);if(/Y/.test(a))h=Math.max(h,e[1])}return[w,h,own]}
+function extent(n,w,h,sc,a){const p=pad(n,sc);let ex=0,ey=0;if(/^Text/.test(n.c)&&n.p.Text){const m=measure(n,sc,w-p[0]-p[2]);ex=m[0]+p[0]+p[2];ey=m[1]+p[1]+p[3]}
+ const ps=place(n,w,h,sc);if(kid(n,'UIListLayout')&&ps.length){const l=Math.min(...ps.map(b=>b.x)),t=Math.min(...ps.map(b=>b.y));for(const b of ps){b.x+=p[0]-l;b.y+=p[1]-t}}for(const b of ps){ex=Math.max(ex,(/X/.test(a)&&P(b.n,'Size')[0]?0:b.x+b.w)+p[2]);ey=Math.max(ey,(/Y/.test(a)&&(P(b.n,'Size')[2]||P(b.n,'Position')[2])?0:b.y+b.h)+p[3])}return[ex,ey]}
+function place(n,w,h,sc){const p=pad(n,sc),cw=w-p[0]-p[2],ch=h-p[1]-p[3];const ks=n.k.filter(gui),L=kid(n,'UIListLayout'),G=kid(n,'UIGridLayout');const out=[];
+ if(L||G)ks.sort((a,b)=>(a.p.LayoutOrder||0)-(b.p.LayoutOrder||0));
+ if(L){const g=(L.p.Padding||[0,0])[1]*sc,hz=L.p.FillDirection==='Horizontal';const zs=ks.map(k=>size(k,cw,ch,sc));const sum=zs.reduce((s,z)=>s+z[hz?0:1],0)+g*Math.max(0,ks.length-1);
+  const al=(v,room)=>/Center/.test(v)?room/2:/Right|Bottom/.test(v)?room:0;let at=hz?al(L.p.HorizontalAlignment,cw-sum):al(L.p.VerticalAlignment,ch-sum);
+  ks.forEach((k,i)=>{const z=zs[i];out.push({n:k,x:p[0]+(hz?at:al(L.p.HorizontalAlignment,cw-z[0])),y:p[1]+(hz?al(L.p.VerticalAlignment,ch-z[1]):at),w:z[0],h:z[1],sc:z[2]});at+=z[hz?0:1]+g});return out}
+ if(G){const c=G.p.CellSize,q=G.p.CellPadding;const w1=c[0]*cw+c[1]*sc,h1=c[2]*ch+c[3]*sc,gx=q[1]*sc,gy=q[3]*sc;const m=Math.max(1,Math.floor((cw+gx+.5)/(w1+gx)));
+  ks.forEach((k,i)=>out.push({n:k,x:p[0]+(i%m)*(w1+gx),y:p[1]+Math.floor(i/m)*(h1+gy),w:w1,h:h1,sc}));return out}
+ for(const k of ks){const z=size(k,cw,ch,sc),q=P(k,'Position'),a=P(k,'AnchorPoint');out.push({n:k,x:p[0]+q[0]*cw+q[1]*sc-a[0]*z[0],y:p[1]+q[2]*ch+q[3]*sc-a[1]*z[1],w:z[0],h:z[1],sc:z[2]})}return out}
+const problems=[];const rgba=(c,t)=>{const v=parseInt((c||'#a3a2a5').slice(1),16);return`rgba(${v>>16},${v>>8&255},${v&255},${1-(t||0)})`};
+function draw(b,into,clip,path){const n=b.n,p=n.p;const e=document.createElement('div');e.className='g';const st=kid(n,'UIStroke'),co=kid(n,'UICorner');
+ e.style.cssText=`${p.Rotation?`transform:rotate(${p.Rotation}deg);`:""}left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px;z-index:${p.ZIndex??1};background:${rgba(p.BackgroundColor3,p.BackgroundTransparency)};border-radius:${co?(n.p.Name=='Round'||(co.p.CornerRadius||[0])[0]>=.5?'50%':3*b.sc+'px'):0};`+(/^Edge/.test(p.Name)?`mask-image:linear-gradient(${90+(kid(n,'UIGradient')?.p.Rotation||0)}deg,#000,transparent);`:'')+(st&&n.c==='TextLabel'&&(p.TextTransparency||0)<1?'text-shadow:0 0 2px #14110f,0 0 2px #14110f;':'')+(st&&n.c!=='TextLabel'&&(st.p.Transparency||0)<1?`outline:${(st.p.Thickness||1)*b.sc}px solid ${rgba(st.p.Color,st.p.Transparency)};`:'');
+ into.append(e);const r=e.getBoundingClientRect();const scroll=n.c==='ScrollingFrame';
+ if(p.ClipsDescendants||scroll)e.style.overflow=scroll?'auto hidden'.replace('auto hidden','hidden'):'hidden';
+ if(n.c==='ImageLabel'){e.style.opacity=1-(p.ImageTransparency||0);const f=window.ART[p.Image];if(f){e.style.background=`url(${f}) center/cover`}else{e.style.background=b.w>b.h*3?`repeating-linear-gradient(90deg,${p.ImageColor3} 0 3px,transparent 3px 9px)`:p.ImageColor3;e.style.clipPath=b.w>b.h*3?'inset(35% 0)':'polygon(0 0,100% 50%,0 100%)'}}
+ if(/^Text/.test(n.c)&&p.Text){const q=pad(n,b.sc),w=b.w-q[0]-q[2],h=b.h-q[1]-q[3],m=measure(n,b.sc,w);const t=document.createElement('div');t.className='t';
+  const ha={Left:0,Center:.5,Right:1}[p.TextXAlignment||'Center'],va={Top:0,Center:.5,Bottom:1}[p.TextYAlignment||'Center'];
+  t.style.cssText=css(n,b.sc)+`;color:${rgba(p.TextColor3,p.TextTransparency)};text-align:${['left','center','right'][ha*2]};white-space:${p.TextWrapped?'pre-wrap':'pre'};width:${p.TextWrapped?w:Math.max(m[0],0)}px;left:${q[0]+(p.TextWrapped?0:(w-m[0])*ha)}px;top:${q[1]+(h-m[1])*va}px`;
+  if(p.TextTruncate==='AtEnd'&&m[0]>w+1){t.style.width=w+'px';t.style.left=q[0]+'px';t.style.overflow='hidden';t.style.textOverflow='ellipsis';problems.push('cut: '+p.Text)}
+  else if(m[0]>w+1.5&&w>0&&p.AutomaticSize===undefined)problems.push(`too wide by ${Math.round(m[0]-w)}: ${p.Text}`);else if(m[1]>h+3&&h>0)problems.push(`too high by ${Math.round(m[1]-h)}: ${p.Text.slice(0,50)}`);
+  t.innerHTML=M.innerHTML;e.append(t)}
+ if(n.c==='TextButton'&&p.Modal!==true&&(b.h<43.5*window.UNIT||b.w<43.5*window.UNIT))problems.push(`small target ${Math.round(b.w/window.UNIT)}x${Math.round(b.h/window.UNIT)}: ${p.Name}`);
+ if(!clip&&(r.left<-1||r.top<-1||r.right>innerWidth+1||r.bottom>innerHeight+1)&&b.w<innerWidth*.98)problems.push('off screen: '+path+'/'+p.Name);
+ const kids=place(n,b.w,b.h,b.sc);if(scroll){const low=Math.max(0,...kids.map(k=>k.y+k.h));if(low>b.h+1)problems.push(`scrolls ${Math.round((low-b.h)/window.UNIT)}: ${path}/${p.Name}`)}
+ for(const k of kids)draw(k,e,clip||scroll,path+'/'+p.Name)}
+window.show=(guis,unit)=>{window.UNIT=unit;S.innerHTML='';problems.length=0;guis.sort((a,b)=>(a.p.DisplayOrder||0)-(b.p.DisplayOrder||0));for(const g of guis)for(const k of place(g,innerWidth,innerHeight,1))draw(k,S,false,'');return[...new Set(problems)]};
+</script>
