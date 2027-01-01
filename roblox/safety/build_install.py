@@ -9,8 +9,10 @@ for d in sweeps:
         if pathlib.Path(f).name in seen: continue
         seen.add(pathlib.Path(f).name)
         for r in json.load(open(f)):
-            if not r.get('box') or not r['door'] or r['wet'] > .2 or r['hang'] > .5 or r['area'] > BIG or r['door'][2]-r['at'][1] > DROP or r['at'][1] < -1500: continue
-            b = r['box']; rows.append((r['on'][0][1].split('.')[1], r['at'], [min(q[0] for q in b), min(q[1] for q in b), min(q[2] for q in b), max(q[3] for q in b), max(q[4] for q in b), max(q[5] for q in b)], [v for q in b for v in q], r['door'][1:4]))
+            if not r.get('box') or not r['door'] or r.get('cut') or r['hang'] > .5 or r['area'] > BIG or r['at'][1] < -1500: continue
+            hole = r['wet'] > .5 and r['at'][1] < -30 and r['door'][2] > 50 # the ground is missing: one falls into the sea under the land
+            if not hole and (r['wet'] > .2 or r['door'][2]-r['at'][1] > DROP): continue
+            b = r['box']; rows.append(((r['on'][0][1].split('.')+['?'])[1], r['at'], [min(q[0] for q in b), min(q[1] for q in b), min(q[2] for q in b), max(q[3] for q in b), max(q[4] for q in b), max(q[5] for q in b)], [v for q in b for v in q], r['door'][1:4]))
 num = lambda v: ('%.1f' % v).rstrip('0').rstrip('.')
 P = [q for m in mends for q in json.load(open(m)) if q[1] < 290] # higher: gaps in a city's wall top, which has gates of its own
 def under(b): # does a floor of ours lie over this cell? then nobody gets in any more
