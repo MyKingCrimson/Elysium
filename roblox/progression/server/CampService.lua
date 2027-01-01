@@ -171,7 +171,9 @@ local function cards(KEYED: { [string]: (Fighter, Vector3) -> boolean })
 		for _, t in ipairs(N.Trophy.Of) do
 			if (hook("CountItem", f.player, t.id) or 0) > 0 then
 				c.trophy = t
-				MODELS.post(c.model, c.at, t.piece)
+				local spot = A.floor(c.at + Vector3.new(N.Trophy.away, 0, 0))
+				if math.abs(spot.Y - c.at.Y) > N.Trophy.step then spot = c.at + Vector3.new(N.Trophy.away, 0, 0) end
+				MODELS.post(c.model, spot, c.at, t.piece)
 				return true
 			end
 		end
@@ -203,7 +205,7 @@ local function cards(KEYED: { [string]: (Fighter, Vector3) -> boolean })
 		local old = banners[f.player]
 		if old then old.model:Destroy() end
 		local b = { at = A.floor(f.root.Position + f.root.CFrame.LookVector * 2), till = A.now() + N.Banner.time, owner = f } :: any
-		b.model = MODELS.banner(b.at)
+		b.model = MODELS.banner(b.at, f.root.Position)
 		banners[f.player] = b
 		A.later(N.Banner.time, function()
 			b.model:Destroy()

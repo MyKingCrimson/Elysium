@@ -39,13 +39,17 @@ local dish = K.Dishes[DISH]
 local fire = CAMP.fire(Vector3.new(0, 0, 0), false)
 local S = K.Scene.Seat
 local cook = person(1, Vector3.new(0, 3, S), Vector3.zero, END and "bowl" or "ladle")
-for i, turned in ipairs({ 88, 142, 206 }) do local a = math.rad(turned) person(i + 1, Vector3.new(math.sin(a) * (S + 0.7), 3, math.cos(a) * (S + 0.7)), Vector3.zero, END and "bowl" or nil) end
+for i, turned in ipairs(CAMPED and { 75, 150 } or { 88, 142, 206 }) do local a = math.rad(turned) person(i + 1, Vector3.new(math.sin(a) * (S + 0.7), 3, math.cos(a) * (S + 0.7)), Vector3.zero, END and "bowl" or nil) end
 local kitchen = MODELS.kitchen(fire, Vector3.zero, cook.root.CFrame.Position, dish, cook)
 SCENE.watch() SCENE.look(Vector3.zero, cook.root.CFrame.Position, {})
 local function go(t) while t > 0 do NOW += 1 / 60 t -= 1 / 60 pose(1 / 60) stepped:Fire(1 / 60) end end
 go(2)
 for i = 1, GOOD do MODELS.season(kitchen, dish, i, K.Ways[dish.way].turns) kitchen:SetAttribute("Turn", i) go(i == GOOD and LAST or 1.5) end
 if END then SCENE.pull(K.View.Pull) MODELS.served(kitchen) go(1) for _, p in ipairs(people) do MODELS.bowl(p.Character, p.Character:FindFirstChild("UpperTorso"), dish) end end
+if CAMPED then -- the whole camp: a post with a pelt, one with a heart, two banners
+	CAMP.post(fire, Vector3.new(-1, 0, -5.6), Vector3.zero, "Pelt") CAMP.post(fire, Vector3.new(3.4, 0, 5), Vector3.zero, "Heart")
+	for i, x in ipairs({ 5.6, 9 }) do local b = CAMP.banner(Vector3.new(x, 0, i == 1 and -6.6 or 2.6), Vector3.new(-9, 0, 2)) b.Parent = fire if i == 2 then for _, p in ipairs(b.kids) do if p.Name:find("Cloth") then p.Color = require({ __mod = "ElysiumTheme" }).Color.Tide end end end end
+end
 local function n(x) return ("%.4f"):format(x) end
 local function dump(m, who)
 	for _, p in ipairs(m.kids) do

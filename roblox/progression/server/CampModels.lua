@@ -73,9 +73,9 @@ function M.fire(at: Vector3, truce: boolean): Model
 end
 
 local function wood(m: Instance, name: string, size: Vector3, at: CFrame): Part return part(m, name, size, at, T.Sea.Finds.Wood, Enum.Material.Wood) end
--- what: "Pelt" or "Heart"
-function M.post(m: Model, at: Vector3, what: string?)
-	local p = CFrame.new(at + Vector3.new(2.6, 0, 0))
+-- at: on the ground; the trophy looks at the fire. what: "Pelt" or "Heart"
+function M.post(m: Model, at: Vector3, fire: Vector3, what: string?)
+	local p = CFrame.lookAt(at, at + (at - fire) * Vector3.new(1, 0, 1)) -- its front is +Z
 	local hung = what or "Pelt"
 	if SET.has("TrophyPost") and SET.has(hung) then
 		SET.place(m, "TrophyPost", p)
@@ -141,10 +141,12 @@ function M.meadow(at: Vector3, studs: number, count: number): Model?
 	m.Parent = folder()
 	return m
 end
-function M.banner(at: Vector3): Model
+-- toward: the cloth shows its front there
+function M.banner(at: Vector3, toward: Vector3): Model
 	local m = Instance.new("Model")
 	m.Name = "Banner"
-	local p = CFrame.new(at)
+	local away = (at - toward) * Vector3.new(1, 0, 1)
+	local p = CFrame.lookAt(at, at + (if away.Magnitude > 0.05 then away else Vector3.zAxis))
 	if SET.has("Banner") and SET.has("BannerCloth") then
 		m.PrimaryPart = SET.place(m, "Banner", p)
 		SET.place(m, "BannerCloth", p, 1, T.Color.Blood)

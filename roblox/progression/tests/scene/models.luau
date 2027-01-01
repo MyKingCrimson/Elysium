@@ -16,7 +16,7 @@ local function look(what, x)
 	for _, c in ipairs(x:GetChildren()) do look(what, c) end
 end
 local O = Vector3.new(0, 0, 0)
-local camp = CAMP.fire(O, false) CAMP.post(camp, O) look("camp", camp) look("truce", CAMP.fire(O, true)) look("banner", CAMP.banner(O))
+local camp = CAMP.fire(O, false) CAMP.post(camp, Vector3.new(5, 0, 0), O) CAMP.post(camp, Vector3.new(0, 0, 5), O, "Heart") look("camp", camp) look("truce", CAMP.fire(O, true)) look("banner", CAMP.banner(O, O))
 local char = Instance.new("Model") local root = Instance.new("Part") root.Name, root.Size, root.CFrame, root.Color, root.Material = "UpperTorso", Vector3.new(2, 2, 1), CFrame.new(0, 3, 0), Color3.fromRGB(1, 1, 1), Enum.Material.Plastic root.Parent = char
 look("lamp", (CAMP.lamp(char, root, B.Lamp)))
 local dishes = 0

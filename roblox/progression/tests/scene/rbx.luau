@@ -39,6 +39,7 @@ local IF = {}
 function IF:GetChildren() return table.clone(self.kids) end
 function IF:FindFirstChild(n, deep) for _, k in ipairs(self.kids) do if k.Name == n then return k end if deep then local x = k:FindFirstChild(n, true) if x then return x end end end end
 IF.WaitForChild = function(s, n) return s:FindFirstChild(n) end
+function IF:GetPivot() return self.CFrame * (self.PivotOffset or CFrame.identity) end
 IF.FindFirstChildWhichIsA = function() return nil end
 function IF:Clone() local c = Instance.new(self.Class) for k, v in pairs(self) do if rawget(c, k) == nil or k == 'Name' then rawset(c, k, v) end end return c end
 function IF:IsA(c) return self.Class == c or c == "BasePart" and (self.Class == "Part" or self.Class == "MeshPart") end

@@ -50,8 +50,8 @@ K.Scene = {
 	Seat = 3.6, Elbow = 2.3, Tries = { 0, 45, -45, 90, -90, 135, -135, 180 }, -- where the cook sits, how far from the next person, degrees round the fire to try
 	Turned = { 82, -38, -158 }, Apex = 4.7, Poles = 2.05, Rim = 2.05, Wide = 0.95, Forks = 1.75, Steam = { 3, 14 }, -- the three poles: where round the fire (none before the cook or the camera), how high, how wide; the pot's rim and half its width, the forks of a spit; steam at the start and at the end, puffs a second
 	Held = { 0, -0.32, -1.18 }, Lean = 20, Hold = 7, Scoop = 1.2, -- a bowl before the chest; seconds it stays in the hands; seconds until it is handed out
-	Carved = { down = 0.1, wide = 1.68, ladle = 1.6, meal = 0.09 }, -- with the carved pieces: studs the broth stands under the rim, how wide it is; times the ladle's size; studs the meal lies deeper
-	Clay = "#8A6A50", Bone = "#E3D8C0",
+	Carved = { down = 0.07, wide = 1.68, ladle = 1.6, meal = 0.09, stew = 1.04, sunk = 0.11, helping = 0.44, veil = 0.72, broth = "#70401F", piece = 0.72, has = { root = true, herb = true } }, -- veil: how much of the dish's colour the painted stew is spared; broth: its own brown; piece: how large the pieces are beside its own; has: what floats in it already; stew, helping: times the size of the stew in the pot and in a bowl; sunk: how deep it starts under the broth; with the carved pieces: studs the broth stands under the rim, how wide it is; times the ladle's size; studs the meal lies deeper
+	Clay = "#8A6A50", Bone = "#E3D8C0", Broth = 0.45, -- how far a broth has its last colour from the start
 	In = { -- what one good turn puts in
 		meat = { n = 5, size = { 0.34, 0.2, 0.28 } }, bone = { n = 3, size = { 0.5, 0.14, 0.14 }, color = "#E3D8C0", round = true },
 		root = { n = 5, size = { 0.3, 0.18, 0.2 }, color = "#C07B3E", round = true }, herb = { n = 7, size = { 0.3, 0.05, 0.12 }, color = "#7E9150" },
@@ -221,9 +221,9 @@ return K
 ]=] })
 table.insert(NEW, { path = 'ServerScriptService.CampSet', class = 'ModuleScript', source = [=[
 --!strict
--- Purpose: the carved pieces of the camp (fire, pot, spit, ladle, bowl, trophy post, pelt, heart, banner), set down where the code wants them. A piece that was not imported is nil, and the caller builds its plain stand-in.
+-- Purpose: the carved pieces of the camp (fire, pot, spit, ladle, bowl, stew, trophy post, pelt, heart, banner), set down where the code wants them. A piece that was not imported is nil, and the caller builds its plain stand-in.
 -- Dependencies: CampConfig (Set: each piece's size and where its middle lies); ServerStorage.CampSet, a folder with one MeshPart for each piece, named as in Set.
--- Public API: place(parent, id, at, scale?, tint?) -> MeshPart?: at is the piece's own origin (middle of the fire on the ground, foot of the post, middle of the scoop or the bowl); has(id) -> boolean.
+-- Public API: place(parent, id, at, scale?, tint?) -> MeshPart?: at is the piece's own origin (middle of the fire on the ground, foot of the post, middle of the scoop or the bowl); has(id) -> boolean; tint(part, colour).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
@@ -238,6 +238,11 @@ local function find(id: string): BasePart?
 end
 function M.has(id: string): boolean return find(id) ~= nil end
 
+function M.tint(p: BasePart, color: Color3)
+	p.Color = color
+	local skin = p:FindFirstChildWhichIsA("SurfaceAppearance")
+	if skin then (skin :: any).Color = color end
+end
 function M.place(parent: Instance, id: string, at: CFrame, scale: number?, tint: Color3?): BasePart?
 	local from = find(id)
 	if not from then return nil end
@@ -248,11 +253,7 @@ function M.place(parent: Instance, id: string, at: CFrame, scale: number?, tint:
 	p.Name, p.Size, p.PivotOffset = id, Vector3.new(row.size[1], row.size[2], row.size[3]) * by, CFrame.new(-middle)
 	p.CFrame = at * CFrame.new(middle)
 	p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery = true, false, false, false
-	local skin = p:FindFirstChildWhichIsA("SurfaceAppearance")
-	if tint then
-		p.Color = tint
-		if skin then (skin :: any).Color = tint end
-	end
+	if tint then M.tint(p, tint) end
 	p.Parent = parent
 	return p
 end
@@ -305,9 +306,17 @@ local function steam(from: BasePart, rate: number): ParticleEmitter
 end
 local function colour(dish: any, done: number): Color3
 	local look = K.look(dish)
-	return Color3.fromHex(look.from):Lerp(Color3.fromHex(look.to), done)
+	return Color3.fromHex(look.from):Lerp(Color3.fromHex(look.to), look.spit and done or S.Broth + (1 - S.Broth) * done)
 end
 
+-- the stew is painted brown already: a thin veil of the dish's colour, or brown on brown turns red
+local function veil(c: Color3): Color3 return c:Lerp(Color3.new(1, 1, 1), S.Carved.veil) end
+local function paint(m: Model, c: Color3)
+	local painted = m:FindFirstChild("Stew") ~= nil
+	for _, p in ipairs(m:GetChildren()) do
+		if p.Name == "Food" then (p :: BasePart).Color = painted and c:Lerp(Color3.fromHex(S.Carved.broth), 0.75) or c elseif p.Name == "Stew" then SET.tint(p, veil(c)) end
+	end
+end
 -- the broth and where the ladle goes round; down: how far under the rim, wide: of the broth
 local function broth(m: Model, f: CFrame, dish: any, down: number, wide: number)
 	local food = part(m, "Food", V(0.06, wide, wide), f * CF(0, S.Rim - down - 0.02, 0) * UP, colour(dish, 0), FOOD, "Cylinder")
@@ -316,7 +325,12 @@ local function broth(m: Model, f: CFrame, dish: any, down: number, wide: number)
 	m:SetAttribute("Stir", S.Wide * 0.45)
 end
 local function hung(m: Model, f: CFrame, dish: any)
-	if SET.place(m, "PotRack", f) then return broth(m, f, dish, S.Carved.down, S.Carved.wide) end
+	if SET.place(m, "PotRack", f) then
+		broth(m, f, dish, S.Carved.down, S.Carved.wide)
+		SET.place(m, "Stew", f * CF(0, S.Rim - S.Carved.down - S.Carved.sunk, 0), S.Carved.stew, veil(colour(dish, 0))) -- under the broth; each good turn brings it up
+		paint(m, colour(dish, 0))
+		return
+	end
 	local iron, dark = T.Sea.Finds.Metal, T.Sea.Finds.Metal:Lerp(T.Color.Bg, 0.6)
 	local top = f * V(0, S.Apex, 0)
 	for _, turn in ipairs(S.Turned) do
@@ -385,18 +399,25 @@ function M.season(m: Model, dish: any, n: number, of: number)
 	local look = K.look(dish)
 	local goal = m:GetAttribute("Goal") :: Vector3
 	local c = colour(dish, n / of)
-	for _, p in ipairs(m:GetChildren()) do if p.Name == "Food" then (p :: BasePart).Color = c end end
+	paint(m, c)
+	local stew = m:FindFirstChild("Stew") :: BasePart?
+	if stew then -- up through the broth, most of it with the first turns
+		local left = 1 - n / of
+		stew.CFrame = CF(0, goal.Y + 0.02 * (1 - left) - S.Carved.sunk * left * left - stew:GetPivot().Position.Y, 0) * stew.CFrame
+	end
 	local e = m:FindFirstChild("Steam", true) :: ParticleEmitter?
 	if e then
 		e.Rate = S.Steam[1] + (S.Steam[2] - S.Steam[1]) * n / of
 		e:Emit(6)
 	end
-	local what = S.In[look.puts[math.min(n, #look.puts)]]
+	local put = look.puts[math.min(n, #look.puts)]
+	if stew and S.Carved.has[put] then return end
+	local what = S.In[put]
 	for i = 1, look.spit and 5 or what.n do
 		local a = (n * 1.7 + i) * 2.4 -- the golden angle: spread without rows
 		local r = (look.spit and 0.3 or S.Wide * 0.72) * math.sqrt((i - 0.4) / what.n)
 		local at = CF(goal) * ANG(0, a, 0) * CF(r, look.spit and 0.02 or 0.03, 0) * ANG(rad(12 * (i % 3 - 1)), a, rad(8))
-		part(m, "Piece", V(what.size[1], what.size[2], what.size[3]), at, Color3.fromHex(what.color or look.to):Lerp(T.Color.Ink, 0.08 * (i % 3)), FOOD, what.round and "Egg" or nil)
+		part(m, "Piece", V(what.size[1], what.size[2], what.size[3]) * (stew and S.Carved.piece or 1), at, Color3.fromHex(what.color or look.to):Lerp(T.Color.Ink, 0.08 * (i % 3)), FOOD, what.round and "Egg" or nil)
 	end
 end
 -- the ladle is out of the cook's hand
@@ -407,7 +428,7 @@ function M.served(m: Model)
 	end
 end
 function M.burnt(m: Model)
-	for _, p in ipairs(m:GetChildren()) do if p.Name == "Food" then (p :: BasePart).Color = T.Color.Surface2 end end
+	paint(m, T.Color.Surface2)
 	local e = m:FindFirstChild("Steam", true) :: ParticleEmitter?
 	if e then e.Color, e.Rate = ColorSequence.new(T.Color.Fog), S.Steam[2] end
 end
@@ -424,8 +445,9 @@ function M.bowl(char: Instance, torso: BasePart, dish: any): Model
 		part(m, "Foot", V(0.16, 0.5, 0.5), at * CF(0, -0.2, 0) * UP, clay:Lerp(T.Color.Bg, 0.3), Enum.Material.Slate, "Cylinder")
 		part(m, "Bowl", V(0.3, 0.84, 0.84), at * UP, clay, Enum.Material.Slate, "Cylinder")
 	end
+	local stew = SET.has("Bowl") and SET.place(m, "Stew", at * CF(0, 0.15 - deep + 0.03, 0), S.Carved.helping, veil(food))
 	part(m, "Meal", V(0.05, 0.72, 0.72), at * CF(0, 0.15 - deep, 0) * UP, food, FOOD, "Cylinder")
-	for i = 1, 4 do part(m, "Piece", V(0.2, 0.13, 0.16), at * CF(0.2 * math.cos(i * 2.4), 0.19 - deep, 0.2 * math.sin(i * 2.4)) * ANG(0, i, 0.2), i == 4 and Color3.fromHex(S.In.herb.color) or food:Lerp(T.Color.Ink, 0.18), FOOD) end
+	for i = 1, stew and 0 or 4 do part(m, "Piece", V(0.2, 0.13, 0.16), at * CF(0.2 * math.cos(i * 2.4), 0.19 - deep, 0.2 * math.sin(i * 2.4)) * ANG(0, i, 0.2), i == 4 and Color3.fromHex(S.In.herb.color) or food:Lerp(T.Color.Ink, 0.18), FOOD) end
 	for _, p in ipairs(m:GetChildren()) do
 		local b = p :: BasePart
 		b.Massless, b.CastShadow = true, false
@@ -2598,7 +2620,7 @@ return {
 	},
 	Hammer = 50, -- Camp Hammer: the wear that is left
 	Edge = { more = 0.03, time = 1800, studs = 10 },
-	Trophy = { less = 0.05, time = 3600, rest = 5, -- seconds of sitting by it
+	Trophy = { less = 0.05, time = 3600, rest = 5, away = 5.6, step = 2, -- seconds of sitting by it; studs from the fire, behind whoever sits there; how much higher or lower the ground may be there
 		Of = { -- what can hang there -> the kinds of creature it speaks of
 			{ id = "AlphaWolfPelt", name = "wolves", kinds = { Wolf = true } },
 			{ id = "GreatBearHeart", piece = "Heart", name = "bears", kinds = { Bear = true } },
@@ -2608,16 +2630,17 @@ return {
 	Banner = { studs = 30, more = 1.2, time = 600 },
 	Truce = { studs = 15, time = 180 },
 	Set = { -- the carved pieces in ServerStorage.CampSet: studs; at: the middle of the piece from its own origin (the front of a camp is -Z, trophy and cloth hang at +Z)
-		Campfire = { size = { 3.503, 0.769, 3.532 }, at = { 0.056, 0.291, 0.028 } },
+		Campfire = { size = { 3.558, 0.774, 3.586 }, at = { 0.072, 0.294, 0.038 } },
 		PotRack = { size = { 3.517, 5.655, 3.761 }, at = { -0.366, 2.676, 0.144 } },
-		Spit = { size = { 5.021, 2.776, 0.606 }, at = { 0.152, 1.276, 0.027 } },
-		TrophyPost = { size = { 1.842, 4.969, 0.89 }, at = { -0.019, 2.312, 0.01 } },
-		Pelt = { size = { 1.511, 2.281, 0.364 }, at = { -0.017, 3.123, 0.191 } },
-		Heart = { size = { 0.915, 1.683, 0.655 }, at = { 0.008, 3.418, 0.223 } },
+		Spit = { size = { 5.021, 3.052, 0.792 }, at = { 0.152, 1.365, 0.012 } },
+		TrophyPost = { size = { 3.255, 4.871, 0.976 }, at = { 0.953, 2.258, -0.034 } },
+		Pelt = { size = { 2.01, 3.502, 0.562 }, at = { 1.328, 2.948, 0.214 } },
+		Heart = { size = { 1.217, 2.408, 0.872 }, at = { 1.437, 3.508, 0.13 } },
 		Banner = { size = { 2.684, 9.414, 0.89 }, at = { -0.008, 4.548, 0.01 } },
 		BannerCloth = { size = { 2.298, 4.659, 0.633 }, at = { -0.002, 6.109, 0.26 } },
 		Bowl = { size = { 0.852, 0.447, 0.854 }, at = { -0.002, -0.059, 0.001 } },
 		Ladle = { size = { 0.41, 1.716, 0.402 }, at = { 0.007, 0.696, -0.001 } },
+		Stew = { size = { 1.598, 0.166, 1.598 }, at = { 0, 0.028, -0.002 } },
 	},
 }
 ]=] })
@@ -2697,9 +2720,9 @@ function M.fire(at: Vector3, truce: boolean): Model
 end
 
 local function wood(m: Instance, name: string, size: Vector3, at: CFrame): Part return part(m, name, size, at, T.Sea.Finds.Wood, Enum.Material.Wood) end
--- what: "Pelt" or "Heart"
-function M.post(m: Model, at: Vector3, what: string?)
-	local p = CFrame.new(at + Vector3.new(2.6, 0, 0))
+-- at: on the ground; the trophy looks at the fire. what: "Pelt" or "Heart"
+function M.post(m: Model, at: Vector3, fire: Vector3, what: string?)
+	local p = CFrame.lookAt(at, at + (at - fire) * Vector3.new(1, 0, 1)) -- its front is +Z
 	local hung = what or "Pelt"
 	if SET.has("TrophyPost") and SET.has(hung) then
 		SET.place(m, "TrophyPost", p)
@@ -2765,10 +2788,12 @@ function M.meadow(at: Vector3, studs: number, count: number): Model?
 	m.Parent = folder()
 	return m
 end
-function M.banner(at: Vector3): Model
+-- toward: the cloth shows its front there
+function M.banner(at: Vector3, toward: Vector3): Model
 	local m = Instance.new("Model")
 	m.Name = "Banner"
-	local p = CFrame.new(at)
+	local away = (at - toward) * Vector3.new(1, 0, 1)
+	local p = CFrame.lookAt(at, at + (if away.Magnitude > 0.05 then away else Vector3.zAxis))
 	if SET.has("Banner") and SET.has("BannerCloth") then
 		m.PrimaryPart = SET.place(m, "Banner", p)
 		SET.place(m, "BannerCloth", p, 1, T.Color.Blood)
@@ -2958,7 +2983,9 @@ local function cards(KEYED: { [string]: (Fighter, Vector3) -> boolean })
 		for _, t in ipairs(N.Trophy.Of) do
 			if (hook("CountItem", f.player, t.id) or 0) > 0 then
 				c.trophy = t
-				MODELS.post(c.model, c.at, t.piece)
+				local spot = A.floor(c.at + Vector3.new(N.Trophy.away, 0, 0))
+				if math.abs(spot.Y - c.at.Y) > N.Trophy.step then spot = c.at + Vector3.new(N.Trophy.away, 0, 0) end
+				MODELS.post(c.model, spot, c.at, t.piece)
 				return true
 			end
 		end
@@ -2990,7 +3017,7 @@ local function cards(KEYED: { [string]: (Fighter, Vector3) -> boolean })
 		local old = banners[f.player]
 		if old then old.model:Destroy() end
 		local b = { at = A.floor(f.root.Position + f.root.CFrame.LookVector * 2), till = A.now() + N.Banner.time, owner = f } :: any
-		b.model = MODELS.banner(b.at)
+		b.model = MODELS.banner(b.at, f.root.Position)
 		banners[f.player] = b
 		A.later(N.Banner.time, function()
 			b.model:Destroy()
