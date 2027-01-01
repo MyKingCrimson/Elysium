@@ -408,12 +408,11 @@ function K.clearFloor(fore, wrist, grip, tip, butt, ground, back, state, key, dt
 end
 
 local LEFT_ARM, RIGHT_ARM = { "R", "W", "LS", "LE" }, { "R", "W", "RS", "RE" }
--- How much of the lift a weapon gets: long two-handed ones are led by the body in a dash, and a great blade rests on the
--- shoulder, where a turn of the wrist would lay it into the back.
--- long: a vault or slide whose own arm holds the weapon (Locomotion.LongArm): a shaft is kept off the ground there too.
+-- How much of the lift a weapon gets: long two-handed ones are led by the body in a dash. long: a vault or slide whose own
+-- arm holds the weapon (Locomotion.LongArm); a shaft is kept off the ground there too, a great blade on the shoulder is left alone.
 function K.floorShare(wdef, full, long)
 	if not wdef.LeftHand then return 1 end
-	return if wdef.Carry == "greatsword" then 0 elseif long then 1 else 1 - full
+	return if long and wdef.Carry ~= "greatsword" then 1 else 1 - full
 end
 
 -- The forearm's frame in the world from this frame's joints (the parts still stand where the last frame left them).
