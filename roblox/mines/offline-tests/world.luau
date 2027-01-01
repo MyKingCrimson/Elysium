@@ -14,11 +14,11 @@ V.__mul = function(a, b)
 	if type(b) == "number" then return Vector3.new(a.X * b, a.Y * b, a.Z * b) end
 	return Vector3.new(a.X * b.X, a.Y * b.Y, a.Z * b.Z)
 end
-V.__div = function(a, b) return a * (1 / b) end
+V.__div = function(a, b) return type(b) == "table" and Vector3.new(a.X / b.X, a.Y / b.Y, a.Z / b.Z) or a * (1 / b) end
 function V.Dot(a, b) return a.X * b.X + a.Y * b.Y + a.Z * b.Z end
 function V.Cross(a, b) return Vector3.new(a.Y * b.Z - a.Z * b.Y, a.Z * b.X - a.X * b.Z, a.X * b.Y - a.Y * b.X) end
 function V.Lerp(a, b, k) return a + (b - a) * k end
-Vector3.zero, Vector3.one, Vector3.xAxis = Vector3.new(), Vector3.new(1, 1, 1), Vector3.new(1, 0, 0)
+Vector3.zero, Vector3.one, Vector3.xAxis, Vector3.yAxis, Vector3.zAxis = Vector3.new(), Vector3.new(1, 1, 1), Vector3.new(1, 0, 0), Vector3.new(0, 1, 0), Vector3.new(0, 0, 1)
 Vector2 = { new = function(x, y) return { X = x, Y = y, t = "Vector2" } end }
 
 local F = {}
@@ -44,6 +44,7 @@ function CFrame.lookAt(a, b, up)
 	return cf(a, { i.X, j.X, k.X, i.Y, j.Y, k.Y, i.Z, j.Z, k.Z })
 end
 local function turn(r, v) return Vector3.new(r[1] * v.X + r[2] * v.Y + r[3] * v.Z, r[4] * v.X + r[5] * v.Y + r[6] * v.Z, r[7] * v.X + r[8] * v.Y + r[9] * v.Z) end
+function F.VectorToWorldSpace(c, v) return turn(c.r, v) end
 function F.VectorToObjectSpace(c, v) local r = c.r return turn({ r[1], r[4], r[7], r[2], r[5], r[8], r[3], r[6], r[9] }, v) end
 F.__mul = function(a, b)
 	if b.t == "Vector3" then return turn(a.r, b) + a.p end
@@ -229,3 +230,12 @@ end
 RaycastParams = { new = function() return {} end }
 OverlapParams = { new = function() return {} end }
 rawset(workspace, "GetPartsInPart", function() return {} end)
+do -- what the light shafts, cut chips and tinted crystals ask for
+	local function plain(_, ...) return { ... } end
+	local maker = { new = function(...) return { ... } end }
+	NumberSequence, NumberSequenceKeypoint, NumberRange, ColorSequence = maker, maker, maker, maker
+	Content = { fromObject = function(o) return o end }
+	local mesh = { GetFaces = plain, GetColors = plain, GetFaceVertices = plain }
+	I.CreateEditableMeshAsync = function() return mesh end
+	I.MeshId, I.MeshSize, I.CollisionFidelity = "mesh", Vector3.one, "Hull"
+end

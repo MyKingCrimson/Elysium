@@ -16,7 +16,8 @@ local P = require(SSS:WaitForChild("MinePlace")) :: any
 
 type Running = {
 	rec: any, work: any, node: Configuration, pieces: { string }, parts: { BasePart }, total: number,
-	open: boolean, busy: boolean, turn: number, solids: { BasePart },
+	open: boolean, busy: boolean, turn: number, solids: { BasePart }, center: Vector3,
+	twin: Running?, -- the same thing in the other copy of a way between two mines: both always do the same
 }
 
 local M = {}
@@ -68,10 +69,10 @@ local function button(rec: any, at: { number }, text: string, thing: string, hol
 	return a, p.Position
 end
 
-local function nobodyNear(at: Vector3): boolean
+local function nobodyNear(at: Vector3, clear: number?): boolean
 	for _, player in ipairs(Players:GetPlayers()) do
 		local root = rootOf(player)
-		if root and (root.Position - at).Magnitude < G.Clear then return false end
+		if root and (root.Position - at).Magnitude < (clear or G.Clear) then return false end
 	end
 	return true
 end
@@ -102,13 +103,13 @@ local function shown(run: Running, open: boolean)
 	for _, p in ipairs(run.parts) do p.Transparency = open and 0 or 1 end
 end
 
-local function move(run: Running, open: boolean)
+local function move(run: Running, open: boolean, led: boolean?)
+	if run.twin and not led then move(run.twin, open, true) end
 	run.turn += 1
 	local mine = run.turn
 	run.open, run.busy = open, true
 	solid(run, "moving")
 	local w = run.work
-	local center = run.rec.origin * CFrame.new(unpack((w.at or w.ask or run.rec.data.marks.heart or { 0, 0, 0 }) :: { number }))
 	run.node:SetAttribute("At", workspace:GetServerTimeNow())
 	run.node:SetAttribute("Open", open)
 	task.delay(run.total, function()
@@ -118,7 +119,7 @@ local function move(run: Running, open: boolean)
 			local safe = run.rec.origin * CFrame.new(w.safe[1], w.safe[2], w.safe[3])
 			for _, player in ipairs(Players:GetPlayers()) do
 				local root = rootOf(player)
-				if root and (root.Position - center.Position).Magnitude < w.under and player.Character then player.Character:PivotTo(safe) end
+				if root and (root.Position - run.center).Magnitude < w.under and player.Character then player.Character:PivotTo(safe) end
 			end
 		end
 		stand(run, open)
@@ -132,24 +133,27 @@ local function move(run: Running, open: boolean)
 			for i = 1, steps do
 				task.wait(1)
 				if run.turn ~= mine then return end
-				for _, basin in ipairs(run.rec.data.water) do
+				for n, basin in ipairs(run.rec.data.water) do
 					if basin.dry then
 						local d = basin.level - basin.dry
 						if open then
 							local low = basin.level - d * i / steps -- whole cells of the grid: a thin slice of air clears nothing
 							P.water(run.rec, basin, low, math.min(low + 9, basin.level + 1), false)
+							run.rec.model:SetAttribute("Water" .. n, low) -- swimmers read it (Diving.InnerWater)
 						else
 							local high = basin.dry + d * i / steps
 							P.water(run.rec, basin, math.max(high - 9, basin.dry), high, true)
+							run.rec.model:SetAttribute("Water" .. n, high)
 						end
 					end
 				end
 			end
 		end)
 	end
-	if open and w.open then
+	if open and w.open and not led then
+		local function free(): boolean return nobodyNear(run.center, w.clear) and (not run.twin or nobodyNear(run.twin.center, w.clear)) end
 		task.delay(w.open + run.total, function()
-			while run.turn == mine and not nobodyNear(center.Position) do task.wait(3) end
+			while run.turn == mine and not free() do task.wait(3) end
 			if run.turn == mine then move(run, false) end
 		end)
 	end
@@ -199,7 +203,8 @@ local function addWork(rec: any, w: any, home: Instance): Running
 	local node = Instance.new("Configuration")
 	node.Name = w.id
 	node:SetAttribute("Open", false)
-	local run: Running = { rec = rec, work = w, node = node, pieces = names(rec, w.pieces), parts = {}, total = 0.6, open = false, busy = false, turn = 0, solids = {} }
+	local run: Running = { rec = rec, work = w, node = node, pieces = names(rec, w.pieces), parts = {}, total = 0.6, open = false, busy = false, turn = 0, solids = {},
+		center = rec.origin * Vector3.new(unpack((w.at or w.ask or rec.data.marks.heart or { 0, 0, 0 }) :: { number })) }
 	for _, name in ipairs(run.pieces) do
 		local poses, piece = rec.data.poses[name], rec.pieces[name]
 		if poses then run.total = math.max(run.total, poses[#poses][1]) end
@@ -219,13 +224,21 @@ local function addWork(rec: any, w: any, home: Instance): Running
 			if p:IsA("BasePart") and p.Name:sub(1, #prefix) == prefix then table.insert(run.parts, p) end
 		end
 	end
-	if w.ask then
-		local a, at = button(rec, w.ask, w.text, w.thing, w.hold)
-		a.Triggered:Connect(function(player) if allowed(player, at) then use(run, player, "far") end end)
+	if w.climb then
+		local trusses = rec.model:FindFirstChild("Ladders")
+		for _, t in ipairs(trusses and trusses:GetChildren() or {}) do table.insert(run.solids, t) end
 	end
-	if w.near then
-		local a, at = button(rec, w.near, w.text, w.thing, w.hold)
-		a.Triggered:Connect(function(player) if allowed(player, at) then use(run, player, "near") end end)
+	for i, at in pairs({ w.ask, w.near }) do
+		local a, pos = button(rec, at, w.text, w.thing, w.hold)
+		a.Triggered:Connect(function(player)
+			if not allowed(player, pos) then return end
+			local side = i == 1 and "far" or "near"
+			if w.beyond then -- on a way the buttons may be reached round a gate: what counts is where the player is
+				local q = rec.origin:PointToObjectSpace((rootOf(player) :: BasePart).Position)
+				side = R.nearestOn(rec.data.path, q.X, q.Y, q.Z) > w.beyond and "far" or "near"
+			end
+			use(run, player, side)
+		end)
 	end
 	shown(run, false)
 	solid(run, "shut")
@@ -466,6 +479,7 @@ local function addNotes(rec: any, n: any, runs: { [string]: Running })
 			local t = tunes[player]
 			local k = i - n.tune[1] + 1
 			local run = runs.heart
+			if not t and run and not run.open then S.notify(player, "The heart is closed. Listen to it first, then strike its seven crystals in that order.") end
 			if t and run and not run.open then
 				good = t.order[t.at] == k
 				t.at = good and t.at + 1 or 1
@@ -480,16 +494,31 @@ local function addNotes(rec: any, n: any, runs: { [string]: Running })
 		end
 		event:FireAllClients("Note", rec.site, i, good)
 	end
+	-- the heart's seven stand so close that the key may be offered for a neighbour: it strikes the one the player stands at
+	local function meant(player: Player, i: number): number
+		local root = rootOf(player)
+		if i < n.tune[1] or not root then return i end
+		local q = rec.origin:PointToObjectSpace(root.Position)
+		local best, far = i, math.huge
+		for k = n.tune[1], n.tune[2] do
+			local d = (Vector3.new(places[k][1], q.Y, places[k][3]) - q).Magnitude
+			if d < far then best, far = k, d end
+		end
+		return best
+	end
 	for i, p in ipairs(places) do
 		local a, at = button(rec, { p[1], p[2] + 0.6, p[3] }, "Strike it", "Crystal", 0)
 		a.MaxActivationDistance = 8
-		a.Triggered:Connect(function(player) if allowed(player, at) then struck(player, i) end end)
+		a.Triggered:Connect(function(player) if allowed(player, at) then struck(player, meant(player, i)) end end)
 	end
 	-- the heart hums its tune to whoever comes up to it and has none yet
 	local heart = rec.data.marks.heart
 	local a, at = button(rec, { heart[1] - 6, heart[2] + 2.4, heart[3] }, "Listen", "The closed heart", 0.6)
-	a.Triggered:Connect(function(player)
-		if not allowed(player, at) or (runs.heart and runs.heart.open) then return end
+	-- the seven crystals stand between it and the player: with one key for both, only the crystals ever offered themselves
+	a.KeyboardKeyCode, a.GamepadKeyCode, a.Exclusivity = Enum.KeyCode.G, Enum.KeyCode.ButtonY, Enum.ProximityPromptExclusivity.AlwaysShow
+	a.UIOffset = Vector2.new(0, -110)
+	local function hum(player: Player)
+		if runs.heart and runs.heart.open then return end
 		local t = tunes[player]
 		if not t then
 			t = { order = R.tune(n.tune[2] - n.tune[1] + 1, function(x, y) return rng:NextInteger(x, y) end), at = 1 }
@@ -497,7 +526,8 @@ local function addNotes(rec: any, n: any, runs: { [string]: Running })
 		end
 		t.at = 1
 		event:FireClient(player, "Tune", t.order)
-	end)
+	end
+	a.Triggered:Connect(function(player) if allowed(player, at) then hum(player) end end)
 
 	-- the seven tops: one that was not asked first sinks under whoever stands on it
 	local tops: { { parts: { BasePart }, rest: { CFrame }, at: Vector3, r: number, busy: boolean } } = {}
@@ -507,11 +537,16 @@ local function addNotes(rec: any, n: any, runs: { [string]: Running })
 		local parts, rest = {}, {}
 		for _, p in ipairs(rec.model:GetDescendants()) do
 			if p:IsA("BasePart") and p.Name:sub(1, 6) == name then
+				if b and n.wide then
+					local off = rec.origin:PointToObjectSpace(p.Position) - Vector3.new(b[1], b[2], b[3])
+					p.Size *= Vector3.new(n.wide, 1, n.wide)
+					p.CFrame += rec.origin:VectorToWorldSpace(Vector3.new(off.X, 0, off.Z) * (n.wide - 1))
+				end
 				table.insert(parts, p)
 				table.insert(rest, p.CFrame)
 			end
 		end
-		if b then table.insert(tops, { parts = parts, rest = rest, at = Vector3.new(b[1], b[2] + b[5] / 2, b[3]), r = math.min(b[4], b[6]) / 2 + 0.6, busy = false }) end
+		if b then table.insert(tops, { parts = parts, rest = rest, at = Vector3.new(b[1], b[2] + b[5] / 2, b[3]), r = math.min(b[4], b[6]) / 2 * (n.wide or 1) + 0.6, busy = false }) end
 	end
 	local function sink(i: number)
 		local top = tops[i]
@@ -523,6 +558,12 @@ local function addNotes(rec: any, n: any, runs: { [string]: Running })
 		for k, p in ipairs(top.parts) do p.CFrame = top.rest[k] end
 		top.busy = false
 	end
+	local told: { [Player]: number } = setmetatable({}, { __mode = "k" }) :: any
+	local function tell(player: Player) -- why it sinks, now and then
+		if os.clock() - (told[player] or -math.huge) < 20 then return end
+		told[player] = os.clock()
+		S.notify(player, "It sinks: this pillar was not asked. Strike the small crystal beside it first, then it carries you.")
+	end
 	task.spawn(function()
 		while rec.model.Parent do
 			task.wait(0.25)
@@ -530,10 +571,15 @@ local function addNotes(rec: any, n: any, runs: { [string]: Running })
 				local root = player:GetAttribute("InCave") == rec.site and rootOf(player)
 				if root then
 					local q = rec.origin:PointToObjectSpace(root.Position)
+					if not tunes[player] and runs.heart and not runs.heart.open and (q - Vector3.new(heart[1], heart[2] + 2, heart[3])).Magnitude < n.near then
+						hum(player)
+						S.notify(player, "The heart hums. Strike its seven crystals in the order they light up.")
+					end
 					for i, top in ipairs(tops) do
 						local dx, dz = q.X - top.at.X, q.Z - top.at.Z
 						if not top.busy and (held[i] or 0) < os.clock() and dx * dx + dz * dz < top.r * top.r and q.Y > top.at.Y and q.Y < top.at.Y + 4.2 then
 							task.spawn(sink, i)
+							tell(player)
 						end
 					end
 				end
@@ -552,19 +598,23 @@ local function admin(player: Player?, op: string, args: any): any
 			for _, q in ipairs(G.Mines[id].works or {}) do table.insert(w, { id = q.id, name = (q.thing or q.id):lower() }) end
 			table.insert(list, { id = id, name = (id:gsub("(%l)(%u)", "%1 %2")), works = w })
 		end
-		for id in pairs(P.joins) do table.insert(list, { id = id, name = (id:gsub("(%l)(%u)", "%1 %2")), works = {} }) end
+		for id in pairs(P.joins) do
+			local w = {}
+			for _, q in ipairs(G.Joins[id].works or {}) do table.insert(w, { id = q.id, name = (q.thing or q.id):lower() }) end
+			table.insert(list, { id = id, name = (id:gsub("(%l)(%u)", "%1 %2")), works = w })
+		end
 		table.sort(list, function(a, b) return a.id < b.id end)
 		return { ok = true, list = list }
 	end
 	local join = type(args.site) == "string" and P.joins[args.site]
-	if join and op == "go" and player and player.Character and rootOf(player) then -- "Go" is its mine's end, "Deep" the sea's end
+	if join and op == "go" and player and player.Character and rootOf(player) then -- "Go" is its mine's end, "Deep" the other one
 		local q = args.deep and join.path[#join.path - 1] or join.path[2]
-		if args.deep then player.Character:SetAttribute("Below", "Way") end
+		if args.deep and not join.to then player.Character:SetAttribute("Below", "Way") end
 		player.Character:PivotTo(join.copies[args.deep and "B" or "A"] * CFrame.new(q[1], q[2] + 4, q[3]))
 		return { ok = true, msg = "There." }
 	end
 	local rec = type(args.site) == "string" and P.records[args.site]
-	if not rec then return { ok = false, msg = "No such mine." } end
+	if not rec and not join then return { ok = false, msg = "No such mine." } end
 	if op == "work" then
 		if not (works[args.site] and works[args.site][args.id]) then return { ok = false, msg = "No such thing in this mine." } end
 		M.force(args.site, args.id, args.open == true)
@@ -609,6 +659,23 @@ function M.start(service: any)
 	local joins = SSS:FindFirstChild("MineJoins")
 	if joins and next(P.records) then
 		for _, line in ipairs((require(joins) :: any).build()) do print("[Mines] " .. line) end
+		for id, join in pairs(P.joins) do -- what people move on the ways stands twice and moves as one
+			local ok, err = pcall(function()
+				works[id] = {}
+				for _, w in ipairs(G.Joins[id].works or {}) do
+					local pair = {}
+					for side, rec in pairs(join.recs) do
+						local home = rec.model:FindFirstChild("Works") or Instance.new("Folder")
+						home.Name = "Works"
+						pair[side] = addWork(rec, w, home)
+						home.Parent = rec.model
+					end
+					pair.A.twin, pair.B.twin = pair.B, pair.A
+					works[id][w.id] = pair.A
+				end
+			end)
+			if not ok then warn("[Mines] " .. id .. ": " .. tostring(err)) end
+		end
 	end
 	P.watch()
 	local rescue = SSS:FindFirstChild("FallRescue")

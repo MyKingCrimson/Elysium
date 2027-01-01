@@ -1,6 +1,6 @@
 """writes roblox/mines/Data/<Site>.lua (what the game needs while it runs) from the pieces' json files.
-python3 lua.py"""
-import json, os, re
+python3 lua.py [names]   (the seven mines were touched by hand since: name only what is new)"""
+import json, os, re, sys
 from mines import MINES, OUT
 HERE = os.path.dirname(os.path.abspath(__file__)); TO = os.path.join(HERE, '../../mines/Data'); os.makedirs(TO, exist_ok=True)
 n = lambda q: ('%.3f' % q).rstrip('0').rstrip('.') if q else '0'
@@ -15,6 +15,7 @@ def lua(v):
 
 
 for name, K in MINES.items():
+    if sys.argv[1:] and name not in sys.argv[1:]: continue
     D = json.load(open(f'{OUT}/{name}/{K["site"]}.json')); P = D['poses']; ex = D['extra']
     groups = dict(roof=ex.get('roof'), old=ex.get('old'), petals=[k for k in P if re.fullmatch(r'p\d+', k)], arm=[k for k in P if re.fullmatch(r'arm\d+', k)], plug=[k for k in P if re.fullmatch(r'c\d+', k)] if name == 'amethyst' else None)
     first = next(iter(D['ways'].values()))

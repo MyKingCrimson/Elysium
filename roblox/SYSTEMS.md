@@ -288,7 +288,7 @@ Seven mines as walked places (`roblox/mines/`). Until a model lies in `ServerSto
 | `Data/<Site>` | `ReplicatedStorage.Mines` | made by `tools/mines/lua.py`, never written by hand: lamps, veins, air, water, poses, ways |
 | `MinePlace` | `ServerScriptService` | `has(site)`, `build(site, W, at?, rng)`, `water(...)`, `siteAt(pos) -> in, near`, `watch()`, `records`, `joins` |
 | `MineWorks` | `ServerScriptService` | `start(CraftService)`, `state(site, id)`, `force(site, id, open)`; remote `Mines.MineEvent` (`Note`, `Tune`), bindable `ServerStorage.MineAdmin` |
-| `MineJoins` | `ServerScriptService` | `build() -> { line }`: `DrownedStair` and `AxholmGallery` as bends of the Passage service, in `Workspace.Passages` |
+| `MineJoins` | `ServerScriptService` | `build() -> { line }`: every way of `MineConfig.Joins` as a bend of the Passage service, in `Workspace.Passages`: two to the sea (`sea`), five from mine to mine (`to`) |
 | `FallRescue` | `ServerScriptService` | started by `MineWorks`; brings back whoever falls under the ground outside mines, dive places and the sea below; numbers in `MineConfig.Fall` |
 | `MineView` | `StarterPlayerScripts` | light, mist, lamps by `Quality`, movements, the lamp key (L, DPadDown) |
 
@@ -306,6 +306,9 @@ Second round, Dec 31 evening: `install/touch_mines.lua` (after `finish_mines`, r
 - A way down stands only if its mine has a mouth, `PassageService` (PR 77) is in, and `Workspace.FallenPartsDestroyHeight` is under the lowest point. Otherwise the server log says why not.
 - Saved per player: `flags["mine_<site>_<work>"]` for shortcuts and gifts.
 - F2: tab "Mines" lists every mine, way and work by itself from `MineAdmin`.
+- Ways between the mines (offline since Jan 1, not in the playtest file yet): `ShieldPool` Lead to Emerald, `RedCistern` Emerald to Ruby, `RootWater` Amethyst to Sapphire, `NeedleLake` Coal to Lead, `BucketWell` Delve to Amethyst. Each has one work that opens for the first time from its far end (`beyond`: studs along the way), is saved as `mine_<way>_<work>` and moves in both copies at once (`MineWorks`, `twin`). Their water is `Data/<Way>.water`; `Diving.InnerWater` finds the copy the swimmer is in. Their light runs from one mine's numbers to the other's (`MineView`, `join.goal`). A way's two ends lie on the same 4-stud grain in all three directions (`joins.py`, `END`), else the water jumps at the unseen change.
+- Ways are made by `tools/mines/joins.py <name>`, `game.py way_<name>`, `lua.py way_<name>`, the doorways by `cuts.py`, the installer `install/join_mines.lua` (modes check, install, undo) by `mines/build_joins.py <folder with the live scripts>`. Its changes are small replacements of text, so later changes by others in the same scripts stay. Test: `mines/offline-tests/install_joins.py`.
+- The three veins that stood before a doorway (Lead, Emerald, Delve) were moved by hand in `Data`.
 - Build: `tools/mines/bends.py`, `game.py`, `lua.py`, then `mines/build.py`. Tests: `mines/offline-tests/run.py`. Studio order: `/install` `install_mines`, `install_mines_data`, `mine_materials`, `arrange_mines`, `fit_ground`, `check_mines`.
 
 ## Alchemy (flowers, picking)

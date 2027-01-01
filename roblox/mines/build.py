@@ -4,7 +4,8 @@
                           ../install/install_mines.lua and ../install/arrange_mines.lua"""
 import json, pathlib, sys
 d = pathlib.Path(__file__).resolve().parent; repo = d.parent; sys.path.insert(0, str(repo / 'tools/mines'))
-SITES = dict(delve='HearthholmDelve', lead='LeadCave', amethyst='AmethystCave', sapphire='SapphireCave', emerald='EmeraldCave', ruby='RubyCave', coal='CoalCave', bend_stair='DrownedStair', bend_gallery='AxholmGallery', bend_run='GalleryRun')
+SITES = dict(delve='HearthholmDelve', lead='LeadCave', amethyst='AmethystCave', sapphire='SapphireCave', emerald='EmeraldCave', ruby='RubyCave', coal='CoalCave', bend_stair='DrownedStair', bend_gallery='AxholmGallery', bend_run='GalleryRun',
+    way_shield='ShieldPool', way_cistern='RedCistern', way_root='RootWater', way_needle='NeedleLake', way_hoist='BucketWell')
 FILES = [('ReplicatedStorage', 'ModuleScript', 'MineConfig', 'MineConfig.lua'), ('ReplicatedStorage', 'ModuleScript', 'MineRules', 'MineRules.lua')] + [('Data', 'ModuleScript', s, f'Data/{s}.lua') for s in SITES.values()] + [
     ('ServerScriptService', 'ModuleScript', 'MinePlace', 'MinePlace.lua'), ('ServerScriptService', 'ModuleScript', 'MineJoins', 'MineJoins.lua'), ('ServerScriptService', 'ModuleScript', 'MineWorks', 'MineWorks.lua'), ('ServerScriptService', 'ModuleScript', 'FallRescue', 'FallRescue.lua'), ('StarterPlayerScripts', 'LocalScript', 'MineView', 'MineView.client.lua')]
 PATCHES = [

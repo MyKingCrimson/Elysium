@@ -42,6 +42,10 @@ for m in bpy.data.materials:
 M = D['marks']; z = lambda p: Q((p[0], -p[2], p[1]))
 for o in bpy.data.objects:
     o.name.startswith('Move_') and [setattr(o, 'location', o.location + z(M[k])) for k in [o.name.split('_')[1]] if k in M and not isinstance(M[k][0], list)]
+for o in bpy.data.objects: # moving pieces stand as their first pose says, or as the last (END=1)
+    k = o.name.split('_')[1] if o.name.startswith('Move_') else None
+    if k in D['poses'] and k not in M:
+        q = D['poses'][k][-1 if os.environ.get('END') else 0]; R_ = np.array(q[4:]).reshape(3, 3); B_ = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]], float); R_ = B_.T @ R_ @ B_; p_ = np.array(z(q[1:4])) + R_ @ np.array(o.location); o.matrix_world = __import__('mathutils').Matrix.LocRotScale(Q(p_), __import__('mathutils').Matrix(R_.tolist()).to_quaternion(), None)
 def light(p, c, w, r=.5): d = bpy.data.lights.new('l', 'POINT'); d.color = c; d.energy = w; d.shadow_soft_size = r; o = bpy.data.objects.new('l', d); o.location = Q(p); bpy.context.collection.objects.link(o)
 for q in D['lamps']:
     if q.get('when') in (None, os.environ.get('OPEN')): light(z(q['at']), col(q['colour'])[:3] if 'colour' in q else (1, .50, .19), 9000 * q['e'])
@@ -50,6 +54,9 @@ for q in D['day']:
     d = bpy.data.lights.new('s', 'SPOT'); d.color = [float(q) for q in os.environ.get('DAY', '.72,.80,1').split(',')]; a, b = z(q['at']), z(q['to']); d.energy = 130 * (b - a).length ** 2 * q['e']; d.spot_size = math.radians(q['angle']); d.spot_blend = .6; d.shadow_soft_size = 3; o = bpy.data.objects.new('s', d); o.location = a; o.rotation_euler = (b - a).to_track_quat('-Z', 'Y').to_euler(); bpy.context.collection.objects.link(o)
 if 'SUN' in os.environ: # low evening sun: strength, then where it shines to
     k = [float(q) for q in os.environ['SUN'].split(',')]; d = bpy.data.lights.new('sun', 'SUN'); d.energy, d.angle, d.color = k[0], .06, (1., .78, .62); o = bpy.data.objects.new('sun', d); o.rotation_euler = Q(k[1:4]).to_track_quat('-Z', 'Y').to_euler(); bpy.context.collection.objects.link(o)
+if 'WATER' in os.environ and D['water']: # still water at its level, seen into a little
+    b0 = np.array([b for w_ in D['water'] for b in w_['boxes']]); z_ = float(D['water'][0]['level']); bpy.ops.mesh.primitive_plane_add(size=1, location=(b0[:, 0].mean(), -b0[:, 2].mean(), z_)); wp = bpy.context.object; wp.scale = (400, 400, 1); wm = bpy.data.materials.new('water'); wm.use_nodes = True; wb = wm.node_tree.nodes['Principled BSDF']; wb.inputs['Base Color'].default_value = col([float(q) for q in os.environ['WATER'].split(',')]); wb.inputs['Roughness'].default_value = .06; wb.inputs['Alpha'].default_value = .62
+    wn = wm.node_tree.nodes.new('ShaderNodeTexNoise'); wn.inputs['Scale'].default_value = .5; wc = wm.node_tree.nodes.new('ShaderNodeTexCoord'); wm.node_tree.links.new(wc.outputs['Object'], wn.inputs[0]); wp.scale = (1, 1, 1); wp.data.transform(__import__('mathutils').Matrix.Scale(400, 4)); bu = wm.node_tree.nodes.new('ShaderNodeBump'); bu.inputs['Strength'].default_value = .12; wm.node_tree.links.new(wn.outputs[0], bu.inputs['Height']); wm.node_tree.links.new(bu.outputs[0], wb.inputs['Normal']); wp.data.materials.append(wm)
 w = bpy.data.worlds.new('w'); bpy.context.scene.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (.42, .40, .62, 1); w.node_tree.nodes['Background'].inputs[1].default_value = float(os.environ.get('SKY', .55))
 wt = w.node_tree; W = wt.nodes.new; g = W('ShaderNodeTexCoord'); mp = W('ShaderNodeMapping'); mp.inputs['Scale'].default_value = (1., 1., 5); mp.inputs['Rotation'].default_value = (.12, .08, 0); ns = W('ShaderNodeTexNoise'); ns.inputs['Scale'].default_value = 1.4; ns.inputs['Detail'].default_value = 6; rp = W('ShaderNodeValToRGB')
 rp.color_ramp.elements[0].position, rp.color_ramp.elements[0].color = .30, (.24, .20, .36, 1); rp.color_ramp.elements[1].position, rp.color_ramp.elements[1].color = .74, (.58, .46, .58, 1)

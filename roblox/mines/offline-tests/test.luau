@@ -223,7 +223,7 @@ check(math.abs(L.Brightness - 2) < 1e-6 and L:GetAttribute("SkyOverride") == nil
 check(#workspace.CurrentCamera:GetChildren() == 0, "nothing left behind")
 EVERY = nil
 check(not FAILED, "no script error")
-local hook = SS:FindFirstChild("MineAdmin") check(#hook.OnInvoke(nil, "list", {}).list == 7, "F2 list") check(hook.OnInvoke(me, "go", { site = "RubyCave", deep = true }).ok, "F2 go") check(hook.OnInvoke(me, "work", { site = "RubyCave", id = "great", open = true }).ok and M.state("RubyCave", "great"), "F2 work")
+local hook = SS:FindFirstChild("MineAdmin") check(#hook.OnInvoke(nil, "list", {}).list == #SITES, "F2 list") check(hook.OnInvoke(me, "go", { site = "RubyCave", deep = true }).ok, "F2 go") check(hook.OnInvoke(me, "work", { site = "RubyCave", id = "great", open = true }).ok and M.state("RubyCave", "great"), "F2 work")
 -- the ways down: none without a mouth or under the end of the world, both with
 local J = require(SSS.MineJoins)
 workspace.FallenPartsDestroyHeight = -500
@@ -232,11 +232,12 @@ G.Places.HearthholmDelve, G.Places.CoalCave = { -5600, 60, 5000, 2 }, { -12000, 
 check(P.build({ id = "CoalCave" }, W, nil, { NextNumber = function() return 0.4 end }), "coal under its mouth") G.Places.CoalCave[2] = -100
 check(P.build({ id = "CoalCave" }, W, nil, { NextNumber = function() return 0.4 end }) == nil, "too deep for the end of the world: not built") FAILED = false
 P.build({ id = "HearthholmDelve" }, W, nil, { NextNumber = function() return 0.4 end })
-for _, line in ipairs(J.build()) do check(line:find("FallenPartsDestroyHeight"), "no way down yet: " .. line) end
+for _, line in ipairs(J.build()) do check(line:find("FallenPartsDestroyHeight") or line:find("waits until") or not line:find("Stair") and not line:find("Gallery"), "no way down yet: " .. line) end
 workspace.FallenPartsDestroyHeight = -9000
-for _, line in ipairs(J.build()) do check(line:find("stands"), line) end
+for _, line in ipairs(J.build()) do check(line:find("stands") or line:find("waits until"), line) end
 EVERY = function() for _, f in ipairs(table.clone(RSv.PreSimulation.list)) do f(1 / 60) end end
 for id, join in pairs(P.joins) do
+	if join.to then continue end
 	local cfg, data = G.Joins[id], join.data
 	local rec = P.records[join.mine]
 	local seam = join.copies.A * CFrame.new(0, 2, 0)
@@ -267,6 +268,96 @@ for id, join in pairs(P.joins) do
 	check(hook.OnInvoke(me, "go", { site = id, deep = true }).ok and char:GetAttribute("Below"), "F2 go below " .. id)
 end
 check(next(P.joins) and REGISTERED.DrownedStair and REGISTERED.AxholmGallery, "both ways stand") check(not FAILED, "no script error in the ways")
+-- the ways from mine to mine: every mine on its fitted place
+do
+	EVERY = nil
+	local map = Instance.new("Folder") map.Name = "ElysiumMap" map.Parent = workspace
+	local ground = Instance.new("Folder") ground.Name = "Ground" ground.Parent = map
+	G.Places = {}
+	for _, s in ipairs(SITES) do
+		local cut = Instance.new("Folder") cut.Name = "Mine_" .. s cut.Parent = ground
+		check(P.build({ id = s }, W, nil, { NextNumber = function() return 0.4 end }), s .. " on its fitted place")
+	end
+	MODS.MineWorks2 = MODS.MineWorks
+	local M2 = require(module("MineWorks2", SSS)) -- a fresh one: it makes the ways and their works as on a new server
+	M2.start(S)
+	local between = {}
+	for id, cfg in pairs(G.Joins) do check(P.joins[id], id .. " stands") if cfg.to then table.insert(between, id) end end
+	check(#between == 5, "five ways between mines")
+	local hook2 for _, c in ipairs(SS:GetChildren()) do if c.Name == "MineAdmin" then hook2 = c end end
+	check(#hook2.OnInvoke(nil, "list", {}).list == #SITES + 7, "F2 lists the ways too")
+	EVERY = function() for _, f in ipairs(table.clone(RSv.PreSimulation.list)) do f(1 / 60) end end
+	local function box(cf, a) local lo, hi = R.bounds(a) local p, q = cf * Vector3.new(lo[1], lo[2], lo[3]), cf * Vector3.new(hi[1], hi[2], hi[3]) return p, q end
+	for _, id in ipairs(between) do
+		local join, cfg = P.joins[id], G.Joins[id] local data, path = join.data, join.path local last = path[#path]
+		for side, mine in pairs({ A = cfg.mine, B = cfg.to.mine }) do
+			local at, rec = join.copies[side], P.records[mine]
+			local door = side == "A" and cfg.at or cfg.to.at
+			local e = side == "A" and path[1] or last
+			check((at * Vector3.new(e[1], e[2], e[3]) - rec.origin * Vector3.new(door[1], door[2], door[3])).Magnitude < 0.01, id .. side .. " at its doorway")
+			check(at.X % 4 < 0.01 or at.X % 4 > 3.99, id .. side .. " on the grain of the water x " .. at.X) check(at.Z % 4 < 0.01 or at.Z % 4 > 3.99, id .. side .. " z " .. at.Z)
+			-- its hall touches no hall of any mine or other way, except at the doorway
+			local a, hits = data.air, 0
+			for i = 1, #a, 6 do
+				if side == "A" and a[i] < 2 or side == "B" and a[i] + a[i + 3] > last[1] - 2 then continue end
+				local p = at * Vector3.new(a[i] + a[i + 3] / 2, a[i + 1] + a[i + 4] / 2, a[i + 2] + a[i + 5] / 2)
+				for s, r in pairs(P.records) do local q = r.origin:PointToObjectSpace(p) if R.inside(r.data.air, q.X, q.Y, q.Z) then hits += 1 HIT = s print(id, side, math.floor(a[i]), math.floor(a[i+1]), math.floor(a[i+2]), a[i+3], a[i+4], a[i+5], 'mine at', math.floor(q.X), math.floor(q.Y), math.floor(q.Z)) end end
+				for o, j in pairs(P.joins) do if o ~= id then for _, c in pairs(j.copies) do local q = c:PointToObjectSpace(p) if R.inside(j.data.air, q.X, q.Y, q.Z) then hits += 1 HIT = o end end end end
+			end
+			check(hits == 0, ("%s%s runs through %s (%d boxes)"):format(id, side, tostring(HIT), hits))
+			for _, w in ipairs(cfg.works) do
+				for _, n in ipairs(w.pieces) do check(join.recs[side].pieces[n], id .. " piece " .. n) end
+				for _, q in ipairs({ w.ask, w.near }) do check(R.inside(data.air, q[1], q[2], q[3]), id .. " button in the open " .. w.id) end
+			end
+		end
+		check(math.abs((join.copies.A.Y - join.copies.B.Y) % 4) < 0.02 or math.abs((join.copies.A.Y - join.copies.B.Y) % 4 - 4) < 0.02, id .. " water equally high in its cells " .. (join.copies.A.Y - join.copies.B.Y) % 4)
+		-- the shortcut: a stranger opens it only from behind, both copies follow, later from everywhere, it shuts only when both are empty
+		local w = cfg.works[1]
+		local function prompts(side) local list = {} for _, d in ipairs(join.recs[side].model:GetDescendants()) do if d.ClassName == "ProximityPrompt" then table.insert(list, d) end end return list end
+		local function use(side, s) -- stand s studs along the way and press what is nearest
+			local x, y, z = R.along(path, 1, #path, s) local here = join.copies[side] * Vector3.new(x, y, z)
+			local best, far = nil, 1e9 for _, a in ipairs(prompts(side)) do local d = (a.Parent.CFrame.p - here).Magnitude if d < far then best, far = a, d end end
+			char:PivotTo(CFrame.new(here)) RUN(0.7) best.Triggered:Fire(me) RUN(0.1) return far
+		end
+		local function runs(side) return join.recs[side].model.Works[w.id]:GetAttribute("Open") end
+		flags = {} level, tier = 1, 0
+		local nearAt = w.near and R.nearestOn(path, w.near[1], w.near[2], w.near[3]) or w.beyond - 4
+		local farAt = R.nearestOn(path, w.ask[1], w.ask[2], w.ask[3]) check(farAt > w.beyond, id .. " opener behind " .. farAt)
+		local reach = use("A", nearAt) check(reach < G.Ask + 6, id .. " near button in reach " .. reach) check(not runs("A"), id .. " shut for a stranger: " .. tostring(SAID))
+		reach = use("B", farAt) check(reach < G.Ask, id .. " far button in reach " .. reach) check(runs("A") and runs("B"), id .. " opens in both copies") check(flags["mine_" .. id .. "_" .. w.id], id .. " remembered")
+		local poses = data.poses[w.pieces[1]] local e = poses[#poses]
+		RUN(w.water and 30 or 6)
+		for side, rec in pairs(join.recs) do check(w.solid == "never" or (rec.pieces[w.pieces[1]].WorldPivot.p - rec.origin * Vector3.new(e[2], e[3], e[4])).Magnitude < 0.01, id .. side .. " stands open") if w.water then check(rec.model:GetAttribute("Water1") == data.water[1].dry, id .. side .. " is dry") end if w.climb then for _, t in ipairs(rec.model.Ladders:GetChildren()) do check(t.CanCollide, id .. " ladder carries") end end end
+		RUN(w.open + 20) check(runs("A"), id .. " waits for the one who stands there") away() RUN(8) check(not runs("A") and not runs("B"), id .. " shuts in both") RUN(w.water and 30 or 6)
+		if w.climb then check(not join.recs.A.model.Ladders:GetChildren()[1].CanCollide, id .. " ladder is up again") end if w.water then check(join.recs.B.model:GetAttribute("Water1") == data.water[1].level, id .. " full again") end
+		use("A", nearAt) check(runs("B"), id .. " now from this side too") away() RUN(w.open + 40) level, tier = 99, 6
+		-- walk through: one mine, its doorway, the way, the unseen change, the other doorway, the other mine, and back; the light never jumps
+		for _, back in ipairs({ false, true }) do
+			me:SetAttribute("UnderSea", nil) char:SetAttribute("Below", nil)
+			local from, to = back and cfg.to.mine or cfg.mine, back and cfg.mine or cfg.to.mine
+			local pts = {}
+			for i = 1, 5 do table.insert(pts, join.copies.A * CFrame.new(-18 + i * 3, 3, 0)) end
+			for i, p in ipairs(path) do table.insert(pts, join.copies[i < #path / 2 and "A" or "B"] * CFrame.new(p[1], p[2] + 3, p[3])) end
+			for i = 1, 5 do table.insert(pts, join.copies.B * CFrame.new(last[1] + i * 3, last[2] + 3, last[3])) end
+			if back then local o = {} for i = #pts, 1, -1 do table.insert(o, pts[i]) end pts = o end
+			away() RUN(4) char:PivotTo(pts[1]) RUN(6)
+			check(me:GetAttribute("InCave") == from, id .. " starts in " .. from .. ", is " .. tostring(me:GetAttribute("InCave")))
+			local before, exp, worst, jump = L.Ambient, L.ExposureCompensation, 0, 0
+			for _, c in ipairs(pts) do
+				char:PivotTo(c)
+				for _ = 1, 6 do
+					RUN(0.1) worst = math.max(worst, math.abs(L.Ambient[1] - before[1]), math.abs(L.Ambient[2] - before[2]), math.abs(L.Ambient[3] - before[3])) jump = math.max(jump, math.abs(L.ExposureCompensation - exp)) before, exp = L.Ambient, L.ExposureCompensation
+					check(L.Brightness < 0.5, id .. " no daylight " .. L.Brightness) check(me:GetAttribute("InCave") ~= nil, id .. " always under a roof")
+				end
+			end
+			RUN(3) check(me:GetAttribute("InCave") == to, id .. " ends in " .. to) check(worst < 9 and jump < 0.08, ("%s light changes slowly, at most %.1f and %.3f"):format(id, worst, jump)) check(char:GetAttribute("Below") == nil, id .. " is not the sea's")
+		end
+		check(hook2.OnInvoke(me, "go", { site = id, deep = true }).ok and char:GetAttribute("Below") == nil, "F2 go " .. id) check(hook2.OnInvoke(me, "work", { site = id, id = w.id, open = true }).ok and runs("B"), "F2 work " .. id)
+		RUN(1) check(hook2.OnInvoke(me, "forget", { site = id }).ok and not next(flags), "F2 forget " .. id) away() RUN(3)
+	end
+	check(not FAILED, "no script error between the mines")
+	EVERY = nil map.Parent = nil
+end
 -- falling out of the world
 do
 	local F = require(SSS.FallRescue) local root = char.PrimaryPart local human = char:FindFirstChildOfClass("Humanoid")

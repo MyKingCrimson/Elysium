@@ -199,3 +199,29 @@ SEA = [80, 84, 82]                              # with the sea's own rock pictur
 for _n, _k, _site, _rock in (('bend_stair', 'stair', 'DrownedStair', [128, 118, 108]), ('bend_gallery', 'gallery', 'AxholmGallery', [104, 98, 96]), ('bend_run', 'run', 'GalleryRun', None)):
     _p, _top = seam(_rock or [104, 98, 96], SEA if _rock else [104, 98, 96])
     MINES[_n] = dict(dir=_n, module='bends', now=_k, site=_site, rock=.16, far=1e9, look=dict(stone='MineRockSea' if _rock else 'MineRockWarm', tint=[226, 226, 226], rock=_top, floor=[int(q * .92) for q in _top], mist=dict(stair=[34, 32, 30]).get(_k, [24, 22, 26]), sea=[20, 34, 42], timber=[118, 98, 80], old=[84, 80, 76]), paint=_p, things={**TIMBER, 'cut': FLAT('OldStone'), 'collar': FLAT('Rock')}, size=46., extra=lambda J: dict(path=[[q[0], q[2], -q[1]] for q in J['path']]))
+
+
+# the ways between the mines (joins.py): each begins in one mine's rock and ends in the other's
+def between(rock_a, rock_b, wet):                # like seam, with the water's dark line in the middle
+    a, b = np.array(rock_a, float), np.array(rock_b, float); top = np.maximum(a, b)
+    def paint(M, v, n, c, noise):
+        from scipy.spatial import cKDTree
+        K = M.PLANS[M.NOW]; P, u = M.fine(M.PATHS[M.NOW]); s = u[cKDTree(P).query(v)[1]] / u[-1]; t = ss(.3, .7, s + .12 * (noise(v, 9.) - .5))[:, None]; line = ss(wet + 1.2, wet - .6, v[:, 2] + .8 * noise(v, 5.)) * .34
+        return c * 1.06 * ((a * (1 - t) + b * t) / top) * (1 - line)[:, None]
+    return paint, [int(q) for q in top]
+
+
+def _glow():
+    import json; return [((p[0], p[2], -p[1]), e, c, None) for p, e, c in json.load(open('out/scene.json'))['glow']]
+
+
+MUSH = MINES['coal']['things']['mush']
+GEMS = dict(shield=((30, 40, 30), (52, 186, 96)), root=((26, 38, 70), (64, 128, 236)), hoist=((38, 24, 58), (150, 96, 214)))
+for _n, _site, _a, _b, _wet, _mist, _tint, _stone in (
+        ('shield', 'ShieldPool', [128, 118, 108], [112, 116, 98], -5, [22, 32, 26], [224, 228, 220], 'MineRockWarm'), ('cistern', 'RedCistern', [112, 110, 102], [150, 118, 96], -3, [36, 30, 24], [226, 218, 206], 'MineRockWarm'),
+        ('root', 'RootWater', [104, 98, 116], [92, 104, 118], -4.5, [20, 30, 44], [214, 220, 232], 'MineRockSea'), ('needle', 'NeedleLake', [104, 98, 96], [122, 116, 108], -4, [18, 30, 30], [216, 222, 220], 'MineRockSea'), ('hoist', 'BucketWell', [128, 118, 108], [104, 98, 116], -30, [32, 27, 42], [222, 216, 226], 'MineRockWarm')):
+    _p, _top = between(_a, _b, _wet)
+    MINES['way_' + _n] = dict(dir='way_' + _n, module='joins', now=_n, site=_site, rock=.17, far=1e9, size=46., paint=_p, look=dict(stone=_stone, tint=_tint, rock=_top, floor=[int(q * .9) for q in _top], mist=_mist, timber=[126, 102, 80], old=[96, 88, 80]),
+        things={**TIMBER, 'cut': FLAT('OldStone'), 'bronze': FLAT('Bronze'), 'statue': FLAT('OldStone'), 'root': ALL('Root', .6, bark((226, 206, 192), (150, 186, 104))), 'mush': MUSH, 'gem': FLAT('Crystal', glass(*GEMS.get(_n, GEMS['hoist']))), 'glow': FLAT('CrystalGlow', AMG)},
+        glow=lambda M: _glow(), make=lambda M: M.moves(M.NOW)[0], poses=lambda M, J: M.moves(M.NOW)[1], water=[dict(level=float(_wet), dry={'cistern': -16.}.get(_n))], extra=lambda J: dict(path=[[q[0], q[2], -q[1]] for q in J['path']]),
+        climb=(lambda M, ray: [(M.Lay('hoist').at(70.6, M.LADDER, -34.), 34.6)]) if _n == 'hoist' else None)

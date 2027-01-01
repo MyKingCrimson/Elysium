@@ -74,6 +74,23 @@ G.Light = {
 	Hand = { colour = { 255, 190, 120 }, range = 22, power = 0.9 }, -- the player's own small lamp, on in the dark
 	Pool = { [0] = 4, [1] = 8, [2] = 14, [3] = 22 }, -- lamps burning at once, by quality
 	Sight = 150, -- a lamp farther than this never burns
+	-- what a mine has of its own; the rest is as above. `shaft`: how the day falls in through its roof (a spot light and a beam one can see)
+	Sites = {
+		HearthholmDelve = { Ambient = 1.35, Outdoor = 1.15, Air = 0.8, Exposure = 0.3, Density = 0.6, shaft = { power = 7, width = 13, haze = 0.3, dust = 7 } },
+		CoalCave = { Ambient = 1.7, Outdoor = 1.5, Air = 0.9, Exposure = 0.4 },
+		AmethystCave = { Ambient = 2.1, Outdoor = 1.8, Air = 1.7, Exposure = 0.55, Haze = 2.6, Crystal = 2.6 },
+		EmeraldCave = { shaft = { power = 5, width = 6, haze = 0.22, dust = 5 } },
+		SapphireCave = { shaft = { power = 4.5, width = 12, haze = 0.2, dust = 5 } },
+	},
+}
+
+-- loose chips of the model that hang in the way: taken out of the rock when a player's machine wakes the mine.
+-- part, the chip's middle (studs from the mouth), how far round it every face goes, and how far up it is put into the rock
+-- meshes whose vertex colours hold working numbers instead of a colour: what the crystal's dark and bright ends look like
+G.Tints = { AmethystCave = { match = "^Move_%a+%d*_crysd$", skip = "Move_core_crysd", dark = { 30, 13, 68 }, bright = { 112, 48, 214 } } }
+
+G.Mends = {
+	HearthholmDelve = { { part = "Rock_17", at = { -113.7, 4.4, 35.5 }, r = 1.2, up = 14 } },
 }
 
 G.Ride = { speed = 16, empty = 34, ramp = 6, wait = 1.2 }
@@ -111,8 +128,9 @@ G.Mines = {
 			{ id = "plug", pieces = { "@plug" }, solid = "shut", ask = { 156, 27.6, -1 }, near = { 172, 33, 3 }, text = "Strike the thin wall", thing = "Daylight behind the stone", hold = 1.5,
 				need = { tier = 1 }, open = 300, saved = true },
 		},
+		-- wide: how much broader the tops are than in the model, so that a jump from a walk reaches the next one
 		-- the stone answers: a step carries for `hold` seconds after its note, else it sinks under whoever stands on it
-		notes = { cross = 7, hold = 45, sink = 7, down = 1.6, back = 5, tune = { 9, 15 }, pitch = { 0.5, 0.56, 0.63, 0.67, 0.75, 0.84, 0.94 } },
+		notes = { cross = 7, hold = 45, sink = 7, down = 2.4, back = 5, wide = 1.25, near = 17, tune = { 9, 15 }, pitch = { 0.5, 0.56, 0.63, 0.67, 0.75, 0.84, 0.94 } },
 	},
 	SapphireCave = {
 		works = {
@@ -157,12 +175,32 @@ G.Mines = {
 -- The ways to the sea below: where the mine's own rock ends (studs from the mouth, quarter turns) and where the way comes out below
 -- (its floor, and quarter turns if the place there asks for a direction: -1 walks towards +z; else it goes on as at the mine).
 -- One stands as soon as its mine has a mouth on the map, the Passage service is in and FallenPartsDestroyHeight is low enough.
+-- With `to` a way ends in another mine instead (the same numbers there: the turn looks out of that mine). Its works are as in G.Mines,
+-- with `beyond`: studs along the way after which a player stands on the far side, from where a shortcut is opened for the first time;
+-- climb: the way's ladders carry only while it is open.
 G.Joins = {
 	DrownedStair = { mine = "HearthholmDelve", at = { 168, -56, 152 }, turn = -1, sea = { -6028, -2929.7, 3834 }, seaTurn = -1 }, -- at the top of the wet steps behind the hearth hall, walking south,
 	AxholmGallery = { mine = "CoalCave", at = { 32, -192, 92 }, turn = -1, sea = { -12250, -2640, -2900 } },
+	ShieldPool = { mine = "LeadCave", at = { 144, -16.05, 44 }, turn = 3, to = { mine = "EmeraldCave", at = { -12, -28.36, 0 }, turn = 2 }, works = {
+		{ id = "gate", pieces = { "gate" }, solid = "shut", ask = { 55.6, -2.5, -4.2 }, beyond = 91, text = "Lift the gate", thing = "War gate", hold = 2, open = 300, saved = true },
+	} },
+	RedCistern = { mine = "EmeraldCave", at = { 116, -41.49, -4 }, turn = 0, to = { mine = "RubyCave", at = { -144, 19.05, -44 }, turn = 1 }, works = {
+		{ id = "drain", pieces = { "wheel", "wheel2" }, solid = "never", ask = { 119.1, 4.1, -2.8 }, near = { 21.4, 3.6, -2.3 }, at = { 70.9, -3, 0.5 }, clear = 90, beyond = 114, text = "Turn the wheel", thing = "Cistern wheel", hold = 3, open = 420, water = true, saved = true },
+	} },
+	RootWater = { mine = "AmethystCave", at = { 176, 31.79, -16 }, turn = 1, to = { mine = "SapphireCave", at = { 168, -19.85, -20 }, turn = 1 }, works = {
+		{ id = "raft", pieces = { "raft" }, solid = "moved", ask = { 82.2, -2, -2.1 }, beyond = 122, text = "Let the raft fall", thing = "Raft on a rope", hold = 1.5, open = 300, saved = true },
+	} },
+	NeedleLake = { mine = "CoalCave", at = { 48, -249.6, -64 }, turn = 1, to = { mine = "LeadCave", at = { 180, -7.97, 4 }, turn = 0 }, works = {
+		{ id = "sluice", pieces = { "board" }, solid = "shut", ask = { 87.7, -1.6, -25.1 }, beyond = 147, text = "Pull up the board", thing = "Sluice in the dam", hold = 2, open = 300, saved = true },
+	} },
+	BucketWell = { mine = "HearthholmDelve", at = { 60, -21.47, -20 }, turn = 1, to = { mine = "AmethystCave", at = { -60, 4.96, 36 }, turn = 2 }, works = {
+		{ id = "ladder", pieces = { "ladder" }, solid = "open", climb = true, ask = { 52, -27, 25.4 }, near = { 39, 3, 25.2 }, beyond = 68, text = "Let the ladder down", thing = "Rope ladder", hold = 1.5, open = 300, saved = true },
+	} },
 }
 G.Join = {
 	Keep = 26, -- studs into the way in which the mine behind you stays awake: until the first corner hides it
+	Sleeve = 15, -- studs of hewn doorway between a mine's hall and the start of a way to another mine: they belong to the mine
+	Width = 20, -- half the breadth of the halls on the ways between mines: so far from the middle line the Passage service still counts people
 	Under = -1000, -- below this height nothing is a mine any more, it is the sea's
 	-- the sea's own light, until ReplicatedStorage.Below brings its table
 	Look = { ambient = { 20, 29, 34 }, exposure = 0.15, shine = 0.12, density = 0.38, haze = 1.6, mist = { 30, 48, 57 }, far = { 10, 17, 21 } },

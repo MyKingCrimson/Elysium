@@ -41,6 +41,12 @@ def tube(P, w, h, seed=5, ends=(1, 1), st=1., beds=False):
     d = np.maximum(np.maximum(lat - W - .35 * np.sin(x * .5 + y * .4 + z * .7) + np.maximum(0, dz - H * .5) * (.25 if beds else .6), dz - H - .5 * np.sin(x * .4 + y * .3)), -dz); amp = np.where(dz < 1.3, .13, .85)
     for e, k, sg in ((ends[0], 0, -1), (ends[1], len(L) - 1, 1)):                     # an open end is cut straight across
         if e: n = T[k] * [1, 1, 0]; o = ((x - L[k][0]) * n[0] + (y - L[k][1]) * n[1]) * sg; m = np.abs(s - u[k]) < 14; d = np.where(m, np.maximum(d, o + .01), d); amp = np.where(m & (np.abs(o) < 1.2), 0, amp)
+    return skin(d, amp, X, Y, Z, lo, st, seed, beds, L, T, ends)
+
+
+def skin(d, amp, X, Y, Z, lo, st, seed, beds, L, T, ends):
+    """the blocks and breaks of the rock on a hollow given as distances on a grid"""
+    from scipy.spatial import cKDTree; from scipy.ndimage import gaussian_filter; from skimage.measure import marching_cubes
     I = np.argwhere(np.abs(d) < 5); p = np.stack([X[I[:, 0]], Y[I[:, 1]], Z[I[:, 2]]], -1); g = np.random.default_rng(seed); out = np.zeros(len(p)); wob = np.stack([np.sin(p[:, 1] * .21 + p[:, 2] * .13), np.sin(p[:, 2] * .19 + p[:, 0] * .17), np.sin(p[:, 0] * .23 + p[:, 1] * .11)], -1); a, b = p.min(0) - 4, p.max(0) + 4
     for sz, k in (((13, 13, 7), 1.), ((7, 7, 4.4), .7), ((4, 4, 2.7), .34)):
         n = int(np.prod(b - a) / np.prod(sz)); C = g.uniform(a, b, (n, 3)) / sz; e, j = cKDTree(C).query((p + wob) / sz, k=2, workers=4); o = g.uniform(-.32, 1, n); R = g.normal(0, .24, (n, 3))
@@ -64,12 +70,13 @@ def sight(v, f, P, most=45.):
     from mathutils import Vector as Q; from mathutils.bvhtree import BVHTree
     t = BVHTree.FromPolygons(v.tolist(), f.tolist()); L, u = fine(P, 2.); far = 0; k = None
     side = np.gradient(L, axis=0)[:, [1, 0, 2]] * [1, -1, 0]; side /= np.linalg.norm(side, axis=1)[:, None]; E = [L + side * a + [0, 0, h] for a in (-3, 0, 3) for h in (2.5, 7.5)]
+    ok = np.abs(np.gradient(L[:, 2])) < 2.
     for A in E:
         for B in E:
             for i in range(0, len(L), 2):
                 for j in range(i + 8, len(L), 2):
                     d = B[j] - A[i]; l = np.linalg.norm(d)
-                    if l > far and t.ray_cast(Q(A[i]), Q(d / l), l)[0] is None: far, k = l, (round(u[i]), round(u[j]))
+                    if ok[i] and ok[j] and l > far and t.ray_cast(Q(A[i]), Q(d / l), l)[0] is None: far, k = l, (round(u[i]), round(u[j]))
     print(f'   longest sight {far:.1f} studs, between {k}; way {u[-1]:.0f} studs'); return far
 
 

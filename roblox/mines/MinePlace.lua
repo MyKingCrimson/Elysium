@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: puts a mine into the world (model, hollow ground, water, ore, ladders) and knows who is inside which mine.
 -- Dependencies: MineConfig, MineRules, Data (ReplicatedStorage.Mines); models in ServerStorage.MineModels; CraftWorld calls build.
--- Public: has(site), build(site, W, atPos?, rng) -> record?, watch(), siteAt(pos) -> in, near; records, joins
+-- Public: has(site), build(site, W, atPos?, rng) -> record?, watch(), siteAt(pos) -> in, near, ladders(list, origin) -> Folder; records, joins
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -66,12 +66,27 @@ local function fill(origin: CFrame, x: number, y: number, z: number, sx: number,
 end
 
 -- fills or empties the water of one basin between two heights
-function P.water(rec: Record, basin: any, low: number, high: number, wet: boolean)
+function P.water(rec: any, basin: any, low: number, high: number, wet: boolean)
 	local b = basin.boxes
 	for i = 1, #b, 6 do
 		local y, h = R.slab(b[i + 1], b[i + 4], low, high)
 		if y and h then fill(rec.origin, b[i], y, b[i + 2], b[i + 3], h, b[i + 5], wet and Enum.Material.Water or Enum.Material.Air) end
 	end
+end
+
+-- ropes and rungs are climbed on hidden trusses
+function P.ladders(list: { { number } }, origin: CFrame): Folder
+	local ladders = Instance.new("Folder")
+	ladders.Name = "Ladders"
+	for _, c in ipairs(list) do
+		local t = Instance.new("TrussPart")
+		local h = math.max(2, math.floor(c[4] / 2) * 2)
+		t.Size = Vector3.new(2, h, 2)
+		t.CFrame = origin * CFrame.new(c[1], c[2] + h / 2, c[3])
+		t.Anchored, t.Transparency, t.CastShadow = true, 1, false
+		t.Parent = ladders
+	end
+	return ladders
 end
 
 function P.build(site: any, W: any, gridOrigin: Vector3?, rng: Random): Record?
@@ -120,18 +135,7 @@ function P.build(site: any, W: any, gridOrigin: Vector3?, rng: Random): Record?
 	}
 	for _, basin in ipairs(data.water) do P.water(rec, basin, -1e4, basin.level, true) end
 
-	-- ropes and rungs are climbed on hidden trusses
-	local ladders = Instance.new("Folder")
-	ladders.Name = "Ladders"
-	for _, c in ipairs(data.climb) do
-		local t = Instance.new("TrussPart")
-		local h = math.max(2, math.floor(c[4] / 2) * 2)
-		t.Size = Vector3.new(2, h, 2)
-		t.CFrame = o * CFrame.new(c[1], c[2] + h / 2, c[3])
-		t.Anchored, t.Transparency, t.CastShadow = true, 1, false
-		t.Parent = ladders
-	end
-	ladders.Parent = model
+	P.ladders(data.climb, o).Parent = model
 
 	local home = workspace:FindFirstChild("Mines")
 	if not home then
@@ -163,8 +167,18 @@ function P.siteAt(pos: Vector3): (string?, string?)
 			local q = cf:PointToObjectSpace(pos)
 			if R.inside(join.data.air, q.X, q.Y, q.Z) then
 				-- up to the first corner the mine can still be seen, so it stays awake
-				if side == "A" and R.nearestOn(join.path, q.X, q.Y, q.Z) < G.Join.Keep then return join.mine, join.mine end
+				local s = R.nearestOn(join.path, q.X, q.Y, q.Z)
+				if side == "A" and s < G.Join.Keep then return join.mine, join.mine end
+				if join.to and side == "B" and s > join.length - G.Join.Keep then return join.to, join.to end
 				return id, id
+			elseif join.to then -- the hewn doorway before it
+				local far = join.path[#join.path]
+				local x, y, z = q.X, q.Y, q.Z
+				if side == "B" then x, y, z = far[1] - q.X, q.Y - far[2], q.Z - far[3] end
+				if x > -G.Join.Sleeve and x <= 0 and y > -1.5 and y < 11 and math.abs(z) < 6 then
+					local mine = side == "A" and join.mine or join.to
+					return mine, mine
+				end
 			end
 		end
 	end
@@ -195,8 +209,9 @@ function P.watch()
 					local low = root.Position.Y < G.Join.Under
 					if id then -- on a way down the mark comes at its top: the sea's guard kills whoever is deep without it, and it may look first
 						local char = player.Character :: Model
-						if (G.Joins[id] or root.Position.Y < -300) and not char:GetAttribute("Below") then char:SetAttribute("Below", "Way") end
-						if root.Position.Y > -200 and not G.Joins[id] and char:GetAttribute("Below") then char:SetAttribute("Below", nil) end
+						local sea = G.Joins[id] and G.Joins[id].sea
+						if (sea or root.Position.Y < -300) and not char:GetAttribute("Below") then char:SetAttribute("Below", "Way") end
+						if root.Position.Y > -200 and not sea and char:GetAttribute("Below") then char:SetAttribute("Below", nil) end
 					elseif low and mine[player] then
 						mine[player] = nil
 						player:SetAttribute("InCave", "Below") -- no weather and no open sea under the continent

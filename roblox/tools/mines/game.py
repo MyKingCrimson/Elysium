@@ -230,7 +230,7 @@ def run(name):
             O.add(f'Move_{d}_{k}', q[0], q[1], np.clip(q[3], 0, 1), q[2], mat=K['moving'][d].get(k, dict(wood='Timber', iron='Iron', rope='Rope').get(k, k)), kind='Move', move=d); dyn.setdefault(d, []).append(O.parts[-1]['name'])
     # ---- moving pieces that only the game has (a skip under the crane), and one grown thing cut into links
     for d, mats in (K['make'](M) if K.get('make') else {}).items():
-        for k, q in mats.items(): O.add(f'Move_{d}_{k}', *[np.asarray(z, float) for z in (q[0], q[1], np.clip(q[3], 0, 1), q[2])], mat=dict(wood='Timber', iron='Iron', rope='Rope', rock='Rock')[k], kind='Move', move=d)
+        for k, q in mats.items(): O.add(f'Move_{d}_{k}', *[np.asarray(z, float) for z in (q[0], q[1], np.clip(q[3], 0, 1), q[2])], mat=dict(wood='Timber', iron='Iron', rope='Rope', rock='Rock', bronze='Bronze')[k], kind='Move', move=d)
     for d, (key, n) in K.get('links', {}).items():
         P_, N_, C_, U_ = O.drop(next(r_['name'] for r_ in O.parts if r_.get('move') == d)); line = np.asarray(J[key], float); mid = P_.reshape(-1, 3, 3).mean(1); who = np.minimum(cKDTree(line).query(mid)[1] * n // len(line), n - 1)
         for i in range(n):
