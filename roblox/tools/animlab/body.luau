@@ -207,6 +207,12 @@ do
 		local ct = wantCarry and (weights.travel or weights.move) or 0
 		self.carryW += (ct - self.carryW) * (1 - math.exp(-(ACFG.Loco.CarryRate or 9) * dt))
 		local carry = self.carryW > 0.01 and LOCO.carryPose(carryClass, weights.run, {}) or nil
+		-- laid over the movement pose: self.over = "fright" | "carrying"
+		if self.over and MODS.LowStances then
+			local LOW = require({ __mod = "LowStances" })
+			self.overW = (self.overW or 0) + (1 - (self.overW or 0)) * (1 - math.exp(-10 * dt))
+			if self.over == "fright" then LOW.fright(pose, self.overW, self.overSide, weights.phase) else LOW.carrying(pose, self.overW, weights.phase) end
+		end
 		local combatW, moveW = 1 - (weights.full or 0), 1 - self.fullW
 		local upperMove = attacking and 0.35 or 1
 		for _, key in ipairs(ORDER) do

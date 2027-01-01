@@ -29,6 +29,12 @@ for (const p of o.panels) {
   const J = cache[p.file] || (cache[p.file] = JSON.parse(fs.readFileSync(p.file, "utf8"))), F = J.frames[p.frame], faces = [];
   const F0 = p.origin != null ? J.frames[p.origin] : F, root = [F0[0], 0, F0[2]]; // origin: a frame whose place the picture keeps, so a standing foot stands still
   for (let k = 0; k < 15; k++) { if (p.only && !p.only.includes(k)) continue; const a = F.slice(k * 7, k * 7 + 7); boxFaces([a[0] - root[0], a[1], a[2] - root[2]], a.slice(3), SIZE[k].map(x => x / 2), COL[k], faces); }
+  if (p.with) { // a second figure in the same picture: { file, frame, at: [x, y, z] of its hips, yaw: degrees }
+    const J2 = cache[p.with.file] || (cache[p.with.file] = JSON.parse(fs.readFileSync(p.with.file, "utf8"))), G = J2.frames[p.with.frame];
+    const h = (p.with.yaw || 0) * Math.PI / 360, qy = [Math.cos(h), 0, Math.sin(h), 0];
+    const mul = (q, r) => [q[0] * r[0] - q[1] * r[1] - q[2] * r[2] - q[3] * r[3], q[0] * r[1] + q[1] * r[0] + q[2] * r[3] - q[3] * r[2], q[0] * r[2] - q[1] * r[3] + q[2] * r[0] + q[3] * r[1], q[0] * r[3] + q[1] * r[2] - q[2] * r[1] + q[3] * r[0]];
+    for (let k = 0; k < 15; k++) { const b = G.slice(k * 7, k * 7 + 7), d = rot(qy, [b[0] - G[0], b[1] - G[1], b[2] - G[2]]); boxFaces([d[0] + p.with.at[0], d[1] + p.with.at[1], d[2] + p.with.at[2]], mul(qy, b.slice(3)), SIZE[k].map(x => x / 2), k === 1 || k === 3 || k === 6 ? "#5b6b4a" : COL[k], faces); }
+  }
   const wp = (a, reach, butt) => { const mid = rot(a.slice(3), [0, (reach - butt) / 2, 0]); boxFaces([a[0] - root[0] + mid[0], a[1] + mid[1], a[2] - root[2] + mid[2]], a.slice(3), [0.07, (reach + butt) / 2, 0.12], "#c9ccd2", faces); };
   if (J.reach > 0 && !p.only) { wp(F.slice(105, 112), J.reach, J.butt); const l = F.slice(112, 119); if (l[3] !== 1 || l[0] !== 0) { if (/Twin|Kali/.test(J.weapon)) wp(l, J.reach, J.butt); } }
   faces.sort((a, b) => a.depth - b.depth);

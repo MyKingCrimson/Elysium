@@ -9,7 +9,16 @@ local frames, marks = {}, {}
 local function run(n) for _ = 1, n do b:step(DT, Vector3.zero) table.insert(frames, b:record()) end end
 local function play(name) table.insert(marks, string.format('[%d,"%s"]', #frames, name)) local c = LOW.clip(name, b:stancePose()) b:play(c, nil, 6) return c end
 for _ = 1, 40 do b:step(DT, Vector3.zero) end
-if what == "sit" then
+if what == "flinch" then
+	run(6) run(play("flinch").len + 12)
+elseif what == "carried" or what == "flat" then
+	run(play(what).len + 20)
+elseif what == "fright" or what == "carrying" then
+	b.over = what b.sprinting = what == "fright"
+	local v = Vector3.new(0, 0, what == "fright" and -25 or -8.8)
+	for _ = 1, 90 do b:step(DT, v) end
+	for _ = 1, 40 do b:step(DT, v) table.insert(frames, b:record()) end
+elseif what == "sit" then
 	run(6) run(play("sitdown").len + 30) run(play("situp").len + 10)
 else
 	run(6) run(play("liedown").len + 20)

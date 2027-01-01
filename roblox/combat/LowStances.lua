@@ -8,8 +8,15 @@
 --       "sitdown"  from the stance onto the ground        (hold: stays seated, breathing)
 --       "situp"    from sitting back into the stance
 --       "liedown"  from the stance onto the front, slowly (hold)
---       "crawl"    one cycle of crawling on the front; clip.loop = true, clip.stride = studs it covers
+--       "crawl"    one cycle of crawling on the front; clip.loop = true, clip.stride = studs it covers,
+--                  clip.travel = the share of the stride done at each tenth of the clip (it moves in two hauls)
 --       "lie"      lying on the front, still (hold, breathing) — the pose a crawl stops in
+--       "flinch"   frightened: jerks back, hands up, head away, a step back, and into the stance again
+--       "carried"  rescue: hanging limp over the carrier's shoulders (hold); add carriedSway each frame
+--       "flat"     rescue: lying flat on the front, out cold (hold)
+--   LowStances.fright(pose, w, side, phase)    frightened run: laid over Locomotion's pose (head turned back)
+--   LowStances.carrying(pose, w, phase) -> sink   rescue: carrying somebody over the shoulders, over Locomotion's pose
+--   LowStances.carriedSway(pose, phase, w)     the carried body swings with the carrier's step
 --   LowStances.Crouch        the crouch is not a clip: the legs stay with Locomotion, which walks them in every
 --       direction. It is a pose for hips, chest, head and arms plus how far the hips drop:
 --       { sink = studs, pace = share of the walking speed, free = pose (empty hands), armed = pose (weapon held: the
@@ -29,7 +36,7 @@ local L = {}
 local bake, standing, P = Reactions.bake, Reactions.standing, Reactions.Poses
 local function fr(seconds) return math.max(2, math.floor(seconds * CFG.FPS + 0.5)) end
 
-L.Seconds = { sitdown = 1.0, situp = 0.85, liedown = 1.1, crawl = 1.3 }
+L.Seconds = { sitdown = 1.0, situp = 0.85, liedown = 1.1, crawl = 1.3, flinch = 0.55 }
 
 ---------------------------------------------------------------------------
 -- Key poses (degrees, WeaponAnims convention: hip +x = thigh forward, knee -x = bent, R +x = leaning back)
@@ -54,18 +61,26 @@ local ALLFOURS = { R = { -72, 0, 0 }, W = { -6, 0, 0 }, N = { 30, 0, 0 },
 local PRONE = { R = { -90, 0, 0 }, W = { 10, 0, 0 }, N = { 34, 0, 0 },
 	RS = { 150, 0, 34 }, RE = { 70, 0, 0 }, RW = { -70, 0, 0 }, LS = { 150, 0, -34 }, LE = { 70, 0, 0 }, LW = { -70, 0, 0 },
 	RH = { 2, 0, 10 }, RK = { -6, 0, 0 }, RA = { -56, 0, 0 }, LH = { 2, 0, -10 }, LK = { -6, 0, 0 }, LA = { -56, 0, 0 } }
--- the crawl: one arm reaches while the knee of the other side is drawn up, then the body is pulled past them
-local function crawlKey(side)
-	-- side 1: right arm reaches, left knee up; -1 the mirror
-	local reach, pull = { 172, 0, 26 }, { 118, 0, 44 }
-	local p = { R = { -90, 0, 7 * side }, W = { 8, -9 * side, 0 }, N = { 32, 6 * side, 0 },
-		RW = { -70, 0, 0 }, LW = { -70, 0, 0 }, RA = { -56, 0, 0 }, LA = { -56, 0, 0 } }
+-- the crawl, in two poses a side. Reach: one arm goes out long, its shoulder forward and low, the knee of the other
+-- side drawn up beside the hip. Pull: that arm folds under the shoulder and the chest drags up to the hand while the
+-- drawn-up knee pushes the leg long again; the other arm is already on its way forward.
+local function crawlKey(side, pull)
 	local a, b = side > 0 and "R" or "L", side > 0 and "L" or "R"
 	local sa, sb = side > 0 and 1 or -1, side > 0 and -1 or 1
-	p[a .. "S"], p[a .. "E"] = { reach[1], 0, reach[3] * sa }, { 24, 0, 0 }
-	p[b .. "S"], p[b .. "E"] = { pull[1], 0, pull[3] * sb }, { 104, 0, 0 }
-	p[a .. "H"], p[a .. "K"] = { -4, 0, 8 * sa }, { -4, 0, 0 } -- this side's leg trails long
-	p[b .. "H"], p[b .. "K"] = { 60, 0, 60 * sb }, { -80, 0, 0 } -- the other knee comes up beside the hip
+	local p = { RW = { -70, 0, 0 }, LW = { -70, 0, 0 }, RA = { -56, 0, 0 }, LA = { -56, 0, 0 } }
+	if not pull then
+		p.R, p.W, p.N = { -90, 0, 8 * side }, { 2, -20 * side, -6 * side }, { 30, 14 * side, 0 }
+		p[a .. "S"], p[a .. "E"] = { 176, 0, 14 * sa }, { 4, 0, 0 } -- long
+		p[b .. "S"], p[b .. "E"] = { 96, 0, 46 * sb }, { 126, 0, 0 } -- folded by the ribs, elbow out
+		p[a .. "H"], p[a .. "K"] = { -4, 0, 6 * sa }, { -4, 0, 0 }
+		p[b .. "H"], p[b .. "K"] = { 60, 0, 60 * sb }, { -80, 0, 0 }
+	else
+		p.R, p.W, p.N = { -90, 0, -3 * side }, { 16, -4 * side, 0 }, { 24, 0, 0 } -- the chest is up on the pulling arm
+		p[a .. "S"], p[a .. "E"] = { 112, 0, 30 * sa }, { 108, 0, 0 }
+		p[b .. "S"], p[b .. "E"] = { 138, 0, 30 * sb }, { 66, 0, 0 }
+		p[a .. "H"], p[a .. "K"] = { 14, 0, 18 * sa }, { -22, 0, 0 } -- this knee starts to come up
+		p[b .. "H"], p[b .. "K"] = { 14, 0, 26 * sb }, { -16, 0, 0 } -- the push is spent: the leg is nearly long
+	end
 	return p
 end
 
@@ -113,19 +128,54 @@ end
 BUILD.crawl = function()
 	local n = fr(L.Seconds.crawl)
 	local h = math.floor(n / 2)
-	local a, b = crawlKey(1), crawlKey(-1)
-	-- the pulled pose is held a moment: the body moves in two hauls, not in one even glide
+	local reachR, pullR, reachL, pullL = crawlKey(1), crawlKey(1, true), crawlKey(-1), crawlKey(-1, true)
+	-- the reach is held a moment and the pull is quick: the body moves in two hauls, not in one even glide
 	local clip = bake("crawl", n, {
-		{ f = 0, pose = a, down = 1 },
-		{ f = math.floor(h * 0.3), pose = a, down = 1, lift = 0.05 },
-		{ f = h, pose = b, down = 1, lift = 0 },
-		{ f = h + math.floor(h * 0.3), pose = b, down = 1, lift = 0.05 },
-		{ f = n, pose = a, down = 1, lift = 0 },
+		{ f = 0, pose = reachR, down = 1 },
+		{ f = math.floor(h * 0.22), pose = reachR, down = 1 },
+		{ f = math.floor(h * 0.62), pose = pullR, down = 1 },
+		{ f = h, pose = reachL, down = 1 },
+		{ f = h + math.floor(h * 0.22), pose = reachL, down = 1 },
+		{ f = h + math.floor(h * 0.62), pose = pullL, down = 1 },
+		{ f = n, pose = reachR, down = 1 },
 	})
 	clip.loop, clip.stride = true, 2.2 -- two hauls of 1.1 studs: play it at speed / stride cycles a second
+	-- the share of the stride covered at each tenth of the clip: the body moves during the pulls, not during the reaches
+	clip.travel = { 0, 0, 0.02, 0.2, 0.42, 0.5, 0.5, 0.52, 0.7, 0.92, 1 }
 	return clip
 end
-L.Names = { "sitdown", "situp", "liedown", "lie", "crawl" }
+-- frightened: the body jerks back from what it saw, hands up, head turned away, one foot steps back; then the stance again
+BUILD.flinch = function(stance)
+	local n = fr(L.Seconds.flinch)
+	local home = standing(0, stance)
+	local function at(u) return math.max(1, math.floor(n * u)) end
+	local away = { R = { 12, -14, 0 }, W = { 18, -16, 0 }, N = { -6, -38, 8 },
+		RS = { 64, 0, 36 }, RE = { 112, 0, 0 }, RW = { -30, 0, 0 }, LS = { 84, 0, -22 }, LE = { 96, 0, 0 }, LW = { -40, 0, 0 } }
+	local back = { home.feet.R[1] + 0.1, home.feet.R[2] + 0.7 }
+	return bake("flinch", n, {
+		home,
+		{ f = at(0.16), pose = away, sink = home.sink + 0.18, feet = { R = { back[1], back[2], 0.25, 20 }, L = home.feet.L } },
+		{ f = at(0.34), pose = away, sink = home.sink + 0.3, feet = { R = back, L = home.feet.L } },
+		{ f = at(0.6), pose = Clips.lerpPose(away, stance, 0.35), sink = home.sink + 0.22, feet = { R = back, L = home.feet.L } },
+		{ f = at(0.82), pose = Clips.lerpPose(away, stance, 0.85), sink = home.sink + 0.08, feet = { R = { home.feet.R[1], home.feet.R[2] + 0.3, 0.2, 10 }, L = home.feet.L } },
+		standing(n, stance),
+	})
+end
+-- rescue: the one who is carried hangs limp across the carrier's shoulders, face down, folded at the waist
+-- (the root is put there by whoever welds the two; this is only the shape of the body)
+local DRAPED = { R = { -84, 0, 0 }, W = { -34, 6, 0 }, N = { 18, 20, 0 },
+	RS = { 104, 0, 10 }, RE = { 12, 0, 0 }, RW = { -20, 0, 0 }, LS = { 98, 0, -14 }, LE = { 20, 0, 0 }, LW = { -26, 0, 0 },
+	RH = { 52, 0, 6 }, RK = { -34, 0, 0 }, RA = { -30, 0, 0 }, LH = { 44, 0, -8 }, LK = { -48, 0, 0 }, LA = { -34, 0, 0 } }
+BUILD.carried = function()
+	local clip = bake("carried", 8, { { f = 0, pose = DRAPED }, { f = 8, pose = DRAPED } }, { hold = true })
+	clip.full = true
+	return clip
+end
+-- rescue: lying flat on the front, out cold (the pose a fallen body ends in: arms where they fell, head to the side)
+BUILD.flat = function()
+	return bake("flat", 8, { { f = 0, pose = P.OnFace, down = 1 }, { f = 8, pose = P.OnFace, down = 1 } }, { hold = true, alive = 0.8 })
+end
+L.Names = { "sitdown", "situp", "liedown", "lie", "crawl", "flinch", "carried", "flat" }
 
 local cache = setmetatable({}, { __mode = "k" })
 local NONE = {}
@@ -179,6 +229,52 @@ function L.crouch(pose, w, how, have, class)
 		end
 	end
 	return math.max(0, c.sink - (have or 0)) * w
+end
+
+---------------------------------------------------------------------------
+-- Laid over a finished movement pose (Locomotion's, before the joints are set): w = 0..1
+---------------------------------------------------------------------------
+local function lay(pose, key, x, y, z, w)
+	local v = pose[key]
+	if not v then v = { 0, 0, 0 } pose[key] = v end
+	v[1] += x * w v[2] += y * w v[3] += z * w
+end
+local function set(pose, key, x, y, z, w)
+	local v = pose[key]
+	if not v then v = { 0, 0, 0 } pose[key] = v end
+	v[1] += (x - v[1]) * w v[2] += (y - v[2]) * w v[3] += (z - v[3]) * w
+end
+-- Frightened, running: the head is turned back over the shoulder at what it flees (side 1 = over the right, -1 the
+-- left), the chest follows a little, the shoulders are up and the arms pump short and high. Use pace for the hurry.
+L.Fright = { head = 58, chest = 16, pace = 1.12 }
+function L.fright(pose, w, side, phase)
+	side = side or 1
+	local F = L.Fright
+	lay(pose, "N", -4, -F.head * side, 6 * side, w)
+	lay(pose, "W", -8, -F.chest * side, 0, w)
+	lay(pose, "R", -4, 0, 0, w)
+	local pump = math.sin(phase or 0)
+	lay(pose, "RS", 12, 0, 10, w) lay(pose, "RE", 34 + 8 * pump, 0, 0, w)
+	lay(pose, "LS", 12, 0, -10, w) lay(pose, "LE", 34 - 8 * pump, 0, 0, w)
+end
+-- Carrying somebody over the shoulders: both hands hold the load by an arm and a leg, the back is bent under it,
+-- the head is pushed forward, the knees give at every step. Returns the extra drop of the hips; pace is the share
+-- of the walking speed whoever moves the body should allow.
+L.Carrying = { sink = 0.16, pace = 0.55, step = 0.05 }
+function L.carrying(pose, w, phase)
+	local C = L.Carrying
+	set(pose, "RS", 58, 0, 52, w) set(pose, "RE", 118, 0, 0, w) set(pose, "RW", -30, 0, 0, w)
+	set(pose, "LS", 50, 0, -58, w) set(pose, "LE", 112, 0, 0, w) set(pose, "LW", -30, 0, 0, w)
+	lay(pose, "R", -7, 0, 0, w) lay(pose, "W", -15, 0, 0, w) lay(pose, "N", 20, 0, 0, w)
+	return (C.sink + C.step * math.abs(math.sin(phase or 0))) * w
+end
+-- Being carried: the limp body swings with the carrier's step (phase = the carrier's weights.phase)
+function L.carriedSway(pose, phase, w)
+	local s, c = math.sin(phase or 0), math.cos(phase or 0)
+	lay(pose, "RS", 7 * s, 0, 0, w) lay(pose, "LS", 7 * c, 0, 0, w)
+	lay(pose, "RE", 5 + 5 * c, 0, 0, w) lay(pose, "LE", 5 + 5 * s, 0, 0, w)
+	lay(pose, "RK", -6 - 6 * s, 0, 0, w) lay(pose, "LK", -6 - 6 * c, 0, 0, w)
+	lay(pose, "N", 5 * s, 0, 3 * c, w)
 end
 
 return L
