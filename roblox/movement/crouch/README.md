@@ -13,3 +13,4 @@ Largest one-frame change of a hand's speed, in studs/s, before and after: sprint
 Not checked: Studio, lag, phone, fps.
 ## Build
 `python3 ../rigging/build.py LIVE_DIR OUT.lua JOINED_DIR --set .`, then `../rigging/dryrun.py`. LIVE_DIR must hold the scripts after the climbing installer.
+Then `python3 ../rigging/globals.py LUAU_COMPILE JOINED_DIR/*.lua`: names nobody declares (the dry run only compares text; such a name gave an error every frame in the first climbing installer).

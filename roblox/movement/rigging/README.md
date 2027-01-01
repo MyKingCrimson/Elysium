@@ -20,3 +20,4 @@ Check, install, install again, undo on the scripts of "part-1-done 1jan 1945", o
 Not checked: Studio, physics at the landing, real lag, phone, gamepad, fps.
 ## Build
 `python3 build.py LIVE_DIR OUT.lua JOINED_DIR`, then `python3 dryrun.py LUAU LIVE_DIR OUT.lua JOINED_DIR`. LIVE_DIR holds the game's scripts, one file each, named by path. places.py says what hooks in where.
+Then `python3 globals.py LUAU_COMPILE JOINED_DIR/*.lua`: names nobody declares (the dry run only compares text).

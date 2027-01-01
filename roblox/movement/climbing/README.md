@@ -21,3 +21,4 @@ Not checked: Studio, real physics, lag, phone, gamepad, fps, the ladder pose.
 ## Build
 This file was built with the Locomotion of commit 3ebf5d60 plus the new L.Stow (the softer starts and stops come with the crouch walk's installer), and with `--over DIR` (the scripts as the first version left them).
 `python3 ../rigging/build.py LIVE_DIR OUT.lua JOINED_DIR --set .`, then `python3 ../rigging/dryrun.py LUAU LIVE_DIR OUT.lua JOINED_DIR`. places.py says what hooks in where; the places in Parkour come from `tools/animlab/climb/patch.py`.
+Then `python3 ../rigging/globals.py LUAU_COMPILE JOINED_DIR/*.lua`: names nobody declares (the dry run only compares text; such a name gave an error every frame in the first climbing installer).

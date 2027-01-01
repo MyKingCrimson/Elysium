@@ -902,7 +902,7 @@ RunService.PreSimulation:Connect(function(dt)
 				end
 			end
 		end
-		if root then SCALE.plant(char, root, r.joints, dt, weights.stow, opts.long or carryClass) end -- [WallScale]
+		if root then SCALE.plant(char, root, r.joints, dt, weights.stow, r.locoOpts.long or carryClass) end -- [WallScale]
 
 		if DEBUG.enabled then
 			local frame = p and frameOf(p, t)

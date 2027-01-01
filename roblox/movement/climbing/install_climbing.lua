@@ -744,7 +744,7 @@ KIN.floorShare(w, weights.full or 0, weights.long), weights.long) -- [WallScale]
 			local frame]=], [=[
 			end
 		end
-		if root then SCALE.plant(char, root, r.joints, dt, weights.stow, opts.long or carryClass) end -- [WallScale]
+		if root then SCALE.plant(char, root, r.joints, dt, weights.stow, r.locoOpts.long or carryClass) end -- [WallScale]
 
 		if DEBUG.enabled then
 			local frame]=] }

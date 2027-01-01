@@ -35,8 +35,8 @@ RIGGING.start()
 
 		-- the weapon turns in the fist so the edge leads the cut ------------------------
 """),
-("""		if root then SCALE.plant(char, root, r.joints, dt, weights.stow, opts.long or carryClass) end -- [WallScale]
-""", """		if root then SCALE.plant(char, root, r.joints, dt, weights.stow, opts.long or carryClass) end -- [WallScale]
+("""		if root then SCALE.plant(char, root, r.joints, dt, weights.stow, r.locoOpts.long or carryClass) end -- [WallScale]
+""", """		if root then SCALE.plant(char, root, r.joints, dt, weights.stow, r.locoOpts.long or carryClass) end -- [WallScale]
 		if root then RIGGING.plant(char, root, r.joints, dt) end -- [ElysiumRigging] last of all: hands and feet on the ropes
 """),
 ("""	if (char:GetAttribute("CombatPhase") or "idle") ~= "idle" or r.play or r.guardMode ~= "off" then return nil end
