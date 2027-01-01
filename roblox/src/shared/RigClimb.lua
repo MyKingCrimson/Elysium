@@ -1,19 +1,20 @@
 --!strict
 -- Purpose: how a body climbs a ship's shrouds: up the steps inside a high bulwark, swings round the ropes from there or from the deck, goes up rung by rung, keeps a lookout at the masthead, slides down the ropes. Pure maths, no instances; everything in ship space.
 -- Dependencies: none. Whoever moves the body places the root by `Shape`, poses it and plants hands and feet with WeaponAnims.armTo / legTo.
--- Public: RigClimb.ladder(fore, aft, top, more?) -> Ladder; .rungs(ladder) -> { { Vector3 } } (both ends of each); .new(ladder, from, yaw, way?) -> State; .step(s, dt, ask) -> Shape; .show(ladder, at, v, slide, look) -> Shape; .ladders(hullId) -> { Ladder }; .CFG
+-- Public: RigClimb.ladder(fore, aft, top, more?) -> Ladder; .rungs(ladder) -> { { Vector3 } } (both ends of each); .new(ladder, from, yaw, way?) -> State; .step(s, dt, ask) -> Shape; .show(ladder, at, v, slide, look) -> Shape; .ladders(hullId) -> { Ladder }; .near(hullId, at) -> boolean (the server's check); .CFG
 
 local RigClimb = {}
 
 RigClimb.CFG = {
 	Rung = 1.35, -- studs between two ratlines
-	Up = 11, UpFast = 15, Down = 9, Gain = 5, -- studs/s along the ropes, and how quickly the body gets there (per second)
+	Up = 7, UpFast = 8.8, Down = 7, Gain = 5, -- studs/s along the ropes, and how quickly the body gets there (per second)
 	Slide = 30, SlidePull = 34, SlideBrake = 62, -- studs/s, studs/s2: letting go, and catching oneself before the rail
 	SwingSeconds = 0.66, OffSeconds = 0.56, -- round the shrouds from the deck, and back
 	First = 2.7, Last = 5.4, -- the body's middle over the foot of a bulwark's steps, and under the top of the ropes at the highest place
 	Out = 1.5, OutSlide = 1.62, Lift = 0.22, -- studs from the ropes to the middle of the body, and how much taller it stands than its rungs
 	Hand = 0.62, Foot = 0.42, -- half the width between the hands and between the feet, where the ropes leave room
 	WallHalf = 0.45, WallOver = 0.6, WallIn = 0.3, -- steps inside a bulwark: half their width, how far the body's middle comes over the rail, seconds from the deck onto them
+	Slack = 14, -- studs the server allows between a climber and the ropes
 	Turn = math.rad(82), -- how far the lookout opens away from the ropes
 }
 local C = RigClimb.CFG
@@ -98,8 +99,7 @@ local function limb(s: number, rung: number, low: number, off: number): (number,
 	local k, p = math.floor(q), q % 1
 	local base = (k - off) * cycle + low -- the rung it leaves; on it for the second half of the last cycle
 	if p < 0.5 then
-		local u = smooth(p / 0.46)
-		return base + cycle * u, math.sin(math.pi * math.clamp(p / 0.46, 0, 1))
+		return base + cycle * smooth(p * 2), math.sin(math.pi * p * 2)
 	end
 	return base + cycle, 0
 end
@@ -206,13 +206,14 @@ local function round(s: State, u: number, ask: Ask, deckY: number): Shape
 	end
 	local hold = rope + (l.top - rope).Unit * 3.6 -- the hand it swings from
 	local step = Vector3.new(rope.X, rail + 0.42, rope.Z + 0.75 * e)
-	local grab, stand = smooth((u - 0.06) / 0.16), smooth((u - 0.16) / 0.16) * (1 - smooth((u - 0.66) / 0.16))
+	local grab, stand = smooth((u - 0.06) / 0.16), smooth((u - 0.16) / 0.16)
 	local nearHand, farHand = (to :: any)["hand" .. near], (to :: any)["hand" .. far]
+	local leave = smooth((u - 0.64) / 0.34) -- this foot goes from the rail to its rung round the outside
 	local shape: any = {
 		root = flat:Lerp(to.root, late), pose = pose, done = false, mode = s.mode,
 		["hand" .. near] = hold:Lerp(nearHand, smooth((u - 0.74) / 0.26)), ["onHand" .. near] = grab,
 		["hand" .. far] = farHand, ["onHand" .. far] = smooth((u - 0.6) / 0.24),
-		["foot" .. near] = step:Lerp((to :: any)["foot" .. near], smooth((u - 0.7) / 0.3)), ["onFoot" .. near] = math.max(stand, smooth((u - 0.72) / 0.2)),
+		["foot" .. near] = step:Lerp((to :: any)["foot" .. near], leave) + l.out * (0.9 * math.sin(math.pi * leave)), ["onFoot" .. near] = stand,
 		["foot" .. far] = (to :: any)["foot" .. far], ["onFoot" .. far] = smooth((u - 0.7) / 0.26),
 	}
 	return shape
@@ -348,6 +349,15 @@ function RigClimb.ladders(hull: string): { Ladder }
 		made[hull] = list
 	end
 	return list
+end
+
+-- Is this place of a ship (ship space) near enough to ropes that are climbed?
+function RigClimb.near(hull: string, at: Vector3): boolean
+	for _, l in RigClimb.ladders(hull) do
+		local d = at - l.foot
+		if (d - l.up * math.clamp(d:Dot(l.up), 0, l.long)).Magnitude < C.Slack then return true end
+	end
+	return false
 end
 
 -- Both ends of every rung feet and hands use, for whoever draws them.

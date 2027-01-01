@@ -352,15 +352,16 @@ function A.legTo(char, right, target, hipsCF, side)
 	local to = target - from
 	if to.Magnitude < 1e-3 then return end
 	local dir, d = to.Unit, math.clamp(to.Magnitude, math.abs(l1 - l2) + 0.05, l1 + l2 - 0.01)
-	local ahead = tcf.LookVector + tcf.UpVector * 0.25 + tcf.RightVector * ((right and 1 or -1) * (side or 0))
+	-- a foot at the height of the hips or above: the knee points up, or it would flip over when the foot passes straight ahead
+	local high = math.max(0, dir:Dot(tcf.UpVector) + 0.3) * 2.4
+	local ahead = tcf.LookVector + tcf.UpVector * (0.25 + high) + tcf.RightVector * ((right and 1 or -1) * (side or 0))
 	local n = ahead - dir * ahead:Dot(dir)
 	if n.Magnitude < 1e-3 then return end
 	n = n.Unit
 	local cosA = math.clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1)
 	local knee = from + dir * cosA * l1 + n * math.sqrt(1 - cosA * cosA) * l1
 	local ankle = from + dir * d
-	local x = dir:Cross(n) -- the hinge
-	if x:Dot(tcf.RightVector) < 0 then x = -x end
+	local x = dir:Cross(n) -- the hinge: the front of the leg looks where the knee points
 	local uRot = limbRotation(from, knee, x)
 	local uCF = CFrame.new(from - uRot:VectorToWorldSpace(hc1.Position)) * uRot
 	local lRot = limbRotation(knee, ankle, x)

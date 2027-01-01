@@ -108,7 +108,7 @@ function BoardLeap.step(s: State, dt: number, live: Live, run: number): Shape
 			v = mix(mix(KEY.push, KEY.fly, smooth(u / 0.4)), KEY.land, smooth((u - 0.5) / 0.42))
 		else
 			v = mix(mix(KEY.push, KEY.fly, smooth(u / 0.34)), KEY.reach, smooth((u - 0.36) / 0.4))
-			out.hands = smooth((u - 0.84) / 0.16)
+			out.hands = smooth((u - 0.6) / 0.4)
 		end
 		out.onFootL = 1 - smooth(s.t / 0.07)
 		if u >= 1 then
