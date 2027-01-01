@@ -37,6 +37,7 @@ class Paint:
     def __init__(self, n, under): self.C = np.tile(rgb(under), (n, 1)); self.A = np.zeros(n)
     def over(self, w, col, a): w = np.clip(w, 0, 1) * a; k = w / np.maximum(w + self.A * (1 - w), 1e-9); self.C[:] = self.C * (1 - k[:, None]) + rgb(col) * k[:, None]; self.A[:] = self.A + w - self.A * w
 class Beast:
+    half = .9                                                                      # no skin lies further out than this (side)
     """bones: name -> (parent, place); parts: (bone, shape, softness); box: where to look for the skin; fine(V): 0..1, what keeps more triangles; coat(places, normals) -> colour, cover;
     extras(beast, near, V, F, W) -> dicts V, F, C, A and bone or W, N (normals, if given); near/far = (grid, triangles); loose: parts cut apart from the skin (a jaw that opens), hair: export.py"""
     def __init__(s, name, unit, bones, parts, box, fine, coat, extras, near, far, loose=(), hair=None, more=None):
@@ -69,7 +70,7 @@ class Beast:
         m = o.modifiers.new("d", "DECIMATE"); m.ratio = n / len(F); m.vertex_group = "k"; m.vertex_group_factor = 1; m.use_collapse_triangulate = True; x = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); x.calc_loop_triangles()
         v = np.array([a.co[:] for a in x.vertices]); t = np.array([a.vertices[:] for a in x.loop_triangles])[:, ::-1]; bpy.data.objects.remove(o); d, k = cKDTree(V).query(v, k=4); w = 1 / (d + 1e-4); return v, t, (W[k] * (w / w.sum(1, keepdims=True))[..., None]).sum(1)
     def side(s, x, z):                                                            # how far out the skin lies there
-        P = np.stack([np.full(400, x), np.linspace(.9, 0, 400), np.full(400, z)], -1); D = None
+        P = np.stack([np.full(400, x), np.linspace(s.half, 0, 400), np.full(400, z)], -1); D = None
         for b, f, k in s.parts:
             if b not in s.loose: d = f(P); D = d if D is None else smin(D, d, k)
         return float(P[np.argmax(D < 0), 1])

@@ -25,6 +25,10 @@ local ANIMALS = {
 		{ mesh = "Hunt_Grouse", size = Vector3.new(4.8552, 2.6763, 3.4865), centre = Vector3.new(-0, 1.3434, 0.1389), bones = 21, detail = "Near" },
 		{ mesh = "Hunt_GrouseFar", size = Vector3.new(4.7328, 2.6691, 3.4451), centre = Vector3.new(-0, 1.3494, 0.1595), bones = 21, detail = "Far" },
 	} },
+	Bear = { long = 6.300000000000001, pieces = {
+		{ mesh = "Hunt_Bear", size = Vector3.new(2.4366, 4.8932, 7.7187), centre = Vector3.new(0.0055, 2.4471, -0.4693), bones = 35, detail = "Near" },
+		{ mesh = "Hunt_BearFar", size = Vector3.new(2.621, 4.9574, 7.5109), centre = Vector3.new(0.0344, 2.4797, -0.5647), bones = 28, detail = "Far" },
+	} },
 }
 local log = {}
 

@@ -4,7 +4,7 @@ spread: frames between the first and the last part to set off (under 3 all at on
 frozen: the longest run of frames in which nothing moves (over 12 a statue); slip: how far a standing foot slides, in % of its step (under 5)."""
 import sys,json,subprocess,tempfile,pathlib,numpy as np
 H=pathlib.Path(__file__).resolve().parents[2];A=H/'animals';luau,C=sys.argv[1],pathlib.Path(sys.argv[2]);kinds=sys.argv[3:] or ['Deer','Boar','Wolf']
-RUN=dict(Deer=24,Boar=17,Wolf=20,Hare=24,Grouse=26);WALK=dict(Deer=5,Boar=4,Wolf=5,Hare=5,Grouse=3);HIT=dict(Boar=(.55,1.15),Wolf=(.45,.95))
+RUN=dict(Deer=24,Boar=17,Wolf=20,Hare=24,Grouse=26,Bear=20);WALK=dict(Deer=5,Boar=4,Wolf=5,Hare=5,Grouse=3,Bear=4.5);HIT=dict(Boar=(.55,1.15),Wolf=(.45,.95),Bear=(.8,1.6))
 def run(k,scene,seed=3,world=False):
     s=(C/'tools/animlab/shim.luau').read_text()
     for n,p in {'MotionMath':C/'src/shared/MotionMath.lua','BoneRig':C/'src/shared/BoneRig.lua','BeastMotion':H/'shared/BeastMotion.lua','BirdMotion':H/'shared/BirdMotion.lua',k+'Rig':A/f'{k}Rig.lua'}.items(): s+=f'\nMODS["{n}"]=function(script)\n{p.read_text()}\nend\n'
@@ -48,7 +48,15 @@ def slide(k,name,scene):
 def travel(k,name,scene,a,b): # can it be seen: how far hips, chest and head move against each other, in studs, and how far the back turns in itself
     N,P,Q,_=run(k,scene);f=slice(int(a*60),int(b*60));h,c,d=(P[f,N.index(n)] for n in('Hips','Chest','Head'));go=lambda x:float(np.linalg.norm(np.ptp(x,axis=0)))
     g=np.einsum('fji,fjk->fik',Q[f,N.index('Hips')],Q[f,N.index('Chest')]);e=np.degrees([np.ptp(np.arctan2(g[:,2,1],g[:,2,2])),np.ptp(np.arctan2(g[:,0,2],g[:,2,2])),np.ptp(np.arctan2(g[:,1,0],g[:,1,1]))]);row(k,name,f'chest against hips {go(c-h):.2f} studs, head against chest {go(d-c):.2f}, back turns {max(e):.0f} degrees',['too small to see'] if max(go(c-h),go(d-c))<.12 else [])
+def joints(k): # every elbow bends back and every knee ahead, as the skin was made: standing, feeding, in each gait, turning, and in its blow
+    r,w=RUN[k],WALK[k];scenes={'standing':'speed=0','feeding':'speed=0,mood="feed"',**{f'at {v:.0f}':f'speed={v:.1f}' for v in(w,r*.45,r*.7,r)},'turning':f'speed={r*.6:.1f},turn=1.6'}
+    if k in HIT: scenes['striking']=f'speed=0,angry=true,blow=t>1.5 and t-1.5<{HIT[k][1]}+.3 and t-1.5 or nil,hit={HIT[k][0]},over={HIT[k][1]},look=Vector3.new(0,3,-8)'
+    for name,scene in scenes.items():
+        N,P,Q,_=run(k,f'if t>4 then return nil end return {{{scene}}}');least=9
+        for top,held in(('ArmL','Chest'),('ArmR','Chest'),('ThighL','Hips'),('ThighR','Hips')): least=min(least,np.einsum('fj,fj->f',Q[30:,N.index(held),:,0],Q[30:,N.index(top),:,0]).min())
+        row(k,f'knees, elbows {name}',f'{least:.2f} in line with the body (1 as made, under 0 the wrong way)',['bends the wrong way'] if least<.3 else [])
 for k in kinds:
+    if k!='Grouse': joints(k)
     r,w=RUN[k],WALK[k]
     change(k,'sets off walking',f'if t>3 then return nil end return {{speed=if t<1 then 0 else {w}}}',1,2.2,world='ground')
     change(k,'sets off running',f'if t>3 then return nil end return {{speed=if t<1 then 0 else {r}}}',1,1.6,world='ground')
@@ -62,7 +70,7 @@ for k in kinds:
     if k in HIT:
         h,o=HIT[k]
         change(k,'strikes',f'if t>4 then return nil end return {{speed=0,angry=true,blow=t>1.5 and t-1.5<{o}+.3 and t-1.5 or nil,hit={h},over={o},look=Vector3.new(0,3,-8)}}',1.5,3.4,True)
-        change(k,'warns','if t>3 then return nil end return {speed=0,angry=t>1,warn=t>1,look=Vector3.new(0,3,-8)}',1,2)
+        change(k,'warns','if t>3 then return nil end return {speed=0,graze=false,angry=t>1,warn=t>1,look=Vector3.new(0,3,-8)}',1,2) # graze=false: it stands, and is not in the middle of shaking itself
         hold(k,'angry, standing','if t>6 then return nil end return {speed=0,angry=true,look=Vector3.new(0,3,-8)}',2,6)
     hold(k,'listening','if t>7 then return nil end return {speed=0,mood="listen",look=Vector3.new(8,4,-14)}',1.5,7)
     hold(k,'standing','if t>12 then return nil end return {speed=0,graze=false}',1,12)

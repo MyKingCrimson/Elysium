@@ -448,6 +448,20 @@ check("then it circles again", st.model.attr.Temper == "circle", st.model.attr.T
 st.target, st.def = nil, setmetatable({ behaviour = "defend" }, { __index = st.def })
 tick(0.6)
 check("nobody left: its temper cools", st.model.attr.Temper == nil and st.temper == nil)
+-- a bear stands up, comes after you, and does not stop to threaten as long as it reaches you
+goal = nil
+local bear = H.creatures()[H.spawn("Bear", me.root.Position + v3(0, 0, 18))]
+bear.home, bear.target = bear.root.Position, { player = me, root = me.root, char = me.Character }
+tick(0.15)
+local stood = bear.root.Position
+check("the bear stands up first", bear.model.attr.Temper == "warn", bear.model.attr.Temper)
+n0 = attacks
+tick(C.Temper.Bear.Warn - 0.35)
+check("and stays where it is", bear.model.attr.Temper == "warn" and (bear.root.Position - stood).Magnitude < 0.5 and attacks == n0)
+local stands, last_ = 0, bear.model.attr.Temper
+for _ = 1, 200 do tick(0.05) if bear.model.attr.Temper == "warn" and last_ ~= "warn" then stands += 1 end last_ = bear.model.attr.Temper end
+check("then it hunts you, blow after blow, without standing up again", attacks >= n0 + 2 and stands == 0, `{attacks - n0} blows, stood {stands}`)
+H.despawn(bear)
 services.Players.PlayerRemoving:Fire(me)
 check("a leaving hunter's quarry goes too", H.creatures()[st.model] == nil)
 table.remove(players, 1)

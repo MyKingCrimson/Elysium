@@ -86,6 +86,8 @@ C.Count = {
 C.Temper = {
 	-- it stands and warns (seconds), comes straight, runs past by so much, and needs a moment to turn
 	Boar = { Warn = 0.7, From = 26, Past = 9, Turn = 0.9 },
+	-- it stands up on its hind legs and roars (seconds), then comes after you; lost sight of for so long, it stands up again. Each blow has its own warning: it rears for the whole wind-up
+	Bear = { Warn = 1.2, From = 24, Chase = 8 },
 	-- it circles at this distance and springs when you look away (Side: below this share of a full look), or at the latest after Wait[2] seconds
 	Wolf = { Ring = 11, Gait = 0.55, Arc = 40, Side = 0.35, Wait = { 1.2, 4 }, Spring = 3 },
 	MoonmarkedWolf = { Ring = 12, Gait = 0.6, Arc = 40, Side = 0.5, Wait = { 0.8, 2.6 }, Spring = 3 },
@@ -510,6 +512,22 @@ M.Kinds = {
 		angry = { neck = { -30, -12, 36 }, sink = 0.26, ears = 42, jaw = 7 }, bristle = { 0.11, 0.09 },
 		blow = { back = 0.62, sink = 0.62, arch = 13, pitch = 3, neck = { -14, 26, -10 }, ahead = 2.1, rise = 1.25, rear = 13, land = -13, strike = { -22, -8, 20 }, twist = 0, roll = 14, jaw = { 32, 5 }, pull = { 22, 20, -30 }, reach = 1.5, step = 0.9 },
 	},
+	-- heavy: it rolls from side to side over flat feet, and it can stand up. tall: degrees the trunk comes up, studs the hips sink and go back over the heels
+	Bear = {
+		flank = { 30, 20, 20 },
+		gaits = {
+			{ at = 4.5, from = 0, vault = 0.09, stride = 4.3, duty = 0.66, off = { HL = 0, FL = 0.2, HR = 0.5, FR = 0.7 }, lift = 0.42, bounce = 0.05, pitch = 0.9, back = 1 },
+			{ at = 9.5, from = 6.5, vault = -0.1, stride = 6.2, duty = 0.44, off = { HL = 0, FL = 0.42, HR = 0.5, FR = 0.92 }, lift = 0.6, bounce = 0.13, pitch = 1.4, back = 1.5 },
+			{ at = 20, from = 13, vault = 0, stride = 10.4, duty = 0.2, off = { HL = 0, HR = 0.12, FL = 0.47, FR = 0.6 }, lift = 0.85, bounce = 0.42, pitch = 8, back = 16 },
+		},
+		length = 3, swing = 9, nod = 5, blade = 0.17, crouch = 0.7, spring = 0.3, skull = 0.5, muzzle = V3(0, -0.36, -1.36), bite = 0.12,
+		graze = { -52, -22, 24 }, bow = 14, reach = 0.16, sink = 0.5, apart = 0.45,
+		high = { 14, 9, -12 }, walk = { -13, -6, 9 }, run = { -14, -5, 14 },
+		runs = { 11, 6 }, eye = 3.9, flat = 0.98, drop = 0.8, fold = 0.32, lies = -20, long = 0.9, flag = -20,
+		angry = { neck = { -17, -8, 20 }, sink = 0.14, ears = 34, jaw = 6 }, bristle = { 0.14, 0.12 },
+		tall = { pitch = 70, sink = -0.1, back = 0.4 },
+		blow = { back = 0.1, sink = 0.15, arch = 9, pitch = 4, neck = { 2, 2, 2 }, ahead = 1.9, rise = 0.1, rear = 0, land = -7, strike = { -12, -4, 12 }, twist = 12, roll = 8, jaw = { 26, 12 }, pull = { 4, 4, -4 }, reach = 0.6, step = 0.4, rears = 0.66 },
+	},
 }
 local LIES = 80 -- degrees it goes over: not quite flat, so it lies on its ribs and its legs reach the ground
 local LEGS = {
@@ -643,6 +661,19 @@ local ACTS: { [string]: { long: { number }, run: (Out, number, any) -> () } } = 
 		local w = bell(u, 0.3, 0.6)
 		o[if st.hand > 0 then "HL" else "HR"] += V3(0, (0.34 + 0.06 * sin(st.t * 24)) * w, -0.5 * w) o.low -= 0.04 * w
 	end },
+	tower = { long = { 3.4, 4.8 }, run = function(o, u, st) -- it stands up, looks about, and draws the wind in
+		local w = bell(u, 0.24, 0.78)
+		o.up = w o.n3 += 9 * w + 3 * sin(st.t * 12) * w * w o.yaw += 62 * sin((u - 0.5) * 6.4) * w * w o.ears -= 14 * w
+	end },
+	rake = { long = { 2.2, 3.2 }, run = function(o, u, st) -- a forepaw hooks into the earth and drags it back, twice or three times, the nose close behind
+		local w = bell(u, 0.15, 0.85)
+		local q = (u * 3) % 1
+		local out_, pull_ = MM.smooth(q / 0.35), MM.smooth((q - 0.42) / 0.38)
+		local paw = if st.hand > 0 then "FL" else "FR"
+		o[paw] += V3(0, 0.55 * sin(pi * math.clamp(q / 0.42, 0, 1)), -1.35 * out_ + 2 * pull_ - 0.65 * MM.smooth((q - 0.84) / 0.16)) * w
+		o.back += (0.16 * out_ - 0.3 * pull_ + 0.14 * MM.smooth((q - 0.84) / 0.16)) * -w o.low -= 0.1 * w o.pitch -= 3 * w o.bend += st.hand * (5 * out_ - 8 * pull_) * w o.roll += st.hand * 7 * w o.yaw -= st.hand * 34 * w o.n1 += 7 * w
+		st.digs = if w > 0.5 and q > 0.45 and q < 0.75 then 1 else 0
+	end },
 	shove = { long = { 1.5, 2.3 }, run = function(o, u, st) -- it drives its snout through the earth with all its weight, and throws it up
 		local w, toss = MM.smooth(u / 0.25) * (1 - MM.smooth((u - 0.62) / 0.3)), MM.swell(u, 0.5, 0.66, 0.68, 0.95)
 		local push = sin(st.t * 10) * w -- shoulders and hind legs shove, again and again
@@ -655,6 +686,7 @@ local HABITS: { [string]: { free: { string }, feed: { string }?, every: { number
 	Deer = { free = { "flank", "shake", "scent", "rub", "flank" }, every = { 5, 13 } },
 	Hare = { free = { "shake", "scent" }, every = { 4, 10 } },
 	Boar = { free = { "shake", "scent", "rub" }, feed = { "shove", "shove", "shove", "shake" }, every = { 2.2, 7 } },
+	Bear = { free = { "tower", "scent", "shake", "stretch", "tower" }, feed = { "rake", "rake", "shake" }, every = { 4, 10 } },
 	Wolf = { free = { "shake", "scent", "stretch", "flank", "scent" }, every = { 5, 12 } },
 }
 local function acts(st: any, dt: number, mood: string?, free: boolean, o: Out)
@@ -766,8 +798,8 @@ function M.update(st: State, dt: number, input: any): ({ [string]: CFrame }, CFr
 	-- it fights: low, ears back. Its blow, in this order: drawn back (wind), the hind legs push it off and the body flies (fly), the front feet land (fore),
 	-- it strikes at `hit`, the hind feet follow (after), the head pulls back (tug), and it steps back to its place (late: 1 to 0)
 	st.scraped, st.digs = false, 0 -- digs: how much earth its snout throws now (0, 1, 2)
-	local warn = S(rig, "warn", if K.angry and input.warn and dead == 0 then 1 else 0, 7.5, dt)
-	local wrath = math.max(S(rig, "wrath", if K.angry and input.angry and dead == 0 then 1 else 0, 7, dt) * (1 - run * 0.6), warn)
+	local warn = math.clamp(RIG.swung(rig, "warn", if K.angry and input.warn and dead == 0 then 1 else 0, 11, 1, dt), 0, 1)
+	local wrath = math.max(math.clamp(RIG.swung(rig, "wrath", if K.angry and input.angry and dead == 0 then 1 else 0, 10, 1, dt), 0, 1) * (1 - run * 0.6), warn)
 	local wind, fly, fore, after, tug, late, air, land = 0, 0, 0, 0, 0, 0, 0, 0
 	local blow = K.blow
 	if blow and struck and alive > 0 then
@@ -782,17 +814,26 @@ function M.update(st: State, dt: number, input: any): ({ [string]: CFrame }, CFr
 		down, calm = down * (1 - wind), 0
 	end
 	local thrust = fly * late
+	local sweep, home_ = 0, 0 -- the paw that strikes: across (sweep), and back to the ground
+	if blow and blow.rears and struck and alive > 0 then
+		local hit = input.hit or 0.5
+		sweep, home_ = MM.between(struck, hit - 0.27, hit + 0.07), MM.between(struck, hit + 0.1, hit + 0.34)
+	end
 	local raw = wrath
 	wrath = math.max(wrath, wind, thrust)
 	local A: any = K.angry
 
 	local free = v < 0.6 and not alarm and raw < 0.1 and wind == 0 and thrust == 0 and dead == 0 and not input.warn
-	local o: Out = { n1 = 0, n2 = 0, n3 = 0, yaw = 0, roll = 0, low = 0, pitch = 0, back = 0, bend = 0, wave = 0, jaw = 0, tail = 0, ears = 0, FL = V3(), FR = V3(), HL = V3(), HR = V3() }
+	local o: Out = { n1 = 0, n2 = 0, n3 = 0, yaw = 0, roll = 0, low = 0, pitch = 0, back = 0, bend = 0, wave = 0, jaw = 0, tail = 0, ears = 0, up = 0, FL = V3(), FR = V3(), HL = V3(), HR = V3() }
 	if mood == "listen" and K.stamps and since > 0.7 and not st.stamped and not st.act then st.act, st.acted, st.actLong, st.stamped = "stamp", 0, between(st, 0.95, 1.2), true end
 	if not alarm then st.stamped = false end
 	if not free then st.actAt = math.max(st.actAt, st.t + between(st, 1.6, 3)) end -- it stands a while before it does anything else
 	acts(st, dt, mood, free, o)
 	if K.hop and v < 1 and dead == 0 then o.n3 += 0.7 * sin(st.t * 31) * math.clamp(sin(st.t * 2.3 + st.seed) * 2 + 1, 0.25, 1) end -- its nose is never at rest
+	if dead > 0 then o.yaw, o.roll, o.bend = o.yaw * alive, o.roll * alive, o.bend * alive end
+	-- it stands up: the trunk comes up over the hind feet, the forepaws hang
+	local up = if K.tall then math.max(RIG.swung(rig, "tower", if v > 1.5 or dead > 0 then 0 else math.max(o.up, if input.warn then 1 else 0), if input.warn then 6 else 9, 1, dt), (if blow.rears then blow.rears * wind else 0), 0) else 0
+	if K.tall and warn > 0 then o.jaw += 27 * warn o.n3 += (11 + 2.5 * sin(st.t * 27)) * warn end -- it roars
 	local full = small(st, dt, K, run, still, calm)
 	if dead > 0 then full *= 1 - MM.between(dead, 0.4, 1.6) end
 	if A and raw > 0 then -- angry it is never still: it weaves, slowly, with its weight on its toes
@@ -803,7 +844,7 @@ function M.update(st: State, dt: number, input: any): ({ [string]: CFrame }, CFr
 	local function shake(late_: number): number -- it begins at the head, runs down the back and dies away
 		if o.wave <= 0 then return 0 end
 		local u_ = o.wave - late_ * 0.9
-		return if u_ <= 0 or u_ >= 0.8 then 0 else sin((st.t - late_) * 30) * bell(u_ / 0.8, 0.22, 0.5)
+		return if u_ <= 0 or u_ >= 0.8 then 0 else sin((st.t - late_) * 30) * bell(u_ / 0.8, 0.22, 0.5) * (1 - MM.between(dead, 0, 0.2)) * (1 - raw)
 	end
 
 	-- it sets off: down into the hind legs, and out of them
@@ -870,6 +911,10 @@ function M.update(st: State, dt: number, input: any): ({ [string]: CFrame }, CFr
 	local reach = if A then blow.back * wind - blow.ahead * thrust + warn * (0.2 + 0.13 * sin(st.t * 6)) else 0
 	reach += RIG.bounded(heave * 0.012, 0.42) + o.back + 0.16 * leap
 	local body = CF(0, low - fall * K.drop * (1 - roll), reach) * ANG(slope + rad(tilt) - rad(17) * kneel, 0, 0)
+	if up > 0 then
+		local hip, T = rig.parts.Hips.pivot, K.tall
+		body = CF(hip + V3(0, -T.sink * up, T.back * up)) * ANG(rad(T.pitch * up), 0, 0) * CF(-hip) * body
+	end
 	if roll > 0 then body = CF(0, mix(0, K.flat, roll), 0) * ANG(0, 0, rad(LIES) * roll * side) * CF(0, -rig.parts.Chest.pivot.Y * roll * 0.94, 0) * body end
 
 	-- the back: hips and shoulders are turned by their own feet, what lies between passes it on
@@ -928,7 +973,7 @@ function M.update(st: State, dt: number, input: any): ({ [string]: CFrame }, CFr
 	local hook = if blow then blow.roll * thrust * st.hand else 0
 	local wring = if blow then blow.twist * land * st.hand else 0 -- the boar's head rips up and aside out of the shoulder
 	-- the head rides steady over the steps: the neck gives what the shoulders do back, a moment late
-	local sway1 = S(rig, "steady", tilt + flex * 0.5, 24, dt) * (1 - rest)
+	local sway1 = S(rig, "steady", tilt + flex * 0.5 + (if K.tall then K.tall.pitch * S(rig, "level", up, 14, dt) else 0), 24, dt) * (1 - rest)
 	local dip = S(rig, "dip", upF, 20, dt)
 	local nod = (F.FL.twice + F.FR.twice) * 0.5 * K.nod * step * (1 - bound) + reachF * 5 * bound * step
 	local flop = if dead > 0 then RIG.swung(rig, "flop", -30 * MM.swell(dead, 0.1, 0.35, 0.4, 0.8), 9, 0.35, dt) else 0 -- the head comes down last
@@ -1021,7 +1066,7 @@ function M.update(st: State, dt: number, input: any): ({ [string]: CFrame }, CFr
 		foot += o[name]
 		local loose = if name == idle then lazy * math.min(1, math.abs(lean) * 2) else 0
 		if loose > 0 then foot += V3(0, 0.07 + 0.5 * loose * math.max(0, 0.9 - loose), -0.3)  * loose * (K.length / 2.4) end
-		if warn > 0.01 and name == "FR" then -- scrapes the ground: forward in the air, back through the earth
+		if warn > 0.01 and name == "FR" and not K.tall then -- scrapes the ground: forward in the air, back through the earth
 			local q = (st.t * 2.6) % 1
 			st.scraped = q >= 0.45 and (st.q or 0) < 0.45 -- now the earth flies
 			st.q = q
@@ -1037,11 +1082,29 @@ function M.update(st: State, dt: number, input: any): ({ [string]: CFrame }, CFr
 		local held = rig.world[rig.parts[top].parent]
 		local root = held * seat
 		local limb = (rig.parts[mid].pivot - rig.parts[top].pivot).Magnitude + (rig.parts[can].pivot - rig.parts[mid].pivot).Magnitude
+		local hangs = 0
+		if f.front and up > 0.001 then -- off the ground the forepaws hang before its chest; the one that strikes is drawn back beside its head and comes across
+			local s = if name == "FL" then -1 else 1
+			local strikes = wind > 0 or sweep > 0
+			hangs = MM.smooth(up / 0.4)
+			local hung = root + V3(-0.12 * s, -limb * 0.62, -limb * (0.5 + 0.05 * sin(st.t * 1.7 + s)))
+			if strikes and s == -st.hand then hung = hung:Lerp(root + V3(s * 0.5, limb * 0.24, -limb * 0.66), MM.smooth((wind - 0.25) / 0.75)) end
+			foot = foot:Lerp(hung, hangs)
+		end
+		if sweep > 0 and f.front and (if name == "FL" then 1 else -1) == st.hand then
+			local s = -st.hand
+			local q = sweep
+			local arc = root + V3(mix(s * 0.5, -s * 0.85, q), mix(limb * 0.24, -limb * 0.62, q * q), -limb * (0.66 + 0.34 * sin(pi * math.min(q * 0.75, 1))))
+			foot = foot:Lerp(arc, (1 - home_) * MM.smooth(sweep * 3))
+			hangs = math.max(hangs, (1 - home_) * MM.smooth(sweep * 3))
+		end
 		local lag = math.atan2((foot - root).Z, math.max(root.Y - foot.Y, limb * 0.55)) -- how far the leg leans back
 		-- the lower leg trails as the hoof comes up: in front it folds under the knee, behind it swings through late
 		local a = if f.front then -lag * 0.9 - rad(80) * f.fold * (0.6 + 0.4 * run) else -lag * 0.8 - rad(30) * f.early
 		if K.hop and not f.front then a = math.min(a, math.max(0, f.pos.Y - at.Y) / f.shank.Magnitude * 0.9) end -- a long hind foot: its heel stays above the ground
 		local way = ANG(a, 0, 0)
+		local s_ = if name == "FL" then -1 else 1
+		if hangs > 0 then way = way:Lerp(ANG(rad(if s_ == -st.hand then 74 * MM.smooth((wind - 0.25) / 0.75) * (1 - sweep) + 24 * sweep - 12 else -12), 0, 0), hangs) end
 		if dead > 0 then -- the legs let go of the ground and lie with the body
 			local k = MM.between(dead, 0.16, 0.8)
 			local up = if name:sub(2, 2) == "L" then side else -side
@@ -1063,20 +1126,24 @@ function M.update(st: State, dt: number, input: any): ({ [string]: CFrame }, CFr
 		local len = away.Magnitude
 		if len < near * 1.5 then len = near + near * 0.5 * math.exp((len - near * 1.5) / (near * 0.5)) end
 		-- the shoulder blade glides under the skin (behind, the hip gives a little): that is where a long step comes from
-		local unit, more = away.Unit, math.max(0, len - far * 0.96)
-		local glide = held:VectorToObjectSpace(unit * (more / (1 + more / (if f.front then 0.5 else 0.3))))
+		local unit, more = away.Unit, math.max(0, len - far * (if f.front then 0.93 else 0.96))
+		local glide = held:VectorToObjectSpace(unit * (more / (1 + more / (if f.front then 1 else 0.3))))
 		if f.front then glide += V3(0, K.blade * f.load * step * (1 - bound) * strides, 0) end -- the blade comes up over the leg that carries
 		rig.offsets[top], rig.seated[top] = seat + glide, CF(seat + glide)
 		root = held * (seat + glide)
-		local out, easy = len - glide.Magnitude, limb * 0.93 -- nearly straight it gives way more and more slowly: a knee never snaps
-		if out > easy then out = easy + limb * 0.065 * (1 - math.exp((easy - out) / (limb * 0.065))) end
+		local out, easy = len - glide.Magnitude, limb * 0.945 -- nearly straight it gives way more and more slowly: a knee never snaps
+		if out > easy then out = easy + limb * 0.053 * (1 - math.exp((easy - out) / (limb * 0.053))) end
 		hock = root + unit * out
 		-- it bends in the plane of the leg, whichever way the leg points: an elbow back, a knee ahead, both a little outward
 		local upper = (rig.parts[mid].pivot - rig.parts[top].pivot).Unit
 		local aside = held.RightVector
 		local to = (hock - root).Unit
-		local pole = aside:Cross(to) * (if f.front then 1 else -1) + aside * (upper.X * 0.9)
+		local pole = aside:Cross(to) * (if f.front then -1 else 1) + aside * (upper.X * 0.9)
+		if dead > 0 or hangs > 0 then pole += held.LookVector * ((if f.front then -0.9 else 0.9) * math.max(MM.between(dead, 0.05, 0.35), hangs)) end -- on its side a leg may point straight out: the knee keeps to its own side
 		if dead > 0 and K.knee and not f.front and name == (if side > 0 then "HL" else "HR") then pole += V3(0, K.knee * 2 * MM.between(dead, 0.16, 0.8), 0) end
+		pole = pole.Unit
+		if (dead > 0 or hangs > 0) and f.pole then pole = f.pole:Lerp(pole, 1 - math.exp((if dead > 0 then -9 else -16) * dt)) end -- nothing in a falling leg turns faster than its weight lets it
+		f.pole = pole
 		RIG.hold(rig, { top, mid, can }, 1, 2, 3, hock, way, 0, held.Rotation:Inverse() * MM.align(upper, pole.Unit))
 		rig.pose[top] = CF(glide) * rig.pose[top]
 		local toe = ANG(a * f.fold - rad(38) * f.early - rad(30) * loose, 0, 0)
@@ -1489,6 +1556,50 @@ return {
 		ShinR = { parent = "ThighR", pivot = Vector3.new(0.36, 0.76, -0.24), centre = Vector3.new(0.36, 0.76, -0.24) },
 		HockR = { parent = "ShinR", pivot = Vector3.new(0.36, 0.4, 0.16), centre = Vector3.new(0.36, 0.4, 0.16) },
 		FootR = { parent = "HockR", pivot = Vector3.new(0.36, 0.08, 0), centre = Vector3.new(0.36, 0.08, 0) },
+	},
+}
+]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.Hunting.BearRig', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: the bear's bones, in studs from the spot on the ground under it. Generated by roblox/hunting/animals/sculpt.py from bear.py; do not edit.
+-- Dependencies: none.
+-- Public: Parts (as BoneRig reads them).
+return {
+	Parts = {
+		Hips = { pivot = Vector3.new(0, 3.3, 1.75), centre = Vector3.new(0, 3.3, 1.75) },
+		Loin = { parent = "Hips", pivot = Vector3.new(-0, 3.375, 1.15), centre = Vector3.new(-0, 3.375, 1.15) },
+		Spine = { parent = "Loin", pivot = Vector3.new(0, 3.45, 0.55), centre = Vector3.new(0, 3.45, 0.55) },
+		Chest = { parent = "Spine", pivot = Vector3.new(0, 3.45, -0.65), centre = Vector3.new(0, 3.45, -0.65) },
+		Neck = { parent = "Chest", pivot = Vector3.new(0, 3.55, -1.7), centre = Vector3.new(0, 3.55, -1.7) },
+		Nape = { parent = "Neck", pivot = Vector3.new(-0, 3.585, -2), centre = Vector3.new(-0, 3.585, -2) },
+		Neck2 = { parent = "Nape", pivot = Vector3.new(0, 3.62, -2.3), centre = Vector3.new(0, 3.62, -2.3) },
+		Head = { parent = "Neck2", pivot = Vector3.new(0, 3.66, -2.82), centre = Vector3.new(0, 3.66, -2.82) },
+		Jaw = { parent = "Head", pivot = Vector3.new(0, 3.26, -3.2), centre = Vector3.new(0, 3.26, -3.2) },
+		Tail = { parent = "Hips", pivot = Vector3.new(0, 3.55, 2.85), centre = Vector3.new(0, 3.55, 2.85) },
+		BristleC = { parent = "Chest", pivot = Vector3.new(0, 4.7, -0.85), centre = Vector3.new(0, 4.7, -0.85) },
+		BristleN = { parent = "Neck", pivot = Vector3.new(0, 4.4, -1.8), centre = Vector3.new(0, 4.4, -1.8) },
+		EarL = { parent = "Head", pivot = Vector3.new(-0.46, 4.16, -2.84), centre = Vector3.new(-0.46, 4.16, -2.84) },
+		ArmL = { parent = "Chest", pivot = Vector3.new(-0.6, 3, -1.28), centre = Vector3.new(-0.6, 3, -1.28) },
+		ForeL = { parent = "ArmL", pivot = Vector3.new(-0.7, 2.06, -0.8), centre = Vector3.new(-0.7, 2.06, -0.8) },
+		CannonL = { parent = "ForeL", pivot = Vector3.new(-0.72, 0.74, -1.26), centre = Vector3.new(-0.72, 0.74, -1.26) },
+		HoofL = { parent = "CannonL", pivot = Vector3.new(-0.72, 0.28, -1.4), centre = Vector3.new(-0.72, 0.28, -1.4) },
+		ThighL = { parent = "Hips", pivot = Vector3.new(-0.5, 2.85, 1.95), centre = Vector3.new(-0.5, 2.85, 1.95) },
+		ShinL = { parent = "ThighL", pivot = Vector3.new(-0.68, 1.92, 1.34), centre = Vector3.new(-0.68, 1.92, 1.34) },
+		HockL = { parent = "ShinL", pivot = Vector3.new(-0.7, 0.72, 2.05), centre = Vector3.new(-0.7, 0.72, 2.05) },
+		FootL = { parent = "HockL", pivot = Vector3.new(-0.72, 0.27, 1.58), centre = Vector3.new(-0.72, 0.27, 1.58) },
+		EarR = { parent = "Head", pivot = Vector3.new(0.46, 4.16, -2.84), centre = Vector3.new(0.46, 4.16, -2.84) },
+		ArmR = { parent = "Chest", pivot = Vector3.new(0.6, 3, -1.28), centre = Vector3.new(0.6, 3, -1.28) },
+		ForeR = { parent = "ArmR", pivot = Vector3.new(0.7, 2.06, -0.8), centre = Vector3.new(0.7, 2.06, -0.8) },
+		CannonR = { parent = "ForeR", pivot = Vector3.new(0.72, 0.74, -1.26), centre = Vector3.new(0.72, 0.74, -1.26) },
+		HoofR = { parent = "CannonR", pivot = Vector3.new(0.72, 0.28, -1.4), centre = Vector3.new(0.72, 0.28, -1.4) },
+		ThighR = { parent = "Hips", pivot = Vector3.new(0.5, 2.85, 1.95), centre = Vector3.new(0.5, 2.85, 1.95) },
+		ShinR = { parent = "ThighR", pivot = Vector3.new(0.68, 1.92, 1.34), centre = Vector3.new(0.68, 1.92, 1.34) },
+		HockR = { parent = "ShinR", pivot = Vector3.new(0.7, 0.72, 2.05), centre = Vector3.new(0.7, 0.72, 2.05) },
+		FootR = { parent = "HockR", pivot = Vector3.new(0.72, 0.27, 1.58), centre = Vector3.new(0.72, 0.27, 1.58) },
+		FlankL = { parent = "Spine", pivot = Vector3.new(-0.4, 3.05, 0.55), centre = Vector3.new(-0.4, 3.05, 0.55) },
+		FlankR = { parent = "Spine", pivot = Vector3.new(0.4, 3.05, 0.55), centre = Vector3.new(0.4, 3.05, 0.55) },
+		LidL = { parent = "Head", pivot = Vector3.new(-0.2, 3.86, -3.12), centre = Vector3.new(-0.2, 3.86, -3.12) },
+		LidR = { parent = "Head", pivot = Vector3.new(0.2, 3.86, -3.12), centre = Vector3.new(0.2, 3.86, -3.12) },
 	},
 }
 ]=] })
@@ -2591,7 +2702,7 @@ function M.minds(st: any): boolean
 end
 
 ---------------------------------------------------------------------------
--- Temper: the boar warns and comes straight, the wolf circles and springs when you look away
+-- Temper: the boar warns and comes straight, the bear stands up and then hunts you, the wolf circles and springs when you look away
 ---------------------------------------------------------------------------
 local function phase(st: any, name: string, t: number, lasts: number)
 	st.temper = { phase = name, from = t, to = t + lasts, blow = st.nextAttack }
@@ -2622,11 +2733,16 @@ function M.temper(st: any, target: any, dist: number, reach: number, t: number):
 			face(st, there, 0.6)
 		elseif now_.phase == "warn" then
 			face(st, there, 0.6)
-			if t >= now_.to then
+			if t >= now_.to and T.Chase then phase(st, "chase", t, T.Chase)
+			elseif t >= now_.to then
 				local way = flat(there - pos)
 				phase(st, "charge", t, (way.Magnitude + T.Past) / st.def.speed + 0.4)
 				st.temper.aim = there + (if way.Magnitude > 0.1 then way.Unit else Vector3.new(0, 0, 1)) * T.Past
 			end
+		elseif now_.phase == "chase" then
+			if struck then now_.to, now_.blow = t + T.Chase, st.nextAttack end -- as long as it reaches you it does not stop to threaten
+			if t >= now_.to then M.ease(st) end
+			return false
 		elseif now_.phase == "charge" then
 			if struck or t >= now_.to or flat(now_.aim - pos).Magnitude < 2 then
 				phase(st, "turn", t, T.Turn)

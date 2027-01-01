@@ -72,6 +72,8 @@ C.Count = {
 C.Temper = {
 	-- it stands and warns (seconds), comes straight, runs past by so much, and needs a moment to turn
 	Boar = { Warn = 0.7, From = 26, Past = 9, Turn = 0.9 },
+	-- it stands up on its hind legs and roars (seconds), then comes after you; lost sight of for so long, it stands up again. Each blow has its own warning: it rears for the whole wind-up
+	Bear = { Warn = 1.2, From = 24, Chase = 8 },
 	-- it circles at this distance and springs when you look away (Side: below this share of a full look), or at the latest after Wait[2] seconds
 	Wolf = { Ring = 11, Gait = 0.55, Arc = 40, Side = 0.35, Wait = { 1.2, 4 }, Spring = 3 },
 	MoonmarkedWolf = { Ring = 12, Gait = 0.6, Arc = 40, Side = 0.5, Wait = { 0.8, 2.6 }, Spring = 3 },

@@ -1,4 +1,4 @@
-"""python3 rows.py Deer|Boar|Wolf|Hare|Grouse OUT.jpg : one page of stills, each row one movement at close moments (film.py + shoot.js, paths of this machine), with the numbers of smooth.py beside it (SMOOTH = its output)."""
+"""python3 rows.py Deer|Boar|Wolf|Hare|Grouse|Bear OUT.jpg : one page of stills, each row one movement at close moments (film.py + shoot.js, paths of this machine), with the numbers of smooth.py beside it (SMOOTH = its output)."""
 import sys,json,subprocess,pathlib,base64,os
 k,out=sys.argv[1:3];W=pathlib.Path('/tmp/live3d');num=open(os.environ.get('SMOOTH','/tmp/smooth.txt')).read().splitlines()
 L='look=Vector3.new(%s)'
@@ -32,6 +32,13 @@ Hare=[
  ('It hops','without hurry',s(stop+'return {speed=5}'),3,5,70,9,'walking'),
  ('Small life','it shakes its head, and the ears fly after it',s(stop+'return {speed=0,graze=false,act=t>2 and "shake" or nil,long=1.4}'),2.1,5,40,8.5,'shaking itself'),
  ('It falls','hit in full flight: over its chest, onto its side, the head last',s(stop+'return {speed=if t<2 then 24 else 0,dead=t>2 and t-2 or nil,fall=1}'),2.05,12,90,12,'falls, running')],
+Bear=[
+ ('The warning','it stands up on its hind legs and roars, before it comes',s(stop+'return {speed=0,graze=false,act="scent",long=.5,angry=t>1,warn=t>1 and t<2.2,look=Vector3.new(0,3,-12)}'),1.05,10,55,17,'warns'),
+ ('The blow','it rears for the whole wind-up, a paw beside its head, then the paw comes down across',s(stop+'return {speed=0,graze=false,act="scent",long=.5,angry=true,blow=t>2 and t-2<1.9 and t-2 or nil,hit=.8,over=1.6,look=Vector3.new(0,3,-8)}'),2.2,6,115,15.5,'strikes'),
+ ('It hunts you','the back rounds and opens, the weight rolls over the shoulders',s(stop+'return {speed=20,angry=true}'),3,5,90,15,'running'),
+ ('Walk','the whole foot on the ground, the shoulder blade comes up over the leg that carries',s(stop+'return {speed=4.5}'),3,8,60,13,'walking'),
+ ('Small life','it digs for roots with a forepaw',s(stop+'return {speed=0,graze=true,act=t>2 and "rake" or nil,long=3}'),2.2,9,-150,12.5,'grazing'),
+ ('It falls','standing: the forelegs give, the hips follow, the head last',s(stop+'return {speed=0,graze=false,act="scent",long=.5,dead=t>2 and t-2 or nil,fall=1}'),2.05,11,70,14.5,'falls, standing')],
 Grouse=[
  ('It bursts away','down into its legs, out of them, and the wings open',s(stop+'return {speed=if t<3 then 0 else 26,mood=if t<3 then "listen" else nil,at=Vector3.new(-10,4,-6)}'),3,4,90,11,'sets off running'),
  ('Flight','whirring wings, then a glide',s(stop+'return {speed=26}'),4.3,3,40,9,None),
@@ -39,11 +46,11 @@ Grouse=[
  ('It walks','the head stays where it is while the body goes on',s(stop+'return {speed=3}'),3,4,80,7,'walking'),
  ('Small life','it turns its head and preens its breast',s(stop+'return {speed=0,graze=false,bird=t>1.5 and "preen" or nil}'),1.5,16,55,6.5,'standing'),
  ('It falls','hit in the air: it tumbles, lands on its breast, rolls over, the head last',s(stop+'return {speed=if t<2 then 26 else 0,dead=t>2 and t-2 or nil,fall=1}'),2.05,11,90,11,'falls, running')])[k]
-coat=dict(Deer='#9c6b45',Boar='#4a3a2e',Wolf='#77736c',Hare='#a58a68',Grouse='#7a6448')[k];rows=''
+coat=dict(Deer='#9c6b45',Boar='#4a3a2e',Wolf='#77736c',Hare='#a58a68',Grouse='#7a6448',Bear='#4a3527')[k];rows=''
 for i,(t,sub,scene,start,step,yaw,dist,key) in enumerate(R):
     f=W/f'r{i}.luau';f.write_text(scene);d=W/f'r{i}.json';subprocess.run(['python3',W/'film.py',k,f,d,'5'],check=True,stdout=subprocess.DEVNULL)
     fr=[int(start*60)+step*j for j in range(8)];im=W/f'r{i}.png'
-    json.dump(dict(w=460,h=330,actors=[dict(file=str(d),coat=coat)],frames=fr,cam=dict(rel=1,dist=dist*.94,yaw=yaw,high=3.2,look=4.9 if t=='Flight' else 3.4 if k=='Deer' else 3 if k=='Grouse' and dist>10 else 1.7,lag=40),out=str(im),mode='sheet',cols=8,grass=14000,fov=38),open(W/'job.json','w'))
+    json.dump(dict(w=460,h=330,actors=[dict(file=str(d),coat=coat)],frames=fr,cam=dict(rel=1,dist=dist*.94,yaw=yaw,high=3.2,look=4.9 if t=='Flight' else 3.4 if k=='Deer' or t=='The warning' and k=='Bear' else 2.6 if k=='Bear' else 3 if k=='Grouse' and dist>10 else 1.7,lag=12 if k=='Bear' else 40),out=str(im),mode='sheet',cols=8,grass=14000,fov=38),open(W/'job.json','w'))
     subprocess.run(['node',W/'shoot.js',W/'job.json'],check=True)
     n=next((l for l in num if l.startswith(k.ljust(6)) and l[6:33].strip()==key),'');v=n[33:].split()
     if not v: n='eight and a half wing beats a second'

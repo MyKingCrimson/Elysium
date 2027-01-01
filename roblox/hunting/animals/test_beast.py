@@ -2,7 +2,7 @@
 import pathlib, subprocess, sys, tempfile
 H = pathlib.Path(__file__).resolve().parents[1]; B = pathlib.Path(sys.argv[2])
 s = (B / "tools/animlab/shim.luau").read_text()
-for n, p in dict(MotionMath=B / "src/shared/MotionMath.lua", BoneRig=B / "src/shared/BoneRig.lua", CreatureMeshes=B / "src/shared/CreatureMeshes.lua", BeastMotion=H / "shared/BeastMotion.lua", BirdMotion=H / "shared/BirdMotion.lua", DeerRig=H / "animals/DeerRig.lua", BoarRig=H / "animals/BoarRig.lua", WolfRig=H / "animals/WolfRig.lua", HareRig=H / "animals/HareRig.lua", GrouseRig=H / "animals/GrouseRig.lua", BeastView=H / "client/BeastView.lua").items():
+for n, p in dict(MotionMath=B / "src/shared/MotionMath.lua", BoneRig=B / "src/shared/BoneRig.lua", CreatureMeshes=B / "src/shared/CreatureMeshes.lua", BeastMotion=H / "shared/BeastMotion.lua", BirdMotion=H / "shared/BirdMotion.lua", DeerRig=H / "animals/DeerRig.lua", BoarRig=H / "animals/BoarRig.lua", WolfRig=H / "animals/WolfRig.lua", HareRig=H / "animals/HareRig.lua", GrouseRig=H / "animals/GrouseRig.lua", BearRig=H / "animals/BearRig.lua", BeastView=H / "client/BeastView.lua").items():
     s += f'\nMODS["{n}"]=function(script)\n{p.read_text().replace("export type", "type")}\nend\n'
 t = (H / "animals/test_animals.py").read_text(); t = t[t.index("local M, meta"):t.index("local count = 0")]                     # the same stand-ins
 s += "\n" + t + r'''
@@ -24,7 +24,7 @@ new = function(...) local o = real(...) local own = rawget(o, "_") own.Descendan
 Instance.new = function(c) return new(c) end
 local RS = game:GetService("ReplicatedStorage") local players = {} local P = game:GetService("Players") rawset(P, "GetPlayers", function() return players end)
 for _, n in { "BoneRig", "MotionMath", "CreatureMeshes", "CreatureEyeLights", "QualityService" } do local m = new("ModuleScript", n, RS) rawset(m, "__mod", n) end
-local hunting = new("Folder", "Hunting", RS) for _, n in { "BeastMotion", "BirdMotion", "DeerRig", "BoarRig", "WolfRig", "HareRig", "GrouseRig" } do rawset(new("ModuleScript", n, hunting), "__mod", n) end
+local hunting = new("Folder", "Hunting", RS) for _, n in { "BeastMotion", "BirdMotion", "DeerRig", "BoarRig", "WolfRig", "HareRig", "GrouseRig", "BearRig" } do rawset(new("ModuleScript", n, hunting), "__mod", n) end
 local Rig = require({ __mod = "DeerRig" }).Parts
 local creatures = new("Folder", "Creatures", RS)
 local body = new("Model", "HuntDeer", creatures) body.attrs.Long, body.attrs.FarFrom, body.attrs.MidFrom = 4.2, 60, 60
@@ -82,7 +82,7 @@ fly(1, 0) assert(gs.beast.motion.up < 0.01) fly(0.8, 18) assert(gs.beast.motion.
 local B, BIRD = require({ __mod = "BeastMotion" }), require({ __mod = "BirdMotion" })
 local rng = 1 local function r() rng = (rng * 16807) % 2147483647 return rng / 2147483647 end
 for seed = 1, 240 do
-	local kind = ({ "Deer", "Boar", "Wolf", "Hare", "Grouse" })[seed % 5 + 1]
+	local kind = ({ "Deer", "Boar", "Wolf", "Hare", "Grouse", "Bear" })[seed % 6 + 1]
 	local B = if kind == "Grouse" then BIRD else B
 	local d, zz, mood, speed, yaw, dead, blow = B.new(require({ __mod = kind .. "Rig" }).Parts, kind, seed), 0, nil, 0, 0, nil, nil
 	for i = 1, 400 do

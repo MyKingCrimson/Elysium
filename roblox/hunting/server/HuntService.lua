@@ -211,7 +211,7 @@ function M.minds(st: any): boolean
 end
 
 ---------------------------------------------------------------------------
--- Temper: the boar warns and comes straight, the wolf circles and springs when you look away
+-- Temper: the boar warns and comes straight, the bear stands up and then hunts you, the wolf circles and springs when you look away
 ---------------------------------------------------------------------------
 local function phase(st: any, name: string, t: number, lasts: number)
 	st.temper = { phase = name, from = t, to = t + lasts, blow = st.nextAttack }
@@ -242,11 +242,16 @@ function M.temper(st: any, target: any, dist: number, reach: number, t: number):
 			face(st, there, 0.6)
 		elseif now_.phase == "warn" then
 			face(st, there, 0.6)
-			if t >= now_.to then
+			if t >= now_.to and T.Chase then phase(st, "chase", t, T.Chase)
+			elseif t >= now_.to then
 				local way = flat(there - pos)
 				phase(st, "charge", t, (way.Magnitude + T.Past) / st.def.speed + 0.4)
 				st.temper.aim = there + (if way.Magnitude > 0.1 then way.Unit else Vector3.new(0, 0, 1)) * T.Past
 			end
+		elseif now_.phase == "chase" then
+			if struck then now_.to, now_.blow = t + T.Chase, st.nextAttack end -- as long as it reaches you it does not stop to threaten
+			if t >= now_.to then M.ease(st) end
+			return false
 		elseif now_.phase == "charge" then
 			if struck or t >= now_.to or flat(now_.aim - pos).Magnitude < 2 then
 				phase(st, "turn", t, T.Turn)
