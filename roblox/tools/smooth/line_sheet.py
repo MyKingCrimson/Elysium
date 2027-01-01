@@ -26,6 +26,7 @@ A={
 '2-09':('"done: 3 patched, 21 written"','Nothing depends on it'),
 '2-10':('"LowStances installed (22477 characters)"','Never before 2-07'),
 '2-11':('34 places in 3 scripts, 0 don\'t fit','Needs climbing. Nothing depends on it'),
+'2-12':('"63 ids written, 0 were there already, 0 still empty"','Needs 2-09 and the 63 uploaded strike pictures: fill their numbers in at the top first. Not uploaded yet: leave it for later. Run it again after every new run of 2-09'),
 '3-01':('"daily life is on", no STOPPED','MUST be before 3-02. Needs neither the High Hall nor the six model packs: it only brings scripts and the list of places. Refused: stop group 3 and tell me'),
 '3-02':('"done: 1 patched, 14 written"','Refused: skip 3-03 to 3-07'),
 '3-03':('"all N pieces there", then "done: the Sovereign\'s bulwark and the Deepmaw are in ShipMeshes"','Only if the 8 great ship models are in; finds them in Workspace, ServerStorage or ReplicatedStorage. Missing: skip, run later'),
@@ -47,6 +48,9 @@ A={
 '4-12':('"in: GrassCover, GrassTrail"','Free place; hunting reads it'),
 '4-13':('"done: 10 patched, 16 written"','Nothing depends on it'),
 '4-14':('"done: 3 patched, 11 written"','Runs without its seven pictures too. When they are uploaded: numbers into 4-16_set_picture_ids.lua and run that; again after every new run of 4-14'),
+'4-17':('eight times "fits", "CHECK ONLY"','Only if the 13 creature models (set "wetskin") are in. Changes nothing. Refused, or models missing: skip 4-18 and 4-19'),
+'4-18':('"FieldKeeper: filed", "the filed body stays" for the others, no PICTURE MISSING, no NO PICTURES ON','First park_imports SET "wetskin" MODE "back". 4-18 and 4-19 go in together or not at all: if this goes wrong, back to the backup'),
+'4-19':('eight times "updated"; a second run: "already up to date"','Straight after 4-18. Never the old install_creature_update.lua. Refused: take 4-18 out too (backup)'),
 '4-15':('"Horses step on the ground: HorseStep in, HorseGait and RidingAnim changed"','After the sea (1-12). "HorseGait has been changed by someone" = it touched nothing, note it. To take the sea out later, take this out first'),
 }
 T={
@@ -82,7 +86,8 @@ T={
 5. Kobolds: F2, "Kobold home: go there", wait a minute, walk to the lift and back, strike one.
 6. Drake: calm first, then hostile, until its death. Crab: `ServerStorage.WakeBoulder:Invoke("Hearthholm")`, feet don't slide.
 7. Hunting: follow one track, stalk, take one hide. Whale oil: burn one cask on the sea, fps within 3.
-8. Horse: walk, trot, canter, gallop on flat ground, a steep hill, stairs. Hooves on the ground, the rider sits well on the hill. Fps with many horses near; too dear: lower `rays` (70) in HorseStep.'''),
+8. Creatures (if 4-18 ran): Stooper, Cradle, the resting Elder Mind by day and in rain; the Keeper's three blows.
+9. Horse: walk, trot, canter, gallop on flat ground, a steep hill, stairs. Hooves on the ground, the rider sits well on the hill. Fps with many horses near; too dear: lower `rays` (70) in HorseStep.'''),
 }
 G={'1':('Sea and the deep','before-group-1'),'2':('Fighting and camp','before-group-2'),'3':('Ships and Lumengard\'s people','before-group-3'),'4':('Creatures, hunting, oil, horses','before-group-4')}
 o=[]
@@ -122,7 +127,7 @@ for g in '1234':
     w(f'\n**Combined test, group {g}**\n{T[g]}\n')
 w('''## Not in these turns, each needs its own thread
 - **Lumengard's people, the rest** (lore thread): six model packs by screen, install_town_clothes, place_life_props, place_lumengard_props and people_for_lumengard. Somebody must judge the spots. May come any time after 3-01, also after the crews: these scripts only read what 3-01 brought. The council (HALL = true) waits for the High Hall of round 3; without it HALL stays false. The clothes were tried both before and after everything else, same result.
-- **Whale oil's seven pictures and the werewolves' hair picture**: upload by screen, numbers by hand (the user's yes is given for both).
+- **The strikes' 63 pictures, whale oil's seven pictures and the werewolves' hair picture**: upload by screen, numbers by hand (the user's yes is given for all).
 - **The owners' own look afterwards**, short: leviathans (outline, foam ring, two at once), underground sea (ride with two players), great ships and parts.
 - **Group 5** stays with the map and style threads: Lumengard round 3, remaining repairs, grass, Arrendell, the woods. The wood floors wait for a new commit of the grass thread. All independent of the four groups. The woods refuse if their own `0-park-imports.lua` did not run first.
 

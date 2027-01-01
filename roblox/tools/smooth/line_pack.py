@@ -12,6 +12,7 @@ L=[
 ('2-04','card_deeds8','install_card_deeds','PR 81 2b0820cc',''),('2-05','gear8','install_gear','PR 81 91ea3662',''),('2-06','cook10','install_cook','PR 81 b7fa41fe',''),
 ('2-07','sty3','install_weapon_styles_2','PR 53 dfbb00c5','mode'),('2-08','soft','install_weapon_styles_softer','PR 53 622d14f3','mode'),('2-09','strikes7','install_strike_schools','PR 55 d5c399e9',''),
 ('2-10','low5','install_low_stances','PR 85 a766f4a0',''),('2-11','crouch8','install_crouch_walk','PR 75 2421dcf2','mode'),
+('2-12',B+'strikeids_real.lua','strike_picture_ids','PR 55, ids to fill in',''),
 ('3-01','people','install_town_people','PR 49 a11eda9e',''),('3-02','crews','install_ship_crews','PR 70 69d4df53',''),
 ('3-03',B+'great','2_setup_great_ships','PR 70','mode-build'),('3-04',B+'partsset','1_setup_ship_parts','PR 70','mode-build'),
 ('3-05','parts9','install_ship_parts','PR 70 5ddef433','mode'),('3-06','shipw3','install_ship_water','PR 70 5204d133','mode'),('3-07','rigging9','install_rigging','PR 75 3551f29b','mode'),
@@ -20,6 +21,7 @@ L=[
 ('4-08',B+'dbody','install_drake_body','PR 73 a0532b73',''),('4-09','k_drake','install_drake','PR 73 a0532b73',''),('4-10','boulder9','install_boulder_living','PR 73 a0532b73',''),
 ('4-11','hunta9','install_hunt_animals','PR e4081235',''),('4-12','cover2','1-install-cover-and-trail','8c56fe19',''),('4-13','hunt9','install_hunt','e4081235',''),
 ('4-14','oil','install_oilfire','PR 69 020e5304',''),('4-15','horse','horse-movement-install','project file',''),
+('4-17',B+'creup.lua','install_creature_update_2','PR 54 eb81a9d9','check'),('4-18',B+'skin.lua','install_creatures_skin','PR 54',''),('4-19',B+'creup.lua','install_creature_update_2','PR 54 eb81a9d9','install'),
 ]
 M=[]
 def put(fn,d):
@@ -32,6 +34,9 @@ for n,src,name,c,kind in L:
         k=b'local MODE = "check"'; assert d.count(b'\n'+k)+d.startswith(k)==1,(name,d.count(k))
         real=b'build' if 'build' in kind else b'install'
         e['runs']=[put(f'{n}a_{name}.check.lua',d),put(f'{n}b_{name}.{real.decode()}.lua',d.replace(k,b'local MODE = "'+real+b'"',1))]
+    elif kind in('check','install'):
+        k=b'local MODE = "check"'; assert d.count(k)==1
+        e['runs']=[put(f'{n}_{name}.{kind}.lua',d.replace(k,b'local MODE = "'+kind.encode()+b'"'))]
     elif kind=='planned':
         k=b'-- 2. back up what will change'; assert d.count(k)==1
         e['runs']=[put(f'{n}_{name}.lua',d.replace(k,b'planned = {}',1))]

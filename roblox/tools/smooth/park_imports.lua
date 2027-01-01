@@ -16,6 +16,7 @@ local SETS: { [string]: { like: { string }, count: number } } = {
 	wolves = { like = { "^Wolf_His", "^Wolf_Hers" }, count = 6 }, -- install_werewolves.lua
 	amaria = { like = { "^Amaria_" }, count = 0 }, -- install_amaria_bodies.lua and install_amaria_signs.lua: count their own pieces
 	drake = { like = { "^Drake_" }, count = 27 }, -- install_drake_body.lua
+	wetskin = { like = { "^FieldKeeper_", "^Clinger%a*_%a+_Skin$", "^Cradle%a*_%a+_Skin$", "^Elder%a+_%a+_Skin$", "^Stooper_%a+_Skin$" }, count = 29 }, -- install_creatures_skin.lua: 6 pieces of the Keeper, 23 squares
 	koboldcorner = { like = { "^KoboldSacks$", "^KoboldCloth$", "^KoboldStraw$", "^KoboldCrate$", "^KoboldSack$", "^KoboldCage$", "^KoboldScratches$" }, count = 7 }, -- install_kobold_corner.lua
 }
 -- Not here because they find their own in ServerStorage: weapons + camp, the trees and Arrendell (0-park-imports.lua). The two great ships: 2_setup_great_ships.lua.

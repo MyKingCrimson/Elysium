@@ -394,6 +394,20 @@
   ]
  },
  {
+  "step": "2-12",
+  "name": "strike_picture_ids",
+  "commit": "PR 55, ids to fill in",
+  "source_bytes": 2388,
+  "source_md5": "5d67691f8cdcfc89bf359c527f50445c",
+  "runs": [
+   {
+    "file": "2-12_strike_picture_ids.lua",
+    "bytes": 2388,
+    "md5": "5d67691f8cdcfc89bf359c527f50445c"
+   }
+  ]
+ },
+ {
   "step": "3-01",
   "name": "install_town_people",
   "commit": "PR 49 a11eda9e",
@@ -723,6 +737,48 @@
     "file": "4-15_horse-movement-install.lua",
     "bytes": 93009,
     "md5": "37ab9d7aec0db223255b4a08df6b98e5"
+   }
+  ]
+ },
+ {
+  "step": "4-17",
+  "name": "install_creature_update_2",
+  "commit": "PR 54 eb81a9d9",
+  "source_bytes": 26072,
+  "source_md5": "07ddc44ac026975b7d8ebf13748f1164",
+  "runs": [
+   {
+    "file": "4-17_install_creature_update_2.check.lua",
+    "bytes": 26072,
+    "md5": "07ddc44ac026975b7d8ebf13748f1164"
+   }
+  ]
+ },
+ {
+  "step": "4-18",
+  "name": "install_creatures_skin",
+  "commit": "PR 54",
+  "source_bytes": 36047,
+  "source_md5": "ab5156f8bcd6e546bdeab7c418c1920a",
+  "runs": [
+   {
+    "file": "4-18_install_creatures_skin.lua",
+    "bytes": 36047,
+    "md5": "ab5156f8bcd6e546bdeab7c418c1920a"
+   }
+  ]
+ },
+ {
+  "step": "4-19",
+  "name": "install_creature_update_2",
+  "commit": "PR 54 eb81a9d9",
+  "source_bytes": 26072,
+  "source_md5": "07ddc44ac026975b7d8ebf13748f1164",
+  "runs": [
+   {
+    "file": "4-19_install_creature_update_2.install.lua",
+    "bytes": 26074,
+    "md5": "41323902927f2678b5933a3cc6cb3fda"
    }
   ]
  }
