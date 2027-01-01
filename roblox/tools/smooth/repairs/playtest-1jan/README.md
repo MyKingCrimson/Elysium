@@ -31,7 +31,7 @@ Sea scripts (Sea, SeaSurface, SeaRender, SeaLight, SeaField), ms of each second:
 |---|---|---|
 | coast, clear | 344 (60 fps) | 273 (60 fps) |
 | aboard in a storm | 403 (59.0) | 361 (59.7) |
-| two ships | 431 (60.1) | 398 (59.9) |
+| two ships, camera aboard | 402 (59.3) | 398 (59.9), no real gain |
 | dive, Drowned Street | 369 (58.2) | 257 (60.1) |
 
 Lowest at the coast before: 36 ms a second, 60 fps. Under the continent the sea now rests: 60 fps. Not in this file, so not measured: the great whirlpool.
