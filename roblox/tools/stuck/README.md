@@ -20,3 +20,8 @@ Repair and comparison (need numpy, scipy):
 - `seen.py scene.pkl out.json x0 z0 x1 z1 kit.glb ...`: drawn stone a free body walks through. `solid.py` makes those meshes solid and shows what that closes off.
 - `fit.py scene.pkl out.json kit.glb ...` (env PLACES=a,b): per place, drawn surface with nothing solid within 2 studs, and unseen solid surface with nothing drawn within 3.
 Kits are the glb files the map was uploaded from; a glb import turns shapes half round.
+
+## Holes in the ground
+- `ground_raster.py`: every column of 4 studs over the whole land without anything solid above the sea, as a list of holes (about 50 s).
+- `ground_holes.py scene.pkl holes.json out.json 9`: the missing triangles, from the corners round each hole. Mouths of mines and built places are left open.
+- `build_ground.py ../../safety/install_ground.lua a.json b.json`: the installer (check / install / undo).

@@ -385,6 +385,7 @@ Sources: `roblox/tools/smooth/repairs/playtest-1jan/`.
 ## Safety net (nobody stays stuck)
 - Owner: smoothness thread. `ServerScriptService.FallRescue` (`roblox/safety/FallRescue.lua`), started by MineWorks. Server only, no remote. Replaces the mines' first version, same API.
 - API: `start()`, `hopeless(root, char)`, `wedged(root, char)`, `hollow(feet)`, `count`. Config: `CFG` at the top, `MineConfig.Fall`.
+- Whoever hangs on a wall or a rope (character attribute `Parkour` or `Traverse`) is left alone. Missing ground triangles: `safety/install_ground.lua` (check / install / undo), pieces carry the attribute `GroundMend`.
 - Three rescues to the last firm spot: fell out of the world (at once), known hollow (3 s), wedged on all sides while trying to walk (8 s). The last two only 20 s after the last blow, never on a seat, downed or dead. Each rescue writes a warning with the place: put it on the repair list.
 - `ServerScriptService.StuckPlaces`: the known hollows, generated. `Workspace.ElysiumMap.StuckMends`: unseen landings (Parts `Floor`, Transparency 1) over holes and slots between houses round Vessina. Whoever changes ground or houses there deletes the landings their own ground replaces and runs `roblox/safety/build_install.py` again, or people are taken from a good place.
 - Found with `roblox/tools/stuck` (README there): walks a body over the saved file's real collision shapes; `mend.py` proposes landings, `fit.py` and `seen.py` compare what is drawn with what is solid.

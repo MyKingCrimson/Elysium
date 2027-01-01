@@ -1,6 +1,7 @@
 """python3 roblox/safety/build_install.py <sweep folder ...> --mend <mend json ...>  -> StuckPlaces.lua, install_safety.lua, undo_safety.lua
 Known hollows come from tools/stuck/sweep.py, the pieces that close holes from tools/stuck/mend.py."""
 import sys, json, glob, math, pathlib
+MOUTHS = ((-11814, -4228), (-6156, -2482), (-6336, 3732), (-6476, 4571), (-6455, -541), (2479, 2254), (-5432, 4892)) # the mines' openings: the mine itself stands in them
 here = pathlib.Path(__file__).resolve().parent; a = sys.argv[1:]; k = a.index('--mend'); sweeps, mends = a[:k], a[k+1:]
 DROP, BIG = 90, 45000 # studs one falls into it at most (deeper: off a city's wall, the place has a gate of its own); square studs (larger: a closed quarter, no hollow)
 rows, seen = [], set()
@@ -10,6 +11,7 @@ for d in sweeps:
         seen.add(pathlib.Path(f).name)
         for r in json.load(open(f)):
             if not r.get('box') or not r['door'] or r.get('cut') or r['hang'] > .5 or r['area'] > BIG or r['at'][1] < -1500: continue
+            if any(abs(r['at'][0]-x) < 90 and abs(r['at'][2]-z) < 90 for x, z in MOUTHS): continue
             hole = r['wet'] > .5 and r['at'][1] < -30 and r['door'][2] > 50 # the ground is missing: one falls into the sea under the land
             if not hole and (r['wet'] > .2 or r['door'][2]-r['at'][1] > DROP): continue
             b = r['box']; rows.append(((r['on'][0][1].split('.')+['?'])[1], r['at'], [min(q[0] for q in b), min(q[1] for q in b), min(q[2] for q in b), max(q[3] for q in b), max(q[4] for q in b), max(q[5] for q in b)], [v for q in b for v in q], r['door'][1:4]))
