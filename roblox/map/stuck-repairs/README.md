@@ -21,3 +21,15 @@ After the turn the data modules can leave ServerStorage; undo does not need them
 - `install_river_repair.lua` + `RiverRepairData1`: 1,349 new parts (ground over 19 pits, floors and blocks under the terraces), 34 meshes carry. Only after Vessina's repair.
 
 Meshes that carry get their new collision through `AssetService:CreateMeshPartAsync` from their own mesh id and `ApplyMesh`; nothing is uploaded, undo sets the old fidelity. That step cannot be tested offline: try one mesh first and compare `CollisionFidelity` and a raycast with what is drawn.
+
+## Small spots (`install_spots_repair.lua` + `SpotsRepairData1`, 257 new parts, no existing part changed)
+
+- two pits beside the gold mine's mouth, about (1405, -6266) and (1464, -6302): mountainside laid over them, 254 wedges
+- pocket under the fishing bay at (324, -2586): one unseen block
+- trough between the last house and Vessina's town wall at (-5991, 1121): two pieces of ground; only after Vessina's repair
+- (-5430, 4895) is the second mouth of the amethyst mine and stays open; do not lay ground there
+- the small closed pocket at (1473, 329, -6301) lies inside the sealed cave and is not reachable from outside
+
+## Places of Amaria's corrupted (`install_amaria_places.lua`)
+
+Markers `amaria.back`, `amaria.held`, `amaria.seen`; `amaria.known` and `amaria.inquisition` wait for round 3 of Lumengard (run it again then), `amaria.rest` comes with round 4. The two in Hearthholm lie inside the village's SafeZone.
