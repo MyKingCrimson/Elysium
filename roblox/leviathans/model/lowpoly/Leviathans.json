@@ -1,0 +1,5015 @@
+{
+ "lotan": {
+  "pieces": [
+   {
+    "mesh": "Lev_Lotan_Body1",
+    "size": [
+     1273.16,
+     710.93,
+     1161.94
+    ],
+    "centre": [
+     -48.67,
+     224.65,
+     -1864.03
+    ],
+    "triangles": 4195,
+    "points": 2495,
+    "bones": 31,
+    "piece": "Body1",
+    "detail": "Near"
+   },
+   {
+    "mesh": "Lev_Lotan_Body1Mid",
+    "size": [
+     1270.01,
+     711.39,
+     1161.14
+    ],
+    "centre": [
+     -49.82,
+     224.94,
+     -1863.69
+    ],
+    "triangles": 1425,
+    "points": 996,
+    "bones": 31,
+    "piece": "Body1",
+    "detail": "Mid"
+   },
+   {
+    "mesh": "Lev_Lotan_Body1Far",
+    "size": [
+     1286.0,
+     702.71,
+     1138.19
+    ],
+    "centre": [
+     -46.92,
+     229.28,
+     -1852.21
+    ],
+    "triangles": 377,
+    "points": 328,
+    "bones": 31,
+    "piece": "Body1",
+    "detail": "Far"
+   },
+   {
+    "mesh": "Lev_Lotan_Body2",
+    "size": [
+     1148.75,
+     622.03,
+     1125.6
+    ],
+    "centre": [
+     -58.52,
+     183.31,
+     -1257.03
+    ],
+    "triangles": 5552,
+    "points": 3280,
+    "bones": 45,
+    "piece": "Body2",
+    "detail": "Near"
+   },
+   {
+    "mesh": "Lev_Lotan_Body2Mid",
+    "size": [
+     1146.21,
+     620.06,
+     1124.08
+    ],
+    "centre": [
+     -58.22,
+     185.31,
+     -1255.86
+    ],
+    "triangles": 1887,
+    "points": 1315,
+    "bones": 45,
+    "piece": "Body2",
+    "detail": "Mid"
+   },
+   {
+    "mesh": "Lev_Lotan_Body2Far",
+    "size": [
+     1163.04,
+     620.44,
+     1124.17
+    ],
+    "centre": [
+     -59.14,
+     185.11,
+     -1258.5
+    ],
+    "triangles": 674,
+    "points": 560,
+    "bones": 45,
+    "piece": "Body2",
+    "detail": "Far"
+   },
+   {
+    "mesh": "Lev_Lotan_Body3",
+    "size": [
+     764.74,
+     458.69,
+     1407.33
+    ],
+    "centre": [
+     -8.6,
+     112.39,
+     -268.57
+    ],
+    "triangles": 4013,
+    "points": 2489,
+    "bones": 43,
+    "piece": "Body3",
+    "detail": "Near"
+   },
+   {
+    "mesh": "Lev_Lotan_Body3Mid",
+    "size": [
+     760.91,
+     458.82,
+     1405.74
+    ],
+    "centre": [
+     -6.75,
+     113.2,
+     -267.77
+    ],
+    "triangles": 1364,
+    "points": 1036,
+    "bones": 43,
+    "piece": "Body3",
+    "detail": "Mid"
+   },
+   {
+    "mesh": "Lev_Lotan_Body3Far",
+    "size": [
+     771.0,
+     447.36,
+     1426.96
+    ],
+    "centre": [
+     -10.31,
+     118.93,
+     -255.94
+    ],
+    "triangles": 361,
+    "points": 355,
+    "bones": 43,
+    "piece": "Body3",
+    "detail": "Far"
+   },
+   {
+    "mesh": "Lev_Lotan_Body4",
+    "size": [
+     368.59,
+     425.1,
+     1447.98
+    ],
+    "centre": [
+     -3.91,
+     107.19,
+     903.99
+    ],
+    "triangles": 1847,
+    "points": 1215,
+    "bones": 41,
+    "piece": "Body4",
+    "detail": "Near"
+   },
+   {
+    "mesh": "Lev_Lotan_Body4Mid",
+    "size": [
+     368.92,
+     425.15,
+     1447.97
+    ],
+    "centre": [
+     -3.37,
+     107.16,
+     904.0
+    ],
+    "triangles": 626,
+    "points": 520,
+    "bones": 41,
+    "piece": "Body4",
+    "detail": "Mid"
+   },
+   {
+    "mesh": "Lev_Lotan_Body4Far",
+    "size": [
+     368.42,
+     417.38,
+     1441.1
+    ],
+    "centre": [
+     -3.77,
+     110.05,
+     900.57
+    ],
+    "triangles": 223,
+    "points": 230,
+    "bones": 41,
+    "piece": "Body4",
+    "detail": "Far"
+   },
+   {
+    "mesh": "Lev_Lotan_Body5",
+    "size": [
+     150.35,
+     274.03,
+     2010.23
+    ],
+    "centre": [
+     -0.0,
+     43.3,
+     2505.12
+    ],
+    "triangles": 1549,
+    "points": 1068,
+    "bones": 42,
+    "piece": "Body5",
+    "detail": "Near"
+   },
+   {
+    "mesh": "Lev_Lotan_Body5Mid",
+    "size": [
+     151.22,
+     273.74,
+     2010.23
+    ],
+    "centre": [
+     -0.14,
+     43.16,
+     2505.05
+    ],
+    "triangles": 526,
+    "points": 475,
+    "bones": 42,
+    "piece": "Body5",
+    "detail": "Mid"
+   },
+   {
+    "mesh": "Lev_Lotan_Body5Far",
+    "size": [
+     146.53,
+     263.55,
+     2010.45
+    ],
+    "centre": [
+     5.17,
+     41.64,
+     2504.94
+    ],
+    "triangles": 188,
+    "points": 189,
+    "bones": 42,
+    "piece": "Body5",
+    "detail": "Far"
+   },
+   {
+    "mesh": "Lev_Lotan_Head",
+    "size": [
+     301.2,
+     380.73,
+     551.65
+    ],
+    "centre": [
+     0.02,
+     -4.08,
+     -2532.6
+    ],
+    "triangles": 8116,
+    "points": 4402,
+    "bones": 12,
+    "piece": "Head",
+    "detail": "Near"
+   },
+   {
+    "mesh": "Lev_Lotan_HeadMid",
+    "size": [
+     301.38,
+     380.52,
+     552.4
+    ],
+    "centre": [
+     -0.33,
+     -4.19,
+     -2532.89
+    ],
+    "triangles": 2758,
+    "points": 1656,
+    "bones": 12,
+    "piece": "Head",
+    "detail": "Mid"
+   },
+   {
+    "mesh": "Lev_Lotan_HeadFar",
+    "size": [
+     302.24,
+     383.23,
+     551.84
+    ],
+    "centre": [
+     -0.58,
+     -2.83,
+     -2532.67
+    ],
+    "triangles": 729,
+    "points": 576,
+    "bones": 12,
+    "piece": "Head",
+    "detail": "Far"
+   },
+   {
+    "mesh": "Lev_Lotan_Jaw",
+    "size": [
+     407.42,
+     688.2,
+     455.17
+    ],
+    "centre": [
+     -0.0,
+     -341.31,
+     -2515.94
+    ],
+    "triangles": 7766,
+    "points": 4291,
+    "bones": 16,
+    "piece": "Jaw",
+    "detail": "Near"
+   },
+   {
+    "mesh": "Lev_Lotan_JawMid",
+    "size": [
+     407.42,
+     688.62,
+     455.01
+    ],
+    "centre": [
+     -0.0,
+     -341.16,
+     -2515.8
+    ],
+    "triangles": 2639,
+    "points": 1668,
+    "bones": 16,
+    "piece": "Jaw",
+    "detail": "Mid"
+   },
+   {
+    "mesh": "Lev_Lotan_JawFar",
+    "size": [
+     409.04,
+     690.84,
+     464.46
+    ],
+    "centre": [
+     2.77,
+     -340.05,
+     -2520.64
+    ],
+    "triangles": 697,
+    "points": 612,
+    "bones": 16,
+    "piece": "Jaw",
+    "detail": "Far"
+   },
+   {
+    "mesh": "Lev_Lotan_Body1Glow",
+    "size": [
+     965.79,
+     567.03,
+     843.55
+    ],
+    "centre": [
+     -33.55,
+     257.09,
+     -1890.95
+    ],
+    "triangles": 5000,
+    "points": 3118,
+    "bones": 29,
+    "piece": "Body1",
+    "detail": "Glow"
+   },
+   {
+    "mesh": "Lev_Lotan_Body2Glow",
+    "size": [
+     780.04,
+     450.6,
+     1075.9
+    ],
+    "centre": [
+     19.36,
+     191.58,
+     -1232.12
+    ],
+    "triangles": 5000,
+    "points": 3088,
+    "bones": 42,
+    "piece": "Body2",
+    "detail": "Glow"
+   },
+   {
+    "mesh": "Lev_Lotan_Body3Glow",
+    "size": [
+     577.08,
+     335.02,
+     1260.04
+    ],
+    "centre": [
+     -13.29,
+     139.39,
+     -299.98
+    ],
+    "triangles": 5000,
+    "points": 3043,
+    "bones": 42,
+    "piece": "Body3",
+    "detail": "Glow"
+   },
+   {
+    "mesh": "Lev_Lotan_Body4Glow",
+    "size": [
+     331.57,
+     226.58,
+     1233.54
+    ],
+    "centre": [
+     -12.41,
+     102.63,
+     796.78
+    ],
+    "triangles": 2544,
+    "points": 1556,
+    "bones": 40,
+    "piece": "Body4",
+    "detail": "Glow"
+   },
+   {
+    "mesh": "Lev_Lotan_Body5Glow",
+    "size": [
+     133.59,
+     38.15,
+     517.03
+    ],
+    "centre": [
+     -0.25,
+     9.96,
+     1932.55
+    ],
+    "triangles": 258,
+    "points": 264,
+    "bones": 36,
+    "piece": "Body5",
+    "detail": "Glow",
+    "colour": [
+     0.58,
+     0.61,
+     0.74
+    ]
+   },
+   {
+    "mesh": "Lev_Lotan_HeadGlow",
+    "size": [
+     144.3,
+     12.07,
+     8.77
+    ],
+    "centre": [
+     -0.01,
+     26.96,
+     -2666.32
+    ],
+    "triangles": 2015,
+    "points": 1231,
+    "bones": 5,
+    "piece": "Head",
+    "detail": "Glow",
+    "colour": [
+     0.72,
+     0.66,
+     1
+    ]
+   }
+  ],
+  "spine": [
+   0.0,
+   120.0,
+   240.0,
+   360.0,
+   480.0,
+   600.0,
+   720.0,
+   840.0,
+   960.0,
+   1080.0,
+   1200.0,
+   1320.0,
+   1440.0,
+   1560.0,
+   1680.0,
+   1800.0,
+   1920.0,
+   2040.0,
+   2160.0,
+   2280.0,
+   2400.0,
+   2520.0,
+   2640.0,
+   2760.0,
+   2880.0,
+   3000.0,
+   3180.0,
+   3360.0,
+   3540.0,
+   3720.0,
+   3900.0,
+   4080.0,
+   4260.0,
+   4440.0,
+   4620.0,
+   4800.0,
+   4992.0,
+   5184.0,
+   5376.0,
+   5568.0,
+   5760.0
+  ],
+  "bones": [
+   {
+    "n": "S00",
+    "p": "Root"
+   },
+   {
+    "n": "S01",
+    "p": "S00"
+   },
+   {
+    "n": "S02",
+    "p": "S01"
+   },
+   {
+    "n": "S03",
+    "p": "S02"
+   },
+   {
+    "n": "S04",
+    "p": "S03"
+   },
+   {
+    "n": "S05",
+    "p": "S04"
+   },
+   {
+    "n": "S06",
+    "p": "S05"
+   },
+   {
+    "n": "S07",
+    "p": "S06"
+   },
+   {
+    "n": "S08",
+    "p": "S07"
+   },
+   {
+    "n": "S09",
+    "p": "S08"
+   },
+   {
+    "n": "S10",
+    "p": "S09"
+   },
+   {
+    "n": "S11",
+    "p": "S10"
+   },
+   {
+    "n": "S12",
+    "p": "S11"
+   },
+   {
+    "n": "S13",
+    "p": "S12"
+   },
+   {
+    "n": "S14",
+    "p": "S13"
+   },
+   {
+    "n": "S15",
+    "p": "S14"
+   },
+   {
+    "n": "S16",
+    "p": "S15"
+   },
+   {
+    "n": "S17",
+    "p": "S16"
+   },
+   {
+    "n": "S18",
+    "p": "S17"
+   },
+   {
+    "n": "S19",
+    "p": "S18"
+   },
+   {
+    "n": "S20",
+    "p": "S19"
+   },
+   {
+    "n": "S21",
+    "p": "S20"
+   },
+   {
+    "n": "S22",
+    "p": "S21"
+   },
+   {
+    "n": "S23",
+    "p": "S22"
+   },
+   {
+    "n": "S24",
+    "p": "S23"
+   },
+   {
+    "n": "S25",
+    "p": "S24"
+   },
+   {
+    "n": "S26",
+    "p": "S25"
+   },
+   {
+    "n": "S27",
+    "p": "S26"
+   },
+   {
+    "n": "S28",
+    "p": "S27"
+   },
+   {
+    "n": "S29",
+    "p": "S28"
+   },
+   {
+    "n": "S30",
+    "p": "S29"
+   },
+   {
+    "n": "S31",
+    "p": "S30"
+   },
+   {
+    "n": "S32",
+    "p": "S31"
+   },
+   {
+    "n": "S33",
+    "p": "S32"
+   },
+   {
+    "n": "S34",
+    "p": "S33"
+   },
+   {
+    "n": "S35",
+    "p": "S34"
+   },
+   {
+    "n": "S36",
+    "p": "S35"
+   },
+   {
+    "n": "S37",
+    "p": "S36"
+   },
+   {
+    "n": "S38",
+    "p": "S37"
+   },
+   {
+    "n": "S39",
+    "p": "S38"
+   },
+   {
+    "n": "S40",
+    "p": "S39"
+   },
+   {
+    "n": "Head",
+    "p": "S00"
+   },
+   {
+    "n": "Jaw",
+    "p": "Head"
+   },
+   {
+    "n": "Inner",
+    "p": "Head"
+   },
+   {
+    "n": "InnerUp",
+    "p": "Inner"
+   },
+   {
+    "n": "InnerLow",
+    "p": "Inner"
+   },
+   {
+    "n": "EyeL",
+    "p": "Head"
+   },
+   {
+    "n": "EyeR",
+    "p": "Head"
+   },
+   {
+    "n": "FeelR1",
+    "p": "Jaw"
+   },
+   {
+    "n": "FeelR2",
+    "p": "FeelR1"
+   },
+   {
+    "n": "FeelR3",
+    "p": "FeelR2"
+   },
+   {
+    "n": "FeelR4",
+    "p": "FeelR3"
+   },
+   {
+    "n": "FeelL1",
+    "p": "Jaw"
+   },
+   {
+    "n": "FeelL2",
+    "p": "FeelL1"
+   },
+   {
+    "n": "FeelL3",
+    "p": "FeelL2"
+   },
+   {
+    "n": "FeelL4",
+    "p": "FeelL3"
+   },
+   {
+    "n": "A00R1",
+    "p": "S02"
+   },
+   {
+    "n": "A00R2",
+    "p": "A00R1"
+   },
+   {
+    "n": "A00L1",
+    "p": "S02"
+   },
+   {
+    "n": "A00L2",
+    "p": "A00L1"
+   },
+   {
+    "n": "A01R1",
+    "p": "S03"
+   },
+   {
+    "n": "A01R2",
+    "p": "A01R1"
+   },
+   {
+    "n": "A01L1",
+    "p": "S03"
+   },
+   {
+    "n": "A01L2",
+    "p": "A01L1"
+   },
+   {
+    "n": "A02R1",
+    "p": "S04"
+   },
+   {
+    "n": "A02R2",
+    "p": "A02R1"
+   },
+   {
+    "n": "A02L1",
+    "p": "S04"
+   },
+   {
+    "n": "A02L2",
+    "p": "A02L1"
+   },
+   {
+    "n": "A03R1",
+    "p": "S05"
+   },
+   {
+    "n": "A03R2",
+    "p": "A03R1"
+   },
+   {
+    "n": "A03L1",
+    "p": "S05"
+   },
+   {
+    "n": "A03L2",
+    "p": "A03L1"
+   },
+   {
+    "n": "A04R1",
+    "p": "S07"
+   },
+   {
+    "n": "A04R2",
+    "p": "A04R1"
+   },
+   {
+    "n": "A04L1",
+    "p": "S07"
+   },
+   {
+    "n": "A04L2",
+    "p": "A04L1"
+   },
+   {
+    "n": "A05R1",
+    "p": "S08"
+   },
+   {
+    "n": "A05R2",
+    "p": "A05R1"
+   },
+   {
+    "n": "A05L1",
+    "p": "S08"
+   },
+   {
+    "n": "A05L2",
+    "p": "A05L1"
+   },
+   {
+    "n": "A06R1",
+    "p": "S10"
+   },
+   {
+    "n": "A06R2",
+    "p": "A06R1"
+   },
+   {
+    "n": "A06L1",
+    "p": "S10"
+   },
+   {
+    "n": "A06L2",
+    "p": "A06L1"
+   },
+   {
+    "n": "A07R1",
+    "p": "S12"
+   },
+   {
+    "n": "A07R2",
+    "p": "A07R1"
+   },
+   {
+    "n": "A07L1",
+    "p": "S12"
+   },
+   {
+    "n": "A07L2",
+    "p": "A07L1"
+   },
+   {
+    "n": "A08R1",
+    "p": "S15"
+   },
+   {
+    "n": "A08R2",
+    "p": "A08R1"
+   },
+   {
+    "n": "A08L1",
+    "p": "S15"
+   },
+   {
+    "n": "A08L2",
+    "p": "A08L1"
+   },
+   {
+    "n": "A09R1",
+    "p": "S18"
+   },
+   {
+    "n": "A09R2",
+    "p": "A09R1"
+   },
+   {
+    "n": "A09L1",
+    "p": "S18"
+   },
+   {
+    "n": "A09L2",
+    "p": "A09L1"
+   },
+   {
+    "n": "A10R1",
+    "p": "S21"
+   },
+   {
+    "n": "A10R2",
+    "p": "A10R1"
+   },
+   {
+    "n": "A10L1",
+    "p": "S21"
+   },
+   {
+    "n": "A10L2",
+    "p": "A10L1"
+   },
+   {
+    "n": "A11R1",
+    "p": "S25"
+   },
+   {
+    "n": "A11R2",
+    "p": "A11R1"
+   },
+   {
+    "n": "A11L1",
+    "p": "S25"
+   },
+   {
+    "n": "A11L2",
+    "p": "A11L1"
+   },
+   {
+    "n": "BrowL",
+    "p": "Head"
+   },
+   {
+    "n": "GillL",
+    "p": "Head"
+   },
+   {
+    "n": "BrowR",
+    "p": "Head"
+   },
+   {
+    "n": "GillR",
+    "p": "Head"
+   },
+   {
+    "n": "Snout",
+    "p": "Head"
+   },
+   {
+    "n": "Throat",
+    "p": "Jaw"
+   },
+   {
+    "n": "A00R3",
+    "p": "A00R2"
+   },
+   {
+    "n": "A00L3",
+    "p": "A00L2"
+   },
+   {
+    "n": "A01R3",
+    "p": "A01R2"
+   },
+   {
+    "n": "A01L3",
+    "p": "A01L2"
+   },
+   {
+    "n": "A02R3",
+    "p": "A02R2"
+   },
+   {
+    "n": "A02L3",
+    "p": "A02L2"
+   },
+   {
+    "n": "A03R3",
+    "p": "A03R2"
+   },
+   {
+    "n": "A03L3",
+    "p": "A03L2"
+   },
+   {
+    "n": "A04R3",
+    "p": "A04R2"
+   },
+   {
+    "n": "A04L3",
+    "p": "A04L2"
+   },
+   {
+    "n": "A05R3",
+    "p": "A05R2"
+   },
+   {
+    "n": "A05L3",
+    "p": "A05L2"
+   },
+   {
+    "n": "A06R3",
+    "p": "A06R2"
+   },
+   {
+    "n": "A06L3",
+    "p": "A06L2"
+   },
+   {
+    "n": "A07R3",
+    "p": "A07R2"
+   },
+   {
+    "n": "A07L3",
+    "p": "A07L2"
+   }
+  ]
+ },
+ "kishar": {
+  "pieces": [
+   {
+    "mesh": "Lev_Kishar_BodyBack",
+    "size": [
+     1554.51,
+     865.51,
+     567.62
+    ],
+    "centre": [
+     -0.11,
+     940.78,
+     467.07
+    ],
+    "triangles": 2161,
+    "points": 1134,
+    "bones": 2,
+    "piece": "BodyBack",
+    "detail": "Near"
+   },
+   {
+    "mesh": "Lev_Kishar_BodyBackMid",
+    "size": [
+     1546.01,
+     865.51,
+     566.04
+    ],
+    "centre": [
+     -1.43,
+     940.78,
+     466.28
+    ],
+    "triangles": 734,
+    "points": 419,
+    "bones": 2,
+    "piece": "BodyBack",
+    "detail": "Mid"
+   },
+   {
+    "mesh": "Lev_Kishar_BodyBackFar",
+    "size": [
+     1560.46,
+     841.66,
+     562.25
+    ],
+    "centre": [
+     -2.56,
+     925.03,
+     464.38
+    ],
+    "triangles": 194,
+    "points": 132,
+    "bones": 2,
+    "piece": "BodyBack",
+    "detail": "Far"
+   },
+   {
+    "mesh": "Lev_Kishar_BodyMid",
+    "size": [
+     1511.05,
+     940.33,
+     569.14
+    ],
+    "centre": [
+     0.29,
+     963.91,
+     9.1
+    ],
+    "triangles": 2121,
+    "points": 1163,
+    "bones": 2,
+    "piece": "BodyMid",
+    "detail": "Near"
+   },
+   {
+    "mesh": "Lev_Kishar_BodyMidMid",
+    "size": [
+     1518.56,
+     940.82,
+     569.14
+    ],
+    "centre": [
+     -3.17,
+     964.81,
+     9.1
+    ],
+    "triangles": 720,
+    "points": 458,
+    "bones": 2,
+    "piece": "BodyMid",
+    "detail": "Mid"
+   },
+   {
+    "mesh": "Lev_Kishar_BodyMidFar",
+    "size": [
+     1502.2,
+     936.42,
+     569.14
+    ],
+    "centre": [
+     7.95,
+     964.17,
+     9.1
+    ],
+    "triangles": 190,
+    "points": 155,
+    "bones": 2,
+    "piece": "BodyMid",
+    "detail": "Far"
+   },
+   {
+    "mesh": "Lev_Kishar_BodyFront",
+    "size": [
+     1601.87,
+     652.36,
+     873.86
+    ],
+    "centre": [
+     -0.21,
+     823.56,
+     -575.87
+    ],
+    "triangles": 2518,
+    "points": 1308,
+    "bones": 2,
+    "piece": "BodyFront",
+    "detail": "Near"
+   },
+   {
+    "mesh": "Lev_Kishar_BodyFrontMid",
+    "size": [
+     1601.06,
+     654.53,
+     878.95
+    ],
+    "centre": [
+     0.41,
+     824.65,
+     -578.42
+    ],
+    "triangles": 855,
+    "points": 475,
+    "bones": 2,
+    "piece": "BodyFront",
+    "detail": "Mid"
+   },
+   {
+    "mesh": "Lev_Kishar_BodyFrontFar",
+    "size": [
+     1605.7,
+     656.9,
+     887.83
+    ],
+    "centre": [
+     -1.77,
+     825.83,
+     -582.86
+    ],
+    "triangles": 226,
+    "points": 149,
+    "bones": 2,
+    "piece": "BodyFront",
+    "detail": "Far"
+   },
+   {
+    "mesh": "Lev_Kishar_Town",
+    "size": [
+     1142.32,
+     1434.35,
+     1584.54
+    ],
+    "centre": [
+     10.72,
+     905.01,
+     -40.43
+    ],
+    "triangles": 8604,
+    "points": 6359,
+    "bones": 2,
+    "piece": "Town",
+    "detail": "Near"
+   },
+   {
+    "mesh": "Lev_Kishar_TownMid",
+    "size": [
+     1140.85,
+     1434.35,
+     1582.08
+    ],
+    "centre": [
+     9.98,
+     905.01,
+     -41.19
+    ],
+    "triangles": 3949,
+    "points": 3739,
+    "bones": 2,
+    "piece": "Town",
+    "detail": "Mid"
+   },
+   {
+    "mesh": "Lev_Kishar_TownFar",
+    "size": [
+     1140.85,
+     1431.47,
+     1582.08
+    ],
+    "centre": [
+     9.98,
+     903.57,
+     -41.19
+    ],
+    "triangles": 3472,
+    "points": 3450,
+    "bones": 2,
+    "piece": "Town",
+    "detail": "Far"
+   },
+   {
+    "mesh": "Lev_Kishar_Head",
+    "size": [
+     620.16,
+     550.84,
+     338.73
+    ],
+    "centre": [
+     6.75,
+     613.28,
+     -717.64
+    ],
+    "triangles": 4032,
+    "points": 2414,
+    "bones": 14,
+    "piece": "Head",
+    "detail": "Near"
+   },
+   {
+    "mesh": "Lev_Kishar_HeadMid",
+    "size": [
+     622.59,
+     550.87,
+     338.95
+    ],
+    "centre": [
+     7.96,
+     613.3,
+     -717.74
+    ],
+    "triangles": 1369,
+    "points": 1008,
+    "bones": 14,
+    "piece": "Head",
+    "detail": "Mid"
+   },
+   {
+    "mesh": "Lev_Kishar_HeadFar",
+    "size": [
+     614.0,
+     537.9,
+     329.21
+    ],
+    "centre": [
+     3.67,
+     607.93,
+     -712.87
+    ],
+    "triangles": 660,
+    "points": 607,
+    "bones": 14,
+    "piece": "Head",
+    "detail": "Far"
+   },
+   {
+    "mesh": "Lev_Kishar_Tail",
+    "size": [
+     974.54,
+     1564.98,
+     1543.02
+    ],
+    "centre": [
+     -0.0,
+     230.73,
+     1259.68
+    ],
+    "triangles": 2116,
+    "points": 1233,
+    "bones": 16,
+    "piece": "Tail",
+    "detail": "Near"
+   },
+   {
+    "mesh": "Lev_Kishar_TailMid",
+    "size": [
+     973.71,
+     1566.22,
+     1542.83
+    ],
+    "centre": [
+     -0.81,
+     231.34,
+     1259.01
+    ],
+    "triangles": 719,
+    "points": 507,
+    "bones": 16,
+    "piece": "Tail",
+    "detail": "Mid"
+   },
+   {
+    "mesh": "Lev_Kishar_TailFar",
+    "size": [
+     954.07,
+     1559.45,
+     1536.01
+    ],
+    "centre": [
+     0.32,
+     228.52,
+     1255.97
+    ],
+    "triangles": 190,
+    "points": 173,
+    "bones": 16,
+    "piece": "Tail",
+    "detail": "Far"
+   },
+   {
+    "mesh": "Lev_Kishar_LegsRFront",
+    "size": [
+     1058.72,
+     1533.54,
+     894.02
+    ],
+    "centre": [
+     857.69,
+     525.97,
+     -499.96
+    ],
+    "triangles": 2300,
+    "points": 1356,
+    "bones": 10,
+    "piece": "LegsRFront",
+    "detail": "Near"
+   },
+   {
+    "mesh": "Lev_Kishar_LegsRFrontMid",
+    "size": [
+     1065.07,
+     1535.11,
+     891.54
+    ],
+    "centre": [
+     856.06,
+     526.56,
+     -496.99
+    ],
+    "triangles": 781,
+    "points": 559,
+    "bones": 10,
+    "piece": "LegsRFront",
+    "detail": "Mid"
+   },
+   {
+    "mesh": "Lev_Kishar_LegsRFrontFar",
+    "size": [
+     1082.04,
+     1526.71,
+     887.94
+    ],
+    "centre": [
+     864.55,
+     521.85,
+     -495.19
+    ],
+    "triangles": 206,
+    "points": 229,
+    "bones": 10,
+    "piece": "LegsRFront",
+    "detail": "Far"
+   },
+   {
+    "mesh": "Lev_Kishar_LegsRBack",
+    "size": [
+     1027.63,
+     1498.9,
+     1046.79
+    ],
+    "centre": [
+     844.62,
+     508.86,
+     602.49
+    ],
+    "triangles": 2300,
+    "points": 1356,
+    "bones": 10,
+    "piece": "LegsRBack",
+    "detail": "Near"
+   },
+   {
+    "mesh": "Lev_Kishar_LegsRBackMid",
+    "size": [
+     1024.84,
+     1500.64,
+     1053.57
+    ],
+    "centre": [
+     843.23,
+     509.36,
+     601.03
+    ],
+    "triangles": 781,
+    "points": 561,
+    "bones": 10,
+    "piece": "LegsRBack",
+    "detail": "Mid"
+   },
+   {
+    "mesh": "Lev_Kishar_LegsRBackFar",
+    "size": [
+     1012.84,
+     1500.93,
+     1046.59
+    ],
+    "centre": [
+     849.23,
+     509.22,
+     597.53
+    ],
+    "triangles": 377,
+    "points": 327,
+    "bones": 10,
+    "piece": "LegsRBack",
+    "detail": "Far"
+   },
+   {
+    "mesh": "Lev_Kishar_LegsLFront",
+    "size": [
+     1053.81,
+     1569.77,
+     734.54
+    ],
+    "centre": [
+     -860.0,
+     544.29,
+     -423.21
+    ],
+    "triangles": 2300,
+    "points": 1356,
+    "bones": 10,
+    "piece": "LegsLFront",
+    "detail": "Near"
+   },
+   {
+    "mesh": "Lev_Kishar_LegsLFrontMid",
+    "size": [
+     1054.36,
+     1571.47,
+     733.14
+    ],
+    "centre": [
+     -858.37,
+     544.76,
+     -424.36
+    ],
+    "triangles": 782,
+    "points": 560,
+    "bones": 10,
+    "piece": "LegsLFront",
+    "detail": "Mid"
+   },
+   {
+    "mesh": "Lev_Kishar_LegsLFrontFar",
+    "size": [
+     1078.42,
+     1571.07,
+     740.92
+    ],
+    "centre": [
+     -844.27,
+     544.97,
+     -409.75
+    ],
+    "triangles": 206,
+    "points": 229,
+    "bones": 10,
+    "piece": "LegsLFront",
+    "detail": "Far"
+   },
+   {
+    "mesh": "Lev_Kishar_LegsLBack",
+    "size": [
+     1028.8,
+     1483.73,
+     894.08
+    ],
+    "centre": [
+     -843.58,
+     501.43,
+     540.14
+    ],
+    "triangles": 2300,
+    "points": 1356,
+    "bones": 10,
+    "piece": "LegsLBack",
+    "detail": "Near"
+   },
+   {
+    "mesh": "Lev_Kishar_LegsLBackMid",
+    "size": [
+     1029.76,
+     1485.56,
+     895.66
+    ],
+    "centre": [
+     -844.07,
+     501.73,
+     540.94
+    ],
+    "triangles": 782,
+    "points": 561,
+    "bones": 10,
+    "piece": "LegsLBack",
+    "detail": "Mid"
+   },
+   {
+    "mesh": "Lev_Kishar_LegsLBackFar",
+    "size": [
+     1045.52,
+     1486.27,
+     922.13
+    ],
+    "centre": [
+     -836.19,
+     501.38,
+     555.34
+    ],
+    "triangles": 206,
+    "points": 229,
+    "bones": 10,
+    "piece": "LegsLBack",
+    "detail": "Far"
+   },
+   {
+    "mesh": "Lev_Kishar_ClawL",
+    "size": [
+     608.7,
+     803.13,
+     1858.65
+    ],
+    "centre": [
+     -469.3,
+     826.4,
+     -1371.43
+    ],
+    "triangles": 5048,
+    "points": 2779,
+    "bones": 6,
+    "piece": "ClawL",
+    "detail": "Near"
+   },
+   {
+    "mesh": "Lev_Kishar_ClawLMid",
+    "size": [
+     610.85,
+     800.22,
+     1852.35
+    ],
+    "centre": [
+     -468.22,
+     825.53,
+     -1368.28
+    ],
+    "triangles": 1716,
+    "points": 1080,
+    "bones": 6,
+    "piece": "ClawL",
+    "detail": "Mid"
+   },
+   {
+    "mesh": "Lev_Kishar_ClawLFar",
+    "size": [
+     604.54,
+     783.0,
+     1883.94
+    ],
+    "centre": [
+     -468.3,
+     814.85,
+     -1363.47
+    ],
+    "triangles": 453,
+    "points": 387,
+    "bones": 6,
+    "piece": "ClawL",
+    "detail": "Far"
+   },
+   {
+    "mesh": "Lev_Kishar_ClawR",
+    "size": [
+     792.01,
+     1085.51,
+     1158.86
+    ],
+    "centre": [
+     738.3,
+     323.08,
+     -1025.15
+    ],
+    "triangles": 5050,
+    "points": 2780,
+    "bones": 6,
+    "piece": "ClawR",
+    "detail": "Near"
+   },
+   {
+    "mesh": "Lev_Kishar_ClawRMid",
+    "size": [
+     791.95,
+     1086.55,
+     1156.41
+    ],
+    "centre": [
+     738.27,
+     322.55,
+     -1024.35
+    ],
+    "triangles": 1716,
+    "points": 1095,
+    "bones": 6,
+    "piece": "ClawR",
+    "detail": "Mid"
+   },
+   {
+    "mesh": "Lev_Kishar_ClawRFar",
+    "size": [
+     803.49,
+     1083.43,
+     1174.36
+    ],
+    "centre": [
+     734.92,
+     325.96,
+     -1018.86
+    ],
+    "triangles": 454,
+    "points": 389,
+    "bones": 6,
+    "piece": "ClawR",
+    "detail": "Far"
+   },
+   {
+    "mesh": "Lev_Kishar_HeadGlow",
+    "size": [
+     400.96,
+     30.36,
+     23.43
+    ],
+    "centre": [
+     2.49,
+     851.69,
+     -861.77
+    ],
+    "triangles": 1531,
+    "points": 959,
+    "bones": 6,
+    "piece": "Head",
+    "detail": "Glow",
+    "colour": [
+     0.55,
+     0.54,
+     0.45
+    ]
+   }
+  ],
+  "spine": [],
+  "bones": [
+   {
+    "n": "Body",
+    "p": "Root"
+   },
+   {
+    "n": "StalkL",
+    "p": "Body"
+   },
+   {
+    "n": "DoorAL",
+    "p": "Body"
+   },
+   {
+    "n": "DoorBL",
+    "p": "DoorAL"
+   },
+   {
+    "n": "MillLU",
+    "p": "Body"
+   },
+   {
+    "n": "MillLL",
+    "p": "Body"
+   },
+   {
+    "n": "StalkR",
+    "p": "Body"
+   },
+   {
+    "n": "DoorAR",
+    "p": "Body"
+   },
+   {
+    "n": "DoorBR",
+    "p": "DoorAR"
+   },
+   {
+    "n": "MillRU",
+    "p": "Body"
+   },
+   {
+    "n": "MillRL",
+    "p": "Body"
+   },
+   {
+    "n": "Tail0",
+    "p": "Body"
+   },
+   {
+    "n": "Tail1",
+    "p": "Tail0"
+   },
+   {
+    "n": "Tail2",
+    "p": "Tail1"
+   },
+   {
+    "n": "Tail3",
+    "p": "Tail2"
+   },
+   {
+    "n": "Tail4",
+    "p": "Tail3"
+   },
+   {
+    "n": "Tail5",
+    "p": "Tail4"
+   },
+   {
+    "n": "Tail6",
+    "p": "Tail5"
+   },
+   {
+    "n": "Tail7",
+    "p": "Tail6"
+   },
+   {
+    "n": "Tail8",
+    "p": "Tail7"
+   },
+   {
+    "n": "Fan1",
+    "p": "Tail8"
+   },
+   {
+    "n": "Fan2",
+    "p": "Tail8"
+   },
+   {
+    "n": "Fan3",
+    "p": "Tail8"
+   },
+   {
+    "n": "Fan4",
+    "p": "Tail8"
+   },
+   {
+    "n": "Fan5",
+    "p": "Tail8"
+   },
+   {
+    "n": "LegR1A",
+    "p": "Body"
+   },
+   {
+    "n": "LegR1B",
+    "p": "LegR1A"
+   },
+   {
+    "n": "LegR1C",
+    "p": "LegR1B"
+   },
+   {
+    "n": "LegR1D",
+    "p": "LegR1C"
+   },
+   {
+    "n": "LegR2A",
+    "p": "Body"
+   },
+   {
+    "n": "LegR2B",
+    "p": "LegR2A"
+   },
+   {
+    "n": "LegR2C",
+    "p": "LegR2B"
+   },
+   {
+    "n": "LegR2D",
+    "p": "LegR2C"
+   },
+   {
+    "n": "LegR3A",
+    "p": "Body"
+   },
+   {
+    "n": "LegR3B",
+    "p": "LegR3A"
+   },
+   {
+    "n": "LegR3C",
+    "p": "LegR3B"
+   },
+   {
+    "n": "LegR3D",
+    "p": "LegR3C"
+   },
+   {
+    "n": "LegR4A",
+    "p": "Body"
+   },
+   {
+    "n": "LegR4B",
+    "p": "LegR4A"
+   },
+   {
+    "n": "LegR4C",
+    "p": "LegR4B"
+   },
+   {
+    "n": "LegR4D",
+    "p": "LegR4C"
+   },
+   {
+    "n": "LegL1A",
+    "p": "Body"
+   },
+   {
+    "n": "LegL1B",
+    "p": "LegL1A"
+   },
+   {
+    "n": "LegL1C",
+    "p": "LegL1B"
+   },
+   {
+    "n": "LegL1D",
+    "p": "LegL1C"
+   },
+   {
+    "n": "LegL2A",
+    "p": "Body"
+   },
+   {
+    "n": "LegL2B",
+    "p": "LegL2A"
+   },
+   {
+    "n": "LegL2C",
+    "p": "LegL2B"
+   },
+   {
+    "n": "LegL2D",
+    "p": "LegL2C"
+   },
+   {
+    "n": "LegL3A",
+    "p": "Body"
+   },
+   {
+    "n": "LegL3B",
+    "p": "LegL3A"
+   },
+   {
+    "n": "LegL3C",
+    "p": "LegL3B"
+   },
+   {
+    "n": "LegL3D",
+    "p": "LegL3C"
+   },
+   {
+    "n": "LegL4A",
+    "p": "Body"
+   },
+   {
+    "n": "LegL4B",
+    "p": "LegL4A"
+   },
+   {
+    "n": "LegL4C",
+    "p": "LegL4B"
+   },
+   {
+    "n": "LegL4D",
+    "p": "LegL4C"
+   },
+   {
+    "n": "ArmLA",
+    "p": "Body"
+   },
+   {
+    "n": "ArmLB",
+    "p": "ArmLA"
+   },
+   {
+    "n": "ArmLC",
+    "p": "ArmLB"
+   },
+   {
+    "n": "ArmLD",
+    "p": "ArmLC"
+   },
+   {
+    "n": "ArmRA",
+    "p": "Body"
+   },
+   {
+    "n": "ArmRB",
+    "p": "ArmRA"
+   },
+   {
+    "n": "ArmRC",
+    "p": "ArmRB"
+   },
+   {
+    "n": "ArmRD",
+    "p": "ArmRC"
+   },
+   {
+    "n": "StalkL2",
+    "p": "StalkL"
+   },
+   {
+    "n": "StalkR2",
+    "p": "StalkR"
+   }
+  ]
+ },
+ "nuru": {
+  "pieces": [
+   {
+    "mesh": "Lev_Nuru_Shell",
+    "size": [
+     722.75,
+     1184.89,
+     822.89
+    ],
+    "centre": [
+     -103.72,
+     370.84,
+     186.43
+    ],
+    "triangles": 6132,
+    "points": 3435,
+    "bones": 2,
+    "piece": "Shell",
+    "detail": "Near"
+   },
+   {
+    "mesh": "Lev_Nuru_ShellMid",
+    "size": [
+     723.24,
+     1184.89,
+     824.89
+    ],
+    "centre": [
+     -103.97,
+     370.84,
+     185.82
+    ],
+    "triangles": 2083,
+    "points": 1330,
+    "bones": 2,
+    "piece": "Shell",
+    "detail": "Mid"
+   },
+   {
+    "mesh": "Lev_Nuru_ShellFar",
+    "size": [
+     733.21,
+     1162.25,
+     820.37
+    ],
+    "centre": [
+     -105.5,
+     360.73,
+     188.08
+    ],
+    "triangles": 551,
+    "points": 488,
+    "bones": 2,
+    "piece": "Shell",
+    "detail": "Far"
+   },
+   {
+    "mesh": "Lev_Nuru_Wrecks",
+    "size": [
+     900.45,
+     951.18,
+     986.68
+    ],
+    "centre": [
+     -159.54,
+     633.65,
+     312.67
+    ],
+    "triangles": 760,
+    "points": 524,
+    "bones": 2,
+    "piece": "Wrecks",
+    "detail": "Near"
+   },
+   {
+    "mesh": "Lev_Nuru_WrecksMid",
+    "size": [
+     906.08,
+     952.64,
+     985.5
+    ],
+    "centre": [
+     -155.83,
+     633.59,
+     313.19
+    ],
+    "triangles": 257,
+    "points": 210,
+    "bones": 2,
+    "piece": "Wrecks",
+    "detail": "Mid"
+   },
+   {
+    "mesh": "Lev_Nuru_WrecksFar",
+    "size": [
+     881.53,
+     952.64,
+     953.38
+    ],
+    "centre": [
+     -168.1,
+     633.59,
+     329.25
+    ],
+    "triangles": 96,
+    "points": 122,
+    "bones": 2,
+    "piece": "Wrecks",
+    "detail": "Far"
+   },
+   {
+    "mesh": "Lev_Nuru_Head",
+    "size": [
+     825.62,
+     606.34,
+     856.88
+    ],
+    "centre": [
+     -37.46,
+     150.55,
+     -80.18
+    ],
+    "triangles": 5376,
+    "points": 2866,
+    "bones": 8,
+    "piece": "Head",
+    "detail": "Near"
+   },
+   {
+    "mesh": "Lev_Nuru_HeadMid",
+    "size": [
+     826.13,
+     607.51,
+     857.19
+    ],
+    "centre": [
+     -37.12,
+     148.73,
+     -79.87
+    ],
+    "triangles": 1826,
+    "points": 1050,
+    "bones": 8,
+    "piece": "Head",
+    "detail": "Mid"
+   },
+   {
+    "mesh": "Lev_Nuru_HeadFar",
+    "size": [
+     833.65,
+     599.47,
+     857.56
+    ],
+    "centre": [
+     -37.68,
+     147.42,
+     -79.08
+    ],
+    "triangles": 482,
+    "points": 330,
+    "bones": 8,
+    "piece": "Head",
+    "detail": "Far"
+   },
+   {
+    "mesh": "Lev_Nuru_Beak",
+    "size": [
+     331.02,
+     269.55,
+     374.04
+    ],
+    "centre": [
+     152.31,
+     67.72,
+     -293.06
+    ],
+    "triangles": 1900,
+    "points": 1120,
+    "bones": 4,
+    "piece": "Beak",
+    "detail": "Near"
+   },
+   {
+    "mesh": "Lev_Nuru_BeakMid",
+    "size": [
+     326.82,
+     267.15,
+     373.36
+    ],
+    "centre": [
+     154.41,
+     68.92,
+     -293.4
+    ],
+    "triangles": 646,
+    "points": 452,
+    "bones": 4,
+    "piece": "Beak",
+    "detail": "Mid"
+   },
+   {
+    "mesh": "Lev_Nuru_BeakFar",
+    "size": [
+     328.98,
+     268.51,
+     370.52
+    ],
+    "centre": [
+     153.33,
+     68.24,
+     -294.82
+    ],
+    "triangles": 420,
+    "points": 339,
+    "bones": 4,
+    "piece": "Beak",
+    "detail": "Far"
+   },
+   {
+    "mesh": "Lev_Nuru_Arm1",
+    "size": [
+     831.82,
+     1110.96,
+     1032.37
+    ],
+    "centre": [
+     458.08,
+     554.73,
+     -592.48
+    ],
+    "triangles": 3744,
+    "points": 2588,
+    "bones": 12,
+    "piece": "Arm1",
+    "detail": "Near"
+   },
+   {
+    "mesh": "Lev_Nuru_Arm1Mid",
+    "size": [
+     828.01,
+     1106.25,
+     1030.35
+    ],
+    "centre": [
+     458.22,
+     552.85,
+     -591.87
+    ],
+    "triangles": 1272,
+    "points": 1147,
+    "bones": 12,
+    "piece": "Arm1",
+    "detail": "Mid"
+   },
+   {
+    "mesh": "Lev_Nuru_Arm1Far",
+    "size": [
+     835.71,
+     1100.5,
+     1040.63
+    ],
+    "centre": [
+     454.36,
+     558.28,
+     -602.03
+    ],
+    "triangles": 502,
+    "points": 640,
+    "bones": 12,
+    "piece": "Arm1",
+    "detail": "Far"
+   },
+   {
+    "mesh": "Lev_Nuru_Arm2",
+    "size": [
+     616.81,
+     904.88,
+     1188.65
+    ],
+    "centre": [
+     -192.13,
+     466.16,
+     -731.51
+    ],
+    "triangles": 3480,
+    "points": 2388,
+    "bones": 12,
+    "piece": "Arm2",
+    "detail": "Near"
+   },
+   {
+    "mesh": "Lev_Nuru_Arm2Mid",
+    "size": [
+     615.75,
+     899.29,
+     1184.15
+    ],
+    "centre": [
+     -192.66,
+     463.79,
+     -729.65
+    ],
+    "triangles": 1183,
+    "points": 1054,
+    "bones": 12,
+    "piece": "Arm2",
+    "detail": "Mid"
+   },
+   {
+    "mesh": "Lev_Nuru_Arm2Far",
+    "size": [
+     615.03,
+     888.41,
+     1185.93
+    ],
+    "centre": [
+     -199.8,
+     467.98,
+     -737.81
+    ],
+    "triangles": 569,
+    "points": 653,
+    "bones": 12,
+    "piece": "Arm2",
+    "detail": "Far"
+   },
+   {
+    "mesh": "Lev_Nuru_Arm3",
+    "size": [
+     965.17,
+     603.47,
+     778.36
+    ],
+    "centre": [
+     568.2,
+     151.07,
+     -296.39
+    ],
+    "triangles": 3232,
+    "points": 2198,
+    "bones": 12,
+    "piece": "Arm3",
+    "detail": "Near"
+   },
+   {
+    "mesh": "Lev_Nuru_Arm3Mid",
+    "size": [
+     964.84,
+     602.49,
+     777.4
+    ],
+    "centre": [
+     568.2,
+     150.65,
+     -297.59
+    ],
+    "triangles": 1097,
+    "points": 967,
+    "bones": 12,
+    "piece": "Arm3",
+    "detail": "Mid"
+   },
+   {
+    "mesh": "Lev_Nuru_Arm3Far",
+    "size": [
+     960.33,
+     598.16,
+     768.0
+    ],
+    "centre": [
+     571.37,
+     152.82,
+     -292.89
+    ],
+    "triangles": 530,
+    "points": 599,
+    "bones": 12,
+    "piece": "Arm3",
+    "detail": "Far"
+   },
+   {
+    "mesh": "Lev_Nuru_Arm4",
+    "size": [
+     673.64,
+     720.47,
+     1668.19
+    ],
+    "centre": [
+     -254.64,
+     242.89,
+     -985.42
+    ],
+    "triangles": 3824,
+    "points": 2648,
+    "bones": 12,
+    "piece": "Arm4",
+    "detail": "Near"
+   },
+   {
+    "mesh": "Lev_Nuru_Arm4Mid",
+    "size": [
+     671.61,
+     718.98,
+     1665.65
+    ],
+    "centre": [
+     -254.23,
+     242.84,
+     -986.33
+    ],
+    "triangles": 1300,
+    "points": 1178,
+    "bones": 12,
+    "piece": "Arm4",
+    "detail": "Mid"
+   },
+   {
+    "mesh": "Lev_Nuru_Arm4Far",
+    "size": [
+     659.16,
+     712.15,
+     1664.5
+    ],
+    "centre": [
+     -256.57,
+     246.25,
+     -986.74
+    ],
+    "triangles": 627,
+    "points": 735,
+    "bones": 12,
+    "piece": "Arm4",
+    "detail": "Far"
+   },
+   {
+    "mesh": "Lev_Nuru_Arm5",
+    "size": [
+     718.46,
+     1112.79,
+     1689.46
+    ],
+    "centre": [
+     454.49,
+     436.1,
+     -913.06
+    ],
+    "triangles": 4192,
+    "points": 2928,
+    "bones": 12,
+    "piece": "Arm5",
+    "detail": "Near"
+   },
+   {
+    "mesh": "Lev_Nuru_Arm5Mid",
+    "size": [
+     713.46,
+     1110.25,
+     1686.7
+    ],
+    "centre": [
+     454.57,
+     435.5,
+     -911.91
+    ],
+    "triangles": 1424,
+    "points": 1308,
+    "bones": 12,
+    "piece": "Arm5",
+    "detail": "Mid"
+   },
+   {
+    "mesh": "Lev_Nuru_Arm5Far",
+    "size": [
+     712.18,
+     1104.26,
+     1685.09
+    ],
+    "centre": [
+     455.2,
+     438.5,
+     -910.74
+    ],
+    "triangles": 686,
+    "points": 822,
+    "bones": 12,
+    "piece": "Arm5",
+    "detail": "Far"
+   },
+   {
+    "mesh": "Lev_Nuru_Arm6",
+    "size": [
+     1046.69,
+     775.37,
+     683.39
+    ],
+    "centre": [
+     -502.49,
+     274.81,
+     -325.77
+    ],
+    "triangles": 3376,
+    "points": 2308,
+    "bones": 12,
+    "piece": "Arm6",
+    "detail": "Near"
+   },
+   {
+    "mesh": "Lev_Nuru_Arm6Mid",
+    "size": [
+     1044.05,
+     772.46,
+     684.37
+    ],
+    "centre": [
+     -502.82,
+     274.66,
+     -330.85
+    ],
+    "triangles": 1147,
+    "points": 1021,
+    "bones": 12,
+    "piece": "Arm6",
+    "detail": "Mid"
+   },
+   {
+    "mesh": "Lev_Nuru_Arm6Far",
+    "size": [
+     1049.08,
+     768.81,
+     684.33
+    ],
+    "centre": [
+     -501.63,
+     276.49,
+     -330.31
+    ],
+    "triangles": 553,
+    "points": 631,
+    "bones": 12,
+    "piece": "Arm6",
+    "detail": "Far"
+   },
+   {
+    "mesh": "Lev_Nuru_Arm7",
+    "size": [
+     681.94,
+     515.19,
+     2024.07
+    ],
+    "centre": [
+     170.57,
+     105.35,
+     -1050.55
+    ],
+    "triangles": 4048,
+    "points": 2818,
+    "bones": 12,
+    "piece": "Arm7",
+    "detail": "Near"
+   },
+   {
+    "mesh": "Lev_Nuru_Arm7Mid",
+    "size": [
+     683.27,
+     509.11,
+     2022.57
+    ],
+    "centre": [
+     170.02,
+     107.51,
+     -1050.49
+    ],
+    "triangles": 1376,
+    "points": 1257,
+    "bones": 12,
+    "piece": "Arm7",
+    "detail": "Mid"
+   },
+   {
+    "mesh": "Lev_Nuru_Arm7Far",
+    "size": [
+     678.42,
+     509.11,
+     2021.31
+    ],
+    "centre": [
+     172.45,
+     107.51,
+     -1051.77
+    ],
+    "triangles": 663,
+    "points": 787,
+    "bones": 12,
+    "piece": "Arm7",
+    "detail": "Far"
+   },
+   {
+    "mesh": "Lev_Nuru_Lamps",
+    "size": [
+     1434.37,
+     1003.92,
+     1813.24
+    ],
+    "centre": [
+     188.66,
+     808.91,
+     -864.5
+    ],
+    "triangles": 1920,
+    "points": 1030,
+    "bones": 17,
+    "piece": "Lamps",
+    "detail": "Near"
+   },
+   {
+    "mesh": "Lev_Nuru_LampsMid",
+    "size": [
+     1436.61,
+     1003.14,
+     1815.22
+    ],
+    "centre": [
+     188.57,
+     807.87,
+     -864.45
+    ],
+    "triangles": 651,
+    "points": 372,
+    "bones": 17,
+    "piece": "Lamps",
+    "detail": "Mid"
+   },
+   {
+    "mesh": "Lev_Nuru_LampsFar",
+    "size": [
+     1450.71,
+     993.52,
+     1814.96
+    ],
+    "centre": [
+     185.24,
+     804.61,
+     -864.68
+    ],
+    "triangles": 172,
+    "points": 126,
+    "bones": 17,
+    "piece": "Lamps",
+    "detail": "Far"
+   },
+   {
+    "mesh": "Lev_Nuru_HeadGlow",
+    "size": [
+     431.53,
+     76.65,
+     281.13
+    ],
+    "centre": [
+     118.69,
+     211.95,
+     -213.59
+    ],
+    "triangles": 2970,
+    "points": 1812,
+    "bones": 5,
+    "piece": "Head",
+    "detail": "Glow"
+   },
+   {
+    "mesh": "Lev_Nuru_LampsGlow",
+    "size": [
+     1113.74,
+     279.29,
+     874.32
+    ],
+    "centre": [
+     335.22,
+     918.84,
+     -1314.52
+    ],
+    "triangles": 5000,
+    "points": 2504,
+    "bones": 17,
+    "piece": "Lamps",
+    "detail": "Glow",
+    "colour": [
+     0.76,
+     1,
+     0.91
+    ]
+   }
+  ],
+  "spine": [],
+  "bones": [
+   {
+    "n": "Shell",
+    "p": "Root"
+   },
+   {
+    "n": "Head",
+    "p": "Shell"
+   },
+   {
+    "n": "BeakUp",
+    "p": "Head"
+   },
+   {
+    "n": "BeakLow",
+    "p": "Head"
+   },
+   {
+    "n": "EyeL",
+    "p": "Head"
+   },
+   {
+    "n": "EyeR",
+    "p": "Head"
+   },
+   {
+    "n": "Arm1_1",
+    "p": "Head"
+   },
+   {
+    "n": "Arm1_2",
+    "p": "Arm1_1"
+   },
+   {
+    "n": "Arm1_3",
+    "p": "Arm1_2"
+   },
+   {
+    "n": "Arm1_4",
+    "p": "Arm1_3"
+   },
+   {
+    "n": "Arm1_5",
+    "p": "Arm1_4"
+   },
+   {
+    "n": "Arm1_6",
+    "p": "Arm1_5"
+   },
+   {
+    "n": "Arm1_7",
+    "p": "Arm1_6"
+   },
+   {
+    "n": "Arm1_8",
+    "p": "Arm1_7"
+   },
+   {
+    "n": "Arm1_9",
+    "p": "Arm1_8"
+   },
+   {
+    "n": "Arm2_1",
+    "p": "Head"
+   },
+   {
+    "n": "Arm2_2",
+    "p": "Arm2_1"
+   },
+   {
+    "n": "Arm2_3",
+    "p": "Arm2_2"
+   },
+   {
+    "n": "Arm2_4",
+    "p": "Arm2_3"
+   },
+   {
+    "n": "Arm2_5",
+    "p": "Arm2_4"
+   },
+   {
+    "n": "Arm2_6",
+    "p": "Arm2_5"
+   },
+   {
+    "n": "Arm2_7",
+    "p": "Arm2_6"
+   },
+   {
+    "n": "Arm2_8",
+    "p": "Arm2_7"
+   },
+   {
+    "n": "Arm2_9",
+    "p": "Arm2_8"
+   },
+   {
+    "n": "Arm3_1",
+    "p": "Head"
+   },
+   {
+    "n": "Arm3_2",
+    "p": "Arm3_1"
+   },
+   {
+    "n": "Arm3_3",
+    "p": "Arm3_2"
+   },
+   {
+    "n": "Arm3_4",
+    "p": "Arm3_3"
+   },
+   {
+    "n": "Arm3_5",
+    "p": "Arm3_4"
+   },
+   {
+    "n": "Arm3_6",
+    "p": "Arm3_5"
+   },
+   {
+    "n": "Arm3_7",
+    "p": "Arm3_6"
+   },
+   {
+    "n": "Arm3_8",
+    "p": "Arm3_7"
+   },
+   {
+    "n": "Arm3_9",
+    "p": "Arm3_8"
+   },
+   {
+    "n": "Arm4_1",
+    "p": "Head"
+   },
+   {
+    "n": "Arm4_2",
+    "p": "Arm4_1"
+   },
+   {
+    "n": "Arm4_3",
+    "p": "Arm4_2"
+   },
+   {
+    "n": "Arm4_4",
+    "p": "Arm4_3"
+   },
+   {
+    "n": "Arm4_5",
+    "p": "Arm4_4"
+   },
+   {
+    "n": "Arm4_6",
+    "p": "Arm4_5"
+   },
+   {
+    "n": "Arm4_7",
+    "p": "Arm4_6"
+   },
+   {
+    "n": "Arm4_8",
+    "p": "Arm4_7"
+   },
+   {
+    "n": "Arm4_9",
+    "p": "Arm4_8"
+   },
+   {
+    "n": "Arm5_1",
+    "p": "Head"
+   },
+   {
+    "n": "Arm5_2",
+    "p": "Arm5_1"
+   },
+   {
+    "n": "Arm5_3",
+    "p": "Arm5_2"
+   },
+   {
+    "n": "Arm5_4",
+    "p": "Arm5_3"
+   },
+   {
+    "n": "Arm5_5",
+    "p": "Arm5_4"
+   },
+   {
+    "n": "Arm5_6",
+    "p": "Arm5_5"
+   },
+   {
+    "n": "Arm5_7",
+    "p": "Arm5_6"
+   },
+   {
+    "n": "Arm5_8",
+    "p": "Arm5_7"
+   },
+   {
+    "n": "Arm5_9",
+    "p": "Arm5_8"
+   },
+   {
+    "n": "Arm6_1",
+    "p": "Head"
+   },
+   {
+    "n": "Arm6_2",
+    "p": "Arm6_1"
+   },
+   {
+    "n": "Arm6_3",
+    "p": "Arm6_2"
+   },
+   {
+    "n": "Arm6_4",
+    "p": "Arm6_3"
+   },
+   {
+    "n": "Arm6_5",
+    "p": "Arm6_4"
+   },
+   {
+    "n": "Arm6_6",
+    "p": "Arm6_5"
+   },
+   {
+    "n": "Arm6_7",
+    "p": "Arm6_6"
+   },
+   {
+    "n": "Arm6_8",
+    "p": "Arm6_7"
+   },
+   {
+    "n": "Arm6_9",
+    "p": "Arm6_8"
+   },
+   {
+    "n": "Arm7_1",
+    "p": "Head"
+   },
+   {
+    "n": "Arm7_2",
+    "p": "Arm7_1"
+   },
+   {
+    "n": "Arm7_3",
+    "p": "Arm7_2"
+   },
+   {
+    "n": "Arm7_4",
+    "p": "Arm7_3"
+   },
+   {
+    "n": "Arm7_5",
+    "p": "Arm7_4"
+   },
+   {
+    "n": "Arm7_6",
+    "p": "Arm7_5"
+   },
+   {
+    "n": "Arm7_7",
+    "p": "Arm7_6"
+   },
+   {
+    "n": "Arm7_8",
+    "p": "Arm7_7"
+   },
+   {
+    "n": "Arm7_9",
+    "p": "Arm7_8"
+   },
+   {
+    "n": "LampR1",
+    "p": "Head"
+   },
+   {
+    "n": "LampR2",
+    "p": "LampR1"
+   },
+   {
+    "n": "LampR3",
+    "p": "LampR2"
+   },
+   {
+    "n": "LampR4",
+    "p": "LampR3"
+   },
+   {
+    "n": "LampR5",
+    "p": "LampR4"
+   },
+   {
+    "n": "LampR6",
+    "p": "LampR5"
+   },
+   {
+    "n": "LampR7",
+    "p": "LampR6"
+   },
+   {
+    "n": "LampL1",
+    "p": "Head"
+   },
+   {
+    "n": "LampL2",
+    "p": "LampL1"
+   },
+   {
+    "n": "LampL3",
+    "p": "LampL2"
+   },
+   {
+    "n": "LampL4",
+    "p": "LampL3"
+   },
+   {
+    "n": "LampL5",
+    "p": "LampL4"
+   },
+   {
+    "n": "LampL6",
+    "p": "LampL5"
+   },
+   {
+    "n": "LampL7",
+    "p": "LampL6"
+   },
+   {
+    "n": "LidL",
+    "p": "Head"
+   },
+   {
+    "n": "LidR",
+    "p": "Head"
+   },
+   {
+    "n": "Hood",
+    "p": "Head"
+   }
+  ]
+ },
+ "labbu": {
+  "pieces": [
+   {
+    "mesh": "Lev_Labbu_RimBack",
+    "size": [
+     1311.6,
+     589.35,
+     706.92
+    ],
+    "centre": [
+     -0.96,
+     -185.34,
+     303.29
+    ],
+    "triangles": 3492,
+    "points": 1892,
+    "bones": 4,
+    "piece": "RimBack",
+    "detail": "Near"
+   },
+   {
+    "mesh": "Lev_Labbu_RimBackMid",
+    "size": [
+     1311.95,
+     590.07,
+     707.27
+    ],
+    "centre": [
+     -1.13,
+     -185.0,
+     303.47
+    ],
+    "triangles": 1186,
+    "points": 714,
+    "bones": 4,
+    "piece": "RimBack",
+    "detail": "Mid"
+   },
+   {
+    "mesh": "Lev_Labbu_RimBackFar",
+    "size": [
+     1312.55,
+     587.22,
+     708.54
+    ],
+    "centre": [
+     -1.02,
+     -186.43,
+     304.1
+    ],
+    "triangles": 313,
+    "points": 252,
+    "bones": 4,
+    "piece": "RimBack",
+    "detail": "Far"
+   },
+   {
+    "mesh": "Lev_Labbu_Gullet",
+    "size": [
+     768.34,
+     546.15,
+     768.41
+    ],
+    "centre": [
+     0.59,
+     -177.08,
+     0.09
+    ],
+    "triangles": 4672,
+    "points": 2896,
+    "bones": 10,
+    "piece": "Gullet",
+    "detail": "Near"
+   },
+   {
+    "mesh": "Lev_Labbu_GulletMid",
+    "size": [
+     768.06,
+     546.42,
+     767.26
+    ],
+    "centre": [
+     0.44,
+     -177.21,
+     0.15
+    ],
+    "triangles": 1588,
+    "points": 1152,
+    "bones": 10,
+    "piece": "Gullet",
+    "detail": "Mid"
+   },
+   {
+    "mesh": "Lev_Labbu_GulletFar",
+    "size": [
+     784.34,
+     560.99,
+     774.79
+    ],
+    "centre": [
+     3.79,
+     -184.5,
+     0.14
+    ],
+    "triangles": 566,
+    "points": 605,
+    "bones": 10,
+    "piece": "Gullet",
+    "detail": "Far"
+   },
+   {
+    "mesh": "Lev_Labbu_RimFront",
+    "size": [
+     1311.81,
+     589.36,
+     701.6
+    ],
+    "centre": [
+     0.85,
+     -185.34,
+     -305.95
+    ],
+    "triangles": 3513,
+    "points": 1901,
+    "bones": 4,
+    "piece": "RimFront",
+    "detail": "Near"
+   },
+   {
+    "mesh": "Lev_Labbu_RimFrontMid",
+    "size": [
+     1312.26,
+     590.07,
+     702.05
+    ],
+    "centre": [
+     1.07,
+     -185.0,
+     -306.18
+    ],
+    "triangles": 1193,
+    "points": 715,
+    "bones": 4,
+    "piece": "RimFront",
+    "detail": "Mid"
+   },
+   {
+    "mesh": "Lev_Labbu_RimFrontFar",
+    "size": [
+     1311.19,
+     587.21,
+     704.05
+    ],
+    "centre": [
+     0.54,
+     -186.42,
+     -307.18
+    ],
+    "triangles": 315,
+    "points": 252,
+    "bones": 4,
+    "piece": "RimFront",
+    "detail": "Far"
+   },
+   {
+    "mesh": "Lev_Labbu_MouthLegs",
+    "size": [
+     934.88,
+     114.33,
+     934.95
+    ],
+    "centre": [
+     0.27,
+     79.33,
+     0.61
+    ],
+    "triangles": 2688,
+    "points": 1456,
+    "bones": 50,
+    "piece": "MouthLegs",
+    "detail": "Near"
+   },
+   {
+    "mesh": "Lev_Labbu_MouthLegsMid",
+    "size": [
+     934.88,
+     114.46,
+     934.95
+    ],
+    "centre": [
+     0.27,
+     79.39,
+     0.61
+    ],
+    "triangles": 912,
+    "points": 536,
+    "bones": 50,
+    "piece": "MouthLegs",
+    "detail": "Mid"
+   },
+   {
+    "mesh": "Lev_Labbu_MouthLegsFar",
+    "size": [
+     920.38,
+     115.55,
+     919.78
+    ],
+    "centre": [
+     0.09,
+     83.89,
+     -0.06
+    ],
+    "triangles": 240,
+    "points": 168,
+    "bones": 50,
+    "piece": "MouthLegs",
+    "detail": "Far"
+   },
+   {
+    "mesh": "Lev_Labbu_Neck",
+    "size": [
+     1427.08,
+     1058.27,
+     1296.0
+    ],
+    "centre": [
+     0.9,
+     -625.13,
+     -12.96
+    ],
+    "triangles": 2160,
+    "points": 1233,
+    "bones": 8,
+    "piece": "Neck",
+    "detail": "Near"
+   },
+   {
+    "mesh": "Lev_Labbu_NeckMid",
+    "size": [
+     1429.89,
+     1058.44,
+     1296.01
+    ],
+    "centre": [
+     2.94,
+     -625.19,
+     -12.96
+    ],
+    "triangles": 734,
+    "points": 478,
+    "bones": 8,
+    "piece": "Neck",
+    "detail": "Mid"
+   },
+   {
+    "mesh": "Lev_Labbu_NeckFar",
+    "size": [
+     1409.37,
+     1059.52,
+     1287.96
+    ],
+    "centre": [
+     -4.18,
+     -622.06,
+     -10.75
+    ],
+    "triangles": 194,
+    "points": 158,
+    "bones": 8,
+    "piece": "Neck",
+    "detail": "Far"
+   },
+   {
+    "mesh": "Lev_Labbu_Back",
+    "size": [
+     1199.14,
+     1073.07,
+     1257.27
+    ],
+    "centre": [
+     -74.4,
+     -1252.42,
+     311.21
+    ],
+    "triangles": 3200,
+    "points": 1839,
+    "bones": 14,
+    "piece": "Back",
+    "detail": "Near"
+   },
+   {
+    "mesh": "Lev_Labbu_BackMid",
+    "size": [
+     1198.67,
+     1071.2,
+     1255.62
+    ],
+    "centre": [
+     -71.4,
+     -1251.48,
+     310.38
+    ],
+    "triangles": 1087,
+    "points": 713,
+    "bones": 14,
+    "piece": "Back",
+    "detail": "Mid"
+   },
+   {
+    "mesh": "Lev_Labbu_BackFar",
+    "size": [
+     1159.21,
+     1056.58,
+     1259.32
+    ],
+    "centre": [
+     -77.06,
+     -1245.19,
+     313.09
+    ],
+    "triangles": 287,
+    "points": 242,
+    "bones": 14,
+    "piece": "Back",
+    "detail": "Far"
+   },
+   {
+    "mesh": "Lev_Labbu_Tail",
+    "size": [
+     1070.27,
+     737.69,
+     1386.36
+    ],
+    "centre": [
+     -111.58,
+     -1378.67,
+     1527.6
+    ],
+    "triangles": 4480,
+    "points": 2565,
+    "bones": 21,
+    "piece": "Tail",
+    "detail": "Near"
+   },
+   {
+    "mesh": "Lev_Labbu_TailMid",
+    "size": [
+     1069.62,
+     738.27,
+     1383.21
+    ],
+    "centre": [
+     -110.85,
+     -1376.47,
+     1529.01
+    ],
+    "triangles": 1522,
+    "points": 994,
+    "bones": 21,
+    "piece": "Tail",
+    "detail": "Mid"
+   },
+   {
+    "mesh": "Lev_Labbu_TailFar",
+    "size": [
+     1055.46,
+     728.31,
+     1380.27
+    ],
+    "centre": [
+     -103.5,
+     -1368.16,
+     1530.48
+    ],
+    "triangles": 403,
+    "points": 336,
+    "bones": 21,
+    "piece": "Tail",
+    "detail": "Far"
+   },
+   {
+    "mesh": "Lev_Labbu_StonesA",
+    "size": [
+     716.66,
+     879.29,
+     1439.42
+    ],
+    "centre": [
+     -368.99,
+     256.77,
+     -9.32
+    ],
+    "triangles": 6958,
+    "points": 3868,
+    "bones": 6,
+    "piece": "StonesA",
+    "detail": "Near"
+   },
+   {
+    "mesh": "Lev_Labbu_StonesAMid",
+    "size": [
+     716.31,
+     877.28,
+     1441.41
+    ],
+    "centre": [
+     -369.62,
+     255.77,
+     -9.14
+    ],
+    "triangles": 2364,
+    "points": 1447,
+    "bones": 6,
+    "piece": "StonesA",
+    "detail": "Mid"
+   },
+   {
+    "mesh": "Lev_Labbu_StonesAFar",
+    "size": [
+     719.11,
+     874.08,
+     1432.49
+    ],
+    "centre": [
+     -368.22,
+     235.37,
+     -10.32
+    ],
+    "triangles": 625,
+    "points": 571,
+    "bones": 6,
+    "piece": "StonesA",
+    "detail": "Far"
+   },
+   {
+    "mesh": "Lev_Labbu_StonesB",
+    "size": [
+     604.73,
+     774.82,
+     1381.83
+    ],
+    "centre": [
+     382.53,
+     223.1,
+     5.44
+    ],
+    "triangles": 6956,
+    "points": 3830,
+    "bones": 6,
+    "piece": "StonesB",
+    "detail": "Near"
+   },
+   {
+    "mesh": "Lev_Labbu_StonesBMid",
+    "size": [
+     605.09,
+     777.4,
+     1381.58
+    ],
+    "centre": [
+     381.24,
+     222.51,
+     5.32
+    ],
+    "triangles": 2364,
+    "points": 1416,
+    "bones": 6,
+    "piece": "StonesB",
+    "detail": "Mid"
+   },
+   {
+    "mesh": "Lev_Labbu_StonesBFar",
+    "size": [
+     614.86,
+     782.63,
+     1376.18
+    ],
+    "centre": [
+     376.35,
+     204.56,
+     2.62
+    ],
+    "triangles": 626,
+    "points": 537,
+    "bones": 6,
+    "piece": "StonesB",
+    "detail": "Far"
+   },
+   {
+    "mesh": "Lev_Labbu_RimBackGlow",
+    "size": [
+     778.86,
+     16.18,
+     37.56
+    ],
+    "centre": [
+     0.71,
+     80.3,
+     377.66
+    ],
+    "triangles": 2016,
+    "points": 1232,
+    "bones": 4,
+    "piece": "RimBack",
+    "detail": "Glow"
+   },
+   {
+    "mesh": "Lev_Labbu_GulletGlow",
+    "size": [
+     463.92,
+     94.72,
+     463.62
+    ],
+    "centre": [
+     0.08,
+     -401.59,
+     0.0
+    ],
+    "triangles": 5000,
+    "points": 2647,
+    "bones": 10,
+    "piece": "Gullet",
+    "detail": "Glow"
+   },
+   {
+    "mesh": "Lev_Labbu_RimFrontGlow",
+    "size": [
+     791.08,
+     24.06,
+     88.1
+    ],
+    "centre": [
+     -21.73,
+     76.36,
+     -375.2
+    ],
+    "triangles": 2016,
+    "points": 1232,
+    "bones": 4,
+    "piece": "RimFront",
+    "detail": "Glow"
+   },
+   {
+    "mesh": "Lev_Labbu_NeckGlow",
+    "size": [
+     1217.93,
+     479.87,
+     51.56
+    ],
+    "centre": [
+     0.11,
+     -425.64,
+     37.26
+    ],
+    "triangles": 120,
+    "points": 112,
+    "bones": 7,
+    "piece": "Neck",
+    "detail": "Glow",
+    "colour": [
+     0.44,
+     0.35,
+     0.3
+    ]
+   }
+  ],
+  "spine": [],
+  "bones": [
+   {
+    "n": "Mouth",
+    "p": "Root"
+   },
+   {
+    "n": "Eye1",
+    "p": "Mouth"
+   },
+   {
+    "n": "Leg1A",
+    "p": "Mouth"
+   },
+   {
+    "n": "Leg1B",
+    "p": "Leg1A"
+   },
+   {
+    "n": "Leg1C",
+    "p": "Leg1B"
+   },
+   {
+    "n": "Leg2A",
+    "p": "Mouth"
+   },
+   {
+    "n": "Leg2B",
+    "p": "Leg2A"
+   },
+   {
+    "n": "Leg2C",
+    "p": "Leg2B"
+   },
+   {
+    "n": "Leg3A",
+    "p": "Mouth"
+   },
+   {
+    "n": "Leg3B",
+    "p": "Leg3A"
+   },
+   {
+    "n": "Leg3C",
+    "p": "Leg3B"
+   },
+   {
+    "n": "Leg4A",
+    "p": "Mouth"
+   },
+   {
+    "n": "Leg4B",
+    "p": "Leg4A"
+   },
+   {
+    "n": "Leg4C",
+    "p": "Leg4B"
+   },
+   {
+    "n": "Eye2",
+    "p": "Mouth"
+   },
+   {
+    "n": "Leg5A",
+    "p": "Mouth"
+   },
+   {
+    "n": "Leg5B",
+    "p": "Leg5A"
+   },
+   {
+    "n": "Leg5C",
+    "p": "Leg5B"
+   },
+   {
+    "n": "Leg6A",
+    "p": "Mouth"
+   },
+   {
+    "n": "Leg6B",
+    "p": "Leg6A"
+   },
+   {
+    "n": "Leg6C",
+    "p": "Leg6B"
+   },
+   {
+    "n": "Leg7A",
+    "p": "Mouth"
+   },
+   {
+    "n": "Leg7B",
+    "p": "Leg7A"
+   },
+   {
+    "n": "Leg7C",
+    "p": "Leg7B"
+   },
+   {
+    "n": "Leg8A",
+    "p": "Mouth"
+   },
+   {
+    "n": "Leg8B",
+    "p": "Leg8A"
+   },
+   {
+    "n": "Leg8C",
+    "p": "Leg8B"
+   },
+   {
+    "n": "Eye3",
+    "p": "Mouth"
+   },
+   {
+    "n": "Leg9A",
+    "p": "Mouth"
+   },
+   {
+    "n": "Leg9B",
+    "p": "Leg9A"
+   },
+   {
+    "n": "Leg9C",
+    "p": "Leg9B"
+   },
+   {
+    "n": "Leg10A",
+    "p": "Mouth"
+   },
+   {
+    "n": "Leg10B",
+    "p": "Leg10A"
+   },
+   {
+    "n": "Leg10C",
+    "p": "Leg10B"
+   },
+   {
+    "n": "Leg11A",
+    "p": "Mouth"
+   },
+   {
+    "n": "Leg11B",
+    "p": "Leg11A"
+   },
+   {
+    "n": "Leg11C",
+    "p": "Leg11B"
+   },
+   {
+    "n": "Leg12A",
+    "p": "Mouth"
+   },
+   {
+    "n": "Leg12B",
+    "p": "Leg12A"
+   },
+   {
+    "n": "Leg12C",
+    "p": "Leg12B"
+   },
+   {
+    "n": "Eye4",
+    "p": "Mouth"
+   },
+   {
+    "n": "Leg13A",
+    "p": "Mouth"
+   },
+   {
+    "n": "Leg13B",
+    "p": "Leg13A"
+   },
+   {
+    "n": "Leg13C",
+    "p": "Leg13B"
+   },
+   {
+    "n": "Leg14A",
+    "p": "Mouth"
+   },
+   {
+    "n": "Leg14B",
+    "p": "Leg14A"
+   },
+   {
+    "n": "Leg14C",
+    "p": "Leg14B"
+   },
+   {
+    "n": "Leg15A",
+    "p": "Mouth"
+   },
+   {
+    "n": "Leg15B",
+    "p": "Leg15A"
+   },
+   {
+    "n": "Leg15C",
+    "p": "Leg15B"
+   },
+   {
+    "n": "Leg16A",
+    "p": "Mouth"
+   },
+   {
+    "n": "Leg16B",
+    "p": "Leg16A"
+   },
+   {
+    "n": "Leg16C",
+    "p": "Leg16B"
+   },
+   {
+    "n": "S00",
+    "p": "Mouth"
+   },
+   {
+    "n": "S01",
+    "p": "S00"
+   },
+   {
+    "n": "S02",
+    "p": "S01"
+   },
+   {
+    "n": "S03",
+    "p": "S02"
+   },
+   {
+    "n": "S04",
+    "p": "S03"
+   },
+   {
+    "n": "S05",
+    "p": "S04"
+   },
+   {
+    "n": "S06",
+    "p": "S05"
+   },
+   {
+    "n": "S07",
+    "p": "S06"
+   },
+   {
+    "n": "S08",
+    "p": "S07"
+   },
+   {
+    "n": "S09",
+    "p": "S08"
+   },
+   {
+    "n": "S10",
+    "p": "S09"
+   },
+   {
+    "n": "S11",
+    "p": "S10"
+   },
+   {
+    "n": "S12",
+    "p": "S11"
+   },
+   {
+    "n": "S13",
+    "p": "S12"
+   },
+   {
+    "n": "S14",
+    "p": "S13"
+   },
+   {
+    "n": "S15",
+    "p": "S14"
+   },
+   {
+    "n": "S16",
+    "p": "S15"
+   },
+   {
+    "n": "S17",
+    "p": "S16"
+   },
+   {
+    "n": "S18",
+    "p": "S17"
+   },
+   {
+    "n": "Stone1",
+    "p": "Mouth"
+   },
+   {
+    "n": "Stone2",
+    "p": "Mouth"
+   },
+   {
+    "n": "Stone3",
+    "p": "Mouth"
+   },
+   {
+    "n": "Stone4",
+    "p": "Mouth"
+   },
+   {
+    "n": "Stone5",
+    "p": "Mouth"
+   },
+   {
+    "n": "Stone6",
+    "p": "Mouth"
+   },
+   {
+    "n": "Stone7",
+    "p": "Mouth"
+   },
+   {
+    "n": "Stone8",
+    "p": "Mouth"
+   },
+   {
+    "n": "Fold1",
+    "p": "Mouth"
+   },
+   {
+    "n": "Fold2",
+    "p": "Mouth"
+   },
+   {
+    "n": "Fold3",
+    "p": "Mouth"
+   },
+   {
+    "n": "Fold4",
+    "p": "Mouth"
+   },
+   {
+    "n": "Fold5",
+    "p": "Mouth"
+   },
+   {
+    "n": "Fold6",
+    "p": "Mouth"
+   },
+   {
+    "n": "Fold7",
+    "p": "Mouth"
+   },
+   {
+    "n": "Fold8",
+    "p": "Mouth"
+   }
+  ]
+ },
+ "shaqum": {
+  "pieces": [
+   {
+    "mesh": "Lev_Shaqum_Front",
+    "size": [
+     636.25,
+     235.14,
+     1516.81
+    ],
+    "centre": [
+     -10.44,
+     6.48,
+     758.41
+    ],
+    "triangles": 9260,
+    "points": 6008,
+    "bones": 32,
+    "piece": "Front",
+    "detail": "Near"
+   },
+   {
+    "mesh": "Lev_Shaqum_FrontMid",
+    "size": [
+     636.25,
+     237.0,
+     1516.9
+    ],
+    "centre": [
+     -10.44,
+     7.41,
+     758.36
+    ],
+    "triangles": 3147,
+    "points": 2783,
+    "bones": 32,
+    "piece": "Front",
+    "detail": "Mid"
+   },
+   {
+    "mesh": "Lev_Shaqum_FrontFar",
+    "size": [
+     636.25,
+     244.0,
+     1517.01
+    ],
+    "centre": [
+     -10.44,
+     10.91,
+     758.3
+    ],
+    "triangles": 2768,
+    "points": 2586,
+    "bones": 32,
+    "piece": "Front",
+    "detail": "Far"
+   },
+   {
+    "mesh": "Lev_Shaqum_Middle",
+    "size": [
+     638.48,
+     225.77,
+     1842.41
+    ],
+    "centre": [
+     -9.33,
+     1.34,
+     2287.3
+    ],
+    "triangles": 10608,
+    "points": 6726,
+    "bones": 51,
+    "piece": "Middle",
+    "detail": "Near"
+   },
+   {
+    "mesh": "Lev_Shaqum_MiddleMid",
+    "size": [
+     638.48,
+     228.21,
+     1846.15
+    ],
+    "centre": [
+     -9.33,
+     2.55,
+     2289.17
+    ],
+    "triangles": 3606,
+    "points": 2989,
+    "bones": 51,
+    "piece": "Middle",
+    "detail": "Mid"
+   },
+   {
+    "mesh": "Lev_Shaqum_MiddleFar",
+    "size": [
+     638.48,
+     228.21,
+     1846.15
+    ],
+    "centre": [
+     -9.33,
+     2.55,
+     2289.17
+    ],
+    "triangles": 3170,
+    "points": 2766,
+    "bones": 51,
+    "piece": "Middle",
+    "detail": "Far"
+   },
+   {
+    "mesh": "Lev_Shaqum_Tail1",
+    "size": [
+     612.23,
+     221.36,
+     1842.31
+    ],
+    "centre": [
+     -11.94,
+     3.33,
+     4100.84
+    ],
+    "triangles": 10608,
+    "points": 6726,
+    "bones": 64,
+    "piece": "Tail1",
+    "detail": "Near"
+   },
+   {
+    "mesh": "Lev_Shaqum_Tail1Mid",
+    "size": [
+     612.23,
+     223.69,
+     1844.63
+    ],
+    "centre": [
+     -11.94,
+     4.5,
+     4102.1
+    ],
+    "triangles": 3606,
+    "points": 2988,
+    "bones": 64,
+    "piece": "Tail1",
+    "detail": "Mid"
+   },
+   {
+    "mesh": "Lev_Shaqum_Tail1Far",
+    "size": [
+     612.23,
+     223.69,
+     1845.64
+    ],
+    "centre": [
+     -11.94,
+     4.5,
+     4102.6
+    ],
+    "triangles": 3170,
+    "points": 2768,
+    "bones": 64,
+    "piece": "Tail1",
+    "detail": "Far"
+   },
+   {
+    "mesh": "Lev_Shaqum_Tail2",
+    "size": [
+     442.41,
+     162.11,
+     1834.01
+    ],
+    "centre": [
+     -7.0,
+     2.5,
+     5918.49
+    ],
+    "triangles": 10116,
+    "points": 6372,
+    "bones": 75,
+    "piece": "Tail2",
+    "detail": "Near"
+   },
+   {
+    "mesh": "Lev_Shaqum_Tail2Mid",
+    "size": [
+     442.67,
+     163.86,
+     1833.99
+    ],
+    "centre": [
+     -7.11,
+     3.38,
+     5918.56
+    ],
+    "triangles": 3439,
+    "points": 2810,
+    "bones": 75,
+    "piece": "Tail2",
+    "detail": "Mid"
+   },
+   {
+    "mesh": "Lev_Shaqum_Tail2Far",
+    "size": [
+     442.67,
+     162.06,
+     1834.0
+    ],
+    "centre": [
+     -7.11,
+     2.48,
+     5918.56
+    ],
+    "triangles": 2240,
+    "points": 2204,
+    "bones": 75,
+    "piece": "Tail2",
+    "detail": "Far"
+   },
+   {
+    "mesh": "Lev_Shaqum_Head",
+    "size": [
+     1027.8,
+     601.44,
+     796.51
+    ],
+    "centre": [
+     11.14,
+     128.26,
+     -249.09
+    ],
+    "triangles": 5364,
+    "points": 3115,
+    "bones": 38,
+    "piece": "Head",
+    "detail": "Near"
+   },
+   {
+    "mesh": "Lev_Shaqum_HeadMid",
+    "size": [
+     1027.55,
+     602.44,
+     796.64
+    ],
+    "centre": [
+     11.11,
+     129.09,
+     -249.15
+    ],
+    "triangles": 1822,
+    "points": 1225,
+    "bones": 38,
+    "piece": "Head",
+    "detail": "Mid"
+   },
+   {
+    "mesh": "Lev_Shaqum_HeadFar",
+    "size": [
+     1034.84,
+     603.64,
+     808.68
+    ],
+    "centre": [
+     14.9,
+     129.69,
+     -255.69
+    ],
+    "triangles": 650,
+    "points": 592,
+    "bones": 38,
+    "piece": "Head",
+    "detail": "Far"
+   }
+  ],
+  "spine": [
+   0.0,
+   139.5,
+   279.0,
+   418.50000000000006,
+   558.0,
+   697.5,
+   837.0000000000001,
+   976.5000000000001,
+   1116.0,
+   1255.5,
+   1395.0,
+   1534.5000000000002,
+   1674.0000000000002,
+   1813.5,
+   1953.0000000000002,
+   2092.5,
+   2232.0,
+   2371.5000000000005,
+   2511.0,
+   2650.5000000000005,
+   2790.0,
+   2929.5,
+   3069.0000000000005,
+   3208.5,
+   3348.0000000000005,
+   3487.5000000000005,
+   3627.0,
+   3766.5000000000005,
+   3906.0000000000005,
+   4045.500000000001,
+   4185.0,
+   4324.5,
+   4464.0,
+   4603.500000000001,
+   4743.000000000001,
+   4882.5,
+   5022.0,
+   5161.5,
+   5301.000000000001,
+   5440.500000000001,
+   5580.0,
+   5719.5,
+   5859.0,
+   5998.500000000001,
+   6138.000000000001,
+   6277.500000000001,
+   6417.0,
+   6556.5,
+   6696.000000000001,
+   6835.500000000001
+  ],
+  "bones": [
+   {
+    "n": "S00",
+    "p": "Root"
+   },
+   {
+    "n": "S01",
+    "p": "S00"
+   },
+   {
+    "n": "S02",
+    "p": "S01"
+   },
+   {
+    "n": "S03",
+    "p": "S02"
+   },
+   {
+    "n": "S04",
+    "p": "S03"
+   },
+   {
+    "n": "S05",
+    "p": "S04"
+   },
+   {
+    "n": "S06",
+    "p": "S05"
+   },
+   {
+    "n": "S07",
+    "p": "S06"
+   },
+   {
+    "n": "S08",
+    "p": "S07"
+   },
+   {
+    "n": "S09",
+    "p": "S08"
+   },
+   {
+    "n": "S10",
+    "p": "S09"
+   },
+   {
+    "n": "S11",
+    "p": "S10"
+   },
+   {
+    "n": "S12",
+    "p": "S11"
+   },
+   {
+    "n": "S13",
+    "p": "S12"
+   },
+   {
+    "n": "S14",
+    "p": "S13"
+   },
+   {
+    "n": "S15",
+    "p": "S14"
+   },
+   {
+    "n": "S16",
+    "p": "S15"
+   },
+   {
+    "n": "S17",
+    "p": "S16"
+   },
+   {
+    "n": "S18",
+    "p": "S17"
+   },
+   {
+    "n": "S19",
+    "p": "S18"
+   },
+   {
+    "n": "S20",
+    "p": "S19"
+   },
+   {
+    "n": "S21",
+    "p": "S20"
+   },
+   {
+    "n": "S22",
+    "p": "S21"
+   },
+   {
+    "n": "S23",
+    "p": "S22"
+   },
+   {
+    "n": "S24",
+    "p": "S23"
+   },
+   {
+    "n": "S25",
+    "p": "S24"
+   },
+   {
+    "n": "S26",
+    "p": "S25"
+   },
+   {
+    "n": "S27",
+    "p": "S26"
+   },
+   {
+    "n": "S28",
+    "p": "S27"
+   },
+   {
+    "n": "S29",
+    "p": "S28"
+   },
+   {
+    "n": "S30",
+    "p": "S29"
+   },
+   {
+    "n": "S31",
+    "p": "S30"
+   },
+   {
+    "n": "S32",
+    "p": "S31"
+   },
+   {
+    "n": "S33",
+    "p": "S32"
+   },
+   {
+    "n": "S34",
+    "p": "S33"
+   },
+   {
+    "n": "S35",
+    "p": "S34"
+   },
+   {
+    "n": "S36",
+    "p": "S35"
+   },
+   {
+    "n": "S37",
+    "p": "S36"
+   },
+   {
+    "n": "S38",
+    "p": "S37"
+   },
+   {
+    "n": "S39",
+    "p": "S38"
+   },
+   {
+    "n": "S40",
+    "p": "S39"
+   },
+   {
+    "n": "S41",
+    "p": "S40"
+   },
+   {
+    "n": "S42",
+    "p": "S41"
+   },
+   {
+    "n": "S43",
+    "p": "S42"
+   },
+   {
+    "n": "S44",
+    "p": "S43"
+   },
+   {
+    "n": "S45",
+    "p": "S44"
+   },
+   {
+    "n": "S46",
+    "p": "S45"
+   },
+   {
+    "n": "S47",
+    "p": "S46"
+   },
+   {
+    "n": "S48",
+    "p": "S47"
+   },
+   {
+    "n": "S49",
+    "p": "S48"
+   },
+   {
+    "n": "FootR00",
+    "p": "S00"
+   },
+   {
+    "n": "FootL00",
+    "p": "S00"
+   },
+   {
+    "n": "FootR01",
+    "p": "S01"
+   },
+   {
+    "n": "FootL01",
+    "p": "S01"
+   },
+   {
+    "n": "FootR02",
+    "p": "S02"
+   },
+   {
+    "n": "FootL02",
+    "p": "S02"
+   },
+   {
+    "n": "FootR03",
+    "p": "S03"
+   },
+   {
+    "n": "FootL03",
+    "p": "S03"
+   },
+   {
+    "n": "FootR04",
+    "p": "S04"
+   },
+   {
+    "n": "FootL04",
+    "p": "S04"
+   },
+   {
+    "n": "FootR05",
+    "p": "S05"
+   },
+   {
+    "n": "FootL05",
+    "p": "S05"
+   },
+   {
+    "n": "FootR06",
+    "p": "S06"
+   },
+   {
+    "n": "FootL06",
+    "p": "S06"
+   },
+   {
+    "n": "FootR07",
+    "p": "S07"
+   },
+   {
+    "n": "FootL07",
+    "p": "S07"
+   },
+   {
+    "n": "FootR08",
+    "p": "S08"
+   },
+   {
+    "n": "FootL08",
+    "p": "S08"
+   },
+   {
+    "n": "FootR09",
+    "p": "S09"
+   },
+   {
+    "n": "FootL09",
+    "p": "S09"
+   },
+   {
+    "n": "FootR10",
+    "p": "S10"
+   },
+   {
+    "n": "FootL10",
+    "p": "S10"
+   },
+   {
+    "n": "FootR11",
+    "p": "S11"
+   },
+   {
+    "n": "FootL11",
+    "p": "S11"
+   },
+   {
+    "n": "FootR12",
+    "p": "S12"
+   },
+   {
+    "n": "FootL12",
+    "p": "S12"
+   },
+   {
+    "n": "FootR13",
+    "p": "S13"
+   },
+   {
+    "n": "FootL13",
+    "p": "S13"
+   },
+   {
+    "n": "FootR14",
+    "p": "S14"
+   },
+   {
+    "n": "FootL14",
+    "p": "S14"
+   },
+   {
+    "n": "FootR15",
+    "p": "S15"
+   },
+   {
+    "n": "FootL15",
+    "p": "S15"
+   },
+   {
+    "n": "FootR16",
+    "p": "S16"
+   },
+   {
+    "n": "FootL16",
+    "p": "S16"
+   },
+   {
+    "n": "FootR17",
+    "p": "S17"
+   },
+   {
+    "n": "FootL17",
+    "p": "S17"
+   },
+   {
+    "n": "FootR18",
+    "p": "S18"
+   },
+   {
+    "n": "FootL18",
+    "p": "S18"
+   },
+   {
+    "n": "FootR19",
+    "p": "S19"
+   },
+   {
+    "n": "FootL19",
+    "p": "S19"
+   },
+   {
+    "n": "FootR20",
+    "p": "S20"
+   },
+   {
+    "n": "FootL20",
+    "p": "S20"
+   },
+   {
+    "n": "FootR21",
+    "p": "S21"
+   },
+   {
+    "n": "FootL21",
+    "p": "S21"
+   },
+   {
+    "n": "FootR22",
+    "p": "S22"
+   },
+   {
+    "n": "FootL22",
+    "p": "S22"
+   },
+   {
+    "n": "FootR23",
+    "p": "S23"
+   },
+   {
+    "n": "FootL23",
+    "p": "S23"
+   },
+   {
+    "n": "FootR24",
+    "p": "S24"
+   },
+   {
+    "n": "FootL24",
+    "p": "S24"
+   },
+   {
+    "n": "FootR25",
+    "p": "S25"
+   },
+   {
+    "n": "FootL25",
+    "p": "S25"
+   },
+   {
+    "n": "FootR26",
+    "p": "S26"
+   },
+   {
+    "n": "FootL26",
+    "p": "S26"
+   },
+   {
+    "n": "FootR27",
+    "p": "S27"
+   },
+   {
+    "n": "FootL27",
+    "p": "S27"
+   },
+   {
+    "n": "FootR28",
+    "p": "S28"
+   },
+   {
+    "n": "FootL28",
+    "p": "S28"
+   },
+   {
+    "n": "FootR29",
+    "p": "S29"
+   },
+   {
+    "n": "FootL29",
+    "p": "S29"
+   },
+   {
+    "n": "FootR30",
+    "p": "S30"
+   },
+   {
+    "n": "FootL30",
+    "p": "S30"
+   },
+   {
+    "n": "FootR31",
+    "p": "S31"
+   },
+   {
+    "n": "FootL31",
+    "p": "S31"
+   },
+   {
+    "n": "FootR32",
+    "p": "S32"
+   },
+   {
+    "n": "FootL32",
+    "p": "S32"
+   },
+   {
+    "n": "FootR33",
+    "p": "S33"
+   },
+   {
+    "n": "FootL33",
+    "p": "S33"
+   },
+   {
+    "n": "FootR34",
+    "p": "S34"
+   },
+   {
+    "n": "FootL34",
+    "p": "S34"
+   },
+   {
+    "n": "FootR35",
+    "p": "S35"
+   },
+   {
+    "n": "FootL35",
+    "p": "S35"
+   },
+   {
+    "n": "FootR36",
+    "p": "S36"
+   },
+   {
+    "n": "FootL36",
+    "p": "S36"
+   },
+   {
+    "n": "FootR37",
+    "p": "S37"
+   },
+   {
+    "n": "FootL37",
+    "p": "S37"
+   },
+   {
+    "n": "FootR38",
+    "p": "S38"
+   },
+   {
+    "n": "FootL38",
+    "p": "S38"
+   },
+   {
+    "n": "FootR39",
+    "p": "S39"
+   },
+   {
+    "n": "FootL39",
+    "p": "S39"
+   },
+   {
+    "n": "FootR40",
+    "p": "S40"
+   },
+   {
+    "n": "FootL40",
+    "p": "S40"
+   },
+   {
+    "n": "FootR41",
+    "p": "S41"
+   },
+   {
+    "n": "FootL41",
+    "p": "S41"
+   },
+   {
+    "n": "FootR42",
+    "p": "S42"
+   },
+   {
+    "n": "FootL42",
+    "p": "S42"
+   },
+   {
+    "n": "FootR43",
+    "p": "S43"
+   },
+   {
+    "n": "FootL43",
+    "p": "S43"
+   },
+   {
+    "n": "FootR44",
+    "p": "S44"
+   },
+   {
+    "n": "FootL44",
+    "p": "S44"
+   },
+   {
+    "n": "FootR45",
+    "p": "S45"
+   },
+   {
+    "n": "FootL45",
+    "p": "S45"
+   },
+   {
+    "n": "FootR46",
+    "p": "S46"
+   },
+   {
+    "n": "FootL46",
+    "p": "S46"
+   },
+   {
+    "n": "FootR47",
+    "p": "S47"
+   },
+   {
+    "n": "FootL47",
+    "p": "S47"
+   },
+   {
+    "n": "Head",
+    "p": "S00"
+   },
+   {
+    "n": "Feel1_1",
+    "p": "Head"
+   },
+   {
+    "n": "Feel1_2",
+    "p": "Feel1_1"
+   },
+   {
+    "n": "Feel1_3",
+    "p": "Feel1_2"
+   },
+   {
+    "n": "Feel1_4",
+    "p": "Feel1_3"
+   },
+   {
+    "n": "Feel1_5",
+    "p": "Feel1_4"
+   },
+   {
+    "n": "Feel2_1",
+    "p": "Head"
+   },
+   {
+    "n": "Feel2_2",
+    "p": "Feel2_1"
+   },
+   {
+    "n": "Feel2_3",
+    "p": "Feel2_2"
+   },
+   {
+    "n": "Feel2_4",
+    "p": "Feel2_3"
+   },
+   {
+    "n": "Feel2_5",
+    "p": "Feel2_4"
+   },
+   {
+    "n": "Feel3_1",
+    "p": "Head"
+   },
+   {
+    "n": "Feel3_2",
+    "p": "Feel3_1"
+   },
+   {
+    "n": "Feel3_3",
+    "p": "Feel3_2"
+   },
+   {
+    "n": "Feel3_4",
+    "p": "Feel3_3"
+   },
+   {
+    "n": "Feel3_5",
+    "p": "Feel3_4"
+   },
+   {
+    "n": "Feel4_1",
+    "p": "Head"
+   },
+   {
+    "n": "Feel4_2",
+    "p": "Feel4_1"
+   },
+   {
+    "n": "Feel4_3",
+    "p": "Feel4_2"
+   },
+   {
+    "n": "Feel4_4",
+    "p": "Feel4_3"
+   },
+   {
+    "n": "Feel4_5",
+    "p": "Feel4_4"
+   },
+   {
+    "n": "Feel5_1",
+    "p": "Head"
+   },
+   {
+    "n": "Feel5_2",
+    "p": "Feel5_1"
+   },
+   {
+    "n": "Feel5_3",
+    "p": "Feel5_2"
+   },
+   {
+    "n": "Feel5_4",
+    "p": "Feel5_3"
+   },
+   {
+    "n": "Feel5_5",
+    "p": "Feel5_4"
+   },
+   {
+    "n": "SickleBigL",
+    "p": "Head"
+   },
+   {
+    "n": "SickleBigLTip",
+    "p": "SickleBigL"
+   },
+   {
+    "n": "SickleSmallL",
+    "p": "Head"
+   },
+   {
+    "n": "SickleSmallLTip",
+    "p": "SickleSmallL"
+   },
+   {
+    "n": "SickleBigR",
+    "p": "Head"
+   },
+   {
+    "n": "SickleBigRTip",
+    "p": "SickleBigR"
+   },
+   {
+    "n": "SickleSmallR",
+    "p": "Head"
+   },
+   {
+    "n": "SickleSmallRTip",
+    "p": "SickleSmallR"
+   },
+   {
+    "n": "LipU",
+    "p": "Head"
+   },
+   {
+    "n": "LipD",
+    "p": "Head"
+   }
+  ]
+ }
+}

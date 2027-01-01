@@ -16,6 +16,8 @@ PATCHES, NEW = _mod.PATCHES, _mod.NEW
 NAME = getattr(_mod, 'NAME', 'Loot')
 OUT = getattr(_mod, 'OUT', 'install_loot.lua')
 
+RENEW = getattr(_mod, 'RENEW', None)  # a mark such as '[ElysiumX]': an older block from '-- [ElysiumX]' to '-- [ElysiumX] end' is taken out first
+
 def long(s):
     n = 1
     while ('[' + '=' * n + '[') in s or (']' + '=' * n + ']') in s: n += 1
@@ -32,6 +34,17 @@ def dry(folder):
             src = src.replace(a, r)
     return ok
 
+OLDER = '''\t\t\tlocal last = "-- " .. RENEW .. " end\\n"
+\t\t\tif string.find(r, last, 1, true) then -- an older block of ours goes first, or it would stand there twice
+\t\t\t\tlocal from = string.find(src, "-- " .. RENEW, 1, true)
+\t\t\t\tlocal _, to = string.find(src, last, 1, true)
+\t\t\t\tif from and to and from < to then
+\t\t\t\t\twhile from > 1 and string.sub(src, from - 1, from - 1) ~= "\\n" do from -= 1 end
+\t\t\t\t\tsrc = string.sub(src, 1, from - 1) .. string.sub(src, to + 1)
+\t\t\t\tend
+\t\t\tend
+'''
+
 def build():
     out = ['-- Elysium: %s installer.' % NAME,
            '-- Built by roblox/loot/build_install.py. Run in Edit mode from the command bar. Safe to re-run.',
@@ -44,7 +57,7 @@ def build():
            '\tend',
            '\treturn node',
            'end',
-           'local NEW = {}', 'local PATCHES = {}']
+           'local NEW = {}', 'local PATCHES = {}'] + (['local RENEW = %r' % RENEW] if RENEW else [])
     for path, cls, f in NEW:
         src = open(os.path.join(REPO, f), encoding='utf-8').read()
         out.append('table.insert(NEW, { path = %r, class = %r, source = %s })' % (path, cls, long(src)))
@@ -116,7 +129,12 @@ rv.Value = os.date("%Y-%m-%d %H:%M") .. "\n" .. table.concat(report, "\n")
 rv.Parent = ServerStorage
 print("[__NAME__Install] done: " .. #planned .. " patched, " .. #NEW .. " written")
 ''')
-    return ('\n'.join(out) + '\n').replace('__NAME__', NAME)
+    text = '\n'.join(out) + '\n'
+    if RENEW:
+        at = '\t\tif not string.find(src, r, 1, true) then\n'
+        assert text.count(at) == 1
+        text = text.replace(at, at + OLDER)
+    return text.replace('__NAME__', NAME)
 
 if __name__ == '__main__':
     if len(sys.argv) > 2 and sys.argv[1] == '--dry':

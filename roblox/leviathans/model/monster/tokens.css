@@ -1,0 +1,394 @@
+/* Elysium Game — generated from tokens.json */
+:root, [data-theme="dark"] {
+  --bg: #14110f; /* The ground of every menu and sheet. Sunless for the game; Vellum for paper (books, scrolls, the atlas). */
+  --surface: #1b1714; /* Raised plain: sidebar, cards, epigraphs, quote panels, pager buttons. */
+  --surface-2: #221d19; /* Recessed: code, pre blocks, Claude's synthesis blocks. */
+  --ink: #e9e3d9; /* Primary text on bg, surface and surface-2 (13:1 or better in both themes). */
+  --ink-soft: #a79f94; /* Secondary text: bynames, descriptions, quotes, card body on bg, surface, surface-2 (6.2:1 or better). */
+  --ink-faint: #8f877d; /* Tertiary labels: small UI caps, counts, attributions, placeholders, tags. 4.6:1 or better on bg, surface and surface-2 in both themes (darkened from the Codex's #8a837c / lightened from #766e65 for legibility). Still not body copy. */
+  --rule: #2f2822; /* Hairline section rules, card and table borders. Decorative separation only. */
+  --rule-soft: #241f1a; /* Faint dividers: topbar edge, search-hit rows. */
+  --wine: #c4605a; /* The house accent. Links, eyebrows, the current nav item, canon-voice text, the blockquote rule, the focus ring. Text on bg and surface: 9.7:1 or better in Vellum and Print. In Sunless it is 4.6:1 on bg but 4.4:1 on surface and 4.1:1 on surface-2 (source value kept): small wine text on a raised ground uses wine-on-surface. */
+  --wine-soft: #a8514c; /* Hover borders, ornament rules, bk-quote rule. 6.5:1 light, 3.5:1 dark: a mark colour, not a text colour in dark. */
+  --wine-wash: #c4605a1a; /* Tint behind the current nav item and hover rows, and the search-match highlight. */
+  --wine-on-surface: var(--ink); /* Intentional addition, from the sourcebook. Small wine-accent text set on surface (the current contents item, lineage band names, links inside documents). Sunless wine is 4.4:1 on surface, so dark falls back to ink while the wine bar and wash keep the accent. */
+  --alarm: #d9934a; /* Canon conflicts and open questions only: flags, alarm cards, count badges. 5.8:1 light / 7.4:1 dark on bg. */
+  --alarm-wash: #d9934a1a; /* Ground of an alarm card. */
+  --gold: #c2a059; /* Mythic-hope accent, used sparingly: Amaria, the Hatching, the Mending, the gilt of the seal, Enkidu's asides. 4.2:1 on bg in Vellum (source value; keep to rules, marks and 19px+ bold), 4.87:1 on Print white, 7.6:1 in Sunless. */
+  --on-wine: #14110f; /* Intentional addition. Text on a wine fill (primary button). 11.5:1 light / 4.6:1 dark. */
+  --on-alarm: #14110f; /* Text on an alarm fill (count badge), as the Codex badge sets it. 6.3:1 light / 7.4:1 dark. */
+  --gold-wash: #c2a0591a; /* Intentional addition. Ground of a hope/Mending callout. */
+  --focus-ring: var(--wine); /* Keyboard focus: solid 2px outline, 2px offset. */
+  --scrim: #00000077; /* Behind the mobile nav drawer. */
+  --voice-canon: var(--wine); /* Three-voice discipline: canon source material. */
+  --voice-log: var(--ink); /* Three-voice discipline: captured log content (tagged with voice-tag). */
+  --voice-tag: var(--ink-faint); /* Three-voice discipline: grey source tags on log lines. */
+  --voice-synth: var(--surface-2); /* Three-voice discipline: ground of Claude's clearly marked synthetic connections. */
+  --sea: #110e0c; /* Atlas: open water. The ground of the map plate. */
+  --land: #221d19; /* Atlas: land. Also the halo behind map labels and the stroke round city marks. */
+  --wl: #3a322b; /* Atlas: the water-lines drawn off every coast. A mark, never text. */
+  --ash-land: #191512; /* Atlas: land under the ash roof (the Sunless Wastes). */
+  --ash-ink: #3e3731; /* Atlas: ash spires and basalt. A mark, never text. */
+  --sand: #29221b; /* Atlas: the Desert of Glass. */
+  --abyss: #050404; /* Atlas: the drowned crater of the Sunless Sea. The darkest value the game owns: in the world, the unlit deep and the inside of the ash dark. */
+  --abyss-ink: #b9b1a6; /* Atlas: lettering on abyss. */
+  --abyss-faint: #7d756c; /* Atlas: second-line lettering on abyss. */
+  --abyss-line: #1d1815; /* Atlas: the spiral drawn in the abyss. A mark, never text. */
+  --hatch: #6d665e; /* Atlas: the diagonal hatch of the ash roof. */
+  --fog: #4d463f; /* Atlas: the Kairos fog. In the world, the base tint of ground fog and distance haze. */
+  --below: #a8514c; /* Atlas: the World Below where it touches the surface (dashed spines, sealed halls, tunnels). */
+  --shade: #161210; /* Atlas: the shaded face of a mountain. */
+  --shade2: #0f0c0a; /* Atlas: the shaded face of an ash spire. */
+  --tree: #6a6259; /* Atlas: pine woods. */
+  --tree-l: #2d2621; /* Atlas: orchard and broadleaf woods. */
+  --wax: #8f3c3c; /* The wax of the seal where it is drawn inline. Fixed inks, as in the Logos files. */
+  --wax-d: #4a1616; /* The seal: the pressed impression. */
+  --wax-h: #b0564f; /* The seal: the highlight on the wax. */
+  --verdigris: #7fb09a; /* Intentional addition. StormWall's green copper roofs. Stamina, the Fine grade, a stat that goes up. Text and fills on bg, surface and surface-2 (6.8:1 or better Sunless, 5.2:1 or better Vellum). */
+  --tide: #8fb0d6; /* Intentional addition. The western waters under the Storm Sovereign. Mana, the Superior grade. Text and fills on bg, surface and surface-2 (7.4:1 or better Sunless, 6.5:1 or better Vellum). */
+  --health: var(--wine); /* Intentional addition. The fill of a health bar, on a surface-2 track (4.1:1 Sunless). A fill, never text. */
+  --stamina: var(--verdigris); /* Intentional addition. The fill of a stamina bar, on a surface-2 track. */
+  --mana: var(--tide); /* Intentional addition. The fill of a mana bar, on a surface-2 track. */
+  --grade-poor: var(--ink-faint); /* Intentional addition. Poor grade: one wedge. Always shown with the word or the wedge count, never colour alone. */
+  --grade-common: var(--ink); /* Intentional addition. Common grade: two wedges. */
+  --grade-fine: var(--verdigris); /* Intentional addition. Fine grade: three wedges. */
+  --grade-superior: var(--tide); /* Intentional addition. Superior grade: four wedges. */
+  --grade-masterwork: #d9837b; /* Intentional addition. Masterwork grade: five wedges. Wine, lightened in Sunless so small text holds on surface (6.3:1) and surface-2 (5.9:1). */
+  --grade-mythic: var(--gold); /* Intentional addition. Mythic grade: six wedges. Gold, the mythic hope; darkened in Vellum so small text holds (5.4:1 or better), since gold itself is 4.2:1 there. */
+  --hud-plate: #14110fe6; /* Intentional addition. The ground behind every HUD element that sits over the world: Sunless bg at 90%. The HUD is always Sunless, so the value is the same in both themes. On it, text is ink (11:1 at worst, over white sky) or ink-soft (5.5:1); never ink-faint, never wine. */
+  --world-halo: #14110f; /* Intentional addition. The 1px stroke round text drawn straight on the world with no plate (nameplates, damage numbers, the region title). */
+  --shadow-drawer: 0 0 44px #00000044; /* Mobile nav drawer only. Everything else is borders, not shadows. */
+}
+[data-theme="light"] {
+  --bg: #efede7;
+  --surface: #f8f6f2;
+  --surface-2: #e7e3da;
+  --ink: #1a1614;
+  --ink-soft: #55504b;
+  --ink-faint: #69625b;
+  --rule: #d8d3c9;
+  --rule-soft: #e4dfd6;
+  --wine: #5e1f1f;
+  --wine-soft: #8a3a3a;
+  --wine-wash: #5e1f1f14;
+  --wine-on-surface: var(--wine);
+  --alarm: #8c4a12;
+  --alarm-wash: #8c4a1214;
+  --gold: #8a6d33;
+  --on-wine: #f8f6f2;
+  --on-alarm: #f8f6f2;
+  --gold-wash: #8a6d331a;
+  --focus-ring: var(--wine);
+  --scrim: #00000077;
+  --voice-canon: var(--wine);
+  --voice-log: var(--ink);
+  --voice-tag: var(--ink-faint);
+  --voice-synth: var(--surface-2);
+  --sea: #e6e1d6;
+  --land: #f8f6f2;
+  --wl: #bcb3a4;
+  --ash-land: #ddd7cd;
+  --ash-ink: #b9b1a6;
+  --sand: #f1ebe0;
+  --abyss: #1a1614;
+  --abyss-ink: #e9e3d9;
+  --abyss-faint: #a79f94;
+  --abyss-line: #3d3530;
+  --hatch: #69625b;
+  --fog: #a39b90;
+  --below: #8a3a3a;
+  --shade: #d6cfc3;
+  --shade2: #6f675e;
+  --tree: #8f877c;
+  --tree-l: #e9e4da;
+  --wax: #5e1f1f;
+  --wax-d: #3a1212;
+  --wax-h: #8a3a3a;
+  --verdigris: #2f6652;
+  --tide: #2f4f7a;
+  --health: var(--wine);
+  --stamina: var(--verdigris);
+  --mana: var(--tide);
+  --grade-poor: var(--ink-faint);
+  --grade-common: var(--ink);
+  --grade-fine: var(--verdigris);
+  --grade-superior: var(--tide);
+  --grade-masterwork: #5e1f1f;
+  --grade-mythic: #6f5626;
+  --hud-plate: #14110fe6;
+  --world-halo: #14110f;
+}
+:root {
+  --space-4: 4px; /* Hairline gaps, list-item spacing. */
+  --space-8: 8px; /* Chip gaps, label-to-title, small stacks. */
+  --space-12: 12px; /* Grid gaps, card stacks, eyebrow margin. */
+  --space-16: 16px; /* Card padding (16/18), mobile page gutter. */
+  --space-22: 22px; /* Sidebar inline padding, list indent. */
+  --space-26: 26px; /* Rule margins, h3 spacing. */
+  --space-34: 34px; /* Section breaks, h2 top, ornament margins, page top. */
+  --space-90: 90px; /* Page bottom padding. */
+  --radius-xs: 2px; /* Chips, flags, focus-ring corners. The house is nearly square. */
+  --radius-sm: 3px; /* Buttons, inputs, inline code. */
+  --radius-md: 4px; /* Code blocks. */
+  --radius-pill: 9px; /* Count badge only. */
+  --nav-width: 286px; /* Codex sidebar. */
+  --measure: 760px; /* Codex and wiki reading column. */
+  --measure-wide: 980px; /* Index and grid pages. */
+  --measure-book: 38rem; /* The sourcebook's reading column, web and PDF. */
+  --panel-narrow: 360px; /* A side panel: the atlas's register. Tooltips' parent, the quest log, the bulk queue. */
+  --panel-wide: 760px; /* A full menu window (the Codex measure): equipment, crafting, the market. */
+  --slot: 56px; /* An item slot. */
+  --slot-small: 40px; /* A ring or accessory slot, and hotbar slots on phones. */
+  --bar-height: 10px; /* Health, stamina and mana tracks. */
+  --hud-margin: 22px; /* Clear space between the HUD and the edge of the screen (plus the device safe area). */
+  --tap-min: 44px; /* The smallest touch target on phones and tablets. */
+  --font-display: "Cinzel", Georgia, serif;
+  --font-body: Georgia, "Gelasio", "Iowan Old Style", "Palatino Linotype", Palatino, serif;
+  --font-ui: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --font-hand: "IM Fell English", Georgia, serif;
+  --text-masthead: 600 54px/1.05 var(--font-display); /* Home masthead, cover titles. Uppercase. Scales down to 34px on phones. */
+  --text-title: 600 38px/1.15 var(--font-display); /* Entry title. Scales down to 27px on phones. */
+  --text-heading: 500 21px/1.3 var(--font-display); /* Section heading inside an entry (prose h2). */
+  --text-subheading: 500 17px/1.35 var(--font-display); /* Prose h3. */
+  --text-book-sub: 500 15px/1.3 var(--font-display); /* Sourcebook subheads; wine, uppercase, trailing rule. */
+  --text-card-title: 400 16px/1.3 var(--font-display); /* Card, entry-list and pager titles. */
+  --text-prose: 400 17px/1.68 var(--font-body); /* Entry and sourcebook body copy. 16.5px on phones. */
+  --text-byname: italic 400 18px/1.5 var(--font-body); /* Epithet line under a title. */
+  --text-lede: italic 400 17px/1.55 var(--font-body); /* Entry description, quotes, epigraphs. */
+  --text-small: 400 14.5px/1.5 var(--font-body); /* Card body, nav links, search snippets. */
+  --text-eyebrow: 400 10.5px/1.4 var(--font-ui); /* Category over a title (wine); section labels (ink-faint). Uppercase. */
+  --text-crumb: 400 11px/1.4 var(--font-ui); /* Breadcrumbs, attributions. Uppercase. */
+  --text-table: 400 14.5px/1.45 var(--font-ui); /* Table cells. */
+  --text-chip: 400 12px/1.4 var(--font-ui); /* Chips, buttons, inputs (13.5px for search). */
+  --text-flag: 400 9.5px/1.4 var(--font-ui); /* Flags, mini keys. Uppercase. Never alone: pair with a word or title. */
+  --text-document: 400 19px/1.55 var(--font-hand); /* Intentional addition. The world's own words: in-world documents, verse, inscriptions and book-leaf epigraphs (Google Fonts). Never Enkidu's narration, which stays in body. */
+  --text-signature: italic 400 22px/1.3 var(--font-hand); /* Intentional addition. A signature beside the pressed seal. */
+  --text-region-title: 600 44px/1.05 var(--font-display); /* The name of a place as you enter it; the atlas plate's own title size. Uppercase. */
+  --text-window-title: 600 21px/1.2 var(--font-display); /* The title of a Panel. Uppercase. */
+  --text-judgement: 600 28px/1 var(--font-display); /* Minigame verdicts and the grade reveal. Uppercase. */
+  --text-damage: 600 22px/1 var(--font-display); /* Damage and healing numbers over the world, with a world-halo stroke. */
+  --text-tab-label: 600 10.5px/1 var(--font-ui); /* Tabs and toggles; the atlas's layer buttons. Uppercase. */
+  --text-hud-label: 600 10px/1 var(--font-ui); /* Bar keys and stat keys on the HUD. Uppercase, ink-soft. */
+  --text-hud-value: 600 11px/1 var(--font-ui); /* Numbers on the HUD: tabular figures, ink. */
+}
+.masthead {
+  font-family: var(--font-display);
+  font-size: 54px;
+  line-height: 1.05;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+}
+.title {
+  font-family: var(--font-display);
+  font-size: 38px;
+  line-height: 1.15;
+  font-weight: 600;
+  letter-spacing: 0.015em;
+}
+.heading {
+  font-family: var(--font-display);
+  font-size: 21px;
+  line-height: 1.3;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+}
+.subheading {
+  font-family: var(--font-display);
+  font-size: 17px;
+  line-height: 1.35;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+.book-sub {
+  font-family: var(--font-display);
+  font-size: 15px;
+  line-height: 1.3;
+  font-weight: 500;
+  letter-spacing: 0.09em;
+}
+.card-title {
+  font-family: var(--font-display);
+  font-size: 16px;
+  line-height: 1.3;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+}
+.prose {
+  font-family: var(--font-body);
+  font-size: 17px;
+  line-height: 1.68;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.byname {
+  font-family: var(--font-body);
+  font-size: 18px;
+  line-height: 1.5;
+  font-weight: 400;
+  letter-spacing: 0;
+  font-style: italic;
+}
+.lede {
+  font-family: var(--font-body);
+  font-size: 17px;
+  line-height: 1.55;
+  font-weight: 400;
+  letter-spacing: 0;
+  font-style: italic;
+}
+.small {
+  font-family: var(--font-body);
+  font-size: 14.5px;
+  line-height: 1.5;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.eyebrow {
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  line-height: 1.4;
+  font-weight: 400;
+  letter-spacing: 0.22em;
+}
+.crumb {
+  font-family: var(--font-ui);
+  font-size: 11px;
+  line-height: 1.4;
+  font-weight: 400;
+  letter-spacing: 0.14em;
+}
+.table {
+  font-family: var(--font-ui);
+  font-size: 14.5px;
+  line-height: 1.45;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.chip {
+  font-family: var(--font-ui);
+  font-size: 12px;
+  line-height: 1.4;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.flag {
+  font-family: var(--font-ui);
+  font-size: 9.5px;
+  line-height: 1.4;
+  font-weight: 400;
+  letter-spacing: 0.16em;
+}
+.document {
+  font-family: var(--font-hand);
+  font-size: 19px;
+  line-height: 1.55;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.signature {
+  font-family: var(--font-hand);
+  font-size: 22px;
+  line-height: 1.3;
+  font-weight: 400;
+  letter-spacing: 0;
+  font-style: italic;
+}
+.region-title {
+  font-family: var(--font-display);
+  font-size: 44px;
+  line-height: 1.05;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+}
+.window-title {
+  font-family: var(--font-display);
+  font-size: 21px;
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+}
+.judgement {
+  font-family: var(--font-display);
+  font-size: 28px;
+  line-height: 1;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+}
+.damage {
+  font-family: var(--font-display);
+  font-size: 22px;
+  line-height: 1;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.tab-label {
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  line-height: 1;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+}
+.hud-label {
+  font-family: var(--font-ui);
+  font-size: 10px;
+  line-height: 1;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+}
+.hud-value {
+  font-family: var(--font-ui);
+  font-size: 11px;
+  line-height: 1;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+@font-face {
+  font-family: "Cinzel";
+  src: url("fonts/Cinzel-Variable.woff2") format("woff2");
+  font-weight: 400 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Gelasio";
+  src: url("fonts/Gelasio-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Gelasio";
+  src: url("fonts/Gelasio-Italic.woff2") format("woff2");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Gelasio";
+  src: url("fonts/Gelasio-SemiBold.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Gelasio";
+  src: url("fonts/Gelasio-SemiBoldItalic.woff2") format("woff2");
+  font-weight: 600;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IM Fell English";
+  src: url("fonts/IMFellEnglish-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IM Fell English";
+  src: url("fonts/IMFellEnglish-Italic.woff2") format("woff2");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}

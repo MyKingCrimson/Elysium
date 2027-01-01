@@ -1,0 +1,7 @@
+"""python3 rig_nuru.py   LeviathanRigNuru.lua from her approved skeleton (out/nuru/bones.json), with the tips of her arms and lamps measured on the skin. Nothing is uploaded again."""
+import json,numpy as np; B=json.load(open('/tmp/g/out/nuru/bones.json'))['bones']; o=[]; left=list(B)
+while left: b=next(b for b in left if b['p']=='Root' or any(q['n']==b['p'] for q in o)); o.append(b); left.remove(b)
+ix={b['n']:i+1 for i,b in enumerate(o)}; H={b['n']:np.array(b['h'],float) for b in o}; r=lambda h:'{ %g, %g, %g }'%(round(-h[1],2)+0.,round(h[2],2)+0.,round(-h[0],2)+0.); tips=[]
+for p,n in [(f'Arm{i}',f'Arm{i}_9') for i in range(1,8)]+[('Lamps','LampR7'),('Lamps','LampL7')]:
+    z=np.load(f'/tmp/g/out/nuru/{p}.npz'); k=[str(b) for b in z['bones']].index(n); P=z['P'][((z['j']==k)*z['w']).sum(1)>.6]; d=np.linalg.norm(P-H[n],axis=1); tips.append(P[d>=np.quantile(d,.97)].mean(0) if p!='Lamps' else P.mean(0)); print(n,len(P),(tips[-1]/30).round(1),round(float(d.max()/30),1))
+open('/home/user/Elysium/roblox/leviathans/LeviathanRigNuru.lua','w').write('--!strict\n-- Purpose: Nuru\'s joints at rest, written by model/lowpoly/rig_nuru.py (do not edit). Read by LeviathanLivingNuru.\n-- rest: right, up, back in studs; tips: the ends of her seven arms and two lamps.\nreturn {\n\tnames = { '+', '.join(f'"{b["n"]}"' for b in o)+' },\n\tparent = { '+', '.join(str(ix.get(b['p'],0)) for b in o)+' },\n\trest = { '+', '.join(r(b['h']) for b in o)+' },\n\ttips = { '+', '.join(r(t) for t in tips)+' },\n}\n'); print(len(o))
